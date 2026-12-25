@@ -17,6 +17,8 @@ import {
   type LocalFieldInterpreterKind,
   type LocalFieldState,
 } from './localFieldCurves';
+import { clockMs as readMonotonicClockMs } from '../core/numeric';
+export { clockMs as readMonotonicClockMs } from '../core/numeric';
 
 export interface MonoMixdownAudioBufferLike {
   readonly length: number;
@@ -250,13 +252,6 @@ export function estimateDecodedAudioBytes(entry: DecodedAudioEntryLike): number 
     ? Math.max(1, buffer.numberOfChannels)
     : 1;
   return length * channels * Float32Array.BYTES_PER_ELEMENT;
-}
-
-/** Legacy `MS` */
-export function readMonotonicClockMs(): number {
-  return typeof performance !== 'undefined' && typeof performance.now === 'function'
-    ? performance.now()
-    : Date.now();
 }
 
 /** Legacy `FF` */

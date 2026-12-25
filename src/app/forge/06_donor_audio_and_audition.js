@@ -109,8 +109,7 @@ const Jl = (e, t, n) => Math.max(t, Math.min(n, Number.isFinite(e) ? e : 0)),
       r = Math.floor(n),
       a = n - r;
     return e[r] + (e[r + 1] - e[r]) * a;
-  },
-  NNe = () => new Promise((e) => setTimeout(e, 0));
+  };
 function NO(e, t, n) {
   const r = e.formantEnvelope;
   if (!r?.length || !(t.formantMaxHz > t.formantMinHz)) return 1;
@@ -297,7 +296,7 @@ async function SU(e, t, n, r, a = {}) {
       const B = Math.min(1, I / Math.max(1, n * 0.004), (o - 1 - I) / Math.max(1, n * 0.004));
       ((i[I] = L * 0.42 * B), (w = Math.max(w, Math.abs(i[I]))));
     }
-    (a.onProgress?.(Math.min(0.98, k / Math.max(1, o))), await NNe());
+    (a.onProgress?.(Math.min(0.98, k / Math.max(1, o))), await yieldTask());
   }
   if ((a.onProgress?.(1), w > 0.9)) {
     const R = 0.9 / w;
@@ -398,8 +397,7 @@ const zO = 64,
   _k = (e) => {
     const t = Math.sqrt(e.reduce((n, r) => n + r * r, 0)) || 1;
     return e.map((n) => n / t);
-  },
-  UNe = () => new Promise((e) => setTimeout(e, 0));
+  };
 async function KNe(e, t, n = 0, r = e[0]?.length ?? 0, isCancelled = () => false) {
   if (isCancelled()) throw new DOMException("Donor analysis cancelled.", "AbortError");
   if (!Number.isFinite(t) || t < 8e3 || t > 192e3 || !e.length)
@@ -553,7 +551,7 @@ async function KNe(e, t, n = 0, r = e[0]?.length ?? 0, isCancelled = () => false
         offset: L / t
       });
     }
-    ++p % 3 === 0 && (await UNe());
+    ++p % 3 === 0 && (await yieldTask());
   }
   if (!c.length) throw new Error("The donor selection contains no usable audio signal.");
   const f = Math.max(...c.map((L) => L.power)),
@@ -618,8 +616,7 @@ async function KNe(e, t, n = 0, r = e[0]?.length ?? 0, isCancelled = () => false
 const xU = 64,
   Qd = 2048,
   ig = (e) => (Number.isFinite(e) ? e : 0),
-  Pd = (e) => Math.max(0, Math.min(1, ig(e))),
-  zk = () => new Promise((e) => setTimeout(e, 0));
+  Pd = (e) => Math.max(0, Math.min(1, ig(e)));
 function wB(e) {
   const t = e.bodyV3,
     n =
@@ -824,14 +821,14 @@ async function CU(e, t, n, r, a = () => !1, o, workbench) {
   for (let V = p; V <= f; V++)
     (i(),
       d.set(V, HO(t, 440 * 2 ** ((V - 69) / 12), n)),
-      (V - p) % 4 === 3 && (await zk()),
+      (V - p) % 4 === 3 && (await yieldTask()),
       o?.(0.04 + 0.12 * ((V - p + 1) / Math.max(1, f - p + 1))));
   const b = t.attackPartials ? { ...t, partials: t.attackPartials } : t,
     g = new Map();
   for (const V of d.keys())
     (i(),
       g.set(V, HO(b, 440 * 2 ** ((V - 69) / 12), n)),
-      V % 4 === 0 && (await zk()),
+      V % 4 === 0 && (await yieldTask()),
       o?.(0.16 + 0.1 * ((V - p + 1) / Math.max(1, f - p + 1))));
   const y = (t.modalPartials ?? [])
       .filter(
@@ -935,7 +932,7 @@ async function CU(e, t, n, r, a = () => !1, o, workbench) {
       const Y = Math.min(1, H / (n * 0.004), (c.length - 1 - H) / (n * 0.004));
       ((c[H] = K * 0.65 * Y), (W = Math.max(W, Math.abs(c[H]))));
     }
-    (o?.(0.26 + 0.72 * (U / Math.max(1, c.length))), await zk());
+    (o?.(0.26 + 0.72 * (U / Math.max(1, c.length))), await yieldTask());
   }
   if ((o?.(1), W > 0.9)) {
     const V = 0.9 / W;

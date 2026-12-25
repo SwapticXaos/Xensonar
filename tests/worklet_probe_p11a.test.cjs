@@ -61,6 +61,8 @@ function makeProbeEnv({ protocol = 'http:', nativeTransport = null } = {}) {
   }
 
   const sandbox = {
+    // the clock helper must see this sandbox's fake `performance`
+    clockMs: () => sandbox.performance.now(),
     Blob: FakeBlob,
     URL: FakeURL,
     AudioWorkletNode: FakeAudioWorkletNode,

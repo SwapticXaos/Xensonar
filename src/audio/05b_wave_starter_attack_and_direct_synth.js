@@ -64,22 +64,11 @@ const Hp = {
   criticalLaneProtectionEvents: 0,
   attackSofteningBlockedOutsideCongestion: 0
 };
-function gq() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
-function Xw(e, t, n) {
-  return Math.max(t, Math.min(n, Number.isFinite(e) ? e : t));
-}
-function N1(e) {
-  return Number.isFinite(e) ? Number(e.toFixed(3)) : 0;
-}
 function bq(e, t) {
-  return Math.max(Xw(e, 0, 1), Math.max(0, t) / 176);
+  return Math.max(clampFinite(e, 0, 1), Math.max(0, t) / 176);
 }
 function nxe(e) {
-  const t = Xw(e.pressureBias, 0, 1),
+  const t = clampFinite(e.pressureBias, 0, 1),
     n = Math.max(
       0,
       Math.floor(Number.isFinite(e.activeScheduledToneCount) ? e.activeScheduledToneCount : 0)
@@ -94,7 +83,7 @@ function nxe(e) {
         : "clear";
 }
 function rxe(e) {
-  const t = Xw(e.pressureBias, 0, 1),
+  const t = clampFinite(e.pressureBias, 0, 1),
     n = Math.max(
       0,
       Math.floor(Number.isFinite(e.activeScheduledToneCount) ? e.activeScheduledToneCount : 0)
@@ -111,7 +100,7 @@ function rxe(e) {
         version: 1,
         state: a,
         reason: "capacity-critical-lane-protection",
-        pressureScore: N1(r),
+        pressureScore: round3(r),
         pressureBias: t,
         activeScheduledToneCount: n,
         isKeyboardGlissando: e.isKeyboardGlissando,
@@ -130,7 +119,7 @@ function rxe(e) {
           version: 1,
           state: a,
           reason: "capacity-brake-temporary-wave-starter-window",
-          pressureScore: N1(r),
+          pressureScore: round3(r),
           pressureBias: t,
           activeScheduledToneCount: n,
           isKeyboardGlissando: e.isKeyboardGlissando,
@@ -149,7 +138,7 @@ function rxe(e) {
             version: 1,
             state: a,
             reason: "capacity-watch-full-attack-prep",
-            pressureScore: N1(r),
+            pressureScore: round3(r),
             pressureBias: t,
             activeScheduledToneCount: n,
             isKeyboardGlissando: e.isKeyboardGlissando,
@@ -167,7 +156,7 @@ function rxe(e) {
             version: 1,
             state: a,
             reason: "capacity-clear-full-attack",
-            pressureScore: N1(r),
+            pressureScore: round3(r),
             pressureBias: t,
             activeScheduledToneCount: n,
             isKeyboardGlissando: e.isKeyboardGlissando,
@@ -198,7 +187,7 @@ function axe(e, t) {
     (ql = e));
 }
 function oxe(e) {
-  const t = gq();
+  const t = clockMs();
   return (
     axe(e.state, t),
     (Hp.attackIntegrityPreserved += 1),
@@ -209,7 +198,7 @@ function oxe(e) {
   );
 }
 function ixe(e) {
-  const t = Xw(e.requestedSoftening ?? 1, 1, 4);
+  const t = clampFinite(e.requestedSoftening ?? 1, 1, 4);
   return t <= 1
     ? 1
     : e.congestionState === "brake" || e.congestionState === "critical"
@@ -217,7 +206,7 @@ function ixe(e) {
       : ((Hp.attackSofteningBlockedOutsideCongestion += 1), 1);
 }
 function sxe() {
-  const e = gq(),
+  const e = clockMs(),
     t = { ...Hp };
   (ql === "brake" || ql === "critical") &&
     m0 !== null &&
@@ -246,14 +235,6 @@ let Sq = null,
   Rq = 0,
   Cq = 0,
   kq = 0;
-function Pq() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
-function lxe(e, t, n) {
-  return Number.isFinite(e) ? Math.max(t, Math.min(n, e)) : t;
-}
 function cxe(e) {
   return !!(e && e.keepAliveConnected && e.outputConnected && !e.errorMessage);
 }
@@ -305,7 +286,7 @@ function pxe(e) {
           (i = "sample-token-pending-legacy-reference-preserved"))
     : ((o = "pilot-unready-legacy-reference"), (i = "pilot-unready-legacy-reference-preserved"));
   const s = Number.isFinite(e.options?.waveStarterGestureLoopSegmentsPerBar ?? NaN)
-      ? lxe(e.options?.waveStarterGestureLoopSegmentsPerBar, 1, 256)
+      ? clampFinite(e.options?.waveStarterGestureLoopSegmentsPerBar, 1, 256)
       : null,
     l = Number.isFinite(e.options?.waveStarterGestureLoopPulseIndex ?? NaN)
       ? Math.max(0, Math.floor(e.options?.waveStarterGestureLoopPulseIndex))
@@ -353,7 +334,7 @@ function hxe(e) {
   return (
     e &&
       ((Sq = e),
-      (qI = Pq()),
+      (qI = clockMs()),
       (vq += 1),
       e.sourceIntent === "hold-gesture-loop" && (Aq += 1),
       e.sourceIntent === "keyboard-glissando" && (xq += 1),
@@ -366,7 +347,7 @@ function hxe(e) {
   );
 }
 function fxe() {
-  const e = qI === null ? null : Math.max(0, Pq() - qI),
+  const e = qI === null ? null : Math.max(0, clockMs() - qI),
     t = {
       version: 1,
       reportKind: "xensonar-wave-starter-worklet-instrument-engine-skeleton",
@@ -397,12 +378,6 @@ function gxe() {
 const Iq = "__XENSONAR_WAVE_STARTER_PROCESSOR_RUNTIME_PRESSURE_FEEDBACK__";
 let QI = null;
 const ko = (e) => (typeof e == "number" && Number.isFinite(e) ? e : 0);
-function vp(e) {
-  return Math.max(0, Math.min(1, Number.isFinite(e) ? e : 0));
-}
-function w8(e) {
-  return Number.isFinite(e) ? Number(e.toFixed(3)) : 0;
-}
 function bxe(e) {
   return e >= 0.92 ? "critical" : e >= 0.72 ? "brake" : e >= 0.46 ? "watch" : "clear";
 }
@@ -416,14 +391,14 @@ function yxe(e) {
       ko(e?.processorRuntimeSynthVoiceRejectedCount) +
       ko(e?.processorRuntimeSampleVoiceRejectedCount),
     o = ko(e?.processorRuntimeStolenVoiceCount),
-    i = vp(ko(e?.processorRuntimeStealFadeTailPressure)),
-    s = vp(ko(e?.processorRuntimeQueuePressureApprox)),
+    i = clampUnit(ko(e?.processorRuntimeStealFadeTailPressure)),
+    s = clampUnit(ko(e?.processorRuntimeQueuePressureApprox)),
     l =
-      vp(t / Math.max(1, ko(e?.synthFailoverVoicePoolMaxVoices) || 32)) * 0.58 +
-      vp(n / Math.max(1, ko(e?.sampleFailoverVoicePoolMaxVoices) || 16)) * 0.42,
-    c = vp(a / Math.max(1, r + a)),
-    d = vp(ko(e?.processorRuntimeRenderFrameDelta) / 4096),
-    p = w8(Math.max(s, l, i, c * 0.65, d * 0.4));
+      clampUnit(t / Math.max(1, ko(e?.synthFailoverVoicePoolMaxVoices) || 32)) * 0.58 +
+      clampUnit(n / Math.max(1, ko(e?.sampleFailoverVoicePoolMaxVoices) || 16)) * 0.42,
+    c = clampUnit(a / Math.max(1, r + a)),
+    d = clampUnit(ko(e?.processorRuntimeRenderFrameDelta) / 4096),
+    p = round3(Math.max(s, l, i, c * 0.65, d * 0.4));
   return {
     version: 1,
     reportKind: "xensonar-wave-starter-processor-runtime-pressure-feedback",
@@ -439,7 +414,7 @@ function yxe(e) {
     acceptedRuntimeVoices: r,
     rejectedRuntimeVoices: a,
     stolenRuntimeVoices: o,
-    stealFadeTailPressure: w8(i),
+    stealFadeTailPressure: round3(i),
     segmentClockPulseAcceptedCount: ko(e?.processorRuntimeSegmentClockPulseAcceptedCount),
     apostropheExtendAcceptedCount: ko(e?.processorRuntimeApostropheSafeExtendAcceptedCount),
     renderFrameDelta: ko(e?.processorRuntimeRenderFrameDelta),
@@ -459,7 +434,7 @@ function vxe() {
   return e && typeof e == "object" ? e : QI;
 }
 function Axe(e) {
-  return e ? vp(e.processorPressureScore) : 0;
+  return e ? clampUnit(e.processorPressureScore) : 0;
 }
 const Eq = "__XENSONAR_WAVE_STARTER_WORKLET_PROCESSOR_RUNTIME_OWNERSHIP__";
 let UI = null;
@@ -545,11 +520,6 @@ let Fq = null,
   zq = 0,
   jq = 0,
   Gq = 0;
-function Hq() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
 function C8(e) {
   return !!(e && e.keepAliveConnected && e.outputConnected && !e.errorMessage);
 }
@@ -628,12 +598,12 @@ function zb(e) {
     e.decision === "worklet-only-suppressed-legacy" && (_q += 1),
     e.forceSustainExtend && (zq += 1),
     (Fq = e),
-    (KI = Hq()),
+    (KI = clockMs()),
     Rxe()
   );
 }
 function Rxe() {
-  const e = KI === null ? null : Math.max(0, Hq() - KI),
+  const e = KI === null ? null : Math.max(0, clockMs() - KI),
     t = {
       version: 1,
       reportKind: "xensonar-wave-starter-worklet-voice-pool-runtime",
@@ -796,7 +766,7 @@ function __xenWaveCompositeDemand(preset, sound, swellBlend) {
     (sound.waveOvertoneMode === "direct" || sound.waveOvertoneMode === "hybrid")
   ) {
     for (const node of oc)
-      if (Me(sound.waveOvertones?.[node.label] ?? 0, 0, 1) > 0.001) overtones++;
+      if (clampNum(sound.waveOvertones?.[node.label] ?? 0, 0, 1) > 0.001) overtones++;
     if (sound.waveOvertoneMode === "hybrid") overtones = Math.min(2, overtones);
   }
   return gL(preset).length + overtones + (swellBlend > 0.02 ? 1 : 0);
@@ -1031,14 +1001,6 @@ let qq = 0,
   Qq = 0,
   tx = null,
   $I = null;
-function Uq() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
-function Bxe(e, t, n) {
-  return Math.max(t, Math.min(n, Number.isFinite(e) ? e : t));
-}
 function Dxe(e) {
   return e === "klaviatur" ? "keyboard-hold-gesture-loop" : "enter-hold-gesture-loop";
 }
@@ -1088,7 +1050,7 @@ function Oxe(e) {
     };
   }
   const o = vxe(),
-    i = Bxe(Math.max(e.pressureBias, Axe(o)), 0, 1),
+    i = clampFinite(Math.max(e.pressureBias, Axe(o)), 0, 1),
     s = Math.max(
       0,
       Math.floor(Number.isFinite(e.activeScheduledToneCount) ? e.activeScheduledToneCount : 0)
@@ -1190,12 +1152,12 @@ function _xe(e) {
   return (
     e.specialPathAllowed && ((Wq[e.lane] += 1), (qq += 1), e.forceSustainExtend && (Qq += 1)),
     (tx = e),
-    ($I = Uq()),
+    ($I = clockMs()),
     zxe()
   );
 }
 function zxe() {
-  const e = $I === null ? null : Math.max(0, Uq() - $I),
+  const e = $I === null ? null : Math.max(0, clockMs() - $I),
     t = {
       version: 1,
       reportKind: "xensonar-wave-starter-gesture-loop-worklet-bridge-report",
@@ -1220,11 +1182,6 @@ function jxe() {
 const Gxe = "__XENSONAR_WAVE_STARTER_HOLD_PATH_FORENSICS__",
   Hxe = "__xensonarReadWaveStarterHoldPathForensics",
   O1 = (e, t = 0) => (Number.isFinite(e) ? e : t);
-function Kq() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
 function Vxe(e) {
   const t = e.toLowerCase();
   return t.includes("firefox")
@@ -1254,7 +1211,7 @@ function Wxe(e, t) {
     sustainExtendLatched: e.sustainExtendLatched
   };
 }
-function qxe(e, t = Kq()) {
+function qxe(e, t = clockMs()) {
   const n = ["wellenstart", "klaviatur"].flatMap((a) =>
       Object.values(e.gestures[a]).map((o) => Wxe(o, t))
     ),
@@ -1303,7 +1260,7 @@ function Uxe(e) {
   return `${e.browserFamily} · ${e.phase} · ${e.inferredHoldPath} · lane ${t} · extend ${n}`;
 }
 function E8(e) {
-  const t = Kq(),
+  const t = clockMs(),
     n =
       typeof navigator < "u" && typeof navigator.userAgent == "string"
         ? navigator.userAgent
@@ -2134,12 +2091,7 @@ const eMe = 22,
   tMe = 18,
   nMe = 4,
   Xq = 58,
-  Yq = 22,
-  rMe = (e, t, n) => Math.max(t, Math.min(n, e)),
-  Jq = () =>
-    typeof performance < "u" && typeof performance.now == "function"
-      ? performance.now()
-      : Date.now();
+  Yq = 22;
 function Zq(e, t) {
   const n = e.recentEntrophonWaveStarts,
     r = t - Xq;
@@ -2160,10 +2112,10 @@ function oMe(e, t) {
   const n = e.activeEntrophonWaveVoiceCost / eMe,
     r = aMe(e, t, Xq) / tMe,
     a = e9(e, t, Yq) / nMe;
-  return rMe(Math.max(n, r, a), 0, 1.75);
+  return clampNumLo(Math.max(n, r, a), 0, 1.75);
 }
 function iMe(e) {
-  const t = e.nowMs ?? Jq();
+  const t = e.nowMs ?? clockMs();
   (Zq(e.state, t), e.state.recentEntrophonWaveStarts.push({ atMs: t, cost: Math.max(0, e.cost) }));
 }
 function sMe(e) {

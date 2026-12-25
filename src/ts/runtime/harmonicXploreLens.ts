@@ -18,6 +18,8 @@
  */
 
 import type { Cents, NormalizedUnit } from '../core/units';
+import { clampFinite } from '../core/numeric';
+import { djb31Hash36 as hash31, roundIdentity3 as round3, stableStringify as stableJson } from '../core/stableIdentity';
 
 export type HarmonicXploreSeriesType =
   | 'singular'
@@ -139,32 +141,6 @@ export interface HarmonicXploreRenderConfig {
   renderSeries: number[];
   partials: HarmonicXplorePartial[];
   estimatedVoiceCost: number;
-}
-
-function clampFinite(value: number, min: number, max: number): number {
-  return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : min;
-}
-
-function round3(value: number): number {
-  return Math.round(value * 1e3) / 1e3;
-}
-
-function stableJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
-  const record = value as Record<string, unknown>;
-  return `{${Object.keys(record)
-    .sort()
-    .map((key) => `${JSON.stringify(key)}:${stableJson(record[key])}`)
-    .join(',')}}`;
-}
-
-function hash31(input: string): string {
-  let acc = 0;
-  for (let i = 0; i < input.length; i += 1) {
-    acc = (acc * 31 + input.charCodeAt(i)) >>> 0;
-  }
-  return acc.toString(36);
 }
 
 function isPrime(value: number): boolean {

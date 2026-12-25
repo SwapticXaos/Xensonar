@@ -62,6 +62,7 @@ function loadAppTNe() {
   const snippet = src.slice(ahIdx, end);
 
   const ctx = vm.createContext({
+    ...require('./helpers/shared_numeric.cjs'),
     console,
     Math,
     Number,
@@ -94,6 +95,7 @@ function loadModuleBundleAnalyzeDonorBodyV3() {
   const registrySrc = 'const __mods = {\n' + files.map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n') + '\n};\n';
 
   const ctx = vm.createContext({
+    ...require('./helpers/shared_numeric.cjs'),
     console,
     Math,
     Number,

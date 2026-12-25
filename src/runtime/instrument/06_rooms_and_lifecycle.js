@@ -1052,7 +1052,6 @@ const b4 = kae();
 function Pae(e) {
   return b4[e] ?? b4[e.toLowerCase()];
 }
-const cs = (e, t, n) => Math.min(n, Math.max(t, e));
 function Iae({
   clientX: e,
   clientY: t,
@@ -1069,7 +1068,7 @@ function Iae({
     p = Math.max(1, s),
     f = ((e - n) / l) * d,
     b = ((t - r) / c) * p;
-  return { x: cs(f, 0, d), y: cs(b, 0, p) };
+  return { x: clampNum(f, 0, d), y: clampNum(b, 0, p) };
 }
 function Eae(e) {
   const t = e.currentTarget,
@@ -1209,8 +1208,8 @@ function jae(e, t, n, r, a) {
     (e.wispVy += Math.cos(e.t * 2.7) * t * 61),
     (e.wispVx *= 0.985),
     (e.wispVy *= 0.985),
-    (e.wispX = cs(e.wispX + e.wispVx * t, 30, d - 30)),
-    (e.wispY = cs(e.wispY + e.wispVy * t, 30, p - 30)),
+    (e.wispX = clampNum(e.wispX + e.wispVx * t, 30, d - 30)),
+    (e.wispY = clampNum(e.wispY + e.wispVy * t, 30, p - 30)),
     e.agents.forEach((A, M) => {
       const v = (Math.PI * 2 * M) / Math.max(1, e.agents.length) + e.t * 0.12,
         w = d * 0.5 + Math.cos(v) * (180 + (M % 2) * 40),
@@ -1223,11 +1222,11 @@ function jae(e, t, n, r, a) {
         (A.vy += (Math.random() - 0.5) * t * 7),
         (A.vx *= 0.984),
         (A.vy *= 0.984),
-        (A.x = cs(A.x + A.vx, 14, d - 14)),
-        (A.y = cs(A.y + A.vy, 14, p - 14)),
+        (A.x = clampNum(A.x + A.vx, 14, d - 14)),
+        (A.y = clampNum(A.y + A.vy, 14, p - 14)),
         (A.glow = Math.max(0, A.glow - t * 1.4)));
     }),
-    n - e.boltAt > cs(1100 - e.score * 8, 440, 1200))
+    n - e.boltAt > clampNum(1100 - e.score * 8, 440, 1200))
   ) {
     e.boltAt = n;
     const A = e.cursorX - e.wispX,
@@ -1449,10 +1448,10 @@ function Vae({
         if (q)
           switch (q.type) {
             case "cursor":
-              (q.dir === "left" && (H.cursorX = cs(H.cursorX - 18, 10, Jc - 10)),
-                q.dir === "right" && (H.cursorX = cs(H.cursorX + 18, 10, Jc - 10)),
-                q.dir === "up" && (H.cursorY = cs(H.cursorY - 18, 10, Zc - 10)),
-                q.dir === "down" && (H.cursorY = cs(H.cursorY + 18, 10, Zc - 10)));
+              (q.dir === "left" && (H.cursorX = clampNum(H.cursorX - 18, 10, Jc - 10)),
+                q.dir === "right" && (H.cursorX = clampNum(H.cursorX + 18, 10, Jc - 10)),
+                q.dir === "up" && (H.cursorY = clampNum(H.cursorY - 18, 10, Zc - 10)),
+                q.dir === "down" && (H.cursorY = clampNum(H.cursorY + 18, 10, Zc - 10)));
               break;
             case "action":
               (U.preventDefault(), _());
@@ -1473,7 +1472,7 @@ function Vae({
           J = B.current;
         if (J.ctx && J.droneA && J.droneB && J.droneFilter && J.droneGain) {
           const te = 58 + (1 - q.cursorY / Zc) * 280,
-            X = cs(q.queuedHits.length / 12, 0, 1);
+            X = clampNum(q.queuedHits.length / 12, 0, 1);
           (J.droneA.frequency.setTargetAtTime(te, J.ctx.currentTime, 0.04),
             J.droneB.frequency.setTargetAtTime(te * (1.5 + X * 0.2), J.ctx.currentTime, 0.04),
             J.droneFilter.frequency.setTargetAtTime(

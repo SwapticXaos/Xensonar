@@ -154,18 +154,15 @@ const Gie = [
 let rc = cT(ES);
 const hI = new Set();
 let C4 = !1;
-function Wn(e, t, n) {
-  return Math.max(t, Math.min(n, e));
-}
 function fI(e, t, n) {
-  return e + (t - e) * Wn(n, 0, 1);
+  return e + (t - e) * clampNumLo(n, 0, 1);
 }
 function cT(e) {
   return { wave: { ...e.wave }, particle: { ...e.particle }, spectral: { ...e.spectral } };
 }
 function qie(e) {
   const t = Number.isFinite(e ?? NaN) ? Number(e) : 55;
-  return Wn(t, 20, 1200);
+  return clampNumLo(t, 20, 1200);
 }
 function lG() {
   try {
@@ -200,88 +197,88 @@ function zA(e, t) {
     r = { ...n, ...t };
   return {
     enabled: r.enabled !== !1,
-    engineAmount: Wn(
+    engineAmount: clampNumLo(
       Number.isFinite(Number(r.engineAmount)) ? Number(r.engineAmount) : n.engineAmount,
       0,
       1
     ),
-    rootFreq: Wn(Number.isFinite(Number(r.rootFreq)) ? Number(r.rootFreq) : n.rootFreq, 20, 1200),
+    rootFreq: clampNumLo(Number.isFinite(Number(r.rootFreq)) ? Number(r.rootFreq) : n.rootFreq, 20, 1200),
     tuningId: Vie.some((a) => a.id === r.tuningId) ? r.tuningId : n.tuningId,
-    tuningStrength: Wn(
+    tuningStrength: clampNumLo(
       Number.isFinite(Number(r.tuningStrength)) ? Number(r.tuningStrength) : n.tuningStrength,
       0,
       1
     ),
     waveform: oG.includes(r.waveform) ? r.waveform : n.waveform,
-    detune: Wn(Number.isFinite(Number(r.detune)) ? Number(r.detune) : n.detune, 0, 80),
-    unison: Math.round(Wn(Number.isFinite(Number(r.unison)) ? Number(r.unison) : n.unison, 1, 6)),
-    attack: Wn(Number.isFinite(Number(r.attack)) ? Number(r.attack) : n.attack, 5e-4, 0.5),
-    decay: Wn(Number.isFinite(Number(r.decay)) ? Number(r.decay) : n.decay, 0.005, 2),
-    sustain: Wn(Number.isFinite(Number(r.sustain)) ? Number(r.sustain) : n.sustain, 0, 1),
-    release: Wn(Number.isFinite(Number(r.release)) ? Number(r.release) : n.release, 0.005, 4),
-    pitchBend: Wn(
+    detune: clampNumLo(Number.isFinite(Number(r.detune)) ? Number(r.detune) : n.detune, 0, 80),
+    unison: Math.round(clampNumLo(Number.isFinite(Number(r.unison)) ? Number(r.unison) : n.unison, 1, 6)),
+    attack: clampNumLo(Number.isFinite(Number(r.attack)) ? Number(r.attack) : n.attack, 5e-4, 0.5),
+    decay: clampNumLo(Number.isFinite(Number(r.decay)) ? Number(r.decay) : n.decay, 0.005, 2),
+    sustain: clampNumLo(Number.isFinite(Number(r.sustain)) ? Number(r.sustain) : n.sustain, 0, 1),
+    release: clampNumLo(Number.isFinite(Number(r.release)) ? Number(r.release) : n.release, 0.005, 4),
+    pitchBend: clampNumLo(
       Number.isFinite(Number(r.pitchBend)) ? Number(r.pitchBend) : n.pitchBend,
       -24,
       24
     ),
-    pitchBendTime: Wn(
+    pitchBendTime: clampNumLo(
       Number.isFinite(Number(r.pitchBendTime)) ? Number(r.pitchBendTime) : n.pitchBendTime,
       0.002,
       4
     ),
     filterType: iG.includes(r.filterType) ? r.filterType : n.filterType,
-    filterFreqBase: Wn(
+    filterFreqBase: clampNumLo(
       Number.isFinite(Number(r.filterFreqBase)) ? Number(r.filterFreqBase) : n.filterFreqBase,
       40,
       18e3
     ),
-    filterResonance: Wn(
+    filterResonance: clampNumLo(
       Number.isFinite(Number(r.filterResonance)) ? Number(r.filterResonance) : n.filterResonance,
       0.1,
       26
     ),
-    filterEnvAmount: Wn(
+    filterEnvAmount: clampNumLo(
       Number.isFinite(Number(r.filterEnvAmount)) ? Number(r.filterEnvAmount) : n.filterEnvAmount,
       0,
       1.5
     ),
-    filterDecay: Wn(
+    filterDecay: clampNumLo(
       Number.isFinite(Number(r.filterDecay)) ? Number(r.filterDecay) : n.filterDecay,
       0.005,
       3
     ),
-    delayAmount: Wn(
+    delayAmount: clampNumLo(
       Number.isFinite(Number(r.delayAmount)) ? Number(r.delayAmount) : n.delayAmount,
       0,
       1
     ),
-    reverbAmount: Wn(
+    reverbAmount: clampNumLo(
       Number.isFinite(Number(r.reverbAmount)) ? Number(r.reverbAmount) : n.reverbAmount,
       0,
       1
     ),
-    distortion: Wn(
+    distortion: clampNumLo(
       Number.isFinite(Number(r.distortion)) ? Number(r.distortion) : n.distortion,
       0,
       1
     ),
-    colorAmount: Wn(
+    colorAmount: clampNumLo(
       Number.isFinite(Number(r.colorAmount)) ? Number(r.colorAmount) : n.colorAmount,
       0,
       1.5
     ),
-    foldAmount: Wn(
+    foldAmount: clampNumLo(
       Number.isFinite(Number(r.foldAmount)) ? Number(r.foldAmount) : n.foldAmount,
       0,
       1.5
     ),
-    volume: Wn(Number.isFinite(Number(r.volume)) ? Number(r.volume) : n.volume, 0, 2),
-    filterKeytrack: Wn(
+    volume: clampNumLo(Number.isFinite(Number(r.volume)) ? Number(r.volume) : n.volume, 0, 2),
+    filterKeytrack: clampNumLo(
       Number.isFinite(Number(r.filterKeytrack)) ? Number(r.filterKeytrack) : n.filterKeytrack,
       0,
       1
     ),
-    unisonSpread: Wn(
+    unisonSpread: clampNumLo(
       Number.isFinite(Number(r.unisonSpread)) ? Number(r.unisonSpread) : n.unisonSpread,
       0,
       1
@@ -379,16 +376,16 @@ function $ie(forceEnabled = false, definitionConfig = null) {
 function Xie(e, t) {
   const n = Ew(e),
     r = Number.isFinite(t ?? NaN) ? Number(t) : n.tuningStrength;
-  return Wn(r * n.engineAmount, 0, 1);
+  return clampNumLo(r * n.engineAmount, 0, 1);
 }
 function Yie(e, definitionConfig = null) {
   const t = e.surface ?? "wave",
     n = definitionConfig ?? Ew(t),
-    r = Wn(Number.isFinite(e.freq) ? e.freq : 220, 10, 24e3),
+    r = clampNumLo(Number.isFinite(e.freq) ? e.freq : 220, 10, 24e3),
     a = qie(e.rootFreq ?? n.rootFreq),
     o = e.tuningId ?? n.tuningId,
     i = definitionConfig
-      ? Wn((e.strength ?? n.tuningStrength) * n.engineAmount, 0, 1)
+      ? clampNumLo((e.strength ?? n.tuningStrength) * n.engineAmount, 0, 1)
       : Xie(t, e.strength ?? n.tuningStrength);
   if ((!n.enabled && !e.forceEnabled) || i <= 1e-4) return r;
   let s = r;
@@ -427,7 +424,7 @@ function Yie(e, definitionConfig = null) {
   const c = Math.log2(r / a) * 1200,
     d = Math.log2(s / a) * 1200,
     p = fI(c, d, i);
-  return Wn(a * Math.pow(2, p / 1200), 10, 24e3);
+  return clampNumLo(a * Math.pow(2, p / 1200), 10, 24e3);
 }
 const Jie = 220;
 function Zie(e, t, n, r) {
@@ -482,14 +479,14 @@ function dT(e, definitionConfig = null) {
         o === 1 ? 0 : n.unisonSpread > 0 ? Zie(w, o, i, n.unisonSpread) : (w - (o - 1) / 2) * i;
       ratio = Math.pow(2, cents / 1200);
     }
-    s.push(Wn(a * ratio, 10, 24e3));
+    s.push(clampNumLo(a * ratio, 10, 24e3));
   }
   const d = prepared.colorRatios.map((ratio) => a * ratio),
     b = prepared.colorGains.slice(),
     g = Number.isFinite(e.filterFreq ?? NaN) ? Number(e.filterFreq) : void 0,
     y = n.filterKeytrack > 0 ? Math.pow(a / Jie, n.filterKeytrack) : 1,
-    x = Wn((g ? fI(g, n.filterFreqBase, 0.72) : n.filterFreqBase) * y, 40, 19e3),
-    A = Wn(e.filterQ ? fI(e.filterQ, n.filterResonance, 0.72) : n.filterResonance, 0.1, 26),
+    x = clampNumLo((g ? fI(g, n.filterFreqBase, 0.72) : n.filterFreqBase) * y, 40, 19e3),
+    A = clampNumLo(e.filterQ ? fI(e.filterQ, n.filterResonance, 0.72) : n.filterResonance, 0.1, 26),
     M =
       (t === "particle" ? 1.1 : t === "spectral" ? 0.94 : 1.16) * n.volume * (n.enabled ? 1 : 0.82),
     v = 0.55 + n.distortion * 5.6 + n.foldAmount * 2.3;
@@ -505,7 +502,7 @@ function dT(e, definitionConfig = null) {
     filterEnvAmount: n.filterEnvAmount,
     filterDecay: n.filterDecay,
     drive: v,
-    colorFreqs: d.map((w) => Wn(w, 10, 24e3)),
+    colorFreqs: d.map((w) => clampNumLo(w, 10, 24e3)),
     colorGains: b,
     attack: n.attack,
     decay: n.decay,
@@ -524,7 +521,7 @@ function dT(e, definitionConfig = null) {
 }
 const Fb = new Map();
 function mG(e = 1) {
-  const t = Number.isFinite(e) ? Wn(e, 0, 8) : 1,
+  const t = Number.isFinite(e) ? clampNumLo(e, 0, 8) : 1,
     n = Fb.get(t);
   if (n) return n.slice();
   const r = 2048,

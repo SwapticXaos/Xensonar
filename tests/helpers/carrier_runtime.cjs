@@ -2,7 +2,7 @@
 const fs=require('fs'),vm=require('vm'),path=require('path');
 const root=path.resolve(__dirname,'../..'),read=p=>fs.readFileSync(path.join(root,'src',p),'utf8');
 function fixture(){
- const c={console,Float32Array,Float64Array,Uint32Array,Math,Number,JSON,Object,Array,Map,Set,Date,Blob,Ar:10};vm.createContext(c);
+ const c={...require('./shared_numeric.cjs'),console,Float32Array,Float64Array,Uint32Array,Math,Number,JSON,Object,Array,Map,Set,Date,Blob,Ar:10};vm.createContext(c);
  let s=read('app/forge/03_spectral_grid_and_archives.js');vm.runInContext(s.slice(0,s.indexOf('/* xen-lazy:lab */')),c);
  s=read('forge_and_melodic/10_audition_and_persistence.js');vm.runInContext(s.slice(s.indexOf('function __f333Signature('),s.indexOf('// Readiness, prewarm')),c);
  s=read('app/forge/05_forge_state_and_analysis.js');vm.runInContext(s.slice(s.indexOf('function B0('),s.indexOf('function wNe(')),c);

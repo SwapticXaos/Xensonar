@@ -1038,8 +1038,6 @@ function gle({
     ]
   });
 }
-const qy = (e) => Math.max(0, Math.min(1, Number.isFinite(e) ? e : 0)),
-  DG = (e, t, n) => e + (t - e) * n;
 function ble(e) {
   let t = e >>> 0;
   return () => {
@@ -1090,7 +1088,7 @@ const Lw = (e = {}) => ({ active: !1, semitone: 0, octave: -2, accent: 0.74, len
   D4 = ["classicOffbeat", "rolling", "gallop", "tripletGhost", "darkForest"];
 function yle(e, t, n) {
   const r = e,
-    a = qy(t);
+    a = clampUnit(t);
   return a < 0.14
     ? "classicOffbeat"
     : r.fracture > 0.68 && r.turbulence > 0.58
@@ -1120,7 +1118,7 @@ function fT(e, t, n) {
   return (
     NG(e).forEach((o, i) => {
       const s = i % 4 === 3 && t > 0.7 && n() > 0.55 ? 7 : 0;
-      gu(r, o, s, i === 0 ? 1 : 0.8, DG(0.5, 0.66, t));
+      gu(r, o, s, i === 0 ? 1 : 0.8, lerpNum(0.5, 0.66, t));
     }),
     t > 0.72 && [e - 1].forEach((o) => gu(r, o, 0, 0.4, 0.18, { ghost: !0 })),
     r
@@ -1130,7 +1128,7 @@ function Sle(e, t, n) {
   const r = fT(e, t, n);
   return (
     (e === 32 ? [3, 7, 11, 15, 19, 23, 27, 31] : [3, 7, 11, 15]).forEach((o, i) => {
-      if (n() < DG(0.42, 0.78, t)) {
+      if (n() < lerpNum(0.42, 0.78, t)) {
         const s = i % 3 === 2 && n() > 0.62 ? 12 : 0;
         gu(r, o, s, 0.42 + t * 0.15, 0.22 + t * 0.1, { ghost: !0, glideToNext: n() > 0.84 });
       }
@@ -1179,18 +1177,18 @@ function xle(e, t, n) {
   );
 }
 function Mle(e, t, n) {
-  const r = qy(t.fracture * 0.28 + t.turbulence * 0.16);
+  const r = clampUnit(t.fracture * 0.28 + t.turbulence * 0.16);
   for (let a = 0; a < e.length; a += 1)
     if (e[a].active && n() < r) {
       const o = [0, 7, 12, -5, 3];
       ((e[a].semitone = o[Math.floor(n() * o.length)] ?? 0),
-        (e[a].accent = qy(e[a].accent + 0.08)));
+        (e[a].accent = clampUnit(e[a].accent + 0.08)));
     }
 }
 function OG(e) {
   const t = ble(e.seed ^ (e.barIndex * 2246822519)),
     n = yle(e.descriptors, e.styleMorph, t),
-    r = qy(e.density * 0.7 + e.descriptors.pressure * 0.18 + e.descriptors.cohesion * 0.12),
+    r = clampUnit(e.density * 0.7 + e.descriptors.pressure * 0.18 + e.descriptors.cohesion * 0.12),
     o = {
       classicOffbeat: () => fT(e.stepCount, r, t),
       rolling: () => Sle(e.stepCount, r, t),
@@ -1199,7 +1197,7 @@ function OG(e) {
       darkForest: () => xle(e.stepCount, r, t)
     }[n]();
   Mle(o, e.descriptors, t);
-  const i = qy(e.baseSwing + e.descriptors.orbitality * 0.05 - e.descriptors.fracture * 0.02);
+  const i = clampUnit(e.baseSwing + e.descriptors.orbitality * 0.05 - e.descriptors.fracture * 0.02);
   const pitchMode = e.pitchMode === "follow-grid" ? "follow-grid" : "classic-semitone",
     tuningId = e.tuningId || "12edo";
   for (const step of o)
@@ -1221,8 +1219,7 @@ function OG(e) {
     tuningId
   };
 }
-const Y0 = (e) => Math.max(0, Math.min(1, Number.isFinite(e) ? e : 0)),
-  wle = (e) => {
+const wle = (e) => {
     let t = e >>> 0;
     return () => {
       t += 1831565813;
@@ -1254,7 +1251,7 @@ function k2(e, t, n) {
     r.active
       ? t() < n * 0.12
         ? { active: !1, accent: 0 }
-        : { active: !0, accent: Y0((r.accent ?? 0.6) + (t() - 0.5) * n * 0.35) }
+        : { active: !0, accent: clampUnit((r.accent ?? 0.6) + (t() - 0.5) * n * 0.35) }
       : t() < n * 0.16 && a % 2 === 1
         ? { active: !0, accent: 0.22 + n * 0.18 }
         : { active: !1, accent: r.accent ?? 0 }
@@ -1280,7 +1277,7 @@ const Cle = (e, t) => {
       }));
   },
   Ple = (e, t) => {
-    const n = Y0(
+    const n = clampUnit(
       0.35 +
         e.pressure * 0.35 +
         e.orbitality * 0.2 +
@@ -1300,14 +1297,14 @@ const Cle = (e, t) => {
   },
   Ile = (e, t, n) => {
     const r = Rle(e, n),
-      a = Y0(
+      a = clampUnit(
         0.24 +
           e.cohesion * 0.32 +
           e.pressure * 0.26 +
           e.crystallization * 0.18 +
           (n === "rooted" ? 0.08 : 0)
       ),
-      o = Y0(
+      o = clampUnit(
         e.fracture * 0.42 +
           e.turbulence * 0.34 +
           (1 - e.recurrence) * 0.18 +
@@ -1358,8 +1355,8 @@ function gT(e) {
     i = k2(kle(n, r), a, n.fracture * 0.45),
     s = k2(Ple(n, r), a, n.turbulence * 0.5 + n.orbitality * 0.24),
     l = Ile(n, a, r),
-    c = Y0(e.baseSwing + n.orbitality * 0.08 - n.fracture * 0.03 + (r === "braided" ? 0.04 : 0)),
-    d = Y0(0.44 + n.cohesion * 0.18 - n.turbulence * 0.12 + n.recurrence * 0.08);
+    c = clampUnit(e.baseSwing + n.orbitality * 0.08 - n.fracture * 0.03 + (r === "braided" ? 0.04 : 0)),
+    d = clampUnit(0.44 + n.cohesion * 0.18 - n.turbulence * 0.12 + n.recurrence * 0.08);
   return {
     barIndex: t,
     bass: l,
@@ -1379,7 +1376,7 @@ const yI = 0.1,
   Fle = 96,
   Tle = 32;
 function Bw(e, t = 16) {
-  return Jn(e, yI, Math.max(yI, t));
+  return clampFiniteHi(e, yI, Math.max(yI, t));
 }
 function _G(e) {
   return e === "bar-frozen" || e === "free" || e === "live-step-root" ? e : "live-step-root";
@@ -1392,7 +1389,6 @@ function jG(e) {
 }
 const Uy = (e) => 1200 * Math.log2(Math.max(pu, e)),
   tM = (e) => Math.pow(2, e / 1200),
-  Jn = (e, t, n) => Math.min(n, Math.max(t, Number.isFinite(e) ? e : t)),
   Do = (...e) => e.filter((t) => t !== void 0 && t !== "").join(":"),
   Lle = {
     cohesion: 0.62,
@@ -1459,11 +1455,11 @@ function yT(e) {
     id: e.id,
     startStep: e.startStep,
     durationSteps: Bw(e.durationSteps, 8),
-    ratioFromRoot: Jn(e.ratioFromRoot, pu, 32),
-    centsFromRoot: Uy(Jn(e.ratioFromRoot, pu, 32)) + t * 1200,
+    ratioFromRoot: clampFiniteHi(e.ratioFromRoot, pu, 32),
+    centsFromRoot: Uy(clampFiniteHi(e.ratioFromRoot, pu, 32)) + t * 1200,
     octave: t,
-    velocity: Jn(e.velocity ?? 1, 0, 1.5),
-    accent: Jn(e.accent ?? e.velocity ?? 0.72, 0, 1.5),
+    velocity: clampFiniteHi(e.velocity ?? 1, 0, 1.5),
+    accent: clampFiniteHi(e.accent ?? e.velocity ?? 0.72, 0, 1.5),
     ghost: e.ghost || void 0,
     tie: e.tie || void 0,
     glide: e.glideMode && e.glideMode !== "none" ? { mode: e.glideMode } : void 0,
@@ -1525,7 +1521,7 @@ function zle(e, t = "psy_preview") {
     return yT({
       id: Do("psy", t, e.barIndex, a),
       startStep: a,
-      durationSteps: Jn(0.22 + r.length * 1.25, 0.12, 1.7),
+      durationSteps: clampFiniteHi(0.22 + r.length * 1.25, 0.12, 1.7),
       ratioFromRoot: o,
       octave: 0,
       accent: r.accent,
@@ -1623,7 +1619,7 @@ function Gle(e) {
     n = e.barIndex ?? 0,
     r = e.seed ?? 20915,
     a = e.rootHz ?? 49,
-    o = Jn(e.swing ?? 0.06, 0, 1);
+    o = clampFiniteHi(e.swing ?? 0.06, 0, 1);
   if (Nle(e.pattern)) {
     const i = gT({
       barIndex: n,
@@ -1650,7 +1646,7 @@ function Gle(e) {
           tripletGhost: 0.72,
           darkForest: 0.9
         }[i],
-        density: Jn(0.68 + (e.bassGrit ?? 0.18) * 0.16 + t.pressure * 0.1, 0, 1),
+        density: clampFiniteHi(0.68 + (e.bassGrit ?? 0.18) * 0.16 + t.pressure * 0.1, 0, 1),
         descriptors: t,
         pitchMode: e.pitchMode,
         tuningId: e.tuningId
@@ -1663,13 +1659,13 @@ function HG(e, t) {
   return t * e.ratioFromRoot * Math.pow(2, e.octave);
 }
 function FS(e) {
-  return Jn(Math.round(e), 1, Ele);
+  return clampFiniteHi(Math.round(e), 1, Ele);
 }
 function TS(e) {
-  return Jn(Math.round(e), 1, Fle);
+  return clampFiniteHi(Math.round(e), 1, Fle);
 }
 function LS(e) {
-  return Jn(Math.round(e), 1, Tle);
+  return clampFiniteHi(Math.round(e), 1, Tle);
 }
 function VG(e, t) {
   const n = FS(e),
@@ -1716,7 +1712,7 @@ function Wle(e, t, n, r = ic) {
       .filter((g) => !!g && typeof g == "object" && g.kind === "segment")
       .map((g, y) => ({
         id: typeof g.id == "string" && g.id ? g.id : Do("seg", y, Math.round(Number(g.step) || 0)),
-        step: Jn(Number(g.step), 0.001, Math.max(0.001, i - 0.001)),
+        step: clampFiniteHi(Number(g.step), 0.001, Math.max(0.001, i - 0.001)),
         kind: "segment",
         locked: !1
       }))
@@ -1760,18 +1756,18 @@ function qle(e, t) {
   );
 }
 function Qle(e, t = "magnet", n = "ji") {
-  const r = Jn(e, pu, 32),
+  const r = clampFiniteHi(e, pu, 32),
     a = qle(r, n);
   if (t === "locked")
     return {
-      ratioFromRoot: Jn(a.ratio, pu, 32),
+      ratioFromRoot: clampFiniteHi(a.ratio, pu, 32),
       snapHint: { kind: n, label: a.label, ratio: a.ratio, strength: 1 }
     };
   if (t === "magnet" && a.cents <= 36) {
-    const o = Jn(1 - a.cents / 36, 0, 1),
+    const o = clampFiniteHi(1 - a.cents / 36, 0, 1),
       i = Uy(r) * (1 - o * 0.48) + Uy(a.ratio) * (o * 0.48);
     return {
-      ratioFromRoot: Jn(tM(i), pu, 32),
+      ratioFromRoot: clampFiniteHi(tM(i), pu, 32),
       snapHint: { kind: n, label: a.label, ratio: a.ratio, strength: o }
     };
   }
@@ -1798,8 +1794,8 @@ function Ule(e) {
   };
 }
 function ST(e, t, idx = 0) {
-  const n = Jn(e?.ratioFromRoot, pu, 32),
-    r = Jn(Math.round(e?.octave ?? 0), -5, 5);
+  const n = clampFiniteHi(e?.ratioFromRoot, pu, 32),
+    r = clampFiniteHi(Math.round(e?.octave ?? 0), -5, 5);
   const id =
     typeof e?.id === "string" && e.id
       ? e.id
@@ -1807,13 +1803,13 @@ function ST(e, t, idx = 0) {
   const out = {
     ...(e || {}),
     id,
-    startStep: Jn(Number(e?.startStep), 0, Math.max(0, t - 0.001)),
+    startStep: clampFiniteHi(Number(e?.startStep), 0, Math.max(0, t - 0.001)),
     durationSteps: Bw(e?.durationSteps, t),
     ratioFromRoot: n,
     centsFromRoot: Uy(n) + r * 1200,
     octave: r,
-    velocity: Jn(e?.velocity ?? 0.78, 0, 1.5),
-    accent: Jn(e?.accent ?? 0.72, 0, 1.5)
+    velocity: clampFiniteHi(e?.velocity ?? 0.78, 0, 1.5),
+    accent: clampFiniteHi(e?.accent ?? 0.72, 0, 1.5)
   };
   if (typeof __XenTs_bassDawTools !== "undefined") {
     const cs = __XenTs_bassDawTools.cleanCutoffScale(out.cutoffScale);
@@ -1933,7 +1929,7 @@ function Yle(e, t) {
   const n = Pr(e),
     r = {
       id: Do("seg", "manual", Date.now().toString(36), Math.round(t * 1e3)),
-      step: Jn(t, 0, Math.max(0, n.stepCount - 0.001)),
+      step: clampFiniteHi(t, 0, Math.max(0, n.stepCount - 0.001)),
       kind: "segment"
     };
   return Pr({
@@ -1989,7 +1985,7 @@ function nce(e, t = {}) {
       .filter((x) => x.end - x.start >= 0.25),
     c =
       o === "sparsam" ? 0.55 : o === "dicht" || o === "psy" ? 1.25 : o === "kick-nah" ? 0.85 : 0.95,
-    d = Jn(
+    d = clampFiniteHi(
       Math.round(Math.max(1, l.length * c + n.bars * (o === "dicht" ? 4 : 1.5))),
       1,
       Math.min(96, n.stepCount * 2)
@@ -2018,14 +2014,14 @@ function nce(e, t = {}) {
       w = A.end - A.start;
     let R = A.start + w * (v * 0.65 + a() * 0.35);
     ((R = Math.round(R * 4) / 4),
-      b.some((O) => Math.abs(O - R) < 0.24) && (R = Jn(R + 0.5 + a() * 0.5, 0, n.stepCount - 0.1)),
+      b.some((O) => Math.abs(O - R) < 0.24) && (R = clampFiniteHi(R + 0.5 + a() * 0.5, 0, n.stepCount - 0.1)),
       b.push(R));
     const k = p[Math.floor(a() * p.length)] ?? 1,
       I = M === "anchor" ? -0.3 : M === "answer" ? 0.2 : a() * 2 - 1,
       E = (a() * 2 - 1 + I) * f,
-      F = Jn(k * tM(E), pu, 32),
+      F = clampFiniteHi(k * tM(E), pu, 32),
       L = M === "ghost" || (o === "psy" && a() > 0.72),
-      B = Jn(
+      B = clampFiniteHi(
         M === "anchor" ? 0.75 + a() * 1.5 : L ? 0.18 + a() * 0.55 : 0.35 + a() * 1.1,
         yI,
         Math.max(1, w)
@@ -2079,7 +2075,7 @@ function ace(e, t) {
         id: Do("manual", Date.now().toString(36), Math.floor(Math.random() * 1e6).toString(36)),
         startStep: t?.startStep ?? 0,
         durationSteps: Bw(t?.durationSteps ?? 1, e.stepCount),
-        ratioFromRoot: Jn(n, pu, 32),
+        ratioFromRoot: clampFiniteHi(n, pu, 32),
         octave: t?.octave ?? 0,
         velocity: t?.velocity ?? 0.78,
         accent: t?.accent ?? 0.72,
@@ -2107,12 +2103,12 @@ function ice(e, t, n) {
 function sce(e, t, n) {
   const r = e.generatorMeta.timingKind ?? (e.generatorMeta.flavor ? "rhythmforge" : "straight");
   if (r === "rhythmforge") {
-    const o = (Jn(e.generatorMeta.swing ?? 0.5, 0, 1) - 0.5) * 0.032,
+    const o = (clampFiniteHi(e.generatorMeta.swing ?? 0.5, 0, 1) - 0.5) * 0.032,
       s = Math.floor((t / Math.max(1, e.stepsPerBar)) * 16) % 2 === 1 ? o : -o * 0.3;
     return Math.max(0, n + s);
   }
   if (r === "psybass") {
-    const o = Jn(e.generatorMeta.swing ?? 0, 0, 1) * 0.028,
+    const o = clampFiniteHi(e.generatorMeta.swing ?? 0, 0, 1) * 0.028,
       s = Math.floor((t / Math.max(1, e.stepsPerBar)) * 16) % 2 === 1 ? o : -o * 0.18;
     return Math.max(0, n + s);
   }
@@ -2135,11 +2131,11 @@ function lce(e) {
     const A = ((x.startStep % l.stepCount) + l.stepCount) % l.stepCount;
     if (!(p === d - 1 ? A >= f && A < l.stepCount : A >= f && A < b)) return;
     if (bd && !bd.shouldTriggerBassEvent(x.probability, x.id, round)) return;
-    const v = Jn((A - f) / g, 0, 0.999) * y,
+    const v = clampFiniteHi((A - f) / g, 0, 0.999) * y,
       w = sce(l, A, r + v),
       R = HG(x, root),
       k = y * (d / l.stepCount) * Bw(x.durationSteps, l.stepCount),
-      I = o * Jn(x.velocity ?? 1, 0, 1.5);
+      I = o * clampFiniteHi(x.velocity ?? 1, 0, 1.5);
     const glideMode = x.glide?.mode || "none";
     const glideTargetHz =
       glideMode === "to-next" && bd

@@ -249,9 +249,6 @@ const yOe = [
     pan: -0.02
   }
 ];
-function Qt(e, t, n) {
-  return Number.isFinite(e) ? Math.max(t, Math.min(n, e)) : t;
-}
 function SOe(e) {
   return Math.max(1, Math.round(Number.isFinite(e) ? e : 1));
 }
@@ -273,7 +270,7 @@ function xOe(e, t = 220) {
     );
   for (; a > 440;) a /= 2;
   for (; a < 110;) a *= 2;
-  return Qt(a, 55, 880);
+  return clampFinite(a, 55, 880);
 }
 function MOe(e) {
   return new Map((e?.cells ?? []).map((t) => [t.id, t]));
@@ -296,7 +293,7 @@ function bK(e) {
   }
   const a = e.materialInterpretationProfile?.carrierReading.roleWeights;
   if (a) {
-    const o = Qt(
+    const o = clampFinite(
       e.materialInterpretationProfile?.carrierReading.donorMaterialLoad ?? 0.35,
       0.12,
       0.62
@@ -311,7 +308,7 @@ function bK(e) {
     Object.keys(r).forEach((o) => {
       r[o] > n && ((t = o), (n = r[o]));
     }),
-    { layer: t, weight: Qt(n, 0.01, 1) }
+    { layer: t, weight: clampFinite(n, 0.01, 1) }
   );
 }
 function ROe(e, t) {
@@ -319,8 +316,8 @@ function ROe(e, t) {
   return Math.round(Math.max(0, e.centerBin) / n);
 }
 function COe(e, t) {
-  const n = Qt(t?.densityCompression ?? 0.35, 0, 1),
-    r = Math.pow(10, Qt(t?.headroomDb ?? 0, -36, 3) / 20),
+  const n = clampFinite(t?.densityCompression ?? 0.35, 0, 1),
+    r = Math.pow(10, clampFinite(t?.headroomDb ?? 0, -36, 3) / 20),
     a =
       0.16 +
       e.energy * (0.58 * (1 - n * 0.42)) +
@@ -328,46 +325,46 @@ function COe(e, t) {
       e.continuity * 0.12 +
       e.layerWeight * 0.17 +
       Math.min(0.12, e.sampleCount * 0.008);
-  return Qt(a * r, 0.04, 0.95);
+  return clampFinite(a * r, 0.04, 0.95);
 }
 function kOe(e, t, n) {
-  const r = Qt(n?.microOffsetStrength ?? 0.34, 0, 1);
+  const r = clampFinite(n?.microOffsetStrength ?? 0.34, 0, 1);
   if (r <= 0.001) return 0;
   const a = { ordered: -0.45, body: 0.1, residual: 0.32, transient: -0.18 },
-    o = Qt(e.energy * 0.45 + e.ridgeness * 0.25 + Math.min(0.3, e.sampleCount * 0.012), 0, 1),
+    o = clampFinite(e.energy * 0.45 + e.ridgeness * 0.25 + Math.min(0.3, e.sampleCount * 0.012), 0, 1),
     i = ((t % 5) - 2) / 2;
-  return Qt((a[e.layer] * 0.45 + i * 0.55) * o * r * 0.12, -0.18, 0.18);
+  return clampFinite((a[e.layer] * 0.45 + i * 0.55) * o * r * 0.12, -0.18, 0.18);
 }
 function POe(e, t) {
-  const n = Qt(t?.densityCompression ?? 0.46, 0, 1),
-    r = Qt(0.82 + e.continuity * 0.22 + e.ridgeness * 0.12, 0.72, 1.12),
+  const n = clampFinite(t?.densityCompression ?? 0.46, 0, 1),
+    r = clampFinite(0.82 + e.continuity * 0.22 + e.ridgeness * 0.12, 0.72, 1.12),
     a = t?.safetyMode === "streng" ? 0.82 : t?.safetyMode === "frei" ? 1.04 : 0.94;
-  return Qt(r * a * (1 - n * 0.18), 0.58, 1.1);
+  return clampFinite(r * a * (1 - n * 0.18), 0.58, 1.1);
 }
 function IOe(e, t) {
-  const n = Qt(t?.stretchElasticity ?? 0.5, 0, 1);
+  const n = clampFinite(t?.stretchElasticity ?? 0.5, 0, 1);
   return e.layer === "transient"
-    ? Qt(0.72 + n * 0.18, 0.62, 0.96)
+    ? clampFinite(0.72 + n * 0.18, 0.62, 0.96)
     : e.layer === "residual"
-      ? Qt(0.84 + n * 0.3, 0.78, 1.18)
-      : Qt(0.88 + n * 0.24 + e.continuity * 0.12, 0.78, 1.22);
+      ? clampFinite(0.84 + n * 0.3, 0.78, 1.18)
+      : clampFinite(0.88 + n * 0.24 + e.continuity * 0.12, 0.78, 1.22);
 }
 function oA(e, t) {
   const n = t?.carrierReading.roleWeights;
   if (!n) return 1;
   const r = n[e];
-  return Qt(0.82 + r * 0.72, 0.74, 1.18);
+  return clampFinite(0.82 + r * 0.72, 0.74, 1.18);
 }
 function Kk(e, t) {
   const n = t?.carrierReading;
   return n
     ? e === "transient"
-      ? Qt(0.42 + n.transientPulse * 0.32, 0.38, 0.82)
+      ? clampFinite(0.42 + n.transientPulse * 0.32, 0.38, 0.82)
       : e === "residual"
-        ? Qt(0.68 + n.residualDust * 0.22 + n.releaseBias * 0.12, 0.62, 1.05)
+        ? clampFinite(0.68 + n.residualDust * 0.22 + n.releaseBias * 0.12, 0.62, 1.05)
         : e === "ordered"
-          ? Qt(0.78 + n.carrierRespect * 0.26 + n.releaseBias * 0.12, 0.72, 1.18)
-          : Qt(0.74 + n.bodyContinuity * 0.32 + n.releaseBias * 0.1, 0.68, 1.15)
+          ? clampFinite(0.78 + n.carrierRespect * 0.26 + n.releaseBias * 0.12, 0.72, 1.18)
+          : clampFinite(0.74 + n.bodyContinuity * 0.32 + n.releaseBias * 0.1, 0.68, 1.15)
     : e === "transient"
       ? 0.68
       : 1;
@@ -376,7 +373,7 @@ function EOe(e) {
   const t = e.anchor.clusterId ? "cluster:" + e.anchor.clusterId : "lane:" + e.spectralLane;
   if (e.layer === "transient") {
     const n = Math.max(1, Math.round(e.totalBeats * 2)),
-      r = Math.floor(Qt(e.anchor.timeIndex / Math.max(1, e.width), 0, 0.999999) * n);
+      r = Math.floor(clampFinite(e.anchor.timeIndex / Math.max(1, e.width), 0, 0.999999) * n);
     return e.layer + ":b" + r + ":" + t;
   }
   return e.layer + ":" + t;
@@ -435,11 +432,11 @@ function FOe(e) {
         spectralLane: a.spectralLane,
         startTimeIndex: x,
         endTimeIndex: A,
-        centerHz: Qt(c / Math.max(0.001, d), 20, 12e3),
-        energy: Qt(p / Math.max(1, i.length), 0, 1),
-        continuity: Qt(b / Math.max(0.001, d), 0, 1),
-        ridgeness: Qt(f / Math.max(0.001, d), 0, 1),
-        layerWeight: Qt(g / Math.max(0.001, d), 0, 1),
+        centerHz: clampFinite(c / Math.max(0.001, d), 20, 12e3),
+        energy: clampFinite(p / Math.max(1, i.length), 0, 1),
+        continuity: clampFinite(b / Math.max(0.001, d), 0, 1),
+        ridgeness: clampFinite(f / Math.max(0.001, d), 0, 1),
+        layerWeight: clampFinite(g / Math.max(0.001, d), 0, 1),
         regime: y.regime,
         sampleCount: i.length
       }),
@@ -469,7 +466,7 @@ function TOe(e, t, n, r) {
     i = new Map();
   for (const l of e) {
     const c = (l.startTimeIndex + l.endTimeIndex) / 2,
-      d = Math.floor(Qt(c / Math.max(1, n), 0, 0.999999) * o),
+      d = Math.floor(clampFinite(c / Math.max(1, n), 0, 0.999999) * o),
       p = i.get(d) ?? [];
     (p.push({ segment: l, score: g_(l) }), i.set(d, p));
   }
@@ -603,20 +600,20 @@ function yK(e) {
           {
             id: Q.id + "-" + ne,
             trackId: Q.layer,
-            startBeat: Qt(Q.startBeat, 0, r - 0.03125),
-            durationBeats: Qt(Q.durationBeats, 0.0625, r),
+            startBeat: clampFinite(Q.startBeat, 0, r - 0.03125),
+            durationBeats: clampFinite(Q.durationBeats, 0.0625, r),
             gridStepOffset: 0,
             channelIndex: 0,
             octaveOffset: 0,
-            velocity: Qt(Q.velocity * oA(Q.layer, e.materialInterpretationProfile), 0.04, 0.92),
-            gate: Qt(Q.gate * Kk(Q.layer, e.materialInterpretationProfile), 0.18, 1.25),
+            velocity: clampFinite(Q.velocity * oA(Q.layer, e.materialInterpretationProfile), 0.04, 0.92),
+            gate: clampFinite(Q.gate * Kk(Q.layer, e.materialInterpretationProfile), 0.18, 1.25),
             lineId: Q.windowId,
-            lineHz: Qt(Q.centerHz, 20, 12e3),
+            lineHz: clampFinite(Q.centerHz, 20, 12e3),
             instrumentPresetOverride: null,
             noteClass: "standard",
             renderSourceKind: "synth-live",
             sourceMaterialId: null,
-            anchorHz: Qt(Q.centerHz, 20, 12e3),
+            anchorHz: clampFinite(Q.centerHz, 20, 12e3),
             sourceTempoBpm: Math.max(1, e.bpm),
             sourceLoopDurationSec: Math.max(0.005, e.durationSec),
             sampleOffsetSec: null,
@@ -637,20 +634,20 @@ function yK(e) {
           {
             id: Q.id + "-" + ne,
             trackId: Q.trackId,
-            startBeat: Qt(Q.startBeat, 0, r - 0.03125),
-            durationBeats: Qt(Q.durationBeats, 0.0625, r),
+            startBeat: clampFinite(Q.startBeat, 0, r - 0.03125),
+            durationBeats: clampFinite(Q.durationBeats, 0.0625, r),
             gridStepOffset: 0,
             channelIndex: 0,
             octaveOffset: 0,
-            velocity: Qt(Q.velocity * oA(Q.trackId, e.materialInterpretationProfile), 0.04, 0.92),
-            gate: Qt(Q.gate * Kk(Q.trackId, e.materialInterpretationProfile), 0.18, 1.25),
+            velocity: clampFinite(Q.velocity * oA(Q.trackId, e.materialInterpretationProfile), 0.04, 0.92),
+            gate: clampFinite(Q.gate * Kk(Q.trackId, e.materialInterpretationProfile), 0.18, 1.25),
             lineId: Q.windowId,
-            lineHz: Qt(Q.lineHz, 20, 12e3),
+            lineHz: clampFinite(Q.lineHz, 20, 12e3),
             instrumentPresetOverride: null,
             noteClass: "standard",
             renderSourceKind: "synth-live",
             sourceMaterialId: null,
-            anchorHz: Qt(Q.lineHz, 20, 12e3),
+            anchorHz: clampFinite(Q.lineHz, 20, 12e3),
             sourceTempoBpm: Math.max(1, e.bpm),
             sourceLoopDurationSec: Math.max(0.005, e.durationSec),
             sampleOffsetSec: null,
@@ -686,16 +683,16 @@ function yK(e) {
       g[Q.layer] += 1;
       const ee = Q.startTimeIndex * o,
         ie = y ? kOe(Q, ne, s) : 0,
-        de = Qt(ee + ie, 0, r - 0.03125),
+        de = clampFinite(ee + ie, 0, r - 0.03125),
         oe = Math.min(r, (Q.endTimeIndex + 1) * o),
         ue = Q.layer === "transient" ? Math.max(0.0625, o * 1.1) : Math.max(0.25, o * 2.2),
         fe = G !== null ? Math.max(Q.layer === "transient" ? 0.0625 : 0.12, G) : ue,
         he = Math.max(fe, oe - de),
-        re = Qt(he, 0.0625, Math.max(0.0625, r - de)),
+        re = clampFinite(he, 0.0625, Math.max(0.0625, r - de)),
         le = Kk(Q.layer, e.materialInterpretationProfile),
         Ae = y ? POe(Q, s) : 1,
         ce = y ? IOe(Q, s) : 1,
-        ge = Qt(COe(Q, s) * oA(Q.layer, e.materialInterpretationProfile) * Ae, 0.04, 0.98);
+        ge = clampFinite(COe(Q, s) * oA(Q.layer, e.materialInterpretationProfile) * Ae, 0.04, 0.98);
       return {
         id: (y ? "branch-a-traffic-" : "") + Q.id + "-" + ne,
         trackId: Q.layer,
@@ -705,20 +702,20 @@ function yK(e) {
         channelIndex: 0,
         octaveOffset: 0,
         velocity: ge,
-        gate: Qt(le * ce, 0.08, 1.32),
+        gate: clampFinite(le * ce, 0.08, 1.32),
         lineId: y ? "branch-a-traffic|" + Q.id : Q.id,
-        lineHz: Qt(Q.centerHz, 20, 12e3),
+        lineHz: clampFinite(Q.centerHz, 20, 12e3),
         instrumentPresetOverride: null,
         noteClass: "standard",
         renderSourceKind: "synth-live",
         sourceMaterialId: null,
-        anchorHz: Qt(Q.centerHz, 20, 12e3),
+        anchorHz: clampFinite(Q.centerHz, 20, 12e3),
         sourceTempoBpm: Math.max(1, e.bpm),
         sourceLoopDurationSec: Math.max(0.005, e.durationSec),
         sampleOffsetSec: null,
         samplePlaybackDurationSec: null,
-        fadeInBeats: y ? Qt(j || 0.025, 0, re * 0.35) : j,
-        fadeOutBeats: y ? Qt(N || 0.07, 0, re * 0.4) : N,
+        fadeInBeats: y ? clampFinite(j || 0.025, 0, re * 0.35) : j,
+        fadeOutBeats: y ? clampFinite(N || 0.07, 0, re * 0.4) : N,
         localField: null,
         spectralWindowMeta: null
       };
@@ -732,7 +729,7 @@ function yK(e) {
       instrumentPreset: Q.preset,
       patternPresetId: null,
       enabled: g[Q.id] > 0,
-      volume: Qt(Q.volume * oA(Q.id, e.materialInterpretationProfile), 0.05, 1),
+      volume: clampFinite(Q.volume * oA(Q.id, e.materialInterpretationProfile), 0.05, 1),
       pan: Q.pan
     })),
     H = U.map((Q) => ({
@@ -755,10 +752,10 @@ function yK(e) {
     K = LOe(
       V.map((Q) => ({
         start: Q.startBeat,
-        end: Math.min(r, Q.startBeat + Q.durationBeats * Qt(Q.gate || 1, 0.05, 2))
+        end: Math.min(r, Q.startBeat + Q.durationBeats * clampFinite(Q.gate || 1, 0.05, 2))
       }))
     ),
-    Y = V.reduce((Q, ne) => Math.max(Q, ne.durationBeats * Qt(ne.gate || 1, 0.05, 2)), 0),
+    Y = V.reduce((Q, ne) => Math.max(Q, ne.durationBeats * clampFinite(ne.gate || 1, 0.05, 2)), 0),
     J = V.filter((Q) => Q.spectralWindowMeta).length,
     Z = {
       sourceKind: "synth",
@@ -786,7 +783,7 @@ function yK(e) {
       },
       formantWindowPlan: null
     },
-    te = Qt(K.duration / Math.max(0.001, r), 0, 1),
+    te = clampFinite(K.duration / Math.max(0.001, r), 0, 1),
     X = te >= 0.55 || V.length === 0;
   return {
     config: Z,
@@ -1346,9 +1343,6 @@ const VOe = { maxDeltaBins: 18, maxBandwidthRatio: 3.2, minScore: 0.32, maxLinks
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
-function px(e) {
-  return Number.isFinite(e) ? Math.max(0, Math.min(1, e)) : 0;
-}
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
@@ -1601,9 +1595,6 @@ function C_e(e, t) {
       ? "Preview is waiting for tool release"
       : "Preview is waiting for an idle tool moment";
 }
-function k_e(e) {
-  return Math.max(0, Math.min(1, Number.isFinite(e) ? e : 0));
-}
 function zB(e) {
   return (
     e.currentRequest.routeKind !== "none" && e.preparedRequestKey === e.currentRequest.requestKey
@@ -1641,7 +1632,7 @@ function E_e(e) {
     r = I_e(e.sessionState),
     a = t && (!n || !r || e.sessionState.kind === "ready" || e.sessionState.kind === "playing"),
     o = e.rendering || e.prewarmRendering,
-    i = k_e(e.rendering ? e.renderProgress : e.prewarmProgress),
+    i = clampUnit(e.rendering ? e.renderProgress : e.prewarmProgress),
     s = o && (e.rendering || (!a && !e.isPlaying)),
     l = s ? Math.max(4, Math.min(99, Math.round(i * 100))) : 0;
   return {

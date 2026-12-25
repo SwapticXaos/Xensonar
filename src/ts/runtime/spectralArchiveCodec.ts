@@ -13,8 +13,10 @@
  */
 
 import type { AudioSeconds, FrequencyHz, SampleRateHz, TempoBpm } from '../core/units';
-import { encodeArrayBufferToBase64 } from './workspacePackageCodec';
+import { encodeArrayBufferToBase64, isRecordObject as isRecord } from './workspacePackageCodec';
 import { buildSpectralFeatureLayers } from './spectralGridRaster';
+import { lerpNum as lerpScalar } from '../core/numeric';
+export { lerpNum as lerpScalar } from '../core/numeric';
 
 export type RgbTriplet = [number, number, number];
 export type PaletteColorFn = (value: number) => RgbTriplet;
@@ -130,17 +132,8 @@ export interface SampleIdentityInput {
 export const MAX_ARCHIVE_NUMBER_ARRAY_LENGTH = 16384;
 export const TYPED_ARRAY_PREVIEW_LENGTH = 1024;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
 function encodeBytesBase64(buffer: ArrayBuffer): string {
   return encodeArrayBufferToBase64(buffer);
-}
-
-/** Legacy `Yr` */
-export function lerpScalar(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
 }
 
 /** Legacy `JTe` */

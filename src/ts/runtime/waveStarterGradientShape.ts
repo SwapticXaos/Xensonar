@@ -14,7 +14,9 @@
  * Zero DOM/window globals; compiled to `__XenTs_waveStarterGradientShape`.
  */
 
-import type { AudioSeconds, FrequencyHz, Milliseconds, NormalizedUnit } from '../core/units';
+import type { AudioSeconds, FrequencyHz } from '../core/units';
+import { clampNum as clamp, lerpNum as lerp } from '../core/numeric';
+export { clockMs as waveStarterNowMs } from '../core/numeric';
 
 export interface WaveTimbreGradientShapeInput {
   amount: number;
@@ -97,14 +99,6 @@ export interface WaveStarterToneAudioStartArgs {
   delaySec?: number;
   audioClockRunning?: boolean;
   audioStartSec?: number;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
-
-function lerp(start: number, end: number, t: NormalizedUnit | number): number {
-  return start + (end - start) * t;
 }
 
 /**
@@ -195,15 +189,6 @@ export function resolveWaveStarterGradientToneRenderPlan(
     coreLevel,
     colorLevel,
   };
-}
-
-/**
- * Legacy `cAe`: monotonic millisecond timestamp for onset-latency tracking.
- */
-export function waveStarterNowMs(): Milliseconds | number {
-  return typeof performance !== 'undefined' && typeof performance.now === 'function'
-    ? performance.now()
-    : Date.now();
 }
 
 /**

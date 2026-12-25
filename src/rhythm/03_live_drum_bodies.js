@@ -171,7 +171,7 @@ function D9(ctx, bus) {
   const trigger = (voice, time, level, kit, inputStyle, eqRef) => {
     if (!["kick", "snare", "hat_closed", "hat_open", "clap", "perc"].includes(voice)) return;
     const style = tO(inputStyle),
-      value = Ql(level, 0, 1.5);
+      value = clampNum(level, 0, 1.5);
     if (value <= 1e-4 || !Number.isFinite(time)) return;
     if (voice === "kick" && typeof __XenBassDuck !== "undefined")
       __XenBassDuck.trigger(ctx, time, value);
@@ -874,7 +874,6 @@ function g2e(e) {
     return ((o = requestAnimationFrame(i)), () => cancelAnimationFrame(o));
   }, [t]);
 }
-const b2e = (e, t, n) => Math.min(n, Math.max(t, e));
 function y2e(e) {
   const {
     audioCtx: t,
@@ -896,7 +895,7 @@ function y2e(e) {
       if (n && o.current > 0) {
         const p = Ii(t),
           f = Math.max(0, p - o.current),
-          b = b2e(1 - f / 1.25, 0.2, 1);
+          b = clampNum(1 - f / 1.25, 0.2, 1);
         ((i.current = b), (c.particleVolume = d * b));
       } else ((i.current = 1), (c.particleVolume = d));
       s = requestAnimationFrame(l);
@@ -904,7 +903,6 @@ function y2e(e) {
     return ((s = requestAnimationFrame(l)), () => cancelAnimationFrame(s));
   }, [t, n, r]);
 }
-const S2e = (e, t, n) => Math.min(n, Math.max(t, e));
 function v2e(e) {
   const {
       audioCtx: t,
@@ -944,7 +942,7 @@ function v2e(e) {
       T.current = B;
     }, [B]),
     P.useEffect(() => {
-      b.current = S2e(0.12 + o.intensityGlobal * 0.68, 0, 1);
+      b.current = clampNum(0.12 + o.intensityGlobal * 0.68, 0, 1);
     }, [o.intensityGlobal]),
     g2e({ enabled: a, myceliumSnapshotRef: f, myceliumDroneAmountRef: b, myceliumDroneModRef: g }),
     P.useEffect(() => {
@@ -1102,9 +1100,9 @@ function __xenEchoSyncFeedback(state, params, now) {
   const feedback = state?.delayFeedback?.gain;
   const delay = state?.delayNode?.delayTime;
   if (!feedback) return;
-  const target = params?.echoOn ? Me(params.echoDecay ?? 0.6, 0, 0.96) : 0;
+  const target = params?.echoOn ? clampNum(params.echoDecay ?? 0.6, 0, 0.96) : 0;
   if (delay) {
-    const tempo = Me(params.echoTempo ?? 400, 30, 2900) / 1000;
+    const tempo = clampNum(params.echoTempo ?? 400, 30, 2900) / 1000;
     if (state.__xenEchoTempo !== tempo) {
       delay.setTargetAtTime(tempo, now, 0.1);
       state.__xenEchoTempo = tempo;

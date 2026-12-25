@@ -11,6 +11,8 @@
    Zone: WARM/COLD (descriptor & bounded buffer window preparation; zero DOM reads/writes). */
 
 import type { RootFollowCrisisRenderEnvelope } from './rootFollowCrisisPolicy';
+import { clampFinite as clampBufferPlanNumber } from '../core/numeric';
+export { clampFinite as clampBufferPlanNumber } from '../core/numeric';
 
 export type RootFollowGranularWorkletPlanMode = 'flowing' | 'fragment';
 
@@ -136,10 +138,6 @@ export interface RootFollowBufferShadowSummary {
   readonly activeAudioPath: false;
   readonly hasSampleBufferTransfer: true;
   readonly transfersFullSourceBuffer: false;
-}
-
-export function clampBufferPlanNumber(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, Number.isFinite(value) ? value : min));
 }
 
 export function createRootFollowGranularWorkletRenderPlan(args: {

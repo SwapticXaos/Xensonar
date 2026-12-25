@@ -6,7 +6,7 @@ const path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const contract=fs.readFileSync(path.join(root,'src/contracts/16_workspace_export_stream.js'),'utf8');
 const app=fs.readFileSync(path.join(root,'src/app/forge/03_spectral_grid_and_archives.js'),'utf8');
-const from=app.indexOf('function AQ('),to=app.indexOf('function yLe(',from);
+const from=app.indexOf('function Tk('),to=app.indexOf('function yLe(',from);
 assert(from>=0 && to>from,'Production workspace archive serializer must be found');
 const code=app.slice(from,to);
 const originalStringify=JSON.stringify;

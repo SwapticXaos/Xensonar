@@ -1964,9 +1964,6 @@ function hne(e, t, n, r, a = !1) {
   }
   return !0;
 }
-function VF(e, t, n) {
-  return Math.max(t, Math.min(n, e));
-}
 function zx(e) {
   if (!Number.isFinite(e)) return 0;
   const t = Math.sin(e * 12.9898 + 78.233) * 43758.5453123;
@@ -1983,7 +1980,7 @@ function gne(e) {
   );
 }
 function bne(e) {
-  const t = VF((e.tuning?.grainTimeDitherMs ?? 0) / 1e3, 0, 0.006);
+  const t = clampNumLo((e.tuning?.grainTimeDitherMs ?? 0) / 1e3, 0, 0.006);
   if (t <= 5e-5) return 0;
   const n = Math.min(
     t,
@@ -1996,7 +1993,7 @@ function bne(e) {
   return (r * 0.68 + a * 0.32) * n;
 }
 function yne(e) {
-  const t = VF((e.tuning?.grainSourceDitherMs ?? 0) / 1e3, 0, 0.012);
+  const t = clampNumLo((e.tuning?.grainSourceDitherMs ?? 0) / 1e3, 0, 0.012);
   if (t <= 5e-5) return 0;
   const n = Number.isFinite(e.searchRadiusSec ?? NaN)
       ? Math.max(0, Number(e.searchRadiusSec)) * 0.72
@@ -2017,7 +2014,7 @@ function Sne(e) {
   });
   return Math.abs(t) <= 5e-5
     ? e.baseWhenSec
-    : VF(e.baseWhenSec + t, e.eventStartSec, Math.max(e.eventStartSec, e.eventEndSec - 0.004));
+    : clampNumLo(e.baseWhenSec + t, e.eventStartSec, Math.max(e.eventStartSec, e.eventEndSec - 0.004));
 }
 const vne = new Float32Array(160);
 for (let e = 1; e < 159; e++) vne[e] = Math.max(0, 0.5 - 0.5 * Math.cos(Math.PI * 2 * (e / 159)));

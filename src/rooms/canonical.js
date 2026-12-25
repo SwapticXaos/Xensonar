@@ -461,7 +461,7 @@ function __f52FullDrumSampleInspector({lane}){
   u.jsx('p',{className:'text-[11px] text-neutral-500',children:'Sample references, timing markers and hit velocities belong to the same beat in both Drum Machine views.'}),
   status&&u.jsx('div',{role:'status',className:'text-teal-200',children:status})]});
 }
-function Jhe(e,t,n,r){const a=Math.max(1,Math.round(t||1)),o=No(n),s=kI(e,0,.999999)*a,l=Math.max(0,Math.min(a-1,Math.floor(s))),c=s-l,d=_T(o,r);let p=o-1;for(let f=0;f<o;f+=1)if(c>=d[f]&&c<d[f+1]){p=f;break}return l*o+p}
+function Jhe(e,t,n,r){const a=Math.max(1,Math.round(t||1)),o=No(n),s=clampNum(e,0,.999999)*a,l=Math.max(0,Math.min(a-1,Math.floor(s))),c=s-l,d=_T(o,r);let p=o-1;for(let f=0;f<o;f+=1)if(c>=d[f]&&c<d[f+1]){p=f;break}return l*o+p}
 function pfe(e){ch();const t=e??(n=>n);return P.useSyncExternalStore(XH,()=>t(lc),()=>t(lc))}
 function m0e(e){uh();const t=e??(n=>n);return P.useSyncExternalStore(mV,()=>t(Ei),()=>t(Ei))}
 function uL(e,t=[]){if(typeof e==="string"&&e.startsWith("entrophon:"))return entrophonFindInstrument(e)?.name??"Entrophon Instrument";return bW(e,t)?.label??e??"Sound"}

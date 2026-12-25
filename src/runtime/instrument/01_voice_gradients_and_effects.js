@@ -69,7 +69,7 @@ const __wave39MakeGradient = (e, t, n) => {
     };
   }
 
-  const r = Me(e / vr, 0, 1);
+  const r = clampNum(e / vr, 0, 1);
   const a = ry(1 - r);
   const o = ry(r);
   const i = 1 - ry(Math.abs(r - 0.5) * 2);
@@ -104,13 +104,13 @@ const __wave39MakeGradient = (e, t, n) => {
       break;
   }
 
-  l = Me(l, 0, 1);
-  c = Me(c, 0, 1);
-  const d = Me(Math.max(l, c), 0, 1);
-  const p = Me(Math.abs(l - c), 0, 1);
-  const f = Me(l * 0.96 + c * 0.12, 0, 1);
-  const b = Me(c * 0.96 + l * 0.16, 0, 1);
-  const g = Me(0.14 + l * 0.34 + c * 0.7, 0, 1);
+  l = clampNum(l, 0, 1);
+  c = clampNum(c, 0, 1);
+  const d = clampNum(Math.max(l, c), 0, 1);
+  const p = clampNum(Math.abs(l - c), 0, 1);
+  const f = clampNum(l * 0.96 + c * 0.12, 0, 1);
+  const b = clampNum(c * 0.96 + l * 0.16, 0, 1);
+  const g = clampNum(0.14 + l * 0.34 + c * 0.7, 0, 1);
 
   return {
     amount: d,
@@ -121,21 +121,21 @@ const __wave39MakeGradient = (e, t, n) => {
     coreResonanceAdd: l * 0.24 + c * 0.2,
     durationMul: 1 + l * 0.05 - c * 0.02,
     coreVolumeMul: 1 + d * 0.02,
-    dryLateMul: Me(0.42 - d * 0.16 - p * 0.1, 0.14, 0.42),
-    colorMix: Me(0.34 + d * 0.34 + p * 0.16, 0.26, 0.82),
+    dryLateMul: clampNum(0.42 - d * 0.16 - p * 0.1, 0.14, 0.42),
+    colorMix: clampNum(0.34 + d * 0.34 + p * 0.16, 0.26, 0.82),
     colorDelay: 3e-4 + (1 - d) * 0.0012,
     colorAttack: 0.0014 + d * 0.0024,
     exciterPreGain: 1.45 + l * 1.35 + c * 1.8,
     exciterDrive: 2.1 + l * 4.6 + c * 5.8,
-    jawariFreqStart: os(820, 1920, f),
-    jawariFreqEnd: os(1180, 3240, Me(f * 0.82 + g * 0.5, 0, 1)),
+    jawariFreqStart: lerpNum(820, 1920, f),
+    jawariFreqEnd: lerpNum(1180, 3240, clampNum(f * 0.82 + g * 0.5, 0, 1)),
     jawariQ: 4.2 + l * 8.1 + c * 0.9,
     jawariGain: 0.14 + l * 0.62 + c * 0.05,
     jawariDrive: 1.6 + l * 5.2 + c * 0.75,
-    vowel1Start: os(560, 1320, b),
-    vowel1End: os(920, 2480, Me(b * 0.78 + g * 0.42, 0, 1)),
-    vowel2Start: os(1600, 3400, b),
-    vowel2End: os(2500, 6400, Me(b * 0.92 + g * 0.64, 0, 1)),
+    vowel1Start: lerpNum(560, 1320, b),
+    vowel1End: lerpNum(920, 2480, clampNum(b * 0.78 + g * 0.42, 0, 1)),
+    vowel2Start: lerpNum(1600, 3400, b),
+    vowel2End: lerpNum(2500, 6400, clampNum(b * 0.92 + g * 0.64, 0, 1)),
     vowel1Q: 2.6 + l * 1.4 + c * 4.8,
     vowel2Q: 2.3 + l * 0.8 + c * 4.2,
     vowel1Gain: 0.1 + l * 0.16 + c * 0.26,
@@ -159,15 +159,15 @@ function oZ(e, t, n) {
 /** Playfield X-axis loudness multiplier (`left_quiet_right_loud` / `left_loud_right_quiet`). */
 const iZ = (e, t, n) => {
   if (!t || n === "none") return 1;
-  const r = ry(Me(e / vr, 0, 1));
-  if (n === "left_quiet_right_loud") return os(0.55, 1.35, r);
-  if (n === "left_loud_right_quiet") return os(1.35, 0.55, r);
+  const r = ry(clampNum(e / vr, 0, 1));
+  if (n === "left_quiet_right_loud") return lerpNum(0.55, 1.35, r);
+  if (n === "left_loud_right_quiet") return lerpNum(1.35, 0.55, r);
   return 1;
 };
 
 /** Evaluates normalized voice amplitude decay profile at progress `e` in [0..1]. */
 const Ex = (e, t) => {
-  const n = Me(e, 0, 1);
+  const n = clampNum(e, 0, 1);
   if (t === "abrupt") return 1;
   if (t === "linear") return Math.max(0.04, 1 - n);
   if (t === "bellcurve") return Math.max(0.02, Math.exp(-Math.pow(n * 3.6, 2)));
@@ -184,9 +184,9 @@ const bj = (e, t, n) => {
   if (e === "bp") {
     if (t === n - 1) return null;
     const a = Math.max(1, n - 1);
-    return Me(t / Math.max(1, a - 1), 0, 1) * 270;
+    return clampNum(t / Math.max(1, a - 1), 0, 1) * 270;
   }
-  return Me(t / Math.max(1, n - 1), 0, 1) * 270;
+  return clampNum(t / Math.max(1, n - 1), 0, 1) * 270;
 };
 
 /* ============================================================================
@@ -266,7 +266,7 @@ const Fx = (e, t, n = [], r = []) => {
 const lZ = (e, t, n, r = [], a = []) => {
   const o = Qa(e);
   const i = Fx(t, n, r, a);
-  if (!i.length) return Me(e, 0, ir);
+  if (!i.length) return clampNum(e, 0, ir);
   if (!Number.isFinite(o)) return Zs(i[0]);
 
   let lo = 0;
@@ -387,7 +387,7 @@ const uZ = (e, t, n, r, a = [], o = []) => {
       l = p;
     }
   }
-  return Zs(s[Me(l + t, 0, s.length - 1)]);
+  return Zs(s[clampNum(l + t, 0, s.length - 1)]);
 };
 
 /* ============================================================================
@@ -416,7 +416,7 @@ const Tx = (e = 0.35) => {
   for (let s = 0; s < 4096; s += 1) {
     const l = (s / 4095) * 2 - 1;
     const c = l + Math.sin(l * Math.PI * a) * r;
-    i[s] = Me(Math.tanh(n * c) / o, -1, 1);
+    i[s] = clampNum(Math.tanh(n * c) / o, -1, 1);
   }
   return i;
 };
@@ -496,29 +496,29 @@ function dZ(eRef) {
         Ym(c);
         const d = e.myceliumSnapshotRef.current;
         const p = e.room3TimbreStateRef.current;
-        const f = Me(e.psychedelicSpiralFollow, 0, 1);
+        const f = clampNum(e.psychedelicSpiralFollow, 0, 1);
         const b = {
           enabled: e.psychedelicSpiralEnabled,
-          drive: Me(e.psychedelicSpiralUi.drive + f * (p.saturationPre * 0.26 + d.maxEnergy * 0.18), 0, 1),
-          color: Me(e.psychedelicSpiralUi.color + f * (p.air * 0.16 + d.constellationBrightness * 0.22), 0, 1),
-          motion: Me(
+          drive: clampNum(e.psychedelicSpiralUi.drive + f * (p.saturationPre * 0.26 + d.maxEnergy * 0.18), 0, 1),
+          color: clampNum(e.psychedelicSpiralUi.color + f * (p.air * 0.16 + d.constellationBrightness * 0.22), 0, 1),
+          motion: clampNum(
             e.psychedelicSpiralUi.motion + f * (d.constellationFlux * 0.28 + (1 - p.driftCoherence) * 0.24),
             0,
             1
           ),
-          feedback: Me(
+          feedback: clampNum(
             e.psychedelicSpiralUi.feedback + f * (d.constellationTension * 0.2 + p.inharmonicity * 0.18),
             0,
             1
           ),
-          bloom: Me(e.psychedelicSpiralUi.bloom + f * (p.resonanceFocus * 0.22 + p.bodyMix * 0.18), 0, 1),
-          mix: Me(e.psychedelicSpiralUi.mix, 0, 1),
-          stereoWidth: Me(
+          bloom: clampNum(e.psychedelicSpiralUi.bloom + f * (p.resonanceFocus * 0.22 + p.bodyMix * 0.18), 0, 1),
+          mix: clampNum(e.psychedelicSpiralUi.mix, 0, 1),
+          stereoWidth: clampNum(
             e.psychedelicSpiralUi.stereoWidth + f * (p.partialGroups.shimmer * 0.08 + d.constellationFlux * 0.08),
             0,
             1
           ),
-          outputGain: Me(e.psychedelicSpiralUi.outputGain, 0, 1.5),
+          outputGain: clampNum(e.psychedelicSpiralUi.outputGain, 0, 1.5),
         };
         c.setOptions(b);
         const g = {
@@ -568,7 +568,7 @@ function dZ(eRef) {
           enabled: !!e.nParamsUI.droneDriveOn,
           amount: e.nParamsUI.droneDriveAmount ?? 0.36,
           tone: e.nParamsUI.droneDriveTone ?? 0.56,
-          mix: Me((e.nParamsUI.droneDriveMix ?? 0.48) * 0.9, 0, 1),
+          mix: clampNum((e.nParamsUI.droneDriveMix ?? 0.48) * 0.9, 0, 1),
           output: e.nParamsUI.droneDriveOutput ?? 0.9,
           myzelGate: e.myzelEnabled ? e.myzelGateRef.current : 0,
           shimmer: e.myzelEnabled ? (e.myzelLayerModRef.current?.shimmer ?? 0) : 0,
@@ -635,7 +635,7 @@ function dZ(eRef) {
     {
       id: "schwarmdeuter",
       get intervalMs() {
-        return Me(eRef.current.schwarmUi.updateMs, 80, 260);
+        return clampNum(eRef.current.schwarmUi.updateMs, 80, 260);
       },
       run: ({ audioNow: s, perfNow: l }) => {
         const e = eRef.current;
@@ -677,7 +677,7 @@ function dZ(eRef) {
         const f = e.collectSchwarmSnapshots();
         const b = c.update({
           time: s,
-          dt: Math.max(1 / 120, Me(e.schwarmUi.updateMs, 80, 260) / 1e3),
+          dt: Math.max(1 / 120, clampNum(e.schwarmUi.updateMs, 80, 260) / 1e3),
           bounds: { width: vr, height: ir },
           particles: f,
         });
@@ -700,11 +700,11 @@ function dZ(eRef) {
         }
         Ym(c);
         const d = {
-          particles: Me(e.nParamsUI.particleVolume / Math.max(0.001, hF), 0, 1),
-          drone: Me(e.droneVolume, 0, 1),
-          waves: e.waveSoundEnabled ? Me(e.waveSoundVolume * 2.4, 0, 1) : 0,
+          particles: clampNum(e.nParamsUI.particleVolume / Math.max(0.001, hF), 0, 1),
+          drone: clampNum(e.droneVolume, 0, 1),
+          waves: e.waveSoundEnabled ? clampNum(e.waveSoundVolume * 2.4, 0, 1) : 0,
           myzel: e.myzelEnabled
-            ? Me(
+            ? clampNum(
                 e.myzelInterpreterMixRef.current.hybridBlend * 0.35 +
                   e.myzelInterpreterMixRef.current.weaveBlend * 0.25 +
                   e.myzelInterpreterMixRef.current.driveAmount * 0.25 +
@@ -713,7 +713,7 @@ function dZ(eRef) {
                 1
               )
             : 0,
-          forge: e.nParamsUI.materialLoopActive ? Me(e.nParamsUI.materialLoopVolume * 2.4, 0, 1) : 0,
+          forge: e.nParamsUI.materialLoopActive ? clampNum(e.nParamsUI.materialLoopVolume * 2.4, 0, 1) : 0,
         };
         const p = rJ(
           c,
@@ -968,8 +968,6 @@ const bZ = {
   outputGain: 0.92,
 };
 
-const Qs = (e, t, n) => Math.min(n, Math.max(t, e));
-const en = (e, t, n) => e + (t - e) * n;
 const Mn = (e, t, n, r = 0.03) => {
   Io(e, t, n.currentTime, r, !0);
 };
@@ -977,15 +975,15 @@ const Mn = (e, t, n, r = 0.03) => {
 /** Asymmetric cubic-tanh + sine wavefolder transfer curve for PsychedelicSpiral (`vZ`). */
 const yZ = (e, t, n = 4096) => {
   const r = new Float32Array(n);
-  const a = en(1.5, 10.5, e);
-  const o = en(0.02, 0.22, e);
-  const i = en(0, 0.12, t);
+  const a = lerpNum(1.5, 10.5, e);
+  const o = lerpNum(0.02, 0.22, e);
+  const i = lerpNum(0, 0.12, t);
   for (let s = 0; s < n; s += 1) {
     const l = (s / (n - 1)) * 2 - 1;
     const c = l + o * (1 - l * l);
     const d = Math.tanh(c * a + 0.45 * e * Math.pow(c, 3));
     const p = d + i * Math.sin(d * Math.PI * (1.4 + e * 3.8));
-    r[s] = Qs(p / (1 + e * 0.55), -1, 1);
+    r[s] = clampNum(p / (1 + e * 0.55), -1, 1);
   }
   return r;
 };
@@ -1287,95 +1285,95 @@ class vZ {
     const o = r.enabled ? Math.sin(r.mix * Math.PI * 0.5) : 0;
     Mn(this.dryGain.gain, a, n, t ? 0.001 : 0.03);
     Mn(this.wetGain.gain, o, n, t ? 0.001 : 0.03);
-    Mn(this.preHighpass.frequency, en(40, 280, r.color * r.drive), n);
-    Mn(this.preTilt.gain, en(-3, 9, r.color), n);
-    Mn(this.driveGain.gain, en(1.2, 11.5, r.drive), n);
+    Mn(this.preHighpass.frequency, lerpNum(40, 280, r.color * r.drive), n);
+    Mn(this.preTilt.gain, lerpNum(-3, 9, r.color), n);
+    Mn(this.driveGain.gain, lerpNum(1.2, 11.5, r.drive), n);
     Mn(this.dcBlock.frequency, 22, n, t ? 0.001 : 0.05);
 
     const i = [300, 540, 920, 1480].map((y, x) => y * (1 + r.color * 0.9 + x * 0.05));
     const s = [360, 620, 1020, 1640].map((y, x) => y * (1 + r.color * 0.82 + x * 0.04));
     this.leftChain.filters.forEach((y, x) => {
       Mn(y.frequency, i[x], n);
-      Mn(y.Q, en(0.65, 1.45, r.color), n);
+      Mn(y.Q, lerpNum(0.65, 1.45, r.color), n);
     });
     this.rightChain.filters.forEach((y, x) => {
       Mn(y.frequency, s[x], n);
-      Mn(y.Q, en(0.7, 1.5, r.color), n);
+      Mn(y.Q, lerpNum(0.7, 1.5, r.color), n);
     });
 
     const l = r.motion;
-    o2(this.lfoSlow.frequency, en(0.05, 0.34, l), n.currentTime);
-    o2(this.lfoFast.frequency, en(0.11, 1.35, l), n.currentTime);
-    o2(this.lfoDrift.frequency, en(0.017, 0.12, l), n.currentTime);
+    o2(this.lfoSlow.frequency, lerpNum(0.05, 0.34, l), n.currentTime);
+    o2(this.lfoFast.frequency, lerpNum(0.11, 1.35, l), n.currentTime);
+    o2(this.lfoDrift.frequency, lerpNum(0.017, 0.12, l), n.currentTime);
 
     const c = [1, -1, 0.6, -0.45, -1, 1, -0.58, 0.42];
-    this.slowDepths.forEach((y, x) => Mn(y.gain, en(18, 650, l) * c[x], n));
-    this.fastDepths.forEach((y, x) => Mn(y.gain, en(6, 210, l) * -c[x] * 0.52, n));
-    this.driftDepths.forEach((y, x) => Mn(y.gain, en(2, 85, l) * (x % 2 === 0 ? 1 : -1), n));
+    this.slowDepths.forEach((y, x) => Mn(y.gain, lerpNum(18, 650, l) * c[x], n));
+    this.fastDepths.forEach((y, x) => Mn(y.gain, lerpNum(6, 210, l) * -c[x] * 0.52, n));
+    this.driftDepths.forEach((y, x) => Mn(y.gain, lerpNum(2, 85, l) * (x % 2 === 0 ? 1 : -1), n));
 
     const d = r.bloom;
-    Mn(this.leftDirectGain.gain, en(0.95, 0.55, d), n);
-    Mn(this.rightDirectGain.gain, en(0.95, 0.55, d), n);
-    Mn(this.leftDelayInput.gain, en(0.22, 0.8, d), n);
-    Mn(this.rightDelayInput.gain, en(0.22, 0.8, d), n);
-    Mn(this.leftDelay.delayTime, en(0.09, 0.36, d), n);
-    Mn(this.rightDelay.delayTime, en(0.12, 0.42, d), n);
-    Mn(this.leftDelayGain.gain, en(0.18, 0.68, d), n);
-    Mn(this.rightDelayGain.gain, en(0.18, 0.68, d), n);
+    Mn(this.leftDirectGain.gain, lerpNum(0.95, 0.55, d), n);
+    Mn(this.rightDirectGain.gain, lerpNum(0.95, 0.55, d), n);
+    Mn(this.leftDelayInput.gain, lerpNum(0.22, 0.8, d), n);
+    Mn(this.rightDelayInput.gain, lerpNum(0.22, 0.8, d), n);
+    Mn(this.leftDelay.delayTime, lerpNum(0.09, 0.36, d), n);
+    Mn(this.rightDelay.delayTime, lerpNum(0.12, 0.42, d), n);
+    Mn(this.leftDelayGain.gain, lerpNum(0.18, 0.68, d), n);
+    Mn(this.rightDelayGain.gain, lerpNum(0.18, 0.68, d), n);
 
-    wo(this.leftFeedbackHP.frequency, en(220, 580, r.color), n.currentTime);
-    wo(this.rightFeedbackHP.frequency, en(220, 580, r.color), n.currentTime);
-    wo(this.leftFeedbackLP.frequency, en(2400, 9800, r.color), n.currentTime);
-    wo(this.rightFeedbackLP.frequency, en(2400, 9800, r.color), n.currentTime);
+    wo(this.leftFeedbackHP.frequency, lerpNum(220, 580, r.color), n.currentTime);
+    wo(this.rightFeedbackHP.frequency, lerpNum(220, 580, r.color), n.currentTime);
+    wo(this.leftFeedbackLP.frequency, lerpNum(2400, 9800, r.color), n.currentTime);
+    wo(this.rightFeedbackLP.frequency, lerpNum(2400, 9800, r.color), n.currentTime);
 
     const p = r.feedback;
-    Mn(this.leftCrossFeedback.gain, en(0.04, 0.58, p), n);
-    Mn(this.rightCrossFeedback.gain, en(0.04, 0.58, p), n);
-    Mn(this.leftSelfFeedback.gain, en(0.01, 0.24, p), n);
-    Mn(this.rightSelfFeedback.gain, en(0.01, 0.24, p), n);
+    Mn(this.leftCrossFeedback.gain, lerpNum(0.04, 0.58, p), n);
+    Mn(this.rightCrossFeedback.gain, lerpNum(0.04, 0.58, p), n);
+    Mn(this.leftSelfFeedback.gain, lerpNum(0.01, 0.24, p), n);
+    Mn(this.rightSelfFeedback.gain, lerpNum(0.01, 0.24, p), n);
 
-    wo(this.leftShimmerHP.frequency, en(1700, 5200, r.color), n.currentTime);
-    wo(this.rightShimmerHP.frequency, en(1700, 5200, r.color), n.currentTime);
-    Mn(this.leftShimmerDelay.delayTime, en(0.018, 0.09, d), n);
-    Mn(this.rightShimmerDelay.delayTime, en(0.023, 0.11, d), n);
-    Mn(this.leftShimmerGain.gain, en(0.02, 0.22, d * r.color), n);
-    Mn(this.rightShimmerGain.gain, en(0.02, 0.22, d * r.color), n);
-    Mn(this.delayLfoDepthL.gain, en(8e-4, 0.012, l * d), n);
-    Mn(this.delayLfoDepthR.gain, en(-0.001, -0.014, l * d), n);
-    Mn(this.shimmerLfoDepthL.gain, en(2e-4, 0.0032, l * r.color), n);
-    Mn(this.shimmerLfoDepthR.gain, en(-3e-4, -0.0042, l * r.color), n);
+    wo(this.leftShimmerHP.frequency, lerpNum(1700, 5200, r.color), n.currentTime);
+    wo(this.rightShimmerHP.frequency, lerpNum(1700, 5200, r.color), n.currentTime);
+    Mn(this.leftShimmerDelay.delayTime, lerpNum(0.018, 0.09, d), n);
+    Mn(this.rightShimmerDelay.delayTime, lerpNum(0.023, 0.11, d), n);
+    Mn(this.leftShimmerGain.gain, lerpNum(0.02, 0.22, d * r.color), n);
+    Mn(this.rightShimmerGain.gain, lerpNum(0.02, 0.22, d * r.color), n);
+    Mn(this.delayLfoDepthL.gain, lerpNum(8e-4, 0.012, l * d), n);
+    Mn(this.delayLfoDepthR.gain, lerpNum(-0.001, -0.014, l * d), n);
+    Mn(this.shimmerLfoDepthL.gain, lerpNum(2e-4, 0.0032, l * r.color), n);
+    Mn(this.shimmerLfoDepthR.gain, lerpNum(-3e-4, -0.0042, l * r.color), n);
 
-    const b = (1 - Qs(r.stereoWidth, 0, 1)) * 0.5;
+    const b = (1 - clampNum(r.stereoWidth, 0, 1)) * 0.5;
     Mn(this.leftToLeft.gain, 1 - b, n);
     Mn(this.rightToRight.gain, 1 - b, n);
     Mn(this.leftToRight.gain, b, n);
     Mn(this.rightToLeft.gain, b, n);
 
-    wo(this.postCompressor.threshold, en(-21, -13, r.drive * 0.65 + d * 0.35), n.currentTime);
+    wo(this.postCompressor.threshold, lerpNum(-21, -13, r.drive * 0.65 + d * 0.35), n.currentTime);
     wo(this.postCompressor.knee, 18, n.currentTime);
-    wo(this.postCompressor.ratio, en(1.8, 3.1, d), n.currentTime);
-    wo(this.postCompressor.attack, en(0.01, 0.04, d), n.currentTime);
-    wo(this.postCompressor.release, en(0.12, 0.28, l), n.currentTime);
-    wo(this.postLowpass.frequency, en(3600, 15e3, r.color), n.currentTime);
-    wo(this.postPresence.frequency, en(1100, 3600, r.color), n.currentTime);
+    wo(this.postCompressor.ratio, lerpNum(1.8, 3.1, d), n.currentTime);
+    wo(this.postCompressor.attack, lerpNum(0.01, 0.04, d), n.currentTime);
+    wo(this.postCompressor.release, lerpNum(0.12, 0.28, l), n.currentTime);
+    wo(this.postLowpass.frequency, lerpNum(3600, 15e3, r.color), n.currentTime);
+    wo(this.postPresence.frequency, lerpNum(1100, 3600, r.color), n.currentTime);
     wo(this.postPresence.Q, 0.8, n.currentTime);
-    wo(this.postPresence.gain, en(0.5, 5, r.color * (1 - r.drive * 0.35)), n.currentTime);
+    wo(this.postPresence.gain, lerpNum(0.5, 5, r.color * (1 - r.drive * 0.35)), n.currentTime);
 
-    const g = 1 / en(1, 1.95, r.drive);
-    Mn(this.outputTrim.gain, Qs(r.outputGain * g, 0.25, 1.5), n);
+    const g = 1 / lerpNum(1, 1.95, r.drive);
+    Mn(this.outputTrim.gain, clampNum(r.outputGain * g, 0.25, 1.5), n);
   }
 
   setOptions(t) {
     if (this.destroyed) return;
     this.options = { ...this.options, ...t };
-    this.options.drive = Qs(this.options.drive, 0, 1);
-    this.options.color = Qs(this.options.color, 0, 1);
-    this.options.motion = Qs(this.options.motion, 0, 1);
-    this.options.feedback = Qs(this.options.feedback, 0, 1);
-    this.options.bloom = Qs(this.options.bloom, 0, 1);
-    this.options.mix = Qs(this.options.mix, 0, 1);
-    this.options.stereoWidth = Qs(this.options.stereoWidth, 0, 1);
-    this.options.outputGain = Qs(this.options.outputGain, 0, 1.5);
+    this.options.drive = clampNum(this.options.drive, 0, 1);
+    this.options.color = clampNum(this.options.color, 0, 1);
+    this.options.motion = clampNum(this.options.motion, 0, 1);
+    this.options.feedback = clampNum(this.options.feedback, 0, 1);
+    this.options.bloom = clampNum(this.options.bloom, 0, 1);
+    this.options.mix = clampNum(this.options.mix, 0, 1);
+    this.options.stereoWidth = clampNum(this.options.stereoWidth, 0, 1);
+    this.options.outputGain = clampNum(this.options.outputGain, 0, 1.5);
     this.applyAllOptions(!1);
   }
 
@@ -1406,7 +1404,6 @@ class vZ {
 }
 
 const AZ = (e, t = {}) => new vZ(e, t);
-const Jm = (e, t, n) => Math.max(t, Math.min(n, e));
 
 /**
  * EnterHoldPsyFx Dual-Lane Tempo-Synced Phaser + AM Tremolo:
@@ -1525,13 +1522,13 @@ const xZ = (e, t) => {
 
   const T = (_, G = e.currentTime) => {
     const j = !!_.enabled;
-    const N = Jm(_.bpm, 60, 220);
-    const W = Jm(_.depth, 0, 1);
-    const V = Jm(_.color, 0, 1);
-    const U = Jm(_.flicker, 0, 1);
-    const H = Jm(_.mix, 0, 1);
-    const q = Jm(_.bassMotion, 0, 1);
-    const K = Jm(_.outputGain, 0, 1.5);
+    const N = clampNumLo(_.bpm, 60, 220);
+    const W = clampNumLo(_.depth, 0, 1);
+    const V = clampNumLo(_.color, 0, 1);
+    const U = clampNumLo(_.flicker, 0, 1);
+    const H = clampNumLo(_.mix, 0, 1);
+    const q = clampNumLo(_.bassMotion, 0, 1);
+    const K = clampNumLo(_.outputGain, 0, 1.5);
     const Y = (N / 60) * 4 * (0.9 + U * 0.3);
 
     v.frequency.setTargetAtTime(j ? Y * 0.5 : 0.001, G, 0.08);
@@ -1611,9 +1608,6 @@ const RZ = { width: 1, height: 1 };
 /** 12 Just-Intonation consonance reference ratios within one octave [1..2]. */
 const CZ = [1, 16 / 15, 10 / 9, 9 / 8, 6 / 5, 5 / 4, 4 / 3, 3 / 2, 8 / 5, 5 / 3, 15 / 8, 2];
 
-const Vn = (e) => Math.max(0, Math.min(1, Number.isFinite(e) ? e : 0));
-const Lx = (e, t, n) => Math.max(t, Math.min(n, e));
-const Cb = (e, t, n) => e + (t - e) * n;
 const kZ = (e) => e * e * (3 - 2 * e);
 const F5 = (e, t) => 1 - Math.exp(-e / Math.max(Xs, t));
 const Rd = (e, t) => Math.hypot(e, t);
@@ -1647,7 +1641,7 @@ const __swarmContinuousPitchDiversity = (frequencies) => {
       pairs++;
     }
   }
-  return count < 2 || pairs === 0 ? 0 : Vn(diversity / pairs);
+  return count < 2 || pairs === 0 ? 0 : clampUnit(diversity / pairs);
 };
 
 /** Pitch-class Shannon entropy (normalized 12-EDO or continuous microtonal interval diversity). */
@@ -1667,7 +1661,7 @@ const IZ = (e, mode = "chromatic12") => {
     const o = a / n;
     r -= o * Math.log2(o);
   });
-  return Vn(r / Math.log2(12));
+  return clampUnit(r / Math.log2(12));
 };
 
 /** Pairwise Just-Intonation consonance score across up to 18 active particle frequencies. */
@@ -1687,11 +1681,11 @@ const EZ = (e) => {
         const f = Math.abs(Math.log2(c / p));
         if (f < d) d = f;
       });
-      n += 1 - Vn(d / 0.1);
+      n += 1 - clampUnit(d / 0.1);
       r += 1;
     }
   }
-  return r > 0 ? Vn(n / r) : 0;
+  return r > 0 ? clampUnit(n / r) : 0;
 };
 
 /** Estimates 2D swarm clustering on a 6×6 grid and close-pair radius (9% of viewport diagonal). */
@@ -1706,8 +1700,8 @@ const FZ = (e, t) => {
   for (let d = 0; d < n.length; d += 1) {
     let p = 0;
     const f = n[d];
-    const b = Lx(Math.floor((f.x / Math.max(1, t.width)) * s), 0, s - 1);
-    const g = Lx(Math.floor((f.y / Math.max(1, t.height)) * s), 0, s - 1);
+    const b = clampNumLo(Math.floor((f.x / Math.max(1, t.width)) * s), 0, s - 1);
+    const g = clampNumLo(Math.floor((f.y / Math.max(1, t.height)) * s), 0, s - 1);
     l.add(`${b}:${g}`);
     for (let y = d + 1; y < n.length; y += 1) {
       const x = n[y];
@@ -1718,7 +1712,7 @@ const FZ = (e, t) => {
     }
     if (p > i) i = p;
   }
-  const c = Vn(i / Math.max(1, n.length / 2));
+  const c = clampUnit(i / Math.max(1, n.length / 2));
   return { closePairs: o, densityPeak: c, clusterCount: Math.max(1, l.size) };
 };
 
@@ -1740,7 +1734,7 @@ const TZ = (e, t, n) => {
     const c = i / Math.max(Xs, Math.sqrt(s * l));
     if (c > r) r = c;
   }
-  return Vn((r - 0.55) / 0.45);
+  return clampUnit((r - 0.55) / 0.45);
 };
 
 /** Mean L1 distance between two equal-length feature vectors. */
@@ -1748,5 +1742,5 @@ const L5 = (e, t) => {
   if (!t || e.length !== t.length) return 0;
   let n = 0;
   for (let r = 0; r < e.length; r += 1) n += Math.abs(e[r] - t[r]);
-  return Vn(n / e.length);
+  return clampUnit(n / e.length);
 };

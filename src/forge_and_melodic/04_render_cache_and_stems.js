@@ -892,13 +892,10 @@ const A9e = {
   clap: "clap",
   perc: "perc"
 };
-function ZM(e, t, n) {
-  return Math.max(t, Math.min(n, e));
-}
 function ew(e, t) {
   const n = e.length;
   if (!n) return 0;
-  const a = ZM(t, 0, 1) * Math.max(0, n - 1),
+  const a = clampNumLo(t, 0, 1) * Math.max(0, n - 1),
     o = Math.floor(a),
     i = Math.min(n - 1, o + 1),
     s = a - o,
@@ -936,8 +933,8 @@ function D$(e) {
     return;
   }
   const d = Math.max(1e-4, r - n),
-    p = ZM((a - n) / d, 0, 1),
-    f = ZM((l - n) / d, p, 1),
+    p = clampNumLo((a - n) / d, 0, 1),
+    f = clampNumLo((l - n) / d, p, 1),
     b = Math.max(24, Math.ceil(c * 180)),
     g = new Float32Array(b);
   for (let y = 0; y < b; y += 1) {
@@ -1032,7 +1029,7 @@ function M9e(e) {
     d = new Float32Array(c);
   for (let p = 0; p < c; p += 1) {
     const f = p / Math.max(1, c - 1),
-      b = ZM((r - o + a * f) / Math.max(1e-4, i), 0, 1),
+      b = clampNumLo((r - o + a * f) / Math.max(1e-4, i), 0, 1),
       g = t && t.length > 1 ? ew(t, b) : 0,
       y = l && l.length > 1 ? ew(l, f) : 0;
     d[p] = g + y;

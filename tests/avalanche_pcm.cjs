@@ -50,7 +50,7 @@ async function single(record,frames){const {h,b}=await live(),out=output(),pcm=A
  // Worklet handoff as well as the independent PCM oracle above.
  const liveHost=await live(),listeners=new Set(),callbacks={};
  const controlContext={state:'running',sampleRate:48000,currentTime:0};
- const controlBox={...common,AbortController,__XenNodalSurfaces:{},Worker:class{},performance:{now:()=>0},queueMicrotask,GMe:()=>wasm,
+ const controlBox={...common,...require('./helpers/shared_numeric.cjs'),AbortController,__XenNodalSurfaces:{},Worker:class{},performance:{now:()=>0},queueMicrotask,GMe:()=>wasm,
   __XenAvalanche:{observe(){},dragging:()=>true,value:()=>null,onTimbre:(name,fn)=>{callbacks[name]=fn}},__XenLiveTempo:{clockWarp:()=>null},
   __entrophonCreateRenderWorker:()=>{const workerBox=box();let reply;workerBox.postMessage=data=>{reply=data};vm.runInContext(source.slice(iWorker,jWorker)+'\n__entrophonRenderWorkerMain();',workerBox);return {async send(data){await workerBox.onmessage({data});return reply;},dispose(){}};}};
  vm.createContext(controlBox);const holdHelpers=(()=>{const m=read('src/runtime/instrument/09_monitoring_and_manual_patterns.js'),x=require('./helpers/extract_function.cjs');return ['__xenHoldSlotGain','__xenHoldMicroRatio','__xenHoldVolumeVector','__xenHoldMicroVector','__xenHoldSlotDueMs','__xenHoldExpressive'].map(n=>x(m,n)).join('\n')})();vm.runInContext(holdHelpers+'\n'+read('src/audio/hold_resident.js')+'\n'+read('src/audio/hold_modulation.js')+'\nglobalThis.H=__XenHoldResident;globalThis.M=__XenHoldMod;',controlBox);

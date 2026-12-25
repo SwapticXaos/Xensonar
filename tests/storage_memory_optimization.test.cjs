@@ -7,6 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
+const { compileOne } = require(path.join(ROOT, 'tools/ts_module.cjs'));
 
 function makeStorage(initial = {}) {
   const map = new Map(Object.entries(initial).map(([k, v]) => [String(k), String(v)]));
@@ -773,6 +774,7 @@ test('Donor Library saves compacted PCM via putLarge and hydrates full 5-channel
 test('Fractalia stringify/parse chunked base64 round-trips >60KB Float32Arrays & deduplicates refs', () => {
   const ctx = makeSandbox();
   runSrc(ctx, 'src/01_app_runtime.js');
+  vm.runInContext(compileOne(path.join(ROOT, 'src/ts/runtime/versionedStore.ts')), ctx);
   runSrc(ctx, 'src/forge/fractalia/12_material_experiments.js');
 
   const fractalia = vm.runInContext('__FractaliaExperiments', ctx);

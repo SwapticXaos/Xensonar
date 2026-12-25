@@ -7,6 +7,8 @@
  */
 
 import type { AudioSeconds, FrequencyHz, Milliseconds, NormalizedUnit } from '../core/units';
+import { clampFinite as clampRange } from '../core/numeric';
+export { clampFinite as clampRange } from '../core/numeric';
 
 export type MaterialFitRoute = 'direct-root-follow-audio' | 'spectralforge-carrier-donor';
 export type MaterialSourceRole =
@@ -164,10 +166,6 @@ export interface MaterialBridgePayload {
 export type TonalAnchor =
   | { mode: 'flexible' }
   | { mode: 'fixed-hz'; rootHz: FrequencyHz | number };
-
-export function clampRange(value: number, min: number, max: number): number {
-  return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : min;
-}
 
 export function clampUnit(value: number): number {
   return clampRange(value, 0, 1);

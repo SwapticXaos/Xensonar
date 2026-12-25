@@ -1671,11 +1671,6 @@ const xt = new g5e(),
   Hk = new Map(),
   Wf = new Map(),
   qf = new Map();
-function Z1() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
 function b5e(e) {
   const t = Iy.get(e);
   if (t) return t;
@@ -1782,7 +1777,7 @@ async function RB(e) {
       Wf.set(e.lineageKey, { key: e.key, snapshot: snap, buffer: n }),
       __xenTrimLineageMap(Wf, 6),
       (t.cacheHits += 1),
-      (t.lastCacheHitAt = Z1()),
+      (t.lastCacheHitAt = clockMs()),
       { buffer: n, cacheHit: !0, partialRender: !1, reusedFraction: 1 }
     );
   }
@@ -1808,10 +1803,10 @@ async function RB(e) {
       Wf.set(e.lineageKey, { key: e.key, snapshot: o.snapshot, buffer: a.buffer }),
       QO(),
       (t.cacheHits += 1),
-      (t.lastCacheHitAt = Z1()),
+      (t.lastCacheHitAt = clockMs()),
       { buffer: a.buffer, cacheHit: !0, partialRender: !1, reusedFraction: 1 }
     );
-  ((t.rendersStarted += 1), (t.lastRenderStartedAt = Z1()));
+  ((t.rendersStarted += 1), (t.lastRenderStartedAt = clockMs()));
   let i = !1,
     s = 0;
   const l = Promise.resolve()
@@ -1829,7 +1824,7 @@ async function RB(e) {
           (s = Math.max(0, 1 - o.plan.renderFraction)));
       } else c = await e.renderFull();
       ((t.rendersCompleted += 1),
-        (t.lastRenderCompletedAt = Z1()),
+        (t.lastRenderCompletedAt = clockMs()),
         D0.delete(e.key),
         D0.set(e.key, c),
         Wf.delete(e.lineageKey),
@@ -2054,9 +2049,6 @@ async function __f352LegacyExportDonor(e, t, returnPcmBuffer = false) {
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
-function dx(e) {
-  return Number.isFinite(e) ? Math.max(0, Math.min(1, e)) : 0;
-}
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */

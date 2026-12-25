@@ -448,7 +448,6 @@ function __f35612PutWorkerGet(){
     clearTimeout(__f35612PutIdle);__f35612PutIdle=setTimeout(()=>{if(!__f35612PutWaits.size&&__f35612PutWorker){__f35612PutWorker.terminate();__f35612PutWorker=null}},20000)};
   return __f35612PutWorker;
 }
-const __f35612Yield=()=>new Promise(r=>setTimeout(r,0));
 // Mirror of row: every distinct typed array is replaced by its own fresh copy (shared references stay shared, as in a
 // structured clone); everything else is left for postMessage to clone. Returns null when the row carries < 8 MB of PCM.
 async function __f35612DetachedCopy(row){
@@ -457,7 +456,7 @@ async function __f35612DetachedCopy(row){
     if(v instanceof ArrayBuffer||(typeof Blob!=='undefined'&&v instanceof Blob))return;if(Array.isArray(v)){for(const x of v)scan(x,d+1);return}for(const k of Object.keys(v))scan(v[k],d+1)};
   scan(row,0);if(bytes<512*1024)return null;
   const STEP=1<<21;// 2 Mi elements per slice (8 MB Float32): a few ms each
-  for(const src of arrays.keys()){const copy=new src.constructor(src.length);for(let a=0;a<src.length;a+=STEP){copy.set(src.subarray(a,Math.min(src.length,a+STEP)),a);if(src.length>STEP)await __f35612Yield()}arrays.set(src,copy)}
+  for(const src of arrays.keys()){const copy=new src.constructor(src.length);for(let a=0;a<src.length;a+=STEP){copy.set(src.subarray(a,Math.min(src.length,a+STEP)),a);if(src.length>STEP)await yieldTask()}arrays.set(src,copy)}
   const seen=new Map();
   const mirror=(v,d)=>{if(!v||typeof v!=='object'||d>8)return v;if(ArrayBuffer.isView(v))return arrays.get(v)||v;if(v instanceof ArrayBuffer||(typeof Blob!=='undefined'&&v instanceof Blob))return v;if(seen.has(v))return seen.get(v);
     if(Array.isArray(v)){const out=[];seen.set(v,out);for(const x of v)out.push(mirror(x,d+1));return out}
@@ -832,7 +831,7 @@ function __wave39Body(e, profile, frequency, gain, options) {
   e={...e,destination:__XenAvalanche.route(ctx,__XenAvalanche.lane(options),e.destination)};
   const modal=e.modal.modes[1]?.freq??e.modal.modes[0]?.freq??frequency;
   const coupling=.28+e.controls.coupling*.72;
-  const scaled=Me(gain*Me(options?.bodyScale??1,0,1.25),0,1.4);
+  const scaled=clampNum(gain*clampNum(options?.bodyScale??1,0,1.25),0,1.4);
   if(scaled<=.001)return false;
   if(route.host.waveBodyDestination!==e.destination){
     if(route.host.waveBodyDestination)try{route.host.node.disconnect(route.host.waveBodyDestination,7,0)}catch{}
@@ -874,24 +873,24 @@ function __wave39WarmNoise(ctx,buffer) {
 // F3.29: use existing color voices/body filter; no extra per-note WebAudio graph.
 function __ent29Gradient(spec, gradient) {
   if (!gradient || !Number.isFinite(gradient.amount) || gradient.amount <= 0) return spec;
-  const wire=Wn(Number.isFinite(gradient.wire)?gradient.wire:0,0,1);
-  const shine=Wn(Number.isFinite(gradient.shine)?gradient.shine:0,0,1);
+  const wire=clampNumLo(Number.isFinite(gradient.wire)?gradient.wire:0,0,1);
+  const shine=clampNumLo(Number.isFinite(gradient.shine)?gradient.shine:0,0,1);
   if (wire===0 && shine===0) return spec;
   // Keep the selected color interval family, shifting its upper colors farther.
   for (let i=0;i<spec.colorFreqs.length;i++) {
-    spec.colorFreqs[i]=Wn(spec.colorFreqs[i]*Math.pow(2,(i+1)*(wire*.12+shine*.38)),10,24000);
+    spec.colorFreqs[i]=clampNumLo(spec.colorFreqs[i]*Math.pow(2,(i+1)*(wire*.12+shine*.38)),10,24000);
     spec.colorGains[i]*=1+wire*(.8-i*.1)+shine*(1.3+i*.4);
   }
   // Shape the dominant path as well as its quieter color voices.
-  spec.filterFreq=Wn(spec.filterFreq*Math.pow(2,1.45*(shine-wire)),40,19000);
-  spec.drive=Wn(spec.drive+wire*.65+shine*.28,0,8);
-  spec.filterEnvAmount=Wn(spec.filterEnvAmount+shine*.22+wire*.06,0,2);
-  spec.filterQ=Wn(spec.filterQ+wire*1.1+shine*.45,.1,26);
+  spec.filterFreq=clampNumLo(spec.filterFreq*Math.pow(2,1.45*(shine-wire)),40,19000);
+  spec.drive=clampNumLo(spec.drive+wire*.65+shine*.28,0,8);
+  spec.filterEnvAmount=clampNumLo(spec.filterEnvAmount+shine*.22+wire*.06,0,2);
+  spec.filterQ=clampNumLo(spec.filterQ+wire*1.1+shine*.45,.1,26);
   const bodyBase=Math.max(80,spec.tunedFreq*1.5);
-  const bodyTarget=Wn((gradient.jawariFreqStart*(wire/(wire+shine))+
-    gradient.vowel2Start*(shine/(wire+shine)))*Math.pow(Wn(spec.tunedFreq/220,.5,4),.08),80,19000);
-  spec.gradientBodyFreq=Wn(bodyBase*Math.pow(bodyTarget/bodyBase,Wn(gradient.amount,0,1)),80,19000);
-  spec.gradientBodyQ=Wn(3.2+wire*2.8+shine*1.2,.1,12);
+  const bodyTarget=clampNumLo((gradient.jawariFreqStart*(wire/(wire+shine))+
+    gradient.vowel2Start*(shine/(wire+shine)))*Math.pow(clampNumLo(spec.tunedFreq/220,.5,4),.08),80,19000);
+  spec.gradientBodyFreq=clampNumLo(bodyBase*Math.pow(bodyTarget/bodyBase,clampNumLo(gradient.amount,0,1)),80,19000);
+  spec.gradientBodyQ=clampNumLo(3.2+wire*2.8+shine*1.2,.1,12);
   spec.gradientBodyGain=.08+spec.reverbAmount*.14+spec.colorAmount*.04+wire*.10+shine*.16;
   return spec;
 }

@@ -75,9 +75,9 @@ function Sve(e) {
     if (!f || A < 180) {
       l(null);
       if (seekTo) {
-        seekTo(bve(p, c, Me));
+        seekTo(bve(p, c, clampNum));
       } else if (a) {
-        a.currentTime = bve(p, c, Me) / 1e3;
+        a.currentTime = bve(p, c, clampNum) / 1e3;
       }
       return;
     }

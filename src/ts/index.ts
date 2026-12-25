@@ -5,11 +5,14 @@
  * Lazy room contract chunks (`waveContracts`, `psylabContracts`, `xenpolarContracts`) remain
  * in their respective deferred room sections so startup cost stays minimal. */
 
+export * as numeric from './core/numeric';
 export * as units from './core/units';
 export * as roomBus from './runtime/roomBus';
 export * as coreContracts from './runtime/coreContracts';
 export * as versionedStore from './runtime/versionedStore';
 export * as forgeContracts from './forge/forgeContracts';
+export * as spektralSynthese from './forge/spektralSynthese';
+export * as donorTimbreAtlas from './forge/donorTimbreAtlas';
 export * as melodicContracts from './melodic/melodicContracts';
 export * as audioPressureMap from './runtime/audioPressureMap';
 export * as localFieldCurves from './runtime/localFieldCurves';

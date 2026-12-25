@@ -7,7 +7,7 @@
 function O1e(e, t) {
   e.port.onmessage = (n) => {
     const r = n.data || {},
-      a = N1e();
+      a = clockMs();
     if (r.type === "wave-starter-shadow-ready") {
       t.snapshot = On(
         Nn({
@@ -727,11 +727,6 @@ const _1e = mL;
 let Y2 = null,
   Rn = null,
   xg = 0;
-function wy() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
 function z1e(e, t) {
   return {
     ctx: null,
@@ -743,7 +738,7 @@ function z1e(e, t) {
       Nn({
         status: "unsupported",
         requestedAtMs: t,
-        completedAtMs: wy(),
+        completedAtMs: clockMs(),
         detail: e,
         fileOriginLikelyBlocked: e.includes("file-origin")
       })
@@ -751,7 +746,7 @@ function z1e(e, t) {
   };
 }
 async function j1e(e) {
-  const t = wy();
+  const t = clockMs();
   On(Nn({ status: "loading", requestedAtMs: t, detail: "wave-starter-shadow-pilot-requested" }));
   const n = aW(e);
   if (n !== "supported") return z1e(n, t);
@@ -785,7 +780,7 @@ async function j1e(e) {
         Nn({
           status: "loaded",
           requestedAtMs: t,
-          completedAtMs: wy(),
+          completedAtMs: clockMs(),
           keepAliveConnected: !0,
           outputConnected: !0,
           detail: "wave-starter-shadow-pilot-loaded-parallel-mix-gated-after-shape-proof"
@@ -820,7 +815,7 @@ async function j1e(e) {
         Nn({
           status: "failed",
           requestedAtMs: t,
-          completedAtMs: wy(),
+          completedAtMs: clockMs(),
           detail: "wave-starter-shadow-pilot-load-failed",
           errorMessage: r instanceof Error ? r.message : String(r)
         })
@@ -1023,7 +1018,7 @@ function U1e(e, t) {
     ? (Mg(e).then((n) => {
         if (!Rn?.node || n.status !== "loaded") return;
         const r = (xg += 1),
-          a = wy();
+          a = clockMs();
         ((Rn.snapshot = On(
           Nn({
             ...Rn.snapshot,
@@ -1057,9 +1052,6 @@ function jI(e) {
 function np(e, t) {
   const n = jI(t);
   return n === null || !Number.isFinite(e) ? null : Math.max(0, Math.round(e - n));
-}
-function $1e(e) {
-  return Number.isFinite(e) ? Number(e.toFixed(3)) : 0;
 }
 function X1e(e) {
   const t = np(e.nowMs, e.pendingRequestedAtMs),
@@ -1107,7 +1099,7 @@ function X1e(e) {
       pendingSlotAgeMs: t,
       timerActive: e.timerActive,
       latestIntentSlotActive: l,
-      pressureBias: $1e(e.pressureBias),
+      pressureBias: round3(e.pressureBias),
       activeScheduledToneCount: Math.max(0, Math.round(e.activeScheduledToneCount)),
       lastAdmissionKind: e.lastAdmissionKind,
       lastAdmissionReason: e.lastAdmissionReason,
@@ -1361,8 +1353,8 @@ function pL(e) {
     }),
     r = Math.max(0.12, Math.min(3.35, 1 + e.swell * 2.35)),
     a = iZ(launchX, e.waveVolumeGradientEnabled, e.waveVolumeGradientX),
-    o = e.options?.microOrchestrated ? Me(e.options.microGainScale ?? 0.84, 0.32, 1) : 1,
-    i = e.options?.microOrchestrated ? Me(e.options.microVoiceDemandMul ?? 0.82, 0.28, 1) : 1,
+    o = e.options?.microOrchestrated ? clampNum(e.options.microGainScale ?? 0.84, 0.32, 1) : 1,
+    i = e.options?.microOrchestrated ? clampNum(e.options.microVoiceDemandMul ?? 0.82, 0.28, 1) : 1,
     s =
       e.runtimeVolume *
       r *

@@ -1163,7 +1163,7 @@ function U6({
                                             f((xe) => ({
                                               ...xe,
                                               periodCents: Pi(
-                                                Vl(
+                                                clampNum(
                                                   Number(se.target.value) || xe.periodCents,
                                                   400,
                                                   4e3
@@ -1173,7 +1173,7 @@ function U6({
                                           onBlur: () =>
                                             f((se) => ({
                                               ...se,
-                                              periodCents: Pi(Vl(se.periodCents, 400, 4e3))
+                                              periodCents: Pi(clampNum(se.periodCents, 400, 4e3))
                                             })),
                                           className:
                                             "w-full rounded border border-fuchsia-900/50 bg-black/25 px-3 py-1.5 text-sm text-fuchsia-50"

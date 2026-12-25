@@ -20,9 +20,6 @@ function VMe() {
   } catch {}
   return !0;
 }
-function WMe(e, t, n) {
-  return Math.max(t, Math.min(n, Number.isFinite(e) ? e : t));
-}
 async function s9(e) {
   if (i9.has(e)) {
     bn("worklet-loader", "already-registered", { state: e.state, sampleRate: e.sampleRate });
@@ -360,7 +357,7 @@ function QMe(e) {
               : rawPlan;
           const G = w.prepareAuxTargets ? w.prepareAuxTargets() : w.auxTargets;
           G && R.syncDirectMirrorTargets(G);
-          const j = WMe(w.volume * 0.35, 0, 0.12),
+          const j = clampFinite(w.volume * 0.35, 0, 0.12),
             N = w.volume > 0 ? j / w.volume : 0,
             W = zMe({
               plan: _,
@@ -1091,7 +1088,7 @@ function twe(e, t) {
     const { now: f, ticket: b, overloadSoftening: g, gainScale: y, auxTargets: x } = p,
       A = a ? t.dur * 6 : t.dur,
       M = Zxe(e.ctx),
-      v = Jq(),
+      v = clockMs(),
       w = t.options?.prominence ?? 1,
       R = i > 0 ? 0 : Math.max(oMe(M, v), b?.plan.load ?? 0);
     if (

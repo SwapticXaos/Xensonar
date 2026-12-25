@@ -396,10 +396,6 @@ const tR = "xensonar-root-follow-loop-ui-v1",
   },
   ax = { ripples: 32, sectorPulses: 18 },
   j9 = ({ waveRadius: e, baseWaveMaxRadius: t, clampValue: n }) => t * n(e ?? 1, 0.35, 2.2),
-  G9 = () =>
-    typeof performance < "u" && typeof performance.now == "function"
-      ? performance.now()
-      : Date.now(),
   H9 = ({
     refs: e,
     waveRadius: t,
@@ -413,7 +409,7 @@ const tR = "xensonar-root-follow-loop-ui-v1",
       y = h?.y ?? e.cursorY;
     if (e.ripples.length >= ax.ripples)
       return { cursorX: x, cursorY: y, isSector: !1, direction: o };
-    const i = G9(),
+    const i = clockMs(),
       s = {
         x,
         y,
@@ -444,7 +440,7 @@ const tR = "xensonar-root-follow-loop-ui-v1",
       : Math.max(0, Math.min(ax.sectorPulses, Math.floor(i)));
     if (e.sectorPulses.length >= s)
       return { cursorX: e.cursorX, cursorY: e.cursorY, isSector: !0, direction: o };
-    const l = G9(),
+    const l = clockMs(),
       c = {
         x: e.cursorX,
         y: e.cursorY,

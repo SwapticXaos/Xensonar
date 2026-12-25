@@ -157,7 +157,7 @@ async function Fye(e) {
           loopEndSec: E,
           stepSec: Ue,
           windowSec: O.windowMs / 1e3,
-          rawTargetHz: Me(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
+          rawTargetHz: clampNum(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
           entryRootHz: n.rootHz ?? null,
           sessionAnchorHz: e.sessionAnchorHz,
           smoothedRootHz: e.materialSmoothedRootHz ?? null,
@@ -211,7 +211,7 @@ async function Fye(e) {
         planSequence: Math.max(1, Math.floor(t.currentTime * 1e3)),
         sessionAnchorHz: e.sessionAnchorHz,
         previousSmoothedRootHz: e.materialSmoothedRootHz ?? null,
-        rawLiveTargetHz: Me(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
+        rawLiveTargetHz: clampNum(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
         stepSec: Ie,
         densityScale: B.densityScale,
         gainBase: 1,
@@ -440,7 +440,7 @@ async function Fye(e) {
         planSequence: Q++,
         sessionAnchorHz: tt,
         previousSmoothedRootHz: dt,
-        rawLiveTargetHz: Me(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
+        rawLiveTargetHz: clampNum(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
         stepSec: Qe,
         densityScale: B.densityScale,
         gainBase: K.stableLaneProven ? 0.058 : 0.042,
@@ -485,7 +485,7 @@ async function Fye(e) {
         at = Math.max(0.001, M - ut),
         qe = Math.max(0.001, w - Ve),
         mt = Math.min(Ne, at, qe),
-        It = Me(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
+        It = clampNum(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
         Ct = R3({
           liveTempoBpm: __lfBpm,
           buffer: l,
@@ -789,7 +789,7 @@ async function Fye(e) {
       planSequence: Q++,
       sessionAnchorHz: ce,
       previousSmoothedRootHz: ge,
-      rawLiveTargetHz: Me(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
+      rawLiveTargetHz: clampNum(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
       stepSec: fe,
       densityScale: B.densityScale,
       gainBase: K.stableLaneProven ? 0.052 : 0.038,
@@ -821,7 +821,7 @@ async function Fye(e) {
   const Ce = Math.min(t.currentTime + ue, w),
     Re = [];
   for (; Ae < Ce;) {
-    const Ie = Me(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
+    const Ie = clampNum(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
       Qe = Math.min(he, M, Math.max(0.001, w - Ae)),
       Ne = R3({
         liveTempoBpm: __lfBpm,
@@ -1094,22 +1094,19 @@ async function Fye(e) {
 const K3 = 0.005,
   pM = 1e-4,
   q2 = 0.0035;
-function ol(e, t) {
-  return Number.isFinite(e) ? e : t;
-}
 function hM(e, t = pM) {
-  const n = ol(e, t);
+  const n = finiteOr(e, t);
   return Math.max(pM, n);
 }
 function Jp(e, t, n) {
-  const r = ol(t, e.currentTime),
-    a = Math.max(0, ol(n, 0));
+  const r = finiteOr(t, e.currentTime),
+    a = Math.max(0, finiteOr(n, 0));
   return e.currentTime <= r + a;
 }
 function fW(e) {
   const { audioCtx: t } = e,
-    n = ol(e.intendedStartTime, t.currentTime),
-    r = Math.max(0.001, ol(e.minLeadSec ?? K3, K3)),
+    n = finiteOr(e.intendedStartTime, t.currentTime),
+    r = Math.max(0.001, finiteOr(e.minLeadSec ?? K3, K3)),
     a = t.currentTime,
     o = Math.max(n, a + r),
     i = Math.max(0, a - n),
@@ -1124,10 +1121,10 @@ function fW(e) {
 function sL(e) {
   const { param: t, audioCtx: n, intendedStartTime: r, peakValue: a } = e,
     o = hM(e.baseValue ?? pM),
-    i = Math.max(0.001, ol(e.attackDurationSec, q2)),
-    s = Math.max(0.0015, ol(e.minCatchUpRampSec ?? q2, q2)),
+    i = Math.max(0.001, finiteOr(e.attackDurationSec, q2)),
+    s = Math.max(0.0015, finiteOr(e.minCatchUpRampSec ?? q2, q2)),
     l = fW({ audioCtx: n, intendedStartTime: r, minLeadSec: e.minLeadSec }),
-    c = ol(r, n.currentTime) + i,
+    c = finiteOr(r, n.currentTime) + i,
     d = l.safeStartTime >= c,
     p = d ? l.safeStartTime + s : c;
   try {
@@ -1143,10 +1140,10 @@ function lL(e) {
   const { param: t, audioCtx: n } = e,
     r = hM(e.baseValue ?? pM),
     a = hM(e.startValue ?? r),
-    o = Math.max(0.004, ol(e.releaseDurationSec, 0.02)),
+    o = Math.max(0.004, finiteOr(e.releaseDurationSec, 0.02)),
     i = Math.max(
-      ol(e.releaseStartTime, n.currentTime),
-      n.currentTime + Math.max(0.001, ol(e.minLeadSec ?? 0.001, 0.001))
+      finiteOr(e.releaseStartTime, n.currentTime),
+      n.currentTime + Math.max(0.001, finiteOr(e.minLeadSec ?? 0.001, 0.001))
     ),
     s = i + o;
   return (t.setValueAtTime(a, i), t.exponentialRampToValueAtTime(r, s), s);
@@ -1227,7 +1224,7 @@ function __xenP7389FastReconnectSynth({ ctx, refs, targetHz, anchorHz, timeConst
     anchorHz <= 0
   )
     return false;
-  const ratio = Me(targetHz / anchorHz, 0.125, 8);
+  const ratio = clampNum(targetHz / anchorHz, 0.125, 8);
   const voices = refs.activeSynthVoicesRef?.current;
   if (!voices) return false;
   Dye({ now: ctx.currentTime, ratio, activeSynthVoices: voices, timeConstantSec });
@@ -1339,7 +1336,7 @@ function Oye(e) {
         releaseDurationSec: b,
         startValue: p
       }) + 0.03;
-  (v.pan.setValueAtTime(Me(g, -1, 1), R),
+  (v.pan.setValueAtTime(clampNum(g, -1, 1), R),
     M.gain.setValueAtTime(1, R),
     $F(M, Xne(y, "dynamic-fade"), R, l, E),
     e.compiledGainCurve?.length &&
@@ -1387,7 +1384,7 @@ function Oye(e) {
       j.connect(A));
     const Z = Math.max(300, (q - t.currentTime + 0.18) * 1e3);
     (r({ node: G }), r({ node: j, cleanupDelayMs: Z }));
-    const te = Me(d / Math.max(1, c), 0.125, 8);
+    const te = clampNum(d / Math.max(1, c), 0.125, 8);
     (Nye({
       activeSynthVoices: a,
       id: `${o}:${B}`,
@@ -1890,9 +1887,6 @@ const Hye = {
     }
   ]
 };
-function us(e, t, n) {
-  return Math.max(t, Math.min(n, e));
-}
 function yW(e, t) {
   const n =
     typeof t?.instrumentPresetOverride == "string" ? String(t.instrumentPresetOverride) : null;
@@ -2078,16 +2072,16 @@ function uo(e, t) {
   return {
     oscillators: n.map((i) => ({
       type: i.type,
-      gain: us(0.14 * i.volumeMul, 0.04, 0.34),
+      gain: clampNumLo(0.14 * i.volumeMul, 0.04, 0.34),
       freqMul: i.freqMul,
       startOffsetSec: i.offsetSeconds ?? 0,
-      durationMul: us((i.durationSeconds ?? r) / r, 0.18, 1.2)
+      durationMul: clampNumLo((i.durationSeconds ?? r) / r, 0.18, 1.2)
     })),
     filterType: a >= 2200 ? "bandpass" : a <= 900 ? "lowpass" : "highpass",
-    filterFrequency: us(a, 420, 5200),
-    filterQ: us(o, 0.5, 4.5),
+    filterFrequency: clampNumLo(a, 420, 5200),
+    filterQ: clampNumLo(o, 0.5, 4.5),
     attackScale: t?.attackScale ?? 0.03,
-    releaseScale: t?.releaseScale ?? us(r * 0.55, 0.14, 0.9),
+    releaseScale: t?.releaseScale ?? clampNumLo(r * 0.55, 0.14, 0.9),
     transientGain: t?.transientGain ?? 0.12,
     panSpread: t?.panSpread ?? 0.18,
     octaveBias: t?.octaveBias
@@ -2477,17 +2471,17 @@ function qye(e) {
     o = e === "cello" || e === "membrane_bloom" ? -1 : void 0;
   return {
     oscillators: [
-      { type: t.oscA, gain: us(t.gainA * 10, 0.12, 0.32), freqMul: 1 },
+      { type: t.oscA, gain: clampNumLo(t.gainA * 10, 0.12, 0.32), freqMul: 1 },
       {
         type: t.oscB,
-        gain: us((t.gainBBase + t.gainBProfile) * (n ? 4.5 : 10), 0.035, n ? 0.11 : 0.24),
+        gain: clampNumLo((t.gainBBase + t.gainBProfile) * (n ? 4.5 : 10), 0.035, n ? 0.11 : 0.24),
         freqMul: r,
         detune: a
       }
     ],
     filterType: t.filterType,
-    filterFrequency: us(t.cutoffBase + t.cutoffSpan * 0.35, 380, 3600),
-    filterQ: us(t.qBase + t.qSpan * 0.2, 0.5, 4.2),
+    filterFrequency: clampNumLo(t.cutoffBase + t.cutoffSpan * 0.35, 380, 3600),
+    filterQ: clampNumLo(t.qBase + t.qSpan * 0.2, 0.5, 4.2),
     attackScale: 0.22,
     releaseScale: 0.92,
     transientGain: 0.03,
@@ -2504,11 +2498,11 @@ function Qye(e) {
         ...n,
         oscillators: n.oscillators.map((r, a) => ({
           ...r,
-          gain: us(r.gain * t.collision.ampMul * (a === 0 ? 1 : 0.82), 0.03, 0.34),
+          gain: clampNumLo(r.gain * t.collision.ampMul * (a === 0 ? 1 : 0.82), 0.03, 0.34),
           freqMul: (r.freqMul ?? 1) * t.collision.freqMul
         })),
-        attackScale: us(n.attackScale * 0.9, 0.01, 0.2),
-        releaseScale: us(n.releaseScale * 0.9, 0.12, 0.9)
+        attackScale: clampNumLo(n.attackScale * 0.9, 0.01, 0.2),
+        releaseScale: clampNumLo(n.releaseScale * 0.9, 0.12, 0.9)
       }
     : null;
 }

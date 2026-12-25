@@ -870,10 +870,8 @@ function Aue(e) {
   return `Mycelium: ${t.activeNodeLabel ?? "-"} · Energy ${t.maxEnergy.toFixed(2)} · Drift ${t.myceliumBallSpeed.toFixed(2)} · constellation ${t.constellationRatios.map((s) => s.toFixed(2)).join("/")} · pull ${t.constellationTension.toFixed(2)} · Flux ${t.constellationFlux.toFixed(2)} · body ${n ? r : "Bypass"} · Prime ${a !== null ? `${Math.round(i(a))}Hz/${o}` : "-"}`;
 }
 const ay = { coupling: 0.72, material: 0.58, air: 0.34, roughness: 0.42, resonance: 0.64 },
-  zr = (e, t, n) => Math.min(n, Math.max(t, e)),
-  xue = (e, t, n) => e + (t - e) * n,
   uH = (e, t, n) => {
-    const r = zr(e * 0.54 + n * 0.26 + t * 0.2, 0, 1);
+    const r = clampNum(e * 0.54 + n * 0.26 + t * 0.2, 0, 1);
     return r < 0.22
       ? "Membran"
       : r < 0.42
@@ -885,29 +883,29 @@ const ay = { coupling: 0.72, material: 0.58, air: 0.34, roughness: 0.42, resonan
             : "Glass";
   },
   dH = (e, t, n) => {
-    const r = zr(e.constellationTension ?? e.tensionField ?? 0, 0, 1),
-      a = zr(e.constellationFlux ?? 0, 0, 1),
-      o = zr(e.constellationBrightness ?? 0.5, 0, 1),
-      i = zr(n.material, 0, 1),
-      s = zr(n.resonance, 0, 1),
-      l = zr(e.coherence ?? 0, 0, 1),
-      c = zr(t.density, 0, 1),
-      d = zr(t.roughness, 0, 1),
-      p = zr(t.air, 0, 1),
-      f = zr(0.16 + r * 0.24 + a * 0.32 + i * 0.18 + d * 0.12, 0, 1),
-      b = zr(0.08 + p * 0.5 + a * 0.18 + (1 - c) * 0.1, 0, 1),
-      g = zr(xue(0.22, 0.88, 1 - s * 0.74 - o * 0.1 + c * 0.08), 0.12, 0.96),
-      y = zr(0.02 + r * 0.22 + d * 0.28 + i * 0.16, 0, 0.74),
-      x = zr(0.06 + f * 0.32 + d * 0.24, 0.04, 0.82),
-      A = zr(0.04 + i * 0.2 + o * 0.16 + d * 0.18, 0.03, 0.76),
-      M = zr(1 - (t.drift * 0.52 + (1 - l) * 0.34 + y * 0.18), 0.08, 1),
-      v = zr(n.coupling * 0.54 + s * 0.22 + a * 0.14 + r * 0.1, 0, 1),
-      w = zr(s * 0.58 + o * 0.18 + c * 0.14 + l * 0.1, 0, 1),
+    const r = clampNum(e.constellationTension ?? e.tensionField ?? 0, 0, 1),
+      a = clampNum(e.constellationFlux ?? 0, 0, 1),
+      o = clampNum(e.constellationBrightness ?? 0.5, 0, 1),
+      i = clampNum(n.material, 0, 1),
+      s = clampNum(n.resonance, 0, 1),
+      l = clampNum(e.coherence ?? 0, 0, 1),
+      c = clampNum(t.density, 0, 1),
+      d = clampNum(t.roughness, 0, 1),
+      p = clampNum(t.air, 0, 1),
+      f = clampNum(0.16 + r * 0.24 + a * 0.32 + i * 0.18 + d * 0.12, 0, 1),
+      b = clampNum(0.08 + p * 0.5 + a * 0.18 + (1 - c) * 0.1, 0, 1),
+      g = clampNum(lerpNum(0.22, 0.88, 1 - s * 0.74 - o * 0.1 + c * 0.08), 0.12, 0.96),
+      y = clampNum(0.02 + r * 0.22 + d * 0.28 + i * 0.16, 0, 0.74),
+      x = clampNum(0.06 + f * 0.32 + d * 0.24, 0.04, 0.82),
+      A = clampNum(0.04 + i * 0.2 + o * 0.16 + d * 0.18, 0.03, 0.76),
+      M = clampNum(1 - (t.drift * 0.52 + (1 - l) * 0.34 + y * 0.18), 0.08, 1),
+      v = clampNum(n.coupling * 0.54 + s * 0.22 + a * 0.14 + r * 0.1, 0, 1),
+      w = clampNum(s * 0.58 + o * 0.18 + c * 0.14 + l * 0.1, 0, 1),
       R = {
-        fundamental: zr(0.52 + c * 0.24 + l * 0.14 - p * 0.12, 0.25, 1.2),
-        formant: zr(0.42 + w * 0.42 + o * 0.14, 0.18, 1.15),
-        shimmer: zr(0.2 + o * 0.46 + p * 0.3 + a * 0.1, 0.1, 1.25),
-        roughness: zr(0.1 + d * 0.58 + y * 0.24, 0.06, 1.2)
+        fundamental: clampNum(0.52 + c * 0.24 + l * 0.14 - p * 0.12, 0.25, 1.2),
+        formant: clampNum(0.42 + w * 0.42 + o * 0.14, 0.18, 1.15),
+        shimmer: clampNum(0.2 + o * 0.46 + p * 0.3 + a * 0.1, 0.1, 1.25),
+        roughness: clampNum(0.1 + d * 0.58 + y * 0.24, 0.06, 1.2)
       };
     return {
       materialLabel: uH(i, r, o),
@@ -1709,7 +1707,6 @@ function rde(e, t, n) {
     };
   return (o.push(i), { width: n.targetWidth, height: n.targetHeight, entities: o });
 }
-const H4 = (e, t, n) => Math.min(n, Math.max(t, e));
 function ade(e, t, n, r, a, o, i) {
   const s = n / i.width,
     l = r / i.height,
@@ -1748,7 +1745,7 @@ function hH(e, t, n, r, a, o, i) {
     d = (a - i.left) * l,
     p = (o - i.top) * c,
     f = e.current.nodes[s.nodeIndex];
-  f && ((f.x = H4(d - s.offsetX, 16, n - 16)), (f.y = H4(p - s.offsetY, 16, r - 16)));
+  f && ((f.x = clampNum(d - s.offsetX, 16, n - 16)), (f.y = clampNum(p - s.offsetY, 16, r - 16)));
 }
 function fH(e) {
   e.current = { nodeIndex: null, offsetX: 0, offsetY: 0 };

@@ -8,8 +8,7 @@
 
 const M2 = 400,
   w2 = 1760,
-  A4 = 0.1,
-  tie = (e, t, n) => Math.min(n, Math.max(t, e));
+  A4 = 0.1;
 function nie({
   nParamsUI: e,
   updateNParams: t,
@@ -59,7 +58,7 @@ function nie({
                 step: A4,
                 value: e.gridBase,
                 onChange: (I) => {
-                  const E = tie(parseFloat(I.target.value), M2, w2),
+                  const E = clampNum(parseFloat(I.target.value), M2, w2),
                     F = Math.round(E * 10) / 10;
                   (t({ gridBase: F }), A(F.toFixed(1)));
                 },
@@ -75,7 +74,7 @@ function nie({
                 "aria-label": "Reference Pitch Hz",
                 "data-xen-grid-base-digits": "true",
                 onChange: (v) => {
-                  const F = Math.round(tie(v, M2, w2) * 10) / 10;
+                  const F = Math.round(clampNum(v, M2, w2) * 10) / 10;
                   (t({ gridBase: F }), A(F.toFixed(1)));
                 },
                 style: { height: 28, padding: "0 6px" }
@@ -253,8 +252,7 @@ function R2(e, t = 16) {
   const n = Number.isFinite(e) ? Math.round(e) : Math.round(t);
   return Math.max(1, Math.min(256, n));
 }
-const oie = (e, t, n) =>
-  Math.min(n, Math.max(t, e)); /* HKE1: Native hotkey panel, kept alongside Controls & Space.
+/* HKE1: Native hotkey panel, kept alongside Controls & Space.
    Uses the EXISTING main-room hotkey mode owner and the shared layout store. */
 function __XenHotkeysPanel({ mode, onChange }) {
   P.useSyncExternalStore(
@@ -867,7 +865,7 @@ function iie({
             children: [
               u.jsxs("label", {
                 className: "mb-1 block text-xs text-neutral-400",
-                children: ["Echo Decay: ", (oie(e.echoDecay ?? 0.6, 0, 0.96) * 100).toFixed(0), "%"]
+                children: ["Echo Decay: ", (clampNum(e.echoDecay ?? 0.6, 0, 0.96) * 100).toFixed(0), "%"]
               }),
               u.jsx(__XenRange, {
                 type: "range",
@@ -924,12 +922,9 @@ function uie(e) {
         ? "1/16"
         : "durchgehend";
 }
-function die(e, t, n) {
-  return Math.min(n, Math.max(t, e));
-}
 function mie(e, t, n, r) {
   if (e === "Off") return 1;
-  const o = 60 / die(t, sie, lie),
+  const o = 60 / clampNum(t, sie, lie),
     i = o / 4;
   if (e === "Puls 1/4") return Math.max(0, 1 - Math.pow((n % o) / o, 1.5));
   if (e === "Puls 1/8") {

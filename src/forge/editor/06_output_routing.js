@@ -237,11 +237,8 @@ function uze(e) {
 }
 const LK = 44100,
   BK = Math.PI * 2;
-function Fo(e, t, n) {
-  return Math.max(t, Math.min(n, Number.isFinite(e) ? e : t));
-}
 function dze(e, t) {
-  const n = 1 + Fo(t, 0, 1) * 2.4;
+  const n = 1 + clampFinite(t, 0, 1) * 2.4;
   return Math.tanh(e * n) / Math.tanh(n);
 }
 function mze(e, t) {
@@ -280,11 +277,11 @@ function fze(e, t) {
   if (Number.isFinite(t.lineHz ?? NaN) && (t.lineHz ?? 0) > 0) return Number(t.lineHz);
   if (Number.isFinite(t.anchorHz ?? NaN) && (t.anchorHz ?? 0) > 0) return Number(t.anchorHz);
   const n = Math.max(1, e.synthPattern?.baseHz ?? e.synthPatch?.baseHz ?? 110);
-  return Fo(n * Math.pow(2, ((t.channelIndex || 0) + (t.octaveOffset || 0) * 12) / 12), 1, 16e3);
+  return clampFinite(n * Math.pow(2, ((t.channelIndex || 0) + (t.octaveOffset || 0) * 12) / 12), 1, 16e3);
 }
 function NE(e, t) {
   if (!e?.length) return 0;
-  const r = Fo(t, 0, 1) * Math.max(0, e.length - 1),
+  const r = clampFinite(t, 0, 1) * Math.max(0, e.length - 1),
     a = Math.floor(r),
     o = Math.min(e.length - 1, a + 1),
     i = r - a;
@@ -297,10 +294,10 @@ function M_(e, t, n = 96) {
   const a = gc(r, Math.max(32, n)).resolved;
   return new Array(Math.max(32, n)).fill(0).map((i, s, l) => {
     const c = l.length <= 1 ? 0 : s / Math.max(1, l.length - 1),
-      d = Fo(r.range.startRatio, 0, 1),
-      p = Fo(r.range.endRatio, 0, 1);
+      d = clampFinite(r.range.startRatio, 0, 1),
+      p = clampFinite(r.range.endRatio, 0, 1);
     if (c < d || c > p) return t === "dynamic-fade" ? 1 : 0;
-    const f = Fo((c - d) / Math.max(1e-4, p - d), 0, 1),
+    const f = clampFinite((c - d) / Math.max(1e-4, p - d), 0, 1),
       b = NE(a, f);
     return t === "dynamic-fade" ? IF(b) : vS(b);
   });
@@ -329,7 +326,7 @@ async function gze(e) {
   const s = 60 / Math.max(30, e.bpm || 108),
     l = t.synthPatch?.carrierIntegralTimbre ?? null,
     c = hze(l),
-    d = Fo(l?.drive ?? 0.12, 0, 1),
+    d = clampFinite(l?.drive ?? 0.12, 0, 1),
     p = 0.62 / Math.sqrt(Math.max(1, Math.min(24, i.notes.length)));
   for (const b of i.notes) {
     if (!Number.isFinite(b.durationBeats) || b.durationBeats <= 0) continue;
@@ -347,24 +344,24 @@ async function gze(e) {
       R = Math.max(0.003, Math.min(y * 0.35, Math.max(0, b.fadeInBeats || 0.01) * s || 0.008)),
       k = Math.max(0.004, Math.min(y * 0.45, Math.max(0, b.fadeOutBeats || 0.04) * s || 0.025)),
       I = c.map(() => 0),
-      E = Fo(b.velocity || 0.72, 0, 1.2);
+      E = clampFinite(b.velocity || 0.72, 0, 1.2);
     for (let F = x; F < A; F += 1) {
       const L = (F - x) / n,
-        B = Fo(L / Math.max(1e-4, y), 0, 1),
+        B = clampFinite(L / Math.max(1e-4, y), 0, 1),
         O = NE(w, B),
         T = v ? NE(v, B) : 1,
-        _ = Fo(
+        _ = clampFinite(
           M * Math.pow(2, O / 12),
           12,
           t.carrierGeometryVersion === 1 ? Math.min(20000, n * 0.49) : 16e3
         ),
-        G = Fo(L / R, 0, 1),
-        j = Fo((y - L) / k, 0, 1),
+        G = clampFinite(L / R, 0, 1),
+        j = clampFinite((y - L) / k, 0, 1),
         N = Math.min(G, j, 1);
       let W = 0;
       (c.forEach((V, U) => {
-        const H = _ * Fo(V.freqMul, 0.0625, 16) * Math.pow(2, Fo(V.detune, -2400, 2400) / 1200);
-        ((I[U] = (I[U] ?? 0) + (BK * H) / n), (W += mze(V.type, I[U] ?? 0) * Fo(V.gain, 0, 0.7)));
+        const H = _ * clampFinite(V.freqMul, 0.0625, 16) * Math.pow(2, clampFinite(V.detune, -2400, 2400) / 1200);
+        ((I[U] = (I[U] ?? 0) + (BK * H) / n), (W += mze(V.type, I[U] ?? 0) * clampFinite(V.gain, 0, 0.7)));
       }),
         (o[F] += dze(W, d) * N * T * E * p));
     }

@@ -981,8 +981,7 @@ const xB = "spectral-forge-donor-preview-f3-5-selective-x-v10",
   dU = 20,
   qd = new Map(),
   T0 = new Map(),
-  Gf = new Map(),
-  mU = (e) => Math.max(0, Math.min(1, Number.isFinite(e) ? e : 0));
+  Gf = new Map();
 function CE() {
   for (; qd.size > dU;) {
     const e = qd.keys().next().value;
@@ -1031,7 +1030,7 @@ async function DO(e, t, n) {
   n && o.add(n);
   let i = 0;
   const s = (c) => {
-      const d = Math.max(i, mU(c));
+      const d = Math.max(i, clampUnit(c));
       if (!(d === i && d !== 1)) {
         i = d;
         for (const p of [...o]) p(d);
@@ -1097,7 +1096,7 @@ async function __F33BaseCache(e) {
   e.onProgress && o.add(e.onProgress);
   let i = 0;
   const s = (p) => {
-    const f = Math.max(i, mU(p));
+    const f = Math.max(i, clampUnit(p));
     if (!(f === i && f !== 1)) {
       i = f;
       for (const b of [...o]) b(f);
@@ -1410,11 +1409,6 @@ function IR(e, t = Ar, n) {
   }
   return { width: a, height: o, durationSec: t, anchorsByTime: s };
 }
-function wNe(e) {
-  let t = 1;
-  for (; t < e;) t <<= 1;
-  return t;
-}
 function ah(e) {
   return globalThis.__XenFFT.fftMagnitudesReal(e);
 }
@@ -1617,8 +1611,7 @@ const $1 = 128,
   ux = 96,
   Py = 70,
   uu = (e) => (Number.isFinite(e) ? e : 0),
-  Hl = (e, t, n) => Math.max(t, Math.min(n, uu(e))),
-  PNe = () => new Promise((e) => setTimeout(e, 0));
+  Hl = (e, t, n) => Math.max(t, Math.min(n, uu(e)));
 function MB(e) {
   const t = (n) => (n ?? []).map((r) => uu(r).toFixed(6)).join(",");
   return `${t(e.partials)}|${t(e.attackPartials)}|${t(e.spectralEnvelope)}|${uu(e.noiseAmount).toFixed(6)}|${uu(e.modalAmount ?? 0).toFixed(6)}`;
@@ -1885,7 +1878,7 @@ async function TNe(e, t, n, r, isCancelled = () => false) {
       residualSpectrum: kNe(se, t, rCnt),
       spectralPeaks: he
     }),
-      H % 4 === 3 && (await PNe()));
+      H % 4 === 3 && (await yieldTask()));
   }
   for (const H of g) H.relativeLevel /= Math.max(1e-9, x);
   const k = g.filter((H) => H.f0Hz > 0 && H.pitchConfidence >= 0.72),

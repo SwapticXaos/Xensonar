@@ -106,9 +106,8 @@ test('03_recorder_helpers.js: FW deterministic filename formatting', () => {
   );
 });
 
-test('03_synthetic_sound_engines.js: formant wavetable synth (M3e), surface descriptors (LB), and synthesis profile (D3e)', () => {
+test('03_synthetic_sound_engines.js: formant wavetable synth (M3e), and binding of the typed Spectral Synthesis', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src/forge/editor/03_synthetic_sound_engines.js'), 'utf8');
-  const clamp01 = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
   const ctx = vm.createContext({
     Math,
     Float32Array,
@@ -124,12 +123,13 @@ test('03_synthetic_sound_engines.js: formant wavetable synth (M3e), surface desc
     Object,
     isFinite,
     window: {},
-    ts: clamp01,
-    _n: (v) => Math.round(v * 1e3) / 1e3,
-    da: (s) => `h_${String(s).length}`,
+    ...require('./helpers/shared_numeric.cjs'),
     __forgePeakRow: (_col, _h, idx) => idx,
   });
-  const mod = vm.runInContext(`(() => { ${src}\n return { A3e, x3e, M3e, LB, D3e, z3e }; })()`, ctx);
+  const { compileOne } = require(path.join(ROOT, 'tools/ts_module.cjs'));
+  for (const name of ['spektralSynthese', 'donorTimbreAtlas']) vm.runInContext(compileOne(path.join(ROOT, `src/ts/forge/${name}.ts`)), ctx);
+  const spektral = vm.runInContext('__XenTs_spektralSynthese', ctx);
+  const mod = vm.runInContext(`(() => { ${src}\n return { A3e, x3e, M3e, LB }; })()`, ctx);
 
   // Formant wavetable voice must produce finite, non-zero oscillating audio samples
   const voice = mod.M3e(
@@ -161,12 +161,12 @@ test('03_synthetic_sound_engines.js: formant wavetable synth (M3e), surface desc
   assert.ok(Number.isFinite(desc.entropy) && desc.entropy >= 0, 'LB entropy must be finite non-negative');
   assert.equal(mod.LB({ width: 8, height: 8, get: () => 0, getGrain: () => 0 }).hasMaterial, false);
 
-  const profile = mod.D3e(desc);
+  const profile = spektral.deriveSpektralSyntheseProfile(desc);
   assert.equal(profile.label, 'Spectral Synthesis');
   assert.ok(profile.count >= 3 && profile.count <= 16, `D3e partial count in [3, 16], got ${profile.count}`);
   assert.equal(typeof profile.seriesType, 'string');
   assert.equal(profile.summary.includes('Contrast'), true, 'D3e summary should use English "Contrast"');
-  const mods = mod.z3e({ descriptor: desc });
+  const mods = spektral.deriveSpektralSyntheseRenderModifiers(desc);
   assert.equal(mods.hasMaterial, true, 'z3e should preserve active material flag');
   assert.ok(mods.attackMs >= 4 && mods.releaseMs >= 48);
 });
@@ -210,7 +210,6 @@ test('02_rfl_worklet.js: load-shedding pressure & late-slice resync math (tW, zb
   const ts13 = compileOne(path.join(ROOT, 'src/ts/runtime/rootFollowCrisisPolicy.ts'));
   const ts14 = compileOne(path.join(ROOT, 'src/ts/runtime/rootFollowBufferPlan.ts'));
   const src = fs.readFileSync(path.join(ROOT, 'src/audio/02_rfl_worklet.js'), 'utf8');
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo));
   const ctx = vm.createContext({
     Math,
     Number,
@@ -222,7 +221,7 @@ test('02_rfl_worklet.js: load-shedding pressure & late-slice resync math (tW, zb
     WeakMap,
     Float32Array,
     Promise,
-    lu: clamp,
+    ...require('./helpers/shared_numeric.cjs'),
     rs: ({ earliestStart }) => earliestStart,
     performance: { now: () => 1000 },
     window: {},
@@ -261,8 +260,6 @@ test('02_rfl_worklet.js: load-shedding pressure & late-slice resync math (tW, zb
 
 test('01_voice_gradients_and_effects.js: waveshapers (RP, Tx) & Schwarmdeuter microtonal entropy (IZ, EZ)', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src/runtime/instrument/01_voice_gradients_and_effects.js'), 'utf8');
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  const clamp01 = (v) => clamp(v, 0, 1);
   const ctx = vm.createContext({
     Math,
     Float32Array,
@@ -273,8 +270,7 @@ test('01_voice_gradients_and_effects.js: waveshapers (RP, Tx) & Schwarmdeuter mi
     Set,
     Number,
     String,
-    Me: clamp,
-    Vn: clamp01,
+    ...require('./helpers/shared_numeric.cjs'),
     Xs: 20,
     window: {},
     document: {},

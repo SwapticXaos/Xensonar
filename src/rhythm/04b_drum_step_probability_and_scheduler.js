@@ -54,8 +54,7 @@ function CPe(e = jT) {
     stats: () => ({ hits: n, misses: r })
   };
 }
-const kPe = CPe(),
-  Rp = (e, t, n) => Math.min(n, Math.max(t, e));
+const kPe = CPe();
 function PPe(e) {
   const t = OT({ laneId: e.laneId, laneSettings: e.laneSettings });
   return {
@@ -85,11 +84,11 @@ function IPe(e) {
 }
 function Q9(e) {
   return {
-    edge: Rp(e.drumEdge ?? Kn.edge, 0, 1),
-    softness: Rp(e.drumSoftness ?? Kn.softness, 0, 1),
-    air: Rp(e.drumAir ?? Kn.air, 0, 1),
-    snap: Rp(e.drumSnap ?? Kn.snap, 0, 1),
-    swing: Rp(e.grooveSwing ?? Kn.swing, 0, 1),
+    edge: clampNum(e.drumEdge ?? Kn.edge, 0, 1),
+    softness: clampNum(e.drumSoftness ?? Kn.softness, 0, 1),
+    air: clampNum(e.drumAir ?? Kn.air, 0, 1),
+    snap: clampNum(e.drumSnap ?? Kn.snap, 0, 1),
+    swing: clampNum(e.grooveSwing ?? Kn.swing, 0, 1),
     pan: Kn.pan,
     decayScale: __f48RackParams.drumDecay,
     chokeGroup: Kn.chokeGroup
@@ -286,7 +285,7 @@ function BPe(e) {
     stepCount: 16,
     baseSwing: 0.02 + e.swing * 0.08,
     styleMorph: LPe(e.style),
-    density: Rp(0.68 + e.bassGrit * 0.16 + e.pressure * 0.1, 0, 1),
+    density: clampNum(0.68 + e.bassGrit * 0.16 + e.pressure * 0.1, 0, 1),
     descriptors: e.descriptors,
     pitchMode: e.pitchMode,
     tuningId: e.tuningId
@@ -300,7 +299,7 @@ function DPe(e) {
     d = t.steps[n % t.steps.length];
   if (!d?.active) return;
   const p = t.rootHz * (d.pitchRatio ?? Math.pow(2, (d.semitone + d.octave * 12) / 12)),
-    b = (60 / Math.max(40, o) / 4) * Rp(0.22 + d.length * 1.25, 0.12, 1.7);
+    b = (60 / Math.max(40, o) / 4) * clampNum(0.22 + d.length * 1.25, 0.12, 1.7);
   i(c, p, a * (d.ghost ? 0.64 : 1), b, d.accent, { glideToNext: d.glideToNext, ghost: d.ghost });
 } /* BASS-V2-01 (zone HOT, built once per note on the main thread like the classic voice): one description of a modern bass note,
    played by the resident bass worklet (host.note(plan)) or, where the worklet is not there (offline renders, start-up), by the same
@@ -368,7 +367,7 @@ function __xenBassV2Plan({
       freq: fq(hzB, hz * voice.detune * glideMulB)
     });
   }
-  const sub = Me(params.bassSub ?? 1, 0, 1.5) * voice.sub;
+  const sub = clampNum(params.bassSub ?? 1, 0, 1.5) * voice.sub;
   const subWave = __xenBassVoiceWaves.includes(voice.subWave) ? voice.subWave : "sine";
   if (sub > 0.001)
     osc.push({
@@ -377,16 +376,16 @@ function __xenBassV2Plan({
       freq: fq(hz / 2, hasTrueGlide ? (hz / 2) * glideMul : hz / 2)
     });
   const envelope =
-    Me(params.bassEnvelope ?? 1, 0, 2) * (Number.isFinite(voice.fenv) ? voice.fenv : 1);
+    clampNum(params.bassEnvelope ?? 1, 0, 2) * (Number.isFinite(voice.fenv) ? voice.fenv : 1);
   const ftrack = Number.isFinite(voice.ftrack) ? voice.ftrack : 1;
   const refHz = ftrack === 1 ? hz : Math.pow(hz, ftrack) * Math.pow(65.406, 1 - ftrack);
-  const cutMul = Number.isFinite(cutoffScale) && cutoffScale > 0 ? Me(cutoffScale, 0.35, 2.4) : 1;
-  const low = Me(
+  const cutMul = Number.isFinite(cutoffScale) && cutoffScale > 0 ? clampNum(cutoffScale, 0.35, 2.4) : 1;
+  const low = clampNum(
       refHz * (0.95 + tone * 1.4) * voice.color * cutMul,
       cutMul < 1 ? 60 : 80,
       cutMul > 1 ? 3200 : 2200
     ),
-    high = Me(
+    high = clampNum(
       refHz * (1.8 + tone * 3.8) * (0.9 + accent * 0.25) * voice.color * cutMul,
       cutMul < 1 ? 100 : 120,
       cutMul > 1 ? 8000 : 4200
@@ -397,17 +396,17 @@ function __xenBassV2Plan({
     ((ghost ? 0.35 : 0.55) +
       grit * 1.1 +
       accent * 0.22 +
-      Me(params.bassResonance ?? 0, 0, 1) * 4 +
+      clampNum(params.bassResonance ?? 0, 0, 1) * 4 +
       (voice.res || 0) * 6) *
     (poles === 4 ? 0.6 : 1);
-  const drive = Me(grit + (voice.drive || 0), 0, 1),
+  const drive = clampNum(grit + (voice.drive || 0), 0, 1),
     att = Math.max(0, voice.att || 0),
     L = Math.max(1e-4, level * (ghost ? 0.42 : 0.72 + accent * 0.5));
   const hasAdsr = Number.isFinite(voice.sus) || Number.isFinite(voice.rel);
   const tau = Number.isFinite(voice.rel)
     ? Math.max(0.005, voice.rel)
     : (ghost ? 0.016 : 0.024) + (1 - tone) * 0.02;
-  const sus = Number.isFinite(voice.sus) ? Me(voice.sus, 0.05, 1) : 1;
+  const sus = Number.isFinite(voice.sus) ? clampNum(voice.sus, 0.05, 1) : 1;
   let gain;
   if (hasAdsr && sus < 0.999) {
     const decEnd = Math.min(at + length * 0.72, at + att + Math.max(0.02, length * 0.32));
@@ -445,7 +444,7 @@ function __xenBassV2Plan({
     mix: Math.fround(((ghost ? 0.46 : 0.7) + grit * 0.16) * voice.gain),
     grit: classic || drive > 0.001 ? drive : null,
     filterFreq: [
-      [0, at, Me(low + (high - low) * envelope, cutMul < 1 ? 60 : 80, cutMul > 1 ? 9000 : 7000)],
+      [0, at, clampNum(low + (high - low) * envelope, cutMul < 1 ? 60 : 80, cutMul > 1 ? 9000 : 7000)],
       [2, at + length * (Number.isFinite(voice.fdec) ? voice.fdec : 0.58), low]
     ],
     filterQ: [[0, at, q]],
@@ -587,12 +586,12 @@ const NPe = new ML(64, (e) => globalThis.__XenCurves.tanh(0.65 + e * 2.6, 1024, 
         // The root has already been snapped before Pattern expansion. Never quantize
         // individual notes here: cents, Makam intervals and Bass Workshop fretless edits survive.
         const params = e.nexusParamsRef.current,
-          tone = Me(params.bassTone ?? 0.48, 0, 1),
-          grit = Me(params.bassGrit ?? 0.18, 0, 1),
+          tone = clampNum(params.bassTone ?? 0.48, 0, 1),
+          grit = clampNum(params.bassGrit ?? 0.18, 0, 1),
           ghost = !!options?.ghost;
         const voice = __xenBassVoiceResolve(params),
           classic = voice.classicMode === true;
-        const length = Me(duration * (params.bassDecay ?? 1), 0.025, 8),
+        const length = clampNum(duration * (params.bassDecay ?? 1), 0.025, 8),
           at =
             time +
             (e.applyLiveAttack === false
@@ -716,12 +715,12 @@ const NPe = new ML(64, (e) => globalThis.__XenCurves.tanh(0.65 + e * 2.6, 1024, 
                   : [[0, at, hzB]]
               });
             }
-            const sub = Me(params.bassSub ?? 1, 0, 1.5) * voice.sub;
+            const sub = clampNum(params.bassSub ?? 1, 0, 1.5) * voice.sub;
             if (sub > 0.001)
               osc.push({ type: "sine", w: Math.fround(sub), freq: [[0, at, hz / 2]] });
-            const envelope = Me(params.bassEnvelope ?? 1, 0, 2),
-              low = Me(hz * (0.95 + tone * 1.4) * voice.color, 80, 2200),
-              high = Me(hz * (1.8 + tone * 3.8) * (0.9 + accent * 0.25) * voice.color, 120, 4200);
+            const envelope = clampNum(params.bassEnvelope ?? 1, 0, 2),
+              low = clampNum(hz * (0.95 + tone * 1.4) * voice.color, 80, 2200),
+              high = clampNum(hz * (1.8 + tone * 3.8) * (0.9 + accent * 0.25) * voice.color, 120, 4200);
             const id = host.note({
               at,
               stop: at + length,
@@ -731,7 +730,7 @@ const NPe = new ML(64, (e) => globalThis.__XenCurves.tanh(0.65 + e * 2.6, 1024, 
               send,
               detuneFixed: e.bassVoiceAudition === true ? __XenBassPitch.snapshot() : null,
               filterFreq: [
-                [0, at, Me(low + (high - low) * envelope, 80, 7000)],
+                [0, at, clampNum(low + (high - low) * envelope, 80, 7000)],
                 [2, at + length * 0.58, low]
               ],
               filterQ: [
@@ -741,7 +740,7 @@ const NPe = new ML(64, (e) => globalThis.__XenCurves.tanh(0.65 + e * 2.6, 1024, 
                   (ghost ? 0.35 : 0.55) +
                     grit * 1.1 +
                     accent * 0.22 +
-                    Me(params.bassResonance ?? 0, 0, 1) * 4
+                    clampNum(params.bassResonance ?? 0, 0, 1) * 4
                 ]
               ],
               gain: [
@@ -808,20 +807,20 @@ const NPe = new ML(64, (e) => globalThis.__XenCurves.tanh(0.65 + e * 2.6, 1024, 
               hz * (classic && ghost ? 1.0015 : voice.detune)
             )
           : null;
-        const sub = Me(params.bassSub ?? 1, 0, 1.5) * voice.sub;
+        const sub = clampNum(params.bassSub ?? 1, 0, 1.5) * voice.sub;
         if (sub > 0.001) oscillator("sine", hz / 2, sub);
         mix.gain.value = ((ghost ? 0.46 : 0.7) + grit * 0.16) * voice.gain;
         filter.type = "lowpass";
-        const envelope = Me(params.bassEnvelope ?? 1, 0, 2),
-          low = Me(hz * (0.95 + tone * 1.4) * voice.color, 80, 2200),
-          high = Me(hz * (1.8 + tone * 3.8) * (0.9 + accent * 0.25) * voice.color, 120, 4200);
-        filter.frequency.setValueAtTime(Me(low + (high - low) * envelope, 80, 7000), at);
+        const envelope = clampNum(params.bassEnvelope ?? 1, 0, 2),
+          low = clampNum(hz * (0.95 + tone * 1.4) * voice.color, 80, 2200),
+          high = clampNum(hz * (1.8 + tone * 3.8) * (0.9 + accent * 0.25) * voice.color, 120, 4200);
+        filter.frequency.setValueAtTime(clampNum(low + (high - low) * envelope, 80, 7000), at);
         filter.frequency.exponentialRampToValueAtTime(low, at + length * 0.58);
         filter.Q.setValueAtTime(
           (ghost ? 0.35 : 0.55) +
             grit * 1.1 +
             accent * 0.22 +
-            Me(params.bassResonance ?? 0, 0, 1) * 4,
+            clampNum(params.bassResonance ?? 0, 0, 1) * 4,
           at
         );
         if (options?.glideToNext) {
@@ -899,7 +898,7 @@ const NPe = new ML(64, (e) => globalThis.__XenCurves.tanh(0.65 + e * 2.6, 1024, 
         : e.resolveBaseHz();
       e.ensureMyzelSynth(original.audioCtx);
       const i = e.myceliumSnapshotRef.current,
-        s = Me(i.constellationFlux ?? 0, 0, 1);
+        s = clampNum(i.constellationFlux ?? 0, 0, 1);
       (r % Math.max(1, e.myzelStep16ths) === 0 || s > 0.04) &&
         (e.myzelLayerModRef.current = ET(
           i,
@@ -910,10 +909,10 @@ const NPe = new ML(64, (e) => globalThis.__XenCurves.tanh(0.65 + e * 2.6, 1024, 
         ));
       const c = e.myzelLayerModRef.current,
         d = PJ(e.myzelPattern, r),
-        p = Me(e.myzelInterpreterMix.weaveBlend, 0, 1),
-        f = Me(e.myzelInterpreterMix.constellationBlend, 0, 1),
+        p = clampNum(e.myzelInterpreterMix.weaveBlend, 0, 1),
+        f = clampNum(e.myzelInterpreterMix.constellationBlend, 0, 1),
         b = e.myceliumSnapshotRef.current,
-        g = Me(
+        g = clampNum(
           ((b.constellationFlux ?? 0) * 0.55 + (b.constellationTension ?? 0) * 0.2) *
             (0.25 + f * 0.95),
           0,
@@ -927,7 +926,7 @@ const NPe = new ML(64, (e) => globalThis.__XenCurves.tanh(0.65 + e * 2.6, 1024, 
             k = R ? (0.22 + y * 0.34) * p : 0;
           return R ? v + (R - v) * k : v;
         }),
-        M = Me(
+        M = clampNum(
           c.lowpassHz *
             (0.94 +
               ((x[0]?.amount ?? 0) * 0.22 + c.shimmer * 0.8) * p +
@@ -1127,14 +1126,11 @@ function __xenLiveTempoTick(e, r, pressure, lt) {
   e.nexusRefs.__f35640RhythmStepSeconds = 60 / Math.max(40, r.quantizeBpm) / 4;
   return a.tickConfig.timerIntervalMs;
 }
-function sE(e, t, n) {
-  return Number.isFinite(e) ? Math.max(t, Math.min(n, e)) : t;
-}
 function HPe(e) {
   return e === "critical" ? 0.94 : e === "brake" ? 0.76 : e === "watch" ? 0.48 : 0;
 }
 function VPe(e = {}) {
-  const t = sE(
+  const t = clampFinite(
     Math.max(
       Number.isFinite(e.processorPressureScore ?? NaN) ? Number(e.processorPressureScore) : 0,
       HPe(e.processorPressureState),
@@ -1183,8 +1179,8 @@ function VPe(e = {}) {
 function WPe(e) {
   const t = Math.max(0.001, e.stepDurationSec),
     n = Number.isFinite(e.audioNowSec) ? e.audioNowSec : 0,
-    r = sE(e.minAheadSec ?? 0.02, 0.008, 0.06),
-    a = sE(e.targetHorizonSec ?? Math.max(0.32, Math.min(0.72, t * 6)), 0.16, 3.2),
+    r = clampFinite(e.minAheadSec ?? 0.02, 0.008, 0.06),
+    a = clampFinite(e.targetHorizonSec ?? Math.max(0.32, Math.min(0.72, t * 6)), 0.16, 3.2),
     o = Math.max(2, Math.min(28, Math.round(e.maxStepsPerTick ?? 12))),
     i = Math.max(0, Math.floor(Number.isFinite(e.nextStep) ? e.nextStep : 0)),
     s = Math.max(0, Math.ceil((n + r) / t)),

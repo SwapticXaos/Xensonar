@@ -353,8 +353,7 @@ function g1(e, t) {
 function wb(e, t, n) {
   Io(e.gain, t, n, 0.08);
 }
-const kr = (e, t, n) => Math.min(n, Math.max(t, e)),
-  jn = (e) => kr(e, 0, 1),
+const jn = (e) => clampNum(e, 0, 1),
   b1 = (e, t, n) => {
     if (!Number.isFinite(e)) return t;
     const r = t - e;
@@ -365,7 +364,7 @@ const kr = (e, t, n) => Math.min(n, Math.max(t, e)),
     let r = Math.max(1e-3, e);
     for (; r < t;) r *= 2;
     for (; r > n;) r *= 0.5;
-    return kr(r, t, n);
+    return clampNum(r, t, n);
   },
   Rx = (e, t) => Math.abs(Math.log2(Math.max(1e-6, e) / Math.max(1e-6, t))),
   _Y = (e) => {
@@ -498,8 +497,8 @@ const kr = (e, t, n) => Math.min(n, Math.max(t, e)),
       low: jn(i / A),
       mid: jn(s / A),
       high: jn(l / A),
-      spectralCentroidHz: kr(R, 60, 8e3),
-      harmonicRootHz: kr(k.rootHz, 55, 440),
+      spectralCentroidHz: clampNum(R, 60, 8e3),
+      harmonicRootHz: clampNum(k.rootHz, 55, 440),
       harmonicClarity: k.clarity,
       intervalTension: k.tension,
       rootSpread: k.spread
@@ -587,8 +586,8 @@ const kr = (e, t, n) => Math.min(n, Math.max(t, e)),
       low: jn(l * A),
       mid: jn(c * A),
       high: jn(d * A),
-      spectralCentroidHz: kr(R, 60, 8e3),
-      harmonicRootHz: kr(w, 55, 440),
+      spectralCentroidHz: clampNum(R, 60, 8e3),
+      harmonicRootHz: clampNum(w, 55, 440),
       harmonicClarity: jn(f * A),
       intervalTension: jn(b * A),
       rootSpread: jn(g * A),
@@ -621,9 +620,9 @@ const kr = (e, t, n) => Math.min(n, Math.max(t, e)),
       I = e.createStereoPanner(),
       E = e.createOscillator(),
       F = e.createGain(),
-      L = kr(t.sendLevel ?? 0.48, 0, 1.5),
-      B = kr(t.baseWet ?? 0.34, 0, 1),
-      O = kr(t.complementarity ?? 0.72, 0, 1);
+      L = clampNum(t.sendLevel ?? 0.48, 0, 1.5),
+      B = clampNum(t.baseWet ?? 0.34, 0, 1),
+      O = clampNum(t.complementarity ?? 0.72, 0, 1);
     ((n.gain.value = L),
       (r.gain.value = 1),
       (o.gain.value = 1.15),
@@ -711,16 +710,16 @@ const kr = (e, t, n) => Math.min(n, Math.max(t, e)),
         output: r,
         probe: W,
         setSendLevel(V) {
-          n.gain.setTargetAtTime(kr(V, 0, 1.5), e.currentTime, 0.08);
+          n.gain.setTargetAtTime(clampNum(V, 0, 1.5), e.currentTime, 0.08);
         },
         setWet(V) {
-          const U = kr(V, 0, 1);
+          const U = clampNum(V, 0, 1);
           (g.gain.setTargetAtTime(U * 0.52, e.currentTime, 0.08),
             M.gain.setTargetAtTime(U * 0.38, e.currentTime, 0.08),
             k.gain.setTargetAtTime(U * 0.18, e.currentTime, 0.08));
         },
         updateFromMemory(V, U = e.currentTime) {
-          const H = kr(U - T, 0.05, 0.5);
+          const H = clampNum(U - T, 0.05, 0.5);
           T = U;
           const q = qz(W, U),
             K = V.brightness - q.brightness,
@@ -751,26 +750,26 @@ const kr = (e, t, n) => Math.min(n, Math.max(t, e)),
             ge = -7 * te,
             Ce = -2 + Q * 9 - V.density * 2.6,
             Re = 1.08 + X * 1.4 + V.motion * 0.55 + ie * 0.2,
-            se = kr(0.038 + (1 - V.density) * 0.12 + V.motion * 0.018 + Z * 0.01, 0.028, 0.24),
-            xe = kr(0.1 + J * 0.4 - X * 0.14 + V.contrast * 0.05, 0.08, 0.58),
-            Be = kr(B * (0.35 + Z * 0.4 + (1 - te) * 0.15 + ie * 0.08), 0.05, 0.9),
-            Ie = kr(B * (0.12 + J * 0.42 + (1 - X) * 0.06), 0.02, 0.48),
+            se = clampNum(0.038 + (1 - V.density) * 0.12 + V.motion * 0.018 + Z * 0.01, 0.028, 0.24),
+            xe = clampNum(0.1 + J * 0.4 - X * 0.14 + V.contrast * 0.05, 0.08, 0.58),
+            Be = clampNum(B * (0.35 + Z * 0.4 + (1 - te) * 0.15 + ie * 0.08), 0.05, 0.9),
+            Ie = clampNum(B * (0.12 + J * 0.42 + (1 - X) * 0.06), 0.02, 0.48),
             Qe = 900 + Q * 2100 + J * 500 + ie * 260,
             Ne = 0.06 + V.motion * 0.85 + V.contrast * 0.3,
             Ue = 7e-4 + J * 48e-4,
-            Ye = kr((V.high - V.low) * 0.3 + (q.brightness - 0.5) * 0.2, -0.35, 0.35),
+            Ye = clampNum((V.high - V.low) * 0.3 + (q.brightness - 0.5) * 0.2, -0.35, 0.35),
             Ve = Ld(oe * ue, 180, 3200),
             tt = Ld(V.harmonicRootHz * fe * (ee > 0.55 ? 1 : ue), 240, 4400),
-            dt = kr(1.1 + ie * 4.6 + (1 - de) * 1.3, 0.7, 8.4),
-            gt = kr(1 + ie * 5.4 - de * 1.1 + V.motion * 0.4, 0.7, 9.8),
-            Ge = kr(-1.4 + ie * 6.2 + Z * 1.8 - te * 2.4, -10, 10),
-            Te = kr(-2 + ie * 7.4 + Q * 2.1 - de * 2.9 + ee * 1.6, -10, 12),
+            dt = clampNum(1.1 + ie * 4.6 + (1 - de) * 1.3, 0.7, 8.4),
+            gt = clampNum(1 + ie * 5.4 - de * 1.1 + V.motion * 0.4, 0.7, 9.8),
+            Ge = clampNum(-1.4 + ie * 6.2 + Z * 1.8 - te * 2.4, -10, 10),
+            Te = clampNum(-2 + ie * 7.4 + Q * 2.1 - de * 2.9 + ee * 1.6, -10, 12),
             rt = Ld(V.harmonicRootHz * (ee > 0.52 ? fe : he), 90, 1100),
-            lt = kr(1 / Math.max(90, rt), 25e-4, 0.016),
-            ut = kr(0.05 + ie * 0.18 + (1 - de) * 0.08 - X * 0.04, 0.035, 0.28),
-            at = kr(B * (0.02 + ie * 0.14 + J * 0.04 + ee * 0.03), 8e-3, 0.14),
+            lt = clampNum(1 / Math.max(90, rt), 25e-4, 0.016),
+            ut = clampNum(0.05 + ie * 0.18 + (1 - de) * 0.08 - X * 0.04, 0.035, 0.28),
+            at = clampNum(B * (0.02 + ie * 0.14 + J * 0.04 + ee * 0.03), 8e-3, 0.14),
             qe = Ld(V.spectralCentroidHz * (0.72 + ie * 0.4), 260, 3600),
-            mt = kr(0.55 + ie * 1.6 + (1 - de) * 0.6, 0.4, 3.2),
+            mt = clampNum(0.55 + ie * 1.6 + (1 - de) * 0.6, 0.4, 3.2),
             It = b1(_, se, 8e-3 + H * 0.03),
             Ct = b1(G, lt, 85e-5 + H * 32e-4),
             St = b1(j, xe, 0.028 + H * 0.06),
@@ -907,8 +906,7 @@ const QY = {
 function UY(e) {
   return QY[e];
 }
-const $r = (e, t, n) => Math.min(n, Math.max(t, e)),
-  KY = (e, t) => {
+const KY = (e, t) => {
     e.getFloatTimeDomainData(t);
     let n = 0,
       r = 0;
@@ -1063,27 +1061,27 @@ const $r = (e, t, n) => Math.min(n, Math.max(t, e)),
       i = r("rhythm"),
       s = r("space"),
       l = a + o + i + s + 1e-4,
-      c = $r(l * 10.5, 0, 1),
+      c = clampNum(l * 10.5, 0, 1),
       d = a / l,
       p = o / l,
       f = i / l,
       b = s / l,
-      g = $r(t.strength, 0, 1),
-      y = $r(t.glue, 0, 1),
-      x = $r(t.air, 0, 1),
+      g = clampNum(t.strength, 0, 1),
+      y = clampNum(t.glue, 0, 1),
+      x = clampNum(t.air, 0, 1),
       A = {
-        drone: $r(
+        drone: clampNum(
           1 - Math.max(0, p - 0.42) * (0.3 + g * 0.48) + Math.max(0, 0.22 - p) * 0.12,
           0.72,
           1.06
         ),
-        rhythm: $r(
+        rhythm: clampNum(
           1 - Math.max(0, f - 0.34) * (0.26 + g * 0.42) + Math.max(0, p - 0.44) * 0.06,
           0.78,
           1.08
         ),
-        space: $r(1 - Math.max(0, b - 0.18) * (0.4 + g * 0.56) - c * 0.08 + x * 0.04, 0.56, 1.02),
-        main: $r(
+        space: clampNum(1 - Math.max(0, b - 0.18) * (0.4 + g * 0.56) - c * 0.08 + x * 0.04, 0.56, 1.02),
+        main: clampNum(
           1 - Math.max(0, d - 0.34) * (0.18 + g * 0.32) + Math.max(0, 0.18 - d) * 0.08,
           0.82,
           1.08
@@ -1093,18 +1091,18 @@ const $r = (e, t, n) => Math.min(n, Math.max(t, e)),
       e.roleGains.rhythm?.gain.setTargetAtTime(A.rhythm, n, 0.12),
       e.roleGains.space?.gain.setTargetAtTime(A.space, n, 0.12),
       e.roleGains.main?.gain.setTargetAtTime(A.main, n, 0.12));
-    const M = $r((0.26 - f) * 4.5 + (0.18 - b) * 3.2, -2.5, 2.4),
-      v = -$r((f * 0.8 + d * 0.62 + b * 0.35 - 0.5) * (5.2 + g * 7.5), 0, 6.8),
-      w = -$r((b + c * 0.38 - 0.44) * (2.8 + g * 3.6), 0, 4.2),
-      R = -$r((p - 0.32) * (5.8 + g * 6.4), 0, 6.4),
-      k = $r((p * 0.8 + d * 0.5 - 0.38) * (2.4 + g * 2.8), -1.5, 4.5),
-      I = $r((x - c * 0.6) * 3.4, -2.2, 2.8),
-      E = -$r((p * 0.75 + f * 0.4 - 0.34) * (7 + g * 8.2), 0, 8.5),
-      F = $r((x * 0.9 - c * 0.78) * 4.2, -4.2, 2.8),
-      L = $r((x - c * 0.82) * 6, -5.2, 3.2),
-      B = -$r((p - 0.38) * (3.2 + g * 3.8), 0, 3.8),
-      O = $r((f * 0.45 + p * 0.3 - 0.26) * (1.8 + g * 2.4), -1.2, 2.6),
-      T = $r((x * 0.65 - c * 0.42) * 2.8, -2.2, 2.4);
+    const M = clampNum((0.26 - f) * 4.5 + (0.18 - b) * 3.2, -2.5, 2.4),
+      v = -clampNum((f * 0.8 + d * 0.62 + b * 0.35 - 0.5) * (5.2 + g * 7.5), 0, 6.8),
+      w = -clampNum((b + c * 0.38 - 0.44) * (2.8 + g * 3.6), 0, 4.2),
+      R = -clampNum((p - 0.32) * (5.8 + g * 6.4), 0, 6.4),
+      k = clampNum((p * 0.8 + d * 0.5 - 0.38) * (2.4 + g * 2.8), -1.5, 4.5),
+      I = clampNum((x - c * 0.6) * 3.4, -2.2, 2.8),
+      E = -clampNum((p * 0.75 + f * 0.4 - 0.34) * (7 + g * 8.2), 0, 8.5),
+      F = clampNum((x * 0.9 - c * 0.78) * 4.2, -4.2, 2.8),
+      L = clampNum((x - c * 0.82) * 6, -5.2, 3.2),
+      B = -clampNum((p - 0.38) * (3.2 + g * 3.8), 0, 3.8),
+      O = clampNum((f * 0.45 + p * 0.3 - 0.26) * (1.8 + g * 2.4), -1.2, 2.6),
+      T = clampNum((x * 0.65 - c * 0.42) * 2.8, -2.2, 2.4);
     (e.lowShelves.drone?.gain.setTargetAtTime(M * g, n, 0.14),
       e.midPeaks.drone?.gain.setTargetAtTime(v * g, n, 0.14),
       e.highShelves.drone?.gain.setTargetAtTime(w * g, n, 0.14),
@@ -1123,13 +1121,12 @@ const $r = (e, t, n) => Math.min(n, Math.max(t, e)),
         e.glue.ratio.setTargetAtTime(1.6 + y * 4.2, n, 0.18),
         e.glue.attack.setTargetAtTime(0.02 - y * 0.014, n, 0.18),
         e.glue.release.setTargetAtTime(0.12 + c * 0.18 + y * 0.08, n, 0.18)));
-    const _ = $r(0.96 - c * 0.11 + x * 0.04, 0.82, 1.02);
+    const _ = clampNum(0.96 - c * 0.11 + x * 0.04, 0.82, 1.02);
     return (
       (e.telemetry = { main: d, drone: p, rhythm: f, space: b, density: c, trim: _ }),
       e.telemetry
     );
   },
-  _l = (e, t, n) => Math.min(n, Math.max(t, e)),
   z0 = ["particles", "drone", "waves", "myzel", "forge"],
   M5 = {
     master: { particles: 0.78, drone: 0.78, waves: 0.72, myzel: 0.84, forge: 0.7 },
@@ -1154,10 +1151,10 @@ const $r = (e, t, n) => Math.min(n, Math.max(t, e)),
   },
   ZY = (e) => {
     const t = e.enabled,
-      n = _l(e.depth, 0, 1),
-      r = _l(e.parallel, 0, 1),
+      n = clampNum(e.depth, 0, 1),
+      r = clampNum(e.parallel, 0, 1),
       a = M5[e.focusGroup] ?? M5.master,
-      o = _l(
+      o = clampNum(
         e.liveMasterShares.main +
           e.liveMasterShares.drone +
           e.liveMasterShares.rhythm +
@@ -1192,11 +1189,11 @@ const $r = (e, t, n) => Math.min(n, Math.max(t, e)),
         }
       };
     z0.forEach((g) => {
-      const y = _l(e.sourceLevels[g], 0, 1),
+      const y = clampNum(e.sourceLevels[g], 0, 1),
         x = a[g] ?? 0,
         A = e.focusGroup === "master" ? 0.76 + o * 0.24 : 1,
-        M = _l(i * x * (0.28 + y * 0.72) * A, 0, 1.1);
-      ((c[JY[g]] = M), (l[g] = _l(M, 0, 1)), (s += l[g]));
+        M = clampNum(i * x * (0.28 + y * 0.72) * A, 0, 1.1);
+      ((c[JY[g]] = M), (l[g] = clampNum(M, 0, 1)), (s += l[g]));
     });
     const d =
         e.focusGroup === "drone"
@@ -1244,10 +1241,10 @@ const $r = (e, t, n) => Math.min(n, Math.max(t, e)),
       (c.colorHz = d),
       (c.colorGain = t ? -1 + n * 6 : 0),
       (c.delaySec = b),
-      (c.feedbackGain = t ? _l(0.08 + n * 0.34 + r * 0.12, 0, 0.52) : 0),
-      (c.wetGain = t ? _l(0.1 + r * 0.58 + n * 0.2, 0, 0.95) : 0),
-      (c.outputGain = t ? _l(0.18 + s * 0.22, 0.14, 0.68) : 0),
-      (c.telemetry.totalSend = _l(s / z0.length, 0, 1)),
+      (c.feedbackGain = t ? clampNum(0.08 + n * 0.34 + r * 0.12, 0, 0.52) : 0),
+      (c.wetGain = t ? clampNum(0.1 + r * 0.58 + n * 0.2, 0, 0.95) : 0),
+      (c.outputGain = t ? clampNum(0.18 + s * 0.22, 0.14, 0.68) : 0),
+      (c.telemetry.totalSend = clampNum(s / z0.length, 0, 1)),
       (c.telemetry.colorHz = d),
       (c.telemetry.spaceMs = b * 1e3),
       c
@@ -1394,7 +1391,6 @@ const $r = (e, t, n) => Math.min(n, Math.max(t, e)),
     );
   },
   rJ = (e, t, n) => (__xenWakeMyzelPostFx(e), SP.delete(e), tJ(e, ZY(t), n)),
-  Xf = (e, t, n) => Math.min(n, Math.max(t, e)),
   ow = (e = 2.4, t = 0.12) => {
     const r = new Float32Array(8192),
       a = 1 + e * 1.45,
@@ -1409,7 +1405,7 @@ const $r = (e, t, n) => Math.min(n, Math.max(t, e)),
         b = d * 0.84 + p * 0.16 + f;
       ((r[s] = b), (i = Math.max(i, Math.abs(b))));
     }
-    for (let s = 0; s < 8192; s += 1) r[s] = Xf(r[s] / i, -1, 1);
+    for (let s = 0; s < 8192; s += 1) r[s] = clampNum(r[s] / i, -1, 1);
     return r;
   },
   aJ = (e, t, n, r) => {
@@ -1521,13 +1517,13 @@ const $r = (e, t, n) => Math.min(n, Math.max(t, e)),
     if (!changed) return;
     cache.ready = false;
     const r = !!n.enabled,
-      a = Xf(n.bodyCoupling, 0, 1),
+      a = clampNum(n.bodyCoupling, 0, 1),
       o = n.bodyFlux * 0.65 + n.bodyTension * 0.35,
       i = n.shimmer * 0.18 + n.myzelGate * 0.12,
       s = o * (0.08 + a * 0.12) + n.bodyRoughness * (0.06 + a * 0.08),
-      l = r ? Xf(n.amount + i + s, 0, 1) : 0,
-      c = r ? Xf(n.mix + a * n.bodyFlux * 0.08, 0, 1) : 0,
-      d = Xf(
+      l = r ? clampNum(n.amount + i + s, 0, 1) : 0,
+      c = r ? clampNum(n.mix + a * n.bodyFlux * 0.08, 0, 1) : 0,
+      d = clampNum(
         n.tone +
           n.shimmer * 0.08 +
           n.bodyRoughness * 0.07 +
@@ -1536,7 +1532,7 @@ const $r = (e, t, n) => Math.min(n, Math.max(t, e)),
         0,
         1
       ),
-      p = Xf(n.output, 0.3, 1.2),
+      p = clampNum(n.output, 0.3, 1.2),
       f = 1.4 + l * 5.4 + a * n.bodyTension * 0.9,
       b = 0.04 + l * 0.24 + n.myzelGate * 0.04 + a * n.bodyRoughness * 0.07,
       g = Math.cos(c * Math.PI * 0.5),
@@ -1563,7 +1559,6 @@ const $r = (e, t, n) => Math.min(n, Math.max(t, e)),
         ((e.driveShaper.curve = ow(f, b)), (e.curveAmount = f), (e.curveAsymmetry = b)));
     cache.ready = true;
   },
-  Rb = (e, t, n) => Math.min(n, Math.max(t, e)),
   iJ = (e, t) => {
     const n = e.createGain(),
       r = e.createGain(),
@@ -1627,13 +1622,13 @@ const $r = (e, t, n) => Math.min(n, Math.max(t, e)),
     }
     vP.delete(e);
     const r = !!n.enabled,
-      a = Rb(n.bodyCoupling, 0, 1),
+      a = clampNum(n.bodyCoupling, 0, 1),
       o = n.bodyFlux * 0.65 + n.bodyTension * 0.35,
       i = n.shimmer * 0.16 + n.myzelGate * 0.1,
       s = o * (0.06 + a * 0.1) + n.bodyRoughness * (0.08 + a * 0.1),
-      l = r ? Rb(n.amount + i + s, 0, 1) : 0,
-      c = r ? Rb(n.mix + a * n.bodyFlux * 0.06, 0, 1) : 0,
-      d = Rb(
+      l = r ? clampNum(n.amount + i + s, 0, 1) : 0,
+      c = r ? clampNum(n.mix + a * n.bodyFlux * 0.06, 0, 1) : 0,
+      d = clampNum(
         n.tone +
           n.shimmer * 0.06 +
           n.bodyRoughness * 0.08 +
@@ -1642,7 +1637,7 @@ const $r = (e, t, n) => Math.min(n, Math.max(t, e)),
         0,
         1
       ),
-      p = Rb(n.output, 0.15, 1.4),
+      p = clampNum(n.output, 0.15, 1.4),
       f = 1.2 + l * 5.8 + a * n.bodyTension * 1,
       b = 0.03 + l * 0.22 + n.myzelGate * 0.03 + a * n.bodyRoughness * 0.08,
       g = c * (0.68 + l * 0.48 + a * n.bodyFlux * 0.12),
@@ -2744,8 +2739,6 @@ const mu = 1100,
   UJ = 168,
   ny = 2.5,
   Oy = 7200 * 1e3,
-  Me = (e, t, n) => Math.min(n, Math.max(t, e)),
-  os = (e, t, n) => e + (t - e) * n,
   hj = (e) => e.startsWith("forge_"),
   $J = (e) => e.startsWith("psy_"),
   XJ = (e) =>
@@ -2768,7 +2761,7 @@ const mu = 1100,
     let r = Number.isFinite(e) && e > 0 ? e : t;
     for (; r < t;) r *= 2;
     for (; r > n;) r /= 2;
-    return Me(r, t, n);
+    return clampNum(r, t, n);
   },
   JJ = () =>
     typeof MediaRecorder > "u"
@@ -2823,16 +2816,16 @@ const gj = () => cw(fj);
 /* UI-LIQUID-01: grid spacing absolute (default) / logarithmic / guitar frets (Controls & Settings) */
 const Qa = (e) => {
   const { min: t, max: n } = gj(),
-    r = 1 - Me(e, 0, ir) / ir;
+    r = 1 - clampNum(e, 0, ir) / ir;
   return __xenGridSpacingHz(r, t, n);
 };
 const Zs = (e) => {
   const { min: t, max: n } = gj(),
     r = __xenGridSpacingR(e, t, n);
-  return Me((1 - r) * ir, 0, ir);
+  return clampNum((1 - r) * ir, 0, ir);
 };
 const k5 = (e, t) => {
-  const n = Me(t, 0, 1),
+  const n = clampNum(t, 0, 1),
     r = Math.abs(n - 0.5) * 2;
   switch (e) {
     case "bright_max":
@@ -2853,18 +2846,18 @@ const k5 = (e, t) => {
   }
 };
 const rZ = (e, t, n, r) => {
-  const a = Me(e / vr, 0, 1),
-    o = Me(1 - t / ir, 0, 1),
+  const a = clampNum(e / vr, 0, 1),
+    o = clampNum(1 - t / ir, 0, 1),
     i = k5(n, a),
     s = k5(r, o);
-  return { brightness: Me(i, 0, 1), attackHardness: Me(s, 0, 1) };
+  return { brightness: clampNum(i, 0, 1), attackHardness: clampNum(s, 0, 1) };
 };
 const ry = (e) => {
-  const t = Me(e, 0, 1);
+  const t = clampNum(e, 0, 1);
   return t * t * (3 - 2 * t);
 };
 const aZ = (e) => {
-  const t = Me(e, 0.75, 8),
+  const t = clampNum(e, 0.75, 8),
     n = 1024,
     r = new Float32Array(n);
   for (let a = 0; a < n; a += 1) {

@@ -470,21 +470,20 @@ function Rme({
     ...c
   };
 }
-const ep = (e) => Math.max(0, Math.min(1, Number.isFinite(e) ? e : 0));
 function vH(e, t) {
-  const n = ep(
+  const n = clampUnit(
       e.coherence * 0.7 + (1 - e.ballToNearestNodeNormDist) * 0.15 + e.layoutSpread * 0.15
     ),
-    r = ep(e.constellationFlux * 0.7 + e.myceliumBallSpeed * 0.3),
-    a = ep((1 - e.layoutSpread) * 0.45 + e.coherence * 0.35 + e.constellationBrightness * 0.2),
-    o = ep(e.maxEnergy * 0.55 + e.nearestNodeEnergy * 0.25 + e.tension * 0.2),
-    i = ep(e.constellationTension * 0.5 + e.tensionField * 0.35 + e.rawReality * 0.15),
-    s = ep(
+    r = clampUnit(e.constellationFlux * 0.7 + e.myceliumBallSpeed * 0.3),
+    a = clampUnit((1 - e.layoutSpread) * 0.45 + e.coherence * 0.35 + e.constellationBrightness * 0.2),
+    o = clampUnit(e.maxEnergy * 0.55 + e.nearestNodeEnergy * 0.25 + e.tension * 0.2),
+    i = clampUnit(e.constellationTension * 0.5 + e.tensionField * 0.35 + e.rawReality * 0.15),
+    s = clampUnit(
       e.myceliumBallSpeed * 0.55 +
         Math.abs(e.constellationCentroidX - 0.5) * 0.25 +
         Math.abs(e.constellationCentroidY - 0.5) * 0.2
     ),
-    l = ep(
+    l = clampUnit(
       e.coherence * 0.4 +
         (1 - e.ballToNearestNodeNormDist) * 0.35 +
         (1 - e.constellationFlux) * 0.25
@@ -1402,8 +1401,7 @@ function Ape(e) {
     d.droneMaxFreq
   ]);
 }
-const MH = (e, t, n) => Math.min(n, Math.max(t, e)),
-  eS = (e) => {
+const eS = (e) => {
     if (!e) return null;
     if (e.toLowerCase() === "root") return 1;
     const t = e.match(/(\d+)\/(\d+)/);
@@ -1414,7 +1412,7 @@ const MH = (e, t, n) => Math.min(n, Math.max(t, e)),
   },
   xpe = (e) =>
     Object.entries(e ?? {})
-      .map(([t, n]) => ({ label: t, ratio: eS(t), amount: MH(n ?? 0, 0, 1) }))
+      .map(([t, n]) => ({ label: t, ratio: eS(t), amount: clampNum(n ?? 0, 0, 1) }))
       .filter((t) => t.ratio !== null && t.amount > 0.01)
       .sort((t, n) => n.amount - t.amount)
       .slice(0, 3),
@@ -1424,13 +1422,12 @@ const MH = (e, t, n) => Math.min(n, Math.max(t, e)),
     let r = 0;
     for (const a of t) {
       const o = Math.abs(Math.log2(n / a) * 1200),
-        i = MH(1 - o / 130, 0, 1);
+        i = clampNum(1 - o / 130, 0, 1);
       i > r && (r = i);
     }
     return r;
   },
-  bt = (e, t, n) => Math.min(n, Math.max(t, e)),
-  c0 = (e, t, n) => e + (t - e) * bt(n, 0, 1),
+  c0 = (e, t, n) => e + (t - e) * clampNum(n, 0, 1),
   Ppe = (e, t, n) => myzelGCreate(e, t, n),
   Ipe = () => ({
     nodeOsc: null,
@@ -1664,9 +1661,7 @@ const Lpe = ({
     myzelPrimaryRelationRatioA: 1,
     myzelPrimaryRelationRatioB: 1
   }),
-  vn = (e, t, n) => Math.min(n, Math.max(t, e)),
-  wH = (e, t) => vn(e / t, 0, 1),
-  tu = (e, t, n) => e + (t - e) * n,
+  wH = (e, t) => clampNum(e / t, 0, 1),
   _pe = (e) => {
     if (!e) return null;
     if (e.toLowerCase() === "root") return 1;
@@ -1692,28 +1687,28 @@ const Lpe = ({
     let t = e;
     for (; t < 240;) t *= 2;
     for (; t > 2600;) t /= 2;
-    return vn(t, 220, 2800);
+    return clampNum(t, 220, 2800);
   };
 function IT(e, t) {
-  const n = vn(t, 0, 1),
-    r = vn(e.maxEnergy, 0, 1),
-    a = vn(e.rawReality, 0, 1),
-    o = vn(e.tension, 0, 1),
-    i = vn(e.slimLayers, 0, 1),
+  const n = clampNum(t, 0, 1),
+    r = clampNum(e.maxEnergy, 0, 1),
+    a = clampNum(e.rawReality, 0, 1),
+    o = clampNum(e.tension, 0, 1),
+    i = clampNum(e.slimLayers, 0, 1),
     s = wH(e.myceliumBallSpeed, 12),
-    l = vn(e.constellationTension ?? 0, 0, 1),
-    c = vn(e.constellationFlux ?? 0, 0, 1),
-    d = vn(e.constellationBrightness ?? 0.5, 0, 1),
-    p = vn(((r - 0.5) * 0.18 + (a - 0.5) * 0.1 + (d - 0.5) * 0.12) * n, -0.16, 0.16),
-    f = vn((s * 0.13 + o * 0.05 + c * 0.08) * n, 0, 0.22),
-    b = vn((s * 0.06 + (1 - i) * 0.04 + c * 0.05 + l * 0.03) * n, 0, 0.14),
-    g = 1 - vn(e.cursorNormalizedY, 0, 1),
-    y = vn(e.cursorNormalizedX * 0.5 + g * 0.2 + d * 0.3, 0, 1),
-    x = tu(240, 2800, y),
-    A = vn(e.layoutSpread, 0, 1),
-    M = tu(9.5, 1.8, A),
-    v = vn((r * 0.55 + e.nearestNodeEnergy * 0.2 + l * 0.15 + c * 0.1) * n, 0, 1),
-    w = vn(0.04 + v * 0.18 + s * 0.04 + g * 0.02 * n + d * 0.03, 0, 0.32);
+    l = clampNum(e.constellationTension ?? 0, 0, 1),
+    c = clampNum(e.constellationFlux ?? 0, 0, 1),
+    d = clampNum(e.constellationBrightness ?? 0.5, 0, 1),
+    p = clampNum(((r - 0.5) * 0.18 + (a - 0.5) * 0.1 + (d - 0.5) * 0.12) * n, -0.16, 0.16),
+    f = clampNum((s * 0.13 + o * 0.05 + c * 0.08) * n, 0, 0.22),
+    b = clampNum((s * 0.06 + (1 - i) * 0.04 + c * 0.05 + l * 0.03) * n, 0, 0.14),
+    g = 1 - clampNum(e.cursorNormalizedY, 0, 1),
+    y = clampNum(e.cursorNormalizedX * 0.5 + g * 0.2 + d * 0.3, 0, 1),
+    x = lerpNum(240, 2800, y),
+    A = clampNum(e.layoutSpread, 0, 1),
+    M = lerpNum(9.5, 1.8, A),
+    v = clampNum((r * 0.55 + e.nearestNodeEnergy * 0.2 + l * 0.15 + c * 0.1) * n, 0, 1),
+    w = clampNum(0.04 + v * 0.18 + s * 0.04 + g * 0.02 * n + d * 0.03, 0, 0.32);
   return {
     filterBias: p,
     vibratoBias: f,
@@ -1724,27 +1719,27 @@ function IT(e, t) {
   };
 }
 function ET(e, t, n, r, a) {
-  const o = vn(t, 0, 1),
+  const o = clampNum(t, 0, 1),
     i = wH(e.myceliumBallSpeed, 12),
-    s = vn(e.layoutSpread, 0, 1),
-    l = vn(e.coherence, 0, 1),
-    c = vn(e.tensionField, 0, 1),
-    d = 1 - vn(e.ballToNearestNodeNormDist, 0, 1),
-    p = vn(e.cursorNormalizedX, 0, 1),
-    f = 1 - vn(e.cursorNormalizedY, 0, 1),
+    s = clampNum(e.layoutSpread, 0, 1),
+    l = clampNum(e.coherence, 0, 1),
+    c = clampNum(e.tensionField, 0, 1),
+    d = 1 - clampNum(e.ballToNearestNodeNormDist, 0, 1),
+    p = clampNum(e.cursorNormalizedX, 0, 1),
+    f = 1 - clampNum(e.cursorNormalizedY, 0, 1),
     b = zpe(e),
     g = (e.constellationRatios?.length ? e.constellationRatios : [1.25, 1.5, 1.875]).slice(0, 3),
     y = [1.25 + p * 0.45, 1.5 + s * 0.22, 1.875 - f * 0.18],
     x = b.map(([N], W) => {
       const V = _pe(N) ?? (N?.toLowerCase() === "root" ? 1 : null),
         U = y[W] ?? 1.25 + W * 0.25,
-        H = a === "field" ? U : a === "ji" ? (V ?? U) : V ? tu(U, V, 0.72) : U,
+        H = a === "field" ? U : a === "ji" ? (V ?? U) : V ? lerpNum(U, V, 0.72) : U,
         q = g[W] ?? U,
-        K = vn(0.18 + c * 0.22 + i * 0.1 + (e.constellationFlux ?? 0) * 0.16, 0.12, 0.58);
-      return tu(H, q, K);
+        K = clampNum(0.18 + c * 0.22 + i * 0.1 + (e.constellationFlux ?? 0) * 0.16, 0.12, 0.58);
+      return lerpNum(H, q, K);
     });
   for (; x.length < 3;) x.push(y[x.length] ?? 1.5);
-  const A = b.map(([, N]) => vn(N, 0, 1.25));
+  const A = b.map(([, N]) => clampNum(N, 0, 1.25));
   for (; A.length < 3;) A.push(0);
   const M = Math.max(
       0.001,
@@ -1756,9 +1751,9 @@ function ET(e, t, n, r, a) {
         H = 0.018 + V * 0.14,
         q = a === "field" ? H * (0.75 + s * 0.35) : H,
         K = 1 + (e.constellationTension ?? 0) * 0.22 + (e.constellationFlux ?? 0) * 0.28;
-      return vn(q * U * (0.38 + o * 0.95) * K, 0.004, 0.22);
+      return clampNum(q * U * (0.38 + o * 0.95) * K, 0.004, 0.22);
     }),
-    w = vn(p * 0.62 + f * 0.38, 0, 1),
+    w = clampNum(p * 0.62 + f * 0.38, 0, 1),
     k = x
       .map((N, W) => jpe(n * N * (W === 0 ? 6 : W === 1 ? 8 : 10)))
       .map((N, W) => {
@@ -1773,7 +1768,7 @@ function ET(e, t, n, r, a) {
         const V = 0.84 + d * 0.2 + c * 0.12;
         return N * V;
       })
-      .map((N) => vn(N, 170, 3600)),
+      .map((N) => clampNum(N, 170, 3600)),
     I = A.map((N, W) => {
       const V = N / M,
         U =
@@ -1783,19 +1778,19 @@ function ET(e, t, n, r, a) {
               ? 0.4 + l * 0.42 + i * 0.12
               : 0.38 + w * 0.5,
         H = 1 + (e.constellationTension ?? 0) * 0.25 + (e.constellationFlux ?? 0) * 0.32;
-      return vn((0.04 + V * 0.16) * U * o * (W === 0 ? 1 : 0.8) * H, 0.008, 0.3);
+      return clampNum((0.04 + V * 0.16) * U * o * (W === 0 ? 1 : 0.8) * H, 0.008, 0.3);
     }),
-    E = vn(
+    E = clampNum(
       r === "pressure"
-        ? tu(2.6, 11, d * 0.68 + c * 0.32)
+        ? lerpNum(2.6, 11, d * 0.68 + c * 0.32)
         : r === "orbit"
-          ? tu(2.4, 7.2, i * 0.55 + l * 0.45)
-          : tu(2.8, 9, l * 0.58 + (1 - s) * 0.42),
+          ? lerpNum(2.4, 7.2, i * 0.55 + l * 0.45)
+          : lerpNum(2.8, 9, l * 0.58 + (1 - s) * 0.42),
       1.6,
       11
     ),
     F = ((e.constellationCentroidX ?? 0.5) - 0.5) * 0.42,
-    L = vn(
+    L = clampNum(
       (r === "orbit"
         ? (p - 0.5) * (0.95 + i * 0.5)
         : r === "scanner"
@@ -1804,7 +1799,7 @@ function ET(e, t, n, r, a) {
       -0.98,
       0.98
     ),
-    B = vn(
+    B = clampNum(
       r === "pressure"
         ? (c * 0.08 +
             i * 0.04 +
@@ -1821,14 +1816,14 @@ function ET(e, t, n, r, a) {
       0,
       0.2
     ),
-    O = vn(
+    O = clampNum(
       r === "pressure"
-        ? tu(
+        ? lerpNum(
             260,
             1900,
             c * 0.34 + e.rawReality * 0.22 + d * 0.2 + (e.constellationBrightness ?? 0.5) * 0.24
           )
-        : tu(
+        : lerpNum(
             360,
             2800,
             (1 - s) * 0.22 +
@@ -1841,7 +1836,7 @@ function ET(e, t, n, r, a) {
       220,
       3600
     ),
-    T = vn(
+    T = clampNum(
       (0.035 + o * 0.12) *
         (0.5 +
           d * 0.14 +
@@ -1851,7 +1846,7 @@ function ET(e, t, n, r, a) {
       0.015,
       0.26
     ),
-    _ = vn(
+    _ = clampNum(
       (0.045 + o * 0.16) *
         (0.46 +
           e.maxEnergy * 0.36 +
@@ -1860,12 +1855,12 @@ function ET(e, t, n, r, a) {
       0.015,
       0.34
     ),
-    G = vn(
+    G = clampNum(
       0.03 + o * 0.1 + e.rawReality * 0.025 + (e.constellationBrightness ?? 0.5) * 0.03,
       0.015,
       0.18
     ),
-    j = vn(0.04 + (1 - s) * 0.04 + o * 0.05 + (e.constellationTension ?? 0) * 0.03, 0.02, 0.22);
+    j = clampNum(0.04 + (1 - s) * 0.04 + o * 0.05 + (e.constellationTension ?? 0) * 0.03, 0.02, 0.22);
   return {
     baseHz: n,
     masterGain: _,
@@ -1882,25 +1877,24 @@ function ET(e, t, n, r, a) {
     shimmer: B
   };
 }
-const oo = (e, t, n) => Math.min(n, Math.max(t, e)),
-  RH = (e, t, n) => {
-    const r = oo(t, 0, 1),
-      a = oo(e.constellationFlux ?? 0, 0, 1),
-      o = oo(e.constellationTension ?? e.tensionField ?? 0, 0, 1),
-      i = oo(e.constellationBrightness ?? 0.5, 0, 1),
-      s = oo(e.coherence ?? 0, 0, 1),
-      l = oo((e.myceliumBallSpeed ?? 0) / 12, 0, 1),
-      c = oo((1 - (e.layoutSpread ?? 0)) * 0.62 + (e.nearestNodeEnergy ?? 0) * 0.38, 0, 1),
-      d = oo(e.constellationCentroidX ?? 0.5, 0, 1),
-      p = oo(e.constellationCentroidY ?? 0.5, 0, 1),
-      f = oo(Math.abs(d - 0.5) * 1.45 + Math.abs(p - 0.5) * 0.8, 0, 1),
-      b = oo(l * (1 - s * 0.42) + a * 0.25, 0, 1),
-      g = oo(n.roughness * 0.55 + o * 0.3 + a * 0.22 + (1 - s) * 0.16 + f * 0.12, 0, 1),
-      y = oo(n.air * 0.58 + i * 0.26 + a * 0.16 + (1 - c) * 0.12, 0, 1);
+const RH = (e, t, n) => {
+    const r = clampNum(t, 0, 1),
+      a = clampNum(e.constellationFlux ?? 0, 0, 1),
+      o = clampNum(e.constellationTension ?? e.tensionField ?? 0, 0, 1),
+      i = clampNum(e.constellationBrightness ?? 0.5, 0, 1),
+      s = clampNum(e.coherence ?? 0, 0, 1),
+      l = clampNum((e.myceliumBallSpeed ?? 0) / 12, 0, 1),
+      c = clampNum((1 - (e.layoutSpread ?? 0)) * 0.62 + (e.nearestNodeEnergy ?? 0) * 0.38, 0, 1),
+      d = clampNum(e.constellationCentroidX ?? 0.5, 0, 1),
+      p = clampNum(e.constellationCentroidY ?? 0.5, 0, 1),
+      f = clampNum(Math.abs(d - 0.5) * 1.45 + Math.abs(p - 0.5) * 0.8, 0, 1),
+      b = clampNum(l * (1 - s * 0.42) + a * 0.25, 0, 1),
+      g = clampNum(n.roughness * 0.55 + o * 0.3 + a * 0.22 + (1 - s) * 0.16 + f * 0.12, 0, 1),
+      y = clampNum(n.air * 0.58 + i * 0.26 + a * 0.16 + (1 - c) * 0.12, 0, 1);
     return {
-      gateGlobal: oo(r * (0.72 + n.coupling * 0.28) + a * 0.14, 0, 1),
-      gateBody: oo(r * 0.58 + a * 0.32 + o * 0.18, 0, 1),
-      gateShimmer: oo(r * 0.34 + i * 0.38 + y * 0.22, 0, 1),
+      gateGlobal: clampNum(r * (0.72 + n.coupling * 0.28) + a * 0.14, 0, 1),
+      gateBody: clampNum(r * 0.58 + a * 0.32 + o * 0.18, 0, 1),
+      gateShimmer: clampNum(r * 0.34 + i * 0.38 + y * 0.22, 0, 1),
       motion: l,
       coherence: s,
       tension: o,
@@ -1940,12 +1934,11 @@ const Gpe = (e, t, n) =>
       isCustomResident: !1
     }))
   );
-const jr = (e, t, n) => Math.min(n, Math.max(t, e));
 const U4 = (e, t, n) => {
   let r = Number.isFinite(e) && e > 0 ? e : t;
   for (; r < t;) r *= 2;
   for (; r > n;) r /= 2;
-  return jr(r, t, n);
+  return clampNum(r, t, n);
 };
 const K4 = {
   modeRatioMul: [1, 1, 1, 1],

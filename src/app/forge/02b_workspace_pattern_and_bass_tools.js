@@ -1212,12 +1212,6 @@ function hFe() {
 async function pE() {
   return typeof indexedDB > "u" ? [] : em(mh, "Failed to read forge projects");
 }
-function fFe(e) {
-  return bg(mh, e, "Failed to write forge project");
-}
-function gFe() {
-  return Khe(mh, "Failed to clear forge projects");
-}
 function bFe(e) {
   const t = e,
     {

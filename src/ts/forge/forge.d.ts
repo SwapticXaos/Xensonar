@@ -64,7 +64,7 @@ declare global {
   var __XenWaveUIW01: { stopAllAudio?: () => void } | undefined;
 
   // Stage C4 Wave 4 (src/forge/dual/02_session_store.js, fractalia/12_material_experiments.js)
-  var __XenTs_versionedStore: { createIdbStore?: (...args: any[]) => any } | undefined;
+  var __XenTs_versionedStore: typeof import('../runtime/versionedStore');
   var __XenIDB: {
     open: (dbName: string, version: number, opts?: Record<string, any>) => Promise<IDBDatabase>;
     tx: <R = any>(

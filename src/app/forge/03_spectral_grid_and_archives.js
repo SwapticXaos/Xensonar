@@ -1021,11 +1021,6 @@ const yE = "xensonar:spectral-forge-package-workspace-restored",
   aLe = (e) => __XenTs_spectralArchiveCodec.deserializeSyntheticForgeWorkspace(e, dQ),
   oLe = (e) => __XenTs_spectralArchiveCodec.encodeSyntheticForgeProjectRecord(e, __ForgeProjectSnapshot),
   iLe = (e) => __XenTs_spectralArchiveCodec.decodeSyntheticForgeProjectRecord(e, __ForgeProjectSnapshot);
-function AQ(e) {
-  const parts = [];
-  __XenPackageExportStreamP315.write(parts, e, pLe);
-  return parts;
-}
 function Tk(e, t) {
   e.push("[");
   t.forEach((n, r) => {

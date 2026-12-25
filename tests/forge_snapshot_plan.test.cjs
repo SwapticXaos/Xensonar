@@ -65,6 +65,7 @@ function loadHashAndPlanEnv() {
     'const xB = "spectral-forge-donor-preview'
   );
   const ctx = {
+    ...require('./helpers/shared_numeric.cjs'),
     ph: FakeGrid,
     AudioBuffer: FakeAudioBuffer,
     Uint32Array,
@@ -257,6 +258,7 @@ async function testCacheHitReusesLineageSnapshot() {
     '/* Preview-owned idle suspension.'
   );
   const ctx = {
+    ...require('./helpers/shared_numeric.cjs'),
     ph: FakeGrid,
     AudioBuffer: FakeAudioBuffer,
     Uint32Array,
@@ -341,6 +343,7 @@ function testViewportWidthWithoutQuerySelector() {
   let queryCalls = 0;
   const fallbackCanvas = { width: 800 };
   const ctx = {
+    ...require('./helpers/shared_numeric.cjs'),
     Object,
     Math,
     Number,
