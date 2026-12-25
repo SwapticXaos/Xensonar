@@ -104,9 +104,13 @@
         + ' .f351-dialog .f351-side-dock::-webkit-scrollbar,.xmt .tracks::-webkit-scrollbar{width:0 !important;height:0 !important;display:none !important}'
       : '';
     // Dark canvas base prevents white startup/resize flashes; resizing class suspends CSS transitions for crisp frame-locked drags.
+    // DESKTOP-DRAG-01: Native compositor app-region drag enables frameless window movement on Linux Wayland
+    // (where BrowserWindow.setPosition is a protocol no-op) as well as X11, macOS, and Windows.
     st.textContent = ':root{color-scheme:dark;background-color:#050608}'
       + ' html,body{background-color:#050608;overscroll-behavior:none}'
       + ' select option,select optgroup{background-color:#0b0f14;color:#e5e7eb}'
+      + ' [data-xen-drag-zone]{-webkit-app-region:drag;app-region:drag}'
+      + ' [data-xen-drag-zone] :is(button,a,select,input,textarea,label,[role=button],[role=menu],[role=dialog],[contenteditable=true],[data-xen-no-drag]){-webkit-app-region:no-drag;app-region:no-drag}'
       + ' [data-xen-drag-zone] :is(button,a,select,input,label,[role=button]){cursor:pointer}'
       + ' html.xen-desktop-resizing,html.xen-desktop-resizing *{transition:none !important;scroll-behavior:auto !important}'
       + linuxScrollbars;

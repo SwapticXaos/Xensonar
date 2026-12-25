@@ -127,6 +127,18 @@ test('Brake fix: desktop_bridge.js removes universal html * scrollbar rules and 
   assert.equal(sandbox.__XenDesktop.isDesktop, true);
   assert.equal(sandbox.__XenDesktop.shell, 'chromium');
 
+  const injectedCss = headChildren.map((c) => c.textContent || '').join('\n');
+  assert.match(
+    injectedCss,
+    /\[data-xen-drag-zone\]\{-webkit-app-region:drag;app-region:drag\}/,
+    'Desktop header drag zone must enable native compositor app-region drag (required on Linux Wayland)'
+  );
+  assert.match(
+    injectedCss,
+    /\[data-xen-drag-zone\] :is\(button,a,select,input,textarea,label,\[role=button\],\[role=menu\],\[role=dialog\],\[contenteditable=true\],\[data-xen-no-drag\]\)\{-webkit-app-region:no-drag;app-region:no-drag\}/,
+    'Interactive controls inside the desktop drag zone must opt out with no-drag'
+  );
+
   const saveRes = await sandbox.__XenDesktop.saveFile('test.wav', new Uint8Array([1, 2, 3, 4]), { 'X-Xen-Selftest': '1' });
   assert.equal(saveRes.ok, true);
   assert.equal(savedCalls.length, 1);
