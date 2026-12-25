@@ -50,7 +50,7 @@ async function open(where){
     try{
      if(r<.4){if(!down.has(k)){await p.keyboard.down(k);down.add(k)}}
      else if(r<.72){const ks=[...down];if(ks.length){const kk=ks[Math.floor(R()*ks.length)];await p.keyboard.up(kk);down.delete(kk)}}
-     else if(r<.80)await p.evaluate(()=>{const i=[...document.querySelectorAll('input,textarea,select,button')].filter(x=>x.offsetParent);const x=i[Math.floor(Math.random()*i.length)];x&&x.focus()});
+     else if(r<.80)await p.evaluate(r=>{const i=[...document.querySelectorAll('input,textarea,select,button')].filter(x=>x.offsetParent);const x=i[Math.floor(r*i.length)];x&&x.focus()},R());
      else if(r<.86)await p.mouse.click(300+R()*800,300+R()*500);
      else if(r<.90)await p.evaluate(()=>window.dispatchEvent(new Event('blur')));
      else if(r<.94&&where==='live'){await t.room(['MATERIAL FORGE','NODAL CENTER','LIVE ROOM'][Math.floor(R()*3)]);await p.waitForTimeout(400)}
@@ -58,6 +58,9 @@ async function open(where){
     }catch{}}
    for(const kk of [...down])await p.keyboard.up(kk);
    if(where==='live'){await t.room('LIVE ROOM');await p.waitForTimeout(1200)}
+   // Space switches Hold in Psy Lab; a text field with the focus keeps that key, so the walk may end with Hold on. Notes then sound on purpose:
+   // switch Hold off first, after that nothing may be left.
+   if(where==='psy'){const on=p.getByRole('button',{name:'Hold: on'});if(await on.count())await on.click()}
    const end=await state();assert.deepEqual(end,{v:0,f:[]},where+' random walk seed '+seed+': nothing may hang after every key is up, got '+JSON.stringify(end));
    await p.keyboard.press('Escape');await p.waitForTimeout(200);
   }
