@@ -116,131 +116,11 @@ function YL(e, t, n) {
     (e.selectedTrackId = t),
     (e.selectedNoteId = e.notes.find((a) => a.trackId === t)?.id ?? null));
 }
-function VEe(e) {
-  const t = $n(e);
-  return (
-    (t.notes = t.notes.filter((n) => !t.tracks.some((r) => r.id === n.trackId))),
-    t.tracks.forEach((n) => {
-      YL(t, n.id, n.patternPresetId ?? US(n.id));
-    }),
-    (t.activeTrackIds = t.tracks.map((n) => n.id)),
-    (t.selectedTrackId = t.tracks[0]?.id ?? "bass"),
-    (t.selectedNoteId =
-      t.notes.find((n) => n.trackId === t.selectedTrackId)?.id ?? t.notes[0]?.id ?? null),
-    $n(t)
-  );
-}
-function WEe(e, t) {
-  const n = $n(t);
-  return (
-    (n.notes = [...UL(e, n), ...R7(e, n)]),
-    (n.selectedTrackId = "bass"),
-    (n.selectedNoteId = n.notes[0]?.id ?? null),
-    (n.activeTrackIds = ["bass", "companion"]),
-    n
-  );
-}
 function B7(e = il.barsInterpretation, t = il.bassPattern, n = "jazz") {
   const r = $n(cR(e));
   return L7(r, n, e);
 }
-const qEe = Object.freeze(
-    Object.defineProperty(
-      {
-        __proto__: null,
-        DEFAULT_GROOVE_MACHINE: il,
-        DEFAULT_LOOP_TRACKS: Vp,
-        DEFAULT_TOOL_SETTINGS: Cp,
-        DRUM_LANE_COLORS: RM,
-        DRUM_LANE_LABELS: wM,
-        LOOP_COMPOSER_GUTTER_W: KL,
-        LOOP_COMPOSER_HEADER_H: $L,
-        LOOP_COMPOSER_MAX_VISIBLE_LINES: HL,
-        LOOP_COMPOSITION_PRESETS: cE,
-        MAX_HISTORY: E7,
-        TUNING_DEFAULT_REPETITION: HEe,
-        applyLoopCompositionPreset: L7,
-        applyLoopTrackPatternPreset: YL,
-        buildBassPatternNotes: UL,
-        buildChordGhostNotes: M7,
-        buildChordNotesFromStep: w7,
-        buildCompanionPatternNotes: R7,
-        buildLoopComposerDemoState: B7,
-        buildLoopComposerFromMicrotoSeed: F7,
-        buildLoopComposerFromPresets: WEe,
-        buildLoopLineLayout: VL,
-        buildTrackPatternNotes: lR,
-        canonicalLoopNoteOctaveOffset: om,
-        centeredRegisterOffsets: m7,
-        chordIntervalsForVoicing: QL,
-        clamp01: qL,
-        clampComposerLength: nl,
-        cloneDrumComputerState: im,
-        cloneGrooveMachineConfig: v7,
-        cloneLoopComposerState: $n,
-        composerChannelCount: Ra,
-        composerRepetitionRatio: DEe,
-        composerTrackById: Bo,
-        countActiveDrumSteps: GL,
-        createDefaultLoopTimeGuides: ll,
-        createEmptyDrumComputer: zL,
-        createEmptyLoopComposer: cR,
-        createLoopPitchLinesFromTuning: sR,
-        cycleDrumCellValue: A7,
-        defaultLoopTrackLabel: Lp,
-        defaultLoopTrackPatternPreset: US,
-        derivePitchStepsFromLines: WS,
-        drumPatternMatrixToState: iR,
-        durationUnitsForMicrotoMovement: I7,
-        effectiveLoopLineHz: Su,
-        getDefaultRepetitionModelForTuning: am,
-        getLoopCompositionPresetMeta: x7,
-        getLoopNoteLineRect: WL,
-        getLoopNoteScreenRect: og,
-        getLoopTimeGuides: ni,
-        hydrateLoopNoteEvent: QS,
-        hydrateLoopTrack: uR,
-        inferLoopSegmentCount: qS,
-        isLoopActiveFragmentCutMarker: S7,
-        isLoopEditableFragmentCutMarker: eh,
-        isLoopInternalBarTimeGuideMarker: y7,
-        lineIndexFromMicrotoSemi: ox,
-        loopLineBaseLabel: b7,
-        loopLineDisplayLabel: CM,
-        loopUnitToLabel: aS,
-        loopUnitsPerBeat: Li,
-        makeLoopNote: Fi,
-        mapMicrotoTuningToCanonical: C7,
-        normalizeLoopSelectionBox: dE,
-        noteChannelIndex: wa,
-        noteDurationUnits: yr,
-        noteFadeInUnits: rR,
-        noteFadeOutUnits: aR,
-        noteIntersectsLoopSelection: T7,
-        noteStartUnit: cn,
-        notesAtGridCell: XL,
-        overlapCountAtCell: uE,
-        parseLoopLineIndex: OL,
-        parseLoopPitchIndex: NL,
-        rebuildLoopComposerPitchField: th,
-        remapLoopNotesToPitchLines: g7,
-        resetLoopComposerTracksToInstrumentPresets: VEe,
-        resizeDrumComputerState: wg,
-        resolveLoopNoteInstrumentPreset: _L,
-        resolveLoopNoteSampleId: oR,
-        sanitizeGrooveMachineConfig: jL,
-        sortLoopPitchLinesDescending: p7,
-        syncLoopNoteToState: pr,
-        totalComposerSteps: Xa,
-        totalLoopUnits: Mu,
-        trackIdForMicrotoMovementKind: k7,
-        velocityForMicrotoMovement: P7
-      },
-      Symbol.toStringTag,
-      { value: "Module" }
-    )
-  ),
-  D7 = "xensonar-melodic-loop-projects-v1",
+const D7 = "xensonar-melodic-loop-projects-v1",
   JL = "builtin-random-demo-preset",
   N7 = "Random Demo Preset",
   ZL = ["patternA", "patternB", "patternC"];
@@ -381,10 +261,7 @@ function iB(e) {
     }
   );
 }
-function QEe(e) {
-  const t = cR(e);
-  return iB(t);
-} // F4.3.8: A read error must never be auto-persisted as an empty project library.
+ // F4.3.8: A read error must never be auto-persisted as an empty project library.
 // The raw, potentially recoverable browser value is retained until manually recovered.
 let __mlLibraryStorageProtected = false;
 let __mlLibraryStorageError = "";
@@ -557,37 +434,7 @@ function H7(e) {
   for (; n.has(`Projekt ${t}`);) t += 1;
   return `Projekt ${t}`;
 }
-const UEe = Object.freeze(
-    Object.defineProperty(
-      {
-        __proto__: null,
-        RANDOM_DEMO_MELODIC_PROJECT_ID: JL,
-        RANDOM_DEMO_MELODIC_PROJECT_NAME: N7,
-        applyPatternVariantsToComposer: _7,
-        cloneMelodicPatternLinkMap: Di,
-        cloneMelodicPatternVariantMap: Bi,
-        createBuiltInMelodicProjects: z7,
-        createDefaultScratchProject: QEe,
-        createGeneratedPatternVariantsFromComposer: rB,
-        createLinkedPatternLink: mR,
-        createLinkedScratchPatternLinks: nB,
-        createLinkedScratchVariantsFromComposer: aB,
-        createRandomDemoMelodicComposer: oB,
-        createScratchMelodicComposer: iB,
-        createSelfPatternLink: eB,
-        createSelfPatternLinksForTracks: tB,
-        createUserMelodicProjectName: H7,
-        loadSavedMelodicProjects: j7,
-        persistSavedMelodicProjects: G7,
-        resolvePatternSource: O7,
-        resolveVariantNotes: KS,
-        syncPatternStoresAfterComposerMutation: kM
-      },
-      Symbol.toStringTag,
-      { value: "Module" }
-    )
-  ),
-  V7 = "xensonar-melodic-workspace",
+const V7 = "xensonar-melodic-workspace",
   W7 = 1,
   yt = {
     workspace: "melodic-workspace",
@@ -1211,12 +1058,6 @@ function hFe() {
 }
 async function pE() {
   return typeof indexedDB > "u" ? [] : em(mh, "Failed to read forge projects");
-}
-function fFe(e) {
-  return bg(mh, e, "Failed to write forge project");
-}
-function gFe() {
-  return Khe(mh, "Failed to clear forge projects");
 }
 function bFe(e) {
   const t = e,

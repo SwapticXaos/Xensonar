@@ -6,11 +6,6 @@ let MV = 0,
   RV = null,
   CV = null,
   kV = !1;
-function hge() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
 function fge(e) {
   return e?.name ?? null;
 }
@@ -36,7 +31,7 @@ function Ys(e) {
     n = t !== null && t < pge,
     r = {
       stage: e.stage,
-      perfNowMs: hge(),
+      perfNowMs: clockMs(),
       generatedAtIso: new Date().toISOString(),
       audioNowSec: e.audioNowSec ?? null,
       token: e.token ?? null,
@@ -737,13 +732,6 @@ function Sge(e) {
 }
 /* TS-MOD-12: recordingDisposalRegistry -> src/ts/runtime/lifecycleRegistries.ts */
 const {
-  RECORDING_MEDIA_RECORDER_RESOURCE_ID: ZT,
-  RECORDING_MAX_DURATION_TIMEOUT_RESOURCE_ID: IV,
-  RECORDING_DURATION_DISPLAY_TICK_RESOURCE_ID: vge,
-  RECORDING_PREVIEW_PLAYHEAD_RAF_RESOURCE_ID: Age,
-  RECORDING_MARKER_HOTKEY_LISTENER_RESOURCE_ID: xge,
-  recordingPreviewObjectUrlResourceId: EV,
-  recordingDownloadObjectUrlResourceId: FV,
   registerRecordingPreviewObjectUrl: Mge,
   markRecordingPreviewObjectUrlReleased: wge,
   registerRecordingDownloadObjectUrl: Rge,
@@ -909,16 +897,6 @@ function Bb() {
 /* TS-MOD-12: spectralForgePreviewLifecycleRegistry -> src/ts/runtime/lifecycleRegistries.ts */
 /* xen-lazy:lab */
 const {
-  SPECTRAL_FORGE_MAIN_SOURCE_ASSET_RESOURCE_ID: jge,
-  SPECTRAL_FORGE_EMBODIMENT_SOURCE_ASSET_RESOURCE_ID: Gge,
-  SPECTRAL_FORGE_PREVIEW_AUDIO_SOURCE_RESOURCE_ID: LV,
-  SPECTRAL_FORGE_PREVIEW_RAF_RESOURCE_ID: BV,
-  SPECTRAL_FORGE_SOURCE_ASSET_LABEL: Hge,
-  SPECTRAL_FORGE_PREVIEW_AUDIO_SOURCE_LABEL: Vge,
-  SPECTRAL_FORGE_PREVIEW_RAF_LABEL: Wge,
-  SPECTRAL_FORGE_DOWNLOAD_OBJECT_URL_LABEL: qge,
-  SPECTRAL_FORGE_IMAGE_OBJECT_URL_LABEL: Qge,
-  roundSafeLifecycleNumber: Ay,
   registerSpectralForgePreviewAudioSource: b3,
   markSpectralForgePreviewAudioSourceReleased: G2,
   registerSpectralForgePreviewAnimationFrame: y3,
@@ -1205,9 +1183,9 @@ function obe(e) {
 }
 function ibe(e) {
   const t = Math.max(0.024, e.buffer.duration || 0.024),
-    n = Me(e.loopStartSec, 0, Math.max(0, t - 0.024)),
+    n = clampNum(e.loopStartSec, 0, Math.max(0, t - 0.024)),
     r = Math.max(n + 0.024, Math.min(e.loopEndSec, t)),
-    a = Me(e.sourceOffsetSec, n, Math.max(n, r - 0.002));
+    a = clampNum(e.sourceOffsetSec, n, Math.max(n, r - 0.002));
   if (e.mode === "flowing")
     return {
       loopStartSec: n,
@@ -1215,14 +1193,14 @@ function ibe(e) {
       sourceOffsetSec: a,
       recenterThresholdSec: Math.max(0.12, (r - n) * 0.18)
     };
-  const o = Me(e.sourceWindowSec, 0.038, Math.max(0.04, Math.min(0.34, r - n))),
+  const o = clampNum(e.sourceWindowSec, 0.038, Math.max(0.04, Math.min(0.34, r - n))),
     i = o * 0.5,
-    s = Me(a - i, n, Math.max(n, r - o)),
+    s = clampNum(a - i, n, Math.max(n, r - o)),
     l = Math.max(s + 0.024, Math.min(r, s + o));
   return {
     loopStartSec: s,
     loopEndSec: l,
-    sourceOffsetSec: Me(a, s, Math.max(s, l - 0.002)),
+    sourceOffsetSec: clampNum(a, s, Math.max(s, l - 0.002)),
     recenterThresholdSec: Math.max(0.022, Math.min(0.12, o * 0.42))
   };
 }
@@ -1303,9 +1281,9 @@ class HV {
     if (this.disposed) return;
     this.ensureWalzeBed();
     const n = this.ctx.currentTime,
-      r = Me(t.targetGain, 0, 0.22),
-      a = Me(t.transportRate, 0.125, 8),
-      o = Me(t.pitchRate, 0.125, 8),
+      r = clampNum(t.targetGain, 0, 0.22),
+      a = clampNum(t.transportRate, 0.125, 8),
+      o = clampNum(t.pitchRate, 0.125, 8),
       i = t.mode,
       s = ibe({
         buffer: t.buffer,
@@ -1351,7 +1329,7 @@ class HV {
         (c.source.playbackRate.cancelScheduledValues(n),
         c.source.playbackRate.setTargetAtTime(l, n, i === "grainy" ? 0.018 : 0.045)));
     const d = i === "grainy" && !!t.grainFrequencyHz && t.grainFrequencyHz > 0,
-      p = Me(t.lfoModulationDepth ?? 0.85, 0, 1);
+      p = clampNum(t.lfoModulationDepth ?? 0.85, 0, 1);
     if (
       (c.vca.gain.cancelScheduledValues(n),
       c.lfoGain.gain.cancelScheduledValues(n),
@@ -1361,7 +1339,7 @@ class HV {
       const f = Math.max(1e-4, r * (1 - p * 0.5)),
         b = r * p * 0.5;
       (c.vca.gain.setTargetAtTime(f, n, 0.022),
-        c.lfo.frequency.setTargetAtTime(Me(t.grainFrequencyHz ?? 18, 0.5, 80), n, 0.02),
+        c.lfo.frequency.setTargetAtTime(clampNum(t.grainFrequencyHz ?? 18, 0.5, 80), n, 0.02),
         c.lfoGain.gain.setTargetAtTime(b, n, 0.02));
     } else
       (c.vca.gain.setTargetAtTime(Math.max(1e-4, r), n, 0.055),
@@ -1386,7 +1364,7 @@ class HV {
   }
   setElasticGain(t, n = 0.035) {
     if (this.disposed) return;
-    const r = Me(t, 0, 0.22),
+    const r = clampNum(t, 0, 0.22),
       a = Math.max(0.008, n);
     if (this.lastElasticGainTarget === r && this.lastElasticGainTimeConstant === a) return;
     const o = this.ctx.currentTime;
@@ -1507,9 +1485,7 @@ function qV() {
 function ube() {
   return dM !== null;
 }
-function x3(e, t = null) {
-  ((dM = e), (WV = t));
-}
+
 async function dbe(e) {
   return dM ? dM(e) : { owned: !1, reason: "native-resident-state-disabled" };
 }
@@ -1533,16 +1509,16 @@ function rs(e) {
   return n + Math.max(0, a) * t;
 }
 function QV(e) {
-  const t = Me(Number.isFinite(e.rawHz) ? e.rawHz : 110, 27.5, 3520),
-    n = Number.isFinite(e.previousHz ?? NaN) ? Me(Number(e.previousHz), 27.5, 3520) : null;
+  const t = clampNum(Number.isFinite(e.rawHz) ? e.rawHz : 110, 27.5, 3520),
+    n = Number.isFinite(e.previousHz ?? NaN) ? clampNum(Number(e.previousHz), 27.5, 3520) : null;
   if (n === null) return t;
   const r = Math.max(0.001, Number.isFinite(e.stepSec) ? e.stepSec : 0.024),
     a = Math.max(
       0.006,
       Number.isFinite(e.timeConstantSec ?? NaN) ? Number(e.timeConstantSec) : 0.032
     ),
-    o = Me(1 - Math.exp(-r / a), 0.08, 0.82);
-  return Me(n + (t - n) * o, 27.5, 3520);
+    o = clampNum(1 - Math.exp(-r / a), 0.08, 0.82);
+  return clampNum(n + (t - n) * o, 27.5, 3520);
 }
 const pbe = 1;
 function w3(e, t) {
@@ -1555,7 +1531,7 @@ function R3(e) {
     n = Math.max(0.001, e.desiredLoopDurationSec),
     r = Math.max(0, Math.min(e.windowDurationSec, n > 0 ? Math.max(e.windowDurationSec, 0) : 0));
   if (r <= 0.006 || t <= 0.008) return null;
-  const a = Me(Number.isFinite(e.rawTargetHz) ? e.rawTargetHz : 110, 27.5, 3520),
+  const a = clampNum(Number.isFinite(e.rawTargetHz) ? e.rawTargetHz : 110, 27.5, 3520),
     o = QV({ previousHz: e.previousSmoothedRootHz, rawHz: a, stepSec: e.stepSec }),
     i = Number.isFinite(e.entryRootHz ?? NaN)
       ? Math.max(1, Number(e.entryRootHz))
@@ -1570,7 +1546,7 @@ function R3(e) {
         __XenLiveTempo.warpElapsed(e.windowStartSec, e.transportAnchorSec, e.liveTempoBpm),
         n
       ),
-      p = Me(d / n, 0, 1),
+      p = clampNum(d / n, 0, 1),
       f = e.loopStartSec + t * p,
       b = Math.max(0.018, t * (r / n) + 0.012),
       g = Math.max(e.loopStartSec, Math.min(e.loopEndSec - 0.02, f)),
@@ -1603,10 +1579,10 @@ function R3(e) {
       b = 0;
     for (; d > 0.006 && b < 32;) {
       b += 1;
-      const g = Me(f, 0, n),
+      const g = clampNum(f, 0, n),
         y = Math.max(0.006, n - g),
         x = Math.min(d, y),
-        A = Me(g / n, 0, 1),
+        A = clampNum(g / n, 0, 1),
         M = e.loopStartSec + t * A,
         v = Math.max(0.008, t - t * A),
         w = Math.max(0.008, Math.min(v, t * (x / n))),
@@ -1710,9 +1686,6 @@ function k3(e) {
     registerNode: e.registerNode
   });
 }
-function gbe(e, t, n) {
-  return Math.max(t, Math.min(n, e));
-}
 function vg(e) {
   const t =
       e.loaded.baseHz && e.loaded.baseHz > 24
@@ -1723,7 +1696,7 @@ function vg(e) {
     n = t
       ? e.openMusicalPitch
         ? e.targetHz / t
-        : gbe(e.targetHz / t, e.minRate ?? 0.125, e.maxRate ?? 8)
+        : clampNumLo(e.targetHz / t, e.minRate ?? 0.125, e.maxRate ?? 8)
       : 1,
     r = e.loaded.tempoPitchLinked !== !1,
     a =
@@ -1856,7 +1829,7 @@ function Sbe(e) {
       nextGrainIndex: 0,
       noteDuration: i,
       buffer: a,
-      pan: Me(b, -1, 1)
+      pan: clampNum(b, -1, 1)
     }),
       w.set(R, k));
   }
@@ -1953,7 +1926,7 @@ function vbe(e) {
   if (R <= w + 0.004) return;
   const k = Math.max(1, p ?? a.baseHz ?? s),
     I = Number.isFinite(f ?? NaN) ? Math.max(0, Number(f)) : 0,
-    E = Me(I, 0, Math.max(0, a.buffer.duration - 0.012)),
+    E = clampNum(I, 0, Math.max(0, a.buffer.duration - 0.012)),
     F = Math.max(0.006, a.buffer.duration - E),
     L = Number.isFinite(b ?? NaN) ? Math.max(0.006, Number(b)) : null,
     B = Math.max(0.006, Math.min(F, L ?? a.playbackDurationSec ?? F)),
@@ -1965,7 +1938,7 @@ function vbe(e) {
       fallbackHz: k,
       requestedDurationSec: i
     }),
-    T = Me(l / k, 0.125, 8) || O.playbackRate,
+    T = clampNum(l / k, 0.125, 8) || O.playbackRate,
     _ = d === "material-fragment" ? "fragment" : M;
   Sbe({
     ctx: t,

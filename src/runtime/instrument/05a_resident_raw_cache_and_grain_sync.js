@@ -66,13 +66,8 @@ let Ene = 0,
   e6 = 0,
   t6 = 0,
   n6 = 0;
-function Fne() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
 function r6(e) {
-  (BA.push({ seq: ++Ene, perfMs: Fne(), ...e }), BA.length > Ine && BA.shift());
+  (BA.push({ seq: ++Ene, perfMs: clockMs(), ...e }), BA.length > Ine && BA.shift());
 }
 function kp(e, t) {
   const n = e.refs.tokenRef.current,
@@ -645,24 +640,23 @@ function __xenAlignGrainSource(buffer, desiredSec, referenceSec, maxStartSec, so
   }
   return best / rate;
 }
-const Dd = (e, t, n) => Math.max(t, Math.min(n, e)),
-  $P = new Float32Array(
+const $P = new Float32Array(
     Array.from({ length: 160 }, (e, t) => {
       const n = t / 159;
       return n <= 0 || n >= 1 ? 0 : Math.max(0, 0.5 - 0.5 * Math.cos(Math.PI * 2 * n));
     })
   );
 function One(e) {
-  const t = Dd(e.playbackRate, 0.16, 9.5),
+  const t = clampNumLo(e.playbackRate, 0.16, 9.5),
     n = Math.abs(Math.log2(Math.max(1e-4, t))),
     r = e.quality === "fragment" || e.mode === "grainy",
     a = e.mode === "grainy" ? 0.052 : r ? 0.078 : 0.104,
     o = e.mode === "grainy" ? 0.0105 : r ? 0.009 : 0.007,
     i = n > 1.25 ? (n - 1.25) * (r ? 0.006 : 0.004) : 0,
-    s = Dd(e.tuning?.grainWindowScale ?? 1, 0.48, 1.8),
-    l = Dd(e.tuning?.grainSpacingScale ?? 1, 0.25, 2.4),
-    c = Dd(e.tuning?.jitterScale ?? 1, 0, 3.5),
-    d = Dd(
+    s = clampNumLo(e.tuning?.grainWindowScale ?? 1, 0.48, 1.8),
+    l = clampNumLo(e.tuning?.grainSpacingScale ?? 1, 0.25, 2.4),
+    c = clampNumLo(e.tuning?.jitterScale ?? 1, 0, 3.5),
+    d = clampNumLo(
       (a - n * o + i + e.nominalDur * (e.mode === "grainy" ? 0.052 : r ? 0.092 : 0.104)) * s,
       (e.mode === "grainy" ? 0.032 : r ? 0.05 : 0.07) * Math.min(1, s),
       (e.mode === "grainy" ? 0.118 : r ? 0.165 : 0.19) * Math.max(1, s)
@@ -709,7 +703,7 @@ function i6(e) {
 function _ne(e, t, n, r) {
   const a = e.noteStart + t * e.scheduleSpacing;
   if (a >= e.noteStart + e.noteDuration - 0.003) return !1;
-  const o = Dd((a - e.noteStart) / e.noteDuration, 0, 1);
+  const o = clampNumLo((a - e.noteStart) / e.noteDuration, 0, 1);
   let i = 0;
   for (const g of e.pitchCurves) {
     const y = o * (g.length - 1),
@@ -720,12 +714,12 @@ function _ne(e, t, n, r) {
     s =
       e.holdExactRate === true
         ? Math.max(1 / 256, Math.min(256, requestedRate))
-        : Dd(requestedRate, 0.16, 9.5),
+        : clampNumLo(requestedRate, 0.16, 9.5),
     l = Math.min(e.grainDurOut, e.noteStart + e.noteDuration - a),
     c = l * s,
     d = Math.max(e.sourceStart, e.sourceEnd - c),
     p = e.mode === "grainy" ? Math.sin(t * 1.618) * e.grainDurOut * e.jitterRatio : 0,
-    f = Dd(
+    f = clampNumLo(
       e.sourcePositionAt ? e.sourcePositionAt(a) : e.safeOffsetSec + e.sliceDurationSec * o + p,
       e.sourceStart,
       d
@@ -756,9 +750,6 @@ function zne(e, t, n, r, a, o, i) {
     e[f] = $P[f] * l * r * Math.max(0, g) * i(b / n.noteDuration);
   }
 }
-function ur(e, t, n) {
-  return Math.max(t, Math.min(n, e));
-}
 const s6 = new Float32Array(
     Array.from({ length: 160 }, (e, t) => {
       const n = t / 159;
@@ -771,15 +762,15 @@ const s6 = new Float32Array(
   Gne = 256;
 function jx(e, t) {
   const r = Number.isFinite(e) && e > 0 ? e : 1;
-  return t === "open-musical" ? ur(r, jne, Gne) : ur(r, qF, QF);
+  return t === "open-musical" ? clampNumLo(r, jne, Gne) : clampNumLo(r, qF, QF);
 }
 function UF(e) {
   const t = Math.max(1, Number.isFinite(e.anchorHz) ? e.anchorHz : 55),
     n = Math.max(1, Number.isFinite(e.targetHz) ? e.targetHz : t),
     r = n / t,
     a = e.ratePolicy ?? "bounded",
-    o = a === "open-musical" ? jx(r, a) : ur(r, e.minRate ?? 0.125, e.maxRate ?? 8),
-    i = a === "open-musical" ? jx(o, a) : ur(o, qF, QF),
+    o = a === "open-musical" ? jx(r, a) : clampNumLo(r, e.minRate ?? 0.125, e.maxRate ?? 8),
+    i = a === "open-musical" ? jx(o, a) : clampNumLo(o, qF, QF),
     s = t * i,
     l = Math.abs(i - r) > Math.max(0.015, Math.abs(r) * 0.015);
   return {
@@ -849,7 +840,7 @@ function Hne(e) {
   return (i4.set(e, p), p);
 }
 function zd(e, t) {
-  return 1 - ur(Math.abs(e) / Math.max(1e-4, t), 0, 1);
+  return 1 - clampNumLo(Math.abs(e) / Math.max(1e-4, t), 0, 1);
 }
 function Vne(e, t, n, r) {
   const a = Math.abs(t - n) / Math.max(1, r),
@@ -857,7 +848,7 @@ function Vne(e, t, n, r) {
     i = zd(e.energy[t] ?? 0, 0.13),
     s = zd(e.peakAbs[t] ?? 0, 0.24),
     l = zd(e.slopeAbs[t] ?? 0, 0.08),
-    c = 1 - ur(a, 0, 1);
+    c = 1 - clampNumLo(a, 0, 1);
   return o * 0.34 + i * 0.21 + s * 0.12 + l * 0.18 + c * 0.15;
 }
 function Wne(e, t, n, r) {
@@ -882,16 +873,16 @@ function Wne(e, t, n, r) {
     zd(Math.sqrt(c / Math.max(1, p)), 0.12) * 0.18 +
     zd(d, 0.22) * 0.11 +
     zd(s, 0.055) * 0.19 +
-    (1 - ur(y, 0, 1)) * 0.15 +
+    (1 - clampNumLo(y, 0, 1)) * 0.15 +
     g
   );
 }
 function KF(e) {
   const t = e.buffer,
-    n = ur(e.minSec, 0, Math.max(0, t.duration - 0.001)),
-    r = ur(e.maxSec, n, Math.max(n, t.duration - 0.001)),
-    a = ur(e.requestedSec, n, r),
-    o = ur(e.searchRadiusSec ?? 0.005, 0, 0.014);
+    n = clampNumLo(e.minSec, 0, Math.max(0, t.duration - 0.001)),
+    r = clampNumLo(e.maxSec, n, Math.max(n, t.duration - 0.001)),
+    a = clampNumLo(e.requestedSec, n, r),
+    o = clampNumLo(e.searchRadiusSec ?? 0.005, 0, 0.014);
   if (o <= 5e-4 || r - n <= 5e-4) return a;
   const i = Hne(t),
     s = i.hopSamples / i.sampleRate,
@@ -914,7 +905,7 @@ function KF(e) {
     v = Math.max(16, Math.min(Math.round(o * g), Math.round(g * 0.0045))),
     w = Math.max(A, x - v),
     R = Math.min(M, x + v);
-  if (R <= w) return ur(p * s, n, r);
+  if (R <= w) return clampNumLo(p * s, n, r);
   let k = Math.max(w, Math.min(R, x)),
     I = -1 / 0;
   const E = Math.max(1, Math.floor(g / 12e3));
@@ -922,11 +913,11 @@ function KF(e) {
     const L = Wne(t, F, y, Math.max(1, v));
     L > I && ((I = L), (k = F));
   }
-  return ur(k / g, n, r);
+  return clampNumLo(k / g, n, r);
 }
 function qne(e) {
   const t = e.noteStart + Math.min(e.nominalDur, e.index * e.scheduleSpacing),
-    n = ur((e.tuning?.sourceStartGuardMs ?? 0) / 1e3, 0, 0.008);
+    n = clampNumLo((e.tuning?.sourceStartGuardMs ?? 0) / 1e3, 0, 0.008);
   if (n <= 2e-4 || e.index !== 0) return t;
   const r = t + Math.min(n, Math.max(0, e.scheduleSpacing * 0.45));
   return Math.min(r, e.noteEnd - 0.004);
@@ -938,15 +929,15 @@ function l6(e, t, n, r, a = "bounded") {
     l = s ? 0.078 : 0.104,
     c = s ? 0.009 : 0.007,
     d = i > 1.25 ? (i - 1.25) * (s ? 0.006 : 0.004) : 0,
-    p = ur(r?.grainWindowScale ?? 1, 0.48, 1.8),
-    f = ur(r?.grainSpacingScale ?? 1, 0.25, 2.4),
-    b = ur(r?.jitterScale ?? 1, 0, 3.5),
-    g = ur(
+    p = clampNumLo(r?.grainWindowScale ?? 1, 0.48, 1.8),
+    f = clampNumLo(r?.grainSpacingScale ?? 1, 0.25, 2.4),
+    b = clampNumLo(r?.jitterScale ?? 1, 0, 3.5),
+    g = clampNumLo(
       (l - i * c + d + t * (s ? 0.092 : 0.104)) * p,
       (s ? 0.05 : 0.07) * Math.min(1, p),
       (s ? 0.165 : 0.19) * Math.max(1, p)
     ),
-    y = ur(s ? 0.885 : 0.905, 0.82, 0.95),
+    y = clampNumLo(s ? 0.885 : 0.905, 0.82, 0.95),
     x = Math.max(0.003, g * (1 - y) * f),
     A = (s ? 0.008 : 0.003) * b;
   return { safeRate: o, grainDurOut: g, grainSpacing: x, jitterRatio: A };
@@ -979,7 +970,7 @@ function XP(e) {
         )
       : t.duration,
     x = b > g ? Math.max(0.003, Math.max(0.001, a) / Math.max(1, y)) : p,
-    A = ur(e.tuning?.sourceDurationScale ?? 1, 0.45, 2.4),
+    A = clampNumLo(e.tuning?.sourceDurationScale ?? 1, 0.45, 2.4),
     M = Math.max(0.008, Math.min(i * A, Math.max(0.008, sourceEnd - o))),
     v = Math.max(0.012, Math.min(M, d * c * 1.18)),
     w = Math.max(o, o + M - v),
@@ -1022,7 +1013,7 @@ function XP(e) {
         tuning: e.tuning
       }),
       j = Math.sin((B + 1) * 1.618 + E * 37e-5) * v * f,
-      N = ur(o + R * O + j + G, o, w),
+      N = clampNumLo(o + R * O + j + G, o, w),
       W = e.tuning?.microCutSafety
         ? KF({ buffer: t, requestedSec: N, minSec: o, maxSec: w, searchRadiusSec: I })
         : N,
@@ -1119,7 +1110,7 @@ function Qne(e) {
 }
 function Une(e, t) {
   if (!e.length) return 0;
-  const n = ur(t, 0, Math.max(0, e.length - 1)),
+  const n = clampNumLo(t, 0, Math.max(0, e.length - 1)),
     r = Math.floor(n),
     a = Math.min(e.length - 1, r + 1),
     o = n - r;
@@ -1127,13 +1118,13 @@ function Une(e, t) {
 }
 function u6(e, t, n) {
   if (!n.length) return 0;
-  const r = ur(t, 0, 1),
-    a = ur(e.range.startRatio, 0, 1),
-    o = ur(e.range.endRatio, 0, 1);
+  const r = clampNumLo(t, 0, 1),
+    a = clampNumLo(e.range.startRatio, 0, 1),
+    o = clampNumLo(e.range.endRatio, 0, 1);
   if (r <= a) return n[0] ?? 0;
   if (r >= o) return n[n.length - 1] ?? 0;
   const i = Math.max(1e-4, o - a),
-    s = ur((r - a) / i, 0, 1);
+    s = clampNumLo((r - a) / i, 0, 1);
   return Une(n, s * Math.max(0, n.length - 1));
 }
 function Kne(e) {
@@ -1166,9 +1157,9 @@ function Kne(e) {
       F += vS(u6(V, I, U));
     });
     const L = c * Math.pow(2, F / 12),
-      B = b === "open-musical" ? jx(L, b) : ur(L, qF, QF),
+      B = b === "open-musical" ? jx(L, b) : clampNumLo(L, qF, QF),
       O = Math.sin((k + 1) * 1.618) * y * B * A,
-      T = ur(s + w * I + O, s, v),
+      T = clampNumLo(s + w * I + O, s, v),
       _ = KF({
         buffer: r,
         requestedSec: T,
@@ -1212,7 +1203,7 @@ function $F(e, t, n, r, a) {
 function d6(e, t) {
   const n = e.length;
   if (!n) return 0;
-  const a = Me(t, 0, 1) * Math.max(0, n - 1),
+  const a = clampNum(t, 0, 1) * Math.max(0, n - 1),
     o = Math.floor(a),
     i = Math.min(n - 1, o + 1),
     s = a - o,
@@ -1221,11 +1212,11 @@ function d6(e, t) {
   return l + (c - l) * s;
 }
 function m6(e, t, n) {
-  const r = Me(n, 0, 1),
-    a = Me(e.range.startRatio, 0, 1),
-    o = Me(e.range.endRatio, 0, 1);
+  const r = clampNum(n, 0, 1),
+    a = clampNum(e.range.startRatio, 0, 1),
+    o = clampNum(e.range.endRatio, 0, 1);
   if (r < a || r > o) return 0;
-  const i = Me((r - a) / Math.max(1e-4, o - a), 0, 1);
+  const i = clampNum((r - a) / Math.max(1e-4, o - a), 0, 1);
   return d6(t, i);
 }
 function Aw(e, t) {
@@ -1267,19 +1258,19 @@ function Yne(e) {
     .map((t) => Aw(t, "dynamic-fade"))
     .filter((t) => !!t)
     .map((t) => ({
-      start: Me(t.range.startRatio, 0, 1),
-      end: Me(t.range.endRatio, 0, 1),
+      start: clampNum(t.range.startRatio, 0, 1),
+      end: clampNum(t.range.endRatio, 0, 1),
       curve: gc(t, 96).resolved
     }));
 }
 function Jne(e, t) {
-  const n = Me(t, 0, 1);
+  const n = clampNum(t, 0, 1);
   let r = 1;
   for (const a of e) {
     const o =
       n < a.start || n > a.end
         ? 0
-        : d6(a.curve, Me((n - a.start) / Math.max(1e-4, a.end - a.start), 0, 1));
+        : d6(a.curve, clampNum((n - a.start) / Math.max(1e-4, a.end - a.start), 0, 1));
     r *= IF(o);
   }
   return r;

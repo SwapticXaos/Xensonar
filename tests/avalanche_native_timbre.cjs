@@ -9,7 +9,7 @@ const gradients=read('src/runtime/instrument/01_voice_gradients_and_effects.js')
 const encoder=app.slice(app.indexOf('class __wave39Encoder'),app.indexOf('function __wave39Submit'));
 function setup(code){
  let captured;const ctx={currentTime:0,sampleRate:48000},destination={},host={waveMainDestination:destination,resolveAuxRouteMask:()=>0,node:{connect(){}}};
- const box={__wave39GradientCache:[],console,Float32Array,Float64Array,Uint32Array,Math,vr:1000,Me:(x,a,b)=>Math.min(b,Math.max(a,x)),os:(a,b,x)=>a+(b-a)*x,ry:x=>{const t=Math.min(1,Math.max(0,x));return t*t*(3-2*t)},Jp:()=>true,K3:.005,
+ const box={...require('./helpers/shared_numeric.cjs'),__wave39GradientCache:[],console,Float32Array,Float64Array,Uint32Array,Math,vr:1000,ry:x=>{const t=Math.min(1,Math.max(0,x));return t*t*(3-2*t)},Jp:()=>true,K3:.005,
  __wave39Owned:()=>true,__XenAvalanche:{route:(c,n,d)=>d,lane:()=>null,targets:(c,n,t)=>t},
  __wave39Reserve:()=>({host,route:box.route,frame:0,token:1,epoch:1}),
  __wave39Submit:(reservation,release,held,context,active,ticket,session,rebuild)=>{captured={record:new Uint32Array(box.route.waveEncoder.u32),rebuild};return true;}};

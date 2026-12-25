@@ -11,6 +11,9 @@
    Built by tools/ts_module.cjs into __XenTs_rootFollowCrisisPolicy.
    Zone: WARM (control-rate scheduler/window planning; zero DOM reads/writes). */
 
+import { clampFinite as clampCrisisNumber } from '../core/numeric';
+export { clampFinite as clampCrisisNumber } from '../core/numeric';
+
 export type CrisisCatchUpStrategy = 'short-catch-up' | 'smear' | 'jump' | 'drop' | 'freeze';
 
 export interface RootFollowRuntimePolicyLike {
@@ -73,10 +76,6 @@ export interface RootFollowGridSliceQuery {
   readonly transportAnchor: number;
   readonly stepSec: number;
   readonly earliestStart: number;
-}
-
-export function clampCrisisNumber(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, Number.isFinite(value) ? value : min));
 }
 
 /** Hermite smoothstep from edge0 to edge1 evaluated at value. */

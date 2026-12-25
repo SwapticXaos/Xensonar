@@ -587,9 +587,6 @@ const N6 = 420,
   Eb = 16,
   A2 = 16,
   dI = { octave: 1200, tritave: 1200 * Math.log2(3) };
-function Vl(e, t, n) {
-  return Math.min(n, Math.max(t, e));
-}
 function Pi(e) {
   return Math.round(e * 10) / 10;
 }
@@ -755,7 +752,7 @@ function Woe(e) {
         }));
     }, [a.periodFamily, a.periodCents, a.stepCents, a.jiTrackedCents, a.nameTouched]),
     P.useEffect(() => {
-      s((I) => Vl(I, 1, Math.max(1, a.stepCents.length - 1)));
+      s((I) => clampNum(I, 1, Math.max(1, a.stepCents.length - 1)));
     }, [a.stepCents.length]),
     P.useEffect(() => {
       const I = a.stepCents[i] ?? a.stepCents[1] ?? 0;
@@ -768,13 +765,13 @@ function Woe(e) {
           if (!L) return;
           const B = L.getBoundingClientRect(),
             O = Math.max(1, B.height - Eb - A2),
-            _ = 1 - (Vl(F.clientY - B.top, Eb, B.height - A2) - Eb) / O,
+            _ = 1 - (clampNum(F.clientY - B.top, Eb, B.height - A2) - Eb) / O,
             G = Pi(_ * a.periodCents);
           (o((j) => {
             const N = [...j.stepCents],
               W = l <= 0 ? 0 : N[l - 1] + 1,
               V = l >= N.length - 1 ? j.periodCents - 1 : N[l + 1] - 1,
-              U = Pi(Vl(G, W, V)),
+              U = Pi(clampNum(G, W, V)),
               H = y4(j.stepCents, j.jiTrackedCents, l);
             return (
               (N[l] = U),
@@ -828,8 +825,8 @@ function Woe(e) {
       [a.jiTrackedCents]
     ),
     M = (I, E, F, L = !1) => {
-      const B = Vl(Math.round(E), 2, __xenGridStepLimit),
-        O = Pi(Vl(F, 400, 4e3)),
+      const B = clampNum(Math.round(E), 2, __xenGridStepLimit),
+        O = Pi(clampNum(F, 400, 4e3)),
         T = rT(B, O);
       (o((_) => ({
         periodFamily: I,
@@ -849,7 +846,7 @@ function Woe(e) {
           const F = [...E.stepCents],
             L = i <= 0 ? 0 : F[i - 1] + 1,
             B = i >= F.length - 1 ? E.periodCents - 1 : F[i + 1] - 1,
-            O = Pi(Vl(I, L, B)),
+            O = Pi(clampNum(I, L, B)),
             T = y4(E.stepCents, E.jiTrackedCents, i);
           return (
             (F[i] = O),
@@ -870,7 +867,7 @@ function Woe(e) {
           if (j > 0) {
             const N = F.stepCents.filter((V, U) => U !== j);
             delete B[I];
-            const W = Vl(i > j ? i - 1 : i, 1, Math.max(1, N.length - 1));
+            const W = clampNum(i > j ? i - 1 : i, 1, Math.max(1, N.length - 1));
             return (
               s(W),
               r(`${I} removed from the current grid.`),
@@ -878,7 +875,7 @@ function Woe(e) {
             );
           }
         }
-        const O = Pi(Vl(E, 1, F.periodCents - 1)),
+        const O = Pi(clampNum(E, 1, F.periodCents - 1)),
           T = F.stepCents.findIndex((j, N) => N > 0 && Math.abs(j - O) <= _A);
         if (T > 0)
           return (

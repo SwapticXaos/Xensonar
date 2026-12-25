@@ -4,6 +4,9 @@
    Built by tools/ts_module.cjs into __XenTs_audioPressureMap.
    Zone: HOT/WARM (control-rate pressure accounting & witness snapshots). Zero DOM reads/writes. */
 
+import { clockMs as getPressureNowMs } from '../core/numeric';
+export { clockMs as getPressureNowMs } from '../core/numeric';
+
 export const RUNTIME_ISSUE_EVENT = 'xensonar-runtime-issue';
 
 export type RuntimeIssueSeverity = 'info' | 'warning' | 'error';
@@ -260,12 +263,6 @@ export interface AudioPressureWitness {
   readonly couplingTimeline60000ms: AudioPressureTimeline;
   readonly calibration: AudioPressureCalibration;
   readonly notes: string[];
-}
-
-export function getPressureNowMs(): number {
-  return typeof performance !== 'undefined' && typeof performance.now === 'function'
-    ? performance.now()
-    : Date.now();
 }
 
 export function createZeroSourceCounts(): Record<AudioPressureSource, number> {

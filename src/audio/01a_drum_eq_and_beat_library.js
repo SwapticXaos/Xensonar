@@ -424,9 +424,7 @@ const Z0 = {
     clap: { level: 1, decay: 1, pan: 0.08, chokeGroup: "none" },
     perc: { level: 1, decay: 1, pan: 0.18, chokeGroup: "none" }
   },
-  VH = Object.keys(Z0),
-  N2 = (e, t, n) => Math.min(n, Math.max(t, e)),
-  O2 = (e, t) => (typeof e == "number" && Number.isFinite(e) ? e : t);
+  VH = Object.keys(Z0);
 function tm(e) {
   const t = e ?? Z0;
   return Object.fromEntries(VH.map((n) => [n, { ...Z0[n], ...(t?.[n] ?? {}) }]));
@@ -444,9 +442,9 @@ function yg(e) {
       return [
         n,
         {
-          level: N2(O2(o.level, r.level), 0, 2),
-          decay: N2(O2(o.decay, r.decay), 0.25, 2),
-          pan: N2(O2(o.pan, r.pan), -1, 1),
+          level: clampNum(finiteOr(o.level, r.level), 0, 2),
+          decay: clampNum(finiteOr(o.decay, r.decay), 0.25, 2),
+          pan: clampNum(finiteOr(o.pan, r.pan), -1, 1),
           chokeGroup: i,
           muted: o.muted === true,
           eq: __f52EQNormalize(o.eq)
@@ -458,8 +456,7 @@ function yg(e) {
 function OT(e) {
   return e.laneSettings?.[e.laneId] ?? Z0[e.laneId];
 }
-const kI = (e, t, n) => Math.min(n, Math.max(t, e)),
-  $he = 1,
+const $he = 1,
   Xhe = 32;
 function No(e) {
   return Number.isFinite(e) ? Math.max($he, Math.min(Xhe, Math.round(e))) : 16;
@@ -481,7 +478,7 @@ function sl(e, t) {
   const i = o.map((s, l) => {
     const c = l === 0 ? a : 0,
       d = l === n - 2 ? 1 - a : 1;
-    return kI(Number.isFinite(s) ? s : r[l], c, d);
+    return clampNum(Number.isFinite(s) ? s : r[l], c, d);
   });
   for (let s = 0; s < i.length; s += 1) {
     const l = s === 0 ? 0 : i[s - 1];
@@ -494,7 +491,7 @@ function sl(e, t) {
   return i.map((s, l) => {
     const c = l === 0 ? 0 : i[l - 1],
       d = l === i.length - 1 ? 1 : i[l + 1];
-    return kI(s, c + a, d - a);
+    return clampNum(s, c + a, d - a);
   });
 }
 function _T(e, t) {
@@ -538,9 +535,7 @@ function __xenBeatDrumStyleSafe(value) {
     chokeGroup: value.chokeGroup === "hat" ? "hat" : "none"
   };
 }
-const zT = ["kick", "snare", "hatClosed", "hatOpen", "clap", "perc"],
-  Pp = (e, t, n) => Math.min(n, Math.max(t, e)),
-  Ip = (e, t) => (typeof e == "number" && Number.isFinite(e) ? e : t);
+const zT = ["kick", "snare", "hatClosed", "hatOpen", "clap", "perc"];
 function Zhe(e, t) {
   if (!e || typeof e != "object") return null;
   const n = e,
@@ -549,17 +544,17 @@ function Zhe(e, t) {
     id: typeof n.id == "string" && n.id.trim() ? n.id : `layer-${t + 1}`,
     active: r,
     kit: typeof n.kit == "string" && n.kit.trim() ? n.kit : void 0,
-    levelScale: Pp(Ip(n.levelScale, 1), 0, 2),
-    decayScale: Pp(Ip(n.decayScale, 1), 0.2, 3),
-    panOffset: Pp(Ip(n.panOffset, 0), -1, 1),
-    gradient: Pp(Ip(n.gradient, 0), -1, 1)
+    levelScale: clampNum(finiteOr(n.levelScale, 1), 0, 2),
+    decayScale: clampNum(finiteOr(n.decayScale, 1), 0.2, 3),
+    panOffset: clampNum(finiteOr(n.panOffset, 0), -1, 1),
+    gradient: clampNum(finiteOr(n.gradient, 0), -1, 1)
   };
 }
 function PI(e) {
   return {
     laneId: e.laneId,
     stepIndex: e.stepIndex,
-    value: Pp(Ip(e.value, 0), 0, 1.25),
+    value: clampNum(finiteOr(e.value, 0), 0, 1.25),
     microOffsetRatio: 0,
     probability: 1,
     decayLock: 1,
@@ -577,14 +572,14 @@ function WH(e, t, n, r) {
   return {
     laneId: t,
     stepIndex: n,
-    value: Pp(Ip(a.value, r), 0, 1.25),
-    microOffsetRatio: Pp(Ip(a.microOffsetRatio, 0), -0.45, 0.45),
-    probability: Pp(Ip(a.probability, 1), 0, 1),
-    decayLock: Pp(Ip(a.decayLock, 1), 0.2, 2),
-    toneLock: Pp(Ip(a.toneLock, 1), 0, 1),
-    ratchet: Math.round(Pp(Ip(a.ratchet, 1), 1, 4)),
-    flam: Pp(Ip(a.flam, 0), 0, 1),
-    hall: Pp(Ip(a.hall, 0), 0, 1),
+    value: clampNum(finiteOr(a.value, r), 0, 1.25),
+    microOffsetRatio: clampNum(finiteOr(a.microOffsetRatio, 0), -0.45, 0.45),
+    probability: clampNum(finiteOr(a.probability, 1), 0, 1),
+    decayLock: clampNum(finiteOr(a.decayLock, 1), 0.2, 2),
+    toneLock: clampNum(finiteOr(a.toneLock, 1), 0, 1),
+    ratchet: Math.round(clampNum(finiteOr(a.ratchet, 1), 1, 4)),
+    flam: clampNum(finiteOr(a.flam, 0), 0, 1),
+    hall: clampNum(finiteOr(a.hall, 0), 0, 1),
     layers: o.length ? o : PI({ laneId: t, stepIndex: n, value: r }).layers
   };
 }
@@ -711,15 +706,6 @@ function GT(e, t) {
         layers: s.layers.length ? s.layers : PI({ laneId: n, stepIndex: i, value: s.value }).layers
       });
     });
-  });
-}
-function rfe(e, t, n) {
-  const r = ((t.windowStartRatio % 1) + 1) % 1,
-    a = ((t.windowEndRatio % 1) + 1) % 1,
-    o = a < r || Math.abs(a - r) < 1e-9;
-  GT(e, (i) => {
-    const s = ((i.startRatio % 1) + 1) % 1;
-    (o ? s >= r || s < a : s >= r && s < a) && n({ ...i, startRatio: s });
   });
 }
 const II = {
@@ -1282,9 +1268,6 @@ function Dfe(e) {
 }
 const Nfe = 0,
   s3 = 16;
-function Ofe(e, t, n) {
-  return Number.isFinite(e) ? Math.max(t, Math.min(n, e)) : t;
-}
 function _fe(e) {
   return Math.max(40, Number.isFinite(e) && e > 0 ? e : 108);
 }
@@ -1322,7 +1305,7 @@ function zfe(e) {
     unsupportedReason = supported
       ? null
       : `Material Track: ${__xenFormatAudioMaterialBars(e.entry?.bars)} bars needs ${Number.isFinite(requiredRate) ? requiredRate.toFixed(3) : "invalid"}× playback at ${(o * 1e3).toFixed(2)} ms; safe native range is 0.125–8× and >=10 ms`,
-    d = Ofe(requiredRate, 0.125, 8),
+    d = clampFinite(requiredRate, 0.125, 8),
     p = Math.max(1e-4, e.volume),
     f = e.syncToBeat ? __XenLiveTempo.alignBar(n.audioNowSec + 1e-6, r, t) : n.audioNowSec + 0.01;
   /* LIVE-TEMPO-01: the bar line of the tempo map (classic formula without a ramp) */ return {
@@ -1344,15 +1327,7 @@ function zfe(e) {
 }
 /* TS-MOD-12: materialTrackLifecycleRegistry -> src/ts/runtime/lifecycleRegistries.ts */
 const {
-  MATERIAL_TRACK_AUDIO_SOURCE_RESOURCE_ID: rV,
-  MATERIAL_TRACK_GAIN_NODE_RESOURCE_ID: aV,
-  MATERIAL_TRACK_AUDIO_SOURCE_LABEL: oV,
-  MATERIAL_TRACK_GAIN_NODE_LABEL: jfe,
-  MATERIAL_TRACK_CACHE_ENTRY_LABEL: Gfe,
-  safeMaterialEntryLabel: WT,
-  materialTrackCacheEntryResourceId: iV,
   registerMaterialTrackCacheEntry: Hfe,
-  markMaterialTrackCacheEntryReleased: Vfe,
   markMaterialTrackAllCacheEntriesReleased: Wfe,
   registerMaterialTrackAudioSource: qfe,
   registerMaterialTrackGainNode: Qfe,

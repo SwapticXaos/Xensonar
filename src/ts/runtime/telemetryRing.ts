@@ -4,6 +4,8 @@
    Built by tools/ts_module.cjs into __XenTs_telemetryRing.
    Zone: WARM (diagnostic traffic ring & resident-ball gain math). No audio-thread work. */
 
+import { clockMs as telemetryNowMs } from '../core/numeric';
+
 export interface AudioBurstRecorderState {
   readonly isRecording: boolean;
   readonly startedAtIso: string | null;
@@ -156,11 +158,6 @@ export function classifyStableLaneHealth(input: StableLaneHealthInput): StableLa
   if (input.fallbackReason) return 'stable-lane-fallback';
   return 'no-relief';
 }
-
-const telemetryNowMs = (): number =>
-  typeof performance !== 'undefined' && typeof performance.now === 'function'
-    ? performance.now()
-    : Date.now();
 
 export function createRuntimeTrafficSnapshot(): RuntimeTrafficSnapshot {
   return {

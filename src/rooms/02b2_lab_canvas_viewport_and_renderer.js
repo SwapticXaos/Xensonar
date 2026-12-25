@@ -2057,19 +2057,19 @@ function MK(e, t) {
     r =
       (e.overallLeakRisk ?? 0) * (0.45 + t.detail.orderednessPenalty * 0.35) +
       (e.recommendedSuppression ?? 0) * (0.25 + t.detail.prosodySuppression * 0.35);
-  return px((n / 1.75) * 0.45 + r * 0.55);
+  return clampUnit((n / 1.75) * 0.45 + r * 0.55);
 }
 function r_e(e, t, n, r) {
   const a = t_e(t, n, r),
     o = n_e(e.density, n, r),
-    i = px(e.totalEnergy / Math.max(1, e.anchors.length)),
-    s = px(e.continuityStrength),
+    i = clampUnit(e.totalEnergy / Math.max(1, e.anchors.length)),
+    s = clampUnit(e.continuityStrength),
     l =
       a * 0.35 +
       o * 0.25 +
       i * 0.2 +
       s * (0.08 + r.detail.continuityFidelity * 0.08) +
-      px(e.anchors.length / 6) * (0.06 + r.detail.polyAnchorBlend * 0.12) -
+      clampUnit(e.anchors.length / 6) * (0.06 + r.detail.polyAnchorBlend * 0.12) -
       MK(n, r) * (0.18 + r.detail.orderednessPenalty * 0.32);
   return Math.max(0, l);
 }

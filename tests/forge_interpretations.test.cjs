@@ -13,16 +13,20 @@ function fixture(){
   om:()=>0,h7:x=>x,ai:x=>x,ll:()=>[],qS:e=>e.segmentCount??1,am:()=> 'octave',nodalComposerSourceFields:()=>({}),
   M_:runtime.M_,NE:runtime.NE,Su:line=>line.hz*Math.pow(2,(line.offsetCents||0)/1200)};
  vm.createContext(c);
+ const {compileOne}=require('../tools/ts_module.cjs');
+ for(const f of ['melodicLoopDomain','melodicSampleMath','localFieldCurves'])vm.runInContext(compileOne(path.join(__dirname,'../src/ts/runtime',f+'.ts')),c);
+ Object.assign(c,require('./helpers/shared_numeric.cjs'));
  vm.runInContext(read('forge/analysis/06_polyphonic_transfer.js'),c);
  let s=read('forge/editor/06_output_routing.js'),a=s.indexOf('function uje(');vm.runInContext(s.slice(a),c);
  a=s.indexOf('function WB(');vm.runInContext(s.slice(a,s.indexOf('/* xen-lazy',a)),c);
  c.ag={carrierPink:'pink'};a=s.indexOf('const ije=');vm.runInContext(s.slice(a,s.indexOf('function uje(',a)),c);
  s=read('forge/editor/07_composition_and_preview_ui.js');vm.runInContext(s.slice(0,s.indexOf('const OR=')),c);
  s=require('./helpers/load_section.cjs').readForgeBootTools();
- a=s.indexOf('function cn(');vm.runInContext(s.slice(a,s.indexOf('function _L(',a)),c);
- a=s.indexOf('function QS(');vm.runInContext(s.slice(a,s.indexOf('function g7(',a)),c);
+ // names of the main bundle for the typed note domain (src/app/forge/02_boot_and_workspace_tools.js)
+ vm.runInContext('Object.assign(globalThis,(({resolveNoteStartUnit:cn,resolveNoteDurationUnits:yr,resolveNoteChannelIndex:wa,resolveNoteFadeInUnits:rR,resolveNoteFadeOutUnits:aR})=>({cn,yr,wa,rR,aR}))(__XenTs_melodicLoopDomain))',c);
+ a=s.indexOf('const QS =');vm.runInContext(s.slice(a,s.indexOf('function g7(',a)),c);
  c.crypto=require('crypto').webcrypto;c.Ra=e=>e.pitchLines.length;
- a=s.indexOf('function Fi(');vm.runInContext(s.slice(a,s.indexOf('function M7(',a)),c);
+ a=s.indexOf('function Fi(');vm.runInContext(s.slice(a,s.indexOf('const M7 =',a)),c);
  const extractFn=require('./helpers/extract_function.cjs');
  vm.runInContext(extractFn(s,'__xenNormalizeSpeedPitchAnchor'),c);
  vm.runInContext(extractFn(s,'__mlNormalizeSamplePlaybackSettings'),c);
@@ -65,7 +69,7 @@ test('live Fretless automation plays the canonical high pitch rather than clippi
  const {fixture:runtime,grid}=require('./helpers/carrier_runtime.cjs'),c=runtime(),raster=grid();for(let x=0;x<raster.width;x++)raster.set(x,0,.8);
  const geometry=c.__xenCompileCarrierGeometry(raster,{bars:1,beatsPerBar:4,bpm:120,baseHz:110}),projection=fixture();
  const field=projection.dje(geometry.config.synthPattern,{...detail,geometry:geometry.summary},4,'last-hearing'),functions=read('forge_and_melodic/04_render_cache_and_stems.js'),extract=require('./helpers/extract_function.cjs');
- for(const name of ['ZM','ew','B$','D$','M9e','w9e'])vm.runInContext(extract(functions,name),c);
+ for(const name of ['ew','B$','D$','M9e','w9e'])vm.runInContext(extract(functions,name),c);
  c.$F=()=>{};const frequencies=[],parameter=(capture=false)=>({setValueAtTime(v){if(capture)frequencies.push(v)},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){},setValueCurveAtTime(values){if(capture)frequencies.push(...values)}});
  const ctx={sampleRate:48000,createGain:()=>({gain:parameter(),connect(){}}),createOscillator:()=>({frequency:parameter(true),detune:parameter(),connect(){},start(){},stop(){}})};
  c.w9e({ctx,destination:{},note:{carrierIntegralField:field},preset:{oscillators:[{gain:.3,type:'sine',freqMul:1}]},baseFrequency:110,noteStart:0,nominalDur:2,fadeOut:0,trackVolume:1});

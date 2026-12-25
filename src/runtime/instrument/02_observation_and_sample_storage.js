@@ -68,56 +68,56 @@ class LZ {
     }),
       (R /= A),
       (k = s > 0 ? k / A : 0));
-    const E = s > 0 ? Vn(Rd(f, b) / Math.max(Xs, g + Math.sqrt(R))) : 0,
-      F = Vn(k / (l * 0.42)),
-      L = s > 0 ? Vn(I / A) : 0,
+    const E = s > 0 ? clampUnit(Rd(f, b) / Math.max(Xs, g + Math.sqrt(R))) : 0,
+      F = clampUnit(k / (l * 0.42)),
+      L = s > 0 ? clampUnit(I / A) : 0,
       B = this.memory.previousCenter
-        ? Vn(
+        ? clampUnit(
             Rd(M - this.memory.previousCenter.x, v - this.memory.previousCenter.y) /
               Math.max(Xs, o * l * 0.35)
           )
         : 0,
       { closePairs: O, densityPeak: T, clusterCount: _ } = FZ(r, a),
       G = r.reduce((Re, se) => Re + Math.max(0, se.collisionImpulse ?? 0), 0),
-      j = Vn((O / Math.max(Xs, s * 6)) * 0.75 + G / Math.max(Xs, s * 6)),
+      j = clampUnit((O / Math.max(Xs, s * 6)) * 0.75 + G / Math.max(Xs, s * 6)),
       N = r.reduce((Re, se) => Re + (se.justSpawned ? 1 : 0), 0),
       W = Math.max(0, s - this.memory.previousCount),
-      V = Vn((N > 0 ? N : W) / Math.max(1, s * o * 2.5)),
+      V = clampUnit((N > 0 ? N : W) / Math.max(1, s * o * 2.5)),
       U = IZ(x, n.pitchEntropyMode),
       H = EZ(x),
-      q = x.length ? Lx(x.reduce((Re, se) => Re + se, 0) / x.length, 70, 4e3) : 220,
+      q = x.length ? clampNumLo(x.reduce((Re, se) => Re + se, 0) / x.length, 70, 4e3) : 220,
       K = s > 0 ? y / s : 0,
-      Y = Lx((K - this.memory.previousEnergy) / Math.max(Xs, o), -1, 1),
+      Y = clampNumLo((K - this.memory.previousEnergy) / Math.max(Xs, o), -1, 1),
       J = [
-        Vn(s / 48),
+        clampUnit(s / 48),
         V,
         j,
-        Vn(g / 520),
-        Vn(R / (320 * 320)),
+        clampUnit(g / 520),
+        clampUnit(R / (320 * 320)),
         E,
         F,
         T,
-        Vn(_ / 16),
+        clampUnit(_ / 16),
         U,
         H,
-        Vn(Y * 0.5 + 0.5),
+        clampUnit(Y * 0.5 + 0.5),
         L,
         B
       ],
       Z = TZ(this.memory.history, J, i),
       te = L5(J, this.memory.shortVector),
       X = L5(J, this.memory.midVector),
-      Q = 1 - Vn(0.6 * te + 0.4 * X),
-      ne = Vn((1 - F) * 0.45 + T * 0.35 + Vn(s / 48) * 0.2),
-      ee = Vn(E * 0.36 + ne * 0.28 + H * 0.18 + (1 - Vn(_ / 16)) * 0.08 + Q * 0.1),
-      ie = Vn(
-        Vn(R / (260 * 260)) * 0.34 + (1 - E) * 0.22 + j * 0.18 + B * 0.14 + Vn(Y * 0.5 + 0.5) * 0.12
+      Q = 1 - clampUnit(0.6 * te + 0.4 * X),
+      ne = clampUnit((1 - F) * 0.45 + T * 0.35 + clampUnit(s / 48) * 0.2),
+      ee = clampUnit(E * 0.36 + ne * 0.28 + H * 0.18 + (1 - clampUnit(_ / 16)) * 0.08 + Q * 0.1),
+      ie = clampUnit(
+        clampUnit(R / (260 * 260)) * 0.34 + (1 - E) * 0.22 + j * 0.18 + B * 0.14 + clampUnit(Y * 0.5 + 0.5) * 0.12
       ),
-      de = Vn((1 - U) * 0.42 + H * 0.34 + ne * 0.14 + Q * 0.1),
-      oe = Vn((Y + 0.15) / 0.55),
-      ue = Vn(ne * 0.38 + j * 0.24 + V * 0.16 + oe * 0.22),
-      fe = Cb(0.75, 1.55, n.sensitivity),
-      he = Vn(kZ(Vn((te * 0.58 + X * 0.42) * fe)) * 0.82 + Z * 0.18),
+      de = clampUnit((1 - U) * 0.42 + H * 0.34 + ne * 0.14 + Q * 0.1),
+      oe = clampUnit((Y + 0.15) / 0.55),
+      ue = clampUnit(ne * 0.38 + j * 0.24 + V * 0.16 + oe * 0.22),
+      fe = lerpNum(0.75, 1.55, n.sensitivity),
+      he = clampUnit(kZ(clampUnit((te * 0.58 + X * 0.42) * fe)) * 0.82 + Z * 0.18),
       re = {
         cohesion: ee,
         turbulence: ie,
@@ -125,7 +125,7 @@ class LZ {
         pressure: ue,
         fracture: he,
         orbitality: L,
-        recurrence: Vn(Z * 0.7 + Q * 0.15 + (1 - he) * 0.15)
+        recurrence: clampUnit(Z * 0.7 + Q * 0.15 + (1 - he) * 0.15)
       },
       le = {
         activeCount: s,
@@ -148,16 +148,16 @@ class LZ {
         recurrenceHint: Z,
         spectralCentroidHz: q
       },
-      Ae = Cb(0.24, 0.9, Vn(n.memorySeconds / 3)),
-      ce = Cb(0.9, 3.2, Vn(n.memorySeconds / 4)),
+      Ae = lerpNum(0.24, 0.9, clampUnit(n.memorySeconds / 3)),
+      ce = lerpNum(0.9, 3.2, clampUnit(n.memorySeconds / 4)),
       ge = F5(o, Ae),
       Ce = F5(o, ce);
     return (
       (this.memory.shortVector = this.memory.shortVector
-        ? this.memory.shortVector.map((Re, se) => Cb(Re, J[se], ge))
+        ? this.memory.shortVector.map((Re, se) => lerpNum(Re, J[se], ge))
         : [...J]),
       (this.memory.midVector = this.memory.midVector
-        ? this.memory.midVector.map((Re, se) => Cb(Re, J[se], Ce))
+        ? this.memory.midVector.map((Re, se) => lerpNum(Re, J[se], Ce))
         : [...J]),
       this.memory.history.push({ time: i, vector: [...J] }),
       (this.memory.history = this.memory.history.filter((Re) => i - Re.time <= 10)),
@@ -169,10 +169,8 @@ class LZ {
     );
   }
 }
-const CA = (e) => Math.max(0, Math.min(1, Number.isFinite(e) ? e : 0)),
-  xf = (e, t, n) => Math.max(t, Math.min(n, e)),
-  BZ = (e) => {
-    const t = CA(e);
+const BZ = (e) => {
+    const t = clampUnit(e);
     return t * t * (3 - 2 * t);
   },
   DZ = (e, t = 2048) => {
@@ -322,19 +320,19 @@ class NZ {
     this.setInputParked(!1);
     const r = wZ[n.material],
       a = this.ctx.currentTime,
-      o = n.bypass ? 0 : CA(n.amount),
-      i = CA(n.interpretiveBias),
+      o = n.bypass ? 0 : clampUnit(n.amount),
+      i = clampUnit(n.interpretiveBias),
       s = 1 - i,
       l = t.descriptors,
-      c = xf(t.raw.spectralCentroidHz * r.brightness, 90, 3800),
-      d = CA(n.weave);
+      c = clampNumLo(t.raw.spectralCentroidHz * r.brightness, 90, 3800),
+      d = clampUnit(n.weave);
     (sa(this.dry.gain, n.bypass ? 1 : 1 - o * 0.34, a, 0.04),
       sa(this.wet.gain, o * 0.92, a, 0.04),
       sa(this.makeup.gain, n.bypass ? 1 : 0.88 + o * 0.18, a, 0.04));
     const p = o * (l.cohesion * 0.42 + l.crystallization * 0.58) * (0.42 + i * 0.58);
     [1, 1.5, 2.05, 2.8].forEach((M, v) => {
       const w = 1 + (v - 1.5) * 0.04 * r.resonanceSpread;
-      (sa(this.harzFilters[v].frequency, xf(c * M * w, 80, 8e3), a, 0.035),
+      (sa(this.harzFilters[v].frequency, clampNumLo(c * M * w, 80, 8e3), a, 0.035),
         sa(
           this.harzFilters[v].Q,
           r.resonanceQ + l.crystallization * 9 - l.turbulence * 3,
@@ -355,25 +353,25 @@ class NZ {
       x = (l.orbitality - 0.5) * r.stereoSpread;
     (sa(
       this.braidDelayL.delayTime,
-      xf(0.04 + l.orbitality * 0.12 + s * 0.02 - x * 0.02, 0.01, 0.45),
+      clampNumLo(0.04 + l.orbitality * 0.12 + s * 0.02 - x * 0.02, 0.01, 0.45),
       a,
       0.04
     ),
       sa(
         this.braidDelayR.delayTime,
-        xf(0.055 + l.turbulence * 0.14 + i * 0.03 + x * 0.02, 0.01, 0.45),
+        clampNumLo(0.055 + l.turbulence * 0.14 + i * 0.03 + x * 0.02, 0.01, 0.45),
         a,
         0.04
       ),
       sa(
         this.braidFeedbackL.gain,
-        xf(r.feedback * (0.5 + l.recurrence * 0.45 + d * 0.25), 0, 0.82),
+        clampNumLo(r.feedback * (0.5 + l.recurrence * 0.45 + d * 0.25), 0, 0.82),
         a,
         0.05
       ),
       sa(
         this.braidFeedbackR.gain,
-        xf(r.feedback * (0.46 + l.orbitality * 0.5 + d * 0.22), 0, 0.82),
+        clampNumLo(r.feedback * (0.46 + l.orbitality * 0.5 + d * 0.22), 0, 0.82),
         a,
         0.05
       ),
@@ -463,11 +461,6 @@ let D5 = 1,
   _Z = 0;
 new Date().toISOString();
 const N5 = new Map();
-function Aj() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
 function O5(e) {
   const t = Bx.get(e);
   if (t) return t;
@@ -526,7 +519,7 @@ function HZ(e, t, n) {
     l = B5.has(s),
     c = _d.has(s);
   B5.add(s);
-  const d = Aj(),
+  const d = clockMs(),
     p = xj(n.label);
   ((p.attempts += 1), (p.repeatAttempts += l ? 1 : 0), (p.lastPerfNowMs = d));
   try {
@@ -569,7 +562,7 @@ function Mj(e, t = "caller-released") {
   const n = _d.get(e);
   if (!n) return !1;
   _d.delete(e);
-  const r = Aj(),
+  const r = clockMs(),
     a = xj(n.label);
   return (
     (a.released += 1),
@@ -1642,11 +1635,6 @@ let S1 = {
   errorMessage: null
 };
 const z5 = new WeakMap();
-function PA() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
 function IA(e) {
   if (((S1 = { ...S1, ...e, processorName: mw }), typeof window < "u")) {
     const t = window;
@@ -1676,7 +1664,7 @@ function v1(e, t) {
   return IA({
     status: "unsupported",
     requestedAtMs: t,
-    completedAtMs: PA(),
+    completedAtMs: clockMs(),
     detail: e,
     errorMessage: null
   });
@@ -1699,7 +1687,7 @@ function j5(e, t) {
   } catch {}
 }
 async function eee(e) {
-  const t = PA();
+  const t = clockMs();
   if (
     (IA({
       status: "unstarted",
@@ -1715,7 +1703,7 @@ async function eee(e) {
     return IA({
       status: "skipped",
       requestedAtMs: t,
-      completedAtMs: PA(),
+      completedAtMs: clockMs(),
       detail: "skipped-on-verified-native-live-context",
       errorMessage: null
     });
@@ -1761,7 +1749,7 @@ async function eee(e) {
     const i = IA({
       status: "loaded",
       requestedAtMs: t,
-      completedAtMs: PA(),
+      completedAtMs: clockMs(),
       detail: "blob-url-module-loaded-and-silent-node-instantiated",
       errorMessage: null
     });
@@ -1772,7 +1760,7 @@ async function eee(e) {
       IA({
         status: "failed",
         requestedAtMs: t,
-        completedAtMs: PA(),
+        completedAtMs: clockMs(),
         detail: "blob-worklet-smoke-test-failed",
         errorMessage: o instanceof Error ? o.message : String(o)
       })

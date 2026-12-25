@@ -3,10 +3,11 @@
    1. `createVersionedStore<T>` for owned localStorage key families:
       - Explicit owner, schema version, and validator;
       - Read-back verification before committing a migration or write;
-      - Clean rollback to the previous valid payload on QuotaExceededError or write failure;
+      - Clean rollback to the previous payload (or to an absent key) on QuotaExceededError or write failure;
+      - `write` never throws: unserializable values and unreadable storage are reported in the result;
       - Never deletes or mutates unknown keys in storage.
    2. `XEN_IDB_CATALOG` & `getIdbDescriptor`:
-      - Single typed inventory of all 17 XenSonar IndexedDB databases (active-core,
+      - Single typed inventory of all 23 XenSonar IndexedDB databases (active-core,
         forge-and-material, spool-or-long-pcm, historical-melodic-layer) with schema versions,
         store layouts, and desktop-sync metadata.
    3. `classifyStorageError` & `estimateStorageHeadroom`:
@@ -190,14 +191,12 @@ export function createVersionedStore<T>(config: VersionedStoreConfig<T>): Versio
   function read(): T {
     const store = getStorage();
     if (!store) return config.fallback();
-    const current = parseRaw(store.getItem(config.key));
-    if (current !== null) return current;
-    if (Array.isArray(config.legacyKeys)) {
-      for (const legacyKey of config.legacyKeys) {
-        const legacy = parseRaw(store.getItem(legacyKey));
-        if (legacy !== null) return legacy;
+    try {
+      for (const key of [config.key, ...(config.legacyKeys ?? [])]) {
+        const stored = parseRaw(store.getItem(key));
+        if (stored !== null) return stored;
       }
-    }
+    } catch {}
     return config.fallback();
   }
 
@@ -212,9 +211,11 @@ export function createVersionedStore<T>(config: VersionedStoreConfig<T>): Versio
         errorKind: 'unavailable',
       });
     }
-    const previousRaw = store.getItem(config.key);
-    const encoded = JSON.stringify(config.serialize(value));
+    let previousRaw: string | null | undefined; // undefined: not read yet, so nothing has been written
     try {
+      const encoded: string | undefined = JSON.stringify(config.serialize(value));
+      if (encoded === undefined) throw new TypeError('Value is not serializable');
+      previousRaw = store.getItem(config.key);
       store.setItem(config.key, encoded);
       const readBack = parseRaw(store.getItem(config.key));
       if (readBack === null) {
@@ -223,12 +224,13 @@ export function createVersionedStore<T>(config: VersionedStoreConfig<T>): Versio
       return Object.freeze({ ok: true, value: readBack, rolledBack: false, error: null, errorKind: null });
     } catch (err) {
       let rolledBack = false;
-      try {
-        if (previousRaw !== null) {
-          store.setItem(config.key, previousRaw);
-          rolledBack = true;
-        }
-      } catch {}
+      if (previousRaw !== undefined) {
+        try {
+          if (previousRaw === null) store.removeItem?.(config.key);
+          else if (store.getItem(config.key) !== previousRaw) store.setItem(config.key, previousRaw);
+          rolledBack = store.getItem(config.key) === previousRaw;
+        } catch {}
+      }
       const classified = classifyStorageError(err);
       return Object.freeze({
         ok: false,
@@ -304,34 +306,44 @@ type CatalogRow = readonly [
   owner: string,
   desktopSyncable: 0 | 1,
   retIdx: 0 | 1 | 2,
+  version?: number, // default 1
 ];
 
+// Checked against the source by tests/ts_audit_hardening.test.cjs: version and stores against the real open/createObjectStore
+// calls (tools/idb_inventory.cjs), desktopSyncable against the package station's categories and the desktop library sync.
+// Retention 2 ('legacy-read-only'): the two melodic XMEM pilots; nothing in the shipped app sets the flag that enables them.
 const IDB_CATALOG_ROWS: readonly CatalogRow[] = [
-  ['xensonar-meta-archive-m9', 0, ['archives', 'backups'], 'meta-archive', 1, 0],
-  ['xensonar-multitrack-v1', 0, ['projects', 'clips', 'stems'], 'multitrack', 1, 0],
+  ['xensonar-drum-config-library', 0, ['drumConfigs'], 'drum-library', 1, 0],
+  ['xensonar-melodic-compact-v1', 0, ['projects', 'instruments', 'working', 'control'], 'melodic-compact', 1, 0],
+  ['xensonar-melodic-metadata-m6', 0, ['entries', 'control'], 'melodic-mirror', 0, 0],
+  ['xensonar-melodic-samples', 0, ['samples'], 'melodic-samples', 1, 0, 3],
+  ['xensonar-meta-archive-m9', 0, ['control', 'recordsA', 'recordsB', 'catalogA', 'catalogB'], 'meta-archive', 0, 0],
+  ['xensonar-multitrack-v1', 0, ['projects'], 'multitrack', 1, 0],
   ['xensonar-thunder-hold-pattern-plans-v1', 0, ['plans'], 'live-hold-plans', 1, 0],
   ['xensonar-thunder-hold-patterns-v1', 0, ['patterns'], 'live-hold-patterns', 1, 0],
-  ['xensonar-xmem-root-follow-bank-v1', 0, ['bank'], 'rfl-bank', 0, 0],
-  ['xensonar-dual-donor-material-f35636', 1, ['sessions'], 'forge-dual-donor', 0, 0],
-  ['xensonar-material-graph-v1', 1, ['materials', 'graphs', 'blobs'], 'wave-material-graph', 1, 0],
+  ['xensonar-xmem-root-follow-bank-v1', 0, ['head', 'configs'], 'rfl-bank', 1, 0],
+  ['xensonar-canonical-forge-projects', 1, ['canonicalForgeProjects'], 'forge-workspaces', 1, 0],
+  ['xensonar-dual-donor-material-f35636', 1, ['sessions'], 'forge-dual-donor', 1, 0],
+  ['xensonar-material-graph-v1', 1, ['clips', 'links', 'recipes'], 'wave-material-graph', 0, 0],
   ['xensonar-material-library', 1, ['materials'], 'material-library', 1, 0],
-  ['xensonar-spectral-forge-experiment-state', 1, ['states'], 'forge-experiment-state', 0, 0],
-  ['xensonar-spectral-forge-material-intake-v1', 1, ['donors', 'packages'], 'forge-material-intake', 1, 0],
-  ['xensonar.fractalia.material-experiments', 1, ['states'], 'fractalia-experiments', 0, 0],
-  ['xensonar-master-long-sessions-v1', 2, ['sessions', 'pcm'], 'master-recorder', 1, 0],
+  ['xensonar-spectral-forge-custom-stamps', 1, ['customStamps'], 'forge-stamps', 1, 0],
+  ['xensonar-spectral-forge-experiment-state', 1, ['records'], 'forge-experiment-state', 1, 0],
+  ['xensonar-spectral-forge-material-intake-v1', 1, ['records'], 'forge-material-intake', 1, 0],
+  ['xensonar-spectral-forge-projects', 1, ['forgeProjects'], 'forge-projects', 1, 0],
+  ['xensonar.fractalia.material-experiments', 1, ['states'], 'fractalia-experiments', 1, 0],
+  ['xensonar-master-long-sessions-v1', 2, ['pcm', 'takes'], 'master-recorder', 1, 0],
   ['xensonar-mru01-flac-temp-v1', 2, ['chunks'], 'flac-spool', 0, 1],
-  ['xensonar-melodic-compact-v1', 3, ['samples'], 'melodic-legacy-compact', 0, 2],
-  ['xensonar-melodic-metadata-m6', 3, ['metadata'], 'melodic-legacy-m6', 0, 2],
-  ['xensonar-xmem-melodic-repository-pilot-v1', 3, ['entries'], 'melodic-legacy-pilot', 0, 2],
-  ['xensonar-xmem-melodic-stage-v1', 3, ['stage'], 'melodic-legacy-stage', 0, 2],
+  ['xensonar-package-station-v4-transport', 2, ['chunks', 'files'], 'package-transport', 0, 1],
+  ['xensonar-xmem-melodic-repository-pilot-v1', 3, ['records', 'control'], 'melodic-legacy-pilot', 1, 2],
+  ['xensonar-xmem-melodic-stage-v1', 3, ['projects', 'control'], 'melodic-legacy-stage', 1, 2],
 ];
 
 export const XEN_IDB_CATALOG: readonly IdbDatabaseDescriptor[] = Object.freeze(
-  IDB_CATALOG_ROWS.map(([dbName, catIdx, stores, owner, syncable, retIdx]) =>
+  IDB_CATALOG_ROWS.map(([dbName, catIdx, stores, owner, syncable, retIdx, version = 1]) =>
     Object.freeze({
       dbName,
       category: IDB_CATEGORIES[catIdx],
-      version: 1,
+      version,
       stores: Object.freeze([...stores]),
       owner,
       desktopSyncable: syncable === 1,
@@ -462,6 +474,8 @@ export function createIdbStore<T>(config: IdbStoreConfig<T>): VersionedIdbStore<
   const keepOpen = config.keepOpen !== false;
 
   let cachedOpen: Promise<IDBDatabase> | null = null;
+  // Identifies the connection that cachedOpen/openDb belong to; events of an older connection must not reset a newer one.
+  let connection: object | null = null;
   let openDb: IDBDatabase | null = null;
   let writesCommitted = 0;
   let lastError: ClassifiedStorageError | null = null;
@@ -501,6 +515,7 @@ export function createIdbStore<T>(config: IdbStoreConfig<T>): VersionedIdbStore<
 
   function close(): void {
     const db = openDb;
+    connection = null;
     cachedOpen = null;
     openDb = null;
     if (db) {
@@ -526,29 +541,37 @@ export function createIdbStore<T>(config: IdbStoreConfig<T>): VersionedIdbStore<
           ? ((globalThis as unknown as { indexedDB?: IDBFactory }).indexedDB ?? null)
           : null;
 
+    const self = {};
+    if (keepOpen) connection = self;
+    const reset = (): void => {
+      if (connection !== self) return;
+      connection = null;
+      cachedOpen = null;
+      openDb = null;
+    };
+
     const promise = drv
       .open(config.dbName, version, {
         idb: idbFactory,
         onUpgrade: ensureStoreOnUpgrade,
-        onVersionChange: () => {
-          cachedOpen = null;
-          openDb = null;
-        },
-        onClose: () => {
-          cachedOpen = null;
-          openDb = null;
-        },
+        onVersionChange: reset,
+        onClose: reset,
         openErrorMessage: config.openErrorMessage ?? `Storage unavailable (${config.owner}).`,
         blockedMessage: config.blockedMessage ?? `Storage upgrade blocked by another tab (${config.owner}).`,
         timeoutMs: config.timeoutMs ?? 0,
       })
       .then((db) => {
-        if (keepOpen) openDb = db;
+        if (!keepOpen) return db;
+        if (connection !== self) {
+          // close() was called while this connection was opening: release it and tell the waiting call.
+          db.close();
+          throw new Error(`Open aborted by close (${config.owner}).`); // classified as 'abort'
+        }
+        openDb = db;
         return db;
       })
       .catch((err) => {
-        cachedOpen = null;
-        openDb = null;
+        reset();
         recordError(err, 'open');
         throw err;
       });

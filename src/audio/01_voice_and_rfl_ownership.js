@@ -225,8 +225,8 @@ function CH(e) {
 const kH = (e, t = 0) => {
   const n =
       typeof t == "number"
-        ? { brightness: jr(t, 0, 1), attackHardness: jr(t, 0, 1) }
-        : { brightness: jr(t.brightness, 0, 1), attackHardness: jr(t.attackHardness, 0, 1) },
+        ? { brightness: clampNum(t, 0, 1), attackHardness: clampNum(t, 0, 1) }
+        : { brightness: clampNum(t.brightness, 0, 1), attackHardness: clampNum(t.attackHardness, 0, 1) },
     r = n.brightness,
     a = n.attackHardness;
   switch (e) {
@@ -527,13 +527,13 @@ const kH = (e, t = 0) => {
 };
 const PH = (e, t, n, r, a = "warm_pad") => {
   const o = Hpe(a),
-    i = jr(e.constellationTension ?? e.tensionField ?? 0, 0, 1),
-    s = jr(e.constellationFlux ?? 0, 0, 1),
-    l = jr(e.constellationBrightness ?? 0.5, 0, 1),
+    i = clampNum(e.constellationTension ?? e.tensionField ?? 0, 0, 1),
+    s = clampNum(e.constellationFlux ?? 0, 0, 1),
+    l = clampNum(e.constellationBrightness ?? 0.5, 0, 1),
     c = (e.constellationRatios?.length ? e.constellationRatios : [1.18, 1.46, 1.94]).slice(0, 3);
   for (; c.length < 3;) c.push(1.18 + c.length * 0.46);
-  const d = jr(r.drift, 0, 1),
-    p = jr(e.constellationCentroidX ?? 0.5, 0, 1),
+  const d = clampNum(r.drift, 0, 1),
+    p = clampNum(e.constellationCentroidX ?? 0.5, 0, 1),
     f = n.inharmonicity * 0.16 + i * 0.08,
     b = 1.8 + n.resonanceFocus * 4.6 + (1 - n.damping) * 2.4,
     g = 0.008 + n.bodyMix * 0.02 + s * 0.014,
@@ -541,8 +541,8 @@ const PH = (e, t, n, r, a = "warm_pad") => {
       .map((A, M) => A * (o.modeRatioMul[M] ?? 1))
       .map((A, M) => {
         const v = U4(t * A * (1 + (p - 0.5) * 0.035 * M), 90, 5400),
-          w = jr((b + M * (0.8 + l * 0.35) - d * M * 0.6) * o.qMul, 1.2, 18),
-          k = jr(
+          w = clampNum((b + M * (0.8 + l * 0.35) - d * M * 0.6) * o.qMul, 1.2, 18),
+          k = clampNum(
             g *
               (M === 0 ? 1.1 : M === 1 ? 0.92 : M === 2 ? 0.72 : 0.52) *
               (0.72 + l * 0.34 + i * 0.28) *
@@ -553,28 +553,28 @@ const PH = (e, t, n, r, a = "warm_pad") => {
         return { freq: v, q: w, gain: k };
       });
   return {
-    exciterGain: jr(
+    exciterGain: clampNum(
       (0.001 + r.gateBody * 0.018 + s * 0.012 + n.exciterHardness * 0.008) * o.exciterMul,
       0.001,
       0.09
     ),
-    noiseGain: jr((5e-4 + n.exciterNoise * 0.02 + r.air * 0.008) * o.noiseMul, 5e-4, 0.065),
+    noiseGain: clampNum((5e-4 + n.exciterNoise * 0.02 + r.air * 0.008) * o.noiseMul, 5e-4, 0.065),
     pulseFrequency: U4(t * (1.2 + n.exciterHardness * 1.8 + l * 0.6) * o.pulseMul, 40, 2200),
-    highpassHz: jr((80 + n.exciterHardness * 260 + l * 160) * o.highpassMul, 40, 1800),
-    lowpassHz: jr((1400 + l * 2600 + n.air * 1100 - n.damping * 520) * o.lowpassMul, 700, 7800),
-    preDriveAmount: jr(
+    highpassHz: clampNum((80 + n.exciterHardness * 260 + l * 160) * o.highpassMul, 40, 1800),
+    lowpassHz: clampNum((1400 + l * 2600 + n.air * 1100 - n.damping * 520) * o.lowpassMul, 700, 7800),
+    preDriveAmount: clampNum(
       n.saturationPre * (0.75 + s * 0.45 + r.roughness * 0.2) * o.preDriveMul,
       0.02,
       1
     ),
-    postDriveAmount: jr(n.saturationPost * (0.72 + l * 0.32 + i * 0.28) * o.postDriveMul, 0.02, 1),
-    masterGain: jr((1e-4 + n.bodyMix * 0.08 + s * 0.025 + l * 0.012) * o.masterMul, 1e-4, 0.2),
+    postDriveAmount: clampNum(n.saturationPost * (0.72 + l * 0.32 + i * 0.28) * o.postDriveMul, 0.02, 1),
+    masterGain: clampNum((1e-4 + n.bodyMix * 0.08 + s * 0.025 + l * 0.012) * o.masterMul, 1e-4, 0.2),
     modes: x,
     partialGroups: {
-      fundamental: jr(n.partialGroups.fundamental * (o.groupBias.fundamental ?? 1), 0.18, 1.4),
-      formant: jr(n.partialGroups.formant * (o.groupBias.formant ?? 1), 0.14, 1.35),
-      shimmer: jr(n.partialGroups.shimmer * (o.groupBias.shimmer ?? 1), 0.08, 1.4),
-      roughness: jr(n.partialGroups.roughness * (o.groupBias.roughness ?? 1), 0.05, 1.35)
+      fundamental: clampNum(n.partialGroups.fundamental * (o.groupBias.fundamental ?? 1), 0.18, 1.4),
+      formant: clampNum(n.partialGroups.formant * (o.groupBias.formant ?? 1), 0.14, 1.35),
+      shimmer: clampNum(n.partialGroups.shimmer * (o.groupBias.shimmer ?? 1), 0.08, 1.4),
+      roughness: clampNum(n.partialGroups.roughness * (o.groupBias.roughness ?? 1), 0.05, 1.35)
     }
   };
 };
@@ -1212,9 +1212,7 @@ const TH = {
     maxFrameContributionMs: 96,
     maxSubstepsPerFrame: 8,
     maxResidualMs: 1e3 / 120
-  },
-  ahe = (e, t) => (Number.isFinite(e) ? e : t),
-  Z4 = (e, t, n) => Math.min(n, Math.max(t, e));
+  };
 function ohe() {
   return {
     lastFrameMs: null,
@@ -1226,7 +1224,7 @@ function ohe() {
 function ihe(e, t) {
   const n = TH,
     r = e.lastFrameMs,
-    a = ahe(t, r ?? 0);
+    a = finiteOr(t, r ?? 0);
   e.lastFrameMs = a;
   const o = n.fixedStepMs / n.nominalFrameMs;
   if (r === null || !Number.isFinite(r))
@@ -1264,7 +1262,7 @@ function ihe(e, t) {
         motionScale: o
       }
     );
-  const c = Z4(i, 0, n.maxFrameContributionMs);
+  const c = clampNum(i, 0, n.maxFrameContributionMs);
   e.accumulatorMs += c;
   const d = Math.floor(e.accumulatorMs / n.fixedStepMs),
     p = Math.min(d, n.maxSubstepsPerFrame),
@@ -1282,7 +1280,7 @@ function ihe(e, t) {
     {
       steps: b,
       rawFrameMs: i,
-      renderAlpha: Z4(e.accumulatorMs / n.fixedStepMs, 0, 1),
+      renderAlpha: clampNum(e.accumulatorMs / n.fixedStepMs, 0, 1),
       reset: !1,
       droppedFrameHint: l,
       spiralGuarded: f,
@@ -1537,7 +1535,6 @@ function hhe({
     cycleQuantizeGrid: A
   };
 }
-const J0 = (e, t, n) => Math.max(t, Math.min(n, Number.isFinite(e) ? e : t));
 function LH(e, t) {
   return e === "16"
     ? 16
@@ -1549,10 +1546,10 @@ function LH(e, t) {
           ? 32
           : e === "64"
             ? 64
-            : Math.round(J0(Number(t ?? 32), 1, 256));
+            : Math.round(clampFinite(Number(t ?? 32), 1, 256));
 }
 function fhe(e) {
-  return ((60 / J0(e.bpm, 20, 320)) * 4) / LH(e.grid, e.customSegmentsPerBar);
+  return ((60 / clampFinite(e.bpm, 20, 320)) * 4) / LH(e.grid, e.customSegmentsPerBar);
 }
 function BH(e, t, n) {
   const r = e ?? {
@@ -1561,8 +1558,8 @@ function BH(e, t, n) {
       customSegmentsPerBar: 32,
       fallbackPressureFloor: 0.72
     },
-    a = J0(t, 0, 1),
-    o = J0(r.fallbackPressureFloor, 0, 1);
+    a = clampFinite(t, 0, 1),
+    o = clampFinite(r.fallbackPressureFloor, 0, 1);
   if (!(r.mode === "strict" || (r.mode === "fallback" && a >= o)) || r.mode === "off")
     return { active: !1, stepSec: null, segmentsPerBar: null, pressure: a };
   const s = LH(r.grid, r.customSegmentsPerBar);
@@ -1582,10 +1579,10 @@ function ghe(e) {
   if (
     ((e.policy?.mode ?? "fallback") === "fallback" &&
       n.active &&
-      n.pressure >= J0(e.policy?.fallbackFullPressure ?? 0.94, 0, 1) &&
+      n.pressure >= clampFinite(e.policy?.fallbackFullPressure ?? 0.94, 0, 1) &&
       n.segmentsPerBar !== null &&
       ((n.segmentsPerBar = Math.max(1, Math.floor(n.segmentsPerBar / 2))),
-      (n.stepSec = ((60 / J0(e.bpm, 20, 320)) * 4) / n.segmentsPerBar)),
+      (n.stepSec = ((60 / clampFinite(e.bpm, 20, 320)) * 4) / n.segmentsPerBar)),
     !n.active || !n.stepSec)
   )
     return (
@@ -1618,26 +1615,25 @@ function bhe(e) {
   const r = e.getAnchoredDueTime(Math.max(e.nowSec, n), t.stepSec, e.anchorSec);
   return { dueTime: r, macroDueTime: r, decision: t };
 }
-const Ua = (e, t, n) => Math.max(t, Math.min(n, Number.isFinite(e) ? e : t));
 function LT(e) {
-  const t = Ua(e.audioPressureBias ?? 0, 0, 1),
-    n = Ua(((e.dueCount ?? 0) - 6) / 14, 0, 1),
-    r = Ua(((e.retainedCount ?? 0) - 18) / 42, 0, 1) * 0.75,
-    a = Ua(((e.activeWaveCount ?? 0) - 4) / 12, 0, 1) * 0.72,
-    o = Ua(((e.activeAgentCount ?? 0) - 18) / 22, 0, 1) * 0.4;
+  const t = clampFinite(e.audioPressureBias ?? 0, 0, 1),
+    n = clampFinite(((e.dueCount ?? 0) - 6) / 14, 0, 1),
+    r = clampFinite(((e.retainedCount ?? 0) - 18) / 42, 0, 1) * 0.75,
+    a = clampFinite(((e.activeWaveCount ?? 0) - 4) / 12, 0, 1) * 0.72,
+    o = clampFinite(((e.activeAgentCount ?? 0) - 18) / 22, 0, 1) * 0.4;
   return Math.max(t, n, r, a, o);
 }
 function DH(e, t, n) {
   const r = e?.loadReduction;
   if (!r?.enabled || r.mode === "off") return 1;
-  const a = Ua(r.pressureFloor, 0, 1),
-    o = Math.max(a + 0.01, Ua(r.fullEffectPressure, a + 0.01, 1.2)),
-    i = Ua(t, 0, 1),
-    s = Ua((i - a) / (o - a), 0, 1),
+  const a = clampFinite(r.pressureFloor, 0, 1),
+    o = Math.max(a + 0.01, clampFinite(r.fullEffectPressure, a + 0.01, 1.2)),
+    i = clampFinite(t, 0, 1),
+    s = clampFinite((i - a) / (o - a), 0, 1),
     l = s * s * (3 - 2 * s);
   return (
     1 -
-    (1 - Ua(n === "flush-admission" ? r.minFlushAdmissionScale : r.minAudioIntentScale, 0.25, 1)) *
+    (1 - clampFinite(n === "flush-admission" ? r.minFlushAdmissionScale : r.minAudioIntentScale, 0.25, 1)) *
       l
   );
 }
@@ -1647,10 +1643,10 @@ function yhe(e) {
   return Math.max(n, Math.round(e.budget * t));
 }
 function She(e, t) {
-  const n = Ua(t, 0, 1),
+  const n = clampFinite(t, 0, 1),
     r = e?.crisisMode ?? "quantization-loosening",
     a = e?.smoothBeforeThin !== !1,
-    o = Ua(e?.denseFrameMaxIntents ?? 8, 2, 18),
+    o = clampFinite(e?.denseFrameMaxIntents ?? 8, 2, 18),
     i = (s) => ({
       ...s,
       maxTotal: yhe({
@@ -1740,9 +1736,6 @@ function Ihe(e) {
 function Ehe(e) {
   return Ihe(e) / 4294967295;
 }
-function Fhe(e, t, n) {
-  return Math.min(n, Math.max(t, e));
-}
 function The(e) {
   if (!Number.isFinite(e.currentTimeSec) || !Number.isFinite(e.previousFlushTimeSec)) return !1;
   const t = Math.max(NH, Number.isFinite(e.minimumGapSec ?? NaN) ? Number(e.minimumGapSec) : Phe);
@@ -1756,7 +1749,7 @@ function Lhe(e) {
 function D2(e) {
   const t = Math.max(0.005, Number.isFinite(e.stepSec) ? e.stepSec : 0.125),
     n = e.mode ?? "regular",
-    r = Fhe(t * 0.12, 0.004, n === "overflow" ? B2 : t3),
+    r = clampNum(t * 0.12, 0.004, n === "overflow" ? B2 : t3),
     a =
       n === "catchup"
         ? Math.min(r, khe)
@@ -1963,11 +1956,8 @@ function jH(e) {
   const t = BT(e);
   return t.kind === "preset" ? t.presetId : t.fallbackPresetId;
 }
-function DT(e, t, n) {
-  return Math.max(t, Math.min(n, e));
-}
 function GH(e, t) {
-  return !e || !Number.isFinite(e) ? t : DT(e, 24, 6e3);
+  return !e || !Number.isFinite(e) ? t : clampNumLo(e, 24, 6e3);
 }
 function zhe(e) {
   const t =
@@ -1983,7 +1973,7 @@ function zhe(e) {
       e.openKeyboardPitch && Number.isFinite(e.baseFreq) && e.baseFreq > 0
         ? (e.baseFreq / 2) * t
         : GH((e.baseFreq / 2) * t, 220),
-    r = e.isSector ? (e.openKeyboardPitch ? n * 1.5 : DT(n * 1.5, 24, 6e3)) : n;
+    r = e.isSector ? (e.openKeyboardPitch ? n * 1.5 : clampNumLo(n * 1.5, 24, 6e3)) : n;
   return { rootFreq: n, playbackFreq: r, octaveScalar: t };
 }
 function NT(e) {
@@ -1992,7 +1982,7 @@ function NT(e) {
     r = e.maxHz ?? 2400;
   return {
     rootFreq: t,
-    playbackFreq: DT(
+    playbackFreq: clampNumLo(
       t * e.ratio * (typeof __XenOctaves === "undefined" ? 1 : __XenOctaves.factor("particle")),
       n,
       r
@@ -2263,9 +2253,6 @@ function Whe(e) {
     a
   );
 }
-function qhe() {
-  return new Error("IndexedDB not available");
-}
 function Qhe() {
   return typeof indexedDB < "u";
 }
@@ -2343,9 +2330,6 @@ async function bg(e, t, n) {
 }
 async function OS(e, t, n) {
   await __xenIDBTransaction(e, "readwrite", (store) => store.delete(t), n);
-}
-async function Khe(e, t) {
-  await __xenIDBTransaction(e, "readwrite", (store) => store.clear(), t);
 }
 /* DRUM-LANE-EQ-01: one versioned, neutral-by-default lane EQ contract.
  * Lane settings live in canonical Drum Config and Sample Slots; no second DB.

@@ -186,7 +186,6 @@ function ECe(e = typeof location < "u" ? location.search : "") {
 }
 
 const FCe = ECe();
-let pk = null;
 
 /** Allocates core audio-runtime React refs for Live Room warmup and scheduled tones. */
 function WCe() {
@@ -206,12 +205,12 @@ function WCe() {
 
 /** Clamps cursor (x, y) into the [0..width] x [0..height] playfield bounds. */
 function qCe(e, t, n, r) {
-  return { x: Me(e, 0, n), y: Me(t, 0, r) };
+  return { x: clampNum(e, 0, n), y: clampNum(t, 0, r) };
 }
 
 /** Converts clamped cursor Y to frequency and throttles HUD React updates to <= ~20 Hz (48 ms). */
 function QCe(e, t, n, r, a, o) {
-  const i = Me(e, 0, t);
+  const i = clampNum(e, 0, t);
   const s = o(i);
   const l = a - r > 48;
   return { clampedY: i, nextHz: s, shouldUpdate: l };
@@ -220,7 +219,7 @@ function QCe(e, t, n, r, a, o) {
 /** Resolves playfield Y coordinate, optionally snapping to the active microtonal grid. */
 function UCe(e, t, n, r) {
   n = __xenLiveGridParams(n);
-  const a = Me(e, 0, t);
+  const a = clampNum(e, 0, t);
   return n.lockCursorToGrid
     ? r(a, n.gridBase, n.gridTuning, __xenSnapMutedSteps(n), n.manualGridStepOffsets)
     : a;
@@ -228,7 +227,7 @@ function UCe(e, t, n, r) {
 
 function KCe(e, t, n, r, a = "auto") {
   if (Number.isFinite(e)) {
-    t.current = Me(e, 0, r);
+    t.current = clampNum(e, 0, r);
     n.current = a;
   }
 }
@@ -482,9 +481,6 @@ const Kn = {
   chokeGroup: "none",
 };
 
-const Ql = (e, t, n) => Math.min(n, Math.max(t, e));
-const Pn = (e, t, n) => e + (t - e) * n;
-
 /** Acoustic parameter definitions for all 18 built-in drum kits. */
 const Gb = {
   dusty_tape: {
@@ -601,7 +597,7 @@ const Gb = {
 const n2e = new ML(64, (e) => globalThis.__XenCurves.tanh(e, 1024, false));
 
 function hk(e) {
-  return n2e.get(Ql(e, 0.5, 8));
+  return n2e.get(clampNum(e, 0.5, 8));
 }
 
 /** Synthesizes a 1-second amplitude-modulated white-noise buffer shared across drum voices. */
@@ -627,13 +623,13 @@ const fk = (e, t, n, r, a) => {
 
 /** Normalizes and clamps a drum style modifier object against defaults (`Kn`). */
 const tO = (e) => ({
-  edge: Ql(e?.edge ?? Kn.edge, 0, 1),
-  softness: Ql(e?.softness ?? Kn.softness, 0, 1),
-  air: Ql(e?.air ?? Kn.air, 0, 1),
-  snap: Ql(e?.snap ?? Kn.snap, 0, 1),
-  swing: Ql(e?.swing ?? Kn.swing, 0, 1),
-  pan: Ql(e?.pan ?? Kn.pan, -1, 1),
-  decayScale: Ql(e?.decayScale ?? Kn.decayScale, 0.25, 2),
+  edge: clampNum(e?.edge ?? Kn.edge, 0, 1),
+  softness: clampNum(e?.softness ?? Kn.softness, 0, 1),
+  air: clampNum(e?.air ?? Kn.air, 0, 1),
+  snap: clampNum(e?.snap ?? Kn.snap, 0, 1),
+  swing: clampNum(e?.swing ?? Kn.swing, 0, 1),
+  pan: clampNum(e?.pan ?? Kn.pan, -1, 1),
+  decayScale: clampNum(e?.decayScale ?? Kn.decayScale, 0.25, 2),
   chokeGroup: e?.chokeGroup === "hat" ? "hat" : "none",
 });
 
@@ -883,7 +879,7 @@ function __drumLegacySynth(e, t, sharedNoise, primeFilters = false, eqContext = 
     }
     if (typeof e.createStereoPanner === "function") {
       const A = e.createStereoPanner();
-      A.pan.setValueAtTime(Ql(y, -1, 1), x);
+      A.pan.setValueAtTime(clampNum(y, -1, 1), x);
       g.connect(A);
       A.connect(target);
       return A;
@@ -928,13 +924,13 @@ function __drumLegacySynth(e, t, sharedNoise, primeFilters = false, eqContext = 
     F.connect(L);
     a(L, A.pan, g);
 
-    const B = M.kickDrive * Pn(0.78, 1.22, A.edge);
-    const O = M.kickDecay * A.decayScale * Pn(1.18, 0.84, A.snap) * Pn(1.16, 0.9, 1 - A.softness);
+    const B = M.kickDrive * lerpNum(0.78, 1.22, A.edge);
+    const O = M.kickDecay * A.decayScale * lerpNum(1.18, 0.84, A.snap) * lerpNum(1.16, 0.9, 1 - A.softness);
     F.curve = hk(B);
 
     L.type = "lowpass";
-    initFilter(L.frequency, M.kickPitchStart * Pn(5.4, 6.8, A.air), g);
-    L.frequency.exponentialRampToValueAtTime(Math.max(140, M.kickPitchEnd * Pn(6.2, 7.6, A.air)), g + O);
+    initFilter(L.frequency, M.kickPitchStart * lerpNum(5.4, 6.8, A.air), g);
+    L.frequency.exponentialRampToValueAtTime(Math.max(140, M.kickPitchEnd * lerpNum(6.2, 7.6, A.air)), g + O);
 
     v.frequency.setValueAtTime(M.kickPitchStart, g);
     v.frequency.exponentialRampToValueAtTime(M.kickPitchEnd, g + O);
@@ -943,8 +939,8 @@ function __drumLegacySynth(e, t, sharedNoise, primeFilters = false, eqContext = 
 
     k.type = "highpass";
     initFilter(k.frequency, M.kickClickHz + B * 180 + A.air * 720, g);
-    I.gain.setValueAtTime(y * Pn(0.08, 0.22, A.snap), g);
-    I.gain.exponentialRampToValueAtTime(1e-4, g + Pn(0.024, 0.012, A.snap));
+    I.gain.setValueAtTime(y * lerpNum(0.08, 0.22, A.snap), g);
+    I.gain.exponentialRampToValueAtTime(1e-4, g + lerpNum(0.024, 0.012, A.snap));
 
     v.start(g);
     v.stop(g + O + 0.02);
@@ -974,25 +970,25 @@ function __drumLegacySynth(e, t, sharedNoise, primeFilters = false, eqContext = 
     F.connect(L);
     a(L, A.pan, g);
 
-    F.curve = hk(Pn(1.05, 2.1, (A.edge + A.snap) * 0.5));
-    v.frequency.setValueAtTime(M.snareToneHz * Pn(0.92, 1.12, A.snap), g);
+    F.curve = hk(lerpNum(1.05, 2.1, (A.edge + A.snap) * 0.5));
+    v.frequency.setValueAtTime(M.snareToneHz * lerpNum(0.92, 1.12, A.snap), g);
     v.frequency.exponentialRampToValueAtTime(
-      M.snareToneHz * Pn(0.5, 0.72, A.softness),
-      g + Pn(0.08, 0.13, A.softness) * A.decayScale
+      M.snareToneHz * lerpNum(0.5, 0.72, A.softness),
+      g + lerpNum(0.08, 0.13, A.softness) * A.decayScale
     );
-    w.gain.setValueAtTime(y * Pn(0.18, 0.34, A.snap), g);
-    w.gain.exponentialRampToValueAtTime(1e-4, g + Pn(0.08, 0.14, A.softness) * A.decayScale);
+    w.gain.setValueAtTime(y * lerpNum(0.18, 0.34, A.snap), g);
+    w.gain.exponentialRampToValueAtTime(1e-4, g + lerpNum(0.08, 0.14, A.softness) * A.decayScale);
 
     k.type = "bandpass";
-    initFilter(k.frequency, M.snareNoiseHz * Pn(0.82, 1.18, A.air), g);
+    initFilter(k.frequency, M.snareNoiseHz * lerpNum(0.82, 1.18, A.air), g);
     initFilter(k.Q, 0.7 + M.noiseColor * 0.75 + A.snap * 0.3, g);
     I.type = "highpass";
     initFilter(I.frequency, 1100 + M.noiseColor * 700 + A.air * 1200, g);
 
-    E.gain.setValueAtTime(y * Pn(0.42, 0.78, A.edge), g);
-    E.gain.exponentialRampToValueAtTime(1e-4, g + Pn(0.21, 0.12, A.snap) * A.decayScale);
+    E.gain.setValueAtTime(y * lerpNum(0.42, 0.78, A.edge), g);
+    E.gain.exponentialRampToValueAtTime(1e-4, g + lerpNum(0.21, 0.12, A.snap) * A.decayScale);
     L.gain.setValueAtTime(1, g);
-    L.gain.exponentialRampToValueAtTime(1e-4, g + Pn(0.28, 0.18, A.snap) * A.decayScale);
+    L.gain.exponentialRampToValueAtTime(1e-4, g + lerpNum(0.28, 0.18, A.snap) * A.decayScale);
 
     v.start(g);
     v.stop(g + 0.16);
@@ -1029,14 +1025,14 @@ function __drumLegacySynth(e, t, sharedNoise, primeFilters = false, eqContext = 
     T.connect(_);
     a(_, A.pan, g);
 
-    const G = v.hatHz * Pn(0.78, 1.14, A.air) * (M ? 0.92 : 0.84);
+    const G = v.hatHz * lerpNum(0.78, 1.14, A.air) * (M ? 0.92 : 0.84);
     R.type = "highpass";
-    initFilter(R.frequency, G * Pn(0.5, 0.7, A.air), g);
+    initFilter(R.frequency, G * lerpNum(0.5, 0.7, A.air), g);
     k.type = "bandpass";
     initFilter(k.frequency, G, g);
-    initFilter(k.Q, Pn(0.55, 0.95, A.edge) * (M ? 0.9 : 1), g);
+    initFilter(k.Q, lerpNum(0.55, 0.95, A.edge) * (M ? 0.9 : 1), g);
     I.type = "lowpass";
-    initFilter(I.frequency, Math.min(12e3, G * Pn(0.95, 1.32, A.air) * (M ? 1.12 : 1)), g);
+    initFilter(I.frequency, Math.min(12e3, G * lerpNum(0.95, 1.32, A.air) * (M ? 1.12 : 1)), g);
     initFilter(I.Q, 0.25 + A.edge * 0.12, g);
 
     B.gain.setValueAtTime(v.hatNoiseMix, g);
@@ -1045,17 +1041,17 @@ function __drumLegacySynth(e, t, sharedNoise, primeFilters = false, eqContext = 
     fk(
       L,
       g,
-      y * Pn(0.04, 0.12, A.edge) * v.hatMetalMix,
-      Pn(0.0032, 0.0012, A.snap),
-      (M ? Pn(0.042, 0.02, A.snap) : Pn(0.026, 0.012, A.snap)) * A.decayScale
+      y * lerpNum(0.04, 0.12, A.edge) * v.hatMetalMix,
+      lerpNum(0.0032, 0.0012, A.snap),
+      (M ? lerpNum(0.042, 0.02, A.snap) : lerpNum(0.026, 0.012, A.snap)) * A.decayScale
     );
-    T.curve = hk(Pn(0.72, 1.8, A.edge));
+    T.curve = hk(lerpNum(0.72, 1.8, A.edge));
     fk(
       _,
       g,
-      y * (M ? 0.2 : 0.15) * Pn(0.85, 1.12, A.air),
-      Pn(0.0034, 0.0012, 1 - A.softness),
-      (M ? v.hatDecay * Pn(1.18, 0.76, A.snap) : v.hatDecay * Pn(0.92, 0.55, A.snap)) * A.decayScale
+      y * (M ? 0.2 : 0.15) * lerpNum(0.85, 1.12, A.air),
+      lerpNum(0.0034, 0.0012, 1 - A.softness),
+      (M ? v.hatDecay * lerpNum(1.18, 0.76, A.snap) : v.hatDecay * lerpNum(0.92, 0.55, A.snap)) * A.decayScale
     );
 
     if (!M && A.chokeGroup === "hat") o(r, g, 0.01);
@@ -1088,9 +1084,9 @@ function __drumLegacySynth(e, t, sharedNoise, primeFilters = false, eqContext = 
       fk(
         I,
         g + w,
-        y * Math.max(0.04, 0.12 - v * 0.024) * Pn(0.9, 1.15, A.snap),
-        Pn(0.0022, 0.0012, A.snap),
-        Pn(0.034, 0.018, A.snap) * A.decayScale
+        y * Math.max(0.04, 0.12 - v * 0.024) * lerpNum(0.9, 1.15, A.snap),
+        lerpNum(0.0022, 0.0012, A.snap),
+        lerpNum(0.034, 0.018, A.snap) * A.decayScale
       );
       R.start(g + w);
       R.stop(g + w + 0.08);
@@ -1109,17 +1105,17 @@ function __drumLegacySynth(e, t, sharedNoise, primeFilters = false, eqContext = 
     a(R, A.pan, g);
 
     w.type = "bandpass";
-    initFilter(w.frequency, 520 * M.percRatio * Pn(0.88, 1.2, A.air), g);
+    initFilter(w.frequency, 520 * M.percRatio * lerpNum(0.88, 1.2, A.air), g);
     initFilter(w.Q, 3.8 + A.edge * 1.4, g);
     v.frequency.setValueAtTime(280 * M.percRatio, g);
     v.frequency.exponentialRampToValueAtTime(
       180 * M.percRatio,
-      g + Pn(M.percDecay, M.percDecay * 0.7, A.snap) * A.decayScale
+      g + lerpNum(M.percDecay, M.percDecay * 0.7, A.snap) * A.decayScale
     );
-    R.gain.setValueAtTime(y * Pn(0.18, 0.28, A.snap), g);
+    R.gain.setValueAtTime(y * lerpNum(0.18, 0.28, A.snap), g);
     R.gain.exponentialRampToValueAtTime(
       1e-4,
-      g + Pn(M.percDecay * 1.2, M.percDecay * 0.82, A.snap) * A.decayScale
+      g + lerpNum(M.percDecay * 1.2, M.percDecay * 0.82, A.snap) * A.decayScale
     );
     v.start(g);
     v.stop(g + M.percDecay * A.decayScale + 0.02);
@@ -1128,7 +1124,7 @@ function __drumLegacySynth(e, t, sharedNoise, primeFilters = false, eqContext = 
   /** Triggers one drum lane hit, delegating to `__xenRenderExtended` if the kit defines a model. */
   const f = (g, y, x, A, M, eqRef) => {
     const v = tO(M);
-    const w = Ql(x, 0, 1.5);
+    const w = clampNum(x, 0, 1.5);
     if (w <= 1e-4) return;
     const previous = voiceEQ;
     voiceEQ = eqRef || null;

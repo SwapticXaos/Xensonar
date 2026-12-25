@@ -305,10 +305,10 @@ test('Runde 4: versionedStore v2 XEN_IDB_CATALOG matches 100% of audited Indexed
     assert.ok(Array.isArray(desc.stores) && desc.stores.length >= 1, `${db.name} must list >= 1 object store`);
   }
 
-  assert.equal(vs.listIdbCatalogByCategory('active-core').length, 5);
-  assert.equal(vs.listIdbCatalogByCategory('forge-and-material').length, 6);
-  assert.equal(vs.listIdbCatalogByCategory('spool-or-long-pcm').length, 2);
-  assert.equal(vs.listIdbCatalogByCategory('historical-melodic-layer').length, 4);
+  assert.equal(vs.listIdbCatalogByCategory('active-core').length, 9);
+  assert.equal(vs.listIdbCatalogByCategory('forge-and-material').length, 9);
+  assert.equal(vs.listIdbCatalogByCategory('spool-or-long-pcm').length, 3);
+  assert.equal(vs.listIdbCatalogByCategory('historical-melodic-layer').length, 2);
 });
 
 test('Runde 4: classifyStorageError & estimateStorageHeadroom handle Quota/Blocked/Unavailable/Abort cleanly', async () => {

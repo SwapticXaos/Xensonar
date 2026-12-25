@@ -353,7 +353,7 @@ function REe() {
       // Read the current ball pitch without a redundant pointer/cursor commit.
       // This synchronous ref update is the same input consumed by RFL/Bass/Drone.
       const y = xm(cursorY),
-        hz = Me(Qa(y), 27.5, 3520);
+        hz = clampNum(Qa(y), 27.5, 3520);
       if (!Number.isFinite(hz) || hz <= 0) return false;
       Sc.current = hz;
       Re.__xenP7389FastReconnect?.(hz);
@@ -367,7 +367,7 @@ function REe() {
       );
       const Lt = xm(ct);
       aEe(xn, Lt);
-      const wr = Me(Qa(Lt), 27.5, 3520);
+      const wr = clampNum(Qa(Lt), 27.5, 3520);
       if (_t.syncRootFollowInput !== !1 && Number.isFinite(wr)) {
         if (!__xenKeyboardFoundationDetach.freezeActive()) {
           Sc.current = wr;
@@ -1285,12 +1285,12 @@ function REe() {
     Vh = pSe({ getCursorY: () => xn.current.cursorY, freqFromY: Qa, minHz: 27.5, maxHz: 3520 }),
     Wh = () => {
       const heldRoot = __xenKeyboardFoundationDetach.rootHz();
-      if (heldRoot !== null) return Me(heldRoot, 27.5, 3520);
+      if (heldRoot !== null) return clampNum(heldRoot, 27.5, 3520);
       const ct = Sc.current;
-      return typeof ct == "number" && Number.isFinite(ct) ? Me(ct, 27.5, 3520) : Vh();
+      return typeof ct == "number" && Number.isFinite(ct) ? clampNum(ct, 27.5, 3520) : Vh();
     },
     cv = P.useCallback((ct) => {
-      Number.isFinite(ct) && (Sc.current = Me(ct, 27.5, 3520));
+      Number.isFinite(ct) && (Sc.current = clampNum(ct, 27.5, 3520));
     }, []);
   rke({
     spectralForgeCutUploadRafIdsRef: a.spectralForgeCutUploadRafIdsRef,
@@ -1348,7 +1348,7 @@ function REe() {
       getCurrentMaterialLoopId: () => Tt.current.materialLoopId,
       getCurrentMaterialLoopActive: () => Tt.current.materialLoopActive,
       updateNParams: Mr,
-      clampIndex: Me,
+      clampIndex: clampNum,
       hotkeyCount: kT.length,
       validGroups: H0,
       myzelFollowForgeHandoff: It,
@@ -1384,7 +1384,7 @@ function REe() {
       El(Lt);
       const Fr = Tt.current,
         Wi = ct ?? Fr.droneJIOvertones,
-        ja = Me(_t ?? Fr.droneTimbre ?? 0, 0, 1),
+        ja = clampNum(_t ?? Fr.droneTimbre ?? 0, 0, 1),
         Dc = ji <= 5e-4,
         Ho = Lt.currentTime,
         zs = wr.manualJiMaster;
@@ -1392,7 +1392,7 @@ function REe() {
       for (const Vo of oc) {
         const qi = xn.current.manualJiGains[Vo.label];
         if (!qi) continue;
-        const Qm = Me(Wi[Vo.label] ?? 0, 0, 1),
+        const Qm = clampNum(Wi[Vo.label] ?? 0, 0, 1),
           Bl = Dc ? 0 : Qm * (0.008 + 0.07 * ja);
         qi.gain.setTargetAtTime(Bl, Ho, 0.035);
       }
@@ -1582,25 +1582,25 @@ function REe() {
         return null;
       const Wi = Lr.current ?? i;
       if (!Wi || Lt.length === 0) return null;
-      const ja = Me(Fr.waveOvertoneGlobalLevel ?? 1, 0, 2.5),
+      const ja = clampNum(Fr.waveOvertoneGlobalLevel ?? 1, 0, 2.5),
         Dc = Math.max(40, Fr.quantizeBpm || J || 108),
         Ho = ZJ(Dc, Fr.waveOvertoneArpRate),
         zs = MY(Ii(Wi), Ho, Math.min(0.012, Ho * 0.35)),
         Vo = eZ(Lt, Fr.waveOvertoneArpPattern, Fr.waveOvertoneArpSteps);
       if (!Vo.length) return null;
       const qi = Fr.waveOvertoneArpRate === 64 ? 1.65 : Fr.waveOvertoneArpRate === 32 ? 1.34 : 1.08,
-        Qm = Me(Ho * qi, 0.05, wr ? 0.18 : 0.16),
+        Qm = clampNum(Ho * qi, 0.05, wr ? 0.18 : 0.16),
         Bl = Fr.waveOvertoneWaveform,
         nd = Bl === "sawtooth" || Bl === "square" ? 2100 : 2500;
       return Vo.map((Qi, Nc) => {
         const Nv = Nc === 0 ? 1.16 : Nc % 4 === 0 ? 1.08 : Nc % 2 === 0 ? 1.02 : 0.96;
         return {
           dueTime: zs + Nc * Ho,
-          freq: Me(ct * Qi.node.ratio, 45, 3600),
-          amp: Me(_t * (0.18 + Qi.amount * 0.34) * Nv * ja * (wr ? 1.08 : 1), 1e-4, 0.42),
+          freq: clampNum(ct * Qi.node.ratio, 45, 3600),
+          amp: clampNum(_t * (0.18 + Qi.amount * 0.34) * Nv * ja * (wr ? 1.08 : 1), 1e-4, 0.42),
           duration: Qm,
           waveform: Bl,
-          cutoff: Me(nd + Qi.amount * 1800, 900, 5200),
+          cutoff: clampNum(nd + Qi.amount * 1800, 900, 5200),
           q: 1.2 + Qi.amount * 1.8,
           prominence: 0.56 + Qi.amount * 0.26
         };
@@ -1702,7 +1702,7 @@ function REe() {
           quantizeReferenceBars: K,
           refs: xl,
           freqFromY: Qa,
-          clamp: Me,
+          clamp: clampNum,
           playNexusAgentTone: Vm,
           getAudioPressureBias: wk,
           getParticlePolicy: () => ga.particles
@@ -2251,7 +2251,7 @@ function REe() {
         await Ls();
       },
       playScheduledTone: Hm,
-      clampValue: Me
+      clampValue: clampNum
     }),
     {
       shouldEmitWellenstartHoldAudio: rf,
@@ -2281,7 +2281,7 @@ function REe() {
         refs: xn.current,
         params: Tt.current,
         baseWaveMaxRadius: UJ,
-        clampValue: Me,
+        clampValue: clampNum,
         freqFromY: Qa,
         markWaveLaunch: _g,
         playWaveStartSound: zo,
@@ -2407,7 +2407,7 @@ function REe() {
       nexusRefs: xn,
       focusCursorLastInputRef: na,
       gameWidth: vr,
-      clampValue: Me,
+      clampValue: clampNum,
       commitCursorY: mi,
       audioCtx: i,
       nexusActive: Gr

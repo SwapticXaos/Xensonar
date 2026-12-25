@@ -16,7 +16,7 @@ function Uwe(e) {
       const r = e.nexusRefs.current;
       if (!r.droneVolumeBus) {
         const a = n.createGain();
-        ((a.gain.value = Me(e.getDroneVolume(), 0, 1)),
+        ((a.gain.value = clampNum(e.getDroneVolume(), 0, 1)),
           (r.droneVolumeBus = a),
           e.myzelPostFxSendsRef.current.drone &&
             !e.myzelPostFxConnectionsRef.current.drone &&
@@ -84,7 +84,7 @@ function Uwe(e) {
         jb(r.overtoneMaster, r.__xenLegacyDroneGate),
         jb(r.manualJiMaster, r.__xenLegacyDroneGate),
         jb(r.myzelMasterGain, r.__xenLegacyDroneGate),
-        r.droneVolumeBus?.gain.setTargetAtTime(Me(e.getDroneVolume(), 0, 1), n.currentTime, 0.04));
+        r.droneVolumeBus?.gain.setTargetAtTime(clampNum(e.getDroneVolume(), 0, 1), n.currentTime, 0.04));
     },
     droneGraphRoutingBoundaryExtractedFromAppTsx: !0,
     routesExistingDroneVoicesOnly: !0,
@@ -124,7 +124,7 @@ function Kwe(e) {
           p = __xenDroneIsPilot(d.dronePreset)
             ? (i.__xenDroneHz ?? __xenDroneTargetHz(d))
             : Qa(i.cursorY),
-          f = Me(d.droneTimbre, 0, 1),
+          f = clampNum(d.droneTimbre, 0, 1),
           b = 0.004,
           g = 0.1;
         if (__xenDroneIsPilot(d.dronePreset)) {
@@ -200,7 +200,7 @@ function $we(e) {
           A = t.currentTime,
           M = a <= 5e-4 || o.droneEnabled === false;
         if (x.droneVolumeBus) {
-          const T = M ? 0 : Me(a, 0, 1);
+          const T = M ? 0 : clampNum(a, 0, 1);
           /* LIVEPATH-01: re-automate only on a new target or when another writer moved it */ if (
             x.__xenDroneVolT !== T ||
             Math.abs(x.droneVolumeBus.gain.value - T) > 1e-3
@@ -226,13 +226,13 @@ function $we(e) {
             );
           })());
         const R = o.droneJIOvertonesByPreset?.[o.dronePreset] ?? o.droneJIOvertones,
-          k = Me(o.droneTimbre, 0, 1),
+          k = clampNum(o.droneTimbre, 0, 1),
           I = i ? s.current : 0,
           E = i ? l.current : null,
           F = d && i ? b.current : null,
           L = E?.overtoneRatios ?? [];
         if (x.droneRhythmGain) {
-          const B = M ? 0 : Me(v * (0.78 + I * 0.28) + I * 0.08, 0, 1.15);
+          const B = M ? 0 : clampNum(v * (0.78 + I * 0.28) + I * 0.08, 0, 1.15);
           __xenParamTarget(x.droneRhythmGain.gain, B, A, M ? 0.02 : 0.03);
         }
         if (
@@ -262,18 +262,18 @@ function $we(e) {
         ) {
           const B = c.current.flangerBias,
             O = (E?.shimmer ?? 0) * 1.8 + I * 0.12,
-            T = Me((o.droneFlanger ?? 0) + B + O, 0, 1);
+            T = clampNum((o.droneFlanger ?? 0) + B + O, 0, 1);
           (__xenParamTarget(x.flangerWet.gain, M ? 0 : T * 0.8, A, M ? 0.02 : 0.05),
             __xenParamTarget(x.flangerFeedback.gain, M ? 0 : 0.4 + T * 0.5, A, M ? 0.02 : 0.05));
         }
         for (const B of oc) {
           const O = x.manualJiGains[B.label];
           if (O) {
-            const T = Me(R?.[B.label] ?? 0, 0, 1),
+            const T = clampNum(R?.[B.label] ?? 0, 0, 1),
               G = 1 + (i ? Mpe(B.label, L) : 0) * (0.28 + I * 0.35),
               j = 1 + (E?.shimmer ?? 0) * 2.2,
               N = F ? Vpe(B.label, F.partialGroups) : 1,
-              W = M ? 0 : Me(T * k * 0.22 * G * j * N, 0, 0.42);
+              W = M ? 0 : clampNum(T * k * 0.22 * G * j * N, 0, 0.42);
             __xenParamTarget(O.gain, W, A, M ? 0.012 : 0.02);
           }
         }
@@ -403,11 +403,9 @@ function Ywe(e) {
     { maxEnergy: d, dominantFreq: p, activeNode: g }
   );
 }
-const Ji = (e, t, n) => Math.min(n, Math.max(t, e)),
-  cp = (e) => (e.length ? e.reduce((t, n) => t + n, 0) / e.length : 0),
-  lk = (e, t) => {
+const lk = (e, t) => {
     if (!e.length) return 0;
-    const n = Ji(t, 0, 1) * (e.length - 1),
+    const n = clampNum(t, 0, 1) * (e.length - 1),
       r = Math.floor(n),
       a = Math.ceil(n);
     if (r === a) return e[r] ?? 0;
@@ -423,50 +421,47 @@ const Ji = (e, t, n) => Math.min(n, Math.max(t, e)),
         centroidX: 0.5,
         centroidY: 0.5
       };
-    const r = cp(e.map((k) => k.x)),
-      a = cp(e.map((k) => k.y)),
-      o = Math.sqrt(cp(e.map((k) => (k.x - r) ** 2))),
-      i = Math.sqrt(cp(e.map((k) => (k.y - a) ** 2))),
+    const r = meanOf(e.map((k) => k.x)),
+      a = meanOf(e.map((k) => k.y)),
+      o = Math.sqrt(meanOf(e.map((k) => (k.x - r) ** 2))),
+      i = Math.sqrt(meanOf(e.map((k) => (k.y - a) ** 2))),
       s = [];
     for (let k = 0; k < e.length; k += 1)
       for (let I = k + 1; I < e.length; I += 1)
         s.push(Math.hypot(e[k].x - e[I].x, e[k].y - e[I].y));
     const l = s.sort((k, I) => k - I),
-      c = cp(l) || 120,
+      c = meanOf(l) || 120,
       d = lk(l, 0.2) || c,
       p = lk(l, 0.5) || c * 1.15,
       f = lk(l, 0.8) || c * 1.35,
-      b = cp(l.map((k) => (k - c) ** 2)),
-      g = Ji(Math.sqrt(b) / Math.max(40, c * 0.7), 0, 1),
+      b = meanOf(l.map((k) => (k - c) ** 2)),
+      g = clampNum(Math.sqrt(b) / Math.max(40, c * 0.7), 0, 1),
       y = l.slice(0, Math.min(6, l.length)),
-      x = cp(y.map((k) => Ji((180 - k) / 180, 0, 1))),
-      A = Ji(Math.abs(o - i) / Math.max(1, o + i), 0, 1),
-      M = Ji(1 - c / 260, 0, 1),
+      x = meanOf(y.map((k) => clampNum((180 - k) / 180, 0, 1))),
+      A = clampNum(Math.abs(o - i) / Math.max(1, o + i), 0, 1),
+      M = clampNum(1 - c / 260, 0, 1),
       v = [
-        Ji(1.08 + (d / c) * 0.42 + M * 0.08, 1.04, 1.82),
-        Ji(1.24 + (p / c) * 0.66 + g * 0.12, 1.22, 2.35),
-        Ji(1.52 + (f / c) * 0.94 + A * 0.18, 1.45, 3.2)
+        clampNum(1.08 + (d / c) * 0.42 + M * 0.08, 1.04, 1.82),
+        clampNum(1.24 + (p / c) * 0.66 + g * 0.12, 1.22, 2.35),
+        clampNum(1.52 + (f / c) * 0.94 + A * 0.18, 1.45, 3.2)
       ],
-      w = Ji(x * 0.48 + g * 0.32 + A * 0.2, 0, 1),
-      R = Ji(g * 0.36 + M * 0.18 + A * 0.22 + 0.24, 0, 1);
+      w = clampNum(x * 0.48 + g * 0.32 + A * 0.2, 0, 1),
+      R = clampNum(g * 0.36 + M * 0.18 + A * 0.22 + 0.24, 0, 1);
     return {
       ratios: v,
       tension: w,
       brightness: R,
-      centroidX: Ji(r / Math.max(1, t), 0, 1),
-      centroidY: Ji(a / Math.max(1, n), 0, 1)
+      centroidX: clampNum(r / Math.max(1, t), 0, 1),
+      centroidY: clampNum(a / Math.max(1, n), 0, 1)
     };
-  },
-  Jo = (e) => Math.min(1, Math.max(0, Number.isFinite(e) ? e : 0)),
-  E0 = (e, t, n) => Math.min(n, Math.max(t, Number.isFinite(e) ? e : t)),
-  Zwe = (e) => (e.length ? e.reduce((t, n) => t + n, 0) / e.length : 0);
+  };
 function wn(e, t, n, r, a, o = {}) {
   return {
     type: e,
     family: t,
-    intensity: Jo(n),
-    radius: E0(r, 36, 260),
-    falloff: E0(a, 0.7, 3.4),
+    intensity: clampUnit(n),
+    radius: clampFiniteHi(r, 36, 260),
+    falloff: clampFiniteHi(a, 0.7, 3.4),
     params: o
   };
 }
@@ -741,7 +736,7 @@ const tE = {
       modules: ({ timbre: e }) => [
         wn("formant_filter", "formant", 0.78, 158, 1.65, { vowel: e.formant, q: 0.52 }),
         wn("formant_filter", "formant", 0.42, 122, 2.05, {
-          vowel: Jo(1 - e.formant * 0.6),
+          vowel: clampUnit(1 - e.formant * 0.6),
           q: 0.42
         })
       ]
@@ -790,13 +785,13 @@ function sRe(e) {
     },
     r = e.effectId ?? M9(t.id),
     a = rRe(r, n),
-    o = a.length ? Zwe(a.map((s) => s.radius * (0.82 + s.intensity * 0.18))) : t.defaultRadius;
+    o = a.length ? meanOf(a.map((s) => s.radius * (0.82 + s.intensity * 0.18))) : t.defaultRadius;
   return {
     presetId: t.id,
     presetLabel: t.label,
     effectId: r,
     effectLabel: x9(r).label,
-    auraRadius: E0(o, 42, 240),
+    auraRadius: clampFiniteHi(o, 42, 240),
     source: e.source ?? (t.id === "custom" ? "custom_placeholder" : "node_effect_default"),
     timbre: e.timbre,
     modules: a
@@ -812,21 +807,21 @@ function lRe(e, t, n, r) {
   return D8[i % D8.length] ?? "resonator";
 }
 function cRe(e, t, n, r) {
-  const a = Jo(e.x / Math.max(1, n)),
-    o = Jo(e.y / Math.max(1, r)),
-    i = Jo(e.energy),
+  const a = clampUnit(e.x / Math.max(1, n)),
+    o = clampUnit(e.y / Math.max(1, r)),
+    i = clampUnit(e.energy),
     s = A9(e.myzelEffectModuleType),
     l = w9(e.myzelEffectPresetId),
     c = lRe(e, t),
     d = nRe(c),
-    p = Jo((1 - o) * 0.58 + a * 0.16 + i * 0.26),
-    f = Jo(o * 0.6 + (1 - p) * 0.22 + i * 0.18),
-    b = Jo(
+    p = clampUnit((1 - o) * 0.58 + a * 0.16 + i * 0.26),
+    f = clampUnit(o * 0.6 + (1 - p) * 0.22 + i * 0.18),
+    b = clampUnit(
       Math.abs(a - 0.5) * 0.52 + i * 0.34 + (d === "dreckecke" || d === "metallcluster" ? 0.18 : 0)
     ),
-    g = Jo((d === "metall" || d === "metallcluster" ? 0.6 : 0.08) + p * 0.22 + b * 0.18),
-    y = Jo((d === "luft" || d === "shimmerhof" ? 0.55 : 0.08) + (1 - i) * 0.2 + p * 0.16),
-    x = Jo(a * 0.72 + (d === "vokal" || d === "vokalecke" ? 0.22 : 0)),
+    g = clampUnit((d === "metall" || d === "metallcluster" ? 0.6 : 0.08) + p * 0.22 + b * 0.18),
+    y = clampUnit((d === "luft" || d === "shimmerhof" ? 0.55 : 0.08) + (1 - i) * 0.2 + p * 0.16),
+    x = clampUnit(a * 0.72 + (d === "vokal" || d === "vokalecke" ? 0.22 : 0)),
     A = {
       brightness: p,
       roughness: b,
@@ -834,8 +829,8 @@ function cRe(e, t, n, r) {
       breath: y,
       body: f,
       formant: x,
-      partialBias: Jo(p * 0.36 + g * 0.34 + i * 0.3),
-      resonanceMass: Jo(f * 0.62 + i * 0.2 + (d === "subwurzel" ? 0.18 : 0))
+      partialBias: clampUnit(p * 0.36 + g * 0.34 + i * 0.3),
+      resonanceMass: clampUnit(f * 0.62 + i * 0.2 + (d === "subwurzel" ? 0.18 : 0))
     },
     M = sRe({
       presetId: d,
@@ -852,15 +847,15 @@ function cRe(e, t, n, r) {
             : "node_effect_default",
       effectId: c
     }),
-    v = typeof e.myzelAuraRadius == "number" ? E0(e.myzelAuraRadius, 42, 260) : M.auraRadius,
-    w = E0(typeof e.myzelEffectStrength == "number" ? e.myzelEffectStrength : 1, 0.08, 1.65);
+    v = typeof e.myzelAuraRadius == "number" ? clampFiniteHi(e.myzelAuraRadius, 42, 260) : M.auraRadius,
+    w = clampFiniteHi(typeof e.myzelEffectStrength == "number" ? e.myzelEffectStrength : 1, 0.08, 1.65);
   return {
     ...M,
     auraRadius: v,
     modules: M.modules.map((R) => ({
       ...R,
-      intensity: Jo(R.intensity * w),
-      radius: E0(R.radius * (0.88 + w * 0.12), 36, 260)
+      intensity: clampUnit(R.intensity * w),
+      radius: clampFiniteHi(R.radius * (0.88 + w * 0.12), 36, 260)
     }))
   };
 }
@@ -888,13 +883,12 @@ function p0(e) {
       return 285;
   }
 }
-const Wa = (e) => Math.min(1, Math.max(0, Number.isFinite(e) ? e : 0));
 function vM(e) {
   return e.modules[0]?.family ?? "spectral";
 }
 function bd(e, t) {
   const n = e.modules.filter((r) => r.family === t);
-  return Wa(n.reduce((r, a) => r + a.intensity, 0) / Math.max(1, n.length));
+  return clampUnit(n.reduce((r, a) => r + a.intensity, 0) / Math.max(1, n.length));
 }
 function N8() {
   return {
@@ -916,7 +910,7 @@ function N8() {
   };
 }
 function ck(e, t, n) {
-  const r = Wa(n * t.intensity);
+  const r = clampUnit(n * t.intensity);
   switch (t.type) {
     case "wavefolder":
       e.wavefolderAmount += r;
@@ -960,21 +954,21 @@ function ck(e, t, n) {
 function uRe(e, t) {
   const n = Math.max(1e-4, t);
   return {
-    wavefolderAmount: Wa(e.wavefolderAmount),
-    formantAmount: Wa(e.formantAmount),
-    shimmerAmount: Wa(e.shimmerAmount),
-    bitcrusherAmount: Wa(e.bitcrusherAmount),
-    subAmount: Wa(e.subAmount),
-    resonatorAmount: Wa(e.resonatorAmount),
-    grainBlurAmount: Wa(e.grainBlurAmount),
-    driveAmount: Wa(e.driveAmount),
-    chorusAmount: Wa(e.chorusAmount),
-    spectralTilt: Wa(e.spectralTilt),
-    brightness: Wa(e.brightness / n),
-    roughness: Wa(e.roughness / n),
-    body: Wa(e.body / n),
-    vowel: Wa(e.vowel / Math.max(1e-4, e.formantAmount + 1)),
-    q: Wa(e.q / Math.max(1e-4, e.formantAmount + e.resonatorAmount + 1))
+    wavefolderAmount: clampUnit(e.wavefolderAmount),
+    formantAmount: clampUnit(e.formantAmount),
+    shimmerAmount: clampUnit(e.shimmerAmount),
+    bitcrusherAmount: clampUnit(e.bitcrusherAmount),
+    subAmount: clampUnit(e.subAmount),
+    resonatorAmount: clampUnit(e.resonatorAmount),
+    grainBlurAmount: clampUnit(e.grainBlurAmount),
+    driveAmount: clampUnit(e.driveAmount),
+    chorusAmount: clampUnit(e.chorusAmount),
+    spectralTilt: clampUnit(e.spectralTilt),
+    brightness: clampUnit(e.brightness / n),
+    roughness: clampUnit(e.roughness / n),
+    body: clampUnit(e.body / n),
+    vowel: clampUnit(e.vowel / Math.max(1e-4, e.formantAmount + 1)),
+    q: clampUnit(e.q / Math.max(1e-4, e.formantAmount + e.resonatorAmount + 1))
   };
 }
 function R9(e, t) {
@@ -1000,12 +994,10 @@ function R9(e, t) {
       return e === t ? 0.48 : 0.42;
   }
 }
-const ly = (e) => Math.min(1, Math.max(0, Number.isFinite(e) ? e : 0)),
-  O8 = (e, t, n) => Math.min(n, Math.max(t, Number.isFinite(e) ? e : t));
 function _8(e, t, n = 1.7) {
   const r = Math.max(1, t),
     a = e / r;
-  return ly(Math.exp(-Math.pow(a, Math.max(0.7, n)) * 1.86));
+  return clampUnit(Math.exp(-Math.pow(a, Math.max(0.7, n)) * 1.86));
 }
 function dRe(e) {
   const t = [];
@@ -1013,22 +1005,22 @@ function dRe(e) {
     for (let r = n + 1; r < e.length; r += 1) {
       const a = e[n],
         o = e[r],
-        i = O8(a.config.auraRadius * (0.82 + a.energy * 0.28), 40, 260),
-        s = O8(o.config.auraRadius * (0.82 + o.energy * 0.28), 40, 260),
+        i = clampFiniteHi(a.config.auraRadius * (0.82 + a.energy * 0.28), 40, 260),
+        s = clampFiniteHi(o.config.auraRadius * (0.82 + o.energy * 0.28), 40, 260),
         l = Math.hypot(a.x - o.x, a.y - o.y),
-        c = ly((i + s - l) / Math.max(1, Math.min(i, s))),
+        c = clampUnit((i + s - l) / Math.max(1, Math.min(i, s))),
         d = (a.x * s + o.x * i) / Math.max(1, i + s),
         p = (a.y * s + o.y * i) / Math.max(1, i + s),
         f = _8(Math.hypot(d - a.x, p - a.y), i, a.config.modules[0]?.falloff ?? 1.7),
         b = _8(Math.hypot(d - o.x, p - o.y), s, o.config.modules[0]?.falloff ?? 1.7),
         g = Math.sqrt(f * b),
-        y = ly(g * 0.82 + c * 0.18);
+        y = clampUnit(g * 0.82 + c * 0.18);
       if (y <= 0.035) continue;
       const x = vM(a.config),
         A = vM(o.config),
         M = R9(x, A),
-        v = ly(y * (0.54 + M * 0.34 + (a.energy + o.energy) * 0.06)),
-        w = ly(v * (0.62 + c * 0.28)),
+        v = clampUnit(y * (0.54 + M * 0.34 + (a.energy + o.energy) * 0.06)),
+        w = clampUnit(v * (0.62 + c * 0.28)),
         R = p0(a.config.presetId),
         k = p0(o.config.presetId);
       t.push({
@@ -1052,8 +1044,6 @@ function dRe(e) {
     }
   return t.sort((n, r) => r.interference - n.interference).slice(0, 22);
 }
-const Ai = (e) => Math.min(1, Math.max(0, Number.isFinite(e) ? e : 0)),
-  z8 = (e) => (e.length ? e.reduce((t, n) => t + n, 0) / e.length : 0);
 function mRe(e, t, n) {
   if (!e.length)
     return {
@@ -1091,16 +1081,16 @@ function mRe(e, t, n) {
   const c = Math.max(1, a - r),
     d = Math.max(1, i - o),
     p = (c * d) / Math.max(1, t * n),
-    f = Ai((e.length * 0.018) / Math.max(0.012, p)),
+    f = clampUnit((e.length * 0.018) / Math.max(0.012, p)),
     b = r + c / 2,
     g = o + d / 2,
-    y = Ai(Math.hypot(s - b, l - g) / Math.max(c, d, 1)),
-    x = Ai(1 - Math.min(c, d) / Math.max(c, d)),
+    y = clampUnit(Math.hypot(s - b, l - g) / Math.max(c, d, 1)),
+    x = clampUnit(1 - Math.min(c, d) / Math.max(c, d)),
     A = [];
   for (let _ = 0; _ < e.length; _ += 1)
     for (let G = _ + 1; G < e.length; G += 1) A.push(Math.hypot(e[_].x - e[G].x, e[_].y - e[G].y));
-  const M = z8(A),
-    v = A.length ? Ai(z8(A.map((_) => Ai((210 - _) / 210)))) : 0;
+  const M = meanOf(A),
+    v = A.length ? clampUnit(meanOf(A.map((_) => clampUnit((210 - _) / 210)))) : 0;
   let w = 0,
     R = 0,
     k = 0;
@@ -1110,43 +1100,42 @@ function mRe(e, t, n) {
     ((w += G * G), (R += j * j), (k += G * j));
   }
   const I = 0.5 * Math.atan2(2 * k, w - R || 1e-4),
-    E = Ai(Math.hypot(w - R, 2 * k) / Math.max(1, w + R)),
-    F = Ai((1 - f) * 0.52 + (1 - y) * 0.14 + (1 - v) * 0.2),
-    L = Ai(v * 0.52 + f * 0.32 + E * 0.12),
-    B = Ai(x * 0.68 + E * 0.22 + (1 - f) * 0.08),
-    O = Ai(y * 0.5 + v * 0.24 + f * 0.16),
-    T = Ai((1 - x) * 0.34 + (1 - f) * 0.28 + (1 - y) * 0.24);
+    E = clampUnit(Math.hypot(w - R, 2 * k) / Math.max(1, w + R)),
+    F = clampUnit((1 - f) * 0.52 + (1 - y) * 0.14 + (1 - v) * 0.2),
+    L = clampUnit(v * 0.52 + f * 0.32 + E * 0.12),
+    B = clampUnit(x * 0.68 + E * 0.22 + (1 - f) * 0.08),
+    O = clampUnit(y * 0.5 + v * 0.24 + f * 0.16),
+    T = clampUnit((1 - x) * 0.34 + (1 - f) * 0.28 + (1 - y) * 0.24);
   return {
     density: f,
     asymmetry: y,
     linearity: x,
     clusterMass: v,
     averageDistance: M,
-    centroidX: Ai(s / Math.max(1, t)),
-    centroidY: Ai(l / Math.max(1, n)),
+    centroidX: clampUnit(s / Math.max(1, t)),
+    centroidY: clampUnit(l / Math.max(1, n)),
     axisAngle: I,
     axisStrength: E,
     paletteWeights: { glassAir: F, metalCluster: L, reedFormant: B, unstableNoise: O, warmChoir: T }
   };
 }
-const Lf = (e) => Math.min(1, Math.max(0, Number.isFinite(e) ? e : 0));
 function pRe(e) {
   const { legacyTension: t, legacyBrightness: n, legacyFlux: r, probe: a } = e,
     o = a.gestalt.paletteWeights,
-    i = Lf(
+    i = clampUnit(
       a.ball.relationTension * 0.5 +
         a.gestalt.clusterMass * 0.24 +
         o.unstableNoise * 0.14 +
         a.ball.localRoughness * 0.12
     ),
-    s = Lf(
+    s = clampUnit(
       a.ball.localBrightness * 0.38 +
         o.glassAir * 0.22 +
         o.reedFormant * 0.14 +
         o.metalCluster * 0.12 +
         a.ball.spatialEffectMix.spectralTilt * 0.14
     ),
-    l = Lf(
+    l = clampUnit(
       a.ball.voidPressure * 0.24 +
         a.ball.relationTension * 0.36 +
         a.gestalt.asymmetry * 0.16 +
@@ -1154,13 +1143,11 @@ function pRe(e) {
         a.ball.localRoughness * 0.16
     );
   return {
-    constellationTension: Lf(t * 0.82 + i * 0.18),
-    constellationBrightness: Lf(n * 0.84 + s * 0.16),
-    constellationFlux: Lf(r * 0.86 + l * 0.14)
+    constellationTension: clampUnit(t * 0.82 + i * 0.18),
+    constellationBrightness: clampUnit(n * 0.84 + s * 0.16),
+    constellationFlux: clampUnit(r * 0.86 + l * 0.14)
   };
 }
-const Zi = (e) => Math.min(1, Math.max(0, Number.isFinite(e) ? e : 0)),
-  cy = (e, t, n) => Math.min(n, Math.max(t, Number.isFinite(e) ? e : t));
 function hRe(e, t, n) {
   const r = n.x - t.x,
     a = n.y - t.y,
@@ -1168,13 +1155,13 @@ function hRe(e, t, n) {
     i = e.y - t.y,
     s = r * r + a * a;
   if (s <= 1e-4) return Math.hypot(e.x - t.x, e.y - t.y);
-  const l = cy((o * r + i * a) / s, 0, 1);
+  const l = clampFiniteHi((o * r + i * a) / s, 0, 1);
   return Math.hypot(e.x - (t.x + r * l), e.y - (t.y + a * l));
 }
 function z1(e, t, n = 1.7) {
   const r = Math.max(1, t),
     a = e / r;
-  return Zi(Math.exp(-Math.pow(a, Math.max(0.7, n)) * 1.86));
+  return clampUnit(Math.exp(-Math.pow(a, Math.max(0.7, n)) * 1.86));
 }
 function fRe(e) {
   const { ball: t, nodes: n, nodeConfigs: r } = e;
@@ -1206,10 +1193,10 @@ function fRe(e) {
     (b.body = 0),
     r.forEach((v) => {
       const w = Math.hypot(v.x - t.x, v.y - t.y),
-        R = cy(v.config.auraRadius * (0.72 + v.energy * 0.45), 42, 260),
+        R = clampFiniteHi(v.config.auraRadius * (0.72 + v.energy * 0.45), 42, 260),
         I = z1(w, R, v.config.modules[0]?.falloff ?? 1.8) * (0.72 + v.energy * 0.42);
       (I > 0.015 && f.push(v.id),
-        w < p && ((p = w), (d = Zi(1 - w / Math.max(1, R)))),
+        w < p && ((p = w), (d = clampUnit(1 - w / Math.max(1, R)))),
         (a += I),
         (o += v.config.timbre.brightness * I),
         (i += v.config.timbre.roughness * I),
@@ -1236,25 +1223,25 @@ function fRe(e) {
       if (!R || !k) continue;
       const I = Math.hypot(R.x - k.x, R.y - k.y),
         E = hRe(t, R, k),
-        F = cy(R.config.auraRadius * (0.82 + R.energy * 0.28), 40, 260),
-        L = cy(k.config.auraRadius * (0.82 + k.energy * 0.28), 40, 260),
+        F = clampFiniteHi(R.config.auraRadius * (0.82 + R.energy * 0.28), 40, 260),
+        L = clampFiniteHi(k.config.auraRadius * (0.82 + k.energy * 0.28), 40, 260),
         B = z1(Math.hypot(t.x - R.x, t.y - R.y), F, R.config.modules[0]?.falloff ?? 1.7),
         O = z1(Math.hypot(t.x - k.x, t.y - k.y), L, k.config.modules[0]?.falloff ?? 1.7),
-        T = Zi(
+        T = clampUnit(
           (R.config.auraRadius + k.config.auraRadius - I) /
             Math.max(1, Math.min(R.config.auraRadius, k.config.auraRadius))
         ),
-        _ = cy(Math.min(R.config.auraRadius, k.config.auraRadius) * 0.74, 58, 150),
+        _ = clampFiniteHi(Math.min(R.config.auraRadius, k.config.auraRadius) * 0.74, 58, 150),
         G = z1(E, _, 1.55),
         j = Math.sqrt(B * O),
         N = vM(R.config),
         W = vM(k.config),
-        V = Zi(j * 0.76 + T * 0.24),
+        V = clampUnit(j * 0.76 + T * 0.24),
         U = 0.42 + (R.energy + k.energy) * 0.36,
         H = R9(N, W),
-        q = Zi((j * 0.5 + V * 0.24 + G * 0.18 + T * 0.08) * U * (0.55 + H * 0.45));
+        q = clampUnit((j * 0.5 + V * 0.24 + G * 0.18 + T * 0.08) * U * (0.55 + H * 0.45));
       if (q <= 0.012) continue;
-      const K = Zi(q * H);
+      const K = clampUnit(q * H);
       ((y = Math.max(y, q)),
         (x += E * q),
         g.push({
@@ -1283,14 +1270,14 @@ function fRe(e) {
         (b.wavefolderAmount += K * Y * 0.06));
     }
   g.sort((v, w) => w.tension - v.tension);
-  const A = Zi((p / 260) * 0.58 + (y > 0 ? x / Math.max(1, g.length) / 280 : 0.14)),
+  const A = clampUnit((p / 260) * 0.58 + (y > 0 ? x / Math.max(1, g.length) / 280 : 0.14)),
     M = uRe(b, Math.max(1e-4, a));
   return {
-    localHarmonicity: Zi(c / Math.max(1e-4, a)),
-    localFormantShift: Zi(l / Math.max(1e-4, a)),
-    localRoughness: Zi(i / Math.max(1e-4, a) + y * 0.12),
-    localBrightness: Zi(o / Math.max(1e-4, a)),
-    localBody: Zi(s / Math.max(1e-4, a)),
+    localHarmonicity: clampUnit(c / Math.max(1e-4, a)),
+    localFormantShift: clampUnit(l / Math.max(1e-4, a)),
+    localRoughness: clampUnit(i / Math.max(1e-4, a) + y * 0.12),
+    localBrightness: clampUnit(o / Math.max(1e-4, a)),
+    localBody: clampUnit(s / Math.max(1e-4, a)),
     nearestNodeWeight: d,
     relationTension: y,
     voidPressure: A,
@@ -1299,7 +1286,6 @@ function fRe(e) {
     spatialEffectMix: M
   };
 }
-const gRe = (e) => Math.min(1, Math.max(0, Number.isFinite(e) ? e : 0));
 function bRe(e) {
   return e.residentId ?? e.label;
 }
@@ -1313,7 +1299,7 @@ function yRe(e) {
       frequency: s.freq,
       isCustomResident: !!s.isCustomResident,
       muted: !!s.residentMuted,
-      energy: gRe(s.energy),
+      energy: clampUnit(s.energy),
       config: cRe(s, l, r, a)
     })),
     i = dRe(o);
@@ -1324,12 +1310,9 @@ function yRe(e) {
     nodeConfigs: o
   };
 }
-const va = (e) => Math.min(1, Math.max(0, Number.isFinite(e) ? e : 0)),
-  nE = (e, t, n) => Math.min(n, Math.max(t, Number.isFinite(e) ? e : t)),
-  iu = (e) => (e.length ? e.reduce((t, n) => t + n, 0) / e.length : 0),
-  h0 = (e, t) => String(e.residentId ?? e.id ?? e.label ?? `node-${t}`),
-  f0 = (e) => va(e.energy ?? 0),
-  j8 = (e) => nE(e.myzelAuraRadius ?? 150, 44, 260);
+const h0 = (e, t) => String(e.residentId ?? e.id ?? e.label ?? `node-${t}`),
+  f0 = (e) => clampUnit(e.energy ?? 0),
+  j8 = (e) => clampFiniteHi(e.myzelAuraRadius ?? 150, 44, 260);
 function SRe(e, t, n) {
   return t > 0.62
     ? "overlap"
@@ -1366,19 +1349,19 @@ function vRe(e, t, n, r) {
       }
       if (p.length < 2) return;
       const f = p.map((w) => o.get(w)).filter(Boolean),
-        b = iu(f.map((w) => w.x)),
-        g = iu(f.map((w) => w.y)),
+        b = meanOf(f.map((w) => w.x)),
+        g = meanOf(f.map((w) => w.y)),
         y = e.filter((w) => p.includes(w.sourceId) && p.includes(w.targetId)),
-        x = va(iu(y.map((w) => w.proximity * 0.7 + w.overlap * 0.3))),
-        A = va(iu(y.map((w) => w.tension))),
-        M = va((p.length / Math.max(2, a.length)) * 0.42 + x * 0.58),
+        x = clampUnit(meanOf(y.map((w) => w.proximity * 0.7 + w.overlap * 0.3))),
+        A = clampUnit(meanOf(y.map((w) => w.tension))),
+        M = clampUnit((p.length / Math.max(2, a.length)) * 0.42 + x * 0.58),
         v = f.slice().sort((w, R) => f0(R) - f0(w))[0] ?? null;
       l.push({
         id: `cluster-${l.length + 1}`,
         nodeIds: p,
         labels: f.map((w) => w.label),
-        centerX: va(b / Math.max(1, n)),
-        centerY: va(g / Math.max(1, r)),
+        centerX: clampUnit(b / Math.max(1, n)),
+        centerY: clampUnit(g / Math.max(1, r)),
         density: M,
         cohesion: x,
         tension: A,
@@ -1393,13 +1376,13 @@ function ARe(e) {
     a = Math.max(1, n),
     o = Math.max(1, r),
     i = Math.max(1, Math.hypot(a, o)),
-    s = nE(e.influenceRadiusPx ?? Math.min(260, Math.max(120, Math.min(a, o) * 0.36)), 80, 360),
+    s = clampFiniteHi(e.influenceRadiusPx ?? Math.min(260, Math.max(120, Math.min(a, o) * 0.36)), 80, 360),
     l = e.rootPoint ?? { x: a * 0.5, y: o * 0.82 },
     c = {};
   t.forEach((k, I) => {
     const E = h0(k, I),
-      F = va(Math.hypot(k.x - l.x, k.y - l.y) / i);
-    c[E] = { nodeId: E, label: k.label, distanceNorm: F, influence: va(1 - F * 1.45) };
+      F = clampUnit(Math.hypot(k.x - l.x, k.y - l.y) / i);
+    c[E] = { nodeId: E, label: k.label, distanceNorm: F, influence: clampUnit(1 - F * 1.45) };
   });
   const d = [];
   for (let k = 0; k < t.length; k += 1)
@@ -1411,14 +1394,14 @@ function ARe(e) {
         O = F.x - E.x,
         T = F.y - E.y,
         _ = Math.hypot(O, T),
-        G = va(_ / i),
+        G = clampUnit(_ / i),
         j = j8(E) * (0.78 + f0(E) * 0.32),
         N = j8(F) * (0.78 + f0(F) * 0.32),
-        W = va(1 - _ / s),
-        V = va((j + N - _) / Math.max(1, Math.min(j, N))),
-        U = nE((c[B]?.influence ?? 0) - (c[L]?.influence ?? 0), -1, 1),
+        W = clampUnit(1 - _ / s),
+        V = clampUnit((j + N - _) / Math.max(1, Math.min(j, N))),
+        U = clampFiniteHi((c[B]?.influence ?? 0) - (c[L]?.influence ?? 0), -1, 1),
         H = (f0(E) + f0(F)) * 0.5,
-        q = va(W * 0.42 + V * 0.34 + Math.abs(U) * 0.12 + H * 0.12);
+        q = clampUnit(W * 0.42 + V * 0.34 + Math.abs(U) * 0.12 + H * 0.12);
       d.push({
         sourceId: L,
         targetId: B,
@@ -1443,20 +1426,20 @@ function ARe(e) {
     ),
     f = vRe(p, t, a, o),
     b = Object.values(c).map((k) => k.influence),
-    g = t.length ? iu(t.map((k) => k.x / a)) : 0.5,
-    y = va(1 - Math.abs(g - 0.5) * 1.8),
+    g = t.length ? meanOf(t.map((k) => k.x / a)) : 0.5,
+    y = clampUnit(1 - Math.abs(g - 0.5) * 1.8),
     x = t.map((k, I) => {
       const E = h0(k, I),
         F = p
           .filter((L) => L.sourceId === E || L.targetId === E)
           .reduce((L, B) => Math.max(L, B.proximity), 0);
-      return va(1 - F);
+      return clampUnit(1 - F);
     }),
-    A = va(iu(x)),
-    M = va(iu(f.map((k) => k.density)) || 0),
-    v = va(iu(p.slice(0, 8).map((k) => k.tension)) * 0.72 + A * 0.18 + M * 0.1),
-    w = va(iu(b)),
-    R = va(v * 0.54 + M * 0.28 + A * 0.18);
+    A = clampUnit(meanOf(x)),
+    M = clampUnit(meanOf(f.map((k) => k.density)) || 0),
+    v = clampUnit(meanOf(p.slice(0, 8).map((k) => k.tension)) * 0.72 + A * 0.18 + M * 0.1),
+    w = clampUnit(meanOf(b)),
+    R = clampUnit(v * 0.54 + M * 0.28 + A * 0.18);
   return {
     status: "computed",
     referenceFrame: "constellation",
@@ -1492,12 +1475,12 @@ function xRe(e) {
     const x = Math.hypot(y.x - n.x, y.y - n.y);
     x < f && ((f = x), (p = y));
   }
-  const b = xa(
-      (1 - xa(d, 0, 1)) * 0.45 + xa(p?.energy ?? 0, 0, 1) * 0.35 + (1 - xa(f / 220, 0, 1)) * 0.2,
+  const b = clampNum(
+      (1 - clampNum(d, 0, 1)) * 0.45 + clampNum(p?.energy ?? 0, 0, 1) * 0.35 + (1 - clampNum(f / 220, 0, 1)) * 0.2,
       0,
       1
     ),
-    g = xa(r * 0.45 + xa(Math.hypot(n.vx, n.vy) / 12, 0, 1) * 0.3 + a * 0.25, 0, 1);
+    g = clampNum(r * 0.45 + clampNum(Math.hypot(n.vx, n.vy) / 12, 0, 1) * 0.3 + a * 0.25, 0, 1);
   return {
     statusLine: i,
     nodeEnergyByLabel: s,
@@ -1508,15 +1491,14 @@ function xRe(e) {
     tensionField: g
   };
 }
-const up = (e, t, n) => Math.min(n, Math.max(t, Number.isFinite(e) ? e : t)),
-  G8 = (e, t) => [e, t].sort().join("::");
+const G8 = (e, t) => [e, t].sort().join("::");
 function MRe(e, t = 6) {
   const n = new Map(e.ball.activeRelations.map((r) => [G8(r.nodeAId, r.nodeBId), r]));
   return e.auraOverlaps
     .map((r) => {
       const a = n.get(G8(r.nodeAId, r.nodeBId)),
-        o = up(a?.tension ?? r.interference * 0.68 + r.overlap * 0.22, 0, 1),
-        i = up(a?.crossModAmount ?? r.interference * 0.72 + r.sparkle * 0.16, 0, 1);
+        o = clampFiniteHi(a?.tension ?? r.interference * 0.68 + r.overlap * 0.22, 0, 1),
+        i = clampFiniteHi(a?.crossModAmount ?? r.interference * 0.72 + r.sparkle * 0.16, 0, 1);
       return {
         nodeAId: r.nodeAId,
         nodeBId: r.nodeBId,
@@ -1526,11 +1508,11 @@ function MRe(e, t = 6) {
         presetB: r.presetB,
         familyA: r.familyA,
         familyB: r.familyB,
-        ratioA: up(eS(r.nodeALabel) ?? 1, 0.25, 6),
-        ratioB: up(eS(r.nodeBLabel) ?? 1, 0.25, 6),
-        overlap: up(r.overlap, 0, 1),
-        interference: up(r.interference, 0, 1),
-        sparkle: up(r.sparkle, 0, 1),
+        ratioA: clampFiniteHi(eS(r.nodeALabel) ?? 1, 0.25, 6),
+        ratioB: clampFiniteHi(eS(r.nodeBLabel) ?? 1, 0.25, 6),
+        overlap: clampFiniteHi(r.overlap, 0, 1),
+        interference: clampFiniteHi(r.interference, 0, 1),
+        sparkle: clampFiniteHi(r.sparkle, 0, 1),
         relationTension: o,
         crossModAmount: i,
         distance: Math.max(0, r.distance)
@@ -1576,7 +1558,7 @@ function wRe(e) {
         return q + Math.abs(K - J) / Math.max(0.001, J);
       }, 0) / Math.max(1, d.ratios.length),
     I = Math.hypot(d.centroidX - c.centroidX, d.centroidY - c.centroidY),
-    E = xa(
+    E = clampNum(
       k * 0.65 +
         Math.abs(d.tension - c.tension) * 0.55 +
         Math.abs(d.brightness - c.brightness) * 0.45 +
@@ -1584,16 +1566,16 @@ function wRe(e) {
       0,
       1.25
     ),
-    F = xa(c.flux * 0.82 + E * 0.52, 0, 1),
-    L = xa(d.tension * 0.68 + R * 0.32, 0, 1),
-    B = xa(d.brightness * 0.72 + o * 0.14 + w * 0.14, 0, 1),
+    F = clampNum(c.flux * 0.82 + E * 0.52, 0, 1),
+    L = clampNum(d.tension * 0.68 + R * 0.32, 0, 1),
+    B = clampNum(d.brightness * 0.72 + o * 0.14 + w * 0.14, 0, 1),
     O = pRe({ legacyTension: L, legacyBrightness: B, legacyFlux: F, probe: p }),
     T = M?.residentId ?? M?.label ?? null,
     _ = T ? (p.nodeConfigs.find((q) => q.id === T) ?? null) : null,
     G = _
-      ? xa(
+      ? clampNum(
           p.ball.nearestNodeWeight * 0.62 +
-            (1 - xa(v / Math.max(48, _.config.modules[0]?.radius ?? 150), 0, 1)) * 0.28 +
+            (1 - clampNum(v / Math.max(48, _.config.modules[0]?.radius ?? 150), 0, 1)) * 0.28 +
             _.energy * 0.1,
           0,
           1
@@ -1615,16 +1597,16 @@ function wRe(e) {
       activeNodeLabel: s?.label ?? null,
       activeNodeId: s?.residentId ?? s?.label ?? null,
       activeNodeFreq: s?.freq ?? 0,
-      cursorNormalizedX: xa(t.x / r, 0, 1),
-      cursorNormalizedY: xa(t.y / a, 0, 1),
+      cursorNormalizedX: clampNum(t.x / r, 0, 1),
+      cursorNormalizedY: clampNum(t.y / a, 0, 1),
       myceliumBallSpeed: Math.hypot(t.vx, t.vy),
       nodeEnergyByLabel: x,
-      layoutSpread: xa(A, 0, 1),
+      layoutSpread: clampNum(A, 0, 1),
       nearestNodeLabel: M?.label ?? null,
       nearestNodeId: M?.residentId ?? M?.label ?? null,
       nearestNodeFreq: M?.freq ?? 0,
-      nearestNodeEnergy: xa(M?.energy ?? 0, 0, 1),
-      ballToNearestNodeNormDist: xa(v / 220, 0, 1),
+      nearestNodeEnergy: clampNum(M?.energy ?? 0, 0, 1),
+      ballToNearestNodeNormDist: clampNum(v / 220, 0, 1),
       coherence: w,
       tensionField: R,
       constellationRatios: d.ratios,
@@ -1978,13 +1960,11 @@ function CRe(e) {
     snapshot: A.snapshot
   };
 }
-const H8 = (e, t, n) => Math.min(n, Math.max(t, e));
 function kRe(e, t, n, r, a) {
   const o = r / Math.max(1, t),
     i = a / Math.max(1, n);
-  return { x: H8(e.x * o, 0, r), y: H8(e.y * i, 0, a) };
+  return { x: clampNum(e.x * o, 0, r), y: clampNum(e.y * i, 0, a) };
 }
-const PRe = (e, t, n) => Math.min(n, Math.max(t, e));
 function AM(e, t, n, r = 0) {
   const a = Math.min(t, n) - r,
     o = Math.max(t, n) + r;
@@ -1992,7 +1972,7 @@ function AM(e, t, n, r = 0) {
 }
 function xM(e, t, n) {
   const r = n - t;
-  return Math.abs(r) < 1e-4 ? 1 : PRe((e - t) / r, 0, 1);
+  return Math.abs(r) < 1e-4 ? 1 : clampNum((e - t) / r, 0, 1);
 }
 function C9(e, t) {
   let n = e - t;
@@ -2003,8 +1983,7 @@ function C9(e, t) {
 function k9(e) {
   return e === "right" ? 0 : e === "up" ? -Math.PI / 2 : e === "left" ? Math.PI : Math.PI / 2;
 }
-const uy = (e, t, n) => Math.min(n, Math.max(t, e)),
-  j1 = new WeakMap(),
+const j1 = new WeakMap(),
   V8 = 8;
 function IRe(e) {
   const {
@@ -2037,7 +2016,7 @@ function IRe(e) {
         const p = a.x - d.x,
           f = a.y - d.y,
           b = Math.hypot(p, f),
-          g = uy(1 - b / 92, 0, 1);
+          g = clampNum(1 - b / 92, 0, 1);
         g <= 0.04 || (d.node.energy = Math.max(d.node.energy, 0.12 + g * 0.8));
       }),
     { active: !0, residents: c, nodeCount: r.length, mappedCount: c.length }
@@ -2075,8 +2054,8 @@ function ERe(e) {
             targetKind: "resident",
             sourceKind: "ripple",
             targetId: c.id,
-            freq: uy(s * Math.max(0.125, d.freq / Math.max(1, s)), 80, 2400),
-            amp: uy(0.05 + v * 0.17, 0.04, 0.24),
+            freq: clampNum(s * Math.max(0.125, d.freq / Math.max(1, s)), 80, 2400),
+            amp: clampNum(0.05 + v * 0.17, 0.04, 0.24),
             x: c.x,
             y: c.y,
             waveGain: v,
@@ -2110,8 +2089,8 @@ function ERe(e) {
             targetKind: "resident",
             sourceKind: "sector",
             targetId: c.id,
-            freq: uy(s * Math.max(0.125, d.freq / Math.max(1, s)), 80, 2400),
-            amp: uy((0.06 + 0.15 * (1 - Math.abs(R) / v)) * Math.max(0.4, E), 0.04, 0.23),
+            freq: clampNum(s * Math.max(0.125, d.freq / Math.max(1, s)), 80, 2400),
+            amp: clampNum((0.06 + 0.15 * (1 - Math.abs(R) / v)) * Math.max(0.4, E), 0.04, 0.23),
             x: c.x,
             y: c.y,
             waveGain: E,

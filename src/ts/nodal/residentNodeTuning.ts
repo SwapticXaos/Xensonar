@@ -23,6 +23,8 @@ export interface ResidentScaleStep {
 }
 
 import { createPitchSpec, type PitchSpec } from '../runtime/coreContracts';
+import { clampNum as clampResident } from '../core/numeric';
+export { clampNum as clampResident } from '../core/numeric';
 
 export type ResidentPitchSpec = PitchSpec;
 
@@ -68,10 +70,6 @@ export interface CreateCustomResidentInput {
 
 export const RESIDENT_MIN_FREQ_HZ = 55;
 export const RESIDENT_MAX_FREQ_HZ = 1760;
-
-export function clampResident(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
 
 export function maskMutedStates(muted: boolean[], clearAll: boolean): boolean[] {
   return clearAll ? muted.map(() => false) : muted;

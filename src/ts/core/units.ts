@@ -16,6 +16,8 @@
    Built by tools/ts_module.cjs into __XenTs_units.
    Zone: COLD/WARM (zero audio-thread allocations, zero DOM reads/writes). */
 
+import { clockMs as shadowNowMs } from './numeric';
+
 declare const __xenUnitBrand: unique symbol;
 
 export type XenBranded<T, Tag extends string> = T & { readonly [__xenUnitBrand]: Tag };
@@ -228,12 +230,6 @@ const shadowStats = new Map<string, BoundaryShadowStats>();
 const shadowRecent: BoundaryShadowMismatch[] = [];
 let totalShadowChecked = 0;
 let totalShadowMismatches = 0;
-
-function shadowNowMs(): number {
-  return typeof performance !== 'undefined' && typeof performance.now === 'function'
-    ? performance.now()
-    : Date.now();
-}
 
 /**
  * Records a non-intrusive Shadow Validation outcome at a real room boundary.

@@ -27,7 +27,7 @@ function $ye(e, t) {
   if (!e) return { startOffsetSec: 0, peakScale: 1, minAttackSec: 0.003, minReleaseSec: 0.02 };
   const n = Math.max(1, e.onsetCount),
     r = Math.max(1, e.activeEventCount / 72),
-    a = Me(1 / Math.sqrt(n * 0.62) / Math.sqrt(r * 0.22), 0.42, 1),
+    a = clampNum(1 / Math.sqrt(n * 0.62) / Math.sqrt(r * 0.22), 0.42, 1),
     o = Math.min(0.012, e.onsetIndex * 0.0017),
     i = e.layerId,
     s = i === "transient" ? 0.011 : i === "residual" ? 0.018 : 0.024,
@@ -91,7 +91,7 @@ function Jye(e) {
       if (!w || w.enabled === !1 || !d.has(w.id) || v.velocity <= 0 || w.volume <= 0 || v.gate <= 0)
         continue;
       const R = M + Math.max(0, v.startBeat) * r,
-        k = Math.max(0.04, Math.max(0.0625, v.durationBeats) * r * Me(v.gate ?? 1, 0.05, 2)),
+        k = Math.max(0.04, Math.max(0.0625, v.durationBeats) * r * clampNum(v.gate ?? 1, 0.05, 2)),
         I = R + k,
         E = v.instrumentPresetOverride ?? w.instrumentPreset ?? null,
         F = XT({ renderSourceKind: v.renderSourceKind, noteClass: v.noteClass, presetId: E }),
@@ -138,22 +138,22 @@ function Jye(e) {
 }
 function Zye(e, t) {
   if (!t || !t.oscillators.length) return e;
-  const n = 1 + Me(t.drive, 0, 1) * 0.28;
+  const n = 1 + clampNum(t.drive, 0, 1) * 0.28;
   return {
     ...e,
     oscillators: t.oscillators.map((r) => ({
       type: r.type,
-      gain: Me(r.gain * n, 0.01, 0.48),
-      freqMul: Me(r.freqMul, 0.125, 8),
-      detune: Me(r.detune, -1200, 1200)
+      gain: clampNum(r.gain * n, 0.01, 0.48),
+      freqMul: clampNum(r.freqMul, 0.125, 8),
+      detune: clampNum(r.detune, -1200, 1200)
     })),
     filterType: t.filterType,
-    filterFrequency: Me(t.filterFrequency, 160, 7200),
-    filterQ: Me(t.filterQ, 0.1, 8),
-    attackScale: Me(t.attackScale, 0.005, 0.6),
-    releaseScale: Me(t.releaseScale, 0.04, 1.4),
-    transientGain: Me(t.transientGain, 0, 0.45),
-    panSpread: Me(t.panSpread, 0, 0.65)
+    filterFrequency: clampNum(t.filterFrequency, 160, 7200),
+    filterQ: clampNum(t.filterQ, 0.1, 8),
+    attackScale: clampNum(t.attackScale, 0.005, 0.6),
+    releaseScale: clampNum(t.releaseScale, 0.04, 1.4),
+    transientGain: clampNum(t.transientGain, 0, 0.45),
+    panSpread: clampNum(t.panSpread, 0, 0.65)
   };
 }
 function eSe(e, t) {
@@ -217,7 +217,6 @@ function nSe(e) {
     audioElasticEvent: x
   };
 }
-const gM = (e, t, n) => Math.max(t, Math.min(n, Number.isFinite(e) ? e : t));
 function rSe(e) {
   const { now: t, voice: n } = e,
     r = Number.isFinite(n.endTime) ? n.endTime : t;
@@ -258,7 +257,7 @@ function oSe(e) {
     wouldReuseVoiceCount: 0,
     wouldCreateVoiceCount: e.eventCount,
     wouldStealVoiceCount: 0,
-    maxPoolPressure: gM(e.eventCount / t, 0, 4),
+    maxPoolPressure: clampFinite(e.eventCount / t, 0, 4),
     densityScale: e.crisisEnvelope.densityScale,
     staleWindowMs: e.crisisEnvelope.staleWindowMs,
     sourcePresetId: e.crisisEnvelope.sourcePresetId,
@@ -320,7 +319,7 @@ function iSe(e) {
 }
 function X3(e) {
   const t = Number.isFinite(e.now) ? e.now : 0,
-    n = gM(e.crisisEnvelope.staleWindowMs, 8, 160) / 1e3,
+    n = clampFinite(e.crisisEnvelope.staleWindowMs, 8, 160) / 1e3,
     r = xW({ now: t, activeSynthVoices: e.activeSynthVoices });
   let a = 0,
     o = 0,
@@ -376,7 +375,7 @@ function X3(e) {
     wouldReuseVoiceCount: i,
     wouldCreateVoiceCount: s,
     wouldStealVoiceCount: p,
-    maxPoolPressure: gM(d, 0, 4),
+    maxPoolPressure: clampFinite(d, 0, 4),
     densityScale: e.crisisEnvelope.densityScale,
     staleWindowMs: e.crisisEnvelope.staleWindowMs,
     sourcePresetId: e.crisisEnvelope.sourcePresetId,
@@ -438,7 +437,7 @@ function sSe(e) {
         n.push(a);
         return;
       }
-      const s = gM(e.crisisEnvelope.staleWindowMs, 8, 160) / 1e3;
+      const s = clampFinite(e.crisisEnvelope.staleWindowMs, 8, 160) / 1e3;
       if (i.noteEnd < e.now - s) return;
       const c = P0(i.id);
       if (AW(i) && t.reusableFamilies.has(c) && i.noteEnd > e.now + 0.018) {
@@ -497,13 +496,13 @@ async function lSe(e) {
     y = Math.max(r.currentTime + g, c);
   let x = Math.max(t.nextSliceStart, y);
   x < r.currentTime - 0.05 && (x = r.currentTime + g);
-  const A = Me(__XenBassGrid.quantizeRFL(l.getCurrentRootHzRef.current()), 27.5, 3520);
+  const A = clampNum(__XenBassGrid.quantizeRFL(l.getCurrentRootHzRef.current()), 27.5, 3520);
   let M = t.sessionAnchorHz;
   (!Number.isFinite(M ?? NaN) || M === null) &&
     (M = Number.isFinite(a.rootHz ?? NaN)
       ? Math.max(1, Number(a.rootHz))
       : Math.max(1, d.baseHz || A));
-  const v = Me(A / Math.max(1, M), 0.125, 8);
+  const v = clampNum(A / Math.max(1, M), 0.125, 8);
   (Bye({ now: r.currentTime, activeSynthVoices: s.activeSynthVoicesRef.current }),
     Dye({ now: r.currentTime, ratio: v, activeSynthVoices: s.activeSynthVoicesRef.current }),
     __xenRflNodalRetune(s, r.currentTime, v),
@@ -600,7 +599,7 @@ async function lSe(e) {
         startSec: Math.max(r.currentTime + 0.002, H.noteStart),
         endSec: Math.max(H.noteStart + 0.024, H.noteStart + H.noteDuration),
         frequencyHz: H.targetFrequency,
-        gain: Me(
+        gain: clampNum(
           (H.note.velocity ?? 0.8) * (H.track.volume ?? 0.8) * 0.045 * w.densityScale,
           0.006,
           0.16
@@ -678,9 +677,9 @@ async function lSe(e) {
       noteDuration: V.noteDuration,
       baseFrequency: V.noteBaseHz,
       targetFrequency: V.targetFrequency,
-      velocity: Me(V.note.velocity ?? 0.8, 0, 1),
-      trackVolume: Me(V.track.volume ?? 0.8, 0, 1),
-      trackPan: Me(V.note.panOverride ?? V.track.pan ?? 0, -1, 1),
+      velocity: clampNum(V.note.velocity ?? 0.8, 0, 1),
+      trackVolume: clampNum(V.track.volume ?? 0.8, 0, 1),
+      trackPan: clampNum(V.note.panOverride ?? V.track.pan ?? 0, -1, 1),
       presetId: V.presetId,
       noteClass: V.note.noteClass,
       renderSourceKind: V.renderSourceKind,
@@ -1529,7 +1528,7 @@ function dSe({
 function mSe(e) {
   const t = Number.isFinite(e.minHz ?? NaN) ? Number(e.minHz) : 27.5,
     n = Number.isFinite(e.maxHz ?? NaN) ? Number(e.maxHz) : 3520;
-  return Me(e.freqFromY(e.cursorY), t, n);
+  return clampNum(e.freqFromY(e.cursorY), t, n);
 }
 function pSe({ getCursorY: e, freqFromY: t, minHz: n = 27.5, maxHz: r = 3520 }) {
   return () => mSe({ cursorY: e(), freqFromY: t, minHz: n, maxHz: r });
@@ -2002,15 +2001,14 @@ function $Se(e) {
   }
   return Q2(t, b);
 }
-const xa = (e, t, n) => Math.min(n, Math.max(t, e)),
-  My = (e) => {
+const My = (e) => {
     const t = Math.max(0, Math.floor(e / 1e3)),
       n = Math.floor(t / 60),
       r = t % 60;
     return `${n}:${r.toString().padStart(2, "0")}`;
   },
   J3 = (e, t) => {
-    const n = xa(e, 0, 1);
+    const n = clampNum(e, 0, 1);
     return t === "abrupt"
       ? 1
       : t === "linear"
@@ -2046,7 +2044,7 @@ function ZSe(e, t = Date.now(), n = Math.random().toString(36).slice(2, 7)) {
   return `side-pulse-${e}-${t}-${n}`;
 }
 function eve(e, t, n = performance.now()) {
-  const r = Me(Math.round(n - e), 0, Oy);
+  const r = clampNum(Math.round(n - e), 0, Oy);
   return { id: `marker-${r}-${t + 1}`, timeMs: r, perfMs: n, epochMs: Date.now(), usedInCrop: !1 };
 }
 function tve(e, t, n) {
@@ -2096,8 +2094,7 @@ function rve(e) {
   m?.({ marker: p.nextMarker, source: t, side: h, recordingActive: !0 });
   return !0;
 }
-const $A = (e, t, n) => Math.min(n, Math.max(t, e)),
-  ave = (e, t = 1400) => {
+const ave = (e, t = 1400) => {
     const n = Math.max(1, e.numberOfChannels),
       r = e.length;
     if (!r) return [];
@@ -2115,14 +2112,14 @@ const $A = (e, t, n) => Math.min(n, Math.max(t, e)),
           g > d && (d = g);
         }
       }
-      i.push($A(d, 0, 1));
+      i.push(clampNum(d, 0, 1));
     }
     return i;
   },
   ove = (e, t, n) => {
     const r = Math.round(e.duration * 1e3),
-      a = $A(Math.floor((t / 1e3) * e.sampleRate), 0, e.length),
-      o = $A(Math.ceil((n / 1e3) * e.sampleRate), 0, e.length),
+      a = clampNum(Math.floor((t / 1e3) * e.sampleRate), 0, e.length),
+      o = clampNum(Math.ceil((n / 1e3) * e.sampleRate), 0, e.length),
       i = Math.min(a, o),
       s = Math.max(a, o),
       l = Math.max(i + 1, s),
@@ -2131,7 +2128,7 @@ const $A = (e, t, n) => Math.min(n, Math.max(t, e)),
     return {
       left: c.slice(i, l),
       right: d.slice(i, l),
-      durationMs: $A(Math.round(((l - i) / e.sampleRate) * 1e3), 0, r)
+      durationMs: clampNum(Math.round(((l - i) / e.sampleRate) * 1e3), 0, r)
     };
   };
 function ive(e) {
@@ -2205,7 +2202,7 @@ function dve(e) {
   };
 }
 function mve(e, t = performance.now()) {
-  return Me(Math.round(t - e), 0, Oy);
+  return clampNum(Math.round(t - e), 0, Oy);
 }
 function pve(e) {
   const {
@@ -2526,14 +2523,13 @@ function gve(e) {
 function bve(e, t, n) {
   return n(Math.round(e * t), 0, t);
 }
-const yve = (e, t, n) => Math.min(n, Math.max(t, e));
 function IW(e, t) {
   return e ? Math.round(e.duration * 1e3) : t;
 }
 function K2(e, t) {
   if (!e) return 0;
   const n = e.getBoundingClientRect();
-  return n.width ? yve((t - n.left) / n.width, 0, 1) : 0;
+  return n.width ? clampNum((t - n.left) / n.width, 0, 1) : 0;
 }
 function EW(e, t) {
   return e.map((n) =>

@@ -727,7 +727,6 @@ const Y6 = () => {
       getActiveOptions: d
     };
   },
-  Aie = (e, t, n) => Math.min(n, Math.max(t, e)),
   xie = 400,
   Mie = 1760;
 function wie(e) {
@@ -746,7 +745,7 @@ function wie(e) {
   }, [t]);
   const y = (x) => {
     const A = Number(x.replace(",", ".")),
-      M = Number.isFinite(A) ? Aie(A, xie, Mie) : t,
+      M = Number.isFinite(A) ? clampNum(A, xie, Mie) : t,
       v = Math.round(M * 10) / 10;
     (r({ gridBase: v }), o(v.toFixed(1)));
   };

@@ -1307,11 +1307,6 @@ registerProcessor('${mL}', XensonarWaveStarterShadowPilot);
 `,
   L1e = mL,
   Nb = 450;
-function Ob() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
 const zW = "__XENSONAR_WAVE_STARTER_WORKLET_PILOT_REPORT__";
 function B1e() {
   return typeof window < "u" && window.location?.protocol === "file:";
@@ -1321,7 +1316,7 @@ function Nn(e = {}) {
     n = e.processorErrorCount ?? 0,
     r = e.renderedFrameCount ?? 0,
     a = e.lastFrameAdvanceAtMs ?? null,
-    o = a !== null && Ob() - a <= Nb;
+    o = a !== null && clockMs() - a <= Nb;
   let i = e.decision ?? "not-requested";
   return (
     t === "unsupported"
@@ -1334,7 +1329,7 @@ function Nn(e = {}) {
             ? (i = "sample-failover-candidate-rejected")
             : (e.sampleFailoverRenderFrameCount ?? 0) > 0 &&
                 (e.sampleFailoverLastRenderAtMs ?? null) !== null &&
-                Ob() - (e.sampleFailoverLastRenderAtMs ?? 0) <= Nb
+                clockMs() - (e.sampleFailoverLastRenderAtMs ?? 0) <= Nb
               ? (i = "sample-failover-candidate-rendered")
               : (e.sampleFailoverCandidateAcceptedCount ?? 0) > 0
                 ? (i = "sample-failover-candidate-accepted")
@@ -1348,7 +1343,7 @@ function Nn(e = {}) {
                         ? (i = "sample-buffer-token-shadow-posted")
                         : (e.synthFailoverRenderFrameCount ?? 0) > 0 &&
                             (e.synthFailoverLastRenderAtMs ?? null) !== null &&
-                            Ob() - (e.synthFailoverLastRenderAtMs ?? 0) <= Nb
+                            clockMs() - (e.synthFailoverLastRenderAtMs ?? 0) <= Nb
                           ? (i = "synth-failover-candidate-rendered")
                           : (e.synthFailoverCandidateAcceptedCount ?? 0) > 0
                             ? (i = "synth-failover-candidate-accepted")
@@ -1356,13 +1351,13 @@ function Nn(e = {}) {
                               ? (i = "synth-failover-candidate-posted")
                               : (e.parallelPilotRenderFrameCount ?? 0) > 0 &&
                                   (e.parallelPilotLastRenderAtMs ?? null) !== null &&
-                                  Ob() - (e.parallelPilotLastRenderAtMs ?? 0) <= Nb
+                                  clockMs() - (e.parallelPilotLastRenderAtMs ?? 0) <= Nb
                                 ? (i = "parallel-pilot-mix-rendered")
                                 : (e.audioShapeProbeCompletedCount ?? 0) >= zI && t === "loaded"
                                   ? (i = "parallel-pilot-armed")
                                   : (e.audioShapeProbeFrameCount ?? 0) > 0 &&
                                       (e.audioShapeProbeLastRenderAtMs ?? null) !== null &&
-                                      Ob() - (e.audioShapeProbeLastRenderAtMs ?? 0) <= Nb
+                                      clockMs() - (e.audioShapeProbeLastRenderAtMs ?? 0) <= Nb
                                     ? (i = "shadow-audio-shape-rendered")
                                     : r > 0 && o
                                       ? (i = "frame-advance-observed")
@@ -1587,8 +1582,3 @@ let i8 = 0,
   g8 = 0,
   b8 = 0,
   y8 = 0;
-function N1e() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}

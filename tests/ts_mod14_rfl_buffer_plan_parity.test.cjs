@@ -314,5 +314,5 @@ test('TS-MOD-14 is wired into source-manifest.json and 02_rfl_worklet.js delegat
   const rflSrc = fs.readFileSync(path.join(ROOT, 'src/audio/02_rfl_worklet.js'), 'utf8');
   assert.match(rflSrc, /__XenTs_rootFollowBufferPlan\.createRootFollowGranularWorkletRenderPlan/);
   assert.match(rflSrc, /__XenTs_rootFollowBufferPlan\.buildRootFollowBufferShadowTransfer/);
-  assert.match(rflSrc, /__XenTs_rootFollowBufferPlan\.summarizeRootFollowBufferShadowTransfer/);
+  assert.match(rflSrc, /__XenTs_rootFollowBufferPlan\.buildRootFollowBufferCacheKey/);
 });

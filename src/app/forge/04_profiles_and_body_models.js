@@ -6,26 +6,7 @@
  * Holgriot, Ingor, Passage Implant) and carrier body model contracts.
  */
 
-const VLe = Object.freeze(
-  Object.defineProperty(
-    {
-      __proto__: null,
-      buildMelodicWorkspaceArchiveExport: pB,
-      createImportedProjectId: FQ,
-      ensureUniqueImportedProjectName: TQ,
-      exportMelodicWorkspaceArchiveAction: OQ,
-      hashProjectPayload: YS,
-      importMelodicWorkspaceArchiveAction: _Q,
-      prepareMelodicWorkspaceArchiveDownloadAction: NQ,
-      readMelodicWorkspaceExternalPackageContentSummary: DQ,
-      toArchiveProject: BQ
-    },
-    Symbol.toStringTag,
-    { value: "Module" }
-  )
-);
 /* xen-lazy:canonical */
-let kO = null;
 /* xen-lazy:canonical */
 const DM = new Map();
 /* xen-lazy:canonical */
@@ -65,8 +46,6 @@ const {
   lerp: ZLe,
   sampleCurveLinear: jQ,
   resampleUnitCurve: eBe,
-  getTransferMacroPreset: HQ,
-  createMissingFreshnessMeta: vd,
   createInitialFreshnessState: nBe
 } = __XenTs_carrierBodyProfiles;
 function U1(e) {
@@ -107,8 +86,6 @@ const JS = (e) => __XenTs_carrierBodyProfiles.resolveTransferProfile(e, K1, tBe)
 
 /* xen-lazy:lab */
 const {
-  invalidateV2Stages: vR,
-  refreshV2Eligibility: gr,
   markCarrierV2Dirty: uBe,
   markDonorV2Dirty: dBe,
   beginCarrierSkeletonBuild: mBe,
@@ -280,7 +257,6 @@ const {
   djb31Hash36: da,
   round3: _n,
   formatFixed4: IO,
-  DEFAULT_MACHINE_PARAMS: GBe,
   withDefaultMachineParams: pp
 } = __XenTs_carrierBodyProfiles;
 const WQ = [
@@ -704,8 +680,6 @@ function QQ(e) {
 }
 const {
     hashMachineParams: WBe,
-    clampRange: y0,
-    BODY_SOURCE_MODELS: FO,
     resolveBodySourceModel: QBe
   } = __XenTs_carrierBodyProfiles,
   qBe = __XenTs_carrierBodyProfiles.buildNeutralPigmentDonorStub;
@@ -786,11 +760,9 @@ function ZS(e) {
 }
 // TS-MOD-21: Reader settings & Synth-Lab timbre body profiles live in carrierBodyProfiles.ts.
 const {
-    READER_PARAM_RANGES: ix,
     resolveReaderBranchKind: gB,
     resolveReaderSettings: xR,
     SYNTH_LAB_PRESETS: bB,
-    clampRange: so,
     createDefaultSynthLabState: JQ,
     sanitizeSynthLabState: Rg,
     resolveSynthLabParams: MR,
@@ -811,13 +783,11 @@ const {
       label: "Breathy Voice",
       params: { vowel: 0.3, breath: 0.18, vibratoCents: 20, humanize: 0.5, presence: 0.35 }
     }
-  ],
-  YQ = new Map(bB.map((e) => [e.id, e]));
+  ];
 // TS-MOD-17: HarmonicXplorE series math, profile catalog, register folding &
 // oscillator bank live in src/ts/runtime/harmonicXploreLens.ts (__XenTs_harmonicXploreLens).
 const SB = __XenTs_harmonicXploreLens.HARMONIC_XPLORE_PROFILES,
   {
-    buildHarmonicXploreSeries: ZQ,
     resolveHarmonicXploreProfile: mc,
     buildHarmonicXploreDescriptor: eU,
     createDefaultHarmonicXploreSelection: wR,
@@ -875,7 +845,6 @@ function hDe(e) {
 }
 // TS-MOD-21: Forge brush tool defaults & normalization live in carrierBodyProfiles.ts.
 const {
-    createBaseBrushProfile: fDe,
     createDefaultBrushProfile: qa,
     createDefaultBrushProfiles: AB,
     mergeBrushProfile: qr

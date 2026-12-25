@@ -9,6 +9,10 @@
  */
 
 import type { Cents, Decibels, FrequencyHz, Milliseconds, NormalizedUnit } from '../core/units';
+import { clampFinite as clampRange, clampUnit } from '../core/numeric';
+import { djb31Hash36, roundIdentity3 as round3 } from '../core/stableIdentity';
+export { clampFinite as clampRange, lerpNum as lerp, clampUnit } from '../core/numeric';
+export { stableStringify, fnv1aHash36, djb31Hash36, roundIdentity3 as round3, formatFixed4 } from '../core/stableIdentity';
 
 export type DonorUseMode = 'timbre_projection' | 'synthetic_pigment' | 'raw_texture_overlay';
 
@@ -227,14 +231,6 @@ export const TRANSFER_MACRO_PRESETS: Record<TransferMacroPresetId, TransferMacro
   },
 };
 
-export function clampUnit(value: number): number {
-  return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
-}
-
-export function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
 export function sampleCurveLinear(samples: ArrayLike<number>, index: number): number {
   if (!samples.length) return 0;
   const clamped = Math.max(0, Math.min(samples.length - 1, index));
@@ -335,41 +331,6 @@ export function resolveTransferProfile<TCurve>(
   };
 }
 
-export function stableStringify(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
-  const record = value as Record<string, unknown>;
-  return `{${Object.keys(record)
-    .sort()
-    .map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`)
-    .join(',')}}`;
-}
-
-export function fnv1aHash36(text: string): string {
-  let hash = 2166136261;
-  for (let i = 0; i < text.length; i += 1) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0).toString(36);
-}
-
-export function djb31Hash36(text: string): string {
-  let hash = 0;
-  for (let i = 0; i < text.length; i += 1) {
-    hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
-  }
-  return hash.toString(36);
-}
-
-export function round3(value: number): number {
-  return Math.round(value * 1e3) / 1e3;
-}
-
-export function formatFixed4(value: number | null | undefined): string {
-  return Number(value || 0).toFixed(4);
-}
-
 export const DEFAULT_MACHINE_PARAMS: CarrierMachineParams = {
   maxVoices: 96,
   maxLines: 96,
@@ -391,10 +352,6 @@ export function withDefaultMachineParams(
   patch?: Partial<CarrierMachineParams>
 ): CarrierMachineParams {
   return { ...DEFAULT_MACHINE_PARAMS, ...patch };
-}
-
-export function clampRange(value: number, min: number, max: number): number {
-  return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : min;
 }
 
 export function clampRoundedInt(value: number, min: number, max: number): number {

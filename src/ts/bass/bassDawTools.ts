@@ -4,6 +4,8 @@
    Built by tools/ts_module.cjs into __XenTs_bassDawTools.
    Zone: KALT/WARM (editor transforms & clip-step expansion; zero audio-thread allocation). */
 
+import { clampFiniteHi as clamp } from '../core/numeric';
+
 export type BassGlideMode = 'none' | 'bend-up' | 'to-next';
 
 export interface BassEventGlide {
@@ -63,10 +65,6 @@ const MIN_DURATION = 0.1;
 const MIN_RATIO = 0.03125;
 const MAX_RATIO = 32;
 const MAX_BARS = 16;
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
-}
 
 function effectiveRatio(ev: Pick<BassEventLike, 'ratioFromRoot' | 'octave'>): number {
   return clamp(ev.ratioFromRoot, MIN_RATIO, MAX_RATIO) * Math.pow(2, clamp(Math.round(ev.octave || 0), -5, 5));

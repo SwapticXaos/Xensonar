@@ -18,7 +18,7 @@ function k2e(e) {
       droneVolume: g
     } = e,
     y = Ix[r.dronePreset] ?? Ix.warm_pad,
-    x = Me(r.droneTimbre, 0, 1),
+    x = clampNum(r.droneTimbre, 0, 1),
     A = Math.pow(x, 1.15),
     M = Math.log2(y.overtoneRatio) * 1200,
     v = l.current,
@@ -26,10 +26,10 @@ function k2e(e) {
     R = c ? p.current : 0,
     k = f && c ? b.current : null,
     I = 55 + (1 - n.cursorY / ir) * 385,
-    E = w ? Me(0.88 + (w.lowpassHz / 3200) * 0.28 + R * 0.12 + w.shimmer * 1.5, 0.78, 1.45) : 1,
+    E = w ? clampNum(0.88 + (w.lowpassHz / 3200) * 0.28 + R * 0.12 + w.shimmer * 1.5, 0.78, 1.45) : 1,
     F = w ? 1 + R * 0.06 + w.shimmer * 0.55 : 1,
-    L = w ? DF(I, w.baseHz, Me(0.08 + R * 0.12 + w.shimmer * 0.22, 0, 0.32), kx, Up) : I,
-    B = k ? Me(0.92 + k.air * 0.16 + k.resonanceFocus * 0.14 - k.damping * 0.08, 0.82, 1.34) : 1,
+    L = w ? DF(I, w.baseHz, clampNum(0.08 + R * 0.12 + w.shimmer * 0.22, 0, 0.32), kx, Up) : I,
+    B = k ? clampNum(0.92 + k.air * 0.16 + k.resonanceFocus * 0.14 - k.damping * 0.08, 0.82, 1.34) : 1,
     O =
       (y.cutoffBase + (n.cursorX / vr) * y.cutoffSpan) *
       (1 + v.filterBias) *
@@ -38,7 +38,7 @@ function k2e(e) {
       Math.pow(2, (x - 0.5) * (y.timbreCutoffOctaves ?? 0));
   ((n.wobble *= 0.975), (n.wobblePhase += 0.15 + n.wobble * 0.25));
   const T = Math.sin(n.wobblePhase) * n.wobble,
-    _ = Me((r.droneVibrato || 0) + v.vibratoBias, 0, 1),
+    _ = clampNum((r.droneVibrato || 0) + v.vibratoBias, 0, 1),
     G = Math.pow(
       2,
       (Math.sin(a * (y.vibratoRateHz ?? 5) * Math.PI * 2) * (y.vibratoCents ?? 50) * _) / 1200
@@ -662,21 +662,19 @@ const j2e = {
     maxCatchupFramesPerFrame: 3.4,
     softLagPx: 18,
     hardLagPx: 54
-  },
-  aO = (e, t) => (Number.isFinite(e) ? e : t),
-  Of = (e, t, n) => Math.min(n, Math.max(t, e));
+  };
 function oO(e) {
   const t = j2e,
-    n = Of(aO(e.rawFrameMs, t.nominalFrameMs), 0, 96),
-    r = Of(aO(e.displayRadius, e.previousTruthRadius), 0, e.maxRadius + 16),
-    a = Of(e.truthRadius, 0, e.maxRadius + 16);
+    n = clampNum(finiteOr(e.rawFrameMs, t.nominalFrameMs), 0, 96),
+    r = clampNum(finiteOr(e.displayRadius, e.previousTruthRadius), 0, e.maxRadius + 16),
+    a = clampNum(e.truthRadius, 0, e.maxRadius + 16);
   if (a <= r) return a;
   const o = 1 - Math.pow(0.5, n / t.presentationHalfLifeMs),
-    i = r + (a - r) * Of(o, 0, 1),
-    s = Of(n / t.nominalFrameMs, 1, t.maxCatchupFramesPerFrame),
+    i = r + (a - r) * clampNum(o, 0, 1),
+    s = clampNum(n / t.nominalFrameMs, 1, t.maxCatchupFramesPerFrame),
     l = Math.max(e.baseWaveSpeed, e.baseWaveSpeed * s + t.softLagPx * 0.06);
   let c = Math.min(a, Math.min(i, r + l));
-  return (a - c > t.hardLagPx && (c = a - t.hardLagPx), Of(c, 0, e.maxRadius + 16));
+  return (a - c > t.hardLagPx && (c = a - t.hardLagPx), clampNum(c, 0, e.maxRadius + 16));
 }
 function iO(e, t) {
   if (!Number.isFinite(e ?? NaN)) return null;
@@ -1011,8 +1009,8 @@ function __xenSnapLineGrad(ctx, vr, B, Y) {
     J = `rgba(165, 255, 190, ${(0.3 + 0.44 * yV).toFixed(3)})`,
     Z = `rgba(145, 235, 165, ${(0.22 + 0.2 * yV).toFixed(3)})`,
     te = ctx.createLinearGradient(0, 0, vr, 0),
-    X = Me(bV - 0.16, 0, 1),
-    Q = Me(bV + 0.16, 0, 1);
+    X = clampNum(bV - 0.16, 0, 1),
+    Q = clampNum(bV + 0.16, 0, 1);
   te.addColorStop(0, Z);
   te.addColorStop(X, Z);
   te.addColorStop(bV, J);
@@ -1099,7 +1097,7 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
   if (
     (y > 2.5 &&
       (t.save(),
-      (t.strokeStyle = `rgba(150, 210, 255, ${Me(0.14 + y / 180, 0.16, 0.34)})`),
+      (t.strokeStyle = `rgba(150, 210, 255, ${clampNum(0.14 + y / 180, 0.16, 0.34)})`),
       (t.lineWidth = 1),
       t.setLineDash([4, 4]),
       t.beginPath(),
@@ -1155,10 +1153,10 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
     R = c.current,
     k = d.current,
     I = v !== null ? Zs(v) : null,
-    E = w > 0 ? Me((M - w) / 1e3, 0, 1) : 0,
+    E = w > 0 ? clampNum((M - w) / 1e3, 0, 1) : 0,
     F = R !== null ? Zs(R) : null,
-    L = k > 0 ? Me(1 - (M - k) / 135, 0, 1) : 0,
-    B = Me(n.cursorX / vr, 0, 1),
+    L = k > 0 ? clampNum(1 - (M - k) / 135, 0, 1) : 0,
+    B = clampNum(n.cursorX / vr, 0, 1),
     O = 0.92 + 0.08 * (0.5 + 0.5 * Math.sin(M * 0.007)),
     wOff = Math.round(p.current),
     winSig =

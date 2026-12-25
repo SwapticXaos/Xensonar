@@ -18,6 +18,8 @@
  */
 
 import type { FrequencyHz, NormalizedUnit } from '../core/units';
+import { clampNumLo as clampSpectralRange } from '../core/numeric';
+export { clampNumLo as clampSpectralRange } from '../core/numeric';
 
 export const SPECTRAL_GRID_RASTER_VERSION = 'spectral-grid-raster-ts-mod-20' as const;
 export const SPECTRAL_MIN_HZ = 20 as FrequencyHz;
@@ -124,11 +126,6 @@ export function hzToSpectralRow(hz: FrequencyHz | number, height: number): numbe
 
 /** Legacy `Aa`: clamps a numeric value into `[lo, hi]` (defaults `[0, 1]`). */
 export function clampSpectralUnit(value: number, lo = 0, hi = 1): number {
-  return Math.max(lo, Math.min(hi, value));
-}
-
-/** Legacy `dc`: clamps a numeric value into `[lo, hi]`. */
-export function clampSpectralRange(value: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, value));
 }
 

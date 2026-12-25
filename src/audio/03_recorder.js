@@ -475,7 +475,7 @@ function Bve(e) {
           recordedBufferRef: f,
           fallbackDurationMs: a.durationMs,
           setRecordingPlayheadMs: b,
-          clampValue: Me,
+          clampValue: clampNum,
           previewOffsetRef
         }),
       [d, a.durationMs]
@@ -1273,7 +1273,7 @@ function Dve(e) {
   const clearSavedCrops = () => setSavedCrops([]);
   const seekTake = (ms) => {
     const dur = IW(c.current, y.durationMs);
-    const clamped = Me(Math.round(ms), 0, dur);
+    const clamped = clampNum(Math.round(ms), 0, dur);
     if (y.longSessionTake) {
       getLongStreamPlayer().seek(clamped);
     } else if (d.current) {
@@ -1606,12 +1606,12 @@ function Dve(e) {
         return;
       }
       const totalMs = IW(c.current, y.durationMs);
-      const nextStartMs = Me(
+      const nextStartMs = clampNum(
         Math.round((originOffsetSec + res.corrected.startSec) * 1000),
         0,
         totalMs - 50
       );
-      const nextEndMs = Me(
+      const nextEndMs = clampNum(
         Math.round((originOffsetSec + res.corrected.startSec + res.corrected.durationSec) * 1000),
         nextStartMs + 50,
         totalMs
@@ -2913,17 +2913,12 @@ function DW(e) {
 }
 const f1e = 80,
   X2 = [];
-function g1e() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
 function Qw(e) {
   for (
     X2.push({
       version: 1,
       entryKind: "xensonar-wave-starter-failover-ledger-entry",
-      atMs: e.atMs ?? g1e(),
+      atMs: e.atMs ?? clockMs(),
       sequence: e.sequence,
       stage: e.stage,
       failoverKind: e.failoverKind,

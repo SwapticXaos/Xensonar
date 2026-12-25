@@ -16,9 +16,7 @@ const __xenStoragePersistence=(()=>{
     const out={supported:false,persisted:null,usage:null,quota:null};
     try{const s=navigator.storage;if(!s)return out;out.supported=typeof s.persist==='function';
       if(typeof s.persisted==='function')out.persisted=await s.persisted();
-      const h=typeof __XenTs_versionedStore!=='undefined'&&__XenTs_versionedStore.estimateStorageHeadroom?await __XenTs_versionedStore.estimateStorageHeadroom(s):null;
-      if(h?.supported&&h.quotaBytes>0){out.usage=h.usageBytes;out.quota=h.quotaBytes;}
-      else if(typeof s.estimate==='function'){const e=await s.estimate();out.usage=Number.isFinite(e?.usage)?/** @type {number} */ (e.usage):null;out.quota=Number.isFinite(e?.quota)?/** @type {number} */ (e.quota):null}}catch{}
+      if(typeof s.estimate==='function'){const e=await s.estimate();out.usage=Number.isFinite(e?.usage)?/** @type {number} */ (e.usage):null;out.quota=Number.isFinite(e?.quota)?/** @type {number} */ (e.quota):null}}catch{}
     return out;
   }
   function ask(force=false){

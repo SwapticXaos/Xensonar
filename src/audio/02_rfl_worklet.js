@@ -559,8 +559,6 @@ function E3(e) {
  *    TS-MOD-13 -> src/ts/runtime/rootFollowCrisisPolicy.ts
  * ========================================================================== */
 
-const lu = __XenTs_rootFollowCrisisPolicy.clampCrisisNumber;
-const Obe = __XenTs_rootFollowCrisisPolicy.crisisSmoothstep;
 function _be(e) {
   return __XenTs_rootFollowCrisisPolicy.applyPressureBiasHysteresisHold(e);
 }
@@ -582,31 +580,19 @@ function jbe(e) {
  *    TS-MOD-14 -> src/ts/runtime/rootFollowBufferPlan.ts
  * ========================================================================== */
 
-const ei = __XenTs_rootFollowBufferPlan.clampBufferPlanNumber;
-const T3 = __XenTs_rootFollowBufferPlan.clampBufferPlanNumber;
 function Gbe(e) {
   return __XenTs_rootFollowBufferPlan.createRootFollowGranularWorkletRenderPlan(e);
 }
 function F3(e, t) {
   return __XenTs_rootFollowBufferPlan.appendRootFollowGranularWorkletWindow(e, t);
 }
-function Vbe(e) {
-  return __XenTs_rootFollowBufferPlan.getRootFollowBufferIdentityId(e);
-}
+
 function Wbe(e) {
   return __XenTs_rootFollowBufferPlan.buildRootFollowBufferCacheKey(e);
 }
-function qbe(e) {
-  return __XenTs_rootFollowBufferPlan.computePcmSliceStats(e);
-}
-function Qbe(e, t, n, r) {
-  return __XenTs_rootFollowBufferPlan.copyAudioBufferChannelSlice(e, t, n, r);
-}
+
 function B3(e) {
   return __XenTs_rootFollowBufferPlan.buildRootFollowBufferShadowTransfer(e);
-}
-function rL(e) {
-  return __XenTs_rootFollowBufferPlan.summarizeRootFollowBufferShadowTransfer(e);
 }
 
 function aW(e) {
@@ -704,10 +690,6 @@ function H2(e, t) {
   return Math.max(yye, Number.isFinite(e) ? e : t);
 }
 
-function q3(e, t) {
-  return Number.isFinite(e) ? e : t;
-}
-
 /**
  * Resolves the active material cycle duration and transport anchor when Impulse Raster
  * gating (`mute-pattern` vs. `fragment-compressed`) is enabled.
@@ -734,7 +716,7 @@ function Sye(e) {
       impulseRasterWindow: r,
       desiredLoopDur: o,
       materialTransportAnchor: Number.isFinite(r.rootFollowWindowStartSec) ? r.rootFollowWindowStartSec : n,
-      materialRenderHorizonEnd: q3(r.slotEndSec, n + o),
+      materialRenderHorizonEnd: finiteOr(r.slotEndSec, n + o),
       impulseRasterSpeedFactor: t / Math.max(0.001, o),
       clockInterpretation: "whole-root-follow-window-muted-by-segments",
     };
@@ -745,7 +727,7 @@ function Sye(e) {
     impulseRasterWindow: r,
     desiredLoopDur: a,
     materialTransportAnchor: Number.isFinite(r.slotStartSec) ? r.slotStartSec : n,
-    materialRenderHorizonEnd: q3(r.slotEndSec, n + a),
+    materialRenderHorizonEnd: finiteOr(r.slotEndSec, n + a),
     impulseRasterSpeedFactor: t / Math.max(0.001, a),
     clockInterpretation: "fragment-compressed-into-active-segment",
   };
@@ -794,7 +776,7 @@ function V2(e) {
   const r = UF({ targetHz: t, anchorHz: n });
   const a = e.ctx.currentTime + Math.max(0.012, Math.min(0.08, e.stepSec));
   const o = w3(__XenLiveTempo.warpElapsed(a, e.transportAnchor, e.liveTempoBpm), e.desiredLoopDur);
-  const i = Me(o / Math.max(0.001, e.desiredLoopDur), 0, 1);
+  const i = clampNum(o / Math.max(0.001, e.desiredLoopDur), 0, 1);
   const s = e.loopStart + e.sourceDuration * i;
 
   return {

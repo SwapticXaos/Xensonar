@@ -21,7 +21,6 @@ const {
   GRANULAR_PRESET_IDS: wse,
   GRANULAR_PRESETS: ou,
   createElectronFragmentPreset: yG,
-  clampUnitStrict: wf,
   cloneGranularPreset: Dse,
   applyGranularPowerMode: Nse,
   sanitizeGranularSettings: Jr,
@@ -619,7 +618,6 @@ const {
     parseTonalAnchorHz: Tw,
     resolveTonalAnchor: $se,
     extractTonalAnchorHz: Xse,
-    formatTonalAnchorHz: Yse,
     formatTonalAnchorBadge: Jse
   } = __XenTs_granularBridgeMath,
   Use =

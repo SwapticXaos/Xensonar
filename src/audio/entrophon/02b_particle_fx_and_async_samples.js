@@ -33,7 +33,7 @@ class ML {
 const nwe = new ML(64, RP);
 function rwe(e, t) {
   if (!e.noiseBuffer) return !1;
-  const n = Me(t.psyBias, 0, 1);
+  const n = clampNum(t.psyBias, 0, 1);
   if (n <= 0.04 || t.volume <= 1e-4) return !1;
   const r = t.intendedStartTimeSec !== void 0,
     a = t.intendedStartTimeSec ?? e.ctx.currentTime + t.offset;
@@ -71,9 +71,9 @@ function rwe(e, t) {
       M = p(e.ctx.createGain());
     ((c.buffer = e.noiseBuffer),
       (y.type = "highpass"),
-      y.frequency.setValueAtTime(Me(t.baseFreq * (2.8 + n * 2.1), 1100, 6200), g),
+      y.frequency.setValueAtTime(clampNum(t.baseFreq * (2.8 + n * 2.1), 1100, 6200), g),
       (x.type = "bandpass"),
-      x.frequency.setValueAtTime(Me(t.baseFreq * (4.8 + n * 3.8), 1800, 8400), g),
+      x.frequency.setValueAtTime(clampNum(t.baseFreq * (4.8 + n * 3.8), 1800, 8400), g),
       x.Q.setValueAtTime(0.8 + n * 4.6, g),
       (A.curve = nwe.get(0.85 + n * 1.6)),
       (A.oversample = "2x"));
@@ -124,8 +124,8 @@ function owe(e, t, n, r, a) {
   if (!o) return;
   const i = e.audioCtx,
     s = i.currentTime,
-    l = Me(a?.bodyScale ?? 1, 0, 1.25),
-    c = Me(r * l, 0, 1.4);
+    l = clampNum(a?.bodyScale ?? 1, 0, 1.25),
+    c = clampNum(r * l, 0, 1.4);
   if (c <= 0.001) return;
   if (a?.renderClass !== "particle" && __wave39Body(e, t, n, r, a) !== null) return;
   const { modal: d, controls: p } = e,
@@ -375,11 +375,6 @@ const uwe = "__XENSONAR_PARTICLE_VOICE_POOL_LIVE_REPORT__",
     lastDispatchAtMs: null,
     lastStrongImpactAtMs: null
   };
-function Zw() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
 function Tf(e) {
   return typeof e == "number" && Number.isFinite(e) ? Number(e.toFixed(4)) : null;
 }
@@ -396,7 +391,7 @@ function wL() {
     }, hwe));
 }
 function fwe() {
-  const e = Zw(),
+  const e = clockMs(),
     t = [];
   (Ft.counters.intentTotal <= 0 && t.push("no-particle-intents-observed"),
     Ft.counters.rejectedTotal > 0 &&
@@ -442,7 +437,7 @@ function fwe() {
   return (typeof window < "u" && (window[uwe] = r), r);
 }
 function gwe(e) {
-  const t = Zw();
+  const t = clockMs();
   ((Ft.counters.intentTotal += 1),
     e.sourceKind === "resident"
       ? (Ft.counters.residentIntentTotal += 1)
@@ -456,7 +451,7 @@ function gwe(e) {
     wL());
 }
 function sk(e) {
-  const t = Zw();
+  const t = clockMs();
   ((Ft.lastSourceKind = e.sourceKind),
     (Ft.lastPressureSource = e.pressureSource),
     (Ft.lastAudioPressureAction = e.action),
@@ -472,7 +467,7 @@ function sk(e) {
     wL());
 }
 function bwe(e) {
-  const t = Zw();
+  const t = clockMs();
   ((Ft.counters.dispatchedTotal += 1),
     e.dispatchKind === "sample"
       ? (Ft.counters.sampleDispatchTotal += 1)
@@ -544,8 +539,8 @@ function Awe({
   random: i = Math.random
 }) {
   const { brightness: s, attackHardness: l } = a,
-    c = Me(s, 0, 1),
-    d = Me(l, 0, 1),
+    c = clampNum(s, 0, 1),
+    d = clampNum(l, 0, 1),
     p = 700 + c * 4200 + d * 900,
     f = 1.2 + c * 2.8 + d * 4.8,
     b = 0.88 + c * 0.2 + (1 - d) * 0.08,
@@ -553,11 +548,11 @@ function Awe({
     y = c > 0.62 ? "sawtooth" : "square",
     x = t * (1.85 + c * 1.35 + d * 0.18),
     A = 0.045 + c * 0.11 - d * 0.015,
-    M = Me(1700 + c * 1500 + d * 260, 900, 5200),
+    M = clampNum(1700 + c * 1500 + d * 260, 900, 5200),
     v = d > 0.7 ? "square" : "triangle",
     w = t * (3.6 + d * 3.2 + c * 0.32),
     R = 0.018 + d * 0.04,
-    k = Me(3600 + d * 3e3 + c * 600, 2200, 9e3),
+    k = clampNum(3600 + d * 3e3 + c * 600, 2200, 9e3),
     I = [];
   let E = null;
   if (o)
@@ -1264,17 +1259,14 @@ function Cwe(e) {
     e.myzelPostFxParticles
   ].filter(aw);
 }
-function b9(e, t, n) {
-  return Math.max(t, Math.min(n, e));
-}
 function Ry(e) {
-  return e && Number.isFinite(e) && e > 24 ? b9(e, 24, 6e3) : null;
+  return e && Number.isFinite(e) && e > 24 ? clampNumLo(e, 24, 6e3) : null;
 }
 function kwe(e, t) {
   const n = Ry(e) ?? 220,
     r = Ry(t) ?? n,
     a = Math.round(Math.log2(r / n));
-  return b9(n * Math.pow(2, a), 24, 6e3);
+  return clampNumLo(n * Math.pow(2, a), 24, 6e3);
 }
 function y9(e) {
   const t = Ry(e.loadedBaseHz),
@@ -1295,9 +1287,7 @@ function y9(e) {
       ? { anchorHz: n, source: "wave-root" }
       : { anchorHz: r, source: "particle-freq" };
 }
-function Ws(e, t, n) {
-  return Math.max(t, Math.min(n, e));
-} // Ω1-C: async decode is NOT ownership. The current renderer/AudioContext must
+// Ω1-C: async decode is NOT ownership. The current renderer/AudioContext must
 // still own the pending sample when the Promise resolves. Drop; never catch up.
 function __xenAsyncSampleOwned(e) {
   if (e.ctx?.state !== "running") return false;
@@ -1366,8 +1356,8 @@ async function Pwe(e) {
       M = g(r.createBiquadFilter()),
       v = g(r.createStereoPanner()),
       w = g(r.createGain()),
-      R = Ws(y.brightness, 0, 1),
-      k = Ws(y.attackHardness, 0, 1),
+      R = clampNumLo(y.brightness, 0, 1),
+      k = clampNumLo(y.attackHardness, 0, 1),
       I = y9({
         loadedBaseHz: n.baseHz,
         loadedBaseHzSource: n.baseHzSource,
@@ -1386,10 +1376,10 @@ async function Pwe(e) {
           })
         : null,
       renderRate = liveTiming?.playbackRate ?? E,
-      L = Ws(0.28 + R * 0.18 - k * 0.08, 0.14, 0.5),
+      L = clampNumLo(0.28 + R * 0.18 - k * 0.08, 0.14, 0.5),
       B = e.profileMode ?? "current_db_v2",
-      O = Ws(0.75 + R * 0.2 - k * 0.12, 0.06, 0.8),
-      T = n.tempoPitchLinked === !1 ? Ws(n.playbackDurationSec ?? 0.8, 0.06, 0.8) : null,
+      O = clampNumLo(0.75 + R * 0.2 - k * 0.12, 0.06, 0.8),
+      T = n.tempoPitchLinked === !1 ? clampNumLo(n.playbackDurationSec ?? 0.8, 0.06, 0.8) : null,
       G = liveTiming
         ? liveTiming.duration
         : e.previewFullSample === true
@@ -1410,27 +1400,27 @@ async function Pwe(e) {
                 __XenP36SessionSampleLength.cap("particle", e.sampleId) ?? Infinity
               )
             ),
-      j = Ws(0.002 + (1 - k) * 0.005, 0.0015, 0.008),
+      j = clampNumLo(0.002 + (1 - k) * 0.005, 0.0015, 0.008),
       N = liveTiming
         ? liveTiming.tailFade
         : Math.min(
-            Ws(0.03 + (1 - k) * 0.05, 0.025, 0.09),
+            clampNumLo(0.03 + (1 - k) * 0.05, 0.025, 0.09),
             e.previewFullSample === true ||
               __XenP36SessionSampleLength.cap("particle", e.sampleId) !== null
               ? G * 0.22
               : Infinity
           ),
       W = Math.max(2e-4, o * (0.72 + R * 0.18 + k * 0.08) * (c?.gainScale ?? 1)),
-      V = Ws((Math.random() * 2 - 1) * (0.14 + R * 0.18), -0.32, 0.32);
+      V = clampNumLo((Math.random() * 2 - 1) * (0.14 + R * 0.18), -0.32, 0.32);
     if (!Number.isFinite(E) || E <= 0) throw new RangeError("Invalid sample playback rate");
     return (
       (f.buffer = n.buffer),
       f.playbackRate.setValueAtTime(renderRate, x),
       (f.loop = liveProfile?.pitchMode === "granular"),
       (A.type = "highpass"),
-      A.frequency.setValueAtTime(Ws(120 + k * 360, 80, 520), x),
+      A.frequency.setValueAtTime(clampNumLo(120 + k * 360, 80, 520), x),
       (M.type = "lowpass"),
-      M.frequency.setValueAtTime(Ws(1800 + R * 4200 + k * 600, 1400, 7600), x),
+      M.frequency.setValueAtTime(clampNumLo(1800 + R * 4200 + k * 600, 1400, 7600), x),
       M.Q.setValueAtTime(0.7 + R * 0.6, x),
       v.pan.setValueAtTime(V, x),
       w.gain.setValueAtTime(1e-4, x),
@@ -1494,13 +1484,10 @@ const Iwe = new Float32Array(96).map((e, t, n) => {
   Lwe = 8,
   Bwe = 96,
   B8 = new WeakMap();
-function JI(e, t, n) {
-  return Math.max(t, Math.min(n, e));
-}
 function Dwe(e, t) {
-  const n = JI(e, 0.16, 9.5),
+  const n = clampNumLo(e, 0.16, 9.5),
     r = Math.abs(Math.log2(Math.max(1e-4, n))),
-    a = JI(0.088 - r * 0.008 + t * 0.11, 0.058, 0.2),
+    a = clampNumLo(0.088 - r * 0.008 + t * 0.11, 0.058, 0.2),
     i = Math.max(0.004, a * (1 - 0.9));
   return { safeRate: n, grainDurOut: a, grainSpacing: i, jitterRatio: 0.004 };
 }
@@ -1543,7 +1530,7 @@ function _we(e, t, n, r) {
     o = Math.max(r, a.currentTime + 0.002),
     i = t.grainCount <= 1 ? 0 : n / Math.max(1, t.grainCount - 1),
     s = Math.sin((n + 1) * 1.618 + t.latticePhase) * t.grainDurOut * t.safeRate * t.jitterRatio,
-    l = JI(t.safeOffsetSec + t.srcTravel * i + s, t.safeOffsetSec, t.maxSrcStart);
+    l = clampNumLo(t.safeOffsetSec + t.srcTravel * i + s, t.safeOffsetSec, t.maxSrcStart);
   let c = null,
     d = null,
     p = null,
@@ -1702,9 +1689,6 @@ function jwe(e) {
   };
   return (A.jobs.push(v), A.timer === null && v9(A), () => S9(A, v));
 }
-function _1(e, t, n) {
-  return Math.max(t, Math.min(n, e));
-}
 async function Gwe(e) {
   const voiceEpoch = __xenVoiceEpoch(e.ctx);
   const t = Number.isFinite(e.requestedAtMs ?? NaN) ? Number(e.requestedAtMs) : MS(),
@@ -1729,7 +1713,7 @@ async function Gwe(e) {
         minRate: 0.125,
         maxRate: 8,
         fallbackHz: e.rootFreq ?? e.targetHz,
-        requestedDurationSec: _1(n.playbackDurationSec ?? n.buffer.duration, 0.16, 0.72)
+        requestedDurationSec: clampNumLo(n.playbackDurationSec ?? n.buffer.duration, 0.16, 0.72)
       })));
   } catch {
     try {
@@ -1793,7 +1777,7 @@ async function Gwe(e) {
       b.Q.setValueAtTime(0.78, a),
       g.pan.setValueAtTime(0, a),
       y.gain.setValueAtTime(1e-4, a));
-    const x = liveTiming ? liveTiming.duration : _1(i.targetDurationSec, 0.12, 0.75),
+    const x = liveTiming ? liveTiming.duration : clampNumLo(i.targetDurationSec, 0.12, 0.75),
       A = 0.003,
       M = liveTiming ? liveTiming.tailFade : 0.05,
       v = Math.max(2e-4, e.volume * 0.9 * (r?.gainScale ?? 1));

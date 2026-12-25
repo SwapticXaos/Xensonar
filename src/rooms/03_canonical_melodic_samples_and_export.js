@@ -2,14 +2,10 @@
  * Canonical Room — Melodic Samples, Bundle Mutations & Offline Mixdown Export
  *
  * Part of the js-018-xen-room-canonical IIFE. Owns:
- *   - Transfer mailbox helpers (qLe / QLe / zQ)
+ *   - Transfer mailbox helpers (QLe / zQ)
  *   - Melodic/Drum bundle edit actions (e9e) and offline mixdown renderer (_9e)
  *   - Melodic Sample database CRUD, reference-pitch audition & freeze-note-to-sample (m7e)
  */
-function qLe() {
-  const e = kO;
-  return ((kO = null), e);
-}
 function QLe(e) {
   DM.set(e.target, e);
   if (e.target === "legacy" && typeof window !== "undefined")

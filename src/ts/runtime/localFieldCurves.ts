@@ -16,6 +16,8 @@
  */
 
 import type { BipolarUnit, NormalizedUnit } from '../core/units';
+import { clampNumLo as clamp } from '../core/numeric';
+export { clampNumLo as clamp } from '../core/numeric';
 
 export interface LocalFieldRange {
   startRatio: NormalizedUnit | number;
@@ -73,11 +75,6 @@ export const DEFAULT_LOCAL_FIELD_RANGE: LocalFieldRange = {
 export const DEFAULT_LOCAL_FIELD_RESOLUTION = 360;
 export const MIN_LOCAL_FIELD_RESOLUTION = 64;
 export const MAX_LOCAL_FIELD_RESOLUTION = 512;
-
-/** Legacy `Qr` */
-export function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
 
 /** Legacy `To` */
 export function clamp01(value: number): number {

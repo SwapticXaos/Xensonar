@@ -12,9 +12,8 @@ let esbuild=null;
 try{esbuild=require('./slim/node_modules/esbuild')}catch{try{esbuild=require('esbuild')}catch{}}
 const input=require('fs').readFileSync(0,'utf8');
 if(!esbuild){
- process.stderr.write('[minify] esbuild not installed — writing unminified HTML (run `npm ci --prefix tools/slim` to enable compaction)\n');
- process.stdout.end(input);
- return;
+ process.stderr.write('[minify] esbuild is not installed, the page cannot be compacted. Run `npm ci --prefix tools/slim` first (or build with --plain).\n');
+ process.exit(1);
 }
 (async()=>{
  const parts=[];let last=0;const re=/<(script|style)\b([^>]*)>/gi;let m;

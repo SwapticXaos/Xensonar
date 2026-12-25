@@ -1294,9 +1294,7 @@ function Oce({
 const {
   nowPerfMs: Dw,
   registerLiveRuntimeResource: Ya,
-  markLiveRuntimeResourceReleased: si,
-  markLiveRuntimeResourceUnknown: Hce,
-  markLiveRuntimeResourceFailed: tH
+  markLiveRuntimeResourceReleased: si
 } = __XenTs_lifecycleRegistries;
 const nH = "quantized-traffic:particle-loop-raf",
   rH = "quantized-traffic:flush-loop-interval",

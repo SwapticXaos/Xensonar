@@ -101,7 +101,7 @@ const __XenGranularClock06 = (() => {
         if (at >= e.duration - 0.003) break;
         const phase = Math.sin((i + 1) * 1.618 + ((e.phase * 2.399963229728653) % (Math.PI * 2))),
           jitter = phase * shape.grainDurOut * safeRate * shape.jitterRatio;
-        const offset = JI((maxStart * i) / Math.max(1, count - 1) + jitter, 0, maxStart);
+        const offset = clampNumLo((maxStart * i) / Math.max(1, count - 1) + jitter, 0, maxStart);
         const seconds = Math.max(0.014, Math.min(shape.grainDurOut, e.duration - at)),
           sourceSeconds = Math.max(0, Math.min(slice - offset, seconds * safeRate * 1.12));
         if (sourceSeconds < 0.001) continue;
@@ -155,9 +155,6 @@ const __XenGranularClock06 = (() => {
   }
   return Object.freeze({ available, prepare, readyOrQueue, stats });
 })();
-function J2(e, t, n) {
-  return Math.max(t, Math.min(n, e));
-}
 async function dAe(e) {
   const lengthRevision = __xenLiveLengthRevision(e.ctx),
     voiceEpoch = __xenVoiceEpoch(e.ctx);
@@ -264,7 +261,7 @@ async function dAe(e) {
         ? e.previewDurationSec
         : previewNaturalSec;
     const liveCap = __XenP36SessionSampleLength.cap(e.sampleRole ?? "wave", e.sampleId);
-    const liveDuration = J2(playback.targetDurationSec, 0.18, 2);
+    const liveDuration = clampNumLo(playback.targetDurationSec, 0.18, 2);
     const duration = liveTiming
         ? liveTiming.duration
         : e.previewFullSample === true
@@ -337,9 +334,9 @@ async function dAe(e) {
     high.type = "highpass";
     high.frequency.setValueAtTime(42, start);
     low.type = "lowpass";
-    low.frequency.setValueAtTime(J2(2400 + baseFreq * 6, 1800, 7600), start);
+    low.frequency.setValueAtTime(clampNumLo(2400 + baseFreq * 6, 1800, 7600), start);
     low.Q.setValueAtTime(0.9, start);
-    pan.pan.setValueAtTime(J2((Math.random() * 2 - 1) * 0.24, -0.3, 0.3), start);
+    pan.pan.setValueAtTime(clampNumLo((Math.random() * 2 - 1) * 0.24, -0.3, 0.3), start);
     master.gain.setValueAtTime(1e-4, start);
     master.gain.linearRampToValueAtTime(peak, start + 0.005);
     master.gain.setValueAtTime(
@@ -451,14 +448,6 @@ let WW = 0,
   KW = null,
   Fp = null,
   fAe = 0;
-function gAe() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
-function A8(e, t, n) {
-  return Number.isFinite(e) ? Math.max(t, Math.min(n, e)) : t;
-}
 function bAe(e) {
   return encodeURIComponent(e || "unknown-sample").slice(0, 160);
 }
@@ -496,7 +485,7 @@ async function SAe(e) {
       sampleId: e.sampleId,
       bufferToken: hL(e.sampleId),
       generation: (fAe += 1),
-      createdAtMs: gAe(),
+      createdAtMs: clockMs(),
       audioBufferSampleRate: r.sampleRate,
       contextSampleRate: e.ctx.sampleRate,
       channelCount: r.numberOfChannels,
@@ -509,8 +498,8 @@ async function SAe(e) {
       baseHzSource: t.baseHzSource ?? null,
       tempoPitchLinked: t.tempoPitchLinked,
       playbackDurationSec: t.playbackDurationSec ?? null,
-      playbackRate: A8(n.playbackRate, 0.25, 4),
-      targetDurationSec: A8(n.targetDurationSec, 0.18, 2),
+      playbackRate: clampFinite(n.playbackRate, 0.25, 4),
+      targetDurationSec: clampFinite(n.targetDurationSec, 0.18, 2),
       shouldLoop: n.shouldLoop,
       transferableChannelDataAvailable: o.length > 0 && i > 0,
       renderPilotOneShotEligible: !0,
@@ -1092,13 +1081,13 @@ function ZW({
 }) {
   if (!r) return { activeMix: [], directTones: [], enqueueArp: !1 };
   const l = oc
-      .map((x) => ({ node: x, amount: Me(a[x.label] ?? 0, 0, 1) }))
+      .map((x) => ({ node: x, amount: clampNum(a[x.label] ?? 0, 0, 1) }))
       .filter((x) => x.amount > 0.001),
     c = [...l].sort((x, A) => A.amount - x.amount || x.node.ratio - A.node.ratio),
     d = i === "hybrid" ? c.slice(0, 2) : i === "direct" ? c : [],
     p = d.length > 0 ? 1 / Math.sqrt(d.length) : 1,
     f = i === "hybrid" ? 0.46 : 1,
-    b = Me(s, 0, 2.5),
+    b = clampNum(s, 0, 2.5),
     g = n ? 0.46 : 0.38,
     y = d.map(({ node: x, amount: A }) => ({
       toneFreq: e * x.ratio,
@@ -1401,14 +1390,6 @@ const PAe = "__XENSONAR_WAVE_STARTER_VOICE_SPEC_FAILOVER_CONTRACT__",
 let Z2 = 0,
   ek = 0,
   DAe = 0;
-function NAe() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
-function rp(e, t, n) {
-  return Number.isFinite(e) ? Math.max(t, Math.min(n, e)) : t;
-}
 function OAe(e) {
   return e?.synthWorkletFailoverCandidate || e?.sampleWorkletFailoverCandidate
     ? "failover"
@@ -1419,7 +1400,7 @@ function OAe(e) {
         : "direct";
 }
 function _Ae(e) {
-  const t = e.createdAtMs ?? NAe(),
+  const t = e.createdAtMs ?? clockMs(),
     n = {
       version: 1,
       specKind: "wave-starter-voice-spec",
@@ -1428,10 +1409,10 @@ function _Ae(e) {
       deadlineAtMs: t + BAe,
       staleAfterMs: t + LAe,
       sourceIntent: e.sourceIntent,
-      baseFreqHz: rp(e.baseFreqHz, 10, 24e3),
-      playbackFreqHz: rp(e.playbackFreqHz, 10, 24e3),
-      gain: rp(e.gain, 0, 2),
-      runtimeVolume: rp(e.runtimeVolume, 0, 2),
+      baseFreqHz: clampFinite(e.baseFreqHz, 10, 24e3),
+      playbackFreqHz: clampFinite(e.playbackFreqHz, 10, 24e3),
+      gain: clampFinite(e.gain, 0, 2),
+      runtimeVolume: clampFinite(e.runtimeVolume, 0, 2),
       isSector: e.isSector,
       microGainScale: e.microGainScale ?? null,
       microVoiceDemandMul: e.microVoiceDemandMul ?? null
@@ -1467,13 +1448,13 @@ function _Ae(e) {
         timbreGradientX: e.timbreGradientX,
         volumeGradientEnabled: e.volumeGradientEnabled,
         volumeGradientX: e.volumeGradientX,
-        gradientAmount: rp(e.gradientAmount, 0, 1),
+        gradientAmount: clampFinite(e.gradientAmount, 0, 1),
         overtonesEnabled: e.overtonesEnabled,
         overtoneWaveform: e.overtoneWaveform,
         overtoneMode: e.overtoneMode,
-        overtoneGlobalLevel: rp(e.overtoneGlobalLevel ?? 1, 0, 2),
+        overtoneGlobalLevel: clampFinite(e.overtoneGlobalLevel ?? 1, 0, 2),
         overtoneAmounts: { ...(e.overtoneAmounts ?? {}) },
-        swellBlend: rp(e.swellBlend ?? 0, 0, 1),
+        swellBlend: clampFinite(e.swellBlend ?? 0, 0, 1),
         bodyExciterExpected: !0,
         workletFailoverParity: "synth-parameter-spec-ready"
       };
@@ -1528,22 +1509,19 @@ let rq = 0,
   aq = 0,
   JA = null,
   bL = null;
-function ap(e, t, n) {
-  return Number.isFinite(e) ? Math.max(t, Math.min(n, e)) : t;
-}
 function HAe(e) {
   return e === "sine" || e === "square" || e === "sawtooth" || e === "triangle" ? e : "triangle";
 }
 function D1(e) {
   return {
-    frequencyHz: ap(e.frequencyHz, 10, 24e3),
-    delaySec: ap(e.delaySec, 0, 0.2),
-    durationSec: ap(e.durationSec, 0.035, 1.2),
+    frequencyHz: clampFinite(e.frequencyHz, 10, 24e3),
+    delaySec: clampFinite(e.delaySec, 0, 0.2),
+    durationSec: clampFinite(e.durationSec, 0.035, 1.2),
     waveform: HAe(e.waveform),
-    gain: ap(e.gain, 0, 1.4),
-    resonance: ap(e.resonance, 0.2, 8),
-    cutoffHz: ap(e.cutoffHz, 120, 12e3),
-    prominence: ap(e.prominence, 0, 2),
+    gain: clampFinite(e.gain, 0, 1.4),
+    resonance: clampFinite(e.resonance, 0.2, 8),
+    cutoffHz: clampFinite(e.cutoffHz, 120, 12e3),
+    prominence: clampFinite(e.prominence, 0, 2),
     source: e.source
   };
 }
@@ -1848,9 +1826,6 @@ const qAe = "__XENSONAR_WAVE_STARTER_FAILOVER_DECISION_GATE__",
 function UAe(e) {
   return typeof e == "number" && Number.isFinite(e) ? e : null;
 }
-function KAe(e, t, n) {
-  return Number.isFinite(e) ? Math.max(t, Math.min(n, e)) : t;
-}
 function $Ae(e) {
   e === "legacy-admitted"
     ? (Xc.legacyAdmitted += 1)
@@ -1868,11 +1843,6 @@ function $Ae(e) {
                 ? (Xc.dropWorkletNotReady += 1)
                 : e === "drop-invalid-kind" && (Xc.dropInvalidKind += 1);
 }
-function XAe() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
 function YAe(e) {
   const t = e.voiceSpec,
     n = e.options,
@@ -1880,8 +1850,8 @@ function YAe(e) {
     a = n?.synthWorkletFailoverCandidate === !0,
     o = n?.sampleWorkletFailoverCandidate === !0,
     i = a || o,
-    s = UAe(e.nowMs) ?? XAe(),
-    l = KAe(e.maxLateMs ?? QAe, 40, 120),
+    s = UAe(e.nowMs) ?? clockMs(),
+    l = clampFinite(e.maxLateMs ?? QAe, 40, 120),
     c = t ? Math.max(0, s - t.createdAtMs) : null,
     d = !!r && r.keepAliveConnected && r.outputConnected && !r.errorMessage,
     p = r?.sampleBufferTokenHydratedCount ?? 0,

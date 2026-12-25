@@ -11,23 +11,12 @@ const __xenSharedSoundCatalog = __XenTs_sharedSoundCatalog.createSharedSoundCata
 });
 let {
   groups: jee,
-  syntheticSounds: Lj,
-  allSounds: Bj,
-  byId: Qee,
   lookupSoundById: LF,
-  supportsSurface: $ee,
-  filterSoundsForSurface: Xee,
   listFullSoundsForSurface: Dj,
-  appendOriginLabel: K5,
   buildWaveStarterOptions: Nj,
   buildParticleOptions: _j,
 } = __xenSharedSoundCatalog;
-const {
-  WAVE_STARTER_CATALOG_META: u2,
-  PARTICLE_CATALOG_META: d2,
-  DRONE_CATALOG_META: m2,
-  appendOriginLabel: Oj,
-} = __XenTs_sharedSoundCatalog;
+
 const ete = Nj();
 new Set(ete.map(e => e.value));
 const rte = _j();

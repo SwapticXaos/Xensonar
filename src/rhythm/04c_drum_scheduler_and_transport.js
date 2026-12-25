@@ -439,18 +439,16 @@ const J9 = 1,
       percOsc: "triangle",
       percDecay: 0.072
     })
-  }),
-  kd = (e, t, n) => Math.min(n, Math.max(t, e)),
-  In = (e, t, n) => e + (t - e) * n;
+  });
 function RIe(e) {
   return {
-    edge: kd(e.edge, 0, 1),
-    softness: kd(e.softness, 0, 1),
-    air: kd(e.air, 0, 1),
-    snap: kd(e.snap, 0, 1),
-    swing: kd(e.swing, 0, 1),
-    pan: kd(e.pan, -1, 1),
-    decayScale: kd(e.decayScale, 0.25, 2),
+    edge: clampNum(e.edge, 0, 1),
+    softness: clampNum(e.softness, 0, 1),
+    air: clampNum(e.air, 0, 1),
+    snap: clampNum(e.snap, 0, 1),
+    swing: clampNum(e.swing, 0, 1),
+    pan: clampNum(e.pan, -1, 1),
+    decayScale: clampNum(e.decayScale, 0.25, 2),
     chokeGroup: e.chokeGroup === "hat" ? "hat" : "none"
   };
 }
@@ -514,15 +512,15 @@ const _f = (e) => Number(e.toFixed(12)),
   };
 function PIe(e) {
   const t = RIe(e.style),
-    n = kd(e.level, 0, 1.5);
+    n = clampNum(e.level, 0, 1.5);
   if (n <= 1e-4) return null;
   const r = wIe[e.kit],
     a = kIe(e.voice, e.kit, n, t);
   const xen = __xenExtraRecipe(e.kit, e.voice, t, n);
   if (xen) return { ...a, kind: "extended", xenSpec: xen };
   if (e.voice === "kick") {
-    const i = r.kickDrive * In(0.78, 1.22, t.edge),
-      s = r.kickDecay * t.decayScale * In(1.18, 0.84, t.snap) * In(1.16, 0.9, 1 - t.softness);
+    const i = r.kickDrive * lerpNum(0.78, 1.22, t.edge),
+      s = r.kickDecay * t.decayScale * lerpNum(1.18, 0.84, t.snap) * lerpNum(1.16, 0.9, 1 - t.softness);
     return {
       ...a,
       kind: "kick",
@@ -537,63 +535,63 @@ function PIe(e) {
       },
       click: {
         highpassHz: r.kickClickHz + i * 180 + t.air * 720,
-        gainStart: n * In(0.08, 0.22, t.snap),
+        gainStart: n * lerpNum(0.08, 0.22, t.snap),
         gainEnd: 1e-4,
-        decaySec: In(0.024, 0.012, t.snap),
+        decaySec: lerpNum(0.024, 0.012, t.snap),
         stopSec: 0.02
       },
       driveAmount: i,
       lowpass: {
-        startHz: r.kickPitchStart * In(5.4, 6.8, t.air),
-        endHz: Math.max(140, r.kickPitchEnd * In(6.2, 7.6, t.air)),
+        startHz: r.kickPitchStart * lerpNum(5.4, 6.8, t.air),
+        endHz: Math.max(140, r.kickPitchEnd * lerpNum(6.2, 7.6, t.air)),
         sweepSec: s
       }
     };
   }
   if (e.voice === "snare") {
-    const i = In(0.08, 0.13, t.softness) * t.decayScale,
-      s = In(0.08, 0.14, t.softness) * t.decayScale,
-      l = In(0.21, 0.12, t.snap) * t.decayScale,
-      c = In(0.28, 0.18, t.snap) * t.decayScale;
+    const i = lerpNum(0.08, 0.13, t.softness) * t.decayScale,
+      s = lerpNum(0.08, 0.14, t.softness) * t.decayScale,
+      l = lerpNum(0.21, 0.12, t.snap) * t.decayScale,
+      c = lerpNum(0.28, 0.18, t.snap) * t.decayScale;
     return {
       ...a,
       kind: "snare",
       bodyOsc: {
         wave: r.snareOsc,
-        frequencyStartHz: r.snareToneHz * In(0.92, 1.12, t.snap),
-        frequencyEndHz: r.snareToneHz * In(0.5, 0.72, t.softness),
+        frequencyStartHz: r.snareToneHz * lerpNum(0.92, 1.12, t.snap),
+        frequencyEndHz: r.snareToneHz * lerpNum(0.5, 0.72, t.softness),
         frequencyDecaySec: i,
-        gainStart: n * In(0.18, 0.34, t.snap),
+        gainStart: n * lerpNum(0.18, 0.34, t.snap),
         gainEnd: 1e-4,
         gainDecaySec: s,
         stopSec: 0.16
       },
       noise: {
-        bandpassHz: r.snareNoiseHz * In(0.82, 1.18, t.air),
+        bandpassHz: r.snareNoiseHz * lerpNum(0.82, 1.18, t.air),
         bandpassQ: 0.7 + r.noiseColor * 0.75 + t.snap * 0.3,
         highpassHz: 1100 + r.noiseColor * 700 + t.air * 1200,
-        gainStart: n * In(0.42, 0.78, t.edge),
+        gainStart: n * lerpNum(0.42, 0.78, t.edge),
         gainEnd: 1e-4,
         gainDecaySec: l,
         stopSec: 0.2
       },
-      driveAmount: In(1.05, 2.1, (t.edge + t.snap) * 0.5),
+      driveAmount: lerpNum(1.05, 2.1, (t.edge + t.snap) * 0.5),
       outputGain: { start: 1, end: 1e-4, decaySec: c }
     };
   }
   if (e.voice === "hat_closed" || e.voice === "hat_open") {
     const i = e.voice === "hat_open",
-      s = r.hatHz * In(0.78, 1.14, t.air) * (i ? 0.92 : 0.84),
+      s = r.hatHz * lerpNum(0.78, 1.14, t.air) * (i ? 0.92 : 0.84),
       l = i ? 0.14 : 0.065;
     return {
       ...a,
       kind: "hat",
       open: i,
       filters: {
-        highpassHz: s * In(0.5, 0.7, t.air),
+        highpassHz: s * lerpNum(0.5, 0.7, t.air),
         bandpassHz: s,
-        bandpassQ: In(0.55, 0.95, t.edge) * (i ? 0.9 : 1),
-        lowpassHz: Math.min(12e3, s * In(0.95, 1.32, t.air) * (i ? 1.12 : 1)),
+        bandpassQ: lerpNum(0.55, 0.95, t.edge) * (i ? 0.9 : 1),
+        lowpassHz: Math.min(12e3, s * lerpNum(0.95, 1.32, t.air) * (i ? 1.12 : 1)),
         lowpassQ: 0.25 + t.edge * 0.12
       },
       noiseGain: r.hatNoiseMix,
@@ -603,16 +601,16 @@ function PIe(e) {
         frequencyAHz: s * 0.43,
         frequencyBHz: s * 0.57,
         envelope: vk(
-          n * In(0.04, 0.12, t.edge) * r.hatMetalMix,
-          In(0.0032, 0.0012, t.snap),
-          (i ? In(0.042, 0.02, t.snap) : In(0.026, 0.012, t.snap)) * t.decayScale
+          n * lerpNum(0.04, 0.12, t.edge) * r.hatMetalMix,
+          lerpNum(0.0032, 0.0012, t.snap),
+          (i ? lerpNum(0.042, 0.02, t.snap) : lerpNum(0.026, 0.012, t.snap)) * t.decayScale
         )
       },
-      driveAmount: In(0.72, 1.8, t.edge),
+      driveAmount: lerpNum(0.72, 1.8, t.edge),
       outputEnvelope: vk(
-        n * (i ? 0.2 : 0.15) * In(0.85, 1.12, t.air),
-        In(0.0034, 0.0012, 1 - t.softness),
-        (i ? r.hatDecay * In(1.18, 0.76, t.snap) : r.hatDecay * In(0.92, 0.55, t.snap)) *
+        n * (i ? 0.2 : 0.15) * lerpNum(0.85, 1.12, t.air),
+        lerpNum(0.0034, 0.0012, 1 - t.softness),
+        (i ? r.hatDecay * lerpNum(1.18, 0.76, t.snap) : r.hatDecay * lerpNum(0.92, 0.55, t.snap)) *
           t.decayScale
       ),
       sourceStopSec: l
@@ -625,16 +623,16 @@ function PIe(e) {
         offsetSec: c,
         highpassHz: r.snareNoiseHz * 0.75 + l * 120 + t.air * 300,
         envelope: vk(
-          n * Math.max(0.04, 0.12 - l * 0.024) * In(0.9, 1.15, t.snap),
-          In(0.0022, 0.0012, t.snap),
-          In(0.034, 0.018, t.snap) * t.decayScale
+          n * Math.max(0.04, 0.12 - l * 0.024) * lerpNum(0.9, 1.15, t.snap),
+          lerpNum(0.0022, 0.0012, t.snap),
+          lerpNum(0.034, 0.018, t.snap) * t.decayScale
         ),
         sourceStopSec: c + 0.08
       });
     });
     return { ...a, kind: "clap", bursts: i };
   }
-  const o = In(r.percDecay, r.percDecay * 0.7, t.snap) * t.decayScale;
+  const o = lerpNum(r.percDecay, r.percDecay * 0.7, t.snap) * t.decayScale;
   return {
     ...a,
     kind: "perc",
@@ -645,11 +643,11 @@ function PIe(e) {
       sweepSec: o,
       stopSec: r.percDecay * t.decayScale + 0.02
     },
-    bandpass: { frequencyHz: 520 * r.percRatio * In(0.88, 1.2, t.air), q: 3.8 + t.edge * 1.4 },
+    bandpass: { frequencyHz: 520 * r.percRatio * lerpNum(0.88, 1.2, t.air), q: 3.8 + t.edge * 1.4 },
     gain: {
-      start: n * In(0.18, 0.28, t.snap),
+      start: n * lerpNum(0.18, 0.28, t.snap),
       end: 1e-4,
-      decaySec: In(r.percDecay * 1.2, r.percDecay * 0.82, t.snap) * t.decayScale
+      decaySec: lerpNum(r.percDecay * 1.2, r.percDecay * 0.82, t.snap) * t.decayScale
     }
   };
 }
@@ -669,38 +667,10 @@ function Z9(e) {
       return e.xenSpec.durationSec;
   }
 }
-const as = (e, t, n) => Math.min(n, Math.max(t, e)),
-  r7 = (e) => {
-    const t = Math.max(1e-6, e.stepDurationSec),
-      n = Math.max(1, Math.round(e.cycleStepCount));
-    return {
-      contractVersion: 1,
-      sourceKind: e.sourceKind,
-      sourceIdentity: e.sourceIdentity,
-      cycleStepCount: n,
-      stepDurationSec: t,
-      cycleDurationSec: n * t,
-      events: [...e.events].sort(
-        (r, a) =>
-          r.offsetSec - a.offsetSec ||
-          r.sourceStepIndex - a.sourceStepIndex ||
-          r.eventId.localeCompare(a.eventId)
-      ),
-      semantics: {
-        clockOwnedHere: !1,
-        audioOwnedHere: !1,
-        rendererOwnedHere: !1,
-        eventTimesRelativeToProgramStart: !0,
-        parityTarget: "current-drum-machine-trigger-seam",
-        notes: e.notes
-      }
-    };
-  };
 const LL = 1,
   DIe = 0.5,
-  NIe = (e, t, n) => Math.min(n, Math.max(t, e)),
   Ak = (e) => {
-    const t = NIe(e, 0.5, 8),
+    const t = clampNum(e, 0.5, 8),
       n = 1024,
       r = new Float32Array(n);
     for (let a = 0; a < n; a += 1) {
@@ -1122,7 +1092,7 @@ function sEe(e, t) {
   return t.includes(e) ? t.filter((n) => n !== e) : [...t, e];
 }
 function __xenGridOffsetValue(value) {
-  return Me(value, -50, 50);
+  return clampNum(value, -50, 50);
 }
 function __xenGridShiftCents(tuning, offsets) {
   const count = Zd(tuning);
@@ -1140,7 +1110,7 @@ function __xenShiftGridOffsets(tuning, offsets, targetCents) {
     low = Math.max(low, -50 - value);
     high = Math.min(high, 50 - value);
   }
-  const delta = Me((targetCents - __xenGridShiftCents(tuning, values)) / 10, low, high);
+  const delta = clampNum((targetCents - __xenGridShiftCents(tuning, values)) / 10, low, high);
   return values.map((value) => __xenGridOffsetValue(value + delta));
 }
 function lEe(e, t, n, r) {

@@ -18,6 +18,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { collectIdbInventory } = require('./idb_inventory.cjs');
+
 const ROOT = path.resolve(__dirname, '..');
 
 function walkSourceFiles(dir, relBase = '') {
@@ -36,8 +38,8 @@ function walkSourceFiles(dir, relBase = '') {
 }
 
 function classifyIdbName(name) {
-  if (/melodic.*(?:m6|compact|stage|repository-pilot)/i.test(name)) return 'historical-melodic-layer';
-  if (/flac-temp|long-sessions/i.test(name)) return 'spool-or-long-pcm';
+  if (/xmem-melodic/i.test(name)) return 'historical-melodic-layer';
+  if (/flac-temp|long-sessions|transport/i.test(name)) return 'spool-or-long-pcm';
   if (/forge|donor|fractalia|material/i.test(name)) return 'forge-and-material';
   return 'active-core';
 }
@@ -45,7 +47,6 @@ function classifyIdbName(name) {
 function collectAudit() {
   const files = walkSourceFiles(path.join(ROOT, 'src'));
   const duplicateFftFiles = [];
-  const idbDatabases = new Map();
   const xenFileMap = new Map();
   const xenWindowAssigns = new Map();
   const crypticByFile = new Map();
@@ -66,20 +67,7 @@ function collectAudit() {
       duplicateFftFiles.push(rel);
     }
 
-    // 2. IndexedDB database names
-    for (const m of txt.matchAll(/(?:DB_NAME|dbName|\bDB\b)\s*=\s*["']([^"']+)["']/g)) {
-      const name = m[1];
-      if (!name.toLowerCase().startsWith('xensonar')) continue;
-      if (!idbDatabases.has(name)) idbDatabases.set(name, new Set());
-      idbDatabases.get(name).add(rel);
-    }
-    for (const m of txt.matchAll(/__XenIDB\.open\s*\(\s*["']([^"']+)["']/g)) {
-      const name = m[1];
-      if (!idbDatabases.has(name)) idbDatabases.set(name, new Set());
-      idbDatabases.get(name).add(rel);
-    }
-
-    // 3. __Xen* global symbols
+    // 2. __Xen* global symbols
     for (const m of txt.matchAll(/\b(__Xen[A-Za-z0-9_]*)\b/g)) {
       const sym = m[1];
       if (!xenFileMap.has(sym)) xenFileMap.set(sym, new Set());
@@ -91,7 +79,7 @@ function collectAudit() {
       xenWindowAssigns.get(sym).add(rel);
     }
 
-    // 4. Cryptic 1-2 char function declarations
+    // 3. Cryptic 1-2 char function declarations
     let shortFnCount = 0;
     for (const m of txt.matchAll(/\bfunction\s+([a-zA-Z_$][a-zA-Z0-9_$]{0,1})\s*\(/g)) {
       if (!commonShortNames.has(m[1].toLowerCase())) shortFnCount += 1;
@@ -99,12 +87,8 @@ function collectAudit() {
     crypticByFile.set(rel, { shortFnCount, bytes: Buffer.byteLength(txt, 'utf8') });
   }
 
-  const idbInventory = [...idbDatabases.entries()]
-    .map(([name, fileSet]) => ({
-      name,
-      category: classifyIdbName(name),
-      files: [...fileSet].sort(),
-    }))
+  const idbInventory = collectIdbInventory()
+    .map((row) => ({ ...row, category: classifyIdbName(row.name) }))
     .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
 
   let crossFileXen = 0;

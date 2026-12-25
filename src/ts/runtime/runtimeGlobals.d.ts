@@ -60,18 +60,22 @@ declare global {
     spawn: (code: string, opts?: { name?: string }) => { worker: Worker; url: string; dispose: () => void };
   };
   var __XenTs_roomBus: { createRoomBus: (opts?: any) => any } | undefined;
+  var __XenTs_units: typeof import('../core/units') | undefined;
   var __XenTs_coreContracts: Record<string, any> | undefined;
-  var __XenTs_versionedStore:
-    | {
-        createVersionedStore: (...args: any[]) => any;
-        createIdbStore?: (...args: any[]) => any;
-        classifyStorageError?: (err: unknown) => any;
-        estimateStorageHeadroom?: (storageManager?: any) => Promise<any>;
-        getIdbDescriptor?: (dbName: string) => any;
-        listIdbCatalogByCategory?: (category?: string) => readonly any[];
-        XEN_IDB_CATALOG?: readonly any[];
-      }
-    | undefined;
+  var __XenTs_versionedStore: typeof import('./versionedStore');
+  var __XenTs_numeric: typeof import('../core/numeric');
+  // bound by src/startup/01_shared_numeric.js
+  const clampNum: typeof import('../core/numeric').clampNum;
+  const clampNumLo: typeof import('../core/numeric').clampNumLo;
+  const clampFinite: typeof import('../core/numeric').clampFinite;
+  const clampFiniteHi: typeof import('../core/numeric').clampFiniteHi;
+  const clampUnit: typeof import('../core/numeric').clampUnit;
+  const lerpNum: typeof import('../core/numeric').lerpNum;
+  const finiteOr: typeof import('../core/numeric').finiteOr;
+  const meanOf: typeof import('../core/numeric').meanOf;
+  const round3: typeof import('../core/numeric').round3;
+  const clockMs: typeof import('../core/numeric').clockMs;
+  const yieldTask: typeof import('../core/numeric').yieldTask;
   var __XenStorageAlerts: any;
   var __XenNotice: any;
   var __XenRoomBus: any;
@@ -156,8 +160,7 @@ declare global {
   var K2: (el: any, clientX: number) => number;
   var U2: (a: number, b: number, totalMs: number) => any;
   var gve: (range: any) => number;
-  var bve: (norm: number, totalMs: number, minTail?: number) => number;
-  var Me: number;
+  var bve: (norm: number, totalMs: number, clamp: (value: number, lo: number, hi: number) => number) => number;
   var wge: (url: string, event: string) => void;
   var Mge: (url: string, blob: Blob) => void;
   var Rge: (url: string, blob: Blob, filename: string, ttlMs: number) => void;

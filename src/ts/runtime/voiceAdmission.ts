@@ -3,6 +3,9 @@
    Built by tools/ts_module.cjs into __XenTs_voiceAdmission.
    Zone: WARM (performance-room admission & control-rate gating). No audio-thread DSP work. */
 
+import { clockMs as defaultNowMs, clampNum as clampValue } from '../core/numeric';
+export { clampNum as clampValue } from '../core/numeric';
+
 export type VoiceAdmissionSource = 'particle' | 'wave' | 'drum' | 'other';
 export type VoiceAdmissionMetricKey =
   | 'transient-reduced-event'
@@ -131,10 +134,6 @@ export const DEFAULT_PITCH_BLEND_WEIGHTS: PitchBlendWeights = {
   driveResponse: 0.68,
 };
 
-export function clampValue(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
-
 export function blendFreqLog(
   fromHz: number,
   toHz: number,
@@ -234,11 +233,6 @@ export const DEFAULT_VOICE_ADMISSION_CONFIG = {
 };
 
 export const DEFAULT_VOICE_MIN_OCCUPANCY_OVERRIDE = { wave: 8 };
-
-const defaultNowMs = (): number =>
-  typeof performance !== 'undefined' && typeof performance.now === 'function'
-    ? performance.now()
-    : Date.now();
 
 export function createVoiceAdmissionController(
   config: VoiceAdmissionConfig = {},

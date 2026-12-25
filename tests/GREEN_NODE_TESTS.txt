@@ -305,3 +305,8 @@ ts_mod23_spectral_archive_codec_parity.test.cjs
 ts_mod24_granular_bridge_math_parity.test.cjs
 ts_mod25_carrier_v2_freshness_parity.test.cjs
 ts_bundle_and_storage_v2.test.cjs
+ts_audit_hardening.test.cjs
+ts_mod26_shared_numeric.test.cjs
+ts_mod27_28_spektral_synthese_donor_atlas_parity.test.cjs
+forge_interpretations.test.cjs
+ts_mod29_melodic_phrase_builders_parity.test.cjs

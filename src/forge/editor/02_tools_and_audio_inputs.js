@@ -172,9 +172,6 @@ function I4e(e) {
   for (let n = 0; n < e; n++) t[n] = 0.5 * (1 - Math.cos((2 * Math.PI * n) / Math.max(1, e - 1)));
   return t;
 }
-function Np(e, t, n) {
-  return Math.max(t, Math.min(n, e));
-}
 function E4e(e, t = 1024) {
   const n = new Float32Array(t);
   if (e.length === 0) return n;
@@ -207,7 +204,7 @@ function F4e(e, t, n = 1024) {
     if (c > 0) {
       const d = Math.sqrt(s / c),
         p = Math.sqrt(l / c);
-      r[a] = Np(p / Math.max(1e-4, d + p), 0, 1);
+      r[a] = clampNumLo(p / Math.max(1e-4, d + p), 0, 1);
     }
   }
   return r;
@@ -298,7 +295,7 @@ function KU(e, t) {
   }
   let c = 0;
   for (let d = 0; d < n.length; d++) n[d] > c && (c = n[d]);
-  if (c > 1e-6) for (let d = 0; d < n.length; d++) n[d] = Math.pow(Np(n[d] / c, 0, 1), 0.8);
+  if (c > 1e-6) for (let d = 0; d < n.length; d++) n[d] = Math.pow(clampNumLo(n[d] / c, 0, 1), 0.8);
   return n;
 }
 async function T4e(e, t) {
@@ -439,7 +436,7 @@ async function Cg(file, onProgress) {
 function sg(e, t) {
   const n = Math.max(0.05, Math.min(t.durationSec ?? Ar, e.originalDuration)),
     r = Math.max(0, e.originalDuration - n),
-    a = Np(t.startSec, 0, r),
+    a = clampNumLo(t.startSec, 0, r),
     o = Math.max(0.05, e.originalDuration - a),
     i = Math.max(0.05, Math.min(n, o));
   return { ...e, importStartSec: a, importDurationSec: i, analysisCache: void 0 };
@@ -509,12 +506,12 @@ async function PB(e, t, n, r) {
         R = p[g] ?? 0,
         k = Math.max(0, Math.abs(x - A) * 0.7 + Math.abs(M - x) * 0.7),
         I = Math.max(0, x - (v + w) * 0.5),
-        E = Np(Math.pow(Np(I * 1.8 + k * 0.95, 0, 1), 0.82) * (0.3 + R * 0.82 + x * 0.28), 0, 1),
-        F = Np(x * 0.62 + E * 0.86, 0, 1),
+        E = clampNumLo(Math.pow(clampNumLo(I * 1.8 + k * 0.95, 0, 1), 0.82) * (0.3 + R * 0.82 + x * 0.28), 0, 1),
+        F = clampNumLo(x * 0.62 + E * 0.86, 0, 1),
         L = i === "legacy" ? x : i === "transient" ? E : F;
       if (((t.data[y] = L), L > 0.001)) {
         const B = i === "legacy" ? 0 : i === "transient" ? 0.24 : 0.12;
-        t.grainData[y] = Np(b - B * R - B * 0.75 * I + x * 0.06, 0.05, 0.95);
+        t.grainData[y] = clampNumLo(b - B * R - B * 0.75 * I + x * 0.06, 0.05, 0.95);
       } else t.grainData[y] = 0.5;
     }
     f % 24 === 0 &&

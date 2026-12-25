@@ -976,16 +976,7 @@ function UQe(e) {
 }
 function KQe(e) {
   const {
-    stopLoopComposerPreview: t,
-    applyLogicView: n,
     setActiveWorkspace: r,
-    setLoopComposer: a,
-    setLoopPatternVariants: o,
-    setLoopPatternLinks: i,
-    loopPatternVariantsRef: s,
-    loopPatternLinksRef: l,
-    setSelectedMelodicProjectId: c,
-    setSelectedLoopNoteIds: d,
     setMaterialExport: p,
     setStatus: f,
     stopAllForge2Preview: b,
@@ -1000,37 +991,7 @@ function KQe(e) {
     applySelection: k,
     setSourcePreviewMode: I
   } = e;
-  (P.useEffect(() => {
-    const E = qLe();
-    if (!E) return;
-    t();
-    const F = F7(E),
-      L = M$(F);
-    (r("microtonal-logic"),
-      n("melodic"),
-      a(F),
-      hu({
-        stores: L,
-        patternVariantsRef: s,
-        patternLinksRef: l,
-        setLoopPatternVariants: o,
-        setLoopPatternLinks: i
-      }),
-      c(""),
-      d([]),
-      p((B) => ({
-        ...B,
-        name: E.name || B.name,
-        role: "loop",
-        bars: Da(E.bars),
-        guideSegments: Math.max(1, F.stepsPerBar),
-        guideMarkers: ni(F)
-          .filter((O) => O.kind === "guide" && O.repeatPerBar)
-          .map((O) => O.beat / Math.max(1, F.beatsPerBar || 4))
-      })),
-      f(`Jump-Run DNA loaded into Melodic Loop: ${E.name} · ${E.movementEvents.length} events.`));
-  }, [n, l, s, r, a, i, o, p, d, c, f, t]),
-    P.useEffect(() => {
+  P.useEffect(() => {
       const E = zQ("canonical");
       if (!E) return;
       let F = !1;
@@ -1075,7 +1036,7 @@ function KQe(e) {
           F = !0;
         }
       );
-    }, [k, r, M, p, g, y, w, A, x, I, v, f, R, b]));
+    }, [k, r, M, p, g, y, w, A, x, I, v, f, R, b]);
 }
 function ty(e) {
   window.dispatchEvent(new CustomEvent($Qe, { detail: e }));
@@ -1391,16 +1352,7 @@ function JQe(e) {
 }
 function ZQe(e) {
   (KQe({
-    stopLoopComposerPreview: e.stopLoopComposerPreview,
-    applyLogicView: e.applyLogicView,
     setActiveWorkspace: e.setActiveWorkspace,
-    setLoopComposer: e.setLoopComposer,
-    setLoopPatternVariants: e.setLoopPatternVariants,
-    setLoopPatternLinks: e.setLoopPatternLinks,
-    loopPatternVariantsRef: e.loopPatternVariantsRef,
-    loopPatternLinksRef: e.loopPatternLinksRef,
-    setSelectedMelodicProjectId: e.setSelectedMelodicProjectId,
-    setSelectedLoopNoteIds: e.setSelectedLoopNoteIds,
     setMaterialExport: e.setMaterialExport,
     setStatus: e.setStatus,
     stopAllForge2Preview: e.stopAllForge2Preview,

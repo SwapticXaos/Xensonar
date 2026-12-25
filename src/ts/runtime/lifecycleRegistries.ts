@@ -3,6 +3,9 @@
    Built by tools/ts_module.cjs into __XenTs_lifecycleRegistries.
    Zone: WARM/COLD (resource registration & release tracking; zero DOM/AudioNode writes). */
 
+import { clockMs as nowPerfMs } from '../core/numeric';
+export { clockMs as nowPerfMs } from '../core/numeric';
+
 export type LiveRuntimeResourceStatus = 'active' | 'released' | 'replaced' | 'unknown' | 'failed';
 
 export interface LiveRuntimeResourceInput {
@@ -61,12 +64,6 @@ const activeResources = new Map<string, LiveRuntimeResourceRecord>();
 const labelStats = new Map<string, LiveRuntimeResourceStats>();
 const eventHistory: LiveRuntimeResourceRecord[] = [];
 let nextAutoResourceId = 1;
-
-export function nowPerfMs(): number {
-  return typeof performance !== 'undefined' && typeof performance.now === 'function'
-    ? performance.now()
-    : Date.now();
-}
 
 function resolveResourceId(input: LiveRuntimeResourceInput): string {
   if (input.id?.trim()) return input.id.trim();

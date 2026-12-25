@@ -2385,6 +2385,11 @@ function Nre({
     "data-xen-drag-zone": __xenIsDesktop() ? "" : void 0,
     style: __xenIsDesktop() ? { cursor: "grab" } : void 0,
     className: "p-4 border-b border-neutral-800 flex justify-between items-center bg-black",
+    // HEADER-FOCUS-01: a mouse click must not leave the focus up here: Psy Lab and the Multitrack Studio only take keys from inside their room.
+    // Keyboard activation (detail 0) keeps the focus.
+    onClick: (e) => {
+      e.detail > 0 && e.target.closest?.("button")?.blur();
+    },
     children: [
       u.jsxs("div", {
         className: "flex items-center gap-3",

@@ -1014,7 +1014,7 @@ function M5e(e) {
   return { linkCount: t, meanContinuityScore: n, meanDeltaBins: r, strongestContinuityScore: a };
 }
 function $O(e, t) {
-  return t <= 1e-9 ? 0 : dx(e / t);
+  return t <= 1e-9 ? 0 : clampUnit(e / t);
 }
 function _U(e, t) {
   return (e - t) / Math.max(1e-6, e + t);
@@ -1066,9 +1066,9 @@ function jU(e, t, n) {
   const r = Math.max(1, e.width || t?.width || 1),
     a = w5e(t),
     o = R5e(t, n),
-    i = dx(e.stats.activeDurationRatio),
-    s = dx(a.ratio),
-    l = dx(o.ratio);
+    i = clampUnit(e.stats.activeDurationRatio),
+    s = clampUnit(a.ratio),
+    l = clampUnit(o.ratio);
   return {
     width: r,
     presenceActiveColumnRatio: i,
