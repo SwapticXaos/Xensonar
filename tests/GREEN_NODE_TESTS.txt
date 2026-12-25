@@ -296,6 +296,7 @@ ts_mod16_local_field_curves_parity.test.cjs
 ts_mod17_harmonic_xplore_lens_parity.test.cjs
 ts_mod30_31_carrier_projection_parity.test.cjs
 ts_mod32_resonance_body_parity.test.cjs
+ts_mod33_mycelium_voices_parity.test.cjs
 ts_mod19_melodic_loop_domain_parity.test.cjs
 ts_mod20_spectral_grid_raster_parity.test.cjs
 xenpolar_ts_contracts.test.cjs

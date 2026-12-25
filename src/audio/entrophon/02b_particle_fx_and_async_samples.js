@@ -138,7 +138,7 @@ function owe(e, t, n, r, a) {
         F = k(i.createBiquadFilter()),
         L = k(i.createGain());
       ((I.type = "bandpass"),
-        I.frequency.setValueAtTime(s2(M * 0.78 + b * 0.22, 70, 6200), w),
+        I.frequency.setValueAtTime(foldIntoRange(M * 0.78 + b * 0.22, 70, 6200), w),
         I.Q.setValueAtTime(t.q, w),
         (E.type = "highpass"),
         E.frequency.setValueAtTime(t.highpassHz, w),
@@ -187,7 +187,7 @@ function owe(e, t, n, r, a) {
     x = t.voices.slice(0, Math.max(1, a?.voiceBudget ?? t.voices.length));
   for (const A of x) {
     const M = s + (A.delay ?? 0),
-      v = s2(n * A.ratio, 50, 4200);
+      v = foldIntoRange(n * A.ratio, 50, 4200);
     if (a?.renderClass === "particle" && M - i.currentTime >= 0.005) {
       const w = v * 2 ** ((A.detuneCents ?? 0) / 1200),
         R = g6(i, A.type, w, 3);
@@ -206,7 +206,7 @@ function owe(e, t, n, r, a) {
                   frequency: w,
                   type: A.type,
                   filters: [
-                    { type: "bandpass", frequency: s2(v * 0.78 + b * 0.22, 70, 6200), q: t.q },
+                    { type: "bandpass", frequency: foldIntoRange(v * 0.78 + b * 0.22, 70, 6200), q: t.q },
                     { type: "highpass", frequency: t.highpassHz, q: 1 },
                     { type: "lowpass", frequency: t.lowpassHz, q: 1 }
                   ],

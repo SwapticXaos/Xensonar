@@ -8,7 +8,7 @@
    (src/rhythm/02c_room_persistence_and_stage_shell.js), `dH`, `uH` (src/rhythm/02b_room_shell_and_playfield_handlers.js).
    Zone: WARM (the drone derives its body when an input changed; no DOM, no timers, no audio nodes). */
 
-import { clampNum, lerpNum } from '../core/numeric';
+import { clampNum, foldIntoRange, lerpNum } from '../core/numeric';
 
 /* ============================================================================
  * 1. Exciter profiles
@@ -509,14 +509,6 @@ const DRONE_VOICINGS: Record<string, BodyVoicing> = {
     groupBias: { formant: 1.12, roughness: 1.08 }
   },
 };
-
-/** Octave shifts until the frequency lies in the range; unusable values start at the lower edge. */
-function foldIntoRange(hz: number, min: number, max: number): number {
-  let folded = Number.isFinite(hz) && hz > 0 ? hz : min;
-  while (folded < min) folded *= 2;
-  while (folded > max) folded /= 2;
-  return clampNum(folded, min, max);
-}
 
 const DEFAULT_RATIOS = [1.18, 1.46, 1.94];
 const MODE_LEVELS = [1.1, 0.92, 0.72, 0.52];

@@ -847,7 +847,7 @@ function __wave39Body(e, profile, frequency, gain, options) {
       ticket=options?.acquireVoice?.();if(options?.acquireVoice&&!ticket){reservation.host.cancelUnsubmitted(reservation.token);return false;}
       const peak=Math.max(2e-4,level*(ticket?.gainScale??1));
       route.waveEncoder.begin(reservation,2,waveform,false,Math.ceil((profile.duration+tail)*sr),64,immediate)
-        .set(8,freq).set(12,peak).set(49,s2(filterFreq*.78+modal*.22,70,6200)).set(50,profile.q)
+        .set(8,freq).set(12,peak).set(49,foldIntoRange(filterFreq*.78+modal*.22,70,6200)).set(50,profile.q)
         .set(51,profile.highpassHz).set(52,profile.lowpassHz).set(53,profile.attack*sr).set(54,profile.duration*sr);
       const result=__wave39Submit(reservation,release,false,ctx,null,null,options?.holdSession);
       if(result)e.recordAudioPressureCount('room3-body-exciter',waveform===4?'buffer-source-start':'oscillator-start',1);
@@ -856,7 +856,7 @@ function __wave39Body(e, profile, frequency, gain, options) {
   };
   const count=Math.min(profile.voices.length,Math.max(1,options?.voiceBudget??profile.voices.length));
   for(let i=0;i<count;i++){
-    const voice=profile.voices[i],base=s2(frequency*voice.ratio,50,4200),pitch=base*2**((voice.detuneCents??0)/1200);
+    const voice=profile.voices[i],base=foldIntoRange(frequency*voice.ratio,50,4200),pitch=base*2**((voice.detuneCents??0)/1200);
     emit({sine:0,triangle:1,sawtooth:2,square:3}[voice.type],pitch,scaled*coupling*profile.bodyGain*voice.gain,voice.delay??0,.06,base);
   }
   if(profile.noiseGain>0&&e.noiseBuffer)emit(4,modal*1.4,scaled*coupling*profile.bodyGain*profile.noiseGain,0,.04);

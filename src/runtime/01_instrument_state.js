@@ -2731,12 +2731,6 @@ const mu = 1100,
         return "classicOffbeat";
     }
   },
-  s2 = (e, t, n) => {
-    let r = Number.isFinite(e) && e > 0 ? e : t;
-    for (; r < t;) r *= 2;
-    for (; r > n;) r /= 2;
-    return clampNum(r, t, n);
-  },
   JJ = () =>
     typeof MediaRecorder > "u"
       ? ""
