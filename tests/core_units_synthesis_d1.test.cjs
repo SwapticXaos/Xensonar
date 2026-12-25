@@ -214,14 +214,33 @@ test('BDAR-D2a Boundary Shadow Ledger caps at 64 entries and Nodal admission gat
   assert.equal(snap.recent[0].reason, 'err-16');
   assert.equal(snap.recent[63].reason, 'err-79');
 
-  // Verify all 3 D2a boundaries are wired in production JS
+  // Verify ALL 7 rooms (Nodal, Multitrack, Wave, Live, PsyLab, Melodic, Forge) are wired on Stage C2/C3
   for (const [rel, marker] of [
     ['src/nodal/04b_live_player_and_admission.js', "recordBoundaryShadow('nodal.admission'"],
     ['src/post-oct/032-xen-room-multitrack.js', "recordBoundaryShadow('multitrack.project.load'"],
     ['src/post-oct/032-xen-room-multitrack.js', "recordBoundaryShadow('multitrack.inbox.consume'"],
     ['src/post-oct/015d-xen-wave-ui-transfer-and-analysis-w01.js', "recordBoundaryShadow('wave.transfer.multitrack'"],
+    ['src/rhythm/liveTempoMap.js', "'live.tempo.segment'"],
+    ['src/post-oct/034-xen-room-psylab.js', "recordBoundaryShadow('psylab.store.save'"],
+    ['src/rooms/06b_canonical_room_shell_and_transfers.js', "'melodic.wheel.handoff'"],
+    ['src/forge/hybrid/06_job_capture.js', "recordBoundaryShadow('forge.workbench.params'"],
   ]) {
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-    assert.ok(src.includes(marker), `${rel} must wire D2a Shadow Validation (${marker})`);
+    assert.ok(src.includes(marker), `${rel} must wire D2 Shadow Validation (${marker})`);
   }
+
+  // Exercise real Live Room tempo map segment push under Shadow Validation (zero drift)
+  const liveContractsCode = compileOne(path.join(ROOT, 'src/ts/live/liveRoomContracts.ts'));
+  const liveTempoSrc = fs.readFileSync(path.join(ROOT, 'src/rhythm/liveTempoMap.js'), 'utf8');
+  const liveBox = { Math, Number, String, Object, Map, Set, Array, Date, globalThis: {} };
+  liveBox.globalThis = liveBox;
+  vm.runInNewContext(unitsCode + '\n' + liveContractsCode + '\n' + liveTempoSrc + '\nglobalThis.__T = __XenLiveTempo;', liveBox);
+  liveBox.__XenTs_units.resetBoundaryShadowForTests();
+  const fakeCtx = { currentTime: 1.0, state: 'running' };
+  liveBox.__T.sync(120, fakeCtx);
+  assert.equal(liveBox.__T.request(140, 4, () => {}), true);
+  assert.equal(liveBox.__T.begin(8), true);
+  const liveSnap = liveBox.__XenTs_units.snapshotBoundaryShadow();
+  assert.equal(liveSnap.byBoundary['live.tempo.segment'].checked, 1);
+  assert.equal(liveSnap.byBoundary['live.tempo.segment'].mismatches, 0);
 });

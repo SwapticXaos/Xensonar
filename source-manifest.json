@@ -286,6 +286,7 @@
         "src/ts/runtime/sharedSoundCatalog.ts",
         "src/ts/runtime/lifecycleRegistries.ts",
         "src/ts/runtime/rootFollowCrisisPolicy.ts",
+        "src/ts/runtime/rootFollowBufferPlan.ts",
         "src/runtime/instrument/04_performance_and_output_profiles.js",
         "src/audio/rfl/01_resident_worklet.js",
         "src/audio/rfl/02_fragment_preparation.js",

@@ -19,6 +19,7 @@ function phraseRequested(draft){
  function inputs(draft,prepared){
   const runtime=Vt.getSnapshot();
   const workbench=draft?.config??__F341Workbench.getConfig();
+  if(globalThis.__XenForgeContracts&&globalThis.__XenTs_units&&workbench?.params){globalThis.__XenTs_units.recordBoundaryShadow('forge.workbench.params',globalThis.__XenForgeContracts.validateRichTransferParams(workbench.params));}
   if(!phraseRequested(draft))return {runtime,config:workbench,passage:null};
   const spec=selectionSpec(),passage=prepared?.passage??__ForgePassageImplant.passages.peek(spec);
   const donor=passage&&__ForgePassageImplant.passages.preparedDonor();

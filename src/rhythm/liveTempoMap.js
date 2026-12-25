@@ -137,6 +137,12 @@ const __XenLiveTempo = (() => {
         b1: startBeat + durationBeats, t1: startSec + 60 / bpmPerBeat * Math.log(targetBpm / startBpm),
         to: targetBpm, commit });
     }
+    if (globalThis.__XenLiveRoomContracts && globalThis.__XenTs_units) {
+      globalThis.__XenTs_units.recordBoundaryShadow(
+        'live.tempo.segment',
+        globalThis.__XenLiveRoomContracts.validateTempoMapSegment(latestSegment())
+      );
+    }
     rampFinished = false;
     emitChange();
     return true;

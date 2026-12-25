@@ -3,6 +3,12 @@ async function __xenApplyWheelMelodicHandoff(intent, api) {
     return false;
   const candidate = intent.candidate;
   const composer = $n(candidate.composer);
+  if (globalThis.__XenMelodicContracts && globalThis.__XenTs_units) {
+    globalThis.__XenTs_units.recordBoundaryShadow(
+      'melodic.wheel.handoff',
+      globalThis.__XenMelodicContracts.validateForgeTransferRequest({ route: intent.route, composer })
+    );
+  }
   const variants = Bi(candidate.patternVariants),
     links = Di(candidate.patternLinks);
   api.patternVariantsRef.current = variants;

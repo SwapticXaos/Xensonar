@@ -579,204 +579,34 @@ function jbe(e) {
 
 /* ============================================================================
  * 5. Granular Window & Bounded Buffer Shadow Transfer Utilities
+ *    TS-MOD-14 -> src/ts/runtime/rootFollowBufferPlan.ts
  * ========================================================================== */
 
-const ei = (e, t, n) => Math.max(t, Math.min(n, Number.isFinite(e) ? e : t));
-
+const ei = __XenTs_rootFollowBufferPlan.clampBufferPlanNumber;
+const T3 = __XenTs_rootFollowBufferPlan.clampBufferPlanNumber;
 function Gbe(e) {
-  return {
-    version: 1,
-    lane: "root-follow-material-granular",
-    mode: e.mode,
-    entryId: e.entryId,
-    audioNowSec: e.audioNowSec,
-    transportAnchorSec: e.transportAnchorSec,
-    desiredLoopDurationSec: e.desiredLoopDurationSec,
-    sourceDurationSec: e.sourceDurationSec,
-    loopStartSec: e.loopStartSec,
-    loopEndSec: e.loopEndSec,
-    crisis: {
-      densityScale: e.envelope.densityScale,
-      lateGrainStrategy: e.envelope.lateGrainStrategy,
-      staleWindowMs: e.envelope.staleWindowMs,
-      preventCatchUpStorm: e.envelope.preventCatchUpStorm,
-      sourcePresetId: e.envelope.sourcePresetId,
-    },
-    tuning: {
-      grainWindowMs: ei(e.settings.windowMs, 4, 240),
-      grainStepMs: ei(e.settings.stepMs, 2, 240),
-      maxGrainsPerWindow: Math.round(ei(e.settings.maxGrainsPerWindow, 1, 256)),
-      microDensity: ei(e.settings.microDensity, 0, 8),
-      jitter: ei(e.settings.jitter, 0, 1),
-      sourceSpread: ei(e.settings.sourceSpread, 0, 1),
-    },
-    windows: [],
-    preservesLegacyMaterialPath: !0,
-    hasSampleBufferTransfer: e.hasSampleBufferTransfer === !0,
-    activeAudioPath: e.activeAudioPath === !0,
-  };
+  return __XenTs_rootFollowBufferPlan.createRootFollowGranularWorkletRenderPlan(e);
 }
-
 function F3(e, t) {
-  if (e.windows.length >= 96) return;
-  const n = ei(t.windowStartSec, 0, Number.MAX_SAFE_INTEGER);
-  const r = ei(t.windowDurationSec, 0.001, 8);
-  const a = ei(t.sourceOffsetSec, 0, Number.MAX_SAFE_INTEGER);
-  const o = ei(t.sourceDurationSec, 0.001, 8);
-  const i = ei(t.playbackRate, 0.03125, 32);
-  const s = ei(t.targetHz, 1, 2e4);
-  const l = ei(t.anchorHz, 1, 2e4);
-  e.windows.push({
-    id: t.id || `${e.entryId}:${e.mode}:${Math.round(n * 1e3)}:${e.windows.length}`,
-    mode: t.mode,
-    quality: t.quality,
-    windowStartSec: n,
-    windowDurationSec: r,
-    sourceOffsetSec: a,
-    sourceDurationSec: o,
-    playbackRate: i,
-    targetHz: s,
-    anchorHz: l,
-    densityScale: ei(t.densityScale, 0, 1),
-  });
+  return __XenTs_rootFollowBufferPlan.appendRootFollowGranularWorkletWindow(e, t);
 }
-
-const T3 = (e, t, n) => Math.max(t, Math.min(n, Number.isFinite(e) ? e : t));
-const L3 = new WeakMap();
-let Hbe = 1;
-
 function Vbe(e) {
-  const t = L3.get(e);
-  if (t) return t;
-  const n = Hbe++;
-  L3.set(e, n);
-  return n;
+  return __XenTs_rootFollowBufferPlan.getRootFollowBufferIdentityId(e);
 }
-
 function Wbe(e) {
-  return [
-    e.entryId,
-    Vbe(e.buffer),
-    Math.max(1, Math.round(e.buffer.sampleRate || 44100)),
-    Math.max(0, e.buffer.length || 0),
-    Math.round(e.loopStartSec * 1e5),
-    Math.round(e.loopEndSec * 1e5),
-  ].join(":");
+  return __XenTs_rootFollowBufferPlan.buildRootFollowBufferCacheKey(e);
 }
-
-/** Computes peak, RMS, and 512-point stride checksum for a PCM channel slice. */
 function qbe(e) {
-  let t = 0;
-  let n = 0;
-  let r = 0;
-  const a = Math.max(1, Math.floor(e.length / 512));
-  for (let i = 0; i < e.length; i += 1) {
-    const s = Number.isFinite(e[i]) ? e[i] : 0;
-    const l = Math.abs(s);
-    if (l > t) t = l;
-    n += s * s;
-    if (i % a === 0) {
-      r = (r + Math.round((s + 1) * 1000003) + i) % 2147483647;
-    }
-  }
-  const o = e.length > 0 ? Math.sqrt(n / e.length) : 0;
-  return {
-    peak: Math.round(t * 1e6) / 1e6,
-    rms: Math.round(o * 1e6) / 1e6,
-    checksum: r,
-  };
+  return __XenTs_rootFollowBufferPlan.computePcmSliceStats(e);
 }
-
 function Qbe(e, t, n, r) {
-  const a = new Float32Array(r);
-  if (typeof e.copyFromChannel === "function") {
-    e.copyFromChannel(a, t, n);
-    return a;
-  }
-  const o = e.getChannelData(t);
-  a.set(o.subarray(n, Math.min(o.length, n + r)));
-  return a;
+  return __XenTs_rootFollowBufferPlan.copyAudioBufferChannelSlice(e, t, n, r);
 }
-
 function B3(e) {
-  const t = Math.max(1, Math.round(e.buffer.sampleRate || 44100));
-  const n = Math.max(0, e.buffer.length || 0);
-  const r = Math.max(0, e.buffer.duration || n / t);
-  const a = T3(e.loopStartSec, 0, Math.max(0, r - 0.001));
-  const o = T3(e.loopEndSec, a + 0.001, Math.max(a + 0.001, r));
-  const i = Math.max(512, Math.min(4194304, Math.round(e.maxTransferFrames ?? 8192)));
-  const s = Math.max(0, Math.min(n, Math.floor(a * t)));
-  const l = Math.max(0, n - s);
-  const c = Math.max(1, Math.floor((o - a) * t));
-  const d = Math.max(1, Math.min(i, l || i, c || i));
-  const p = Math.max(0, e.buffer.numberOfChannels || 0);
-  const f = Math.max(1, Math.min(2, Math.round(e.maxChannels ?? 2)));
-  const b = [];
-  const g = e.diagnosticStats !== !1;
-
-  for (let M = 0; M < Math.min(p, f); M += 1) {
-    const v = Qbe(e.buffer, M, s, d);
-    const w = g ? qbe(v) : { peak: 0, rms: 0, checksum: 0 };
-    b.push({ channelIndex: M, frameCount: v.length, data: v, ...w });
-  }
-
-  const y = b.reduce((M, v) => M + v.data.byteLength, 0);
-  const x = b.reduce((M, v) => (M + v.checksum + v.channelIndex) % 2147483647, 0);
-  const A = [e.entryId, t, p, n, Math.round(a * 1e3), Math.round(o * 1e3), s, d, x].join(":");
-
-  return {
-    version: 1,
-    lane: "root-follow-material-buffer-shadow",
-    entryId: e.entryId,
-    audioNowSec: e.audioNowSec,
-    sampleRate: t,
-    numberOfChannels: p,
-    sourceFrameCount: n,
-    durationSec: r,
-    loopStartSec: a,
-    loopEndSec: o,
-    transferStartFrame: s,
-    transferFrameCount: d,
-    transferDurationSec: d / t,
-    transferByteLength: y,
-    transferSignature: A,
-    transferKind: "bounded-shadow-window",
-    channels: b,
-    preservesLegacyMaterialPath: !0,
-    activeAudioPath: !1,
-    hasSampleBufferTransfer: !0,
-    transfersFullSourceBuffer: !1,
-  };
+  return __XenTs_rootFollowBufferPlan.buildRootFollowBufferShadowTransfer(e);
 }
-
 function rL(e) {
-  return {
-    version: 1,
-    lane: e.lane,
-    entryId: e.entryId,
-    sampleRate: e.sampleRate,
-    numberOfChannels: e.numberOfChannels,
-    sourceFrameCount: e.sourceFrameCount,
-    durationSec: Math.round(e.durationSec * 1e4) / 1e4,
-    loopStartSec: Math.round(e.loopStartSec * 1e4) / 1e4,
-    loopEndSec: Math.round(e.loopEndSec * 1e4) / 1e4,
-    transferStartFrame: e.transferStartFrame,
-    transferFrameCount: e.transferFrameCount,
-    transferDurationSec: Math.round(e.transferDurationSec * 1e4) / 1e4,
-    transferByteLength: e.transferByteLength,
-    transferSignature: e.transferSignature,
-    channelSummaries: e.channels.map((t) => ({
-      channelIndex: t.channelIndex,
-      frameCount: t.frameCount,
-      peak: t.peak,
-      rms: t.rms,
-      checksum: t.checksum,
-    })),
-    preservesLegacyMaterialPath: e.preservesLegacyMaterialPath,
-    activeAudioPath: e.activeAudioPath,
-    hasSampleBufferTransfer: e.hasSampleBufferTransfer,
-    transfersFullSourceBuffer: e.transfersFullSourceBuffer,
-  };
+  return __XenTs_rootFollowBufferPlan.summarizeRootFollowBufferShadowTransfer(e);
 }
 
 function aW(e) {

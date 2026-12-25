@@ -206,15 +206,20 @@ test('07_governor_and_drums.js: drum pattern builders (PL, IL) & 18 kit definiti
 });
 
 test('02_rfl_worklet.js: load-shedding pressure & late-slice resync math (tW, zbe, Sye)', () => {
+  const { compileOne } = require(path.join(ROOT, 'tools/ts_module.cjs'));
+  const ts13 = compileOne(path.join(ROOT, 'src/ts/runtime/rootFollowCrisisPolicy.ts'));
+  const ts14 = compileOne(path.join(ROOT, 'src/ts/runtime/rootFollowBufferPlan.ts'));
   const src = fs.readFileSync(path.join(ROOT, 'src/audio/02_rfl_worklet.js'), 'utf8');
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo));
   const ctx = vm.createContext({
     Math,
     Number,
+    String,
     Array,
     Object,
     Map,
     Set,
+    WeakMap,
     Float32Array,
     Promise,
     lu: clamp,
@@ -225,7 +230,7 @@ test('02_rfl_worklet.js: load-shedding pressure & late-slice resync math (tW, zb
     setTimeout,
     clearTimeout,
   });
-  const mod = vm.runInContext(`(() => { ${src}\n return { tW, zbe, Sye }; })()`, ctx);
+  const mod = vm.runInContext(`${ts13}\n${ts14}\n(() => { ${src}\n return { tW, zbe, Sye }; })()`, ctx);
   const lowEnv = mod.tW({ pressureBias: 0.1, policy: { densityReductionUnderLoad: 0.6 } });
   const highEnv = mod.tW({ pressureBias: 0.95, policy: { densityReductionUnderLoad: 0.6 } });
   assert.equal(lowEnv.densityScale, 1, 'Low pressure should keep full grain density');
