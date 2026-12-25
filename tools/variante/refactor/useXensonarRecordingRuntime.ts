@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type RecordingRuntimeOptions = {
   setStatus: (status: string) => void;
@@ -8,8 +8,30 @@ export function useXensonarRecordingRuntime({ setStatus }: RecordingRuntimeOptio
   const recorderDestinationRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
+  const recordingUrlRef = useRef<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
+
+  useEffect(
+    () => () => {
+      const rec = mediaRecorderRef.current;
+      mediaRecorderRef.current = null;
+      if (rec) {
+        try {
+          rec.ondataavailable = null;
+          rec.onstop = null;
+          if (rec.state !== "inactive") rec.stop();
+        } catch {}
+      }
+      if (recordingUrlRef.current) {
+        try {
+          URL.revokeObjectURL(recordingUrlRef.current);
+        } catch {}
+        recordingUrlRef.current = null;
+      }
+    },
+    []
+  );
 
   const toggleReadyRecording = useCallback(() => {
     const dest = recorderDestinationRef.current;
@@ -30,8 +52,9 @@ export function useXensonarRecordingRuntime({ setStatus }: RecordingRuntimeOptio
       recorder.onstop = () => {
         const blob = new Blob(recordedChunksRef.current, { type: "audio/webm" });
         const url = URL.createObjectURL(blob);
+        recordingUrlRef.current = url;
         setRecordingUrl((prev) => {
-          if (prev) URL.revokeObjectURL(prev);
+          if (prev && prev !== url) URL.revokeObjectURL(prev);
           return url;
         });
         setStatus("Recording ready");

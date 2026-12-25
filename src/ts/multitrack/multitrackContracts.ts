@@ -3,22 +3,40 @@
    Compiled by tools/ts_module.cjs into __XenTs_multitrackContracts (also published as
    globalThis.__XenMultitrackContracts). Zone: COLD/WARM (zero audio-thread allocations). */
 
-declare const __mtUnitBrand: unique symbol;
+import type {
+  AudioSeconds,
+  BeatDuration,
+  BeatPosition,
+  Cents,
+  Decibels,
+  Milliseconds,
+  NormalizedUnit,
+  SampleCount,
+  SampleIndex,
+  SampleRateHz,
+  StereoPan,
+  TempoBpm,
+  TrackId,
+  XenBranded,
+} from '../core/units';
 
-export type BeatPosition = number & { readonly [__mtUnitBrand]: 'beatPosition' };
-export type BeatDuration = number & { readonly [__mtUnitBrand]: 'beatDuration' };
-export type AudioSeconds = number & { readonly [__mtUnitBrand]: 'seconds' };
-export type Milliseconds = number & { readonly [__mtUnitBrand]: 'milliseconds' };
-export type SampleIndex = number & { readonly [__mtUnitBrand]: 'sampleIndex' };
-export type SampleCount = number & { readonly [__mtUnitBrand]: 'sampleCount' };
-export type SampleRateHz = number & { readonly [__mtUnitBrand]: 'sampleRateHz' };
-export type TempoBpm = number & { readonly [__mtUnitBrand]: 'tempoBpm' };
-export type Decibels = number & { readonly [__mtUnitBrand]: 'decibels' };
-export type StereoPan = number & { readonly [__mtUnitBrand]: 'stereoPan' };
-export type NormalizedUnit = number & { readonly [__mtUnitBrand]: 'normalized01' };
-export type Cents = number & { readonly [__mtUnitBrand]: 'cents' };
-export type TrackId = string & { readonly [__mtUnitBrand]: 'trackId' };
-export type ClipId = string & { readonly [__mtUnitBrand]: 'clipId' };
+export type {
+  AudioSeconds,
+  BeatDuration,
+  BeatPosition,
+  Cents,
+  Decibels,
+  Milliseconds,
+  NormalizedUnit,
+  SampleCount,
+  SampleIndex,
+  SampleRateHz,
+  StereoPan,
+  TempoBpm,
+  TrackId,
+};
+
+export type ClipId = XenBranded<string, 'clipId'>;
 
 export const MT_DB_NAME = 'xensonar-multitrack-v1';
 export const MT_STORE_NAME = 'projects';

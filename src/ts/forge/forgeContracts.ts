@@ -3,19 +3,31 @@
    Donor Workshop, Rich Transfer, Dual Donor, and Hearing UI).
    Zone: COLD/WARM (zero audio-thread allocations). */
 
-declare const __forgeUnitBrand: unique symbol;
+import type {
+  AudioSeconds,
+  FrequencyHz,
+  Milliseconds,
+  NormalizedUnit,
+  SampleCount,
+  SampleIndex,
+  SampleRateHz,
+  XenBranded,
+} from '../core/units';
 
-export type FrequencyHz = number & { readonly [__forgeUnitBrand]: 'frequencyHz' };
-export type AudioSeconds = number & { readonly [__forgeUnitBrand]: 'audioSeconds' };
-export type Milliseconds = number & { readonly [__forgeUnitBrand]: 'milliseconds' };
-export type SampleIndex = number & { readonly [__forgeUnitBrand]: 'sampleIndex' };
-export type SampleCount = number & { readonly [__forgeUnitBrand]: 'sampleCount' };
-export type SampleRateHz = number & { readonly [__forgeUnitBrand]: 'sampleRateHz' };
-export type DetuneAmount = number & { readonly [__forgeUnitBrand]: 'detuneBipolar11' };
-export type NormalizedUnit = number & { readonly [__forgeUnitBrand]: 'normalized01' };
-export type GridRow = number & { readonly [__forgeUnitBrand]: 'gridRow' };
-export type GridCol = number & { readonly [__forgeUnitBrand]: 'gridCol' };
-export type DonorId = string & { readonly [__forgeUnitBrand]: 'donorId' };
+export type {
+  AudioSeconds,
+  FrequencyHz,
+  Milliseconds,
+  NormalizedUnit,
+  SampleCount,
+  SampleIndex,
+  SampleRateHz,
+};
+
+export type DetuneAmount = XenBranded<number, 'detuneBipolar11'>;
+export type GridRow = XenBranded<number, 'gridRow'>;
+export type GridCol = XenBranded<number, 'gridCol'>;
+export type DonorId = XenBranded<string, 'donorId'>;
 
 export const FORGE_CONTRACTS_VERSION = 'forge-contracts-v1';
 export const FORGE_MIN_HZ = 20;

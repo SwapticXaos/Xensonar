@@ -3,21 +3,37 @@
    DJ Mix Stage, Drum Rack/DUB03, Voice/RFL Ownership, and V2 Sessions).
    Zone: COLD/WARM (zero audio-thread allocations). */
 
-declare const __liveUnitBrand: unique symbol;
+import type {
+  AudioSeconds,
+  BeatDuration,
+  BeatPosition,
+  Cents,
+  Decibels,
+  FrequencyHz,
+  Milliseconds,
+  NormalizedUnit,
+  SampleRateHz,
+  StereoPan,
+  TempoBpm,
+  XenBranded,
+} from '../core/units';
 
-export type TempoBpm = number & { readonly [__liveUnitBrand]: 'tempoBpm' };
-export type BeatPosition = number & { readonly [__liveUnitBrand]: 'beatPosition' };
-export type BeatDuration = number & { readonly [__liveUnitBrand]: 'beatDuration' };
-export type SixteenthIndex = number & { readonly [__liveUnitBrand]: 'sixteenthIndex' };
-export type AudioSeconds = number & { readonly [__liveUnitBrand]: 'audioSeconds' };
-export type Milliseconds = number & { readonly [__liveUnitBrand]: 'milliseconds' };
-export type FrequencyHz = number & { readonly [__liveUnitBrand]: 'frequencyHz' };
-export type Cents = number & { readonly [__liveUnitBrand]: 'cents' };
-export type Decibels = number & { readonly [__liveUnitBrand]: 'decibels' };
-export type StereoPan = number & { readonly [__liveUnitBrand]: 'stereoPan' };
-export type NormalizedUnit = number & { readonly [__liveUnitBrand]: 'normalized01' };
-export type SampleRateHz = number & { readonly [__liveUnitBrand]: 'sampleRateHz' };
-export type VoiceLaneId = string & { readonly [__liveUnitBrand]: 'voiceLaneId' };
+export type {
+  AudioSeconds,
+  BeatDuration,
+  BeatPosition,
+  Cents,
+  Decibels,
+  FrequencyHz,
+  Milliseconds,
+  NormalizedUnit,
+  SampleRateHz,
+  StereoPan,
+  TempoBpm,
+};
+
+export type SixteenthIndex = XenBranded<number, 'sixteenthIndex'>;
+export type VoiceLaneId = XenBranded<string, 'voiceLaneId'>;
 
 export const LIVE_CONTRACTS_VERSION = 'live-room-contracts-v1';
 export const LIVE_RAMP_MIN_BPM = 40;

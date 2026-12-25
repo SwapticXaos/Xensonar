@@ -17,7 +17,7 @@ for(const n of ['hs'])src+=declaration('src/app/forge/03_spectral_grid_and_archi
 for(const n of ['mNe','lx'])src+=declaration('src/app/forge/05_forge_state_and_analysis.js',n)+'\n';
 for(const n of ['__fSpeed2OfflineWaveform','r5e','a5e'])src+=declaration('src/app/forge/07_preview_cache_and_controls.js',n)+'\n';
 src+=declaration('src/app/forge/07_preview_cache_and_controls.js','o5e','class')+'\n';
-src+=declaration('src/app/forge/02_boot_and_workspace_tools.js','ph','class')+'\n';
+src+=declaration('src/app/forge/02b_workspace_pattern_and_bass_tools.js','ph','class')+'\n';
 src+=declaration('src/forge/fractalia/00_legacy_f2.js','fft')+'\nconst __Fractalia={core:{fft}};\n';
 src+=read('src/forge/dsp/08_pure_dieter_worker.js')+'\n'+read('src/forge/stamps/01_atlas_2026_bridge.js')+'\n'+read('src/forge/stamps/02_atlas_audition.js');
 vm.runInContext(src,sandbox);

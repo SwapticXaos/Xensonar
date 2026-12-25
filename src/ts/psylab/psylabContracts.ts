@@ -3,19 +3,32 @@
    Compiled by tools/ts_module.cjs into __XenTs_psylabContracts (also published as
    globalThis.__XenPsyLabContracts). Zone: COLD/WARM (zero audio-thread allocations). */
 
-declare const __psyUnitBrand: unique symbol;
+import type {
+  AudioSeconds,
+  BipolarUnit,
+  Cents,
+  FrequencyHz,
+  Milliseconds,
+  NormalizedUnit,
+  SampleRateHz,
+  TempoBpm,
+  XenBranded,
+} from '../core/units';
 
-export type FrequencyHz = number & { readonly [__psyUnitBrand]: 'frequencyHz' };
-export type Cents = number & { readonly [__psyUnitBrand]: 'cents' };
-export type AudioSeconds = number & { readonly [__psyUnitBrand]: 'seconds' };
-export type Milliseconds = number & { readonly [__psyUnitBrand]: 'milliseconds' };
-export type NormalizedUnit = number & { readonly [__psyUnitBrand]: 'normalized01' };
-export type BipolarUnit = number & { readonly [__psyUnitBrand]: 'bipolar11' };
-export type MidiVelocity = number & { readonly [__psyUnitBrand]: 'midiVelocity' };
-export type TempoBpm = number & { readonly [__psyUnitBrand]: 'tempoBpm' };
-export type SampleRateHz = number & { readonly [__psyUnitBrand]: 'sampleRateHz' };
-export type PsyParamIndex = number & { readonly [__psyUnitBrand]: 'psyParamIndex' };
-export type PsyPatchId = string & { readonly [__psyUnitBrand]: 'psyPatchId' };
+export type {
+  AudioSeconds,
+  BipolarUnit,
+  Cents,
+  FrequencyHz,
+  Milliseconds,
+  NormalizedUnit,
+  SampleRateHz,
+  TempoBpm,
+};
+
+export type MidiVelocity = XenBranded<number, 'midiVelocity'>;
+export type PsyParamIndex = XenBranded<number, 'psyParamIndex'>;
+export type PsyPatchId = XenBranded<string, 'psyPatchId'>;
 
 export const PSY_PARAM_COUNT = 56;
 export const PSY_MAX_VOICES = 6;

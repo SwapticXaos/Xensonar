@@ -7,19 +7,33 @@
 // 1. Semantic Branded Units (compile-time prevention of unit confusion)
 // ============================================================================
 
-declare const __unitBrand: unique symbol;
+import type {
+  AudioSeconds,
+  BipolarUnit,
+  Decibels,
+  FrequencyHz,
+  Milliseconds,
+  NormalizedUnit,
+  SampleCount,
+  SampleIndex,
+  SampleRateHz,
+  XenBranded,
+} from '../core/units';
 
-export type AudioSeconds = number & { readonly [__unitBrand]: 'seconds' };
-export type Milliseconds = number & { readonly [__unitBrand]: 'milliseconds' };
-export type SampleIndex = number & { readonly [__unitBrand]: 'sampleIndex' };
-export type SampleCount = number & { readonly [__unitBrand]: 'sampleCount' };
-export type SampleRateHz = number & { readonly [__unitBrand]: 'sampleRateHz' };
-export type FrequencyHz = number & { readonly [__unitBrand]: 'frequencyHz' };
-export type Decibels = number & { readonly [__unitBrand]: 'decibels' };
-export type NormalizedUnit = number & { readonly [__unitBrand]: 'normalized01' };
-export type BipolarUnit = number & { readonly [__unitBrand]: 'bipolar11' };
-export type GridColumnIndex = number & { readonly [__unitBrand]: 'gridColumn' };
-export type GridRowIndex = number & { readonly [__unitBrand]: 'gridRow' };
+export type {
+  AudioSeconds,
+  BipolarUnit,
+  Decibels,
+  FrequencyHz,
+  Milliseconds,
+  NormalizedUnit,
+  SampleCount,
+  SampleIndex,
+  SampleRateHz,
+};
+
+export type GridColumnIndex = XenBranded<number, 'gridColumn'>;
+export type GridRowIndex = XenBranded<number, 'gridRow'>;
 
 // ============================================================================
 // 2. Controlled Unit Constructors & Converters

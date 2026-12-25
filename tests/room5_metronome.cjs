@@ -2,7 +2,8 @@
 // ROOM5-02: the Room V metronome. Scheduling on the audio clock (120 ms look-ahead), accent on bar lines for free bar lengths,
 // tempo change without phase jump, and: its output goes to ctx.destination only, never to the live master input.
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
-const src=fs.readFileSync(path.resolve(__dirname,'../src/post-oct/034-xen-room-psylab.js'),'utf8');
+const {readPsyLabRoom}=require('./helpers/load_section.cjs');
+const src=readPsyLabRoom();
 const timers=[];let now=0;
 const box={console,Math,JSON,Object,Array,Number,String,Float32Array,Float64Array,Uint8Array,Date,WeakMap,Map,P:{},u:{},localStorage:{getItem:()=>null,setItem(){}},
  setTimeout:(fn,ms)=>{timers.push({fn,at:now+ms});return timers.length},clearTimeout:id=>{if(timers[id-1])timers[id-1].fn=null}};

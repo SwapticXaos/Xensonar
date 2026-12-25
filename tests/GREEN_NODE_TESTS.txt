@@ -288,3 +288,4 @@ melodic_ts_contracts.test.cjs
 forge_ts_contracts.test.cjs
 live_room_ts_contracts.test.cjs
 nodal_ts_contracts.test.cjs
+core_units_synthesis_d1.test.cjs

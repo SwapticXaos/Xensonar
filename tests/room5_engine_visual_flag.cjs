@@ -2,7 +2,8 @@
 // ROOM5-02: PsyEngine without a picture ({visual:false}) creates no analyser: the basis for hooking the synthesizer into the Live Room later
 // (Enter / left mouse button / keyboard) without paying for a visualisation there.
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
-const src=fs.readFileSync(path.resolve(__dirname,'../src/post-oct/034-xen-room-psylab.js'),'utf8');
+const {readPsyLabRoom}=require('./helpers/load_section.cjs');
+const src=readPsyLabRoom();
 const box={console,Math,JSON,Object,Array,Number,String,Float32Array,Float64Array,Uint8Array,Date,WeakMap,Map,P:{},u:{},localStorage:{getItem:()=>null,setItem(){}},setTimeout:()=>0,clearTimeout(){}};
 class Node{constructor(kind){this.kind=kind;this.gain={value:1,setTargetAtTime(){}}}connect(d){return d}disconnect(){}}
 const destination={kind:'destination'};box.globalThis=box;vm.createContext(box);

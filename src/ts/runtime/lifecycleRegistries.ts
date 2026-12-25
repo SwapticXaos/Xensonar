@@ -225,6 +225,35 @@ export function markLiveRuntimeResourceFailed(input: LiveRuntimeResourceFailureI
   recordHistory(failed);
 }
 
+export interface LiveRuntimeDisposalRegistrySnapshot {
+  readonly activeResources: LiveRuntimeResourceRecord[];
+  readonly recent: LiveRuntimeResourceRecord[];
+  readonly byLabel: Record<string, LiveRuntimeResourceStats>;
+}
+
+export function snapshotLiveRuntimeDisposalRegistry(): LiveRuntimeDisposalRegistrySnapshot {
+  const byLabel: Record<string, LiveRuntimeResourceStats> = {};
+  for (const [label, stats] of labelStats.entries()) {
+    let activeCount = 0;
+    for (const entry of activeResources.values()) {
+      if (entry.label === label) activeCount += 1;
+    }
+    byLabel[label] = { ...stats, active: activeCount };
+  }
+  return {
+    activeResources: Array.from(activeResources.values()),
+    recent: eventHistory.slice(),
+    byLabel,
+  };
+}
+
+export function resetLiveRuntimeDisposalRegistryForTests(): void {
+  activeResources.clear();
+  labelStats.clear();
+  eventHistory.length = 0;
+  nextAutoResourceId = 1;
+}
+
 /* --- Material Track Lifecycle Registry --- */
 
 export const MATERIAL_TRACK_AUDIO_SOURCE_RESOURCE_ID = 'material-track:active-audio-source';
@@ -687,4 +716,11 @@ export function registerSpectralForgeSourceAsset(
     owner: 'spectralForge/lifecycle.registerSpectralForgeSourceAsset',
     meta: { context, ...safeSpectralForgeSourceAssetMeta(asset) },
   });
+}
+
+export function markSpectralForgeSourceAssetReleased(
+  context: string,
+  reason = 'spectral-forge-source-asset-released'
+): boolean {
+  return markLiveRuntimeResourceReleased(spectralForgeSourceAssetResourceId(context), reason);
 }

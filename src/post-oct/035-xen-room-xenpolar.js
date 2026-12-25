@@ -855,12 +855,14 @@ var __xenVariante = (() => {
             rec.ondataavailable = null;
             rec.onstop = null;
             if (rec.state !== "inactive") rec.stop();
-          } catch {}
+          } catch {
+          }
         }
         if (recordingUrlRef.current) {
           try {
             URL.revokeObjectURL(recordingUrlRef.current);
-          } catch {}
+          } catch {
+          }
           recordingUrlRef.current = null;
         }
       },

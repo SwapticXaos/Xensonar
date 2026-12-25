@@ -25,7 +25,7 @@ function loadMultitrackContractsRuntime() {
 }
 
 test('Multitrack TypeScript project (tsconfig.multitrack.json) passes tsc --noEmit with zero errors', () => {
-  const tscBin = path.join(ROOT, 'node_modules/.bin/tsc');
+  const tscBin = [path.join(ROOT, 'tools/slim/node_modules/.bin/tsc'), path.join(ROOT, 'node_modules/.bin/tsc')].find((p) => fs.existsSync(p)) || '';
   assert.ok(fs.existsSync(tscBin), 'local typescript compiler must be installed');
   const res = spawnSync(tscBin, ['--noEmit', '-p', path.join(ROOT, 'tsconfig.multitrack.json')], {
     cwd: ROOT,
@@ -35,7 +35,7 @@ test('Multitrack TypeScript project (tsconfig.multitrack.json) passes tsc --noEm
 });
 
 test('Multitrack semantic branded units reject raw numbers and beat/second/sample/dB swaps at compile time', () => {
-  const tscBin = path.join(ROOT, 'node_modules/.bin/tsc');
+  const tscBin = [path.join(ROOT, 'tools/slim/node_modules/.bin/tsc'), path.join(ROOT, 'node_modules/.bin/tsc')].find((p) => fs.existsSync(p)) || '';
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xen-mt-ts-neg-'));
   try {
     const contractsPath = path.join(ROOT, 'src/ts/multitrack/multitrackContracts').replace(/\\/g, '/');

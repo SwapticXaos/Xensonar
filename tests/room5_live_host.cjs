@@ -2,7 +2,8 @@
 // ROOM5-08 (preparation): LiveHost = headless Psy Lab synthesizer for the Live Room, one engine per lane (keyboard / wave), ids "psylab:<patch id>".
 // Nothing in the Live Room calls it yet; this test fixes the contract the hook-up will use.
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
-const src=fs.readFileSync(path.resolve(__dirname,'../src/post-oct/034-xen-room-psylab.js'),'utf8');
+const {readPsyLabRoom}=require('./helpers/load_section.cjs');
+const src=readPsyLabRoom();
 const store={};
 const box={console,Math,JSON,Object,Array,Number,String,Float32Array,Float64Array,Uint8Array,Date,WeakMap,Map,P:{},u:{},localStorage:{getItem:k=>store[k]??null,setItem(k,v){store[k]=String(v)}},setTimeout:()=>0,clearTimeout(){},requestAnimationFrame:()=>0,cancelAnimationFrame(){}};
 class Node{constructor(kind){this.kind=kind;this.gain={value:1,setTargetAtTime(){}}}connect(d){return d}disconnect(){}}

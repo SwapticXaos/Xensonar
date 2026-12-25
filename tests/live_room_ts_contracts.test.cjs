@@ -27,7 +27,7 @@ function loadLiveRoomContractsRuntime() {
 }
 
 test('Live Room TypeScript project (tsconfig.live.json) passes tsc --noEmit with zero errors', () => {
-  const tscBin = path.join(ROOT, 'node_modules/.bin/tsc');
+  const tscBin = [path.join(ROOT, 'tools/slim/node_modules/.bin/tsc'), path.join(ROOT, 'node_modules/.bin/tsc')].find((p) => fs.existsSync(p)) || '';
   assert.ok(fs.existsSync(tscBin), 'local typescript compiler must be installed');
   const res = spawnSync(tscBin, ['--noEmit', '-p', path.join(ROOT, 'tsconfig.live.json')], {
     cwd: ROOT,
@@ -37,7 +37,7 @@ test('Live Room TypeScript project (tsconfig.live.json) passes tsc --noEmit with
 });
 
 test('Live Room semantic branded units reject raw numbers and sixteenth/beat/second/dB/cents swaps at compile time', () => {
-  const tscBin = path.join(ROOT, 'node_modules/.bin/tsc');
+  const tscBin = [path.join(ROOT, 'tools/slim/node_modules/.bin/tsc'), path.join(ROOT, 'node_modules/.bin/tsc')].find((p) => fs.existsSync(p)) || '';
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xen-live-ts-neg-'));
   try {
     const contractsPath = path.join(ROOT, 'src/ts/live/liveRoomContracts').replace(/\\/g, '/');

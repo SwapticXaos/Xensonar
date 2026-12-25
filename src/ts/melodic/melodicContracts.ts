@@ -2,21 +2,35 @@
    validators for XenSonar Melodic Loop (Room II / Canonical composer, P3.5 restore,
    and Forge transfer handoffs). Zone: COLD/WARM (zero audio-thread allocations). */
 
-declare const __mlUnitBrand: unique symbol;
+import type {
+  AudioSeconds,
+  BeatPosition,
+  Cents,
+  FrequencyHz,
+  NormalizedUnit,
+  PitchRatio,
+  StereoPan,
+  TempoBpm,
+  TrackId,
+  XenBranded,
+} from '../core/units';
 
-export type FrequencyHz = number & { readonly [__mlUnitBrand]: 'frequencyHz' };
-export type PitchRatio = number & { readonly [__mlUnitBrand]: 'pitchRatio' };
-export type Cents = number & { readonly [__mlUnitBrand]: 'cents' };
-export type StepIndex = number & { readonly [__mlUnitBrand]: 'stepIndex' };
-export type StepDuration = number & { readonly [__mlUnitBrand]: 'stepDuration' };
-export type BeatPosition = number & { readonly [__mlUnitBrand]: 'beatPosition' };
-export type TempoBpm = number & { readonly [__mlUnitBrand]: 'tempoBpm' };
-export type AudioSeconds = number & { readonly [__mlUnitBrand]: 'audioSeconds' };
-export type NormalizedUnit = number & { readonly [__mlUnitBrand]: 'normalized01' };
-export type StereoPan = number & { readonly [__mlUnitBrand]: 'stereoPan' };
-export type TrackId = string & { readonly [__mlUnitBrand]: 'trackId' };
-export type NoteId = string & { readonly [__mlUnitBrand]: 'noteId' };
-export type PatternId = string & { readonly [__mlUnitBrand]: 'patternId' };
+export type {
+  AudioSeconds,
+  BeatPosition,
+  Cents,
+  FrequencyHz,
+  NormalizedUnit,
+  PitchRatio,
+  StereoPan,
+  TempoBpm,
+  TrackId,
+};
+
+export type StepIndex = XenBranded<number, 'stepIndex'>;
+export type StepDuration = XenBranded<number, 'stepDuration'>;
+export type NoteId = XenBranded<string, 'noteId'>;
+export type PatternId = XenBranded<string, 'patternId'>;
 
 export const ML_CONTRACTS_VERSION = 'melodic-contracts-v1';
 export const ML_MIN_BASE_HZ = 30;

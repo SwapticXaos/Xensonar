@@ -18,7 +18,7 @@ const next=launch();next.begin();next.step('json-serialize-start',{count:100});n
 const errors=launch().read().runs;
 assert.equal(errors.at(-1).status,'error');assert.equal(errors.at(-1).error.invalidStringLength,true);
 assert.equal(errors.at(-2).status,'interrupted');
-const source=fs.readFileSync(path.join(root,'src/app/forge/02_boot_and_workspace_tools.js'),'utf8');
+const source=require('./helpers/load_section.cjs').readForgeBootTools();
 const a=source.indexOf('async function JEe('),b=source.indexOf('function ZEe(',a);
 assert(a>=0&&b>a);
 const fStart=source.indexOf('function YEe('),fEnd=source.indexOf('async function JEe(',fStart);

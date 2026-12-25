@@ -184,6 +184,7 @@
       "oct28_section": "@@XENSONAR_COMPONENT_005@@",
       "files": [
         "src/startup/00_room_and_function_dispatch.js",
+        "src/ts/core/units.ts",
         "src/ts/runtime/roomBus.ts",
         "src/ts/runtime/coreContracts.ts",
         "src/ts/runtime/versionedStore.ts",

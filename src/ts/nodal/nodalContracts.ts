@@ -3,17 +3,29 @@
    xensonar-nodal-instrument-v1, admission gate, resident tuning, and Scala grids).
    Zone: COLD/WARM (zero audio-thread allocations). */
 
-declare const __nodalUnitBrand: unique symbol;
+import type {
+  AudioSeconds,
+  BipolarUnit,
+  Cents,
+  FrequencyHz,
+  NormalizedUnit,
+  PitchRatio,
+  SampleRateHz,
+  XenBranded,
+} from '../core/units';
 
-export type FrequencyHz = number & { readonly [__nodalUnitBrand]: 'frequencyHz' };
-export type Cents = number & { readonly [__nodalUnitBrand]: 'cents' };
-export type PitchRatio = number & { readonly [__nodalUnitBrand]: 'pitchRatio' };
-export type AudioSeconds = number & { readonly [__nodalUnitBrand]: 'audioSeconds' };
-export type SampleRateHz = number & { readonly [__nodalUnitBrand]: 'sampleRateHz' };
-export type NormalizedUnit = number & { readonly [__nodalUnitBrand]: 'normalized01' };
-export type BipolarUnit = number & { readonly [__nodalUnitBrand]: 'bipolar11' };
-export type DspCostUnits = number & { readonly [__nodalUnitBrand]: 'dspCostUnits' };
-export type NodeId = string & { readonly [__nodalUnitBrand]: 'nodeId' };
+export type {
+  AudioSeconds,
+  BipolarUnit,
+  Cents,
+  FrequencyHz,
+  NormalizedUnit,
+  PitchRatio,
+  SampleRateHz,
+};
+
+export type DspCostUnits = XenBranded<number, 'dspCostUnits'>;
+export type NodeId = XenBranded<string, 'nodeId'>;
 
 export const NODAL_CONTRACTS_VERSION = 'nodal-contracts-v1';
 export const NODAL_WORKLET_NAME = 'xensonar-nodal-instrument-v1';

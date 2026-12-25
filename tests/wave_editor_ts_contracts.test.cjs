@@ -22,7 +22,7 @@ function loadWaveContractsRuntime() {
 }
 
 test('Wave Editor TypeScript project (tsconfig.wave.json + @ts-check JS boundary) passes tsc --noEmit with zero errors', () => {
-  const tscBin = path.join(ROOT, 'node_modules/.bin/tsc');
+  const tscBin = [path.join(ROOT, 'tools/slim/node_modules/.bin/tsc'), path.join(ROOT, 'node_modules/.bin/tsc')].find((p) => fs.existsSync(p)) || '';
   assert.ok(fs.existsSync(tscBin), 'local typescript compiler must be installed');
   const res = spawnSync(tscBin, ['--noEmit', '-p', path.join(ROOT, 'tsconfig.wave.json')], {
     cwd: ROOT,
@@ -32,7 +32,7 @@ test('Wave Editor TypeScript project (tsconfig.wave.json + @ts-check JS boundary
 });
 
 test('Semantic branded units reject raw numbers, ms/sec swaps, and sample/sec swaps at compile time', () => {
-  const tscBin = path.join(ROOT, 'node_modules/.bin/tsc');
+  const tscBin = [path.join(ROOT, 'tools/slim/node_modules/.bin/tsc'), path.join(ROOT, 'node_modules/.bin/tsc')].find((p) => fs.existsSync(p)) || '';
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xen-wave-ts-neg-'));
   try {
     const contractsPath = path.join(ROOT, 'src/ts/wave/waveContracts').replace(/\\/g, '/');
