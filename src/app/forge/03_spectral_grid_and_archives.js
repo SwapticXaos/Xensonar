@@ -20,7 +20,6 @@ function Rt(e, t) {
 // (__XenTs_spectralGridRaster). EM/cQ/hs/Rt above stay inline for standalone VM tests.
 const {
     clampSpectralUnit: Aa,
-    blurGrid3x3: _Fe,
     selectSpectralFeatureLayer: gE
   } = __XenTs_spectralGridRaster,
   uQ = __XenTs_spectralGridRaster.sampleBilinear2D,
@@ -29,7 +28,6 @@ const {
 const {
   blendSpectralFeatureLayers: zFe,
   createSpectralRaster: jt,
-  clampSpectralRange: dc,
   createSeededLcg: mQ,
   stampRasterPixel: FM,
   paintGaussianSpot: gR,
@@ -984,18 +982,11 @@ const {
   sanitizeForgeMaterialName: Wp,
   hasValidMonoAudioSource: bR,
   cloneSpectralStampGrid: yR,
-  encodeFloat32Base64: Ri,
-  decodeFloat32Base64: Ci,
-  serializeAnalysisCache: bQ,
-  deserializeAnalysisCache: yQ,
   serializeSyntheticForgeWorkspace: rLe,
   validateSavedWorkspacesEnvelope: sLe,
   validateCurrentWorkspaceEnvelope: lLe,
   planWorkspaceRecordImport: cLe,
   archiveJsonReplacer: pLe,
-  formatOptionalFixed: dp,
-  normalizeLookupKey: mp,
-  buildMaterialIdentityKey: wQ,
   buildMaterialRowIdentityKey: xLe,
   buildMaterialArchiveIdentityKey: MLe,
   buildSampleIdentityKey: LQ,
@@ -1003,8 +994,7 @@ const {
   buildArchivedSampleIdentityKey: zLe,
   normalizeProjectNameKey: CO,
 } = __XenTs_spectralArchiveCodec;
-const SR = mp,
-  ky = dp;
+
 bE(fQ);
 /* xen-lazy:canonical */
 function ZTe(e = 1536, t = 384) {

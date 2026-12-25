@@ -186,7 +186,6 @@ function ECe(e = typeof location < "u" ? location.search : "") {
 }
 
 const FCe = ECe();
-let pk = null;
 
 /** Allocates core audio-runtime React refs for Live Room warmup and scheduled tones. */
 function WCe() {
@@ -481,7 +480,6 @@ const Kn = {
   decayScale: 1,
   chokeGroup: "none",
 };
-
 
 /** Acoustic parameter definitions for all 18 built-in drum kits. */
 const Gb = {

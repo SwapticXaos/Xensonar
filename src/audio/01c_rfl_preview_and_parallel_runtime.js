@@ -732,13 +732,6 @@ function Sge(e) {
 }
 /* TS-MOD-12: recordingDisposalRegistry -> src/ts/runtime/lifecycleRegistries.ts */
 const {
-  RECORDING_MEDIA_RECORDER_RESOURCE_ID: ZT,
-  RECORDING_MAX_DURATION_TIMEOUT_RESOURCE_ID: IV,
-  RECORDING_DURATION_DISPLAY_TICK_RESOURCE_ID: vge,
-  RECORDING_PREVIEW_PLAYHEAD_RAF_RESOURCE_ID: Age,
-  RECORDING_MARKER_HOTKEY_LISTENER_RESOURCE_ID: xge,
-  recordingPreviewObjectUrlResourceId: EV,
-  recordingDownloadObjectUrlResourceId: FV,
   registerRecordingPreviewObjectUrl: Mge,
   markRecordingPreviewObjectUrlReleased: wge,
   registerRecordingDownloadObjectUrl: Rge,
@@ -904,16 +897,6 @@ function Bb() {
 /* TS-MOD-12: spectralForgePreviewLifecycleRegistry -> src/ts/runtime/lifecycleRegistries.ts */
 /* xen-lazy:lab */
 const {
-  SPECTRAL_FORGE_MAIN_SOURCE_ASSET_RESOURCE_ID: jge,
-  SPECTRAL_FORGE_EMBODIMENT_SOURCE_ASSET_RESOURCE_ID: Gge,
-  SPECTRAL_FORGE_PREVIEW_AUDIO_SOURCE_RESOURCE_ID: LV,
-  SPECTRAL_FORGE_PREVIEW_RAF_RESOURCE_ID: BV,
-  SPECTRAL_FORGE_SOURCE_ASSET_LABEL: Hge,
-  SPECTRAL_FORGE_PREVIEW_AUDIO_SOURCE_LABEL: Vge,
-  SPECTRAL_FORGE_PREVIEW_RAF_LABEL: Wge,
-  SPECTRAL_FORGE_DOWNLOAD_OBJECT_URL_LABEL: qge,
-  SPECTRAL_FORGE_IMAGE_OBJECT_URL_LABEL: Qge,
-  roundSafeLifecycleNumber: Ay,
   registerSpectralForgePreviewAudioSource: b3,
   markSpectralForgePreviewAudioSourceReleased: G2,
   registerSpectralForgePreviewAnimationFrame: y3,
@@ -1502,9 +1485,7 @@ function qV() {
 function ube() {
   return dM !== null;
 }
-function x3(e, t = null) {
-  ((dM = e), (WV = t));
-}
+
 async function dbe(e) {
   return dM ? dM(e) : { owned: !1, reason: "native-resident-state-disabled" };
 }

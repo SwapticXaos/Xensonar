@@ -10,8 +10,8 @@
  *         (`Da`, `cc`, `yu`, `nR`, `Zp`, `i7`, `s7`, `PEe`, `IEe`, `EEe`, `FEe`, `l7`, `fs`,
  *          `u7`, `DEe`, `m7`, `NL`, `OL`, `WS`, `Su`, `p7`, `wa`, `cn`, `yr`, `rR`, `aR`,
  *          `_L`, `oR`, `h7`, `f7`, `QS`, `Ra`, `b7`, `CM`, `y7`, `eh`, `S7`, `ni`, `A7`,
- *          `GL`, `VL`, `WL`, `og`, `qL`, `nl`, `Lp`, `QL`, `M7`, `C7`, `k7`, `P7`, `I7`,
- *          `ox`, and ML-SAMPLE-REV01 / SAMPLE-ANCHOR-04 pure helpers)
+ *          `GL`, `VL`, `WL`, `og`, `qL`, `nl`, `Lp`, `QL`, `M7`,
+ *          and ML-SAMPLE-REV01 / SAMPLE-ANCHOR-04 pure helpers)
  *
  * Zero DOM/window globals; compiled to `__XenTs_melodicLoopDomain`.
  */
@@ -166,12 +166,6 @@ export interface ChordPreviewSlot {
 export interface DrumPatternCountLike {
   laneOrder: readonly string[];
   laneSteps: Record<string, readonly number[] | undefined>;
-}
-
-export interface MovementEventLike {
-  kind: string;
-  energy: number;
-  airborne?: boolean;
 }
 
 export interface SamplePlaybackSettings {
@@ -802,49 +796,6 @@ export function buildChordPreviewSlots(
           };
     })
     .filter((slot): slot is ChordPreviewSlot => !!slot);
-}
-
-/** Legacy `C7`: restricts movement-session tuning modes to supported Melodic tunings. */
-export function normalizeMovementTuningMode(
-  mode: string
-): '12edo' | '19edo' | '22edo' | 'ji' | 'bp' {
-  return mode === '12edo' || mode === '19edo' || mode === '22edo' || mode === 'ji' || mode === 'bp'
-    ? mode
-    : 'ji';
-}
-
-/** Legacy `k7`: routes a movement event kind to its target melodic track lane. */
-export function mapMovementEventToTrackId(kind: string): 'bass' | 'companion' | 'aux' {
-  return kind === 'step' || kind === 'land' || kind === 'checkpoint' || kind === 'fall'
-    ? 'bass'
-    : kind === 'jump' || kind === 'coin' || kind === 'motion' || kind === 'turn' || kind === 'mode_shift'
-      ? 'companion'
-      : 'aux';
-}
-
-/** Legacy `P7`: maps movement event energy and airborne state into `[0.25, 1]`. */
-export function computeMovementEventVelocity(ev: MovementEventLike): number {
-  return Math.max(0.25, Math.min(1, 0.42 + ev.energy * 0.5 + (ev.airborne ? 0.08 : 0)));
-}
-
-/** Legacy `I7`: maps movement event kind and energy into `[1, 8]` step units. */
-export function computeMovementEventDurationUnits(ev: MovementEventLike): number {
-  const isGate =
-    ev.kind === 'checkpoint' ||
-    ev.kind === 'gate_unlock' ||
-    ev.kind === 'sync_gate' ||
-    ev.kind === 'phase_gate' ||
-    ev.kind === 'tuning_crystal';
-  const isShort = ev.kind === 'step' || ev.kind === 'turn' || ev.kind === 'coin';
-  const base = isGate ? 5 : ev.airborne ? 3 : isShort ? 1.5 : 2.5;
-  return Math.max(1, Math.min(8, base + ev.energy * 2.5));
-}
-
-/** Legacy `ox`: maps a semitone offset in `[-24, +36]` onto a descending pitch-line channel index. */
-export function mapSemitoneToPitchChannelIndex(lineCount: number, semitone: number): number {
-  if (lineCount <= 1) return 0;
-  const norm = Math.max(0, Math.min(1, (semitone + 24) / 60));
-  return Math.max(0, Math.min(lineCount - 1, Math.round((1 - norm) * (lineCount - 1))));
 }
 
 // ============================================================================

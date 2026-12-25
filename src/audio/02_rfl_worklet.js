@@ -580,31 +580,19 @@ function jbe(e) {
  *    TS-MOD-14 -> src/ts/runtime/rootFollowBufferPlan.ts
  * ========================================================================== */
 
-const ei = __XenTs_rootFollowBufferPlan.clampBufferPlanNumber;
-const T3 = __XenTs_rootFollowBufferPlan.clampBufferPlanNumber;
 function Gbe(e) {
   return __XenTs_rootFollowBufferPlan.createRootFollowGranularWorkletRenderPlan(e);
 }
 function F3(e, t) {
   return __XenTs_rootFollowBufferPlan.appendRootFollowGranularWorkletWindow(e, t);
 }
-function Vbe(e) {
-  return __XenTs_rootFollowBufferPlan.getRootFollowBufferIdentityId(e);
-}
+
 function Wbe(e) {
   return __XenTs_rootFollowBufferPlan.buildRootFollowBufferCacheKey(e);
 }
-function qbe(e) {
-  return __XenTs_rootFollowBufferPlan.computePcmSliceStats(e);
-}
-function Qbe(e, t, n, r) {
-  return __XenTs_rootFollowBufferPlan.copyAudioBufferChannelSlice(e, t, n, r);
-}
+
 function B3(e) {
   return __XenTs_rootFollowBufferPlan.buildRootFollowBufferShadowTransfer(e);
-}
-function rL(e) {
-  return __XenTs_rootFollowBufferPlan.summarizeRootFollowBufferShadowTransfer(e);
 }
 
 function aW(e) {
@@ -701,7 +689,6 @@ const yye = 0.025;
 function H2(e, t) {
   return Math.max(yye, Number.isFinite(e) ? e : t);
 }
-
 
 /**
  * Resolves the active material cycle duration and transport anchor when Impulse Raster

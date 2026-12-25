@@ -8,27 +8,11 @@
 // TS-MOD-16 + TS-MOD-22: Local-Field curve geometry, state normalization,
 // brush deformation, interpreter switching & target-slot helpers live in
 // src/ts/runtime/localFieldCurves.ts (__XenTs_localFieldCurves).
-const IP = __XenTs_localFieldCurves.DEFAULT_LOCAL_FIELD_RANGE,
-  SS = __XenTs_localFieldCurves.DEFAULT_LOCAL_FIELD_RESOLUTION,
-  RF = __XenTs_localFieldCurves.MIN_LOCAL_FIELD_RESOLUTION,
-  CF = __XenTs_localFieldCurves.MAX_LOCAL_FIELD_RESOLUTION,
-  Qr = __XenTs_localFieldCurves.clamp,
-  To = __XenTs_localFieldCurves.clamp01,
+const To = __XenTs_localFieldCurves.clamp01,
   pn = __XenTs_localFieldCurves.clampSigned,
-  iee = __XenTs_localFieldCurves.smoothstep,
-  G0 = __XenTs_localFieldCurves.createLinearCurve,
-  EP = __XenTs_localFieldCurves.sampleLinear,
-  hw = __XenTs_localFieldCurves.resampleCurve,
   see = __XenTs_localFieldCurves.normalizeDrawPoints,
   FP = __XenTs_localFieldCurves.projectY,
-  lee = __XenTs_localFieldCurves.legacyResolveLocalFieldCurve,
-  kF = __XenTs_localFieldCurves.syncEdgeHandles,
-  cee = __XenTs_localFieldCurves.rebaseCurveBetweenHandles,
-  uee = __XenTs_localFieldCurves.applyFluidSmoothing,
-  PF = __XenTs_localFieldCurves.getLocalFieldCanvasMetrics,
-  TP = __XenTs_localFieldCurves.cloneTargetSlot,
-  LP = __XenTs_localFieldCurves.createDefaultTargetSlot,
-  A0 = __XenTs_localFieldCurves.sanitizeTargetSlot;
+  PF = __XenTs_localFieldCurves.getLocalFieldCanvasMetrics;
 const {
   setLocalFieldEdgeHandle: H5,
   createDefaultLocalField: Dx,

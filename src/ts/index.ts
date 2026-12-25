@@ -29,6 +29,7 @@ export * as waveStarterGradientShape from './runtime/waveStarterGradientShape';
 export * as harmonicXploreLens from './runtime/harmonicXploreLens';
 export * as carrierRootFollowModulationPlan from './runtime/carrierRootFollowModulationPlan';
 export * as melodicLoopDomain from './runtime/melodicLoopDomain';
+export * as melodicPhraseBuilders from './runtime/melodicPhraseBuilders';
 export * as spectralGridRaster from './runtime/spectralGridRaster';
 export * as carrierBodyProfiles from './runtime/carrierBodyProfiles';
 export * as spectralArchiveCodec from './runtime/spectralArchiveCodec';

@@ -826,7 +826,7 @@ function kke() {
     t = Cke();
   return Object.defineProperties(e, Object.getOwnPropertyDescriptors(t));
 }
-const bk = new WeakMap();
+
 const yk = () => ({ drone: null, particles: null, waves: null, myzel: null }),
   zke = () => ({ drone: null, particles: null, waves: null, myzel: null });
 function jke() {

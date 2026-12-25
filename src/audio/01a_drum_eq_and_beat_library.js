@@ -1327,15 +1327,7 @@ function zfe(e) {
 }
 /* TS-MOD-12: materialTrackLifecycleRegistry -> src/ts/runtime/lifecycleRegistries.ts */
 const {
-  MATERIAL_TRACK_AUDIO_SOURCE_RESOURCE_ID: rV,
-  MATERIAL_TRACK_GAIN_NODE_RESOURCE_ID: aV,
-  MATERIAL_TRACK_AUDIO_SOURCE_LABEL: oV,
-  MATERIAL_TRACK_GAIN_NODE_LABEL: jfe,
-  MATERIAL_TRACK_CACHE_ENTRY_LABEL: Gfe,
-  safeMaterialEntryLabel: WT,
-  materialTrackCacheEntryResourceId: iV,
   registerMaterialTrackCacheEntry: Hfe,
-  markMaterialTrackCacheEntryReleased: Vfe,
   markMaterialTrackAllCacheEntriesReleased: Wfe,
   registerMaterialTrackAudioSource: qfe,
   registerMaterialTrackGainNode: Qfe,

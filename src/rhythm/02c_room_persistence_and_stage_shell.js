@@ -1184,12 +1184,7 @@ function lpe(e, t, n, r) {
   };
   return ((t._semanticDevice = b), b);
 }
-const upe = (e, t = 0) => (Number.isFinite(e) ? Number(e) : t),
-  co = (e, t = 0, n = 1, r = t) => {
-    const a = upe(e, r);
-    return Math.max(t, Math.min(n, a));
-  },
-  dpe = () => {
+const dpe = () => {
     const t = new Float32Array(1024);
     for (let n = 0; n < 1024; n += 1) {
       const r = (n / 1023) * 2 - 1;
@@ -1260,8 +1255,7 @@ function hpe(e, t, n) {
 function gpe(e, t, n, r) {
   return { semantic: lpe(e, t, n, r), topological: hpe(e, t, n) };
 }
-const nt = (e, t = 0, n = 1) => (Number.isFinite(e) ? Math.max(t, Math.min(n, e)) : t),
-  ype = () => ({ tension: 0, rawTension: 0, voidPressure: 0, splash: 0 });
+const ype = () => ({ tension: 0, rawTension: 0, voidPressure: 0, splash: 0 });
 function Spe(e, t, n, r, a) {
   ((t.tension = 0),
     (t.rawTension = 0),
@@ -1427,7 +1421,6 @@ const eS = (e) => {
     }
     return r;
   },
-  c0 = (e, t, n) => e + (t - e) * clampNum(n, 0, 1),
   Ppe = (e, t, n) => myzelGCreate(e, t, n),
   Ipe = () => ({
     nodeOsc: null,
