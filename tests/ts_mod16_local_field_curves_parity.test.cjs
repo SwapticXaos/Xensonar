@@ -351,24 +351,13 @@ test('TS-MOD-16 source-manifest ordering and consumer wiring integrity', () => {
     path.join(ROOT, 'src/runtime/instrument/03_selection_and_recording_tools.js'),
     'utf8'
   );
+  // the names this file still uses; everything else is reached through the TS module directly
   for (const fnName of [
-    'clamp',
     'clamp01',
     'clampSigned',
-    'smoothstep',
-    'createLinearCurve',
-    'sampleLinear',
-    'resampleCurve',
     'normalizeDrawPoints',
     'projectY',
-    'legacyResolveLocalFieldCurve',
-    'syncEdgeHandles',
-    'rebaseCurveBetweenHandles',
-    'applyFluidSmoothing',
     'getLocalFieldCanvasMetrics',
-    'cloneTargetSlot',
-    'createDefaultTargetSlot',
-    'sanitizeTargetSlot',
   ]) {
     assert.ok(
       consumerSrc.includes(`__XenTs_localFieldCurves.${fnName}`),

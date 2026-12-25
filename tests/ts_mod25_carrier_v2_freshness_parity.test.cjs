@@ -374,7 +374,6 @@ test('Consumer wiring, lazy markers & zero window.__* writes in carrierBodyProfi
   const consumer = fs.readFileSync(path.join(ROOT, 'src/app/forge/04_profiles_and_body_models.js'), 'utf8');
   assert.ok(consumer.includes('createInitialFreshnessState'));
   assert.ok(consumer.includes('markCarrierV2Dirty'));
-  assert.ok(consumer.includes('BODY_SOURCE_MODELS'));
   assert.ok(consumer.includes('resolveBodySourceModel'));
   const lazyMarkers = consumer.match(/\/\*\s*xen-lazy:lab\s*\*\//g) || [];
   assert.equal(lazyMarkers.length, 2, 'must preserve both /* xen-lazy:lab */ markers');

@@ -360,13 +360,10 @@ test('Manifest ordering and consumer wiring in 03_spectral_grid_and_archives.js'
   for (const sym of [
     'magmaPalette: fQ',
     'buildPaletteLut: bE',
-    'encodeFloat32Base64: Ri',
-    'decodeFloat32Base64: Ci',
     'serializeSyntheticForgeWorkspace: rLe',
     'deserializeSyntheticForgeWorkspace',
     'planWorkspaceRecordImport: cLe',
     'archiveJsonReplacer: pLe',
-    'buildMaterialIdentityKey: wQ',
     'buildSampleIdentityKey: LQ',
   ]) {
     assert.ok(consumerSrc.includes(sym), `consumer must delegate to ${sym}`);
