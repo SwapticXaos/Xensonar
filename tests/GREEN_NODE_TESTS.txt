@@ -308,3 +308,4 @@ ts_bundle_and_storage_v2.test.cjs
 ts_audit_hardening.test.cjs
 ts_mod26_shared_numeric.test.cjs
 ts_mod27_28_spektral_synthese_donor_atlas_parity.test.cjs
+forge_interpretations.test.cjs
