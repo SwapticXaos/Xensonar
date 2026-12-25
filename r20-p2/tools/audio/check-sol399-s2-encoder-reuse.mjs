@@ -1,0 +1,17 @@
+import fs from 'node:fs';
+const src=fs.readFileSync('src/features/xensonar/browserImplant/useBrowserWaveStarterImplant.ts','utf8');
+const assert=(c,m)=>{if(!c)throw new Error(m);};
+assert(src.includes("import { TonePlanRecordEncoder } from './protocol/tonePlanRecord';"),'encoder import missing');
+assert(src.includes('const tonePlanEncoderRef = useRef<TonePlanRecordEncoder | null>(null);'),'encoder lifetime ref missing');
+assert(src.includes('tonePlanEncoderRef.current = new TonePlanRecordEncoder();'),'encoder not created with host session');
+assert(src.includes('tonePlanEncoderRef.current = null;'),'encoder not released');
+const attack=src.slice(src.indexOf('const tryAttack = useCallback'),src.indexOf('const noteLegacyBypass'));
+assert(!attack.includes('new TonePlanRecordEncoder()'),'attack path allocates encoder');
+assert(attack.includes('encoder,'),'existing encoder not passed to transport encoder');
+assert(!attack.includes('productPlan.tones.map'),'attack path maps/copies the tone plan');
+assert(attack.includes('gainScale: c11GainScale'),'backend gain scalar not fused into transport encode');
+const transport=fs.readFileSync('src/features/xensonar/browserImplant/waveStarterTonePlanTransport.ts','utf8');
+assert(!transport.includes('.tones.map('),'transport allocates mapped tone objects');
+assert(transport.includes('encoder.beginRecord(')&&transport.includes('encoder.writeTone('),'transport does not stream directly into reusable record');
+for(const anchor of ['record[0] |= LIVE_ATTACK_FLAG;','const targetFrame = liveAttackDeadline(host.currentContextFrame(), ctx.sampleRate, nowMs - requestedAtMs);','const sent = host.trySubmitTonePlan(record);']) assert(attack.includes(anchor),`scheduling anchor changed: ${anchor}`);
+console.log(JSON.stringify({pass:true,checks:12},null,2));

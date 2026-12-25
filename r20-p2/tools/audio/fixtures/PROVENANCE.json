@@ -1,0 +1,12 @@
+{
+  "processor-400.iife.js": {
+    "revision": "5b6779d8437dde1b205ed305cd3ff859aaaa7638",
+    "kind": "esbuild bundle of original processor and dependencies",
+    "sha256": "657bb2a694858e079ddf892df441cf63a8dc58dfc80623fcf1e24f4f4aed3d0d"
+  },
+  "direct-hook-400-1.ts.txt": {
+    "revision": "3cdb48211d606b4f44c4088080347a97d2d6da48",
+    "kind": "byte-exact historical hook source",
+    "sha256": "8a22b1a49f67113acb13d698796fe6c4243388a44070fcb8cae76449716a9072"
+  }
+}

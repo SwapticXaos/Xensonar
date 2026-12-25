@@ -1,0 +1,108 @@
+# Xensonar 400.7 Smart Merge verification
+UTC 2026-09-29T19:47:16Z
+
+## patient-specific boundary
+ok   native/browser share the secondary token namespace
+ok   native attack queues reserve bounded RELEASE capacity
+ok   browser transport leaves separate bounded control headroom
+ok   browser forgets a held token only after release send succeeds
+ok   native ownership starts only after daemon liveness handshake
+ok   PipeWire callback accounting is separated from graph-timing validity
+ok   real Xensonar immediate Wavestarter boundary still routes Player through the native owner
+ok   Smart Merge does not invent a new native Secondary sound owner in the existing Wavestarter hotpath
+
+## native unit/publication/control tests
+cc -std=gnu11 -O2 -Wall -Wextra -pthread -o /tmp/xnc_timing_test tests/xnc_timing_test.c && /tmp/xnc_timing_test
+  ok   100 regular cycles: late 0 skipped 0 resets 0
+  ok   genuine 2-cycle miss in normal operation: skipped 2 late 1
+  ok   recovery after 3 s without position: no false giant skip/late (0/0)
+  ok   unreported 3-s jump: 1 reset, 0 skipped cycles (was ~1125 before)
+  ok   backwards position: reset, then clean re-anchor
+  ok   rate change 48k -> 44.1k: reset, no cycle arithmetic across clocks
+timing tests passed
+cc -std=gnu11 -O2 -Wall -Wextra -pthread -o /tmp/xnc_asset_test tests/xnc_asset_test.c xnc_core.c -lm -pthread && /tmp/xnc_asset_test presets.bin
+loader
+  ok   float32 stereo with odd-sized LIST chunk: 12000 frames
+  ok   PCM16 mono is duplicated to both channels
+  ok   44.1 kHz refused (no silent resampling): sample rate mismatch (no resampling)
+  ok   missing file refused: cannot open
+isolation (player lane burns 8 ms per 2.67 ms block, callback 256)
+  ok   foundation == resident asset loop, 0 mismatches in 96000 frames (6 loop wraps)
+  ok   player lane degraded locally: 84 % silent, 496 skips
+  ok   owner callback never waited for the lane: worst 21 us of 5333 us period
+asset tests passed
+cc -std=gnu11 -O2 -Wall -Wextra -pthread -o /tmp/xnc_control_reserve_test tests/xnc_control_reserve_test.c xnc_core.c -lm -pthread && /tmp/xnc_control_reserve_test presets.bin
+control reserve + token lane routing: PASS
+cc -std=gnu11 -O2 -Wall -Wextra -pthread -o /tmp/xnc_pub_test tests/xnc_publication_test.c xnc_core.c -lm -pthread && for cb in 128 480 512 1024 2048; do /tmp/xnc_pub_test presets.bin $cb 1.2; done
+{"callback":128,"frames":57600,"player_missing":128,"missing_pct":0.22,"blocks":449,"skips":0}
+{"callback":480,"frames":57600,"player_missing":512,"missing_pct":0.89,"blocks":446,"skips":0}
+{"callback":512,"frames":57344,"player_missing":512,"missing_pct":0.89,"blocks":444,"skips":0}
+{"callback":1024,"frames":57344,"player_missing":1024,"missing_pct":1.79,"blocks":440,"skips":0}
+{"callback":2048,"frames":57344,"player_missing":2048,"missing_pct":3.57,"blocks":434,"skips":0}
+
+## browser -> bridge -> daemon chain
+node bridge/bridge.test.mjs
+bridge -> UDP
+  ok   foreign origin refused (403)
+  ok   handshake accepted, Sec-WebSocket-Accept verified
+  ok   100 single + 1 batch forwarded unchanged (101 datagrams)
+  ok   payload bytes intact
+  ok   bad length and embedded diagnostic rejected without reaching daemon
+browser-side client -> bridge -> daemon (simulated device, 3 s)
+  ok   144-byte daemon snapshot returned through the bridge with original request id
+  ok   native callbacks and nonzero daemon boot id are present (not fabricated by bridge)
+  ok   snapshot returned by the bounded diagnostic path
+  daemon: {"datagrams":94,"bad_len":0,"accepted":91,"rej_full":0,"release_rej_full":0,"releases":0,"rej_stale":2,"shed":0,"tones_admitted":272,"player_frames_missed":128,"callbacks":1500,"deadline_misses":0,"age_ms_max":3.738}
+  ok   daemon received 94 datagrams, accepted 91 of 93 commands
+  ok   272 partials rendered by the native voice engine (patient-bank-neutral threshold)
+  ok   both sender-stale and transport-stale gesture refused
+  ok   max admission age 3.74 ms (< 40 hard cap)
+  ok   device callbacks continued: 1500, deadline misses 0
+
+chain test passed
+
+## ThreadSanitizer
+cc -std=gnu11 -O1 -g -fsanitize=thread -pthread -o /tmp/xnc_pub_tsan tests/xnc_publication_test.c xnc_core.c -lm
+for cb in 128 480 512 1024 2048; do TSAN_OPTIONS=halt_on_error=1 /tmp/xnc_pub_tsan presets.bin $cb 1.2 || exit 1; done
+{"callback":128,"frames":57600,"player_missing":128,"missing_pct":0.22,"blocks":449,"skips":0}
+{"callback":480,"frames":57600,"player_missing":512,"missing_pct":0.89,"blocks":446,"skips":0}
+{"callback":512,"frames":57344,"player_missing":512,"missing_pct":0.89,"blocks":444,"skips":0}
+{"callback":1024,"frames":57344,"player_missing":1024,"missing_pct":1.79,"blocks":440,"skips":0}
+{"callback":2048,"frames":57344,"player_missing":2048,"missing_pct":3.57,"blocks":440,"skips":0}
+cc -std=gnu11 -O1 -g -fsanitize=thread -pthread -o /tmp/xnc_asset_tsan tests/xnc_asset_test.c xnc_core.c -lm
+XNC_TEST_IGNORE_TIMING=1 TSAN_OPTIONS=halt_on_error=1 /tmp/xnc_asset_tsan presets.bin
+loader
+  ok   float32 stereo with odd-sized LIST chunk: 12000 frames
+  ok   PCM16 mono is duplicated to both channels
+  ok   44.1 kHz refused (no silent resampling): sample rate mismatch (no resampling)
+  ok   missing file refused: cannot open
+isolation (player lane burns 8 ms per 2.67 ms block, callback 256)
+  ok   foundation == resident asset loop, 0 mismatches in 96000 frames (6 loop wraps)
+  ok   player lane degraded locally: 85 % silent, 506 skips
+  ok   owner callback timing assertion skipped under instrumentation: worst 876 us
+asset tests passed
+
+## browser core build
+
+> react-vite-tailwind-3-2-91-7-7-90_refactor_direction_review@3.2.91-7.7.90 prebuild:core-singlefile
+> node tools/browser-implant/build-worklet.mjs
+
+[browser-implant] worklet bundle 18786 bytes
+
+> react-vite-tailwind-3-2-91-7-7-90_refactor_direction_review@3.2.91-7.7.90 build:core-singlefile
+> XENSONAR_CORE_TEST_BUILD=1 XENSONAR_BUILD_BODY=core NODE_ENV=production vite build --mode production
+
+[36mvite v7.2.4 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 1290 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: index-Ce9nz72P.js
+[plugin vite:singlefile] Inlining: style-Dec7-QeO.css
+computing gzip size...
+[2mdist/[22m[32mindex.html  [39m[1m[2m3,495.83 kB[22m[1m[22m[2m │ gzip: 938.45 kB[22m
+[32m✓ built in 6.09s[39m
+
+## PipeWire development-header availability
+libpipewire-0.3: NOT AVAILABLE in this analysis container; real backend build deferred to target Ubuntu machine

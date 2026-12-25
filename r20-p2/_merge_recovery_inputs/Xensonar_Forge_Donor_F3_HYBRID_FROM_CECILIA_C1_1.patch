@@ -1,0 +1,1894 @@
+--- /dev/null
++++ b/README_DONOR_F2_1.md
+@@ -0,0 +1,120 @@
++# READ NEXT – Spectral Forge Donor F2.1
++
++5. Oktober 2026. Basis: R20 P1.2 / Donor F1 / Cecilia C1.1. Dieser Zweig enthält keine P2-Entrophon-Änderungen. Der Patch ist ein erster zusammenhängender Produktversuch, nicht nur eine Discovery-Ablation.
++
++## Ergebnis und Gestaltungsvertrag
++
++**Carrier führt, Donor liefert Klangstruktur.** Tonhöhe, Verlauf, Dauer, Einsatz, Pause und gezeichnete Dynamik bleiben bei der Figur. Eine lange Linie bleibt gehalten, auch mit einem abklingenden Donor. Ein gezeichnetes Ausfaden wirkt weiterhin. Die Donor-Quellhüllkurve wird im Figurenweg nicht pauschal eingeschaltet.
++
++F2.1 verbessert die spektrale Analyse, die tatsächlich übertragbare Teiltonkapazität und die Beschaffenheit des Restklangs. Es gibt zusätzlich eine echte Registerwahl im Donor-Hörbereich. Das vorangegangene Leiserstellen des Cecilia-Hauchpresets hat dessen falsche Geräuschqualität nicht repariert. Dieser Patch setzt deshalb im Donor-Modell selbst an. Der feste Cecilia-Hauchgenerator wurde hier nicht zusätzlich umgebaut; der C1.1-Stand ist als Basis erhalten.
++
++Arbeitsgrundlagen: die vollständig gelesene `Spectral_Forge_Donor_F2_Discovery.md`, das `READ NEXT – Schwarmdeuter Brainstorming für Carrier-Donor, Spectral Forge.md`, der daraus entwickelte Patchplan sowie die anschließende Nutzerpräzisierung zur Carrier-Dominanz. Die früheren perspektivischen Discovery-/Prisma-/Router-Überlegungen sind Kontext, keine unabhängigen Audit-Stimmen. Es wurden keine weiteren Agenten eingesetzt.
++
++## Was tatsächlich geändert wurde
++
++### 1. Unabhängige Peak-Beobachtung und F0-Verfeinerung
++
++Der Analyzer misst bis zu 40 getrennte relevante Spektralpeaks pro lokalem Fenster. Die Frequenzen stammen aus der FFT, nicht aus einem vorher angenommenen `h × f0`. Zeropadding verbessert die numerische Peakinterpolation; es erzeugt keine neue physikalische Fensterauflösung.
++
++Die grobe Autokorrelationsschätzung wird gegen nahe Grundtonkandidaten geprüft, die mit mehreren gemessenen Peaks zusammenpassen. Ein hoher Teilton allein entscheidet seine Teiltonnummer nicht; niedrigere Komponenten helfen bei der Zuordnung. Der Suchbereich ist begrenzt auf etwa ±3 Prozent um die grobe Schätzung, mit maximal 128 harmonischen Nummern. Das ist eine lokale Reparatur, noch kein universeller Pitchtracker oder eine vollständige Mehrtonanalyse.
++
++Wenn breitbandiger Restklang die erste Periodensuche verhindert, wird zusätzlich ein tiefpassgefiltertes Fenster für die Periodensuche benutzt. Die anschließende Prüfung der tatsächlichen harmonischen Ausrichtung bleibt erhalten; eine gefundene periodische Vermutung allein reicht nicht zur Zuweisung des harmonischen Renderers.
++
++### 2. Analyse und Wiedergabe decken gemeinsam 128 Teiltöne ab
++
++Der vorherige 64er-Deckel ist auf 128 angehoben. Zugleich wächst die Wavetable von 512 auf 2048 Samples, die Registertabellen liegen auf Viertel-Halbton-Schritten, und die bestehenden Nyquist-Taper bleiben aktiv. Die feinere Registerauflösung verringert die Verzerrung steiler Resonanzgewichte beim Interpolieren auch nahe der Originaltonhöhe.
++
++Die Sinus-/Kosinusbasis wird erst im kalten Donor-Render vorbereitet und dann unverändert wiederverwendet. Der lokale Tabellen-Cache bleibt begrenzt: 384 Tabellen à 2049 Float32-Samples entsprechen ungefähr 3 MiB; dazu kommen die etwa 2 MiB der gemeinsamen Basis und begrenzte Stimmenreferenzen. Es entstehen keine AudioNodes pro Teilton und kein neuer Live-Effektbaum.
++
++Der Kapazitätsschritt wäre allein nicht ausreichend gewesen. Die kontrollierte tiefe Probe zeigt erst zusammen mit der F0-Verfeinerung und dem besseren Renderer die Wiederkehr des hohen charakteristischen Teiltons.
++
++### 3. Restklang wird durch Rekonstruktion/Subtraktion gemessen
++
++Der Analyzer rekonstruiert seine tatsächlich gespeicherten periodischen Sinusanteile im lokalen Fenster und zieht sie vom Audiosignal ab. Der Rest wird separat spektral gemessen. Damit ersetzt F2.1 die vorherige pauschale Ausschlussmaske um alle F0-Vielfachen, die auch ungespeicherte hohe harmonische Energie entfernen konnte.
++
++Pro Frame wird ein Restklangprofil mit 96 logarithmischen Frequenzstützstellen gespeichert, als Amplitudendichte auf einer absoluten Hz-Achse. Resonante Maxima, Täler und unterschiedliche Geräuschfarben können damit wesentlich genauer beschrieben werden als mit dem bisherigen 8-Band-Signal und seinen überlappenden Einpolfiltern. Die ursprünglichen groben Felder bleiben für kompatible alte Modelle vorhanden.
++
++Bei der Wiedergabe werden neue deterministische Zufallsphasen mit diesem gemessenen Profil geformt. Kurze inverse-FFT-Texturen überlappen weich. Jede Stimme besitzt ihre eigene Folge. Es wird kein Ausschnitt der Donor-Aufnahme abgespielt und kein Originalsample endlos geloopt. Die Komposition der Quelle wird dadurch nicht als zweite Aufnahme hinter die Figur gelegt.
++
++Ein diffuser unvoiced Donor ohne maßgeblichen Modalanteil benutzt ebenfalls das feinere gemessene Profil, dort als gewichtete statische Textur. Der modale Fallback bleibt getrennt, damit seine bereits gespielten Resonanzen nicht nochmals als zufallsphasiger Restkörper dupliziert werden.
++
++### 4. Geräuschbewegung innerhalb des Stimmzyklus wird aus der Quelle gelernt
++
++Bei hinreichend verlässlichen periodischen Frames mit messbarem Restanteil wird die residuale Energie nach ihrer Lage innerhalb des Grundtonzyklus gesammelt. Daraus entsteht ein auf RMS eins kalibrierter, begrenzter Verlauf mit 16 Phasenstützstellen. In der Figurenwiedergabe folgt dieser Verlauf der jeweiligen **Carrier-Stimme** und ihrer Zieltonhöhe.
++
++Das ist ein erster Weg, eine gemessene Eigenschaft des Hauchkörpers zu übertragen, statt generell denselben Öffnungs-/Rauschgenerator zu behaupten. Die spektrale Farbe stammt vom Donor, die zyklische Zuordnung wird an dessen periodischem Körper gemessen, und die neue Tonhöhe stammt vom Carrier.
++
++Diese Darstellung erfasst noch nicht sämtliche Arten von Geräuschtextur: langsame, unregelmäßige oder impulsartige Vorgänge brauchen zusätzliche Informationen. Die Gesamtmenge des aperiodischen Anteils benutzt weiterhin die bisherige heuristische skalare Schätzung. Bandweise Aperiodizität und eine vollständig validierte Trennung von Restfehler und tatsächlichem Geräusch sind noch offen.
++
++### 5. Registerverhalten ist hörbar wählbar
++
++Im Donor-Vergleichsbereich unter Original / Modell / +7 / Figur steht bei einem verwendbaren harmonischen Body die Auswahl **Register**:
++
++| Wahl | Wirkung |
++| --- | --- |
++| Resonanzen halten | Bewahrt die bisherige stimmkompatible Behandlung der absoluten Resonanzhülle. |
++| Obertöne mitführen | Behält die Gewichte der harmonischen Nummern beim Transponieren bei. |
++
++Der erste Modus bleibt Standard. Die Wahl ist keine automatische Instrument-/Sprecherklassifikation. Ein einzelner stationärer Ton liefert nicht immer genug Information, um die richtige Registerphysik festzustellen.
++
++Ein Wechsel stoppt die vorherige Wiedergabe, macht ausstehende Rendergenerationen ungültig und erzeugt eine neue Modellinstanz. Die im Vorbereitungscache gespeicherte Analyse wird nicht mutiert. Der alte Spektral-Prozentwert wird nach einem Wechsel entfernt, statt eine für die vorherige Einstellung berechnete Bewertung anzuzeigen.
++
++Wichtiges Wiring: Der ausgewählte vorbereitete Körper wird jetzt ausdrücklich bis durch AudioEngine und CarrierDonorBodyRenderer gereicht. Modell-Hörprobe, Figur und WAV-Export lesen damit dieselbe gewählte Registervariante. Ein neues UI-Feld nur an der Modellprobe hätte die frühere Unwirksamkeit von Reglern auf die Figur wiederholt.
++
++Die Registerwahl gehört momentan zum aktuellen Donor-Arbeitszustand. Sie ist kein bereits dauerhaft gespeichertes Instrumentenpreset; die bestehende Donor-PCM/Model-Lease wird weiterhin nach Quellenwechsel bzw. erneuter Extraktion neu aufgebaut.
++
++### 6. Ereignisauswahl zählt Dauer einmal
++
++Die Auswahl innerhalb der Maske nutzt nun integrierte Sampleenergie: Block-RMS² multipliziert mit der jeweiligen Blocklänge. Die zusätzliche Multiplikation mit der gesamten Ereignisdauer ist entfernt. Dadurch gewinnt in der Discovery-Probe das kurze stärkere Ereignis gegenüber dem wesentlich längeren leiseren Ereignis. Die bestehende Anzeige mehrerer Klangkörper bleibt erhalten.
++
++Das ist eine benannte Energiepolitik, keine Behauptung, dass immer der musikalisch beste oder stabilste Ton gewählt wird. Original und Modell verwenden dieselbe gewählte Passage und denselben ausgewählten Kanal.
++
++## Belege und Grenzen der Hörproben
++
++Die neuen Prüfungen führen die tatsächlichen TypeScript-Module aus. Kontrollierte Quellen sind ausdrücklich synthetisch. Ihre Ergebnisse belegen Mechanismen; die Wiedererkennbarkeit realer Instrumente oder einer bestimmten Person entscheidet der folgende Hörtest.
++
++| Kontrollprobe | Vorher / Quelle | F2.1 |
++| --- | --- | --- |
++| 80-Hz-Körper mit prägendem 6400-Hz-Teilton; lokale neue F2-Probe | Quelle: hoher Teilton / Grundton = 0,6000. C1.1/F1: ca. 0,000770. | Native F0 ca. 79,999995 Hz; Verhältnis ca. 0,591863; Body-V3-Route ohne bekannten Oracle-F0. |
++| Abklingender Donor unter langer konstant gemalter Stimme | Aufnahme klingt ab; Carrier fordert Halten. | Später/früher-RMS ca. 0,9968; gezeichnetes Ausfaden und Nullpausen bleiben wirksam. |
++| Resonant geformte zyklische Geräuschquelle | Zyklischer Varianzkontrast der Quelle ca. 4,47; bisheriger Figurenweg ca. 1,38. | Kontrast ca. 3,76: deutlicher Teil der gemessenen Geräuschbewegung erreicht die Figur. |
++| Zwei Registervarianten auf 400-Hz-Carrier | Quelle hat prägendes Gewicht beim 5. Teilton. | Obertöne mitführen: stärkste Komponente 2000 Hz. Resonanzvariante verändert das Profil tatsächlich. Kein universeller Gewinner. |
++| Native Browser-Figur und Export mit gewähltem Register | Echte WebAudio-Wiedergabe bei 44,1 kHz, 8,8889 s Carrier. | Registerwechsel verändert +7 und Figur; Rückkehr stellt gleiche Samples her. WAV stimmt mit Figuren-PCM überein: maximal 0 PCM-Einheiten Fehler. |
++
++Die erste Zeile verwendet die neue F2-Kontrollquelle mit tiefen Gewichten 1 / 0,3 / 0,2. Die ursprüngliche Discovery hatte 1 / 0,5 / 0,25. Die Werte werden nicht als exakt identische A/B-Probe vermischt.
++
++Bestanden: strikte DSP-Typprüfung, bestehende F1-Resynthese-Prüfung einschließlich Register, Glissando, Polyphonie, Pausen, Transposition, Stereo/Ereigniswahl, Modal-/Noise-Fallback und 44,1/48-kHz-Fälle; Identity-Adaptervertrag; 25 bestehende Lifecycle-Szenarien; neue F2-Kontrollprüfungen; Donor/Carrier-Micro-Typprüfung; Cecilia-DSP-/Reglerprüfung; Singlefile-Build. Native Browserprüfungen decken Import, Extraktion, Figurenmalen, Hörvergleich, Stop, Registerwahl, Cache-Isolation und Export ab. Keine unbehandelten Browserfehler in diesen Prüfungen.
++
++Dies ist keine Behauptung, die gesamte historische Runtime-Testsammlung sei neu bestanden. Alte Tests mit behaupteter numerischer Identität zu früheren 512er-Renderern sind kein Ziel dieses klangverändernden Patches. Vorhandene relevante musikalische Verträge werden durch die genannten aktuellen Prüfungen geschützt.
++
++## Der zuvor bevorzugte P1.2-Vokal bleibt im Vergleich
++
++Aus dem bereits verwendeten `Spectral_Forge_Donor_F1_Hoervergleich.html` wurden Original, P1.2-Modell und F1-Modell der Passage **Vokal mit Vibrato · Rekonstruktion** übernommen. Die dort eingebettete WAV enthält drei 0,65-s-Wiedergaben mit 0,12-s-Pausen. F2.1 analysiert den daraus gewählten Originalkörper und rekonstruiert ihn mit seinem echten neuen Renderer; die Hörseite wiederholt diesen Render genauso dreimal.
++
++Für den F2-Eingang wird die vorhandene 16-Bit-Original-WAV dekodiert. Das ist die tatsächlich verfügbare Exportquelle, nicht eine behauptete Wiederherstellung der früheren Float32-Eingabe. Die ursprünglichen P1.2- und F1-Vergleichsclips werden unverändert übernommen, abgesehen von einer einmaligen Lautheitskalibrierung der gesamten Hörclips auf der neuen Vergleichsseite. Keine fensterweise Normalisierung, die Artikulation verschleiert.
++
++Der neue Vergleich enthält zusätzlich die hohen Teiltöne, eine kontrolliert geformte Hauchtextur, Carrier-Halten/Ausfaden/Staccato und die beiden Registervarianten. Er ersetzt den eigenen Donor-Test in der App nicht.
++
++## Anschluss an den Schwarmansatz
++
++F2.1 implementiert noch keinen Schwarmdeuter und keinen Legacy-Effektport. Es schafft aber einen entscheidenden Anschluss: `spectralPeaks` sind erstmals im Body unabhängige gemessene Beobachtungen. Darauf kann ein späterer relationaler Prototyp tatsächlich fragen, welche Linien gemeinsam F0 folgen, welche Resonanzregionen bestehen und welche Zustände wiederkehren. Aus den vorher allein gespeicherten `h × f0`-Positionen wäre diese Unterscheidung tautologisch gewesen.
++
++Ein Zustandsfeld soll später Carrier-Gesten mit passenden Donor-Klangzuständen verbinden: Anschlagfarbe zu Anschlag, tragfähiger Körper zu langer Linie, Ausklangfarbe zu gezeichnetem Ausfaden. Die globale Samplehüllkurve bleibt dabei Quellbeobachtung. Sie ist kein zweiter Kompositionsauftrag neben dem Carrier.
++
++Die nächstliegenden Anschlussarbeiten hängen vom Hörurteil ab:
++
++1. **Bandweise Aperiodizität und Geräuschmenge:** gegen echte normale/luftige Stimme prüfen; Restfehler und tatsächlichen stochastischen Anteil deutlicher trennen. Eine gute Textur darf nicht mit falscher Dosierung oder Rest-Pitch vermischt werden.
++2. **Tragfähige Haltezustände:** geeignete Körperregionen stabil auswählen; bei rein abklingenden Quellen die synthetische Verlängerung klanglich gestalten, ohne Carrier-Dauer/Pegel zu überschreiben.
++3. **Geste-zu-Zustand-Matching:** vorhandene Carrier-Ankermerkmale ausdrücklich bis in den aktiven Renderplan führen. Kurze Dauer, harter Anschlag und gezeichnetes Ausfaden unterscheiden.
++4. **Relationale Peak-/Zustandsdiagnostik:** gegen einfache zeitliche Segmentierung prüfen. Nur zusätzliche Information bzw. hörbar treue Kompression rechtfertigt den größeren Schwarmzweig.
++5. **Portables Timbre-Instrument:** vorbereiteten Körper, Registervertrag und Auswahlprovenienz ausdrücklich versioniert speichern/wiederherstellen. Der aktuelle Donor-Arbeitszustand ist noch kein solches Projektartefakt.
++
++## Technische Referenz und Dateien
++
++[WORLD, offizielles Repository](https://github.com/mmorise/World) trennt F0, spektrale Hülle und Aperiodizität. [Serra/Smith 1990, Music Technology Group](https://mtg.upf.edu/node/251) beschreibt zeitveränderliche Sinusanteile und stochastisches Residuum. Diese Primärquellen wurden am 5. Oktober 2026 geprüft. F2.1 ist eine eigene begrenzte Umsetzung entsprechender Trennprinzipien plus Carrier-Vertrag und gemessener Restklang-Phasenstruktur; WORLD oder ein neuronales Voice-Cloning-Modell sind nicht eingebunden.
++
++Die Übergabe enthält die testbare CORE.html, den vollständigen SOURCE-Stand, einen Patch **gegen Cecilia C1.1**, die Hörvergleichsseite und ein Nachweispaket. Für einen späteren Merge sind die neuen Donor-Dateien, die Typ-/Cache-Erweiterungen und die Weitergabe des ausgewählten Modells relevant. P2-/Live-Instrument-Arbeiten bleiben ein anderer Zweig.
++
++Reproduktion im Quellstand: `npm ci`, `npm run test:spectralforge-donor:f1`, `npm run test:spectralforge-donor:f2`, `npm run test:spectralforge-cecilia:c1`, `npm run typecheck:micro:l3lab-spectral-donor-carrier`, `npm run build:core-singlefile`. Browserprüfungen akzeptieren HTML-, Chromium- und Playwright-Pfade. Die neuen F2-Prüfungen besitzen Optionen für Baseline, Referenz-WAV und Ausgabeordner.
++
++**Nächster Hörtest:** eigenes Audio im Raw-Audio-Bereich laden, eine geeignete Passage auswählen, Timbre neu extrahieren, Original / Modell / +7 / Figur vergleichen. Bei Tonhöhenwechsel beide Registervarianten anhören. Derselbe Donor auf langer Linie, gemaltem Ausfaden und kurzen getrennten Noten prüft die Carrier-Dominanz. Rückmeldung zu Körpererkennbarkeit, Geräuschzugehörigkeit und Register getrennt auswerten.
+--- /dev/null
++++ b/README_DONOR_F3_HYBRID.md
+@@ -0,0 +1,115 @@
++# READ NEXT – Spectral Forge Donor F3 Hybrid
++
++5. Oktober 2026. Arbeitsbasis: R20 P1.2 / Donor F1 / Cecilia C1.1 / Donor F2.1. Dieser Stand enthält keine P2-Entrophon-Arbeit. Der kumulative Patch beginnt bei Cecilia C1.1; ein zweiter Patch enthält nur die Änderungen seit Donor F2.1.
++
++## Auslöser und Ergebnis
++
++Das Nutzerurteil zu F2.1 war eindeutig: „Piepsen und rauschen“, unter dem Niveau der anderen Hörpfade. Die bestandenen kontrollierten DSP-Prüfungen hatten keinen hinreichend erkennbaren Klangkörper geliefert. Das frühere Leiserstellen eines falschen Hauchgenerators war ebenfalls keine Lösung. Die neue Anregung: granulare Sample-Erhaltung mit synthetischer Glättung und sauberer Carrier-Führung.
++
++**F3 ändert deshalb die aktive Repräsentation.** Der neue Standard-Klangweg „Originalkörper · Hybrid“ bewahrt kurze Abschnitte der tatsächlichen Donor-Wellenform. Das umfasst die zusammenhängende Periodenform, relative Phasen, Resonanzantworten, vorhandene Luft-/Geräuschanteile und feine Variation. Es gibt in diesem Renderer keinen zusätzlichen Weiß-/Rosa-Rauschgenerator und keine Beimischung des F2-Synthesizers.
++
++Die Klangsegmente werden auf den Synthesezeitpunkten der Carrier-Stimmen angeordnet, weich überlappt, lokal vom Quellpegel entkoppelt und gegebenenfalls bandbegrenzt resampelt. Die synthetische Seite ist hier die neue Anregungsordnung, Interpolation, Fensterung und Überblendung des erhaltenen Materials. Es ist keine weitere Sinus-plus-Rauschen-Rekonstruktion.
++
++Auch eine sehr kurze gemalte Pause trennt die Grain-Antworten der beiden Noten; ein früherer Grain darf auf der anderen Seite nicht wieder hörbar werden. In der nativen Originalkörper-Probe werden Frames mit unsicherem analytischem F0 nicht ausgeblendet: Eine fehlende Tonhöhenschätzung ist kein Beleg für Stille in der Aufnahme.
++
++Das ist ein testbarer hybrider Produktversuch, kein abgeschlossenes Voice-Cloning-System. Ob der neue Klangkörper auch bei den eigenen Donors und größeren Tonhöhenänderungen überzeugend bleibt, entscheidet der Hörtest. Der feste Cecilia-Generator und seine Regler wurden in dieser Runde nicht verändert.
++
++## Zuständigkeiten
++
++| Dimension | F3-Verhalten |
++| --- | --- |
++| Carrier-Tonhöhe / Glissando | Legt die Synthesezeitpunkte jeder periodischen Stimme fest. Originale Donor-F0 dient der Zuordnung der Quellsegmente, nicht als nachgespielte Melodie. |
++| Carrier-Dauer / Staccato / Pause | Die Stimme folgt den gezeichneten Zellen. Stille Zellen bleiben exakt null; die Seiten der gezeichneten Grenzen erhalten den bestehenden kurzen Fade. |
++| Carrier-Lautstärke / Ausfaden | Wirkt auf den neuen Klangkörper. Der lokale Donor-RMS wird für den Figurenweg entfernt, seine Aufnahmehüllkurve nicht multipliziert. |
++| Donor-Klangkörper | Liefert die erhaltene Wellenform und deren Variation, einschließlich des bereits darin enthaltenen Geräuschanteils. |
++| Donor-Anschlagfarbe | Die erste kurze Quellregion kann einen Carrier-Einsatz informieren. Ein vollständiges Geste-zu-Zustand-Matching ist noch nicht implementiert. |
++| Donor-Ausklang | Wird bei einer langen Carrier-Linie durch eine ausreichend kräftige Körperregion ersetzt. Gezeichnetes Ausfaden bleibt wirksam. |
++| Reines unvoiced Material | Liefert eine erhaltene Geräuschtextur mit Zeit-/Pegel-Führung. F3 erfindet daraus keinen periodischen Grundton. |
++| Inharmonischer/modaler Körper | Verwendet überlappte Originalsegmente mit gemeinsamem Registerversatz. Seine vorhandenen Resonanzen werden zusammen bewegt; F3 zerlegt ihn nicht in ein neu gelerntes Einzelinstrument. |
++
++## Vorbereitung des Klangkörpers
++
++Der bisherige Analyzer wählt weiterhin denselben zusammenhängenden Klangkörper und denselben maßgeblichen Kanal innerhalb der Maske. Der Hybrid-Lease kopiert **genau diesen Ausschnitt**. Es wird kein anderer Bereich aus der Datei als versteckte Referenz benutzt.
++
++Die Vorbereitung entfernt DC, misst eine lokale RMS-Kurve und verfolgt bei einem ausreichend periodischen Körper konsistente Pulszentren. Eine tieffrequente Phasebeobachtung und die vorhandene lokale F0-Vermutung führen die Suche; jeder weitere Marker bleibt in einem begrenzten Abstand zum vorhergesagten nächsten Zyklus. Die tatsächlichen Markerabstände liefern anschließend die Hybrid-Referenztonhöhe. Dadurch wurde in der realen Trompetenprobe der bisherige Body-Referenzwert von etwa 326,9 Hz durch einen gemessenen Pulswert von etwa 349,25 Hz ersetzt.
++
++Die Halteregion wird aus ausreichend kräftigen, bei periodischen Quellen verlässlich stimmhaften Frames nach dem Beginn gewählt. Sie wandert durch eine Körperregion statt durch die immer leisere letzte Aufnahmephase. Nahe Stille wird nicht unbegrenzt durch inverse Pegelkalibrierung verstärkt. Ein phasenbezogener Ausschnitt kann mehrfach benutzt werden; seine Auswahl bewegt sich durch den aufgenommenen Körper. Dies ist granulare Instrumentbildung und keine Wiedergabe der gesamten aufgenommenen Phrase unter einer zweiten Komposition.
++
++Der Lease ist auf **acht Sekunden pro ausgewähltem Klangkörper** begrenzt. Ein längerer Körper wird nicht stillschweigend beschnitten: Der Spektralweg bleibt aktiv, und die UI empfiehlt eine kürzere Passage für Hybrid. Die Bank ist in der aktuellen Donor-Sitzung vorhanden; sie wird noch nicht als portables Timbre-Instrument im Projekt gespeichert. Ein neuer Quellen-/Maskenstand erfordert weiterhin neue Vorbereitung.
++
++## Register und Klangweg sind tatsächlich wirksam
++
++Im bestehenden Donor-Vergleich gibt es nun eine Auswahl **Klangweg**:
++
++- **Originalkörper · Hybrid:** neuer Standard bei einer vorbereitbaren Passage; bewahrt das gemessene Klangmaterial.
++- **Spektral · F2:** der vorherige Analyzer/Renderer bleibt zum direkten A/B erhalten.
++
++Im periodischen Hybrid gibt es zwei Registerverträge:
++
++- **Resonanzen halten:** Quellsegmente werden zeitlich weitgehend unverändert in die neue Anregungsordnung gesetzt. Obertonreiche Quellen behalten längere Resonanzantworten. Sehr einfache, nur schwach mit Obertönen besetzte Quellen benutzen eine kürzere adaptive Fensterung, damit große Tonhöhenwechsel nicht ihre einzige Komponente auslöschen.
++- **Obertöne mitführen:** Quellsegmente werden auf das Verhältnis von neuer und gemessener lokaler Tonhöhe resampelt. Dabei bewegen sich im Hybrid auch Resonanzen und Geräuschfarbe mit dem Klangkörper. Das kann den Samplecharakter gut bewahren, verändert aber die absolute Resonanzlage.
++
++Ein Methoden- oder Registerwechsel stoppt die vorherige Wiedergabe und macht ausstehende Rendergenerationen ungültig. Der gemeinsame Vorbereitungscache wird nicht mutiert. Figur, Modell-/+7-Probe und WAV-Export benutzen denselben gewählten Modellstand. Die native Browserprüfung zeigt unterschiedliche PCM für die Methoden und Register, reproduzierbare Rückkehr und einen WAV-Export mit **null PCM-Einheiten Abweichung** zur gewählten Hybrid-Figur.
++
++Der Hybrid zeigt keinen „Spektral: 100 %“-Erfolgswert an. Nahe Identität bei einer samplebewahrenden nativen Überlappung ist zu erwarten und bewertet weder die erlebte Qualität einer Transposition noch die Erkennbarkeit einer bestimmten Stimme.
++
++## Reale Aufnahmen statt allein synthetischer Quellen
++
++Für diese Runde wurden vier frei verfügbare reale Aufnahmen aus dem offiziellen librosa-Beispieldatenbestand verwendet. Die kurzen Körper wurden vor dem F2/F3-Vergleich anhand von brauchbarem Pegel, Periodizität und geringer lokaler Tonhöhenbewegung gewählt. Die Auswahl optimiert nicht nach dem F3-Ergebnis.
++
++| Körper | Ausschnitt im Quelldokument | Pulsreferenz F3 | Gemessener Carrier / Carrier +7 |
++| --- | --- | --- | --- |
++| Garth Comira, Sprache | 11,68–11,93 s | ca. 78,89 Hz | ca. 79,13 / 118,43 Hz |
++| Anders Lankford, Sprache | 10,72–10,97 s | ca. 160,14 Hz | ca. 159,32 / 239,68 Hz |
++| Heather Barnett, Sprache | 6,92–7,17 s | ca. 266,64 Hz | ca. 266,61 / 399,53 Hz |
++| Mihai Sorohan, Trompete | 2,72–2,97 s | ca. 349,25 Hz | ca. 349,33 / 523,16 Hz |
++
++Die native Wellenformkorrelation liegt bei diesen Körpern ungefähr zwischen 0,9985 und 0,9999. Das beschreibt die Erhaltung des Eingangssignals im nativen Rekonstruktionsweg. **Es ist keine Qualitätsbewertung der gemalten Figur.** Die Hörseite enthält deshalb vor allem F2/F3-Haltetöne bei demselben 220-Hz-Carrier und eine gemeinsame mehrteilige Carrier-Melodie, dazu die beiden Registerbehandlungen. Diese Proben erlauben das entscheidende Urteil über Klangidentität beim neuen musikalischen Auftrag.
++
++Die gemeinsame Carrier-Melodie dauert 3,2 Sekunden und enthält 220 / 277,18 / 329,63 / 246,94 Hz mit getrennten Einsätzen. Der Renderplan liegt im Nachweispaket. Alle vier Donors spielen **dieselben** Tonhöhen, Dauern und Gainkurven. Die Quellkörper sind unterschiedlich; ihr Originalpitch wird in diesem Figurenvergleich nicht übernommen.
++
++Die zuvor bevorzugte P1.2-Vokalrekonstruktion aus dem F1-Hörvergleich ist zusätzlich erhalten. Der neue Hybrid rekonstruiert den damals exportierten Originalkörper; die Hörseite stellt Original, P1.2, F2.1 und F3 mit derselben dreifachen Wiederholung gegenüber. Der F3-Eingang stammt aus der verfügbaren 16-Bit-Original-WAV, nicht aus einer behaupteten Wiederherstellung früherer Float32-Daten.
++
++## Bestanden und noch nicht behauptet
++
++Bestanden wurden:
++
++- strikte DSP-Typprüfung und Donor/Carrier/UI-Micro-Typprüfung;
++- neue F3-Prüfungen: nativer Signaltransport, Tonhöhenverhältnisse 1/2 und 1, +7 und Oktave, zwei gleichzeitige Stimmen, kontinuierliches Glissando, Carrier-Halten gegenüber Donor-Abklingen, gezeichnetes Ausfaden, exakte Nullpausen, deterministische Rückkehr, Abbruch und 44,1/48-kHz-Ausgang bei 48-kHz-Donor;
++- dieselben aktiven Wege auf den vier aufgenommenen Körpern;
++- vorhandene Donor-Resynthese-Fix­turen auf dem neuen Standardweg, Identity-Adaptervertrag und 25 bestehende Lifecycle-Szenarien;
++- Cecilia-Regler-/DSP-Prüfung als Schutz der unveränderten anderen Hörpfade;
++- Singlefile-Build und native Browserprüfung mit tatsächlicher aufgenommener Stimme: Import, Extraktion, gemalte Figur, Methoden-/Registerwahl, Rückkehr und echter WAV-Download;
++- Patch-Apply und Vergleich der daraus erzeugten Dateien mit dem gelieferten Quellstand.
++
++Die gesamte historische Runtime-Suite wurde nicht pauschal neu qualifiziert. Die genannten Prüfungen decken die geänderten kalten Forge-Wege und angrenzenden musikalischen Verträge ab.
++
++Noch offen: große Registersprünge ohne hörbare Granularität; besonders geräuschreiche oder stark unregelmäßige Stimmen; zuverlässig phasenrichtige Körper aus polyphonen Donors; portables Speichern der Samplebank; ausgearbeitetes Gesten-/Zustandsmatching. Sehr kurze Ausschnitte können hörbare periodische Wiederkehr besitzen. Eine Phrase mit mehreren Vokalen kann auch als Timbre mehrere Vokalfarben behalten. Das sind konkrete Eigenschaften dieses Modells, keine zusätzliche generische Rauschquelle.
++
++## Bezug zu den beiden Discovery-Dokumenten
++
++Die F2-Discovery und das Schwarmdeuter-Brainstorming bleiben wichtige Grundlagen. Die unabhängigen spektralen Peaks aus F2 bleiben vorhanden. Der bisherige Engpass war jedoch nicht allein ein fehlendes relationales Graphfeld: Die aktive Ausgabe hatte charaktertragende Signalstruktur bereits durch ihre Repräsentation verworfen. F3 löst zunächst dieses Problem durch erhaltenes Klangmaterial und einen anderen Synthesevertrag.
++
++Ein sinnvoller nächster Schwarm-/Zustands-Schritt würde mehrere beobachtete Körperregionen, Pulsstabilität, Resonanzverläufe und Gestenbezug kartieren und daraus einen kleinen spielbaren Instrumentenkörper kompilieren. Er darf nicht bloß vorhandene FFT-Felder umbenennen. Das nächste Hörurteil soll bestimmen, ob zuerst Pulsmarkierung/Grain-Qualität oder diese Zustandswahl verbessert werden muss.
++
++## Primärquellen und methodische Einordnung
++
++Geprüft am 5. Oktober 2026:
++
++- [Röbel, DAFx 2010: A Shape-Invariant Phase Vocoder for Speech Transformation](https://www.dafx.de/paper-archive/2010/DAFx10/Roebel_DAFx10_P84.pdf): diskutiert PSOLA/SOLA, Phasenkohärenz und Qualitätsprobleme von Geräuschkomponenten bei Transformation. Das ist ein wichtiger Anschluss für komplexere Hybridvarianten; F3 implementiert diesen gesamten Phasenvocoder nicht.
++- [Rubber Band, offizielle technische Notizen](https://breakfastquay.com/rubberband/technical.html): samplebasierte Zeit-/Pitch-Manipulation, Transienten und Phasenkohärenz; die Seite beschreibt ausdrücklich den R2-Stand. [Aktuelle Projektseite](https://breakfastquay.com/rubberband/) wurde ebenfalls geprüft. Rubber Band ist nicht in F3 eingebunden.
++- [Seed-VC, Autorenrepository](https://github.com/Plachtaa/seed-vc): aktuelle verfügbare Referenz für lernbasierte Voice-/Singing-Voice-Conversion. Ein trainierter Content-/Timbre-Ansatz ist ein eigener möglicher kalter Backend-Zweig, kein kleiner zusätzlicher Regler des bisherigen Synthesizers. Hier ist kein neuronales Modell eingebaut; F3 erhebt keinen SOTA-Ranganspruch.
++- [DDSP, Autorenrepository](https://github.com/magenta/ddsp): kombiniert gelernte Parameter mit expliziten DSP-Bausteinen; der harmonische Synthesizer nimmt unter anderem F0 und harmonische Verteilung getrennt entgegen. Das passt strukturell zum Carrier-/Donor-Vertrag. Meine Einschätzung: Ein bloßer Import solcher Bausteine würde die F2-Klangidentität noch nicht reparieren; ein tatsächlich trainiertes Timbre-/Decoder-Modell wäre ein eigener Backend-Schritt. F3 bindet DDSP nicht ein.
++- [librosa-Beispielaufnahmen, offizielle Dokumentation](https://librosa.org/doc/main/recordings.html): Herkunft der realen Testkörper. Die vollständigen Metadaten-/Lizenztexte und Dateien liegen im Nachweispaket.
++
++Die Implementierung wurde für diesen Arbeitsbereich geschrieben; es wurde kein fremder DSP-Quellcode aus diesen Projekten kopiert.
++
++## Dateibereiche und Reproduktion
++
++Neu: `donorHybrid/donorHybridModel.ts`, `donorHybrid/renderDonorHybrid.ts`, F3-DSP- und Browserprüfungen. Geändert: `donorProjectionTypes`, `donorMaterialAnalysis`, aktives `donorProjection`-Routing, Donor-Runtime, Workspace-Hook, Vergleichsstrip und dessen Props bis zur Room-Komponente. Der bestehende, bereits in F2.1 korrigierte AudioEngine-/Exportpfad reicht das gewählte Modell weiterhin durch. Kein neuer AudioNode-Baum und keine Arbeit pro Teilton im Live-Instrument wurden hinzugefügt.
++
++Im Quellstand: `npm ci`, `npm run test:spectralforge-donor:f3`, `npm run test:spectralforge-donor:f1`, `npm run test:spectralforge-cecilia:c1`, `npm run typecheck:micro:l3lab-spectral-donor-carrier`, `npm run build:core-singlefile`.
++
++Die vier Aufnahmen sind optionale reale Testdaten. `check-spectralforge-donor-hybrid-f3.mjs --fixtures <Ordner-mit-fixtures.json> --out <Ausgabe>` ergänzt sie. Die JSON-Auswahl sowie Original-OGGs/WAVs und Lizenzen sind im Nachweispaket. Der Browsercheck akzeptiert `--html`, `--fixture`, `--out`, `--playwright`, `--chromium`; ohne Optionen verwendet er die Pfade dieser Arbeitsumgebung.
++
++Für den nächsten eigenen Test: neuen Stand öffnen, Audio laden, geeignete kurze Passage wählen und neu extrahieren. **Originalkörper · Hybrid** ist dann Standard. Original / Modell / +7 / Figur und die Registerwahl prüfen; **Spektral · F2** erlaubt einen unmittelbaren Gegenvergleich auf derselben Figur. Lange Linie, Ausfaden und kurze getrennte Töne unterscheiden den Timbre-Erhalt von der Artikulation.
+--- a/index.html
++++ b/index.html
+@@ -3,7 +3,7 @@
+   <head>
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+-    <title>Xensonar · Spectral Forge Cecilia C1.1</title>
++    <title>Xensonar · Spectral Forge Donor F3 Hybrid</title>
+     <meta name="xensonar-build" content="387-optimized-full-browser-first" />
+   </head>
+   <body>
+--- a/package.json
++++ b/package.json
+@@ -891,7 +891,9 @@
+     "test:spectralforge-cecilia:c1": "tsc -p tsconfig.spectralforge-cecilia-dsp.json --pretty false && node tools/check-spectralforge-cecilia-c1.mjs",
+     "test:spectralforge-donor:f1": "tsc -p tsconfig.spectralforge-donor-dsp.json --pretty false && node tools/check-spectralforge-donor-resynthesis.mjs && node tools/check-carrier-donor-identity-contract-133.mjs && node tools/check-spectralforge-store-carrier-donor-scenarios.mjs",
+     "test:feature-baseline:r20": "npm run test:live-responsiveness && npm run test:live-instrument && npm run test:repair:r19 && node tools/audio/test-particle-resident-core-r18.mjs && npm run xensonar:check-wave-starter-direct-executor-selection && node tools/audio/check-repair-type-parity-r19.mjs tsconfig.json d696b508b5f63780d4486830fa81c5c20ae8449a",
+-    "test:repair:r19": "node tools/audio/test-inline-worklet-loader-r19.mjs && node tools/audio/test-fx-off-repair-r19.mjs && node tools/audio/test-particle-resident-bridge-r18.mjs --file-runtime && node tools/audio/test-raw-resident-bridge-exp03.mjs --file-runtime && node tools/audio/test-raw-fragment-bridge-r5.mjs --file-runtime && node tools/audio/test-sample-resident-bridge-r17.mjs --file-runtime"
++    "test:repair:r19": "node tools/audio/test-inline-worklet-loader-r19.mjs && node tools/audio/test-fx-off-repair-r19.mjs && node tools/audio/test-particle-resident-bridge-r18.mjs --file-runtime && node tools/audio/test-raw-resident-bridge-exp03.mjs --file-runtime && node tools/audio/test-raw-fragment-bridge-r5.mjs --file-runtime && node tools/audio/test-sample-resident-bridge-r17.mjs --file-runtime",
++    "test:spectralforge-donor:f2": "tsc -p tsconfig.spectralforge-donor-dsp.json --pretty false && node tools/check-spectralforge-donor-f2.mjs && node tools/check-carrier-donor-identity-contract-133.mjs && node tools/check-spectralforge-store-carrier-donor-scenarios.mjs",
++    "test:spectralforge-donor:f3": "tsc -p tsconfig.spectralforge-donor-dsp.json --pretty false && node tools/check-spectralforge-donor-hybrid-f3.mjs && node tools/check-carrier-donor-identity-contract-133.mjs && node tools/check-spectralforge-store-carrier-donor-scenarios.mjs"
+   },
+   "dependencies": {
+     "react": "19.2.3",
+--- a/src/features/l3lab/spectralForge/SpectralForgeRoom.tsx
++++ b/src/features/l3lab/spectralForge/SpectralForgeRoom.tsx
+@@ -106,6 +106,12 @@
+     handleDonorPreview,
+     handleDonorProof,
+     selectOtherHearing,
++    donorRegisterPolicy,
++    donorRegisterAvailable,
++    handleDonorRegisterPolicy,
++    donorRenderMethod,
++    donorHybridAvailable,
++    handleDonorRenderMethod,
+   } = useSpectralForgeDonorWorkspace();
+ 
+   const transportBarRef = useRef<TransportBarHandle>(null);
+@@ -364,6 +370,12 @@
+           donorProofActive={donorProofActive}
+           donorSimilarity={donorState.model?.bodyV3?.reconstructionSimilarity}
+           donorEventCount={donorState.model?.bodyV3?.detectedEventCount}
++          donorRegisterPolicy={donorRegisterPolicy}
++          donorRegisterAvailable={donorRegisterAvailable}
++          onDonorRegisterPolicy={handleDonorRegisterPolicy}
++          donorRenderMethod={donorRenderMethod}
++          donorHybridAvailable={donorHybridAvailable}
++          onDonorRenderMethod={handleDonorRenderMethod}
+           onDonorProof={(kind) => { void handleDonorProof(kind); }}
+         />
+       </div>
+--- a/src/features/l3lab/spectralForge/audio/AudioEngine.ts
++++ b/src/features/l3lab/spectralForge/audio/AudioEngine.ts
+@@ -405,8 +405,9 @@
+     source: AudioSourceAsset,
+     durationSec: number,
+     isCancelled: () => boolean = () => false,
++    preparedModel?: DonorProjectionModel,
+   ): Promise<AudioBuffer> {
+-    return this.carrierDonorBodyRenderer.renderDonorBodyToBuffer(spectralData, source, durationSec, isCancelled);
++    return this.carrierDonorBodyRenderer.renderDonorBodyToBuffer(spectralData, source, durationSec, isCancelled, preparedModel);
+   }
+ 
+   async renderDonorProofToBuffer(
+@@ -432,7 +433,7 @@
+     return this.playBufferInternal(buffer, buffer.duration, 0, undefined, onEnd, { lifecycleMode: `donor-proof-${kind}`, volume: 1, loopPreview: false });
+   }
+ 
+-  async playDonorBodyPreview(spectralData: SpectralData, source: AudioSourceAsset, durationSec: number, onEnd?: () => void, options?: { loopPreview?: boolean; onPosition?: (position: number) => void; isCancelled?: () => boolean }): Promise<boolean> {
++  async playDonorBodyPreview(spectralData: SpectralData, source: AudioSourceAsset, durationSec: number, onEnd?: () => void, options?: { loopPreview?: boolean; onPosition?: (position: number) => void; isCancelled?: () => boolean; preparedModel?: DonorProjectionModel }): Promise<boolean> {
+     this.stop();
+     const token = this.playToken;
+     const ctx = this.getContext();
+@@ -441,7 +442,7 @@
+     const cancelled = () => this.playToken !== token || !!options?.isCancelled?.();
+     if (cancelled()) return false;
+     try {
+-      const buffer = await this.renderDonorBodyToBuffer(spectralData, source, durationSec, cancelled);
++      const buffer = await this.renderDonorBodyToBuffer(spectralData, source, durationSec, cancelled, options?.preparedModel);
+       if (cancelled()) return false;
+       const finish = () => {
+         if (this.donorPreviewOnStop === finish) this.donorPreviewOnStop = null;
+--- a/src/features/l3lab/spectralForge/audio/CarrierDonorBodyRenderer.ts
++++ b/src/features/l3lab/spectralForge/audio/CarrierDonorBodyRenderer.ts
+@@ -930,9 +930,9 @@
+     return normalizeMonoAudioBufferInPlace(buffer);
+   }
+ 
+-  async renderDonorBodyToBuffer(spectralData: SpectralData, source: AudioSourceAsset, durationSec: number, isCancelled: () => boolean = () => false): Promise<AudioBuffer> {
++  async renderDonorBodyToBuffer(spectralData: SpectralData, source: AudioSourceAsset, durationSec: number, isCancelled: () => boolean = () => false, preparedModel?: DonorProjectionModel): Promise<AudioBuffer> {
+     const ctx = this.getContext();
+-    const model = await prepareDonorProjection(source);
++    const model = preparedModel ?? await prepareDonorProjection(source);
+     if (isCancelled()) throw new DOMException('Donor-Vorschau abgebrochen.', 'AbortError');
+     // Always read the current drawing; cached V2 skeletons may predate an edit.
+     const skeleton = extractSpectralSkeleton(spectralData, durationSec, {
+--- a/src/features/l3lab/spectralForge/components/HarmonizerPanel.tsx
++++ b/src/features/l3lab/spectralForge/components/HarmonizerPanel.tsx
+@@ -1,5 +1,7 @@
+ import { DonorHearingButton } from './harmonizerPanel/DonorHearingButton';
+ import { DonorProofStrip, type DonorProofSelection } from './harmonizerPanel/DonorProofStrip';
++import type { DonorRegisterPolicy } from '../donorV3/donorBodyModel';
++import type { DonorRenderMethod } from '../donorHybrid/donorHybridModel';
+ import { useEffect, useState } from 'react';
+ import type { PointerEvent as ReactPointerEvent, MouseEvent as ReactMouseEvent } from 'react';
+ import { useStore } from '../state/store';
+@@ -42,9 +44,15 @@
+   donorProofActive?: DonorProofSelection | null;
+   donorSimilarity?: number;
+   donorEventCount?: number;
++  donorRegisterPolicy?: DonorRegisterPolicy;
++  donorRegisterAvailable?: boolean;
++  onDonorRegisterPolicy?: (policy: DonorRegisterPolicy) => void;
++  donorRenderMethod?: DonorRenderMethod;
++  donorHybridAvailable?: boolean;
++  onDonorRenderMethod?: (method: DonorRenderMethod) => void;
+   onDonorProof?: (kind: DonorProofSelection) => void;
+ };
+-export default function HarmonizerPanel({ donorReady = false, donorProofReady = false, donorSelected = false, donorPhase = 'idle', donorError, onDonorPreview, onOtherHearing, donorProofActive = null, donorSimilarity, donorEventCount, onDonorProof }: DonorHearingProps) {
++export default function HarmonizerPanel({ donorReady = false, donorProofReady = false, donorSelected = false, donorPhase = 'idle', donorError, onDonorPreview, onOtherHearing, donorProofActive = null, donorSimilarity, donorEventCount, onDonorProof, donorRegisterPolicy, donorRegisterAvailable, onDonorRegisterPolicy, donorRenderMethod, donorHybridAvailable, onDonorRenderMethod }: DonorHearingProps) {
+   const applyHarmonizer = useStore(s => s.applyHarmonizer);
+   const synthMode = useStore(s => s.synthMode);
+   const setSynthMode = useStore(s => s.setSynthMode);
+@@ -238,7 +246,12 @@
+                   onDonorPreview();
+                 } : undefined}
+               />
+-              <DonorProofStrip ready={donorProofReady} active={donorProofActive} similarity={donorSimilarity} eventCount={donorEventCount} onSelect={onDonorProof ? (kind) => {
++              <DonorProofStrip ready={donorProofReady} active={donorProofActive} similarity={donorSimilarity} eventCount={donorEventCount}
++                renderMethod={donorRenderMethod} hybridAvailable={donorHybridAvailable}
++                onRenderMethod={onDonorRenderMethod ? method => { cancelPendingAudition(); onDonorRenderMethod(method); } : undefined}
++                registerPolicy={donorRegisterPolicy} registerAvailable={donorRegisterAvailable}
++                onRegisterPolicy={onDonorRegisterPolicy ? policy => { cancelPendingAudition(); onDonorRegisterPolicy(policy); } : undefined}
++                onSelect={onDonorProof ? (kind) => {
+                 if (donorPhase !== 'playing' && donorPhase !== 'rendering') cancelPendingAudition();
+                 onDonorProof(kind);
+               } : undefined} />
+--- a/src/features/l3lab/spectralForge/components/harmonizerPanel/DonorProofStrip.tsx
++++ b/src/features/l3lab/spectralForge/components/harmonizerPanel/DonorProofStrip.tsx
+@@ -1,15 +1,24 @@
+ import type { DonorProofKind } from '../../donorV2/donorHearingPlayback';
++import type { DonorRegisterPolicy } from '../../donorV3/donorBodyModel';
++import type { DonorRenderMethod } from '../../donorHybrid/donorHybridModel';
+ 
+ export type DonorProofSelection = DonorProofKind | 'carrier';
+ 
+ export function DonorProofStrip({
+-  ready, active, similarity, eventCount, onSelect,
++  ready, active, similarity, eventCount, onSelect, registerPolicy = 'resonance', registerAvailable = false, onRegisterPolicy,
++  renderMethod = 'spectral', hybridAvailable = false, onRenderMethod,
+ }: {
+   ready: boolean;
+   active: DonorProofSelection | null;
+   similarity?: number;
+   eventCount?: number;
+   onSelect?: (kind: DonorProofSelection) => void;
++  registerPolicy?: DonorRegisterPolicy;
++  registerAvailable?: boolean;
++  onRegisterPolicy?: (policy: DonorRegisterPolicy) => void;
++  renderMethod?: DonorRenderMethod;
++  hybridAvailable?: boolean;
++  onRenderMethod?: (method: DonorRenderMethod) => void;
+ }) {
+   const entries: Array<[DonorProofSelection, string, string]> = [
+     ['original', 'Original', 'Markierter Donor-Klangkörper'],
+@@ -21,7 +30,7 @@
+     <div className="mt-2 rounded border border-violet-900/60 bg-black/25 p-2" aria-label="Donor-Vergleichsstrecke">
+       <div className="flex items-center justify-between gap-2 text-[10px] text-neutral-400">
+         <span>Original → Modell → +7 → Figur</span>
+-        {Number.isFinite(similarity) ? <span title="Spektrale Nähe von Original und Modell; keine Bewertung der Wiedererkennbarkeit">Spektral: {Math.round((similarity ?? 0) * 100)}%</span> : null}
++        {renderMethod === 'spectral' && Number.isFinite(similarity) ? <span title="Spektrale Nähe von Original und Modell; keine Bewertung der Wiedererkennbarkeit">Spektral: {Math.round((similarity ?? 0) * 100)}%</span> : null}
+       </div>
+       <div className="mt-1 grid grid-cols-4 gap-1">
+         {entries.map(([kind, label, title]) => (
+@@ -34,6 +43,26 @@
+         ))}
+       </div>
+       {(eventCount ?? 0) > 1 ? <div className="mt-1 text-[10px] text-amber-200">Stärkster von {eventCount} Klangkörpern verwendet</div> : null}
++      {ready && onRenderMethod ? <label className="mt-2 block text-[10px] text-neutral-400">
++        Klangweg
++        <select aria-label="Donor-Klangweg" value={renderMethod}
++          onChange={event => onRenderMethod(event.target.value as DonorRenderMethod)}
++          className="mt-1 w-full min-w-0 rounded border border-neutral-700 bg-neutral-900 px-1 py-1 text-neutral-200">
++          <option value="hybrid" disabled={!hybridAvailable}>Originalkörper · Hybrid</option>
++          <option value="spectral">Spektral · F2</option>
++        </select>
++        {renderMethod === 'hybrid' ? <span className="mt-1 block text-violet-200">Klangkörper aus der Aufnahme; Dauer und Tonhöhe aus der Figur.</span> : null}
++        {!hybridAvailable ? <span className="mt-1 block text-amber-200">Für Hybrid bitte einen Klangkörper bis 8 Sekunden auswählen.</span> : null}
++      </label> : null}
++      {registerAvailable && onRegisterPolicy ? <label className="mt-2 block text-[10px] text-neutral-400">
++        Register
++        <select aria-label="Donor-Register" value={registerPolicy} disabled={!ready}
++          onChange={event => onRegisterPolicy(event.target.value as DonorRegisterPolicy)}
++          className="mt-1 w-full min-w-0 rounded border border-neutral-700 bg-neutral-900 px-1 py-1 text-neutral-200">
++          <option value="resonance">Resonanzen halten</option>
++          <option value="partials">Obertöne mitführen</option>
++        </select>
++      </label> : null}
+     </div>
+   );
+ }
+--- /dev/null
++++ b/src/features/l3lab/spectralForge/donorHybrid/donorHybridModel.ts
+@@ -0,0 +1,134 @@
++import type { DonorBodyV3Model } from '../donorV3/donorBodyModel';
++
++/** A runtime-owned micro-sample instrument. This lease is deliberately not a
++ * serializable spectral descriptor: the measured waveform is part of timbre. */
++export type DonorHybridModel = {
++  version: 'donor-hybrid-f3';
++  samples: Float32Array;
++  sampleRate: number;
++  kind: 'periodic' | 'modal' | 'texture';
++  referenceHz: number;
++  marks: Float64Array;
++  levels: Float32Array;
++  levelHop: number;
++  bodyStart: number;
++  bodyEnd: number;
++  attackEnd: number;
++  richHarmonics: boolean;
++};
++export type DonorRenderMethod = 'hybrid' | 'spectral';
++const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
++
++export function hybridLevelAt(model: DonorHybridModel, sample: number) {
++  const p = clamp(sample / model.levelHop, 0, model.levels.length - 1), i = Math.floor(p);
++  return model.levels[i] + ((model.levels[Math.min(i + 1, model.levels.length - 1)] ?? model.levels[i]) - model.levels[i]) * (p - i);
++}
++
++export function hybridPitchAt(model: DonorHybridModel, sample: number) {
++  const marks = model.marks;
++  if (marks.length < 4) return model.referenceHz;
++  let a = 0, b = marks.length - 1;
++  while (a + 1 < b) { const c = (a + b) >>> 1; if (marks[c] < sample) a = c; else b = c; }
++  const lo = Math.max(0, a - 1), hi = Math.min(marks.length - 1, a + 2);
++  return model.sampleRate * (hi - lo) / Math.max(1, marks[hi] - marks[lo]);
++}
++
++/** Cold preparation: keep the selected event/channel, remove DC, track pulse
++ * centres, and find a sufficiently energetic body region for sustained notes.
++ * No eight-band noise reconstruction and no new random signal are involved. */
++export async function prepareDonorHybrid(
++  samples: Float32Array, sampleRate: number, body: DonorBodyV3Model, modalAmount: number, modalReferenceHz = 220,
++): Promise<DonorHybridModel | undefined> {
++  // A bounded instrument lease. Long selections keep the spectral route and
++  // tell the user to select a shorter body, rather than silently cropping it.
++  if (samples.length < 128 || samples.length > sampleRate * 8) return undefined;
++  const pcm = new Float32Array(samples.length);
++  let mean = 0;
++  for (const x of samples) mean += Number.isFinite(x) ? x : 0;
++  mean /= samples.length;
++  const prefix = new Float64Array(samples.length + 1);
++  for (let i = 0; i < pcm.length; i++) {
++    pcm[i] = (Number.isFinite(samples[i]) ? samples[i] : 0) - mean;
++    prefix[i + 1] = prefix[i] + pcm[i] * pcm[i];
++  }
++  const levelHop = Math.max(1, Math.round(sampleRate * .005));
++  const radius = Math.max(Math.round(sampleRate * .012), Math.round(sampleRate * 2 / Math.max(35, body.referenceHz)));
++  const levels = new Float32Array(Math.ceil(pcm.length / levelHop) + 1);
++  let maximum = 0;
++  for (let i = 0; i < levels.length; i++) {
++    const a = Math.max(0, i * levelHop - radius), b = Math.min(pcm.length, i * levelHop + radius);
++    levels[i] = Math.sqrt((prefix[b] - prefix[a]) / Math.max(1, b - a));
++    maximum = Math.max(maximum, levels[i]);
++  }
++  if (maximum < 1e-7) return undefined;
++  // Exclude near-silence from inverse-level amplification, but retain the
++  // measured cycle-to-cycle variation and the donor's original air/noise.
++  for (let i = 0; i < levels.length; i++) levels[i] = Math.max(maximum * .08, levels[i]);
++  const periodic = body.referenceHz >= 35 && body.voicedFrameRatio >= .45 && body.meanPitchConfidence >= .65 &&
++    ((body.meanHarmonicAlignment ?? 0) >= .65 || modalAmount < .45);
++  const kind = periodic ? 'periodic' : modalAmount >= .25 ? 'modal' : 'texture';
++  const model: DonorHybridModel = {
++    version: 'donor-hybrid-f3', samples: pcm, sampleRate, kind,
++    referenceHz: body.referenceHz >= 35 ? body.referenceHz : 220,
++    marks: new Float64Array(), levels, levelHop,
++    bodyStart: 0, bodyEnd: pcm.length - 1,
++    attackEnd: Math.min(pcm.length - 1, Math.round(body.attackEndSec * sampleRate)),
++    richHarmonics: body.frames.filter(frame => {
++      const peak = Math.max(...frame.harmonicAmplitudes);
++      return frame.harmonicAmplitudes.filter(a => a > peak * .035).length >= 6;
++    }).length > body.frames.length * .4,
++  };
++  if (kind === 'modal' && modalReferenceHz >= 18 && modalReferenceHz < sampleRate * .46) model.referenceHz = modalReferenceHz;
++  if (periodic) {
++    // Low-frequency pulse tracking establishes a consistent phase without
++    // assuming that the largest broadband peak is the glottal closure.
++    const filtered = new Float32Array(pcm.length);
++    const pole = 1 - Math.exp(-2 * Math.PI * Math.min(1800, model.referenceHz * 1.25) / sampleRate);
++    let a = 0, b = 0;
++    for (let i = 0; i < pcm.length; i++) { a += pole * (pcm[i] - a); b += pole * (a - b); filtered[i] = b; }
++    const pitchAt = (position: number) => {
++      const p = clamp(position / sampleRate / Math.max(1e-6, body.frameHopSec), 0, body.frames.length - 1), i = Math.floor(p);
++      const a = body.frames[i].f0Hz || model.referenceHz, b = body.frames[Math.min(i + 1, body.frames.length - 1)].f0Hz || a;
++      return clamp(a * (b / a) ** (p - i), 35, sampleRate * .12);
++    };
++    const marks: number[] = [];
++    let first = 0;
++    for (let i = 1; i < Math.min(pcm.length - 1, sampleRate / pitchAt(0) * 1.5); i++) if (filtered[i] > filtered[first]) first = i;
++    let position = first;
++    while (position < pcm.length - 2) {
++      marks.push(position);
++      const period = sampleRate / pitchAt(position), predicted = position + period;
++      const from = Math.max(Math.ceil(position + period * .72), Math.floor(predicted - period * .22));
++      const to = Math.min(pcm.length - 2, Math.ceil(predicted + period * .22));
++      if (from > to) break;
++      let best = from;
++      for (let i = from + 1; i <= to; i++) if (filtered[i] > filtered[best]) best = i;
++      const y0 = filtered[Math.max(0, best - 1)], y1 = filtered[best], y2 = filtered[best + 1];
++      const offset = clamp(.5 * (y0 - y2) / (y0 - 2 * y1 + y2 || 1), -.5, .5);
++      position = best + offset;
++      if (marks.length % 1000 === 0) await new Promise<void>(resolve => setTimeout(resolve, 0));
++    }
++    model.marks = Float64Array.from(marks);
++    if (marks.length < 4) model.kind = 'texture';
++    else {
++      const pitches = marks.slice(1).map((mark, i) => sampleRate / (mark - marks[i])).sort((a, b) => a - b);
++      model.referenceHz = pitches[Math.floor(pitches.length / 2)];
++    }
++  }
++  // Search a voiced/energetic region after the onset. A soft tail does not
++  // become the sustained instrument merely because it is chronologically last.
++  const candidates = body.frames.map((frame, i) => ({ frame, i })).filter(({ frame }) =>
++    frame.relativeLevel >= .28 && (model.kind !== 'periodic' || frame.f0Hz > 0 && frame.pitchConfidence >= .65));
++  const afterAttack = candidates.filter(({ frame }) => frame.timeSec >= Math.min(.06, body.eventDurationSec * .15));
++  const pool = afterAttack.length >= 3 ? afterAttack : candidates;
++  if (pool.length) {
++    const lo = pool[Math.floor((pool.length - 1) * .12)].frame.timeSec;
++    const hi = pool[Math.floor((pool.length - 1) * .82)].frame.timeSec;
++    model.bodyStart = Math.round(lo * sampleRate);
++    model.bodyEnd = Math.round(Math.max(hi, lo + Math.min(.12, body.eventDurationSec * .5)) * sampleRate);
++  }
++  const margin = Math.min(Math.floor(pcm.length / 8), Math.ceil(sampleRate * .04));
++  model.bodyStart = clamp(model.bodyStart, margin, Math.max(margin, pcm.length - 2 * margin - 1));
++  model.bodyEnd = clamp(model.bodyEnd, model.bodyStart + margin, pcm.length - margin - 1);
++  return model;
++}
+--- /dev/null
++++ b/src/features/l3lab/spectralForge/donorHybrid/renderDonorHybrid.ts
+@@ -0,0 +1,161 @@
++import type { ProjectionCarrierPlan } from '../donorV2/projectionCarrierPlan';
++import type { DonorRegisterPolicy } from '../donorV3/donorBodyModel';
++import { hybridLevelAt, type DonorHybridModel } from './donorHybridModel';
++
++const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, Number.isFinite(x) ? x : 0));
++const interpolate = (curve: number[], p: number) => {
++  const x = p * Math.max(0, curve.length - 1), i = Math.floor(x), a = curve[i] ?? 0, b = curve[Math.min(i + 1, curve.length - 1)] ?? a;
++  return a + (b - a) * (x - i);
++};
++function nearestMark(marks: Float64Array, p: number) {
++  let a = 0, b = marks.length - 1;
++  while (a + 1 < b) { const c = (a + b) >>> 1; if (marks[c] < p) a = c; else b = c; }
++  return Math.abs(marks[a] - p) <= Math.abs(marks[b] - p) ? a : b;
++}
++function readSample(samples: Float32Array, p: number, cutoff: number) {
++  // Native-rate grains use exact linear interpolation. When samples are
++  // compressed, an 8-lobe windowed-sinc suppresses resampling aliases.
++  if (cutoff >= .999) {
++    const i = Math.floor(p), f = p - i;
++    return (samples[i] ?? 0) * (1 - f) + (samples[i + 1] ?? 0) * f;
++  }
++  const center = Math.floor(p), radius = Math.min(48, Math.ceil(8 / cutoff));
++  let sum = 0, weight = 0;
++  for (let i = center - radius + 1; i <= center + radius; i++) {
++    const x = (p - i) * cutoff;
++    if (Math.abs(x) >= 8) continue;
++    const sinc = Math.abs(x) < 1e-9 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x);
++    const window = .5 + .5 * Math.cos(Math.PI * x / 8), w = sinc * window * cutoff;
++    sum += (samples[i] ?? 0) * w; weight += w;
++  }
++  return sum / Math.max(1e-9, weight);
++}
++
++/** Pitch-synchronous micro-sampling with carrier-owned synthesis instants.
++ * Original harmonic phases, breath and fine structure travel together. The
++ * spectral engine remains an explicit alternative; it is never layered here. */
++export async function renderDonorHybrid(
++  plan: ProjectionCarrierPlan, model: DonorHybridModel, sampleRate: number, durationSec: number,
++  options: { registerPolicy?: DonorRegisterPolicy; sourceTimeline?: boolean; referenceTranspose?: number; isCancelled?: () => boolean } = {},
++): Promise<Float32Array> {
++  const length = Math.max(1, Math.round(sampleRate * durationSec)), output = new Float32Array(length);
++  const lookahead = Math.ceil(sampleRate * .065);
++  const ringSize = 2 ** Math.ceil(Math.log2(lookahead * 4 + 8192)), mask = ringSize - 1;
++  const voices = plan.bands.map(() => ({ signal: new Float64Array(ringSize), weight: new Float64Array(ringSize), phase: 0, age: -1, gain: 0, mark: 0 }));
++  const activeRuns = plan.bands.map(band => {
++    const spans = new Array<[number, number] | undefined>(band.gainCurve.length);
++    for (let i = 0; i < spans.length;) {
++      if (!(band.gainCurve[i] > 0)) { i++; continue; }
++      const first = i; while (i < spans.length && band.gainCurve[i] > 0) i++;
++      const denominator = Math.max(1, spans.length - 1);
++      const start = Math.max(0, Math.ceil((first - .5) / denominator * (length - 1)));
++      const end = i === spans.length ? length : Math.min(length, Math.ceil((i - .5) / denominator * (length - 1)));
++      for (let cell = first; cell < i; cell++) spans[cell] = [start, end];
++    }
++    return spans;
++  });
++  let generated = 0, peak = 0;
++  const smoothing = 1 - Math.exp(-1 / (sampleRate * .0025));
++  const bodySpan = Math.max(1, model.bodyEnd - model.bodyStart);
++  const sourcePosition = (age: number, time: number, voice: number) => {
++    if (options.sourceTimeline) return clamp(time * model.sampleRate, 0, model.samples.length - 1);
++    const onset = Math.min(model.attackEnd, model.bodyStart), travel = age * model.sampleRate;
++    if (travel < onset) return travel;
++    return model.bodyStart + ((travel - onset + voice * .019 * model.sampleRate) % bodySpan);
++  };
++  const controlAt = (band: ProjectionCarrierPlan['bands'][number], sample: number) => {
++    const p = clamp(sample / Math.max(1, length - 1), 0, 1), x = p * Math.max(0, band.gainCurve.length - 1), cell = Math.round(x);
++    if (!(band.gainCurve[cell] > 0)) return { active: false, hz: 0, p, x, cell };
++    const xp = p * Math.max(0, band.centerRatioCurve.length - 1), a = Math.floor(xp), b = Math.min(a + 1, band.centerRatioCurve.length - 1);
++    const connected = band.gainCurve[a] > 0 && band.gainCurve[b] > 0;
++    const from = Math.max(1e-9, band.centerRatioCurve[connected ? a : cell]), to = Math.max(1e-9, band.centerRatioCurve[connected ? b : cell]);
++    const hz = from * (to / from) ** (xp - a) * plan.rootReferenceHz;
++    return { active: Number.isFinite(hz) && hz >= 18 && hz < sampleRate * .46, hz, p, x, cell };
++  };
++  function addGrain(voiceIndex: number, center: number, frequency: number, age: number, blockStart: number) {
++    const voice = voices[voiceIndex], time = center / sampleRate;
++    const cell = Math.round(clamp(center / Math.max(1, length - 1), 0, 1) * Math.max(0, plan.bands[voiceIndex].gainCurve.length - 1));
++    const run = activeRuns[voiceIndex][cell];
++    if (!run) return;
++    let sourceCenter = sourcePosition(age, time, voiceIndex), period = model.sampleRate / model.referenceHz;
++    if (model.kind === 'periodic' && model.marks.length >= 4) {
++      const index = nearestMark(model.marks, sourceCenter);
++      sourceCenter = model.marks[index];
++      const a = Math.max(0, index - 1), b = Math.min(model.marks.length - 1, index + 1);
++      period = (model.marks[b] - model.marks[a]) / Math.max(1, b - a);
++    }
++    const localHz = model.sampleRate / Math.max(1, period);
++    const pitched = model.kind !== 'texture';
++    const followsPartials = options.registerPolicy === 'partials' || model.kind === 'modal';
++    const ratio = pitched && followsPartials ? clamp(frequency / localHz, .125, 8) : 1;
++    const step = model.sampleRate / sampleRate * ratio;
++    const cutoff = step > 1.02 ? .96 / step : 1;
++    const half = model.kind === 'periodic'
++      ? Math.max(2, !followsPartials && model.richHarmonics ? sampleRate / localHz : Math.min(sampleRate / frequency, sampleRate / localHz / ratio))
++      : sampleRate * .04;
++    const localLevel = Math.max(1e-7, hybridLevelAt(model, sourceCenter));
++    const gain = 1 / localLevel;
++    for (let destination = Math.floor(center - half) + 1; destination < center + half; destination++) {
++      const delta = destination - center;
++      // A grain belongs to one drawn note: its response must not reappear on
++      // the far side of even a very short painted pause.
++      if (destination < blockStart || destination < run[0] || destination >= run[1]) continue;
++      const window = .5 + .5 * Math.cos(Math.PI * delta / half);
++      const value = readSample(model.samples, sourceCenter + delta * step, cutoff);
++      const slot = destination & mask;
++      voice.signal[slot] += value * window * gain;
++      voice.weight[slot] += window;
++    }
++  }
++  for (let block = 0; block < length; block += 4096) {
++    if (options.isCancelled?.()) throw new DOMException('Donor-Vorschau abgebrochen.', 'AbortError');
++    const end = Math.min(length, block + 4096), until = Math.min(length, end + lookahead);
++    for (; generated < until; generated++) {
++      for (let v = 0; v < voices.length; v++) {
++        const voice = voices[v], control = controlAt(plan.bands[v], generated);
++        if (!control.active) { voice.age = -1; voice.phase = 0; continue; }
++        const onset = voice.age < 0;
++        voice.age = onset ? 0 : voice.age + 1;
++        // Native reference grains use the measured synthesis centres. This is
++        // overlap/add identity, not a separately played original audio track.
++        const nativeReference = options.sourceTimeline && options.referenceTranspose === 1 && model.kind === 'periodic';
++        let emit = onset, grainCenter = generated;
++        if (nativeReference) {
++          emit = false;
++          while (voice.mark < model.marks.length && model.marks[voice.mark] / model.sampleRate * sampleRate < generated - .5) voice.mark++;
++          if (voice.mark < model.marks.length && Math.abs(model.marks[voice.mark] / model.sampleRate * sampleRate - generated) <= .5) {
++            emit = true; grainCenter = model.marks[voice.mark] / model.sampleRate * sampleRate; voice.mark++;
++          }
++        } else {
++          const clockHz = model.kind === 'periodic' ? control.hz : 50;
++          voice.phase += clockHz / sampleRate;
++          if (voice.phase >= 1) { voice.phase -= 1; emit = true; grainCenter -= voice.phase / (clockHz / sampleRate); }
++        }
++        if (emit) addGrain(v, grainCenter, control.hz, (voice.age + grainCenter - generated) / sampleRate, block);
++      }
++    }
++    for (let i = block; i < end; i++) {
++      let sum = 0;
++      for (let v = 0; v < voices.length; v++) {
++        const voice = voices[v], band = plan.bands[v], control = controlAt(band, i), slot = i & mask;
++        const value = voice.signal[slot] / Math.max(1, voice.weight[slot]);
++        voice.signal[slot] = voice.weight[slot] = 0;
++        if (!control.active) { voice.gain = 0; continue; }
++        let gain = clamp(interpolate(band.gainCurve, control.p), 0, 1);
++        if (options.sourceTimeline) gain *= hybridLevelAt(model, i * model.sampleRate / sampleRate);
++        voice.gain += (gain - voice.gain) * smoothing;
++        const edgeWidth = Math.min(.5, .004 * (band.gainCurve.length - 1) / durationSec);
++        const leftEdge = control.cell === 0 || !(band.gainCurve[control.cell - 1] > 0)
++          ? clamp((control.x - control.cell + .5) / Math.max(1e-6, edgeWidth), 0, 1) : 1;
++        const rightEdge = control.cell === band.gainCurve.length - 1 || !(band.gainCurve[control.cell + 1] > 0)
++          ? clamp((control.cell + .5 - control.x) / Math.max(1e-6, edgeWidth), 0, 1) : 1;
++        sum += value * voice.gain * Math.min(leftEdge, rightEdge);
++      }
++      const edge = Math.min(1, i / Math.max(1, sampleRate * .004), (length - 1 - i) / Math.max(1, sampleRate * .004));
++      output[i] = sum * .34 * edge; peak = Math.max(peak, Math.abs(output[i]));
++    }
++    await new Promise<void>(resolve => setTimeout(resolve, 0));
++  }
++  if (peak > .9) for (let i = 0; i < length; i++) output[i] *= .9 / peak;
++  return output;
++}
+--- a/src/features/l3lab/spectralForge/donorV2/donorHearingPlayback.ts
++++ b/src/features/l3lab/spectralForge/donorV2/donorHearingPlayback.ts
+@@ -18,7 +18,7 @@
+   const current = () => donorHearingRuntime.getSnapshot().generation === token;
+   const finish = () => { if (current()) { donorHearingRuntime.finish(token); options.onEnd?.(); } };
+   try {
+-    const started = await audioEngine.playDonorBodyPreview(spectralData, state.source, durationSec, finish, { ...options, isCancelled: () => !current() });
++    const started = await audioEngine.playDonorBodyPreview(spectralData, state.source, durationSec, finish, { ...options, preparedModel: state.model, isCancelled: () => !current() });
+     if (started && current()) donorHearingRuntime.markPlaying(token);
+     else finish();
+     return started && current();
+@@ -38,7 +38,7 @@
+       now.materialExport.bars === drawing.materialExport.bars && now.materialExport.bpm === drawing.materialExport.bpm &&
+       donor.selected && donor.source === state.source && donor.model === state.model;
+   };
+-  const buffer = await audioEngine.renderDonorBodyToBuffer(spectralData, state.source, durationSec, () => !unchanged());
++  const buffer = await audioEngine.renderDonorBodyToBuffer(spectralData, state.source, durationSec, () => !unchanged(), state.model);
+   if (!unchanged()) throw new DOMException('Figur oder Donor wurde während der Ausgabe geändert.', 'AbortError');
+   const current = donorHearingRuntime.getSnapshot();
+   if (!current.selected || current.source !== state.source || current.model !== state.model) {
+--- a/src/features/l3lab/spectralForge/donorV2/donorHearingRuntime.ts
++++ b/src/features/l3lab/spectralForge/donorV2/donorHearingRuntime.ts
+@@ -1,6 +1,8 @@
+ import { useSyncExternalStore } from 'react';
+ import type { AudioSourceAsset } from '../audio/AudioImporterTypes';
+ import type { DonorProjectionModel } from './donorProjection';
++import type { DonorRegisterPolicy } from '../donorV3/donorBodyModel';
++import type { DonorRenderMethod } from '../donorHybrid/donorHybridModel';
+ 
+ export type DonorHearingSnapshot = Readonly<{
+   phase: 'missing' | 'analyzing' | 'ready' | 'rendering' | 'playing' | 'error';
+@@ -48,6 +50,23 @@
+       publish({ source: null, model: null, phase: 'missing', error: null, generation: state.generation + 1 });
+     },
+     selectDonor() { if (!state.model || !state.source) return false; publish({ selected: true }); return true; },
++    setRenderMethod(method: DonorRenderMethod) {
++      if (!state.model?.bodyV3 || method !== 'hybrid' && method !== 'spectral' || method === 'hybrid' && !state.model.hybrid) return false;
++      if (state.model.renderMethod === method) return true;
++      release();
++      const bodyV3 = { ...state.model.bodyV3, reconstructionSimilarity: undefined, reconstructionLogErrorDb: undefined };
++      publish({ model: { ...state.model, bodyV3, renderMethod: method }, phase: 'ready', error: null, generation: state.generation + 1 });
++      return true;
++    },
++    setRegisterPolicy(policy: DonorRegisterPolicy) {
++      if (!state.model?.bodyV3 || (policy !== 'resonance' && policy !== 'partials')) return false;
++      if ((state.model.bodyV3.registerPolicy ?? 'resonance') === policy) return true;
++      release();
++      // Never mutate the cached analysis shared by another preparation.
++      const bodyV3 = { ...state.model.bodyV3, registerPolicy: policy, reconstructionSimilarity: undefined, reconstructionLogErrorDb: undefined };
++      publish({ model: { ...state.model, bodyV3 }, phase: 'ready', error: null, generation: state.generation + 1 });
++      return true;
++    },
+     selectCarrier() { release(); publish({ selected: false, phase: state.model ? 'ready' : state.phase, generation: state.phase === 'analyzing' ? state.generation : state.generation + 1 }); },
+     beginRender() { if (!state.model || !state.source) throw new Error('Bitte zuerst Timbre extrahieren.'); release(); publish({ phase: 'rendering', generation: state.generation + 1, error: null }); return state.generation; },
+     markPlaying(token: number) { if (token === state.generation) publish({ phase: 'playing' }); },
+--- a/src/features/l3lab/spectralForge/donorV2/donorMaterialAnalysis.ts
++++ b/src/features/l3lab/spectralForge/donorV2/donorMaterialAnalysis.ts
+@@ -2,6 +2,7 @@
+ import { estimateDonorFundamental } from './donorPitch';
+ import type { DonorProjectionModel } from './donorProjectionTypes';
+ import { analyzeDonorBodyV3, donorProjectionFingerprint } from '../donorV3/donorBodyModel';
++import { prepareDonorHybrid } from '../donorHybrid/donorHybridModel';
+ 
+ const HARMONICS = 64;
+ const finite = (v: number) => Number.isFinite(v) ? v : 0;
+@@ -13,8 +14,8 @@
+ type Mode = { ratio: number; amplitude: number };
+ type Frame = { partials: number[]; modes: Mode[]; envelope: number[]; residual: number[]; noise: number; modal: number; hz: number; brightness: number; power: number; offset: number };
+ 
+-/** Spectral material, not a donor score. Spectral states are re-articulated by
+- * carrier onsets; no absolute donor timing or original PCM enters synthesis.
++/** Spectral material and an optional micro-sample instrument, not a donor score.
++ * Carrier owns articulation; selected-event PCM is retained by the hybrid lease.
+  * Harmonic and sparse inharmonic energy are removed before estimating residual.
+  */
+ export async function analyzeDonorMaterial(
+@@ -196,5 +197,7 @@
+     referenceHz, envelopeMaxHz: sampleRate / 2, bodyV3,
+   };
+   bodyV3.legacyProjectionFingerprint = donorProjectionFingerprint(result);
++  result.hybrid = await prepareDonorHybrid(analysisChannels[0].subarray(start, start + length), sampleRate, bodyV3, result.modalAmount ?? 0, result.referenceHz);
++  result.renderMethod = result.hybrid ? 'hybrid' : 'spectral';
+   return result;
+ }
+--- a/src/features/l3lab/spectralForge/donorV2/donorProjection.ts
++++ b/src/features/l3lab/spectralForge/donorV2/donorProjection.ts
+@@ -1,5 +1,5 @@
+-/** Donor Projection: harmonic/modal/residual material, carrier-owned time/pitch/voices.
+- * No donor sample playback, donor time envelope, or global synthesizer writes.
++/** Donor Projection: sample-preserving hybrid or spectral material with
++ * carrier-owned time/pitch/voices; no global synthesizer writes.
+  */
+ import type { AudioSourceAsset } from '../audio/AudioImporterTypes';
+ import type { ProjectionCarrierPlan } from './projectionCarrierPlan';
+@@ -10,6 +10,10 @@
+ import { renderDonorBodyV3Reference } from '../donorV3/renderDonorBodyV3';
+ import { evaluateDonorReconstruction } from '../donorV3/donorReconstructionMetrics';
+ import { createDonorNoiseBank } from '../donorV3/donorNoiseBank';
++import { createDonorResidualTexture } from '../donorV3/donorResidualTexture';
++import { renderDonorHybrid } from '../donorHybrid/renderDonorHybrid';
++import { buildDonorReferencePlan } from '../donorV3/renderDonorBodyV3';
++import { hybridPitchAt } from '../donorHybrid/donorHybridModel';
+ 
+ const PARTIALS = 64;
+ const TABLE_SIZE = 2048;
+@@ -40,6 +44,11 @@
+     body.legacyProjectionFingerprint === donorProjectionFingerprint(model);
+ }
+ 
++export function donorProjectionUsesHybrid(model: DonorProjectionModel) {
++  return model.renderMethod === 'hybrid' && !!model.hybrid &&
++    model.bodyV3?.legacyProjectionFingerprint === donorProjectionFingerprint(model);
++}
++
+ // Weak ownership and two selections per PCM identity; failed promises are evicted.
+ const channelIds = new WeakMap<Float32Array, number>();
+ let nextChannelId = 1;
+@@ -52,7 +61,7 @@
+   const start = Math.round(source.importStartSec * source.sampleRate);
+   const length = Math.round(source.importDurationSec * source.sampleRate);
+   if (right && !channelIds.has(right)) channelIds.set(right, nextChannelId++);
+-  const key = `v6-local-period-donor:${source.sampleRate}:${start}:${length}:${right ? channelIds.get(right) : 0}`;
++  const key = `v8-f3-hybrid-body:${source.sampleRate}:${start}:${length}:${right ? channelIds.get(right) : 0}`;
+   const previous = entries.get(key);
+   if (previous) return previous;
+   const result = analyzeDonorProjection(right ? [left, right] : [left], source.sampleRate, start, length).then(async model => {
+@@ -81,6 +90,23 @@
+ ): Promise<Float32Array> {
+   const body = model.bodyV3;
+   if (!body) throw new Error('Donor-Klangkörper fehlt. Bitte Timbre erneut extrahieren.');
++  if (donorProjectionUsesHybrid(model)) {
++    const plan = buildDonorReferencePlan(body, transposeRatio);
++    plan.bands[0].centerRatioCurve = body.frames.map(frame => hybridPitchAt(model.hybrid!, frame.timeSec * model.hybrid!.sampleRate) * transposeRatio);
++    // Breath/consonant frames are still part of the measured original body.
++    // A missing analytic F0 is not permission to mute the native comparison.
++    plan.bands[0].gainCurve = body.frames.map(() => .72);
++    if (model.hybrid!.kind !== 'periodic') {
++      plan.bands[0].centerRatioCurve = body.frames.map(() => model.hybrid!.referenceHz * transposeRatio);
++    }
++    const output = await renderDonorHybrid(plan, model.hybrid!, sampleRate, body.eventDurationSec,
++      { registerPolicy: body.registerPolicy, sourceTimeline: true, referenceTranspose: transposeRatio, isCancelled });
++    let power = 0, peak = 0;
++    for (const x of output) { power += x * x; peak = Math.max(peak, Math.abs(x)); }
++    const gain = Math.min(body.sourceRms / Math.max(1e-9, Math.sqrt(power / output.length)), .9 / Math.max(1e-9, peak));
++    for (let i = 0; i < output.length; i++) output[i] *= gain;
++    return output;
++  }
+   if (donorProjectionUsesBodyV3(model)) return renderDonorBodyV3Reference(body, sampleRate, transposeRatio, isCancelled);
+   const plan: ProjectionCarrierPlan = {
+     rootReferenceHz: 1,
+@@ -151,6 +177,8 @@
+   const checkCancelled = () => { if (isCancelled()) throw new DOMException('Donor-Vorschau abgebrochen.', 'AbortError'); };
+   checkCancelled();
+   const bodyV3 = model.bodyV3;
++  if (donorProjectionUsesHybrid(model)) return renderDonorHybrid(plan, model.hybrid!, sampleRate, durationSec,
++    { registerPolicy: bodyV3?.registerPolicy, isCancelled });
+   const v3Compatible = donorProjectionUsesBodyV3(model);
+   if (v3Compatible) {
+     return renderDonorBodyV3(plan, bodyV3!, sampleRate, durationSec, { isCancelled });
+@@ -192,6 +220,17 @@
+   const noiseCoefficients = noiseBank.coefficientsFor(model.residualBands);
+   let seed = 0x125d0a;
+   const modalPower = modes.length ? unit(model.modalAmount ?? 0) : 0;
++  // A diffuse unvoiced donor also benefits from its measured fine spectrum.
++  // Modal fallback stays separate: its already-rendered resonances must not be
++  // duplicated inside a stochastic body with randomised phases.
++  const diffuseFrames = modalPower < .1 && bodyV3?.analysisRevision === 'donor-f2-spectrum-residual-1' && bodyV3.voicedFrameRatio < .3
++    ? bodyV3.frames.filter(frame => frame.residualSpectrum?.length) : [];
++  const diffuseSpectrum = diffuseFrames.length ? Array.from({ length: 96 }, (_, band) => {
++    let power = 0, weight = 0;
++    for (const frame of diffuseFrames) { const w = frame.relativeLevel ** 2; power += (frame.residualSpectrum![band] ?? 0) ** 2 * w; weight += w; }
++    return Math.sqrt(power / Math.max(1e-12, weight));
++  }) : null;
++  const diffuseVoices = plan.bands.map((_, voice) => createDonorResidualTexture(sampleRate, voice));
+   const modalAmount = Math.sqrt(modalPower);
+   const sustainNoisePower = Math.min(1 - modalPower, unit(model.noiseAmount));
+   const attackNoisePower = Math.min(1 - modalPower, unit(model.attackNoiseAmount ?? model.noiseAmount));
+@@ -212,7 +251,7 @@
+         const active = (band.gainCurve[cell] ?? 0) > 0;
+         const target = active ? unit(curve(band.gainCurve, p)) : 0;
+         gains[b] += (target - gains[b]) * smoothing;
+-        if (!active) { gains[b] = 0; ages[b] = -1; continue; }
++        if (!active) { gains[b] = 0; ages[b] = -1; diffuseVoices[b].reset(); continue; }
+         ages[b]++;
+         const x = p * Math.max(0, band.gainCurve.length - 1), x0 = Math.floor(x), x1 = Math.min(band.gainCurve.length - 1, x0 + 1);
+         const continuous = band.gainCurve[x0] > 0 && band.gainCurve[x1] > 0;
+@@ -237,7 +276,8 @@
+         seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+         const white = (seed >>> 0) / 2147483648 - 1;
+         let noise = 0;
+-        for (let n = 0; n < noiseBank.poles.length; n++) {
++        if (diffuseSpectrum) noise = diffuseVoices[b].read(diffuseSpectrum, diffuseSpectrum, 0);
++        else for (let n = 0; n < noiseBank.poles.length; n++) {
+           noiseStates[b][n] += noiseBank.poles[n] * (white - noiseStates[b][n]);
+           noise += noiseStates[b][n] * noiseCoefficients[n];
+         }
+--- a/src/features/l3lab/spectralForge/donorV2/donorProjectionTypes.ts
++++ b/src/features/l3lab/spectralForge/donorV2/donorProjectionTypes.ts
+@@ -1,4 +1,5 @@
+ import type { DonorBodyV3Model } from '../donorV3/donorBodyModel';
++import type { DonorHybridModel, DonorRenderMethod } from '../donorHybrid/donorHybridModel';
+ 
+ export type DonorProjectionModel = {
+   version: 'donor-projection-v2';
+@@ -17,4 +18,6 @@
+   referenceHz: number;
+   envelopeMaxHz: number;
+   bodyV3?: DonorBodyV3Model;
++  hybrid?: DonorHybridModel;
++  renderMethod?: DonorRenderMethod;
+ };
+--- a/src/features/l3lab/spectralForge/donorV2/useSpectralForgeDonorWorkspace.ts
++++ b/src/features/l3lab/spectralForge/donorV2/useSpectralForgeDonorWorkspace.ts
+@@ -4,6 +4,9 @@
+ import { computeLoopDurationSec, useStore } from '../state/store';
+ import { donorHearingRuntime, useDonorHearingRuntime } from './donorHearingRuntime';
+ import { playSelectedDonorHearing, playSelectedDonorProof, type DonorProofKind } from './donorHearingPlayback';
++import { donorProjectionUsesBodyV3 } from './donorProjection';
++import type { DonorRegisterPolicy } from '../donorV3/donorBodyModel';
++import type { DonorRenderMethod } from '../donorHybrid/donorHybridModel';
+ 
+ export function useSpectralForgeDonorWorkspace() {
+   const donorState = useDonorHearingRuntime();
+@@ -78,6 +81,14 @@
+     setDonorProofActive(null);
+     donorHearingRuntime.selectCarrier();
+   };
++  const handleDonorRegisterPolicy = (policy: DonorRegisterPolicy) => {
++    setDonorProofActive(null);
++    donorHearingRuntime.setRegisterPolicy(policy);
++  };
++  const handleDonorRenderMethod = (method: DonorRenderMethod) => {
++    setDonorProofActive(null);
++    donorHearingRuntime.setRenderMethod(method);
++  };
+ 
+   return {
+     donorState,
+@@ -91,5 +102,11 @@
+     handleDonorPreview,
+     handleDonorProof,
+     selectOtherHearing,
++    donorRegisterPolicy: donorState.model?.bodyV3?.registerPolicy ?? 'resonance',
++    donorRegisterAvailable: !!donorState.model && (donorState.model.renderMethod === 'hybrid' ? donorState.model.hybrid?.kind === 'periodic' : donorProjectionUsesBodyV3(donorState.model)),
++    handleDonorRegisterPolicy,
++    donorRenderMethod: donorState.model?.renderMethod ?? 'spectral',
++    donorHybridAvailable: !!donorState.model?.hybrid,
++    handleDonorRenderMethod,
+   };
+ }
+--- a/src/features/l3lab/spectralForge/donorV3/donorBodyModel.ts
++++ b/src/features/l3lab/spectralForge/donorV3/donorBodyModel.ts
+@@ -1,7 +1,8 @@
+ import { fftMagnitudesReal } from '../audio/realSpectrum';
+ import { estimateDonorFundamental } from '../donorV2/donorPitch';
+-
+-const PARTIAL_COUNT = 64;
++import { donorResidualSpectrum, measureDonorSpectralPeaks, refineDonorFundamental, type DonorSpectralPeak } from './donorSpectralEvidence';
++
++const PARTIAL_COUNT = 128;
+ const NOISE_BANDS = 8;
+ const FORMANT_BANDS = 96;
+ const FORMANT_MIN_HZ = 70;
+@@ -20,7 +21,11 @@
+   noiseBands: number[];
+   /** Pitch-decoupled vocal-tract / resonant envelope on a fixed log-Hz axis. */
+   formantEnvelope: number[];
++  /** F2: measured stochastic amplitude density, absolute Hz, no source PCM. */
++  residualSpectrum?: number[];
++  spectralPeaks?: DonorSpectralPeak[];
+ };
++export type DonorRegisterPolicy = 'resonance' | 'partials';
+ 
+ export type DonorBodyV3Model = {
+   version: 'donor-body-v3';
+@@ -49,6 +54,11 @@
+   reconstructionLogErrorDb?: number;
+   legacyProjectionFingerprint?: string;
+   frames: DonorBodyFrame[];
++  analysisRevision?: 'donor-f2-spectrum-residual-1';
++  partialCapacity?: number;
++  /** Measured phase-conditioned residual amplitude; normalized RMS one. */
++  residualPulse?: number[];
++  registerPolicy?: DonorRegisterPolicy;
+ };
+ 
+ export function donorProjectionFingerprint(model: {
+@@ -87,10 +97,14 @@
+   for (let b = 0; b < blocks;) {
+     if (!active[b]) { b++; continue; }
+     const first = b; let energy = 0;
+-    while (b < blocks && active[b]) { energy += rms[b] * rms[b]; b++; }
++    while (b < blocks && active[b]) {
++      energy += rms[b] * rms[b] * Math.min(block, length - b * block); b++;
++    }
+     events.push({ start: first * block, end: Math.min(length, b * block), energy });
+   }
+-  const chosen = events.reduce((best, event) => !best || event.energy * (event.end - event.start) > best.energy * (best.end - best.start) ? event : best, null as EventRange | null);
++  // Integrated sample energy already includes duration. Counting duration
++  // twice made a much quieter long event replace the intended strong body.
++  const chosen = events.reduce((best, event) => !best || event.energy > best.energy ? event : best, null as EventRange | null);
+   if (!chosen) throw new Error('Die Donor-Auswahl enthält keinen zusammenhängenden Klangkörper.');
+   return { start: start + chosen.start, length: chosen.end - chosen.start, count: events.length };
+ }
+@@ -166,11 +180,21 @@
+   const frames: DonorBodyFrame[] = [];
+   const formantMaxHz = Math.max(FORMANT_MIN_HZ * 2, Math.min(10000, sampleRate * 0.45));
+   let maximumLevel = 0, unexplained = 0, totalPower = 0, alignedPower = 0;
++  const pulsePower = new Float64Array(16), pulseCount = new Float64Array(16);
+   for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
+     const center = selected.start + Math.round(frameIndex * hop);
+     const pitchOffset = clamp(center - Math.floor(pitchWindowSize / 2), selected.start, selected.start + selected.length - pitchWindowSize);
+     const pitchWindow = source.subarray(pitchOffset, pitchOffset + pitchWindowSize);
+-    const coarsePitch = estimateDonorFundamental(pitchWindow, sampleRate);
++    let coarsePitch = estimateDonorFundamental(pitchWindow, sampleRate);
++    if (!(coarsePitch.hz > 0)) {
++      // A noisy but voiced donor may have a stable low-frequency period.
++      // Independent spectral alignment below still rejects accidental periods.
++      const filtered = new Float32Array(pitchWindow.length);
++      const pole = 1 - Math.exp(-2 * Math.PI * 1500 / sampleRate);
++      let a = 0, b = 0;
++      for (let i = 0; i < filtered.length; i++) { a += pole * (pitchWindow[i] - a); b += pole * (a - b); filtered[i] = b; }
++      coarsePitch = estimateDonorFundamental(filtered, sampleRate);
++    }
+     // Five local periods resolve the partials without averaging an entire
+     // vibrato cycle. Unvoiced frames retain a 35 ms spectral/noise window.
+     const windowSize = Math.min(selected.length, Math.max(128, Math.round(sampleRate *
+@@ -195,9 +219,12 @@
+     maximumLevel = Math.max(maximumLevel, level); totalPower += power;
+     const refinedPitch = estimateDonorFundamental(window, sampleRate);
+     const pitch = refinedPitch.hz > 0 ? refinedPitch : coarsePitch;
+-    const f0 = pitch.hz > 0 ? pitch.hz : 0;
++    const windowed = Float32Array.from(window, (value, i) => value * windowValues[i]);
++    const spectralPeaks = measureDonorSpectralPeaks(windowed, sampleRate);
++    const f0 = refineDonorFundamental(pitch.hz > 0 ? pitch.hz : 0, spectralPeaks, sampleRate / windowSize);
+     const amplitudes = new Array<number>(PARTIAL_COUNT).fill(0);
+     const phases = new Array<number>(PARTIAL_COUNT).fill(0);
++    const residual = window.slice();
+     let explainedPower = 0, fundamentalPhase = 0;
+     if (f0 > 0) {
+       for (let harmonic = 1; harmonic <= PARTIAL_COUNT && harmonic * f0 < sampleRate * 0.47; harmonic++) {
+@@ -219,9 +246,18 @@
+         amplitudes[harmonic - 1] = amplitude;
+         phases[harmonic - 1] = phase - harmonic * fundamentalPhase;
+         explainedPower += 0.5 * amplitude * amplitude * windowSize;
++        // Subtract only represented sinusoids. The old harmonic exclusion
++        // mask also erased high coherent energy never stored in the model.
++        let c = Math.cos(phase), s = Math.sin(phase);
++        for (let i = 0; i < windowSize; i++) {
++          residual[i] -= amplitude * s;
++          const nextC = c * stepCosine - s * stepSine;
++          s = s * stepCosine + c * stepSine; c = nextC;
++        }
+       }
+     }
+-    const spectrum = fftMagnitudesReal(Float32Array.from(window, (value, i) => value * windowValues[i]));
++    const spectrum = fftMagnitudesReal(windowed);
++    const residualSpectrum = fftMagnitudesReal(Float32Array.from(residual, (value, i) => value * windowValues[i]));
+     // Autocorrelation alone can find an accidental period in a bell. Verify
+     // that its measured narrow peaks actually lie on the claimed harmonic grid.
+     const binHz = sampleRate / ((spectrum.length - 1) * 2);
+@@ -251,14 +287,16 @@
+       : 1;
+     unexplained += residualRatio * power;
+     const noiseBands = new Array<number>(NOISE_BANDS).fill(0);
+-    for (let bin = 1; bin < spectrum.length; bin++) {
+-      const hz = bin * sampleRate / ((spectrum.length - 1) * 2);
+-      // Remove the Hann main lobe, not a fixed sliver of each harmonic.
+-      // Otherwise resolved tonal energy contaminates the extracted noise colour.
+-      if (f0 > 0 && Math.round(hz / f0) >= 1 &&
+-        Math.abs(hz - Math.round(hz / f0) * f0) < Math.max(sampleRate / windowSize * 1.8, hz * 0.004)) continue;
++    for (let bin = 1; bin < residualSpectrum.length; bin++) {
++      const hz = bin * sampleRate / ((residualSpectrum.length - 1) * 2);
+       const band = Math.max(0, Math.min(NOISE_BANDS - 1, Math.floor(Math.log(Math.max(40, hz) / 40) / Math.log(sampleRate / 80) * NOISE_BANDS)));
+-      noiseBands[band] += spectrum[bin] * spectrum[bin];
++      noiseBands[band] += residualSpectrum[bin] * residualSpectrum[bin];
++    }
++    if (f0 > 0 && pitch.confidence >= .8 && aperiodicity > .015) for (let i = 0; i < windowSize; i++) {
++      const phase = ((f0 * i / sampleRate + fundamentalPhase / (2 * Math.PI)) % 1 + 1) % 1;
++      const bin = Math.min(15, Math.floor(phase * 16));
++      const weight = windowValues[i];
++      pulsePower[bin] += residual[i] ** 2 * weight; pulseCount[bin] += weight;
+     }
+     const harmonicNorm = Math.sqrt(amplitudes.reduce((sum, value) => sum + value * value, 0)) || 1;
+     const normalizedHarmonics = amplitudes.map(value => value / harmonicNorm);
+@@ -273,6 +311,8 @@
+       aperiodicity,
+       noiseBands: noiseBands.map(value => Math.sqrt(value) / noiseNorm),
+       formantEnvelope: buildPitchDecoupledFormantEnvelope(normalizedHarmonics, f0, formantMaxHz),
++      residualSpectrum: donorResidualSpectrum(residualSpectrum, sampleRate),
++      spectralPeaks,
+     });
+     if (frameIndex % 4 === 3) await yieldTask();
+   }
+@@ -295,6 +335,11 @@
+   const stableCandidates = frames.map((frame, index) => ({ frame, index })).filter(({ frame, index }) => index >= attackEndIndex && frame.f0Hz > 0 && frame.relativeLevel >= 0.55);
+   const sustainStartIndex = stableCandidates[0]?.index ?? attackEndIndex;
+   const sustainEndIndex = stableCandidates[stableCandidates.length - 1]?.index ?? frames.length - 1;
++  const pulse = Array.from(pulsePower, (v, i) => Math.sqrt(v / Math.max(1e-12, pulseCount[i])));
++  const pulseRms = Math.sqrt(pulse.reduce((s, v) => s + v * v, 0) / pulse.length) || 1;
++  const residualPulse = pulse.map(v => clamp(v / pulseRms, .45, 1.8));
++  const normalizedPulseRms = Math.sqrt(residualPulse.reduce((s, v) => s + v * v, 0) / residualPulse.length) || 1;
++  for (let i = 0; i < residualPulse.length; i++) residualPulse[i] /= normalizedPulseRms;
+   return {
+     version: 'donor-body-v3', eventStartSec: (selected.start - start) / sampleRate,
+     eventDurationSec: selected.length / sampleRate, frameHopSec: hop / sampleRate,
+@@ -304,5 +349,6 @@
+     voicedFrameRatio: voiced.length / frames.length, detectedEventCount: selected.count, sourceChannelIndex, sourceRms,
+     unexplainedEnergyRatio, formantMinHz: FORMANT_MIN_HZ, formantMaxHz, formantBandCount: FORMANT_BANDS,
+     meanPitchConfidence, voiceIdentityConfidence, meanHarmonicAlignment: alignedPower / Math.max(1e-12, totalPower), frames,
++    analysisRevision: 'donor-f2-spectrum-residual-1', partialCapacity: PARTIAL_COUNT, residualPulse, registerPolicy: 'resonance',
+   };
+ }
+--- /dev/null
++++ b/src/features/l3lab/spectralForge/donorV3/donorResidualTexture.ts
+@@ -0,0 +1,64 @@
++/** Cold, deterministic stochastic resynthesis from measured amplitude density.
++ * Fresh random-phase grains overlap continuously. No donor recording, original
++ * pitch, speech phrase or sample loop is played back. Each voice owns its seed. */
++export function createDonorResidualTexture(sampleRate: number, voiceIndex: number) {
++  const size = Math.min(4096, Math.max(512, 2 ** Math.ceil(Math.log2(sampleRate * .04))));
++  const hop = size / 2;
++  let seed = (0x71b3ac9 ^ Math.imul(voiceIndex + 1, 0x9e3779b9)) >>> 0;
++  const random = () => {
++    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
++    return (seed >>> 0) / 4294967296;
++  };
++  const positions = Float64Array.from({ length: size / 2 + 1 }, (_, k) =>
++    Math.log(Math.max(40, k * sampleRate / size) / 40) / Math.log(sampleRate * .48 / 40));
++  function grain(a: readonly number[], b: readonly number[], mix: number) {
++    const re = new Float64Array(size), im = new Float64Array(size);
++    const read = (values: readonly number[], p: number) => {
++      const x = Math.max(0, Math.min(values.length - 1, p * values.length - .5));
++      const i = Math.floor(x), f = x - i;
++      return (values[i] ?? 0) * (1 - f) + (values[Math.min(values.length - 1, i + 1)] ?? 0) * f;
++    };
++    for (let k = 1; k < size / 2; k++) {
++      const amplitude = (read(a, positions[k]) * (1 - mix) + read(b, positions[k]) * mix) *
++        Math.max(0, Math.min(1, (sampleRate * .48 - k * sampleRate / size) / (sampleRate * .025)));
++      const phase = random() * 2 * Math.PI;
++      re[k] = amplitude * Math.cos(phase); im[k] = amplitude * Math.sin(phase);
++      re[size - k] = re[k]; im[size - k] = -im[k];
++    }
++    // In-place inverse radix-2 FFT. Only used once per grain in cold rendering.
++    for (let i = 1, j = 0; i < size; i++) {
++      let bit = size >> 1;
++      for (; j & bit; bit >>= 1) j ^= bit;
++      j ^= bit;
++      if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
++    }
++    for (let length = 2; length <= size; length *= 2) {
++      const angle = 2 * Math.PI / length, wc = Math.cos(angle), ws = Math.sin(angle);
++      for (let start = 0; start < size; start += length) {
++        let c = 1, s = 0;
++        for (let k = 0; k < length / 2; k++) {
++          const u = start + k, v = u + length / 2;
++          const vr = re[v] * c - im[v] * s, vi = re[v] * s + im[v] * c;
++          re[v] = re[u] - vr; im[v] = im[u] - vi; re[u] += vr; im[u] += vi;
++          const nextC = c * wc - s * ws; s = s * wc + c * ws; c = nextC;
++        }
++      }
++    }
++    let power = 0;
++    for (let i = 0; i < size; i++) power += re[i] * re[i];
++    const scale = Math.sqrt(power / size) || 1;
++    return Float32Array.from(re, v => v / scale);
++  }
++  let previous: Float32Array | null = null, current: Float32Array | null = null, position = 0;
++  return {
++    reset() { previous = current = null; position = 0; },
++    read(a: readonly number[], b: readonly number[], mix: number) {
++      if (!previous) previous = grain(a, b, mix);
++      if (!current) current = grain(a, b, mix);
++      const angle = Math.PI * .5 * position / hop;
++      const value = previous[position + hop] * Math.cos(angle) + current[position] * Math.sin(angle);
++      if (++position >= hop) { previous = current; current = null; position = 0; }
++      return value;
++    },
++  };
++}
+--- /dev/null
++++ b/src/features/l3lab/spectralForge/donorV3/donorSpectralEvidence.ts
+@@ -0,0 +1,92 @@
++import { fftMagnitudesReal } from '../audio/realSpectrum';
++
++export type DonorSpectralPeak = { hz: number; amplitude: number };
++
++/** Independent observations, not frequencies invented from a harmonic grid.
++ * Zero padding improves peak interpolation, not physical window resolution. */
++export function measureDonorSpectralPeaks(windowed: Float32Array, sampleRate: number): DonorSpectralPeak[] {
++  let size = 1;
++  while (size < windowed.length) size *= 2;
++  size = Math.min(65536, size * 4);
++  const padded = new Float32Array(size);
++  padded.set(windowed);
++  const spectrum = fftMagnitudesReal(padded);
++  const binHz = sampleRate / size;
++  const peaks: DonorSpectralPeak[] = [];
++  let maximum = 0;
++  for (let k = 2; k < spectrum.length - 2; k++) {
++    if (spectrum[k] <= spectrum[k - 1] || spectrum[k] < spectrum[k + 1]) continue;
++    const a = Math.log(spectrum[k - 1] + 1e-20), b = Math.log(spectrum[k] + 1e-20), c = Math.log(spectrum[k + 1] + 1e-20);
++    const delta = Math.max(-.5, Math.min(.5, .5 * (a - c) / (a - 2 * b + c || 1)));
++    const hz = (k + delta) * binHz;
++    if (hz < 35 || hz > Math.min(16000, sampleRate * .46)) continue;
++    maximum = Math.max(maximum, spectrum[k]);
++    peaks.push({ hz, amplitude: spectrum[k] });
++  }
++  const separated: DonorSpectralPeak[] = [];
++  const separationHz = sampleRate / windowed.length * .8;
++  for (const peak of peaks.filter(p => p.amplitude >= maximum * .035).sort((a, b) => b.amplitude - a.amplitude)) {
++    if (separated.some(p => Math.abs(p.hz - peak.hz) < separationHz)) continue;
++    separated.push(peak);
++    if (separated.length >= 40) break;
++  }
++  const scale = separated[0]?.amplitude || 1;
++  return separated.map(p => ({ hz: p.hz, amplitude: p.amplitude / scale }));
++}
++
++/** Resolve neighbouring autocorrelation lobes against ALL resolved peaks.
++ * A high partial alone cannot determine its harmonic number. Low partials
++ * jointly disambiguate candidates; no synthetic known-F0 oracle is used. */
++export function refineDonorFundamental(coarseHz: number, peaks: readonly DonorSpectralPeak[], resolutionHz: number) {
++  if (!(coarseHz > 0) || !peaks.length) return coarseHz;
++  const candidates = [coarseHz];
++  for (const peak of peaks) {
++    const low = Math.max(1, Math.ceil(peak.hz / (coarseHz * 1.03)));
++    const high = Math.min(128, Math.floor(peak.hz / (coarseHz * .97)));
++    for (let h = low; h <= high; h++) candidates.push(peak.hz / h);
++  }
++  const score = (f0: number) => {
++    let sum = 0, weight = 0;
++    for (const peak of peaks) {
++      const h = Math.round(peak.hz / f0);
++      if (h < 1 || h > 128) continue;
++      const tolerance = Math.max(1.2, resolutionHz * .08, peak.hz * .001);
++      const error = (peak.hz - h * f0) / tolerance;
++      const w = Math.sqrt(peak.amplitude);
++      sum += w * Math.exp(-.5 * error * error); weight += w;
++    }
++    return sum / Math.max(1e-12, weight);
++  };
++  let best = coarseHz, bestScore = score(best);
++  for (const candidate of candidates) {
++    const fit = score(candidate);
++    if (fit > bestScore) { best = candidate; bestScore = fit; }
++  }
++  return best;
++}
++
++/** Amplitude density on a log-Hz axis. Unlike 8 broad energy bands this
++ * retains the residual's resonant valleys and peaks. No source PCM is kept. */
++export function donorResidualSpectrum(spectrum: Float32Array, sampleRate: number, count = 96) {
++  const power = new Float64Array(count), bins = new Float64Array(count);
++  const maxHz = sampleRate * .48, binHz = sampleRate / ((spectrum.length - 1) * 2);
++  for (let k = 1; k < spectrum.length; k++) {
++    const hz = k * binHz;
++    if (hz > maxHz) break;
++    const p = Math.max(0, Math.min(count - 1, Math.log(Math.max(40, hz) / 40) / Math.log(maxHz / 40) * count - .5));
++    const a = Math.floor(p), mix = p - a, b = Math.min(count - 1, a + 1);
++    power[a] += spectrum[k] ** 2 * (1 - mix); bins[a] += 1 - mix;
++    power[b] += spectrum[k] ** 2 * mix; bins[b] += mix;
++  }
++  const values = Array.from(power, (v, i) => Math.sqrt(v / Math.max(1e-12, bins[i])));
++  // Low bands may contain no FFT bin. Interpolate their nearest observed
++  // neighbours instead of claiming a physically measured zero there.
++  for (let i = 0; i < count; i++) if (bins[i] < 1e-6) {
++    let a = i - 1, b = i + 1;
++    while (a >= 0 && bins[a] < 1e-6) a--;
++    while (b < count && bins[b] < 1e-6) b++;
++    values[i] = a < 0 ? values[b] ?? 0 : b >= count ? values[a] : values[a] + (values[b] - values[a]) * (i - a) / (b - a);
++  }
++  const maximum = Math.max(...values) || 1;
++  return values.map(v => v / maximum);
++}
+--- a/src/features/l3lab/spectralForge/donorV3/renderDonorBodyV3.ts
++++ b/src/features/l3lab/spectralForge/donorV3/renderDonorBodyV3.ts
+@@ -1,8 +1,18 @@
+ import type { ProjectionCarrierPlan } from '../donorV2/projectionCarrierPlan';
+ import type { DonorBodyFrame, DonorBodyV3Model } from './donorBodyModel';
+ import { createDonorNoiseBank } from './donorNoiseBank';
+-
+-const TABLE_SIZE = 512;
++import { createDonorResidualTexture } from './donorResidualTexture';
++
++const TABLE_SIZE = 2048;
++// Prepared lazily in the cold donor render, not on instrument/app startup.
++// Immutable thereafter; table creation contains no trigonometry per bin.
++let preparedBasis: { sine: Float32Array[]; cosine: Float32Array[] } | undefined;
++function harmonicBasis() {
++  return preparedBasis ??= {
++    sine: Array.from({ length: 128 }, (_, h) => Float32Array.from({ length: TABLE_SIZE }, (_, i) => Math.sin(2 * Math.PI * (h + 1) * i / TABLE_SIZE))),
++    cosine: Array.from({ length: 128 }, (_, h) => Float32Array.from({ length: TABLE_SIZE }, (_, i) => Math.cos(2 * Math.PI * (h + 1) * i / TABLE_SIZE))),
++  };
++}
+ const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, Number.isFinite(value) ? value : 0));
+ const readCurve = (values: number[], p: number) => {
+   const x = p * Math.max(0, values.length - 1), i = Math.floor(x), a = values[i] ?? 0, b = values[Math.min(values.length - 1, i + 1)] ?? a;
+@@ -31,8 +41,11 @@
+ function buildTable(frame: DonorBodyFrame, model: DonorBodyV3Model, sampleRate: number, targetFrequency: number) {
+   const table = new Float32Array(TABLE_SIZE + 1);
+   const sourceFrequency = frame.f0Hz > 0 ? frame.f0Hz : model.referenceHz;
+-  const formantLock = clamp(0.72 + model.voiceIdentityConfidence * 0.24, 0.72, 0.96);
+-  for (let harmonic = 1; harmonic <= Math.min(64, frame.harmonicAmplitudes.length); harmonic++) {
++  // A single periodic donor does not identify the right register physics.
++  // Keep the vocal-compatible default, with an explicit alternative in UI.
++  const formantLock = model.registerPolicy === 'partials' ? 0 : clamp(0.72 + model.voiceIdentityConfidence * 0.24, 0.72, 0.96);
++  const basis = harmonicBasis();
++  for (let harmonic = 1; harmonic <= Math.min(128, frame.harmonicAmplitudes.length); harmonic++) {
+     const baseAmplitude = frame.harmonicAmplitudes[harmonic - 1] ?? 0;
+     if (baseAmplitude < 1e-7) continue;
+     const sourceHz = Math.max(1, sourceFrequency * harmonic);
+@@ -47,7 +60,9 @@
+     const taper = clamp((sampleRate * 0.46 - targetHz) / (sampleRate * 0.025), 0, 1);
+     const amplitude = baseAmplitude * Math.exp(Math.log(rawRatio) * formantLock) * taper;
+     const phase = frame.harmonicPhases[harmonic - 1] ?? 0;
+-    for (let i = 0; i < TABLE_SIZE; i++) table[i] += amplitude * Math.sin(2 * Math.PI * harmonic * i / TABLE_SIZE + phase);
++    const c = Math.cos(phase) * amplitude, s = Math.sin(phase) * amplitude;
++    const sin = basis.sine[harmonic - 1], cos = basis.cosine[harmonic - 1];
++    for (let i = 0; i < TABLE_SIZE; i++) table[i] += c * sin[i] + s * cos[i];
+   }
+   let power = 0;
+   for (let i = 0; i < TABLE_SIZE; i++) power += table[i] * table[i];
+@@ -86,17 +101,19 @@
+   const noiseBank = createDonorNoiseBank(sampleRate, 8);
+   const noiseCoefficients = model.frames.map(frame => noiseBank.coefficientsFor(frame.noiseBands));
+   const noiseStates = plan.bands.map(() => new Float64Array(noiseBank.poles.length));
++  const residualVoices = plan.bands.map((_, voice) => createDonorResidualTexture(sampleRate, voice));
++  const measuredResidual = model.analysisRevision === 'donor-f2-spectrum-residual-1';
+   const tables = new Map<string, Float32Array>();
+   const tableFor = (frameIndex: number, midiKey: number) => {
+     const key = `${frameIndex}:${midiKey}`;
+     let table = tables.get(key);
+     if (!table) {
+-      const targetFrequency = 440 * 2 ** ((midiKey - 69) / 12);
++      const targetFrequency = 440 * 2 ** ((midiKey / 4 - 69) / 12);
+       table = buildTable(model.frames[frameIndex], model, sampleRate, targetFrequency);
+       tables.set(key, table);
+       // Render jobs are short, but long glissando drawings can otherwise retain
+       // thousands of transient wavetable variants. Keep a bounded local cache.
+-      if (tables.size > 1536) tables.delete(tables.keys().next().value!);
++      if (tables.size > 384) tables.delete(tables.keys().next().value!);
+     }
+     return table;
+   };
+@@ -120,7 +137,7 @@
+         const band = plan.bands[voice];
+         const cell = Math.min(band.gainCurve.length - 1, Math.round(p * Math.max(0, band.gainCurve.length - 1)));
+         const active = (band.gainCurve[cell] ?? 0) > 0;
+-        if (!active) { ages[voice] = -1; smoothedGain[voice] = 0; noiseStates[voice].fill(0); continue; }
++        if (!active) { ages[voice] = -1; smoothedGain[voice] = 0; noiseStates[voice].fill(0); residualVoices[voice].reset(); continue; }
+         if (ages[voice] < 0) { ages[voice] = 0; phases[voice] = voice * 0.173 % 1; } else ages[voice]++;
+         const age = options.sourceTimeline ? time : ages[voice] / sampleRate;
+         const framePosition = framePositionAt(model, age, !!options.sourceTimeline);
+@@ -141,7 +158,9 @@
+         const localLevel = frame.relativeLevel + (nextFrame.relativeLevel - frame.relativeLevel) * frameMix;
+         const targetGain = clamp(readCurve(band.gainCurve, p), 0, 1) * (options.sourceTimeline ? localLevel : 1);
+         smoothedGain[voice] += (targetGain - smoothedGain[voice]) * smoothing;
+-        const note = 12 * Math.log2(frequency / 440) + 69;
++        // Quarter-semitone tables reduce formant-correction interpolation error
++        // even when carrier and donor have exactly the same frequency.
++        const note = (12 * Math.log2(frequency / 440) + 69) * 4;
+         const key = Math.floor(note), keyMix = note - key;
+         const pair = voiceTables[voice];
+         if (pair.frameIndex !== frameIndex || pair.nextFrameIndex !== nextFrameIndex || pair.key !== key) {
+@@ -161,7 +180,14 @@
+         seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+         const white = (seed >>> 0) / 2147483648 - 1;
+         let noise = 0;
+-        for (let n = 0; n < noiseBank.poles.length; n++) {
++        if (measuredResidual && frame.residualSpectrum?.length && nextFrame.residualSpectrum?.length) {
++          noise = residualVoices[voice].read(frame.residualSpectrum, nextFrame.residualSpectrum, frameMix);
++          if (model.residualPulse?.length) {
++            const position = phases[voice] * model.residualPulse.length;
++            const bin = Math.floor(position), mix = position - bin;
++            noise *= model.residualPulse[bin] * (1 - mix) + model.residualPulse[(bin + 1) % model.residualPulse.length] * mix;
++          }
++        } else for (let n = 0; n < noiseBank.poles.length; n++) {
+           noiseStates[voice][n] += noiseBank.poles[n] * (white - noiseStates[voice][n]);
+           const coefficient = noiseCoefficients[frameIndex][n] +
+             (noiseCoefficients[nextFrameIndex][n] - noiseCoefficients[frameIndex][n]) * frameMix;
+--- /dev/null
++++ b/tools/check-spectralforge-donor-browser-f2.mjs
+@@ -0,0 +1,86 @@
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { pathToFileURL } from 'node:url';
++const option = (name, fallback) => { const i = process.argv.indexOf(name); return i < 0 ? fallback : process.argv[i + 1]; };
++const { chromium } = await import(pathToFileURL(option('--playwright', '/opt/codex/runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs')).href);
++const out = path.resolve(option('--out', '../evidence/browser-f2')); fs.mkdirSync(out, { recursive: true });
++const browser = await chromium.launch({ executablePath: option('--chromium', '/workspace/scratch/41a01b572856/forge_donor_work/browser-bin/chromium'), headless: true,
++  args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--autoplay-policy=no-user-gesture-required'] });
++const result = { nativeWebAudio: true, checks: [], clips: [] };
++try {
++  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
++  const errors = []; page.on('pageerror', e => errors.push(String(e)));
++  await page.addInitScript(() => {
++    window.__f2Buffers = [];
++    const create = AudioContext.prototype.createBufferSource;
++    AudioContext.prototype.createBufferSource = function(...args) {
++      const source = create.apply(this, args), start = source.start;
++      source.start = function(...params) { if (source.buffer) window.__f2Buffers.push(source.buffer); return start.apply(this, params); };
++      return source;
++    };
++  });
++  await page.goto(pathToFileURL(path.resolve(option('--html', 'dist/index.html'))).href);
++  await page.getByRole('button', { name: 'II. MATERIALSCHMIEDE', exact: true }).click();
++  await page.getByRole('button', { name: /^SpectralForge/i }).click();
++  const canvas = page.locator('canvas[class="absolute inset-0"]').first(); await canvas.scrollIntoViewIfNeeded(); const box = await canvas.boundingBox();
++  await page.mouse.move(box.x + box.width * .12, box.y + box.height * .67); await page.mouse.down();
++  await page.mouse.move(box.x + box.width * .75, box.y + box.height * .61, { steps: 30 }); await page.mouse.up();
++  await page.locator('input[type=file][accept^="audio/"]').setInputFiles(path.resolve(option('--fixture', '../evidence/f1_regression/vowel_original.wav')));
++  await page.getByRole('button', { name: 'Timbre extrahieren (rudimentär)', exact: true }).click();
++  const register = page.getByRole('combobox', { name: 'Donor-Register', exact: true }); await register.waitFor({ timeout: 45000 });
++  const proof = page.locator('[aria-label="Donor-Vergleichsstrecke"]');
++  const play = async label => {
++    const before = await page.evaluate(() => window.__f2Buffers.length);
++    await proof.getByRole('button', { name: label, exact: true }).click();
++    await page.waitForFunction(n => window.__f2Buffers.length > n, before, { timeout: 45000 });
++    const stats = await page.evaluate(() => {
++      const b = window.__f2Buffers.at(-1), pcm = b.getChannelData(0); let hash = 2166136261, power = 0, peak = 0;
++      for (const x of pcm) { hash = Math.imul(hash ^ Math.round(x * 1e7), 16777619); power += x * x; peak = Math.max(peak, Math.abs(x)); }
++      return { hash: hash >>> 0, peak, rms: Math.sqrt(power / pcm.length), sampleRate: b.sampleRate, length: pcm.length, duration: b.duration };
++    });
++    assert.ok(stats.rms > .001 && stats.peak <= 1); result.clips.push({ label, policy: await register.inputValue(), ...stats }); return stats;
++  };
++  const resonantProof = await play('+7');
++  const resonantFigure = await play('Figur');
++  await register.selectOption('partials');
++  await page.waitForFunction(() => document.querySelector('[data-spectral-forge-donor-hearing="true"]').getAttribute('aria-label') === 'Donor: Hören');
++  const relativeProof = await play('+7'), relativeFigure = await play('Figur');
++  assert.notEqual(relativeProof.hash, resonantProof.hash, 'register UI does not reach proof');
++  assert.notEqual(relativeFigure.hash, resonantFigure.hash, 'register UI does not reach figure');
++  result.checks.push('native register switch changes proof AND actual carrier PCM, stops preceding playback');
++  await register.selectOption('resonance'); const restored = await play('Figur');
++  assert.equal(restored.hash, resonantFigure.hash, 'cached analysis mutated by policy change');
++  await register.selectOption('partials'); const exportedFigure = await play('Figur'); assert.equal(exportedFigure.hash, relativeFigure.hash);
++  const raw = await page.evaluate(() => {
++    const pcm = window.__f2Buffers.at(-1).getChannelData(0), bytes = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength);
++    let binary = ''; for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
++    return btoa(binary);
++  });
++  const pcm = Buffer.from(raw, 'base64'); fs.writeFileSync(path.join(out, 'native_figure_partials.f32'), pcm);
++  const downloads = []; page.on('download', d => downloads.push(d));
++  fs.writeFileSync(path.join(out, 'buttons-before-export.json'), JSON.stringify(await page.getByRole('button').evaluateAll(buttons => buttons.map(b => ({ text: b.textContent, aria: b.getAttribute('aria-label'), title: b.title }))), null, 2));
++  await page.screenshot({ path: path.join(out, 'before_export.png'), fullPage: false });
++  const exportButton = page.getByRole('button', { name: /Material exportieren|Fläche \+ JSON/i });
++  assert.equal(await exportButton.count(), 1, 'export control missing; inspect buttons-before-export.json');
++  const wavReady = page.waitForEvent('download', { predicate: d => /\.wav$/i.test(d.suggestedFilename()), timeout: 45000 });
++  await exportButton.click();
++  await page.waitForFunction(() => [...document.querySelectorAll('*')].some(e => e.children.length === 0 && /exportiert|Export erfolgreich/i.test(e.textContent ?? '')), null, { timeout: 45000 });
++  // Both WAV and JSON are produced by the actual export action.
++  const wavDownload = await wavReady;
++  assert.ok(wavDownload, 'native material WAV download missing');
++  await wavDownload.saveAs(path.join(out, 'native_donor_export.wav'));
++  const wav = fs.readFileSync(path.join(out, 'native_donor_export.wav'));
++  assert.equal(wav.length, 44 + pcm.length / 2, 'export duration differs from figure');
++  let maxError = 0;
++  for (let i = 0; i < pcm.length / 4; i++) {
++    const x = pcm.readFloatLE(4 * i), expected = Math.trunc(Math.max(-1, Math.min(1, x)) * (x < 0 ? 32768 : 32767));
++    maxError = Math.max(maxError, Math.abs(expected - wav.readInt16LE(44 + 2 * i)));
++  }
++  assert.ok(maxError <= 1, `export ignored selected model/policy: ${maxError} PCM units`);
++  result.export = { bytes: wav.length, maxPcmError: maxError, register: 'partials' };
++  result.checks.push('native WAV export equals selected-register figure PCM');
++  await page.screenshot({ path: path.join(out, 'donor_f2_register.png'), fullPage: false });
++  assert.deepEqual(errors, []); result.checks.push('no uncaught browser errors'); result.ok = true;
++} finally { await browser.close(); }
++fs.writeFileSync(path.join(out, 'browser-results.json'), JSON.stringify(result, null, 2)); console.log(JSON.stringify(result, null, 2));
+--- /dev/null
++++ b/tools/check-spectralforge-donor-browser-f3.mjs
+@@ -0,0 +1,96 @@
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { pathToFileURL } from 'node:url';
++const option = (name, fallback) => { const i = process.argv.indexOf(name); return i < 0 ? fallback : process.argv[i + 1]; };
++const { chromium } = await import(pathToFileURL(option('--playwright', '/opt/codex/runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs')).href);
++const out = path.resolve(option('--out', '../evidence/browser-f3')); fs.mkdirSync(out, { recursive: true });
++const browser = await chromium.launch({ executablePath: option('--chromium', '/workspace/scratch/41a01b572856/forge_donor_work/browser-bin/chromium'), headless: true,
++  args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--autoplay-policy=no-user-gesture-required'] });
++const result = { nativeWebAudio: true, checks: [], clips: [] };
++try {
++  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
++  const errors = []; page.on('pageerror', e => errors.push(String(e)));
++  await page.addInitScript(() => {
++    window.__f2Buffers = [];
++    const create = AudioContext.prototype.createBufferSource;
++    AudioContext.prototype.createBufferSource = function(...args) {
++      const source = create.apply(this, args), start = source.start;
++      source.start = function(...params) { if (source.buffer) window.__f2Buffers.push(source.buffer); return start.apply(this, params); };
++      return source;
++    };
++  });
++  await page.goto(pathToFileURL(path.resolve(option('--html', 'dist/index.html'))).href);
++  await page.getByRole('button', { name: 'II. MATERIALSCHMIEDE', exact: true }).click();
++  await page.getByRole('button', { name: /^SpectralForge/i }).click();
++  const canvas = page.locator('canvas[class="absolute inset-0"]').first(); await canvas.scrollIntoViewIfNeeded(); const box = await canvas.boundingBox();
++  await page.mouse.move(box.x + box.width * .12, box.y + box.height * .67); await page.mouse.down();
++  await page.mouse.move(box.x + box.width * .75, box.y + box.height * .61, { steps: 30 }); await page.mouse.up();
++  await page.locator('input[type=file][accept^="audio/"]').setInputFiles(path.resolve(option('--fixture', '../evidence/dsp/heather_original.wav')));
++  await page.getByRole('button', { name: 'Timbre extrahieren (rudimentär)', exact: true }).click();
++  const register = page.getByRole('combobox', { name: 'Donor-Register', exact: true }); await register.waitFor({ timeout: 45000 });
++  const method = page.getByRole('combobox', { name: 'Donor-Klangweg', exact: true });
++  assert.equal(await method.inputValue(), 'hybrid', 'hybrid must be the actual new preparation default');
++  const proof = page.locator('[aria-label="Donor-Vergleichsstrecke"]');
++  const play = async label => {
++    const before = await page.evaluate(() => window.__f2Buffers.length);
++    await proof.getByRole('button', { name: label, exact: true }).click();
++    await page.waitForFunction(n => window.__f2Buffers.length > n, before, { timeout: 45000 });
++    const stats = await page.evaluate(() => {
++      const b = window.__f2Buffers.at(-1), pcm = b.getChannelData(0); let hash = 2166136261, power = 0, peak = 0;
++      for (const x of pcm) { hash = Math.imul(hash ^ Math.round(x * 1e7), 16777619); power += x * x; peak = Math.max(peak, Math.abs(x)); }
++      return { hash: hash >>> 0, peak, rms: Math.sqrt(power / pcm.length), sampleRate: b.sampleRate, length: pcm.length, duration: b.duration };
++    });
++    assert.ok(stats.rms > .001 && stats.peak <= 1); result.clips.push({ label, policy: await register.inputValue(), ...stats }); return stats;
++  };
++  const resonantProof = await play('+7');
++  const resonantFigure = await play('Figur');
++  await method.selectOption('spectral');
++  const spectralFigure = await play('Figur');
++  assert.notEqual(spectralFigure.hash, resonantFigure.hash, 'method UI did not reach actual carrier');
++  await method.selectOption('hybrid');
++  const restoredHybrid = await play('Figur');
++  assert.equal(restoredHybrid.hash, resonantFigure.hash, 'method switch mutated cached preparation');
++  result.checks.push('native recorded donor defaults to hybrid; method choice changes actual carrier PCM and returns deterministically');
++  await register.selectOption('partials');
++  await page.waitForFunction(() => document.querySelector('[data-spectral-forge-donor-hearing="true"]').getAttribute('aria-label') === 'Donor: Hören');
++  const relativeProof = await play('+7'), relativeFigure = await play('Figur');
++  assert.notEqual(relativeProof.hash, resonantProof.hash, 'register UI does not reach proof');
++  assert.notEqual(relativeFigure.hash, resonantFigure.hash, 'register UI does not reach figure');
++  result.checks.push('native register switch changes proof AND actual carrier PCM, stops preceding playback');
++  await register.selectOption('resonance'); const restored = await play('Figur');
++  assert.equal(restored.hash, resonantFigure.hash, 'cached analysis mutated by policy change');
++  await register.selectOption('partials'); const exportedFigure = await play('Figur'); assert.equal(exportedFigure.hash, relativeFigure.hash);
++  const raw = await page.evaluate(() => {
++    const pcm = window.__f2Buffers.at(-1).getChannelData(0), bytes = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength);
++    let binary = ''; for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
++    return btoa(binary);
++  });
++  const pcm = Buffer.from(raw, 'base64'); fs.writeFileSync(path.join(out, 'native_figure_partials.f32'), pcm);
++  const downloads = []; page.on('download', d => downloads.push(d));
++  fs.writeFileSync(path.join(out, 'buttons-before-export.json'), JSON.stringify(await page.getByRole('button').evaluateAll(buttons => buttons.map(b => ({ text: b.textContent, aria: b.getAttribute('aria-label'), title: b.title }))), null, 2));
++  await page.screenshot({ path: path.join(out, 'before_export.png'), fullPage: false });
++  const exportButton = page.getByRole('button', { name: /Material exportieren|Fläche \+ JSON/i });
++  assert.equal(await exportButton.count(), 1, 'export control missing; inspect buttons-before-export.json');
++  const wavReady = page.waitForEvent('download', { predicate: d => /\.wav$/i.test(d.suggestedFilename()), timeout: 45000 });
++  await exportButton.click();
++  await page.waitForFunction(() => [...document.querySelectorAll('*')].some(e => e.children.length === 0 && /exportiert|Export erfolgreich/i.test(e.textContent ?? '')), null, { timeout: 45000 });
++  // Both WAV and JSON are produced by the actual export action.
++  const wavDownload = await wavReady;
++  assert.ok(wavDownload, 'native material WAV download missing');
++  await wavDownload.saveAs(path.join(out, 'native_donor_export.wav'));
++  const wav = fs.readFileSync(path.join(out, 'native_donor_export.wav'));
++  assert.equal(wav.length, 44 + pcm.length / 2, 'export duration differs from figure');
++  let maxError = 0;
++  for (let i = 0; i < pcm.length / 4; i++) {
++    const x = pcm.readFloatLE(4 * i), expected = Math.trunc(Math.max(-1, Math.min(1, x)) * (x < 0 ? 32768 : 32767));
++    maxError = Math.max(maxError, Math.abs(expected - wav.readInt16LE(44 + 2 * i)));
++  }
++  assert.ok(maxError <= 1, `export ignored selected model/policy: ${maxError} PCM units`);
++  result.export = { bytes: wav.length, maxPcmError: maxError, register: 'partials', method: await method.inputValue() };
++  assert.equal(result.export.method, 'hybrid');
++  result.checks.push('native WAV export equals selected-register figure PCM');
++  await page.screenshot({ path: path.join(out, 'donor_f3_hybrid.png'), fullPage: false });
++  assert.deepEqual(errors, []); result.checks.push('no uncaught browser errors'); result.ok = true;
++} finally { await browser.close(); }
++fs.writeFileSync(path.join(out, 'browser-results.json'), JSON.stringify(result, null, 2)); console.log(JSON.stringify(result, null, 2));
+--- /dev/null
++++ b/tools/check-spectralforge-donor-f2.mjs
+@@ -0,0 +1,144 @@
++import fs from 'node:fs';
++import path from 'node:path';
++import assert from 'node:assert/strict';
++import { createRequire } from 'node:module';
++import ts from './typescript-runtime.mjs';
++const option = name => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1]; };
++const root = path.resolve(option('--source') ?? process.cwd());
++const baseline = option('--baseline');
++const out = path.resolve(option('--out') ?? 'reports/spectralforge-donor-f2');
++fs.mkdirSync(out, { recursive: true });
++const cache = new Map();
++function load(file) {
++  file = path.resolve(file); if (cache.has(file)) return cache.get(file).exports;
++  const m = { exports: {} }; cache.set(file, m);
++  new Function('module', 'exports', 'require', ts.transpileModule(fs.readFileSync(file, 'utf8'), {
++    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
++  }).outputText)(m, m.exports, id => id.startsWith('.') ? load(path.resolve(path.dirname(file), id + '.ts')) : createRequire(file)(id));
++  return m.exports;
++}
++const get = source => load(path.join(source, 'src/features/l3lab/spectralForge/donorV2/donorProjection.ts'));
++const current = get(root), old = baseline ? get(path.resolve(baseline)) : null;
++const sr = 48000;
++const rms = pcm => Math.sqrt(pcm.reduce((s, v) => s + v * v, 0) / pcm.length);
++const amplitude = (pcm, hz, from = .16, to = .66) => {
++  let c = 0, s = 0, weight = 0;
++  const start = Math.floor(from * sr), end = Math.min(pcm.length, Math.floor(to * sr));
++  for (let i = start; i < end; i++) {
++    const w = .5 - .5 * Math.cos(2 * Math.PI * (i - start) / (end - start - 1));
++    c += pcm[i] * w * Math.cos(2 * Math.PI * hz * i / sr); s += pcm[i] * w * Math.sin(2 * Math.PI * hz * i / sr); weight += w;
++  }
++  return 2 * Math.hypot(c, s) / weight;
++};
++const plan = (hz, gains = [0.55, 0.55]) => ({ rootReferenceHz: 1, bands: [{ centerRatioCurve: gains.map(() => hz), gainCurve: gains }] });
++const wav = (name, pcm, sampleRate = sr) => {
++  const b = Buffer.alloc(44 + pcm.length * 2); b.write('RIFF'); b.writeUInt32LE(b.length - 8, 4); b.write('WAVEfmt ', 8);
++  b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sampleRate, 24);
++  b.writeUInt32LE(sampleRate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(pcm.length * 2, 40);
++  pcm.forEach((v, i) => b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), 44 + 2 * i)); fs.writeFileSync(path.join(out, name + '.wav'), b);
++};
++const checks = [], results = { scope: 'controlled DSP mechanisms; perceptual acceptance pending', checks };
++const high = Float32Array.from({ length: sr * .8 }, (_, i) => .2 * (Math.sin(2 * Math.PI * 80 * i / sr) + .3 * Math.sin(2 * Math.PI * 160 * i / sr) + .2 * Math.sin(2 * Math.PI * 240 * i / sr) + .6 * Math.sin(2 * Math.PI * 6400 * i / sr)));
++const highModel = await current.analyzeDonorProjection([high], sr);
++const highNew = await current.renderDonorProjection(plan(80), highModel, sr, .8);
++const highRatio = amplitude(highNew, 6400) / amplitude(highNew, 80);
++assert.ok(current.donorProjectionUsesBodyV3(highModel));
++assert.ok(Math.abs(highModel.bodyV3.referenceHz - 80) < .2);
++assert.ok(Math.abs(highRatio - .6) < .04, `high partial ratio ${highRatio}`);
++results.highPartial = { nativeF0: highModel.bodyV3.referenceHz, expectedRatio: .6, actualRatio: highRatio, route: 'body-v3' };
++wav('high80_original', high); wav('high80_f2', highNew);
++if (old) { const m = await old.analyzeDonorProjection([high], sr); const pcm = await old.renderDonorProjection(plan(80), m, sr, .8); results.highPartial.beforeRatio = amplitude(pcm, 6400) / amplitude(pcm, 80); wav('high80_f1', pcm); }
++checks.push('native F0 and high-partial identity jointly recovered, no known-F0 oracle');
++
++const decaying = Float32Array.from({ length: sr * .8 }, (_, i) => .3 * Math.exp(-i / sr * 4) * (Math.sin(2 * Math.PI * 200 * i / sr) + .35 * Math.sin(2 * Math.PI * 600 * i / sr)));
++const decayModel = await current.analyzeDonorProjection([decaying], sr);
++const held = await current.renderDonorProjection(plan(200), decayModel, sr, 1.2);
++const heldRatio = rms(held.subarray(sr * .85, sr * .95)) / rms(held.subarray(sr * .15, sr * .25));
++assert.ok(heldRatio > .94 && heldRatio < 1.06, `held line replaced by donor decay ${heldRatio}`);
++const fadeGains = Array.from({ length: 100 }, (_, i) => .6 * (1 - i / 99));
++const fade = await current.renderDonorProjection(plan(200, fadeGains), decayModel, sr, 1.2);
++assert.ok(rms(fade.subarray(sr * .9, sr * 1)) < rms(fade.subarray(sr * .1, sr * .2)) * .35);
++const pause = await current.renderDonorProjection(plan(200, [.6, .6, 0, 0, .6, .6]), decayModel, sr, .8);
++assert.ok(pause.subarray(sr * .25, sr * .55).every(v => v === 0));
++wav('decay_original', decaying); wav('decay_held_f2', held); wav('carrier_fade_f2', fade); wav('carrier_pause_f2', pause);
++results.carrier = { heldTailRatio: heldRatio, exactPaintedPause: true, drawnFadePreserved: true };
++checks.push('decaying donor stays held under a long carrier; drawn fade and exact pauses dominate');
++
++// Same fundamental and total level, different actual stochastic colour and
++// cycle-conditioned texture. Not a white-noise alias called "breath".
++const bandpass = (hz, q) => {
++  const w = 2 * Math.PI * hz / sr, alpha = Math.sin(w) / (2 * q), a0 = 1 + alpha;
++  const b0 = alpha / a0, b2 = -alpha / a0, a1 = -2 * Math.cos(w) / a0, a2 = (1 - alpha) / a0;
++  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
++  return x => { const y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
++};
++let seed = 51891; const bp1 = bandpass(1450, 3), bp2 = bandpass(3300, 4);
++const breath = Float32Array.from({ length: sr * 1.4 }, (_, i) => {
++  seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
++  const white = (seed >>> 0) / 2147483648 - 1, phase = 2 * Math.PI * 200 * i / sr;
++  const air = (bp1(white) + .7 * bp2(white)) * (.18 + .82 * Math.max(0, Math.sin(phase)) ** 2);
++  return .16 * (Math.sin(phase) + .28 * Math.sin(phase * 2) + .32 * Math.sin(phase * 3)) + .36 * air;
++});
++const breathModel = await current.analyzeDonorProjection([breath], sr);
++const breathNew = await current.renderDonorProjection(plan(200), breathModel, sr, 1.4);
++assert.ok(current.donorProjectionUsesBodyV3(breathModel), 'voiced residual routed away from body');
++const varianceProfile = pcm => {
++  const n = 64, sum = new Float64Array(n), sq = new Float64Array(n), count = new Float64Array(n);
++  for (let i = Math.round(sr * .18); i < pcm.length - sr * .08; i++) {
++    const bin = Math.floor((i * 200 / sr % 1) * n) % n; sum[bin] += pcm[i]; sq[bin] += pcm[i] ** 2; count[bin]++;
++  }
++  return Array.from(sq, (v, i) => Math.sqrt(Math.max(0, v / count[i] - (sum[i] / count[i]) ** 2)));
++};
++const phaseContrast = values => {
++  const sorted = [...values].sort((a, b) => a - b); return sorted[Math.floor(sorted.length * .85)] / sorted[Math.floor(sorted.length * .15)];
++};
++results.residual = { route: 'body-v3', sourceCycleContrast: phaseContrast(varianceProfile(breath)), newCycleContrast: phaseContrast(varianceProfile(breathNew)), measuredPulse: breathModel.bodyV3.residualPulse };
++wav('breath_shaped_original', breath); wav('breath_shaped_f2', breathNew);
++if (old) { const m = await old.analyzeDonorProjection([breath], sr); const pcm = await old.renderDonorProjection(plan(200), m, sr, 1.4); results.residual.beforeCycleContrast = phaseContrast(varianceProfile(pcm)); wav('breath_shaped_f1', pcm); }
++assert.ok(results.residual.newCycleContrast > 1.45, JSON.stringify(results.residual));
++if (old) assert.ok(results.residual.newCycleContrast > results.residual.beforeCycleContrast * 1.2);
++checks.push('measured cycle-conditioned stochastic texture reaches the carrier, independent of global level');
++
++const spectral = Float32Array.from({ length: sr * .7 }, (_, i) => .16 * [1, .3, .45, .15, 1.2, .08, .12].reduce((sum, amp, h) => sum + amp * Math.sin(2 * Math.PI * 200 * (h + 1) * i / sr), 0));
++const register = await current.analyzeDonorProjection([spectral], sr);
++wav('register_original', spectral);
++const resonant = await current.renderDonorProjection(plan(400), register, sr, .7);
++const relative = await current.renderDonorProjection(plan(400), { ...register, bodyV3: { ...register.bodyV3, registerPolicy: 'partials' } }, sr, .7);
++assert.ok(amplitude(relative, 2000) / amplitude(relative, 400) > 1.1);
++const strongest = pcm => {
++  const amplitudes = Array.from({ length: 12 }, (_, h) => amplitude(pcm, 400 * (h + 1)));
++  return (amplitudes.indexOf(Math.max(...amplitudes)) + 1) * 400;
++};
++results.register = { relativePeakHz: strongest(relative), resonancePeakHz: strongest(resonant) };
++assert.equal(results.register.relativePeakHz, 2000);
++assert.ok(results.register.resonancePeakHz <= 1200, JSON.stringify(results.register));
++wav('register_resonance_f2', resonant); wav('register_partials_f2', relative);
++checks.push('explicit register policy changes actual carrier partial weights, preserving the same pitch');
++
++const runtime = load(path.join(root, 'src/features/l3lab/spectralForge/donorV2/donorHearingRuntime.ts')).createDonorHearingRuntime();
++const source = { monoSamples: spectral, sampleRate: sr, importStartSec: 0, importDurationSec: .7 };
++const token = runtime.beginExtraction(source); assert.ok(runtime.commitExtraction(token, source, register));
++runtime.selectDonor(); const generation = runtime.beginRender(); let stopped = false;
++runtime.setPlaybackStopHandler(() => { stopped = true; }); assert.ok(runtime.setRegisterPolicy('partials'));
++assert.ok(stopped); assert.ok(runtime.getSnapshot().generation > generation);
++assert.equal(register.bodyV3.registerPolicy, 'resonance');
++assert.equal(runtime.getSnapshot().model.bodyV3.registerPolicy, 'partials');
++assert.equal(runtime.getSnapshot().model.bodyV3.reconstructionSimilarity, undefined);
++checks.push('register switch releases stale playback/render generation and clones cached analysis');
++const deterministic = await current.renderDonorProjection(plan(200), breathModel, sr, 1.4);
++assert.deepEqual(breathNew, deterministic);
++assert.ok(breathNew.every(Number.isFinite));
++checks.push('residual reconstruction deterministic; no source recording replay');
++const referenceFile = option('--reference-wav');
++if (referenceFile) {
++  const bytes = fs.readFileSync(referenceFile);
++  assert.equal(bytes.toString('ascii', 0, 4), 'RIFF'); assert.equal(bytes.readUInt16LE(22), 1); assert.equal(bytes.readUInt16LE(34), 16);
++  const rate = bytes.readUInt32LE(24), pcm = Float32Array.from({ length: (bytes.length - 44) / 2 }, (_, i) => bytes.readInt16LE(44 + i * 2) / 32768);
++  const model = await current.analyzeDonorProjection([pcm], rate);
++  const rendered = await current.renderDonorProjectionReference(model, rate);
++  wav('reference_vibrato_f2', rendered, rate);
++  results.preferredReference = { inputFile: path.basename(referenceFile), sampleRate: rate, duration: rendered.length / rate, route: current.donorProjectionUsesBodyV3(model) ? 'body-v3' : 'projection', referenceHz: model.bodyV3.referenceHz };
++  checks.push('F2 renders the actual exported source of the previously preferred P1.2 comparison');
++}
++fs.writeFileSync(path.join(out, 'f2-results.json'), JSON.stringify(results, null, 2));
++console.log(JSON.stringify(results, null, 2));
+--- /dev/null
++++ b/tools/check-spectralforge-donor-hybrid-f3.mjs
+@@ -0,0 +1,131 @@
++import fs from 'node:fs';
++import path from 'node:path';
++import assert from 'node:assert/strict';
++import { createRequire } from 'node:module';
++import ts from './typescript-runtime.mjs';
++const option = (name, fallback) => { const i = process.argv.indexOf(name); return i < 0 ? fallback : process.argv[i + 1]; };
++const root = path.resolve(option('--source', process.cwd()));
++const out = path.resolve(option('--out', 'reports/spectralforge-donor-hybrid-f3')); fs.mkdirSync(out, { recursive: true });
++const cache = new Map();
++function load(file) {
++  file = path.resolve(file); if (cache.has(file)) return cache.get(file).exports;
++  const m = { exports: {} }; cache.set(file, m);
++  new Function('module', 'exports', 'require', ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText)
++    (m, m.exports, id => id.startsWith('.') ? load(path.resolve(path.dirname(file), id + '.ts')) : createRequire(file)(id));
++  return m.exports;
++}
++const { analyzeDonorProjection, renderDonorProjection, renderDonorProjectionReference, donorProjectionUsesHybrid } = load(path.join(root, 'src/features/l3lab/spectralForge/donorV2/donorProjection.ts'));
++const { estimateDonorFundamental } = load(path.join(root, 'src/features/l3lab/spectralForge/donorV2/donorPitch.ts'));
++const { evaluateDonorReconstruction } = load(path.join(root, 'src/features/l3lab/spectralForge/donorV3/donorReconstructionMetrics.ts'));
++const sr = 48000;
++const plan = (hz, gains = [.6,.6]) => ({ rootReferenceHz: 1, bands: [{ centerRatioCurve: gains.map(() => hz), gainCurve: gains }] });
++const rms = x => Math.sqrt(x.reduce((s,v) => s+v*v,0) / Math.max(1,x.length));
++const correlation = (a,b) => {
++  let xy=0,xx=0,yy=0; const edge=Math.round(Math.min(a.length,b.length)*.06);
++  for(let i=edge;i<Math.min(a.length,b.length)-edge;i++){xy+=a[i]*b[i];xx+=a[i]*a[i];yy+=b[i]*b[i];}
++  return xy/Math.sqrt(xx*yy);
++};
++const wav = (name,pcm,rate=sr) => {
++  const b=Buffer.alloc(44+pcm.length*2);b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(rate,24);b.writeUInt32LE(rate*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(pcm.length*2,40);pcm.forEach((v,i)=>b.writeInt16LE(Math.round(Math.max(-1,Math.min(1,v))*32767),44+2*i));fs.writeFileSync(path.join(out,name+'.wav'),b);
++};
++function readWav(file) {
++  const b=fs.readFileSync(file);assert.equal(b.toString('ascii',0,4),'RIFF');let rate=0,channels=0,bits=0,data;
++  for(let offset=12;offset+8<=b.length;){const name=b.toString('ascii',offset,offset+4),n=b.readUInt32LE(offset+4);if(name==='fmt '){channels=b.readUInt16LE(offset+10);rate=b.readUInt32LE(offset+12);bits=b.readUInt16LE(offset+22);}if(name==='data')data=b.subarray(offset+8,offset+8+n);offset+=8+n+(n&1);}
++  assert.equal(bits,16);assert.equal(channels,1);return {rate,pcm:Float32Array.from({length:data.length/2},(_,i)=>data.readInt16LE(2*i)/32768)};
++}
++const result={scope:'hybrid signal preservation and carrier contracts; listening acceptance pending',checks:[],controls:{},recordings:[]};
++const melody={rootReferenceHz:1,bands:[{centerRatioCurve:Array.from({length:100},(_,i)=>i<24?220:i<49?277.1826:i<76?329.6276:246.9417),gainCurve:Array.from({length:100},(_,i)=>i>=3&&i<22||i>=27&&i<47||i>=52&&i<74||i>=81&&i<96?.55:0)}]};
++fs.writeFileSync(path.join(out,'carrier-melody.json'),JSON.stringify({durationSec:3.2,plan:melody},null,2));
++const source=Float32Array.from({length:sr*.6},(_,i)=>.2*(Math.sin(2*Math.PI*196*i/sr+.27)+.34*Math.sin(2*Math.PI*588*i/sr+.65)+.15*Math.sin(2*Math.PI*1176*i/sr+1.4)));
++const model=await analyzeDonorProjection([source],sr);
++assert.ok(donorProjectionUsesHybrid(model));assert.equal(model.hybrid.kind,'periodic');assert.notEqual(model.hybrid.samples.buffer,source.buffer);
++const native=await renderDonorProjectionReference(model,sr),identity=correlation(source,native);
++assert.ok(identity>.96,`native identity ${identity}`);
++result.controls.nativeWaveCorrelation=identity;result.checks.push('owned selected-event PCM reaches the native overlap/add reference');
++const missingPitchFrames={...model,bodyV3:{...model.bodyV3,frames:model.bodyV3.frames.map((frame,i)=>i%4===0?{...frame,f0Hz:0}:frame)}};
++const uncertainReference=await renderDonorProjectionReference(missingPitchFrames,sr);
++assert.ok(correlation(native,uncertainReference)>.99,'uncertain analytic F0 muted parts of the retained waveform');
++result.checks.push('missing analytic pitch frames do not mute the hybrid original-body comparison');
++wav('controlled_original',source);wav('controlled_hybrid_native',native);
++for(const ratio of [.5,1,2**(7/12),2]){
++  const pcm=await renderDonorProjection(plan(196*ratio),model,sr,.9),pitch=estimateDonorFundamental(pcm.subarray(sr*.15,sr*.22),sr);
++  console.log('pitch',ratio,pitch);
++  assert.ok(pitch.hz>0&&Math.abs(Math.log2(pitch.hz/(196*ratio)))<.025,`carrier pitch ${ratio}: ${pitch.hz}`);
++  result.controls['pitch_'+ratio]=pitch;wav('controlled_carrier_'+ratio.toFixed(3),pcm);
++}
++result.checks.push('carrier pitch reaches half, native, +7 and octave registers');
++const decaying=Float32Array.from({length:sr*.8},(_,i)=>source[i%source.length]*Math.exp(-4*i/sr));
++const decay=await analyzeDonorProjection([decaying],sr),held=await renderDonorProjection(plan(196),decay,sr,1.6);
++const hold=rms(held.subarray(sr*1.3,sr*1.4))/rms(held.subarray(sr*.2,sr*.3));
++console.log('held',hold);
++assert.ok(hold>.88&&hold<1.12,`donor decay overrode hold: ${hold}`);result.controls.heldTailRatio=hold;
++const pause=await renderDonorProjection(plan(196,[.6,.6,0,0,.6,.6]),decay,sr,.8);
++assert.ok(pause.subarray(sr*.25,sr*.55).every(x=>x===0));
++const fade=await renderDonorProjection(plan(196,Array.from({length:100},(_,i)=>.6*(1-i/99))),decay,sr,1.2);
++assert.ok(rms(fade.subarray(sr*.9,sr*1))<rms(fade.subarray(sr*.1,sr*.2))*.35);
++wav('controlled_decay_original',decaying);wav('controlled_carrier_hold',held);wav('controlled_carrier_pause',pause);wav('controlled_carrier_fade',fade);
++result.checks.push('carrier holds through donor decay, owns fade, exact silent cells');
++const lowRich=Float32Array.from({length:sr*.5},(_,i)=>Array.from({length:10},(_,h)=>.12*Math.sin(2*Math.PI*(h+1)*80*i/sr)/(h+1)).reduce((s,x)=>s+x,0));
++const lowModel=await analyzeDonorProjection([lowRich],sr);
++const shortPlan={rootReferenceHz:1,bands:[{centerRatioCurve:[220,220,220,320,320,320],gainCurve:[.1,.1,0,.1,.1,.1]}]};
++const short=await renderDonorProjection(shortPlan,lowModel,sr,.04),isolated=await renderDonorProjection({...shortPlan,bands:[{...shortPlan.bands[0],gainCurve:[0,0,0,.1,.1,.1]}]},lowModel,sr,.04);
++let bleed=0;for(let i=Math.round(sr*.022);i<Math.round(sr*.038);i++)bleed=Math.max(bleed,Math.abs(short[i]-isolated[i]));
++assert.ok(bleed<1e-6,`previous grain response crossed the short pause: ${bleed}`);result.controls.shortPauseBleed=bleed;
++result.checks.push('grain responses cannot cross a short pause into the next carrier note');
++const oneCell=await renderDonorProjection({rootReferenceHz:1,bands:[{centerRatioCurve:[196],gainCurve:[.6]}]},model,sr,.2);
++assert.ok(rms(oneCell.subarray(sr*.14,sr*.18))>.1,'single-column carrier was truncated');
++result.checks.push('a single-column carrier remains active for its full duration');
++const polyPlan={rootReferenceHz:1,bands:[{centerRatioCurve:[196,196],gainCurve:[.45,.45]},{centerRatioCurve:[293.6648,293.6648],gainCurve:[.45,.45]}]};
++const poly=await renderDonorProjection(polyPlan,model,sr,.7);
++const amplitude=(pcm,hz)=>{let a=0,b=0;for(let i=sr*.15;i<sr*.55;i++){a+=pcm[i]*Math.sin(2*Math.PI*hz*i/sr);b+=pcm[i]*Math.cos(2*Math.PI*hz*i/sr);}return Math.hypot(a,b)/(sr*.4);};
++assert.ok(amplitude(poly,196)>.025&&amplitude(poly,293.6648)>.025);
++const glissPlan={rootReferenceHz:1,bands:[{centerRatioCurve:[196,392],gainCurve:[.6,.6]}]};
++const gliss=await renderDonorProjection(glissPlan,model,sr,1.2);
++const early=estimateDonorFundamental(gliss.subarray(sr*.1,sr*.15),sr),late=estimateDonorFundamental(gliss.subarray(sr*.95,sr*1),sr);
++assert.ok(early.hz>200&&early.hz<225&&late.hz>325&&late.hz<365);
++wav('controlled_polyphony',poly);wav('controlled_glissando',gliss);
++result.checks.push('two simultaneous carrier pitches and continuous log-Hz glissando');
++for(const rate of [44100,48000]){
++  const pcm=await renderDonorProjection(plan(196),model,rate,.4),pitch=estimateDonorFundamental(pcm.subarray(Math.round(rate*.15),Math.round(rate*.21)),rate);
++  assert.ok(pcm.every(Number.isFinite)&&Math.abs(Math.log2(pitch.hz/196))<.025);
++}
++result.checks.push('48 kHz donor reaches both 44.1 and 48 kHz output without pitch-rate drift');
++const twice=await renderDonorProjection(plan(196),model,sr,.9),again=await renderDonorProjection(plan(196),model,sr,.9);assert.deepEqual(twice,again);
++await assert.rejects(()=>renderDonorProjection(plan(196),model,sr,.9,()=>true),e=>e.name==='AbortError');
++const silent=await renderDonorProjection(plan(196,[0,0]),model,sr,.1);assert.ok(silent.every(x=>x===0));
++result.checks.push('deterministic renderer, cancellable job, silent carrier');
++const runtime=load(path.join(root,'src/features/l3lab/spectralForge/donorV2/donorHearingRuntime.ts')).createDonorHearingRuntime();
++const asset={monoSamples:source,sampleRate:sr,importStartSec:0,importDurationSec:.6};const token=runtime.beginExtraction(asset);assert.ok(runtime.commitExtraction(token,asset,model));
++let released=false;runtime.setPlaybackStopHandler(()=>{released=true});const generation=runtime.beginRender();runtime.setPlaybackStopHandler(()=>{released=true});assert.ok(runtime.setRenderMethod('spectral'));assert.ok(released);assert.ok(runtime.getSnapshot().generation>generation);assert.equal(model.renderMethod,'hybrid');assert.ok(runtime.setRenderMethod('hybrid'));
++result.checks.push('method switch stops playback, invalidates stale render, leaves preparation immutable');
++const fixtures=option('--fixtures',null);
++if(fixtures){
++  const specs=JSON.parse(fs.readFileSync(path.join(fixtures,'fixtures.json'),'utf8'));
++  for(const spec of specs){
++    const {rate,pcm:full}=readWav(path.join(fixtures,spec.file)),pcm=full.slice(Math.round(spec.start*rate),Math.round((spec.start+spec.duration)*rate));
++    const m=await analyzeDonorProjection([pcm],rate);assert.ok(donorProjectionUsesHybrid(m));
++    const event=pcm.slice(Math.round(m.bodyV3.eventStartSec*rate),Math.round((m.bodyV3.eventStartSec+m.bodyV3.eventDurationSec)*rate));
++    const proof=await renderDonorProjectionReference(m,rate),spectral=await renderDonorProjectionReference({...m,renderMethod:'spectral'},rate);
++    const plus=await renderDonorProjectionReference(m,rate,2**(7/12));
++    const target=m.hybrid.referenceHz,figure=await renderDonorProjection(plan(target),m,rate,1.4);
++    const figureSpectral=await renderDonorProjection(plan(target),{...m,renderMethod:'spectral'},rate,1.4);
++    const figPlus=await renderDonorProjection(plan(target*2**(7/12)),m,rate,1.4);
++    const fixed=await renderDonorProjection(plan(220),m,rate,1.4),fixedSpectral=await renderDonorProjection(plan(220),{...m,renderMethod:'spectral'},rate,1.4);
++    const musical=await renderDonorProjection(melody,m,rate,3.2);
++    const plusPartials=await renderDonorProjection(plan(target*2**(7/12)),{...m,bodyV3:{...m.bodyV3,registerPolicy:'partials'}},rate,1.4);
++    wav(spec.id+'_original',event,rate);wav(spec.id+'_native',proof,rate);wav(spec.id+'_spectral',spectral,rate);wav(spec.id+'_plus7',plus,rate);wav(spec.id+'_figure',figure,rate);wav(spec.id+'_figure_spectral',figureSpectral,rate);wav(spec.id+'_figure_plus7',figPlus,rate);
++    wav(spec.id+'_fixed_hybrid',fixed,rate);wav(spec.id+'_fixed_spectral',fixedSpectral,rate);wav(spec.id+'_melody',musical,rate);wav(spec.id+'_figure_plus7_partials',plusPartials,rate);
++    const metrics=evaluateDonorReconstruction(event,proof),before=evaluateDonorReconstruction(event,spectral);
++    const markPitch=m.hybrid.marks.length>3?estimateDonorFundamental(figure.subarray(Math.round(rate*.6),Math.round(rate*.66)),rate):null;
++    const shiftPitch=m.hybrid.marks.length>3?estimateDonorFundamental(figPlus.subarray(Math.round(rate*.6),Math.round(rate*.66)),rate):null;
++    const item={...spec,kind:m.hybrid.kind,referenceHz:target,richHarmonics:m.hybrid.richHarmonics,bodyRangeSec:[m.hybrid.bodyStart/rate,m.hybrid.bodyEnd/rate],nativeWaveCorrelation:correlation(event,proof),metrics,before,periodicFrames:m.bodyV3.voicedFrameRatio,carrierPitch:markPitch,shiftedCarrierPitch:shiftPitch};
++    console.log(JSON.stringify(item));result.recordings.push(item);
++    assert.ok(proof.every(Number.isFinite)&&plus.every(Number.isFinite)&&figure.every(Number.isFinite));
++    assert.ok(item.nativeWaveCorrelation>.95,`recorded native body lost: ${spec.id}`);
++    assert.ok(Math.abs(Math.log2(markPitch.hz/target))<.025&&Math.abs(Math.log2(shiftPitch.hz/(target*2**(7/12))))<.025,`recorded carrier pitch ${spec.id}`);
++  }
++  result.checks.push('actual recorded donors rendered through native, transposed and held carrier routes');
++}
++const reference=option('--reference-wav',null);
++if(reference){const {rate,pcm}=readWav(reference),m=await analyzeDonorProjection([pcm],rate);const proof=await renderDonorProjectionReference(m,rate);wav('preferred_reference_hybrid',proof,rate);result.preferredReference={input:path.basename(reference),eventDuration:m.bodyV3.eventDurationSec};}
++result.ok=true;fs.writeFileSync(path.join(out,'hybrid-results.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));

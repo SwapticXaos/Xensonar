@@ -1,0 +1,2 @@
+xnc_daemon: udp 127.0.0.1:47811 · callback 128 · lane block 128 · lead 2 · timed · device: PipeWire · foundation: off (sidecar)
+pipewire: rc=0 callbacks=5424 skipped_cycles=0 sched=0/0

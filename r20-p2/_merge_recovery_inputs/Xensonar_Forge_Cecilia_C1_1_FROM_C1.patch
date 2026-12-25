@@ -1,0 +1,37 @@
+--- a/index.html
++++ b/index.html
+@@ -3,7 +3,7 @@
+   <head>
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+-    <title>Xensonar · Spectral Forge Cecilia C1</title>
++    <title>Xensonar · Spectral Forge Cecilia C1.1</title>
+     <meta name="xensonar-build" content="387-optimized-full-browser-first" />
+   </head>
+   <body>
+--- a/src/features/l3lab/spectralForge/integral/carrierIntegralReaderSettings.ts
++++ b/src/features/l3lab/spectralForge/integral/carrierIntegralReaderSettings.ts
+@@ -62,5 +62,5 @@
+     { label: 'Vokal · P1.2', params: {} },
+     { label: 'Sanftes U', params: { vowel: 4, formantShift: -2, breath: .15, vibratoCents: 24, presence: .25 } },
+     { label: 'Helles E', params: { vowel: 1, formantShift: 2, breath: .04, vibratoCents: 36, presence: .7 } },
+-    { label: 'Hauchstimme', params: { vowel: .3, breath: .65, vibratoCents: 20, humanize: .5, presence: .35 } },
++    { label: 'Hauchstimme', params: { vowel: .3, breath: .18, vibratoCents: 20, humanize: .5, presence: .35 } },
+ ];
+--- a/tools/check-spectralforge-cecilia-browser-c1.mjs
++++ b/tools/check-spectralforge-cecilia-browser-c1.mjs
+@@ -41,11 +41,11 @@
+  await page.waitForTimeout(400);
+  const stored=await page.evaluate(async()=>{const db=await new Promise((r,j)=>{const q=indexedDB.open('xensonar-spectral-forge-projects');q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error);});
+  const records=await new Promise((r,j)=>{const q=db.transaction('forgeProjects').objectStore('forgeProjects').getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error);});db.close();return records.find(x=>x.name==='Cecilia C1 Gespeicherte Stimme').snapshot.carrierIntegralSynthLab.readerSettings;});
+- assert.equal(stored.vocal.breath,.65);assert.equal(stored.fm.fmDepth,4);
++ assert.equal(stored.vocal.breath,.18);assert.equal(stored.fm.fmDepth,4);
+  await started(()=>vocal.getByRole('button',{name:'Cecilia zurücksetzen',exact:true}).click());
+  await manager.locator('[data-xensonar-carrier-integral-library-section="true"]').getByRole('button',{name:/Cecilia C1 Gespeicherte Stimme/}).click();
+- await page.waitForFunction(()=>document.querySelector('[data-xensonar-carrier-integral-verwalten="true"] [data-cecilia-reader-lab="vocal"] input[aria-label="Atem"]')?.value==='0.65');
+- assert.equal(await vocal.getByRole('slider',{name:'Atem',exact:true}).inputValue(),'0.65');report.checks.push('new project stores all path banks; selecting saved project restores vocal and FM settings');
++ await page.waitForFunction(()=>document.querySelector('[data-xensonar-carrier-integral-verwalten="true"] [data-cecilia-reader-lab="vocal"] input[aria-label="Atem"]')?.value==='0.18');
++ assert.equal(await vocal.getByRole('slider',{name:'Atem',exact:true}).inputValue(),'0.18');report.checks.push('new project stores all path banks; selecting saved project restores vocal and FM settings');
+  // Actual export: read the registered material WAV from the app's own IndexedDB.
+  await manager.getByRole('button',{name:'An Materialspur senden',exact:true}).click();
+  await page.waitForTimeout(1200);

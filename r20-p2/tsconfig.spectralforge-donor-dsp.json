@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": [] },
+  "include": [
+    "src/features/l3lab/spectralForge/donorV2/donorProjection.ts",
+    "src/features/l3lab/spectralForge/donorV3/donorBodyModel.ts",
+    "src/features/l3lab/spectralForge/donorV3/donorNoiseBank.ts",
+    "src/features/l3lab/spectralForge/donorV3/renderDonorBodyV3.ts"
+  ],
+  "exclude": []
+}

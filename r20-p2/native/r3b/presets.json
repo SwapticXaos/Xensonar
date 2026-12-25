@@ -1,0 +1,21 @@
+{
+  "ids": [
+    "glass_ping",
+    "soft_pluck",
+    "bell_tone",
+    "clean_pluck",
+    "deep_sub",
+    "vibrato_glass",
+    "tape_halo",
+    "membrane_thump",
+    "reed_sigh",
+    "spark_chime",
+    "bowed_glass",
+    "kalimba_tine",
+    "gong_wash",
+    "chime_spray",
+    "dust_pulse"
+  ],
+  "source": "src/features/xensonar/audio/waveStarterSynthPresetManifest.json",
+  "version": "wave-starter-synth-preset-v1"
+}

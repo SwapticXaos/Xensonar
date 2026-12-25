@@ -1,0 +1,1 @@
+{"role":"hog","node":"hog","callbacks":1047,"measured":750,"no_buffer":13,"skipped_cycles":1502,"skipped_frames":192256,"late_intervals":749,"interval_ms_max":8.058,"cb_us_max":8009.8,"cb_us_avg":8000.5,"quantum_min":128,"quantum_max":128,"period_us":2666.7,"sched_policy":0,"sched_prio":0,"stream_error":0}

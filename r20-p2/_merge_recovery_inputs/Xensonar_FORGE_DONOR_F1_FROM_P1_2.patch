@@ -1,0 +1,1901 @@
+diff --git a/XENSONAR_FORGE_DONOR_F1_READ_NEXT_20261005.md b/XENSONAR_FORGE_DONOR_F1_READ_NEXT_20261005.md
+new file mode 100644
+--- /dev/null
++++ b/XENSONAR_FORGE_DONOR_F1_READ_NEXT_20261005.md
+@@ -0,0 +1,58 @@
++# Xensonar R20 P1.2 · Spectral Forge Donor F1
++
++Stand: 2026-10-05. Eigenständiger Patch auf **R20 P1.2 PARAM_GATE**. P2/P2.1 wurde hier nicht eingebaut; der spätere Merge erfolgt anhand der separaten Patchdatei.
++
++## Was jetzt anders ist
++
++Der Donorpfad analysiert bewegte, periodische Klangkörper mit kurzen Fenstern von etwa fünf lokalen Perioden statt mit starren langen Fenstern. Das verhindert in den Prüfklängen, dass Vibrato-Obertöne als Geräusch oder inharmonische Resonanzen verschwinden. Eine Prüfung der tatsächlich gemessenen Gipfel auf das Obertonraster verhindert zugleich, dass ein Glockenklang durch zufällige Autokorrelation als Stimme behandelt wird. Die Grundtonsuche bevorzugt bei fast gleich guten Perioden den kürzeren glaubwürdigen Zeitraum; das verringert Oktavsprünge bei geräuschhaltigen Stimmen.
++
++Die Resonanzhülle wird auf einer festen Hz-Achse mit 96 Bändern aus den aufgelösten Obertonamplituden interpoliert. Die bisherige breite Glättung füllte die Täler zwischen Formanten auf: Ihre Korrektur konnte die alte Klangfarbe bei Transposition nicht ausreichend herausrechnen. Der Renderer verwendet die Hülle am neuen Ton und korrigiert die alte Hülle. Im kontrollierten +7-Vokaltest liegt die stärkste Resonanz dadurch bei ungefähr 600 Hz statt bei ungefähr 900 Hz.
++
++Die Geräuschsynthese verwendet dieselbe logarithmische Frequenzachse wie die Analyse. Die tatsächliche Filterenergie inklusive überlappender Bänder wird kalibriert. Die zusätzliche Quadratwurzel der bereits als Amplituden aggregierten Residualbänder wurde entfernt. Saubere Donoren erhalten keinen künstlichen Geräuschsockel. Es handelt sich weiterhin um neu erzeugtes, spektral gefärbtes Geräusch, nicht um die genaue Mikrostruktur des Originals.
++
++Der V3-Renderer blendet zwischen benachbarten Klangzuständen und Tonlagen kontinuierlich. Nutzbare Obertöne werden bis zur Nyquist-Grenze einzeln ausgeblendet statt durch eine grobe 64/32/16/8-Stufung abgeschnitten. Sustain-Zustände laufen reflektiert weiter; die Carrier-Tonhöhe läuft in Log-Hz. Gemalte Pausen bleiben exakt still und werden auf der aktiven Seite kurz ausgeblendet.
++
++„Original“, „Modell“, „+7“ und „Figur“ verwenden nun denselben ausgewählten Klangkörper und dieselbe Rendererentscheidung. Auch modales und unvoiced Material erhält eine Vergleichsstrecke. Ein Stop-Fehler wurde behoben: Gemeinsames Vorschau-Cancel beendete zuvor den Donor vor dem Toggle, wodurch Stop erneut rendern konnte. Ein Wechsel von einem laufenden Vergleichston direkt zur Figur startet jetzt die Figur. Die Kennzeichnung **rudimentär** steht ausdrücklich an Extraktion und Donor-Bereitschaft. Der Prozentwert ist als **Spektral** benannt, nicht als Wiedererkennbarkeit.
++
++## Vermittelnde Schicht
++
++Die vorhandene Trennung bleibt die Grundlage: Carrier-Linien liefern Zeit, Tonhöhe, Pegel und Mehrstimmigkeit; das Donormodell liefert relative Obertöne, Phasen, die Resonanzhülle in absoluten Hz und die Geräuschverteilung. Der gemessene Donor-F0 dient als Analysekoordinate. Er wird beim Spielen der Figur ersetzt. In den Diagnose-JSONs gehören `referenceHz/noise/modal` zum älteren Projektionsmodell; bei Route `body-v3` sind die lokalen Body-Werte maßgeblich.
++
++Diese Aufteilung ist mit der F0/Spektralhülle/Aperiodizität-Trennung etablierter Vocoder verwandt, etwa [WORLD](https://github.com/mmorise/World). F1 ist eine eigene vereinfachte Analyse/Synthese und enthält keine WORLD-Implementierung und kein trainiertes Voice-Cloning-Modell.
++
++## Nachweise und Grenzen
++
++Alle Zahlen betreffen deterministische **synthetische** Klänge, keine Identifikation realer Instrumente oder Personen. Spektrale Kosinusähnlichkeit ist kein Wahrnehmungs- oder Erkennungsurteil.
++
++| Prüfung | P1.2 | F1 |
++|---|---:|---:|
++| Vibrato-Vokal, Original → Modell | 0.720 | 0.999 |
++| Dunkler geräuschhaltiger Vokal, Original → Modell | 0.818 | 0.920 |
++| Dunkler geräuschhaltiger Vokal, feste Carrier-Linie | 0.266 | 0.927 |
++| Inharmonischer Anschlag, Original → Modell | 0.438 | 0.998 |
++| Inharmonischer Anschlag, feste Carrier-Linie | 0.942 | 0.999 |
++
++Beim Anschlag enthielt der alte Modell-Vergleich einen anderen Syntheseweg als die Figur; dieser Fehler ist Teil des gemessenen Unterschieds. Der Einzel-FFT-Vergleich einer konstanten Carrier-Linie mit dem bewegten Vibrato-Original verbessert sich nicht (0.812 → 0.801), weil die Figur eine andere Tonhöhenbewegung vorgibt. Die Rekonstruktion mit Originaltonhöhen und die unabhängige Log-Hz-Glissandoprüfung kontrollieren diese beiden Aufgaben getrennt.
++
++Die +7-Prüfung des Resonanzmodells erreicht 0.984 Ähnlichkeit zur kontrollierten festen Resonanzvorlage und 0.680 zur mitverschobenen Vorlage. Zwei gleichzeitig klingende Carrier-Stimmen, exakte Pausen, Abbruch, stille Auswahl, Mehrereignis-Auswahl und gegenphasiges Stereo bestehen. Die geräuschhaltige Grundtonprobe bei 44.1/48 kHz rekonstruiert mit 0.985/0.987. Dunkle und helle Geräuschmodelle unterscheiden sich im gemessenen Hoch-/Tieffrequenzverhältnis um Faktor 24.
++
++Bestanden: strikter DSP-Typecheck; Donor/Carrier- und Komponenten-Micro-Typechecks; 25 echte Lifecycle-Szenarien; Identity-Contract 133; Embodiment-Workflow-Boundary; R20-Parameter-Write-Gate; Core-Singlefile-Build und 3.8-MB-Budget. Native Chromium/WebAudio-Integration: Upload, Malen, Extraktion, sofortiger Wechsel aller vier Vergleiche, 8.89-s-Figur mit Loop und Stop, sowie Modell-Vergleich von Anschlag und Geräusch. Keine ungefangenen Seitenfehler. Dies bestätigt die Audiopuffer und Bedienung, nicht den Klang über echte Lautsprecher.
++
++Zwei alte Guard-Skripte scheitern unverändert auch im Original-ZIP: `check-carrier-donor-lab-quarantine.mjs` erwartet eine nicht mitgelieferte Archivdatei; `check-spectralforge-basis-hearing-mode-ui.mjs` erwartet inzwischen andere Hörweisen-IDs und UI-Verdrahtung. Diese Prüfungen wurden nicht abgeschwächt oder als bestanden ausgegeben. Details in `reports/spectralforge-donor-f1/validation.json`.
++
++## Weiterarbeiten / Merge
++
++Die Quell-ZIP enthält den vollständigen Anwendungsquellstand ohne `node_modules` und Build-Caches. Abhängigkeiten aus der bestehenden `package-lock.json` installieren. Für den Browser-Build kann der optionale Electron-Binärdownload übersprungen werden:
++
++```sh
++ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci
++npm run test:spectralforge-donor:f1
++npm run build:core-singlefile
++node tools/check-spectralforge-donor-resynthesis.mjs --out /tmp/donor-f1-audio
++```
++
++Der optionale native Browser-Test steht in `tools/check-spectralforge-donor-browser-f1.mjs`; er nimmt `--fixtures`, `--chromium`, `--playwright`, `--html` und `--report` entgegen. Die Daten stehen in `reports/spectralforge-donor-f1/`.
++
++Zum Merge im Zielquellstand zuerst `git apply --check Xensonar_FORGE_DONOR_F1_FROM_P1_2.patch`, dann anwenden bzw. bei inzwischen veränderten UI-Dateien die kleinen Hunks manuell übertragen. Die Patchdatei verwendet relative Projektpfade. Inhaltliche Änderungen liegen in Donor-Analyse/Renderer, dem Proof-Facade, Donor-Workspace und wenigen Forge-UI-Komponenten; P1.2s Hauptinstrument und Worklets wurden nicht geändert.
++
++Der nächste Qualitätsentscheid sollte mit echten Samples fallen: ein stabiler gesungener Vokal, ein einzelner Bläserton und eine Klaviernote. Zuerst Original/Modell, dann +7, anschließend dieselbe kurze Figur vergleichen. Wenn das Modell schon am Originalton unkenntlich ist, liegt der nächste Schritt in Analyse/Resynthese. Wenn erst +7 scheitert, liegt er in der Resonanz-/Anregungstrennung. Bei Klavier und Percussion bleibt eine detailliertere zeitliche Entwicklung einzelner Resonanzen/Anschläge ein sinnvoller nächster Ausbau. Erkennbarkeit einer individuellen Stimme über viele Register hinweg ist mit dieser Probe noch nicht belegt.
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -888,6 +888,7 @@
+     "bench:particle-resident:exp03": "node tools/audio/bench-particle-resident-r18.mjs",
+     "test:feature-baseline:r20-p1-1": "npm run xensonar:check-wave-overtone-arp-contract && npm run xensonar:check-wave-overtone-arp-traffic-contract && npm run test:param-write-gate:r20 && npm run test:feature-baseline:r20",
+     "test:param-write-gate:r20": "node tools/audio/test-param-write-gate-r20.mjs",
++    "test:spectralforge-donor:f1": "tsc -p tsconfig.spectralforge-donor-dsp.json --pretty false && node tools/check-spectralforge-donor-resynthesis.mjs && node tools/check-carrier-donor-identity-contract-133.mjs && node tools/check-spectralforge-store-carrier-donor-scenarios.mjs",
+     "test:feature-baseline:r20": "npm run test:live-responsiveness && npm run test:live-instrument && npm run test:repair:r19 && node tools/audio/test-particle-resident-core-r18.mjs && npm run xensonar:check-wave-starter-direct-executor-selection && node tools/audio/check-repair-type-parity-r19.mjs tsconfig.json d696b508b5f63780d4486830fa81c5c20ae8449a",
+     "test:repair:r19": "node tools/audio/test-inline-worklet-loader-r19.mjs && node tools/audio/test-fx-off-repair-r19.mjs && node tools/audio/test-particle-resident-bridge-r18.mjs --file-runtime && node tools/audio/test-raw-resident-bridge-exp03.mjs --file-runtime && node tools/audio/test-raw-fragment-bridge-r5.mjs --file-runtime && node tools/audio/test-sample-resident-bridge-r17.mjs --file-runtime"
+   },
+diff --git a/reports/spectralforge-donor-f1/baseline.json b/reports/spectralforge-donor-f1/baseline.json
+new file mode 100644
+--- /dev/null
++++ b/reports/spectralforge-donor-f1/baseline.json
+@@ -0,0 +1,248 @@
++{
++  "syntheticFixturesOnly": true,
++  "reports": [
++    {
++      "name": "pure",
++      "route": "body-v3",
++      "referenceHz": 200.01382409847488,
++      "bodyHz": 200.0084204483521,
++      "noise": 0.00011106709501242337,
++      "modal": 0,
++      "unexplained": 0.0011961772562874922,
++      "voicedRatio": 1,
++      "confidence": 0.999339588727539,
++      "pitchRange": [
++        199.99901630927016,
++        200.1004182893174
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.9999996138262205,
++        "logSpectralErrorDb": 21.55070127190709,
++        "levelErrorDb": 1.7958766840511962e-9,
++        "comparedFrames": 12
++      },
++      "sustainedSimilarity": 0.9999998236354097,
++      "elapsedMs": 194
++    },
++    {
++      "name": "odd",
++      "route": "body-v3",
++      "referenceHz": 200.0006146142187,
++      "bodyHz": 200.00057712936638,
++      "noise": 0.00018621036750823757,
++      "modal": 0,
++      "unexplained": 0.000847156336627758,
++      "voicedRatio": 1,
++      "confidence": 0.9993652874706124,
++      "pitchRange": [
++        199.99781593648774,
++        200.0066553796148
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.9999982441295526,
++        "logSpectralErrorDb": 22.741384192029802,
++        "levelErrorDb": -3.3628509578030486e-10,
++        "comparedFrames": 12
++      },
++      "sustainedSimilarity": 0.9999988278586607,
++      "elapsedMs": 133
++    },
++    {
++      "name": "bright",
++      "route": "body-v3",
++      "referenceHz": 199.9993358952332,
++      "bodyHz": 199.9995287435786,
++      "noise": 0.00019935610136997484,
++      "modal": 0,
++      "unexplained": 0.00625053126092481,
++      "voicedRatio": 1,
++      "confidence": 0.9993396287457051,
++      "pitchRange": [
++        199.9918935164132,
++        200.00069837628706
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.9999924155304702,
++        "logSpectralErrorDb": 21.30594292283592,
++        "levelErrorDb": 2.3385866815136896e-9,
++        "comparedFrames": 12
++      },
++      "sustainedSimilarity": 0.9999976348216815,
++      "elapsedMs": 108
++    },
++    {
++      "name": "vowel",
++      "route": "body-v3",
++      "referenceHz": 199.99945364324526,
++      "bodyHz": 199.99963090207018,
++      "noise": 0.000274736161992654,
++      "modal": 0,
++      "unexplained": 0.005750961022348547,
++      "voicedRatio": 1,
++      "confidence": 0.9993413339845924,
++      "pitchRange": [
++        199.99301605671238,
++        200.00215579699216
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.9999932738649971,
++        "logSpectralErrorDb": 10.19404423718228,
++        "levelErrorDb": -1.965538530269696e-9,
++        "comparedFrames": 12
++      },
++      "sustainedSimilarity": 0.9999973174194312,
++      "elapsedMs": 83
++    },
++    {
++      "name": "breathy",
++      "route": "body-v3",
++      "referenceHz": 200.11332060347874,
++      "bodyHz": 200.1126261221694,
++      "noise": 0.0499838099478093,
++      "modal": 0,
++      "unexplained": 0.05118678163990585,
++      "voicedRatio": 1,
++      "confidence": 0.9433905274424732,
++      "pitchRange": [
++        199.72184749049183,
++        200.34991114385804
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.9774157762524506,
++        "logSpectralErrorDb": 18.95535905104287,
++        "levelErrorDb": 3.80878876457097e-9,
++        "comparedFrames": 12
++      },
++      "sustainedSimilarity": 0.9769001606550497,
++      "elapsedMs": 103
++    },
++    {
++      "name": "struck",
++      "route": "projection",
++      "referenceHz": 164.06562724746547,
++      "bodyHz": 111.05192755168079,
++      "noise": 0.008412989809578334,
++      "modal": 0.8839898186955772,
++      "unexplained": 0.6170893620445985,
++      "voicedRatio": 1,
++      "confidence": 0.874415858264999,
++      "pitchRange": [
++        49.924261426649224,
++        184.69322282894103
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.4384740872052533,
++        "logSpectralErrorDb": 52.931110126103,
++        "levelErrorDb": 2.9454418138353664e-11,
++        "comparedFrames": 12
++      },
++      "sustainedSimilarity": 0.9415625982581849,
++      "elapsedMs": 104
++    },
++    {
++      "name": "vibrato_vowel",
++      "route": "body-v3",
++      "referenceHz": 589.4747983779895,
++      "bodyHz": 199.878842798735,
++      "noise": 1,
++      "modal": 0.06149666500752674,
++      "unexplained": 0.5965905766496284,
++      "voicedRatio": 1,
++      "confidence": 0.8986938973957525,
++      "pitchRange": [
++        197.48299773369567,
++        202.56681716879206
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.7204884806333935,
++        "logSpectralErrorDb": 20.499934934752478,
++        "levelErrorDb": -5.243025293373437e-9,
++        "comparedFrames": 9
++      },
++      "sustainedSimilarity": 0.8115928880087889,
++      "elapsedMs": 146
++    },
++    {
++      "name": "breathy_dark",
++      "route": "projection",
++      "referenceHz": 598.5113820654431,
++      "bodyHz": 199.91260506752792,
++      "noise": 0.29923053195785604,
++      "modal": 0.6991275402750107,
++      "unexplained": 0.314968121216188,
++      "voicedRatio": 1,
++      "confidence": 0.8771426545434554,
++      "pitchRange": [
++        198.53380933241152,
++        201.4765170072849
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.8179602830567572,
++        "logSpectralErrorDb": 13.575887119563932,
++        "levelErrorDb": 8.753779010340008e-11,
++        "comparedFrames": 9
++      },
++      "sustainedSimilarity": 0.26638262548290337,
++      "elapsedMs": 138
++    },
++    {
++      "name": "noise_dark",
++      "route": "projection",
++      "referenceHz": 220,
++      "bodyHz": 0,
++      "noise": 1,
++      "modal": 0,
++      "unexplained": 1,
++      "voicedRatio": 0,
++      "confidence": 0,
++      "pitchRange": [
++        null,
++        0
++      ],
++      "reconstruction": null,
++      "sustainedSimilarity": 0.7377881672495534,
++      "elapsedMs": 69
++    },
++    {
++      "name": "noise_bright",
++      "route": "projection",
++      "referenceHz": 220,
++      "bodyHz": 0,
++      "noise": 1,
++      "modal": 0,
++      "unexplained": 1,
++      "voicedRatio": 0,
++      "confidence": 0,
++      "pitchRange": [
++        null,
++        0
++      ],
++      "reconstruction": null,
++      "sustainedSimilarity": 0.8019934673338195,
++      "elapsedMs": 53
++    }
++  ],
++  "identityPairs": [
++    {
++      "pair": "pure/odd",
++      "originalSimilarity": 0.730298360586921,
++      "renderedSimilarity": 0.7311319639330515
++    },
++    {
++      "pair": "pure/bright",
++      "originalSimilarity": 0.591449639814019,
++      "renderedSimilarity": 0.5918939448285433
++    },
++    {
++      "pair": "odd/vowel",
++      "originalSimilarity": 0.5516191261826495,
++      "renderedSimilarity": 0.5511562174669745
++    },
++    {
++      "pair": "bright/vowel",
++      "originalSimilarity": 0.6785793057451524,
++      "renderedSimilarity": 0.6791390377368477
++    }
++  ],
++  "behavior": {}
++}
+\ No newline at end of file
+diff --git a/reports/spectralforge-donor-f1/browser.json b/reports/spectralforge-donor-f1/browser.json
+new file mode 100644
+--- /dev/null
++++ b/reports/spectralforge-donor-f1/browser.json
+@@ -0,0 +1,72 @@
++{
++  "nativeWebAudio": true,
++  "syntheticFixturesOnly": true,
++  "clips": [
++    {
++      "fixture": "vibrato_vowel",
++      "label": "Original",
++      "duration": 0.65,
++      "sampleRate": 44100,
++      "loop": false,
++      "peak": 0.4799583852291107,
++      "rms": 0.17655138611556567,
++      "finite": true
++    },
++    {
++      "fixture": "vibrato_vowel",
++      "label": "Modell",
++      "duration": 0.65,
++      "sampleRate": 44100,
++      "loop": false,
++      "peak": 0.5018976330757141,
++      "rms": 0.17655138621866096,
++      "finite": true
++    },
++    {
++      "fixture": "vibrato_vowel",
++      "label": "+7",
++      "duration": 0.65,
++      "sampleRate": 44100,
++      "loop": false,
++      "peak": 0.44831061363220215,
++      "rms": 0.17655138615332197,
++      "finite": true
++    },
++    {
++      "fixture": "vibrato_vowel",
++      "label": "Figur",
++      "duration": 8.88888888888889,
++      "sampleRate": 44100,
++      "loop": true,
++      "peak": 0.8999999761581421,
++      "rms": 0.25842285047096747,
++      "finite": true
++    },
++    {
++      "fixture": "struck",
++      "label": "Modell",
++      "duration": 0.42,
++      "sampleRate": 44100,
++      "loop": false,
++      "peak": 0.4202331602573395,
++      "rms": 0.1296963617773582,
++      "finite": true
++    },
++    {
++      "fixture": "noise_dark",
++      "label": "Modell",
++      "duration": 0.42,
++      "sampleRate": 44100,
++      "loop": false,
++      "peak": 0.5067570209503174,
++      "rms": 0.14758516120207532,
++      "finite": true
++    }
++  ],
++  "checks": [
++    "upload/extract/paint/proof switch/figure/stop",
++    "modal and unvoiced proof availability"
++  ],
++  "pageErrors": [],
++  "ok": true
++}
+diff --git a/reports/spectralforge-donor-f1/patched.json b/reports/spectralforge-donor-f1/patched.json
+new file mode 100644
+--- /dev/null
++++ b/reports/spectralforge-donor-f1/patched.json
+@@ -0,0 +1,291 @@
++{
++  "syntheticFixturesOnly": true,
++  "reports": [
++    {
++      "name": "pure",
++      "route": "body-v3",
++      "referenceHz": 200.01382409847488,
++      "bodyHz": 200.08084647182295,
++      "noise": 0.00011106709501242337,
++      "modal": 0,
++      "unexplained": 0.00012439283026710124,
++      "voicedRatio": 1,
++      "confidence": 0.993919200381341,
++      "alignment": 1,
++      "pitchRange": [
++        199.99222388856455,
++        200.70968790732354
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.9999894069984752,
++        "logSpectralErrorDb": 29.57486562480969,
++        "levelErrorDb": -1.3980057792516032e-9,
++        "comparedFrames": 12
++      },
++      "sustainedSimilarity": 0.9999990880658796,
++      "elapsedMs": 162
++    },
++    {
++      "name": "odd",
++      "route": "body-v3",
++      "referenceHz": 200.0006146142187,
++      "bodyHz": 200.00544504717476,
++      "noise": 0.00018621036750823757,
++      "modal": 0,
++      "unexplained": 0.000013391937325446366,
++      "voicedRatio": 1,
++      "confidence": 0.9940881086892602,
++      "alignment": 1,
++      "pitchRange": [
++        199.97938968313983,
++        200.03905851042728
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.9977245080161673,
++        "logSpectralErrorDb": 33.657413566086916,
++        "levelErrorDb": 3.670646926391756e-9,
++        "comparedFrames": 12
++      },
++      "sustainedSimilarity": 0.9977280957679725,
++      "elapsedMs": 100
++    },
++    {
++      "name": "bright",
++      "route": "body-v3",
++      "referenceHz": 199.9993358952332,
++      "bodyHz": 199.997101959997,
++      "noise": 0.00019935610136997484,
++      "modal": 0,
++      "unexplained": 0.00009543679562767671,
++      "voicedRatio": 1,
++      "confidence": 0.9937913299385249,
++      "alignment": 1,
++      "pitchRange": [
++        199.9608054731203,
++        200.0100504852389
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.9999424546925783,
++        "logSpectralErrorDb": 30.66551050003298,
++        "levelErrorDb": 1.0302411774860385e-9,
++        "comparedFrames": 12
++      },
++      "sustainedSimilarity": 0.999933265267343,
++      "elapsedMs": 109
++    },
++    {
++      "name": "vowel",
++      "route": "body-v3",
++      "referenceHz": 199.99945364324526,
++      "bodyHz": 199.9971918069071,
++      "noise": 0.000274736161992654,
++      "modal": 0,
++      "unexplained": 0.000085859756412514,
++      "voicedRatio": 1,
++      "confidence": 0.9938679808033779,
++      "alignment": 1,
++      "pitchRange": [
++        199.96782353432295,
++        200.02266142903014
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.9998520176198809,
++        "logSpectralErrorDb": 18.732241934777665,
++        "levelErrorDb": 7.64906281922707e-9,
++        "comparedFrames": 12
++      },
++      "sustainedSimilarity": 0.9998421733274613,
++      "elapsedMs": 84
++    },
++    {
++      "name": "breathy",
++      "route": "body-v3",
++      "referenceHz": 200.11332060347874,
++      "bodyHz": 200.09197043008828,
++      "noise": 0.0499838099478093,
++      "modal": 0,
++      "unexplained": 0.0376584445932958,
++      "voicedRatio": 1,
++      "confidence": 0.938892977552342,
++      "alignment": 0.9867341475582976,
++      "pitchRange": [
++        198.45502988080744,
++        201.86267293630118
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.988031590007294,
++        "logSpectralErrorDb": 5.766549567933381,
++        "levelErrorDb": -1.6014721244372125e-9,
++        "comparedFrames": 12
++      },
++      "sustainedSimilarity": 0.9895391626924813,
++      "elapsedMs": 92
++    },
++    {
++      "name": "struck",
++      "route": "projection",
++      "referenceHz": 200.05313188738572,
++      "bodyHz": 179.3741909749658,
++      "noise": 0.0024782111071614834,
++      "modal": 0.9989407692301354,
++      "unexplained": 0.20728539924497302,
++      "voicedRatio": 1,
++      "confidence": 0.860959531880838,
++      "alignment": 0.27314523349226877,
++      "pitchRange": [
++        68.01676605669658,
++        186.8250271569334
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.9978705454179488,
++        "logSpectralErrorDb": 50.21560210467669,
++        "levelErrorDb": -5.201803187135898e-9,
++        "comparedFrames": 12
++      },
++      "sustainedSimilarity": 0.9994147259753904,
++      "elapsedMs": 86
++    },
++    {
++      "name": "vibrato_vowel",
++      "route": "body-v3",
++      "referenceHz": 589.4747983779895,
++      "bodyHz": 200.35677547084896,
++      "noise": 1,
++      "modal": 0.06149666500752674,
++      "unexplained": 0.0017437016308984167,
++      "voicedRatio": 1,
++      "confidence": 0.9873933241710021,
++      "alignment": 1,
++      "pitchRange": [
++        194.96095975843406,
++        205.1762300908136
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.9985209670151988,
++        "logSpectralErrorDb": 19.006857222690925,
++        "levelErrorDb": -3.3786900370332198e-9,
++        "comparedFrames": 9
++      },
++      "sustainedSimilarity": 0.8007988145462565,
++      "elapsedMs": 157
++    },
++    {
++      "name": "breathy_dark",
++      "route": "body-v3",
++      "referenceHz": 598.5113820654431,
++      "bodyHz": 200.19350985658832,
++      "noise": 0.29923053195785604,
++      "modal": 0.6991275402750107,
++      "unexplained": 0.06496142291090895,
++      "voicedRatio": 1,
++      "confidence": 0.8955178730403935,
++      "alignment": 0.9836163446927784,
++      "pitchRange": [
++        197.03522101693895,
++        203.10297539910357
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.9195858039146201,
++        "logSpectralErrorDb": 6.107854843113129,
++        "levelErrorDb": 2.5609220221395086e-9,
++        "comparedFrames": 9
++      },
++      "sustainedSimilarity": 0.9272844628138865,
++      "elapsedMs": 157
++    },
++    {
++      "name": "noise_dark",
++      "route": "projection",
++      "referenceHz": 220,
++      "bodyHz": 0,
++      "noise": 1,
++      "modal": 0,
++      "unexplained": 1,
++      "voicedRatio": 0,
++      "confidence": 0,
++      "alignment": 0,
++      "pitchRange": [
++        null,
++        0
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.7241781291764435,
++        "logSpectralErrorDb": 7.422836115713602,
++        "levelErrorDb": -2.9957584929067955e-9,
++        "comparedFrames": 12
++      },
++      "sustainedSimilarity": 0.7525802912351491,
++      "elapsedMs": 75
++    },
++    {
++      "name": "noise_bright",
++      "route": "projection",
++      "referenceHz": 220,
++      "bodyHz": 0,
++      "noise": 1,
++      "modal": 0,
++      "unexplained": 1,
++      "voicedRatio": 0,
++      "confidence": 0,
++      "alignment": 0,
++      "pitchRange": [
++        null,
++        0
++      ],
++      "reconstruction": {
++        "spectralSimilarity": 0.7813827965009281,
++        "logSpectralErrorDb": 6.182980160854997,
++        "levelErrorDb": 1.0521873419672274e-9,
++        "comparedFrames": 12
++      },
++      "sustainedSimilarity": 0.793241076649848,
++      "elapsedMs": 76
++    }
++  ],
++  "identityPairs": [
++    {
++      "pair": "pure/odd",
++      "originalSimilarity": 0.730298360586921,
++      "renderedSimilarity": 0.7711039245016348
++    },
++    {
++      "pair": "pure/bright",
++      "originalSimilarity": 0.591449639814019,
++      "renderedSimilarity": 0.5920127745484897
++    },
++    {
++      "pair": "odd/vowel",
++      "originalSimilarity": 0.5516191261826495,
++      "renderedSimilarity": 0.5244789851919676
++    },
++    {
++      "pair": "bright/vowel",
++      "originalSimilarity": 0.6785793057451524,
++      "renderedSimilarity": 0.686257290322417
++    }
++  ],
++  "behavior": {
++    "exactPausesAndTaper": true,
++    "polyphony": true,
++    "transposition": true,
++    "formantTransposition": {
++      "fixedEnvelopeSimilarity": 0.9843985626311064,
++      "shiftedEnvelopeSimilarity": 0.6800083576789029,
++      "strongestHz": 599.3228307506727
++    },
++    "glissMidHz": 283.14126454672765,
++    "cancellationAndSilence": true,
++    "eventAndStereoSelection": true,
++    "sampleRates": [
++      {
++        "sampleRate": 44100,
++        "spectralSimilarity": 0.9849801977556225
++      },
++      {
++        "sampleRate": 48000,
++        "spectralSimilarity": 0.9870657183990631
++      }
++    ],
++    "noiseColourContrast": 24.140317275969046
++  }
++}
+\ No newline at end of file
+diff --git a/reports/spectralforge-donor-f1/validation.json b/reports/spectralforge-donor-f1/validation.json
+new file mode 100644
+--- /dev/null
++++ b/reports/spectralforge-donor-f1/validation.json
+@@ -0,0 +1,97 @@
++{
++  "basis": "Xensonar EXP03 R20 P1.2 PARAM_GATE",
++  "variant": "Spectral Forge Donor F1",
++  "date": "2026-10-05",
++  "originalSourceSha256": "d7945400340eced15e60abf2641b7cfd05abb0ca13699a470625f9403e7c2897",
++  "htmlSha256": "a44c224c14ac7333963619de64ba42824d7bf18eaf35563f62184e84aa88e870",
++  "passed": [
++    "real donor DSP / 10 synthetic probes / route selection / identity distinction / formant +7 / exact gaps / log-Hz gliss / polyphony / 44.1 and 48 kHz / stereo / event selection / cancellation",
++    "strict donor DSP typecheck",
++    "donor/carrier micro typecheck",
++    "SpectralForge components micro typecheck",
++    "25 donor lifecycle scenarios",
++    "identity backend contract 133",
++    "embodiment workflow boundary",
++    "R20 parameter-write gate",
++    "core singlefile build",
++    "HTML 3800000-byte budget",
++    "native Chromium/WebAudio integration including proof switching, Stop and modal/unvoiced proof"
++  ],
++  "preExistingFailuresConfirmedAgainstOriginalArchive": {
++    "check-carrier-donor-lab-quarantine.mjs": "Original ZIP lacks docs/legacy/spectralForge/CarrierDonorLab.legacy.tsx.",
++    "check-spectralforge-basis-hearing-mode-ui.mjs": "Legacy hearing identifiers and wiring no longer match the P1.2 UI; unchanged failures in original and patch."
++  },
++  "perceptualLimit": "All audio fixtures are synthetic. No recognition of a real instrument or individual voice has been established. Spectral similarity is not a recognition score.",
++  "browser": {
++    "nativeWebAudio": true,
++    "syntheticFixturesOnly": true,
++    "clips": [
++      {
++        "fixture": "vibrato_vowel",
++        "label": "Original",
++        "duration": 0.65,
++        "sampleRate": 44100,
++        "loop": false,
++        "peak": 0.4799583852291107,
++        "rms": 0.17655138611556567,
++        "finite": true
++      },
++      {
++        "fixture": "vibrato_vowel",
++        "label": "Modell",
++        "duration": 0.65,
++        "sampleRate": 44100,
++        "loop": false,
++        "peak": 0.5018976330757141,
++        "rms": 0.17655138621866096,
++        "finite": true
++      },
++      {
++        "fixture": "vibrato_vowel",
++        "label": "+7",
++        "duration": 0.65,
++        "sampleRate": 44100,
++        "loop": false,
++        "peak": 0.44831061363220215,
++        "rms": 0.17655138615332197,
++        "finite": true
++      },
++      {
++        "fixture": "vibrato_vowel",
++        "label": "Figur",
++        "duration": 8.88888888888889,
++        "sampleRate": 44100,
++        "loop": true,
++        "peak": 0.8999999761581421,
++        "rms": 0.25842285047096747,
++        "finite": true
++      },
++      {
++        "fixture": "struck",
++        "label": "Modell",
++        "duration": 0.42,
++        "sampleRate": 44100,
++        "loop": false,
++        "peak": 0.4202331602573395,
++        "rms": 0.1296963617773582,
++        "finite": true
++      },
++      {
++        "fixture": "noise_dark",
++        "label": "Modell",
++        "duration": 0.42,
++        "sampleRate": 44100,
++        "loop": false,
++        "peak": 0.5067570209503174,
++        "rms": 0.14758516120207532,
++        "finite": true
++      }
++    ],
++    "checks": [
++      "upload/extract/paint/proof switch/figure/stop",
++      "modal and unvoiced proof availability"
++    ],
++    "pageErrors": [],
++    "ok": true
++  }
++}
+diff --git a/src/features/l3lab/materialIntake/MaterialIntakePanel.tsx b/src/features/l3lab/materialIntake/MaterialIntakePanel.tsx
+--- a/src/features/l3lab/materialIntake/MaterialIntakePanel.tsx
++++ b/src/features/l3lab/materialIntake/MaterialIntakePanel.tsx
+@@ -365,7 +365,7 @@
+                   success={!!successMap['embody-timbre']}
+                   className="min-h-[5rem] min-w-[11rem] justify-center text-center"
+                 >
+-                  Timbre extrahieren
++                  Timbre extrahieren (rudimentär)
+                 </FeedbackButton>
+               ) : (
+                 <>
+@@ -383,7 +383,7 @@
+                     success={!!successMap['extract-timbre']}
+                     className="min-h-[5rem] min-w-[9rem] justify-center text-center"
+                   >
+-                    Timbre extrahieren
++                    Timbre extrahieren (rudimentär)
+                   </FeedbackButton>
+                   <FeedbackButton
+                     tone="violet"
+diff --git a/src/features/l3lab/spectralForge/SpectralForgeRoom.tsx b/src/features/l3lab/spectralForge/SpectralForgeRoom.tsx
+--- a/src/features/l3lab/spectralForge/SpectralForgeRoom.tsx
++++ b/src/features/l3lab/spectralForge/SpectralForgeRoom.tsx
+@@ -1,7 +1,6 @@
+ import { useSpectralForgeDonorWorkspace } from './donorV2/useSpectralForgeDonorWorkspace';
+ import { buildDonorCarrierField } from './donorV2/donorProjectionArtifacts';
+ import { CARRIER_DONOR_V2_DONOR_USE_MODE_LABELS, type CarrierDonorV2DonorUseMode } from './types/carrierDonorV2RenderPolicy';
+-import { donorProjectionUsesBodyV3 } from './donorV2/donorProjection';
+ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+ import type { SpectralForgeEntryScrollIntent, SpectralForgeExternalAudioOrigin } from '../contracts/spectralForgeEntryIntent';
+ import SpectralCanvas from './components/SpectralCanvas';
+@@ -356,7 +355,7 @@
+         </div>
+         <HarmonizerPanel
+           donorReady={donorReady}
+-          donorProofReady={!!donorState.model && donorProjectionUsesBodyV3(donorState.model)}
++          donorProofReady={!!donorState.model?.bodyV3?.frames.length}
+           donorSelected={donorState.selected}
+           donorPhase={donorPhase}
+           donorError={donorError}
+diff --git a/src/features/l3lab/spectralForge/audio/CarrierDonorBodyRenderer.ts b/src/features/l3lab/spectralForge/audio/CarrierDonorBodyRenderer.ts
+--- a/src/features/l3lab/spectralForge/audio/CarrierDonorBodyRenderer.ts
++++ b/src/features/l3lab/spectralForge/audio/CarrierDonorBodyRenderer.ts
+@@ -1,7 +1,6 @@
+ import { extractSpectralSkeleton } from '../carrierV2/extractSpectralSkeleton';
+-import { prepareDonorProjection, renderDonorProjection } from '../donorV2/donorProjection';
++import { prepareDonorProjection, renderDonorProjection, renderDonorProjectionReference } from '../donorV2/donorProjection';
+ import type { DonorProjectionModel } from '../donorV2/donorProjection';
+-import { donorBodyV3CanRender, renderDonorBodyV3Reference } from '../donorV3/renderDonorBodyV3';
+ import { buildProjectionCarrierPlan } from '../donorV2/projectionCarrierPlan';
+ import { SpectralData, yToFrequency } from './SpectralData';
+ import type { AudioSourceAsset } from './AudioImporter';
+@@ -952,7 +951,7 @@
+     isCancelled: () => boolean = () => false,
+   ): Promise<AudioBuffer> {
+     const body = model.bodyV3;
+-    if (!donorBodyV3CanRender(body)) throw new Error('Dieser Donor hat keinen ausreichend stabilen tonalen Körper für die Versuchsstrecke.');
++    if (!body) throw new Error('Donor-Klangkörper fehlt. Bitte Timbre erneut extrahieren.');
+     const ctx = this.getContext();
+     if (kind === 'original') {
+       const proofSource = body.sourceChannelIndex === 1 && source.rightSamples?.length ? source.rightSamples : source.leftSamples?.length ? source.leftSamples : source.monoSamples;
+@@ -967,7 +966,7 @@
+       }
+       return buffer;
+     }
+-    const samples = await renderDonorBodyV3Reference(body, ctx.sampleRate, kind === 'transposed' ? 2 ** (7 / 12) : 1, isCancelled);
++    const samples = await renderDonorProjectionReference(model, ctx.sampleRate, kind === 'transposed' ? 2 ** (7 / 12) : 1, isCancelled);
+     const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+     buffer.getChannelData(0).set(samples);
+     return buffer;
+diff --git a/src/features/l3lab/spectralForge/components/HarmonizerPanel.tsx b/src/features/l3lab/spectralForge/components/HarmonizerPanel.tsx
+--- a/src/features/l3lab/spectralForge/components/HarmonizerPanel.tsx
++++ b/src/features/l3lab/spectralForge/components/HarmonizerPanel.tsx
+@@ -230,9 +230,18 @@
+                 selected={donorSelected}
+                 phase={donorPhase}
+                 error={donorError}
+-                onPreview={onDonorPreview ? () => { cancelPendingAudition(); onDonorPreview(); } : undefined}
++                onPreview={onDonorPreview ? () => {
++                  // The shared cancellation also stops AudioEngine playback.
++                  // On Stop it completed the donor first, then the toggle saw
++                  // "ready" and started another render instead of stopping.
++                  if (donorPhase !== 'playing' && donorPhase !== 'rendering') cancelPendingAudition();
++                  onDonorPreview();
++                } : undefined}
+               />
+-              <DonorProofStrip ready={donorProofReady} active={donorProofActive} similarity={donorSimilarity} eventCount={donorEventCount} onSelect={onDonorProof} />
++              <DonorProofStrip ready={donorProofReady} active={donorProofActive} similarity={donorSimilarity} eventCount={donorEventCount} onSelect={onDonorProof ? (kind) => {
++                if (donorPhase !== 'playing' && donorPhase !== 'rendering') cancelPendingAudition();
++                onDonorProof(kind);
++              } : undefined} />
+             </div>
+           </div>
+       </div>
+diff --git a/src/features/l3lab/spectralForge/components/harmonizerPanel/DonorHearingButton.tsx b/src/features/l3lab/spectralForge/components/harmonizerPanel/DonorHearingButton.tsx
+--- a/src/features/l3lab/spectralForge/components/harmonizerPanel/DonorHearingButton.tsx
++++ b/src/features/l3lab/spectralForge/components/harmonizerPanel/DonorHearingButton.tsx
+@@ -36,7 +36,7 @@
+         ? "Donor-Klangfarbe in deiner Figur"
+         : !ready
+           ? "Audio auswählen und „Timbre extrahieren“."
+-          : "Extrahierte Klangfarbe · bereit";
++          : "Timbre-Modell · rudimentär · bereit";
+   return (
+     <div className="space-y-1">
+       <button
+diff --git a/src/features/l3lab/spectralForge/components/harmonizerPanel/DonorProofStrip.tsx b/src/features/l3lab/spectralForge/components/harmonizerPanel/DonorProofStrip.tsx
+--- a/src/features/l3lab/spectralForge/components/harmonizerPanel/DonorProofStrip.tsx
++++ b/src/features/l3lab/spectralForge/components/harmonizerPanel/DonorProofStrip.tsx
+@@ -20,8 +20,8 @@
+   return (
+     <div className="mt-2 rounded border border-violet-900/60 bg-black/25 p-2" aria-label="Donor-Vergleichsstrecke">
+       <div className="flex items-center justify-between gap-2 text-[10px] text-neutral-400">
+-        <span>Original → Modell → Ton → Figur</span>
+-        {Number.isFinite(similarity) ? <span title="Spektrale Rekonstruktionsähnlichkeit">{Math.round((similarity ?? 0) * 100)}%</span> : null}
++        <span>Original → Modell → +7 → Figur</span>
++        {Number.isFinite(similarity) ? <span title="Spektrale Nähe von Original und Modell; keine Bewertung der Wiedererkennbarkeit">Spektral: {Math.round((similarity ?? 0) * 100)}%</span> : null}
+       </div>
+       <div className="mt-1 grid grid-cols-4 gap-1">
+         {entries.map(([kind, label, title]) => (
+diff --git a/src/features/l3lab/spectralForge/donorV2/donorMaterialAnalysis.ts b/src/features/l3lab/spectralForge/donorV2/donorMaterialAnalysis.ts
+--- a/src/features/l3lab/spectralForge/donorV2/donorMaterialAnalysis.ts
++++ b/src/features/l3lab/spectralForge/donorV2/donorMaterialAnalysis.ts
+@@ -25,6 +25,12 @@
+   length = Math.max(0, Math.min(Math.floor(finite(length)), ...channels.map(c => c.length - start)));
+   if (length < 128) throw new Error('Die Donor-Auswahl ist zu kurz.');
+   const bodyV3 = await analyzeDonorBodyV3(channels, sampleRate, start, length);
++  // Every renderer analyses the same event/channel shown by "Original".
++  // Averaging the whole selection while V3 chose its strongest event produced
++  // different instruments in the proof lane and in the drawing.
++  start += Math.round(bodyV3.eventStartSec * sampleRate);
++  length = Math.min(length - Math.round(bodyV3.eventStartSec * sampleRate), Math.round(bodyV3.eventDurationSec * sampleRate));
++  const analysisChannels = [channels[bodyV3.sourceChannelIndex]];
+   // Similar physical resolution at 16/48/96 kHz, with a hard CPU/memory bound.
+   const n = Math.min(16384, Math.max(4096, 2 ** Math.ceil(Math.log2(sampleRate * 0.12))));
+   const count = Math.min(28, Math.max(1, Math.ceil(length / (n / 2))));
+@@ -37,7 +43,7 @@
+   let iteration = 0;
+   for (const relative of [...offsets].sort((a, b) => a - b)) {
+     const available = Math.min(n, length - relative);
+-    for (const channel of channels.slice(0, 2)) {
++    for (const channel of analysisChannels) {
+       let mean = 0;
+       for (let i = 0; i < available; i++) mean += finite(channel[start + relative + i]);
+       mean /= available;
+@@ -184,7 +190,9 @@
+     noiseAmount: average(sustain, 'noise'), noiseBrightness: average(selected, 'brightness'),
+     modalAmount: average(selected, 'modal'), modalPartials: modes.map(m => ({ ratio: m.ratio, amplitude: Math.sqrt(m.power) / modalNorm })),
+     analyzedFrames: selected.length, pitchedFrames: selected.filter(f => f.hz > 0 && !f.modes.length).length,
+-    spectralEnvelope: aggregate(selected, 'envelope'), residualBands: aggregate(selected, 'residual').map(Math.sqrt),
++    // aggregate() already returns RMS amplitudes; another square root inflates
++    // weak residual bands and flattens the measured noise colour.
++    spectralEnvelope: aggregate(selected, 'envelope'), residualBands: aggregate(selected, 'residual'),
+     referenceHz, envelopeMaxHz: sampleRate / 2, bodyV3,
+   };
+   bodyV3.legacyProjectionFingerprint = donorProjectionFingerprint(result);
+diff --git a/src/features/l3lab/spectralForge/donorV2/donorPitch.ts b/src/features/l3lab/spectralForge/donorV2/donorPitch.ts
+--- a/src/features/l3lab/spectralForge/donorV2/donorPitch.ts
++++ b/src/features/l3lab/spectralForge/donorV2/donorPitch.ts
+@@ -27,7 +27,10 @@
+   for (let i = lo; i <= hi; i++) if (corr[i] > corr[i - 1] && corr[i] >= corr[i + 1]) peaks.push(i);
+   const maximum = peaks.reduce((v, i) => Math.max(v, corr[i]), 0);
+   if (maximum < 0.72) return { hz: 0, confidence: maximum };
+-  const peak = peaks.find(i => corr[i] >= Math.max(0.72, maximum * 0.985))!;
++  // Near-equal later autocorrelation peaks often represent subharmonics in
++  // noisy voices. Prefer the shortest credible period, allowing a small
++  // confidence margin instead of switching octaves on tiny noise fluctuations.
++  const peak = peaks.find(i => corr[i] >= Math.max(0.72, maximum * 0.96))!;
+   const delta = Math.max(-0.5, Math.min(0.5, 0.5 * (corr[peak - 1] - corr[peak + 1]) / (corr[peak - 1] - 2 * corr[peak] + corr[peak + 1] || 1)));
+   return { hz: rate / (peak + delta), confidence: corr[peak] };
+ }
+diff --git a/src/features/l3lab/spectralForge/donorV2/donorProjection.ts b/src/features/l3lab/spectralForge/donorV2/donorProjection.ts
+--- a/src/features/l3lab/spectralForge/donorV2/donorProjection.ts
++++ b/src/features/l3lab/spectralForge/donorV2/donorProjection.ts
+@@ -9,6 +9,7 @@
+ import { donorBodyV3CanRender, renderDonorBodyV3 } from '../donorV3/renderDonorBodyV3';
+ import { renderDonorBodyV3Reference } from '../donorV3/renderDonorBodyV3';
+ import { evaluateDonorReconstruction } from '../donorV3/donorReconstructionMetrics';
++import { createDonorNoiseBank } from '../donorV3/donorNoiseBank';
+ 
+ const PARTIALS = 64;
+ const TABLE_SIZE = 2048;
+@@ -21,14 +22,18 @@
+ 
+ export function donorProjectionUsesBodyV3(model: DonorProjectionModel) {
+   const body = model.bodyV3;
+-  const meanFundamentalShare = body?.frames.length
+-    ? body.frames.reduce((sum, frame) => sum + (frame.harmonicAmplitudes[0] ?? 0), 0) / body.frames.length
+-    : 0;
+   // Sparse inharmonic resonators (bells, metal, struck bodies) belong to the
+   // measured modal renderer. Legacy analysis can mistake deep vibrato for
+-  // modality, so a strong measured fundamental is the independent escape hatch;
+-  // a coincidental low autocorrelation subharmonic of a bell is not.
+-  const harmonicBody = (model.modalAmount ?? 0) < 0.5 || meanFundamentalShare >= 0.12;
++  // modality, so aligned spectral peaks are the independent check; a
++  // coincidental low autocorrelation subharmonic of a bell is insufficient.
++  // A weak fundamental is normal in a dark vowel. A well explained, consistently
++  // periodic local body outranks the legacy long-window modal classification.
++  const voicedLogs = body?.frames.filter(frame => frame.f0Hz > 0).map(frame => Math.log2(frame.f0Hz)).sort((a, b) => a - b) ?? [];
++  const pitchSpan = voicedLogs.length > 2
++    ? voicedLogs[Math.floor((voicedLogs.length - 1) * 0.9)] - voicedLogs[Math.floor((voicedLogs.length - 1) * 0.1)] : Infinity;
++  const measuredPeriodicBody = !!body && (body.meanHarmonicAlignment ?? 0) >= 0.82 && pitchSpan < 0.35 && body.voicedFrameRatio >= 0.65 &&
++    body.meanPitchConfidence >= 0.78 && body.unexplainedEnergyRatio < 0.32;
++  const harmonicBody = measuredPeriodicBody || (model.modalAmount ?? 0) < 0.5;
+   const voiceLike = !!body && body.voiceIdentityConfidence >= 0.62 && body.meanPitchConfidence >= 0.72;
+   const unexplainedCeiling = voiceLike ? 0.68 : 0.42;
+   return donorBodyV3CanRender(body) && body.unexplainedEnergyRatio < unexplainedCeiling && harmonicBody &&
+@@ -47,24 +52,49 @@
+   const start = Math.round(source.importStartSec * source.sampleRate);
+   const length = Math.round(source.importDurationSec * source.sampleRate);
+   if (right && !channelIds.has(right)) channelIds.set(right, nextChannelId++);
+-  const key = `v5-formant-lock:${source.sampleRate}:${start}:${length}:${right ? channelIds.get(right) : 0}`;
++  const key = `v6-local-period-donor:${source.sampleRate}:${start}:${length}:${right ? channelIds.get(right) : 0}`;
+   const previous = entries.get(key);
+   if (previous) return previous;
+   const result = analyzeDonorProjection(right ? [left, right] : [left], source.sampleRate, start, length).then(async model => {
+-    if (!donorBodyV3CanRender(model.bodyV3)) return model;
+-    const rendered = await renderDonorBodyV3Reference(model.bodyV3, source.sampleRate);
+-    const eventStart = start + Math.round(model.bodyV3.eventStartSec * source.sampleRate);
+-    const analysisChannel = model.bodyV3.sourceChannelIndex === 1 && right ? right : left;
++    const body = model.bodyV3;
++    if (!body) throw new Error('Donor-Klangkörper fehlt. Bitte Timbre erneut extrahieren.');
++    const rendered = await renderDonorProjectionReference(model, source.sampleRate);
++    const eventStart = start + Math.round(body.eventStartSec * source.sampleRate);
++    const analysisChannel = body.sourceChannelIndex === 1 && right ? right : left;
+     const original = analysisChannel.slice(eventStart, eventStart + rendered.length);
+     const metrics = evaluateDonorReconstruction(original, rendered);
+-    model.bodyV3.reconstructionSimilarity = metrics.spectralSimilarity;
+-    model.bodyV3.reconstructionLogErrorDb = metrics.logSpectralErrorDb;
++    body.reconstructionSimilarity = metrics.spectralSimilarity;
++    body.reconstructionLogErrorDb = metrics.logSpectralErrorDb;
+     return model;
+   });
+   entries.set(key, result);
+   if (entries.size > 2) entries.delete(entries.keys().next().value!);
+   result.catch(() => { if (entries!.get(key) === result) entries!.delete(key); });
+   return result;
++}
++
++/** The proof uses exactly the same renderer selection as the drawing. Only the
++ * musical trajectory changes; "Modell" is never an unrelated V3-only preview. */
++export async function renderDonorProjectionReference(
++  model: DonorProjectionModel, sampleRate: number, transposeRatio = 1,
++  isCancelled: () => boolean = () => false,
++): Promise<Float32Array> {
++  const body = model.bodyV3;
++  if (!body) throw new Error('Donor-Klangkörper fehlt. Bitte Timbre erneut extrahieren.');
++  if (donorProjectionUsesBodyV3(model)) return renderDonorBodyV3Reference(body, sampleRate, transposeRatio, isCancelled);
++  const plan: ProjectionCarrierPlan = {
++    rootReferenceHz: 1,
++    bands: [{
++      centerRatioCurve: body.frames.map(() => model.referenceHz * transposeRatio),
++      gainCurve: body.frames.map(frame => frame.relativeLevel * 0.72),
++    }],
++  };
++  const samples = await renderDonorProjection(plan, model, sampleRate, body.eventDurationSec, isCancelled);
++  let power = 0, peak = 0;
++  for (const sample of samples) { power += sample * sample; peak = Math.max(peak, Math.abs(sample)); }
++  const gain = Math.min(4, Math.max(0.25, body.sourceRms / Math.max(1e-9, Math.sqrt(power / Math.max(1, samples.length)))), peak > 0 ? 0.9 / peak : 1);
++  for (let i = 0; i < samples.length; i++) samples[i] *= gain;
++  return samples;
+ }
+ 
+ function envelopeAt(model: DonorProjectionModel, hz: number) {
+@@ -157,20 +187,9 @@
+   sineTable.set(harmonicBasis[0]); sineTable[TABLE_SIZE] = sineTable[0];
+   const ages = plan.bands.map(() => -1);
+   const phases = plan.bands.map((_, i) => (i * 0.61803398875) % 1);
+-  const noiseStates = plan.bands.map(() => new Float64Array(12));
+-  const noisePoles = Array.from({ length: 12 }, (_, i) => 1 - Math.exp(-2 * Math.PI * Math.min(sampleRate * 0.45, 40 * Math.pow(model.envelopeMaxHz / 40, (i + 1) / 12)) / sampleRate));
+-  const noiseWeights = model.residualBands.map((v, i) => v / Math.sqrt(Math.max(0.005, noisePoles[i] - (noisePoles[i - 1] ?? 0))));
+-  const noiseNorm = Math.sqrt(noiseWeights.reduce((sum, w) => sum + w * w, 0)) || 1;
+-  for (let i = 0; i < noiseWeights.length; i++) noiseWeights[i] /= noiseNorm;
+-  // Calibrate the filter bank's actual white-noise variance analytically.
+-  // Otherwise a breathy donor becomes much quieter simply because filters overlap.
+-  const coefficients = noiseWeights.map((w, i) => w - (noiseWeights[i + 1] ?? 0));
+-  let noiseVariance = 0;
+-  for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) {
+-    const a = noisePoles[i], b = noisePoles[j];
+-    noiseVariance += coefficients[i] * coefficients[j] * a * b / (3 * (1 - (1 - a) * (1 - b)));
+-  }
+-  const noiseCalibration = Math.min(12, Math.sqrt(0.5 / Math.max(1e-9, noiseVariance)));
++  const noiseBank = createDonorNoiseBank(sampleRate, 12);
++  const noiseStates = plan.bands.map(() => new Float64Array(noiseBank.poles.length));
++  const noiseCoefficients = noiseBank.coefficientsFor(model.residualBands);
+   let seed = 0x125d0a;
+   const modalPower = modes.length ? unit(model.modalAmount ?? 0) : 0;
+   const modalAmount = Math.sqrt(modalPower);
+@@ -217,19 +236,18 @@
+         }
+         seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+         const white = (seed >>> 0) / 2147483648 - 1;
+-        let previousLow = 0, noise = 0;
+-        for (let n = 0; n < 12; n++) {
+-          noiseStates[b][n] += noisePoles[n] * (white - noiseStates[b][n]);
+-          const filtered = noiseStates[b][n];
+-          noise += (filtered - previousLow) * noiseWeights[n];
+-          previousLow = filtered;
++        let noise = 0;
++        for (let n = 0; n < noiseBank.poles.length; n++) {
++          noiseStates[b][n] += noiseBank.poles[n] * (white - noiseStates[b][n]);
++          noise += noiseStates[b][n] * noiseCoefficients[n];
+         }
+         // Carrier cell edge taper prevents clicks while retaining exact silence.
+         const cellPosition = p * (band.gainCurve.length - 1);
+         const edgeWidth = Math.min(0.5, 0.004 * (band.gainCurve.length - 1) / durationSec);
+         const leftEdge = cell === 0 || !(band.gainCurve[cell - 1] > 0) ? unit((cellPosition - cell + 0.5) / Math.max(1e-6, edgeWidth)) : 1;
+         const rightEdge = cell === band.gainCurve.length - 1 || !(band.gainCurve[cell + 1] > 0) ? unit((cell + 0.5 - cellPosition) / Math.max(1e-6, edgeWidth)) : 1;
+-        value += (tone * toneAmount + modal * modalAmount + noise * noiseAmount * noiseCalibration) * gains[b] * Math.min(leftEdge, rightEdge);
++        // Harmonic/modal tables have RMS sqrt(0.5); noise is calibrated to RMS 1.
++        value += (tone * toneAmount + modal * modalAmount + noise * noiseAmount * Math.SQRT1_2) * gains[b] * Math.min(leftEdge, rightEdge);
+       }
+       const edge = Math.min(1, i / (sampleRate * 0.004), (output.length - 1 - i) / (sampleRate * 0.004));
+       output[i] = value * 0.65 * edge;
+diff --git a/src/features/l3lab/spectralForge/donorV2/useSpectralForgeDonorWorkspace.ts b/src/features/l3lab/spectralForge/donorV2/useSpectralForgeDonorWorkspace.ts
+--- a/src/features/l3lab/spectralForge/donorV2/useSpectralForgeDonorWorkspace.ts
++++ b/src/features/l3lab/spectralForge/donorV2/useSpectralForgeDonorWorkspace.ts
+@@ -53,15 +53,15 @@
+   };
+ 
+   const handleDonorProof = async (kind: DonorProofSelection) => {
+-    if (kind === 'carrier') {
+-      await handleDonorPreview();
+-      return;
+-    }
+     const state = donorHearingRuntime.getSnapshot();
+     if (state.phase === 'rendering' || state.phase === 'playing') {
+       donorHearingRuntime.stop();
+       setDonorProofActive(null);
+       if (donorProofActive === kind) return;
++    }
++    if (kind === 'carrier') {
++      await handleDonorPreview();
++      return;
+     }
+     if (!donorHearingRuntime.selectDonor()) return;
+     useStore.getState().setCarrierDonorV2DonorUseMode('timbre_projection');
+diff --git a/src/features/l3lab/spectralForge/donorV3/donorBodyModel.ts b/src/features/l3lab/spectralForge/donorV3/donorBodyModel.ts
+--- a/src/features/l3lab/spectralForge/donorV3/donorBodyModel.ts
++++ b/src/features/l3lab/spectralForge/donorV3/donorBodyModel.ts
+@@ -3,11 +3,10 @@
+ 
+ const PARTIAL_COUNT = 64;
+ const NOISE_BANDS = 8;
+-const FORMANT_BANDS = 48;
++const FORMANT_BANDS = 96;
+ const FORMANT_MIN_HZ = 70;
+ const finite = (value: number) => Number.isFinite(value) ? value : 0;
+ const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, finite(value)));
+-const nextPowerOfTwo = (value: number) => { let n = 1; while (n < value) n <<= 1; return n; };
+ const yieldTask = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+ 
+ export type DonorBodyFrame = {
+@@ -44,6 +43,8 @@
+   meanPitchConfidence: number;
+   /** Heuristic confidence that the selected body behaves like a voiced source suitable for identity-preserving retuning. */
+   voiceIdentityConfidence: number;
++  /** Resolved spectral peaks agreeing with the local harmonic lattice. */
++  meanHarmonicAlignment?: number;
+   reconstructionSimilarity?: number;
+   reconstructionLogErrorDb?: number;
+   legacyProjectionFingerprint?: string;
+@@ -99,34 +100,29 @@
+ ) {
+   const output = new Array<number>(FORMANT_BANDS).fill(0);
+   if (!(f0Hz > 0) || !(maxHz > FORMANT_MIN_HZ)) return output;
+-  // Broad log-frequency kernels deliberately ignore the donor's individual
+-  // harmonic comb. What remains is the resonant/filter shape that should stay
+-  // approximately fixed while the Carrier owns F0.
+-  const sigmaOctaves = 0.34;
++  // Interpolate between resolved harmonic amplitudes in log magnitude. A broad
++  // octave kernel filled the inter-formant valleys with neighbouring peaks;
++  // dividing by that envelope could no longer remove the donor's old resonances.
++  // The short, pitch-adaptive smoothing removes the comb without losing vowels.
++  const floor = Math.max(1e-9, Math.max(...harmonicAmplitudes) * 0.012);
++  const envelopeAt = (hz: number) => {
++    const position = clamp(hz / f0Hz - 1, 0, harmonicAmplitudes.length - 1);
++    const index = Math.floor(position), mix = position - index;
++    const a = Math.max(floor, harmonicAmplitudes[index] ?? 0);
++    const b = Math.max(floor, harmonicAmplitudes[Math.min(harmonicAmplitudes.length - 1, index + 1)] ?? 0);
++    return Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * mix);
++  };
+   let maximum = 0;
+   for (let band = 0; band < FORMANT_BANDS; band++) {
+     const centerHz = FORMANT_MIN_HZ * (maxHz / FORMANT_MIN_HZ) ** ((band + 0.5) / FORMANT_BANDS);
+-    let weightedPower = 0, weightSum = 0;
+-    for (let harmonic = 1; harmonic <= harmonicAmplitudes.length; harmonic++) {
+-      const hz = f0Hz * harmonic;
+-      if (hz > maxHz * 1.08) break;
+-      const amplitude = Math.max(0, finite(harmonicAmplitudes[harmonic - 1]));
+-      if (!(amplitude > 0)) continue;
+-      const distance = Math.log2(Math.max(1e-6, hz / centerHz));
+-      if (Math.abs(distance) > sigmaOctaves * 3.5) continue;
+-      const weight = Math.exp(-0.5 * (distance / sigmaOctaves) ** 2);
+-      weightedPower += amplitude * amplitude * weight;
+-      weightSum += weight;
+-    }
+-    const value = Math.sqrt(weightedPower / Math.max(1e-12, weightSum));
++    const value = envelopeAt(centerHz) * 0.6 + envelopeAt(centerHz - f0Hz * 0.2) * 0.2 + envelopeAt(centerHz + f0Hz * 0.2) * 0.2;
+     output[band] = value;
+     maximum = Math.max(maximum, value);
+   }
+   if (maximum > 1e-9) {
+     // A small floor prevents empty inter-harmonic valleys from turning into
+     // explosive correction ratios after large interval jumps.
+-    const floor = maximum * 0.012;
+-    for (let i = 0; i < output.length; i++) output[i] = Math.max(floor, output[i]) / maximum;
++    for (let i = 0; i < output.length; i++) output[i] = Math.max(maximum * 0.012, output[i]) / maximum;
+   }
+   return output;
+ }
+@@ -161,23 +157,32 @@
+   let selectedPower = 0;
+   for (let i = selected.start; i < selected.start + selected.length; i++) selectedPower += finite(source[i]) ** 2;
+   const sourceRms = Math.sqrt(selectedPower / Math.max(1, selected.length));
+-  const windowSize = Math.min(selected.length, Math.max(1024, Math.min(8192, nextPowerOfTwo(sampleRate * 0.075))));
+-  const availableTravel = Math.max(0, selected.length - windowSize);
++  // Analyse around the actual frame time. A 75–128 ms fixed window smears
++  // vibrato into sidebands, then mislabels a vocal's upper harmonics as noise.
++  const pitchWindowSize = Math.min(selected.length, Math.max(256, Math.round(sampleRate * 0.05)));
+   const desiredHop = Math.max(1, Math.round(sampleRate * 0.0125));
+-  const frameCount = Math.max(1, Math.min(160, Math.floor(availableTravel / desiredHop) + 1));
+-  const hop = frameCount > 1 ? availableTravel / (frameCount - 1) : 0;
+-  const window = new Float32Array(windowSize);
+-  const windowValues = new Float64Array(windowSize);
+-  let windowSum = 0;
+-  for (let i = 0; i < windowSize; i++) {
+-    windowValues[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / Math.max(1, windowSize - 1));
+-    windowSum += windowValues[i];
+-  }
++  const frameCount = Math.max(1, Math.min(160, Math.ceil(selected.length / desiredHop) + 1));
++  const hop = frameCount > 1 ? (selected.length - 1) / (frameCount - 1) : 0;
+   const frames: DonorBodyFrame[] = [];
+   const formantMaxHz = Math.max(FORMANT_MIN_HZ * 2, Math.min(10000, sampleRate * 0.45));
+-  let maximumLevel = 0, unexplained = 0, totalPower = 0;
++  let maximumLevel = 0, unexplained = 0, totalPower = 0, alignedPower = 0;
+   for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
+-    const offset = selected.start + Math.round(frameIndex * hop);
++    const center = selected.start + Math.round(frameIndex * hop);
++    const pitchOffset = clamp(center - Math.floor(pitchWindowSize / 2), selected.start, selected.start + selected.length - pitchWindowSize);
++    const pitchWindow = source.subarray(pitchOffset, pitchOffset + pitchWindowSize);
++    const coarsePitch = estimateDonorFundamental(pitchWindow, sampleRate);
++    // Five local periods resolve the partials without averaging an entire
++    // vibrato cycle. Unvoiced frames retain a 35 ms spectral/noise window.
++    const windowSize = Math.min(selected.length, Math.max(128, Math.round(sampleRate *
++      (coarsePitch.hz > 0 ? clamp(5 / coarsePitch.hz, 0.018, 0.09) : 0.035))));
++    const offset = clamp(center - Math.floor(windowSize / 2), selected.start, selected.start + selected.length - windowSize);
++    const window = new Float32Array(windowSize);
++    const windowValues = new Float64Array(windowSize);
++    let windowSum = 0;
++    for (let i = 0; i < windowSize; i++) {
++      windowValues[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / Math.max(1, windowSize - 1));
++      windowSum += windowValues[i];
++    }
+     let mean = 0;
+     for (let i = 0; i < windowSize; i++) mean += finite(source[offset + i]);
+     mean /= windowSize;
+@@ -188,7 +193,8 @@
+     }
+     const level = Math.sqrt(power / windowSize);
+     maximumLevel = Math.max(maximumLevel, level); totalPower += power;
+-    const pitch = estimateDonorFundamental(window, sampleRate);
++    const refinedPitch = estimateDonorFundamental(window, sampleRate);
++    const pitch = refinedPitch.hz > 0 ? refinedPitch : coarsePitch;
+     const f0 = pitch.hz > 0 ? pitch.hz : 0;
+     const amplitudes = new Array<number>(PARTIAL_COUNT).fill(0);
+     const phases = new Array<number>(PARTIAL_COUNT).fill(0);
+@@ -216,16 +222,41 @@
+       }
+     }
+     const spectrum = fftMagnitudesReal(Float32Array.from(window, (value, i) => value * windowValues[i]));
++    // Autocorrelation alone can find an accidental period in a bell. Verify
++    // that its measured narrow peaks actually lie on the claimed harmonic grid.
++    const binHz = sampleRate / ((spectrum.length - 1) * 2);
++    let harmonicPower = 0, agreeingPower = 0;
++    const amplitudeFloor = Math.max(...amplitudes) * 0.08;
++    for (let h = 1; h <= amplitudes.length; h++) {
++      const amplitude = amplitudes[h - 1];
++      if (!(amplitude > amplitudeFloor)) continue;
++      harmonicPower += amplitude * amplitude;
++      const expectedHz = h * f0;
++      const bin = Math.round(expectedHz / binHz);
++      const search = Math.max(2, Math.ceil(sampleRate / windowSize / binHz));
++      let peakBin = Math.max(1, bin - search);
++      for (let k = peakBin + 1; k <= Math.min(spectrum.length - 2, bin + search); k++) {
++        if (spectrum[k] > spectrum[peakBin]) peakBin = k;
++      }
++      if (peakBin < 1 || peakBin >= spectrum.length - 1) continue;
++      const a = Math.log(spectrum[peakBin - 1] + 1e-20), b = Math.log(spectrum[peakBin] + 1e-20), c = Math.log(spectrum[peakBin + 1] + 1e-20);
++      const delta = clamp(0.5 * (a - c) / (a - 2 * b + c || 1), -0.5, 0.5);
++      if (Math.abs((peakBin + delta) * binHz - expectedHz) < Math.max(f0 * 0.025, sampleRate / windowSize * 0.15)) agreeingPower += amplitude * amplitude;
++    }
++    alignedPower += power * (harmonicPower > 1e-12 ? agreeingPower / harmonicPower : 0);
+     const flatness = spectralFlatness(spectrum);
+     const residualRatio = clamp(1 - explainedPower / Math.max(1e-12, power), 0, 1);
+     const aperiodicity = f0 > 0
+-      ? Math.min(residualRatio, clamp((1 - pitch.confidence) * 0.22 + Math.sqrt(flatness) * 0.7, 0.001, 0.32))
++      ? Math.min(residualRatio, clamp((1 - pitch.confidence) * 0.7 + Math.sqrt(flatness) * 0.7, 0, 1))
+       : 1;
+     unexplained += residualRatio * power;
+     const noiseBands = new Array<number>(NOISE_BANDS).fill(0);
+     for (let bin = 1; bin < spectrum.length; bin++) {
+       const hz = bin * sampleRate / ((spectrum.length - 1) * 2);
+-      if (f0 > 0 && Math.abs(hz / f0 - Math.round(hz / f0)) < 0.035) continue;
++      // Remove the Hann main lobe, not a fixed sliver of each harmonic.
++      // Otherwise resolved tonal energy contaminates the extracted noise colour.
++      if (f0 > 0 && Math.round(hz / f0) >= 1 &&
++        Math.abs(hz - Math.round(hz / f0) * f0) < Math.max(sampleRate / windowSize * 1.8, hz * 0.004)) continue;
+       const band = Math.max(0, Math.min(NOISE_BANDS - 1, Math.floor(Math.log(Math.max(40, hz) / 40) / Math.log(sampleRate / 80) * NOISE_BANDS)));
+       noiseBands[band] += spectrum[bin] * spectrum[bin];
+     }
+@@ -233,7 +264,7 @@
+     const normalizedHarmonics = amplitudes.map(value => value / harmonicNorm);
+     const noiseNorm = Math.sqrt(noiseBands.reduce((sum, value) => sum + value, 0)) || 1;
+     frames.push({
+-      timeSec: (offset - selected.start) / sampleRate,
++      timeSec: (center - selected.start) / sampleRate,
+       f0Hz: f0,
+       pitchConfidence: pitch.confidence,
+       relativeLevel: level,
+@@ -272,6 +303,6 @@
+     sustainEndSec: frames[sustainEndIndex]?.timeSec ?? selected.length / sampleRate,
+     voicedFrameRatio: voiced.length / frames.length, detectedEventCount: selected.count, sourceChannelIndex, sourceRms,
+     unexplainedEnergyRatio, formantMinHz: FORMANT_MIN_HZ, formantMaxHz, formantBandCount: FORMANT_BANDS,
+-    meanPitchConfidence, voiceIdentityConfidence, frames,
++    meanPitchConfidence, voiceIdentityConfidence, meanHarmonicAlignment: alignedPower / Math.max(1e-12, totalPower), frames,
+   };
+ }
+diff --git a/src/features/l3lab/spectralForge/donorV3/donorNoiseBank.ts b/src/features/l3lab/spectralForge/donorV3/donorNoiseBank.ts
+new file mode 100644
+--- /dev/null
++++ b/src/features/l3lab/spectralForge/donorV3/donorNoiseBank.ts
+@@ -0,0 +1,28 @@
++/** Measured log-band noise amplitudes -> a unit-RMS coloured noise source.
++ * The analysis axis is 40 Hz .. Nyquist. White-noise covariance is included:
++ * overlapping one-pole bands must not silently change the tone/noise balance.
++ */
++export function createDonorNoiseBank(sampleRate: number, bandCount: number) {
++  const poles = Float64Array.from({ length: bandCount + 1 }, (_, i) =>
++    1 - Math.exp(-2 * Math.PI * Math.min(sampleRate * 0.48, 40 * (sampleRate / 80) ** (i / bandCount)) / sampleRate));
++  const covariance = (i: number, j: number) =>
++    poles[i] * poles[j] / (3 * (poles[i] + poles[j] - poles[i] * poles[j]));
++  const coefficientsFor = (amplitudes: readonly number[]) => {
++    const coefficients = new Float64Array(poles.length);
++    for (let band = 0; band < bandCount; band++) {
++      const variance = covariance(band + 1, band + 1) + covariance(band, band) - 2 * covariance(band, band + 1);
++      const gain = Math.max(0, Number.isFinite(amplitudes[band]) ? amplitudes[band] : 0) / Math.sqrt(Math.max(1e-12, variance));
++      coefficients[band] -= gain; coefficients[band + 1] += gain;
++    }
++    let variance = 0;
++    for (let i = 0; i < poles.length; i++) for (let j = 0; j < poles.length; j++) {
++      variance += coefficients[i] * coefficients[j] * covariance(i, j);
++    }
++    if (variance > 1e-12) {
++      const scale = 1 / Math.sqrt(variance);
++      for (let i = 0; i < coefficients.length; i++) coefficients[i] *= scale;
++    }
++    return coefficients;
++  };
++  return { poles, coefficientsFor };
++}
+diff --git a/src/features/l3lab/spectralForge/donorV3/renderDonorBodyV3.ts b/src/features/l3lab/spectralForge/donorV3/renderDonorBodyV3.ts
+--- a/src/features/l3lab/spectralForge/donorV3/renderDonorBodyV3.ts
++++ b/src/features/l3lab/spectralForge/donorV3/renderDonorBodyV3.ts
+@@ -1,8 +1,8 @@
+ import type { ProjectionCarrierPlan } from '../donorV2/projectionCarrierPlan';
+ import type { DonorBodyFrame, DonorBodyV3Model } from './donorBodyModel';
++import { createDonorNoiseBank } from './donorNoiseBank';
+ 
+ const TABLE_SIZE = 512;
+-const PARTIAL_CAPS = [64, 32, 16, 8, 4, 2, 1];
+ const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, Number.isFinite(value) ? value : 0));
+ const readCurve = (values: number[], p: number) => {
+   const x = p * Math.max(0, values.length - 1), i = Math.floor(x), a = values[i] ?? 0, b = values[Math.min(values.length - 1, i + 1)] ?? a;
+@@ -13,11 +13,6 @@
+   return table[i] + (table[i + 1] - table[i]) * mix;
+ };
+ const yieldTask = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+-
+-function partialCap(frequency: number, sampleRate: number) {
+-  const useful = Math.max(1, Math.floor(sampleRate * 0.46 / Math.max(18, frequency)));
+-  return PARTIAL_CAPS.find(cap => cap <= useful) ?? 1;
+-}
+ 
+ function formantEnvelopeAt(frame: DonorBodyFrame, model: DonorBodyV3Model, hz: number) {
+   const values = frame.formantEnvelope;
+@@ -33,21 +28,24 @@
+   return Math.max(0.008, a + (b - a) * mix);
+ }
+ 
+-function buildTable(frame: DonorBodyFrame, model: DonorBodyV3Model, cap: number, targetFrequency: number) {
++function buildTable(frame: DonorBodyFrame, model: DonorBodyV3Model, sampleRate: number, targetFrequency: number) {
+   const table = new Float32Array(TABLE_SIZE + 1);
+   const sourceFrequency = frame.f0Hz > 0 ? frame.f0Hz : model.referenceHz;
+   const formantLock = clamp(0.72 + model.voiceIdentityConfidence * 0.24, 0.72, 0.96);
+-  for (let harmonic = 1; harmonic <= Math.min(cap, frame.harmonicAmplitudes.length); harmonic++) {
++  for (let harmonic = 1; harmonic <= Math.min(64, frame.harmonicAmplitudes.length); harmonic++) {
+     const baseAmplitude = frame.harmonicAmplitudes[harmonic - 1] ?? 0;
+     if (baseAmplitude < 1e-7) continue;
+     const sourceHz = Math.max(1, sourceFrequency * harmonic);
+     const targetHz = Math.max(1, targetFrequency * harmonic);
+     const sourceEnvelope = formantEnvelopeAt(frame, model, sourceHz);
+     const targetEnvelope = formantEnvelopeAt(frame, model, targetHz);
+-    const rawRatio = clamp(targetEnvelope / Math.max(0.008, sourceEnvelope), 0.12, 8);
++    const rawRatio = clamp(targetEnvelope / Math.max(0.008, sourceEnvelope), 1 / 16, 16);
+     // Blend in log space: 0 = old harmonic-index timbre, 1 = strict
+     // absolute-frequency formant lock. Strong voiced donors approach 0.96.
+-    const amplitude = baseAmplitude * Math.exp(Math.log(rawRatio) * formantLock);
++    // Smoothly remove only the partials approaching Nyquist. A 64/32/16 ladder
++    // unnecessarily discarded many audible harmonics and jumped during glissandi.
++    const taper = clamp((sampleRate * 0.46 - targetHz) / (sampleRate * 0.025), 0, 1);
++    const amplitude = baseAmplitude * Math.exp(Math.log(rawRatio) * formantLock) * taper;
+     const phase = frame.harmonicPhases[harmonic - 1] ?? 0;
+     for (let i = 0; i < TABLE_SIZE; i++) table[i] += amplitude * Math.sin(2 * Math.PI * harmonic * i / TABLE_SIZE + phase);
+   }
+@@ -59,13 +57,16 @@
+   return table;
+ }
+ 
+-function frameIndexAt(model: DonorBodyV3Model, age: number, sourceTimeline: boolean) {
++function framePositionAt(model: DonorBodyV3Model, age: number, sourceTimeline: boolean) {
+   let time = age;
+   if (!sourceTimeline && time > model.attackEndSec) {
+     const span = Math.max(model.frameHopSec, model.sustainEndSec - model.sustainStartSec);
+-    time = model.sustainStartSec + ((time - model.attackEndSec) % span + span) % span;
++    // Reflect through sustain states rather than jumping from the final table
++    // back to the first. This is timbre-state motion, never donor pitch replay.
++    const travel = ((time - model.attackEndSec) % (2 * span) + 2 * span) % (2 * span);
++    time = model.sustainStartSec + span - Math.abs(travel - span);
+   }
+-  const index = model.frameHopSec > 0 ? Math.round(time / model.frameHopSec) : 0;
++  const index = model.frameHopSec > 0 ? time / model.frameHopSec : 0;
+   return Math.max(0, Math.min(model.frames.length - 1, index));
+ }
+ 
+@@ -82,15 +83,16 @@
+   const phases = plan.bands.map((_, index) => index * 0.173 % 1);
+   const ages = plan.bands.map(() => -1);
+   const smoothedGain = plan.bands.map(() => 0);
+-  const noiseStates = plan.bands.map(() => new Float64Array(8));
+-  const poles = Array.from({ length: 8 }, (_, band) => 1 - Math.exp(-2 * Math.PI * Math.min(sampleRate * 0.44, 80 * 2 ** band) / sampleRate));
++  const noiseBank = createDonorNoiseBank(sampleRate, 8);
++  const noiseCoefficients = model.frames.map(frame => noiseBank.coefficientsFor(frame.noiseBands));
++  const noiseStates = plan.bands.map(() => new Float64Array(noiseBank.poles.length));
+   const tables = new Map<string, Float32Array>();
+-  const tableFor = (frameIndex: number, cap: number, midiKey: number) => {
+-    const key = `${frameIndex}:${cap}:${midiKey}`;
++  const tableFor = (frameIndex: number, midiKey: number) => {
++    const key = `${frameIndex}:${midiKey}`;
+     let table = tables.get(key);
+     if (!table) {
+       const targetFrequency = 440 * 2 ** ((midiKey - 69) / 12);
+-      table = buildTable(model.frames[frameIndex], model, cap, targetFrequency);
++      table = buildTable(model.frames[frameIndex], model, sampleRate, targetFrequency);
+       tables.set(key, table);
+       // Render jobs are short, but long glissando drawings can otherwise retain
+       // thousands of transient wavetable variants. Keep a bounded local cache.
+@@ -102,8 +104,9 @@
+   // Frequency/phase/interpolation still advance per sample. The shared bounded
+   // cache remains the owner of table creation; these references survive eviction.
+   const voiceTables = plan.bands.map(() => ({
+-    frameIndex: -1, cap: -1, key: NaN,
++    frameIndex: -1, nextFrameIndex: -1, key: NaN,
+     a: null as Float32Array | null, b: null as Float32Array | null,
++    c: null as Float32Array | null, d: null as Float32Array | null,
+   }));
+   const smoothing = 1 - Math.exp(-1 / (sampleRate * 0.0025));
+   let seed = 0x71b3ac9, peak = 0;
+@@ -120,35 +123,60 @@
+         if (!active) { ages[voice] = -1; smoothedGain[voice] = 0; noiseStates[voice].fill(0); continue; }
+         if (ages[voice] < 0) { ages[voice] = 0; phases[voice] = voice * 0.173 % 1; } else ages[voice]++;
+         const age = options.sourceTimeline ? time : ages[voice] / sampleRate;
+-        const frameIndex = frameIndexAt(model, age, !!options.sourceTimeline);
++        const framePosition = framePositionAt(model, age, !!options.sourceTimeline);
++        const frameIndex = Math.floor(framePosition);
++        const nextFrameIndex = Math.min(model.frames.length - 1, frameIndex + 1);
++        const frameMix = framePosition - frameIndex;
+         const frame = model.frames[frameIndex];
+-        const frequency = readCurve(band.centerRatioCurve, p) * plan.rootReferenceHz;
++        const nextFrame = model.frames[nextFrameIndex];
++        // Pitch moves in log-Hz and is interpolated only through painted cells.
++        const position = p * Math.max(0, band.centerRatioCurve.length - 1);
++        const left = Math.floor(position), right = Math.min(band.centerRatioCurve.length - 1, left + 1);
++        const connected = band.gainCurve[left] > 0 && band.gainCurve[right] > 0;
++        const from = Math.max(1e-9, band.centerRatioCurve[connected ? left : cell]);
++        const to = Math.max(1e-9, band.centerRatioCurve[connected ? right : cell]);
++        const frequency = from * (to / from) ** (position - left) * plan.rootReferenceHz;
+         if (!Number.isFinite(frequency) || frequency < 18 || frequency >= sampleRate * 0.46) continue;
+         phases[voice] = (phases[voice] + frequency / sampleRate) % 1;
+-        const targetGain = clamp(readCurve(band.gainCurve, p), 0, 1) * (options.sourceTimeline ? frame.relativeLevel : 1);
++        const localLevel = frame.relativeLevel + (nextFrame.relativeLevel - frame.relativeLevel) * frameMix;
++        const targetGain = clamp(readCurve(band.gainCurve, p), 0, 1) * (options.sourceTimeline ? localLevel : 1);
+         smoothedGain[voice] += (targetGain - smoothedGain[voice]) * smoothing;
+         const note = 12 * Math.log2(frequency / 440) + 69;
+         const key = Math.floor(note), keyMix = note - key;
+-        const cap = partialCap(frequency, sampleRate);
+         const pair = voiceTables[voice];
+-        if (pair.frameIndex !== frameIndex || pair.cap !== cap || pair.key !== key) {
+-          pair.a = tableFor(frameIndex, cap, key);
+-          pair.b = tableFor(frameIndex, cap, key + 1);
+-          pair.frameIndex = frameIndex; pair.cap = cap; pair.key = key;
++        if (pair.frameIndex !== frameIndex || pair.nextFrameIndex !== nextFrameIndex || pair.key !== key) {
++          pair.a = tableFor(frameIndex, key);
++          pair.b = tableFor(frameIndex, key + 1);
++          pair.c = tableFor(nextFrameIndex, key);
++          pair.d = tableFor(nextFrameIndex, key + 1);
++          pair.frameIndex = frameIndex; pair.nextFrameIndex = nextFrameIndex; pair.key = key;
+         }
+         const toneA = readTable(pair.a!, phases[voice]);
+         const toneB = readTable(pair.b!, phases[voice]);
+-        const tone = toneA + (toneB - toneA) * keyMix;
++        const toneC = readTable(pair.c!, phases[voice]);
++        const toneD = readTable(pair.d!, phases[voice]);
++        const currentTone = toneA + (toneB - toneA) * keyMix;
++        const nextTone = toneC + (toneD - toneC) * keyMix;
++        const tone = currentTone + (nextTone - currentTone) * frameMix;
+         seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+         const white = (seed >>> 0) / 2147483648 - 1;
+-        let previous = 0, noise = 0;
+-        for (let n = 0; n < 8; n++) {
+-          noiseStates[voice][n] += poles[n] * (white - noiseStates[voice][n]);
+-          noise += (noiseStates[voice][n] - previous) * (frame.noiseBands[n] ?? 0);
+-          previous = noiseStates[voice][n];
++        let noise = 0;
++        for (let n = 0; n < noiseBank.poles.length; n++) {
++          noiseStates[voice][n] += noiseBank.poles[n] * (white - noiseStates[voice][n]);
++          const coefficient = noiseCoefficients[frameIndex][n] +
++            (noiseCoefficients[nextFrameIndex][n] - noiseCoefficients[frameIndex][n]) * frameMix;
++          noise += noiseStates[voice][n] * coefficient;
+         }
+-        const aperiodicity = clamp(frame.aperiodicity, 0, 0.32);
+-        mixed += (tone * Math.sqrt(1 - aperiodicity) + noise * Math.sqrt(aperiodicity) * 0.45) * smoothedGain[voice];
++        const aperiodicity = clamp(frame.aperiodicity + (nextFrame.aperiodicity - frame.aperiodicity) * frameMix, 0, 1);
++        // Taper on the painted side of a pause. Smoothing alone still leaves a
++        // nonzero sample at the hard silent-cell boundary and produces a click.
++        const cellPosition = p * Math.max(0, band.gainCurve.length - 1);
++        const edgeWidth = Math.min(0.5, 0.004 * (band.gainCurve.length - 1) / durationSec);
++        const leftEdge = cell === 0 || !(band.gainCurve[cell - 1] > 0)
++          ? clamp((cellPosition - cell + 0.5) / Math.max(1e-6, edgeWidth), 0, 1) : 1;
++        const rightEdge = cell === band.gainCurve.length - 1 || !(band.gainCurve[cell + 1] > 0)
++          ? clamp((cell + 0.5 - cellPosition) / Math.max(1e-6, edgeWidth), 0, 1) : 1;
++        mixed += (tone * Math.sqrt(1 - aperiodicity) + noise * Math.sqrt(aperiodicity)) * smoothedGain[voice] * Math.min(leftEdge, rightEdge);
+       }
+       const edge = Math.min(1, i / Math.max(1, sampleRate * 0.004), (totalSamples - 1 - i) / Math.max(1, sampleRate * 0.004));
+       output[i] = mixed * 0.42 * edge;
+diff --git a/tools/check-spectralforge-donor-browser-f1.mjs b/tools/check-spectralforge-donor-browser-f1.mjs
+new file mode 100644
+--- /dev/null
++++ b/tools/check-spectralforge-donor-browser-f1.mjs
+@@ -0,0 +1,100 @@
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { pathToFileURL } from 'node:url';
++
++// Optional integration test. Supply a local Chromium and Playwright module;
++// fixtures come from check-spectralforge-donor-resynthesis.mjs --out DIR.
++// Native WebAudio is observed, never replaced with fake audio/rendering.
++const option = (name, fallback) => {
++  const index = process.argv.indexOf(name);
++  return index >= 0 ? process.argv[index + 1] : fallback;
++};
++const playwrightPath = option('--playwright');
++const { chromium } = await import(playwrightPath ? pathToFileURL(path.resolve(playwrightPath)).href : 'playwright');
++const fixtures = path.resolve(option('--fixtures', 'reports/spectralforge-donor-f1/audio'));
++const html = path.resolve(option('--html', 'dist/index.html'));
++const reportPath = option('--report');
++const browser = await chromium.launch({
++  executablePath: option('--chromium'), headless: true,
++  args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--disable-software-rasterizer', '--autoplay-policy=no-user-gesture-required'],
++});
++const results = { nativeWebAudio: true, syntheticFixturesOnly: true, clips: [], checks: [] };
++try {
++  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
++  const errors = [];
++  page.on('pageerror', error => errors.push(String(error)));
++  await page.addInitScript(() => {
++    window.__donorStartedBuffers = [];
++    const createSource = AudioContext.prototype.createBufferSource;
++    AudioContext.prototype.createBufferSource = function(...args) {
++      const source = createSource.apply(this, args), start = source.start;
++      source.start = function(...params) {
++        window.__donorStartedBuffers.push({ buffer: source.buffer, loop: source.loop });
++        return start.apply(this, params);
++      };
++      return source;
++    };
++  });
++  await page.goto(pathToFileURL(html).href);
++  await page.waitForSelector('#root button');
++  await page.getByRole('button', { name: 'II. MATERIALSCHMIEDE', exact: true }).click();
++  await page.getByRole('button', { name: /^SpectralForge/i }).click();
++  const canvas = page.locator('canvas[class="absolute inset-0"]').first();
++  await canvas.scrollIntoViewIfNeeded();
++  const box = await canvas.boundingBox();
++  assert.ok(box?.width > 0, 'paint surface missing');
++  await page.mouse.move(box.x + box.width * 0.12, box.y + box.height * 0.67);
++  await page.mouse.down();
++  await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.61, { steps: 30 });
++  await page.mouse.up();
++  const donor = page.locator('[data-spectral-forge-donor-hearing="true"]');
++  const proof = page.locator('[aria-label="Donor-Vergleichsstrecke"]');
++  const extract = async name => {
++    await page.locator('input[type=file][accept^="audio/"]').setInputFiles(path.join(fixtures, `${name}_original.wav`));
++    await page.getByRole('button', { name: 'Timbre extrahieren (rudimentär)', exact: true }).click();
++    await page.waitForFunction(() => !document.querySelector('[data-spectral-forge-donor-hearing="true"]').disabled, null, { timeout: 45000 });
++    for (const label of ['Original', 'Modell', '+7', 'Figur']) assert.ok(await proof.getByRole('button', { name: label, exact: true }).isEnabled(), `${name}: ${label} unavailable`);
++  };
++  const playProof = async (fixture, label) => {
++    const count = await page.evaluate(() => window.__donorStartedBuffers.length);
++    await proof.getByRole('button', { name: label, exact: true }).click();
++    await page.waitForFunction(n => window.__donorStartedBuffers.length > n, count, { timeout: 45000 });
++    const stats = await page.evaluate(() => {
++      const { buffer, loop } = window.__donorStartedBuffers.at(-1);
++      let peak = 0, power = 0, finite = true;
++      const pcm = buffer.getChannelData(0);
++      for (const sample of pcm) { peak = Math.max(peak, Math.abs(sample)); power += sample * sample; finite &&= Number.isFinite(sample); }
++      return { duration: buffer.duration, sampleRate: buffer.sampleRate, loop, peak, rms: Math.sqrt(power / pcm.length), finite };
++    });
++    assert.ok(stats.finite && stats.peak > 0.01 && stats.peak <= 1, `${fixture}/${label}: invalid or silent audio`);
++    results.clips.push({ fixture, label, ...stats });
++  };
++  await extract('vibrato_vowel');
++  // Switch before the preceding clip finishes, including directly to Figur.
++  for (const label of ['Original', 'Modell', '+7', 'Figur']) await playProof('vibrato_vowel', label);
++  await page.waitForFunction(() => document.querySelector('[data-spectral-forge-donor-hearing="true"]').getAttribute('aria-label') === 'Donor: Stop', null, { timeout: 45000 });
++  const startCount = await page.evaluate(() => window.__donorStartedBuffers.length);
++  await donor.click();
++  await page.waitForFunction(() => document.querySelector('[data-spectral-forge-donor-hearing="true"]').getAttribute('aria-label') === 'Donor: Hören', null, { timeout: 10000 });
++  await page.waitForTimeout(250);
++  assert.equal(await page.evaluate(() => window.__donorStartedBuffers.length), startCount, 'Stop starts another donor');
++  results.checks.push('upload/extract/paint/proof switch/figure/stop');
++  for (const name of ['struck', 'noise_dark']) {
++    await extract(name);
++    await playProof(name, 'Modell');
++    await donor.click();
++    await page.waitForFunction(() => document.querySelector('[data-spectral-forge-donor-hearing="true"]').getAttribute('aria-label') === 'Donor: Hören', null, { timeout: 10000 });
++  }
++  results.checks.push('modal and unvoiced proof availability');
++  assert.deepEqual(errors, [], 'uncaught browser error');
++  results.pageErrors = errors;
++  results.ok = true;
++} finally {
++  await browser.close();
++}
++if (reportPath) {
++  fs.mkdirSync(path.dirname(path.resolve(reportPath)), { recursive: true });
++  fs.writeFileSync(reportPath, JSON.stringify(results, null, 2) + '\n');
++}
++console.log(JSON.stringify(results, null, 2));
+diff --git a/tools/check-spectralforge-donor-resynthesis.mjs b/tools/check-spectralforge-donor-resynthesis.mjs
+new file mode 100644
+--- /dev/null
++++ b/tools/check-spectralforge-donor-resynthesis.mjs
+@@ -0,0 +1,225 @@
++import fs from 'node:fs';
++import path from 'node:path';
++import assert from 'node:assert/strict';
++import ts from './typescript-runtime.mjs';
++
++// Execute the real, DOM-independent DSP. No fake analysis or render functions.
++const sourceArg = process.argv.indexOf('--source');
++const root = sourceArg >= 0 ? path.resolve(process.argv[sourceArg + 1]) : process.cwd();
++const reportOnly = process.argv.includes('--report-only');
++const outArg = process.argv.indexOf('--out');
++const outputDirectory = outArg >= 0 ? path.resolve(process.argv[outArg + 1]) : null;
++const loaded = new Map();
++function load(file) {
++  file = path.resolve(file);
++  if (loaded.has(file)) return loaded.get(file).exports;
++  const module = { exports: {} }; loaded.set(file, module);
++  const output = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
++    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
++  }).outputText;
++  new Function('module', 'exports', 'require', output)(module, module.exports, id => {
++    if (!id.startsWith('.')) throw new Error(`Unexpected DSP dependency: ${id}`);
++    return load(path.resolve(path.dirname(file), `${id}.ts`));
++  });
++  return module.exports;
++}
++const dsp = name => load(path.join(root, 'src/features/l3lab/spectralForge', name));
++const { analyzeDonorMaterial } = dsp('donorV2/donorMaterialAnalysis.ts');
++const { renderDonorProjection, donorProjectionUsesBodyV3, renderDonorProjectionReference } = dsp('donorV2/donorProjection.ts');
++const { renderDonorBodyV3Reference } = dsp('donorV3/renderDonorBodyV3.ts');
++const { evaluateDonorReconstruction } = dsp('donorV3/donorReconstructionMetrics.ts');
++const { fftMagnitudesReal } = dsp('audio/realSpectrum.ts');
++const rate = 16000;
++function fixture(partials, { duration = 0.42, f0 = 200, noise = 0, attack = false, ratios = null, vibrato = 0, noiseColor = 'white', sampleRate = rate } = {}) {
++  let seed = 92351, phase = 0, low = 0;
++  const pole = 1 - Math.exp(-2 * Math.PI * 450 / sampleRate);
++  const pcm = Float32Array.from({ length: Math.round(sampleRate * duration) }, (_, i) => {
++    const t = i / sampleRate;
++    phase += 2 * Math.PI * f0 * 2 ** (vibrato * Math.sin(2 * Math.PI * 5 * t) / 1200) / sampleRate;
++    let value = 0;
++    for (let h = 0; h < partials.length; h++) {
++      value += partials[h] * Math.sin(phase * (ratios?.[h] ?? h + 1) + h * 0.13) *
++        (attack ? Math.exp(-t * (2 + h * 0.8)) : 1);
++    }
++    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
++    const white = (seed >>> 0) / 2147483648 - 1;
++    low += pole * (white - low);
++    value += noise * (noiseColor === 'dark' ? low * 3 : noiseColor === 'bright' ? white - low : white);
++    return value * Math.min(1, i / (sampleRate * 0.006), (sampleRate * duration - i - 1) / (sampleRate * 0.006));
++  });
++  const peak = Math.max(...pcm.map(Math.abs));
++  return Float32Array.from(pcm, value => value * 0.48 / Math.max(peak, 1e-9));
++}
++function wav(file, pcm) {
++  const buffer = Buffer.alloc(44 + pcm.length * 2);
++  buffer.write('RIFF'); buffer.writeUInt32LE(buffer.length - 8, 4); buffer.write('WAVEfmt ', 8);
++  buffer.writeUInt32LE(16, 16); buffer.writeUInt16LE(1, 20); buffer.writeUInt16LE(1, 22);
++  buffer.writeUInt32LE(rate, 24); buffer.writeUInt32LE(rate * 2, 28); buffer.writeUInt16LE(2, 32);
++  buffer.writeUInt16LE(16, 34); buffer.write('data', 36); buffer.writeUInt32LE(pcm.length * 2, 40);
++  for (let i = 0; i < pcm.length; i++) buffer.writeInt16LE(Math.round(Math.max(-1, Math.min(1, pcm[i])) * 32767), 44 + i * 2);
++  fs.writeFileSync(file, buffer);
++}
++function spectrum(pcm) {
++  const window = pcm.subarray(Math.round(rate * 0.13), Math.round(rate * 0.13) + 2048);
++  return fftMagnitudesReal(Float32Array.from(window, (v, i) => v * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (window.length - 1)))));
++}
++function cosine(a, b) {
++  let dot = 0, pa = 0, pb = 0;
++  for (let i = 0; i < Math.min(a.length, b.length); i++) { dot += a[i] * b[i]; pa += a[i] ** 2; pb += b[i] ** 2; }
++  return dot / Math.sqrt(Math.max(1e-20, pa * pb));
++}
++const fixtures = [
++  ['pure', fixture([1])],
++  ['odd', fixture([1, 0, 0.75, 0, 0.5, 0, 0.25])],
++  ['bright', fixture(Array.from({ length: 20 }, (_, i) => 1 / (i + 1) ** 0.6))],
++  ['vowel', fixture(Array.from({ length: 32 }, (_, i) => {
++    const hz = 200 * (i + 1);
++    return (0.08 + Math.exp(-(((hz - 700) / 180) ** 2)) + 0.7 * Math.exp(-(((hz - 1400) / 240) ** 2))) / (i + 1) ** 0.6;
++  }))],
++  ['breathy', fixture([1, 0.3, 0.16, 0.12], { noise: 0.32 })],
++  ['struck', fixture([1, 0.7, 0.4, 0.2], { attack: true, ratios: [1, 2.76, 5.4, 8.9] })],
++  ['vibrato_vowel', fixture(Array.from({ length: 32 }, (_, i) => {
++    const hz = 200 * (i + 1);
++    return (0.02 + Math.exp(-(((hz - 700) / 180) ** 2)) + 0.7 * Math.exp(-(((hz - 1400) / 240) ** 2))) / (i + 1) ** 0.6;
++  }), { duration: 0.65, vibrato: 45 })],
++  ['breathy_dark', fixture([0.1, 0.15, 1, 0.2, 0.65, 0.1, 0.2], { duration: 0.65, vibrato: 25, noise: 0.5 })],
++  ['noise_dark', fixture([], { noise: 1, noiseColor: 'dark' })],
++  ['noise_bright', fixture([], { noise: 1, noiseColor: 'bright' })],
++];
++if (outputDirectory) fs.mkdirSync(outputDirectory, { recursive: true });
++const reports = [], outputs = [], originals = [], models = [];
++for (const [name, original] of fixtures) {
++  const started = performance.now();
++  const model = await analyzeDonorMaterial([original], rate);
++  const plan = { rootReferenceHz: 1, bands: [{ centerRatioCurve: [200, 200], gainCurve: [0.72, 0.72] }] };
++  const rendered = await renderDonorProjection(plan, model, rate, original.length / rate);
++  const reference = renderDonorProjectionReference
++    ? await renderDonorProjectionReference(model, rate)
++    : model.bodyV3.referenceHz > 0 ? await renderDonorBodyV3Reference(model.bodyV3, rate) : null;
++  const summary = {
++    name, route: donorProjectionUsesBodyV3(model) ? 'body-v3' : 'projection',
++    referenceHz: model.referenceHz, bodyHz: model.bodyV3.referenceHz,
++    noise: model.noiseAmount, modal: model.modalAmount,
++    unexplained: model.bodyV3.unexplainedEnergyRatio,
++    voicedRatio: model.bodyV3.voicedFrameRatio, confidence: model.bodyV3.meanPitchConfidence,
++    alignment: model.bodyV3.meanHarmonicAlignment,
++    pitchRange: [Math.min(...model.bodyV3.frames.filter(f => f.f0Hz > 0).map(f => f.f0Hz)), Math.max(...model.bodyV3.frames.map(f => f.f0Hz))],
++    reconstruction: reference ? evaluateDonorReconstruction(original, reference) : null,
++    sustainedSimilarity: cosine(spectrum(original), spectrum(rendered)),
++    elapsedMs: Math.round(performance.now() - started),
++  };
++  for (const value of rendered) assert.ok(Number.isFinite(value), `${name}: non-finite audio`);
++  reports.push(summary); outputs.push(spectrum(rendered)); originals.push(spectrum(original)); models.push(model);
++  if (outputDirectory) {
++    wav(path.join(outputDirectory, `${name}_original.wav`), original);
++    wav(path.join(outputDirectory, `${name}_figure.wav`), rendered);
++    if (reference) wav(path.join(outputDirectory, `${name}_model.wav`), reference);
++    const up = renderDonorProjectionReference
++      ? await renderDonorProjectionReference(model, rate, 2 ** (7 / 12))
++      : model.bodyV3.referenceHz > 0 ? await renderDonorBodyV3Reference(model.bodyV3, rate, 2 ** (7 / 12)) : null;
++    if (up) wav(path.join(outputDirectory, `${name}_plus7.wav`), up);
++  }
++}
++const identityPairs = [[0, 1], [0, 2], [1, 3], [2, 3]].map(([a, b]) => ({
++  pair: `${fixtures[a][0]}/${fixtures[b][0]}`,
++  originalSimilarity: cosine(originals[a], originals[b]),
++  renderedSimilarity: cosine(outputs[a], outputs[b]),
++}));
++// Musical behavior: the drawing owns pitches, gaps and independent voices.
++const behavior = {};
++if (!reportOnly) {
++  const tonalPlan = frequencies => ({ rootReferenceHz: 1, bands: frequencies.map(hz => ({ centerRatioCurve: [hz, hz], gainCurve: [0.4, 0.4] })) });
++  const duration = 0.6;
++  const pausePlan = { rootReferenceHz: 1, bands: [{ centerRatioCurve: [200, 200, 200, 200, 300, 300], gainCurve: [0.7, 0.7, 0, 0, 0.7, 0.7] }] };
++  for (const index of [0, 5]) {
++    const paused = await renderDonorProjection(pausePlan, models[index], rate, duration);
++    const gap = paused.subarray(Math.ceil(paused.length * 0.3), Math.floor(paused.length * 0.7));
++    assert.ok(gap.every(value => value === 0), `${fixtures[index][0]}: painted pause filled`);
++    const boundary = Math.round((paused.length - 1) * 0.3);
++    assert.ok(Math.max(...paused.subarray(boundary - 2, boundary + 2).map(Math.abs)) < 0.006, 'pause boundary clicks');
++  }
++  behavior.exactPausesAndTaper = true;
++  const pitchAmplitude = (pcm, hz, sr = rate) => {
++    const start = Math.floor(sr * 0.12), length = Math.min(Math.floor(sr * 0.18), pcm.length - start);
++    let sine = 0, cosine = 0;
++    for (let i = 0; i < length; i++) {
++      const weighted = pcm[start + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (length - 1)));
++      sine += weighted * Math.sin(2 * Math.PI * hz * i / sr);
++      cosine += weighted * Math.cos(2 * Math.PI * hz * i / sr);
++    }
++    return Math.hypot(sine, cosine) * 4 / length;
++  };
++  const poly = await renderDonorProjection(tonalPlan([200, 350]), models[0], rate, duration);
++  assert.ok(pitchAmplitude(poly, 200) > 0.1 && pitchAmplitude(poly, 350) > 0.1, 'carrier voices lost');
++  behavior.polyphony = true;
++  const upRatio = 2 ** (7 / 12);
++  const up = await renderDonorProjectionReference(models[0], rate, upRatio);
++  assert.ok(pitchAmplitude(up, 200 * upRatio) > 0.15 && pitchAmplitude(up, 200) < 0.01, '+7 has wrong pitch or replays donor pitch');
++  behavior.transposition = true;
++  const vowelUp = await renderDonorProjectionReference(models[3], rate, upRatio);
++  const upProfile = Array.from({ length: 20 }, (_, i) => pitchAmplitude(vowelUp, 200 * upRatio * (i + 1)));
++  const vowelTemplate = hz => 0.08 + Math.exp(-(((hz - 700) / 180) ** 2)) + 0.7 * Math.exp(-(((hz - 1400) / 240) ** 2));
++  const fixedTemplate = upProfile.map((_, i) => vowelTemplate(200 * upRatio * (i + 1)) / (i + 1) ** 0.6);
++  const shiftedTemplate = upProfile.map((_, i) => vowelTemplate(200 * (i + 1)) / (i + 1) ** 0.6);
++  behavior.formantTransposition = {
++    fixedEnvelopeSimilarity: cosine(upProfile, fixedTemplate),
++    shiftedEnvelopeSimilarity: cosine(upProfile, shiftedTemplate),
++    strongestHz: (upProfile.indexOf(Math.max(...upProfile)) + 1) * 200 * upRatio,
++  };
++  console.log('formant probe:', JSON.stringify(behavior.formantTransposition));
++  assert.ok(behavior.formantTransposition.fixedEnvelopeSimilarity > behavior.formantTransposition.shiftedEnvelopeSimilarity + 0.15, 'vowel formants follow pitch instead of donor resonances');
++  if (outputDirectory) {
++    wav(path.join(outputDirectory, 'vowel_plus7.wav'), vowelUp);
++    wav(path.join(outputDirectory, 'carrier_two_voices.wav'), poly);
++  }
++  const gliss = await renderDonorProjection({ rootReferenceHz: 1, bands: [{ centerRatioCurve: [200, 400], gainCurve: [0.5, 0.5] }] }, models[0], rate, 0.6);
++  // Around the midpoint a log-Hz glissando passes sqrt(200 * 400), not 300 Hz.
++  const middle = gliss.subarray(Math.round(rate * 0.28), Math.round(rate * 0.32));
++  const crossings = [];
++  for (let i = 1; i < middle.length; i++) if (middle[i - 1] <= 0 && middle[i] > 0) crossings.push(i - 1 - middle[i - 1] / (middle[i] - middle[i - 1]));
++  behavior.glissMidHz = (crossings.length - 1) * rate / (crossings.at(-1) - crossings[0]);
++  assert.ok(Math.abs(behavior.glissMidHz - Math.sqrt(200 * 400)) < 4, 'pitch glissando steps or has wrong axis');
++  await assert.rejects(() => renderDonorProjection(tonalPlan([200]), models[0], rate, 1, () => true), error => error.name === 'AbortError');
++  await assert.rejects(() => analyzeDonorMaterial([new Float32Array(4000)], rate), /kein auswertbares/);
++  behavior.cancellationAndSilence = true;
++  const mixed = new Float32Array(fixtures[1][1].length + fixtures[3][1].length + 1600);
++  mixed.set(fixtures[1][1]);
++  mixed.set(fixtures[3][1].map(value => value * 0.25), fixtures[1][1].length + 1600);
++  const chosen = await analyzeDonorMaterial([mixed], rate);
++  const chosenReference = await renderDonorProjectionReference(chosen, rate);
++  assert.equal(chosen.bodyV3.detectedEventCount, 2);
++  assert.ok(cosine(spectrum(chosenReference), originals[1]) > 0.97, 'selected event and projection disagree');
++  const stereo = await analyzeDonorMaterial([fixtures[1][1], fixtures[1][1].map(value => -value)], rate);
++  assert.ok(cosine(spectrum(await renderDonorProjectionReference(stereo, rate)), originals[1]) > 0.97, 'antiphase stereo cancels analysis');
++  behavior.eventAndStereoSelection = true;
++  behavior.sampleRates = [];
++  for (const sr of [44100, 48000]) {
++    const original = fixture([0.12, 0.15, 1, 0.2, 0.65, 0.1], { sampleRate: sr, duration: 0.42, vibrato: 25, noise: 0.3 });
++    const model = await analyzeDonorMaterial([original], sr);
++    const reference = await renderDonorProjectionReference(model, sr);
++    const metrics = evaluateDonorReconstruction(original, reference);
++    assert.ok(donorProjectionUsesBodyV3(model) && Math.abs(model.bodyV3.referenceHz - 200) < 3, `${sr}: wrong voice model or octave`);
++    assert.ok(metrics.spectralSimilarity > 0.86, `${sr}: donor identity lost`);
++    behavior.sampleRates.push({ sampleRate: sr, spectralSimilarity: metrics.spectralSimilarity });
++  }
++  const colour = bins => {
++    let low = 0, high = 0;
++    for (let i = 1; i < bins.length; i++) (i * rate / 2048 < 1000 ? low += bins[i] ** 2 : high += bins[i] ** 2);
++    return high / Math.max(1e-20, low);
++  };
++  behavior.noiseColourContrast = colour(outputs[9]) / colour(outputs[8]);
++  assert.ok(behavior.noiseColourContrast > 8, 'dark and bright donors become the same noise');
++  const vibrato = reports[6], weakFundamental = reports[7], struck = reports[5];
++  assert.ok(vibrato.route === 'body-v3' && vibrato.reconstruction.spectralSimilarity > 0.95, 'vibrato mistaken for residual noise');
++  assert.ok(weakFundamental.route === 'body-v3' && Math.abs(weakFundamental.bodyHz - 200) < 3 && weakFundamental.reconstruction.spectralSimilarity > 0.87, 'weak fundamental loses identity');
++  assert.ok(struck.route === 'projection' && struck.reconstruction.spectralSimilarity > 0.95, 'inharmonic resonances forced into harmonic model');
++  assert.ok(models[0].bodyV3.frames.every(frame => frame.aperiodicity < 0.006), 'noise invented for clean donor');
++}
++const report = { syntheticFixturesOnly: true, reports, identityPairs, behavior };
++if (outputDirectory) fs.writeFileSync(path.join(outputDirectory, 'report.json'), JSON.stringify(report, null, 2));
++console.log(JSON.stringify(report, null, 2));
++if (!reportOnly) {
++  for (const item of reports.slice(0, 4)) assert.ok(item.sustainedSimilarity > 0.93, `${item.name}: measured harmonic identity lost (${item.sustainedSimilarity})`);
++  for (const pair of identityPairs) assert.ok(pair.renderedSimilarity < pair.originalSimilarity + 0.06, `${pair.pair}: donor identities collapse`);
++  console.log('[spectralforge-donor-resynthesis] PASS');
++}
+diff --git a/tsconfig.spectralforge-donor-dsp.json b/tsconfig.spectralforge-donor-dsp.json
+new file mode 100644
+--- /dev/null
++++ b/tsconfig.spectralforge-donor-dsp.json
+@@ -0,0 +1,11 @@
++{
++  "extends": "./tsconfig.json",
++  "compilerOptions": { "types": [] },
++  "include": [
++    "src/features/l3lab/spectralForge/donorV2/donorProjection.ts",
++    "src/features/l3lab/spectralForge/donorV3/donorBodyModel.ts",
++    "src/features/l3lab/spectralForge/donorV3/donorNoiseBank.ts",
++    "src/features/l3lab/spectralForge/donorV3/renderDonorBodyV3.ts"
++  ],
++  "exclude": []
++}

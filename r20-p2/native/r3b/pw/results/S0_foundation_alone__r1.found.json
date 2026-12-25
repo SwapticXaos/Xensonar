@@ -1,0 +1,1 @@
+{"role":"foundation","node":"found","callbacks":3149,"measured":2249,"no_buffer":7,"skipped_cycles":1,"skipped_frames":128,"late_intervals":2,"interval_ms_max":5.787,"cb_us_max":54.4,"cb_us_avg":3.0,"quantum_min":128,"quantum_max":128,"period_us":2666.7,"sched_policy":0,"sched_prio":0,"stream_error":0}

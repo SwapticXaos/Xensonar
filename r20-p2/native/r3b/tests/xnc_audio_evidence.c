@@ -1,0 +1,19 @@
+#define _GNU_SOURCE
+#include "../xnc.h"
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+static float *tab; static int32_t *tc; static int np;
+static void load_presets(const char *p){FILE*f=fopen(p,"rb");uint32_t h[4];if(!f||fread(h,4,4,f)!=4)exit(2);np=(int)h[1];tc=malloc((size_t)np*4);tab=malloc((size_t)np*XNC_MAX_TONES*XNC_TONE_STRIDE*4);if(fread(tc,4,(size_t)np,f)!=(size_t)np||fread(tab,4,(size_t)np*XNC_MAX_TONES*XNC_TONE_STRIDE,f)!=(size_t)np*XNC_MAX_TONES*XNC_TONE_STRIDE)exit(2);fclose(f);}
+static void wavf(const char *p,const float*L,const float*R,uint32_t n,int sr){FILE*f=fopen(p,"wb");uint32_t data=n*2*4, riff=36+data;uint16_t fmt=3,ch=2,bps=32,ba=8;uint32_t br=sr*ba;fwrite("RIFF",1,4,f);fwrite(&riff,4,1,f);fwrite("WAVEfmt ",1,8,f);uint32_t fs=16;fwrite(&fs,4,1,f);fwrite(&fmt,2,1,f);fwrite(&ch,2,1,f);fwrite(&sr,4,1,f);fwrite(&br,4,1,f);fwrite(&ba,2,1,f);fwrite(&bps,2,1,f);fwrite("data",1,4,f);fwrite(&data,4,1,f);for(uint32_t i=0;i<n;i++){fwrite(&L[i],4,1,f);fwrite(&R[i],4,1,f);}fclose(f);}
+static void sleep_ns(long ns){struct timespec t={.tv_sec=ns/1000000000L,.tv_nsec=ns%1000000000L};nanosleep(&t,NULL);}
+int main(int ac,char**av){if(ac<3){fprintf(stderr,"usage: %s presets.bin out.wav\n",av[0]);return 2;}load_presets(av[1]);const int sr=48000, cb=512, secs=8;const uint32_t total=sr*secs;float *rfl=calloc((size_t)sr*4*2,sizeof(float));for(uint32_t i=0;i<(uint32_t)sr*4;i++){double t=(double)i/sr;float a=.25f*(float)sin(2*M_PI*110*t)+.12f*(float)sin(2*M_PI*165*t)+.08f*(float)sin(2*M_PI*220*t);rfl[2*i]=a;rfl[2*i+1]=a*.92f;}
+xnc_config c={.sample_rate=sr,.block=128,.lead_blocks=2,.foundation_enabled=true,.foundation_tone_hz=997.0f,.rfl_asset=rfl,.rfl_asset_frames=(uint32_t)sr*4,.rfl_default_gain=.18f};xnc_engine*e=xnc_create(&c,tab,tc,np);xnc_engine*ref=xnc_create(&c,tab,tc,np);if(!e||!ref)return 3;xnc_lanes_start(e,0);xnc_debug_burn_per_block(e,0,6000);
+float *L=calloc(total,sizeof(float)),*R=calloc(total,sizeof(float)),*FL=calloc(total,sizeof(float)),*FR=calloc(total,sizeof(float));float *rl=calloc(total,sizeof(float)),*rr=calloc(total,sizeof(float));xnc_tap tap={.foundation_l=FL,.foundation_r=FR,.rfl_l=rl,.rfl_r=rr,.capacity=total};xnc_set_tap(e,&tap);float refL[cb],refR[cb],bufL[cb],bufR[cb];uint32_t pos=0,token=1;double maxerr=0;uint64_t attacks=0;
+while(pos<total){int n=(int)((total-pos)<cb?(total-pos):cb);xnc_rfl_control_state st={.generation=1,.source_frame=(pos*3u/2u)%((uint32_t)sr*4),.playback_rate=1.0f+(float)(0.22*sin((double)pos/sr*2*M_PI*.7)),.gain=.18f,.lead_sec=.03f,.gate=1};xnc_submit_rfl_control(e,&st);if((pos/cb)%3==0){for(int k=0;k<8;k++){xnc_cmd cmd={0};cmd.meta=XNC_OP_PLAYER|((uint32_t)(k%np)<<16);cmd.token=token++;cmd.epoch=xnc_epoch(e);cmd.born_ns=xnc_now_ns();cmd.freq=110.0f*(float)pow(2.0,(k%12)/12.0);cmd.peak=.18f;cmd.pan=(k-3.5f)/4.0f;cmd.flags=1;xnc_submit(e,&cmd);attacks++;}}if(pos>sr*3 && pos<sr*3+cb)xnc_debug_stall_rfl(e,90);xnc_render(e,bufL,bufR,n);xnc_render(ref,refL,refR,n);for(int i=0;i<n;i++){L[pos+i]=bufL[i];R[pos+i]=bufR[i];double er=fabs((double)FL[pos+i]-refL[i]);if(er>maxerr)maxerr=er;}pos+=n;sleep_ns((long)((double)n/sr*1e9));}
+xnc_stats s;xnc_get_stats(e,&s);wavf(av[2],L,R,total,sr);char fp[1024];snprintf(fp,sizeof fp,"%s.foundation.wav",av[2]);wavf(fp,FL,FR,total,sr);printf("{\"frames\":%u,\"attacks\":%llu,\"foundation_max_abs_error\":%.12g,\"player_frames_missed\":%llu,\"rfl_frames_missed\":%llu,\"rfl_blocks\":%llu,\"callbacks\":%llu,\"cb_wall_ns_max\":%llu}\n",total,(unsigned long long)attacks,maxerr,(unsigned long long)s.player_frames_missed,(unsigned long long)s.rfl_frames_missed,(unsigned long long)s.rfl_blocks_published,(unsigned long long)s.callbacks,(unsigned long long)s.cb_wall_ns_max);xnc_lanes_stop(e);xnc_destroy(e);xnc_destroy(ref);free(rfl);free(L);free(R);free(FL);free(FR);free(rl);free(rr);free(tab);free(tc);return maxerr<1e-6?0:1;}

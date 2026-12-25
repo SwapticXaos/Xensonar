@@ -1,0 +1,912 @@
+--- /dev/null
++++ b/README_CECILIA_C1.md
+@@ -0,0 +1,91 @@
++# Read Next · Spectral Forge Cecilia C1
++
++Stand: 2026-10-05. Eigenständiger Arbeitszweig auf **R20 P1.2 + Forge Donor F1**. Die P2-/Entrophon-Arbeiten anderer Chats sind hier nicht enthalten.
++
++## Direkt testen
++
++1. `Xensonar_R20_P1_2_FORGE_CECILIA_C1_CORE.html` im Browser öffnen.
++2. II. Materialschmiede → SpectralForge → eine Figur malen.
++3. Gestalt-Projekte öffnen → **Neu sichern** → **Cecilia** wählen.
++4. Im **Zündlabor · Cecilia** zunächst „Vokal · P1.2“ hören. Dann Vokal, Mundraum, Atem, Präsenz und Vibrato bewegen.
++5. Zu Antonia/Bert wechseln und zu Cecilia zurückkehren. Die Klangwerte bleiben pro Hörpfad erhalten.
++6. Nach Klangänderungen **Neu sichern**, um die Werte im Projekt abzulegen. Anklicken dieses gespeicherten Projekts stellt die Werte wieder her.
++7. „An Materialspur senden“ verwendet denselben Klangrenderer und dieselben Klangwerte. Der Export umfasst die ganze Figur; die kurze Bibliotheksvorschau ist auf sechs Sekunden begrenzt.
++
++`Spectral_Forge_Cecilia_C1_Hoervergleich.html` enthält die P1.2-Vibrato-Referenz, Cecilia vorher/nachher auf derselben Figur und Beispiele für Vokalform/Atem/Vibrato. Die Vergleichspegel sind angeglichen. Keine Plugins, kein Server und keine Anmeldung nötig.
++
++## Was geändert wurde
++
++Der aktive Cecilia-Hörpfad erhielt bisher feste Parameter. Die sichtbaren generischen Synth-Labor-Regler wurden nicht an seinen tatsächlichen Renderer weitergegeben. Der alte Vokalkörper arbeitete mit nur vier Oszillatorlagen und einer sehr groben Vokalgewichtung.
++
++C1 verwendet einen festen spektralen Vokalkörper aus der vom Nutzer bevorzugten **P1.2-Rekonstruktion „Vokal mit Vibrato“**. Aus dem stabilen Teil wurden 40 harmonische Amplituden gemittelt; die Stimme wird synthetisch neu aufgebaut. Es wird kein PCM-Sample in die Figur hineingespielt. Das Modell erhält eine kohärente Periodenphase und interpolierte, bandbegrenzte Wavetables mit bis zu 128 harmonischen Komponenten. Die Resonanzstruktur liegt in absoluten Hz; die Figur steuert die Grundtonbewegung. Vokalform und Mundraum können die Resonanzen separat verschieben.
++
++Atem wird frequenzbegrenzt, an die Öffnungsphase der Stimme gekoppelt und mit der gezeichneten Note ein-/ausgeblendet. Vibrato, langsame Tonhöhenschwankungen und kleine Pegelbewegungen lassen sich unabhängig dosieren. Leere Stellen der Figur bleiben nach einer maximal vier Millisekunden langen Ausblendung stumm.
++
++Die musikalische, Root-Follow-bezogene Höhenlesart von Antonia/Bert/Cecilia bleibt erhalten. C1 stellt diese Pfade nicht auf eine direkte Kopie der sichtbaren Bild-Hz-Achse um.
++
++## Regler und Hörpfade
++
++| Bereich | Cecilia | Antonia | Bert |
++|---|---|---|---|
++| Gemeinsame Spielweise | Stimmen, Tonübergang, Ansprache, Ausklang, Körperpegel | dieselben Begriffe | dieselben Begriffe |
++| Klangkörper | Vokal A–E–I–O–U, Mundraum, Atem, Präsenz | FM-Tiefe | Faltfarbe |
++| Stimmbewegung | Vibrato-Tiefe, Vibrato-Tempo, Lebendigkeit | eigene FM-Logik | eigene Falt-Logik |
++
++Antonia/Bert behalten ohne manuelle Eingriffe ihre bisherige, aus der Figur abgeleitete Ansprache/Ausklang/Tonübergänge. Diese drei Regler zeigen deshalb zunächst **„Figur · auto“**. Bewegen des Reglers setzt einen expliziten Wert; Zurücksetzen stellt den automatischen Zustand wieder her. Die unveränderten Grundstellungen wurden gegen F1 auf Sample-Gleichheit geprüft.
++
++Cecilia bietet vier Ausgangspunkte: **Vokal · P1.2**, **Sanftes U**, **Helles E**, **Hauchstimme**. Das Zündlabor öffnet den passenden Reglerbestand für den gewählten Hörpfad. Die kompakte Ansicht ist einklappbar.
++
++Für Pure Dieter werden die wirkungslosen generischen Regler ausgeblendet. Sein Bereich erläutert die tatsächlich verwendeten, gespeicherten Raw-Synthesewerte. HarmonicXplorE/SpektralSynthese behalten ihre bisherigen eigenen Laborbereiche. Diese beiden Engines wurden hier nicht umfassend neu entwickelt.
++
++## Verdrahtung und Speicherung
++
++Neue optionale `readerSettings`-Bänke für `fm`, `acid`, `vocal` innerhalb des vorhandenen Synth-Lab-v1-Snapshots. Alte Projekte bleiben lesbar. Beim Auswählen eines alten Projekts werden die neuen Bänke geleert, sodass keine fremden Klangwerte hineingeraten.
++
++Audition und Prewarm geben die ausgewählten Werte an den tatsächlichen Polytrace-Renderer weiter. Die Werte gehen in seine Cache-Identität ein. Der Exportweg benutzt für A/B/C nun ebenfalls diesen Renderer, statt einen anderen Root-Follow-Config-Körper zu erzeugen. Die Lautstärke der Vorschau wird beim Export in den WAV-Pegel eingerechnet. Der bisherige Material-Cache wird für diese Pfade umgangen, um keinen anders gerenderten Körper wiederzuverwenden.
++
++Regleränderungen aktualisieren die aktive Bibliotheksvorschau nach 180 ms Ruhe. Änderungen während einer laufenden Vorbereitung werden nachgeholt; Schließen des Fensters räumt vorgemerkte Aktualisierungen auf.
++
++## Validierung
++
++- Cecilia-DSP: alle zwölf sichtbaren Regler ändern reale Samples; Körperpegel null ergibt Stille.
++- Deterministische Berechnung, begrenzte/finite Samples, Pausen, Dauer und unabhängige Bänke geprüft.
++- Antonia/Bert-Grundstellungen **Sample für Sample und mit identischer Identität** gleich F1. FM-Tiefe und Faltfarbe greifen hörwirksam in ihre Engines ein.
++- Native WebAudio im gebauten HTML: Malen → Sichern → Cecilia hören → Regler → Pfadwechsel → Sichern/Wiederladen → Materialexport. Keine ungefangenen Browser-Ausnahmen.
++- Der tatsächlich über die Oberfläche registrierte WAV-Export wurde unabhängig mit dem Reader-DSP rekonstruiert: **0 PCM-Einheiten Abweichung** nach identischer Lautstärkeanpassung und PCM16-Kodierung.
++- Strenge Cecilia-DSP-Typprüfung und Spectral-Komponenten-Typprüfung bestanden.
++- Donor-F1-Resynthese, Identitätsvertrag und 25 Carrier/Donor-Lifecycle-Szenarien bestanden.
++- Core-Singlefile-Build unter dem bestehenden 3,8-MB-Budget.
++
++Die harmonische Spektralähnlichkeit zur P1.2-Referenz bei 200 Hz steigt im kontrollierten Vergleich von **0,2825 auf 0,9987**. Das ist ein Spektralvergleich, keine Klangqualitäts- oder Sprecheridentitätsbewertung. Die fünf Vokalpositionen behalten dabei 200 Hz Grundton. Bei eingestellten 45 Cent / 5 Hz wurden etwa 41 Cent periodische Bewegung gemessen; die Einschwingphase schwächt die Bewegung anfangs ab.
++
++## Reproduzieren
++
++```sh
++npm run test:spectralforge-cecilia:c1
++npm run typecheck:micro:l3lab-spectral-components
++npm run test:spectralforge-donor:f1
++npm run build:core-singlefile
++```
++
++Erweiterter A/B- und Exportvergleich:
++
++```sh
++node tools/check-spectralforge-cecilia-c1.mjs --baseline /pfad/zur/Donor-F1-Quelle --native-evidence /pfad/zur/entpackten/Evidenz --out reports/cecilia-c1
++```
++
++Browserprüfung mit eigenen Runtime-Pfaden:
++
++```sh
++node tools/check-spectralforge-cecilia-browser-c1.mjs --html dist/index.html --playwright /pfad/zu/playwright/index.mjs --chromium /pfad/zu/chromium --out reports/cecilia-browser
++```
++
++Das Evidenzpaket enthält die echten Testberichte, WAVs, den nativen Export und dessen synthetische Testfigur. `verify-spectrum.py` benötigt NumPy/SciPy; im Quell-Arbeitsverzeichnis mit der zugehörigen `../reference`- und `../evidence`-Anordnung ausgeführt.
++
++## Merge und Grenzen
++
++Der Patch **FROM_DONOR_F1** wird relativ zum F1-Quellstand angewandt, nicht direkt auf P2. Der vollständige Quell-ZIP enthält den gesamten P1.2+F1+C1-Stand ohne Abhängigkeiten/Build-/Test-Caches. Vor dem späteren P2-Merge vor allem die beiden Synth-Lab-Verträge, den Renderer, die Audition-/Transfer-Wege und den Labor-Editor prüfen. Die anderen Sensorna-/Live-Instrument-Pfade wurden nicht gepatcht.
++
++C1 ist eine gestaltbare synthetische Vokalstimme mit einer festen Referenz. Persönliche Sprecheridentität, Sprache/Text und allgemeiner Sample-zu-Instrument-Transfer sind weiterhin eigene Entwicklungsaufgaben. Der rudimentäre Donor-Hinweis bleibt daher bestehen. Am nächsten sinnvollsten ist der Nutzer-Hörtest: P1.2-Referenznähe, Vokaldifferenzierung, Atemintegration, dichte Figuren, hohe/tiefe Register und Reglergefühl.
++
++Referenz-WAV SHA-256: `6ac230ee96bb9552534c3941e058c661e4c41a484760ed73cc7e5437ef3129c7`.
+--- a/index.html
++++ b/index.html
+@@ -3,7 +3,7 @@
+   <head>
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+-    <title>Xensonar · Optimized Full</title>
++    <title>Xensonar · Spectral Forge Cecilia C1</title>
+     <meta name="xensonar-build" content="387-optimized-full-browser-first" />
+   </head>
+   <body>
+--- a/package.json
++++ b/package.json
+@@ -888,6 +888,7 @@
+     "bench:particle-resident:exp03": "node tools/audio/bench-particle-resident-r18.mjs",
+     "test:feature-baseline:r20-p1-1": "npm run xensonar:check-wave-overtone-arp-contract && npm run xensonar:check-wave-overtone-arp-traffic-contract && npm run test:param-write-gate:r20 && npm run test:feature-baseline:r20",
+     "test:param-write-gate:r20": "node tools/audio/test-param-write-gate-r20.mjs",
++    "test:spectralforge-cecilia:c1": "tsc -p tsconfig.spectralforge-cecilia-dsp.json --pretty false && node tools/check-spectralforge-cecilia-c1.mjs",
+     "test:spectralforge-donor:f1": "tsc -p tsconfig.spectralforge-donor-dsp.json --pretty false && node tools/check-spectralforge-donor-resynthesis.mjs && node tools/check-carrier-donor-identity-contract-133.mjs && node tools/check-spectralforge-store-carrier-donor-scenarios.mjs",
+     "test:feature-baseline:r20": "npm run test:live-responsiveness && npm run test:live-instrument && npm run test:repair:r19 && node tools/audio/test-particle-resident-core-r18.mjs && npm run xensonar:check-wave-starter-direct-executor-selection && node tools/audio/check-repair-type-parity-r19.mjs tsconfig.json d696b508b5f63780d4486830fa81c5c20ae8449a",
+     "test:repair:r19": "node tools/audio/test-inline-worklet-loader-r19.mjs && node tools/audio/test-fx-off-repair-r19.mjs && node tools/audio/test-particle-resident-bridge-r18.mjs --file-runtime && node tools/audio/test-raw-resident-bridge-exp03.mjs --file-runtime && node tools/audio/test-raw-fragment-bridge-r5.mjs --file-runtime && node tools/audio/test-sample-resident-bridge-r17.mjs --file-runtime"
+--- a/src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/CarrierIntegralMachineEditorSection.tsx
++++ b/src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/CarrierIntegralMachineEditorSection.tsx
+@@ -1,3 +1,5 @@
++import { readerForMachine } from "../../integral/carrierIntegralReaderSettings";
++import { CarrierIntegralReaderEditor } from "./CarrierIntegralReaderEditor";
+ import type { Dispatch, SetStateAction } from "react";
+ import type { CarrierIntegralAuditionValueSource } from "../../integral/carrierIntegralAudition";
+ import {
+@@ -26,7 +28,7 @@
+ type CarrierIntegralDeviceLayer = "gestalt" | "synth";
+ 
+ type CarrierIntegralSynthLabPatch = Partial<
+-  Pick<CarrierIntegralSynthLabSelection, "presetId" | "paramsPatch" | "source">
++  Pick<CarrierIntegralSynthLabSelection, "presetId" | "paramsPatch" | "readerSettings" | "source">
+ >;
+ 
+ export type CarrierIntegralMachineEditorSectionProps = {
+@@ -96,6 +98,15 @@
+   onPreviewSelectedMachine,
+   compactLayout = false,
+ }: CarrierIntegralMachineEditorSectionProps) {
++  const reader = readerForMachine(selectedMachine);
++  if (reader) return <CarrierIntegralReaderEditor reader={reader} synthLab={synthLab} update={setCarrierIntegralSynthLab}
++    available={selectedProjectAvailable} busy={!!auditionBusyKey} preview={onPreviewSelectedMachine} compact={compactLayout} />;
++  if (selectedMachine === 'raw-darkpsy-oscillator') return <section className="rounded border border-neutral-800 p-3 text-xs text-neutral-400">
++    <div className="mb-2 font-semibold text-fuchsia-100">Zündlabor · Pure Dieter</div>
++    Pure Dieter liest den Raw-Synthesemodus und dessen Wellenform-Mischung aus dem gespeicherten Projekt.
++    Diese Klangwerte werden im Wellenform- und Direkt-Renderer-Bereich vor dem Speichern gestaltet.
++    <button type="button" disabled={!selectedProjectAvailable||!!auditionBusyKey} onClick={onPreviewSelectedMachine} className="mt-2 block rounded border border-neutral-700 px-2 py-1">Pure Dieter hören</button>
++  </section>;
+   return (
+ <div
+   className={compactLayout ? "rounded border border-neutral-800/70 bg-neutral-950/60 p-0" : "rounded-xl border border-neutral-800 bg-neutral-950/75 p-4"}
+@@ -127,7 +138,7 @@
+         className={`flex items-center justify-between border-l border-neutral-800 border-t-2 ${compactLayout ? "px-2 py-2 text-[10px] tracking-[0.12em]" : "px-3 py-4 text-[11px] tracking-[0.2em]"} text-left font-semibold uppercase transition ${activeDeviceLayer === "synth" ? "border-t-fuchsia-300 bg-fuchsia-950/35 text-fuchsia-50 shadow-[inset_0_0_18px_rgba(217,70,239,0.08)]" : "border-t-transparent text-fuchsia-200/55 hover:bg-fuchsia-950/20 hover:text-fuchsia-100"}`}
+         data-xensonar-carrier-integral-synth-lab-toggle="true"
+       >
+-        <span>⌁ Synth-Labor</span>
++        <span>⌁ Zündlabor</span>
+         <span>{activeDeviceLayer === "synth" ? "▲" : "▼"}</span>
+       </button>
+     </div>
+@@ -523,7 +534,7 @@
+               className="mt-3 w-full rounded border border-fuchsia-800/50 bg-fuchsia-950/20 px-3 py-1.5 text-left text-[10px] uppercase tracking-[0.18em] text-fuchsia-200 hover:bg-fuchsia-900/30"
+             >
+               {showSynthLab
+-                ? "Synth-Labor schließen ▲"
++                ? "Zündlabor schließen ▲"
+                 : "Synth manuell formen ▼"}
+             </button>
+           ) : null}
+--- a/src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/CarrierIntegralNumberSlider.tsx
++++ b/src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/CarrierIntegralNumberSlider.tsx
+@@ -28,6 +28,7 @@
+       </div>
+       <input
+         type="range"
++        aria-label={args.label}
+         min={args.min}
+         max={args.max}
+         step={args.step}
+--- /dev/null
++++ b/src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/CarrierIntegralReaderEditor.tsx
+@@ -0,0 +1,47 @@
++import type { CarrierIntegralSynthLabSelection } from '../../integral/carrierIntegralSynthLab';
++import { CECILIA_VOICE_PRESETS, resolveReaderParams, type CarrierIntegralReaderParams, type PolytraceReader } from '../../integral/carrierIntegralReaderSettings';
++import { numberSlider } from './CarrierIntegralNumberSlider';
++type Props = {
++    reader: PolytraceReader;
++    synthLab: CarrierIntegralSynthLabSelection;
++    update: (patch: Partial<Pick<CarrierIntegralSynthLabSelection, 'readerSettings' | 'source'>>) => void;
++    available: boolean;
++    busy: boolean;
++    preview: () => void;
++    compact?: boolean;
++};
++export function CarrierIntegralReaderEditor({ reader, synthLab, update, available, busy, preview, compact = false }: Props) {
++    const params = resolveReaderParams(reader, synthLab.readerSettings);
++    const name = reader === 'vocal' ? 'Cecilia' : reader === 'fm' ? 'Antonia' : 'Bert';
++    const change = (key: keyof CarrierIntegralReaderParams, value: number) => update({ source: 'user', readerSettings: { ...synthLab.readerSettings, [reader]: { ...synthLab.readerSettings?.[reader], [key]: value } } });
++    const slider = (key: keyof CarrierIntegralReaderParams, label: string, min: number, max: number, step: number, format?: (value: number) => string) => <div key={key}>{numberSlider({ label, value: params[key], min, max, step, format: reader !== 'vocal' && ['attackMs', 'releaseMs', 'glideMs'].includes(key) && synthLab.readerSettings?.[reader]?.[key] === undefined ? () => 'Figur · auto' : format, onChange: value => change(key, value) })}</div>;
++    return <details open={!compact} className="rounded-xl border border-fuchsia-800/60 bg-neutral-950/75 p-3 text-neutral-200" data-cecilia-reader-lab={reader}>
++    <summary className="cursor-pointer text-sm font-semibold text-fuchsia-100">Zündlabor · {name}</summary>
++    <div className="mt-2 flex justify-end">
++      <button type="button" onClick={() => update({ source: 'user', readerSettings: { ...synthLab.readerSettings, [reader]: {} } })} className="rounded border border-neutral-700 px-2 py-1 text-xs">{name} zurücksetzen</button></div>
++    <p className="my-2 text-xs text-neutral-400">{reader === 'vocal' ? 'Fester Vokalkörper aus der P1.2-Vibrato-Referenz. Die Figur führt die Töne; Mundraum und Stimmbewegung formen den Klang.' : reader === 'fm' ? 'FM-Körper mit eigener Modulation. Die Figur führt gleichzeitig gezeichnete Stimmen.' : 'Prismatischer Säge-/Faltkörper. Die Klangfarbe steuert die Schärfe des Körpers.'}</p>
++    {reader === 'vocal' && <div className="mb-3 flex flex-wrap gap-1">{CECILIA_VOICE_PRESETS.map(preset => <button key={preset.label} type="button" className="rounded border border-fuchsia-800 px-2 py-1 text-xs hover:bg-fuchsia-950" onClick={() => update({ source: 'user', readerSettings: { ...synthLab.readerSettings, vocal: { ...preset.params } } })}>{preset.label}</button>)}</div>}
++    <div className="mb-2 text-[10px] uppercase tracking-wider text-cyan-300">Figur und Spielweise</div>
++    <div className="grid grid-cols-2 gap-2">
++      {slider('maxVoices', 'Stimmen', 1, 20, 1)}
++      {slider('glideMs', 'Tonübergang', 0, 180, 1, v => `${v} ms`)}
++      {slider('attackMs', 'Ansprache', 2, 240, 1, v => `${v} ms`)}
++      {slider('releaseMs', 'Ausklang', 8, 300, 1, v => `${v} ms`)}
++      {slider('outputGain', 'Körperpegel', 0, 1.5, .01, v => `${Math.round(v * 100)} %`)}
++    </div>
++    <div className="mb-2 mt-3 text-[10px] uppercase tracking-wider text-fuchsia-300">{reader === 'vocal' ? 'Stimme und Mundraum' : reader === 'fm' ? 'FM-Modulation' : 'Prismatischer Körper'}</div>
++    <div className="grid grid-cols-2 gap-2">
++      {reader === 'vocal' ? <>
++        {slider('vowel', 'Vokal · A–E–I–O–U', 0, 4, .01, v => { const names = ['A', 'E', 'I', 'O', 'U']; const lo = Math.floor(v); return v === lo ? names[lo]! : `${names[lo]} → ${names[lo + 1]} · ${Math.round((v - lo) * 100)} %`; })}
++        {slider('formantShift', 'Mundraum', -10, 10, .1, v => `${v > 0 ? '+' : ''}${v.toFixed(1)} HT`)}
++        {slider('breath', 'Atem', 0, 1, .01, v => `${Math.round(v * 100)} %`)}
++        {slider('presence', 'Präsenz', 0, 1, .01, v => `${Math.round(v * 100)} %`)}
++        {slider('vibratoCents', 'Vibrato-Tiefe', 0, 120, 1, v => `${v} ct`)}
++        {slider('vibratoHz', 'Vibrato-Tempo', 2, 8, .1, v => `${v.toFixed(1)} Hz`)}
++        {slider('humanize', 'Lebendigkeit', 0, 1, .01, v => `${Math.round(v * 100)} %`)}
++      </> : reader === 'fm' ? slider('fmDepth', 'FM-Tiefe', 0, 4, .01, v => v.toFixed(2)) : slider('acidColor', 'Faltfarbe', 0, 2, .01, v => v.toFixed(2))}
++    </div>
++    <p className="my-2 text-[10px] text-neutral-500">Regler wirken auf diesen Hörpfad. {reader !== 'vocal' && '„Figur · auto“ übernimmt die bisherige Spielweise; Bewegen des Reglers setzt einen festen Wert.'} Laufende Vorschauen werden nach einer kurzen Pause aktualisiert. Beim Sichern werden die Reglerwerte je Hörpfad im Projekt gespeichert. Ausklang wirkt innerhalb der Figur; leere Stellen bleiben Pausen.</p>
++    <button type="button" disabled={!available || busy} onClick={preview} className="rounded border border-fuchsia-600 px-3 py-1 text-xs disabled:opacity-40">{busy ? 'Klang wird berechnet …' : `${name} mit diesen Werten hören`}</button>
++  </details>;
++}
+--- a/src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/carrierIntegralLibraryIntent.ts
++++ b/src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/carrierIntegralLibraryIntent.ts
+@@ -84,6 +84,7 @@
+     synthLabPatch: args.snapshot.carrierIntegralSynthLab
+       ? {
+           ...args.snapshot.carrierIntegralSynthLab,
++          readerSettings: args.snapshot.carrierIntegralSynthLab.readerSettings ?? {},
+           source: 'project',
+         }
+       : null,
+@@ -138,6 +139,7 @@
+       ? {
+           presetId: args.storedSynthLab.presetId,
+           paramsPatch: { ...args.storedSynthLab.paramsPatch },
++          readerSettings: args.storedSynthLab.readerSettings ?? {},
+           source: 'project',
+         }
+       : null,
+--- a/src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/useCarrierIntegralAuditionSession.ts
++++ b/src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/useCarrierIntegralAuditionSession.ts
+@@ -1,4 +1,4 @@
+-import { useEffect, useState } from "react";
++import { useEffect, useRef, useState } from "react";
+ import { loadForgeProject, type ForgeProjectMeta } from "../../projectLibrary";
+ import {
+   auditionForgeProjectCarrierIntegral,
+@@ -107,24 +107,23 @@
+     auditionLibraryEntry(entry, machineId, session.auditionValueSource);
+   };
+ 
++  const busyRef = useRef(auditionBusyKey);
++  busyRef.current = auditionBusyKey;
++  const auditionRef = useRef(auditionLibraryEntry);
++  auditionRef.current = auditionLibraryEntry;
++
+   useEffect(() => {
+     const selectedProject = args.selectedProject;
+     if (!selectedProject || !lastPreviewMachineId) return undefined;
+-    const handle = window.setTimeout(() => {
+-      if (
+-        shouldRefreshCarrierIntegralPreviewSession({
+-          selectedProjectAvailable: true,
+-          lastPreviewMachineId,
+-          auditionBusyKey,
+-        })
+-      ) {
+-        auditionLibraryEntry(
+-          selectedProject,
+-          lastPreviewMachineId,
+-          "right-override",
+-        );
++    let handle: number;
++    const refresh = () => {
++      // A slider movement while a previous load/render is pending must not be lost.
++      if (busyRef.current) { handle = window.setTimeout(refresh, 40); return; }
++      if (shouldRefreshCarrierIntegralPreviewSession({selectedProjectAvailable: true,lastPreviewMachineId,auditionBusyKey: null})) {
++        auditionRef.current(selectedProject,lastPreviewMachineId,"right-override");
+       }
+-    }, CARRIER_INTEGRAL_PREVIEW_REAUDITION_DELAY_MS);
++    };
++    handle = window.setTimeout(refresh, CARRIER_INTEGRAL_PREVIEW_REAUDITION_DELAY_MS);
+     return () => window.clearTimeout(handle);
+   }, [
+     previewPitchSemitones,
+@@ -132,6 +131,7 @@
+     previewBpm,
+     args.synthLab.presetId,
+     args.synthLab.paramsPatch,
++    args.synthLab.readerSettings,
+     args.harmonicXplore.profileId,
+     args.harmonicXplore.count,
+     args.harmonicXplore.rolloff,
+--- a/src/features/l3lab/spectralForge/integral/carrierIntegralAuditionRoutes.ts
++++ b/src/features/l3lab/spectralForge/integral/carrierIntegralAuditionRoutes.ts
+@@ -241,6 +241,7 @@
+     gain: args.gain,
+     maxVoices: args.maxVoices,
+     timbre: args.timbre,
++    readerSettings: context.synthLab.readerSettings,
+   });
+   const cacheKey = buildCarrierIntegralRenderedPreviewCacheKey({
+     machineId: request.machineId,
+@@ -261,6 +262,7 @@
+       gain: args.gain,
+       maxVoices: args.maxVoices,
+       timbre: args.timbre,
++    readerSettings: context.synthLab.readerSettings,
+     }).buffer,
+   );
+   return { cacheHit: renderedPreview.cacheHit, cacheKey, rendered: !renderedPreview.cacheHit, buffer: renderedPreview.buffer };
+--- a/src/features/l3lab/spectralForge/integral/carrierIntegralBertHarmonicPolytracePreview.ts
++++ b/src/features/l3lab/spectralForge/integral/carrierIntegralBertHarmonicPolytracePreview.ts
+@@ -1,3 +1,5 @@
++import { createCeciliaVoice } from './carrierIntegralCeciliaVoice';
++import { resolveReaderParams, type CarrierIntegralReaderSettings } from './carrierIntegralReaderSettings';
+ import type { SpectralData } from '../audio/SpectralData';
+ import { computeSpektralSyntheseDescriptor } from './carrierIntegralSpektralSyntheseDescriptor';
+ import { carrierIntegralRootRelativePolytraceLogHzFromY } from './carrierIntegralPitchAxisContract';
+@@ -29,6 +31,7 @@
+   /** @deprecated use timbre: 'fm' for Antonia; kept for older call-sites. */
+   fm?: boolean;
+   timbre?: CarrierIntegralPolytraceTimbre;
++  readerSettings?: CarrierIntegralReaderSettings;
+ };
+ 
+ export type CarrierIntegralBertHarmonicPolytraceRenderResult = {
+@@ -48,6 +51,7 @@
+ }
+ 
+ function slewCoef(ms: number, sampleRate: number): number {
++  if (ms <= 0) return 1;
+   return 1 - Math.exp(-1 / Math.max(1, sampleRate * Math.max(0.001, ms / 1000)));
+ }
+ 
+@@ -59,16 +63,6 @@
+     hash = Math.imul(hash, 16777619) >>> 0;
+   }
+   return (hash / 0xffffffff) * 2 - 1;
+-}
+-
+-function safeTriangleFromPhase(phase: number): number {
+-  const normalized = ((phase / (Math.PI * 2)) % 1 + 1) % 1;
+-  return 1 - 4 * Math.abs(normalized - 0.5);
+-}
+-
+-function logBell(hz: number, centerHz: number, widthOctaves: number): number {
+-  const d = Math.log2(clamp(hz, 1, 24000) / Math.max(1, centerHz));
+-  return Math.exp(-(d * d) / Math.max(0.001, 2 * widthOctaves * widthOctaves));
+ }
+ 
+ function peakToRelativeLogHz(y: number, specHeight: number, anchorRootHz: number): number {
+@@ -153,10 +147,11 @@
+   gain: number;
+   maxVoices: number;
+   timbre?: CarrierIntegralPolytraceTimbre;
++  readerSettings?: CarrierIntegralReaderSettings;
+ }): string {
+   const descriptor = computeSpektralSyntheseDescriptor(args.spectralData);
+   return carrierIntegralHash31([
+-    CARRIER_INTEGRAL_BERT_HARMONIC_POLYTRACE_VERSION,
++    args.timbre === 'vocal' ? 'cecilia-c1-reference-voice' : CARRIER_INTEGRAL_BERT_HARMONIC_POLYTRACE_VERSION,
+     descriptor.descriptorKey,
+     descriptor.spectralStructureKey,
+     descriptor.hasMaterial ? 'material' : 'silent',
+@@ -166,6 +161,7 @@
+     Math.round(args.gain * 1000),
+     args.maxVoices,
+     args.timbre ?? 'acid',
++    ...(args.readerSettings?.[args.timbre ?? 'acid'] ? [JSON.stringify(resolveReaderParams(args.timbre ?? 'acid', args.readerSettings))] : []),
+   ].join('|'));
+ }
+ 
+@@ -180,7 +176,9 @@
+   const timbre = resolveCarrierIntegralPolytraceTimbre(options);
+   const fm = timbre === 'fm';
+   const vocal = timbre === 'vocal';
+-  const maxVoices = Math.max(4, Math.min(20, Math.round(options.maxVoices ?? (fm ? 12 : vocal ? 16 : 14))));
++  const controls = resolveReaderParams(timbre, options.readerSettings);
++  const custom = options.readerSettings?.[timbre];
++  const maxVoices = custom?.maxVoices !== undefined ? controls.maxVoices : Math.max(4, Math.min(20, Math.round(options.maxVoices ?? (fm ? 12 : vocal ? 16 : 14))));
+   const baseHz = clamp(options.baseHz, 16, 20000);
+   const gain = clamp(options.gain ?? DEFAULT_GAIN, 0, 1);
+   const channelData = new Float32Array(sampleCount);
+@@ -194,12 +192,16 @@
+     gain,
+     maxVoices,
+     timbre,
++    readerSettings: options.readerSettings,
+   });
+ 
+   if (!descriptor.hasMaterial || spectralData.width < 1 || spectralData.height < 1) {
+     return { buffer: buildAudioBuffer(channelData, sampleRate), audioIdentityKey, activeColumnRatio: 0, maxSimultaneousPeaks: 0, peak: 0 };
+   }
+ 
++  const phaseIdentityKey = buildCarrierIntegralBertHarmonicPolytracePreviewKey({spectralData,durationSec,sampleRate,baseHz,gain,
++    maxVoices: options.maxVoices ?? (fm ? 12 : vocal ? 16 : 14),timbre});
++  const vocalSample = vocal ? createCeciliaVoice(controls, sampleRate, maxVoices) : null;
+   const phases = new Float64Array(maxVoices * 4);
+   const voiceLogHz = new Float64Array(maxVoices).fill(Math.log2(baseHz));
+   const targetLogHz = new Float64Array(maxVoices).fill(Math.log2(baseHz));
+@@ -210,18 +212,18 @@
+   const matchedVoice = new Uint8Array(maxVoices);
+   const matchedPeak = new Uint8Array(maxVoices * 2);
+   for (let index = 0; index < phases.length; index += 1) {
+-    phases[index] = (seededSignedUnit(audioIdentityKey, index, 31) + 1) * Math.PI;
++    phases[index] = (seededSignedUnit(phaseIdentityKey, index, 31) + 1) * Math.PI;
+   }
+ 
+   const ratios = [1, 2, 3, 5];
+   const partialGains = [1.0, 0.18, 0.085, 0.045];
+   const twoPi = Math.PI * 2;
+   const detailBoost = clamp(descriptor.density * 0.45 + descriptor.registerSpan * 0.26 + descriptor.edgeDensity * 0.29, 0, 1);
+-  const attack = slewCoef(vocal ? 8.5 + (1 - descriptor.edgeDensity) * 7.5 : 4.8 + (1 - descriptor.edgeDensity) * 3.4, sampleRate);
+-  const release = slewCoef(26 + descriptor.horizontality * 18, sampleRate);
+-  const vocalReleaseActive = slewCoef(58 + descriptor.horizontality * 36, sampleRate);
+-  const vocalReleaseSilence = slewCoef(18, sampleRate);
+-  const pitchSlewFast = slewCoef(vocal ? 8.5 + descriptor.grainTexture * 6.5 : 5.6 + descriptor.grainTexture * 4.8, sampleRate);
++  const attack = slewCoef(custom?.attackMs !== undefined || vocal ? controls.attackMs : 4.8 + (1 - descriptor.edgeDensity) * 3.4, sampleRate);
++  const release = slewCoef(custom?.releaseMs !== undefined ? controls.releaseMs : 26 + descriptor.horizontality * 18, sampleRate);
++  const vocalReleaseActive = slewCoef(controls.releaseMs, sampleRate);
++  const vocalReleaseSilence = slewCoef(Math.min(controls.releaseMs, 36), sampleRate);
++  const pitchSlewFast = slewCoef(custom?.glideMs !== undefined || vocal ? controls.glideMs : 5.6 + descriptor.grainTexture * 4.8, sampleRate);
+   const grainSlew = slewCoef(22, sampleRate * Math.max(1, spectralData.width) / Math.max(1, sampleCount));
+   let lastX = -1;
+   let peak = 0;
+@@ -231,6 +233,7 @@
+   let currentActiveRatio = 0;
+   let currentColumnStillPainted = false;
+   let filterState = 0;
++  let emptySamples = 0;
+ 
+   for (let i = 0; i < sampleCount; i += 1) {
+     const ratio = i / Math.max(1, sampleCount - 1);
+@@ -306,6 +309,10 @@
+       }
+     }
+ 
++    if (vocal) {
++      emptySamples = currentColumnStillPainted ? 0 : emptySamples + 1;
++      if (emptySamples > sampleRate * .004) { voiceGain.fill(0); channelData[i] = 0; continue; }
++    }
+     const columnBody = clamp(currentColumnEnergy / Math.max(1, spectralData.height * 0.18), 0, 1);
+     const prismaticColor = clamp(descriptor.contrast * 0.26 + descriptor.entropy * 0.32 + currentActiveRatio * 0.22 + descriptor.edgeDensity * 0.2, 0, 1);
+     const voiceNorm = 1 / Math.sqrt(Math.max(1, maxVoices * (0.35 + columnBody * 0.65)));
+@@ -321,9 +328,13 @@
+       const grain = clamp(voiceGrain[v], 0, 1);
+       const voiceHz = Math.pow(2, voiceLogHz[v]);
+       const panlessWeight = voiceGain[v] * voiceNorm;
++      if (vocalSample) {
++        out += vocalSample(v, voiceHz, i / sampleRate) * panlessWeight;
++        continue;
++      }
+       for (let o = 0; o < ratios.length; o += 1) {
+         const phaseIndex = v * ratios.length + o;
+-        const detuneCents = (o === 0 ? 0 : seededSignedUnit(audioIdentityKey, v, o) * (1 - grain) * (3.5 + prismaticColor * 7));
++        const detuneCents = (o === 0 ? 0 : seededSignedUnit(phaseIdentityKey, v, o) * (1 - grain) * (3.5 + prismaticColor * 7));
+         const hz = clamp(voiceHz * ratios[o]! * Math.pow(2, detuneCents / 1200), 10, sampleRate * 0.45);
+         phases[phaseIndex] += (twoPi * hz) / sampleRate;
+         if (phases[phaseIndex] > twoPi) phases[phaseIndex] -= twoPi * Math.floor(phases[phaseIndex] / twoPi);
+@@ -331,21 +342,12 @@
+         const sine = Math.sin(phase);
+         const folded = Math.tanh(sine * (1 + prismaticColor * 0.82 + (1 - grain) * 0.38));
+         const saw = (phase / twoPi) * 2 - 1;
+-        const acid = Math.tanh((saw * 0.68 + sine * 0.42) * (1.05 + prismaticColor * 1.15));
+-        const f1 = 360 + columnBody * 320 + (1 - grain) * 70;
+-        const f2 = 820 + descriptor.vertCenter * 950 + prismaticColor * 260;
+-        const f3 = 2350 + descriptor.edgeDensity * 520 + grain * 180;
+-        const formant = vocal
+-          ? 0.22 + 0.70 * logBell(hz, f1, 0.34) + 0.62 * logBell(hz, f2, 0.28) + 0.34 * logBell(hz, f3, 0.22)
+-          : 1;
+-        const glottal = Math.tanh((sine * 0.76 + safeTriangleFromPhase(phase) * 0.18 + folded * 0.13) * (0.96 + prismaticColor * 0.24));
++        const acid = Math.tanh((saw * 0.68 + sine * 0.42) * (1.05 + prismaticColor * 1.15) * controls.acidColor);
+         const wave = fm
+-          ? Math.sin(phase + (0.4 + prismaticColor) * sine)
+-          : vocal
+-            ? glottal
+-            : sine * (0.72 - prismaticColor * 0.06) + folded * (0.10 + prismaticColor * 0.13) + acid * (0.13 + prismaticColor * 0.14);
+-        const baseTilt = fm ? (o ? 0.08 / o : 1) : (vocal ? ([1.0, 0.52, 0.34, 0.20][o] ?? partialGains[o]!) : partialGains[o]!);
+-        const tilt = baseTilt * (o === 0 ? 1 : (0.68 + columnBody * 0.18 + prismaticColor * 0.08)) * formant;
++          ? Math.sin(phase + (0.4 + prismaticColor) * controls.fmDepth * sine)
++          : sine * (0.72 - prismaticColor * 0.06) + folded * (0.10 + prismaticColor * 0.13) + acid * (0.13 + prismaticColor * 0.14);
++        const baseTilt = fm ? (o ? 0.08 / o : 1) : partialGains[o]!;
++        const tilt = baseTilt * (o === 0 ? 1 : (0.68 + columnBody * 0.18 + prismaticColor * 0.08));
+         out += wave * panlessWeight * tilt;
+       }
+     }
+@@ -354,10 +356,16 @@
+       filterState *= 0.35;
+       channelData[i] = 0;
+     } else {
+-      const filterCoef = vocal ? clamp(0.026 + columnBody * 0.024 + prismaticColor * 0.025, 0.022, 0.085) : clamp(0.050 + columnBody * 0.045 + prismaticColor * 0.055, 0.035, 0.17);
++      if (vocal) {
++        const shaped = Math.tanh(out * gain * controls.outputGain) * (emptySamples ? Math.max(0, 1-emptySamples/(sampleRate*.004)) : 1);
++        channelData[i] = shaped;
++        peak = Math.max(peak, Math.abs(shaped));
++        continue;
++      }
++      const filterCoef = clamp(0.050 + columnBody * 0.045 + prismaticColor * 0.055, 0.035, 0.17);
+       filterState += (out - filterState) * filterCoef;
+-      const smoothed = filterState + (out - filterState) * (vocal ? 0.075 + descriptor.edgeDensity * 0.08 : 0.16 + descriptor.edgeDensity * 0.18);
+-      const shaped = Math.tanh(smoothed * gain * (0.98 + descriptor.registerSpan * 0.14));
++      const smoothed = filterState + (out - filterState) * (0.16 + descriptor.edgeDensity * 0.18);
++      const shaped = Math.tanh(smoothed * gain * controls.outputGain * (0.98 + descriptor.registerSpan * 0.14));
+       channelData[i] = shaped;
+       peak = Math.max(peak, Math.abs(shaped));
+     }
+--- /dev/null
++++ b/src/features/l3lab/spectralForge/integral/carrierIntegralCeciliaReference.ts
+@@ -0,0 +1,4 @@
++// Fixed spectral body measured from P1.2 Vibrato-Vokal reconstruction, first 0.65 s.
++// Synthetic vowel reference, no speaker identity or raw-sample playback.
++export const CECILIA_REFERENCE_HZ = 199.834572;
++export const CECILIA_REFERENCE_AMPLITUDES = [0.0533437, 0.1280363, 0.7784623, 0.5341669, 0.0620899, 0.1369675, 0.2177907, 0.1049711, 0.0172901, 0.0059834, 0.0045256, 0.0039858, 0.0036316, 0.0035388, 0.003048, 0.0029331, 0.0024074, 0.0025647, 0.0024391, 0.0020912, 0.0018565, 0.0022511, 0.0020288, 0.0018316, 0.0016913, 0.0015208, 0.0014905, 0.0014174, 0.0015873, 0.0016795, 0.0014376, 0.0012828, 0.0009072, 0.0008462, 0.0008299, 0.0008723, 0.0008148, 0.000175, 0.0, 0.0];
+--- /dev/null
++++ b/src/features/l3lab/spectralForge/integral/carrierIntegralCeciliaVoice.ts
+@@ -0,0 +1,81 @@
++import { CECILIA_REFERENCE_AMPLITUDES as reference, CECILIA_REFERENCE_HZ } from './carrierIntegralCeciliaReference';
++import type { CarrierIntegralReaderParams } from './carrierIntegralReaderSettings';
++const SIZE = 1024;
++const TAU = Math.PI * 2;
++// Absolute-Hz tract landmarks. Pitch changes the excitation, not these resonances.
++const vowels = [[650, 1400, 2600], [450, 1900, 2800], [300, 2300, 3000], [450, 900, 2500], [300, 700, 2400]];
++function sampleReference(hz: number): number {
++    const position = Math.max(0, hz / CECILIA_REFERENCE_HZ - 1);
++    const lo = Math.floor(position), mix = position - lo;
++    return (reference[lo] ?? .00005) * (1 - mix) + (reference[lo + 1] ?? .00005) * mix;
++}
++function tractMap(hz: number, params: CarrierIntegralReaderParams): number {
++    const v = Math.min(3, Math.floor(params.vowel)), f = params.vowel - v;
++    const size = Math.pow(2, params.formantShift / 12);
++    const target = [0, ...vowels[v]!.map((x, i) => (x * (1 - f) + vowels[v + 1]![i]! * f) * size), 7200 * size];
++    const original = [0, ...vowels[0]!, 7200];
++    let band = 0;
++    while (band < target.length - 2 && hz > target[band + 1]!)
++        band++;
++    const t = (hz - target[band]!) / (target[band + 1]! - target[band]!);
++    return original[band]! + t * (original[band + 1]! - original[band]!);
++}
++/** Band-limited harmonic source/tract model. Tables share phases across pitch bands,
++ * so interpolation changes timbre smoothly without randomizing phase or notes. */
++export function createCeciliaVoice(params: CarrierIntegralReaderParams, sampleRate: number, voices: number) {
++    const tables = new Map<number, Float32Array>();
++    const phases = new Float64Array(voices);
++    const noise = new Uint32Array(voices);
++    const airLow = new Float64Array(voices), airHigh = new Float64Array(voices);
++    for (let v = 0; v < voices; v++) {
++        phases[v] = ((v * .61803398875) % 1) * SIZE;
++        noise[v] = 0x9e3779b9 ^ ((v + 1) * 1234567);
++    }
++    function table(note: number): Float32Array {
++        const cached = tables.get(note);
++        if (cached)
++            return cached;
++        const hz = 440 * Math.pow(2, (note - 69) / 12);
++        const result = new Float32Array(SIZE);
++        // Upper table bound protects both ends of the semitone interpolation interval.
++        const limit = Math.min(128, Math.floor(sampleRate * .45 / (hz * Math.pow(2, 1 / 12))));
++        for (let h = 1; h <= limit; h++) {
++            const harmonicHz = h * hz;
++            const amp = sampleReference(tractMap(harmonicHz, params))
++                * Math.pow(Math.max(.25, harmonicHz / 700), (params.presence - .5) * 1.4);
++            // Coherent pulse-like excitation; one phase clock for all harmonics.
++            const offset = -h * .37 + Math.sin(h * .81) * .18;
++            for (let i = 0; i < SIZE; i++)
++                result[i] += amp * Math.cos(TAU * h * i / SIZE + offset);
++        }
++        // Fixed gain calibration: vowel/presence controls retain meaningful level changes.
++        for (let i = 0; i < SIZE; i++)
++            result[i] *= .72;
++        tables.set(note, result);
++        return result;
++    }
++    function read(data: Float32Array, phase: number) { const i = Math.floor(phase), f = phase - i; return data[i]! * (1 - f) + data[(i + 1) % SIZE]! * f; }
++    return (voice: number, baseHz: number, time: number): number => {
++        const drift = params.humanize * (4 * Math.sin(TAU * .71 * time + voice * 1.7) + 2 * Math.sin(TAU * 1.13 * time + voice * .9));
++        const onset = 1 - Math.exp(-time / .12);
++        const vibrato = params.vibratoCents * onset * Math.sin(TAU * params.vibratoHz * time + voice * .43);
++        const hz = Math.max(16, Math.min(sampleRate * .4, baseHz * Math.pow(2, (vibrato + drift) / 1200)));
++        const note = 69 + 12 * Math.log2(hz / 440), lo = Math.floor(note), f = note - lo;
++        phases[voice] = (phases[voice]! + hz * SIZE / sampleRate) % SIZE;
++        const phase = phases[voice]!;
++        const periodic = read(table(lo), phase) * (1 - f) + read(table(lo + 1), phase) * f;
++        let n = noise[voice]!;
++        n ^= n << 13;
++        n ^= n >>> 17;
++        n ^= n << 5;
++        noise[voice] = n >>> 0;
++        const white = (noise[voice]! / 4294967295) * 2 - 1;
++        airLow[voice] += (white - airLow[voice]!) * (1 - Math.exp(-TAU * 3000 / sampleRate));
++        airHigh[voice] += (airLow[voice]! - airHigh[voice]!) * (1 - Math.exp(-TAU * 650 / sampleRate));
++        // Breath follows the glottal opening and note envelope, not a continuous noise bed.
++        const opening = .2 + .8 * Math.pow(Math.max(0, Math.sin(TAU * phase / SIZE)), 2);
++        const air = (airLow[voice]! - airHigh[voice]!) * opening * params.breath * .55;
++        const shimmer = 1 + params.humanize * .025 * Math.sin(TAU * 2.37 * time + voice);
++        return periodic * shimmer + air;
++    };
++}
+--- /dev/null
++++ b/src/features/l3lab/spectralForge/integral/carrierIntegralReaderSettings.ts
+@@ -0,0 +1,66 @@
++export type PolytraceReader = 'fm' | 'acid' | 'vocal';
++export type CarrierIntegralReaderParams = {
++    maxVoices: number;
++    attackMs: number;
++    releaseMs: number;
++    glideMs: number;
++    outputGain: number;
++    vowel: number;
++    formantShift: number;
++    breath: number;
++    presence: number;
++    vibratoCents: number;
++    vibratoHz: number;
++    humanize: number;
++    fmDepth: number;
++    acidColor: number;
++};
++export type CarrierIntegralReaderSettings = Partial<Record<PolytraceReader, Partial<CarrierIntegralReaderParams>>>;
++const ranges: Record<keyof CarrierIntegralReaderParams, [
++    number,
++    number
++]> = {
++    maxVoices: [1, 20], attackMs: [2, 240], releaseMs: [8, 300], glideMs: [0, 180], outputGain: [0, 1.5],
++    vowel: [0, 4], formantShift: [-10, 10], breath: [0, 1], presence: [0, 1],
++    vibratoCents: [0, 120], vibratoHz: [2, 8], humanize: [0, 1], fmDepth: [0, 4], acidColor: [0, 2],
++};
++export function readerForMachine(machine: string): PolytraceReader | null {
++    return machine === 'branch-a-line-traffic' ? 'fm' : machine === 'branch-b573-synth-window' ? 'acid' : machine === 'branch-c-interval-body' ? 'vocal' : null;
++}
++export function resolveReaderParams(reader: PolytraceReader, settings?: CarrierIntegralReaderSettings): CarrierIntegralReaderParams {
++    const result: CarrierIntegralReaderParams = { maxVoices: reader === 'fm' ? 12 : reader === 'acid' ? 14 : 16,
++        attackMs: 14, releaseMs: 72, glideMs: 14, outputGain: 1,
++        vowel: 0, formantShift: 0, breath: .06, presence: .5, vibratoCents: 45, vibratoHz: 5, humanize: .22,
++        fmDepth: 1, acidColor: 1 };
++    for (const key of Object.keys(ranges) as (keyof CarrierIntegralReaderParams)[]) {
++        const value = settings?.[reader]?.[key];
++        if (typeof value === 'number' && Number.isFinite(value))
++            result[key] = Math.min(ranges[key][1], Math.max(ranges[key][0], value));
++    }
++    result.maxVoices = Math.round(result.maxVoices);
++    return result;
++}
++export function normalizeReaderSettings(input?: CarrierIntegralReaderSettings): CarrierIntegralReaderSettings {
++    const result: CarrierIntegralReaderSettings = {};
++    for (const reader of ['fm', 'acid', 'vocal'] as const) {
++        if (!input?.[reader] || typeof input[reader] !== 'object')
++            continue;
++        const resolved = resolveReaderParams(reader, input);
++        const patch: Partial<CarrierIntegralReaderParams> = {};
++        for (const key of Object.keys(ranges) as (keyof CarrierIntegralReaderParams)[]) {
++            if (typeof input[reader]?.[key] === 'number' && Number.isFinite(input[reader]?.[key]))
++                patch[key] = resolved[key];
++        }
++        result[reader] = patch;
++    }
++    return result;
++}
++export const CECILIA_VOICE_PRESETS: {
++    label: string;
++    params: Partial<CarrierIntegralReaderParams>;
++}[] = [
++    { label: 'Vokal · P1.2', params: {} },
++    { label: 'Sanftes U', params: { vowel: 4, formantShift: -2, breath: .15, vibratoCents: 24, presence: .25 } },
++    { label: 'Helles E', params: { vowel: 1, formantShift: 2, breath: .04, vibratoCents: 36, presence: .7 } },
++    { label: 'Hauchstimme', params: { vowel: .3, breath: .65, vibratoCents: 20, humanize: .5, presence: .35 } },
++];
+--- a/src/features/l3lab/spectralForge/integral/carrierIntegralSynthLab.ts
++++ b/src/features/l3lab/spectralForge/integral/carrierIntegralSynthLab.ts
+@@ -1,3 +1,4 @@
++import { normalizeReaderSettings, type CarrierIntegralReaderSettings } from './carrierIntegralReaderSettings';
+ import { carrierIntegralHash31, carrierIntegralRound3 } from './carrierIntegralStableIdentity';
+ import type { RootFollowCarrierTimbreSnapshot } from '../../../xensonar/rootFollow/rootFollowTypes';
+ 
+@@ -24,6 +25,7 @@
+   version: 'carrier-integral-synth-lab-v1';
+   presetId: string;
+   paramsPatch: Partial<CarrierIntegralSynthLabParams>;
++  readerSettings?: CarrierIntegralReaderSettings;
+   updatedAt: number | null;
+   source: 'default' | 'user' | 'project' | 'timbre-extract';
+ };
+@@ -203,6 +205,7 @@
+     version: 'carrier-integral-synth-lab-v1',
+     presetId,
+     paramsPatch: { ...(incoming?.paramsPatch ?? base.paramsPatch ?? {}) },
++    readerSettings: normalizeReaderSettings(incoming?.readerSettings ?? base.readerSettings),
+     updatedAt: typeof incoming?.updatedAt === 'number' ? incoming.updatedAt : base.updatedAt,
+     source: incoming?.source ?? base.source,
+   };
+--- a/src/features/l3lab/spectralForge/integral/carrierIntegralTransferExecutionPhases.ts
++++ b/src/features/l3lab/spectralForge/integral/carrierIntegralTransferExecutionPhases.ts
+@@ -1,3 +1,5 @@
++import { readerForMachine } from './carrierIntegralReaderSettings';
++import { renderCarrierIntegralBertHarmonicPolytracePreviewBuffer } from './carrierIntegralBertHarmonicPolytracePreview';
+ import { audioEngine } from "../audio/AudioEngine";
+ import { recordCarrierIntegralTransferDescriptorShadowReport } from "./carrierIntegralTransferDebugBoundary";
+ import { buildSpectralDataFromProjectSnapshot } from "./carrierIntegralSnapshotSpectralData";
+@@ -146,7 +148,8 @@
+   } = executionPlan;
+ 
+   const shouldBypassMaterialCache = args.machineId === "harmonic-xplore-direct-carrier"
+-    || args.machineId === "spektral-synthese-body";
++    || args.machineId === "spektral-synthese-body"
++    || readerForMachine(args.machineId) !== null;
+   const cachedBuffer = shouldBypassMaterialCache
+     ? null
+     : getCachedMaterialBodyPreviewBuffer(materialBodyPreviewCacheKey);
+@@ -212,6 +215,20 @@
+     transferPlan,
+   } = executionPlan;
+ 
++  const reader = readerForMachine(args.machineId);
++  if (reader) {
++    const rendered = renderCarrierIntegralBertHarmonicPolytracePreviewBuffer({
++      spectralData, durationSec, sampleRate: 48000, baseHz: artifact.baseHz ?? 110,
++      timbre: reader, gain: reader === 'fm' ? .46 : reader === 'acid' ? .52 : .48,
++      maxVoices: reader === 'fm' ? 12 : reader === 'acid' ? 14 : 16,
++      readerSettings: executionPlan.activeSynthLab.readerSettings,
++    });
++    // Preview volume is a playback gain; exported material bakes that same gain.
++    const pcm = rendered.buffer.getChannelData(0);
++    for (let i=0;i<pcm.length;i++) pcm[i] *= executionPlan.previewGain;
++    return {buffer: rendered.buffer, audioIdentityKey: carrierIntegralHash31(`${rendered.audioIdentityKey}|gain:${executionPlan.previewGain}`),
++      audioIdentitySource: 'polytrace-reader-renderer'};
++  }
+   switch (transferPlan.renderSource) {
+     case "raw-spectral-buffer":
+       if (args.machineId === "harmonic-xplore-direct-carrier") {
+--- a/src/features/l3lab/spectralForge/state/storeTypes.ts
++++ b/src/features/l3lab/spectralForge/state/storeTypes.ts
+@@ -163,7 +163,7 @@
+   setCarrierIntegralSelection: (patch: CarrierIntegralSelectionPatch) => void;
+   resetCarrierIntegralSelection: () => void;
+   carrierIntegralSynthLab: CarrierIntegralSynthLabSelection;
+-  setCarrierIntegralSynthLab: (patch: Partial<Pick<CarrierIntegralSynthLabSelection, 'presetId' | 'paramsPatch' | 'source'>>) => void;
++  setCarrierIntegralSynthLab: (patch: Partial<Pick<CarrierIntegralSynthLabSelection, 'presetId' | 'paramsPatch' | 'readerSettings' | 'source'>>) => void;
+   resetCarrierIntegralSynthLab: () => void;
+   carrierIntegralHarmonicXplore: CarrierIntegralHarmonicXploreSelection;
+   setCarrierIntegralHarmonicXplore: (patch: CarrierIntegralHarmonicXploreSelectionPatch) => void;
+--- /dev/null
++++ b/tools/check-spectralforge-cecilia-browser-c1.mjs
+@@ -0,0 +1,75 @@
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import {pathToFileURL} from 'node:url';
++const option=(name,fallback)=>{const i=process.argv.indexOf(name);return i<0?fallback:process.argv[i+1];};
++const {chromium}=await import(pathToFileURL(option('--playwright','/opt/codex/runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs')).href);
++const browser=await chromium.launch({headless:true,executablePath:option('--chromium','/workspace/scratch/41a01b572856/forge_donor_work/browser-bin/chromium'),args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--autoplay-policy=no-user-gesture-required']});
++const report={nativeWebAudio:true,checks:[],buffers:[]};
++try {
++ const page=await browser.newPage({viewport:{width:1440,height:1000}}), errors=[];
++ page.on('pageerror',e=>errors.push(String(e)));
++ await page.addInitScript(()=>{window.__readerBuffers=[];const original=AudioContext.prototype.createBufferSource;
++ AudioContext.prototype.createBufferSource=function(...args){const source=original.apply(this,args),start=source.start;
++ source.start=function(...params){if(source.buffer)window.__readerBuffers.push(source.buffer);return start.apply(this,params);};return source;};});
++ await page.goto(pathToFileURL(path.resolve(option('--html','dist/index.html'))).href);
++ await page.getByRole('button',{name:'II. MATERIALSCHMIEDE',exact:true}).click();await page.getByRole('button',{name:/^SpectralForge/i}).click();
++ const canvas=page.locator('canvas[class="absolute inset-0"]').first();await canvas.scrollIntoViewIfNeeded();const b=await canvas.boundingBox();
++ await page.mouse.move(b.x+b.width*.12,b.y+b.height*.67);await page.mouse.down();await page.mouse.move(b.x+b.width*.75,b.y+b.height*.61,{steps:30});await page.mouse.up();
++ await page.getByRole('button',{name:/GESTALT-PROJEKTE/i}).click();
++ const manager=page.locator('[data-xensonar-carrier-integral-verwalten="true"]');
++ await manager.getByLabel('Name für Sicherung').fill('Cecilia C1 Browserprobe');await manager.getByRole('button',{name:'Neu sichern',exact:true}).click();
++ const deck=manager.locator('[data-xensonar-carrier-integral-focus-deck="true"]');await deck.waitFor();
++ const count=()=>page.evaluate(()=>window.__readerBuffers.length);
++ async function started(action){const before=await count();await action();await page.waitForFunction(n=>window.__readerBuffers.length>n,before,{timeout:45000});
++  const s=await page.evaluate(()=>{const b=window.__readerBuffers.at(-1),a=b.getChannelData(0);let hash=2166136261,power=0,peak=0;for(const x of a){hash=Math.imul(hash^Math.round(x*1e7),16777619);power+=x*x;peak=Math.max(peak,Math.abs(x));}return {hash:hash>>>0,peak,rms:Math.sqrt(power/a.length),duration:b.duration,length:a.length,sampleRate:b.sampleRate};});
++  report.buffers.push(s);return s;}
++ const normal=await started(()=>deck.getByRole('button',{name:/Cecilia/}).click());assert.ok(normal.rms>.001);
++ const vocal=manager.locator('[data-cecilia-reader-lab="vocal"]');assert.equal(await vocal.getByRole('slider').count(),12);
++ assert.equal(await vocal.getByRole('slider',{name:'FM-Tiefe',exact:true}).count(),0);
++ const u=await started(()=>vocal.getByRole('slider',{name:'Vokal · A–E–I–O–U',exact:true}).press('End'));assert.notEqual(u.hash,normal.hash);
++ const dry=await started(()=>vocal.getByRole('slider',{name:'Vibrato-Tiefe',exact:true}).press('Home'));assert.notEqual(dry.hash,u.hash);
++ const mute=await started(()=>vocal.getByRole('slider',{name:'Körperpegel',exact:true}).press('Home'));assert.equal(mute.peak,0);
++ await started(()=>vocal.getByRole('slider',{name:'Körperpegel',exact:true}).press('End'));
++ report.checks.push('project-save, Cecilia audition, 12 matching controls, native PCM changes and true mute');
++ await started(()=>deck.getByRole('button',{name:/Antonia/}).click());const fm=manager.locator('[data-cecilia-reader-lab="fm"]');assert.equal(await fm.getByRole('slider').count(),6);
++ const deep=await started(()=>fm.getByRole('slider',{name:'FM-Tiefe',exact:true}).press('End'));assert.ok(deep.rms>.001);
++ await started(()=>deck.getByRole('button',{name:/Cecilia/}).click());assert.equal(await vocal.getByRole('slider',{name:'Vokal · A–E–I–O–U',exact:true}).inputValue(),'4');
++ assert.equal(await vocal.getByRole('slider',{name:'Vibrato-Tiefe',exact:true}).inputValue(),'0');report.checks.push('different path panels and independent settings on return to Cecilia');
++ await started(()=>vocal.getByRole('button',{name:'Hauchstimme',exact:true}).click());
++ await manager.getByLabel('Name für Sicherung').fill('Cecilia C1 Gespeicherte Stimme');await manager.getByRole('button',{name:'Neu sichern',exact:true}).click();
++ await page.waitForTimeout(400);
++ const stored=await page.evaluate(async()=>{const db=await new Promise((r,j)=>{const q=indexedDB.open('xensonar-spectral-forge-projects');q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error);});
++ const records=await new Promise((r,j)=>{const q=db.transaction('forgeProjects').objectStore('forgeProjects').getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error);});db.close();return records.find(x=>x.name==='Cecilia C1 Gespeicherte Stimme').snapshot.carrierIntegralSynthLab.readerSettings;});
++ assert.equal(stored.vocal.breath,.65);assert.equal(stored.fm.fmDepth,4);
++ await started(()=>vocal.getByRole('button',{name:'Cecilia zurücksetzen',exact:true}).click());
++ await manager.locator('[data-xensonar-carrier-integral-library-section="true"]').getByRole('button',{name:/Cecilia C1 Gespeicherte Stimme/}).click();
++ await page.waitForFunction(()=>document.querySelector('[data-xensonar-carrier-integral-verwalten="true"] [data-cecilia-reader-lab="vocal"] input[aria-label="Atem"]')?.value==='0.65');
++ assert.equal(await vocal.getByRole('slider',{name:'Atem',exact:true}).inputValue(),'0.65');report.checks.push('new project stores all path banks; selecting saved project restores vocal and FM settings');
++ // Actual export: read the registered material WAV from the app's own IndexedDB.
++ await manager.getByRole('button',{name:'An Materialspur senden',exact:true}).click();
++ await page.waitForTimeout(1200);
++ const material=await page.evaluate(async()=>{const db=await new Promise((r,j)=>{const q=indexedDB.open('xensonar-material-library');q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error);});
++ const records=await new Promise((r,j)=>{const q=db.transaction('materials').objectStore('materials').getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error);});db.close();
++ const record=records.find(x=>x.name?.includes('Cecilia')||x.meta?.name?.includes('Cecilia'))??records.at(-1);if(!record)return null;
++ const b=await record.blob.arrayBuffer();return {keys:Object.keys(record),rootHz:record.rootHz,durationSec:record.durationSec,audioIdentitySource:record.audioIdentitySource,bytes:b.byteLength,name:record.name,base64:btoa(Array.from(new Uint8Array(b),x=>String.fromCharCode(x)).join(''))};});
++ assert.ok(material?.bytes>44,'exported WAV missing');
++ assert.equal(material.audioIdentitySource,'polytrace-reader-renderer');
++ const output=path.resolve(option('--out','../evidence'));fs.mkdirSync(output,{recursive:true});fs.writeFileSync(path.join(output,'native_cecilia_export.wav'),Buffer.from(material.base64,'base64'));
++ const project=await page.evaluate(async()=>{const db=await new Promise((r,j)=>{const q=indexedDB.open('xensonar-spectral-forge-projects');q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error);});
++ const records=await new Promise((r,j)=>{const q=db.transaction('forgeProjects').objectStore('forgeProjects').getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error);});db.close();
++ const s=records.find(x=>x.name==='Cecilia C1 Gespeicherte Stimme').snapshot;const bytes=new Uint8Array(s.spectralSnapshot.buffer,s.spectralSnapshot.byteOffset,s.spectralSnapshot.byteLength);
++ let binary='';for(let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
++ return {raw:btoa(binary),readerSettings:s.carrierIntegralSynthLab.readerSettings,bars:s.materialExport.bars};});
++ fs.writeFileSync(path.join(output,'native_project_spectrum.bin'),Buffer.from(project.raw,'base64'));delete project.raw;
++ fs.writeFileSync(path.join(output,'native_project_params.json'),JSON.stringify({...project,rootHz:material.rootHz,bpm:108,previewGain:.82*.92},null,2));
++ delete material.base64;report.material=material;report.checks.push('actual Cecilia material export registers a nonempty native WAV');
++ await page.screenshot({path:path.join(output,'cecilia_lab.png'),fullPage:false});
++ const beforeClose=await count();
++ await vocal.getByRole('slider',{name:'Präsenz',exact:true}).press('ArrowRight');
++ await manager.getByRole('button',{name:'Fenster schließen',exact:true}).click();await page.waitForTimeout(600);
++ assert.equal(await count(),beforeClose,'closing manager restarts a queued preview');
++ report.checks.push('closing manager cancels pending slider refresh');
++ assert.deepEqual(errors,[]);report.checks.push('no uncaught browser exceptions');
++ fs.writeFileSync(path.join(output,'browser-results.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
++} finally {await browser.close();}
+--- /dev/null
++++ b/tools/check-spectralforge-cecilia-c1.mjs
+@@ -0,0 +1,82 @@
++import fs from 'node:fs';
++import path from 'node:path';
++import assert from 'node:assert/strict';
++import ts from './typescript-runtime.mjs';
++const cache=new Map();
++function load(file) {file=path.resolve(file);if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
++ const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
++ new Function('module','exports','require',js)(m,m.exports,id=>load(path.resolve(path.dirname(file),id+'.ts')));return m.exports;}
++// Pure DSP harness: AudioBuffer is only the result container, synthesis remains real.
++globalThis.AudioBuffer=class {constructor({length,sampleRate,numberOfChannels}){this.sampleRate=sampleRate;this.length=length;this.duration=length/sampleRate;this.data=Array.from({length:numberOfChannels},()=>new Float32Array(length));}getChannelData(i){return this.data[i];}};
++const base='src/features/l3lab/spectralForge/';
++const {SpectralData}=load(base+'audio/SpectralData.ts');
++const {renderCarrierIntegralBertHarmonicPolytracePreviewBuffer:render}=load(base+'integral/carrierIntegralBertHarmonicPolytracePreview.ts');
++const {resolveReaderParams,normalizeReaderSettings}=load(base+'integral/carrierIntegralReaderSettings.ts');
++const {normalizeCarrierIntegralSynthLabSelection}=load(base+'integral/carrierIntegralSynthLab.ts');
++const {createCeciliaVoice}=load(base+'integral/carrierIntegralCeciliaVoice.ts');
++const option=name=>{const i=process.argv.indexOf(name);return i<0?null:process.argv[i+1];};
++const out=path.resolve(option('--out')??'reports/cecilia-c1');fs.mkdirSync(out,{recursive:true});
++function wav(name,pcm,sr=48000) {const b=Buffer.alloc(44+pcm.length*2);b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(sr,24);b.writeUInt32LE(sr*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(pcm.length*2,40);pcm.forEach((x,i)=>b.writeInt16LE(Math.round(Math.min(1,Math.max(-1,x))*32767),44+i*2));fs.writeFileSync(path.join(out,name+'.wav'),b);}
++function stats(pcm) {let peak=0,power=0;for(const x of pcm){assert.ok(Number.isFinite(x));peak=Math.max(peak,Math.abs(x));power+=x*x;}return {peak,rms:Math.sqrt(power/pcm.length)};}
++function delta(a,b){return Math.sqrt(a.reduce((sum,x,i)=>sum+(x-b[i])**2,0)/a.length);}
++const line=new SpectralData(120,65),figure=new SpectralData(120,65),empty=new SpectralData(120,65);
++for(let x=0;x<120;x++) {line.set(x,32,.85);if(x>=43&&x<=56)continue;const y=Math.round(32+8*Math.sin(x/18));figure.set(x,y,x>90?.25:.85);if(x>65)figure.set(x,20,.55);}
++const opts={spectralData:figure,durationSec:3,sampleRate:48000,baseHz:200,gain:.48,maxVoices:16,timbre:'vocal'};
++const checks=[], clips=[];
++function capture(name,result){const pcm=result.buffer.getChannelData(0);const s=stats(pcm);assert.ok(s.peak<1);wav(name,pcm);clips.push({name,...s});return pcm;}
++const current=render(opts),pcm=capture('cecilia_c1_figur',current);
++assert.ok(stats(pcm).rms>.01);assert.equal(current.buffer.duration,3);
++assert.equal(delta(pcm,render(opts).buffer.getChannelData(0)),0);checks.push('deterministic native DSP, duration and finite bounded output');
++assert.equal(stats(render({...opts,spectralData:empty}).buffer.getChannelData(0)).peak,0);
++const gap=pcm.slice(Math.round(3*48000*.42),Math.round(3*48000*.45));assert.equal(stats(gap).peak,0);checks.push('empty figure and interior painted pause remain silent');
++const changes={vowel:3.4,formantShift:-7,breath:.85,presence:.95,vibratoCents:0,vibratoHz:7.5,humanize:1,attackMs:220,releaseMs:250,glideMs:160,maxVoices:1,outputGain:.25};
++for(const [key,value] of Object.entries(changes)) {
++ const result=render({...opts,readerSettings:{vocal:{[key]:value}}});
++ assert.notEqual(result.audioIdentityKey,current.audioIdentityKey);
++ const changed=result.buffer.getChannelData(0),difference=delta(pcm,changed);assert.ok(difference>1e-4,`${key}: no actual DSP effect`);
++ clips.push({control:key,value,difference,...stats(changed)});
++ if(['vowel','breath','vibratoCents'].includes(key)) capture('cecilia_c1_'+key,result);
++}
++assert.equal(stats(render({...opts,readerSettings:{vocal:{outputGain:0}}}).buffer.getChannelData(0)).peak,0);
++checks.push('all 12 visible Cecilia controls reach samples; zero output gain is true silence');
++for(const vowel of [0,1,2,3,4]) {
++ const parameters=resolveReaderParams('vocal',{vocal:{vowel,vibratoCents:0,humanize:0,breath:0}});
++ const voice=createCeciliaVoice(parameters,48000,1);const data=Float32Array.from({length:48000},(_,i)=>voice(0,200,i/48000)*.35);
++ wav('cecilia_c1_vokal_'+vowel,data); // same 200 Hz source for objective vowel/F0 analysis
++}
++const persisted=normalizeCarrierIntegralSynthLabSelection({readerSettings:{vocal:{vowel:2.4,breath:.7},fm:{fmDepth:2},acid:{acidColor:.4}}});
++const restored=normalizeCarrierIntegralSynthLabSelection(JSON.parse(JSON.stringify(persisted)));
++assert.deepEqual(restored.readerSettings,persisted.readerSettings);assert.equal(resolveReaderParams('vocal',restored.readerSettings).vowel,2.4);
++assert.equal(resolveReaderParams('fm',restored.readerSettings).fmDepth,2);
++assert.deepEqual(normalizeReaderSettings({vocal:{vowel:NaN,formantShift:100,maxVoices:-10}}),{vocal:{formantShift:10,maxVoices:1}});
++checks.push('independent path banks, JSON/project normalization and malformed-input clamps');
++for (const depth of [0,45]) {
++ const voice=createCeciliaVoice(resolveReaderParams('vocal',{vocal:{vibratoCents:depth,humanize:0,breath:0}}),48000,1);
++ wav('cecilia_c1_vibrato_'+depth,Float32Array.from({length:96000},(_,i)=>voice(0,200,i/48000)*.35));
++}
++const baseline=option('--baseline');
++if(baseline) {
++ const old=load(path.join(baseline,base+'integral/carrierIntegralBertHarmonicPolytracePreview.ts')).renderCarrierIntegralBertHarmonicPolytracePreviewBuffer;
++ capture('cecilia_f1_figur',old(opts));
++ capture('cecilia_f1_ton_200',old({...opts,spectralData:line,durationSec:1}));
++ for(const timbre of ['fm','acid']) {const a=render({...opts,timbre}),b=old({...opts,timbre});assert.equal(a.audioIdentityKey,b.audioIdentityKey);assert.equal(delta(a.buffer.getChannelData(0),b.buffer.getChannelData(0)),0);}
++ checks.push('Antonia/Bert defaults sample-identical and key-identical to F1');
++}
++for(const [timbre,key,value] of [['fm','fmDepth',3],['acid','acidColor',.1]]) {
++ const normal=render({...opts,timbre}),changed=render({...opts,timbre,readerSettings:{[timbre]:{[key]:value}}});assert.ok(delta(normal.buffer.getChannelData(0),changed.buffer.getChannelData(0))>.001);
++}
++checks.push('Antonia FM-depth and Bert fold-color change their real engines');
++const native=option('--native-evidence');
++if(native) {
++ const meta=JSON.parse(fs.readFileSync(path.join(native,'native_project_params.json'),'utf8'));
++ const raw=fs.readFileSync(path.join(native,'native_project_spectrum.bin'));
++ const spectralData=new SpectralData(2048,512);spectralData.restoreData(new Float32Array(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength)));
++ const expected=render({spectralData,durationSec:meta.bars*4*60/meta.bpm,sampleRate:48000,baseHz:meta.rootHz,gain:.48,maxVoices:16,timbre:'vocal',readerSettings:meta.readerSettings}).buffer.getChannelData(0);
++ const actual=fs.readFileSync(path.join(native,'native_cecilia_export.wav'));assert.equal(actual.length,44+expected.length*2);
++ let maxPcmDelta=0;
++ for(let i=0;i<expected.length;i++) {const x=Math.fround(expected[i]*meta.previewGain);const q=Math.trunc(Math.max(-1,Math.min(1,x))*(x<0?32768:32767));maxPcmDelta=Math.max(maxPcmDelta,Math.abs(q-actual.readInt16LE(44+i*2)));}
++ assert.ok(maxPcmDelta<=1,`native export diverges from reader renderer by ${maxPcmDelta} PCM units`);
++ checks.push(`native UI-export equals the same reader DSP (max ${maxPcmDelta} PCM-unit error)`);
++}
++fs.writeFileSync(path.join(out,'dsp-results.json'),JSON.stringify({checks,clips},null,2));
++console.log(JSON.stringify({checks,clips:clips.length,out},null,2));
+--- /dev/null
++++ b/tsconfig.spectralforge-cecilia-dsp.json
+@@ -0,0 +1 @@
++{"extends":"./tsconfig.json","compilerOptions":{"types":[]},"include":["src/features/l3lab/spectralForge/integral/carrierIntegralCeciliaVoice.ts","src/features/l3lab/spectralForge/integral/carrierIntegralReaderSettings.ts","src/features/l3lab/spectralForge/integral/carrierIntegralBertHarmonicPolytracePreview.ts"],"exclude":[]}
