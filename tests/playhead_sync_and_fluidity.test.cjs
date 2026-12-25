@@ -278,16 +278,16 @@ test('Playhead synchronization contracts across all Xensonar rooms', () => {
   const waveTransfer = read('src/post-oct/015d-xen-wave-ui-transfer-and-analysis-w01.js');
   assert.match(waveTransfer, /__XenAudioSafety\?\.getSafeDestination/, 'Wave Editor preview routes through __XenAudioSafety');
 
-  const labRaw = read('src/rooms/02c_lab_raw_audio_and_intake.js');
+  const labRaw = require('./helpers/load_section.cjs').readLabRoom();
   assert.match(labRaw, /const H\s*=\s*Math\.round\(pA\(absSec,\s*src\.durationSec,\s*B\)\)/, 'Lab overview playhead snaps X to integer pixels');
   assert.match(labRaw, /const H\s*=\s*Math\.round\(\(\(absSec\s*-\s*vp\.startSec\)\s*\/\s*Math\.max\(1e-4,\s*vp\.durationSec\)\)\s*\*\s*B\)/, 'Lab detail playhead snaps X to integer pixels');
 
   // 6) Live Room unified VSync clock & tempo-ramp parity across DJ Mix Stage, Bass, Drums, Material Track, RFL
-  const livePhase = read('src/audio/01_voice_and_rfl_ownership.js');
+  const livePhase = require('./helpers/load_section.cjs').readVoiceAndRfl();
   assert.match(livePhase, /vc\.smoothTime\(row\.ctx,\s*rafMs,\s*\{\s*audible:\s*true\s*\}\)/, 'Material Track live phase uses speaker-aligned smoothTime');
   assert.match(livePhase, /vc\.smoothTime\(cur\.ctx,\s*rafMs,\s*\{\s*audible:\s*true\s*\}\)/, 'RFL live phase uses speaker-aligned smoothTime');
 
-  const djStage = read('src/ui/07_dj_mix_stage.js');
+  const djStage = require('./helpers/load_section.cjs').readDjMixStage();
   assert.match(djStage, /vc\.smoothTime\(ctx,\s*rafMs,\s*\{\s*audible:\s*true\s*\}\)/, 'DJ Mix Stage uses speaker-aligned smoothTime');
   assert.match(djStage, /snapPx\(/, 'DJ Mix Stage snaps needle & rail cursor to physical pixels');
 

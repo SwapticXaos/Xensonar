@@ -477,7 +477,7 @@ test('FLUID-02 & FLUID-03 source contracts: ShellComponent enables asyncLargePcm
   assert.match(mtSrc, /__xenSealAudioBuffer/, 'Multitrack seals decoded and rendered variant AudioBuffers');
   assert.match(forgePreviewSrc, /__xenSealAudioBuffer/, 'Spectral Forge preview renderer/cache seals finished AudioBuffers');
 
-  const drumBodiesSrc = fs.readFileSync(path.join(ROOT, 'src/rhythm/03_live_drum_bodies.js'), 'utf8');
+  const drumBodiesSrc = require('./helpers/load_section.cjs').readLiveDrumBodies();
   const entrophonSrc = fs.readFileSync(path.join(ROOT, 'src/instruments/04_entrophon_melodic_audio.js'), 'utf8');
   const dieterSrc = fs.readFileSync(path.join(ROOT, 'src/forge/dsp/08_pure_dieter_worker.js'), 'utf8');
   const hybridSrc = fs.readFileSync(path.join(ROOT, 'src/forge/hybrid/07_render_adapters.js'), 'utf8');

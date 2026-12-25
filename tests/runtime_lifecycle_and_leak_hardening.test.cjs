@@ -207,7 +207,7 @@ test('XenPolar useXensonarRecordingRuntime cleans up active MediaRecorder and bl
 
 test('__forgeRichActive has one null-safe canonical owner and Forge preview players share __xenCreateForgePreviewAudioContext', () => {
   const passageSrc = read('src/forge/rich_transfer/00_passage_source.js');
-  const labUiSrc = read('src/rooms/02d2_lab_hearing_and_donor_ui.js');
+  const labUiSrc = require('./helpers/load_section.cjs').readLabRoom();
   const forgePreviewSrc = read('src/app/forge/07_preview_cache_and_controls.js');
   const editorPreviewSrc = read('src/forge/editor/07b_preview_controls_and_panels.js');
 

@@ -8,7 +8,7 @@ const ROOT = path.resolve(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 test('Upgrade A: Live Room O2e uses cached agent label sprites, disabled batching, and cached snap/active gradients', () => {
-  const src = read('src/rhythm/03_live_drum_bodies.js');
+  const src = require('./helpers/load_section.cjs').readLiveDrumBodies();
   assert.match(src, /const\s+__xenAgentHueCache\s*=\s*\{\s*sig:\s*["']["']\s*,\s*hues:\s*\[\]\s*\}\s*,\s*__xenAgentLabelCache\s*=\s*new\s+Map\(\);/);
   assert.match(src, /function\s+__xenAgentLabelSprite\(\s*label\s*,\s*key\s*,\s*fillStyle\s*\)/);
   assert.match(src, /__xenAgentLabelCache\.size\s*>\s*512\s*\)\s*__xenAgentLabelCache\.clear\(\)/);

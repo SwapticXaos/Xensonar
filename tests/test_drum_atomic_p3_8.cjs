@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const root=path.join(__dirname,'..');
-const file=fs.readFileSync(path.join(root,'src/audio/01_voice_and_rfl_ownership.js'),'utf8');
+const file=require('./helpers/load_section.cjs').readVoiceAndRfl();
 const imported=require('./helpers/extract_function.cjs')(file,'Sfe');
 assert(imported.length>50,'drum importer must exist');
 const clone=x=>JSON.parse(JSON.stringify(x));

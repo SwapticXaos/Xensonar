@@ -14,7 +14,7 @@ function compileOne(file){
  const name='__XenTs_'+path.basename(file,'.ts').replace(/[^A-Za-z0-9_]/g,'_');
  const src=fs.readFileSync(file,'utf8');
  if(esbuild){
-  const out=esbuild.transformSync(src,{loader:'ts',format:'iife',globalName:name,target:'es2020',sourcefile:file,legalComments:'none'});
+  const out=esbuild.transformSync(src,{loader:'ts',format:'iife',globalName:name,target:'es2020',sourcefile:file,legalComments:'none',minify:true});
   return out.code;
  }
  const mod=require('node:module');

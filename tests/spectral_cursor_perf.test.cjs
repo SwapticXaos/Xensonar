@@ -607,7 +607,7 @@ test('SPAINT-CURSOR-DESKTOP-HW: Desktop requests CSS cursors for small static br
 });
 
 test('LIVE-ROOM-BALL-PARITY: Wellenstarter-Ball flush precedes frame state read and mousemove invokes the DOM updater', () => {
-  const bodiesSrc = fs.readFileSync(path.join(ROOT, 'src/rhythm/03_live_drum_bodies.js'), 'utf8');
+  const bodiesSrc = require('./helpers/load_section.cjs').readLiveDrumBodies();
   const rackSrc = require('./helpers/load_section.cjs').readBassAndRack();
 
   // 1. W2e flushes __flushResonancePointerMotion(o) BEFORE reading o.current inside rAF loop Y()

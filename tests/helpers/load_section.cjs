@@ -72,7 +72,36 @@ function readWaveUiMain(separator = '\n') {
 function readVoiceAndRfl(separator = '\n') {
   return [
     'src/audio/01_voice_and_rfl_ownership.js',
+    'src/audio/01a_drum_eq_and_beat_library.js',
     'src/audio/01b_material_library_and_rfl_bank.js',
+    'src/audio/01c_rfl_preview_and_parallel_runtime.js',
+  ]
+    .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+    .join(separator);
+}
+
+function readDjMixStage(separator = '\n') {
+  return [
+    'src/ui/07_dj_mix_stage.js',
+    'src/ui/07b_dj_mix_stage_deck_and_api.js',
+  ]
+    .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+    .join(separator);
+}
+
+function readLiveDrumBodies(separator = '\n') {
+  return [
+    'src/rhythm/03_live_drum_bodies.js',
+    'src/rhythm/03b_drum_agents_and_canvas_ui.js',
+  ]
+    .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+    .join(separator);
+}
+
+function readDrumScheduler(separator = '\n') {
+  return [
+    'src/rhythm/04b_drum_step_probability_and_scheduler.js',
+    'src/rhythm/04c_drum_scheduler_and_transport.js',
   ]
     .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
     .join(separator);
@@ -169,6 +198,16 @@ function readMyzel(separator = '\n') {
   return [
     'src/myzel/01_effect_mapping.js',
     'src/myzel/01b_resonance_hud_and_loop_bridge.js',
+    'src/myzel/01c_scala_tuning_and_workbench.js',
+  ]
+    .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+    .join(separator);
+}
+
+function readNodalAudioRuntime(separator = '\n') {
+  return [
+    'src/nodal/04_audio_runtime.js',
+    'src/nodal/04b_live_player_and_admission.js',
   ]
     .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
     .join(separator);
@@ -188,6 +227,10 @@ function readPsyLabRoom() {
 
 function readSpaintChunk() {
   return readSection('js-015d2-xen-chunk-wave-spaint');
+}
+
+function readForgeHearingUi() {
+  return readSection('js-019f-xen-chunk-forge-hearing-ui');
 }
 
 module.exports = {
@@ -213,7 +256,12 @@ module.exports = {
   readMonitoringAndMasterRack,
   readTimingAndAdmission,
   readMyzel,
+  readNodalAudioRuntime,
   readMultitrackRoom,
   readPsyLabRoom,
   readSpaintChunk,
+  readForgeHearingUi,
+  readDjMixStage,
+  readLiveDrumBodies,
+  readDrumScheduler,
 };

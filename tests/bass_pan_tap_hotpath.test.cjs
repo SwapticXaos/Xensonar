@@ -14,6 +14,7 @@ test('Bass PsyFX send uses __XenPan.tap() via resolveBassPsySend instead of dupl
   const transportSrc = [
     'src/rhythm/04_workspace_and_transport.js',
     'src/rhythm/04b_drum_step_probability_and_scheduler.js',
+    'src/rhythm/04c_drum_scheduler_and_transport.js',
   ].map((p) => fs.readFileSync(path.join(root, p), 'utf8')).join('\n');
   assert.match(transportSrc, /__XenPan\.tap\(\s*ctx\s*,\s*["']bass["']\s*,\s*primary\s*,\s*source\s*,\s*send\s*\)/, 'Bass PsyFX send must tap the existing bass bus');
   assert.match(transportSrc, /const resolveBassPsySend\s*=/, 'Shared resolveBassPsySend helper must exist');

@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const src02d = fs.readFileSync('src/rooms/02d_lab_workspace_and_hearing.js', 'utf8');
-const src02d2 = fs.readFileSync('src/rooms/02d2_lab_hearing_and_donor_ui.js', 'utf8');
+const src02d2 = require('./helpers/load_section.cjs').readLabRoom();
 const src02f = fs.readFileSync('src/rooms/02f_lab_synthetic_forge_room.js', 'utf8');
 const srcP32 = fs.readFileSync('src/rooms/00_empty_audio_p32.js', 'utf8');
 const srcAlign = fs.readFileSync('src/forge/editor/09_workflow_controls.js', 'utf8');

@@ -14,6 +14,8 @@ const {
   readSpaintMain,
   readBassAndRack,
   readNodalRoom,
+  readNodalAudioRuntime,
+  readMyzel,
   readLabRoom,
   readCanonicalRoom,
   readEntrophonBackend,
@@ -24,6 +26,7 @@ const {
   readMonitoringAndMasterRack,
   readMultitrackRoom,
   readPsyLabRoom,
+  readForgeHearingUi,
 } = require('./helpers/load_section.cjs');
 
 test('Decomposed Wave UI, Spectral Paint, Bass/Rack, and Nodal Room modules stay well under 140 KB', () => {
@@ -128,12 +131,86 @@ test('Wave-4 decomposed Psy Lab and Multitrack room modules stay under 100 KB', 
   }
 });
 
+test('Wave-5 decomposed Melodic Loop and Spectral Forge room/hearing modules stay under 90 KB', () => {
+  const maxBytes = 90 * 1024;
+  const targets = [
+    'src/forge/ui/02_donor_routing_and_hearing.js',
+    'src/forge/ui/02b_hearing_device_layers.js',
+    'src/forge/ui/02c_hearing_workbench_dialog.js',
+    'src/rooms/02c_lab_raw_audio_and_intake.js',
+    'src/rooms/02c2_lab_waveform_and_detail_preview.js',
+    'src/rooms/02d2_lab_hearing_and_donor_ui.js',
+    'src/rooms/02d3_lab_stamp_library_and_donor_selector.js',
+    'src/rooms/04_canonical_melodic_editors_and_panels.js',
+    'src/rooms/04b_canonical_pitch_and_fragment_panels.js',
+    'src/rooms/06_canonical_room_controller.js',
+    'src/rooms/06b_canonical_room_shell_and_transfers.js',
+  ];
+
+  for (const rel of targets) {
+    const abs = path.join(ROOT, rel);
+    assert.ok(fs.existsSync(abs), `Missing Wave-5 split module: ${rel}`);
+    const size = fs.statSync(abs).size;
+    assert.ok(
+      size <= maxBytes,
+      `${rel} is ${(size / 1024).toFixed(1)} KB, expected <= ${(maxBytes / 1024).toFixed(0)} KB`
+    );
+  }
+});
+
+test('Wave-6 decomposed Live Room DJ Stage, Voice/RFL, Drum Bodies, and Scheduler modules stay under 98 KB', () => {
+  const maxBytes = 98 * 1024;
+  const targets = [
+    'src/ui/07_dj_mix_stage.js',
+    'src/ui/07b_dj_mix_stage_deck_and_api.js',
+    'src/audio/01_voice_and_rfl_ownership.js',
+    'src/audio/01a_drum_eq_and_beat_library.js',
+    'src/audio/01b_material_library_and_rfl_bank.js',
+    'src/audio/01c_rfl_preview_and_parallel_runtime.js',
+    'src/rhythm/03_live_drum_bodies.js',
+    'src/rhythm/03b_drum_agents_and_canvas_ui.js',
+    'src/rhythm/04b_drum_step_probability_and_scheduler.js',
+    'src/rhythm/04c_drum_scheduler_and_transport.js',
+  ];
+
+  for (const rel of targets) {
+    const abs = path.join(ROOT, rel);
+    assert.ok(fs.existsSync(abs), `Missing Wave-6 split module: ${rel}`);
+    const size = fs.statSync(abs).size;
+    assert.ok(
+      size <= maxBytes,
+      `${rel} is ${(size / 1024).toFixed(1)} KB, expected <= ${(maxBytes / 1024).toFixed(0)} KB`
+    );
+  }
+});
+
+test('Wave-7 decomposed Nodal Center audio runtime and Myzel/Scala modules stay under 90 KB', () => {
+  const maxBytes = 90 * 1024;
+  const targets = [
+    'src/nodal/04_audio_runtime.js',
+    'src/nodal/04b_live_player_and_admission.js',
+    'src/myzel/01b_resonance_hud_and_loop_bridge.js',
+    'src/myzel/01c_scala_tuning_and_workbench.js',
+  ];
+
+  for (const rel of targets) {
+    const abs = path.join(ROOT, rel);
+    assert.ok(fs.existsSync(abs), `Missing Wave-7 split module: ${rel}`);
+    const size = fs.statSync(abs).size;
+    assert.ok(
+      size <= maxBytes,
+      `${rel} is ${(size / 1024).toFixed(1)} KB, expected <= ${(maxBytes / 1024).toFixed(0)} KB`
+    );
+  }
+});
+
 test('Manifest section ordering and complete JS syntax hold for all decomposed chunks', () => {
   const sections = [
     'js-015d-xen-chunk-wave-editor-ui',
     'js-015d2-xen-chunk-wave-spaint',
     'js-020-xen-room-nodal',
     'js-019-xen-room-lab',
+    'js-019f-xen-chunk-forge-hearing-ui',
     'js-018-xen-room-canonical',
     'js-020b-xen-room-multitrack',
     'js-020c-xen-room-psylab',
@@ -182,6 +259,34 @@ test('Manifest section ordering and complete JS syntax hold for all decomposed c
   assertSeq(
     ['src/audio/05_live_voice_runtime.js', 'src/audio/05ab_wave_starter_sample_preview_and_synth.js', 'src/audio/05b_wave_starter_attack_and_direct_synth.js'],
     'Live Voice Runtime'
+  );
+  assertSeq(
+    ['src/ui/07_dj_mix_stage.js', 'src/ui/07b_dj_mix_stage_deck_and_api.js'],
+    'DJ Mix Stage'
+  );
+  assertSeq(
+    ['src/audio/01_voice_and_rfl_ownership.js', 'src/audio/01a_drum_eq_and_beat_library.js'],
+    'Voice/RFL & Drum EQ'
+  );
+  assertSeq(
+    ['src/audio/01b_material_library_and_rfl_bank.js', 'src/audio/01c_rfl_preview_and_parallel_runtime.js'],
+    'Material Library & Parallel Runtime'
+  );
+  assertSeq(
+    ['src/rhythm/03_live_drum_bodies.js', 'src/rhythm/03b_drum_agents_and_canvas_ui.js'],
+    'Live Drum Bodies & Agents'
+  );
+  assertSeq(
+    ['src/rhythm/04b_drum_step_probability_and_scheduler.js', 'src/rhythm/04c_drum_scheduler_and_transport.js'],
+    'Drum Step Probability & Scheduler'
+  );
+  assertSeq(
+    ['src/nodal/04_audio_runtime.js', 'src/nodal/04b_live_player_and_admission.js'],
+    'Nodal Audio Runtime & Live Player'
+  );
+  assertSeq(
+    ['src/myzel/01_effect_mapping.js', 'src/myzel/01b_resonance_hud_and_loop_bridge.js', 'src/myzel/01c_scala_tuning_and_workbench.js'],
+    'Myzel Resonance HUD & Scala Workbench'
   );
 
   // Verify load_section helpers assemble expected cross-slice symbols cleanly
@@ -238,4 +343,20 @@ test('Manifest section ordering and complete JS syntax hold for all decomposed c
   assert.match(multitrack, /\bfunction\s+XmtHeader\b/);
   assert.match(multitrack, /\bfunction\s+XmtTrackFxBar\b/);
   assert.match(multitrack, /\bfunction\s+XenMultitrackRoom\b/);
+
+  const hearingUi = readForgeHearingUi();
+  assert.match(hearingUi, /\bfunction\s+__createDonorRoutingF317\b/);
+  assert.match(hearingUi, /\bfunction\s+d\$\s*\(/);
+  assert.match(hearingUi, /\bfunction\s+DHe\b/);
+
+  const nodalAudio = readNodalAudioRuntime();
+  assert.doesNotThrow(() => new vm.Script(nodalAudio, { filename: 'nodal-audio-runtime.js' }));
+  assert.match(nodalAudio, /\bclass\s+NodalProcessor\b/);
+  assert.match(nodalAudio, /\bfunction\s+createNodalAdmissionGate\b/);
+  assert.match(nodalAudio, /\bfunction\s+createNodalLiveRuntime\b/);
+
+  const myzel = readMyzel();
+  assert.doesNotThrow(() => new vm.Script(myzel, { filename: 'myzel-runtime.js' }));
+  assert.match(myzel, /\bfunction\s+__xenScalaCents\b/);
+  assert.match(myzel, /\bfunction\s+__xenScalaParse\b/);
 });

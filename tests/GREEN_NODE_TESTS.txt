@@ -284,3 +284,7 @@ ts_mod12_lifecycle_registries_parity.test.cjs
 wave_editor_ts_contracts.test.cjs
 psylab_ts_contracts.test.cjs
 multitrack_ts_contracts.test.cjs
+melodic_ts_contracts.test.cjs
+forge_ts_contracts.test.cjs
+live_room_ts_contracts.test.cjs
+nodal_ts_contracts.test.cjs

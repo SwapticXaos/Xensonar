@@ -139,7 +139,7 @@ test('Digit-slot math: invisible leading zeros, direct digit replacement, draft 
 
 test('Spectral Forge: Tempo, Bars, Counts use digit-slot editing; Segments unified to Counts; Morph labels in English', () => {
   const rack = read('src/factories/ForgeTransportRack.js');
-  const zDef = read('src/forge/ui/02_donor_routing_and_hearing.js');
+  const zDef = require('./helpers/load_section.cjs').readForgeHearingUi();
   const bars = read('src/rooms/01_lab_sub_labs.js');
   const morph = read('src/forge/editor/02_tools_and_audio_inputs.js');
   const css = read('styles/areas/028_inline-028.css');

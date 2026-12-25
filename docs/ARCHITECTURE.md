@@ -13,16 +13,20 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
 
 ## System Components
 
-- **Main Room / Live Performance (Room I):** Microtonal grid playfield, Keyboard, Particles, Wave Starter, Drone, Drums, Bass, Timing, Routing, Volume/Pan/EQ, and Master/Mix bus.
-- **Rhythm Engine & Live Stage (`src/rhythm/`):** Shared Main Room transport with beat/bar clocks; Drum Pattern Manager is the active owner (separate from legacy drum helpers). Dub Echo builds on the **active** Drum Rack. The core stage file is split into:
+- **Main Room / Live Performance (Room I, `src/ts/live/`):** Microtonal grid playfield, Keyboard, Particles, Wave Starter, Drone, Drums, Bass, Timing, Routing, Volume/Pan/EQ, DJ Mixing Desk (`src/ui/07_dj_mix_stage.js` & `07b_dj_mix_stage_deck_and_api.js`), and Master/Mix bus.
+  - Full subsystem map, ownership matrix, and semantic unit invariants: `docs/LIVE_ROOM_ARCHITECTURE.md`.
+  - Semantic TypeScript contracts (`src/ts/live/liveRoomContracts.ts` + `src/ts/live/liveRoom.d.ts`, verified via `npm run typecheck:live` / `tsconfig.live.json`) enforce branded units (`TempoBpm`, `BeatPosition`, `SixteenthIndex`, `AudioSeconds`, `FrequencyHz`, `Cents`, `Decibels`, `StereoPan`), DUB03 delay bounds (`<= 3.9 s`), and tempo-segment / drum-event / deck / route / F52-EQ validation (`__XenLiveRoomContracts`).
+- **Rhythm Engine & Live Stage (`src/rhythm/`):** Shared Main Room transport with beat/bar clocks; Drum Pattern Manager is the active owner (separate from legacy drum helpers). Dub Echo builds on the **active** Drum Rack. The core stage files are split into:
   - `src/rhythm/02_bass_and_rack.js` — Bass synth/clip player, Drum Echo DSP/UI, Drum Global EQ, and Drum Rack.
   - `src/rhythm/02a_session_power_and_room_shell.js` — Session recording contour, Quiet Core Power, traffic/wake guards, and room playfield entry.
   - `src/rhythm/liveTempoMap.js` — Beat-to-audio-time mapping shared by the rhythm scheduler, Root Follow and Hold.
   - `src/rhythm/02b_room_shell_and_playfield_handlers.js` & `02c_room_persistence_and_stage_shell.js` — `__XenRoomErrorBoundary`, constellation/playfield gesture handlers, active-room/scroll persistence, and Main Room stage shell layout.
+  - `src/rhythm/03_live_drum_bodies.js` & `03b_drum_agents_and_canvas_ui.js` — Live drum bodies & Refucktor Workbench FX paired with Drone/Refucktor sync (`k2e`), agent label sprite cache, and Drum Agent canvas UI.
+  - `src/rhythm/04b_drum_step_probability_and_scheduler.js` & `04c_drum_scheduler_and_transport.js` — Drum step probability & pattern editors paired with the live drum scheduler loop (`MIe`) and transport sync.
 - **Voice Ownership, Live Voice Runtime, Entrophon & Root Follow Loop (`src/audio/`):**
-  - `src/audio/01_voice_and_rfl_ownership.js` — Active voice ownership, material voice mix/pitch/pan binding, and LRF52 primary routing.
+  - `src/audio/01_voice_and_rfl_ownership.js` & `01a_drum_eq_and_beat_library.js` — Active voice ownership, material voice mix/pitch/pan binding, LRF52 primary routing, and `__xenIDBTransaction`, paired with F52 360-point Drum EQ DSP/worker and Drum Beat/Config Library persistence.
   - `src/audio/materialPackage.js` — Material export metadata, tempo policy, and registration into the material library.
-  - `src/audio/01b_material_library_and_rfl_bank.js` — Material library events/hydration, Starter Native runtime, and parallel RFL bank runtime.
+  - `src/audio/01b_material_library_and_rfl_bank.js` & `01c_rfl_preview_and_parallel_runtime.js` — Material library events/hydration, Starter Native runtime, and RFL bank, paired with `__XenRFLPreviewEvents`, live RFL preview scheduling, and `__xenParallelMaterialRuntime`.
   - `src/audio/entrophon/02_worklet_and_voice_backend.js`, `02b_particle_fx_and_async_samples.js` & `02c_entrophon_sample_loader_and_voices.js` — Entrophon AudioWorklet processor & voice backend, paired with the `ML` LRU stem cache, P3C Particle FX snapshots, async sample ownership guards, and sample loader/voice playback builders.
   - `src/audio/03_rfl_transport_legacy.js` & `03b_rfl_pattern_and_sample_playback.js` — RFL transport scheduling, fast synth reconnect, master recorder hook, and live tempo-warped pattern/sample playback.
   - `src/app/forge/02_boot_and_workspace_tools.js`, `02a_builtin_composition_scores.js` & `02b_workspace_pattern_and_bass_tools.js` — Forge boot/dirty-raster/sample-anchor helpers, built-in 31-EDO Jazz / 12-EDO Jazz / Baroque JI composition scores, and melodic/bass pattern & atomic workspace persistence tools.
@@ -32,25 +36,34 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
   - *Audio Material* plays granularly via the resident AudioWorklet (fragment profile prepared in a classic Worker so `file://` works offline).
   - *Melodic Loop* arrives as a note plan and is **synthesized directly**: factory synths as oscillator voices, Nodal via the live Nodal player, Entrophon via per-note C11 rendering at the followed pitch (`src/audio/rfl/03_nodal_direct.js`, `04_entrophon_direct.js`). Only raw audio blocks inside a Melodic Loop remain granular (hybrid path). Offline pre-rendering is only used for custom instruments.
 - **Sound Generators & Microtonal Tuning:** Nodal Center, SpectralForge / Material Forge, Donor Workshop (Timbre & Material, Rich Transfer Phrase/Spectral, Dual Donor), Fractalia, Emilia, Forge Voices, Root Follow, and microtonal grid systems. **Never assume 12-EDO globally.**
-- **Material Forge UI Decomposition (`js-019-xen-room-lab`):**
+- **Material Forge / Spectral Forge Decomposition (`js-019-xen-room-lab`, `js-019f-xen-chunk-forge-hearing-ui`, `src/ts/forge/`):**
+  - Full subsystem map, ownership matrix, and semantic unit invariants: `docs/SPECTRAL_FORGE_ARCHITECTURE.md`.
+  - Semantic TypeScript contracts (`src/ts/forge/forgeContracts.ts` + `src/ts/forge/forge.d.ts`, verified via `npm run typecheck:forge` / `tsconfig.forge.json`) enforce branded units (`FrequencyHz`, `AudioSeconds`, `SampleIndex`, `DetuneAmount`, `GridRow`, `DonorId`) and passage/grid/region/transfer validation (`__XenForgeContracts`).
+  - `src/forge/ui/02_donor_routing_and_hearing.js`, `02b_hearing_device_layers.js` & `02c_hearing_workbench_dialog.js` — Donor routing store (`__createDonorRoutingF317`), hearing device layer inspector (`d$`), and Hearing Workbench dialog (`DHe`).
   - `src/rooms/01b_lab_forge_voices.js` — Forge Voices harmonic synthesis DSP & voice editor panel.
   - `src/rooms/lab.js` — IIFE entry, scroll navigation, and room visibility context.
   - `src/rooms/02b_lab_spectral_canvas_and_tools.js` & `02b2_lab_canvas_viewport_and_renderer.js` — SpectralForge paint tools and stamp gallery, paired with viewport projection, stamp boundary, main interactive canvas renderer (`r4e`), and overlays.
-  - `src/rooms/02c_lab_raw_audio_and_intake.js` — Microphone capture, raw audio import/trimming, and donor intake flows.
-  - `src/rooms/02d_lab_workspace_and_hearing.js` — Workspace layout, base hearing controls, donor selector, and carrier/melodic integration.
+  - `src/rooms/02c_lab_raw_audio_and_intake.js` & `02c2_lab_waveform_and_detail_preview.js` — Microphone capture, raw audio import/trimming, donor intake flows, paired with Takt/Golden waveform renderers, Native Morph & Offline EQ portals, `RGe`, and Timbre Provenance.
+  - `src/rooms/02d_lab_workspace_and_hearing.js`, `02d2_lab_hearing_and_donor_ui.js` & `02d3_lab_stamp_library_and_donor_selector.js` — Workspace layout, `__F341BaseHearing`, spectrogram mini-renderer, `__CustomStampLibrary`, `__ForgeRichTransfer`, and `__DonorSelectorF315`.
   - `src/rooms/02e_lab_donor_v2_analysis.js` — Carrier/Donor V2 skeleton, continuity, and binding analysis.
   - `src/rooms/02f_lab_synthetic_forge_room.js` — Synthetic Forge room shell, pitch header state, spectrogram preview, and main workspace host.
   - `src/rooms/03_lab_donor_workshop_panels.js` — Donor Workshop spectrogram/heatmap visuals, Carrier miniatures, Gestalt/Material/Cecilia panels, expert controls, and output card.
   - `src/rooms/04_lab_dual_donor_workbench.js` — Dual Donor A+B Assembly workbench, spectrum region editor, numeric marking, and session import/export.
   - `src/rooms/05_lab_donor_workshop_dialog.js` — 4-mode Donor Workshop dialog shell, Workshop launcher, hearing-mode wrapper (`QGe`), and chunk exports.
   - `src/forge/rich_transfer/01_rich_transfer_dsp.js` & `02_rich_transfer_ui.js` — Phrase Retune & Stereo Spectral Passage Implant DSP and UI.
-- **Melodic Loop / Canonical Room Decomposition (`js-018-xen-room-canonical`):**
+- **Melodic Loop / Canonical Room Decomposition (`js-018-xen-room-canonical`, `src/ts/melodic/`):**
+  - Full subsystem map, ownership matrix, and semantic unit invariants: `docs/MELODIC_LOOP_ARCHITECTURE.md`.
+  - Semantic TypeScript contracts (`src/ts/melodic/melodicContracts.ts` + `src/ts/melodic/melodic.d.ts`, verified via `npm run typecheck:melodic` / `tsconfig.melodic.json`) enforce branded microtonal/timing units (`FrequencyHz`, `PitchRatio`, `Cents`, `StepIndex`, `StepDuration`, `TempoBpm`, `AudioSeconds`) and composer/note/track/restore validation (`__XenMelodicContracts`).
   - `src/rooms/canonical.js` — IIFE entry, live panning, Note Clips (`__mlNoteClip`), transport controls, and library hydration.
   - `src/rooms/03_canonical_melodic_samples_and_export.js` & `03b_canonical_preview_audition_and_export.js` — Melodic sample slicing/warp/image import, paired with loop/source preview audition lifecycle and offline mixdown/WAV export.
-  - `src/rooms/04_canonical_melodic_editors_and_panels.js` — Track, scale, expression, and clip parameter editors.
+  - `src/rooms/04_canonical_melodic_editors_and_panels.js` & `04b_canonical_pitch_and_fragment_panels.js` — Track, scale, expression, and clip parameter editors, paired with microtonal pitch evaluator (`eF`), scale/fragment panels, and SFML handoff ack.
   - `src/rooms/05_canonical_melodic_composer_and_canvas.js` & `05b_canonical_melodic_canvas_and_editor.js` — Canonical melodic composer panels paired with the interactive piano-roll/microtonal canvas renderer, lane editing, and audio-paint helpers.
-  - `src/rooms/06_canonical_room_controller.js` — Room controller shell, Forge carrier transfer handoff (`__f334CreateTransfer`), and chunk export.
-- **Nodal Center Decomposition (`js-020-xen-room-nodal`):**
+  - `src/rooms/06_canonical_room_controller.js` & `06b_canonical_room_shell_and_transfers.js` — Room gesture controllers paired with Wheel melodic handoff, canonical room shell (`eKe`), Forge carrier transfer (`__f334CreateTransfer`), and chunk export.
+- **Nodal Center & Myzel Decomposition (`js-020-xen-room-nodal`, `src/nodal/`, `src/myzel/`, `src/ts/nodal/`):**
+  - Full subsystem map, ownership matrix, and semantic unit invariants: `docs/NODAL_CENTER_ARCHITECTURE.md`.
+  - Semantic TypeScript contracts (`src/ts/nodal/nodalContracts.ts` + `src/ts/nodal/nodal.d.ts`, verified together with `nodalDeviceMatrix.ts`, `nodalModulationMatrix.ts`, and `residentNodeTuning.ts` via `npm run typecheck:nodal` / `tsconfig.nodal.json`) enforce branded units (`FrequencyHz`, `Cents`, `PitchRatio`, `AudioSeconds`, `SampleRateHz`, `NormalizedUnit`, `BipolarUnit`, `DspCostUnits`, `NodeId`), non-octave period wrapping (e.g. Bohlen-Pierce `3/1`), and admission/node/Scala/plan validation (`__XenNodalContracts`).
+  - `src/nodal/04_audio_runtime.js` & `04b_live_player_and_admission.js` — Nodal AudioWorklet processor (`xensonar-nodal-instrument-v1`) and shared Hold clock helpers paired with `createNodalAdmissionGate`, workload planning, and `createNodalLiveRuntime`.
+  - `src/myzel/01_effect_mapping.js`, `01b_resonance_hud_and_loop_bridge.js` & `01c_scala_tuning_and_workbench.js` — Myzel effect mapping and Resonance HUD/loop bridge paired with the Scala `.scl` parser/exporter (`__xenScalaParse`, `__xenScalaDownload`) and Period/Resonance Workbench dialog.
   - `src/rooms/nodal.js` — IIFE entry, Melodic/Nodal bridge helpers, `NodalModalMap`, `NodalAuditionSpectrum`, `NodalSoundDesigner`, and `MyzelCosmosReadout`.
   - `src/rooms/02_nodal_room_playfield_and_gate.js` — `NodalRoomHeader`, Nodal playfield shell, ball controls, `MyzelG2EffectEditor`, Mycelium Gate animation, and legacy room shell.
 - **Wave Editor (W01), Decomposed Spectral Paint & Multitrack (`src/post-oct/`, `src/ts/wave/`):**
@@ -106,7 +119,7 @@ To keep refactoring disciplined and prevent architectural drift, `tools/arch_che
 - `docs/HOTSPOTS.json` maps key entry points to source files.
 - `docs/SOURCE_TREE_STATUS.json` records provenance per source file.
 - `CONTRIBUTING.md` includes a **Legacy Symbol Glossary** mapping historical short identifiers (`P`, `u`, `pe`, `Vt`, `xt`, `QGe`, etc.) to their semantic roles.
-- Tests that inspect multi-file room/subsystem sections load them via `tests/helpers/load_section.cjs` (`readLabRoom()`, `readCanonicalRoom()`, `readNodalRoom()`, `readSpaintMain()`, `readWaveUiMain()`, `readVoiceAndRfl()`, `readBassAndRack()`, `readEntrophonBackend()`, `readRflTransport()`, `readForgeBootTools()`, `readLiveVoiceRuntime()`, `readQuickMenuCore()`, `readTimingAndAdmission()`, `readMultitrackRoom()`, `readPsyLabRoom()`).
+- Tests that inspect multi-file room/subsystem sections load them via `tests/helpers/load_section.cjs` (`readLabRoom()`, `readCanonicalRoom()`, `readNodalRoom()`, `readNodalAudioRuntime()`, `readMyzel()`, `readSpaintMain()`, `readWaveUiMain()`, `readVoiceAndRfl()`, `readBassAndRack()`, `readEntrophonBackend()`, `readRflTransport()`, `readForgeBootTools()`, `readLiveVoiceRuntime()`, `readQuickMenuCore()`, `readTimingAndAdmission()`, `readMultitrackRoom()`, `readPsyLabRoom()`, `readForgeHearingUi()`, `readDjMixStage()`, `readLiveDrumBodies()`, `readDrumScheduler()`).
 - Before editing the large main bundle (`js-010-main-bundle`), trace the full caller and subscriber chain — React hooks and parameter owners can span multiple files in the same manifest section.
 
 ---

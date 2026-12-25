@@ -1649,7 +1649,7 @@ test('Desktop playhead smoothness & room-loading parity (v0.2.8): PLL clock, 33m
   const cmakePatch = read('native/desktop/cmake/patch_juce_webview.cmake');
   const bridgeJs = read('native/desktop/Resources/desktop_bridge.js');
   const bassEditorJs = read('src/runtime/instrument/12_rhythm_and_bass_editor.js');
-  const djStageJs = read('src/ui/07_dj_mix_stage.js');
+  const djStageJs = require('./helpers/load_section.cjs').readDjMixStage();
   const canonicalJs = require('./helpers/load_section.cjs').readCanonicalRoom();
 
   assert.match(cmakePatch, /webkit_settings_set_enable_2d_canvas_acceleration/);

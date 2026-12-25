@@ -516,7 +516,7 @@ test('C++ Desktop, Wave Editor VST3, & Live Room wiring invariants for MPE and S
   const workspace =
     fs.readFileSync(path.join(ROOT, 'src/rhythm/04_workspace_and_transport.js'), 'utf8') +
     '\n' +
-    fs.readFileSync(path.join(ROOT, 'src/rhythm/04b_drum_step_probability_and_scheduler.js'), 'utf8');
+    require('./helpers/load_section.cjs').readDrumScheduler();
   const bassRack = require('./helpers/load_section.cjs').readBassAndRack();
   const voiceBackend = require('./helpers/load_section.cjs').readEntrophonBackend();
   const voiceControl = fs.readFileSync(path.join(ROOT, 'src/runtime/instrument/10_entrophon_and_voice_control.js'), 'utf8');

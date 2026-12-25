@@ -214,7 +214,7 @@ test('Linux Electron Chromium unlocks 124px HW cursors & GPU Complement lens whi
 });
 
 test('Live Room render loops reuse scratch TypedArrays, dual 32-bit hashes, indexed wave loops & cached 2D context', () => {
-  const drumBodies = read('src/rhythm/03_live_drum_bodies.js');
+  const drumBodies = require('./helpers/load_section.cjs').readLiveDrumBodies();
   assert.match(drumBodies, /let\s+__xenAgentPx\s*=\s*new\s+Float32Array\(32\)\s*,\s*__xenAgentPy\s*=\s*new\s+Float32Array\(32\)\s*,\s*__xenAgentEn\s*=\s*new\s+Uint8Array\(32\)\s*,\s*__xenGridYs\s*=\s*new\s+Float64Array\(96\);/);
   assert.doesNotMatch(drumBodies, /const\s+pxs\s*=\s*new\s+Float32Array\(aLen\)\s*,\s*pys\s*=\s*new\s+Float32Array\(aLen\)\s*,\s*enFlags\s*=\s*new\s+Uint8Array\(aLen\);/);
   assert.doesNotMatch(drumBodies, /const\s+ys\s*=\s*new\s+Float64Array\(A\.length\);/);
