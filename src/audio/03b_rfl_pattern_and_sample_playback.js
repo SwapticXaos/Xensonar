@@ -1084,13 +1084,12 @@ function dSe({
         },
         Z = (X, Q) => {
           const ne = __XenBassGrid.quantizeRFL(O.current.getCurrentRootHzRef.current());
-          return ghe({
-            liveValue: ne,
+          return __XenTs_rootFollowCrisisPolicy.holdRootUnderPressure({
+            liveHz: ne,
             nowSec: G.currentTime,
             anchorSec: X,
             bpm: o,
             pressureBias: Q,
-            policy: I?.quantization,
             state: {
               get value() {
                 return E.current.quantizedRootHz;
@@ -1330,7 +1329,7 @@ function dSe({
             transportAnchorSec: Q,
             attackAppliedSec: E.current.__xenAttackAppliedSec ?? 0,
             nextSliceStartSec: E.current.nextSliceStart,
-            stage: ce.decision.active ? "scheduler-tick-quantized-fallback" : "scheduler-tick"
+            stage: ce.onGrid ? "scheduler-tick-quantized-fallback" : "scheduler-tick"
           }),
             (g.lifecycleProbeRef = g.lifecycleProbeRef ?? { current: null }),
             (g.lifecycleProbeRef.current = Bb()));

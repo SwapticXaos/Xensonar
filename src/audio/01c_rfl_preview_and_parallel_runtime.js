@@ -906,29 +906,7 @@ const {
   registerSpectralForgeImageObjectUrl: OV,
   markSpectralForgeImageObjectUrlReleased: _V
 } = __XenTs_lifecycleRegistries;
-function $ge(e) {
-  e.current = BF();
-}
-function Xge(e) {
-  (e.stopRootFollowRuntimeOnly(),
-    e.stopMaterialLoopRuntimeOnly(),
-    e.resetResonanceTransientState(),
-    $ge(e.trafficRef),
-    e.updateNParams({ rootFollowLoopActive: !1, materialLoopActive: !1 }),
-    e.setStatus(
-      "Runtime cleaned: Root Follow, Material Track, transients, and traffic counters were stopped/cleared. Package data and samples are preserved."
-    ),
-    e
-      .ensureAudioReady()
-      .then((t) => e.prewarmAudioRuntime(t))
-      .catch((t) =>
-        e.setStatus(
-          t instanceof Error
-            ? "Audio Reset: AudioContext could not be reactivated:" + t.message
-            : "Audio Reset: AudioContext could not be reactivated."
-        )
-      ));
-}
+
 const DI = "xensonar-last-workspace-package-import-ledger-v1",
   Yge = "xensonar:workspace-package-import-ledger";
 function Xi(e = !1) {
@@ -1036,16 +1014,7 @@ function Zge(e) {
     window.dispatchEvent(new CustomEvent(Yge, { detail: t }));
   } catch {}
 }
-function ebe() {
-  const e = (t) => {
-    try {
-      return jV(JSON.parse(t.getItem(DI) || "null"));
-    } catch {
-      return null;
-    }
-  };
-  return typeof window > "u" ? null : (e(window.localStorage) ?? e(window.sessionStorage));
-}
+
 function Hs(e, t) {
   if (!t.present) return `${e}: —`;
   const n = [`${e}: ${t.imported}/${t.incoming}`];
@@ -1081,106 +1050,7 @@ function GV(e) {
   ];
   return `Import-Ledger (${e.mode}): ${n.join(" | ")}`;
 }
-function tbe(e) {
-  return Array.from(new Set(e.map((t) => (t ?? "").trim()).filter(Boolean)));
-}
-function nbe(e) {
-  return e === "replace"
-    ? "ersetzend"
-    : e === "differential"
-      ? "differenzial"
-      : e === "merge"
-        ? "additiv"
-        : "—";
-}
-function rbe(e) {
-  return e === "no-ledger"
-    ? "kein Ledger"
-    : e === "import-only"
-      ? "nur Import"
-      : e === "imported-available"
-        ? "available"
-        : e === "active-from-package"
-          ? "aktiviert"
-          : e === "active-mismatch"
-            ? "Selection unresolved"
-            : "Material refs unresolved";
-}
-function abe(e) {
-  if (!e.hasLedger) return "No package-import ledger has been loaded yet.";
-  const t = [
-      `${e.importedRootFollowEntries} Root-Follow-Bank`,
-      e.reconstructedLegacyEntries ? `${e.reconstructedLegacyEntries} Legacy rekonstruiert` : null,
-      e.unresolvedMaterialRefs.length
-        ? `${e.unresolvedMaterialRefs.length} unresolved material references`
-        : null
-    ]
-      .filter(Boolean)
-      .join(" · "),
-    n =
-      e.state === "active-from-package"
-        ? "aktiviert"
-        : e.state === "imported-available"
-          ? "imported, not yet active"
-          : e.state === "active-mismatch"
-            ? "active selection does not match the loaded Material Track"
-            : e.state === "unresolved-material-refs"
-              ? "Import with unresolved material refs"
-              : "Import contains no activatable Root Follow bank";
-  return `Last package: ${e.packageLabel ?? "Workspace Package"} · ${nbe(e.mode)} · ${t || "0 Root Follow bank"} · ${n}.`;
-}
-function obe(e) {
-  const t = e.ledger === void 0 ? ebe() : e.ledger,
-    n = Yp(),
-    r = new Set(e.materialEntries.map((b) => b.id)),
-    a = n.memberIds.filter((b) => r.has(b)),
-    o = e.selectedRootFollowLoop?.id ?? e.fallbackSelectedLoopId ?? null,
-    i = t?.rootFollow.activatedEntryId ?? null,
-    s = (t?.rootFollow.importedBankEntries ?? 0) + (t?.rootFollow.reconstructedLegacyEntries ?? 0),
-    l = t?.rootFollow.reconstructedLegacyEntries ?? 0,
-    c = t?.rootFollow.unresolvedMaterialRefs ?? [];
-  let d = "no-ledger";
-  t &&
-    (c.length
-      ? (d = "unresolved-material-refs")
-      : e.rootFollowLoopActive && o && !r.has(o)
-        ? (d = "active-mismatch")
-        : e.rootFollowLoopActive && o && (a.includes(o) || i === o)
-          ? (d = "active-from-package")
-          : s || a.length || e.packagePreferredEntries
-            ? (d = "imported-available")
-            : (d = "import-only"));
-  const p = tbe([
-      ...(t?.warnings ?? []),
-      c.length ? `${c.length} Root Follow material references remain unresolved.` : null,
-      d === "active-mismatch"
-        ? "The active Root Follow selection does not reference a currently loaded Material Track entry."
-        : null,
-      t && s && !a.length
-        ? "Root Follow bank imported, but no matching valid Material Track is currently available."
-        : null
-    ]),
-    f = {
-      state: d,
-      hasLedger: !!t,
-      stateLabel: rbe(d),
-      packageLabel: t?.packageLabel ?? null,
-      mode: t?.mode ?? null,
-      importedAt: t?.importedAt ?? null,
-      ledgerSummary: t ? GV(t) : null,
-      selectedLoopId: o,
-      activatedEntryId: i,
-      materialEntries: e.materialEntries.length,
-      rootFollowBankEntries: n.memberIds.length,
-      validRootFollowBankEntries: a.length,
-      packagePreferredEntries: e.packagePreferredEntries,
-      importedRootFollowEntries: s,
-      reconstructedLegacyEntries: l,
-      unresolvedMaterialRefs: c,
-      warnings: p
-    };
-  return { ...f, activationSummary: abe(f) };
-}
+
 function ibe(e) {
   const t = Math.max(0.024, e.buffer.duration || 0.024),
     n = clampNum(e.loopStartSec, 0, Math.max(0, t - 0.024)),

@@ -156,25 +156,6 @@ function ICe(e) {
     getAudioPressureBias: e.getAudioPressureBias,
     rootFollowPolicy: e.rootFollowPolicy,
   });
-
-  P.useEffect(() => {
-    const t = e.voiceEngineMode;
-    const usesWorklet =
-      t === "worklet-stable-lane-pilot" ||
-      t === "worklet-stable-lane-primary-audition" ||
-      t === "worklet-granular-pilot" ||
-      t === "worklet-granular-primary-candidate" ||
-      t === "worklet-direct-pilot" ||
-      t === "worklet-shadow" ||
-      t === "worklet-granular-shadow" ||
-      t === "worklet-buffer-shadow";
-    if (!usesWorklet || !e.audioCtx) return;
-    uye({
-      ctx: e.audioCtx,
-      trafficRef: e.trafficRef,
-      reason: "root-follow-worklet-liveness-prime",
-    });
-  }, [e.audioCtx, e.voiceEngineMode, e.trafficRef]);
 }
 
 function ECe(e = typeof location < "u" ? location.search : "") {

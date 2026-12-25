@@ -105,8 +105,6 @@ function REe() {
   Vke({ audioBurstRuntime: j, room: e, audioCtx: i, audioEventIntakeMonitorRef: O });
   const {
       audioBurstRecorder: N,
-      audioPairTherapistStatus: W,
-      setAudioPairTherapistStatus: V,
       trafficRef: U
     } = j,
     [H, q] = P.useState(16),
@@ -130,7 +128,7 @@ function REe() {
         }),
       [ue.enabled, ue.snapshot.state, ue.snapshot.ownsLane]
     );
-  const le = P.useRef(ohe()),
+  const le = P.useRef(createFieldClock()),
     {
       metronomePulse: Ae,
       scheduleStableRhythmMetronomePulse: ce,
@@ -484,7 +482,6 @@ function REe() {
       runtimeRef: Q,
       getPressureBias: () => O0(Gd(750)).pressureBias,
       getActiveScheduledToneCount: () => eo.current.length,
-      getPolicy: () => yo.current,
       getAudioContext: () => Lr.current ?? i,
       recordAdaptiveAction: fr,
       emitAttack: (ct, _t, Lt) => ee.current(ct, _t, Lt)
@@ -1160,11 +1157,7 @@ function REe() {
       trafficRef: U,
       setGridTempoBpm: Z,
       setQuantizeGrid: q
-    }),
-    jo = rhe({ particleQuantizeGrid: H }),
-    { performanceCrisisRuntimePolicy: ga } = jo,
-    yo = P.useRef(ga.waveStarter);
-  yo.current = ga.waveStarter;
+    });
   const { exportedDrumConfigs: So, selectedExportedDrumConfig: wl } = Tfe({
       drumConfigId: et.drumConfigId,
       drumConfigMode: et.drumConfigMode,
@@ -1486,33 +1479,7 @@ function REe() {
     ensureExternalGameRecordingCaptureBus: Gg,
     getLiveMasterBus: hi
   });
-  const {
-      resetAudioPairTherapistRuntime: Gm,
-      rootFollowHealth: hv,
-      workspacePackageActivationReport: fv,
-      clearRootFollowBrowserState: Zu,
-      reactivateRootFollowFromLoadedPackage: Kh
-    } = kbe({
-      audioContextState: Lr.current?.state ?? i?.state ?? "no AudioContext",
-      selectedRootFollowLoop: $u,
-      fallbackSelectedLoopId: et.rootFollowLoopId ?? null,
-      rootFollowLoopActive: !!et.rootFollowLoopActive,
-      rootFollowPreviewActive: Pl,
-      rootFollowPlayfieldInside: fm,
-      rootFollowEntries: qh.rootFollowLoopEntries?.length ?? 0,
-      materialEntries: qh.exportedLoopMaterials ?? [],
-      selectedLoopMaterial: Tc,
-      rootFollowUiStorageKey: Gu,
-      rootFollowRuntimeRefs: Re,
-      materialLoopRuntimeRefs: Ce,
-      updateNParams: Mr,
-      setAudioPairTherapistStatus: V,
-      resetResonanceTransientState: Mm,
-      audioTrafficForensicsRef: U,
-      ensureAudioReady: Bs,
-      prewarmAudioRuntime: Ju
-    }),
-    Ea = Dve({
+  const Ea = Dve({
       ensureAudioReady: Bs,
       ensureRecordingDestination: Hr,
       isEditableTarget: Qp,
@@ -1704,8 +1671,7 @@ function REe() {
           freqFromY: Qa,
           clamp: clampNum,
           playNexusAgentTone: Vm,
-          getAudioPressureBias: wk,
-          getParticlePolicy: () => ga.particles
+          getAudioPressureBias: wk
         }),
       [
         i,
@@ -1720,8 +1686,7 @@ function REe() {
         et.agentEnabled,
         et.agentVolumes,
         et.particleSystem,
-        et.churchMode,
-        ga.particles
+        et.churchMode
       ]
     ),
     P.useEffect(() => {
@@ -1783,8 +1748,7 @@ function REe() {
       rootFollowPlayfieldInside: e === "RESONANCE" && fm,
       getCurrentRootHz: Wh,
       getAudioPressureBias: wEe,
-      rootFollowPolicy: ga.rootFollow,
-      voiceEngineMode: jo.rootFollowVoiceEngineMode
+      rootFollowPolicy: __XenTs_rootFollowCrisisPolicy.ROOT_FOLLOW_POLICY
     }),
     mZ({
       audioCtx: i,
@@ -2468,7 +2432,6 @@ function REe() {
       installationSharedFieldActive: of,
       topologyRefs: Ir,
       installationFieldConfigRef: un,
-      performanceCrisisRuntimePolicy: ga,
       audioCtxRef: Lr,
       playNexusAgentTone: Vm,
       gridTempoBpm: J,
@@ -2746,8 +2709,6 @@ function REe() {
     } = Zg,
     {
       materialTrackPanelProps: Pv,
-      burstDiagnosticsPanelProps: lf,
-      performanceCrisisPanelProps: cf,
       resonanceControlRuntimeProps: Iv,
       particleSystemRuntimeProps: eb
     } = Yme(
@@ -2768,35 +2729,6 @@ function REe() {
             nexusRefs: xn,
             rhythmForgeSeedRef: wh
           }
-        },
-        burstDiagnostics: {
-          audioTapMonitor: T,
-          audioBurstRecorder: N,
-          audioPairTherapistStatus: W,
-          rootFollowHealth: hv,
-          activeStressScenarioId: j.activeStressScenarioId,
-          onChangeStressScenarioId: j.setActiveStressScenarioId,
-          workspacePackageActivationReport: fv,
-          audioBurstRuntime: j,
-          exportContextSource: {
-            room: e,
-            liveMasteringEnabled: A,
-            gridTempoBpm: J,
-            quantizeGrid: H,
-            particleQuantizeReferenceBars: K,
-            materialLoopActive: et.materialLoopActive,
-            waveSoundEnabled: Mc
-          },
-          recovery: {
-            onRunAudioPairTherapistReset: Gm,
-            onClearRootFollowBrowserState: Zu,
-            onReactivateRootFollowFromPackage: Kh
-          }
-        },
-        performanceCrisis: {
-          uiPolicyState: jo,
-          rootFollowGranulationSource: { nParamsUI: et, updateNParams: Mr },
-          audioBurstRecorder: N
         },
         resonanceControl: {
           state: {
@@ -2864,8 +2796,7 @@ function REe() {
         liveMastering: l
       },
       grooveBass: Pv,
-      recordingTake: Ea.recordingTake,
-      burstDiagnostics: lf
+      recordingTake: Ea.recordingTake
     },
     Ev = { setSelectedWaveOvertonePreset: bo },
     Fv = gme({
@@ -2999,8 +2930,7 @@ function REe() {
       room: e,
       setRoom: t,
       resonanceScreen: Fv,
-      roomScenes: tb,
-      performanceCrisisPanelProps: cf
+      roomScenes: tb
     });
   P.useEffect(() => {
     const selected = et.drumConfigMode === "exported" ? wl : null;

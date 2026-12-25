@@ -46,12 +46,12 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
  assert.deepEqual(writes,[140],'the tempo state is written once, at the end: '+JSON.stringify(writes));
  assert.equal(await card.locator('[data-xen-live-tempo-digits]').getAttribute('aria-valuenow'),'140','the digit control shows the new tempo');assert.match(await card.innerText(),/Live Room Tempo[\s\S]*?140\s*BPM/,'the label shows the new tempo');
  assert.equal(await p.locator('[data-xen-tempo-ramp]').getAttribute('data-xen-tempo-ramp'),'idle');
- // 2nd glide, slowing down 140 → 100 over 4 bars: mid-way the particle grid (sM with liveTempo) uses the map's local step
+ // 2nd glide, slowing down 140 → 100 over 4 bars: mid-way the particle grid (readGridClock) uses the map's local step
  await setDigitVal('[data-xen-tempo-ramp-to]','100');await p.locator('[data-xen-tempo-ramp-bars]').fill('4');await p.locator('[data-xen-tempo-ramp-go]').click();await p.waitForTimeout(3000);
  const q=await E('JSON.stringify(__XenLiveTempo.snapshot())').then(JSON.parse);
  assert.ok(q&&q.state==='running'&&q.bpm<139&&q.bpm>101&&q.beat>0&&q.beat<q.beats,'mid-glide, slowing down: '+JSON.stringify(q));
- const smOut=await E(`JSON.stringify((()=>{const lt=__XenLiveTempo,now=lt.audioNow(),r=sM({audioNowSec:now,bpm:140,quantizeGrid:16,quantizeReferenceBars:1,currentAnchorSec:now-10,liveTempo:!0});return {step:r.quantizeStepSec,bpm:lt.bpmAt(now),src:r.source,next:r.nextStepDueSec,now}})())`).then(JSON.parse);
- assert.equal(smOut.src,'live-tempo-map','particle quantization reads the map during a glide');
+ const smOut=await E(`JSON.stringify((()=>{const lt=__XenLiveTempo,now=lt.audioNow(),r=readGridClock({nowSec:now,bpm:140,grid:16,anchorSec:now-10,tempoMap:lt.mapped()?lt:null});return {step:r.quantizeStepSec,bpm:lt.bpmAt(now),mapped:lt.mapped(),next:r.nextStepDueSec,now}})())`).then(JSON.parse);
+ assert.ok(smOut.mapped,'particle quantization reads the map during a glide');
  assert.ok(Math.abs(smOut.step-60/smOut.bpm*4/16)/smOut.step<.02,'particle step = the local tempo share of a bar: '+JSON.stringify(smOut));
  assert.ok(smOut.next>=smOut.now&&smOut.next-smOut.now<=smOut.step*1.02,'next particle step lies within one local step');
  // Stop mid-glide: the tempo freezes at the nearest whole BPM and is written once

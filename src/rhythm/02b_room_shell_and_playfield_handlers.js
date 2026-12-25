@@ -134,8 +134,6 @@ function aue(e) {
       resonanceParallelEffectsPanelProps: e.resonanceParallelEffectsPanelProps,
       resonanceGrooveBassPanelProps: e.resonanceGrooveBassPanelProps,
       recordingTakePanelProps: e.recordingTakePanelProps,
-      resonanceBurstDiagnosticsPanelProps: e.resonanceBurstDiagnosticsPanelProps,
-      performanceCrisisPanelProps: e.performanceCrisisPanelProps,
       auxiliaryRoomProps: e.auxiliaryRoomProps
     }
   };
@@ -650,8 +648,7 @@ function mue(e) {
     resonanceSoundPalettePanelProps: Jce(e.soundPalette),
     resonanceParallelEffectsPanelProps: e.parallelEffects,
     resonanceGrooveBassPanelProps: Zce(e.grooveBass),
-    recordingTakePanelProps: e.recordingTake,
-    resonanceBurstDiagnosticsPanelProps: e.burstDiagnostics
+    recordingTakePanelProps: e.recordingTake
   };
 }
 function pue(e) {
@@ -1437,22 +1434,6 @@ function Iue(e) {
       selectLongArchive: e.selectLongArchive,
       onLongPreviewEnded: e.onLongPreviewEnded,
       longStreamPlayer: e.longStreamPlayer
-    },
-    burstDiagnostics: {
-      audioTapMonitor: e.audioTapMonitor,
-      audioBurstRecorder: e.audioBurstRecorder,
-      audioPairTherapistStatus: e.audioPairTherapistStatus,
-      rootFollowHealth: e.rootFollowHealth,
-      workspacePackageActivationReport: e.workspacePackageActivationReport,
-      activeStressScenarioId: e.activeStressScenarioId,
-      onChangeStressScenarioId: e.onChangeStressScenarioId,
-      onStartAudioBurstRecorder: e.onStartAudioBurstRecorder,
-      onStopAudioBurstRecorder: e.onStopAudioBurstRecorder,
-      onClearAudioBurstRecorder: e.onClearAudioBurstRecorder,
-      onExportAudioBurstRecorder: e.onExportAudioBurstRecorder,
-      onRunAudioPairTherapistReset: e.onRunAudioPairTherapistReset,
-      onClearRootFollowBrowserState: e.onClearRootFollowBrowserState,
-      onReactivateRootFollowFromPackage: e.onReactivateRootFollowFromPackage
     }
   };
 }
@@ -1461,9 +1442,6 @@ function Eue(e) {
 }
 function Fue(e) {
   return Cue(kue(Pue(e)));
-}
-function Tue(e) {
-  return aue(e);
 }
 function Lue(e, t, n) {
   const r = Math.max(0, t),

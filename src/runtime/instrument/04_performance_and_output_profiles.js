@@ -28,29 +28,22 @@ function hte() {
   const [e, t] = P.useState(() => zP());
   const n = P.useRef(zP());
   const r = P.useRef(BF());
-  const [a, o] = P.useState('');
-  const i = 'core-runtime-minimal';
   const s = { recorderRef: n, trafficRef: r };
   const l = { setRecorder: t };
   return {
     audioBurstRecorder: e,
-    audioPairTherapistStatus: a,
-    setAudioPairTherapistStatus: o,
     recorderRef: n,
     trafficRef: r,
-    activeStressScenarioId: i,
-    setActiveStressScenarioId: () => {},
     appendSnapshot: () => {},
     recordMarker: () => {},
     start: () => dte(s, l),
     stop: () => mte(s, l),
     clear: () => pte(s, l),
-    exportLog: () => {},
   };
 }
 
 /* TS-MOD-04: Pitch blend, transient voice admission controller & 160-ms rate gate live in src/ts/runtime/voiceAdmission.ts. */
-let {DEFAULT_PITCH_BLEND_WEIGHTS:$5,blendFreqLog:DF,resolveHybridFieldFreq:jj,acquireVoiceLease:NF,PERFORMANCE_TRACK_KINDS:Gj,DEFAULT_VOICE_ADMISSION_CONFIG:wte,DEFAULT_VOICE_MIN_OCCUPANCY_OVERRIDE:Rte,createRate160State:kte,resetRate160State:Pte,evaluateRate160Gate:Ete}=__XenTs_voiceAdmission;
+let {DEFAULT_PITCH_BLEND_WEIGHTS:$5,blendFreqLog:DF,resolveHybridFieldFreq:jj,acquireVoiceLease:NF,DEFAULT_VOICE_ADMISSION_CONFIG:wte,DEFAULT_VOICE_MIN_OCCUPANCY_OVERRIDE:Rte,createRate160State:kte,resetRate160State:Pte,evaluateRate160Gate:Ete}=__XenTs_voiceAdmission;
 let Mte = (e = {}) => __XenTs_voiceAdmission.createVoiceAdmissionController(e, (k, v) => fr(k, v));
 
 /* PackageActionRow & WorkspacePackageImportModeDialog

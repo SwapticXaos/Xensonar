@@ -274,14 +274,13 @@ function cme(e) {
   return {
     parallelEffects: lme(e.parallelEffects),
     grooveBass: e.grooveBass,
-    recordingTake: ime(e.recordingTake),
-    burstDiagnostics: e.burstDiagnostics
+    recordingTake: ime(e.recordingTake)
   };
 }
 function ume(e) {
   const t = cme(e),
     { nParamsUI: n, updateNParams: r, ...a } = t.grooveBass;
-  return { ...t.parallelEffects, ...a, ...t.recordingTake, ...t.burstDiagnostics };
+  return { ...t.parallelEffects, ...a, ...t.recordingTake };
 }
 function dme({ stage: e, resonanceControl: t, particleSystem: n, soundPalette: r }) {
   return { ...e, ...t, ...n, ...r };
@@ -443,33 +442,6 @@ function wme({ exportedDrumConfigs: e, nParamsUI: t }) {
     bassClipId: t.bassClipId
   };
 }
-function Rme({
-  audioTapMonitor: e,
-  audioBurstRecorder: t,
-  audioPairTherapistStatus: n,
-  rootFollowHealth: r,
-  activeStressScenarioId: a,
-  onChangeStressScenarioId: o,
-  workspacePackageActivationReport: i,
-  audioBurstRuntime: s,
-  exportContext: l,
-  rootFollowRecoveryActions: c
-}) {
-  return {
-    audioTapMonitor: e,
-    audioBurstRecorder: t,
-    audioPairTherapistStatus: n,
-    rootFollowHealth: r,
-    activeStressScenarioId: a,
-    onChangeStressScenarioId: o,
-    workspacePackageActivationReport: i,
-    onStartAudioBurstRecorder: s.start,
-    onStopAudioBurstRecorder: s.stop,
-    onClearAudioBurstRecorder: s.clear,
-    onExportAudioBurstRecorder: () => s.exportLog(l),
-    ...c
-  };
-}
 function vH(e, t) {
   const n = clampUnit(
       e.coherence * 0.7 + (1 - e.ballToNearestNodeNormDist) * 0.15 + e.layoutSpread * 0.15
@@ -536,495 +508,11 @@ function Fme(e) {
 function Tme({ state: e, gridAndTuning: t, trafficRefs: n, toneActions: r, myzelInstallation: a }) {
   return { ...e, ...t, ...n, ...r, ...a };
 }
-const Rf = {
-    open: Jr(
-      {
-        ...ou.grainy,
-        preset: "custom",
-        powerMode: "rich",
-        windowMs: 46,
-        stepMs: 18,
-        leadMs: 76,
-        startLeadMs: 26,
-        microDensity: 1.42,
-        sourceSpread: 1.14,
-        jitter: 0.46,
-        maxGrainsPerWindow: 58
-      },
-      "grainy"
-    ),
-    balanced: Jr(
-      {
-        ...ou.flowing,
-        preset: "custom",
-        powerMode: "balanced",
-        leadMs: 108,
-        startLeadMs: 34,
-        stepMs: 34,
-        maxGrainsPerWindow: 18
-      },
-      "flowing"
-    ),
-    pressureSafe: Jr(
-      {
-        ...ou.flowing,
-        preset: "custom",
-        powerMode: "safe",
-        windowMs: 72,
-        stepMs: 34,
-        leadMs: 92,
-        startLeadMs: 34,
-        microDensity: 0.84,
-        sourceSpread: 0.82,
-        jitter: 0.16,
-        maxGrainsPerWindow: 22
-      },
-      "flowing"
-    ),
-    studioDensity: Jr(
-      {
-        ...ou.grainy,
-        preset: "custom",
-        powerMode: "rich",
-        windowMs: 44,
-        stepMs: 16,
-        leadMs: 90,
-        startLeadMs: 30,
-        microDensity: 1.66,
-        sourceSpread: 1.18,
-        jitter: 0.54,
-        maxGrainsPerWindow: 64
-      },
-      "grainy"
-    ),
-    diagnosticStrict: Jr(
-      {
-        ...ou.flowing,
-        preset: "custom",
-        powerMode: "safe",
-        windowMs: 78,
-        stepMs: 38,
-        leadMs: 104,
-        startLeadMs: 38,
-        microDensity: 0.76,
-        sourceSpread: 0.78,
-        jitter: 0.08,
-        maxGrainsPerWindow: 18
-      },
-      "flowing"
-    )
-  },
-  Lme = { protectMaterialTrack: !0, protectDrums: !0, protectBass: !0, avoidCatchUpBursts: !0 },
-  AH = {
-    burstRecorderSensitivity: "normal",
-    exposeBrowserAppTherapist: !0,
-    exposeRejectedEvents: !0
-  },
-  Bme = { ...AH, burstRecorderSensitivity: "strict" },
-  wI = {
-    holdGestureLoopWorkletBridge: !0,
-    holdGestureLegacyFallback: !0,
-    deferredSlot: !0,
-    staleFailoverCandidates: !0,
-    workletShadowMirroring: !0,
-    liveReports: !0
-  },
-  Dme = { ...wI, workletShadowMirroring: !1 },
-  RI = {
-    holdGestureLoopWorkletBridge: !0,
-    holdGestureLegacyFallback: !1,
-    deferredSlot: !1,
-    staleFailoverCandidates: !1,
-    workletShadowMirroring: !1,
-    liveReports: !1
-  },
-  Nme = { ...RI, holdGestureLoopWorkletBridge: !1, liveReports: !0 };
-function Qc(e, t, n, r, a, o) {
-  return {
-    mode: e,
-    grid: t,
-    customSegmentsPerBar: Number(t),
-    fallbackPressureFloor: n,
-    fallbackFullPressure: r,
-    holdLastValidUnderLoad: a,
-    catchUpOnGrid: o
-  };
-}
-const $i = {
-  off64: Qc("off", "64", 0.9, 1, !1, !1),
-  fallback32Balanced: Qc("fallback", "32", 0.72, 0.94, !0, !0),
-  fallback32Pressure: Qc("fallback", "32", 0.66, 0.92, !0, !0),
-  fallback32ParticlePressure: Qc("fallback", "32", 0.68, 0.92, !0, !0),
-  fallback16Live: Qc("fallback", "16", 0.62, 0.88, !0, !0),
-  fallback32LiveParticle: Qc("fallback", "32", 0.62, 0.88, !0, !0),
-  fallback64BalancedParticle: Qc("fallback", "64", 0.72, 0.94, !0, !0),
-  fallback64StudioParticle: Qc("fallback", "64", 0.78, 0.98, !0, !0),
-  strict16: Qc("strict", "16", 0.5, 0.82, !0, !0)
-};
-function Cf(e) {
-  return {
-    ...e,
-    preventCatchUpStorm: !0,
-    preserveTransportContinuity: !0,
-    preserveLastValidPitch: !0,
-    voiceEngineMode: "legacy"
-  };
-}
-function kf(e, t, n, r, a, o) {
-  return {
-    mode: e,
-    enabled: t,
-    minAmbientMotionScale: n,
-    attackMs: r,
-    releaseMs: a,
-    preserveRingWaveMotion: !0,
-    preserveImpactImpulse: !0,
-    impactPreserveWindowMs: o
-  };
-}
-function Pf(e, t, n, r, a, o) {
-  return {
-    mode: e,
-    enabled: t,
-    pressureFloor: n,
-    fullEffectPressure: r,
-    minAudioIntentScale: a,
-    minFlushAdmissionScale: o,
-    preserveStrongImpacts: !0,
-    smoothAfterCrisisDistribution: !0
-  };
-}
-function If(e) {
-  return { timeBasis: "hybrid", preserveStrongImpacts: !0, ...e };
-}
-function Ef(e, t, n, r, a) {
-  return {
-    admissionMode: e,
-    maxDeferralMs: t,
-    staleDropMs: n,
-    preserveStrongAttacks: r,
-    specialPathIsolation: a
-  };
-}
-function Ff(e) {
-  return { ...e, stableLanes: Lme, diagnostics: e.diagnostics ?? AH };
-}
-const CI = {
-    "open-687": Ff({
-      id: "open-687",
-      label: "Open",
-      lineage: "6.8.7-style openness",
-      summary:
-        "More events are allowed to sound; suitable when musical density matters more than strict pressure safety.",
-      granularRootFollow: Cf({
-        mode: "grainy",
-        settings: Rf.open,
-        quantization: $i.off64,
-        densityReductionUnderLoad: 0.12,
-        lateGrainStrategy: "short-catch-up",
-        staleWindowMs: 42,
-        overloadStrategy: "reduce-density"
-      }),
-      particles: If({
-        intentMode: "open",
-        catchUpStrategy: "smear",
-        crisisMode: "off",
-        smoothBeforeThin: !0,
-        maxMicroDelayMs: 18,
-        pyramidMaxSubdivision: 2,
-        liberationMaxEventsPerWindow: 8,
-        maxAudioIntentsPerFrame: 14,
-        ambientMotion: kf("off", !1, 1, 600, 900, 180),
-        loadReduction: Pf("off", !1, 1, 1, 1, 1),
-        quantization: $i.off64,
-        preferDiverseImpacts: !1
-      }),
-      waveStarter: Ef("open", 14, 30, !0, wI)
-    }),
-    balanced: Ff({
-      id: "balanced",
-      label: "Balanced",
-      lineage: "gemeinsamer Ausgangspunkt",
-      summary:
-        "Preserves Root Follow flow and protects particles/Wave Starter without heavy thinning.",
-      granularRootFollow: Cf({
-        mode: "flowing",
-        settings: Rf.balanced,
-        quantization: $i.fallback32Balanced,
-        densityReductionUnderLoad: 0.12,
-        lateGrainStrategy: "smear",
-        staleWindowMs: 96,
-        overloadStrategy: "continue-last-valid"
-      }),
-      particles: If({
-        intentMode: "diverse",
-        catchUpStrategy: "smear",
-        crisisMode: "quantization-loosening",
-        smoothBeforeThin: !0,
-        maxMicroDelayMs: 14,
-        pyramidMaxSubdivision: 2,
-        liberationMaxEventsPerWindow: 6,
-        maxAudioIntentsPerFrame: 10,
-        ambientMotion: kf("gentle", !0, 0.82, 650, 1100, 180),
-        loadReduction: Pf("soft-taper", !0, 0.78, 0.96, 0.78, 0.78),
-        quantization: $i.fallback64BalancedParticle,
-        preferDiverseImpacts: !0
-      }),
-      waveStarter: Ef("defer", 8, 18, !0, Dme)
-    }),
-    "pressure-safe-6879": Ff({
-      id: "pressure-safe-6879",
-      label: "Drucksicher",
-      lineage: "6.8.79-artige Entlastung",
-      summary:
-        "Reduces pressure and catch-up waves; particles are shaped more aggressively as audio intents.",
-      granularRootFollow: Cf({
-        mode: "flowing",
-        settings: Rf.pressureSafe,
-        quantization: $i.fallback32Pressure,
-        densityReductionUnderLoad: 0.42,
-        lateGrainStrategy: "drop",
-        staleWindowMs: 22,
-        overloadStrategy: "continue-last-valid"
-      }),
-      particles: If({
-        intentMode: "pressure-safe",
-        catchUpStrategy: "drop",
-        crisisMode: "quantization-pyramid",
-        smoothBeforeThin: !0,
-        maxMicroDelayMs: 12,
-        pyramidMaxSubdivision: 4,
-        liberationMaxEventsPerWindow: 4,
-        maxAudioIntentsPerFrame: 7,
-        ambientMotion: kf("gentle", !0, 0.76, 520, 950, 190),
-        loadReduction: Pf("adaptive-thin", !0, 0.72, 0.96, 0.62, 0.64),
-        quantization: $i.fallback32ParticlePressure,
-        preferDiverseImpacts: !0
-      }),
-      waveStarter: Ef("pressure-gated", 7, 14, !0, RI)
-    }),
-    "live-protection": Ff({
-      id: "live-protection",
-      label: "Live-Schutz",
-      lineage: "Stabile Lanes zuerst",
-      summary:
-        "Material Track, drum/bass, and Root Follow continuity are protected; particles sacrifice detail early.",
-      granularRootFollow: Cf({
-        mode: "flowing",
-        settings: Rf.pressureSafe,
-        quantization: $i.fallback16Live,
-        densityReductionUnderLoad: 0.48,
-        lateGrainStrategy: "freeze",
-        staleWindowMs: 20,
-        overloadStrategy: "continue-last-valid"
-      }),
-      particles: If({
-        intentMode: "soloistic",
-        catchUpStrategy: "jump",
-        crisisMode: "stability-first",
-        smoothBeforeThin: !1,
-        maxMicroDelayMs: 8,
-        pyramidMaxSubdivision: 2,
-        liberationMaxEventsPerWindow: 3,
-        maxAudioIntentsPerFrame: 5,
-        ambientMotion: kf("viscous", !0, 0.66, 420, 900, 220),
-        loadReduction: Pf("adaptive-thin", !0, 0.68, 0.94, 0.58, 0.6),
-        quantization: $i.fallback32LiveParticle,
-        preferDiverseImpacts: !0
-      }),
-      waveStarter: Ef("pressure-gated", 6, 12, !0, RI)
-    }),
-    "studio-density": Ff({
-      id: "studio-density",
-      label: "Studio Density",
-      lineage: "Dichte bewusst erlauben",
-      summary:
-        "Allows more grains and particles but raises diagnostic warnings earlier for browser/app pressure.",
-      granularRootFollow: Cf({
-        mode: "grainy",
-        settings: Rf.studioDensity,
-        quantization: $i.off64,
-        densityReductionUnderLoad: 0.16,
-        lateGrainStrategy: "short-catch-up",
-        staleWindowMs: 38,
-        overloadStrategy: "reduce-density"
-      }),
-      particles: If({
-        intentMode: "textural",
-        catchUpStrategy: "smear",
-        crisisMode: "quantization-liberation",
-        smoothBeforeThin: !0,
-        maxMicroDelayMs: 20,
-        pyramidMaxSubdivision: 2,
-        liberationMaxEventsPerWindow: 9,
-        maxAudioIntentsPerFrame: 15,
-        ambientMotion: kf("gentle", !0, 0.86, 700, 1250, 170),
-        loadReduction: Pf("soft-taper", !0, 0.84, 0.99, 0.82, 0.84),
-        quantization: $i.fallback64StudioParticle,
-        preferDiverseImpacts: !0
-      }),
-      waveStarter: Ef("defer", 10, 22, !0, wI)
-    }),
-    "diagnostic-strict": Ff({
-      id: "diagnostic-strict",
-      label: "Diagnostic Strict",
-      lineage: "Strict-Test-/Vergleichsmodus",
-      summary: "Strict drop/reject visibility for harness and browser/app comparisons.",
-      granularRootFollow: Cf({
-        mode: "flowing",
-        settings: Rf.diagnosticStrict,
-        quantization: $i.strict16,
-        densityReductionUnderLoad: 0.55,
-        lateGrainStrategy: "drop",
-        staleWindowMs: 16,
-        overloadStrategy: "continue-last-valid"
-      }),
-      particles: If({
-        intentMode: "pressure-safe",
-        catchUpStrategy: "drop",
-        crisisMode: "stability-first",
-        smoothBeforeThin: !1,
-        maxMicroDelayMs: 6,
-        pyramidMaxSubdivision: 1,
-        liberationMaxEventsPerWindow: 2,
-        maxAudioIntentsPerFrame: 4,
-        ambientMotion: kf("viscous", !0, 0.6, 360, 820, 240),
-        loadReduction: Pf("emergency-thin", !0, 0.62, 0.9, 0.44, 0.46),
-        quantization: $i.strict16,
-        preferDiverseImpacts: !0
-      }),
-      waveStarter: Ef("pressure-gated", 5, 10, !1, Nme),
-      diagnostics: Bme
-    })
-  },
-  Ome = [
-    "open-687",
-    "balanced",
-    "pressure-safe-6879",
-    "live-protection",
-    "studio-density",
-    "diagnostic-strict"
-  ];
-function F2(e) {
-  return CI[e ?? "balanced"] ?? CI.balanced;
-}
-const T2 = (e) => (CI[e] ? e : "balanced");
-function _me(e) {
-  const t = F2(e.activePresetId),
-    n = F2(e.particlePresetId),
-    r = F2(e.waveStarterPresetId);
-  return {
-    activePresetId: t.id,
-    particlePresetId: n.id,
-    waveStarterPresetId: r.id,
-    particleCrisisMode: e.particleCrisisMode,
-    particleAmbientMotionMode: e.particleAmbientMotionMode,
-    particleLoadReductionMode: e.particleLoadReductionMode,
-    rootFollowQuantizationMode: e.rootFollowQuantizationMode,
-    rootFollowQuantizationGrid: e.rootFollowQuantizationGrid,
-    rootFollowQuantizationCustomSegments: e.rootFollowQuantizationCustomSegments,
-    rootFollowVoiceEngineMode: e.rootFollowVoiceEngineMode,
-    particleQuantizationMode: e.particleQuantizationMode,
-    particleQuantizationGrid: e.particleQuantizationGrid,
-    particleQuantizationCustomSegments: e.particleQuantizationCustomSegments,
-    presetIds: Ome,
-    selectedPreset: t,
-    selectedParticlePreset: n,
-    selectedWaveStarterPreset: r,
-    currentGranularMode: e.currentGranularMode,
-    currentGranularSettings: e.currentGranularSettings,
-    audioBurstRecorder: e.audioBurstRecorder,
-    onPresetChange: (a) => {
-      const o = T2(a);
-      (e.setActivePresetId(o), e.setParticlePresetId(o), e.setWaveStarterPresetId(o));
-    },
-    onParticlePresetChange: (a) => e.setParticlePresetId(T2(a)),
-    onWaveStarterPresetChange: (a) => e.setWaveStarterPresetId(T2(a)),
-    onParticleCrisisModeChange: (a) => e.setParticleCrisisMode(a),
-    onParticleAmbientMotionModeChange: (a) => e.setParticleAmbientMotionMode(a),
-    onParticleLoadReductionModeChange: (a) => e.setParticleLoadReductionMode(a),
-    onRootFollowQuantizationModeChange: (a) => e.setRootFollowQuantizationMode(a),
-    onRootFollowQuantizationGridChange: (a) => e.setRootFollowQuantizationGrid(a),
-    onRootFollowQuantizationCustomSegmentsChange: (a) =>
-      e.setRootFollowQuantizationCustomSegments(a),
-    onRootFollowVoiceEngineModeChange: (a) => e.setRootFollowVoiceEngineMode(a),
-    onParticleQuantizationModeChange: (a) => e.setParticleQuantizationMode(a),
-    onParticleQuantizationGridChange: (a) => e.setParticleQuantizationGrid(a),
-    onParticleQuantizationCustomSegmentsChange: (a) => e.setParticleQuantizationCustomSegments(a),
-    onApplyGranularRootFollowPreset: () =>
-      e.applyGranularRootFollowSettings(t.granularRootFollow.settings, t.granularRootFollow.mode)
-  };
-}
-function zme({ nParamsUI: e, updateNParams: t }) {
-  return {
-    rootFollowGranulation: {
-      mode: e.rootFollowLoopGranulationMode,
-      settings: e.rootFollowGranularSettings
-    },
-    updateRootFollowGranularSettings: (n, r) =>
-      t({ rootFollowGranularSettings: n, rootFollowLoopGranulationMode: r })
-  };
-}
-function jme({ uiPolicyState: e, rootFollowGranulationSource: t, audioBurstRecorder: n }) {
-  const { rootFollowGranulation: r, updateRootFollowGranularSettings: a } = zme(t);
-  return {
-    activePresetId: e.performanceCrisisPresetId,
-    particlePresetId: e.particleCrisisPresetId,
-    waveStarterPresetId: e.waveStarterCrisisPresetId,
-    particleCrisisMode: e.particleCrisisMode,
-    particleAmbientMotionMode: e.particleAmbientMotionMode,
-    particleLoadReductionMode: e.particleLoadReductionMode,
-    rootFollowQuantizationMode: e.rootFollowQuantizationMode,
-    rootFollowQuantizationGrid: e.rootFollowQuantizationGrid,
-    rootFollowQuantizationCustomSegments: e.rootFollowQuantizationCustomSegments,
-    rootFollowVoiceEngineMode: e.rootFollowVoiceEngineMode,
-    particleQuantizationMode: e.particleQuantizationMode,
-    particleQuantizationGrid: e.particleQuantizationGrid,
-    particleQuantizationCustomSegments: e.particleQuantizationCustomSegments,
-    currentGranularMode: r.mode,
-    currentGranularSettings: Jr(r.settings, r.mode),
-    audioBurstRecorder: n,
-    setActivePresetId: e.setPerformanceCrisisPresetId,
-    setParticlePresetId: e.setParticleCrisisPresetId,
-    setWaveStarterPresetId: e.setWaveStarterCrisisPresetId,
-    setParticleCrisisMode: e.setParticleCrisisMode,
-    setParticleAmbientMotionMode: e.setParticleAmbientMotionMode,
-    setParticleLoadReductionMode: e.setParticleLoadReductionMode,
-    setRootFollowQuantizationMode: e.setRootFollowQuantizationMode,
-    setRootFollowQuantizationGrid: e.setRootFollowQuantizationGrid,
-    setRootFollowQuantizationCustomSegments: e.setRootFollowQuantizationCustomSegments,
-    setRootFollowVoiceEngineMode: e.setRootFollowVoiceEngineMode,
-    setParticleQuantizationMode: e.setParticleQuantizationMode,
-    setParticleQuantizationGrid: e.setParticleQuantizationGrid,
-    setParticleQuantizationCustomSegments: e.setParticleQuantizationCustomSegments,
-    applyGranularRootFollowSettings: a
-  };
-}
 function Gme(e) {
   return "drumPatterns" in e && "drumKits" in e && "bassPatterns" in e && "bassPreviewContext" in e;
 }
 function Hme(e) {
   return Gme(e) ? e : Ime(e);
-}
-function Vme(e) {
-  return (
-    "onStartAudioBurstRecorder" in e &&
-    "onStopAudioBurstRecorder" in e &&
-    "onExportAudioBurstRecorder" in e
-  );
-}
-function Wme(e) {
-  return Vme(e) ? e : Rme(e);
-}
-function qme(e) {
-  return (
-    "activePresetId" in e &&
-    "currentGranularSettings" in e &&
-    "applyGranularRootFollowSettings" in e
-  );
-}
-function Qme(e) {
-  return qme(e) ? e : jme(e);
 }
 function Ume(e) {
   return "particleGradientPresets" in e && "agentKeys" in e && "particleVolumeMax" in e;
@@ -1040,68 +528,28 @@ function Xme(e) {
 }
 function Yme({
   materialTrack: e,
-  burstDiagnostics: t,
-  performanceCrisis: n,
   resonanceControl: r,
   particleSystem: a
 }) {
   return {
     materialTrackPanelProps: Hme(e),
-    burstDiagnosticsPanelProps: Wme(t),
-    performanceCrisisPanelProps: _me(Qme(n)),
     resonanceControlRuntimeProps: Fme(Xme(r)),
     particleSystemRuntimeProps: Kme(a)
   };
 }
-function Jme({
-  roomGate: e,
-  resonanceScreenMount: t,
-  roomSceneMount: n,
-  performanceCrisisPanelMount: r
-}) {
-  return { ...e, ...t, ...n, ...r };
-}
-function Zme({
-  room: e,
-  setRoom: xsSetRoom,
-  resonanceScreen: t,
-  roomScenes: n,
-  performanceCrisisPanelProps: r
-}) {
-  return Tue({ ...t, room: e, ...n, setRoom: xsSetRoom, performanceCrisisPanelProps: r });
-}
-function epe({
-  room: e,
-  setRoom: xsSetRoom,
-  resonanceScreen: t,
-  roomScenes: n,
-  performanceCrisisPanelProps: r
-}) {
-  const a = Jme({
-    roomGate: { room: e, setRoom: xsSetRoom },
-    resonanceScreenMount: { resonanceScreen: t },
-    roomSceneMount: { roomScenes: n },
-    performanceCrisisPanelMount: { performanceCrisisPanelProps: r }
-  });
-  return Zme(a);
-}
-function tpe({ exportContextSource: e, recovery: t, ...n }) {
-  return { ...n, exportContext: e, rootFollowRecoveryActions: t };
+function epe({ room: e, setRoom: xsSetRoom, resonanceScreen: t, roomScenes: n }) {
+  return aue({ ...t, room: e, ...n, setRoom: xsSetRoom });
 }
 function npe({ selection: e, particlePresets: t, agentActions: n }) {
   return { selection: e, presetCatalogSource: { particlePresets: t }, agentActions: n };
 }
 function rpe({
   materialTrack: e,
-  burstDiagnostics: t,
-  performanceCrisis: n,
   resonanceControl: r,
   particleSystem: a
 }) {
   return {
     materialTrack: e,
-    burstDiagnostics: tpe(t),
-    performanceCrisis: n,
     resonanceControl: r,
     particleSystem: npe(a)
   };

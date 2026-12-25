@@ -285,3 +285,41 @@ export function limitRootFollowDirectEventsUnderCrisis<T>(args: {
   }
   return source.filter((ev) => selected.has(ev));
 }
+
+/** The one policy the app runs with. (Presets for it existed in a panel that is gone.) */
+export const ROOT_FOLLOW_POLICY = Object.freeze({
+  sourcePresetId: 'balanced',
+  densityReductionUnderLoad: 0.12,
+  lateGrainStrategy: 'smear',
+  staleWindowMs: 96,
+  preventCatchUpStorm: true,
+  voiceEngineMode: 'legacy',
+} satisfies RootFollowRuntimePolicyLike & { voiceEngineMode: string });
+
+export interface HeldRootState {
+  value: number | null;
+  lastAcceptedTimeSec: number | null;
+}
+
+/** Under load the root pitch changes only on a grid of 1/32 bar (from pressure 0.72) or 1/16 bar (from 0.94). */
+export function holdRootUnderPressure(input: {
+  readonly liveHz: number;
+  readonly nowSec: number;
+  readonly anchorSec: number;
+  readonly bpm: number;
+  readonly pressureBias: number;
+  readonly state: HeldRootState;
+}): { value: number; held: boolean; onGrid: boolean } {
+  const { state, nowSec, anchorSec } = input;
+  const pressure = clampCrisisNumber(input.pressureBias, 0, 1);
+  const onGrid = pressure >= 0.72;
+  const live = Number.isFinite(input.liveHz) ? input.liveHz : (state.value ?? 220);
+  if (onGrid && state.value !== null && state.lastAcceptedTimeSec !== null && Number.isFinite(state.lastAcceptedTimeSec)) {
+    const stepSec = 240 / clampCrisisNumber(input.bpm, 20, 320) / (pressure >= 0.94 ? 16 : 32);
+    const stepAt = (timeSec: number): number => Math.floor((timeSec - anchorSec) / stepSec);
+    if (stepAt(nowSec) <= stepAt(state.lastAcceptedTimeSec)) return { value: state.value, held: true, onGrid };
+  }
+  state.value = live;
+  state.lastAcceptedTimeSec = nowSec;
+  return { value: live, held: false, onGrid };
+}
