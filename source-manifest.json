@@ -298,6 +298,7 @@
         "src/ts/runtime/harmonicXploreLens.ts",
         "src/ts/runtime/melodicLoopDomain.ts",
         "src/ts/runtime/melodicPhraseBuilders.ts",
+        "src/ts/runtime/resonanceBody.ts",
         "src/ts/runtime/spectralGridRaster.ts",
         "src/ts/runtime/carrierBodyProfiles.ts",
         "src/ts/runtime/spectralArchiveCodec.ts",

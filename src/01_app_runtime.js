@@ -664,7 +664,6 @@ function __f35612RecordStore(dbName, errors = {}) {
 // All cold preparation is coalesced per AudioContext, outside an attack.
 const __wave39Banks = new WeakMap();
 const __wave39Empty = Object.freeze([]);
-const __wave39BodyProfiles = new Map();
 const __wave39GradientCache = [];
 function __wave39Bank(ctx) {
   const existing = __wave39Banks.get(ctx);
