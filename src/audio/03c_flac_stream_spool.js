@@ -1,5 +1,4 @@
-
-
+// @ts-check
 /* MRU01 P4: bounded, single-file, stream-encoded FLAC for disk-backed PCM.
  * The original Float32 source is never changed; new FLAC is 16/24-bit integer.
  * OPFS is a temporary seekable output file, NOT a second master-record owner.
@@ -11,11 +10,16 @@
  * IndexedDB store. This DB is NOT the canonical master archive.
  * IDB writes are bounded to 1 MiB; Blob composition does not concatenate PCM.
  */
+/** @param {string} key @param {number} prefixBytes @param {{ forceIdb?: boolean }} [opts] */
 async function __xenMRUFlacOutput(key,prefixBytes,{forceIdb=false}={}){
+  /** @type {(message: string) => never} */
   const fail=(message)=>{throw Error(message)};
+  /** @param {any} e */
   const retryable=(e)=>['SecurityError','NotAllowedError','NotSupportedError','InvalidStateError'].includes(e?.name);
   if(!forceIdb && navigator.storage?.getDirectory){
-    let root=null,handle=null,writable=null;
+    /** @type {any} */ let root=null;
+    /** @type {any} */ let handle=null;
+    /** @type {any} */ let writable=null;
     try{
       root=await navigator.storage.getDirectory();
       handle=await root.getFileHandle(key,{create:true});
@@ -25,21 +29,23 @@ async function __xenMRUFlacOutput(key,prefixBytes,{forceIdb=false}={}){
       if(writable)try{await writable.abort()}catch{};
       if(root&&handle)try{await root.removeEntry(key)}catch{};
       if(!retryable(error))throw error;
-      console.warn('[XenSonar] MRU01 OPFS unavailable; using bounded IndexedDB FLAC spool:',error?.name);
+      console.warn('[XenSonar] MRU01 OPFS unavailable; using bounded IndexedDB FLAC spool:',/** @type {any} */ (error)?.name);
     }
   }
   if(typeof indexedDB==='undefined')fail('OPFS denied and IndexedDB unavailable. No recording data was changed.');
   const db=await globalThis.__XenIDB.open('xensonar-mru01-flac-temp-v1',1,{
-    onUpgrade:d=>{if(!d.objectStoreNames.contains('chunks'))d.createObjectStore('chunks',{keyPath:['key','seq']});},
+    onUpgrade:(/** @type {IDBDatabase} */ d)=>{if(!d.objectStoreNames.contains('chunks'))d.createObjectStore('chunks',{keyPath:['key','seq']});},
     openErrorMessage:'Cannot open FLAC temporary storage.',
     blockedMessage:'FLAC temporary storage is blocked by another tab.'
   });
   const MAX=1048576;
-  let index=0,buffer=new Uint8Array(MAX),used=0,header=null,expectPlaceholder=true,headerMode=false,closed=false,removed=false;
+  /** @type {Blob | null} */ let header=null;
+  let index=0,buffer=new Uint8Array(MAX),used=0,expectPlaceholder=true,headerMode=false,closed=false,removed=false;
+  /** @param {IDBTransactionMode} mode @param {(store: IDBObjectStore) => IDBRequest | void} action @returns {Promise<any>} */
   const transaction=(mode,action)=>new Promise((resolve,reject)=>{
     let tx,req;try{tx=db.transaction('chunks',mode);req=action(tx.objectStore('chunks'));}
     catch(e){reject(e);return;}
-    let value;
+    /** @type {any} */ let value;
     if(req){req.onsuccess=()=>{value=req.result};req.onerror=()=>reject(req.error||Error('FLAC temp transaction failed.'));}
     tx.oncomplete=()=>resolve(value);
     tx.onabort=()=>reject(tx.error||Error('FLAC temp transaction aborted.'));
@@ -52,6 +58,7 @@ async function __xenMRUFlacOutput(key,prefixBytes,{forceIdb=false}={}){
     buffer=new Uint8Array(MAX);used=0;
   }
   const writable={
+    /** @param {any} data */
     async write(data){
       if(closed)fail('FLAC spool is closed.');
       const bytes=data instanceof Blob?new Uint8Array(await data.arrayBuffer()):data instanceof ArrayBuffer?new Uint8Array(data):new Uint8Array(data.buffer,data.byteOffset,data.byteLength);
@@ -63,13 +70,14 @@ async function __xenMRUFlacOutput(key,prefixBytes,{forceIdb=false}={}){
         if(used===MAX)await flush();
       }
     },
+    /** @param {number} offset */
     async seek(offset){if(offset!==0||expectPlaceholder||headerMode)fail('Unsupported FLAC spool seek.');await flush();headerMode=true;},
     async close(){if(expectPlaceholder||headerMode||!header)fail('Incomplete FLAC temporary output.');await flush();closed=true;},
     async abort(){closed=true;await release();}
   };
   async function getFile(){
     if(!closed||!header)fail('FLAC output not finalized.');
-    const blobs=[header];
+    /** @type {BlobPart[]} */ const blobs=[header];
     await new Promise((resolve,reject)=>{
       let tx;try{tx=db.transaction('chunks','readonly');}catch(e){reject(e);return;}
       const store=tx.objectStore('chunks');
@@ -88,6 +96,14 @@ async function __xenMRUFlacOutput(key,prefixBytes,{forceIdb=false}={}){
   return {kind:'idb',writable,getFile,release};
 }
 
+/**
+ * @param {any} meta
+ * @param {number} [bitsPerSample]
+ * @param {(progress: number) => void} [onProgress]
+ * @param {{ first?: number, last?: number } | null} [rangeFrames]
+ * @param {boolean} [forceIdb]
+ * @returns {Promise<{ file: Blob, release: () => Promise<any>, storage: string } | undefined>}
+ */
 async function __xenLongSessionEncodeFlac(meta,bitsPerSample=24,onProgress=()=>{},rangeFrames=null,forceIdb=false){
   if(bitsPerSample!==16&&bitsPerSample!==24)throw Error('FLAC supports 16 or 24 bits here.');
   if(!Number.isSafeInteger(meta?.frames)||meta.frames<16||!Number.isInteger(meta.sampleRate))
@@ -108,35 +124,41 @@ async function __xenLongSessionEncodeFlac(meta,bitsPerSample=24,onProgress=()=>{
         for(let i=0;i<n;i++){left[off+i]=interleaved[i*2];right[off+i]=interleaved[i*2+1];}
         try{onProgress(Math.min(.14,((off+n)/totalFrames)*.14));}catch{}
       }
-      const nativeBlob=await __xenTryNativeFlacEncode(left,right,meta.sampleRate,bitsPerSample,true,null,p=>{
+      const nativeBlob=await __xenTryNativeFlacEncode(left,right,meta.sampleRate,bitsPerSample,true,null,(/** @type {number} */ p)=>{
         try{onProgress(.14+Math.max(0,Math.min(1,p))*.86);}catch{}
       });
       if(nativeBlob)return {file:nativeBlob,release:async()=>{},storage:'native-cpp-libflac'};
     }catch(err){
-      if(/FLAC PCM level/i.test(String(err?.message||'')))throw err;
+      if(/FLAC PCM level/i.test(String(/** @type {any} */ (err)?.message||'')))throw err;
     }
   }
   const key='xen-mru01-flac-'+meta.id+'-'+Date.now()+'-'+bitsPerSample+'.flac';
-  let worker=null,disposeWorker=null,closed=false,saved=false;
+  /** @type {Worker | null} */ let worker=null;
+  /** @type {(() => void) | null} */ let disposeWorker=null;
+  let closed=false,saved=false;
   const vendorLength=new TextEncoder().encode('XenSonar Recorder F3.19.1').length;
   const seekStep=Math.ceil(meta.sampleRate*10/4096)*4096;
   const expectedSeekPoints=Math.ceil(totalFrames/seekStep);
   const prefixBytes=42+4+expectedSeekPoints*18+4+8+vendorLength;
-  let written=0,writeChain=Promise.resolve(),sink=null,writable=null,retryIdb=false;
+  /** @type {any} */ let sink=null;
+  /** @type {any} */ let writable=null;
+  let written=0,writeChain=Promise.resolve(),retryIdb=false;
   try{
     sink=await __xenMRUFlacOutput(key,prefixBytes,{forceIdb});
     writable=sink.writable;
     await writable.write(new Uint8Array(prefixBytes));
     const spawned=globalThis.__XenWorker.spawn('('+f319FlacWorkerEntry.toString()+')()');
     worker=spawned.worker;disposeWorker=spawned.dispose;
+    const activeWorker=/** @type {Worker} */ (worker);
     const result=await new Promise((resolve,reject)=>{
       let terminal=false;
+      /** @param {any} error */
       async function abort(error){
         if(terminal)return;terminal=true;
         reject(error instanceof Error?error:Error(String(error)));
       }
-      worker.onerror=event=>void abort(Error(event?.message||'FLAC encoder worker crashed.'));
-      worker.onmessage=event=>{
+      activeWorker.onerror=event=>void abort(Error(event?.message||'FLAC encoder worker crashed.'));
+      activeWorker.onmessage=event=>{
         if(terminal)return;
         const m=event.data;
         if(m.type==='encoded'){
@@ -153,7 +175,7 @@ async function __xenLongSessionEncodeFlac(meta,bitsPerSample=24,onProgress=()=>{
             if(interleaved.length!==m.frames*2)throw Error('PCM read did not return the requested frames.');
             const left=new Float32Array(m.frames),right=new Float32Array(m.frames);
             for(let i=0;i<m.frames;i++){left[i]=interleaved[i*2];right[i]=interleaved[i*2+1];}
-            if(!terminal){worker.postMessage({type:'pcm',offset:m.offset,left,right},[left.buffer,right.buffer]);
+            if(!terminal){activeWorker.postMessage({type:'pcm',offset:m.offset,left,right},[left.buffer,right.buffer]);
               onProgress((m.offset+m.frames)/totalFrames);}
           })().catch(abort);return;
         }
@@ -170,15 +192,15 @@ async function __xenLongSessionEncodeFlac(meta,bitsPerSample=24,onProgress=()=>{
         }
         if(m.type==='error')void abort(Error(m.message||'FLAC encoder failed.'));
       };
-      worker.postMessage({type:'init',sampleRate:meta.sampleRate,frames:totalFrames,bitsPerSample,strictLevels:true});
+      activeWorker.postMessage({type:'init',sampleRate:meta.sampleRate,frames:totalFrames,bitsPerSample,strictLevels:true});
     });
     return {file:result,release:sink.release,storage:sink.kind};
   }catch(error){
     // If OPFS is rejected after opening (write/seek/getFile), re-encode once
     // from the immutable master into the isolated IDB spool.
-    retryIdb=!forceIdb&&sink?.kind==='opfs'&&['SecurityError','NotAllowedError','InvalidStateError'].includes(error?.name);
+    retryIdb=!forceIdb&&sink?.kind==='opfs'&&['SecurityError','NotAllowedError','InvalidStateError'].includes(/** @type {any} */ (error)?.name);
     if(!retryIdb)throw error;
-    console.warn('[XenSonar] OPFS FLAC export denied during encoding; retrying in IndexedDB.',error?.name);
+    console.warn('[XenSonar] OPFS FLAC export denied during encoding; retrying in IndexedDB.',/** @type {any} */ (error)?.name);
   }finally{
     if(!closed&&writable)try{await writable.abort()}catch{};
     if(disposeWorker)disposeWorker();else try{worker?.terminate()}catch{};

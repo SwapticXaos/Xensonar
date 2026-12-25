@@ -1,3 +1,4 @@
+// @ts-check
 function __createF352Recipe() {
     const defaults = Object.freeze({
         schema: "xensonar-forge-hybrid-v2",
@@ -43,7 +44,9 @@ function __createF352Recipe() {
         label: "Spectral Synthesis",
         readyForPilot: false
     } ]);
+    /** @param {any} v @param {number} f */
     const bound = (v, f) => Number.isFinite(v) ? Math.round(Math.min(1, Math.max(0, v)) * 100) / 100 : f;
+    /** @param {any} input */
     function normalize(input) {
         const r = input?.recipe ?? input ?? {};
         return Object.freeze({

@@ -1,3 +1,4 @@
+// @ts-check
 /* XenSonar LM01 — isolated, lossless, disk-backed master-session take storage.
  * Dedicated only to opt-in Master Recording, never used by Loop-Rec.
  * PCM is Float32 stereo and written in 4 MiB batches to IndexedDB.
@@ -8,12 +9,16 @@
  * (sessions, samples, takes). ask() is only called from a user action (opening the Package Station inventory, starting a long recording);
  * it never writes to storage, never throws, and asks the browser at most once per page load. */
 const __xenStoragePersistence=(()=>{
+  /** @type {Promise<{ supported: boolean, persisted: boolean | null, usage: number | null, quota: number | null }> | null} */
   let asking=null;
   async function status(){
+    /** @type {{ supported: boolean, persisted: boolean | null, usage: number | null, quota: number | null }} */
     const out={supported:false,persisted:null,usage:null,quota:null};
     try{const s=navigator.storage;if(!s)return out;out.supported=typeof s.persist==='function';
       if(typeof s.persisted==='function')out.persisted=await s.persisted();
-      if(typeof s.estimate==='function'){const e=await s.estimate();out.usage=Number.isFinite(e?.usage)?e.usage:null;out.quota=Number.isFinite(e?.quota)?e.quota:null}}catch{}
+      const h=typeof __XenTs_versionedStore!=='undefined'&&__XenTs_versionedStore.estimateStorageHeadroom?await __XenTs_versionedStore.estimateStorageHeadroom(s):null;
+      if(h?.supported&&h.quotaBytes>0){out.usage=h.usageBytes;out.quota=h.quotaBytes;}
+      else if(typeof s.estimate==='function'){const e=await s.estimate();out.usage=Number.isFinite(e?.usage)?/** @type {number} */ (e.usage):null;out.quota=Number.isFinite(e?.quota)?/** @type {number} */ (e.quota):null}}catch{}
     return out;
   }
   function ask(force=false){
@@ -29,37 +34,40 @@ const __xenStoragePersistence=(()=>{
 const __xenLongMasterPCM=(()=>{
   const DB='xensonar-master-long-sessions-v1', STORE='pcm', TAKES='takes';
   const BATCH_BYTES=4194304, MAX_QUEUED_BYTES=33554432, SEGMENT_SECONDS=600;
+  /** @type {Promise<IDBDatabase> | null} */
   let connection=null;
   /* EYE-03: takes still being written in this page (their checkpoints already read 'partial'); never offered for deletion */
   const openTakes=new Set();
   function database(){
     if(connection)return connection;
     connection=globalThis.__XenIDB.open(DB,1,{
-      onUpgrade:db=>{
+      onUpgrade:(/** @type {IDBDatabase} */ db)=>{
         if(!db.objectStoreNames.contains(STORE))db.createObjectStore(STORE);
         if(!db.objectStoreNames.contains(TAKES))db.createObjectStore(TAKES,{keyPath:'id'});
       },
       onVersionChange:()=>{connection=null;},
       unavailableMessage:'IndexedDB unavailable: long-session recording requires browser storage.',
       openErrorMessage:'Cannot open long-session storage.'
-    }).catch(error=>{connection=null;throw error;});
-    return connection;
+    }).catch((/** @type {any} */ error)=>{connection=null;throw error;});
+    return /** @type {Promise<IDBDatabase>} */ (connection);
   }
+  /** @param {string} store @param {string} method @param {...any} args @returns {Promise<any>} */
   async function requestValue(store,method,...args){
     const db=await database();
     return new Promise((resolve,reject)=>{
       const tx=db.transaction(store,method==='get'?'readonly':'readwrite');
-      let result;
+      /** @type {any} */ let result;
       tx.oncomplete=()=>resolve(result);
       tx.onerror=()=>reject(tx.error||Error('Recording storage transaction failed.'));
       tx.onabort=()=>reject(tx.error||Error('Recording storage transaction aborted.'));
-      const req=tx.objectStore(store)[method](...args);
+      const req=(/** @type {any} */ (tx.objectStore(store)))[method](...args);
       req.onsuccess=()=>{result=req.result;};
     });
   }
   // MRU01: PCM + its manifest checkpoint are a single atomic IDB transaction.
   // A crash can leave the previous checkpoint, but cannot publish frames without
   // the corresponding PCM object or vice versa.
+  /** @param {string} id @param {number} part @param {Blob} data @param {any} meta @returns {Promise<void>} */
   async function writeCheckpoint(id,part,data,meta){
     const db=await database();
     return new Promise((resolve,reject)=>{
@@ -71,9 +79,11 @@ const __xenLongMasterPCM=(()=>{
       tx.objectStore(TAKES).put(meta);
     });
   }
+  /** @param {number} frames @param {number} rate */
   function header(frames,rate){
     return globalThis.__XenWav.float32StereoHeader(frames,rate);
   }
+  /** @param {any} meta */
   function validateMeta(meta){
     if(!meta||!Number.isSafeInteger(meta.frames)||!Number.isSafeInteger(meta.parts)||
         !Number.isInteger(meta.sampleRate)||meta.sampleRate<=0||meta.frames<=0||meta.parts<=0)
@@ -81,6 +91,7 @@ const __xenLongMasterPCM=(()=>{
     return meta;
   }
   /* extra: marks a different kind of archive (STEMS-01: {kind:'stem',stem}); such archives never appear in the master archive list (list()) */
+  /** @param {number} sampleRate @param {Record<string, any> | null} [extra] */
   async function create(sampleRate,extra=null){
     const db=await database();
     if(!Number.isInteger(sampleRate)||sampleRate<=0)throw Error('Invalid session sample rate.');
@@ -89,12 +100,14 @@ const __xenLongMasterPCM=(()=>{
     if(navigator.storage?.estimate){
       try{
         const {quota,usage}=await navigator.storage.estimate();
-        if(Number.isFinite(quota)&&Number.isFinite(usage)&&quota-usage<BATCH_BYTES*2)
+        if(Number.isFinite(quota)&&Number.isFinite(usage)&&/** @type {number} */ (quota)-/** @type {number} */ (usage)<BATCH_BYTES*2)
           throw Error('Not enough browser storage to safely start disk-backed PCM capture.');
-      }catch(error){if(/Not enough browser storage/.test(error?.message||''))throw error;/* Quota estimate can be blocked even when IDB works. */}
+      }catch(error){if(/Not enough browser storage/.test(/** @type {any} */ (error)?.message||''))throw error;/* Quota estimate can be blocked even when IDB works. */}
     }
     const id='lm-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);
-    let pending=[],pendingBytes=0,queuedBytes=0,parts=0,frames=0,committedFrames=0,writeError=null;
+    /** @type {ArrayBuffer[]} */ let pending=[];
+    let pendingBytes=0,queuedBytes=0,parts=0,frames=0,committedFrames=0;
+    /** @type {any} */ let writeError=null;
     let writing=Promise.resolve(),closed=false;
     const base={id,schemaVersion:2,format:'float32-le-interleaved',channels:2,sampleRate,createdAt:Date.now(),status:'recording',frames:0,committedFrames:0,parts:0,chunkBytes:BATCH_BYTES,updatedAt:Date.now(),...(extra&&typeof extra==='object'?extra:{})};
     await requestValue(TAKES,'put',base);
@@ -120,6 +133,7 @@ const __xenLongMasterPCM=(()=>{
         .finally(()=>{queuedBytes-=data.size;});
       writing.catch(()=>{});
     }
+    /** @type {any} */
     const handle={id,sampleRate,meta:null,
       getQueuedBytes(){return queuedBytes+pendingBytes;},
       async waitForQueueBelow(limitBytes=BATCH_BYTES*3){
@@ -128,6 +142,7 @@ const __xenLongMasterPCM=(()=>{
         }
         if(writeError)throw writeError;
       },
+      /** @param {ArrayBuffer} buffer @param {number} chunkFrames */
       append(buffer,chunkFrames){
         if(closed||writeError)throw writeError||Error('Session writer is closed.');
         if(!(buffer instanceof ArrayBuffer)||buffer.byteLength!==chunkFrames*8||!chunkFrames)
@@ -162,6 +177,7 @@ const __xenLongMasterPCM=(()=>{
     };
     return handle;
   }
+  /** @param {string} id @param {number} [parts] */
   async function remove(id,parts){
     const meta=await requestValue(TAKES,'get',id);
     const count=Math.max(parts||0,meta?.parts||0);
@@ -179,8 +195,8 @@ const __xenLongMasterPCM=(()=>{
   }
   async function list(){
     const records=await requestValue(TAKES,'getAll');
-    return records.filter(x=>x.kind!=='stem'&&x.frames>0&&(x.status==='ready'||x.status==='partial'))
-      .sort((a,b)=>b.createdAt-a.createdAt);
+    return records.filter((/** @type {any} */ x)=>x.kind!=='stem'&&x.frames>0&&(x.status==='ready'||x.status==='partial'))
+      .sort((/** @type {any} */ a, /** @type {any} */ b)=>b.createdAt-a.createdAt);
   }
   async function latest(){return (await list())[0]||null;}
   /* STEMS-01: remove stem archives (left over from a crash or a failed hand-over) older than maxAgeMs */
@@ -189,7 +205,9 @@ const __xenLongMasterPCM=(()=>{
     for(const r of records)if(r.kind==='stem'&&now-(r.createdAt||0)>=maxAgeMs){await remove(r.id,r.parts);removed++}
     return removed;
   }
+  /** @param {any} meta */
   function numberOfSegments(meta){return Math.ceil(validateMeta(meta).frames/(meta.sampleRate*SEGMENT_SECONDS));}
+  /** @param {any} meta @param {number} index */
   async function exportPart(meta,index){
     validateMeta(meta);
     const total=numberOfSegments(meta);
@@ -198,7 +216,7 @@ const __xenLongMasterPCM=(()=>{
     const frames=Math.min(meta.frames-firstFrame,meta.sampleRate*SEGMENT_SECONDS);
     const firstByte=firstFrame*8, lastByte=(firstFrame+frames)*8;
     const firstPart=Math.floor(firstByte/BATCH_BYTES),lastPart=Math.floor((lastByte-1)/BATCH_BYTES);
-    const wavParts=[header(frames,meta.sampleRate)];let bytes=0;
+    /** @type {BlobPart[]} */ const wavParts=[header(frames,meta.sampleRate)];let bytes=0;
     for(let p=firstPart;p<=lastPart;p++){
       const data=await requestValue(STORE,'get',meta.id+'-'+String(p).padStart(7,'0'));
       if(!(data instanceof Blob))throw Error('Missing WAV PCM segment in browser storage.');
@@ -212,11 +230,13 @@ const __xenLongMasterPCM=(()=>{
   }
   // Canonical sample-based access for both short excerpts and arbitrarily long
   // sessions. Never constructs a complete AudioBuffer.
+  /** @param {any} meta @param {number} first @param {number} last */
   function validRange(meta,first,last){
     validateMeta(meta);
     if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first<0||last>meta.frames||last<=first)
       throw Error('Invalid PCM frame range.');
   }
+  /** @param {any} meta @param {number} [first] @param {number} [last] */
   async function* streamFrames(meta,first=0,last=meta.frames){
     validRange(meta,first,last);
     const beginByte=first*8,endByte=last*8;
@@ -231,6 +251,7 @@ const __xenLongMasterPCM=(()=>{
       yield data.slice(start,end);
     }
   }
+  /** @param {any} meta @param {number} first @param {number} last */
   async function readFrames(meta,first,last){
     validRange(meta,first,last);
     const frames=last-first;
@@ -244,32 +265,35 @@ const __xenLongMasterPCM=(()=>{
     if(at!==interleaved.length)throw Error('PCM range contains missing frames.');
     return interleaved;
   }
+  /** @param {any} meta @param {{ writer?: any, onProgress?: ((p: number) => void) | null, signal?: AbortSignal | null }} [opts] */
   async function exportWhole(meta,{writer=null,onProgress=null,signal=null}={}){
     validateMeta(meta);
     const startHeader=header(meta.frames,meta.sampleRate);
-    const parts=writer?null:[startHeader];
+    /** @type {BlobPart[] | null} */ const parts=writer?null:[startHeader];
     if(writer)await writer.write(startHeader);
     let bytes=0;
     for await(const block of streamFrames(meta)){
       if(signal?.aborted)throw Error('WAV export cancelled; source recording retained.');
-      if(writer)await writer.write(block);else parts.push(block);
+      if(writer)await writer.write(block);else /** @type {BlobPart[]} */ (parts).push(block);
       bytes+=block.size;
       onProgress?.(bytes/(meta.frames*8));
     }
     if(bytes!==meta.frames*8)throw Error('Whole-session WAV size mismatch.');
     if(writer)return {frames:meta.frames,bytes:bytes+startHeader.byteLength};
-    return new Blob(parts,{type:'audio/wav'});
+    return new Blob(/** @type {BlobPart[]} */ (parts),{type:'audio/wav'});
   }
   // A selected range remains one WAV file even when crossing PCM block edges.
+  /** @param {any} meta @param {number} first @param {number} last */
   async function exportRange(meta,first,last){
     validRange(meta,first,last);
-    const pieces=[header(last-first,meta.sampleRate)];let copied=0;
+    /** @type {BlobPart[]} */ const pieces=[header(last-first,meta.sampleRate)];let copied=0;
     for await(const blob of streamFrames(meta,first,last)){pieces.push(blob);copied+=blob.size;}
     if(copied!==(last-first)*8)throw Error('WAV crop is missing PCM frames.');
     return new Blob(pieces,{type:'audio/wav'});
   }
   // Initial level-of-detail view: bounded pixel count, not bounded source length.
   // A cache is attached to the existing manifest; no new raw-PCM owner.
+  /** @param {any} meta @param {number} [bins] */
   async function getPeaks(meta,bins=1024){
     validateMeta(meta);
     if(!Number.isInteger(bins)||bins<16||bins>8192)throw Error('Invalid waveform resolution.');
@@ -296,6 +320,7 @@ const __xenLongMasterPCM=(()=>{
     }
     return values;
   }
+  /** @param {any} meta @param {number} [bins] */
   async function getStereoPeaks(meta,bins=1024){
     validateMeta(meta);
     if(!Number.isInteger(bins)||bins<16||bins>8192)throw Error('Invalid waveform resolution.');
@@ -324,6 +349,6 @@ const __xenLongMasterPCM=(()=>{
     }
     return out;
   }
-  return {create,latest,list,remove,isRecording:id=>openTakes.has(id),purgeStems,streamFrames,readFrames,exportWhole,exportRange,getPeaks,getStereoPeaks,exportPart,numberOfSegments,BATCH_BYTES,SEGMENT_SECONDS};
+  return {create,latest,list,remove,isRecording:(/** @type {string} */ id)=>openTakes.has(id),purgeStems,streamFrames,readFrames,exportWhole,exportRange,getPeaks,getStereoPeaks,exportPart,numberOfSegments,BATCH_BYTES,SEGMENT_SECONDS};
 })();
 

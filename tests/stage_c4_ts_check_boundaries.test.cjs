@@ -50,6 +50,22 @@ const STAGE_C4_BOUNDARIES = [
   { tsconfig: 'tsconfig.runtime.json', js: 'src/startup/02_boot_stage_controller.js' },
   { tsconfig: 'tsconfig.runtime.json', js: 'src/startup/02_runtime_hygiene.js' },
   { tsconfig: 'tsconfig.runtime.json', js: 'src/storage/05_project_snapshots.js' },
+  // Wave 4 (15 files: remaining 4 src/storage/* -> 100% storage, core audio/FLAC/long-master/hold-mod, package selection, Forge dual/hybrid/fractalia)
+  { tsconfig: 'tsconfig.runtime.json', js: 'src/storage/01_donor_library.js' },
+  { tsconfig: 'tsconfig.runtime.json', js: 'src/storage/02_donor_packages.js' },
+  { tsconfig: 'tsconfig.runtime.json', js: 'src/storage/03_forge_packages.js' },
+  { tsconfig: 'tsconfig.runtime.json', js: 'src/storage/04_sample_donor_bridge.js' },
+  { tsconfig: 'tsconfig.runtime.json', js: 'src/audio/02b_long_master_pcm_store.js' },
+  { tsconfig: 'tsconfig.runtime.json', js: 'src/audio/03_pcm_range.js' },
+  { tsconfig: 'tsconfig.runtime.json', js: 'src/audio/03_acoustic_sync.js' },
+  { tsconfig: 'tsconfig.runtime.json', js: 'src/audio/03_recorder_helpers.js' },
+  { tsconfig: 'tsconfig.runtime.json', js: 'src/audio/03c_flac_stream_spool.js' },
+  { tsconfig: 'tsconfig.runtime.json', js: 'src/audio/hold_modulation.js' },
+  { tsconfig: 'tsconfig.runtime.json', js: 'src/package_station/02_export_selection.js' },
+  { tsconfig: 'tsconfig.forge.json', js: 'src/forge/dual/02_session_store.js' },
+  { tsconfig: 'tsconfig.forge.json', js: 'src/forge/fractalia/12_material_experiments.js' },
+  { tsconfig: 'tsconfig.forge.json', js: 'src/forge/hybrid/01_recipe.js' },
+  { tsconfig: 'tsconfig.forge.json', js: 'src/forge/hybrid/02_session_store.js' },
 ];
 
 let passed = 0;
@@ -61,8 +77,8 @@ function test(name, fn) {
 
 console.log('Stage C4 @ts-check JS Boundary Verification');
 
-test('All 38 productive core JS files (including 100% of src/contracts/) have // @ts-check and are wired into strict tsconfigs', () => {
-  assert.ok(STAGE_C4_BOUNDARIES.length >= 38);
+test('All 53 productive core JS files (including 100% of src/contracts/ and 100% of src/storage/) have // @ts-check and are wired into strict tsconfigs', () => {
+  assert.ok(STAGE_C4_BOUNDARIES.length >= 53);
   const tsconfigsChecked = new Set();
   for (const { tsconfig, js } of STAGE_C4_BOUNDARIES) {
     const jsPath = path.join(ROOT, js);
@@ -83,14 +99,23 @@ test('All 38 productive core JS files (including 100% of src/contracts/) have //
   }
   assert.ok(tsconfigsChecked.size >= 7, 'Stage C4 must span >= 7 subsystem tsconfigs');
 
+  const covered = new Set(STAGE_C4_BOUNDARIES.map((b) => b.js));
   // Verify 100% of src/contracts/*.js are covered
   const contractFiles = fs
     .readdirSync(path.join(ROOT, 'src/contracts'))
     .filter((f) => f.endsWith('.js'))
     .map((f) => `src/contracts/${f}`);
-  const covered = new Set(STAGE_C4_BOUNDARIES.map((b) => b.js));
   for (const file of contractFiles) {
     assert.ok(covered.has(file), `100% of src/contracts/*.js must be under @ts-check (missing ${file})`);
+  }
+
+  // Verify 100% of src/storage/*.js are covered
+  const storageFiles = fs
+    .readdirSync(path.join(ROOT, 'src/storage'))
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => `src/storage/${f}`);
+  for (const file of storageFiles) {
+    assert.ok(covered.has(file), `100% of src/storage/*.js must be under @ts-check (missing ${file})`);
   }
 });
 
@@ -218,6 +243,39 @@ test('Runtime behavior of @ts-check annotated core JS modules remains 100% intac
   const rflNodalCtx = vm.createContext({ WeakMap, Map, Set, Math, Number, Object, globalThis: {} });
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/audio/rfl/03_nodal_direct.js'), 'utf8'), rflNodalCtx);
   assert.equal(rflNodalCtx.__xenRflNodalNote({ presetId: 'synth:sine' }), false);
+
+  // 7. Wave 4: 03_pcm_range.js + 03_acoustic_sync.js + 02_export_selection.js + 01_recipe.js
+  const pcmCtx = vm.createContext({ Math });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/audio/03_pcm_range.js'), 'utf8'), pcmCtx);
+  const mono = new Float32Array([0.1, 0.2]);
+  const sliced = pcmCtx.TW({ numberOfChannels: 1, duration: 1.5, getChannelData: () => mono }, null);
+  assert.equal(sliced.effectiveDurationMs, 1500);
+  assert.equal(sliced.left, mono);
+  assert.equal(sliced.right, mono);
+
+  const syncCtx = vm.createContext({ Math, Number, String, Object, Array, Date, Error, setTimeout, globalThis: {} });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/audio/03_acoustic_sync.js'), 'utf8'), syncCtx);
+  const plan = syncCtx.f319AcousticPlan({ sampleRate: 48000, length: 48000 }, null, [{ id: 'm1', timeMs: 100 }]);
+  assert.equal(plan.stamps.length, 1);
+  assert.equal(plan.stamps[0].sampleIndex, 4800);
+
+  const selCtx = vm.createContext({ Object, Array, Set, String, Error });
+  const pkgSel = vm.runInContext(
+    fs.readFileSync(path.join(ROOT, 'src/package_station/02_export_selection.js'), 'utf8') + '\n__XenPackageSelection41;',
+    selCtx
+  );
+  assert.equal(pkgSel.recordCategory('xensonar-dual-donor-material-f35636', 'sessions', 'current'), 'dualDonor');
+  assert.equal(pkgSel.scope(pkgSel.all()).complete, true);
+
+  const recipeCtx = vm.createContext({ Object, Number, Math });
+  const hybridRecipe = vm.runInContext(
+    fs.readFileSync(path.join(ROOT, 'src/forge/hybrid/01_recipe.js'), 'utf8') + '\n__F352Recipe;',
+    recipeCtx
+  );
+  const norm = hybridRecipe.normalize({ schema: 'xensonar-forge-hybrid-v2', enabled: true, mode: 'spectral', amount: 2 });
+  assert.equal(norm.enabled, true);
+  assert.equal(norm.mode, 'spectral');
+  assert.equal(norm.amount, 1);
 });
 
 console.log(`ALL ${passed} Stage C4 @ts-check boundary tests passed.`);

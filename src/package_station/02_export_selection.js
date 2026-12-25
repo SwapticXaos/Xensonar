@@ -1,3 +1,4 @@
+// @ts-check
 /* Package Station 4.1: one category catalogue for the checkboxes, export scope,
  * reference closure and selected-category restore. No storage access at boot. */
 const __XenPackageSelection41=(()=>{
@@ -11,7 +12,9 @@ const __XenPackageSelection41=(()=>{
   {id:'internal',label:'Interne Sicherungen & Altbestände',items:[['recovery','Letzte Sicherungsstände & History'],['unusedAssets','Forge-Assets (Verwendung prüfen)'],['sampleMirror','Sample-Metadaten-Spiegel'],['sessionMirror','Session-Spiegel'],['otherDatabases','Weitere XenSonar-Datenbanken']]}
  ];
  const ids=groups.flatMap(g=>g.items.map(x=>x[0])),allowed=new Set(ids);
+ /** @param {Record<string, any>} value @returns {Record<string, boolean>} */
  function normalize(value){if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Paketstation: Ungültige Inhaltsauswahl.');for(const key of Object.keys(value))if(!allowed.has(key))throw Error('Paketstation: Unbekannte Inhaltsrubrik.');return Object.fromEntries(ids.map(id=>[id,value[id]===true]))}
+ /** @param {string} key */
  function keyCategory(key){
   if(key==='xensonar.working-session.v1')return'currentMain';
   if(key==='xensonar.quickrack.eq.tool-preference.v1')return'settings';
@@ -34,6 +37,7 @@ const __XenPackageSelection41=(()=>{
   if(/main-room-live|main:rhythm-scratchpad/.test(key))return'currentMain';
   return'settings';
  }
+ /** @param {string} db @param {string} store @param {any} key */
  function recordCategory(db,store,key){
   if(db==='xensonar-melodic-compact-v1'){
    if(store==='projects')return 'melodicProjects';
@@ -64,6 +68,7 @@ const __XenPackageSelection41=(()=>{
   if(db==='xensonar.fractalia.material-experiments')return'fractaliaExperiments';
   return'otherDatabases';
  }
+ /** @param {Record<string, any>} value */
  function scope(value){const selected=normalize(value);return {version:1,selected,complete:ids.every(id=>selected[id])}}
  return Object.freeze({groups,ids,all:()=>Object.fromEntries(ids.map(id=>[id,true])),none:()=>Object.fromEntries(ids.map(id=>[id,false])),normalize,keyCategory,recordCategory,scope});
 })();

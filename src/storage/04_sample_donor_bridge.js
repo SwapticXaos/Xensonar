@@ -1,19 +1,22 @@
-
-
+// @ts-check
 /* F3.56.9 — Sample ↔ Donor: one persisted audio blob, two independent roles.
  * Sample records remain canonical in xensonar-melodic-samples / samples.
  * Donor presets hold metadata + a cross-store reference, never another PCM copy.
  * Decoding is deliberately lazy and only occurs on Load / Preview / Use as Donor,
  * or when deleting a sample which is still being used as a Donor.
  */
+/** @param {any} io */
 function __createF3569SampleDonorBridge(io) {
   const PRESET = 'donor-library:preset:';
   const isLinked = __F35614AudioRef.isLinkedSample;
   const sampleIdFromAsset = __F35614AudioRef.sampleIdFromAsset;
   const sampleAssetId = __F35614AudioRef.sampleId;
   const makeId = () => typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+  /** @param {any} x */
   const duration = x => Math.max(.002, Number(x?.durationSec) || .1);
+  /** @param {any} x */
   const clean = x => String(x ?? '').trim().slice(0, 100);
+  /** @param {string} id */
   async function getSample(id) {
     const row = await io.getSample(id);
     if (!row?.blob || !(row.blob.size > 0)) throw new Error('Sample audio is missing: ' + id + '. Please check the sample library.');
@@ -21,14 +24,16 @@ function __createF3569SampleDonorBridge(io) {
   }
   async function listSamples() {
     const rows = await io.listSamples();
-    return rows.filter(x => typeof x?.id === 'string' && x.id.length && x.name).sort((a, b) => a.name.localeCompare(b.name));
+    return rows.filter((/** @type {any} */ x) => typeof x?.id === 'string' && x.id.length && x.name).sort((/** @type {any} */ a, /** @type {any} */ b) => a.name.localeCompare(b.name));
   }
+  /** @param {any} row */
   async function materialize(row) {
     const pcm = await io.decodeAudio(row);
     if (!pcm?.monoSamples?.length && !pcm?.leftSamples?.length) throw new Error('The sample cannot be decoded as a donor.');
     const title=String(row.name || pcm.fileName || 'Sample');
     return { ...pcm, fileName: /\.[a-z0-9]{2,5}$/i.test(title) ? title : title + '.wav', __melodicSampleId:row.id };
   }
+  /** @param {any} row @param {any} asset @param {string} [name] @param {any} [selection] */
   function sourceState(row, asset, name, selection) {
     const d = Math.max(.002, asset?.originalDuration ?? duration(row));
     return {
@@ -39,11 +44,13 @@ function __createF3569SampleDonorBridge(io) {
       readMode:'hybrid', sourceAdapterId:'local-file', name:name ?? row.name
     };
   }
+  /** @param {string} id */
   async function loadSample(id) {
     const row = await getSample(id), pcm = await materialize(row);
     return __XenDataContractsV1.bindPCMState(sourceState(row, pcm), pcm,
       {producer:'melodic-sample',assetId:sampleAssetId(row.id)});
   }
+  /** @param {any} preset */
   async function loadLinkedPreset(preset) {
     const sampleId = sampleIdFromAsset(preset?.assetId);
     if (!sampleId) throw new Error('The donor is not a linked sample.');
@@ -54,11 +61,12 @@ function __createF3569SampleDonorBridge(io) {
       sourceAdapterId:preset.sourceAdapterId ?? 'local-file', name:preset.name }, asset,
       {producer:'melodic-sample',assetId:sampleAssetId(row.id)});
   }
-  async function donorValues() { return (await io.listDonors()).map(x => x?.value?.version === 'donor-library-v1' ? x.value : x); }
+  async function donorValues() { return (await io.listDonors()).map((/** @type {any} */ x) => x?.value?.version === 'donor-library-v1' ? x.value : x); }
+  /** @param {any} sample @param {{ name?: string }} [options] */
   async function addToDonors(sample, options = {}) {
     const row = await getSample(sample.id);
     const assetId = sampleAssetId(row.id);
-    const existing = (await donorValues()).find(x => x.assetId === assetId);
+    const existing = (await donorValues()).find((/** @type {any} */ x) => x.assetId === assetId);
     if (existing) return existing;
     const name = clean(options.name || row.name) || 'Sample Donor';
     const d=duration(row), now=Date.now(), id=makeId();
@@ -71,8 +79,9 @@ function __createF3569SampleDonorBridge(io) {
     await io.putDonor({id:PRESET + id,value:preset,updatedAt:now});
     return preset;
   }
+  /** @param {string} id */
   async function detachBeforeSampleDelete(id) {
-    const matching = (await donorValues()).filter(x => x.assetId === sampleAssetId(id));
+    const matching = (await donorValues()).filter((/** @type {any} */ x) => x.assetId === sampleAssetId(id));
     if (!matching.length) return 0;
     const row = await getSample(id);
     const asset = await materialize(row);
@@ -82,14 +91,16 @@ function __createF3569SampleDonorBridge(io) {
     await io.promote(matching, asset);
     return matching.length;
   }
+  /** @param {any} archive */
   function validatePackageSampleRefs(archive) {
     if (!archive?.donorLibrary?.presets) return;
-    const names = new Set((archive.samples || []).map(r => r.archivedId));
+    const names = new Set((archive.samples || []).map((/** @type {any} */ r) => r.archivedId));
     for (const entry of archive.donorLibrary.presets) {
       const id = sampleIdFromAsset(entry?.value?.assetId);
       if (id && !names.has(id)) throw new Error('Sample is missing from the experiment package: '+id+' for a linked donor.');
     }
   }
+  /** @param {string[]} ids @param {Map<string, any>} idMap */
   async function rebindImportedLinks(ids, idMap) {
     let changed=0;
     for (const id of ids) {
@@ -110,6 +121,7 @@ function __createF3569SampleDonorBridge(io) {
 }
 const __F3569SampleDonor = __createF3569SampleDonorBridge({
   listSamples: ()=>gs(),
+  /** @param {string} id */
   async getSample(id) {
     const db = await gee();
     return await new Promise((resolve,reject)=>{
@@ -118,6 +130,7 @@ const __F3569SampleDonor = __createF3569SampleDonorBridge({
       request.onerror=()=>reject(request.error);
     });
   },
+  /** @param {any} row */
   decodeAudio: async(row)=>{
     const blob=row.blob;
     const name=String(row.name||'Sample');
@@ -127,8 +140,11 @@ const __F3569SampleDonor = __createF3569SampleDonorBridge({
     return Cg(file);
   },
   listDonors:()=>__DonorLibraryF36.donorLibrary.list(),
+  /** @param {string} id */
   async getDonor(id){return __PaketDonorF3568.getRecord(id);},
+  /** @param {any} row */
   async putDonor(row){await __PaketDonorF3568.putRecords([row],[]);window.dispatchEvent(new Event('xensonar:donor-library-changed'));},
+  /** @param {any[]} presets @param {any} pcm */
   async promote(presets,pcm){
     const {__melodicSampleId: _sampleLink, ...standalone} = pcm;
     const rawId=__DonorLibraryF36.materialAssetId(standalone),now=Date.now();

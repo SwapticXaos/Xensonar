@@ -1,0 +1,39 @@
+/* Runde 5: Unified Typed Entry Barrel for XenSonar's main-bundle TypeScript Core (__XenCore).
+ * Every main-bundle TS module listed in source-manifest.json (`js-010-main-bundle`) is exported
+ * here so TypeScript (`tsconfig.runtime.json`) validates the complete cross-module graph and
+ * esbuild compiles all modules into a single tree-shaken `__XenCore` subbundle.
+ * Lazy room contract chunks (`waveContracts`, `psylabContracts`, `xenpolarContracts`) remain
+ * in their respective deferred room sections so startup cost stays minimal. */
+
+export * as units from './core/units';
+export * as roomBus from './runtime/roomBus';
+export * as coreContracts from './runtime/coreContracts';
+export * as versionedStore from './runtime/versionedStore';
+export * as forgeContracts from './forge/forgeContracts';
+export * as melodicContracts from './melodic/melodicContracts';
+export * as audioPressureMap from './runtime/audioPressureMap';
+export * as localFieldCurves from './runtime/localFieldCurves';
+export * as melodicSampleMath from './runtime/melodicSampleMath';
+export * as performanceProfiles from './runtime/performanceProfiles';
+export * as telemetryRing from './runtime/telemetryRing';
+export * as voiceAdmission from './runtime/voiceAdmission';
+export * as workspacePackageCodec from './runtime/workspacePackageCodec';
+export * as sharedSoundCatalog from './runtime/sharedSoundCatalog';
+export * as lifecycleRegistries from './runtime/lifecycleRegistries';
+export * as rootFollowCrisisPolicy from './runtime/rootFollowCrisisPolicy';
+export * as rootFollowBufferPlan from './runtime/rootFollowBufferPlan';
+export * as waveStarterGradientShape from './runtime/waveStarterGradientShape';
+export * as harmonicXploreLens from './runtime/harmonicXploreLens';
+export * as carrierRootFollowModulationPlan from './runtime/carrierRootFollowModulationPlan';
+export * as melodicLoopDomain from './runtime/melodicLoopDomain';
+export * as spectralGridRaster from './runtime/spectralGridRaster';
+export * as carrierBodyProfiles from './runtime/carrierBodyProfiles';
+export * as spectralArchiveCodec from './runtime/spectralArchiveCodec';
+export * as nodalContracts from './nodal/nodalContracts';
+export * as nodalDeviceMatrix from './nodal/nodalDeviceMatrix';
+export * as nodalModulationMatrix from './nodal/nodalModulationMatrix';
+export * as residentNodeTuning from './nodal/residentNodeTuning';
+export * as granularBridgeMath from './runtime/granularBridgeMath';
+export * as bassDawTools from './bass/bassDawTools';
+export * as liveRoomContracts from './live/liveRoomContracts';
+export * as multitrackContracts from './multitrack/multitrackContracts';

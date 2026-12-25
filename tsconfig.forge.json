@@ -3,7 +3,7 @@
     "target": "ES2020",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": ["ES2020", "DOM"],
+    "lib": ["ES2022", "DOM"],
     "strict": true,
     "noEmit": true,
     "allowJs": true,
@@ -15,6 +15,10 @@
   "include": [
     "src/ts/forge/**/*.ts",
     "src/ts/forge/**/*.d.ts",
+    "src/forge/dual/02_session_store.js",
+    "src/forge/fractalia/12_material_experiments.js",
+    "src/forge/hybrid/01_recipe.js",
+    "src/forge/hybrid/02_session_store.js",
     "src/forge/hybrid/06_job_capture.js",
     "src/forge/rich_transfer/00_passage_source.js",
     "src/forge/rich_transfer/00_transport.js"

@@ -1,21 +1,27 @@
-
+// @ts-check
 /* F3.56.8 — Paketstation: portable Donor Library + Material Intake workspaces.
  * PCM is losslessly encoded as binary base64, rather than JSON-number arrays
  * (or the package serializer's deliberately truncated typed-array previews).
  * The record store is shared with the existing Material Intake persistence.
  */
+/** @param {any} storage */
 function __createF3568DonorPackageBridge(storage) {
   const PRESET = 'donor-library:preset:';
   const WORKSPACE = 'workspace:';
   const ASSET = 'asset:';
   const SAMPLE = __F35614AudioRef.samplePrefix;
+  /** @param {any} id */
   const linked = id => goodId(id, SAMPLE);
+  /** @type {Record<string, any>} */
   const TYPE = {
     Float32Array, Float64Array, Uint8Array, Uint16Array, Int8Array, Int16Array,
     Int32Array, Uint32Array, Uint8ClampedArray
   };
+  /** @type {(message: string) => never} */
   const fail = message => { throw new Error('Experiment package / donor library: ' + message); };
+  /** @param {any} id @param {string} prefix @returns {id is string} */
   const goodId = (id, prefix) => typeof id === 'string' && id.startsWith(prefix) && id.length > prefix.length && id.length <= 512;
+  /** @param {Uint8Array} bytes */
   function base64Encode(bytes) {
     const blocks = [];
     // A multiple of three is essential to avoid padding between chunks.
@@ -29,6 +35,7 @@ function __createF3568DonorPackageBridge(storage) {
     }
     return blocks.join('');
   }
+  /** @param {string} text @param {number} expectedSize */
   function base64Decode(text, expectedSize) {
     if (typeof text !== 'string' || !Number.isSafeInteger(expectedSize) || expectedSize < 0 ||
         text.length !== 4 * Math.ceil(expectedSize / 3)) fail('Invalid audio format or data length.');
@@ -47,6 +54,7 @@ function __createF3568DonorPackageBridge(storage) {
     if (offset !== expectedSize) fail('Audio data is incomplete.');
     return bytes.buffer;
   }
+  /** @param {any} value @param {WeakSet<object>} [seen] @returns {any} */
   function pack(value, seen = new WeakSet()) {
     if (value == null || typeof value === 'string' || typeof value === 'boolean' ||
         (typeof value === 'number' && Number.isFinite(value))) return value;
@@ -64,6 +72,7 @@ function __createF3568DonorPackageBridge(storage) {
       fail('An audio asset contains a blob; a lossless export is not possible.');
     if (seen.has(value)) fail('Zyklische Referenz in Materialdaten.');
     seen.add(value);
+    /** @type {any} */
     const answer = Array.isArray(value) ? value.map(v => pack(v, seen)) : {};
     if (!Array.isArray(value)) for (const [key, part] of Object.entries(value)) {
       if (key === 'analysisCache' || key === '__proto__' || key === 'constructor') continue;
@@ -75,6 +84,7 @@ function __createF3568DonorPackageBridge(storage) {
   }
   // Export is the cold path. File/Blob require async arrayBuffer(), unlike
   // PCM typed arrays. Keep the synchronous pack() API for old callers/tests.
+  /** @param {any} value @param {WeakSet<object>} [seen] @returns {Promise<any>} */
   async function packAsync(value, seen = new WeakSet()) {
     if (typeof Blob !== 'undefined' && value instanceof Blob) {
       const isFile = typeof File !== 'undefined' && value instanceof File;
@@ -86,6 +96,7 @@ function __createF3568DonorPackageBridge(storage) {
       const encoded=base64Encode(bytes);
       if(typeof __XenPackageExportTraceP315!=='undefined')
         __XenPackageExportTraceP315.step('audio-blob-encoded',{bytes:bytes.byteLength});
+      /** @type {Record<string, any>} */
       const record = {__xensonarPortableBlob:1,byteLength:bytes.byteLength,
         mimeType:value.type,base64:encoded};
       if (isFile) {
@@ -111,6 +122,7 @@ function __createF3568DonorPackageBridge(storage) {
         for (const part of value) result.push(await packAsync(part,seen));
         return result;
       }
+      /** @type {Record<string, any>} */
       const result={};
       for (const [key,part] of Object.entries(value)) {
         if (key==='analysisCache' || key==='__proto__' || key==='constructor' || part===undefined) continue;
@@ -119,6 +131,7 @@ function __createF3568DonorPackageBridge(storage) {
       return result;
     } finally { seen.delete(value); }
   }
+  /** @param {any} value @returns {any} */
   function unpack(value) {
     if (value == null || typeof value !== 'object') return value;
     if (value.__xensonarPortableBlob === 1) {
@@ -142,6 +155,7 @@ function __createF3568DonorPackageBridge(storage) {
       return new ctor(raw);
     }
     if (Array.isArray(value)) return value.map(unpack);
+    /** @type {Record<string, any>} */
     const result = {};
     for (const [key, part] of Object.entries(value)) {
       if (key === '__proto__' || key === 'constructor' || key === 'analysisCache') continue;
@@ -149,13 +163,16 @@ function __createF3568DonorPackageBridge(storage) {
     }
     return result;
   }
+  /** @param {any} row */
   function refFromWorkspace(row) {
     return __F35614AudioRef.fromSource(row?.value?.source);
   }
+  /** @param {any} value @param {string} id */
   function assertAsset(value, id) {
     if (!value || (!value.monoSamples?.length && !value.leftSamples?.length))
       fail('Raw audio is missing for ' + id + '.');
   }
+  /** @param {Set<string>} [validSamples] */
   async function exportLibrary(validSamples = new Set()) {
     // Debounced Material Intake saves must be flushed before this call by the caller.
     const [presetRows, workspaceRows] = await Promise.all([
@@ -174,7 +191,7 @@ function __createF3568DonorPackageBridge(storage) {
       if (id) { if (!goodId(id, ASSET)) fail('Invalid audio reference for the material recording.'); assetIds.add(id); }
     }
     const assets = await __F35613Archive.exportAssets(storage, assetIds, packAsync, assertAsset,
-      id => fail('Audio asset is missing: ' + id));
+      (/** @type {string} */ id) => fail('Audio asset is missing: ' + id));
     return {
       schemaVersion: 1,
       presets: await __F35613Archive.packRowsAsync(presetRows, packAsync),
@@ -182,6 +199,7 @@ function __createF3568DonorPackageBridge(storage) {
       assets
     };
   }
+  /** @param {any} payload @param {string} mode @param {Map<string, any>} [sampleIdMap] */
   function prepareLibrary(payload, mode, sampleIdMap = new Map()) {
     // Older Tüftelpakete have no donor section: they must NEVER erase local donors.
     if (payload == null) return null;
@@ -191,8 +209,8 @@ function __createF3568DonorPackageBridge(storage) {
     __F35613Archive.assertMode(mode, () => fail('Unbekannter Importmodus.'));
     const unique = __F35613Archive.validateRows(
       [[payload.presets, PRESET], [payload.workspaces, WORKSPACE], [payload.assets, ASSET]],
-      goodId, row => fail('Duplicate or invalid entry: ' + (row?.id ?? '?')));
-    const assetsById = new Map(payload.assets.map(row => [row.id, row]));
+      goodId, (/** @type {any} */ row) => fail('Duplicate or invalid entry: ' + (row?.id ?? '?')));
+    const assetsById = new Map(payload.assets.map((/** @type {any} */ row) => [row.id, row]));
     const planned = [];
     for (const record of payload.presets) {
       const value = unpack(record.value);
@@ -217,6 +235,7 @@ function __createF3568DonorPackageBridge(storage) {
     const preparedAssets=__XenPackageTransactionsV1.prepareAssets(payload.assets,unpack,assertAsset);
     return {preparedAssets,planned,mode,unique,payload};
   }
+  /** @param {any} prepared */
   async function commitPrepared(prepared) {
     if (prepared==null) return null;
     const {preparedAssets,planned,mode,unique,payload}=prepared;
@@ -225,12 +244,13 @@ function __createF3568DonorPackageBridge(storage) {
       metadataPrefixes:[PRESET,WORKSPACE],archiveIds:unique
     });
     const {audioImported,audioReused}=transaction;
-    const count=transaction.metadataWrittenIds.filter(id=>id.startsWith(PRESET)).length;
-    const restoredWorkspaces=transaction.metadataWrittenIds.filter(id=>id.startsWith(WORKSPACE)).length;
+    const count=transaction.metadataWrittenIds.filter((/** @type {string} */ id)=>id.startsWith(PRESET)).length;
+    const restoredWorkspaces=transaction.metadataWrittenIds.filter((/** @type {string} */ id)=>id.startsWith(WORKSPACE)).length;
     return { donorCount: count, workspaceCount: restoredWorkspaces,
       donorTotal: payload.presets.length, workspaceTotal: payload.workspaces.length,
       audioImported, audioReused, skipped: planned.length - transaction.metadataCount };
   }
+  /** @param {any} payload @param {string} mode @param {Map<string, any>} [sampleIdMap] */
   async function importLibrary(payload,mode,sampleIdMap=new Map()) {
     return commitPrepared(prepareLibrary(payload,mode,sampleIdMap));
   }

@@ -92,7 +92,7 @@ function checkGuardrails() {
   const manifestText = fs.readFileSync(path.join(ROOT, 'source-manifest.json'), 'utf8');
   const runtimeTsDir = path.join(ROOT, 'src/ts/runtime');
   const runtimeTsFiles = fs.existsSync(runtimeTsDir)
-    ? fs.readdirSync(runtimeTsDir).filter((f) => f.endsWith('.ts'))
+    ? fs.readdirSync(runtimeTsDir).filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts'))
     : [];
   const unregisteredTs = runtimeTsFiles.filter((f) => !manifestText.includes(`src/ts/runtime/${f}`));
   const unownedGlobals = [];

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Audio PCM Range Slicer (`TW`)
  *
@@ -5,6 +6,10 @@
  * duration (ms) from an AudioBuffer, optionally trimmed to a `[startMs, endMs]` crop.
  */
 
+/**
+ * @param {AudioBuffer} e
+ * @param {{ startMs: number, endMs: number } | null} [t]
+ */
 function TW(e, t = null) {
   let n = e.getChannelData(0),
     r = e.numberOfChannels > 1 ? e.getChannelData(1) : e.getChannelData(0),

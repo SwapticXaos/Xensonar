@@ -39,7 +39,13 @@ declare global {
   var module: { exports?: any } | undefined;
 
   // Stage C4 Wave 2 (src/contracts/*, src/audio/00_rfl_settings_cache.js)
-  var __XenCompactPcmV1: { hydrateFromStorage: (value: any) => any } | undefined;
+  var __XenCompactPcmV1:
+    | {
+        hydrateFromStorage: (value: any) => any;
+        compactForStorage: (value: any, opts?: Record<string, any>) => any;
+        trimDonorAssetForSelection?: (asset: any, range: any) => any;
+      }
+    | undefined;
   var bn: ((scope: string, stage: string, detail?: Record<string, any>) => void) | undefined;
   var __xenPackageStation4: (() => { diagnostics: () => any }) | undefined;
   var __XenLazyLoader: any;
@@ -50,12 +56,22 @@ declare global {
 
   // Stage C4 Wave 3 (src/startup/*, src/storage/05_project_snapshots.js, src/audio/rfl/*)
   var __XenFFT: { workerSource?: () => string } | undefined;
-  var __XenWorker:
-    | { spawn?: (code: string, opts?: { name?: string }) => { worker: Worker; url: string; dispose: () => void } }
-    | undefined;
+  var __XenWorker: {
+    spawn: (code: string, opts?: { name?: string }) => { worker: Worker; url: string; dispose: () => void };
+  };
   var __XenTs_roomBus: { createRoomBus: (opts?: any) => any } | undefined;
   var __XenTs_coreContracts: Record<string, any> | undefined;
-  var __XenTs_versionedStore: { createVersionedStore: (...args: any[]) => any } | undefined;
+  var __XenTs_versionedStore:
+    | {
+        createVersionedStore: (...args: any[]) => any;
+        createIdbStore?: (...args: any[]) => any;
+        classifyStorageError?: (err: unknown) => any;
+        estimateStorageHeadroom?: (storageManager?: any) => Promise<any>;
+        getIdbDescriptor?: (dbName: string) => any;
+        listIdbCatalogByCategory?: (category?: string) => readonly any[];
+        XEN_IDB_CATALOG?: readonly any[];
+      }
+    | undefined;
   var __XenStorageAlerts: any;
   var __XenNotice: any;
   var __XenRoomBus: any;
@@ -99,6 +115,70 @@ declare global {
   var Xye: ((model: any) => number) | undefined;
   var E3: (refs: any) => (entry: { node: AudioNode; cleanupDelayMs?: number }) => void;
   var __XenRflEntrophonDirect: Readonly<{ stats: () => any; renderedFrequencies: () => number[] }>;
+
+  // Stage C4 Wave 4 (src/storage/01-04, src/audio/02b,03*,hold_modulation, src/package_station/02)
+  var __f35612Finite: (v: any) => number;
+  var __f35612MaterialFingerprint: (asset: any) => string;
+  var __f35612RecordStore: (dbName: string, messages?: Record<string, string>) => any;
+  var __F35614AudioRef: {
+    samplePrefix: string;
+    sampleId: (id: string) => string;
+    marker: (id: string) => Record<string, any>;
+    fromSource: (source: any) => string | null;
+    isLinkedSample: (id: any) => boolean;
+    sampleIdFromAsset: (id: any) => string | null;
+  };
+  var __F35613Archive: {
+    exportAssets: (...args: any[]) => Promise<any[]>;
+    packRowsAsync: (...args: any[]) => Promise<any[]>;
+    assertMode: (mode: any, onFail: () => never) => void;
+    validateRows: (...args: any[]) => Set<string>;
+  };
+  var __DonorLibraryF36: any;
+  var __XenDonorLibrary: any;
+  var gs: () => Promise<any[]>;
+  var gee: () => Promise<IDBDatabase>;
+  var Cg: (file: File) => Promise<any>;
+
+  // Audio helpers & long-master / FLAC spool
+  var ove: (
+    buf: AudioBuffer,
+    startMs: number,
+    endMs: number
+  ) => { left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; durationMs: number };
+  var Gz: ((windowMs: number) => { bucketMs: number; points: any[] }) | undefined;
+  var __XenSoundTrace: { read: () => any } | undefined;
+  var __XenAudioProbe: { read: () => any } | undefined;
+  var ki: { events: any[] } | undefined;
+  var XenSonarAcousticSync: any;
+  var My: (ms: number) => string;
+  var IW: (buffer: any, fallbackDurationMs: number) => number;
+  var K2: (el: any, clientX: number) => number;
+  var U2: (a: number, b: number, totalMs: number) => any;
+  var gve: (range: any) => number;
+  var bve: (norm: number, totalMs: number, minTail?: number) => number;
+  var Me: number;
+  var wge: (url: string, event: string) => void;
+  var Mge: (url: string, blob: Blob) => void;
+  var Rge: (url: string, blob: Blob, filename: string, ttlMs: number) => void;
+  var Cge: (url: string, event: string) => void;
+  var __XenHoldResident: { isCurrent: (session: any) => boolean; modulate: (name: string, x: number, u: number) => void };
+  var __XenAvalanche: { dragging: () => boolean; onTimbre: (name: string, fn: (u: number, width: number) => void) => void };
+  var __XenNodalSurfaces: { setHoldX?: (name: string, u: number) => void };
+  var __XenIDB: {
+    open: (dbName: string, version: number, opts?: Record<string, any>) => Promise<IDBDatabase>;
+    tx: <R = any>(
+      db: IDBDatabase,
+      stores: string | readonly string[],
+      mode: IDBTransactionMode,
+      run: (tx: IDBTransaction, setResult: (value: R) => void, abortWith: (err: any) => void) => void,
+      options?: Record<string, any>
+    ) => Promise<R>;
+  };
+  var __XenWav: { float32StereoHeader: (frames: number, rate: number) => ArrayBuffer | Uint8Array<ArrayBuffer> };
+  var __XenDesktop: { isDesktop?: boolean } | undefined;
+  var __xenTryNativeFlacEncode: ((...args: any[]) => Promise<Blob | null>) | undefined;
+  var f319FlacWorkerEntry: () => void;
 }
 
 export {};

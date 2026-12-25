@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 /* BUILD-ONE-01: Single canonical build pipeline for XenSonar: sections from source-manifest.json, TypeScript modules via
- * tools/ts_module.cjs, compaction via tools/minify.cjs. Both helpers use esbuild 0.25.10 (tools/slim, else the root package.json
+ * tools/ts_module.cjs (multi-TS sections bundled into one shared esbuild __XenCore subbundle with tree-shaking),
+ * compaction via tools/minify.cjs. Both helpers use esbuild 0.25.10 (tools/slim, else the root package.json
  * pins the same version). `tools/build.py` is a thin compatibility wrapper delegating directly to this script so CI, scripts,
  * AI Studio, and server.js always share one exact pipeline. Do not replace this with a separate esbuild pipeline: a different
  * esbuild version or option set yields a different index.html. Check: `node tools/build.cjs --check`. */
@@ -10,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
+const { compileOne, compileBundle } = require('./ts_module.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const MANIFEST_PATH = path.join(ROOT, 'source-manifest.json');
@@ -31,18 +33,63 @@ function compileTsBatch(filePaths) {
   return JSON.parse(raw);
 }
 
-function readSectionFiles(files, tsCache = null) {
+function compileTsBundle(filePaths, globalName) {
+  if (!filePaths.length) return '';
+  return execFileSync(
+    process.execPath,
+    [path.join(__dirname, 'ts_module.cjs'), '--bundle', globalName, ...filePaths],
+    {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    }
+  );
+}
+
+function sectionBundleGlobalName(sectionId) {
+  if (sectionId === 'js-010-main-bundle') return '__XenCore';
+  return '__XenCore_' + String(sectionId).replace(/[^A-Za-z0-9_]/g, '_');
+}
+
+function readSectionFiles(sectionId, files, tsCache = null, sectionBundles = null, useBatchTs = true) {
+  const tsAbsFiles = [];
+  for (const rel of files) {
+    const abs = path.join(ROOT, rel);
+    if (!fs.existsSync(abs)) {
+      throw new Error(`Missing source file in source-manifest.json: ${rel}`);
+    }
+    if (rel.endsWith('.ts')) {
+      tsAbsFiles.push(abs);
+    }
+  }
+
+  let bundledCode = null;
+  let emittedBundle = false;
+  if (tsAbsFiles.length >= 2) {
+    if (sectionBundles && Object.prototype.hasOwnProperty.call(sectionBundles, sectionId)) {
+      bundledCode = sectionBundles[sectionId];
+    } else {
+      const globalName = sectionBundleGlobalName(sectionId);
+      bundledCode = useBatchTs
+        ? compileTsBundle(tsAbsFiles, globalName)
+        : compileBundle(tsAbsFiles, globalName);
+    }
+  }
+
   return files
     .map((rel) => {
       const abs = path.join(ROOT, rel);
-      if (!fs.existsSync(abs)) {
-        throw new Error(`Missing source file in source-manifest.json: ${rel}`);
-      }
       if (rel.endsWith('.ts')) {
+        if (bundledCode !== null) {
+          if (!emittedBundle) {
+            emittedBundle = true;
+            return bundledCode;
+          }
+          return '';
+        }
         if (tsCache && Object.prototype.hasOwnProperty.call(tsCache, abs)) {
           return tsCache[abs];
         }
-        return compileTsModule(abs);
+        return useBatchTs ? compileTsModule(abs) : compileOne(abs);
       }
       return fs.readFileSync(abs, 'utf8');
     })
@@ -92,24 +139,30 @@ function buildHtml(options = {}) {
   }
 
   let tsCache = null;
+  const sectionBundles = Object.create(null);
   if (useBatchTs) {
-    const tsFiles = [];
+    const singleTsFiles = [];
     const seenTs = new Set();
     for (const section of manifest.sources) {
       if (section.diag && !includeDiag) continue;
-      for (const rel of (secMap.get(section.id) || section.files)) {
+      const sectionFiles = secMap.get(section.id) || section.files;
+      const sectionTs = [];
+      for (const rel of sectionFiles) {
         if (!rel.endsWith('.ts')) continue;
         const abs = path.join(ROOT, rel);
         if (!fs.existsSync(abs)) {
           throw new Error(`Missing source file in source-manifest.json: ${rel}`);
         }
-        if (!seenTs.has(abs)) {
-          seenTs.add(abs);
-          tsFiles.push(abs);
-        }
+        sectionTs.push(abs);
+      }
+      if (sectionTs.length >= 2) {
+        sectionBundles[section.id] = compileTsBundle(sectionTs, sectionBundleGlobalName(section.id));
+      } else if (sectionTs.length === 1 && !seenTs.has(sectionTs[0])) {
+        seenTs.add(sectionTs[0]);
+        singleTsFiles.push(sectionTs[0]);
       }
     }
-    tsCache = compileTsBatch(tsFiles);
+    tsCache = compileTsBatch(singleTsFiles);
   }
 
   for (const section of manifest.sources) {
@@ -121,7 +174,13 @@ function buildHtml(options = {}) {
       html = stripDiagScriptElement(html, marker);
       continue;
     }
-    const content = readSectionFiles(secMap.get(section.id) || section.files, tsCache);
+    const content = readSectionFiles(
+      section.id,
+      secMap.get(section.id) || section.files,
+      tsCache,
+      sectionBundles,
+      useBatchTs
+    );
     html = html.replace(marker, () => content);
   }
 
@@ -173,4 +232,4 @@ if (require.main === module) {
   console.log(`${path.basename(res.outPath)} ${res.bytes} bytes sha256 ${res.sha}`);
 }
 
-module.exports = { buildHtml };
+module.exports = { buildHtml, sectionBundleGlobalName };

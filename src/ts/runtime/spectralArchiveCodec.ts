@@ -13,6 +13,8 @@
  */
 
 import type { AudioSeconds, FrequencyHz, SampleRateHz, TempoBpm } from '../core/units';
+import { encodeArrayBufferToBase64 } from './workspacePackageCodec';
+import { buildSpectralFeatureLayers } from './spectralGridRaster';
 
 export type RgbTriplet = [number, number, number];
 export type PaletteColorFn = (value: number) => RgbTriplet;
@@ -133,21 +135,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function encodeBytesBase64(buffer: ArrayBuffer): string {
-  const codec = (
-    globalThis as {
-      __XenTs_workspacePackageCodec?: { encodeArrayBufferToBase64?: (buf: ArrayBuffer) => string };
-    }
-  ).__XenTs_workspacePackageCodec;
-  if (typeof codec?.encodeArrayBufferToBase64 === 'function') {
-    return codec.encodeArrayBufferToBase64(buffer);
-  }
-  const bytes = new Uint8Array(buffer);
-  const subChunk = 32768;
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += subChunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, Math.min(bytes.length, i + subChunk)));
-  }
-  return globalThis.btoa(binary);
+  return encodeArrayBufferToBase64(buffer);
 }
 
 /** Legacy `Yr` */
@@ -568,15 +556,7 @@ export function deserializeSyntheticForgeWorkspace(
   }
   const spectralSnapshot = decodeFloat32Base64(input.spectralSnapshot);
   const stampData = deserializeStampGrid(input.stampData);
-  const featureBuilder =
-    buildFeatureLayers ??
-    (
-      globalThis as {
-        __XenTs_spectralGridRaster?: {
-          buildSpectralFeatureLayers?: (asset: RawAudioSourceAsset) => unknown;
-        };
-      }
-    ).__XenTs_spectralGridRaster?.buildSpectralFeatureLayers;
+  const featureBuilder = buildFeatureLayers ?? buildSpectralFeatureLayers;
   const bundle = sourceAsset?.analysisCache && featureBuilder ? featureBuilder(sourceAsset) : null;
   return {
     ...input.session,

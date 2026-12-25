@@ -441,6 +441,10 @@ const __xenCoreContracts=typeof __XenTs_coreContracts!=='undefined'
  ?Object.freeze({
    ...__XenTs_coreContracts,
    createVersionedStore:typeof __XenTs_versionedStore!=='undefined'?__XenTs_versionedStore.createVersionedStore:null,
+   createIdbStore:typeof __XenTs_versionedStore!=='undefined'?__XenTs_versionedStore.createIdbStore:null,
+   classifyStorageError:typeof __XenTs_versionedStore!=='undefined'?__XenTs_versionedStore.classifyStorageError:null,
+   estimateStorageHeadroom:typeof __XenTs_versionedStore!=='undefined'?__XenTs_versionedStore.estimateStorageHeadroom:null,
+   idbCatalog:typeof __XenTs_versionedStore!=='undefined'?__XenTs_versionedStore.XEN_IDB_CATALOG:null,
    focusArbitrator:__xenFocusArbitrator,
    audioContextRegistry:__xenAudioContextRegistry
   })

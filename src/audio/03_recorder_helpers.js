@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Audio Recorder Helpers
  *
@@ -32,6 +33,7 @@ function FW(e, t, n, r) {
  * Mouse-down handler for the recording timeline:
  *   - Short click or selection < 180 ms: clears crop and seeks playback to clicked position.
  *   - Drag >= 180 ms (normalized delta > 0.3%): commits a [startMs, endMs] crop range.
+ * @param {any} e
  */
 function Sve(e) {
   const {
@@ -55,12 +57,14 @@ function Sve(e) {
   let f = !1;
   s(U2(d, d, c));
 
+  /** @param {MouseEvent} y */
   const b = (y) => {
     p = K2(r, y.clientX);
     f = f || Math.abs(p - d) > 0.003;
     s(U2(d, p, c));
   };
 
+  /** @param {MouseEvent} y */
   const g = (y) => {
     window.removeEventListener("mousemove", b);
     window.removeEventListener("mouseup", g);
@@ -84,7 +88,10 @@ function Sve(e) {
   window.addEventListener("mouseup", g);
 }
 
-/** Revokes an existing recording preview Blob URL and logs lifecycle cleanup. */
+/**
+ * Revokes an existing recording preview Blob URL and logs lifecycle cleanup.
+ * @param {string | null | undefined} e
+ */
 function _I(e) {
   if (e) {
     URL.revokeObjectURL(e);
@@ -92,7 +99,11 @@ function _I(e) {
   }
 }
 
-/** Replaces a previous preview Blob URL with a newly allocated one (or null). */
+/**
+ * Replaces a previous preview Blob URL with a newly allocated one (or null).
+ * @param {string | null | undefined} e
+ * @param {Blob | null | undefined} t
+ */
 function vve(e, t) {
   _I(e);
   if (!t) return null;
@@ -104,6 +115,10 @@ function vve(e, t) {
 /**
  * Triggers a browser download for a Blob using an off-screen anchor element,
  * then removes the element and revokes the Blob URL after `n` ms (default 4000 ms).
+ * @param {Blob} e
+ * @param {string} t
+ * @param {number} [n]
+ * @param {(() => any) | null} [afterRevoke]
  */
 function Ave(e, t, n = 4e3, afterRevoke = null) {
   const r = URL.createObjectURL(e);

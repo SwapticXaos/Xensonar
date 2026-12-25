@@ -12,7 +12,11 @@
  */
 
 import type { AudioSeconds, FrequencyHz, Milliseconds, SampleRateHz } from '../core/units';
-import type { LocalFieldInterpreterKind, LocalFieldState } from './localFieldCurves';
+import {
+  sanitizeLocalField,
+  type LocalFieldInterpreterKind,
+  type LocalFieldState,
+} from './localFieldCurves';
 
 export interface MonoMixdownAudioBufferLike {
   readonly length: number;
@@ -96,11 +100,8 @@ export type LocalFieldSanitizerFn = (
   field: Partial<LocalFieldState> | null | undefined
 ) => LocalFieldState;
 
-function resolveLocalFieldSanitizer(custom?: LocalFieldSanitizerFn): LocalFieldSanitizerFn | null {
-  if (typeof custom === 'function') return custom;
-  const mod = (globalThis as { __XenTs_localFieldCurves?: { sanitizeLocalField?: LocalFieldSanitizerFn } })
-    .__XenTs_localFieldCurves;
-  return typeof mod?.sanitizeLocalField === 'function' ? mod.sanitizeLocalField : null;
+function resolveLocalFieldSanitizer(custom?: LocalFieldSanitizerFn): LocalFieldSanitizerFn {
+  return typeof custom === 'function' ? custom : sanitizeLocalField;
 }
 
 /** Legacy `kj` */

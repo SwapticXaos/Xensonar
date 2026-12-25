@@ -22,7 +22,7 @@ export interface ResidentScaleStep {
   readonly cents: number;
 }
 
-import type { PitchInput, PitchSpec } from '../runtime/coreContracts';
+import { createPitchSpec, type PitchSpec } from '../runtime/coreContracts';
 
 export type ResidentPitchSpec = PitchSpec;
 
@@ -199,14 +199,8 @@ export function buildResidentPitchSpec(input: {
     periodRatio,
     stepsPerPeriod: Number.isFinite(input.stepsPerPeriod) && input.stepsPerPeriod! > 0 ? input.stepsPerPeriod! : 12,
   };
-  const contracts = (globalThis as {
-    __XenContracts?: { createPitchSpec?: (p: PitchInput) => PitchSpec };
-  }).__XenContracts;
-  if (typeof contracts?.createPitchSpec === 'function') {
-    // Keep the sounding Hz exactly as it was before the metadata was added.
-    return Object.freeze({ ...contracts.createPitchSpec(raw), hz });
-  }
-  return Object.freeze(raw);
+  // Keep the sounding Hz exactly as it was before the metadata was added.
+  return Object.freeze({ ...createPitchSpec(raw), hz });
 }
 
 export function configureCustomResident<T extends ResidentNode>(
