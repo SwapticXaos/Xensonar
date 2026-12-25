@@ -293,3 +293,5 @@ ts_mod13_rfl_crisis_policy_parity.test.cjs
 ts_mod14_rfl_buffer_plan_parity.test.cjs
 ts_mod15_wave_starter_gradient_shape_parity.test.cjs
 ts_mod16_local_field_curves_parity.test.cjs
+ts_mod17_harmonic_xplore_lens_parity.test.cjs
+ts_mod18_carrier_rfl_modulation_plan_parity.test.cjs

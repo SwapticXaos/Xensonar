@@ -352,32 +352,16 @@ function LE(e, t, n) {
 function Uk(e, t) {
   return !Number.isFinite(e) || !Number.isFinite(t) || e <= 0 || t <= 0 ? 0 : 1200 * Math.log2(e / t);
 }
+// TS-MOD-18: CarrierLoopBody curve math lives in
+// src/ts/runtime/carrierRootFollowModulationPlan.ts (__XenTs_carrierRootFollowModulationPlan).
 function pK(e, t) {
-  return !Number.isFinite(e) || !Number.isFinite(t) || e <= 0 || t <= 0 ? 0 : Math.max(1, Math.ceil(e * t));
+  return __XenTs_carrierRootFollowModulationPlan.computeControlSampleCount(e, t);
 }
 function el(e) {
-  if (!e.length) return { length: 0, min: 0, max: 0, mean: 0, first: 0, last: 0, maxAbs: 0, containsNonFinite: false };
-  let t = 1 / 0, n = -1 / 0, r = 0, a = 0, o = false;
-  for (const l of e) {
-    if (!Number.isFinite(l)) {
-      o = true;
-      continue;
-    }
-    t = Math.min(t, l), n = Math.max(n, l), r += l, a = Math.max(a, Math.abs(l));
-  }
-  (t === 1 / 0 || n === -1 / 0) && (t = 0, n = 0);
-  const i = Number.isFinite(e[0]) ? e[0] : 0, s = Number.isFinite(e[e.length - 1]) ? e[e.length - 1] : 0;
-  return { length: e.length, min: t, max: n, mean: r / e.length, first: i, last: s, maxAbs: a, containsNonFinite: o };
+  return __XenTs_carrierRootFollowModulationPlan.safeFloat32ArrayStats(e);
 }
 function Kf(e, t, n) {
-  const r = Math.max(0, Math.min(e.length, t)), a = Math.max(r, Math.min(e.length, n));
-  if (a <= r) return 0;
-  let o = 0, i = 0;
-  for (let s = r; s < a; s += 1) {
-    const l = e[s];
-    Number.isFinite(l) && (o += l, i += 1);
-  }
-  return i > 0 ? o / i : 0;
+  return __XenTs_carrierRootFollowModulationPlan.meanFiniteWindow(e, t, n);
 }
 function U8e(e) {
   const t = { ...mK, ...e.limits ?? {} }, n = Math.max(1, Math.ceil(t.edgeWindowMs / 1e3 * Math.max(1, e.controlSampleRate))), r = Math.min(e.pitchDetuneCents.length, e.gainCurve.length, e.presenceCurve.length);

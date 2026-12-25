@@ -206,92 +206,10 @@ function hOe(e) {
     formattedCurveReport: mOe(o)
   };
 }
-const fOe = "carrier-loop-body-root-follow-modulation-plan-3.2.91.6.9.166";
-function $b(e) {
-  const t = el(e);
-  return Number.isFinite(t.max - t.min) ? t.max - t.min : 0;
-}
-function gOe(e) {
-  return e.durationSec <= 0 || e.controlSampleRate <= 0 || e.pitchDetuneCents.length <= 0
-    ? "empty-or-invalid-curve-body"
-    : e.modulationSafe
-      ? "ready-for-shadow-root-follow-modulation"
-      : "curve-body-unsafe";
-}
+// TS-MOD-18: CarrierLoopBody Root-Follow modulation plan lives in
+// src/ts/runtime/carrierRootFollowModulationPlan.ts (__XenTs_carrierRootFollowModulationPlan).
 function bOe(e) {
-  const t = gOe(e);
-  return {
-    version: fOe,
-    sourceIdentity: e.sourceIdentity,
-    sourceKind: e.sourceKind,
-    durationSec: e.durationSec,
-    controlSampleRate: e.controlSampleRate,
-    baseHz: e.baseHz,
-    curveLength: e.pitchDetuneCents.length,
-    anchorPolicy: "live-root-frequency-anchor",
-    pitchApplication: "detune-cents-over-live-root",
-    gainApplication: "dynamic-fade-over-carrier-loop",
-    densityApplication: "density-hint-only",
-    phasePolicy: "loop-normalized-phase",
-    rootFollowPitchMode: "relative-detune-over-live-anchor",
-    preservesPaintedCarrierPitchContour: e.pitchDetuneCents.length > 0,
-    preservesPaintedCarrierEnergyContour: e.gainCurve.length === e.pitchDetuneCents.length,
-    keepsPitchUnquantized: !0,
-    allowsLiveRootFollowBaseModulation: !0,
-    renderReady: !1,
-    runtimeAttached: !1,
-    readiness: t,
-    warnings: [...e.warnings],
-    axes: [
-      {
-        id: "pitch-detune-cents",
-        sourceCurve: "pitchDetuneCents",
-        target: "RootFollow live anchor detune",
-        application:
-          "Apply the painted Carrier contour as relative cents over the current Root Follow base/root frequency.",
-        mutableByLiveRootFollow: !0
-      },
-      {
-        id: "gain",
-        sourceCurve: "gainCurve",
-        target: "RootFollow dynamic-fade",
-        application:
-          "Apply the painted Carrier energy contour as a loop-synchronous amplitude/dynamic body.",
-        mutableByLiveRootFollow: !1
-      },
-      {
-        id: "density",
-        sourceCurve: "densityCurve",
-        target: "future RootFollow event-density/orchestration hint",
-        application: "Keep density as a non-rendering hint until a safe runtime adapter exists.",
-        mutableByLiveRootFollow: !1
-      },
-      {
-        id: "roughness",
-        sourceCurve: "roughnessCurve",
-        target: "future timbre/roughness modulation hint",
-        application: "Keep roughness as a non-rendering hint until a safe timbre adapter exists.",
-        mutableByLiveRootFollow: !1
-      },
-      {
-        id: "presence",
-        sourceCurve: "presenceCurve",
-        target: "future RootFollow focus/presence modulation hint",
-        application:
-          "Keep presence as a non-rendering focus hint until a safe runtime adapter exists.",
-        mutableByLiveRootFollow: !1
-      }
-    ],
-    diagnostics: {
-      pitchRangeCents: $b(e.pitchDetuneCents),
-      gainRange: $b(e.gainCurve),
-      densityRange: $b(e.densityCurve),
-      roughnessRange: $b(e.roughnessCurve),
-      presenceRange: $b(e.presenceCurve),
-      loopSafe: e.loopSafe,
-      modulationSafe: e.modulationSafe
-    }
-  };
+  return __XenTs_carrierRootFollowModulationPlan.buildCarrierLoopBodyRootFollowModulationPlan(e);
 }
 const yOe = [
   {
