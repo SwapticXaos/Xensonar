@@ -1051,511 +1051,49 @@ function GV(e) {
   return `Import-Ledger (${e.mode}): ${n.join(" | ")}`;
 }
 
-function ibe(e) {
-  const t = Math.max(0.024, e.buffer.duration || 0.024),
-    n = clampNum(e.loopStartSec, 0, Math.max(0, t - 0.024)),
-    r = Math.max(n + 0.024, Math.min(e.loopEndSec, t)),
-    a = clampNum(e.sourceOffsetSec, n, Math.max(n, r - 0.002));
-  if (e.mode === "flowing")
-    return {
-      loopStartSec: n,
-      loopEndSec: r,
-      sourceOffsetSec: a,
-      recenterThresholdSec: Math.max(0.12, (r - n) * 0.18)
-    };
-  const o = clampNum(e.sourceWindowSec, 0.038, Math.max(0.04, Math.min(0.34, r - n))),
-    i = o * 0.5,
-    s = clampNum(a - i, n, Math.max(n, r - o)),
-    l = Math.max(s + 0.024, Math.min(r, s + o));
-  return {
-    loopStartSec: s,
-    loopEndSec: l,
-    sourceOffsetSec: clampNum(a, s, Math.max(s, l - 0.002)),
-    recenterThresholdSec: Math.max(0.022, Math.min(0.12, o * 0.42))
-  };
-}
-function sbe(e, t) {
-  return !e.source ||
-    e.currentBufferId !== t.bufferId ||
-    e.currentMode !== t.mode ||
-    e.currentSourceOffsetSec === null ||
-    e.currentLoopStartSec === null ||
-    e.currentLoopEndSec === null ||
-    Math.abs(e.currentLoopStartSec - t.loopStartSec) > t.recenterThresholdSec ||
-    Math.abs(e.currentLoopEndSec - t.loopEndSec) > t.recenterThresholdSec
-    ? !0
-    : t.mode === "flowing"
-      ? !1
-      : Math.abs(e.currentSourceOffsetSec - t.sourceOffsetSec) > t.recenterThresholdSec;
-}
-class HV {
-  ctx;
-  outputBus;
-  elasticInput;
-  compressor;
-  cylinders = [];
-  lastElasticGainTarget = null;
-  lastElasticGainTimeConstant = null;
-  disposed = !1;
-  constructor(t, n) {
-    ((this.ctx = t),
-      (this.outputBus = t.createGain()),
-      (this.outputBus.gain.value = 0.72),
-      (this.elasticInput = t.createGain()),
-      (this.elasticInput.gain.value = 1e-4),
-      this.elasticInput.connect(this.outputBus),
-      (this.compressor = t.createDynamicsCompressor()),
-      (this.compressor.threshold.value = -14),
-      (this.compressor.knee.value = 6),
-      (this.compressor.ratio.value = 6),
-      (this.compressor.attack.value = 0.004),
-      (this.compressor.release.value = 0.09),
-      this.outputBus.connect(this.compressor),
-      this.compressor.connect(n));
+/** The quiet compressor chain under the RFL bus that all main-thread and worklet material goes through. One per AudioContext. */
+class RflBed {
+  constructor(ctx, bus) {
+    this.ctx = ctx;
+    this.level = null;
+    this.input = ctx.createGain();
+    this.input.gain.value = 1e-4;
+    this.outputBus = ctx.createGain();
+    this.outputBus.gain.value = 0.72;
+    this.compressor = ctx.createDynamicsCompressor();
+    this.compressor.threshold.value = -14;
+    this.compressor.knee.value = 6;
+    this.compressor.ratio.value = 6;
+    this.compressor.attack.value = 0.004;
+    this.compressor.release.value = 0.09;
+    this.input.connect(this.outputBus);
+    this.outputBus.connect(this.compressor);
+    this.compressor.connect(bus);
   }
-  ensureWalzeBed() {
-    if (this.cylinders.length > 0) return;
-    const t = this.ctx;
-    for (let n = 0; n < 4; n += 1) {
-      const r = t.createGain(),
-        a = t.createStereoPanner(),
-        o = t.createOscillator(),
-        i = t.createGain();
-      ((r.gain.value = 1e-4),
-        (a.pan.value = (n % 2 === 0 ? -0.12 : 0.12) * (1 + n * 0.15)),
-        (o.type = "sine"),
-        (o.frequency.value = 16),
-        (i.gain.value = 0),
-        o.connect(i),
-        i.connect(r.gain),
-        r.connect(a),
-        a.connect(this.outputBus),
-        o.start(),
-        this.cylinders.push({
-          source: null,
-          vca: r,
-          panner: a,
-          lfo: o,
-          lfoGain: i,
-          inUse: !1,
-          currentBufferId: null,
-          currentLoopStartSec: null,
-          currentLoopEndSec: null,
-          currentSourceOffsetSec: null,
-          currentMode: null,
-          lastUsedAtSec: 0
-        }));
-    }
-  }
-  feuern(t) {
-    if (this.disposed) return;
-    this.ensureWalzeBed();
-    const n = this.ctx.currentTime,
-      r = clampNum(t.targetGain, 0, 0.22),
-      a = clampNum(t.transportRate, 0.125, 8),
-      o = clampNum(t.pitchRate, 0.125, 8),
-      i = t.mode,
-      s = ibe({
-        buffer: t.buffer,
-        loopStartSec: t.loopStartSec,
-        loopEndSec: t.loopEndSec,
-        sourceOffsetSec: t.sourceOffsetSec,
-        sourceWindowSec: t.sourceWindowSec,
-        mode: i
-      }),
-      l = i === "grainy" ? o : a;
-    let c = this.cylinders.find((f) => f.currentBufferId === t.bufferId && f.currentMode === i);
-    (c ||
-      (c =
-        this.cylinders.find((f) => !f.inUse) ??
-        this.cylinders.reduce((f, b) => (b.lastUsedAtSec < f.lastUsedAtSec ? b : f))),
-      sbe(c, {
-        bufferId: t.bufferId,
-        mode: i,
-        sourceOffsetSec: s.sourceOffsetSec,
-        loopStartSec: s.loopStartSec,
-        loopEndSec: s.loopEndSec,
-        recenterThresholdSec: s.recenterThresholdSec
-      })
-        ? this.replaceBand(c, {
-            buffer: t.buffer,
-            bufferId: t.bufferId,
-            loopStartSec: s.loopStartSec,
-            loopEndSec: s.loopEndSec,
-            sourceOffsetSec: s.sourceOffsetSec,
-            playbackRate: l,
-            mode: i,
-            startAtSec: t.startAtSec
-          })
-        : c.source &&
-          ((c.source.loopStart = s.loopStartSec),
-          (c.source.loopEnd = s.loopEndSec),
-          (c.currentLoopStartSec = s.loopStartSec),
-          (c.currentLoopEndSec = s.loopEndSec),
-          (c.currentSourceOffsetSec = s.sourceOffsetSec)),
-      (c.inUse = !0),
-      (c.lastUsedAtSec = n),
-      c.source &&
-        (c.source.playbackRate.cancelScheduledValues(n),
-        c.source.playbackRate.setTargetAtTime(l, n, i === "grainy" ? 0.018 : 0.045)));
-    const d = i === "grainy" && !!t.grainFrequencyHz && t.grainFrequencyHz > 0,
-      p = clampNum(t.lfoModulationDepth ?? 0.85, 0, 1);
-    if (
-      (c.vca.gain.cancelScheduledValues(n),
-      c.lfoGain.gain.cancelScheduledValues(n),
-      c.lfo.frequency.cancelScheduledValues(n),
-      d)
-    ) {
-      const f = Math.max(1e-4, r * (1 - p * 0.5)),
-        b = r * p * 0.5;
-      (c.vca.gain.setTargetAtTime(f, n, 0.022),
-        c.lfo.frequency.setTargetAtTime(clampNum(t.grainFrequencyHz ?? 18, 0.5, 80), n, 0.02),
-        c.lfoGain.gain.setTargetAtTime(b, n, 0.02));
-    } else
-      (c.vca.gain.setTargetAtTime(Math.max(1e-4, r), n, 0.055),
-        c.lfoGain.gain.setTargetAtTime(0, n, 0.055));
-  }
-  drosselnWalzeBedOnly() {
-    if (this.disposed) return;
-    let t = -1;
-    for (const n of this.cylinders) {
-      if (!n.inUse) continue;
-      if (t < 0) t = this.ctx.currentTime;
-      (n.vca.gain.cancelScheduledValues(t),
-        n.lfoGain.gain.cancelScheduledValues(t),
-        n.vca.gain.setTargetAtTime(1e-4, t, 0.06),
-        n.lfoGain.gain.setTargetAtTime(0, t, 0.06),
-        (n.inUse = !1),
-        (n.lastUsedAtSec = t));
-    }
-  }
-  getElasticDestination() {
-    return this.elasticInput;
-  }
-  setElasticGain(t, n = 0.035) {
-    if (this.disposed) return;
-    const r = clampNum(t, 0, 0.22),
-      a = Math.max(0.008, n);
-    if (this.lastElasticGainTarget === r && this.lastElasticGainTimeConstant === a) return;
-    const o = this.ctx.currentTime;
-    (this.elasticInput.gain.cancelScheduledValues(o),
-      this.elasticInput.gain.setTargetAtTime(r, o, a),
-      (this.lastElasticGainTarget = r),
-      (this.lastElasticGainTimeConstant = a));
-  }
-  drosseln() {
-    if (this.disposed) return;
-    const t = this.ctx.currentTime;
-    (this.elasticInput.gain.cancelScheduledValues(t),
-      this.elasticInput.gain.setTargetAtTime(1e-4, t, 0.08),
-      (this.lastElasticGainTarget = null),
-      (this.lastElasticGainTimeConstant = null));
-    for (const n of this.cylinders)
-      (n.vca.gain.cancelScheduledValues(t),
-        n.lfoGain.gain.cancelScheduledValues(t),
-        n.vca.gain.setTargetAtTime(1e-4, t, 0.08),
-        n.lfoGain.gain.setTargetAtTime(0, t, 0.08),
-        (n.inUse = !1),
-        (n.lastUsedAtSec = t));
+  setLevel(volume) {
+    const level = clampNum(volume * 0.92, 1e-4, 0.22);
+    if (this.level === level) return;
+    this.level = level;
+    const now = this.ctx.currentTime;
+    this.input.gain.cancelScheduledValues(now);
+    this.input.gain.setTargetAtTime(level, now, 0.038);
   }
   dispose() {
-    if (!this.disposed) {
-      (this.drosseln(), (this.disposed = !0));
-      for (const t of this.cylinders) {
-        try {
-          t.source?.stop(this.ctx.currentTime + 0.03);
-        } catch {}
-        try {
-          t.source?.disconnect();
-        } catch {}
-        try {
-          t.lfo.stop(this.ctx.currentTime + 0.03);
-        } catch {}
-        try {
-          t.lfo.disconnect();
-        } catch {}
-        try {
-          t.lfoGain.disconnect();
-        } catch {}
-        try {
-          t.vca.disconnect();
-        } catch {}
-        try {
-          t.panner.disconnect();
-        } catch {}
-        ((t.source = null),
-          (t.currentBufferId = null),
-          (t.currentLoopStartSec = null),
-          (t.currentLoopEndSec = null),
-          (t.currentSourceOffsetSec = null),
-          (t.currentMode = null),
-          (t.inUse = !1));
-      }
+    for (const node of [this.input, this.outputBus, this.compressor]) {
       try {
-        this.elasticInput.disconnect();
-      } catch {}
-      try {
-        this.outputBus.disconnect();
-      } catch {}
-      try {
-        this.compressor.disconnect();
+        node.disconnect();
       } catch {}
     }
   }
-  replaceBand(t, n) {
-    const r = this.ctx.currentTime;
-    if (t.source) {
-      const i = t.source;
-      try {
-        i.stop(r + 0.055);
-      } catch {}
-      i.onended = () => {
-        try {
-          i.disconnect();
-        } catch {}
-      };
-    }
-    const a = this.ctx.createBufferSource();
-    ((a.buffer = n.buffer),
-      (a.loop = !0),
-      (a.loopStart = n.loopStartSec),
-      (a.loopEnd = n.loopEndSec),
-      (a.playbackRate.value = n.playbackRate),
-      a.connect(t.vca));
-    const o = Math.max(r + 0.008, n.startAtSec);
-    (a.start(o, n.sourceOffsetSec),
-      (t.source = a),
-      (t.currentBufferId = n.bufferId),
-      (t.currentLoopStartSec = n.loopStartSec),
-      (t.currentLoopEndSec = n.loopEndSec),
-      (t.currentSourceOffsetSec = n.sourceOffsetSec),
-      (t.currentMode = n.mode));
-  }
 }
-const xy = new Map(),
-  lM = new Set();
-function v3(e, t) {
-  const n = xy.get(e);
-  if (n && !n.disposed) return n;
-  n?.disposed && (xy.delete(e), lM.delete(n));
-  const r = new HV(e, t);
-  return (xy.set(e, r), lM.add(r), r);
+/** Beds that are in use. __f49StopRFL takes them out and releases them after the fade. */
+const rflBeds = new Map();
+function rflBedFor(ctx, bus) {
+  let bed = rflBeds.get(ctx);
+  if (!bed) rflBeds.set(ctx, (bed = new RflBed(ctx, bus)));
+  return bed;
 }
-function lbe(e) {
-  return xy.get(e) ?? null;
-}
-let cM = null,
-  uM = null,
-  VV = null,
-  dM = null,
-  WV = null;
-function qV() {
-  return cM !== null || uM !== null;
-}
-function ube() {
-  return dM !== null;
-}
-
-async function dbe(e) {
-  return dM ? dM(e) : { owned: !1, reason: "native-resident-state-disabled" };
-}
-async function M3(e) {
-  if (e.length === 0) return [];
-  if (uM) return uM(e);
-  if (!cM) return e.map(() => ({ owned: !1, reason: "native-material-disabled" }));
-  const t = [];
-  for (const n of e) t.push(await cM(n));
-  return t;
-}
-function mbe() {
-  (WV?.(), VV?.());
-}
-function rs(e) {
-  const t = Math.max(0.001, Number.isFinite(e.stepSec) ? e.stepSec : 0.024),
-    n = Number.isFinite(e.transportAnchor) ? e.transportAnchor : 0,
-    r = Number.isFinite(e.earliestStart) ? e.earliestStart : n;
-  if (r <= n) return n;
-  const a = Math.ceil((r - n) / t - 1e-9);
-  return n + Math.max(0, a) * t;
-}
-function QV(e) {
-  const t = clampNum(Number.isFinite(e.rawHz) ? e.rawHz : 110, 27.5, 3520),
-    n = Number.isFinite(e.previousHz ?? NaN) ? clampNum(Number(e.previousHz), 27.5, 3520) : null;
-  if (n === null) return t;
-  const r = Math.max(0.001, Number.isFinite(e.stepSec) ? e.stepSec : 0.024),
-    a = Math.max(
-      0.006,
-      Number.isFinite(e.timeConstantSec ?? NaN) ? Number(e.timeConstantSec) : 0.032
-    ),
-    o = clampNum(1 - Math.exp(-r / a), 0.08, 0.82);
-  return clampNum(n + (t - n) * o, 27.5, 3520);
-}
-const pbe = 1;
-function w3(e, t) {
-  if (!Number.isFinite(e) || !Number.isFinite(t) || t <= 0) return 0;
-  const n = e % t;
-  return n < 0 ? n + t : n;
-}
-function R3(e) {
-  const t = Math.max(0.01, e.loopEndSec - e.loopStartSec),
-    n = Math.max(0.001, e.desiredLoopDurationSec),
-    r = Math.max(0, Math.min(e.windowDurationSec, n > 0 ? Math.max(e.windowDurationSec, 0) : 0));
-  if (r <= 0.006 || t <= 0.008) return null;
-  const a = clampNum(Number.isFinite(e.rawTargetHz) ? e.rawTargetHz : 110, 27.5, 3520),
-    o = QV({ previousHz: e.previousSmoothedRootHz, rawHz: a, stepSec: e.stepSec }),
-    i = Number.isFinite(e.entryRootHz ?? NaN)
-      ? Math.max(1, Number(e.entryRootHz))
-      : Number.isFinite(e.sessionAnchorHz ?? NaN)
-        ? Math.max(1, Number(e.sessionAnchorHz))
-        : Math.max(1, o),
-    s = UF({ targetHz: o, anchorHz: i }),
-    l = e.mode === "fragment" ? "fragment" : "base",
-    c = [];
-  if (e.mode === "flowing") {
-    const d = w3(
-        __XenLiveTempo.warpElapsed(e.windowStartSec, e.transportAnchorSec, e.liveTempoBpm),
-        n
-      ),
-      p = clampNum(d / n, 0, 1),
-      f = e.loopStartSec + t * p,
-      b = Math.max(0.018, t * (r / n) + 0.012),
-      g = Math.max(e.loopStartSec, Math.min(e.loopEndSec - 0.02, f)),
-      y = Math.min(t, b),
-      x = XP({
-        buffer: e.buffer,
-        sourceEndSec: e.loopEndSec,
-        currentTime: e.currentTimeSec,
-        noteStart: e.windowStartSec,
-        noteEnd: e.windowStartSec + r,
-        nominalDur: r,
-        safeOffsetSec: g,
-        sliceDurationSec: y,
-        playbackRate: s.elasticRate,
-        quality: l,
-        tuning: e.tuning,
-        minimumScheduleLeadSec: e.minimumScheduleLeadSec
-      });
-    c.push({
-      noteStartSec: e.windowStartSec,
-      noteEndSec: e.windowStartSec + r,
-      sourceOffsetSec: g,
-      sourceDurationSec: y,
-      elastic: x
-    });
-  } else {
-    let d = r,
-      p = e.windowStartSec,
-      f = w3(__XenLiveTempo.warpElapsed(e.windowStartSec, e.transportAnchorSec, e.liveTempoBpm), n),
-      b = 0;
-    for (; d > 0.006 && b < 32;) {
-      b += 1;
-      const g = clampNum(f, 0, n),
-        y = Math.max(0.006, n - g),
-        x = Math.min(d, y),
-        A = clampNum(g / n, 0, 1),
-        M = e.loopStartSec + t * A,
-        v = Math.max(0.008, t - t * A),
-        w = Math.max(0.008, Math.min(v, t * (x / n))),
-        R = XP({
-          buffer: e.buffer,
-          sourceEndSec: e.loopEndSec,
-          currentTime: e.currentTimeSec,
-          noteStart: p,
-          noteEnd: p + x,
-          nominalDur: x,
-          safeOffsetSec: M,
-          sliceDurationSec: w,
-          playbackRate: s.elasticRate,
-          quality: l,
-          tuning: e.tuning,
-          minimumScheduleLeadSec: 0.006
-        });
-      (c.push({
-        noteStartSec: p,
-        noteEndSec: p + x,
-        sourceOffsetSec: M,
-        sourceDurationSec: w,
-        elastic: R
-      }),
-        (d -= x),
-        (p += x),
-        (f = 0));
-    }
-    if (d > 0.006) return null;
-  }
-  return {
-    version: pbe,
-    mode: e.mode,
-    quality: l,
-    windowStartSec: e.windowStartSec,
-    windowDurationSec: r,
-    transportAnchorSec: e.transportAnchorSec,
-    desiredLoopDurationSec: n,
-    loopStartSec: e.loopStartSec,
-    loopEndSec: e.loopEndSec,
-    targetHz: o,
-    rawTargetHz: a,
-    anchorHz: i,
-    playbackRate: s.elasticRate,
-    nextSmoothedRootHz: o,
-    nextSessionAnchorHz: i,
-    stepSec: e.stepSec,
-    minimumScheduleLeadSec: e.minimumScheduleLeadSec,
-    crisis: e.crisis,
-    impulse: e.impulse,
-    routing: { masterRole: "rhythm", auxDomains: ["forge"] },
-    slices: c
-  };
-}
-function oy(e) {
-  for (const t of e.plan.slices)
-    c6({
-      ctx: e.ctx,
-      destination: e.destination,
-      buffer: e.buffer,
-      plan: t.elastic,
-      noteEnd: t.noteEndSec,
-      registerNode: e.registerNode,
-      registerGrain: e.registerGrain,
-      pressureSource: "root-follow-material-grain"
-    });
-}
-const C3 = new WeakMap(),
-  mM = new Set();
-function hbe(e, t, n) {
-  let r = C3.get(e);
-  if (!r || r.forgeSend !== t || r.walze.disposed) {
-    if (r) {
-      r.walze.dispose();
-      try {
-        r.gain.disconnect();
-      } catch {}
-      mM.delete(r);
-    }
-    const a = e.createGain();
-    ((a.gain.value = Math.max(1e-4, n)), a.connect(t));
-    const o = new HV(e, a);
-    ((r = { ctx: e, forgeSend: t, gain: a, walze: o }), C3.set(e, r), mM.add(r));
-  }
-  return (
-    r.gain.gain.cancelScheduledValues(e.currentTime),
-    r.gain.gain.setTargetAtTime(Math.max(1e-4, n), e.currentTime, 0.018),
-    r.walze.drosselnWalzeBedOnly(),
-    r.walze.setElasticGain(Math.max(1e-4, Math.min(0.32, n * 0.92)), 0.038),
-    r
-  );
-}
-function k3(e) {
-  if (!e.forgeSend) return;
-  const t = hbe(e.ctx, e.forgeSend, e.volume);
-  oy({
-    ctx: e.ctx,
-    destination: t.walze.getElasticDestination(),
-    buffer: e.buffer,
-    plan: e.plan,
-    registerNode: e.registerNode
-  });
-}
+const rs = __XenTs_rootFollowMaterial.firstGridTime;
 function vg(e) {
   const t =
       e.loaded.baseHz && e.loaded.baseHz > 24
@@ -1890,14 +1428,7 @@ function __f49ArmRFLBoundaryAttack(refs, ctx, firstWindowStartSec) {
   bus.gain.linearRampToValueAtTime(target, start + 0.045);
   return true;
 }
-function __f49AllowRFLProbe(refs, ctx, kind) {
-  const now = ctx.currentTime,
-    slots = refs.__f49ProbeTimes ?? (refs.__f49ProbeTimes = Object.create(null));
-  const last = slots[kind];
-  if (last !== undefined && now >= last && now - last < 0.25) return false;
-  slots[kind] = now;
-  return true;
-}
+
 /* RFL-SOFT: tunables of the soft stop (functions, so that probe builds can override them): grace before the gate closes, fade length, and whether the parallel paths (beds, Forge send) fade with the bus */
 function __xenRflLeaveGraceMs() {
   return 150;
@@ -1978,24 +1509,8 @@ function __f49StopRFL(refs) {
       if (su.get(refs) === job) su.delete(refs);
       residents.push(job);
     }
-  const beds = [];
-  if (ctx)
-    for (const bed of lM)
-      if (bed.ctx === ctx) {
-        beds.push(bed);
-        lM.delete(bed);
-        if (xy.get(ctx) === bed) xy.delete(ctx);
-      }
-  const sends = [];
-  if (ctx)
-    for (const send of mM)
-      if (send.ctx === ctx) {
-        sends.push(send);
-        mM.delete(send);
-        if (C3.get(ctx) === send) C3.delete(ctx);
-      }
-  // Native owners have their own generation protocol and must receive stop immediately.
-  mbe();
+  const bed = ctx ? rflBeds.get(ctx) : null;
+  rflBeds.delete(ctx);
   const retire = () => {
     for (const node of nodes) {
       try {
@@ -2009,13 +1524,7 @@ function __f49StopRFL(refs) {
     voices.clear();
     for (const job of residents) job.dispose();
     if (banks) for (const bank of banks.banks.values()) bank.dispose();
-    for (const bed of beds) bed.dispose();
-    for (const send of sends) {
-      send.walze.dispose();
-      try {
-        send.gain.disconnect();
-      } catch {}
-    }
+    bed?.dispose();
     try {
       bus?.__f49DCGuard?.disconnect();
     } catch {}
@@ -2025,21 +1534,12 @@ function __f49StopRFL(refs) {
   };
   // A timer delay is a resource-release deadline, not an audio fade. Web Audio owns the ramp.
   const fadeSec = __xenRflStopFadeSec();
-  /* RFL-SOFT: beds and the Forge send are parallel to the bus; they used to be cut by disconnect() when the 22 ms bus fade had ended. They now fade over the same time. */
-  if (ctx && bus && __xenRflFadeParallel()) {
-    const at = ctx.currentTime,
-      gains = [];
-    for (const bed of beds) gains.push(bed.outputBus.gain);
-    for (const send of sends) {
-      gains.push(send.gain.gain);
-      gains.push(send.walze.outputBus.gain);
-    }
-    for (const g of gains) {
-      try {
-        __f49HoldParam(g, at);
-        g.linearRampToValueAtTime(0, at + fadeSec);
-      } catch {}
-    }
+  /* RFL-SOFT: the bed fades with the bus instead of being cut when the fade ends. */
+  if (bed && __xenRflFadeParallel()) {
+    try {
+      __f49HoldParam(bed.outputBus.gain, ctx.currentTime);
+      bed.outputBus.gain.linearRampToValueAtTime(0, ctx.currentTime + fadeSec);
+    } catch {}
   }
   __f49FadeAndRelease(bus, fadeSec, retire);
 }

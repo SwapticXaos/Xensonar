@@ -145,7 +145,6 @@ function ICe(e) {
     rootFollowImpulsRasterPattern: e.rootFollowImpulsRasterPattern,
     rootFollowImpulsRasterMuted: e.rootFollowImpulsRasterMuted,
     refs: e.refs,
-    trafficRef: e.trafficRef,
     getRhythmBus: e.getRhythmBus,
     ensureMyzelPostFxRouter: e.ensureMyzelPostFxRouter,
     getForgeSend: e.getForgeSend,
@@ -154,7 +153,6 @@ function ICe(e) {
     playfieldCursorInside: e.rootFollowPreviewActive || e.rootFollowPlayfieldInside,
     getCurrentRootHz: e.getCurrentRootHz,
     getAudioPressureBias: e.getAudioPressureBias,
-    rootFollowPolicy: e.rootFollowPolicy,
   });
 }
 

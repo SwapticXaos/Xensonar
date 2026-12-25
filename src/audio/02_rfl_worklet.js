@@ -1,53 +1,15 @@
 /**
- * Root-Follow Loop (RFL) Runtime Utilities, Node Janitor, Load Envelope & Worklet Bridge Shims
- *
- * Part of js-010-main-bundle. Organizes the non-UI runtime machinery around Root-Follow Loop:
- *   1. Lifecycle & Health Diagnostics (`Sp`, `UV`, `xbe`, `Mbe`, `Db`, `wbe`, `Rbe`, `Cbe`, `kbe`):
- *      Stop/invalidate runtime refs, report storage/IDB state, reset or reactivate from package data.
- *   2. Generation-Guarded Sample Preparation Cache (`Pbe`, `P3`, `KV`, `Ibe`, `Ebe`, `$V`):
- *      Concurrently decodes up to 4 `sample:*` presets per synth pattern and commits atomically.
- *   3. Audio-Time Node Janitor (`Fbe`, `T1`, `nL`, `Tbe`, `XV`, `Lbe`, `ZV`, `Bbe`, `Dbe`, `Nbe`, `eW`, `E3`):
- *      Tracks active scheduled sources/aux nodes and disconnects them once `ctx.currentTime >= deadline`,
- *      pausing janitor polling while the AudioContext is suspended/interrupted.
- *   4. Pressure-Adaptive Load Envelope & Late-Slice Resync (`_be`, `tW`, `nW`, `zbe`, `jbe`, `W2`):
- *      Smoothstep density shedding under CPU pressure (`[0.54..0.98]`) and catch-up storm protection.
- *   5. Granular Window & Bounded Buffer Shadow Transfer (`Gbe`, `F3`, `Wbe`, `qbe`, `Qbe`, `B3`, `rL`, `aW`, `oW`):
- *      Serializes bounded loop-window descriptors and checksummed channel windows.
- *   6. Retired Shadow Bridge Shims & Impulse-Raster Clock (`Sye`, `V2`, `Cye`, `Q3`, `U3`, `Eye`):
- *      Minimal shims for WAVE-1 retired shadow bridge plus active impulse-raster timing/elastic-rate math.
+ * Root-Follow Loop (RFL): what surrounds the playback.
+ *   1. stop, 2. samples of synth loops, loaded before they are needed, 3. transport anchor and release of finished audio nodes,
+ *   4. load limits and the start of the resident worklet.
  */
 
 /* ============================================================================
- * 1. RFL Lifecycle, Storage Inspection, and Health Diagnostics
+ * 1. Stop
  * ========================================================================== */
 
 function Sp(refs) {
   __f49StopRFL(refs);
-}
-
-/** Summarizes persisted Root-Follow UI and bank state in localStorage / IndexedDB. */
-
-function Db(e) {
-  const t = e.refs.trafficRef?.current;
-  if (!t) return;
-  ute(t, {
-    activeRequested: e.activeRequested,
-    gateOpen: e.gateOpen,
-    selectedLoopId: e.selectedRootFollowLoop?.id ?? null,
-    selectedLoopName: e.selectedRootFollowLoop?.name ?? null,
-    sourceKind: e.selectedRootFollowLoopConfig?.sourceKind ?? null,
-    renderMode: e.selectedRootFollowLoopConfig?.renderMode ?? null,
-    granulationMode: e.granulationMode,
-    volume: e.volume,
-    currentRootHz: e.currentRootHz,
-    timerActive: e.refs.timerRef.current !== null,
-    gainConnected: e.refs.gainRef.current !== null,
-    activeNodes: e.refs.activeNodesRef.current.size,
-    activeSynthVoices: e.refs.activeSynthVoicesRef.current.size,
-    cacheSize: e.refs.cacheRef.current.size,
-    token: e.refs.tokenRef.current,
-    lastStage: e.stage,
-  });
 }
 
 /* ============================================================================
@@ -348,45 +310,17 @@ function E3(e) {
 }
 
 /* ============================================================================
- * 4. Pressure-Adaptive Load Shedding & Late-Slice Resynchronization
- *    TS-MOD-13 -> src/ts/runtime/rootFollowCrisisPolicy.ts
+ * 4. Load, loop windows and the resident worklet
+ *    TS-MOD-13 -> src/ts/runtime/rootFollowCrisisPolicy.ts, TS-MOD-35 -> src/ts/runtime/rootFollowMaterial.ts
  * ========================================================================== */
 
-function _be(e) {
-  return __XenTs_rootFollowCrisisPolicy.applyPressureBiasHysteresisHold(e);
-}
-function tW(e) {
-  return __XenTs_rootFollowCrisisPolicy.buildRootFollowCrisisRenderEnvelope(e);
-}
-function nW(e) {
-  return __XenTs_rootFollowCrisisPolicy.applyRootFollowCrisisDensityToGranularSettings(e, Jr);
-}
-function zbe(e) {
-  return __XenTs_rootFollowCrisisPolicy.resolveRootFollowLateWindowStart(e, rs);
-}
-function jbe(e) {
-  return __XenTs_rootFollowCrisisPolicy.limitRootFollowDirectEventsUnderCrisis(e);
-}
-
-/* ============================================================================
- * 5. Granular Window & Bounded Buffer Shadow Transfer Utilities
- *    TS-MOD-14 -> src/ts/runtime/rootFollowBufferPlan.ts
- * ========================================================================== */
-
-function Gbe(e) {
-  return __XenTs_rootFollowBufferPlan.createRootFollowGranularWorkletRenderPlan(e);
-}
-function F3(e, t) {
-  return __XenTs_rootFollowBufferPlan.appendRootFollowGranularWorkletWindow(e, t);
-}
-
-function Wbe(e) {
-  return __XenTs_rootFollowBufferPlan.buildRootFollowBufferCacheKey(e);
-}
-
-function B3(e) {
-  return __XenTs_rootFollowBufferPlan.buildRootFollowBufferShadowTransfer(e);
-}
+const {
+  holdPressure,
+  densityUnderLoad,
+  thinGranularSettings,
+  thinDirectEvents,
+  holdRootUnderPressure
+} = __XenTs_rootFollowCrisisPolicy;
 
 function aW(e) {
   if (typeof Blob > "u" || typeof URL > "u" || typeof URL.createObjectURL !== "function") {
@@ -416,319 +350,7 @@ async function oW(e, t) {
   }
 }
 
-/* ============================================================================
- * 6. WAVE-1 Retired Shadow Bridge Shims & Impulse-Raster Clock Resolver
- * ========================================================================== */
-
-/* WAVE-1: retired dead XensonarRootFollowWorkletShadowBridge (~77 KB); active RFL runs
-   via 01_resident_worklet.js and voiceEngineMode is permanently "legacy". Retain minimal
-   no-op shims for unreachable legacy branches in 03_rfl_transport_legacy.js / 07_governor_and_drums.js. */
-function dW(e) {
-  return {
-    status: e?.status ?? "unstarted",
-    pilotHealth: "unknown",
-    directAccepted: 0,
-    granularAccepted: 0,
-    granularBufferAvailable: !1,
-    copiedByteLength: 0,
-    workletNodeCreated: !1,
-    workletNodeConnected: !1,
-    processorReady: !1,
-    processorAlive: !1,
-    processLoopActive: !1,
-    bridgeSessionId: 0,
-    processorGeneration: 0,
-    stableLaneBufferAcked: !1,
-    stableLaneBufferRejectedReason: null,
-    stableLanePlanAcked: !1,
-    stableLanePlanRejectedReason: null,
-    processorErrorCount: 0,
-    processQuantumCount: 0,
-    activeRenderQuantumCount: 0,
-    renderedFrameCount: 0,
-    directRenderedFrameCount: 0,
-    granularRenderedFrameCount: 0,
-    stableLaneRenderedFrameCount: 0,
-    stableLaneRenderedFrameDelta: 0,
-    stableLaneActiveRenderQuantumCount: 0,
-    lastStableLaneFrameAdvanceAtMs: null,
-    lastMessageAtMs: null,
-    lastStableLaneAckAtMs: null,
-    preservesMainThreadReferencePath: !0,
-  };
-}
-function bye() {
-  return null;
-}
-
-function mye() {}
-async function pye() {
-  return {
-    status: "unstarted",
-    handledEventIds: new Set(),
-    postedEventCount: 0,
-    fallbackReason: "retired-shadow-bridge",
-  };
-}
-function G3() {}
-function hye() {}
-function H3() {}
-function W3() {}
-
-const yye = 0.025;
-
-function H2(e, t) {
-  return Math.max(yye, Number.isFinite(e) ? e : t);
-}
-
-/**
- * Resolves the active material cycle duration and transport anchor when Impulse Raster
- * gating (`mute-pattern` vs. `fragment-compressed`) is enabled.
- */
-function Sye(e) {
-  const t = H2(e.baseDesiredLoopDur, 0.25);
-  const n = Number.isFinite(e.transportAnchor) ? e.transportAnchor : 0;
-  const r = e.impulseRasterWindow && !e.impulseRasterWindow.bypass ? e.impulseRasterWindow : null;
-
-  if (!r) {
-    return {
-      impulseRasterWindow: null,
-      desiredLoopDur: t,
-      materialTransportAnchor: n,
-      materialRenderHorizonEnd: Number.POSITIVE_INFINITY,
-      impulseRasterSpeedFactor: 1,
-      clockInterpretation: "normal-material-cycle",
-    };
-  }
-
-  if (r.clockMode === "mute-pattern") {
-    const o = H2(r.rootFollowWindowDurationSec, t);
-    return {
-      impulseRasterWindow: r,
-      desiredLoopDur: o,
-      materialTransportAnchor: Number.isFinite(r.rootFollowWindowStartSec) ? r.rootFollowWindowStartSec : n,
-      materialRenderHorizonEnd: finiteOr(r.slotEndSec, n + o),
-      impulseRasterSpeedFactor: t / Math.max(0.001, o),
-      clockInterpretation: "whole-root-follow-window-muted-by-segments",
-    };
-  }
-
-  const a = H2(Math.min(t, r.slotDurationSec), t);
-  return {
-    impulseRasterWindow: r,
-    desiredLoopDur: a,
-    materialTransportAnchor: Number.isFinite(r.slotStartSec) ? r.slotStartSec : n,
-    materialRenderHorizonEnd: finiteOr(r.slotEndSec, n + a),
-    impulseRasterSpeedFactor: t / Math.max(0.001, a),
-    clockInterpretation: "fragment-compressed-into-active-segment",
-  };
-}
-
-const Aye = 8192;
-const xye = 8;
-const Mye = 450;
-
-function wye(e) {
-  return e === "worklet-granular-primary-candidate" || e === "worklet-granular-pilot"
-    ? "shadow-plan"
-    : (e ?? "legacy");
-}
-
-function hW(e) {
-  const t = e ?? "legacy";
-  return (
-    t !== "worklet-granular-shadow" &&
-    t !== "worklet-buffer-shadow" &&
-    t !== "worklet-granular-pilot" &&
-    t !== "worklet-stable-lane-pilot" &&
-    t !== "worklet-stable-lane-primary-audition" &&
-    t !== "worklet-granular-primary-candidate"
-  );
-}
-
-function Rye(e) {
-  return (
-    e === "worklet-stable-lane-pilot" ||
-    e === "worklet-stable-lane-primary-audition" ||
-    e === "worklet-granular-primary-candidate"
-  );
-}
-
-/** Computes the next tempo-warped playback offset and elastic pitch-follow playback rate. */
-function V2(e) {
-  const t = QV({
-    previousHz: e.previousSmoothedRootHz,
-    rawHz: e.rawLiveTargetHz,
-    stepSec: e.stepSec,
-  });
-  const n = Number.isFinite(e.sessionAnchorHz ?? NaN)
-    ? Math.max(1, Number(e.sessionAnchorHz))
-    : Math.max(1, t);
-  const r = UF({ targetHz: t, anchorHz: n });
-  const a = e.ctx.currentTime + Math.max(0.012, Math.min(0.08, e.stepSec));
-  const o = w3(__XenLiveTempo.warpElapsed(a, e.transportAnchor, e.liveTempoBpm), e.desiredLoopDur);
-  const i = clampNum(o / Math.max(0.001, e.desiredLoopDur), 0, 1);
-  const s = e.loopStart + e.sourceDuration * i;
-
-  return {
-    plan: {
-      entryId: e.entryId,
-      planSequence: e.planSequence,
-      loopStartSec: e.loopStart,
-      loopEndSec: e.loopEnd,
-      sourceOffsetSec: Math.max(e.loopStart, Math.min(e.loopEnd - 0.02, s)),
-      playbackRate: r.elasticRate,
-      targetHz: t,
-      anchorHz: n,
-      gain: e.gainBase * Math.max(0.35, Math.min(1, e.densityScale)),
-      densityScale: e.densityScale,
-      stableLaneBlend: e.stableLaneBlend,
-      legacyBlend: e.legacyBlend,
-    },
-    sessionAnchorHz: n,
-    materialSmoothedRootHz: t,
-  };
-}
-
-function Cye(e) {
-  const t =
-    typeof performance < "u" && typeof performance.now === "function"
-      ? performance.now()
-      : Date.now();
-  const n = typeof e.lastMessageAtMs === "number" && t - e.lastMessageAtMs <= 900;
-  const r = typeof e.lastStableLaneAckAtMs === "number" && t - e.lastStableLaneAckAtMs <= 2200;
-
-  let a = null;
-  if (e.processorErrorCount > 0) a = "processor-error";
-  else if (!e.processLoopActive) a = "process-loop-inactive";
-  else if (!n) a = "throughput-stale";
-  else if (!e.stableLaneBufferAcked) a = "buffer-ack-missing";
-  else if (!e.stableLanePlanAcked) a = "plan-ack-missing";
-  else if (!r) a = "plan-ack-stale";
-  else if (e.stableLaneRenderedFrameCount <= 0) a = "rendered-frames-missing";
-
-  const o = a === null;
-  if (!o) {
-    return {
-      legacyBlend: 1,
-      stableLaneBlend: 0.42,
-      stableLaneProven: o,
-      stableLaneReliefReady: !1,
-      stableLaneWarmupReason: null,
-      fallbackReason: a,
-    };
-  }
-  if (e.primaryAudition) {
-    return {
-      legacyBlend: 0,
-      stableLaneBlend: 0.86,
-      stableLaneProven: o,
-      stableLaneReliefReady: !0,
-      stableLaneWarmupReason: null,
-      fallbackReason: null,
-    };
-  }
-
-  const i =
-    typeof e.lastStableLaneFrameAdvanceAtMs === "number" &&
-    t - e.lastStableLaneFrameAdvanceAtMs <= Mye;
-  let s = null;
-  if (e.stableLaneRenderedFrameCount < Aye) s = "stable-lane-rendered-frames-warmup";
-  else if (e.stableLaneActiveRenderQuantumCount < xye) s = "stable-lane-active-quanta-warmup";
-  else if (e.stableLaneRenderedFrameDelta <= 0 || !i) s = "stable-lane-frame-advance-window-stale";
-
-  const l = s === null;
-  return l
-    ? {
-        legacyBlend: 0,
-        stableLaneBlend: 0.72,
-        stableLaneProven: o,
-        stableLaneReliefReady: l,
-        stableLaneWarmupReason: null,
-        fallbackReason: null,
-      }
-    : {
-        legacyBlend: 0.68,
-        stableLaneBlend: 0.56,
-        stableLaneProven: o,
-        stableLaneReliefReady: !1,
-        stableLaneWarmupReason: s,
-        fallbackReason: null,
-      };
-}
-
-function Q3(e) {
-  return e.stableLaneEnabled && e.stableLaneReliefReady && !e.primaryCandidateCanMuteLegacy;
-}
-
-const Pye = dW(null);
-const Iye = Object.freeze({
-  legacyBlend: 1,
-  stableLaneBlend: 0,
-  stableLaneProven: !1,
-  stableLaneReliefReady: !1,
-  stableLaneWarmupReason: null,
-  fallbackReason: null,
-});
-
-function U3(e) {
-  Fn(e.refs.trafficRef?.current, {
-    subsystem: "root-follow",
-    kind: "worklet-stable-lane-relieves-legacy-slice",
-    audioNowSec: e.ctx.currentTime,
-    detail: {
-      mode: e.mode,
-      reason: e.reason,
-      targetHz: e.targetHz,
-      anchorHz: e.anchorHz,
-      playbackRate: e.playbackRate,
-      windowStart: e.windowStart,
-      windowDur: e.windowDur,
-      stableLaneBlend: e.stableLaneBlend,
-      legacyBlend: e.legacyBlend,
-      stableLaneReliefReady: e.stableLaneReliefReady,
-      legacyReliefGate: "stable-lane-sustained-relief",
-      stableLaneRenderedFrameCount: e.stableLaneRenderedFrameCount,
-      stableLaneRenderedFrameDelta: e.stableLaneRenderedFrameDelta,
-      stableLaneActiveRenderQuantumCount: e.stableLaneActiveRenderQuantumCount,
-      activeRenderQuantumCount: e.activeRenderQuantumCount,
-      lastStableLaneFrameAdvanceAtMs: e.lastStableLaneFrameAdvanceAtMs,
-      expectedEffect: "less-main-thread-root-material-slice-spawning-after-sustained-worklet-proof",
-    },
-  });
-}
-
-function W2(e) {
-  const t = zbe({
-    nextSliceStart: e.nextSliceStart,
-    currentTime: e.ctx.currentTime,
-    transportAnchor: e.transportAnchor,
-    stepSec: e.sliceStepSec,
-    minimumLeadInSec: e.minimumLeadInSec,
-    envelope: e.envelope,
-  });
-  if (t.action !== "on-time") {
-    Fn(e.refs.trafficRef?.current, {
-      subsystem: "root-follow",
-      kind: "late-slice-resync",
-      audioNowSec: e.ctx.currentTime,
-      detail: {
-        mode: e.mode,
-        action: t.action,
-        stale: t.stale,
-        lateByMs: t.lateByMs,
-        previousNextSliceStart: e.nextSliceStart,
-        resyncedNextSliceStart: t.nextSliceStart,
-        staleWindowMs: e.envelope.staleWindowMs,
-        lateGrainStrategy: e.envelope.lateGrainStrategy,
-        densityScale: e.envelope.densityScale,
-      },
-    });
-    fr("root-follow-late-slice-resync");
-  }
-  return t.nextSliceStart;
-}
-
+/** Lets the resident worklet decode the loop before the first window is due. */
 function Eye(e) {
   const t = e.refs.cacheRef.current.get(e.entry.id);
   if (!t) return !1;
@@ -737,11 +359,7 @@ function Eye(e) {
     e.dynamicRefs.granularSettingsRef.current,
     e.dynamicRefs.granulationModeRef.current
   );
-  const r =
-    !qV() &&
-    (n.qualityMode === "base" || n.qualityMode === "fragment") &&
-    !e.impulseRasterActive &&
-    hW(e.rootFollowPolicy?.voiceEngineMode);
+  const r = (n.qualityMode === "base" || n.qualityMode === "fragment") && !e.impulseRasterActive;
   return Bne({
     ctx: e.ctx,
     refs: e.refs,

@@ -1302,14 +1302,6 @@ const nH = "quantized-traffic:particle-loop-raf",
   Wce = "quantized-traffic.flush-loop.interval";
 let xI = !1,
   MI = !1;
-function aH(e, t, n = {}) {
-  Fn(e.trafficRef?.current, {
-    kind: "stop-cleanup",
-    subsystem: "quantized-traffic",
-    audioNowSec: null,
-    detail: { stage: t, queueLength: e.waveCollisionQueueRef?.current?.length ?? null, ...n }
-  });
-}
 function qce(e, t = {}) {
   xI ||
     ((xI = !0),
@@ -1345,8 +1337,7 @@ function Uce(e, t = "quantized-traffic-raf-cancelled") {
   const n = e.particleQuantizeRafRef.current;
   if (n === null) return !1;
   (cancelAnimationFrame(n), (e.particleQuantizeRafRef.current = null), (xI = !1));
-  const r = si(nH, t);
-  return (aH(e, t, { rafId: n }), r);
+  return si(nH, t);
 }
 function Kce(e, t, n = 20, r = {}) {
   Qce(e, n, r);
@@ -1357,8 +1348,7 @@ function rM(e, t = "quantized-traffic-interval-cleared") {
   const n = e.particleQuantizeTimerRef.current;
   if (n === null) return !1;
   (window.clearInterval(n), (e.particleQuantizeTimerRef.current = null), (MI = !1));
-  const r = si(rH, t);
-  return (aH(e, t, { intervalId: n }), r);
+  return si(rH, t);
 }
 function $ce(e) {
   return {

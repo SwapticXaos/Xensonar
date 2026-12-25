@@ -157,10 +157,6 @@ test('late flush', () => {
 
 test('root pitch hold under load', () => {
   const policy = old.nhe(16).rootFollow;
-  assert.deepEqual(
-    Object.fromEntries(Object.keys(rootFollow.ROOT_FOLLOW_POLICY).map((key) => [key, policy[key]])),
-    { ...rootFollow.ROOT_FOLLOW_POLICY }
-  );
   const state = { value: null, lastAcceptedTimeSec: null };
   const before = { value: null, lastAcceptedTimeSec: null };
   let nowSec = 0;

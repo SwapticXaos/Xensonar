@@ -217,250 +217,8 @@ function nSe(e) {
     audioElasticEvent: x
   };
 }
-function rSe(e) {
-  const { now: t, voice: n } = e,
-    r = Number.isFinite(n.endTime) ? n.endTime : t;
-  return r < t - 0.08
-    ? "retired"
-    : r < t + 0.018
-      ? "stealable"
-      : r < t + 0.09
-        ? "releasing"
-        : "active";
-}
-function P0(e) {
-  const t = String(e || "").trim(),
-    n = t.split(":")[0] || t;
-  return n.split("@")[0] || n || t;
-}
-function aSe(e) {
-  return e !== "legacy";
-}
-function oSe(e) {
-  const t = Math.max(1, Math.round(e.maxPoolSize ?? 48));
-  return {
-    version: 1,
-    mode: "legacy",
-    audiblePath: "legacy-main-thread",
-    preservesLegacyPath: !0,
-    now: Number.isFinite(e.now) ? e.now : 0,
-    plannedVoiceCount: e.eventCount,
-    scheduledVoiceCount: e.eventCount,
-    pooledVoiceCount: 0,
-    existingVoiceCount: Math.max(0, Math.round(e.existingVoiceCount)),
-    activeVoiceCount: 0,
-    releasingVoiceCount: 0,
-    stealableVoiceCount: 0,
-    retiredVoiceCount: 0,
-    staleEventCount: 0,
-    lateEventCount: 0,
-    wouldReuseVoiceCount: 0,
-    wouldCreateVoiceCount: e.eventCount,
-    wouldStealVoiceCount: 0,
-    maxPoolPressure: clampFinite(e.eventCount / t, 0, 4),
-    densityScale: e.crisisEnvelope.densityScale,
-    staleWindowMs: e.crisisEnvelope.staleWindowMs,
-    sourcePresetId: e.crisisEnvelope.sourcePresetId,
-    lifecycleStateByVoiceId: {}
-  };
-}
-function AW(e) {
-  return (e.sourceKind ?? "synth-live") === "synth-live";
-}
-function xW(e) {
-  const t = {},
-    n = new Set();
-  let r = 0,
-    a = 0,
-    o = 0,
-    i = 0;
-  return (
-    e.activeSynthVoices.forEach((s, l) => {
-      const c = rSe({ now: e.now, voice: s });
-      ((t[l] = c),
-        c === "active"
-          ? ((r += 1), n.add(P0(l)))
-          : c === "releasing"
-            ? ((a += 1), n.add(P0(l)))
-            : c === "stealable"
-              ? ((o += 1), n.add(P0(l)))
-              : (i += 1));
-    }),
-    {
-      lifecycleStateByVoiceId: t,
-      reusableFamilies: n,
-      activeVoiceCount: r,
-      releasingVoiceCount: a,
-      stealableVoiceCount: o,
-      retiredVoiceCount: i
-    }
-  );
-}
-function iSe(e) {
-  return e.events.map((t) => {
-    const n = e.getNoteStart(t),
-      r = Math.max(0.001, e.getNoteDuration(t)),
-      a = e.getId(t),
-      o = e.getSourceKind?.(t) ?? null,
-      i = e.getNoteClass?.(t) ?? null,
-      s = e.getPresetId?.(t) ?? null,
-      l = Math.max(1e-4, e.getTargetFrequency(t));
-    return {
-      id: a,
-      voiceKey: [P0(a), o ?? "unknown", i ?? "standard", s ?? "default"].join("::"),
-      noteStart: n,
-      noteEnd: n + r,
-      targetFrequency: l,
-      sourceKind: o,
-      noteClass: i,
-      presetId: s
-    };
-  });
-}
-function X3(e) {
-  const t = Number.isFinite(e.now) ? e.now : 0,
-    n = clampFinite(e.crisisEnvelope.staleWindowMs, 8, 160) / 1e3,
-    r = xW({ now: t, activeSynthVoices: e.activeSynthVoices });
-  let a = 0,
-    o = 0,
-    i = 0,
-    s = 0;
-  for (const b of e.events) {
-    if (b.noteEnd < t - n) {
-      a += 1;
-      continue;
-    }
-    b.noteStart < t && (o += 1);
-    const g = P0(b.id);
-    AW(b) && r.reusableFamilies.has(g) ? (i += 1) : (s += 1);
-  }
-  const l = Math.max(1, Math.round(e.maxPoolSize ?? 48)),
-    c = Math.max(0, Math.round(e.scheduledVoiceCount ?? e.events.length)),
-    d = (r.activeVoiceCount + r.releasingVoiceCount + c) / l,
-    p = Math.max(0, r.activeVoiceCount + r.releasingVoiceCount + c - l),
-    f = e.mode ?? "shadow-plan";
-  return {
-    version: 1,
-    mode: f,
-    audiblePath:
-      f === "main-thread-pool"
-        ? "main-thread-pooled-direct"
-        : f === "worklet-shadow"
-          ? "worklet-shadow-muted"
-          : f === "worklet-direct-pilot"
-            ? "worklet-direct-pilot"
-            : f === "worklet-granular-shadow" || f === "worklet-buffer-shadow"
-              ? "worklet-shadow-muted"
-              : f === "worklet-granular-pilot"
-                ? "worklet-granular-pilot"
-                : f === "worklet-stable-lane-pilot"
-                  ? "worklet-stable-lane-pilot"
-                  : f === "worklet-stable-lane-primary-audition"
-                    ? "worklet-stable-lane-primary-audition"
-                    : f === "worklet-granular-primary-candidate"
-                      ? "worklet-granular-primary-candidate"
-                      : "legacy-main-thread",
-    preservesLegacyPath: !0,
-    now: t,
-    plannedVoiceCount: e.events.length,
-    scheduledVoiceCount: c,
-    pooledVoiceCount: Math.max(0, Math.round(e.pooledVoiceCount ?? 0)),
-    existingVoiceCount: e.activeSynthVoices.size,
-    activeVoiceCount: r.activeVoiceCount,
-    releasingVoiceCount: r.releasingVoiceCount,
-    stealableVoiceCount: r.stealableVoiceCount,
-    retiredVoiceCount: r.retiredVoiceCount,
-    staleEventCount: a,
-    lateEventCount: o,
-    wouldReuseVoiceCount: i,
-    wouldCreateVoiceCount: s,
-    wouldStealVoiceCount: p,
-    maxPoolPressure: clampFinite(d, 0, 4),
-    densityScale: e.crisisEnvelope.densityScale,
-    staleWindowMs: e.crisisEnvelope.staleWindowMs,
-    sourcePresetId: e.crisisEnvelope.sourcePresetId,
-    lifecycleStateByVoiceId: r.lifecycleStateByVoiceId
-  };
-}
-function sSe(e) {
-  if (e.mode === "legacy")
-    return {
-      eventsToSchedule: e.events,
-      summary: oSe({
-        now: e.now,
-        eventCount: e.events.length,
-        existingVoiceCount: e.activeSynthVoices.size,
-        crisisEnvelope: e.crisisEnvelope,
-        maxPoolSize: e.maxPoolSize
-      })
-    };
-  if (e.mode !== "main-thread-pool") {
-    const a =
-      e.mode === "worklet-shadow"
-        ? "worklet-shadow"
-        : e.mode === "worklet-direct-pilot"
-          ? "worklet-direct-pilot"
-          : e.mode === "worklet-granular-shadow"
-            ? "worklet-granular-shadow"
-            : e.mode === "worklet-buffer-shadow"
-              ? "worklet-buffer-shadow"
-              : e.mode === "worklet-granular-pilot"
-                ? "worklet-granular-pilot"
-                : e.mode === "worklet-stable-lane-pilot"
-                  ? "worklet-stable-lane-pilot"
-                  : e.mode === "worklet-stable-lane-primary-audition"
-                    ? "worklet-stable-lane-primary-audition"
-                    : e.mode === "worklet-granular-primary-candidate"
-                      ? "worklet-granular-primary-candidate"
-                      : "shadow-plan";
-    return {
-      eventsToSchedule: e.events,
-      summary: X3({
-        now: e.now,
-        activeSynthVoices: e.activeSynthVoices,
-        events: e.shadowEvents,
-        crisisEnvelope: e.crisisEnvelope,
-        maxPoolSize: e.maxPoolSize,
-        mode: a,
-        scheduledVoiceCount: e.events.length,
-        pooledVoiceCount: 0
-      })
-    };
-  }
-  const t = xW({ now: e.now, activeSynthVoices: e.activeSynthVoices }),
-    n = [];
-  let r = 0;
-  return (
-    e.events.forEach((a, o) => {
-      const i = e.shadowEvents[o];
-      if (!i) {
-        n.push(a);
-        return;
-      }
-      const s = clampFinite(e.crisisEnvelope.staleWindowMs, 8, 160) / 1e3;
-      if (i.noteEnd < e.now - s) return;
-      const c = P0(i.id);
-      if (AW(i) && t.reusableFamilies.has(c) && i.noteEnd > e.now + 0.018) {
-        r += 1;
-        return;
-      }
-      n.push(a);
-    }),
-    {
-      eventsToSchedule: n,
-      summary: X3({
-        now: e.now,
-        activeSynthVoices: e.activeSynthVoices,
-        events: e.shadowEvents,
-        crisisEnvelope: e.crisisEnvelope,
-        maxPoolSize: e.maxPoolSize,
-        mode: "main-thread-pool",
-        scheduledVoiceCount: n.length,
-        pooledVoiceCount: r
-      })
-    }
-  );
-} /* LIVE-TEMPO-01: the RFL synth pattern plans notes in its own constant-tempo time; during/after a Live Room tempo ramp the window is
+
+/* LIVE-TEMPO-01: the RFL synth pattern plans notes in its own constant-tempo time; during/after a Live Room tempo ramp the window is
    handed over in follower time and the notes come back in audio time (start, end, length follow the gliding beat). No ramp: unchanged. */
 function __xenLiveTempoWarpEvents(F, anchor, bpm) {
   const L = __XenLiveTempo;
@@ -475,9 +233,8 @@ function __xenLiveTempoWarpEvents(F, anchor, bpm) {
   }
   return F;
 }
-async function lSe(e) {
-  const { renderArgs: t, scheduleDirectNote: n } = e,
-    {
+async function renderRflSynth(t) {
+  const {
       ctx: r,
       entry: a,
       entryConfig: o,
@@ -506,24 +263,9 @@ async function lSe(e) {
   (Bye({ now: r.currentTime, activeSynthVoices: s.activeSynthVoicesRef.current }),
     Dye({ now: r.currentTime, ratio: v, activeSynthVoices: s.activeSynthVoicesRef.current }),
     __xenRflNodalRetune(s, r.currentTime, v),
-    __xenRflEntRetune(s, r.currentTime, v),
-    Fn(s.trafficRef?.current, {
-      subsystem: "root-follow",
-      kind: "retune-sample",
-      audioNowSec: r.currentTime,
-      detail: {
-        mode: "synth-direct",
-        targetHz: A,
-        sessionAnchorHz: M,
-        ratio: v,
-        activeSynthVoices: s.activeSynthVoicesRef.current.size
-      }
-    }));
-  const w = tW({ policy: t.rootFollowPolicy, pressureBias: t.audioPressureBias ?? 0 }),
-    R = nW({
-      settings: Fw(l.granularSettingsRef.current, l.granulationModeRef.current),
-      envelope: w
-    }),
+    __xenRflEntRetune(s, r.currentTime, v));
+  const w = densityUnderLoad(t.audioPressureBias ?? 0),
+    R = thinGranularSettings(Fw(l.granularSettingsRef.current, l.granulationModeRef.current), w),
     k = vG(R),
     I = R.preset === "flowing" || R.preset === "grainy" ? R.preset : l.granulationModeRef.current,
     E = r.currentTime + b,
@@ -542,122 +284,12 @@ async function lSe(e) {
       c,
       i
     ),
-    L = jbe({
+    L = thinDirectEvents({
       events: F.events,
-      envelope: w,
-      currentTime: r.currentTime,
+      density: w,
+      nowSec: r.currentTime,
       getEventTime: (V) => V.renderStart,
       getEventClass: (V) => `${V.renderSourceKind}:${V.track.id}`
-    }),
-    B = t.rootFollowPolicy?.voiceEngineMode ?? "legacy",
-    O = aSe(B)
-      ? iSe({
-          events: L,
-          getId: (V) => V.note.id,
-          getNoteStart: (V) => V.noteStart,
-          getNoteDuration: (V) => V.noteDuration,
-          getTargetFrequency: (V) => V.targetFrequency,
-          getSourceKind: (V) => V.renderSourceKind,
-          getNoteClass: (V) => V.note.noteClass ?? null,
-          getPresetId: (V) => V.presetId
-        })
-      : [],
-    T = sSe({
-      mode: B,
-      now: r.currentTime,
-      activeSynthVoices: s.activeSynthVoicesRef.current,
-      events: L,
-      shadowEvents: O,
-      crisisEnvelope: w,
-      maxPoolSize: 48
-    }),
-    _ = T.summary,
-    G = T.eventsToSchedule;
-  let j = G,
-    N = 0,
-    W = null;
-  if (t.rootFollowPolicy?.voiceEngineMode === "worklet-shadow")
-    mye({
-      ctx: r,
-      audioNowSec: r.currentTime,
-      shadowEvents: O,
-      voicePool: _,
-      crisisEnvelope: w,
-      trafficRef: s.trafficRef
-    });
-  else if (t.rootFollowPolicy?.voiceEngineMode === "worklet-direct-pilot") {
-    const V = G.filter(
-        (H) =>
-          H.renderSourceKind === "synth-live" &&
-          !H.note.carrierIntegralTimbre &&
-          !o.synthPatch?.carrierIntegralTimbre &&
-          !H.note.localField &&
-          !H.note.compiledGainCurve &&
-          !H.note.compiledPitchSemitones
-      ).map((H) => ({
-        id: H.note.id,
-        startSec: Math.max(r.currentTime + 0.002, H.noteStart),
-        endSec: Math.max(H.noteStart + 0.024, H.noteStart + H.noteDuration),
-        frequencyHz: H.targetFrequency,
-        gain: clampNum(
-          (H.note.velocity ?? 0.8) * (H.track.volume ?? 0.8) * 0.045 * w.densityScale,
-          0.006,
-          0.16
-        )
-      })),
-      U = await pye({
-        ctx: r,
-        audioNowSec: r.currentTime,
-        pilotEvents: V,
-        shadowEvents: O,
-        voicePool: _,
-        crisisEnvelope: w,
-        trafficRef: s.trafficRef
-      });
-    ((N = U.postedEventCount),
-      (W = U.fallbackReason),
-      U.handledEventIds.size > 0 && (j = G.filter((H) => !U.handledEventIds.has(H.note.id))));
-  }
-  (L.length > 0 || _.existingVoiceCount > 0) &&
-    Fn(s.trafficRef?.current, {
-      subsystem: "root-follow",
-      kind: "direct-event-window",
-      audioNowSec: r.currentTime,
-      detail: {
-        eventCount: j.length,
-        originalEventCount: F.events.length,
-        ratio: v,
-        horizonSec: E,
-        nextSliceStart: x,
-        crisis: {
-          densityScale: w.densityScale,
-          densityReduction: w.densityReduction,
-          lateGrainStrategy: w.lateGrainStrategy,
-          staleWindowMs: w.staleWindowMs
-        },
-        voicePoolShadow: {
-          mode: _.mode,
-          audiblePath: _.audiblePath,
-          preservesLegacyPath: _.preservesLegacyPath,
-          plannedVoiceCount: _.plannedVoiceCount,
-          scheduledVoiceCount: _.scheduledVoiceCount,
-          workletDirectPilotPostedCount: N,
-          workletDirectPilotFallbackReason: W,
-          pooledVoiceCount: _.pooledVoiceCount,
-          existingVoiceCount: _.existingVoiceCount,
-          activeVoiceCount: _.activeVoiceCount,
-          releasingVoiceCount: _.releasingVoiceCount,
-          stealableVoiceCount: _.stealableVoiceCount,
-          staleEventCount: _.staleEventCount,
-          lateEventCount: _.lateEventCount,
-          wouldReuseVoiceCount: _.wouldReuseVoiceCount,
-          wouldCreateVoiceCount: _.wouldCreateVoiceCount,
-          wouldStealVoiceCount: _.wouldStealVoiceCount,
-          maxPoolPressure: _.maxPoolPressure,
-          workletShadowMuted: _.mode === "worklet-shadow",
-          workletDirectPilotActive: t.rootFollowPolicy?.voiceEngineMode === "worklet-direct-pilot"
-        }
-      }
     });
   d.nodalInstruments !== void 0 ||
   d.notes.some((V) => (V.instrumentPresetOverride ?? "").startsWith("nodal:")) ||
@@ -665,8 +297,8 @@ async function lSe(e) {
     ? __xenRflNodalPrepare(r, s, d)
     : 0;
   __xenRflEntPrepare(r, s, d, v, p);
-  for (const V of j)
-    n({
+  for (const V of L)
+    cSe({
       nodalInstruments: d.nodalInstruments ?? null,
       entrophonInstruments: d.entrophonInstruments ?? null,
       ctx: r,
@@ -799,12 +431,6 @@ function cSe(e) {
     });
   }
 }
-async function uSe(e) {
-  return lSe({ renderArgs: e, scheduleDirectNote: cSe });
-}
-async function MW(e) {
-  return uSe(e);
-}
 function dSe({
   audioCtx: e,
   nexusActive: t,
@@ -829,8 +455,7 @@ function dSe({
   ensureMyzelPostFxRouter: v,
   getForgeSend: w,
   getCurrentRootHz: R,
-  getAudioPressureBias: k,
-  rootFollowPolicy: I
+  getAudioPressureBias: k
 }) {
   /* LIVE-TEMPO-01: the loop keeps the tempo it started with while a ramp runs and when it lands (the map warps it); a jump restarts it as before */ o =
     __XenLiveTempo.followKey(o);
@@ -895,21 +520,6 @@ function dSe({
           stopReason: W,
           detail: { nexusActive: t, reason: W }
         }),
-          Fn(g.trafficRef?.current, {
-            subsystem: "root-follow",
-            kind: "gate-close",
-            audioNowSec: G?.currentTime ?? null,
-            detail: {
-              nexusActive: t,
-              rootFollowLoopActive: n,
-              playfieldCursorInside: M,
-              rootFollowPreviewActive: gateView.current.preview,
-              rootFollowPlayfieldInside: gateView.current.inside,
-              effectivePlaybackGate: j,
-              hasEntry: !!T,
-              reason: W
-            }
-          }),
           j2({
             token: g.tokenRef.current,
             loopId: T?.id ?? null,
@@ -921,18 +531,7 @@ function dSe({
           (B.current.holdUntilSec = 0),
           (B.current.heldPressure = 0),
           T1(E.current),
-          Sp(g),
-          Db({
-            refs: g,
-            activeRequested: n,
-            gateOpen: !1,
-            selectedRootFollowLoop: T,
-            selectedRootFollowLoopConfig: _,
-            granulationMode: l,
-            volume: s,
-            currentRootHz: null,
-            stage: "gate-close"
-          }));
+          Sp(g));
         return;
       }
       let V = !1;
@@ -990,29 +589,6 @@ function dSe({
           activeSynthVoices: g.activeSynthVoicesRef.current.size,
           cacheSize: g.cacheRef.current.size,
           detail: { rootHz: R() }
-        }),
-        Fn(g.trafficRef?.current, {
-          subsystem: "root-follow",
-          kind: "gate-open",
-          audioNowSec: G.currentTime,
-          detail: {
-            loopId: T.id,
-            sourceKind: _?.sourceKind ?? null,
-            renderMode: _?.renderMode ?? null,
-            rootFollowPreviewActive: gateView.current.preview,
-            rootFollowPlayfieldInside: gateView.current.inside
-          }
-        }),
-        Db({
-          refs: g,
-          activeRequested: n,
-          gateOpen: !0,
-          selectedRootFollowLoop: T,
-          selectedRootFollowLoopConfig: _,
-          granulationMode: l,
-          volume: s,
-          currentRootHz: R(),
-          stage: "gate-open"
         }));
       let q = null,
         K = !1;
@@ -1046,7 +622,6 @@ function dSe({
               entry: T,
               refs: g,
               dynamicRefs: O.current,
-              rootFollowPolicy: I,
               impulseRasterActive: !X0(Q)
             });
           }
@@ -1084,7 +659,7 @@ function dSe({
         },
         Z = (X, Q) => {
           const ne = __XenBassGrid.quantizeRFL(O.current.getCurrentRootHzRef.current());
-          return __XenTs_rootFollowCrisisPolicy.holdRootUnderPressure({
+          return holdRootUnderPressure({
             liveHz: ne,
             nowSec: G.currentTime,
             anchorSec: X,
@@ -1127,28 +702,6 @@ function dSe({
               activeSynthVoices: g.activeSynthVoicesRef.current.size,
               cacheSize: g.cacheRef.current.size
             })),
-            __f49AllowRFLProbe(g, G, "scheduler-tick") &&
-              Fn(g.trafficRef?.current, {
-                subsystem: "root-follow",
-                kind: "scheduler-tick",
-                audioNowSec: G.currentTime,
-                detail: {
-                  token: U,
-                  activeNodes: g.activeNodesRef.current.size,
-                  activeSynthVoices: g.activeSynthVoicesRef.current.size
-                }
-              }),
-            Db({
-              refs: g,
-              activeRequested: n,
-              gateOpen: !0,
-              selectedRootFollowLoop: T,
-              selectedRootFollowLoopConfig: _,
-              granulationMode: O.current.granulationModeRef.current,
-              volume: O.current.volumeRef.current,
-              currentRootHz: __XenBassGrid.quantizeRFL(O.current.getCurrentRootHzRef.current()),
-              stage: "scheduler-tick"
-            }),
             J());
           const X = nV(o);
           __XenAttackLanes.phaseRfl(E.current, G.currentTime, X, o);
@@ -1196,20 +749,7 @@ function dSe({
                 cacheSize: g.cacheRef.current.size,
                 stopReason: "impulse-raster-all-muted",
                 detail: { counterDiv: oe.counterDiv, cycleDiv: oe.cycleDiv, activeSegments: 0 }
-              }),
-              __f49AllowRFLProbe(g, G, "scheduler-tick") &&
-                Fn(g.trafficRef?.current, {
-                  subsystem: "root-follow",
-                  kind: "scheduler-tick",
-                  audioNowSec: G.currentTime,
-                  detail: {
-                    token: U,
-                    reason: "impulse-grid-all-muted-idle",
-                    counterDiv: oe.counterDiv,
-                    cycleDiv: oe.cycleDiv,
-                    activeSegments: 0
-                  }
-                }));
+              }));
             return;
           }
           const ue = X0(oe),
@@ -1246,62 +786,7 @@ function dSe({
               policy: oe
             }),
             re = lle({ decision: he, policy: oe, cycleDurationSec: fe });
-          if (
-            ((E.current.globalSlotCounter = he.globalSlot),
-            ue ||
-              (__f49AllowRFLProbe(g, G, "scheduler-tick") &&
-                Fn(g.trafficRef?.current, {
-                  subsystem: "root-follow",
-                  kind: "scheduler-tick",
-                  audioNowSec: G.currentTime,
-                  detail: {
-                    token: U,
-                    impulseRasterSlot: he.audible
-                      ? "impulse-raster-slot-audible"
-                      : "impulse-raster-slot-muted",
-                    globalSlot: he.globalSlot,
-                    counterDiv: oe.counterDiv,
-                    cycleDiv: oe.cycleDiv,
-                    beatBasisDiv: oe.cycleDiv,
-                    rootFollowTaktRatioDiv: oe.counterDiv,
-                    cycleSlotIndex: he.cycleSlotIndex,
-                    counterIndex: he.counterIndex,
-                    patternIndex: he.patternIndex,
-                    counterPattern: oe.pattern,
-                    rootFollowTaktPattern: oe.pattern,
-                    slotStartSec: he.slotStartSec,
-                    slotEndSec: he.slotEndSec,
-                    slotDurSec: he.slotDurationSec,
-                    rootFollowWindowStartSec: he.rootFollowWindowStartSec,
-                    rootFollowWindowEndSec: he.rootFollowWindowEndSec,
-                    rootFollowWindowDurSec: he.rootFollowWindowDurationSec,
-                    impulseRasterClockMode: oe.clockMode,
-                    fragmentTimeCompression:
-                      re && re.clockMode === "fragment-compress"
-                        ? {
-                            sourceCycleDurSec: re.cycleDurationSec,
-                            renderFragmentDurSec: re.slotDurationSec,
-                            speedFactor: re.cycleDurationSec / Math.max(0.001, re.slotDurationSec)
-                          }
-                        : null,
-                    mutePatternWindow:
-                      re && re.clockMode === "mute-pattern"
-                        ? {
-                            sourceCycleDurSec: re.cycleDurationSec,
-                            rootFollowWindowDurSec: re.rootFollowWindowDurationSec,
-                            speedFactor:
-                              re.cycleDurationSec / Math.max(0.001, re.rootFollowWindowDurationSec),
-                            interpretation: "whole-root-follow-window-muted-by-segments"
-                          }
-                        : null,
-                    clockSource:
-                      oe.clockMode === "mute-pattern"
-                        ? "timeline-derived-root-follow-window-mute-pattern"
-                        : "timeline-derived-slot-fragment-compression"
-                  }
-                })),
-            !he.audible)
-          ) {
+          if (((E.current.globalSlotCounter = he.globalSlot), !he.audible)) {
             E.current.nextSliceStart = Math.max(E.current.nextSliceStart, he.slotEndSec);
             const xe = Math.max(
               8,
@@ -1317,7 +802,7 @@ function dSe({
             return;
           }
           const le = k?.() ?? 0,
-            Ae = _be({ pressureBias: le, currentTimeSec: G.currentTime, state: B.current }),
+            Ae = holdPressure(le, G.currentTime, B.current),
             ce = Z(Q, Ae),
             ge = ce.value,
             Ce = { ...O.current, getCurrentRootHzRef: { current: () => ge } };
@@ -1336,7 +821,7 @@ function dSe({
           const Re = E.current.nextSliceStart,
             se =
               H && _
-                ? await MW({
+                ? await renderRflSynth({
                     ctx: G,
                     entry: T,
                     entryConfig: _,
@@ -1347,10 +832,9 @@ function dSe({
                     transportAnchor: Q,
                     nextSliceStart: E.current.nextSliceStart,
                     sessionAnchorHz: E.current.sessionAnchorHz,
-                    rootFollowPolicy: I,
                     audioPressureBias: Ae
                   })
-                : await Fye({
+                : await renderRflMaterial({
                     ctx: G,
                     entry: T,
                     quantizeBpm: o,
@@ -1361,7 +845,6 @@ function dSe({
                     nextSliceStart: E.current.nextSliceStart,
                     sessionAnchorHz: E.current.sessionAnchorHz,
                     materialSmoothedRootHz: E.current.materialSmoothedRootHz,
-                    rootFollowPolicy: I,
                     audioPressureBias: Ae,
                     impulseRasterWindow: re
                   });
@@ -1405,22 +888,7 @@ function dSe({
               E.current.materialSmoothedRootHz =
                 typeof xe == "number" && Number.isFinite(xe) ? xe : null;
             }
-            (Db({
-              refs: g,
-              activeRequested: n,
-              gateOpen: !0,
-              selectedRootFollowLoop: T,
-              selectedRootFollowLoopConfig: _,
-              granulationMode: O.current.granulationModeRef.current,
-              volume: O.current.volumeRef.current,
-              currentRootHz: ge,
-              stage: H
-                ? "synth-window"
-                : ne.qualityMode === "fragment"
-                  ? "material-grain-window"
-                  : "material-flow-window"
-            }),
-              (g.lifecycleProbeRef = g.lifecycleProbeRef ?? { current: null }),
+            ((g.lifecycleProbeRef = g.lifecycleProbeRef ?? { current: null }),
               (g.lifecycleProbeRef.current = Bb()),
               (g.timerRef.current = window.setTimeout(
                 () => {
@@ -1496,33 +964,16 @@ function dSe({
               cacheSize: g.cacheRef.current.size,
               stopReason: "cleanup-token-replaced"
             }),
-            Fn(g.trafficRef?.current, {
-              subsystem: "root-follow",
-              kind: "stop-cleanup",
-              audioNowSec: G.currentTime,
-              detail: { loopId: T.id, token: U }
-            }),
             j2({ token: U, loopId: T.id, audioNowSec: G.currentTime, stage: "cleanup" }),
             (g.lifecycleProbeRef = g.lifecycleProbeRef ?? { current: null }),
             (g.lifecycleProbeRef.current = Bb()),
             (B.current.holdUntilSec = 0),
             (B.current.heldPressure = 0),
             T1(E.current),
-            Sp(g),
-            Db({
-              refs: g,
-              activeRequested: n,
-              gateOpen: !1,
-              selectedRootFollowLoop: T,
-              selectedRootFollowLoopConfig: _,
-              granulationMode: l,
-              volume: s,
-              currentRootHz: null,
-              stage: "cleanup"
-            }));
+            Sp(g));
         }
       );
-    }, [e, t, n, r, a, o, i, d, p, f, b, __rasterMuted, M, k, I]));
+    }, [e, t, n, r, a, o, i, d, p, f, b, __rasterMuted, M, k]));
 }
 function mSe(e) {
   const t = Number.isFinite(e.minHz ?? NaN) ? Number(e.minHz) : 27.5,
@@ -1566,7 +1017,6 @@ function fSe({
   rootFollowImpulsRasterPattern: b,
   rootFollowImpulsRasterMuted: __rasterMuted = false,
   refs: g,
-  trafficRef: y,
   getRhythmBus: x,
   rootFollowPreviewActive: A,
   rootFollowPlayfieldInside: M,
@@ -1574,8 +1024,7 @@ function fSe({
   ensureMyzelPostFxRouter: w,
   getForgeSend: R,
   getCurrentRootHz: k,
-  getAudioPressureBias: I,
-  rootFollowPolicy: E
+  getAudioPressureBias: I
 }) {
   (P.useEffect(() => {
     PV();
@@ -1602,8 +1051,7 @@ function fSe({
         tokenRef: g.tokenRef,
         timerRef: g.timerRef,
         activeNodesRef: g.activeNodesRef,
-        activeSynthVoicesRef: g.activeSynthVoicesRef,
-        trafficRef: y
+        activeSynthVoicesRef: g.activeSynthVoicesRef
       },
       getRhythmBus: x,
       rootFollowPreviewActive: A,
@@ -1612,8 +1060,7 @@ function fSe({
       ensureMyzelPostFxRouter: w,
       getForgeSend: R,
       getCurrentRootHz: k,
-      getAudioPressureBias: I,
-      rootFollowPolicy: E
+      getAudioPressureBias: I
     }));
 }
 function gSe(e) {

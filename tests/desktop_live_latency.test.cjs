@@ -682,7 +682,7 @@ test('C++ engine protects future-scheduled musical beats from timeShift, coalesc
   assert.match(xgPrelude, /text\.indexOf\('\\\\u0001t'\) === -1/);
   assert.match(xgWorklet, /io\.outUsed\[i\] = outputFanout\[i\] > 0 \? 1 : 0;/);
   assert.match(xgJsc, /if \(i < io\.outUsed\.size\(\) && ! io\.outUsed\[i\]\)/);
-  assert.match(rflLegacy, /Math\.max\(\s*O\.startLeadMs\s*,\s*t\._cid\s*\?\s*45\s*:\s*0\s*\)\s*\/\s*1e3/);
+  assert.match(rflLegacy, /Math\.max\(\s*settings\.startLeadMs\s*,\s*ctx\._cid\s*\?\s*45\s*:\s*0\s*\)\s*\/\s*1000/);
   assert.match(rflLegacy, /E\.current\.nextSliceStart\s*=\s*H\s*\?\s*Math\.max\(\s*G\.currentTime\s*\+\s*0?\.018\s*,\s*Q\s*\)\s*:\s*rs/);
 
   // If xg_render binary is present, verify empirically that lookahead RFL notes (including <60ms ahead of stamp
@@ -1488,7 +1488,7 @@ test('RFL 30s accumulation fix: concrete Web Audio instanceof parity, Dbe janito
   assert.match(graphCpp, /bool Context::hasEnabledUpstream \(const Node\* n\)/);
   assert.match(hostCpp, /rtLoad\.store \(cur, std::memory_order_relaxed\);/);
   assert.match(hostCpp, /o->setProperty \("pressure",/);
-  assert.match(ownSrc, /drosselnWalzeBedOnly\(\)\s*\{\s*if\s*\(\s*this\.disposed\s*\)\s*return;\s*let\s+t\s*=\s*-1;\s*for\s*\(\s*const\s+n\s+of\s+this\.cylinders\s*\)\s*\{\s*if\s*\(\s*!n\.inUse\s*\)\s*continue;/);
+  assert.match(ownSrc, /setLevel\(volume\)\s*\{[^}]*if \(this\.level === level\) return;/, 'an unchanged level sends no audio commands per tick');
 });
 
 test('Desktop playhead smoothness & room-loading parity (v0.2.8): PLL clock, 33ms analyser pacing, native worklet skip, 2D canvas GPU, room prewarm & zero-layout playheads', async () => {

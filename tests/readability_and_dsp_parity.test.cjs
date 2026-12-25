@@ -205,59 +205,6 @@ test('07_governor_and_drums.js: drum pattern builders (PL, IL) & 18 kit definiti
   assert.ok(tripHop10.some((h) => h.laneId === 'kick'), 'trip_hop step 10 must trigger syncopated kick');
 });
 
-test('02_rfl_worklet.js: load-shedding pressure & late-slice resync math (tW, zbe, Sye)', () => {
-  const { compileOne } = require(path.join(ROOT, 'tools/ts_module.cjs'));
-  const ts13 = compileOne(path.join(ROOT, 'src/ts/runtime/rootFollowCrisisPolicy.ts'));
-  const ts14 = compileOne(path.join(ROOT, 'src/ts/runtime/rootFollowBufferPlan.ts'));
-  const src = fs.readFileSync(path.join(ROOT, 'src/audio/02_rfl_worklet.js'), 'utf8');
-  const ctx = vm.createContext({
-    Math,
-    Number,
-    String,
-    Array,
-    Object,
-    Map,
-    Set,
-    WeakMap,
-    Float32Array,
-    Promise,
-    ...require('./helpers/shared_numeric.cjs'),
-    rs: ({ earliestStart }) => earliestStart,
-    performance: { now: () => 1000 },
-    window: {},
-    globalThis: {},
-    setTimeout,
-    clearTimeout,
-  });
-  const mod = vm.runInContext(`${ts13}\n${ts14}\n(() => { ${src}\n return { tW, zbe, Sye }; })()`, ctx);
-  const lowEnv = mod.tW({ pressureBias: 0.1, policy: { densityReductionUnderLoad: 0.6 } });
-  const highEnv = mod.tW({ pressureBias: 0.95, policy: { densityReductionUnderLoad: 0.6 } });
-  assert.equal(lowEnv.densityScale, 1, 'Low pressure should keep full grain density');
-  assert.ok(highEnv.densityScale < lowEnv.densityScale && highEnv.densityScale >= 0.34, 'High pressure must shed density within [0.34, 1)');
-
-  const onTime = mod.zbe({
-    currentTime: 1.0,
-    minimumLeadInSec: 0.01,
-    nextSliceStart: 1.05,
-    transportAnchor: 0,
-    stepSec: 0.05,
-    envelope: lowEnv,
-  });
-  assert.equal(onTime.action, 'on-time');
-  assert.equal(onTime.stale, false);
-
-  const staleDrop = mod.zbe({
-    currentTime: 2.0,
-    minimumLeadInSec: 0.01,
-    nextSliceStart: 1.0,
-    transportAnchor: 0,
-    stepSec: 0.05,
-    envelope: lowEnv,
-  });
-  assert.equal(staleDrop.action, 'stale-drop-resync');
-  assert.equal(staleDrop.stale, true);
-});
-
 test('01_voice_gradients_and_effects.js: waveshapers (RP, Tx) & Schwarmdeuter microtonal entropy (IZ, EZ)', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src/runtime/instrument/01_voice_gradients_and_effects.js'), 'utf8');
   const ctx = vm.createContext({

@@ -290,7 +290,6 @@ live_room_ts_contracts.test.cjs
 nodal_ts_contracts.test.cjs
 core_units_synthesis_d1.test.cjs
 ts_mod13_rfl_crisis_policy_parity.test.cjs
-ts_mod14_rfl_buffer_plan_parity.test.cjs
 ts_mod15_wave_starter_gradient_shape_parity.test.cjs
 ts_mod16_local_field_curves_parity.test.cjs
 ts_mod17_harmonic_xplore_lens_parity.test.cjs
@@ -298,6 +297,7 @@ ts_mod30_31_carrier_projection_parity.test.cjs
 ts_mod32_resonance_body_parity.test.cjs
 ts_mod33_mycelium_voices_parity.test.cjs
 ts_mod34_particle_traffic_parity.test.cjs
+ts_mod35_root_follow_material_parity.test.cjs
 ts_mod19_melodic_loop_domain_parity.test.cjs
 ts_mod20_spectral_grid_raster_parity.test.cjs
 xenpolar_ts_contracts.test.cjs

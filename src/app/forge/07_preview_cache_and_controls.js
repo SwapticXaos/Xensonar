@@ -1433,7 +1433,7 @@ class g5e {
       ) {
         v = !0;
         try {
-          const E = await MW({
+          const E = await renderRflSynth({
             ctx: r,
             entry: f,
             entryConfig: t,

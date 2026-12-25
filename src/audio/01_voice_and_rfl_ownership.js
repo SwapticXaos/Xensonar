@@ -443,24 +443,14 @@ function Kpe(e) {
   };
 }
 
-function she(e, t) {
-  const n = e.trafficRef?.current;
-  (zy(n, { queueLength: 0, lastStage: t }),
-    Fn(n, {
-      kind: "stop-cleanup",
-      subsystem: "wave-overtone-arp",
-      audioNowSec: null,
-      detail: { reason: t }
-    }));
-} /* P9-C2: resetting queue contents is not stopping the runtime. Only Whe/Hhe
+/* P9-C2: resetting queue contents is not stopping the runtime. Only Whe/Hhe
    own flush-timer teardown; unchanged/coalesced React values may not rerun effects. */
 function _w(e) {
   ((e.quantizeAnchorRef.current = null),
     (e.nexusRefs.current.nextAbsoluteStep = null),
     (e.waveCollisionQueueRef.current = []),
     (e.particleQuantizeSeenRef.current = []),
-    (e.waveOvertoneArpQueueRef.current = []),
-    she(e, "quantized-traffic-reset"));
+    (e.waveOvertoneArpQueueRef.current = []));
 }
 function lhe(e) {
   return (raw) => {
@@ -491,151 +481,62 @@ function uhe(e) {
 }
 function dhe(e) {
   const t = uhe(e);
-  (_w(t), e.onWaveOvertoneArpQueueClear?.("quantize-grid-cycle"), e.setQuantizeGrid((n) => rie(n)));
+  (_w(t), e.onWaveOvertoneArpQueueClear?.(), e.setQuantizeGrid((n) => rie(n)));
 }
-function iM(e) {
-  return e.trafficRef?.current;
+function stopWaveArp(refs) {
+  if (refs.waveOvertoneArpTimerRef.current !== null) window.clearInterval(refs.waveOvertoneArpTimerRef.current);
+  refs.waveOvertoneArpTimerRef.current = null;
+  refs.waveOvertoneArpQueueRef.current = [];
 }
-function TT(e, t) {
-  e.waveOvertoneArpQueueRef.current = [];
-  const n = iM(e);
-  (zy(n, { queueLength: 0, lastStage: t }),
-    Fn(n, {
-      kind: "stop-cleanup",
-      subsystem: "wave-overtone-arp",
-      audioNowSec: null,
-      detail: { reason: t }
-    }));
-}
-function mhe(e) {
-  (e.waveOvertoneArpTimerRef.current !== null &&
-    (window.clearInterval(e.waveOvertoneArpTimerRef.current),
-    (e.waveOvertoneArpTimerRef.current = null)),
-    TT(e, "runtime-stop"),
-    zy(iM(e), { timerActive: !1, queueLength: 0, lastStage: "runtime-stop" }));
-}
-function phe(e) {
-  const { audioCtx: t, room: n, refs: r, enabled: a } = e,
-    o = () => e.getAudioCtx?.() ?? t;
-  if (!a) return () => {};
-  if (!o() || n !== "RESONANCE") return () => {};
-  (r.waveOvertoneArpTimerRef.current !== null &&
-    (window.clearInterval(r.waveOvertoneArpTimerRef.current),
-    (r.waveOvertoneArpTimerRef.current = null)),
-    zy(iM(r), {
-      timerActive: !0,
-      queueLength: r.waveOvertoneArpQueueRef.current.length,
-      lastStage: "runtime-start"
-    }));
-  const i = window.setInterval(() => {
-    if (r.waveOvertoneArpTimerRef.current !== i) return;
-    const s = o(),
-      l = r.waveOvertoneArpQueueRef.current;
-    if (!s || l.length === 0) return;
-    const c = Ii(s) + 0.02;
-    let d = null,
-      p = 0;
-    const f = l.length;
-    for (let v = 0; v < f; v += 1) {
-      const w = l[v];
-      w.dueTime > c ? (l[p++] = w) : (d ??= []).push(w);
-    }
-    if (((l.length = p), !d)) return;
-    const b = () =>
-        r.waveOvertoneArpTimerRef.current === i && r.waveOvertoneArpQueueRef.current === l,
-      g = d.length;
-    let y = 0,
-      x = 0,
-      A = 0,
-      M = null;
-    for (const v of d) {
-      if (!b()) return;
-      const w = Ii(s);
-      if (w - v.dueTime > 0.09) {
-        x += 1;
-        continue;
-      }
-      let R = "admission";
+/** Every 20 ms: plays the queued overtone notes that are due. A note more than 90 ms late is dropped. */
+function startWaveArp(e) {
+  const { refs } = e;
+  const liveCtx = () => e.getAudioCtx?.() ?? e.audioCtx;
+  if (!e.enabled || e.room !== "RESONANCE" || !liveCtx()) return () => {};
+  if (refs.waveOvertoneArpTimerRef.current !== null) window.clearInterval(refs.waveOvertoneArpTimerRef.current);
+  const timer = window.setInterval(() => {
+    const ctx = liveCtx();
+    const queue = refs.waveOvertoneArpQueueRef.current;
+    // Playing a note can stop the arp or empty the queue; then the rest of this batch is void.
+    const current = () => refs.waveOvertoneArpTimerRef.current === timer && refs.waveOvertoneArpQueueRef.current === queue;
+    if (!ctx || queue.length === 0 || !current()) return;
+    const untilSec = Ii(ctx) + 0.02;
+    const due = queue.filter((note) => !(note.dueTime > untilSec));
+    if (due.length === 0) return;
+    queue.splice(0, queue.length, ...queue.filter((note) => note.dueTime > untilSec));
+    for (const note of due) {
+      if (!current()) return;
+      const nowSec = Ii(ctx);
+      if (nowSec - note.dueTime > 0.09) continue;
       try {
-        const k = e.beginTransientEvent("other", 1, v.amp * 1.8);
-        if (!b()) return;
-        R = "targets";
-        const I = e.getTargets().filter(aw);
-        if (!b()) return;
-        ((R = "playback"),
-          e.playScheduledTone(
-            v.freq,
-            Math.max(0, v.dueTime - w),
-            v.duration,
-            v.waveform,
-            v.amp,
-            v.q,
-            v.cutoff,
-            I,
-            { source: "other", plan: k, prominence: v.prominence, intendedStartTimeSec: v.dueTime }
-          )
-            ? (y += 1)
-            : (x += 1));
-      } catch (k) {
-        ((x += 1),
-          (A += 1),
-          (M = `${R}: ${k instanceof Error ? k.message : String(k)}`.substring(0, 300)));
+        const plan = e.beginTransientEvent("other", 1, note.amp * 1.8);
+        if (!current()) return;
+        const targets = e.getTargets().filter(aw);
+        if (!current()) return;
+        e.playScheduledTone(
+          note.freq,
+          Math.max(0, note.dueTime - nowSec),
+          note.duration,
+          note.waveform,
+          note.amp,
+          note.q,
+          note.cutoff,
+          targets,
+          { source: "other", plan, prominence: note.prominence, intendedStartTimeSec: note.dueTime }
+        );
+      } catch (error) {
+        hr("audio", "wave-overtone-arp", error);
       }
-    }
-    if (b() && g > 0) {
-      const v = iM(r),
-        w = v?.waveOvertoneArp;
-      (zy(v, {
-        timerActive: r.waveOvertoneArpTimerRef.current !== null,
-        queueLength: l.length,
-        playedTotal: (w?.playedTotal ?? 0) + y,
-        failedTotal: (w?.failedTotal ?? 0) + x,
-        lastFlushDue: g,
-        lastFlushPlayed: y,
-        lastFlushFailed: x,
-        lastFlushAtAudioSec: c,
-        lastStage: x > 0 ? "flush-with-failures" : "flush"
-      }),
-        Fn(v, {
-          kind: "queue-flush",
-          subsystem: "wave-overtone-arp",
-          audioNowSec: c,
-          detail: {
-            due: g,
-            played: y,
-            failed: x,
-            callbackFailed: A,
-            lastCallbackError: M,
-            queueLength: l.length
-          }
-        }),
-        y > 0 &&
-          Fn(v, {
-            kind: "play-admitted",
-            subsystem: "wave-overtone-arp",
-            audioNowSec: c,
-            detail: { played: y, queueLength: l.length }
-          }),
-        x > 0 &&
-          Fn(v, {
-            kind: "play-failed",
-            subsystem: "wave-overtone-arp",
-            audioNowSec: c,
-            detail: { failed: x, callbackFailed: A, lastCallbackError: M, queueLength: l.length }
-          }));
     }
   }, 20);
-  return (
-    (r.waveOvertoneArpTimerRef.current = i),
-    () => {
-      r.waveOvertoneArpTimerRef.current === i && mhe(r);
-    }
-  );
+  refs.waveOvertoneArpTimerRef.current = timer;
+  return () => {
+    if (refs.waveOvertoneArpTimerRef.current === timer) stopWaveArp(refs);
+  };
 }
 function hhe({
   nexusRefs: e,
   nexusParamsRef: t,
-  trafficRef: n,
   setGridTempoBpm: r,
   setQuantizeGrid: a
 }) {
@@ -655,23 +556,19 @@ function hhe({
         particleQuantizeSeenRef: s,
         particleQuantizeRafRef: l,
         particleQuantizeTimerRef: c,
-        waveOvertoneArpQueueRef: d,
-        trafficRef: n
+        waveOvertoneArpQueueRef: d
       }),
-      [e, t, n]
+      [e, t]
     ),
-    b = P.useMemo(
-      () => ({ waveOvertoneArpQueueRef: d, waveOvertoneArpTimerRef: p, trafficRef: n }),
-      [n]
-    ),
+    b = P.useMemo(() => ({ waveOvertoneArpQueueRef: d, waveOvertoneArpTimerRef: p }), []),
     g = P.useCallback(() => {
       _w(f);
     }, [f]),
     y = P.useMemo(() => lhe({ refs: f, setGridTempoBpm: r }), [f, r]),
     x = P.useMemo(() => che({ refs: f, setQuantizeGrid: a }), [f, a]),
     A = P.useCallback(
-      () => dhe({ refs: f, setQuantizeGrid: a, onWaveOvertoneArpQueueClear: (M) => TT(b, M) }),
-      [f, a, b]
+      () => dhe({ refs: f, setQuantizeGrid: a, onWaveOvertoneArpQueueClear: () => void (d.current = []) }),
+      [f, a]
     );
   return {
     quantizeAnchorRef: o,

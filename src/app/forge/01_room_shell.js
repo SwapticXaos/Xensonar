@@ -83,8 +83,7 @@ function REe() {
       audioTapMonitor: T,
       setAudioTapMonitor: _
     } = l,
-    G = null,
-    j = hte();
+    G = null;
   const __f447WaitAudioCommit = __f447UseAudioCommit(i);
   const [installationSoundEnabled, setInstallationSoundEnabled] = P.useState(!1),
     __installationHumMuted = P.useSyncExternalStore(
@@ -102,12 +101,8 @@ function REe() {
     window.addEventListener("xensonar:mycelium-session-engaged", sessionOff);
     return () => window.removeEventListener("xensonar:mycelium-session-engaged", sessionOff);
   }, []);
-  Vke({ audioBurstRuntime: j, room: e, audioCtx: i, audioEventIntakeMonitorRef: O });
-  const {
-      audioBurstRecorder: N,
-      trafficRef: U
-    } = j,
-    [H, q] = P.useState(16),
+  Vke({ room: e, audioCtx: i });
+  const [H, q] = P.useState(16),
     [K, Y] = P.useState(1),
     X = P.useRef(kte()),
     Q = P.useRef(null),
@@ -1154,7 +1149,6 @@ function REe() {
     } = hhe({
       nexusRefs: xn,
       nexusParamsRef: Tt,
-      trafficRef: U,
       setGridTempoBpm: Z,
       setQuantizeGrid: q
     });
@@ -1215,7 +1209,6 @@ function REe() {
       monitorTapAnalyserRef: b,
       setAudioEventIntakeMonitor: B,
       setAudioTapMonitor: _,
-      audioBurstRuntime: j,
       postMasterOutput: G,
       rootFollowRuntimeRefs: Re,
       transientRuntimeRef: hl,
@@ -1642,11 +1635,12 @@ function REe() {
     __NodalBallGrid.publish();
   }, [et, dt]);
   (P.useEffect(() => {
-    (!et.waveOvertonesEnabled || et.waveOvertoneMode === "direct") && TT(Wu, "ui-mode-disabled");
+    (!et.waveOvertonesEnabled || et.waveOvertoneMode === "direct") &&
+      (Wu.waveOvertoneArpQueueRef.current = []);
   }, [et.waveOvertonesEnabled, et.waveOvertoneMode]),
     P.useEffect(
       () =>
-        phe({
+        startWaveArp({
           audioCtx: i,
           getAudioCtx: () => Lr.current ?? i,
           room: e,
@@ -1740,15 +1734,13 @@ function REe() {
       rootFollowImpulsRasterPattern: et.rootFollowImpulsRasterPattern,
       rootFollowImpulsRasterMuted: et.rootFollowImpulsRasterMuted,
       refs: Re,
-      trafficRef: U,
       getRhythmBus: (ct) => hi(ct, "rhythm"),
       ensureMyzelPostFxRouter: Fc,
       getForgeSend: () => er.current.forge,
       rootFollowPreviewActive: Pl,
       rootFollowPlayfieldInside: e === "RESONANCE" && fm,
       getCurrentRootHz: Wh,
-      getAudioPressureBias: wEe,
-      rootFollowPolicy: __XenTs_rootFollowCrisisPolicy.ROOT_FOLLOW_POLICY
+      getAudioPressureBias: wEe
     }),
     mZ({
       audioCtx: i,
@@ -3166,29 +3158,16 @@ function REe() {
           ? u.jsx(WRe, {
               snapshot: ue.snapshot,
               entrophonSnapshot: fe.snapshot,
-              recorder: N,
-              onStartRecorder: j.start,
-              onStopRecorder: j.stop,
               onMarkAudibleDropout: () => {
                 const ct = performance.now();
-                (j.recordMarker({
-                  room: e,
-                  audioNowSec: i?.currentTime ?? null,
-                  target: null,
-                  intakeState: O.current,
-                  inputPerfNowMs: ct,
+                $j({
+                  source: "runtime-panel",
+                  perfNowMs: ct,
                   handledPerfNowMs: ct,
                   inputQueueDelayMs: 0,
-                  markerSource: "runtime-panel"
-                }),
-                  $j({
-                    source: "runtime-panel",
-                    perfNowMs: ct,
-                    handledPerfNowMs: ct,
-                    inputQueueDelayMs: 0,
-                    audioNowSec: i?.currentTime ?? null,
-                    room: e
-                  }));
+                  audioNowSec: i?.currentTime ?? null,
+                  room: e
+                });
               },
               onTestTone: () => {
                 ue.testTone();

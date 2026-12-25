@@ -17,9 +17,6 @@ function __f356ShowRuntimeDiagnosis() {
 function WRe({
   snapshot: e,
   entrophonSnapshot: t,
-  recorder: n,
-  onStartRecorder: r,
-  onStopRecorder: a,
   onMarkAudibleDropout: o,
   onTestTone: i,
   onPanic: s,
@@ -50,9 +47,7 @@ function WRe({
       }
     );
   }, []);
-  const y = Number(n?.markerCount ?? 0),
-    x = Math.max(y, b),
-    A =
+  const A =
       e.lastBypassReason === "sample-preset"
         ? "Legacy · Sample-Preset"
         : e.ownsLane
@@ -123,25 +118,10 @@ function WRe({
                 style: { marginTop: 3, opacity: 0.7 },
                 children: ["Optional listening marker: ", M]
               }),
-              u.jsxs("div", {
-                style: { marginTop: 3 },
-                children: [
-                  "Recorder: ",
-                  n?.isRecording ? "running" : "ready",
-                  " · entries ",
-                  n?.entries?.length ?? 0,
-                  " · Marker ",
-                  x
-                ]
-              }),
+              u.jsxs("div", { style: { marginTop: 3 }, children: ["Markers: ", b] }),
               u.jsxs("div", {
                 style: { display: "grid", gap: 5, marginTop: 6 },
                 children: [
-                  u.jsx("button", {
-                    type: "button",
-                    onClick: n?.isRecording ? a : r,
-                    children: n?.isRecording ? "Stop recorder" : "Start recorder"
-                  }),
                   u.jsx("button", {
                     type: "button",
                     onClick: o,

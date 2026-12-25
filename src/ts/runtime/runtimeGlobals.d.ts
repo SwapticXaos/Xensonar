@@ -50,7 +50,7 @@ declare global {
   var __xenPackageStation4: (() => { diagnostics: () => any }) | undefined;
   var __XenLazyLoader: any;
   var Fw: (raw: any, mode: any) => any;
-  var nW: (opts: { settings: any; envelope: any }) => any;
+  var thinGranularSettings: (settings: any, density: number) => any;
   var vG: (effective: any) => any;
   var fu: (fields: any) => any;
 

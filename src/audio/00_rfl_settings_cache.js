@@ -8,7 +8,7 @@ const __f442RFLSettingFields = ['preset','powerMode','windowMs','stepMs','leadMs
 function __f442RFLBaseSettings(refs, raw, mode) {
   let cache = __f442RFLSettingsCache.get(refs);
   if (!cache) {
-    cache = {mode:null, values:[], base:null, effective:null, material:null};
+    cache = {mode:null, values:[], base:null, material:null};
     __f442RFLSettingsCache.set(refs, cache);
   }
   let changed = !cache.base || cache.mode !== mode;
@@ -20,19 +20,17 @@ function __f442RFLBaseSettings(refs, raw, mode) {
   if (changed) {
     cache.mode = mode;
     cache.base = Fw(raw,mode);
-    cache.effective = null;
     cache.material = null;
   }
   return cache.base;
 }
-/** @param {object} refs @param {any} raw @param {any} mode @param {{ densityScale: any, densityReduction: any }} envelope */
-function __f442RFLMaterialSettings(refs, raw, mode, envelope) {
+/** @param {object} refs @param {any} raw @param {any} mode @param {number} density */
+function __f442RFLMaterialSettings(refs, raw, mode, density) {
   const base = __f442RFLBaseSettings(refs,raw,mode), cache = __f442RFLSettingsCache.get(refs);
-  if (!cache.material || cache.densityScale !== envelope.densityScale || cache.densityReduction !== envelope.densityReduction) {
-    cache.densityScale = envelope.densityScale;
-    cache.densityReduction = envelope.densityReduction;
-    cache.effective = nW({settings:base,envelope});
-    cache.material = {settings:cache.effective,tuning:vG(cache.effective)};
+  if (!cache.material || cache.density !== density) {
+    const settings = thinGranularSettings(base,density);
+    cache.density = density;
+    cache.material = {settings,tuning:vG(settings)};
   }
   return cache.material;
 }
