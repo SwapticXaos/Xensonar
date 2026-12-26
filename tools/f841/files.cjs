@@ -2,6 +2,7 @@
 // Third stage: one verdict per historical file. Combines symbols.cjs with two
 // independent traces: was the file reachable from main.tsx, and do its longer
 // strings and property names still occur anywhere in the current source?
+// Verdicts read by hand come from review.tsv.
 // Usage: node files.cjs [current root] [prefix used for symbols.cjs]
 const fs = require('node:fs'), path = require('node:path'), es = require('esbuild');
 const NOW = process.argv[2] || 'now', IN = process.argv[3] || 'symbols';
@@ -28,23 +29,26 @@ function trace(f) {
 }
 const by = new Map(F.map(f => [f, []])); for (const r of rows) by.get(r.file)?.push(r);
 const sure = r => r.status === 'changed' && (r.near >= .7 || r.near >= 1.5 * r.next);
+// Findings read by hand. They only settle files this script leaves open.
+const review = new Map(!fs.existsSync('review.tsv') ? [] : fs.readFileSync('review.tsv', 'utf8').trim().split('\n').slice(1).map(l => l.split('\t')).map(r => [r[1], r]));
 const out = [], tally = {};
 for (const f of F) {
   const l = by.get(f), big = l.filter(r => r.size >= 25), n = p => big.filter(p).length, w = p => big.filter(p).reduce((a, r) => a + r.size, 0);
   const total = w(() => true) || 1, closed = w(r => r.status === 'closed') / total, same = closed + w(r => r.status === 'exact') / total,
     evolved = w(r => /text|values/.test(r.status) || sure(r)) / total, t = trace(f);
-  const verdict = !l.length ? 'Typen' : !big.length ? 'Klein' : closed >= .95 ? 'Gleich' : same >= .95 ? 'Gleich bis auf Abhängigkeiten' : same + evolved >= .5 ? 'Weiterentwickelt' : same + evolved > 0 ? 'Teilweise'
+  let verdict = !l.length ? 'Typen' : !big.length ? 'Klein' : closed >= .95 ? 'Gleich' : same >= .95 ? 'Gleich bis auf Abhängigkeiten' : same + evolved >= .5 ? 'Weiterentwickelt' : same + evolved > 0 ? 'Teilweise'
     : !seen.has(f) ? 'Nicht angeschlossen' : t !== null && t < .5 ? 'Ohne Gegenstück' : 'Prüfen';
+  const read = verdict === 'Prüfen' && review.get(f); if (read) verdict = read[0];
   tally[verdict] = (tally[verdict] || 0) + 1;
   const best = big.filter(r => r.at && (r.status !== 'none')).sort((a, b) => b.size - a.size)[0];
   out.push([verdict, f, seen.has(f) ? 'ja' : 'nein', t === null ? '' : t.toFixed(2), big.length, n(r => r.status === 'closed'), n(r => r.status === 'exact'), n(r => r.status === 'text'),
-    n(r => r.status === 'values'), n(sure), n(r => r.status === 'none' || r.status === 'changed' && !sure(r)), best ? `${best.symbol} → ${best.now}` : '', best?.at || '']);
+    n(r => r.status === 'values'), n(sure), n(r => r.status === 'none' || r.status === 'changed' && !sure(r)), read ? read[2] : best ? `${best.symbol} → ${best.now}` : '', read ? read[3] : best?.at || '', read ? read[4] : '']);
 }
 const label = { closed: 'Gleich', exact: 'Eigener Code gleich', text: 'Text geändert', values: 'Werte geändert', changed: 'Code geändert' };
-const order = ['Gleich', 'Gleich bis auf Abhängigkeiten', 'Weiterentwickelt', 'Teilweise', 'Prüfen', 'Ohne Gegenstück', 'Nicht angeschlossen', 'Klein', 'Typen'];
+const order = ['Gleich', 'Gleich bis auf Abhängigkeiten', 'Weiterentwickelt', 'Teilweise', 'Ersetzt', 'Prüfen', 'Dokumentiert entfernt', 'Ohne Gegenstück', 'Nicht im Bündel', 'Nicht angeschlossen', 'Klein', 'Typen'];
 out.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]) || (a[1] < b[1] ? -1 : 1));
 const tsv = (head, list) => [head, ...list].map(r => r.map(x => String(x).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n') + '\n';
-fs.writeFileSync('files.tsv', tsv(['Urteil', 'R20 P2', 'Angeschlossen', 'Wortspur', 'Symbole ab 25 Knoten', 'Gleich', 'Eigener Code gleich', 'Text', 'Werte', 'Code geändert', 'Offen', 'Größtes Symbol', 'Ziel'], out));
+fs.writeFileSync('files.tsv', tsv(['Urteil', 'R20 P2', 'Angeschlossen', 'Wortspur', 'Symbole ab 25 Knoten', 'Gleich', 'Eigener Code gleich', 'Text', 'Werte', 'Code geändert', 'Offen', 'Größtes Symbol', 'Ziel', 'Von Hand geprüft'], out));
 const hits = rows.filter(r => r.open841 && r.size >= 25 && (/closed|exact|text|values/.test(r.status) || sure(r)));
 hits.sort((a, b) => Object.keys(label).indexOf(a.status) - Object.keys(label).indexOf(b.status) || (a.file + a.symbol < b.file + b.symbol ? -1 : 1));
 fs.writeFileSync('symbols.tsv', tsv(['Befund', 'R20 P2', 'Symbol', 'Heute', 'Ziel', 'Gleichwertige Ziele', 'Knoten', 'Ähnlichkeit', 'Zweitbester', 'Abweichung'], hits.map(r => [label[r.status], r.file, r.symbol, r.now, r.at, r.same || '', r.size,

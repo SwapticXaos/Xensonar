@@ -7,6 +7,8 @@
 const fs = require('node:fs'), path = require('node:path'), { SourceMap } = require('node:module');
 const { createHash } = require('node:crypto');
 const es = require('esbuild'), acorn = require('acorn');
+// open.cjs also needs the largest components. The committed tables were made without them.
+const MAX = require.main === module ? 6000 : 20000;
 const NOW = process.argv[2] || 'now', OUT = process.argv[3] || 'symbols', HIST = process.argv[4] || 'hist', MIN = 25;
 const read = f => fs.readFileSync(f, 'utf8');
 const hash = s => createHash('sha1').update(s).digest('base64').slice(0, 20);
@@ -161,7 +163,7 @@ function canon(root, self, resolve) {
   const shape = out.join(' ');
   // Fingerprint for changed declarations: names of locals and dependencies are erased.
   let grams = null;
-  if (size >= MIN && size <= 6000) {
+  if (size >= MIN && size <= MAX) {
     const t = out.filter(x => !/^([()[\]]|body|left|right|init|id|argument|object|property|callee|test)$/.test(x)).map(x => x[0] === '\u0001' ? strings[x.slice(1)] : x[0] === '\u0002' ? String(numbers[x.slice(1)]) : /^[LD]\d+$/.test(x) ? 'v' : x);
     grams = new Set(); for (let i = 0; i + 4 <= t.length; i++) grams.add(t.slice(i, i + 4).join('\u0003'));
   }
@@ -260,6 +262,12 @@ for (const b of histDecls) if (!b.cands.length && b.canon.grams) {
   const score = new Map(); let total = 0;
   for (const g of b.canon.grams) { const w = weight(g), l = inv.get(g); total += w; if (l && l.length < 1500) for (const i of l) score.set(i, (score.get(i) || 0) + w); }
   const top = [...score].map(([i, s]) => [i, s / (total + nowBig[i].weight - s)]).sort((x, y) => y[1] - x[1]).slice(0, 2);
+  // Inlined or merged code: share of the old fingerprint inside one current declaration. Prefer the innermost.
+  if (score.size) {
+    let max = 0; for (const s of score.values()) if (s > max) max = s;
+    let i = -1; for (const [k, s] of score) if (s >= max * .97 && (i < 0 || nowBig[k].canon.size < nowBig[i].canon.size)) i = k;
+    b.part = { now: nowBig[i], score: +(score.get(i) / total).toFixed(3) };
+  }
   if (top.length) b.near = { now: nowBig[top[0][0]], score: +top[0][1].toFixed(3), next: +(top[1]?.[1] || 0).toFixed(3) };
 }
 const F = new Set(JSON.parse(read('F.json'))), order = { exact: 0, text: 1, values: 2 };
@@ -269,7 +277,7 @@ const rows = histDecls.map(b => {
   const open = c ? b.canon.deps.map((d, i) => [d, c.now.canon.deps[i]]).filter(([d, n]) => !pairOk(d, n)).map(([d, n]) => `${d.name}>${n?.name}`) : [];
   const diff = !c ? [] : c.kind === 'values' ? b.canon.numbers.map((x, i) => [x, c.now.canon.numbers[i]]).filter(([x, y]) => x !== y)
     : c.kind === 'text' ? b.canon.strings.map((x, i) => [x, c.now.canon.strings[i]]).filter(([x, y]) => x !== y) : [];
-  return { file: b.file, symbol: b.name, size: b.canon.size, open841: F.has(b.file), near: b.near?.score, next: b.near?.next, status: !c ? (b.near?.score >= .5 ? 'changed' : 'none') : c.kind === 'exact' ? (c.closed ? 'closed' : 'exact') : c.kind,
+  return { file: b.file, symbol: b.name, size: b.canon.size, open841: F.has(b.file), part: b.part?.score, partNow: b.part?.now.name, partAt: b.part && `${b.part.now.file}:${b.part.now.line}`, partSize: b.part?.now.canon.size, near: b.near?.score, next: b.near?.next, status: !c ? (b.near?.score >= .5 ? 'changed' : 'none') : c.kind === 'exact' ? (c.closed ? 'closed' : 'exact') : c.kind,
     now: (c || b.near)?.now.name, at: (c || b.near) && `${(c || b.near).now.file}:${(c || b.near).now.line}`, same, all: c ? cs.filter(x => x.kind === c.kind && x.closed === c.closed).map(x => `${x.now.file}:${x.now.line}`) : [], open, diff };
 });
 fs.writeFileSync(OUT + '.json', JSON.stringify(rows));
@@ -281,3 +289,4 @@ console.log('all', count(rows, 'status'));
 console.log(`size >= ${MIN}`, count(rows.filter(r => r.size >= MIN), 'status'));
 console.log(`841, size >= ${MIN}`, count(rows.filter(r => r.open841 && r.size >= MIN), 'status'));
 if (skipped.length) console.log(skipped.slice(0, 10));
+module.exports = { hist, histDecls, nowBig, inv, weight, rows, F, manifest, NOW, moduleOf };

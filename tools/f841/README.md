@@ -69,16 +69,37 @@ files.tsv has one verdict per file. Angeschlossen says whether main.tsx reached 
 | --- | --- |
 | Gleich | 39 |
 | Gleich bis auf Abhängigkeiten | 25 |
-| Weiterentwickelt | 182 |
+| Weiterentwickelt | 249 |
 | Teilweise | 19 |
-| Prüfen | 142 |
-| Ohne Gegenstück | 136 |
+| Ersetzt | 10 |
+| Prüfen | 6 |
+| Dokumentiert entfernt | 10 |
+| Ohne Gegenstück | 167 |
+| Nicht im Bündel | 18 |
 | Nicht angeschlossen | 187 |
 | Klein | 95 |
 | Typen | 16 |
 
-Ohne Gegenstück means neither trace found the code. Nicht angeschlossen means it found no match and the file was not part of the running R20 P2 app. Neither proves that a loss was intended. Prüfen is open, usually because the code was inlined, split or rewritten. Klein has only short declarations, which this stage does not judge.
+Ohne Gegenstück means the traces found no equivalent code. Nicht angeschlossen means no match was found and the file was not part of the running R20 P2 app. Neither proves that a loss was intended. Dokumentiert entfernt has a patch note or module header that names the removal. Ersetzt does the same job with new code, and sound or behaviour was not compared. Nicht im Bündel means the R20 P2 core build already dropped every declaration of at least 25 nodes. Klein has only short declarations, which this stage does not judge.
 
 On the 100 held-out control files, 158 of 194 accepted symbols point to the single reference file. The other 36 were read by name only. Most are moves to src/ts or second copies.
 
 Equality covers source structure. It does not cover load order, runtime state or sound. The gates above still apply before anything is connected to the build.
+
+## Third stage: the open files
+
+The second stage left 142 files as Prüfen. review.tsv holds the finding for each of them, with its reason. files.cjs reads it and applies it only to files it would otherwise leave open. To rebuild the evidence, export the complete r20-p2 folder, assets included, into full:
+
+```sh
+mkdir -p full
+git -C "$REPO" archive 3d7b4c58ad3a2576e35147b5a6d5a37d8f35fc22:r20-p2 | tar -xf - -C full
+node bodies.cjs full
+node open.cjs now pinned
+```
+
+- bodies.cjs bundles R20 P2 for each build body and lists what survives tree shaking. The core, xensonar-only and nodal-patch-basis bodies keep the same declarations. The full body lacks src/features/xenpolar in this snapshot, so its list is incomplete.
+- open.cjs uses the module order of the old bundle. Matched neighbours of a file show where its code should be today. It measures how much of the old code occurs in that window and compares this with the second best of 40 random windows. A hit needs a share of 0.4 and 1.5 times the random value. Results are in open.tsv.
+
+The window alone proves nothing. Of 951 surely matched files, 885 lie inside their own window. Code that was moved later is missed, and small helpers can match by chance. The 71 files with an empty window were therefore also checked for rare names and strings, and likely candidates were read beside the old source. One of the 52 window hits was rejected.
+
+Line numbers in review.tsv refer to main at b2526b010. Review the file again before using it with a later main.
