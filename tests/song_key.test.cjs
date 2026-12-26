@@ -3,11 +3,8 @@
 // read for any range; key distance (relative = 0, fifth = 1). TAKT-SNAP-01: with snap Bar / Beat the Taktometer counts the
 // resized mask (10 bars minus 2 = 8, Beat: 7.5), only snap Off stretches the bar count. Usage: node --test tests/song_key.test.cjs
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path');
-require('../src/audio/00_dsp_primitives.js');
 const extract=require('./helpers/extract_function.cjs');
-const src=p=>fs.readFileSync(path.join(__dirname,'..','src','rooms',p),'utf8');
-const M=new Function(extract(src('00_meter_analysis.js'),'__xenMeterAnalysisFactory')+'\nreturn __xenMeterAnalysisFactory();')();
-const P=new Function('__xenMeterAnalysisFactory',extract(src('00_song_parts.js'),'__xenSongPartsFactory')+'\nreturn __xenSongPartsFactory(__xenMeterAnalysisFactory());')(()=>M);
+const {M,S:P}=require('./helpers/song_analysis.cjs');
 const SR=11025,hz=m=>440*2**((m-69)/12);
 /* triads with bass, 2 s each: a progression in one key (no drums) */
 function progression(chords,sec=2){const x=new Float32Array(Math.round(chords.length*sec*SR));

@@ -66,7 +66,7 @@ test('xen-room-lab: zero unbound references in extracted modules trapped inside 
   const postFiles = sec.files.slice(mainIdx + 1);
   const { before, iife: labIifeHead } = splitAtMainIife(sec.files[mainIdx]);
   const preCode = [
-    ...preFiles.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')),
+    ...preFiles.map(f => f.endsWith('.ts') ? require('../tools/ts_module.cjs').compileOne(path.join(ROOT,f)) : fs.readFileSync(path.join(ROOT, f), 'utf8')),
     before,
   ].join('\n;\n');
   const iife = [
@@ -91,7 +91,7 @@ test('xen-room-canonical: zero unbound references in extracted modules trapped i
   const postFiles = sec.files.slice(mainIdx + 1);
   const { before, iife: canonicalIifeHead } = splitAtMainIife(sec.files[mainIdx]);
   const preCode = [
-    ...preFiles.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')),
+    ...preFiles.map(f => f.endsWith('.ts') ? require('../tools/ts_module.cjs').compileOne(path.join(ROOT,f)) : fs.readFileSync(path.join(ROOT, f), 'utf8')),
     before,
   ].join('\n;\n');
   const iife = [

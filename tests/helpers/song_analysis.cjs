@@ -1,0 +1,18 @@
+'use strict';
+// Exercise the same compiled TypeScript function as the serialized Lab worker.
+const fs = require('node:fs'),
+  path = require('node:path');
+const extract = require('./extract_function.cjs');
+const { compileOne } = require('../../tools/ts_module.cjs');
+require('../../src/audio/00_dsp_primitives.js');
+const src = (p) => fs.readFileSync(path.resolve(__dirname, '../../src/rooms', p), 'utf8');
+const compiled = compileOne(path.resolve(__dirname, '../../src/ts/wave/songStructure.ts'));
+const structure = new Function(compiled + '\nreturn __XenTs_songStructure.createSongStructure;')();
+module.exports = new Function(
+  extract(src('00_meter_analysis.js'), '__xenMeterAnalysisFactory') +
+    '\n' +
+    extract(src('00_song_parts.js'), '__xenSongPartsFactory') +
+    '\nconst M=__xenMeterAnalysisFactory(),structure=(' +
+    structure.toString() +
+    ')();return {M,S:__xenSongPartsFactory(M,structure),structure};',
+)();
