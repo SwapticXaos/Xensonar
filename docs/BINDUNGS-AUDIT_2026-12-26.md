@@ -2,7 +2,7 @@
 
 Frage: Wo hat XenSonar durch frühere Entscheidungen Beweglichkeit verloren, die es noch braucht? Leitsatz: größtmöglicher funktionaler Zusammenhalt bei möglichst wenig vorzeitiger Festlegung.
 
-Dieses Dokument trifft **keine Architekturentscheidung**. Es hält fest, welche Bindungen messbar da sind, und schlägt einen umkehrbaren Versuch vor. Es ergänzt das Fähigkeiten-Inventar in `docs/agent-harness/`, das aus dem Quelltext gelesen wurde. Hier wurde an der laufenden Seite und am Quellbaum gemessen.
+Dieses Dokument trifft **keine Architekturentscheidung**. Es hält fest, welche Bindungen messbar da sind, und beschreibt einen ersten umkehrbaren Versuch. Es ergänzt das Fähigkeiten-Inventar in `docs/agent-harness/`, das aus dem Quelltext gelesen wurde. Hier wurde an der laufenden Seite und am Quellbaum gemessen.
 
 Nachmessen:
 
@@ -14,12 +14,17 @@ node tools/bindings/graph.cjs
 node tools/bindings/reach.cjs
 ```
 
+```bash
+node tools/bindings/second_player.cjs
+```
+
 ## Ergebnis
 
 1. **Klangberechnung und Oberfläche sind weniger verschmolzen als vermutet.** Das Werkzeug findet nur 10 Funktionen, die zugleich React-Hooks benutzen und selbst Web-Audio-Knoten bauen. Die engere Bindung liegt beim Auslösen und beim Zustand: Wer spielt, stoppt und aufnimmt, steckt in Komponenten der Oberfläche.
 2. **Vieles ist ohne Klick erreichbar.** Von 56 globalen Einstiegen aus dem Inventar sind 39 direkt nach dem Start da. 9 weitere kommen durch bloßes Nachladen über `__XenLazyLoader` hinzu, ohne Klick und ohne Raumwechsel. 8 fehlen auch dann.
 3. **Die stärkste technische Bindung ist der gemeinsame Namensraum.** 252 Dateien (7,3 MB) teilen sich einen einzigen. Jede kann jeden Namen der anderen benutzen, ohne dass eine Schnittstelle das festhält.
 4. **Eine schädliche Bindung ist bisher nicht nachgewiesen.** Es gibt keinen Anlass für einen großen Umbau.
+5. **Eine Szene lässt sich fast ohne Oberfläche spielen.** Nur Power brauchte einen Klick, siehe „Ergebnis des Versuchs“.
 
 ## Die Bindungen im Einzelnen
 
@@ -30,7 +35,7 @@ node tools/bindings/reach.cjs
 | Dateien an einen gemeinsamen Namensraum | 5.371 Verweise zwischen Bereichen (ohne React und Startcode). Von 115 verbundenen Bereichspaaren greifen 59 in beide Richtungen zu | Kontingent, Folge des früheren Gesamtbündels | Hinterfragen, nur dort lösen, wo ein Versuch es braucht |
 | Zustand an fremde Dateien | 36 Variablen werden von einer anderen Datei beschrieben als der, in der sie stehen. Viele liegen beieinander, etwa zwischen `04_wave_worklet.js` und `05_live_voice_runtime.js` | Kontingent, vermutlich durch das Aufteilen großer Dateien | Kandidaten für kleine, einzelne Schritte |
 | Fast alles an die Raum-Hülle | `src/app/forge/01_room_shell.js` hat 3.123 Zeilen. In R20 P2 hatte `App.tsx` schon 2.462 | Kontingent, geerbt | Nicht im Ganzen umbauen |
-| Spielen, Stoppen und Aufnehmen an Komponenten | Laut Inventar nur über die Oberfläche bedienbar. Den Root Follow Loop gab es auch in R20 P2 schon als Hook | Noch nicht verstanden | Zuerst untersuchen, siehe Versuch |
+| Spielen, Stoppen und Aufnehmen an Komponenten | Im Versuch bestätigt für Power und Master Recorder. Den Root Follow Loop gab es auch in R20 P2 schon als Hook | Power: Hindernis für ein Spiel ohne Oberfläche. Übrige noch nicht verstanden | Form offen lassen, siehe Ergebnis des Versuchs |
 | Werte an Durchreiche-Ketten | 481 Namen werden weitergereicht und nie benutzt | Überwiegend obsolet, einzeln zu prüfen | In kleinen Gruppen auflösen |
 | Myzel-Enhancer an feste Werte | Regler entfernt, Werte wirken weiter im Klang | Noch nicht verstanden | Erhalten, bis der Klangbeitrag gehört wurde |
 | Code an Tests | 34 sonst unbenutzte Deklarationen bleiben nur, weil ein Test oder Werkzeug ihren Namen nennt | Kontingent | Beim Aufräumen mitprüfen |
@@ -48,13 +53,35 @@ node tools/bindings/reach.cjs
 - Ob es ein `__XenAgentHarness` gibt und wie es aussieht. Eine feste Schnittstelle vor dem ersten echten Versuch wäre eine vorzeitige Bindung.
 - Auch die Einordnung oben ist eine Arbeitshypothese.
 
-## Vorgeschlagener Versuch: der zweite Spieler
+## Versuch: der zweite Spieler
 
 Ein Skript außerhalb der App soll ohne einen Klick eine kurze Szene bauen: Raster, Tempo, Drums, Bass, acht Takte aufnehmen. Es nutzt den vorhandenen Test-Build, ändert also nichts an der App.
 
 - **Erkenntnis:** eine Liste der Stellen, an denen es ohne Oberfläche nicht weitergeht. Nur diese Bindungen sind ein Hindernis.
 - **Danach entscheiden:** ob und wo eine Schnittstelle nötig ist.
 - **Umkehrbar:** Der Versuch lässt sich löschen, ohne Spuren zu hinterlassen.
+
+### Ergebnis des Versuchs
+
+`node tools/bindings/second_player.cjs` hat die Szene gebaut und aufgenommen: Bohlen-Pierce, 96 BPM, eigenes Schlagzeug, eigene Basslinie. **Ein Klick war nötig: Power.**
+
+| Schritt | Ohne Oberfläche? | Weg |
+|---|---|---|
+| Raster setzen | Ja, von außen | `__XenLiveGrid.set` |
+| Tempo und Lautstärken | Ja, aber nur von innen | `__XenMainRoomSessionBridge.patch` |
+| Eigenes Drum-Pattern | Ja, aber nur von innen | `__f52CommitSharedDrumGrid` |
+| Eigene Basslinie | Ja, aber nur von innen | `Pce` und `patch` |
+| **Power** | **Nein** | `setNexusActive` gibt es nur in der Raum-Komponente |
+| Master Recorder | Nein, aber umgehbar | Start und Stopp gibt es nur in `src/audio/03_recorder.js` im Hook |
+| Aufnehmen über den Stem Recorder | Ja, von außen | `__XenStemRecorder.start` und `stop` |
+| Aufnahme als Klang auslesen | Ja, aber nur von innen | `__xenLongMasterPCM.readFrames`. Von außen geht sie an den Multitrack |
+
+„Nur von innen“ heißt: Die Funktion braucht kein Bedienelement, ist in der ausgelieferten Seite aber nicht als globaler Name erreichbar. Das Skript nutzt dafür den Test-Build.
+
+- **Gehört wurde, was geschrieben war:** 45 von 45 Bassnoten lagen auf der geschriebenen Tonhöhe. Der Bass saß 0,5 ms neben dem Drum-Raster. Die Aufnahme hatte keine Lücken und die Seite keine Fehler.
+- **Gegenprobe:** `--try-switch` ergänzt in einer Wegwerf-Kopie einen einzigen globalen Schalter für Power. Danach lief dieselbe Szene ganz ohne Klick, mit denselben Messwerten.
+- **Folgerung:** Klangerzeugung, Uhr und Aufnahme hängen nicht an der Oberfläche. Es fehlen Zugänge, kein Umbau. Ob und in welcher Form es sie geben soll, bleibt offen.
+- **Nicht geprüft:** Stoppen, Wellen, Partikel, Keyboard, Loops und Raumwechsel. In einem normalen Browser verlangt der Ton außerdem immer eine erste Nutzergeste. Der Testbrowser hebt diese Regel auf.
 
 ## Grenzen der Messung
 
