@@ -659,37 +659,28 @@ async function pg(id, ctx) {
     pitchEnvelope: ms(metadata?.pitchEnvelope ?? null, "pitch-elastic")
   };
 }
-const Mee = 16,
-  wee = 96 * 1024 * 1024,
-  q5 = new WeakMap(),
-  tl = new Map(),
-  NP = new Map();
-let Ej = 0,
-  _y = 0;
+const Mee = __XenTs_asyncSampleOwnership.DEFAULT_SAMPLE_CACHE_MAX_ENTRIES,
+  wee = __XenTs_asyncSampleOwnership.DEFAULT_SAMPLE_CACHE_MAX_BYTES,
+  __xenDecodedSampleCache = __XenTs_asyncSampleOwnership.createDecodedSampleCache({
+    decodeSample: pg,
+    estimateBytes: Ree,
+    maxEntries: Mee,
+    maxBytes: wee,
+    onInvalidate: () => {
+      __mlSampleEpoch++;
+    }
+  });
 function OP(e) {
-  return `${Ej}:${NP.get(e) ?? 0}`;
+  return __xenDecodedSampleCache.generationOf(e);
 }
 function _P(e) {
-  const t = tl.get(e);
-  t && ((_y = Math.max(0, _y - t.decodedBytes)), tl.delete(e));
+  __xenDecodedSampleCache.evict(e);
 }
 function Cee(e, t, n) {
-  _P(e);
-  const r = { generation: t, loaded: n, decodedBytes: Ree(n) };
-  if (r.decodedBytes > wee) return;
-  for (tl.set(e, r), _y += r.decodedBytes; tl.size > 1 && (tl.size > Mee || _y > wee);) {
-    const a = tl.keys().next().value;
-    if (!a) break;
-    _P(a);
-  }
+  __xenDecodedSampleCache.store(e, t, n);
 }
 function kee(e) {
-  __mlSampleEpoch++;
-  if (e) {
-    (NP.set(e, (NP.get(e) ?? 0) + 1), _P(e));
-    return;
-  }
-  ((Ej += 1), tl.clear(), (_y = 0));
+  __xenDecodedSampleCache.invalidate(e);
 }
 typeof window < "u" &&
   window.addEventListener(Kd, (e) => {
@@ -697,41 +688,16 @@ typeof window < "u" &&
     kee(t?.sampleId);
   });
 function bw(e, t) {
-  const n = OP(e),
-    r = tl.get(e);
-  if (r?.generation === n) return Promise.resolve(r.loaded);
-  let a = q5.get(t);
-  a || ((a = new Map()), q5.set(t, a));
-  const o = a.get(e);
-  if (o?.generation === n) return o.promise;
-  const i = pg(e, t)
-      .then((l) => (OP(e) === n ? l : null))
-      .catch(() => null),
-    s = { generation: n, promise: i };
-  return (
-    a.set(e, s),
-    i.then((l) => {
-      (l && OP(e) === n && Cee(e, n, l), a?.get(e) === s && a.delete(e));
-    }),
-    i
-  );
+  return __xenDecodedSampleCache.decode(e, t);
 }
 function Pee(e) {
-  const t = tl.get(e);
-  return t?.generation !== OP(e) ? null : (tl.delete(e), tl.set(e, t), t.loaded);
+  return __xenDecodedSampleCache.touch(e);
 }
 function TF(e) {
-  const t = Pee(e.sampleId);
-  if (t) return Promise.resolve(t);
-  const n = bw(e.sampleId, e.ctx),
-    r = Number.isFinite(e.scheduledStartTime ?? NaN) ? Number(e.scheduledStartTime) : null;
-  return r !== null && r - e.ctx.currentTime >= (e.minPreparationLeadSec ?? 0.06)
-    ? n
-    : Promise.resolve(null);
+  return __xenDecodedSampleCache.prepareForScheduledStart(e);
 }
 async function Eee(e, t) {
-  const n = [...new Set(t.map(Iee).filter((r) => !!r))];
-  await Promise.all(n.map((r) => bw(r, e)));
+  return __xenDecodedSampleCache.preloadRefs(e, t, Iee);
 }
 function __f447UseAudioCommit(context) {
   const ref = P.useRef({ committed: null, waiters: new Map() });

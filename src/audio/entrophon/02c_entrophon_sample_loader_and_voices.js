@@ -1960,151 +1960,24 @@ function CRe(e) {
     snapshot: A.snapshot
   };
 }
-function kRe(e, t, n, r, a) {
-  const o = r / Math.max(1, t),
-    i = a / Math.max(1, n);
-  return { x: clampNum(e.x * o, 0, r), y: clampNum(e.y * i, 0, a) };
-}
-function AM(e, t, n, r = 0) {
-  const a = Math.min(t, n) - r,
-    o = Math.max(t, n) + r;
-  return e >= a && e <= o;
-}
-function xM(e, t, n) {
-  const r = n - t;
-  return Math.abs(r) < 1e-4 ? 1 : clampNum((e - t) / r, 0, 1);
-}
-function C9(e, t) {
-  let n = e - t;
-  for (; n > Math.PI;) n -= Math.PI * 2;
-  for (; n < -Math.PI;) n += Math.PI * 2;
-  return n;
-}
-function k9(e) {
-  return e === "right" ? 0 : e === "up" ? -Math.PI / 2 : e === "left" ? Math.PI : Math.PI / 2;
-}
-const j1 = new WeakMap(),
-  V8 = 8;
-function IRe(e) {
-  const {
-    active: t,
-    config: n,
-    nodes: r,
-    oscillatorBall: a,
-    sourceWidth: o,
-    sourceHeight: i,
-    targetWidth: s,
-    targetHeight: l
-  } = e;
-  if (
-    (r.forEach((d) => {
-      d.energy = Math.max(0, (d.energy ?? 0) * 0.965 - 0.0035);
-    }),
-    !t)
-  )
-    return { active: !1, residents: [], nodeCount: r.length, mappedCount: 0 };
-  const c = [];
-  return (
-    r.forEach((d) => {
-      if (d.residentMuted) return;
-      const p = kRe(d, o, i, s, l);
-      c.push({ node: d, x: p.x, y: p.y, id: d.residentId ?? d.label });
-    }),
-    n.residentBallCoupling.oscillatorBall &&
-      a &&
-      c.forEach((d) => {
-        const p = a.x - d.x,
-          f = a.y - d.y,
-          b = Math.hypot(p, f),
-          g = clampNum(1 - b / 92, 0, 1);
-        g <= 0.04 || (d.node.energy = Math.max(d.node.energy, 0.12 + g * 0.8));
-      }),
-    { active: !0, residents: c, nodeCount: r.length, mappedCount: c.length }
-  );
-}
+const {
+  RESIDENT_RING_PAD_PX: V8,
+  projectResidentPoint: kRe,
+  isWithinExpandingRing: AM,
+  expandingRingCrossingFraction: xM,
+  wrapAngleRadians: C9,
+  sectorDirectionAngleRad: k9,
+  prepareResidentProjectionFrame: IRe,
+  createResidentCooldownStore: __xenCreateResidentCooldownStore,
+  collectResidentWaveExcitations: __xenCollectResidentWaveExcitations
+} = __XenTs_room3ResidentExcitation;
+const j1 = __xenCreateResidentCooldownStore();
 function ERe(e) {
-  const {
-    frame: t,
-    active: n,
-    config: r,
-    ripples: a,
-    sectorPulses: o,
-    nowMs: i,
-    targetFreq: s
-  } = e;
-  if (!n || !t.active || !r.residentWaveExcitation.sonarWaves) return [];
-  if (t.residents.length === 0 || (a.length === 0 && o.length === 0)) return [];
-  const l = [];
-  return (
-    t.residents.forEach((c) => {
-      const d = c.node,
-        p = j1.get(d) ?? -1 / 0;
-      for (const f of a) {
-        const b = c.x - f.x,
-          g = c.y - f.y,
-          y = Math.hypot(b, g),
-          x = f.prevRadius ?? Math.max(0, f.radius - 6);
-        if (!AM(y, x, f.radius, V8) || i - p < 120) continue;
-        const A = xM(y, x, f.radius),
-          M = f.maxRadius > 0 ? (x + (f.radius - x) * A) / f.maxRadius : 0,
-          v = J3(M, f.decay);
-        (j1.set(d, i),
-          (d.energy = Math.max(d.energy, 0.24 + v * 0.7)),
-          l.push({
-            targetKind: "resident",
-            sourceKind: "ripple",
-            targetId: c.id,
-            freq: clampNum(s * Math.max(0.125, d.freq / Math.max(1, s)), 80, 2400),
-            amp: clampNum(0.05 + v * 0.17, 0.04, 0.24),
-            x: c.x,
-            y: c.y,
-            waveGain: v,
-            occurredAtMs: i - (1 - A) * 16,
-            soundSelectionId: d.isCustomResident ? d.customResidentSound : void 0,
-            elasticPitchEnabled: d.isCustomResident
-              ? !!d.customResidentElasticPitch
-              : !!r.residentElasticPitch
-          }));
-        return;
-      }
-      for (const f of o) {
-        const b = j1.get(d) ?? -1 / 0;
-        if (i - b < 110) break;
-        const g = c.x - f.x,
-          y = c.y - f.y,
-          x = Math.hypot(g, y),
-          A = f.prevRadius ?? Math.max(0, f.radius - 6);
-        if (!AM(x, A, f.radius, V8)) continue;
-        const M = k9(f.direction),
-          v = Math.PI / 4,
-          w = Math.atan2(y, g),
-          R = C9(w, M);
-        if (Math.abs(R) > v) continue;
-        const k = xM(x, A, f.radius),
-          I = f.maxRadius > 0 ? (A + (f.radius - A) * k) / f.maxRadius : 0,
-          E = J3(I, f.decay);
-        (j1.set(d, i),
-          (d.energy = Math.max(d.energy, 0.24 + E * 0.78)),
-          l.push({
-            targetKind: "resident",
-            sourceKind: "sector",
-            targetId: c.id,
-            freq: clampNum(s * Math.max(0.125, d.freq / Math.max(1, s)), 80, 2400),
-            amp: clampNum((0.06 + 0.15 * (1 - Math.abs(R) / v)) * Math.max(0.4, E), 0.04, 0.23),
-            x: c.x,
-            y: c.y,
-            waveGain: E,
-            occurredAtMs: i - (1 - k) * 16,
-            soundSelectionId: d.isCustomResident ? d.customResidentSound : void 0,
-            elasticPitchEnabled: d.isCustomResident
-              ? !!d.customResidentElasticPitch
-              : !!r.residentElasticPitch
-          }));
-        break;
-      }
-    }),
-    l
-  );
+  return __xenCollectResidentWaveExcitations({
+    ...e,
+    cooldownStore: j1,
+    evaluateDecay: J3
+  });
 }
 function FRe(e) {
   return CRe(e);
