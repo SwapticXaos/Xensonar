@@ -49,6 +49,7 @@ export * as microtonalGridResolver from './runtime/microtonalGridResolver';
 export * as room3ResidentExcitation from './runtime/room3ResidentExcitation';
 export * as asyncSampleOwnership from './runtime/asyncSampleOwnership';
 export * as worldV1Storage from './runtime/worldV1Storage';
+export * as capabilityRegistry from './runtime/capabilityRegistry';
 export * as nodalContracts from './nodal/nodalContracts';
 export * as nodalDeviceMatrix from './nodal/nodalDeviceMatrix';
 export * as nodalModulationMatrix from './nodal/nodalModulationMatrix';
