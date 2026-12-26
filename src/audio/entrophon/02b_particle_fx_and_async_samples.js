@@ -138,7 +138,7 @@ function owe(e, t, n, r, a) {
         F = k(i.createBiquadFilter()),
         L = k(i.createGain());
       ((I.type = "bandpass"),
-        I.frequency.setValueAtTime(s2(M * 0.78 + b * 0.22, 70, 6200), w),
+        I.frequency.setValueAtTime(foldIntoRange(M * 0.78 + b * 0.22, 70, 6200), w),
         I.Q.setValueAtTime(t.q, w),
         (E.type = "highpass"),
         E.frequency.setValueAtTime(t.highpassHz, w),
@@ -187,7 +187,7 @@ function owe(e, t, n, r, a) {
     x = t.voices.slice(0, Math.max(1, a?.voiceBudget ?? t.voices.length));
   for (const A of x) {
     const M = s + (A.delay ?? 0),
-      v = s2(n * A.ratio, 50, 4200);
+      v = foldIntoRange(n * A.ratio, 50, 4200);
     if (a?.renderClass === "particle" && M - i.currentTime >= 0.005) {
       const w = v * 2 ** ((A.detuneCents ?? 0) / 1200),
         R = g6(i, A.type, w, 3);
@@ -206,7 +206,7 @@ function owe(e, t, n, r, a) {
                   frequency: w,
                   type: A.type,
                   filters: [
-                    { type: "bandpass", frequency: s2(v * 0.78 + b * 0.22, 70, 6200), q: t.q },
+                    { type: "bandpass", frequency: foldIntoRange(v * 0.78 + b * 0.22, 70, 6200), q: t.q },
                     { type: "highpass", frequency: t.highpassHz, q: 1 },
                     { type: "lowpass", frequency: t.lowpassHz, q: 1 }
                   ],
@@ -1175,7 +1175,8 @@ const __xenPureSampleTonePlan = Object.freeze({
 });
 function xwe(e, t) {
   const n = t.presetOverride ?? t.particlePreset,
-    r = Ghe(n),
+    r = particleSound(n),
+    presetId = synthPresetOf(r),
     a = t.when !== void 0 ? Math.max(0, t.when - e.currentTimeSec) : 0,
     o = t.impactPosition
       ? rZ(t.impactPosition.x, t.impactPosition.y, t.particleGradientX, t.particleGradientY)
@@ -1184,7 +1185,7 @@ function xwe(e, t) {
       r.kind === "sample" && t.sourceKind !== "resident"
         ? __xenPureSampleTonePlan
         : Awe({
-            preset: r.synthPresetId,
+            preset: presetId,
             freq: t.freq,
             offset: a,
             volume: t.volume,
@@ -1194,7 +1195,7 @@ function xwe(e, t) {
   return {
     selectionId: n,
     playbackRoute: r,
-    synthPresetId: r.synthPresetId,
+    synthPresetId: presetId,
     offset: a,
     axes: o,
     synthTonePlan: __f35655StretchParticleTonePlan(i, t.sustainExtended === !0)
@@ -1859,7 +1860,7 @@ function Wwe(e, t) {
       d ||
         ((d = !0),
         e.triggerBodyExciter(
-          t.bodyProfile ?? kH(a.synthPresetId, o),
+          t.bodyProfile ?? kH(synthPresetOf(a), o),
           t.freq,
           t.volume * (1.68 + i * 0.08 + (1 - s) * 0.06),
           {

@@ -619,7 +619,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
     const slot=lanes.get(lane),hold=holdReady.get(lane),ready=slot?.ready?.id===id?slot.ready:hold?.id===id?hold:null;
     if(!ready||ready.context!==ctx){retireFallbackHold(key);return;}
     const control=holdClockControls.get(key);if(!control||control.id!==id){retireFallbackHold(key);return;}
-    // PRECISION03: gesture Hz is BEFORE zhe's octave/sector transform. Only
+    // PRECISION03: gesture Hz is BEFORE waveToneHz's octave/sector transform. Only
     // the normal note path owns resolved playback Hz (and live retargeting).
     // A rhythm update preserves that exact Hz, gain, lane and render identity.
     const warp=__XenLiveTempo.clockWarp(ctx.sampleRate);/* LIVE-TEMPO-01 */

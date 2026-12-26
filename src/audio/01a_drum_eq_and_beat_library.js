@@ -1281,13 +1281,7 @@ function __xenMaterialLoopPhaseSec(plan, attBeats, bpm, elapsedSourceSec = 0) {
 }
 function zfe(e) {
   const t = _fe(e.bpm),
-    n = sM({
-      audioCtx: e.audioCtx,
-      bpm: t,
-      quantizeGrid: s3,
-      currentAnchorSec: Nfe,
-      laneId: Gj.MATERIAL_TRACK
-    }),
+    n = readGridClock({ nowSec: Ii(e.audioCtx), bpm: t, grid: s3, anchorSec: Nfe }),
     r = n.quantizeStepSec * s3,
     fractional = Number.isFinite(e.entry?.bars) && e.entry.bars > 0 && e.entry.bars < 1,
     // Fractional material is a musical span, not a new discrete bar count.
@@ -1328,7 +1322,6 @@ function zfe(e) {
 /* TS-MOD-12: materialTrackLifecycleRegistry -> src/ts/runtime/lifecycleRegistries.ts */
 const {
   registerMaterialTrackCacheEntry: Hfe,
-  markMaterialTrackAllCacheEntriesReleased: Wfe,
   registerMaterialTrackAudioSource: qfe,
   registerMaterialTrackGainNode: Qfe,
   markMaterialTrackAudioSourceReleased: sV,
@@ -2319,12 +2312,7 @@ function Xfe() {
 function qA(e) {
   __xenLRF5MaterialStop(e);
 }
-function Yfe(e) {
-  ((e.tokenRef.current += 1),
-    qA(e),
-    Wfe(e.cacheRef.current, "material-loop-runtime-boundary-cache-cleared"),
-    e.cacheRef.current.clear());
-} /* Material Pitch P1: each live graph follows its stable material ID directly.
+ /* Material Pitch P1: each live graph follows its stable material ID directly.
    A knob gesture changes only the processor, never the source/clock/ATT. */
 function __xenBindMaterialPitch(node, id, mix = __XenMaterialVoiceMix) {
   node.__xenMaterialPitchOff?.();

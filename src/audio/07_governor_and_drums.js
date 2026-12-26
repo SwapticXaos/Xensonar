@@ -123,59 +123,8 @@ function PCe(e) {
 }
 
 /* ============================================================================
- * 2. Root-Follow Effect Bridge & Playfield Cursor / Grid Helpers
+ * 2. Playfield Cursor / Grid Helpers
  * ========================================================================== */
-
-/** Connects Root-Follow Loop state and optional worklet liveness priming. */
-function ICe(e) {
-  fSe({
-    audioCtx: e.audioCtx,
-    nexusActive: e.nexusActive,
-    rootFollowLoopActive: e.rootFollowLoopActive,
-    selectedRootFollowLoop: e.selectedRootFollowLoop,
-    selectedRootFollowLoopConfig: e.selectedRootFollowLoopConfig,
-    quantizeBpm: e.quantizeBpm,
-    rootFollowLoopTimeMode: e.rootFollowLoopTimeMode,
-    rootFollowLoopVolume: e.rootFollowLoopVolume,
-    rootFollowLoopGranulationMode: e.rootFollowLoopGranulationMode,
-    rootFollowGranularSettings: e.rootFollowGranularSettings,
-    rootFollowImpulsRasterEvery: e.rootFollowImpulsRasterEvery,
-    rootFollowImpulsRasterCycleDiv: e.rootFollowImpulsRasterCycleDiv,
-    rootFollowImpulsRasterClockMode: e.rootFollowImpulsRasterClockMode,
-    rootFollowImpulsRasterPattern: e.rootFollowImpulsRasterPattern,
-    rootFollowImpulsRasterMuted: e.rootFollowImpulsRasterMuted,
-    refs: e.refs,
-    trafficRef: e.trafficRef,
-    getRhythmBus: e.getRhythmBus,
-    ensureMyzelPostFxRouter: e.ensureMyzelPostFxRouter,
-    getForgeSend: e.getForgeSend,
-    rootFollowPreviewActive: e.rootFollowPreviewActive,
-    rootFollowPlayfieldInside: e.rootFollowPlayfieldInside,
-    playfieldCursorInside: e.rootFollowPreviewActive || e.rootFollowPlayfieldInside,
-    getCurrentRootHz: e.getCurrentRootHz,
-    getAudioPressureBias: e.getAudioPressureBias,
-    rootFollowPolicy: e.rootFollowPolicy,
-  });
-
-  P.useEffect(() => {
-    const t = e.voiceEngineMode;
-    const usesWorklet =
-      t === "worklet-stable-lane-pilot" ||
-      t === "worklet-stable-lane-primary-audition" ||
-      t === "worklet-granular-pilot" ||
-      t === "worklet-granular-primary-candidate" ||
-      t === "worklet-direct-pilot" ||
-      t === "worklet-shadow" ||
-      t === "worklet-granular-shadow" ||
-      t === "worklet-buffer-shadow";
-    if (!usesWorklet || !e.audioCtx) return;
-    uye({
-      ctx: e.audioCtx,
-      trafficRef: e.trafficRef,
-      reason: "root-follow-worklet-liveness-prime",
-    });
-  }, [e.audioCtx, e.voiceEngineMode, e.trafficRef]);
-}
 
 function ECe(e = typeof location < "u" ? location.search : "") {
   try {

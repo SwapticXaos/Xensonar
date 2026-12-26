@@ -1113,7 +1113,6 @@ function kWe(e) {
           bars: e.meter.bars,
           bpm: e.meter.bpm,
           durationSec: e.meter.intendedLoopDurationSec,
-          donorUseMode: t.donorUseMode,
           materialInterpretationProfile: s,
           carrierIntegralParams: l,
           carrierIntegralRouteSignature: c,

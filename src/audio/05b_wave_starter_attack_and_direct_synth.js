@@ -1004,51 +1004,9 @@ let qq = 0,
 function Dxe(e) {
   return e === "klaviatur" ? "keyboard-hold-gesture-loop" : "enter-hold-gesture-loop";
 }
-function Nxe() {
-  return FT().holdGestureLoopWorkletBridge === !0;
-}
 function Oxe(e) {
-  const t = FT(),
-    n = e.pulse.extendPolicy === "apostrophe-safe-extend" || e.pulse.sustainExtendActive === !0,
+  const n = e.pulse.extendPolicy === "apostrophe-safe-extend" || e.pulse.sustainExtendActive === !0,
     r = Dxe(e.pulse.lane);
-  if (!(t.holdGestureLoopWorkletBridge === !0)) {
-    const p = `hold-gesture-loop-isolated-off:${r}`;
-    return {
-      version: 1,
-      reportKind: "xensonar-wave-starter-gesture-loop-worklet-bridge",
-      generatedAtIso: new Date().toISOString(),
-      lane: e.pulse.lane,
-      keyId: e.pulse.keyId,
-      pulseIndex: e.pulse.pulseIndex,
-      segmentsPerBar: e.pulse.segmentsPerBar,
-      intervalMs: e.pulse.intervalMs,
-      targetHz: e.pulse.targetHz,
-      congestionState: "critical",
-      congestionBrakeReason: "hold-gesture-loop-special-path-isolated-off",
-      pressureBias: 0,
-      activeScheduledToneCount: 0,
-      workletBridge: !1,
-      workletFirst: !1,
-      legacyFallbackPreserved: !1,
-      specialPathAllowed: !1,
-      isolatedOffReason: "hold-gesture-loop-special-path-isolated-off",
-      forceSustainExtend: n,
-      extendPolicy: e.pulse.extendPolicy,
-      sourceIntent: r,
-      microReason: p,
-      options: {
-        waveStarterGestureLoopWorkletBridge: !0,
-        waveStarterGestureLoopWorkletOnly: !0,
-        waveStarterSpecialPathDisabled: !0,
-        microReason: p,
-        forceSustainExtend: n,
-        waveStarterGestureLoopLane: e.pulse.lane,
-        waveStarterGestureLoopPulseIndex: e.pulse.pulseIndex,
-        waveStarterGestureLoopSegmentsPerBar: e.pulse.segmentsPerBar,
-        waveStarterGestureLoopExtendPolicy: e.pulse.extendPolicy
-      }
-    };
-  }
   const o = vxe(),
     i = clampFinite(Math.max(e.pressureBias, Axe(o)), 0, 1),
     s = Math.max(
@@ -1113,7 +1071,7 @@ function Oxe(e) {
       forceSustainExtend: n,
       keyboardGestureSource: "apostrophe-hold",
       waveStarterGestureLoopWorkletBridge: !0,
-      waveStarterGestureLoopWorkletOnly: !t.holdGestureLegacyFallback,
+      waveStarterGestureLoopWorkletOnly: !1,
       waveStarterInstrumentEngineSkeleton: !0,
       waveStarterInstrumentEngineSource: "hold-gesture-loop",
       waveStarterInstrumentEngineSegmentClock: !0,
@@ -1138,7 +1096,7 @@ function Oxe(e) {
     activeScheduledToneCount: s,
     workletBridge: !0,
     workletFirst: !0,
-    legacyFallbackPreserved: t.holdGestureLegacyFallback,
+    legacyFallbackPreserved: !0,
     specialPathAllowed: !0,
     isolatedOffReason: null,
     forceSustainExtend: n,
@@ -1265,7 +1223,6 @@ function E8(e) {
       typeof navigator < "u" && typeof navigator.userAgent == "string"
         ? navigator.userAgent
         : "unknown",
-    r = Ype(),
     a = jxe(),
     o = gxe(),
     i = Mxe(),
@@ -1274,7 +1231,7 @@ function E8(e) {
     c = Vxe(n),
     d = Qxe({
       phase: e.phase,
-      specialPathAllowed: r.holdGestureLoopWorkletBridge,
+      specialPathAllowed: !0,
       bridgeDecision: l,
       instrumentEngineReport: o,
       processorOwnershipReport: i
@@ -1293,7 +1250,6 @@ function E8(e) {
       lastFrame: e.frame ?? null,
       lastPulse: e.pulse ?? null,
       lastBridgeDecision: l,
-      specialPathIsolation: r,
       bridgeReport: a,
       instrumentEngineReport: o,
       processorOwnershipReport: i,
@@ -1796,8 +1752,6 @@ function Jxe({
             b.current = null;
             return;
           }
-          if (!Nxe()) __XenHoldResident.clear();
-          else
             for (const lane of ["wellenstart", "klaviatur"])
               for (const gesture of Object.values(f.current.gestures[lane])) {
                 if (gesture.active && o.current.thunderTiming !== "loose") {
@@ -1817,8 +1771,7 @@ function Jxe({
                   );
                 }
               }
-          const _ = Nxe()
-            ? Nie({
+          const _ = Nie({
                 state: f.current,
                 nowMs: performance.now(),
                 bpm: M(),
@@ -1864,8 +1817,7 @@ function Jxe({
                     __xenHoldMicroVector(U("klaviatur"), w()).join(",")
                   ].join("|")
                 }
-              })
-            : [];
+              });
           for (const G of _) {
             const original = f.current.gestures[G.lane]?.[G.keyId],
               epoch = original?.startedAtMs;

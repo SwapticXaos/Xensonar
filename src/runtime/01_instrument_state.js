@@ -2731,24 +2731,12 @@ const mu = 1100,
         return "classicOffbeat";
     }
   },
-  s2 = (e, t, n) => {
-    let r = Number.isFinite(e) && e > 0 ? e : t;
-    for (; r < t;) r *= 2;
-    for (; r > n;) r /= 2;
-    return clampNum(r, t, n);
-  },
   JJ = () =>
     typeof MediaRecorder > "u"
       ? ""
       : (["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find((t) =>
           MediaRecorder.isTypeSupported(t)
         ) ?? ""),
-  yS = (e, t, n = 1) => {
-    const r = Math.max(1, e),
-      a = Math.max(1, Math.min(256, Math.round(Number.isFinite(t) ? t : 16))),
-      o = Math.max(0.125, Math.min(16, Number.isFinite(n) ? n : 1));
-    return ((240 / r) * o) / a;
-  },
   ZJ = (e, t) => yS(e, t),
   eZ = (e, t, n) => {
     const r = Math.max(1, Math.round(n));

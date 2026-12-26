@@ -1,1095 +1,153 @@
 /**
- * Root-Follow Loop (RFL) — Window Partition Scheduler & Transport Planner
- *
- * Part of js-010-main-bundle. Computes exact loop-cycle note/segment dispatch
- * across contiguous audio scheduling windows with live-tempo glide support and
- * boundary-safe exactly-once event partitioning.
+ * Root-Follow Loop (RFL): plays one scheduler tick of a material loop, and starts, retunes and ends the notes of a synth loop.
+ * Which piece of the loop sounds when is decided in src/ts/runtime/rootFollowMaterial.ts (TS-MOD-35).
  */
 
-async function Fye(e) {
-  const {
-      ctx: t,
-      entry: n,
-      quantizeBpm: r,
-      rootFollowLoopTimeMode: a,
-      refs: o,
-      dynamicRefs: i,
-      transportAnchor: s
-    } = e,
-    __lfBpm = r,
-    l = o.cacheRef.current.get(n.id);
-  if (!l || !o.gainRef.current)
-    return {
-      nextSliceStart: e.nextSliceStart,
-      sessionAnchorHz: e.sessionAnchorHz,
-      materialSmoothedRootHz: e.materialSmoothedRootHz ?? null,
-      delayMs: 16
-    };
-  const generation = o.tokenRef.current,
-    ownerGain = o.gainRef.current,
-    alive = () =>
-      o.tokenRef.current === generation && o.gainRef.current === ownerGain && t.state !== "closed",
-    cancelled = () => ({
-      nextSliceStart: e.nextSliceStart,
-      sessionAnchorHz: e.sessionAnchorHz,
-      materialSmoothedRootHz: e.materialSmoothedRootHz ?? null,
-      delayMs: 20
+const RFL_NODE_CLEANUP_MS = 1200;
+
+/** A cycle below 25 ms cannot be played. Says so once per loop and clock, then lets the scheduler wait. */
+function warnRflCycleTooShort(refs, detail) {
+  const key = [refs.tokenRef.current, ...Object.values(detail)].join("|");
+  if (refs.__xenFMB04LastUnsupported === key) return;
+  refs.__xenFMB04LastUnsupported = key;
+  console.warn("[xensonar][fractional-root-follow] Cannot play cycle below 25ms:", detail);
+}
+
+async function renderRflMaterial(e) {
+  const { ctx, entry, quantizeBpm, refs, dynamicRefs } = e;
+  const { nextWindowTime, planMaterialRun, clampRootHz } = __XenTs_rootFollowMaterial;
+  const { MIN_CYCLE_SEC, requestedCycleSec, resolveMaterialClock } = __XenTs_rootFollowMaterial;
+  let { nextSliceStart, sessionAnchorHz, materialSmoothedRootHz = null } = e;
+  const waitFor = (delayMs) => ({ nextSliceStart, sessionAnchorHz, materialSmoothedRootHz, delayMs });
+  const buffer = refs.cacheRef.current.get(entry.id);
+  const bus = refs.gainRef.current;
+  if (!buffer || !bus) return waitFor(16);
+
+  // A material of less than one bar keeps its short cycle; whole bars never go below a quarter second.
+  const barSec = (60 / Math.max(40, quantizeBpm || 108)) * 4;
+  const fractionalBars = Number.isFinite(entry.bars) && entry.bars > 0 && entry.bars < 1;
+  const cycleSec = fractionalBars
+    ? barSec * entry.bars * tV(e.rootFollowLoopTimeMode)
+    : Math.max(0.25, barSec * Hw(entry, e.rootFollowLoopTimeMode));
+  const slot = e.impulseRasterWindow && !e.impulseRasterWindow.bypass ? e.impulseRasterWindow : null;
+  if (fractionalBars && !(Math.min(cycleSec, requestedCycleSec(cycleSec, slot)) >= MIN_CYCLE_SEC)) {
+    warnRflCycleTooShort(refs, {
+      entryId: entry.id,
+      materialBars: entry.bars,
+      baseDurationSec: cycleSec,
+      effectiveDurationSec: requestedCycleSec(cycleSec, slot),
+      bpm: quantizeBpm,
+      timeMode: e.rootFollowLoopTimeMode
     });
-  let c = 1200;
-  const d = Nbe({ refs: o, getCleanupDelayMs: () => c }),
-    p = eW({ refs: o, getCleanupDelayMs: () => c }),
-    f = qV(),
-    b = (60 / Math.max(40, r || 108)) * 4,
-    fractionalBars = Number.isFinite(n?.bars) && n.bars > 0 && n.bars < 1,
-    g = fractionalBars ? n.bars * tV(a) : Hw(n, a),
-    y = fractionalBars ? b * g : Math.max(0.25, b * g),
-    x = Sye({
-      baseDesiredLoopDur: y,
-      transportAnchor: s,
-      impulseRasterWindow: e.impulseRasterWindow ?? null
-    }),
-    {
-      impulseRasterWindow: A,
-      desiredLoopDur: M,
-      materialTransportAnchor: v,
-      materialRenderHorizonEnd: w,
-      impulseRasterSpeedFactor: R,
-      clockInterpretation: k
-    } = x,
-    I = Math.max(0, Math.min(l.duration - 0.01, n.loopStartSec ?? 0)),
-    E = Math.max(I + 0.01, Math.min(l.duration, n.loopEndSec ?? l.duration)),
-    F = Math.max(0.01, E - I),
-    L = i.granulationModeRef.current,
-    B = tW({ policy: e.rootFollowPolicy, pressureBias: e.audioPressureBias ?? 0 }),
-    materialSettings = __f442RFLMaterialSettings(o, i.granularSettingsRef.current, L, B),
-    O =
-      fractionalBars && M < 0.25
-        ? { ...materialSettings.settings, qualityMode: "fragment" }
-        : materialSettings.settings,
-    T = fractionalBars && M < 0.25 ? vG(O) : materialSettings.tuning;
-  // FMB04: A short loop must never be silently enlarged to the 25 ms window floor.
-  // Resident/raw Worklets remain protected by their 250 ms validator.  The short
-  // fractional path uses the existing legacy fragmentation and pitch/phase engine.
-  // Other (whole-bar) material remains on its original route.
-  if (fractionalBars) {
-    const rawImpulse = A
-      ? A.clockMode === "mute-pattern"
-        ? Number(A.rootFollowWindowDurationSec)
-        : Math.min(y, Number(A.slotDurationSec))
-      : y;
-    if (!(y >= yye) || !(rawImpulse >= yye)) {
-      const key = [
-        o.tokenRef.current,
-        n.id,
-        n.bars,
-        r,
-        a,
-        A?.clockMode ?? "normal",
-        rawImpulse
-      ].join("|");
-      if (o.__xenFMB04LastUnsupported !== key) {
-        o.__xenFMB04LastUnsupported = key;
-        console.warn("[xensonar][fractional-root-follow] Cannot play cycle below 25ms:", {
-          entryId: n.id,
-          materialBars: n.bars,
-          baseDurationSec: y,
-          effectiveDurationSec: rawImpulse,
-          bpm: r,
-          timeMode: a
-        });
-        Fn(o.trafficRef?.current, {
-          subsystem: "root-follow",
-          kind: "fractional-cycle-unsupported",
-          audioNowSec: t.currentTime,
-          detail: {
-            entryId: n.id,
-            materialBars: n.bars,
-            baseDurationSec: y,
-            effectiveDurationSec: rawImpulse,
-            reason: "below-25ms-legacy-window"
-          }
-        });
-      }
-      return {
-        nextSliceStart: e.nextSliceStart,
-        sessionAnchorHz: e.sessionAnchorHz,
-        materialSmoothedRootHz: e.materialSmoothedRootHz ?? null,
-        delayMs: 250,
-        unsupportedReason: "fractional-root-follow-below-25ms"
-      };
+    return waitFor(250);
+  }
+
+  const clock = resolveMaterialClock(cycleSec, e.transportAnchor, slot);
+  const loopStartSec = Math.max(0, Math.min(buffer.duration - 0.01, entry.loopStartSec ?? 0));
+  const loopEndSec = Math.max(loopStartSec + 0.01, Math.min(buffer.duration, entry.loopEndSec ?? buffer.duration));
+  const material = __f442RFLMaterialSettings(
+    refs,
+    dynamicRefs.granularSettingsRef.current,
+    dynamicRefs.granulationModeRef.current,
+    densityUnderLoad(e.audioPressureBias ?? 0)
+  );
+  // FMB04: cycles below a quarter second are always cut into fragments; the worklet does not take them.
+  const shortCycle = fractionalBars && clock.cycleSec < 0.25;
+  const settings = shortCycle ? { ...material.settings, qualityMode: "fragment" } : material.settings;
+  const tuning = shortCycle ? vG(settings) : material.tuning;
+  const mode = settings.qualityMode === "fragment" ? "fragment" : "flowing";
+  const liveRootHz = clampRootHz(__XenBassGrid.quantizeRFL(dynamicRefs.getCurrentRootHzRef.current()));
+  const bed = rflBedFor(ctx, bus);
+  bed.setLevel(dynamicRefs.volumeRef.current);
+
+  const token = refs.tokenRef.current;
+  const stepSec = settings.stepMs / 1000;
+  const leadSec = Math.max(settings.startLeadMs, ctx._cid ? 45 : 0) / 1000;
+  const firstWindowSec = nextWindowTime(nextSliceStart, ctx.currentTime, leadSec, stepSec, clock.anchorSec);
+  const resident = await Nne({
+    ctx,
+    refs,
+    buffer,
+    entryId: entry.id,
+    destination: bed.input,
+    eligible: (settings.qualityMode === "base" || settings.qualityMode === "fragment") && !slot && !shortCycle,
+    firstWindowSec,
+    program: {
+      warp: __XenLiveTempo.warpSpec(clock.anchorSec, quantizeBpm),
+      mode: settings.qualityMode,
+      transportAnchorSec: clock.anchorSec,
+      desiredLoopDurationSec: clock.cycleSec,
+      loopStartSec,
+      loopEndSec,
+      stepSec,
+      windowSec: settings.windowMs / 1000,
+      rawTargetHz: liveRootHz,
+      entryRootHz: entry.rootHz ?? null,
+      sessionAnchorHz,
+      smoothedRootHz: materialSmoothedRootHz,
+      tuning
     }
+  });
+  if (refs.tokenRef.current !== token || !refs.gainRef.current) return waitFor(20);
+  if (resident.handled) {
+    nextSliceStart = firstWindowSec;
+    return waitFor(20);
   }
-  {
-    const Ie = o.tokenRef.current,
-      Qe =
-        !f &&
-        (O.qualityMode === "base" || O.qualityMode === "fragment") &&
-        !A &&
-        !(fractionalBars && M < 0.25) &&
-        hW(e.rootFollowPolicy?.voiceEngineMode),
-      Ne = Qe && !(fractionalBars && M < 0.25) ? v3(t, o.gainRef.current) : null;
-    Ne &&
-      (Ne.drosselnWalzeBedOnly(),
-      Ne.setElasticGain(Math.max(1e-4, Math.min(0.32, i.volumeRef.current * 0.92)), 0.038));
-    const Ue = O.stepMs / 1e3,
-      Ye = Math.max(
-        e.nextSliceStart,
-        rs({
-          transportAnchor: v,
-          stepSec: Ue,
-          earliestStart: Math.max(t.currentTime + Math.max(O.startLeadMs, t._cid ? 45 : 0) / 1e3, v)
-        })
-      ),
-      Ve = await Nne({
-        ctx: t,
-        refs: o,
-        buffer: l,
-        entryId: n.id,
-        destination: Ne?.getElasticDestination() ?? o.gainRef.current,
-        eligible: Qe,
-        firstWindowSec: Ye,
-        program: {
-          warp: __XenLiveTempo.warpSpec(v, __lfBpm),
-          mode: O.qualityMode,
-          transportAnchorSec: v,
-          desiredLoopDurationSec: M,
-          loopStartSec: I,
-          loopEndSec: E,
-          stepSec: Ue,
-          windowSec: O.windowMs / 1e3,
-          rawTargetHz: clampNum(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
-          entryRootHz: n.rootHz ?? null,
-          sessionAnchorHz: e.sessionAnchorHz,
-          smoothedRootHz: e.materialSmoothedRootHz ?? null,
-          tuning: T
-        }
-      });
-    if (o.tokenRef.current !== Ie || !o.gainRef.current)
-      return {
-        nextSliceStart: e.nextSliceStart,
-        sessionAnchorHz: e.sessionAnchorHz,
-        materialSmoothedRootHz: e.materialSmoothedRootHz ?? null,
-        delayMs: 20
-      };
-    if (Ve.handled)
-      return {
-        nextSliceStart: Ye,
-        sessionAnchorHz: e.sessionAnchorHz,
-        materialSmoothedRootHz: e.materialSmoothedRootHz ?? null,
-        delayMs: 20
-      };
-    Ve.resume && (e = { ...e, ...Ve.resume });
-  }
-  if (ube() && O.qualityMode === "base" && !A) {
-    const Ie = O.stepMs / 1e3,
-      Qe = O.windowMs / 1e3,
-      Ne = O.startLeadMs / 1e3,
-      Ue = Math.max(0.012, Math.min(0.08, Ie)),
-      Ye = Math.max(t.currentTime + Ne, v);
-    let Ve = Math.max(e.nextSliceStart, rs({ transportAnchor: v, stepSec: Ie, earliestStart: Ye }));
-    (Ve < t.currentTime - Qe &&
-      (Ve = rs({ transportAnchor: v, stepSec: Ie, earliestStart: t.currentTime + Ne })),
-      (Ve = W2({
-        ctx: t,
-        refs: o,
-        nextSliceStart: Ve,
-        transportAnchor: v,
-        sliceStepSec: Ie,
-        minimumLeadInSec: Ne,
-        mode: "flowing",
-        envelope: B
-      })));
-    const tt = V2({
-        liveTempoBpm: __lfBpm,
-        ctx: t,
-        entryId: n.id,
-        loopStart: I,
-        loopEnd: E,
-        sourceDuration: F,
-        desiredLoopDur: M,
-        transportAnchor: v,
-        planSequence: Math.max(1, Math.floor(t.currentTime * 1e3)),
-        sessionAnchorHz: e.sessionAnchorHz,
-        previousSmoothedRootHz: e.materialSmoothedRootHz ?? null,
-        rawLiveTargetHz: clampNum(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
-        stepSec: Ie,
-        densityScale: B.densityScale,
-        gainBase: 1,
-        stableLaneBlend: 1,
-        legacyBlend: 0
+  if (resident.resume) ({ nextSliceStart, sessionAnchorHz, materialSmoothedRootHz } = { ...waitFor(0), ...resident.resume });
+
+  const run = planMaterialRun({
+    mode,
+    nowSec: ctx.currentTime,
+    plannedSec: nextSliceStart,
+    clock,
+    tempo: {
+      gliding: __XenLiveTempo.mappedFor(quantizeBpm),
+      elapsed: (timeSec) => __XenLiveTempo.warpElapsed(timeSec, clock.anchorSec, quantizeBpm),
+      timeAt: (elapsedSec) =>
+        __XenLiveTempo.fromFollower(clock.anchorSec + elapsedSec, clock.anchorSec, quantizeBpm)
+    },
+    loopStartSec,
+    loopEndSec,
+    settings,
+    raster: !!slot,
+    liveRootHz,
+    entryRootHz: entry.rootHz ?? null,
+    sessionAnchorHz,
+    smoothedRootHz: materialSmoothedRootHz,
+    rateFor: (targetHz, anchorHz) => UF({ targetHz, anchorHz }).elasticRate
+  });
+  const registerNode = Nbe({ refs, getCleanupDelayMs: () => RFL_NODE_CLEANUP_MS });
+  const registerGrain = eW({ refs, getCleanupDelayMs: () => RFL_NODE_CLEANUP_MS });
+  for (const slice of run.slices)
+    c6({
+      ctx,
+      destination: bed.input,
+      buffer,
+      plan: XP({
+        buffer,
+        sourceEndSec: loopEndSec,
+        currentTime: ctx.currentTime,
+        noteStart: slice.startSec,
+        noteEnd: slice.endSec,
+        nominalDur: slice.durationSec,
+        safeOffsetSec: slice.offsetSec,
+        sliceDurationSec: slice.lengthSec,
+        playbackRate: slice.rate,
+        quality: mode === "fragment" ? "fragment" : "base",
+        tuning,
+        minimumScheduleLeadSec: slice.minLeadSec
       }),
-      dt = await dbe({
-        entryId: n.id,
-        buffer: l,
-        loopStartSec: I,
-        loopEndSec: E,
-        desiredLoopDurationSec: M,
-        sourceOffsetSec: tt.plan.sourceOffsetSec,
-        playbackRate: tt.plan.playbackRate,
-        volume: i.volumeRef.current,
-        leadSec: Ue,
-        requestedAtMs: typeof performance < "u" ? performance.now() : Date.now()
-      });
-    if (!alive()) return cancelled();
-    if (dt.owned) {
-      __f49AllowRFLProbe(o, t, "grain-window") &&
-        Fn(o.trafficRef?.current, {
-          subsystem: "root-follow",
-          kind: "grain-window",
-          audioNowSec: t.currentTime,
-          detail: {
-            mode: "flowing",
-            entryId: n.id,
-            routing: "xnc-resident-rfl-direct-state",
-            reason: dt.reason ?? null,
-            playbackRate: tt.plan.playbackRate,
-            targetHz: tt.plan.targetHz,
-            sourceOffsetSec: tt.plan.sourceOffsetSec
-          }
-        });
-      const gt = Ve + Ie,
-        Te = Math.max(A ? 8 : 16, Math.min(250, Ie * 500));
-      return {
-        nextSliceStart: gt,
-        sessionAnchorHz: tt.sessionAnchorHz,
-        materialSmoothedRootHz: tt.materialSmoothedRootHz,
-        delayMs: Te
-      };
-    }
-  }
-  const _ =
-      fractionalBars && M < 0.25 ? "legacy" : (e.rootFollowPolicy?.voiceEngineMode ?? "legacy"),
-    G = wye(_),
-    j = G === "worklet-granular-primary-candidate",
-    N = G === "worklet-stable-lane-primary-audition",
-    W = G === "worklet-stable-lane-pilot" || N,
-    V = G === "worklet-granular-pilot" || W || j,
-    U = G === "worklet-buffer-shadow",
-    H = G === "worklet-granular-shadow" || U || V;
-  _ !== G &&
-    Fn(o.trafficRef?.current, {
-      subsystem: "root-follow",
-      kind: "worklet-material-engine-demoted",
-      audioNowSec: t.currentTime,
-      detail: {
-        requestedRootFollowVoiceEngineMode: _,
-        safeRootFollowVoiceEngineMode: G,
-        reason:
-          "electron-browser-reference-restore-keeps-worklet-auditions-out-of-default-material-path"
-      }
+      noteEnd: slice.endSec,
+      registerNode,
+      registerGrain,
+      pressureSource: "root-follow-material-grain"
     });
-  const q = Rye(G) ? dW(bye(t)) : Pye,
-    K = W
-      ? Cye({
-          stableLanePlanAcked: q.stableLanePlanAcked,
-          stableLaneBufferAcked: q.stableLaneBufferAcked,
-          stableLaneRenderedFrameCount: q.stableLaneRenderedFrameCount,
-          stableLaneRenderedFrameDelta: q.stableLaneRenderedFrameDelta,
-          stableLaneActiveRenderQuantumCount: q.stableLaneActiveRenderQuantumCount,
-          activeRenderQuantumCount: q.activeRenderQuantumCount,
-          lastStableLaneFrameAdvanceAtMs: q.lastStableLaneFrameAdvanceAtMs,
-          processLoopActive: q.processLoopActive,
-          processorErrorCount: q.processorErrorCount,
-          lastMessageAtMs: q.lastMessageAtMs,
-          lastStableLaneAckAtMs: q.lastStableLaneAckAtMs,
-          primaryAudition: N
-        })
-      : Iye,
-    Y = j && q.pilotHealth === "pilot-ready" && q.granularAccepted > 0 && q.granularBufferAvailable,
-    J = ate({
-      stableLaneEnabled: W,
-      stableLaneProven: K.stableLaneProven,
-      stableLaneReliefReady: K.stableLaneReliefReady,
-      stableLaneWarmupReason: K.stableLaneWarmupReason,
-      fallbackReason: K.fallbackReason,
-      primaryCandidateCanMuteLegacy: Y,
-      stableLanePrimaryAuditionReady: N && K.stableLaneProven && K.legacyBlend <= 0.001
-    }),
-    Z =
-      W && K.legacyBlend < 0.999
-        ? (() => {
-            const Ie = t.createGain();
-            return (
-              (Ie.gain.value = 1),
-              typeof Ie.gain.setTargetAtTime == "function"
-                ? Ie.gain.setTargetAtTime(K.legacyBlend, t.currentTime, 0.055)
-                : (Ie.gain.value = K.legacyBlend),
-              Ie.connect(o.gainRef.current),
-              d(Ie),
-              Fn(o.trafficRef?.current, {
-                subsystem: "root-follow",
-                kind: "worklet-stable-lane-blend",
-                audioNowSec: t.currentTime,
-                detail: {
-                  legacyBlend: K.legacyBlend,
-                  stableLaneBlend: K.stableLaneBlend,
-                  stableLaneProven: K.stableLaneProven,
-                  stableLaneReliefReady: K.stableLaneReliefReady,
-                  stableLaneWarmupReason: K.stableLaneWarmupReason,
-                  stableLaneFallbackReason: K.fallbackReason,
-                  stableLaneRenderedFrameCount: q.stableLaneRenderedFrameCount,
-                  stableLaneRenderedFrameDelta: q.stableLaneRenderedFrameDelta,
-                  stableLaneActiveRenderQuantumCount: q.stableLaneActiveRenderQuantumCount,
-                  activeRenderQuantumCount: q.activeRenderQuantumCount,
-                  lastStableLaneFrameAdvanceAtMs: q.lastStableLaneFrameAdvanceAtMs,
-                  rootFollowVoiceEngineMode: G,
-                  requestedRootFollowVoiceEngineMode: _,
-                  legacyReliefGate: J,
-                  legacyReliefGateSource:
-                    J === "stable-lane-primary-audition"
-                      ? "stable-lane-primary-audition"
-                      : J === "stable-lane-sustained-relief"
-                        ? "stable-lane-sustained-relief"
-                        : J === "stable-lane-warmup"
-                          ? "stable-lane-warmup"
-                          : J === "stable-lane-fallback"
-                            ? "stable-lane-fallback"
-                            : "no-relief",
-                  stableLanePlanAcked: q.stableLanePlanAcked,
-                  stableLaneBufferAcked: q.stableLaneBufferAcked
-                }
-              }),
-              Ie
-            );
-          })()
-        : o.gainRef.current,
-    te = Z ? v3(t, Z) : null;
-  te
-    ? (te.drosselnWalzeBedOnly(),
-      te.setElasticGain(Math.max(1e-4, Math.min(0.32, i.volumeRef.current * 0.92)), 0.038))
-    : lbe(t)?.drosseln();
-  const X = te ? te.getElasticDestination() : Z;
-  let Q = Math.max(1, Math.floor(t.currentTime * 1e3)),
-    ne = null,
-    ee =
-      H && !W
-        ? Gbe({
-            mode: O.qualityMode === "fragment" ? "fragment" : "flowing",
-            entryId: n.id,
-            audioNowSec: t.currentTime,
-            transportAnchorSec: v,
-            desiredLoopDurationSec: M,
-            sourceDurationSec: F,
-            loopStartSec: I,
-            loopEndSec: E,
-            envelope: B,
-            settings: O,
-            hasSampleBufferTransfer: U || V,
-            activeAudioPath: V
-          })
-        : null;
-  const ie =
-      U || (V && !W)
-        ? B3({
-            entryId: n.id,
-            audioNowSec: t.currentTime,
-            buffer: l,
-            loopStartSec: I,
-            loopEndSec: E
-          })
-        : null,
-    de = W ? Wbe({ entryId: n.id, buffer: l, loopStartSec: I, loopEndSec: E }) : null,
-    oe = W
-      ? () => {
-          const Ie = Math.max(512, Math.ceil((E - I) * Math.max(1, l.sampleRate || 44100)));
-          return B3({
-            entryId: n.id,
-            audioNowSec: t.currentTime,
-            buffer: l,
-            loopStartSec: I,
-            loopEndSec: E,
-            maxTransferFrames: Ie,
-            diagnosticStats: !1
-          });
-        }
-      : null;
-  if (
-    (U && ie && hye({ ctx: t, audioNowSec: t.currentTime, transfer: ie, trafficRef: o.trafficRef }),
-    O.qualityMode !== "fragment")
-  ) {
-    const Ie = O.leadMs / 1e3,
-      Qe = O.stepMs / 1e3,
-      Ne = O.windowMs / 1e3,
-      Ue = O.startLeadMs / 1e3,
-      Ye = Math.max(t.currentTime + Ue, v);
-    let Ve = Math.max(e.nextSliceStart, rs({ transportAnchor: v, stepSec: Qe, earliestStart: Ye }));
-    (Ve < t.currentTime - Ne &&
-      (Ve = rs({ transportAnchor: v, stepSec: Qe, earliestStart: t.currentTime + Ue })),
-      (Ve = W2({
-        ctx: t,
-        refs: o,
-        nextSliceStart: Ve,
-        transportAnchor: v,
-        sliceStepSec: Qe,
-        minimumLeadInSec: Ue,
-        mode: "flowing",
-        envelope: B
-      })));
-    let tt = e.sessionAnchorHz,
-      dt = e.materialSmoothedRootHz ?? null;
-    if (W) {
-      const ut = V2({
-        liveTempoBpm: __lfBpm,
-        ctx: t,
-        entryId: n.id,
-        loopStart: I,
-        loopEnd: E,
-        sourceDuration: F,
-        desiredLoopDur: M,
-        transportAnchor: v,
-        planSequence: Q++,
-        sessionAnchorHz: tt,
-        previousSmoothedRootHz: dt,
-        rawLiveTargetHz: clampNum(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
-        stepSec: Qe,
-        densityScale: B.densityScale,
-        gainBase: K.stableLaneProven ? 0.058 : 0.042,
-        stableLaneBlend: K.stableLaneBlend,
-        legacyBlend: K.legacyBlend
-      });
-      ((ne = ut.plan),
-        (tt = ut.sessionAnchorHz),
-        (dt = ut.materialSmoothedRootHz),
-        Fn(o.trafficRef?.current, {
-          subsystem: "root-follow",
-          kind: "worklet-shadow-bridge",
-          audioNowSec: t.currentTime,
-          detail: {
-            mode: "flowing-state-plan",
-            source: "root-follow-material-renderer",
-            eventType: "worklet-stable-lane-state-plan",
-            planSequence: ne.planSequence,
-            targetHz: ne.targetHz,
-            anchorHz: ne.anchorHz,
-            playbackRate: ne.playbackRate,
-            densityScale: ne.densityScale,
-            stableLaneBlend: ne.stableLaneBlend,
-            legacyBlend: ne.legacyBlend,
-            stableLaneProven: K.stableLaneProven,
-            stableLaneReliefReady: K.stableLaneReliefReady,
-            stableLaneWarmupReason: K.stableLaneWarmupReason,
-            stableLaneFallbackReason: K.fallbackReason,
-            stableLaneRenderedFrameCount: q.stableLaneRenderedFrameCount,
-            stableLaneRenderedFrameDelta: q.stableLaneRenderedFrameDelta,
-            stableLaneActiveRenderQuantumCount: q.stableLaneActiveRenderQuantumCount,
-            activeRenderQuantumCount: q.activeRenderQuantumCount,
-            lastStableLaneFrameAdvanceAtMs: q.lastStableLaneFrameAdvanceAtMs
-          }
-        }));
-    }
-    c = 1200;
-    const gt = Math.min(t.currentTime + Ie, w),
-      Ge = [];
-    for (; Ve < gt;) {
-      const ut = w3(Ve - v, M),
-        at = Math.max(0.001, M - ut),
-        qe = Math.max(0.001, w - Ve),
-        mt = Math.min(Ne, at, qe),
-        It = clampNum(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
-        Ct = R3({
-          liveTempoBpm: __lfBpm,
-          buffer: l,
-          currentTimeSec: t.currentTime,
-          mode: "flowing",
-          windowStartSec: Ve,
-          windowDurationSec: mt,
-          transportAnchorSec: v,
-          desiredLoopDurationSec: M,
-          loopStartSec: I,
-          loopEndSec: E,
-          previousSmoothedRootHz: dt,
-          rawTargetHz: It,
-          entryRootHz: n.rootHz ?? null,
-          sessionAnchorHz: tt,
-          stepSec: Qe,
-          tuning: T,
-          minimumScheduleLeadSec: Math.min(0.018, Math.max(0.004, Qe * 0.5)),
-          crisis: {
-            densityScale: B.densityScale,
-            densityReduction: B.densityReduction,
-            lateGrainStrategy: B.lateGrainStrategy,
-            staleWindowMs: B.staleWindowMs
-          },
-          impulse: A
-            ? {
-                globalSlot: A.globalSlot,
-                cycleSlotIndex: A.cycleSlotIndex,
-                counterIndex: A.counterIndex,
-                counterDiv: A.policy.counterDiv,
-                cycleDiv: A.policy.cycleDiv,
-                slotStartSec: A.slotStartSec,
-                slotEndSec: A.slotEndSec,
-                rootFollowWindowStartSec: A.rootFollowWindowStartSec,
-                rootFollowWindowEndSec: A.rootFollowWindowEndSec,
-                rootFollowWindowDurSec: A.rootFollowWindowDurationSec,
-                clockMode: A.clockMode,
-                sourceCycleDurSec: y,
-                renderLoopDurSec: M,
-                speedFactor: R,
-                clockInterpretation: k
-              }
-            : null
-        });
-      if (!Ct) {
-        Ve += Qe;
-        continue;
-      }
-      ((dt = Ct.nextSmoothedRootHz), (tt = Ct.nextSessionAnchorHz));
-      const St = Ct.targetHz,
-        At = Ct.anchorHz,
-        Et = { elasticRate: Ct.playbackRate },
-        Se = Ct.slices[0],
-        be = Se?.sourceOffsetSec ?? I,
-        ve = Se?.sourceDurationSec ?? F;
-      (Fn(o.trafficRef?.current, {
-        subsystem: "root-follow",
-        kind: "render-window",
-        audioNowSec: t.currentTime,
-        detail: {
-          mode: O.preset === "custom" ? "custom-live-anchor-slice" : "flowing-live-anchor-slice",
-          targetHz: St,
-          anchorHz: At,
-          playbackRate: Et.elasticRate,
-          windowStart: Ve,
-          windowDur: mt,
-          granular: {
-            powerMode: O.powerMode,
-            microDensity: O.microDensity,
-            sourceSpread: O.sourceSpread,
-            jitter: O.jitter,
-            maxGrainsPerWindow: O.maxGrainsPerWindow,
-            impulseRaster: A
-              ? {
-                  globalSlot: A.globalSlot,
-                  cycleSlotIndex: A.cycleSlotIndex,
-                  counterIndex: A.counterIndex,
-                  counterDiv: A.policy.counterDiv,
-                  cycleDiv: A.policy.cycleDiv,
-                  slotStartSec: A.slotStartSec,
-                  slotEndSec: A.slotEndSec,
-                  rootFollowWindowStartSec: A.rootFollowWindowStartSec,
-                  rootFollowWindowEndSec: A.rootFollowWindowEndSec,
-                  rootFollowWindowDurSec: A.rootFollowWindowDurationSec,
-                  clockMode: A.clockMode,
-                  sourceCycleDurSec: y,
-                  renderLoopDurSec: M,
-                  renderFragmentDurSec: M,
-                  speedFactor: R,
-                  clockInterpretation: k
-                }
-              : null,
-            crisis: {
-              densityScale: B.densityScale,
-              densityReduction: B.densityReduction,
-              lateGrainStrategy: B.lateGrainStrategy,
-              staleWindowMs: B.staleWindowMs
-            }
-          }
-        }
-      }),
-        Fn(o.trafficRef?.current, {
-          subsystem: "root-follow",
-          kind: "retune-sample",
-          audioNowSec: t.currentTime,
-          detail: { targetHz: St, rawTargetHz: It, anchorHz: At, playbackRate: Et.elasticRate }
-        }),
-        ee &&
-          F3(ee, {
-            mode: "flowing",
-            quality: "base",
-            windowStartSec: Ve,
-            windowDurationSec: mt,
-            sourceOffsetSec: Math.max(I, Math.min(E - 0.02, be)),
-            sourceDurationSec: Math.min(F, ve),
-            playbackRate: Et.elasticRate,
-            targetHz: St,
-            anchorHz: At,
-            densityScale: B.densityScale
-          }),
-        W &&
-          (ne = {
-            entryId: n.id,
-            planSequence: Q++,
-            loopStartSec: I,
-            loopEndSec: E,
-            sourceOffsetSec: Math.max(I, Math.min(E - 0.02, be)),
-            playbackRate: Et.elasticRate,
-            targetHz: St,
-            anchorHz: At,
-            gain:
-              (K.stableLaneProven ? 0.062 : 0.055) * Math.max(0.35, Math.min(1, B.densityScale)),
-            densityScale: B.densityScale,
-            stableLaneBlend: K.stableLaneBlend,
-            legacyBlend: K.legacyBlend
-          }),
-        Y
-          ? Fn(o.trafficRef?.current, {
-              subsystem: "root-follow",
-              kind: "worklet-primary-candidate-mutes-legacy-slice",
-              audioNowSec: t.currentTime,
-              detail: {
-                mode: "flowing",
-                reason: "pilot-health-ready",
-                legacyReliefGate: "granular-primary-health",
-                stableLaneReliefReady: K.stableLaneReliefReady,
-                stableLaneWarmupReason: K.stableLaneWarmupReason,
-                stableLaneFallbackReason: K.fallbackReason,
-                targetHz: St,
-                anchorHz: At,
-                playbackRate: Et.elasticRate,
-                windowStart: Ve,
-                windowDur: mt,
-                pilotHealth: q
-              }
-            })
-          : Q3({
-                stableLaneEnabled: W,
-                stableLaneReliefReady: K.stableLaneReliefReady,
-                primaryCandidateCanMuteLegacy: Y
-              })
-            ? U3({
-                refs: o,
-                ctx: t,
-                mode: "flowing",
-                reason: "stable-lane-sustained-replaces-legacy-material-slice",
-                targetHz: St,
-                anchorHz: At,
-                playbackRate: Et.elasticRate,
-                windowStart: Ve,
-                windowDur: mt,
-                stableLaneBlend: K.stableLaneBlend,
-                legacyBlend: K.legacyBlend,
-                stableLaneReliefReady: K.stableLaneReliefReady,
-                stableLaneRenderedFrameCount: q.stableLaneRenderedFrameCount,
-                stableLaneRenderedFrameDelta: q.stableLaneRenderedFrameDelta,
-                stableLaneActiveRenderQuantumCount: q.stableLaneActiveRenderQuantumCount,
-                activeRenderQuantumCount: q.activeRenderQuantumCount,
-                lastStableLaneFrameAdvanceAtMs: q.lastStableLaneFrameAdvanceAtMs
-              })
-            : f
-              ? Ge.push({
-                  plan: Ct,
-                  request: {
-                    entryId: n.id,
-                    buffer: l,
-                    plan: Ct,
-                    audioNowSec: t.currentTime,
-                    requestedAtMs: typeof performance < "u" ? performance.now() : Date.now(),
-                    volume: i.volumeRef.current
-                  }
-                })
-              : oy({
-                  ctx: t,
-                  destination: X,
-                  buffer: l,
-                  plan: Ct,
-                  registerNode: d,
-                  registerGrain: p
-                }),
-        (Ve += Qe));
-    }
-    for (let ut = 0; ut < Ge.length; ut += 8) {
-      const at = Ge.slice(ut, ut + 8),
-        qe = t.currentTime,
-        mt = typeof performance < "u" ? performance.now() : Date.now(),
-        It = await M3(at.map((Ct) => ({ ...Ct.request, audioNowSec: qe, requestedAtMs: mt })));
-      if (!alive()) return cancelled();
-      for (let Ct = 0; Ct < at.length; Ct++) {
-        const St = at[Ct],
-          At = It[Ct] ?? { owned: !1, reason: "missing-native-result" };
-        At.owned
-          ? (String(At.reason ?? "").startsWith("xnc-resident-rfl-owned") ||
-              k3({
-                ctx: t,
-                forgeSend: i.getForgeSendRef.current(),
-                volume: i.volumeRef.current,
-                buffer: l,
-                plan: St.plan,
-                registerNode: d
-              }),
-            __f49AllowRFLProbe(o, t, "grain-window") &&
-              Fn(o.trafficRef?.current, {
-                subsystem: "root-follow",
-                kind: "grain-window",
-                audioNowSec: t.currentTime,
-                detail: {
-                  mode: "flowing",
-                  entryId: n.id,
-                  routing: String(At.reason ?? "").startsWith("xnc-resident-rfl-owned")
-                    ? "xnc-resident-rfl"
-                    : "native-rhythm+browser-forge-aux",
-                  reason: At.reason ?? null
-                }
-              }))
-          : oy({
-              ctx: t,
-              destination: X,
-              buffer: l,
-              plan: St.plan,
-              registerNode: d,
-              registerGrain: p
-            });
-      }
-    }
-    W && ne && de && oe
-      ? W3({
-          ctx: t,
-          audioNowSec: t.currentTime,
-          transferIdentity: de,
-          createTransfer: oe,
-          lanePlan: ne,
-          trafficRef: o.trafficRef
-        })
-      : ee &&
-        ee.windows.length > 0 &&
-        (V && ie
-          ? H3({
-              ctx: t,
-              audioNowSec: t.currentTime,
-              transfer: ie,
-              plan: ee,
-              trafficRef: o.trafficRef
-            })
-          : G3({ ctx: t, audioNowSec: t.currentTime, plan: ee, trafficRef: o.trafficRef }));
-    const Te = A ? 8 : 16,
-      rt = A ? Math.min(Ie, 0.06) : Ie,
-      lt = Math.max(Te, Math.min(250, (Ve - t.currentTime - rt) * 1e3));
-    return { nextSliceStart: Ve, sessionAnchorHz: tt, materialSmoothedRootHz: dt, delayMs: lt };
-  }
-  const ue = O.leadMs / 1e3,
-    fe = O.stepMs / 1e3,
-    he = O.windowMs / 1e3,
-    re = O.startLeadMs / 1e3,
-    le = Math.max(t.currentTime + re, v);
-  let Ae = Math.max(e.nextSliceStart, rs({ transportAnchor: v, stepSec: fe, earliestStart: le }));
-  (Ae < t.currentTime - he &&
-    (Ae = rs({ transportAnchor: v, stepSec: fe, earliestStart: t.currentTime + re })),
-    (Ae = W2({
-      ctx: t,
-      refs: o,
-      nextSliceStart: Ae,
-      transportAnchor: v,
-      sliceStepSec: fe,
-      minimumLeadInSec: re,
-      mode: "fragment",
-      envelope: B
-    })));
-  let ce = e.sessionAnchorHz,
-    ge = e.materialSmoothedRootHz ?? null;
-  if (W) {
-    const Ie = V2({
-      liveTempoBpm: __lfBpm,
-      ctx: t,
-      entryId: n.id,
-      loopStart: I,
-      loopEnd: E,
-      sourceDuration: F,
-      desiredLoopDur: M,
-      transportAnchor: v,
-      planSequence: Q++,
-      sessionAnchorHz: ce,
-      previousSmoothedRootHz: ge,
-      rawLiveTargetHz: clampNum(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
-      stepSec: fe,
-      densityScale: B.densityScale,
-      gainBase: K.stableLaneProven ? 0.052 : 0.038,
-      stableLaneBlend: K.stableLaneBlend,
-      legacyBlend: K.legacyBlend
-    });
-    ((ne = Ie.plan),
-      (ce = Ie.sessionAnchorHz),
-      (ge = Ie.materialSmoothedRootHz),
-      Fn(o.trafficRef?.current, {
-        subsystem: "root-follow",
-        kind: "worklet-shadow-bridge",
-        audioNowSec: t.currentTime,
-        detail: {
-          mode: "fragment-state-plan",
-          source: "root-follow-material-renderer",
-          eventType: "worklet-stable-lane-state-plan",
-          planSequence: ne.planSequence,
-          targetHz: ne.targetHz,
-          anchorHz: ne.anchorHz,
-          playbackRate: ne.playbackRate,
-          densityScale: ne.densityScale,
-          stableLaneBlend: ne.stableLaneBlend,
-          legacyBlend: ne.legacyBlend
-        }
-      }));
-  }
-  c = 1200;
-  const Ce = Math.min(t.currentTime + ue, w),
-    Re = [];
-  for (; Ae < Ce;) {
-    const Ie = clampNum(__XenBassGrid.quantizeRFL(i.getCurrentRootHzRef.current()), 27.5, 3520),
-      Qe = Math.min(he, M, Math.max(0.001, w - Ae)),
-      Ne = R3({
-        liveTempoBpm: __lfBpm,
-        buffer: l,
-        currentTimeSec: t.currentTime,
-        mode: "fragment",
-        windowStartSec: Ae,
-        windowDurationSec: Qe,
-        transportAnchorSec: v,
-        desiredLoopDurationSec: M,
-        loopStartSec: I,
-        loopEndSec: E,
-        previousSmoothedRootHz: ge,
-        rawTargetHz: Ie,
-        entryRootHz: n.rootHz ?? null,
-        sessionAnchorHz: ce,
-        stepSec: fe,
-        tuning: T,
-        minimumScheduleLeadSec: 0.006,
-        crisis: {
-          densityScale: B.densityScale,
-          densityReduction: B.densityReduction,
-          lateGrainStrategy: B.lateGrainStrategy,
-          staleWindowMs: B.staleWindowMs
-        },
-        impulse: A
-          ? {
-              globalSlot: A.globalSlot,
-              cycleSlotIndex: A.cycleSlotIndex,
-              counterIndex: A.counterIndex,
-              counterDiv: A.policy.counterDiv,
-              cycleDiv: A.policy.cycleDiv,
-              slotStartSec: A.slotStartSec,
-              slotEndSec: A.slotEndSec,
-              rootFollowWindowStartSec: A.rootFollowWindowStartSec,
-              rootFollowWindowEndSec: A.rootFollowWindowEndSec,
-              rootFollowWindowDurSec: A.rootFollowWindowDurationSec,
-              clockMode: A.clockMode,
-              sourceCycleDurSec: y,
-              renderLoopDurSec: M,
-              speedFactor: R,
-              clockInterpretation: k
-            }
-          : null
-      });
-    if (!Ne) {
-      Ae += fe;
-      continue;
-    }
-    ((ge = Ne.nextSmoothedRootHz), (ce = Ne.nextSessionAnchorHz));
-    const Ue = Ne.targetHz,
-      Ye = Ne.anchorHz,
-      Ve = { elasticRate: Ne.playbackRate };
-    (__f49AllowRFLProbe(o, t, "grain-window") &&
-      Fn(o.trafficRef?.current, {
-        subsystem: "root-follow",
-        kind: "grain-window",
-        audioNowSec: t.currentTime,
-        detail: {
-          mode: O.preset === "custom" ? "custom-fragment" : "grainy",
-          targetHz: Ue,
-          rawTargetHz: Ie,
-          anchorHz: Ye,
-          playbackRate: Ve.elasticRate,
-          windowStart: Ae,
-          windowDur: Math.min(he, M, Math.max(0.001, w - Ae)),
-          granular: {
-            powerMode: O.powerMode,
-            microDensity: O.microDensity,
-            sourceSpread: O.sourceSpread,
-            jitter: O.jitter,
-            maxGrainsPerWindow: O.maxGrainsPerWindow,
-            impulseRaster: A
-              ? {
-                  globalSlot: A.globalSlot,
-                  cycleSlotIndex: A.cycleSlotIndex,
-                  counterIndex: A.counterIndex,
-                  counterDiv: A.policy.counterDiv,
-                  cycleDiv: A.policy.cycleDiv,
-                  slotStartSec: A.slotStartSec,
-                  slotEndSec: A.slotEndSec,
-                  rootFollowWindowStartSec: A.rootFollowWindowStartSec,
-                  rootFollowWindowEndSec: A.rootFollowWindowEndSec,
-                  rootFollowWindowDurSec: A.rootFollowWindowDurationSec,
-                  clockMode: A.clockMode,
-                  sourceCycleDurSec: y,
-                  renderLoopDurSec: M,
-                  renderFragmentDurSec: M,
-                  speedFactor: R,
-                  clockInterpretation: k
-                }
-              : null,
-            crisis: {
-              densityScale: B.densityScale,
-              densityReduction: B.densityReduction,
-              lateGrainStrategy: B.lateGrainStrategy,
-              staleWindowMs: B.staleWindowMs
-            }
-          }
-        }
-      }),
-      Fn(o.trafficRef?.current, {
-        subsystem: "root-follow",
-        kind: "retune-sample",
-        audioNowSec: t.currentTime,
-        detail: { targetHz: Ue, rawTargetHz: Ie, anchorHz: Ye, playbackRate: Ve.elasticRate }
-      }),
-      ee &&
-        F3(ee, {
-          mode: "fragment",
-          quality: "fragment",
-          windowStartSec: Ae,
-          windowDurationSec: Math.min(he, M, Math.max(0.001, w - Ae)),
-          sourceOffsetSec: I,
-          sourceDurationSec: F,
-          playbackRate: Ve.elasticRate,
-          targetHz: Ue,
-          anchorHz: Ye,
-          densityScale: B.densityScale
-        }),
-      W &&
-        (ne = {
-          entryId: n.id,
-          planSequence: Q++,
-          loopStartSec: I,
-          loopEndSec: E,
-          sourceOffsetSec: I,
-          playbackRate: Ve.elasticRate,
-          targetHz: Ue,
-          anchorHz: Ye,
-          gain: (K.stableLaneProven ? 0.056 : 0.048) * Math.max(0.35, Math.min(1, B.densityScale)),
-          densityScale: B.densityScale,
-          stableLaneBlend: K.stableLaneBlend,
-          legacyBlend: K.legacyBlend
-        }),
-      Y
-        ? Fn(o.trafficRef?.current, {
-            subsystem: "root-follow",
-            kind: "worklet-primary-candidate-mutes-legacy-slice",
-            audioNowSec: t.currentTime,
-            detail: {
-              mode: "fragment",
-              reason: "pilot-health-ready",
-              legacyReliefGate: "granular-primary-health",
-              stableLaneReliefReady: K.stableLaneReliefReady,
-              stableLaneWarmupReason: K.stableLaneWarmupReason,
-              stableLaneFallbackReason: K.fallbackReason,
-              targetHz: Ue,
-              anchorHz: Ye,
-              playbackRate: Ve.elasticRate,
-              windowStart: Ae,
-              windowDur: Math.min(he, M, Math.max(0.001, w - Ae)),
-              pilotHealth: q
-            }
-          })
-        : Q3({
-              stableLaneEnabled: W,
-              stableLaneReliefReady: K.stableLaneReliefReady,
-              primaryCandidateCanMuteLegacy: Y
-            })
-          ? U3({
-              refs: o,
-              ctx: t,
-              mode: "fragment",
-              reason: "stable-lane-sustained-replaces-legacy-material-slice",
-              targetHz: Ue,
-              anchorHz: Ye,
-              playbackRate: Ve.elasticRate,
-              windowStart: Ae,
-              windowDur: Math.min(he, M, Math.max(0.001, w - Ae)),
-              stableLaneBlend: K.stableLaneBlend,
-              legacyBlend: K.legacyBlend,
-              stableLaneReliefReady: K.stableLaneReliefReady,
-              stableLaneRenderedFrameCount: q.stableLaneRenderedFrameCount,
-              stableLaneRenderedFrameDelta: q.stableLaneRenderedFrameDelta,
-              stableLaneActiveRenderQuantumCount: q.stableLaneActiveRenderQuantumCount,
-              activeRenderQuantumCount: q.activeRenderQuantumCount,
-              lastStableLaneFrameAdvanceAtMs: q.lastStableLaneFrameAdvanceAtMs
-            })
-          : f
-            ? Re.push({
-                plan: Ne,
-                request: {
-                  entryId: n.id,
-                  buffer: l,
-                  plan: Ne,
-                  audioNowSec: t.currentTime,
-                  requestedAtMs: typeof performance < "u" ? performance.now() : Date.now(),
-                  volume: i.volumeRef.current
-                }
-              })
-            : oy({
-                ctx: t,
-                destination: X,
-                buffer: l,
-                plan: Ne,
-                registerNode: d,
-                registerGrain: p
-              }),
-      (Ae += fe));
-  }
-  for (let Ie = 0; Ie < Re.length; Ie += 8) {
-    const Qe = Re.slice(Ie, Ie + 8),
-      Ne = t.currentTime,
-      Ue = typeof performance < "u" ? performance.now() : Date.now(),
-      Ye = await M3(Qe.map((Ve) => ({ ...Ve.request, audioNowSec: Ne, requestedAtMs: Ue })));
-    if (!alive()) return cancelled();
-    for (let Ve = 0; Ve < Qe.length; Ve++) {
-      const tt = Qe[Ve],
-        dt = Ye[Ve] ?? { owned: !1, reason: "missing-native-result" };
-      dt.owned
-        ? (String(dt.reason ?? "").startsWith("xnc-resident-rfl-owned") ||
-            k3({
-              ctx: t,
-              forgeSend: i.getForgeSendRef.current(),
-              volume: i.volumeRef.current,
-              buffer: l,
-              plan: tt.plan,
-              registerNode: d
-            }),
-          __f49AllowRFLProbe(o, t, "grain-window") &&
-            Fn(o.trafficRef?.current, {
-              subsystem: "root-follow",
-              kind: "grain-window",
-              audioNowSec: t.currentTime,
-              detail: {
-                mode: "fragment",
-                entryId: n.id,
-                routing: String(dt.reason ?? "").startsWith("xnc-resident-rfl-owned")
-                  ? "xnc-resident-rfl"
-                  : "native-rhythm+browser-forge-aux",
-                reason: dt.reason ?? null
-              }
-            }))
-        : oy({
-            ctx: t,
-            destination: X,
-            buffer: l,
-            plan: tt.plan,
-            registerNode: d,
-            registerGrain: p
-          });
-    }
-  }
-  W && ne && de && oe
-    ? W3({
-        ctx: t,
-        audioNowSec: t.currentTime,
-        transferIdentity: de,
-        createTransfer: oe,
-        lanePlan: ne,
-        trafficRef: o.trafficRef
-      })
-    : ee &&
-      ee.windows.length > 0 &&
-      (V && ie
-        ? H3({
-            ctx: t,
-            audioNowSec: t.currentTime,
-            transfer: ie,
-            plan: ee,
-            trafficRef: o.trafficRef
-          })
-        : G3({ ctx: t, audioNowSec: t.currentTime, plan: ee, trafficRef: o.trafficRef }));
-  const se = A ? 8 : 16,
-    xe = A ? Math.min(ue, 0.06) : ue,
-    Be = Math.max(se, Math.min(250, (Ae - t.currentTime - xe) * 1e3));
-  return { nextSliceStart: Ae, sessionAnchorHz: ce, materialSmoothedRootHz: ge, delayMs: Be };
+  return {
+    nextSliceStart: run.nextWindowSec,
+    sessionAnchorHz: run.sessionAnchorHz,
+    materialSmoothedRootHz: run.smoothedRootHz,
+    delayMs: run.delayMs
+  };
 }
 const K3 = 0.005,
   pM = 1e-4,
@@ -1148,35 +206,6 @@ function lL(e) {
     s = i + o;
   return (t.setValueAtTime(a, i), t.exponentialRampToValueAtTime(r, s), s);
 }
-function VS(e) {
-  return { version: 1, requiresBlobUrlWorkletLoading: !0, ...e, notes: [...e.notes] };
-}
-VS({
-  laneId: "root-follow-direct",
-  backend: "main-thread-pooled",
-  preservesMainThreadReferencePath: !0,
-  sampleAccurateSchedulingTarget: !0,
-  stableLaneClockContract: "shared-audio-time",
-  migrationStage: "main-thread-pool-active",
-  notes: [
-    "The existing activeSynthVoices map remains the reference; the optional main-thread pool may represent Root Follow direct/synth duplicates through active voices without replacing sample/material/granular paths.",
-    "Root Follow density, late-grain, and stale policies provide the shadow plan and optional main-thread pool with the same admission/stale decisions.",
-    "Blob-URL Worklet loading remains an explicit artifact contract because of single-file HTML."
-  ]
-});
-VS({
-  laneId: "root-follow-direct",
-  backend: "audio-worklet-candidate",
-  preservesMainThreadReferencePath: !0,
-  sampleAccurateSchedulingTarget: !0,
-  stableLaneClockContract: "shared-audio-time",
-  migrationStage: "worklet-shadow",
-  notes: [
-    "Worklet Shadow Bridge loads a silent Root Follow direct/synth probe Worklet via Blob URL without replacing the Legacy or main-thread-pool audio path.",
-    "The Shadow Bridge port receives only render-plan, policy, and voice-pool diagnostic data; no material/sample/granular buffers are transferred at this stage.",
-    "Single-file HTML and file:// contexts remain fail-open: if Blob-URL AudioWorklet is unavailable, the main-thread reference path remains audible."
-  ]
-});
 const Tye = 1.5,
   Lye = 0.002;
 function Bye(e) {
@@ -1253,45 +282,6 @@ function Nye(e) {
     lastAppliedRatio: c
   });
 }
-VS({
-  laneId: "root-follow-material",
-  backend: "audio-worklet-candidate",
-  preservesMainThreadReferencePath: !0,
-  sampleAccurateSchedulingTarget: !0,
-  stableLaneClockContract: "shared-audio-time",
-  migrationStage: "worklet-granular-shadow-plan",
-  notes: [
-    "Root Follow material/granular windows are mirrored as a silent Worklet render plan; the audible material path remains Legacy.",
-    "This stage does not yet transfer AudioBuffer/sample blocks and does not activate a granular Worklet sound body.",
-    "The plan contains window times, source offsets, playback rate, crisis/density/stale metadata, and serves the later sample-elastic Worklet contract."
-  ]
-});
-VS({
-  laneId: "root-follow-material",
-  backend: "audio-worklet-candidate",
-  preservesMainThreadReferencePath: !0,
-  sampleAccurateSchedulingTarget: !0,
-  stableLaneClockContract: "shared-audio-time",
-  migrationStage: "worklet-buffer-shadow-transfer",
-  notes: [
-    "Root Follow material/granular gets a bounded sample/buffer transfer shadow in addition to the render plan: only small copied windows go into the Worklet.",
-    "The original AudioBuffer is not transferred; the audible material path remains Legacy and activeAudioPath remains false.",
-    "This stage validates buffer identity, channel statistics, transfer size, and the Blob-URL Worklet postMessage contract before any active sample-elastic Worklet."
-  ]
-});
-VS({
-  laneId: "root-follow-material",
-  backend: "audio-worklet-active",
-  preservesMainThreadReferencePath: !0,
-  sampleAccurateSchedulingTarget: !0,
-  stableLaneClockContract: "shared-audio-time",
-  migrationStage: "dual-path-a-b",
-  notes: [
-    "Root Follow material/granular gets a small active sample-elastic pilot from bounded buffer windows in the Worklet.",
-    "The Legacy material path remains audible as reference/fallback; the pilot is additive and not the complete sample-elastic replacement.",
-    "This stage validates active buffer playback, envelope, playback rate, and the Blob-URL Worklet contract before a replacing granular Worklet."
-  ]
-});
 function Oye(e) {
   const {
       ctx: t,

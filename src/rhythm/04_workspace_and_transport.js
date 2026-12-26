@@ -282,13 +282,14 @@ const tR = "xensonar-root-follow-loop-ui-v1",
             r.rootFollowGranularSettings,
             rx(r.rootFollowLoopGranulationMode) ? r.rootFollowLoopGranulationMode : "flowing"
           ),
-          impulsRasterEvery: Lo(r.rootFollowImpulsRasterEvery),
-          impulsRasterCycleDiv: Lo(r.rootFollowImpulsRasterCycleDiv),
-          impulsRasterClockMode: hT(r.rootFollowImpulsRasterClockMode),
-          impulsRasterPattern: Wy(r.rootFollowImpulsRasterPattern, {
-            counterDiv: r.rootFollowImpulsRasterEvery,
-            everyFallback: r.rootFollowImpulsRasterEvery
-          })
+          impulsRasterEvery: readStepCount(r.rootFollowImpulsRasterEvery),
+          impulsRasterCycleDiv: readStepCount(r.rootFollowImpulsRasterCycleDiv),
+          impulsRasterClockMode: readRasterClockMode(r.rootFollowImpulsRasterClockMode),
+          impulsRasterPattern: readRasterPattern(
+            r.rootFollowImpulsRasterPattern,
+            r.rootFollowImpulsRasterEvery,
+            r.rootFollowImpulsRasterEvery
+          )
         },
         o = {};
       return (
@@ -911,9 +912,9 @@ function Hke(e) {
   const n = t.tagName.toLowerCase();
   return n === "input" || n === "textarea" || t.isContentEditable;
 }
-function Vke({ audioBurstRuntime: e, room: t, audioCtx: n, audioEventIntakeMonitorRef: r }) {
-  const a = P.useRef({ audioBurstRuntime: e, room: t, audioCtx: n, audioEventIntakeMonitorRef: r });
-  ((a.current = { audioBurstRuntime: e, room: t, audioCtx: n, audioEventIntakeMonitorRef: r }),
+function Vke({ room: t, audioCtx: n }) {
+  const a = P.useRef(null);
+  ((a.current = { room: t, audioCtx: n }),
     P.useEffect(() => {
       const o = (i) => {
         if (i.code !== "F8" || i.repeat || Hke(i.target)) return;
@@ -921,24 +922,14 @@ function Vke({ audioBurstRuntime: e, room: t, audioCtx: n, audioEventIntakeMonit
           l = Number(i.timeStamp),
           c = Number.isFinite(l) && l >= 0 && Math.abs(l - s) <= 6e4 ? l : s,
           d = a.current;
-        (d.audioBurstRuntime.recordMarker({
-          room: d.room,
-          audioNowSec: d.audioCtx?.currentTime ?? null,
-          target: i.target,
-          intakeState: d.audioEventIntakeMonitorRef.current,
-          inputPerfNowMs: c,
+        $j({
+          source: "f8",
+          perfNowMs: c,
           handledPerfNowMs: s,
           inputQueueDelayMs: Math.max(0, s - c),
-          markerSource: "f8"
-        }),
-          $j({
-            source: "f8",
-            perfNowMs: c,
-            handledPerfNowMs: s,
-            inputQueueDelayMs: Math.max(0, s - c),
-            audioNowSec: d.audioCtx?.currentTime ?? null,
-            room: d.room
-          }));
+          audioNowSec: d.audioCtx?.currentTime ?? null,
+          room: d.room
+        });
       };
       return (
         window.addEventListener("keydown", o),

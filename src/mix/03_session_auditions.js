@@ -42,22 +42,22 @@ function __useSessionRFLAudition(value){
    const owner={},native=current.current;
    let disposed=false,settled=false,resolve,reject,phaseTimer=null,context=null,prepareTimeout=null;
    const prepared=new Promise((yes,no)=>{resolve=yes;reject=no});
-   const clear=()=>{clearTimeout(phaseTimer);phaseTimer=null;clearTimeout(prepareTimeout);prepareTimeout=null;__XenRFLPreviewEvents.delete(observe);task.signal.removeEventListener('abort',stop)};
+   const clear=()=>{clearTimeout(phaseTimer);phaseTimer=null;clearTimeout(prepareTimeout);prepareTimeout=null;rflLoopListeners.delete(observe);task.signal.removeEventListener('abort',stop)};
    const stop=()=>{if(disposed)return;disposed=true;clear();native.stop(owner);if(!settled){settled=true;resolve(()=>{})}};
    const observe=event=>{
     if(disposed||event.loopId!==entry.id)return;
-    if(event.stage==='first-render-window'){
-     const launch=event.detail?.renderWindowStartSec??event.audioNowSec;
+    if(event.stage==='started'){
+     const launch=event.startSec;
      const ready=()=>{if(disposed||!task.isCurrent())return;if(context?.state==='closed'){fail(Error('Root Follow audio context closed.'));return}if(context?.state==='suspended'||(Number.isFinite(context?.currentTime)&&context.currentTime<launch)){phaseTimer=setTimeout(ready,35);return}clearTimeout(prepareTimeout);prepareTimeout=null;task.playing()};
      phaseTimer=setTimeout(ready,Math.max(0,(launch-event.audioNowSec)*1000));
      if(!settled){settled=true;resolve(stop)}
-    }else if(event.stage==='scheduler-error'){
-     fail(Error(event.detail?.message||'Root Follow preview failed.'));
+    }else if(event.stage==='failed'){
+     fail(Error(event.message||'Root Follow preview failed.'));
     }
    };
    const fail=error=>{if(disposed)return;disposed=true;clear();native.stop(owner);if(!settled){settled=true;reject(error)}else task.failed(error)};
    prepareTimeout=setTimeout(()=>fail(Error('Root Follow preview did not become ready.')),20000);
-   __XenRFLPreviewEvents.add(observe);task.signal.addEventListener('abort',stop,{once:true});
+   rflLoopListeners.add(observe);task.signal.addEventListener('abort',stop,{once:true});
    Promise.resolve(native.toggle(entry.id,{owner,signal:task.signal,onReady:value=>{context=value},onStop:()=>{if(disposed)return;disposed=true;clear();if(!settled){settled=true;resolve(()=>{})}finished()}})).then(started=>{
     if(!started&&!disposed){clear();disposed=true;if(!settled){settled=true;reject(Error('Root Follow preview could not start.'))}}
    }).catch(error=>{clear();disposed=true;if(!settled){settled=true;reject(error)}});

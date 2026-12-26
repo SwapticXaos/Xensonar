@@ -603,10 +603,10 @@ const aE = (e) => e === "normal" || e === "double" || e === "half",
     timeMode: "normal",
     granulationMode: "flowing",
     granularSettings: Ese("flowing"),
-    impulsRasterEvery: Xl.every,
-    impulsRasterCycleDiv: Xl.cycleDiv,
-    impulsRasterClockMode: Xl.clockMode,
-    impulsRasterPattern: [...Xl.pattern]
+    impulsRasterEvery: RASTER_DEFAULTS.every,
+    impulsRasterCycleDiv: RASTER_DEFAULTS.cycleDiv,
+    impulsRasterClockMode: RASTER_DEFAULTS.clockMode,
+    impulsRasterPattern: [...RASTER_DEFAULTS.pattern]
   }),
   i2e = () => {
     const e = a2e(),
@@ -639,13 +639,14 @@ const aE = (e) => e === "normal" || e === "double" || e === "half",
       volume: N9(e.rootFollowLoopVolume),
       granulationMode: t,
       granularSettings: Jr(e.rootFollowGranularSettings, t),
-      impulsRasterEvery: Lo(e.rootFollowImpulsRasterEvery),
-      impulsRasterCycleDiv: Lo(e.rootFollowImpulsRasterCycleDiv),
-      impulsRasterClockMode: hT(e.rootFollowImpulsRasterClockMode),
-      impulsRasterPattern: Wy(e.rootFollowImpulsRasterPattern, {
-        counterDiv: e.rootFollowImpulsRasterEvery,
-        everyFallback: e.rootFollowImpulsRasterEvery
-      })
+      impulsRasterEvery: readStepCount(e.rootFollowImpulsRasterEvery),
+      impulsRasterCycleDiv: readStepCount(e.rootFollowImpulsRasterCycleDiv),
+      impulsRasterClockMode: readRasterClockMode(e.rootFollowImpulsRasterClockMode),
+      impulsRasterPattern: readRasterPattern(
+        e.rootFollowImpulsRasterPattern,
+        e.rootFollowImpulsRasterEvery,
+        e.rootFollowImpulsRasterEvery
+      )
     };
   },
   l2e = (e) => ({
@@ -765,7 +766,7 @@ const aE = (e) => e === "normal" || e === "double" || e === "half",
   d2e = (e, t) => {
     const n = { ...e, ...t };
     n.particleVolume = Math.min(hF, Math.max(0, n.particleVolume));
-    const r = jH(n.particlePreset);
+    const r = synthPresetOf(particleSound(n.particlePreset));
     return (
       ["crystal_bowl", "shimmer_pad", "velvet_bloom"].includes(r) &&
         (n.particleVolume = Math.min(n.particleVolume, r === "crystal_bowl" ? 0.24 : 0.22)),

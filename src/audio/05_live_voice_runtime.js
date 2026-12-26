@@ -1013,38 +1013,7 @@ function Q1e(e, t, n) {
     ownership: n
   });
 }
-function U1e(e, t) {
-  return e
-    ? (Mg(e).then((n) => {
-        if (!Rn?.node || n.status !== "loaded") return;
-        const r = (xg += 1),
-          a = clockMs();
-        ((Rn.snapshot = On(
-          Nn({
-            ...Rn.snapshot,
-            lastIntentPostedAtMs: a,
-            postedIntentCount: Rn.snapshot.postedIntentCount + 1,
-            pendingIntentCount: 1,
-            lastPostedSequence: r,
-            detail: "wave-starter-shadow-intent-posted"
-          })
-        )),
-          Rn.node.port.postMessage({
-            type: "wave-starter-shadow-intent",
-            sequence: r,
-            frequencyHz: t.baseFreq,
-            isSector: t.isSector,
-            requestedAtMs: t.requestedAtMs,
-            pressureBias: t.pressureBias,
-            activeScheduledToneCount: t.activeScheduledToneCount,
-            admissionKind: t.admissionKind,
-            admissionReason: t.admissionReason,
-            source: t.source
-          }));
-      }),
-      xu())
-    : On(Nn({ status: "unsupported", detail: "missing-audio-context" }));
-}
+
 const K1e = "__XENSONAR_WAVE_STARTER_VOICE_POOL_LIVE_REPORT__";
 function jI(e) {
   return typeof e == "number" && Number.isFinite(e) ? e : null;
@@ -1136,7 +1105,6 @@ function Z1e(e) {
   const c = () => e.nowMs?.() ?? performance.now(),
     d = e.setTimeoutFn ?? ((M, v) => window.setTimeout(M, v)),
     p = e.clearTimeoutFn ?? ((M) => window.clearTimeout(M)),
-    f = () => $pe(e.getPolicy()),
     b = {
       requestTotal: 0,
       admittedTotal: 0,
@@ -1176,11 +1144,10 @@ function Z1e(e) {
       n !== null && (p(n), (n = null));
     },
     x = () => {
-      f().liveReports &&
-        ((r = !0),
+      ((r = !0),
         n === null &&
           (n = d(() => {
-            ((n = null), r && f().liveReports && g(), (r = !1));
+            ((n = null), r && g(), (r = !1));
           }, J1e)));
     },
     A = DW({
@@ -1197,35 +1164,16 @@ function Z1e(e) {
           : c() * 48;
       },
       emitDirectAttack(M, v, w) {
-        const R = f();
         (b.admittedTotal++,
           (s = c()),
           (a = "admit-full"),
           (o = "immediate-live-attack"),
-          R.workletShadowMirroring &&
-            U1e(e.getAudioContext?.() ?? null, {
-              baseFreq: M,
-              isSector: v,
-              requestedAtMs: w?.requestedAtMs ?? s,
-              pressureBias: e.getPressureBias(),
-              activeScheduledToneCount: e.getActiveScheduledToneCount(),
-              admissionKind: a,
-              admissionReason: o,
-              source: "request"
-            }),
           e.recordAdaptiveAction("wave-starter-lane-admitted"),
           e.emitAttack(
             M,
             v,
             w?.waveStarterGestureLoopWorkletBridge || w?.keyboardGlissandoWorkletDirect
-              ? {
-                  ...w,
-                  microOrchestrated: !0,
-                  waveStarterGestureLoopWorkletOnly:
-                    w.waveStarterGestureLoopWorkletBridge && !R.holdGestureLegacyFallback
-                      ? !0
-                      : w.waveStarterGestureLoopWorkletOnly
-                }
+              ? { ...w, microOrchestrated: !0 }
               : w
           ));
       }
@@ -1236,14 +1184,7 @@ function Z1e(e) {
       if (t) return;
       const R = w?.requestedAtMs ?? c();
       ((i = R), b.requestTotal++);
-      const k = f();
-      if (
-        w?.waveStarterSpecialPathDisabled ||
-        w?.fromDeferredSlot ||
-        (w?.waveStarterGestureLoopWorkletBridge && !k.holdGestureLoopWorkletBridge) ||
-        ((w?.synthWorkletFailoverCandidate || w?.sampleWorkletFailoverCandidate) &&
-          !k.staleFailoverCandidates)
-      ) {
+      if (w?.waveStarterSpecialPathDisabled || w?.fromDeferredSlot) {
         ((a = "special-path-disabled"), (o = "no-deferred-or-disabled-route"), x());
         return;
       }
@@ -1343,12 +1284,12 @@ function pL(e) {
     e.options.holdSession.gradientMode = e.waveTimbreGradientX;
     e.options.holdSession.initialGradientAmount = t.amount;
   }
-  const { playbackFreq: n } = zhe({
-      baseFreq: e.baseFreq,
-      isSector: e.isSector,
-      octaveHeld: e.octaveHeld,
-      sourceLane: uxe(e.options) === "klaviatur" ? "keyboard" : "wave",
-      openKeyboardPitch:
+  const n = waveToneHz({
+      lineHz: e.baseFreq,
+      sector: e.isSector,
+      held: e.octaveHeld,
+      lane: uxe(e.options) === "klaviatur" ? "keyboard" : "wave",
+      exact:
         Number.isFinite(e.options?.keyboardExactPitchHz) && e.options.keyboardExactPitchHz > 0
     }),
     r = Math.max(0.12, Math.min(3.35, 1 + e.swell * 2.35)),

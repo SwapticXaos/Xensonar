@@ -21,7 +21,7 @@ A.move(ev(275,0),e);assert.equal(A.value('klaviatur'),.55);assert.equal(morphs.a
 A.move(ev(225),e);assert.equal(A.value('klaviatur'),.45);assert.equal(morphs.at(-1)[1],.3);
 assert.equal(state.cursorX,250);assert.equal(state.cursorY,170,'root position unchanged');assert.equal(writes,0);
 const runtime=require('./helpers/load_section.cjs').readLiveVoiceRuntime(),pStart=runtime.indexOf('function pL(e){'),pEnd=runtime.indexOf('\nconst oAe=',pStart);
-Object.assign(box,{oZ:(x,enabled,mode)=>({x,amount:x/1000}),iZ:x=>.5+x/1000,uxe:()=>"klaviatur",zhe:o=>({playbackFreq:o.baseFreq}),Me:(x,a,b)=>Math.max(a,Math.min(b,x))});
+Object.assign(box,{oZ:(x,enabled,mode)=>({x,amount:x/1000}),iZ:x=>.5+x/1000,uxe:()=>"klaviatur",waveToneHz:o=>o.lineHz,Me:(x,a,b)=>Math.max(a,Math.min(b,x))});
 vm.runInContext(runtime.slice(pStart,pEnd)+'\nglobalThis.emit=pL;',box);
 const emitted=box.emit({baseFreq:217.37,cursorX:250,swell:0,runtimeVolume:.5,waveTimbreGradientEnabled:true,waveTimbreGradientX:'sitar_rise',options:{holdSession:{key:'klaviatur:KeyA'}}});
 assert.equal(emitted.waveGradient.x,450);assert.equal(emitted.volume,.375,'actual pL retains original volume-gradient X');assert.equal(emitted.playbackFreq,217.37);

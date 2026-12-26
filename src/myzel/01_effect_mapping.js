@@ -745,7 +745,7 @@ const __XenP36SessionSampleLength = (() => {
   let live = new Map();
   const sampleId = (role, preset) => {
     if (typeof preset !== "string" || !preset) return null;
-    const native = role === "particle" ? BT(preset) : $w(preset);
+    const native = role === "particle" ? particleSound(preset) : $w(preset);
     return native?.kind === "sample" && typeof native.sampleId === "string" && native.sampleId
       ? native.sampleId
       : null;
@@ -779,7 +779,7 @@ const __XenP36InstrumentFillTransfer = (() => {
   const roles = new Set(["particle", "wave", "keyboard"]);
   const rendererPresetId = (role, preset) => {
     if (!roles.has(role) || typeof preset !== "string") return null;
-    const parsed = role === "particle" ? BT(preset) : $w(preset);
+    const parsed = role === "particle" ? particleSound(preset) : $w(preset);
     if (parsed?.kind === "nodal") return preset;
     if (parsed?.entrophonPreset) return parsed.entrophonPreset;
     if (parsed?.kind === "preset") {

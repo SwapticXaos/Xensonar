@@ -1259,7 +1259,7 @@ function fEe({
       if (!f || !b) return;
       const g = r.current,
         y = Qa(a.current.cursorY),
-        x = NT({ rootFreq: y, ratio: f.ratio, minHz: 80, maxHz: 2400 });
+        x = particlePitch(y, f.ratio);
       i(
         x.playbackFreq,
         g.particleVolume * (g.agentVolumes[p] ?? 1) * 0.72,
@@ -1414,7 +1414,7 @@ async function vEe(e) {
   ) {
     __XenSynthRegistry.warm("particle", e.selectionId);
   } else {
-    const source = BT(e.selectionId);
+    const source = particleSound(e.selectionId);
     if (source.kind === "sample" && (!(await bw(source.sampleId, context)) || !token.isCurrent()))
       return;
   }
