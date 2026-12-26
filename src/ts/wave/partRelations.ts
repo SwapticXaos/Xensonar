@@ -1,5 +1,5 @@
-// How two sections relate, one cue at a time. Measures only: it assigns no
-// letters and moves no boundaries. The Blob worker serializes this factory, so
+// How two sections relate, one cue at a time, and what that says about their
+// identity. It moves no boundaries. The Blob worker serializes this factory, so
 // keep runtime dependencies local.
 type Span = { a: number; b: number };
 type Vectors = ArrayLike<number>[];
@@ -13,14 +13,21 @@ export type HarmonyRelation = {
   runnerUp: number;
   /** Bar of p on which q begins, -1 … +1. */
   lag: number;
+  /** How much the chords move in the calmer section, 0 = one held chord. */
+  movement: number;
 };
 export type PartRelation = {
-  from: number;
-  to: number;
   harmony: HarmonyRelation | null;
   timbre: number;
   rhythm: number | null;
   lengthRatio: number;
+};
+
+export type Verdict = {
+  kind: 'same' | 'variant';
+  transpose: number;
+  changed: ('timbre' | 'harmony')[];
+  confidence: 'clear' | 'likely' | 'open';
 };
 
 export function createPartRelations() {
@@ -35,6 +42,18 @@ export function createPartRelations() {
       const norm = Math.sqrt(c.reduce((s, x) => s + (x - mean) ** 2, 0));
       return norm > 0.15 * Math.max(1e-9, ...c.map(Math.abs)) ? c.map((x) => (x - mean) / norm) : null;
     });
+  }
+
+  function movement(bars: (number[] | null)[], { a, b }: Span) {
+    const mean = new Float64Array(12);
+    let count = 0;
+    for (let i = a; i < b; i++) {
+      const x = bars[i];
+      if (!x) continue;
+      count++;
+      for (let c = 0; c < 12; c++) mean[c] += x[c];
+    }
+    return count ? 1 - Math.sqrt(mean.reduce((s, x) => s + x * x, 0)) / count : 0;
   }
 
   // One transposition and one offset for the WHOLE pair. Choosing them per bar
@@ -75,6 +94,7 @@ export function createPartRelations() {
       direct: round(best[0].distance),
       runnerUp: round(Math.min(...others)),
       lag: best[shift].lag || 0,
+      movement: round(Math.min(movement(bars, p), movement(bars, q))),
     };
   }
 
@@ -131,25 +151,63 @@ export function createPartRelations() {
     return xx > 0 && yy > 0 ? round(Math.max(0, 1 - xy / Math.sqrt(xx * yy))) : null;
   }
 
+  function pairing(vectors: Vectors, onsets: ArrayLike<number>[], coefficients: number) {
+    const bars = chords(vectors, coefficients);
+    return (p: Span, q: Span): PartRelation => {
+      const n = p.b - p.a,
+        m = q.b - q.a;
+      return {
+        harmony: harmony(bars, p, q),
+        timbre: timbre(vectors, coefficients, p, q),
+        rhythm: rhythm(onsets, p, q),
+        lengthRatio: round(Math.min(n, m) / Math.max(n, m)),
+      };
+    };
+  }
   function relate(vectors: Vectors, onsets: ArrayLike<number>[], coefficients: number, spans: Span[]) {
-    const bars = chords(vectors, coefficients),
-      out: PartRelation[] = [];
+    const measure = pairing(vectors, onsets, coefficients),
+      out: (PartRelation & { from: number; to: number })[] = [];
     for (let j = 1; j < spans.length; j++)
-      for (let i = 0; i < j; i++) {
-        const p = spans[i],
-          q = spans[j],
-          n = p.b - p.a,
-          m = q.b - q.a;
-        out.push({
-          from: i,
-          to: j,
-          harmony: harmony(bars, p, q),
-          timbre: timbre(vectors, coefficients, p, q),
-          rhythm: rhythm(onsets, p, q),
-          lengthRatio: round(Math.min(n, m) / Math.max(n, m)),
-        });
-      }
+      for (let i = 0; i < j; i++) out.push({ from: i, to: j, ...measure(spans[i], spans[j]) });
     return out;
   }
-  return { relate, patterns };
+
+  // Sections whose overall distance is close share a letter (SAME). Beyond that,
+  // one shared chord sequence still makes q a variant of p. Thresholds come from
+  // 18 pairs of real recordings judged by ear plus synthetic traps:
+  // - same key: heard as related up to 0.19, as different from 0.53. The overall
+  //   distance has to stay moderate, or a verse and a chorus over the same loop
+  //   would collapse into one part.
+  // - another key: chord PATTERNS repeat across unrelated parts (heard as
+  //   different at 0.34 and above, trap pieces at 0.13), so demand a near-exact match.
+  //   One held chord fits any other after transposing and proves nothing.
+  const SAME = 0.42;
+  // Other chords AND another sound: a small overall distance is then a coincidence.
+  const clash = (r: PartRelation) => r.harmony !== null && r.harmony.direct > 0.45 && r.timbre > 0.9;
+  function judge(distance: number, r: PartRelation): Verdict | null {
+    const h = r.harmony;
+    // First, or a lifted refrain with an unchanged sound would read as "other chords".
+    if (h?.transpose && h.movement > 0.1 && h.distance < 0.11 && h.direct - h.distance > 0.2 && r.timbre < 2)
+      return {
+        kind: 'variant',
+        transpose: h.transpose,
+        changed: r.timbre > 1.2 ? ['timbre'] : [],
+        confidence: r.timbre > 1.2 ? 'open' : 'likely',
+      };
+    if (distance < SAME && !clash(r)) {
+      // Similar sound over other chords was heard as related in 3 of 5 cases.
+      const other = h !== null && h.direct > 0.45;
+      return {
+        kind: other ? 'variant' : 'same',
+        transpose: 0,
+        changed: other ? ['harmony'] : [],
+        confidence: other ? 'open' : h !== null && h.direct < 0.2 ? 'clear' : 'likely',
+      };
+    }
+    if (!h) return null;
+    if (h.direct < 0.2 && distance < 1.05)
+      return { kind: 'variant', transpose: 0, changed: ['timbre'], confidence: 'likely' };
+    return null;
+  }
+  return { relate, pairing, patterns, judge, clash };
 }

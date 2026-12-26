@@ -59,12 +59,14 @@ Build-Werkzeuge aus `tools/slim`. Die Zeitmarken werden erst nach der Audioanaly
 
 ## Belastungsprobe der Songform
 
-`node tools/meter_bench/stress.cjs` erzeugt 14 Fälle mit je drei Zufallswerten und braucht weder Audiodateien noch ffmpeg
+`node tools/meter_bench/stress.cjs` erzeugt 16 Fälle mit je drei Zufallswerten und braucht weder Audiodateien noch ffmpeg
 (rund 45 s auf vier Kernen). Geprüft werden unter anderem transponierte, leisere und umbesetzte Wiederholungen.
 `--json` gibt die Werte maschinenlesbar aus. Mit Ordner und Zeitmarken folgt die Auswertung eigener Aufnahmen:
 `node tools/meter_bench/stress.cjs <audio-ordner> <zeitmarken.json> --split=dev`.
 
-Ausgangswerte vom 26.12.2026: Form 24/42, Grenzen-F1 0,938, Paar-F1 0,877, 23 Läufe mit überzähligen Schnitten.
+Ausgangswerte vom 26.12.2026 (14 Fälle): Form 24/42, Grenzen-F1 0,938, Paar-F1 0,877, 23 Läufe mit überzähligen Schnitten.
+Mit Varianten (Paket 2, 16 Fälle): Form 34/48, Grenzen-F1 0,975, Paar-F1 0,954. Auf den ursprünglichen 14 Fällen 28/42.
+In `last_plus_*` steht je Teil nur ein Akkord. Eine Transposition ist dort nicht belegbar und wird bewusst nicht erkannt.
 Einordnung und Ziele stehen in `docs/KONZEPT_SONGSTRUKTUR_2026-12-26.md`.
 
 ## Beziehungen zwischen Teilen

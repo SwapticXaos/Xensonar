@@ -1,6 +1,6 @@
 # Konzept: Songstrukturanalyse, nächste Ausbaustufe
 
-Stand 26.12.2026, Branch `feature/song-structure-ts`, Basis `1084151`. Dieses Papier legt fest, was als Nächstes gebaut wird, in welcher Reihenfolge und woran wir Erfolg messen. An der Analyse selbst ist noch nichts geändert. Paket 0 ist bis auf die Zeitmarken umgesetzt, Paket 1 bis auf die Abnahme mit echten Songs.
+Stand 26.12.2026, Branch `feature/song-structure-ts`, Basis `1084151`. Dieses Papier legt fest, was als Nächstes gebaut wird, in welcher Reihenfolge und woran wir Erfolg messen. Paket 0 ist bis auf die Zeitmarken umgesetzt, Paket 1 und 2 sind umgesetzt, der Blindtest steht aus.
 
 ## Kurzfassung
 
@@ -156,6 +156,28 @@ Ein Hörtest mit 18 Paaren liefert das Urteil des Nutzers. Die Paare sind bewuss
 - Alle heute richtigen Fälle bleiben richtig, einschließlich „gleiche Harmonie“ 3/3.
 - Bestehende Tests bleiben unverändert grün.
 - Blindtest: Paar-F1 steigt, Grenzen-F1 sinkt um höchstens 0,02.
+
+**Stand 26.12.2026:** umgesetzt, Blindtest offen.
+
+Der Hörtest brachte drei klare Regeln und eine Korrektur:
+
+| Konstellation | Urteil des Nutzers | Umsetzung |
+|---|---|---|
+| gleiche Harmonie, gleiche Tonart, anderer Klang | 5 von 5 zusammengehörig | Variante |
+| ähnlicher Klang, andere Harmonie | 3 von 5 zusammengehörig | Variante mit `open`. Weicht auch die Klangfarbe ab: neuer Teil |
+| drei Halbtöne tiefer, Harmonieabstand ab 0,34 | **0 von 3 zusammengehörig** | neuer Teil |
+
+Die Funde „drei Halbtöne tiefer“ aus Paket 1 sind also keine Wiederkehr im Sinn des Nutzers. Eine Transposition zählt jetzt nur bei fast exakter Übereinstimmung und bewegten Akkorden. Ein echtes Positivbeispiel fehlt im Material.
+
+| Messung | Vorher | Nachher |
+|---|---|---|
+| Hörtest, 18 Paare (zum Abstimmen benutzt) | 8 | 13 |
+| Belastungsprobe, ursprüngliche 14 Fälle | 24/42 | 28/42 |
+| transponierter Refrain mit Akkordfolge | nicht gemessen | 6/6 |
+| umbesetzte Wiederkehr | 0/9 | 4/9 |
+| MIDI mit veränderter Wiederkehr, erster Bestand | 3/6 | 4/6 |
+
+Nicht erreicht: umbesetzte Wiederkehr 7/9 (mehr würde Strophe und Refrain über denselben Akkorden verschmelzen) und transponierte Einzelakkorde (0/6, bewusst). Kurze Einzelteile werden weiter verschluckt. Die Suche nach langen Wiederholungen in der ganzen Taktmatrix ist nicht gebaut: Ihre transponierten Zusatzfunde hat der Hörtest nicht bestätigt.
 
 ### Paket 3: Anzeige und Bearbeitung
 - Kennzeichnung, Tooltip und Auswahl der Lesart in `02_lab_meter_and_parts.js`.

@@ -16,6 +16,8 @@ const VOICES = {
   C: { root: 41.2, chord: [1, 1.335], chordHz: 164.8, hats: true, lead: 0 },
 };
 const FORM = 'ABABCB';
+// Semitones per bar, repeated.
+const CYCLES = { A: [0, -4, 3, -2], B: [0, 5, -2, 3], C: [0, 2, 3, 5] };
 const keep = (v) => v;
 const transpose = (v, semitones) => {
   const f = 2 ** (semitones / 12);
@@ -37,6 +39,9 @@ const CASES = {
   other_drums: [FORM, second((v) => ({ hats: !v.hats }))],
   no_lead: [FORM, second(() => ({ lead: 0 }))],
   other_drums_no_lead: [FORM, second((v) => ({ hats: !v.hats, lead: 0 }))],
+  // The cases above hold one chord per part. Here every part has a chord cycle.
+  moving_plus_1: [FORM, (v, i) => (i === 5 ? transpose(v, 1) : v), { shift: 1, cycle: true }],
+  moving_plus_2: [FORM, (v, i) => (i === 5 ? transpose(v, 2) : v), { shift: 2, cycle: true }],
   short_ABACABA: ['ABACABA', keep, { bars: 4 }],
 };
 
@@ -48,7 +53,13 @@ function render([form, change = keep, o = {}], run) {
     const { samples } = song({
       bpm: o.bpm?.(i) ?? 120,
       S: o.S ?? 4,
-      sections: [{ bars: o.bars ?? 8, ...change(VOICES[label], i), seed: run * 100 + i }],
+      sections: o.cycle
+        ? Array.from({ length: 8 }, (_, bar) => ({
+            bars: 1,
+            ...transpose(change(VOICES[label], i), CYCLES[label][bar % 4]),
+            seed: run * 1000 + i * 10 + bar,
+          }))
+        : [{ bars: o.bars ?? 8, ...change(VOICES[label], i), seed: run * 100 + i }],
     });
     const gain = o.gain?.(i) ?? 1;
     sections.push({ label, startSec: length / SR, shift: i === 5 ? (o.shift ?? 0) : 0 });

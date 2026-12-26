@@ -90,3 +90,55 @@ test('a missing hi-hat changes the rhythm, not the harmony', () => {
   assert.ok(at(0, 1).harmony.distance > at(0, 2).harmony.distance * 2);
   assert.ok(at(0, 2).rhythm > at(0, 3).rhythm * 2);
 });
+
+const harmonyOf = (direct, distance = direct, transpose = 0, movement = 0.4) => ({
+  harmony: { direct, distance, transpose, movement, runnerUp: 1, lag: 0 },
+  timbre: 1.5,
+  rhythm: 0,
+  lengthRatio: 1,
+});
+
+test('the same chords in another arrangement are a variant, unless the sound is far off', () => {
+  const v = relations.judge(0.8, harmonyOf(0.1));
+  assert.deepEqual([v.kind, v.transpose, v.changed, v.confidence], ['variant', 0, ['timbre'], 'likely']);
+  assert.equal(relations.judge(1.3, harmonyOf(0.1)), null);
+  assert.equal(relations.judge(0.8, harmonyOf(0.6)), null);
+});
+
+test('a transposed match needs moving chords and near-exact agreement', () => {
+  assert.equal(relations.judge(1.5, harmonyOf(1, 0.05, 2)).transpose, 2);
+  assert.equal(relations.judge(1.5, harmonyOf(1, 0.05, 2, 0.02)), null, 'one held chord fits any other');
+  assert.equal(relations.judge(1.5, harmonyOf(1, 0.34, -3)), null, 'heard as a different part');
+});
+
+test('similar sound over other chords stays open, another sound as well rules it out', () => {
+  const near = { ...harmonyOf(0.6), timbre: 0.5 };
+  assert.equal(relations.judge(0.1, near).confidence, 'open');
+  assert.equal(relations.judge(0.4, harmonyOf(0.6)), null);
+  assert.equal(relations.judge(0.1, harmonyOf(0.05)).kind, 'same');
+});
+
+test('changed returns keep their letter and say how they relate', () => {
+  const { CASES, render } = require('../tools/meter_bench/stress.cjs');
+  const run = (name) => {
+    const { samples } = render(CASES[name], 1);
+    return S.analyze(S.decimate(samples, SR)).parts;
+  };
+  const lifted = run('moving_plus_2');
+  assert.equal(lifted.map((p) => p.label).join(''), 'ABABCB');
+  assert.deepEqual(
+    [lifted[5].relation.to, lifted[5].relation.kind, lifted[5].relation.transpose],
+    [1, 'variant', 2],
+  );
+  assert.equal(lifted[0].relation, undefined);
+  const drums = run('other_drums');
+  assert.equal(drums.map((p) => p.label).join(''), 'ABABCB');
+  assert.equal(drums[2].relation.kind, 'variant');
+  // Verse and chorus over the same chords must not collapse.
+  assert.equal(
+    run('same_harmony')
+      .map((p) => p.label)
+      .join(''),
+    'ABABCB',
+  );
+});

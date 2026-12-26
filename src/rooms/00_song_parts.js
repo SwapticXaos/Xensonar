@@ -155,10 +155,10 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
  const SET=k=>{const st=k.minor?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11];return new Set(st.map(d=>(d+k.pc)%12))};
  function keyDistance(a,b){if(a?.minor==null||b?.minor==null)return null;const A=SET(a),B=SET(b);let d=0;for(const q of A)if(!B.has(q))d++;return d}
  function single(D,reason,extra={}){return {ok:true,rhythmic:false,reason,durationSec:D,segmentsPerBar:1,bpm:null,parts:[{index:0,label:'A',colorIndex:0,color:COLORS[0],startSec:0,endSec:D,loopStartSec:0,loopEndSec:D,bars:1,segments:1,segmentsPerBar:1,bpm:null}],...extra}}
- /* PART-RELATIONS-01: how the detected sections relate (harmony with transposition, timbre, rhythm). Diagnostics only so far:
-    computed on debug, never used for letters or cuts. */
- function relationDebug(vectors,F,bars,edges){
-  const onsets=relations.patterns(F.nl,F.nh,F.rate,F.t0,bars),spans=edges.slice(1).map((b,i)=>({a:edges[i],b}));
+ /* PART-RELATIONS-01: how the detected sections relate (harmony with transposition, timbre, rhythm). 
+    A changed return keeps its letter; part.relation says to which earlier part it belongs, what changed and how sure that is. */
+ function relationDebug(vectors,onsets,edges){
+  const spans=edges.slice(1).map((b,i)=>({a:edges[i],b}));
   return {vectors,onsets,coefficients:NMFCC,relations:relations.relate(vectors,onsets,NMFCC,spans)};
  }
  /* analyze({samples,sampleRate}) — samples are best decimated already (decimate()) */
@@ -192,9 +192,10 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
   const bars=[];for(let i=0;i<downs.length;i++){const a=downs[i],b=i+1<downs.length?downs[i+1]:lastEnd;if(b<=D+barDur*.25)bars.push([a,Math.min(b,D)])}
   if(bars.length<2)return single(D,'Less than two bars: one part.',{tempo:tp,segmentsPerBar:S});
   bars.length=structure.activeBars(x,sr,bars);
-  const vs=unitVectors(fr,F,bars),B=vs.length;
+  const vs=unitVectors(fr,F,bars),B=vs.length,onsets=relations.patterns(F.nl,F.nh,F.rate,F.t0,bars),measure=relations.pairing(vs,onsets,NMFCC);
   const dm=profileDistance(distMatrix(phraseSmooth(vs,clamp(Math.round(6/barDur),1,4))),B,2);
-  const bd=structure.segment(distMatrix(vs),dm,B,barDur,Math.max(2,Math.ceil((mainMinSec>0?mainMinSec:Math.max(10,D/20))/barDur)));
+  const bd=structure.segment(distMatrix(vs),dm,B,barDur,Math.max(2,Math.ceil((mainMinSec>0?mainMinSec:Math.max(10,D/20))/barDur)),
+   (p,q,d)=>{const r=measure(p,q);return relations.judge(d,r)?r.harmony?.distance??null:null},(p,q)=>relations.clash(measure(p,q)));
   const {novelty}=bd,lp=map?meterMap.split(bd.parts,map.sizes):bd.parts;
 
   const parts=lp.map((p,i)=>{
@@ -206,6 +207,11 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
     bars:nBars,segments:nBars*size,segmentsPerBar:size,...(size!==S?{ownMeter:true}:{}),bpm:null,
     subParts:(p.subs&&p.subs.length>1)?p.subs.map(([a,b])=>{const s0=bars[a][0],e0=bars[b-1][1];const n=Math.max(1,b-a);return {startSec:s0,endSec:bars[b]?.[0]??Math.min(D,e0),loopStartSec:s0,loopEndSec:Math.min(D,e0),bars:n,segments:n*size,segmentsPerBar:size,bpm:60*n*size/Math.max(1e-6,Math.min(D,e0)-s0)}}):null}});
   for(const p of parts)p.bpm=60*p.segments/(p.loopEndSec-p.loopStartSec);
+  lp.forEach((p,i)=>{
+   const to=lp.findIndex(q=>q.label===p.label);if(to===i)return;
+   const v=relations.judge(bd.distance(lp[to],p),measure(lp[to],p));
+   // grouped through other members of the letter: related, but this pair alone does not show it
+   parts[i].relation={to,...(v??{kind:'variant',transpose:0,changed:[],confidence:'open'})}});
   /* meter per part: a part may have its own bar (4/4 verse, 7/8 bridge). Same tatum, own bar length, own "1", own counting
      level; taken only when it explains the part clearly better than the song meter */
   let fastBeats=null,snapDowns=downs;const oddCandidates=[];
@@ -240,7 +246,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
   // the grid for snapping and for edited parts: counting-level beats and bar lines (seconds, 1 ms)
   const snapMap=meterMap.grid(parts,segGrid,snapDowns,S);
   const r3=t=>Math.round(t*1000)/1000,grid={mixed:snapMap.mixed,segments:snapMap.beats.filter(t=>t>=0&&t<=D).map(r3),bars:snapMap.downs.filter(t=>t>=0&&t<=D).map(r3),barSec:barDur,segmentsPerBar:S};
-  return {ok:true,rhythmic:true,durationSec:D,grid,segmentsPerBar:S,groups:bl.groups,tatumsPerBar:St,bpm:60/(T*bl.level),tempo:tp,barCount:parts.reduce((sum,p)=>sum+p.bars,0),beats:beats.length,parts,novelty,keyChroma:keyTimeline(x,sr),...(debug?{debug:{...relationDebug(vs,F,bars,bd.edges),bars,dm:Array.from(dm),threshold:bd.threshold,edges:bd.edges,contrast:bd.contrast}}:{})};
+  return {ok:true,rhythmic:true,durationSec:D,grid,segmentsPerBar:S,groups:bl.groups,tatumsPerBar:St,bpm:60/(T*bl.level),tempo:tp,barCount:parts.reduce((sum,p)=>sum+p.bars,0),beats:beats.length,parts,novelty,keyChroma:keyTimeline(x,sr),...(debug?{debug:{...relationDebug(vs,onsets,bd.edges),bars,dm:Array.from(dm),threshold:bd.threshold,edges:bd.edges,contrast:bd.contrast}}:{})};
  }
  /* after the worker: put every loop edge on the real attack of the full-rate audio (sample exact, zero crossing) */
  function snap(result,asset){

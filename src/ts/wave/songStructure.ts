@@ -4,7 +4,8 @@ export {createPartRelations} from './partRelations';
 // Half-open bar ranges throughout. The Blob worker serializes this function,
 // so keep its runtime dependencies local and pass both feature views explicitly.
 type Span = { a: number; b: number };
-type Part = Span & { label: number; pieces: Span[] };
+// voice: sections that sound alike. A letter can hold several voices (variants).
+type Part = Span & { label: number; voice: number; pieces: Span[] };
 type Matrix = Float64Array;
 
 export function createSongStructure() {
@@ -53,7 +54,17 @@ export function createSongStructure() {
     return n;
   }
 
-  function segment(raw: Matrix, profile: Matrix, bars: number, barSec: number, minBars: number) {
+  function segment(
+    raw: Matrix,
+    profile: Matrix,
+    bars: number,
+    barSec: number,
+    minBars: number,
+    // How closely q follows p's chords although it sounds different, null if it does not.
+    variant: (p: Span, q: Span, distance: number) => number | null = () => null,
+    // Whether chords and sound both contradict a small distance.
+    clash: (p: Span, q: Span) => boolean = () => false,
+  ) {
     const minGap = Math.max(2, Math.min(8, Math.round(4 / barSec)));
     const median = (x: number[]) => x.sort((a, b) => a - b)[Math.floor(x.length / 2)] ?? 0;
 
@@ -139,35 +150,57 @@ export function createSongStructure() {
       const d = local(p.a, p.b, q.a, q.b);
       return d < 0.12 ? d : 0.65 * d + 0.35 * context(p.a, p.b, q.a, q.b);
     }
-    const groups: Span[][] = [],
+    const voices: { label: number; spans: Span[]; variant: boolean }[] = [],
       fine: Part[] = [];
+    let labels = 0;
     for (let i = 1; i < edges.length; i++) {
       const span = { a: edges[i - 1], b: edges[i] };
-      let label = groups.length,
+      let voice = -1,
         best = 0.42;
-      groups.forEach((group, index) => {
+      voices.forEach(({ spans }, index) => {
         let total = 0,
-          weight = 0;
-        for (const q of group) {
+          weight = 0,
+          against = 0;
+        for (const q of spans) {
           total += (q.b - q.a) * distance(span, q);
           weight += q.b - q.a;
         }
-        if (total / weight < best) {
+        if (total / weight >= best) return;
+        for (const q of spans) if (clash(q, span)) against += q.b - q.a;
+        if (against <= weight / 2) {
           best = total / weight;
-          label = index;
+          voice = index;
         }
       });
-      (groups[label] ??= []).push(span);
-      const last = fine[fine.length - 1];
-      if (last?.label === label) {
+      if (voice < 0) {
+        // Compare with original statements only. A variant of a variant can
+        // drift arbitrarily far from the part that gave the letter its name.
+        let closest = Infinity,
+          label = -1;
+        for (const v of voices)
+          if (!v.variant)
+            for (const q of v.spans) {
+              const match = variant(q, span, distance(span, q));
+              if (match !== null && match < closest) {
+                closest = match;
+                label = v.label;
+              }
+            }
+        voice = voices.length;
+        voices.push({ label: label < 0 ? labels++ : label, spans: [], variant: label >= 0 });
+      }
+      voices[voice].spans.push(span);
+      const label = voices[voice].label,
+        last = fine[fine.length - 1];
+      if (last?.voice === voice) {
         last.b = span.b;
         last.pieces.push(span);
-      } else fine.push({ ...span, label, pieces: [span] });
+      } else fine.push({ ...span, label, voice, pieces: [span] });
     }
 
     // Bind a multipart refrain only if its halves always travel together
     // and it returns from more than one musical context. ABAB alone is ambiguous.
-    const occurrences = groups.map(() => [] as number[]);
+    const occurrences = Array.from({ length: labels }, () => [] as number[]);
     fine.forEach((p, i) => occurrences[p.label].push(i));
     const links = new Map<number, number>();
     for (const [label, indices] of occurrences.entries()) {
@@ -175,6 +208,7 @@ export function createSongStructure() {
       const next = fine[indices[0] + 1]?.label;
       if (
         next === undefined ||
+        next === label ||
         occurrences[next].length !== indices.length ||
         !indices.every((i) => fine[i + 1]?.label === next)
       )
@@ -234,7 +268,11 @@ export function createSongStructure() {
       main.splice(index, 1);
     }
     for (let i = main.length - 1; i > 0; i--) {
-      if (main[i - 1].label === main[i].label) append(main[i - 1], main.splice(i, 1)[0]);
+      const p = main[i - 1],
+        q = main[i];
+      // Neighbouring variants stay separate parts unless one is a mere fragment.
+      if (p.label === q.label && (p.voice === q.voice || Math.min(p.b - p.a, q.b - q.a) < minBars))
+        append(p, main.splice(i, 1)[0]);
     }
     const ordered = new Map<number, number>();
     const parts = main.map((p) => {

@@ -81,6 +81,7 @@ function __xenSongPartsEditFactory(storage=null){
  function derive(p,grid,i,n,total){
   const S=Math.max(1,p.segmentsPerBar||grid?.segmentsPerBar||4),startSec=i===0?0:p.startSec,endSec=i===n-1?total:p.endSec,color=colorOf(p.label);
   const out={...p,index:i,startSec,endSec,...stretch(p.startSec,p.endSec,S,grid,total),color,colorIndex:letterIndex(p.label)};
+  delete out.relation;// describes the analysed parts by index, not an edited list
   // sections (C1, C2 …): the cuts inside the part; each section is a selectable loop of whole bars with its own shade
   const cuts=(p.cuts??[]).filter(t=>t>startSec+.05&&t<endSec-.05).sort((x,y)=>x-y);out.cuts=cuts;
   out.subParts=cuts.length?[startSec,...cuts].map((st,k,arr)=>{const en=k+1<arr.length?arr[k+1]:endSec;return {startSec:st,endSec:en,...stretch(st,en,S,grid,total),shade:shade(color,k)}}):null;
