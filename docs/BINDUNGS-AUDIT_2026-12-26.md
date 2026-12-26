@@ -18,13 +18,17 @@ node tools/bindings/reach.cjs
 node tools/bindings/second_player.cjs
 ```
 
+```bash
+node tools/bindings/second_player_more.cjs
+```
+
 ## Ergebnis
 
 1. **Klangberechnung und Oberfläche sind weniger verschmolzen als vermutet.** Das Werkzeug findet nur 10 Funktionen, die zugleich React-Hooks benutzen und selbst Web-Audio-Knoten bauen. Die engere Bindung liegt beim Auslösen und beim Zustand: Wer spielt, stoppt und aufnimmt, steckt in Komponenten der Oberfläche.
 2. **Vieles ist ohne Klick erreichbar.** Von 56 globalen Einstiegen aus dem Inventar sind 39 direkt nach dem Start da. 9 weitere kommen durch bloßes Nachladen über `__XenLazyLoader` hinzu, ohne Klick und ohne Raumwechsel. 8 fehlen auch dann.
 3. **Die stärkste technische Bindung ist der gemeinsame Namensraum.** 252 Dateien (7,3 MB) teilen sich einen einzigen. Jede kann jeden Namen der anderen benutzen, ohne dass eine Schnittstelle das festhält.
 4. **Eine schädliche Bindung ist bisher nicht nachgewiesen.** Es gibt keinen Anlass für einen großen Umbau.
-5. **Eine Szene lässt sich fast ohne Oberfläche spielen.** Nur Power brauchte einen Klick, siehe „Ergebnis des Versuchs“.
+5. **Eine Szene lässt sich fast ohne Oberfläche spielen.** Töne, Loops, Stoppen und Aufnehmen gehen ohne Bedienelement. Power, die Welle auf dem Spielfeld, der Zeiger für den Root Follow Loop und zwei Räume gehen nicht, siehe „Ergebnis des Versuchs“ und „Zweiter Teil“.
 
 ## Die Bindungen im Einzelnen
 
@@ -81,7 +85,29 @@ Ein Skript außerhalb der App soll ohne einen Klick eine kurze Szene bauen: Rast
 - **Gehört wurde, was geschrieben war:** 45 von 45 Bassnoten lagen auf der geschriebenen Tonhöhe. Der Bass saß 0,5 ms neben dem Drum-Raster. Die Aufnahme hatte keine Lücken und die Seite keine Fehler.
 - **Gegenprobe:** `--try-switch` ergänzt in einer Wegwerf-Kopie einen einzigen globalen Schalter für Power. Danach lief dieselbe Szene ganz ohne Klick, mit denselben Messwerten.
 - **Folgerung:** Klangerzeugung, Uhr und Aufnahme hängen nicht an der Oberfläche. Es fehlen Zugänge, kein Umbau. Ob und in welcher Form es sie geben soll, bleibt offen.
-- **Nicht geprüft:** Stoppen, Wellen, Partikel, Keyboard, Loops und Raumwechsel. In einem normalen Browser verlangt der Ton außerdem immer eine erste Nutzergeste. Der Testbrowser hebt diese Regel auf.
+- **Grenze:** In einem normalen Browser verlangt der Ton immer eine erste Nutzergeste. Der Testbrowser hebt diese Regel auf.
+
+### Zweiter Teil: Töne, Loops, Stoppen, Räume
+
+`node tools/bindings/second_player_more.cjs` prüft jede Aktion am Klang: Es muss etwas zu hören sein und danach wieder still werden.
+
+| Schritt | Ohne Oberfläche? | Weg |
+|---|---|---|
+| Ton, Psy Lab | Ja, von innen | `__xenDirectSynthNote`. Spielt sofort, nimmt keine Startzeit |
+| Ton, Nodal | Ja, von innen | `__XenNodalLive`, `noteOn` mit genauer Startzeit |
+| **Welle auf dem Spielfeld** | **Nein** | Enter-Taste. Die Startfunktion gibt es nur in der Raum-Komponente. Mit ihr hängen auch die Partikelklänge daran |
+| Eigenen Loop übergeben | Ja, von außen | `__XenMultitrackInbox.send` |
+| Loop spielen und stoppen | Ja, von innen | `patch` |
+| **Root Follow Loop** | **Nein** | Spielt nur, solange der Zeiger über dem Spielfeld ist. Die Sperre ist Absicht, der Loop folgt dem Zeiger |
+| Drums und Bass stoppen | Ja, von innen | `patch` |
+| Alles stoppen | Ja, von außen | Raumwechsel zum Multitrack schaltet den Ton des Live Room ab |
+| Zu Material Forge, Multitrack und zurück | Ja, von außen | `__XenSendToWaveEditor.navigate`. Nach der Rückkehr ist wieder Power nötig |
+| **Zu Nodal Center und Psy Lab** | **Nein** | `navigate` lässt nur drei Räume zu und ignoriert die übrigen ohne Meldung |
+
+- **Mit `--more` gebaut:** dieselbe Szene, dazu ein Loop von außen und eine Nodal-Melodie, Ton für Ton auf der gemeinsamen Uhr. 35 von 36 Melodietönen waren zur geschriebenen Zeit auf der geschriebenen Tonhöhe messbar, keiner wurde abgelehnt. Bass und Drums saßen auf 0,5 ms genau.
+- **Stille Fehlschläge:** Zwei Wege tun ohne Meldung nichts: der Raumwechsel zu einem nicht zugelassenen Raum und ein Root Follow Loop, der nur per `patch` gewählt und nicht vorher mit `activatePrepared` geladen wurde. Für ein Spiel ohne Oberfläche ist das gefährlicher als eine fehlende Funktion.
+- **Folgerung:** Es bleiben vier Zugänge, die fehlen: Power, Welle, Zeigerposition und zwei Räume. Die ersten drei liegen in derselben Datei, `src/app/forge/01_room_shell.js`. Ob sie gebaut werden, bleibt offen.
+- **Nicht geprüft:** Halten und Glissando auf dem Keyboard, Drone, Effekte und die Arbeit innerhalb von Material Forge, Nodal Center, Psy Lab und Multitrack.
 
 ## Grenzen der Messung
 
