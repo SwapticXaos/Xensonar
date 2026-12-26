@@ -1,0 +1,176 @@
+# Konzept: Songstrukturanalyse, nächste Ausbaustufe
+
+Stand 26.12.2026, Branch `feature/song-structure-ts`, Basis `1084151`. Dieses Papier legt fest, was als Nächstes gebaut wird, in welcher Reihenfolge und woran wir Erfolg messen. Am Code ist noch nichts geändert.
+
+## Kurzfassung
+
+- **Die Schnitte sitzen, die Wiedererkennung nicht.** In 42 synthetischen Prüfstücken lagen die Hauptgrenzen in 31 Fällen vollständig richtig. In den übrigen 11 fehlten sie, weil Teile zusammengefasst wurden. Die Schnitte selbst waren auch dort gefunden.
+- **Kehrt ein Teil verändert zurück, gilt er heute als neuer Teil.** Das betrifft den höher gesetzten letzten Refrain ebenso wie die Strophe mit anderem Schlagzeug.
+- **Aus diesem Fehler entsteht oft ein zweiter.** Eine nachgelagerte Regel fasst die vermeintlich neuen Teile zu einem Block zusammen. Aus `ABABCB` wird dann `ABCB`.
+- **Vorschlag:** Zwischen „gleich“ und „neu“ kommt eine dritte Aussage hinzu: *Variante von A*, mit Begründung (transponiert, anders besetzt) und Sicherheit. Zusammengefasst wird erst danach und nur bei klarer Lage.
+- **Zuerst brauchen wir echte, annotierte Songs.** Alle Zahlen hier stammen von synthetischem Material.
+
+## 1. Was bereits steht
+
+| Baustein | Datei | Aufgabe |
+|---|---|---|
+| Formanalyse | `src/ts/wave/songStructure.ts` | Grenzen, Buchstaben, mehrteilige Refrains, Rückkehr nach ungeraden Takten |
+| Taktkarte | `src/ts/wave/meterMap.ts` | Taktwechsel unabhängig von Formteilen, gemeinsames Raster |
+| Tonale Karte | `src/ts/wave/tonalMap.ts` | Zentrum, Dur/Moll, Stimmungsabweichung je Sekunde |
+| Ablauf und Merkmale | `src/rooms/00_song_parts.js` | Tempo, Beats, Klang- und Harmoniemerkmale je Takt, Worker |
+| Bearbeitung | `src/rooms/00_song_parts_edit.js` | Arbeitskopie, Namen, Farben, Umordnen, Speicherung |
+| Prüfstand | `tools/meter_bench/` | Bewertung gegen Zeitmarken, MIDI-Generator |
+
+Die Tonalität hat mit `HANDOFF_TONAL_MAP.md` einen eigenen Arbeitsplan. Dieses Konzept ersetzt ihn nicht. Es nutzt die tonale Karte als Anzeige, nicht als Schnittkriterium: Laut Kommentar in `00_song_parts.js` fielen Tonartwechsel nur in 13–25 % der Fälle auf Teilgrenzen.
+
+## 2. Messung des Ist-Zustands
+
+**Regression.** Neun zugehörige Testdateien, `typecheck:wave`, `build --check` und `check:arch` sind grün. Vollständige Suite und E2E wurden nicht ausgeführt.
+
+**MIDI-Prüfstand** (acht Stücke, TimGM6mb): Gesamtmetrum 16/16, Teile 15/16 über zwei Durchgänge. Im zweiten Durchgang (`seed + 247`) fiel `p7_4_rock` durch, weil die „1“ um zwei Zählzeiten verschoben lag. Das README nennt dort 8/8, hier wurden 7/8 gemessen. Die Ursache der Abweichung ist offen, möglich sind andere Versionen von mido oder FluidSynth.
+
+**Belastungsprobe.** Form meist `ABABCB` mit je acht Takten, 14 Fälle mit je drei Seeds. „Paar-F1“ misst, wie gut gleiche und verschiedene Abschnitte als solche erkannt werden (1,0 = perfekt).
+
+| Veränderung | Form richtig | Typische Ausgabe | Grenzen-F1 | Paar-F1 |
+|---|---|---|---|---|
+| keine; 5/4; Rauschen; Tempodrift; Tempowechsel im C-Teil | 15/15 | `ABABCB` | 1,00 | 1,00 |
+| Wiederkehr 12 dB leiser | 3/3 | `ABABCB` | 1,00 | 1,00 |
+| Refrain mit derselben Harmonie wie die Strophe | 3/3 | `ABABCB` | 1,00 | 1,00 |
+| `ABAC` mit 16-taktigen Teilen | 3/3 | `ABAC` | 1,00 | 1,00 |
+| **letzter Refrain +1 oder +2 Halbtöne** | **0/6** | `ABABCD` | 1,00 | 0,83 |
+| **Wiederkehr mit anderem Schlagzeug, ohne Melodie oder beidem** | **0/9** | `ABCB`, C dreiteilig | meist 0,75 | meist 0,57 |
+| **`ABACABA` mit viertaktigen Teilen** | **0/3** | `ABABA` | 0,80 | 0,84 |
+
+In 23 der 42 Läufe erschienen zusätzliche Unterteilungen, die im Material nicht angelegt sind. Welche Teile betroffen waren, wechselte meist mit dem Zufallswert.
+
+### Ursachen
+
+1. **Eine einzige Distanz entscheidet über Identität.** `segment()` mischt Klangfarbe, Harmonie und Anschlagsdichte. Die Harmonie wird mit festen Tonklassen verglichen, eine Transposition zählt also als völlig anderes Material.
+2. **Zusammenfassen verstärkt Fehler.** Die Regel „einmaliger Ausflug zwischen zwei gleichen Refrains ist ein Kontrastteil“ setzt richtige Buchstaben voraus. Gegenprobe ohne diese Regel: In den neun umbesetzten Fällen stiegen die Hauptgrenzen auf 1,00 und das Paar-F1 von meist 0,57 auf meist 0,72. Die Buchstaben blieben falsch. Einfach streichen lässt sich die Regel nicht, der Test für den dreiteiligen Mittelteil braucht sie.
+3. **Kurze Einzelteile werden verschluckt.** Einmalige Teile unter 10 s gehen im Nachbarn auf. Das ist so gewollt, trifft aber auch echte kurze Bridges.
+4. **Unsicherheit geht verloren.** Das Ergebnis enthält nur Buchstaben. Die UI kann ein knappes „neu“ nicht von einem klaren unterscheiden.
+
+### Machbarkeitsprobe Harmonievergleich
+
+Verglichen wurde die zeitliche Folge der Harmonien zweier Abschnitte über alle zwölf Transpositionen und bis zu zwei Takte Versatz, bei bekannten Grenzen. Die Trennschärfe (AUC, 1,0 = perfekt) wurde an 342 Abschnittspaaren bestimmt. „Heutige Merkmale“ ist die mittlere Taktdistanz, eine Näherung der tatsächlichen Entscheidungsfunktion.
+
+| Material | Heutige Merkmale | Harmonie ohne Transposition | Harmonie mit Transposition |
+|---|---|---|---|
+| letzter Refrain +1 Halbton | 0,94 | 0,53 | **1,00** |
+| letzter Refrain +2 Halbtöne | 0,91 | 0,50 | **1,00** |
+| Schlagzeug und Melodie geändert | 0,96 | 1,00 | **1,00** |
+| Strophe und Refrain mit gleicher Harmonie | **1,00** | 0,98 | 0,98 |
+| alle Paare | 0,99 | 0,92 | 1,00 (gerundet) |
+
+Der Ansatz trägt, reicht allein aber nicht: Bei gleicher Harmonie überlappen „gleich“ (Distanz bis 0,032) und „verschieden“ (ab 0,028). Außerdem sind die synthetischen Akkorde ungewöhnlich sauber. Auf Studioaufnahmen ist mit deutlich schlechteren Werten zu rechnen.
+
+**Entscheidend für das Konzept:** „Strophe ohne Schlagzeug-Hats“ und „Refrain über denselben Akkorden“ können dem Signal nach fast dieselbe Veränderung sein. Einmal heißt die richtige Antwort „gleicher Teil“, einmal „anderer Teil“. Kein Schwellwert löst das. Die Analyse muss die Beziehung benennen und die Entscheidung dem Nutzer leicht machen.
+
+## 3. Zielbild
+
+Die Analyse arbeitet in vier getrennten Schritten:
+
+1. **Grenzen finden.** Bleibt wie heute.
+2. **Beziehungen messen.** Für jedes Abschnittspaar getrennt: Harmoniefolge mit bester Transposition, Klangfarbe, Rhythmus, Länge.
+3. **Identität entscheiden.** *Gleich*, *Variante* oder *neu*, jeweils mit Begründung und Sicherheit.
+4. **Hierarchie bilden.** Mehrteilige Refrains und Kontrastteile erst jetzt zusammenfassen. Eine Variante von A zählt dabei als A und verhindert so das Verschlucken.
+
+### Datenvertrag
+
+`label` behält Bedeutung und Format, damit Farben, Namen, Multitrack-Übergabe und gespeicherte Projekte weiter funktionieren. Neu ist ein optionales Feld je Teil:
+
+```ts
+relation?: {
+  to: number;                           // Index des Bezugsteils
+  kind: 'same' | 'variant';
+  transpose: number;                    // Halbtöne, -5 … +6
+  changed: ('timbre' | 'rhythm' | 'harmony' | 'length')[];
+  confidence: 'clear' | 'likely' | 'open';
+}
+```
+
+- Eine Variante erhält den Buchstaben ihres Bezugsteils. Der Unterschied steht nur in `relation`.
+- Fehlt das Feld (Altprojekt), verhält sich alles wie bisher.
+- Die Arbeitskopie speichert heute eine feste Feldliste, ebenso Umordnen und Multitrack-Übergabe. `relation` muss dort bewusst übernommen oder verworfen werden. Nach dem Umordnen stimmt `to` sonst nicht mehr.
+
+### Darstellung
+
+Ein Strich hinter dem Kürzel kennzeichnet Varianten, der Tooltip nennt den Grund: `B3′ · wie B1, +2 Halbtöne`. Bei Sicherheit `open` bietet das Kontextmenü beide Lesarten an: „gleicher Teil“ oder „eigener Teil“. Nutzerkorrekturen haben immer Vorrang vor einer Neuanalyse.
+
+## 4. Arbeitspakete
+
+Jedes Paket ist einzeln lieferbar und wird vor dem nächsten abgenommen.
+
+### Paket 0: Messgrundlage
+- `main` übernehmen (ein Commit voraus, ein Probe-Merge war konfliktfrei) und `index.html` neu bauen.
+- Die Belastungsprobe aus Abschnitt 2 als `tools/meter_bench/stress.cjs` einchecken, Paar-F1 in `form_score.cjs` ergänzen.
+- Zeitmarken für 10–15 eigene Songs im vorhandenen JSON-Format anlegen, Audio bleibt lokal. Vor jeder Abstimmung nach Songs trennen: etwa zwei Drittel Entwicklung, ein Drittel Blindtest.
+- Das 7/8-Ergebnis bei `p7_4_rock` klären.
+
+*Abnahme:* Ein Befehl liefert Grenzen-F1, Paar-F1 und Formtreffer für alle Bestände. Ist-Werte sind festgehalten.
+
+### Paket 1: Beziehungen messen
+- Neue reine Factory `src/ts/wave/partRelations.ts`, eingebunden wie `tonalMap.ts` und ohne äußere Laufzeitabhängigkeiten, weil der Worker sie serialisiert.
+- Harmoniefolge je Takt mit einer gemeinsamen Transposition pro Abschnittspaar. Nicht pro Takt, sonst wird fast alles ähnlich.
+- Ergebnis zunächst nur im Debug-Ausgang, sichtbares Verhalten unverändert.
+
+*Abnahme:* Trennschärfe auf den Entwicklungssongs besser als die heutige Distanz. Teileausgabe identisch mit vorher. Bringt das Paket auf echten Aufnahmen keinen Gewinn, endet der Ansatz hier.
+
+### Paket 2: Identität und Hierarchie
+- Dreiwertige Entscheidung einführen, danach erst zusammenfassen.
+- Kontrastteil-Regel nur anwenden, wenn kein enthaltener Abschnitt Variante eines bekannten Teils ist.
+- Kurze Einzelteile behalten, wenn beide Grenzen stark sind.
+
+*Abnahme:*
+- Transponierte Wiederkehr 6/6, umbesetzte Wiederkehr mindestens 7/9.
+- Alle heute richtigen Fälle bleiben richtig, einschließlich „gleiche Harmonie“ 3/3.
+- Bestehende Tests bleiben unverändert grün.
+- Blindtest: Paar-F1 steigt, Grenzen-F1 sinkt um höchstens 0,02.
+
+### Paket 3: Anzeige und Bearbeitung
+- Kennzeichnung, Tooltip und Auswahl der Lesart in `02_lab_meter_and_parts.js`.
+- `relation` durch Speichern, Undo, Umordnen, Duplizieren und Multitrack-Übergabe führen.
+
+*Abnahme:* E2E für Import, Korrektur, Neuladen und Umordnen in Chromium. Firefox und Desktop von Hand. Altprojekte öffnen unverändert.
+
+### Paket 4: Unterteilungen beruhigen
+- Untergrenzen nur ausgeben, wenn sie in den Wiederholungen desselben Teils an ähnlicher Stelle auftreten oder für sich allein deutlich sind.
+
+*Abnahme:* Höchstens 5 der 42 Läufe mit überzähligen Schnitten (heute 23). Bekannte Untergrenzen in `song_structure.test.cjs` bleiben erhalten.
+
+### Nicht Teil dieser Ausbaustufe
+Benennung als Strophe oder Refrain, Stimmentrennung, neuronale Modelle (Offline-Betrieb, Dateigröße) und die Punkte aus dem Tonal-Handoff.
+
+## 5. Risiken
+
+| Risiko | Gegenmaßnahme |
+|---|---|
+| Größenbudget: `index.html` hat auf diesem Branch nur 11,6 KB Luft bis 11 150 000 Byte | Zuerst `main` übernehmen: Im Probe-Merge ist die Datei rund 174 KB kleiner als das Budget. Nach dem Neubau nachmessen und je Paket prüfen |
+| Songs mit einer Akkordfolge in allen Teilen werden zu einem Buchstaben | Harmonie allein führt nie zu „gleich“. Eigener Pflichttest |
+| Zufällig ähnliche Folgen nach Transposition, etwa zwei Akkorde im Wechsel | Transponierte Treffer verlangen mehr Belege als nicht transponierte |
+| Überanpassung an synthetische Stücke | Blindtest nur zur Abnahme verwenden, nicht zum Abstimmen |
+| Längere Rechenzeit | Vergleich je Abschnittspaar statt je Taktpaar. Grenze: höchstens 20 % mehr als heute |
+
+## 6. Offene Entscheidungen
+
+1. **Zählt ein transponierter oder umbesetzter Refrain als derselbe Teil?** Empfehlung: ja, gleicher Buchstabe mit Strich. Das entspricht dem Zweck der Buchstaben („was kehrt zurück“).
+2. **Welche Songs dienen als Referenz?** Empfehlung: eigene Stücke, darunter mindestens drei mit Tonartwechsel, drei mit deutlich umbesetzter Wiederkehr und drei mit ungeraden Takten.
+3. **Wie fein soll die erste Ansicht sein?** Empfehlung: wenige Hauptteile wie heute, Feinschnitte erst innerhalb der Teile.
+
+Paket 0 kann ohne diese Entscheidungen beginnen, bis auf die Songauswahl. Frage 1 muss vor Paket 2 beantwortet sein.
+
+## Anhang: Versuchsaufbau
+
+Material aus `tests/helpers/meter_synth.cjs`, 120 BPM, 4/4 und acht Takte je Teil, sofern nicht anders genannt. Stimmen A, B und C wie in `tests/song_structure.test.cjs`. Seed je Abschnitt: `100 × Durchgang + Index`, Durchgänge 1 bis 3. Jeder Abschnitt wird einzeln normalisiert, bevor Pegeländerungen greifen.
+
+| Fall | Änderung |
+|---|---|
+| Transposition | letztes B: Bass, Akkord und Melodie um 1 bzw. 2 Halbtöne höher |
+| Leise Wiederkehr | zweites A mit Faktor 0,25 |
+| Umbesetzung | zweites A und zweites B: Hats umgeschaltet, Melodie entfernt oder beides |
+| Gleiche Harmonie | B übernimmt Bass und Akkord von A, ohne Hats, Melodie bei 660 Hz |
+| Rauschen | gleichverteilt, Amplitude 0,03 |
+| Drift, Tempowechsel | 0,6 % schneller je Teil; C-Teil mit 96 BPM |
+| Fünfertakt | fünf Zählzeiten bei 150 BPM |
+
+Grenzen gelten bei höchstens 0,5 s Abweichung als getroffen. Paar-F1 vergleicht alle Paare von 0,5-s-Fenstern auf gleiche oder verschiedene Buchstaben.
