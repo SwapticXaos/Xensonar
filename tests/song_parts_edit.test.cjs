@@ -136,3 +136,13 @@ test('the reference survives moving, splitting, reordering and duplicating, and 
  const o=E.duplicatePartPlan(parts,0,grid,total).parts;assert.equal(names(E,o),'A1* A1* B A2′');assert.match(E.relationText(o[3],o),/^variant of A1\*:/);
  assert.equal(names(E,E.deletePartPlan(parts,0,grid,total).parts),'B A');
 });
+
+test('confirming a return does not resolve a tied transposition',()=>{
+ const {E,parts}=withVariant();
+ parts[2].relation={...parts[2].relation,transpose:0,ambiguousTranspose:true};
+ assert.equal(E.unsure(parts[2]),'?');
+ assert.match(E.relationText(parts[2],parts),/several transpositions fit equally well/);
+ const confirmed=E.setReading(parts,2,'variant',grid,total);
+ assert.equal(E.unsure(confirmed[2]),'');
+ assert.match(E.relationText(confirmed[2],confirmed),/several transpositions fit equally well/);
+});

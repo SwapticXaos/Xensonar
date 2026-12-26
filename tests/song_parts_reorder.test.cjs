@@ -250,3 +250,21 @@ test('UI & CSS wiring: SongPartsStrip exposes hardened horizontal drag handlers,
   assert.ok(CSS_SRC.includes(cls),`CSS missing ${cls}`);
  }
 });
+
+for(const [op,bins] of [['duplicatePartPlan',7],['deletePartPlan',3]]){
+ test(op+' preserves chroma and cents in a 400 ms tail',()=>{
+  const parts=[{label:'A',startSec:0,endSec:2},{label:'B',startSec:2,endSec:4.4}];
+  const tl={version:2,hopSec:1,v:Array(60).fill(0),cents:[0,0,0,0,17]};
+  tl.v[48]=255;
+  const {keyChroma:k}=E[op](parts,0,null,4.4,tl);
+  assert.equal(k.v.length,12*bins);
+  assert.equal(k.v[12*(bins-1)],255);
+  assert.equal(k.cents[bins-1],17);
+ });
+}
+
+test('rearrange samples inside the last partial bin',()=>{
+ const parts=[{label:'A',startSec:0,endSec:1.95},{label:'B',startSec:1.95,endSec:4.4}];
+ const tl={version:2,hopSec:1,v:Array(60).fill(0),cents:[0,17,-20,0,0]};
+ assert.equal(E.rearrangePlan(parts,[1,0],null,4.4,tl).keyChroma.cents[4],17);
+});

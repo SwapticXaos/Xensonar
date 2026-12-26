@@ -25,18 +25,17 @@ export type PartRelation = {
 
 export type Verdict = {
   kind: 'same' | 'variant';
+  /** Equal best shifts. Zero in transpose means no unique shift can be reported. */
+  ambiguousTranspose?: true;
   transpose: number;
   changed: ('timbre' | 'harmony')[];
   confidence: 'clear' | 'likely' | 'open';
 };
 
-/* Readability Pilot — "What makes B′ a return of B, and what changed?"
- *   Example: B1 (id='part-b-1', bars 8..16, A minor) returns at bars 24..32 transposed +2 semitones
- *   with a brighter synth. `relation()` compares the pair by bar span → `harmony.transpose = +2`,
- *   `harmony.distance < 0.35`, `timbre` elevated → `verdict()` returns `kind: 'variant'`,
- *   `changed: ['timbre']`, `confidence` reflecting margin over competing transpositions.
- *   UI links the return by stable part `id` (never by label text), keeps analysis verdicts separate
- *   from manual user overrides (`byUser: true`), and leaves non-12-EDO/unpitched bars unknown (`null`). */
+// A return can be identifiable even when its transposition is not. For
+// example, a sequence of diminished seventh chords repeats every three
+// semitones. Keep the family link and expose the tie to the editor.
+// This comparison sees 12 chroma bins, not the original performance tuning.
 export function createPartRelations() {
   const round = (n: number) => Math.round(n * 1000) / 1000;
 
@@ -194,13 +193,17 @@ export function createPartRelations() {
   function judge(distance: number, r: PartRelation): Verdict | null {
     const h = r.harmony;
     // First, or a lifted refrain with an unchanged sound would read as "other chords".
-    if (h?.transpose && h.movement > 0.1 && h.distance < 0.11 && h.direct - h.distance > 0.2 && r.timbre < 2)
+    if (h?.transpose && h.movement > 0.1 && h.distance < 0.11 && h.direct - h.distance > 0.2 && r.timbre < 2) {
+      // Both distances are already rounded to the precision of the evidence.
+      const tied = h.runnerUp === h.distance;
       return {
+        ...(tied ? { ambiguousTranspose: true as const } : {}),
         kind: 'variant',
-        transpose: h.transpose,
+        transpose: tied ? 0 : h.transpose,
         changed: r.timbre > 1.2 ? ['timbre'] : [],
-        confidence: r.timbre > 1.2 ? 'open' : 'likely',
+        confidence: tied || r.timbre > 1.2 ? 'open' : 'likely',
       };
+    }
     if (distance < SAME && !clash(r)) {
       // Similar sound over other chords was heard as related in 3 of 5 cases.
       const other = h !== null && h.direct > 0.45;
