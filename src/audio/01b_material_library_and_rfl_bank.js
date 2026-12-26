@@ -505,6 +505,8 @@ function v0e(e) {
     [o, i] = P.useState(() => bs());
   P.useEffect(() => {
     const y = mV(() => i(bs()));
+    // The library may have finished loading between the first render and this subscription.
+    i(bs());
     return () => {
       y();
     };

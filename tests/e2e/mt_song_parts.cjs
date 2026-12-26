@@ -38,7 +38,14 @@ const file=path.join(dir,'abacb_mt.wav');fs.writeFileSync(file,wav(song({bpm:120
  const hex=s=>'#'+(s.match(/\d+/g)||[]).slice(0,3).map(n=>(+n).toString(16).padStart(2,'0')).join('');assert.deepEqual(v.parts.map(q=>q.pc),stripColors.map(hex),'part colours as in the strip');assert.notEqual(v.secs[0].pc,v.secs[1].pc,'sections in their own shades');
  assert.match(v.title,/Song parts: Verse 1 \(Verse 1a Verse 1b\) · B1 · Verse 2 · C · B2/,v.title);
  // saved with the project
- await p.reload();await p.waitForTimeout(3500);await open();await clip.waitFor({timeout:30000});v=await read();
+ // MT-LIB-RACE: the room opens by itself after the reload. Forced order: the room is drawn → the material library is loaded → only then
+ // the room's effects run (its subscription to the library). By chance on a busy machine this left every clip at "missing material".
+ await p.addInitScript(()=>{const drawn=()=>!!document.querySelector('.xmt'),post=MessagePort.prototype.postMessage,race=globalThis.__xenLibRace={held:false,loaded:false,late:0};
+  const open=IDBFactory.prototype.open;IDBFactory.prototype.open=function(name,...a){const r=open.call(this,name,...a);
+   if(name==='xensonar-material-library'&&!race.held){race.held=true;r.addEventListener('success',e=>{if(!e.isTrusted)return;e.stopImmediatePropagation();
+    const wait=()=>{if(!drawn()&&performance.now()<15000)return void setTimeout(wait,5);r.dispatchEvent(new Event('success'));setTimeout(()=>{race.loaded=true},400)};wait()})}return r};
+  MessagePort.prototype.postMessage=function(...a){const go=()=>{if(race.held&&!race.loaded&&drawn()){race.late++;return void setTimeout(go,20)}post.apply(this,a)};queueMicrotask(go)}});
+ await p.reload();await p.waitForTimeout(3500);await open();const race=await p.evaluate(()=>globalThis.__xenLibRace);assert.ok(race.held&&race.loaded&&race.late>0,'the late subscription was provoked: '+JSON.stringify(race));await clip.waitFor({timeout:30000});v=await read();
  assert.deepEqual(v.parts.map(q=>q.l),['A1','B1','A2','C','B2'],'after a reload');assert.equal(v.secs.length,2);
  // ---- MT-SONGPARTS-02: Open in WAV Editor brings the parts into the strip (no analysis); Apply & Return gives the edited parts to the new clip ----
  p.on('dialog',d=>d.accept());
