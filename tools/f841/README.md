@@ -43,3 +43,42 @@ The PCM reference has its own counter for tests only. A production migration mus
 Donor noise and residual texture use R20 P2 as an independent test reference. Keep its private inverse FFT outside the production build. The current JS engine must use the shared FFT. Reset clears overlap buffers and retains the random sequence. This test does not qualify native FFT implementations.
 
 The evolution checks protect two intentional changes from historical rollback. They execute the live Entrophon input mapping, its adapter and the stripped TypeScript clock function, plus the shared worklet loader with simulated protocols and registration failures. They do not start an audio device or test Electron permissions. When symbols move, review the extraction points before updating them.
+
+## Second stage: symbols and verdicts
+
+rank.py finds files. symbols.cjs compares single declarations. It renames locals, folds numeric constants, follows imports and references, and looks for an equal syntax tree among about 76,000 current declarations. After run.sh, in the same disposable directory:
+
+```sh
+node test-symbols.cjs
+node symbols.cjs now pinned
+node files.cjs now pinned
+```
+
+To check a newer main, export source-manifest.json, src and public of that commit into another directory and pass it instead of now. The committed tables describe main at b2526b010, so line numbers refer to that commit. files.cjs overwrites files.tsv and symbols.tsv.
+
+symbols.tsv lists every match for the 841 files with at least 25 syntax nodes:
+
+- Gleich: the declaration and everything it references are equal.
+- Eigener Code gleich: equal, but at least one reference differs. The last column names the pairs.
+- Text geändert, Werte geändert: same structure, different strings or numbers. The last column lists them.
+- Code geändert: nearest declaration by 4-gram overlap. Accepted from 0.7, or from 0.5 if it scores 1.5 times the runner-up.
+
+files.tsv has one verdict per file. Angeschlossen says whether main.tsx reached the file at runtime in R20 P2. Wortspur is the share of its longer names and strings that still occur in current src or public.
+
+| Urteil | Dateien |
+| --- | --- |
+| Gleich | 39 |
+| Gleich bis auf Abhängigkeiten | 25 |
+| Weiterentwickelt | 182 |
+| Teilweise | 19 |
+| Prüfen | 142 |
+| Ohne Gegenstück | 136 |
+| Nicht angeschlossen | 187 |
+| Klein | 95 |
+| Typen | 16 |
+
+Ohne Gegenstück means neither trace found the code. Nicht angeschlossen means it found no match and the file was not part of the running R20 P2 app. Neither proves that a loss was intended. Prüfen is open, usually because the code was inlined, split or rewritten. Klein has only short declarations, which this stage does not judge.
+
+On the 100 held-out control files, 158 of 194 accepted symbols point to the single reference file. The other 36 were read by name only. Most are moves to src/ts or second copies.
+
+Equality covers source structure. It does not cover load order, runtime state or sound. The gates above still apply before anything is connected to the build.

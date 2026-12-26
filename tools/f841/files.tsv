@@ -1,0 +1,842 @@
+Urteil	R20 P2	Angeschlossen	Wortspur	Symbole ab 25 Knoten	Gleich	Eigener Code gleich	Text	Werte	Code geändert	Offen	Größtes Symbol	Ziel
+Gleich	src/external/microto/app/components/HarmonicContextHud.tsx	ja	0.60	1	1	0	0	0	0	0	HarmonicContextHud → Rae	src/runtime/instrument/06_rooms_and_lifecycle.js:892
+Gleich	src/external/microto/app/components/StandaloneRoomFrame.tsx	ja	0.89	1	1	0	0	0	0	0	StandaloneRoomFrame → nae	src/runtime/instrument/06_rooms_and_lifecycle.js:203
+Gleich	src/external/microto/features/commons/commonsDraw.ts	ja	0.80	1	1	0	0	0	0	0	drawCommonsFrame → Gae	src/runtime/instrument/06_rooms_and_lifecycle.js:1195
+Gleich	src/external/microto/features/input/useKeymapRegistration.ts	ja		1	1	0	0	0	0	0	useKeymapRegistration → Xre	src/runtime/instrument/05b_recipe_zip_and_export_runtime.js:2792
+Gleich	src/external/microto/features/refactorField/sharedFieldDraw.ts	ja	1.00	1	1	0	0	0	0	0	drawSharedFieldOverlay → Dce	src/rhythm/02a_session_power_and_room_shell.js:533
+Gleich	src/external/microto/features/runtime/roomLifecycle.ts	ja		1	1	0	0	0	0	0	useRoomLifecycle → $re	src/runtime/instrument/05b_recipe_zip_and_export_runtime.js:2773
+Gleich	src/external/microto/features/runtime/useFirstRunHint.ts	ja	1.00	1	1	0	0	0	0	0	useFirstRunHint → eae	src/runtime/instrument/06_rooms_and_lifecycle.js:159
+Gleich	src/external/microto/shared/browser/useStorageKeyListener.ts	ja		1	1	0	0	0	0	0	useStorageKeyListener → xae	src/runtime/instrument/06_rooms_and_lifecycle.js:683
+Gleich	src/external/microto/shared/input/useRoomInput.ts	ja	1.00	1	1	0	0	0	0	0	useRoomInput → _re	src/runtime/instrument/05b_recipe_zip_and_export_runtime.js:2617
+Gleich	src/external/microto/shared/tuning/harmonicNodes.ts	nein		1	1	0	0	0	0	0	JI_NODES → fc	src/runtime/01_instrument_state.js:2651
+Gleich	src/features/l3lab/spectralForge/carrierV2/carrierDiagnostics.ts	ja	1.00	2	2	0	0	0	0	0	summarizeCarrierSpectralSkeleton → OU	src/rooms/lab.js:991
+Gleich	src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/carrierIntegralLibraryOrder.ts	ja	0.89	2	2	0	0	0	0	0	resolveCarrierIntegralLibraryDropOrder → RHe	src/forge/ui/02c_hearing_workbench_dialog.js:72
+Gleich	src/features/l3lab/spectralForge/donorV3/donorNoiseBank.ts	ja		1	1	0	0	0	0	0	createDonorNoiseBank → bU	src/app/forge/06_donor_audio_and_audition.js:8
+Gleich	src/features/l3lab/spectralForge/integral/carrierIntegralCeciliaReference.ts	ja		1	1	0	0	0	0	0	CECILIA_REFERENCE_AMPLITUDES → a_	src/forge/editor/03_synthetic_sound_engines.js:19
+Gleich	src/features/l3lab/spectralForge/state/miniStore.ts	ja		1	1	0	0	0	0	0	create → KLe	src/app/forge/04_profiles_and_body_models.js:17
+Gleich	src/features/l3lab/spectralForge/tools/toolDomains.ts	ja	1.00	1	1	0	0	0	0	0	TOOL_EFFECT_DOMAIN → CB	src/app/forge/07_preview_cache_and_controls.js:2103
+Gleich	src/features/resonance/controlScheduler.ts	ja	1.00	1	1	0	0	0	0	0	createControlScheduler → EY	src/runtime/01_instrument_state.js:165
+Gleich	src/features/resonance/schwarmdeuter/materials.ts	ja	1.00	1	1	0	0	0	0	0	MATERIAL_PROFILES → wZ	src/runtime/instrument/01_voice_gradients_and_effects.js:1492
+Gleich	src/features/xensonar/audio/liveMasterBusContract.ts	ja	1.00	1	1	0	0	0	0	0	LIVE_MASTER_ROLE_FILTER_CONFIGS → WY	src/runtime/01_instrument_state.js:863
+Gleich	src/features/xensonar/audio/stationaryRhythmWorkletLaneContracts.ts	ja	1.00	1	1	0	0	0	0	0	createInitialStationaryRhythmWorkletSnapshot → vSe	src/audio/03b_rfl_pattern_and_sample_playback.js:809
+Gleich	src/features/xensonar/audio/useAppSecondaryDroneOscillatorLifecycleBoundary.ts	ja	1.00	1	1	0	0	0	0	0	useAppSecondaryDroneOscillatorLifecycleBoundary → Xwe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:315
+Gleich	src/features/xensonar/audio/useAudioContextRuntimeRefs.ts	ja		1	1	0	0	0	0	0	useAudioContextRuntimeRefs → WCe	src/audio/07_governor_and_drums.js:140
+Gleich	src/features/xensonar/audio/useStationaryRhythmPatternSnapshotInput.ts	ja	1.00	1	1	0	0	0	0	0	useStationaryRhythmPatternSnapshotInput → bSe	src/audio/03b_rfl_pattern_and_sample_playback.js:774
+Gleich	src/features/xensonar/audio/useStationaryRhythmWorkletProbeController.ts	ja		1	1	0	0	0	0	0	useStationaryRhythmWorkletProbeController → ASe	src/audio/03b_rfl_pattern_and_sample_playback.js:871
+Gleich	src/features/xensonar/audio/waveStarterExecutionEligibility.ts	ja	1.00	1	1	0	0	0	0	0	resolveWaveStarterExecutionEligibility → PCe	src/audio/07_governor_and_drums.js:91
+Gleich	src/features/xensonar/drumPattern/useDrumPlaylistRevisionBridge.ts	ja		1	1	0	0	0	0	0	useDrumPlaylistRevisionBridge → xfe	src/audio/01a_drum_eq_and_beat_library.js:693
+Gleich	src/features/xensonar/family/refactor/types.ts	ja	1.00	1	1	0	0	0	0	0	DEFAULT_PARAMS → DEFAULT_PARAMS	src/post-oct/035-xen-room-xenpolar.js:334
+Gleich	src/features/xensonar/groove/useGroovePlaybackRuntimeRefs.ts	ja		1	1	0	0	0	0	0	useGroovePlaybackRuntimeRefs → MIe	src/rhythm/04c_drum_scheduler_and_transport.js:1
+Gleich	src/features/xensonar/input/useGameInputBridge.ts	ja		1	1	0	0	0	0	0	useGameInputBridge → qke	src/rhythm/04_workspace_and_transport.js:965
+Gleich	src/features/xensonar/input/useGlobalArrowCapture.ts	ja	0.75	1	1	0	0	0	0	0	useGlobalArrowCapture → Uke	src/rhythm/04_workspace_and_transport.js:983
+Gleich	src/features/xensonar/input/useGlobalScrollCapture.ts	ja		1	1	0	0	0	0	0	useGlobalScrollCapture → Kke	src/rhythm/04_workspace_and_transport.js:996
+Gleich	src/features/xensonar/input/useResonanceInputIndicator.ts	ja	0.80	1	1	0	0	0	0	0	useResonanceInputIndicator → ePe	src/rhythm/04_workspace_and_transport.js:1370
+Gleich	src/features/xensonar/input/useResonanceKeyCaptureGate.ts	ja	0.67	1	1	0	0	0	0	0	useResonanceKeyCaptureGate → Xke	src/rhythm/04_workspace_and_transport.js:1018
+Gleich	src/features/xensonar/input/useResonanceKeyboardGridRuntimeRefs.ts	ja		1	1	0	0	0	0	0	useResonanceKeyboardGridRuntimeRefs → s1e	src/audio/03_recorder.js:2668
+Gleich	src/features/xensonar/room3/useRoom3MyzelStateMirrors.ts	ja		1	1	0	0	0	0	0	useRoom3MyzelStateMirrors → Bpe	src/rhythm/02c_room_persistence_and_stage_shell.js:983
+Gleich	src/features/xensonar/rooms/useResonanceFieldRuntimeRefs.ts	ja		1	1	0	0	0	0	0	useResonanceFieldRuntimeRefs → Mke	src/rhythm/04_workspace_and_transport.js:700
+Gleich	src/features/xensonar/rooms/useSpectralForgeEntryUploadState.ts	ja		1	1	0	0	0	0	0	useSpectralForgeEntryUploadState → Xde	src/rhythm/02b_room_shell_and_playfield_handlers.js:2380
+Gleich	src/features/xensonar/rootFollow/residentPcmBankBudget.ts	ja		1	1	0	0	0	0	0	reserveResidentPcmBank → Yj	src/runtime/instrument/05a_resident_raw_cache_and_grain_sync.js:8
+Gleich	src/features/xensonar/ui/usePhaseShiftedPlaylistDragSession.ts	ja	0.86	1	1	0	0	0	0	0	usePhaseShiftedPlaylistDragSession → Cw	src/myzel/01c_scala_tuning_and_workbench.js:171
+Gleich bis auf Abhängigkeiten	src/external/microto/app/components/RoomRecommendedWorldsStrip.tsx	ja	0.88	1	0	1	0	0	0	0	RoomRecommendedWorldsStrip → Lae	src/runtime/instrument/06_rooms_and_lifecycle.js:997
+Gleich bis auf Abhängigkeiten	src/external/microto/app/components/WorldSummaryHud.tsx	ja	0.40	1	0	1	0	0	0	0	WorldSummaryHud → Cae	src/runtime/instrument/06_rooms_and_lifecycle.js:924
+Gleich bis auf Abhängigkeiten	src/external/microto/features/harmonicWorldRecommendations.ts	ja	0.85	2	1	1	0	0	0	0	getRecommendedWorldExportsForRoom → mae	src/runtime/instrument/06_rooms_and_lifecycle.js:592
+Gleich bis auf Abhängigkeiten	src/features/l3lab/canonicalForge/canonicalSourcePreviewController.ts	ja	0.97	1	0	1	0	0	0	0	createCanonicalSourcePreviewController → i9e	src/rooms/03b_canonical_preview_audition_and_export.js:281
+Gleich bis auf Abhängigkeiten	src/features/l3lab/spectralForge/audio/beatGuideScheduler.ts	ja	0.80	1	0	1	0	0	0	0	scheduleBeatGuideClicks → pNe	src/app/forge/05_forge_state_and_analysis.js:1105
+Gleich bis auf Abhängigkeiten	src/features/l3lab/spectralForge/state/store.ts	ja	0.06	1	0	1	0	0	0	0	useStore → pe	src/app/forge/05_forge_state_and_analysis.js:388
+Gleich bis auf Abhängigkeiten	src/features/topology/myzelConstellationGestalt.ts	ja	1.00	1	0	1	0	0	0	0	analyzeMyzelConstellationGestalt → mRe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:1047
+Gleich bis auf Abhängigkeiten	src/features/topology/myzelTopologicalRelations.ts	ja	0.89	1	0	1	0	0	0	0	buildMyzelTopologicalRelations → MRe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:1495
+Gleich bis auf Abhängigkeiten	src/features/xensonar/audio/appResidentTrafficBridgeFrameBoundary.ts	ja	0.84	1	0	1	0	0	0	0	runAppResidentTrafficBridgeFrameBoundary → I2e	src/rhythm/03b_drum_agents_and_canvas_ui.js:118
+Gleich bis auf Abhängigkeiten	src/features/xensonar/audio/particleNoiseAccentPlaybackBoundary.ts	ja	0.88	1	0	1	0	0	0	0	playParticleNoiseAccentWithLifecycle → rwe	src/audio/entrophon/02b_particle_fx_and_async_samples.js:34
+Gleich bis auf Abhängigkeiten	src/features/xensonar/audio/useWaveStarterSoundRuntime.ts	ja	0.60	1	0	1	0	0	0	0	useWaveStarterSoundRuntime → ORe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:2383
+Gleich bis auf Abhängigkeiten	src/features/xensonar/audio/waveStarterOvertonePlaybackPlan.ts	ja	0.88	1	0	1	0	0	0	0	resolveWaveStarterOvertonePlaybackPlan → ZW	src/audio/05ab_wave_starter_sample_preview_and_synth.js:1072
+Gleich bis auf Abhängigkeiten	src/features/xensonar/audio/waveStarterPresetTonePlan.ts	ja		1	0	1	0	0	0	0	renderDemand → RAe	src/audio/05ab_wave_starter_sample_preview_and_synth.js:1037
+Gleich bis auf Abhängigkeiten	src/features/xensonar/domain/useGridTuningWorkbenchState.ts	ja		1	0	1	0	0	0	0	useGridTuningWorkbenchState → Y6	src/runtime/instrument/09a_drone_controls_and_master_recorder_rack.js:685
+Gleich bis auf Abhängigkeiten	src/features/xensonar/drumConfig/useAppDrumConfigBridge.ts	ja	0.55	1	0	1	0	0	0	0	useAppDrumConfigBridge → Ffe	src/audio/01a_drum_eq_and_beat_library.js:772
+Gleich bis auf Abhängigkeiten	src/features/xensonar/drumConfig/useDrumConfigLibraryState.ts	ja		1	0	1	0	0	0	0	useDrumConfigLibraryState → Efe	src/audio/01a_drum_eq_and_beat_library.js:760
+Gleich bis auf Abhängigkeiten	src/features/xensonar/input/useAppResonanceInputShellBoundary.ts	ja		1	0	1	0	0	0	0	useAppResonanceInputShellBoundary → tPe	src/rhythm/04_workspace_and_transport.js:1396
+Gleich bis auf Abhängigkeiten	src/features/xensonar/layout/useAppResonanceChromeRuntimeBoundary.ts	ja	0.92	1	0	1	0	0	0	0	useAppResonanceChromeRuntimeBoundary → $de	src/rhythm/02b_room_shell_and_playfield_handlers.js:2339
+Gleich bis auf Abhängigkeiten	src/features/xensonar/room3/room3AppStateBridges.ts	ja	0.40	1	0	1	0	0	0	0	useNodalDeviceMatrixActions → Ope	src/rhythm/02c_room_persistence_and_stage_shell.js:1014
+Gleich bis auf Abhängigkeiten	src/features/xensonar/room3/useRoom3InstallationAndBodyStateBridges.ts	ja		1	0	1	0	0	0	0	useRoom3InstallationAndBodyStateBridges → Lpe	src/rhythm/02c_room_persistence_and_stage_shell.js:961
+Gleich bis auf Abhängigkeiten	src/features/xensonar/rooms/useAppResonanceMyceliumDroneModFrameRuntime.ts	ja	0.80	1	0	1	0	0	0	0	useAppResonanceMyceliumDroneModFrameRuntime → g2e	src/rhythm/03_live_drum_bodies.js:859
+Gleich bis auf Abhängigkeiten	src/features/xensonar/rooms/useAppResonanceWaveImpactDecayFrameRuntime.ts	ja		1	0	1	0	0	0	0	useAppResonanceWaveImpactDecayFrameRuntime → y2e	src/rhythm/03_live_drum_bodies.js:878
+Gleich bis auf Abhängigkeiten	src/features/xensonar/rooms/useResonanceCursorRuntimeState.ts	ja		1	0	1	0	0	0	0	useResonanceCursorRuntimeState → xke	src/rhythm/04_workspace_and_transport.js:680
+Gleich bis auf Abhängigkeiten	src/features/xensonar/rootFollow/rootFollowDirectNoteRenderBody.ts	ja	0.88	1	0	1	0	0	0	0	scheduleRootFollowOscillatorDirectBody → Oye	src/audio/03_rfl_transport_legacy.js:285
+Gleich bis auf Abhängigkeiten	src/features/xensonar/rootFollow/rootFollowSampleElasticPlan.ts	ja	0.77	1	0	1	0	0	0	0	buildRootFollowSampleElasticSegmentPlan → bbe	src/audio/01c_rfl_preview_and_parallel_runtime.js:860
+Weiterentwickelt	src/external/microto/app/components/WorldHintCard.tsx	ja	0.86	1	0	0	1	0	0	0	WorldHintCard → Mae	src/runtime/instrument/06_rooms_and_lifecycle.js:699
+Weiterentwickelt	src/external/microto/domain/worldGallery.ts	ja	1.00	2	0	0	2	0	0	0	GALLERY_BASE_WORLDS → cae	src/runtime/instrument/06_rooms_and_lifecycle.js:280
+Weiterentwickelt	src/external/microto/features/refactorField/SharedFieldCanvasLayer.tsx	ja	0.93	1	0	0	0	0	1	0	SharedFieldCanvasLayer → Nce	src/rhythm/02a_session_power_and_room_shell.js:576
+Weiterentwickelt	src/external/microto/features/resonance/config/presets.ts	nein	0.66	3	0	0	0	0	2	1	PRESET_MAP → Ix	src/runtime/01_instrument_state.js:2256
+Weiterentwickelt	src/external/microto/features/resonance/resonanceAgentTonePlans.ts	ja	0.77	2	1	0	0	0	0	1	BASE_TONE_PLANS → Hye	src/audio/03_rfl_transport_legacy.js:437
+Weiterentwickelt	src/external/microto/features/runtime/useSimulationLoop.ts	ja		1	0	0	0	0	1	0	useSimulationLoop → Ure	src/runtime/instrument/05b_recipe_zip_and_export_runtime.js:2684
+Weiterentwickelt	src/features/l3lab/adapters/exampleExternalLoopAdapter.ts	ja	0.95	1	0	0	0	0	1	0	createExampleExternalLoopPackage → WLe	src/rooms/canonical.js:508
+Weiterentwickelt	src/features/l3lab/canonicalForge/CanonicalForgeRoom.tsx	ja	0.66	1	0	0	0	0	1	0	CanonicalForgeRoom → eKe	src/rooms/06b_canonical_room_shell_and_transfers.js:68
+Weiterentwickelt	src/features/l3lab/canonicalForge/LocalFieldWorkbench.tsx	ja	0.60	1	0	0	0	0	1	0	LocalFieldWorkbench → H$	src/rooms/04_canonical_melodic_editors_and_panels.js:808
+Weiterentwickelt	src/features/l3lab/canonicalForge/audioPaintLoopImport.ts	ja	0.56	1	0	0	1	0	0	0	applyAudioPaintDetailToLoopDraft → nw	src/forge_and_melodic/04_render_cache_and_stems.js:3086
+Weiterentwickelt	src/features/l3lab/canonicalForge/canonicalDrumWorkspaceController.ts	ja	0.89	1	0	0	0	0	1	0	createCanonicalDrumWorkspaceController → OQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:144
+Weiterentwickelt	src/features/l3lab/canonicalForge/canonicalForgeContracts.ts	ja	0.30	2	0	0	2	0	0	0	CANONICAL_TOOL_OPTIONS → tqe	src/forge_and_melodic/03_timeline_and_transport_ui.js:245
+Weiterentwickelt	src/features/l3lab/canonicalForge/canonicalHistoryController.ts	ja	0.94	1	0	0	1	0	0	0	createCanonicalHistoryController → gUe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:2497
+Weiterentwickelt	src/features/l3lab/canonicalForge/canonicalMaterialTransferController.ts	ja	0.77	1	0	0	0	0	1	0	createCanonicalMaterialTransferController → _qe	src/rooms/03_canonical_melodic_samples_and_export.js:1085
+Weiterentwickelt	src/features/l3lab/canonicalForge/canonicalMelodicComposerStateController.ts	ja	0.80	1	0	0	0	0	1	0	createCanonicalMelodicComposerStateController → Qqe	src/rooms/03_canonical_melodic_samples_and_export.js:1259
+Weiterentwickelt	src/features/l3lab/canonicalForge/canonicalMelodicTrackActionController.ts	ja	0.89	1	0	0	0	0	1	0	createCanonicalMelodicTrackActionController → Zqe	src/rooms/03_canonical_melodic_samples_and_export.js:1635
+Weiterentwickelt	src/features/l3lab/canonicalForge/canonicalSourceIntakeController.ts	ja	0.87	1	0	0	0	0	1	0	createCanonicalSourceIntakeController → e9e	src/rooms/03_canonical_melodic_samples_and_export.js:1699
+Weiterentwickelt	src/features/l3lab/canonicalForge/canonicalStampWorkflowController.ts	ja	0.86	1	0	0	0	0	1	0	createCanonicalStampWorkflowController → s9e	src/rooms/03b_canonical_preview_audition_and_export.js:383
+Weiterentwickelt	src/features/l3lab/canonicalForge/carrierMelodicImportExecutor.ts	ja	0.68	1	0	0	0	0	1	0	executeCarrierMelodicImport → j7e	src/rooms/04b_canonical_pitch_and_fragment_panels.js:820
+Weiterentwickelt	src/features/l3lab/canonicalForge/loopPreviewSession.ts	ja	1.00	4	0	0	0	0	2	2	seekLoopComposerPreviewToStep → v9e	src/rooms/03b_canonical_preview_audition_and_export.js:499
+Weiterentwickelt	src/features/l3lab/canonicalForge/materialBaseActions.ts	ja	0.61	2	0	0	1	0	1	0	importMaterialEntryIntoMelodicLoopAction → c7e	src/rooms/03b_canonical_preview_audition_and_export.js:1763
+Weiterentwickelt	src/features/l3lab/canonicalForge/melodicImportTransactions.ts	ja	0.77	2	0	0	0	0	2	0	rebuildAndImportAudioPaintTransaction → H7e	src/rooms/04b_canonical_pitch_and_fragment_panels.js:924
+Weiterentwickelt	src/features/l3lab/canonicalForge/melodicPreviewTransportController.ts	ja	0.94	1	0	0	0	0	1	0	createMelodicPreviewTransportController → J9e	src/rooms/03b_canonical_preview_audition_and_export.js:1056
+Weiterentwickelt	src/features/l3lab/canonicalForge/melodicSampleRegistration.ts	ja	0.86	1	0	0	0	0	1	0	registerMelodicSampleFromBlobAction → d7e	src/rooms/03b_canonical_preview_audition_and_export.js:1847
+Weiterentwickelt	src/features/l3lab/canonicalForge/melodicSampleWorkspaceController.ts	ja	0.79	1	0	0	0	0	1	0	createMelodicSampleWorkspaceController → m7e	src/rooms/03b_canonical_preview_audition_and_export.js:1872
+Weiterentwickelt	src/features/l3lab/canonicalForge/microtonalLogicWorkspace.tsx	ja	0.90	1	0	0	0	0	1	0	MicrotonalLogicWorkspace → AQe	src/rooms/05_canonical_melodic_composer_and_canvas.js:1518
+Weiterentwickelt	src/features/l3lab/canonicalForge/microtonalMelodicActionSurface.ts	ja	1.00	4	2	0	0	0	1	1	createCanonicalMelodicViewportActions → _Ue	src/rooms/06_canonical_room_controller.js:1566
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalDrumWorkspaceInteractions.ts	ja	0.91	1	0	0	0	0	1	0	useCanonicalDrumWorkspaceInteractions → _Qe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:269
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeComposerInteractionRefs.ts	ja		1	0	0	0	0	1	0	useCanonicalForgeComposerInteractionRefs → GQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:540
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeComposerInteractionState.ts	ja		1	0	0	0	0	1	0	useCanonicalForgeComposerInteractionState → jQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:519
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeDerivedState.ts	ja	0.94	1	0	0	0	0	1	0	useCanonicalForgeDerivedState → HQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:554
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeHistoryRuntime.ts	ja	0.92	1	0	0	0	0	1	0	useCanonicalForgeHistoryRuntime → bUe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:2613
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeIntakeBridgeEffect.ts	ja		1	0	0	0	0	1	0	useCanonicalForgeIntakeBridgeEffect → YQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:1232
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeLibraryLifecycle.ts	ja	0.87	2	0	0	0	0	2	0	useCanonicalForgeLibraryLifecycle → UQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:951
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeLibrarySelectionDraftLifecycle.ts	ja		1	0	0	0	0	1	0	useCanonicalForgeLibrarySelectionDraftLifecycle → qQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:900
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeLifecycleEffects.ts	ja	0.95	1	0	0	0	0	1	0	useCanonicalForgeLifecycleEffects → ZQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:1353
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeLogicViewBridge.ts	ja		1	0	0	0	0	1	0	useCanonicalForgeLogicViewBridge → vUe	src/rooms/06_canonical_room_controller.js:10
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgePackageStationBridge.ts	ja	0.65	1	0	0	0	0	1	0	useCanonicalForgePackageStationBridge → wUe	src/rooms/06_canonical_room_controller.js:167
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeSelectionViewportState.ts	ja	1.00	1	0	0	0	0	1	0	useCanonicalForgeSelectionViewportState → dUe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:2172
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeSessionSync.ts	ja	0.89	1	0	0	0	0	1	0	useCanonicalForgeSessionSync → hUe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:2287
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeStampWorkflowState.ts	ja	1.00	1	0	0	0	0	1	0	useCanonicalForgeStampWorkflowState → pUe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:2256
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeWarpProxyState.ts	ja		1	0	0	0	0	1	0	useCanonicalForgeWarpProxyState → RUe	src/rooms/06_canonical_room_controller.js:225
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalLoopComposerViewportInteractions.ts	ja	0.81	1	0	0	0	0	1	0	useCanonicalLoopComposerViewportInteractions → TUe	src/rooms/06_canonical_room_controller.js:353
+Weiterentwickelt	src/features/l3lab/canonicalForge/useMelodicImportLanePolicyRuntime.ts	ja	0.67	1	0	0	0	0	1	0	useMelodicImportLanePolicyRuntime → U7e	src/rooms/04b_canonical_pitch_and_fragment_panels.js:1155
+Weiterentwickelt	src/features/l3lab/materialIntake/adapters/target/melodicSampleTargetAdapter.ts	ja	0.86	1	0	0	1	0	0	0	createRawMelodicSampleTargetAdapter → cVe	src/rooms/02e_lab_donor_v2_analysis.js:27
+Weiterentwickelt	src/features/l3lab/materialIntake/adapters/target/rawRootFollowTargetAdapter.ts	ja	0.86	1	0	0	0	0	1	0	rawRootFollowTargetAdapter → sVe	src/forge/ui/03_method_selection.js:365
+Weiterentwickelt	src/features/l3lab/materialIntake/useMaterialIntakeActionFeedback.ts	ja		1	0	0	0	0	1	0	useMaterialIntakeActionFeedback → uGe	src/rooms/02c2_lab_waveform_and_detail_preview.js:1
+Weiterentwickelt	src/features/l3lab/materialLibraryPackage.ts	ja	0.97	3	0	0	1	0	2	0	parseMaterialLibraryArchivePayload → ZEe	src/app/forge/02b_workspace_pattern_and_bass_tools.js:556
+Weiterentwickelt	src/features/l3lab/spectralForge/audio/Forge3BodyRenderer.ts	ja	0.93	1	0	0	0	0	1	0	Forge3BodyRenderer → u5e	src/app/forge/07_preview_cache_and_controls.js:430
+Weiterentwickelt	src/features/l3lab/spectralForge/audio/SpectralBufferRenderer.ts	ja	0.77	1	0	0	0	0	1	0	SpectralBufferRenderer → o5e	src/app/forge/07_preview_cache_and_controls.js:62
+Weiterentwickelt	src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/carrierIntegralSignalButtonViewModel.ts	ja	0.64	1	0	0	1	0	0	0	createCarrierIntegralSignalButtonViewModel → fHe	src/forge/ui/02_donor_routing_and_hearing.js:1785
+Weiterentwickelt	src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/useCarrierIntegralAuditionSession.ts	ja	0.84	1	0	0	0	0	1	0	useCarrierIntegralAuditionSession → LHe	src/forge/ui/02c_hearing_workbench_dialog.js:238
+Weiterentwickelt	src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/useCarrierIntegralLibraryWorkspace.ts	ja	0.87	1	0	0	0	0	1	0	useCarrierIntegralLibraryWorkspace → THe	src/forge/ui/02c_hearing_workbench_dialog.js:117
+Weiterentwickelt	src/features/l3lab/spectralForge/components/harmonizerPanel/basisHearingAuditionUi.ts	ja	0.83	1	0	0	1	0	0	0	resolveBasisHearingAuditionUi → HGe	src/rooms/02d2_lab_hearing_and_donor_ui.js:177
+Weiterentwickelt	src/features/l3lab/spectralForge/components/previewSession/useTransportPrewarmOrchestrator.ts	ja	1.00	1	0	0	0	0	1	0	useTransportPrewarmOrchestrator → r6e	src/forge/editor/07_composition_and_preview_ui.js:1136
+Weiterentwickelt	src/features/l3lab/spectralForge/components/spectralCanvas/spectralCanvasEditCommit.ts	ja	0.86	1	0	0	0	0	1	0	commitSpectralCanvasAudioEdit → I5e	src/rooms/lab.js:1229
+Weiterentwickelt	src/features/l3lab/spectralForge/components/spectralCanvas/spectralCanvasPaintStroke.ts	ja	0.97	1	0	0	0	0	1	0	applySpectralCanvasPaintStroke → F5e	src/rooms/lab.js:1261
+Weiterentwickelt	src/features/l3lab/spectralForge/donorV2/donorDiagnostics.ts	ja	0.97	2	1	0	0	0	1	0	summarizeDonorTimbreAtlas → MWe	src/rooms/02e_lab_donor_v2_analysis.js:928
+Weiterentwickelt	src/features/l3lab/spectralForge/donorV2/donorHearingRuntime.ts	ja	0.94	1	0	0	0	0	1	0	createDonorHearingRuntime → oNe	src/app/forge/05_forge_state_and_analysis.js:410
+Weiterentwickelt	src/features/l3lab/spectralForge/donorV2/donorMaterialAnalysis.ts	ja	0.82	2	1	0	0	0	1	0	analyzeDonorMaterial → KNe	src/app/forge/06_donor_audio_and_audition.js:401
+Weiterentwickelt	src/features/l3lab/spectralForge/donorV2/orderedDiagnostics.ts	ja	1.00	1	0	0	0	0	1	0	summarizeOrderedModels → uWe	src/rooms/02e_lab_donor_v2_analysis.js:641
+Weiterentwickelt	src/features/l3lab/spectralForge/donorV2/residualDiagnostics.ts	ja	1.00	1	0	0	0	0	1	0	summarizeResidualModels → mWe	src/rooms/02e_lab_donor_v2_analysis.js:681
+Weiterentwickelt	src/features/l3lab/spectralForge/donorV2/resonanceDiagnostics.ts	ja	1.00	1	0	0	0	0	1	0	summarizeResonanceModels → dWe	src/rooms/02e_lab_donor_v2_analysis.js:658
+Weiterentwickelt	src/features/l3lab/spectralForge/donorV2/transientDiagnostics.ts	ja	1.00	1	0	0	0	0	1	0	summarizeTransientModels → pWe	src/rooms/02e_lab_donor_v2_analysis.js:714
+Weiterentwickelt	src/features/l3lab/spectralForge/donorV3/donorResidualTexture.ts	ja		1	0	0	0	0	1	0	createDonorResidualTexture → yU	src/app/forge/06_donor_audio_and_audition.js:34
+Weiterentwickelt	src/features/l3lab/spectralForge/embodiment/carrierDonorV2EmbodimentWorkflow.ts	ja	0.58	1	0	0	0	0	1	0	runCarrierDonorV2EmbodimentWorkflow → IWe	src/rooms/02e_lab_donor_v2_analysis.js:1215
+Weiterentwickelt	src/features/l3lab/spectralForge/integral/carrierIntegralAuditionResult.ts	ja	0.73	4	0	0	0	0	2	2	buildCarrierIntegralAuditionResultBase → SK	src/forge/editor/05_machine_and_carrier_projection.js:36
+Weiterentwickelt	src/features/l3lab/spectralForge/integral/carrierIntegralSendContractBuilders.ts	ja	0.42	4	0	0	4	0	0	0	buildRootFollowLoopContract → __e	src/forge/editor/05_machine_and_carrier_projection.js:761
+Weiterentwickelt	src/features/l3lab/spectralForge/integral/executeCarrierIntegralTransfer.ts	ja	0.84	1	0	0	0	0	1	0	executeCarrierIntegralTransfer → Wje	src/forge/editor/07_composition_and_preview_ui.js:834
+Weiterentwickelt	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	ja	0.63	25	0	0	0	0	17	8	finishCarrierSkeletonBuildState → finishCarrierSkeletonBuild	src/ts/runtime/carrierBodyProfiles.ts:1349
+Weiterentwickelt	src/features/l3lab/spectralForge/state/storeForge3MinorActions.ts	ja	1.00	2	0	0	0	0	1	1	createForge3MinorStoreActions → rNe	src/app/forge/05_forge_state_and_analysis.js:294
+Weiterentwickelt	src/features/l3lab/spectralForge/state/storeInitialState.ts	ja	0.76	1	0	0	0	0	1	0	createInitialSpectralForgeStoreState → aNe	src/app/forge/05_forge_state_and_analysis.js:335
+Weiterentwickelt	src/features/l3lab/spectralForge/state/storeSpectralOperations.ts	ja	1.00	2	0	0	0	0	2	0	applySpectralHarmonizerToData → vDe	src/app/forge/04_profiles_and_body_models.js:950
+Weiterentwickelt	src/features/l3lab/spectralForge/utils/colorMap.ts	ja		7	0	0	0	0	6	1	magma → magmaPalette	src/ts/runtime/spectralArchiveCodec.ts:169
+Weiterentwickelt	src/features/resonance/enterHoldPsyFx.ts	ja	1.00	1	0	0	0	0	1	0	createEnterHoldPsyFxDevice → xZ	src/runtime/instrument/01_voice_gradients_and_effects.js:1308
+Weiterentwickelt	src/features/resonance/interpreterConfig.ts	ja	0.63	4	0	0	0	0	2	2	resolveHybridMyzelBaseHz → deriveFieldTargetFreq	src/ts/runtime/voiceAdmission.ts:161
+Weiterentwickelt	src/features/resonance/myzelPostFxRouter.ts	ja	0.93	4	0	1	0	0	2	1	createMyzelPostFxRouter → eJ	src/runtime/01_instrument_state.js:1229
+Weiterentwickelt	src/features/resonance/refucktorAudioGuard.ts	ja	0.83	2	0	0	0	0	2	0	getRefucktorVoiceAdmission → evaluateRate160Gate	src/ts/runtime/voiceAdmission.ts:543
+Weiterentwickelt	src/features/resonance/timbreModel.ts	ja	1.00	2	0	0	0	0	1	1	deriveRoom3TimbreState → deriveBodyTimbre	src/ts/runtime/resonanceBody.ts:305
+Weiterentwickelt	src/features/soundLibrary/particleSamplePlayback.ts	ja	0.91	1	0	0	0	0	1	0	playParticleSample → Pwe	src/audio/entrophon/02b_particle_fx_and_async_samples.js:1269
+Weiterentwickelt	src/features/soundLibrary/residentSamplePlayback.ts	ja	0.89	1	0	0	0	0	1	0	playResidentSample → Gwe	src/audio/entrophon/02b_particle_fx_and_async_samples.js:1650
+Weiterentwickelt	src/features/soundLibrary/samplePlaybackProfile.ts	ja	1.00	1	0	0	0	0	1	0	resolveSamplePlaybackProfile → vg	src/audio/01c_rfl_preview_and_parallel_runtime.js:835
+Weiterentwickelt	src/features/soundLibrary/waveStarterSoundAdapter.ts	ja	1.00	1	0	0	0	0	1	0	resolveWaveStarterPlaybackSelection → $w	src/audio/05_live_voice_runtime.js:1221
+Weiterentwickelt	src/features/topology/myzelRoom3FrameMetrics.ts	ja		1	0	0	1	0	0	0	computeMyzelRoom3FrameMetrics → xRe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:1461
+Weiterentwickelt	src/features/topology/myzelRoom3SnapshotAssembly.ts	ja	0.99	1	0	0	0	0	1	0	assembleMyzelRoom3Snapshot → wRe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:1531
+Weiterentwickelt	src/features/topology/myzelSpatialEffectField.ts	ja	0.17	1	0	0	0	0	1	0	computeMyzelSpatialFieldProbe → yRe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:1292
+Weiterentwickelt	src/features/topology/residentFieldFrame.ts	ja	0.91	2	0	0	0	0	2	0	collectResidentFieldWaveCollisionEvents → collectResidentWaveExcitations	src/ts/runtime/room3ResidentExcitation.ts:247
+Weiterentwickelt	src/features/topology/residentSoundCatalog.ts	ja	0.92	2	0	0	1	0	1	0	RESIDENT_SOUND_OPTIONS → RESIDENT_TIMBRE_OPTIONS	src/ts/runtime/performanceProfiles.ts:259
+Weiterentwickelt	src/features/topology/topologyStatusText.ts	ja	0.91	1	0	0	1	0	0	0	buildTopologyStatusLine → Aue	src/rhythm/02b_room_shell_and_playfield_handlers.js:858
+Weiterentwickelt	src/features/topology/topologyViewFocus.ts	ja		1	0	0	1	0	0	0	TOPOLOGY_VIEW_FOCUS_OPTIONS → NODAL_ROOM3_FOCUS_TABS	src/ts/nodal/nodalDeviceMatrix.ts:240
+Weiterentwickelt	src/features/xensonar/audio/audioControlSchedulerTasks.ts	ja	0.94	1	0	0	0	0	1	0	createAppAudioControlSchedulerTasks → dZ	src/runtime/instrument/01_voice_gradients_and_effects.js:328
+Weiterentwickelt	src/features/xensonar/audio/audioWorkletBlobModule.ts	ja	1.00	2	1	0	0	0	1	0	resolveAudioWorkletBlobSupport → aW	src/audio/02_rfl_worklet.js:294
+Weiterentwickelt	src/features/xensonar/audio/masteringHelpers.ts	ja	1.00	2	0	0	0	0	1	1	configureMasterChain → Rj	src/runtime/instrument/02_observation_and_sample_storage.js:579
+Weiterentwickelt	src/features/xensonar/audio/resonanceNexusCoreAudioSession.ts	ja	0.56	1	0	0	0	0	1	0	createResonanceNexusCoreAudioSession → R2e	src/rhythm/03_live_drum_bodies.js:1119
+Weiterentwickelt	src/features/xensonar/audio/room3BodyExciterPlaybackBoundary.ts	ja	0.91	1	0	0	0	0	1	0	triggerRoom3BodyExciterPlayback → owe	src/audio/entrophon/02b_particle_fx_and_async_samples.js:117
+Weiterentwickelt	src/features/xensonar/audio/useAppAudioControlSchedulerRuntimeBoundary.ts	ja	0.98	1	0	0	0	0	1	0	useAppAudioControlSchedulerRuntimeBoundary → mZ	src/runtime/instrument/01_voice_gradients_and_effects.js:690
+Weiterentwickelt	src/features/xensonar/audio/useAppAudioDeviceRackRuntimeBoundary.ts	ja	0.90	1	0	0	0	0	1	0	useAppAudioDeviceRackRuntimeBoundary → YZ	src/runtime/instrument/02_observation_and_sample_storage.js:1212
+Weiterentwickelt	src/features/xensonar/audio/useAppDroneFrameMixSyncBoundary.ts	ja	0.91	1	0	0	0	0	1	0	useAppDroneFrameMixSyncBoundary → $we	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:178
+Weiterentwickelt	src/features/xensonar/audio/useAppManualJiOvertoneLifecycleBoundary.ts	ja	0.95	1	0	0	0	0	1	0	useAppManualJiOvertoneLifecycleBoundary → Kwe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:95
+Weiterentwickelt	src/features/xensonar/audio/useAppNexusAudioActionSurfaceBoundary.ts	ja	0.87	1	0	0	0	0	1	0	useAppNexusAudioActionSurfaceBoundary → Qwe	src/audio/entrophon/02b_particle_fx_and_async_samples.js:2100
+Weiterentwickelt	src/features/xensonar/audio/useAppRoom3BodyAudioRuntimeBoundary.ts	ja	0.96	1	0	0	0	0	1	0	useAppRoom3BodyAudioRuntimeBoundary → NRe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:2138
+Weiterentwickelt	src/features/xensonar/audio/useLiveMasterBusRuntimeRefs.ts	ja		1	0	0	0	0	1	0	useLiveMasterBusRuntimeRefs → wke	src/rhythm/04_workspace_and_transport.js:710
+Weiterentwickelt	src/features/xensonar/audio/useLiveMasteringUiState.ts	ja		1	0	0	0	0	1	0	useLiveMasteringUiState → Cke	src/rhythm/04_workspace_and_transport.js:790
+Weiterentwickelt	src/features/xensonar/audio/useResonanceFxRuntimeRefs.ts	ja		1	0	0	0	0	1	0	useResonanceFxRuntimeRefs → jke	src/rhythm/04_workspace_and_transport.js:833
+Weiterentwickelt	src/features/xensonar/audio/waveStarterDirectSafeLane.ts	ja	0.71	1	0	0	0	0	1	0	createWaveStarterDirectSafeLane → DW	src/audio/03_recorder.js:2839
+Weiterentwickelt	src/features/xensonar/audio/waveStarterGradientToneGraph.ts	ja	0.95	1	0	0	0	0	1	0	createWaveStarterGradientToneGraph → iAe	src/audio/05_live_voice_runtime.js:1327
+Weiterentwickelt	src/features/xensonar/audio/waveStarterGradientTonePlayback.ts	ja	0.86	1	0	0	0	0	1	0	playWaveStarterGradientTone → VW	src/audio/05_live_voice_runtime.js:1470
+Weiterentwickelt	src/features/xensonar/audio/waveStarterRequestTimeline.ts	ja	1.00	1	0	0	0	0	1	0	resolveWaveStarterIntendedStartTimeSec → resolveWaveStarterToneAudioStart	src/ts/runtime/waveStarterGradientShape.ts:199
+Weiterentwickelt	src/features/xensonar/audioTraffic/quantizedTrafficQueueBoundary.ts	ja	0.68	2	0	0	0	0	1	1	resetQuantizedTrafficQueuesBoundary → _w	src/audio/01_voice_and_rfl_ownership.js:448
+Weiterentwickelt	src/features/xensonar/audioTraffic/useQuantizedTrafficBoundary.ts	ja		1	0	0	0	0	1	0	useQuantizedTrafficBoundary → hhe	src/audio/01_voice_and_rfl_ownership.js:537
+Weiterentwickelt	src/features/xensonar/browserImplant/transport/capabilities.ts	ja	1.00	1	0	0	0	0	1	0	detectBrowserAudioCapabilities → MMe	src/audio/05b_wave_starter_attack_and_direct_synth.js:2330
+Weiterentwickelt	src/features/xensonar/constants.ts	ja	0.88	9	3	0	0	0	3	3	PRESET_MAP → Ix	src/runtime/01_instrument_state.js:2256
+Weiterentwickelt	src/features/xensonar/family/refactor/useXensonarRefactorFrameRuntime.ts	ja		1	0	0	0	0	1	0	useXensonarRefactorFrameRuntime → useXensonarRefactorFrameRuntime	src/post-oct/035-xen-room-xenpolar.js:1325
+Weiterentwickelt	src/features/xensonar/family/refactor/useXensonarRefactorKeyboardScope.ts	ja	1.00	1	0	0	0	0	1	0	useXensonarRefactorKeyboardScope → useXensonarRefactorKeyboardScope	src/post-oct/035-xen-room-xenpolar.js:919
+Weiterentwickelt	src/features/xensonar/family/refactor/xensonarRefactorSimulationFrame.ts	ja	1.00	1	0	0	0	0	1	0	runXensonarRefactorSimulationFrame → runXensonarRefactorSimulationFrame	src/post-oct/035-xen-room-xenpolar.js:1045
+Weiterentwickelt	src/features/xensonar/input/appBassClipRootBindingHelperProbe.ts	ja	1.00	1	0	0	0	0	1	0	resolveAppBassClipRootBindingHelperProbe → eIe	src/rhythm/04b_drum_step_probability_and_scheduler.js:1354
+Weiterentwickelt	src/features/xensonar/input/appPsyBassCacheRequestBuilderProbe.ts	ja	0.86	1	0	0	0	0	1	0	buildAppPsyBassCacheRequestProbe → rIe	src/rhythm/04b_drum_step_probability_and_scheduler.js:1512
+Weiterentwickelt	src/features/xensonar/input/appStableRhythmLaneBassStepRunnerProbe.ts	ja	0.75	1	0	0	0	0	1	0	runAppStableRhythmLaneBassStepProbe → oIe	src/rhythm/04b_drum_step_probability_and_scheduler.js:1584
+Weiterentwickelt	src/features/xensonar/input/appStableRhythmLaneDrumStepRunnerProbe.ts	ja	0.84	1	0	0	0	0	1	0	runAppStableRhythmLaneDrumStepProbe → sIe	src/rhythm/04b_drum_step_probability_and_scheduler.js:1784
+Weiterentwickelt	src/features/xensonar/input/appStableRhythmLaneMyzelLayerStepActionProbe.ts	ja	0.96	1	0	0	0	0	1	0	buildAppStableRhythmLaneMyzelLayerStepActionProbe → _Pe	src/rhythm/04b_drum_step_probability_and_scheduler.js:886
+Weiterentwickelt	src/features/xensonar/input/appStableRhythmLaneSchedulerBoundaryPortsBuilderProbe.ts	ja	1.00	1	0	0	0	0	1	0	buildAppStableRhythmLaneSchedulerBoundaryPortsProbe → zPe	src/rhythm/04b_drum_step_probability_and_scheduler.js:981
+Weiterentwickelt	src/features/xensonar/input/appStableRhythmLaneSchedulerStepActionBoundary.ts	ja	0.87	1	0	0	0	0	1	0	executeAppStableRhythmLaneSchedulerStepActionBoundary → vIe	src/rhythm/04b_drum_step_probability_and_scheduler.js:2210
+Weiterentwickelt	src/features/xensonar/input/appStableRhythmLaneStepExecutionRunnerProbe.ts	ja	0.73	1	0	0	0	0	1	0	executeAppStableRhythmLaneStepExecutionFrameProbe → mIe	src/rhythm/04b_drum_step_probability_and_scheduler.js:2037
+Weiterentwickelt	src/features/xensonar/input/enterWaveHotkeyGestureBoundary.ts	ja	0.90	1	0	0	0	0	1	0	runEnterWaveHotkeyGesture → nEe	src/rhythm/04c_drum_scheduler_and_transport.js:956
+Weiterentwickelt	src/features/xensonar/input/resonanceAuxiliaryHotkeyRoutingBoundary.ts	ja	0.75	2	0	0	0	0	1	1	runResonanceNonRepeatAuxiliaryHotkeyBoundary → mPe	src/rhythm/04_workspace_and_transport.js:1592
+Weiterentwickelt	src/features/xensonar/input/resonanceGridHotkeyRoutingBoundary.ts	ja		1	0	0	0	0	1	0	runResonanceGridHotkeyRoutingBoundary → pPe	src/rhythm/04_workspace_and_transport.js:1622
+Weiterentwickelt	src/features/xensonar/input/useAppResonanceArrowMotionRaf.ts	ja	0.94	2	0	0	0	0	2	0	runAppResonanceArrowMotionRafFrame → aPe	src/rhythm/04_workspace_and_transport.js:1442
+Weiterentwickelt	src/features/xensonar/input/wellenstarterBallPositionContract.ts	ja	0.83	1	0	0	0	0	1	0	resolveKeyboardWellenstarterBallPosition → gPe	src/rhythm/04_workspace_and_transport.js:1678
+Weiterentwickelt	src/features/xensonar/layout/AppShellFrame.tsx	ja	0.43	1	0	0	0	0	1	0	AppShellFrame → rue	src/rhythm/02b_room_shell_and_playfield_handlers.js:105
+Weiterentwickelt	src/features/xensonar/layout/appChromeRuntimeBindings.ts	ja	1.00	1	0	0	0	0	1	0	buildAppChromeRuntimeBindings → oue	src/rhythm/02b_room_shell_and_playfield_handlers.js:141
+Weiterentwickelt	src/features/xensonar/layout/appResonanceChromeRuntimeArgs.ts	ja	1.00	1	0	0	0	0	1	0	buildAppResonanceChromeRuntimeArgs → Kde	src/rhythm/02b_room_shell_and_playfield_handlers.js:2292
+Weiterentwickelt	src/features/xensonar/layout/appShellFrameProps.ts	ja	0.88	1	0	0	0	0	1	0	buildAppShellFrameProps → aue	src/rhythm/02b_room_shell_and_playfield_handlers.js:119
+Weiterentwickelt	src/features/xensonar/layout/appShellProps.ts	ja	0.87	1	0	0	0	0	1	0	buildAppHeaderProps → cue	src/rhythm/02b_room_shell_and_playfield_handlers.js:250
+Weiterentwickelt	src/features/xensonar/material/buildRootFollowPanelProps.ts	ja	1.00	1	0	0	0	0	1	0	buildRootFollowPanelProps → uge	src/audio/01b_material_library_and_rfl_bank.js:1859
+Weiterentwickelt	src/features/xensonar/material/materialLoopLibraryEvents.ts	ja	0.75	2	0	0	1	0	1	0	createMaterialRegisteredHandler → G0e	src/audio/01b_material_library_and_rfl_bank.js:735
+Weiterentwickelt	src/features/xensonar/material/materialLoopRuntimeBoundary.ts	ja		1	0	0	0	0	1	0	useMaterialLoopRuntimeBoundaryRefs → Xfe	src/audio/01a_drum_eq_and_beat_library.js:1866
+Weiterentwickelt	src/features/xensonar/material/rootFollowBankPackage.ts	ja	0.70	1	0	0	0	0	1	0	combineRootFollowBankArchivePayload → mergeRootFollowBankImport	src/ts/runtime/melodicWorkspaceArchive.ts:503
+Weiterentwickelt	src/features/xensonar/material/rootFollowBankStorage.ts	ja	0.80	5	0	1	0	0	2	2	remapPersistedRootFollowBankIds → remapRootFollowBankIds	src/ts/runtime/rflBankAndMaterialSelection.ts:999
+Weiterentwickelt	src/features/xensonar/material/useMaterialLoopController.ts	ja	0.67	1	0	0	0	0	1	0	useMaterialLoopController → K0e	src/audio/01b_material_library_and_rfl_bank.js:919
+Weiterentwickelt	src/features/xensonar/material/useResonanceMaterialLoopPanelProps.ts	ja	0.92	1	0	0	1	0	0	0	useResonanceMaterialLoopPanelProps → dge	src/audio/01b_material_library_and_rfl_bank.js:1918
+Weiterentwickelt	src/features/xensonar/myzelSynth/useAppMyzelTopologyRuntimeLoopBoundary.ts	ja	0.94	1	0	0	1	0	0	0	useAppMyzelTopologyRuntimeLoopBoundary → DRe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:1994
+Weiterentwickelt	src/features/xensonar/recording/recordingExportWorkflow.ts	ja	0.50	1	0	0	0	0	1	0	performRecordingWavExport → Mve	src/audio/03_recorder.js:11
+Weiterentwickelt	src/features/xensonar/recording/recordingTimelineDragWorkflow.ts	ja	0.57	1	0	0	0	0	1	0	beginRecordingTimelineSelection → Sve	src/audio/03_recorder_helpers.js:38
+Weiterentwickelt	src/features/xensonar/recording/useRecordingRuntimeLifecycle.ts	ja	0.69	1	0	0	0	0	1	0	useRecordingRuntimeLifecycle → Bve	src/audio/03_recorder.js:420
+Weiterentwickelt	src/features/xensonar/room3/useAppRoomSceneRuntimeBoundary.ts	ja	0.97	1	0	0	0	0	1	0	useAppRoomSceneRuntimeBoundary → Upe	src/audio/01_voice_and_rfl_ownership.js:295
+Weiterentwickelt	src/features/xensonar/room3/useRoom3LegacyTopologyAudioFrameRuntime.ts	ja	0.92	1	0	0	0	0	1	0	useRoom3LegacyTopologyAudioFrameRuntime → Fpe	src/rhythm/02c_room_persistence_and_stage_shell.js:906
+Weiterentwickelt	src/features/xensonar/room3/useRoom3TopologyRuntimeEntry.ts	ja	0.90	1	0	0	0	0	1	0	useRoom3TopologyRuntimeEntry → qpe	src/audio/01_voice_and_rfl_ownership.js:208
+Weiterentwickelt	src/features/xensonar/room3/useRoom3TopologyUiState.ts	ja	0.77	1	0	0	0	0	1	0	useRoom3TopologyUiState → Wpe	src/audio/01_voice_and_rfl_ownership.js:14
+Weiterentwickelt	src/features/xensonar/rooms/ResonanceMaterialLoopPanel.tsx	ja	0.75	1	0	0	0	0	1	0	ResonanceMaterialLoopPanel → gle	src/runtime/instrument/12_rhythm_and_bass_editor.js:536
+Weiterentwickelt	src/features/xensonar/rooms/appParticleSimulationFrameBoundary.ts	ja	0.90	1	0	0	0	0	1	0	advanceAppParticleSimulationFrameBoundary → _2e	src/rhythm/03b_drum_agents_and_canvas_ui.js:547
+Weiterentwickelt	src/features/xensonar/rooms/appResonanceDisplayBindings.ts	ja	0.80	1	0	0	0	0	1	0	buildAppResonanceDisplayBindings → Yue	src/rhythm/02b_room_shell_and_playfield_handlers.js:1582
+Weiterentwickelt	src/features/xensonar/rooms/appResonanceManualGridActionPorts.ts	ja	0.52	2	0	0	0	0	1	1	buildAppResonanceManualGridActionPorts → hEe	src/rhythm/04c_drum_scheduler_and_transport.js:1189
+Weiterentwickelt	src/features/xensonar/rooms/appResonanceOvertoneActionPorts.ts	ja	0.57	2	0	0	0	0	1	1	buildAppResonanceOvertoneActionPorts → iEe	src/rhythm/04c_drum_scheduler_and_transport.js:1065
+Weiterentwickelt	src/features/xensonar/rooms/appResonanceParticleAgentActionPorts.ts	ja	0.64	2	0	0	0	0	1	1	buildAppResonanceParticleAgentActionPorts → fEe	src/rhythm/04c_drum_scheduler_and_transport.js:1246
+Weiterentwickelt	src/features/xensonar/rooms/appResonanceParticleSystemModeActionPorts.ts	ja	0.66	2	0	1	0	0	0	1	buildAppResonanceParticleSystemModeActionPorts → gEe	src/rhythm/04c_drum_scheduler_and_transport.js:1301
+Weiterentwickelt	src/features/xensonar/rooms/appResonancePresetPreviewActionPorts.ts	ja	0.38	2	0	0	0	0	1	1	buildAppResonancePresetPreviewActionPorts → AEe	src/rhythm/04c_drum_scheduler_and_transport.js:1437
+Weiterentwickelt	src/features/xensonar/rooms/appRoomSceneBindings.ts	ja	1.00	1	0	0	0	0	1	0	buildAppRoomSceneBindings → kue	src/rhythm/02b_room_shell_and_playfield_handlers.js:931
+Weiterentwickelt	src/features/xensonar/rooms/appRoomSceneRuntimeBindings.ts	ja	1.00	1	0	0	0	0	1	0	buildAppRoomSceneRuntimeBindings → Pue	src/rhythm/02b_room_shell_and_playfield_handlers.js:1084
+Weiterentwickelt	src/features/xensonar/rooms/gridTuningRack/useGridTuningEditorSession.ts	ja	0.83	1	0	0	0	0	1	0	useGridTuningEditorSession → Woe	src/myzel/01b_resonance_hud_and_loop_bridge.js:732
+Weiterentwickelt	src/features/xensonar/rooms/gridTuningRack/useGridTuningRackLibraryWorkspace.ts	ja	0.83	1	0	0	0	0	1	0	useGridTuningRackLibraryWorkspace → eie	src/myzel/01c_scala_tuning_and_workbench.js:239
+Weiterentwickelt	src/features/xensonar/rooms/grooveBassPanel/GrooveHeaderVolumeControl.tsx	ja		1	0	0	0	0	1	0	GrooveHeaderVolumeControl → WG	src/runtime/instrument/12b_bass_editor_and_panels.js:9
+Weiterentwickelt	src/features/xensonar/rooms/grooveBassPanel/useGrooveBassLibraryWorkspace.ts	ja	0.79	1	0	0	0	0	1	0	useGrooveBassLibraryWorkspace → Lce	src/rhythm/02a_session_power_and_room_shell.js:114
+Weiterentwickelt	src/features/xensonar/rooms/installationFieldActions.ts	ja	1.00	1	0	0	0	0	1	0	buildInstallationFieldActions → Rde	src/rhythm/02b_room_shell_and_playfield_handlers.js:1837
+Weiterentwickelt	src/features/xensonar/rooms/keyboardWindowActions.ts	ja	0.80	2	0	0	0	0	1	1	previewKeyboardWindowShiftAction → r1e	src/audio/03_recorder.js:2550
+Weiterentwickelt	src/features/xensonar/rooms/materialLoopPanel/QuickLoopUploadControls.tsx	ja	0.71	1	0	0	1	0	0	0	QuickLoopUploadControls → B4	src/runtime/instrument/11_recording_and_granular_controls.js:1581
+Weiterentwickelt	src/features/xensonar/rooms/resonanceNexusDroneAudioFrame.ts	ja	0.83	1	0	0	0	0	1	0	runResonanceNexusDroneAudioFrame → k2e	src/rhythm/03b_drum_agents_and_canvas_ui.js:1
+Weiterentwickelt	src/features/xensonar/rooms/resonanceNexusFieldFrame.ts	ja	0.59	1	0	0	0	0	1	0	createResonanceNexusFieldFrameKernel → G2e	src/rhythm/03b_drum_agents_and_canvas_ui.js:611
+Weiterentwickelt	src/features/xensonar/rooms/resonanceNexusFieldTrafficFrame.ts	ja	0.75	1	0	0	0	0	1	0	runResonanceNexusFieldTrafficFrame → H2e	src/rhythm/03b_drum_agents_and_canvas_ui.js:721
+Weiterentwickelt	src/features/xensonar/rooms/resonanceNexusFrameRuntime.ts	ja	0.50	1	0	0	0	0	1	0	startResonanceNexusFrameRuntime → W2e	src/rhythm/03b_drum_agents_and_canvas_ui.js:1687
+Weiterentwickelt	src/features/xensonar/rooms/resonancePanelCoordinator.ts	ja	0.73	1	0	0	0	0	1	0	buildResonancePanelSuiteProps → mue	src/rhythm/02b_room_shell_and_playfield_handlers.js:644
+Weiterentwickelt	src/features/xensonar/rooms/resonancePanelRuntimeBindings.ts	ja	0.87	1	0	0	0	0	1	0	buildResonancePanelRuntimeBindings → Iue	src/rhythm/02b_room_shell_and_playfield_handlers.js:1206
+Weiterentwickelt	src/features/xensonar/rooms/resonanceStatusModel.ts	ja	1.00	1	0	0	0	0	1	0	buildResonanceStatusModel → Kue	src/rhythm/02b_room_shell_and_playfield_handlers.js:1538
+Weiterentwickelt	src/features/xensonar/rooms/topologyResidentActions.ts	ja	0.97	1	0	0	0	0	1	0	buildTopologyResidentActions → Bde	src/rhythm/02b_room_shell_and_playfield_handlers.js:2118
+Weiterentwickelt	src/features/xensonar/rooms/useAppNexusParamsState.ts	ja	0.85	1	0	0	0	0	1	0	useAppNexusParamsState → $2e	src/rhythm/04_workspace_and_transport.js:336
+Weiterentwickelt	src/features/xensonar/rooms/useAppResonanceHousekeepingBoundary.ts	ja	0.85	1	0	0	0	0	1	0	useAppResonanceHousekeepingBoundary → v2e	src/rhythm/03_live_drum_bodies.js:907
+Weiterentwickelt	src/features/xensonar/rooms/useResonanceControlCoreUiState.ts	ja	0.78	1	0	0	0	0	1	0	useResonanceControlCoreUiState → wie	src/runtime/instrument/09a_drone_controls_and_master_recorder_rack.js:732
+Weiterentwickelt	src/features/xensonar/rooms/useResonanceFxUiState.ts	ja		1	0	0	0	1	0	0	useResonanceFxUiState → ake	src/rhythm/04_workspace_and_transport.js:570
+Weiterentwickelt	src/features/xensonar/rooms/useSpectralForgeCutUploadBridge.ts	ja	0.63	1	0	0	0	0	1	0	useSpectralForgeCutUploadBridge → rke	src/rhythm/04_workspace_and_transport.js:516
+Weiterentwickelt	src/features/xensonar/rooms/useStableRhythmMetronomePulse.ts	ja		1	0	0	0	0	1	0	useStableRhythmMetronomePulse → tEe	src/rhythm/04c_drum_scheduler_and_transport.js:931
+Weiterentwickelt	src/features/xensonar/rootFollow/rootFollowCarrierCompiler.ts	ja	0.94	1	0	0	0	0	1	0	compileRootFollowCarrierField → F9e	src/forge_and_melodic/04_render_cache_and_stems.js:2130
+Weiterentwickelt	src/features/xensonar/rootFollow/rootFollowLoopUiStorage.ts	ja	0.88	2	0	0	0	0	2	0	readRootFollowLoopUiPatchFromStorage → Q2e	src/rhythm/04_workspace_and_transport.js:266
+Weiterentwickelt	src/features/xensonar/rootFollow/rootFollowSynthRenderer.ts	ja	0.79	1	0	0	0	0	1	0	scheduleDirectNote → cSe	src/audio/03b_rfl_pattern_and_sample_playback.js:338
+Teilweise	src/external/microto/domain/harmonicWorld.ts	ja	0.86	7	0	0	0	0	3	4	exportMatchesWorld → worldsMatch	src/ts/runtime/worldV1Storage.ts:104
+Teilweise	src/external/microto/domain/worldSetlist.ts	nein	0.82	7	0	0	0	0	1	6	exportMatchesExport → worldsMatch	src/ts/runtime/worldV1Storage.ts:104
+Teilweise	src/external/microto/features/resonance/config/particles.ts	nein		3	1	0	0	0	0	2	getBaseParticleNodes → lw	src/runtime/01_instrument_state.js:2703
+Teilweise	src/features/l3lab/materialIntake/LoopPreviewEngine.ts	ja	0.95	2	1	0	0	0	0	1	normalizeRange → O_	src/forge/editor/07b_preview_controls_and_panels.js:1848
+Teilweise	src/features/l3lab/spectralForge/bindingV2/buildAnchorBindingPreview.ts	ja	0.80	8	1	0	0	0	1	6	summarizeAnchorBindingPreview → sK	src/rooms/02b2_lab_canvas_viewport_and_renderer.js:1862
+Teilweise	src/features/l3lab/spectralForge/integral/carrierIntegralBodySources.ts	ja	0.36	5	0	0	1	0	0	4	CARRIER_INTEGRAL_BODY_SOURCE_CONTRACTS → BODY_SOURCE_MODELS	src/ts/runtime/carrierBodyProfiles.ts:1944
+Teilweise	src/features/l3lab/spectralForge/state/storeProjectSnapshotActions.ts	ja	0.95	2	0	0	0	0	1	1	createSpectralForgeProjectSnapshot → bDe	src/app/forge/04_profiles_and_body_models.js:854
+Teilweise	src/features/resonance/refactorTopologySupport.ts	ja	0.77	5	0	0	0	0	1	4	createInitialMyzelTopologyNodes → Gpe	src/rhythm/02c_room_persistence_and_stage_shell.js:1055
+Teilweise	src/features/xensonar/implant/xnc/useNativePlayerOwner.ts	ja	0.56	2	0	0	0	1	0	1	xncEnabledFromLocation → __f356ShowRuntimeDiagnosis	src/audio/entrophon/03_native_bridge.js:9
+Teilweise	src/features/xensonar/implant/xrg/useXrgGovernor.ts	ja	0.55	2	0	0	0	1	0	1	xrgEnabledFromLocation → __f356ShowRuntimeDiagnosis	src/audio/entrophon/03_native_bridge.js:9
+Teilweise	src/features/xensonar/input/resonanceHotkeyModeRoutingBoundary.ts	ja	0.91	2	0	0	0	0	1	1	runResonanceHotkeyModeToggleBoundary → cPe	src/rhythm/04_workspace_and_transport.js:1511
+Teilweise	src/features/xensonar/layout/appResonanceAuxPanelRuntimeArgs.ts	ja	0.33	2	0	0	0	0	1	1	buildAppResonanceAuxPanelRuntimeArgs → ume	src/rhythm/02c_room_persistence_and_stage_shell.js:280
+Teilweise	src/features/xensonar/performanceCrisis/particleCrisisAgencyPolicy.ts	ja	0.32	7	0	0	0	0	1	6	resolveParticleCrisisPressure → trafficPressure	src/ts/runtime/particleTraffic.ts:87
+Teilweise	src/features/xensonar/recording/recordingMaterialForgeSend.ts	ja	0.62	2	0	0	0	0	1	1	buildRecordingTakeMaterialForgeFile → wve	src/audio/03_recorder.js:28
+Teilweise	src/features/xensonar/rooms/particleAudioIntentShaper.ts	ja	0.57	4	0	0	0	0	1	3	commitParticleAudioIntent → D2e	src/rhythm/03b_drum_agents_and_canvas_ui.js:208
+Teilweise	src/features/xensonar/rooms/resonanceCursorState.ts	ja	0.80	2	0	0	0	0	1	1	resolveResonanceCursorYValue → UCe	src/audio/07_governor_and_drums.js:169
+Teilweise	src/features/xensonar/rooms/resonanceStageController.ts	ja	0.98	2	0	0	0	0	1	1	getCanvasPoint → j4	src/rhythm/02b_room_shell_and_playfield_handlers.js:365
+Teilweise	src/features/xensonar/rootFollow/rootFollowMaterialRenderPlan.ts	ja	0.70	3	0	0	0	0	1	2	wrapModulo → placeInCycle	src/ts/runtime/rootFollowMaterial.ts:87
+Teilweise	src/features/xensonar/rootFollow/rootFollowRuntimeBoundary.ts	ja	0.45	7	0	0	0	0	1	6	useRootFollowRuntimeBoundaryRefs → Abe	src/audio/01c_rfl_preview_and_parallel_runtime.js:1116
+Prüfen	src/core/browser/indexedDbRecordStore.ts	ja	1.00	7	0	0	0	0	0	7	requestToPromise → request	src/package_station/01_binary_archive.js:92
+Prüfen	src/core/systemMemory/usePackageImportLauncher.ts	ja		1	0	0	0	0	0	1	usePackageImportLauncher → MUe	src/rooms/06_canonical_room_controller.js:138
+Prüfen	src/external/microto/features/harmonicWorldSpineGoals.ts	ja		2	0	0	0	0	0	2		
+Prüfen	src/external/microto/features/resonance/config/sceneHelpers.ts	ja	0.58	4	0	0	0	0	0	4		
+Prüfen	src/external/microto/game/jumpRunSoundtrack/PlatformerControlPanel.tsx	ja	0.50	1	0	0	0	0	0	1		
+Prüfen	src/external/microto/game/jumpRunSoundtrack/PlatformerLivePreview.tsx	ja	0.56	1	0	0	0	0	0	1		
+Prüfen	src/external/microto/game/jumpRunSoundtrack/PlatformerTransportPanel.tsx	ja	0.59	1	0	0	0	0	0	1		
+Prüfen	src/external/microto/game/jumpRunSoundtrack/PlatformerTunerPanel.tsx	ja	0.86	1	0	0	0	0	0	1		
+Prüfen	src/external/microto/game/jumpRunSoundtrack/platformerArrangementTuning.ts	ja		2	0	0	0	0	0	2		
+Prüfen	src/external/microto/game/jumpRunSoundtrack/platformerArrangementTypes.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/external/microto/game/jumpRunSoundtrack/platformerHarmonicAdapter.ts	ja	0.75	1	0	0	0	0	0	1		
+Prüfen	src/external/microto/game/jumpRunSoundtrack/platformerKeymap.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/external/microto/game/jumpRunSoundtrack/platformerMotifHelpers.ts	ja		4	0	0	0	0	0	4		
+Prüfen	src/external/microto/game/jumpRunSoundtrack/platformerRouteProfile.ts	ja		3	0	0	0	0	0	3		
+Prüfen	src/external/microto/game/jumpRunSoundtrack/platformerSectionBias.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/external/microto/game/jumpRunSoundtrack/platformerTickHelpers.ts	ja		5	0	0	0	0	0	5		
+Prüfen	src/external/microto/shared/tuning/grid.ts	ja	0.75	8	0	0	0	0	0	8		
+Prüfen	src/features/l3lab/canonicalForge/MelodicSampleLibraryPanel.tsx	ja	0.65	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/canonicalForge/MelodicWorkspaceHeader.tsx	ja	0.82	2	0	0	0	0	0	2		
+Prüfen	src/features/l3lab/canonicalForge/canonicalForgeWorkspaceSnapshotContract.ts	ja	1.00	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/canonicalForge/loopMicrotoDomain.ts	ja	0.64	5	0	0	0	0	0	5		
+Prüfen	src/features/l3lab/canonicalForge/melodicProjectWorkspaceController.ts	ja	0.85	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/canonicalForge/useCanonicalDrumWorkspaceRuntime.ts	ja	0.72	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/canonicalForge/useCanonicalForgeHandoffEffects.ts	ja	0.71	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/canonicalForge/useCanonicalForgeLibraryPatternProjectLifecycle.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/canonicalForge/useCanonicalForgeMaterialImportRequestBridge.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/canonicalForge/useCanonicalForgeMelodicSampleLibraryLifecycle.ts	ja	0.56	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/canonicalForge/useCanonicalForgeMelodicWorkspaceState.ts	ja	0.90	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/canonicalForge/useCanonicalForgePreviewRefs.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/canonicalForge/useCanonicalForgeRenderEffects.ts	ja	0.82	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/canonicalForge/useCanonicalForgeSourceWorkspaceState.ts	ja	1.00	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/canonicalForge/useCarrierMelodicImportHandoffRuntime.ts	ja	0.70	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/canonicalForge/useMelodicMaterialImportGateway.ts	ja	0.65	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/external/externalLoopContract.ts	ja		2	0	0	0	0	0	2		
+Prüfen	src/features/l3lab/external/externalLoopHost.ts	ja	0.79	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/spectralForge/audio/wavEncoding.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/spectralForge/body/mediatedAudioBodySelectors.ts	ja	0.82	5	0	0	0	0	0	5		
+Prüfen	src/features/l3lab/spectralForge/carrierV2/carrierCoordinateSystem.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/spectralForge/components/InlineSynthLabPanel.tsx	ja	0.87	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/spectralForge/components/SpectralForgeWorkbenchSidebar.tsx	ja	0.60	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/spectralForge/components/harmonizerPanel/spectralForgeBasisHearingModes.ts	ja	0.72	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/spectralForge/components/previewSession/spectralForgeTransportPlaybackGate.ts	ja	0.55	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/spectralForge/components/previewSession/spectralForgeTransportPreviewStatus.ts	ja	0.56	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/spectralForge/components/spectralCanvas/spectralCanvasRenderer.ts	ja	0.94	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/spectralForge/components/transportBar/TransportAudioImportDialog.tsx	ja	0.95	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/spectralForge/components/transportBar/spectralForgeBasisHearingPreview.ts	ja	0.78	2	0	0	0	0	0	2		
+Prüfen	src/features/l3lab/spectralForge/donorV2/donorHearingPlayback.ts	ja	0.83	3	0	0	0	0	0	3		
+Prüfen	src/features/l3lab/spectralForge/donorV2/useSpectralForgeDonorWorkspace.ts	ja	0.88	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/spectralForge/integral/branchCCarrierLoopBodyCurveAccumulator.ts	ja	0.57	5	0	0	0	0	0	5		
+Prüfen	src/features/l3lab/spectralForge/integral/branchCCarrierLoopBodyResonanceMapping.ts	ja	0.53	5	0	0	0	0	0	5		
+Prüfen	src/features/l3lab/spectralForge/integral/buildDonatelloFormantPlan.ts	ja	0.63	4	0	0	0	0	0	4		
+Prüfen	src/features/l3lab/spectralForge/integral/carrierIntegralAuditionRouteClassification.ts	ja	0.88	2	0	0	0	0	0	2		
+Prüfen	src/features/l3lab/spectralForge/integral/carrierIntegralDieterV2EmbodimentRuntime.ts	ja	0.54	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/spectralForge/integral/carrierIntegralSyntheticRootFollowBuild.ts	ja	0.76	1	0	0	0	0	0	1		
+Prüfen	src/features/l3lab/spectralForge/integral/carrierLoopBodyPreviewBuffer.ts	ja	0.50	7	0	0	0	0	0	7		
+Prüfen	src/features/l3lab/spectralForge/integral/carrierStrangeAttractorSeededRandom.ts	ja		2	0	0	0	0	0	2		
+Prüfen	src/features/l3lab/spectralForge/integral/donatelloContourTracer.ts	ja	0.65	13	0	0	0	0	0	13		
+Prüfen	src/features/l3lab/spectralForge/integral/donatelloRootFollowPlan.ts	ja	0.79	4	0	0	0	0	0	4		
+Prüfen	src/features/l3lab/spectralForge/integral/virtualBodyMediumHydrator.ts	ja	0.68	4	0	0	0	0	0	4		
+Prüfen	src/features/l3lab/spectralForge/state/storeForge3MainPathActions.ts	ja	1.00	2	0	0	0	0	0	2		
+Prüfen	src/features/l3lab/spectralForge/state/storeForge3MainSnapshotActions.ts	ja	0.94	3	0	0	0	0	0	3		
+Prüfen	src/features/l3lab/spectralForge/state/storeSourcePreviewCommitActions.ts	ja	1.00	1	0	0	0	0	0	1		
+Prüfen	src/features/resonance/refactorTopologyLegacyAudioFrame.ts	ja	0.97	1	0	0	0	0	0	1		
+Prüfen	src/features/resonance/refactorTopologyLegacyAudioGraph.ts	ja	0.96	1	0	0	0	0	0	1		
+Prüfen	src/features/resonance/refactorTopologyNodeAura.ts	ja	0.79	3	0	0	0	0	0	3		
+Prüfen	src/features/soundLibrary/audioBurstRecorder.ts	ja	0.73	3	0	0	0	0	0	3		
+Prüfen	src/features/soundLibrary/particlePitchRouting.ts	ja	0.88	4	0	0	0	0	0	4		
+Prüfen	src/features/soundLibrary/particleSoundAdapter.ts	ja	1.00	1	0	0	0	0	0	1		
+Prüfen	src/features/soundLibrary/waveStarterSamplePlayback.ts	ja	0.89	1	0	0	0	0	0	1		
+Prüfen	src/features/topology/MyzelEnhancerControls.tsx	ja	0.72	1	0	0	0	0	0	1		
+Prüfen	src/features/topology/myzelRoom3CanvasRenderer.ts	ja	0.93	1	0	0	0	0	0	1		
+Prüfen	src/features/topology/useMyzelResidentWorkbenchUiState.ts	ja	0.64	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/audio/entrophonVoicePreview.ts	ja	0.93	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/audio/liveGestureStartGate.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/audio/particleNexusToneOrchestrator.ts	ja	0.82	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/audio/postMasterPcmTransport.ts	ja	0.61	2	0	0	0	0	0	2		
+Prüfen	src/features/xensonar/audio/useAppSharedAudioOutputBridgeRuntimeBoundary.ts	ja	0.57	2	0	0	0	0	0	2		
+Prüfen	src/features/xensonar/audio/useAppStationaryRhythmProbeBoundary.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/audio/usePostMasterPcmOutput.ts	ja	0.63	4	0	0	0	0	0	4		
+Prüfen	src/features/xensonar/audio/waveStarterEmitAttackBoundary.ts	ja	0.80	3	0	0	0	0	0	3		
+Prüfen	src/features/xensonar/audio/waveStarterEmitState.ts	ja	0.92	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/audio/waveStarterHoldRenderPlan.ts	ja	0.83	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/audio/waveStarterSamplePlaybackBoundary.ts	ja	0.78	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/audio/waveStarterSynthFailoverEnvelopeOvertoneRefine.ts	ja	0.50	2	0	0	0	0	0	2		
+Prüfen	src/features/xensonar/audioTraffic/sharedAudioTimeContract.ts	ja	0.62	2	0	0	0	0	0	2		
+Prüfen	src/features/xensonar/bluefield/useAppRootFollowPerformanceBoundary.ts	ja	0.64	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/bluefield/waveStarterImmediateOwnerBoundary.ts	ja	0.83	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/diagnostics/useTransientMonitorTicker.ts	ja	1.00	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/domain/audioCutUploadEntryRequest.ts	ja	0.91	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/domain/metaPresets.ts	ja	0.51	5	0	0	0	0	0	5		
+Prüfen	src/features/xensonar/drumPatternPlaylistHotkeys.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/family/assets/embeddedStandaloneApps.ts	ja	0.56	5	0	0	0	0	0	5		
+Prüfen	src/features/xensonar/family/capture/standaloneIframeAudioCaptureBridge.ts	ja	0.62	3	0	0	0	0	0	3		
+Prüfen	src/features/xensonar/family/refactor/useXensonarRecordingRuntime.ts	ja	1.00	1	0	0	0	0	0	1	useXensonarRecordingRuntime → toggleReadyRecording	src/post-oct/035-xen-room-xenpolar.js:871
+Prüfen	src/features/xensonar/groove/prepareProtectedDrumProgram.ts	ja	0.53	2	0	0	0	0	0	2		
+Prüfen	src/features/xensonar/groove/resolvedDrumRenderRecipe.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/implant/xnc/nativeRflAssetHandoff.ts	ja	0.63	5	0	0	0	0	0	5		
+Prüfen	src/features/xensonar/implant/xnc/useNativeFullOwnerAudition.ts	ja	0.63	4	0	0	0	0	0	4		
+Prüfen	src/features/xensonar/implant/xrg/xrgPresets.ts	ja	0.65	4	0	0	0	0	0	4		
+Prüfen	src/features/xensonar/input/appPsyBassCacheHelperProbe.ts	ja	0.91	1	0	0	0	0	0	1	resolveAppPsyBassCacheHelperProbe → nIe	src/rhythm/04b_drum_step_probability_and_scheduler.js:1478
+Prüfen	src/features/xensonar/input/appStableRhythmLaneBassNoteActionProbe.ts	ja	0.91	2	0	0	0	0	0	2		
+Prüfen	src/features/xensonar/input/appStableRhythmLaneSchedulerLoopProbe.ts	ja	0.88	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/input/resonanceKeyboardKeyUpRouter.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/input/useAppResonanceKeyboardInputEffectBoundary.ts	ja	0.97	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/input/useAppStableRhythmLaneSchedulerEffectProbe.ts	ja	0.94	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/input/useWaveStarterHoldGestureLoopBridge.ts	ja	0.92	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/layout/appResonanceScreenStageSourceReadinessAudit.ts	ja	0.54	2	0	0	0	0	0	2		
+Prüfen	src/features/xensonar/layout/appRoomSceneRuntimeSourceReadinessAudit.ts	ja	0.70	2	0	0	0	0	0	2		
+Prüfen	src/features/xensonar/layout/buildAppRecordingTakeAuxPanelBoundary.ts	ja	0.82	3	0	0	0	0	0	3		
+Prüfen	src/features/xensonar/layout/useAppRoomShellBoundary.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/material/useMaterialLoopLibraryState.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/material/useMaterialLoopPlayback.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/material/useResonanceMaterialLoopBridge.ts	ja	0.87	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/material/workspacePackageActivationBoundary.ts	ja	0.55	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/meta/useAppMetaPresetActionBoundary.ts	ja	0.85	3	0	0	0	0	0	3		
+Prüfen	src/features/xensonar/meta/useAppMetaPresetSessionBoundary.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/performanceCrisis/ui/PerformanceCrisisPanelControls.tsx	ja	0.61	7	0	0	0	0	0	7		
+Prüfen	src/features/xensonar/recording/useRecordingRuntimeBoundary.ts	ja	0.75	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/rhythmSegmentPattern.ts	ja		5	0	0	0	0	0	5		
+Prüfen	src/features/xensonar/room3/room3TopologyActions.ts	ja	0.86	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/room3/useRoom3NodeDeviceAudioFrameRuntime.ts	ja	0.67	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/rooms/ExternalDeviceSlot.tsx	ja	0.53	3	0	0	0	0	0	3		
+Prüfen	src/features/xensonar/rooms/Level3LabRoom.tsx	ja	0.56	3	0	0	0	0	0	3		
+Prüfen	src/features/xensonar/rooms/MainRoom.tsx	ja	0.57	3	0	0	0	0	0	3		
+Prüfen	src/features/xensonar/rooms/RecordingTakePanel.tsx	ja	0.76	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/rooms/ResonanceControlCorePanel.tsx	ja	0.69	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/rooms/ResonanceGrooveBassPanel.tsx	ja	0.85	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/rooms/grooveBassPanel/grooveBassPanelWorkspaceIntent.ts	ja	0.89	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/rooms/irrlichtArenaFrameRenderer.ts	ja	0.75	2	0	0	0	0	0	2		
+Prüfen	src/features/xensonar/rooms/irrlichtArenaLevel3CommonsFrame.ts	ja		3	0	0	0	0	0	3		
+Prüfen	src/features/xensonar/rooms/metaPresetRandomizer.ts	ja	0.97	6	0	0	0	0	0	6		
+Prüfen	src/features/xensonar/rooms/metaPresetResolver.ts	ja	0.73	2	0	0	0	0	0	2		
+Prüfen	src/features/xensonar/rooms/resonanceNexusBackgroundFrame.ts	ja	1.00	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/rooms/useMetaPresetRouletteState.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/rooms/useResonanceActionHoldState.ts	ja		1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/rooms/useResonanceMaterialFocusDefaults.ts	ja	0.88	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/rootFollow/nativeRootFollowMaterialForgeAux.ts	ja	0.69	3	0	0	0	0	0	3		
+Prüfen	src/features/xensonar/rootFollow/rootFollowDirtyMaschine.ts	ja	0.53	4	0	0	0	0	0	4		
+Prüfen	src/features/xensonar/rootFollow/rootFollowMicroCutSafety.ts	ja	0.60	3	0	0	0	0	0	3		
+Prüfen	src/features/xensonar/rootFollow/rootFollowSession.ts	ja	0.57	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/rootFollow/rootFollowSynthWindowCoordinator.ts	ja	0.55	1	0	0	0	0	0	1		
+Prüfen	src/features/xensonar/rootFollow/sampleResident/sampleResidentCore.ts	ja	0.67	3	0	0	0	0	0	3		
+Ohne Gegenstück	src/external/microto/domain/practiceGoals.ts	ja	0.30	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/domain/trainingFlows.ts	ja	0.46	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/features/harmonicWorldSpineSuggestions.ts	ja	0.43	6	0	0	0	0	0	6		
+Ohne Gegenstück	src/external/microto/features/resonance/config/quantizePresets.ts	ja	0.13	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/features/resonance/config/quantizePresetsPart1.ts	ja	0.11	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/features/resonance/config/quantizePresetsPart2.ts	ja	0.06	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/features/resonance/config/scenesDataPart1.ts	ja	0.43	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/features/resonance/config/scenesDataPart2a.ts	ja	0.44	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/features/resonance/config/scenesDataPart2b.ts	ja	0.25	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/features/resonance/config/scenesDataPart2c.ts	ja	0.13	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/features/resonance/config/scenesDataPart2d.ts	ja	0.17	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/features/runtime/visualRuntimeContract.ts	ja	0.33	4	0	0	0	0	0	4		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/JumpRunSoundtrackRoom.tsx	ja	0.40	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/PlatformerHUDGrid.tsx	ja	0.28	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerAdventure.ts	ja	0.17	6	0	0	0	0	0	6		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerArrangement.ts	ja	0.15	4	0	0	0	0	0	4		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerArrangementOrder.ts	ja	0.17	4	0	0	0	0	0	4		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerArrangementTheme.ts	ja	0.00	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerAudio.ts	ja	0.26	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerAudioCues.ts	ja	0.18	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerAuditionScheduler.ts	ja	0.41	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerCompletionIntroPattern.ts	ja	0.05	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerCompletionLoopRunner.ts	ja	0.25	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerCompletionPattern.ts	ja	0.09	3	0	0	0	0	0	3		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerComposerCapture.ts	ja	0.00	4	0	0	0	0	0	4		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerComposerPreview.ts	ja	0.16	3	0	0	0	0	0	3		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerDraw.ts	ja	0.28	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerDrawNpc.ts	ja	0.45	6	0	0	0	0	0	6		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerDrawPreview.ts	ja	0.42	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerHelpers.ts	ja	0.10	4	0	0	0	0	0	4		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerHudHelpers.ts	ja	0.19	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerNpcCatalog.ts	ja	0.20	3	0	0	0	0	0	3		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerNpcField.ts	ja	0.08	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerNpcFieldHelpers.ts	ja	0.13	12	0	0	0	0	0	12		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerNpcMirror.ts	ja	0.13	8	0	0	0	0	0	8		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerNpcMusic.ts	ja	0.06	12	0	0	0	0	0	12		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerNpcMusicTuning.ts	ja	0.15	5	0	0	0	0	0	5		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerPresetPersistence.ts	ja	0.28	12	0	0	0	0	0	12		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerPresetSanitize.ts	ja	0.18	7	0	0	0	0	0	7		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerRouteOrchestration.ts	ja	0.13	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerState.ts	ja	0.06	8	0	0	0	0	0	8		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerTick.ts	ja	0.03	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerTickComposer.ts	ja	0.08	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerTickHud.ts	ja	0.13	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerTickPhysics.ts	ja	0.00	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/usePlatformerPresetHandlers.ts	ja	0.19	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/external/microto/integrations/xensonar/microtoLoopExport.ts	ja	0.42	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/external/microto/integrations/xensonar/renderPlatformerLoopToWav.ts	ja	0.37	10	0	0	0	0	0	10		
+Ohne Gegenstück	src/features/l3lab/canonicalForge/microtoMelodicLoopHandoff.ts	ja	0.00	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/l3lab/spectralForge/components/spectralCanvas/useSpectralCanvasLifecycle.ts	ja	0.44	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/features/l3lab/spectralForge/integral/branchCCarrierLoopBodyAdapterOptions.ts	ja	0.33	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/features/l3lab/spectralForge/integral/buildCarrierLoopBodyCurvesFromBranchC.ts	ja	0.33	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/l3lab/spectralForge/integral/carrierIntegralDonatelloFormantBodyModel.ts	ja	0.46	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/features/l3lab/spectralForge/integral/carrierIntegralRouteGuards.ts	ja	0.40	3	0	0	0	0	0	3		
+Ohne Gegenstück	src/features/l3lab/spectralForge/integral/carrierIntegralRoutingFixtures.ts	ja	0.21	3	0	0	0	0	0	3		
+Ohne Gegenstück	src/features/l3lab/spectralForge/integral/carrierIntegralSendTargets.ts	ja	0.21	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/l3lab/spectralForge/integral/carrierIntegralTransferLegacyPlan.ts	ja	0.20	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/l3lab/spectralForge/integral/carrierIntegralTransferPolicyParity.ts	ja	0.18	3	0	0	0	0	0	3		
+Ohne Gegenstück	src/features/l3lab/spectralForge/integral/carrierLoopBodyCurveReport.ts	ja	0.31	3	0	0	0	0	0	3		
+Ohne Gegenstück	src/features/l3lab/spectralForge/integral/carrierLoopBodyPreviewAuditionPlan.ts	ja	0.24	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/features/l3lab/spectralForge/integral/carrierLoopBodyPreviewAuditionRequest.ts	ja	0.27	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/features/l3lab/spectralForge/integral/carrierLoopBodyRootFollowModulationPlan.ts	ja	0.33	4	0	0	0	0	0	4		
+Ohne Gegenstück	src/features/l3lab/spectralForge/integral/carrierStrangeAttractorProbe.ts	ja	0.33	4	0	0	0	0	0	4		
+Ohne Gegenstück	src/features/l3lab/spectralForge/integral/rootFollowTimbreContract.ts	ja	0.14	5	0	0	0	0	0	5		
+Ohne Gegenstück	src/features/l3lab/spectralForge/model/forge3Layers.ts	ja	0.07	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/audio/audioLaneContracts.ts	ja	0.17	4	0	0	0	0	0	4		
+Ohne Gegenstück	src/features/xensonar/audio/globalRecordingCaptureBridge.ts	ja	0.17	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/audio/holisticCapacityFirstAdmissionGuard.ts	ja	0.11	7	0	0	0	0	0	7		
+Ohne Gegenstück	src/features/xensonar/audio/holisticPressureBudgetPolicy.ts	ja	0.11	7	0	0	0	0	0	7		
+Ohne Gegenstück	src/features/xensonar/audio/postMasterOutputSession.ts	ja	0.38	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/features/xensonar/audio/useAppLiveMasteringCallsiteBoundary.ts	ja	0.14	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/audio/useNativeWaveStarterPilot.ts	ja	0.44	4	0	0	0	0	0	4		
+Ohne Gegenstück	src/features/xensonar/audio/waveStarterFailoverLateWindowTuningProbe.ts	ja	0.37	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/features/xensonar/audio/waveStarterFailoverPolicyShadowAb.ts	ja	0.31	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/features/xensonar/audio/waveStarterLaneGuard.ts	ja	0.48	4	0	0	0	0	0	4		
+Ohne Gegenstück	src/features/xensonar/audio/waveStarterParallelPilotPressureScenario.ts	ja	0.33	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/features/xensonar/audio/waveStarterWorkletVoicePoolCompactionReport.ts	ja	0.42	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/features/xensonar/audioTraffic/waveOvertoneArpRuntime.ts	ja	0.37	4	0	0	0	0	0	4		
+Ohne Gegenstück	src/features/xensonar/diagnostics/audioPairTherapistActions.ts	ja	0.47	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/diagnostics/buildAppBurstDiagnosticsPanelBoundary.ts	ja	0.00	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/diagnostics/burstDiagnosticsRuntime.ts	ja	0.44	7	0	0	0	0	0	7		
+Ohne Gegenstück	src/features/xensonar/diagnostics/burstStressScenarioContracts.ts	ja	0.09	3	0	0	0	0	0	3		
+Ohne Gegenstück	src/features/xensonar/diagnostics/stableLaneLiveDeliveryProof.ts	ja	0.10	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/diagnostics/stableLaneStressHarness.ts	ja	0.08	13	0	0	0	0	0	13		
+Ohne Gegenstück	src/features/xensonar/drumConfig/useAppDrumConfigCallsiteBoundary.ts	ja	0.12	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/implant/xnc/nativeSnapshot.ts	ja	0.12	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/implant/xnc/xncClient.ts	ja	0.33	5	0	0	0	0	0	5		
+Ohne Gegenstück	src/features/xensonar/implant/xrg/xrgAbi.ts	ja	0.03	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/implant/xrg/xrgGovernor.ts	ja	0.24	6	0	0	0	0	0	6		
+Ohne Gegenstück	src/features/xensonar/implant/xrg/xrgRing.ts	ja	0.29	3	0	0	0	0	0	3		
+Ohne Gegenstück	src/features/xensonar/layout/HeaderNativeAudioControl.tsx	ja	0.49	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/layout/appResonanceAuxPanelSourceNormalizer.ts	ja	0.36	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/layout/appResonanceScreenSoundPaletteSourceBuilder.ts	ja	0.17	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/layout/appSurfaceFrameMountSourceBuilder.ts	ja	0.15	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/layout/nativeAudioRuntime.ts	ja	0.48	9	0	0	0	0	0	9		
+Ohne Gegenstück	src/features/xensonar/layout/useAppResonancePanelPropsBoundary.ts	ja	0.18	4	0	0	0	0	0	4		
+Ohne Gegenstück	src/features/xensonar/layout/useAppSurfaceFrameShellBoundary.ts	ja	0.00	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/material/appMaterialRootFollowWorkspacePorts.ts	ja	0.21	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/features/xensonar/meta/useAppMetaPresetRouletteBoundary.ts	ja	0.35	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/myzelSynth/myzelSynthRegistry.ts	ja	0.25	3	0	0	0	0	0	3		
+Ohne Gegenstück	src/features/xensonar/performanceCrisis/buildAppPerformanceCrisisPanelBoundary.ts	ja	0.11	3	0	0	0	0	0	3		
+Ohne Gegenstück	src/features/xensonar/performanceCrisis/performanceCrisisBrowserReports.ts	ja	0.16	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/features/xensonar/performanceCrisis/performanceCrisisDiagnosticSurface.ts	ja	0.20	4	0	0	0	0	0	4		
+Ohne Gegenstück	src/features/xensonar/performanceCrisis/performanceCrisisPanelModel.ts	ja	0.21	6	0	0	0	0	0	6		
+Ohne Gegenstück	src/features/xensonar/performanceCrisis/performanceCrisisPanelProps.ts	ja	0.09	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/performanceCrisis/performanceCrisisRuntimePolicies.ts	ja	0.12	7	0	0	0	0	0	7		
+Ohne Gegenstück	src/features/xensonar/performanceCrisis/performanceCrisisStableLaneReadout.ts	ja	0.03	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/performanceCrisis/performanceCrisisWaveStarterReportPipeline.ts	ja	0.03	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/performanceCrisis/rootFollowVoiceEngineOptions.ts	ja	0.04	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/performanceCrisis/ui/PerformanceCrisisManagementPanel.tsx	ja	0.30	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/performanceCrisis/ui/PerformanceCrisisParticleWaveTabs.tsx	ja	0.19	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/features/xensonar/performanceCrisis/ui/PerformanceCrisisRootFollowTab.tsx	ja	0.20	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/performanceCrisis/usePerformanceCrisisStableLaneDiagnostics.ts	ja	0.28	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/performanceCrisis/usePerformanceCrisisStableLaneProofReports.ts	ja	0.06	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/performanceCrisis/usePerformanceCrisisUiPolicyState.ts	ja	0.22	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/rooms/EmbeddedMicrotoPlatformerDock.tsx	ja	0.44	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/rooms/ResonanceBurstDiagnosticsPanel.tsx	ja	0.26	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/rooms/appResonanceDisplayCoordinator.ts	ja	0.25	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/rooms/familyRoomManifest.ts	ja	0.44	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/rooms/irrlichtArenaGameplayFrame.ts	ja	0.27	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/features/xensonar/rooms/metaPresetDisplayModel.ts	ja	0.13	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/rooms/resonanceFieldStepClock.ts	ja	0.36	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/rooms/useAppXenpolarGameArenaRuntimeBoundary.ts	ja	0.36	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/rooms/useIrrlichtArenaFrameRuntime.ts	ja	0.20	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/rooms/useResonanceMetaPresetWheelWorkspace.ts	ja	0.43	3	0	0	0	0	0	3		
+Ohne Gegenstück	src/features/xensonar/rootFollow/rootFollowAudioContextUserGestureProbe.ts	ja	0.19	4	0	0	0	0	0	4		
+Ohne Gegenstück	src/features/xensonar/rootFollow/rootFollowGranularWorkletRenderPlan.ts	ja	0.47	3	0	0	0	0	0	3		
+Ohne Gegenstück	src/features/xensonar/rootFollow/rootFollowLegacyReliefGateContract.ts	ja	0.08	3	0	0	0	0	0	3		
+Ohne Gegenstück	src/features/xensonar/rootFollow/rootFollowLifecycleContractProbe.ts	ja	0.21	8	0	0	0	0	0	8		
+Ohne Gegenstück	src/features/xensonar/rootFollow/rootFollowSampleBufferWorkletShadowTransfer.ts	ja	0.43	6	0	0	0	0	0	6		
+Ohne Gegenstück	src/features/xensonar/rootFollow/rootFollowSharedArrayBufferReadiness.ts	ja	0.22	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/rootFollow/rootFollowStableLanePlanTransport.ts	ja	0.14	5	0	0	0	0	0	5		
+Ohne Gegenstück	src/features/xensonar/rootFollow/rootFollowWorkletShadowProcessorMessage.ts	ja	0.11	1	0	0	0	0	0	1		
+Ohne Gegenstück	src/features/xensonar/rootFollow/rootFollowWorkletShadowReport.ts	ja	0.16	5	0	0	0	0	0	5		
+Ohne Gegenstück	src/features/xensonar/rootFollow/useNativeResidentRootFollowOwnerBridge.ts	ja	0.42	2	0	0	0	0	0	2		
+Ohne Gegenstück	src/features/xensonar/rootFollow/useNativeRootFollowMaterialPilot.ts	ja	0.30	4	0	0	0	0	0	4		
+Nicht angeschlossen	src/components/xensonar/GuardrailsPanel.tsx	nein	0.33	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/components/xensonar/Panel.tsx	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/App.tsx	nein	0.17	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/AppRoomContent.tsx	nein	0.47	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/app/AppShell.tsx	nein	0.75	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/AppShellHarmonicWorldHud.tsx	nein	0.26	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/AppToast.tsx	nein	0.95	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/BaseFreqQuickPresets.tsx	nein	0.91	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/DiagnosticsHUD.tsx	nein	0.55	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/DiagnosticsLogPanel.tsx	nein	0.80	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/app/components/ExploreByTagStrip.tsx	nein	0.75	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/KeyboardLegend.tsx	nein	0.69	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/PracticeGoalsStrip.tsx	nein	0.38	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/PracticeLadderHeader.tsx	nein	0.71	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/ScenePracticeSummary.tsx	nein	0.86	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/ShellDifficultyLadderStrip.tsx	nein	0.73	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/ShellEntryScenesStrip.tsx	nein	0.91	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/ShellFeaturedIntervalStrip.tsx	nein	0.82	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/ShellHarmonicContextRow.tsx	nein	0.71	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/ShellPracticeJourneyRow.tsx	nein	0.92	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/ShellSceneAndContinueRow.tsx	nein	0.92	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/ShellSignatureIntervalsStrip.tsx	nein	0.86	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/ShellSimilarScenesStrip.tsx	nein	0.89	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/ShellSuggestedNextRow.tsx	nein	0.88	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/ShellWorldMetadataRow.tsx	nein	0.82	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/ShellWorldQuickLinksRow.tsx	nein	0.92	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/StartByDifficultyStrip.tsx	nein	0.71	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/StartByMoodStrip.tsx	nein	0.86	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/StartPracticeGoalStrip.tsx	nein	0.67	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/TrainingFlowsStrip.tsx	nein	0.81	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/app/components/WelcomeMainNexus.tsx	nein	0.71	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/WorldDiscoveryStrip.tsx	nein	0.92	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/WorldExportImportRow.tsx	nein	0.56	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/WorldJourneyStrip.tsx	nein	0.80	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/app/components/WorldNotesPanel.tsx	nein	0.90	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/components/WorldSetlistRow.tsx	nein	0.94	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/copy.ts	nein	0.69	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/keyboardLegend.ts	nein	0.75	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/app/sessionMemory.ts	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/useAppHarmonicWorldHandlers.ts	nein	0.28	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/useShellHarmonicWorldHudDerived.ts	nein	0.05	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/app/useShellWorldFavoritesAndHistory.ts	nein	0.50	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/app/useWelcomeMainNexusHandlers.ts	nein	0.21	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/domain/harmonicWorldShareLink.ts	nein		4	0	0	0	0	0	4		
+Nicht angeschlossen	src/external/microto/domain/hyperCalibration.ts	nein	0.00	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/features/arena/GameRoomView.tsx	nein	0.50	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/arena/arenaCommonsField.ts	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/arena/arenaDraw.ts	nein	0.73	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/features/arena/arenaPhysics.ts	nein	0.23	3	0	0	0	0	0	3		
+Nicht angeschlossen	src/external/microto/features/arena/arenaSoundPolicy.ts	nein	0.60	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/arena/arenaState.ts	nein	0.26	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/features/arena/harmonicAdapter.ts	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/arena/useArenaLoop.ts	nein	0.26	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/harmonicWorldRuntime.ts	nein	0.40	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/features/harmonicWorldSpineApi.ts	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/input/roomKeymapIndex.ts	nein	0.35	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/input/useGlobalShortcuts.ts	nein	0.75	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/input/useInputRouter.ts	nein	0.92	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/level3/Level3LabRoom.tsx	nein	0.62	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/level3/harmonicAdapter.ts	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/level3/level3Draw.ts	nein	1.00	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/level3/level3Field.ts	nein	0.13	3	0	0	0	0	0	3		
+Nicht angeschlossen	src/external/microto/features/level3/level3Keymap.ts	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/level3/level3State.ts	nein		2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/features/refactorField/RefactorSharedFieldOverlay.tsx	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/components/ResonanceAgentsBlock.tsx	nein	0.88	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/components/ResonanceDroneParticleControls.tsx	nein	0.88	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/components/ResonanceGridQuantizeControls.tsx	nein	0.59	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/features/resonance/components/ResonanceGrooveControls.tsx	nein	0.66	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/components/ResonanceHyperCalibBlock.tsx	nein	0.50	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/components/ResonanceNexusBlock.tsx	nein	0.68	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/components/ResonanceOvertoneMixerControls.tsx	nein	0.68	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/components/ResonanceRoom.tsx	nein	0.46	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/components/ResonanceSceneSelector.tsx	nein	0.76	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/components/ResonanceSignatureIntervalsRow.tsx	nein	0.77	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/components/ResonanceSynthControls.tsx	nein	0.17	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/components/ResonanceWaveStatusBlock.tsx	nein	0.61	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/config/applyWorldExport.ts	nein	0.67	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/features/resonance/config/defaults.ts	nein	0.61	3	0	0	0	0	0	3		
+Nicht angeschlossen	src/external/microto/features/resonance/config/sceneCatalog.ts	nein	0.42	10	0	0	0	0	0	10		
+Nicht angeschlossen	src/external/microto/features/resonance/config/stateSlices.ts	nein	0.65	8	0	0	0	0	0	8		
+Nicht angeschlossen	src/external/microto/features/resonance/cursorIntervalLabel.ts	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/intervalExplainer.ts	nein		2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/features/resonance/presetPersistence.ts	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/resonanceAgentHitDensity.ts	nein		2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/features/resonance/resonanceAgentTones.ts	nein	0.55	7	0	0	0	0	0	7		
+Nicht angeschlossen	src/external/microto/features/resonance/resonanceAgentUpdate.ts	nein	0.38	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/features/resonance/resonanceAudioFrameSync.ts	nein	0.95	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/resonanceCanvasDraw.ts	nein	0.53	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/resonanceCursorControl.ts	nein	0.50	5	0	0	0	0	0	5		
+Nicht angeschlossen	src/external/microto/features/resonance/resonanceDroneGraph.ts	nein	1.00	3	0	0	0	0	0	3		
+Nicht angeschlossen	src/external/microto/features/resonance/resonanceKeymap.ts	nein	0.60	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/features/resonance/resonanceQuantizedParticleSync.ts	nein	0.56	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/resonanceRefs.ts	nein	0.46	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/features/resonance/resonanceWavePerformance.ts	nein	0.00	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/features/resonance/resonanceWaveTelemetry.ts	nein	0.14	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/resonanceWaveVisualStyle.ts	nein	0.16	13	0	0	0	0	0	13		
+Nicht angeschlossen	src/external/microto/features/resonance/useHyperCalibUI.ts	nein	0.13	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/usePresetHandlers.ts	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/useQuantizedParticleQueue.ts	nein	0.86	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/useResonance.ts	nein	0.36	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/useResonanceAudio.ts	nein	1.00	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/useResonanceInput.ts	nein	0.56	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/useResonanceOrchestrator.ts	nein	0.54	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/useResonanceSectorPulses.ts	nein	0.56	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/features/resonance/useResonanceSimulation.ts	nein	0.70	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/resonance/useResonanceStateAPI.ts	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/runtime/audioNodeCount.ts	nein	1.00	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/runtime/launch.ts	nein	0.31	5	0	0	0	0	0	5		
+Nicht angeschlossen	src/external/microto/features/runtime/performanceRecorder.ts	nein	0.75	3	0	0	0	0	0	3		
+Nicht angeschlossen	src/external/microto/features/runtime/roomRuntime.ts	nein	0.65	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/sandbox/SandboxRoom.tsx	nein	0.61	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/sandbox/harmonicAdapter.ts	nein	0.80	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/sequencer/drumBassScheduler.ts	nein	0.61	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/features/sequencer/patternPolicy.ts	nein		2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/features/sequencer/policy.ts	nein	0.33	6	0	0	0	0	0	6		
+Nicht angeschlossen	src/external/microto/features/topology/TopologyRoom.tsx	nein	0.50	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/topology/harmonicAdapter.ts	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/topology/useTopologyLoop.ts	nein	0.86	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/tuningLab/TuningLabRoom.tsx	nein	0.73	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/tuningLab/harmonicAdapter.ts	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/worldGallery/WorldGalleryCard.tsx	nein	0.81	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/external/microto/features/worldGallery/WorldGalleryFilterBar.tsx	nein	0.70	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/worldGallery/WorldGalleryGrid.tsx	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/worldGallery/WorldGalleryRoom.tsx	nein	0.53	3	0	0	0	0	0	3		
+Nicht angeschlossen	src/external/microto/features/worldGallery/useWorldGalleryFilters.ts	nein	0.60	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/worldGallery/useWorldGalleryRoomActions.ts	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/features/worldLab/WorldLabRoom.tsx	nein	0.85	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/game/hexEvo/HexEvoBridgeRoom.tsx	nein	0.43	3	0	0	0	0	0	3		
+Nicht angeschlossen	src/external/microto/shared/audio/tones.ts	nein	1.00	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/shared/tuning/jiSnap.ts	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/external/microto/shared/tuning/modes.ts	nein		2	0	0	0	0	0	2		
+Nicht angeschlossen	src/features/l3lab/canonicalForge/canonicalAssetLibraryController.ts	nein	0.89	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/l3lab/canonicalForge/canonicalSourceSelectionController.ts	nein	0.62	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/l3lab/canonicalForge/canonicalSourceToolApplyController.ts	nein	0.95	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/l3lab/canonicalForge/canonicalSourceToolController.ts	nein	0.83	3	0	0	0	0	0	3		
+Nicht angeschlossen	src/features/l3lab/canonicalForge/canonicalWorkspacePersistenceController.ts	nein	0.58	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/l3lab/canonicalForge/projectHydrationActions.ts	nein	0.88	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/l3lab/canonicalForge/sourceSelectionActions.ts	nein	0.64	6	0	0	0	0	0	6		
+Nicht angeschlossen	src/features/l3lab/canonicalForge/workspaceLibraryActions.ts	nein	0.85	10	0	0	0	0	0	10		
+Nicht angeschlossen	src/features/l3lab/spectralForge/carrierTrajectory/musicalTrajectory.ts	nein	0.43	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/features/l3lab/spectralForge/components/BeatRuler.tsx	nein	0.90	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/l3lab/spectralForge/donorIdentity/donorBodyV3IdentityBackend.ts	nein	0.47	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/l3lab/spectralForge/donorV2/donorReadiness.ts	nein	1.00	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/l3lab/spectralForge/integral/carrierIntegralDonatelloEngine.ts	nein	0.48	3	0	0	0	0	0	3		
+Nicht angeschlossen	src/features/l3lab/spectralForge/integral/carrierIntegralDonorTimbreDescriptor.ts	nein	0.69	3	0	0	0	0	0	3		
+Nicht angeschlossen	src/features/l3lab/spectralForge/integral/carrierLoopBodyContracts.ts	nein	0.55	5	0	0	0	0	0	5		
+Nicht angeschlossen	src/features/l3lab/spectralForge/integral/carrierStrangeAttractorPreviewProbe.ts	nein	0.38	3	0	0	0	0	0	3		
+Nicht angeschlossen	src/features/l3lab/spectralForge/integral/donatelloDieterRenderBodyRegistry.ts	nein	0.18	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/features/resonance/psybass/types.ts	nein	0.86	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/topology/myzelRoom3BoundaryManifest.ts	nein	0.44	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/topology/residentBallCoupling.ts	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/architecture/buildBodyProfiles.ts	nein	0.48	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/features/xensonar/audio/StableMusicLaneSpeakerProbeOverlay.tsx	nein	0.45	3	0	0	0	0	0	3		
+Nicht angeschlossen	src/features/xensonar/audio/appJiOscillatorOwnershipResolutionPlan.ts	nein	0.45	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/audio/appResidentTrafficBridgeIoSnapshot.ts	nein	0.54	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/features/xensonar/audio/forceCellIgniter.ts	nein	0.66	5	0	0	0	0	0	5		
+Nicht angeschlossen	src/features/xensonar/audio/particleResident/particleResidentCore.ts	nein	0.95	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/audio/particleResident/particleResidentProcessor.ts	nein	0.82	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/audio/stableMusicLaneContracts.ts	nein	0.44	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/audio/stableMusicLaneSnapshotBuilders.ts	nein	0.83	3	0	0	0	0	0	3		
+Nicht angeschlossen	src/features/xensonar/audio/stableMusicLaneWorkletBridge.ts	nein	0.51	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/features/xensonar/audio/stationaryRhythmPatternSnapshotBridge.ts	nein	0.79	4	0	0	0	0	0	4		
+Nicht angeschlossen	src/features/xensonar/audio/stationaryRhythmWorkletLaneBridge.ts	nein	0.70	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/features/xensonar/audio/stationaryRhythmWorkletProbe.ts	nein	0.93	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/features/xensonar/audio/stems.ts	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/audio/useAppJiOvertoneMasterLifecycleBoundary.ts	nein	0.55	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/audio/useStableMusicLaneRuntimeBoundary.ts	nein	0.29	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/audio/waveStarterMicroOrchestrator.ts	nein	0.33	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/browserImplant/protocol/browserC11Record.ts	nein		1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/browserImplant/worklet/processor.ts	nein	0.90	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/diagnostics/burstDiagnosticsRuntime.core.ts	nein	0.31	3	0	0	0	0	0	3		
+Nicht angeschlossen	src/features/xensonar/guardrails.ts	nein	0.61	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/input/appStableRhythmLaneRunnerCallPlanFixtureProbe.ts	nein	0.44	3	0	0	0	0	0	3		
+Nicht angeschlossen	src/features/xensonar/input/appStableRhythmLaneRunnerCallPlanParityProbe.ts	nein	0.67	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/layout/appMonolithPartitionMap.ts	nein	0.35	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/features/xensonar/neurofeedback.ts	nein	0.62	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/performanceCrisis/performanceCrisisSmartMergeLedger.ts	nein	0.27	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/performanceCrisis/usePerformanceCrisisUiPolicyState.core.ts	nein	0.09	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/features/xensonar/recording.ts	nein	0.89	4	0	0	0	0	0	4		
+Nicht angeschlossen	src/features/xensonar/rooms/resonanceFieldMotionClock.ts	nein	0.25	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/rooms/resonanceParticleSimulationClock.ts	nein	0.25	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/rooms/roomBuildProfiles.ts	nein	0.47	2	0	0	0	0	0	2		
+Nicht angeschlossen	src/features/xensonar/rootFollow/rawResident/rawResidentProcessor.ts	nein	0.89	1	0	0	0	0	0	1		
+Nicht angeschlossen	src/features/xensonar/rootFollow/rootFollowFormantRenderer.ts	nein	0.87	10	0	0	0	0	0	10		
+Nicht angeschlossen	src/features/xensonar/rootFollow/rootFollowNativeControlPlan.ts	nein	0.41	4	0	0	0	0	0	4		
+Nicht angeschlossen	src/features/xensonar/rootFollow/sampleResident/sampleResidentProcessor.ts	nein	0.47	1	0	0	0	0	0	1		
+Klein	src/components/xensonar/StatusBadge.tsx	nein	0.93	0	0	0	0	0	0	0		
+Klein	src/core/browser/browserSafeFileInput.ts	ja		0	0	0	0	0	0	0		
+Klein	src/external/microto/app/components/RoomQuickStartCard.tsx	ja		0	0	0	0	0	0	0		
+Klein	src/external/microto/app/practiceSessionMemory.ts	nein		0	0	0	0	0	0	0		
+Klein	src/external/microto/features/arena/gameKeymap.ts	nein		0	0	0	0	0	0	0		
+Klein	src/external/microto/features/resonance/config/constants.ts	nein		0	0	0	0	0	0	0		
+Klein	src/external/microto/features/resonance/config/mapping.ts	nein		0	0	0	0	0	0	0		
+Klein	src/external/microto/features/resonance/config/scenesData.ts	ja	0.00	0	0	0	0	0	0	0		
+Klein	src/external/microto/features/resonance/useResonanceRuntime.ts	nein	0.17	0	0	0	0	0	0	0		
+Klein	src/external/microto/features/runtime/canvasRooms.ts	nein		0	0	0	0	0	0	0		
+Klein	src/external/microto/features/runtime/rafCount.ts	ja		0	0	0	0	0	0	0		
+Klein	src/external/microto/features/runtime/schedulerDrift.ts	nein		0	0	0	0	0	0	0		
+Klein	src/external/microto/features/tuningLab/tuningLabKeymap.ts	nein		0	0	0	0	0	0	0		
+Klein	src/external/microto/main.tsx	nein		0	0	0	0	0	0	0		
+Klein	src/external/microto/shared/audio/audioInit.ts	nein		0	0	0	0	0	0	0		
+Klein	src/external/microto/shared/canvasConstants.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/canonicalForge/canonicalControllerArgBuilders.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/canonicalForge/canonicalForgeActionBoundaries.ts	nein		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/canonicalForge/canonicalForgeViewPanelRuntimeArgs.ts	nein		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/canonicalForge/microtonalLogicWorkspaceProps.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/canonicalForge/session.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/contracts/materialIntakeMelodicHandoffContract.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/forgeAudioHandoff.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/materialIntake/adapters/source/externalDeviceSourceAdapter.ts	ja	0.50	0	0	0	0	0	0	0		
+Klein	src/features/l3lab/materialIntake/sessionState.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/materialSchema.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/melodicSamples/melodicSampleLibraryEvents.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/carrierIntegralVerwaltenPanelContracts.ts	ja	1.00	0	0	0	0	0	0	0		
+Klein	src/features/l3lab/spectralForge/components/customStampLibrary/customStampLibraryUiModel.ts	ja	0.40	0	0	0	0	0	0	0		
+Klein	src/features/l3lab/spectralForge/components/previewSession/spectralForgePreviewRoute.ts	ja	0.29	0	0	0	0	0	0	0		
+Klein	src/features/l3lab/spectralForge/components/transportBar/transportBarTypes.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/spectralForge/forge3/bodyFieldDomain.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/spectralForge/integral/archive/carrierIntegralArchivedCoreModes.ts	nein	0.58	0	0	0	0	0	0	0		
+Klein	src/features/l3lab/spectralForge/integral/carrierIntegralTransferDescriptions.ts	ja	0.42	0	0	0	0	0	0	0		
+Klein	src/features/l3lab/spectralForge/integral/carrierIntegralTransferDestinations.ts	ja	0.80	0	0	0	0	0	0	0		
+Klein	src/features/l3lab/spectralForge/integral/carrierStrangeAttractorTypes.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/spectralForge/integral/donatelloFormantDefaults.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/spectralForge/integral/donatelloFormantTypes.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/spectralForge/integral/virtualBodyActualizationTypes.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/spectralForge/spectralConstants.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/l3lab/spectralForge/types/carrierDonorV2RenderPolicy.ts	ja	0.50	0	0	0	0	0	0	0		
+Klein	src/features/l3lab/spectralForge/types/embodimentFieldTypes.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/resonance/droneRhythmEditorModel.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/resonance/schwarmdeuter/types.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/soundLibrary/audioEventIntake.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/topology/effectiveParticleMask.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/topology/installationAudioPolicy.ts	ja	0.80	0	0	0	0	0	0	0		
+Klein	src/features/topology/residentAudioPolicy.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/audio/StationaryRhythmWorkletProbeOverlay.tsx	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/audio/particleResident/particlePreparationWorkerSource.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/audio/particleResident/particleResidentProcessorSource.ts	ja	1.00	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/audio/postMasterPcmWorkerSource.ts	ja	0.46	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/audio/postMasterPcmWorkletSource.ts	ja	0.40	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/audio/stableMusicLaneWorkletProcessorSource.ts	nein	0.27	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/audio/stationaryRhythmWorkletProcessorSource.ts	nein	0.48	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/browserImplant/protocol/liveAttack.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/family/refactor/refucktorPresentation.ts	ja	0.15	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/groove/protectedDrumB5WorkletProcessorSource.generated.ts	ja	0.47	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/groove/resolvedDrumPcmBank.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/input/appRhythmForgeBassCacheHelperProbe.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/input/appRhythmForgeDrumCacheHelperProbe.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/layout/appShellStyles.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/layout/appSurfaceRuntimeCoordinator.ts	ja	0.13	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/layout/hauptraumNavigationContract.ts	ja	0.58	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/layout/resonanceHotkeyModeStatus.ts	ja	0.42	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/layout/useAppSurfaceFrameRuntimeBoundary.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/material/useMaterialLoopRuntimeBoundary.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/myzelSynth/myzelRoom3RuntimeBoundary.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/performanceCrisis/performanceCrisisTypes.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/room3/useRoom3NodalDeviceStateMirror.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/room3/useRoom3NodeDeviceAndLegacyAudioRuntimeBoundary.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rooms/CommonsRoom.tsx	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rooms/ResonanceRoom.tsx	nein		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rooms/appResonanceDisplayRuntimeArgs.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rooms/appResonanceDisplayRuntimeEntry.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rooms/appRoomSceneRuntimeArgs.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rooms/appRoomSceneRuntimeEntry.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rooms/buildBurstDiagnosticsPanelProps.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rooms/buildMaterialTrackPanelProps.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rooms/buildParticleSystemProps.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rooms/coreBuildProfile.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rooms/resonanceInputRouting.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rooms/resonanceWorkspaceIntentEvents.ts	ja	1.00	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rooms/topologyResidentConfigRuntimeArgs.ts	nein		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rooms/topologyRoomRuntimeCoordinator.ts	ja	0.00	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rooms/topologyRoomSupportArgs.ts	ja	1.00	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rooms/topologyRoomSupportCoordinator.ts	ja	0.38	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rootFollow/rawResident/rawFragmentPreparationWorkerSource.ts	ja	1.00	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rootFollow/rawResident/rawResidentProcessorSource.ts	ja	0.87	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rootFollow/rootFollowRegressionContract.ts	nein	0.13	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rootFollow/rootFollowSynthFacade.ts	ja		0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rootFollow/rootFollowWorkletShadowProcessorSource.ts	ja	0.24	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/rootFollow/sampleResident/sampleResidentProcessorSource.ts	ja	0.91	0	0	0	0	0	0	0		
+Klein	src/features/xensonar/terminology/productTerminology.ts	nein	0.53	0	0	0	0	0	0	0		
+Klein	src/main.tsx	ja	0.40	0	0	0	0	0	0	0		
+Typen	src/components/Level3LabRoom.tsx	ja		0	0	0	0	0	0	0		
+Typen	src/components/ResonanceCommonsRoom.tsx	nein		0	0	0	0	0	0	0		
+Typen	src/external/microto/features/audio/index.ts	nein		0	0	0	0	0	0	0		
+Typen	src/external/microto/features/resonance/config/scenes.ts	ja		0	0	0	0	0	0	0		
+Typen	src/external/microto/features/resonance/runtimeConfig.ts	nein		0	0	0	0	0	0	0		
+Typen	src/features/l3lab/canonicalForge/spectralForgeWorkspacePackage.ts	nein		0	0	0	0	0	0	0		
+Typen	src/features/l3lab/spectralForge/integral/carrierLoopBodyPreviewAuditionHook.ts	ja		0	0	0	0	0	0	0		
+Typen	src/features/l3lab/spectralForge/integral/index.ts	ja	0.14	0	0	0	0	0	0	0		
+Typen	src/features/resonance/schwarmdeuter/index.ts	ja		0	0	0	0	0	0	0		
+Typen	src/features/xensonar/audio/particleResident/particlePreparationWorker.ts	nein	0.83	0	0	0	0	0	0	0		
+Typen	src/features/xensonar/layout/appResonanceScreenRuntimeEntry.ts	ja		0	0	0	0	0	0	0		
+Typen	src/features/xensonar/layout/appSurfaceFrameRuntimeEntry.ts	ja		0	0	0	0	0	0	0		
+Typen	src/features/xensonar/rooms/xenpolarExtrasBridge.full.ts	nein	0.14	0	0	0	0	0	0	0		
+Typen	src/features/xensonar/rooms/xenpolarExtrasBridge.ts	ja		0	0	0	0	0	0	0		
+Typen	src/features/xensonar/rooms/xenpolarExtrasBridge.xensonarOnly.ts	nein		0	0	0	0	0	0	0		
+Typen	src/features/xensonar/runtimeEntries.ts	ja	0.00	0	0	0	0	0	0	0		

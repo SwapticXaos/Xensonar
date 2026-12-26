@@ -1,0 +1,328 @@
+Befund	R20 P2	Symbol	Heute	Ziel	Gleichwertige Ziele	Knoten	Ähnlichkeit	Zweitbester	Abweichung
+Gleich	src/external/microto/app/components/HarmonicContextHud.tsx	HarmonicContextHud	Rae	src/runtime/instrument/06_rooms_and_lifecycle.js:892	1	143			
+Gleich	src/external/microto/app/components/StandaloneRoomFrame.tsx	StandaloneRoomFrame	nae	src/runtime/instrument/06_rooms_and_lifecycle.js:203	1	94			
+Gleich	src/external/microto/features/commons/commonsDraw.ts	drawCommonsFrame	Gae	src/runtime/instrument/06_rooms_and_lifecycle.js:1195	1	347			
+Gleich	src/external/microto/features/harmonicWorldRecommendations.ts	getWorldRecommendedRooms	dae	src/runtime/instrument/06_rooms_and_lifecycle.js:573	1	148			
+Gleich	src/external/microto/features/input/useKeymapRegistration.ts	useKeymapRegistration	Xre	src/runtime/instrument/05b_recipe_zip_and_export_runtime.js:2792	1	78			
+Gleich	src/external/microto/features/refactorField/sharedFieldDraw.ts	drawSharedFieldOverlay	Dce	src/rhythm/02a_session_power_and_room_shell.js:533	1	296			
+Gleich	src/external/microto/features/resonance/config/particles.ts	getBaseParticleNodes	lw	src/runtime/01_instrument_state.js:2703	1	74			
+Gleich	src/external/microto/features/resonance/resonanceAgentTonePlans.ts	BASE_TONE_PLANS	Hye	src/audio/03_rfl_transport_legacy.js:437	1	712			
+Gleich	src/external/microto/features/runtime/roomLifecycle.ts	useRoomLifecycle	$re	src/runtime/instrument/05b_recipe_zip_and_export_runtime.js:2773	1	89			
+Gleich	src/external/microto/features/runtime/useFirstRunHint.ts	useFirstRunHint	eae	src/runtime/instrument/06_rooms_and_lifecycle.js:159	1	164			
+Gleich	src/external/microto/shared/browser/useStorageKeyListener.ts	useStorageKeyListener	xae	src/runtime/instrument/06_rooms_and_lifecycle.js:683	1	63			
+Gleich	src/external/microto/shared/input/useRoomInput.ts	useRoomInput	_re	src/runtime/instrument/05b_recipe_zip_and_export_runtime.js:2617	1	328			
+Gleich	src/external/microto/shared/tuning/harmonicNodes.ts	JI_NODES	fc	src/runtime/01_instrument_state.js:2651	2	85			
+Gleich	src/features/l3lab/canonicalForge/microtonalMelodicActionSurface.ts	createCanonicalMelodicPitchActions	zUe	src/rooms/06_canonical_room_controller.js:1622	1	150			
+Gleich	src/features/l3lab/canonicalForge/microtonalMelodicActionSurface.ts	createCanonicalMelodicViewportActions	_Ue	src/rooms/06_canonical_room_controller.js:1566	1	153			
+Gleich	src/features/l3lab/materialIntake/LoopPreviewEngine.ts	normalizeRange	O_	src/forge/editor/07b_preview_controls_and_panels.js:1848	1	51			
+Gleich	src/features/l3lab/spectralForge/bindingV2/buildAnchorBindingPreview.ts	summarizeAnchorBindingPreview	sK	src/rooms/02b2_lab_canvas_viewport_and_renderer.js:1862	1	171			
+Gleich	src/features/l3lab/spectralForge/carrierV2/carrierDiagnostics.ts	summarizeCarrierAnchorContinuityGraph	M5e	src/rooms/lab.js:1009	1	82			
+Gleich	src/features/l3lab/spectralForge/carrierV2/carrierDiagnostics.ts	summarizeCarrierSpectralSkeleton	OU	src/rooms/lab.js:991	1	122			
+Gleich	src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/carrierIntegralLibraryOrder.ts	resolveCarrierIntegralLibraryDropOrder	RHe	src/forge/ui/02c_hearing_workbench_dialog.js:72	1	174			
+Gleich	src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/carrierIntegralLibraryOrder.ts	sortCarrierIntegralLibraryEntries	MHe	src/forge/ui/02c_hearing_workbench_dialog.js:38	1	138			
+Gleich	src/features/l3lab/spectralForge/donorV2/donorDiagnostics.ts	summarizeDonorTimbreAtlas	MWe	src/rooms/02e_lab_donor_v2_analysis.js:928	1	467			
+Gleich	src/features/l3lab/spectralForge/donorV2/donorMaterialAnalysis.ts	norm	_k	src/app/forge/06_donor_audio_and_audition.js:397	1	32			
+Gleich	src/features/l3lab/spectralForge/donorV3/donorNoiseBank.ts	createDonorNoiseBank	bU	src/app/forge/06_donor_audio_and_audition.js:8	1	240			
+Gleich	src/features/l3lab/spectralForge/integral/carrierIntegralCeciliaReference.ts	CECILIA_REFERENCE_AMPLITUDES	a_	src/forge/editor/03_synthetic_sound_engines.js:19	2	41			
+Gleich	src/features/l3lab/spectralForge/state/miniStore.ts	create	KLe	src/app/forge/04_profiles_and_body_models.js:17	1	124			
+Gleich	src/features/l3lab/spectralForge/tools/toolDomains.ts	TOOL_EFFECT_DOMAIN	CB	src/app/forge/07_preview_cache_and_controls.js:2103	1	33			
+Gleich	src/features/resonance/controlScheduler.ts	createControlScheduler	EY	src/runtime/01_instrument_state.js:165	1	468			
+Gleich	src/features/resonance/schwarmdeuter/materials.ts	MATERIAL_PROFILES	wZ	src/runtime/instrument/01_voice_gradients_and_effects.js:1492	1	97			
+Gleich	src/features/xensonar/audio/audioWorkletBlobModule.ts	resolveAudioWorkletBlobSupport	aW	src/audio/02_rfl_worklet.js:294	1	45			
+Gleich	src/features/xensonar/audio/liveMasterBusContract.ts	LIVE_MASTER_ROLE_FILTER_CONFIGS	WY	src/runtime/01_instrument_state.js:863	1	41			
+Gleich	src/features/xensonar/audio/stationaryRhythmWorkletLaneContracts.ts	createInitialStationaryRhythmWorkletSnapshot	vSe	src/audio/03b_rfl_pattern_and_sample_playback.js:809	1	139			
+Gleich	src/features/xensonar/audio/useAppSecondaryDroneOscillatorLifecycleBoundary.ts	useAppSecondaryDroneOscillatorLifecycleBoundary	Xwe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:315	1	232			
+Gleich	src/features/xensonar/audio/useAudioContextRuntimeRefs.ts	useAudioContextRuntimeRefs	WCe	src/audio/07_governor_and_drums.js:140	1	47			
+Gleich	src/features/xensonar/audio/useStationaryRhythmPatternSnapshotInput.ts	useStationaryRhythmPatternSnapshotInput	bSe	src/audio/03b_rfl_pattern_and_sample_playback.js:774	1	122			
+Gleich	src/features/xensonar/audio/useStationaryRhythmWorkletProbeController.ts	useStationaryRhythmWorkletProbeController	ASe	src/audio/03b_rfl_pattern_and_sample_playback.js:871	1	29			
+Gleich	src/features/xensonar/audio/waveStarterExecutionEligibility.ts	resolveWaveStarterExecutionEligibility	PCe	src/audio/07_governor_and_drums.js:91	1	95			
+Gleich	src/features/xensonar/constants.ts	JI_NODES	fc	src/runtime/01_instrument_state.js:2651	2	85			
+Gleich	src/features/xensonar/constants.ts	PARTICLE_GRADIENT_PRESETS	MP	src/runtime/01_instrument_state.js:2209	1	36			
+Gleich	src/features/xensonar/constants.ts	WAVE_DECAY_PRESETS	mj	src/runtime/01_instrument_state.js:2249	1	26			
+Gleich	src/features/xensonar/drumPattern/useDrumPlaylistRevisionBridge.ts	useDrumPlaylistRevisionBridge	xfe	src/audio/01a_drum_eq_and_beat_library.js:693	1	55			
+Gleich	src/features/xensonar/family/refactor/types.ts	DEFAULT_PARAMS	DEFAULT_PARAMS	src/post-oct/035-xen-room-xenpolar.js:334	1	72			
+Gleich	src/features/xensonar/groove/useGroovePlaybackRuntimeRefs.ts	useGroovePlaybackRuntimeRefs	MIe	src/rhythm/04c_drum_scheduler_and_transport.js:1	1	82			
+Gleich	src/features/xensonar/input/useGameInputBridge.ts	useGameInputBridge	qke	src/rhythm/04_workspace_and_transport.js:965	1	94			
+Gleich	src/features/xensonar/input/useGlobalArrowCapture.ts	useGlobalArrowCapture	Uke	src/rhythm/04_workspace_and_transport.js:983	1	66			
+Gleich	src/features/xensonar/input/useGlobalScrollCapture.ts	useGlobalScrollCapture	Kke	src/rhythm/04_workspace_and_transport.js:996	1	59			
+Gleich	src/features/xensonar/input/useResonanceInputIndicator.ts	useResonanceInputIndicator	ePe	src/rhythm/04_workspace_and_transport.js:1370	1	84			
+Gleich	src/features/xensonar/input/useResonanceKeyCaptureGate.ts	useResonanceKeyCaptureGate	Xke	src/rhythm/04_workspace_and_transport.js:1018	1	62			
+Gleich	src/features/xensonar/input/useResonanceKeyboardGridRuntimeRefs.ts	useResonanceKeyboardGridRuntimeRefs	s1e	src/audio/03_recorder.js:2668	1	92			
+Gleich	src/features/xensonar/room3/useRoom3MyzelStateMirrors.ts	useRoom3MyzelStateMirrors	Bpe	src/rhythm/02c_room_persistence_and_stage_shell.js:983	1	71			
+Gleich	src/features/xensonar/rooms/useResonanceFieldRuntimeRefs.ts	useResonanceFieldRuntimeRefs	Mke	src/rhythm/04_workspace_and_transport.js:700	1	49			
+Gleich	src/features/xensonar/rooms/useSpectralForgeEntryUploadState.ts	useSpectralForgeEntryUploadState	Xde	src/rhythm/02b_room_shell_and_playfield_handlers.js:2380	1	52			
+Gleich	src/features/xensonar/rootFollow/residentPcmBankBudget.ts	reserveResidentPcmBank	Yj	src/runtime/instrument/05a_resident_raw_cache_and_grain_sync.js:8	1	46			
+Gleich	src/features/xensonar/ui/usePhaseShiftedPlaylistDragSession.ts	usePhaseShiftedPlaylistDragSession	Cw	src/myzel/01c_scala_tuning_and_workbench.js:171	1	293			
+Eigener Code gleich	src/external/microto/app/components/RoomRecommendedWorldsStrip.tsx	RoomRecommendedWorldsStrip	Lae	src/runtime/instrument/06_rooms_and_lifecycle.js:997	1	159			getRecommendedWorldsForRoom>gae, getRoomRegistryEntry>Vx, exportMatchesWorld>worldsMatch
+Eigener Code gleich	src/external/microto/app/components/WorldSummaryHud.tsx	WorldSummaryHud	Cae	src/runtime/instrument/06_rooms_and_lifecycle.js:924	1	66			WorldHintCard>Mae
+Eigener Code gleich	src/external/microto/features/harmonicWorldRecommendations.ts	getRecommendedWorldExportsForRoom	mae	src/runtime/instrument/06_rooms_and_lifecycle.js:592	1	374			WORLD_GALLERY>p4
+Eigener Code gleich	src/features/l3lab/canonicalForge/canonicalSourcePreviewController.ts	createCanonicalSourcePreviewController	i9e	src/rooms/03b_canonical_preview_audition_and_export.js:281	1	269			stopSourceAuditionPreview>n9e, stopSelectionLoopPreview>JE, startSelectionLoopPreview>r9e, toggleSelectionLoopPreview>a9e, startSourceAuditionPreview>o9e
+Eigener Code gleich	src/features/l3lab/spectralForge/audio/beatGuideScheduler.ts	scheduleBeatGuideClicks	pNe	src/app/forge/05_forge_state_and_analysis.js:1105	1	298			clampBars>Da, sanitizeGuideMarkers>normalizeSegmentMarkers
+Eigener Code gleich	src/features/l3lab/spectralForge/state/store.ts	useStore	pe	src/app/forge/05_forge_state_and_analysis.js:388	1	85			createInitialSpectralForgeStoreState>aNe, createCarrierIntegralStoreActions>hDe, createSpectralForgeEmbodimentStoreActions>zBe, createCarrierDonorV2StoreActions>OBe, createForge3MainSnapshotStoreActions>PDe, createToolSettingsStoreActions>VDe, createSpectralForgeProjectSnapshotStoreActions>SDe, crea
+Eigener Code gleich	src/features/resonance/myzelPostFxRouter.ts	applyMyzelPostFxIntent	tJ	src/runtime/01_instrument_state.js:1309	1	216			createSoftCurve>$z
+Eigener Code gleich	src/features/topology/myzelConstellationGestalt.ts	analyzeMyzelConstellationGestalt	mRe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:1047	1	516			clamp01>clampUnit, average>meanOf
+Eigener Code gleich	src/features/topology/myzelTopologicalRelations.ts	buildMyzelTopologicalRelations	MRe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:1495	1	219			clamp>clampFiniteHi
+Eigener Code gleich	src/features/xensonar/audio/appResidentTrafficBridgeFrameBoundary.ts	runAppResidentTrafficBridgeFrameBoundary	I2e	src/rhythm/03b_drum_agents_and_canvas_ui.js:118	1	310			buildMyzelResidentFieldRuntimeFrame>LRe, collectMyzelResidentFieldRuntimeWaveEvents>BRe, getQuantizeStepSeconds>gridStepSeconds, resolveQuantizeAnchor>finiteOr, resolveResidentTrafficSound>nO, resolveTrafficQuantizeSchedule>hitDueTime, getResidentCollisionOutputAmp>computeResidentHitGain, mergeQueue
+Eigener Code gleich	src/features/xensonar/audio/particleNoiseAccentPlaybackBoundary.ts	playParticleNoiseAccentWithLifecycle	rwe	src/audio/entrophon/02b_particle_fx_and_async_samples.js:34	1	440			clamp>clampNum
+Eigener Code gleich	src/features/xensonar/audio/useWaveStarterSoundRuntime.ts	useWaveStarterSoundRuntime	ORe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:2383	1	95			reportXensonarPromiseFailure>reportRuntimeError, listSavedMelodicSamples>gs
+Eigener Code gleich	src/features/xensonar/audio/waveStarterOvertonePlaybackPlan.ts	resolveWaveStarterOvertonePlaybackPlan	ZW	src/audio/05ab_wave_starter_sample_preview_and_synth.js:1072	1	193			clamp>clampNum
+Eigener Code gleich	src/features/xensonar/audio/waveStarterPresetTonePlan.ts	renderDemand	RAe	src/audio/05ab_wave_starter_sample_preview_and_synth.js:1037	1	25			SYNTH_PRESET_MANIFEST>fL
+Eigener Code gleich	src/features/xensonar/domain/useGridTuningWorkbenchState.ts	useGridTuningWorkbenchState	Y6	src/runtime/instrument/09a_drone_controls_and_master_recorder_rack.js:685	1	212			readStoredActiveGridTuningRack>xp, getGridTuningLibraryOptions>cj, writeStoredActiveGridTuningRack>lj, resetStoredActiveGridTuningRack>OJ, getOptionLabel>ti
+Eigener Code gleich	src/features/xensonar/drumConfig/useAppDrumConfigBridge.ts	useAppDrumConfigBridge	Ffe	src/audio/01a_drum_eq_and_beat_library.js:772	1	148			useDrumConfigLibraryState>Efe, applyDrumConfigModeFallback>Ife, createDrumConfigRegisteredHandler>Cfe, createDrumConfigDeletedHandler>kfe, createDrumConfigSendRequestHandler>Pfe, listenXensonarEvent>Xd
+Eigener Code gleich	src/features/xensonar/drumConfig/useDrumConfigLibraryState.ts	useDrumConfigLibraryState	Efe	src/audio/01a_drum_eq_and_beat_library.js:760	1	66			getDrumConfigLibraryState>tS, subscribeDrumConfigLibrary>XH, resolveSelectedExportedDrumConfig>Mfe
+Eigener Code gleich	src/features/xensonar/input/useAppResonanceInputShellBoundary.ts	useAppResonanceInputShellBoundary	tPe	src/rhythm/04_workspace_and_transport.js:1396	1	56			useResonanceActionHoldState>Zke
+Eigener Code gleich	src/features/xensonar/layout/useAppResonanceChromeRuntimeBoundary.ts	useAppResonanceChromeRuntimeBoundary	$de	src/rhythm/02b_room_shell_and_playfield_handlers.js:2339	1	176			buildAppResonanceDisplayRuntimeEntry>Zue, resolveDrumPlaylistEntries>nM, BASS_PATTERNS>fF, readBassClipById>eH, buildAppResonanceChromeRuntimeArgs>Kde
+Eigener Code gleich	src/features/xensonar/material/rootFollowBankStorage.ts	remapPersistedRootFollowBankIds	remapRootFollowBankIds	src/ts/runtime/rflBankAndMaterialSelection.ts:999	1	181			normalizeRootFollowBankEntryConfig>normalizeRootFollowEntryConfig
+Eigener Code gleich	src/features/xensonar/room3/room3AppStateBridges.ts	useNodalDeviceMatrixActions	Ope	src/rhythm/02c_room_persistence_and_stage_shell.js:1014	1	78			updateNodalDeviceEntry>patchNodalDevice, setNodalDeviceTarget>setNodalDeviceTarget
+Eigener Code gleich	src/features/xensonar/room3/useRoom3InstallationAndBodyStateBridges.ts	useRoom3InstallationAndBodyStateBridges	Lpe	src/rhythm/02c_room_persistence_and_stage_shell.js:961	1	65			persistResidentConstellations>bH
+Eigener Code gleich	src/features/xensonar/rooms/appResonanceParticleSystemModeActionPorts.ts	buildAppResonanceParticleSystemModeActionPorts	gEe	src/rhythm/04c_drum_scheduler_and_transport.js:1301	1	288			buildParticleSystemContract>ike, buildChurchModeContract>ske, buildGridModeContract>lke
+Eigener Code gleich	src/features/xensonar/rooms/useAppResonanceMyceliumDroneModFrameRuntime.ts	useAppResonanceMyceliumDroneModFrameRuntime	g2e	src/rhythm/03_live_drum_bodies.js:859	1	68			NEUTRAL_DRONE_MYCELIUM_MOD>f2e, deriveDroneMyceliumMod>deriveDroneModulation
+Eigener Code gleich	src/features/xensonar/rooms/useAppResonanceWaveImpactDecayFrameRuntime.ts	useAppResonanceWaveImpactDecayFrameRuntime	y2e	src/rhythm/03_live_drum_bodies.js:878	1	135			clampValue>clampNum
+Eigener Code gleich	src/features/xensonar/rooms/useResonanceCursorRuntimeState.ts	useResonanceCursorRuntimeState	xke	src/rhythm/04_workspace_and_transport.js:680	1	105			freqFromY>Qa
+Eigener Code gleich	src/features/xensonar/rootFollow/rootFollowDirectNoteRenderBody.ts	scheduleRootFollowOscillatorDirectBody	Oye	src/audio/03_rfl_transport_legacy.js:285	1	650			recordAudioPressureCount>recordAudioPressureEvent, recordAudioPressureAdaptiveAction>recordAudioPressureAdaptiveAction, clamp>clampNum, activeRootFollowLocalFieldList>Xne, scheduleDynamicFieldGainAutomation>$F, scheduleRootFollowLocalPitchDetuneAutomation>$ne
+Eigener Code gleich	src/features/xensonar/rootFollow/rootFollowSampleElasticPlan.ts	buildRootFollowSampleElasticSegmentPlan	bbe	src/audio/01c_rfl_preview_and_parallel_runtime.js:860	1	270			buildRootFollowLocalPitchSemitoneCurve>XF, createSampleLattice>i6, snapMaterialElasticSourceStartToMicroCut>KF, writeSampleGrain>_ne
+Text geändert	src/external/microto/app/components/WorldHintCard.tsx	WorldHintCard	Mae	src/runtime/instrument/06_rooms_and_lifecycle.js:699	1	658			Aktive Welt → Active World | Empfohlen für: → Recommended for:
+Text geändert	src/external/microto/domain/worldGallery.ts	GALLERY_BASE_WORLDS	cae	src/runtime/instrument/06_rooms_and_lifecycle.js:280	1	446			Just Intonation practice orbit tuned for Commons and Arena: warm pad grid with gentle chimes on a steady 16tel groove. → Just Intonation practice orbit tuned for Commons and Arena: warm pad grid with gentle chimes on a steady 1/16 groove. | Just Intonation wash orbit for Commons: warm pad chords and
+Text geändert	src/external/microto/domain/worldGallery.ts	WORLD_JOURNEYS	uae	src/runtime/instrument/06_rooms_and_lifecycle.js:490	1	130			Train motion in the non-octave Bohlen–Pierce world: start with a clear 16tel BP Lantern Run orbit, then move into a denser BP Wash Orbit for flowing, high-density practice. → Train motion in the non-octave Bohlen–Pierce world: start with a clear 1/16 BP Lantern Run orbit, then move into a denser BP 
+Text geändert	src/features/l3lab/canonicalForge/audioPaintLoopImport.ts	applyAudioPaintDetailToLoopDraft	nw	src/forge_and_melodic/04_render_cache_and_stems.js:3086	1	89			Audio-Paint-Vertrag fehlt. Bitte aus Gestalt-Projekte neu senden. → Audio Paint contract missing. Please resend from Shape Projects. | Diese Audio-Paint-Variante ist nicht verfügbar. → This Audio Paint variant is unavailable. |  ist vorbereitet, aber noch nicht gerendert. →  is prepared but not rend
+Text geändert	src/features/l3lab/canonicalForge/canonicalForgeContracts.ts	CANONICAL_SOURCE_VIEW_OPTIONS	XE	src/forge_and_melodic/03_timeline_and_transport_ui.js:225	1	71			Synästhetisch → Synesthetic | Breite Mischansicht aus Spektrum, Kontur, Harmonik, Pulse, Breite → Broad composite view of spectrum, contour, harmonics, pulses, and width | Energie → Energy | Volles Spektrum als Grundmasse → Full Spectrum as Base Mass | Harmonik → Harmonics | Stabilere tonale Linien 
+Text geändert	src/features/l3lab/canonicalForge/canonicalForgeContracts.ts	CANONICAL_TOOL_OPTIONS	tqe	src/forge_and_melodic/03_timeline_and_transport_ui.js:245	1	109			Direktes Malen in die kanonische Fläche → Direct painting into the canonical canvas | Wischfinger → Smudge | Material in Zugrichtung verwischen → Smudge material in the drag direction | Verformen → Morph | Push, Bloat, Pinch und Twirl mit den bewährten Spektralwerkzeugen → Push, Bloat, Pinch, and Tw
+Text geändert	src/features/l3lab/canonicalForge/canonicalHistoryController.ts	createCanonicalHistoryController	gUe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:2497	1	451			Undo ausgeführt. → Undo applied. | Melodic Loop: Undo ausgeführt. → Melodic Loop: Undo applied. | Redo ausgeführt. → Redo applied. | Melodic Loop: Redo ausgeführt. → Melodic Loop: Redo applied.
+Text geändert	src/features/l3lab/canonicalForge/materialBaseActions.ts	fragmentSelectedMaterialBaseNoteAction	u7e	src/rooms/03b_canonical_preview_audition_and_export.js:1801	1	180			Diese Importspur ist noch nicht auf einer Rasterstufe verankert. Erst klicken oder vertikal draggen, dann schneiden. → This import track is not yet anchored to a grid step. Click or drag vertically first, then slice it. | Wähle zuerst genau den Importkörper aus, den du schneiden möchtest. → First se
+Text geändert	src/features/l3lab/materialIntake/adapters/target/melodicSampleTargetAdapter.ts	createRawMelodicSampleTargetAdapter	cVe	src/rooms/02e_lab_donor_v2_analysis.js:27	1	50			Als Sample speichern → Save as Sample
+Text geändert	src/features/l3lab/materialLibraryPackage.ts	parseMaterialLibraryArchivePayload	ZEe	src/app/forge/02b_workspace_pattern_and_bass_tools.js:556	1	415			Importiertes Material → Imported material
+Text geändert	src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/carrierIntegralSignalButtonViewModel.ts	createCarrierIntegralSignalButtonViewModel	fHe	src/forge/ui/02_donor_routing_and_hearing.js:1785	1	55			Beim Senden wird die gespeicherte Lesart des Bibliothekseintrags geprüft. → When sending, the saved interpretation of the library entry is checked. | Öffnet den Melodic-Loop-Importdialog; Raw Audio ist dort ein auswählbarer pinke-Spur-Modus. → Opens the Melodic Loop import dialog; Raw Audio is avail
+Text geändert	src/features/l3lab/spectralForge/components/harmonizerPanel/basisHearingAuditionUi.ts	resolveBasisHearingAuditionUi	HGe	src/rooms/02d2_lab_hearing_and_donor_ui.js:177	1	92			gewählt → selected | Fehler → Error | bereit → ready | lädt → loading
+Text geändert	src/features/l3lab/spectralForge/integral/carrierIntegralBodySources.ts	CARRIER_INTEGRAL_BODY_SOURCE_CONTRACTS	BODY_SOURCE_MODELS	src/ts/runtime/carrierBodyProfiles.ts:1944	1	163			Roh-Oszillator → Raw Oscillator | Absichtlich donorloser, abstrakter Synth-/Darkpsy-Körper für direkte Hörweise-senden-Pfade. → Deliberately donorless abstract synth/darkpsy body for direct listening-mode send paths. | Roh-Oszillator ist nicht neutral_pigment und nicht audio_donor; fehlende Timbre-E
+Text geändert	src/features/l3lab/spectralForge/integral/carrierIntegralSendContractBuilders.ts	buildLoopTrackDirectContract	j_e	src/forge/editor/05_machine_and_carrier_projection.js:817	1	31			Direkter Loop-Spur-Export für rohe synthetische Carrier-Körper. → Direct loop-track export for raw synthetic carrier bodies. | Der Roh-Oszillator darf nicht verschwinden, nur weil kein Donor/Timbre-Schritt vorausging. → Raw Oscillator must not disappear merely because no donor/timbre step preceded i
+Text geändert	src/features/l3lab/spectralForge/integral/carrierIntegralSendContractBuilders.ts	buildMaterialspurContract	z_e	src/forge/editor/05_machine_and_carrier_projection.js:798	1	47			Materialspur erhält einen stabilen hörbaren Materialeintrag; Root-Follow-Elastik ist davon getrennt. → Material Track receives a stable audible material entry; Root Follow elasticity remains separate. | Pure Dieter wird für die Materialspur als hörbarer Rohmaterial-WAV-Körper gerendert. → Pure Diete
+Text geändert	src/features/l3lab/spectralForge/integral/carrierIntegralSendContractBuilders.ts	buildMelodicPinkLaneContract	G_e	src/forge/editor/05_machine_and_carrier_projection.js:832	1	64			Pinke Spur erhält einen Carrier-Integral-Feldclip; Synth bleibt synthetisch und wird nicht pauschal granularisiert. → Pink Track receives a Carrier Integral field clip; the synth remains synthetic and is not indiscriminately granularized. | Pinke Spur erhält einen Raw-/granularen Materialkörper; kei
+Text geändert	src/features/l3lab/spectralForge/integral/carrierIntegralSendContractBuilders.ts	buildRootFollowLoopContract	__e	src/forge/editor/05_machine_and_carrier_projection.js:761	1	80			Synthetische Carrier-Lesungen sind in der Root Follow Loop per Default zeit-elastisch. → Synthetic carrier readings are time-elastic by default in Root Follow Loop. | Root Follow Synth-Pfade dürfen nicht als starre gerenderte Audioschleife behandelt werden. → Root Follow synth paths must not be trea
+Text geändert	src/features/topology/myzelRoom3FrameMetrics.ts	computeMyzelRoom3FrameMetrics	xRe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:1461	1	249			Fließendes Myzel → Flowing Mycelium
+Text geändert	src/features/topology/residentSoundCatalog.ts	RESIDENT_SOUND_OPTIONS	RESIDENT_TIMBRE_OPTIONS	src/ts/runtime/performanceProfiles.ts:259	1	79			Resonanzrohr → Resonance Tube
+Text geändert	src/features/topology/topologyStatusText.ts	buildTopologyStatusLine	Aue	src/rhythm/02b_room_shell_and_playfield_handlers.js:858	1	87			Myzel:  → Mycelium:  |  · Sternbild  →  · constellation  |  · Zug  →  · pull  |  · Körper  →  · body 
+Text geändert	src/features/topology/topologyViewFocus.ts	TOPOLOGY_VIEW_FOCUS_OPTIONS	NODAL_ROOM3_FOCUS_TABS	src/ts/nodal/nodalDeviceMatrix.ts:240	1	29			Feld → Field | Aufstellung → Arrangement | Klang → Sound | Leseköpfe → Read Heads | Körper → Body
+Text geändert	src/features/xensonar/material/materialLoopLibraryEvents.ts	createMaterialDeletedHandler	H0e	src/audio/01b_material_library_and_rfl_bank.js:758	1	83			Kein Materialspur-Loop mehr ausgewählt. → No Material Track loop selected anymore.
+Text geändert	src/features/xensonar/material/useResonanceMaterialLoopPanelProps.ts	useResonanceMaterialLoopPanelProps	dge	src/audio/01b_material_library_and_rfl_bank.js:1918	1	274			Noch keine explizite Handoff-Summary vorhanden. → No explicit handoff summary is available yet.
+Text geändert	src/features/xensonar/myzelSynth/useAppMyzelTopologyRuntimeLoopBoundary.ts	useAppMyzelTopologyRuntimeLoopBoundary	DRe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:1994	1	347			Myzel Fehler:  → Mycelium error: 
+Text geändert	src/features/xensonar/rooms/materialLoopPanel/QuickLoopUploadControls.tsx	QuickLoopUploadControls	B4	src/runtime/instrument/11_recording_and_granular_controls.js:1581	1	242			audio/* → audio/*,audio/mpeg,.mp3,.wav,.flac,.ogg,.m4a,.aac | audio/* → audio/*,audio/mpeg,.mp3,.wav,.flac,.ogg,.m4a,.aac | Takte → Bars | Audio Upload und Schneiden → Audio Upload and Slicing
+Werte geändert	src/features/xensonar/implant/xnc/useNativePlayerOwner.ts	xncEnabledFromLocation	__f356ShowRuntimeDiagnosis	src/audio/entrophon/03_native_bridge.js:9	1	28			0 → 1
+Werte geändert	src/features/xensonar/implant/xrg/useXrgGovernor.ts	xrgEnabledFromLocation	__f356ShowRuntimeDiagnosis	src/audio/entrophon/03_native_bridge.js:9	1	28			0 → 1
+Werte geändert	src/features/xensonar/rooms/useResonanceFxUiState.ts	useResonanceFxUiState	ake	src/rhythm/04_workspace_and_transport.js:570	1	309			0 → 1
+Code geändert	src/external/microto/domain/harmonicWorld.ts	describeHarmonicWorld	formatWorldSummary	src/ts/runtime/worldV1Storage.ts:66		69	0.645	0.059	
+Code geändert	src/external/microto/domain/harmonicWorld.ts	exportHarmonicWorld	buildWorldExportV1	src/ts/runtime/worldV1Storage.ts:82		53	0.87	0.069	
+Code geändert	src/external/microto/domain/harmonicWorld.ts	exportMatchesWorld	worldsMatch	src/ts/runtime/worldV1Storage.ts:104		70	0.778	0.172	
+Code geändert	src/external/microto/domain/worldSetlist.ts	exportMatchesExport	worldsMatch	src/ts/runtime/worldV1Storage.ts:104		70	0.778	0.172	
+Code geändert	src/external/microto/features/refactorField/SharedFieldCanvasLayer.tsx	SharedFieldCanvasLayer	Nce	src/rhythm/02a_session_power_and_room_shell.js:576		406	0.535	0.077	
+Code geändert	src/external/microto/features/resonance/config/presets.ts	PARTICLE_PRESETS	gS	src/runtime/01_instrument_state.js:2185		91	0.657	0.067	
+Code geändert	src/external/microto/features/resonance/config/presets.ts	PRESET_MAP	Ix	src/runtime/01_instrument_state.js:2256		801	0.524	0.012	
+Code geändert	src/external/microto/features/runtime/useSimulationLoop.ts	useSimulationLoop	Ure	src/runtime/instrument/05b_recipe_zip_and_export_runtime.js:2684		325	0.883	0.314	
+Code geändert	src/features/l3lab/adapters/exampleExternalLoopAdapter.ts	createExampleExternalLoopPackage	WLe	src/rooms/canonical.js:508		175	0.919	0.188	
+Code geändert	src/features/l3lab/canonicalForge/CanonicalForgeRoom.tsx	CanonicalForgeRoom	eKe	src/rooms/06b_canonical_room_shell_and_transfers.js:68		2671	0.575	0.115	
+Code geändert	src/features/l3lab/canonicalForge/LocalFieldWorkbench.tsx	LocalFieldWorkbench	H$	src/rooms/04_canonical_melodic_editors_and_panels.js:808		81	0.55	0.238	
+Code geändert	src/features/l3lab/canonicalForge/canonicalDrumWorkspaceController.ts	createCanonicalDrumWorkspaceController	OQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:144		483	0.827	0.227	
+Code geändert	src/features/l3lab/canonicalForge/canonicalMaterialTransferController.ts	createCanonicalMaterialTransferController	_qe	src/rooms/03_canonical_melodic_samples_and_export.js:1085		364	0.625	0.299	
+Code geändert	src/features/l3lab/canonicalForge/canonicalMelodicComposerStateController.ts	createCanonicalMelodicComposerStateController	Qqe	src/rooms/03_canonical_melodic_samples_and_export.js:1259		598	0.525	0.195	
+Code geändert	src/features/l3lab/canonicalForge/canonicalMelodicTrackActionController.ts	createCanonicalMelodicTrackActionController	Zqe	src/rooms/03_canonical_melodic_samples_and_export.js:1635		147	0.91	0.303	
+Code geändert	src/features/l3lab/canonicalForge/canonicalSourceIntakeController.ts	createCanonicalSourceIntakeController	e9e	src/rooms/03_canonical_melodic_samples_and_export.js:1699		1019	0.682	0.207	
+Code geändert	src/features/l3lab/canonicalForge/canonicalStampWorkflowController.ts	createCanonicalStampWorkflowController	s9e	src/rooms/03b_canonical_preview_audition_and_export.js:383		227	0.885	0.091	
+Code geändert	src/features/l3lab/canonicalForge/carrierMelodicImportExecutor.ts	executeCarrierMelodicImport	j7e	src/rooms/04b_canonical_pitch_and_fragment_panels.js:820		207	0.635	0.037	
+Code geändert	src/features/l3lab/canonicalForge/loopPreviewSession.ts	createLoopBufferSource	L$	src/rooms/03b_canonical_preview_audition_and_export.js:481		51	0.573	0.134	
+Code geändert	src/features/l3lab/canonicalForge/loopPreviewSession.ts	seekLoopComposerPreviewToStep	v9e	src/rooms/03b_canonical_preview_audition_and_export.js:499		165	0.577	0.12	
+Code geändert	src/features/l3lab/canonicalForge/materialBaseActions.ts	importMaterialEntryIntoMelodicLoopAction	c7e	src/rooms/03b_canonical_preview_audition_and_export.js:1763		245	0.65	0.101	
+Code geändert	src/features/l3lab/canonicalForge/melodicImportTransactions.ts	commitMelodicImportSelectionTransaction	G7e	src/rooms/04b_canonical_pitch_and_fragment_panels.js:885		124	0.754	0.086	
+Code geändert	src/features/l3lab/canonicalForge/melodicImportTransactions.ts	rebuildAndImportAudioPaintTransaction	H7e	src/rooms/04b_canonical_pitch_and_fragment_panels.js:924		188	0.696	0.084	
+Code geändert	src/features/l3lab/canonicalForge/melodicPreviewTransportController.ts	createMelodicPreviewTransportController	J9e	src/rooms/03b_canonical_preview_audition_and_export.js:1056		278	0.699	0.292	
+Code geändert	src/features/l3lab/canonicalForge/melodicSampleRegistration.ts	registerMelodicSampleFromBlobAction	d7e	src/rooms/03b_canonical_preview_audition_and_export.js:1847		117	0.737	0.066	
+Code geändert	src/features/l3lab/canonicalForge/melodicSampleWorkspaceController.ts	createMelodicSampleWorkspaceController	m7e	src/rooms/03b_canonical_preview_audition_and_export.js:1872		881	0.775	0.464	
+Code geändert	src/features/l3lab/canonicalForge/microtonalLogicWorkspace.tsx	MicrotonalLogicWorkspace	AQe	src/rooms/05_canonical_melodic_composer_and_canvas.js:1518		596	0.896	0.084	
+Code geändert	src/features/l3lab/canonicalForge/microtonalMelodicActionSurface.ts	createCanonicalMelodicCanvasActions	OUe	src/rooms/06_canonical_room_controller.js:1540		110	0.801	0.149	
+Code geändert	src/features/l3lab/canonicalForge/useCanonicalDrumWorkspaceInteractions.ts	useCanonicalDrumWorkspaceInteractions	_Qe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:269		582	0.911	0.317	
+Code geändert	src/features/l3lab/canonicalForge/useCanonicalForgeComposerInteractionRefs.ts	useCanonicalForgeComposerInteractionRefs	GQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:540		40	0.532	0.13	
+Code geändert	src/features/l3lab/canonicalForge/useCanonicalForgeComposerInteractionState.ts	useCanonicalForgeComposerInteractionState	jQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:519		76	0.585	0.061	
+Code geändert	src/features/l3lab/canonicalForge/useCanonicalForgeDerivedState.ts	useCanonicalForgeDerivedState	HQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:554		1234	0.82	0.234	
+Code geändert	src/features/l3lab/canonicalForge/useCanonicalForgeHistoryRuntime.ts	useCanonicalForgeHistoryRuntime	bUe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:2613		144	0.829	0.219	
+Code geändert	src/features/l3lab/canonicalForge/useCanonicalForgeIntakeBridgeEffect.ts	useCanonicalForgeIntakeBridgeEffect	YQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:1232		139	0.95	0.057	
+Code geändert	src/features/l3lab/canonicalForge/useCanonicalForgeLibraryLifecycle.ts	useCanonicalForgeLibraryLifecycle	UQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:951		74	0.935	0.053	
+Code geändert	src/features/l3lab/canonicalForge/useCanonicalForgeLibraryLifecycle.ts	useCanonicalForgeLibraryUiState	QQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:932		62	0.599	0.141	
+Code geändert	src/features/l3lab/canonicalForge/useCanonicalForgeLibrarySelectionDraftLifecycle.ts	useCanonicalForgeLibrarySelectionDraftLifecycle	qQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:900		125	0.859	0.142	
+Code geändert	src/features/l3lab/canonicalForge/useCanonicalForgeLifecycleEffects.ts	useCanonicalForgeLifecycleEffects	ZQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:1353		215	0.837	0.16	
+Code geändert	src/features/l3lab/canonicalForge/useCanonicalForgeLogicViewBridge.ts	useCanonicalForgeLogicViewBridge	vUe	src/rooms/06_canonical_room_controller.js:10		52	0.707	0.095	
+Code geändert	src/features/l3lab/canonicalForge/useCanonicalForgePackageStationBridge.ts	useCanonicalForgePackageStationBridge	wUe	src/rooms/06_canonical_room_controller.js:167		241	0.676	0.225	
+Code geändert	src/features/l3lab/canonicalForge/useCanonicalForgeSelectionViewportState.ts	useCanonicalForgeSelectionViewportState	dUe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:2172		136	0.504	0.079	
+Code geändert	src/features/l3lab/canonicalForge/useCanonicalForgeSessionSync.ts	useCanonicalForgeSessionSync	hUe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:2287		417	0.775	0.438	
+Code geändert	src/features/l3lab/canonicalForge/useCanonicalForgeStampWorkflowState.ts	useCanonicalForgeStampWorkflowState	pUe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:2256		121	0.506	0.062	
+Code geändert	src/features/l3lab/canonicalForge/useCanonicalForgeWarpProxyState.ts	useCanonicalForgeWarpProxyState	RUe	src/rooms/06_canonical_room_controller.js:225		163	0.792	0.152	
+Code geändert	src/features/l3lab/canonicalForge/useCanonicalLoopComposerViewportInteractions.ts	useCanonicalLoopComposerViewportInteractions	TUe	src/rooms/06_canonical_room_controller.js:353		705	0.909	0.093	
+Code geändert	src/features/l3lab/canonicalForge/useMelodicImportLanePolicyRuntime.ts	useMelodicImportLanePolicyRuntime	U7e	src/rooms/04b_canonical_pitch_and_fragment_panels.js:1155		155	0.575	0.308	
+Code geändert	src/features/l3lab/materialIntake/adapters/target/rawRootFollowTargetAdapter.ts	rawRootFollowTargetAdapter	sVe	src/forge/ui/03_method_selection.js:365		238	0.591	0.287	
+Code geändert	src/features/l3lab/materialIntake/useMaterialIntakeActionFeedback.ts	useMaterialIntakeActionFeedback	uGe	src/rooms/02c2_lab_waveform_and_detail_preview.js:1		177	0.645	0.333	
+Code geändert	src/features/l3lab/materialLibraryPackage.ts	buildMaterialLibraryArchivePayload	JEe	src/app/forge/02b_workspace_pattern_and_bass_tools.js:486		205	0.712	0.556	
+Code geändert	src/features/l3lab/materialLibraryPackage.ts	computeMaterialArchiveEntryContentHash	YEe	src/app/forge/02b_workspace_pattern_and_bass_tools.js:460		91	0.926	0.704	
+Code geändert	src/features/l3lab/spectralForge/audio/Forge3BodyRenderer.ts	Forge3BodyRenderer	u5e	src/app/forge/07_preview_cache_and_controls.js:430		1506	0.957	0.099	
+Code geändert	src/features/l3lab/spectralForge/audio/SpectralBufferRenderer.ts	SpectralBufferRenderer	o5e	src/app/forge/07_preview_cache_and_controls.js:62		1719	0.928	0.099	
+Code geändert	src/features/l3lab/spectralForge/bindingV2/buildAnchorBindingPreview.ts	buildAnchorBindingPreview	bindAnchorsToAtlas	src/ts/forge/donorTimbreAtlas.ts:445		151	0.613	0.181	
+Code geändert	src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/useCarrierIntegralAuditionSession.ts	useCarrierIntegralAuditionSession	LHe	src/forge/ui/02c_hearing_workbench_dialog.js:238		393	0.701	0.254	
+Code geändert	src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/useCarrierIntegralLibraryWorkspace.ts	useCarrierIntegralLibraryWorkspace	THe	src/forge/ui/02c_hearing_workbench_dialog.js:117		621	0.797	0.118	
+Code geändert	src/features/l3lab/spectralForge/components/previewSession/useTransportPrewarmOrchestrator.ts	useTransportPrewarmOrchestrator	r6e	src/forge/editor/07_composition_and_preview_ui.js:1136		418	0.775	0.119	
+Code geändert	src/features/l3lab/spectralForge/components/spectralCanvas/spectralCanvasEditCommit.ts	commitSpectralCanvasAudioEdit	I5e	src/rooms/lab.js:1229		125	0.959	0.04	
+Code geändert	src/features/l3lab/spectralForge/components/spectralCanvas/spectralCanvasPaintStroke.ts	applySpectralCanvasPaintStroke	F5e	src/rooms/lab.js:1261		373	0.871	0.086	
+Code geändert	src/features/l3lab/spectralForge/donorV2/donorDiagnostics.ts	summarizeDonorTimbreAnalysis	xWe	src/rooms/02e_lab_donor_v2_analysis.js:874		342	0.545	0.271	
+Code geändert	src/features/l3lab/spectralForge/donorV2/donorHearingRuntime.ts	createDonorHearingRuntime	oNe	src/app/forge/05_forge_state_and_analysis.js:410		650	0.508	0.111	
+Code geändert	src/features/l3lab/spectralForge/donorV2/donorMaterialAnalysis.ts	analyzeDonorMaterial	KNe	src/app/forge/06_donor_audio_and_audition.js:401		1979	0.801	0.142	
+Code geändert	src/features/l3lab/spectralForge/donorV2/orderedDiagnostics.ts	summarizeOrderedModels	uWe	src/rooms/02e_lab_donor_v2_analysis.js:641		120	0.702	0.255	
+Code geändert	src/features/l3lab/spectralForge/donorV2/residualDiagnostics.ts	summarizeResidualModels	mWe	src/rooms/02e_lab_donor_v2_analysis.js:681		141	0.691	0.294	
+Code geändert	src/features/l3lab/spectralForge/donorV2/resonanceDiagnostics.ts	summarizeResonanceModels	dWe	src/rooms/02e_lab_donor_v2_analysis.js:658		116	0.691	0.29	
+Code geändert	src/features/l3lab/spectralForge/donorV2/transientDiagnostics.ts	summarizeTransientModels	pWe	src/rooms/02e_lab_donor_v2_analysis.js:714		166	0.689	0.321	
+Code geändert	src/features/l3lab/spectralForge/donorV3/donorResidualTexture.ts	createDonorResidualTexture	yU	src/app/forge/06_donor_audio_and_audition.js:34		670	0.703	0.334	
+Code geändert	src/features/l3lab/spectralForge/embodiment/carrierDonorV2EmbodimentWorkflow.ts	runCarrierDonorV2EmbodimentWorkflow	IWe	src/rooms/02e_lab_donor_v2_analysis.js:1215		615	0.548	0.039	
+Code geändert	src/features/l3lab/spectralForge/integral/carrierIntegralAuditionResult.ts	buildCarrierIntegralAuditionResultBase	SK	src/forge/editor/05_machine_and_carrier_projection.js:36		75	0.728	0.266	
+Code geändert	src/features/l3lab/spectralForge/integral/carrierIntegralAuditionResult.ts	buildCarrierIntegralRawRenderedAuditionResult	NOe	src/forge/editor/05_machine_and_carrier_projection.js:69		41	0.605	0.038	
+Code geändert	src/features/l3lab/spectralForge/integral/executeCarrierIntegralTransfer.ts	executeCarrierIntegralTransfer	Wje	src/forge/editor/07_composition_and_preview_ui.js:834		166	0.599	0.26	
+Code geändert	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	beginBindingBuildState	beginBindingBuild	src/ts/runtime/carrierBodyProfiles.ts:1813		32	0.535	0.3	
+Code geändert	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	beginCarrierSkeletonBuildState	beginCarrierSkeletonBuild	src/ts/runtime/carrierBodyProfiles.ts:1323		47	0.545	0.231	
+Code geändert	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	beginDonorAnalysisBuildState	beginDonorAnalysisBuild	src/ts/runtime/carrierBodyProfiles.ts:1441		35	0.56	0.252	
+Code geändert	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	beginDonorAtlasBuildState	beginDonorAtlasBuild	src/ts/runtime/carrierBodyProfiles.ts:1539		32	0.534	0.303	
+Code geändert	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	failBindingBuildState	failBindingBuild	src/ts/runtime/carrierBodyProfiles.ts:1857		33	0.523	0.303	
+Code geändert	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	failCarrierSkeletonBuildState	failCarrierSkeletonBuild	src/ts/runtime/carrierBodyProfiles.ts:1416		45	0.521	0.231	
+Code geändert	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	failDonorAnalysisBuildState	failDonorAnalysisBuild	src/ts/runtime/carrierBodyProfiles.ts:1520		33	0.528	0.26	
+Code geändert	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	failDonorAtlasBuildState	failDonorAtlasBuild	src/ts/runtime/carrierBodyProfiles.ts:1605		33	0.525	0.306	
+Code geändert	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	finishBindingBuildState	finishBindingBuild	src/ts/runtime/carrierBodyProfiles.ts:1829		72	0.616	0.201	
+Code geändert	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	finishCarrierSkeletonBuildState	finishCarrierSkeletonBuild	src/ts/runtime/carrierBodyProfiles.ts:1349		120	0.607	0.161	
+Code geändert	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	finishDonorAnalysisBuildState	finishDonorAnalysisBuild	src/ts/runtime/carrierBodyProfiles.ts:1461		101	0.595	0.327	
+Code geändert	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	finishDonorAtlasBuildState	finishDonorAtlasBuild	src/ts/runtime/carrierBodyProfiles.ts:1555		94	0.586	0.326	
+Code geändert	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	finishGestaltFieldBuildState	finishGestaltFieldBuild	src/ts/runtime/carrierBodyProfiles.ts:1639		62	0.576	0.292	
+Code geändert	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	finishMaterialAllocationBuildState	finishMaterialAllocationBuild	src/ts/runtime/carrierBodyProfiles.ts:1769		67	0.577	0.201	
+Code geändert	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	finishMaterialFieldBuildState	finishMaterialFieldBuild	src/ts/runtime/carrierBodyProfiles.ts:1704		62	0.576	0.292	
+Code geändert	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	setCarrierDonorTransferMacroAxesState	applyV2TransferMacroAxes	src/ts/runtime/carrierBodyProfiles.ts:1898		44	0.65	0.292	
+Code geändert	src/features/l3lab/spectralForge/state/storeCarrierDonorV2Lifecycle.ts	setCarrierDonorTransferPresetState	applyV2TransferPreset	src/ts/runtime/carrierBodyProfiles.ts:1880		39	0.595	0.292	
+Code geändert	src/features/l3lab/spectralForge/state/storeForge3MinorActions.ts	createForge3MinorStoreActions	rNe	src/app/forge/05_forge_state_and_analysis.js:294		117	0.561	0.018	
+Code geändert	src/features/l3lab/spectralForge/state/storeInitialState.ts	createInitialSpectralForgeStoreState	aNe	src/app/forge/05_forge_state_and_analysis.js:335		117	0.871	0.138	
+Code geändert	src/features/l3lab/spectralForge/state/storeProjectSnapshotActions.ts	createSpectralForgeProjectSnapshot	bDe	src/app/forge/04_profiles_and_body_models.js:854		113	0.692	0.087	
+Code geändert	src/features/l3lab/spectralForge/state/storeSpectralOperations.ts	applySpectralHarmonizerToData	vDe	src/app/forge/04_profiles_and_body_models.js:950		679	0.774	0.111	
+Code geändert	src/features/l3lab/spectralForge/state/storeSpectralOperations.ts	createSpectralOperationStoreActions	ADe	src/app/forge/04_profiles_and_body_models.js:1054		44	0.578	0.113	
+Code geändert	src/features/l3lab/spectralForge/utils/colorMap.ts	buildColorLUT	buildPaletteLut	src/ts/runtime/spectralArchiveCodec.ts:251		60	0.767	0.203	
+Code geändert	src/features/l3lab/spectralForge/utils/colorMap.ts	hot	hotPalette	src/ts/runtime/spectralArchiveCodec.ts:189		86	0.828	0.334	
+Code geändert	src/features/l3lab/spectralForge/utils/colorMap.ts	hslToRgb	hslToRgb	src/ts/runtime/spectralArchiveCodec.ts:140		164	0.758	0.374	
+Code geändert	src/features/l3lab/spectralForge/utils/colorMap.ts	ice	icePalette	src/ts/runtime/spectralArchiveCodec.ts:205		106	0.85	0.323	
+Code geändert	src/features/l3lab/spectralForge/utils/colorMap.ts	magma	magmaPalette	src/ts/runtime/spectralArchiveCodec.ts:169		173	0.894	0.121	
+Code geändert	src/features/l3lab/spectralForge/utils/colorMap.ts	phosphor	phosphorPalette	src/ts/runtime/spectralArchiveCodec.ts:221		51	0.798	0.154	
+Code geändert	src/features/resonance/enterHoldPsyFx.ts	createEnterHoldPsyFxDevice	xZ	src/runtime/instrument/01_voice_gradients_and_effects.js:1308		901	0.953	0.494	
+Code geändert	src/features/resonance/interpreterConfig.ts	blendHz	blendFreqLog	src/ts/runtime/voiceAdmission.ts:137		62	0.896	0.113	
+Code geändert	src/features/resonance/interpreterConfig.ts	resolveHybridMyzelBaseHz	deriveFieldTargetFreq	src/ts/runtime/voiceAdmission.ts:161		76	0.942	0.062	
+Code geändert	src/features/resonance/myzelPostFxRouter.ts	createMyzelPostFxRouter	eJ	src/runtime/01_instrument_state.js:1229		255	0.761	0.447	
+Code geändert	src/features/resonance/myzelPostFxRouter.ts	parkMyzelPostFxRouter	nJ	src/runtime/01_instrument_state.js:1348		99	0.905	0.123	
+Code geändert	src/features/resonance/refactorTopologySupport.ts	createInitialMyzelTopologyNodes	Gpe	src/rhythm/02c_room_persistence_and_stage_shell.js:1055		78	0.957	0.171	
+Code geändert	src/features/resonance/refucktorAudioGuard.ts	ensureWindow	advanceRate160Window	src/ts/runtime/voiceAdmission.ts:534		34	0.97	0.045	
+Code geändert	src/features/resonance/refucktorAudioGuard.ts	getRefucktorVoiceAdmission	evaluateRate160Gate	src/ts/runtime/voiceAdmission.ts:543		171	0.62	0.07	
+Code geändert	src/features/resonance/timbreModel.ts	deriveRoom3TimbreState	deriveBodyTimbre	src/ts/runtime/resonanceBody.ts:305		371	0.57	0.239	
+Code geändert	src/features/soundLibrary/particleSamplePlayback.ts	playParticleSample	Pwe	src/audio/entrophon/02b_particle_fx_and_async_samples.js:1269		607	0.566	0.212	
+Code geändert	src/features/soundLibrary/residentSamplePlayback.ts	playResidentSample	Gwe	src/audio/entrophon/02b_particle_fx_and_async_samples.js:1650		511	0.54	0.204	
+Code geändert	src/features/soundLibrary/samplePlaybackProfile.ts	resolveSamplePlaybackProfile	vg	src/audio/01c_rfl_preview_and_parallel_runtime.js:835		109	0.777	0.287	
+Code geändert	src/features/soundLibrary/waveStarterSoundAdapter.ts	resolveWaveStarterPlaybackSelection	$w	src/audio/05_live_voice_runtime.js:1221		47	0.501	0.077	
+Code geändert	src/features/topology/myzelRoom3SnapshotAssembly.ts	assembleMyzelRoom3Snapshot	wRe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:1531		636	0.957	0.068	
+Code geändert	src/features/topology/myzelSpatialEffectField.ts	computeMyzelSpatialFieldProbe	yRe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:1292		80	0.645	0.263	
+Code geändert	src/features/topology/residentFieldFrame.ts	buildResidentFieldFrame	prepareResidentProjectionFrame	src/ts/runtime/room3ResidentExcitation.ts:197		183	0.617	0.089	
+Code geändert	src/features/topology/residentFieldFrame.ts	collectResidentFieldWaveCollisionEvents	collectResidentWaveExcitations	src/ts/runtime/room3ResidentExcitation.ts:247		517	0.77	0.114	
+Code geändert	src/features/topology/residentSoundCatalog.ts	resolveResidentSoundDefinition	resolveResidentTimbreOption	src/ts/runtime/performanceProfiles.ts:280		45	0.704	0.056	
+Code geändert	src/features/xensonar/audio/audioControlSchedulerTasks.ts	createAppAudioControlSchedulerTasks	dZ	src/runtime/instrument/01_voice_gradients_and_effects.js:328		1511	0.923	0.112	
+Code geändert	src/features/xensonar/audio/audioWorkletBlobModule.ts	addAudioWorkletBlobModule	oW	src/audio/02_rfl_worklet.js:310		29	0.61	0.095	
+Code geändert	src/features/xensonar/audio/masteringHelpers.ts	configureMasterChain	Rj	src/runtime/instrument/02_observation_and_sample_storage.js:579		58	0.774	0.056	
+Code geändert	src/features/xensonar/audio/resonanceNexusCoreAudioSession.ts	createResonanceNexusCoreAudioSession	R2e	src/rhythm/03_live_drum_bodies.js:1119		175	0.818	0.119	
+Code geändert	src/features/xensonar/audio/room3BodyExciterPlaybackBoundary.ts	triggerRoom3BodyExciterPlayback	owe	src/audio/entrophon/02b_particle_fx_and_async_samples.js:117		709	0.902	0.161	
+Code geändert	src/features/xensonar/audio/useAppAudioControlSchedulerRuntimeBoundary.ts	useAppAudioControlSchedulerRuntimeBoundary	mZ	src/runtime/instrument/01_voice_gradients_and_effects.js:690		172	0.554	0.104	
+Code geändert	src/features/xensonar/audio/useAppAudioDeviceRackRuntimeBoundary.ts	useAppAudioDeviceRackRuntimeBoundary	YZ	src/runtime/instrument/02_observation_and_sample_storage.js:1212		1469	0.671	0.115	
+Code geändert	src/features/xensonar/audio/useAppDroneFrameMixSyncBoundary.ts	useAppDroneFrameMixSyncBoundary	$we	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:178		561	0.74	0.548	
+Code geändert	src/features/xensonar/audio/useAppManualJiOvertoneLifecycleBoundary.ts	useAppManualJiOvertoneLifecycleBoundary	Kwe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:95		348	0.698	0.212	
+Code geändert	src/features/xensonar/audio/useAppNexusAudioActionSurfaceBoundary.ts	useAppNexusAudioActionSurfaceBoundary	Qwe	src/audio/entrophon/02b_particle_fx_and_async_samples.js:2100		403	0.534	0.152	
+Code geändert	src/features/xensonar/audio/useAppRoom3BodyAudioRuntimeBoundary.ts	useAppRoom3BodyAudioRuntimeBoundary	NRe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:2138		1018	0.791	0.352	
+Code geändert	src/features/xensonar/audio/useLiveMasterBusRuntimeRefs.ts	useLiveMasterBusRuntimeRefs	wke	src/rhythm/04_workspace_and_transport.js:710		156	0.889	0.694	
+Code geändert	src/features/xensonar/audio/useLiveMasteringUiState.ts	useLiveMasteringUiState	Cke	src/rhythm/04_workspace_and_transport.js:790		99	0.56	0.06	
+Code geändert	src/features/xensonar/audio/useResonanceFxRuntimeRefs.ts	useResonanceFxRuntimeRefs	jke	src/rhythm/04_workspace_and_transport.js:833		115	0.922	0.535	
+Code geändert	src/features/xensonar/audio/waveStarterDirectSafeLane.ts	createWaveStarterDirectSafeLane	DW	src/audio/03_recorder.js:2839		264	0.689	0.061	
+Code geändert	src/features/xensonar/audio/waveStarterGradientToneGraph.ts	createWaveStarterGradientToneGraph	iAe	src/audio/05_live_voice_runtime.js:1327		590	0.972	0.093	
+Code geändert	src/features/xensonar/audio/waveStarterGradientTonePlayback.ts	playWaveStarterGradientTone	VW	src/audio/05_live_voice_runtime.js:1470		420	0.744	0.154	
+Code geändert	src/features/xensonar/audio/waveStarterRequestTimeline.ts	resolveWaveStarterIntendedStartTimeSec	resolveWaveStarterToneAudioStart	src/ts/runtime/waveStarterGradientShape.ts:199		69	0.701	0.087	
+Code geändert	src/features/xensonar/audioTraffic/quantizedTrafficQueueBoundary.ts	resetQuantizedTrafficQueuesBoundary	_w	src/audio/01_voice_and_rfl_ownership.js:448		39	0.705	0.12	
+Code geändert	src/features/xensonar/audioTraffic/useQuantizedTrafficBoundary.ts	useQuantizedTrafficBoundary	hhe	src/audio/01_voice_and_rfl_ownership.js:537		184	0.71	0.068	
+Code geändert	src/features/xensonar/browserImplant/transport/capabilities.ts	detectBrowserAudioCapabilities	MMe	src/audio/05b_wave_starter_attack_and_direct_synth.js:2330		42	0.565	0.079	
+Code geändert	src/features/xensonar/constants.ts	DRONE_OVERTONE_PRESET_DEFAULTS	WJ	src/runtime/01_instrument_state.js:2668		123	0.761	0.038	
+Code geändert	src/features/xensonar/constants.ts	DRONE_PRESETS	dg	src/runtime/01_instrument_state.js:2166		61	0.685	0.064	
+Code geändert	src/features/xensonar/constants.ts	PRESET_MAP	Ix	src/runtime/01_instrument_state.js:2256		385	0.75	0.02	
+Code geändert	src/features/xensonar/family/refactor/useXensonarRefactorFrameRuntime.ts	useXensonarRefactorFrameRuntime	useXensonarRefactorFrameRuntime	src/post-oct/035-xen-room-xenpolar.js:1325		90	0.625	0.234	
+Code geändert	src/features/xensonar/family/refactor/useXensonarRefactorKeyboardScope.ts	useXensonarRefactorKeyboardScope	useXensonarRefactorKeyboardScope	src/post-oct/035-xen-room-xenpolar.js:919		578	0.816	0.723	
+Code geändert	src/features/xensonar/family/refactor/xensonarRefactorSimulationFrame.ts	runXensonarRefactorSimulationFrame	runXensonarRefactorSimulationFrame	src/post-oct/035-xen-room-xenpolar.js:1045		2155	0.799	0.072	
+Code geändert	src/features/xensonar/input/appBassClipRootBindingHelperProbe.ts	resolveAppBassClipRootBindingHelperProbe	eIe	src/rhythm/04b_drum_step_probability_and_scheduler.js:1354		135	0.842	0.074	
+Code geändert	src/features/xensonar/input/appPsyBassCacheRequestBuilderProbe.ts	buildAppPsyBassCacheRequestProbe	rIe	src/rhythm/04b_drum_step_probability_and_scheduler.js:1512		63	0.829	0.411	
+Code geändert	src/features/xensonar/input/appStableRhythmLaneBassStepRunnerProbe.ts	runAppStableRhythmLaneBassStepProbe	oIe	src/rhythm/04b_drum_step_probability_and_scheduler.js:1584		482	0.828	0.137	
+Code geändert	src/features/xensonar/input/appStableRhythmLaneDrumStepRunnerProbe.ts	runAppStableRhythmLaneDrumStepProbe	sIe	src/rhythm/04b_drum_step_probability_and_scheduler.js:1784		225	0.65	0.166	
+Code geändert	src/features/xensonar/input/appStableRhythmLaneMyzelLayerStepActionProbe.ts	buildAppStableRhythmLaneMyzelLayerStepActionProbe	_Pe	src/rhythm/04b_drum_step_probability_and_scheduler.js:886		573	0.917	0.078	
+Code geändert	src/features/xensonar/input/appStableRhythmLaneSchedulerBoundaryPortsBuilderProbe.ts	buildAppStableRhythmLaneSchedulerBoundaryPortsProbe	zPe	src/rhythm/04b_drum_step_probability_and_scheduler.js:981		84	0.926	0.094	
+Code geändert	src/features/xensonar/input/appStableRhythmLaneSchedulerStepActionBoundary.ts	executeAppStableRhythmLaneSchedulerStepActionBoundary	vIe	src/rhythm/04b_drum_step_probability_and_scheduler.js:2210		67	0.731	0.333	
+Code geändert	src/features/xensonar/input/appStableRhythmLaneStepExecutionRunnerProbe.ts	executeAppStableRhythmLaneStepExecutionFrameProbe	mIe	src/rhythm/04b_drum_step_probability_and_scheduler.js:2037		100	0.749	0.549	
+Code geändert	src/features/xensonar/input/enterWaveHotkeyGestureBoundary.ts	runEnterWaveHotkeyGesture	nEe	src/rhythm/04c_drum_scheduler_and_transport.js:956		65	0.855	0.29	
+Code geändert	src/features/xensonar/input/resonanceAuxiliaryHotkeyRoutingBoundary.ts	runResonanceNonRepeatAuxiliaryHotkeyBoundary	mPe	src/rhythm/04_workspace_and_transport.js:1592		105	0.869	0.134	
+Code geändert	src/features/xensonar/input/resonanceGridHotkeyRoutingBoundary.ts	runResonanceGridHotkeyRoutingBoundary	pPe	src/rhythm/04_workspace_and_transport.js:1622		130	0.572	0.104	
+Code geändert	src/features/xensonar/input/resonanceHotkeyModeRoutingBoundary.ts	runResonanceHotkeyModeToggleBoundary	cPe	src/rhythm/04_workspace_and_transport.js:1511		37	0.772	0.11	
+Code geändert	src/features/xensonar/input/useAppResonanceArrowMotionRaf.ts	runAppResonanceArrowMotionRafFrame	aPe	src/rhythm/04_workspace_and_transport.js:1442		135	0.599	0.038	
+Code geändert	src/features/xensonar/input/useAppResonanceArrowMotionRaf.ts	useAppResonanceArrowMotionRaf	oPe	src/rhythm/04_workspace_and_transport.js:1475		57	0.675	0.17	
+Code geändert	src/features/xensonar/input/wellenstarterBallPositionContract.ts	resolveKeyboardWellenstarterBallPosition	gPe	src/rhythm/04_workspace_and_transport.js:1678		55	0.776	0.118	
+Code geändert	src/features/xensonar/layout/AppShellFrame.tsx	AppShellFrame	rue	src/rhythm/02b_room_shell_and_playfield_handlers.js:105		32	0.527	0.062	
+Code geändert	src/features/xensonar/layout/appChromeRuntimeBindings.ts	buildAppChromeRuntimeBindings	oue	src/rhythm/02b_room_shell_and_playfield_handlers.js:141		140	0.822	0.119	
+Code geändert	src/features/xensonar/layout/appResonanceAuxPanelRuntimeArgs.ts	buildAppResonanceAuxPanelRuntimeArgs	ume	src/rhythm/02c_room_persistence_and_stage_shell.js:280		32	0.731	0.032	
+Code geändert	src/features/xensonar/layout/appResonanceChromeRuntimeArgs.ts	buildAppResonanceChromeRuntimeArgs	Kde	src/rhythm/02b_room_shell_and_playfield_handlers.js:2292		192	0.734	0.027	
+Code geändert	src/features/xensonar/layout/appShellFrameProps.ts	buildAppShellFrameProps	aue	src/rhythm/02b_room_shell_and_playfield_handlers.js:119		58	0.758	0.051	
+Code geändert	src/features/xensonar/layout/appShellProps.ts	buildAppHeaderProps	cue	src/rhythm/02b_room_shell_and_playfield_handlers.js:250		80	0.665	0.117	
+Code geändert	src/features/xensonar/material/buildRootFollowPanelProps.ts	buildRootFollowPanelProps	uge	src/audio/01b_material_library_and_rfl_bank.js:1859		260	0.97	0.01	
+Code geändert	src/features/xensonar/material/materialLoopLibraryEvents.ts	createMaterialRegisteredHandler	G0e	src/audio/01b_material_library_and_rfl_bank.js:735		85	0.52	0.141	
+Code geändert	src/features/xensonar/material/materialLoopRuntimeBoundary.ts	useMaterialLoopRuntimeBoundaryRefs	Xfe	src/audio/01a_drum_eq_and_beat_library.js:1866		34	0.569	0.293	
+Code geändert	src/features/xensonar/material/rootFollowBankPackage.ts	combineRootFollowBankArchivePayload	mergeRootFollowBankImport	src/ts/runtime/melodicWorkspaceArchive.ts:503		164	0.902	0.084	
+Code geändert	src/features/xensonar/material/rootFollowBankStorage.ts	normalizePersistedRootFollowBank	normalizeRootFollowBank	src/ts/runtime/rflBankAndMaterialSelection.ts:959		138	0.855	0.212	
+Code geändert	src/features/xensonar/material/rootFollowBankStorage.ts	readPersistedRootFollowBank	Yp	src/audio/01b_material_library_and_rfl_bank.js:1387		34	0.557	0.309	
+Code geändert	src/features/xensonar/material/useMaterialLoopController.ts	useMaterialLoopController	K0e	src/audio/01b_material_library_and_rfl_bank.js:919		782	0.698	0.103	
+Code geändert	src/features/xensonar/performanceCrisis/particleCrisisAgencyPolicy.ts	resolveParticleCrisisPressure	trafficPressure	src/ts/runtime/particleTraffic.ts:87		85	0.521	0.06	
+Code geändert	src/features/xensonar/recording/recordingExportWorkflow.ts	performRecordingWavExport	Mve	src/audio/03_recorder.js:11		104	0.692	0.183	
+Code geändert	src/features/xensonar/recording/recordingMaterialForgeSend.ts	buildRecordingTakeMaterialForgeFile	wve	src/audio/03_recorder.js:28		84	0.75	0.183	
+Code geändert	src/features/xensonar/recording/recordingTimelineDragWorkflow.ts	beginRecordingTimelineSelection	Sve	src/audio/03_recorder_helpers.js:38		179	0.746	0.292	
+Code geändert	src/features/xensonar/recording/useRecordingRuntimeLifecycle.ts	useRecordingRuntimeLifecycle	Bve	src/audio/03_recorder.js:420		171	0.895	0.088	
+Code geändert	src/features/xensonar/room3/useAppRoomSceneRuntimeBoundary.ts	useAppRoomSceneRuntimeBoundary	Upe	src/audio/01_voice_and_rfl_ownership.js:295		319	0.931	0.547	
+Code geändert	src/features/xensonar/room3/useRoom3LegacyTopologyAudioFrameRuntime.ts	useRoom3LegacyTopologyAudioFrameRuntime	Fpe	src/rhythm/02c_room_persistence_and_stage_shell.js:906		184	0.694	0.303	
+Code geändert	src/features/xensonar/room3/useRoom3TopologyRuntimeEntry.ts	useRoom3TopologyRuntimeEntry	qpe	src/audio/01_voice_and_rfl_ownership.js:208		142	0.748	0.075	
+Code geändert	src/features/xensonar/room3/useRoom3TopologyUiState.ts	useRoom3TopologyUiState	Wpe	src/audio/01_voice_and_rfl_ownership.js:14		753	0.856	0.167	
+Code geändert	src/features/xensonar/rooms/ResonanceMaterialLoopPanel.tsx	ResonanceMaterialLoopPanel	gle	src/runtime/instrument/12_rhythm_and_bass_editor.js:536		1098	0.817	0.082	
+Code geändert	src/features/xensonar/rooms/appParticleSimulationFrameBoundary.ts	advanceAppParticleSimulationFrameBoundary	_2e	src/rhythm/03b_drum_agents_and_canvas_ui.js:547		71	0.88	0.109	
+Code geändert	src/features/xensonar/rooms/appResonanceDisplayBindings.ts	buildAppResonanceDisplayBindings	Yue	src/rhythm/02b_room_shell_and_playfield_handlers.js:1582		88	0.712	0.043	
+Code geändert	src/features/xensonar/rooms/appResonanceManualGridActionPorts.ts	buildAppResonanceManualGridActionPorts	hEe	src/rhythm/04c_drum_scheduler_and_transport.js:1189		108	0.616	0.076	
+Code geändert	src/features/xensonar/rooms/appResonanceOvertoneActionPorts.ts	buildAppResonanceOvertoneActionPorts	iEe	src/rhythm/04c_drum_scheduler_and_transport.js:1065		134	0.931	0.051	
+Code geändert	src/features/xensonar/rooms/appResonanceParticleAgentActionPorts.ts	buildAppResonanceParticleAgentActionPorts	fEe	src/rhythm/04c_drum_scheduler_and_transport.js:1246		221	0.719	0.331	
+Code geändert	src/features/xensonar/rooms/appResonancePresetPreviewActionPorts.ts	buildAppResonancePresetPreviewActionPorts	AEe	src/rhythm/04c_drum_scheduler_and_transport.js:1437		57	0.754	0.038	
+Code geändert	src/features/xensonar/rooms/appRoomSceneBindings.ts	buildAppRoomSceneBindings	kue	src/rhythm/02b_room_shell_and_playfield_handlers.js:931		415	0.958	0.369	
+Code geändert	src/features/xensonar/rooms/appRoomSceneRuntimeBindings.ts	buildAppRoomSceneRuntimeBindings	Pue	src/rhythm/02b_room_shell_and_playfield_handlers.js:1084		353	0.953	0.543	
+Code geändert	src/features/xensonar/rooms/gridTuningRack/useGridTuningEditorSession.ts	useGridTuningEditorSession	Woe	src/myzel/01b_resonance_hud_and_loop_bridge.js:732		1068	0.734	0.202	
+Code geändert	src/features/xensonar/rooms/gridTuningRack/useGridTuningRackLibraryWorkspace.ts	useGridTuningRackLibraryWorkspace	eie	src/myzel/01c_scala_tuning_and_workbench.js:239		1186	0.779	0.171	
+Code geändert	src/features/xensonar/rooms/grooveBassPanel/GrooveHeaderVolumeControl.tsx	GrooveHeaderVolumeControl	WG	src/runtime/instrument/12b_bass_editor_and_panels.js:9		73	0.92	0.569	
+Code geändert	src/features/xensonar/rooms/grooveBassPanel/useGrooveBassLibraryWorkspace.ts	useGrooveBassLibraryWorkspace	Lce	src/rhythm/02a_session_power_and_room_shell.js:114		698	0.587	0.119	
+Code geändert	src/features/xensonar/rooms/installationFieldActions.ts	buildInstallationFieldActions	Rde	src/rhythm/02b_room_shell_and_playfield_handlers.js:1837		177	0.906	0.023	
+Code geändert	src/features/xensonar/rooms/keyboardWindowActions.ts	previewKeyboardWindowShiftAction	r1e	src/audio/03_recorder.js:2550		69	0.701	0.105	
+Code geändert	src/features/xensonar/rooms/particleAudioIntentShaper.ts	commitParticleAudioIntent	D2e	src/rhythm/03b_drum_agents_and_canvas_ui.js:208		106	0.697	0.094	
+Code geändert	src/features/xensonar/rooms/resonanceCursorState.ts	resolveResonanceCursorYValue	UCe	src/audio/07_governor_and_drums.js:169		30	0.532	0.128	
+Code geändert	src/features/xensonar/rooms/resonanceNexusDroneAudioFrame.ts	runResonanceNexusDroneAudioFrame	k2e	src/rhythm/03b_drum_agents_and_canvas_ui.js:1		687	0.64	0.055	
+Code geändert	src/features/xensonar/rooms/resonanceNexusFieldFrame.ts	createResonanceNexusFieldFrameKernel	G2e	src/rhythm/03b_drum_agents_and_canvas_ui.js:611		628	0.644	0.085	
+Code geändert	src/features/xensonar/rooms/resonanceNexusFieldTrafficFrame.ts	runResonanceNexusFieldTrafficFrame	H2e	src/rhythm/03b_drum_agents_and_canvas_ui.js:721		398	0.676	0.084	
+Code geändert	src/features/xensonar/rooms/resonanceNexusFrameRuntime.ts	startResonanceNexusFrameRuntime	W2e	src/rhythm/03b_drum_agents_and_canvas_ui.js:1687		441	0.759	0.385	
+Code geändert	src/features/xensonar/rooms/resonancePanelCoordinator.ts	buildResonancePanelSuiteProps	mue	src/rhythm/02b_room_shell_and_playfield_handlers.js:644		34	0.836	0.023	
+Code geändert	src/features/xensonar/rooms/resonancePanelRuntimeBindings.ts	buildResonancePanelRuntimeBindings	Iue	src/rhythm/02b_room_shell_and_playfield_handlers.js:1206		613	0.67	0.119	
+Code geändert	src/features/xensonar/rooms/resonanceStageController.ts	getCanvasPoint	j4	src/rhythm/02b_room_shell_and_playfield_handlers.js:365		42	0.732	0.224	
+Code geändert	src/features/xensonar/rooms/resonanceStatusModel.ts	buildResonanceStatusModel	Kue	src/rhythm/02b_room_shell_and_playfield_handlers.js:1538		137	0.781	0.175	
+Code geändert	src/features/xensonar/rooms/topologyResidentActions.ts	buildTopologyResidentActions	Bde	src/rhythm/02b_room_shell_and_playfield_handlers.js:2118		239	0.871	0.165	
+Code geändert	src/features/xensonar/rooms/useAppNexusParamsState.ts	useAppNexusParamsState	$2e	src/rhythm/04_workspace_and_transport.js:336		163	0.507	0.044	
+Code geändert	src/features/xensonar/rooms/useAppResonanceHousekeepingBoundary.ts	useAppResonanceHousekeepingBoundary	v2e	src/rhythm/03_live_drum_bodies.js:907		337	0.864	0.061	
+Code geändert	src/features/xensonar/rooms/useResonanceControlCoreUiState.ts	useResonanceControlCoreUiState	wie	src/runtime/instrument/09a_drone_controls_and_master_recorder_rack.js:732		191	0.745	0.226	
+Code geändert	src/features/xensonar/rooms/useSpectralForgeCutUploadBridge.ts	useSpectralForgeCutUploadBridge	rke	src/rhythm/04_workspace_and_transport.js:516		183	0.759	0.443	
+Code geändert	src/features/xensonar/rooms/useStableRhythmMetronomePulse.ts	useStableRhythmMetronomePulse	tEe	src/rhythm/04c_drum_scheduler_and_transport.js:931		107	0.547	0.088	
+Code geändert	src/features/xensonar/rootFollow/rootFollowCarrierCompiler.ts	compileRootFollowCarrierField	F9e	src/forge_and_melodic/04_render_cache_and_stems.js:2130		218	0.811	0.126	
+Code geändert	src/features/xensonar/rootFollow/rootFollowLoopUiStorage.ts	readRootFollowLoopUiPatchFromStorage	Q2e	src/rhythm/04_workspace_and_transport.js:266		266	0.927	0.343	
+Code geändert	src/features/xensonar/rootFollow/rootFollowLoopUiStorage.ts	writeRootFollowLoopUiStateToStorage	K2e	src/rhythm/04_workspace_and_transport.js:325		28	0.561	0.114	
+Code geändert	src/features/xensonar/rootFollow/rootFollowMaterialRenderPlan.ts	wrapModulo	placeInCycle	src/ts/runtime/rootFollowMaterial.ts:87		37	0.934	0.176	
+Code geändert	src/features/xensonar/rootFollow/rootFollowRuntimeBoundary.ts	useRootFollowRuntimeBoundaryRefs	Abe	src/audio/01c_rfl_preview_and_parallel_runtime.js:1116		50	0.762	0.348	
+Code geändert	src/features/xensonar/rootFollow/rootFollowSynthRenderer.ts	scheduleDirectNote	cSe	src/audio/03b_rfl_pattern_and_sample_playback.js:338		277	0.97	0.132	
