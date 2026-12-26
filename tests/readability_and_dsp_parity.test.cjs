@@ -230,6 +230,7 @@ test('01_voice_gradients_and_effects.js: waveshapers (RP, Tx) & Schwarmdeuter mi
     compileBundle([
       path.join(ROOT, 'src/ts/core/numeric.ts'),
       path.join(ROOT, 'src/ts/runtime/microtonalGridResolver.ts'),
+      path.join(ROOT, 'src/ts/runtime/fxCurvesAndAudioTaps.ts'),
     ]),
     ctx
   );

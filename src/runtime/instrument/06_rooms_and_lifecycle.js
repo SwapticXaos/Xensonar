@@ -9,152 +9,15 @@
  * Formatted from single-line minified source in Wave 4 (zero semantic changes;
  * preserves all lexical identifiers and runtime contracts).
  */
-const x6 = [
-  {
-    id: "MAIN",
-    label: "I. THE INSTRUMENT",
-    activeClass: "bg-white text-black",
-    intentLabel: "Welcome \xB7 Enable audio"
-  },
-  {
-    id: "NEXUS",
-    label: "II. THE NEXUS",
-    activeClass: "bg-white text-black",
-    intentLabel: "Welcome \xB7 Enable audio"
-  },
-  {
-    id: "TOPOLOGY",
-    label: "III. TOPOLOGICAL MANIFOLD",
-    activeClass: "bg-white text-black",
-    intentLabel: "Explore topology field",
-    pointerHint:
-      "Wander the cursor to hear the pitch landscape; activate Mycelium to start motion and follow how the field responds.",
-    firstRunHint:
-      "Move cursor to drive pitch \xB7 Activate Mycelium to start \xB7 See legend (?) for keys",
-    firstRunStorageKey: "xensonar_topology_hint_seen"
-  },
-  {
-    id: "GAME",
-    label: "IV. IRRLICHT ARENA",
-    activeClass: "bg-amber-200 text-black",
-    intentLabel: "Projectile game loop",
-    pointerHint:
-      "Move the cursor to read the battlefield and HUD first; then add keyboard movement and shots when you want the full arena loop.",
-    firstRunHint: "A/D or arrows to move, Space to shoot \xB7 See legend (?) for keys",
-    firstRunStorageKey: "xensonar_arena_hint_seen"
-  },
-  {
-    id: "RESONANCE",
-    label: "V. XENSONAR SYNTH",
-    activeClass: "bg-purple-300 text-black",
-    intentLabel: "Synth + agents + groove",
-    pointerHint:
-      "Move the cursor over the synth canvas to hear the microtonal grid; right-click sets the grid root note (snaps like left-click, or right-click any left-edge triangle incl. muted); click the Echo icon in the status bar to toggle echo; Wave and Groove panels for texture.",
-    firstRunHint:
-      "Move mouse to change pitch \xB7 Right-click sets grid root \xB7 Click Echo icon in status bar to toggle echo \xB7 Shell bar shows Interval (when grid on) + Root pills \xB7 See legend (?) for keys",
-    firstRunStorageKey: "xensonar_resonance_hint_seen"
-  },
-  {
-    id: "COMMONS",
-    label: "VI. RESONANCE COMMONS",
-    activeClass: "bg-emerald-300 text-black",
-    intentLabel: "JI/EDO practice space",
-    pointerHint:
-      "Glide the cursor through the shared field to stir agents; watch pulses and wisps react; no keyboard needed to explore the mood.",
-    firstRunHint:
-      "\u2190 \u2192 \u2191 \u2193 move, Space/Click fire pulse \xB7 A\u2013L toggle agents \xB7 See legend (?)",
-    firstRunStorageKey: "xensonar_commons_hint_seen"
-  },
-  {
-    id: "L3LAB",
-    label: "VII. L3 WORKSPACE",
-    activeClass: "bg-blue-300 text-black",
-    intentLabel: "L3 combat practice",
-    pointerHint:
-      "Aim with the mouse and fire sector waves; experiment with different angles and timings to feel the spatial rhythm.",
-    firstRunHint: "Y/X/C/V sector waves, mouse or arrows to aim \xB7 See legend (?) for keys",
-    firstRunStorageKey: "xensonar_l3_hint_seen"
-  },
-  {
-    id: "PLATFORMER",
-    label: "VIII. JUMP RUN JAM",
-    activeClass: "bg-cyan-300 text-black",
-    intentLabel: "Jump + Run soundtrack",
-    pointerHint:
-      "Start the route, then watch and listen: treat it as a living soundtrack and HUD even if you only poke with the mouse.",
-    firstRunHint: "Left/Right or A/D to move, Space to jump \xB7 See legend (?) for keys",
-    firstRunStorageKey: "xensonar_platformer_hint_seen"
-  },
-  {
-    id: "HEXEVO",
-    label: "IX. HEX EVO",
-    activeClass: "bg-fuchsia-300 text-black",
-    intentLabel: "Pantoffeltier \u2192 Melodic Loop",
-    pointerHint:
-      "Play Hex Evo until a paramecium becomes controllable. Then send it to Melodic Loop with the in-game button: mPRG projects DNA, movement, and action ecology as note blocks.",
-    firstRunHint:
-      "Hex Evo in the mPRG host \xB7 create a creature first, then \u2018Send paramecium to Melodic Loop\u2019",
-    firstRunStorageKey: "xensonar_hex_evo_hint_seen"
-  },
-  {
-    id: "SANDBOX",
-    label: "X. SANDBOX",
-    activeClass: "bg-neutral-400 text-black",
-    intentLabel: "Minimal click-to-play",
-    pointerHint:
-      "Click anywhere on the canvas to hear single tones; drag slowly to trace how pitch flows across the space.",
-    firstRunHint: "Click canvas to play tone \xB7 See legend (?) for keys",
-    firstRunStorageKey: "xensonar_sandbox_hint_seen"
-  },
-  {
-    id: "TUNINGLAB",
-    label: "XI. TUNING LAB",
-    activeClass: "bg-teal-300 text-black",
-    intentLabel: "Cursor-driven pitch",
-    pointerHint:
-      "Move the cursor vertically to sweep pitch; click or Space to play. Toggle JI grid (G or button) to snap to just-intonation ratios.",
-    firstRunHint:
-      "Move cursor for pitch, click or Space to play; G toggles JI grid \xB7 See legend (?) for keys",
-    firstRunStorageKey: "xensonar_tuninglab_hint_seen"
-  },
-  {
-    id: "WORLDLAB",
-    label: "XII. WORLD LAB",
-    activeClass: "bg-indigo-300 text-black",
-    intentLabel: "Inspect harmonic worlds",
-    pointerHint:
-      "Inspect the active harmonic world: see tuning, groove, tags, and raw export JSON for sharing or future editing.",
-    firstRunHint:
-      "Use World Lab to understand the current harmonic world\u2019s structure and export JSON you can save or tweak.",
-    firstRunStorageKey: "xensonar_worldlab_hint_seen"
-  },
-  {
-    id: "WORLDGALLERY",
-    label: "XIII. WORLD GALLERY",
-    activeClass: "bg-fuchsia-300 text-black",
-    intentLabel: "Browse harmonic worlds",
-    pointerHint:
-      "Browse named harmonic worlds; click a world to load it into the synth, then follow the World Journey strip into other rooms.",
-    firstRunHint:
-      "Scroll the gallery, pick a world, then jump into Resonance or other rooms via the journey strip. See legend (?) for keys.",
-    firstRunStorageKey: "xensonar_worldgallery_hint_seen"
-  }
-];
+const x6 = __XenTs_roomRegistryAndWorlds.TOP_NAV_ROOMS;
 function Vx(e) {
-  const t = x6.find((n) => n.id === e);
-  if (!t) throw new Error(`[XENSONAR] Missing roomRegistry entry for "${e}".`);
-  return t;
+  return __XenTs_roomRegistryAndWorlds.getRoomMeta(e);
 }
 function Jre(e) {
-  const t = Vx(e);
-  return !t.firstRunHint || !t.firstRunStorageKey
-    ? null
-    : { hint: t.firstRunHint, storageKey: t.firstRunStorageKey };
+  return __XenTs_roomRegistryAndWorlds.getRoomFirstRunConfig(e);
 }
 function Zre(e) {
-  const t = Jre(e);
-  if (!t) throw new Error(`[XENSONAR] Missing first-run room discoverability config for "${e}".`);
-  return t;
+  return __XenTs_roomRegistryAndWorlds.requireRoomFirstRunConfig(e);
 }
 function eae(e, t) {
   const { timeoutMs: n = 8e3, dismissOnGlobalInput: r = false, firstRunDismissRef: a } = t ?? {},
@@ -244,6 +107,7 @@ function d4({ children: e, className: t }) {
     children: e
   });
 }
+/* TS-MOD-44a: World v1 export, notes & favourites storage codecs delegated to src/ts/runtime/worldV1Storage.ts */
 const {
   formatWorldSummary: rae,
   WORLD_EXPORT_VERSION: aae,
@@ -277,393 +141,23 @@ function lae(e, t) {
   if (!e || typeof window > "u") return;
   m4(__xenUpdateWorldNoteInMap(C6(), e, t));
 }
-const cae = [
-    {
-      id: "ji-commons-practice-space",
-      label: "JI \xB7 Commons Practice Space",
-      description:
-        "Just Intonation practice orbit tuned for Commons and Arena: warm pad grid with gentle chimes on a steady 1/16 groove.",
-      baseFreq: 220,
-      gridTuning: "ji",
-      quantizeOn: true,
-      quantizeBpm: 92,
-      quantizeSubdivision: "16",
-      tags: ["Just Intonation", "Commons", "Practice", "Groove"],
-      profile: { intensity: "balanced" },
-      mood: "Practice"
-    },
-    {
-      id: "ji-commons-wash-orbit",
-      label: "JI \xB7 Commons Wash Orbit",
-      description:
-        "Just Intonation wash orbit for Commons: warm pad chords and slow chimes on a 1/16 wash grid for shared-field listening.",
-      baseFreq: 220,
-      gridTuning: "ji",
-      quantizeOn: true,
-      quantizeBpm: 76,
-      quantizeSubdivision: "16",
-      tags: ["Just Intonation", "Commons", "Wash", "Practice"],
-      profile: { intensity: "balanced" },
-      mood: "Warm"
-    },
-    {
-      id: "ji-warm-constellation",
-      label: "JI \xB7 Warm Constellation",
-      description: "Just Intonation drone with balanced groove and constellation-friendly density.",
-      baseFreq: 220,
-      gridTuning: "ji",
-      quantizeOn: true,
-      quantizeBpm: 96,
-      quantizeSubdivision: "16",
-      tags: ["Just Intonation", "Groove", "Constellation"],
-      profile: { intensity: "balanced" },
-      mood: "Warm"
-    },
-    {
-      id: "bp-wash-orbit",
-      label: "BP \xB7 Wash Orbit",
-      description: "Non-octave Bohlen\u2013Pierce wash with dense rhythmic texture.",
-      baseFreq: 330,
-      gridTuning: "bp",
-      quantizeOn: true,
-      quantizeBpm: 120,
-      quantizeSubdivision: "64",
-      tags: ["Bohlen\u2013Pierce", "Non-octave", "Wash"],
-      profile: { intensity: "dense" },
-      mood: "Ethereal"
-    },
-    {
-      id: "bp-glass-halo",
-      label: "BP \xB7 Glass Halo",
-      description:
-        "Introductory Bohlen\u2013Pierce glass halo world: a clear 1/32 grid with gentle motion for hearing the non-octave colours before stepping into denser motion worlds.",
-      baseFreq: 330,
-      gridTuning: "bp",
-      quantizeOn: true,
-      quantizeBpm: 84,
-      quantizeSubdivision: "32",
-      tags: ["Bohlen\u2013Pierce", "Intro", "Glass", "Practice"],
-      profile: { intensity: "light" },
-      mood: "Ethereal"
-    },
-    {
-      id: "bp-lantern-run",
-      label: "BP \xB7 Lantern Run",
-      description:
-        "Non-octave Bohlen\u2013Pierce lantern pulses tuned for motion: a clear 1/16 grid that pairs naturally with Arena and Jump Run rooms.",
-      baseFreq: 330,
-      gridTuning: "bp",
-      quantizeOn: true,
-      quantizeBpm: 102,
-      quantizeSubdivision: "16",
-      tags: ["Bohlen\u2013Pierce", "Arena", "Platformer", "Practice"],
-      profile: { intensity: "balanced" },
-      mood: "Rhythmic"
-    },
-    {
-      id: "19edo-light-lattice",
-      label: "19-EDO \xB7 Light Lattice",
-      description: "Light-touch 19-EDO lattice with free-time feel for exploratory play.",
-      baseFreq: 261.63,
-      gridTuning: "19edo",
-      quantizeOn: false,
-      quantizeBpm: 110,
-      quantizeSubdivision: "32",
-      tags: ["19-EDO", "Microtonal", "Free-time"],
-      profile: { intensity: "light" },
-      mood: "Exploratory"
-    },
-    {
-      id: "19edo-training-orbit",
-      label: "19-EDO \xB7 Training Orbit",
-      description:
-        "19-EDO motion-training world at mid register: a clear 1/32 human grid tuned for precise, repeatable ladder practice that bridges the 12-EDO reference and 19-EDO drift orbits.",
-      baseFreq: 220,
-      gridTuning: "19edo",
-      quantizeOn: true,
-      quantizeBpm: 100,
-      quantizeSubdivision: "32",
-      tags: ["19-EDO", "Ladder", "Training", "Arena", "Platformer"],
-      profile: { intensity: "balanced" },
-      mood: "Training"
-    },
-    {
-      id: "22edo-arena-pulsefield",
-      label: "22-EDO \xB7 Arena Pulsefield",
-      description:
-        "22-EDO copper pulses on a steady 1/16 grid; tuned as a clear rhythmic practice orbit that still reveals quarter-tone colour.",
-      baseFreq: 220,
-      gridTuning: "22edo",
-      quantizeOn: true,
-      quantizeBpm: 104,
-      quantizeSubdivision: "16",
-      tags: ["22-EDO", "Arena", "Practice", "Pulse"],
-      profile: { intensity: "balanced" },
-      mood: "Rhythmic"
-    },
-    {
-      id: "22edo-training-bridge",
-      label: "22-EDO \xB7 Training Bridge",
-      description:
-        "22-EDO training bridge at mid register: a clear 1/32 human grid that makes it easy to hear and repeat quarter-tone steps when coming from the 12-EDO reference orbit.",
-      baseFreq: 220,
-      gridTuning: "22edo",
-      quantizeOn: true,
-      quantizeBpm: 96,
-      quantizeSubdivision: "32",
-      tags: ["22-EDO", "Ladder", "Training"],
-      profile: { intensity: "balanced" },
-      mood: "Training"
-    },
-    {
-      id: "22edo-commons-wash-ladder",
-      label: "22-EDO \xB7 Commons Wash Ladder",
-      description:
-        "22-EDO commons wash world: copper bell chords and shimmer particles over a 1/16 wash grid tuned for shared-field quarter-tone practice and gentle motion.",
-      baseFreq: 220,
-      gridTuning: "22edo",
-      quantizeOn: true,
-      quantizeBpm: 84,
-      quantizeSubdivision: "16",
-      tags: ["22-EDO", "Commons", "Wash", "Practice"],
-      profile: { intensity: "balanced" },
-      mood: "Warm"
-    },
-    {
-      id: "31edo-training-orbit",
-      label: "31-EDO \xB7 Training Orbit",
-      description:
-        "31-EDO motion-training world: a clear 1/32 human grid at mid register tuned for precise, repeatable ladder practice in Arena and Platformer.",
-      baseFreq: 220,
-      gridTuning: "31edo",
-      quantizeOn: true,
-      quantizeBpm: 104,
-      quantizeSubdivision: "32",
-      tags: ["31-EDO", "Arena", "Platformer", "Practice"],
-      profile: { intensity: "balanced" },
-      mood: "Training"
-    },
-    {
-      id: "17edo-training-ladder",
-      label: "17-EDO \xB7 Training Ladder",
-      description:
-        "17-EDO ladder-training world at mid register: a clear 1/32 human grid tuned for precise, repeatable microtonal step practice that bridges familiar 12-EDO and Just Intonation colours.",
-      baseFreq: 220,
-      gridTuning: "17edo",
-      quantizeOn: true,
-      quantizeBpm: 96,
-      quantizeSubdivision: "32",
-      tags: ["17-EDO", "Ladder", "Training"],
-      profile: { intensity: "balanced" },
-      mood: "Training"
-    },
-    {
-      id: "tuninglab-reference-orbit",
-      label: "Tuning Lab \xB7 Reference Orbit",
-      description:
-        "Neutral reference world for tuning experiments: steady 12-EDO grid at concert A with gentle wash for comparing JI, EDOs, and BP scenes.",
-      baseFreq: 440,
-      gridTuning: "12edo",
-      quantizeOn: true,
-      quantizeBpm: 96,
-      quantizeSubdivision: "16",
-      tags: ["Tuning Lab", "Reference", "12-EDO"],
-      profile: { intensity: "balanced" },
-      mood: "Neutral"
-    },
-    {
-      id: "ji-interval-ear-orbit",
-      label: "JI \xB7 Interval Ear Orbit",
-      description:
-        "Ear-training Just Intonation world: calm wash grid with minimal motion so pure intervals and small tuning bends stay in focus.",
-      baseFreq: 220,
-      gridTuning: "ji",
-      quantizeOn: true,
-      quantizeBpm: 72,
-      quantizeSubdivision: "16",
-      tags: ["Just Intonation", "Ear training", "Intervals", "Practice"],
-      profile: { intensity: "light" },
-      mood: "Training"
-    }
-  ],
-  p4 = cae.map((e) => JF(e)),
-  uae = [
-    {
-      id: "reference-ji-19edo",
-      label: "Reference \u2192 JI \u2192 19-EDO",
-      description:
-        "Start from a neutral 12-EDO reference orbit, then step into a warm JI constellation and a light 19-EDO lattice to hear how tuning bends the same grid.",
-      worldIds: ["tuninglab-reference-orbit", "ji-warm-constellation", "19edo-light-lattice"]
-    },
-    {
-      id: "ji-practice-motion",
-      label: "JI Practice \u2192 Motion Rooms",
-      description:
-        "Start in a steady Just Intonation practice space, then carry that same harmonic world into motion rooms for Arena/Platformer practice and shared-field play.",
-      worldIds: ["ji-commons-practice-space", "22edo-arena-pulsefield", "bp-lantern-run"]
-    },
-    {
-      id: "reference-to-bp",
-      label: "Reference \u2192 BP",
-      description:
-        "Begin in the 12-EDO reference orbit, then jump into a dense Bohlen\u2013Pierce wash orbit to compare octave-based and non-octave harmonic worlds.",
-      worldIds: ["tuninglab-reference-orbit", "bp-wash-orbit"]
-    },
-    {
-      id: "arena-commons-platformer",
-      label: "Arena \u2192 Commons \u2192 Platformer",
-      description:
-        "Walk a rhythmic path: start in a 22-EDO arena pulsefield, cool down in a shared JI commons wash, then listen to the same world drive the Jump Run soundtrack.",
-      worldIds: ["22edo-arena-pulsefield", "ji-warm-constellation", "tuninglab-reference-orbit"]
-    },
-    {
-      id: "reference-bp-intro",
-      label: "Reference \u2192 BP Intro",
-      description:
-        "Start in the neutral 12-EDO reference orbit, then move into a gentle Bohlen\u2013Pierce glass halo before stepping into the BP lantern run motion world.",
-      worldIds: ["tuninglab-reference-orbit", "bp-glass-halo", "bp-lantern-run"],
-      kind: "training"
-    },
-    {
-      id: "bp-motion-training",
-      label: "BP Motion Training",
-      description:
-        "Train motion in the non-octave Bohlen\u2013Pierce world: start with a clear 1/16 BP Lantern Run orbit, then move into a denser BP Wash Orbit for flowing, high-density practice.",
-      worldIds: ["bp-lantern-run", "bp-wash-orbit"],
-      kind: "training"
-    },
-    {
-      id: "reference-31edo-training",
-      label: "Reference \u2192 31-EDO Training",
-      description:
-        "Start in the neutral 12-EDO reference orbit, then step into a 31-EDO training world tuned for precise ladder practice that carries into Arena and Platformer.",
-      worldIds: ["tuninglab-reference-orbit", "31edo-training-orbit"],
-      kind: "training"
-    },
-    {
-      id: "reference-22edo-bridge",
-      label: "Reference \u2192 22-EDO Bridge",
-      description:
-        "Begin in the neutral 12-EDO reference orbit, then move into a 22-EDO training bridge world before stepping into the 22-EDO arena pulsefield for motion practice.",
-      worldIds: [
-        "tuninglab-reference-orbit",
-        "22edo-training-bridge",
-        "22edo-commons-wash-ladder",
-        "22edo-arena-pulsefield"
-      ],
-      kind: "training"
-    },
-    {
-      id: "reference-17edo-ladder",
-      label: "Reference \u2192 17-EDO Ladder",
-      description:
-        "Start in the neutral 12-EDO reference orbit, then move into a 17-EDO training ladder world to feel microtonal steps between familiar semitones before carrying the same shapes into motion rooms.",
-      worldIds: ["tuninglab-reference-orbit", "17edo-training-ladder"],
-      kind: "training"
-    },
-    {
-      id: "reference-19edo-training",
-      label: "Reference \u2192 19-EDO Training",
-      description:
-        "Start in the neutral 12-EDO reference orbit, then move into a 19-EDO training orbit tuned for microtonal ladder practice before exploring freer 19-EDO drift worlds.",
-      worldIds: ["tuninglab-reference-orbit", "19edo-training-orbit", "19edo-light-lattice"],
-      kind: "training"
-    }
-  ];
+const cae = __XenTs_roomRegistryAndWorlds.CURATED_HARMONIC_WORLD_DEFS,
+  p4 = __XenTs_roomRegistryAndWorlds.CURATED_HARMONIC_WORLDS,
+  uae = __XenTs_roomRegistryAndWorlds.HARMONIC_WORLD_JOURNEYS;
 function dae(e) {
-  const t = new Set(e.tags.map((o) => o.toLowerCase())),
-    n = [];
-  (n.push("RESONANCE"),
-    (t.has("commons") ||
-      t.has("practice") ||
-      t.has("training") ||
-      t.has("just intonation") ||
-      e.gridTuning === "ji") &&
-      n.push("COMMONS"),
-    (t.has("combat") || t.has("l3") || e.profile?.intensity === "dense") && n.push("L3LAB"),
-    (t.has("arena") || t.has("game") || t.has("groove")) && n.push("GAME"),
-    (t.has("platformer") || t.has("jump run")) && n.push("PLATFORMER"),
-    e.gridTuning !== "12edo" && n.push("TOPOLOGY"));
-  const r = /* @__PURE__ */ new Set(),
-    a = [];
-  for (const o of n) r.has(o) || (r.add(o), a.push(o));
-  return a;
+  return __XenTs_roomRegistryAndWorlds.recommendRoomsForWorld(e);
 }
 function mae(e, t) {
-  const n = t?.limit ?? 4,
-    a = p4
-      .map((o) => {
-        const i = new Set(o.tags.map((c) => c.toLowerCase())),
-          s = (o.mood ?? "").toLowerCase();
-        let l = 0;
-        return (
-          e === "RESONANCE" &&
-            ((l += 1), (i.has("groove") || i.has("wash") || i.has("tight")) && (l += 1)),
-          e === "COMMONS" &&
-            ((i.has("commons") ||
-              i.has("practice") ||
-              i.has("training") ||
-              i.has("just intonation")) &&
-              (l += 3),
-            o.gridTuning === "ji" && (l += 1)),
-          e === "GAME" &&
-            ((i.has("arena") || i.has("pulse") || i.has("groove")) && (l += 3),
-            (i.has("platformer") || i.has("practice")) && (l += 1)),
-          e === "PLATFORMER" &&
-            ((i.has("platformer") || i.has("jump run")) && (l += 3),
-            (i.has("arena") || i.has("practice")) && (l += 1)),
-          e === "TOPOLOGY" &&
-            (o.gridTuning !== "12edo" && (l += 2),
-            (i.has("microtonal") || i.has("starscape")) && (l += 1)),
-          e === "TUNINGLAB" &&
-            ((i.has("tuning lab") || s.includes("neutral")) && (l += 3),
-            (i.has("ladder") || i.has("training")) && (l += 2),
-            i.has("reference") && (l += 2)),
-          e === "L3LAB" &&
-            ((i.has("l3") || i.has("combat")) && (l += 3),
-            o.profile.intensity === "dense" && (l += 1)),
-          e === "SANDBOX" &&
-            ((s.includes("neutral") || i.has("reference")) && (l += 2),
-            (o.profile.intensity === "light" || o.profile.intensity === "balanced") && (l += 1)),
-          (e === "WORLDLAB" || e === "WORLDGALLERY") &&
-            (o.label && o.description && (l += 2), o.tags.length > 0 && (l += 1)),
-          { world: o, score: l }
-        );
-      })
-      .filter((o) => o.score > 0)
-      .sort((o, i) => i.score - o.score)
-      .slice(0, n)
-      .map((o) => o.world);
-  return a.length > 0 ? a : p4.slice(0, n);
+  return __XenTs_roomRegistryAndWorlds.recommendWorldsForRoom(e, t);
 }
 function k6(e) {
-  const t = /* @__PURE__ */ new Set();
-  (t.add(e), e.includes("_") && t.add(e.replace(/_/g, "-")));
-  const n = /^edo(\d+)_(.+)$/.exec(e);
-  if (n) {
-    const [, r, a] = n,
-      o = a.replace(/_/g, "-");
-    t.add(`${r}edo-${o}`);
-  }
-  return Array.from(t);
+  return __XenTs_roomRegistryAndWorlds.expandWorldIdAliases(e);
 }
 function pae(e, t) {
-  if (!t) return null;
-  const n = e.worldIds;
-  if (n.length === 0) return null;
-  const r = k6(t);
-  let a = -1;
-  for (let o = 0; o < n.length; o += 1)
-    if (r.includes(n[o])) {
-      a = o;
-      break;
-    }
-  return a === -1 ? null : { index: a, total: n.length };
+  return __XenTs_roomRegistryAndWorlds.findJourneyStepForWorld(e, t);
 }
 function hae(e) {
-  if (!e) return [];
-  const t = k6(e);
-  return uae.filter((n) => n.worldIds.some((r) => t.includes(r)));
+  return __XenTs_roomRegistryAndWorlds.findJourneysContainingWorld(e);
 }
 function fae(e) {
   return dae(e);
@@ -885,10 +379,7 @@ function Mae({ world: e, children: t, className: n = "", onSelectRoom: r }) {
     ]
   });
 }
-const wae = (e) =>
-    e.quantizeOn
-      ? `Quantisierung: ${Math.round(e.quantizeBpm)} BPM \xB7 1/${e.quantizeSubdivision}`
-      : "Quantisierung: frei",
+const wae = (e) => __XenTs_roomRegistryAndWorlds.formatQuantizationSummary(e),
   Rae = ({
     title: e = "Harmonischer Kontext",
     modeLabel: t,
@@ -940,43 +431,16 @@ const wae = (e) =>
       ]
     });
   },
-  P6 = ["a", "s", "d", "f", "g", "h", "j", "k", "l"];
+  P6 = __XenTs_roomRegistryAndWorlds.COMMONS_AGENT_KEYS;
 function kae() {
-  const e = {
-    ArrowLeft: { type: "cursor", dir: "left" },
-    ArrowRight: { type: "cursor", dir: "right" },
-    ArrowUp: { type: "cursor", dir: "up" },
-    ArrowDown: { type: "cursor", dir: "down" },
-    " ": { type: "action" }
-  };
-  return (
-    P6.forEach((t, n) => {
-      e[t] = { type: "agentToggle", index: n };
-    }),
-    e
-  );
+  return __XenTs_roomRegistryAndWorlds.buildCommonsKeyDownMap();
 }
-const b4 = kae();
+const b4 = __XenTs_roomRegistryAndWorlds.COMMONS_KEYDOWN_MAP;
 function Pae(e) {
-  return b4[e] ?? b4[e.toLowerCase()];
+  return __XenTs_roomRegistryAndWorlds.lookupCommonsKeyAction(e);
 }
-function Iae({
-  clientX: e,
-  clientY: t,
-  rectLeft: n,
-  rectTop: r,
-  rectWidth: a,
-  rectHeight: o,
-  canvasWidth: i,
-  canvasHeight: s
-}) {
-  const l = Math.max(1, a),
-    c = Math.max(1, o),
-    d = Math.max(1, i),
-    p = Math.max(1, s),
-    f = ((e - n) / l) * d,
-    b = ((t - r) / c) * p;
-  return { x: clampNum(f, 0, d), y: clampNum(b, 0, p) };
+function Iae(e) {
+  return __XenTs_roomRegistryAndWorlds.projectClientPointerToCanvas(e);
 }
 function Eae(e) {
   const t = e.currentTarget,
@@ -992,8 +456,8 @@ function Eae(e) {
     canvasHeight: t.height
   });
 }
-const Fae = 1100,
-  Tae = 560;
+const Fae = __XenTs_roomRegistryAndWorlds.COMMONS_CANVAS_WIDTH,
+  Tae = __XenTs_roomRegistryAndWorlds.COMMONS_CANVAS_HEIGHT;
 function Lae({ room: e, onImportWorld: t, harmonicWorld: n, limit: r = 5, className: a = "" }) {
   const o = P.useMemo(() => gae(e, { limit: r }), [e, r]),
     s = Vx(e)?.label ?? e;
@@ -1037,160 +501,23 @@ function Lae({ room: e, onImportWorld: t, harmonicWorld: n, limit: r = 5, classN
         ]
       });
 }
-const Bae = {
-  ji: "Just Intonation",
-  bp: "Bohlen\u2013Pierce",
-  "12edo": "12-EDO",
-  "17edo": "17-EDO",
-  "19edo": "19-EDO",
-  "22edo": "22-EDO",
-  "31edo": "31-EDO"
-};
+const Bae = __XenTs_roomRegistryAndWorlds.GRID_TUNING_LABELS;
 function Dae(e) {
-  if (e) return Bae[e] ?? e.toUpperCase();
+  return __XenTs_roomRegistryAndWorlds.formatGridTuningLabel(e);
 }
 function Nae(e, t) {
-  if (!e)
-    return t ? { modeLabel: t === "ji" ? "Just Intonation" : "12 EDO", tuningLabel: void 0 } : {};
-  const n = Dae(e.gridTuning);
-  return { modeLabel: e.label ?? n, tuningLabel: n };
+  return __XenTs_roomRegistryAndWorlds.resolveCommonsHarmonicLabels(e, t);
 }
-const Oae = [1, 9 / 8, 6 / 5, 5 / 4, 4 / 3, 3 / 2, 8 / 5, 5 / 3, 15 / 8],
-  C1 = (e, t, n, r) => Math.hypot(e - n, t - r);
+const Oae = __XenTs_roomRegistryAndWorlds.COMMONS_JI_RATIOS,
+  C1 = __XenTs_roomRegistryAndWorlds.distance2D;
 function _ae(e) {
-  return e === "edo12"
-    ? Array.from({ length: 9 }, (t, n) => ({
-        ratio: Math.pow(2, n / 12),
-        label: n === 0 ? "Root" : `${n}`
-      }))
-    : Oae.map((t, n) => ({
-        ratio: t,
-        label: n === 0 ? "Root" : `${t.toFixed(3).replace(".", "/")}`
-      }));
+  return __XenTs_roomRegistryAndWorlds.buildCommonsRatioPalette(e);
 }
 function zae(e, t, n) {
-  const r = _ae(e);
-  return r.map((a, o) => {
-    const i = (Math.PI * 2 * o) / r.length,
-      s = 120 + (o % 3) * 42;
-    return {
-      x: t * 0.5 + Math.cos(i) * s,
-      y: n * 0.46 + Math.sin(i) * s * 0.82,
-      vx: (Math.random() - 0.5) * 24,
-      vy: (Math.random() - 0.5) * 24,
-      ratio: a.ratio,
-      label: a.label,
-      glow: 0,
-      enabled: true
-    };
-  });
+  return __XenTs_roomRegistryAndWorlds.createCommonsAgents(e, t, n);
 }
 function jae(e, t, n, r, a) {
-  const { bpm: o, grooveOn: i, pulsePower: s, width: l, height: c } = r,
-    d = l,
-    p = c;
-  e.t += t;
-  const f = 60 / o / 4;
-  if (i && n - e.clockAt > f * 1e3) {
-    e.clockAt = n;
-    const A = e.queuedHits.splice(0, 4);
-    if (A.length && a) {
-      const M = 90 + (1 - e.cursorY / p) * 190;
-      A.forEach((v, w) => a(M * v, 0.09, 0.12 + w * 0.02));
-    }
-  }
-  const b = {
-      x: d * (0.5 + Math.sin(e.t * 0.37) * 0.22),
-      y: p * (0.42 + Math.cos(e.t * 0.51) * 0.16)
-    },
-    g = {
-      x: d * (0.5 + Math.cos(e.t * 0.21 + 1.1) * 0.2),
-      y: p * (0.44 + Math.sin(e.t * 0.48) * 0.14)
-    },
-    y = { x: b.x - e.wispX, y: b.y - e.wispY },
-    x = { x: g.x - e.wispX, y: g.y - e.wispY };
-  if (
-    ((e.wispVx += (y.x * 0.3 + x.x * 0.22) * t),
-    (e.wispVy += (y.y * 0.3 + x.y * 0.22) * t),
-    (e.wispVx += Math.sin(e.t * 3.1) * t * 68),
-    (e.wispVy += Math.cos(e.t * 2.7) * t * 61),
-    (e.wispVx *= 0.985),
-    (e.wispVy *= 0.985),
-    (e.wispX = clampNum(e.wispX + e.wispVx * t, 30, d - 30)),
-    (e.wispY = clampNum(e.wispY + e.wispVy * t, 30, p - 30)),
-    e.agents.forEach((A, M) => {
-      const v = (Math.PI * 2 * M) / Math.max(1, e.agents.length) + e.t * 0.12,
-        w = d * 0.5 + Math.cos(v) * (180 + (M % 2) * 40),
-        R = p * 0.46 + Math.sin(v) * (110 + (M % 3) * 16);
-      ((A.vx += (w - A.x) * t * 0.52), (A.vy += (R - A.y) * t * 0.52));
-      const k = C1(A.x, A.y, e.wispX, e.wispY) + 1e-3;
-      ((A.vx += ((e.wispX - A.x) / k) * t * 9),
-        (A.vy += ((e.wispY - A.y) / k) * t * 9),
-        (A.vx += (Math.random() - 0.5) * t * 7),
-        (A.vy += (Math.random() - 0.5) * t * 7),
-        (A.vx *= 0.984),
-        (A.vy *= 0.984),
-        (A.x = clampNum(A.x + A.vx, 14, d - 14)),
-        (A.y = clampNum(A.y + A.vy, 14, p - 14)),
-        (A.glow = Math.max(0, A.glow - t * 1.4)));
-    }),
-    n - e.boltAt > clampNum(1100 - e.score * 8, 440, 1200))
-  ) {
-    e.boltAt = n;
-    const A = e.cursorX - e.wispX,
-      M = e.cursorY - e.wispY,
-      v = Math.hypot(A, M) + 1e-3;
-    (e.bolts.push({ x: e.wispX, y: e.wispY, vx: (A / v) * 205, vy: (M / v) * 205, life: 1.9 }),
-      a && a(160 + Math.random() * 40, 0.05, 0.07));
-  }
-  return (
-    (e.bolts = e.bolts.filter(
-      (A) => (
-        (A.x += A.vx * t),
-        (A.y += A.vy * t),
-        (A.life -= t),
-        C1(A.x, A.y, e.cursorX, e.cursorY) < 18
-          ? ((e.integrity = Math.max(0, e.integrity - 7)),
-            a && a(84 + Math.random() * 18, 0.09, 0.14),
-            false)
-          : A.life > 0
-      )
-    )),
-    e.pulses.forEach((A) => {
-      ((A.r += t * 250 * s), (A.life -= t * 0.78));
-    }),
-    (e.pulses = e.pulses.filter((A) => A.life > 0)),
-    e.pulses.forEach((A) => {
-      (Math.abs(C1(A.x, A.y, e.wispX, e.wispY) - A.r) < 12 &&
-        ((e.score += 1),
-        (e.wispVx += (Math.random() - 0.5) * 150),
-        (e.wispVy += (Math.random() - 0.5) * 150),
-        !i && a && a(220 * (3 / 2), 0.12, 0.15)),
-        e.agents.forEach((M) => {
-          if (!(Math.abs(C1(M.x, M.y, A.x, A.y) - A.r) < 8) || !M.enabled) return;
-          M.glow = 1;
-          const w = Math.atan2(M.y - A.y, M.x - A.x);
-          if (((M.vx += Math.cos(w) * 0.8), (M.vy += Math.sin(w) * 0.8), i))
-            (e.queuedHits.push(M.ratio),
-              e.queuedHits.length > 20 && e.queuedHits.splice(0, e.queuedHits.length - 20));
-          else if (a) {
-            const R = 100 + (1 - e.cursorY / p) * 180;
-            a(R * M.ratio, 0.09, 0.12);
-          }
-        }));
-    }),
-    {
-      score: e.score,
-      integrity: Math.round(e.integrity),
-      queued: e.queuedHits.length,
-      state:
-        e.integrity > 50
-          ? e.queuedHits.length > 8
-            ? "Verdichtete Resonanz"
-            : "Resonance Open"
-          : "Feld unter Druck"
-    }
-  );
+  return __XenTs_roomRegistryAndWorlds.stepCommonsFieldSimulation(e, t, n, r, a);
 }
 function Gae(e, t, n, r) {
   ((e.fillStyle = "#060711"), e.fillRect(0, 0, n, r));
@@ -1247,24 +574,7 @@ function Gae(e, t, n, r) {
 const Jc = Fae,
   Zc = Tae;
 function Hae() {
-  return {
-    cursorX: Jc * 0.5,
-    cursorY: Zc * 0.76,
-    wispX: Jc * 0.5,
-    wispY: Zc * 0.24,
-    wispVx: 90,
-    wispVy: 20,
-    t: 0,
-    score: 0,
-    integrity: 100,
-    pulses: [],
-    bolts: [],
-    agents: [],
-    pulseAt: 0,
-    boltAt: 0,
-    clockAt: 0,
-    queuedHits: []
-  };
+  return __XenTs_roomRegistryAndWorlds.createInitialCommonsFieldState(Jc, Zc);
 }
 function Vae({
   room: e,

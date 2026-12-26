@@ -157,37 +157,14 @@ function oZ(e, t, n) {
 }
 
 /** Playfield X-axis loudness multiplier (`left_quiet_right_loud` / `left_loud_right_quiet`). */
-const iZ = (e, t, n) => {
-  if (!t || n === "none") return 1;
-  const r = ry(clampNum(e / vr, 0, 1));
-  if (n === "left_quiet_right_loud") return lerpNum(0.55, 1.35, r);
-  if (n === "left_loud_right_quiet") return lerpNum(1.35, 0.55, r);
-  return 1;
-};
+const iZ = (e, t, n) =>
+  __XenTs_fxCurvesAndAudioTaps.computePlayfieldLoudnessMultiplier(e, t, n, vr, ry);
 
 /** Evaluates normalized voice amplitude decay profile at progress `e` in [0..1]. */
-const Ex = (e, t) => {
-  const n = clampNum(e, 0, 1);
-  if (t === "abrupt") return 1;
-  if (t === "linear") return Math.max(0.04, 1 - n);
-  if (t === "bellcurve") return Math.max(0.02, Math.exp(-Math.pow(n * 3.6, 2)));
-  if (t === "exponential") return Math.max(0.02, Math.exp(-n * 5.2));
-  if (t === "late_falloff") {
-    return n < 0.65 ? 1 - n * 0.18 : Math.max(0.02, 0.88 - Math.pow((n - 0.65) / 0.35, 1.35));
-  }
-  return 1;
-};
+const Ex = (e, t) => __XenTs_fxCurvesAndAudioTaps.evaluateVoiceDecayProfile(e, t);
 
 /** Maps scale degree index `t` of `n` to hue angle [0..270°] (null for top tritave degree in `bp`). */
-const bj = (e, t, n) => {
-  if (n <= 0) return 0;
-  if (e === "bp") {
-    if (t === n - 1) return null;
-    const a = Math.max(1, n - 1);
-    return clampNum(t / Math.max(1, a - 1), 0, 1) * 270;
-  }
-  return clampNum(t / Math.max(1, n - 1), 0, 1) * 270;
-};
+const bj = (e, t, n) => __XenTs_fxCurvesAndAudioTaps.mapScaleDegreeToHue(e, t, n);
 
 /* ============================================================================
  * 2. Microtonal Scale Grid & Keyboard Pitch Resolver (LRU-Cached)
@@ -290,31 +267,10 @@ const uZ = (e, t, n, r, a = [], o = []) => {
  * ========================================================================== */
 
 /** Normalized soft-clipper curve: `tanh(n * x) / tanh(n)` over 2048 samples. */
-const RP = (e = 1.6) => {
-  const n = Math.max(1e-4, e <= 1 ? 1 + e * 12 : e);
-  const r = Math.tanh(n);
-  const a = new Float32Array(2048);
-  for (let o = 0; o < 2048; o += 1) {
-    const i = (o / 2047) * 2 - 1;
-    a[o] = Math.tanh(n * i) / r;
-  }
-  return a;
-};
+const RP = (e = 1.6) => __XenTs_fxCurvesAndAudioTaps.makeSoftClipperCurve(e);
 
 /** Harmonic sine wavefolder curve over 4096 samples. */
-const Tx = (e = 0.35) => {
-  const n = 1.2 + e * 18;
-  const r = 0.08 + e * 0.32;
-  const a = 2.2 + e * 3.8;
-  const o = Math.tanh(n * (1 + r));
-  const i = new Float32Array(4096);
-  for (let s = 0; s < 4096; s += 1) {
-    const l = (s / 4095) * 2 - 1;
-    const c = l + Math.sin(l * Math.PI * a) * r;
-    i[s] = clampNum(Math.tanh(n * c) / o, -1, 1);
-  }
-  return i;
-};
+const Tx = (e = 0.35) => __XenTs_fxCurvesAndAudioTaps.makeHarmonicWavefolderCurve(e);
 
 /* ============================================================================
  * 4. Live Room Control-Rate Audio FX Scheduler (`dZ`) & Lifecycle Hook (`mZ`)
@@ -801,96 +757,27 @@ function mZ(e) {
  * 5. Audio Tap Peak/RMS Forensics & Spatial FX Topologies (`vZ`, `xZ`)
  * ========================================================================== */
 
-const pZ = (e, t) => {
-  e.getByteTimeDomainData(t);
-  let n = 0;
-  let r = 0;
-  for (let a = 0; a < t.length; a += 1) {
-    const o = (t[a] - 128) / 128;
-    n += o * o;
-    r = Math.max(r, Math.abs(o));
-  }
-  return { rms: Math.sqrt(n / Math.max(1, t.length)), peak: r };
-};
+const pZ = (e, t) => __XenTs_fxCurvesAndAudioTaps.analyseTapMeter(e, t);
 
-const hZ = (e, t, n, r, a) => {
-  if (!t || !n) return null;
-  const { rms: o, peak: i } = pZ(t, n);
-  return { tap: e, activeVoices: a, timestampSec: r, rms: o, peak: i };
-};
+const hZ = (e, t, n, r, a) => __XenTs_fxCurvesAndAudioTaps.createAudioTapSnapshot(e, t, n, r, a);
 
-const fZ = (e, t, n = 24) => ({ ...e, latestTapSnapshots: [...e.latestTapSnapshots, t].slice(-n) });
+const fZ = (e, t, n = 24) => __XenTs_fxCurvesAndAudioTaps.pushAudioTapSnapshot(e, t, n);
 
-const gZ = (e) => ({
-  pre_fx: [...e].reverse().find((t) => t.tap === "pre_fx") ?? null,
-  post_fx: [...e].reverse().find((t) => t.tap === "post_fx") ?? null,
-  monitor: [...e].reverse().find((t) => t.tap === "monitor") ?? null,
-});
+const gZ = (e) => __XenTs_fxCurvesAndAudioTaps.latestTapSnapshotsByPoint(e);
 
 /** Compares pre-FX, post-FX, and monitor taps to localize headroom bottlenecks. */
-const vj = (e) => {
-  const t = gZ(e.latestTapSnapshots);
-  const n =
-    ["pre_fx", "post_fx", "monitor"]
-      .filter((s) => t[s])
-      .sort((s, l) => (t[l]?.peak ?? 0) - (t[s]?.peak ?? 0))[0] ?? null;
-  const r = t.pre_fx;
-  const a = t.post_fx;
-  const o = t.monitor;
+const vj = (e) => __XenTs_fxCurvesAndAudioTaps.diagnoseAudioTapBottleneck(e);
 
-  let i = "No clear bottleneck visible.";
-  if (r && a && o) {
-    if (o.peak > a.peak + 0.06 || o.rms > a.rms + 0.04) {
-      i = "Monitor is less stable than Post-FX. This points to the output stage or monitoring.";
-    } else if (a.peak > r.peak + 0.06 || a.rms > r.rms + 0.04) {
-      i = "Post-FX is less stable than Pre-FX. This points to the limiter, clipping, or master stage.";
-    } else if (r.peak > 0.92 || (r.activeVoices >= 4 && r.rms > 0.18)) {
-      i = "Heavy load is already present before FX. Likely event bursts or voice churn rather than purely a final-stage problem.";
-    }
-  }
-  return { taps: t, diagnosis: i, hottestTap: n };
-};
-
-const bZ = {
-  enabled: !0,
-  drive: 0.42,
-  color: 0.55,
-  motion: 0.58,
-  feedback: 0.34,
-  bloom: 0.48,
-  mix: 0.42,
-  stereoWidth: 0.78,
-  outputGain: 0.92,
-};
+const bZ = __XenTs_fxCurvesAndAudioTaps.DEFAULT_PSYCHEDELIC_SPIRAL_PARAMS;
 
 const Mn = (e, t, n, r = 0.03) => {
   Io(e, t, n.currentTime, r, !0);
 };
 
 /** Asymmetric cubic-tanh + sine wavefolder transfer curve for PsychedelicSpiral (`vZ`). */
-const yZ = (e, t, n = 4096) => {
-  const r = new Float32Array(n);
-  const a = lerpNum(1.5, 10.5, e);
-  const o = lerpNum(0.02, 0.22, e);
-  const i = lerpNum(0, 0.12, t);
-  for (let s = 0; s < n; s += 1) {
-    const l = (s / (n - 1)) * 2 - 1;
-    const c = l + o * (1 - l * l);
-    const d = Math.tanh(c * a + 0.45 * e * Math.pow(c, 3));
-    const p = d + i * Math.sin(d * Math.PI * (1.4 + e * 3.8));
-    r[s] = clampNum(p / (1 + e * 0.55), -1, 1);
-  }
-  return r;
-};
+const yZ = (e, t, n = 4096) => __XenTs_fxCurvesAndAudioTaps.makePsychedelicSpiralCurve(e, t, n);
 
-const SZ = (e = 2048) => {
-  const t = new Float32Array(e);
-  for (let n = 0; n < e; n += 1) {
-    const r = (n / (e - 1)) * 2 - 1;
-    t[n] = Math.tanh(r * 1.35);
-  }
-  return t;
-};
+const SZ = (e = 2048) => __XenTs_fxCurvesAndAudioTaps.makeSpiralOutputClipperCurve(e);
 
 /** Builds a cascaded chain of `t` all-pass BiquadFilters (`Q = 0.9`). */
 const E5 = (e, t) => {

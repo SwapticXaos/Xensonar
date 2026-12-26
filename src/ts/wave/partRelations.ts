@@ -30,6 +30,13 @@ export type Verdict = {
   confidence: 'clear' | 'likely' | 'open';
 };
 
+/* Readability Pilot — "What makes B′ a return of B, and what changed?"
+ *   Example: B1 (id='part-b-1', bars 8..16, A minor) returns at bars 24..32 transposed +2 semitones
+ *   with a brighter synth. `relation()` compares the pair by bar span → `harmony.transpose = +2`,
+ *   `harmony.distance < 0.35`, `timbre` elevated → `verdict()` returns `kind: 'variant'`,
+ *   `changed: ['timbre']`, `confidence` reflecting margin over competing transpositions.
+ *   UI links the return by stable part `id` (never by label text), keeps analysis verdicts separate
+ *   from manual user overrides (`byUser: true`), and leaves non-12-EDO/unpitched bars unknown (`null`). */
 export function createPartRelations() {
   const round = (n: number) => Math.round(n * 1000) / 1000;
 
