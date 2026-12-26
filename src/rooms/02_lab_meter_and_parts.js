@@ -153,8 +153,8 @@ function __xenPartTonal(asset,part,{signal,onProgress}={}){
    degrees:ok?t.degrees:null,degreeCount:ok?t.degreeCount:null,bpm:res?.bpm?r2(res.bpm.bpm):null}});
 }
 /* chroma key (KEY-01) and pitch-line result (KEY-02) side by side: same root / root inside the key / different */
-function __xenTonalAgreement(key,tonal){if(!key||!tonal?.ok||tonal.tuning?.id!=='12-EDO')return null;
- const pc=__XEN_PC.indexOf(String(tonal.root.name).replace(/-?\d+$/,''));if(pc<0)return null;if(pc===key.pc)return 'same root';
+function __xenTonalAgreement(key,tonal){if(!key||key.centerKnown===false||!tonal?.ok||tonal.tuning?.id!=='12-EDO')return null;
+ const pc=__XEN_PC.indexOf(String(tonal.root.name).replace(/-?\d+$/,''));if(pc<0)return null;if(pc===key.pc)return 'same root';if(key.minor==null)return null;
  const set=(key.minor?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]).map(d=>(d+key.pc)%12);return set.includes(pc)?'root inside the key':'differs'}
 function __xenTonalText(t){if(!t)return '';if(!t.ok)return 'pitch lines: '+(t.note||'not determined');const pct=v=>Math.round((v||0)*100)+' %';
  return 'pitch lines: '+(t.root.hz>=100?t.root.hz.toFixed(1):t.root.hz.toFixed(2))+' Hz '+(t.root.approx?'≈ ':'= ')+t.root.name+' · '+(t.scale?.name||'no single scale')+' · '+t.tuning.label+' ('+pct(t.scale?.confidence??t.root.confidence)+')'}
@@ -442,8 +442,15 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
  P.useEffect(()=>()=>{tonalAbort.current?.abort();if(suppressClickTimerRef.current)clearTimeout(suppressClickTimerRef.current);document.body?.classList?.remove('xwe-song-part-dragging')},[asset]);
  P.useEffect(()=>{const nextNote=pendingNoteRef.current||'';pendingNoteRef.current='';setNote(nextNote);setPartDrag(null);__xenPreviewCue.clear()},[asset]);// a new audio: carry over reorder note if any, else clear
  const keyOf=q=>r?.keyChroma?__xenSongParts.keyOfRange(r.keyChroma,q.startSec,q.endSec):null;
- const keyShort=k=>k?k.root+(k.minor?'m':''):'';
- const keyText=k=>k?'key '+k.name+(k.clarity==='clear'?'':' ('+k.clarity+')'):'';
+ const songKey=P.useMemo(()=>r?.keyChroma?__xenSongParts.keyOfRange(r.keyChroma,0,r.durationSec):null,[r]);
+ const keyShort=k=>!k?'':!k.centerKnown?'?':k.root+(k.minor===null?'·':k.minor?'m':'');
+ const keyText=k=>{
+  if(!k)return '';
+  const base=!k.centerKnown?'tonal center unclear':k.minor===null?k.name+(k.evidence.noThird?' (weak third)':' (mode open)'):'key '+k.name+(k.clarity==='clear'?'':' (likely)');
+  const color=k.color?' · possible '+k.color:k.chromatic?' · chromatic spread':'';
+  return base+color;
+ };
+ const keyDetail=k=>!k?'':keyText(k)+(k.tuningCents==null?'':' · 12-EDO offset '+(k.tuningCents>0?'+':'')+k.tuningCents+' ¢')+(k.centerKnown?' · third contrast (minor / major) '+k.evidence.minorThird.toFixed(2)+' / '+k.evidence.majorThird.toFixed(2):'');
  const runTonal=list=>{if(tonalAbort.current){tonalAbort.current.abort();return}
   const todo=list.filter(q=>q.endSec-q.startSec>=4);if(!todo.length||!asset){setNote('Key & scale: nothing to analyse (parts shorter than 4 s).');return}
   const ac=new AbortController();tonalAbort.current=ac;setNote('');let k=0;
@@ -470,7 +477,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
  const infoBase=p=>p.segmentsPerBar>1?`${E.displayName(p)} · ${clock(p.startSec)}–${clock(p.endSec)} · ${p.bars} bars × ${p.segmentsPerBar}${(p.groups??(p.ownMeter?null:r?.groups))?' ('+(p.groups??r.groups).join('+')+')':''} = ${p.segments} counts · ${p.bpm.toFixed(2)} BPM${p.ownMeter?' · own meter':''}${p.edited?' · edited':''}`:`${E.displayName(p)} · ${clock(p.startSec)}–${clock(p.endSec)} · no clear meter: 1 bar, 1 count`;
  const info=p=>{const k=keyOf(p),t=E.tonalFor(asset,p),ag=__xenTonalAgreement(k,t);
   const other=!p.parent&&k&&k.clarity!=='unclear'?shown.find(q=>q!==p&&q.label===p.label&&(()=>{const k2=keyOf(q);return k2&&k2.clarity!=='unclear'&&k2.pc!==k.pc&&__xenSongParts.keyDistance(k,k2)>=2})()):null;
-  return infoBase(p)+(k?' · '+keyText(k):'')+(other?' · other key than the '+p.label+' at '+clock(other.startSec):'')+(t?' · '+__xenTonalText(t)+(ag?' ('+ag+')':''):'')};
+  return infoBase(p)+(k?' · '+keyDetail(k):'')+(other?' · other key than the '+p.label+' at '+clock(other.startSec):'')+(t?' · '+__xenTonalText(t)+(ag?' ('+ag+')':''):'')};
  const select=p=>{onSelectPart?.(p);onPatch?.(__xenMeterAnalysis.metaPatch(p.segments,p.segmentsPerBar,p.loopEndSec-p.loopStartSec))};
  /* SONG-PARTS-02: two levels. Level 1 = the parts (letters, colours: what returns). Level 2 = sections inside a part (F1, F2 …):
     thin lines in the strip; the first click takes the whole part, a further click on it the section under the pointer */
@@ -649,7 +656,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
    (p.subParts?.length??0)>1?mb('Remove all sections of '+p.label,()=>commit(E.clearCuts(view.parts,i,grid,D)),{id:'clear-sections'}):null,
    h('div',{className:'xwe-song-menu-hint'},'Mouse: Shift + click sets a section boundary at the nearest bar · drag the lower handles · double click removes one'),
    h('div',{className:'xwe-song-menu-sep'},'Key'),
-   h('div',{className:'xwe-song-menu-hint','data-xwe-song-keyline':true},(()=>{const k=keyOf(p),t=E.tonalFor(asset,p);return (k?keyText(k)[0].toUpperCase()+keyText(k).slice(1)+' (chroma)':'No key')+(t?' · '+__xenTonalText(t):'')})()),
+   h('div',{className:'xwe-song-menu-hint','data-xwe-song-keyline':true},(()=>{const k=keyOf(p),t=E.tonalFor(asset,p);return (k?keyDetail(k)[0].toUpperCase()+keyDetail(k).slice(1)+' (full mix)':'No key')+(t?' · '+__xenTonalText(t):'')})()),
    mb((E.tonalFor(asset,p)?'Analyse again: ':'')+'Key & scale of '+p.label+' (pitch lines: root in Hz, tuning, scale)',()=>runTonal([p]),{id:'tonal-part',disabled:!!tonalRun||p.endSec-p.startSec<4}),
    h('div',{className:'xwe-song-menu-sep'},'Parts'),
    h('div',{className:'xwe-song-menu-row'},'Kind:',...letterList.concat(E.nextLetter(shown)).map(l=>{const q=shown.find(x=>x.label===l);return h('button',{key:l,type:'button','data-xwe-song-letter':l,title:q?.name?l+' = '+q.name:'kind '+l,className:'xwe-song-letter'+(l===p.label?' is-current':''),style:{background:q?.color||E.colorOf(l)},onClick:act(()=>commit(E.setLabel(view.parts,i,l,grid,D)))},l)})),
@@ -668,7 +675,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
     mb('Duplicate',()=>runPartAudioOp(()=>onDuplicatePart?.({index:i,parts:shown,result:r})),{id:'duplicate',className:'xwe-song-menu-btn-dup',disabled:typeof onDuplicatePart!=='function',title:'Insert an exact audio copy of '+E.displayName(p)+' right after it (marks original & copies with *)'}),
     mb('Delete',()=>runPartAudioOp(()=>onDeletePart?.({index:i,parts:shown,result:r})),{id:'delete',className:'xwe-song-menu-btn-del',disabled:typeof onDeletePart!=='function'||shown.length<2,title:shown.length<2?'Cannot delete the only remaining part':'Delete '+E.displayName(p)+' and remove its audio from the song (Undo available)'})))})():null;
  const caption=tonalRun?'Key & scale (pitch lines): part '+(tonalRun.i+1)+' of '+tonalRun.n+' · '+tonalRun.label+' · '+tonalRun.pct+' % · ■ Key cancels':note?note:state.status==='ready'?'Song parts: analysis starts in a moment (it is kept for this song)':state.status==='running'?'Analyzing the whole song … (step by step, in the background)':state.status==='error'?state.error:
-  active?info(active):activeRun?`Meter · ${activeRun.bars} bars × ${activeRun.segmentsPerBar} counts · ${activeRun.bpm.toFixed(2)} BPM`:r?(r.rhythmic?`${shown.length} parts · ${letterList.length} kinds (${letterList.map(l=>shown.find(q=>q.label===l)?.name||l).join(' ')}) · ${runs.length>1?'mixed meter · '+runs.length+' spans':r.segmentsPerBar+' counts per bar · '+r.bpm.toFixed(2)+' BPM'} · click a part`:'One part · '+(r.reason||'no clear meter')):'';
+  active?info(active):activeRun?`Meter · ${activeRun.bars} bars × ${activeRun.segmentsPerBar} counts · ${activeRun.bpm.toFixed(2)} BPM`:r?(r.rhythmic?`${shown.length} parts · ${letterList.length} kinds (${letterList.map(l=>shown.find(q=>q.label===l)?.name||l).join(' ')}) · ${runs.length>1?'mixed meter · '+runs.length+' spans':r.segmentsPerBar+' counts per bar · '+r.bpm.toFixed(2)+' BPM'}${songKey?' · '+keyText(songKey):''} · click a part`:'One part · '+(r.reason||'no clear meter')):'';
  const pd=partDrag,pdTarget=pd?.target??null,pdActive=!!pd&&!!pdTarget&&!pdTarget.noop;
  const pdIsSwap=pdActive&&pdTarget.operation==='swap';
  const pdIsInsert=pdActive&&(pdTarget.operation==='insert-before'||pdTarget.operation==='insert-after');
@@ -699,7 +706,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
     h('b',null,opDetail)));
  })():null;
  return h('div',{className:'xwe-song-parts','data-xwe-song-parts':state.status,'data-xwe-song-edited':view.edited||undefined},
-  h('div',{className:'xwe-song-caption'},h('span',{'data-xwe-song-caption':true},caption),
+  h('div',{className:'xwe-song-caption'},h('span',{'data-xwe-song-caption':true,title:songKey?'Whole song · '+keyDetail(songKey):undefined},caption),
    h('span',{className:'xwe-song-tools'},
     canUndoReorder&&typeof onUndoReorder==='function'?h('button',{type:'button',className:'xwe-song-redo','data-xwe-song-undo':true,title:'Undo last song part arrangement (restores audio and parts)',onClick:()=>{const msg=onUndoReorder();if(typeof msg==='string'&&msg)setNote(msg)}},'↩ Undo'):null,
     view.edited?h('span',{className:'xwe-song-edited',title:'Your working copy of the parts (saved for this song). Right click a part → Reset to return to the analysis.'},'working copy'):null,
@@ -746,7 +753,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
        (p.endSec-p.startSec)/Math.max(1e-9,D)>.025?E.displayName(p):'',
        /* SONG-PART-TAGS-01: the repetition (A1, A2 …) as a coloured edge – the same edge colour a sent card gets */
        p.occColor?h('span',{className:'xwe-song-occ','data-xwe-song-occ':p.tag,'aria-hidden':true,style:{'--occ':p.occColor}}):null,
-       (()=>{const k=(p.endSec-p.startSec)/Math.max(1e-9,D)>.06?keyOf(p):null;return k?h('span',{className:'xwe-song-key'+(k.clarity==='unclear'?' is-unclear':''),'data-xwe-song-key':keyShort(k),'aria-hidden':true},keyShort(k)+(k.clarity==='unclear'?'?':'')+(E.tonalFor(asset,p)?.ok?' ♪':'')):null})(),
+       (()=>{const k=(p.endSec-p.startSec)/Math.max(1e-9,D)>.06?keyOf(p):null;return k?h('span',{className:'xwe-song-key'+(k.clarity==='unclear'?' is-unclear':''),'data-xwe-song-key':keyShort(k),'aria-hidden':true},keyShort(k)+(E.tonalFor(asset,p)?.ok?' ♪':'')):null})(),
        /* sections: the part colour on top, each section fades into its own shade below, labelled C1, C2 … */
        ...subsOf(p).map((q,k)=>{const span=Math.max(1e-9,p.endSec-p.startSec),l=(q.startSec-p.startSec)/span*100,w=(q.endSec-q.startSec)/span*100,wide=(q.endSec-q.startSec)/Math.max(1e-9,D)>.03;
         return h('span',{key:'s'+k,className:'xwe-song-sec'+(isActive(q)?' is-active':'')+(k?' has-line':''),'data-xwe-song-sub':q.label,style:{left:l+'%',width:w+'%','--sec':q.shade}},wide?h('span',{className:'xwe-song-sec-label'},q.name||q.label):null)}),

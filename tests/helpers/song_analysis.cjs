@@ -10,6 +10,7 @@ const compiled = compileOne(path.resolve(__dirname, '../../src/ts/wave/songStruc
 const {
   createSongStructure: structure,
   createMeterMap,
+  createTonalMap,
   meterRuns,
 } = new Function(compiled + '\nreturn __XenTs_songStructure;')();
 module.exports = new Function(
@@ -20,6 +21,8 @@ module.exports = new Function(
     structure.toString() +
     ')(),meterMap=(' +
     createMeterMap.toString() +
-    ')();return {M,S:__xenSongPartsFactory(M,structure,meterMap),structure,meterMap};',
+    ')(),tonal=(' +
+    createTonalMap.toString() +
+    ')();return {M,S:__xenSongPartsFactory(M,structure,meterMap,tonal),structure,meterMap};',
 )();
 module.exports.meterRuns = meterRuns;

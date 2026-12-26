@@ -1,3 +1,4 @@
+export {createTonalMap} from './tonalMap';
 export {createMeterMap,meterRuns} from './meterMap';
 // Half-open bar ranges throughout. The Blob worker serializes this function,
 // so keep its runtime dependencies local and pass both feature views explicitly.

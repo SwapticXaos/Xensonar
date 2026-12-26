@@ -354,15 +354,16 @@ function __xenSongPartsEditFactory(storage=null){
   const nextGrid=grid?{...grid,bars:remapLines(grid.bars),segments:remapLines(grid.segments)}:null;
   let nextChroma=keyChroma;
   if(keyChroma?.v?.length&&keyChroma.hopSec>0){
-   const hop=keyChroma.hopSec,nBins=Math.floor(keyChroma.v.length/12),outV=new Array(nBins*12).fill(0);
+   const hop=keyChroma.hopSec,nBins=Math.floor(keyChroma.v.length/12),outV=new Array(nBins*12).fill(0),cents=[];
    for(let b=0;b<nBins;b++){
     const t=(b+.5)*hop;
     const sl=slices.find(s=>t>=s.dstStartSec&&t<s.dstEndSec)??slices[slices.length-1];
     const srcT=sl.srcStartSec+(t-sl.dstStartSec);
     const sb=Math.max(0,Math.min(nBins-1,Math.floor(srcT/hop)));
+    if(keyChroma.cents)cents.push(keyChroma.cents[sb]??null);
     for(let q=0;q<12;q++)outV[b*12+q]=keyChroma.v[sb*12+q];
    }
-   nextChroma={...keyChroma,v:outV};
+   nextChroma={...keyChroma,v:outV,...(keyChroma.cents?{cents}:{})};
   }
   const normParts=normalize(rawParts,nextGrid,durTotal);
   return {slices,parts:normParts,grid:nextGrid,keyChroma:nextChroma,durationSec:durTotal};
@@ -578,15 +579,16 @@ function __xenSongPartsEditFactory(storage=null){
   let nextChroma=keyChroma;
   if(keyChroma?.v?.length&&keyChroma.hopSec>0){
    const hop=keyChroma.hopSec,srcBins=Math.floor(keyChroma.v.length/12);
-   const dstBins=Math.max(1,Math.round(nextTotal/hop)),outV=new Array(dstBins*12).fill(0);
+   const dstBins=Math.max(1,Math.round(nextTotal/hop)),outV=new Array(dstBins*12).fill(0),cents=[];
    for(let b=0;b<dstBins;b++){
     const t=(b+.5)*hop;
     const sl=slices.find(s=>t>=s.dstStartSec&&t<s.dstEndSec)??slices[slices.length-1];
     const srcT=sl.srcStartSec+(t-sl.dstStartSec);
     const sb=Math.max(0,Math.min(srcBins-1,Math.floor(srcT/hop)));
+    if(keyChroma.cents)cents.push(keyChroma.cents[sb]??null);
     for(let q=0;q<12;q++)outV[b*12+q]=keyChroma.v[sb*12+q];
    }
-   nextChroma={...keyChroma,v:outV};
+   nextChroma={...keyChroma,v:outV,...(keyChroma.cents?{cents}:{})};
   }
   return {grid:nextGrid,keyChroma:nextChroma};
  }
