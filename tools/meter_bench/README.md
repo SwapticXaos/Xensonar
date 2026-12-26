@@ -67,6 +67,17 @@ Build-Werkzeuge aus `tools/slim`. Die Zeitmarken werden erst nach der Audioanaly
 Ausgangswerte vom 26.12.2026: Form 24/42, Grenzen-F1 0,938, Paar-F1 0,877, 23 Läufe mit überzähligen Schnitten.
 Einordnung und Ziele stehen in `docs/KONZEPT_SONGSTRUKTUR_2026-12-26.md`.
 
+## Beziehungen zwischen Teilen
+
+`node tools/meter_bench/relations.cjs` misst, wie gut einzelne Merkmale eine Wiederkehr von einem anderen Teil trennen.
+Die Abschnitte kommen aus der Referenz, Grenzfehler spielen also keine Rolle. AUC 1,0 heißt perfekt, 0,5 geraten.
+`today` ist die heutige Entscheidungsfunktion, `direct` die Harmonie ohne und `harmony` mit Transposition.
+`transpose` zählt richtig erkannte Intervalle, im Zeitmarken-Format gibt `shift` je Abschnitt die Halbtöne gegenüber dem
+ersten Auftreten an. `--pairs` listet jedes Paar. Eigene Aufnahmen: `relations.cjs <audio-ordner> <zeitmarken.json> --split=dev`.
+
+`python3 tools/meter_bench/gen_prog.py <ordner> returns` erzeugt sechs Stücke mit veränderter Wiederkehr als MIDI, darunter
+zwei Fallen: gleiche Akkorde in allen Teilen und dasselbe Akkordmuster in anderer Tonart. Rendern wie oben.
+
 ## Vergleich der Strukturmodelle
 
 Mit den acht Arrangements aus `gen_prog.py`, FluidSynth, TimGM6mb und 44,1 kHz erreichte

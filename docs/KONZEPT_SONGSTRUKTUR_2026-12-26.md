@@ -1,6 +1,6 @@
 # Konzept: Songstrukturanalyse, nächste Ausbaustufe
 
-Stand 26.12.2026, Branch `feature/song-structure-ts`, Basis `1084151`. Dieses Papier legt fest, was als Nächstes gebaut wird, in welcher Reihenfolge und woran wir Erfolg messen. An der Analyse selbst ist noch nichts geändert. Paket 0 ist bis auf die Zeitmarken umgesetzt.
+Stand 26.12.2026, Branch `feature/song-structure-ts`, Basis `1084151`. Dieses Papier legt fest, was als Nächstes gebaut wird, in welcher Reihenfolge und woran wir Erfolg messen. An der Analyse selbst ist noch nichts geändert. Paket 0 ist bis auf die Zeitmarken umgesetzt, Paket 1 bis auf die Abnahme mit echten Songs.
 
 ## Kurzfassung
 
@@ -120,6 +120,24 @@ Jedes Paket ist einzeln lieferbar und wird vor dem nächsten abgenommen.
 - Ergebnis zunächst nur im Debug-Ausgang, sichtbares Verhalten unverändert.
 
 *Abnahme:* Trennschärfe auf den Entwicklungssongs besser als die heutige Distanz. Teileausgabe identisch mit vorher. Bringt das Paket auf echten Aufnahmen keinen Gewinn, endet der Ansatz hier.
+
+**Stand 26.12.2026:** umgesetzt in `partRelations.ts`, sichtbar nur mit `debug`. Die Ausgabe blieb auf 30 Prüfstücken bitgleich. Gemessen mit `relations.cjs` gegen die echte Entscheidungsfunktion, nicht mehr gegen die Näherung aus Abschnitt 2:
+
+| Bestand | Heute | Harmonie ohne Transposition | Harmonie mit Transposition | Klangfarbe |
+|---|---|---|---|---|
+| Belastungsprobe | 0,97 | 0,93 | **1,00** | 0,97 |
+| veränderte Wiederkehr, TimGM6mb | 0,94 | 0,82 | 0,93 | **0,97** |
+| dieselben Stücke, anderer Zufall, FluidR3 | 0,89 | 0,83 | **0,99** | 0,98 |
+
+Die Transposition wurde in allen 218 Wiederholungspaaren richtig bestimmt, einschließlich der unveränderten.
+
+Lehren für Paket 2:
+- **Die heutige Distanz ordnet transponierte Refrains richtig ein, liegt aber über ihrer Schwelle.** In der Belastungsprobe trennt sie dort mit 1,00 und vergibt trotzdem einen neuen Buchstaben. Am schwächsten ist sie bei neuer Besetzung (0,56 bis 0,89 je Stück).
+- **Derselbe Akkordkreis, versetzt begonnen, ist oft der Unterschied zwischen Strophe und Refrain** (vi–IV–I–V gegen I–V–vi–IV). Mit freiem Versatz hielt der Vergleich beide für gleich. Erlaubt ist deshalb nur noch ein Takt statt der geplanten zwei.
+- **Harmonie braucht eine zweite Stimme, und auch die reicht nicht immer.** Dasselbe Akkordmuster in anderer Tonart kommt auf 0,13 bis 0,28, echte Wiederkehr mit neuer Besetzung auf bis zu 0,37. Die Klangfarbe überlappt ebenfalls: Fallen ab 1,62, echte Wiederkehr bis 1,67. Transponierte Treffer mit deutlich anderem Klang gehören deshalb als `open` markiert und dem Nutzer vorgelegt.
+- **Rhythmus taugt nur als Begründung,** nicht zur Entscheidung (AUC 0,70 bis 0,95).
+
+Die Abnahme auf Entwicklungssongs steht aus.
 
 ### Paket 2: Identität und Hierarchie
 - Dreiwertige Entscheidung einführen, danach erst zusammenfassen.

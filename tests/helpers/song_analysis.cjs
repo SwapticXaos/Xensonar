@@ -11,6 +11,7 @@ const {
   createSongStructure: structure,
   createMeterMap,
   createTonalMap,
+  createPartRelations,
   meterRuns,
 } = new Function(compiled + '\nreturn __XenTs_songStructure;')();
 module.exports = new Function(
@@ -23,6 +24,8 @@ module.exports = new Function(
     createMeterMap.toString() +
     ')(),tonal=(' +
     createTonalMap.toString() +
-    ')();return {M,S:__xenSongPartsFactory(M,structure,meterMap,tonal),structure,meterMap};',
+    ')(),relations=(' +
+    createPartRelations.toString() +
+    ')();return {M,S:__xenSongPartsFactory(M,structure,meterMap,tonal,relations),structure,meterMap,relations};',
 )();
 module.exports.meterRuns = meterRuns;

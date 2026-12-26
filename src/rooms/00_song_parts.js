@@ -6,7 +6,7 @@
  *  - otherwise: tempo from several windows -> beat tracking (dynamic programming, follows drift) -> bar length and downbeat
  *    -> features per bar (8 bands, chroma, level, onset density) -> novelty -> boundaries on bar lines -> letters by similarity.
  * Pure functions; analyze() runs in a Blob worker on a decimated copy, boundaries are snapped to real attacks afterwards. */
-function __xenSongPartsFactory(meter,structure,meterMap,tonal){
+function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
  const I=meter.internals,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const COLORS=['#38bdf8','#f472b6','#a3e635','#fbbf24','#a78bfa','#2dd4bf','#fb923c','#f87171','#818cf8','#e879f9','#facc15','#4ade80'];
  const letter=i=>i<26?String.fromCharCode(65+i):String.fromCharCode(65+i%26)+Math.floor(i/26+1);
@@ -155,6 +155,12 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal){
  const SET=k=>{const st=k.minor?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11];return new Set(st.map(d=>(d+k.pc)%12))};
  function keyDistance(a,b){if(a?.minor==null||b?.minor==null)return null;const A=SET(a),B=SET(b);let d=0;for(const q of A)if(!B.has(q))d++;return d}
  function single(D,reason,extra={}){return {ok:true,rhythmic:false,reason,durationSec:D,segmentsPerBar:1,bpm:null,parts:[{index:0,label:'A',colorIndex:0,color:COLORS[0],startSec:0,endSec:D,loopStartSec:0,loopEndSec:D,bars:1,segments:1,segmentsPerBar:1,bpm:null}],...extra}}
+ /* PART-RELATIONS-01: how the detected sections relate (harmony with transposition, timbre, rhythm). Diagnostics only so far:
+    computed on debug, never used for letters or cuts. */
+ function relationDebug(vectors,F,bars,edges){
+  const onsets=relations.patterns(F.nl,F.nh,F.rate,F.t0,bars),spans=edges.slice(1).map((b,i)=>({a:edges[i],b}));
+  return {vectors,onsets,coefficients:NMFCC,relations:relations.relate(vectors,onsets,NMFCC,spans)};
+ }
  /* analyze({samples,sampleRate}) — samples are best decimated already (decimate()) */
  function analyze({samples,sampleRate,debug=false,mainMinSec=null,sections=null}){
   const x=samples,sr=sampleRate,D=x.length/sr;
@@ -234,7 +240,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal){
   // the grid for snapping and for edited parts: counting-level beats and bar lines (seconds, 1 ms)
   const snapMap=meterMap.grid(parts,segGrid,snapDowns,S);
   const r3=t=>Math.round(t*1000)/1000,grid={mixed:snapMap.mixed,segments:snapMap.beats.filter(t=>t>=0&&t<=D).map(r3),bars:snapMap.downs.filter(t=>t>=0&&t<=D).map(r3),barSec:barDur,segmentsPerBar:S};
-  return {ok:true,rhythmic:true,durationSec:D,grid,segmentsPerBar:S,groups:bl.groups,tatumsPerBar:St,bpm:60/(T*bl.level),tempo:tp,barCount:parts.reduce((sum,p)=>sum+p.bars,0),beats:beats.length,parts,novelty,keyChroma:keyTimeline(x,sr),...(debug?{debug:{bars,dm:Array.from(dm),threshold:bd.threshold,edges:bd.edges,contrast:bd.contrast}}:{})};
+  return {ok:true,rhythmic:true,durationSec:D,grid,segmentsPerBar:S,groups:bl.groups,tatumsPerBar:St,bpm:60/(T*bl.level),tempo:tp,barCount:parts.reduce((sum,p)=>sum+p.bars,0),beats:beats.length,parts,novelty,keyChroma:keyTimeline(x,sr),...(debug?{debug:{...relationDebug(vs,F,bars,bd.edges),bars,dm:Array.from(dm),threshold:bd.threshold,edges:bd.edges,contrast:bd.contrast}}:{})};
  }
  /* after the worker: put every loop edge on the real attack of the full-rate audio (sample exact, zero crossing) */
  function snap(result,asset){
@@ -256,7 +262,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal){
  }
  return Object.freeze({analyze,decimate,snap,COLORS,letter,keyTimeline,keyOfChroma,keyOfRange,keyDistance});
 }
-const __xenSongParts=__xenSongPartsFactory(__xenMeterAnalysis,__XenTs_songStructure.createSongStructure(),__XenTs_songStructure.createMeterMap(),__XenTs_songStructure.createTonalMap());
+const __xenSongParts=__xenSongPartsFactory(__xenMeterAnalysis,__XenTs_songStructure.createSongStructure(),__XenTs_songStructure.createMeterMap(),__XenTs_songStructure.createTonalMap(),__XenTs_songStructure.createPartRelations());
 /* worker run (keeps the UI responsive on long songs); falls back to the main thread when Blob workers are unavailable */
 const __xenSliceYield=(()=>{let ch=null;const waits=[];return()=>new Promise(resolve=>{if(typeof MessageChannel==='undefined'){setTimeout(resolve,0);return}if(!ch){ch=new MessageChannel();ch.port1.onmessage=()=>{const w=waits.shift();if(w)w()}}waits.push(resolve);ch.port2.postMessage(0)})})();
 /* STAB-02: decimate() in slices of about 8 ms with a yield between them: identical output */
@@ -273,7 +279,7 @@ function __xenAnalyzeSongParts(asset,{signal,range=null,mainMinSec=null,sections
  const src=range?full.subarray(Math.floor(off*sr),Math.min(full.length,Math.ceil(range.endSec*sr))):full;
  /* STAB-02: the decimated copy is made in slices (same samples as decimate()); the page is not blocked for the whole file */
  const prep=__xenDecimateSliced(src,sr,signal);
- const code="'use strict';const meter=("+__xenMeterAnalysisFactory.toString()+")();const parts=("+__xenSongPartsFactory.toString()+")(meter,("+__XenTs_songStructure.createSongStructure.toString()+")(),("+__XenTs_songStructure.createMeterMap.toString()+")(),("+__XenTs_songStructure.createTonalMap.toString()+")());"+
+ const code="'use strict';const meter=("+__xenMeterAnalysisFactory.toString()+")();const parts=("+__xenSongPartsFactory.toString()+")(meter,("+__XenTs_songStructure.createSongStructure.toString()+")(),("+__XenTs_songStructure.createMeterMap.toString()+")(),("+__XenTs_songStructure.createTonalMap.toString()+")(),("+__XenTs_songStructure.createPartRelations.toString()+")());"+
   "self.onmessage=e=>{try{self.postMessage({result:parts.analyze(e.data)})}catch(err){self.postMessage({error:String(err&&err.message||err)})}};";
  const run=prep.then(dec=>{const d={...dec,mainMinSec,sections};return typeof Worker!=='undefined'&&typeof __xenRunBlobWorker==='function'
   ?__xenRunBlobWorker({code,payload:d,transfer:[d.samples.buffer],signal,timeoutMs:600000,name:'xensonar-song-parts',errorMessage:'Song analysis failed.'}).catch(error=>{if(error?.name==='AbortError')throw error;console.warn('[xensonar][song-parts] worker failed, main thread',error);return __xenSongParts.analyze({...__xenSongParts.decimate(src,sr),mainMinSec,sections})})

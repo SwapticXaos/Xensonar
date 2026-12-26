@@ -1,5 +1,6 @@
 export {createTonalMap} from './tonalMap';
 export {createMeterMap,meterRuns} from './meterMap';
+export {createPartRelations} from './partRelations';
 // Half-open bar ranges throughout. The Blob worker serializes this function,
 // so keep its runtime dependencies local and pass both feature views explicitly.
 type Span = { a: number; b: number };
@@ -245,7 +246,7 @@ export function createSongStructure() {
         subs: p.pieces.length > 1 ? p.pieces.map((q) => [q.a, q.b]) : null,
       };
     });
-    return { parts, novelty, threshold, contrast, edges };
+    return { parts, novelty, threshold, contrast, edges, distance };
   }
 
   // An odd-meter bridge can look like half as many bars at the global pulse.

@@ -32,8 +32,8 @@ const CASES = {
   quiet_return: [FORM, keep, { gain: (i) => (i === 2 ? 0.25 : 1) }],
   same_harmony: [FORM, (v, i) => (FORM[i] === 'B' ? { ...VOICES.A, hats: false, lead: 660 } : v)],
   long_ABAC: ['ABAC', keep, { bars: 16 }],
-  last_plus_1: [FORM, (v, i) => (i === 5 ? transpose(v, 1) : v)],
-  last_plus_2: [FORM, (v, i) => (i === 5 ? transpose(v, 2) : v)],
+  last_plus_1: [FORM, (v, i) => (i === 5 ? transpose(v, 1) : v), { shift: 1 }],
+  last_plus_2: [FORM, (v, i) => (i === 5 ? transpose(v, 2) : v), { shift: 2 }],
   other_drums: [FORM, second((v) => ({ hats: !v.hats }))],
   no_lead: [FORM, second(() => ({ lead: 0 }))],
   other_drums_no_lead: [FORM, second((v) => ({ hats: !v.hats, lead: 0 }))],
@@ -51,7 +51,7 @@ function render([form, change = keep, o = {}], run) {
       sections: [{ bars: o.bars ?? 8, ...change(VOICES[label], i), seed: run * 100 + i }],
     });
     const gain = o.gain?.(i) ?? 1;
-    sections.push({ label, startSec: length / SR });
+    sections.push({ label, startSec: length / SR, shift: i === 5 ? (o.shift ?? 0) : 0 });
     chunks.push(samples.map((x) => x * gain));
     length += samples.length;
   }
@@ -148,7 +148,9 @@ async function main() {
     process.exitCode = bench.status ?? 1;
   }
 }
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+module.exports = { CASES, RUNS, render };
+if (require.main === module)
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
