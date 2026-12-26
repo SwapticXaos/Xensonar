@@ -103,3 +103,16 @@ node open.cjs now pinned
 The window alone proves nothing. Of 951 surely matched files, 885 lie inside their own window. Code that was moved later is missed, and small helpers can match by chance. The 71 files with an empty window were therefore also checked for rare names and strings, and likely candidates were read beside the old source. One of the 52 window hits was rejected.
 
 Line numbers in review.tsv refer to main at b2526b010. Review the file again before using it with a later main.
+
+## Fourth stage: functions instead of files
+
+Rule set by the owner: no real function may be missing, the old structure may. Types follow the current architecture. Old code is reused only where it pays.
+
+features.tsv applies this rule to the 173 files marked Ohne Gegenstück or Prüfen. Im Kern-Build erreichbar follows the imports from main.tsx and cuts the ones that R20 P2 guards with XENSONAR_EXTRAS_ENABLED or XENSONAR_CORE_TEST_BUILD.
+
+- Wiederherstellen: the meta presets. The 21 presets, the randomizer and the roulette were part of the normal sound palette. They are already absent from the W31 HTML of 2026-11-08. No note about the removal was found.
+- Regler prüfen: MyzelEnhancerControls. Values such as post-FX depth still reach the current sound path, but no control sets them.
+- Eigene Entscheidung: Jump Run, external devices, family apps and the arena. They were separate extras that the core build switched off.
+- Vorhanden and Darf fehlen: the function exists, or the file had no musical function of its own.
+
+Files are grouped by role, path and users. Not every file was read line by line. Restore functions as new typed modules under src/ts on top of the current setters. Do not copy the old boundary files.

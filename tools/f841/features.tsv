@@ -1,0 +1,174 @@
+Entscheidung	Funktion	R20 P2	Im Kern-Build erreichbar	Begründung
+Wiederherstellen	Meta-Presets	src/features/xensonar/domain/metaPresets.ts	ja	21 fertige Klangwelten mit Würfeln und Roulette, in der Klangpalette erreichbar. Fehlt heute ganz. Die nötigen Setter gibt es noch.
+Wiederherstellen	Meta-Presets	src/features/xensonar/layout/appResonanceScreenSoundPaletteSourceBuilder.ts	ja	21 fertige Klangwelten mit Würfeln und Roulette, in der Klangpalette erreichbar. Fehlt heute ganz. Die nötigen Setter gibt es noch.
+Wiederherstellen	Meta-Presets	src/features/xensonar/meta/useAppMetaPresetActionBoundary.ts	ja	21 fertige Klangwelten mit Würfeln und Roulette, in der Klangpalette erreichbar. Fehlt heute ganz. Die nötigen Setter gibt es noch.
+Wiederherstellen	Meta-Presets	src/features/xensonar/meta/useAppMetaPresetRouletteBoundary.ts	ja	21 fertige Klangwelten mit Würfeln und Roulette, in der Klangpalette erreichbar. Fehlt heute ganz. Die nötigen Setter gibt es noch.
+Wiederherstellen	Meta-Presets	src/features/xensonar/meta/useAppMetaPresetSessionBoundary.ts	ja	21 fertige Klangwelten mit Würfeln und Roulette, in der Klangpalette erreichbar. Fehlt heute ganz. Die nötigen Setter gibt es noch.
+Wiederherstellen	Meta-Presets	src/features/xensonar/rooms/metaPresetDisplayModel.ts	ja	21 fertige Klangwelten mit Würfeln und Roulette, in der Klangpalette erreichbar. Fehlt heute ganz. Die nötigen Setter gibt es noch.
+Wiederherstellen	Meta-Presets	src/features/xensonar/rooms/metaPresetRandomizer.ts	ja	21 fertige Klangwelten mit Würfeln und Roulette, in der Klangpalette erreichbar. Fehlt heute ganz. Die nötigen Setter gibt es noch.
+Wiederherstellen	Meta-Presets	src/features/xensonar/rooms/metaPresetResolver.ts	ja	21 fertige Klangwelten mit Würfeln und Roulette, in der Klangpalette erreichbar. Fehlt heute ganz. Die nötigen Setter gibt es noch.
+Wiederherstellen	Meta-Presets	src/features/xensonar/rooms/useMetaPresetRouletteState.ts	ja	21 fertige Klangwelten mit Würfeln und Roulette, in der Klangpalette erreichbar. Fehlt heute ganz. Die nötigen Setter gibt es noch.
+Wiederherstellen	Meta-Presets	src/features/xensonar/rooms/useResonanceMetaPresetWheelWorkspace.ts	ja	21 fertige Klangwelten mit Würfeln und Roulette, in der Klangpalette erreichbar. Fehlt heute ganz. Die nötigen Setter gibt es noch.
+Regler prüfen	Myzel-Regler	src/features/topology/MyzelEnhancerControls.tsx	ja	Post-FX-Gruppe, Tiefe, Anteil, Ball- und Node-Deutung haben keine Regler mehr, die Werte gehen aber weiter in die Klangberechnung.
+Eigene Entscheidung	Externe Geräte	src/features/l3lab/external/externalLoopContract.ts	nein	Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Externe Geräte	src/features/l3lab/external/externalLoopHost.ts	nein	Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Externe Geräte	src/features/xensonar/rooms/ExternalDeviceSlot.tsx	nein	Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Familien-Apps	src/features/xensonar/audio/globalRecordingCaptureBridge.ts	ja	Einbettung eigenständiger Schwester-Apps und deren Aufnahme. Zugang nur über Extras.
+Eigene Entscheidung	Familien-Apps	src/features/xensonar/family/assets/embeddedStandaloneApps.ts	nein	Einbettung eigenständiger Schwester-Apps und deren Aufnahme. Zugang nur über Extras.
+Eigene Entscheidung	Familien-Apps	src/features/xensonar/family/capture/standaloneIframeAudioCaptureBridge.ts	nein	Einbettung eigenständiger Schwester-Apps und deren Aufnahme. Zugang nur über Extras.
+Eigene Entscheidung	Familien-Apps	src/features/xensonar/rooms/MainRoom.tsx	nein	Einbettung eigenständiger Schwester-Apps und deren Aufnahme. Zugang nur über Extras.
+Eigene Entscheidung	Familien-Apps	src/features/xensonar/rooms/familyRoomManifest.ts	nein	Einbettung eigenständiger Schwester-Apps und deren Aufnahme. Zugang nur über Extras.
+Eigene Entscheidung	Irrlicht-Arena	src/features/xensonar/rooms/irrlichtArenaGameplayFrame.ts	nein	Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Irrlicht-Arena	src/features/xensonar/rooms/useAppXenpolarGameArenaRuntimeBoundary.ts	nein	Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Irrlicht-Arena	src/features/xensonar/rooms/useIrrlichtArenaFrameRuntime.ts	nein	Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/JumpRunSoundtrackRoom.tsx	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/PlatformerControlPanel.tsx	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/PlatformerHUDGrid.tsx	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/PlatformerLivePreview.tsx	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/PlatformerTransportPanel.tsx	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/PlatformerTunerPanel.tsx	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerAdventure.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerArrangement.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerArrangementOrder.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerArrangementTheme.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerArrangementTuning.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerArrangementTypes.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerAudio.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerAudioCues.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerAuditionScheduler.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerCompletionIntroPattern.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerCompletionLoopRunner.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerCompletionPattern.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerComposerCapture.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerComposerPreview.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerDraw.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerDrawNpc.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerDrawPreview.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerHarmonicAdapter.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerHelpers.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerHudHelpers.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerKeymap.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerMotifHelpers.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerNpcCatalog.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerNpcField.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerNpcFieldHelpers.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerNpcMirror.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerNpcMusic.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerNpcMusicTuning.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerPresetPersistence.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerPresetSanitize.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerRouteOrchestration.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerRouteProfile.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerSectionBias.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerState.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerTick.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerTickComposer.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerTickHelpers.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerTickHud.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/platformerTickPhysics.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/game/jumpRunSoundtrack/usePlatformerPresetHandlers.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/integrations/xensonar/microtoLoopExport.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/external/microto/integrations/xensonar/renderPlatformerLoopToWav.ts	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/features/l3lab/canonicalForge/loopMicrotoDomain.ts	ja	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/features/l3lab/canonicalForge/microtoMelodicLoopHandoff.ts	ja	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Eigene Entscheidung	Jump Run	src/features/xensonar/rooms/EmbeddedMicrotoPlatformerDock.tsx	nein	Spiel mit Soundtrack und Loop-Export. Zugang nur über Extras, im Kern-Build abgeschaltet.
+Vorhanden	Oberton-Arpeggio	src/features/xensonar/audioTraffic/waveOvertoneArpRuntime.ts	ja	Muster, Rate und Schritte gibt es heute (waveOvertoneArp…). Nur die Ablaufsteuerung ist neu.
+Darf fehlen	CarrierLoopBody	src/features/l3lab/spectralForge/integral/branchCCarrierLoopBodyAdapterOptions.ts	ja	Kopf von src/ts/forge/carrierNoteProjection.ts: Kurven wurden berechnet, aber nie gelesen.
+Darf fehlen	CarrierLoopBody	src/features/l3lab/spectralForge/integral/buildCarrierLoopBodyCurvesFromBranchC.ts	ja	Kopf von src/ts/forge/carrierNoteProjection.ts: Kurven wurden berechnet, aber nie gelesen.
+Darf fehlen	CarrierLoopBody	src/features/l3lab/spectralForge/integral/carrierLoopBodyPreviewAuditionPlan.ts	ja	Kopf von src/ts/forge/carrierNoteProjection.ts: Kurven wurden berechnet, aber nie gelesen.
+Darf fehlen	CarrierLoopBody	src/features/l3lab/spectralForge/integral/carrierLoopBodyPreviewAuditionRequest.ts	ja	Kopf von src/ts/forge/carrierNoteProjection.ts: Kurven wurden berechnet, aber nie gelesen.
+Darf fehlen	CarrierLoopBody	src/features/l3lab/spectralForge/integral/carrierLoopBodyRootFollowModulationPlan.ts	ja	Kopf von src/ts/forge/carrierNoteProjection.ts: Kurven wurden berechnet, aber nie gelesen.
+Darf fehlen	Crisis-Panel	src/features/xensonar/performanceCrisis/buildAppPerformanceCrisisPanelBoundary.ts	ja	Bedienung für Lastversuche. Heute gilt eine feste Laststeuerung, siehe Kopf von src/ts/runtime/particleTraffic.ts.
+Darf fehlen	Crisis-Panel	src/features/xensonar/performanceCrisis/performanceCrisisBrowserReports.ts	ja	Bedienung für Lastversuche. Heute gilt eine feste Laststeuerung, siehe Kopf von src/ts/runtime/particleTraffic.ts.
+Darf fehlen	Crisis-Panel	src/features/xensonar/performanceCrisis/performanceCrisisDiagnosticSurface.ts	ja	Bedienung für Lastversuche. Heute gilt eine feste Laststeuerung, siehe Kopf von src/ts/runtime/particleTraffic.ts.
+Darf fehlen	Crisis-Panel	src/features/xensonar/performanceCrisis/performanceCrisisPanelModel.ts	ja	Bedienung für Lastversuche. Heute gilt eine feste Laststeuerung, siehe Kopf von src/ts/runtime/particleTraffic.ts.
+Darf fehlen	Crisis-Panel	src/features/xensonar/performanceCrisis/performanceCrisisPanelProps.ts	ja	Bedienung für Lastversuche. Heute gilt eine feste Laststeuerung, siehe Kopf von src/ts/runtime/particleTraffic.ts.
+Darf fehlen	Crisis-Panel	src/features/xensonar/performanceCrisis/performanceCrisisRuntimePolicies.ts	nein	Bedienung für Lastversuche. Heute gilt eine feste Laststeuerung, siehe Kopf von src/ts/runtime/particleTraffic.ts.
+Darf fehlen	Crisis-Panel	src/features/xensonar/performanceCrisis/performanceCrisisStableLaneReadout.ts	ja	Bedienung für Lastversuche. Heute gilt eine feste Laststeuerung, siehe Kopf von src/ts/runtime/particleTraffic.ts.
+Darf fehlen	Crisis-Panel	src/features/xensonar/performanceCrisis/performanceCrisisWaveStarterReportPipeline.ts	ja	Bedienung für Lastversuche. Heute gilt eine feste Laststeuerung, siehe Kopf von src/ts/runtime/particleTraffic.ts.
+Darf fehlen	Crisis-Panel	src/features/xensonar/performanceCrisis/rootFollowVoiceEngineOptions.ts	ja	Bedienung für Lastversuche. Heute gilt eine feste Laststeuerung, siehe Kopf von src/ts/runtime/particleTraffic.ts.
+Darf fehlen	Crisis-Panel	src/features/xensonar/performanceCrisis/ui/PerformanceCrisisManagementPanel.tsx	ja	Bedienung für Lastversuche. Heute gilt eine feste Laststeuerung, siehe Kopf von src/ts/runtime/particleTraffic.ts.
+Darf fehlen	Crisis-Panel	src/features/xensonar/performanceCrisis/ui/PerformanceCrisisParticleWaveTabs.tsx	ja	Bedienung für Lastversuche. Heute gilt eine feste Laststeuerung, siehe Kopf von src/ts/runtime/particleTraffic.ts.
+Darf fehlen	Crisis-Panel	src/features/xensonar/performanceCrisis/ui/PerformanceCrisisRootFollowTab.tsx	ja	Bedienung für Lastversuche. Heute gilt eine feste Laststeuerung, siehe Kopf von src/ts/runtime/particleTraffic.ts.
+Darf fehlen	Crisis-Panel	src/features/xensonar/performanceCrisis/usePerformanceCrisisStableLaneDiagnostics.ts	ja	Bedienung für Lastversuche. Heute gilt eine feste Laststeuerung, siehe Kopf von src/ts/runtime/particleTraffic.ts.
+Darf fehlen	Crisis-Panel	src/features/xensonar/performanceCrisis/usePerformanceCrisisStableLaneProofReports.ts	ja	Bedienung für Lastversuche. Heute gilt eine feste Laststeuerung, siehe Kopf von src/ts/runtime/particleTraffic.ts.
+Darf fehlen	Crisis-Panel	src/features/xensonar/performanceCrisis/usePerformanceCrisisUiPolicyState.ts	nein	Bedienung für Lastversuche. Heute gilt eine feste Laststeuerung, siehe Kopf von src/ts/runtime/particleTraffic.ts.
+Darf fehlen	Diagnose und Versuche	src/features/l3lab/spectralForge/integral/carrierIntegralRoutingFixtures.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/l3lab/spectralForge/integral/carrierIntegralTransferPolicyParity.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/l3lab/spectralForge/integral/carrierLoopBodyCurveReport.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/l3lab/spectralForge/integral/carrierStrangeAttractorProbe.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/audio/holisticCapacityFirstAdmissionGuard.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/audio/holisticPressureBudgetPolicy.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/audio/useAppStationaryRhythmProbeBoundary.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/audio/waveStarterFailoverLateWindowTuningProbe.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/audio/waveStarterFailoverPolicyShadowAb.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/audio/waveStarterParallelPilotPressureScenario.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/audio/waveStarterSynthFailoverEnvelopeOvertoneRefine.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/audio/waveStarterWorkletVoicePoolCompactionReport.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/bluefield/useAppRootFollowPerformanceBoundary.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/diagnostics/audioPairTherapistActions.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/diagnostics/buildAppBurstDiagnosticsPanelBoundary.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/diagnostics/burstDiagnosticsRuntime.ts	nein	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/diagnostics/burstStressScenarioContracts.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/diagnostics/stableLaneLiveDeliveryProof.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/diagnostics/stableLaneStressHarness.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/rooms/ResonanceBurstDiagnosticsPanel.tsx	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/rootFollow/rootFollowAudioContextUserGestureProbe.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/rootFollow/rootFollowLegacyReliefGateContract.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/rootFollow/rootFollowLifecycleContractProbe.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/rootFollow/rootFollowSampleBufferWorkletShadowTransfer.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/rootFollow/rootFollowWorkletShadowProcessorMessage.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Diagnose und Versuche	src/features/xensonar/rootFollow/rootFollowWorkletShadowReport.ts	ja	Messung, Probe oder Vergleichslauf ohne musikalische Funktion.
+Darf fehlen	Innerer Aufbau	src/external/microto/features/runtime/visualRuntimeContract.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/l3lab/spectralForge/body/mediatedAudioBodySelectors.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/l3lab/spectralForge/components/previewSession/spectralForgeTransportPlaybackGate.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/l3lab/spectralForge/components/spectralCanvas/useSpectralCanvasLifecycle.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/l3lab/spectralForge/integral/carrierIntegralDonatelloFormantBodyModel.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/l3lab/spectralForge/integral/carrierIntegralRouteGuards.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/l3lab/spectralForge/integral/carrierIntegralSendTargets.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/l3lab/spectralForge/integral/carrierIntegralTransferLegacyPlan.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/l3lab/spectralForge/integral/carrierStrangeAttractorSeededRandom.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/l3lab/spectralForge/integral/rootFollowTimbreContract.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/l3lab/spectralForge/model/forge3Layers.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/audio/audioLaneContracts.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/audio/useAppLiveMasteringCallsiteBoundary.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/audio/waveStarterLaneGuard.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/audioTraffic/sharedAudioTimeContract.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/drumConfig/useAppDrumConfigCallsiteBoundary.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/groove/resolvedDrumRenderRecipe.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/layout/appResonanceAuxPanelSourceNormalizer.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/layout/appSurfaceFrameMountSourceBuilder.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/layout/useAppResonancePanelPropsBoundary.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/layout/useAppSurfaceFrameShellBoundary.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/material/appMaterialRootFollowWorkspacePorts.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/material/workspacePackageActivationBoundary.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/myzelSynth/myzelSynthRegistry.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/rooms/appResonanceDisplayCoordinator.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/rooms/resonanceFieldStepClock.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/rootFollow/rootFollowGranularWorkletRenderPlan.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/rootFollow/rootFollowSession.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/rootFollow/rootFollowStableLanePlanTransport.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Innerer Aufbau	src/features/xensonar/rootFollow/sampleResident/sampleResidentCore.ts	ja	Verdrahtung, Vertrag oder Hilfslogik der alten Struktur. Keine eigene Bedienung.
+Darf fehlen	Microto-Szenen	src/external/microto/domain/practiceGoals.ts	ja	Der Commons-Raum zeigte eine andere Weltenliste, und die gibt es heute noch. Diese Daten waren in der App nicht sichtbar.
+Darf fehlen	Microto-Szenen	src/external/microto/domain/trainingFlows.ts	ja	Der Commons-Raum zeigte eine andere Weltenliste, und die gibt es heute noch. Diese Daten waren in der App nicht sichtbar.
+Darf fehlen	Microto-Szenen	src/external/microto/features/harmonicWorldSpineSuggestions.ts	ja	Der Commons-Raum zeigte eine andere Weltenliste, und die gibt es heute noch. Diese Daten waren in der App nicht sichtbar.
+Darf fehlen	Microto-Szenen	src/external/microto/features/resonance/config/quantizePresets.ts	ja	Der Commons-Raum zeigte eine andere Weltenliste, und die gibt es heute noch. Diese Daten waren in der App nicht sichtbar.
+Darf fehlen	Microto-Szenen	src/external/microto/features/resonance/config/quantizePresetsPart1.ts	ja	Der Commons-Raum zeigte eine andere Weltenliste, und die gibt es heute noch. Diese Daten waren in der App nicht sichtbar.
+Darf fehlen	Microto-Szenen	src/external/microto/features/resonance/config/quantizePresetsPart2.ts	ja	Der Commons-Raum zeigte eine andere Weltenliste, und die gibt es heute noch. Diese Daten waren in der App nicht sichtbar.
+Darf fehlen	Microto-Szenen	src/external/microto/features/resonance/config/scenesDataPart1.ts	ja	Der Commons-Raum zeigte eine andere Weltenliste, und die gibt es heute noch. Diese Daten waren in der App nicht sichtbar.
+Darf fehlen	Microto-Szenen	src/external/microto/features/resonance/config/scenesDataPart2a.ts	ja	Der Commons-Raum zeigte eine andere Weltenliste, und die gibt es heute noch. Diese Daten waren in der App nicht sichtbar.
+Darf fehlen	Microto-Szenen	src/external/microto/features/resonance/config/scenesDataPart2b.ts	ja	Der Commons-Raum zeigte eine andere Weltenliste, und die gibt es heute noch. Diese Daten waren in der App nicht sichtbar.
+Darf fehlen	Microto-Szenen	src/external/microto/features/resonance/config/scenesDataPart2c.ts	ja	Der Commons-Raum zeigte eine andere Weltenliste, und die gibt es heute noch. Diese Daten waren in der App nicht sichtbar.
+Darf fehlen	Microto-Szenen	src/external/microto/features/resonance/config/scenesDataPart2d.ts	ja	Der Commons-Raum zeigte eine andere Weltenliste, und die gibt es heute noch. Diese Daten waren in der App nicht sichtbar.
+Darf fehlen	Native Versuche	src/features/xensonar/audio/postMasterOutputSession.ts	ja	Gehört zu den in docs/PATCH_NATIVE-OFF-01.md ausgebauten oder verwandten Versuchen.
+Darf fehlen	Native Versuche	src/features/xensonar/audio/useNativeWaveStarterPilot.ts	ja	Gehört zu den in docs/PATCH_NATIVE-OFF-01.md ausgebauten oder verwandten Versuchen.
+Darf fehlen	Native Versuche	src/features/xensonar/implant/xnc/nativeSnapshot.ts	ja	Gehört zu den in docs/PATCH_NATIVE-OFF-01.md ausgebauten oder verwandten Versuchen.
+Darf fehlen	Native Versuche	src/features/xensonar/implant/xnc/xncClient.ts	ja	Gehört zu den in docs/PATCH_NATIVE-OFF-01.md ausgebauten oder verwandten Versuchen.
+Darf fehlen	Native Versuche	src/features/xensonar/implant/xrg/xrgAbi.ts	ja	Gehört zu den in docs/PATCH_NATIVE-OFF-01.md ausgebauten oder verwandten Versuchen.
+Darf fehlen	Native Versuche	src/features/xensonar/implant/xrg/xrgGovernor.ts	ja	Gehört zu den in docs/PATCH_NATIVE-OFF-01.md ausgebauten oder verwandten Versuchen.
+Darf fehlen	Native Versuche	src/features/xensonar/implant/xrg/xrgRing.ts	ja	Gehört zu den in docs/PATCH_NATIVE-OFF-01.md ausgebauten oder verwandten Versuchen.
+Darf fehlen	Native Versuche	src/features/xensonar/layout/HeaderNativeAudioControl.tsx	ja	Gehört zu den in docs/PATCH_NATIVE-OFF-01.md ausgebauten oder verwandten Versuchen.
+Darf fehlen	Native Versuche	src/features/xensonar/layout/nativeAudioRuntime.ts	ja	Gehört zu den in docs/PATCH_NATIVE-OFF-01.md ausgebauten oder verwandten Versuchen.
+Darf fehlen	Native Versuche	src/features/xensonar/rootFollow/rootFollowSharedArrayBufferReadiness.ts	ja	Gehört zu den in docs/PATCH_NATIVE-OFF-01.md ausgebauten oder verwandten Versuchen.
+Darf fehlen	Native Versuche	src/features/xensonar/rootFollow/useNativeResidentRootFollowOwnerBridge.ts	ja	Gehört zu den in docs/PATCH_NATIVE-OFF-01.md ausgebauten oder verwandten Versuchen.
+Darf fehlen	Native Versuche	src/features/xensonar/rootFollow/useNativeRootFollowMaterialPilot.ts	ja	Gehört zu den in docs/PATCH_NATIVE-OFF-01.md ausgebauten oder verwandten Versuchen.
