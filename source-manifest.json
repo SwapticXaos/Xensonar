@@ -306,6 +306,8 @@
         "src/ts/runtime/spectralGridRaster.ts",
         "src/ts/runtime/carrierBodyProfiles.ts",
         "src/ts/runtime/spectralArchiveCodec.ts",
+        "src/ts/runtime/melodicWorkspaceArchive.ts",
+        "src/ts/runtime/grainSyncAndDiagnostics.ts",
         "src/runtime/instrument/04_performance_and_output_profiles.js",
         "src/audio/rfl/01_resident_worklet.js",
         "src/audio/rfl/02_fragment_preparation.js",

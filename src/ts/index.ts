@@ -38,6 +38,8 @@ export * as particleSound from './runtime/particleSound';
 export * as spectralGridRaster from './runtime/spectralGridRaster';
 export * as carrierBodyProfiles from './runtime/carrierBodyProfiles';
 export * as spectralArchiveCodec from './runtime/spectralArchiveCodec';
+export * as melodicWorkspaceArchive from './runtime/melodicWorkspaceArchive';
+export * as grainSyncAndDiagnostics from './runtime/grainSyncAndDiagnostics';
 export * as nodalContracts from './nodal/nodalContracts';
 export * as nodalDeviceMatrix from './nodal/nodalDeviceMatrix';
 export * as nodalModulationMatrix from './nodal/nodalModulationMatrix';

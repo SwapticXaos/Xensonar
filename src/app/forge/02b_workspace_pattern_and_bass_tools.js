@@ -120,110 +120,55 @@ function B7(e = il.barsInterpretation, t = il.bassPattern, n = "jazz") {
   const r = $n(cR(e));
   return L7(r, n, e);
 }
-const D7 = "xensonar-melodic-loop-projects-v1",
-  JL = "builtin-random-demo-preset",
-  N7 = "Random Demo Preset",
-  ZL = ["patternA", "patternB", "patternC"];
+/* TS-MOD-38: Melodic pattern variants & links delegated to src/ts/runtime/melodicWorkspaceArchive.ts */
+const D7 = __XenTs_melodicWorkspaceArchive.MELODIC_LOOP_PROJECTS_STORAGE_KEY,
+  JL = __XenTs_melodicWorkspaceArchive.BUILTIN_RANDOM_DEMO_PRESET_ID,
+  N7 = __XenTs_melodicWorkspaceArchive.BUILTIN_RANDOM_DEMO_PRESET_NAME,
+  ZL = __XenTs_melodicWorkspaceArchive.PATTERN_PRESET_IDS;
 function Wd(e) {
-  return e.map((t) => ({ ...t }));
+  return __XenTs_melodicWorkspaceArchive.cloneMelodicNoteList(e);
 }
 function Bi(e) {
-  return Object.fromEntries(
-    Object.entries(e).map(([t, n]) => [t, Object.fromEntries(ZL.map((r) => [r, Wd(n[r] ?? [])]))])
-  );
+  return __XenTs_melodicWorkspaceArchive.clonePatternVariants(e);
 }
 function Di(e) {
-  return Object.fromEntries(
-    Object.entries(e).map(([t, n]) => [
-      t,
-      {
-        patternA: n.patternA ?? "patternA",
-        patternB: n.patternB ?? "patternA",
-        patternC: n.patternC ?? "patternA"
-      }
-    ])
-  );
+  return __XenTs_melodicWorkspaceArchive.clonePatternLinks(e);
 }
 function dR(e, t) {
-  return [...t].sort((n, r) => cn(e, n) - cn(e, r));
+  return __XenTs_melodicWorkspaceArchive.sortNotesByOrder(e, t, cn);
 }
 function eB() {
-  return { patternA: "patternA", patternB: "patternB", patternC: "patternC" };
+  return __XenTs_melodicWorkspaceArchive.createIndependentPatternLinks();
 }
 function mR() {
-  return { patternA: "patternA", patternB: "patternA", patternC: "patternA" };
+  return __XenTs_melodicWorkspaceArchive.createLinkedToAPatternLinks();
 }
 function tB(e) {
-  return Object.fromEntries(e.map((t) => [t, eB()]));
+  return __XenTs_melodicWorkspaceArchive.createIndependentPatternLinksMap(e);
 }
 function nB(e) {
-  return Object.fromEntries(e.map((t) => [t, mR()]));
+  return __XenTs_melodicWorkspaceArchive.createLinkedToAPatternLinksMap(e);
 }
 function rB(e) {
-  return Object.fromEntries(
-    e.tracks.map((t) => [t.id, Object.fromEntries(ZL.map((n) => [n, dR(e, lR(t.id, n, e))]))])
-  );
+  return __XenTs_melodicWorkspaceArchive.buildPatternVariantsFromPresetBuilder(e, lR, cn);
 }
 function aB(e) {
-  return Object.fromEntries(
-    e.tracks.map((t) => {
-      const n = dR(
-        e,
-        e.notes.filter((r) => r.trackId === t.id)
-      );
-      return [t.id, { patternA: Wd(n), patternB: Wd(n), patternC: Wd(n) }];
-    })
-  );
+  return __XenTs_melodicWorkspaceArchive.buildUniformPatternVariantsFromComposer(e, cn);
 }
 function O7(e, t, n) {
-  return e[t]?.[n] ?? n;
+  return __XenTs_melodicWorkspaceArchive.resolveEffectivePatternPresetId(e, t, n);
 }
 function KS(e, t, n, r) {
-  const a = O7(t, n, r);
-  return Wd(e[n]?.[a] ?? e[n]?.[r] ?? []);
+  return __XenTs_melodicWorkspaceArchive.resolveTrackPatternNotes(e, t, n, r);
 }
 function _7(e, t, n) {
-  const r = $n(e),
-    a = r.tracks.flatMap((o) => KS(t, n, o.id, o.patternPresetId ?? "patternA"));
-  return (
-    (r.notes = dR(r, a)),
-    (r.selectedNoteId =
-      r.notes.find((o) => o.trackId === r.selectedTrackId)?.id ?? r.notes[0]?.id ?? null),
-    (r.activeTrackIds = r.tracks.filter((o) => o.enabled).map((o) => o.id)),
-    r
-  );
+  return __XenTs_melodicWorkspaceArchive.applyPatternVariantsToComposer(e, t, n, $n, cn);
 }
 function hO(e, t) {
-  return JSON.stringify(dR(e, t));
+  return __XenTs_melodicWorkspaceArchive.serializeTrackNotes(e, t, cn);
 }
 function kM(e) {
-  const { previousComposer: t, nextComposer: n, variants: r, links: a } = e,
-    o = Bi(r),
-    i = Di(a);
-  return (
-    n.tracks.forEach((s) => {
-      const l = s.id,
-        c = s.patternPresetId ?? "patternA",
-        d = t.notes.filter((g) => g.trackId === l),
-        p = n.notes.filter((g) => g.trackId === l),
-        f = hO(t, d) !== hO(n, p);
-      if (
-        ((o[l] = o[l] ?? { patternA: [], patternB: [], patternC: [] }),
-        (i[l] = i[l] ?? mR()),
-        f && c !== "patternA" && i[l][c] !== c)
-      ) {
-        const g = Wd(o[l].patternA ?? []);
-        (["patternB", "patternC"].forEach((y) => {
-          y !== c && i[l][y] === "patternA" && ((i[l][y] = y), (o[l][y] = Wd(g)));
-        }),
-          (i[l][c] = c));
-      }
-      ZL.forEach((g) => {
-        (i[l]?.[g] ?? g) === c && (o[l][g] = Wd(p));
-      });
-    }),
-    { variants: o, links: i }
-  );
+  return __XenTs_melodicWorkspaceArchive.syncEditedPatternVariants(e, cn);
 }
 function oB(e) {
   return B7(e, void 0, "oriental");
@@ -434,91 +379,23 @@ function H7(e) {
   for (; n.has(`Projekt ${t}`);) t += 1;
   return `Projekt ${t}`;
 }
-const V7 = "xensonar-melodic-workspace",
-  W7 = 1,
-  yt = {
-    workspace: "melodic-workspace",
-    savedProjects: "saved-projects",
-    sampleLibrary: "sample-library",
-    gridLibrary: "grid-library",
-    customRasterPresetLibrary: "custom-raster-preset-library",
-    customRasterPresets: "custom-raster-presets",
-    materialLibrary: "material-library",
-    rootFollowBank: "root-follow-bank",
-    bassClipLibrary: "bass-clip-library",
-    bassPatternLibrary: "bass-pattern-library",
-    bassPatterns: "bass-patterns",
-    drumConfigLibrary: "drum-config-library",
-    spectralForgeProjectLibrary: "spectral-forge-project-library",
-    spectralForgeCustomStampLibrary: "spectral-forge-custom-stamp-library",
-    syntheticForgeSavedWorkspaceLibrary: "synthetic-forge-workspace-project-library",
-    syntheticForgeCurrentWorkspace: "synthetic-forge-current-workspace",
-    spectralForgeSavedWorkspaceLibraryLegacy: "spectral-forge-workspace-project-library",
-    spectralForgeCurrentWorkspaceLegacy: "spectral-forge-current-workspace",
-    residentConstellationLibrary: "resident-constellation-library",
-    browserLocalStorage: "browser-local-storage"
-  },
-  Vb = {
-    gridLibrary: [yt.gridLibrary, yt.customRasterPresetLibrary, yt.customRasterPresets],
-    bassClipLibrary: [yt.bassClipLibrary, yt.bassPatternLibrary, yt.bassPatterns],
-    syntheticForgeSavedWorkspaces: [
-      yt.syntheticForgeSavedWorkspaceLibrary,
-      yt.spectralForgeSavedWorkspaceLibraryLegacy
-    ],
-    syntheticForgeCurrentWorkspace: [
-      yt.syntheticForgeCurrentWorkspace,
-      yt.spectralForgeCurrentWorkspaceLegacy
-    ],
-    residentConstellations: [yt.residentConstellationLibrary]
-  },
-  Rk = {
-    customRasterPresetLibrary: [
-      "gridLibrary",
-      "customRasterPresets",
-      "customRasterPresetLibrary",
-      "customRasterPresetLibraryV1"
-    ],
-    bassClipLibrary: [
-      "bassClipLibrary",
-      "bassPatternLibrary",
-      "bassPatterns",
-      "bassPatternLibraryV1"
-    ],
-    residentConstellations: ["residentConstellations", "room3ResidentConstellations"]
-  },
-  KEe = new Set([
-    yt.gridLibrary,
-    yt.customRasterPresetLibrary,
-    yt.customRasterPresets,
-    yt.materialLibrary,
-    yt.rootFollowBank,
-    yt.bassClipLibrary,
-    yt.bassPatternLibrary,
-    yt.bassPatterns,
-    yt.drumConfigLibrary,
-    yt.spectralForgeProjectLibrary,
-    yt.spectralForgeCustomStampLibrary,
-    yt.residentConstellationLibrary,
-    yt.browserLocalStorage
-  ]);
+/* TS-MOD-38: Workspace Archive Manifest & section aliases delegated to src/ts/runtime/melodicWorkspaceArchive.ts */
+const V7 = __XenTs_melodicWorkspaceArchive.MELODIC_WORKSPACE_ARCHIVE_FORMAT,
+  W7 = __XenTs_melodicWorkspaceArchive.MELODIC_WORKSPACE_ARCHIVE_VERSION,
+  yt = __XenTs_melodicWorkspaceArchive.WORKSPACE_ARCHIVE_SECTION_KINDS,
+  Vb = __XenTs_melodicWorkspaceArchive.WORKSPACE_ARCHIVE_SECTION_ALIASES,
+  Rk = __XenTs_melodicWorkspaceArchive.WORKSPACE_ARCHIVE_TOP_LEVEL_ALIASES;
 function $Ee(e) {
-  return KEe.has(e);
+  return __XenTs_melodicWorkspaceArchive.isOptionalWorkspaceArchiveSectionKind(e);
 }
 function Xo(e, t) {
-  for (const n of t) {
-    const r = Bte(e, n);
-    if (r != null) return r;
-  }
-  return null;
+  return __XenTs_melodicWorkspaceArchive.findWorkspaceArchiveSectionPayload(e, t);
 }
 function Ck(e, t) {
-  if (typeof e != "object" || e === null) return null;
-  const n = e;
-  for (const r of t) if (n[r] != null) return n[r];
-  return null;
+  return __XenTs_melodicWorkspaceArchive.findWorkspaceArchiveTopLevelField(e, t);
 }
 function Bn(e, t, n) {
-  return { kind: e, payload: t, summary: n };
+  return __XenTs_melodicWorkspaceArchive.createWorkspaceArchiveSection(e, t, n);
 }
 const sB = [
   { key: __f351DraftStorageKey, label: "Rhythm Working Drafts" },
@@ -565,57 +442,20 @@ function q7() {
     return null;
   }
 }
+/* TS-MOD-38: Browser localStorage archive package codec delegated to src/ts/runtime/melodicWorkspaceArchive.ts */
 function Q7() {
-  const e = q7(),
-    t = [];
-  if (!e) return { schemaVersion: 2, entries: t };
-  for (const n of sB)
-    try {
-      const r = e.getItem(n.key);
-      r != null && t.push({ key: n.key, value: r, label: n.label });
-    } catch {}
-  return { schemaVersion: 2, entries: t };
+  return __XenTs_melodicWorkspaceArchive.snapshotBrowserLocalStoragePackage(q7(), sB);
 }
 function U7(e) {
-  return vt(e)
-    ? {
-        schemaVersion: e.schemaVersion === 2 ? 2 : 1,
-        entries: Array.isArray(e.entries)
-          ? e.entries
-              .filter(vt)
-              .map((n) => {
-                const r = typeof n.key == "string" ? n.key : "",
-                  a = typeof n.value == "string" ? n.value : "",
-                  o = typeof n.label == "string" ? n.label : r;
-                return r && sB.some((i) => i.key === r) ? { key: r, value: a, label: o } : null;
-              })
-              .filter((n) => n !== null)
-          : []
-      }
-    : null;
+  return __XenTs_melodicWorkspaceArchive.normalizeBrowserLocalStoragePackage(e, sB);
 }
 function XEe(e) {
-  const t = q7(),
-    n = U7(e.payload),
-    r = { present: !!n, importedCount: 0, skippedCount: 0, replacedCount: 0 };
-  if (!t || !n) return r;
-  const a = new Set(sB.map((o) => o.key));
-  if (e.mode === "replace")
-    for (const o of a)
-      try {
-        if (n.schemaVersion >= (sB.find((entry) => entry.key === o)?.since ?? 1)) t.removeItem(o);
-      } catch {}
-  for (const o of n.entries)
-    if (a.has(o.key))
-      try {
-        const i = t.getItem(o.key) != null;
-        if (e.mode === "merge" && i) {
-          r.skippedCount += 1;
-          continue;
-        }
-        (t.setItem(o.key, o.value), i && (r.replacedCount += 1), (r.importedCount += 1));
-      } catch {}
-  return r;
+  return __XenTs_melodicWorkspaceArchive.restoreBrowserLocalStoragePackage({
+    storage: q7(),
+    specs: sB,
+    payload: e.payload,
+    mode: e.mode
+  });
 }
 function YEe(e) {
   return __XenPackageExportStreamP315.hash({
@@ -788,170 +628,51 @@ function tFe(e) {
 function nFe(e) {
   return sge({ bank: e.payload, idMap: e.idMap, validIds: e.validIds });
 }
+/* TS-MOD-38: Root-follow bank merge & Bass-clip library dedup/merge delegated to src/ts/runtime/melodicWorkspaceArchive.ts */
 function fO(e) {
-  const t = Gp(e.current),
-    n = Gp(e.imported);
-  if (e.mode === "replace") return n;
-  const r = [...t.memberIds];
-  for (const s of n.memberIds) r.includes(s) || r.push(s);
-  const a = [...t.orderedIds.filter((s) => r.includes(s))];
-  for (const s of n.orderedIds) r.includes(s) && !a.includes(s) && a.push(s);
-  const o = { ...t.aliases },
-    i = { ...t.entryConfigs };
-  for (const s of n.memberIds)
-    ((e.mode === "differential" || !(s in o)) &&
-      typeof n.aliases[s] == "string" &&
-      (o[s] = n.aliases[s]),
-      (e.mode === "differential" || !(s in i)) && (i[s] = tg(n.entryConfigs[s])));
-  return Gp({ memberIds: r, orderedIds: a, aliases: o, entryConfigs: i });
+  return __XenTs_melodicWorkspaceArchive.mergeRootFollowBankImport(e, Gp, tg);
 }
 function rFe(e) {
-  return (e ?? "").trim().toLocaleLowerCase();
+  return __XenTs_melodicWorkspaceArchive.normalizeBassClipMatchName(e);
 }
 function aFe(e) {
-  return `bass-clip-import-${Date.now().toString(36)}-${e}-${Math.random().toString(36).slice(2, 7)}`;
+  return __XenTs_melodicWorkspaceArchive.createBassClipImportId(e);
 }
 function b0(e) {
-  const t = vt(e) ? e : {},
-    r = (Array.isArray(t.clips) ? t.clips : [])
-      .filter((s) => vt(s) && typeof s.id == "string")
-      .map((s) => Pr(s)),
-    a = new Set(r.map((s) => s.id)),
-    o = Array.isArray(t.order) ? t.order : [],
-    i = [
-      ...o.filter((s) => typeof s == "string" && a.has(s)),
-      ...r.map((s) => s.id).filter((s) => !o.includes(s))
-    ];
-  return { clips: r, order: i };
+  return __XenTs_melodicWorkspaceArchive.normalizeBassClipLibraryState(e, Pr);
 }
 function W1(e) {
-  const t = Pr(e),
-    n = {
-      name: t.name,
-      stepCount: t.stepCount,
-      bars: t.bars,
-      stepsPerBar: t.stepsPerBar,
-      segmentCount: t.segmentCount,
-      segmentMarkers: t.segmentMarkers.map(({ step: r, kind: a, locked: o }) => ({
-        step: Number(r.toFixed(4)),
-        kind: a,
-        locked: o === !0
-      })),
-      pitchSnapMode: t.pitchSnapMode ?? null,
-      pitchGuideKind: t.pitchGuideKind ?? null,
-      generatorMeta: t.generatorMeta,
-      timbre: t.timbre ? __xenBassTimbreClean(t.timbre) : null,
-      tuning: __xenBassTuningClean(t.tuning),
-      events: t.events.map((r) => ({
-        startStep: Number(r.startStep.toFixed(4)),
-        durationSteps: Number(r.durationSteps.toFixed(4)),
-        ratioFromRoot: Number(r.ratioFromRoot.toFixed(8)),
-        centsFromRoot: r.centsFromRoot == null ? null : Number(r.centsFromRoot.toFixed(4)),
-        octave: r.octave,
-        velocity: Number(r.velocity.toFixed(4)),
-        accent: Number(r.accent.toFixed(4)),
-        ghost: r.ghost === !0,
-        tie: r.tie === !0,
-        glide: r.glide ?? null,
-        source: r.source ?? null
-      }))
-    };
-  return al(JSON.stringify(n));
+  return __XenTs_melodicWorkspaceArchive.computeBassClipContentHash(
+    e,
+    Pr,
+    __xenBassTimbreClean,
+    __xenBassTuningClean
+  );
 }
 function q1(e) {
-  const t = Pr(e),
-    n = t.generatorMeta;
-  return [
-    rFe(t.name),
-    n.kind,
-    n.presetId ?? "",
-    n.style ?? "",
-    n.flavor ?? "",
-    n.rootBinding ?? "",
-    n.timingKind ?? "",
-    String(t.bars),
-    String(t.stepsPerBar),
-    String(t.segmentCount),
-    t.pitchSnapMode ?? "",
-    t.pitchGuideKind ?? "",
-    JSON.stringify(t.timbre ? __xenBassTimbreClean(t.timbre) : null),
-    JSON.stringify(__xenBassTuningClean(t.tuning))
-  ].join("|");
+  return __XenTs_melodicWorkspaceArchive.computeBassClipMatchKey(
+    e,
+    Pr,
+    __xenBassTimbreClean,
+    __xenBassTuningClean
+  );
 }
 function gO(e, t) {
-  return Pr({ ...e, id: t });
+  return __XenTs_melodicWorkspaceArchive.reidBassClip(e, t, Pr);
 }
 function K7() {
   const e = b0(sc());
   return { schemaVersion: 1, clips: e.clips, order: e.order };
 }
 function oFe(e) {
-  if (!vt(e)) return null;
-  const t = b0(e);
-  return { schemaVersion: 1, clips: t.clips, order: t.order };
+  return __XenTs_melodicWorkspaceArchive.normalizeBassClipImportPackage(e, Pr);
 }
 function iFe(e) {
-  const t = b0(e.current),
-    n = b0(e.imported);
-  if (e.mode === "replace") {
-    const y = b0(n);
-    return {
-      state: y,
-      importedCount: y.clips.length,
-      skippedCount: 0,
-      replacedCount: t.clips.length ? y.clips.length : 0,
-      dedupedCount: 0
-    };
-  }
-  const r = [...t.clips],
-    a = [...t.order.filter((y) => r.some((x) => x.id === y))],
-    o = new Map(r.map((y) => [y.id, y])),
-    i = new Map(r.map((y) => [W1(y), y])),
-    s = new Map(r.map((y) => [q1(y), y]));
-  let l = 0,
-    c = 0,
-    d = 0,
-    p = 0;
-  for (const y of n.order) {
-    const x = n.clips.find((E) => E.id === y);
-    if (!x) continue;
-    const A = Pr(x),
-      M = W1(A),
-      v = i.get(M) ?? null;
-    if (v) {
-      (a.includes(v.id) || a.push(v.id), (c += 1));
-      continue;
-    }
-    const w = q1(A),
-      R = e.mode === "differential" ? (s.get(w) ?? null) : null;
-    if (R) {
-      const E = r.findIndex((L) => L.id === R.id),
-        F = gO(A, R.id);
-      (E >= 0 && (r[E] = F),
-        o.set(F.id, F),
-        i.set(W1(F), F),
-        s.set(q1(F), F),
-        a.includes(F.id) || a.push(F.id),
-        (d += 1),
-        (l += 1));
-      continue;
-    }
-    let k = A.id;
-    (!k || o.has(k)) && (k = aFe(l.toString(36)));
-    const I = gO(A, k);
-    (r.push(I), o.set(I.id, I), i.set(W1(I), I), s.set(q1(I), I), a.push(I.id), (l += 1));
-  }
-  const f = new Set(),
-    b = a.filter((y) =>
-      r.some((x) => x.id === y) ? (f.has(y) ? ((p += 1), !1) : (f.add(y), !0)) : !1
-    );
-  return {
-    state: b0({ clips: r, order: b }),
-    importedCount: l,
-    skippedCount: c,
-    replacedCount: d,
-    dedupedCount: p
-  };
+  return __XenTs_melodicWorkspaceArchive.mergeBassClipLibraryImport(e, {
+    normalizeClip: Pr,
+    cleanTimbre: __xenBassTimbreClean,
+    cleanTuning: __xenBassTuningClean
+  });
 }
 function sFe(e) {
   const t = iFe({ current: sc(), imported: e.payload, mode: e.mode });
