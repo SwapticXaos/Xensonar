@@ -32,8 +32,11 @@ Run from the root of this branch, without historical checkout or npm install.
 node tools/f841/test-bus.cjs
 node tools/f841/test-wave.cjs
 node tools/f841/test-pcm.cjs
+node tools/f841/test-donor.cjs
 ```
 
-These three historical contracts are isolated test references. Before connecting any to the build, verify the existing main symbols and generated output, then run browser and desktop gates. Overtone mode is varied in the wave test but does not currently change PCe decisions.
+These historical contracts are isolated test references. Before connecting any to the build, verify the existing main symbols and generated output, then run browser and desktop gates. Overtone mode is varied in the wave test but does not currently change PCe decisions.
 
 The PCM reference has its own counter for tests only. A production migration must replace the original allocator and migrate all its users together. Two live counters could admit twice the intended 32 MiB.
+
+Donor noise and residual texture use R20 P2 as an independent test reference. Keep its private inverse FFT outside the production build. The current JS engine must use the shared FFT. Reset clears overlap buffers and retains the random sequence. This test does not qualify native FFT implementations.
