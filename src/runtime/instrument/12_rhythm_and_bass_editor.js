@@ -6,127 +6,22 @@
  * 12b_bass_editor_and_panels.js.
  */
 
-const Xl = { every: 1, cycleDiv: 1, counterDiv: 1, clockMode: "fragment-compress", pattern: [1] },
-  rle = 1e-6;
-function Lo(e, t = 1) {
-  return U0(e, t);
-}
-function hT(e) {
-  return e === "mute-pattern" ? "mute-pattern" : Xl.clockMode;
-}
-function gI(e) {
-  return e === "mute-pattern" ? "nur Mute-Pattern" : "verschachtelt stauchend";
-}
-function IG(e) {
-  const t = fu(e);
-  if (X0(t)) return "1 = 1: loop bar count, beat, and Root Follow bars are aligned";
-  const n = t.pattern.reduce((a, o) => a + (o === 0 ? 0 : 1), 0),
-    r = t.cycleDiv === t.counterDiv ? "kongruent" : "phasenwandernd";
-  return `Beat divided by ${t.cycleDiv} · Root Follow ratio ${t.counterDiv} · ${n}/${t.counterDiv} segments active · ${r}`;
-}
-function ale(e, t) {
-  return typeof e?.counterDiv == "number" && Number.isFinite(e.counterDiv)
-    ? Lo(e.counterDiv, t)
-    : Array.isArray(e?.pattern) && e.pattern.length > 0
-      ? Lo(e.pattern.length, t)
-      : typeof e?.every == "number" && Number.isFinite(e.every) && e.every > 1
-        ? Lo(e.every, 1)
-        : Xl.counterDiv;
-}
-function Wy(e, t, n = 1) {
-  const r = t !== null && typeof t == "object" && "counterDiv" in t,
-    a = r ? t.counterDiv : t,
-    o = r ? (t.everyFallback ?? Xl.every) : n,
-    i = Lo(a, Xl.counterDiv);
-  return Array.isArray(e) ? kw(e, i) : hie(o, i);
-}
-function fu(e) {
-  const t = Lo(e?.cycleDiv, Xl.cycleDiv),
-    n = ale(e, t),
-    r = Lo(e?.every ?? n, Xl.every);
-  return {
-    every: r,
-    cycleDiv: t,
-    counterDiv: n,
-    clockMode: hT(e?.clockMode),
-    pattern: Wy(e?.pattern, { counterDiv: n, everyFallback: r })
-  };
-}
-function X0(e) {
-  const t = fu(e);
-  return t.cycleDiv <= 1 && t.counterDiv <= 1 && t.pattern.length === 1 && t.pattern[0] !== 0;
-}
-function EG(e) {
-  const t = fu(e);
-  return X0(t) ? !1 : t.pattern.length > 0 && t.pattern.every((n) => n === 0);
-}
-function ole(e) {
-  const t = Math.max(0.001, Number(e.cycleDurationSec) || 0.001),
-    n = Lo(e.policy.cycleDiv, 1);
-  return Math.max(0.001, t / n);
-}
-function FG(e) {
-  const t = fu(e.policy);
-  return fie(t.pattern, t.counterDiv, e.globalSlot);
-}
-function ile(e) {
-  const t = fu(e.policy),
-    n = X0(t),
-    r = ole({ cycleDurationSec: e.cycleDurationSec, policy: t }),
-    a = Number.isFinite(e.transportAnchorSec) ? e.transportAnchorSec : 0,
-    o = Number.isFinite(e.candidateStartSec) ? e.candidateStartSec : a,
-    i = Math.max(0, Math.floor((o - a + rle) / r)),
-    s = i + 1,
-    l = a + i * r,
-    c = l + r,
-    d = (s - 1) % Math.max(1, t.cycleDiv),
-    p = Math.max(1, t.counterDiv),
-    f = (s - 1) % p,
-    b = f,
-    g = Math.max(0.001, r * p),
-    y = a + Math.floor(i / p) * g,
-    x = y + g;
-  return {
-    bypass: n,
-    globalSlot: s,
-    patternIndex: b,
-    counterIndex: f,
-    cycleSlotIndex: d,
-    slotDurationSec: r,
-    slotStartSec: l,
-    slotEndSec: c,
-    rootFollowWindowDurationSec: g,
-    rootFollowWindowStartSec: y,
-    rootFollowWindowEndSec: x,
-    audible: n || FG({ globalSlot: s, policy: t })
-  };
-}
-function sle(e) {
-  const t = fu({
-      every: e.every ?? e.counterDiv ?? 1,
-      cycleDiv: e.cycleDiv,
-      counterDiv: e.counterDiv ?? e.every,
-      pattern: e.pattern ?? void 0
-    }),
-    n = Math.max(1, Math.min(16, Math.round(e.cycles ?? 3)));
-  return Array.from({ length: n }, (r, a) => {
-    const o = a * t.cycleDiv;
-    return Array.from({ length: t.cycleDiv }, (i, s) =>
-      FG({ globalSlot: o + s + 1, policy: t }) ? "X" : "."
-    ).join("");
-  });
-}
-function lle(e) {
-  const t = fu(e.policy);
-  return e.decision.bypass || !e.decision.audible
-    ? null
-    : {
-        ...e.decision,
-        policy: t,
-        clockMode: t.clockMode,
-        cycleDurationSec: Math.max(0.001, Number(e.cycleDurationSec) || e.decision.slotDurationSec)
-      };
-}
+// TS-MOD-37: impulse raster of Root Follow -> src/ts/runtime/rootFollowRaster.ts
+const {
+  RASTER_DEFAULTS,
+  stepCount: readStepCount,
+  resizeSteps,
+  activeSteps,
+  readClockMode: readRasterClockMode,
+  readRasterPattern,
+  readRasterPolicy,
+  isContinuous: isRasterContinuous,
+  isSilent: isRasterSilent,
+  clockModeLabel: rasterClockModeLabel,
+  describeRaster,
+  rasterPreview
+} = __XenTs_rootFollowRaster;
+
 const cle = 16,
   ule = 32,
   TG = 4,
@@ -146,30 +41,30 @@ function mle({
   onPatternChange: i,
   onClockModeChange: s
 }) {
-  const l = Lo(e),
-    c = Lo(t),
-    d = Wy(n, { counterDiv: c, everyFallback: c }),
-    p = gie(d, c),
-    f = { every: c, cycleDiv: l, counterDiv: c, clockMode: r, pattern: d },
-    b = X0(f),
-    g = EG(f),
+  const l = readStepCount(e),
+    c = readStepCount(t),
+    f = readRasterPolicy({ every: c, cycleDiv: l, counterDiv: c, clockMode: r, pattern: n }),
+    d = f.pattern,
+    p = activeSteps(d),
+    b = isRasterContinuous(f),
+    g = isRasterSilent(f),
     [y, x] = P.useState(!b),
     [A, M] = P.useState(bI);
   P.useEffect(() => {
     b || x(!0);
   }, [b]);
-  const v = sle({ cycleDiv: l, counterDiv: c, pattern: d, cycles: A }),
+  const v = rasterPreview(f, A),
     w = l > 1 && c > 1 && l !== c,
-    R = gI(r),
+    R = rasterClockModeLabel(r),
     k = b ? "Durchgehend — Sync" : g ? `${l}:${c} · muted` : `${l}:${c} · ${p}/${c} active`,
-    I = `${IG({ cycleDiv: l, counterDiv: c, pattern: d, clockMode: r })} · Mute pattern: the figure runs across the full Root Follow cycle while the segment pattern silences parts. Compressed: the figure is condensed into each active segment.`,
+    I = `${describeRaster(f)} · Mute pattern: the figure runs across the full Root Follow cycle while the segment pattern silences parts. Compressed: the figure is condensed into each active segment.`,
     E = (N) => {
-      const W = Lo(N);
+      const W = readStepCount(N);
       a(W);
     },
     F = (N) => {
-      const W = Lo(N);
-      (o(W), i(x4(d, W)));
+      const W = readStepCount(N);
+      (o(W), i(resizeSteps(d, W)));
     },
     G = [
       ["All", () => i(Array.from({ length: c }, () => 1))],
@@ -179,7 +74,7 @@ function mle({
       [
         "Sync",
         () => {
-          (o(l), i(x4(d, l)));
+          (o(l), i(resizeSteps(d, l)));
         }
       ]
     ],
@@ -301,7 +196,7 @@ function mle({
                 steps: d,
                 tone: "violet",
                 maxColumns: cle,
-                onChange: (N) => i(Wy(N, { counterDiv: c, everyFallback: c }))
+                onChange: (N) => i(readRasterPattern(N, c, c))
               }),
               u.jsxs("div", {
                 className: "grid gap-1 rounded border border-violet-900/45 bg-black/15 p-2",
@@ -309,7 +204,7 @@ function mle({
                 children: [
                   u.jsx("span", {
                     className: "text-[10px] uppercase tracking-[0.14em] text-violet-100/55",
-                    title: `${R}${w ? "· phase-drifts against beat" : " · kongruent"}`,
+                    title: `${R} · ${w ? "drifts against the beat" : "in phase with the beat"}`,
                     children: "Interpretation"
                   }),
                   u.jsx("div", {
@@ -535,13 +430,13 @@ function fle(e) {
   const t = BG(e.rootFollowLoopTimeMode),
     n = pT(e.rootFollowGranularSettings),
     r = `${Jx(e.rootFollowGranularSettings)} · ${Zx(e.rootFollowGranularSettings.powerMode)} · ${e.rootFollowGranularSettings.windowMs}/${e.rootFollowGranularSettings.stepMs} ms`,
-    a = IG({
+    a = describeRaster({
       cycleDiv: e.rootFollowImpulsRasterCycleDiv,
       counterDiv: e.rootFollowImpulsRasterEvery,
       pattern: e.rootFollowImpulsRasterPattern,
       clockMode: e.rootFollowImpulsRasterClockMode
     }),
-    o = `Interpretation: ${t} · Impulse Grid: ${a} · Reading: ${gI(e.rootFollowImpulsRasterClockMode)} · Sound Character: ${r} · effective ${e.formatMaterialLoopBars(e.getEffectiveMaterialLoopBars(e.selectedRootFollowLoop, e.rootFollowLoopTimeMode))} bars at ${Math.round(e.quantizeBpm || e.referenceBpm)} BPM`;
+    o = `Interpretation: ${t} · Impulse Grid: ${a} · Reading: ${rasterClockModeLabel(e.rootFollowImpulsRasterClockMode)} · Sound Character: ${r} · effective ${e.formatMaterialLoopBars(e.getEffectiveMaterialLoopBars(e.selectedRootFollowLoop, e.rootFollowLoopTimeMode))} bars at ${Math.round(e.quantizeBpm || e.referenceBpm)} BPM`;
   return u.jsxs("div", {
     className:
       "min-w-0 max-w-full rounded border border-violet-900/50 bg-violet-950/10 p-3 space-y-3",
@@ -621,7 +516,7 @@ function fle(e) {
               " ·",
               u.jsxs("span", {
                 className: "text-violet-300",
-                children: [" ", gI(e.rootFollowImpulsRasterClockMode)]
+                children: [" ", rasterClockModeLabel(e.rootFollowImpulsRasterClockMode)]
               }),
               " ·",
               u.jsxs("span", { className: "text-violet-300", children: [" Density ", n] })
@@ -1197,7 +1092,9 @@ function OG(e) {
       darkForest: () => xle(e.stepCount, r, t)
     }[n]();
   Mle(o, e.descriptors, t);
-  const i = clampUnit(e.baseSwing + e.descriptors.orbitality * 0.05 - e.descriptors.fracture * 0.02);
+  const i = clampUnit(
+    e.baseSwing + e.descriptors.orbitality * 0.05 - e.descriptors.fracture * 0.02
+  );
   const pitchMode = e.pitchMode === "follow-grid" ? "follow-grid" : "classic-semitone",
     tuningId = e.tuningId || "12edo";
   for (const step of o)
@@ -1260,21 +1157,17 @@ function k2(e, t, n) {
 const Cle = (e, t) => {
     const n = e.pressure > 0.55 || e.turbulence > 0.62 || t === "braided",
       r = e.fracture > 0.52 || t === "fractured";
-    return new Array(Qy)
-      .fill(null)
-      .map((a, o) => ({
-        active: o === 0 || o === 8 || (n && (o === 4 || o === 12)) || (r && (o === 10 || o === 14)),
-        accent: o === 0 ? 1 : o === 8 ? 0.9 : 0.6
-      }));
+    return new Array(Qy).fill(null).map((a, o) => ({
+      active: o === 0 || o === 8 || (n && (o === 4 || o === 12)) || (r && (o === 10 || o === 14)),
+      accent: o === 0 ? 1 : o === 8 ? 0.9 : 0.6
+    }));
   },
   kle = (e, t) => {
     const n = e.turbulence * 0.6 + e.fracture * 0.5 + (t === "fractured" ? 0.12 : 0);
-    return new Array(Qy)
-      .fill(null)
-      .map((r, a) => ({
-        active: a === 4 || a === 12 || (n > 0.45 && (a === 7 || a === 15)),
-        accent: a === 4 || a === 12 ? 1 : 0.42 + n * 0.3
-      }));
+    return new Array(Qy).fill(null).map((r, a) => ({
+      active: a === 4 || a === 12 || (n > 0.45 && (a === 7 || a === 15)),
+      accent: a === 4 || a === 12 ? 1 : 0.42 + n * 0.3
+    }));
   },
   Ple = (e, t) => {
     const n = clampUnit(
@@ -1284,16 +1177,11 @@ const Cle = (e, t) => {
         e.turbulence * 0.2 +
         (t === "braided" ? 0.12 : 0)
     );
-    return new Array(Qy)
-      .fill(null)
-      .map((r, a) => ({
-        active:
-          a % 2 === 0 ||
-          n > 0.58 ||
-          (n > 0.42 && a % 4 === 3) ||
-          (t === "fractured" && a % 4 === 1),
-        accent: a % 4 === 0 ? 0.72 : a % 2 === 0 ? 0.52 : 0.34 + n * 0.18
-      }));
+    return new Array(Qy).fill(null).map((r, a) => ({
+      active:
+        a % 2 === 0 || n > 0.58 || (n > 0.42 && a % 4 === 3) || (t === "fractured" && a % 4 === 1),
+      accent: a % 4 === 0 ? 0.72 : a % 2 === 0 ? 0.52 : 0.34 + n * 0.18
+    }));
   },
   Ile = (e, t, n) => {
     const r = Rle(e, n),
@@ -1355,7 +1243,9 @@ function gT(e) {
     i = k2(kle(n, r), a, n.fracture * 0.45),
     s = k2(Ple(n, r), a, n.turbulence * 0.5 + n.orbitality * 0.24),
     l = Ile(n, a, r),
-    c = clampUnit(e.baseSwing + n.orbitality * 0.08 - n.fracture * 0.03 + (r === "braided" ? 0.04 : 0)),
+    c = clampUnit(
+      e.baseSwing + n.orbitality * 0.08 - n.fracture * 0.03 + (r === "braided" ? 0.04 : 0)
+    ),
     d = clampUnit(0.44 + n.cohesion * 0.18 - n.turbulence * 0.12 + n.recurrence * 0.08);
   return {
     barIndex: t,
@@ -2014,7 +1904,8 @@ function nce(e, t = {}) {
       w = A.end - A.start;
     let R = A.start + w * (v * 0.65 + a() * 0.35);
     ((R = Math.round(R * 4) / 4),
-      b.some((O) => Math.abs(O - R) < 0.24) && (R = clampFiniteHi(R + 0.5 + a() * 0.5, 0, n.stepCount - 0.1)),
+      b.some((O) => Math.abs(O - R) < 0.24) &&
+        (R = clampFiniteHi(R + 0.5 + a() * 0.5, 0, n.stepCount - 0.1)),
       b.push(R));
     const k = p[Math.floor(a() * p.length)] ?? 1,
       I = M === "anchor" ? -0.3 : M === "answer" ? 0.2 : a() * 2 - 1,

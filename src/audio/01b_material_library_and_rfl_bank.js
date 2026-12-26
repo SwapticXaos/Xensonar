@@ -505,6 +505,8 @@ function v0e(e) {
     [o, i] = P.useState(() => bs());
   P.useEffect(() => {
     const y = mV(() => i(bs()));
+    // The library may have finished loading between the first render and this subscription.
+    i(bs());
     return () => {
       y();
     };
@@ -1791,21 +1793,7 @@ function UA(e) {
       (window.localStorage.setItem(HS, JSON.stringify(t)), ri("rootFollowBankSync", t));
     } catch {}
 }
-function ige() {
-  if (__XMEM_MR03_ROOT_PILOT)
-    return window.__XenRFLDirect01.clear().then(() => {
-      ri("rootFollowBankSync", YT());
-      return true;
-    });
-  if (typeof window > "u") return;
-  const e = YT();
-  try {
-    window.localStorage.removeItem(HS);
-  } catch {}
-  try {
-    ri("rootFollowBankSync", e);
-  } catch {}
-}
+
 if (__XMEM_MR03_ROOT_PILOT)
   void window.__XenRFLDirect01
     .start(Gp, (bank, status) => {

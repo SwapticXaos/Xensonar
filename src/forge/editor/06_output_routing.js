@@ -170,7 +170,6 @@ function lze(e) {
 }
 function TK() {
   const e = HBe(),
-    t = new Map(uOe().map((a) => [a.machineId, a])),
     n = Object.fromEntries(e.map((a) => [a.id, AR.filter((o) => o.machineId === a.id)])),
     r = Object.fromEntries(e.map((a) => [a.id, uze(a.id)]));
   return {
@@ -181,15 +180,6 @@ function TK() {
       shortLabel: a.shortLabel,
       groupId: sze(a),
       sourceRole: lze(a),
-      runtimeStatus:
-        t.get(a.id)?.status ??
-        gK({
-          machineId: a.id,
-          bodySourceMode: a.bodySourceModes[0],
-          antiBurstStrategy: a.antiBurstStrategy,
-          rootFollowRoute: a.rootFollowRoute,
-          materialRoute: a.materialRoute
-        }).status,
       bodySourceModes: a.bodySourceModes,
       targetIds: Object.entries(a.targetSupport)
         .filter(([, o]) => !!o)

@@ -83,8 +83,7 @@ function REe() {
       audioTapMonitor: T,
       setAudioTapMonitor: _
     } = l,
-    G = null,
-    j = hte();
+    G = null;
   const __f447WaitAudioCommit = __f447UseAudioCommit(i);
   const [installationSoundEnabled, setInstallationSoundEnabled] = P.useState(!1),
     __installationHumMuted = P.useSyncExternalStore(
@@ -102,14 +101,8 @@ function REe() {
     window.addEventListener("xensonar:mycelium-session-engaged", sessionOff);
     return () => window.removeEventListener("xensonar:mycelium-session-engaged", sessionOff);
   }, []);
-  Vke({ audioBurstRuntime: j, room: e, audioCtx: i, audioEventIntakeMonitorRef: O });
-  const {
-      audioBurstRecorder: N,
-      audioPairTherapistStatus: W,
-      setAudioPairTherapistStatus: V,
-      trafficRef: U
-    } = j,
-    [H, q] = P.useState(16),
+  Vke({ room: e, audioCtx: i });
+  const [H, q] = P.useState(16),
     [K, Y] = P.useState(1),
     X = P.useRef(kte()),
     Q = P.useRef(null),
@@ -130,7 +123,7 @@ function REe() {
         }),
       [ue.enabled, ue.snapshot.state, ue.snapshot.ownsLane]
     );
-  const le = P.useRef(ohe()),
+  const le = P.useRef(createFieldClock()),
     {
       metronomePulse: Ae,
       scheduleStableRhythmMetronomePulse: ce,
@@ -356,7 +349,7 @@ function REe() {
         hz = clampNum(Qa(y), 27.5, 3520);
       if (!Number.isFinite(hz) || hz <= 0) return false;
       Sc.current = hz;
-      Re.__xenP7389FastReconnect?.(hz);
+      Re.reconnectRef.current?.(hz);
       return true;
     },
     mi = (ct, _t = {}) => {
@@ -374,7 +367,7 @@ function REe() {
           // Instrument semantics: an accepted keyboard pitch step takes the direct,
           // click-safe path. Mouse gliss retains its original scheduled 26ms glide.
           // Arbitration and keyboard-repeat filtering above remain unchanged.
-          if (_t.keyboardFoundationGesture) Re.__xenP7389FastReconnect?.(wr, "keyboard");
+          if (_t.keyboardFoundationGesture) Re.reconnectRef.current?.(wr, "keyboard");
         }
       }
       if (_t.syncHud !== !1 && !FCe) Dh(Lt);
@@ -484,7 +477,6 @@ function REe() {
       runtimeRef: Q,
       getPressureBias: () => O0(Gd(750)).pressureBias,
       getActiveScheduledToneCount: () => eo.current.length,
-      getPolicy: () => yo.current,
       getAudioContext: () => Lr.current ?? i,
       recordAdaptiveAction: fr,
       emitAttack: (ct, _t, Lt) => ee.current(ct, _t, Lt)
@@ -539,13 +531,12 @@ function REe() {
             ? __XenSynthRegistry.isDirectProvider(__directSound, __directLane)
             : __XenPsyLab.isId(__directSound)
         ) {
-          const __directHz = zhe({
-            baseFreq: ct,
-            isSector: _t,
-            octaveHeld: !1,
-            sourceLane: __directLane,
-            openKeyboardPitch: __keyboardIngress
-          }).playbackFreq;
+          const __directHz = waveToneHz({
+            lineHz: ct,
+            sector: _t,
+            lane: __directLane,
+            exact: __keyboardIngress
+          });
           const __isPreview = Lt?.waveStarterPreview === true;
           const __holdLane = __keyboardIngress ? "klaviatur" : "wellenstart";
           const __thunderActive =
@@ -1157,14 +1148,9 @@ function REe() {
     } = hhe({
       nexusRefs: xn,
       nexusParamsRef: Tt,
-      trafficRef: U,
       setGridTempoBpm: Z,
       setQuantizeGrid: q
-    }),
-    jo = rhe({ particleQuantizeGrid: H }),
-    { performanceCrisisRuntimePolicy: ga } = jo,
-    yo = P.useRef(ga.waveStarter);
-  yo.current = ga.waveStarter;
+    });
   const { exportedDrumConfigs: So, selectedExportedDrumConfig: wl } = Tfe({
       drumConfigId: et.drumConfigId,
       drumConfigMode: et.drumConfigMode,
@@ -1222,7 +1208,6 @@ function REe() {
       monitorTapAnalyserRef: b,
       setAudioEventIntakeMonitor: B,
       setAudioTapMonitor: _,
-      audioBurstRuntime: j,
       postMasterOutput: G,
       rootFollowRuntimeRefs: Re,
       transientRuntimeRef: hl,
@@ -1486,33 +1471,7 @@ function REe() {
     ensureExternalGameRecordingCaptureBus: Gg,
     getLiveMasterBus: hi
   });
-  const {
-      resetAudioPairTherapistRuntime: Gm,
-      rootFollowHealth: hv,
-      workspacePackageActivationReport: fv,
-      clearRootFollowBrowserState: Zu,
-      reactivateRootFollowFromLoadedPackage: Kh
-    } = kbe({
-      audioContextState: Lr.current?.state ?? i?.state ?? "no AudioContext",
-      selectedRootFollowLoop: $u,
-      fallbackSelectedLoopId: et.rootFollowLoopId ?? null,
-      rootFollowLoopActive: !!et.rootFollowLoopActive,
-      rootFollowPreviewActive: Pl,
-      rootFollowPlayfieldInside: fm,
-      rootFollowEntries: qh.rootFollowLoopEntries?.length ?? 0,
-      materialEntries: qh.exportedLoopMaterials ?? [],
-      selectedLoopMaterial: Tc,
-      rootFollowUiStorageKey: Gu,
-      rootFollowRuntimeRefs: Re,
-      materialLoopRuntimeRefs: Ce,
-      updateNParams: Mr,
-      setAudioPairTherapistStatus: V,
-      resetResonanceTransientState: Mm,
-      audioTrafficForensicsRef: U,
-      ensureAudioReady: Bs,
-      prewarmAudioRuntime: Ju
-    }),
-    Ea = Dve({
+  const Ea = Dve({
       ensureAudioReady: Bs,
       ensureRecordingDestination: Hr,
       isEditableTarget: Qp,
@@ -1675,11 +1634,12 @@ function REe() {
     __NodalBallGrid.publish();
   }, [et, dt]);
   (P.useEffect(() => {
-    (!et.waveOvertonesEnabled || et.waveOvertoneMode === "direct") && TT(Wu, "ui-mode-disabled");
+    (!et.waveOvertonesEnabled || et.waveOvertoneMode === "direct") &&
+      (Wu.waveOvertoneArpQueueRef.current = []);
   }, [et.waveOvertonesEnabled, et.waveOvertoneMode]),
     P.useEffect(
       () =>
-        phe({
+        startWaveArp({
           audioCtx: i,
           getAudioCtx: () => Lr.current ?? i,
           room: e,
@@ -1704,8 +1664,7 @@ function REe() {
           freqFromY: Qa,
           clamp: clampNum,
           playNexusAgentTone: Vm,
-          getAudioPressureBias: wk,
-          getParticlePolicy: () => ga.particles
+          getAudioPressureBias: wk
         }),
       [
         i,
@@ -1720,8 +1679,7 @@ function REe() {
         et.agentEnabled,
         et.agentVolumes,
         et.particleSystem,
-        et.churchMode,
-        ga.particles
+        et.churchMode
       ]
     ),
     P.useEffect(() => {
@@ -1755,7 +1713,7 @@ function REe() {
     ensureMyzelPostFxRouter: Fc,
     getForgeSend: () => er.current.forge
   }),
-    ICe({
+    useRootFollowLoop({
       audioCtx: Lr.current ?? i,
       nexusActive: Gr || Pl,
       rootFollowLoopActive: et.rootFollowLoopActive,
@@ -1775,16 +1733,13 @@ function REe() {
       rootFollowImpulsRasterPattern: et.rootFollowImpulsRasterPattern,
       rootFollowImpulsRasterMuted: et.rootFollowImpulsRasterMuted,
       refs: Re,
-      trafficRef: U,
       getRhythmBus: (ct) => hi(ct, "rhythm"),
       ensureMyzelPostFxRouter: Fc,
       getForgeSend: () => er.current.forge,
       rootFollowPreviewActive: Pl,
       rootFollowPlayfieldInside: e === "RESONANCE" && fm,
       getCurrentRootHz: Wh,
-      getAudioPressureBias: wEe,
-      rootFollowPolicy: ga.rootFollow,
-      voiceEngineMode: jo.rootFollowVoiceEngineMode
+      getAudioPressureBias: wEe
     }),
     mZ({
       audioCtx: i,
@@ -1975,9 +1930,8 @@ function REe() {
       readWaveGridTopFrequency: () => Qa(0),
       readWaveBaseFrequency: () => Qa(xn.current.cursorY),
       resolveWaveFrequency: (baseFreq, isSector, octaveHeld, sourceLane = "wave") =>
-        zhe({ baseFreq, isSector, octaveHeld, sourceLane }).playbackFreq,
-      resolveParticleFrequency: (root, ratio) =>
-        NT({ rootFreq: root, ratio, minHz: 80, maxHz: 2400 }).playbackFreq,
+        waveToneHz({ lineHz: baseFreq, sector: isSector, held: octaveHeld, lane: sourceLane }),
+      resolveParticleFrequency: (root, ratio) => particlePitch(root, ratio).playbackFreq,
       getContext: () => Lr.current ?? i,
       ensureReady: Bs,
       getOutput: Hh,
@@ -2098,13 +2052,7 @@ function REe() {
       focusHz: () => {
         const y = Sn.current?.y;
         if (!Number.isFinite(y)) return 0;
-        return zhe({
-          baseFreq: Qa(xm(y)),
-          isSector: !1,
-          octaveHeld: !1,
-          sourceLane: "wave",
-          openKeyboardPitch: !1
-        }).playbackFreq;
+        return waveToneHz({ lineHz: Qa(xm(y)) });
       },
       laneOct: (lane) => (typeof __XenOctaves === "undefined" ? 1 : __XenOctaves.factor(lane)),
       /* PSY-GRID-01: Snap on = the held note steps from Grid tone to Grid tone (as in Room V), no glide through the tones in between */
@@ -2468,7 +2416,6 @@ function REe() {
       installationSharedFieldActive: of,
       topologyRefs: Ir,
       installationFieldConfigRef: un,
-      performanceCrisisRuntimePolicy: ga,
       audioCtxRef: Lr,
       playNexusAgentTone: Vm,
       gridTempoBpm: J,
@@ -2746,8 +2693,6 @@ function REe() {
     } = Zg,
     {
       materialTrackPanelProps: Pv,
-      burstDiagnosticsPanelProps: lf,
-      performanceCrisisPanelProps: cf,
       resonanceControlRuntimeProps: Iv,
       particleSystemRuntimeProps: eb
     } = Yme(
@@ -2768,35 +2713,6 @@ function REe() {
             nexusRefs: xn,
             rhythmForgeSeedRef: wh
           }
-        },
-        burstDiagnostics: {
-          audioTapMonitor: T,
-          audioBurstRecorder: N,
-          audioPairTherapistStatus: W,
-          rootFollowHealth: hv,
-          activeStressScenarioId: j.activeStressScenarioId,
-          onChangeStressScenarioId: j.setActiveStressScenarioId,
-          workspacePackageActivationReport: fv,
-          audioBurstRuntime: j,
-          exportContextSource: {
-            room: e,
-            liveMasteringEnabled: A,
-            gridTempoBpm: J,
-            quantizeGrid: H,
-            particleQuantizeReferenceBars: K,
-            materialLoopActive: et.materialLoopActive,
-            waveSoundEnabled: Mc
-          },
-          recovery: {
-            onRunAudioPairTherapistReset: Gm,
-            onClearRootFollowBrowserState: Zu,
-            onReactivateRootFollowFromPackage: Kh
-          }
-        },
-        performanceCrisis: {
-          uiPolicyState: jo,
-          rootFollowGranulationSource: { nParamsUI: et, updateNParams: Mr },
-          audioBurstRecorder: N
         },
         resonanceControl: {
           state: {
@@ -2864,8 +2780,7 @@ function REe() {
         liveMastering: l
       },
       grooveBass: Pv,
-      recordingTake: Ea.recordingTake,
-      burstDiagnostics: lf
+      recordingTake: Ea.recordingTake
     },
     Ev = { setSelectedWaveOvertonePreset: bo },
     Fv = gme({
@@ -2999,8 +2914,7 @@ function REe() {
       room: e,
       setRoom: t,
       resonanceScreen: Fv,
-      roomScenes: tb,
-      performanceCrisisPanelProps: cf
+      roomScenes: tb
     });
   P.useEffect(() => {
     const selected = et.drumConfigMode === "exported" ? wl : null;
@@ -3236,29 +3150,16 @@ function REe() {
           ? u.jsx(WRe, {
               snapshot: ue.snapshot,
               entrophonSnapshot: fe.snapshot,
-              recorder: N,
-              onStartRecorder: j.start,
-              onStopRecorder: j.stop,
               onMarkAudibleDropout: () => {
                 const ct = performance.now();
-                (j.recordMarker({
-                  room: e,
-                  audioNowSec: i?.currentTime ?? null,
-                  target: null,
-                  intakeState: O.current,
-                  inputPerfNowMs: ct,
+                $j({
+                  source: "runtime-panel",
+                  perfNowMs: ct,
                   handledPerfNowMs: ct,
                   inputQueueDelayMs: 0,
-                  markerSource: "runtime-panel"
-                }),
-                  $j({
-                    source: "runtime-panel",
-                    perfNowMs: ct,
-                    handledPerfNowMs: ct,
-                    inputQueueDelayMs: 0,
-                    audioNowSec: i?.currentTime ?? null,
-                    room: e
-                  }));
+                  audioNowSec: i?.currentTime ?? null,
+                  room: e
+                });
               },
               onTestTone: () => {
                 ue.testTone();

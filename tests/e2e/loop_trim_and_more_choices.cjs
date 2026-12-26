@@ -13,8 +13,9 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   assert.ok(id,'a material is in the session');
   assert.equal(await E(`__XenRackLiveBarEdits.setIntent('${id}',-1,0)`),true);
   await p.waitForTimeout(4500);
-  await p.reload();await p.waitForTimeout(12000);
-  const after=JSON.parse(await E(`JSON.stringify({intent:!!__XenRackLiveBarEdits.intentFor('${id}'),override:!!__XenRackLiveBarEdits.get('${id}')})`));
+  await p.reload();await p.waitForTimeout(3000);
+  // rendering the starter material again takes seconds, and longer on a busy machine
+  let after;for(let i=0;i<80;i++){after=JSON.parse(await E(`JSON.stringify({intent:!!__XenRackLiveBarEdits.intentFor('${id}'),override:!!__XenRackLiveBarEdits.get('${id}')})`));if(after.intent&&after.override)break;await p.waitForTimeout(500)}
   assert.ok(after.intent,'trim intent restored after reload');
   assert.ok(after.override,'trimmed PCM rebuilt after reload (starter material)');
   // "More choices here": the green label and the link both lead to the Nodal Center

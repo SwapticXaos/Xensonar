@@ -75,28 +75,6 @@ function createLegacyBaseline() {
       t.qualityMode === 'fragment' ? 'grainy' : 'flowing'
     );
   }
-  function zbe(e, rs) {
-    const t = e.currentTime + Math.max(0.004, e.minimumLeadInSec);
-    const n = Math.max(0, t - e.nextSliceStart);
-    const r = Math.round(n * 1e4) / 10;
-    if (n <= 5e-4) return { nextSliceStart: e.nextSliceStart, action: 'on-time', lateByMs: 0, stale: false };
-    if (r > e.envelope.staleWindowMs || e.envelope.lateGrainStrategy === 'drop') {
-      return { nextSliceStart: rs({ transportAnchor: e.transportAnchor, stepSec: e.stepSec, earliestStart: t }), action: 'stale-drop-resync', lateByMs: r, stale: true };
-    }
-    if (e.envelope.lateGrainStrategy === 'freeze') {
-      return { nextSliceStart: rs({ transportAnchor: e.transportAnchor, stepSec: e.stepSec, earliestStart: t }), action: 'freeze-resync', lateByMs: r, stale: false };
-    }
-    if (e.envelope.lateGrainStrategy === 'jump') {
-      return { nextSliceStart: rs({ transportAnchor: e.transportAnchor, stepSec: e.stepSec, earliestStart: t }), action: 'jump-current', lateByMs: r, stale: false };
-    }
-    if (e.envelope.lateGrainStrategy === 'smear') {
-      return { nextSliceStart: Math.max(e.currentTime + 0.006, e.nextSliceStart + n * 0.5), action: 'smear-late-window', lateByMs: r, stale: false };
-    }
-    if (e.envelope.preventCatchUpStorm && r > e.envelope.staleWindowMs * 0.5) {
-      return { nextSliceStart: rs({ transportAnchor: e.transportAnchor, stepSec: e.stepSec, earliestStart: t }), action: 'stale-drop-resync', lateByMs: r, stale: true };
-    }
-    return { nextSliceStart: Math.max(e.currentTime + 0.006, e.nextSliceStart), action: 'short-catch-up', lateByMs: r, stale: false };
-  }
   function jbe(e) {
     const t = [...e.events];
     if (t.length <= 1) return t;
@@ -130,104 +108,68 @@ function createLegacyBaseline() {
     }
     return a.filter((c) => s.has(c));
   }
-  return { _be, tW, nW, zbe, jbe };
+  return { _be, tW, nW, jbe };
 }
 
-test('TS-MOD-13 differential parity: 1000 randomized cases match legacy 02_rfl_worklet.js exactly', () => {
+// The one policy the app ever ran with. (Until TS-MOD-35 the module also carried presets and late-window strategies that nothing could select.)
+const POLICY = { densityReductionUnderLoad: 0.12, lateGrainStrategy: 'smear', staleWindowMs: 96, preventCatchUpStorm: true, sourcePresetId: 'balanced' };
+
+test('TS-MOD-13 differential parity: 3000 randomized cases match the old code', () => {
   const mod = loadTsMod13();
   const leg = createLegacyBaseline();
-  const strategies = ['short-catch-up', 'smear', 'jump', 'drop', 'freeze'];
+  const box = { Math, Number, String, Object, Array, Map, Set };
+  vm.runInNewContext(compileOne(path.join(ROOT, 'src/ts/runtime/granularBridgeMath.ts')), box);
+  const sanitize = box.__XenTs_granularBridgeMath.sanitizeGranularSettings;
 
   let seed = 0x51a7c0de;
   const rnd = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  const fakeJr = (s, mode) => ({ ...s, _normalizedMode: mode });
-  const fakeRs = ({ transportAnchor, stepSec, earliestStart }) => {
-    const k = Math.ceil((earliestStart - transportAnchor) / stepSec);
-    return transportAnchor + Math.max(0, k) * stepSec;
-  };
-
   const plain = (v) => JSON.parse(JSON.stringify(v));
   const stateA = { holdUntilSec: 0, heldPressure: 0 };
   const stateB = { holdUntilSec: 0, heldPressure: 0 };
+  let thinned = 0;
 
-  for (let i = 0; i < 1000; i++) {
+  for (let i = 0; i < 3000; i++) {
     const nowSec = i * 0.17;
     const pressureBias = i % 25 === 0 ? Number.NaN : rnd() * 1.2 - 0.1;
-    const hA = mod.applyPressureBiasHysteresisHold({ pressureBias, currentTimeSec: nowSec, state: stateA });
+    const hA = mod.holdPressure(pressureBias, nowSec, stateA);
     const hB = leg._be({ pressureBias, currentTimeSec: nowSec, state: stateB });
-    assert.equal(hA, hB, `hysteresis mismatch at ${i}`);
-    assert.deepEqual(stateA, stateB, `hysteresis state mismatch at ${i}`);
+    assert.equal(hA, hB, `hold mismatch at ${i}`);
+    assert.deepEqual(stateA, stateB, `hold state mismatch at ${i}`);
 
-    const policy = {
-      densityReductionUnderLoad: rnd() * 1.1,
-      lateGrainStrategy: strategies[i % strategies.length],
-      staleWindowMs: rnd() * 200,
-      preventCatchUpStorm: i % 2 === 0,
-      sourcePresetId: i % 3 === 0 ? 'safe' : 'balanced',
-    };
-    const envA = mod.buildRootFollowCrisisRenderEnvelope({ policy, pressureBias: hA });
-    const envB = leg.tW({ policy, pressureBias: hB });
-    assert.deepEqual(plain(envA), plain(envB), `envelope mismatch at ${i}`);
+    const density = mod.densityUnderLoad(hA);
+    const envelope = leg.tW({ policy: POLICY, pressureBias: hB });
+    assert.equal(density, envelope.densityScale, `density mismatch at ${i}`);
 
-    const settings = {
-      preset: 'default',
-      powerMode: 'normal',
+    const settings = sanitize({
       microDensity: 0.4 + rnd() * 0.6,
       maxGrainsPerWindow: 6 + Math.floor(rnd() * 24),
       stepMs: 12 + Math.floor(rnd() * 60),
-      qualityMode: i % 2 === 0 ? 'fragment' : 'flowing',
-    };
+      qualityMode: i % 2 === 0 ? 'fragment' : 'base',
+    });
     assert.deepEqual(
-      plain(mod.applyRootFollowCrisisDensityToGranularSettings({ settings, envelope: envA }, fakeJr)),
-      plain(leg.nW({ settings, envelope: envB }, fakeJr)),
+      plain(mod.thinGranularSettings(settings, density)),
+      plain(leg.nW({ settings, envelope }, sanitize)),
       `granular density mismatch at ${i}`
     );
 
-    const lateArgs = {
-      nextSliceStart: nowSec - rnd() * 0.12 + 0.01,
-      currentTime: nowSec,
-      transportAnchor: 0,
-      stepSec: 0.05 + rnd() * 0.1,
-      minimumLeadInSec: 0.006,
-      envelope: envA,
-    };
-    assert.deepEqual(
-      plain(mod.resolveRootFollowLateWindowStart(lateArgs, fakeRs)),
-      plain(leg.zbe(lateArgs, fakeRs)),
-      `late window mismatch at ${i}`
-    );
-
-    const events = Array.from({ length: 1 + (i % 9) }, (_, idx) => ({
+    const events = Array.from({ length: i % 30 }, (_, idx) => ({
       id: idx,
-      at: nowSec - rnd() * 0.1 + 0.03,
-      cls: ['root', 'fifth', 'overtone'][idx % 3],
+      at: idx === 7 ? Number.NaN : nowSec - rnd() * 0.2 + 0.03,
+      cls: ['root', 'fifth', 'overtone'][Math.floor(rnd() * 3)],
     }));
-    const limArgs = {
-      events,
-      envelope: envA,
-      getEventTime: (ev) => ev.at,
-      currentTime: nowSec,
-      getEventClass: i % 3 === 0 ? undefined : (ev) => ev.cls,
-    };
-    assert.deepEqual(
-      plain(mod.limitRootFollowDirectEventsUnderCrisis(limArgs)),
-      plain(leg.jbe(limArgs)),
-      `event limit mismatch at ${i}`
-    );
+    const getEventTime = (ev) => ev.at;
+    const getEventClass = (ev) => ev.cls;
+    const kept = mod.thinDirectEvents({ events, density, nowSec, getEventTime, getEventClass });
+    assert.deepEqual(plain(kept), plain(leg.jbe({ events, envelope, currentTime: nowSec, getEventTime, getEventClass })), `event limit mismatch at ${i}`);
+    if (kept.length < events.length) thinned += 1;
   }
+  assert.ok(thinned > 500);
 });
 
-test('TS-MOD-13 is wired into source-manifest.json and 02_rfl_worklet.js delegates without inline duplication', () => {
-  const manifest = fs.readFileSync(path.join(ROOT, 'source-manifest.json'), 'utf8');
-  assert.match(manifest, /"src\/ts\/runtime\/rootFollowCrisisPolicy\.ts"/);
-
-  const rflSrc = fs.readFileSync(path.join(ROOT, 'src/audio/02_rfl_worklet.js'), 'utf8');
-  assert.match(rflSrc, /__XenTs_rootFollowCrisisPolicy\.applyPressureBiasHysteresisHold/);
-  assert.match(rflSrc, /__XenTs_rootFollowCrisisPolicy\.buildRootFollowCrisisRenderEnvelope/);
-  assert.match(rflSrc, /__XenTs_rootFollowCrisisPolicy\.applyRootFollowCrisisDensityToGranularSettings/);
-  assert.match(rflSrc, /__XenTs_rootFollowCrisisPolicy\.resolveRootFollowLateWindowStart/);
-  assert.match(rflSrc, /__XenTs_rootFollowCrisisPolicy\.limitRootFollowDirectEventsUnderCrisis/);
+test('TS-MOD-13 is wired into source-manifest.json and bound in 02_rfl_worklet.js', () => {
+  assert.match(fs.readFileSync(path.join(ROOT, 'source-manifest.json'), 'utf8'), /"src\/ts\/runtime\/rootFollowCrisisPolicy\.ts"/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'src/audio/02_rfl_worklet.js'), 'utf8'), /thinDirectEvents,[^;]*= __XenTs_rootFollowCrisisPolicy;/);
 });

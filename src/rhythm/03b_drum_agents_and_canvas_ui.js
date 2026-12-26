@@ -153,7 +153,7 @@ function I2e(e) {
       };
     const a = Ii(r),
       o = yS(e.gridTempoBpm, e.quantizeGrid, e.quantizeReferenceBars ?? 1),
-      i = OH(e.quantizeAnchorRef.current, a);
+      i = finiteOr(e.quantizeAnchorRef.current, a);
     return (
       (e.quantizeAnchorRef.current = i),
       n.forEach((s) => {
@@ -163,8 +163,8 @@ function I2e(e) {
             fallbackResidentSound: e.config.residentSound
           }),
           c = `resident:${s.targetId}:${s.sourceKind}`,
-          d = _H({ nowSec: a, stepSec: o, anchorSec: i, sourceKey: c, targetKind: "resident" });
-        zH(e.waveCollisionQueueRef.current, {
+          d = hitDueTime({ nowSec: a, stepSec: o, anchorSec: i, sourceKey: c, targetKind: "resident" });
+        queueHit(e.waveCollisionQueueRef.current, {
           dueTime: d.dueTime,
           macroDueTime: d.macroDueTime,
           sourceKey: c,
@@ -205,80 +205,6 @@ function I2e(e) {
     { residentEventCount: n.length, queuedEventCount: 0, directEventCount: n.length, quantized: !1 }
   );
 }
-const E2e = {
-    passThroughCount: 5,
-    denseFrameMaxIntents: 10,
-    strongGainThreshold: 0.68,
-    diversityBonus: 0.075
-  },
-  F2e = (e) => e.particleMute,
-  T2e = (e) => e.quantizeOn || e.particleMute;
-function oE(e, t) {
-  const n = Math.max(0, t.agentVolumes[e.agentIndex] ?? 1),
-    r = t.agentEnabled[e.agentIndex] === !1 ? 0 : 1,
-    a = e.sourceKind === "sector" ? 1.035 : 1,
-    o = t.performancePolicy?.preferDiverseImpacts
-      ? 1 + (t.performancePolicy.diversityBonus ?? 0)
-      : 1;
-  return r * a * o * Math.pow(Math.max(0, e.waveGain), 1.35) * Math.sqrt(Math.max(0.01, n));
-}
-function L2e(e, t) {
-  const n = { ...E2e, ...(t.performancePolicy ?? {}) },
-    r = e.filter((g) => t.agentEnabled[g.agentIndex] !== !1 && oE(g, t) > 0);
-  if (r.length <= n.passThroughCount) return r.length;
-  const a = Math.max(
-      0,
-      Math.min(
-        1,
-        (r.length - n.passThroughCount) / Math.max(1, n.denseFrameMaxIntents + n.passThroughCount)
-      )
-    ),
-    o = DH(t.performancePolicy, a, "audio-intent"),
-    i = (g, y = n.passThroughCount) =>
-      Math.min(r.length, Math.max(Math.max(1, y), Math.round(g * o)));
-  if (n.crisisMode === "off")
-    return i(
-      Math.min(r.length, Math.max(n.passThroughCount, n.denseFrameMaxIntents)),
-      n.passThroughCount
-    );
-  const s = r.filter((g) => g.waveGain >= n.strongGainThreshold).length,
-    l = n.passThroughCount + Math.floor(Math.sqrt(r.length)),
-    c = Math.ceil(s * 0.5),
-    d = n.smoothBeforeThin ? Math.min(3, Math.ceil((n.maxMicroDelayMs ?? 0) / 8)) : 0,
-    p =
-      n.crisisMode === "quantization-liberation"
-        ? Math.min(3, n.liberationMaxEventsPerWindow ?? 0)
-        : 0,
-    f = Math.min(
-      r.length,
-      Math.max(1, n.denseFrameMaxIntents),
-      Math.max(n.passThroughCount + 1, l + c + d + p)
-    ),
-    b = n.loadReduction?.preserveStrongImpacts
-      ? Math.min(f, Math.max(n.passThroughCount, Math.ceil(s * 0.55)))
-      : n.passThroughCount;
-  return i(f, b);
-}
-function B2e(e) {
-  const { candidates: t, params: n } = e;
-  if (F2e(n) || t.length === 0) return [];
-  const r = L2e(t, n);
-  if (t.length <= r) return t.filter((s) => n.agentEnabled[s.agentIndex] !== !1);
-  const a = [],
-    o = new Set(),
-    i = [...t]
-      .filter((s) => n.agentEnabled[s.agentIndex] !== !1)
-      .sort((s, l) => oE(l, n) - oE(s, n));
-  for (const s of i) {
-    if (a.length >= r) break;
-    o.has(s.agentIndex) || (a.push(s), o.add(s.agentIndex));
-  }
-  for (const s of i) {
-    if (a.length >= r) break;
-    a.includes(s) || a.push(s);
-  }
-  return a.sort((s, l) => s.agentIndex - l.agentIndex);
-}
 function D2e(e) {
   const { candidate: t, params: n, onParticleTone: r } = e,
     { agent: a, agentIndex: o, targetFreq: i, waveGain: s } = t;
@@ -288,11 +214,11 @@ function D2e(e) {
     (a.lastAudioIntentGain = s),
     (a.lastAudioIntentX = t.x),
     (a.lastAudioIntentY = t.y),
-    T2e(n))
+    n.quantizeOn || n.particleMute)
   )
     return;
   const l = n.particleVolume * (n.agentVolumes[o] ?? 1) * Math.pow(s, 2.2),
-    c = NT({ rootFreq: i, ratio: a.ratio, minHz: 80, maxHz: 2400 });
+    c = particlePitch(i, a.ratio);
   r({
     agentIndex: o,
     playbackFreq: c.playbackFreq,
@@ -455,7 +381,7 @@ function N2e(e) {
       I.history.push(pt);
     } else I.history.push({ x: I.x, y: I.y });
   }
-  const R = B2e({ candidates: y, params: n });
+  const R = selectAudibleHits(y, n);
   for (const k of R) D2e({ candidate: k, params: n, onParticleTone: f });
 }
 const __xenAgentHueCache = { sig: "", hues: [] },
@@ -684,11 +610,9 @@ function iO(e, t) {
 }
 function G2e(e) {
   const { ctx: t, state: n, clockState: r, frameNowMs: a } = e,
-    o = ihe(r, a),
-    i = o.steps;
+    o = advanceFieldClock(r, a);
   return {
     fieldStepFrame: o,
-    fieldSteps: i,
     advanceFieldWaveStep: (c) => {
       if (n.ripples.length) {
         let w = 0;
@@ -806,7 +730,6 @@ function H2e(e) {
       installationSharedFieldActive: l,
       topologyRefs: c,
       installationFieldConfigRef: d,
-      performanceCrisisRuntimePolicy: p,
       audioCtx: f,
       audioCtxRef: b,
       playNexusAgentTone: g,
@@ -818,7 +741,6 @@ function H2e(e) {
     } = e,
     {
       fieldStepFrame: w,
-      fieldSteps: R,
       advanceFieldWaveStep: k,
       renderFieldWaves: I
     } = G2e({ ctx: t, state: n, clockState: s, frameNowMs: a }),
@@ -832,8 +754,8 @@ function H2e(e) {
   __XenNodalSurfaces.warmWaveField(b.current ?? f);
   if (n.ripples.length || n.sectorPulses.length)
     __XenNodalSurfaces.warmParticleField(n.agents, i, b.current ?? f, e, ny, k9);
-  for (const L of R)
-    (k(L.motionScale),
+  for (const stepTimeMs of w.stepTimesMs)
+    (k(FIELD_STEP_MOTION),
       _2e({
         ctx: t,
         state: n,
@@ -844,13 +766,12 @@ function H2e(e) {
           agentEnabled: r.agentEnabled,
           quantizeOn: r.quantizeOn,
           particleMute: r.particleMute,
-          echoOn: r.echoOn,
-          performancePolicy: p.particles
+          echoOn: r.echoOn
         },
-        frameNowMs: L.nowMs,
+        frameNowMs: stepTimeMs,
         t: o,
-        particleMotionScale: L.motionScale,
-        waveMotionScale: L.motionScale,
+        particleMotionScale: FIELD_STEP_MOTION,
+        waveMotionScale: FIELD_STEP_MOTION,
         baseWaveSpeed: ny,
         targetFreq: i,
         installationAttractors: F,
@@ -882,13 +803,12 @@ function H2e(e) {
         agentEnabled: r.agentEnabled,
         quantizeOn: r.quantizeOn,
         particleMute: r.particleMute,
-        echoOn: r.echoOn,
-        performancePolicy: p.particles
+        echoOn: r.echoOn
       },
       frameNowMs: a,
       t: o,
-      particleMotionScale: w.motionScale,
-      waveMotionScale: w.motionScale,
+      particleMotionScale: FIELD_STEP_MOTION,
+      waveMotionScale: FIELD_STEP_MOTION,
       presentationAlpha: w.renderAlpha,
       echoOn: r.echoOn,
       delayNode: n.delayNode
@@ -1785,7 +1705,6 @@ function W2e(e) {
     installationSharedFieldActive: A,
     topologyRefs: M,
     installationFieldConfigRef: v,
-    performanceCrisisRuntimePolicy: w,
     audioCtxRef: R,
     playNexusAgentTone: k,
     gridTempoBpm: I,
@@ -1877,7 +1796,6 @@ function W2e(e) {
             installationSharedFieldActive: A,
             topologyRefs: M,
             installationFieldConfigRef: v,
-            performanceCrisisRuntimePolicy: w,
             audioCtx: t,
             audioCtxRef: R,
             playNexusAgentTone: k,

@@ -1203,13 +1203,7 @@ function WPe(e) {
 } /* P9-C1: independent minimum requirements combine by maximum; an ATT request
    must never shorten the pressure-protection lookahead or start lead. */
 function qPe(e) {
-  const t = sM({
-      audioCtx: e.audioCtx,
-      bpm: e.bpm,
-      quantizeGrid: 16,
-      currentAnchorSec: GPe,
-      laneId: Gj.RHYTHM_PATTERN
-    }),
+  const t = readGridClock({ nowSec: Ii(e.audioCtx), bpm: e.bpm, grid: 16, anchorSec: GPe }),
     n = t.quantizeStepSec,
     r = Number.isFinite(e.nextStep ?? NaN) ? Number(e.nextStep) : Math.ceil(t.audioNowSec / n),
     a = r,

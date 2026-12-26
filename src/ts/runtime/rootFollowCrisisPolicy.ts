@@ -1,287 +1,136 @@
-/* TS-MOD-13: Root-Follow Pressure-Adaptive Load Shedding & Late-Slice Resync Policy.
-   BDAR evolutionary recombination combining:
-   - Historical donor A (origin/reference/ts-400.2:
-     src/features/xensonar/rootFollow/rootFollowCrisisRenderPolicy.ts):
-     clean domain contracts & algorithms (buildRootFollowCrisisRenderEnvelope,
-     applyRootFollowCrisisDensityToGranularSettings, resolveRootFollowLateWindowStart,
-     limitRootFollowDirectEventsUnderCrisis).
-   - Post-September main carrier innovation (src/audio/02_rfl_worklet.js `_be`):
-     applyPressureBiasHysteresisHold (hysteresis hold-and-decay so pressure shedding
-     does not chatter across the 0.72 trigger threshold).
-   Built by tools/ts_module.cjs into __XenTs_rootFollowCrisisPolicy.
-   Zone: WARM (control-rate scheduler/window planning; zero DOM reads/writes). */
+/* TS-MOD-13: what Root Follow gives up while audio is under load.
+     1. pressure     held for a moment after a peak, so that the limits do not flicker
+     2. density      fewer grains and fewer notes, spread fairly over the tracks
+     3. root pitch   changes only on a coarse grid
+   Originals (origin/reference/ts-400.2): src/features/xensonar/rootFollow/rootFollowCrisisRenderPolicy.ts,
+     src/features/xensonar/performanceCrisis/crisisQuantizationFallbackPolicy.ts. The pressure hold is newer than the original.
+   There is one fixed policy. Its presets lived in a panel that is gone. The handling of late windows is gone too: the scheduler never
+     plans a window closer than its lead (`nextWindowTime` in rootFollowMaterial.ts).
+   Zone: WARM (once per scheduler tick; no DOM). */
 
-import { clampFinite as clampCrisisNumber } from '../core/numeric';
-export { clampFinite as clampCrisisNumber } from '../core/numeric';
+import { clampFinite } from '../core/numeric';
+import { sanitizeGranularSettings } from './granularBridgeMath';
 
-export type CrisisCatchUpStrategy = 'short-catch-up' | 'smear' | 'jump' | 'drop' | 'freeze';
+const HOLD_FROM_PRESSURE = 0.72;
+const HOLD_SEC = 1.25;
+const SHED_FROM_PRESSURE = 0.54;
+const SHED_FULLY_AT_PRESSURE = 0.98;
+const MAX_DENSITY_LOSS = 0.12;
+const FULL_DENSITY = 0.997;
+const STALE_EVENT_SEC = 0.096;
 
-export interface RootFollowRuntimePolicyLike {
-  readonly densityReductionUnderLoad?: number;
-  readonly lateGrainStrategy?: CrisisCatchUpStrategy;
-  readonly staleWindowMs?: number;
-  readonly preventCatchUpStorm?: boolean;
-  readonly sourcePresetId?: string;
-}
+/* ============================================================================
+ * 1. Pressure
+ * ========================================================================== */
 
-export interface RootFollowCrisisRenderEnvelope {
-  readonly pressure: number;
-  readonly densityScale: number;
-  readonly densityReduction: number;
-  readonly lateGrainStrategy: CrisisCatchUpStrategy;
-  readonly staleWindowMs: number;
-  readonly preventCatchUpStorm: boolean;
-  readonly sourcePresetId: string;
-}
-
-export interface PressureBiasHysteresisState {
+export interface PressureHold {
   holdUntilSec: number;
   heldPressure: number;
 }
 
-export interface PressureBiasHysteresisInput {
-  readonly pressureBias: number;
-  readonly currentTimeSec: number;
-  readonly state: PressureBiasHysteresisState;
-  readonly triggerPressure?: number;
-  readonly holdSec?: number;
-}
-
-export interface RootFollowGranularSettingsLike {
-  readonly preset?: string;
-  readonly powerMode?: string;
-  readonly microDensity: number;
-  readonly maxGrainsPerWindow: number;
-  readonly stepMs: number;
-  readonly qualityMode?: string;
-  readonly [key: string]: unknown;
-}
-
-export type RootFollowLateWindowAction =
-  | 'on-time'
-  | 'short-catch-up'
-  | 'smear-late-window'
-  | 'jump-current'
-  | 'stale-drop-resync'
-  | 'freeze-resync';
-
-export interface RootFollowLateWindowDecision {
-  readonly nextSliceStart: number;
-  readonly action: RootFollowLateWindowAction;
-  readonly lateByMs: number;
-  readonly stale: boolean;
-}
-
-export interface RootFollowGridSliceQuery {
-  readonly transportAnchor: number;
-  readonly stepSec: number;
-  readonly earliestStart: number;
-}
-
-/** Hermite smoothstep from edge0 to edge1 evaluated at value. */
-export function crisisSmoothstep(edge0: number, edge1: number, value: number): number {
-  if (edge0 === edge1) return value >= edge1 ? 1 : 0;
-  const x = clampCrisisNumber((value - edge0) / (edge1 - edge0), 0, 1);
-  return x * x * (3 - 2 * x);
-}
-
-/**
- * Post-September main carrier innovation (`_be`):
- * Applies hysteresis hold-and-decay to audio pressure bias so shedding does not chatter.
- */
-export function applyPressureBiasHysteresisHold(input: PressureBiasHysteresisInput): number {
-  const pressure = clampCrisisNumber(input.pressureBias, 0, 1);
-  const nowSec = Number.isFinite(input.currentTimeSec) ? input.currentTimeSec : 0;
-  const trigger = clampCrisisNumber(input.triggerPressure ?? 0.72, 0.54, 1);
-  const holdSec = clampCrisisNumber(input.holdSec ?? 1.25, 0.25, 3);
-  if (pressure >= trigger) {
-    input.state.holdUntilSec = nowSec + holdSec;
-    input.state.heldPressure = Math.max(input.state.heldPressure, pressure);
+/** The pressure to act on: after a peak it falls off over a good second instead of at once. */
+export function holdPressure(pressureBias: number, nowSec: number, hold: PressureHold): number {
+  const pressure = clampFinite(pressureBias, 0, 1);
+  if (pressure >= HOLD_FROM_PRESSURE) {
+    hold.holdUntilSec = nowSec + HOLD_SEC;
+    hold.heldPressure = Math.max(hold.heldPressure, pressure);
     return pressure;
   }
-  if (nowSec < input.state.holdUntilSec && input.state.heldPressure > 0) {
-    const remaining = clampCrisisNumber((input.state.holdUntilSec - nowSec) / holdSec, 0, 1);
-    const decayed = 0.54 + (input.state.heldPressure - 0.54) * remaining;
-    return Math.max(pressure, decayed);
+  if (nowSec < hold.holdUntilSec && hold.heldPressure > 0) {
+    const share = clampFinite((hold.holdUntilSec - nowSec) / HOLD_SEC, 0, 1);
+    return Math.max(pressure, SHED_FROM_PRESSURE + (hold.heldPressure - SHED_FROM_PRESSURE) * share);
   }
-  input.state.holdUntilSec = 0;
-  input.state.heldPressure = 0;
+  hold.holdUntilSec = 0;
+  hold.heldPressure = 0;
   return pressure;
 }
 
-/** Maps current pressure bias + runtime policy into a grain density scale in [0.34, 1.0]. */
-export function buildRootFollowCrisisRenderEnvelope(args: {
-  readonly policy: RootFollowRuntimePolicyLike | null | undefined;
-  readonly pressureBias: number;
-}): RootFollowCrisisRenderEnvelope {
-  const pressure = clampCrisisNumber(args.pressureBias, 0, 1);
-  const policy = args.policy;
-  const densityReduction = clampCrisisNumber(policy?.densityReductionUnderLoad ?? 0, 0, 0.85);
-  const densityPressure = crisisSmoothstep(0.54, 0.98, pressure);
-  const densityScale = clampCrisisNumber(1 - densityReduction * densityPressure, 0.34, 1);
-  return {
-    pressure,
-    densityScale,
-    densityReduction,
-    lateGrainStrategy: policy?.lateGrainStrategy ?? 'short-catch-up',
-    staleWindowMs: clampCrisisNumber(policy?.staleWindowMs ?? 38, 8, 160),
-    preventCatchUpStorm: policy?.preventCatchUpStorm ?? true,
-    sourcePresetId: policy?.sourcePresetId ?? 'balanced',
-  };
+/* ============================================================================
+ * 2. Density
+ * ========================================================================== */
+
+/** 1 without load, down to 0.88 at full pressure. */
+export function densityUnderLoad(pressureBias: number): number {
+  const x = clampFinite((clampFinite(pressureBias, 0, 1) - SHED_FROM_PRESSURE) / (SHED_FULLY_AT_PRESSURE - SHED_FROM_PRESSURE), 0, 1);
+  return 1 - MAX_DENSITY_LOSS * (x * x * (3 - 2 * x));
 }
 
-/** Scales granular density, max grains, and step spacing down under load. */
-export function applyRootFollowCrisisDensityToGranularSettings<
-  T extends RootFollowGranularSettingsLike
->(
-  args: {
-    readonly settings: T;
-    readonly envelope: RootFollowCrisisRenderEnvelope;
-  },
-  normalizeSettings: (next: T, modeHint: 'grainy' | 'flowing') => T
-): T {
-  const { settings, envelope } = args;
-  if (envelope.densityReduction <= 0.001 || envelope.densityScale >= 0.997) return settings;
-  const densityScale = envelope.densityScale;
-  return normalizeSettings(
+type GranularSettings = ReturnType<typeof sanitizeGranularSettings>;
+
+/** Fewer grains, farther apart. */
+export function thinGranularSettings(settings: GranularSettings, density: number): GranularSettings {
+  if (density >= FULL_DENSITY) return settings;
+  return sanitizeGranularSettings(
     {
       ...settings,
       preset: 'custom',
       powerMode: 'custom',
-      microDensity: Number((settings.microDensity * densityScale).toFixed(3)),
-      maxGrainsPerWindow: Math.max(4, Math.round(settings.maxGrainsPerWindow * densityScale)),
-      stepMs: Math.round(settings.stepMs / Math.max(0.52, densityScale)),
+      microDensity: Number((settings.microDensity * density).toFixed(3)),
+      maxGrainsPerWindow: Math.max(4, Math.round(settings.maxGrainsPerWindow * density)),
+      stepMs: Math.round(settings.stepMs / density),
     },
     settings.qualityMode === 'fragment' ? 'grainy' : 'flowing'
   );
 }
 
-/**
- * Resolves a late granular slice start according to policy (`drop`, `freeze`, `jump`, `smear`,
- * or `short-catch-up`) while preventing catch-up bursts after main-thread stalls.
- */
-export function resolveRootFollowLateWindowStart(
-  args: {
-    readonly nextSliceStart: number;
-    readonly currentTime: number;
-    readonly transportAnchor: number;
-    readonly stepSec: number;
-    readonly minimumLeadInSec: number;
-    readonly envelope: RootFollowCrisisRenderEnvelope;
-  },
-  firstSliceOnGridAtOrAfter: (query: RootFollowGridSliceQuery) => number
-): RootFollowLateWindowDecision {
-  const safeStart = args.currentTime + Math.max(0.004, args.minimumLeadInSec);
-  const lateBySec = Math.max(0, safeStart - args.nextSliceStart);
-  const lateByMs = Math.round(lateBySec * 10000) / 10;
+/** Drops notes that are too late. Under load it also drops some of the rest, taking turns between the classes so that none falls silent. */
+export function thinDirectEvents<T>(input: {
+  readonly events: readonly T[];
+  readonly density: number;
+  readonly nowSec: number;
+  readonly getEventTime: (event: T) => number;
+  readonly getEventClass: (event: T) => string;
+}): T[] {
+  const { events, density, getEventTime, getEventClass } = input;
+  if (events.length <= 1) return [...events];
+  const fresh = events.filter((event) => !(getEventTime(event) < input.nowSec - STALE_EVENT_SEC));
+  const kept = fresh.length > 0 ? fresh : events.slice(-1);
+  if (density >= FULL_DENSITY) return kept;
 
-  if (lateBySec <= 0.0005) {
-    return { nextSliceStart: args.nextSliceStart, action: 'on-time', lateByMs: 0, stale: false };
+  const classes = new Map<string, T[]>();
+  for (const event of kept) {
+    const name = getEventClass(event);
+    const list = classes.get(name);
+    if (list) list.push(event);
+    else classes.set(name, [event]);
   }
-  if (lateByMs > args.envelope.staleWindowMs || args.envelope.lateGrainStrategy === 'drop') {
-    return {
-      nextSliceStart: firstSliceOnGridAtOrAfter({
-        transportAnchor: args.transportAnchor,
-        stepSec: args.stepSec,
-        earliestStart: safeStart,
-      }),
-      action: 'stale-drop-resync',
-      lateByMs,
-      stale: true,
-    };
+  const budget = Math.max(1, Math.ceil(kept.length * density), classes.size);
+  const chosen = new Set<T>();
+  for (let turn = 0; chosen.size < budget; turn += 1) {
+    for (const list of classes.values()) if (turn < list.length && chosen.size < budget) chosen.add(list[turn]);
+    if (turn >= kept.length) break;
   }
-  if (args.envelope.lateGrainStrategy === 'freeze') {
-    return {
-      nextSliceStart: firstSliceOnGridAtOrAfter({
-        transportAnchor: args.transportAnchor,
-        stepSec: args.stepSec,
-        earliestStart: safeStart,
-      }),
-      action: 'freeze-resync',
-      lateByMs,
-      stale: false,
-    };
-  }
-  if (args.envelope.lateGrainStrategy === 'jump') {
-    return {
-      nextSliceStart: firstSliceOnGridAtOrAfter({
-        transportAnchor: args.transportAnchor,
-        stepSec: args.stepSec,
-        earliestStart: safeStart,
-      }),
-      action: 'jump-current',
-      lateByMs,
-      stale: false,
-    };
-  }
-  if (args.envelope.lateGrainStrategy === 'smear') {
-    return {
-      nextSliceStart: Math.max(args.currentTime + 0.006, args.nextSliceStart + lateBySec * 0.5),
-      action: 'smear-late-window',
-      lateByMs,
-      stale: false,
-    };
-  }
-  if (args.envelope.preventCatchUpStorm && lateByMs > args.envelope.staleWindowMs * 0.5) {
-    return {
-      nextSliceStart: firstSliceOnGridAtOrAfter({
-        transportAnchor: args.transportAnchor,
-        stepSec: args.stepSec,
-        earliestStart: safeStart,
-      }),
-      action: 'stale-drop-resync',
-      lateByMs,
-      stale: true,
-    };
-  }
-  return {
-    nextSliceStart: Math.max(args.currentTime + 0.006, args.nextSliceStart),
-    action: 'short-catch-up',
-    lateByMs,
-    stale: false,
-  };
+  return kept.filter((event) => chosen.has(event));
 }
 
-/** Filters stale scheduled events and thins excess events round-robin by class under load. */
-export function limitRootFollowDirectEventsUnderCrisis<T>(args: {
-  readonly events: readonly T[];
-  readonly envelope: RootFollowCrisisRenderEnvelope;
-  readonly getEventTime: (event: T) => number;
-  readonly currentTime: number;
-  readonly getEventClass?: (event: T) => string;
-}): T[] {
-  const events = [...args.events];
-  if (events.length <= 1) return events;
+/* ============================================================================
+ * 3. Root pitch
+ * ========================================================================== */
 
-  const staleCutoff = args.currentTime - args.envelope.staleWindowMs / 1000;
-  const fresh = events.filter((ev) => {
-    const t = args.getEventTime(ev);
-    return !Number.isFinite(t) || t >= staleCutoff;
-  });
-  const source = fresh.length > 0 ? fresh : events.slice(-1);
-  if (args.envelope.densityScale >= 0.997) return source;
+export interface HeldRootState {
+  value: number | null;
+  lastAcceptedTimeSec: number | null;
+}
 
-  const maxEvents = Math.max(1, Math.ceil(source.length * args.envelope.densityScale));
-  if (!args.getEventClass) return source.slice(0, maxEvents);
-
-  const groups = new Map<string, T[]>();
-  for (const ev of source) {
-    const key = args.getEventClass(ev);
-    const list = groups.get(key) ?? [];
-    list.push(ev);
-    groups.set(key, list);
+/** Under load the root pitch changes only on a grid of 1/32 bar (from pressure 0.72) or 1/16 bar (from 0.94). */
+export function holdRootUnderPressure(input: {
+  readonly liveHz: number;
+  readonly nowSec: number;
+  readonly anchorSec: number;
+  readonly bpm: number;
+  readonly pressureBias: number;
+  readonly state: HeldRootState;
+}): { value: number; held: boolean; onGrid: boolean } {
+  const { state, nowSec, anchorSec } = input;
+  const pressure = clampFinite(input.pressureBias, 0, 1);
+  const onGrid = pressure >= 0.72;
+  const live = Number.isFinite(input.liveHz) ? input.liveHz : (state.value ?? 220);
+  if (onGrid && state.value !== null && state.lastAcceptedTimeSec !== null && Number.isFinite(state.lastAcceptedTimeSec)) {
+    const stepSec = 240 / clampFinite(input.bpm, 20, 320) / (pressure >= 0.94 ? 16 : 32);
+    const stepAt = (timeSec: number): number => Math.floor((timeSec - anchorSec) / stepSec);
+    if (stepAt(nowSec) <= stepAt(state.lastAcceptedTimeSec)) return { value: state.value, held: true, onGrid };
   }
-  const selected = new Set<T>();
-  const budget = Math.max(maxEvents, groups.size);
-  for (let index = 0; selected.size < budget; index += 1) {
-    let found = false;
-    for (const list of groups.values()) {
-      if (list[index] && selected.size < budget) {
-        selected.add(list[index]);
-        found = true;
-      }
-    }
-    if (!found) break;
-  }
-  return source.filter((ev) => selected.has(ev));
+  state.value = live;
+  state.lastAcceptedTimeSec = nowSec;
+  return { value: live, held: false, onGrid };
 }

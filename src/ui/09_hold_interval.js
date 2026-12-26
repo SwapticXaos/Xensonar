@@ -6,7 +6,7 @@
  * Both are tuned with the Thunder Mode slot cards (iT): right-click a card opens its fretless ±1 octave ruler
  * with the JI marks, right-click again resets it to 0.
  * The hold itself stays the one boolean of the Live Room (waveStartOctaveHoldRef); only its FACTOR comes from
- * here (zhe, Psy Lab glide). */
+ * here (waveToneHz, Psy Lab glide). */
 const __XenHoldInterval = (() => {
   const KEY = 'xensonar.holdInterval.v1';
   const DEFAULT = Object.freeze([1200, -1200]);

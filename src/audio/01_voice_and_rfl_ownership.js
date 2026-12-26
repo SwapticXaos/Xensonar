@@ -5,594 +5,6 @@
  * Manages material voice mix/pitch/pan binding, active voice leases, and LRF52 ownership.
  */
 
-const __wave39MakeBodyProfile = (e) => {
-  switch (e) {
-    case "bell_tone":
-      return En("wave-bell", {
-        duration: 0.34,
-        attack: 0.004,
-        q: 5.2,
-        highpassHz: 180,
-        lowpassHz: 5200,
-        bodyGain: 0.9,
-        voices: [
-          { type: "sine", ratio: 1, gain: 0.78 },
-          { type: "triangle", ratio: 2.02, gain: 0.34, delay: 0.012 }
-        ]
-      });
-    case "deep_sub":
-      return En("wave-sub", {
-        duration: 0.42,
-        attack: 0.01,
-        q: 2.2,
-        highpassHz: 40,
-        lowpassHz: 1200,
-        bodyGain: 1.18,
-        voices: [
-          { type: "sine", ratio: 0.5, gain: 1 },
-          { type: "triangle", ratio: 0.74, gain: 0.34, delay: 0.018 }
-        ]
-      });
-    case "vibrato_glass":
-      return En("wave-vibrato-glass", {
-        duration: 0.3,
-        attack: 0.006,
-        q: 4.8,
-        highpassHz: 220,
-        lowpassHz: 5600,
-        noiseGain: 0.04,
-        bodyGain: 0.92,
-        voices: [
-          { type: "triangle", ratio: 1, gain: 0.7 },
-          { type: "sine", ratio: 2.01, gain: 0.28, detuneCents: 8, delay: 0.015 }
-        ]
-      });
-    case "tape_halo":
-      return En("wave-tape", {
-        duration: 0.4,
-        attack: 0.01,
-        q: 3.1,
-        highpassHz: 90,
-        lowpassHz: 2600,
-        noiseGain: 0.08,
-        bodyGain: 0.94,
-        voices: [
-          { type: "triangle", ratio: 1, gain: 0.72 },
-          { type: "sine", ratio: 1.5, gain: 0.24, delay: 0.03 }
-        ]
-      });
-    case "membrane_thump":
-      return En("wave-thump", {
-        duration: 0.18,
-        attack: 0.002,
-        q: 1.9,
-        highpassHz: 35,
-        lowpassHz: 900,
-        noiseGain: 0.03,
-        bodyGain: 1.22,
-        voices: [
-          { type: "triangle", ratio: 0.5, gain: 1 },
-          { type: "sine", ratio: 1, gain: 0.32 }
-        ]
-      });
-    case "reed_sigh":
-      return En("wave-reed", {
-        duration: 0.26,
-        attack: 0.004,
-        q: 3.9,
-        highpassHz: 140,
-        lowpassHz: 2200,
-        noiseGain: 0.11,
-        bodyGain: 1.04,
-        voices: [
-          { type: "square", ratio: 1, gain: 0.6 },
-          { type: "triangle", ratio: 1.48, gain: 0.24, delay: 0.015 }
-        ]
-      });
-    case "spark_chime":
-      return En("wave-spark", {
-        duration: 0.16,
-        attack: 0.002,
-        q: 6.2,
-        highpassHz: 280,
-        lowpassHz: 6400,
-        noiseGain: 0.06,
-        bodyGain: 0.82,
-        voices: [
-          { type: "sine", ratio: 1, gain: 0.64 },
-          { type: "triangle", ratio: 2.48, gain: 0.2 },
-          { type: "sine", ratio: 3.72, gain: 0.14, delay: 0.01 }
-        ]
-      });
-    case "kalimba_tine":
-      return En("wave-kalimba-tine", {
-        duration: 0.22,
-        attack: 0.002,
-        q: 4.6,
-        highpassHz: 180,
-        lowpassHz: 3600,
-        noiseGain: 0.02,
-        bodyGain: 0.9,
-        voices: [
-          { type: "triangle", ratio: 1, gain: 0.72 },
-          { type: "sine", ratio: 2.02, gain: 0.2, delay: 0.012 }
-        ]
-      });
-    case "gong_wash":
-      return En("wave-gong-wash", {
-        duration: 0.62,
-        attack: 0.01,
-        q: 3.4,
-        highpassHz: 90,
-        lowpassHz: 3200,
-        noiseGain: 0.08,
-        bodyGain: 1.02,
-        voices: [
-          { type: "sine", ratio: 1, gain: 0.66 },
-          { type: "triangle", ratio: 1.5, gain: 0.22, delay: 0.02 },
-          { type: "sine", ratio: 2.48, gain: 0.14, delay: 0.06 }
-        ]
-      });
-    case "chime_spray":
-      return En("wave-chime-spray", {
-        duration: 0.2,
-        attack: 0.002,
-        q: 6.6,
-        highpassHz: 300,
-        lowpassHz: 6600,
-        noiseGain: 0.05,
-        bodyGain: 0.8,
-        voices: [
-          { type: "sine", ratio: 1, gain: 0.58 },
-          { type: "triangle", ratio: 2.62, gain: 0.18 },
-          { type: "sine", ratio: 3.94, gain: 0.12, delay: 0.008 }
-        ]
-      });
-    case "dust_pulse":
-      return En("wave-dust-pulse", {
-        duration: 0.14,
-        attack: 0.0015,
-        q: 5,
-        highpassHz: 260,
-        lowpassHz: 5200,
-        noiseGain: 0.1,
-        bodyGain: 0.78,
-        voices: [
-          { type: "triangle", ratio: 1, gain: 0.46 },
-          { type: "sine", ratio: 2.2, gain: 0.14, delay: 0.004 },
-          { type: "sine", ratio: 3.36, gain: 0.08, delay: 0.012 }
-        ]
-      });
-    case "bowed_glass":
-      return En("wave-bowed-glass", {
-        duration: 0.44,
-        attack: 0.014,
-        q: 4.6,
-        highpassHz: 160,
-        lowpassHz: 4200,
-        noiseGain: 0.1,
-        bodyGain: 0.96,
-        voices: [
-          { type: "triangle", ratio: 1, gain: 0.68 },
-          { type: "sine", ratio: 2.01, gain: 0.24, delay: 0.04 }
-        ]
-      });
-    case "clean_pluck":
-      return En("wave-clean-pluck", {
-        duration: 0.14,
-        attack: 0.002,
-        q: 2.8,
-        highpassHz: 120,
-        lowpassHz: 1800,
-        bodyGain: 0.94,
-        voices: [{ type: "sawtooth", ratio: 1, gain: 0.7 }]
-      });
-    case "soft_pluck":
-      return En("wave-soft-pluck", {
-        duration: 0.18,
-        attack: 0.003,
-        q: 2.6,
-        highpassHz: 90,
-        lowpassHz: 1600,
-        bodyGain: 1.02,
-        voices: [{ type: "triangle", ratio: 1, gain: 0.66 }]
-      });
-    case "glass_ping":
-    default:
-      return En("wave-glass", {
-        duration: 0.22,
-        attack: 0.003,
-        q: 4.8,
-        highpassHz: 180,
-        lowpassHz: 5e3,
-        bodyGain: 0.88,
-        voices: [
-          { type: "triangle", ratio: 1, gain: 0.74 },
-          { type: "sine", ratio: 2.02, gain: 0.24, delay: 0.012 }
-        ]
-      });
-  }
-};
-function CH(e) {
-  const key = Object.prototype.hasOwnProperty.call(fL.presets, e) ? e : "glass_ping";
-  let p = __wave39BodyProfiles.get(key);
-  if (!p) {
-    p = __wave39MakeBodyProfile(key);
-    __wave39BodyProfiles.set(key, p);
-  }
-  return p;
-}
-const kH = (e, t = 0) => {
-  const n =
-      typeof t == "number"
-        ? { brightness: clampNum(t, 0, 1), attackHardness: clampNum(t, 0, 1) }
-        : { brightness: clampNum(t.brightness, 0, 1), attackHardness: clampNum(t.attackHardness, 0, 1) },
-    r = n.brightness,
-    a = n.attackHardness;
-  switch (e) {
-    case "marimba":
-      return En("particle-marimba", {
-        duration: 0.17 + r * 0.06 - a * 0.03,
-        attack: 0.0015 + (1 - a) * 0.0012,
-        q: 2.4 + a * 1.8,
-        highpassHz: 110 + a * 60,
-        lowpassHz: 2100 + r * 1500,
-        noiseGain: 0.01 + a * 0.03,
-        bodyGain: 1.04,
-        voices: [
-          { type: "sine", ratio: 1, gain: 0.8 },
-          { type: "sine", ratio: 3.2 + r * 0.6, gain: 0.18 }
-        ]
-      });
-    case "fm_bell":
-      return En("particle-fm-bell", {
-        duration: 0.32 + r * 0.1 - a * 0.04,
-        attack: 0.0018 + (1 - a) * 0.0018,
-        q: 4.2 + a * 2.2,
-        highpassHz: 170 + a * 80,
-        lowpassHz: 4200 + r * 1e3,
-        bodyGain: 0.88,
-        voices: [
-          { type: "sine", ratio: 1, gain: 0.72 },
-          { type: "triangle", ratio: 1.38 + r * 0.12, gain: 0.34 },
-          { type: "triangle", ratio: 2.28 + r * 0.55, gain: 0.14 }
-        ]
-      });
-    case "steel_pan":
-      return En("particle-pan", {
-        duration: 0.25 + r * 0.08 - a * 0.04,
-        attack: 0.0024 + (1 - a) * 0.0024,
-        q: 3.8 + a * 1.3,
-        highpassHz: 140 + a * 50,
-        lowpassHz: 3400 + r * 1200,
-        bodyGain: 0.96,
-        voices: [
-          { type: "sine", ratio: 1, gain: 0.78 },
-          { type: "sine", ratio: 1.08 + r * 0.12, gain: 0.28, delay: 0.02 }
-        ]
-      });
-    case "crystal_bowl":
-      return En("particle-bowl", {
-        duration: 0.5 + r * 0.24 - a * 0.08,
-        attack: 0.006 + (1 - a) * 0.006,
-        q: 5 + a * 1.2,
-        highpassHz: 70 + a * 40,
-        lowpassHz: 1500 + r * 420,
-        bodyGain: 0.86,
-        voices: [
-          { type: "sine", ratio: 1, gain: 0.76 },
-          { type: "sine", ratio: 1.01 + r * 0.02, gain: 0.22, delay: 0.08 }
-        ]
-      });
-    case "velvet_bloom":
-      return En("particle-velvet", {
-        duration: 0.42 + r * 0.16 - a * 0.08,
-        attack: 0.007 + (1 - a) * 0.007,
-        q: 2.8 + a * 1.2,
-        highpassHz: 80 + a * 40,
-        lowpassHz: 2100 + r * 900,
-        noiseGain: 0.02 + a * 0.03,
-        bodyGain: 0.92,
-        voices: [
-          { type: "triangle", ratio: 1, gain: 0.7 },
-          { type: "sine", ratio: 1.46 + r * 0.12, gain: 0.24, delay: 0.04 }
-        ]
-      });
-    case "shimmer_pad":
-      return En("particle-shimmer", {
-        duration: 0.46 + r * 0.2 - a * 0.08,
-        attack: 0.006 + (1 - a) * 0.006,
-        q: 4.1 + a * 1.3,
-        highpassHz: 110 + a * 50,
-        lowpassHz: 3200 + r * 1200,
-        noiseGain: 0.03 + a * 0.03,
-        bodyGain: 0.86,
-        voices: [
-          { type: "sine", ratio: 1, gain: 0.68 },
-          { type: "triangle", ratio: 1.96 + r * 0.14, gain: 0.24, delay: 0.06 },
-          { type: "sine", ratio: 2.96 + r * 0.16, gain: 0.12, delay: 0.11 }
-        ]
-      });
-    case "dust_chime":
-      return En("particle-dust-chime", {
-        duration: 0.14 + r * 0.09 - a * 0.03,
-        attack: 0.0012 + (1 - a) * 0.0012,
-        q: 5.6 + a * 1.8,
-        highpassHz: 260 + a * 120,
-        lowpassHz: 5e3 + r * 1800,
-        noiseGain: 0.08 + a * 0.06,
-        bodyGain: 0.76,
-        voices: [
-          { type: "sine", ratio: 1, gain: 0.56 },
-          { type: "triangle", ratio: 2.56 + r * 0.42, gain: 0.16 },
-          { type: "sine", ratio: 3.84 + r * 0.56, gain: 0.08, delay: 0.008 }
-        ]
-      });
-    case "rubber_click":
-      return En("particle-rubber", {
-        duration: 0.08 + r * 0.025 - a * 0.02,
-        attack: 0.001 + (1 - a) * 9e-4,
-        q: 1.6 + a * 1.2,
-        highpassHz: 60 + a * 30,
-        lowpassHz: 1200 + r * 600,
-        noiseGain: 0.02 + a * 0.03,
-        bodyGain: 1.18,
-        voices: [{ type: "triangle", ratio: 0.84 + r * 0.12, gain: 0.9 }]
-      });
-    case "reed_pop":
-      return En("particle-reed-pop", {
-        duration: 0.11 + r * 0.05 - a * 0.03,
-        attack: 0.0012 + (1 - a) * 0.0012,
-        q: 3.4 + a * 1.8,
-        highpassHz: 140 + a * 50,
-        lowpassHz: 1800 + r * 900,
-        noiseGain: 0.06 + a * 0.05,
-        bodyGain: 1.04,
-        voices: [
-          { type: "square", ratio: 1, gain: 0.66 },
-          { type: "triangle", ratio: 1.46 + r * 0.16, gain: 0.18, delay: 0.01 }
-        ]
-      });
-    case "granular_spark":
-      return En("particle-granular", {
-        duration: 0.12 + r * 0.06 - a * 0.03,
-        attack: 0.001 + (1 - a) * 0.001,
-        q: 4.9 + a * 1.9,
-        highpassHz: 220 + a * 120,
-        lowpassHz: 3800 + r * 1400,
-        noiseGain: 0.08 + a * 0.08,
-        bodyGain: 0.82,
-        voices: [
-          { type: "triangle", ratio: 1, gain: 0.5 },
-          { type: "sine", ratio: 2.12 + r * 0.26, gain: 0.14, delay: 0.004 },
-          { type: "sine", ratio: 3.2 + r * 0.32, gain: 0.1, delay: 0.012 }
-        ]
-      });
-    case "kalimba":
-      return En("particle-kalimba", {
-        duration: 0.18 + r * 0.08 - a * 0.04,
-        attack: 0.0014 + (1 - a) * 0.0012,
-        q: 3.8 + a * 1.4,
-        highpassHz: 140 + a * 50,
-        lowpassHz: 2600 + r * 1200,
-        bodyGain: 0.96,
-        voices: [
-          { type: "triangle", ratio: 1, gain: 0.74 },
-          { type: "sine", ratio: 2.04 + r * 0.18, gain: 0.16, delay: 0.012 }
-        ]
-      });
-    case "gong":
-      return En("particle-gong", {
-        duration: 0.56 + r * 0.24 - a * 0.08,
-        attack: 0.004 + (1 - a) * 0.003,
-        q: 3.2 + a * 1.2,
-        highpassHz: 80 + a * 30,
-        lowpassHz: 2200 + r * 900,
-        noiseGain: 0.04 + a * 0.04,
-        bodyGain: 1,
-        voices: [
-          { type: "sine", ratio: 1, gain: 0.62 },
-          { type: "triangle", ratio: 1.5, gain: 0.22, delay: 0.02 },
-          { type: "sine", ratio: 2.46 + r * 0.2, gain: 0.12, delay: 0.06 }
-        ]
-      });
-    case "chime":
-      return En("particle-chime", {
-        duration: 0.22 + r * 0.1 - a * 0.04,
-        attack: 0.0014 + (1 - a) * 0.0012,
-        q: 5.4 + a * 1.6,
-        highpassHz: 220 + a * 80,
-        lowpassHz: 4600 + r * 1600,
-        bodyGain: 0.82,
-        voices: [
-          { type: "sine", ratio: 1, gain: 0.58 },
-          { type: "triangle", ratio: 2.5 + r * 0.22, gain: 0.16 },
-          { type: "sine", ratio: 3.78 + r * 0.28, gain: 0.1, delay: 0.008 }
-        ]
-      });
-    case "tine":
-      return En("particle-tine", {
-        duration: 0.14 + r * 0.06 - a * 0.03,
-        attack: 0.001 + (1 - a) * 0.001,
-        q: 4.2 + a * 1.6,
-        highpassHz: 180 + a * 60,
-        lowpassHz: 3200 + r * 1100,
-        bodyGain: 0.9,
-        voices: [
-          { type: "triangle", ratio: 1, gain: 0.68 },
-          { type: "sine", ratio: 2.08 + r * 0.16, gain: 0.14, delay: 0.005 }
-        ]
-      });
-    case "reed_tap":
-      return En("particle-reed-tap", {
-        duration: 0.095 + r * 0.04 - a * 0.025,
-        attack: 0.001 + (1 - a) * 0.001,
-        q: 3.2 + a * 1.4,
-        highpassHz: 120 + a * 40,
-        lowpassHz: 1700 + r * 700,
-        noiseGain: 0.05 + a * 0.04,
-        bodyGain: 1,
-        voices: [
-          { type: "square", ratio: 1, gain: 0.6 },
-          { type: "triangle", ratio: 1.42 + r * 0.14, gain: 0.16, delay: 0.008 }
-        ]
-      });
-    case "blip":
-      return En("particle-blip", {
-        duration: 0.07 + r * 0.025 - a * 0.018,
-        attack: 9e-4 + (1 - a) * 8e-4,
-        q: 4.8 + a * 1.7,
-        highpassHz: 260 + a * 90,
-        lowpassHz: 4200 + r * 1400,
-        bodyGain: 0.74,
-        voices: [
-          { type: "sine", ratio: 1, gain: 0.5 },
-          { type: "triangle", ratio: 2.22 + r * 0.2, gain: 0.12 }
-        ]
-      });
-    case "shimmer":
-      return En("particle-shimmer-alt", {
-        duration: 0.34 + r * 0.16 - a * 0.06,
-        attack: 0.003 + (1 - a) * 0.003,
-        q: 5 + a * 1.3,
-        highpassHz: 180 + a * 70,
-        lowpassHz: 5200 + r * 1300,
-        noiseGain: 0.04 + a * 0.03,
-        bodyGain: 0.8,
-        voices: [
-          { type: "sine", ratio: 1, gain: 0.6 },
-          { type: "triangle", ratio: 2.02 + r * 0.12, gain: 0.18, delay: 0.04 },
-          { type: "sine", ratio: 3.04 + r * 0.16, gain: 0.1, delay: 0.09 }
-        ]
-      });
-    case "dust":
-      return En("particle-dust-alt", {
-        duration: 0.1 + r * 0.05 - a * 0.025,
-        attack: 0.001 + (1 - a) * 0.001,
-        q: 5.2 + a * 1.7,
-        highpassHz: 300 + a * 120,
-        lowpassHz: 5400 + r * 1200,
-        noiseGain: 0.12 + a * 0.08,
-        bodyGain: 0.68,
-        voices: [
-          { type: "sine", ratio: 1, gain: 0.42 },
-          { type: "triangle", ratio: 2.8 + r * 0.32, gain: 0.1, delay: 0.006 }
-        ]
-      });
-    case "pizzicato":
-      return En("particle-pizz", {
-        duration: 0.1 + r * 0.04 - a * 0.025,
-        attack: 0.0012 + (1 - a) * 0.001,
-        q: 2.6 + a * 1.8,
-        highpassHz: 120 + a * 40,
-        lowpassHz: 1500 + r * 700,
-        bodyGain: 1.02,
-        voices: [{ type: "triangle", ratio: 1, gain: 0.74 }]
-      });
-    case "woodblock":
-      return En("particle-wood", {
-        duration: 0.065 + r * 0.025 - a * 0.015,
-        attack: 8e-4 + (1 - a) * 6e-4,
-        q: 2.8 + a * 1.4,
-        highpassHz: 120 + a * 40,
-        lowpassHz: 1200 + r * 700,
-        bodyGain: 1.14,
-        voices: [{ type: "triangle", ratio: 1, gain: 0.8 }]
-      });
-    case "soft_pluck":
-      return En("particle-soft", {
-        duration: 0.16 + r * 0.06 - a * 0.04,
-        attack: 0.0016 + (1 - a) * 0.0014,
-        q: 2.2 + a * 1.8,
-        highpassHz: 90 + a * 40,
-        lowpassHz: 1500 + r * 850,
-        bodyGain: 0.98,
-        voices: [{ type: "triangle", ratio: 1, gain: 0.72 }]
-      });
-    case "glass_ping":
-    default:
-      return En("particle-glass", {
-        duration: 0.2 + r * 0.1 - a * 0.04,
-        attack: 0.0015 + (1 - a) * 0.0015,
-        q: 4.1 + a * 1.9,
-        highpassHz: 170 + a * 60,
-        lowpassHz: 3400 + r * 1800,
-        bodyGain: 0.88,
-        voices: [
-          { type: "triangle", ratio: 1, gain: 0.74 },
-          { type: "sine", ratio: 1.92 + r * 0.2, gain: 0.24, delay: 0.02 }
-        ]
-      });
-  }
-};
-const PH = (e, t, n, r, a = "warm_pad") => {
-  const o = Hpe(a),
-    i = clampNum(e.constellationTension ?? e.tensionField ?? 0, 0, 1),
-    s = clampNum(e.constellationFlux ?? 0, 0, 1),
-    l = clampNum(e.constellationBrightness ?? 0.5, 0, 1),
-    c = (e.constellationRatios?.length ? e.constellationRatios : [1.18, 1.46, 1.94]).slice(0, 3);
-  for (; c.length < 3;) c.push(1.18 + c.length * 0.46);
-  const d = clampNum(r.drift, 0, 1),
-    p = clampNum(e.constellationCentroidX ?? 0.5, 0, 1),
-    f = n.inharmonicity * 0.16 + i * 0.08,
-    b = 1.8 + n.resonanceFocus * 4.6 + (1 - n.damping) * 2.4,
-    g = 0.008 + n.bodyMix * 0.02 + s * 0.014,
-    x = [1, c[0] * (1 + f * 0.18), c[1] * (1 + f * 0.3), c[2] * (1 + f * 0.46)]
-      .map((A, M) => A * (o.modeRatioMul[M] ?? 1))
-      .map((A, M) => {
-        const v = U4(t * A * (1 + (p - 0.5) * 0.035 * M), 90, 5400),
-          w = clampNum((b + M * (0.8 + l * 0.35) - d * M * 0.6) * o.qMul, 1.2, 18),
-          k = clampNum(
-            g *
-              (M === 0 ? 1.1 : M === 1 ? 0.92 : M === 2 ? 0.72 : 0.52) *
-              (0.72 + l * 0.34 + i * 0.28) *
-              (o.modeGainMul[M] ?? 1),
-            0.001,
-            0.09
-          );
-        return { freq: v, q: w, gain: k };
-      });
-  return {
-    exciterGain: clampNum(
-      (0.001 + r.gateBody * 0.018 + s * 0.012 + n.exciterHardness * 0.008) * o.exciterMul,
-      0.001,
-      0.09
-    ),
-    noiseGain: clampNum((5e-4 + n.exciterNoise * 0.02 + r.air * 0.008) * o.noiseMul, 5e-4, 0.065),
-    pulseFrequency: U4(t * (1.2 + n.exciterHardness * 1.8 + l * 0.6) * o.pulseMul, 40, 2200),
-    highpassHz: clampNum((80 + n.exciterHardness * 260 + l * 160) * o.highpassMul, 40, 1800),
-    lowpassHz: clampNum((1400 + l * 2600 + n.air * 1100 - n.damping * 520) * o.lowpassMul, 700, 7800),
-    preDriveAmount: clampNum(
-      n.saturationPre * (0.75 + s * 0.45 + r.roughness * 0.2) * o.preDriveMul,
-      0.02,
-      1
-    ),
-    postDriveAmount: clampNum(n.saturationPost * (0.72 + l * 0.32 + i * 0.28) * o.postDriveMul, 0.02, 1),
-    masterGain: clampNum((1e-4 + n.bodyMix * 0.08 + s * 0.025 + l * 0.012) * o.masterMul, 1e-4, 0.2),
-    modes: x,
-    partialGroups: {
-      fundamental: clampNum(n.partialGroups.fundamental * (o.groupBias.fundamental ?? 1), 0.18, 1.4),
-      formant: clampNum(n.partialGroups.formant * (o.groupBias.formant ?? 1), 0.14, 1.35),
-      shimmer: clampNum(n.partialGroups.shimmer * (o.groupBias.shimmer ?? 1), 0.08, 1.4),
-      roughness: clampNum(n.partialGroups.roughness * (o.groupBias.roughness ?? 1), 0.05, 1.35)
-    }
-  };
-};
-const Vpe = (e, t) => {
-  if (e === "Root") return t.fundamental;
-  const n = e.match(/(\d+)\/(\d+)/);
-  if (!n) return 1;
-  const r = Number(n[1]) / Number(n[2]);
-  return !Number.isFinite(r) || r <= 0
-    ? 1
-    : r <= 1.6
-      ? t.fundamental
-      : r <= 2.4
-        ? t.formant
-        : r <= 4.2
-          ? t.shimmer
-          : t.roughness;
-};
 const __xenLive15Uninitialized = {};
 function __xenLive15OwnedRef(create) {
   const ref = P.useRef(__xenLive15Uninitialized);
@@ -1030,283 +442,15 @@ function Kpe(e) {
     }
   };
 }
-const IH = "__XENSONAR_WAVE_STARTER_SPECIAL_PATH_ISOLATION__",
-  oM = {
-    holdGestureLoopWorkletBridge: !0,
-    holdGestureLegacyFallback: !0,
-    deferredSlot: !0,
-    staleFailoverCandidates: !0,
-    workletShadowMirroring: !0,
-    liveReports: !0
-  };
-function $pe(e) {
-  return e?.specialPathIsolation ?? oM;
-}
-function EH(e) {
-  const t = e?.specialPathIsolation;
-  return t
-    ? {
-        holdGestureLoopWorkletBridge: t.holdGestureLoopWorkletBridge === !0,
-        holdGestureLegacyFallback: t.holdGestureLegacyFallback === !0,
-        deferredSlot: t.deferredSlot === !0,
-        staleFailoverCandidates: t.staleFailoverCandidates === !0,
-        workletShadowMirroring: t.workletShadowMirroring === !0,
-        liveReports: t.liveReports === !0
-      }
-    : { ...oM };
-}
-function Xpe(e) {
-  const t = EH(e);
-  return (typeof window < "u" && (window[IH] = t), t);
-}
-function FT() {
-  if (typeof window > "u") return oM;
-  const e = window[IH];
-  return e && typeof e == "object" ? e : oM;
-}
-function Ype() {
-  return EH({ specialPathIsolation: FT() });
-}
-const au = "balanced",
-  FH = "legacy",
-  L2 = (e) => {},
-  Jpe = (e) => {},
-  Zpe = (e) => {},
-  ehe = (e) => {},
-  X4 = (e) => {},
-  Y4 = (e) => {},
-  J4 = (e) => {},
-  the = (e) => {};
-function nhe(e) {
-  const t = [16, 24, 27, 32, 64].includes(e ?? 16) ? String(e ?? 16) : "other";
-  return {
-    stylePresetId: au,
-    particlePresetId: au,
-    waveStarterPresetId: au,
-    rootFollow: {
-      sourcePresetId: au,
-      quantization: {
-        mode: "fallback",
-        grid: "32",
-        customSegmentsPerBar: 32,
-        fallbackPressureFloor: 0.72,
-        fallbackFullPressure: 0.94,
-        holdLastValidUnderLoad: !0,
-        catchUpOnGrid: !0
-      },
-      overloadStrategy: "continue-last-valid",
-      preserveTransportContinuity: !0,
-      preserveLastValidPitch: !0,
-      densityReductionUnderLoad: 0.12,
-      lateGrainStrategy: "smear",
-      staleWindowMs: 96,
-      preventCatchUpStorm: !0,
-      voiceEngineMode: FH
-    },
-    particles: {
-      passThroughCount: 5,
-      denseFrameMaxIntents: 10,
-      strongGainThreshold: 0.68,
-      diversityBonus: 0.075,
-      staleWindowMs: 32,
-      catchUpStrategy: "smear",
-      timeBasis: "hybrid",
-      intentMode: "diverse",
-      crisisMode: "quantization-loosening",
-      smoothBeforeThin: !0,
-      maxMicroDelayMs: 14,
-      pyramidMaxSubdivision: 1,
-      liberationMaxEventsPerWindow: 6,
-      ambientMotion: {
-        mode: "gentle",
-        enabled: !0,
-        minAmbientMotionScale: 0.82,
-        attackMs: 650,
-        releaseMs: 1100,
-        preserveRingWaveMotion: !0,
-        preserveImpactImpulse: !0,
-        impactPreserveWindowMs: 180
-      },
-      loadReduction: {
-        mode: "soft-taper",
-        enabled: !0,
-        pressureFloor: 0.78,
-        fullEffectPressure: 0.96,
-        minAudioIntentScale: 0.78,
-        minFlushAdmissionScale: 0.78,
-        preserveStrongImpacts: !0,
-        smoothAfterCrisisDistribution: !0
-      },
-      quantization: {
-        mode: "fallback",
-        grid: t,
-        customSegmentsPerBar: e ?? 16,
-        fallbackPressureFloor: 0.72,
-        fallbackFullPressure: 0.94,
-        holdLastValidUnderLoad: !0,
-        catchUpOnGrid: !0
-      },
-      preserveStrongImpacts: !0,
-      preferDiverseImpacts: !0,
-      sourcePresetId: au
-    },
-    waveStarter: {
-      sourcePresetId: au,
-      admissionMode: "defer",
-      maxDeferralMs: 8,
-      staleDropMs: 18,
-      preserveStrongAttacks: !0,
-      specialPathIsolation: {
-        holdGestureLoopWorkletBridge: !0,
-        holdGestureLegacyFallback: !0,
-        deferredSlot: !0,
-        staleFailoverCandidates: !0,
-        workletShadowMirroring: !1,
-        liveReports: !0
-      }
-    }
-  };
-}
-function rhe(e = {}) {
-  const t = P.useMemo(() => nhe(e.particleQuantizeGrid), [e.particleQuantizeGrid]);
-  return (
-    P.useEffect(() => {
-      Xpe(t.waveStarter);
-    }, [t.waveStarter]),
-    {
-      performanceCrisisPresetId: au,
-      setPerformanceCrisisPresetId: L2,
-      particleCrisisPresetId: au,
-      setParticleCrisisPresetId: L2,
-      waveStarterCrisisPresetId: au,
-      setWaveStarterCrisisPresetId: L2,
-      particleCrisisMode: "preset",
-      setParticleCrisisMode: Jpe,
-      particleAmbientMotionMode: "preset",
-      setParticleAmbientMotionMode: Zpe,
-      particleLoadReductionMode: "preset",
-      setParticleLoadReductionMode: ehe,
-      rootFollowQuantizationMode: "fallback",
-      setRootFollowQuantizationMode: X4,
-      rootFollowQuantizationGrid: "32",
-      setRootFollowQuantizationGrid: Y4,
-      rootFollowQuantizationCustomSegments: 32,
-      setRootFollowQuantizationCustomSegments: J4,
-      rootFollowVoiceEngineMode: FH,
-      setRootFollowVoiceEngineMode: the,
-      particleQuantizationMode: "fallback",
-      setParticleQuantizationMode: X4,
-      particleQuantizationGrid: e.particleQuantizeGrid ? String(e.particleQuantizeGrid) : "16",
-      setParticleQuantizationGrid: Y4,
-      particleQuantizationCustomSegments: e.particleQuantizeGrid ?? 16,
-      setParticleQuantizationCustomSegments: J4,
-      performanceCrisisRuntimePolicy: t
-    }
-  );
-}
-const TH = {
-    nominalFrameMs: 1e3 / 60,
-    fixedStepMs: 1e3 / 120,
-    droppedFrameHintMs: 1e3 / 42,
-    hardResetGapMs: 180,
-    maxFrameContributionMs: 96,
-    maxSubstepsPerFrame: 8,
-    maxResidualMs: 1e3 / 120
-  };
-function ohe() {
-  return {
-    lastFrameMs: null,
-    accumulatorMs: 0,
-    lastRawFrameMs: TH.nominalFrameMs,
-    droppedFrameHint: !1
-  };
-}
-function ihe(e, t) {
-  const n = TH,
-    r = e.lastFrameMs,
-    a = finiteOr(t, r ?? 0);
-  e.lastFrameMs = a;
-  const o = n.fixedStepMs / n.nominalFrameMs;
-  if (r === null || !Number.isFinite(r))
-    return (
-      (e.accumulatorMs = 0),
-      (e.lastRawFrameMs = n.nominalFrameMs),
-      (e.droppedFrameHint = !1),
-      {
-        steps: [{ nowMs: a, stepMs: n.fixedStepMs, motionScale: o }],
-        rawFrameMs: n.nominalFrameMs,
-        renderAlpha: 1,
-        reset: !0,
-        droppedFrameHint: !1,
-        spiralGuarded: !1,
-        stepMs: n.fixedStepMs,
-        motionScale: o
-      }
-    );
-  const i = Math.max(0, a - r),
-    s = i >= n.hardResetGapMs,
-    l = i >= n.droppedFrameHintMs && !s;
-  if (s)
-    return (
-      (e.accumulatorMs = 0),
-      (e.lastRawFrameMs = i),
-      (e.droppedFrameHint = !1),
-      {
-        steps: [{ nowMs: a, stepMs: n.fixedStepMs, motionScale: o }],
-        rawFrameMs: i,
-        renderAlpha: 1,
-        reset: !0,
-        droppedFrameHint: !1,
-        spiralGuarded: !0,
-        stepMs: n.fixedStepMs,
-        motionScale: o
-      }
-    );
-  const c = clampNum(i, 0, n.maxFrameContributionMs);
-  e.accumulatorMs += c;
-  const d = Math.floor(e.accumulatorMs / n.fixedStepMs),
-    p = Math.min(d, n.maxSubstepsPerFrame),
-    f = d > n.maxSubstepsPerFrame || i > n.maxFrameContributionMs,
-    b = [];
-  for (let g = 0; g < p; g += 1) {
-    const y = a - (p - g - 1) * n.fixedStepMs;
-    b.push({ nowMs: y, stepMs: n.fixedStepMs, motionScale: o });
-  }
-  return (
-    (e.accumulatorMs -= p * n.fixedStepMs),
-    f && (e.accumulatorMs = Math.min(e.accumulatorMs, n.maxResidualMs)),
-    (e.lastRawFrameMs = i),
-    (e.droppedFrameHint = l),
-    {
-      steps: b,
-      rawFrameMs: i,
-      renderAlpha: clampNum(e.accumulatorMs / n.fixedStepMs, 0, 1),
-      reset: !1,
-      droppedFrameHint: l,
-      spiralGuarded: f,
-      stepMs: n.fixedStepMs,
-      motionScale: o
-    }
-  );
-}
-function she(e, t) {
-  const n = e.trafficRef?.current;
-  (zy(n, { queueLength: 0, lastStage: t }),
-    Fn(n, {
-      kind: "stop-cleanup",
-      subsystem: "wave-overtone-arp",
-      audioNowSec: null,
-      detail: { reason: t }
-    }));
-} /* P9-C2: resetting queue contents is not stopping the runtime. Only Whe/Hhe
+
+/* P9-C2: resetting queue contents is not stopping the runtime. Only Whe/Hhe
    own flush-timer teardown; unchanged/coalesced React values may not rerun effects. */
 function _w(e) {
   ((e.quantizeAnchorRef.current = null),
     (e.nexusRefs.current.nextAbsoluteStep = null),
     (e.waveCollisionQueueRef.current = []),
     (e.particleQuantizeSeenRef.current = []),
-    (e.waveOvertoneArpQueueRef.current = []),
-    she(e, "quantized-traffic-reset"));
+    (e.waveOvertoneArpQueueRef.current = []));
 }
 function lhe(e) {
   return (raw) => {
@@ -1337,151 +481,62 @@ function uhe(e) {
 }
 function dhe(e) {
   const t = uhe(e);
-  (_w(t), e.onWaveOvertoneArpQueueClear?.("quantize-grid-cycle"), e.setQuantizeGrid((n) => rie(n)));
+  (_w(t), e.onWaveOvertoneArpQueueClear?.(), e.setQuantizeGrid((n) => rie(n)));
 }
-function iM(e) {
-  return e.trafficRef?.current;
+function stopWaveArp(refs) {
+  if (refs.waveOvertoneArpTimerRef.current !== null) window.clearInterval(refs.waveOvertoneArpTimerRef.current);
+  refs.waveOvertoneArpTimerRef.current = null;
+  refs.waveOvertoneArpQueueRef.current = [];
 }
-function TT(e, t) {
-  e.waveOvertoneArpQueueRef.current = [];
-  const n = iM(e);
-  (zy(n, { queueLength: 0, lastStage: t }),
-    Fn(n, {
-      kind: "stop-cleanup",
-      subsystem: "wave-overtone-arp",
-      audioNowSec: null,
-      detail: { reason: t }
-    }));
-}
-function mhe(e) {
-  (e.waveOvertoneArpTimerRef.current !== null &&
-    (window.clearInterval(e.waveOvertoneArpTimerRef.current),
-    (e.waveOvertoneArpTimerRef.current = null)),
-    TT(e, "runtime-stop"),
-    zy(iM(e), { timerActive: !1, queueLength: 0, lastStage: "runtime-stop" }));
-}
-function phe(e) {
-  const { audioCtx: t, room: n, refs: r, enabled: a } = e,
-    o = () => e.getAudioCtx?.() ?? t;
-  if (!a) return () => {};
-  if (!o() || n !== "RESONANCE") return () => {};
-  (r.waveOvertoneArpTimerRef.current !== null &&
-    (window.clearInterval(r.waveOvertoneArpTimerRef.current),
-    (r.waveOvertoneArpTimerRef.current = null)),
-    zy(iM(r), {
-      timerActive: !0,
-      queueLength: r.waveOvertoneArpQueueRef.current.length,
-      lastStage: "runtime-start"
-    }));
-  const i = window.setInterval(() => {
-    if (r.waveOvertoneArpTimerRef.current !== i) return;
-    const s = o(),
-      l = r.waveOvertoneArpQueueRef.current;
-    if (!s || l.length === 0) return;
-    const c = Ii(s) + 0.02;
-    let d = null,
-      p = 0;
-    const f = l.length;
-    for (let v = 0; v < f; v += 1) {
-      const w = l[v];
-      w.dueTime > c ? (l[p++] = w) : (d ??= []).push(w);
-    }
-    if (((l.length = p), !d)) return;
-    const b = () =>
-        r.waveOvertoneArpTimerRef.current === i && r.waveOvertoneArpQueueRef.current === l,
-      g = d.length;
-    let y = 0,
-      x = 0,
-      A = 0,
-      M = null;
-    for (const v of d) {
-      if (!b()) return;
-      const w = Ii(s);
-      if (w - v.dueTime > 0.09) {
-        x += 1;
-        continue;
-      }
-      let R = "admission";
+/** Every 20 ms: plays the queued overtone notes that are due. A note more than 90 ms late is dropped. */
+function startWaveArp(e) {
+  const { refs } = e;
+  const liveCtx = () => e.getAudioCtx?.() ?? e.audioCtx;
+  if (!e.enabled || e.room !== "RESONANCE" || !liveCtx()) return () => {};
+  if (refs.waveOvertoneArpTimerRef.current !== null) window.clearInterval(refs.waveOvertoneArpTimerRef.current);
+  const timer = window.setInterval(() => {
+    const ctx = liveCtx();
+    const queue = refs.waveOvertoneArpQueueRef.current;
+    // Playing a note can stop the arp or empty the queue; then the rest of this batch is void.
+    const current = () => refs.waveOvertoneArpTimerRef.current === timer && refs.waveOvertoneArpQueueRef.current === queue;
+    if (!ctx || queue.length === 0 || !current()) return;
+    const untilSec = Ii(ctx) + 0.02;
+    const due = queue.filter((note) => !(note.dueTime > untilSec));
+    if (due.length === 0) return;
+    queue.splice(0, queue.length, ...queue.filter((note) => note.dueTime > untilSec));
+    for (const note of due) {
+      if (!current()) return;
+      const nowSec = Ii(ctx);
+      if (nowSec - note.dueTime > 0.09) continue;
       try {
-        const k = e.beginTransientEvent("other", 1, v.amp * 1.8);
-        if (!b()) return;
-        R = "targets";
-        const I = e.getTargets().filter(aw);
-        if (!b()) return;
-        ((R = "playback"),
-          e.playScheduledTone(
-            v.freq,
-            Math.max(0, v.dueTime - w),
-            v.duration,
-            v.waveform,
-            v.amp,
-            v.q,
-            v.cutoff,
-            I,
-            { source: "other", plan: k, prominence: v.prominence, intendedStartTimeSec: v.dueTime }
-          )
-            ? (y += 1)
-            : (x += 1));
-      } catch (k) {
-        ((x += 1),
-          (A += 1),
-          (M = `${R}: ${k instanceof Error ? k.message : String(k)}`.substring(0, 300)));
+        const plan = e.beginTransientEvent("other", 1, note.amp * 1.8);
+        if (!current()) return;
+        const targets = e.getTargets().filter(aw);
+        if (!current()) return;
+        e.playScheduledTone(
+          note.freq,
+          Math.max(0, note.dueTime - nowSec),
+          note.duration,
+          note.waveform,
+          note.amp,
+          note.q,
+          note.cutoff,
+          targets,
+          { source: "other", plan, prominence: note.prominence, intendedStartTimeSec: note.dueTime }
+        );
+      } catch (error) {
+        hr("audio", "wave-overtone-arp", error);
       }
-    }
-    if (b() && g > 0) {
-      const v = iM(r),
-        w = v?.waveOvertoneArp;
-      (zy(v, {
-        timerActive: r.waveOvertoneArpTimerRef.current !== null,
-        queueLength: l.length,
-        playedTotal: (w?.playedTotal ?? 0) + y,
-        failedTotal: (w?.failedTotal ?? 0) + x,
-        lastFlushDue: g,
-        lastFlushPlayed: y,
-        lastFlushFailed: x,
-        lastFlushAtAudioSec: c,
-        lastStage: x > 0 ? "flush-with-failures" : "flush"
-      }),
-        Fn(v, {
-          kind: "queue-flush",
-          subsystem: "wave-overtone-arp",
-          audioNowSec: c,
-          detail: {
-            due: g,
-            played: y,
-            failed: x,
-            callbackFailed: A,
-            lastCallbackError: M,
-            queueLength: l.length
-          }
-        }),
-        y > 0 &&
-          Fn(v, {
-            kind: "play-admitted",
-            subsystem: "wave-overtone-arp",
-            audioNowSec: c,
-            detail: { played: y, queueLength: l.length }
-          }),
-        x > 0 &&
-          Fn(v, {
-            kind: "play-failed",
-            subsystem: "wave-overtone-arp",
-            audioNowSec: c,
-            detail: { failed: x, callbackFailed: A, lastCallbackError: M, queueLength: l.length }
-          }));
     }
   }, 20);
-  return (
-    (r.waveOvertoneArpTimerRef.current = i),
-    () => {
-      r.waveOvertoneArpTimerRef.current === i && mhe(r);
-    }
-  );
+  refs.waveOvertoneArpTimerRef.current = timer;
+  return () => {
+    if (refs.waveOvertoneArpTimerRef.current === timer) stopWaveArp(refs);
+  };
 }
 function hhe({
   nexusRefs: e,
   nexusParamsRef: t,
-  trafficRef: n,
   setGridTempoBpm: r,
   setQuantizeGrid: a
 }) {
@@ -1501,23 +556,19 @@ function hhe({
         particleQuantizeSeenRef: s,
         particleQuantizeRafRef: l,
         particleQuantizeTimerRef: c,
-        waveOvertoneArpQueueRef: d,
-        trafficRef: n
+        waveOvertoneArpQueueRef: d
       }),
-      [e, t, n]
+      [e, t]
     ),
-    b = P.useMemo(
-      () => ({ waveOvertoneArpQueueRef: d, waveOvertoneArpTimerRef: p, trafficRef: n }),
-      [n]
-    ),
+    b = P.useMemo(() => ({ waveOvertoneArpQueueRef: d, waveOvertoneArpTimerRef: p }), []),
     g = P.useCallback(() => {
       _w(f);
     }, [f]),
     y = P.useMemo(() => lhe({ refs: f, setGridTempoBpm: r }), [f, r]),
     x = P.useMemo(() => che({ refs: f, setQuantizeGrid: a }), [f, a]),
     A = P.useCallback(
-      () => dhe({ refs: f, setQuantizeGrid: a, onWaveOvertoneArpQueueClear: (M) => TT(b, M) }),
-      [f, a, b]
+      () => dhe({ refs: f, setQuantizeGrid: a, onWaveOvertoneArpQueueClear: () => void (d.current = []) }),
+      [f, a]
     );
   return {
     quantizeAnchorRef: o,
@@ -1535,488 +586,40 @@ function hhe({
     cycleQuantizeGrid: A
   };
 }
-function LH(e, t) {
-  return e === "16"
-    ? 16
-    : e === "24"
-      ? 24
-      : e === "27"
-        ? 27
-        : e === "32"
-          ? 32
-          : e === "64"
-            ? 64
-            : Math.round(clampFinite(Number(t ?? 32), 1, 256));
-}
-function fhe(e) {
-  return ((60 / clampFinite(e.bpm, 20, 320)) * 4) / LH(e.grid, e.customSegmentsPerBar);
-}
-function BH(e, t, n) {
-  const r = e ?? {
-      mode: "fallback",
-      grid: "32",
-      customSegmentsPerBar: 32,
-      fallbackPressureFloor: 0.72
-    },
-    a = clampFinite(t, 0, 1),
-    o = clampFinite(r.fallbackPressureFloor, 0, 1);
-  if (!(r.mode === "strict" || (r.mode === "fallback" && a >= o)) || r.mode === "off")
-    return { active: !1, stepSec: null, segmentsPerBar: null, pressure: a };
-  const s = LH(r.grid, r.customSegmentsPerBar);
-  return {
-    active: !0,
-    stepSec: fhe({ bpm: n, grid: r.grid, customSegmentsPerBar: r.customSegmentsPerBar }),
-    segmentsPerBar: s,
-    pressure: a
-  };
-}
-function e3(e, t, n) {
-  return Math.floor((e - t) / Math.max(0.001, n));
-}
-function ghe(e) {
-  const t = Number.isFinite(e.liveValue) ? e.liveValue : (e.state.value ?? 220),
-    n = BH(e.policy, e.pressureBias, e.bpm);
-  if (
-    ((e.policy?.mode ?? "fallback") === "fallback" &&
-      n.active &&
-      n.pressure >= clampFinite(e.policy?.fallbackFullPressure ?? 0.94, 0, 1) &&
-      n.segmentsPerBar !== null &&
-      ((n.segmentsPerBar = Math.max(1, Math.floor(n.segmentsPerBar / 2))),
-      (n.stepSec = ((60 / clampFinite(e.bpm, 20, 320)) * 4) / n.segmentsPerBar)),
-    !n.active || !n.stepSec)
-  )
-    return (
-      (e.state.value = t),
-      (e.state.lastAcceptedTimeSec = e.nowSec),
-      { value: t, decision: n, acceptedLiveValue: !0 }
-    );
-  const r = e.state.lastAcceptedTimeSec;
-  if (e.state.value === null || r === null || !Number.isFinite(r))
-    return (
-      (e.state.value = t),
-      (e.state.lastAcceptedTimeSec = e.nowSec),
-      { value: t, decision: n, acceptedLiveValue: !0 }
-    );
-  const a = e3(e.nowSec, e.anchorSec, n.stepSec),
-    o = e3(r, e.anchorSec, n.stepSec);
-  return a > o
-    ? ((e.state.value = t),
-      (e.state.lastAcceptedTimeSec = e.nowSec),
-      { value: t, decision: n, acceptedLiveValue: !0 })
-    : { value: e.state.value, decision: n, acceptedLiveValue: !1 };
-}
-function bhe(e) {
-  const t = BH(e.policy, e.pressureBias, e.bpm),
-    n = Number.isFinite(e.eventTimeSec) ? e.eventTimeSec : e.nowSec;
-  if (!t.active || !t.stepSec) {
-    const a = Math.max(e.nowSec + 0.004, n + 0.004);
-    return { dueTime: a, macroDueTime: a, decision: t };
-  }
-  const r = e.getAnchoredDueTime(Math.max(e.nowSec, n), t.stepSec, e.anchorSec);
-  return { dueTime: r, macroDueTime: r, decision: t };
-}
-function LT(e) {
-  const t = clampFinite(e.audioPressureBias ?? 0, 0, 1),
-    n = clampFinite(((e.dueCount ?? 0) - 6) / 14, 0, 1),
-    r = clampFinite(((e.retainedCount ?? 0) - 18) / 42, 0, 1) * 0.75,
-    a = clampFinite(((e.activeWaveCount ?? 0) - 4) / 12, 0, 1) * 0.72,
-    o = clampFinite(((e.activeAgentCount ?? 0) - 18) / 22, 0, 1) * 0.4;
-  return Math.max(t, n, r, a, o);
-}
-function DH(e, t, n) {
-  const r = e?.loadReduction;
-  if (!r?.enabled || r.mode === "off") return 1;
-  const a = clampFinite(r.pressureFloor, 0, 1),
-    o = Math.max(a + 0.01, clampFinite(r.fullEffectPressure, a + 0.01, 1.2)),
-    i = clampFinite(t, 0, 1),
-    s = clampFinite((i - a) / (o - a), 0, 1),
-    l = s * s * (3 - 2 * s);
-  return (
-    1 -
-    (1 - clampFinite(n === "flush-admission" ? r.minFlushAdmissionScale : r.minAudioIntentScale, 0.25, 1)) *
-      l
-  );
-}
-function yhe(e) {
-  const t = DH(e.policy, e.pressureBias, e.surface),
-    n = Math.max(1, Math.floor(e.minimum));
-  return Math.max(n, Math.round(e.budget * t));
-}
-function She(e, t) {
-  const n = clampFinite(t, 0, 1),
-    r = e?.crisisMode ?? "quantization-loosening",
-    a = e?.smoothBeforeThin !== !1,
-    o = clampFinite(e?.denseFrameMaxIntents ?? 8, 2, 18),
-    i = (s) => ({
-      ...s,
-      maxTotal: yhe({
-        budget: s.maxTotal,
-        minimum: r === "stability-first" ? 2 : r === "off" ? Math.min(6, s.maxTotal) : 3,
-        policy: e,
-        pressureBias: n,
-        surface: "flush-admission"
-      })
-    });
-  if (r === "off")
-    return i({
-      mode: r,
-      maxTotal: Math.max(7, Math.min(12, o)),
-      maxResidents: n >= 0.82 ? 2 : 3,
-      deferBaseSec: 0.004,
-      deferLaneSec: 0.004,
-      subdivision: 1,
-      freeBeforeDrop: !0
-    });
-  if (r === "quantization-liberation")
-    return i({
-      mode: r,
-      maxTotal: n >= 0.88 ? Math.max(5, Math.min(o, 7)) : Math.max(6, Math.min(o, 9)),
-      maxResidents: n >= 0.76 ? 1 : 2,
-      deferBaseSec: 0.006 + n * 0.006,
-      deferLaneSec: 0.004 + n * 0.004,
-      subdivision: 1,
-      freeBeforeDrop: !0
-    });
-  if (r === "quantization-pyramid") {
-    const s = n >= 0.68 ? (e?.pyramidMaxSubdivision ?? 4) : n >= 0.42 ? 2 : 1;
-    return i({
-      mode: r,
-      maxTotal: n >= 0.9 ? Math.max(5, Math.min(o, 7)) : Math.max(6, Math.min(o, 9)),
-      maxResidents: n >= 0.72 ? 1 : 2,
-      deferBaseSec: 0.01 + n * 0.01,
-      deferLaneSec: 0.006 + n * 0.008,
-      subdivision: s === 4 ? 4 : s === 2 ? 2 : 1,
-      freeBeforeDrop: !1
-    });
-  }
-  return i(
-    r === "stability-first"
-      ? {
-          mode: r,
-          maxTotal: n >= 0.82 ? 4 : n >= 0.58 ? 5 : 6,
-          maxResidents: n >= 0.72 ? 1 : 2,
-          deferBaseSec: 0.018 + n * 0.018,
-          deferLaneSec: 0.012 + n * 0.014,
-          subdivision: 1,
-          freeBeforeDrop: !1
-        }
-      : {
-          mode: "quantization-loosening",
-          maxTotal:
-            n >= 0.88
-              ? Math.max(5, Math.min(o, 7))
-              : n >= 0.58
-                ? Math.max(6, Math.min(o, 8))
-                : Math.max(6, Math.min(o, 10)),
-          maxResidents: n >= 0.72 ? 1 : 2,
-          deferBaseSec: a
-            ? 0.006 + n * ((e?.maxMicroDelayMs ?? 14) / 1e3) * 0.45
-            : 0.016 + n * 0.014,
-          deferLaneSec: a ? 0.003 + n * 0.005 : 0.01 + n * 0.012,
-          subdivision: 1,
-          freeBeforeDrop: !1
-        }
-  );
-}
-const xhe = 0.24,
-  Mhe = 0.008,
-  whe = 0.024,
-  Rhe = 0.0025,
-  t3 = 0.014,
-  Che = 0.004,
-  khe = 0.012,
-  B2 = 0.018,
-  NH = 0.02,
-  Phe = 0.06;
-function Ihe(e) {
-  let t = 2166136261;
-  for (let n = 0; n < e.length; n += 1) ((t ^= e.charCodeAt(n)), (t = Math.imul(t, 16777619)));
-  return t >>> 0;
-}
-function Ehe(e) {
-  return Ihe(e) / 4294967295;
-}
-function The(e) {
-  if (!Number.isFinite(e.currentTimeSec) || !Number.isFinite(e.previousFlushTimeSec)) return !1;
-  const t = Math.max(NH, Number.isFinite(e.minimumGapSec ?? NaN) ? Number(e.minimumGapSec) : Phe);
-  return e.currentTimeSec - e.previousFlushTimeSec > t;
-}
-function Lhe(e) {
-  if (!Number.isFinite(e.dueTime) || !Number.isFinite(e.currentTimeSec)) return !0;
-  const t = Math.max(0, Number.isFinite(e.maxLatenessSec ?? NaN) ? Number(e.maxLatenessSec) : NH);
-  return e.currentTimeSec - e.dueTime > t;
-}
-function D2(e) {
-  const t = Math.max(0.005, Number.isFinite(e.stepSec) ? e.stepSec : 0.125),
-    n = e.mode ?? "regular",
-    r = clampNum(t * 0.12, 0.004, n === "overflow" ? B2 : t3),
-    a =
-      n === "catchup"
-        ? Math.min(r, khe)
-        : n === "overflow"
-          ? Math.min(r, B2)
-          : Math.min(r, t >= xhe ? B2 : t3),
-    o = n === "catchup" ? Che : Rhe;
-  if (a <= o) return 0;
-  const i = Math.round(e.macroDueTime * 1e3),
-    s = Ehe(`${n}:${e.targetKind}:${e.sourceKey}:${i}:${e.salt ?? ""}`);
-  return o + s * (a - o);
-}
-function Bhe(e) {
-  return typeof e == "number" && Number.isFinite(e);
-}
-function OH(e, t) {
-  return Number.isFinite(e ?? NaN) ? e : t;
-}
-function zw(e, t, n) {
-  const r = Math.max(0.005, t),
-    a = Math.max(0, e - n),
-    o = Math.ceil(a / r);
-  return n + o * r;
-}
-function Dhe(e) {
-  const t = e.nowSec + Mhe;
-  if (e.macroDueTime >= t)
-    return {
-      dueTime: e.macroDueTime + D2({ ...e, mode: "regular" }),
-      macroDueTime: e.macroDueTime,
-      catchup: !1
-    };
-  const n = t - e.macroDueTime;
-  if (n <= whe)
-    return {
-      dueTime: e.nowSec + D2({ ...e, mode: "catchup", salt: Math.round(n * 1e3) }),
-      macroDueTime: e.macroDueTime,
-      catchup: !0
-    };
-  const r = zw(t, e.stepSec, e.anchorSec);
-  return {
-    dueTime: r + D2({ ...e, macroDueTime: r, mode: "regular", salt: "late-next-grid" }),
-    macroDueTime: r,
-    catchup: !1
-  };
-}
-function _H(e) {
-  const t = Bhe(e.eventTimeSec)
-      ? Math.min(e.nowSec, Math.max(e.anchorSec, e.eventTimeSec))
-      : e.nowSec,
-    n = zw(t, e.stepSec, e.anchorSec),
-    r = Dhe({
-      macroDueTime: n,
-      nowSec: e.nowSec,
-      stepSec: e.stepSec,
-      anchorSec: e.anchorSec,
-      sourceKey: e.sourceKey,
-      targetKind: e.targetKind
-    });
-  return { dueTime: r.dueTime, macroDueTime: r.macroDueTime };
-}
-function zH(e, t) {
-  const n = t.sourceKey,
-    r = t.macroDueTime ?? t.dueTime;
-  if (!n) {
-    e.push(t);
-    return;
-  }
-  const a = e.findIndex(
-    (s) =>
-      s.sourceKey === n &&
-      s.targetKind === t.targetKind &&
-      Math.abs((s.macroDueTime ?? s.dueTime) - r) < 0.001
-  );
-  if (a < 0) {
-    e.push(t);
-    return;
-  }
-  const o = e[a],
-    i = Math.max(o.amp, t.amp);
-  e[a] = {
-    ...o,
-    ...t,
-    amp: i,
-    waveGain: Math.max(o.waveGain, t.waveGain),
-    dueTime: Math.min(o.dueTime, t.dueTime),
-    macroDueTime: r
-  };
-}
-function Nhe(e) {
-  return Number.isFinite(e ?? NaN)
-    ? e
-    : typeof performance < "u" && typeof performance.now == "function"
-      ? performance.now()
-      : Date.now();
-}
-function Ohe(e) {
-  return Number.isFinite(e) ? Math.max(1, e) : 108;
-}
-function sM(e) {
-  const t = Number.isFinite(e.audioNowSec ?? NaN) ? e.audioNowSec : Ii(e.audioCtx),
-    n = Nhe(e.wallNowMs),
-    r = Ohe(e.bpm),
-    a = Math.max(
-      0.125,
-      Math.min(
-        16,
-        Number.isFinite(e.quantizeReferenceBars ?? NaN) ? Number(e.quantizeReferenceBars) : 1
-      )
-    ),
-    o = yS(r, e.quantizeGrid, a),
-    i = OH(e.currentAnchorSec, t),
-    /* LIVE-TEMPO-01: while the Live Room tempo map runs a ramp, the particle grid follows it. Same grid (step = fixed share of a beat,
-    counted from the same anchor); the caller gets the latest grid point on the map as anchor and the true distance to the next one
-    as step, so its linear due-time maths stays exact for the next step. Without a ramp nothing changes. */
-    lt =
-      e.liveTempo && typeof __XenLiveTempo !== "undefined" && __XenLiveTempo.mapped()
-        ? __XenLiveTempo
-        : null;
-  if (lt) {
-    const sb = (o * r) / 60,
-      bA = lt.beatAt(i),
-      lf = Math.max(0, lt.beatAt(t) - bA) / sb,
-      k = Math.floor(lf),
-      g0 = lt.timeAt(bA + k * sb),
-      g1 = lt.timeAt(bA + (k + 1) * sb),
-      st = Math.max(1e-4, g1 - g0),
-      ph = Math.max(0, Math.min(1, (t - g0) / st));
-    return {
-      audioNowSec: t,
-      wallNowMs: n,
-      bpm: lt.bpmAt(t),
-      quantizeGrid: e.quantizeGrid,
-      quantizeReferenceBars: a,
-      quantizeStepSec: st,
-      anchorSec: g0,
-      absoluteStepFloat: ph,
-      absoluteStepIndex: 0,
-      nextStepDueSec: t <= g0 ? g0 : g1,
-      phase01: ph,
-      source: "live-tempo-map",
-      laneId: e.laneId
-    };
-  }
-  const l = Math.max(0, t - i) / Math.max(1e-4, o),
-    c = Math.floor(l),
-    d = zw(t, o, i),
-    p = l - Math.floor(l);
-  return {
-    audioNowSec: t,
-    wallNowMs: n,
-    bpm: r,
-    quantizeGrid: e.quantizeGrid,
-    quantizeReferenceBars: a,
-    quantizeStepSec: o,
-    anchorSec: i,
-    absoluteStepFloat: l,
-    absoluteStepIndex: c,
-    nextStepDueSec: d,
-    phase01: p,
-    source: e.audioCtx?.currentTime === t ? "audio-context" : "visual-fallback",
-    laneId: e.laneId
-  };
-}
-function n3(e, t) {
-  e.current = t.anchorSec;
-}
-const Lb = "dust_chime",
-  r3 = "fm_bell",
-  _he = new Set(gS.map((e) => e.value));
-function BT(e) {
-  if (!e) return { kind: "preset", presetId: Lb, selectionId: Lb };
-  if (e.startsWith("resident-elastic-sample:"))
-    return {
-      kind: "sample",
-      sampleId: e.slice(24),
-      fallbackPresetId: r3,
-      selectionId: e,
-      elasticPitchStable: !0
-    };
-  if (e.startsWith("resident-sample:"))
-    return {
-      kind: "sample",
-      sampleId: e.slice(16),
-      fallbackPresetId: r3,
-      selectionId: e,
-      elasticPitchStable: !1
-    };
-  if (e.startsWith("sample:"))
-    return {
-      kind: "sample",
-      sampleId: e.slice(7),
-      fallbackPresetId: Lb,
-      selectionId: e,
-      elasticPitchStable: !1
-    };
-  if (_he.has(e)) return { kind: "preset", presetId: e, selectionId: e };
-  const t = LF(e);
-  return t?.particlePresetId
-    ? { kind: "preset", presetId: t.particlePresetId, selectionId: e }
-    : { kind: "preset", presetId: Lb, selectionId: Lb };
-}
-function jH(e) {
-  const t = BT(e);
-  return t.kind === "preset" ? t.presetId : t.fallbackPresetId;
-}
-function GH(e, t) {
-  return !e || !Number.isFinite(e) ? t : clampNumLo(e, 24, 6e3);
-}
-function zhe(e) {
-  const t =
-      (typeof e.octaveHeld === "number"
-        ? e.octaveHeld
-        : e.octaveHeld
-          ? typeof __XenHoldInterval === "undefined"
-            ? 2
-            : __XenHoldInterval.factor()
-          : 1) /* UI-HOLD-INTERVAL-01: Backspace / right-click hold interval */ *
-      (typeof __XenOctaves === "undefined" ? 1 : __XenOctaves.factor(e.sourceLane ?? "wave")),
-    n =
-      e.openKeyboardPitch && Number.isFinite(e.baseFreq) && e.baseFreq > 0
-        ? (e.baseFreq / 2) * t
-        : GH((e.baseFreq / 2) * t, 220),
-    r = e.isSector ? (e.openKeyboardPitch ? n * 1.5 : clampNumLo(n * 1.5, 24, 6e3)) : n;
-  return { rootFreq: n, playbackFreq: r, octaveScalar: t };
-}
-function NT(e) {
-  const t = GH(e.rootFreq, 220),
-    n = e.minHz ?? 40,
-    r = e.maxHz ?? 2400;
-  return {
-    rootFreq: t,
-    playbackFreq: clampNumLo(
-      t * e.ratio * (typeof __XenOctaves === "undefined" ? 1 : __XenOctaves.factor("particle")),
-      n,
-      r
-    ),
-    ratio: e.ratio
-  };
-}
-function jhe(e) {
-  const t = NT({ rootFreq: e.rootFreq, ratio: e.ratio, minHz: e.minHz, maxHz: e.maxHz });
-  return {
-    dueTime: e.dueTime,
-    freq: t.playbackFreq,
-    rootFreq: t.rootFreq,
-    amp: e.amp,
-    preset: e.preset,
-    x: e.x,
-    y: e.y,
-    waveGain: e.waveGain,
-    targetKind: "particle"
-  };
-}
-function Ghe(e) {
-  const t = BT(e);
-  return t.kind === "sample"
-    ? {
-        kind: "sample",
-        selectionId: t.selectionId,
-        sampleId: t.sampleId,
-        fallbackPresetId: t.fallbackPresetId,
-        synthPresetId: t.fallbackPresetId,
-        elasticPitchStable: !!t.elasticPitchStable
-      }
-    : { kind: "synth", selectionId: t.selectionId, synthPresetId: t.presetId };
-} // P4: shutdown is an explicit control command, never a new particle hit.
+// TS-MOD-34: when a particle sounds, and how many at once -> src/ts/runtime/particleTraffic.ts
+const {
+  FIELD_STEP_MOTION,
+  createFieldClock,
+  advanceFieldClock,
+  trafficPressure,
+  flushLimits,
+  selectAudibleHits,
+  gridStepSeconds: yS,
+  readGridClock,
+  hitDueTime,
+  queueHit,
+  flushWasInterrupted,
+  hitIsStale
+} = __XenTs_particleTraffic;
+// TS-MOD-36: the sound and the pitch of particles and waves -> src/ts/runtime/particleSound.ts
+const { readParticleSound, synthPresetOf } = __XenTs_particleSound;
+const particlePresetIds = new Set(gS.map((option) => option.value));
+const particleSoundCatalog = {
+  isPreset: (id) => particlePresetIds.has(id),
+  presetOf: (id) => LF(id)?.particlePresetId
+};
+const particleSound = (selectionId) => readParticleSound(selectionId, particleSoundCatalog);
+const particlePitch = (rootHz, ratio) =>
+  __XenTs_particleSound.particlePitch(rootHz, ratio, __XenOctaves.factor("particle"));
+/** `held`: false, true for the interval of Backspace / right-click (UI-HOLD-INTERVAL-01), or a factor. */
+const waveToneHz = ({ lineHz, sector, held, lane = "wave", exact }) =>
+  __XenTs_particleSound.waveToneHz({
+    lineHz,
+    factor: (typeof held === "number" ? held : held ? __XenHoldInterval.factor() : 1) * __XenOctaves.factor(lane),
+    sector,
+    exact
+  });
+// P4: shutdown is an explicit control command, never a new particle hit.
 // Invalidate only particle decode intent; shared context/beat leases stay live.
 function __xenRetireParticleTraffic(refs) {
   const state = refs.nexusRefs.current,
@@ -2053,9 +656,6 @@ function Hhe(e) {
     (e.waveCollisionQueueRef.current = []),
     (e.particleQuantizeSeenRef.current = []));
 }
-function Vhe(e, t, n) {
-  return LT({ audioPressureBias: n, dueCount: e, retainedCount: t });
-}
 function Whe(e) {
   const { audioCtx: t, room: n, refs: r } = e;
   if (!t || n !== "RESONANCE") return () => {};
@@ -2066,6 +666,19 @@ function Whe(e) {
   }
   if (!__xenLiveGridParams(r.nexusParamsRef.current).quantizeOn) return (a(), a);
   ((r.waveCollisionQueueRef.current = []), (r.particleQuantizeSeenRef.current = a3(r)));
+  /* The grid follows a running tempo glide (LIVE-TEMPO-01); its latest point becomes the new anchor. */
+  const readGrid = () => {
+    const grid = readGridClock({
+      nowSec: Ii(t),
+      bpm: e.gridTempoBpm,
+      grid: e.quantizeGrid,
+      bars: e.quantizeReferenceBars,
+      anchorSec: r.quantizeAnchorRef.current,
+      tempoMap: typeof __XenLiveTempo !== "undefined" && __XenLiveTempo.mapped() ? __XenLiveTempo : null
+    });
+    r.quantizeAnchorRef.current = grid.anchorSec;
+    return grid;
+  };
   const o = () => {
     if (r.nexusRefs.current.__xenParticlePowerActive === false) {
       a();
@@ -2084,21 +697,12 @@ function Whe(e) {
     const c = r.nexusRefs.current.agents ?? [];
     r.particleQuantizeSeenRef.current.length !== c.length &&
       (r.particleQuantizeSeenRef.current = a3(r));
-    const d = sM({
-      audioCtx: t,
-      bpm: e.gridTempoBpm,
-      quantizeGrid: e.quantizeGrid,
-      quantizeReferenceBars: e.quantizeReferenceBars,
-      currentAnchorSec: r.quantizeAnchorRef.current,
-      liveTempo: !0
-    });
-    n3(r.quantizeAnchorRef, d);
-    const p = d.audioNowSec,
+    const d = readGrid(),
+      p = d.audioNowSec,
       f = d.quantizeStepSec,
       b = d.anchorSec,
       g = e.freqFromY(r.nexusRefs.current.cursorY),
-      y = e.getParticlePolicy?.(),
-      x = LT({
+      x = trafficPressure({
         audioPressureBias: e.getAudioPressureBias?.() ?? 0,
         retainedCount: r.waveCollisionQueueRef.current.length,
         activeAgentCount: c.length
@@ -2114,46 +718,34 @@ function Whe(e) {
         continue;
       const w = e.clamp(c[A].lastAudioIntentGain ?? c[A].lastHitGain ?? 1, 0, 1),
         k = s.particleVolume * (s.agentVolumes[A] ?? 1) * Math.pow(w, 2.2),
-        E = jH(s.particlePreset) === "crystal_bowl" ? Math.min(k, 0.24) : k,
+        E = synthPresetOf(particleSound(s.particlePreset)) === "crystal_bowl" ? Math.min(k, 0.24) : k,
         F = `particle:${A}`,
         L = Number.isFinite(c[A].lastAudioIntentAudioTimeSec ?? NaN)
           ? Number(c[A].lastAudioIntentAudioTimeSec)
           : Number.isFinite(c[A].lastHitAudioTimeSec ?? NaN)
             ? Number(c[A].lastHitAudioTimeSec)
             : p - Math.max(0, (performance.now() - M) / 1e3),
-        B = bhe({
-          policy: y?.quantization,
-          pressureBias: x,
+        O = hitDueTime({
           nowSec: p,
-          eventTimeSec: L,
-          bpm: e.gridTempoBpm,
+          stepSec: f,
           anchorSec: b,
-          getAnchoredDueTime: zw
+          sourceKey: F,
+          targetKind: "particle",
+          eventTimeSec: L,
+          pressure: x
         }),
-        O = B.decision.active
-          ? { dueTime: B.dueTime, macroDueTime: B.macroDueTime }
-          : _H({
-              nowSec: p,
-              stepSec: f,
-              anchorSec: b,
-              sourceKey: F,
-              targetKind: "particle",
-              eventTimeSec: L
-            });
-      zH(r.waveCollisionQueueRef.current, {
+        pitch = particlePitch(g, c[A].ratio);
+      queueHit(r.waveCollisionQueueRef.current, {
         agentIndex: A,
-        ...jhe({
-          dueTime: O.dueTime,
-          rootFreq: g,
-          ratio: c[A].ratio,
-          amp: E,
-          preset: s.particlePreset,
-          x: c[A].lastAudioIntentX ?? c[A].lastHitX ?? c[A].x,
-          y: c[A].lastAudioIntentY ?? c[A].lastHitY ?? c[A].y,
-          waveGain: w,
-          minHz: 40,
-          maxHz: 2400
-        }),
+        dueTime: O.dueTime,
+        freq: pitch.playbackFreq,
+        rootFreq: pitch.rootFreq,
+        amp: E,
+        preset: s.particlePreset,
+        x: c[A].lastAudioIntentX ?? c[A].lastHitX ?? c[A].x,
+        y: c[A].lastAudioIntentY ?? c[A].lastHitY ?? c[A].y,
+        waveGain: w,
+        targetKind: "particle",
         sourceKey: F,
         macroDueTime: O.macroDueTime
       });
@@ -2179,25 +771,17 @@ function Whe(e) {
           return;
         }
         const s = Ii(t),
-          l = The({ currentTimeSec: s, previousFlushTimeSec: i });
+          l = flushWasInterrupted(s, i);
         i = s;
-        const c = s + 0.02,
-          d = sM({
-            audioCtx: t,
-            bpm: e.gridTempoBpm,
-            quantizeGrid: e.quantizeGrid,
-            quantizeReferenceBars: e.quantizeReferenceBars,
-            currentAnchorSec: r.quantizeAnchorRef.current,
-            liveTempo: !0
-          });
-        n3(r.quantizeAnchorRef, d);
+        const c = s + 0.02;
+        readGrid();
         const p = r.waveCollisionQueueRef.current,
           f = [];
         let b = 0;
         for (let v = 0; v < p.length; v += 1) {
           const w = p[v];
           if (w.dueTime <= c) {
-            if (l && Lhe({ dueTime: w.dueTime, currentTimeSec: s })) {
+            if (l && hitIsStale(w.dueTime, s)) {
               (ea(
                 w.targetKind === "resident" ? "resident-synth-tone" : "particle-synth-tone",
                 "voice-rejected",
@@ -2214,12 +798,14 @@ function Whe(e) {
           return;
         }
         ((p.length = b), f.sort((v, w) => w.amp - v.amp));
-        const g = e.getParticlePolicy?.(),
-          y = Vhe(f.length, b, e.getAudioPressureBias?.() ?? 0),
-          x = She(g, y);
-        (x.maxTotal <= 4
-          ? fr("flush-reduced-to-4", 1)
-          : x.maxTotal <= 5 && fr("flush-reduced-to-5", 1),
+        const x = flushLimits(
+          trafficPressure({
+            dueCount: f.length,
+            retainedCount: b,
+            audioPressureBias: e.getAudioPressureBias?.() ?? 0
+          })
+        );
+        (x.maxTotal <= 5 && fr("flush-reduced-to-5", 1),
           x.maxResidents <= 1 && fr("resident-reduced-to-1", 1));
         let A = 0,
           M = 0;

@@ -9,7 +9,7 @@
      clampFinite     becomes lo                         lo wins
      clampFiniteHi   becomes min(hi, lo)                hi wins
      clampUnit       becomes 0                          -
-   Zone: HOT-safe (pure arithmetic; only `meanOf` walks an array). */
+   Zone: HOT-safe (pure arithmetic; only `meanOf` walks an array; `foldIntoRange` loops once per octave). */
 
 export function clampNum(value: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, value));
@@ -34,6 +34,14 @@ export function clampUnit(value: number): number {
 
 export function lerpNum(from: number, to: number, t: number): number {
   return from + (to - from) * t;
+}
+
+/** Octave shifts until the frequency lies in the range; 0, negative and non-finite values start at the lower edge. */
+export function foldIntoRange(hz: number, lo: number, hi: number): number {
+  let folded = Number.isFinite(hz) && hz > 0 ? hz : lo;
+  while (folded < lo) folded *= 2;
+  while (folded > hi) folded /= 2;
+  return clampNum(folded, lo, hi);
 }
 
 /** The value if it is a finite number (never coerces strings), else the fallback. */

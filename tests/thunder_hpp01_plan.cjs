@@ -4,7 +4,7 @@
 // 2) Nie schedules a plan gesture with its OWN slots/bars/mutes/volumes while a lane gesture keeps the lane pattern.
 const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');
 const html=fs.readFileSync(process.argv[2]||require('path').join(__dirname,'..','dist','XenSonar_Standalone.html'),'utf8');
-function func(name){const i=html.indexOf('function '+name+'(');if(i<0)throw Error('Missing '+name);const brace=html.indexOf('{',html.indexOf(')',i)+1);let d=0;
+function func(name){const i=html.indexOf('\nfunction '+name+'(')+1;if(!i)throw Error('Missing '+name);const brace=html.indexOf('{',html.indexOf(')',i)+1);let d=0;
  for(let j=brace;j<html.length;j++){if(html[j]==='{')d++;if(html[j]==='}'&&!--d)return html.slice(i,j+1)}throw Error('open '+name)}
 function block(startRe,end){const m=html.match(startRe);if(!m)throw Error('Missing '+startRe);const i=m.index;return html.slice(i,html.indexOf(end,i)+end.length)}
 const code=`

@@ -134,8 +134,6 @@ function aue(e) {
       resonanceParallelEffectsPanelProps: e.resonanceParallelEffectsPanelProps,
       resonanceGrooveBassPanelProps: e.resonanceGrooveBassPanelProps,
       recordingTakePanelProps: e.recordingTakePanelProps,
-      resonanceBurstDiagnosticsPanelProps: e.resonanceBurstDiagnosticsPanelProps,
-      performanceCrisisPanelProps: e.performanceCrisisPanelProps,
       auxiliaryRoomProps: e.auxiliaryRoomProps
     }
   };
@@ -650,8 +648,7 @@ function mue(e) {
     resonanceSoundPalettePanelProps: Jce(e.soundPalette),
     resonanceParallelEffectsPanelProps: e.parallelEffects,
     resonanceGrooveBassPanelProps: Zce(e.grooveBass),
-    recordingTakePanelProps: e.recordingTake,
-    resonanceBurstDiagnosticsPanelProps: e.burstDiagnostics
+    recordingTakePanelProps: e.recordingTake
   };
 }
 function pue(e) {
@@ -869,59 +866,17 @@ function Aue(e) {
   } = e;
   return `Mycelium: ${t.activeNodeLabel ?? "-"} · Energy ${t.maxEnergy.toFixed(2)} · Drift ${t.myceliumBallSpeed.toFixed(2)} · constellation ${t.constellationRatios.map((s) => s.toFixed(2)).join("/")} · pull ${t.constellationTension.toFixed(2)} · Flux ${t.constellationFlux.toFixed(2)} · body ${n ? r : "Bypass"} · Prime ${a !== null ? `${Math.round(i(a))}Hz/${o}` : "-"}`;
 }
-const ay = { coupling: 0.72, material: 0.58, air: 0.34, roughness: 0.42, resonance: 0.64 },
-  uH = (e, t, n) => {
-    const r = clampNum(e * 0.54 + n * 0.26 + t * 0.2, 0, 1);
-    return r < 0.22
-      ? "Membran"
-      : r < 0.42
-        ? "Holz"
-        : r < 0.62
-          ? "Tube"
-          : r < 0.8
-            ? "Metal"
-            : "Glass";
-  },
-  dH = (e, t, n) => {
-    const r = clampNum(e.constellationTension ?? e.tensionField ?? 0, 0, 1),
-      a = clampNum(e.constellationFlux ?? 0, 0, 1),
-      o = clampNum(e.constellationBrightness ?? 0.5, 0, 1),
-      i = clampNum(n.material, 0, 1),
-      s = clampNum(n.resonance, 0, 1),
-      l = clampNum(e.coherence ?? 0, 0, 1),
-      c = clampNum(t.density, 0, 1),
-      d = clampNum(t.roughness, 0, 1),
-      p = clampNum(t.air, 0, 1),
-      f = clampNum(0.16 + r * 0.24 + a * 0.32 + i * 0.18 + d * 0.12, 0, 1),
-      b = clampNum(0.08 + p * 0.5 + a * 0.18 + (1 - c) * 0.1, 0, 1),
-      g = clampNum(lerpNum(0.22, 0.88, 1 - s * 0.74 - o * 0.1 + c * 0.08), 0.12, 0.96),
-      y = clampNum(0.02 + r * 0.22 + d * 0.28 + i * 0.16, 0, 0.74),
-      x = clampNum(0.06 + f * 0.32 + d * 0.24, 0.04, 0.82),
-      A = clampNum(0.04 + i * 0.2 + o * 0.16 + d * 0.18, 0.03, 0.76),
-      M = clampNum(1 - (t.drift * 0.52 + (1 - l) * 0.34 + y * 0.18), 0.08, 1),
-      v = clampNum(n.coupling * 0.54 + s * 0.22 + a * 0.14 + r * 0.1, 0, 1),
-      w = clampNum(s * 0.58 + o * 0.18 + c * 0.14 + l * 0.1, 0, 1),
-      R = {
-        fundamental: clampNum(0.52 + c * 0.24 + l * 0.14 - p * 0.12, 0.25, 1.2),
-        formant: clampNum(0.42 + w * 0.42 + o * 0.14, 0.18, 1.15),
-        shimmer: clampNum(0.2 + o * 0.46 + p * 0.3 + a * 0.1, 0.1, 1.25),
-        roughness: clampNum(0.1 + d * 0.58 + y * 0.24, 0.06, 1.2)
-      };
-    return {
-      materialLabel: uH(i, r, o),
-      exciterHardness: f,
-      exciterNoise: b,
-      damping: g,
-      inharmonicity: y,
-      air: p,
-      saturationPre: x,
-      saturationPost: A,
-      driftCoherence: M,
-      bodyMix: v,
-      resonanceFocus: w,
-      partialGroups: R
-    };
-  };
+// TS-MOD-32: exciter profiles and drone body -> src/ts/runtime/resonanceBody.ts
+const {
+  DEFAULT_BODY_CONTROLS: ay,
+  materialLabel: uH,
+  deriveModField: RH,
+  deriveBodyTimbre: dH,
+  deriveModalBody: PH,
+  partialGainFor: Vpe,
+  waveExciterProfile: CH,
+  particleExciterProfile: kH
+} = __XenTs_resonanceBody;
 function Mue(e) {
   return {
     topologyStatusLine: Aue({
@@ -1479,22 +1434,6 @@ function Iue(e) {
       selectLongArchive: e.selectLongArchive,
       onLongPreviewEnded: e.onLongPreviewEnded,
       longStreamPlayer: e.longStreamPlayer
-    },
-    burstDiagnostics: {
-      audioTapMonitor: e.audioTapMonitor,
-      audioBurstRecorder: e.audioBurstRecorder,
-      audioPairTherapistStatus: e.audioPairTherapistStatus,
-      rootFollowHealth: e.rootFollowHealth,
-      workspacePackageActivationReport: e.workspacePackageActivationReport,
-      activeStressScenarioId: e.activeStressScenarioId,
-      onChangeStressScenarioId: e.onChangeStressScenarioId,
-      onStartAudioBurstRecorder: e.onStartAudioBurstRecorder,
-      onStopAudioBurstRecorder: e.onStopAudioBurstRecorder,
-      onClearAudioBurstRecorder: e.onClearAudioBurstRecorder,
-      onExportAudioBurstRecorder: e.onExportAudioBurstRecorder,
-      onRunAudioPairTherapistReset: e.onRunAudioPairTherapistReset,
-      onClearRootFollowBrowserState: e.onClearRootFollowBrowserState,
-      onReactivateRootFollowFromPackage: e.onReactivateRootFollowFromPackage
     }
   };
 }
@@ -1503,9 +1442,6 @@ function Eue(e) {
 }
 function Fue(e) {
   return Cue(kue(Pue(e)));
-}
-function Tue(e) {
-  return aue(e);
 }
 function Lue(e, t, n) {
   const r = Math.max(0, t),

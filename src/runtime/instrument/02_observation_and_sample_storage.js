@@ -1284,8 +1284,7 @@ function YZ(e) {
       if (
         !lcrOn &&
         !v.audioTapMonitorChannel?.hasSubscribers?.() &&
-        !v.audioEventIntakeMonitorChannel?.hasSubscribers?.() &&
-        !v.audioBurstRuntime?.recorderRef?.current?.active
+        !v.audioEventIntakeMonitorChannel?.hasSubscribers?.()
       )
         return;
       __xenEnsureTapAnalysers(
@@ -1319,24 +1318,7 @@ function YZ(e) {
         (v.audioEventIntakeMonitorRef.current = w),
         v.setAudioEventIntakeMonitor(w));
       const I = vj(w);
-      (v.setAudioTapMonitor(I),
-        v.audioBurstRuntime.appendSnapshot({
-          nextState: w,
-          audioNowSec: M,
-          activeVoices: k,
-          room: v.room,
-          materialLoopActive: v.nParamsUI.materialLoopActive,
-          waveSoundEnabled: v.waveSoundEnabled,
-          liveMasteringEnabled: v.liveMasteringEnabled,
-          liveMasterMonitor: {
-            main: v.liveMasterMonitor.main,
-            drone: v.liveMasterMonitor.drone,
-            rhythm: v.liveMasterMonitor.rhythm,
-            space: v.liveMasterMonitor.space,
-            trim: v.liveMasterMonitor.trim
-          },
-          postMasterOutput: v.postMasterOutput
-        }));
+      v.setAudioTapMonitor(I);
     },
     beginTransientEvent: (M, v, w = 1) => e.transientRuntimeRef.current.beginEvent(M, v, w),
     ensureCollectiveMemoryFx: (M) => {
