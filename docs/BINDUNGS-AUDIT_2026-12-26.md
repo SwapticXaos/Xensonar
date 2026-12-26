@@ -1,0 +1,61 @@
+# Bindungs-Audit, erster Durchgang (26.12.2026)
+
+Frage: Wo hat XenSonar durch frühere Entscheidungen Beweglichkeit verloren, die es noch braucht? Leitsatz: größtmöglicher funktionaler Zusammenhalt bei möglichst wenig vorzeitiger Festlegung.
+
+Dieses Dokument trifft **keine Architekturentscheidung**. Es hält fest, welche Bindungen messbar da sind, und schlägt einen umkehrbaren Versuch vor. Es ergänzt das Fähigkeiten-Inventar in `docs/agent-harness/`, das aus dem Quelltext gelesen wurde. Hier wurde an der laufenden Seite und am Quellbaum gemessen.
+
+Nachmessen:
+
+```bash
+node tools/bindings/graph.cjs
+```
+
+```bash
+node tools/bindings/reach.cjs
+```
+
+## Ergebnis
+
+1. **Klangberechnung und Oberfläche sind weniger verschmolzen als vermutet.** Das Werkzeug findet nur 10 Funktionen, die zugleich React-Hooks benutzen und selbst Web-Audio-Knoten bauen. Die engere Bindung liegt beim Auslösen und beim Zustand: Wer spielt, stoppt und aufnimmt, steckt in Komponenten der Oberfläche.
+2. **Vieles ist ohne Klick erreichbar.** Von 56 globalen Einstiegen aus dem Inventar sind 39 direkt nach dem Start da. 9 weitere kommen durch bloßes Nachladen über `__XenLazyLoader` hinzu, ohne Klick und ohne Raumwechsel. 8 fehlen auch dann.
+3. **Die stärkste technische Bindung ist der gemeinsame Namensraum.** 252 Dateien (7,3 MB) teilen sich einen einzigen. Jede kann jeden Namen der anderen benutzen, ohne dass eine Schnittstelle das festhält.
+4. **Eine schädliche Bindung ist bisher nicht nachgewiesen.** Es gibt keinen Anlass für einen großen Umbau.
+
+## Die Bindungen im Einzelnen
+
+| Bindung | Befund | Einordnung | Umgang |
+|---|---|---|---|
+| Drums, Bass, Loops und Aufnahme an eine gemeinsame Uhr | `__XenLiveTempo` gibt allen denselben Takt | Essenziell | Erhalten |
+| Räume an nachgeladene Pakete | 9 Einstiege erscheinen erst nach dem Laden, alle Pakete laden fehlerfrei ohne Raumwechsel | Produktiv | Erhalten. Wer sie ohne Oberfläche nutzt, muss vorher laden |
+| Dateien an einen gemeinsamen Namensraum | 5.371 Verweise zwischen Bereichen (ohne React und Startcode). Von 115 verbundenen Bereichspaaren greifen 59 in beide Richtungen zu | Kontingent, Folge des früheren Gesamtbündels | Hinterfragen, nur dort lösen, wo ein Versuch es braucht |
+| Zustand an fremde Dateien | 36 Variablen werden von einer anderen Datei beschrieben als der, in der sie stehen. Viele liegen beieinander, etwa zwischen `04_wave_worklet.js` und `05_live_voice_runtime.js` | Kontingent, vermutlich durch das Aufteilen großer Dateien | Kandidaten für kleine, einzelne Schritte |
+| Fast alles an die Raum-Hülle | `src/app/forge/01_room_shell.js` hat 3.123 Zeilen. In R20 P2 hatte `App.tsx` schon 2.462 | Kontingent, geerbt | Nicht im Ganzen umbauen |
+| Spielen, Stoppen und Aufnehmen an Komponenten | Laut Inventar nur über die Oberfläche bedienbar. Den Root Follow Loop gab es auch in R20 P2 schon als Hook | Noch nicht verstanden | Zuerst untersuchen, siehe Versuch |
+| Werte an Durchreiche-Ketten | 481 Namen werden weitergereicht und nie benutzt | Überwiegend obsolet, einzeln zu prüfen | In kleinen Gruppen auflösen |
+| Myzel-Enhancer an feste Werte | Regler entfernt, Werte wirken weiter im Klang | Noch nicht verstanden | Erhalten, bis der Klangbeitrag gehört wurde |
+| Code an Tests | 34 sonst unbenutzte Deklarationen bleiben nur, weil ein Test oder Werkzeug ihren Namen nennt | Kontingent | Beim Aufräumen mitprüfen |
+| Funktionen an alte Namen | „Go to Drum Machine“ lief über einen Arena-Namen | Obsolet | Gelöst in `fb50014` |
+
+## Abgleich mit dem Inventar
+
+- Sechs Einstiege, die dort als sofort nutzbar stehen, brauchen vorher einen Ladeschritt: `__XenDonorAccess`, `createRichTransferDSP`, `__XenWaveUIW01`, `__XenWaveDSPW01`, `__XenWaveRepairDSP`, `__XenWaveStructureDSP`.
+- Drei Probeaufrufe ohne Klick antworteten richtig: Raster auf Bohlen-Pierce umstellen (Periode 1902 Cent), Bass-Ducking setzen, Lautheit eines Testtons messen. Das sagt nichts über die übrigen Einstiege.
+- Die 8 fehlenden Einstiege sind nicht einzeln verfolgt. Einige entstehen erst bei Benutzung, etwa die Hold-Patterns.
+
+## Was offen bleiben soll
+
+- Ob der historische TypeScript-Baum, die heutige Struktur oder eine neu rekonstruierte die Vorlage ist. F841 vergleicht Funktionen und legt keine Struktur fest.
+- Ob es ein `__XenAgentHarness` gibt und wie es aussieht. Eine feste Schnittstelle vor dem ersten echten Versuch wäre eine vorzeitige Bindung.
+- Auch die Einordnung oben ist eine Arbeitshypothese.
+
+## Vorgeschlagener Versuch: der zweite Spieler
+
+Ein Skript außerhalb der App soll ohne einen Klick eine kurze Szene bauen: Raster, Tempo, Drums, Bass, acht Takte aufnehmen. Es nutzt den vorhandenen Test-Build, ändert also nichts an der App.
+
+- **Erkenntnis:** eine Liste der Stellen, an denen es ohne Oberfläche nicht weitergeht. Nur diese Bindungen sind ein Hindernis.
+- **Danach entscheiden:** ob und wo eine Schnittstelle nötig ist.
+- **Umkehrbar:** Der Versuch lässt sich löschen, ohne Spuren zu hinterlassen.
+
+## Grenzen der Messung
+
+Der Bindungsgraph zählt nur direkte Namen, keine Zugriffe über `window` oder Objekte. Die Zahlen sind daher Untergrenzen. Die Namen in `reach.cjs` stammen aus dem Inventar, was dort fehlt, wurde nicht geprüft. Die App wurde nur beim Start gemessen, nicht beim Spielen.
