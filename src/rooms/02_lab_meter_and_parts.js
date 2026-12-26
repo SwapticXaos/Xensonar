@@ -153,9 +153,7 @@ function __xenPartTonal(asset,part,{signal,onProgress}={}){
    degrees:ok?t.degrees:null,degreeCount:ok?t.degreeCount:null,bpm:res?.bpm?r2(res.bpm.bpm):null}});
 }
 /* chroma key (KEY-01) and pitch-line result (KEY-02) side by side: same root / root inside the key / different */
-function __xenTonalAgreement(key,tonal){if(!key||!tonal?.ok||tonal.tuning?.id!=='12-EDO')return null;
- const pc=__XEN_PC.indexOf(String(tonal.root.name).replace(/-?\d+$/,''));if(pc<0)return null;if(pc===key.pc)return 'same root';
- const set=(key.minor?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]).map(d=>(d+key.pc)%12);return set.includes(pc)?'root inside the key':'differs'}
+function __xenTonalAgreement(key,tonal){return __XenTs_songStructure.tonalAgreement(key,tonal);}
 function __xenTonalText(t){if(!t)return '';if(!t.ok)return 'pitch lines: '+(t.note||'not determined');const pct=v=>Math.round((v||0)*100)+' %';
  return 'pitch lines: '+(t.root.hz>=100?t.root.hz.toFixed(1):t.root.hz.toFixed(2))+' Hz '+(t.root.approx?'≈ ':'= ')+t.root.name+' · '+(t.scale?.name||'no single scale')+' · '+t.tuning.label+' ('+pct(t.scale?.confidence??t.root.confidence)+')'}
 /* TAKT-SNAP-06: single source of truth for purple loop-mask snapping:

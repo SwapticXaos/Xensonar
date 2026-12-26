@@ -324,3 +324,5 @@ ts_mod43_async_sample_ownership_parity.test.cjs
 ts_mod44_world_v1_storage_parity.test.cjs
 ts_mod45_microtonal_grid_resolver_parity.test.cjs
 readability_pilot_tuning_resolution.test.cjs
+song_structure_ts_parity.test.cjs
+readability_pilot_song_structure.test.cjs

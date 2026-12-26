@@ -1163,6 +1163,7 @@
         "src/rooms/00_empty_audio_p32.js",
         "src/rooms/00_dual_aligned_dsp.js",
         "src/rooms/00_meter_analysis.js",
+        "src/ts/wave/songStructure.ts",
         "src/rooms/00_song_parts.js",
         "src/rooms/00_song_parts_edit.js",
         "src/rooms/01_lab_sub_labs.js",

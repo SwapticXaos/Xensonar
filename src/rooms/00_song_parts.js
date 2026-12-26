@@ -6,10 +6,11 @@
  *  - otherwise: tempo from several windows -> beat tracking (dynamic programming, follows drift) -> bar length and downbeat
  *    -> features per bar (8 bands, chroma, level, onset density) -> novelty -> boundaries on bar lines -> letters by similarity.
  * Pure functions; analyze() runs in a Blob worker on a decimated copy, boundaries are snapped to real attacks afterwards. */
-function __xenSongPartsFactory(meter){
+function __xenSongPartsFactory(meter,structure){
  const I=meter.internals,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
- const COLORS=['#38bdf8','#f472b6','#a3e635','#fbbf24','#a78bfa','#2dd4bf','#fb923c','#f87171','#818cf8','#e879f9','#facc15','#4ade80'];
- const letter=i=>i<26?String.fromCharCode(65+i):String.fromCharCode(65+i%26)+Math.floor(i/26+1);
+ const K=structure||(typeof __XenTs_songStructure!=='undefined'?__XenTs_songStructure.createSongStructureKernel():null);
+ if(!K)throw new Error('songStructure kernel required');
+ const {COLORS,letter,phraseSmooth,distMatrix,profileDistance,neighbourScale,boundaries,label,mainParts,keyOfChroma,keyOfRange,keyDistance}=K;
  function decimate(samples,sr,target=11025){
   const f=Math.max(1,Math.floor(sr/target));if(f===1)return {samples:Float32Array.from(samples),sampleRate:sr};
   const n=Math.floor(samples.length/f),x=new Float32Array(n);for(let i=0,o=0;i<n;i++,o+=f){let s=0;for(let j=0;j<f;j++)s+=samples[o+j];x[i]=s/f}
@@ -94,76 +95,7 @@ function __xenSongPartsFactory(meter){
    const sd=isChroma?1:Math.max(1e-6,Math.sqrt(q/vs.length));for(const v of vs)v[d]=(isChroma?v[d]:(v[d]-m)/sd)*weight(d)}
   return vs;
  }
- const dist=(a,b)=>{let s=0;for(let d=0;d<a.length;d++)s+=(a[d]-b[d])**2;return Math.sqrt(s/a.length)};
- /* relative (scale free) comparisons, tuned on real recordings: every distance is measured against the spread INSIDE the
-    material, so a noisy live take and a clean synthetic loop are judged alike. dm = bar-to-bar distance matrix. */
- /* chords that alternate every bar (or cycle over 4) make a part look restless inside: average over a phrase of ~6 s first */
- function phraseSmooth(vs,w){if(w<=1)return vs;const B=vs.length,h=Math.floor(w/2);return vs.map((_,i)=>{const a=Math.max(0,i-h),b=Math.min(B,a+w),m=new Float64Array(DIM);for(let j=a;j<b;j++)for(let d=0;d<DIM;d++)m[d]+=vs[j][d];for(let d=0;d<DIM;d++)m[d]/=b-a;return m})}
- function distMatrix(vs){const B=vs.length,m=new Float64Array(B*B);for(let i=0;i<B;i++)for(let j=i+1;j<B;j++){const d=dist(vs[i],vs[j]);m[i*B+j]=d;m[j*B+i]=d}return m}
- /* repetition profile (second-order similarity): similarity scaled by the median distance, smoothed along diagonals over
-    ±L bars (a repeated SEQUENCE becomes a strong stripe), then every bar = its row of similarities to the whole piece;
-    two bars of the same kind of part are similar to the same places. Returns 1 − correlation of those rows. */
- function profileDistance(dm,B,L){
-  const off=[];for(let i=0;i<B;i++)for(let j=i+1;j<B;j+=Math.max(1,Math.floor(B/60)))off.push(dm[i*B+j]);off.sort((a,b)=>a-b);
-  const sig=off[Math.floor(off.length/2)]||1,S=new Float64Array(B*B);for(let i=0;i<B*B;i++){const d=dm[i]/sig;S[i]=Math.exp(-d*d)}
-  const Sp=new Float64Array(B*B);for(let i=0;i<B;i++)for(let j=0;j<B;j++){let s=0,c=0;for(let l=-L;l<=L;l++){const a=i+l,b=j+l;if(a<0||b<0||a>=B||b>=B)continue;s+=S[a*B+b];c++}Sp[i*B+j]=s/c}
-  const rows=[];for(let i=0;i<B;i++){const r=Sp.subarray(i*B,(i+1)*B);let m=0;for(const v of r)m+=v;m/=B;let q=0;for(const v of r)q+=(v-m)**2;const sd=Math.sqrt(q/B)||1;rows.push(Float64Array.from(r,v=>(v-m)/sd))}
-  const R=new Float64Array(B*B);for(let i=0;i<B;i++)for(let j=i+1;j<B;j++){let c=0;const a=rows[i],b=rows[j];for(let k=0;k<B;k++)c+=a[k]*b[k];const d=1-c/B;R[i*B+j]=d;R[j*B+i]=d}
-  return R;
- }
- function blockMean(m,B,a0,a1,b0,b1,same){let s=0,n=0;for(let i=a0;i<a1;i++)for(let j=same?i+1:b0;j<b1;j++){s+=m[i*B+j];n++}return n?s/n:0}
- /* energy distance of two bar ranges relative to their inner spread: about 0 for the same material, larger for different */
- let SCALE=.05;   // typical bar-to-neighbour distance of the piece (set per analysis): very even parts are not judged against ~0
- function relDistance(m,B,a0,a1,b0,b1){const cross=blockMean(m,B,a0,a1,b0,b1,false),wa=blockMean(m,B,a0,a1,a0,a1,true),wb=blockMean(m,B,b0,b1,b0,b1,true);
-  const within=a1-a0>1&&b1-b0>1?(wa+wb)/2:Math.max(wa,wb);return (cross-within)/Math.max(within,SCALE,.05)}
- function neighbourScale(m,B){const v=[];for(let i=0;i<B;i++){let s=0,c=0;for(let j=i+1;j<=Math.min(B-1,i+4);j++){s+=m[i*B+j];c++}if(c)v.push(s/c)}v.sort((a,b)=>a-b);return v.length?v[Math.floor(v.length/2)]:.05}
- /* boundaries: relative novelty at two scales (4 and 8 bars), peaks at least minLen bars apart */
- function boundaries(m,B,minLen,barDur=2,kernelSec=5){
-  // kernels in SECONDS (~5 s and ~10 s), not in bars: the structure must not depend on how the bar was read
-  const K1=Math.max(2,Math.min(8,Math.round(kernelSec/barDur))),K2=Math.max(K1+1,Math.min(16,2*K1));
-  const nov=new Float64Array(B);
-  for(let i=2;i<=B-2;i++){let s=0,c=0;for(const K of [K1,K2]){const k=Math.min(K,i,B-i);if(k<2||(K===K2&&k<Math.ceil(K2*.6)))continue;s+=relDistance(m,B,i-k,i,i,i+k);c++}nov[i]=c?s/c:0}
-  const sorted=Array.from(nov.slice(2,B-1)).sort((x,y)=>x-y),med=sorted[Math.floor(sorted.length/2)]??0,mad=(sorted.map(v=>Math.abs(v-med)).sort((x,y)=>x-y)[Math.floor(sorted.length/2)])??0;
-  const top=Math.max(...nov),thr=Math.max(.15,Math.min(med+mad,.45*top)),cand=[];
-  for(let i=2;i<=B-2;i++){const v=nov[i];if(v<thr)continue;let peak=true;for(let j=Math.max(1,i-minLen+1);j<=Math.min(B-1,i+minLen-1);j++)if(nov[j]>v||nov[j]===v&&j<i){peak=false;break}if(peak)cand.push(i)}
-  const out=[0];for(const i of cand)if(i-out[out.length-1]>=minLen&&B-i>=minLen)out.push(i);out.push(B);return {edges:out,novelty:Array.from(nov),threshold:thr};
- }
- /* letters: each part joins the group whose members are closest (average linkage, relative energy distance), else a new letter */
- function label(m,B,edges,minLen){
-  let parts=[];for(let i=0;i+1<edges.length;i++)parts.push({a:edges[i],b:edges[i+1]});
-  const SAME=.7,groups=[];   // tuned on real + progressive test sets (see tests/song_parts.test.cjs)
-  const assign=()=>{groups.length=0;for(const p of parts){let best=-1,bd=Infinity;groups.forEach((g,gi)=>{let w=0,d=0;for(const q of g){const L=q.b-q.a;d+=L*relDistance(m,B,p.a,p.b,q.a,q.b);w+=L}d/=w;if(d<bd){bd=d;best=gi}});   // earlier occurrences weighted by length: a short transition hardly counts
-   if(best>=0&&bd<SAME){p.label=best;groups[best].push(p)}else{p.label=groups.length;groups.push([p])}}};
-  assign();
-  // repeats in a row are one part; a part shorter than minLen joins the more similar neighbour
-  // neighbours with the same letter are ONE coherent part; the inner boundaries are kept as sub-sections (drill-down)
-  const merge=()=>{const out=[];for(const p of parts){const l=out[out.length-1];if(l&&l.label===p.label){l.subs=[...(l.subs??[[l.a,l.b]]),...(p.subs??[[p.a,p.b]])];l.b=p.b}else out.push({...p})}parts=out};
-  merge();
-  for(let guard=0;guard<B;guard++){const i=parts.findIndex(p=>p.b-p.a<minLen);if(i<0||parts.length<2)break;
-   const L=parts[i-1],R=parts[i+1],p=parts[i];const dl=L?relDistance(m,B,p.a,p.b,L.a,L.b):Infinity,dr=R?relDistance(m,B,p.a,p.b,R.a,R.b):Infinity;
-   if(dl<=dr){L.subs=[...(L.subs??[[L.a,L.b]]),[p.a,p.b]];L.b=p.b}else{R.subs=[[p.a,p.b],...(R.subs??[[R.a,R.b]])];R.a=p.a}parts.splice(i,1);assign();merge()}
-  // letters in order of first appearance
-  const order=new Map();for(const p of parts){if(!order.has(p.label))order.set(p.label,order.size);p.label=order.get(p.label)}
-  return parts;
- }
- /* SONG-PARTS-02 · two levels. The fine parts (labelled as above) are grouped into MAIN parts for the overview: a part shorter
-    than the main minimum (max(10 s, song/16)) joins the more similar neighbour, the fine pieces stay as its sections (F1, F2 …).
-    The letter of a main part is that of its dominant fine part (most bars). */
- function mainParts(m,B,fine,minBars){
-  let main=fine.map(p=>({a:p.a,b:p.b,pieces:(p.subs??[[p.a,p.b]]).map(([a,b])=>({a,b,fine:p.label}))}));
-  // a short part that RETURNS (hook, refrain, break) is information and stays a main part; only one-off fragments are absorbed
-  const count=new Map();for(const p of fine)count.set(p.label,(count.get(p.label)??0)+1);
-  const recurring=p=>p.pieces.some(q=>count.get(q.fine)>1);
-  for(let guard=0;guard<B&&main.length>1;guard++){
-   let i=-1,len=Infinity;main.forEach((p,k)=>{const L=p.b-p.a;if(L<minBars&&L<len&&!recurring(p)){len=L;i=k}});if(i<0)break;
-   const p=main[i],L=main[i-1],R=main[i+1],dl=L?relDistance(m,B,p.a,p.b,L.a,L.b):Infinity,dr=R?relDistance(m,B,p.a,p.b,R.a,R.b):Infinity;
-   if(dl<=dr){L.b=p.b;L.pieces.push(...p.pieces)}else{R.a=p.a;R.pieces.unshift(...p.pieces)}main.splice(i,1)}
-  // a main part is what most of its bars are: its dominant fine part decides the letter, so recurrence keeps the fine judgement
-  for(const p of main){const w=new Map();for(const q of p.pieces)w.set(q.fine,(w.get(q.fine)??0)+q.b-q.a);p.label=[...w.entries()].sort((x,y)=>y[1]-x[1]||x[0]-y[0])[0][0]}
-  const out=[];for(const p of main){const l=out[out.length-1];if(l&&l.label===p.label){l.b=p.b;l.pieces.push(...p.pieces)}else out.push(p)}
-  const order=new Map();for(const p of out){if(!order.has(p.label))order.set(p.label,order.size);p.label=order.get(p.label);p.subs=p.pieces.length>1?p.pieces.map(q=>[q.a,q.b]):null}
-  return out;
- }
+ /* Structural similarity, boundaries, fine-part labelling, and main-part grouping live in src/ts/wave/songStructure.ts (kernel K). */
  /* SUBDIVIDE-02 · sections inside a part (Foote novelty, the standard method for "where does the music change"):
     MFCC + chroma per counted beat, cosine self-similarity, checkerboard kernel (~4 s), peaks with prominence,
     the strongest kept at phrase distance (≥ 4 bars / ≥ 4 s), each snapped to the nearest bar line within half a bar.
@@ -205,7 +137,6 @@ function __xenSongPartsFactory(meter){
     Key = best Krumhansl–Kessler major / minor profile (correlation). Checked against librosa (CQT chroma, same profiles) on three
     full-mix songs: score 0.72 (MIREX weights), and where the correlation is ≥ 0.72, 13 of 15 parts agree exactly; below 0.55
     mostly wrong – shown as unclear. */
- const PC=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],KK=[[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],[6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17]];
  function keyTimeline(x,sr){
   const N=4096,hop=Math.max(1,Math.round(.25*sr)),win=new Float64Array(N),bin=sr/N,H=N/2,re=new Float64Array(N),im=new Float64Array(N),P=new Float64Array(H+1),map=[];
   for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/(N-1));
@@ -217,21 +148,7 @@ function __xenSongPartsFactory(meter){
   const v=[];for(const c of acc){let mx=0;for(const y of c)mx=Math.max(mx,y);for(let q=0;q<12;q++)v.push(mx>0?Math.round(c[q]/mx*255):0)}
   return {hopSec:1,v};
  }
- function keyOfChroma(c){
-  let t=0;for(const y of c)t+=y;if(!(t>0))return null;const corr=(a,b)=>{let ma=0,mb=0;for(let i=0;i<12;i++){ma+=a[i];mb+=b[i]}ma/=12;mb/=12;let s=0,x=0,y=0;for(let i=0;i<12;i++){s+=(a[i]-ma)*(b[i]-mb);x+=(a[i]-ma)**2;y+=(b[i]-mb)**2}return x>0&&y>0?s/Math.sqrt(x*y):0};
-  const all=[];for(let r=0;r<12;r++)for(let m=0;m<2;m++){const p=KK[m];all.push({pc:r,minor:!!m,name:PC[r]+(m?' minor':' major'),score:corr(c,p.map((_,i)=>p[(i-r+12)%12]))})}
-  all.sort((a,b)=>b.score-a.score);const best=all[0],r2=v=>Math.round(v*100)/100;
-  return {pc:best.pc,root:PC[best.pc],minor:best.minor,name:best.name,score:r2(best.score),clarity:best.score>=.72?'clear':best.score>=.55?'likely':'unclear',alternatives:all.slice(1,3).map(a=>({name:a.name,score:r2(a.score)}))};
- }
- /* key of [a, b) from the stored timeline */
- function keyOfRange(tl,a,b){if(!tl?.v?.length)return null;const h=tl.hopSec||1,n=tl.v.length/12,c=new Float64Array(12);let k=0;
-  for(let i=Math.max(0,Math.floor(a/h));i<Math.min(n,Math.ceil(b/h));i++){for(let q=0;q<12;q++)c[q]+=tl.v[i*12+q];k++}
-  return k?keyOfChroma(Array.from(c)):null}
- /* KEY-03: how far two keys are apart = pitch classes of one not in the other (relative major / minor 0, a fifth 1).
-    Key changes found this way were checked as cut cues on three songs and fell on part boundaries only 13–25 % of the time
-    (8–20 s windows): the key is shown per part and section, it does not cut. */
- const SET=k=>{const st=k.minor?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11];return new Set(st.map(d=>(d+k.pc)%12))};
- function keyDistance(a,b){const A=SET(a),B=SET(b);let d=0;for(const q of A)if(!B.has(q))d++;return d}
+ /* KEY-01/KEY-03 chroma key estimation & keyDistance live in src/ts/wave/songStructure.ts (kernel K). */
  function single(D,reason,extra={}){return {ok:true,rhythmic:false,reason,durationSec:D,segmentsPerBar:1,bpm:null,parts:[{index:0,label:'A',colorIndex:0,color:COLORS[0],startSec:0,endSec:D,loopStartSec:0,loopEndSec:D,bars:1,segments:1,segmentsPerBar:1,bpm:null}],...extra}}
  /* analyze({samples,sampleRate}) — samples are best decimated already (decimate()) */
  function analyze({samples,sampleRate,debug=false,mainMinSec=null,sections=null}){
@@ -263,13 +180,13 @@ function __xenSongPartsFactory(meter){
   /* sections (Subdivide by analysis): a finer phrase smoothing, kernel and minimum, and NO merging of similar neighbours –
      verse lines and phrases are alike and still separate sections */
   const sec=sections||{},smoothSec=sec.smoothSec??6,minSec=sec.minSec??4,kernelSec=sec.kernelSec??5;
-  const vs=unitVectors(fr,F,bars),B=vs.length,dm=profileDistance(distMatrix(phraseSmooth(vs,Math.max(1,Math.min(4,Math.round(smoothSec/barDur))))),B,2),__scale=(SCALE=neighbourScale(dm,B)),minLen=Math.max(2,Math.min(8,Math.round(minSec/barDur)));
-  const bd=B>=2*minLen?boundaries(dm,B,minLen,barDur,kernelSec):{edges:[0,B],novelty:[],threshold:0},{novelty}=bd;
+  const vs=unitVectors(fr,F,bars),B=vs.length,dm=profileDistance(distMatrix(phraseSmooth(vs,Math.max(1,Math.min(4,Math.round(smoothSec/barDur))))),B,2),scale=K.setScale(neighbourScale(dm,B)),minLen=Math.max(2,Math.min(8,Math.round(minSec/barDur)));
+  const bd=B>=2*minLen?boundaries(dm,B,minLen,barDur,kernelSec,scale):{edges:[0,B],novelty:[],threshold:0},{novelty}=bd;
   /* the diagonal smoothing blurs a change by about a bar: an edge moves by one bar when the raw bar features change clearly (25 %) more sharply there */
   const raw=distMatrix(vs),sharp=i=>{const k=Math.min(2,i,B-i);if(k<1)return -Infinity;let c=0,n=0;for(let a=i-k;a<i;a++)for(let b=i;b<i+k;b++){c+=raw[a*B+b];n++}return c/n-(k>1?(raw[(i-2)*B+i-1]+raw[i*B+i+1])/2:0)};
   const edges=bd.edges.map((e,j,all)=>{if(j===0||j===all.length-1)return e;const b0=sharp(e);let best=e,bv=b0;for(const d of [-1,1]){const i=e+d;if(i<=all[j-1]||i>=all[j+1])continue;const v=sharp(i);if(v>bv&&v>b0+.25*Math.abs(b0)){bv=v;best=i}}return best});
   // mainMinSec: a finer scale for "Subdivide by analysis" of one part (sections may be short there)
-  const lp=mainParts(dm,B,label(dm,B,edges,minLen),Math.max(2,Math.ceil((mainMinSec>0?mainMinSec:Math.max(10,D/20))/barDur)));
+  const lp=mainParts(dm,B,label(dm,B,edges,minLen,scale),Math.max(2,Math.ceil((mainMinSec>0?mainMinSec:Math.max(10,D/20))/barDur)),scale);
   const fullBar=b=>b[1]-b[0]>=barDur*.9;
   const parts=lp.map((p,i)=>{
    const first=bars[p.a],last=bars[p.b-1];let whole=0;for(let j=p.a;j<p.b;j++)if(fullBar(bars[j]))whole++;
@@ -309,7 +226,7 @@ function __xenSongPartsFactory(meter){
  }
  return Object.freeze({analyze,decimate,snap,COLORS,letter,keyTimeline,keyOfChroma,keyOfRange,keyDistance});
 }
-const __xenSongParts=__xenSongPartsFactory(__xenMeterAnalysis);
+const __xenSongParts=__xenSongPartsFactory(__xenMeterAnalysis,__XenTs_songStructure.createSongStructureKernel());
 /* worker run (keeps the UI responsive on long songs); falls back to the main thread when Blob workers are unavailable */
 const __xenSliceYield=(()=>{let ch=null;const waits=[];return()=>new Promise(resolve=>{if(typeof MessageChannel==='undefined'){setTimeout(resolve,0);return}if(!ch){ch=new MessageChannel();ch.port1.onmessage=()=>{const w=waits.shift();if(w)w()}}waits.push(resolve);ch.port2.postMessage(0)})})();
 /* STAB-02: decimate() in slices of about 8 ms with a yield between them: identical output */
@@ -326,7 +243,7 @@ function __xenAnalyzeSongParts(asset,{signal,range=null,mainMinSec=null,sections
  const src=range?full.subarray(Math.floor(off*sr),Math.min(full.length,Math.ceil(range.endSec*sr))):full;
  /* STAB-02: the decimated copy is made in slices (same samples as decimate()); the page is not blocked for the whole file */
  const prep=__xenDecimateSliced(src,sr,signal);
- const code="'use strict';const meter=("+__xenMeterAnalysisFactory.toString()+")();const parts=("+__xenSongPartsFactory.toString()+")(meter);"+
+ const code="'use strict';const meter=("+__xenMeterAnalysisFactory.toString()+")();const structure=("+__XenTs_songStructure.createSongStructureKernel.toString()+")();const parts=("+__xenSongPartsFactory.toString()+")(meter,structure);"+
   "self.onmessage=e=>{try{self.postMessage({result:parts.analyze(e.data)})}catch(err){self.postMessage({error:String(err&&err.message||err)})}};";
  const run=prep.then(dec=>{const d={...dec,mainMinSec,sections};return typeof Worker!=='undefined'&&typeof __xenRunBlobWorker==='function'
   ?__xenRunBlobWorker({code,payload:d,transfer:[d.samples.buffer],signal,timeoutMs:600000,name:'xensonar-song-parts',errorMessage:'Song analysis failed.'}).catch(error=>{if(error?.name==='AbortError')throw error;console.warn('[xensonar][song-parts] worker failed, main thread',error);return __xenSongParts.analyze({...__xenSongParts.decimate(src,sr),mainMinSec,sections})})

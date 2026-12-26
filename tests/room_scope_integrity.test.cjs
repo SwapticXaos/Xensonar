@@ -10,6 +10,12 @@ try { esbuild = require('esbuild'); } catch { esbuild = require('../tools/slim/n
 
 const ROOT = path.resolve(__dirname, '..');
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, 'source-manifest.json'), 'utf8'));
+const { compileOne } = require(path.join(ROOT, 'tools', 'ts_module.cjs'));
+
+function readManifestFile(relPath) {
+  const abs = path.join(ROOT, relPath);
+  return relPath.endsWith('.ts') ? compileOne(abs) : fs.readFileSync(abs, 'utf8');
+}
 
 /**
  * Exact lexical-scope detector powered by esbuild:
@@ -66,12 +72,12 @@ test('xen-room-lab: zero unbound references in extracted modules trapped inside 
   const postFiles = sec.files.slice(mainIdx + 1);
   const { before, iife: labIifeHead } = splitAtMainIife(sec.files[mainIdx]);
   const preCode = [
-    ...preFiles.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')),
+    ...preFiles.map(readManifestFile),
     before,
   ].join('\n;\n');
   const iife = [
     labIifeHead,
-    ...postFiles.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')),
+    ...postFiles.map(readManifestFile),
   ].join('\n');
 
   const trapped = findTrappedIifeReferences(preCode, iife);
