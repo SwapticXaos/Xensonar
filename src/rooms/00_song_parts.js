@@ -16,6 +16,16 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
   return {samples:x,sampleRate:sr/f};
  }
  /* tempo: best segment period in up to six 16 s windows, clustered; rhythmic only if the grid clearly beats its off-beat shift */
+ function measure(win,tt){
+  const {F,w0,w1}=win,r=I.refine(F,tt.T,tt.origin,w0,w1,w0,w1),g=I.gridContrast(F,r.T,tt.origin+r.phase,w0,w1,w0,w1);
+  return {F,w0,w1,T:r.T,contrast:g.contrast,acf:I.acf(F,r.T),fit:tt.f};
+ }
+ /* the best grid of one window near a given pulse */
+ function atLevel(win,T0){
+  const peaks=I.onsetPeaks(win.F,win.w0,win.w1),origins=[...peaks].sort((a,b)=>b.w-a.w).slice(0,24);let best=null;
+  for(let k=-4;k<=4;k++)for(const o of origins){const T=T0*(1+k*.005),g=I.gridFit(peaks,T,o.t,win.w0,win.w1);if(!best||g.f>best.f)best={T,origin:o.t,...g}}
+  return measure(win,best);
+ }
  function tempo(x,sr,D){
   const nw=clamp(Math.round(D/20),1,6),len=Math.min(16,D),res=[],pulses=[];
   for(let w=0;w<nw;w++){
@@ -24,13 +34,34 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
    const pl=I.pulse(F);pulses.push(pl.ok);if(!pl.ok)continue;
    // tatum (fastest even pulse) of this window, see PULSE-HIERARCHY in the meter analysis
    const tt=I.tatum(F,w0,w1);if(!tt||tt.f<.35)continue;
-   const r=I.refine(F,tt.T,tt.origin,w0,w1,w0,w1),g=I.gridContrast(F,r.T,tt.origin+r.phase,w0,w1,w0,w1);res.push({T:r.T,score:tt.f,contrast:g.contrast,acf:I.acf(F,r.T),fit:tt.f})
+   res.push(measure({F,w0,w1},tt))
   }
   if(!res.length||pulses.filter(Boolean).length<Math.max(1,pulses.length*.5))return res.length?{T:res[0].T,contrast:0,acf:0,support:0,windows:res.length,pulse:false}:null;
-  const groups=[];for(const r of res){const g=groups.find(g=>Math.abs(g.T/r.T-1)<.03);if(g){g.items.push(r);g.T=g.items.reduce((a,b)=>a+b.T,0)/g.items.length;g.score+=r.score}else groups.push({T:r.T,items:[r],score:r.score})}
-  groups.sort((a,b)=>b.score-a.score);const g=groups[0],contrast=g.items.reduce((a,b)=>a+b.contrast,0)/g.items.length,acf=g.items.reduce((a,b)=>a+b.acf,0)/g.items.length;
-  const fit=g.items.reduce((a,b)=>a+b.fit,0)/g.items.length;
-  return {T:g.T,contrast,acf,fit,support:g.items.length/res.length,windows:res.length};
+  /* PULSE-LEVEL-01: windows that hear the same pulse once or twice as fast agree. They count together; only then the level is
+     chosen, by how well each candidate explains the attacks of ALL these windows. */
+  const near=(a,b)=>Math.abs(a/b-1)<.03,sum=(list,f)=>list.reduce((a,b)=>a+f(b),0);
+  const cluster=(list,same)=>{const out=[];for(const r of list){const g=out.find(g=>same(g,r));if(g){g.items.push(r);g.T=sum(g.items,q=>q.T)/g.items.length}else out.push({T:r.T,items:[r]})}
+   return out.sort((a,b)=>sum(b.items,q=>q.fit)-sum(a.items,q=>q.fit))};
+  const family=cluster(res,(g,r)=>g.items.some(q=>near(q.T,r.T)||near(q.T,r.T*2)||near(q.T*2,r.T)))[0].items,levels=cluster(family,(g,r)=>near(g.T,r.T));
+  let best=null;
+  for(const level of levels){const items=levels.length===1?family:family.map(r=>level.items.includes(r)?r:atLevel(r,level.T)),fit=sum(items,q=>q.fit);if(!best||fit>best.fit)best={items,fit}}
+  const n=best.items.length,mean=k=>sum(best.items,q=>q[k])/n;
+  return {T:mean('T'),contrast:mean('contrast'),acf:mean('acf'),fit:mean('fit'),support:n/res.length,windows:res.length};
+ }
+ /* PULSE-RESCUE-01: a pulse can be weak in every single window and still run through the whole song. When the first look finds
+    no meter, read the song window by window: chance does not hit the same pulse (within 1 %) again and again. */
+ function steadyPulse(x,sr,D){
+  const len=16,nw=Math.min(24,Math.floor(D/len)),res=[];let pulsing=0;if(nw<8)return null;
+  for(let w=0;w<nw;w++){
+   const w0=(D-len)*w/(nw-1),w1=w0+len,F=I.features(x,sr,w0,w1),tt=F.n<64?null:I.tatum(F,w0,w1);if(!tt)continue;
+   pulsing+=I.pulse(F).ok;res.push(measure({F,w0,w1},tt));
+  }
+  if(pulsing<nw/2)return null;// held sounds beat evenly too, but nothing is struck
+  const same=(a,b)=>Math.abs(a/b-1)<.01;let best=[];
+  for(const r of res){const hits=res.filter(q=>same(q.T,r.T)||same(q.T*2,r.T));if(hits.length>best.length)best=hits.map(q=>same(q.T,r.T)?q:{...q,T:q.T*2})}
+  if(best.length<Math.max(6,nw*.4))return null;
+  const mean=k=>best.reduce((a,q)=>a+q[k],0)/best.length;
+  return {T:mean('T'),contrast:mean('contrast'),acf:mean('acf'),fit:mean('fit'),support:best.length/nw,windows:nw,steady:true};
  }
  /* beat tracking by dynamic programming (Ellis 2007): onsets + a penalty for deviating from the period */
  function track(F,T){
@@ -166,10 +197,11 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
   const x=samples,sr=sampleRate,D=x.length/sr;
   if(!(D>0))return {ok:false,reason:'No audio.'};
   if(D<3)return single(D,'Shorter than 3 s: one part.');
-  const tp=tempo(x,sr,D);
-  if(sections&&(!tp||tp.fit<.35||tp.contrast<.5||tp.support<.5)){const F0=I.features(x,sr,-.1,D),fr0=frames(x,sr,D),blk=[];for(let t=0;t+.5<=D;t+=.5)blk.push([t,t+.5]);
+  let tp=tempo(x,sr,D);const unclear=t=>!t||!t.steady&&(t.fit<.35||t.contrast<.5||t.support<.5);
+  if(unclear(tp))tp=steadyPulse(x,sr,D)??tp;
+  if(sections&&unclear(tp)){const F0=I.features(x,sr,-.1,D),fr0=frames(x,sr,D),blk=[];for(let t=0;t+.5<=D;t+=.5)blk.push([t,t+.5]);
    return {ok:true,rhythmic:false,durationSec:D,sections:footeSections(fr0,F0,blk,null,0,sections).map(t=>Math.round(t*1000)/1000)}}
-  if(!tp||tp.fit<.35||tp.contrast<.5||tp.support<.5)return single(D,'No clear meter (drone, texture or effect): one part.',{tempo:tp,keyChroma:keyTimeline(x,sr)});
+  if(unclear(tp))return single(D,'No clear meter (drone, texture or effect): one part.',{tempo:tp,keyChroma:keyTimeline(x,sr)});
   const F=I.features(x,sr,-.1,D),T=tp.T,beats=track(F,T).filter(t=>t>-.05&&t<D).map(t=>Math.max(0,t));
   if(beats.length<4)return single(D,'Too few beats: one part.',{tempo:tp});
   const fr=frames(x,sr,D),bl=barLength(F,beats,T,fr),S=bl.S,St=bl.St,downs=[];let segGrid=beats;
@@ -180,7 +212,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
    const ms=I.meterScoresAt(F,cb,cb.map((_,i)=>i),Tc,{maxS:S,freePhase:true}),v=ms.scores[S];
    let ph=v?v.phase:0;
    if(v&&fr.length){const W=Math.max(.25,Math.min(1.2,S*Tc/2)),hc=cb.map(t=>harmonicChange(fr,t,W)),m=hc.reduce((a,b)=>a+b,0)/hc.length,sd=Math.sqrt(hc.reduce((a,b)=>a+(b-m)**2,0)/hc.length)||1;
-    const pos=new Array(S).fill(0),cnt=new Array(S).fill(0);hc.forEach((h,i)=>{pos[i%S]+=(h-m)/sd;cnt[i%S]++});let bv=-Infinity;for(let p=0;p<S;p++){const sc=v.positions[p]+1.2*(cnt[p]?pos[p]/cnt[p]:0);if(sc>bv){bv=sc;ph=p}}}
+    const pos=new Array(S).fill(0),cnt=new Array(S).fill(0);hc.forEach((h,i)=>{pos[i%S]+=(h-m)/sd;cnt[i%S]++});let bv=-Infinity;for(let p=0;p<S;p++){const sc=v.positions[p]+1.2*(cnt[p]?pos[p]/cnt[p]:0);if(sc>bv){bv=sc;ph=p}}ph=structure.phase(hc,S,ph,cb[0])}
    for(let i=ph;i<cb.length;i+=S)downs.push(cb[i]);segGrid=cb;
   }else{for(let i=bl.phase;i<beats.length;i+=St)downs.push(beats[i]);segGrid=beats}
   const barDur=T*St,step=barDur/S;

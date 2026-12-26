@@ -86,7 +86,7 @@ Mit den acht Arrangements aus `gen_prog.py`, FluidSynth, TimGM6mb und 44,1 kHz e
 `00de6af` 4/8 und das TypeScript-Modell 8/8 beim bestehenden `songParts`-Kriterium.
 Ein zweiter Durchgang mit `random.Random(seed + 247)` ergab ebenfalls 4/8 und 8/8.
 Eine Nachmessung am 26.12.2026 ergab im zweiten Durchgang 7/8. `p7_4_rock` reagiert empfindlich auf Zufallswert und
-Soundfont: 5 von 24 Varianten schlugen fehl (Details im Konzept).
+Soundfont: 5 von 24 Varianten schlugen fehl, nach Paket 5 noch 2 (Details im Konzept).
 Das Kriterium verlangt die Buchstabenfolge und Grenzen innerhalb von 1,5 Zählzeiten.
 Ein zusätzlicher Schlussrest von höchstens zwei Takten wird toleriert.
 Das Gesamtmetrum blieb jeweils bei 8/8. Die acht Arrangements dienten zur Entwicklung.

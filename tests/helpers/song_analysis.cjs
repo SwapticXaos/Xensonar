@@ -26,6 +26,6 @@ module.exports = new Function(
     createTonalMap.toString() +
     ')(),relations=(' +
     createPartRelations.toString() +
-    ')();return {M,S:__xenSongPartsFactory(M,structure,meterMap,tonal,relations),structure,meterMap,relations};',
+    ')(),withMeter=(m)=>__xenSongPartsFactory(m,structure,meterMap,tonal,relations);return {M,S:withMeter(M),withMeter,structure,meterMap,relations};',
 )();
 module.exports.meterRuns = meterRuns;

@@ -1,6 +1,6 @@
 # Konzept: Songstrukturanalyse, nächste Ausbaustufe
 
-Stand 26.12.2026, Branch `feature/song-structure-ts`, Basis `1084151`. Dieses Papier legt fest, was als Nächstes gebaut wird, in welcher Reihenfolge und woran wir Erfolg messen. Paket 0 ist bis auf die Zeitmarken umgesetzt, Paket 1 bis 3 sind umgesetzt. Der Blindtest fiel leicht positiv aus, beweist aber noch nichts.
+Stand 26.12.2026, Branch `feature/song-structure-ts`, Basis `1084151`. Dieses Papier legt fest, was als Nächstes gebaut wird, in welcher Reihenfolge und woran wir Erfolg messen. Paket 0 ist bis auf die Zeitmarken umgesetzt, Paket 1 bis 3 und 5 sind umgesetzt. Der Blindtest fiel leicht positiv aus, beweist aber noch nichts.
 
 ## Kurzfassung
 
@@ -208,6 +208,22 @@ Nicht erreicht: umbesetzte Wiederkehr 7/9 (mehr würde Strophe und Refrain über
 - Tempofenster, die sich nur um den Faktor zwei unterscheiden, gemeinsam zählen lassen statt gegeneinander. Danach erst die Schlagebene wählen.
 
 *Abnahme:* `p7_4_rock` mindestens 23 von 24. Drones und Effekte bleiben ohne Metrum, die übrigen MIDI-Stücke unverändert. Das Paket hängt nicht von den anderen ab und kann vorgezogen werden.
+
+**Stand 26.12.2026:** umgesetzt, vor Paket 4. Ziel um ein Stück verfehlt.
+
+- Fenster, die denselben Puls einfach oder doppelt so schnell lesen, zählen gemeinsam. Danach wird jede Ebene an allen diesen Fenstern gemessen.
+- Die vorhandene Sicherung für die „1“ (`structure.phase`) gilt jetzt auch, wenn der schnelle Puls erst zur Zählzeit zusammengefasst wird.
+- Zweite Runde, nur wenn die erste kein Metrum findet und der Song mindestens 128 s lang ist: bis zu 24 Fenster über den ganzen Song. Derselbe Puls muss auf 1 % genau in mindestens 40 % der Fenster wiederkehren, und die Hälfte der Fenster muss überhaupt pulsieren. Die Leiste nennt so gefundene Metren „weak pulse, meter uncertain“.
+
+| Messung | Vorher | Nachher |
+|---|---|---|
+| `p7_4_rock`, 24 Varianten | 19 | 22 |
+| MIDI-Bestände, Teile richtig (8 + 8 Stücke) | 15 | 16 |
+| MIDI mit veränderter Wiederkehr, Metrum richtig (6 + 6 Stücke) | 9 | 11 |
+| 72 künstliche Klänge ohne Metrum von 200 s, fälschlich erkannt | 10 | 10 |
+| echte Songs mit Metrum | 9 von 10 | 10 von 10 |
+
+Die beiden restlichen Fehler bei `p7_4_rock` sind Teilgrenzen, die einen Takt zu früh liegen, kein Pulsfehler. Sie gehören zu Paket 4. Beim zehnten Song stimmt der Puls mit librosa überein (104 zu 103 BPM), die Taktlänge ist aber offen: Sechs und acht Zählzeiten liegen gleichauf. Unregelmäßige Anschläge und sprachähnliche Silben erhalten weiterhin manchmal ein Metrum. Das war schon vorher so.
 
 ### Nicht Teil dieser Ausbaustufe
 Benennung als Strophe oder Refrain, Stimmentrennung, neuronale Modelle (Offline-Betrieb, Dateigröße) und die Punkte aus dem Tonal-Handoff.
