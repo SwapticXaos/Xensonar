@@ -142,3 +142,56 @@ test('changed returns keep their letter and say how they relate', () => {
     'ABABCB',
   );
 });
+
+test('worked example: what makes B′ a return of B, analysis vs user choice, and preserved unknowns', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const editSrc = fs.readFileSync(path.join(__dirname, '../src/rooms/00_song_parts_edit.js'), 'utf8');
+  const E = new Function(`${editSrc}\nreturn __xenSongPartsEditFactory();`)();
+  const grid = { bars: [0, 2, 4, 6, 8, 10, 12], segments: [0, 0.5, 1, 1.5, 2], barSec: 2, segmentsPerBar: 4 };
+  const total = 12;
+
+  // Analysis links part id=5 to reference id=1 ("B") with +2 semitones + timbre change, confidence 'open' (ambiguous)
+  const analyzed = E.normalize(
+    [
+      { id: 0, label: 'A', startSec: 0, endSec: 4 },
+      { id: 1, label: 'B', startSec: 4, endSec: 8 },
+      {
+        id: 5,
+        label: 'B',
+        startSec: 8,
+        endSec: 12,
+        relation: { to: 1, kind: 'variant', transpose: 2, changed: ['timbre'], confidence: 'open' },
+      },
+    ],
+    grid,
+    total,
+  );
+  // Before user decision: marked ′, uncertain ?, linked by ID=1, byUser absent
+  assert.equal(analyzed[2].mark, '′');
+  assert.equal(E.unsure(analyzed[2]), '?');
+  assert.equal(E.relationText(analyzed[2], analyzed), 'variant of B1: same chords, +2 semitones (uncertain)');
+  assert.equal(analyzed[2].relation.byUser, undefined);
+
+  // Reference is followed by ID (id=1), NOT array index: moving A after B still resolves to B1
+  const reordered = E.normalize([analyzed[1], analyzed[0], analyzed[2]], grid, total);
+  assert.equal(reordered[2].mark, '′');
+  assert.equal(reordered[2].relation.to, 1);
+
+  // User confirms as 'variant' -> confidence becomes 'clear' & byUser: true (analysis vs user choice separated)
+  const confirmed = E.setReading(analyzed, 2, 'variant', grid, total);
+  assert.equal(confirmed[2].mark, '′');
+  assert.equal(E.unsure(confirmed[2]), '');
+  assert.equal(confirmed[2].relation.byUser, true);
+  assert.match(E.relationText(confirmed[2], confirmed), /\(confirmed\)$/);
+
+  // User overrides as 'same' -> drops ′ mark while keeping explicit user decision
+  const asSame = E.setReading(analyzed, 2, 'same', grid, total);
+  assert.equal(asSame[2].mark, undefined);
+  assert.equal(asSame[2].relation.byUser, true);
+
+  // Unknowns preserved: audio-analysis parts carry no live performance tuning/grid metadata
+  assert.equal(analyzed[2].gridTuning, undefined);
+  assert.equal(analyzed[2].mutedDegrees, undefined);
+});
+

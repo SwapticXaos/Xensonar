@@ -158,3 +158,20 @@ test('TS-MOD-45 manifest, barrel export, no window.__* writes & 01 consumer wiri
   assert.match(consumer, /__XenTs_scaleGridAndFxCurves\.makeSoftClipperCurve/);
   assert.match(consumer, /__XenTs_scaleGridAndFxCurves\.diagnoseAudioTapBottleneck/);
 });
+
+test('worked example: which frequency a muted or offset step produces (and what remains unknown)', () => {
+  const mod = loadScaleGridAndFxCurves();
+  const deps = makeGridDeps();
+
+  // JI 3/2 at base 220 Hz is 330 Hz; offsetting degree 4 (3/2 in makeGridDeps) by -2 (-20 cents)
+  const unshifted = mod.computeGridFrequencies(220, 'ji', [], [], deps);
+  const shifted = mod.computeGridFrequencies(220, 'ji', [], [0, 0, 0, 0, -2], deps);
+  const muted = mod.computeGridFrequencies(220, 'ji', [4], [], deps);
+
+  assert.ok(unshifted.includes(330));
+  assert.equal(muted.includes(330), false, 'muted degree produces absence (no substitute pitch)');
+  const expectedMinus20c = Number((330 * Math.pow(2, -20 / 1200)).toFixed(4));
+  assert.equal(shifted.includes(330), false);
+  assert.ok(shifted.includes(expectedMinus20c), `expected ${expectedMinus20c} Hz for -20c offset`);
+});
+

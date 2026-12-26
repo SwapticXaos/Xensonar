@@ -67,6 +67,17 @@ export function mapScaleDegreeToHue(
  *    (legacy `sZ`, `I5`, `yj`, `Sj`, `RA`, `Fx`, `lZ`, `__xenKeyPairs`, `uw`, `wF`, `cZ`, `uZ`)
  * ========================================================================== */
 
+/* Worked example — "Which frequency does a muted or offset step produce?"
+ *   Base 220 Hz, 12-EDO (period 2) or JI (1/1, 5/4, 3/2) or Bohlen-Pierce tritave (period 3):
+ *   - Muting degree `d` (`mutedIndices.includes(d)`) omits every period repetition of `d` from
+ *     the grid (`computeGridFrequencies`) and keyboard pairs (`computeKeyboardKeyPairs`): it
+ *     yields silence/absence, never a substitute pitch.
+ *   - Offsetting degree `d` by `k` (10-cent steps) multiplies its resolved pitch by
+ *     `2^((k * 10) / 1200)` (e.g. JI 3/2 = 330 Hz with `k = -2` -> `330 * 2^(-20/1200) ≈ 326.2097 Hz`).
+ *   - `GRID-SHIFT-KBD-01`: keyboard key pairs anchor on the UNSHIFTED frequency before applying
+ *     offsets, so shifting a root step across a viewport edge retunes key 0 without collapsing keys.
+ *   - Unknowns preserved: a scale grid alone determines no song form, meter, or recorded tonal center. */
+
 export const SCALE_GRID_LRU_CAPACITY = 64;
 
 export interface JiRatioDegree {

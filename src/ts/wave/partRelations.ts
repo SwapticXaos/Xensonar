@@ -30,6 +30,17 @@ export type Verdict = {
   confidence: 'clear' | 'likely' | 'open';
 };
 
+/* Worked example — "What makes B′ a return of B, and what changed?"
+ *   1. Reference by ID: part #5 (`label: 'B'`, `mark: '′'`) links via `relation.to === 1`
+ *      to the part with `id === 1` and `label === 'B'` (not array index; survives reorder).
+ *   2. Analysis vs user choice:
+ *      - Analysis emits `{ to: 1, kind: 'variant', transpose: +2, changed: ['timbre'], confidence: 'likely' | 'open' }`
+ *        (`byUser` absent; `'open'` renders `B′?` to signal an ambiguous reading).
+ *      - User decision (`setReading(..., 'variant' | 'same')`) sets `{ confidence: 'clear', byUser: true }`;
+ *        splitting to a new letter (`setLabel`) drops `relation` altogether.
+ *   3. Unknowns preserved: 12-bin chroma similarity cannot determine a live performance tuning
+ *      (JI, non-12 EDO, Bohlen-Pierce tritave), muted degrees, or user scale offsets. */
+
 export function createPartRelations() {
   const round = (n: number) => Math.round(n * 1000) / 1000;
 
