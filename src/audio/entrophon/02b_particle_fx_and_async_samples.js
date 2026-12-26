@@ -4,32 +4,7 @@
  * Part 2 of the Entrophon backend (continues 02_worklet_and_voice_backend.js).
  * Implements the ML LRU stem cache, Pure Sample tone plans, P3C Particle FX snapshots, and async sample guards.
  */
-class ML {
-  constructor(t, n) {
-    if (((this.capacity = t), (this.build = n), !Number.isSafeInteger(t) || t < 1))
-      throw new RangeError("Invalid curve cache capacity");
-    this.keys = new Float64Array(t);
-  }
-  entries = new Map();
-  keys;
-  cursor = 0;
-  get(t) {
-    if (!Number.isFinite(t) || Object.is(t, -0)) return this.build(t);
-    const n = this.entries.get(t);
-    if (n !== void 0) return n;
-    const r = this.build(t);
-    return (
-      this.entries.size === this.capacity && this.entries.delete(this.keys[this.cursor]),
-      (this.keys[this.cursor] = t),
-      (this.cursor = (this.cursor + 1) % this.capacity),
-      this.entries.set(t, r),
-      r
-    );
-  }
-  get size() {
-    return this.entries.size;
-  }
-}
+const ML = __XenTs_particleTonePlanner.CurveRingCache;
 const nwe = new ML(64, RP);
 function rwe(e, t) {
   if (!e.noiseBuffer) return !1;
@@ -258,131 +233,32 @@ function owe(e, t, n, r, a) {
       "buffer-source-start"
     );
 }
-const iwe = "current_db_v2";
+const iwe = __XenTs_particleTonePlanner.DEFAULT_PARTICLE_SAMPLE_PROFILE_MODE;
 function swe(e) {
-  return e.bodyScale >= 0.84 ? 4 : e.bodyScale >= 0.56 ? 2 : 1;
+  return __XenTs_particleTonePlanner.resolveParticleBodyVoiceBudget(e);
 }
 function lwe(e, t, n) {
-  return e * (0.84 + t * 0.26 + n * 0.14);
+  return __XenTs_particleTonePlanner.resolveParticleTransientIntensity(e, t, n);
 }
 function cwe(e, t) {
-  if (t.tonePlanning.playbackRoute.kind === "sample" && t.sourceKind !== "resident") {
-    const n = t.tonePlanning,
-      { brightness, attackHardness } = n.axes;
-    const plan = e.beginTransientEvent("particle", 1, lwe(t.volume, brightness, attackHardness));
-    const profile = t.sampleProfileMode ?? iwe;
-    return {
-      dispatchRequest: {
-        freq: t.freq,
-        rootFreq: t.rootFreq,
-        volume: t.volume,
-        requestedAtMs: t.requestedAtMs,
-        when: t.when,
-        offset: n.offset,
-        sourceKind: t.sourceKind,
-        sustainExtended: t.sustainExtended === true,
-        presetRoute: n.playbackRoute,
-        synthTonePlan: n.synthTonePlan,
-        axes: n.axes,
-        targetDestinations: t.targetDestinations,
-        transientPlan: plan,
-        bodyVoiceBudget: 0,
-        sampleProfileMode: profile,
-        previewDurationSec: t.previewDurationSec,
-        bodyProfile: null
-      },
-      transientPlan: plan,
-      bodyVoiceBudget: 0,
-      sampleProfileMode: profile
-    };
-  }
-  const { tonePlanning: n } = t,
-    { brightness: r, attackHardness: a } = n.axes,
-    o = kH(n.synthPresetId, n.axes),
-    i = Math.min(4, o.voices.length) + (o.noiseGain > 0 ? 1 : 0),
-    s =
-      n.synthTonePlan.introTones.length +
-      (n.playbackRoute.kind === "sample" ? 1 : n.synthTonePlan.mainTones.length) +
-      (n.synthTonePlan.noiseAccentVolumeScale !== null ? 1 : 0),
-    l = e.beginTransientEvent(
-      "particle",
-      Math.max(aAe(n.synthPresetId), s) + i,
-      lwe(t.volume, r, a)
-    ),
-    c = swe(l),
-    d = t.sampleProfileMode ?? iwe;
-  return {
-    dispatchRequest: {
-      freq: t.freq,
-      rootFreq: t.rootFreq,
-      volume: t.volume,
-      requestedAtMs: t.requestedAtMs,
-      when: t.when,
-      offset: n.offset,
-      sourceKind: t.sourceKind,
-      sustainExtended: t.sustainExtended === !0,
-      presetRoute: n.playbackRoute,
-      synthTonePlan: n.synthTonePlan,
-      axes: n.axes,
-      targetDestinations: t.targetDestinations,
-      transientPlan: l,
-      bodyVoiceBudget: c,
-      sampleProfileMode: d,
-      bodyProfile: o
-    },
-    transientPlan: l,
-    bodyVoiceBudget: c,
-    sampleProfileMode: d
-  };
+  return __XenTs_particleTonePlanner.assembleParticleRuntimeRequest(e, t, {
+    getBodyProfile: kH,
+    getTransientDemand: aAe
+  });
 }
-const uwe = "__XENSONAR_PARTICLE_VOICE_POOL_LIVE_REPORT__",
-  dwe = 0.16,
-  mwe = 4,
-  pwe = 0.992,
-  Ft = {
-    counters: {
-      intentTotal: 0,
-      particleIntentTotal: 0,
-      residentIntentTotal: 0,
-      previewIntentTotal: 0,
-      admittedTotal: 0,
-      rejectedTotal: 0,
-      thinnedTotal: 0,
-      deferredTotal: 0,
-      overflowDeferredTotal: 0,
-      dispatchedTotal: 0,
-      synthDispatchTotal: 0,
-      sampleDispatchTotal: 0,
-      bodyExciterTriggerTotal: 0,
-      strongImpactTotal: 0
-    },
-    lastSourceKind: null,
-    lastPressureSource: null,
-    lastAudioPressureAction: null,
-    lastRequestedVolume: null,
-    lastAdmittedVolume: null,
-    lastVolumeScale: null,
-    lastFreq: null,
-    lastBodyVoiceBudget: null,
-    lastTransientIntensity: null,
-    lastDispatchKind: null,
-    lastSampleProfileMode: null,
-    lastIntentAtMs: null,
-    lastAdmissionAtMs: null,
-    lastRejectAtMs: null,
-    lastThinAtMs: null,
-    lastDeferredAtMs: null,
-    lastDispatchAtMs: null,
-    lastStrongImpactAtMs: null
-  };
+const uwe = __XenTs_particleTonePlanner.PARTICLE_VOICE_POOL_LIVE_REPORT_KEY,
+  dwe = __XenTs_particleTonePlanner.PARTICLE_STRONG_IMPACT_VOLUME_THRESHOLD,
+  mwe = __XenTs_particleTonePlanner.PARTICLE_STRONG_IMPACT_VOICE_BUDGET,
+  pwe = __XenTs_particleTonePlanner.PARTICLE_THINNING_SCALE_THRESHOLD,
+  Ft = __XenTs_particleTonePlanner.createParticleVoicePoolLiveState();
 function Tf(e) {
-  return typeof e == "number" && Number.isFinite(e) ? Number(e.toFixed(4)) : null;
+  return __XenTs_particleTonePlanner.roundTelemetryMetric(e);
 }
 function lp(e, t) {
-  return t === null ? null : Math.max(0, Math.round(e - t));
+  return __XenTs_particleTonePlanner.computeTelemetryAgeMs(e, t);
 }
 let ik = null;
-const hwe = 300;
+const hwe = __XenTs_particleTonePlanner.PARTICLE_VOICE_POOL_REPORT_DEBOUNCE_MS;
 function wL() {
   typeof window > "u" ||
     ik !== null ||
@@ -391,923 +267,77 @@ function wL() {
     }, hwe));
 }
 function fwe() {
-  const e = clockMs(),
-    t = [];
-  (Ft.counters.intentTotal <= 0 && t.push("no-particle-intents-observed"),
-    Ft.counters.rejectedTotal > 0 &&
-      Ft.counters.dispatchedTotal <= 0 &&
-      t.push("particle-drops-without-dispatch"));
-  let n = "no-particle-intents-observed";
-  Ft.counters.strongImpactTotal > 0
-    ? (n = "strong-impact-preserved")
-    : Ft.counters.rejectedTotal > 0
-      ? (n = "drop-protected")
-      : Ft.counters.thinnedTotal > 0
-        ? (n = "thinning-observed")
-        : Ft.counters.dispatchedTotal > 0
-          ? (n = "dispatch-observed")
-          : Ft.counters.admittedTotal > 0 && (n = "admission-observed");
-  const r = {
-    version: 1,
-    reportKind: "xensonar-particle-voice-pool-live-report",
-    generatedAtIso: new Date().toISOString(),
-    decision: n,
-    counters: { ...Ft.counters },
-    lastSourceKind: Ft.lastSourceKind,
-    lastPressureSource: Ft.lastPressureSource,
-    lastAudioPressureAction: Ft.lastAudioPressureAction,
-    lastRequestedVolume: Tf(Ft.lastRequestedVolume),
-    lastAdmittedVolume: Tf(Ft.lastAdmittedVolume),
-    lastVolumeScale: Tf(Ft.lastVolumeScale),
-    lastFreq: Tf(Ft.lastFreq),
-    lastBodyVoiceBudget: Tf(Ft.lastBodyVoiceBudget),
-    lastTransientIntensity: Tf(Ft.lastTransientIntensity),
-    lastDispatchKind: Ft.lastDispatchKind,
-    lastSampleProfileMode: Ft.lastSampleProfileMode,
-    lastIntentAgeMs: lp(e, Ft.lastIntentAtMs),
-    lastAdmissionAgeMs: lp(e, Ft.lastAdmissionAtMs),
-    lastRejectAgeMs: lp(e, Ft.lastRejectAtMs),
-    lastThinAgeMs: lp(e, Ft.lastThinAtMs),
-    lastDeferredAgeMs: lp(e, Ft.lastDeferredAtMs),
-    lastDispatchAgeMs: lp(e, Ft.lastDispatchAtMs),
-    lastStrongImpactAgeMs: lp(e, Ft.lastStrongImpactAtMs),
-    blockers: t,
-    note: "Particle voice-pool live report: observes intent, admission, drop/thin, overflow defer, and strong body/impact events without activating a particle Worklet."
-  };
+  const r = __XenTs_particleTonePlanner.buildParticleVoicePoolLiveReport(Ft, clockMs());
   return (typeof window < "u" && (window[uwe] = r), r);
 }
 function gwe(e) {
-  const t = clockMs();
-  ((Ft.counters.intentTotal += 1),
-    e.sourceKind === "resident"
-      ? (Ft.counters.residentIntentTotal += 1)
-      : e.sourceKind === "preview"
-        ? (Ft.counters.previewIntentTotal += 1)
-        : (Ft.counters.particleIntentTotal += 1),
-    (Ft.lastSourceKind = e.sourceKind),
-    (Ft.lastRequestedVolume = e.requestedVolume),
-    (Ft.lastFreq = typeof e.freq == "number" && Number.isFinite(e.freq) ? e.freq : Ft.lastFreq),
-    (Ft.lastIntentAtMs = t),
-    wL());
+  (__XenTs_particleTonePlanner.recordParticleVoicePoolIntent(Ft, e, clockMs()), wL());
 }
 function sk(e) {
-  const t = clockMs();
-  ((Ft.lastSourceKind = e.sourceKind),
-    (Ft.lastPressureSource = e.pressureSource),
-    (Ft.lastAudioPressureAction = e.action),
-    (Ft.lastRequestedVolume = e.requestedVolume),
-    (Ft.lastAdmittedVolume = e.admittedVolume));
-  const n = e.requestedVolume > 0 ? e.admittedVolume / e.requestedVolume : 0;
-  ((Ft.lastVolumeScale = n),
-    e.action === "voice-rejected"
-      ? ((Ft.counters.rejectedTotal += 1), (Ft.lastRejectAtMs = t))
-      : ((Ft.counters.admittedTotal += 1),
-        (Ft.lastAdmissionAtMs = t),
-        n < pwe && ((Ft.counters.thinnedTotal += 1), (Ft.lastThinAtMs = t))),
-    wL());
+  (__XenTs_particleTonePlanner.recordParticleVoicePoolAdmission(Ft, e, clockMs()), wL());
 }
 function bwe(e) {
-  const t = clockMs();
-  ((Ft.counters.dispatchedTotal += 1),
-    e.dispatchKind === "sample"
-      ? (Ft.counters.sampleDispatchTotal += 1)
-      : (Ft.counters.synthDispatchTotal += 1),
-    (Ft.counters.bodyExciterTriggerTotal += 1),
-    (Ft.lastSourceKind = e.sourceKind),
-    (Ft.lastDispatchKind = e.dispatchKind),
-    (Ft.lastRequestedVolume = e.volume),
-    (Ft.lastAdmittedVolume = e.volume),
-    (Ft.lastFreq = e.freq),
-    (Ft.lastBodyVoiceBudget = e.bodyVoiceBudget),
-    (Ft.lastTransientIntensity = e.transientIntensity),
-    (Ft.lastSampleProfileMode = e.sampleProfileMode ?? null),
-    (Ft.lastDispatchAtMs = t),
-    (e.bodyVoiceBudget >= mwe || e.volume >= dwe) &&
-      ((Ft.counters.strongImpactTotal += 1), (Ft.lastStrongImpactAtMs = t)),
-    wL());
+  (__XenTs_particleTonePlanner.recordParticleVoicePoolDispatch(Ft, e, clockMs()), wL());
 }
-const ywe = 5e-4;
+const ywe = __XenTs_particleTonePlanner.PARTICLE_ADMISSION_MIN_VOLUME;
 function Swe(e) {
-  return e === "resident" ? "resident-synth-tone" : "particle-synth-tone";
+  return __XenTs_particleTonePlanner.resolveParticleAdmissionPressureSource(e);
 }
 function vwe(e, t) {
-  const n = Swe(t.sourceKind),
-    r = Ete(e.guardState, t.nowSec, t.sourceKind, t.volume, t.traceId);
-  if (!r.allowed)
-    return (
-      e.recordAudioPressureCount(n, "voice-rejected", 1),
-      sk({
-        sourceKind: t.sourceKind,
-        pressureSource: n,
-        action: "voice-rejected",
-        requestedVolume: t.volume,
-        admittedVolume: 0
-      }),
-      { allowed: !1, volume: 0, source: n }
-    );
-  const a = t.volume * r.volumeScale;
-  return a <= ywe
-    ? (e.recordAudioPressureCount(n, "voice-rejected", 1),
-      sk({
-        sourceKind: t.sourceKind,
-        pressureSource: n,
-        action: "voice-rejected",
-        requestedVolume: t.volume,
-        admittedVolume: 0
-      }),
-      { allowed: !1, volume: 0, source: n })
-    : (e.recordAudioPressureCount(n, "voice-admitted", 1),
-      sk({
-        sourceKind: t.sourceKind,
-        pressureSource: n,
-        action: "voice-admitted",
-        requestedVolume: t.volume,
-        admittedVolume: a
-      }),
-      { allowed: !0, volume: a, source: n });
+  return __XenTs_particleTonePlanner.resolveParticleAdmissionRequest(e, t, {
+    getVoiceAdmission: Ete,
+    recordAdmission: sk
+  });
 }
 function zt(e, t, n, r, a, o, i, s) {
-  return { freq: e, offset: t, dur: n, type: r, volume: a, q: o, cutoff: i, prominence: s };
+  return __XenTs_particleTonePlanner.createScheduledToneSpec(e, t, n, r, a, o, i, s);
 }
-function Awe({
-  preset: e,
-  freq: t,
-  offset: n,
-  volume: r,
-  axes: a,
-  sampleRoute: o,
-  random: i = Math.random
-}) {
-  const { brightness: s, attackHardness: l } = a,
-    c = clampNum(s, 0, 1),
-    d = clampNum(l, 0, 1),
-    p = 700 + c * 4200 + d * 900,
-    f = 1.2 + c * 2.8 + d * 4.8,
-    b = 0.88 + c * 0.2 + (1 - d) * 0.08,
-    g = 0.9 + d * 0.28 + c * 0.06,
-    y = c > 0.62 ? "sawtooth" : "square",
-    x = t * (1.85 + c * 1.35 + d * 0.18),
-    A = 0.045 + c * 0.11 - d * 0.015,
-    M = clampNum(1700 + c * 1500 + d * 260, 900, 5200),
-    v = d > 0.7 ? "square" : "triangle",
-    w = t * (3.6 + d * 3.2 + c * 0.32),
-    R = 0.018 + d * 0.04,
-    k = clampNum(3600 + d * 3e3 + c * 600, 2200, 9e3),
-    I = [];
-  let E = null;
-  if (o)
-    return (
-      c > 0.08 &&
-        I.push(
-          zt(x, n + 0.002, Math.max(0.025, A), y, r * (0.04 + c * 0.1), 2.2 + c * 3.2, M, 0.12)
-        ),
-      d > 0.1 && (I.push(zt(w, n, R, v, r * (0.03 + d * 0.08), 1.1 + d * 1.8, k, 0.1)), (E = 0.72)),
-      { sitarBias: c, psyBias: d, introTones: I, mainTones: [], noiseAccentVolumeScale: E }
-    );
-  (c > 0.08 &&
-    I.push(zt(x, n + 0.002, Math.max(0.025, A), y, r * (0.08 + c * 0.18), 2.4 + c * 4.4, M, 0.18)),
-    d > 0.1 && (I.push(zt(w, n, R, v, r * (0.04 + d * 0.12), 1.1 + d * 2.1, k, 0.12)), (E = 1)));
-  const F = [];
-  return (
-    e === "glass_ping"
-      ? F.push(
-          zt(
-            t,
-            n,
-            0.3 + c * 0.26 - d * 0.1 + i() * 0.12,
-            c > 0.52 ? "square" : "triangle",
-            r * b,
-            1.8 + c * 1.6 + d * 2.2,
-            p + 900,
-            1
-          ),
-          zt(
-            t * (2 + c * 0.44 + d * 0.08),
-            n + 0.018,
-            0.14 + c * 0.18 - d * 0.03,
-            c > 0.62 ? "sawtooth" : "sine",
-            r * (0.16 + c * 0.24 + d * 0.08),
-            1.3 + c * 1.6 + d * 1.1,
-            p + 1900,
-            0.44
-          )
-        )
-      : e === "marimba"
-        ? F.push(
-            zt(
-              t,
-              n,
-              0.18 + s * 0.08 - l * 0.05 + i() * 0.08,
-              "sine",
-              r * (0.88 + s * 0.2 + l * 0.16),
-              1.1 + l * 2.4,
-              900 + s * 2600,
-              1
-            ),
-            zt(
-              t * (3.2 + s * 1.2),
-              n,
-              0.06 + s * 0.05 - l * 0.02,
-              "triangle",
-              r * (0.14 + s * 0.22 + l * 0.06),
-              1 + l * 0.8,
-              p + 1500,
-              0.28
-            )
-          )
-        : e === "soft_pluck"
-          ? F.push(
-              zt(
-                t,
-                n,
-                0.42 + c * 0.24 - d * 0.12 + i() * 0.1,
-                c > 0.46 ? "square" : "triangle",
-                r * (0.66 + c * 0.2 + d * 0.1),
-                2.1 + c * 1.8 + d * 2.6,
-                620 + c * 2600 + d * 600,
-                1
-              )
-            )
-          : e === "fm_bell"
-            ? F.push(
-                zt(
-                  t,
-                  n,
-                  0.62 + s * 0.34 - l * 0.12,
-                  "sine",
-                  r * b,
-                  1.2 + l * 2.2,
-                  1400 + s * 2e3,
-                  1
-                ),
-                zt(
-                  t * (1.38 + s * 0.16),
-                  n,
-                  0.34 + s * 0.18 - l * 0.06,
-                  "triangle",
-                  r * (0.26 + s * 0.18 + l * 0.14),
-                  1.1 + l * 1.1,
-                  1800 + s * 2100,
-                  0.48
-                ),
-                zt(
-                  t * (2.25 + s * 0.75),
-                  n,
-                  0.14 + s * 0.14 - l * 0.04,
-                  "triangle",
-                  r * (0.1 + s * 0.1 + l * 0.06),
-                  1,
-                  p + 1800,
-                  0.22
-                )
-              )
-            : e === "pizzicato"
-              ? F.push(
-                  zt(
-                    t,
-                    n,
-                    0.1 + c * 0.06 - d * 0.03,
-                    c > 0.44 ? "square" : "triangle",
-                    r * g,
-                    f + c * 1.8,
-                    1500 + c * 1800 + d * 800,
-                    1
-                  ),
-                  zt(
-                    t * (1.02 + c * 0.12),
-                    n + 0.008,
-                    0.055 + c * 0.05 - d * 0.015,
-                    c > 0.72 ? "sawtooth" : "triangle",
-                    r * (0.12 + c * 0.18 + d * 0.1),
-                    1.8 + c * 2.6 + d * 1.8,
-                    1200 + c * 1600 + d * 500,
-                    0.36
-                  )
-                )
-              : e === "steel_pan"
-                ? F.push(
-                    zt(
-                      t,
-                      n,
-                      0.38 + s * 0.24 - l * 0.08,
-                      "sine",
-                      r * (0.74 + s * 0.24 + l * 0.12),
-                      1.1 + l * 2.4,
-                      1100 + s * 2200,
-                      1
-                    ),
-                    zt(
-                      t * (1.1 + s * 0.16),
-                      n + 0.02,
-                      0.24 + s * 0.16 - l * 0.04,
-                      "sine",
-                      r * (0.2 + s * 0.18 + l * 0.08),
-                      1,
-                      1600 + s * 2100,
-                      0.52
-                    ),
-                    zt(
-                      t * (2.05 + s * 0.85),
-                      n + 0.05,
-                      0.12 + s * 0.14 - l * 0.03,
-                      "triangle",
-                      r * (0.08 + s * 0.12 + l * 0.06),
-                      1,
-                      p + 1650,
-                      0.24
-                    )
-                  )
-                : e === "crystal_bowl"
-                  ? F.push(
-                      zt(
-                        t,
-                        n,
-                        1.1 + s * 0.7 - l * 0.12,
-                        "sine",
-                        r * (0.84 + s * 0.18),
-                        1 + l * 0.9,
-                        700 + s * 1100,
-                        1
-                      ),
-                      zt(
-                        t + (1.1 + s * 2.2),
-                        n + 0.08,
-                        0.95 + s * 0.66 - l * 0.08,
-                        "sine",
-                        r * (0.26 + s * 0.18 + l * 0.08),
-                        1,
-                        840 + s * 1150,
-                        0.42
-                      )
-                    )
-                  : e === "velvet_bloom"
-                    ? F.push(
-                        zt(
-                          t,
-                          n,
-                          0.92 + s * 0.62 - l * 0.16,
-                          "triangle",
-                          r * (0.7 + s * 0.16 + (1 - l) * 0.1),
-                          1 + l * 1.4,
-                          800 + s * 1650,
-                          1
-                        ),
-                        zt(
-                          t * (1.45 + s * 0.14),
-                          n + 0.05,
-                          0.72 + s * 0.42 - l * 0.12,
-                          "sine",
-                          r * (0.2 + s * 0.14 + (1 - l) * 0.06),
-                          1,
-                          1120 + s * 1700,
-                          0.48
-                        ),
-                        zt(
-                          t * (2 + s * 0.28),
-                          n + 0.1,
-                          0.42 + s * 0.3 - l * 0.08,
-                          "sine",
-                          r * (0.1 + s * 0.09),
-                          1,
-                          1520 + s * 1500,
-                          0.22
-                        )
-                      )
-                    : e === "shimmer_pad"
-                      ? F.push(
-                          zt(
-                            t,
-                            n,
-                            1.28 + s * 0.92 - l * 0.16,
-                            "sine",
-                            r * (0.66 + s * 0.2 + (1 - l) * 0.08),
-                            1 + l * 0.9,
-                            720 + s * 1450,
-                            1
-                          ),
-                          zt(
-                            t * (2.01 + s * 0.16),
-                            n + 0.06,
-                            0.92 + s * 0.68 - l * 0.1,
-                            "triangle",
-                            r * (0.18 + s * 0.16),
-                            1,
-                            1040 + s * 1900,
-                            0.38
-                          ),
-                          zt(
-                            t * (3.02 + s * 0.24),
-                            n + 0.12,
-                            0.62 + s * 0.5 - l * 0.08,
-                            "sine",
-                            r * (0.1 + s * 0.08),
-                            1,
-                            1450 + s * 2050,
-                            0.18
-                          )
-                        )
-                      : e === "dust_chime"
-                        ? F.push(
-                            zt(
-                              t,
-                              n,
-                              0.12 + s * 0.1 - l * 0.04,
-                              "sine",
-                              r * (0.46 + s * 0.22 + l * 0.1),
-                              3 + l * 2.6,
-                              2400 + s * 2800,
-                              1
-                            ),
-                            zt(
-                              t * (2.62 + s * 0.38),
-                              n + 0.008,
-                              0.08 + s * 0.07 - l * 0.02,
-                              "triangle",
-                              r * (0.08 + s * 0.12 + l * 0.06),
-                              2 + l * 0.8,
-                              4100 + s * 2200,
-                              0.26
-                            ),
-                            zt(
-                              t * (3.92 + s * 0.48),
-                              n + 0.016,
-                              0.06 + s * 0.05 - l * 0.02,
-                              "sine",
-                              r * (0.04 + s * 0.08),
-                              1.6,
-                              5200,
-                              0.14
-                            )
-                          )
-                        : e === "rubber_click"
-                          ? F.push(
-                              zt(
-                                t * (0.84 + s * 0.1),
-                                n,
-                                0.07 + s * 0.02 - l * 0.025,
-                                "triangle",
-                                r * (0.74 + l * 0.14),
-                                1.1 + l * 1.6,
-                                820 + s * 1040,
-                                1
-                              ),
-                              zt(
-                                t * 0.52,
-                                n + 0.004,
-                                0.04 + s * 0.02 - l * 0.015,
-                                "sine",
-                                r * (0.12 + s * 0.1),
-                                1,
-                                500 + s * 460,
-                                0.24
-                              )
-                            )
-                          : e === "reed_pop"
-                            ? F.push(
-                                zt(
-                                  t,
-                                  n,
-                                  0.11 + c * 0.06 - d * 0.025,
-                                  c > 0.38 ? "square" : "triangle",
-                                  r * (0.54 + c * 0.16 + d * 0.1),
-                                  2 + c * 2.8 + d * 2.2,
-                                  1200 + c * 1700 + d * 600,
-                                  1
-                                ),
-                                zt(
-                                  t * (1.46 + c * 0.22),
-                                  n + 0.008,
-                                  0.095 + c * 0.04 - d * 0.015,
-                                  c > 0.62 ? "sawtooth" : "triangle",
-                                  r * (0.1 + c * 0.1 + d * 0.05),
-                                  2.6 + c * 1.4 + d * 0.8,
-                                  1850 + c * 1700 + d * 900,
-                                  0.28
-                                )
-                              )
-                            : e === "granular_spark"
-                              ? F.push(
-                                  zt(
-                                    t,
-                                    n,
-                                    0.075 + c * 0.035 - d * 0.02,
-                                    c > 0.54 ? "square" : "triangle",
-                                    r * (0.34 + c * 0.14 + d * 0.06),
-                                    3.2 + c * 1.4 + d * 2.1,
-                                    2400 + c * 1800 + d * 1200,
-                                    1
-                                  ),
-                                  zt(
-                                    t * (2.22 + c * 0.42),
-                                    n + 0.003,
-                                    0.055 + c * 0.04 - d * 0.015,
-                                    c > 0.68 ? "sawtooth" : "sine",
-                                    r * (0.08 + c * 0.1),
-                                    2.4 + c * 1 + d * 0.9,
-                                    3900 + c * 1300 + d * 1400,
-                                    0.22
-                                  ),
-                                  zt(
-                                    t * (3.36 + c * 0.3 + d * 0.6),
-                                    n + 0.01,
-                                    0.04 + c * 0.025 + d * 0.015,
-                                    d > 0.6 ? "square" : "sine",
-                                    r * (0.05 + c * 0.04 + d * 0.05),
-                                    1.8 + d * 1.1,
-                                    5e3 + c * 700 + d * 1800,
-                                    0.12
-                                  )
-                                )
-                              : e === "kalimba"
-                                ? F.push(
-                                    zt(
-                                      t,
-                                      n,
-                                      0.18 + s * 0.08 - l * 0.04,
-                                      "triangle",
-                                      r * (0.72 + s * 0.18 + l * 0.08),
-                                      1.8 + l * 1.6,
-                                      1800 + s * 1200,
-                                      1
-                                    ),
-                                    zt(
-                                      t * (2.04 + s * 0.16),
-                                      n + 0.012,
-                                      0.12 + s * 0.06 - l * 0.03,
-                                      "sine",
-                                      r * (0.16 + s * 0.12),
-                                      1.2,
-                                      3e3 + s * 1e3,
-                                      0.28
-                                    )
-                                  )
-                                : e === "gong"
-                                  ? F.push(
-                                      zt(
-                                        t,
-                                        n,
-                                        0.56 + s * 0.22 - l * 0.06,
-                                        "sine",
-                                        r * (0.68 + s * 0.18),
-                                        1.4 + l * 1.2,
-                                        1200 + s * 800,
-                                        1
-                                      ),
-                                      zt(
-                                        t * (1.5 + s * 0.08),
-                                        n + 0.02,
-                                        0.42 + s * 0.18 - l * 0.05,
-                                        "triangle",
-                                        r * (0.2 + s * 0.12),
-                                        1.1,
-                                        1800 + s * 900,
-                                        0.36
-                                      ),
-                                      zt(
-                                        t * (2.46 + s * 0.22),
-                                        n + 0.06,
-                                        0.28 + s * 0.14 - l * 0.04,
-                                        "sine",
-                                        r * (0.1 + s * 0.08),
-                                        1,
-                                        2400 + s * 700,
-                                        0.18
-                                      )
-                                    )
-                                  : e === "chime"
-                                    ? F.push(
-                                        zt(
-                                          t,
-                                          n,
-                                          0.22 + s * 0.08 - l * 0.03,
-                                          "sine",
-                                          r * (0.54 + s * 0.18 + l * 0.08),
-                                          3.2 + l * 1.8,
-                                          2800 + s * 1600,
-                                          1
-                                        ),
-                                        zt(
-                                          t * (2.5 + s * 0.2),
-                                          n + 0.008,
-                                          0.12 + s * 0.06 - l * 0.02,
-                                          "triangle",
-                                          r * (0.14 + s * 0.12),
-                                          2,
-                                          4200 + s * 1300,
-                                          0.26
-                                        ),
-                                        zt(
-                                          t * (3.78 + s * 0.26),
-                                          n + 0.016,
-                                          0.09 + s * 0.05 - l * 0.02,
-                                          "sine",
-                                          r * (0.08 + s * 0.08),
-                                          1.4,
-                                          5200,
-                                          0.14
-                                        )
-                                      )
-                                    : e === "tine"
-                                      ? F.push(
-                                          zt(
-                                            t,
-                                            n,
-                                            0.14 + s * 0.05 - l * 0.03,
-                                            "triangle",
-                                            r * (0.62 + s * 0.14 + l * 0.08),
-                                            2.4 + l * 1.6,
-                                            2200 + s * 1200,
-                                            1
-                                          ),
-                                          zt(
-                                            t * (2.08 + s * 0.16),
-                                            n + 0.005,
-                                            0.1 + s * 0.04 - l * 0.02,
-                                            "sine",
-                                            r * (0.12 + s * 0.1),
-                                            1.6,
-                                            3400 + s * 900,
-                                            0.22
-                                          )
-                                        )
-                                      : e === "reed_tap"
-                                        ? F.push(
-                                            zt(
-                                              t,
-                                              n,
-                                              0.095 + c * 0.04 - d * 0.02,
-                                              c > 0.4 ? "square" : "triangle",
-                                              r * (0.5 + c * 0.12 + d * 0.06),
-                                              2.4 + c * 1.8 + d * 1.2,
-                                              1200 + c * 1200 + d * 500,
-                                              1
-                                            ),
-                                            zt(
-                                              t * (1.42 + c * 0.14),
-                                              n + 0.008,
-                                              0.08 + c * 0.04 - d * 0.015,
-                                              "triangle",
-                                              r * (0.08 + c * 0.08),
-                                              2.2,
-                                              1800 + c * 1200 + d * 500,
-                                              0.2
-                                            )
-                                          )
-                                        : e === "blip"
-                                          ? F.push(
-                                              zt(
-                                                t,
-                                                n,
-                                                0.07 + s * 0.02 - l * 0.015,
-                                                "sine",
-                                                r * (0.42 + s * 0.12 + l * 0.08),
-                                                4 + l * 1.6,
-                                                3600 + s * 1600,
-                                                1
-                                              ),
-                                              zt(
-                                                t * (2.22 + s * 0.2),
-                                                n + 0.004,
-                                                0.05 + s * 0.02 - l * 0.012,
-                                                "triangle",
-                                                r * (0.1 + s * 0.08),
-                                                2.4,
-                                                5e3,
-                                                0.2
-                                              )
-                                            )
-                                          : e === "shimmer"
-                                            ? F.push(
-                                                zt(
-                                                  t,
-                                                  n,
-                                                  0.36 + s * 0.14 - l * 0.05,
-                                                  "sine",
-                                                  r * (0.56 + s * 0.18),
-                                                  2 + l * 1.2,
-                                                  2e3 + s * 1500,
-                                                  1
-                                                ),
-                                                zt(
-                                                  t * (2.02 + s * 0.12),
-                                                  n + 0.04,
-                                                  0.28 + s * 0.12 - l * 0.04,
-                                                  "triangle",
-                                                  r * (0.16 + s * 0.1),
-                                                  1.2,
-                                                  3200 + s * 1300,
-                                                  0.28
-                                                ),
-                                                zt(
-                                                  t * (3.04 + s * 0.16),
-                                                  n + 0.09,
-                                                  0.18 + s * 0.08 - l * 0.03,
-                                                  "sine",
-                                                  r * (0.08 + s * 0.06),
-                                                  1,
-                                                  4400 + s * 1100,
-                                                  0.14
-                                                )
-                                              )
-                                            : e === "dust"
-                                              ? F.push(
-                                                  zt(
-                                                    t,
-                                                    n,
-                                                    0.1 + s * 0.04 - l * 0.02,
-                                                    "triangle",
-                                                    r * (0.36 + s * 0.12 + l * 0.06),
-                                                    3.8 + l * 1.8,
-                                                    3200 + s * 1800,
-                                                    1
-                                                  ),
-                                                  zt(
-                                                    t * (2.8 + s * 0.24),
-                                                    n + 0.006,
-                                                    0.07 + s * 0.03 - l * 0.015,
-                                                    "sine",
-                                                    r * (0.08 + s * 0.08),
-                                                    2.1,
-                                                    5200,
-                                                    0.18
-                                                  )
-                                                )
-                                              : e === "woodblock" &&
-                                                F.push(
-                                                  zt(
-                                                    t,
-                                                    n,
-                                                    0.05 + s * 0.03 - l * 0.018,
-                                                    "triangle",
-                                                    r * (0.58 + s * 0.22 + l * 0.1),
-                                                    1 + l * 2.4,
-                                                    850 + s * 1900,
-                                                    1
-                                                  ),
-                                                  zt(
-                                                    t * (0.48 + s * 0.1),
-                                                    n,
-                                                    0.04 + s * 0.02 - l * 0.015,
-                                                    "triangle",
-                                                    r * (0.26 + s * 0.16),
-                                                    1,
-                                                    520 + s * 980,
-                                                    0.28
-                                                  )
-                                                ),
-    { sitarBias: c, psyBias: d, introTones: I, mainTones: F, noiseAccentVolumeScale: E }
-  );
+function Awe(e) {
+  return __XenTs_particleTonePlanner.resolveParticleSynthTonePlan(e);
 }
 function __f35655StretchParticleTonePlan(plan, held) {
-  if (!held || !plan?.mainTones?.length) return plan;
-  return {
-    ...plan,
-    mainTones: plan.mainTones.map((tone) => ({ ...tone, dur: Math.min(4.6, tone.dur * 6) }))
-  };
-} // Pure PCM does not own Legacy partials/body/noise. Reuse an immutable empty
-// plan; resident samples remain the existing explicitly hybrid renderer.
-const __xenPureSampleTonePlan = Object.freeze({
-  sitarBias: 0,
-  psyBias: 0,
-  introTones: Object.freeze([]),
-  mainTones: Object.freeze([]),
-  noiseAccentVolumeScale: null
-});
+  return __XenTs_particleTonePlanner.stretchParticleTonePlan(plan, held);
+}
+const __xenPureSampleTonePlan = __XenTs_particleTonePlanner.PURE_SAMPLE_TONE_PLAN;
 function xwe(e, t) {
-  const n = t.presetOverride ?? t.particlePreset,
-    r = particleSound(n),
-    presetId = synthPresetOf(r),
-    a = t.when !== void 0 ? Math.max(0, t.when - e.currentTimeSec) : 0,
-    o = t.impactPosition
-      ? rZ(t.impactPosition.x, t.impactPosition.y, t.particleGradientX, t.particleGradientY)
-      : { brightness: 0, attackHardness: 0 },
-    i =
-      r.kind === "sample" && t.sourceKind !== "resident"
-        ? __xenPureSampleTonePlan
-        : Awe({
-            preset: presetId,
-            freq: t.freq,
-            offset: a,
-            volume: t.volume,
-            axes: o,
-            sampleRoute: r.kind === "sample"
-          });
-  return {
-    selectionId: n,
-    playbackRoute: r,
-    synthPresetId: presetId,
-    offset: a,
-    axes: o,
-    synthTonePlan: __f35655StretchParticleTonePlan(i, t.sustainExtended === !0)
-  };
+  return __XenTs_particleTonePlanner.resolveParticleTonePlanningRequest(e, t, {
+    resolveParticleSound: particleSound,
+    getSynthPresetOf: synthPresetOf,
+    computeGradientAxes: rZ
+  });
 }
 function Mwe(e) {
-  return (t, n, r) => e(t.freq, t.offset, t.dur, t.type, t.volume, t.q, t.cutoff, n, r);
+  return __XenTs_particleTonePlanner.adaptScheduledTonePlayer(e);
 }
 function wwe(e) {
-  return {
-    ctx: e.ctx,
-    getMainOutput: e.getMainOutput,
-    playScheduledTone: Mwe(e.playScheduledTone),
-    playNoiseAccent: e.playNoiseAccent,
-    triggerBodyExciter: e.triggerBodyExciter,
-    recordAudioPressureCount: e.recordAudioPressureCount,
-    transientRuntime: e.transientRuntime,
-    getLiveContext: e.getLiveContext,
-    getLiveParticlePreset: e.getLiveParticlePreset,
-    getLiveParticleSourceGeneration: e.getLiveParticleSourceGeneration
-  };
+  return __XenTs_particleTonePlanner.createParticlePlaybackDispatchRuntime(e);
 }
 function Rwe(e) {
-  (e.ensureCollectiveMemoryFx(e.ctx),
-    e.ensurePsychedelicSpiralDevice(e.ctx),
-    e.ensureTransientDriveDevice(e.ctx),
-    e.ensureSchwarmdeuterDevice(e.ctx),
-    e.ensureMyzelPostFxRouter(e.ctx));
-} // P3C: prepare Nodal particle FX during selection/control, not on every
-// particle note. A changed node invalidates the snapshot; the legacy safe
-// preparation path remains for dynamically replaced FX devices.
-const __xenP3CParticleFX = new WeakMap();
+  return __XenTs_particleTonePlanner.ensureParticleFxRoutes(e);
+}
+// P3C: prepare Nodal particle FX during selection/control, not on every particle note.
+const __xenP3CParticleFxCache = __XenTs_particleTonePlanner.createParticleFxSnapshotCache();
 function __XenP3CParticleFXMatches(ctx, targets) {
-  const entry = __xenP3CParticleFX.get(ctx);
-  if (!entry || !targets) return false;
-  for (const key of entry.keys) if (entry.nodes[key] !== targets[key]) return false;
-  return true;
+  return __xenP3CParticleFxCache.matches(ctx, targets);
 }
 function __XenP3CPrepareParticleFX(e, getTargets) {
-  if (!e?.ctx || e.ctx.state !== "running" || typeof getTargets !== "function") return false;
-  const old = getTargets();
-  if (__XenP3CParticleFXMatches(e.ctx, old)) return true;
-  Rwe(e);
-  const nodes = getTargets(),
-    keys = [
-      "transientDriveParticles",
-      "psychedelicSpiralParticles",
-      "collectiveMemoryParticles",
-      "schwarmdeuterParticles",
-      "myzelPostFxParticles"
-    ];
-  __xenP3CParticleFX.set(e.ctx, { nodes, keys });
-  return true;
+  return __xenP3CParticleFxCache.prepare(e, getTargets);
 }
 function Cwe(e) {
-  return [
-    e.targetDestination,
-    e.transientDriveParticles,
-    e.psychedelicSpiralParticles,
-    e.collectiveMemoryParticles,
-    e.schwarmdeuterParticles,
-    e.myzelPostFxParticles
-  ].filter(aw);
+  return __XenTs_particleTonePlanner.buildParticleAuxTargets(e, aw);
 }
 function Ry(e) {
-  return e && Number.isFinite(e) && e > 24 ? clampNumLo(e, 24, 6e3) : null;
+  return __XenTs_particleTonePlanner.normalizeSampleAnchorHz(e);
 }
 function kwe(e, t) {
-  const n = Ry(e) ?? 220,
-    r = Ry(t) ?? n,
-    a = Math.round(Math.log2(r / n));
-  return clampNumLo(n * Math.pow(2, a), 24, 6e3);
+  return __XenTs_particleTonePlanner.alignHzToNearestOctave(e, t);
 }
 function y9(e) {
-  const t = Ry(e.loadedBaseHz),
-    n = Ry(e.rootFreq),
-    r = Ry(e.baseFreq) ?? 220,
-    a = e.loadedBaseHzSource ?? (t ? "estimated" : null);
-  if (t && n) {
-    const o = kwe(t, n);
-    return a === "manual"
-      ? { anchorHz: o, source: "sample-manual-octaved" }
-      : Math.abs(Math.log2(o / n)) <= 0.35
-        ? { anchorHz: o, source: "sample-estimated-octaved" }
-        : { anchorHz: n, source: "wave-root" };
-  }
-  return t
-    ? { anchorHz: t, source: a === "manual" ? "sample-manual" : "sample-estimated" }
-    : n
-      ? { anchorHz: n, source: "wave-root" }
-      : { anchorHz: r, source: "particle-freq" };
+  return __XenTs_particleTonePlanner.resolveParticleSampleAnchorHz(e);
 }
-// Ω1-C: async decode is NOT ownership. The current renderer/AudioContext must
-// still own the pending sample when the Promise resolves. Drop; never catch up.
+// Ω1-C / Ω1-D: async decode is NOT ownership.
 function __xenAsyncSampleOwned(e) {
-  if (e.ctx?.state !== "running") return false;
-  if (typeof e.getLiveContext === "function" && e.getLiveContext() !== e.ctx) return false;
-  if (
-    e.sourceFenceId != null &&
-    typeof e.getLiveParticlePreset === "function" &&
-    e.getLiveParticlePreset() !== e.sourceFenceId
-  )
-    return false;
-  // Ω1-D: identical IDs after A→B→A do not authorize an old async decode.
-  if (e.sourceFenceGeneration != null) {
-    if (
-      typeof e.getLiveParticleSourceGeneration !== "function" ||
-      e.getLiveParticleSourceGeneration() !== e.sourceFenceGeneration
-    )
-      return false;
-  }
-  return true;
+  return __XenTs_particleTonePlanner.isAsyncSampleOwned(e);
 }
 async function Pwe(e) {
   const voiceEpoch = __xenVoiceEpoch(e.ctx);
@@ -1474,10 +504,7 @@ async function Pwe(e) {
     return (lease.cut(), !1);
   }
 }
-const Iwe = new Float32Array(96).map((e, t, n) => {
-    const r = n.length <= 1 ? 0 : t / Math.max(1, n.length - 1);
-    return Math.sin(Math.PI * r) ** 1.45;
-  }),
+const Iwe = __XenTs_particleTonePlanner.ELASTIC_GRAIN_WINDOW_CURVE,
   Ewe = 0.12,
   Fwe = 0.025,
   Twe = 20,
@@ -1486,11 +513,7 @@ const Iwe = new Float32Array(96).map((e, t, n) => {
   Bwe = 96,
   B8 = new WeakMap();
 function Dwe(e, t) {
-  const n = clampNumLo(e, 0.16, 9.5),
-    r = Math.abs(Math.log2(Math.max(1e-4, n))),
-    a = clampNumLo(0.088 - r * 0.008 + t * 0.11, 0.058, 0.2),
-    i = Math.max(0.004, a * (1 - 0.9));
-  return { safeRate: n, grainDurOut: a, grainSpacing: i, jitterRatio: 0.004 };
+  return __XenTs_particleTonePlanner.computeElasticGrainParams(e, t);
 }
 function Nwe(e) {
   const t = B8.get(e);
@@ -1523,7 +546,7 @@ function S9(e, t) {
   e.jobs.length === 0 && e.timer !== null && (window.clearTimeout(e.timer), (e.timer = null));
 }
 function Owe(e, t) {
-  return e.noteStart + Math.min(e.nominalDur, t * e.grainSpacing);
+  return __XenTs_particleTonePlanner.computeElasticGrainStartSec(e, t);
 }
 function _we(e, t, n, r) {
   if (e.activeGrainCount >= Bwe) return "capacity";
@@ -1665,7 +688,7 @@ function jwe(e) {
   const overlap = Math.max(1, c / d);
   const grainGainCurve =
     e.normalizeGains === true
-      ? Float32Array.from(Iwe, (val) => val * Math.min(1, 2 / overlap))
+      ? __XenTs_particleTonePlanner.buildNormalizedElasticGrainCurve(overlap)
       : null;
   const v = {
     destination: n,
@@ -1827,18 +850,10 @@ async function Gwe(e) {
   }
 }
 function Hwe(e, t, n, heldLong) {
-  return {
-    source: "particle",
-    plan: e,
-    prominence: t,
-    intendedStartTimeSec: n,
-    heldLong: heldLong === !0
-  };
+  return __XenTs_particleTonePlanner.buildParticleToneDispatchOptions(e, t, n, heldLong);
 }
 function Vwe(e, t) {
-  if (e.when === void 0 || !Number.isFinite(e.when)) return;
-  const n = Math.max(0, t.offset - e.offset);
-  return e.when + n;
+  return __XenTs_particleTonePlanner.resolveParticleToneIntendedStartSec(e, t);
 }
 function Wwe(e, t) {
   const { synthTonePlan: n, targetDestinations: r, presetRoute: a, axes: o } = t,

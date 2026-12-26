@@ -320,3 +320,4 @@ ts_mod39_grain_sync_and_diagnostics_parity.test.cjs
 ts_mod40_drum_eq_and_beat_library_parity.test.cjs
 ts_mod41_rfl_bank_and_material_selection_parity.test.cjs
 ts_mod42_room3_topology_engine_parity.test.cjs
+ts_mod43_particle_tone_planner_parity.test.cjs

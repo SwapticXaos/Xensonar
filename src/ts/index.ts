@@ -43,6 +43,7 @@ export * as grainSyncAndDiagnostics from './runtime/grainSyncAndDiagnostics';
 export * as drumEqAndBeatLibrary from './runtime/drumEqAndBeatLibrary';
 export * as rflBankAndMaterialSelection from './runtime/rflBankAndMaterialSelection';
 export * as room3TopologyEngine from './runtime/room3TopologyEngine';
+export * as particleTonePlanner from './runtime/particleTonePlanner';
 export * as nodalContracts from './nodal/nodalContracts';
 export * as nodalDeviceMatrix from './nodal/nodalDeviceMatrix';
 export * as nodalModulationMatrix from './nodal/nodalModulationMatrix';

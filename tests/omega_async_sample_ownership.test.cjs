@@ -8,11 +8,17 @@ const fn=(startRe,endRe)=>{const sm=src.match(startRe);assert(sm,`${startRe} sta
 const code=fn(/function\s+__xenAsyncSampleOwned\s*\(/,/const\s+Iwe\s*=/)+fn(/async\s+function\s+Gwe\s*\(/,/function\s+Hwe\s*\(/);
 let reply=null, acquireCount=0, lateCount=0, resolveSample;
 const ctx={state:'running',currentTime:4};
-const scope={Number,Math,Array,Map,Set,Float32Array,MS:()=>1000,TF:()=>new Promise(r=>{resolveSample=r}),
+const { compileBundle } = require(path.join(__dirname, '../tools/ts_module.cjs'));
+const tsMod43Code = compileBundle([
+  path.join(__dirname, '../src/ts/core/numeric.ts'),
+  path.join(__dirname, '../src/ts/runtime/particleTonePlanner.ts'),
+]);
+const scope={Number,Math,Array,Map,Set,WeakMap,Float32Array,Float64Array,Object,Date,RangeError,MS:()=>1000,TF:()=>new Promise(r=>{resolveSample=r}),
   FF:()=>({fresh:true}),ea:()=>lateCount++,Ws:(v,a,b)=>Math.max(a,Math.min(b,v)),
   y9:()=>({anchorHz:220}),vg:()=>({targetDurationSec:.25}),_1:(v,a,b)=>Math.max(a,Math.min(b,v)),window:{clearTimeout(){},setTimeout(){return 1}},
 };
-vm.createContext(scope);vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/audio/lifecycle/00_voice_lease.js'),'utf8'),scope);vm.runInContext(code+'\nthis.sampleFuncs={Pwe,Gwe};',scope);
+scope.globalThis=scope;
+vm.createContext(scope);vm.runInContext(tsMod43Code,scope);vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/audio/lifecycle/00_voice_lease.js'),'utf8'),scope);vm.runInContext(code+'\nthis.sampleFuncs={Pwe,Gwe};',scope);
 const pcm={buffer:{duration:.5},baseHz:220,playbackDurationSec:.25};
 const instrument={sourceFenceId:'sample:A',getLiveParticlePreset:()=> 'sample:B',getLiveContext:()=>ctx,
   sampleId:'s1',ctx,rootFreq:220,baseFreq:220,targetHz:220,volume:.6,startTime:4,requestedAtMs:1000,
