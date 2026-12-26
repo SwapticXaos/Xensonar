@@ -1,6 +1,6 @@
 # Progressive test pieces as GM MIDI with known truth: meter (segments per bar + grouping), segment BPM, sections.
 import mido,json,random,sys,os
-OUT=sys.argv[1];TPB=480
+OUT=sys.argv[1];TPB=480;MIDI={}
 def piece(name,sections,seg_bpm,seed=1,swing=0.0):
     """sections: list of dict(label, bars, S, groups, chords(list of root midi per bar cycle), kit, inst, bassinst, style)"""
     R=random.Random(seed);mid=mido.MidiFile(ticks_per_beat=TPB);tr=[mido.MidiTrack() for _ in range(4)];[mid.tracks.append(t) for t in tr]
@@ -10,7 +10,7 @@ def piece(name,sections,seg_bpm,seed=1,swing=0.0):
     for sec in sections:
         S=sec['S'];g=sec['groups'];assert sum(g)==S
         for ch,prog in ((1,sec['inst']),(2,sec['bassinst']),(3,sec.get('pad',48))):ev[ch].append((t,mido.Message('program_change',channel=ch,program=prog)))
-        truth.append({'label':sec['label'],'startSeg':t//seg_ticks,'bars':sec['bars'],'S':S,'groups':g})
+        truth.append({'label':sec['label'],**({'shift':sec['shift']} if sec.get('shift') else {}),'startSeg':t//seg_ticks,'bars':sec['bars'],'S':S,'groups':g})
         for b in range(sec['bars']):
             root=sec['chords'][b%len(sec['chords'])];starts=[sum(g[:i]) for i in range(len(g))]
             for k in range(S):
@@ -38,7 +38,7 @@ def piece(name,sections,seg_bpm,seed=1,swing=0.0):
         evs=sorted(ev[i],key=lambda e:e[0]);last=0
         for tt,m in evs:tr[i].append(m.copy(time=tt-last));last=tt
     tr[0].append(mido.MetaMessage('end_of_track',time=TPB*4))
-    mid.save(os.path.join(OUT,name+'.mid'))
+    MIDI[name]=mid
     return {'name':name,'segBpm':seg_bpm,'sections':truth,'segSec':60/seg_bpm}
 P=[]
 Em=[52,52,55,57];Am=[57,55,53,52];Dm=[50,53,55,50]
@@ -68,5 +68,19 @@ P.append(piece('p6_8_ref',[dict(label='A',bars=12,S=6,groups=[3,3],chords=[48,53
 P.append(piece('pmix_4_7_4',[dict(label='A',bars=8,S=8,groups=[2,2,2,2],chords=[52,55,57,52],inst=30,bassinst=33,style='rock',voicing=[0,7,12]),
   dict(label='B',bars=10,S=7,groups=[2,2,3],chords=[45,48],inst=81,bassinst=33,style='rock',voicing=[0,3,7],lead=1),
   dict(label='A',bars=8,S=8,groups=[2,2,2,2],chords=[52,55,57,52],inst=30,bassinst=33,style='rock',voicing=[0,7,12])],seg_bpm=280,seed=9))
+# Returns that change: `gen_prog.py <dir> returns`. Real chord cycles, 4/4 in eighths. 'shift' = semitones above the first statement.
+# loop_song and same_shape are traps: different parts that share the chords, or the chord pattern in another key.
+if len(sys.argv)>2 and sys.argv[2]=='returns':
+    P=[]
+    def s(label,chords,inst,style='rock',voicing=(0,4,7),lead=0,shift=0,bars=8,S=8,groups=(2,2,2,2),pad=48,bass=33):
+        return dict(label=label,bars=bars,S=S,groups=list(groups),chords=[c+shift for c in chords],inst=inst,bassinst=bass,style=style,voicing=list(voicing),lead=lead,shift=shift,pad=pad)
+    vi=[57,53,48,55];ch=[48,55,57,53];br=[50,52,53,55]
+    P.append(piece('r_lift2',[s('A',vi,24),s('B',ch,29,lead=1),s('A',vi,24),s('B',ch,29,lead=1),s('C',br,16),s('B',ch,29,lead=1,shift=2)],seg_bpm=240,seed=21))
+    P.append(piece('r_lift1_7_8',[s('A',vi,4,S=7,groups=(2,2,3)),s('B',ch,30,S=7,groups=(2,2,3)),s('A',vi,4,S=7,groups=(2,2,3)),s('B',ch,30,S=7,groups=(2,2,3),shift=1)],seg_bpm=280,seed=22))
+    P.append(piece('r_rearranged',[s('A',vi,0),s('B',ch,29,lead=1),s('A',vi,24,style='jazz',lead=1,pad=73),s('B',ch,48,style='jazz'),s('C',br,16),s('B',ch,29,lead=1)],seg_bpm=250,seed=23))
+    P.append(piece('r_lift_rearranged',[s('A',vi,0),s('B',ch,29,lead=1),s('A',vi,24,lead=1),s('C',br,16),s('B',ch,61,style='jazz',shift=3)],seg_bpm=230,seed=24))
+    P.append(piece('r_loop_song',[s('A',ch,24,style='jazz'),s('B',ch,30,lead=1,pad=81),s('A',ch,24,style='jazz'),s('B',ch,30,lead=1,pad=81)],seg_bpm=240,seed=25))
+    P.append(piece('r_same_shape',[s('A',[52,50],29,voicing=(0,7,12)),s('B',[57,55],18,lead=1),s('A',[52,50],29,voicing=(0,7,12)),s('B',[57,55],18,lead=1)],seg_bpm=260,seed=26))
+for p in P:MIDI[p['name']].save(os.path.join(OUT,p['name']+'.mid'))
 json.dump(P,open(os.path.join(OUT,'truth.json'),'w'),indent=1)
 print('\n'.join(p['name']+' segBpm '+str(p['segBpm'])+' '+' '.join(s['label']+str(s['bars'])+'x'+str(s['S']) for s in p['sections']) for p in P))

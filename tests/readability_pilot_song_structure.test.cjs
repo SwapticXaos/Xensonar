@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Readability Pilot #1 — Song Structure (`src/ts/wave/songStructure.ts`)
+ * Readability Pilot #1 — Song Structure (`src/ts/wave/partReturn.ts`)
  *
  * Worked example answering:
  *   "What makes B' a return of B, and what changed?"
@@ -31,7 +31,7 @@ const { compileOne } = require(path.join(ROOT, 'tools', 'ts_module.cjs'));
 
 function loadSongStructure() {
   const srcPath = path.join(ROOT, 'src/ts/wave/songStructure.ts');
-  const rawSource = fs.readFileSync(srcPath, 'utf8');
+  const rawSource = fs.readFileSync(path.join(ROOT, 'src/ts/wave/partReturn.ts'), 'utf8');
   const code = compileOne(srcPath);
   const ctx = vm.createContext({
     Float32Array,
@@ -241,6 +241,38 @@ test('Readability Pilot #1: separates exact duplicate, user relabelling, and amb
   assert.ok(ambig.ambiguities.includes('non-12-edo-tonal-unmapped'));
   assert.equal(ambig.analysisEvidence.tonalComparison.targetAgreement, null);
 
-  // Domain independence: songStructure.ts must not couple to TS-MOD-45 microtonalGridResolver
+  // Domain independence: partReturn.ts must not couple to TS-MOD-45 microtonalGridResolver
   assert.equal(rawSource.includes('microtonalGridResolver'), false);
+});
+
+test('a return follows the link of the analysis, also when the reference stands later in the song', () => {
+  const { api: S } = loadSongStructure();
+  const part = (id, label, startSec, bars, more = {}) => ({ id, label, startSec, endSec: startSec + 2 * bars, bars, segmentsPerBar: 4, ...more });
+  const link = (more) => ({ relation: { to: 0, kind: 'variant', transpose: 0, changed: [], confidence: 'likely', ...more } });
+  // A′ was moved to the front: its reference A (id 0) now follows it, a third A lies in between
+  const parts = [part(4, 'A', 0, 10, link({ transpose: 2 })), part(2, 'A', 20, 8), part(0, 'A', 36, 8, { tag: 'A3' })];
+  const moved = S.describePartReturn(parts, 0);
+  assert.equal(moved.returnsFromIndex, 2);
+  assert.equal(moved.relationKind, 'returning-variant');
+  assert.deepStrictEqual(Array.from(moved.changes), ['transposed', 'bar-count']);
+  assert.equal(S.returnDifferences(moved), '2 bars longer than A3');
+  assert.equal(S.returnDifferences(moved, 'Verse 3'), '2 bars longer than Verse 3');
+
+  // the reading of the analysis decides, even when length and key are equal; an indirect grouping is said openly
+  const open = S.describePartReturn([part(0, 'B', 0, 8), part(1, 'B', 16, 8, link({ confidence: 'open' }))], 1);
+  assert.equal(open.relationKind, 'returning-variant');
+  assert.ok(open.ambiguities.includes('indirect-grouping'));
+  assert.equal(S.returnDifferences(open), '');
+
+  const odd = S.describePartReturn([part(0, 'B', 0, 8), part(1, 'B', 16, 9, { segmentsPerBar: 7 })], 1);
+  assert.equal(S.returnDifferences(odd), '7 instead of 4 counts per bar', 'bars of different size are not counted against each other');
+  assert.equal(S.describePartReturn(parts, 2).returnsFromIndex, 0, 'without a link: the earliest statement of the letter');
+});
+
+test('an open key says nothing about the pitch-line root', () => {
+  const { api: S } = loadSongStructure();
+  const root = (name) => ({ ok: true, tuning: { id: '12-EDO', label: '12-EDO' }, root: { hz: 1, name } });
+  assert.equal(S.tonalAgreement({ pc: 0, minor: null, centerKnown: true }, root('C4')), 'same root');
+  assert.equal(S.tonalAgreement({ pc: 0, minor: null, centerKnown: true }, root('E4')), null);
+  assert.equal(S.tonalAgreement({ pc: 0, minor: false, centerKnown: false }, root('C4')), null);
 });

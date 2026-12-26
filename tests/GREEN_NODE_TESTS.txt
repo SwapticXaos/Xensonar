@@ -42,6 +42,8 @@ merge_eq_preference_bridge.test.cjs
 merge_package_snapshot_retry.cjs
 merge_pcm2_continuity.cjs
 meter_analysis.test.cjs
+meter_map.test.cjs
+part_relations.test.cjs
 ml_erase_01.test.cjs
 ml_noteclip_pink_02.test.cjs
 mt_parts_01.test.cjs
@@ -74,8 +76,12 @@ single_owner_globals.test.cjs
 slim_undefined_names.cjs
 song_factory_nodal_capture.test.cjs
 song_key.test.cjs
+tonal_map.test.cjs
 song_parts.test.cjs
+song_structure.test.cjs
 song_parts_edit.test.cjs
+song_pulse.test.cjs
+song_cuts.test.cjs
 stems_worklet.cjs
 t2_geometry_resize.test.cjs
 test_architecture_boundaries.cjs

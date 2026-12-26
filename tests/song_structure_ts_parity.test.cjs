@@ -29,8 +29,13 @@ function loadSongStructureModule() {
     Error,
   });
   vm.runInContext(code, ctx, { filename: 'songStructure.ts' });
-  return ctx.__XenTs_songStructure;
+  const api = ctx.__XenTs_songStructure,
+    tonal = api.createTonalMap();
+  return { ...api, keyOfChroma: tonal.classify, keyOfRange: tonal.range, keyDistance: tonal.distance };
 }
+
+// the order in which 00_song_parts.js passes them to __xenSongPartsFactory
+const FACTORIES = ['createSongStructure', 'createMeterMap', 'createTonalMap', 'createPartRelations'];
 
 function toHost(value) {
   return JSON.parse(JSON.stringify(value));
@@ -196,61 +201,33 @@ test('TS songStructure: chroma key estimation, clarity tiers, keyDistance, and t
   assert.equal(S.tonalAgreement(null, { ok: true, tuning: { id: '12-EDO', label: '12-EDO' }, root: { hz: 261.63, name: 'C4' } }), null);
 });
 
-test('TS songStructure: structural similarity, boundaries, labelling, and recurring hook preservation', () => {
-  const S = loadSongStructureModule();
-  const K = S.createSongStructureKernel();
-
-  // Independent 32-bar synthetic feature vectors: A (0..8), B (8..16), A (16..24), B (24..32)
+test('TS songStructure: boundaries, letters and a recurring short hook', () => {
+  const { segment } = loadSongStructureModule().createSongStructure();
   const DIM = 26;
-  const vecA = new Float64Array(DIM);
-  const vecB = new Float64Array(DIM);
-  for (let d = 0; d < DIM; d++) {
-    vecA[d] = d % 2 === 0 ? 1.4 : -0.6;
-    vecB[d] = d % 2 === 0 ? -0.9 : 1.7;
-  }
-  const bars = [];
-  for (let i = 0; i < 32; i++) {
-    const base = i < 8 || (i >= 16 && i < 24) ? vecA : vecB;
-    const v = new Float64Array(DIM);
-    const jitter = ((i % 4) - 1.5) * 0.03;
-    for (let d = 0; d < DIM; d++) v[d] = base[d] + jitter * ((d % 3) - 1);
-    bars.push(v);
-  }
-
-  const smoothed = K.phraseSmooth(bars, 2);
-  const dm = K.profileDistance(K.distMatrix(smoothed), bars.length, 2);
-  const scale = K.setScale(K.neighbourScale(dm, bars.length));
-  const bd = K.boundaries(dm, bars.length, 4, 2, 5, scale);
-  assert.ok(bd.edges.length >= 4, `expected A/B/A/B edges, got ${JSON.stringify(bd.edges)}`);
-
-  const fine = K.label(dm, bars.length, bd.edges, 4, scale);
-  const main = K.mainParts(dm, bars.length, fine, 4, scale);
-  const letters = Array.from(main, (p) => K.letter(p.label));
-  assert.deepStrictEqual(letters, ['A', 'B', 'A', 'B']);
-
-  // Recurring short hook preservation: 2-bar hook appearing twice stays main; one-off 2-bar fragment is absorbed
-  const hookFine = [
-    { a: 0, b: 8, label: 0 }, // A (8 bars)
-    { a: 8, b: 10, label: 1 }, // B short recurring hook (2 bars)
-    { a: 10, b: 12, label: 2 }, // C short one-off fragment (2 bars) -> absorbed
-    { a: 12, b: 20, label: 0 }, // A (8 bars)
-    { a: 20, b: 22, label: 1 }, // B short recurring hook (2 bars)
-  ];
-  const B2 = 22;
-  const hookDm = new Float64Array(B2 * B2);
-  const groupOf = (bar) => (bar < 8 || (bar >= 12 && bar < 20) ? 0 : bar < 10 || bar >= 20 ? 1 : 2);
-  for (let i = 0; i < B2; i++) {
-    for (let j = 0; j < B2; j++) {
-      hookDm[i * B2 + j] = groupOf(i) === groupOf(j) ? 0.08 : 1.25;
-    }
-  }
-  const hookMain = K.mainParts(hookDm, B2, hookFine, 6, 0.08);
-  assert.deepStrictEqual(
-    Array.from(hookMain, (p) => K.letter(p.label)),
-    ['A', 'B', 'A', 'B']
+  const shape = (kind, d) => [d % 2 === 0 ? 1.4 : -0.6, d % 2 === 0 ? -0.9 : 1.7, d % 3 === 0 ? 2.2 : -1.3][kind];
+  const letters = (blocks, minBars) => {
+    const bars = blocks.flatMap(([kind, n]) =>
+      Array.from({ length: n }, (_, i) =>
+        Array.from({ length: DIM }, (_, d) => shape(kind, d) + ((i % 4) - 1.5) * 0.03 * ((d % 3) - 1)),
+      ),
+    );
+    const B = bars.length;
+    const raw = Float64Array.from({ length: B * B }, (_, k) => {
+      const x = bars[Math.floor(k / B)],
+        y = bars[k % B];
+      return Math.sqrt(x.reduce((s, v, d) => s + (v - y[d]) ** 2, 0) / DIM);
+    });
+    return Array.from(segment(raw, raw, B, 2, minBars).parts, (p) => [p.label, p.a, p.b]);
+  };
+  assert.deepEqual(
+    letters([[0, 8], [1, 8], [0, 8], [1, 8]], 4),
+    [[0, 0, 8], [1, 8, 16], [0, 16, 24], [1, 24, 32]],
   );
-  assert.equal(hookMain[0].b, 8);
-  assert.equal(hookMain[1].a, 8);
+  // a hook shorter than the minimum stays a part of its own because it returns
+  assert.deepEqual(
+    letters([[0, 8], [1, 4], [0, 8], [1, 4]], 6),
+    [[0, 0, 8], [1, 8, 12], [0, 12, 20], [1, 20, 24]],
+  );
 });
 
 test('Built index.html: worker vs direct song-parts analysis parity (zero closure leaks)', () => {
@@ -300,8 +277,8 @@ test('Built index.html: worker vs direct song-parts analysis parity (zero closur
   );
   const builtSongPartsSlice = builtLabScript.slice(meterStart, editStart);
   assert.ok(
-    builtSongPartsSlice.includes('__XenTs_songStructure.createSongStructureKernel.toString()'),
-    'built __xenAnalyzeSongParts must serialize createSongStructureKernel into the Blob Worker'
+    FACTORIES.every((name) => builtSongPartsSlice.includes(`__XenTs_songStructure.${name}.toString()`)),
+    'built __xenAnalyzeSongParts must serialize every song factory into the Blob Worker'
   );
 
   // Evaluate direct-thread runtime directly from the built index.html slice
@@ -359,11 +336,11 @@ test('Built index.html: worker vs direct song-parts analysis parity (zero closur
     '\n' +
     "'use strict';const meter=(" +
     built.__xenMeterAnalysisFactory.toString() +
-    ')();const structure=(' +
-    built.__XenTs_songStructure.createSongStructureKernel.toString() +
     ')();const parts=(' +
     built.__xenSongPartsFactory.toString() +
-    ')(meter,structure);' +
+    ')(meter,' +
+    FACTORIES.map((name) => '(' + built.__XenTs_songStructure[name].toString() + ')()').join(',') +
+    ');' +
     'self.onmessage=e=>{try{self.postMessage({result:parts.analyze(e.data)})}catch(err){self.postMessage({error:String(err&&err.message||err)})}};';
 
   // Execute in an isolated Worker VM with ZERO outer room globals

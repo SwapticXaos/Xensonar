@@ -131,7 +131,7 @@ test('rearrangePlan: unequal parts keep exact durations, shift internal cuts, re
   const pc=sec<8?0:sec<20?4:sec<28?7:11;
   chromaV[sec*12+pc]=1;
  }
- const keyChroma={hopSec:1,v:chromaV};
+ const keyChroma={version:2,hopSec:1,v:chromaV,cents:Array.from({length:40},(_,i)=>i)};
 
  // Swap A(8s) and D(12s): new order [3,1,2,0] => D(0-12), B(12-24), C(24-32), A(32-40)
  const plan=E.rearrangePlan(parts,[3,1,2,0],grid,total,keyChroma);
@@ -156,6 +156,7 @@ test('rearrangePlan: unequal parts keep exact durations, shift internal cuts, re
  assert.ok(plan.grid.bars.every((t,i,arr)=>i===0||t>arr[i-1]));
 
  // Chroma bins followed the moved parts
+ assert.equal(plan.keyChroma.cents[2],30);
  assert.equal(plan.keyChroma.v[2*12+11],1,'t=2s now belongs to D (pc 11)');
  assert.equal(plan.keyChroma.v[15*12+4],1,'t=15s now belongs to B (pc 4)');
  assert.equal(plan.keyChroma.v[26*12+7],1,'t=26s now belongs to C (pc 7)');
