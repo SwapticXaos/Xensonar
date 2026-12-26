@@ -169,19 +169,8 @@ class LZ {
     );
   }
 }
-const BZ = (e) => {
-    const t = clampUnit(e);
-    return t * t * (3 - 2 * t);
-  },
-  DZ = (e, t = 2048) => {
-    const n = new Float32Array(t),
-      r = Math.max(0.01, e);
-    for (let a = 0; a < t; a += 1) {
-      const o = (a / (t - 1)) * 2 - 1;
-      n[a] = Math.tanh(o * r);
-    }
-    return n;
-  },
+const BZ = (e) => __XenTs_scaleGridAndFxCurves.smoothstepUnit(e),
+  DZ = (e, t = 2048) => __XenTs_scaleGridAndFxCurves.makeTanhDriveCurve(e, t),
   sa = (e, t, n, r = 0.03) => {
     Io(e, t, n, r, !0);
   };

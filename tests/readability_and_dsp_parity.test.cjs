@@ -207,6 +207,11 @@ test('07_governor_and_drums.js: drum pattern builders (PL, IL) & 18 kit definiti
 
 test('01_voice_gradients_and_effects.js: waveshapers (RP, Tx) & Schwarmdeuter microtonal entropy (IZ, EZ)', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src/runtime/instrument/01_voice_gradients_and_effects.js'), 'utf8');
+  const { compileBundle } = require(path.join(ROOT, 'tools/ts_module.cjs'));
+  const tsMod45 = compileBundle([
+    path.join(ROOT, 'src/ts/core/numeric.ts'),
+    path.join(ROOT, 'src/ts/runtime/scaleGridAndFxCurves.ts'),
+  ]);
   const ctx = vm.createContext({
     Math,
     Float32Array,
@@ -225,6 +230,8 @@ test('01_voice_gradients_and_effects.js: waveshapers (RP, Tx) & Schwarmdeuter mi
     requestAnimationFrame: () => 0,
     cancelAnimationFrame: () => {},
   });
+  ctx.globalThis = ctx;
+  vm.runInContext(tsMod45, ctx);
   const mod = vm.runInContext(`(() => { ${src}\n return { RP, Tx, IZ, EZ }; })()`, ctx);
 
   // Soft-clipper curve: 2048 samples, bounded in [-1, 1], antisymmetric

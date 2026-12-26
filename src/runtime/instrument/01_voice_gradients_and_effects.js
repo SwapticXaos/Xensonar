@@ -157,269 +157,105 @@ function oZ(e, t, n) {
 }
 
 /** Playfield X-axis loudness multiplier (`left_quiet_right_loud` / `left_loud_right_quiet`). */
-const iZ = (e, t, n) => {
-  if (!t || n === "none") return 1;
-  const r = ry(clampNum(e / vr, 0, 1));
-  if (n === "left_quiet_right_loud") return lerpNum(0.55, 1.35, r);
-  if (n === "left_loud_right_quiet") return lerpNum(1.35, 0.55, r);
-  return 1;
-};
+const iZ = (e, t, n) =>
+  __XenTs_scaleGridAndFxCurves.computePlayfieldLoudnessMultiplier(e, t, n, vr, ry);
 
 /** Evaluates normalized voice amplitude decay profile at progress `e` in [0..1]. */
-const Ex = (e, t) => {
-  const n = clampNum(e, 0, 1);
-  if (t === "abrupt") return 1;
-  if (t === "linear") return Math.max(0.04, 1 - n);
-  if (t === "bellcurve") return Math.max(0.02, Math.exp(-Math.pow(n * 3.6, 2)));
-  if (t === "exponential") return Math.max(0.02, Math.exp(-n * 5.2));
-  if (t === "late_falloff") {
-    return n < 0.65 ? 1 - n * 0.18 : Math.max(0.02, 0.88 - Math.pow((n - 0.65) / 0.35, 1.35));
-  }
-  return 1;
-};
+const Ex = (e, t) => __XenTs_scaleGridAndFxCurves.evaluateVoiceDecayProfile(e, t);
 
 /** Maps scale degree index `t` of `n` to hue angle [0..270°] (null for top tritave degree in `bp`). */
-const bj = (e, t, n) => {
-  if (n <= 0) return 0;
-  if (e === "bp") {
-    if (t === n - 1) return null;
-    const a = Math.max(1, n - 1);
-    return clampNum(t / Math.max(1, a - 1), 0, 1) * 270;
-  }
-  return clampNum(t / Math.max(1, n - 1), 0, 1) * 270;
-};
+const bj = (e, t, n) => __XenTs_scaleGridAndFxCurves.mapScaleDegreeToHue(e, t, n);
 
 /* ============================================================================
  * 2. Microtonal Scale Grid & Keyboard Pitch Resolver (LRU-Cached)
  * ========================================================================== */
 
-const sZ = 64;
+const sZ = __XenTs_scaleGridAndFxCurves.SCALE_GRID_LRU_CAPACITY;
 const y1 = new Map(); // LRU cache: grid frequency list
 const P5 = new Map(); // LRU cache: descending keyboard frequency list
 
-const I5 = (e, t = !0) =>
-  e.length ? (t ? e.join(",") : e.map((r, a) => (r ? `${a}:${r}` : "")).filter(Boolean).join(",")) : "";
+const __xenScaleGridDeps = () => ({
+  getFrequencyRange: cw,
+  jiRatios: fc,
+  getScaleCents: Kp,
+  getScalePeriod: AF,
+});
 
-const yj = (e, t, n, r, a) => `${a}|${t}|${e.toFixed(6)}|m:${I5(n)}|o:${I5(r, !1)}`;
+const __xenPlayfieldGridDeps = () => ({
+  getFrequencyRange: cw,
+  jiRatios: fc,
+  getScaleCents: Kp,
+  getScalePeriod: AF,
+  yToFreq: Qa,
+  freqToY: Zs,
+  playfieldHeight: ir,
+});
 
-const Sj = (e, t) => {
-  const n = e.get(t);
-  if (!n) return null;
-  e.delete(t);
-  e.set(t, n);
-  return n;
-};
+const I5 = (e, t = !0) => __XenTs_scaleGridAndFxCurves.encodeDegreeIndexList(e, t);
 
-const RA = (e, t, n) => {
-  e.set(t, n);
-  if (e.size <= sZ) return n;
-  const r = e.keys().next().value;
-  if (r) e.delete(r);
-  return n;
-};
+const yj = (e, t, n, r, a) => __XenTs_scaleGridAndFxCurves.buildScaleGridCacheKey(e, t, n, r, a);
+
+const Sj = (e, t) => __XenTs_scaleGridAndFxCurves.lruMapGet(e, t);
+
+const RA = (e, t, n) => __XenTs_scaleGridAndFxCurves.lruMapSet(e, t, n, sZ);
 
 /**
  * Generates sorted visible grid frequencies (Hz) for base `e`, tuning `t`, muted degree
  * indices `n`, and per-degree 10-cent shift offsets `r`.
  */
-const Fx = (e, t, n = [], r = []) => {
-  const a = yj(e, t, n, r, "grid");
-  const o = Sj(y1, a);
-  if (o) return o;
-
-  const i = [];
-  const s = new Set(n);
-  const { min: l, max: c } = cw(e);
-
-  if (t === "ji") {
-    const g = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
-    for (const y of g) {
-      fc.forEach((x, A) => {
-        if (s.has(A)) return;
-        const M = (r[A] ?? 0) * 10;
-        const v = e * x.ratio * Math.pow(2, y) * Math.pow(2, M / 1200);
-        if (v >= l && v <= c) i.push(v);
-      });
-    }
-    return RA(y1, a, [...new Set(i.map((y) => Number(y.toFixed(4))))].sort((y, x) => y - x));
-  }
-
-  const d = Kp(t);
-  const p = AF(t);
-  if (!d.length || !Number.isFinite(p) || p <= 1) return RA(y1, a, []);
-
-  const f = Math.floor(Math.log(Math.max(l, 1e-4) / Math.max(e, 1e-4)) / Math.log(p)) - 2;
-  const b = Math.ceil(Math.log(Math.max(c, 1e-4) / Math.max(e, 1e-4)) / Math.log(p)) + 2;
-  for (let g = f; g <= b; g += 1) {
-    const y = Math.pow(p, g);
-    d.forEach((x, A) => {
-      if (s.has(A)) return;
-      const M = (r[A] ?? 0) * 10;
-      const v = e * Math.pow(2, (x + M) / 1200) * y;
-      if (v >= l && v <= c) i.push(v);
-    });
-  }
-  return RA(y1, a, [...new Set(i.map((g) => Number(g.toFixed(4))))].sort((g, y) => g - y));
-};
+const Fx = (e, t, n = [], r = []) =>
+  __XenTs_scaleGridAndFxCurves.computeGridFrequencies(e, t, n, r, __xenScaleGridDeps(), y1);
 
 /** Snaps playfield Y pixel `e` to the nearest active scale grid line via binary search. */
-const lZ = (e, t, n, r = [], a = []) => {
-  const o = Qa(e);
-  const i = Fx(t, n, r, a);
-  if (!i.length) return clampNum(e, 0, ir);
-  if (!Number.isFinite(o)) return Zs(i[0]);
+const lZ = (e, t, n, r = [], a = []) =>
+  __XenTs_scaleGridAndFxCurves.snapPlayfieldYToGrid(e, t, n, r, a, __xenPlayfieldGridDeps(), y1);
 
-  let lo = 0;
-  let hi = i.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (i[mid] < o) lo = mid + 1;
-    else hi = mid;
-  }
-  const below = i[Math.max(0, lo - 1)];
-  const above = i[Math.min(lo, i.length - 1)];
-  return Zs(o - below <= above - o ? below : above);
-};
-
-/* GRID-SHIFT-KBD-01: keys belong to scale steps. Offsets (Shift grid, dragged triangles)
-   retune a key, they never re-cut the window. Range and anchor use the UNSHIFTED line;
-   before, a line pushed over the range edge by Shift shortened the shifted list against
-   the unshifted anchor index and the window collapsed to one low note. */
-const __xenKeyPairs = (e, t, n = [], r = []) => {
-  const s = new Set(n);
-  const { min: l, max: c } = cw(e);
-  const out = new Map();
-  const put = (v0, A) => {
-    if (v0 < l || v0 > c) return;
-    const k = Number(v0.toFixed(4));
-    if (!out.has(k)) {
-      out.set(k, Number((v0 * Math.pow(2, ((r[A] ?? 0) * 10) / 1200)).toFixed(4)));
-    }
-  };
-
-  if (t === "ji") {
-    for (let y = -4; y <= 4; y++) {
-      fc.forEach((x, A) => {
-        if (!s.has(A)) put(e * x.ratio * Math.pow(2, y), A);
-      });
-    }
-  } else {
-    const d = Kp(t);
-    const p = AF(t);
-    if (!d.length || !Number.isFinite(p) || p <= 1) return [];
-    const f = Math.floor(Math.log(Math.max(l, 1e-4) / Math.max(e, 1e-4)) / Math.log(p)) - 2;
-    const b = Math.ceil(Math.log(Math.max(c, 1e-4) / Math.max(e, 1e-4)) / Math.log(p)) + 2;
-    for (let g = f; g <= b; g++) {
-      const y = Math.pow(p, g);
-      d.forEach((x, A) => {
-        if (!s.has(A)) put(e * Math.pow(2, x / 1200) * y, A);
-      });
-    }
-  }
-  return [...out].sort((a, b) => a[0] - b[0]);
-};
+/* GRID-SHIFT-KBD-01: keys belong to scale steps; offsets retune without re-cutting the window. */
+const __xenKeyPairs = (e, t, n = [], r = []) =>
+  __XenTs_scaleGridAndFxCurves.computeKeyboardKeyPairs(e, t, n, r, __xenScaleGridDeps());
 
 /** Returns descending keyboard note frequencies starting from the root anchor downward. */
-const uw = (e, t, n = [], r = []) => {
-  const a = yj(e, t, n, r, "keyboard");
-  const o = Sj(P5, a);
-  if (o) return o;
-  const i = __xenKeyPairs(e, t, n, r);
-  let l = -1;
-  for (let b = i.length - 1; b >= 0; b -= 1) {
-    if (i[b][0] <= e * 1.001) {
-      l = b;
-      break;
-    }
-  }
-  if (l === -1) l = i.length - 1;
-  return RA(P5, a, i.slice(0, l + 1).reverse().map((b) => b[1]));
-};
+const uw = (e, t, n = [], r = []) =>
+  __XenTs_scaleGridAndFxCurves.computeDescendingKeyboardNotes(e, t, n, r, __xenScaleGridDeps(), P5);
 
-/* Keyboard frequencies continue through the actual tuning when the viewport has fewer
-   degrees than physical key positions. Never replay the final note for missing indices. */
-const wF = (e, t, n, r, a = [], o = []) => {
-  const notes = uw(e, t, a, o);
-  if (!notes.length) return null;
-  const index = Math.max(0, Math.round(n) + r);
-  if (index < notes.length) return notes[index];
+/* Keyboard frequencies continue through the actual tuning when the viewport has fewer degrees. */
+const wF = (e, t, n, r, a = [], o = []) =>
+  __XenTs_scaleGridAndFxCurves.resolveExtendedKeyboardFrequency(
+    e,
+    t,
+    n,
+    r,
+    a,
+    o,
+    __xenScaleGridDeps(),
+    P5
+  );
 
-  const period = AF(t);
-  const needed = index - notes.length;
-  if (!Number.isFinite(period) || period <= 1) return null;
-
-  let count = 0;
-  let last = notes[notes.length - 1];
-  for (let octave = 1; octave < 20; octave++) {
-    const divisor = Math.pow(period, octave);
-    const extended = notes
-      .map((v) => v / divisor)
-      .filter((v) => Number.isFinite(v) && v > 0 && v < last * (1 - 1e-9))
-      .sort((a2, b2) => b2 - a2);
-    for (const hz of extended) {
-      if (hz >= last * (1 - 1e-9)) continue;
-      if (count === needed) return hz;
-      count++;
-      last = hz;
-    }
-  }
-  return null;
-};
-
-const cZ = (e, t, n, r, a = [], o = []) => {
-  const i = uw(e, t, a, o);
-  return i.length
-    ? Math.max(0, Math.min((Number.isFinite(n) ? Math.round(n) : 0) + (Number.isFinite(r) ? r : 0), i.length - 1))
-    : 0;
-};
+const cZ = (e, t, n, r, a = [], o = []) =>
+  __XenTs_scaleGridAndFxCurves.clampKeyboardNoteIndex(e, t, n, r, a, o, __xenScaleGridDeps(), P5);
 
 /** Steps playfield Y coordinate `e` by `t` scale degrees along the active grid `Fx`. */
-const uZ = (e, t, n, r, a = [], o = []) => {
-  const i = Qa(e);
-  const s = Fx(n, r, a, o);
-  if (!s.length) return e;
-  let l = 0;
-  let c = Number.POSITIVE_INFINITY;
-  for (let p = 0; p < s.length; p += 1) {
-    const f = Math.abs(s[p] - i);
-    if (f < c) {
-      c = f;
-      l = p;
-    }
-  }
-  return Zs(s[clampNum(l + t, 0, s.length - 1)]);
-};
+const uZ = (e, t, n, r, a = [], o = []) =>
+  __XenTs_scaleGridAndFxCurves.stepPlayfieldYByDegrees(
+    e,
+    t,
+    n,
+    r,
+    a,
+    o,
+    __xenPlayfieldGridDeps(),
+    y1
+  );
 
 /* ============================================================================
  * 3. Waveshaper Transfer Curves (`RP`, `Tx`)
  * ========================================================================== */
 
 /** Normalized soft-clipper curve: `tanh(n * x) / tanh(n)` over 2048 samples. */
-const RP = (e = 1.6) => {
-  const n = Math.max(1e-4, e <= 1 ? 1 + e * 12 : e);
-  const r = Math.tanh(n);
-  const a = new Float32Array(2048);
-  for (let o = 0; o < 2048; o += 1) {
-    const i = (o / 2047) * 2 - 1;
-    a[o] = Math.tanh(n * i) / r;
-  }
-  return a;
-};
+const RP = (e = 1.6) => __XenTs_scaleGridAndFxCurves.makeSoftClipperCurve(e);
 
 /** Harmonic sine wavefolder curve over 4096 samples. */
-const Tx = (e = 0.35) => {
-  const n = 1.2 + e * 18;
-  const r = 0.08 + e * 0.32;
-  const a = 2.2 + e * 3.8;
-  const o = Math.tanh(n * (1 + r));
-  const i = new Float32Array(4096);
-  for (let s = 0; s < 4096; s += 1) {
-    const l = (s / 4095) * 2 - 1;
-    const c = l + Math.sin(l * Math.PI * a) * r;
-    i[s] = clampNum(Math.tanh(n * c) / o, -1, 1);
-  }
-  return i;
-};
+const Tx = (e = 0.35) => __XenTs_scaleGridAndFxCurves.makeHarmonicWavefolderCurve(e);
 
 /* ============================================================================
  * 4. Live Room Control-Rate Audio FX Scheduler (`dZ`) & Lifecycle Hook (`mZ`)
@@ -906,96 +742,27 @@ function mZ(e) {
  * 5. Audio Tap Peak/RMS Forensics & Spatial FX Topologies (`vZ`, `xZ`)
  * ========================================================================== */
 
-const pZ = (e, t) => {
-  e.getByteTimeDomainData(t);
-  let n = 0;
-  let r = 0;
-  for (let a = 0; a < t.length; a += 1) {
-    const o = (t[a] - 128) / 128;
-    n += o * o;
-    r = Math.max(r, Math.abs(o));
-  }
-  return { rms: Math.sqrt(n / Math.max(1, t.length)), peak: r };
-};
+const pZ = (e, t) => __XenTs_scaleGridAndFxCurves.analyseTapMeter(e, t);
 
-const hZ = (e, t, n, r, a) => {
-  if (!t || !n) return null;
-  const { rms: o, peak: i } = pZ(t, n);
-  return { tap: e, activeVoices: a, timestampSec: r, rms: o, peak: i };
-};
+const hZ = (e, t, n, r, a) => __XenTs_scaleGridAndFxCurves.createAudioTapSnapshot(e, t, n, r, a);
 
-const fZ = (e, t, n = 24) => ({ ...e, latestTapSnapshots: [...e.latestTapSnapshots, t].slice(-n) });
+const fZ = (e, t, n = 24) => __XenTs_scaleGridAndFxCurves.pushAudioTapSnapshot(e, t, n);
 
-const gZ = (e) => ({
-  pre_fx: [...e].reverse().find((t) => t.tap === "pre_fx") ?? null,
-  post_fx: [...e].reverse().find((t) => t.tap === "post_fx") ?? null,
-  monitor: [...e].reverse().find((t) => t.tap === "monitor") ?? null,
-});
+const gZ = (e) => __XenTs_scaleGridAndFxCurves.latestTapSnapshotsByPoint(e);
 
 /** Compares pre-FX, post-FX, and monitor taps to localize headroom bottlenecks. */
-const vj = (e) => {
-  const t = gZ(e.latestTapSnapshots);
-  const n =
-    ["pre_fx", "post_fx", "monitor"]
-      .filter((s) => t[s])
-      .sort((s, l) => (t[l]?.peak ?? 0) - (t[s]?.peak ?? 0))[0] ?? null;
-  const r = t.pre_fx;
-  const a = t.post_fx;
-  const o = t.monitor;
+const vj = (e) => __XenTs_scaleGridAndFxCurves.diagnoseAudioTapBottleneck(e);
 
-  let i = "No clear bottleneck visible.";
-  if (r && a && o) {
-    if (o.peak > a.peak + 0.06 || o.rms > a.rms + 0.04) {
-      i = "Monitor is less stable than Post-FX. This points to the output stage or monitoring.";
-    } else if (a.peak > r.peak + 0.06 || a.rms > r.rms + 0.04) {
-      i = "Post-FX is less stable than Pre-FX. This points to the limiter, clipping, or master stage.";
-    } else if (r.peak > 0.92 || (r.activeVoices >= 4 && r.rms > 0.18)) {
-      i = "Heavy load is already present before FX. Likely event bursts or voice churn rather than purely a final-stage problem.";
-    }
-  }
-  return { taps: t, diagnosis: i, hottestTap: n };
-};
-
-const bZ = {
-  enabled: !0,
-  drive: 0.42,
-  color: 0.55,
-  motion: 0.58,
-  feedback: 0.34,
-  bloom: 0.48,
-  mix: 0.42,
-  stereoWidth: 0.78,
-  outputGain: 0.92,
-};
+const bZ = __XenTs_scaleGridAndFxCurves.DEFAULT_PSYCHEDELIC_SPIRAL_PARAMS;
 
 const Mn = (e, t, n, r = 0.03) => {
   Io(e, t, n.currentTime, r, !0);
 };
 
 /** Asymmetric cubic-tanh + sine wavefolder transfer curve for PsychedelicSpiral (`vZ`). */
-const yZ = (e, t, n = 4096) => {
-  const r = new Float32Array(n);
-  const a = lerpNum(1.5, 10.5, e);
-  const o = lerpNum(0.02, 0.22, e);
-  const i = lerpNum(0, 0.12, t);
-  for (let s = 0; s < n; s += 1) {
-    const l = (s / (n - 1)) * 2 - 1;
-    const c = l + o * (1 - l * l);
-    const d = Math.tanh(c * a + 0.45 * e * Math.pow(c, 3));
-    const p = d + i * Math.sin(d * Math.PI * (1.4 + e * 3.8));
-    r[s] = clampNum(p / (1 + e * 0.55), -1, 1);
-  }
-  return r;
-};
+const yZ = (e, t, n = 4096) => __XenTs_scaleGridAndFxCurves.makePsychedelicSpiralCurve(e, t, n);
 
-const SZ = (e = 2048) => {
-  const t = new Float32Array(e);
-  for (let n = 0; n < e; n += 1) {
-    const r = (n / (e - 1)) * 2 - 1;
-    t[n] = Math.tanh(r * 1.35);
-  }
-  return t;
-};
+const SZ = (e = 2048) => __XenTs_scaleGridAndFxCurves.makeSpiralOutputClipperCurve(e);
 
 /** Builds a cascaded chain of `t` all-pass BiquadFilters (`Q = 0.9`). */
 const E5 = (e, t) => {

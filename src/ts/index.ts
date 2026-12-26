@@ -45,6 +45,7 @@ export * as rflBankAndMaterialSelection from './runtime/rflBankAndMaterialSelect
 export * as room3TopologyEngine from './runtime/room3TopologyEngine';
 export * as particleTonePlanner from './runtime/particleTonePlanner';
 export * as roomRegistryAndWorlds from './runtime/roomRegistryAndWorlds';
+export * as scaleGridAndFxCurves from './runtime/scaleGridAndFxCurves';
 export * as nodalContracts from './nodal/nodalContracts';
 export * as nodalDeviceMatrix from './nodal/nodalDeviceMatrix';
 export * as nodalModulationMatrix from './nodal/nodalModulationMatrix';

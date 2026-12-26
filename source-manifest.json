@@ -313,6 +313,7 @@
         "src/ts/runtime/room3TopologyEngine.ts",
         "src/ts/runtime/particleTonePlanner.ts",
         "src/ts/runtime/roomRegistryAndWorlds.ts",
+        "src/ts/runtime/scaleGridAndFxCurves.ts",
         "src/runtime/instrument/04_performance_and_output_profiles.js",
         "src/audio/rfl/01_resident_worklet.js",
         "src/audio/rfl/02_fragment_preparation.js",
