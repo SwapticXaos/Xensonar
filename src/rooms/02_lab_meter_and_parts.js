@@ -710,7 +710,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
    h('span',{className:'xwe-song-tools'},
     canUndoReorder&&typeof onUndoReorder==='function'?h('button',{type:'button',className:'xwe-song-redo','data-xwe-song-undo':true,title:'Undo last song part arrangement (restores audio and parts)',onClick:()=>{const msg=onUndoReorder();if(typeof msg==='string'&&msg)setNote(msg)}},'↩ Undo'):null,
     view.edited?h('span',{className:'xwe-song-edited',title:'Your working copy of the parts (saved for this song). Right click a part → Reset to return to the analysis.'},'working copy'):null,
-    h('label',{className:'xwe-song-snap','data-xwe-snap-active':snap!=='off'?'true':'false',title:'Snap for dragging the purple loop mask (and part boundaries): Bar = local bars in mixed meter, otherwise Taktometer bars · Beat = analyzed BPM beats · Count = current bar meter counts (cell size) · Off = free'},
+    h('label',{className:'xwe-song-snap','data-xwe-snap-active':snap!=='off'?'true':'false',title:'Snap for dragging the purple loop mask (and part boundaries): Bar = local bars in mixed meter, otherwise bar meter bars · Beat = analyzed BPM beats · Count = current bar meter counts (cell size) · Off = free'},
      h('svg',{className:'xwe-snap-icon','aria-hidden':true,focusable:'false',viewBox:'0 0 20 20',fill:'none',stroke:'currentColor',strokeWidth:2.1,strokeLinecap:'round',strokeLinejoin:'round'},
       h('path',{d:'M4 2.5v8.5a6 6 0 0 0 12 0V2.5'}),h('path',{d:'M2.5 2.5h3.5M14 2.5h3.5'}),h('path',{d:'M4 6.5h2.8M13.2 6.5h2.8'})),
      h('span',{className:'xwe-snap-label'},'Snap'),

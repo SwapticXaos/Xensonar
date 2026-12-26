@@ -18,7 +18,37 @@ function boundaries(reference, detected, tolerance) {
     f1: reference.length + detected.length ? (2 * matches) / (reference.length + detected.length) : 1,
   };
 }
-function scoreForm(sections, parts, tolerance = 0.5) {
+// Compare every pair of 0.5 s frames: does the reference call them the same
+// kind of part, and does the analysis? Letter names do not matter.
+function pairs(reference, detected, durationSec, stepSec = 0.5) {
+  const frames = (items) => {
+    const out = [];
+    for (let t = stepSec / 2, i = 0; t < durationSec; t += stepSec) {
+      while (i + 1 < items.length && items[i + 1].startSec <= t) i++;
+      out.push(items[i].label);
+    }
+    return out;
+  };
+  const a = frames(reference),
+    b = frames(detected);
+  let both = 0,
+    expected = 0,
+    found = 0;
+  for (let i = 0; i < a.length; i++)
+    for (let j = i + 1; j < a.length; j++) {
+      const x = a[i] === a[j],
+        y = b[i] === b[j];
+      if (x) expected++;
+      if (y) found++;
+      if (x && y) both++;
+    }
+  return {
+    precision: found ? both / found : 1,
+    recall: expected ? both / expected : 1,
+    f1: expected + found ? (2 * both) / (expected + found) : 1,
+  };
+}
+function scoreForm(sections, parts, tolerance = 0.5, durationSec = null) {
   if (!Number.isFinite(tolerance) || tolerance < 0 || !sections.length)
     throw Error('Invalid form or tolerance');
   const expected = [],
@@ -58,6 +88,15 @@ function scoreForm(sections, parts, tolerance = 0.5) {
       tolerance,
     ),
     detailed: boundaries(expected.slice(1), actual.slice(1), tolerance),
+    ...(durationSec > 0
+      ? {
+          pairs: pairs(
+            sections,
+            parts.map((p) => ({ label: p.label, startSec: p.startSec ?? p.loopStartSec })),
+            durationSec,
+          ),
+        }
+      : {}),
   };
 }
-module.exports = { scoreForm };
+module.exports = { scoreForm, pairs };

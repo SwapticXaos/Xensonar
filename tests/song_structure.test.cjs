@@ -84,6 +84,22 @@ test('annotation scores separate return identity, main cuts and inner cuts', () 
   assert.equal(scoreForm(reference, parts).sameForm, false);
 });
 
+test('frame pairs score identity separately from boundaries', () => {
+  const { pairs, scoreForm } = require('../tools/meter_bench/form_score.cjs');
+  const at = (labels) => [...labels].map((label, i) => ({ label, startSec: i * 10 }));
+  assert.equal(pairs(at('ABAB'), at('XYXY'), 40).f1, 1);
+  const missed = pairs(at('ABAB'), at('ABAC'), 40);
+  assert.equal(missed.precision, 1);
+  assert.ok(missed.recall < 0.8);
+  const merged = pairs(at('ABAC'), at('ABAB'), 40);
+  assert.equal(merged.recall, 1);
+  assert.ok(merged.precision < 0.8);
+  const parts = at('ABAC').map((p) => ({ label: p.label, loopStartSec: p.startSec }));
+  assert.equal(scoreForm(at('ABAB'), parts, 0.5, 40).main.f1, 1);
+  assert.equal(scoreForm(at('ABAB'), parts, 0.5, 40).pairs.recall, missed.recall);
+  assert.equal(scoreForm(at('ABAB'), parts).pairs, undefined);
+});
+
 test('odd bridge reanchors the return and both snap grids, only on a confirmed beat', () => {
   const beats = Array.from({ length: 105 }, (_, i) => i * 0.4);
   const downs = beats.filter((_, i) => i % 4 === 0);

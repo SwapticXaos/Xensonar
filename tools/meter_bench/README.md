@@ -48,14 +48,32 @@ Build-Werkzeuge aus `tools/slim`. Die Zeitmarken werden erst nach der Audioanaly
   Der erste Einsatz und das Dateiende zählen nicht. Jede Grenze kann nur einmal treffen.
   F1 ist der harmonische Mittelwert aus Präzision und Trefferquote bei standardmäßig ±0,5 Sekunden Toleranz.
   Die Zusammenfassung mittelt F1 je Datei.
+- `pairs` bewertet die Wiedererkennung unabhängig von den Schnitten. Verglichen werden alle Paare von 0,5-s-Fenstern:
+  gleiche oder verschiedene Buchstaben. Niedriger `recall` heißt, eine Wiederkehr wurde übersehen. Niedrige `precision`
+  heißt, verschiedene Teile wurden gleichgesetzt.
+- Ein optionales Feld `"split":"dev"` oder `"split":"blind"` je Datei trennt Abstimmung und Abnahme.
+  `--split=dev` wertet nur die Entwicklungssongs aus. Den Blindtest nur zur Abnahme eines Arbeitspakets ausführen.
+  Dateien ohne passende Angabe werden bei gesetztem `--split` übersprungen.
 - Unklare Übergänge am besten vor dem Test markieren und alternative Lesarten getrennt auswerten.
   Ohne Referenz bleibt die Ausgabe rein beschreibend.
+
+## Belastungsprobe der Songform
+
+`node tools/meter_bench/stress.cjs` erzeugt 14 Fälle mit je drei Zufallswerten und braucht weder Audiodateien noch ffmpeg
+(rund 45 s auf vier Kernen). Geprüft werden unter anderem transponierte, leisere und umbesetzte Wiederholungen.
+`--json` gibt die Werte maschinenlesbar aus. Mit Ordner und Zeitmarken folgt die Auswertung eigener Aufnahmen:
+`node tools/meter_bench/stress.cjs <audio-ordner> <zeitmarken.json> --split=dev`.
+
+Ausgangswerte vom 26.12.2026: Form 24/42, Grenzen-F1 0,938, Paar-F1 0,877, 23 Läufe mit überzähligen Schnitten.
+Einordnung und Ziele stehen in `docs/KONZEPT_SONGSTRUKTUR_2026-12-26.md`.
 
 ## Vergleich der Strukturmodelle
 
 Mit den acht Arrangements aus `gen_prog.py`, FluidSynth, TimGM6mb und 44,1 kHz erreichte
 `00de6af` 4/8 und das TypeScript-Modell 8/8 beim bestehenden `songParts`-Kriterium.
 Ein zweiter Durchgang mit `random.Random(seed + 247)` ergab ebenfalls 4/8 und 8/8.
+Eine Nachmessung am 26.12.2026 ergab im zweiten Durchgang 7/8. `p7_4_rock` reagiert empfindlich auf Zufallswert und
+Soundfont: 5 von 24 Varianten schlugen fehl (Details im Konzept).
 Das Kriterium verlangt die Buchstabenfolge und Grenzen innerhalb von 1,5 Zählzeiten.
 Ein zusätzlicher Schlussrest von höchstens zwei Takten wird toleriert.
 Das Gesamtmetrum blieb jeweils bei 8/8. Die acht Arrangements dienten zur Entwicklung.

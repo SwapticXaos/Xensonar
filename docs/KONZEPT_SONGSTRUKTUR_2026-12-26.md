@@ -1,6 +1,6 @@
 # Konzept: Songstrukturanalyse, nächste Ausbaustufe
 
-Stand 26.12.2026, Branch `feature/song-structure-ts`, Basis `1084151`. Dieses Papier legt fest, was als Nächstes gebaut wird, in welcher Reihenfolge und woran wir Erfolg messen. Am Code ist noch nichts geändert.
+Stand 26.12.2026, Branch `feature/song-structure-ts`, Basis `1084151`. Dieses Papier legt fest, was als Nächstes gebaut wird, in welcher Reihenfolge und woran wir Erfolg messen. An der Analyse selbst ist noch nichts geändert. Paket 0 ist bis auf die Zeitmarken umgesetzt.
 
 ## Kurzfassung
 
@@ -27,7 +27,12 @@ Die Tonalität hat mit `HANDOFF_TONAL_MAP.md` einen eigenen Arbeitsplan. Dieses 
 
 **Regression.** Neun zugehörige Testdateien, `typecheck:wave`, `build --check` und `check:arch` sind grün. Vollständige Suite und E2E wurden nicht ausgeführt.
 
-**MIDI-Prüfstand** (acht Stücke, TimGM6mb): Gesamtmetrum 16/16, Teile 15/16 über zwei Durchgänge. Im zweiten Durchgang (`seed + 247`) fiel `p7_4_rock` durch, weil die „1“ um zwei Zählzeiten verschoben lag. Das README nennt dort 8/8, hier wurden 7/8 gemessen. Die Ursache der Abweichung ist offen, möglich sind andere Versionen von mido oder FluidSynth.
+**MIDI-Prüfstand** (acht Stücke, TimGM6mb): Gesamtmetrum 16/16, Teile 15/16 über zwei Durchgänge. Im zweiten Durchgang (`seed + 247`) fiel `p7_4_rock` durch, weil die „1“ um zwei Zählzeiten verschoben lag. Das README nannte dort 8/8, hier wurden 7/8 gemessen.
+
+**Nachprüfung `p7_4_rock`:** Zwölf Zufallswerte mit zwei Soundfonts (TimGM6mb, FluidR3) ergaben 19 von 24 richtige Ergebnisse. Das Stück liegt also an der Kippe:
+- Zweimal ist die „1“ um zwei Zählzeiten verschoben. In beiden Fällen las die Tempoanalyse doppelt so schnelle Schläge (0,24 statt 0,48 s).
+- Zweimal meldet die Analyse „kein klares Metrum“ und nur einen Teil. Nur eines von drei Tempofenstern stützte den gewählten Schlag, verlangt wird die Hälfte.
+- Einmal liegt eine Grenze einen Takt zu früh.
 
 **Belastungsprobe.** Form meist `ABABCB` mit je acht Takten, 14 Fälle mit je drei Seeds. „Paar-F1“ misst, wie gut gleiche und verschiedene Abschnitte als solche erkannt werden (1,0 = perfekt).
 
@@ -105,7 +110,7 @@ Jedes Paket ist einzeln lieferbar und wird vor dem nächsten abgenommen.
 - `main` übernehmen (ein Commit voraus, ein Probe-Merge war konfliktfrei) und `index.html` neu bauen.
 - Die Belastungsprobe aus Abschnitt 2 als `tools/meter_bench/stress.cjs` einchecken, Paar-F1 in `form_score.cjs` ergänzen.
 - Zeitmarken für 10–15 eigene Songs im vorhandenen JSON-Format anlegen, Audio bleibt lokal. Vor jeder Abstimmung nach Songs trennen: etwa zwei Drittel Entwicklung, ein Drittel Blindtest.
-- Das 7/8-Ergebnis bei `p7_4_rock` klären.
+- Das 7/8-Ergebnis bei `p7_4_rock` klären. Erledigt, siehe Abschnitt 2.
 
 *Abnahme:* Ein Befehl liefert Grenzen-F1, Paar-F1 und Formtreffer für alle Bestände. Ist-Werte sind festgehalten.
 
@@ -137,6 +142,11 @@ Jedes Paket ist einzeln lieferbar und wird vor dem nächsten abgenommen.
 - Untergrenzen nur ausgeben, wenn sie in den Wiederholungen desselben Teils an ähnlicher Stelle auftreten oder für sich allein deutlich sind.
 
 *Abnahme:* Höchstens 5 der 42 Läufe mit überzähligen Schnitten (heute 23). Bekannte Untergrenzen in `song_structure.test.cjs` bleiben erhalten.
+
+### Paket 5: Schlagebene stabilisieren
+- Tempofenster, die sich nur um den Faktor zwei unterscheiden, gemeinsam zählen lassen statt gegeneinander. Danach erst die Schlagebene wählen.
+
+*Abnahme:* `p7_4_rock` mindestens 23 von 24. Drones und Effekte bleiben ohne Metrum, die übrigen MIDI-Stücke unverändert. Das Paket hängt nicht von den anderen ab und kann vorgezogen werden.
 
 ### Nicht Teil dieser Ausbaustufe
 Benennung als Strophe oder Refrain, Stimmentrennung, neuronale Modelle (Offline-Betrieb, Dateigröße) und die Punkte aus dem Tonal-Handoff.
@@ -176,4 +186,4 @@ Material aus `tests/helpers/meter_synth.cjs`, 120 BPM, 4/4 und acht Takte je Tei
 | Drift, Tempowechsel | 0,6 % schneller je Teil; C-Teil mit 96 BPM |
 | Fünfertakt | fünf Zählzeiten bei 150 BPM |
 
-Grenzen gelten bei höchstens 0,5 s Abweichung als getroffen. Paar-F1 vergleicht alle Paare von 0,5-s-Fenstern auf gleiche oder verschiedene Buchstaben.
+Ausführen: `node tools/meter_bench/stress.cjs`. Grenzen gelten bei höchstens 0,5 s Abweichung als getroffen. Paar-F1 vergleicht alle Paare von 0,5-s-Fenstern auf gleiche oder verschiedene Buchstaben.
