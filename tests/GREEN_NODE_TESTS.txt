@@ -323,3 +323,4 @@ ts_mod42_room3_topology_engine_parity.test.cjs
 ts_mod43_particle_tone_planner_parity.test.cjs
 ts_mod44_room_registry_and_worlds_parity.test.cjs
 ts_mod45_scale_grid_and_fx_curves_parity.test.cjs
+round_c_baseline_parity.test.cjs
