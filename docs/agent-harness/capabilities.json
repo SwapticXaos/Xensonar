@@ -1,0 +1,2026 @@
+{
+  "$schema_note": "Empirical Semantic Capability Inventory for XenSonar (Phase I). Strictly separates verified existing capabilities, plausible unverified areas, and proposed future harness interfaces.",
+  "meta": {
+    "project": "XenSonar",
+    "phase": "Semantic Capability Mapping — Phase I",
+    "generatedAt": "2026-12-26T09:22:00-08:00",
+    "language": "en",
+    "baseline": {
+      "gitCommit": null,
+      "gitCommitNote": "No .git directory is present inside the AI Studio sandbox environment; workspace identity is anchored via index.html SHA-256 and source-manifest.json counts.",
+      "indexHtmlBytes": 11025972,
+      "indexHtmlSha256": "a6e3abf0afe23f4dbb3774ad1b50b099efffe405f2b21159a2ae6a8cd1bcca09",
+      "manifestSections": 129,
+      "manifestFiles": 548,
+      "indexedDbCatalogCount": 23
+    },
+    "taxonomy": {
+      "epistemicStatus": [
+        "verified",
+        "plausible_unverified",
+        "proposed_interface"
+      ],
+      "addressability": [
+        "directly_callable_global",
+        "directly_callable_bundle_scope",
+        "event_driven_bus",
+        "ui_bound_only",
+        "unverified_or_opaque"
+      ],
+      "agentReadiness": [
+        "ready_now",
+        "requires_thin_adapter",
+        "requires_ui_decoupling",
+        "not_yet_established"
+      ]
+    }
+  },
+  "domains": [
+    {
+      "id": "live_room",
+      "title": "Live Room & Instrumentation (Room I)",
+      "summary": "Real-time microtonal playfield, live voices (Keyboard, Particles, Wave Starter, Drone, Residents), Mixing Desk / DJ Stage, per-lane Pan/EQ/Bass Ducking, Quick Rack, and Main Room session bridge."
+    },
+    {
+      "id": "microtonal_tuning",
+      "title": "Microtonal Tuning Systems",
+      "summary": "EDO, Just Intonation, Bohlen-Pierce (3/1 tritave), Gamelan, Maqam, user-defined modes, custom step offsets/mutes, Scala (.scl) import/export, and period-aware pitch grid resolution."
+    },
+    {
+      "id": "root_follow_and_hold",
+      "title": "Root Follow Loop & Hold Engine",
+      "summary": "Pitch-tracking Root Follow Loop (granular resident worklet + direct synthesis for factory/Nodal/Entrophon), Thunder Mode Hold Pattern Memory & Plans, and dual-card Hold Interval expression."
+    },
+    {
+      "id": "material_track",
+      "title": "Material Track (Materialspur)",
+      "summary": "Durable audio material packaging, IndexedDB material library, multi-voice parallel playback runtime, starter native routines, and lane reassignment."
+    },
+    {
+      "id": "spectral_forge",
+      "title": "Spectral Forge, Resynthesis & Melodic Loop (Room II)",
+      "summary": "SpectralForge canvas painting, 56 built-in procedural stamps, Carrier/Donor resynthesis (Antonia, Bert, Cecilia, HarmonicXplorE, Pure Dieter, Spectral Synthesis, Emilia, Fractalia, Forge Voices), Rich Transfer, Dual Donor, and Melodic Loop composer."
+    },
+    {
+      "id": "drum_and_bass",
+      "title": "Drum & Bass Engine",
+      "summary": "Shared live tempo map, Drum Pattern Manager & scheduler, 360-point Drum EQ, DUB03 tempo-synced Drum Echo, Bass DAW transforms & audition, and Bass Grid."
+    },
+    {
+      "id": "wave_editor",
+      "title": "Wave Editor, Spectral Paint & Song Structure",
+      "summary": "Non-destructive PCM document editing, offline FX & repair (declick/declip/dehum/denoise), Spectral Paint layers & brushes, Taktometer bar/meter analysis, and Song Structure / Tonal Map / Part Relations."
+    },
+    {
+      "id": "nodal_and_psylab",
+      "title": "Nodal Installation, Myzel, Psy Lab & XenPolar (Rooms III & IV)",
+      "summary": "Nodal AudioWorklet physical/modal synthesis & admission gate, Myzel cosmos & resident excitation, Psy Lab 56-parameter worklet & mandala playfield, and XenPolar (Variante) deferred room."
+    },
+    {
+      "id": "multitrack",
+      "title": "Multitrack Arrangement (Room V)",
+      "summary": "Multi-track clip timeline, inbox ingestion, scoped Wave Editor round-trip editing, track FX/automation/spiral bus/master strip, and offline LUFS mixdown/ZIP export."
+    },
+    {
+      "id": "recording_and_export",
+      "title": "Recording, Persistence, Sessions & Export",
+      "summary": "Master Recorder (RAM + chunked long PCM >15 min), parallel Stem Recorder, WAV/FLAC encoders, V2 Session Store, Package Station v4 (.xenpack), and Versioned Storage / IDB catalog."
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "live.room.session_bridge_capture_restore",
+      "domain": "live_room",
+      "purpose": "Capture and inspect the Live Room's full parameter state (nParamsUI, wave params, EQ, pan, octaves, bass grid source, live clock, and song mix) and toggle Material Track / muted start states.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_bundle_scope",
+      "inputs": {
+        "capture": "none",
+        "captureSongMix": "items: Array<{ kind: string, id: string }>",
+        "applyGridProfile": "entry: GridProfileEntry",
+        "startMuted": "none",
+        "enableMaterialTrack": "none"
+      },
+      "preconditions": [
+        "Main Room React component must be mounted and attached via __XenMainRoomSessionBridge.attach(props).",
+        "Accessible inside js-010-main-bundle scope; not currently attached to globalThis."
+      ],
+      "stateMutations": [
+        "Updates React nParamsUI (e.g. materialLoopActive, rootFollowLoopActive, gridTuning, gridMode, manualGridMutedSteps, manualGridStepOffsets)."
+      ],
+      "outputs": "Version-1 validated Main Room settings snapshot (capped at 512 KB JSON) or live clock { bpm, beatsPerBar }.",
+      "entryPoints": [
+        {
+          "file": "src/mix/03_meta_menu__before_v2-session-store.js",
+          "line": 30,
+          "symbol": "__XenMainRoomSessionBridge",
+          "scope": "main_bundle_lexical"
+        }
+      ],
+      "verification": [
+        "Check __XenMainRoomSessionBridge.available() === true and bootDone() === true.",
+        "Call capture() and validate version === 1 and presence of nParamsUI, eq, pan, octaves."
+      ],
+      "uiDependency": {
+        "level": "boot_mount_only",
+        "detail": "Requires Main Room mount to attach owner callbacks; once mounted, operations run without DOM clicks."
+      },
+      "agentAddressability": {
+        "readiness": "requires_thin_adapter",
+        "note": "Needs explicit exposure from js-010-main-bundle onto a controlled harness bridge (currently bundle-lexical const)."
+      }
+    },
+    {
+      "id": "live.mix.pan_and_bass_duck",
+      "domain": "live_room",
+      "purpose": "Control stereo pan across live lanes (material, rootFollow, bass, particle, wave, keyboard, and 32 pad slots) and configure kick-triggered bass ducking depth and release.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_global",
+      "inputs": {
+        "bassDuckSet": "{ depth?: number (0..0.95), release?: number (seconds) }",
+        "bassDuckTrigger": "(ctx: AudioContext, time: number, level?: number)",
+        "panSet": "(kind: 'material'|'rootFollow'|'bass'|'particle'|'wave'|'keyboard'|..., value: number [-1..1])"
+      },
+      "preconditions": [
+        "AudioContext running for real-time audio node routing; state setters work before audio boot."
+      ],
+      "stateMutations": [
+        "Updates immutable state snapshots and persists pan/ducking preferences to localStorage (debounced 220 ms for pan)."
+      ],
+      "outputs": "Frozen snapshot { depth, release } from __XenBassDuck.snapshot(); live attenuation readout via __XenBassDuck.reduction().",
+      "entryPoints": [
+        {
+          "file": "src/mix/01_pan.js",
+          "line": 266,
+          "symbol": "__XenBassDuck",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/mix/01_pan.js",
+          "line": 319,
+          "symbol": "globalThis.__XenBassDuck",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/mix/01_pan.js",
+          "line": 183,
+          "symbol": "set (inside __XenPan)",
+          "scope": "main_bundle_lexical"
+        }
+      ],
+      "verification": [
+        "Read globalThis.__XenBassDuck.snapshot() after set() and verify clamped depth/release.",
+        "Subscribe via __XenBassDuck.subscribe(fn) for state change emission."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "__XenBassDuck is directly callable on globalThis; __XenPan is bundle-lexical."
+      },
+      "agentAddressability": {
+        "readiness": "ready_now",
+        "note": "__XenBassDuck is directly callable today; __XenPan requires thin bundle exposure."
+      }
+    },
+    {
+      "id": "live.mix.equalizer",
+      "domain": "live_room",
+      "purpose": "Bind, capture, and manage per-instrument and per-lane EQ states across the Live Room and QuickRack EQ flyout.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_global",
+      "inputs": {
+        "capture": "none (returns serializable EQ state map)",
+        "bind": "none (initializes EQ store bindings)"
+      },
+      "preconditions": [
+        "Main bundle loaded; audio nodes require active AudioContext to hear EQ changes."
+      ],
+      "stateMutations": [
+        "Updates EQ band gains/curves and persists EQ configurations."
+      ],
+      "outputs": "EQ snapshot map consumable by __XenMainRoomSessionBridge.capture() and session persistence.",
+      "entryPoints": [
+        {
+          "file": "src/mix/01_pan.js",
+          "line": 322,
+          "symbol": "globalThis.XenSonarEQ",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/quickrack/equalizer/eq-ui.js",
+          "line": 425,
+          "symbol": "__XenEqFlyout",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Inspect globalThis.XenSonarEQ.capture() before and after parameter updates."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "Core EQ owner is exposed on globalThis.XenSonarEQ; __XenEqFlyout is a React UI component."
+      },
+      "agentAddressability": {
+        "readiness": "ready_now",
+        "note": "Exposed on globalThis.XenSonarEQ; exact curve mutation schema needs further verification in eq-core files."
+      }
+    },
+    {
+      "id": "live.mix.dj_mixing_desk",
+      "domain": "live_room",
+      "purpose": "Expand/collapse the Live Room DJ Mixing Desk, inspect desk state/BPM, configure deck caps and EQ canvas height, and capture/restore per-song desk mixes.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_global",
+      "inputs": {
+        "setExpanded": "expanded: boolean",
+        "captureForSong": "materialIds: string[]",
+        "restoreFromSong": "(desk: object, materialIds: string[]) => boolean",
+        "setDeckCap": "cap: number",
+        "setEqCanvasHeight": "px: number"
+      },
+      "preconditions": [
+        "Main bundle initialized; audio crossfading requires live audio engine running."
+      ],
+      "stateMutations": [
+        "Updates Mixing Desk state, stops active auto-fade / scene-morph on restoreFromSong(), and notifies subscribers."
+      ],
+      "outputs": "Frozen desk state via snapshot(), song-scoped mix payload via captureForSong().",
+      "entryPoints": [
+        {
+          "file": "src/ui/07b_dj_mix_stage_deck_and_api.js",
+          "line": 1883,
+          "symbol": "window.__XenDjStage / window.__XenMixingDesk",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Read window.__XenMixingDesk.snapshot(), isExpanded(), and return boolean of restoreFromSong()."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "State & persistence methods are directly callable via window.__XenMixingDesk; deck cue/scrub gestures remain UI-bound inside Stage."
+      },
+      "agentAddressability": {
+        "readiness": "ready_now",
+        "note": "Desk visibility and song-mix restore are directly addressable; individual fader/scene-morph triggers are internal to the desk closure."
+      }
+    },
+    {
+      "id": "live.playfield.performance_and_voices",
+      "domain": "live_room",
+      "purpose": "Trigger live microtonal Keyboard notes, Wave Starter resonance ripples, directional sector waves (Y/X/C/V), Particle traffic, Drone overtones, and live expression/sustain holds.",
+      "epistemicStatus": "verified",
+      "addressability": "ui_bound_only",
+      "inputs": {
+        "keyboard": "KeyDown/KeyUp codes (1-0, Q-P, third row), octave shift, sustain, expression (B / Left Alt)",
+        "playfield": "Normalized (x, y) pointer coordinates, left-click ripple, right-click root/echo/hold-interval",
+        "audioParamGate": "globalThis.__xensonarParamWriteGate.{stats,reset,enable}"
+      },
+      "preconditions": [
+        "Browser user gesture required to unlock Web Audio AudioContext.",
+        "Live Room Power switch enabled for audio and drift."
+      ],
+      "stateMutations": [
+        "Allocates/releases voices in live voice pool, updates __XenLiveHolds snapshot (octave, sustain, swell, damp), drives parallel effects (Collective Memory, Spiral, Enter Hold, Swarm, Live Mastering)."
+      ],
+      "outputs": "Real-time audio output on master bus; read-only hold snapshot at globalThis.__XenLiveHolds.snapshot(); key diagnostics at globalThis.__XenKeyCheck.",
+      "entryPoints": [
+        {
+          "file": "src/rhythm/04_workspace_and_transport.js",
+          "line": 1271,
+          "symbol": "globalThis.__XenLiveHolds",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/rhythm/04_workspace_and_transport.js",
+          "line": 1204,
+          "symbol": "globalThis.__XenKeyCheck",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/runtime/01_instrument_state.js",
+          "line": 307,
+          "symbol": "globalThis.__xensonarParamWriteGate",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/mix/01b_synth_registry.js",
+          "line": 7,
+          "symbol": "__XenSynthRegistry",
+          "scope": "main_bundle_lexical"
+        }
+      ],
+      "verification": [
+        "Inspect globalThis.__XenLiveHolds.snapshot() for hold states.",
+        "Inspect globalThis.__xensonarParamWriteGate.stats() and globalThis.XenSonarAudioTrace for audio activity."
+      ],
+      "uiDependency": {
+        "level": "dialog_or_canvas_bound",
+        "detail": "Note triggering, ripple firing, and drone/particle sliders are wired through React playfield pointer/keyboard handlers and internal hooks."
+      },
+      "agentAddressability": {
+        "readiness": "requires_ui_decoupling",
+        "note": "Read-only inspection works via globals, but triggering notes/ripples programmatically currently requires dispatching synthetic DOM events or adding a dedicated voice-command adapter."
+      }
+    },
+    {
+      "id": "tuning.live_grid.inspect_and_set",
+      "domain": "microtonal_tuning",
+      "purpose": "Read the Live Room's active microtonal grid (tuning system, mode, period, step cents with 10-cent offsets, and muted degrees) or switch tuning, mode, and root frequency live.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_global",
+      "inputs": {
+        "set": "{ tuning?: string (e.g. '12edo'|'17edo'|'19edo'|'22edo'|'31edo'|'bohlen-pierce'|'ji'|'gamelan'|'maqam'|customId), mode?: string, rootHz?: number (400..1760 typical UI range) }"
+      },
+      "preconditions": [
+        "Live Room must have been mounted at least once so __NodalBallGrid.params() is populated (snapshot() returns null before first mount)."
+      ],
+      "stateMutations": [
+        "Mutates Live Room gridTuning, gridMode, and rootHz via __NodalBallGrid; propagates to Live Room playfield, Keyboard, and Wave Editor 'Apply Live Room Grid'."
+      ],
+      "outputs": "Frozen snapshot with { tuning, mode, modeLabel, period, steps: Array<{ step, cents, muted }> }.",
+      "entryPoints": [
+        {
+          "file": "src/post-oct/038-xen-grid-modes.js",
+          "line": 681,
+          "symbol": "globalThis.__XenLiveGrid",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/post-oct/038-xen-grid-modes.js",
+          "line": 721,
+          "symbol": "__XenLiveGrid.set",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Call globalThis.__XenLiveGrid.snapshot() before and after set() and verify updated tuning/mode/steps."
+      ],
+      "uiDependency": {
+        "level": "boot_mount_only",
+        "detail": "Requires Live Room mount once; thereafter fully callable without UI interaction."
+      },
+      "agentAddressability": {
+        "readiness": "ready_now",
+        "note": "Directly callable global API designed for cross-room consumption."
+      }
+    },
+    {
+      "id": "tuning.grid_resolver.pure_math",
+      "domain": "microtonal_tuning",
+      "purpose": "Deterministically resolve microtonal grid steps (explicit silence for muted degrees vs. 10-cent-offset Hz), visible grid frequencies, unshifted-anchor keyboard windows, and Bohlen-Pierce (3/1) or octave period extensions.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_bundle_scope",
+      "inputs": {
+        "buildEqualDivisionTuningSpec": "(divisions: number, periodRatio?: number = 2)",
+        "resolveGridStep": "{ baseFreq, periodRatio, stepIndex, tuningSpec, mutedSteps, stepOffsets }",
+        "buildVisibleGridFrequencies": "BuildGridInput",
+        "findNearestGridFrequency": "(targetHz: number, sortedFrequencies: number[])"
+      },
+      "preconditions": [
+        "Pure TypeScript module compiled into js-010-main-bundle (__XenTs_microtonalGridResolver / __XenCore.microtonalGridResolver); zero DOM/Audio dependencies."
+      ],
+      "stateMutations": [
+        "Pure functions; optional caller-managed LRU cache (max 64 entries)."
+      ],
+      "outputs": "AudibleGridStepResolution | MutedGridStepResolution, sorted FrequencyHz arrays, or nearest snapped Hz.",
+      "entryPoints": [
+        {
+          "file": "src/ts/runtime/microtonalGridResolver.ts",
+          "line": 191,
+          "symbol": "resolveGridStep",
+          "scope": "ts_core_module"
+        },
+        {
+          "file": "src/ts/runtime/microtonalGridResolver.ts",
+          "line": 269,
+          "symbol": "buildVisibleGridFrequencies",
+          "scope": "ts_core_module"
+        },
+        {
+          "file": "src/ts/runtime/microtonalGridResolver.ts",
+          "line": 379,
+          "symbol": "resolveKeyboardNoteFrequency",
+          "scope": "ts_core_module"
+        }
+      ],
+      "verification": [
+        "Unit-tested via Node parity suite (tests/ts_mod45_microtonal_grid_resolver_parity.test.cjs); deterministic return inspection."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "Completely pure mathematical engine."
+      },
+      "agentAddressability": {
+        "readiness": "requires_thin_adapter",
+        "note": "Compiled into __XenTs_microtonalGridResolver inside bundle scope; exposing read-only math helpers on a harness namespace is trivial."
+      }
+    },
+    {
+      "id": "tuning.scala.import_export",
+      "domain": "microtonal_tuning",
+      "purpose": "Parse Scala (.scl) tuning files (both cents decimals and integer ratios), import them into XenSonar's custom tuning library, and serialize/download existing tunings back to .scl format.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_bundle_scope",
+      "inputs": {
+        "parse": "(text: string, fileName?: string)",
+        "import": "(text: string, fileName?: string)",
+        "write": "(tuningId: string) => { filename: string, text: string }",
+        "download": "(tuningId: string)"
+      },
+      "preconditions": [
+        "Valid Scala .scl syntax (description line, note count, cents or ratio pitch lines). download() triggers a browser file download."
+      ],
+      "stateMutations": [
+        "__xenScalaImport registers the parsed custom scale into XenSonar's custom tuning store and makes it selectable in Grid Workbench and Live Room."
+      ],
+      "outputs": "Parsed tuning descriptor (pitches in cents, period, label) or formatted .scl file text.",
+      "entryPoints": [
+        {
+          "file": "src/myzel/01c_scala_tuning_and_workbench.js",
+          "line": 16,
+          "symbol": "__xenScalaParse",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/myzel/01c_scala_tuning_and_workbench.js",
+          "line": 66,
+          "symbol": "__xenScalaImport",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/myzel/01c_scala_tuning_and_workbench.js",
+          "line": 90,
+          "symbol": "__xenScalaWrite",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/myzel/01c_scala_tuning_and_workbench.js",
+          "line": 129,
+          "symbol": "__xenScalaDownload",
+          "scope": "main_bundle_lexical"
+        }
+      ],
+      "verification": [
+        "Call __xenScalaParse(text) and check non-empty pitch array; call __xenScalaWrite(id) to verify round-trip serialization."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "Parse/import/write are pure/store functions; Grid Workbench UI can also be opened via globalThis.__XenOpenGridWorkbench or xensonar:open-grid-workbench."
+      },
+      "agentAddressability": {
+        "readiness": "requires_thin_adapter",
+        "note": "Bundle-lexical functions; clean candidates for direct agent exposure to load custom microtonal scales."
+      }
+    },
+    {
+      "id": "tuning.user_modes.workbench",
+      "domain": "microtonal_tuning",
+      "purpose": "Create, rename, remove, and project user-defined scale modes (cents sets + period) onto arbitrary microtonal step grids, with editable AltGr/Ctrl cycle order.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_bundle_scope",
+      "inputs": {
+        "addUserMode": "{ label: string, cents: number[], period?: number = 1200 }",
+        "renameUserMode": "(value: string, label: string)",
+        "removeUserMode": "(value: string)",
+        "project": "(cents: number[], steps: number[], period: number)"
+      },
+      "preconditions": [
+        "Main bundle loaded; localStorage available for user mode persistence."
+      ],
+      "stateMutations": [
+        "Updates persisted user mode catalog and mode cycle list."
+      ],
+      "outputs": "Frozen mode descriptor and step-projection mapping (nearest step + cent deviation per degree).",
+      "entryPoints": [
+        {
+          "file": "src/post-oct/038-xen-grid-modes.js",
+          "line": 84,
+          "symbol": "addUserMode",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/post-oct/038-xen-grid-modes.js",
+          "line": 134,
+          "symbol": "project",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/runtime/instrument/09a_drone_controls_and_master_recorder_rack.js",
+          "line": 770,
+          "symbol": "globalThis.__XenOpenGridWorkbench",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Inspect projection output deviations and confirm new mode appears in __XenLiveGrid.set({ mode })."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "Data helpers are independent of DOM; XenModeWorkbench UI renders them."
+      },
+      "agentAddressability": {
+        "readiness": "requires_thin_adapter",
+        "note": "Internal to 038-xen-grid-modes.js; exposing CRUD helpers alongside __XenLiveGrid would make mode authoring agent-native."
+      }
+    },
+    {
+      "id": "rfl.scheduler_and_direct_synthesis",
+      "domain": "root_follow_and_hold",
+      "purpose": "Run the single Root Follow Loop scheduler that follows Live Room root pitch changes in real time—playing audio materials granularly (resident AudioWorklet or window renderer) and Melodic Loops via direct synthesis (factory synths, live Nodal player, or per-note Entrophon rendering).",
+      "epistemicStatus": "verified",
+      "addressability": "ui_bound_only",
+      "inputs": {
+        "loopConfig": "Selected RFL bank entry (audio material or melodic note plan), active rootHz, LiveTempoMap, impulse raster settings, volume/pan",
+        "diagnostics": "globalThis.__XenRflNodalDirect.stats(), globalThis.__XenRflEntrophonDirect.stats(), globalThis.__XenRFLPitchReentryProbe"
+      },
+      "preconditions": [
+        "AudioContext active and Live Room mounted (useRootFollowLoop is a React hook).",
+        "At least one Material or Melodic entry selected in RFL bank."
+      ],
+      "stateMutations": [
+        "Starts/stops RFL audio nodes, updates rflLoopListeners ('started'/'failed'), retunes active Nodal/Entrophon voices on root changes, updates __XenRFLDirect01 bank storage."
+      ],
+      "outputs": "Continuous pitch-following audio stream; diagnostic stats objects from __XenRflNodalDirect and __XenRflEntrophonDirect.",
+      "entryPoints": [
+        {
+          "file": "src/audio/03b_rfl_pattern_and_sample_playback.js",
+          "line": 502,
+          "symbol": "useRootFollowLoop",
+          "scope": "react_hook"
+        },
+        {
+          "file": "src/audio/rfl/03_nodal_direct.js",
+          "line": 123,
+          "symbol": "globalThis.__XenRflNodalDirect",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/audio/rfl/04_entrophon_direct.js",
+          "line": 149,
+          "symbol": "globalThis.__XenRflEntrophonDirect",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/post-oct/004-xen-xmem-root01-idb-owner.js",
+          "line": 194,
+          "symbol": "globalThis.__XenRFLDirect01",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Observe rflLoopListeners 'started' event.",
+        "Read globalThis.__XenRflNodalDirect.stats() and globalThis.__XenRflEntrophonDirect.stats() / renderedFrequencies()."
+      ],
+      "uiDependency": {
+        "level": "boot_mount_only",
+        "detail": "useRootFollowLoop is a React hook bound to Live Room state; toggling/selecting RFL entries requires Main Room nParams updates."
+      },
+      "agentAddressability": {
+        "readiness": "requires_thin_adapter",
+        "note": "Read-only diagnostics and IDB owner are on globalThis; starting/switching RFL entries can be routed through __XenMainRoomSessionBridge nParams mutations."
+      }
+    },
+    {
+      "id": "rfl.hold_engine_and_thunder_patterns",
+      "domain": "root_follow_and_hold",
+      "purpose": "Manage Thunder Mode arpeggio/hold patterns (16/24/27/32/64/custom slots), Keyboard-Hold Pattern Plans (native grid + step schedules), and the dual-card Hold Interval (Backspace transposition interval in cents).",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_global",
+      "inputs": {
+        "holdPatternMemory": "Lazy factory __xenGetHoldPatternMemory() -> IndexedDB xensonar-thunder-hold-patterns-v1",
+        "holdPatternPlan": "Lazy factory __xenGetHoldPatternPlan() -> IndexedDB xensonar-thunder-hold-pattern-plans-v1",
+        "holdInterval": "Two interval cards in cents (default [1200, -1200]), press(held: boolean), bind/clear"
+      },
+      "preconditions": [
+        "Hold Pattern Memory and Hold Pattern Plan are deferred function islands compiled lazily on first access.",
+        "Thunder Mode audio firing requires active Live Room AudioContext."
+      ],
+      "stateMutations": [
+        "Reads/writes IndexedDB stores xensonar-thunder-hold-patterns-v1 and xensonar-thunder-hold-pattern-plans-v1; updates active Hold Interval card state."
+      ],
+      "outputs": "Persisted named Hold Patterns & Plans, runtime pitch-grid plan overrides (__XenHoldPlanRuntime), and active Backspace hold interval.",
+      "entryPoints": [
+        {
+          "file": "src/runtime/instrument/09b_sample_clock_and_hold.js",
+          "line": 82,
+          "symbol": "__xenGetHoldPatternMemory / globalThis.__XenHoldPatternMemory",
+          "scope": "globalThis_lazy"
+        },
+        {
+          "file": "src/runtime/instrument/09b_sample_clock_and_hold.js",
+          "line": 671,
+          "symbol": "__xenGetHoldPatternPlan / globalThis.__XenHoldPatternPlan",
+          "scope": "globalThis_lazy"
+        },
+        {
+          "file": "src/runtime/instrument/09b_sample_clock_and_hold.js",
+          "line": 2228,
+          "symbol": "__XenHoldPlanRuntime",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/ui/09_hold_interval.js",
+          "line": 10,
+          "symbol": "__XenHoldInterval",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Inspect globalThis.__XenHoldPatternMemory / __XenHoldPatternPlan after lazy initialization.",
+        "Check globalThis.__XenLiveHolds.snapshot().octave when toggling __XenHoldInterval.press()."
+      ],
+      "uiDependency": {
+        "level": "boot_mount_only",
+        "detail": "Pattern/plan storage and interval state are callable programmatically; slot toggling UI lives in __XenHoldDetailEditor / Thunder Mode panel."
+      },
+      "agentAddressability": {
+        "readiness": "requires_thin_adapter",
+        "note": "Storage owners materialize onto globalThis on first call; wiring a command to activate a saved pattern/plan into Live Room nParams needs a thin adapter."
+      }
+    },
+    {
+      "id": "material.library.register_and_validate",
+      "domain": "material_track",
+      "purpose": "Package rendered or imported audio with timing/bars/BPM/tuning metadata, validate against the Material Package schema, and durably register it into IndexedDB (xensonar-material-library) for Material Track and Root Follow playback.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_bundle_scope",
+      "inputs": {
+        "packageEntry": "{ id, name, role, audio: { blob: Blob }, timing: { bpm: number > 0, bars: number (1..64) }, rootFollowPreferred?, audioPaintImportDetailJson?, ... }",
+        "batchImportPlan": "Array of material packages for __xenMaterialImportBatchP39(plan)"
+      },
+      "preconditions": [
+        "Valid non-empty audio Blob (typically WAV validated through __XenDataContractsV1.bindWavTransfer).",
+        "IndexedDB available."
+      ],
+      "stateMutations": [
+        "Writes serialized package record into IndexedDB xensonar-material-library via per-id write queue; triggers material library hydration/listeners; dispatches xensonar:material-persistence-error on failure."
+      ],
+      "outputs": "Persisted durable material record ID consumable by Live Room Material Track, RFL, Quick Rack, and Multitrack.",
+      "entryPoints": [
+        {
+          "file": "src/audio/materialPackage.js",
+          "line": 82,
+          "symbol": "validateMaterialPackage",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/audio/01b_material_library_and_rfl_bank.js",
+          "line": 241,
+          "symbol": "__registerDurableMaterial",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/audio/01b_material_library_and_rfl_bank.js",
+          "line": 305,
+          "symbol": "__xenMaterialImportBatchP39",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/contracts/01_asset_contract.js",
+          "line": 87,
+          "symbol": "__XenDataContractsV1.bindWavTransfer / forwardWav",
+          "scope": "main_bundle_lexical"
+        }
+      ],
+      "verification": [
+        "Run validateMaterialPackage(pkg) and verify returned error array is empty.",
+        "Await __registerDurableMaterial(pkg) and verify returned entry ID exists in hydrated material library."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "Pure async persistence pipeline; no UI interaction required."
+      },
+      "agentAddressability": {
+        "readiness": "requires_thin_adapter",
+        "note": "High-value ingestion primitive; currently bundle-lexical and straightforward to expose."
+      }
+    },
+    {
+      "id": "material.playback.parallel_runtime_and_lanes",
+      "domain": "material_track",
+      "purpose": "Play primary and secondary Material Track layers in parallel synced to LiveTempoMap, with HQ pitch shifting, per-lane fade/release envelopes, and bar-aligned phase diagnostics.",
+      "epistemicStatus": "verified",
+      "addressability": "ui_bound_only",
+      "inputs": {
+        "runtime": "Active material IDs (primary + secondary layers), LiveTempoMap, pitch semitones, gain/pan",
+        "diagnostics": "globalThis.__XEN_MATERIAL_PHASE_DIAGNOSTICS__, globalThis.__XEN_LANE_PITCH_DIAGNOSTICS__, globalThis.__XEN_MATERIAL_PITCH_HQ__"
+      },
+      "preconditions": [
+        "Active AudioContext and mounted Live Room.",
+        "Material entry hydrated and decoded."
+      ],
+      "stateMutations": [
+        "Creates/fades/stops Web Audio buffer/granular playback chains and updates phase/pitch diagnostic globals."
+      ],
+      "outputs": "Beat-synced multi-layer audio output on Material Track bus; diagnostic snapshots on globalThis.",
+      "entryPoints": [
+        {
+          "file": "src/audio/01c_rfl_preview_and_parallel_runtime.js",
+          "line": 370,
+          "symbol": "__xenParallelMaterialRuntime",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/mix/03_quick_menu__before_eq-core.js",
+          "line": 1192,
+          "symbol": "globalThis.__XEN_MATERIAL_PHASE_DIAGNOSTICS__",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/mix/03b_one_shot_assignments_and_worker.js",
+          "line": 1730,
+          "symbol": "globalThis.__XEN_MATERIAL_PITCH_HQ__",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Inspect globalThis.__XEN_MATERIAL_PHASE_DIAGNOSTICS__ and __XenMainRoomSessionBridge.capture().nParamsUI.materialLoopActive."
+      ],
+      "uiDependency": {
+        "level": "boot_mount_only",
+        "detail": "Activation flows through Live Room nParams (enableMaterialTrack exists on __XenMainRoomSessionBridge); layer selection is managed via Quick Rack / Meta Menu."
+      },
+      "agentAddressability": {
+        "readiness": "requires_thin_adapter",
+        "note": "Can be driven by extending __XenMainRoomSessionBridge with explicit selectMaterial(id, layerSlot) and setMaterialActive(bool)."
+      }
+    },
+    {
+      "id": "forge.workspace.state_and_tools",
+      "domain": "spectral_forge",
+      "purpose": "Read and mutate SpectralForge workspace state (material export bars/segments/guide markers, active paint/erase tool and settings, stamp data/scale/rotation/flip, source asset preview mode, waveform mix, undo/redo history, and viewport).",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_bundle_scope",
+      "inputs": {
+        "storeActions": "pe.getState().{ updateMaterialExport, setGuideMarker, setActiveTool, updateToolSettings, toggleEraseMode, setStampData, setStampScale, rotateStamp, setSourceAsset, pushUndo, undo, redo }",
+        "pureReducers": "__XenTs_forgeStateReducers.{ updateMaterialExportState, selectForgeToolPatch, toggleForgeEraseModePatch, setStampScalePatch, computeForgeViewportPatch }"
+      },
+      "preconditions": [
+        "Zustand store `pe` lives in js-010-main-bundle; UI rendering requires lazy room chunk `lab` (`js-019-xen-room-lab`)."
+      ],
+      "stateMutations": [
+        "Updates reactive Zustand store `pe`, persists view prefs to localStorage (`xensonar.forge.view-prefs.v1`), pushes/pops history stacks within memory budget."
+      ],
+      "outputs": "Updated Forge workspace state snapshot (`pe.getState()`) and incremented `renderVersion`.",
+      "entryPoints": [
+        {
+          "file": "src/app/forge/05_forge_state_and_analysis.js",
+          "line": 388,
+          "symbol": "pe (Zustand Forge store)",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/ts/forge/forgeStateReducers.ts",
+          "line": 1,
+          "symbol": "__XenTs_forgeStateReducers",
+          "scope": "ts_core_module"
+        },
+        {
+          "file": "src/rooms/02f_lab_synthetic_forge_room.js",
+          "line": 1704,
+          "symbol": "globalThis.__XenForgeBridgeReady",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Inspect pe.getState() fields and getHistoryUsage().",
+        "Check globalThis.__XenForgeBridgeReady when Material Forge UI is mounted."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "State store `pe` and TS reducers have zero DOM requirement; interactive brush painting on canvas (`r4e`) is canvas-bound."
+      },
+      "agentAddressability": {
+        "readiness": "requires_thin_adapter",
+        "note": "Exposing a typed command facade over `pe` and spectral grid raster painting (`spectralGridRaster.ts`) enables headless figure painting without mouse gestures."
+      }
+    },
+    {
+      "id": "forge.stamp_library.builtin_and_custom",
+      "domain": "spectral_forge",
+      "purpose": "Generate the 56 built-in procedural spectral stamp presets (50 primary + 6 legacy across harmonic/vocal/percussive/texture categories) and manage user custom stamps stored in IndexedDB.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_global",
+      "inputs": {
+        "builtin": "BUILTIN_SPECTRAL_STAMP_RECIPES / renderSpectralStampRecipe(recipe) / buildBuiltinSpectralStampCatalog()",
+        "customLibrary": "globalThis.__XenForgeStampLibrary methods (list, save, remove)"
+      },
+      "preconditions": [
+        "Main bundle loaded; custom stamp persistence uses IndexedDB `xensonar-spectral-forge-custom-stamps`."
+      ],
+      "stateMutations": [
+        "Built-in catalog is pure; custom stamp saves/deletes mutate IndexedDB `xensonar-spectral-forge-custom-stamps`."
+      ],
+      "outputs": "Spectral stamp rasters (Float32Array amplitude/grain grids + enriched tags/decay metadata).",
+      "entryPoints": [
+        {
+          "file": "src/ts/runtime/spectralStampLibrary.ts",
+          "line": 1,
+          "symbol": "__XenTs_spectralStampLibrary",
+          "scope": "ts_core_module"
+        },
+        {
+          "file": "src/app/forge/03_spectral_grid_and_archives.js",
+          "line": 1635,
+          "symbol": "globalThis.__XenForgeStampLibrary",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Verify catalog length === 56 and non-zero finite Float32Array raster energy.",
+        "Inspect globalThis.__XenForgeStampLibrary entries."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "Fully decoupled from DOM."
+      },
+      "agentAddressability": {
+        "readiness": "ready_now",
+        "note": "Custom stamp library is on globalThis; built-in recipe catalog is pure TS ready for direct stamping onto a spectral grid."
+      }
+    },
+    {
+      "id": "forge.carrier.projection_and_output_routing",
+      "domain": "spectral_forge",
+      "purpose": "Project painted spectral figures onto carrier machines (Antonia, Bert, Cecilia, HarmonicXplorE, Pure Dieter, Spectral Synthesis, Emilia, Fractalia, Forge Voices), compute transfer plans and menu models, render synth carrier audio, and route WAV or structured Pink-lane handoffs to Material Track, Root Follow, Melodic Loop, or Multitrack.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_bundle_scope",
+      "inputs": {
+        "transferPlan": "{ machineId: string, targetId: 'material-preview'|'material-track'|'root-follow'|'melodic-pink-lane'|... }",
+        "polyphonicGeometry": "__xenCompileCarrierGeometry(grid, { bars, beatsPerBar, bpm, baseHz, pitchRatio })",
+        "wavExport": "cS({ transferMode: 'render'|'source-direct', spectralData, synthMode, waveformMix, rawSourceAsset, ... })"
+      },
+      "preconditions": [
+        "Non-empty spectral grid (width > 0, height > 1) or valid rawSourceAsset.",
+        "OfflineAudioContext or AudioContext for PCM rendering."
+      ],
+      "stateMutations": [
+        "Caches preview renders in NK Map, updates shadow descriptor history (`window.__xensonarReadCarrierDescriptorShadowReport()`), dispatches cross-room handoff events (`carrierIntegralMelodicPinkExport`, `materialIntakeRawMelodicImport`)."
+      ],
+      "outputs": "AudioBuffer, contract-bound WAV transfer (`__XenDataContractsV1.bindWavTransfer`), polyphonic carrier note plan, or CarrierDescriptorShadowReport.",
+      "entryPoints": [
+        {
+          "file": "src/ts/forge/carrierOutputRouting.ts",
+          "line": 1,
+          "symbol": "__XenTs_carrierOutputRouting",
+          "scope": "ts_core_module"
+        },
+        {
+          "file": "src/ts/forge/carrierNoteProjection.ts",
+          "line": 1,
+          "symbol": "__XenTs_carrierNoteProjection",
+          "scope": "ts_core_module"
+        },
+        {
+          "file": "src/forge/editor/06_output_routing.js",
+          "line": 53,
+          "symbol": "oze / TK / Pze / gze / cS",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/forge/analysis/06_polyphonic_transfer.js",
+          "line": 25,
+          "symbol": "__xenCompileCarrierGeometry",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/forge/editor/06_output_routing.js",
+          "line": 283,
+          "symbol": "window.__xensonarReadCarrierDescriptorShadowReport",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Inspect return transfer plan and non-zero AudioBuffer RMS/peak via measureAudioBufferLevels().",
+        "Read window.__xensonarReadCarrierDescriptorShadowReport()."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "Core planning, synthesis, geometry compilation, and WAV export are headless; Pink chooser UI dialogs live in 07_composition_and_preview_ui.js."
+      },
+      "agentAddressability": {
+        "readiness": "requires_thin_adapter",
+        "note": "Extremely well-structured TS core (TS-MOD-27/28/30/31/48); only needs a thin public facade over oze/Pze/gze/cS/__xenCompileCarrierGeometry."
+      }
+    },
+    {
+      "id": "forge.donor.library_and_rich_transfer",
+      "domain": "spectral_forge",
+      "purpose": "List, load, save, and subscribe to audio Donors (including PCM saved back from Wave Editor / songs), and execute Phrase Retune or Stereo Spectral Passage Implant resynthesis.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_global",
+      "inputs": {
+        "donorAccess": "globalThis.__XenDonorAccess.{ list(), load(id), active(), lastId(), subscribe(fn), save(name, { channels, sampleRate, label }), openLibrary() }",
+        "donorLibrary": "globalThis.__XenDonorLibrary.{ list(), load(id), remove(id), ... }",
+        "richTransfer": "globalThis.createRichTransferDSP()"
+      },
+      "preconditions": [
+        "IndexedDB `xensonar-spectral-forge-material-intake-v1` accessible for persistent donors.",
+        "Rich Transfer DSP requires decoded mono/stereo Float32Array PCM + sampleRate."
+      ],
+      "stateMutations": [
+        "Writes/deletes donor records in IndexedDB; emits `xensonar:donor-library-changed`; updates active donor routing store (`Vt`, `__ForgeDonorRoutingF317`)."
+      ],
+      "outputs": "Donor asset descriptors, decoded PCM buffers, or resynthesized stereo Float32Array passages.",
+      "entryPoints": [
+        {
+          "file": "src/forge/ui/02_donor_routing_and_hearing.js",
+          "line": 252,
+          "symbol": "globalThis.__XenDonorAccess",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/storage/01_donor_library.js",
+          "line": 168,
+          "symbol": "globalThis.__XenDonorLibrary",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/forge/rich_transfer/01_rich_transfer_dsp.js",
+          "line": 885,
+          "symbol": "globalThis.createRichTransferDSP",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Call await globalThis.__XenDonorAccess.list() and check saved donor ID/metadata.",
+        "Check finite non-zero PCM output from createRichTransferDSP()."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "Donor CRUD and Rich Transfer DSP are directly callable globals; Dual Donor A+B Assembly Workbench UI (`04_lab_dual_donor_workbench.js`) is UI-bound."
+      },
+      "agentAddressability": {
+        "readiness": "ready_now",
+        "note": "__XenDonorAccess, __XenDonorLibrary, and createRichTransferDSP are already globally exposed."
+      }
+    },
+    {
+      "id": "forge.melodic_loop.composer_and_storage",
+      "domain": "spectral_forge",
+      "purpose": "Compose, edit, audition, persist, and export multi-lane microtonal Melodic Loops (up to 8 tracks, synth/Nodal/Entrophon/sample lanes, note clips, local pitch/dynamic fields, and built-in microtonal scores).",
+      "epistemicStatus": "verified",
+      "addressability": "ui_bound_only",
+      "inputs": {
+        "phraseBuilders": "__XenTs_melodicPhraseBuilders (note factories, chord strums, bass patterns, motifs)",
+        "domainMath": "__XenTs_melodicLoopDomain, __XenTs_melodicSampleMath, __XenTs_localFieldCurves",
+        "compactStorage": "globalThis.__XenMelodicCompact (IndexedDB `xensonar-melodic-compact-v1`)",
+        "handoffEvents": "xensonar:open-canonical-melodic-loop, xensonar:wheel-melodic-handoff, xensonar:nodal-open-melodic"
+      },
+      "preconditions": [
+        "Melodic Loop UI lives in lazy room chunk `canonical` (`js-018-xen-room-canonical`), compiled on first entry via __XenLazyLoader.loadRoom('canonical')."
+      ],
+      "stateMutations": [
+        "Persists projects/instruments/working copies to `xensonar-melodic-compact-v1` and samples to `xensonar-melodic-samples`; dispatches `xensonar:melodic-project-library-changed`."
+      ],
+      "outputs": "Melodic Loop project JSON, exported WAV mixdowns, or direct-synthesis note plans registered into Material Library / RFL.",
+      "entryPoints": [
+        {
+          "file": "src/rooms/canonical.js",
+          "line": 229,
+          "symbol": "globalThis.__xenMlNoteClip",
+          "scope": "globalThis_lazy_room"
+        },
+        {
+          "file": "src/post-oct/005-xen-melodic-compact-idb01.js",
+          "line": 314,
+          "symbol": "globalThis.__XenMelodicCompact",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/ts/runtime/melodicPhraseBuilders.ts",
+          "line": 1,
+          "symbol": "__XenTs_melodicPhraseBuilders",
+          "scope": "ts_core_module"
+        },
+        {
+          "file": "src/ts/runtime/melodicLoopDomain.ts",
+          "line": 1,
+          "symbol": "__XenTs_melodicLoopDomain",
+          "scope": "ts_core_module"
+        }
+      ],
+      "verification": [
+        "Inspect projects in globalThis.__XenMelodicCompact after save.",
+        "Validate draft structures against __XenMelodicContracts (TS shadow contracts)."
+      ],
+      "uiDependency": {
+        "level": "dialog_or_canvas_bound",
+        "detail": "Piano-roll editing, preview transport, and mixdown export buttons live inside lazy React room `canonical`; pure builders and compact IDB store are headless."
+      },
+      "agentAddressability": {
+        "readiness": "requires_ui_decoupling",
+        "note": "An agent can already construct valid melodic patterns using TS domain modules and store them in __XenMelodicCompact, but triggering live audition/export from the Canonical room requires decoupling the room controller."
+      }
+    },
+    {
+      "id": "rhythm.tempo_map.live_clock_and_ramps",
+      "domain": "drum_and_bass",
+      "purpose": "Manage the shared piecewise-linear Live Tempo Map (beat-to-audio-time conversion, smooth tempo ramps over N beats, bar alignment, and warp specs) shared by Drums, Bass, Root Follow, Material Track, and Hold.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_bundle_scope",
+      "inputs": {
+        "reset": "(bpm: number, context: AudioContext)",
+        "sync": "(stateBpm: number, context: AudioContext)",
+        "request": "(toBpm: number, beats: number, commitNow?: boolean)",
+        "stop": "(commitNow?: boolean)",
+        "beatAt": "(timeSec: number) => number",
+        "timeAt": "(beat: number) => number"
+      },
+      "preconditions": [
+        "AudioContext required for audio-clock anchoring."
+      ],
+      "stateMutations": [
+        "Appends tempo segments, schedules or commits tempo ramps, and notifies all tempo subscribers."
+      ],
+      "outputs": "Frozen snapshot of current/pending ramp state, beat/time/BPM projections, and warp specs.",
+      "entryPoints": [
+        {
+          "file": "src/rhythm/liveTempoMap.js",
+          "line": 11,
+          "symbol": "__XenLiveTempo",
+          "scope": "main_bundle_lexical"
+        }
+      ],
+      "verification": [
+        "Call __XenLiveTempo.snapshot() and check beatAt(timeAt(b)) round-trip precision."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "Pure clock/state module inside js-010-main-bundle."
+      },
+      "agentAddressability": {
+        "readiness": "requires_thin_adapter",
+        "note": "High-leverage musical control (tempo changes & smooth ramps); clean candidate for direct harness exposure."
+      }
+    },
+    {
+      "id": "rhythm.drums.pattern_manager_and_eq",
+      "domain": "drum_and_bass",
+      "purpose": "Select/cycle Drum patterns, normalize multi-layer step programs with probabilities and custom segment grids (1..32 segments/bar), apply 360-point per-lane Drum EQ, and schedule live drum hits.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_bundle_scope",
+      "inputs": {
+        "sharedDrumMachine": "__mlSharedDrumMachine.{ snapshot, cycle, choosePreset, liveEdit }",
+        "pureDomain": "__XenTs_drumEqAndBeatLibrary.{ normalizeDrumPatternState, normalizeDrumLaneEq, computeDrumLaneEqCoefficients, forEachActiveDrumStep, normalizeDrumConfigImportPackage }"
+      },
+      "preconditions": [
+        "Live Drum Machine owner must be mounted to populate __mlSharedDrumMachine.choosePreset / cycle / liveEdit callbacks.",
+        "AudioContext active for audible playback."
+      ],
+      "stateMutations": [
+        "Switches active drum beat/config, mutates step probabilities/layers, persists to IndexedDB `xensonar-drum-config-library`, updates shared segment grid watched by DUB03 Drum Echo."
+      ],
+      "outputs": "Active drum snapshot, 360-point biquad EQ coefficients, and live/rendered drum audio.",
+      "entryPoints": [
+        {
+          "file": "src/rhythm/05_canonical_selection.js",
+          "line": 9,
+          "symbol": "__mlSharedDrumMachine",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/rhythm/04c_drum_scheduler_and_transport.js",
+          "line": 1,
+          "symbol": "MIe (live drum scheduler loop)",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/ts/runtime/drumEqAndBeatLibrary.ts",
+          "line": 586,
+          "symbol": "normalizeDrumPatternState / computeDrumLaneEqCoefficients",
+          "scope": "ts_core_module"
+        }
+      ],
+      "verification": [
+        "Read __mlSharedDrumMachine.snapshot and signature after choosePreset/cycle.",
+        "Validate normalized step events with forEachActiveDrumStep()."
+      ],
+      "uiDependency": {
+        "level": "boot_mount_only",
+        "detail": "Preset cycling and live editing work via __mlSharedDrumMachine callbacks once mounted; Drum Agent canvas UI is UI-bound."
+      },
+      "agentAddressability": {
+        "readiness": "requires_thin_adapter",
+        "note": "Exposing __mlSharedDrumMachine + TS drum pattern/EQ normalizers gives an agent full programmatic beat authoring."
+      }
+    },
+    {
+      "id": "rhythm.drums.dub_echo",
+      "domain": "drum_and_bass",
+      "purpose": "Compute and drive DUB03 tempo-synced or free-ms Drum Dub Echo with per-lane send routing, tuplet/marker timing ratios, L/R rate offset, throw triggers, and strict <= 3.9 s safety clamping.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_bundle_scope",
+      "inputs": {
+        "times": "__xenDrumEchoTimes(params) -> clamped <= 3.9 s delay times",
+        "throw": "__xenDrumEchoThrow(mode)",
+        "preview": "__xenDrumEchoPreview(patch)"
+      },
+      "preconditions": [
+        "Active Drum Rack & AudioContext for audible echo; watches __mlSharedDrumMachine segment grid."
+      ],
+      "stateMutations": [
+        "Updates Drum Echo DSP delay lines, lane send bitmask, feedback/filter params, and live overlay state."
+      ],
+      "outputs": "Validated L/R delay times (<= 3.9 s) and live dub-echo audio bus output.",
+      "entryPoints": [
+        {
+          "file": "src/rhythm/02_bass_and_rack.js",
+          "line": 260,
+          "symbol": "__xenDrumEchoTimes",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/rhythm/02_bass_and_rack.js",
+          "line": 359,
+          "symbol": "__xenDrumEchoThrow",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/ts/live/liveRoomContracts.ts",
+          "line": 1,
+          "symbol": "__XenLiveRoomContracts (DUB03 bounds)",
+          "scope": "ts_core_module"
+        }
+      ],
+      "verification": [
+        "Call __xenDrumEchoTimes(params) and verify all delay times <= 3.9 s.",
+        "Validate against __XenLiveRoomContracts."
+      ],
+      "uiDependency": {
+        "level": "boot_mount_only",
+        "detail": "DSP timing and throw functions are callable inside bundle scope; interactive strip/chip controls live in __xenDrumEchoPanel."
+      },
+      "agentAddressability": {
+        "readiness": "requires_thin_adapter",
+        "note": "Well-bounded delay/throw primitives suitable for agent rhythmic FX automation."
+      }
+    },
+    {
+      "id": "rhythm.bass.daw_transforms_and_grid",
+      "domain": "drum_and_bass",
+      "purpose": "Transform bass clips (quantize 1/4..1/16T, humanize, legato, rotate, transpose, time-scale, reverse, double, ratchet expansion, glide target Hz), install bass session clips, and control the independent microtonal Bass Grid.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_bundle_scope",
+      "inputs": {
+        "dawTools": "__XenTs_bassDawTools.{ quantizeBassEvents, humanizeBassEvents, legatoBassEvents, rotateBassEvents, transposeBassEvents, scaleBassTime, reverseBassEvents, doubleBassClip, expandBassEventRatchets }",
+        "sessionClip": "__xenBassSessionClipInstall(clip, sourceId)",
+        "bassGrid": "__XenBassGrid (snapshot, sessionConfig, effectiveSource)"
+      },
+      "preconditions": [
+        "Pure transforms require only BassClipLike/BassEventLike arrays; live playback requires active AudioContext."
+      ],
+      "stateMutations": [
+        "Installs active bass clip in rhythm engine, updates globalThis.__XenBassPlayhead during playback, and updates __XenBassGrid config."
+      ],
+      "outputs": "Transformed BassEventLike[] / BassClipLike, live playhead state (`globalThis.__XenBassPlayhead`), and debug view (`globalThis.__xenBassGridDebug`).",
+      "entryPoints": [
+        {
+          "file": "src/ts/bass/bassDawTools.ts",
+          "line": 109,
+          "symbol": "quantizeBassEvents / transposeBassEvents / doubleBassClip",
+          "scope": "ts_core_module"
+        },
+        {
+          "file": "src/rhythm/02_bass_and_rack.js",
+          "line": 27,
+          "symbol": "__xenBassSessionClipInstall",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/rhythm/02_bass_and_rack.js",
+          "line": 48,
+          "symbol": "globalThis.__XenBassPlayhead",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/handoff/00_chat_feature_addons.js",
+          "line": 67,
+          "symbol": "__XenBassGrid",
+          "scope": "main_bundle_lexical"
+        }
+      ],
+      "verification": [
+        "Verify transformed event start/duration/pitch values deterministically.",
+        "Read globalThis.__XenBassPlayhead during playback."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "Bass DAW tools are 100% pure TS; Bass Grid and clip install are bundle-lexical."
+      },
+      "agentAddressability": {
+        "readiness": "requires_thin_adapter",
+        "note": "Cleanest algorithmic composition API in the rhythm domain; exposing bassDawTools + __xenBassSessionClipInstall unlocks full agent bassline creation."
+      }
+    },
+    {
+      "id": "wave.core.pcm_document_editing",
+      "domain": "wave_editor",
+      "purpose": "Perform non-destructive PCM document editing (create, apply edit ops, undo/redo, selection/viewport, smart splice seam, zero-crossing snap, resample, BS.1770 loudness & analysis, WAV export, and .xenwave project serialize/deserialize).",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_global",
+      "inputs": {
+        "api": "globalThis.__XenWaveCoreW01.{ create, edit, undo, redo, setSelection, setViewport, materialize, encodeWav, exportWav, commitRender, smartSpliceSeam, peaks, analyze, loudness, zeroCrossing, resampleChannel, encodeProject, decodeProject, persist, restore }"
+      },
+      "preconditions": [
+        "Wave Editor module chunk loaded (globalThis.__XenWaveCoreW01)."
+      ],
+      "stateMutations": [
+        "Creates/updates immutable Wave document states and optional persistence adapter records; zero DOM side effects."
+      ],
+      "outputs": "Materialized PCM buffers, WAV Blob, LUFS/True-Peak analysis objects, or `.xenwave` project Blob.",
+      "entryPoints": [
+        {
+          "file": "src/post-oct/015-xen-wave-editor-w01-modules.js",
+          "line": 1326,
+          "symbol": "globalThis.__XenWaveCoreW01",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/post-oct/015d-xen-wave-ui-structure-and-project-w01.js",
+          "line": 1341,
+          "symbol": "globalThis.__XenWaveUIW01",
+          "scope": "globalThis_lazy_chunk"
+        }
+      ],
+      "verification": [
+        "Inspect materialized Float32Array channels, loudness() LUFS/True-Peak readout, and decodeProject(encodeProject(doc)) round-trip."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "__XenWaveCoreW01 is completely headless and globally frozen; __XenWaveUIW01 wraps the interactive canvas dialog."
+      },
+      "agentAddressability": {
+        "readiness": "ready_now",
+        "note": "One of the most agent-ready surfaces in XenSonar today—supports full headless audio editing, metering, splicing, and WAV export."
+      }
+    },
+    {
+      "id": "wave.dsp.fx_repair_and_structure_transfer",
+      "domain": "wave_editor",
+      "purpose": "Run offline stereo FX chains with parameter automation and tail modes (truncate/overlay/extend), audio repair (noise reduction, declip, declick, dehum), offline EQ, and Structure Transfer DSP (Worker-capable).",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_global",
+      "inputs": {
+        "fxDsp": "globalThis.__XenWaveDSPW01 (capabilities: worker, stereo, automation, tailModes, repair)",
+        "repairDsp": "globalThis.__XenWaveRepairDSP",
+        "structureDsp": "globalThis.__XenWaveStructureDSP",
+        "offlineEq": "globalThis.__XenWaveOfflineEQ"
+      },
+      "preconditions": [
+        "Wave DSP chunks loaded; PCM channel arrays + sampleRate supplied."
+      ],
+      "stateMutations": [
+        "Spawns/terminates short-lived Web Workers for offline rendering; returns processed PCM without mutating caller input buffers."
+      ],
+      "outputs": "Processed stereo/mono Float32Array PCM buffers and analysis/transfer metadata.",
+      "entryPoints": [
+        {
+          "file": "src/post-oct/015c-xen-wave-dsp-w01.js",
+          "line": 3274,
+          "symbol": "globalThis.__XenWaveDSPW01",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/post-oct/015c-xen-wave-repair-w01.js",
+          "line": 912,
+          "symbol": "globalThis.__XenWaveRepairDSP",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/post-oct/015c-xen-wave-structure-w01.js",
+          "line": 2111,
+          "symbol": "globalThis.__XenWaveStructureDSP",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/quickrack/equalizer/eq-ui.js",
+          "line": 162,
+          "symbol": "globalThis.__XenWaveOfflineEQ",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Inspect globalThis.__XenWaveDSPW01.capabilities flags and measure output buffer levels/LUFS via __XenWaveCoreW01.loudness()."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "All four DSP modules expose headless frozen APIs on globalThis."
+      },
+      "agentAddressability": {
+        "readiness": "ready_now",
+        "note": "Directly callable headless DSP engines."
+      }
+    },
+    {
+      "id": "wave.spectral_paint.sessions_and_material_graph",
+      "domain": "wave_editor",
+      "purpose": "Paint spectral edits, donor/partials transfers, and perspective-warped stamps on Wave Editor audio with layered undo/redo, and persist per-clip non-destructive Material Graph recipes in IndexedDB.",
+      "epistemicStatus": "verified",
+      "addressability": "ui_bound_only",
+      "inputs": {
+        "spectralPaint": "globalThis.__XenSpectralPaint.{ create(editor), previewAsset, needsRender, ensureRendered }",
+        "materialStore": "globalThis.__XenMaterialStore.{ saveClipDraft, loadMaterialLink, getLinkMetaSync, ... }"
+      },
+      "preconditions": [
+        "Spectral Paint requires an attached Wave Editor instance (lazy chunk `js-015d2-xen-chunk-wave-spaint`).",
+        "Material Graph persistence uses IndexedDB `xensonar-material-graph-v1`."
+      ],
+      "stateMutations": [
+        "Mutates active SpectralPaint session layers/strokes, dispatches `xensonar:spectral-preview-updated` and `xensonar:material-store-changed`, persists recipes in `xensonar-material-graph-v1`."
+      ],
+      "outputs": "Rendered spectral preview asset, persisted Material Graph recipe JSON linked to Multitrack/Wave clips.",
+      "entryPoints": [
+        {
+          "file": "src/post-oct/015d-xen-wave-spaint-cursor-and-layers-w01.js",
+          "line": 1083,
+          "symbol": "globalThis.__XenSpectralPaint",
+          "scope": "globalThis_lazy_chunk"
+        },
+        {
+          "file": "src/post-oct/015d-xen-wave-material-store-w01.js",
+          "line": 535,
+          "symbol": "globalThis.__XenMaterialStore",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Check __XenSpectralPaint.needsRender(asset) and await ensureRendered(asset).",
+        "Inspect saved clip drafts in globalThis.__XenMaterialStore."
+      ],
+      "uiDependency": {
+        "level": "dialog_or_canvas_bound",
+        "detail": "Brush/star/lift/stamp strokes are tied to SpectralPaint canvas pointer events; Material Graph recipe persistence (`__XenMaterialStore`) is headless."
+      },
+      "agentAddressability": {
+        "readiness": "requires_ui_decoupling",
+        "note": "Recipes can be stored/loaded via __XenMaterialStore, but programmatic spectral brush strokes need a headless stroke-command API on SpectralPaint."
+      }
+    },
+    {
+      "id": "wave.analysis.song_structure_taktometer_and_tonal_map",
+      "domain": "wave_editor",
+      "purpose": "Analyze audio recordings for musical form boundaries, section labels (A/B/B'), part return relations, meter changes, Taktometer bar/count readings, and per-range tonal key maps (with Blob Worker support).",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_bundle_scope",
+      "inputs": {
+        "songParts": "analyze({ samples: Float32Array, sampleRate: number, debug?: boolean, mainMinSec?: number|null, sections?: object|null })",
+        "tsFactories": "createSongStructure, createMeterMap, createTonalMap, createPartRelations, describePartReturn",
+        "taktometerExport": "globalThis.__xenSongPartsExport"
+      },
+      "preconditions": [
+        "Lazy room chunk `lab` (`js-019-xen-room-lab`) compiles `songStructure.ts`..`partReturn.ts` and `00_song_parts.js`; requires `globalThis.__XenFFT`."
+      ],
+      "stateMutations": [
+        "Pure analysis; Taktometer 'Apply' / 'Correct & apply' in UI trims the active purple mask and writes bar/count/BPM metadata."
+      ],
+      "outputs": "Section boundaries, letters/variants (A, B, B'), meter change map, key timeline/distance, and Taktometer bar readings.",
+      "entryPoints": [
+        {
+          "file": "src/rooms/00_song_parts.js",
+          "line": 191,
+          "symbol": "analyze (returned on frozen song-parts API at line 296)",
+          "scope": "lazy_room_lexical"
+        },
+        {
+          "file": "src/rooms/02_lab_meter_and_parts.js",
+          "line": 109,
+          "symbol": "globalThis.__xenSongPartsExport",
+          "scope": "globalThis_lazy_room"
+        },
+        {
+          "file": "src/ts/wave/songStructure.ts",
+          "line": 1,
+          "symbol": "createSongStructure",
+          "scope": "ts_lazy_room_module"
+        },
+        {
+          "file": "src/ts/wave/meterMap.ts",
+          "line": 1,
+          "symbol": "createMeterMap",
+          "scope": "ts_lazy_room_module"
+        },
+        {
+          "file": "src/ts/wave/tonalMap.ts",
+          "line": 1,
+          "symbol": "createTonalMap",
+          "scope": "ts_lazy_room_module"
+        }
+      ],
+      "verification": [
+        "Inspect returned parts, confidence, keyTimeline, and meter readings; benchmarked in CI via tools/meter_bench/."
+      ],
+      "uiDependency": {
+        "level": "boot_mount_only",
+        "detail": "Analysis factories are pure (serializable via toString() into a Blob Worker); loading them requires the `lab` room chunk."
+      },
+      "agentAddressability": {
+        "readiness": "requires_thin_adapter",
+        "note": "Extremely valuable analytical capability for an AI agent (auto-slicing takes, detecting form/key/meter before arranging). Keep the proper noun 'Taktometer' intact."
+      }
+    },
+    {
+      "id": "nodal.backend.model_synthesis_and_installation",
+      "domain": "nodal_and_psylab",
+      "purpose": "Inspect and drive the Nodal Center backend: instrument model (including built-in Troodle), physical/modal DSP synthesis (`xensonar-nodal-instrument-v1` AudioWorklet), Nodal patch library, admission gate, and live installation bridge.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_global",
+      "inputs": {
+        "backend": "window.XenSonarNodalBackend.{ version, model, synthesis, library, installation }",
+        "liveRuntime": "createNodalLiveRuntime({ model, kernelFactory }) -> { createPlayer, diagnostics }",
+        "admissionGate": "createNodalAdmissionGate({ maxVoices, maxCost, acquire })",
+        "uiNavEvents": "xensonar:nodal-open-designer, xensonar:nodal-open-melodic"
+      },
+      "preconditions": [
+        "Main bundle loaded for XenSonarNodalBackend; Nodal room UI (`js-020-xen-room-nodal`) loads lazily on first room visit.",
+        "Real-time voice playback requires active AudioContext + AudioWorklet."
+      ],
+      "stateMutations": [
+        "Updates Nodal patch library, allocates admitted voices within DSP cost budget, caches hold PCM (`globalThis.__XenNodalHoldPCM`), emits `xensonar:nodal-melodic-changed`."
+      ],
+      "outputs": "Nodal instrument plans, AudioWorklet audio output, admission/voice diagnostics, and Melodic/RFL-usable `nodal:*` preset IDs.",
+      "entryPoints": [
+        {
+          "file": "src/nodal/05_installation_bridge.js",
+          "line": 265,
+          "symbol": "window.XenSonarNodalBackend",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/nodal/04b_live_player_and_admission.js",
+          "line": 34,
+          "symbol": "createNodalLiveRuntime",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/nodal/01_instrument_model.js",
+          "line": 1295,
+          "symbol": "globalThis.__XenNodalBuiltinTroodle",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/nodal/12_surface_runtime.js",
+          "line": 299,
+          "symbol": "globalThis.__XenNodalHoldPCM",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/ts/runtime/room3ResidentExcitation.ts",
+          "line": 1,
+          "symbol": "__XenTs_room3ResidentExcitation",
+          "scope": "ts_core_module"
+        }
+      ],
+      "verification": [
+        "Inspect window.XenSonarNodalBackend.library and installation snapshot.",
+        "Inspect runtime diagnostics() and __XenNodalContracts validation."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "Backend model/synthesis/library are globally accessible via window.XenSonarNodalBackend; Nodal playfield ball/cosmos drag interactions are UI-bound."
+      },
+      "agentAddressability": {
+        "readiness": "ready_now",
+        "note": "window.XenSonarNodalBackend is explicitly structured as a frozen facade."
+      }
+    },
+    {
+      "id": "psylab.synth.engine_patches_and_fx",
+      "domain": "nodal_and_psylab",
+      "purpose": "Synthesize 56-parameter microtonal Psy Lab voices (`xen-psylab-v1` AudioWorklet), list/apply factory and user patches, render offline Psy FX, and host Psy Lab as a live synth lane or Multitrack track FX.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_bundle_scope",
+      "inputs": {
+        "roomExport": "{ XenPsyLabRoom, PsyEngine, LiveHost, fxRender, fxPatches, fxBus, gridHz, gridRes }",
+        "parameters": "56 indexed parameters (PsyParamIndex) with defined RANGES and unit conversions (toUnit/fromUnit)"
+      },
+      "preconditions": [
+        "Lazy room chunk `psylab` (`js-020c-xen-room-psylab`) must be loaded via __XenLazyLoader.loadRoom('psylab').",
+        "AudioContext required for live AudioWorklet execution."
+      ],
+      "stateMutations": [
+        "Updates PsyEngine AudioWorklet params, persists user patches to localStorage, sustains/triggers voices via LiveHost."
+      ],
+      "outputs": "Live AudioWorklet audio, offline-rendered Psy FX buffers (`fxRender`), and patch catalog (`fxPatches()`).",
+      "entryPoints": [
+        {
+          "file": "src/post-oct/034b-xen-room-psylab-ui.js",
+          "line": 625,
+          "symbol": "Room chunk frozen export (PsyEngine, LiveHost, fxRender, fxPatches, fxBus, gridHz, gridRes)",
+          "scope": "lazy_room_export"
+        },
+        {
+          "file": "src/ts/psylab/psylabContracts.ts",
+          "line": 1,
+          "symbol": "__XenPsyLabContracts",
+          "scope": "ts_lazy_room_module"
+        }
+      ],
+      "verification": [
+        "Load chunk via __XenLazyLoader.loadRoom('psylab'), call fxPatches(), and validate patch/trigger inputs with __XenPsyLabContracts."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "PsyEngine, LiveHost, fxRender, and fxPatches are cleanly exported from the lazy room chunk without requiring Mandala UI interaction."
+      },
+      "agentAddressability": {
+        "readiness": "requires_thin_adapter",
+        "note": "Directly callable once the `psylab` chunk is loaded via __XenLazyLoader.loadRoom('psylab')."
+      }
+    },
+    {
+      "id": "xenpolar.variante.room",
+      "domain": "nodal_and_psylab",
+      "purpose": "Deferred Variante / XenPolar spatial-polar audio/visual room connecting to the live master input via __xenMultitrackBridge (with standalone AudioContext fallback).",
+      "epistemicStatus": "plausible_unverified",
+      "addressability": "unverified_or_opaque",
+      "inputs": {
+        "contracts": "Polar params, grid, and agent models defined in src/ts/xenpolar/xenpolarContracts.ts (PolarStepIndex, PolarCanvasX/Y, PolarAgentId)"
+      },
+      "preconditions": [
+        "Cold by contract while closed; compiled from generated bundle `src/post-oct/035-xen-room-xenpolar.js` on first room open."
+      ],
+      "stateMutations": [
+        "Not fully traced in Phase I because `035-xen-room-xenpolar.js` is a pre-bundled esbuild output generated from `tools/variante/`."
+      ],
+      "outputs": "Interactive polar canvas & master-tapped audio/agent modulation (exact exported action surface not yet empirically audited).",
+      "entryPoints": [
+        {
+          "file": "src/post-oct/035-xen-room-xenpolar.js",
+          "line": 4,
+          "symbol": "__xenVariante",
+          "scope": "lazy_room_export"
+        },
+        {
+          "file": "src/ts/xenpolar/xenpolarContracts.ts",
+          "line": 1,
+          "symbol": "__XenPolarContracts",
+          "scope": "ts_lazy_room_module"
+        }
+      ],
+      "verification": [
+        "Load via __XenLazyLoader.loadRoom('xenpolar') and inspect exported keys; validate payloads against __XenPolarContracts."
+      ],
+      "uiDependency": {
+        "level": "dialog_or_canvas_bound",
+        "detail": "Generated UI room bundle; internal imperative hooks were not audited in Phase I."
+      },
+      "agentAddressability": {
+        "readiness": "not_yet_established",
+        "note": "Marked plausible_unverified pending dedicated audit of `tools/variante/` source or runtime export inspection."
+      }
+    },
+    {
+      "id": "multitrack.inbox.ingest_and_tempo_detect",
+      "domain": "multitrack",
+      "purpose": "Queue audio stems, clips, drum/bass bounces, or live takes into the Multitrack room's durable IndexedDB inbox (`xensonar-multitrack-v1`), optionally detect source tempo, and notify the Multitrack timeline to consume them.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_global",
+      "inputs": {
+        "send": "{ channels: Float32Array[], sampleRate: number, name: string, origin: string, bpm?: number, startBeat?: number, enqueue?: boolean }",
+        "sendBlob": "(blob: Blob, meta: object)",
+        "detectTempo": "(channels, sampleRate)",
+        "take": "none -> Promise<InboxItem[]>"
+      },
+      "preconditions": [
+        "IndexedDB `xensonar-multitrack-v1` available; does NOT require Room V to be currently mounted (items wait in inbox)."
+      ],
+      "stateMutations": [
+        "Writes queued clip items into IndexedDB `xensonar-multitrack-v1` (`projects` store inbox key) and dispatches `xensonar:multitrack-inbox`."
+      ],
+      "outputs": "Durable inbox item receipt, pending count (`count()`), storage usage (`usage()`), or detected BPM.",
+      "entryPoints": [
+        {
+          "file": "src/post-oct/033-xen-multitrack-shared.js",
+          "line": 153,
+          "symbol": "globalThis.__XenMultitrackInbox",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Check await globalThis.__XenMultitrackInbox.count() before/after send().",
+        "Validate consumed items in __XenRuntimeHygiene.boundaryShadow() (`multitrack.inbox.consume`)."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "Fully headless durable queue; Room V automatically consumes queued clips when mounted."
+      },
+      "agentAddressability": {
+        "readiness": "ready_now",
+        "note": "Directly callable global ingestion channel for assembling multi-track arrangements from any upstream engine."
+      }
+    },
+    {
+      "id": "multitrack.roundtrip.wave_editor_clip_edit",
+      "domain": "multitrack",
+      "purpose": "Coordinate an atomic, scoped round-trip edit of a single Multitrack clip inside the Wave Editor without overwriting existing audio or queuing duplicate tracks, rejecting commits if the source clip changed.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_global",
+      "inputs": {
+        "open": "(file: Blob|File, meta: { materialRecipeJson?, songParts?, beatsPerBar?, clipId, trackId, ... })",
+        "apply": "(editedPayload)",
+        "cancel": "none",
+        "status": "none -> { active: boolean, phase: 'idle'|'opening'|'editing'|'saving', clipId, ... }"
+      },
+      "preconditions": [
+        "No other round-trip session currently active (`status().active === false`)."
+      ],
+      "stateMutations": [
+        "Maintains RAM-only round-trip session state, emits `xensonar:multitrack:roundtrip-state` and `xensonar:multitrack:roundtrip-navigate`, commits updated clip atomically to IDB."
+      ],
+      "outputs": "Round-trip receipt (`takeReceipt()`) or error message (`takeError()`) and previous project snapshot for Undo.",
+      "entryPoints": [
+        {
+          "file": "src/post-oct/033-xen-multitrack-shared.js",
+          "line": 304,
+          "symbol": "globalThis.__XenMultitrackRoundTrip",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Inspect globalThis.__XenMultitrackRoundTrip.status(), clipIdentity(clip), and takeReceipt()."
+      ],
+      "uiDependency": {
+        "level": "boot_mount_only",
+        "detail": "State machine is globally exposed; opening the Wave Editor view dispatches room navigation events."
+      },
+      "agentAddressability": {
+        "readiness": "ready_now",
+        "note": "Protocol is explicitly exposed on globalThis with atomic conflict protection."
+      }
+    },
+    {
+      "id": "multitrack.timeline.arrangement_and_mixdown",
+      "domain": "multitrack",
+      "purpose": "Arrange clips across tracks with fades (linear/equal-power/S-curve), per-track EQ/FX (lowCut, highCut, drive, echo, reverb, spiral bus, Psy Lab FX), breakpoint automation (volume, pan, reverb), Master Strip (glue, tape, air, ceiling), live mic capture (`__XenAudioCapture`), and offline LUFS mixdown / ZIP stem export.",
+      "epistemicStatus": "verified",
+      "addressability": "ui_bound_only",
+      "inputs": {
+        "projectModel": "Project JSON in IndexedDB `xensonar-multitrack-v1` (bpm 20..400, beatsPerBar, tracks[], clips[], markers[], masterStrip)",
+        "audioCapture": "globalThis.__XenAudioCapture.{ attach(ctx, stream), finish(handle), constraints(deviceId?) }",
+        "nodeFx": "Room chunk export `NodeFx` ({ buildSpiralBus, buildMasterStrip, ... })"
+      },
+      "preconditions": [
+        "Lazy room chunk `multitrack` (`js-020b-xen-room-multitrack`) loaded for timeline UI and DSP helpers.",
+        "Project stored in `xensonar-multitrack-v1`; audio clips resolved from material library."
+      ],
+      "stateMutations": [
+        "Persists Multitrack arrangement project in IndexedDB `xensonar-multitrack-v1`; triggers WAV/ZIP downloads or sends master mix to Wave Editor."
+      ],
+      "outputs": "Persisted arrangement project, stereo LUFS-finished offline mixdown WAV, ZIP bundle of stems, or captured stereo Float32Array buffers.",
+      "entryPoints": [
+        {
+          "file": "src/post-oct/032-xen-room-multitrack.js",
+          "line": 618,
+          "symbol": "Room chunk frozen export (XenMultitrackRoom, NodeFx)",
+          "scope": "lazy_room_export"
+        },
+        {
+          "file": "src/post-oct/032-xen-room-multitrack-dsp.js",
+          "line": 101,
+          "symbol": "sanitize / loadProject / saveProject",
+          "scope": "lazy_room_lexical"
+        },
+        {
+          "file": "src/post-oct/033-xen-multitrack-shared.js",
+          "line": 384,
+          "symbol": "globalThis.__XenAudioCapture",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/ts/multitrack/multitrackContracts.ts",
+          "line": 1,
+          "symbol": "__XenMultitrackContracts",
+          "scope": "ts_core_module"
+        }
+      ],
+      "verification": [
+        "Read saved project from IndexedDB `xensonar-multitrack-v1` and validate via __XenMultitrackContracts.",
+        "Check __XenRuntimeHygiene.boundaryShadow() for `multitrack.project.load`."
+      ],
+      "uiDependency": {
+        "level": "dialog_or_canvas_bound",
+        "detail": "Track/clip manipulation, bounce/freeze, and mixdown export handlers live inside React component `XenMultitrackRoom` (some actions use `window.prompt`/`window.confirm`)."
+      },
+      "agentAddressability": {
+        "readiness": "requires_ui_decoupling",
+        "note": "An agent can write validated project JSON directly into `xensonar-multitrack-v1` or queue clips via `__XenMultitrackInbox`, but invoking offline mixdown/freeze programmatically requires decoupling handlers from `XenMultitrackRoom`."
+      }
+    },
+    {
+      "id": "recording.master.take_and_long_archive",
+      "domain": "recording_and_export",
+      "purpose": "Record the full Live Room stereo mix (with or without drums) in RAM up to 15 min with automatic lossless chunked disk archival up to 2 hours (`xensonar-master-long-sessions-v1`), place live markers, analyze take grid/song-part crops, export WAV or FLAC (16/24-bit), or send takes to Wave Editor / Multitrack / Material Track.",
+      "epistemicStatus": "verified",
+      "addressability": "ui_bound_only",
+      "inputs": {
+        "recorderHook": "startRecording, stopRecording, discardRecording, addRecordingMarker, setRecordingSourceMode, setLongSessionMode, downloadRecordingWav, downloadRecordingCropWav, downloadRecordingFlac, sendRecordingToMaterialForge, analyzeTakeGrid, addSongPartsAsCrops",
+        "encoders": "globalThis.__XenWav.encodePcm16Blob(channelData, sr), globalThis.__XenFlacEncode"
+      },
+      "preconditions": [
+        "Master Recorder React hook mounted in Live Room; AudioContext active.",
+        "FLAC / WAV encoders available on globalThis."
+      ],
+      "stateMutations": [
+        "Spools chunked PCM into IndexedDB `xensonar-master-long-sessions-v1` and `xensonar-mru01-flac-temp-v1`; emits `xensonar:long-archives-changed`; triggers file downloads or cross-room handoffs."
+      ],
+      "outputs": "Recorded stereo take, marker timeline, WAV/FLAC Blobs, or handoff into Wave Editor / Multitrack / Material Library.",
+      "entryPoints": [
+        {
+          "file": "src/audio/03_recorder.js",
+          "line": 2250,
+          "symbol": "startRecording / stopRecording / downloadRecordingWav / downloadRecordingFlac",
+          "scope": "react_hook"
+        },
+        {
+          "file": "src/audio/03_recorder.js",
+          "line": 261,
+          "symbol": "globalThis.__XenLiveRecClock",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/audio/00_dsp_primitives.js",
+          "line": 1439,
+          "symbol": "globalThis.__XenWav",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/audio/03_flac_encoder.js",
+          "line": 306,
+          "symbol": "globalThis.__XenFlacEncode",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Inspect globalThis.__XenLiveRecClock and recordingState.isRecording.",
+        "Validate exported WAV header/byteLength via __XenDataContractsV1.describeWavBlob()."
+      ],
+      "uiDependency": {
+        "level": "dialog_or_canvas_bound",
+        "detail": "Start/stop/export lifecycle is held inside a React hook in `03_recorder.js`; WAV/FLAC encoders themselves are headless globals."
+      },
+      "agentAddressability": {
+        "readiness": "requires_ui_decoupling",
+        "note": "Encoders (`__XenWav`, `__XenFlacEncode`) are ready now; starting/stopping Master Recording programmatically requires lifting the hook controller onto a stable runtime service."
+      }
+    },
+    {
+      "id": "recording.stems.parallel_capture_to_multitrack",
+      "domain": "recording_and_export",
+      "purpose": "Record isolated multi-stem audio tracks (split by role: Instruments/Drone/Rhythm/Space, or by instrument; tapped before or after EQ) up to 5 minutes—standalone or synced to Master Take—and deliver them as separate tracks to Multitrack.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_global",
+      "inputs": {
+        "configure": "(setupPatch: { split?, tap?, withTake?, roles?, ... })",
+        "start": "(opts?: { keep?: boolean, forTake?: boolean }) => Promise",
+        "stop": "() => Promise<{ session, stems, seconds } | deliveryResult>",
+        "sendKept": "(opts?: { name?: string }) => Promise",
+        "cancel": "() => Promise",
+        "followTake": "(active: boolean)"
+      },
+      "preconditions": [
+        "Live Room audio bus active with stem taps registered via `globalThis.__XenLiveStemSource`."
+      ],
+      "stateMutations": [
+        "Writes stem PCM archives via `__xenLongMasterPCM`, transitions phase (`idle` -> `starting` -> `recording` -> `finalizing` -> `kept` / `sending` -> `idle`), queues stem tracks into `__XenMultitrackInbox`."
+      ],
+      "outputs": "Per-stem peak/duration metadata and multi-track inbox items in Room V (`xensonar-multitrack-v1`).",
+      "entryPoints": [
+        {
+          "file": "src/post-oct/036-xen-stem-recorder.js",
+          "line": 282,
+          "symbol": "globalThis.__XenStemRecorder",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/app/forge/01_room_shell.js",
+          "line": 2017,
+          "symbol": "globalThis.__XenLiveStemSource",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Read globalThis.__XenStemRecorder.snapshot() (phase, ms, stems[].peak) and verify delivered stem count in __XenMultitrackInbox.count()."
+      ],
+      "uiDependency": {
+        "level": "boot_mount_only",
+        "detail": "Audio tap registration requires Live Room mount; configure/start/stop/sendKept/cancel are directly callable on globalThis.__XenStemRecorder."
+      },
+      "agentAddressability": {
+        "readiness": "ready_now",
+        "note": "Clean, self-contained global state machine with referentially stable snapshot() and subscribe()."
+      }
+    },
+    {
+      "id": "persistence.sessions.v2_meta_store",
+      "domain": "recording_and_export",
+      "purpose": "Save, load, reorder, and maintain Live Room musical sessions (Quick Rack items, grid profile with Bass Grid edits, drum workspace, room settings, loop bar edits, session takes, and Mixing Desk state).",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_bundle_scope",
+      "inputs": {
+        "store": "__XenMetaSessions.{ snapshot, capture/save/load, fromQuick, diagnostics, activeSessionTakeIds, fastBootEnabled, isDormant }",
+        "bootStatus": "window.__XenM13BootStatus(), window.__XenM9ArchiveStatus()"
+      },
+      "preconditions": [
+        "localStorage and IndexedDB `xensonar-meta-archive-m9` available; Main Room attached for live capture/restore."
+      ],
+      "stateMutations": [
+        "Persists session metadata to localStorage and archive records to `xensonar-meta-archive-m9`; restores Live Room parameters, Quick Rack selections, and Mixing Desk state."
+      ],
+      "outputs": "Session snapshot objects, missing-reference diagnostics (`diagnostics()`), and boot/archive status readouts.",
+      "entryPoints": [
+        {
+          "file": "src/mix/03_meta_menu__after_v2-session-store.js",
+          "line": 1,
+          "symbol": "__XenMetaSessions",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/sessions/v2-session-store.js",
+          "line": 2275,
+          "symbol": "fromQuick / diagnostics (__createXenMetaSessionStore)",
+          "scope": "main_bundle_lexical"
+        },
+        {
+          "file": "src/mix/03_meta_menu__after_v2-session-store.js",
+          "line": 90,
+          "symbol": "window.__XenM13BootStatus / window.__XenM9ArchiveStatus",
+          "scope": "globalThis"
+        }
+      ],
+      "verification": [
+        "Call window.__XenM13BootStatus() and inspect __XenMetaSessions.diagnostics() for zero broken references."
+      ],
+      "uiDependency": {
+        "level": "boot_mount_only",
+        "detail": "Store logic is independent of DOM clicks, though live capture reads from mounted __XenMainRoomSessionBridge."
+      },
+      "agentAddressability": {
+        "readiness": "requires_thin_adapter",
+        "note": "Exposing __XenMetaSessions lets an agent checkpoint and recall entire musical setups safely."
+      }
+    },
+    {
+      "id": "persistence.package_station.xenpack_archive",
+      "domain": "recording_and_export",
+      "purpose": "Export, inspect, verify, preview, and restore full or selectively scoped XenSonar workspace archives (`.xenpack` v4 binary format) across all localStorage keys and IndexedDB databases, and optimize/prune orphaned storage.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_global",
+      "inputs": {
+        "api": "globalThis.__XenPackageStation4.{ catalogue, catalogueAudio, catalogueInspect, optimizeStorage, prepare, prepareXmemLab, previewRestore, restoreXmemLab, verify, inspect, stats, diagnostics }"
+      },
+      "preconditions": [
+        "Lazy getter on `globalThis.__XenPackageStation4` automatically compiles `package-station` chunk on first property access."
+      ],
+      "stateMutations": [
+        "Reads/writes across all categorized IndexedDB databases and localStorage namespaces; `optimizeStorage()` trims donors/compacts assets/prunes orphans and emits `xensonar:donor-library-changed`."
+      ],
+      "outputs": "Binary `.xenpack` archive blobs, workspace storage catalogue, verification reports, and storage optimization metrics `{ beforeBytes, afterBytes, savedBytes, trimmedDonors, compactedAssets, prunedOrphans }`.",
+      "entryPoints": [
+        {
+          "file": "src/package_station/00_lazy_boot.js",
+          "line": 12,
+          "symbol": "globalThis.__XenPackageStation4 (lazy getter)",
+          "scope": "globalThis_lazy"
+        },
+        {
+          "file": "src/package_station/01_binary_archive.js",
+          "line": 1801,
+          "symbol": "catalogue / optimizeStorage / prepare / verify / inspect (__createXenPackageStation4)",
+          "scope": "lazy_chunk_export"
+        },
+        {
+          "file": "src/package_station/02_export_selection.js",
+          "line": 73,
+          "symbol": "Export category scope classifier",
+          "scope": "lazy_chunk_lexical"
+        }
+      ],
+      "verification": [
+        "Call globalThis.__XenPackageStation4.verify(file) and inspect diagnostics() / stats()."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "Completely headless binary archive & storage-management service accessed via lazy global getter."
+      },
+      "agentAddressability": {
+        "readiness": "ready_now",
+        "note": "Ideal for agent backup/restore checkpoints and workspace auditing."
+      }
+    },
+    {
+      "id": "infra.runtime.lazy_loader_room_bus_and_shadow",
+      "domain": "recording_and_export",
+      "purpose": "Load deferred studio rooms/chunks/functions on demand, deliver cross-room handoffs with TTL mailboxes across lazy mounts, inspect the 23-database IndexedDB catalog and storage headroom, and read contract boundary shadow validation results.",
+      "epistemicStatus": "verified",
+      "addressability": "directly_callable_global",
+      "inputs": {
+        "lazyLoader": "window.__XenLazyLoader.{ loadRoom(id), loadChunk(id), loadFunction(id), isLoaded(kind, id), status(), report() }",
+        "roomBus": "globalThis.__XenRoomBus.{ publish, subscribe, deliver, consume, pending, history }",
+        "hygiene": "globalThis.__XenRuntimeHygiene.boundaryShadow()",
+        "versionedStore": "__XenTs_versionedStore.{ XEN_IDB_CATALOG, getIdbDescriptor, estimateStorageHeadroom }"
+      },
+      "preconditions": [
+        "Startup runtime initialized (available immediately on boot)."
+      ],
+      "stateMutations": [
+        "Evaluates lazy `<script type=\"application/x-xensonar-room\">` payloads on demand; queues/drains topic mailboxes on `__XenRoomBus`."
+      ],
+      "outputs": "Loaded room module exports, delivery acceptance Promise<boolean>, 23-DB schema catalog, and shadow validation pass/drift counts.",
+      "entryPoints": [
+        {
+          "file": "src/startup/00_room_and_function_dispatch.js",
+          "line": 204,
+          "symbol": "window.__XenLazyLoader / window.__XenRoomChunks",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/startup/02_runtime_hygiene.js",
+          "line": 656,
+          "symbol": "globalThis.__XenRoomBus",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/startup/02_runtime_hygiene.js",
+          "line": 667,
+          "symbol": "globalThis.__XenRuntimeHygiene",
+          "scope": "globalThis"
+        },
+        {
+          "file": "src/ts/runtime/versionedStore.ts",
+          "line": 341,
+          "symbol": "XEN_IDB_CATALOG",
+          "scope": "ts_core_module"
+        }
+      ],
+      "verification": [
+        "Call window.__XenLazyLoader.status(), globalThis.__XenRoomBus.history(), and globalThis.__XenRuntimeHygiene.boundaryShadow()."
+      ],
+      "uiDependency": {
+        "level": "none",
+        "detail": "Pure runtime infrastructure; zero DOM dependencies."
+      },
+      "agentAddressability": {
+        "readiness": "ready_now",
+        "note": "Forms the backbone of any future AI agent harness for bootstrapping lazy rooms and verifying cross-room contract health."
+      }
+    }
+  ],
+  "proposedFutureHarnessInterfaces": [
+    {
+      "id": "proposed.harness.facade_v1",
+      "epistemicStatus": "proposed_interface",
+      "implemented": false,
+      "purpose": "Single frozen window.__XenAgentHarness facade aggregating read-only state introspection and validated musical commands over existing bundle-lexical owners without touching hot audio paths.",
+      "wrapsExistingCapabilities": [
+        "live.room.session_bridge_capture_restore",
+        "tuning.live_grid.inspect_and_set",
+        "tuning.scala.import_export",
+        "rhythm.tempo_map.live_clock_and_ramps",
+        "rhythm.drums.pattern_manager_and_eq",
+        "rhythm.bass.daw_transforms_and_grid",
+        "material.library.register_and_validate",
+        "forge.workspace.state_and_tools",
+        "forge.carrier.projection_and_output_routing",
+        "wave.core.pcm_document_editing",
+        "wave.analysis.song_structure_taktometer_and_tonal_map",
+        "multitrack.inbox.ingest_and_tempo_detect",
+        "recording.stems.parallel_capture_to_multitrack",
+        "persistence.sessions.v2_meta_store"
+      ],
+      "designConstraints": [
+        "Must never bypass __XenDataContractsV1 or room TypeScript contracts.",
+        "Must stay strictly in COLD control plane—never allocate or poll inside AudioWorklet or RAF render loops.",
+        "Must require explicit user audio-unlock gesture before real-time playback, while allowing offline synthesis/analysis/arrangement headlessly."
+      ]
+    },
+    {
+      "id": "proposed.harness.live_performance_trigger_adapter",
+      "epistemicStatus": "proposed_interface",
+      "implemented": false,
+      "purpose": "Command adapter decoupling Live Room note triggers (Keyboard step index / Hz + velocity + duration), Wave Starter ripple coordinates, and Master Recorder start/stop from React component closures.",
+      "wrapsExistingCapabilities": [
+        "live.playfield.performance_and_voices",
+        "recording.master.take_and_long_archive",
+        "rfl.scheduler_and_direct_synthesis"
+      ],
+      "designConstraints": [
+        "Must honor voice admission gates and key-ownership invariants (no stuck keys or orphan voices).",
+        "Must route through existing React state owners or lifted store actions rather than duplicating audio graphs."
+      ]
+    },
+    {
+      "id": "proposed.harness.headless_multitrack_renderer",
+      "epistemicStatus": "proposed_interface",
+      "implemented": false,
+      "purpose": "Expose Multitrack project load/edit/save and offline LUFS mixdown/ZIP export as headless async functions decoupled from React dialog prompts (window.prompt/window.confirm).",
+      "wrapsExistingCapabilities": [
+        "multitrack.timeline.arrangement_and_mixdown",
+        "multitrack.inbox.ingest_and_tempo_detect"
+      ],
+      "designConstraints": [
+        "Must validate every project mutation through __XenMultitrackContracts before writing to xensonar-multitrack-v1."
+      ]
+    }
+  ]
+}

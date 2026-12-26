@@ -1,0 +1,115 @@
+# XenSonar — Empirical Evidence Ledger & Investigation Boundaries (Phase I)
+
+## 1. Inspected Workspace Baseline
+
+| Property | Recorded Value |
+| :--- | :--- |
+| **Inspection Date** | `2026-12-26T09:22:00-08:00` |
+| **Git Commit Hash** | **Unavailable in sandbox** (`git status` returned `fatal: not a git repository (or any of the parent directories): .git` — AI Studio runs on a synced workspace copy without `.git` metadata). |
+| **Compiled `index.html` Size** | `11,025,972` bytes (`10,767.6 KB`) |
+| **Compiled `index.html` SHA-256** | `a6e3abf0afe23f4dbb3774ad1b50b099efffe405f2b21159a2ae6a8cd1bcca09` |
+| **`source-manifest.json` Topology** | `129` sections, `548` source files |
+| **TypeScript Core Barrel (`src/ts/index.ts`)** | `52` exported modules compiled into `__XenCore` |
+| **IndexedDB Catalog (`XEN_IDB_CATALOG`)** | `23` catalogued databases (`src/ts/runtime/versionedStore.ts:315-353`) |
+| **CustomEvent Bus Topics** | `49` distinct `xensonar:*` / `xensonar-*` `CustomEvent` names verified across `src/` |
+
+---
+
+## 2. Epistemic Classification Summary
+
+### 2.1 Verified Existing Functionality (`epistemicStatus: "verified"`)
+All 36 capabilities in `capabilities.json` marked `"verified"` (out of 37 catalogued capabilities, plus 3 segregated proposed interfaces) were confirmed directly by reading source files in `src/` and verifying exact file paths, line numbers, exported symbols, parameter bounds, IndexedDB database names, and CustomEvent names:
+
+- **Tier 1 (`directly_callable_global`) — 15 verified capabilities:**
+  - `live.mix.pan_and_bass_duck`: `src/mix/01_pan.js:266,319` (`globalThis.__XenBassDuck`)
+  - `live.mix.equalizer`: `src/mix/01_pan.js:322` (`globalThis.XenSonarEQ`), `src/quickrack/equalizer/eq-ui.js:425` (`__XenEqFlyout`)
+  - `live.mix.dj_mixing_desk`: `src/ui/07b_dj_mix_stage_deck_and_api.js:1883-1884` (`window.__XenDjStage`, `window.__XenMixingDesk`)
+  - `tuning.live_grid.inspect_and_set`: `src/post-oct/038-xen-grid-modes.js:681-729` (`globalThis.__XenLiveGrid`)
+  - `rfl.hold_engine_and_thunder_patterns`: `src/runtime/instrument/09b_sample_clock_and_hold.js:82-85,671-672` (`globalThis.__XenHoldPatternMemory`, `globalThis.__XenHoldPatternPlan`), `src/ui/09_hold_interval.js:10,56` (`__XenHoldInterval`)
+  - `forge.stamp_library.builtin_and_custom`: `src/app/forge/03_spectral_grid_and_archives.js:1635` (`__XenForgeStampLibrary`) + `src/ts/runtime/spectralStampLibrary.ts`
+  - `forge.donor.library_and_rich_transfer`: `src/forge/ui/02_donor_routing_and_hearing.js:252` (`globalThis.__XenDonorAccess`), `src/storage/01_donor_library.js:168` (`globalThis.__XenDonorLibrary`), `src/forge/rich_transfer/01_rich_transfer_dsp.js:885` (`globalThis.createRichTransferDSP`)
+  - `wave.core.pcm_document_editing`: `src/post-oct/015-xen-wave-editor-w01-modules.js:1326` (`root.__XenWaveCoreW01`), `src/post-oct/015d-xen-wave-ui-structure-and-project-w01.js:1341` (`root.__XenWaveUIW01`)
+  - `wave.dsp.fx_repair_and_structure_transfer`: `src/post-oct/015c-xen-wave-dsp-w01.js:3274` (`__XenWaveDSPW01`), `src/post-oct/015c-xen-wave-repair-w01.js:912` (`__XenWaveRepairDSP`), `src/post-oct/015c-xen-wave-structure-w01.js:2111` (`__XenWaveStructureDSP`), `src/quickrack/equalizer/eq-ui.js:162` (`__XenWaveOfflineEQ`)
+  - `nodal.backend.model_synthesis_and_installation`: `src/nodal/05_installation_bridge.js:265` (`window.XenSonarNodalBackend`), `src/nodal/01_instrument_model.js:1295` (`__XenNodalBuiltinTroodle`), `src/nodal/12_surface_runtime.js:299` (`__XenNodalHoldPCM`)
+  - `multitrack.inbox.ingest_and_tempo_detect`: `src/post-oct/033-xen-multitrack-shared.js:153-155` (`globalThis.__XenMultitrackInbox`)
+  - `multitrack.roundtrip.wave_editor_clip_edit`: `src/post-oct/033-xen-multitrack-shared.js:304-306` (`globalThis.__XenMultitrackRoundTrip`)
+  - `recording.stems.parallel_capture_to_multitrack`: `src/post-oct/036-xen-stem-recorder.js:282-286` (`globalThis.__XenStemRecorder`), `src/app/forge/01_room_shell.js:2017` (`__XenLiveStemSource`)
+  - `persistence.package_station.xenpack_archive`: `src/package_station/00_lazy_boot.js:12` (`globalThis.__XenPackageStation4`), `src/package_station/01_binary_archive.js:1801`
+  - `infra.runtime.lazy_loader_room_bus_and_shadow`: `src/startup/00_room_and_function_dispatch.js:203-213` (`window.__XenLazyLoader`), `src/startup/02_runtime_hygiene.js:656,667` (`__XenRoomBus`, `__XenRuntimeHygiene`)
+
+- **Tier 2 (`directly_callable_bundle_scope`) — 14 verified capabilities:**
+  - `live.room.session_bridge_capture_restore`: `src/mix/03_meta_menu__before_v2-session-store.js:30-85` (`__XenMainRoomSessionBridge`)
+  - `tuning.grid_resolver.pure_math`: `src/ts/runtime/microtonalGridResolver.ts:126-436`
+  - `tuning.scala.import_export`: `src/myzel/01c_scala_tuning_and_workbench.js:16,66,90,129`
+  - `tuning.user_modes.workbench`: `src/post-oct/038-xen-grid-modes.js:84-145`
+  - `material.library.register_and_validate`: `src/audio/materialPackage.js:82`, `src/audio/01b_material_library_and_rfl_bank.js:241,305`, `src/contracts/01_asset_contract.js:9-103`
+  - `forge.workspace.state_and_tools`: `src/app/forge/05_forge_state_and_analysis.js:388`, `src/ts/forge/forgeStateReducers.ts`
+  - `forge.carrier.projection_and_output_routing`: `src/forge/editor/06_output_routing.js:53,70,112,181,283,377`, `src/forge/analysis/06_polyphonic_transfer.js:25`, `src/ts/forge/carrierOutputRouting.ts`, `src/ts/forge/carrierNoteProjection.ts`
+  - `rhythm.tempo_map.live_clock_and_ramps`: `src/rhythm/liveTempoMap.js:11-283`
+  - `rhythm.drums.pattern_manager_and_eq`: `src/rhythm/05_canonical_selection.js:9`, `src/rhythm/04c_drum_scheduler_and_transport.js:1`, `src/ts/runtime/drumEqAndBeatLibrary.ts`
+  - `rhythm.drums.dub_echo`: `src/rhythm/02_bass_and_rack.js:165-393`
+  - `rhythm.bass.daw_transforms_and_grid`: `src/ts/bass/bassDawTools.ts:95-381`, `src/rhythm/02_bass_and_rack.js:27,48`, `src/handoff/00_chat_feature_addons.js:67`
+  - `wave.analysis.song_structure_taktometer_and_tonal_map`: `src/rooms/00_song_parts.js:191,296`, `src/rooms/02_lab_meter_and_parts.js:109`, `src/ts/wave/{songStructure,meterMap,tonalMap,partRelations,partReturn}.ts`
+  - `psylab.synth.engine_patches_and_fx`: `src/post-oct/034b-xen-room-psylab-ui.js:625`
+  - `persistence.sessions.v2_meta_store`: `src/mix/03_meta_menu__after_v2-session-store.js:1,90-93`, `src/sessions/v2-session-store.js:2275-2276`
+
+- **Tier 4 (`ui_bound_only`) — 7 verified capabilities with React/DOM/canvas coupling:**
+  - `live.playfield.performance_and_voices` (`src/rhythm/04_workspace_and_transport.js:1204-1292`, `src/runtime/01_instrument_state.js:307`)
+  - `rfl.scheduler_and_direct_synthesis` (`src/audio/03b_rfl_pattern_and_sample_playback.js:502`)
+  - `material.playback.parallel_runtime_and_lanes` (`src/audio/01c_rfl_preview_and_parallel_runtime.js:370`)
+  - `forge.melodic_loop.composer_and_storage` (`src/rooms/canonical.js:229`, `src/post-oct/005-xen-melodic-compact-idb01.js:314`)
+  - `wave.spectral_paint.sessions_and_material_graph` (`src/post-oct/015d-xen-wave-spaint-cursor-and-layers-w01.js:1083`, `src/post-oct/015d-xen-wave-material-store-w01.js:535`)
+  - `multitrack.timeline.arrangement_and_mixdown` (`src/post-oct/032-xen-room-multitrack.js:75-618`, `src/post-oct/032-xen-room-multitrack-dsp.js:101-116`)
+  - `recording.master.take_and_long_archive` (`src/audio/03_recorder.js:2250-2290`)
+
+---
+
+### 2.2 Plausible, Not Yet Fully Verified Functionality (`epistemicStatus: "plausible_unverified"`)
+
+| Area | Source Files | Why Unverified in Phase I |
+| :--- | :--- | :--- |
+| **XenPolar / Variante Room (`xenpolar.variante.room`)** | `src/post-oct/035-xen-room-xenpolar.js`, `src/ts/xenpolar/xenpolarContracts.ts` | `035-xen-room-xenpolar.js` is a generated esbuild bundle ported from `tools/variante/`; its contract types were verified, but its exported runtime action methods were not invoked or fully unpacked. |
+| **Per-Band EQ Mutation Methods on `XenSonarEQ`** | `src/mix/01_pan.js:322`, `src/quickrack/equalizer/` | `XenSonarEQ.bind()` and `XenSonarEQ.capture()` were directly verified; exact programmatic band-gain write methods inside `eq-core` were not audited line-by-line. |
+| **Dual Donor A+B Assembly Workbench Internals** | `src/rooms/04_lab_dual_donor_workbench.js`, `src/05_dual_donor.js` | Confirmed present (`xensonar:forge:accept-prepared-donor` at `:534`, IDB `xensonar-dual-donor-material-f35636`), but internal region-blending call signatures were not mapped to individual capabilities. |
+| **Desktop / Electron Native Bridges & VST Plugin Host** | `src/package_station/03_desktop_library_sync.js`, `src/post-oct/015c-xen-wave-dsp-w01.js:3295` (`__XenDesktop?.wavePlugin`) | Conditionally active only under Electron/desktop runtime; browser-only sandbox cannot execute desktop IPC paths. |
+| **Legacy Short-Symbol Helpers in `js-010-main-bundle`** | Remaining minified-origin files (e.g., `src/app/forge/04_profiles_and_body_models.js`, `src/audio/01_voice_and_rfl_ownership.js`, `src/rhythm/03_live_drum_bodies.js`) | High-level owners and TypeScript runtime modules were mapped, while individual internal 2–3 letter helper functions still undergoing parallel TS refactoring on other branches were deliberately not hardcoded as stable entry points. |
+
+---
+
+### 2.3 Proposed Future Interfaces (`epistemicStatus: "proposed_interface"`)
+Three future harness surfaces are recorded strictly inside `capabilities.json -> proposedFutureHarnessInterfaces` (with `"implemented": false`) and Section 3 of `CAPABILITY_MAP.md`:
+1. `proposed.harness.facade_v1` — Frozen cold-plane `window.__XenAgentHarness` wrapping Tier-1 & Tier-2 capabilities.
+2. `proposed.harness.live_performance_trigger_adapter` — Decoupled Live Room voice trigger & Master Recorder command controller.
+3. `proposed.harness.headless_multitrack_renderer` — Prompt-free Multitrack project edit & offline LUFS mixdown/ZIP export service.
+
+---
+
+## 3. Verified IndexedDB Storage Topology (`XEN_IDB_CATALOG`)
+
+Verified in `src/ts/runtime/versionedStore.ts:315-353` (23 databases total):
+
+| Category | Databases (Store Names) |
+| :--- | :--- |
+| **Active Core (9)** | `xensonar-drum-config-library` (`drumConfigs`), `xensonar-melodic-compact-v1` (`projects`, `instruments`, `working`, `control`), `xensonar-melodic-metadata-m6` (`entries`, `control`), `xensonar-melodic-samples` (`samples`, v3), `xensonar-meta-archive-m9` (`control`, `recordsA`, `recordsB`, `catalogA`, `catalogB`), `xensonar-multitrack-v1` (`projects`), `xensonar-thunder-hold-pattern-plans-v1` (`plans`), `xensonar-thunder-hold-patterns-v1` (`patterns`), `xensonar-xmem-root-follow-bank-v1` (`head`, `configs`) |
+| **Forge & Material (9)** | `xensonar-canonical-forge-projects` (`canonicalForgeProjects`), `xensonar-dual-donor-material-f35636` (`sessions`), `xensonar-material-graph-v1` (`clips`, `links`, `recipes`), `xensonar-material-library` (`materials`), `xensonar-spectral-forge-custom-stamps` (`customStamps`), `xensonar-spectral-forge-experiment-state` (`records`), `xensonar-spectral-forge-material-intake-v1` (`records`), `xensonar-spectral-forge-projects` (`forgeProjects`), `xensonar.fractalia.material-experiments` (`states`) |
+| **Spool / Long PCM (3)** | `xensonar-master-long-sessions-v1` (`pcm`, `takes`), `xensonar-mru01-flac-temp-v1` (`chunks`), `xensonar-package-station-v4-transport` (`chunks`, `files`) |
+| **Historical Melodic Layers (2)** | `xensonar-xmem-melodic-repository-pilot-v1` (`records`, `control`), `xensonar-xmem-melodic-stage-v1` (`projects`, `control`) |
+
+---
+
+## 4. Investigation Boundaries & Methodological Limits
+
+1. **Static-First Empirical Verification:** All file paths, line numbers, symbols, and contracts were verified directly against `src/` files on disk, supplemented by automated JSON validation and source-reference spot-checking.
+2. **No Runtime Mutation / No Build Changes:** Per the strict conflict-avoidance mandate, zero files outside `docs/agent-harness/` were modified, no runtime probes were injected into `src/`, and `index.html` was not rebuilt.
+3. **Audio-Thread & Worklet Internals:** AudioWorklet processors (`xensonar-nodal-instrument-v1`, `xen-psylab-v1`, `xen-mt-capture`, Entrophon, resident granular RFL) were verified at their JS host/control boundaries rather than via live DSP waveform benchmarking.
+4. **Git Push / Sync Boundary:** Because this AI Studio workspace has no `.git` repository directory, direct `git pull` / `git push` commands cannot execute from the shell. Synchronization to GitHub `main` must be performed through AI Studio's GitHub sync workflow after confirming only `docs/agent-harness/*` artifacts are staged.
+
+---
+
+## 5. Automated Spot-Check & Validation Record
+
+Every entry point recorded in `docs/agent-harness/capabilities.json` was validated programmatically via Node.js:
+- JSON syntax & schema completeness across all capabilities and proposed interfaces.
+- File existence check for 100% of referenced `entryPoints[].file` paths.
+- Line-bounds and symbol-substring presence verification within ±2 lines of every cited `entryPoints[].line`.
+- Confirmation that no runtime files were touched during this phase.
