@@ -110,9 +110,18 @@ Rule set by the owner: no real function may be missing, the old structure may. T
 
 features.tsv applies this rule to the 173 files marked Ohne Gegenstück or Prüfen. Im Kern-Build erreichbar follows the imports from main.tsx and cuts the ones that R20 P2 guards with XENSONAR_EXTRAS_ENABLED or XENSONAR_CORE_TEST_BUILD.
 
-- Wiederherstellen: the meta presets. The 21 presets, the randomizer and the roulette were part of the normal sound palette. They are already absent from the W31 HTML of 2026-11-08. No note about the removal was found.
-- Regler prüfen: MyzelEnhancerControls. Values such as post-FX depth still reach the current sound path, but no control sets them.
-- Eigene Entscheidung: Jump Run, external devices, family apps and the arena. They were separate extras that the core build switched off.
-- Vorhanden and Darf fehlen: the function exists, or the file had no musical function of its own.
+Result: no function has to be restored.
+
+- Ersetzt: the meta presets belonged to the wheel. Today's Wheel of Fortune has its own randomizer. An earlier version of this table wrongly listed them as missing, because it searched for the old name.
+- Vorhanden: the overtone arpeggio, with a new scheduler.
+- Darf fehlen: not docked in the current interface, or without a musical function of its own. This includes Jump Run by owner decision. The Myzel enhancer view was retired on purpose, but its values still act as fixed settings and must stay.
 
 Files are grouped by role, path and users. Not every file was read line by line. Restore functions as new typed modules under src/ts on top of the current setters. Do not copy the old boundary files.
+
+## Fifth stage: code that only looks alive
+
+The test for a real function is a control or an effect at the end of the chain, not a mention in reachable code. tools/slim/zombie_props.cjs follows property names through state, bundles and props to that end. handed-on.tsv lists 498 of 17,025 names that are handed on and never used, for main at b2526b010.
+
+31 of these names were callbacks bound to controls in R20 P2. Most belong to the retired enhancer view. Bass clips are renamed in the Meta Editor and crops are exported by the recorder. The remaining ones were not each traced to a replacement.
+
+The list holds candidates, not proofs. Check persistence, saved sessions and side effects before deleting anything. Exports of TypeScript modules appear too, because the bundle hands them on.
