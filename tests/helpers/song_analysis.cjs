@@ -7,12 +7,19 @@ const { compileOne } = require('../../tools/ts_module.cjs');
 require('../../src/audio/00_dsp_primitives.js');
 const src = (p) => fs.readFileSync(path.resolve(__dirname, '../../src/rooms', p), 'utf8');
 const compiled = compileOne(path.resolve(__dirname, '../../src/ts/wave/songStructure.ts'));
-const structure = new Function(compiled + '\nreturn __XenTs_songStructure.createSongStructure;')();
+const {
+  createSongStructure: structure,
+  createMeterMap,
+  meterRuns,
+} = new Function(compiled + '\nreturn __XenTs_songStructure;')();
 module.exports = new Function(
   extract(src('00_meter_analysis.js'), '__xenMeterAnalysisFactory') +
     '\n' +
     extract(src('00_song_parts.js'), '__xenSongPartsFactory') +
     '\nconst M=__xenMeterAnalysisFactory(),structure=(' +
     structure.toString() +
-    ')();return {M,S:__xenSongPartsFactory(M,structure),structure};',
+    ')(),meterMap=(' +
+    createMeterMap.toString() +
+    ')();return {M,S:__xenSongPartsFactory(M,structure,meterMap),structure,meterMap};',
 )();
+module.exports.meterRuns = meterRuns;

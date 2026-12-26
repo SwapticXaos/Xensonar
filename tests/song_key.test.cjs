@@ -39,7 +39,7 @@ const makeSnap=(latest=null)=>{
   'const __xenSongPartsEdit=__xenSongPartsEditFactory(STORE);\n'+
   snapNames.map(n=>extract(lab,n)).join('\n')+
   '\nreturn {gesture:__xenSnapMaskGesture,setMode:m=>__xenSongPartsEdit.setSnapMode(m)};';
- const api=new Function('STORE','__xenSongPartsLatest','__xenMeterAnalysis',code)(store,latest,M);
+ const api=new Function('STORE','__xenSongPartsLatest','__xenMeterAnalysis','__XenTs_songStructure',code)(store,latest,M,require('./helpers/song_analysis.cjs'));
  return (range,drag,meta,mode,total,source)=>{
   api.setMode(mode);
   const patches=[];
@@ -60,4 +60,13 @@ test('with a song grid the mask follows the Taktometer bar step cleanly',()=>{
  const source={sourceAsset:{}},f=makeSnap({asset:source.sourceAsset,result:{ok:true,rhythmic:true,grid:{bars:[0,2,4],segments:[0,.5,1,1.5,2],barSec:2,segmentsPerBar:4}}});
  const r=f({startSec:4,durationSec:12},{mode:'resize-end',originalMask:{startSec:4,durationSec:20}},{bars:10,guideSegments:4},'bar',100,source);
  assert.equal(r.range.durationSec,12);assert.equal(r.patch.bars,6);assert.equal(r.patch.guideSegments,4);
+});
+test('mixed bar snap follows the local five-count span and updates the Taktometer',()=>{
+ const source={sourceAsset:{}},grid={mixed:true,bars:[0,2,4.5,7,9],segments:Array.from({length:19},(_,i)=>i/2),barSec:2,segmentsPerBar:4};
+ const f=makeSnap({asset:source.sourceAsset,result:{ok:true,rhythmic:true,grid}});
+ const r=f({startSec:2,durationSec:2.35},{mode:'resize-end',originalMask:{startSec:2,durationSec:2}},{bars:1,guideSegments:4},'bar',9,source);
+ assert.equal(r.range.durationSec,2.5);
+ assert.equal(r.patch.guideSegments,5);
+ assert.equal(r.patch.bars,1);
+ assert.equal(r.patch.bpm,120);
 });

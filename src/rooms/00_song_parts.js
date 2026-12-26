@@ -6,7 +6,7 @@
  *  - otherwise: tempo from several windows -> beat tracking (dynamic programming, follows drift) -> bar length and downbeat
  *    -> features per bar (8 bands, chroma, level, onset density) -> novelty -> boundaries on bar lines -> letters by similarity.
  * Pure functions; analyze() runs in a Blob worker on a decimated copy, boundaries are snapped to real attacks afterwards. */
-function __xenSongPartsFactory(meter,structure){
+function __xenSongPartsFactory(meter,structure,meterMap){
  const I=meter.internals,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const COLORS=['#38bdf8','#f472b6','#a3e635','#fbbf24','#a78bfa','#2dd4bf','#fb923c','#f87171','#818cf8','#e879f9','#facc15','#4ade80'];
  const letter=i=>i<26?String.fromCharCode(65+i):String.fromCharCode(65+i%26)+Math.floor(i/26+1);
@@ -202,7 +202,10 @@ function __xenSongPartsFactory(meter,structure){
     const pos=new Array(S).fill(0),cnt=new Array(S).fill(0);hc.forEach((h,i)=>{pos[i%S]+=(h-m)/sd;cnt[i%S]++});let bv=-Infinity;for(let p=0;p<S;p++){const sc=v.positions[p]+1.2*(cnt[p]?pos[p]/cnt[p]:0);if(sc>bv){bv=sc;ph=p}}}
    for(let i=ph;i<cb.length;i+=S)downs.push(cb[i]);segGrid=cb;
   }else{for(let i=bl.phase;i<beats.length;i+=St)downs.push(beats[i]);segGrid=beats}
-  const barDur=T*St,lastEnd=downs[downs.length-1]+barDur;
+  const barDur=T*St,step=barDur/S;
+  const map=meterMap.detect(F,segGrid,S,step);
+  if(map){downs.length=0;for(const t of map.downs)downs.push(t)}
+  const lastEnd=downs[downs.length-1]+(map?.sizes[downs.length-1]??S)*step;
   if(sections){const units=[];for(let i=0;i+1<segGrid.length;i++)if(segGrid[i]>=0&&segGrid[i+1]<=D)units.push([segGrid[i],segGrid[i+1]]);
    return {ok:true,rhythmic:true,durationSec:D,segmentsPerBar:S,bpm:60/(T*bl.level),sections:footeSections(fr,F,units,downs,barDur,sections).map(t=>Math.round(t*1000)/1000)}}
   const bars=[];for(let i=0;i<downs.length;i++){const a=downs[i],b=i+1<downs.length?downs[i+1]:lastEnd;if(b<=D+barDur*.25)bars.push([a,Math.min(b,D)])}
@@ -211,20 +214,21 @@ function __xenSongPartsFactory(meter,structure){
   const vs=unitVectors(fr,F,bars),B=vs.length;
   const dm=profileDistance(distMatrix(phraseSmooth(vs,clamp(Math.round(6/barDur),1,4))),B,2);
   const bd=structure.segment(distMatrix(vs),dm,B,barDur,Math.max(2,Math.ceil((mainMinSec>0?mainMinSec:Math.max(10,D/20))/barDur)));
-  const {parts:lp,novelty}=bd;
-  const fullBar=b=>b[1]-b[0]>=barDur*.9;
+  const {novelty}=bd,lp=map?meterMap.split(bd.parts,map.sizes):bd.parts;
+
   const parts=lp.map((p,i)=>{
-   const first=bars[p.a],last=bars[p.b-1];let whole=0;for(let j=p.a;j<p.b;j++)if(fullBar(bars[j]))whole++;
+   const size=map?.sizes[p.a]??S,localDur=size*step;
+   const first=bars[p.a],last=bars[p.b-1],fullBar=b=>b[1]-b[0]>=localDur*.9;
    const loopEnd=fullBar(last)?last[1]:bars[Math.max(p.a,p.b-2)][1];const nBars=Math.max(1,fullBar(last)?p.b-p.a:p.b-p.a-1);
    return {index:i,label:letter(p.label),colorIndex:p.label%COLORS.length,color:COLORS[p.label%COLORS.length],
-    startSec:i===0?0:first[0],endSec:i===lp.length-1?D:bars[p.b]?.[0]??D,loopStartSec:first[0],loopEndSec:Math.max(first[0]+barDur*.5,loopEnd),
-    bars:nBars,segments:nBars*S,segmentsPerBar:S,bpm:null,
-    subParts:(p.subs&&p.subs.length>1)?p.subs.map(([a,b])=>{const s0=bars[a][0],e0=bars[b-1][1];const n=Math.max(1,b-a);return {startSec:s0,endSec:bars[b]?.[0]??Math.min(D,e0),loopStartSec:s0,loopEndSec:Math.min(D,e0),bars:n,segments:n*S,segmentsPerBar:S,bpm:60*n*S/Math.max(1e-6,Math.min(D,e0)-s0)}}):null}});
+    startSec:i===0?0:first[0],endSec:i===lp.length-1?D:bars[p.b]?.[0]??D,loopStartSec:first[0],loopEndSec:Math.max(first[0]+localDur*.5,loopEnd),
+    bars:nBars,segments:nBars*size,segmentsPerBar:size,...(size!==S?{ownMeter:true}:{}),bpm:null,
+    subParts:(p.subs&&p.subs.length>1)?p.subs.map(([a,b])=>{const s0=bars[a][0],e0=bars[b-1][1];const n=Math.max(1,b-a);return {startSec:s0,endSec:bars[b]?.[0]??Math.min(D,e0),loopStartSec:s0,loopEndSec:Math.min(D,e0),bars:n,segments:n*size,segmentsPerBar:size,bpm:60*n*size/Math.max(1e-6,Math.min(D,e0)-s0)}}):null}});
   for(const p of parts)p.bpm=60*p.segments/(p.loopEndSec-p.loopStartSec);
   /* meter per part: a part may have its own bar (4/4 verse, 7/8 bridge). Same tatum, own bar length, own "1", own counting
      level; taken only when it explains the part clearly better than the song meter */
   let fastBeats=null,snapDowns=downs;const oddCandidates=[];
-  for(const p of parts){
+  if(!map)for(const p of parts){
    const pb=beats.filter(t=>t>=p.startSec-T*.3&&t<p.endSec-T*.3);if(pb.length<24)continue;
    const own=barLength(F,pb,T,fr);if(!own.scores||own.St===St||own.St%St===0||St%own.St===0)continue;   // 8 vs 4 is the same meter read twice
    const sOwn=own.scores[own.St]?.score??-Infinity,sSong=own.scores[St]?.score??-Infinity;if(!(sOwn>sSong+.25))continue;
@@ -249,11 +253,12 @@ function __xenSongPartsFactory(meter,structure){
    if(patch){segGrid=patch.beats;snapDowns=patch.downs}
   }
   // after a part with its own meter the song grid is shifted: the next part starts where the last bar of that part ends
-  for(let i=1;i<parts.length;i++){const a=parts[i-1],p=parts[i];if(!a.ownMeter||p.ownMeter||p.loopStartSec===a.loopEndSec)continue;
+  for(let i=1;!map&&i<parts.length;i++){const a=parts[i-1],p=parts[i];if(!a.ownMeter||p.ownMeter||p.loopStartSec===a.loopEndSec)continue;
    if(Math.abs(p.loopStartSec-a.loopEndSec)<barDur*.6){const start=a.loopEndSec,n=Math.max(1,Math.floor((p.endSec-start)/barDur+.25));
     Object.assign(p,{loopStartSec:start,loopEndSec:Math.min(D,start+n*barDur),bars:n,segments:n*S});p.bpm=60*p.segments/(p.loopEndSec-p.loopStartSec)}}
   // the grid for snapping and for edited parts: counting-level beats and bar lines (seconds, 1 ms)
-  const r3=t=>Math.round(t*1000)/1000,grid={segments:segGrid.filter(t=>t>=0&&t<=D).map(r3),bars:snapDowns.filter(t=>t>=0&&t<=D).map(r3),barSec:barDur,segmentsPerBar:S};
+  const snapMap=meterMap.grid(parts,segGrid,snapDowns,S);
+  const r3=t=>Math.round(t*1000)/1000,grid={mixed:snapMap.mixed,segments:snapMap.beats.filter(t=>t>=0&&t<=D).map(r3),bars:snapMap.downs.filter(t=>t>=0&&t<=D).map(r3),barSec:barDur,segmentsPerBar:S};
   return {ok:true,rhythmic:true,durationSec:D,grid,segmentsPerBar:S,groups:bl.groups,tatumsPerBar:St,bpm:60/(T*bl.level),tempo:tp,barCount:parts.reduce((sum,p)=>sum+p.bars,0),beats:beats.length,parts,novelty,keyChroma:keyTimeline(x,sr),...(debug?{debug:{bars,dm:Array.from(dm),threshold:bd.threshold,edges:bd.edges,contrast:bd.contrast}}:{})};
  }
  /* after the worker: put every loop edge on the real attack of the full-rate audio (sample exact, zero crossing) */
@@ -262,11 +267,21 @@ function __xenSongPartsFactory(meter,structure){
   const at=t=>{const a=I.attackBefore(x,sr,t,.03);return a!=null&&Math.abs(a-t)<.035?a:I.zeroCross(x,sr,t,.0007)};
   const total=asset.originalDuration??x.length/sr,fix=p=>{const s=at(p.loopStartSec),e=Math.min(total,at(p.loopEndSec));return {...p,loopStartSec:s,loopEndSec:e,bpm:60*p.segments/(e-s)}};
   const parts=result.parts.map(p=>({...fix(p),subParts:p.subParts?p.subParts.map(fix):null}));
+  if(result.grid?.mixed){
+   // Share the full-rate attack correction with both snap axes.
+   const anchors=new Map();
+   result.parts.forEach((p,i)=>{
+    anchors.set(Math.round(p.loopStartSec*1000),parts[i].loopStartSec);
+    anchors.set(Math.round(p.loopEndSec*1000),parts[i].loopEndSec);
+   });
+   const shift=t=>anchors.get(Math.round(t*1000))??t;
+   return {...result,parts,grid:{...result.grid,bars:result.grid.bars.map(shift),segments:result.grid.segments.map(shift)}};
+  }
   return {...result,parts};
  }
  return Object.freeze({analyze,decimate,snap,COLORS,letter,keyTimeline,keyOfChroma,keyOfRange,keyDistance});
 }
-const __xenSongParts=__xenSongPartsFactory(__xenMeterAnalysis,__XenTs_songStructure.createSongStructure());
+const __xenSongParts=__xenSongPartsFactory(__xenMeterAnalysis,__XenTs_songStructure.createSongStructure(),__XenTs_songStructure.createMeterMap());
 /* worker run (keeps the UI responsive on long songs); falls back to the main thread when Blob workers are unavailable */
 const __xenSliceYield=(()=>{let ch=null;const waits=[];return()=>new Promise(resolve=>{if(typeof MessageChannel==='undefined'){setTimeout(resolve,0);return}if(!ch){ch=new MessageChannel();ch.port1.onmessage=()=>{const w=waits.shift();if(w)w()}}waits.push(resolve);ch.port2.postMessage(0)})})();
 /* STAB-02: decimate() in slices of about 8 ms with a yield between them: identical output */
@@ -283,7 +298,7 @@ function __xenAnalyzeSongParts(asset,{signal,range=null,mainMinSec=null,sections
  const src=range?full.subarray(Math.floor(off*sr),Math.min(full.length,Math.ceil(range.endSec*sr))):full;
  /* STAB-02: the decimated copy is made in slices (same samples as decimate()); the page is not blocked for the whole file */
  const prep=__xenDecimateSliced(src,sr,signal);
- const code="'use strict';const meter=("+__xenMeterAnalysisFactory.toString()+")();const parts=("+__xenSongPartsFactory.toString()+")(meter,("+__XenTs_songStructure.createSongStructure.toString()+")());"+
+ const code="'use strict';const meter=("+__xenMeterAnalysisFactory.toString()+")();const parts=("+__xenSongPartsFactory.toString()+")(meter,("+__XenTs_songStructure.createSongStructure.toString()+")(),("+__XenTs_songStructure.createMeterMap.toString()+")());"+
   "self.onmessage=e=>{try{self.postMessage({result:parts.analyze(e.data)})}catch(err){self.postMessage({error:String(err&&err.message||err)})}};";
  const run=prep.then(dec=>{const d={...dec,mainMinSec,sections};return typeof Worker!=='undefined'&&typeof __xenRunBlobWorker==='function'
   ?__xenRunBlobWorker({code,payload:d,transfer:[d.samples.buffer],signal,timeoutMs:600000,name:'xensonar-song-parts',errorMessage:'Song analysis failed.'}).catch(error=>{if(error?.name==='AbortError')throw error;console.warn('[xensonar][song-parts] worker failed, main thread',error);return __xenSongParts.analyze({...__xenSongParts.decimate(src,sr),mainMinSec,sections})})

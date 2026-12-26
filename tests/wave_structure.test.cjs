@@ -195,3 +195,14 @@ test('Structure follows fractional mask bars and variable beat times through the
  assert.equal(r.stats.plan.at(-1).b,wave.length);
  assert.deepEqual(dsp.structureTiming({start:1,end:4.65,grid,snap:'off'}).labels,['Free']);
 });
+
+test('mixed grid uses full local bars for Beat and Bar, including clipped masks',()=>{
+ const grid={mixed:true,bars:[0,2,4.5,6.5],segments:Array.from({length:14},(_,i)=>i/2),segmentsPerBar:4};
+ for(const snap of ['beat','bar']){
+  const timing=dsp.structureTiming({start:0,end:6.5,snap,grid,steps:8});
+  assert.deepEqual(timing.labels,['B1','B2','B3']);
+  assert.deepEqual(timing.starts,[0,8,16]);
+  assert.deepEqual(dsp.structureTiming({start:0,end:6.5,snap,grid}).starts,[0,16,26]);
+  assert.deepEqual(dsp.structureTiming({start:2.5,end:6.5,snap,grid}).labels,['4 ct','B2']);
+ }
+});

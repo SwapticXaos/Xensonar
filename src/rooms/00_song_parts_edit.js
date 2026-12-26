@@ -168,9 +168,9 @@ function __xenSongPartsEditFactory(storage=null){
   const out=parts.map(clean),p=out[i];if(!p||!(nBars>0)||!Number.isFinite(nBars))return parts;const eps=.05;
   const bars=(grid?.bars??[]).filter(t=>t>p.startSec+eps&&t<p.endSec-eps),first=(grid?.bars??[]).find(t=>t>=p.startSec-eps)??p.startSec;
   let cuts;
-  if(Math.abs(nBars-Math.round(nBars))<1e-9)cuts=bars.filter(t=>Math.round((t-first)/Math.max(.05,grid?.barSec||2))%Math.round(nBars)===0);
+  if(Math.abs(nBars-Math.round(nBars))<1e-9)cuts=bars.filter((t,i)=>(grid?.mixed?i+(bars[0]===first?0:1):Math.round((t-first)/Math.max(.05,grid?.barSec||2)))%Math.round(nBars)===0);
   else{/* a fraction of bars (1.5, 2.25 …): counted in segments of the grid when it divides into whole segments, else in time */
-   const S=Math.max(1,grid?.segmentsPerBar||1),step=nBars*S,segs=(grid?.segments??[]).filter(t=>t>=first-eps&&t<p.endSec-eps);
+   const S=Math.max(1,p.segmentsPerBar||grid?.segmentsPerBar||1),step=nBars*S,segs=(grid?.segments??[]).filter(t=>t>=first-eps&&t<p.endSec-eps);
    if(segs.length&&Math.abs(step-Math.round(step))<.01){const n=Math.round(step);cuts=segs.filter((t,k)=>k>0&&k%n===0)}
    else{const len=nBars*Math.max(.05,grid?.barSec||2);cuts=[];for(let t=first+len;t<p.endSec-eps;t+=len)cuts.push(t)}}
   cuts=cuts.filter(t=>t>p.startSec+eps&&t<p.endSec-eps);if(!cuts.length)return parts;

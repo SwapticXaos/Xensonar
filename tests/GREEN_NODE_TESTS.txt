@@ -42,6 +42,7 @@ merge_eq_preference_bridge.test.cjs
 merge_package_snapshot_retry.cjs
 merge_pcm2_continuity.cjs
 meter_analysis.test.cjs
+meter_map.test.cjs
 ml_erase_01.test.cjs
 ml_noteclip_pink_02.test.cjs
 mt_parts_01.test.cjs

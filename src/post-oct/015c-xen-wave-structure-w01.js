@@ -763,11 +763,12 @@
     // bars. Keep line positions separate from the per-bar edit indices.
     function structureTiming({start,end,meta,grid,snap,choice='auto',steps='auto',shortest=end-start}){
       const duration=end-start;
-      const tracked=choice==='auto'&&snap==='beat'&&grid?.segments?.length>=2;
+      const tracked=choice==='auto'&&(snap==='beat'||(snap==='bar'&&grid?.mixed))&&grid?.segments?.length>=2;
       const manual=Number(choice)>0;
       const free=choice==='free'||choice==='auto'&&(!tracked&&(snap==='off'||!(meta?.bars>0)));
       const counts=Math.max(1,Math.round(Number(tracked?grid.segmentsPerBar:meta?.guideSegments||meta?.beatsPerBar)||1));
-      if(steps==='auto')steps=manual?16:counts*(counts<=4?4:counts<=8?2:1);
+      const autoSteps=steps==='auto';
+      if(autoSteps)steps=manual?16:counts*(counts<=4?4:counts<=8?2:1);
       const bars=[0],ticks=[0],labels=[],edges=[0],starts=[];
       const epsilon=Math.max(1e-6,1/(8000*shortest));
       const inside=x=>x>epsilon&&x<1-epsilon;
@@ -793,22 +794,35 @@
         while(hi-lo>1){const mid=(lo+hi)>>1;if(times[mid]<=t)lo=mid;else hi=mid}
         return lo+(t-times[lo])/Math.max(1e-9,times[hi]-times[lo]);
       };
+      // Resolve local widths from the full grid even when the mask starts
+      // or ends inside a bar. A complete odd bar is not a partial global bar.
+      let barIndex=0;
+      const localCounts=x=>{
+        if(!tracked||!grid.mixed||!grid.bars?.length)return counts;
+        const t=start+x*duration,lines=grid.bars;
+        while(barIndex+1<lines.length&&lines[barIndex+1]<=t)barIndex++;
+        if(barIndex+1>=lines.length||t<lines[barIndex])return counts;
+        const position=i=>beatAt((lines[i]-start)/duration);
+        return Math.max(1,Math.round(position(barIndex+1)-position(barIndex)));
+      };
       const budget=Math.max(512,bars.length-1);
       for(let i=0;i<bars.length-1;i++){
         starts.push(edges.length-1);
         const a=bars[i],b=bars[i+1];
 
-        const fraction=tracked?(beatAt(b)-beatAt(a))/counts:(b-a)*total;
+        const width=localCounts((a+b)/2);
+        const density=autoSteps&&width!==counts?width*(width<=4?4:width<=8?2:1):steps;
+        const fraction=tracked?(beatAt(b)-beatAt(a))/width:(b-a)*total;
         const partial=Math.abs(fraction-1)>.0001;
-        const amount=Math.round(fraction*counts*100)/100;
+        const amount=Math.round(fraction*width*100)/100;
         labels.push(free?'Free':partial?amount+' ct':'B'+(i+1));
-        const count=free?Math.max(1,Math.round(duration/.12)):Math.max(1,Math.round(steps*fraction));
+        const count=free?Math.max(1,Math.round(duration/.12)):Math.max(1,Math.round(density*fraction));
         const parts=Math.min(count,Math.max(1,Math.floor(limit*(b-a))),Math.max(1,Math.min(Math.round(b*budget)-(edges.length-1),budget-(edges.length-1)-(bars.length-i-2))));
         const firstBeat=tracked?beatAt(a):0;
         for(let j=1;j<parts;j++){
           let x=lerp(a,b,j/parts);
           if(tracked){
-            const times=grid.segments,p=firstBeat+fraction*counts*j/parts;
+            const times=grid.segments,p=firstBeat+fraction*width*j/parts;
             const k=Math.max(0,Math.min(times.length-2,Math.floor(p)));
             x=(lerp(times[k],times[k+1],p-k)-start)/duration;
           }

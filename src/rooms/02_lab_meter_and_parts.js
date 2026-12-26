@@ -263,7 +263,12 @@ function __xenSnapMaskGesture(range,drag,ctx){
  const total=Number(ctx?.total),lim=Number.isFinite(total)&&total>0?total:Infinity;
  const units=__xenTaktometerUnits(st.meta0,drag);
  let V=range;
- if(mode==='bar'||mode==='count'||mode==='segment'){
+ const mixedGrid=__xenAnalysisBeatGrid(ctx?.source);
+ const mapped=mixedGrid?.mixed&&(mode==='bar'||mode==='beat');
+ if(mapped){
+  const edge=drag.mode==='resize-start'?'start':drag.mode==='resize-end'?'end':drag.mode==='move'?'move':'both';
+  V=__xenSongPartsEdit.snapRange(range,mixedGrid,mode,edge,lim,drag.mode==='new'?drag.anchorTime:null);
+ }else if(mode==='bar'||mode==='count'||mode==='segment'){
   const unit=units?(mode==='bar'?units.barSec:units.segSec):0;
   if(unit>0)V=__xenSnapLattice(range,drag,unit,lim);
  }else if(mode==='beat'){
@@ -294,8 +299,19 @@ function __xenSnapMaskGesture(range,drag,ctx){
   if(s!==V.startSec||e!==end)V={startSec:Math.max(0,s),durationSec:Math.max(.05,Math.min(total,e)-Math.max(0,s))};
  }
  // TAKT-SNAP-01/04: the Taktometer count follows the stepped window without warping barSec / BPM
- const patch=drag.mode!=='move'?__xenTaktCountPatch(V.durationSec,units,mode):null;
- if(patch){const key=patch.bars+':'+V.durationSec.toFixed(4);if(key!==st.countKey){st.countKey=key;st.patched=true;ctx?.onMetaPatch?.(patch)}}
+ let patch=drag.mode!=='move'?__xenTaktCountPatch(V.durationSec,units,mode):null;
+ if(mapped&&drag.mode!=='move'){
+  const a=V.startSec,b=a+V.durationSec;
+  const runs=st.meterRuns??(st.meterRuns=__XenTs_songStructure.meterRuns(mixedGrid));
+  const run=runs.find(q=>a>=q.startSec-.035&&b<=q.endSec+.035);
+  const ticks=mixedGrid.segments;
+  const i=ticks.findIndex(t=>Math.abs(t-a)<.035),j=ticks.findIndex(t=>Math.abs(t-b)<.035);
+  // A single Taktometer cannot encode several meters. Preserve the count
+  // total across a change on the existing counting scale.
+  if(i>=0&&j>i)patch=__xenMeterAnalysis.metaPatch(j-i,run?.segmentsPerBar||units?.S||mixedGrid.segmentsPerBar,V.durationSec);
+  else if(run)patch=__xenMeterAnalysis.metaPatch(V.durationSec*run.bpm/60,run.segmentsPerBar,V.durationSec);
+ }
+ if(patch){const key=patch.guideSegments+':'+patch.bars+':'+V.durationSec.toFixed(4);if(key!==st.countKey){st.countKey=key;st.patched=true;ctx?.onMetaPatch?.(patch)}}
  return V;
 }
 /* SNAP-ALL-01: a cancelled gesture (Esc, blur, pointercancel) also gives the Taktometer its count back */
@@ -441,6 +457,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
   step()};
  P.useEffect(()=>E.subscribe(()=>setRev(v=>v+1)),[]);
  const snap=E.snapMode(),grid=r?.grid??null;
+ const runs=P.useMemo(()=>__XenTs_songStructure.meterRuns(grid),[grid]);
  const view=P.useMemo(()=>r?E.current(asset,r):{parts:[],edited:false},[r,asset,rev]);
  const [cutDrag,setCutDrag]=P.useState(null);
  const shown=drag?E.moveBoundary(view.parts,drag.i,drag.t,grid,snap,D):cutDrag?E.moveCut(view.parts,cutDrag.i,cutDrag.k,cutDrag.t,grid,snap,D):view.parts;
@@ -450,7 +467,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
  const timeAt=clientX=>{const rect=stripRef.current?.getBoundingClientRect();return rect?Math.max(0,Math.min(D,(clientX-rect.left)/Math.max(1,rect.width)*D)):0};
  const pct=v=>(D>0?v/D*100:0)+'%',clock=t=>{const r=Math.round(t);return Math.floor(r/60)+':'+String(r%60).padStart(2,'0')};
  const isActive=p=>!!fr&&Math.abs(fr.startSec-p.loopStartSec)<.02&&Math.abs(fr.startSec+fr.durationSec-p.loopEndSec)<.02;
- const infoBase=p=>p.segmentsPerBar>1?`${E.displayName(p)} · ${clock(p.startSec)}–${clock(p.endSec)} · ${p.bars} bars × ${p.segmentsPerBar}${(p.groups??r?.groups)?' ('+(p.groups??r.groups).join('+')+')':''} = ${p.segments} counts · ${p.bpm.toFixed(2)} BPM${p.ownMeter?' · own meter':''}${p.edited?' · edited':''}`:`${E.displayName(p)} · ${clock(p.startSec)}–${clock(p.endSec)} · no clear meter: 1 bar, 1 count`;
+ const infoBase=p=>p.segmentsPerBar>1?`${E.displayName(p)} · ${clock(p.startSec)}–${clock(p.endSec)} · ${p.bars} bars × ${p.segmentsPerBar}${(p.groups??(p.ownMeter?null:r?.groups))?' ('+(p.groups??r.groups).join('+')+')':''} = ${p.segments} counts · ${p.bpm.toFixed(2)} BPM${p.ownMeter?' · own meter':''}${p.edited?' · edited':''}`:`${E.displayName(p)} · ${clock(p.startSec)}–${clock(p.endSec)} · no clear meter: 1 bar, 1 count`;
  const info=p=>{const k=keyOf(p),t=E.tonalFor(asset,p),ag=__xenTonalAgreement(k,t);
   const other=!p.parent&&k&&k.clarity!=='unclear'?shown.find(q=>q!==p&&q.label===p.label&&(()=>{const k2=keyOf(q);return k2&&k2.clarity!=='unclear'&&k2.pc!==k.pc&&__xenSongParts.keyDistance(k,k2)>=2})()):null;
   return infoBase(p)+(k?' · '+keyText(k):'')+(other?' · other key than the '+p.label+' at '+clock(other.startSec):'')+(t?' · '+__xenTonalText(t)+(ag?' ('+ag+')':''):'')};
@@ -459,6 +476,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
     thin lines in the strip; the first click takes the whole part, a further click on it the section under the pointer */
  const subsOf=p=>(p.subParts??[]).map((q,k)=>({...q,label:q.tag??((p.tag||p.label)+E.subLetter(k)),name:p.name?E.sectionName(p,q):undefined,parent:p,segmentsPerBar:q.segmentsPerBar??p.segmentsPerBar,groups:p.groups,shade:q.shade??E.shade(p.color,k)}));
  const activeSub=shown.flatMap(subsOf).find(isActive)??null;
+ const activeRun=runs.find(isActive);
  const active=activeSub??shown.find(isActive)??null,letterList=[...new Set(shown.map(p=>p.label))];
  const clickPart=(p,event)=>{if(suppressPartClickRef.current){suppressPartClickRef.current=false;return}if(menu){setMenu(null);return}setNote('');
   // Shift + click: a section boundary right at the mouse (snapped) – "here" is where you click
@@ -650,7 +668,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
     mb('Duplicate',()=>runPartAudioOp(()=>onDuplicatePart?.({index:i,parts:shown,result:r})),{id:'duplicate',className:'xwe-song-menu-btn-dup',disabled:typeof onDuplicatePart!=='function',title:'Insert an exact audio copy of '+E.displayName(p)+' right after it (marks original & copies with *)'}),
     mb('Delete',()=>runPartAudioOp(()=>onDeletePart?.({index:i,parts:shown,result:r})),{id:'delete',className:'xwe-song-menu-btn-del',disabled:typeof onDeletePart!=='function'||shown.length<2,title:shown.length<2?'Cannot delete the only remaining part':'Delete '+E.displayName(p)+' and remove its audio from the song (Undo available)'})))})():null;
  const caption=tonalRun?'Key & scale (pitch lines): part '+(tonalRun.i+1)+' of '+tonalRun.n+' · '+tonalRun.label+' · '+tonalRun.pct+' % · ■ Key cancels':note?note:state.status==='ready'?'Song parts: analysis starts in a moment (it is kept for this song)':state.status==='running'?'Analyzing the whole song … (step by step, in the background)':state.status==='error'?state.error:
-  active?info(active):r?(r.rhythmic?`${shown.length} parts · ${letterList.length} kinds (${letterList.map(l=>shown.find(q=>q.label===l)?.name||l).join(' ')}) · ${r.segmentsPerBar} counts per bar · ${r.bpm.toFixed(2)} BPM · click a part`:'One part · '+(r.reason||'no clear meter')):'';
+  active?info(active):activeRun?`Meter · ${activeRun.bars} bars × ${activeRun.segmentsPerBar} counts · ${activeRun.bpm.toFixed(2)} BPM`:r?(r.rhythmic?`${shown.length} parts · ${letterList.length} kinds (${letterList.map(l=>shown.find(q=>q.label===l)?.name||l).join(' ')}) · ${runs.length>1?'mixed meter · '+runs.length+' spans':r.segmentsPerBar+' counts per bar · '+r.bpm.toFixed(2)+' BPM'} · click a part`:'One part · '+(r.reason||'no clear meter')):'';
  const pd=partDrag,pdTarget=pd?.target??null,pdActive=!!pd&&!!pdTarget&&!pdTarget.noop;
  const pdIsSwap=pdActive&&pdTarget.operation==='swap';
  const pdIsInsert=pdActive&&(pdTarget.operation==='insert-before'||pdTarget.operation==='insert-after');
@@ -685,7 +703,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
    h('span',{className:'xwe-song-tools'},
     canUndoReorder&&typeof onUndoReorder==='function'?h('button',{type:'button',className:'xwe-song-redo','data-xwe-song-undo':true,title:'Undo last song part arrangement (restores audio and parts)',onClick:()=>{const msg=onUndoReorder();if(typeof msg==='string'&&msg)setNote(msg)}},'↩ Undo'):null,
     view.edited?h('span',{className:'xwe-song-edited',title:'Your working copy of the parts (saved for this song). Right click a part → Reset to return to the analysis.'},'working copy'):null,
-    h('label',{className:'xwe-song-snap','data-xwe-snap-active':snap!=='off'?'true':'false',title:'Snap for dragging the purple loop mask (and part boundaries): Bar = current bar meter bars · Beat = analyzed BPM beats · Count = current bar meter counts (cell size) · Off = free'},
+    h('label',{className:'xwe-song-snap','data-xwe-snap-active':snap!=='off'?'true':'false',title:'Snap for dragging the purple loop mask (and part boundaries): Bar = local bars in mixed meter, otherwise Taktometer bars · Beat = analyzed BPM beats · Count = current bar meter counts (cell size) · Off = free'},
      h('svg',{className:'xwe-snap-icon','aria-hidden':true,focusable:'false',viewBox:'0 0 20 20',fill:'none',stroke:'currentColor',strokeWidth:2.1,strokeLinecap:'round',strokeLinejoin:'round'},
       h('path',{d:'M4 2.5v8.5a6 6 0 0 0 12 0V2.5'}),h('path',{d:'M2.5 2.5h3.5M14 2.5h3.5'}),h('path',{d:'M4 6.5h2.8M13.2 6.5h2.8'})),
      h('span',{className:'xwe-snap-label'},'Snap'),
@@ -701,6 +719,13 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
        h('ellipse',{cx:6.2,cy:14.6,rx:3.1,ry:2.3,transform:'rotate(-20 6.2 14.6)',fill:'currentColor',stroke:'none'})),
      h('span',{className:'xwe-key-label'},'Key')):null,
     asset?h('button',{type:'button',className:'xwe-song-redo','data-xwe-song-redo':true,disabled:state.status==='running',title:state.status==='ready'?'Analyze the song structure (parts, bars, BPM)':'Analyze the whole song again (your edited parts stay until you reset them)',onClick:()=>analyzeSong(state.status!=='ready')},'↻'):null)),
+  runs.length>1?h('div',{className:'xwe-meter-map',role:'group','aria-label':'Meter changes'},
+   ...runs.map((q,i)=>{
+    const title=clock(q.startSec)+'–'+clock(q.endSec)+' · '+q.bars+' bars × '+q.segmentsPerBar+' counts · '+q.bpm.toFixed(2)+' BPM';
+    return h('button',{key:q.startSec,type:'button','data-xwe-meter-run':q.segmentsPerBar,title,'aria-label':title,'aria-pressed':isActive(q),
+      style:{left:pct(q.startSec),width:pct(q.endSec-q.startSec)},onClick:()=>select({...q,label:"M"+(i+1)})},
+      q.segmentsPerBar,(q.endSec-q.startSec)/D>.1?' · '+q.bars+' bars':'')
+   })):null,
   state.status==='ready'?h('button',{type:'button',className:'xwe-song-strip xwe-song-start','data-xwe-song-start':true,title:'Analyze the song structure now: parts, bars, counts, BPM. Runs once in the background and is kept for this song.',onClick:()=>analyzeSong(false)},
    h('span',{className:'xwe-song-start-icon','aria-hidden':true},'▶'),'Analyzing the song structure … (click to start now)'):
   h('div',{ref:stripRef,className:'xwe-song-strip'+(pd?' is-part-dragging':''),role:'group','aria-label':'Song parts'},

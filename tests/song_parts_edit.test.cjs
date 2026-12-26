@@ -102,3 +102,11 @@ test('SONG-PART-TAGS-02: a mask belongs to the unit that CONTAINS it: section, e
  assert.equal(tag(20,28),'B','a part of B');assert.equal(tag(34,38),'A2');
  assert.equal(tag(12,20),null,'across A1 | B: no designation');assert.equal(tag(8.04,15.98),'A1b','grid edges are tolerated');
 });
+
+test('mixed grid subdivision counts local bar lines and local beats',()=>{
+ const E=factory(memStore());
+ const g={mixed:true,bars:[0,2,4.5,7,9.5,12,14],segments:Array.from({length:29},(_,i)=>i/2),barSec:2,segmentsPerBar:4};
+ const parts=E.normalize([{startSec:0,endSec:2,label:'A',segmentsPerBar:4},{startSec:2,endSec:12,label:'B',segmentsPerBar:5},{startSec:12,endSec:14,label:'A',segmentsPerBar:4}],g,14);
+ assert.deepEqual(E.subdivideEvery(parts,1,2,g,14)[1].cuts,[7]);
+ assert.deepEqual(E.subdivideEvery(parts,1,1.2,g,14)[1].cuts,[5,8,11]);
+});
