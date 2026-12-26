@@ -1,6 +1,6 @@
 # Konzept: Songstrukturanalyse, nächste Ausbaustufe
 
-Stand 26.12.2026, Branch `feature/song-structure-ts`, Basis `1084151`. Dieses Papier legt fest, was als Nächstes gebaut wird, in welcher Reihenfolge und woran wir Erfolg messen. Paket 0 ist bis auf die Zeitmarken umgesetzt, Paket 1 und 2 sind umgesetzt, der Blindtest steht aus.
+Stand 26.12.2026, Branch `feature/song-structure-ts`, Basis `1084151`. Dieses Papier legt fest, was als Nächstes gebaut wird, in welcher Reihenfolge und woran wir Erfolg messen. Paket 0 ist bis auf die Zeitmarken umgesetzt, Paket 1 und 2 sind umgesetzt. Der Blindtest fiel leicht positiv aus, beweist aber noch nichts.
 
 ## Kurzfassung
 
@@ -157,7 +157,7 @@ Ein Hörtest mit 18 Paaren liefert das Urteil des Nutzers. Die Paare sind bewuss
 - Bestehende Tests bleiben unverändert grün.
 - Blindtest: Paar-F1 steigt, Grenzen-F1 sinkt um höchstens 0,02.
 
-**Stand 26.12.2026:** umgesetzt, Blindtest offen.
+**Stand 26.12.2026:** umgesetzt, Blindtest ausgewertet.
 
 Der Hörtest brachte drei klare Regeln und eine Korrektur:
 
@@ -178,6 +178,12 @@ Die Funde „drei Halbtöne tiefer“ aus Paket 1 sind also keine Wiederkehr im 
 | MIDI mit veränderter Wiederkehr, erster Bestand | 3/6 | 4/6 |
 
 Nicht erreicht: umbesetzte Wiederkehr 7/9 (mehr würde Strophe und Refrain über denselben Akkorden verschmelzen) und transponierte Einzelakkorde (0/6, bewusst). Kurze Einzelteile werden weiter verschluckt. Die Suche nach langen Wiederholungen in der ganzen Taktmatrix ist nicht gebaut: Ihre transponierten Zusatzfunde hat der Hörtest nicht bestätigt.
+
+**Blindtest (12 Paare aus zwei zurückgelegten Songs, zufällig gezogen, überwiegend Streitfälle zwischen alt und neu):** alt 6 von 12, neu 8 von 12. In den acht Streitfällen lag die neue Version fünfmal richtig, die alte dreimal. Das zeigt in die richtige Richtung, ist bei dieser Menge aber nicht vom Zufall zu unterscheiden. Die ursprüngliche Abnahme (Paar-F1 und Grenzen-F1 im Blindtest) ist ohne vollständige Zeitmarken nicht prüfbar.
+
+- Alle drei neuen Fehler gehen in dieselbe Richtung: Die neue Version fasst zu viel zusammen. In allen dreien gilt das direkt verglichene Paar als nicht verwandt und bekommt den gemeinsamen Buchstaben erst über andere Mitglieder der Gruppe. Dort ist anzusetzen, aber mit neuem Material. Diese zwölf Paare sind als Blindtest verbraucht.
+- Der dritte zurückgelegte Song hat laut Analyse kein klares Metrum und zeigt deshalb gar keine Teile (Paket 5).
+- **Keine weiteren Hörtests mit dem Nutzer.** Künftige Prüfungen brauchen Musik mit veröffentlichten Strukturangaben, etwa aus dem SALAMI-Datensatz.
 
 ### Paket 3: Anzeige und Bearbeitung
 - Kennzeichnung, Tooltip und Auswahl der Lesart in `02_lab_meter_and_parts.js`.
