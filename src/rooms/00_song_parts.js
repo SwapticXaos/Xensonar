@@ -227,7 +227,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
   const vs=unitVectors(fr,F,bars),B=vs.length,onsets=relations.patterns(F.nl,F.nh,F.rate,F.t0,bars),measure=relations.pairing(vs,onsets,NMFCC);
   const dm=profileDistance(distMatrix(phraseSmooth(vs,clamp(Math.round(6/barDur),1,4))),B,2);
   const bd=structure.segment(distMatrix(vs),dm,B,barDur,Math.max(2,Math.ceil((mainMinSec>0?mainMinSec:Math.max(10,D/20))/barDur)),
-   (p,q,d)=>{const r=measure(p,q);return relations.judge(d,r)?r.harmony?.distance??null:null},(p,q)=>relations.clash(measure(p,q)));
+   (p,q,d)=>{const r=measure(p,q);return relations.judge(d,r)?r.harmony?.distance??null:null},(p,q)=>relations.clash(measure(p,q)),bars[0][0]<barDur/2);
   const {novelty}=bd,lp=map?meterMap.split(bd.parts,map.sizes):bd.parts;
 
   const parts=lp.map((p,i)=>{

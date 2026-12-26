@@ -1,6 +1,6 @@
 # Konzept: Songstrukturanalyse, nächste Ausbaustufe
 
-Stand 26.12.2026, Branch `feature/song-structure-ts`, Basis `1084151`. Dieses Papier legt fest, was als Nächstes gebaut wird, in welcher Reihenfolge und woran wir Erfolg messen. Paket 0 ist bis auf die Zeitmarken umgesetzt, Paket 1 bis 3 und 5 sind umgesetzt. Der Blindtest fiel leicht positiv aus, beweist aber noch nichts.
+Stand 26.12.2026, Branch `feature/song-structure-ts`, Basis `1084151`. Dieses Papier legt fest, was als Nächstes gebaut wird, in welcher Reihenfolge und woran wir Erfolg messen. Paket 0 ist bis auf die Zeitmarken umgesetzt, Paket 1 bis 5 sind umgesetzt. Der Blindtest fiel leicht positiv aus, beweist aber noch nichts.
 
 ## Kurzfassung
 
@@ -204,6 +204,20 @@ Nicht erreicht: umbesetzte Wiederkehr 7/9 (mehr würde Strophe und Refrain über
 
 *Abnahme:* Höchstens 5 der 42 Läufe mit überzähligen Schnitten (heute 23). Bekannte Untergrenzen in `song_structure.test.cjs` bleiben erhalten.
 
+**Stand 26.12.2026:** umgesetzt. Ziel um zwei Läufe verfehlt.
+
+- Ein Schnitt zwischen zwei Hälften, die die Analyse selbst für dasselbe hält, entfällt. Er bleibt nur, wenn eine Wiederkehr desselben Teils am selben Takt geschnitten ist oder die Hälften deutlich verschieden sind (Abstand ab 1).
+- Eine Wiederkehr des ersten Teils beginnt dort, wo auch der erste Teil begann, wenn die Takte dann eindeutig besser übereinander passen (höchstens ein Takt Verschiebung). Als Anker dient nur der Songanfang, und nur wenn das Taktraster dort beginnt: Andere Originale können selbst falsch geschnitten sein und zögen die Wiederkehr mit.
+
+| Messung | Vorher | Nachher |
+|---|---|---|
+| Läufe mit überzähligen Schnitten, ursprüngliche 14 Fälle (42 Läufe) | 23 | 7 |
+| dasselbe mit allen 16 Fällen (48 Läufe) | 26 | 10 |
+| `p7_4_rock`, 24 Varianten | 22 | 24 |
+| Innenschnitte in sieben echten Songs | 59 | 45 |
+
+Die sieben verbliebenen Läufe zeigen alle denselben Schnitt: Der letzte Refrain von Durchgang 2 weicht in den drei Schlusstakten ab. Bei den drei weiteren liegt eine Hauptgrenze daneben, kein Innenschnitt. Eine Schwelle nur für diesen einen Zufallswert wäre Überanpassung. Ob die verbliebenen Innenschnitte der echten Songs musikalisch stimmen, ist nicht geprüft.
+
 ### Paket 5: Schlagebene stabilisieren
 - Tempofenster, die sich nur um den Faktor zwei unterscheiden, gemeinsam zählen lassen statt gegeneinander. Danach erst die Schlagebene wählen.
 
@@ -223,7 +237,7 @@ Nicht erreicht: umbesetzte Wiederkehr 7/9 (mehr würde Strophe und Refrain über
 | 72 künstliche Klänge ohne Metrum von 200 s, fälschlich erkannt | 10 | 10 |
 | echte Songs mit Metrum | 9 von 10 | 10 von 10 |
 
-Die beiden restlichen Fehler bei `p7_4_rock` sind Teilgrenzen, die einen Takt zu früh liegen, kein Pulsfehler. Sie gehören zu Paket 4. Beim zehnten Song stimmt der Puls mit librosa überein (104 zu 103 BPM), die Taktlänge ist aber offen: Sechs und acht Zählzeiten liegen gleichauf. Unregelmäßige Anschläge und sprachähnliche Silben erhalten weiterhin manchmal ein Metrum. Das war schon vorher so.
+Die beiden restlichen Fehler bei `p7_4_rock` sind Teilgrenzen, die einen Takt zu früh liegen, kein Pulsfehler. Sie sind mit Paket 4 behoben. Beim zehnten Song stimmt der Puls mit librosa überein (104 zu 103 BPM), die Taktlänge ist aber offen: Sechs und acht Zählzeiten liegen gleichauf. Unregelmäßige Anschläge und sprachähnliche Silben erhalten weiterhin manchmal ein Metrum. Das war schon vorher so.
 
 ### Nicht Teil dieser Ausbaustufe
 Benennung als Strophe oder Refrain, Stimmentrennung, neuronale Modelle (Offline-Betrieb, Dateigröße) und die Punkte aus dem Tonal-Handoff.

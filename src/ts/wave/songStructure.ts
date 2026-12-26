@@ -5,7 +5,8 @@ export {createPartRelations} from './partRelations';
 // so keep its runtime dependencies local and pass both feature views explicitly.
 type Span = { a: number; b: number };
 // voice: sections that sound alike. A letter can hold several voices (variants).
-type Part = Span & { label: number; voice: number; pieces: Span[] };
+type Piece = Span & { voice: number };
+type Part = Span & { label: number; voice: number; pieces: Piece[] };
 type Matrix = Float64Array;
 
 export function createSongStructure() {
@@ -64,6 +65,8 @@ export function createSongStructure() {
     variant: (p: Span, q: Span, distance: number) => number | null = () => null,
     // Whether chords and sound both contradict a small distance.
     clash: (p: Span, q: Span) => boolean = () => false,
+    // The first bar is the true beginning, no bar was missed before it.
+    fromStart = false,
   ) {
     const minGap = Math.max(2, Math.min(8, Math.round(4 / barSec)));
     const median = (x: number[]) => x.sort((a, b) => a - b)[Math.floor(x.length / 2)] ?? 0;
@@ -154,7 +157,7 @@ export function createSongStructure() {
       fine: Part[] = [];
     let labels = 0;
     for (let i = 1; i < edges.length; i++) {
-      const span = { a: edges[i - 1], b: edges[i] };
+      const span: Piece = { a: edges[i - 1], b: edges[i], voice: -1 };
       let voice = -1,
         best = 0.42;
       voices.forEach(({ spans }, index) => {
@@ -189,6 +192,7 @@ export function createSongStructure() {
         voice = voices.length;
         voices.push({ label: label < 0 ? labels++ : label, spans: [], variant: label >= 0 });
       }
+      span.voice = voice;
       voices[voice].spans.push(span);
       const label = voices[voice].label,
         last = fine[fine.length - 1];
@@ -274,14 +278,56 @@ export function createSongStructure() {
       if (p.label === q.label && (p.voice === q.voice || Math.min(p.b - p.a, q.b - q.a) < minBars))
         append(p, main.splice(i, 1)[0]);
     }
+    // A return begins where the original began. Only the opening part has a
+    // start beyond doubt; any other original may be cut wrongly itself. Move a
+    // start by one bar if the bars then clearly match one by one.
+    const at = (i: number, j: number) => raw[i * bars + j];
+    main.forEach((p, k) => {
+      const q = main[0];
+      if (!fromStart || !k || q.voice !== p.voice) return;
+      const before = main[k - 1].pieces,
+        left = before[before.length - 1];
+      const n = Math.min(8, q.b - q.a, p.b - p.a) - 1;
+      if (n < 3) return;
+      const fit = (shift: number) => {
+        let sum = 0;
+        for (let i = 0; i < n; i++) sum += at(q.a + i, p.a + shift + i);
+        return sum / n;
+      };
+      const now = fit(0);
+      for (const shift of [-1, 1]) {
+        const start = p.a + shift;
+        if (start - left.a < 2 || p.pieces[0].b - start < 2) continue;
+        if (fit(shift) < now / 2 && at(q.a, start) < now / 2) {
+          main[k - 1].b = left.b = start;
+          p.a = p.pieces[0].a = start;
+          return;
+        }
+      }
+    });
+
+    // An inner cut between two halves of the same voice is mostly an accident
+    // of the performance. Keep it if another return is cut at the same bar, or
+    // if the halves differ plainly.
+    const cutsOf = (p: Part) => p.pieces.slice(1).map((x) => x.a - p.a);
+    const inner = main.map(cutsOf);
+    const calm = (p: Part, k: number) =>
+      p.pieces.reduce<Piece[]>((out, x) => {
+        const last = out[out.length - 1];
+        const echoed = main.some((q, j) => j !== k && q.label === p.label && inner[j].includes(x.a - p.a));
+        if (last && last.voice === x.voice && !echoed && distance(last, x) < 1) last.b = x.b;
+        else out.push({ ...x });
+        return out;
+      }, []);
     const ordered = new Map<number, number>();
-    const parts = main.map((p) => {
+    const parts = main.map((p, k) => {
+      const pieces = calm(p, k);
       if (!ordered.has(p.label)) ordered.set(p.label, ordered.size);
       return {
         a: p.a,
         b: p.b,
         label: ordered.get(p.label)!,
-        subs: p.pieces.length > 1 ? p.pieces.map((q) => [q.a, q.b]) : null,
+        subs: pieces.length > 1 ? pieces.map((q) => [q.a, q.b]) : null,
       };
     });
     return { parts, novelty, threshold, contrast, edges, distance };

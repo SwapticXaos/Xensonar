@@ -81,6 +81,7 @@ song_parts.test.cjs
 song_structure.test.cjs
 song_parts_edit.test.cjs
 song_pulse.test.cjs
+song_cuts.test.cjs
 stems_worklet.cjs
 t2_geometry_resize.test.cjs
 test_architecture_boundaries.cjs

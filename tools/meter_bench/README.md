@@ -66,6 +66,7 @@ Build-Werkzeuge aus `tools/slim`. Die Zeitmarken werden erst nach der Audioanaly
 
 Ausgangswerte vom 26.12.2026 (14 Fälle): Form 24/42, Grenzen-F1 0,938, Paar-F1 0,877, 23 Läufe mit überzähligen Schnitten.
 Mit Varianten (Paket 2, 16 Fälle): Form 34/48, Grenzen-F1 0,975, Paar-F1 0,954. Auf den ursprünglichen 14 Fällen 28/42.
+Nach Paket 4: 10 Läufe mit überzähligen Schnitten (vorher 26), übrige Werte gleich.
 In `last_plus_*` steht je Teil nur ein Akkord. Eine Transposition ist dort nicht belegbar und wird bewusst nicht erkannt.
 Einordnung und Ziele stehen in `docs/KONZEPT_SONGSTRUKTUR_2026-12-26.md`.
 
@@ -86,7 +87,7 @@ Mit den acht Arrangements aus `gen_prog.py`, FluidSynth, TimGM6mb und 44,1 kHz e
 `00de6af` 4/8 und das TypeScript-Modell 8/8 beim bestehenden `songParts`-Kriterium.
 Ein zweiter Durchgang mit `random.Random(seed + 247)` ergab ebenfalls 4/8 und 8/8.
 Eine Nachmessung am 26.12.2026 ergab im zweiten Durchgang 7/8. `p7_4_rock` reagiert empfindlich auf Zufallswert und
-Soundfont: 5 von 24 Varianten schlugen fehl, nach Paket 5 noch 2 (Details im Konzept).
+Soundfont: 5 von 24 Varianten schlugen fehl, nach Paket 5 noch 2, nach Paket 4 keine (Details im Konzept).
 Das Kriterium verlangt die Buchstabenfolge und Grenzen innerhalb von 1,5 Zählzeiten.
 Ein zusätzlicher Schlussrest von höchstens zwei Takten wird toleriert.
 Das Gesamtmetrum blieb jeweils bei 8/8. Die acht Arrangements dienten zur Entwicklung.
