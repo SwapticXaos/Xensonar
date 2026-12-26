@@ -137,7 +137,14 @@ Lehren für Paket 2:
 - **Harmonie braucht eine zweite Stimme, und auch die reicht nicht immer.** Dasselbe Akkordmuster in anderer Tonart kommt auf 0,13 bis 0,28, echte Wiederkehr mit neuer Besetzung auf bis zu 0,37. Die Klangfarbe überlappt ebenfalls: Fallen ab 1,62, echte Wiederkehr bis 1,67. Transponierte Treffer mit deutlich anderem Klang gehören deshalb als `open` markiert und dem Nutzer vorgelegt.
 - **Rhythmus taugt nur als Begründung,** nicht zur Entscheidung (AUC 0,70 bis 0,95).
 
-Die Abnahme auf Entwicklungssongs steht aus.
+**Erster Blick auf echte Aufnahmen (26.12.2026).** Zehn eigene Stücke des Nutzers, ohne Zeitmarken. Drei wurden vor jeder Auswertung per Dateihash als Blindtest zurückgelegt und bisher nicht analysiert. Die übrigen sieben liefen durch XenSonar und eine unabhängige librosa-Auswertung (CQT-Chroma, Wiederholungssuche über alle Transpositionen). Letztere ist eine zweite Meinung, keine Wahrheit.
+
+- **Transponierte Wiederkehr kommt vor.** Drei Passagen in zwei Songs kehren drei Halbtöne tiefer wieder (Ähnlichkeit 0,48 bis 0,69, Zufallsniveau p99 0,33 bis 0,41). XenSonar vergibt dort jeweils einen anderen Buchstaben.
+- **Zwei weitere Fehlerarten sind hier wahrscheinlich häufiger:** benachbarte Abschnitte mit gleicher Harmonie bekommen neue Buchstaben, und harmonisch verschiedene Abschnitte mit ähnlichem Klang bekommen denselben.
+- **Das Harmoniemaß aus Paket 1 stimmt mit der Gegenanalyse nur mäßig überein** (Rangkorrelation −0,64 über 427 Paare bei vergleichbarem Raster, −0,53 bei freiem Versatz). Die Laborwerte oben sind auf Studiomaterial nicht übertragbar.
+- **Vergleiche entlang erkannter Abschnitte greifen zu kurz.** Sind zwei Wiederholungen unterschiedlich geschnitten, reicht ein Takt Versatz nicht. Paket 2 sollte zusätzlich lange Wiederholungen in der ganzen Taktmatrix suchen und erst danach den Abschnitten zuordnen.
+
+Ein Hörtest mit 18 Paaren liefert das Urteil des Nutzers. Die Paare sind bewusst aus Streitfällen gewählt, dazu vier Kontrollen. Sie eignen sich zum Abstimmen, nicht als Fehlerquote. Die Abnahme von Paket 1 steht bis dahin aus.
 
 ### Paket 2: Identität und Hierarchie
 - Dreiwertige Entscheidung einführen, danach erst zusammenfassen.
