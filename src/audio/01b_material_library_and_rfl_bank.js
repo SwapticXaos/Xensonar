@@ -444,61 +444,36 @@ function mV(e) {
   return (uh(), TI.add(e), () => TI.delete(e));
 }
 /* xen-lazy:canonical */
+/* TS-MOD-41: Material origin & selection helpers delegated to src/ts/runtime/rflBankAndMaterialSelection.ts */
 function p0e(e) {
-  return (
-    e === "wave-material" ||
-    e === "microtonal-logic" ||
-    e === "legacy-forge" ||
-    e === "external" ||
-    e === "forge-workshop"
-  );
+  return __XenTs_rflBankAndMaterialSelection.isValidMaterialWorkspaceOrigin(e);
 }
 function h0e(e) {
-  if (e) {
-    if (p0e(e.workspaceOrigin)) return e.workspaceOrigin;
-    if (e.renderMode?.includes("microtonal-logic")) return "microtonal-logic";
-    if (e.renderMode?.includes("wave-material")) return "wave-material";
-    if (e.renderMode?.includes("legacy")) return "legacy-forge";
-  }
+  return __XenTs_rflBankAndMaterialSelection.inferMaterialWorkspaceOrigin(e);
 }
 function f0e(e) {
   return e ? Nx({ role: e.role, workspaceOrigin: h0e(e) }) : null;
 }
 function g0e(e, t, n) {
-  return e?.preferredMyzelGroup && n.some((r) => r.id === e.preferredMyzelGroup)
-    ? e.preferredMyzelGroup
-    : (t?.preferredMyzelGroup ?? null);
+  return __XenTs_rflBankAndMaterialSelection.resolveMaterialPreferredMyzelGroup(e, t, n);
 }
 function b0e(e, t) {
-  return t ? e.findIndex((n) => n.id === t) : -1;
+  return __XenTs_rflBankAndMaterialSelection.findMaterialEntryIndex(e, t);
 }
 function y0e(e) {
-  return e.requestedId ?? e.activeId ?? e.entries[0]?.id ?? "";
+  return __XenTs_rflBankAndMaterialSelection.resolveInitialMaterialManageId(e);
 }
 function S0e(e, t) {
-  return e[Math.min(Math.max(t, 0), Math.max(0, e.length - 1))] ?? e[t - 1] ?? null;
+  return __XenTs_rflBankAndMaterialSelection.selectFallbackMaterialEntry(e, t);
 }
 function pV(e) {
-  const { entries: t, currentId: n, browseArmed: r, key: a, directCount: o } = e,
-    i = t.findIndex((l) => l.id === n),
-    s = t.length - 1;
-  return s < o
-    ? -1
-    : !r || i < 0 || i < o
-      ? Math.min(a === "ö" ? o : o + 1, s)
-      : a === "ö"
-        ? Math.max(0, i - 1)
-        : Math.min(s, i + 1);
+  return __XenTs_rflBankAndMaterialSelection.computeUmlautBrowseIndex(e);
 }
 function hV(e) {
-  return e.role !== "loop" || !e.rootFollowPreferred
-    ? !1
-    : e.workspaceOrigin === "spectral-forge-cut-root-follow" ||
-        e.renderMode === "raw-root-follow-loop-selection" ||
-        e.renderMode === "direct-root-follow-loop-upload";
+  return __XenTs_rflBankAndMaterialSelection.isRootFollowDedicatedMaterial(e);
 }
 function eg(e) {
-  return e.role === "loop" && !hV(e);
+  return __XenTs_rflBankAndMaterialSelection.isMaterialTrackLoopEntry(e);
 }
 function v0e(e) {
   const { materialLoopId: t, manageId: n, hotkeyCount: r, validGroups: a } = e,
@@ -550,25 +525,25 @@ function v0e(e) {
   };
 }
 function A0e(e) {
-  return e === "hotkey" ? "Hotkey" : e === "browser" ? "Materialspur-Browser" : "Material Track";
+  return __XenTs_rflBankAndMaterialSelection.formatMaterialSourceLabel(e);
 }
 function x0e(e, t, n) {
-  return `${A0e(n)}: ${e} · ${t} bars active.`;
+  return __XenTs_rflBankAndMaterialSelection.formatMaterialActiveStatus(e, t, n);
 }
 function M0e(e) {
-  return e ? "Material Track activated by hotkey." : "Materialspur per Hotkey deaktiviert.";
+  return __XenTs_rflBankAndMaterialSelection.formatMaterialHotkeyToggleStatus(e);
 }
 function fV(e, t, n) {
-  return `Verwalten: ${e} · position ${t + 1} of ${n}.`;
+  return __XenTs_rflBankAndMaterialSelection.formatMaterialManageStatus(e, t, n);
 }
 function w0e(e) {
-  return `Material Track deleted: ${e}`;
+  return __XenTs_rflBankAndMaterialSelection.formatMaterialDeletedStatus(e);
 }
 function R0e(e) {
-  return `Materialspur umbenannt: ${e}`;
+  return __XenTs_rflBankAndMaterialSelection.formatMaterialRenamedStatus(e);
 }
 function gV(e, t, n) {
-  return `Playlist verschoben: ${e} · position ${t} of ${n}.`;
+  return __XenTs_rflBankAndMaterialSelection.formatMaterialPlaylistMovedStatus(e, t, n);
 }
 function C0e(e) {
   const {
@@ -618,20 +593,10 @@ function P0e(e) {
   );
 }
 function bV(e, t) {
-  if (!t) return null;
-  const n = e.find((a) => a.id === t) ?? null;
-  if (!n) return null;
-  const r = e.findIndex((a) => a.id === n.id);
-  return r >= 0 ? { entry: n, index: r } : null;
+  return __XenTs_rflBankAndMaterialSelection.findMaterialEntryWithIndex(e, t);
 }
 function I0e(e) {
-  const { entries: t, managedIndex: n, activeId: r, direction: a } = e;
-  if (t.length === 0) return null;
-  const o = n >= 0 ? n : t.findIndex((c) => c.id === r),
-    i = o >= 0 ? o : 0,
-    s = Math.min(t.length - 1, Math.max(0, i + a)),
-    l = t[s];
-  return l ? { entry: l, index: s } : null;
+  return __XenTs_rflBankAndMaterialSelection.stepMaterialManageCursor(e);
 }
 function yV(e) {
   (e.setManageId(""), e.setRenameDraft(""), e.setDragId(""), e.setDropId(""));
@@ -808,25 +773,19 @@ function H0e(e) {
   };
 }
 function m3(e) {
-  return e?.name ?? "";
+  return __XenTs_rflBankAndMaterialSelection.getMaterialEntryName(e);
 }
 function V0e(e) {
-  const {
-    followForgeHandoff: t,
-    materialLoopActive: n,
-    effectiveLoopMyzelGroup: r,
-    currentGroup: a
-  } = e;
-  return !t || !n || !r || a === r ? null : r;
+  return __XenTs_rflBankAndMaterialSelection.resolveMaterialMyzelHandoffTarget(e);
 }
 function W0e(e) {
-  return e.replace(/\.[^.]+$/, "").trim() || "Loop Upload";
+  return __XenTs_rflBankAndMaterialSelection.stripAudioFileExtensionForTitle(e);
 }
 function q0e(e) {
   return __xenAudioMaterialBars(e, 64);
 }
 function Q0e(e) {
-  return Math.max(1, Math.min(16, Math.round(e) || 1));
+  return __XenTs_rflBankAndMaterialSelection.clampLoopUploadMultiplier(e);
 }
 async function U0e(e) {
   if (globalThis.__XenAudioDecode?.decode) {
@@ -1302,371 +1261,66 @@ function K0e(e) {
     }
   );
 }
-const $0e = ["synth-live", "synth-frozen-sample", "material-import", "sample-block"];
+/* TS-MOD-41: RFL synth pattern, carrier integral timbre & formant window plan delegated to src/ts/runtime/rflBankAndMaterialSelection.ts */
+const $0e = __XenTs_rflBankAndMaterialSelection.RENDER_SOURCE_KINDS;
 function X0e(e) {
-  return typeof e == "string" && $0e.includes(e) ? e : null;
+  return __XenTs_rflBankAndMaterialSelection.normalizeRenderSourceKind(e);
 }
 function XT(e) {
-  const t = X0e(e.renderSourceKind);
-  return (
-    t ||
-    (e.noteClass === "material-base" || e.noteClass === "material-fragment"
-      ? "material-import"
-      : typeof e.presetId == "string" && e.presetId.startsWith("sample:")
-        ? "sample-block"
-        : "synth-live")
-  );
+  return __XenTs_rflBankAndMaterialSelection.inferNoteRenderSourceKind(e);
 }
 function vV(e) {
-  return e === "material-import" || e === "sample-block" || e === "synth-frozen-sample";
+  return __XenTs_rflBankAndMaterialSelection.isSampleBackedRenderSource(e);
 }
-const Y0e = 3,
-  Zf = {
-    sourceKind: "material",
-    renderMode: "flowing",
-    anchorGridStep: null,
-    synthPattern: null,
-    synthPatch: null,
-    formantWindowPlan: null
-  };
+const Y0e = __XenTs_rflBankAndMaterialSelection.RFL_BANK_SCHEMA_VERSION,
+  Zf = __XenTs_rflBankAndMaterialSelection.DEFAULT_RFL_ENTRY_CONFIG;
 function Wt(e, t, n = -1 / 0, r = 1 / 0) {
-  return Number.isFinite(e ?? NaN) ? Math.max(n, Math.min(r, Number(e))) : t;
+  return __XenTs_rflBankAndMaterialSelection.clampFiniteBounded(e, t, n, r);
 }
 function J0e(e) {
-  return Array.isArray(e) ? e.filter((t) => typeof t == "string") : [];
+  return __XenTs_rflBankAndMaterialSelection.filterStringArray(e);
 }
 function Z0e(e) {
-  if (!e || typeof e != "object") return null;
-  const t = e;
-  return typeof t.id != "string"
-    ? null
-    : {
-        id: t.id,
-        label: typeof t.label == "string" ? t.label : t.id,
-        color: typeof t.color == "string" ? t.color : "#c084fc",
-        instrumentRole:
-          t.instrumentRole === "bass" ||
-          t.instrumentRole === "companion" ||
-          t.instrumentRole === "aux" ||
-          t.instrumentRole === "texture"
-            ? t.instrumentRole
-            : "aux",
-        instrumentPreset: typeof t.instrumentPreset == "string" ? t.instrumentPreset : null,
-        patternPresetId: typeof t.patternPresetId == "string" ? t.patternPresetId : null,
-        enabled: t.enabled !== !1,
-        volume: Wt(t.volume, 0.8, 0, 1),
-        pan: Wt(t.pan, 0, -1, 1)
-      };
+  return __XenTs_rflBankAndMaterialSelection.normalizeRflSynthTrack(e);
 }
 function ege(e, t = null) {
-  if (!e || typeof e != "object") return null;
-  const n = e;
-  if (typeof n.id != "string" || typeof n.trackId != "string") return null;
-  const r =
-      n.noteClass === "material-base" ||
-      n.noteClass === "material-fragment" ||
-      n.noteClass === "carrier-field" ||
-      n.noteClass === "carrier-fragment"
-        ? n.noteClass
-        : "standard",
-    a = typeof n.instrumentPresetOverride == "string" ? n.instrumentPresetOverride : null,
-    o = Wt(n.durationBeats, 0.25, n.carrierGeometryVersion === 1 ? 1e-9 : 0.0625);
-  return {
-    id: n.id,
-    carrierGeometryVersion: n.carrierGeometryVersion === 1 ? 1 : null,
-    trackId: n.trackId,
-    startBeat: Wt(n.startBeat, 0, 0),
-    durationBeats: o,
-    gridStepOffset: Math.round(Wt(n.gridStepOffset, 0)),
-    channelIndex: Math.round(Wt(n.channelIndex, 0, 0)),
-    octaveOffset: Math.round(Wt(n.octaveOffset, 0)),
-    velocity: Wt(n.velocity, 0.8, 0, 1),
-    gate: Wt(n.gate, 1, 0, 1.5),
-    lineId: typeof n.lineId == "string" ? n.lineId : null,
-    lineHz: Number.isFinite(n.lineHz ?? NaN) ? Math.max(1, Number(n.lineHz)) : null,
-    instrumentPresetOverride: a,
-    compiledGainCurve: Array.isArray(n.compiledGainCurve)
-      ? n.compiledGainCurve.slice(0, 512).map((i) => Wt(i, 1, 0, 4))
-      : null,
-    compiledPitchSemitones: Array.isArray(n.compiledPitchSemitones)
-      ? n.compiledPitchSemitones.slice(0, 512).map((i) => Wt(i, 0, -48, 48))
-      : null,
-    panOverride: Number.isFinite(n.panOverride) ? Wt(n.panOverride, 0, -1, 1) : null,
-    carrierIntegralTimbre: AV(n.carrierIntegralTimbre),
-    materialPitchMode: typeof n.materialPitchMode == "string" ? n.materialPitchMode : null,
-    noteClass: r,
-    renderSourceKind: XT({ renderSourceKind: n.renderSourceKind, noteClass: r, presetId: a ?? t }),
-    sourceMaterialId: typeof n.sourceMaterialId == "string" ? n.sourceMaterialId : null,
-    carrierTransfer:
-      n.carrierTransfer && n.carrierTransfer.version === 1
-        ? {
-            version: 1,
-            ...(n.carrierTransfer.instrumentPolicy === "track"
-              ? { instrumentPolicy: "track" }
-              : {}),
-            mode: ["last-hearing", "scattered", "monotone", "grained"].includes(
-              n.carrierTransfer.mode
-            )
-              ? n.carrierTransfer.mode
-              : null,
-            materialId:
-              typeof n.carrierTransfer.materialId === "string"
-                ? n.carrierTransfer.materialId
-                : null,
-            projectId:
-              typeof n.carrierTransfer.projectId === "string" ? n.carrierTransfer.projectId : null,
-            revision: Number.isFinite(n.carrierTransfer.revision)
-              ? n.carrierTransfer.revision
-              : null,
-            sourceVoiceId:
-              typeof n.carrierTransfer.sourceVoiceId === "string"
-                ? n.carrierTransfer.sourceVoiceId
-                : null,
-            geometryVersion: n.carrierTransfer.geometryVersion === 1 ? 1 : null,
-            fallbackKind: ["basic-synth", "native-compatible"].includes(
-              n.carrierTransfer.fallbackKind
-            )
-              ? n.carrierTransfer.fallbackKind
-              : null
-          }
-        : null,
-    anchorHz: Number.isFinite(n.anchorHz ?? NaN) ? Math.max(1, Number(n.anchorHz)) : null,
-    sourceTempoBpm: Number.isFinite(n.sourceTempoBpm ?? NaN)
-      ? Math.max(1, Number(n.sourceTempoBpm))
-      : null,
-    sourceLoopDurationSec: Number.isFinite(n.sourceLoopDurationSec ?? NaN)
-      ? Math.max(0.005, Number(n.sourceLoopDurationSec))
-      : null,
-    sampleOffsetSec: Number.isFinite(n.sampleOffsetSec ?? NaN)
-      ? Math.max(0, Number(n.sampleOffsetSec))
-      : null,
-    samplePlaybackDurationSec: Number.isFinite(n.samplePlaybackDurationSec ?? NaN)
-      ? Math.max(0.005, Number(n.samplePlaybackDurationSec))
-      : null,
-    fadeInBeats: Wt(n.fadeInBeats, 0, 0, o),
-    fadeOutBeats: Wt(n.fadeOutBeats, 0, 0, o),
-    localField: n.localField && typeof n.localField == "object" ? n.localField : null,
-    spectralWindowMeta:
-      n.spectralWindowMeta && typeof n.spectralWindowMeta == "object" ? n.spectralWindowMeta : null
-  };
+  return __XenTs_rflBankAndMaterialSelection.normalizeRflSynthNote(e, t);
 }
 function tge(e) {
-  if (!e || typeof e != "object") return null;
-  const t = e,
-    n = Array.isArray(t.tracks) ? t.tracks.map(Z0e).filter((a) => !!a) : [],
-    r = new Map(n.map((a) => [a.id, a.instrumentPreset]));
-  return {
-    bars: Math.max(1, Math.round(Wt(t.bars, 1, 1))),
-    beatsPerBar: Math.max(1, Wt(t.beatsPerBar, 4, 1)),
-    stepsPerBar: Math.max(1, Math.round(Wt(t.stepsPerBar, 16, 1))),
-    segmentCount: Math.max(1, Math.round(Wt(t.segmentCount, 4, 1))),
-    baseHz: Math.max(1, Wt(t.baseHz, 220, 1)),
-    tuning: typeof t.tuning == "string" ? t.tuning : "12edo",
-    repetitionModel: typeof t.repetitionModel == "string" ? t.repetitionModel : "octave",
-    activeTrackIds: Array.from(new Set(J0e(t.activeTrackIds))),
-    tracks: n,
-    notes: Array.isArray(t.notes)
-      ? t.notes
-          .map((a) => {
-            const o = a && typeof a == "object" ? a : null,
-              i = typeof o?.trackId == "string" ? (r.get(o.trackId) ?? null) : null;
-            return ege(a, i);
-          })
-          .filter((a) => !!a)
-      : [],
-    ...__xenRflNodalBankClean(t.nodalInstruments),
-    ...__xenRflEntBankClean(t.entrophonInstruments)
-  };
+  return __XenTs_rflBankAndMaterialSelection.normalizeRflSynthPattern(e);
 }
-/* RFL-ML-DIRECT-01: Nodal instruments travel with the Root Follow entry (keys `nodal:…`, at most 48, plain JSON); normalized when played. */
+/* RFL-ML-DIRECT-01: Nodal/Entrophon instruments travel with the Root Follow entry (at most 48, plain JSON); normalized when played. */
 function __xenRflEntBankClean(bank) {
-  if (!bank || typeof bank !== "object" || Array.isArray(bank)) return {};
-  const out = {};
-  let n = 0;
-  for (const [k, v] of Object.entries(bank)) {
-    if (
-      typeof k !== "string" ||
-      !k.startsWith("entrophon:") ||
-      k.length > 220 ||
-      !v ||
-      typeof v !== "object"
-    )
-      continue;
-    if (++n > 48) break;
-    out[k] = JSON.parse(JSON.stringify(v));
-  }
-  return n ? { entrophonInstruments: out } : {};
+  return __XenTs_rflBankAndMaterialSelection.sanitizeRflPrefixedInstrumentBank(
+    bank,
+    "entrophon:",
+    "entrophonInstruments"
+  );
 }
 function __xenRflNodalBankClean(bank) {
-  if (!bank || typeof bank !== "object" || Array.isArray(bank)) return {};
-  const out = {};
-  let n = 0;
-  for (const [k, v] of Object.entries(bank)) {
-    if (
-      typeof k !== "string" ||
-      !k.startsWith("nodal:") ||
-      k.length > 220 ||
-      !v ||
-      typeof v !== "object"
-    )
-      continue;
-    if (++n > 48) break;
-    out[k] = JSON.parse(JSON.stringify(v));
-  }
-  return n ? { nodalInstruments: out } : {};
+  return __XenTs_rflBankAndMaterialSelection.sanitizeRflPrefixedInstrumentBank(
+    bank,
+    "nodal:",
+    "nodalInstruments"
+  );
 }
 function nge(e) {
-  if (!e || typeof e != "object") return null;
-  const t = e;
-  return typeof t.id != "string"
-    ? null
-    : {
-        id: t.id,
-        instrumentPreset: typeof t.instrumentPreset == "string" ? t.instrumentPreset : null,
-        patternPresetId: typeof t.patternPresetId == "string" ? t.patternPresetId : null,
-        enabled: t.enabled !== !1,
-        volume: Wt(t.volume, 0.8, 0, 1),
-        pan: Wt(t.pan, 0, -1, 1)
-      };
+  return __XenTs_rflBankAndMaterialSelection.normalizeRflTrackPatch(e);
 }
 function AV(e) {
-  if (!e || typeof e != "object") return null;
-  const t = e;
-  if (t.schemaVersion !== "carrier-integral-timbre-v1") return null;
-  const n = [];
-  if (Array.isArray(t.oscillators))
-    for (const a of t.oscillators) {
-      if (!a || typeof a != "object") continue;
-      const o = a,
-        i =
-          o.type === "sine" || o.type === "square" || o.type === "sawtooth" || o.type === "triangle"
-            ? o.type
-            : "sine",
-        s = Wt(o.gain, 0.1, 0, 1);
-      if (
-        !(s <= 1e-4) &&
-        (n.push({
-          type: i,
-          gain: s,
-          freqMul: Wt(o.freqMul, 1, 0.125, 8),
-          detune: Wt(o.detune, 0, -1200, 1200)
-        }),
-        n.length >= 6)
-      )
-        break;
-    }
-  const r =
-    t.filterType === "lowpass" || t.filterType === "highpass" || t.filterType === "bandpass"
-      ? t.filterType
-      : "bandpass";
-  return {
-    schemaVersion: "carrier-integral-timbre-v1",
-    presetId: typeof t.presetId == "string" ? t.presetId : "neutral-body",
-    paramsHash: typeof t.paramsHash == "string" ? t.paramsHash : "unknown",
-    oscillators: n,
-    filterType: r,
-    filterFrequency: Wt(t.filterFrequency, 1650, 160, 7200),
-    filterQ: Wt(t.filterQ, 0.9, 0.1, 8),
-    attackScale: Wt(t.attackScale, 0.08, 0.005, 0.6),
-    releaseScale: Wt(t.releaseScale, 0.42, 0.04, 1.4),
-    transientGain: Wt(t.transientGain, 0.1, 0, 0.45),
-    panSpread: Wt(t.panSpread, 0.14, 0, 0.65),
-    drive: Wt(t.drive, 0.18, 0, 1),
-    outputGain: Wt(t.outputGain, 0.82, 0.18, 1)
-  };
+  return __XenTs_rflBankAndMaterialSelection.normalizeCarrierIntegralTimbre(e);
 }
 function rge(e) {
-  if (!e || typeof e != "object") return null;
-  const t = e;
-  return {
-    compositionPresetId: typeof t.compositionPresetId == "string" ? t.compositionPresetId : "jazz",
-    baseHz: Math.max(1, Wt(t.baseHz, 220, 1)),
-    tuning: typeof t.tuning == "string" ? t.tuning : "12edo",
-    repetitionModel: typeof t.repetitionModel == "string" ? t.repetitionModel : "octave",
-    trackPatches: Array.isArray(t.trackPatches) ? t.trackPatches.map(nge).filter((n) => !!n) : [],
-    carrierIntegralTimbre: AV(t.carrierIntegralTimbre ?? null)
-  };
+  return __XenTs_rflBankAndMaterialSelection.normalizeRflSynthPatch(e);
 }
 function Nd(e, t = 64, n = -1 / 0, r = 1 / 0) {
-  const o = (Array.isArray(e) ? e : ArrayBuffer.isView(e) ? Array.from(e) : [])
-    .map((i) => Wt(i, 0, n, r))
-    .filter((i) => Number.isFinite(i));
-  return o.length
-    ? o.slice(0, 512)
-    : new Array(Math.max(2, Math.min(512, Math.round(t || 64)))).fill(0);
+  return __XenTs_rflBankAndMaterialSelection.normalizeFormantCurve(e, t, n, r);
 }
 function age(e, t) {
-  if (!e || typeof e != "object") return null;
-  const n = e,
-    r =
-      n.role === "body-band" ||
-      n.role === "surface-band" ||
-      n.role === "residual-band" ||
-      n.role === "transient-dust"
-        ? n.role
-        : "core-line";
-  return {
-    id: typeof n.id == "string" && n.id.trim() ? n.id : `root-follow-formant-band-${r}`,
-    role: r,
-    centerRatioCurve: Nd(n.centerRatioCurve, t, 0.03125, 96),
-    bandwidthRatioCurve: Nd(n.bandwidthRatioCurve, t, 0.001, 16),
-    gainCurve: Nd(n.gainCurve, t, 0, 1),
-    confidenceCurve:
-      Array.isArray(n.confidenceCurve) || ArrayBuffer.isView(n.confidenceCurve)
-        ? Nd(n.confidenceCurve, t, 0, 1)
-        : void 0,
-    roughnessCurve:
-      Array.isArray(n.roughnessCurve) || ArrayBuffer.isView(n.roughnessCurve)
-        ? Nd(n.roughnessCurve, t, 0, 1)
-        : void 0
-  };
+  return __XenTs_rflBankAndMaterialSelection.normalizeFormantWindowBand(e, t);
 }
 function oge(e) {
-  if (!e || typeof e != "object") return null;
-  const t = e;
-  if (t.schemaVersion !== "root-follow-formant-window-plan-v1") return null;
-  const n = Math.max(2, Math.min(512, Math.round(Wt(t.curveResolution, 64, 2, 512)))),
-    r = Math.max(1, Math.min(32, Math.round(Wt(t.maxBands, 8, 1, 32)))),
-    a = Array.isArray(t.bands)
-      ? t.bands
-          .map((i) => age(i, n))
-          .filter((i) => !!i)
-          .slice(0, r)
-      : [],
-    o = t.summary ?? {};
-  return {
-    schemaVersion: "root-follow-formant-window-plan-v1",
-    sourceMachineId:
-      typeof t.sourceMachineId == "string" ? t.sourceMachineId : "unknown-formant-machine",
-    sourceSchemaVersion:
-      typeof t.sourceSchemaVersion == "string" ? t.sourceSchemaVersion : "unknown-source-schema",
-    curveResolution: n,
-    maxBands: r,
-    rootReferenceHz: Wt(t.rootReferenceHz, 110, 1, 48e3),
-    durationBeats: Wt(t.durationBeats, 4, 0.0625, 512),
-    bands: a,
-    roughnessCurve: Nd(t.roughnessCurve, n, 0, 1),
-    transientDustCurve: Nd(t.transientDustCurve, n, 0, 1),
-    residualEnergyCurve: Nd(t.residualEnergyCurve, n, 0, 1),
-    summary: {
-      inputEnergy: Wt(o.inputEnergy, 0, 0),
-      retainedLineEnergy: Wt(o.retainedLineEnergy, 0, 0),
-      textureEnergy: Wt(o.textureEnergy, 0, 0),
-      transientEnergy: Wt(o.transientEnergy, 0, 0),
-      rawMaxSliceGain: Wt(o.rawMaxSliceGain, 0, 0),
-      maxSliceGain: Wt(o.maxSliceGain, 0, 0),
-      safeGainCeiling: Wt(o.safeGainCeiling, 0.86, 0, 4),
-      gainCeilingScaleCount: Math.round(Wt(o.gainCeilingScaleCount, 0, 0)),
-      bandCount: Math.round(Wt(o.bandCount, a.length, 0)),
-      curveResolution: Math.round(Wt(o.curveResolution, n, 2, 512)),
-      estimatedAutomationCurves: Math.round(Wt(o.estimatedAutomationCurves, a.length * 3 + 3, 0)),
-      emptySliceCount: Math.round(Wt(o.emptySliceCount, 0, 0)),
-      opposingTrackPairCount: Math.round(Wt(o.opposingTrackPairCount, 0, 0)),
-      maxResidualSlice: Wt(o.maxResidualSlice, 0, 0),
-      maxRoughnessSlice: Wt(o.maxRoughnessSlice, 0, 0),
-      maxTransientDustSlice: Wt(o.maxTransientDustSlice, 0, 0)
-    }
-  };
+  return __XenTs_rflBankAndMaterialSelection.normalizeFormantWindowPlan(e);
 }
 function __xenPitchIdentity(value) {
   if (
@@ -1708,60 +1362,25 @@ function __xenRflPitchLabel(config) {
   );
 }
 function tg(e) {
-  const t = e && typeof e == "object" ? e : {},
-    n = t.sourceKind === "synth" ? "synth" : "material",
-    r = t.renderMode === "grainy" ? "grainy" : t.renderMode === "direct" ? "direct" : "flowing",
-    a = tge(t.synthPattern ?? null),
-    o = rge(t.synthPatch ?? null),
-    i = oge(t.formantWindowPlan ?? null);
-  return {
-    sourceKind: n,
-    ...(t.carrierGeometryVersion === 1 ? { carrierGeometryVersion: 1 } : {}),
-    ...(__xenPitchIdentity(t.pitchIdentity)
-      ? { pitchIdentity: __xenPitchIdentity(t.pitchIdentity) }
-      : {}),
-    renderMode: n === "synth" ? "direct" : r === "direct" ? "flowing" : r,
-    anchorGridStep: Number.isFinite(t.anchorGridStep ?? NaN)
-      ? Math.round(Number(t.anchorGridStep))
-      : null,
-    synthPattern: n === "synth" ? a : null,
-    synthPatch: n === "synth" ? o : null,
-    formantWindowPlan: i
-  };
+  return __XenTs_rflBankAndMaterialSelection.normalizeRootFollowEntryConfig(e);
 }
 function BI(e, t) {
-  return JSON.stringify(tg(e)) === JSON.stringify(tg(t));
+  return __XenTs_rflBankAndMaterialSelection.areRootFollowEntryConfigsEqual(e, t);
 }
 function YT() {
-  return { schemaVersion: Y0e, memberIds: [], orderedIds: [], aliases: {}, entryConfigs: {} };
+  return __XenTs_rflBankAndMaterialSelection.createEmptyRootFollowBank();
 }
-const HS = "xensonar-root-follow-loop-bank-v1";
+const HS = __XenTs_rflBankAndMaterialSelection.RFL_BANK_STORAGE_KEY;
 Vy.rootFollowBankSync;
 const z2 = YT();
 function p3(e) {
-  return Array.isArray(e) ? e.filter((t) => typeof t == "string") : [];
+  return __XenTs_rflBankAndMaterialSelection.filterStringArray(e);
 }
 function Gp(e) {
-  const t = e && typeof e == "object" ? e : {},
-    n = p3(t.orderedIds),
-    r = p3(t.memberIds),
-    a = r.length ? r : n,
-    o = Array.from(new Set(n.filter((d) => a.includes(d)))),
-    i = Array.from(new Set(a)),
-    s =
-      t.aliases && typeof t.aliases == "object"
-        ? Object.fromEntries(
-            Object.entries(t.aliases).filter(
-              ([d, p]) => typeof d == "string" && typeof p == "string"
-            )
-          )
-        : {},
-    l = t.entryConfigs && typeof t.entryConfigs == "object" ? t.entryConfigs : {},
-    c = Object.fromEntries(i.map((d) => [d, tg(l[d] ?? Zf)]));
-  return { schemaVersion: 3, memberIds: i, orderedIds: o, aliases: s, entryConfigs: c };
+  return __XenTs_rflBankAndMaterialSelection.normalizeRootFollowBank(e);
 }
 function xV(e) {
-  return Gp({ ...YT(), ...e });
+  return __XenTs_rflBankAndMaterialSelection.mergeRootFollowBankWithDefaults(e);
 } /* XMEM-MR03A opt-in Root IDB authority. Flag must be set by disposable test harness BEFORE module boot. */
 const __XMEM_MR03_ROOT_PILOT =
   typeof window !== "undefined" && window.__XMEM_MR03_ENABLE_ROOT__ === true;
@@ -1805,41 +1424,10 @@ if (__XMEM_MR03_ROOT_PILOT)
     })
     .catch((error) => console.error("[XMEM-MR03A] Root hydration blocked", error));
 function sge(e) {
-  const t = e.validIds ? new Set(e.validIds) : null,
-    n = (s) => e.idMap.get(s) ?? s,
-    r = Array.from(new Set(e.bank.memberIds.map(n).filter((s) => !t || t.has(s)))),
-    a = Array.from(
-      new Set(e.bank.orderedIds.map(n).filter((s) => r.includes(s) && (!t || t.has(s))))
-    ),
-    o = Object.fromEntries(
-      Object.entries(e.bank.aliases)
-        .map(([s, l]) => [n(s), l])
-        .filter(
-          ([s, l]) =>
-            typeof s == "string" && typeof l == "string" && r.includes(s) && (!t || t.has(s))
-        )
-    ),
-    i = Object.fromEntries(
-      Object.entries(e.bank.entryConfigs)
-        .map(([s, l]) => [n(s), tg(l)])
-        .filter(([s]) => r.includes(s) && (!t || t.has(s)))
-    );
-  return { schemaVersion: 3, memberIds: r, orderedIds: a, aliases: o, entryConfigs: i };
+  return __XenTs_rflBankAndMaterialSelection.remapRootFollowBankIds(e);
 }
 function lge(e, t) {
-  return (
-    e.memberIds.length === t.memberIds.length &&
-    e.memberIds.every((n, r) => n === t.memberIds[r]) &&
-    e.orderedIds.length === t.orderedIds.length &&
-    e.orderedIds.every((n, r) => n === t.orderedIds[r]) &&
-    Object.keys(e.aliases).length === Object.keys(t.aliases).length &&
-    Object.entries(e.aliases).every(([n, r]) => t.aliases[n] === r) &&
-    Object.keys(e.entryConfigs).length === Object.keys(t.entryConfigs).length &&
-    Object.entries(e.entryConfigs).every(([n, r]) => {
-      const a = t.entryConfigs[n];
-      return a ? BI(a, r) : !1;
-    })
-  );
+  return __XenTs_rflBankAndMaterialSelection.areRootFollowBanksEqual(e, t);
 }
 function h3(e, t, n, r) {
   return ww({ ids: e, draggedId: t, targetId: n, operation: r });
@@ -1848,29 +1436,12 @@ function h3(e, t, n, r) {
    WAV snapshot still exists, play that WAV without changing the persisted old recipe.
    Do not apply this to ordinary synth loops or to an entry with missing audio. */
 function __mlRflLegacyNodalFallback(entry, config) {
-  if (config?.sourceKind !== "synth" || !entry?.blob || !(entry.blob.size > 44)) return config;
-  const pattern = config.synthPattern;
-  // RFL-ML-DIRECT-01/02: Nodal and Entrophon notes are synthesized by the direct path. The rendered audio is used only when an instrument
-  // can be found neither in the entry (synthPattern.nodalInstruments / entrophonInstruments) nor in factory/library (older entries of
-  // project-only instruments).
-  const unsupported = (id) =>
-    typeof id === "string" &&
-    ((id.startsWith("nodal:") && !__xenRflNodalInstrument(id, pattern?.nodalInstruments)) ||
-      (id.startsWith("entrophon:") && !__xenRflEntInstrument(id, pattern?.entrophonInstruments)));
-  if (
-    !pattern?.tracks?.some((track) => unsupported(track.instrumentPreset)) &&
-    !pattern?.notes?.some((note) => unsupported(note.instrumentPresetOverride))
-  )
-    return config;
-  return {
-    ...config,
-    sourceKind: "material",
-    renderMode: "flowing",
-    anchorGridStep: null,
-    synthPattern: null,
-    synthPatch: null,
-    formantWindowPlan: null
-  };
+  return __XenTs_rflBankAndMaterialSelection.resolveLegacyNodalRflFallback(
+    entry,
+    config,
+    __xenRflNodalInstrument,
+    __xenRflEntInstrument
+  );
 }
 function cge({
   exportedLoopMaterials: e,

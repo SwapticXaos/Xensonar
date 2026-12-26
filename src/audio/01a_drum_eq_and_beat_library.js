@@ -1,44 +1,10 @@
-const __f52EQNormalizeCache = new WeakMap();
-const __f52EQNeutralCurve = Object.freeze(Array(360).fill(0));
+/* TS-MOD-40: Drum Lane EQ normalization & RBJ coefficients delegated to src/ts/runtime/drumEqAndBeatLibrary.ts */
+const __f52EQNeutralCurve = __XenTs_drumEqAndBeatLibrary.DRUM_EQ_NEUTRAL_CURVE;
 function __f52EQNormalize(value) {
-  const row = value && typeof value === "object" ? value : {};
-  if (__f52EQNormalizeCache.has(row)) return __f52EQNormalizeCache.get(row);
-  const clamp = (v, lo, hi, f = 0) =>
-    Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Number(v))) : f;
-  let normalized;
-  if (row.schema === "drum-lane-eq-v2") {
-    const source =
-      Array.isArray(row.curve) && row.curve.length > 1 ? row.curve : __f52EQNeutralCurve;
-    const curve = Array.from({ length: 360 }, (_, i) =>
-      clamp(source[Math.round((i * (source.length - 1)) / 359)], -1, 1)
-    );
-    normalized = {
-      schema: "drum-lane-eq-v2",
-      enabled: row.enabled === true,
-      bands: Math.round(clamp(row.bands, 4, 24, 12)),
-      curve
-    };
-  } else {
-    normalized = {
-      schema: "drum-lane-eq-v1",
-      enabled: row.enabled === true,
-      lowDb: clamp(row.lowDb, -12, 12),
-      midDb: clamp(row.midDb, -12, 12),
-      highDb: clamp(row.highDb, -12, 12)
-    };
-  }
-  __f52EQNormalizeCache.set(row, normalized);
-  __f52EQNormalizeCache.set(normalized, normalized);
-  return normalized;
+  return __XenTs_drumEqAndBeatLibrary.normalizeDrumLaneEq(value);
 }
 function __f52EQActive(value) {
-  const eq = __f52EQNormalize(value);
-  return (
-    eq.enabled &&
-    (eq.schema === "drum-lane-eq-v2"
-      ? eq.curve.some((v) => Math.abs(v) > 1e-6)
-      : Math.abs(eq.lowDb) > 1e-6 || Math.abs(eq.midDb) > 1e-6 || Math.abs(eq.highDb) > 1e-6)
-  );
+  return __XenTs_drumEqAndBeatLibrary.isDrumLaneEqActive(value);
 }
 function __f52EQRead(lane) {
   const m = __mlSharedDrumMachine,
@@ -192,46 +158,8 @@ function __f52DrumEQBus(ctx, master, lane, rawEq, at = 0) {
 /* Original RBJ coefficient family extended only to accept the existing
  * canonical plan's peaking Q. With Q=1 the v1 coefficients are unchanged. */
 function __f52EQCoefficients(type, freq, db, rate, q = 1) {
-  const A = Math.pow(10, db / 40),
-    w = (2 * Math.PI * Math.min(freq, rate * 0.47)) / rate,
-    cs = Math.cos(w),
-    sn = Math.sin(w);
-  let b0, b1, b2, a0, a1, a2;
-  if (type === "peak") {
-    const alpha = sn / (2 * Math.max(0.1, Math.min(40, q)));
-    b0 = 1 + alpha * A;
-    b1 = -2 * cs;
-    b2 = 1 - alpha * A;
-    a0 = 1 + alpha / A;
-    a1 = -2 * cs;
-    a2 = 1 - alpha / A;
-  } else {
-    const alpha = (sn / 2) * Math.sqrt(2),
-      beta = 2 * Math.sqrt(A) * alpha;
-    if (type === "low") {
-      b0 = A * (A + 1 - (A - 1) * cs + beta);
-      b1 = 2 * A * (A - 1 - (A + 1) * cs);
-      b2 = A * (A + 1 - (A - 1) * cs - beta);
-      a0 = A + 1 + (A - 1) * cs + beta;
-      a1 = -2 * (A - 1 + (A + 1) * cs);
-      a2 = A + 1 + (A - 1) * cs - beta;
-    } else {
-      b0 = A * (A + 1 + (A - 1) * cs + beta);
-      b1 = -2 * A * (A - 1 + (A + 1) * cs);
-      b2 = A * (A + 1 + (A - 1) * cs - beta);
-      a0 = A + 1 - (A - 1) * cs + beta;
-      a1 = 2 * (A - 1 - (A + 1) * cs);
-      a2 = A + 1 - (A - 1) * cs - beta;
-    }
-  }
-  return [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0];
+  return __XenTs_drumEqAndBeatLibrary.computeRbjEqCoefficients(type, freq, db, rate, q);
 }
-/* One numerical biquad kernel: synchronous legacy / test fallback AND
- * isolated Worker use the same function body. Chunk boundaries do not reset
- * filter state. Warm-up remains the historical two-pass cyclic contract. */
-/* One numerical biquad kernel: synchronous legacy / test fallback AND
- * isolated Worker use the same function body. Chunk boundaries do not reset
- * filter state. Warm-up remains the historical two-pass cyclic contract. */
 /* One numerical biquad kernel: synchronous legacy / test fallback AND
  * isolated Worker use the same function body. Chunk boundaries do not reset
  * filter state. Warm-up remains the historical two-pass cyclic contract. */
@@ -258,19 +186,11 @@ function* __f52DrumBiquadKernel(channels, banks) {
   return channels;
 }
 function __f52DrumEQCoefficientsFor(rawEq, rate) {
-  const eq = __f52EQNormalize(rawEq);
-  if (!__f52EQActive(eq)) return [];
-  return eq.schema === "drum-lane-eq-v2"
-    ? __f52EQStaticFilters(eq, rate)
-        .filter((f) => Math.abs(f.gain) > 1e-6)
-        .map((f) => __f52EQCoefficients("peak", f.frequency, f.gain, rate, f.q))
-    : [
-        ["low", 160, eq.lowDb],
-        ["peak", 1000, eq.midDb],
-        ["high", 5000, eq.highDb]
-      ]
-        .filter((row) => Math.abs(row[2]) > 1e-6)
-        .map((row) => __f52EQCoefficients(...row, rate));
+  return __XenTs_drumEqAndBeatLibrary.computeDrumLaneEqCoefficients(
+    rawEq,
+    rate,
+    __f52EQStaticFilters
+  );
 }
 function __f52FilterRawLanePCM(channels, rawEq, rate) {
   const banks = __f52DrumEQCoefficientsFor(rawEq, rate);
@@ -416,297 +336,72 @@ async function __f52FinishStaticDrumEQ(buffer, tasks, signal) {
   }
 }
 
-const Z0 = {
-    kick: { level: 1, decay: 1, pan: 0, chokeGroup: "none" },
-    snare: { level: 1, decay: 1, pan: 0, chokeGroup: "none" },
-    hatClosed: { level: 1, decay: 1, pan: -0.12, chokeGroup: "hat" },
-    hatOpen: { level: 1, decay: 1, pan: 0.14, chokeGroup: "hat" },
-    clap: { level: 1, decay: 1, pan: 0.08, chokeGroup: "none" },
-    perc: { level: 1, decay: 1, pan: 0.18, chokeGroup: "none" }
-  },
-  VH = Object.keys(Z0);
+/* TS-MOD-40: Drum lane settings, segment markers, beat style & step programs delegated to src/ts/runtime/drumEqAndBeatLibrary.ts */
+const Z0 = __XenTs_drumEqAndBeatLibrary.DEFAULT_DRUM_LANE_SETTINGS,
+  VH = __XenTs_drumEqAndBeatLibrary.DRUM_LANE_IDS;
 function tm(e) {
-  const t = e ?? Z0;
-  return Object.fromEntries(VH.map((n) => [n, { ...Z0[n], ...(t?.[n] ?? {}) }]));
+  return __XenTs_drumEqAndBeatLibrary.cloneDrumLaneSettings(e);
 }
 function yg(e) {
-  if (!e || typeof e != "object") return tm();
-  const t = e;
-  return Object.fromEntries(
-    VH.map((n) => {
-      const r = Z0[n],
-        a = t[n];
-      if (!a || typeof a != "object") return [n, { ...r }];
-      const o = a,
-        i = o.chokeGroup === "hat" ? "hat" : "none";
-      return [
-        n,
-        {
-          level: clampNum(finiteOr(o.level, r.level), 0, 2),
-          decay: clampNum(finiteOr(o.decay, r.decay), 0.25, 2),
-          pan: clampNum(finiteOr(o.pan, r.pan), -1, 1),
-          chokeGroup: i,
-          muted: o.muted === true,
-          eq: __f52EQNormalize(o.eq)
-        }
-      ];
-    })
-  );
+  return __XenTs_drumEqAndBeatLibrary.normalizeDrumLaneSettings(e);
 }
 function OT(e) {
-  return e.laneSettings?.[e.laneId] ?? Z0[e.laneId];
+  return __XenTs_drumEqAndBeatLibrary.resolveDrumLaneSetting(e);
 }
-const $he = 1,
-  Xhe = 32;
+const $he = __XenTs_drumEqAndBeatLibrary.MIN_SEGMENTS_PER_BAR,
+  Xhe = __XenTs_drumEqAndBeatLibrary.MAX_SEGMENTS_PER_BAR;
 function No(e) {
-  return Number.isFinite(e) ? Math.max($he, Math.min(Xhe, Math.round(e))) : 16;
+  return __XenTs_drumEqAndBeatLibrary.normalizeSegmentsPerBar(e);
 }
 function Yhe(e) {
-  return Math.max(0.008, Math.min(0.06, 0.36 / Math.max(2, No(e) * 2)));
+  return __XenTs_drumEqAndBeatLibrary.computeMinSegmentGap(e);
 }
 function _S(e) {
-  const t = No(e);
-  return t <= 1 ? [] : Array.from({ length: t - 1 }, (n, r) => (r + 1) / t);
+  return __XenTs_drumEqAndBeatLibrary.createDefaultSegmentMarkers(e);
 }
 function sl(e, t) {
-  const n = No(t);
-  if (n <= 1) return [];
-  const r = _S(n),
-    a = Yhe(n),
-    o = Array.isArray(e) ? e.slice(0, n - 1) : [];
-  for (; o.length < n - 1;) o.push(r[o.length] ?? 0.5);
-  const i = o.map((s, l) => {
-    const c = l === 0 ? a : 0,
-      d = l === n - 2 ? 1 - a : 1;
-    return clampNum(Number.isFinite(s) ? s : r[l], c, d);
-  });
-  for (let s = 0; s < i.length; s += 1) {
-    const l = s === 0 ? 0 : i[s - 1];
-    i[s] = Math.max(i[s], l + a);
-  }
-  for (let s = i.length - 1; s >= 0; s -= 1) {
-    const l = s === i.length - 1 ? 1 : i[s + 1];
-    i[s] = Math.min(i[s], l - a);
-  }
-  return i.map((s, l) => {
-    const c = l === 0 ? 0 : i[l - 1],
-      d = l === i.length - 1 ? 1 : i[l + 1];
-    return clampNum(s, c + a, d - a);
-  });
+  return __XenTs_drumEqAndBeatLibrary.normalizeSegmentMarkers(e, t);
 }
 function _T(e, t) {
-  return [0, ...sl(t, e), 1];
+  return __XenTs_drumEqAndBeatLibrary.buildSegmentBoundaries(e, t);
 }
 function WA(e, t) {
-  const n = No(t),
-    r = Math.max(0, Math.min(15, Math.round(e || 0))) / 16;
-  return Math.max(0, Math.min(n - 1, Math.floor(r * n + 1e-9)));
+  return __XenTs_drumEqAndBeatLibrary.mapStep16ToSegmentIndex(e, t);
 }
 function Td(e, t, n, r, a = "center") {
-  const o = Math.max(1, Math.round(t || 1)),
-    i = No(n),
-    s = o * i,
-    l = Math.max(0, Math.min(s - 1, Math.floor(e || 0))),
-    c = Math.max(0, Math.min(o - 1, Math.floor(l / i))),
-    d = l % i,
-    p = _T(i, r),
-    f = p[d] ?? 0,
-    b = p[d + 1] ?? 1,
-    g = a === "start" ? f : a === "end" ? b : (f + b) * 0.5;
-  return (c + g) / o;
+  return __XenTs_drumEqAndBeatLibrary.computeStepTimelineRatio(e, t, n, r, a);
 }
 /* xen-lazy:canonical */
-/* Beat-owned sound snapshot: saved in the canonical Drum Config record.
- * No extra localStorage key or persistent DSP graph. Old rows without it stay valid. */
 function __xenBeatDrumStyleSafe(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const base = Q9({}),
-    number = (name, min, max) =>
-      Number.isFinite(value[name]) ? Math.max(min, Math.min(max, value[name])) : base[name];
-  if (!["edge", "softness", "air", "snap"].some((key) => Number.isFinite(value[key]))) return null;
-  return {
-    edge: number("edge", 0, 1),
-    softness: number("softness", 0, 1),
-    air: number("air", 0, 1),
-    snap: number("snap", 0, 1),
-    swing: number("swing", 0, 1),
-    pan: number("pan", -1, 1),
-    decayScale: number("decayScale", 0.2, 3),
-    chokeGroup: value.chokeGroup === "hat" ? "hat" : "none"
-  };
+  return __XenTs_drumEqAndBeatLibrary.sanitizeBeatDrumStyle(value, Q9({}));
 }
-const zT = ["kick", "snare", "hatClosed", "hatOpen", "clap", "perc"];
+const zT = __XenTs_drumEqAndBeatLibrary.CANONICAL_DRUM_LANES;
 function Zhe(e, t) {
-  if (!e || typeof e != "object") return null;
-  const n = e,
-    r = n.active !== !1;
-  return {
-    id: typeof n.id == "string" && n.id.trim() ? n.id : `layer-${t + 1}`,
-    active: r,
-    kit: typeof n.kit == "string" && n.kit.trim() ? n.kit : void 0,
-    levelScale: clampNum(finiteOr(n.levelScale, 1), 0, 2),
-    decayScale: clampNum(finiteOr(n.decayScale, 1), 0.2, 3),
-    panOffset: clampNum(finiteOr(n.panOffset, 0), -1, 1),
-    gradient: clampNum(finiteOr(n.gradient, 0), -1, 1)
-  };
+  return __XenTs_drumEqAndBeatLibrary.normalizeStepLayer(e, t);
 }
 function PI(e) {
-  return {
-    laneId: e.laneId,
-    stepIndex: e.stepIndex,
-    value: clampNum(finiteOr(e.value, 0), 0, 1.25),
-    microOffsetRatio: 0,
-    probability: 1,
-    decayLock: 1,
-    toneLock: 1,
-    ratchet: 1,
-    flam: 0,
-    hall: 0,
-    layers: [{ id: "primary", active: !0, levelScale: 1, decayScale: 1, panOffset: 0, gradient: 0 }]
-  };
+  return __XenTs_drumEqAndBeatLibrary.createDefaultStepProgram(e);
 }
 function WH(e, t, n, r) {
-  if (!e || typeof e != "object") return PI({ laneId: t, stepIndex: n, value: r });
-  const a = e,
-    o = Array.isArray(a.layers) ? a.layers.map((i, s) => Zhe(i, s)).filter(Boolean) : [];
-  return {
-    laneId: t,
-    stepIndex: n,
-    value: clampNum(finiteOr(a.value, r), 0, 1.25),
-    microOffsetRatio: clampNum(finiteOr(a.microOffsetRatio, 0), -0.45, 0.45),
-    probability: clampNum(finiteOr(a.probability, 1), 0, 1),
-    decayLock: clampNum(finiteOr(a.decayLock, 1), 0.2, 2),
-    toneLock: clampNum(finiteOr(a.toneLock, 1), 0, 1),
-    ratchet: Math.round(clampNum(finiteOr(a.ratchet, 1), 1, 4)),
-    flam: clampNum(finiteOr(a.flam, 0), 0, 1),
-    hall: clampNum(finiteOr(a.hall, 0), 0, 1),
-    layers: o.length ? o : PI({ laneId: t, stepIndex: n, value: r }).layers
-  };
+  return __XenTs_drumEqAndBeatLibrary.normalizeStepProgram(e, t, n, r);
 }
 function Sg(e, t = {}) {
-  const n = t.laneOrder?.length ? t.laneOrder : zT,
-    r = t.laneSteps ?? {},
-    a = Math.max(1, Math.round(t.stepCount ?? Math.max(...n.map((s) => r[s]?.length ?? 0), 16)));
-  if (!e || typeof e != "object") return {};
-  const o = e,
-    i = {};
-  return (
-    n.forEach((s) => {
-      const l = o[s];
-      if (!l || typeof l != "object") return;
-      const c = l,
-        d = {};
-      (Object.entries(c).forEach(([p, f]) => {
-        const b = Math.max(0, Math.min(a - 1, Math.round(Number(p))));
-        if (!Number.isFinite(b)) return;
-        const g = r[s]?.[b] ?? 0;
-        d[b] = WH(f, s, b, g);
-      }),
-        Object.keys(d).length && (i[s] = d));
-    }),
-    i
-  );
+  return __XenTs_drumEqAndBeatLibrary.normalizeStepProgramsMap(e, t);
 }
 function efe(e) {
-  if (!e) return {};
-  const t = {};
-  return (
-    Object.keys(e).forEach((n) => {
-      const r = e[n];
-      r &&
-        (t[n] = Object.fromEntries(
-          Object.entries(r).map(([a, o]) => [
-            Number(a),
-            {
-              ...o,
-              laneId: n,
-              stepIndex: Number(a),
-              layers: (o.layers ?? []).map((i) => ({ ...i }))
-            }
-          ])
-        ));
-    }),
-    t
-  );
+  return __XenTs_drumEqAndBeatLibrary.cloneStepProgramsMap(e);
 }
 function tfe(e, t) {
-  const n = Math.max(1, Math.round(t.stepCount || 1)),
-    r = Sg(e, { laneOrder: t.laneOrder, stepCount: n }),
-    a = {};
-  return (
-    t.laneOrder.forEach((o) => {
-      const i = r[o];
-      if (!i) return;
-      const s = Object.fromEntries(
-        Object.entries(i)
-          .filter(([l]) => Number(l) >= 0 && Number(l) < n)
-          .map(([l, c]) => [
-            Number(l),
-            {
-              ...c,
-              laneId: o,
-              stepIndex: Number(l),
-              layers: (c.layers ?? []).map((d) => ({ ...d }))
-            }
-          ])
-      );
-      Object.keys(s).length && (a[o] = s);
-    }),
-    a
-  );
+  return __XenTs_drumEqAndBeatLibrary.sliceStepProgramsMap(e, t);
 }
 function jT(e) {
-  const t = Math.max(1, Math.round(e.bars || 1)),
-    n = No(e.segmentsPerBar || Math.round(e.stepCount / t) || 16),
-    r = Math.max(n, Math.round(e.stepCount || t * n)),
-    a = e.laneOrder?.length ? [...e.laneOrder] : [...zT],
-    o = Object.fromEntries(
-      a.map((i) => [i, Array.from({ length: r }, (s, l) => e.laneSteps?.[i]?.[l] ?? 0)])
-    );
-  return {
-    presetSource: e.presetSource || "custom",
-    globalKit: e.globalKit || "dusty_tape",
-    bars: t,
-    segmentsPerBar: n,
-    segmentMarkers: sl(e.segmentMarkers, n),
-    stepCount: r,
-    laneOrder: a,
-    laneSteps: o,
-    laneKitOverrides: bc(e.laneKitOverrides),
-    laneSettings: tm(yg(e.laneSettings)),
-    stepPrograms: Sg(e.stepPrograms, { laneOrder: a, laneSteps: o, stepCount: r })
-  };
+  return __XenTs_drumEqAndBeatLibrary.normalizeDrumPatternState(e, bc);
 }
 function nfe(e, t, n) {
-  const r = e.laneSteps[t]?.[n] ?? 0;
-  return WH(e.stepPrograms?.[t]?.[n], t, n, r);
+  return __XenTs_drumEqAndBeatLibrary.resolveStepProgram(e, t, n);
 }
 function GT(e, t) {
-  e.laneOrder.forEach((n) => {
-    const r = OT({ laneId: n, laneSettings: e.laneSettings });
-    (e.laneSteps[n] ?? []).forEach((o, i) => {
-      if (o <= 0) return;
-      const s = nfe(e, n, i),
-        sr = Td(i, e.bars, e.segmentsPerBar, e.segmentMarkers, "start"),
-        er = Td(i, e.bars, e.segmentsPerBar, e.segmentMarkers, "end");
-      t({
-        laneId: n,
-        stepIndex: i,
-        value: s.value,
-        startRatio: sr + s.microOffsetRatio / Math.max(1, e.stepCount),
-        stepSpanRatio: Math.max(1e-4, er - sr),
-        probability: s.probability,
-        decayLock: s.decayLock,
-        toneLock: s.toneLock,
-        ratchet: s.ratchet ?? 1,
-        flam: s.flam ?? 0,
-        hall: s.hall ?? 0,
-        laneSettings: r,
-        kit: e.laneKitOverrides[n],
-        layers: s.layers.length ? s.layers : PI({ laneId: n, stepIndex: i, value: s.value }).layers
-      });
-    });
-  });
+  return __XenTs_drumEqAndBeatLibrary.forEachActiveDrumStep(e, t);
 }
 const II = {
   registered: "xensonar:drum-config-registered",
@@ -743,44 +438,18 @@ function qH() {
     : `drumcfg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 function VT(e) {
-  return Object.fromEntries(Object.entries(e).map(([t, n]) => [t, [...n]]));
+  return __XenTs_drumEqAndBeatLibrary.cloneLaneStepsMap(e);
 }
 function nm(e) {
-  const t = Math.max(1, Math.round(e.bars || 1)),
-    n = Math.max(
-      1,
-      Math.min(
-        32,
-        Math.round(e.segmentsPerBar || (e.stepCount ? Math.round(e.stepCount / t) : 16) || 16)
-      )
-    ),
-    r = Math.max(n, Math.round(e.stepCount || t * n));
-  return {
-    ...e,
-    name: e.name.trim() || "Drum Config",
-    presetSource: e.presetSource || "custom",
-    drumKit: fg(e.drumKit),
-    bars: t,
-    segmentsPerBar: n,
-    segmentMarkers: Array.isArray(e.segmentMarkers) ? [...e.segmentMarkers] : [],
-    stepCount: r,
-    laneOrder: [...e.laneOrder],
-    laneSteps: VT(e.laneSteps),
-    laneKitOverrides: bc(e.laneKitOverrides),
-    laneSettings: tm(yg(e.laneSettings)),
-    drumStyle: __xenBeatDrumStyleSafe(e.drumStyle),
-    stepPrograms: Sg(e.stepPrograms, {
-      laneOrder: e.laneOrder,
-      laneSteps: e.laneSteps,
-      stepCount: r
-    }),
-    sampleSlots: __f52NormalizeSampleSlots(e.sampleSlots),
-    createdAt: Number.isFinite(e.createdAt) ? e.createdAt : Date.now(),
-    updatedAt: Number.isFinite(e.updatedAt) ? e.updatedAt : Date.now()
-  };
+  return __XenTs_drumEqAndBeatLibrary.normalizeDrumConfigRecord(e, {
+    normalizeDrumKit: fg,
+    normalizeLaneKitOverrides: bc,
+    normalizeSampleSlots: __f52NormalizeSampleSlots,
+    baseStyleDefaults: () => Q9({})
+  });
 }
 function QH(e) {
-  return [...e].sort((t, n) => n.updatedAt - t.updatedAt).slice(0, ife);
+  return __XenTs_drumEqAndBeatLibrary.sortAndCapDrumConfigs(e, ife);
 }
 function jS(e) {
   ((lc = { entries: QH(e) }), sfe());
@@ -910,92 +579,21 @@ async function JH() {
   const t = QH([...e.values()]);
   return (jS(t), t.map(YH));
 }
+/* TS-MOD-40: Drum playlist & import package normalization delegated to src/ts/runtime/drumEqAndBeatLibrary.ts */
 function ffe(e) {
-  if (!vt(e)) return null;
-  const t = vt(e.aliases)
-    ? Object.fromEntries(
-        Object.entries(e.aliases).filter((n) => typeof n[0] == "string" && typeof n[1] == "string")
-      )
-    : {};
-  return {
-    orderedIds: Array.isArray(e.orderedIds) ? e.orderedIds.filter((n) => typeof n == "string") : [],
-    hiddenIds: Array.isArray(e.hiddenIds) ? e.hiddenIds.filter((n) => typeof n == "string") : [],
-    aliases: t
-  };
+  return __XenTs_drumEqAndBeatLibrary.normalizeDrumPlaylist(e);
 }
 function gfe(e, t, n) {
-  if (n === "replace" || n === "differential")
-    return {
-      orderedIds: [...t.orderedIds],
-      hiddenIds: [...t.hiddenIds],
-      aliases: { ...t.aliases }
-    };
-  const r = (a) => Array.from(new Set(a.filter(Boolean)));
-  return {
-    orderedIds: r([...e.orderedIds, ...t.orderedIds]),
-    hiddenIds: r([...e.hiddenIds, ...t.hiddenIds]),
-    aliases: { ...e.aliases, ...t.aliases }
-  };
+  return __XenTs_drumEqAndBeatLibrary.mergeDrumPlaylists(e, t, n);
 }
 function ZH(e) {
-  return vt(e)
-    ? {
-        entries: Array.isArray(e.entries)
-          ? e.entries
-              .filter(vt)
-              .map((n) =>
-                nm({
-                  id: typeof n.id == "string" ? n.id : qH(),
-                  name: typeof n.name == "string" ? n.name : "Drum Config",
-                  presetSource: typeof n.presetSource == "string" ? n.presetSource : "custom",
-                  drumKit: fg(n.drumKit),
-                  bars: typeof n.bars == "number" ? n.bars : 1,
-                  segmentsPerBar: typeof n.segmentsPerBar == "number" ? n.segmentsPerBar : 16,
-                  segmentMarkers: Array.isArray(n.segmentMarkers)
-                    ? n.segmentMarkers.filter((r) => typeof r == "number" && Number.isFinite(r))
-                    : [],
-                  stepCount: typeof n.stepCount == "number" ? n.stepCount : 16,
-                  laneOrder: Array.isArray(n.laneOrder)
-                    ? n.laneOrder.filter((r) => typeof r == "string")
-                    : [],
-                  laneSteps: vt(n.laneSteps)
-                    ? Object.fromEntries(
-                        Object.entries(n.laneSteps).map(([r, a]) => [
-                          r,
-                          Array.isArray(a)
-                            ? a.filter((o) => typeof o == "number" && Number.isFinite(o))
-                            : []
-                        ])
-                      )
-                    : {},
-                  laneKitOverrides: bc(n.laneKitOverrides),
-                  laneSettings: tm(yg(n.laneSettings)),
-                  stepPrograms: Sg(n.stepPrograms, {
-                    laneOrder: Array.isArray(n.laneOrder)
-                      ? n.laneOrder.filter((r) => typeof r == "string")
-                      : [],
-                    laneSteps: vt(n.laneSteps)
-                      ? Object.fromEntries(
-                          Object.entries(n.laneSteps).map(([r, a]) => [
-                            r,
-                            Array.isArray(a)
-                              ? a.filter((o) => typeof o == "number" && Number.isFinite(o))
-                              : []
-                          ])
-                        )
-                      : {},
-                    stepCount: typeof n.stepCount == "number" ? n.stepCount : 16
-                  }),
-                  sampleSlots: __f52NormalizeSampleSlots(n.sampleSlots),
-                  createdAt: typeof n.createdAt == "number" ? n.createdAt : Date.now(),
-                  updatedAt: typeof n.updatedAt == "number" ? n.updatedAt : Date.now(),
-                  sourceWorkspace: typeof n.sourceWorkspace == "string" ? n.sourceWorkspace : void 0
-                })
-              )
-          : [],
-        playlist: ffe(e.playlist)
-      }
-    : null;
+  return __XenTs_drumEqAndBeatLibrary.normalizeDrumConfigImportPackage(e, {
+    normalizeDrumKit: fg,
+    normalizeLaneKitOverrides: bc,
+    normalizeSampleSlots: __f52NormalizeSampleSlots,
+    baseStyleDefaults: () => Q9({}),
+    createId: qH
+  });
 }
 function bfe(e) {
   return ZH(e);
@@ -1004,7 +602,7 @@ async function yfe() {
   return { entries: await JH(), playlist: Yl() };
 }
 function _2(e) {
-  return (e.name ?? "").trim().toLocaleLowerCase();
+  return __XenTs_drumEqAndBeatLibrary.normalizeDrumConfigMatchName(e);
 } /* P3.8: Prepare one complete drum-library mutation before touching storage.
  * One IDB readwrite transaction owns all item deletions and writes. Cache,
  * event notifications and playlist changes happen ONLY after tx.oncomplete.
@@ -1107,46 +705,16 @@ function xfe() {
   }, []);
 }
 function Gw(e) {
-  const style = __xenBeatDrumStyleSafe(e.drumStyle);
-  return {
-    drumConfigMode: "exported",
-    drumConfigId: e.id,
-    ...xT({ drumKit: e.drumKit, laneKitOverrides: e.laneKitOverrides }),
-    ...(style
-      ? {
-          drumEdge: style.edge,
-          drumSoftness: style.softness,
-          drumAir: style.air,
-          drumSnap: style.snap,
-          grooveSwing: style.swing
-        }
-      : {})
-  };
+  return __XenTs_drumEqAndBeatLibrary.buildExportedDrumConfigParams(e, xT, Q9({}));
 }
 function Mfe(e, t) {
-  return e.find((n) => n.id === t) ?? null;
+  return __XenTs_drumEqAndBeatLibrary.findDrumConfigById(e, t);
 }
 function wfe(e) {
-  const {
-    drumConfigMode: t,
-    drumConfigId: n,
-    selectedExportedDrumConfig: r,
-    exportedDrumConfigs: a
-  } = e;
-  if (t !== "exported" || r) return null;
-  if (a.length > 0) {
-    const o = a[0]?.id ?? "",
-      i = a.find((s) => s.id === o) ?? null;
-    return i && o !== n ? Gw(i) : null;
-  }
-  return { drumConfigMode: "preset", drumConfigId: "" };
+  return __XenTs_drumEqAndBeatLibrary.resolveMissingExportedDrumConfigFallback(e, xT, Q9({}));
 }
 function Rfe(e) {
-  const { deletedId: t, currentDrumConfigId: n, entries: r } = e;
-  if (t !== n) return null;
-  const a = r.find((i) => i.id !== t)?.id ?? "",
-    o = r.find((i) => i.id === a) ?? null;
-  return o ? Gw(o) : { drumConfigId: "", drumConfigMode: "preset" };
+  return __XenTs_drumEqAndBeatLibrary.resolveDeletedDrumConfigFallback(e, xT, Q9({}));
 }
 function Cfe(e) {
   return (t) => {
@@ -1241,35 +809,30 @@ function Tfe(e) {
   const t = Ffe(e);
   return (xfe(), t);
 }
-const eV = 120;
+/* TS-MOD-40: Material loop timing helpers delegated to src/ts/runtime/drumEqAndBeatLibrary.ts */
+const eV = __XenTs_drumEqAndBeatLibrary.DEFAULT_MATERIAL_BPM;
 function tV(e) {
-  return e === "double" ? 0.5 : e === "half" ? 2 : 1;
+  return __XenTs_drumEqAndBeatLibrary.resolveTimeModeMultiplier(e);
 }
 function Hw(e, t) {
-  const n = Math.max(1, Number(e?.bars) || 1);
-  return Math.max(0.25, n * tV(t));
+  return __XenTs_drumEqAndBeatLibrary.computeInterpretedMaterialBars(e, t);
 }
 function nV(e) {
-  return (60 / Math.max(40, e || eV)) * 4;
+  return __XenTs_drumEqAndBeatLibrary.computeBarDurationSecFromBpm(e);
 }
 function Lfe(e, t, n) {
-  const bars = Number(e?.bars);
-  return Number.isFinite(bars) && bars > 0 && bars < 1
-    ? nV(n) * bars * tV(t)
-    : Math.max(0.25, nV(n) * Hw(e, t));
+  return __XenTs_drumEqAndBeatLibrary.computeMaterialLoopDurationSec(e, t, n);
 }
 function Bfe() {
   return eV;
 }
 function Dfe(e) {
-  const t = Math.max(0, Number(e) || 0),
-    n = Math.round(t * 100) / 100;
-  return Number.isInteger(n) ? `${n}` : n.toFixed(2).replace(/\.00$/, "").replace(/0$/, "");
+  return __XenTs_drumEqAndBeatLibrary.formatCompactNumber(e);
 }
 const Nfe = 0,
   s3 = 16;
 function _fe(e) {
-  return Math.max(40, Number.isFinite(e) && e > 0 ? e : 108);
+  return __XenTs_drumEqAndBeatLibrary.clampMaterialBpm(e);
 }
 function __xenMaterialLoopPhaseSec(plan, attBeats, bpm, elapsedSourceSec = 0) {
   // ATT is a per-voice cyclic onset shift, not latency on the entire mix.

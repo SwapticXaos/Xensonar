@@ -40,6 +40,8 @@ export * as carrierBodyProfiles from './runtime/carrierBodyProfiles';
 export * as spectralArchiveCodec from './runtime/spectralArchiveCodec';
 export * as melodicWorkspaceArchive from './runtime/melodicWorkspaceArchive';
 export * as grainSyncAndDiagnostics from './runtime/grainSyncAndDiagnostics';
+export * as drumEqAndBeatLibrary from './runtime/drumEqAndBeatLibrary';
+export * as rflBankAndMaterialSelection from './runtime/rflBankAndMaterialSelection';
 export * as nodalContracts from './nodal/nodalContracts';
 export * as nodalDeviceMatrix from './nodal/nodalDeviceMatrix';
 export * as nodalModulationMatrix from './nodal/nodalModulationMatrix';
