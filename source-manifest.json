@@ -294,6 +294,7 @@
         "src/ts/runtime/lifecycleRegistries.ts",
         "src/ts/runtime/rootFollowCrisisPolicy.ts",
         "src/ts/runtime/rootFollowMaterial.ts",
+        "src/ts/runtime/rootFollowRaster.ts",
         "src/ts/runtime/waveStarterGradientShape.ts",
         "src/ts/runtime/harmonicXploreLens.ts",
         "src/ts/runtime/melodicLoopDomain.ts",

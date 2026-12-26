@@ -123,38 +123,8 @@ function PCe(e) {
 }
 
 /* ============================================================================
- * 2. Root-Follow Effect Bridge & Playfield Cursor / Grid Helpers
+ * 2. Playfield Cursor / Grid Helpers
  * ========================================================================== */
-
-/** Connects Root-Follow Loop state and optional worklet liveness priming. */
-function ICe(e) {
-  fSe({
-    audioCtx: e.audioCtx,
-    nexusActive: e.nexusActive,
-    rootFollowLoopActive: e.rootFollowLoopActive,
-    selectedRootFollowLoop: e.selectedRootFollowLoop,
-    selectedRootFollowLoopConfig: e.selectedRootFollowLoopConfig,
-    quantizeBpm: e.quantizeBpm,
-    rootFollowLoopTimeMode: e.rootFollowLoopTimeMode,
-    rootFollowLoopVolume: e.rootFollowLoopVolume,
-    rootFollowLoopGranulationMode: e.rootFollowLoopGranulationMode,
-    rootFollowGranularSettings: e.rootFollowGranularSettings,
-    rootFollowImpulsRasterEvery: e.rootFollowImpulsRasterEvery,
-    rootFollowImpulsRasterCycleDiv: e.rootFollowImpulsRasterCycleDiv,
-    rootFollowImpulsRasterClockMode: e.rootFollowImpulsRasterClockMode,
-    rootFollowImpulsRasterPattern: e.rootFollowImpulsRasterPattern,
-    rootFollowImpulsRasterMuted: e.rootFollowImpulsRasterMuted,
-    refs: e.refs,
-    getRhythmBus: e.getRhythmBus,
-    ensureMyzelPostFxRouter: e.ensureMyzelPostFxRouter,
-    getForgeSend: e.getForgeSend,
-    rootFollowPreviewActive: e.rootFollowPreviewActive,
-    rootFollowPlayfieldInside: e.rootFollowPlayfieldInside,
-    playfieldCursorInside: e.rootFollowPreviewActive || e.rootFollowPlayfieldInside,
-    getCurrentRootHz: e.getCurrentRootHz,
-    getAudioPressureBias: e.getAudioPressureBias,
-  });
-}
 
 function ECe(e = typeof location < "u" ? location.search : "") {
   try {

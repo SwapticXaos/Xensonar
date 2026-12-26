@@ -42,6 +42,6 @@ function __f442RFLMaterialSettings(refs, raw, mode, density) {
 let __f442RFLContinuousRaster=null;
 /** @param {any} fields @param {boolean} [muted] */
 function __f442RFLRasterPolicy(fields, muted=false){
-  if(!muted)return fu(fields);
-  return __f442RFLContinuousRaster??(__f442RFLContinuousRaster=fu({every:1,cycleDiv:1,counterDiv:1,clockMode:'mute-pattern',pattern:[1]}));
+  if(!muted)return readRasterPolicy(fields);
+  return __f442RFLContinuousRaster??(__f442RFLContinuousRaster=readRasterPolicy({every:1,cycleDiv:1,counterDiv:1,clockMode:'mute-pattern',pattern:[1]}));
 }

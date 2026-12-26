@@ -1,19 +1,10 @@
 /**
  * Root-Follow Loop (RFL): what surrounds the playback.
- *   1. stop, 2. samples of synth loops, loaded before they are needed, 3. transport anchor and release of finished audio nodes,
- *   4. load limits and the start of the resident worklet.
+ *   1. samples of synth loops, loaded before they are needed, 2. release of finished audio nodes, 3. load limits and the start of the resident worklet.
  */
 
 /* ============================================================================
- * 1. Stop
- * ========================================================================== */
-
-function Sp(refs) {
-  __f49StopRFL(refs);
-}
-
-/* ============================================================================
- * 2. Generation-Guarded Sample Preparation Cache
+ * 1. Generation-Guarded Sample Preparation Cache
  * ========================================================================== */
 
 /**
@@ -116,30 +107,8 @@ function $V(e, t, n) {
 }
 
 /* ============================================================================
- * 3. Transport Anchor State & Audio-Time Node Janitor
+ * 2. Audio-Time Node Janitor
  * ========================================================================== */
-
-function Fbe() {
-  return {
-    transportAnchor: null,
-    nextSliceStart: null,
-    sessionAnchorHz: null,
-    materialSmoothedRootHz: null,
-    quantizedRootHz: null,
-    quantizedRootAcceptSec: null,
-    globalSlotCounter: 0,
-  };
-}
-
-function T1(e) {
-  e.transportAnchor = null;
-  e.nextSliceStart = null;
-  e.sessionAnchorHz = null;
-  e.materialSmoothedRootHz = null;
-  e.quantizedRootHz = null;
-  e.quantizedRootAcceptSec = null;
-  e.globalSlotCounter = 0;
-}
 
 function nL(e) {
   const { refs: t, node: n, fallbackCleanupRef: r } = e;
@@ -310,7 +279,7 @@ function E3(e) {
 }
 
 /* ============================================================================
- * 4. Load, loop windows and the resident worklet
+ * 3. Load, loop windows and the resident worklet
  *    TS-MOD-13 -> src/ts/runtime/rootFollowCrisisPolicy.ts, TS-MOD-35 -> src/ts/runtime/rootFollowMaterial.ts
  * ========================================================================== */
 

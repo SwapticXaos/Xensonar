@@ -683,7 +683,7 @@ test('C++ engine protects future-scheduled musical beats from timeShift, coalesc
   assert.match(xgWorklet, /io\.outUsed\[i\] = outputFanout\[i\] > 0 \? 1 : 0;/);
   assert.match(xgJsc, /if \(i < io\.outUsed\.size\(\) && ! io\.outUsed\[i\]\)/);
   assert.match(rflLegacy, /Math\.max\(\s*settings\.startLeadMs\s*,\s*ctx\._cid\s*\?\s*45\s*:\s*0\s*\)\s*\/\s*1000/);
-  assert.match(rflLegacy, /E\.current\.nextSliceStart\s*=\s*H\s*\?\s*Math\.max\(\s*G\.currentTime\s*\+\s*0?\.018\s*,\s*Q\s*\)\s*:\s*rs/);
+  assert.match(rflLegacy, /stepSec:\s*synth\s*\?\s*null\s*:/, 'synth notes keep their own times; only material windows lie on the step grid');
 
   // If xg_render binary is present, verify empirically that lookahead RFL notes (including <60ms ahead of stamp
   // and <15ms ahead of audio) keep exact sample timing without lagging behind neighboring notes

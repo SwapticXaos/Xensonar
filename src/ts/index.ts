@@ -26,6 +26,7 @@ export * as sharedSoundCatalog from './runtime/sharedSoundCatalog';
 export * as lifecycleRegistries from './runtime/lifecycleRegistries';
 export * as rootFollowCrisisPolicy from './runtime/rootFollowCrisisPolicy';
 export * as rootFollowMaterial from './runtime/rootFollowMaterial';
+export * as rootFollowRaster from './runtime/rootFollowRaster';
 export * as waveStarterGradientShape from './runtime/waveStarterGradientShape';
 export * as harmonicXploreLens from './runtime/harmonicXploreLens';
 export * as melodicLoopDomain from './runtime/melodicLoopDomain';

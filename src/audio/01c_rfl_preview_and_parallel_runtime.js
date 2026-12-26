@@ -1,96 +1,3 @@
-const mge = 32,
-  pge = 18,
-  k0 = [];
-let MV = 0,
-  wV = null,
-  RV = null,
-  CV = null,
-  kV = !1;
-function fge(e) {
-  return e?.name ?? null;
-}
-function gge(e) {
-  return e.audioCtx
-    ? e.nexusActive
-      ? e.rootFollowLoopActive
-        ? e.effectivePlaybackGate
-          ? e.selectedEntryExists
-            ? "unknown"
-            : "missing-selected-entry"
-          : "playback-gate-closed"
-        : "root-follow-inactive"
-      : "nexus-inactive"
-    : "no-audio-context";
-}
-const __XenRFLPreviewEvents = new Set();
-function Ys(e) {
-  const t =
-      typeof e.coldStartLeadMs == "number" && Number.isFinite(e.coldStartLeadMs)
-        ? e.coldStartLeadMs
-        : null,
-    n = t !== null && t < pge,
-    r = {
-      stage: e.stage,
-      perfNowMs: clockMs(),
-      generatedAtIso: new Date().toISOString(),
-      audioNowSec: e.audioNowSec ?? null,
-      token: e.token ?? null,
-      loopId: e.entry?.id ?? null,
-      loopName: fge(e.entry),
-      sourceKind: e.entryConfig?.sourceKind ?? null,
-      renderMode: e.entryConfig?.renderMode ?? null,
-      rootFollowLoopActive: e.rootFollowLoopActive ?? null,
-      rootFollowPreviewActive: e.rootFollowPreviewActive ?? null,
-      rootFollowPlayfieldInside: e.rootFollowPlayfieldInside ?? null,
-      effectivePlaybackGate: e.effectivePlaybackGate ?? null,
-      selectedEntryExists: e.selectedEntryExists ?? null,
-      timerActive: e.timerActive ?? null,
-      gainConnected: e.gainConnected ?? null,
-      activeNodes: e.activeNodes ?? null,
-      activeSynthVoices: e.activeSynthVoices ?? null,
-      cacheSize: e.cacheSize ?? null,
-      stopReason: e.stopReason ?? null,
-      coldStartLeadMs: t,
-      coldStartRisk: n,
-      ...(e.detail ? { detail: e.detail } : null)
-    };
-  MV += 1;
-  for (const listener of __XenRFLPreviewEvents)
-    try {
-      listener(r);
-    } catch (error) {
-      console.warn("[root-follow-preview]", error);
-    }
-  (k0.push(r),
-    k0.length > mge && k0.shift(),
-    r.stage === "gate-open" && (wV = r),
-    r.stage === "gate-close" && (RV = r),
-    r.stopReason && (CV = r.stopReason),
-    r.coldStartRisk && (kV = !0));
-  const a = JT();
-  return (
-    typeof window < "u" && ((window.__xensonarRootFollowPlaybackTruthProbeReport = a), PV()),
-    r
-  );
-}
-function JT() {
-  return {
-    version: 1,
-    reportKind: "xensonar-root-follow-playback-truth-probe",
-    generatedAtIso: new Date().toISOString(),
-    latest: k0[k0.length - 1] ?? null,
-    recent: [...k0],
-    eventCount: MV,
-    latestGateOpen: wV,
-    latestGateClose: RV,
-    latestStopReason: CV,
-    latestColdStartRisk: kV,
-    note: "Low-overhead probe: records Root-Follow lifecycle/gate/restart edges only, not per-grain or per-window continuous telemetry."
-  };
-}
-function PV() {
-  typeof window > "u" || (window.__xensonarReadRootFollowPlaybackTruthProbe = JT);
-}
 function bge({
   nParamsUI: e,
   getCurrentMaterialLoopId: t,
@@ -154,12 +61,6 @@ function bge({
         M.current = { ...now, ...restore };
         r(restore);
       }
-      Ys({
-        stage: "preview-gate-change",
-        rootFollowPreviewActive: !1,
-        effectivePlaybackGate: !1,
-        detail: { source: "stopRootFollowPreview" }
-      });
       L.onStop?.();
     },
     [r]
@@ -195,10 +96,8 @@ function bge({
         await __ensureMaterialLibraryHydrated();
         if (__xenStarterNativePending(request)) await __XenStarterMaterial.ensure(request);
       } catch (error) {
-        if (A.current === snapshot) {
-          A.current = null;
-          Ys({ stage: "preview-error", detail: { reason: String(error?.message ?? error) } });
-        }
+        if (A.current === snapshot) A.current = null;
+        console.warn("[root-follow-preview]", error);
         return false;
       }
       if (A.current !== snapshot) return false;
@@ -212,7 +111,6 @@ function bge({
           (!requested ? entries[0] : null);
       if (!entry) {
         A.current = null;
-        Ys({ stage: "preview-error", detail: { reason: "no-selected-root-follow-loop" } });
         return false;
       }
       snapshot.previewId = entry.id;
@@ -222,10 +120,8 @@ function bge({
           options?.onReady?.(context);
         }
       } catch (error) {
-        if (A.current === snapshot) {
-          A.current = null;
-          Ys({ stage: "preview-error", detail: { reason: String(error?.message ?? error) } });
-        }
+        if (A.current === snapshot) A.current = null;
+        console.warn("[root-follow-preview]", error);
         return false;
       }
       if (A.current !== snapshot) return false;
@@ -244,14 +140,6 @@ function bge({
       M.current = { ...M.current, ...previewPatch };
       x(!0);
       r(previewPatch);
-      Ys({
-        stage: "preview-gate-change",
-        rootFollowPreviewActive: !0,
-        effectivePlaybackGate: !0,
-        rootFollowLoopActive: !0,
-        selectedEntryExists: !0,
-        detail: { source: "toggleRootFollowPreview", loopId: entry.id }
-      });
       return true;
     },
     [w, r, __ensurePreviewAudioReady, g.selectedRootFollowLoop, g.rootFollowLoopEntries]
@@ -745,155 +633,6 @@ const {
   registerRecordingMaxDurationTimeout: Fge,
   markRecordingMaxDurationTimeoutReleased: TV
 } = __XenTs_lifecycleRegistries;
-const Tge = 8,
-  Lge = 0.35,
-  Bge = 0.0015;
-function Dge() {
-  return {
-    active: !1,
-    continuity: "idle",
-    currentSessionId: null,
-    currentToken: null,
-    currentLoopId: null,
-    currentLoopName: null,
-    sessionStarts: 0,
-    sessionStops: 0,
-    schedulerTicks: 0,
-    retuneSamples: 0,
-    retuneSamplesWithoutRestart: 0,
-    rootHzChangesWithinSession: 0,
-    sameLoopRestartSuspicions: 0,
-    tokenMismatchWarnings: 0,
-    transportAnchorWarnings: 0,
-    lastRootHz: null,
-    lastRootDeltaCents: null,
-    lastTransportAnchorSec: null,
-    lastNextSliceStartSec: null,
-    lastStage: null,
-    warnings: [],
-    currentSession: null,
-    sequence: 0
-  };
-}
-const Zt = Dge();
-function vy(e) {
-  ((Zt.warnings = [e, ...Zt.warnings.filter((t) => t !== e)].slice(0, Tge)),
-    (Zt.continuity = "suspect"));
-}
-function Nge(e, t) {
-  return !Number.isFinite(e ?? NaN) || !Number.isFinite(t ?? NaN) || !e || !t || e <= 0 || t <= 0
-    ? null
-    : 1200 * Math.log2(t / e);
-}
-function Oge(e, t) {
-  return ((Zt.sequence += 1), `root-follow:${t ?? "unknown"}:${e}:${Zt.sequence}`);
-}
-function tL(e) {
-  ((Zt.active = !!e && e.closedAtAudioSec === null),
-    (Zt.currentSessionId = e?.id ?? null),
-    (Zt.currentToken = e?.token ?? null),
-    (Zt.currentLoopId = e?.loopId ?? null),
-    (Zt.currentLoopName = e?.loopName ?? null),
-    (Zt.lastRootHz = e?.lastRootHz ?? Zt.lastRootHz),
-    (Zt.lastTransportAnchorSec = e?.lastTransportAnchorSec ?? Zt.lastTransportAnchorSec),
-    (Zt.lastNextSliceStartSec = e?.lastNextSliceStartSec ?? Zt.lastNextSliceStartSec),
-    Zt.continuity !== "suspect" && (Zt.continuity = Zt.active ? "open" : "idle"));
-}
-function _ge(e) {
-  Zt.currentSession &&
-    Zt.currentSession.closedAtAudioSec === null &&
-    Zt.currentSession.loopId === e.loopId &&
-    Zt.currentSession.token !== e.token &&
-    ((Zt.sameLoopRestartSuspicions += 1),
-    vy(
-      "Root Follow session was reopened for the same loop before the previous session was visibly closed."
-    ));
-  const t = {
-    id: Oge(e.token, e.loopId),
-    token: e.token,
-    loopId: e.loopId,
-    loopName: e.loopName,
-    sourceKind: e.sourceKind,
-    renderMode: e.renderMode,
-    openedAtAudioSec: e.audioNowSec,
-    closedAtAudioSec: null,
-    lastAudioSec: e.audioNowSec,
-    lastRootHz: e.rootHz,
-    lastTransportAnchorSec: null,
-    lastNextSliceStartSec: null,
-    retuneSamples: 0,
-    rootHzChanges: 0,
-    schedulerTicks: 0
-  };
-  ((Zt.sessionStarts += 1),
-    (Zt.currentSession = t),
-    (Zt.lastStage = "gate-open"),
-    Zt.continuity !== "suspect" && (Zt.continuity = "open"),
-    tL(t));
-}
-function j2(e) {
-  const t = Zt.currentSession;
-  (t &&
-    t.closedAtAudioSec === null &&
-    (e.token !== null &&
-      t.token !== e.token &&
-      ((Zt.tokenMismatchWarnings += 1),
-      vy("Root Follow cleanup reported a token different from the active session.")),
-    (t.closedAtAudioSec = e.audioNowSec),
-    (t.lastAudioSec = e.audioNowSec),
-    (Zt.sessionStops += 1)),
-    (Zt.lastStage = e.stage),
-    Zt.continuity !== "suspect" && (Zt.continuity = "idle"),
-    tL(t ?? null));
-}
-function zge(e) {
-  Zt.schedulerTicks += 1;
-  const t = Zt.currentSession;
-  if (!t || t.closedAtAudioSec !== null) {
-    ((Zt.tokenMismatchWarnings += 1),
-      vy("Root Follow scheduler ticked without an open lifecycle session."),
-      (Zt.lastStage = e.stage));
-    return;
-  }
-  (t.token !== e.token &&
-    ((Zt.tokenMismatchWarnings += 1),
-    vy("Root Follow scheduler ticked with a token different from the active session.")),
-    (t.schedulerTicks += 1),
-    (t.lastAudioSec = e.audioNowSec));
-  const n = Nge(t.lastRootHz, e.rootHz);
-  ((Zt.lastRootDeltaCents = n),
-    n !== null &&
-      Math.abs(n) > Lge &&
-      ((t.rootHzChanges += 1),
-      (Zt.rootHzChangesWithinSession += 1),
-      (Zt.retuneSamples += 1),
-      (Zt.retuneSamplesWithoutRestart += 1),
-      (t.retuneSamples += 1),
-      Zt.continuity !== "suspect" && (Zt.continuity = "intact")),
-    Number.isFinite(e.rootHz ?? NaN) && e.rootHz !== null && (t.lastRootHz = e.rootHz),
-    Number.isFinite(e.transportAnchorSec ?? NaN) &&
-      e.transportAnchorSec !== null &&
-      (t.lastTransportAnchorSec !== null &&
-        Math.abs(
-          t.lastTransportAnchorSec -
-            e.transportAnchorSec +
-            (e.attackAppliedSec ?? 0) -
-            (t.lastAttackAppliedSec ?? 0)
-        ) > Bge &&
-        ((Zt.transportAnchorWarnings += 1),
-        vy("Root-Follow-Transportanker driftete innerhalb derselben Session.")),
-      (t.lastTransportAnchorSec = e.transportAnchorSec),
-      (t.lastAttackAppliedSec = e.attackAppliedSec ?? 0)),
-    Number.isFinite(e.nextSliceStartSec ?? NaN) &&
-      e.nextSliceStartSec !== null &&
-      (t.lastNextSliceStartSec = e.nextSliceStartSec),
-    (Zt.lastStage = e.stage),
-    tL(t));
-}
-function Bb() {
-  const { currentSession: e, sequence: t, ...n } = Zt;
-  return { ...n, warnings: [...n.warnings] };
-}
 /* TS-MOD-12: spectralForgePreviewLifecycleRegistry -> src/ts/runtime/lifecycleRegistries.ts */
 /* xen-lazy:lab */
 const {
@@ -1093,7 +832,6 @@ function rflBedFor(ctx, bus) {
   if (!bed) rflBeds.set(ctx, (bed = new RflBed(ctx, bus)));
   return bed;
 }
-const rs = __XenTs_rootFollowMaterial.firstGridTime;
 function vg(e) {
   const t =
       e.loaded.baseHz && e.loaded.baseHz > 24
@@ -1381,8 +1119,10 @@ function Abe() {
     n = P.useRef(0),
     r = P.useRef(null),
     a = P.useRef(new Set()),
-    o = P.useRef(new Map());
+    o = P.useRef(new Map()),
+    reconnectRef = P.useRef(null);
   return {
+    reconnectRef,
     cacheRef: e,
     gainRef: t,
     tokenRef: n,

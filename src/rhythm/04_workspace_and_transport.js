@@ -282,13 +282,14 @@ const tR = "xensonar-root-follow-loop-ui-v1",
             r.rootFollowGranularSettings,
             rx(r.rootFollowLoopGranulationMode) ? r.rootFollowLoopGranulationMode : "flowing"
           ),
-          impulsRasterEvery: Lo(r.rootFollowImpulsRasterEvery),
-          impulsRasterCycleDiv: Lo(r.rootFollowImpulsRasterCycleDiv),
-          impulsRasterClockMode: hT(r.rootFollowImpulsRasterClockMode),
-          impulsRasterPattern: Wy(r.rootFollowImpulsRasterPattern, {
-            counterDiv: r.rootFollowImpulsRasterEvery,
-            everyFallback: r.rootFollowImpulsRasterEvery
-          })
+          impulsRasterEvery: readStepCount(r.rootFollowImpulsRasterEvery),
+          impulsRasterCycleDiv: readStepCount(r.rootFollowImpulsRasterCycleDiv),
+          impulsRasterClockMode: readRasterClockMode(r.rootFollowImpulsRasterClockMode),
+          impulsRasterPattern: readRasterPattern(
+            r.rootFollowImpulsRasterPattern,
+            r.rootFollowImpulsRasterEvery,
+            r.rootFollowImpulsRasterEvery
+          )
         },
         o = {};
       return (

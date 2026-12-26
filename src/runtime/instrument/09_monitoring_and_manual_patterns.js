@@ -865,7 +865,11 @@ function iie({
             children: [
               u.jsxs("label", {
                 className: "mb-1 block text-xs text-neutral-400",
-                children: ["Echo Decay: ", (clampNum(e.echoDecay ?? 0.6, 0, 0.96) * 100).toFixed(0), "%"]
+                children: [
+                  "Echo Decay: ",
+                  (clampNum(e.echoDecay ?? 0.6, 0, 0.96) * 100).toFixed(0),
+                  "%"
+                ]
               }),
               u.jsx(__XenRange, {
                 type: "range",
@@ -962,45 +966,6 @@ function X6({ title: e, open: t, onToggle: n, children: r, tabMode: i = false })
       t ? u.jsx("div", { className: "mt-2", role: i ? "tabpanel" : void 0, children: r }) : null
     ]
   });
-}
-function U0(e, t = 1) {
-  const n =
-    typeof e == "number" && Number.isFinite(e)
-      ? e
-      : typeof e == "string" && e.trim() !== "" && Number.isFinite(Number(e))
-        ? Number(e)
-        : t;
-  return Math.max(1, Math.min(64, Math.round(n)));
-}
-function kw(e, t, n = !0) {
-  const r = U0(t, 1),
-    a = Array.isArray(e) ? e : [];
-  return Array.from({ length: r }, (o, i) => {
-    const s = a[i];
-    return s === 0 ? 0 : s === 1 || n ? 1 : 0;
-  });
-}
-function hie(e, t) {
-  const n = U0(e, 1),
-    r = U0(t, 1);
-  return n <= 1
-    ? Array.from({ length: r }, () => 1)
-    : Array.from({ length: r }, (a, o) => ((o + 1) % n === 0 ? 1 : 0));
-}
-function fie(e, t, n) {
-  const r = U0(t, 1),
-    a = kw(e, r);
-  if (a.length <= 0) return !0;
-  const i = (Math.max(1, Math.round(Number(n) || 1)) - 1) % a.length;
-  return a[i] !== 0;
-}
-function gie(e, t) {
-  return kw(e, t).reduce((n, r) => n + (r === 0 ? 0 : 1), 0);
-}
-function x4(e, t) {
-  const n = U0(t, 1),
-    r = Array.isArray(e) ? e : [];
-  return Array.from({ length: n }, (a, o) => (r[o] === 1 ? 1 : 0));
 }
 const bie = {
   neutral: {
@@ -1383,7 +1348,7 @@ function iT({
   pitches: Q,
   onPitchChange: W
 }) {
-  const o = kw(t, t.length || 1),
+  const o = __XenTs_rootFollowRaster.readSteps(t, t.length || 1),
     i = bie[n],
     s = Math.min(r, Math.max(1, o.length)),
     l = o.length <= 4 ? "h-8" : o.length <= 8 ? "h-7" : "h-6";

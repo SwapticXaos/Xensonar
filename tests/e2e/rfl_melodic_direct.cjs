@@ -54,6 +54,10 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
  await E(`__NodalBallGrid.update({rootFollowLoopActive:true,rootFollowLoopId:'${id}'})`);await p.waitForTimeout(2500);
  const a=await measure(.62),c=await measure(.35);
  const stats=JSON.parse(await E('JSON.stringify(__XenRflNodalDirect.stats())')),resident=await p.evaluate(()=>__cap.resident);
+ // P7.38.9: releasing the space bar moves sounding synth notes at once, not at the next window
+ await E(`(()=>{const play=__xenP7389FastReconnectSynth;window.__reconnects=0;__xenP7389FastReconnectSynth=input=>{const moved=play(input);if(moved)window.__reconnects++;return moved}})()`);
+ await p.evaluate(()=>document.activeElement?.blur());await p.keyboard.down('Space');await p.waitForTimeout(250);await p.keyboard.up('Space');await p.waitForTimeout(250);
+ const reconnects=await p.evaluate(()=>window.__reconnects);
  await E(`__NodalBallGrid.update({rootFollowLoopActive:false})`);await p.waitForTimeout(600);
  const freqs=r=>[...new Set(r.notes.map(n=>Math.round(n.hz*100)/100))].sort((x,y)=>x-y);
  const fa=freqs(a),fc=freqs(c);
@@ -71,6 +75,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
  assert.equal(resident,0,'no resident granular worklet for a synthesized loop');
  assert.ok(stats.retuned>=1,'a sounding Nodal note follows a root change (retuned '+stats.retuned+')');
  assert.ok(Math.abs(fa[0]/fc[0]-1)>.01,'the notes follow the root: another playfield position gives other frequencies ('+fa[0]+' vs '+fc[0]+')');
+ assert.ok(reconnects>=1,'the released space bar reaches the sounding synth notes ('+reconnects+')');
  // Hybrid: the same loop plus a raw audio block (sample of the owner material). The audio block goes through the sample/granular
  // path (AudioBufferSourceNodes), the Nodal notes stay synthesized.
  // a real sample in the Melodic Loop sample library (IndexedDB), 1 s of 220 Hz as 16-bit WAV

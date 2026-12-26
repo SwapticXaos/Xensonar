@@ -349,7 +349,7 @@ function REe() {
         hz = clampNum(Qa(y), 27.5, 3520);
       if (!Number.isFinite(hz) || hz <= 0) return false;
       Sc.current = hz;
-      Re.__xenP7389FastReconnect?.(hz);
+      Re.reconnectRef.current?.(hz);
       return true;
     },
     mi = (ct, _t = {}) => {
@@ -367,7 +367,7 @@ function REe() {
           // Instrument semantics: an accepted keyboard pitch step takes the direct,
           // click-safe path. Mouse gliss retains its original scheduled 26ms glide.
           // Arbitration and keyboard-repeat filtering above remain unchanged.
-          if (_t.keyboardFoundationGesture) Re.__xenP7389FastReconnect?.(wr, "keyboard");
+          if (_t.keyboardFoundationGesture) Re.reconnectRef.current?.(wr, "keyboard");
         }
       }
       if (_t.syncHud !== !1 && !FCe) Dh(Lt);
@@ -1713,7 +1713,7 @@ function REe() {
     ensureMyzelPostFxRouter: Fc,
     getForgeSend: () => er.current.forge
   }),
-    ICe({
+    useRootFollowLoop({
       audioCtx: Lr.current ?? i,
       nexusActive: Gr || Pl,
       rootFollowLoopActive: et.rootFollowLoopActive,
