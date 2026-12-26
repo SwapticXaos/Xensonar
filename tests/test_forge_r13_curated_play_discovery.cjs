@@ -12,8 +12,8 @@ for(const id of ['ee-beam','gamelan-plate'])assert(!ids.includes(id),`${id} remo
 assert.equal(new Set(ids).size,ids.length,'no duplicate Curated entries');
 assert.equal(ids.length,16,'curated remains 16 diverse presets');
 // Removal from Curated must not destroy data or historic stamp IDs used by saved projects.
-const atlas=fs.readFileSync('src/app/forge/03_spectral_grid_and_archives.js','utf8');
-for(const id of ['ee-beam','gamelan-plate','glass-orb','shimmer-rain'])assert(new RegExp(`id:\\s*"${id}"`).test(atlas),`${id} must still exist in All`);
+const atlas=fs.readFileSync('src/ts/runtime/spectralStampLibrary.ts','utf8')+'\n'+fs.readFileSync('src/app/forge/03_spectral_grid_and_archives.js','utf8');
+for(const id of ['ee-beam','gamelan-plate','glass-orb','shimmer-rain'])assert(new RegExp(`id:\\s*["']${id}["']`).test(atlas),`${id} must still exist in All`);
 const jheStart=lab.indexOf('function JHe('),jheEnd=lab.indexOf('function __createForgeMicCapture(',jheStart);
 const gallery=lab.slice(jheStart,jheEnd);
 assert.match(gallery,/state\.setStampData\(\s*__forgePresetStampForTool\(\s*preset\.stamp\s*\)\s*\)/,'click must load real stamp data');
