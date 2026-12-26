@@ -125,7 +125,6 @@ function aue(e) {
       mainRoomProps: e.mainRoomProps,
       topologyPanelProps: e.topologyPanelProps,
       xenpolarRoomProps: e.xenpolarRoomProps,
-      irrlichtArenaPanelProps: e.irrlichtArenaPanelProps,
       resonanceStatusStripProps: e.resonanceStatusStripProps,
       recordingMarkerSideRailsProps: e.recordingMarkerSideRailsProps,
       resonanceStagePanelProps: e.resonanceStagePanelProps,
@@ -245,7 +244,7 @@ function Jy(e) {
   (e.setFamilyRequestedActive?.(null), e.setRoom("RESONANCE"));
 }
 function lue(e, t) {
-  return e === "XENPOLAR" || e === "GAME" || e === "MAIN" || t;
+  return e === "XENPOLAR" || e === "MAIN" || t;
 }
 function cue(e) {
   return {
@@ -679,10 +678,6 @@ function fue(e) {
   };
 }
 function gue(e, t, n) {
-  if (e === "arena") {
-    (n("launcher"), t("GAME"));
-    return;
-  }
   (e === "xenpolar3" && lH("microto"), t("XENPOLAR"), n(e));
 }
 function bue(e) {
@@ -695,34 +690,7 @@ function bue(e) {
     onFamilyRequestConsumed: () => e.setFamilyRequestedActive(null),
     onEnterResonance: () =>
       Jy({ setRoom: e.setRoom, setFamilyRequestedActive: e.setFamilyRequestedActive }),
-    onOpenMaterialschmiede: () => cH(e.setRoom),
-    resonanzwandererStatus: e.resonanzwandererStatus,
-    resonanzwandererBusy: e.resonanzwandererBusy,
-    resonanzwandererCanExport: e.resonanzwandererCanExport,
-    onResonanzwandererExportToXensonar: () => {
-      e.onResonanzwandererExportToXensonar();
-    },
-    onResonanzwandererExportToSpectralForge: () => {
-      e.onResonanzwandererExportToSpectralForge();
-    },
-    onResonanzwandererExportToSyntheticForge: () => {
-      e.onResonanzwandererExportToSyntheticForge();
-    }
-  };
-}
-function yue(e) {
-  return {
-    gameActive: e.gameActive,
-    gameHud: e.gameHud,
-    gameCanvasRef: e.gameCanvasRef,
-    arenaSeedStatus: e.arenaSeedStatus,
-    onBackToLauncher: () => {
-      (e.setXenpolarView("launcher"), e.setRoom("XENPOLAR"));
-    },
-    onArenaSeedExport: e.handleArenaSeedExport,
-    onStartRun: e.startGameRun,
-    gameWidth: e.gameWidth,
-    gameHeight: e.gameHeight
+    onOpenMaterialschmiede: () => cH(e.setRoom)
   };
 }
 function Sue(e) {
@@ -851,7 +819,6 @@ function vue(e) {
   return {
     mainRoomProps: fue(e.mainRoom),
     xenpolarRoomProps: bue(e.xenpolarRoom),
-    irrlichtArenaPanelProps: yue(e.irrlichtArenaPanel),
     auxiliaryRoomProps: hue(e.auxiliaryRooms)
   };
 }
@@ -1048,27 +1015,9 @@ function kue(e) {
         xenpolarView: e.xenpolarView,
         setRoom: e.setRoom,
         setXenpolarView: e.setXenpolarView,
-        resonanzwandererStatus: e.resonanzwandererStatus,
-        resonanzwandererBusy: e.resonanzwandererBusy,
-        resonanzwandererCanExport: e.resonanzwandererCanExport,
-        onResonanzwandererExportToXensonar: e.handleResonanzwandererExportToXensonar,
-        onResonanzwandererExportToSpectralForge: e.handleResonanzwandererExportToSpectralForge,
-        onResonanzwandererExportToSyntheticForge: e.handleResonanzwandererExportToSyntheticForge,
         familyRequestedActive: e.familyRequestedActive,
         installationSharedFieldController: e.installationSharedFieldController,
         setFamilyRequestedActive: e.setFamilyRequestedActive
-      },
-      irrlichtArenaPanel: {
-        gameActive: e.gameActive,
-        gameHud: e.gameHud,
-        gameCanvasRef: e.gameCanvasRef,
-        arenaSeedStatus: e.arenaSeedStatus,
-        handleArenaSeedExport: e.handleArenaSeedExport,
-        startGameRun: e.startGameRun,
-        setRoom: e.setRoom,
-        setXenpolarView: e.setXenpolarView,
-        gameWidth: vr,
-        gameHeight: ir
       },
       auxiliaryRooms: {
         onBackToHauptraum: e.returnToXensonarHauptraum,
@@ -1183,18 +1132,6 @@ function Pue(e) {
     installationSharedFieldController: e.installationSharedFieldController,
     xenpolarView: e.xenpolarView,
     setXenpolarView: e.setXenpolarView,
-    resonanzwandererStatus: e.resonanzwandererStatus,
-    resonanzwandererBusy: e.resonanzwandererBusy,
-    resonanzwandererCanExport: e.resonanzwandererCanExport,
-    handleResonanzwandererExportToXensonar: e.handleResonanzwandererExportToXensonar,
-    handleResonanzwandererExportToSpectralForge: e.handleResonanzwandererExportToSpectralForge,
-    handleResonanzwandererExportToSyntheticForge: e.handleResonanzwandererExportToSyntheticForge,
-    gameActive: e.gameActive,
-    gameHud: e.gameHud,
-    gameCanvasRef: e.gameCanvasRef,
-    arenaSeedStatus: e.arenaSeedStatus,
-    handleArenaSeedExport: e.handleArenaSeedExport,
-    startGameRun: e.startGameRun,
     returnToXensonarHauptraum: e.returnToXensonarHauptraum,
     externalAudioUploadFile: e.externalAudioUploadFile ?? null,
     externalAudioUploadOrigin: e.externalAudioUploadOrigin ?? null,
@@ -1362,7 +1299,7 @@ function Iue(e) {
       nParamsUI: e.nParamsUI,
       updateNParams: e.updateNParams,
       metronomePulse: e.metronomePulse,
-      enterArenaWorkspace: e.enterArenaWorkspace,
+      openForgeRoom: e.openForgeRoom,
       exportedDrumConfigs: e.exportedDrumConfigs,
       selectedExportedDrumConfig: e.selectedExportedDrumConfig,
       renameSelectedDrumConfig: e.renameSelectedDrumConfig,

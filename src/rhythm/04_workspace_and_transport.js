@@ -944,9 +944,7 @@ function Wke(e) {
       nexusParamsRef: e.nexusParamsRef
     },
     globalBrowserInput: {
-      gameInputActive: e.gameInputActive,
-      resonanceInputActive: e.resonanceInputActive,
-      keyRef: e.keyRef
+      resonanceInputActive: e.resonanceInputActive
     },
     stableMetronomeVisualPulse: {
       metronomePulse: e.metronomePulse,
@@ -962,28 +960,11 @@ function Wke(e) {
     schedulingOwned: !1
   };
 }
-function qke({ gameInputActive: e, keyRef: t }) {
-  P.useEffect(() => {
-    const n = (a) => {
-        !e || Qp(a.target) || ng(a.target) || Y3(a, !0, t.current);
-      },
-      r = (a) => {
-        !e || Qp(a.target) || ng(a.target) || Y3(a, !1, t.current);
-      };
-    return (
-      window.addEventListener("keydown", n),
-      window.addEventListener("keyup", r),
-      () => {
-        (window.removeEventListener("keydown", n), window.removeEventListener("keyup", r));
-      }
-    );
-  }, [e, t]);
-}
 const Qke = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
-function Uke({ gameInputActive: e, resonanceInputActive: t }) {
+function Uke({ resonanceInputActive: t }) {
   P.useEffect(() => {
     const n = (r) => {
-      Qp(r.target) || (Qke.has(r.key) && (ng(r.target) || e || t) && r.preventDefault());
+      Qp(r.target) || (Qke.has(r.key) && (ng(r.target) || t) && r.preventDefault());
     };
     return (
       window.addEventListener("keydown", n, { capture: !0 }),
@@ -991,7 +972,7 @@ function Uke({ gameInputActive: e, resonanceInputActive: t }) {
         window.removeEventListener("keydown", n, !0);
       }
     );
-  }, [e, t]);
+  }, [t]);
 }
 function Kke() {
   P.useEffect(() => {
@@ -1010,10 +991,8 @@ function Kke() {
     );
   }, []);
 }
-function $ke({ gameInputActive: e, resonanceInputActive: t, keyRef: n }) {
-  (Kke(),
-    Uke({ gameInputActive: e, resonanceInputActive: t }),
-    qke({ gameInputActive: e, keyRef: n }));
+function $ke({ resonanceInputActive: t }) {
+  (Kke(), Uke({ resonanceInputActive: t }));
 }
 function Xke({ resonanceInputActive: e, nexusParamsRef: t }) {
   P.useEffect(() => {
@@ -1394,14 +1373,10 @@ function ePe(e) {
   );
 }
 function tPe({ room: e, nexusActive: t }) {
-  const n = P.useRef({ left: !1, right: !1, shoot: !1 }),
-    r = e === "RESONANCE" && t,
-    a = e === "GAME",
+  const r = e === "RESONANCE" && t,
     o = ePe(r),
     i = Zke(r);
   return {
-    keyRef: n,
-    gameInputActive: a,
     resonanceInputActive: r,
     resonanceInputIndicator: o,
     ...i

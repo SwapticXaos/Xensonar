@@ -891,12 +891,6 @@ function MSe(e) {
         '[data-wheel-allow-scroll="true"], [data-xensonar-scroll-island], [data-spectralforge-scroll-root="true"], .overflow-y-auto, .overflow-auto, .overflow-y-scroll, .overflow-scroll'
       );
 }
-function wSe(e, t, n) {
-  const r = e.key.toLowerCase();
-  ((e.key === "ArrowLeft" || r === "a") && (n.left = t),
-    (e.key === "ArrowRight" || r === "d") && (n.right = t),
-    e.code === "Space" && ((n.shoot = t), t && e.preventDefault()));
-}
 function RSe(e) {
   const t = e.toLowerCase();
   return kT.includes(t) || t === "#" || t === "'" || t === "ö" || t === "ä" || t === "ü";
@@ -921,9 +915,6 @@ function kSe(e) {
 }
 function PSe(e) {
   return MSe(e);
-}
-function Y3(e, t, n) {
-  wSe(e, t, n);
 }
 function ISe(e, t) {
   return CSe(e, t);

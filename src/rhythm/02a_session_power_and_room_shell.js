@@ -335,7 +335,7 @@ function Lce(e) {
 function Bce({
   nParamsUI: e,
   updateNParams: t,
-  onOpenTempWorkspace: n,
+  onOpenForgeRoom: n,
   exportedDrumConfigs: r,
   drumPatterns: a,
   drumKits: o,
@@ -1538,7 +1538,7 @@ function Zce(e) {
     nParamsUI: e.nParamsUI,
     updateNParams: e.updateNParams,
     metronomePulse: e.metronomePulse,
-    onOpenTempWorkspace: () => e.enterArenaWorkspace(3),
+    onOpenForgeRoom: e.openForgeRoom,
     exportedDrumConfigs: e.exportedDrumConfigs,
     selectedExportedDrumConfig: e.selectedExportedDrumConfig,
     renameSelectedDrumConfig: () => {
@@ -1619,8 +1619,7 @@ function nue(e) {
         room: e.room,
         mainRoomProps: e.mainRoomProps,
         topologyPanelProps: e.topologyPanelProps,
-        xenpolarRoomProps: e.xenpolarRoomProps,
-        irrlichtArenaPanelProps: e.irrlichtArenaPanelProps
+        xenpolarRoomProps: e.xenpolarRoomProps
       }),
       e.room === "RESONANCE" && u.jsx(Noe, { ...e.resonanceStatusStripProps }),
       u.jsxs("div", {

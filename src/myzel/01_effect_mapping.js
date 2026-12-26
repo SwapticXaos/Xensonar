@@ -124,8 +124,7 @@ function Poe({
   room: e,
   mainRoomProps: t,
   topologyPanelProps: n,
-  xenpolarRoomProps: r,
-  irrlichtArenaPanelProps: a
+  xenpolarRoomProps: r
 }) {
   return u.jsxs(u.Fragment, {
     children: [
@@ -154,7 +153,6 @@ function Poe({
           }),
           children: u.jsx(__XenXenpolarLazyRoom, { ...r })
         }),
-      e === "GAME" && u.jsx(S2, { title: "Irrlicht" }),
       e === "MULTITRACK" &&
         u.jsx(P.Suspense, {
           fallback: u.jsx("div", {

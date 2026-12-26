@@ -125,3 +125,7 @@ The test for a real function is a control or an effect at the end of the chain, 
 31 of these names were callbacks bound to controls in R20 P2. Most belong to the retired enhancer view. Bass clips are renamed in the Meta Editor and crops are exported by the recorder. The remaining ones were not each traced to a replacement.
 
 The list holds candidates, not proofs. Check persistence, saved sessions and side effects before deleting anything. Exports of TypeScript modules appear too, because the bundle hands them on.
+
+First removal: the arena and Resonanzwanderer stubs are gone from the source, 17 names of the list with them. The room "GAME" could no longer be entered. handed-on.tsv still describes b2526b010.
+
+Two live functions were wired through arena names and had to be kept: the "Go to Drum Machine" button of the Drum Pattern Menu (enterArenaWorkspace, now openForgeRoom) and the way back to the Live Room (returnToXensonarHauptraum). So an old name proves nothing. Follow each callback to its control before removing it, and run tests/slim_undefined_names.cjs afterwards.

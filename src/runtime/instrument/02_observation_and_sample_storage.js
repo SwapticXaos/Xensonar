@@ -1555,19 +1555,6 @@ function YZ(e) {
             justSpawned: k > 0.75
           });
         }),
-        e.gameRefs.current.particles.slice(0, 24).forEach((w, R) => {
-          v.push({
-            id: `game-${R}`,
-            x: w.x,
-            y: w.y,
-            vx: w.vx,
-            vy: w.vy,
-            life: w.life,
-            energy: Math.max(0.08, w.life),
-            hue: w.hue,
-            justSpawned: w.life > 0.82
-          });
-        }),
         v
       );
     },

@@ -341,7 +341,7 @@ function bme({ contracts: e, topology: t, installation: n, viewport: r }) {
     room3RuntimeEntry: e.room3RuntimeEntry,
     topologyScene: { ...t.handoffScene, ...t.runtimeScene },
     installationScene: { ...n.deviceScene, ...n.residentScene },
-    viewportScene: { ...r.xenpolarScene, ...r.gameArenaScene, ...r.spectralForgeEntryScene }
+    viewportScene: { ...r.xenpolarScene, ...r.spectralForgeEntryScene }
   };
 }
 function yme(e) {
@@ -364,7 +364,6 @@ function Sme({ contracts: e, topology: t, installation: n, viewport: r }) {
     installation: n,
     viewport: {
       xenpolarScene: r.xenpolarScene,
-      gameArenaScene: r.gameArenaScene,
       spectralForgeEntryScene: yme(r.spectralForgeEntryUploadState)
     }
   });

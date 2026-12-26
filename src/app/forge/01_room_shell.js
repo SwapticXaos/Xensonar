@@ -219,27 +219,7 @@ function REe() {
       focusCursorRef: Sn,
       focusCursorLastInputRef: na
     } = xke(),
-    {
-      gameCanvasRef: qt,
-      gameRefs: Kr,
-      gameActive: _i,
-      setGameActive: wu,
-      gameHud: Ru,
-      setGameHud: As,
-      xenpolarView: ho,
-      setXenpolarView: Cu,
-      arenaSeedStatus: xs,
-      setArenaSeedStatus: zi,
-      arenaInterpreterRef: sm,
-      getArenaInterpreterSnapshot: ku,
-      handleArenaSeedExport: fh,
-      resonanzwandererStatus: Pu,
-      resonanzwandererBusy: Iu,
-      resonanzwandererCanExport: gh,
-      handleResonanzwandererExportToXensonar: Pa,
-      handleResonanzwandererExportToSpectralForge: Ms,
-      handleResonanzwandererExportToSyntheticForge: Eu
-    } = PY(),
+    [ho, Cu] = P.useState("launcher"),
     { nexusCanvasRef: dl, nexusArrowRef: bh, waveLaunchAtRef: Fu, waveImpactDecayRef: Tu } = Mke(),
     [ml] = P.useState(!1),
     Lu = gke(),
@@ -309,8 +289,6 @@ function REe() {
     [Mc, bm] = P.useState(!0),
     [ym, gl] = P.useState(0.22),
     {
-      keyRef: Ia,
-      gameInputActive: wc,
       resonanceInputActive: bl,
       resonanceInputIndicator: Th,
       resonanceActionBadges: Lh,
@@ -1125,9 +1103,7 @@ function REe() {
     };
   }, [Ou, Mc, ym, e]);
   const Gi = Yke({
-      gameInputActive: wc,
       resonanceInputActive: bl,
-      keyRef: Ia,
       nexusParamsRef: Tt,
       metronomePulse: Ae,
       scheduleStableRhythmMetronomePulse: ce,
@@ -1243,8 +1219,7 @@ function REe() {
       myzelPostFxParallel: at,
       myzelPostFxRouterRef: Dn,
       myzelPostFxSendsRef: er,
-      myzelPostFxConnectionsRef: tr,
-      gameRefs: Kr
+      myzelPostFxConnectionsRef: tr
     }),
     {
       ensureFinalMixBus: Hh,
@@ -2183,24 +2158,6 @@ function REe() {
       gameWidth: vr,
       gameHeight: ir
     }),
-    { enterArenaWorkspace: nf, startGameRun: Wm } = IY({
-      room: e,
-      setRoom: t,
-      gameCanvasRef: qt,
-      gameRefs: Kr,
-      gameActive: _i,
-      setGameActive: wu,
-      setGameHud: As,
-      keyRef: Ia,
-      arenaInterpreterRef: sm,
-      getArenaInterpreterSnapshot: ku,
-      setArenaSeedStatus: zi,
-      initAudio: async () => {
-        await Ls();
-      },
-      playScheduledTone: Hm,
-      clampValue: clampNum
-    }),
     {
       shouldEmitWellenstartHoldAudio: rf,
       shouldEmitKeyboardHoldWavePreview: Kg,
@@ -2701,7 +2658,7 @@ function REe() {
           nParamsUI: et,
           updateNParams: Mr,
           metronomePulse: Gi.metronomePulse,
-          enterArenaWorkspace: nf,
+          openForgeRoom: () => t("L3LAB"),
           exportedDrumConfigs: So,
           selectedExportedDrumConfig: wl,
           renameSelectedDrumConfig: Pm,
@@ -2884,20 +2841,6 @@ function REe() {
           installationSharedFieldController: Bc,
           xenpolarView: ho,
           setXenpolarView: Cu,
-          resonanzwandererStatus: Pu,
-          resonanzwandererBusy: Iu,
-          resonanzwandererCanExport: gh,
-          handleResonanzwandererExportToXensonar: Pa,
-          handleResonanzwandererExportToSpectralForge: Ms,
-          handleResonanzwandererExportToSyntheticForge: Eu
-        },
-        gameArenaScene: {
-          gameActive: _i,
-          gameHud: Ru,
-          gameCanvasRef: qt,
-          arenaSeedStatus: xs,
-          handleArenaSeedExport: fh,
-          startGameRun: Wm,
           returnToXensonarHauptraum: pv
         },
         spectralForgeEntryUploadState: a
