@@ -179,12 +179,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
  }
  // The quick tonal map reads the full mix independently of beat segmentation.
  const keyTimeline=(x,sr)=>tonal.timeline(x,sr,fft);
- const keyOfChroma=tonal.classify,keyOfRange=tonal.range;
- /* KEY-03: how far two keys are apart = pitch classes of one not in the other (relative major / minor 0, a fifth 1).
-    Key changes found this way were checked as cut cues on three songs and fell on part boundaries only 13–25 % of the time
-    (8–20 s windows): the key is shown per part and section, it does not cut. */
- const SET=k=>{const st=k.minor?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11];return new Set(st.map(d=>(d+k.pc)%12))};
- function keyDistance(a,b){if(a?.minor==null||b?.minor==null)return null;const A=SET(a),B=SET(b);let d=0;for(const q of A)if(!B.has(q))d++;return d}
+ const keyOfChroma=tonal.classify,keyOfRange=tonal.range,keyDistance=tonal.distance;
  function single(D,reason,extra={}){return {ok:true,rhythmic:false,reason,durationSec:D,segmentsPerBar:1,bpm:null,parts:[{index:0,label:'A',colorIndex:0,color:COLORS[0],startSec:0,endSec:D,loopStartSec:0,loopEndSec:D,bars:1,segments:1,segmentsPerBar:1,bpm:null}],...extra}}
  /* PART-RELATIONS-01: how the detected sections relate (harmony with transposition, timbre, rhythm). 
     A changed return keeps its letter; part.relation says to which part (its id) it belongs, what changed and how sure that is. */

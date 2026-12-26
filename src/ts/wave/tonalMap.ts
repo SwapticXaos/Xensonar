@@ -1,5 +1,5 @@
 // The Blob worker serializes this factory. Keep runtime dependencies local.
-type Timeline = { hopSec: number; v: number[]; version?: number; cents?: (number | null)[] };
+type Timeline = { hopSec: number; v: ArrayLike<number>; version?: number; cents?: (number | null)[] };
 type Peak = { hz: number; pitch: number; weight: number };
 type FFT = (re: Float64Array, im: Float64Array) => void;
 export function createTonalMap() {
@@ -143,7 +143,7 @@ export function createTonalMap() {
       else if (degree(9) > 0.38 && degree(9) > degree(8) + 0.22 && degree(10) > 0.22) color = 'Dorian';
     }
     const name = !centerKnown ? 'unresolved' : minor === null ? root + ' center' : root + ' ' + mode;
-    const clarity =
+    const clarity: 'clear' | 'likely' | 'unclear' =
       !centerKnown || minor === null
         ? 'unclear'
         : best.score >= 0.72 && margin > 0.1
@@ -216,5 +216,15 @@ export function createTonalMap() {
       mass >= 0.3 * (Math.min(tl.v.length / 12, b / h) - Math.max(0, a / h)) ? offset(x, y, mass) : null,
     );
   }
-  return { timeline, classify, range };
+  // KEY-03: pitch classes of one key that the other lacks (relative keys 0, a
+  // fifth 1). Unknown when a mode is open. Shown per part, never used to cut.
+  type Scale = { pc: number; minor: boolean | null } | null | undefined;
+  function distance(a: Scale, b: Scale) {
+    if (a?.minor == null || b?.minor == null) return null;
+    const scale = (k: { pc: number; minor: boolean | null }) =>
+      (k.minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]).map((d) => (d + k.pc) % 12);
+    const other = scale(b);
+    return scale(a).filter((pc) => !other.includes(pc)).length;
+  }
+  return { timeline, classify, range, distance };
 }

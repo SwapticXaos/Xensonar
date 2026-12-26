@@ -1,6 +1,6 @@
 # Konzept: Songstrukturanalyse, nächste Ausbaustufe
 
-Stand 26.12.2026, Branch `feature/song-structure-ts`, Basis `1084151`. Dieses Papier legt fest, was als Nächstes gebaut wird, in welcher Reihenfolge und woran wir Erfolg messen. Paket 0 ist bis auf die Zeitmarken umgesetzt, Paket 1 bis 5 sind umgesetzt. Der Blindtest fiel leicht positiv aus, beweist aber noch nichts.
+Stand 26.12.2026, Branch `feature/song-structure-ts`, Basis `1084151`. Dieses Papier legt fest, was als Nächstes gebaut wird, in welcher Reihenfolge und woran wir Erfolg messen. Paket 0 ist bis auf die Zeitmarken umgesetzt, Paket 1 bis 5 sind umgesetzt. Die Fassung aus AI Studio (`main`, ea1801e4) ist zusammengeführt: Sie war die alte Analyse in TypeScript mit gleichen Ergebnissen in 48 von 48 Läufen. Übernommen ist daraus `describePartReturn` (`partReturn.ts`). Der Blindtest fiel leicht positiv aus, beweist aber noch nichts.
 
 ## Kurzfassung
 

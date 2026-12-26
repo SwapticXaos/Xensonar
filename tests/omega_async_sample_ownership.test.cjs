@@ -5,10 +5,14 @@ const vm=require('node:vm');
 const path=require('node:path');
 const src=require('./helpers/load_section.cjs').readEntrophonBackend();
 const fn=(startRe,endRe)=>{const sm=src.match(startRe);assert(sm,`${startRe} start`);const em=src.slice(sm.index+sm[0].length).match(endRe);assert(em,`${endRe} end`);return src.slice(sm.index,sm.index+sm[0].length+em.index)};
-const code=fn(/function\s+__xenAsyncSampleOwned\s*\(/,/const\s+Iwe\s*=/)+fn(/async\s+function\s+Gwe\s*\(/,/function\s+Hwe\s*\(/);
+// the ownership guard lives in TypeScript (TS-MOD-43); the renderer binds it under this name
+const {compileOne}=require('../tools/ts_module.cjs');
+assert.match(src,/isAsyncSampleOwned:\s*__xenAsyncSampleOwned\b/);
+const guard=compileOne(path.join(__dirname,'../src/ts/runtime/asyncSampleOwnership.ts'))+'\nconst __xenAsyncSampleOwned=__XenTs_asyncSampleOwnership.isAsyncSampleOwned;\n';
+const code=guard+fn(/async\s+function\s+Pwe\s*\(/,/const\s+Iwe\s*=/)+fn(/async\s+function\s+Gwe\s*\(/,/function\s+Hwe\s*\(/);
 let reply=null, acquireCount=0, lateCount=0, resolveSample;
 const ctx={state:'running',currentTime:4};
-const scope={Number,Math,Array,Map,Set,Float32Array,MS:()=>1000,TF:()=>new Promise(r=>{resolveSample=r}),
+const scope={Number,Math,Array,Map,Set,WeakMap,Object,Promise,Float32Array,MS:()=>1000,TF:()=>new Promise(r=>{resolveSample=r}),
   FF:()=>({fresh:true}),ea:()=>lateCount++,Ws:(v,a,b)=>Math.max(a,Math.min(b,v)),
   y9:()=>({anchorHz:220}),vg:()=>({targetDurationSec:.25}),_1:(v,a,b)=>Math.max(a,Math.min(b,v)),window:{clearTimeout(){},setTimeout(){return 1}},
 };

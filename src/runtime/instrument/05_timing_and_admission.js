@@ -1964,60 +1964,23 @@ function hne(e, t, n, r, a = !1) {
   }
   return !0;
 }
+/* TS-MOD-39: Deterministic grain dither & 160-sample Hann window delegated to src/ts/runtime/grainSyncAndDiagnostics.ts */
 function zx(e) {
-  if (!Number.isFinite(e)) return 0;
-  const t = Math.sin(e * 12.9898 + 78.233) * 43758.5453123;
-  return (t - Math.floor(t)) * 2 - 1;
+  return __XenTs_grainSyncAndDiagnostics.pseudoRandomSigned(e);
 }
 function gne(e) {
-  const t = e.quality === "fragment" ? 19.371 : 7.113;
-  return (
-    e.eventStartSec * 997.173 +
-    e.sourceStartSec * 733.971 +
-    e.playbackRate * 113.147 +
-    t +
-    (e.salt ?? 0)
-  );
+  return __XenTs_grainSyncAndDiagnostics.computeGrainJitterSeed(e);
 }
 function bne(e) {
-  const t = clampNumLo((e.tuning?.grainTimeDitherMs ?? 0) / 1e3, 0, 0.006);
-  if (t <= 5e-5) return 0;
-  const n = Math.min(
-    t,
-    Math.max(0, e.scheduleSpacingSec * 0.24),
-    Math.max(0, e.grainDurationSec * 0.035)
-  );
-  if (n <= 5e-5) return 0;
-  const r = zx(e.seed + e.index * 1.61803398875 + 0.211),
-    a = zx(e.seed + e.index * 2.41421356237 + 3.719);
-  return (r * 0.68 + a * 0.32) * n;
+  return __XenTs_grainSyncAndDiagnostics.computeGrainTimeDitherSec(e);
 }
 function yne(e) {
-  const t = clampNumLo((e.tuning?.grainSourceDitherMs ?? 0) / 1e3, 0, 0.012);
-  if (t <= 5e-5) return 0;
-  const n = Number.isFinite(e.searchRadiusSec ?? NaN)
-      ? Math.max(0, Number(e.searchRadiusSec)) * 0.72
-      : t,
-    r = Math.min(t, n, Math.max(0, e.sourceGrainDurationSec * 0.08));
-  if (r <= 5e-5) return 0;
-  const a = zx(e.seed + e.index * 1.32471795724 + 11.17),
-    o = zx(e.seed + e.index * 2.2360679775 + 5.03);
-  return (a * 0.74 + o * 0.26) * r;
+  return __XenTs_grainSyncAndDiagnostics.computeGrainSourceDitherSec(e);
 }
 function Sne(e) {
-  const t = bne({
-    seed: e.seed,
-    index: e.index,
-    scheduleSpacingSec: e.scheduleSpacingSec,
-    grainDurationSec: e.grainDurationSec,
-    tuning: e.tuning
-  });
-  return Math.abs(t) <= 5e-5
-    ? e.baseWhenSec
-    : clampNumLo(e.baseWhenSec + t, e.eventStartSec, Math.max(e.eventStartSec, e.eventEndSec - 0.004));
+  return __XenTs_grainSyncAndDiagnostics.applyGrainTimeDither(e);
 }
-const vne = new Float32Array(160);
-for (let e = 1; e < 159; e++) vne[e] = Math.max(0, 0.5 - 0.5 * Math.cos(Math.PI * 2 * (e / 159)));
+const vne = __XenTs_grainSyncAndDiagnostics.GRAIN_HANN_WINDOW_160;
 function Ane(e) {
   if (!e || !e.tuning) return !1;
   const t = e.tuning;

@@ -225,6 +225,14 @@ test('01_voice_gradients_and_effects.js: waveshapers (RP, Tx) & Schwarmdeuter mi
     requestAnimationFrame: () => 0,
     cancelAnimationFrame: () => {},
   });
+  const { compileBundle } = require(path.join(ROOT, 'tools/ts_module.cjs'));
+  vm.runInContext(
+    compileBundle([
+      path.join(ROOT, 'src/ts/core/numeric.ts'),
+      path.join(ROOT, 'src/ts/runtime/microtonalGridResolver.ts'),
+    ]),
+    ctx
+  );
   const mod = vm.runInContext(`(() => { ${src}\n return { RP, Tx, IZ, EZ }; })()`, ctx);
 
   // Soft-clipper curve: 2048 samples, bounded in [-1, 1], antisymmetric

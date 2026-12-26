@@ -1,6 +1,7 @@
 export {createTonalMap} from './tonalMap';
 export {createMeterMap,meterRuns} from './meterMap';
 export {createPartRelations} from './partRelations';
+export {describePartReturn,returnDifferences,stablePartId,tonalAgreement} from './partReturn';
 // Half-open bar ranges throughout. The Blob worker serializes this function,
 // so keep its runtime dependencies local and pass both feature views explicitly.
 type Span = { a: number; b: number };

@@ -6,7 +6,9 @@ const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 const src=require('./helpers/load_section.cjs').readRflTransport(),owner=require('./helpers/load_section.cjs').readVoiceAndRfl();
 const tempo=read('src/rhythm/liveTempoMap.js');
 const makeTempo=()=>new Function(tempo+';return __XenLiveTempo')();
+const rflTsCode=require(path.join(__dirname,'../tools/ts_module.cjs')).compileBundle([path.join(__dirname,'../src/ts/runtime/rflBankAndMaterialSelection.ts')]);
 const makePlanner=(source=src)=>new Function('Xye','Kye','clampNum','fM','Yye',
+ rflTsCode+'\n'+
  owner.slice(owner.search(/const \$0e\s*=/),owner.indexOf('function X0e('))+
  ['X0e','XT','vV'].map(n=>extract(owner,n)).join('\n')+'\n'+extract(source,'Jye')+';return Jye;')
  (()=>2,()=>false,require('./helpers/shared_numeric.cjs').clampNum,()=>0,()=>{});

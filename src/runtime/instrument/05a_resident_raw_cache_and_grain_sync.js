@@ -519,18 +519,7 @@ function Bne(e) {
         : ((t = new a6(e.ctx, e.refs, e.buffer, e.entryId, n)), su.set(e.refs, t), !0);
 } /* LIVE-TEMPO-01: the RFL program carries the tempo-map warp; it is re-sent only when the map really changed (not every tick) */
 function __xenLiveTempoWarpSame(a, b) {
-  return (
-    a === b ||
-    (!!a &&
-      !!b &&
-      a.key === b.key &&
-      a.anchorBeat === b.anchorBeat &&
-      a.t0 === b.t0 &&
-      a.k === b.k &&
-      a.f === b.f &&
-      a.to === b.to &&
-      a.b0 === b.b0)
-  );
+  return __XenTs_grainSyncAndDiagnostics.isLiveTempoWarpSame(a, b);
 }
 async function Nne(e) {
   let t = su.get(e.refs);
@@ -575,476 +564,66 @@ async function Nne(e) {
   );
 } // Optional waveform alignment for clients that continuously stretch source time.
 // The native RFL grain renderer remains shared; ordinary RFL plans are unchanged.
+/* TS-MOD-39: Grain alignment, streaming grain solver, rate policy, micro-cut safety & granular planner delegated to src/ts/runtime/grainSyncAndDiagnostics.ts */
 function __xenAlignGrainSource(buffer, desiredSec, referenceSec, maxStartSec, sourceSpanSec) {
-  if (typeof buffer.getChannelData !== "function") return desiredSec;
-  const rate = buffer.sampleRate;
-  let pcm = buffer.getChannelData(0);
-  const stride = Math.max(1, Math.floor(rate / 6000));
-  const count = Math.min(96, Math.floor((sourceSpanSec * rate) / (2 * stride)));
-  const reference = Math.round(referenceSec * rate);
-  if (count < 8 || reference < 0 || reference + (count - 1) * stride >= pcm.length)
-    return desiredSec;
-  const desired = Math.round(desiredSec * rate),
-    radius = Math.round(0.024 * rate);
-  const lo = Math.max(0, desired - radius),
-    hi = Math.min(Math.floor(maxStartSec * rate), desired + radius);
-  if (hi <= lo) return Math.max(0, Math.min(maxStartSec, desiredSec));
-  let energy = 0;
-  for (let k = 0; k < count; k++) {
-    const x = pcm[reference + k * stride];
-    energy += x * x;
-  }
-  if (buffer.numberOfChannels > 1) {
-    const right = buffer.getChannelData(1);
-    let rightEnergy = 0;
-    for (let k = 0; k < count; k++) {
-      const x = right[reference + k * stride];
-      rightEnergy += x * x;
-    }
-    if (rightEnergy > energy) {
-      pcm = right;
-      energy = rightEnergy;
-    }
-  }
-  if (energy < 1e-10) return desiredSec;
-  let best = Math.max(lo, Math.min(hi, desired)),
-    bestScore = -Infinity;
-  const score = (start) => {
-    let dot = 0,
-      power = 0;
-    for (let k = 0; k < count; k++) {
-      const y = pcm[start + k * stride];
-      dot += pcm[reference + k * stride] * y;
-      power += y * y;
-    }
-    return (
-      dot / Math.sqrt(Math.max(1e-20, energy * power)) -
-      (0.002 * Math.abs(start - desired)) / Math.max(1, radius)
-    );
-  };
-  for (let start = lo; start <= hi; start += stride) {
-    const value = score(start);
-    if (value > bestScore) {
-      bestScore = value;
-      best = start;
-    }
-  }
-  const fineLo = Math.max(lo, best - stride),
-    fineHi = Math.min(hi, best + stride);
-  for (let start = fineLo; start <= fineHi; start++) {
-    const value = score(start);
-    if (value > bestScore) {
-      bestScore = value;
-      best = start;
-    }
-  }
-  return best / rate;
-}
-const $P = new Float32Array(
-    Array.from({ length: 160 }, (e, t) => {
-      const n = t / 159;
-      return n <= 0 || n >= 1 ? 0 : Math.max(0, 0.5 - 0.5 * Math.cos(Math.PI * 2 * n));
-    })
+  return __XenTs_grainSyncAndDiagnostics.alignGrainSourcePosition(
+    buffer,
+    desiredSec,
+    referenceSec,
+    maxStartSec,
+    sourceSpanSec
   );
+}
+const $P = __XenTs_grainSyncAndDiagnostics.GRAIN_HANN_WINDOW_160;
 function One(e) {
-  const t = clampNumLo(e.playbackRate, 0.16, 9.5),
-    n = Math.abs(Math.log2(Math.max(1e-4, t))),
-    r = e.quality === "fragment" || e.mode === "grainy",
-    a = e.mode === "grainy" ? 0.052 : r ? 0.078 : 0.104,
-    o = e.mode === "grainy" ? 0.0105 : r ? 0.009 : 0.007,
-    i = n > 1.25 ? (n - 1.25) * (r ? 0.006 : 0.004) : 0,
-    s = clampNumLo(e.tuning?.grainWindowScale ?? 1, 0.48, 1.8),
-    l = clampNumLo(e.tuning?.grainSpacingScale ?? 1, 0.25, 2.4),
-    c = clampNumLo(e.tuning?.jitterScale ?? 1, 0, 3.5),
-    d = clampNumLo(
-      (a - n * o + i + e.nominalDur * (e.mode === "grainy" ? 0.052 : r ? 0.092 : 0.104)) * s,
-      (e.mode === "grainy" ? 0.032 : r ? 0.05 : 0.07) * Math.min(1, s),
-      (e.mode === "grainy" ? 0.118 : r ? 0.165 : 0.19) * Math.max(1, s)
-    ),
-    p = e.mode === "grainy" ? 0.76 : 0.5,
-    f = Math.max(e.mode === "grainy" ? 0.008 : 0.004, d * (1 - p) * l),
-    b = e.mode === "grainy" ? f : d / Math.max(2, Math.ceil(d / f)),
-    g = (e.mode === "grainy" ? 0.018 : r ? 0.008 : 0.003) * c;
-  return { safeRate: t, grainDurOut: d, grainSpacing: b, jitterRatio: g };
+  return __XenTs_grainSyncAndDiagnostics.computeStreamingGrainGeometry(e);
 }
 function i6(e) {
-  const {
-      grainDurOut: t,
-      grainSpacing: n,
-      jitterRatio: r
-    } = One({
-      playbackRate: 1,
-      nominalDur: e.noteDuration,
-      quality: e.quality,
-      mode: e.mode,
-      tuning: e.tuning
-    }),
-    a = Math.max(1, Math.round(e.tuning?.maxGrains ?? 64));
-  return {
-    noteStart: e.noteStart,
-    noteDuration: e.noteDuration,
-    safeOffsetSec: e.safeOffsetSec,
-    sliceDurationSec: e.sliceDurationSec,
-    sourceStart: e.safeOffsetSec,
-    sourceEnd: Math.min(e.bufferDuration, e.safeOffsetSec + e.sliceDurationSec),
-    grainDurOut: t,
-    grainSpacing: n,
-    jitterRatio: r,
-    maxGrains: a,
-    scheduleSpacing: Math.max(n, 0.12 / a),
-    basePlaybackRate: e.basePlaybackRate,
-    pitchCurves: e.pitchCurves,
-    sourcePositionAt: e.sourcePositionAt ?? null,
-    holdExactRate: e.holdExactRate === true,
-    mode: e.mode,
-    tuning: e.tuning ?? null
-  };
+  return __XenTs_grainSyncAndDiagnostics.createStreamingGrainPlan(e);
 }
 function _ne(e, t, n, r) {
-  const a = e.noteStart + t * e.scheduleSpacing;
-  if (a >= e.noteStart + e.noteDuration - 0.003) return !1;
-  const o = clampNumLo((a - e.noteStart) / e.noteDuration, 0, 1);
-  let i = 0;
-  for (const g of e.pitchCurves) {
-    const y = o * (g.length - 1),
-      x = Math.floor(y);
-    i += g[x] + (g[Math.min(x + 1, g.length - 1)] - g[x]) * (y - x);
-  }
-  const requestedRate = e.basePlaybackRate * Math.pow(2, i / 12),
-    s =
-      e.holdExactRate === true
-        ? Math.max(1 / 256, Math.min(256, requestedRate))
-        : clampNumLo(requestedRate, 0.16, 9.5),
-    l = Math.min(e.grainDurOut, e.noteStart + e.noteDuration - a),
-    c = l * s,
-    d = Math.max(e.sourceStart, e.sourceEnd - c),
-    p = e.mode === "grainy" ? Math.sin(t * 1.618) * e.grainDurOut * e.jitterRatio : 0,
-    f = clampNumLo(
-      e.sourcePositionAt ? e.sourcePositionAt(a) : e.safeOffsetSec + e.sliceDurationSec * o + p,
-      e.sourceStart,
-      d
-    ),
-    b =
-      e.tuning?.microCutSafety && e.mode === "grainy" && r
-        ? r(f, e.sourceStart, d, (e.tuning.microCutSearchRadiusMs ?? 4) / 1e3)
-        : f;
-  return (
-    (n.index = t),
-    (n.when = a),
-    (n.elasticRate = s),
-    (n.srcStart = b),
-    (n.bufferDurationArg = Math.max(0, Math.min(e.sourceEnd - b, c))),
-    (n.actualGrainOut = Math.min(l, n.bufferDurationArg / s)),
-    n.actualGrainOut >= 0.003
-  );
+  return __XenTs_grainSyncAndDiagnostics.solveStreamingGrainStep(e, t, n, r);
 }
 function zne(e, t, n, r, a, o, i) {
-  const s = $P.length - 1,
-    l = Math.min(1, (2 * n.scheduleSpacing) / n.grainDurOut),
-    c = Math.max(0.003, a),
-    d = Math.max(0.006, o),
-    p = t.when - n.noteStart;
-  for (let f = 0; f <= s; f++) {
-    const b = p + (f / s) * t.actualGrainOut,
-      g = Math.min(1, b / c, (n.noteDuration - b) / d);
-    e[f] = $P[f] * l * r * Math.max(0, g) * i(b / n.noteDuration);
-  }
+  return __XenTs_grainSyncAndDiagnostics.fillStreamingGrainEnvelope(e, t, n, r, a, o, i);
 }
-const s6 = new Float32Array(
-    Array.from({ length: 160 }, (e, t) => {
-      const n = t / 159;
-      return n <= 0 || n >= 1 ? 0 : Math.max(0, 0.5 - 0.5 * Math.cos(Math.PI * 2 * n));
-    })
-  ),
-  qF = 0.16,
-  QF = 9.5,
-  jne = 1 / 256,
-  Gne = 256;
+const s6 = __XenTs_grainSyncAndDiagnostics.GRAIN_HANN_WINDOW_160,
+  qF = __XenTs_grainSyncAndDiagnostics.BOUNDED_MIN_RATE,
+  QF = __XenTs_grainSyncAndDiagnostics.BOUNDED_MAX_RATE,
+  jne = __XenTs_grainSyncAndDiagnostics.OPEN_MUSICAL_MIN_RATE,
+  Gne = __XenTs_grainSyncAndDiagnostics.OPEN_MUSICAL_MAX_RATE;
 function jx(e, t) {
-  const r = Number.isFinite(e) && e > 0 ? e : 1;
-  return t === "open-musical" ? clampNumLo(r, jne, Gne) : clampNumLo(r, qF, QF);
+  return __XenTs_grainSyncAndDiagnostics.clampPlaybackRateByPolicy(e, t);
 }
 function UF(e) {
-  const t = Math.max(1, Number.isFinite(e.anchorHz) ? e.anchorHz : 55),
-    n = Math.max(1, Number.isFinite(e.targetHz) ? e.targetHz : t),
-    r = n / t,
-    a = e.ratePolicy ?? "bounded",
-    o = a === "open-musical" ? jx(r, a) : clampNumLo(r, e.minRate ?? 0.125, e.maxRate ?? 8),
-    i = a === "open-musical" ? jx(o, a) : clampNumLo(o, qF, QF),
-    s = t * i,
-    l = Math.abs(i - r) > Math.max(0.015, Math.abs(r) * 0.015);
-  return {
-    targetHz: n,
-    anchorHz: t,
-    desiredRate: r,
-    playbackRate: o,
-    elasticRate: i,
-    effectiveHz: s,
-    saturated: l
-  };
+  return __XenTs_grainSyncAndDiagnostics.resolveElasticPitchRate(e);
 }
-const i4 = new WeakMap();
 function M1(e, t) {
-  const n = Math.max(1, e.numberOfChannels || 1),
-    r = Math.max(0, Math.min(e.length - 1, t));
-  let a = 0;
-  for (let o = 0; o < n; o += 1) a += e.getChannelData(o)[r] ?? 0;
-  return a / n;
+  return __XenTs_grainSyncAndDiagnostics.sampleBufferMonoAt(e, t);
 }
 function Hne(e) {
-  const t = i4.get(e);
-  if (t) return t;
-  const n = Math.max(1, e.sampleRate || 44100),
-    r = Math.max(24, Math.min(128, Math.round(n * 0.0012))),
-    a = Math.max(1, Math.ceil(e.length / r)),
-    o = new Float32Array(a),
-    i = new Float32Array(a),
-    s = new Float32Array(a),
-    l = new Float32Array(a),
-    c = Math.max(1, e.numberOfChannels || 1);
-  let d = 0;
-  for (let f = 0; f < a; f += 1) {
-    const b = Math.min(e.length - 1, f * r);
-    let g = 0,
-      y = 0,
-      x = 0,
-      A = 0;
-    const M = Math.max(12, Math.min(96, Math.floor(r * 0.85))),
-      v = Math.max(0, b - M),
-      w = Math.min(e.length - 1, b + M);
-    for (let R = 0; R < c; R += 1) {
-      const k = e.getChannelData(R);
-      g += k[b] ?? 0;
-      for (let I = v; I <= w; I += 1) {
-        const E = k[I] ?? 0,
-          F = Math.abs(E);
-        ((y += E * E), (A = Math.max(A, F)), (x += 1));
-      }
-    }
-    ((g /= c),
-      (o[f] = Math.abs(g)),
-      (i[f] = Math.abs(g - d)),
-      (s[f] = Math.sqrt(y / Math.max(1, x))),
-      (l[f] = A),
-      (d = g));
-  }
-  const p = {
-    sampleRate: n,
-    durationSec: e.duration,
-    hopSamples: r,
-    ampAbs: o,
-    slopeAbs: i,
-    energy: s,
-    peakAbs: l
-  };
-  return (i4.set(e, p), p);
+  return __XenTs_grainSyncAndDiagnostics.analyzeBufferMicroCutEnvelope(e);
 }
 function zd(e, t) {
-  return 1 - clampNumLo(Math.abs(e) / Math.max(1e-4, t), 0, 1);
+  return __XenTs_grainSyncAndDiagnostics.scoreProximityToZero(e, t);
 }
 function Vne(e, t, n, r) {
-  const a = Math.abs(t - n) / Math.max(1, r),
-    o = zd(e.ampAbs[t] ?? 0, 0.055),
-    i = zd(e.energy[t] ?? 0, 0.13),
-    s = zd(e.peakAbs[t] ?? 0, 0.24),
-    l = zd(e.slopeAbs[t] ?? 0, 0.08),
-    c = 1 - clampNumLo(a, 0, 1);
-  return o * 0.34 + i * 0.21 + s * 0.12 + l * 0.18 + c * 0.15;
+  return __XenTs_grainSyncAndDiagnostics.scoreMicroCutCoarseHop(e, t, n, r);
 }
 function Wne(e, t, n, r) {
-  const a = M1(e, t),
-    o = M1(e, Math.max(0, t - 1)),
-    i = M1(e, Math.min(e.length - 1, t + 1)),
-    s = Math.abs(i - o) * 0.5,
-    l = Math.max(6, Math.min(96, Math.round(e.sampleRate * 75e-5)));
-  let c = 0,
-    d = 0,
-    p = 0;
-  const f = Math.max(0, t - l),
-    b = Math.min(e.length - 1, t + l);
-  for (let x = f; x <= b; x += Math.max(1, Math.floor(l / 12))) {
-    const A = M1(e, x);
-    ((c += A * A), (d = Math.max(d, Math.abs(A))), (p += 1));
-  }
-  const g = (o <= 0 && i >= 0) || (o >= 0 && i <= 0) ? 0.16 : 0,
-    y = Math.abs(t - n) / Math.max(1, r);
-  return (
-    zd(a, 0.035) * 0.31 +
-    zd(Math.sqrt(c / Math.max(1, p)), 0.12) * 0.18 +
-    zd(d, 0.22) * 0.11 +
-    zd(s, 0.055) * 0.19 +
-    (1 - clampNumLo(y, 0, 1)) * 0.15 +
-    g
-  );
+  return __XenTs_grainSyncAndDiagnostics.scoreMicroCutFineSample(e, t, n, r);
 }
 function KF(e) {
-  const t = e.buffer,
-    n = clampNumLo(e.minSec, 0, Math.max(0, t.duration - 0.001)),
-    r = clampNumLo(e.maxSec, n, Math.max(n, t.duration - 0.001)),
-    a = clampNumLo(e.requestedSec, n, r),
-    o = clampNumLo(e.searchRadiusSec ?? 0.005, 0, 0.014);
-  if (o <= 5e-4 || r - n <= 5e-4) return a;
-  const i = Hne(t),
-    s = i.hopSamples / i.sampleRate,
-    l = Math.round(a / s),
-    c = Math.max(0, Math.floor(Math.max(n, a - o) / s)),
-    d = Math.min(i.ampAbs.length - 1, Math.ceil(Math.min(r, a + o) / s));
-  if (d <= c) return a;
-  let p = l,
-    f = -1 / 0;
-  const b = Math.max(1, Math.ceil(o / s));
-  for (let F = c; F <= d; F += 1) {
-    const L = Vne(i, F, l, b);
-    L > f && ((f = L), (p = F));
-  }
-  const g = Math.max(1, t.sampleRate || 44100),
-    y = Math.round(a * g),
-    x = p * i.hopSamples,
-    A = Math.max(0, Math.ceil(n * g)),
-    M = Math.min(t.length - 2, Math.floor(r * g)),
-    v = Math.max(16, Math.min(Math.round(o * g), Math.round(g * 0.0045))),
-    w = Math.max(A, x - v),
-    R = Math.min(M, x + v);
-  if (R <= w) return clampNumLo(p * s, n, r);
-  let k = Math.max(w, Math.min(R, x)),
-    I = -1 / 0;
-  const E = Math.max(1, Math.floor(g / 12e3));
-  for (let F = w; F <= R; F += E) {
-    const L = Wne(t, F, y, Math.max(1, v));
-    L > I && ((I = L), (k = F));
-  }
-  return clampNumLo(k / g, n, r);
+  return __XenTs_grainSyncAndDiagnostics.findSafeMicroCutSec(e);
 }
 function qne(e) {
-  const t = e.noteStart + Math.min(e.nominalDur, e.index * e.scheduleSpacing),
-    n = clampNumLo((e.tuning?.sourceStartGuardMs ?? 0) / 1e3, 0, 0.008);
-  if (n <= 2e-4 || e.index !== 0) return t;
-  const r = t + Math.min(n, Math.max(0, e.scheduleSpacing * 0.45));
-  return Math.min(r, e.noteEnd - 0.004);
+  return __XenTs_grainSyncAndDiagnostics.applySourceStartGuardSec(e);
 }
 function l6(e, t, n, r, a = "bounded") {
-  const o = jx(e, a),
-    i = Math.abs(Math.log2(Math.max(1e-4, o))),
-    s = n === "fragment",
-    l = s ? 0.078 : 0.104,
-    c = s ? 0.009 : 0.007,
-    d = i > 1.25 ? (i - 1.25) * (s ? 0.006 : 0.004) : 0,
-    p = clampNumLo(r?.grainWindowScale ?? 1, 0.48, 1.8),
-    f = clampNumLo(r?.grainSpacingScale ?? 1, 0.25, 2.4),
-    b = clampNumLo(r?.jitterScale ?? 1, 0, 3.5),
-    g = clampNumLo(
-      (l - i * c + d + t * (s ? 0.092 : 0.104)) * p,
-      (s ? 0.05 : 0.07) * Math.min(1, p),
-      (s ? 0.165 : 0.19) * Math.max(1, p)
-    ),
-    y = clampNumLo(s ? 0.885 : 0.905, 0.82, 0.95),
-    x = Math.max(0.003, g * (1 - y) * f),
-    A = (s ? 0.008 : 0.003) * b;
-  return { safeRate: o, grainDurOut: g, grainSpacing: x, jitterRatio: A };
+  return __XenTs_grainSyncAndDiagnostics.computeGranularGeometry(e, t, n, r, a);
 }
 function XP(e) {
-  const {
-      buffer: t,
-      noteStart: n,
-      noteEnd: r,
-      nominalDur: a,
-      safeOffsetSec: o,
-      sliceDurationSec: i,
-      playbackRate: s,
-      quality: l
-    } = e,
-    {
-      safeRate: c,
-      grainDurOut: d,
-      grainSpacing: p,
-      jitterRatio: f
-    } = l6(s, a, l, e.tuning, e.ratePolicy ?? "bounded"),
-    b = Math.max(1, Math.ceil(Math.max(0.001, a) / p)),
-    g = Math.max(1, Math.round(e.tuning?.maxGrains ?? b)),
-    y = Math.min(b, g),
-    sourceEnd = Number.isFinite(e.sourceEndSec)
-      ? Math.max(
-          o,
-          Math.min(t.duration, e.sourceEndSec) -
-            (Number.isFinite(t.sampleRate) && t.sampleRate > 0 ? 1 / t.sampleRate : 0)
-        )
-      : t.duration,
-    x = b > g ? Math.max(0.003, Math.max(0.001, a) / Math.max(1, y)) : p,
-    A = clampNumLo(e.tuning?.sourceDurationScale ?? 1, 0.45, 2.4),
-    M = Math.max(0.008, Math.min(i * A, Math.max(0.008, sourceEnd - o))),
-    v = Math.max(0.012, Math.min(M, d * c * 1.18)),
-    w = Math.max(o, o + M - v),
-    R = Math.max(0, w - o),
-    k = Math.max(0, Math.min(0.032, e.minimumScheduleLeadSec ?? 0)),
-    I = (e.tuning?.microCutSearchRadiusMs ?? (l === "fragment" ? 4 : 6)) / 1e3,
-    E = gne({ eventStartSec: n, sourceStartSec: o, playbackRate: c, quality: l }),
-    F = [];
-  let L = 0;
-  for (let B = 0; B < y; B += 1) {
-    const O = y <= 1 ? 0 : B / Math.max(1, y - 1),
-      T = qne({
-        noteStart: n,
-        noteEnd: r,
-        nominalDur: a,
-        scheduleSpacing: x,
-        index: B,
-        tuning: e.tuning
-      }),
-      _ = Sne({
-        baseWhenSec: T,
-        eventStartSec: n,
-        eventEndSec: r,
-        seed: E,
-        index: B,
-        scheduleSpacingSec: x,
-        grainDurationSec: d,
-        tuning: e.tuning
-      });
-    if (_ >= r - 0.003) break;
-    if (k > 0 && _ < e.currentTime + k) {
-      L += 1;
-      continue;
-    }
-    const G = yne({
-        seed: E,
-        index: B,
-        searchRadiusSec: I,
-        sourceGrainDurationSec: v,
-        tuning: e.tuning
-      }),
-      j = Math.sin((B + 1) * 1.618 + E * 37e-5) * v * f,
-      N = clampNumLo(o + R * O + j + G, o, w),
-      W = e.tuning?.microCutSafety
-        ? KF({ buffer: t, requestedSec: N, minSec: o, maxSec: w, searchRadiusSec: I })
-        : N,
-      requestedOut = Math.max(0.012, Math.min(d, r - _)),
-      V =
-        e.sourceEndSec == null
-          ? requestedOut
-          : Math.min(requestedOut, Math.max(0, (sourceEnd - W) / c)),
-      U =
-        e.sourceEndSec == null
-          ? Math.max(0.012, Math.min(t.duration - W, V * c * 1.1))
-          : Math.min(Math.max(0, sourceEnd - W), V * c * 1.1);
-    if (V < 0.003) continue;
-    F.push({ index: B, when: _, srcStart: W, actualGrainOut: V, bufferDurationArg: U });
-  }
-  return {
-    safeRate: c,
-    grainDurOut: d,
-    grainSpacing: p,
-    jitterRatio: f,
-    rawGrainCount: b,
-    maxGrains: g,
-    grainCount: F.length,
-    scheduleSpacing: x,
-    usableSlice: M,
-    srcGrainDur: v,
-    sourceStartSec: o,
-    sourceEndSec: Math.min(sourceEnd, o + M),
-    lateSkippedGrains: L,
-    grains: F
-  };
+  return __XenTs_grainSyncAndDiagnostics.planGranularSequence(e);
 } /* P9-C3: a fallback plan can outlive its lead while awaiting a native owner.
    Drop past grains at the final audio boundary; never fold them onto now.
    Equality remains valid for offline rendering and immediate zero-time attacks. */
@@ -1109,23 +688,10 @@ function Qne(e) {
   });
 }
 function Une(e, t) {
-  if (!e.length) return 0;
-  const n = clampNumLo(t, 0, Math.max(0, e.length - 1)),
-    r = Math.floor(n),
-    a = Math.min(e.length - 1, r + 1),
-    o = n - r;
-  return (e[r] ?? 0) * (1 - o) + (e[a] ?? 0) * o;
+  return __XenTs_grainSyncAndDiagnostics.sampleCurveLinear(e, t);
 }
 function u6(e, t, n) {
-  if (!n.length) return 0;
-  const r = clampNumLo(t, 0, 1),
-    a = clampNumLo(e.range.startRatio, 0, 1),
-    o = clampNumLo(e.range.endRatio, 0, 1);
-  if (r <= a) return n[0] ?? 0;
-  if (r >= o) return n[n.length - 1] ?? 0;
-  const i = Math.max(1e-4, o - a),
-    s = clampNumLo((r - a) / i, 0, 1);
-  return Une(n, s * Math.max(0, n.length - 1));
+  return __XenTs_grainSyncAndDiagnostics.sampleLocalFieldCurveClamped(e, t, n);
 }
 function Kne(e) {
   const {
@@ -1201,23 +767,10 @@ function $F(e, t, n, r, a) {
     e.gain.setValueAtTime(p, a));
 }
 function d6(e, t) {
-  const n = e.length;
-  if (!n) return 0;
-  const a = clampNum(t, 0, 1) * Math.max(0, n - 1),
-    o = Math.floor(a),
-    i = Math.min(n - 1, o + 1),
-    s = a - o,
-    l = Number(e[o] ?? 0),
-    c = Number(e[i] ?? l);
-  return l + (c - l) * s;
+  return __XenTs_grainSyncAndDiagnostics.sampleCurveUnitLinear(e, t);
 }
 function m6(e, t, n) {
-  const r = clampNum(n, 0, 1),
-    a = clampNum(e.range.startRatio, 0, 1),
-    o = clampNum(e.range.endRatio, 0, 1);
-  if (r < a || r > o) return 0;
-  const i = clampNum((r - a) / Math.max(1e-4, o - a), 0, 1);
-  return d6(t, i);
+  return __XenTs_grainSyncAndDiagnostics.sampleLocalFieldCurveMasked(e, t, n);
 }
 function Aw(e, t) {
   if (!e) return null;
@@ -1841,24 +1394,7 @@ const ki = {
   events: []
 };
 function nc(e, t = 0) {
-  if (t > 5) return "[depth-limit]";
-  if (e == null || typeof e == "string" || typeof e == "number" || typeof e == "boolean") return e;
-  if (e instanceof Error) return { name: e.name, message: e.message, stack: e.stack ?? null };
-  if (e instanceof ArrayBuffer) return { arrayBufferBytes: e.byteLength };
-  if (ArrayBuffer.isView(e))
-    return { typedArray: e.constructor?.name ?? "view", byteLength: e.byteLength };
-  if (Array.isArray(e)) return e.slice(0, 64).map((n) => nc(n, t + 1));
-  if (typeof e == "object") {
-    const n = {};
-    for (const [r, a] of Object.entries(e).slice(0, 64))
-      try {
-        n[r] = nc(a, t + 1);
-      } catch {
-        n[r] = "[unserializable]";
-      }
-    return n;
-  }
-  return String(e);
+  return __XenTs_grainSyncAndDiagnostics.sanitizeDiagnosticValue(e, t);
 }
 function v6() {
   typeof window > "u" || (window.__XENSONAR_BROWSER_IMPLANT_DIAGNOSTICS__ = ki);
@@ -1946,110 +1482,27 @@ function xw(e) {
       : null
   };
 }
+/* TS-MOD-39: CRC32, stored ZIP archive writer & diagnostic log formatter delegated to src/ts/runtime/grainSyncAndDiagnostics.ts */
 function Pre(e) {
-  let t = 4294967295;
-  for (let n = 0; n < e.length; n++) {
-    t ^= e[n];
-    for (let r = 0; r < 8; r++) t = (t >>> 1) ^ (3988292384 & -(t & 1));
-  }
-  return (t ^ 4294967295) >>> 0;
+  return __XenTs_grainSyncAndDiagnostics.crc32Uint8(e);
 }
 function _r(e, t, n) {
-  e.setUint16(t, n & 65535, !0);
+  return __XenTs_grainSyncAndDiagnostics.writeUint16LE(e, t, n);
 }
 function Si(e, t, n) {
-  e.setUint32(t, n >>> 0, !0);
+  return __XenTs_grainSyncAndDiagnostics.writeUint32LE(e, t, n);
 }
 function u4(e) {
-  const t = e.reduce((a, o) => a + o.byteLength, 0),
-    n = new Uint8Array(t);
-  let r = 0;
-  for (const a of e) (n.set(a, r), (r += a.byteLength));
-  return n;
+  return __XenTs_grainSyncAndDiagnostics.concatUint8Arrays(e);
 }
 function Ire(e = new Date()) {
-  const t = Math.max(1980, e.getFullYear());
-  return {
-    time:
-      ((e.getHours() & 31) << 11) |
-      ((e.getMinutes() & 63) << 5) |
-      (Math.floor(e.getSeconds() / 2) & 31),
-    date: (((t - 1980) & 127) << 9) | (((e.getMonth() + 1) & 15) << 5) | (e.getDate() & 31)
-  };
+  return __XenTs_grainSyncAndDiagnostics.encodeDosDateTime(e);
 }
 function Ere(e) {
-  const t = new TextEncoder(),
-    n = [],
-    r = [];
-  let a = 0;
-  const o = Ire();
-  for (const c of e) {
-    const d = t.encode(c.name),
-      p = t.encode(c.text),
-      f = Pre(p),
-      b = new Uint8Array(30 + d.length),
-      g = new DataView(b.buffer);
-    (Si(g, 0, 67324752),
-      _r(g, 4, 20),
-      _r(g, 6, 2048),
-      _r(g, 8, 0),
-      _r(g, 10, o.time),
-      _r(g, 12, o.date),
-      Si(g, 14, f),
-      Si(g, 18, p.length),
-      Si(g, 22, p.length),
-      _r(g, 26, d.length),
-      _r(g, 28, 0),
-      b.set(d, 30),
-      n.push(b, p));
-    const y = new Uint8Array(46 + d.length),
-      x = new DataView(y.buffer);
-    (Si(x, 0, 33639248),
-      _r(x, 4, 20),
-      _r(x, 6, 20),
-      _r(x, 8, 2048),
-      _r(x, 10, 0),
-      _r(x, 12, o.time),
-      _r(x, 14, o.date),
-      Si(x, 16, f),
-      Si(x, 20, p.length),
-      Si(x, 24, p.length),
-      _r(x, 28, d.length),
-      _r(x, 30, 0),
-      _r(x, 32, 0),
-      _r(x, 34, 0),
-      _r(x, 36, 0),
-      Si(x, 38, 0),
-      Si(x, 42, a),
-      y.set(d, 46),
-      r.push(y),
-      (a += b.byteLength + p.byteLength));
-  }
-  const i = u4(r),
-    s = new Uint8Array(22),
-    l = new DataView(s.buffer);
-  return (
-    Si(l, 0, 101010256),
-    _r(l, 4, 0),
-    _r(l, 6, 0),
-    _r(l, 8, e.length),
-    _r(l, 10, e.length),
-    Si(l, 12, i.byteLength),
-    Si(l, 16, a),
-    _r(l, 20, 0),
-    u4([...n, i, s])
-  );
+  return __XenTs_grainSyncAndDiagnostics.buildStoredZipArchive(e);
 }
 function Fre(e) {
-  return (
-    e.map((t) => {
-      const n = t.detail === void 0 ? "" : ` ${JSON.stringify(t.detail)}`;
-      return `${String(t.seq).padStart(4, "0")} ${t.iso} +${t.perfMs.toFixed(3)}ms [${t.area}] ${t.event}${n}`;
-    }).join(`
-`) +
-    `
-`
-  );
+  return __XenTs_grainSyncAndDiagnostics.formatDiagnosticEventLog(e);
 }
 function Tre() {
   if (typeof window > "u") return {};

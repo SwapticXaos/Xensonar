@@ -5,7 +5,7 @@ const fn=require('./helpers/extract_function.cjs');
 const {compileOne}=require(path.join(root,'tools/ts_module.cjs'));
 const waveStarterGradientShapeTs=compileOne(path.join(root,'src/ts/runtime/waveStarterGradientShape.ts'));
 const runtime=require('./helpers/load_section.cjs').readLiveVoiceRuntime(),app=read('src/01_app_runtime.js'),parent=read('tests/fixtures/wave39_M2_encoder.js');
-const gradients=read('src/runtime/instrument/01_voice_gradients_and_effects.js').split('const iZ=')[0];
+const gradients=read('src/runtime/instrument/01_voice_gradients_and_effects.js').split(/const iZ\s*=/)[0];
 const encoder=app.slice(app.indexOf('class __wave39Encoder'),app.indexOf('function __wave39Submit'));
 function setup(code){
  let captured;const ctx={currentTime:0,sampleRate:48000},destination={},host={waveMainDestination:destination,resolveAuxRouteMask:()=>0,node:{connect(){}}};

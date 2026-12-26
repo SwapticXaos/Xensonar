@@ -11,8 +11,10 @@ test('Free is explicit knowledge, Unknown is absence of a reliable reference, an
  assert.equal(c.__xenPitchIdentity({version:1,reference:'nested'}),null);
 });
 test('actual Root Follow codec retains explicit tuning identity and carrier provenance across serialization',()=>{
+ const {compileBundle}=require(path.join(__dirname,'../tools/ts_module.cjs'));
+ const tsCode=compileBundle([path.join(__dirname,'../src/ts/runtime/rflBankAndMaterialSelection.ts')]);
  const a=src.indexOf('function Wt('),b=src.indexOf('function BI(',a),c={AV:x=>x,XT:()=> 'synth-live'};
- vm.createContext(c);vm.runInContext(src.slice(a,b)+';globalThis.clean=tg;',c);
+ vm.createContext(c);vm.runInContext(tsCode+'\n'+src.slice(a,b)+';globalThis.clean=tg;',c);
  const input={sourceKind:'synth',pitchIdentity:{version:1,reference:'nested',tuningId:'19edo',pitchConstraint:'continuous'},
   synthPattern:{baseHz:110,tuning:'19edo',tracks:[],activeTrackIds:[],notes:[{id:'a',trackId:'pink',durationBeats:1,
    sourceMaterialId:'material-a',carrierTransfer:{version:1,mode:'last-hearing',materialId:'material-a',projectId:'project-a',revision:17}}]}};

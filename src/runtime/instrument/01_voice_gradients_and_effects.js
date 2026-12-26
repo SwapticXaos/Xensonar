@@ -193,30 +193,29 @@ const bj = (e, t, n) => {
  * 2. Microtonal Scale Grid & Keyboard Pitch Resolver (LRU-Cached)
  * ========================================================================== */
 
-const sZ = 64;
+const {
+  GRID_CACHE_MAX_ENTRIES: sZ,
+  formatGridCacheSegment: I5,
+  lruGet: Sj,
+  buildVisibleGridFrequencies: __xenBuildVisibleGridFrequencies,
+  buildUnshiftedAnchorKeyPairs: __xenBuildUnshiftedAnchorKeyPairs,
+  buildKeyboardFrequenciesFromPairs: __xenBuildKeyboardFrequenciesFromPairs,
+  resolveKeyboardNoteFrequency: __xenResolveKeyboardNoteFrequency,
+  resolveKeyboardIndex: __xenResolveKeyboardIndex,
+  findNearestGridFrequency: __xenFindNearestGridFrequency,
+  stepGridFrequency: __xenStepGridFrequency
+} = __XenTs_microtonalGridResolver;
+
 const y1 = new Map(); // LRU cache: grid frequency list
 const P5 = new Map(); // LRU cache: descending keyboard frequency list
 
-const I5 = (e, t = !0) =>
-  e.length ? (t ? e.join(",") : e.map((r, a) => (r ? `${a}:${r}` : "")).filter(Boolean).join(",")) : "";
+const yj = (e, t, n, r, a) => __XenTs_microtonalGridResolver.buildGridCacheKey(a, t, e, n, r);
+const RA = (e, t, n) => __XenTs_microtonalGridResolver.lruSet(e, t, n, sZ);
 
-const yj = (e, t, n, r, a) => `${a}|${t}|${e.toFixed(6)}|m:${I5(n)}|o:${I5(r, !1)}`;
-
-const Sj = (e, t) => {
-  const n = e.get(t);
-  if (!n) return null;
-  e.delete(t);
-  e.set(t, n);
-  return n;
-};
-
-const RA = (e, t, n) => {
-  e.set(t, n);
-  if (e.size <= sZ) return n;
-  const r = e.keys().next().value;
-  if (r) e.delete(r);
-  return n;
-};
+const __xenResolveGridSpec = (t) =>
+  t === "ji"
+    ? { mode: "ji", ratios: fc.map((x) => x.ratio) }
+    : { mode: "cents", stepCents: Kp(t), periodRatio: AF(t) };
 
 /**
  * Generates sorted visible grid frequencies (Hz) for base `e`, tuning `t`, muted degree
@@ -226,40 +225,17 @@ const Fx = (e, t, n = [], r = []) => {
   const a = yj(e, t, n, r, "grid");
   const o = Sj(y1, a);
   if (o) return o;
-
-  const i = [];
-  const s = new Set(n);
-  const { min: l, max: c } = cw(e);
-
-  if (t === "ji") {
-    const g = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
-    for (const y of g) {
-      fc.forEach((x, A) => {
-        if (s.has(A)) return;
-        const M = (r[A] ?? 0) * 10;
-        const v = e * x.ratio * Math.pow(2, y) * Math.pow(2, M / 1200);
-        if (v >= l && v <= c) i.push(v);
-      });
-    }
-    return RA(y1, a, [...new Set(i.map((y) => Number(y.toFixed(4))))].sort((y, x) => y - x));
-  }
-
-  const d = Kp(t);
-  const p = AF(t);
-  if (!d.length || !Number.isFinite(p) || p <= 1) return RA(y1, a, []);
-
-  const f = Math.floor(Math.log(Math.max(l, 1e-4) / Math.max(e, 1e-4)) / Math.log(p)) - 2;
-  const b = Math.ceil(Math.log(Math.max(c, 1e-4) / Math.max(e, 1e-4)) / Math.log(p)) + 2;
-  for (let g = f; g <= b; g += 1) {
-    const y = Math.pow(p, g);
-    d.forEach((x, A) => {
-      if (s.has(A)) return;
-      const M = (r[A] ?? 0) * 10;
-      const v = e * Math.pow(2, (x + M) / 1200) * y;
-      if (v >= l && v <= c) i.push(v);
-    });
-  }
-  return RA(y1, a, [...new Set(i.map((g) => Number(g.toFixed(4))))].sort((g, y) => g - y));
+  return RA(
+    y1,
+    a,
+    __xenBuildVisibleGridFrequencies({
+      baseFreq: e,
+      spec: __xenResolveGridSpec(t),
+      range: cw(e),
+      mutedSteps: n,
+      stepOffsets: r
+    })
+  );
 };
 
 /** Snaps playfield Y pixel `e` to the nearest active scale grid line via binary search. */
@@ -267,127 +243,46 @@ const lZ = (e, t, n, r = [], a = []) => {
   const o = Qa(e);
   const i = Fx(t, n, r, a);
   if (!i.length) return clampNum(e, 0, ir);
-  if (!Number.isFinite(o)) return Zs(i[0]);
-
-  let lo = 0;
-  let hi = i.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (i[mid] < o) lo = mid + 1;
-    else hi = mid;
-  }
-  const below = i[Math.max(0, lo - 1)];
-  const above = i[Math.min(lo, i.length - 1)];
-  return Zs(o - below <= above - o ? below : above);
+  return Zs(__xenFindNearestGridFrequency(o, i));
 };
 
 /* GRID-SHIFT-KBD-01: keys belong to scale steps. Offsets (Shift grid, dragged triangles)
-   retune a key, they never re-cut the window. Range and anchor use the UNSHIFTED line;
-   before, a line pushed over the range edge by Shift shortened the shifted list against
-   the unshifted anchor index and the window collapsed to one low note. */
-const __xenKeyPairs = (e, t, n = [], r = []) => {
-  const s = new Set(n);
-  const { min: l, max: c } = cw(e);
-  const out = new Map();
-  const put = (v0, A) => {
-    if (v0 < l || v0 > c) return;
-    const k = Number(v0.toFixed(4));
-    if (!out.has(k)) {
-      out.set(k, Number((v0 * Math.pow(2, ((r[A] ?? 0) * 10) / 1200)).toFixed(4)));
-    }
-  };
-
-  if (t === "ji") {
-    for (let y = -4; y <= 4; y++) {
-      fc.forEach((x, A) => {
-        if (!s.has(A)) put(e * x.ratio * Math.pow(2, y), A);
-      });
-    }
-  } else {
-    const d = Kp(t);
-    const p = AF(t);
-    if (!d.length || !Number.isFinite(p) || p <= 1) return [];
-    const f = Math.floor(Math.log(Math.max(l, 1e-4) / Math.max(e, 1e-4)) / Math.log(p)) - 2;
-    const b = Math.ceil(Math.log(Math.max(c, 1e-4) / Math.max(e, 1e-4)) / Math.log(p)) + 2;
-    for (let g = f; g <= b; g++) {
-      const y = Math.pow(p, g);
-      d.forEach((x, A) => {
-        if (!s.has(A)) put(e * Math.pow(2, x / 1200) * y, A);
-      });
-    }
-  }
-  return [...out].sort((a, b) => a[0] - b[0]);
-};
+   retune a key, they never re-cut the window. Range and anchor use the UNSHIFTED line. */
+const __xenKeyPairs = (e, t, n = [], r = []) =>
+  __xenBuildUnshiftedAnchorKeyPairs({
+    baseFreq: e,
+    spec: __xenResolveGridSpec(t),
+    range: cw(e),
+    mutedSteps: n,
+    stepOffsets: r
+  });
 
 /** Returns descending keyboard note frequencies starting from the root anchor downward. */
 const uw = (e, t, n = [], r = []) => {
   const a = yj(e, t, n, r, "keyboard");
   const o = Sj(P5, a);
   if (o) return o;
-  const i = __xenKeyPairs(e, t, n, r);
-  let l = -1;
-  for (let b = i.length - 1; b >= 0; b -= 1) {
-    if (i[b][0] <= e * 1.001) {
-      l = b;
-      break;
-    }
-  }
-  if (l === -1) l = i.length - 1;
-  return RA(P5, a, i.slice(0, l + 1).reverse().map((b) => b[1]));
+  return RA(P5, a, __xenBuildKeyboardFrequenciesFromPairs(e, __xenKeyPairs(e, t, n, r)));
 };
 
 /* Keyboard frequencies continue through the actual tuning when the viewport has fewer
    degrees than physical key positions. Never replay the final note for missing indices. */
-const wF = (e, t, n, r, a = [], o = []) => {
-  const notes = uw(e, t, a, o);
-  if (!notes.length) return null;
-  const index = Math.max(0, Math.round(n) + r);
-  if (index < notes.length) return notes[index];
+const wF = (e, t, n, r, a = [], o = []) =>
+  __xenResolveKeyboardNoteFrequency({
+    notes: uw(e, t, a, o),
+    periodRatio: AF(t),
+    windowOffset: n,
+    keyIndex: r
+  });
 
-  const period = AF(t);
-  const needed = index - notes.length;
-  if (!Number.isFinite(period) || period <= 1) return null;
-
-  let count = 0;
-  let last = notes[notes.length - 1];
-  for (let octave = 1; octave < 20; octave++) {
-    const divisor = Math.pow(period, octave);
-    const extended = notes
-      .map((v) => v / divisor)
-      .filter((v) => Number.isFinite(v) && v > 0 && v < last * (1 - 1e-9))
-      .sort((a2, b2) => b2 - a2);
-    for (const hz of extended) {
-      if (hz >= last * (1 - 1e-9)) continue;
-      if (count === needed) return hz;
-      count++;
-      last = hz;
-    }
-  }
-  return null;
-};
-
-const cZ = (e, t, n, r, a = [], o = []) => {
-  const i = uw(e, t, a, o);
-  return i.length
-    ? Math.max(0, Math.min((Number.isFinite(n) ? Math.round(n) : 0) + (Number.isFinite(r) ? r : 0), i.length - 1))
-    : 0;
-};
+const cZ = (e, t, n, r, a = [], o = []) => __xenResolveKeyboardIndex(uw(e, t, a, o).length, n, r);
 
 /** Steps playfield Y coordinate `e` by `t` scale degrees along the active grid `Fx`. */
 const uZ = (e, t, n, r, a = [], o = []) => {
   const i = Qa(e);
   const s = Fx(n, r, a, o);
   if (!s.length) return e;
-  let l = 0;
-  let c = Number.POSITIVE_INFINITY;
-  for (let p = 0; p < s.length; p += 1) {
-    const f = Math.abs(s[p] - i);
-    if (f < c) {
-      c = f;
-      l = p;
-    }
-  }
-  return Zs(s[clampNum(l + t, 0, s.length - 1)]);
+  return Zs(__xenStepGridFrequency(i, t, s));
 };
 
 /* ============================================================================

@@ -1260,55 +1260,12 @@ function Cwe(e) {
     e.myzelPostFxParticles
   ].filter(aw);
 }
-function Ry(e) {
-  return e && Number.isFinite(e) && e > 24 ? clampNumLo(e, 24, 6e3) : null;
-}
-function kwe(e, t) {
-  const n = Ry(e) ?? 220,
-    r = Ry(t) ?? n,
-    a = Math.round(Math.log2(r / n));
-  return clampNumLo(n * Math.pow(2, a), 24, 6e3);
-}
-function y9(e) {
-  const t = Ry(e.loadedBaseHz),
-    n = Ry(e.rootFreq),
-    r = Ry(e.baseFreq) ?? 220,
-    a = e.loadedBaseHzSource ?? (t ? "estimated" : null);
-  if (t && n) {
-    const o = kwe(t, n);
-    return a === "manual"
-      ? { anchorHz: o, source: "sample-manual-octaved" }
-      : Math.abs(Math.log2(o / n)) <= 0.35
-        ? { anchorHz: o, source: "sample-estimated-octaved" }
-        : { anchorHz: n, source: "wave-root" };
-  }
-  return t
-    ? { anchorHz: t, source: a === "manual" ? "sample-manual" : "sample-estimated" }
-    : n
-      ? { anchorHz: n, source: "wave-root" }
-      : { anchorHz: r, source: "particle-freq" };
-}
-// Ω1-C: async decode is NOT ownership. The current renderer/AudioContext must
-// still own the pending sample when the Promise resolves. Drop; never catch up.
-function __xenAsyncSampleOwned(e) {
-  if (e.ctx?.state !== "running") return false;
-  if (typeof e.getLiveContext === "function" && e.getLiveContext() !== e.ctx) return false;
-  if (
-    e.sourceFenceId != null &&
-    typeof e.getLiveParticlePreset === "function" &&
-    e.getLiveParticlePreset() !== e.sourceFenceId
-  )
-    return false;
-  // Ω1-D: identical IDs after A→B→A do not authorize an old async decode.
-  if (e.sourceFenceGeneration != null) {
-    if (
-      typeof e.getLiveParticleSourceGeneration !== "function" ||
-      e.getLiveParticleSourceGeneration() !== e.sourceFenceGeneration
-    )
-      return false;
-  }
-  return true;
-}
+const {
+  clampSampleAnchorHz: Ry,
+  foldSampleAnchorToRoot: kwe,
+  resolveSampleAnchor: y9,
+  isAsyncSampleOwned: __xenAsyncSampleOwned
+} = __XenTs_asyncSampleOwnership;
 async function Pwe(e) {
   const voiceEpoch = __xenVoiceEpoch(e.ctx);
   const t = Number.isFinite(e.requestedAtMs ?? NaN) ? Number(e.requestedAtMs) : MS(),

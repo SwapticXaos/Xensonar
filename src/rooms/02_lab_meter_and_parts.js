@@ -142,7 +142,6 @@ function __xenParseBarsNumber(v){const t=String(v??'').trim().replace(',','.'),f
  const n=f?Number(f[1])/Number(f[2]):/^\d*\.?\d+$/.test(t)?Number(t):NaN;return Number.isFinite(n)&&n>0?n:NaN}
 /* KEY-02: the Wave Editor's analysis (pitch lines -> root in Hz, tuning system, scale; 015b) on one part, in its own worker.
    At most 2 minutes (the middle of a longer part). Only on request, one part after the other – never on upload. */
-const __XEN_PC=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 function __xenPartTonal(asset,part,{signal,onProgress}={}){
  const wa=__xenLoadChunk('wave-analysis'),sr=asset.sampleRate,L=part.endSec-part.startSec,max=wa.MAX_SEC||120;
  const a=part.startSec+Math.max(0,(L-max)/2),b=Math.min(part.endSec,a+max);
@@ -156,9 +155,7 @@ function __xenPartTonal(asset,part,{signal,onProgress}={}){
    degrees:ok?t.degrees:null,degreeCount:ok?t.degreeCount:null,bpm:res?.bpm?r2(res.bpm.bpm):null}});
 }
 /* chroma key (KEY-01) and pitch-line result (KEY-02) side by side: same root / root inside the key / different */
-function __xenTonalAgreement(key,tonal){if(!key||key.centerKnown===false||!tonal?.ok||tonal.tuning?.id!=='12-EDO')return null;
- const pc=__XEN_PC.indexOf(String(tonal.root.name).replace(/-?\d+$/,''));if(pc<0)return null;if(pc===key.pc)return 'same root';if(key.minor==null)return null;
- const set=(key.minor?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]).map(d=>(d+key.pc)%12);return set.includes(pc)?'root inside the key':'differs'}
+function __xenTonalAgreement(key,tonal){return __XenTs_songStructure.tonalAgreement(key,tonal)}
 function __xenTonalText(t){if(!t)return '';if(!t.ok)return 'pitch lines: '+(t.note||'not determined');const pct=v=>Math.round((v||0)*100)+' %';
  return 'pitch lines: '+(t.root.hz>=100?t.root.hz.toFixed(1):t.root.hz.toFixed(2))+' Hz '+(t.root.approx?'≈ ':'= ')+t.root.name+' · '+(t.scale?.name||'no single scale')+' · '+t.tuning.label+' ('+pct(t.scale?.confidence??t.root.confidence)+')'}
 /* TAKT-SNAP-06: single source of truth for purple loop-mask snapping:
@@ -478,9 +475,11 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
  const pct=v=>(D>0?v/D*100:0)+'%',clock=t=>{const r=Math.round(t);return Math.floor(r/60)+':'+String(r%60).padStart(2,'0')};
  const isActive=p=>!!fr&&Math.abs(fr.startSec-p.loopStartSec)<.02&&Math.abs(fr.startSec+fr.durationSec-p.loopEndSec)<.02;
  const infoBase=p=>p.segmentsPerBar>1?`${E.displayName(p)} · ${clock(p.startSec)}–${clock(p.endSec)} · ${p.bars} bars × ${p.segmentsPerBar}${(p.groups??(p.ownMeter?null:r?.groups))?' ('+(p.groups??r.groups).join('+')+')':''} = ${p.segments} counts · ${p.bpm.toFixed(2)} BPM${p.ownMeter?' · own meter':''}${p.edited?' · edited':''}`:`${E.displayName(p)} · ${clock(p.startSec)}–${clock(p.endSec)} · no clear meter: 1 bar, 1 count`;
+ /* what else a return changed against the part it refers to: length, meter */
+ const differences=p=>{const r=__XenTs_songStructure.describePartReturn(shown,p);return r?.isReturn?__XenTs_songStructure.returnDifferences(r,E.displayName(shown[r.returnsFromIndex])):''};
  const info=p=>{const k=keyOf(p),t=E.tonalFor(asset,p),ag=__xenTonalAgreement(k,t);
   const other=!p.parent&&k&&k.clarity!=='unclear'?shown.find(q=>q!==p&&q.label===p.label&&(()=>{const k2=keyOf(q);return k2&&k2.clarity!=='unclear'&&k2.pc!==k.pc&&__xenSongParts.keyDistance(k,k2)>=2})()):null;
-  const rel=p.parent?'':E.relationText(p,shown);
+  const rel=p.parent?'':[E.relationText(p,shown),differences(p)].filter(Boolean).join(', ');
   return infoBase(p)+(rel?' · '+rel:'')+(k?' · '+keyDetail(k):'')+(other?' · other key than the '+p.label+' at '+clock(other.startSec):'')+(t?' · '+__xenTonalText(t)+(ag?' ('+ag+')':''):'')};
  const select=p=>{onSelectPart?.(p);onPatch?.(__xenMeterAnalysis.metaPatch(p.segments,p.segmentsPerBar,p.loopEndSec-p.loopStartSec))};
  /* SONG-PARTS-02: two levels. Level 1 = the parts (letters, colours: what returns). Level 2 = sections inside a part (F1, F2 …):
@@ -628,7 +627,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
     h('div',{className:'xwe-song-menu-title'},'Part '+E.displayName(p)+(p.name?' ('+p.label+')':'')+' · '+clock(p.startSec)+'–'+clock(p.endSec)),
     h('button',{type:'button',className:'xwe-song-menu-close','aria-label':'Close part menu',title:'Close (or click the song part bar again / Esc)',onClick:()=>setMenu(null)},'×')),
    ...(()=>{const rel=E.relationText(p,shown);if(!rel)return [];const own=E.nextLetter(shown);
-    return [h('div',{key:'rel',className:'xwe-song-menu-hint','data-xwe-song-relation':p.relation.confidence},rel[0].toUpperCase()+rel.slice(1)),
+    return [h('div',{key:'rel',className:'xwe-song-menu-hint','data-xwe-song-relation':p.relation.confidence},rel[0].toUpperCase()+rel.slice(1)+(differences(p)?', '+differences(p):'')),
      h('div',{key:'reading',className:'xwe-song-menu-row'},
       mb('Own part ('+own+')',()=>commit(E.setLabel(view.parts,i,own,grid,D)),{id:'reading-own',title:'Not the same kind of part: give it the new letter '+own}),
       p.relation.byUser?null:mb('Keep as '+p.label+'′',()=>commit(E.setReading(view.parts,i,'variant',grid,D)),{id:'reading-variant',title:'It is a changed return: confirm the variant'}),
