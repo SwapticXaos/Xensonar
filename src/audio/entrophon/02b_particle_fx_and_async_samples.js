@@ -1175,7 +1175,8 @@ const __xenPureSampleTonePlan = Object.freeze({
 });
 function xwe(e, t) {
   const n = t.presetOverride ?? t.particlePreset,
-    r = Ghe(n),
+    r = particleSound(n),
+    presetId = synthPresetOf(r),
     a = t.when !== void 0 ? Math.max(0, t.when - e.currentTimeSec) : 0,
     o = t.impactPosition
       ? rZ(t.impactPosition.x, t.impactPosition.y, t.particleGradientX, t.particleGradientY)
@@ -1184,7 +1185,7 @@ function xwe(e, t) {
       r.kind === "sample" && t.sourceKind !== "resident"
         ? __xenPureSampleTonePlan
         : Awe({
-            preset: r.synthPresetId,
+            preset: presetId,
             freq: t.freq,
             offset: a,
             volume: t.volume,
@@ -1194,7 +1195,7 @@ function xwe(e, t) {
   return {
     selectionId: n,
     playbackRoute: r,
-    synthPresetId: r.synthPresetId,
+    synthPresetId: presetId,
     offset: a,
     axes: o,
     synthTonePlan: __f35655StretchParticleTonePlan(i, t.sustainExtended === !0)
@@ -1859,7 +1860,7 @@ function Wwe(e, t) {
       d ||
         ((d = !0),
         e.triggerBodyExciter(
-          t.bodyProfile ?? kH(a.synthPresetId, o),
+          t.bodyProfile ?? kH(synthPresetOf(a), o),
           t.freq,
           t.volume * (1.68 + i * 0.08 + (1 - s) * 0.06),
           {

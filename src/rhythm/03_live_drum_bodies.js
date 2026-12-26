@@ -765,7 +765,7 @@ const aE = (e) => e === "normal" || e === "double" || e === "half",
   d2e = (e, t) => {
     const n = { ...e, ...t };
     n.particleVolume = Math.min(hF, Math.max(0, n.particleVolume));
-    const r = jH(n.particlePreset);
+    const r = synthPresetOf(particleSound(n.particlePreset));
     return (
       ["crystal_bowl", "shimmer_pad", "velvet_bloom"].includes(r) &&
         (n.particleVolume = Math.min(n.particleVolume, r === "crystal_bowl" ? 0.24 : 0.22)),

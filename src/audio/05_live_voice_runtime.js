@@ -1284,12 +1284,12 @@ function pL(e) {
     e.options.holdSession.gradientMode = e.waveTimbreGradientX;
     e.options.holdSession.initialGradientAmount = t.amount;
   }
-  const { playbackFreq: n } = zhe({
-      baseFreq: e.baseFreq,
-      isSector: e.isSector,
-      octaveHeld: e.octaveHeld,
-      sourceLane: uxe(e.options) === "klaviatur" ? "keyboard" : "wave",
-      openKeyboardPitch:
+  const n = waveToneHz({
+      lineHz: e.baseFreq,
+      sector: e.isSector,
+      held: e.octaveHeld,
+      lane: uxe(e.options) === "klaviatur" ? "keyboard" : "wave",
+      exact:
         Number.isFinite(e.options?.keyboardExactPitchHz) && e.options.keyboardExactPitchHz > 0
     }),
     r = Math.max(0.12, Math.min(3.35, 1 + e.swell * 2.35)),

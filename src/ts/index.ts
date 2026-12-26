@@ -33,6 +33,7 @@ export * as melodicPhraseBuilders from './runtime/melodicPhraseBuilders';
 export * as resonanceBody from './runtime/resonanceBody';
 export * as myceliumVoices from './runtime/myceliumVoices';
 export * as particleTraffic from './runtime/particleTraffic';
+export * as particleSound from './runtime/particleSound';
 export * as spectralGridRaster from './runtime/spectralGridRaster';
 export * as carrierBodyProfiles from './runtime/carrierBodyProfiles';
 export * as spectralArchiveCodec from './runtime/spectralArchiveCodec';

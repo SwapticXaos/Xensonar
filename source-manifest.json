@@ -301,6 +301,7 @@
         "src/ts/runtime/resonanceBody.ts",
         "src/ts/runtime/myceliumVoices.ts",
         "src/ts/runtime/particleTraffic.ts",
+        "src/ts/runtime/particleSound.ts",
         "src/ts/runtime/spectralGridRaster.ts",
         "src/ts/runtime/carrierBodyProfiles.ts",
         "src/ts/runtime/spectralArchiveCodec.ts",

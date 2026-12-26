@@ -218,7 +218,7 @@ function D2e(e) {
   )
     return;
   const l = n.particleVolume * (n.agentVolumes[o] ?? 1) * Math.pow(s, 2.2),
-    c = NT({ rootFreq: i, ratio: a.ratio, minHz: 80, maxHz: 2400 });
+    c = particlePitch(i, a.ratio);
   r({
     agentIndex: o,
     playbackFreq: c.playbackFreq,

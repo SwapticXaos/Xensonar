@@ -298,6 +298,7 @@ ts_mod32_resonance_body_parity.test.cjs
 ts_mod33_mycelium_voices_parity.test.cjs
 ts_mod34_particle_traffic_parity.test.cjs
 ts_mod35_root_follow_material_parity.test.cjs
+ts_mod36_particle_sound_parity.test.cjs
 ts_mod19_melodic_loop_domain_parity.test.cjs
 ts_mod20_spectral_grid_raster_parity.test.cjs
 xenpolar_ts_contracts.test.cjs

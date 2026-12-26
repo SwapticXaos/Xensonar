@@ -531,13 +531,12 @@ function REe() {
             ? __XenSynthRegistry.isDirectProvider(__directSound, __directLane)
             : __XenPsyLab.isId(__directSound)
         ) {
-          const __directHz = zhe({
-            baseFreq: ct,
-            isSector: _t,
-            octaveHeld: !1,
-            sourceLane: __directLane,
-            openKeyboardPitch: __keyboardIngress
-          }).playbackFreq;
+          const __directHz = waveToneHz({
+            lineHz: ct,
+            sector: _t,
+            lane: __directLane,
+            exact: __keyboardIngress
+          });
           const __isPreview = Lt?.waveStarterPreview === true;
           const __holdLane = __keyboardIngress ? "klaviatur" : "wellenstart";
           const __thunderActive =
@@ -1931,9 +1930,8 @@ function REe() {
       readWaveGridTopFrequency: () => Qa(0),
       readWaveBaseFrequency: () => Qa(xn.current.cursorY),
       resolveWaveFrequency: (baseFreq, isSector, octaveHeld, sourceLane = "wave") =>
-        zhe({ baseFreq, isSector, octaveHeld, sourceLane }).playbackFreq,
-      resolveParticleFrequency: (root, ratio) =>
-        NT({ rootFreq: root, ratio, minHz: 80, maxHz: 2400 }).playbackFreq,
+        waveToneHz({ lineHz: baseFreq, sector: isSector, held: octaveHeld, lane: sourceLane }),
+      resolveParticleFrequency: (root, ratio) => particlePitch(root, ratio).playbackFreq,
       getContext: () => Lr.current ?? i,
       ensureReady: Bs,
       getOutput: Hh,
@@ -2054,13 +2052,7 @@ function REe() {
       focusHz: () => {
         const y = Sn.current?.y;
         if (!Number.isFinite(y)) return 0;
-        return zhe({
-          baseFreq: Qa(xm(y)),
-          isSector: !1,
-          octaveHeld: !1,
-          sourceLane: "wave",
-          openKeyboardPitch: !1
-        }).playbackFreq;
+        return waveToneHz({ lineHz: Qa(xm(y)) });
       },
       laneOct: (lane) => (typeof __XenOctaves === "undefined" ? 1 : __XenOctaves.factor(lane)),
       /* PSY-GRID-01: Snap on = the held note steps from Grid tone to Grid tone (as in Room V), no glide through the tones in between */
