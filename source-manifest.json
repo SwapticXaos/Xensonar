@@ -310,6 +310,7 @@
         "src/ts/runtime/grainSyncAndDiagnostics.ts",
         "src/ts/runtime/drumEqAndBeatLibrary.ts",
         "src/ts/runtime/rflBankAndMaterialSelection.ts",
+        "src/ts/runtime/room3TopologyEngine.ts",
         "src/runtime/instrument/04_performance_and_output_profiles.js",
         "src/audio/rfl/01_resident_worklet.js",
         "src/audio/rfl/02_fragment_preparation.js",

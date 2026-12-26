@@ -365,1300 +365,120 @@ function Xwe(e) {
     }
   );
 }
+/* TS-MOD-42: Room 3 spatial topology, aura field probe, constellation & snapshot assembly delegated to src/ts/runtime/room3TopologyEngine.ts */
 function Ywe(e) {
-  const { nodes: t, cursor: n, params: r, baseFreq: a, width: o, height: i } = e,
-    { tension: s, slimLayers: l } = r,
-    c = 0.005 + l * 0.02;
-  let d = 0,
-    p = a,
-    f = 0,
-    b = 0,
-    g = null;
-  for (const y of t) {
-    const x = y.x - n.x,
-      A = y.y - n.y,
-      M = Math.max(1, Math.hypot(x, A)),
-      v = (1 / (M + 10)) * s * 500;
-    ((f += (x / M) * v),
-      (b += (A / M) * v),
-      M < 80 && (y.energy += 0.015 * (1 - l * 0.5)),
-      (y.energy = Math.max(0, Math.min(1, y.energy - c))),
-      y.energy > d && ((d = y.energy), (p = y.freq), y.energy > 0.7 && (g = y)));
-  }
-  return (
-    (n.vx += (Math.random() - 0.5) * 2.5),
-    (n.vy += (Math.random() - 0.5) * 2.5),
-    (n.vx += f),
-    (n.vy += b),
-    (n.vx *= 0.94),
-    (n.vy *= 0.94),
-    (n.x += n.vx),
-    (n.y += n.vy),
-    n.x < 0
-      ? ((n.x = 0), (n.vx = Math.abs(n.vx)))
-      : n.x > o && ((n.x = o), (n.vx = -Math.abs(n.vx))),
-    n.y < 0
-      ? ((n.y = 0), (n.vy = Math.abs(n.vy)))
-      : n.y > i && ((n.y = i), (n.vy = -Math.abs(n.vy))),
-    { maxEnergy: d, dominantFreq: p, activeNode: g }
-  );
+  return __XenTs_room3TopologyEngine.stepTopologyPhysicsFrame(e);
 }
-const lk = (e, t) => {
-    if (!e.length) return 0;
-    const n = clampNum(t, 0, 1) * (e.length - 1),
-      r = Math.floor(n),
-      a = Math.ceil(n);
-    if (r === a) return e[r] ?? 0;
-    const o = n - r;
-    return (e[r] ?? 0) + ((e[a] ?? 0) - (e[r] ?? 0)) * o;
-  },
-  Jwe = (e, t, n) => {
-    if (!e.length)
-      return {
-        ratios: [1.25, 1.5, 1.875],
-        tension: 0,
-        brightness: 0.5,
-        centroidX: 0.5,
-        centroidY: 0.5
-      };
-    const r = meanOf(e.map((k) => k.x)),
-      a = meanOf(e.map((k) => k.y)),
-      o = Math.sqrt(meanOf(e.map((k) => (k.x - r) ** 2))),
-      i = Math.sqrt(meanOf(e.map((k) => (k.y - a) ** 2))),
-      s = [];
-    for (let k = 0; k < e.length; k += 1)
-      for (let I = k + 1; I < e.length; I += 1)
-        s.push(Math.hypot(e[k].x - e[I].x, e[k].y - e[I].y));
-    const l = s.sort((k, I) => k - I),
-      c = meanOf(l) || 120,
-      d = lk(l, 0.2) || c,
-      p = lk(l, 0.5) || c * 1.15,
-      f = lk(l, 0.8) || c * 1.35,
-      b = meanOf(l.map((k) => (k - c) ** 2)),
-      g = clampNum(Math.sqrt(b) / Math.max(40, c * 0.7), 0, 1),
-      y = l.slice(0, Math.min(6, l.length)),
-      x = meanOf(y.map((k) => clampNum((180 - k) / 180, 0, 1))),
-      A = clampNum(Math.abs(o - i) / Math.max(1, o + i), 0, 1),
-      M = clampNum(1 - c / 260, 0, 1),
-      v = [
-        clampNum(1.08 + (d / c) * 0.42 + M * 0.08, 1.04, 1.82),
-        clampNum(1.24 + (p / c) * 0.66 + g * 0.12, 1.22, 2.35),
-        clampNum(1.52 + (f / c) * 0.94 + A * 0.18, 1.45, 3.2)
-      ],
-      w = clampNum(x * 0.48 + g * 0.32 + A * 0.2, 0, 1),
-      R = clampNum(g * 0.36 + M * 0.18 + A * 0.22 + 0.24, 0, 1);
-    return {
-      ratios: v,
-      tension: w,
-      brightness: R,
-      centroidX: clampNum(r / Math.max(1, t), 0, 1),
-      centroidY: clampNum(a / Math.max(1, n), 0, 1)
-    };
-  };
+const lk = (e, t) => __XenTs_room3TopologyEngine.sampleSortedQuantile(e, t),
+  Jwe = (e, t, n) => __XenTs_room3TopologyEngine.computeConstellationSignature(e, t, n);
 function wn(e, t, n, r, a, o = {}) {
-  return {
-    type: e,
-    family: t,
-    intensity: clampUnit(n),
-    radius: clampFiniteHi(r, 36, 260),
-    falloff: clampFiniteHi(a, 0.7, 3.4),
-    params: o
-  };
+  return __XenTs_room3TopologyEngine.createSpatialEffectModule(e, t, n, r, a, o);
 }
-const eE = {
-    drive: {
-      id: "drive",
-      label: "Drive",
-      family: "distortion",
-      defaultRadius: 156,
-      module: () => wn("drive", "distortion", 0.82, 156, 1.65, { drive: 0.72, mix: 0.66 })
-    },
-    wavefolder: {
-      id: "wavefolder",
-      label: "Fold",
-      family: "distortion",
-      defaultRadius: 148,
-      module: ({ timbre: e }) =>
-        wn("wavefolder", "distortion", 0.72, 148, 1.88, {
-          drive: 0.52 + e.roughness * 0.22,
-          color: e.partialBias
-        })
-    },
-    formant_filter: {
-      id: "formant_filter",
-      label: "Formant",
-      family: "formant",
-      defaultRadius: 166,
-      module: ({ timbre: e }) =>
-        wn("formant_filter", "formant", 0.86, 166, 1.52, {
-          vowel: e.formant,
-          q: 0.48 + e.resonanceMass * 0.18
-        })
-    },
-    shimmer_delay: {
-      id: "shimmer_delay",
-      label: "Shimmer",
-      family: "delay",
-      defaultRadius: 184,
-      module: ({ timbre: e }) =>
-        wn("shimmer_delay", "delay", 0.76, 184, 1.28, {
-          time: 0.44 + e.brightness * 0.18,
-          feedback: 0.28 + e.breath * 0.2,
-          mix: 0.24 + e.brightness * 0.12
-        })
-    },
-    bitcrusher: {
-      id: "bitcrusher",
-      label: "Crush",
-      family: "noise",
-      defaultRadius: 124,
-      module: ({ timbre: e }) =>
-        wn("bitcrusher", "noise", 0.68, 124, 2.2, { mix: 0.22 + e.roughness * 0.28 })
-    },
-    sub_harmonic: {
-      id: "sub_harmonic",
-      label: "Sub",
-      family: "sub",
-      defaultRadius: 190,
-      module: ({ timbre: e }) =>
-        wn("sub_harmonic", "sub", 0.9, 190, 1.36, { depth: 0.48 + e.body * 0.42 })
-    },
-    comb_filter: {
-      id: "comb_filter",
-      label: "Comb",
-      family: "filter",
-      defaultRadius: 140,
-      module: ({ timbre: e }) =>
-        wn("comb_filter", "filter", 0.7, 140, 1.76, { q: 0.5 + e.metallicity * 0.28 })
-    },
-    spectral_tilt: {
-      id: "spectral_tilt",
-      label: "Tilt",
-      family: "spectral",
-      defaultRadius: 160,
-      module: ({ timbre: e }) =>
-        wn("spectral_tilt", "spectral", 0.72, 160, 1.58, { tilt: e.brightness })
-    },
-    grain_blur: {
-      id: "grain_blur",
-      label: "Korn",
-      family: "grain",
-      defaultRadius: 146,
-      module: ({ timbre: e }) =>
-        wn("grain_blur", "grain", 0.72, 146, 1.9, {
-          grainSize: 0.34 + e.roughness * 0.28,
-          mix: 0.3 + e.breath * 0.18
-        })
-    },
-    chorus: {
-      id: "chorus",
-      label: "Chorus",
-      family: "modulation",
-      defaultRadius: 150,
-      module: ({ timbre: e }) =>
-        wn("chorus", "modulation", 0.58, 150, 1.85, { mix: 0.18 + e.breath * 0.18 })
-    },
-    resonator: {
-      id: "resonator",
-      label: "Resonator",
-      family: "resonator",
-      defaultRadius: 166,
-      module: ({ timbre: e }) =>
-        wn("resonator", "resonator", 0.76, 166, 1.62, {
-          body: e.body,
-          q: 0.36 + e.resonanceMass * 0.2
-        })
-    }
-  },
-  eRe = new Set(Object.keys(eE)),
-  tRe = [
-    "resonator",
-    "formant_filter",
-    "spectral_tilt",
-    "wavefolder",
-    "sub_harmonic",
-    "shimmer_delay",
-    "comb_filter",
-    "grain_blur",
-    "drive",
-    "chorus",
-    "bitcrusher"
-  ],
+const eE = __XenTs_room3TopologyEngine.NODE_EFFECT_CATALOG,
+  tRe = __XenTs_room3TopologyEngine.NODE_EFFECT_ORDER,
   D8 = tRe;
 function A9(e) {
-  return e && eRe.has(e) ? e : null;
+  return __XenTs_room3TopologyEngine.resolveEffectModuleType(e);
 }
 function x9(e) {
-  return eE[e] ?? eE.resonator;
+  return __XenTs_room3TopologyEngine.getEffectSpec(e);
 }
 function nRe(e) {
-  switch (e) {
-    case "drive":
-    case "wavefolder":
-    case "bitcrusher":
-      return "dreckecke";
-    case "formant_filter":
-      return "vokal";
-    case "shimmer_delay":
-    case "chorus":
-      return "shimmerhof";
-    case "sub_harmonic":
-      return "subwurzel";
-    case "comb_filter":
-      return "metall";
-    case "grain_blur":
-      return "koernung";
-    case "spectral_tilt":
-      return "glas";
-    case "resonator":
-    default:
-      return "koerper";
-  }
+  return __XenTs_room3TopologyEngine.mapEffectTypeToPresetId(e);
 }
 function M9(e) {
-  switch (e) {
-    case "dreckecke":
-      return "drive";
-    case "vokalecke":
-    case "vokal":
-      return "formant_filter";
-    case "shimmerhof":
-    case "luft":
-      return "shimmer_delay";
-    case "metallcluster":
-    case "metall":
-      return "comb_filter";
-    case "subwurzel":
-      return "sub_harmonic";
-    case "koernung":
-      return "grain_blur";
-    case "glas":
-      return "spectral_tilt";
-    case "custom":
-      return "resonator";
-    case "koerper":
-    default:
-      return "resonator";
-  }
+  return __XenTs_room3TopologyEngine.mapPresetIdToEffectType(e);
 }
 function rRe(e, t) {
-  return [x9(e).module(t)];
+  return __XenTs_room3TopologyEngine.buildEffectModulesForType(e, t);
 }
-const tE = {
-    dreckecke: {
-      id: "dreckecke",
-      label: "Drive/Fold",
-      defaultRadius: 158,
-      modules: ({ timbre: e }) => [
-        wn("drive", "distortion", 0.9, 156, 1.7, { drive: 0.82, mix: 0.74 }),
-        wn("wavefolder", "distortion", 0.72, 132, 2, { drive: 0.62, color: 0.28 }),
-        wn("bitcrusher", "noise", 0.46, 108, 2.3, { mix: 0.34 + e.roughness * 0.08 })
-      ]
-    },
-    vokalecke: {
-      id: "vokalecke",
-      label: "Formant",
-      defaultRadius: 164,
-      modules: ({ timbre: e }) => [
-        wn("formant_filter", "formant", 0.9, 164, 1.55, { vowel: e.formant, q: 0.58 }),
-        wn("grain_blur", "grain", 0.34, 118, 2.1, { grainSize: 0.38, mix: 0.32 })
-      ]
-    },
-    shimmerhof: {
-      id: "shimmerhof",
-      label: "Shimmer",
-      defaultRadius: 184,
-      modules: ({ timbre: e }) => [
-        wn("shimmer_delay", "delay", 0.82, 182, 1.35, { time: 0.56, feedback: 0.42, mix: 0.36 }),
-        wn("spectral_tilt", "spectral", 0.52, 148, 1.8, { tilt: e.brightness }),
-        wn("chorus", "modulation", 0.34, 136, 2, { mix: 0.28 })
-      ]
-    },
-    metallcluster: {
-      id: "metallcluster",
-      label: "Metal",
-      defaultRadius: 144,
-      modules: () => [
-        wn("comb_filter", "filter", 0.72, 142, 1.75, { q: 0.74 }),
-        wn("resonator", "resonator", 0.58, 132, 1.9, { body: 0.35, q: 0.68 }),
-        wn("wavefolder", "distortion", 0.38, 112, 2.25, { drive: 0.42, color: 0.76 })
-      ]
-    },
-    subwurzel: {
-      id: "subwurzel",
-      label: "Sub",
-      defaultRadius: 188,
-      modules: ({ timbre: e }) => [
-        wn("sub_harmonic", "sub", 0.92, 188, 1.4, { depth: e.body }),
-        wn("resonator", "resonator", 0.52, 152, 1.8, { body: e.body, q: 0.48 })
-      ]
-    },
-    glas: {
-      id: "glas",
-      label: "Glass",
-      defaultRadius: 154,
-      modules: ({ timbre: e }) => [
-        wn("spectral_tilt", "spectral", 0.74, 152, 1.7, { tilt: e.brightness }),
-        wn("chorus", "modulation", 0.46, 126, 2, { mix: 0.22 })
-      ]
-    },
-    metall: {
-      id: "metall",
-      label: "Metal",
-      defaultRadius: 134,
-      modules: () => [
-        wn("comb_filter", "filter", 0.62, 132, 1.85, { q: 0.68 }),
-        wn("resonator", "resonator", 0.42, 118, 2.1, { body: 0.42, q: 0.58 })
-      ]
-    },
-    luft: {
-      id: "luft",
-      label: "Air",
-      defaultRadius: 166,
-      modules: ({ timbre: e }) => [
-        wn("spectral_tilt", "spectral", 0.48, 166, 1.45, { tilt: e.brightness }),
-        wn("shimmer_delay", "delay", 0.36, 148, 1.8, { feedback: 0.24, mix: 0.18 })
-      ]
-    },
-    koernung: {
-      id: "koernung",
-      label: "Korn",
-      defaultRadius: 142,
-      modules: () => [
-        wn("grain_blur", "grain", 0.74, 142, 1.85, { grainSize: 0.46, mix: 0.42 }),
-        wn("bitcrusher", "noise", 0.24, 104, 2.4, { mix: 0.18 })
-      ]
-    },
-    vokal: {
-      id: "vokal",
-      label: "Vowel",
-      defaultRadius: 158,
-      modules: ({ timbre: e }) => [
-        wn("formant_filter", "formant", 0.78, 158, 1.65, { vowel: e.formant, q: 0.52 }),
-        wn("formant_filter", "formant", 0.42, 122, 2.05, {
-          vowel: clampUnit(1 - e.formant * 0.6),
-          q: 0.42
-        })
-      ]
-    },
-    custom: {
-      id: "custom",
-      label: "Custom",
-      defaultRadius: 142,
-      modules: ({ timbre: e }) => [
-        wn("formant_filter", "formant", 0.5, 142, 1.8, { vowel: e.formant, q: 0.46 }),
-        wn("resonator", "resonator", 0.44, 138, 1.9, { body: e.body, q: 0.48 })
-      ]
-    },
-    koerper: {
-      id: "koerper",
-      label: "Body",
-      defaultRadius: 158,
-      modules: ({ timbre: e }) => [
-        wn("resonator", "resonator", 0.64, 158, 1.55, { body: e.body, q: 0.44 }),
-        wn("spectral_tilt", "spectral", 0.32, 118, 2, { tilt: e.brightness })
-      ]
-    }
-  },
-  aRe = new Set(Object.keys(tE));
+const tE = __XenTs_room3TopologyEngine.NODE_PRESET_CATALOG;
 function w9(e) {
-  return e && aRe.has(e) ? e : null;
+  return __XenTs_room3TopologyEngine.resolvePresetId(e);
 }
 function oRe(e, t) {
-  return typeof e.residentStepIndex == "number"
-    ? Math.abs(Math.round(e.residentStepIndex))
-    : typeof e.ratio == "number" && Number.isFinite(e.ratio)
-      ? Math.abs(Math.round(e.ratio * 12))
-      : t;
+  return __XenTs_room3TopologyEngine.resolveNodeSequenceIndex(e, t);
 }
 function iRe(e) {
-  return tE[e] ?? tE.koerper;
+  return __XenTs_room3TopologyEngine.getPresetSpec(e);
 }
 function sRe(e) {
-  const t = iRe(e.presetId),
-    n = {
-      normalizedX: e.normalizedX,
-      normalizedY: e.normalizedY,
-      energy: e.energy,
-      freq: e.freq,
-      timbre: e.timbre
-    },
-    r = e.effectId ?? M9(t.id),
-    a = rRe(r, n),
-    o = a.length ? meanOf(a.map((s) => s.radius * (0.82 + s.intensity * 0.18))) : t.defaultRadius;
-  return {
-    presetId: t.id,
-    presetLabel: t.label,
-    effectId: r,
-    effectLabel: x9(r).label,
-    auraRadius: clampFiniteHi(o, 42, 240),
-    source: e.source ?? (t.id === "custom" ? "custom_placeholder" : "node_effect_default"),
-    timbre: e.timbre,
-    modules: a
-  };
+  return __XenTs_room3TopologyEngine.buildNodeEffectConfig(e);
 }
-function lRe(e, t, n, r) {
-  const a = A9(e.myzelEffectModuleType);
-  if (a) return a;
-  const o = w9(e.myzelEffectPresetId);
-  if (o) return M9(o);
-  if (e.isCustomResident) return "resonator";
-  const i = oRe(e, t);
-  return D8[i % D8.length] ?? "resonator";
+function lRe(e, t) {
+  return __XenTs_room3TopologyEngine.resolveNodeEffectType(e, t);
 }
 function cRe(e, t, n, r) {
-  const a = clampUnit(e.x / Math.max(1, n)),
-    o = clampUnit(e.y / Math.max(1, r)),
-    i = clampUnit(e.energy),
-    s = A9(e.myzelEffectModuleType),
-    l = w9(e.myzelEffectPresetId),
-    c = lRe(e, t),
-    d = nRe(c),
-    p = clampUnit((1 - o) * 0.58 + a * 0.16 + i * 0.26),
-    f = clampUnit(o * 0.6 + (1 - p) * 0.22 + i * 0.18),
-    b = clampUnit(
-      Math.abs(a - 0.5) * 0.52 + i * 0.34 + (d === "dreckecke" || d === "metallcluster" ? 0.18 : 0)
-    ),
-    g = clampUnit((d === "metall" || d === "metallcluster" ? 0.6 : 0.08) + p * 0.22 + b * 0.18),
-    y = clampUnit((d === "luft" || d === "shimmerhof" ? 0.55 : 0.08) + (1 - i) * 0.2 + p * 0.16),
-    x = clampUnit(a * 0.72 + (d === "vokal" || d === "vokalecke" ? 0.22 : 0)),
-    A = {
-      brightness: p,
-      roughness: b,
-      metallicity: g,
-      breath: y,
-      body: f,
-      formant: x,
-      partialBias: clampUnit(p * 0.36 + g * 0.34 + i * 0.3),
-      resonanceMass: clampUnit(f * 0.62 + i * 0.2 + (d === "subwurzel" ? 0.18 : 0))
-    },
-    M = sRe({
-      presetId: d,
-      timbre: A,
-      normalizedX: a,
-      normalizedY: o,
-      energy: i,
-      freq: e.freq || 220,
-      source:
-        s || l
-          ? "explicit_node_effect"
-          : e.isCustomResident
-            ? "custom_placeholder"
-            : "node_effect_default",
-      effectId: c
-    }),
-    v = typeof e.myzelAuraRadius == "number" ? clampFiniteHi(e.myzelAuraRadius, 42, 260) : M.auraRadius,
-    w = clampFiniteHi(typeof e.myzelEffectStrength == "number" ? e.myzelEffectStrength : 1, 0.08, 1.65);
-  return {
-    ...M,
-    auraRadius: v,
-    modules: M.modules.map((R) => ({
-      ...R,
-      intensity: clampUnit(R.intensity * w),
-      radius: clampFiniteHi(R.radius * (0.88 + w * 0.12), 36, 260)
-    }))
-  };
+  return __XenTs_room3TopologyEngine.computeNodeSpatialConfig(e, t, n, r);
 }
 function p0(e) {
-  switch (e) {
-    case "dreckecke":
-      return 14;
-    case "vokalecke":
-    case "vokal":
-      return 318;
-    case "shimmerhof":
-    case "glas":
-    case "luft":
-      return 196;
-    case "metall":
-    case "metallcluster":
-      return 48;
-    case "subwurzel":
-      return 265;
-    case "koernung":
-      return 115;
-    case "koerper":
-    case "custom":
-    default:
-      return 285;
-  }
+  return __XenTs_room3TopologyEngine.getPresetHue(e);
 }
 function vM(e) {
-  return e.modules[0]?.family ?? "spectral";
+  return __XenTs_room3TopologyEngine.getPrimaryEffectFamily(e);
 }
 function bd(e, t) {
-  const n = e.modules.filter((r) => r.family === t);
-  return clampUnit(n.reduce((r, a) => r + a.intensity, 0) / Math.max(1, n.length));
+  return __XenTs_room3TopologyEngine.computeFamilyIntensityMean(e, t);
 }
 function N8() {
-  return {
-    wavefolderAmount: 0,
-    formantAmount: 0,
-    shimmerAmount: 0,
-    bitcrusherAmount: 0,
-    subAmount: 0,
-    resonatorAmount: 0,
-    grainBlurAmount: 0,
-    driveAmount: 0,
-    chorusAmount: 0,
-    spectralTilt: 0.5,
-    brightness: 0.5,
-    roughness: 0,
-    body: 0.5,
-    vowel: 0.5,
-    q: 0.35
-  };
+  return __XenTs_room3TopologyEngine.createEmptySpatialEffectMix();
 }
 function ck(e, t, n) {
-  const r = clampUnit(n * t.intensity);
-  switch (t.type) {
-    case "wavefolder":
-      e.wavefolderAmount += r;
-      break;
-    case "formant_filter":
-      ((e.formantAmount += r),
-        (e.vowel += (t.params.vowel ?? 0.5) * r),
-        (e.q += (t.params.q ?? 0.42) * r));
-      break;
-    case "shimmer_delay":
-      e.shimmerAmount += r;
-      break;
-    case "bitcrusher":
-      e.bitcrusherAmount += r;
-      break;
-    case "sub_harmonic":
-      e.subAmount += r;
-      break;
-    case "resonator":
-      ((e.resonatorAmount += r),
-        (e.body += (t.params.body ?? 0.5) * r),
-        (e.q += (t.params.q ?? 0.42) * r));
-      break;
-    case "grain_blur":
-      e.grainBlurAmount += r;
-      break;
-    case "drive":
-      e.driveAmount += r;
-      break;
-    case "chorus":
-      e.chorusAmount += r;
-      break;
-    case "comb_filter":
-      e.q += (t.params.q ?? 0.55) * r;
-      break;
-    case "spectral_tilt":
-      e.spectralTilt += ((t.params.tilt ?? 0.5) - 0.5) * r;
-      break;
-  }
+  return __XenTs_room3TopologyEngine.accumulateSpatialEffectModule(e, t, n);
 }
 function uRe(e, t) {
-  const n = Math.max(1e-4, t);
-  return {
-    wavefolderAmount: clampUnit(e.wavefolderAmount),
-    formantAmount: clampUnit(e.formantAmount),
-    shimmerAmount: clampUnit(e.shimmerAmount),
-    bitcrusherAmount: clampUnit(e.bitcrusherAmount),
-    subAmount: clampUnit(e.subAmount),
-    resonatorAmount: clampUnit(e.resonatorAmount),
-    grainBlurAmount: clampUnit(e.grainBlurAmount),
-    driveAmount: clampUnit(e.driveAmount),
-    chorusAmount: clampUnit(e.chorusAmount),
-    spectralTilt: clampUnit(e.spectralTilt),
-    brightness: clampUnit(e.brightness / n),
-    roughness: clampUnit(e.roughness / n),
-    body: clampUnit(e.body / n),
-    vowel: clampUnit(e.vowel / Math.max(1e-4, e.formantAmount + 1)),
-    q: clampUnit(e.q / Math.max(1e-4, e.formantAmount + e.resonatorAmount + 1))
-  };
+  return __XenTs_room3TopologyEngine.finalizeSpatialEffectMix(e, t);
 }
 function R9(e, t) {
-  if (e === t && e === "distortion") return 1;
-  switch ([e, t].sort().join(":")) {
-    case "delay:distortion":
-      return 0.92;
-    case "formant:grain":
-      return 0.82;
-    case "formant:noise":
-      return 0.74;
-    case "resonator:sub":
-      return 0.88;
-    case "grain:spectral":
-      return 0.68;
-    case "filter:resonator":
-      return 0.72;
-    case "distortion:formant":
-      return 0.62;
-    case "delay:spectral":
-      return 0.58;
-    default:
-      return e === t ? 0.48 : 0.42;
-  }
+  return __XenTs_room3TopologyEngine.computeEffectFamilyAffinity(e, t);
 }
 function _8(e, t, n = 1.7) {
-  const r = Math.max(1, t),
-    a = e / r;
-  return clampUnit(Math.exp(-Math.pow(a, Math.max(0.7, n)) * 1.86));
+  return __XenTs_room3TopologyEngine.computeAuraFalloff(e, t, n);
 }
 function dRe(e) {
-  const t = [];
-  for (let n = 0; n < e.length; n += 1)
-    for (let r = n + 1; r < e.length; r += 1) {
-      const a = e[n],
-        o = e[r],
-        i = clampFiniteHi(a.config.auraRadius * (0.82 + a.energy * 0.28), 40, 260),
-        s = clampFiniteHi(o.config.auraRadius * (0.82 + o.energy * 0.28), 40, 260),
-        l = Math.hypot(a.x - o.x, a.y - o.y),
-        c = clampUnit((i + s - l) / Math.max(1, Math.min(i, s))),
-        d = (a.x * s + o.x * i) / Math.max(1, i + s),
-        p = (a.y * s + o.y * i) / Math.max(1, i + s),
-        f = _8(Math.hypot(d - a.x, p - a.y), i, a.config.modules[0]?.falloff ?? 1.7),
-        b = _8(Math.hypot(d - o.x, p - o.y), s, o.config.modules[0]?.falloff ?? 1.7),
-        g = Math.sqrt(f * b),
-        y = clampUnit(g * 0.82 + c * 0.18);
-      if (y <= 0.035) continue;
-      const x = vM(a.config),
-        A = vM(o.config),
-        M = R9(x, A),
-        v = clampUnit(y * (0.54 + M * 0.34 + (a.energy + o.energy) * 0.06)),
-        w = clampUnit(v * (0.62 + c * 0.28)),
-        R = p0(a.config.presetId),
-        k = p0(o.config.presetId);
-      t.push({
-        nodeAId: a.id,
-        nodeBId: o.id,
-        nodeALabel: a.label,
-        nodeBLabel: o.label,
-        presetA: a.config.presetId,
-        presetB: o.config.presetId,
-        familyA: x,
-        familyB: A,
-        x: d,
-        y: p,
-        distance: l,
-        overlap: c,
-        softness: y,
-        interference: v,
-        sparkle: w,
-        hue: (R + k) / 2
-      });
-    }
-  return t.sort((n, r) => r.interference - n.interference).slice(0, 22);
+  return __XenTs_room3TopologyEngine.computeAuraOverlaps(e);
 }
 function mRe(e, t, n) {
-  if (!e.length)
-    return {
-      density: 0,
-      asymmetry: 0,
-      linearity: 0,
-      clusterMass: 0,
-      averageDistance: 0,
-      centroidX: 0.5,
-      centroidY: 0.5,
-      axisAngle: 0,
-      axisStrength: 0,
-      paletteWeights: {
-        glassAir: 0.28,
-        metalCluster: 0,
-        reedFormant: 0,
-        unstableNoise: 0,
-        warmChoir: 0.72
-      }
-    };
-  let r = 1 / 0,
-    a = -1 / 0,
-    o = 1 / 0,
-    i = -1 / 0,
-    s = 0,
-    l = 0;
-  for (const _ of e)
-    ((r = Math.min(r, _.x)),
-      (a = Math.max(a, _.x)),
-      (o = Math.min(o, _.y)),
-      (i = Math.max(i, _.y)),
-      (s += _.x),
-      (l += _.y));
-  ((s /= e.length), (l /= e.length));
-  const c = Math.max(1, a - r),
-    d = Math.max(1, i - o),
-    p = (c * d) / Math.max(1, t * n),
-    f = clampUnit((e.length * 0.018) / Math.max(0.012, p)),
-    b = r + c / 2,
-    g = o + d / 2,
-    y = clampUnit(Math.hypot(s - b, l - g) / Math.max(c, d, 1)),
-    x = clampUnit(1 - Math.min(c, d) / Math.max(c, d)),
-    A = [];
-  for (let _ = 0; _ < e.length; _ += 1)
-    for (let G = _ + 1; G < e.length; G += 1) A.push(Math.hypot(e[_].x - e[G].x, e[_].y - e[G].y));
-  const M = meanOf(A),
-    v = A.length ? clampUnit(meanOf(A.map((_) => clampUnit((210 - _) / 210)))) : 0;
-  let w = 0,
-    R = 0,
-    k = 0;
-  for (const _ of e) {
-    const G = _.x - s,
-      j = _.y - l;
-    ((w += G * G), (R += j * j), (k += G * j));
-  }
-  const I = 0.5 * Math.atan2(2 * k, w - R || 1e-4),
-    E = clampUnit(Math.hypot(w - R, 2 * k) / Math.max(1, w + R)),
-    F = clampUnit((1 - f) * 0.52 + (1 - y) * 0.14 + (1 - v) * 0.2),
-    L = clampUnit(v * 0.52 + f * 0.32 + E * 0.12),
-    B = clampUnit(x * 0.68 + E * 0.22 + (1 - f) * 0.08),
-    O = clampUnit(y * 0.5 + v * 0.24 + f * 0.16),
-    T = clampUnit((1 - x) * 0.34 + (1 - f) * 0.28 + (1 - y) * 0.24);
-  return {
-    density: f,
-    asymmetry: y,
-    linearity: x,
-    clusterMass: v,
-    averageDistance: M,
-    centroidX: clampUnit(s / Math.max(1, t)),
-    centroidY: clampUnit(l / Math.max(1, n)),
-    axisAngle: I,
-    axisStrength: E,
-    paletteWeights: { glassAir: F, metalCluster: L, reedFormant: B, unstableNoise: O, warmChoir: T }
-  };
+  return __XenTs_room3TopologyEngine.computeConstellationGestalt(e, t, n);
 }
 function pRe(e) {
-  const { legacyTension: t, legacyBrightness: n, legacyFlux: r, probe: a } = e,
-    o = a.gestalt.paletteWeights,
-    i = clampUnit(
-      a.ball.relationTension * 0.5 +
-        a.gestalt.clusterMass * 0.24 +
-        o.unstableNoise * 0.14 +
-        a.ball.localRoughness * 0.12
-    ),
-    s = clampUnit(
-      a.ball.localBrightness * 0.38 +
-        o.glassAir * 0.22 +
-        o.reedFormant * 0.14 +
-        o.metalCluster * 0.12 +
-        a.ball.spatialEffectMix.spectralTilt * 0.14
-    ),
-    l = clampUnit(
-      a.ball.voidPressure * 0.24 +
-        a.ball.relationTension * 0.36 +
-        a.gestalt.asymmetry * 0.16 +
-        a.gestalt.linearity * 0.08 +
-        a.ball.localRoughness * 0.16
-    );
-  return {
-    constellationTension: clampUnit(t * 0.82 + i * 0.18),
-    constellationBrightness: clampUnit(n * 0.84 + s * 0.16),
-    constellationFlux: clampUnit(r * 0.86 + l * 0.14)
-  };
+  return __XenTs_room3TopologyEngine.blendConstellationWithProbe(e);
 }
 function hRe(e, t, n) {
-  const r = n.x - t.x,
-    a = n.y - t.y,
-    o = e.x - t.x,
-    i = e.y - t.y,
-    s = r * r + a * a;
-  if (s <= 1e-4) return Math.hypot(e.x - t.x, e.y - t.y);
-  const l = clampFiniteHi((o * r + i * a) / s, 0, 1);
-  return Math.hypot(e.x - (t.x + r * l), e.y - (t.y + a * l));
+  return __XenTs_room3TopologyEngine.pointToSegmentDistance(e, t, n);
 }
 function z1(e, t, n = 1.7) {
-  const r = Math.max(1, t),
-    a = e / r;
-  return clampUnit(Math.exp(-Math.pow(a, Math.max(0.7, n)) * 1.86));
+  return __XenTs_room3TopologyEngine.computeAuraFalloff(e, t, n);
 }
 function fRe(e) {
-  const { ball: t, nodes: n, nodeConfigs: r } = e;
-  if (!n.length)
-    return {
-      localHarmonicity: 0.5,
-      localFormantShift: 0.5,
-      localRoughness: 0,
-      localBrightness: 0.5,
-      localBody: 0.5,
-      nearestNodeWeight: 0,
-      relationTension: 0,
-      voidPressure: 0,
-      activeNodeIds: [],
-      activeRelations: [],
-      spatialEffectMix: N8()
-    };
-  let a = 0,
-    o = 0,
-    i = 0,
-    s = 0,
-    l = 0,
-    c = 0,
-    d = 0,
-    p = 1 / 0;
-  const f = [],
-    b = N8();
-  ((b.brightness = 0),
-    (b.body = 0),
-    r.forEach((v) => {
-      const w = Math.hypot(v.x - t.x, v.y - t.y),
-        R = clampFiniteHi(v.config.auraRadius * (0.72 + v.energy * 0.45), 42, 260),
-        I = z1(w, R, v.config.modules[0]?.falloff ?? 1.8) * (0.72 + v.energy * 0.42);
-      (I > 0.015 && f.push(v.id),
-        w < p && ((p = w), (d = clampUnit(1 - w / Math.max(1, R)))),
-        (a += I),
-        (o += v.config.timbre.brightness * I),
-        (i += v.config.timbre.roughness * I),
-        (s += v.config.timbre.body * I),
-        (l += v.config.timbre.formant * I),
-        (c +=
-          (1 -
-            v.config.timbre.roughness * 0.58 -
-            v.config.timbre.metallicity * 0.2 +
-            v.config.timbre.body * 0.18) *
-          I),
-        (b.brightness += v.config.timbre.brightness * I),
-        (b.roughness += v.config.timbre.roughness * I),
-        (b.body += v.config.timbre.body * I),
-        v.config.modules.forEach((E) => ck(b, E, I)));
-    }));
-  const g = [];
-  let y = 0,
-    x = 0;
-  for (let v = 0; v < n.length; v += 1)
-    for (let w = v + 1; w < n.length; w += 1) {
-      const R = r[v],
-        k = r[w];
-      if (!R || !k) continue;
-      const I = Math.hypot(R.x - k.x, R.y - k.y),
-        E = hRe(t, R, k),
-        F = clampFiniteHi(R.config.auraRadius * (0.82 + R.energy * 0.28), 40, 260),
-        L = clampFiniteHi(k.config.auraRadius * (0.82 + k.energy * 0.28), 40, 260),
-        B = z1(Math.hypot(t.x - R.x, t.y - R.y), F, R.config.modules[0]?.falloff ?? 1.7),
-        O = z1(Math.hypot(t.x - k.x, t.y - k.y), L, k.config.modules[0]?.falloff ?? 1.7),
-        T = clampUnit(
-          (R.config.auraRadius + k.config.auraRadius - I) /
-            Math.max(1, Math.min(R.config.auraRadius, k.config.auraRadius))
-        ),
-        _ = clampFiniteHi(Math.min(R.config.auraRadius, k.config.auraRadius) * 0.74, 58, 150),
-        G = z1(E, _, 1.55),
-        j = Math.sqrt(B * O),
-        N = vM(R.config),
-        W = vM(k.config),
-        V = clampUnit(j * 0.76 + T * 0.24),
-        U = 0.42 + (R.energy + k.energy) * 0.36,
-        H = R9(N, W),
-        q = clampUnit((j * 0.5 + V * 0.24 + G * 0.18 + T * 0.08) * U * (0.55 + H * 0.45));
-      if (q <= 0.012) continue;
-      const K = clampUnit(q * H);
-      ((y = Math.max(y, q)),
-        (x += E * q),
-        g.push({
-          nodeAId: R.id,
-          nodeBId: k.id,
-          nodeALabel: R.label,
-          nodeBLabel: k.label,
-          familyA: N,
-          familyB: W,
-          presetA: R.config.presetId,
-          presetB: k.config.presetId,
-          tension: q,
-          crossModAmount: K,
-          distance: I,
-          distanceToBall: E
-        }),
-        R.config.modules.forEach((X) => ck(b, X, K * 0.12)),
-        k.config.modules.forEach((X) => ck(b, X, K * 0.12)));
-      const Y = bd(R.config, "distortion") + bd(k.config, "distortion"),
-        J = bd(R.config, "formant") + bd(k.config, "formant"),
-        Z = bd(R.config, "delay") + bd(k.config, "delay"),
-        te = bd(R.config, "resonator") + bd(k.config, "resonator");
-      ((b.roughness += K * (0.08 + Y * 0.08)),
-        (b.q += K * (0.06 + J * 0.04 + te * 0.04)),
-        (b.shimmerAmount += K * Z * 0.08),
-        (b.wavefolderAmount += K * Y * 0.06));
-    }
-  g.sort((v, w) => w.tension - v.tension);
-  const A = clampUnit((p / 260) * 0.58 + (y > 0 ? x / Math.max(1, g.length) / 280 : 0.14)),
-    M = uRe(b, Math.max(1e-4, a));
-  return {
-    localHarmonicity: clampUnit(c / Math.max(1e-4, a)),
-    localFormantShift: clampUnit(l / Math.max(1e-4, a)),
-    localRoughness: clampUnit(i / Math.max(1e-4, a) + y * 0.12),
-    localBrightness: clampUnit(o / Math.max(1e-4, a)),
-    localBody: clampUnit(s / Math.max(1e-4, a)),
-    nearestNodeWeight: d,
-    relationTension: y,
-    voidPressure: A,
-    activeNodeIds: f,
-    activeRelations: g.slice(0, 12),
-    spatialEffectMix: M
-  };
+  return __XenTs_room3TopologyEngine.probeBallSpatialField(e);
 }
 function bRe(e) {
-  return e.residentId ?? e.label;
+  return __XenTs_room3TopologyEngine.resolveResidentNodeId(e);
 }
 function yRe(e) {
-  const { nodes: t, ball: n, width: r, height: a } = e,
-    o = t.map((s, l) => ({
-      id: bRe(s),
-      label: s.label,
-      x: s.x,
-      y: s.y,
-      frequency: s.freq,
-      isCustomResident: !!s.isCustomResident,
-      muted: !!s.residentMuted,
-      energy: clampUnit(s.energy),
-      config: cRe(s, l, r, a)
-    })),
-    i = dRe(o);
-  return {
-    gestalt: mRe(t, r, a),
-    ball: fRe({ ball: n, nodes: t, nodeConfigs: o }),
-    auraOverlaps: i,
-    nodeConfigs: o
-  };
+  return __XenTs_room3TopologyEngine.probeRoom3SpatialField(e);
 }
-const h0 = (e, t) => String(e.residentId ?? e.id ?? e.label ?? `node-${t}`),
-  f0 = (e) => clampUnit(e.energy ?? 0),
-  j8 = (e) => clampFiniteHi(e.myzelAuraRadius ?? 150, 44, 260);
+const h0 = (e, t) => __XenTs_room3TopologyEngine.resolveTopologyNodeKey(e, t),
+  f0 = (e) => __XenTs_room3TopologyEngine.getClampedNodeEnergy(e),
+  j8 = (e) => __XenTs_room3TopologyEngine.getClampedAuraRadius(e);
 function SRe(e, t, n) {
-  return t > 0.62
-    ? "overlap"
-    : e > 0.58
-      ? "near"
-      : n > 0.42
-        ? "tension"
-        : e < 0.12
-          ? "distant"
-          : "tension";
+  return __XenTs_room3TopologyEngine.classifyRelationRole(e, t, n);
 }
 function vRe(e, t, n, r) {
-  const a = t.map((c, d) => h0(c, d)),
-    o = new Map(a.map((c, d) => [c, t[d]])),
-    i = new Map();
-  (a.forEach((c) => i.set(c, new Set())),
-    e.forEach((c) => {
-      (c.proximity < 0.58 && c.overlap < 0.35) ||
-        (i.get(c.sourceId)?.add(c.targetId), i.get(c.targetId)?.add(c.sourceId));
-    }));
-  const s = new Set(),
-    l = [];
-  return (
-    a.forEach((c) => {
-      if (s.has(c)) return;
-      const d = [c],
-        p = [];
-      for (s.add(c); d.length;) {
-        const w = d.pop();
-        (p.push(w),
-          i.get(w)?.forEach((R) => {
-            s.has(R) || (s.add(R), d.push(R));
-          }));
-      }
-      if (p.length < 2) return;
-      const f = p.map((w) => o.get(w)).filter(Boolean),
-        b = meanOf(f.map((w) => w.x)),
-        g = meanOf(f.map((w) => w.y)),
-        y = e.filter((w) => p.includes(w.sourceId) && p.includes(w.targetId)),
-        x = clampUnit(meanOf(y.map((w) => w.proximity * 0.7 + w.overlap * 0.3))),
-        A = clampUnit(meanOf(y.map((w) => w.tension))),
-        M = clampUnit((p.length / Math.max(2, a.length)) * 0.42 + x * 0.58),
-        v = f.slice().sort((w, R) => f0(R) - f0(w))[0] ?? null;
-      l.push({
-        id: `cluster-${l.length + 1}`,
-        nodeIds: p,
-        labels: f.map((w) => w.label),
-        centerX: clampUnit(b / Math.max(1, n)),
-        centerY: clampUnit(g / Math.max(1, r)),
-        density: M,
-        cohesion: x,
-        tension: A,
-        dominantNodeId: v ? h0(v, t.indexOf(v)) : null
-      });
-    }),
-    l.sort((c, d) => d.density - c.density).slice(0, 8)
-  );
+  return __XenTs_room3TopologyEngine.detectTopologyClusters(e, t, n, r);
 }
 function ARe(e) {
-  const { nodes: t, width: n, height: r } = e,
-    a = Math.max(1, n),
-    o = Math.max(1, r),
-    i = Math.max(1, Math.hypot(a, o)),
-    s = clampFiniteHi(e.influenceRadiusPx ?? Math.min(260, Math.max(120, Math.min(a, o) * 0.36)), 80, 360),
-    l = e.rootPoint ?? { x: a * 0.5, y: o * 0.82 },
-    c = {};
-  t.forEach((k, I) => {
-    const E = h0(k, I),
-      F = clampUnit(Math.hypot(k.x - l.x, k.y - l.y) / i);
-    c[E] = { nodeId: E, label: k.label, distanceNorm: F, influence: clampUnit(1 - F * 1.45) };
-  });
-  const d = [];
-  for (let k = 0; k < t.length; k += 1)
-    for (let I = k + 1; I < t.length; I += 1) {
-      const E = t[k],
-        F = t[I],
-        L = h0(E, k),
-        B = h0(F, I),
-        O = F.x - E.x,
-        T = F.y - E.y,
-        _ = Math.hypot(O, T),
-        G = clampUnit(_ / i),
-        j = j8(E) * (0.78 + f0(E) * 0.32),
-        N = j8(F) * (0.78 + f0(F) * 0.32),
-        W = clampUnit(1 - _ / s),
-        V = clampUnit((j + N - _) / Math.max(1, Math.min(j, N))),
-        U = clampFiniteHi((c[B]?.influence ?? 0) - (c[L]?.influence ?? 0), -1, 1),
-        H = (f0(E) + f0(F)) * 0.5,
-        q = clampUnit(W * 0.42 + V * 0.34 + Math.abs(U) * 0.12 + H * 0.12);
-      d.push({
-        sourceId: L,
-        targetId: B,
-        sourceLabel: E.label,
-        targetLabel: F.label,
-        distancePx: _,
-        distanceNorm: G,
-        proximity: W,
-        overlap: V,
-        tension: q,
-        hierarchyDelta: U,
-        angleRad: Math.atan2(T, O),
-        role: SRe(W, V, q)
-      });
-    }
-  const p = d.sort(
-      (k, I) =>
-        I.tension +
-        I.proximity * 0.25 +
-        I.overlap * 0.18 -
-        (k.tension + k.proximity * 0.25 + k.overlap * 0.18)
-    ),
-    f = vRe(p, t, a, o),
-    b = Object.values(c).map((k) => k.influence),
-    g = t.length ? meanOf(t.map((k) => k.x / a)) : 0.5,
-    y = clampUnit(1 - Math.abs(g - 0.5) * 1.8),
-    x = t.map((k, I) => {
-      const E = h0(k, I),
-        F = p
-          .filter((L) => L.sourceId === E || L.targetId === E)
-          .reduce((L, B) => Math.max(L, B.proximity), 0);
-      return clampUnit(1 - F);
-    }),
-    A = clampUnit(meanOf(x)),
-    M = clampUnit(meanOf(f.map((k) => k.density)) || 0),
-    v = clampUnit(meanOf(p.slice(0, 8).map((k) => k.tension)) * 0.72 + A * 0.18 + M * 0.1),
-    w = clampUnit(meanOf(b)),
-    R = clampUnit(v * 0.54 + M * 0.28 + A * 0.18);
-  return {
-    status: "computed",
-    referenceFrame: "constellation",
-    relationCount: p.length,
-    strongestRelationIds: p.slice(0, 6).map((k) => `${k.sourceId}::${k.targetId}`),
-    relations: p.slice(0, 24),
-    clusters: f,
-    rootDistanceMap: c,
-    field: {
-      fieldTension: v,
-      clusterDensity: M,
-      isolation: A,
-      symmetry: y,
-      rootPull: w,
-      interactionPressure: R
-    }
-  };
+  return __XenTs_room3TopologyEngine.computeNodalRelationLayer(e);
 }
 function xRe(e) {
-  const { nodes: t, cursor: n, tension: r, maxEnergy: a, activeNode: o } = e,
-    i = o
-      ? a > 0.9
-        ? `Strukturelle Resonanz: Myzel vibriert intensiv an [${o.label}]`
-        : `Lokale Verdichtung um [${o.label}]`
-      : "Flowing Mycelium",
-    s = Object.fromEntries(t.map((y) => [y.label, y.energy])),
-    l = t.reduce((y, x) => y + x.x, 0) / Math.max(1, t.length),
-    c = t.reduce((y, x) => y + x.y, 0) / Math.max(1, t.length),
-    d = t.length ? t.reduce((y, x) => y + Math.hypot(x.x - l, x.y - c), 0) / t.length / 220 : 0;
-  let p = null,
-    f = Number.POSITIVE_INFINITY;
-  for (const y of t) {
-    const x = Math.hypot(y.x - n.x, y.y - n.y);
-    x < f && ((f = x), (p = y));
-  }
-  const b = clampNum(
-      (1 - clampNum(d, 0, 1)) * 0.45 + clampNum(p?.energy ?? 0, 0, 1) * 0.35 + (1 - clampNum(f / 220, 0, 1)) * 0.2,
-      0,
-      1
-    ),
-    g = clampNum(r * 0.45 + clampNum(Math.hypot(n.vx, n.vy) / 12, 0, 1) * 0.3 + a * 0.25, 0, 1);
-  return {
-    statusLine: i,
-    nodeEnergyByLabel: s,
-    layoutSpread: d,
-    nearestNode: p,
-    nearestNodeDist: f,
-    coherence: b,
-    tensionField: g
-  };
+  return __XenTs_room3TopologyEngine.computeTopologyFrameMetrics(e);
 }
-const G8 = (e, t) => [e, t].sort().join("::");
 function MRe(e, t = 6) {
-  const n = new Map(e.ball.activeRelations.map((r) => [G8(r.nodeAId, r.nodeBId), r]));
-  return e.auraOverlaps
-    .map((r) => {
-      const a = n.get(G8(r.nodeAId, r.nodeBId)),
-        o = clampFiniteHi(a?.tension ?? r.interference * 0.68 + r.overlap * 0.22, 0, 1),
-        i = clampFiniteHi(a?.crossModAmount ?? r.interference * 0.72 + r.sparkle * 0.16, 0, 1);
-      return {
-        nodeAId: r.nodeAId,
-        nodeBId: r.nodeBId,
-        nodeALabel: r.nodeALabel,
-        nodeBLabel: r.nodeBLabel,
-        presetA: r.presetA,
-        presetB: r.presetB,
-        familyA: r.familyA,
-        familyB: r.familyB,
-        ratioA: clampFiniteHi(eS(r.nodeALabel) ?? 1, 0.25, 6),
-        ratioB: clampFiniteHi(eS(r.nodeBLabel) ?? 1, 0.25, 6),
-        overlap: clampFiniteHi(r.overlap, 0, 1),
-        interference: clampFiniteHi(r.interference, 0, 1),
-        sparkle: clampFiniteHi(r.sparkle, 0, 1),
-        relationTension: o,
-        crossModAmount: i,
-        distance: Math.max(0, r.distance)
-      };
-    })
-    .sort(
-      (r, a) =>
-        a.interference * 0.52 +
-        a.overlap * 0.26 +
-        a.relationTension * 0.18 +
-        a.sparkle * 0.04 -
-        (r.interference * 0.52 + r.overlap * 0.26 + r.relationTension * 0.18 + r.sparkle * 0.04)
-    )
-    .slice(0, Math.max(0, Math.floor(t)));
+  return __XenTs_room3TopologyEngine.buildTopologicalRelationsSummary(e, t, eS);
 }
 function wRe(e) {
-  const {
-      cursor: t,
-      params: n,
-      width: r,
-      height: a,
-      maxEnergy: o,
-      dominantFreq: i,
-      activeNode: s,
-      metrics: l,
-      previousConstellation: c,
-      constellationSignature: d,
-      spatialFieldProbe: p,
-      nodalRelationLayer: f
-    } = e,
-    { tension: b, slimLayers: g, rawReality: y } = n,
-    {
-      nodeEnergyByLabel: x,
-      layoutSpread: A,
-      nearestNode: M,
-      nearestNodeDist: v,
-      coherence: w,
-      tensionField: R
-    } = l,
-    k =
-      d.ratios.reduce((q, K, Y) => {
-        const J = c.ratios[Y] ?? K;
-        return q + Math.abs(K - J) / Math.max(0.001, J);
-      }, 0) / Math.max(1, d.ratios.length),
-    I = Math.hypot(d.centroidX - c.centroidX, d.centroidY - c.centroidY),
-    E = clampNum(
-      k * 0.65 +
-        Math.abs(d.tension - c.tension) * 0.55 +
-        Math.abs(d.brightness - c.brightness) * 0.45 +
-        I * 0.4,
-      0,
-      1.25
-    ),
-    F = clampNum(c.flux * 0.82 + E * 0.52, 0, 1),
-    L = clampNum(d.tension * 0.68 + R * 0.32, 0, 1),
-    B = clampNum(d.brightness * 0.72 + o * 0.14 + w * 0.14, 0, 1),
-    O = pRe({ legacyTension: L, legacyBrightness: B, legacyFlux: F, probe: p }),
-    T = M?.residentId ?? M?.label ?? null,
-    _ = T ? (p.nodeConfigs.find((q) => q.id === T) ?? null) : null,
-    G = _
-      ? clampNum(
-          p.ball.nearestNodeWeight * 0.62 +
-            (1 - clampNum(v / Math.max(48, _.config.modules[0]?.radius ?? 150), 0, 1)) * 0.28 +
-            _.energy * 0.1,
-          0,
-          1
-        )
-      : 0,
-    j = MRe(p, 6),
-    N = j[0] ?? null,
-    W = O.constellationFlux,
-    V = O.constellationTension,
-    U = O.constellationBrightness;
-  return {
-    constellationState: { ...d, tension: V, brightness: U, flux: W },
-    snapshot: {
-      tension: b,
-      slimLayers: g,
-      rawReality: y,
-      maxEnergy: o,
-      dominantFreq: i,
-      activeNodeLabel: s?.label ?? null,
-      activeNodeId: s?.residentId ?? s?.label ?? null,
-      activeNodeFreq: s?.freq ?? 0,
-      cursorNormalizedX: clampNum(t.x / r, 0, 1),
-      cursorNormalizedY: clampNum(t.y / a, 0, 1),
-      myceliumBallSpeed: Math.hypot(t.vx, t.vy),
-      nodeEnergyByLabel: x,
-      layoutSpread: clampNum(A, 0, 1),
-      nearestNodeLabel: M?.label ?? null,
-      nearestNodeId: M?.residentId ?? M?.label ?? null,
-      nearestNodeFreq: M?.freq ?? 0,
-      nearestNodeEnergy: clampNum(M?.energy ?? 0, 0, 1),
-      ballToNearestNodeNormDist: clampNum(v / 220, 0, 1),
-      coherence: w,
-      tensionField: R,
-      constellationRatios: d.ratios,
-      constellationTension: V,
-      constellationFlux: W,
-      constellationBrightness: U,
-      constellationCentroidX: d.centroidX,
-      constellationCentroidY: d.centroidY,
-      myzelRelationTension: p.ball.relationTension,
-      myzelVoidPressure: p.ball.voidPressure,
-      myzelLocalRoughness: p.ball.localRoughness,
-      myzelLocalBrightness: p.ball.localBrightness,
-      myzelLocalBody: p.ball.localBody,
-      myzelLocalFormant: p.ball.localFormantShift,
-      myzelSpatialWavefolder: p.ball.spatialEffectMix.wavefolderAmount,
-      myzelSpatialFormant: p.ball.spatialEffectMix.formantAmount,
-      myzelSpatialShimmer: p.ball.spatialEffectMix.shimmerAmount,
-      myzelSpatialBitcrusher: p.ball.spatialEffectMix.bitcrusherAmount,
-      myzelSpatialSub: p.ball.spatialEffectMix.subAmount,
-      myzelSpatialResonator: p.ball.spatialEffectMix.resonatorAmount,
-      myzelSpatialGrainBlur: p.ball.spatialEffectMix.grainBlurAmount,
-      myzelSpatialDrive: p.ball.spatialEffectMix.driveAmount,
-      myzelSpatialChorus: p.ball.spatialEffectMix.chorusAmount,
-      myzelSpatialSpectralTilt: p.ball.spatialEffectMix.spectralTilt,
-      myzelSpatialQ: p.ball.spatialEffectMix.q,
-      myzelClusterMass: p.gestalt.clusterMass,
-      myzelGestaltAsymmetry: p.gestalt.asymmetry,
-      myzelGestaltLinearity: p.gestalt.linearity,
-      myzelPaletteGlassAir: p.gestalt.paletteWeights.glassAir,
-      myzelPaletteMetalCluster: p.gestalt.paletteWeights.metalCluster,
-      myzelPaletteReedFormant: p.gestalt.paletteWeights.reedFormant,
-      myzelPaletteUnstableNoise: p.gestalt.paletteWeights.unstableNoise,
-      myzelPaletteWarmChoir: p.gestalt.paletteWeights.warmChoir,
-      myzelNearestPresetId: _?.config.presetId ?? null,
-      myzelNearestPresetLabel: _?.config.presetLabel ?? null,
-      myzelNearestPrimaryFamily: _?.config.modules[0]?.family ?? null,
-      myzelNearestAuraStrength: G,
-      myzelNearestAuraRadius: _?.config.auraRadius ?? 0,
-      myzelNearestModuleTypes: _?.config.modules.map((q) => q.type) ?? [],
-      myzelNearestIsCustomResident: !!_?.isCustomResident,
-      myzelAudioNodes: p.nodeConfigs,
-      myzelAudioWidth: r,
-      myzelAudioHeight: a,
-      myzelTopologicalRelations: j,
-      nodalRelationLayer: f,
-      myzelTopologicalRelationCount: j.length,
-      myzelPrimaryRelationInterference: N?.interference ?? 0,
-      myzelPrimaryRelationSparkle: N?.sparkle ?? 0,
-      myzelPrimaryRelationRatioA: N?.ratioA ?? 1,
-      myzelPrimaryRelationRatioB: N?.ratioB ?? 1
-    }
-  };
+  return __XenTs_room3TopologyEngine.assembleRoom3Snapshot(e, eS);
 }
 function RRe(e) {
   const {
@@ -1917,194 +737,31 @@ function RRe(e) {
     (t.fillStyle = "#fff8fc"),
     t.fill());
 }
+/* TS-MOD-42: Room 3 topology frame runner & resident sonar-wave excitation delegated to src/ts/runtime/room3TopologyEngine.ts */
 function CRe(e) {
-  const {
-      nodes: t,
-      cursor: n,
-      params: r,
-      baseFreq: a,
-      width: o,
-      height: i,
-      targetGameHeight: s,
-      previousConstellation: l
-    } = e,
-    { tension: c } = r,
-    {
-      maxEnergy: d,
-      dominantFreq: p,
-      activeNode: f
-    } = Ywe({ nodes: t, cursor: n, params: r, baseFreq: a, width: o, height: i }),
-    b = xRe({ nodes: t, cursor: n, tension: c, maxEnergy: d, activeNode: f }),
-    g = Jwe(t, o, i),
-    y = yRe({ nodes: t, ball: n, width: o, height: i }),
-    x = ARe({ nodes: t, width: o, height: i, rootPoint: { x: o * 0.5, y: i * 0.82 } }),
-    A = wRe({
-      cursor: n,
-      params: r,
-      width: o,
-      height: i,
-      maxEnergy: d,
-      dominantFreq: p,
-      activeNode: f,
-      metrics: b,
-      previousConstellation: l,
-      constellationSignature: g,
-      spatialFieldProbe: y,
-      nodalRelationLayer: x
-    });
-  return {
-    statusLine: b.statusLine,
-    cursorYForGame: (n.y / i) * s,
-    spatialFieldProbe: y,
-    constellationState: A.constellationState,
-    snapshot: A.snapshot
-  };
+  return __XenTs_room3TopologyEngine.runRoom3TopologyFrame(e, eS);
 }
 function kRe(e, t, n, r, a) {
-  const o = r / Math.max(1, t),
-    i = a / Math.max(1, n);
-  return { x: clampNum(e.x * o, 0, r), y: clampNum(e.y * i, 0, a) };
+  return __XenTs_room3TopologyEngine.scalePointToViewport(e, t, n, r, a);
 }
 function AM(e, t, n, r = 0) {
-  const a = Math.min(t, n) - r,
-    o = Math.max(t, n) + r;
-  return e >= a && e <= o;
+  return __XenTs_room3TopologyEngine.isWithinSpan(e, t, n, r);
 }
 function xM(e, t, n) {
-  const r = n - t;
-  return Math.abs(r) < 1e-4 ? 1 : clampNum((e - t) / r, 0, 1);
+  return __XenTs_room3TopologyEngine.computeSpanFraction(e, t, n);
 }
 function C9(e, t) {
-  let n = e - t;
-  for (; n > Math.PI;) n -= Math.PI * 2;
-  for (; n < -Math.PI;) n += Math.PI * 2;
-  return n;
+  return __XenTs_room3TopologyEngine.wrapAngleDeltaRad(e, t);
 }
 function k9(e) {
-  return e === "right" ? 0 : e === "up" ? -Math.PI / 2 : e === "left" ? Math.PI : Math.PI / 2;
+  return __XenTs_room3TopologyEngine.resolveSectorDirectionAngle(e);
 }
-const j1 = new WeakMap(),
-  V8 = 8;
+const V8 = __XenTs_room3TopologyEngine.RESIDENT_WAVE_HIT_MARGIN_PX;
 function IRe(e) {
-  const {
-    active: t,
-    config: n,
-    nodes: r,
-    oscillatorBall: a,
-    sourceWidth: o,
-    sourceHeight: i,
-    targetWidth: s,
-    targetHeight: l
-  } = e;
-  if (
-    (r.forEach((d) => {
-      d.energy = Math.max(0, (d.energy ?? 0) * 0.965 - 0.0035);
-    }),
-    !t)
-  )
-    return { active: !1, residents: [], nodeCount: r.length, mappedCount: 0 };
-  const c = [];
-  return (
-    r.forEach((d) => {
-      if (d.residentMuted) return;
-      const p = kRe(d, o, i, s, l);
-      c.push({ node: d, x: p.x, y: p.y, id: d.residentId ?? d.label });
-    }),
-    n.residentBallCoupling.oscillatorBall &&
-      a &&
-      c.forEach((d) => {
-        const p = a.x - d.x,
-          f = a.y - d.y,
-          b = Math.hypot(p, f),
-          g = clampNum(1 - b / 92, 0, 1);
-        g <= 0.04 || (d.node.energy = Math.max(d.node.energy, 0.12 + g * 0.8));
-      }),
-    { active: !0, residents: c, nodeCount: r.length, mappedCount: c.length }
-  );
+  return __XenTs_room3TopologyEngine.prepareResidentViewportFrame(e);
 }
 function ERe(e) {
-  const {
-    frame: t,
-    active: n,
-    config: r,
-    ripples: a,
-    sectorPulses: o,
-    nowMs: i,
-    targetFreq: s
-  } = e;
-  if (!n || !t.active || !r.residentWaveExcitation.sonarWaves) return [];
-  if (t.residents.length === 0 || (a.length === 0 && o.length === 0)) return [];
-  const l = [];
-  return (
-    t.residents.forEach((c) => {
-      const d = c.node,
-        p = j1.get(d) ?? -1 / 0;
-      for (const f of a) {
-        const b = c.x - f.x,
-          g = c.y - f.y,
-          y = Math.hypot(b, g),
-          x = f.prevRadius ?? Math.max(0, f.radius - 6);
-        if (!AM(y, x, f.radius, V8) || i - p < 120) continue;
-        const A = xM(y, x, f.radius),
-          M = f.maxRadius > 0 ? (x + (f.radius - x) * A) / f.maxRadius : 0,
-          v = J3(M, f.decay);
-        (j1.set(d, i),
-          (d.energy = Math.max(d.energy, 0.24 + v * 0.7)),
-          l.push({
-            targetKind: "resident",
-            sourceKind: "ripple",
-            targetId: c.id,
-            freq: clampNum(s * Math.max(0.125, d.freq / Math.max(1, s)), 80, 2400),
-            amp: clampNum(0.05 + v * 0.17, 0.04, 0.24),
-            x: c.x,
-            y: c.y,
-            waveGain: v,
-            occurredAtMs: i - (1 - A) * 16,
-            soundSelectionId: d.isCustomResident ? d.customResidentSound : void 0,
-            elasticPitchEnabled: d.isCustomResident
-              ? !!d.customResidentElasticPitch
-              : !!r.residentElasticPitch
-          }));
-        return;
-      }
-      for (const f of o) {
-        const b = j1.get(d) ?? -1 / 0;
-        if (i - b < 110) break;
-        const g = c.x - f.x,
-          y = c.y - f.y,
-          x = Math.hypot(g, y),
-          A = f.prevRadius ?? Math.max(0, f.radius - 6);
-        if (!AM(x, A, f.radius, V8)) continue;
-        const M = k9(f.direction),
-          v = Math.PI / 4,
-          w = Math.atan2(y, g),
-          R = C9(w, M);
-        if (Math.abs(R) > v) continue;
-        const k = xM(x, A, f.radius),
-          I = f.maxRadius > 0 ? (A + (f.radius - A) * k) / f.maxRadius : 0,
-          E = J3(I, f.decay);
-        (j1.set(d, i),
-          (d.energy = Math.max(d.energy, 0.24 + E * 0.78)),
-          l.push({
-            targetKind: "resident",
-            sourceKind: "sector",
-            targetId: c.id,
-            freq: clampNum(s * Math.max(0.125, d.freq / Math.max(1, s)), 80, 2400),
-            amp: clampNum((0.06 + 0.15 * (1 - Math.abs(R) / v)) * Math.max(0.4, E), 0.04, 0.23),
-            x: c.x,
-            y: c.y,
-            waveGain: E,
-            occurredAtMs: i - (1 - k) * 16,
-            soundSelectionId: d.isCustomResident ? d.customResidentSound : void 0,
-            elasticPitchEnabled: d.isCustomResident
-              ? !!d.customResidentElasticPitch
-              : !!r.residentElasticPitch
-          }));
-        break;
-      }
-    }),
-    l
-  );
+  return __XenTs_room3TopologyEngine.evaluateResidentWaveExcitations(e, J3);
 }
 function FRe(e) {
   return CRe(e);
@@ -2214,53 +871,18 @@ function DRe(e) {
   );
 } // P3: exact preparation keys; snapshots and control objects may mutate in place.
 // These models also serve other layers, so an OFF Body does not freeze them.
-const __xenRoom3SnapshotKeys = [
-  "constellationTension",
-  "tensionField",
-  "constellationFlux",
-  "constellationBrightness",
-  "coherence",
-  "myceliumBallSpeed",
-  "layoutSpread",
-  "nearestNodeEnergy",
-  "constellationCentroidX",
-  "constellationCentroidY"
-];
-const __xenRoom3ControlKeys = ["roughness", "air", "coupling", "material", "resonance"];
+const __xenRoom3SnapshotKeys = __XenTs_room3TopologyEngine.ROOM3_SNAPSHOT_CACHE_KEYS;
+const __xenRoom3ControlKeys = __XenTs_room3TopologyEngine.ROOM3_CONTROL_CACHE_KEYS;
 function __xenPrepareRoom3Body(cache, snapshot, gate, controls, root, preset) {
-  const ratios = snapshot.constellationRatios;
-  let changed =
-    !cache.modal ||
-    !Object.is(cache.gate, gate) ||
-    !Object.is(cache.root, root) ||
-    cache.preset !== preset ||
-    cache.ratioLength !== (ratios?.length ?? 0);
-  let index = 0;
-  for (const key of __xenRoom3SnapshotKeys) {
-    const value = snapshot[key];
-    if (!Object.is(cache.values[index], value)) changed = true;
-    cache.values[index++] = value;
-  }
-  for (const key of __xenRoom3ControlKeys) {
-    const value = controls[key];
-    if (!Object.is(cache.values[index], value)) changed = true;
-    cache.values[index++] = value;
-  }
-  for (let i = 0; i < 3; i++) {
-    const value = ratios?.[i];
-    if (!Object.is(cache.values[index], value)) changed = true;
-    cache.values[index++] = value;
-  }
-  if (changed) {
-    cache.gate = gate;
-    cache.root = root;
-    cache.preset = preset;
-    cache.ratioLength = ratios?.length ?? 0;
-    cache.field = RH(snapshot, gate, controls);
-    cache.timbre = dH(snapshot, cache.field, controls);
-    cache.modal = PH(snapshot, root, cache.timbre, cache.field, preset);
-  }
-  return cache;
+  return __XenTs_room3TopologyEngine.prepareRoom3BodyMemoized(
+    cache,
+    snapshot,
+    gate,
+    controls,
+    root,
+    preset,
+    { buildField: RH, buildTimbre: dH, buildModal: PH }
+  );
 }
 function NRe(e) {
   const {
