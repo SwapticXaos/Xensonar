@@ -15,11 +15,13 @@ function fixture(){
  vm.createContext(c);
  const {compileOne}=require('../tools/ts_module.cjs');
  for(const f of ['melodicLoopDomain','melodicSampleMath','localFieldCurves'])vm.runInContext(compileOne(path.join(__dirname,'../src/ts/runtime',f+'.ts')),c);
+ vm.runInContext(compileOne(path.join(__dirname,'../src/ts/forge/carrierOutputRouting.ts')),c);
+ vm.runInContext('const __carrierRouting=__XenTs_carrierOutputRouting;',c);
  Object.assign(c,require('./helpers/shared_numeric.cjs'));
  vm.runInContext(read('forge/analysis/06_polyphonic_transfer.js'),c);
- let s=read('forge/editor/06_output_routing.js'),a=s.indexOf('function uje(');vm.runInContext(s.slice(a),c);
- a=s.indexOf('function WB(');vm.runInContext(s.slice(a,s.indexOf('/* xen-lazy',a)),c);
- c.ag={carrierPink:'pink'};a=s.indexOf('const ije=');vm.runInContext(s.slice(a,s.indexOf('function uje(',a)),c);
+ let s=read('forge/editor/06_output_routing.js'),a=s.indexOf('function WB(');
+ vm.runInContext(s.slice(a,s.indexOf('/* xen-lazy',a)),c);
+ c.ag={carrierPink:'pink'};a=s.indexOf('const ije =');vm.runInContext(s.slice(a),c);
  s=read('forge/editor/07_composition_and_preview_ui.js');vm.runInContext(s.slice(0,s.indexOf('const OR=')),c);
  s=require('./helpers/load_section.cjs').readForgeBootTools();
  // names of the main bundle for the typed note domain (src/app/forge/02_boot_and_workspace_tools.js)

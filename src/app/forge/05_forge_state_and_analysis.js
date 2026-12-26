@@ -118,148 +118,80 @@ function PDe(set, get) {
     getHistoryUsage: () => __ForgeHistoryBudget.diagnostics(get())
   };
 }
-function IDe(e, t) {
-  const n = t.bars !== void 0 ? __xenAudioMaterialBars(t.bars) : e.bars,
-    r = t.guideSegments !== void 0 ? cc(t.guideSegments) : e.guideSegments,
-    a = t.guideSegments !== void 0 && r !== e.guideSegments && t.guideMarkers === void 0,
-    o = t.guideMarkers !== void 0 ? t.guideMarkers : a ? yu(r) : e.guideMarkers,
-    i =
-      t.beatGuideVolume !== void 0
-        ? Math.max(0, Math.min(1, t.beatGuideVolume))
-        : e.beatGuideVolume,
-    beats = Math.max(1, Math.min(16, Math.round(t.beatsPerBar ?? e.beatsPerBar ?? 4)));
+// TS-MOD-47: Pure Forge workspace state slice reducers live in
+// src/ts/forge/forgeStateReducers.ts (__XenTs_forgeStateReducers).
+const __forgeMaterialExportNormalizers = {
+  normalizeBars: (bars) => __xenAudioMaterialBars(bars),
+  normalizeSegments: (segments) => cc(segments),
+  createDefaultMarkers: (segments) => yu(segments),
+  sanitizeMarkers: (markers, segments) => nR(markers, segments)
+};
+function IDe(current, patch) {
+  return __XenTs_forgeStateReducers.updateMaterialExportState(
+    current,
+    patch,
+    __forgeMaterialExportNormalizers
+  );
+}
+function FDe(set) {
   return {
-    ...e,
-    ...t,
-    bars: n,
-    beatsPerBar: beats,
-    guideSegments: r,
-    guideMarkers: nR(o, r),
-    beatGuideVolume: i
+    updateMaterialExport: (patch) => set((state) => ({ materialExport: IDe(state.materialExport, patch) })),
+    setGuideMarker: (index, value) =>
+      set((state) => ({
+        materialExport: __XenTs_forgeStateReducers.setMaterialGuideMarkerAt(
+          state.materialExport,
+          index,
+          value,
+          nR
+        )
+      }))
   };
 }
-function EDe(e, t, n) {
-  const r = e.guideMarkers.slice();
-  return ((r[t] = n), { ...e, guideMarkers: nR(r, e.guideSegments) });
-}
-function FDe(e) {
+function jDe(set) {
+  const R = __XenTs_forgeStateReducers;
   return {
-    updateMaterialExport: (t) => e((n) => ({ materialExport: IDe(n.materialExport, t) })),
-    setGuideMarker: (t, n) => e((r) => ({ materialExport: EDe(r.materialExport, t, n) }))
+    setStampData: (stampData) => set(R.createStampDataPatch(stampData)),
+    setStampScale: (scaleX, scaleY) => set((state) => R.setStampScalePatch(state, scaleX, scaleY)),
+    adjustStampScale: (dx, dy) => set((state) => R.adjustStampScalePatch(state, dx, dy)),
+    rotateStamp: (deltaRad) => set((state) => R.rotateStampPatch(state, deltaRad)),
+    setStampRotation: (radians) => set(R.setStampRotationPatch(radians)),
+    toggleStampFlipX: () => set((state) => ({ stampFlipX: !state.stampFlipX })),
+    toggleStampFlipY: () => set((state) => ({ stampFlipY: !state.stampFlipY })),
+    resetStampTransform: () => set(R.createStampResetPatch()),
+    setStampPhase: (stampPhase) => set({ stampPhase }),
+    setStampSelStart: (stampSelStart) => set({ stampSelStart })
   };
 }
-const TDe = 0.1,
-  LDe = 8,
-  Nk = Math.PI * 2;
-function OM(e) {
-  return Math.max(TDe, Math.min(LDe, e));
-}
-function sU(e) {
-  return ((e % Nk) + Nk) % Nk;
-}
-function BDe(e) {
+function VDe(set) {
+  const R = __XenTs_forgeStateReducers;
   return {
-    stampData: e,
-    stampScaleX: 1,
-    stampScaleY: 1,
-    stampRotation: 0,
-    stampFlipX: !1,
-    stampFlipY: !1
-  };
-}
-function DDe(e, t, n) {
-  return { stampScaleX: OM(t), stampScaleY: OM(n ?? e.stampScaleY) };
-}
-function NDe(e, t, n) {
-  return { stampScaleX: OM(e.stampScaleX + t), stampScaleY: OM(e.stampScaleY + n) };
-}
-function ODe(e, t) {
-  return { stampRotation: sU(e.stampRotation + t) };
-}
-function _De(e) {
-  return { stampRotation: sU(e) };
-}
-function zDe() {
-  return { stampScaleX: 1, stampScaleY: 1, stampRotation: 0, stampFlipX: !1, stampFlipY: !1 };
-}
-function jDe(e) {
-  return {
-    setStampData: (t) => e(BDe(t)),
-    setStampScale: (t, n) => e((r) => DDe(r, t, n)),
-    adjustStampScale: (t, n) => e((r) => NDe(r, t, n)),
-    rotateStamp: (t) => e((n) => ODe(n, t)),
-    setStampRotation: (t) => e(_De(t)),
-    toggleStampFlipX: () => e((t) => ({ stampFlipX: !t.stampFlipX })),
-    toggleStampFlipY: () => e((t) => ({ stampFlipY: !t.stampFlipY })),
-    resetStampTransform: () => e(zDe()),
-    setStampPhase: (t) => e({ stampPhase: t }),
-    setStampSelStart: (t) => e({ stampSelStart: t })
-  };
-}
-function GDe(e, t) {
-  return { activeTool: t, toolSettings: qr(t, e.toolProfiles[t]) };
-}
-function lU(e, t) {
-  const n = qr(e.activeTool, { ...e.toolSettings, ...t });
-  return { toolSettings: n, toolProfiles: { ...e.toolProfiles, [e.activeTool]: n } };
-}
-function HDe(e) {
-  if (e.activeTool === "morph") {
-    const n = qr("hardBrush", {
-      ...e.toolProfiles.hardBrush,
-      brushSize: 35,
-      hardness: 1,
-      eraseMode: !0
-    });
-    return {
-      activeTool: "hardBrush",
-      toolSettings: n,
-      toolProfiles: { ...e.toolProfiles, hardBrush: n }
-    };
-  }
-  return lU(e, { eraseMode: !e.toolSettings.eraseMode });
-}
-function VDe(e) {
-  return {
-    setActiveTool: (t) => e((n) => GDe(n, t)),
-    updateToolSettings: (t) => e((n) => lU(n, t)),
-    toggleEraseMode: () => e((t) => HDe(t))
+    setActiveTool: (toolId) => set((state) => R.selectForgeToolPatch(state, toolId, qr)),
+    updateToolSettings: (patch) => set((state) => R.updateForgeToolSettingsPatch(state, patch, qr)),
+    toggleEraseMode: () => set((state) => R.toggleForgeEraseModePatch(state, qr))
   };
 }
 function WDe() {
+  return __XenTs_forgeStateReducers.createInitialSourceAssetState();
+}
+function $De(set) {
   return {
-    sourceAsset: null,
-    sourceAssetContext: "none",
-    sourcePreviewMode: "forge",
-    lastCommitDomain: "none",
-    forge3EditTarget: "linked_body"
-  };
-}
-function qDe(e, t, n) {
-  __f333Stop();
-  return {
-    ...__f333Idle(),
-    sourceAsset: t,
-    sourceAssetContext: t ? (n ?? "forge3_main") : "none",
-    sourcePreviewMode: "forge"
-  };
-}
-function QDe(e, t) {
-  __f333Stop();
-  return { ...__f333Idle(), sourcePreviewMode: e.sourceAsset ? t : "forge" };
-}
-function UDe(e, t) {
-  return { lastCommitDomain: t };
-}
-function KDe(e, t) {
-  return { forge3EditTarget: t };
-}
-function $De(e) {
-  return {
-    setSourceAsset: (t, n) => e((r) => qDe(r, t, n)),
-    setSourcePreviewMode: (t) => e((n) => QDe(n, t)),
-    setLastCommitDomain: (t) => e((n) => UDe(n, t)),
-    setForge3EditTarget: (t) => e((n) => KDe(n, t))
+    setSourceAsset: (sourceAsset, context) =>
+      set(() => {
+        __f333Stop();
+        return {
+          ...__f333Idle(),
+          sourceAsset,
+          sourceAssetContext: sourceAsset ? (context ?? "forge3_main") : "none",
+          sourcePreviewMode: "forge"
+        };
+      }),
+    setSourcePreviewMode: (mode) =>
+      set((state) => {
+        __f333Stop();
+        return { ...__f333Idle(), sourcePreviewMode: state.sourceAsset ? mode : "forge" };
+      }),
+    setLastCommitDomain: (lastCommitDomain) => set({ lastCommitDomain }),
+    setForge3EditTarget: (forge3EditTarget) => set({ forge3EditTarget })
   };
 }
 const __XEN_FORGE_VIEW_KEY = "xensonar.forge.view-prefs.v1";
@@ -278,21 +210,7 @@ function __xenSaveForgeViewPrefs(patch) {
   } catch {}
 }
 function XDe() {
-  const p = __xenLoadForgeViewPrefs();
-  return {
-    viewPort: { offsetX: 0, offsetY: 0, zoomX: 1, zoomY: 1, autoFitX: true, spanX: 1, startX: 0 },
-    isPlaying: !1,
-    playheadPosition: 0,
-    showPlayheadMarker: !1,
-    synthMode: "additive",
-    waveformMix: { sine: 1, sawtooth: 0, square: 0, triangle: 0 },
-    colorMapName: typeof p.colorMapName == "string" && p.colorMapName ? p.colorMapName : "magma",
-    showGrainLayer: typeof p.showGrainLayer == "boolean" ? p.showGrainLayer : !1,
-    logScale: typeof p.logScale == "boolean" ? p.logScale : !0,
-    renderVersion: 0,
-    lineStart: null,
-    audioBufferDirty: !1
-  };
+  return __XenTs_forgeStateReducers.createInitialForgeViewState(__xenLoadForgeViewPrefs());
 }
 let __xenForgeCanvasRef = null,
   __xenForgeCanvasWidth = 0;
@@ -351,53 +269,53 @@ function YDe(e, t) {
   }
   return { viewPort: next };
 }
-function JDe(e, t) {
-  return { waveformMix: { ...e.waveformMix, ...t }, audioBufferDirty: !0 };
+function JDe(state, patch) {
+  return __XenTs_forgeStateReducers.createWaveformMixPatch(state, patch);
 }
-function ZDe(e, t) {
-  __xenSaveForgeViewPrefs({ colorMapName: t });
-  return { colorMapName: t, renderVersion: e.renderVersion + 1 };
-}
-function eNe(e, t) {
-  __xenSaveForgeViewPrefs({ showGrainLayer: !!t });
-  return { showGrainLayer: t, renderVersion: e.renderVersion + 1 };
-}
-function tNe(e, t) {
-  __xenSaveForgeViewPrefs({ logScale: !!t });
-  return { logScale: t, renderVersion: e.renderVersion + 1 };
-}
-function nNe(e) {
+function nNe(state) {
   ++__f333RestoreBarrier;
   __f333Stop();
   if (
-    !e.isPlaying &&
-    !e.showPlayheadMarker &&
-    e.activeMediatedBody === null &&
-    e.sourcePreviewMode === "forge" &&
-    e.basisHearingTransportBridge?.phase === "idle" &&
-    e.basisHearingTransportBridge?.requestKey === null
+    !state.isPlaying &&
+    !state.showPlayheadMarker &&
+    state.activeMediatedBody === null &&
+    state.sourcePreviewMode === "forge" &&
+    state.basisHearingTransportBridge?.phase === "idle" &&
+    state.basisHearingTransportBridge?.requestKey === null
   )
-    return { renderVersion: e.renderVersion + 1, audioBufferDirty: true };
+    return { renderVersion: state.renderVersion + 1, audioBufferDirty: true };
   return {
     ...__f333Idle(),
     sourcePreviewMode: "forge",
-    renderVersion: e.renderVersion + 1,
+    renderVersion: state.renderVersion + 1,
     audioBufferDirty: true
   };
 }
-function rNe(e) {
+function rNe(set) {
   return {
-    setViewPort: (t) => e((n) => YDe(n, t)),
-    setIsPlaying: (t) => e({ isPlaying: t }),
-    setPlayheadPosition: (t) => e({ playheadPosition: t }),
-    setShowPlayheadMarker: (t) => e({ showPlayheadMarker: t }),
-    setSynthMode: (t) => e({ synthMode: t }),
-    setWaveformMix: (t) => e((n) => JDe(n, t)),
-    setColorMapName: (t) => e((n) => ZDe(n, t)),
-    setShowGrainLayer: (t) => e((n) => eNe(n, t)),
-    setLogScale: (t) => e((n) => tNe(n, t)),
+    setViewPort: (patch) => set((state) => YDe(state, patch)),
+    setIsPlaying: (isPlaying) => set({ isPlaying }),
+    setPlayheadPosition: (playheadPosition) => set({ playheadPosition }),
+    setShowPlayheadMarker: (showPlayheadMarker) => set({ showPlayheadMarker }),
+    setSynthMode: (synthMode) => set({ synthMode }),
+    setWaveformMix: (patch) => set((state) => JDe(state, patch)),
+    setColorMapName: (colorMapName) =>
+      set((state) => {
+        __xenSaveForgeViewPrefs({ colorMapName });
+        return { colorMapName, renderVersion: state.renderVersion + 1 };
+      }),
+    setShowGrainLayer: (showGrainLayer) =>
+      set((state) => {
+        __xenSaveForgeViewPrefs({ showGrainLayer: !!showGrainLayer });
+        return { showGrainLayer, renderVersion: state.renderVersion + 1 };
+      }),
+    setLogScale: (logScale) =>
+      set((state) => {
+        __xenSaveForgeViewPrefs({ logScale: !!logScale });
+        return { logScale, renderVersion: state.renderVersion + 1 };
+      }),
     triggerRender: (brushEdit) =>
-      e((state) => {
+      set((state) => {
         const next = nNe(state);
         if (brushEdit?.grid === state.spectralData)
           __forgeRememberBrushDisplayRegion(
@@ -407,8 +325,8 @@ function rNe(e) {
           );
         return next;
       }),
-    setLineStart: (t) => e({ lineStart: t }),
-    setAudioBufferDirty: (t) => e({ audioBufferDirty: t })
+    setLineStart: (lineStart) => set({ lineStart }),
+    setAudioBufferDirty: (audioBufferDirty) => set({ audioBufferDirty })
   };
 }
 const ns = 2048,

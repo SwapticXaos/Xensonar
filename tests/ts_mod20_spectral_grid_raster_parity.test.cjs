@@ -402,12 +402,17 @@ test('TS-MOD-20 source-manifest, consumer wiring & xen-lazy:lab inline preservat
   assert.match(preLazy, /function hs\(/, 'hs must remain inline before xen-lazy:lab for standalone VM tests');
   assert.match(preLazy, /function Rt\(/, 'Rt must remain inline before xen-lazy:lab');
 
+  const stampLibSrc = fs.readFileSync(path.join(ROOT, 'src/ts/runtime/spectralStampLibrary.ts'), 'utf8');
   for (const sym of [
     '__XenTs_spectralGridRaster.sampleBilinear2D',
     '__XenTs_spectralGridRaster.buildSpectralFeatureLayers',
-    '__XenTs_spectralGridRaster.paintHarmonicSeriesStroke',
-    '__XenTs_spectralGridRaster.enrichStampPreset',
   ]) {
     assert.ok(gridSrc.includes(sym), `03_spectral_grid_and_archives.js must delegate ${sym}`);
+  }
+  for (const sym of ['paintHarmonicSeriesStroke', 'enrichStampPreset']) {
+    assert.ok(
+      stampLibSrc.includes(sym),
+      `spectralStampLibrary.ts must import and use TS-MOD-20 ${sym}`
+    );
   }
 });
