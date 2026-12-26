@@ -151,13 +151,16 @@ Benennung als Strophe oder Refrain, Stimmentrennung, neuronale Modelle (Offline-
 | Überanpassung an synthetische Stücke | Blindtest nur zur Abnahme verwenden, nicht zum Abstimmen |
 | Längere Rechenzeit | Vergleich je Abschnittspaar statt je Taktpaar. Grenze: höchstens 20 % mehr als heute |
 
-## 6. Offene Entscheidungen
+## 6. Entscheidungen
 
-1. **Zählt ein transponierter oder umbesetzter Refrain als derselbe Teil?** Empfehlung: ja, gleicher Buchstabe mit Strich. Das entspricht dem Zweck der Buchstaben („was kehrt zurück“).
-2. **Welche Songs dienen als Referenz?** Empfehlung: eigene Stücke, darunter mindestens drei mit Tonartwechsel, drei mit deutlich umbesetzter Wiederkehr und drei mit ungeraden Takten.
-3. **Wie fein soll die erste Ansicht sein?** Empfehlung: wenige Hauptteile wie heute, Feinschnitte erst innerhalb der Teile.
+**Entschieden am 26.12.2026:** Ein transponierter oder umbesetzter Teil behält seinen Buchstaben und wird als Variante mit Strich geführt (B′). Das entspricht dem Zweck der Buchstaben („was kehrt zurück“).
 
-Paket 0 kann ohne diese Entscheidungen beginnen, bis auf die Songauswahl. Frage 1 muss vor Paket 2 beantwortet sein.
+Offen:
+
+1. **Welche Songs dienen als Referenz?** Empfehlung: eigene Stücke, darunter mindestens drei mit Tonartwechsel, drei mit deutlich umbesetzter Wiederkehr und drei mit ungeraden Takten.
+2. **Wie fein soll die erste Ansicht sein?** Empfehlung: wenige Hauptteile wie heute, Feinschnitte erst innerhalb der Teile.
+
+Paket 0 kann beginnen. Nur die Zeitmarken warten auf die Songauswahl.
 
 ## Anhang: Versuchsaufbau
 
