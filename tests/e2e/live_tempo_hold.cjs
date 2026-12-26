@@ -83,7 +83,12 @@ async function run(nodal){
    let mean=0;
    for(let j=k-20;j<k;j++)mean+=frames[j][1];
    const [t,energy]=frames[k];
-   if(energy>mean/5&&energy>1e-8&&t-last>.09){attacks.push(t);last=t}
+   if(!(energy>mean/5&&energy>1e-8&&t-last>.09))continue;
+   // A marimba stroke has two peaks: one on the step and a stronger one ~9 ms later. In the ringing of the previous strokes the first
+   // one can stay below the threshold, so the trigger jumped between both. The strongest peak of the stroke is always the same one.
+   let peak=k;
+   for(let j=k+1;j<frames.length&&frames[j][0]-t<.014;j++)if(frames[j][1]>frames[peak][1])peak=j;
+   attacks.push(frames[peak][0]);last=frames[peak][0];
   }
   return attacks;
  });
@@ -92,7 +97,7 @@ async function run(nodal){
  const steady=res.filter(([t])=>t>plan.startSec+1.2);// after the takeover from the main-thread first pulses
  const phase=([t])=>t<win.start?'before':t<=win.end+.2?'glide':'after';const by={before:[],glide:[],after:[]};
  const med=a=>{const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]};
- // the onset sits ~46 ms after its step, close to half a step at 140 BPM (107 ms): an onset can be matched to the neighbouring step.
+ // An onset that sits late after its step can be matched to the neighbouring step.
  // Fold every residual into +-half a (local) step around the median before the glide, so it always refers to its own step.
  const D0=med(steady.filter(r=>phase(r)==='before').map(r=>r[1]*1000));
  assert.ok(Number.isFinite(D0),'pre-glide onsets in the capture: '+JSON.stringify({on:on.slice(0,20),count:on.length,win,start:plan.startSec}));
@@ -104,15 +109,14 @@ async function run(nodal){
  console.log('C11 hold: residual (onset − clock) median before '+D.toFixed(1)+' ms; worst deviation from it: before '+worst('before').toFixed(1)+' · glide '+worst('glide').toFixed(1)+' · after '+worst('after').toFixed(1)+' ms (median glide '+med(by.glide).toFixed(1)+', after '+med(by.after).toFixed(1)+') · steps '+steady.length+', doubles '+doubles+', gaps '+gaps+' · 16th after the glide '+(g[g.length>>1]*1000).toFixed(1)+' ms (140 BPM: '+(60/140/4*1000).toFixed(1)+')');
  assert.ok(by.before.length>=6&&by.glide.length>=12&&by.after.length>=8,'steps in every phase');
  // the onset detector misses or adds a transient now and then: judge the clock by the bulk of the steps
- const inl=k=>by[k].filter(x=>Math.abs(x-D)<12).length/by[k].length;
- const gl=steady.filter(r=>phase(r)==='glide'&&Math.abs(r[1]*1000-D)<12);const mx=gl.reduce((a,r)=>a+r[0],0)/gl.length,my=gl.reduce((a,r)=>a+r[1]*1000,0)/gl.length;
+ const inl=k=>by[k].filter(x=>Math.abs(x-D)<5).length/by[k].length;
+ const gl=steady.filter(r=>phase(r)==='glide'&&Math.abs(r[1]*1000-D)<5);const mx=gl.reduce((a,r)=>a+r[0],0)/gl.length,my=gl.reduce((a,r)=>a+r[1]*1000,0)/gl.length;
  const slope=gl.reduce((a,r)=>a+(r[0]-mx)*(r[1]*1000-my),0)/gl.reduce((a,r)=>a+(r[0]-mx)**2,0);
- console.log('within ±12 ms of the clock: before '+(inl('before')*100).toFixed(0)+' % · glide '+(inl('glide')*100).toFixed(0)+' % · after '+(inl('after')*100).toFixed(0)+' % · drift during the glide '+slope.toFixed(2)+' ms/s');
- assert.ok(inl('before')>=.4&&inl('glide')>=.4&&inl('after')>=.4,'most steps within ±12 ms of their clock time in every phase (the detector loses some overlapping marimba attacks at the faster tempo; the same spread shows at a steady 140 BPM)');
- // < 6 ms: the marimba onset detector misses/doubles 6-8 attacks per run, which moves a phase median by up to ~5.5 ms on any build
- // (measured 18.11. on 839293a and 817a14b); a hold that did not follow the glide would be off by hundreds of ms
- assert.ok(Math.abs(med(by.glide)-D)<6&&Math.abs(med(by.after)-D)<6,'the onsets keep the same distance to the clock before, during and after the glide (< 6 ms)');
- assert.ok(Math.abs(slope)<2.5,'no drift against the gliding clock (a hold that ignored the glide would drift by hundreds of ms/s): '+slope.toFixed(2)+' ms/s');
+ console.log('within ±5 ms of the clock: before '+(inl('before')*100).toFixed(0)+' % · glide '+(inl('glide')*100).toFixed(0)+' % · after '+(inl('after')*100).toFixed(0)+' % · drift during the glide '+slope.toFixed(2)+' ms/s');
+ assert.ok(inl('before')>=.9&&inl('glide')>=.9&&inl('after')>=.9,'nearly all steps within ±5 ms of their clock time in every phase');
+ // a hold that did not follow the glide would be off by hundreds of ms
+ assert.ok(Math.abs(med(by.glide)-D)<3&&Math.abs(med(by.after)-D)<3,'the onsets keep the same distance to the clock before, during and after the glide (< 3 ms)');
+ assert.ok(Math.abs(slope)<1,'no drift against the gliding clock (a hold that ignored the glide would drift by hundreds of ms/s): '+slope.toFixed(2)+' ms/s');
  assert.ok(Math.abs(g[g.length>>1]-60/140/4)<.002,'after the glide the hold steps at 140 BPM');
  assert.deepEqual(errs,[]);await b.close();return 'C11: '+steady.length+' steps on the gliding clock (median residual before/glide/after '+D.toFixed(1)+'/'+med(by.glide).toFixed(1)+'/'+med(by.after).toFixed(1)+' ms, drift '+slope.toFixed(2)+' ms/s), one session, no restart';
 }
