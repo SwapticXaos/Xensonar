@@ -113,3 +113,20 @@ Every entry point recorded in `docs/agent-harness/capabilities.json` was validat
 - File existence check for 100% of referenced `entryPoints[].file` paths.
 - Line-bounds and symbol-substring presence verification within ±2 lines of every cited `entryPoints[].line`.
 - Confirmation that no runtime files were touched during this phase.
+
+---
+
+## 6. Phase II Addendum — Architectural Binding Audit & Degrees-of-Freedom Evidence
+
+Phase II extended `docs/agent-harness/` (strictly preserving zero edits outside `docs/agent-harness/` and identical `index.html` SHA-256 `a6e3abf0afe23f4dbb3774ad1b50b099efffe405f2b21159a2ae6a8cd1bcca09`) with three empirically grounded artifacts:
+
+1. **`docs/agent-harness/BINDING_AUDIT.md`** — 9-axis audit and 6-type classification (`essential`, `productive`, `contingent`, `obsolete`, `harmful`, `ununderstood`) across **18** architectural bindings, including a dedicated TypeScript refactoring process self-audit (`src/ts/**`, `tools/ts_module.cjs`, `tools/arch_guardrails.cjs`, `tools/arch_check.cjs`, and VM-slicing tests).
+2. **`docs/agent-harness/bindings.json`** — Machine-readable inventory of all 18 audited bindings, 5 freedom axes, 3 exploratory topologies (`implemented: false`), and 5 reversible experiments (`implemented: false`).
+3. **`docs/agent-harness/FREEDOM_AND_EXPERIMENTS.md`** — Degrees-of-Freedom Map, Blind Architecture Discovery comparing 3 non-dogmatic topologies, 5 reversible experiments with empirical parity gates and rollback triggers, and the 6-gate Adaptive Integration Policy.
+
+### Phase II Quantitative Empirical Measurements
+- **Modal Dialog Coupling:** `36` synchronous `window.prompt` / `window.confirm` calls verified across non-vendor `src/`.
+- **TypeScript Topology Split:** `64` `.ts` files on disk under `src/ts/`, `56` registered directly in `source-manifest.json` (`52` in `js-010-main-bundle`, `4` across room chunks), and `8` ES-import-only / barrel files (`index.ts`, `stableIdentity.ts`, `carrierReading.ts`, `carrierWindowPlans.ts`, `meterMap.ts`, `partRelations.ts`, `partReturn.ts`, `tonalMap.ts`).
+- **Test-to-Source Textual Coupling:** Out of `575` JS/CJS files in `tests/`, `236` execute raw source in Node `vm.runIn*`/`vm.Script`, `90` slice source via textual markers (`sliceBetween` / `indexOf('function ...')`), and `41` assert directly on `source-manifest.json`.
+- **Automated Phase II Validation:** Programmatically verified JSON syntax, 100% `freedCapabilities` ID cross-references against `capabilities.json`, 100% file/line/symbol existence within ±2 lines across all binding evidence entries, unchanged `index.html` SHA-256, and `node tools/build.cjs --check` exit code `0`.
+
