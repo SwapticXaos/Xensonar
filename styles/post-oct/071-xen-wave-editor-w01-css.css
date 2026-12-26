@@ -371,6 +371,8 @@ canvas[data-xwe-overview-resize="true"][data-xwe-overview-edge="true"]{cursor:ns
 .xwe-song-menu-sep{margin-top:4px;padding-top:4px;border-top:1px solid #34405e;color:#8b9bc7;font-size:10px}
 .xwe-song-menu-small{padding:1px 7px;min-width:26px;text-align:center}
 .xwe-song-strip{height:26px}
+/* SONG-PART-VARIANTS-01: an uncertain return */
+.xwe-song-unsure{display:inline-block;margin-left:2px;padding:0 3px;font:700 9px/12px system-ui;color:#fde68a;background:#0b1020cc;border-radius:3px;cursor:pointer}
 .xwe-song-part{line-height:20px}
 /* SONG-PARTS-EDIT-03: section boundaries by mouse, the "here" marker of the menu */
 .xwe-song-cut-handle{position:absolute;top:48%;bottom:0;width:6px;margin-left:-3px;cursor:ew-resize;z-index:3;touch-action:none}

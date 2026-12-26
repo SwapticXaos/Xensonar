@@ -103,7 +103,7 @@ function __xenSongPartsExport(asset,durationSec){
  if(!result?.ok||!result.parts?.length||(Number.isFinite(durationSec)&&Math.abs(durationSec-result.durationSec)>.05))return null;
  const E=__xenSongPartsEdit,parts=E.current(asset,result).parts,r3=t=>Math.round(t*1000)/1000;
  if(parts.length<2&&!(parts[0]?.subParts?.length>1))return null;
- return {v:1,durationSec:r3(result.durationSec),parts:parts.slice(0,256).map(p=>({s:r3(p.startSec),e:r3(p.endSec),l:String(p.tag||p.label).slice(0,6),...(p.name?{n:E.displayName(p)}:{}),c:p.color||E.colorOf(p.label),...(p.occColor?{o:p.occColor}:{}),
+ return {v:1,durationSec:r3(result.durationSec),parts:parts.slice(0,256).map(p=>({s:r3(p.startSec),e:r3(p.endSec),l:E.markedTag(p).slice(0,6),...(p.name?{n:E.displayName(p)}:{}),c:p.color||E.colorOf(p.label),...(p.occColor?{o:p.occColor}:{}),
   subs:(p.subParts?.length>1?p.subParts:[]).slice(0,64).map((q,k)=>({s:r3(q.startSec),e:r3(q.endSec),l:String(q.tag||(p.label+(k+1))).slice(0,6),...(p.name?{n:E.sectionName(p,q)}:{}),c:q.shade??E.shade(p.color||E.colorOf(p.label),k)}))}))};
 }
 globalThis.__xenSongPartsExport=__xenSongPartsExport;
@@ -116,7 +116,7 @@ function __xenSongPartForRange(asset,range){
  const E=__xenSongPartsEdit,parts=E.current(asset,result).parts;if(parts.length<2&&!(parts[0]?.subParts?.length>1))return null;
  const hit=E.unitForRange(parts,range.startSec,range.startSec+range.durationSec);if(!hit)return null;
  const p=hit.part,q=hit.sub,main=p.color||E.colorOf(p.label);
- return q?{tag:q.tag,main,sub:q.shade||main,name:E.sectionName(p,q)}:{tag:p.tag||p.label,main,sub:p.occColor||main,name:E.displayName(p)};
+ return q?{tag:q.tag,main,sub:q.shade||main,name:E.sectionName(p,q)}:{tag:p.tag||p.label,main,sub:p.occColor||main,name:E.plainName(p)};
 }
 /* MT-SONGPARTS-02: a Multitrack clip opened in the Wave Editor brings its parts along: the strip shows them at once (no analysis),
    on the bar grid of the Multitrack project (its tempo and bar, counted from where the clip sits). Stored like an analysis. */
@@ -127,8 +127,11 @@ function __xenSongPartsFromRoundTrip(asset){
  const lines=(first,step)=>{const out=[];for(let t=first;t<=D+1e-6;t+=step)out.push(r3(t));return out};
  const grid={bars:lines(((bpb-(sb%bpb))%bpb)*spb,bpb*spb),segments:lines(((1-(sb%1))%1)*spb,spb),barSec:bpb*spb,segmentsPerBar:S};
  /* SONG-PART-TAGS-01: a clip part reads "A2" (kind A, 2nd time): the kind is the letter, the kind's name drops the repetition number */
- const kindOf=l=>(String(l||'').match(/^[A-Z]/)||['A'])[0],kindName=q=>q.n&&/\d/.test(String(q.l))?String(q.n).replace(/\s\d{1,2}$/,''):q.n;
- const E=__xenSongPartsEdit,parts=E.normalize(inc.parts.map(q=>({startSec:q.s,endSec:q.e,label:kindOf(q.l),segmentsPerBar:S,cuts:(q.subs||[]).slice(1).map(r=>r.s)})),grid,D);
+ const kindOf=l=>(String(l||'').match(/^[A-Z]/)||['A'])[0],kindName=q=>q.n&&/\d/.test(String(q.l))?String(q.n).replace(/\s\d{1,2}′?\*?$/,''):q.n;
+ /* SONG-PART-VARIANTS-01: "B2′" is a variant of the first B without ′ ("?" = uncertain); the reason does not travel */
+ const plain=l=>inc.parts.findIndex(q=>kindOf(q.l)===kindOf(l)&&!String(q.l).includes('′'));
+ const relationOf=l=>String(l).includes('′')?{relation:{to:plain(l),kind:'variant',transpose:0,changed:[],confidence:String(l).includes('?')?'open':'likely'}}:{};
+ const E=__xenSongPartsEdit,parts=E.normalize(inc.parts.map((q,id)=>({id,...relationOf(q.l),startSec:q.s,endSec:q.e,label:kindOf(q.l),segmentsPerBar:S,cuts:(q.subs||[]).slice(1).map(r=>r.s)})),grid,D);
  const result={ok:true,rhythmic:true,fromMultitrack:true,durationSec:D,grid,segmentsPerBar:S,bpm:inc.bpm,parts};E.saveResult(asset,result);
  const seen=new Set();for(const q of inc.parts){const k=kindOf(q.l),nm=kindName(q);if(seen.has(k))continue;seen.add(k);if(nm||(q.c&&q.c!==E.colorOf(k)))E.setKind(asset,k,{...(nm?{name:nm}:{}),...(q.c&&q.c!==E.colorOf(k)?{color:q.c}:{})})}
  return result;
@@ -477,7 +480,8 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
  const infoBase=p=>p.segmentsPerBar>1?`${E.displayName(p)} · ${clock(p.startSec)}–${clock(p.endSec)} · ${p.bars} bars × ${p.segmentsPerBar}${(p.groups??(p.ownMeter?null:r?.groups))?' ('+(p.groups??r.groups).join('+')+')':''} = ${p.segments} counts · ${p.bpm.toFixed(2)} BPM${p.ownMeter?' · own meter':''}${p.edited?' · edited':''}`:`${E.displayName(p)} · ${clock(p.startSec)}–${clock(p.endSec)} · no clear meter: 1 bar, 1 count`;
  const info=p=>{const k=keyOf(p),t=E.tonalFor(asset,p),ag=__xenTonalAgreement(k,t);
   const other=!p.parent&&k&&k.clarity!=='unclear'?shown.find(q=>q!==p&&q.label===p.label&&(()=>{const k2=keyOf(q);return k2&&k2.clarity!=='unclear'&&k2.pc!==k.pc&&__xenSongParts.keyDistance(k,k2)>=2})()):null;
-  return infoBase(p)+(k?' · '+keyDetail(k):'')+(other?' · other key than the '+p.label+' at '+clock(other.startSec):'')+(t?' · '+__xenTonalText(t)+(ag?' ('+ag+')':''):'')};
+  const rel=p.parent?'':E.relationText(p,shown);
+  return infoBase(p)+(rel?' · '+rel:'')+(k?' · '+keyDetail(k):'')+(other?' · other key than the '+p.label+' at '+clock(other.startSec):'')+(t?' · '+__xenTonalText(t)+(ag?' ('+ag+')':''):'')};
  const select=p=>{onSelectPart?.(p);onPatch?.(__xenMeterAnalysis.metaPatch(p.segments,p.segmentsPerBar,p.loopEndSec-p.loopStartSec))};
  /* SONG-PARTS-02: two levels. Level 1 = the parts (letters, colours: what returns). Level 2 = sections inside a part (F1, F2 …):
     thin lines in the strip; the first click takes the whole part, a further click on it the section under the pointer */
@@ -623,6 +627,12 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
    h('div',{className:'xwe-song-menu-head'},
     h('div',{className:'xwe-song-menu-title'},'Part '+E.displayName(p)+(p.name?' ('+p.label+')':'')+' · '+clock(p.startSec)+'–'+clock(p.endSec)),
     h('button',{type:'button',className:'xwe-song-menu-close','aria-label':'Close part menu',title:'Close (or click the song part bar again / Esc)',onClick:()=>setMenu(null)},'×')),
+   ...(()=>{const rel=E.relationText(p,shown);if(!rel)return [];const own=E.nextLetter(shown);
+    return [h('div',{key:'rel',className:'xwe-song-menu-hint','data-xwe-song-relation':p.relation.confidence},rel[0].toUpperCase()+rel.slice(1)),
+     h('div',{key:'reading',className:'xwe-song-menu-row'},
+      mb('Own part ('+own+')',()=>commit(E.setLabel(view.parts,i,own,grid,D)),{id:'reading-own',title:'Not the same kind of part: give it the new letter '+own}),
+      p.relation.byUser?null:mb('Keep as '+p.label+'′',()=>commit(E.setReading(view.parts,i,'variant',grid,D)),{id:'reading-variant',title:'It is a changed return: confirm the variant'}),
+      mb('Same as '+p.label,()=>commit(E.setReading(view.parts,i,'same',grid,D)),{id:'reading-same',title:'Nothing important changed: remove the ′'}))]})(),
    mb('Split here at '+clock(t)+' ('+(snap==='off'?'free':'snapped to '+snap)+')',()=>commit(E.split(view.parts,i,menu.t,grid,snap,D)),{id:'split',disabled:!(t>p.startSec+.5&&t<p.endSec-.5)}),
    mb('Merge with next part',()=>commit(E.merge(view.parts,i,grid,D)),{id:'merge-next',disabled:i>=shown.length-1}),
    mb('Merge with previous part',()=>commit(E.merge(view.parts,i-1,grid,D)),{id:'merge-prev',disabled:i<=0}),
@@ -751,6 +761,8 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
        onPointerDown:canDragPart?event=>startPartDrag(p,event):undefined,
        onClick:event=>clickPart(p,event),onContextMenu:event=>{event.preventDefault();openMenu(p.index,timeAt(event.clientX),event.clientX,event.clientY)}},
        (p.endSec-p.startSec)/Math.max(1e-9,D)>.025?E.displayName(p):'',
+       /* SONG-PART-VARIANTS-01: "?" = the analysis is not sure that this is a return; a click opens the choice */
+       E.unsure(p)&&(p.endSec-p.startSec)/Math.max(1e-9,D)>.025?h('span',{className:'xwe-song-unsure','data-xwe-song-unsure':p.tag,'aria-hidden':true,onClick:event=>{if(suppressPartClickRef.current)return;event.stopPropagation();openMenu(p.index,timeAt(event.clientX),event.clientX,event.clientY)}},'?'):null,
        /* SONG-PART-TAGS-01: the repetition (A1, A2 …) as a coloured edge – the same edge colour a sent card gets */
        p.occColor?h('span',{className:'xwe-song-occ','data-xwe-song-occ':p.tag,'aria-hidden':true,style:{'--occ':p.occColor}}):null,
        (()=>{const k=(p.endSec-p.startSec)/Math.max(1e-9,D)>.06?keyOf(p):null;return k?h('span',{className:'xwe-song-key'+(k.clarity==='unclear'?' is-unclear':''),'data-xwe-song-key':keyShort(k),'aria-hidden':true},keyShort(k)+(E.tonalFor(asset,p)?.ok?' ♪':'')):null})(),

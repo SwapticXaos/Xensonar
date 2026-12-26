@@ -156,7 +156,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
  function keyDistance(a,b){if(a?.minor==null||b?.minor==null)return null;const A=SET(a),B=SET(b);let d=0;for(const q of A)if(!B.has(q))d++;return d}
  function single(D,reason,extra={}){return {ok:true,rhythmic:false,reason,durationSec:D,segmentsPerBar:1,bpm:null,parts:[{index:0,label:'A',colorIndex:0,color:COLORS[0],startSec:0,endSec:D,loopStartSec:0,loopEndSec:D,bars:1,segments:1,segmentsPerBar:1,bpm:null}],...extra}}
  /* PART-RELATIONS-01: how the detected sections relate (harmony with transposition, timbre, rhythm). 
-    A changed return keeps its letter; part.relation says to which earlier part it belongs, what changed and how sure that is. */
+    A changed return keeps its letter; part.relation says to which part (its id) it belongs, what changed and how sure that is. */
  function relationDebug(vectors,onsets,edges){
   const spans=edges.slice(1).map((b,i)=>({a:edges[i],b}));
   return {vectors,onsets,coefficients:NMFCC,relations:relations.relate(vectors,onsets,NMFCC,spans)};
@@ -202,7 +202,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
    const size=map?.sizes[p.a]??S,localDur=size*step;
    const first=bars[p.a],last=bars[p.b-1],fullBar=b=>b[1]-b[0]>=localDur*.9;
    const loopEnd=fullBar(last)?last[1]:bars[Math.max(p.a,p.b-2)][1];const nBars=Math.max(1,fullBar(last)?p.b-p.a:p.b-p.a-1);
-   return {index:i,label:letter(p.label),colorIndex:p.label%COLORS.length,color:COLORS[p.label%COLORS.length],
+   return {index:i,id:i,label:letter(p.label),colorIndex:p.label%COLORS.length,color:COLORS[p.label%COLORS.length],
     startSec:i===0?0:first[0],endSec:i===lp.length-1?D:bars[p.b]?.[0]??D,loopStartSec:first[0],loopEndSec:Math.max(first[0]+localDur*.5,loopEnd),
     bars:nBars,segments:nBars*size,segmentsPerBar:size,...(size!==S?{ownMeter:true}:{}),bpm:null,
     subParts:(p.subs&&p.subs.length>1)?p.subs.map(([a,b])=>{const s0=bars[a][0],e0=bars[b-1][1];const n=Math.max(1,b-a);return {startSec:s0,endSec:bars[b]?.[0]??Math.min(D,e0),loopStartSec:s0,loopEndSec:Math.min(D,e0),bars:n,segments:n*size,segmentsPerBar:size,bpm:60*n*size/Math.max(1e-6,Math.min(D,e0)-s0)}}):null}});

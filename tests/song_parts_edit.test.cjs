@@ -110,3 +110,29 @@ test('mixed grid subdivision counts local bar lines and local beats',()=>{
  assert.deepEqual(E.subdivideEvery(parts,1,2,g,14)[1].cuts,[7]);
  assert.deepEqual(E.subdivideEvery(parts,1,1.2,g,14)[1].cuts,[5,8,11]);
 });
+/* SONG-PART-VARIANTS-01: a changed return keeps its letter with a ′; the reference is an id, not a position */
+const withVariant=()=>{const E=factory(memStore()),rel={to:0,kind:'variant',transpose:2,changed:[],confidence:'open'};
+ return {E,parts:E.normalize([{id:0,startSec:0,endSec:16,label:'A',segmentsPerBar:4},{id:1,startSec:16,endSec:32,label:'B',segmentsPerBar:4},{id:2,startSec:32,endSec:40,label:'A',segmentsPerBar:4,relation:rel}],grid,total)}};
+const names=(E,parts)=>parts.map(p=>E.displayName(p)).join(' ');
+test('a variant shows a ′ and its reason; the tag for colours and titles stays plain',()=>{
+ const {E,parts}=withVariant();assert.equal(names(E,parts),'A1 B A2′');assert.equal(parts[2].tag,'A2');assert.equal(E.markedTag(parts[2]),'A2′?');
+ assert.equal(E.relationText(parts[2],parts),'variant of A1: same chords, +2 semitones (uncertain)');assert.equal(E.relationText(parts[0],parts),'');
+ const named=E.decorate(parts,{A:{name:'Verse'}});assert.equal(E.displayName(named[2]),'Verse 2′');assert.equal(E.relationText(named[2],named),'variant of Verse 1: same chords, +2 semitones (uncertain)');
+});
+test('the reading can be confirmed, dropped or replaced by an own letter, and is kept',()=>{
+ const {E,parts}=withVariant(),asset={fileName:'v.wav',originalDuration:40,sampleRate:44100},analysis={ok:true,durationSec:total,grid,parts};
+ const yes=E.setReading(parts,2,'variant',grid,total);assert.equal(E.unsure(yes[2]),'');assert.equal(E.relationText(yes[2],yes),'variant of A1: same chords, +2 semitones (confirmed)');
+ const store=memStore(),F=factory(store);F.save(asset,yes);assert.equal(names(E,factory(store).current(asset,analysis).parts),'A1 B A2′','after a reload');
+ assert.equal(names(E,E.setReading(parts,2,'same',grid,total)),'A1 B A2');
+ const own=E.setLabel(parts,2,'C',grid,total);assert.equal(names(E,own),'A B C');assert.equal(own[2].relation,undefined);
+ assert.equal(names(E,E.setLabel(parts,0,'C',grid,total)),'C B A','without its reference the ′ lapses');
+});
+test('the reference survives moving, splitting, reordering and duplicating, and lapses when its part is deleted',()=>{
+ const {E,parts}=withVariant();
+ assert.equal(names(E,E.moveBoundary(parts,2,30,grid,'bar',total)),'A1 B A2′');
+ const s=E.split(parts,2,36,grid,'bar',total);assert.equal(names(E,s),'A1 B A2′ C');assert.equal(s[3].id,undefined,'an id is never there twice');
+ const r=E.rearrangePlan(parts,[2,0,1],grid,total).parts;assert.equal(names(E,r),'A1′ A2 B');assert.match(E.relationText(r[0],r),/^variant of A2:/);
+ const d=E.duplicatePartPlan(parts,2,grid,total).parts;assert.equal(names(E,d),'A1 B A2′* A2′*');
+ const o=E.duplicatePartPlan(parts,0,grid,total).parts;assert.equal(names(E,o),'A1* A1* B A2′');assert.match(E.relationText(o[3],o),/^variant of A1\*:/);
+ assert.equal(names(E,E.deletePartPlan(parts,0,grid,total).parts),'B A');
+});

@@ -81,7 +81,6 @@ function __xenSongPartsEditFactory(storage=null){
  function derive(p,grid,i,n,total){
   const S=Math.max(1,p.segmentsPerBar||grid?.segmentsPerBar||4),startSec=i===0?0:p.startSec,endSec=i===n-1?total:p.endSec,color=colorOf(p.label);
   const out={...p,index:i,startSec,endSec,...stretch(p.startSec,p.endSec,S,grid,total),color,colorIndex:letterIndex(p.label)};
-  delete out.relation;// describes the analysed parts by index, not an edited list
   // sections (C1, C2 …): the cuts inside the part; each section is a selectable loop of whole bars with its own shade
   const cuts=(p.cuts??[]).filter(t=>t>startSec+.05&&t<endSec-.05).sort((x,y)=>x-y);out.cuts=cuts;
   out.subParts=cuts.length?[startSec,...cuts].map((st,k,arr)=>{const en=k+1<arr.length?arr[k+1]:endSec;return {startSec:st,endSec:en,...stretch(st,en,S,grid,total),shade:shade(color,k)}}):null;
@@ -90,6 +89,25 @@ function __xenSongPartsEditFactory(storage=null){
  /* SONG-PART-TAGS-01: repetition number (A1, A2 … only when the letter occurs more than once) and section letters (A1a, A1b …);
     the repetition colour is the edge colour of a sent card. Palettes from __XenSongPartTint (main bundle) when present. */
  const OCC=globalThis.__XenSongPartTint?.OCC_COLORS??['#4ade80','#f43f5e','#facc15','#22d3ee','#c084fc','#fb923c','#e2e8f0','#84cc16'];
+ /* SONG-PART-VARIANTS-01: a changed return keeps its letter and carries relation = {to, kind, transpose, changed, confidence}.
+    "to" is the id of the part it was compared with, so it survives reordering; without that part (deleted, other letter) it lapses. */
+ const link=p=>({...(p.id!=null?{id:p.id}:{}),...(p.relation?{relation:p.relation}:{})});
+ const unlinked=p=>{const {id,relation,...rest}=p;return rest};
+ const referenceOf=(p,parts)=>p.relation?parts.find(q=>q!==p&&q.id===p.relation.to&&q.label===p.label)??null:null;
+ const unsure=p=>p?.mark&&p.relation?.confidence==='open'?'?':'';
+ const markedTag=p=>p.label+(p.repeats>1?p.occ:'')+(p.mark||'')+unsure(p)+(p.isDuplicate?'*':'');
+ function relationText(p,parts){
+  const q=referenceOf(p,parts),r=p.relation;if(!q||r.kind!=='variant')return '';
+  const to=displayName(q),why=r.transpose?'same chords, '+(r.transpose>0?'+':'−')+Math.abs(r.transpose)+' semitone'+(Math.abs(r.transpose)>1?'s':'')
+   :r.changed?.includes('timbre')?'same chords, different sound':r.changed?.includes('harmony')?'similar sound, different chords'
+   :r.confidence==='open'?'grouped through other '+p.label+' parts, not by direct comparison':'';
+  return 'variant of '+to+(why?': '+why:'')+(r.byUser?' (confirmed)':r.confidence==='open'?' (uncertain)':'');
+ }
+ /* the user's reading: 'variant' (keep the ′) or 'same' (no ′); "own part" is setLabel with a new letter */
+ function setReading(parts,i,kind,grid,total){
+  const out=parts.map(clean),p=out[i];if(!p?.relation)return parts;
+  out[i]={...p,relation:{...p.relation,kind,confidence:'clear',byUser:true},edited:true};return normalize(out,grid,total);
+ }
  const subLetter=k=>k<26?String.fromCharCode(97+k):'z'+(k-25);
  function tagParts(parts){
   const dupCounts={};for(const p of parts)if(p.dupGroup)dupCounts[p.dupGroup]=(dupCounts[p.dupGroup]||0)+1;
@@ -106,6 +124,7 @@ function __xenSongPartsEditFactory(storage=null){
    const out={...p,occ,repeats,isDuplicate,tag,occColor:repeats>1?OCC[(occ-1)%OCC.length]:null,
     subParts:p.subParts?p.subParts.map((q,sk)=>({...q,tag:tag+subLetter(sk),subLetter:subLetter(sk)})):p.subParts};
    if(isDuplicate)out.dupGroup=p.dupGroup;else delete out.dupGroup;
+   if(referenceOf(p,parts)){if(p.relation.kind==='variant')out.mark='′';else delete out.mark}else{delete out.relation;delete out.mark}
    return out;
   });
  }
@@ -123,13 +142,14 @@ function __xenSongPartsEditFactory(storage=null){
  function split(parts,i,t,grid,mode,total,label=null){
   const p=parts[i];if(!p)return parts;const x=snapTime(t,grid,mode),min=(grid?.barSec??1)*.5;if(!(x>p.startSec+min&&x<p.endSec-min))return parts;
   const out=parts.map(clean),c=withoutDup(out[i]);
-  out.splice(i,1,{...c,endSec:x,cuts:within(c.cuts,c.startSec,x),edited:true},{...c,startSec:x,cuts:within(c.cuts,x,c.endSec),label:label??nextLetter(parts),edited:true});return normalize(out,grid,total);
+  out.splice(i,1,{...c,endSec:x,cuts:within(c.cuts,c.startSec,x),edited:true},{...unlinked(c),startSec:x,cuts:within(c.cuts,x,c.endSec),label:label??nextLetter(parts),edited:true});return normalize(out,grid,total);
  }
  function merge(parts,i,grid,total){ // part i absorbs part i+1 (keeps the letter of i); the old boundary stays as a section cut
   if(i<0||i+1>=parts.length)return parts;const out=parts.map(clean),a=withoutDup(out[i]),b=out[i+1];
   out.splice(i,2,{...a,endSec:b.endSec,cuts:[...a.cuts,a.endSec,...b.cuts],edited:true});return normalize(out,grid,total);
  }
- function setLabel(parts,i,label,grid,total){const out=parts.map(clean);if(!out[i])return parts;out[i]={...withoutDup(out[i]),label,edited:true};return normalize(out,grid,total)}
+ function setLabel(parts,i,label,grid,total){const out=parts.map(clean);if(!out[i])return parts;if(out[i].label===label)return parts;
+  const {relation,...rest}=withoutDup(out[i]);out[i]={...rest,label,edited:true};return normalize(out,grid,total)}
  /* subdivide: a section boundary at t (snapped), n even sections in whole bars, remove one boundary, remove all */
  function addCut(parts,i,t,grid,mode,total){
   const out=parts.map(clean),p=out[i];if(!p)return parts;const x=snapTime(t,grid,mode),min=(grid?.barSec??1)*(mode==='beat'?.25:.5);
@@ -184,7 +204,7 @@ function __xenSongPartsEditFactory(storage=null){
  const keyOf=asset=>asset?`${asset.fileName||asset.label||'audio'}|${(Number(asset.originalDuration)||0).toFixed(3)}|${asset.sampleRate||0}`:null;
  function load(asset){const k=keyOf(asset);if(!k)return null;if(mem.has(k))return mem.get(k);
   try{const raw=storage?.getItem(KEY+k);const v=raw?JSON.parse(raw):null;if(v&&Array.isArray(v.parts)){mem.set(k,v);return v}}catch{}return null}
- function save(asset,parts){const k=keyOf(asset);if(!k)return;const v={savedAt:Date.now(),parts:parts.map(p=>({startSec:p.startSec,endSec:p.endSec,label:p.label,segmentsPerBar:p.segmentsPerBar,groups:p.groups??null,cuts:p.cuts??[],edited:!!p.edited,...(p.dupGroup?{dupGroup:p.dupGroup}:{})}))};
+ function save(asset,parts){const k=keyOf(asset);if(!k)return;const v={savedAt:Date.now(),parts:parts.map(p=>({startSec:p.startSec,endSec:p.endSec,label:p.label,segmentsPerBar:p.segmentsPerBar,groups:p.groups??null,cuts:p.cuts??[],edited:!!p.edited,...(p.dupGroup?{dupGroup:p.dupGroup}:{}),...link(p)}))};
   mem.set(k,v);try{storage?.setItem(KEY+k,JSON.stringify(v))}catch{}listeners.forEach(f=>{try{f(k)}catch{}})}
  function clear(asset){const k=keyOf(asset);if(!k)return;mem.delete(k);try{storage?.removeItem(KEY+k)}catch{}listeners.forEach(f=>{try{f(k)}catch{}})}
  /* PART-NAMES-01: a name and a colour per KIND of part (letter), per song: all A parts are "Verse" and share the colour, their
@@ -210,8 +230,9 @@ function __xenSongPartsEditFactory(storage=null){
   return null;
  }
  /* "Verse 2" (named kind, repeated) · "Verse" · "A2" · "A2*" (exact duplicate) · "B"; a section: "Verse 2a" / "A2*a" */
- const displayName=p=>p?.name?p.name+(p.repeats>1?' '+p.occ:'')+(p.isDuplicate?'*':''):(p?.tag||p?.label||'');
- const sectionName=(p,q)=>p?.name?displayName(p)+(p.repeats>1||p.isDuplicate?'':' ')+(q?.subLetter??''):(q?.tag??'');
+ const plainName=p=>p?.name?p.name+(p.repeats>1?' '+p.occ:'')+(p.isDuplicate?'*':''):(p?.tag||p?.label||'');
+ const displayName=p=>p?.mark?plainName(p).replace(/\*?$/,s=>p.mark+s):plainName(p);// "B2′", "Chorus 2′*"
+ const sectionName=(p,q)=>p?.name?plainName(p)+(p.repeats>1||p.isDuplicate?'':' ')+(q?.subLetter??''):(q?.tag??'');
  /* the parts to show: the saved working copy (re-derived on the current grid) or the analysis, with names and colours */
  function current(asset,result){const v=load(asset),kd=kinds(asset);if(!v||!result?.ok)return {parts:decorate(tagParts(result?.parts??[]),kd),edited:false};
   return {parts:decorate(normalize(v.parts,result.grid,result.durationSec),kd),edited:true}}
@@ -334,7 +355,7 @@ function __xenSongPartsEditFactory(storage=null){
    slices.push({oldIndex:oldIdx,newIndex:k,srcStartSec:srcStart,srcEndSec:srcEnd,dstStartSec:dstStart,dstEndSec:dstEnd,durationSec:dstEnd-dstStart,shiftSec:shift});
    const origCuts=p.cuts??(p.subParts&&p.subParts.length>1?p.subParts.slice(1).map(q=>q.startSec):[]);
    const shiftedCuts=origCuts.map(c=>c+shift).filter(c=>c>dstStart+.05&&c<dstEnd-.05);
-   rawParts.push({startSec:dstStart,endSec:dstEnd,label:p.label,segmentsPerBar:p.segmentsPerBar,groups:p.groups??null,cuts:shiftedCuts,edited:true,...(p.dupGroup?{dupGroup:p.dupGroup}:{})});
+   rawParts.push({startSec:dstStart,endSec:dstEnd,label:p.label,segmentsPerBar:p.segmentsPerBar,groups:p.groups??null,cuts:shiftedCuts,edited:true,...(p.dupGroup?{dupGroup:p.dupGroup}:{}),...link(p)});
    cursor=dstEnd;
   }
   const remapLines=lines=>{
@@ -611,13 +632,13 @@ function __xenSongPartsEditFactory(storage=null){
    const grp=k===index?dupGroup:(p.dupGroup||null);
    slices.push({oldIndex:k,srcStartSec:s0,srcEndSec:s1,dstStartSec:dst0,dstEndSec:dst1,durationSec:d,shiftSec:shift});
    rawParts.push({startSec:dst0,endSec:dst1,label:p.label,segmentsPerBar:p.segmentsPerBar,groups:p.groups??null,
-    cuts:cutsOf(p).map(c=>c+shift).filter(c=>c>dst0+.05&&c<dst1-.05),edited:true,...(grp?{dupGroup:grp}:{})});
+    cuts:cutsOf(p).map(c=>c+shift).filter(c=>c>dst0+.05&&c<dst1-.05),edited:true,...(grp?{dupGroup:grp}:{}),...link(p)});
    cursor=dst1;
    if(k===index){
     const cDst0=cursor,cDst1=cursor+d,cShift=cDst0-s0;
     slices.push({oldIndex:k,srcStartSec:s0,srcEndSec:s1,dstStartSec:cDst0,dstEndSec:cDst1,durationSec:d,shiftSec:cShift,isClone:true});
     rawParts.push({startSec:cDst0,endSec:cDst1,label:p.label,segmentsPerBar:p.segmentsPerBar,groups:p.groups??null,
-     cuts:cutsOf(p).map(c=>c+cShift).filter(c=>c>cDst0+.05&&c<cDst1-.05),edited:true,dupGroup});
+     cuts:cutsOf(p).map(c=>c+cShift).filter(c=>c>cDst0+.05&&c<cDst1-.05),edited:true,dupGroup,...link({relation:p.relation})});// the copy is no reference of its own
     cursor=cDst1;
    }
   }
@@ -672,7 +693,7 @@ function __xenSongPartsEditFactory(storage=null){
    const dst0=cursor,dst1=cursor+d,shift=dst0-s0;
    slices.push({oldIndex:k,srcStartSec:s0,srcEndSec:s1,dstStartSec:dst0,dstEndSec:dst1,durationSec:d,shiftSec:shift});
    rawParts.push({startSec:dst0,endSec:dst1,label:p.label,segmentsPerBar:p.segmentsPerBar,groups:p.groups??null,
-    cuts:cutsOf(p).map(c=>c+shift).filter(c=>c>dst0+.05&&c<dst1-.05),edited:true,...(p.dupGroup?{dupGroup:p.dupGroup}:{})});
+    cuts:cutsOf(p).map(c=>c+shift).filter(c=>c>dst0+.05&&c<dst1-.05),edited:true,...(p.dupGroup?{dupGroup:p.dupGroup}:{}),...link(p)});
    cursor=dst1;
   }
   if(!rawParts.length)return null;
@@ -709,7 +730,7 @@ function __xenSongPartsEditFactory(storage=null){
   }
   return {channels:nextChannels,frames:nextFrames,seamFrame:s0};
  }
- return Object.freeze({snapTime,snapRange,moveBoundary,split,merge,setLabel,addCut,subdivideEven,subdivideEvery,setCuts,moveCut,removeCut,clearCuts,shade,nextLetter,normalize,colorOf,keyOf,load,save,clear,kinds,setKind,decorate,displayName,sectionName,tagParts,unitForRange,subLetter,OCC_COLORS:OCC,loadResult,saveResult,clearResult,tonalList,tonalFor,saveTonal,clearTonal,current,snapMode,setSnapMode,reorderIndices,reorderZone,rearrangePlan,rearrangeAudio,duplicatePartPlan,duplicatePartAudio,deletePartPlan,deletePartAudio,smartSpliceSeam,
+ return Object.freeze({snapTime,snapRange,moveBoundary,split,merge,setLabel,addCut,subdivideEven,subdivideEvery,setCuts,moveCut,removeCut,clearCuts,shade,nextLetter,normalize,colorOf,keyOf,load,save,clear,kinds,setKind,decorate,displayName,plainName,sectionName,markedTag,unsure,relationText,setReading,tagParts,unitForRange,subLetter,OCC_COLORS:OCC,loadResult,saveResult,clearResult,tonalList,tonalFor,saveTonal,clearTonal,current,snapMode,setSnapMode,reorderIndices,reorderZone,rearrangePlan,rearrangeAudio,duplicatePartPlan,duplicatePartAudio,deletePartPlan,deletePartAudio,smartSpliceSeam,
   subscribe:f=>(listeners.add(f),()=>listeners.delete(f))});
 }
 const __xenSongPartsEdit=__xenSongPartsEditFactory(typeof localStorage!=='undefined'?localStorage:null);

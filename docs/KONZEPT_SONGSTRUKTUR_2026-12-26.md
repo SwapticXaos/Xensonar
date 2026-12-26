@@ -1,6 +1,6 @@
 # Konzept: Songstrukturanalyse, nächste Ausbaustufe
 
-Stand 26.12.2026, Branch `feature/song-structure-ts`, Basis `1084151`. Dieses Papier legt fest, was als Nächstes gebaut wird, in welcher Reihenfolge und woran wir Erfolg messen. Paket 0 ist bis auf die Zeitmarken umgesetzt, Paket 1 und 2 sind umgesetzt. Der Blindtest fiel leicht positiv aus, beweist aber noch nichts.
+Stand 26.12.2026, Branch `feature/song-structure-ts`, Basis `1084151`. Dieses Papier legt fest, was als Nächstes gebaut wird, in welcher Reihenfolge und woran wir Erfolg messen. Paket 0 ist bis auf die Zeitmarken umgesetzt, Paket 1 bis 3 sind umgesetzt. Der Blindtest fiel leicht positiv aus, beweist aber noch nichts.
 
 ## Kurzfassung
 
@@ -86,7 +86,7 @@ Die Analyse arbeitet in vier getrennten Schritten:
 
 ```ts
 relation?: {
-  to: number;                           // Index des Bezugsteils
+  to: number;                           // Kennung (id) des Bezugsteils
   kind: 'same' | 'variant';
   transpose: number;                    // Halbtöne, -5 … +6
   changed: ('timbre' | 'rhythm' | 'harmony' | 'length')[];
@@ -190,6 +190,14 @@ Nicht erreicht: umbesetzte Wiederkehr 7/9 (mehr würde Strophe und Refrain über
 - `relation` durch Speichern, Undo, Umordnen, Duplizieren und Multitrack-Übergabe führen.
 
 *Abnahme:* E2E für Import, Korrektur, Neuladen und Umordnen in Chromium. Firefox und Desktop von Hand. Altprojekte öffnen unverändert.
+
+**Stand 26.12.2026:** umgesetzt. In der Leiste steht `B2′`, bei unsicheren Funden zusätzlich ein `?`. Tooltip und Kontextmenü nennen Bezugsteil und Grund. Das Menü bietet drei Lesarten: eigener Teil, Variante behalten, gleicher Teil.
+
+- `relation.to` ist die feste Kennung (`id`) des Bezugsteils, nicht mehr sein Index. Der Bezug übersteht damit Verschieben, Teilen, Umordnen, Duplizieren, Undo und Neuladen. Wird der Bezugsteil gelöscht oder umbenannt, entfällt der Strich.
+- `tag` bleibt ohne Strich, weil Farben und Titel gesendeter Karten daran hängen.
+- Ins Multitrack reist nur das Zeichen (`B2′`, `B2′?`), nicht der Grund.
+- Früher gespeicherte Analysen haben keine Beziehungen. Der Strich erscheint dort erst nach einer neuen Analyse (↻), bei einer Arbeitskopie erst nach dem Zurücksetzen.
+- Geprüft in Chromium mit `tests/e2e/song_part_variants.cjs`. Firefox und Desktop sind nicht geprüft.
 
 ### Paket 4: Unterteilungen beruhigen
 - Untergrenzen nur ausgeben, wenn sie in den Wiederholungen desselben Teils an ähnlicher Stelle auftreten oder für sich allein deutlich sind.
