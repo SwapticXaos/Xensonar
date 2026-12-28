@@ -109,6 +109,16 @@ Ein Skript außerhalb der App soll ohne einen Klick eine kurze Szene bauen: Rast
 - **Folgerung:** Es bleiben vier Zugänge, die fehlen: Power, Welle, Zeigerposition und zwei Räume. Die ersten drei liegen in derselben Datei, `src/app/forge/01_room_shell.js`. Ob sie gebaut werden, bleibt offen.
 - **Nicht geprüft:** Halten und Glissando auf dem Keyboard, Drone, Effekte und die Arbeit innerhalb von Material Forge, Nodal Center, Psy Lab und Multitrack.
 
+### Erster Zugang als Versuch: der zweite Zeiger (28.12.2026)
+
+`src/post-oct/040-xen-second-pointer.js` gibt dem Root Follow Loop einen zweiten, unsichtbaren Zeiger. Solange er an ist, folgt der Loop ihm und spielt auch ohne Maus über dem Spielfeld. Maus und Tasten bleiben frei, Bass und Drone folgen weiter der Hand. Er ist standardmäßig aus und wird nicht gespeichert.
+
+- **In der App:** Root-Follow-Fenster, Schalter „Second pointer · slow drift (experiment)“. Eine langsame künstliche Kurve steht für den zweiten Spieler oder einen Sensor.
+- **Von außen:** `__XenSecondPointer.set(0 … 1)` (unten bis oben im Spielfeld), `drift(true)`, `release()`. Sprünge werden geglättet.
+- **Gemessen** (`tests/e2e/second_pointer.cjs`): Zwischen zwei Positionen wanderte der Loop um 1502 Cent, verlangt waren 1516. Maus und Tasten verschoben ihn nicht. Nach `release()` folgte er wieder der Maus und verstummte ohne sie.
+- **Entfernen:** die Datei, ihre Zeile in `source-manifest.json`, den Test samt Eintrag in `MEASURE_TESTS.txt` und die mit `SECOND-POINTER-01` markierten Stellen löschen.
+- **Offen:** ob die Idee musikalisch trägt. Einen echten Sensor oder eine Brücke dafür gibt es noch nicht. Power, Welle und die zwei Räume haben weiter keinen Zugang.
+
 ## Grenzen der Messung
 
 Der Bindungsgraph zählt nur direkte Namen, keine Zugriffe über `window` oder Objekte. Die Zahlen sind daher Untergrenzen. Die Namen in `reach.cjs` stammen aus dem Inventar, was dort fehlt, wurde nicht geprüft. Die App wurde nur beim Start gemessen, nicht beim Spielen.

@@ -37,3 +37,4 @@ myzel_cosmos
 nodal_gate
 dj_clock_fade
 spectral_paint_memory
+second_pointer

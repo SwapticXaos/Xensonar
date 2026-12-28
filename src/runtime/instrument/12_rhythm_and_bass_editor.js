@@ -426,6 +426,25 @@ function hle(e) {
     ]
   });
 }
+/* SECOND-POINTER-01 (experiment): the artificial curve that stands in for a second player or a sensor */
+function SecondPointerSwitch() {
+  const mode = P.useSyncExternalStore(__XenSecondPointer.subscribe, __XenSecondPointer.mode);
+  return u.jsxs("label", {
+    className: "flex items-center gap-2 cursor-pointer text-xs text-violet-200",
+    title:
+      "The loop follows a slow curve instead of the mouse and keeps playing when the mouse leaves the playing field. Mouse and keys stay free for you.",
+    children: [
+      u.jsx("input", {
+        type: "checkbox",
+        "aria-label": "Second pointer",
+        checked: mode !== "off",
+        onChange: (event) =>
+          event.target.checked ? __XenSecondPointer.drift(true) : __XenSecondPointer.release()
+      }),
+      "Second pointer · slow drift (experiment)"
+    ]
+  });
+}
 function fle(e) {
   const t = BG(e.rootFollowLoopTimeMode),
     n = pT(e.rootFollowGranularSettings),
@@ -471,6 +490,7 @@ function fle(e) {
           "Root Follow Loop Active"
         ]
       }),
+      /* SECOND-POINTER-01 */ u.jsx(SecondPointerSwitch, {}),
       u.jsxs("div", {
         className: "grid gap-2",
         children: [

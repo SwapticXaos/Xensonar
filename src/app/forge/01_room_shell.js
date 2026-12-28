@@ -285,6 +285,10 @@ function REe() {
     [Gr, xc] = P.useState(!1),
     __rflPreviewEnsureRef = P.useRef(null),
     { rootFollowPlayfieldInside: fm, setRootFollowPlayfieldInsideGate: gm } = hSe(),
+    /* SECOND-POINTER-01 */ secondPointerOn = P.useSyncExternalStore(
+      __XenSecondPointer.subscribe,
+      __XenSecondPointer.isActive
+    ),
     [ji, Du] = P.useState(0),
     [Mc, bm] = P.useState(!0),
     [ym, gl] = P.useState(0.22),
@@ -327,7 +331,7 @@ function REe() {
         hz = clampNum(Qa(y), 27.5, 3520);
       if (!Number.isFinite(hz) || hz <= 0) return false;
       Sc.current = hz;
-      Re.reconnectRef.current?.(hz);
+      if (!__XenSecondPointer.isActive()) /* SECOND-POINTER-01 */ Re.reconnectRef.current?.(hz);
       return true;
     },
     mi = (ct, _t = {}) => {
@@ -345,7 +349,9 @@ function REe() {
           // Instrument semantics: an accepted keyboard pitch step takes the direct,
           // click-safe path. Mouse gliss retains its original scheduled 26ms glide.
           // Arbitration and keyboard-repeat filtering above remain unchanged.
-          if (_t.keyboardFoundationGesture) Re.reconnectRef.current?.(wr, "keyboard");
+          /* SECOND-POINTER-01: a key must not pull the loop away from the second pointer */
+          if (_t.keyboardFoundationGesture && !__XenSecondPointer.isActive())
+            Re.reconnectRef.current?.(wr, "keyboard");
         }
       }
       if (_t.syncHud !== !1 && !FCe) Dh(Lt);
@@ -1712,8 +1718,11 @@ function REe() {
       ensureMyzelPostFxRouter: Fc,
       getForgeSend: () => er.current.forge,
       rootFollowPreviewActive: Pl,
-      rootFollowPlayfieldInside: e === "RESONANCE" && fm,
-      getCurrentRootHz: Wh,
+      rootFollowPlayfieldInside: e === "RESONANCE" && (fm || secondPointerOn) /* SECOND-POINTER-01 */,
+      getCurrentRootHz: () => {
+        /* SECOND-POINTER-01 */ const second = __XenSecondPointer.position();
+        return second === null ? Wh() : clampNum(Qa(xm((1 - second) * ir)), 27.5, 3520);
+      },
       getAudioPressureBias: wEe
     }),
     mZ({
