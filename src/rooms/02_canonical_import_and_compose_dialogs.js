@@ -1847,9 +1847,11 @@ function __XenMelodicProjectSaveDialog({ projects, selectedId, onSave, onClose }
    The pitch lines remain the owner, so manual triangle edits and saved projects
    need no second mode state or migration. */
 function __mlGridModeOptions(composer) {
-  const seen = new Set();
+  const seen = new Set(),
+    known = !!hc(composer.tuning);
   return Ka(composer.tuning).filter((mode) => {
-    if (seen.has(mode.value)) return false;
+    // UNKNOWN-GRID-01: a mode mask needs the degrees of its grid; without them only "all" is true.
+    if (seen.has(mode.value) || (!known && mode.value !== "chromatic")) return false;
     seen.add(mode.value);
     return true;
   });
@@ -1963,9 +1965,21 @@ function mQe({
                       }),
                     className:
                       "w-full border border-neutral-700 bg-neutral-900 px-2 py-2 text-neutral-100",
-                    children: y.map((x) =>
-                      u.jsx("option", { value: x.value, children: x.label }, x.value)
-                    )
+                    children: [
+                      y.some((x) => x.value === d.tuning)
+                        ? null
+                        : u.jsx(
+                            "option",
+                            {
+                              value: d.tuning,
+                              children: hc(d.tuning)?.label ?? "Grid not in library · pitches kept"
+                            },
+                            d.tuning
+                          ),
+                      ...y.map((x) =>
+                        u.jsx("option", { value: x.value, children: x.label }, x.value)
+                      )
+                    ]
                   })
                 ]
               }),
@@ -2011,9 +2025,13 @@ function mQe({
                 onChange: (x) =>
                   p((A) => {
                     A.baseHz = Math.max(30, Math.min(1200, Number(x.target.value) || 220));
-                    const M = th(A);
-                    ((A.pitchLines = M.nextPitchLines),
-                      (A.pitchSteps = M.nextPitchSteps),
+                    const M = th(A),
+                      same = M.nextPitchLines.length === A.pitchLines.length;
+                    // Same grid, new base: the chosen mode lives in the muted lines and must survive.
+                    ((A.pitchLines = M.nextPitchLines.map((line, i) =>
+                      same ? { ...line, muted: !!A.pitchLines[i].muted } : line
+                    )),
+                      (A.pitchSteps = WS(A.pitchLines, A.baseHz)),
                       (A.notes = M.nextNotes),
                       (A.selectedNoteId = M.validSelectedNoteId));
                   }),

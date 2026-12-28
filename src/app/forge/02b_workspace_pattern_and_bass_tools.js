@@ -5,7 +5,9 @@
 function $n(e) {
   const t = Number.isFinite(e.baseHz) ? e.baseHz : 220,
     n = e.beatsPerBar ?? 4,
-    r = e.pitchLines?.length ? e.pitchLines.map((s) => ({ ...s })) : sR(e.tuning ?? "ji", t),
+    /* UNKNOWN-GRID-01: one answer for lines AND name. Without both, the default of a new composer (cR) applies. */
+    tuning = e.tuning ?? (e.pitchLines?.length ? __mlTuningOfLines(e.pitchLines, t) : "ji"),
+    r = e.pitchLines?.length ? e.pitchLines.map((s) => ({ ...s })) : sR(tuning, t),
     a = e.pitchSteps?.length ? e.pitchSteps.map((s) => ({ ...s })) : WS(r, t),
     o = qS(e),
     i = { pitchSteps: a, pitchLines: r, stepsPerBar: e.stepsPerBar, beatsPerBar: n, bars: e.bars };
@@ -20,8 +22,8 @@ function $n(e) {
     selectedTrackId: e.selectedTrackId,
     selectedNoteId: e.selectedNoteId,
     compositionPresetId: e.compositionPresetId ?? "jazz",
-    tuning: e.tuning ?? "12edo",
-    repetitionModel: e.repetitionModel ?? am(e.tuning ?? "12edo"),
+    tuning,
+    repetitionModel: e.repetitionModel ?? am(tuning),
     baseHz: t,
     beatsPerBar: n,
     stepsPerBar: e.stepsPerBar,

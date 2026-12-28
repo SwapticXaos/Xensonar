@@ -145,18 +145,14 @@ function Lce(e) {
         state: Yl()
       });
       const entry = entries.find((row) => row.id === requested);
-      if (!entry) {
-        window.dispatchEvent(
-          new CustomEvent("xensonar:meta-drum-edit-unavailable", { detail: { entryId: requested } })
-        );
-        return;
-      }
+      if (!entry) return;
       /* The native grid works on the selected LIVE pattern. This change is an
      explicit Edit action, never a mutation of the Meta draft or source library. */
       ctx.update(YG(entry));
       s(Yl());
       __setMetaDrumFocus({ id: entry.id, nonce: ++__metaDrumCounter.current });
       c(true);
+      event.detail.opened = true;
     };
     window.addEventListener("xensonar:meta-drum-edit-focus", __openFocused);
     return () => window.removeEventListener("xensonar:meta-drum-edit-focus", __openFocused);
@@ -386,30 +382,16 @@ function Bce({
       if (!ctx) return;
       if (id.startsWith("preset:")) {
         const preset = ctx.patterns.find((p) => "preset:" + p.value === id);
-        if (!preset) {
-          window.dispatchEvent(
-            new CustomEvent("xensonar:meta-bass-edit-unavailable", { detail: { entryId: id } })
-          );
-          return;
-        }
+        if (!preset) return;
         ctx.selectPreset(preset.value);
       } else if (id.startsWith("clip:")) {
         const clip = ctx.clips.find((p) => "clip:" + p.id === id);
-        if (!clip) {
-          window.dispatchEvent(
-            new CustomEvent("xensonar:meta-bass-edit-unavailable", { detail: { entryId: id } })
-          );
-          return;
-        }
+        if (!clip) return;
         ctx.selectClip(clip);
-      } else {
-        window.dispatchEvent(
-          new CustomEvent("xensonar:meta-bass-edit-unavailable", { detail: { entryId: id } })
-        );
-        return;
-      }
+      } else return;
       __setBassFocus({ id, nonce: ++__bassFocusNonce.current });
       ctx.open(true);
+      event.detail.opened = true;
     };
     const normal = () => __setBassFocus(null);
     window.addEventListener("xensonar:meta-bass-edit-focus", focused);
@@ -1567,9 +1549,15 @@ function nue(e) {
   if (e.room === "L3LAB") __xenForgeWasOpened.current = true;
   P.useEffect(() => {
     const jump = (event) => {
-      const room = event.detail?.room;
-      if (room !== "L3LAB" && room !== "MULTITRACK" && room !== "RESONANCE") return;
-      e.setRoom(room);
+      const request = event.detail,
+        room = request?.room;
+      if (room !== "L3LAB" && room !== "MULTITRACK" && room !== "RESONANCE") {
+        if (request) request.outcome = "not-allowed";
+        return;
+      }
+      // "stayed": the person kept the current room (a recording is running).
+      request.outcome = e.setRoom(room) === false ? "stayed" : "opened";
+      if (request.outcome === "stayed") return;
       if (room === "L3LAB")
         window.dispatchEvent(new Event("xensonar:open-carrier-integral-editor"));
     };

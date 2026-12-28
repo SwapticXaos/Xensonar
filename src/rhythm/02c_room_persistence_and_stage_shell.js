@@ -58,11 +58,12 @@ function Yde() {
     restoringRef = P.useRef(!1),
     t = P.useCallback((next) => {
       if (typeof next !== "function" && leaveGuard.current && leaveGuard.current(next) === false)
-        return;
+        return false;
       bootHopRef.current = null;
       if (typeof window < "u" && !restoringRef.current)
         __xenSaveRoomScroll(roomRef.current, window.scrollY || 0);
       rawSetRoom(next);
+      return true;
     }, []),
     [n, r] = P.useState(null),
     a = Xde(),

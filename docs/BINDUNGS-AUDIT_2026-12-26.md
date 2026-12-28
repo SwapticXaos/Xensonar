@@ -102,7 +102,7 @@ Ein Skript außerhalb der App soll ohne einen Klick eine kurze Szene bauen: Rast
 | Drums und Bass stoppen | Ja, von innen | `patch` |
 | Alles stoppen | Ja, von außen | Raumwechsel zum Multitrack schaltet den Ton des Live Room ab |
 | Zu Material Forge, Multitrack und zurück | Ja, von außen | `__XenSendToWaveEditor.navigate`. Nach der Rückkehr ist wieder Power nötig |
-| **Zu Nodal Center und Psy Lab** | **Nein** | `navigate` lässt nur drei Räume zu und ignoriert die übrigen ohne Meldung |
+| **Zu Nodal Center und Psy Lab** | **Nein** | `navigate` lässt nur drei Räume zu. Seit dem 28.12. meldet es die übrigen als `not-allowed` |
 
 - **Mit `--more` gebaut:** dieselbe Szene, dazu ein Loop von außen und eine Nodal-Melodie, Ton für Ton auf der gemeinsamen Uhr. 35 von 36 Melodietönen waren zur geschriebenen Zeit auf der geschriebenen Tonhöhe messbar, keiner wurde abgelehnt. Bass und Drums saßen auf 0,5 ms genau.
 - **Stille Fehlschläge:** Zwei Wege tun ohne Meldung nichts: der Raumwechsel zu einem nicht zugelassenen Raum und ein Root Follow Loop, der nur per `patch` gewählt und nicht vorher mit `activatePrepared` geladen wurde. Für ein Spiel ohne Oberfläche ist das gefährlicher als eine fehlende Funktion.

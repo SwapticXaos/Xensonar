@@ -273,8 +273,28 @@ const {
   computeMelodicNoteRect: og
 } = __XenTs_melodicLoopDomain;
 const HL = 96;
+/* UNKNOWN-GRID-01: a composer may carry a grid this library does not know (deleted, or never named).
+   Its stored pitch lines are then the only truth: a new base transposes them, 12-EDO never replaces them. */
+function __mlTransposeStoredLines(e) {
+  const base = Math.max(30, Math.min(1200, Number.isFinite(e.baseHz) ? e.baseHz : 220));
+  return e.pitchLines.map((line, index) => {
+    const ratio = line.ratio ?? e.pitchSteps?.[index]?.ratio;
+    return ratio > 0 ? { ...line, ratio, hz: base * ratio } : { ...line };
+  });
+}
+/* Names the grid the stored lines really lie on, or "unknown" when none in the library fits. */
+function __mlTuningOfLines(lines, baseHz) {
+  const fits = (id) => {
+    const known = sR(id, baseHz);
+    return (
+      known.length === lines.length &&
+      known.every((line, i) => Math.abs(1200 * Math.log2(line.hz / lines[i].hz)) < 0.5)
+    );
+  };
+  return sj().find((grid) => fits(grid.id))?.id ?? "unknown";
+}
 function th(e) {
-  const t = sR(e.tuning, e.baseHz),
+  const t = !hc(e.tuning) && e.pitchLines?.length ? __mlTransposeStoredLines(e) : sR(e.tuning, e.baseHz),
     n = new Map((e.pitchLines ?? []).map((s, l) => [l, s.offsetCents])),
     r = t.map((s, l) => ({ ...s, offsetCents: n.get(l) ?? 0 })),
     a = WS(r, e.baseHz),

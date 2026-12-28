@@ -910,14 +910,22 @@ function __XenMetaEditor({ onClose }) {
         setNotice("Edit: original source no longer exists. Nothing changed.");
         return;
       }
+      const request = { entryId: current.id, opened: false };
       window.dispatchEvent(
         new CustomEvent(
           source.kind === "drum"
             ? "xensonar:meta-drum-edit-focus"
             : "xensonar:meta-bass-edit-focus",
-          { detail: { entryId: current.id } }
+          { detail: request }
         )
       );
+      // The editor answers in the request itself. No answer means it did not open this source.
+      if (!request.opened) {
+        setNotice(
+          "Edit: the " + source.kind + " editor could not open this source. Nothing changed."
+        );
+        return;
+      }
       setColorEdit(null);
       setFillEdit(null);
       return;
