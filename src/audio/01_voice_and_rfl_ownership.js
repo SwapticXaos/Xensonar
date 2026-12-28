@@ -426,7 +426,12 @@ function Kpe(e) {
       e.setMyzelTopologyMode(mode);
       e.setSystemState(
         mode === "sounddesign" ? "Nodal Sounddesign" : "Art Installation · Resident Constellations"
-      ); /* mode navigation preserves power, constellation and timbre */
+      ); /* mode navigation preserves constellation and timbre */
+      // Nodal Sound Design has no gate and no Mycelium switch, so the installation goes to sleep as on leaving the room.
+      if (mode === "sounddesign") {
+        e.setMyzelEnabled(false);
+        e.setInstallationSoundEnabled(false);
+      }
     },
     toggleMyzelEnabled: () => {
       if (!e.isInNodalRoom()) {
