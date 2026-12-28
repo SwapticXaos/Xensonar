@@ -5,7 +5,7 @@
   "license": "AGPL-3.0-only",
   "description": "XenSonar — experimental, offline-capable microtonal browser instrument",
   "scripts": {
-    "dev": "node tools/build.cjs && node server.js",
+    "dev": "node server.js",
     "start": "node server.js",
     "build": "node tools/build.cjs && node --check server.js && node --check tools/build.cjs",
     "build:html": "node tools/build.cjs",
