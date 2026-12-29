@@ -1159,6 +1159,7 @@ async function Joe(e) {
     }
   );
 }
+/** @returns {import('../ts/runtime/workspaceImport').GridImportResult} */
 function Q6(e) {
   const t = IS(),
     r = [...(e.mode === "replace" ? [] : t.customTunings)],

@@ -5,8 +5,9 @@
  */
 const __XenPackageTransactionsV1 = (() => {
   const format='xensonar.package-import', schemaVersion=1;
-  const bands=['monoSamples','leftSamples','rightSamples'];
-  /** @param {any[]} rows @param {(value: any) => any} unpack @param {(value: any, id: any) => void} assertAsset */
+  const bands=/** @type {('monoSamples' | 'leftSamples' | 'rightSamples')[]} */ (['monoSamples','leftSamples','rightSamples']);
+  /** Decodes and checks every sound before the database is touched.
+   * @param {import('../ts/runtime/recordStore').PackedRow[]} rows @param {(value: any) => any} unpack @param {(value: any, id: string) => void} assertAsset Throws when the sound is not usable. @returns {import('../ts/runtime/recordStore').AssetRow[]} */
   function prepareAssets(rows,unpack,assertAsset) {
     if (!Array.isArray(rows) || typeof unpack!=='function' || typeof assertAsset!=='function')
       throw new TypeError('Invalid package preflight arguments');
@@ -17,12 +18,12 @@ const __XenPackageTransactionsV1 = (() => {
       return {id:row.id,value,updatedAt:Date.now()};
     });
   }
-  /** @param {any} left @param {any} right */
+  /** Same sound, bit by bit, whether stored compactly or not. @param {any} left @param {any} right */
   function samePCM(left,right) {
     if (!left || !right) return false;
     const aNorm = typeof __XenCompactPcmV1 !== 'undefined' && left.__xenCompactPcm ? __XenCompactPcmV1.hydrateFromStorage(left) : left;
     const bNorm = typeof __XenCompactPcmV1 !== 'undefined' && right.__xenCompactPcm ? __XenCompactPcmV1.hydrateFromStorage(right) : right;
-    for (const field of ['sampleRate','channelCount']) {
+    for (const field of /** @type {('sampleRate' | 'channelCount')[]} */ (['sampleRate','channelCount'])) {
       if (Number.isFinite(aNorm[field]) && Number.isFinite(bNorm[field]) && aNorm[field]!==bNorm[field]) return false;
     }
     for (const name of bands) {

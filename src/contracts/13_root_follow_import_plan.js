@@ -6,10 +6,23 @@
  */
 const __XenRootFollowImportP34=(()=>{
   const modes=new Set(['merge','replace','differential']);
-  /** @param {any} mode */
+  /** @typedef {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowBankState} RootFollowBankState */
+  /** @param {string} mode */
   const requireMode=mode=>{if(!modes.has(mode))throw new TypeError('P3.4 invalid mode')};
-  /** @param {{ rootFollowBank?: any, archiveMaterialLibrary?: any, materialIdMap?: any, validMaterialIds?: any, mode?: any, normalizeBank?: any, reconstructLegacy?: any }} [opts] */
-  const prepare=({rootFollowBank,archiveMaterialLibrary,materialIdMap,validMaterialIds,mode,normalizeBank,reconstructLegacy}={})=>{
+  /**
+   * @param {{
+   *   rootFollowBank?: import('../ts/runtime/workspaceImport').WorkspaceArchive['rootFollowBank'],
+   *   archiveMaterialLibrary?: import('../ts/runtime/workspaceImport').WorkspaceArchive['materialLibrary'],
+   *   materialIdMap: Map<string, string>,
+   *   validMaterialIds: Set<string>,
+   *   mode: import('../ts/runtime/packageStation').ImportMode,
+   *   normalizeBank: (request: { payload: any, idMap: Map<string, string>, validIds?: Set<string> }) => RootFollowBankState,
+   *   reconstructLegacy: (request: { archiveMaterialLibrary: any, materialIdMap: Map<string, string>, validMaterialIds: Set<string> }) => RootFollowBankState | null
+   * }} opts
+   *   `materialIdMap`: material tracks of the package → their ids here. `reconstructLegacy`: for packages older than the bank.
+   * @returns {Readonly<import('../ts/runtime/workspaceImport').PreparedRootFollow>}
+   */
+  const prepare=({rootFollowBank,archiveMaterialLibrary,materialIdMap,validMaterialIds,mode,normalizeBank,reconstructLegacy}=/** @type {any} */ ({}))=>{
     requireMode(mode);
     if(!(materialIdMap instanceof Map)||!(validMaterialIds instanceof Set))throw new TypeError('P3.4 material references required');
     if(rootFollowBank){
@@ -19,7 +32,7 @@ const __XenRootFollowImportP34=(()=>{
       const imported=normalizeBank({payload:rootFollowBank,idMap:materialIdMap,
         validIds:validMaterialIds.size?validMaterialIds:undefined});
       const unresolvedMaterialRefs=rootFollowBank.memberIds.filter(
-        (/** @type {any} */ id)=>!imported.memberIds.includes(materialIdMap.get(id)??id));
+        (id)=>!imported.memberIds.includes(materialIdMap.get(id)??id));
       return Object.freeze({kind:'bank',imported,
         originalCount:rootFollowBank.memberIds.length,unresolvedMaterialRefs});
     }
@@ -28,15 +41,24 @@ const __XenRootFollowImportP34=(()=>{
     if(imported)return Object.freeze({kind:'legacy',imported});
     return Object.freeze({kind:mode==='replace'?'cleared':'none'});
   };
-  /** @param {{ prepared?: any, mode?: any, currentBank?: any, mergeBank?: any, emptyBank?: any }} [opts] */
-  const resolve=({prepared,mode,currentBank,mergeBank,emptyBank}={})=>{
+  /**
+   * @param {{
+   *   prepared: import('../ts/runtime/workspaceImport').PreparedRootFollow,
+   *   mode: import('../ts/runtime/packageStation').ImportMode,
+   *   currentBank?: RootFollowBankState,
+   *   mergeBank: (request: { current: RootFollowBankState | undefined, imported: RootFollowBankState, mode: import('../ts/runtime/packageStation').ImportMode }) => RootFollowBankState,
+   *   emptyBank: () => RootFollowBankState
+   * }} opts
+   * @returns {Readonly<import('../ts/runtime/workspaceImport').ResolvedRootFollow>}
+   */
+  const resolve=({prepared,mode,currentBank,mergeBank,emptyBank}=/** @type {any} */ ({}))=>{
     requireMode(mode);
     if(!prepared||!['bank','legacy','cleared','none'].includes(prepared.kind))
       throw new TypeError('P3.4 invalid prepared Root-Follow plan');
     if(prepared.kind==='none')return Object.freeze({kind:'none'});
     if(prepared.kind==='cleared'){
       if(typeof emptyBank!=='function')throw new TypeError('P3.4 empty bank adapter required');
-      return Object.freeze({kind:'cleared',bank:emptyBank(),ledger:{present:true},report:{kind:'cleared'}});
+      return Object.freeze({kind:'cleared',bank:emptyBank(),ledger:{present:true},report:{kind:/** @type {const} */ ('cleared')}});
     }
     if(typeof mergeBank!=='function')throw new TypeError('P3.4 merge bank adapter required');
     const bank=mergeBank({current:currentBank,imported:prepared.imported,mode});
@@ -46,11 +68,11 @@ const __XenRootFollowImportP34=(()=>{
       importedBankEntries:prepared.imported.memberIds.length,
       unresolvedMaterialRefs:prepared.unresolvedMaterialRefs,
       activatedEntryId
-    },report:{kind:'bank',restored:prepared.imported.memberIds.length,original:prepared.originalCount}});
+    },report:{kind:/** @type {const} */ ('bank'),restored:prepared.imported.memberIds.length,original:prepared.originalCount}});
     return Object.freeze({kind:'legacy',bank,ledger:{present:true,
       imported:prepared.imported.memberIds.length,
       reconstructedLegacyEntries:prepared.imported.memberIds.length,activatedEntryId},
-      report:{kind:'legacy',restored:prepared.imported.memberIds.length}});
+      report:{kind:/** @type {const} */ ('legacy'),restored:prepared.imported.memberIds.length}});
   };
   return Object.freeze({prepare,resolve});
 })();

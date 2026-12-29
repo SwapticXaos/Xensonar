@@ -197,16 +197,15 @@ export interface DonorLibrary {
   remove(id: string): Promise<void>;
 }
 
-/** A sample of the melodic sample library (database `xensonar-melodic-samples`). */
-export interface SampleRecord {
+/** What lists show of a sample: everything but the sound. */
+export type SampleInfo = import('./melodicSampleMath').SampleMetadataProjection;
+
+/** A row of the melodic sample library (database `xensonar-melodic-samples`). Rows of older versions lack some fields;
+    `fw` fills them in when it makes a SampleInfo. */
+export interface SampleRecord extends Partial<Omit<SampleInfo, 'id' | 'name'>> {
   id: string;
   name: string;
   blob: Blob;
-  createdAt?: number;
-  durationSec?: number;
-  baseHz?: number | null;
-  baseHzSource?: string;
-  [detail: string]: any;
 }
 
 /* --- Both libraries inside a JSON package --- */
@@ -296,7 +295,7 @@ export interface DonorPackageBridge {
 
 /** What the bridge needs from the two libraries (src/storage/04_sample_donor_bridge.js). */
 export interface SampleDonorPorts {
-  listSamples(): Promise<SampleRecord[]>;
+  listSamples(): Promise<SampleInfo[]>;
   getSample(id: string): Promise<SampleRecord | null>;
   decodeAudio(row: SampleRecord): Promise<StoredAsset>;
   /** Presets, or rows with a preset in `value`. */
@@ -369,10 +368,13 @@ export interface ForgeStateValue {
 /** Links between samples and donors (`__F3569SampleDonor`). */
 export interface SampleDonorBridge {
   /** By name. */
-  listSamples(): Promise<SampleRecord[]>;
+  listSamples(): Promise<SampleInfo[]>;
   /** The whole sample as a donor. */
   loadSample(id: string): Promise<LoadedDonor>;
-  loadLinkedPreset(preset: Pick<DonorPreset, 'assetId'> & Partial<DonorPreset>): Promise<LoadedDonor>;
+  /** The assetId is enough; without a whole preset the answer has neither id nor name. */
+  loadLinkedPreset(
+    preset: Pick<DonorPreset, 'assetId'> & Partial<DonorPreset>
+  ): Promise<Omit<LoadedDonor, 'id' | 'name'> & { id?: string; name?: string }>;
   /** Answers with the donor that exists already, if there is one. */
   addToDonors(sample: Pick<SampleRecord, 'id'>, options?: { name?: string }): Promise<DonorPreset>;
   /** Number of donors that got a sound of their own. */

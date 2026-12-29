@@ -5,9 +5,9 @@
  * Keep reservation after returning projects: React applies them later.
  */
 /**
- * @typedef {{ getItem(k: string): string | null, setItem(k: string, v: string): void, removeItem(k: string): void }} ReservationStorageLike
- * @typedef {{ id: string, name: string, sourcePackageId?: string, contentHash?: string, composer?: any, patternVariants?: any, patternLinks?: any }} MelodicProjectRecordLike
- * @typedef {{ schemaVersion: number, fingerprint: string, mode: 'merge', packageId: string, base: Array<[string, string]>, assignments: Array<{ id: string, name: string }> }} ProjectReservationRecord
+ * @typedef {import('../ts/runtime/workspaceImport').JournalStorage} ReservationStorageLike
+ * @typedef {import('../ts/runtime/workspaceImport').MelodicProject} MelodicProjectRecordLike
+ * @typedef {import('../ts/runtime/workspaceImport').ProjectReservation} ProjectReservationRecord
  */
 const __XenMelodicProjectReservationsP36=(()=>{
   const key='xensonar.melodic-project-reservations.v1',schemaVersion=1;
@@ -19,7 +19,7 @@ const __XenMelodicProjectReservationsP36=(()=>{
       s.getItem(key);return s;
     }catch{throw Error('P3.6 reservation storage unavailable; no project IDs were allocated.');}
   }
-  /** @param {ReservationStorageLike} s @returns {ProjectReservationRecord | null} */
+  /** Checks what is stored; throws for anything it does not understand. @param {ReservationStorageLike} s @returns {ProjectReservationRecord | null} */
   function read(s){
     const raw=s.getItem(key);if(raw==null)return null;
     let r;try{r=JSON.parse(raw);}catch{throw Error('P3.6 project reservation corrupted; preserve it for recovery.');}
@@ -39,7 +39,7 @@ const __XenMelodicProjectReservationsP36=(()=>{
   }
   /** @param {unknown} a @param {unknown} b */
   function stableEqual(a,b){return JSON.stringify(a)===JSON.stringify(b);}
-  /** @param {ProjectReservationRecord} r @param {MelodicProjectRecordLike[]} existing */
+  /** How many reserved projects are here already. Throws when the library changed since. @param {ProjectReservationRecord} r @param {MelodicProjectRecordLike[]} existing */
   function present(r,existing){
     const byId=new Map(existing.map(p=>[p.id,p]));
     const found=r.assignments.filter(a=>byId.has(a.id));

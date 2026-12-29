@@ -50,12 +50,7 @@ export interface WorkspaceRuntime {
 /** What the rest of the app gives the station: it cannot know by itself what the open rooms still hold. */
 export interface PackageStationHooks {
   /** Records the steps for the diagnosis. */
-  trace?: {
-    begin(operation: 'export' | 'import'): void;
-    step(stage: string, detail?: TraceDetail): void;
-    fail(error: unknown): void;
-    finish(detail: TraceDetail): void;
-  };
+  trace?: Pick<ExportTrace, 'begin' | 'step' | 'fail' | 'finish'>;
   /** Writes everything that is still waiting to be saved. */
   flush?(selection?: ArchiveSelection | null, context?: { operation: 'import' }): unknown;
   capture?(selection?: ArchiveSelection | null): WorkspaceRuntime | null | Promise<WorkspaceRuntime | null>;
@@ -68,7 +63,50 @@ export interface TraceDetail {
   chunks?: number;
   attempt?: number;
 }
-/** One remembered step; the last 80 are kept in localStorage. */
+
+/* The diary of exports and imports (src/contracts/16_workspace_export_stream.js). It survives a crashed tab and goes into
+   the runtime diagnosis. Only names of steps and numbers: never a name, an id or content of the player. */
+export type TraceNumber =
+  | 'count'
+  | 'bytes'
+  | 'chunks'
+  | 'samples'
+  | 'projects'
+  | 'assets'
+  | 'donors'
+  | 'workspaces'
+  | 'records'
+  | 'durationMs'
+  | 'estimatedBytes';
+export type RunEvent = { stage: string; elapsedMs: number } & Partial<Record<TraceNumber, number>>;
+export interface TracedRun {
+  run: number;
+  /** Missing on runs read back after a crash. */
+  operation?: 'export' | 'import';
+  startedIso: string;
+  /** `performance.now()` at the start; 0 for runs that were read back. */
+  startedPerf: number;
+  /** `interrupted`: the tab ended while it was running. */
+  status: 'running' | 'error' | 'download-ready' | 'interrupted' | string;
+  events: RunEvent[];
+  error?: { type: string; name: string; invalidStringLength: boolean } | null;
+}
+export interface ExportTrace {
+  begin(operation?: 'export' | 'import'): number;
+  /** Numbers that are not in TraceNumber are left out. */
+  step(stage: string, detail?: Partial<Record<TraceNumber, number>> & TraceDetail): void;
+  fail(error: unknown): void;
+  finish(detail?: Partial<Record<TraceNumber, number>>): void;
+  read(): {
+    schemaVersion: number;
+    /** Diary of the package station itself; null while its code is not loaded. */
+    binaryArchive: unknown;
+    recording: string;
+    runs: Omit<TracedRun, 'startedPerf' | 'operation'>[];
+  };
+}
+
+/** One remembered step of the package station itself; the last 80 are kept in localStorage. */
 export interface TraceEvent {
   stage: string;
   /** ISO 8601 */

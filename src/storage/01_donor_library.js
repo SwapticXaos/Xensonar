@@ -10,7 +10,7 @@ const __DonorLibraryF36=(()=>{const module={exports:/** @type {import('../ts/run
  * @typedef {import('../ts/runtime/recordStore').DonorSelection} DonorSelection
  * @typedef {import('../ts/runtime/recordStore').StoredAsset} StoredAsset
  * @typedef {import('../ts/runtime/recordStore').StoredRow} StoredRow
- * @typedef {import('../ts/runtime/recordStore').SampleRecord} SampleRecord
+ * @typedef {import('../ts/runtime/recordStore').SampleInfo} SampleInfo
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.donorLibrary = /** @type {any} */ (void 0);
@@ -180,7 +180,7 @@ function __F36UsePanelController({ React: P, source, externalOpen, disabled, ref
     const [name, setName] = P.useState(''), [tags, setTags] = P.useState(''), [filter, setFilter] = P.useState('');
     const [working, setWorking] = P.useState(false), [message, setMessage] = P.useState('');
     P.useEffect(() => { setName(String(source?.label ?? source?.sourceAsset?.fileName ?? '').replace(/\.[^.]+$/, '')); }, [source?.sourceAsset]);
-    const [sampleMode, setSampleMode] = P.useState(false), [sampleRows,setSampleRows] = P.useState(/** @type {SampleRecord[]} */ ([]));
+    const [sampleMode, setSampleMode] = P.useState(false), [sampleRows,setSampleRows] = P.useState(/** @type {SampleInfo[]} */ ([]));
     P.useEffect(() => { if (!open) return;
       let live=true;
       const update = () => {

@@ -149,7 +149,7 @@ declare global {
   };
   var __DonorLibraryF36: import('./recordStore').DonorLibraryModule;
   var __XenDonorLibrary: import('./recordStore').DonorLibrary;
-  var gs: () => Promise<import('./recordStore').SampleRecord[]>;
+  var gs: () => Promise<import('./recordStore').SampleInfo[]>;
   var gee: () => Promise<IDBDatabase>;
   var Cg: (file: File) => Promise<import('./recordStore').StoredAsset>;
 
