@@ -1790,7 +1790,7 @@ if (typeof document !== "undefined") {
 /** Parameter that switches a lane, its label, and whether the parameter means "muted" instead of "on".
  * @type {Readonly<Record<string, [field: string, label: string, inverted?: boolean]>>} */
 const __QuickMuteLanes = Object.freeze({
-  grid: ["rootFollowImpulsRasterMuted", "Raster", true],
+  grid: ["rootFollowImpulsRasterMuted", "Grid", true],
   material: ["materialLoopActive", "Material Track"],
   rootFollow: ["rootFollowLoopActive", "Root Follow Loop"],
   drum: ["drumActive", "Drums"],

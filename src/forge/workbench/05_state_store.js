@@ -76,7 +76,7 @@ function __createF341WorkbenchStore({recipe: recipe, selection: selection, resto
         if (variant && !draftConfig.sourceKey) throw Error("Donor variants require a loaded source.");
         const item = {
             id: "user-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
-            name: name.trim().slice(0, 80) + (variant ? " · Donor-Variante" : ""),
+            name: name.trim().slice(0, 80) + (variant ? " · Donor Variant" : ""),
             description: variant ? "Complete recipe for the same donor selection, including markings" : "Transfer, structure planning and optional Cecilia timbre · without source markings",
             values: portable(draftConfig.params),
             ...variant ? {

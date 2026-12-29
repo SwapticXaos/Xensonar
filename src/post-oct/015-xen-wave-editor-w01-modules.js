@@ -139,7 +139,7 @@
   function limitedHistory(/** @type {import('../ts/wave/wave').WaveHistory} */ history, entry) {
     let past = history.past.slice(), dropped = history.dropped;
     const cost = payloadBytes(entry);
-    if (cost > history.maxBytes) fail('Die Bearbeitung überschreitet das Undo-Speicherlimit. Bitte einen kleineren Bereich bearbeiten oder das History-Budget erhöhen. Der aktuelle Audiostand bleibt erhalten.','WAVE_HISTORY_LIMIT');
+    if (cost > history.maxBytes) fail('This edit exceeds the Undo memory limit. Please edit a smaller range or raise the History budget. The current audio is kept.','WAVE_HISTORY_LIMIT');
     past.push(entry);
     let bytes = past.reduce((s,e)=>s+payloadBytes(e),0);
     while (past.length > history.maxSteps || bytes > history.maxBytes) { bytes -= payloadBytes(/** @type {import('../ts/wave/wave').WaveHistoryEntry} */ (past.shift())); dropped++; }

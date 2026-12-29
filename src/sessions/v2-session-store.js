@@ -1286,11 +1286,11 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,/** @type {i
   const savedAffected=impact.savedProjectCount>0;
   if(savedAffected||impact.draftReferenceCount||impact.liveReferenceCount||impact.quickReferenceCount||impact.workingReferenceCount||confirmDelete?.alwaysConfirm===true){
    const prompt='“'+String(entry.name||entry.id).slice(0,120)+'” '+
-    (savedAffected?'wird in '+impact.savedProjectCount+' Session-Projekt'+(impact.savedProjectCount===1?'':'en')+' verwendet.':'wird in der aktuellen Session / Quick Access verwendet.')+
-    (savedAffected&&(impact.draftReferenceCount||impact.liveReferenceCount||impact.quickReferenceCount)?' Auch die aktuelle Session / Quick Access verwendet diesen Eintrag.':'')+'\n\n'+
-    'Aus allen Session-Projekten löschen?\n\n'+
-    'Ja: Eintrag aus allen betroffenen Projekten entfernen und diese speichern.\n'+
-    'Nein: Löschen vollständig abbrechen.\n\nDiese Bibliothekslöschung kann nicht mit Session-Undo rückgängig gemacht werden.';
+    (savedAffected?'is used in '+impact.savedProjectCount+' session project'+(impact.savedProjectCount===1?'':'s')+'.':'is used in the current session / Quick Access.')+
+    (savedAffected&&(impact.draftReferenceCount||impact.liveReferenceCount||impact.quickReferenceCount)?' The current session / Quick Access uses this entry too.':'')+'\n\n'+
+    'Delete from all session projects?\n\n'+
+    'Yes: remove the entry from all affected projects and save them.\n'+
+    'No: cancel the deletion completely.\n\nThis library deletion cannot be undone with Session Undo.';
    let approved=false;
    try{
     const ask=confirmDelete??(typeof __xenConfirmLibraryDeletion==='function'?__xenConfirmLibraryDeletion:null);

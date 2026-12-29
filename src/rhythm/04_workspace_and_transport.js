@@ -150,7 +150,7 @@ function __f351CommitBass(clip, /** @type {Xen.LiveParams | null | undefined} */
     next = Pr({
       ...clip,
       id: __f351BassScratchId,
-      name: clip.name || "Bass Entwurf",
+      name: clip.name || "Bass Draft",
       generatorMeta: { ...(clip.generatorMeta || {}), kind: "manual" }
     });
   } catch {

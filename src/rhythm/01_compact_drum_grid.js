@@ -1582,7 +1582,7 @@ function __mlCompactDrumGrid() {
               u.jsx("label", {
                 className: "mt-3 flex items-center gap-2 text-neutral-400",
                 children: [
-                  "Spurpegel",
+                  "Track Level",
                   u.jsx(__XenRange, {
                     type: "range",
                     "aria-label": label[samplePicker.lane] + " volume",

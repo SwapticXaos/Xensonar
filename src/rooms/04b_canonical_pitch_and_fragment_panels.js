@@ -73,7 +73,7 @@ function T7e(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
             children: [
               u.jsx("span", { className: "text-neutral-200", children: t?.label ?? "—" }),
               " · ",
-              e.repetitionModel === "tritave" ? "Tritavisch" : "Oktavisch",
+              e.repetitionModel === "tritave" ? "Tritave-based" : "Octave-based",
               " · ",
               e.tuning
             ]
@@ -86,7 +86,7 @@ function T7e(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
             className: "block space-y-1",
             children: [
               u.jsxs("span", {
-                children: ["Abweichung ", t?.offsetCents.toFixed(0) ?? "0", " ct"]
+                children: ["Deviation ", t?.offsetCents.toFixed(0) ?? "0", " ct"]
               }),
               u.jsx("input", {
                 type: "range",
@@ -135,7 +135,7 @@ function T7e(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
               u.jsxs("summary", {
                 className:
                   "cursor-pointer text-xs font-medium text-neutral-300 hover:text-neutral-100",
-                children: ["Ereignisdetails · ", i.length, " entries (optional)"]
+                children: ["Event Details · ", i.length, " entries (optional)"]
               }),
               u.jsxs("div", {
                 className: "space-y-2 text-xs text-neutral-400",
@@ -159,10 +159,10 @@ function T7e(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
                           u.jsx("span", { className: "text-cyan-200", children: W }),
                           ` · duration ${yr(e, j).toFixed(2)} grid units`,
                           ps(j)
-                            ? ` · Sample ${uc(j)}${j.fragmentCount ? ` (Abschnitt ${j.fragmentIndex ?? 1}/${j.fragmentCount})` : ""}`
+                            ? ` · Sample ${uc(j)}${j.fragmentCount ? ` (section ${j.fragmentIndex ?? 1}/${j.fragmentCount})` : ""}`
                             : "",
                           U
-                            ? ` · ${U.effectiveHz.toFixed(1)} Hz${U.rawAnchorPosition ? " · Rohanker" : ""}`
+                            ? ` · ${U.effectiveHz.toFixed(1)} Hz${U.rawAnchorPosition ? " · raw anchor" : ""}`
                             : ""
                         ]
                       },
@@ -639,7 +639,7 @@ function D7e(e) {
               })
             }),
             u.jsx("input", {
-              "aria-label": "Spektraler Farbton",
+              "aria-label": "Spectral Hue",
               type: "range",
               min: 0,
               max: 360,
@@ -854,7 +854,7 @@ async function j7e(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>
           (i) => {
             nw(i, r, e.mode, e.anchorHz, e.lanePlacement);
           },
-          `Carrier-Feld eingesetzt · ${r?.prism ?? t.name}`
+          `Carrier field inserted · ${r?.prism ?? t.name}`
         ),
         {
           ok: !0,
@@ -876,7 +876,7 @@ async function j7e(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>
     {
       ok: !0,
       kind: "raw-audio",
-      message: `Raw Audio eingesetzt · ${t.name}`,
+      message: `Raw audio inserted · ${t.name}`,
       shouldCloseDialog: !0,
       shouldClearPendingHandoff: !0
     }

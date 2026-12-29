@@ -677,44 +677,6 @@
           typeof value === "object" ? value : { default: value }
         ]);
   }
-  const ENGLISH_EFFECT_TEXT = Object.freeze({
-    Effekte: "Effects",
-    "Lautstärke & Dynamik": "Gain & Dynamics",
-    "Delay & Raum": "Delay & Space",
-    "Verzerrung & Amp": "Distortion & Amp",
-    "Stereo & Kanäle": "Stereo & Channels",
-    Verstärkung: "Gain",
-    Einblenden: "Fade In",
-    Ausblenden: "Fade Out",
-    Tiefpass: "Low-Pass Filter",
-    Hochpass: "High-Pass Filter",
-    Bandpass: "Band-Pass Filter",
-    Kerbfilter: "Notch Filter",
-    "Parametrischer EQ": "Parametric EQ",
-    Kompressor: "Compressor",
-    "Algorithmischer Hall": "Reverb",
-    "Sättigung / Distortion": "Saturation / Distortion",
-    Stereobreite: "Stereo Width",
-    Frequenz: "Frequency",
-    "Resonanz Q": "Resonance Q",
-    Effektanteil: "Wet Mix",
-    "LFO-Frequenz": "LFO Rate",
-    Bandverstärkung: "Band Gain",
-    Schwelle: "Threshold",
-    Verhältnis: "Ratio",
-    Knie: "Knee",
-    Aufholverstärkung: "Makeup Gain",
-    Vorausschau: "Lookahead",
-    Expansionsverhältnis: "Expansion Ratio",
-    Delayzeit: "Delay Time",
-    Rückkopplung: "Feedback",
-    Raumgröße: "Room Size",
-    Höhendämpfung: "High-Frequency Damping",
-    Modulationstiefe: "Modulation Depth",
-    Basisdelay: "Base Delay",
-    Balance: "Balance",
-    Kurvenexponent: "Curve Exponent"
-  });
   /* MTW-03: an interval typed the XenSonar way: a frequency ratio (3/2, 7:4, 1.5x) or cents (50, -1200, "386.3 ct"). A plain number is cents for pitch and a factor for length. */
   function parseInterval(text, kind) {
     const t = String(text ?? "")
@@ -739,14 +701,11 @@
     if (kind === "time" && !m[2]) return v > 0 ? v : NaN;
     return Math.pow(2, v / 1200);
   }
-  function displayText(t) {
-    return ENGLISH_EFFECT_TEXT[t] || t;
-  }
   function displayEffect(effect) {
-    return displayText(effect?.label || effect?.type || "Effect");
+    return effect?.label || effect?.type || "Effect";
   }
   function category(effect) {
-    return displayText(effect.category || "Effects");
+    return effect.category || "Effects";
   }
 
   function attach(options) {

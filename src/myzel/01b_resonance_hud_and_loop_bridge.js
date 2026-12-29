@@ -450,7 +450,7 @@ function Mw(e, t, n) {
     return c
       ? {
           operation: "swap",
-          label: "TAUSCHEN",
+          label: "SWAP",
           targetLine: `🔄 ${c.title}`,
           highlightedEntryIds: [c.id]
         }
@@ -464,7 +464,7 @@ function Mw(e, t, n) {
     l = [i?.id, s?.id].filter((c) => !!c);
   return {
     operation: r.operation,
-    label: "REINSCHIEBEN",
+    label: "SHOVE IN",
     targetLine: _oe(i, s),
     highlightedEntryIds: l
   };

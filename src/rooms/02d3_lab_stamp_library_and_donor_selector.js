@@ -353,7 +353,7 @@ function YGe({
                                 u.jsxs("div", {
                                   className: "mt-1",
                                   children: [
-                                    "Modus ",
+                                    "Mode ",
                                     a.loopMetadata.donorUseMode,
                                     " · Material Track",
                                     " ",
@@ -448,7 +448,7 @@ function JGe({
           u.jsx("span", { className: "font-semibold text-neutral-100", children: "SpectralForge" }),
           __showStations
             ? u.jsx("nav", {
-                "aria-label": "Spectral Forge Stationen",
+                "aria-label": "Spectral Forge Stations",
                 children: u.jsx("ol", {
                   className: "flex flex-wrap items-center gap-1 text-[11px]",
                   children: [

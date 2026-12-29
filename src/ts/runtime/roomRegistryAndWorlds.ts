@@ -225,8 +225,8 @@ export function formatQuantizationSummary(slice: {
   quantizeSubdivision: string;
 }): string {
   return slice.quantizeOn
-    ? `Quantisierung: ${Math.round(slice.quantizeBpm)} BPM \xB7 1/${slice.quantizeSubdivision}`
-    : 'Quantisierung: frei';
+    ? `Quantization: ${Math.round(slice.quantizeBpm)} BPM \xB7 1/${slice.quantizeSubdivision}`
+    : 'Quantization: free';
 }
 
 /** Legacy `Bae` */
@@ -870,7 +870,7 @@ export interface CommonsHudSnapshot {
   score: number;
   integrity: number;
   queued: number;
-  state: 'Verdichtete Resonanz' | 'Resonance Open' | 'Feld unter Druck';
+  state: 'Condensed Resonance' | 'Resonance Open' | 'Field under Pressure';
 }
 
 /** Legacy `_ae` */
@@ -1070,8 +1070,8 @@ export function stepCommonsFieldSimulation(
     state:
       state.integrity > 50
         ? state.queuedHits.length > 8
-          ? 'Verdichtete Resonanz'
+          ? 'Condensed Resonance'
           : 'Resonance Open'
-        : 'Feld unter Druck',
+        : 'Field under Pressure',
   };
 }

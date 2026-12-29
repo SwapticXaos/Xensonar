@@ -157,8 +157,8 @@ function createDonorLibrary(storage, ports) {
 }
 const records = __f35612RecordStore(DB, {
   unavailable: 'IndexedDB unavailable.', open: 'Cannot open the donor database.',
-  readAbort: 'Transaktion abgebrochen.', putAbort: 'Transaktion abgebrochen.',
-  deleteAbort: 'Transaktion abgebrochen.',
+  readAbort: 'Transaction cancelled.', putAbort: 'Transaction cancelled.',
+  deleteAbort: 'Transaction cancelled.',
 });
 const storage = { ...records, del: records.delete, list: records.listPrefix };
 exports.donorLibrary = createDonorLibrary(storage, {
@@ -289,7 +289,7 @@ function DonorLibraryPanel({ React: P, jsx, source, selection, readMode, sourceA
             open && !sampleMode && jsx.jsxs('div', { style: { marginTop: 8 }, children: [
                     jsx.jsxs('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }, children: [
                             jsx.jsx('input', { 'aria-label': 'Donor-Name', placeholder: 'Donor name', value: name, onChange: (/** @type {any} */ e) => setName(e.target.value), maxLength: 100, style: { minWidth: 175, flex: 1, background: '#06161a', border: '1px solid #3b6663', borderRadius: 4, color: '#e1f7f4', padding: '5px' } }),
-                            jsx.jsx('input', { 'aria-label': 'Donor-Tags', placeholder: 'Tags (kommagetrennt)', value: tags, onChange: (/** @type {any} */ e) => setTags(e.target.value), style: { minWidth: 140, flex: 1, background: '#06161a', border: '1px solid #3b6663', borderRadius: 4, color: '#e1f7f4', padding: '5px' } }),
+                            jsx.jsx('input', { 'aria-label': 'Donor tags', placeholder: 'Tags (comma-separated)', value: tags, onChange: (/** @type {any} */ e) => setTags(e.target.value), style: { minWidth: 140, flex: 1, background: '#06161a', border: '1px solid #3b6663', borderRadius: 4, color: '#e1f7f4', padding: '5px' } }),
                             button("Save Current Selection", () => run(async () => { await exports.donorLibrary.save(name, tags, { source, selection, readMode, sourceAdapterId }); setMessage('Donor selection saved.'); }), !source?.sourceAsset || !selection),
                             button("Stop preview", () => { stopPreviewNow(); setMessage('Preview stopped.'); }),
                         ] }),
@@ -301,7 +301,7 @@ function DonorLibraryPanel({ React: P, jsx, source, selection, readMode, sourceA
                                             jsx.jsx('strong', { style: { color: '#d9f6ef' }, children: item.name }),
                                             jsx.jsx('div', { style: { fontSize: 10, color: '#83a9a3' }, children: `${item.sourceLabel} · ${Number(item.selectionStartSec).toFixed(2)}–${Number(item.selectionStartSec + item.selectionDurationSec).toFixed(2)} s · ${item.tags.join(', ')}` }),
                                         ] }),
-                                    button(item.favorite ? '★' : '☆', () => run(async () => exports.donorLibrary.favorite(item.id, !item.favorite)), false, 'Favorit'),
+                                    button(item.favorite ? '★' : '☆', () => run(async () => exports.donorLibrary.favorite(item.id, !item.favorite)), false, 'Favorite'),
                                     button("Load", () => run(async () => { stopPreviewNow(); if(onLoadSelection)await onLoadSelection(item.id);else{const value = await exports.donorLibrary.load(item.id); await onLoad(value, false);} setMessage("Donor loaded as source. “Use as Donor” transfers the timbre onto your painted figure; “Send to Workbench” projects the raw sample instead."); })),
                                     button("Use as Donor", () => run(async () => { stopPreviewNow(); if(onActivate)await onActivate(item.id);else{const value = await exports.donorLibrary.load(item.id); await onLoad(value, true);} setMessage("Donor timbre activated for the painted figure."); })),
                                     button("Delete", () => { if (window.confirm(`Remove donor selection “${item.name}”? The audio file will remain available for other selections.`))

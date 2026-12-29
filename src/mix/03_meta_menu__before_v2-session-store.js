@@ -245,8 +245,8 @@ const __XenStarterDemoIds=Object.freeze([
 ]);
 const __XenStarterDemoSpecs=Object.freeze([
  Object.freeze({id:__XenStarterDemoIds[0],name:'Random Demo · Pattern A',projectId:'builtin-random-demo-preset',pattern:'patternA'}),
- Object.freeze({id:__XenStarterDemoIds[1],name:'31 EDO Mikrotonale Jazz-Komposition',projectId:'builtin-31edo-microtonal-jazz',pattern:'patternA'}),
- Object.freeze({id:__XenStarterDemoIds[2],name:'Barocke Fuge (Just Intonation)',projectId:'builtin-ji-baroque-fugue',pattern:'patternA'})
+ Object.freeze({id:__XenStarterDemoIds[1],name:'31 EDO Microtonal Jazz Composition',projectId:'builtin-31edo-microtonal-jazz',pattern:'patternA'}),
+ Object.freeze({id:__XenStarterDemoIds[2],name:'Baroque Fugue (Just Intonation)',projectId:'builtin-ji-baroque-fugue',pattern:'patternA'})
 ]);
 /** @returns {Xen.SessionItem[]} */
 function __xenStarterDemoReferences(){

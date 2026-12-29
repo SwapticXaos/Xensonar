@@ -272,12 +272,12 @@ function f319RecorderFlacEncode(/** @type {Pick<AudioBuffer, 'sampleRate' | 'num
         if(disposeWorker)disposeWorker();else{worker.terminate();URL.revokeObjectURL(workerURL);}
         if(error)reject(error);else resolve(blob);
       }
-      worker.onerror=error=>finish(new Error(error.message||'FLAC-Worker fehlgeschlagen.'));
+      worker.onerror=error=>finish(new Error(error.message||'FLAC worker failed.'));
       worker.onmessage=event=>{
         if(closed)return;
         const m=event.data;
         try {
-          if(m.type==='encoded'){if(!(m.data instanceof ArrayBuffer)||!m.data.byteLength)throw Error('Leerer FLAC-Audioblock.');chunks.push(m.data);receivedBytes+=m.data.byteLength;}
+          if(m.type==='encoded'){if(!(m.data instanceof ArrayBuffer)||!m.data.byteLength)throw Error('Empty FLAC audio block.');chunks.push(m.data);receivedBytes+=m.data.byteLength;}
           else if(m.type==='need'){
             const a=new Float32Array(left.subarray(m.offset,m.offset+m.frames));
             const b=new Float32Array(right.subarray(m.offset,m.offset+m.frames));

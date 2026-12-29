@@ -890,7 +890,7 @@ function iie(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
 const sie = 40,
   lie = 240,
   cie = [
-    { mode: "Off", label: "Aus", description: "Continuously Open" },
+    { mode: "Off", label: "Off", description: "Continuously Open" },
     { mode: "Puls 1/4", label: "Slow Pulse", description: "One Impulse per Beat" },
     { mode: "Puls 1/8", label: "Driving Pulse", description: "Two Pulses per Beat" },
     { mode: "Puls 1/16", label: "Stutter", description: "Four Pulses per Beat" },
@@ -924,7 +924,7 @@ function uie(e) {
       ? "1/8"
       : e === "Puls 1/16" || e === "Synkope" || e === "Custom"
         ? "1/16"
-        : "durchgehend";
+        : "continuous";
 }
 function mie(e, t, n, r) {
   if (e === "Off") return 1;

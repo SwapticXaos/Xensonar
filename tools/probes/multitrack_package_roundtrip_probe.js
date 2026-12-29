@@ -1,5 +1,5 @@
 /* Probe only (not shipped): ROOM4-05 Package Station round trip of a Multitrack arrangement.
- * Context A: build an arrangement (2 clips of one imported WAV), export ONLY the category "Multitrack-Arrangement".
+ * Context A: build an arrangement (2 clips of one imported WAV), export ONLY the category "Multitrack Arrangement".
  * Context B (empty profile): import that .xenpack, then check arrangement, material and its audio. */
 const {chromium}=require('playwright');const path=require('path'),fs=require('fs'),os=require('os'),crypto=require('crypto');
 const target='file://'+path.resolve(process.argv[2]||path.join(__dirname,'../../index.html'));
@@ -14,9 +14,9 @@ const proj=p=>p.evaluate(()=>new Promise(r=>{const q=indexedDB.open('xensonar-mu
   await p.locator('.xmt .clip').first().click();await p.keyboard.press('Control+d');await p.waitForTimeout(1500);
   const a=await proj(p);out.A={clips:a.tracks.flatMap(t=>t.clips).length,bpm:a.bpm,material:a.tracks[0].clips[0].materialId};
   await p.evaluate(()=>{const n=x=>(x||'').replace(/\s+/g,' ').trim();[...document.querySelectorAll('button')].find(b=>b.offsetParent&&/RESONANCE|MAIN|LIVE/i.test(n(b.innerText)))?.click()});await p.waitForTimeout(1500);
-  await p.getByRole('button',{name:'Open Package Station',exact:true}).click();const panel=p.getByRole('complementary',{name:'Paketinhalt'});await panel.waitFor();
-  await panel.getByRole('button',{name:'Alle Rubriken abwählen',exact:true}).click();
-  await panel.getByRole('checkbox',{name:'Multitrack-Arrangement',exact:true}).check();
+  await p.getByRole('button',{name:'Open Package Station',exact:true}).click();const panel=p.getByRole('complementary',{name:'Package Contents'});await panel.waitFor();
+  await panel.getByRole('button',{name:'Deselect all categories',exact:true}).click();
+  await panel.getByRole('checkbox',{name:'Multitrack Arrangement',exact:true}).check();
   out.A.checked=await panel.locator('[data-xen-package-category] input:checked').count();
   await p.getByRole('button',{name:'Prepare Workspace Package',exact:true}).click();const save=p.getByRole('link',{name:'Save Now',exact:true});await save.waitFor({timeout:60000}).catch(async e=>{out.A.stuck=await p.evaluate(()=>document.body.innerText.split('\n').filter(l=>/Paket|package|Package|Fehler|error|Vorbereit|Prepar|sicher|abgebrochen/i.test(l)).slice(0,12));console.log(JSON.stringify(out,null,1));process.exit(2)});
   const [dl]=await Promise.all([p.waitForEvent('download'),save.click()]);await dl.saveAs(pkg);out.A.pkgBytes=fs.statSync(pkg).size;out.A.errors=errors}

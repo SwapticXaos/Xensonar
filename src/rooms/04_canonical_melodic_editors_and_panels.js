@@ -808,7 +808,7 @@ function b7e({
 function H$(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {
   selectedNote: e,
   onMutateLoopComposer: t,
-  title: n = "Lokaler Editor",
+  title: n = "Local Editor",
   description:
     r = "Pitch and volume have separate curves in this block. In the editor you switch only the view, not the stored line itself.",
   statusDescription:
@@ -872,14 +872,14 @@ function M7e({
   onHandleDragStart: n,
   onMiddlePointerDown: r,
   minSpanRatio: a = 0.05,
-  statusLabel: o = "Wirkbereich",
+  statusLabel: o = "Range of Effect",
   className: i = "",
   children: s
 }) {
   const l = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     c = Dy(e, a),
     d = Math.max(0, c.endRatio - c.startRatio) * 100,
-    p = P.useCallback((g) => `${o}: ${g === "start" ? "Anfang" : "End"} verschoben.`, [o]),
+    p = P.useCallback((g) => `${o}: ${g === "start" ? "Start" : "End"} moved.`, [o]),
     f = P.useCallback(
       (/** @type {Xen.MouseInput} */ g) => {
         if (
@@ -1066,7 +1066,7 @@ function k7e(e, t, n, r) {
     a.strokeRect(c + 0.5, 1.5, Math.max(1, p - 1), i - 3),
     (a.fillStyle = "rgba(233,213,255,0.9)"),
     (a.font = "11px sans-serif"),
-    a.fillText("Wirkbereich", Math.min(o - 80, c + 8), 14));
+    a.fillText("Range of Effect", Math.min(o - 80, c + 8), 14));
 }
 function P7e(e) {
   return Number.isFinite(e) ? Math.max(0, Math.min(1, e)) : 0;
@@ -1233,7 +1233,7 @@ function I7e(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {
             (k("Mask preview discards the previous play snapshot ..."), R());
           },
           onMiddlePointerDown: (L) => I(L),
-          statusLabel: "Wirkbereich",
+          statusLabel: "Range of Effect",
           className: "rounded border border-fuchsia-900/30 bg-black",
           children: u.jsx("canvas", {
             ref: l,
@@ -1249,7 +1249,7 @@ function I7e(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {
           "mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] uppercase tracking-[0.14em] text-fuchsia-100/60",
         children: [
           u.jsxs("span", {
-            children: ["Wirkbereich ", (A * 100).toFixed(0), "–", (M * 100).toFixed(0), "%"]
+            children: ["Range of Effect ", (A * 100).toFixed(0), "–", (M * 100).toFixed(0), "%"]
           }),
           u.jsxs("span", { children: [v.toFixed(2), " s"] })
         ]
@@ -1473,10 +1473,10 @@ function E7e(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
                   children: [
                     u.jsx("div", {
                       className: "text-[11px] text-cyan-100",
-                      children: "Schnittkanten · Anti-Knack (pro Block)"
+                      children: "Cut edges · Anti-click (per block)"
                     }),
                     ...[
-                      ["Anfang", "edgeFadeInMs"],
+                      ["Start", "edgeFadeInMs"],
                       ["End", "edgeFadeOutMs"]
                     ].map(([label, key]) =>
                       u.jsxs(
@@ -1497,10 +1497,10 @@ function E7e(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
                                       else note[key] = Number(val);
                                     }
                                   },
-                                  "Schnittkante " +
+                                  "Cut edge " +
                                     label +
                                     ": " +
-                                    (val === "auto" ? "Automatisch" : val + " ms")
+                                    (val === "auto" ? "Automatic" : val + " ms")
                                 );
                               },
                               className:

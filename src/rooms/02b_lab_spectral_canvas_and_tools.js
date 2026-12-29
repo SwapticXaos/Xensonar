@@ -513,7 +513,7 @@ function __ForgeVisualKey({ colorMapName, showGrain, onGrain }) {
         style: { height: 5, borderRadius: 3, background: gradient, marginBottom: 3 },
         "aria-hidden": true
       }),
-      u.jsx("div", { children: "Figur: Energie · schwach → stark" }),
+      u.jsx("div", { children: "Figure: energy · weak → strong" }),
       u.jsxs("label", {
         style: { display: "flex", alignItems: "center", gap: 5, marginTop: 5, cursor: "pointer" },
         title:

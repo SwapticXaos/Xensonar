@@ -759,8 +759,8 @@ function Hs(e, /** @type {import('../ts/live/importReport').ImportCount} */ t) {
   if (!t.present) return `${e}: —`;
   const n = [`${e}: ${t.imported}/${t.incoming}`];
   return (
-    t.reused && n.push(`${t.reused} wiederverwendet`),
-    t.replaced && n.push(`${t.replaced} ersetzt`),
+    t.reused && n.push(`${t.reused} reused`),
+    t.replaced && n.push(`${t.replaced} replaced`),
     t.skipped && n.push(`${t.skipped} skipped`),
     t.deduped && n.push(`${t.deduped} duplicates removed`),
     n.join(" · ")
@@ -771,18 +771,18 @@ function GV(/** @type {import('../ts/live/importReport').ImportReport} */ e) {
     `Root Follow: ${e.rootFollow.importedBankEntries + e.rootFollow.reconstructedLegacyEntries}`
   ];
   (e.rootFollow.reconstructedLegacyEntries &&
-    t.push(`${e.rootFollow.reconstructedLegacyEntries} Legacy rekonstruiert`),
+    t.push(`${e.rootFollow.reconstructedLegacyEntries} legacy reconstructed`),
     e.rootFollow.unresolvedMaterialRefs.length &&
       t.push(`${e.rootFollow.unresolvedMaterialRefs.length} unresolved material references`));
   const n = [
     Hs("Samples", e.samples),
     Hs("Projects", e.projects),
-    Hs("Raster", e.grid),
+    Hs("Grid", e.grid),
     Hs("Material Track", e.material),
     Hs("Bass Patterns / Bass Lines", e.bassClips),
     Hs("Drum-Patterns", e.drumConfigs),
     Hs("SpectralForge Projects", e.spectralForgeProjects),
-    Hs("SpectralForge-Stempel", e.spectralForgeCustomStamps),
+    Hs("Spectral Forge Stamps", e.spectralForgeCustomStamps),
     Hs("saved SyntheticForge workspaces", e.syntheticForgeSavedWorkspaces),
     Hs("open SyntheticForge workspace", e.syntheticForgeCurrentWorkspace),
     Hs("Room III constellations", e.residentConstellations),

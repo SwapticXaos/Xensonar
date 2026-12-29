@@ -67,7 +67,7 @@ function __createF3568ForgePackageBridge(storage, codec) {
 }
 const __PaketForgeF3568 = __createF3568ForgePackageBridge(__f35612RecordStore(
   'xensonar-spectral-forge-experiment-state', {
-    open: 'Forge storage cannot be read.', putAbort: 'Forge-Speicherung abgebrochen.',
-    put: 'Forge-Speicherung fehlgeschlagen.',
+    open: 'Forge storage cannot be read.', putAbort: 'Forge storage operation cancelled.',
+    put: 'Forge storage operation failed.',
   }
 ), __PaketDonorF3568);

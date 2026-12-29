@@ -37,7 +37,7 @@ const scenarios=[
  [{kind:'bank',restored:0,original:0},''],
  [{kind:'legacy',restored:2},' · 2 Root Follow loop(s) activated from older package marker'],
  [{kind:'legacy',restored:0},' · 0 Root Follow loop(s) activated from older package marker'],
- [{kind:'cleared'},' · Root-Follow-Bank geleert'],
+ [{kind:'cleared'},' · Root Follow bank cleared'],
  [{kind:'none'},'']
 ];
 for(const [arg,want] of scenarios)assert.equal(api.fragment('rootFollow',arg),want);

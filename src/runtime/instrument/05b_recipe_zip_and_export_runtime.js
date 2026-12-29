@@ -2399,7 +2399,7 @@ function Nre({
             onClick: i,
             className:
               "relative shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70",
-            "aria-label": t ? "Marker setzen" : "Xensonar Logo",
+            "aria-label": t ? "Set marker" : "Xensonar Logo",
             title: t ? "Set Marker (Logo/F9)" : "Xensonar Logo",
             children: [
               n.map((g, y) =>

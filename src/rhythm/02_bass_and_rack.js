@@ -2578,7 +2578,7 @@ function __xenDrumEchoPanel(/** @type {Xen.LiveControls} */ { params, update }) 
       }
     ],
     [
-      "Quint 5:4",
+      "Fifth 5:4",
       {
         ...base,
         drumEcho: 0.3,
@@ -2594,7 +2594,7 @@ function __xenDrumEchoPanel(/** @type {Xen.LiveControls} */ { params, update }) 
       }
     ],
     [
-      "Septole 7:6",
+      "Septuplet 7:6",
       {
         ...base,
         drumEcho: 0.26,

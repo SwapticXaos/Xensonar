@@ -362,7 +362,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
     const factoryChoice = {value:__XenNodalFactoryTroodleKey,label:'troodle · Nodal + EQ (Factory)',hint:'7-node coupled-modal sound with original factory EQ · built in',originLabel:'Nodal'};
     return [...existing,...owned,factoryChoice,...entries.filter(entry=>!owned.some(option=>option.value==='nodal:'+entry.id+'@'+entry.revision)&&entry.instrument?.nodes?.some(n=>!n.muted))
       .map(entry=>({value:'nodal:'+entry.id+'@'+entry.revision,label:entry.instrument.name+' · Nodal',
-        hint:'Direkte Synthese · '+entry.instrument.nodes.length+' Nodes',originLabel:'Nodal Sounddesign'}))];
+        hint:'Direct synthesis · '+entry.instrument.nodes.length+' Nodes',originLabel:'Nodal Sound Design'}))];
   }
   // P3C: route/FX graph ownership is staged on the control side. Repeated
   // live notes may compare intent, but must not reconnect an unchanged graph.

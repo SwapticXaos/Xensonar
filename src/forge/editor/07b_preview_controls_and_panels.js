@@ -117,7 +117,7 @@ function M6e({
                       children: [
                         u.jsx("div", {
                           className: "text-[11px] uppercase tracking-[0.2em] text-neutral-500",
-                          children: "Zukunft"
+                          children: "Future"
                         }),
                         u.jsx("div", {
                           className: "mt-2 text-neutral-100",
@@ -159,7 +159,7 @@ function M6e({
                     u.jsxs("div", {
                       className: "flex justify-between text-[11px] text-neutral-500",
                       children: [
-                        u.jsx("span", { children: "Anfang" }),
+                        u.jsx("span", { children: "Start" }),
                         u.jsxs("span", { children: [e.startSec.toFixed(2), "s"] }),
                         u.jsx("span", { children: "End" })
                       ]
@@ -507,7 +507,7 @@ function w6e({
                       children: [
                         u.jsx("span", { children: "soft / more gray values" }),
                         u.jsx("span", {
-                          children: e.hardContrast ? `Hart ${HE.toFixed(2)}` : e.contrast.toFixed(2)
+                          children: e.hardContrast ? `Hard ${HE.toFixed(2)}` : e.contrast.toFixed(2)
                         }),
                         u.jsx("span", { children: "hard / more silence" })
                       ]

@@ -61,7 +61,7 @@ function __createF3568DonorPackageBridge(storage) {
     if (typeof value === 'number') fail('Invalid numeric value in the material.');
     if (typeof value !== 'object') fail('Material value cannot be serialized.');
     if (ArrayBuffer.isView(value) && !(value instanceof DataView)) {
-      if (!TYPE[value.constructor?.name]) fail('Unbekanntes Audio-Arrayformat.');
+      if (!TYPE[value.constructor?.name]) fail('Unknown audio array format.');
       return { __xensonarPortableBytes: 1, type: value.constructor.name,
         byteLength: value.byteLength, base64: base64Encode(new Uint8Array(value.buffer, value.byteOffset, value.byteLength)) };
     }
@@ -70,7 +70,7 @@ function __createF3568DonorPackageBridge(storage) {
         base64: base64Encode(new Uint8Array(value)) };
     if (typeof Blob !== 'undefined' && value instanceof Blob)
       fail('An audio asset contains a blob; a lossless export is not possible.');
-    if (seen.has(value)) fail('Zyklische Referenz in Materialdaten.');
+    if (seen.has(value)) fail('Circular reference in material data.');
     seen.add(value);
     /** @type {any} */
     const answer = Array.isArray(value) ? value.map(v => pack(v, seen)) : {};
@@ -114,7 +114,7 @@ function __createF3568DonorPackageBridge(storage) {
       return encoded;
     }
     if (value == null || typeof value !== 'object') return pack(value);
-    if (seen.has(value)) fail('Zyklische Referenz in Materialdaten.');
+    if (seen.has(value)) fail('Circular reference in material data.');
     seen.add(value);
     try {
       if (Array.isArray(value)) {
@@ -151,7 +151,7 @@ function __createF3568DonorPackageBridge(storage) {
       const raw = base64Decode(value.base64, value.byteLength);
       if (value.type === 'ArrayBuffer') return raw;
       const ctor = TYPE[value.type];
-      if (!ctor || raw.byteLength % ctor.BYTES_PER_ELEMENT) fail('Unbekannter PCM-Datentyp.');
+      if (!ctor || raw.byteLength % ctor.BYTES_PER_ELEMENT) fail('Unknown PCM data type.');
       return new ctor(raw);
     }
     if (Array.isArray(value)) return value.map(unpack);
@@ -182,7 +182,7 @@ function __createF3568DonorPackageBridge(storage) {
     for (const row of presetRows) {
       if (!goodId(row.id, PRESET) || row.value?.version !== 'donor-library-v1' ||
           !(goodId(row.value.assetId, ASSET) || linked(row.value.assetId))) fail('Invalid donor entry: ' + row.id);
-      if (linked(row.value.assetId)) { if (!validSamples.has(row.value.assetId.slice(SAMPLE.length))) fail('Donor '+JSON.stringify(row.value.name || row.id)+' verweist auf ein nicht exportierbares Sample ('+row.value.assetId+'). Prüfe Sample Database und Donor Library. Fehlendes Audio wird nicht stillschweigend weggelassen.'); }
+      if (linked(row.value.assetId)) { if (!validSamples.has(row.value.assetId.slice(SAMPLE.length))) fail('Donor '+JSON.stringify(row.value.name || row.id)+' refers to a sample that cannot be exported ('+row.value.assetId+'). Check the Sample Database and the Donor Library. Missing audio is not left out silently.'); }
       else assetIds.add(row.value.assetId);
     }
     for (const row of workspaceRows) {
@@ -206,7 +206,7 @@ function __createF3568DonorPackageBridge(storage) {
     if (payload.schemaVersion !== 1 || !Array.isArray(payload.presets) ||
         !Array.isArray(payload.workspaces) || !Array.isArray(payload.assets))
       fail('Unknown or incomplete donor package version.');
-    __F35613Archive.assertMode(mode, () => fail('Unbekannter Importmodus.'));
+    __F35613Archive.assertMode(mode, () => fail('Unknown import mode.'));
     const unique = __F35613Archive.validateRows(
       [[payload.presets, PRESET], [payload.workspaces, WORKSPACE], [payload.assets, ASSET]],
       goodId, (/** @type {any} */ row) => fail('Duplicate or invalid entry: ' + (row?.id ?? '?')));

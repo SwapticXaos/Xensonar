@@ -101,7 +101,7 @@ function createLegacyBaseline() {
     { id: 'harmonic-xplore-scatter-body', label: 'Scatter', seriesType: 'numPrime', phase: 'phaseUp', count: 10, carrierReading: 'prime-skeleton' },
     { id: 'harmonic-xplore-metallic-inharmonic', label: 'Metallic', seriesType: 'inharmonic', phase: 'phaseUp', count: 12, carrierReading: 'fibonacci-shell' },
     { id: 'harmonic-xplore-fibonacci-shell', label: 'Fibonacci', seriesType: 'numFibo', phase: 'phaseUp', count: 8, carrierReading: 'fibonacci-shell' },
-    { id: 'harmonic-xplore-undertone-mirror', label: 'Unterton', seriesType: 'under', phase: 'phaseFull', count: 8, carrierReading: 'undertone-mirror' },
+    { id: 'harmonic-xplore-undertone-mirror', label: 'Undertone', seriesType: 'under', phase: 'phaseFull', count: 8, carrierReading: 'undertone-mirror' },
     { id: 'harmonic-xplore-gerade-halo', label: 'Straight', seriesType: 'numEven', phase: 'phaseUp', count: 9, carrierReading: 'overtone-ribbon' },
     { id: 'harmonic-xplore-oktave-turm', label: 'Octave', seriesType: 'octave', phase: 'phaseUp', count: 7, carrierReading: 'overtone-ribbon' },
     { id: 'harmonic-xplore-chorus-raum', label: 'Choir', seriesType: 'natural', phase: 'phaseUp', count: 10, carrierReading: 'overtone-ribbon' },

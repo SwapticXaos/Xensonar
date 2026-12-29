@@ -56,7 +56,7 @@ function mle({
   const v = rasterPreview(f, A),
     w = l > 1 && c > 1 && l !== c,
     R = rasterClockModeLabel(r),
-    k = b ? "Durchgehend — Sync" : g ? `${l}:${c} · muted` : `${l}:${c} · ${p}/${c} active`,
+    k = b ? "Continuous — Sync" : g ? `${l}:${c} · muted` : `${l}:${c} · ${p}/${c} active`,
     I = `${describeRaster(f)} · Mute pattern: the figure runs across the full Root Follow cycle while the segment pattern silences parts. Compressed: the figure is condensed into each active segment.`,
     E = (N) => {
       const W = readStepCount(N);
@@ -893,7 +893,7 @@ function gle({
             onAudioUploadAndCutFile: se,
             uploadTone: "material",
             sendToRootFollowDisabled: L,
-            sendToRootFollowLabel: L ? "Already in Root Follow Loop" : "an Root Follow Loop senden",
+            sendToRootFollowLabel: L ? "Already in Root Follow Loop" : "send to Root Follow Loop",
             onDeleteEntry: Ye,
             onDragStart: Ve,
             onDragOver: tt,
@@ -1780,7 +1780,7 @@ function Kle(e, t, n = Date.now()) {
   return Pr({
     ...e,
     id: Do("bass-clip", "workcopy", r),
-    name: `${e.name} Arbeitskopie`,
+    name: `${e.name} working copy`,
     events: e.events.map((a, o) => ({
       ...a,
       id: Do("workcopy", r, o),
@@ -1963,7 +1963,7 @@ function nce(e, t = {}) {
   return Pr({
     ...n,
     id: Do("bass-clip", "workcopy", "random", r.toString(36)),
-    name: `${n.name.replace(/ · Zufall \d+$/, "")} · Zufall ${String(r >>> 0).slice(-4)}`,
+    name: `${n.name.replace(/ · (?:Random|Zufall) \d+$/, "")} · Random ${String(r >>> 0).slice(-4)}`,
     events: g,
     generatorMeta: { ...n.generatorMeta, kind: "manual", seed: r, style: o, presetId: "randomized" }
   });

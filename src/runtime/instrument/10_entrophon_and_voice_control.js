@@ -45,10 +45,10 @@ const Gie = [
   iG = ["lowpass", "highpass", "bandpass", "notch"],
   sG = [
     { id: "default", label: "Raster-Standard" },
-    { id: "harmonic", label: "Harmonisch (2·3·4)" },
-    { id: "sub", label: "Sub (½·¼·Quinte)" },
-    { id: "bell", label: "Glocke (inharmonisch)" },
-    { id: "neutral", label: "Neutral (Terz·Septime)" }
+    { id: "harmonic", label: "Harmonic (2·3·4)" },
+    { id: "sub", label: "Sub (½·¼·fifth)" },
+    { id: "bell", label: "Bell (inharmonic)" },
+    { id: "neutral", label: "Neutral (third·seventh)" }
   ],
   Wie = {
     harmonic: { ratios: [2, 3, 4], gains: [0.2, 0.13, 0.08] },
@@ -1025,7 +1025,7 @@ function lse({ gridBase: e, gridTuning: t, waveSoundPreset: n, surface: r = "wav
         children: [
           u.jsx("div", {
             className: "text-[10px] text-neutral-400 uppercase tracking-widest mb-1",
-            children: "Klangprofil"
+            children: "Sound Profile"
           }),
           u.jsx("div", {
             className: "flex flex-wrap gap-1.5",

@@ -11,7 +11,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   const open=async()=>{await p.locator('[title*="Click: Open Grid Workbench"]').first().click();await p.waitForSelector('[data-xen-ratio-input]',{timeout:15000});await p.waitForTimeout(300)};
   const menu=p.locator('[data-xen-header-menu="grid"]'),input=p.locator('[data-xen-ratio-input]');
   const markers=()=>p.locator('[aria-label^="Tune marker"]').evaluateAll(els=>els.map(e=>e.getAttribute('aria-label')));
-  const title=()=>p.locator('label:has-text("Speichertitel") input').inputValue();
+  const title=()=>p.locator('label:has-text("Title for Saving") input').inputValue();
   const lib=()=>p.evaluate(()=>window.__xenProbe.draw.evalInBundle('JSON.stringify(FJ().map(t=>({label:t.label,family:t.family,kind:t.divisionKind,steps:t.stepCents,ratios:t.stepRatios||null})))')).then(JSON.parse);
   await open();
   // pick the built-in Just Intonation grid in the library: unmodified, it is already all ratios
@@ -21,11 +21,11 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   await input.fill('81/64');await input.press('Enter');await p.waitForTimeout(250);await input.fill('1001/1000');await input.press('Enter');await p.waitForTimeout(250);await input.fill('45/32');await input.press('Enter');await p.waitForTimeout(250);
   assert.match(await title(),/^15 CJI$/,'name says CJI, not CDO: '+await title());
   const m=await markers();assert.ok(m.some(x=>/ · 81\/64 · 407\.8c$/.test(x)),'marker aria carries ratio and cents: '+JSON.stringify(m));
-  const txt=await menu.innerText();assert.match(txt,/\n\d+ \(9\/8\)\n/,'rack label shows the fraction instead of cents');assert.match(txt,/15 Schritte\n15 CJI/,'classification line says CJI');
+  const txt=await menu.innerText();assert.match(txt,/\n\d+ \(9\/8\)\n/,'rack label shows the fraction instead of cents');assert.match(txt,/15 steps\n15 CJI/,'classification line says CJI');
   await p.locator('button',{hasText:/^Save$/}).click();await p.waitForTimeout(600);
   let l=await lib();let e=l.find(t=>t.label==='15 CJI');assert.ok(e,'saved: '+JSON.stringify(l.map(t=>t.label)));assert.equal(e.family,'cji');assert.equal(e.kind,'ratio');assert.equal(e.steps.length,15);
   assert.equal(e.ratios['407.8'],'81/64');assert.equal(e.ratios['1.7'],'1001/1000');assert.equal(e.ratios['203.9'],'9/8');assert.equal(e.ratios['551.3'],'11/8');assert.equal(Object.keys(e.ratios).length,14,'every step but the root has a fraction');
-  assert.match(await menu.innerText(),/15 CJI[\s\S]{0,40}CJI · Octave · 15 Schritte/,'library line says CJI');
+  assert.match(await menu.innerText(),/15 CJI[\s\S]{0,40}CJI · Octave · 15 steps/,'library line says CJI');
   // reload: kept, and opening it again shows fractions
   await p.reload();await p.waitForTimeout(3500);l=await lib();e=l.find(t=>t.label==='15 CJI');assert.ok(e&&e.ratios&&e.ratios['407.8']==='81/64','kept after reload');
   await open();await menu.locator('button',{hasText:/^15 CJI/}).first().click();await p.waitForTimeout(400);

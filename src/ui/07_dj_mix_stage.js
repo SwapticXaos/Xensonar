@@ -1481,7 +1481,7 @@ const __XenDjStage = (() => {
           'data-xen-nudge-jog': id,
           'data-motion': 'rest',
           tabIndex: 0,
-          'aria-label': fullName + ' schubsen / bremsen',
+          'aria-label': fullName + ' nudge / brake',
           'aria-valuetext': 'Offset ' + offsetLabel,
           title: 'Φ ' + offsetLabel + ' = offset to the room grid (B bar, S segment)\nDrag: → push (ahead), ← brake (back) · springs back, the offset stays\n←/→: fine · double-click: back onto the grid',
           onDoubleClick: () => setPhase(id, 0, 'jump'),

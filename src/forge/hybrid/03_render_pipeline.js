@@ -29,7 +29,7 @@ function __f352CreatePipeline(adapters,{maxBytes=96*1024*1024}={}){
   let synthetic=null,combined=donor;
   if(job.recipe.amount>0){
    synthetic=await stage('s:'+job.syntheticKey,"Cecilia Sound Body",async o=>{stats.syntheticRenders++;return adapters.synthetic(job,donor,o);},t,.44,.77);
-   combined=await stage('m:'+job.key,'Klangkombination',async o=>{stats.combinations++;return adapters.combine(job,donor,synthetic,o);},t,.77,.95);
+   combined=await stage('m:'+job.key,'Sound Combination',async o=>{stats.combinations++;return adapters.combine(job,donor,synthetic,o);},t,.77,.95);
   }
   check(t);const artifact={key:job.key,pcm:combined.pcm,sampleRate:job.sampleRate,durationSec:combined.pcm.length/job.sampleRate,
    material:donor.material,recipe:job.recipe,manifest:job.manifest,metrics:combined.metrics??{},stems:{donor:donor.pcm,synthetic:synthetic?.pcm??null},buffer:null,spectrum:null};

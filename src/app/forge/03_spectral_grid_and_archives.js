@@ -254,13 +254,13 @@ function yLe(e, t) {
         I,
         I ? `${I.customTunings.length} custom grid preset(s)` : "no custom grid presets"
       ),
-      Bn(yt.materialLibrary, E, E ? `${E.entries.length} Materialspuren` : "no materials"),
+      Bn(yt.materialLibrary, E, E ? `${E.entries.length} Material Tracks` : "no materials"),
       Bn(
         yt.rootFollowBank,
         F,
         F ? `${F.memberIds.length} Root-Follow-Loop(s)` : "no Root Follow bank"
       ),
-      Bn(yt.bassClipLibrary, L, L ? `${L.clips.length} Basslauf-Arbeitskopie(n)` : "no bass lines"),
+      Bn(yt.bassClipLibrary, L, L ? `${L.clips.length} bass line working copies` : "no bass lines"),
       Bn(yt.bassPatternLibrary, B, B ? `${B.clips.length} Bass-Pattern(s)` : "no bass patterns"),
       Bn(yt.bassPatterns, O, O ? `${O.clips.length} Bass-Pattern(s)` : "no bass patterns"),
       Bn(
@@ -273,12 +273,12 @@ function yLe(e, t) {
       Bn(
         yt.spectralForgeProjectLibrary,
         _,
-        _ ? `${_.projects.length} SpectralForge-Projekt(e)` : "no Spectral Forge projects"
+        _ ? `${_.projects.length} Spectral Forge projects` : "no Spectral Forge projects"
       ),
       Bn(
         yt.spectralForgeCustomStampLibrary,
         G,
-        G ? `${G.stamps.length} SpectralForge-Stempel` : "no Spectral Forge stamps"
+        G ? `${G.stamps.length} Spectral Forge stamps` : "no Spectral Forge stamps"
       ),
       Bn(
         yt.syntheticForgeSavedWorkspaceLibrary,
@@ -401,13 +401,13 @@ function SLe(e) {
         s,
         s ? `${s.customTunings.length} custom grid preset(s)` : "no custom grid presets"
       ),
-      Bn(yt.materialLibrary, l, l ? `${l.entries.length} Materialspuren` : "no materials"),
+      Bn(yt.materialLibrary, l, l ? `${l.entries.length} Material Tracks` : "no materials"),
       Bn(
         yt.rootFollowBank,
         c,
         c ? `${c.memberIds.length} Root-Follow-Loop(s)` : "no Root Follow bank"
       ),
-      Bn(yt.bassClipLibrary, d, d ? `${d.clips.length} Basslauf-Arbeitskopie(n)` : "no bass lines"),
+      Bn(yt.bassClipLibrary, d, d ? `${d.clips.length} bass line working copies` : "no bass lines"),
       Bn(yt.bassPatternLibrary, p, p ? `${p.clips.length} Bass-Pattern(s)` : "no bass patterns"),
       Bn(yt.bassPatterns, f, f ? `${f.clips.length} Bass-Pattern(s)` : "no bass patterns"),
       Bn(
@@ -420,12 +420,12 @@ function SLe(e) {
       Bn(
         yt.spectralForgeProjectLibrary,
         g,
-        g ? `${g.projects.length} SpectralForge-Projekt(e)` : "no Spectral Forge projects"
+        g ? `${g.projects.length} Spectral Forge projects` : "no Spectral Forge projects"
       ),
       Bn(
         yt.spectralForgeCustomStampLibrary,
         y,
-        y ? `${y.stamps.length} SpectralForge-Stempel` : "no Spectral Forge stamps"
+        y ? `${y.stamps.length} Spectral Forge stamps` : "no Spectral Forge stamps"
       ),
       Bn(
         yt.syntheticForgeSavedWorkspaceLibrary,
@@ -814,7 +814,7 @@ function GLe(e) {
 }
 function HLe(e) {
   const { archive: t, warnings: n } = e;
-  return `Workspace-Paket vorbereitet: ${t.samples.length} samples · ${t.projects.length} savede Projekte · ${t.gridLibrary?.customTunings.length ?? 0} Custom-Raster-Presets · ${t.materialLibrary?.entries.length ?? 0} Materialspuren · ${t.rootFollowBank?.memberIds.length ?? 0} Root-Follow-Loop(s) · ${t.bassClipLibrary?.clips.length ?? 0} Bass-Patterns/Bassläufe · ${t.drumConfigLibrary?.entries.length ?? 0} Drum-Patterns · ${t.spectralForgeProjects?.projects.length ?? 0} SpectralForge-Projekte · ${t.spectralForgeCustomStamps?.stamps.length ?? 0} SpectralForge-Stempel · ${t.syntheticForgeSavedWorkspaces?.projects.length ?? 0} savede SyntheticForge-Arbeitsstände · ${t.syntheticForgeCurrentWorkspace ? 1 : 0} offener SyntheticForge-Arbeitsstand · ${t.residentConstellations?.entries.length ?? 0} Room III constellations · ${t.browserLocalStorage?.entries.length ?? 0} Browser-Speicher-Einträge · ${t.donorLibrary?.presets.length ?? 0} donors · ${t.donorLibrary?.workspaces.length ?? 0} material recordings · ${t.donorLibrary?.assets.length ?? 0} Roh-Audio-Assets · ${t.forgeExperiment?.workspaces.length ?? 0} Forge-Experimentstände · ${t.forgeExperiment?.assets.length ?? 0} Forge-Audio-Assets${n.length ? ` · ${n.length} Hinweise` : ""}.`;
+  return `Workspace package prepared: ${t.samples.length} samples · ${t.projects.length} saved projects · ${t.gridLibrary?.customTunings.length ?? 0} custom Grid presets · ${t.materialLibrary?.entries.length ?? 0} Material Tracks · ${t.rootFollowBank?.memberIds.length ?? 0} Root Follow loop(s) · ${t.bassClipLibrary?.clips.length ?? 0} bass patterns / bass lines · ${t.drumConfigLibrary?.entries.length ?? 0} drum patterns · ${t.spectralForgeProjects?.projects.length ?? 0} Spectral Forge projects · ${t.spectralForgeCustomStamps?.stamps.length ?? 0} Spectral Forge stamps · ${t.syntheticForgeSavedWorkspaces?.projects.length ?? 0} saved Synthetic Forge workspaces · ${t.syntheticForgeCurrentWorkspace ? 1 : 0} open Synthetic Forge workspace · ${t.residentConstellations?.entries.length ?? 0} Room III constellations · ${t.browserLocalStorage?.entries.length ?? 0} browser storage entries · ${t.donorLibrary?.presets.length ?? 0} donors · ${t.donorLibrary?.workspaces.length ?? 0} material recordings · ${t.donorLibrary?.assets.length ?? 0} raw audio assets · ${t.forgeExperiment?.workspaces.length ?? 0} Forge experiment states · ${t.forgeExperiment?.assets.length ?? 0} Forge audio assets${n.length ? ` · ${n.length} notes` : ""}.`;
 }
 function DQ() {
   const e = IS(),
@@ -850,7 +850,7 @@ async function pB(e) {
       const I = await __xenP23SampleBlobStrict(k.id);
       if (!I)
         throw new Error(
-          `Paketstation: Sample-Audio fehlt im Browserspeicher: "${k.name}" (${k.id}). Stelle das Sample aus einer Sicherung wieder her, bevor du ein vollständiges Paket exportierst.`
+          `Package Station: sample audio is missing in browser storage: "${k.name}" (${k.id}). Restore the sample from a backup before you export a complete package.`
         );
       __XenPackageExportTraceP315.step("sample-encode-start", { bytes: I.size });
       const __sampleBase64P315 = Sw(await I.arrayBuffer());
@@ -905,7 +905,7 @@ async function pB(e) {
     } catch (k) {
       console.warn("[xensonar][workspace-archive][export][drum-config-library]", k);
       throw new Error(
-        "Paketstation: Drum-Pattern-Bibliothek konnte nicht vollständig gelesen werden: " +
+        "Package Station: the drum pattern library could not be read completely: " +
           (k?.message ?? String(k))
       );
     }
@@ -914,7 +914,7 @@ async function pB(e) {
     } catch (k) {
       console.warn("[xensonar][workspace-archive][export][spectral-forge-project-library]", k);
       throw new Error(
-        "Paketstation: Spectral-Forge-Projektbibliothek konnte nicht vollständig gelesen werden: " +
+        "Package Station: the Spectral Forge project library could not be read completely: " +
           (k?.message ?? String(k))
       );
     }
@@ -923,7 +923,7 @@ async function pB(e) {
     } catch (k) {
       console.warn("[xensonar][workspace-archive][export][spectral-forge-custom-stamp-library]", k);
       throw new Error(
-        "Paketstation: Spectral-Forge-Stempelbibliothek konnte nicht vollständig gelesen werden: " +
+        "Package Station: the Spectral Forge stamp library could not be read completely: " +
           (k?.message ?? String(k))
       );
     }
@@ -932,7 +932,7 @@ async function pB(e) {
     } catch (k) {
       console.warn("[xensonar][workspace-archive][export][spectral-forge-workspaces]", k);
       throw new Error(
-        "Paketstation: Synthetic-Forge-Workspacebibliothek konnte nicht vollständig gelesen werden: " +
+        "Package Station: the Synthetic Forge workspace library could not be read completely: " +
           (k?.message ?? String(k))
       );
     }
@@ -1006,7 +1006,7 @@ function __xenP313StationSnapshot(options = {}) {
   const projects = j7();
   if (__mlLibraryStorageProtected)
     throw new Error(
-      "Paketstation: Gespeicherte Melodic-Projekte sind nicht lesbar oder geschützt. Vollständiger Export abgebrochen; Originaldaten bleiben erhalten."
+      "Package Station: saved melodic projects cannot be read or are protected. Full export cancelled; the original data is kept."
     );
   const active = EQ();
   const composer = $n(active?.loopComposer?.tracks?.length ? active.loopComposer : oB(4));
@@ -1573,11 +1573,11 @@ async function __xenFlushWorkspace4(selection, options) {
         const detail = meta.snapshot?.()?.error;
         if (detail)
           throw Error(
-            "Paketstation: Working Session konnte nicht gespeichert werden (" +
+            "Package Station: the working session could not be saved (" +
               detail +
               "); " +
               actionLabel +
-              " abgebrochen."
+              " cancelled."
           );
       } else if (!meta.hasWorkingSession?.()) meta.flushWorkingCopy?.();
     }
@@ -1597,7 +1597,7 @@ async function __xenFlushWorkspace4(selection, options) {
     const status = __ForgeF33.materialIntakePersistenceStatus?.();
     if (status?.lastError)
       throw Error(
-        "Paketstation: Material Intake konnte nicht gespeichert werden: " + status.lastError
+        "Package Station: the Material Intake could not be saved: " + status.lastError
       );
   }
   if (
@@ -1612,7 +1612,7 @@ async function __xenFlushWorkspace4(selection, options) {
       await __f333Persistence.start?.();
     const result = await globalThis.__SpectralForgeF35?.saveExperiment?.();
     if (result === false)
-      throw Error("Paketstation: Aktuelles Forge-Experiment konnte nicht gespeichert werden.");
+      throw Error("Package Station: the current Forge experiment could not be saved.");
   }
   await new Promise((resolve) => setTimeout(resolve, 200));
 }

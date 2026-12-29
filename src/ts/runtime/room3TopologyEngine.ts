@@ -1754,8 +1754,8 @@ export function computeTopologyFrameMetrics(args: {
   const { nodes, cursor, tension, maxEnergy, activeNode } = args;
   const statusLine = activeNode
     ? maxEnergy > 0.9
-      ? `Strukturelle Resonanz: Myzel vibriert intensiv an [${activeNode.label}]`
-      : `Lokale Verdichtung um [${activeNode.label}]`
+      ? `Structural resonance: the mycelium vibrates intensely at [${activeNode.label}]`
+      : `Local condensation around [${activeNode.label}]`
     : 'Flowing Mycelium';
   const nodeEnergyByLabel = Object.fromEntries(nodes.map((n) => [n.label, n.energy]));
   const avgX = nodes.reduce((sum, n) => sum + n.x, 0) / Math.max(1, nodes.length);

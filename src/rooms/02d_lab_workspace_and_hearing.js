@@ -824,7 +824,7 @@ function __CGeHydrated({
           children: [
             u.jsx("span", {
               className: "uppercase tracking-[0.2em] text-neutral-500",
-              children: "Alternative Taktdeutungen"
+              children: "Alternative Meter Readings"
             }),
             lt.map((qe, mt) =>
               u.jsxs(
@@ -1617,7 +1617,7 @@ function __CGeHydrated({
                 : undefined,
             onPreview: async (J) => {
               if (!J?.source?.sourceAsset || !J?.selection?.fineLoopRange)
-                throw Error("Fehlende Donor-Maske");
+                throw Error("Missing Donor Mask");
               Id.stop();
               await Id.playLoop(J.source.sourceAsset, J.selection.fineLoopRange);
             },

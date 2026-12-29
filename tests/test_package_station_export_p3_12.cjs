@@ -49,7 +49,7 @@ function makePackageTest({records=[sample],blob=()=>new Blob([new Uint8Array([1,
  'a true missing blob must raise actionable error, not produce incomplete backup');
  // A complete workspace backup must fail closed if any persistent sub-library cannot be read.
  for(const [library,label] of [['drums','Drum'],['forgeProjects','Forge'],['forgeStamps','Stempel'],['synthetic','Synthetic']]){
-   await assert.rejects(makePackageTest({failLibrary:library}).run(),/Paketstation.*konnte nicht vollständig gelesen werden/,library+' must not be omitted from complete backup');
+   await assert.rejects(makePackageTest({failLibrary:library}).run(),/Package Station.*could not be read completely/,library+' must not be omitted from complete backup');
  }
  // Check the real donor-export bridge reports the human donor label for orphan links.
  const donorSrc=fs.readFileSync(path.join(root,'src/storage/02_donor_packages.js'),'utf8');

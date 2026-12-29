@@ -30,7 +30,7 @@ async function xHe(e) {
   return {
     buffer: await xt.renderToBuffer(t.spectralSelection, n.synthMode, n.waveformMix),
     renderMachineId: "spectral-raw-fallback",
-    renderMachineLabel: "Spectral Forge Rohbuffer",
+    renderMachineLabel: "Spectral Forge Raw Buffer",
     renderPath: "spectral-raw-fallback",
     sampleName: t.sampleName
   };
@@ -90,10 +90,10 @@ function RHe(e) {
   return (p.splice(d, 0, r), p);
 }
 function CHe(e) {
-  return e instanceof Error ? e.message : "Bibliotheksaktion fehlgeschlagen";
+  return e instanceof Error ? e.message : "Library action failed";
 }
 function kHe(e) {
-  return { selectedProjectId: e.id, projectName: e.name, libraryMessage: `gesichert · ${e.name}` };
+  return { selectedProjectId: e.id, projectName: e.name, libraryMessage: `saved · ${e.name}` };
 }
 function PHe(e, t) {
   return e.filter((n) => n !== t);

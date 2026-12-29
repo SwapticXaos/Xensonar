@@ -74,7 +74,7 @@ function nae({
     i = "px-3 py-2 border border-neutral-700 text-neutral-300 hover:bg-neutral-800",
   titleClassName: s = "text-2xl text-violet-100",
   descriptionClassName: l = "text-sm text-neutral-400",
-  backLabel: c = "Zurueck"
+  backLabel: c = "Back"
 }) {
   return u.jsxs("section", {
     className: o,
@@ -381,7 +381,7 @@ function Mae({ world: e, children: t, className: n = "", onSelectRoom: r }) {
 }
 const wae = (e) => __XenTs_roomRegistryAndWorlds.formatQuantizationSummary(e),
   Rae = ({
-    title: e = "Harmonischer Kontext",
+    title: e = "Harmonic Context",
     modeLabel: t,
     slice: n,
     rootHz: r,
@@ -802,7 +802,7 @@ function Vae({
           u.jsxs("div", {
             className: "border border-neutral-800 bg-black/40 p-2",
             children: [
-              "Integritaet: ",
+              "Integrity: ",
               u.jsxs("span", { className: "text-cyan-300", children: [E.integrity, "%"] })
             ]
           }),
@@ -883,7 +883,7 @@ function Vae({
             children: [
               u.jsxs("label", {
                 className: "block text-neutral-400 mb-1",
-                children: ["Pulse-Staerke: ", (k * 100).toFixed(0), "%"]
+                children: ["Pulse strength: ", (k * 100).toFixed(0), "%"]
               }),
               u.jsx(__XenRange, {
                 type: "range",

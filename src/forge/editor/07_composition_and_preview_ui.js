@@ -1775,7 +1775,7 @@ function p6e(e) {
       async (M) => {
         (e.setWorkflowBusy(!0),
           e.setWorkflowProgress(0.05),
-          e.setStatusMessage(`Dekodiere Audio ${M.name}...`));
+          e.setStatusMessage(`Decoding audio ${M.name}...`));
         try {
           const v = await Cg(M, (w) => e.setWorkflowProgress(w));
           (a({ file: M, source: v, startSec: 0, readMode: "legacy" }),
@@ -1860,7 +1860,7 @@ function p6e(e) {
       if (M) {
         (e.setWorkflowBusy(!0),
           e.setWorkflowProgress(0),
-          e.setStatusMessage(`Importiere Audio ${M.file.name}...`));
+          e.setStatusMessage(`Importing audio ${M.file.name}...`));
         try {
           (e.isPlaying && (xt.stop(), e.setIsPlaying(!1)), e.pushUndo());
           const v = sg(M.source, { startSec: M.startSec }),
@@ -1941,7 +1941,7 @@ function p6e(e) {
             e.setPlayheadPosition(0),
             e.setShowPlayheadMarker(!1),
             e.setStatusMessage(
-              `Image imported: ${v.imageWidth}×${v.imageHeight} → ${M.readMode === "legacy" ? "Legacy" : M.readMode === "contour" ? "Contour" : "Hybrid"} · ${M.fitMode === "crop" ? "Crop" : M.fitMode === "stretch" ? "Stretch" : M.fitMode === "containLeft" ? "align left" : "align right"} · ${M.hardContrast ? "hard contrast" : `Kontrast ${M.contrast.toFixed(2)}`}`
+              `Image imported: ${v.imageWidth}×${v.imageHeight} → ${M.readMode === "legacy" ? "Legacy" : M.readMode === "contour" ? "Contour" : "Hybrid"} · ${M.fitMode === "crop" ? "Crop" : M.fitMode === "stretch" ? "Stretch" : M.fitMode === "containLeft" ? "align left" : "align right"} · ${M.hardContrast ? "hard contrast" : `contrast ${M.contrast.toFixed(2)}`}`
             ),
             window.setTimeout(() => e.setStatusMessage(""), 2600),
             c());
@@ -2497,12 +2497,12 @@ function x6e(e) {
             `${name}.${flac ? "flac" : "wav"}`,
             "spectralForge/TransportBar.handleDownloadCurrentPreview"
           );
-          __f345Status(`${n()} als ${flac ? "FLAC" : "WAV"} heruntergeladen`);
+          __f345Status(`${n()} downloaded as ${flac ? "FLAC" : "WAV"}`);
           void 0;
         } catch (error) {
           console.error("Current hearing download error:", error);
           __f345Status(
-            `${n()}-${flac ? "FLAC" : "WAV"}-Download fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`
+            `${n()}-${flac ? "FLAC" : "WAV"} download failed: ${error instanceof Error ? error.message : String(error)}`
           );
           void 0;
         } finally {
@@ -2535,10 +2535,10 @@ function x6e(e) {
         const destinationLabel = root
           ? "Root Follow Loop"
           : pink
-            ? "pinke Spur im Melodic Loop"
+            ? "pink track in the Melodic Loop"
             : "Material Track";
         e.setWorkflowBusy(!0);
-        __f345Status(`${n()} an ${destinationLabel} senden …`);
+        __f345Status(`${n()} → ${destinationLabel} · sending …`);
         try {
           const selected = __ForgeNavigatorSample.current(),
             requestedName = __f333NavigatorTypedName();
@@ -2845,7 +2845,7 @@ function x6e(e) {
                 "Melodic room switch could not be dispatched; pending Carrier remains saved."
               );
           }
-          if (!pink) __f345Status(`${n()} an ${destinationLabel} übergeben · ${entry.name}`);
+          if (!pink) __f345Status(`${n()} → ${destinationLabel} · handed over · ${entry.name}`);
           return {
             ok: true,
             stage: pink ? "receiver-pending" : "bank-notified",
@@ -2880,7 +2880,7 @@ function x6e(e) {
       ]
     ),
     o = P.useCallback(async () => {
-      (e.setWorkflowBusy(!0), __f345Status("Exportiere Material (WAV + JSON)..."));
+      (e.setWorkflowBusy(!0), __f345Status("Exporting material (WAV + JSON)..."));
       try {
         const i = Xk(e.materialExport.name),
           s = Vt.getSnapshot().selected,

@@ -371,7 +371,7 @@ function sR(e, t) {
 const cE = {
   jazz: {
     id: "jazz",
-    label: "Pulsbogen",
+    label: "Pulse Arc",
     tuning: "12edo",
     baseHz: 220,
     rootLabel: "A",
@@ -431,7 +431,7 @@ const cE = {
   },
   jazz31: {
     id: "jazz31",
-    label: "31 EDO Mikrotonale Jazz-Komposition",
+    label: "31 EDO Microtonal Jazz Composition",
     tuning: "31edo",
     baseHz: 164.81,
     rootLabel: "E",
@@ -477,7 +477,7 @@ const cE = {
   },
   baroqueJi: {
     id: "baroqueJi",
-    label: "Barocke Fuge (Just Intonation)",
+    label: "Baroque Fugue (Just Intonation)",
     tuning: "ji",
     baseHz: 293.66,
     rootLabel: "D",

@@ -717,7 +717,7 @@
                 type: 'button',
                 className: 'xen-dj-eject-btn',
                 title: 'Remove the track from the live mix',
-                'aria-label': fullName + ' aus Mix entfernen',
+                'aria-label': fullName + ' remove from mix',
                 onClick: () => ejectDeck(id),
                 children: '×'
               })
@@ -882,7 +882,7 @@
                           u.jsx('button', {
                             type: 'button',
                             className: data.nudgeMode === 'vinyl' ? 'is-vinyl' : '',
-                            'aria-label': fullName + ' Nudge Modus',
+                            'aria-label': fullName + ' nudge mode',
                             title: 'Nudge physics: granular (pitch-stable) / vinyl (turntable)',
                             onClick: () => __XenMaterialVoiceMix.setMode(id, data.nudgeMode === 'vinyl' ? 'granular' : 'vinyl'),
                             children: data.nudgeMode === 'vinyl' ? 'Vinyl' : 'Granular'
@@ -1065,7 +1065,7 @@
                     type: 'button',
                     className: 'xen-dj-bus-power-btn ' + meta.cls + (engineOn ? ' is-on' : ''),
                     'aria-pressed': engineOn,
-                    title: fullTitle + (engineOn ? ' aktiv (klicken zum Stummschalten)' : ' inaktiv (klicken zum Aktivieren)'),
+                    title: fullTitle + (engineOn ? ' active (click to mute)' : ' inactive (click to activate)'),
                     onClick: () => update({ [meta.activeKey]: !engineOn }),
                     children: [
                       u.jsx('i', { className: 'xen-dj-bus-power-led', style: engineOn ? { background: accent } : undefined, 'aria-hidden': true }),

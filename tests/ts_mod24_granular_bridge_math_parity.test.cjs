@@ -92,8 +92,8 @@ const LEGACY = (() => {
         : u === 'coherent-body'
           ? 'coherent body interpretation'
           : u === 'transient-texture'
-            ? 'Transienten-Textur-Lesart'
-            : 'artikulierte Fragment-Lesart';
+            ? 'transient texture reading'
+            : 'articulated fragment reading';
     return {
       version: 1,
       route: t,
@@ -225,7 +225,7 @@ const LEGACY = (() => {
   const vG = (e) => P4(e) * (e.qualityMode === 'fragment' ? 1.35 : 1) * (0.82 + e.sourceSpread * 0.18) * Math.max(0.5, e.maxGrainsPerWindow / 32);
   const jse = (e) => {
     const t = vG(e);
-    return `${t < 1.35 ? 'direkt' : t < 2.4 ? 'live' : t < 3.6 ? 'koerper' : 'kante'} · ${t.toFixed(2)}`;
+    return `${t < 1.35 ? 'direct' : t < 2.4 ? 'live' : t < 3.6 ? 'body' : 'edge'} · ${t.toFixed(2)}`;
   };
   const AG = (e, t, n = 0.62) => {
     const r = Math.max(0, Math.min(1, n));
@@ -421,7 +421,7 @@ test('Mono PCM & stereo AudioBuffer analysis, JSON bridge roundtrip, tonal ancho
   }
   assert.deepEqual(TS.resolveTonalAnchor(null), { mode: 'flexible' });
   assert.deepEqual(TS.resolveTonalAnchor('220,5'), { mode: 'fixed-hz', rootHz: 220.5 });
-  assert.equal(TS.formatTonalAnchorBadge({ mode: 'flexible' }), 'flexibel');
+  assert.equal(TS.formatTonalAnchorBadge({ mode: 'flexible' }), 'flexible');
   assert.equal(TS.formatTonalAnchorBadge({ mode: 'fixed-hz', rootHz: 440 }), '440.0 Hz');
   assert.deepEqual(TS.createAudioCutUploadPayload('cut-upload', 'f.wav', 'drop', 12345), {
     eventType: 'cut-upload',

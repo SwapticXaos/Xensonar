@@ -86,7 +86,7 @@ function eVe({ compact = false } = {}) {
     try {
       const entry = await X7({ name, snapshot: createSnapshot() });
       setName(entry.name);
-      setSuccess("Gesichert · " + entry.name);
+      setSuccess("Saved · " + entry.name);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Project could not be saved");
     } finally {

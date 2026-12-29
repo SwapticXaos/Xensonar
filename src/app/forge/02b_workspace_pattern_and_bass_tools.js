@@ -239,7 +239,7 @@ function __XMEM02CNormalizeProjects(entries) {
     const composer = $n(entry.composer);
     loaded.push({
       id: entry.id,
-      name: String(entry.name || "Projekt"),
+      name: String(entry.name || "Project"),
       composer,
       patternVariants: Bi(entry.patternVariants ?? aB(composer)),
       patternLinks: Di(entry.patternLinks ?? nB(composer.tracks.map((track) => track.id))),
@@ -326,7 +326,7 @@ function j7() {
       const patternLinks = Di(entry.patternLinks ?? nB(composer.tracks.map((track) => track.id)));
       loaded.push({
         id: entry.id,
-        name: String(entry.name || "Projekt"),
+        name: String(entry.name || "Project"),
         composer,
         patternVariants,
         patternLinks,
@@ -380,8 +380,8 @@ function G7(projects) {
 function H7(e) {
   let t = 1;
   const n = new Set(e.map((r) => r.name));
-  for (; n.has(`Projekt ${t}`);) t += 1;
-  return `Projekt ${t}`;
+  for (; n.has(`Project ${t}`);) t += 1;
+  return `Project ${t}`;
 }
 /* TS-MOD-38: Workspace Archive Manifest & section aliases delegated to src/ts/runtime/melodicWorkspaceArchive.ts */
 const V7 = __XenTs_melodicWorkspaceArchive.MELODIC_WORKSPACE_ARCHIVE_FORMAT,
@@ -406,17 +406,17 @@ const sB = [
   { key: __f350RhythmStorageKey, label: "Last Drum/Bass Setup" },
   { key: "xensonar:donor-workbench:presets:v1", label: "Donor Workshop recipes" },
   { key: "xensonar:forge:hybrid-session:v2", label: "Forge Hybrid Session" },
-  { key: "xensonar:forge:combination-rack:v1", label: "Forge Kombination" },
+  { key: "xensonar:forge:combination-rack:v1", label: "Forge Combination" },
   { key: "xensonar:forge:active-library-donor:v1", label: "Selected donor" },
   { key: dF, label: "Custom Grid Presets" },
   { key: mF, label: "Custom Grid Rack" },
   { key: MT, label: "Bass Patterns / Bass Lines" },
-  { key: HS, label: "Root-Follow Bank" },
+  { key: HS, label: "Root Follow Bank" },
   { key: tR, label: "Root-Follow UI State" },
   { key: "xensonar-drum-pattern-playlist-v1", label: "Drum Pattern Playlist" },
   { key: EL, label: "Particle Sample Profiles" },
   { key: PT, label: "Room III Resident Constellations" },
-  { key: "xensonar.entrophonUnifiedSoundConfig.v116", label: "Entrophon Klangkonfiguration" },
+  { key: "xensonar.entrophonUnifiedSoundConfig.v116", label: "Entrophon Sound Configuration" },
   { key: "xensonar.rootFollow.granular.customSlot.v1", label: "Root-Follow Granular Custom Slot" },
   {
     key: "xensonar:grid-tuning-library:derived-v1",

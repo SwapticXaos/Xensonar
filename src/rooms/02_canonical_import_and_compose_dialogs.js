@@ -611,7 +611,7 @@ function tQe(e) {
   return e.tempoPitchLinked ? "Pitch/tempo linked" : `Free tempo · ${dD(e).toFixed(2)} s`;
 }
 function nQe(e) {
-  const t = e.tempoPitchLinked ? "" : ` · Tempo frei ${dD(e).toFixed(2)} s`;
+  const t = e.tempoPitchLinked ? "" : ` · tempo free ${dD(e).toFixed(2)} s`;
   return `${Xp(e)} · ${e.durationSec.toFixed(2)} s${t}`;
 }
 function rQe(e) {

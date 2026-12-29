@@ -1206,7 +1206,7 @@ function XQe(e) {
       i?.blob &&
         e
           .registerMelodicSampleFromBlob(i.blob, i.name || "sample.wav", {
-            successStatus: `${i.name || "Sample"} in Melodic Loop abgelegt.`,
+            successStatus: `${i.name || "Sample"} placed in the Melodic Loop.`,
             failureStatus: "Sample transfer to Melodic Loop failed."
           })
           .then((s) => {

@@ -12,7 +12,7 @@ function __createF352Recipe() {
     });
     const modes = Object.freeze([ {
         id: "parallel",
-        label: "Parallel · Klangschichten",
+        label: "Parallel · Sound Layers",
         description: "Donor and Cecilia follow the same figure. The blend crossfades between their sound bodies."
     }, {
         id: "spectral",

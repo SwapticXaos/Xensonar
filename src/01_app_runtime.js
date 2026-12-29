@@ -1055,7 +1055,7 @@ var __F350Donor=(()=>{
  const VERSION='donor-state-analysis-f3.55';
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,Number.isFinite(x)?x:a));
  const yieldTask=()=>new Promise(r=>setTimeout(r,0));
- const check=o=>{if(o?.isCancelled?.())throw new DOMException('Donor-Berechnung abgebrochen.','AbortError');};
+ const check=o=>{if(o?.isCancelled?.())throw new DOMException('Donor calculation cancelled.','AbortError');};
  const cache=new WeakMap();
  const fft=(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im,inverse=false)=>globalThis.__XenFFT.fft(re,im,inverse);
  function pitch(/** @type {Float32Array} */ samples,sr,center,hiRes=false){

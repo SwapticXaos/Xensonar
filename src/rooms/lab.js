@@ -291,14 +291,14 @@ function __f35622LibraryView({
       pageCount > 1
         ? u.jsxs("nav", {
             className: "f348-library-pages",
-            "aria-label": "Bibliotheksseiten",
+            "aria-label": "Library pages",
             children: [
               u.jsx("span", {
-                children: safePage + 1 + " / " + pageCount + " · " + matches.length + " Treffer"
+                children: safePage + 1 + " / " + pageCount + " · " + matches.length + " matches"
               }),
               u.jsx("button", {
                 type: "button",
-                "aria-label": "Vorherige Bibliotheksseite",
+                "aria-label": "Previous library page",
                 disabled: safePage === 0,
                 onClick: () => setPage((n) => Math.max(0, n - 1)),
                 children: "‹ Back"
@@ -308,7 +308,7 @@ function __f35622LibraryView({
                 "aria-label": "Next library page",
                 disabled: safePage >= pageCount - 1,
                 onClick: () => setPage((n) => Math.min(pageCount - 1, n + 1)),
-                children: "Weiter ›"
+                children: "Next ›"
               })
             ]
           })
@@ -374,7 +374,7 @@ function __f35622WorkbenchDock({ showLibrary, showRack, setShowLibrary, setShowR
                   u.jsxs("div", {
                     className: "f351-card-bar",
                     children: [
-                      u.jsx("span", { children: "02 / KLANGKOMBINATION" }),
+                      u.jsx("span", { children: "02 / SOUND COMBINATION" }),
                       action("Collapse", () => setShowRack(false), false, {
                         "aria-label": "Collapse Combination Rack"
                       })
@@ -854,14 +854,14 @@ function NU(e) {
       s.lineCount > 0 &&
       (s.activeDurationRatio >= 0.55 || s.coveredDurationBeats >= Math.max(1, s.totalBeats * 0.55)),
     c = [];
-  (n || c.push(`V2-Zeitvertrag abweichend: Δ ${t.toFixed(3)}s.`),
+  (n || c.push(`V2 time contract deviates: Δ ${t.toFixed(3)}s.`),
     o > 0.02 &&
       a < o * 0.45 &&
       c.push(`Skeleton only weakly covers the presence field: ${Po(a)} of ${Po(o)}.`),
     a > 0.02 &&
       r < a * 0.5 &&
-      c.push(`Binding verliert viele Skeleton-Zeitspalten: ${Po(r)} of ${Po(a)}.`),
-    i || c.push("V2-Render hat kaum messbare Energie."),
+      c.push(`Binding loses many Skeleton time columns: ${Po(r)} of ${Po(a)}.`),
+    i || c.push("The V2 render has hardly any measurable energy."),
     e.loopMetadata.rootFollowEligibility.mode === "synthetic" &&
       !l &&
       c.push(
@@ -886,14 +886,14 @@ function NU(e) {
         id: "v2_skeleton_coverage",
         label: "Carrier skeleton reads the field sufficiently",
         passed: o <= 0.002 || a >= o * 0.45,
-        detail: `Presence ${Po(o)} → Skeleton ${Po(a)} · Verlust ${Po(e.fieldCoverageContract.presenceToSkeletonLossRatio)}.`,
+        detail: `Presence ${Po(o)} → Skeleton ${Po(a)} · loss ${Po(e.fieldCoverageContract.presenceToSkeletonLossRatio)}.`,
         severity: o <= 0.002 || a >= o * 0.45 ? "info" : "warn"
       },
       {
         id: "v2_binding_coverage",
         label: "Binding reaches the interpreted shape",
         passed: a <= 0.002 || r >= a * 0.5,
-        detail: `Skeleton ${Po(a)} → Binding ${Po(r)} · Verlust ${Po(e.fieldCoverageContract.skeletonToBindingLossRatio)}.`,
+        detail: `Skeleton ${Po(a)} → Binding ${Po(r)} · loss ${Po(e.fieldCoverageContract.skeletonToBindingLossRatio)}.`,
         severity: a <= 0.002 || r >= a * 0.5 ? "info" : "warn"
       },
       {
@@ -918,7 +918,7 @@ function NU(e) {
         label: "Root Follow receives a synthetic V2 multi-line plan",
         passed: l || e.loopMetadata.rootFollowEligibility.mode !== "synthetic",
         detail: s
-          ? `${s.mode} · Linien ${s.lineCount} · tracks ${s.trackCount} · coverage ${s.coveredDurationBeats.toFixed(2)}/${s.totalBeats.toFixed(2)} beats (${Po(s.activeDurationRatio)}) · AudioBuffer ${s.usesAudioBuffer ? "ja" : "no"} · granular ${s.usesGranularPlayback ? "ja" : "no"} · samples ${s.usesSamplePresets ? "ja" : "no"}.`
+          ? `${s.mode} · lines ${s.lineCount} · tracks ${s.trackCount} · coverage ${s.coveredDurationBeats.toFixed(2)}/${s.totalBeats.toFixed(2)} beats (${Po(s.activeDurationRatio)}) · AudioBuffer ${s.usesAudioBuffer ? "yes" : "no"} · granular ${s.usesGranularPlayback ? "yes" : "no"} · samples ${s.usesSamplePresets ? "yes" : "no"}.`
           : "No Root Follow plan in the V2 report.",
         severity: l || e.loopMetadata.rootFollowEligibility.mode !== "synthetic" ? "info" : "warn"
       }
@@ -953,7 +953,7 @@ function NU(e) {
     },
     f = s
       ? s.lineCount +
-        " Linien · " +
+        " lines · " +
         s.coveredDurationBeats.toFixed(1) +
         "/" +
         s.totalBeats.toFixed(1) +

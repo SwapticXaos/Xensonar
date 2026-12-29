@@ -996,7 +996,7 @@ test('Package Station: isPureJson/encode/decode, selectionPlan DB handle reuse, 
   assert.deepEqual(JSON.parse(JSON.stringify(decToJson.custom)), { value: 7 }, 'Objects with prototype toJSON must take graph path, not silent JSON.stringify');
   await assert.rejects(
     () => roundTrip({ bad: { fn() {} } }),
-    /Nicht speicherbarer Wert/,
+    /cannot be stored/,
     'Own function properties must still be rejected by binary archive encoder'
   );
 

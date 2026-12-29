@@ -40,7 +40,7 @@ async function run(){
  let confirms=0,deletions=0;
  let r=await s.store.deleteReferencedLibraryEntry({kind:'drum',id:'A',name:'Kick A'},async()=>{deletions++;return true},()=>{confirms++;return false});
  assert.equal(r.status,'cancelled');assert.equal(confirms,1);assert.equal(deletions,0);assert.equal(s.read().saved[0].items.length,3);
- r=await s.store.deleteReferencedLibraryEntry({kind:'drum',id:'A',name:'Kick A'},async()=>{deletions++;return true},message=>{confirms++;assert.match(message,/2 Session-Projekt/);return true});
+ r=await s.store.deleteReferencedLibraryEntry({kind:'drum',id:'A',name:'Kick A'},async()=>{deletions++;return true},message=>{confirms++;assert.match(message,/2 session projects/);return true});
  assert.equal(r.status,'deleted');assert.equal(deletions,1);assert.equal(confirms,2);
  assert.deepEqual(s.read().saved.map(row=>row.items.map(item=>item.id)),[['B'],['M'],['Z']]);
  assert.deepEqual(s.read().items.map(item=>item.id),['B']);assert.deepEqual(s.read().activePalette.items.map(item=>item.id),['B']);

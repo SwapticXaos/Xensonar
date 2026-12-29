@@ -25,23 +25,23 @@ function __xenConfirmLibraryDeletion(_legacyPrompt,entry,impact,options={}){
   dialog.setAttribute('aria-describedby','xen-library-delete-details');
   const header=document.createElement('header');header.className='xen-library-delete-heading';
   const eyebrow=document.createElement('span');eyebrow.textContent='LIBRARY · DELETE';
-  const title=document.createElement('h2');title.id='xen-library-delete-title';title.textContent=String(entry?.name||entry?.id||'Bibliothekseintrag').slice(0,120);
+  const title=document.createElement('h2');title.id='xen-library-delete-title';title.textContent=String(entry?.name||entry?.id||'Library entry').slice(0,120);
   header.append(eyebrow,title);
   const body=document.createElement('div');body.className='xen-library-delete-body';body.id='xen-library-delete-details';
-  const question=document.createElement('strong');question.textContent='Aus der Bibliothek und allen Sessions löschen?';
+  const question=document.createElement('strong');question.textContent='Delete from the library and all sessions?';
   const makeParagraph=(content,className='')=>{const p=document.createElement('p');p.textContent=content;if(className)p.className=className;body.append(p)};
   body.append(question);
   const places=[];
-  if(impact?.savedProjectCount)places.push(impact.savedProjectCount+' gespeicherte'+(impact.savedProjectCount===1?'s Session-Projekt':' Session-Projekte'));
-  if(impact?.draftReferenceCount||impact?.liveReferenceCount||impact?.workingReferenceCount)places.push('aktuelle Session');
+  if(impact?.savedProjectCount)places.push(impact.savedProjectCount+' saved'+(impact.savedProjectCount===1?' session project':' session projects'));
+  if(impact?.draftReferenceCount||impact?.liveReferenceCount||impact?.workingReferenceCount)places.push('current session');
   if(impact?.quickReferenceCount)places.push('Quick Access');
   if(impact?.multitrackClipCount)places.push('Multitrack · '+impact.multitrackClipCount+(impact.multitrackClipCount===1?' Clip':' Clips'));
-  makeParagraph(places.length?'Verwendet in: '+places.join(' · ')+'.':'Dieser Eintrag wird dauerhaft aus der Bibliothek entfernt.');
-  if(impact?.multitrackClipCount)makeParagraph('Multitrack-Clips behalten ihren Platz, haben danach aber kein Audio mehr; der Mixdown meldet sie dann.');
-  makeParagraph('Zugehörige Session-Variationen werden ebenfalls entfernt. Andere, unabhängige Bibliothekseinträge bleiben erhalten.');
-  if(options.trash&&entry.kind==='drum')makeParagraph('Drum-Patterns werden aus der sichtbaren Bibliothek ausgeblendet; Factory-Klangdaten werden nicht physisch gelöscht.');
-  if(options.trash&&entry.kind==='rootFollow')makeParagraph('Root Follow wird aus der Bank entfernt; das zugrunde liegende Material bleibt erhalten.');
-  makeParagraph('Diese Löschung kann nicht mit Session-Undo rückgängig gemacht werden.','xen-library-delete-warning');
+  makeParagraph(places.length?'Used in: '+places.join(' · ')+'.':'This entry will be permanently removed from the library.');
+  if(impact?.multitrackClipCount)makeParagraph('Multitrack clips keep their place but have no audio afterwards; the mixdown then reports them.');
+  makeParagraph('Session variations that belong to it are removed too. Other, independent library entries are kept.');
+  if(options.trash&&entry.kind==='drum')makeParagraph('Drum patterns are hidden from the visible library; factory sound data is not physically deleted.');
+  if(options.trash&&entry.kind==='rootFollow')makeParagraph('Root Follow is removed from the bank; the underlying material is kept.');
+  makeParagraph('This deletion cannot be undone with Session Undo.','xen-library-delete-warning');
   const remember=options.trash?document.createElement('input'):null;
   if(remember){
    remember.type='checkbox';remember.id='xen-meta-trash-remember';
@@ -49,8 +49,8 @@ function __xenConfirmLibraryDeletion(_legacyPrompt,entry,impact,options={}){
    label.append(remember,document.createTextNode(" I know, don't ask me again"));body.append(label);
   }
   const actions=document.createElement('footer');actions.className='xen-library-delete-actions';
-  const cancel=document.createElement('button');cancel.type='button';cancel.className='xen-library-delete-cancel';cancel.textContent='Abbrechen';
-  const approve=document.createElement('button');approve.type='button';approve.className='xen-library-delete-approve';approve.textContent='Überall löschen';
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='xen-library-delete-cancel';cancel.textContent='Cancel';
+  const approve=document.createElement('button');approve.type='button';approve.className='xen-library-delete-approve';approve.textContent='Delete everywhere';
   actions.append(cancel,approve);dialog.append(header,body,actions);
   let settled=false;
   const finish=answer=>{if(settled)return;settled=true;
@@ -334,7 +334,7 @@ function __xenMetaEntryTooltip(/** @type {Xen.SessionItem} */ entry,/** @type {n
  const fromAdapter=__XenQuick.adapters.get(entry.kind)?.entries?.find(e=>String(e.id)===entry.id);
  const bars=__xenTimedBarsFromRecord(fromAdapter)??__xenTimedBarsFromRecord(entry);
  const name=String(fromAdapter?.name??entry.name);
- const info=bars===null?'Takte: —':'Takte: '+bars;
+ const info=bars===null?'Bars: —':'Bars: '+bars;
  return 'Slot '+slot+' · Hotkey: '+hotkey+' · '+name+' · '+info;
 }
 /* META-ORD-02: saved Sessions share the identical swap/insert geometry.
@@ -375,8 +375,8 @@ function __xenMetaSessionOrderPaint(/** @type {import('../ts/live/metaMenu').Ord
 function __xenMetaSessionOrderHud(/** @type {import('../ts/live/metaMenu').OrderTarget | null} */ target){
  if(!target)return '';
  const name=(/** @type {HTMLElement | null | undefined} */ row)=>row?.querySelector('.xen-meta-session-details strong')?.textContent||'–';
- if(target.operation==='swap')return ' · TAUSCHEN 🔄 '+name(target.swapRow);
- return ' · REINSCHIEBEN '+name(target.before?.row)+' 🔽 '+name(target.after?.row);
+ if(target.operation==='swap')return ' · SWAP 🔄 '+name(target.swapRow);
+ return ' · SHOVE IN '+name(target.before?.row)+' 🔽 '+name(target.after?.row);
 }
 
 /** @returns {import('../ts/live/metaMenu').LibraryOrderTarget | null} */
@@ -416,9 +416,9 @@ function __xenMetaLibraryOrderPaint(/** @type {import('../ts/live/metaMenu').Ord
 }
 function __xenMetaLibraryOrderHud(/** @type {import('../ts/live/metaMenu').OrderTarget | null} */ target){
  if(!target)return '';
- if(target.operation==='swap')return ' · TAUSCHEN 🔄 '+(target.swapRow?.querySelector('.xen-meta-source-name')?.textContent||target.targetId);
+ if(target.operation==='swap')return ' · SWAP 🔄 '+(target.swapRow?.querySelector('.xen-meta-source-name')?.textContent||target.targetId);
  const name=(/** @type {HTMLElement | null | undefined} */ row)=>row?.querySelector('.xen-meta-source-name')?.textContent||'–';
- return ' · REINSCHIEBEN '+name(target.before?.row)+' 🔽 '+name(target.after?.row);
+ return ' · SHOVE IN '+name(target.before?.row)+' 🔽 '+name(target.after?.row);
 }
 
 /** @param {string} kind @returns {import('../ts/live/metaMenu').LibraryRow[]} */
@@ -1371,7 +1371,7 @@ function __XenNativePeriodMarkerRack({editor,markers,selectedIndex,onSelect,onDr
   u.jsxs('div',{className:'w-16 shrink-0 text-[10px] text-fuchsia-100/60',children:[
    u.jsx('div',{className:'mb-2 uppercase tracking-[0.25em]',children:'Y'}),
    u.jsx('div',{children:editor.periodFamily==='tritave'?'Tritave':'Octave'}),
-   u.jsxs('div',{children:[editor.steps,' Schritte']}),
+   u.jsxs('div',{children:[editor.steps,' steps']}),
    u.jsx('div',{children:classification?.label||''})
   ]}),
   u.jsxs('div',{className:'flex-1 min-w-0',children:[

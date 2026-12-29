@@ -1331,7 +1331,7 @@
   const defs=definitions(effect);
   for(const [key,meta] of defs){
    if(meta.automatable!==false&&meta.automateAllowed!==false){
-    const label=displayText(meta.label||key);
+    const label=meta.label||key;
     this.laneSelect.append($('option',{value:key},label+(meta.unit?' · '+meta.unit:'')));
    }
   }
@@ -1351,7 +1351,7 @@
    return Math.round(v*p)/p;
   };
   for(const [key,meta] of defs){
-   const label=displayText(meta.label||key);
+   const label=meta.label||key;
    const opts=(dsp()?.graphOptions?.(node.type,key))||meta.options||null;
    const automatable=meta.automatable!==false&&meta.automateAllowed!==false;
    if(opts&&opts.length){
@@ -1583,7 +1583,7 @@
   if(!usable)return;
   if(this.modTargetEl){
    const meta=this.paramMeta();
-   this.modTargetEl.textContent='→ '+(meta?displayText(meta.label||key):key);
+   this.modTargetEl.textContent='→ '+(meta?.label||key);
   }
   this.modSourceEl.value=cfg.source||'env';
   this.modDepthEl.value=String(Math.round(cfg.depth||0));
@@ -1670,7 +1670,7 @@
   this.syncModStrip();
   this.requestMorphRefresh();
   const srcLabel=cfg.source==='env'?'Envelope':cfg.source==='bright'?'Brightness':cfg.source==='lfo'?`LFO (${cfg.cycles}×)`:'Forge Carrier';
-  this.setStatus(`Mod · ${displayText(meta.label||key)} ← ${srcLabel} (${cfg.depth>0?'+':''}${Math.round(cfg.depth)}%)`);
+  this.setStatus(`Mod · ${meta.label||key} ← ${srcLabel} (${cfg.depth>0?'+':''}${Math.round(cfg.depth)}%)`);
  }
  clearModulation(){
   const node=this.currentNode(),key=this.activeParam;
@@ -1722,7 +1722,7 @@
     return toSigned(this.denormalized(this.normalized(a.value,meta)*(1-t)+this.normalized(b.value,meta)*t,meta));
    });
   };
-  return {host,key:this.doc.id+':'+node.id+':'+key,title:(displayText(meta.label||key))+' · Morph',expand:()=>this.setFxFocus('morph'),read,
+  return {host,key:this.doc.id+':'+node.id+':'+key,title:(meta.label||key)+' · Morph',expand:()=>this.setFxFocus('morph'),read,
    capture:()=>this.laneHistory(),undo:()=>this.laneUndo(),canUndo:!!this.curveHistory?.length,
    commit:(signed,message)=>{
     if(!this.nodes.includes(node)||!this.overlay)return;
@@ -1735,7 +1735,7 @@
     }
     if(values.every(v=>Math.abs(Number(v)||0)<1e-7))delete node.automation[key];
     else node.automation[key]={interpolation:lane?.interpolation||'linear',points:[...steps.values()]};
-    this.invalidate();this.setStatus('MWCM · '+(message||`${displayText(meta.label||key)} painted`));this.requestMorphRefresh();
+    this.invalidate();this.setStatus('MWCM · '+(message||`${meta.label||key} painted`));this.requestMorphRefresh();
    }};
  }
  async render(){

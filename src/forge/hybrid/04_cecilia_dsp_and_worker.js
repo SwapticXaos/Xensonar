@@ -6,7 +6,7 @@ function __f347CeciliaDSPFactory(){
     const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
     const yieldTask = () => new Promise(r => setTimeout(r, 0));
     const check = o => { if (o?.isCancelled?.())
-        throw new DOMException('Klangberechnung abgebrochen.', 'AbortError'); };
+        throw new DOMException('Sound calculation cancelled.', 'AbortError'); };
     function fft(/** @type {Float64Array} */ re, /** @type {Float64Array} */ im, inverse = false) { return globalThis.__XenFFT.fft(re, im, inverse); }
     async function complement(donor, synth, sr, strength, options) {
         if (strength === 0)
@@ -170,7 +170,7 @@ async function __f352RenderCecilia(job, donor, options = {}) {
         for (let at = run.startSample; at < run.endSample; at++) {
             if (at % 4096 === 0) {
                 if (options.isCancelled?.())
-                    throw new DOMException('Cecilia-Berechnung abgebrochen.', 'AbortError');
+                    throw new DOMException('Cecilia calculation cancelled.', 'AbortError');
                 options.onProgress?.(done / Math.max(1, total));
                 await new Promise(r => setTimeout(r, 0));
             }

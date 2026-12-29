@@ -157,6 +157,7 @@ thunder_hpp01_plan.cjs
 thunder_lane_split.cjs
 thunder_q01_gesture_quantize.cjs
 tooltips_english.cjs
+ui_text_english.cjs
 ts_mod01_parity.test.cjs
 ts_mod02_nodal_parity.test.cjs
 ts_mod04_runtime_parity.test.cjs

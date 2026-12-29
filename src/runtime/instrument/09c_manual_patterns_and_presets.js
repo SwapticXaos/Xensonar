@@ -1004,7 +1004,7 @@ function Lie({
             children: [
               u.jsxs("span", {
                 className: "xen-effects-active-badge",
-                children: [enabledCount, " / 5 aktiv"]
+                children: [enabledCount, " / 5 active"]
               }),
               u.jsx("span", { className: "xen-effects-chevron", children: rackOpen ? "▴" : "▾" })
             ]
@@ -1330,7 +1330,7 @@ function Lie({
                         children: [
                           u.jsxs("label", {
                             className: "block text-xs text-neutral-400 mb-1",
-                            children: ["Breite ", (d.stereoWidth * 100).toFixed(0), "%"]
+                            children: ["Width ", (d.stereoWidth * 100).toFixed(0), "%"]
                           }),
                           u.jsx(__XenRange, {
                             type: "range",
@@ -1449,7 +1449,7 @@ function Lie({
                       u.jsxs("div", {
                         className: "border border-neutral-800 bg-neutral-950/40 px-2 py-1",
                         children: [
-                          "Breite ",
+                          "Width ",
                           u.jsxs("span", {
                             className: "text-neutral-300",
                             children: [(y.width * 100).toFixed(0), "%"]

@@ -218,7 +218,7 @@ function Qse({
           name: t.name,
           route: "direct-root-follow-audio"
         });
-        (r(P4(l, _.recommendedSettings, 0.72)), g("Raw-Audio-Fit eingemischt. " + _.summary));
+        (r(P4(l, _.recommendedSettings, 0.72)), g("Raw audio fit mixed in. " + _.summary));
       } catch {
         g("Analysis failed; current profile is preserved.");
       } finally {
@@ -336,7 +336,7 @@ function Qse({
                   children: [
                     u.jsx("div", {
                       className: "text-[10px] uppercase tracking-[0.25em] text-violet-200/70",
-                      children: "Klangcharakter"
+                      children: "Sound Character"
                     }),
                     u.jsx("div", {
                       className: "mt-2 grid grid-cols-3 gap-2 text-sm",
@@ -368,7 +368,7 @@ function Qse({
                   children: [
                     u.jsx("div", {
                       className: "text-[10px] uppercase tracking-[0.25em] text-violet-200/70",
-                      children: "Dichteprofil"
+                      children: "Density Profile"
                     }),
                     u.jsx("div", {
                       className: "mt-2 grid grid-cols-2 gap-2 text-xs",
@@ -400,7 +400,7 @@ function Qse({
                   children: [
                     u.jsx("div", {
                       className: "text-[10px] uppercase tracking-[0.25em] text-cyan-200/75",
-                      children: "Loopprofil"
+                      children: "Loop Profile"
                     }),
                     u.jsxs("div", {
                       className: "mt-2 grid grid-cols-2 gap-2 text-xs",
@@ -432,7 +432,7 @@ function Qse({
                           disabled: y || !t,
                           className:
                             "rounded border border-cyan-700/60 bg-cyan-950/30 px-2 py-2 text-cyan-50 hover:bg-cyan-950/45 disabled:cursor-not-allowed disabled:opacity-45",
-                          children: y ? "Analyzing …" : "Raw Audio fitten"
+                          children: y ? "Analyzing …" : "Fit Raw Audio"
                         }),
                         u.jsx("button", {
                           type: "button",
@@ -487,7 +487,7 @@ function Qse({
                   children: [
                     u.jsx("div", {
                       className: "text-[10px] uppercase tracking-[0.25em] text-violet-200/70",
-                      children: "Feinabstimmung"
+                      children: "Fine Tuning"
                     }),
                     u.jsx("div", {
                       className:
@@ -512,7 +512,7 @@ function Qse({
                           onValue: (_) => v("windowMs", _)
                         }),
                         T({
-                          label: "Abstand",
+                          label: "Spacing",
                           value: l.stepMs,
                           min: Un.stepMs.min,
                           max: Un.stepMs.max,
@@ -530,7 +530,7 @@ function Qse({
                           onValue: (_) => v("leadMs", _)
                         }),
                         T({
-                          label: "Startpuffer",
+                          label: "Start Buffer",
                           value: l.startLeadMs,
                           min: Un.startLeadMs.min,
                           max: Un.startLeadMs.max,
@@ -547,7 +547,7 @@ function Qse({
                           onValue: (_) => v("microDensity", _)
                         }),
                         T({
-                          label: "Quellfenster",
+                          label: "Source Window",
                           value: l.sourceSpread,
                           min: Un.sourceSpread.min,
                           max: Un.sourceSpread.max,
@@ -626,7 +626,7 @@ const {
   } = __XenTs_granularBridgeMath,
   Use =
     "Where the cursor enters the tuning grid sets the live loop anchor. At high grid steps, a sudden anchor change may cause clicks.",
-  Kse = "Flexibel (knistert manchmal)";
+  Kse = "Flexible (crackles sometimes)";
 function Zse({ entry: e, onSetAnchor: t, onStampCurrentAnchor: n }) {
   const r = $se(e?.rootHz ?? null),
     a = r.mode === eM.FIXED_HZ ? r.rootHz : null,
@@ -1045,7 +1045,7 @@ function T4({
   onAudioUploadAndCutFile: F,
   uploadTone: L = "material",
   sendToRootFollowDisabled: B = !1,
-  sendToRootFollowLabel: O = "an Root Follow Loop senden",
+  sendToRootFollowLabel: O = "send to Root Follow Loop",
   headerControl: T,
   detailControls: _,
   afterImportControls: G,
@@ -1237,7 +1237,7 @@ function T4({
                     L === "material" ? u.jsx(__XenArchivedMaterialPanel, {}) : null,
                     u.jsx("div", {
                       className: "mb-2 text-[10px] uppercase tracking-[0.25em] text-fuchsia-200/70",
-                      children: "Playlist ordnen"
+                      children: "Arrange Playlist"
                     }),
                     u.jsx("div", {
                       className: "mb-2 text-[10px] leading-relaxed text-fuchsia-100/75",
@@ -1559,7 +1559,7 @@ function L4({
               children: [
                 u.jsx("div", {
                   className: "mb-2 text-[10px] uppercase tracking-[0.25em] text-fuchsia-200/70",
-                  children: "Playlist ordnen"
+                  children: "Arrange Playlist"
                 }),
                 u.jsxs("div", {
                   className:

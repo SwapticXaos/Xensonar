@@ -67,7 +67,7 @@ const __XenWorkspaceResultProjectionP32=(()=>{
         switch(report.kind){
           case 'bank':return report.restored?` · ${report.restored} Root Follow loop(s) restored`:report.original?' · Root Follow bank without a valid Material Track':'';
           case 'legacy':return ` · ${report.restored} Root Follow loop(s) activated from older package marker`;
-          case 'cleared':return ' · Root-Follow-Bank geleert';
+          case 'cleared':return ' · Root Follow bank cleared';
           case 'none':return '';
           default:throw new TypeError('P3.3 unknown rootFollow kind: '+report.kind);
         }
@@ -77,7 +77,7 @@ const __XenWorkspaceResultProjectionP32=(()=>{
   }
   /** @param {{ settingsCount: number, summary: string, donor?: any, forge?: any, forgeApplied?: boolean }} opts */
   function tail({settingsCount,summary,donor,forge,forgeApplied}){
-    return `${settingsCount>0?' · Global sound and mix settings will be active after reload':''} · ${summary}${donor?` · ${donor.donorCount} donors · ${donor.workspaceCount} material recordings · ${donor.audioImported} raw audio assets restored`:''}${forge?` · ${forge.workspaceCount} Forge-Experimentstände · ${forge.audioImported} Forge-Audio-Assets${forge.activeWorkspaceImported?(forgeApplied?' · active Forge workspace restored':' · reopen Forge to activate'):''}`:''}`;
+    return `${settingsCount>0?' · Global sound and mix settings will be active after reload':''} · ${summary}${donor?` · ${donor.donorCount} donors · ${donor.workspaceCount} material recordings · ${donor.audioImported} raw audio assets restored`:''}${forge?` · ${forge.workspaceCount} Forge experiment states · ${forge.audioImported} Forge audio assets${forge.activeWorkspaceImported?(forgeApplied?' · active Forge workspace restored':' · reopen Forge to activate'):''}`:''}`;
   }
   /** @param {{ mode: string, sampleCount: number, projectCount: number, segments: Record<string, any>, tail: string }} opts */
   function status({mode,sampleCount,projectCount,segments,tail:ending}){

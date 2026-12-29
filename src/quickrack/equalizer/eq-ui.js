@@ -335,7 +335,7 @@ function __XenEQPanel({sourceKey,owner,onClose,expanded,setExpanded}) {
    u.jsx('button',{'aria-pressed':cfg.enabled,onClick:()=>change({enabled:!cfg.enabled}),children:cfg.enabled?'On':'Bypass'}),
    u.jsxs('div',{className:'xen-eq-mode',role:'group','aria-label':'EQ frequency mapping',children:[
     u.jsx('button',{'aria-label':'Raster EQ fixed frequency bands','aria-pressed':cfg.mode==='raster',title:'Fixed band centers. Cyan = drawn, white = actual filter level.',onClick:event=>{change({mode:'raster'});if(sourceKey==='keyboard:instrument')event.currentTarget.blur()},children:'Raster'}),
-    u.jsx('button',{'aria-label':'Adaptive EQ free filter allocation','aria-pressed':cfg.mode!=='raster',title:'Freie Kurvenanpassung. Filter werden dort gesetzt, wo sie den Kurvenfehler reduzieren.',onClick:event=>{change({mode:'adaptive'});if(sourceKey==='keyboard:instrument')event.currentTarget.blur()},children:'Adaptiv'})
+    u.jsx('button',{'aria-label':'Adaptive EQ free filter allocation','aria-pressed':cfg.mode!=='raster',title:'Free curve fitting. Filters are placed where they reduce the curve error.',onClick:event=>{change({mode:'adaptive'});if(sourceKey==='keyboard:instrument')event.currentTarget.blur()},children:'Adaptive'})
    ]}),
    u.jsxs('label',{children:['Bands ',u.jsx('input',{type:'number',min:4,max:24,step:1,value:cfg.bands,'aria-label':'EQ bands',onChange:e=>change({bands:Number(e.target.value)})})]}),
    u.jsx('button',{className:'xen-lane-window-toggle','aria-expanded':rangeOpen,'aria-label':'EQ gain window',onClick:()=>setRangeOpen(!rangeOpen),children:'Window'}),

@@ -2010,14 +2010,14 @@ function R4({
                 onClick: () => I(zie(f)),
                 className:
                   "rounded border border-neutral-700 bg-neutral-950 px-2 py-2 text-xs text-neutral-300 hover:bg-neutral-900",
-                children: "Gallopp"
+                children: "Gallop"
               }),
               u.jsx("button", {
                 type: "button",
                 onClick: () => I(jie(f)),
                 className:
                   "rounded border border-neutral-700 bg-neutral-950 px-2 py-2 text-xs text-neutral-300 hover:bg-neutral-900",
-                children: "Nachschlag"
+                children: "Afterbeat"
               })
             ]
           }),

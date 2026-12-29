@@ -144,7 +144,7 @@ async function OOe(/** @type {Xen.Props<'spectralData'>} */ e) {
     NOe({
       played: !0,
       ...r,
-      reason: `Pure Dieter · Rohklang (${n.valueSourceLabel})`,
+      reason: `Pure Dieter · Raw Sound (${n.valueSourceLabel})`,
       cacheHit: f.cacheHit
     })
   );

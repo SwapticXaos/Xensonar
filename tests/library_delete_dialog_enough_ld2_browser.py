@@ -29,8 +29,8 @@ with sync_playwright() as pw:
  centered:Math.abs((b.x+b.width/2)-document.documentElement.clientWidth/2)<10&&Math.abs((b.y+b.height/2)-innerHeight/2)<3,
  focus:document.activeElement.textContent,text:d.innerText,open:d.open};}''')
  assert before['open'] and before['centered'],before
- assert before['focus']=='Abbrechen',before
- assert 'Session-Undo' in before['text'] and '3 gespeicherte Session-Projekte' in before['text'],before
+ assert before['focus']=='Cancel',before
+ assert 'Session Undo' in before['text'] and '3 saved session projects' in before['text'],before
  page.evaluate("()=>{window.__LD2_hotkeyHits=0;window.addEventListener('keydown',()=>window.__LD2_hotkeyHits++);} ")
  page.keyboard.press('x')
  assert page.evaluate('window.__LD2_hotkeyHits')==0,'Instrument/global keyboard event leaked through modal'
@@ -56,7 +56,7 @@ with sync_playwright() as pw:
  return {dialogTop:b.top,dialogBottom:b.bottom,actionsBottom:a.bottom,viewport:innerHeight};}''')
  assert tiny['dialogTop']>=0 and tiny['dialogBottom']<=260 and tiny['actionsBottom']<=260,tiny
  page.set_viewport_size({'width':360,'height':390})
- page.get_by_role('button',name='Überall löschen').click()
+ page.get_by_role('button',name='Delete everywhere').click()
  page.wait_for_function('window.__LD2_answer === true')
  # Real DOM and stylesheet: ambient color animation AND reduced-motion state.
  animation=page.evaluate('''()=>{

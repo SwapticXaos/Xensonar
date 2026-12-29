@@ -82,7 +82,7 @@ function Hj({ open: e, onClose: t, onChoose: n }) {
               onClick: () => n('replace'),
               className: 'rounded-xl border border-rose-700/70 bg-rose-950/15 p-3 text-left text-rose-100 hover:bg-rose-950/30',
               children: [
-                u.jsx('div', { className: 'font-semibold', children: 'Ersetzend' }),
+                u.jsx('div', { className: 'font-semibold', children: 'Replace' }),
                 u.jsx('div', { className: 'mt-1 text-[11px] leading-relaxed text-rose-100/70', children: 'The existing working copy (or selected package categories) will be replaced.' }),
               ],
             }),

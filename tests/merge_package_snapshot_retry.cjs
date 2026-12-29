@@ -8,7 +8,7 @@ async function run(failures,unrelated=false){
  const scope={hooks:{flush:async()=>flushed++,capture:async()=>({revision:++captured})},
   checkAbort:()=>aborts++,yieldUI:async()=>{},trace:(stage,detail)=>traces.push({stage,detail}),
   observeWrites:()=>{guards++;return{assert(){},stop(){stops++}}},
-  exportSpool:async(name,runtime,validate)=>{assert.equal(name,'rollback');exported.push(runtime);attempt++;if(attempt<=failures)throw Error(unrelated?'QuotaExceededError':'Paketstation: Arbeitsstand wurde während der Sicherung geändert. Bitte erneut versuchen.');validate()},
+  exportSpool:async(name,runtime,validate)=>{assert.equal(name,'rollback');exported.push(runtime);attempt++;if(attempt<=failures)throw Error(unrelated?'QuotaExceededError':'Package Station: The working state was changed during the backup. Please try again.');validate()},
   walk:async()=>walked++,spool:async()=>({}),setTimeout:fn=>{fn();return 0},Promise,Error,String};
  vm.runInNewContext(source.slice(start,end)+'\nglobalThis.capture=captureRollbackSnapshot;',scope);
  let result,error;try{result=await scope.capture()}catch(e){error=e}

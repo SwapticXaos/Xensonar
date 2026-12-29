@@ -167,7 +167,7 @@ function __ForgeF38History() {
   return u.jsxs("div", {
     className: "flex flex-wrap items-center gap-1.5",
     role: "group",
-    "aria-label": "Werkbankverlauf",
+    "aria-label": "Workbench history",
     "data-forge-draw-history": "true",
     children: [
       u.jsx(__ForgeSpectrumToggle, {}),
@@ -175,7 +175,7 @@ function __ForgeF38History() {
         type: "button",
         onClick: undo,
         disabled: uN === 0,
-        title: ctx === "forge3_main" ? "Undo: Hauptpfad (Ctrl+Z)" : "Undo: Werkbank (Ctrl+Z)",
+        title: ctx === "forge3_main" ? "Undo: Main Path (Ctrl+Z)" : "Undo: Workbench (Ctrl+Z)",
         className:
           "h-7 rounded bg-gray-800 px-2 text-gray-200 hover:bg-gray-700 disabled:opacity-30",
         children: "↶ Undo"
@@ -1883,7 +1883,7 @@ function __f334ReceiveCarrier() {
     __f334Notice(
       "Pitch figure transferred · " +
         carrier.notes.length +
-        " Noten · " +
+        " notes · " +
         transfer.bars +
         " bars · carrier without body lens"
     );
@@ -1909,7 +1909,7 @@ function __f340SeekFromNavigator(position) {
   if (state.isPlaying && xt.isPlaying && xt.__f340PreviewSession?.buffer) {
     void xt
       .seekNormalized(at)
-      .catch((error) => console.warn("Spectral Forge Navigator Seek fehlgeschlagen", error));
+      .catch((error) => console.warn("Spectral Forge Navigator seek failed", error));
   }
   return true;
 }

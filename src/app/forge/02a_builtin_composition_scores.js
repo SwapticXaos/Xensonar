@@ -9,14 +9,14 @@
 const __XEN_BUILTIN_COMPOSITIONS = [
   {
     id: "builtin-31edo-microtonal-jazz",
-    name: "31 EDO Mikrotonale Jazz-Komposition",
+    name: "31 EDO Microtonal Jazz Composition",
     presetId: "jazz31",
     bars: 8
   },
   { id: "builtin-12edo-jazz", name: "12 EDO Jazz-Komposition", presetId: "jazz12", bars: 8 },
   {
     id: "builtin-ji-baroque-fugue",
-    name: "Barocke Fuge (Just Intonation)",
+    name: "Baroque Fugue (Just Intonation)",
     presetId: "baroqueJi",
     bars: 8
   }

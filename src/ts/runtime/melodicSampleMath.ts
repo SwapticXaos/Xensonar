@@ -194,7 +194,7 @@ export function estimatePitchDftFallback(buffer: MonoMixdownAudioBufferLike): nu
 export function formatBaseHzLabel(sample: SampleBaseHzDescriptor): string {
   if (sample.baseHz == null) return 'estimated pitch base not yet determined';
   if (sample.baseHzSource === 'manual') {
-    return `gesetzter Pitchanker ${sample.baseHz.toFixed(1)} Hz`;
+    return `set pitch anchor ${sample.baseHz.toFixed(1)} Hz`;
   }
   return `estimated pitch base ${sample.baseHz.toFixed(1)} Hz`;
 }

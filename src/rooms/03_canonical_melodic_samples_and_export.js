@@ -233,7 +233,7 @@ function eje(/** @type {Xen.LoopComposer} */ e, t) {
     } = t,
     d = c?.trackId ?? gx,
     p = c?.color ?? Jze,
-    f = r.name ? `Material · ${r.name}` : "Materialbasis";
+    f = r.name ? `Material · ${r.name}` : "Material Base";
   let b = e.tracks.find((A) => A.id === d) ?? null;
   (b ||
     (e.tracks.push(
@@ -960,13 +960,13 @@ function Sqe(/** @type {CanvasRenderingContext2D} */ e, t, n = {}) {
     (e.fillStyle = "rgba(236,254,255,0.86)"),
     (e.font = "11px ui-sans-serif, system-ui"),
     e.fillText(
-      `Drum Machine · ${t.useCustom ? "Custom Grid" : "Preset im Grid"} · ${GL(t)} Hits`,
+      `Drum Machine · ${t.useCustom ? "Custom Grid" : "Preset in the Grid"} · ${GL(t)} Hits`,
       10,
       15
     ),
     (e.fillStyle = "rgba(148,163,184,0.8)"),
     e.fillText(
-      `${b} bars · ${g} Segmente/Takt · Sicht ${(p * 100).toFixed(0)}–${(f * 100).toFixed(0)} %`,
+      `${b} bars · ${g} segments/bar · view ${(p * 100).toFixed(0)}–${(f * 100).toFixed(0)} %`,
       10,
       28
     ));
@@ -1395,7 +1395,7 @@ function Qqe(/** @type {Xen.Props<'loopComposer'>} */ e) {
         ((p.segmentCount = d),
           (p.timeGuideMarkers = ll(p.bars, p.beatsPerBar, d)),
           (p.notes = p.notes.map((f) => pr(p, { ...f }))));
-      }, `Melodic Loop: ${d} Taktsegmente.`);
+      }, `Melodic Loop: ${d} bar segments.`);
     },
     refreshSelectionFromBox: (c, d = !1) => {
       const p = e.loopComposer.notes.filter((f) => T7(e.loopComposer, f, c)).map((f) => f.id);

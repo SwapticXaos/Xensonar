@@ -831,7 +831,7 @@ function DUe(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) 
                 E.id === R.id ? { ...E, muted: !E.muted } : { ...E }
               );
             },
-            R.muted ? "Cut markers re-enabled." : "Schnittmarker stumm geschaltet."
+            R.muted ? "Cut markers re-enabled." : "Cut markers muted."
           );
           return;
         }
@@ -1027,7 +1027,7 @@ function DUe(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) 
             (I.notes.push(...k.map((E) => pr(I, { ...E }))),
               (I.selectedTrackId = R.id),
               (I.selectedNoteId = k[0]?.id ?? null));
-          }, `Akkord gesetzt (${e.chordVoicing}, Shift-Klick, Strum ${e.chordStrumSteps}).`));
+          }, `Chord placed (${e.chordVoicing}, Shift+click, strum ${e.chordStrumSteps}).`));
         return;
       }
       if (y.note) {
@@ -1137,7 +1137,7 @@ function DUe(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) 
             (I.selectedTrackId = M.trackId),
             (I.selectedNoteId = E.id),
             (R = E.id));
-        }, `${k} kopiert.`),
+        }, `${k} copied.`),
           e.setComposerSelectionBox(null),
           R && e.setSelectedLoopNoteIds([R]),
           e.previewComposerGesture({
@@ -1691,7 +1691,7 @@ function jUe(e) {
     onRandomizeDrum: e.randomizeDrumComputer,
     onClearDrum: e.clearDrumComputer,
     onPreviewDrum: () => void e.startDrumPreview("none"),
-    onStopDrumPreview: () => e.stopAllForge2Preview("Drum-Vorschau gestoppt."),
+    onStopDrumPreview: () => e.stopAllForge2Preview("Drum preview stopped."),
     onSendDrumToXensonar: () => void e.exportDrumComputerToXensonar(),
     onDrumCanvasMouseDown: e.handleDrumComputerDown,
     onStartDrumNavigatorDrag: e.startDrumNavigatorDrag,

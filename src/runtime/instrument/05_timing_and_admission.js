@@ -1463,7 +1463,7 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
     open && !chooseMode && contentsOpen
       ? u.jsxs("aside", {
           id: "xen-package-contents",
-          "aria-label": "Paketinhalt",
+          "aria-label": "Package Contents",
           "data-xen-package-selection": true,
           className:
             "xen-package-selection-panel rounded-2xl border border-cyan-800/70 bg-neutral-950/95 p-2 shadow-2xl shadow-black/60 backdrop-blur",
@@ -1471,16 +1471,16 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
             u.jsxs("div", {
               className: "xen-package-selection-heading",
               children: [
-                u.jsx("strong", { children: "Paketinhalt" }),
+                u.jsx("strong", { children: "Package Contents" }),
                 u.jsx("span", { children: selectedCount + " / " + catalogue.ids.length })
               ]
             }),
             u.jsxs("div", {
               className: "xen-package-selection-tools",
               children: [
-                shortcut("Alle", "Alle Rubriken auswählen", () => change(catalogue.all())),
-                shortcut("Keine", "Alle Rubriken abwählen", () => change(catalogue.none())),
-                shortcut("Invertieren", "Gesamte Auswahl invertieren", () =>
+                shortcut("All", "Select all categories", () => change(catalogue.all())),
+                shortcut("None", "Deselect all categories", () => change(catalogue.none())),
+                shortcut("Invert", "Invert the whole selection", () =>
                   change((previous) =>
                     Object.fromEntries(catalogue.ids.map((id) => [id, !previous[id]]))
                   )
@@ -1508,7 +1508,7 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
                                 if (el) el.indeterminate = count > 0 && count < ids.length;
                               },
                               disabled: busy,
-                              "aria-label": group.label + " auswählen",
+                              "aria-label": "Select " + group.label,
                               onChange: (event) => {
                                 const checked = event.target.checked;
                                 change((previous) => ({
@@ -1520,8 +1520,8 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
                             u.jsx("span", { children: group.label })
                           ]
                         }),
-                        shortcut("Nur", "Nur " + group.label, () => only(ids)),
-                        shortcut("Außer", "Alles außer " + group.label, () => except(ids))
+                        shortcut("Only", "Only " + group.label, () => only(ids)),
+                        shortcut("Except", "Everything except " + group.label, () => except(ids))
                       ]
                     }),
                     ...group.items.map(([id, label]) =>
@@ -1545,8 +1545,8 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
                                 u.jsx("span", { children: label })
                               ]
                             }),
-                            shortcut("Nur", "Nur " + label, () => only([id])),
-                            shortcut("Außer", "Alles außer " + label, () => except([id]))
+                            shortcut("Only", "Only " + label, () => only([id])),
+                            shortcut("Except", "Everything except " + label, () => except([id]))
                           ]
                         },
                         id
@@ -1559,12 +1559,12 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
             }),
             u.jsx("div", {
               className: "xen-package-selection-note",
-              children: "Nur ausdrücklich verknüpfte Audiodaten und Instrumente kommen mit."
+              children: "Only explicitly linked audio data and instruments are included."
             }),
             selection.unusedAssets
               ? u.jsx("div", {
                   className: "xen-package-selection-note",
-                  children: "Unbenutzte Forge-Audios können das Paket stark vergrößern."
+                  children: "Unused Forge audio can make the package much larger."
                 })
               : null
           ]
@@ -1738,8 +1738,8 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
                               ? u.jsx("div", {
                                   className: "mt-0.5 text-[10px] text-emerald-100/60",
                                   children:
-                                    `${download.summary.records} ${download.summary.records === 1 ? "Datensatz" : "Datensätze"}` +
-                                    (download.summary.complete ? " · Vollständig" : " · Auswahl")
+                                    `${download.summary.records} ${download.summary.records === 1 ? "record" : "records"}` +
+                                    (download.summary.complete ? " · Complete" : " · Selection")
                                 })
                               : null,
                             u.jsxs("label", {

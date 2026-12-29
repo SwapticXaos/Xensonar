@@ -16,7 +16,7 @@ function __createXenPackageStation4(env=globalThis) {
  const legacyKeys=new Set(['forge-donor-presets-f317','forge-donor-recipes-f3563','forge-history-pages-v1']);
  const dataKey=k=>(owned(k)||legacyKeys.has(k))&&!/^xensonar(?::package-station:|\.package-import\.|\.melodic-project-reservations\.|-last-workspace-package-import-ledger)/i.test(k);
  const dbKey=n=>owned(n)&&!TEMP_DBS.has(n);
- const fail=s=>{throw Error('Paketstation: '+s)};
+ const fail=s=>{throw Error('Package Station: '+s)};
  const check=(v,s)=>{if(!v)fail(s)};
  const yieldUI=()=>new Promise(r=>setTimeout(r,0));
  let hooks={},busy=false,inPreview=false,aborted=false,dialog=null,lastProgress=0;
@@ -31,7 +31,7 @@ function __createXenPackageStation4(env=globalThis) {
  const stats={bytes:0,records:0,databases:0,maxChunk:0,maxRecordBinary:0};
  const fmtBytes=n=>n>=1073741824?(n/1073741824).toFixed(2)+' GB':n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?(n/1024).toFixed(1)+' KB':n+' B';
  const trace=(stage,detail={})=>{if(inPreview)return;note(stage,detail);hooks.trace?.step(stage,detail);if(dialog&&Date.now()-lastProgress>100){lastProgress=Date.now();dialog.text.textContent=stage+' · '+fmtBytes(stats.bytes)+' · '+stats.records+' records';}};
- function checkAbort(){if(aborted){const e=Error('Paketstation: Vorgang abgebrochen.');e.name='AbortError';throw e}}
+ function checkAbort(){if(aborted){const e=Error('Package Station: operation cancelled.');e.name='AbortError';throw e}}
  function progress(title){
   if(!env.document)return ()=>{};
   const outer=env.document.createElement('div');outer.setAttribute('role','dialog');outer.setAttribute('aria-modal','true');
@@ -49,13 +49,13 @@ function __createXenPackageStation4(env=globalThis) {
   if(dialog&&env.document){
    return await new Promise(resolve=>{
     const prevHeading=dialog.heading.textContent,prevText=dialog.text.textContent,prevWhiteSpace=dialog.text.style.whiteSpace;
-    dialog.heading.textContent='Package Station · Import bestätigen';
+    dialog.heading.textContent='Package Station · Confirm import';
     dialog.text.style.whiteSpace='pre-line';
     dialog.text.textContent=message;
     dialog.cancel.style.display='none';
     const row=env.document.createElement('div');row.style.cssText='display:flex;gap:10px;margin-top:14px;flex-wrap:wrap';
-    const ok=env.document.createElement('button');ok.type='button';ok.textContent='Importieren';ok.style.cssText='padding:9px 20px;background:#78350f;color:#fef3c7;border:1px solid #d97706;border-radius:8px;font-weight:600;cursor:pointer';
-    const no=env.document.createElement('button');no.type='button';no.textContent='Abbrechen';no.style.cssText='padding:9px 20px;background:#173841;color:#d5fcff;border:1px solid #3e818b;border-radius:8px;cursor:pointer';
+    const ok=env.document.createElement('button');ok.type='button';ok.textContent='Import';ok.style.cssText='padding:9px 20px;background:#78350f;color:#fef3c7;border:1px solid #d97706;border-radius:8px;font-weight:600;cursor:pointer';
+    const no=env.document.createElement('button');no.type='button';no.textContent='Cancel';no.style.cssText='padding:9px 20px;background:#173841;color:#d5fcff;border:1px solid #3e818b;border-radius:8px;cursor:pointer';
     let settled=false;
     const finish=answer=>{
      if(settled)return;settled=true;
@@ -95,7 +95,7 @@ function __createXenPackageStation4(env=globalThis) {
    idb:env.indexedDB||null,
    onUpgrade:upgrade?(db,e,t)=>upgrade(db,t,e):null,
    openErrorMessage:'IndexedDB open failed',
-   blockedMessage:'Paketstation: Datenbank blockiert. Andere XenSonar-Tabs derselben Datei schließen.'
+   blockedMessage:'Package Station: the database is blocked. Close other XenSonar tabs of the same file.'
   });
  }
  async function tx(/** @type {IDBDatabase} */ db,store,mode,run){
@@ -119,19 +119,19 @@ function __createXenPackageStation4(env=globalThis) {
   }
   if(write){
    await removeSpool(name);let n=0,size=0;
-   return {kind:'idb',name,async write(b){checkAbort();const blob=b instanceof Blob?b:new Blob([b]);check(blob.size<=CHUNK+64,'Interner Schreibblock zu groß.');await transportIO('chunks','readwrite',s=>s.put({name,n:n++,blob}));size+=blob.size},async close(){await transportIO('files','readwrite',s=>s.put({name,size,count:n}));return spool(name)},async abort(){await removeSpool(name)}};
+   return {kind:'idb',name,async write(b){checkAbort();const blob=b instanceof Blob?b:new Blob([b]);check(blob.size<=CHUNK+64,'Internal write block too large.');await transportIO('chunks','readwrite',s=>s.put({name,n:n++,blob}));size+=blob.size},async close(){await transportIO('files','readwrite',s=>s.put({name,size,count:n}));return spool(name)},async abort(){await removeSpool(name)}};
   }
-  const meta=await transportIO('files','readonly',(s,set)=>{const r=s.get(name);r.onsuccess=()=>set(r.result)});check(meta,'Sicherungsdatei im Zwischenspeicher fehlt.');
+  const meta=await transportIO('files','readonly',(s,set)=>{const r=s.get(name);r.onsuccess=()=>set(r.result)});check(meta,'Backup file is missing in the intermediate storage.');
   // Chunk sizes vary (frame headers/payloads). Keep only their small offsets in RAM.
   const index=[];let offset=0;
-  for(let i=0;i<meta.count;i++){const row=await transportIO('chunks','readonly',(s,set)=>{const r=s.get([name,i]);r.onsuccess=()=>set(r.result)});check(row,'Sicherungsblock fehlt.');index.push({offset,size:row.blob.size});offset+=row.blob.size}
-  check(offset===meta.size,'Unvollständige Sicherungsdatei.');
+  for(let i=0;i<meta.count;i++){const row=await transportIO('chunks','readonly',(s,set)=>{const r=s.get([name,i]);r.onsuccess=()=>set(r.result)});check(row,'Backup block is missing.');index.push({offset,size:row.blob.size});offset+=row.blob.size}
+  check(offset===meta.size,'Incomplete backup file.');
   const slice=async(o,len)=>{const parts=[];let remaining=len;
    let lo=0,hi=index.length;while(lo<hi){const m=(lo+hi)>>1;if(index[m].offset+index[m].size<=o)lo=m+1;else hi=m}
    for(let i=lo;i<index.length&&remaining>0;i++){
     const at=index[i],row=await transportIO('chunks','readonly',(s,set)=>{const r=s.get([name,i]);r.onsuccess=()=>set(r.result)}),start=Math.max(0,o-at.offset),take=Math.min(at.size-start,remaining);
     parts.push(row.blob.slice(start,start+take));o+=take;remaining-=take;
-   }check(remaining===0,'Abgeschnittene Sicherungsdatei.');return new Blob(parts)
+   }check(remaining===0,'Backup file is cut off.');return new Blob(parts)
   };
   return {kind:'idb',name,size:meta.size,slice,read:async(o,n)=>new Uint8Array(await (await slice(o,n)).arrayBuffer()),remove:()=>removeSpool(name)};
  }
@@ -146,7 +146,7 @@ function __createXenPackageStation4(env=globalThis) {
   async function flush(){if(used){await sink.write(pending.subarray(0,used));pending=new Uint8Array(CHUNK);used=0}}
   async function output(/** @type {Uint8Array} */ bytes){for(let at=0;at<bytes.length;){const take=Math.min(CHUNK-used,bytes.length-at);pending.set(bytes.subarray(at,at+take),used);used+=take;at+=take;if(used===CHUNK)await flush()}}
   await output(te.encode(MAGIC));let checksum=0xffffffff,frames=0;
-  async function frame(tag,payload){checkAbort();const b=payload instanceof Uint8Array?payload:te.encode(JSON.stringify(payload));check(b.byteLength<=CHUNK,'Metadatenblock zu groß.');
+  async function frame(tag,payload){checkAbort();const b=payload instanceof Uint8Array?payload:te.encode(JSON.stringify(payload));check(b.byteLength<=CHUNK,'Metadata block too large.');
    const head=new Uint8Array(9);head[0]=tag;new DataView(head.buffer).setUint32(1,b.length,true);new DataView(head.buffer).setUint32(5,(crc(b)^0xffffffff)>>>0,true);
    checksum=crc(b,crc(head,checksum));frames++;stats.bytes+=head.length+b.length;stats.maxChunk=Math.max(stats.maxChunk,b.length);
    await output(head);await output(b);
@@ -156,19 +156,19 @@ function __createXenPackageStation4(env=globalThis) {
  }
  function reader(src){let offset=MAGIC.length,checksum=0xffffffff,frames=0,cache=null,cacheAt=-1;
   async function read(at,length){
-   check(at>=0&&length>=0&&at+length<=src.size,'Archivblock abgeschnitten.');
+   check(at>=0&&length>=0&&at+length<=src.size,'Archive block is cut off.');
    if(cache&&at>=cacheAt&&at+length<=cacheAt+cache.length)return cache.subarray(at-cacheAt,at-cacheAt+length);
    if(length===0)return new Uint8Array();
    const out=new Uint8Array(length);let pos=0;
-   while(pos<length){if(!cache||at<cacheAt||at>=cacheAt+cache.length){cacheAt=at;cache=await src.read(at,Math.min(CHUNK,src.size-at));check(cache.length>0,'Archiv abgeschnitten.')}
+   while(pos<length){if(!cache||at<cacheAt||at>=cacheAt+cache.length){cacheAt=at;cache=await src.read(at,Math.min(CHUNK,src.size-at));check(cache.length>0,'Archive is cut off.')}
     const take=Math.min(length-pos,cacheAt+cache.length-at);out.set(cache.subarray(at-cacheAt,at-cacheAt+take),pos);at+=take;pos+=take;
    }return out;
   }
-  return {async init(){check(td.decode(await read(0,MAGIC.length))===MAGIC,'Unbekanntes Archivformat.')},get offset(){return offset},
-   async next(){checkAbort();check(offset+9<=src.size,'Archiv unvollständig: Abschluss oder Block fehlt.');const head=await read(offset,9),dv=new DataView(head.buffer,head.byteOffset,head.byteLength),tag=head[0],len=dv.getUint32(1,true),expected=dv.getUint32(5,true);offset+=9;
-    check([1,2,3].includes(tag)&&len<=CHUNK&&offset+len<=src.size,'Ungültiger Archivblock.');const start=offset,b=await read(offset,len);offset+=len;
-    check(((crc(b)^0xffffffff)>>>0)===expected,'Prüfsumme stimmt nicht. Originaldaten bleiben geschützt.');
-    if(tag===3){const foot=JSON.parse(td.decode(b));check(foot.checksum===((checksum^0xffffffff)>>>0)&&foot.frames===frames&&offset===src.size,'Archivabschluss stimmt nicht.');return {tag,value:foot}}
+  return {async init(){check(td.decode(await read(0,MAGIC.length))===MAGIC,'Unknown archive format.')},get offset(){return offset},
+   async next(){checkAbort();check(offset+9<=src.size,'Archive incomplete: the end or a block is missing.');const head=await read(offset,9),dv=new DataView(head.buffer,head.byteOffset,head.byteLength),tag=head[0],len=dv.getUint32(1,true),expected=dv.getUint32(5,true);offset+=9;
+    check([1,2,3].includes(tag)&&len<=CHUNK&&offset+len<=src.size,'Invalid archive block.');const start=offset,b=await read(offset,len);offset+=len;
+    check(((crc(b)^0xffffffff)>>>0)===expected,'Checksum does not match. The original data stays protected.');
+    if(tag===3){const foot=JSON.parse(td.decode(b));check(foot.checksum===((checksum^0xffffffff)>>>0)&&foot.frames===frames&&offset===src.size,'End of archive does not match.');return {tag,value:foot}}
     checksum=crc(b,crc(head,checksum));frames++;stats.bytes=offset;
     return tag===1?{tag,value:JSON.parse(td.decode(b))}:{tag,bytes:b,slice:()=>src.slice(start,len)};
    }};
@@ -232,7 +232,7 @@ function __createXenPackageStation4(env=globalThis) {
     await token({t:'string',length:v.length});
     for(let i=0;i<v.length;){let end=Math.min(v.length,i+32768);if(end<v.length&&/[\uD800-\uDBFF]/.test(v[end-1]))end--;await token({t:'text',v:v.slice(i,end)});i=end}return;
    }
-   check(typeof v==='object','Nicht speicherbarer Wert im Archiv.');
+   check(typeof v==='object','Value in the archive that cannot be stored.');
    if(refs.has(v)){await token({t:'ref',id:refs.get(v)});return}
    if(isPureJson(v)){await token({t:'json',v});return}
    const id=next++;refs.set(v,id);
@@ -266,38 +266,38 @@ function __createXenPackageStation4(env=globalThis) {
   await visit(input);stats.maxRecordBinary=Math.max(stats.maxRecordBinary,recordBinary);
  }
  async function decode(r,materialize=true){const refs=new Map();let binary=0;
-  async function token(){const f=await r.next();check(f.tag===1,'Wertstruktur beschädigt.');return f.value}
-  const integer=(n,max=Number.MAX_SAFE_INTEGER)=>{check(Number.isSafeInteger(n)&&n>=0&&n<=max,'Ungültige Größenangabe.');return n};
-  async function visit(depth=0){check(depth<512,'Zu tief verschachteltes Archiv.');const n=await token();check(n&&typeof n.t==='string','Ungültiger Werttyp.');
+  async function token(){const f=await r.next();check(f.tag===1,'Value structure is damaged.');return f.value}
+  const integer=(n,max=Number.MAX_SAFE_INTEGER)=>{check(Number.isSafeInteger(n)&&n>=0&&n<=max,'Invalid size.');return n};
+  async function visit(depth=0){check(depth<512,'Archive is nested too deeply.');const n=await token();check(n&&typeof n.t==='string','Invalid value type.');
    switch(n.t){
-    case 'primitive':check(n.v===null||typeof n.v==='boolean','Ungültiger Skalar.');return n.v;
+    case 'primitive':check(n.v===null||typeof n.v==='boolean','Invalid scalar.');return n.v;
     case 'undefined':return undefined;
-    case 'number':check(typeof n.v==='string'&&/^(?:-0|NaN|[-+]?Infinity|[-+\d.eE]+)$/.test(n.v),'Ungültige Zahl.');return Number(n.v);
+    case 'number':check(typeof n.v==='string'&&/^(?:-0|NaN|[-+]?Infinity|[-+\d.eE]+)$/.test(n.v),'Invalid number.');return Number(n.v);
     case 'bigint':return materialize?BigInt(n.v):null;
-    case 'json':check(Object.hasOwn(n,'v'),'Ungültiger JSON-Wert.');return materialize?n.v:null;
-    case 'string':{integer(n.length);const parts=[];let len=0;while(len<n.length){const t=await token();check(t.t==='text'&&typeof t.v==='string'&&t.v.length>0,'Ungültiger Textblock.');len+=t.v.length;if(materialize)parts.push(t.v)}check(len===n.length,'Textlänge stimmt nicht.');return materialize?parts.join(''):null}
-    case 'ref':check(refs.has(n.id),'Ungültige Objektbeziehung.');return refs.get(n.id);
+    case 'json':check(Object.hasOwn(n,'v'),'Invalid JSON value.');return materialize?n.v:null;
+    case 'string':{integer(n.length);const parts=[];let len=0;while(len<n.length){const t=await token();check(t.t==='text'&&typeof t.v==='string'&&t.v.length>0,'Invalid text block.');len+=t.v.length;if(materialize)parts.push(t.v)}check(len===n.length,'Text length does not match.');return materialize?parts.join(''):null}
+    case 'ref':check(refs.has(n.id),'Invalid object reference.');return refs.get(n.id);
    }
-   integer(n.id);check(!refs.has(n.id),'Doppelte Objektkennung.');let /** @type {any} */ out;
+   integer(n.id);check(!refs.has(n.id),'Duplicate object identifier.');let /** @type {any} */ out;
    if(n.t==='buffer'||n.t==='blob'||n.t==='file'){
     integer(n.size);binary+=n.size;const parts=[];out=n.t==='buffer'&&materialize?new Uint8Array(n.size):null;let pos=0;
-    while(pos<n.size){const f=await r.next();check(f.tag===2&&f.bytes.length>0&&pos+f.bytes.length<=n.size,'Binärdaten unvollständig.');if(materialize){if(out)out.set(f.bytes,pos);else parts.push(new Blob([f.bytes]))}pos+=f.bytes.length}
+    while(pos<n.size){const f=await r.next();check(f.tag===2&&f.bytes.length>0&&pos+f.bytes.length<=n.size,'Binary data incomplete.');if(materialize){if(out)out.set(f.bytes,pos);else parts.push(new Blob([f.bytes]))}pos+=f.bytes.length}
     if(materialize)out=n.t==='buffer'?out.buffer:n.t==='file'?new File(parts,n.name,{type:n.mime,lastModified:n.modified}):new Blob(parts,{type:n.mime});
    }else if(n.t==='numarray'){
     integer(n.length,0x0fffffff);const byteLen=n.length*8;binary+=byteLen;const rawBuf=materialize?new Uint8Array(byteLen):null;let pos=0;
-    while(pos<byteLen){const f=await r.next();check(f.tag===2&&f.bytes.length>0&&pos+f.bytes.length<=byteLen,'Binärdaten unvollständig.');if(rawBuf)rawBuf.set(f.bytes,pos);pos+=f.bytes.length}
+    while(pos<byteLen){const f=await r.next();check(f.tag===2&&f.bytes.length>0&&pos+f.bytes.length<=byteLen,'Binary data incomplete.');if(rawBuf)rawBuf.set(f.bytes,pos);pos+=f.bytes.length}
     out=materialize?Array.from(new Float64Array(/** @type {Uint8Array} */ (rawBuf).buffer)):null;
    }else if(n.t==='view'){
     const types={Int8Array,Uint8Array,Uint8ClampedArray,Int16Array,Uint16Array,Int32Array,Uint32Array,Float32Array,Float64Array,BigInt64Array,BigUint64Array,DataView};
-    check(Object.hasOwn(types,n.kind),'Unbekanntes Binärformat.');integer(n.offset);integer(n.length);refs.set(n.id,null);const b=await visit(depth+1);out=materialize?new types[n.kind](b,n.offset,n.length):null;
+    check(Object.hasOwn(types,n.kind),'Unknown binary format.');integer(n.offset);integer(n.length);refs.set(n.id,null);const b=await visit(depth+1);out=materialize?new types[n.kind](b,n.offset,n.length):null;
    }else if(n.t==='date'){out=materialize?new Date(Number(n.v)):null}
    else if(n.t==='regexp'){out=materialize?new RegExp(n.source,n.flags):null}
    else if(n.t==='array'||n.t==='object'){
     integer(n.count);if(n.t==='array')integer(n.length,0xffffffff);out=materialize?(n.t==='array'?new Array(n.length):{}):null;refs.set(n.id,out);
-    const seen=new Set();for(let i=0;i<n.count;i++){const k=await visit(depth+1),v=await visit(depth+1);if(materialize){check(typeof k==='string'&&!seen.has(k)&&!(n.t==='array'&&k==='length'),'Ungültiger Objektschlüssel.');seen.add(k);Object.defineProperty(out,k,{value:v,writable:true,enumerable:true,configurable:true})}}
+    const seen=new Set();for(let i=0;i<n.count;i++){const k=await visit(depth+1),v=await visit(depth+1);if(materialize){check(typeof k==='string'&&!seen.has(k)&&!(n.t==='array'&&k==='length'),'Invalid object key.');seen.add(k);Object.defineProperty(out,k,{value:v,writable:true,enumerable:true,configurable:true})}}
    }else if(n.t==='map'||n.t==='set'){
     integer(n.length);out=materialize?(n.t==='map'?new Map():new Set()):null;refs.set(n.id,out);for(let i=0;i<n.length;i++){const k=await visit(depth+1);if(n.t==='map'){const v=await visit(depth+1);out?.set(k,v)}else out?.add(k)}
-   }else fail('Unbekannter Werttyp: '+n.t);
+   }else fail('Unknown value type: '+n.t);
    refs.set(n.id,out);return out;
   }
   const value=await visit();stats.maxRecordBinary=Math.max(stats.maxRecordBinary,binary);return value;
@@ -306,11 +306,11 @@ function __createXenPackageStation4(env=globalThis) {
   // WC06-INV01: without exhaustive native enumeration a 'complete' archive
   // could silently omit an active or future xensonar database.
   if(typeof env.indexedDB?.databases!=='function')
-   fail('Vollständiges Datenbankinventar in diesem Browser nicht prüfbar; Paketvorgang sicher abgebrochen.');
+   fail('The complete database inventory cannot be checked in this browser; the package operation was stopped safely.');
   const all=await env.indexedDB.databases();
   check(Array.isArray(all)&&all.every(x=>x&&typeof x.name==='string'&&
    Number.isInteger(x.version)&&/** @type {number} */ (x.version)>=1),
-   'Datenbankinventar unvollständig oder ungültig; Paketvorgang sicher abgebrochen.');
+   'Database inventory is incomplete or invalid; the package operation was stopped safely.');
   return /** @type {Required<IDBDatabaseInfo>[]} */ (all.filter(x=>dbKey(x.name))).map(x=>({name:x.name,version:x.version})).sort((a,b)=>a.name.localeCompare(b.name));
  }
  // PKG-XMEM-01: canonical Melodic snapshot fence (EXPORT ONLY).
@@ -320,10 +320,10 @@ function __createXenPackageStation4(env=globalThis) {
  const XMEM_LEGACY='xensonar-melodic-loop-projects-v1';
  function xmemMarker(raw){
   if(raw===null)return false;
-  let v;try{v=JSON.parse(raw)}catch{fail('XMEM-Speicherautorität ist beschädigt; kein Export.');}
+  let v;try{v=JSON.parse(raw)}catch{fail('XMEM storage authority is damaged; no export.');}
   check(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')==='db,mode,source,version'&&
    v.version===1&&v.mode==='indexeddb'&&v.db===XMEM_REPO&&v.source==='xmem02c2-test',
-   'XMEM-Speicherautorität ist unbekannt; Export abgebrochen.');
+   'XMEM storage authority is unknown; export cancelled.');
   return true;
  }
  async function xmemWitness(){
@@ -335,37 +335,37 @@ function __createXenPackageStation4(env=globalThis) {
    if(released)check(env.localStorage.getItem(XMEM_LEGACY)===null,
      'Legacy Melodic resurrected after release; export blocked');
   const available=(await inventory()).some(e=>e.name===XMEM_REPO);
-  check(!active||available,'XMEM-Autorität aktiv, aber Repository fehlt; kein Paketexport.');
+  check(!active||available,'XMEM authority is active, but the repository is missing; no package export.');
   if(!available)return {active:false,available:false,markerRaw};
   const db=await open(XMEM_REPO);
   let h;
   try{
    check(db.objectStoreNames.contains('control')&&db.objectStoreNames.contains('records'),
-    'XMEM-Repository-Schema unbekannt; kein Paketexport.');
+    'XMEM repository schema is unknown; no package export.');
    h=await tx(db,'control','readonly',(store,set)=>{const q=store.get('head');q.onsuccess=()=>set(q.result)});
   }finally{db.close()}
   check(h&&h.id==='head'&&[1,2].includes(h.version)&&Number.isSafeInteger(h.revision)&&
    typeof h.contentDigest==='string'&&typeof h.legacyHash==='string'&&Number.isSafeInteger(h.count),
-   'XMEM-Head ist beschädigt oder inkompatibel; kein Paketexport.');
-  if(h.version===2)check(active,'XMEM-Epoch existiert ohne ausgewählte Speicherautorität; Export gesperrt.');
+   'XMEM head is damaged or incompatible; no package export.');
+  if(h.version===2)check(active,'An XMEM epoch exists without a selected storage authority; export is locked.');
    if(released)check(active&&h.version===2&&h.epoch?.phase==='retained'&&
       release.sourceHash===h.legacyHash&&release.legacyKey===XMEM_LEGACY&&
-      release.db===XMEM_REPO,'Freigabezeuge passt nicht zum kanonischen Melodic-Head');
+      release.db===XMEM_REPO,'The release witness does not match the canonical melodic head');
   let verified=null;
   if(active){
    check(typeof env.indexedDB.databases==='function',
-    'Aktive XMEM-Autorität benötigt sichere IndexedDB-Inventarisierung.');
+    'The active XMEM authority needs a safe IndexedDB inventory.');
    const reader=env.XenSonarXMemMelodicRepositoryPilot;
    check(typeof reader?.read==='function',
-    'XMEM-Projekt-Reader fehlt; kein unvollständiges Melodic-Paket.');
+    'XMEM project reader is missing; no incomplete melodic package.');
    verified=await reader.read(); // Real v1/v2 reader validates SHA-256 ledger and legacy drift.
    check(verified&&Array.isArray(verified.projects)&&verified.revision===h.revision&&verified.count===h.count&&
     new Set(verified.projects.map(p=>p?.id)).size===verified.projects.length&&
     Array.isArray(verified.records)&&new Set(verified.records.map(r=>r?.id)).size===verified.records.length&&
     verified.records.filter(r=>!r.deleted).length===h.count,
-    'XMEM-Snapshot unvollständig oder Projektidentitäten beschädigt.');
+    'XMEM snapshot is incomplete or project identities are damaged.');
    if(h.version===2)check(h.epoch?.phase==='retained'&&verified.phase==='retained'&&
-    h.epoch.id===verified.epochId,'XMEM-Epoch nicht lesbar; Export blockiert.');
+    h.epoch.id===verified.epochId,'XMEM epoch cannot be read; export blocked.');
   }
   return {active,available,markerRaw,released,releaseRaw,recordIds:active?verified.records.map(r=>r.id).sort():null,
    headVersion:h.version,revision:h.revision,
@@ -374,9 +374,9 @@ function __createXenPackageStation4(env=globalThis) {
  }
  function xmemSame(a,b){return JSON.stringify(a)===JSON.stringify(b)}
  async function previewRestore(file,internal=false){
-  if(!internal)check(!busy,'Während eines laufenden Paketvorgangs kann keine Restore-Prüfung erfolgen.');
-  check(file&&typeof file.size==='number'&&typeof file.slice==='function','Bitte ein .xenpack-Archiv auswählen.');
-  check(env.crypto?.subtle&&typeof env.crypto.subtle.digest==='function','WebCrypto-SHA-256 fehlt.');
+  if(!internal)check(!busy,'A restore check is not possible while a package operation is running.');
+  check(file&&typeof file.size==='number'&&typeof file.slice==='function','Please choose a .xenpack archive.');
+  check(env.crypto?.subtle&&typeof env.crypto.subtle.digest==='function','WebCrypto SHA-256 is missing.');
   if(!internal)busy=true;inPreview=true;
   try{
   const hash=async value=>{
@@ -386,24 +386,24 @@ function __createXenPackageStation4(env=globalThis) {
   // Pass 1 validates archive framing, CRCs, format & shape without allocating PCM.
   const src=source(file),manifest=await walk(src);
   check(manifest.version===6&&manifest.xmem?.schema===1&&manifest.xmem.db===XMEM_REPO&&manifest.xmem.active===true,
-   'Nur aktive XMEM-Archive der Version 6 können so geprüft werden. Kein Restore.');
+   'Only active XMEM archives of version 6 can be checked this way. No restore.');
   check(manifest.scope?.complete||manifest.scope?.selected?.melodicProjects,
-   'XMEM-Projektbibliothek wurde im Archiv nicht ausgewählt.');
-  check(manifest.names.includes(XMEM_REPO),'Kanonischer XMEM-Speicher fehlt.');
+   'The XMEM project library was not selected in the archive.');
+  check(manifest.names.includes(XMEM_REPO),'The canonical XMEM storage is missing.');
   const marker=manifest.storage.local.find(([k])=>k===XMEM_MARKER),
    legacy=manifest.storage.local.find(([k])=>k===XMEM_LEGACY),
     releasedArchive=manifest.xmem?.released===true,
     releaseWitness=manifest.storage.local.find(([k])=>k==='xensonar.xmem.release01.melodic.v1');
    if(releasedArchive){
     check(manifest.version===7&&marker&&!legacy&&releaseWitness,
-      'XMEM-v7: Authority oder Release-Zeuge fehlt beziehungsweise Legacy ist wieder vorhanden');
+      'XMEM v7: authority or release witness is missing, or the legacy copy is present again');
    }else check(manifest.version===6&&marker&&legacy&&!releaseWitness,
-    'XMEM-v6: Authority-Marker oder ursprüngliche Legacy-Kopie fehlt');
+    'XMEM v6: authority marker or original legacy copy is missing');
   let parsedMarker;
-  try{parsedMarker=JSON.parse(marker[1])}catch{fail('Authority-Marker-JSON beschädigt.')}
+  try{parsedMarker=JSON.parse(marker[1])}catch{fail('Authority marker JSON is damaged.')}
   check(parsedMarker&&parsedMarker.version===1&&parsedMarker.mode==='indexeddb'&&
    parsedMarker.db===XMEM_REPO&&parsedMarker.source==='xmem02c2-test',
-   'Authority-Marker im Archiv unvereinbar.');
+   'The authority marker in the archive is incompatible.');
   const refs=new Set(),seenSampleKeys=new Set(),sampleAssets=new Map(),recordLines=[],ids=new Set(),ordinals=new Set();
   let head=/** @type {any} */ (null),live=0,tombstones=0,charCount=0,recordCount=0,currentDB=null,currentStore=null,
    repoSchema=null,hasHeadStore=false,hasRecordStore=false,attachedAssets=0;
@@ -411,10 +411,10 @@ function __createXenPackageStation4(env=globalThis) {
   function collectRefs(v){
    const seen=new WeakSet();
    function visit(x,depth){
-    if(depth>64)fail('Unzulässig tiefe Projekt-Referenzstruktur.');
+    if(depth>64)fail('Project reference structure is nested too deeply.');
     if(typeof x==='string'){
      const m=sampleRx.exec(x);
-     if(m){check(m[1].length>0&&m[1].length<512,'Ungültige Sample-Referenz.');refs.add(m[1]);}
+     if(m){check(m[1].length>0&&m[1].length<512,'Invalid sample reference.');refs.add(m[1]);}
      return;
     }
     if(!x||typeof x!=='object'||seen.has(x))return;
@@ -423,7 +423,7 @@ function __createXenPackageStation4(env=globalThis) {
     for(const [key,value]of Object.entries(x))if(!/^(dataBase64|base64|fileName|name|description)$/.test(key)){
      if(/^(sampleId|melodicSampleId|sourceSampleId)$/i.test(key)&&typeof value==='string'){
       const id=value.replace(/^(?:sample:|melodic-sample:)/,'');
-      check(id.length>0&&id.length<512,'Ungültiger Sample-Identifier.');refs.add(id);
+      check(id.length>0&&id.length<512,'Invalid sample identifier.');refs.add(id);
      }
      visit(value,depth+1);
     }
@@ -436,13 +436,13 @@ function __createXenPackageStation4(env=globalThis) {
    database:async schema=>{
     currentDB=schema.name;repoSchema=currentDB===XMEM_REPO?schema:repoSchema;
     if(currentDB===XMEM_REPO){
-     check(schema.version===1,'XMEM-Repository-Datenbankschema inkompatibel.');
+     check(schema.version===1,'XMEM repository database schema is incompatible.');
      const needed=['control','records'];
      for(const name of needed){const s=schema.stores.find(v=>v.name===name);
       check(s&&s.keyPath==='id'&&!s.autoIncrement&&!s.indexes.length,
-       'XMEM-Repository-Schema für '+name+' unerwartet.');
+       'XMEM repository schema for '+name+' is unexpected.');
      }
-     check(schema.stores.length===2,'XMEM-Repository enthält unerwartete Stores.');
+     check(schema.stores.length===2,'XMEM repository contains unexpected stores.');
     }
    },
    store:async name=>{currentStore=name;if(currentDB===XMEM_REPO){
@@ -451,69 +451,69 @@ function __createXenPackageStation4(env=globalThis) {
    record:async row=>{
     const key=row?.key,value=row?.value;
     if(currentDB==='xensonar-melodic-samples'&&typeof key==='string'){
-     if(value?.id!==undefined)check(value.id===key,'Sample-ID und Archivschlüssel widersprechen sich.');
-     check(!seenSampleKeys.has(key),'Doppelter Melodic-Sample-Schlüssel im Archiv.');
+     if(value?.id!==undefined)check(value.id===key,'Sample ID and archive key contradict each other.');
+     check(!seenSampleKeys.has(key),'Duplicate melodic sample key in the archive.');
      seenSampleKeys.add(key);sampleAssets.set(key,{hasBlob:value?.blob instanceof Blob,size:value?.blob instanceof Blob?value.blob.size:0});attachedAssets++;
     }
     if(currentDB!==XMEM_REPO)return;
     if(currentStore==='control'){
-     check(key==='head'&&value?.id==='head'&&!head,'Doppelter/ungültiger XMEM-Control-Head.');
+     check(key==='head'&&value?.id==='head'&&!head,'Duplicate or invalid XMEM control head.');
      head=value;return;
     }
-    check(currentStore==='records','Unbekannter XMEM-Store.');
+    check(currentStore==='records','Unknown XMEM store.');
     const r=value;
     check(typeof key==='string'&&r?.id===key&&key.length>0&&!ids.has(key),
-     'Projekt-ID/Schlüssel fehlt, stimmt nicht oder ist doppelt.');ids.add(key);
+     'Project ID or key is missing, does not match or is a duplicate.');ids.add(key);
     check(Number.isSafeInteger(r.revision)&&r.revision>=1&&Number.isSafeInteger(r.ordinal)&&r.ordinal>=0&&
-     typeof r.deleted==='boolean','XMEM-Projektrecord beschädigt.');
+     typeof r.deleted==='boolean','XMEM project record is damaged.');
     if(r.deleted){
-     check(r.json===null&&r.sha256===null,'Beschädigter Tombstone.');tombstones++;
+     check(r.json===null&&r.sha256===null,'Damaged tombstone.');tombstones++;
     }else{
-     check(typeof r.json==='string'&&typeof r.sha256==='string','Projekt-JSON oder SHA fehlt.');
-     charCount+=r.json.length;check(charCount<=16*1024*1024,'XMEM-Projektbibliothek überschreitet Speichervertrag.');
-     check(await hash(r.json)===r.sha256,'Projekt-SHA-256 stimmt nicht.');
-     let project;try{project=JSON.parse(r.json)}catch{fail('Projekt-JSON unlesbar.')}
+     check(typeof r.json==='string'&&typeof r.sha256==='string','Project JSON or SHA is missing.');
+     charCount+=r.json.length;check(charCount<=16*1024*1024,'XMEM project library exceeds the storage contract.');
+     check(await hash(r.json)===r.sha256,'Project SHA-256 does not match.');
+     let project;try{project=JSON.parse(r.json)}catch{fail('Project JSON cannot be read.')}
      check(project&&project.id===key&&project.composer&&Array.isArray(project.composer.tracks),
-      'Musikalische Projektidentität oder Tracks fehlen.');
-     check(!ordinals.has(r.ordinal),'Doppelte Projektposition.');ordinals.add(r.ordinal);
+      'Musical project identity or tracks are missing.');
+     check(!ordinals.has(r.ordinal),'Duplicate project position.');ordinals.add(r.ordinal);
      collectRefs(project);live++;
     }
-    recordCount++;check(recordCount<=10000,'Zu viele XMEM-Projektrecords.');
+    recordCount++;check(recordCount<=10000,'Too many XMEM project records.');
     recordLines.push({id:r.id,revision:r.revision,ordinal:r.ordinal,deleted:r.deleted,sha256:r.sha256});
    },
    databaseEnd:async()=>{currentStore=null;currentDB=null;}
   });
   check(repoSchema&&hasHeadStore&&hasRecordStore&&head,
-   'XMEM-Repository ist nicht vollständig.');
+   'XMEM repository is not complete.');
   check(head.version===2&&head.authority==='xmem-epoch-retained-test-v2'&&
    head.epoch?.version===1&&head.epoch.phase==='retained'&&typeof head.epoch.id==='string'&&
-   head.epoch.id.length>0,'Nur ein vollständiger RETAINED-Epoch-v2-Head wird akzeptiert.');
+   head.epoch.id.length>0,'Only a complete RETAINED epoch v2 head is accepted.');
   check(head.revision===manifest.xmem.revision&&head.version===manifest.xmem.headVersion&&
    head.count===manifest.xmem.count&&head.contentDigest===manifest.xmem.digest&&
    head.epoch.id===manifest.xmem.epochId&&manifest.xmem.phase==='retained',
-   'Archiv-Zeuge und XMEM-Head stimmen nicht überein.');
+   'Archive witness and XMEM head do not match.');
   check(head.count===live&&live<=5000&&recordCount===ids.size,
-   'XMEM-Projektanzahl oder Recordinventar widersprüchlich.');
+   'XMEM project count or record inventory is contradictory.');
   const ordered=recordLines.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
   const ledgerText=ordered.map(r=>JSON.stringify([r.id,r.revision,r.ordinal,r.deleted,r.sha256])).join('\n');
-  check(await hash(ledgerText)===head.contentDigest,'XMEM-Head und Projektledger-Digest widersprechen sich.');
+  check(await hash(ledgerText)===head.contentDigest,'XMEM head and project ledger digest contradict each other.');
   if(releasedArchive){
     check(head.epoch.sourceHash===head.legacyHash&&head.epoch.backupHash===head.legacyHash&&
       typeof head.epoch.sourceDigest==='string'&&Number.isSafeInteger(head.epoch.sourceRevision)&&
       Number.isSafeInteger(head.epoch.backupLength)&&head.epoch.backupLength>=0,
-      'XMEM-v7: Epoch-Backup-Zeuge widerspricht der ursprünglichen Quelle');
-    let witness;try{witness=JSON.parse(releaseWitness[1])}catch{fail('XMEM-v7: Freigabezeuge beschädigt')}
+      'XMEM v7: the epoch backup witness contradicts the original source');
+    let witness;try{witness=JSON.parse(releaseWitness[1])}catch{fail('XMEM v7: release witness is damaged')}
     check(witness?.version===1&&witness.area==='melodic'&&witness.phase==='released'&&
       witness.legacyKey===XMEM_LEGACY&&witness.db===XMEM_REPO&&
       typeof witness.nonce==='string'&&!!witness.nonce&&
       witness.sourceHash===head.legacyHash&&manifest.xmem.sourceHash===head.legacyHash&&
       manifest.xmem.headVersion===2&&manifest.xmem.phase==='retained',
-      'XMEM-v7: Freigabezeuge stimmt nicht zum Projektledger');
-   }else check(await hash(legacy[1])===head.legacyHash,'Legacy-SHA-256 passt nicht zum XMEM-Head.');
+      'XMEM v7: the release witness does not match the project ledger');
+   }else check(await hash(legacy[1])===head.legacyHash,'Legacy SHA-256 does not match the XMEM head.');
   for(const id of refs){
-   check(seenSampleKeys.has(id),'Referenziertes Melodic-Sample fehlt im Archiv: '+id);
+   check(seenSampleKeys.has(id),'A referenced melodic sample is missing in the archive: '+id);
    const asset=sampleAssets.get(id);
-   check(asset?.hasBlob&&asset.size>0,'Referenziertes Melodic-Sample ohne Audio-Blob: '+id);
+   check(asset?.hasBlob&&asset.size>0,'A referenced melodic sample has no audio blob: '+id);
   }
   // Target inspection does not call indexedDB.open(). Therefore no accidental
   // creation of an absent database and no mutation of the target profile.
@@ -543,7 +543,7 @@ function __createXenPackageStation4(env=globalThis) {
  // materialized. Follow references from selected roots, retaining one record at a time.
  async function selectionPlan(selection,runtime){
   if(selection==null)return null;
-  const scope=__XenPackageSelection41.scope(selection);check(Object.values(scope.selected).some(Boolean),'Mindestens eine Rubrik auswählen.');
+  const scope=__XenPackageSelection41.scope(selection);check(Object.values(scope.selected).some(Boolean),'Select at least one category.');
   if(scope.complete)return {scope,runtime};
   const initialLocal=localRows(env.localStorage),initialSession=localRows(env.sessionStorage);
   const entries=await inventory(),rows=[],idbByDbKey=new Map(),queue=[];
@@ -591,13 +591,13 @@ function __createXenPackageStation4(env=globalThis) {
      // 1. Explicit drum config & drum sample slot references
      if(last==='drumConfigId'||(last==='configId'&&parent==='selection'&&grandparent==='drumWorkspace')){
       const needed=lookupIdb('xensonar-drum-config-library',v);
-      check(needed.length>0,'Verknüpftes Drum-Pattern fehlt im Browserspeicher: '+v);
+      check(needed.length>0,'A linked drum pattern is missing in browser storage: '+v);
       for(const row of needed)include(row);
       return;
      }
      if(last==='id'&&/^sample[1-6]$/.test(parent||'')&&grandparent==='sampleSlots'){
       const needed=lookupIdb('xensonar-melodic-samples',v);
-      check(needed.length>0,'Benötigtes Drum-Sample fehlt im Browserspeicher: '+v);
+      check(needed.length>0,'A required drum sample is missing in browser storage: '+v);
       for(const row of needed)include(row);
       return;
      }
@@ -605,14 +605,14 @@ function __createXenPackageStation4(env=globalThis) {
      if(v.startsWith('melodic-sample:')||v.startsWith('sample:')){
       const key=v.slice(v.startsWith('sample:')?7:15);
       const needed=lookupIdb('xensonar-melodic-samples',key);
-      check(needed.length>0,'Benötigtes Sample fehlt im Browserspeicher: '+key);
+      check(needed.length>0,'A required sample is missing in browser storage: '+key);
       for(const row of needed)include(row);
       return;
      }
      if(v.startsWith('asset:')){
       const owner=ASSET_DBS.includes(context)?context:null;
       const needed=owner?lookupIdb(owner,v):ASSET_DBS.flatMap(db=>lookupIdb(db,v));
-      check(needed.length>0,'Benötigte Audioquelle fehlt im Browserspeicher: '+v);
+      check(needed.length>0,'A required audio source is missing in browser storage: '+v);
       for(const row of needed)include(row);
       return;
      }
@@ -675,8 +675,8 @@ function __createXenPackageStation4(env=globalThis) {
   }
   if(scope.selected.currentEditor&&runtime?.melodic)chosenRuntime.melodic=runtime.melodic;if(scope.selected.currentMain&&runtime?.main)chosenRuntime.main=runtime.main;references(chosenRuntime,null);
    for(let index=0;index<queue.length;index++){
-    checkAbort();const row=queue[index];if(row.storage){try{references(JSON.parse(row.text),null)}catch(e){if(e?.message?.startsWith('Paketstation:'))throw e}}
-    else {if(['sampleMirror','sessionMirror'].includes(row.category))continue;let db=openDbs.get(row.db);if(!db){db=await open(row.db);openDbs.set(row.db,db)}let value=await tx(db,row.store,'readonly',(s,set)=>{const q=s.get(row.key);q.onsuccess=()=>set(q.result)});check(value!==undefined,'Datensatz wurde während der Sicherung geändert.');references(value,row.db);value=null}
+    checkAbort();const row=queue[index];if(row.storage){try{references(JSON.parse(row.text),null)}catch(e){if(e?.message?.startsWith('Package Station:'))throw e}}
+    else {if(['sampleMirror','sessionMirror'].includes(row.category))continue;let db=openDbs.get(row.db);if(!db){db=await open(row.db);openDbs.set(row.db,db)}let value=await tx(db,row.store,'readonly',(s,set)=>{const q=s.get(row.key);q.onsuccess=()=>set(q.result)});check(value!==undefined,'A record was changed during the backup.');references(value,row.db);value=null}
     if(index%16===0){trace('selection-dependencies',{count:index+1});await yieldUI()}
    }
   }finally{for(const db of openDbs.values())try{db.close()}catch{}}
@@ -736,7 +736,7 @@ function __createXenPackageStation4(env=globalThis) {
   if(previous==null)return incoming;if(previous===incoming)return previous;
   const merged=mergeCollectionJson(previous,incoming,'differential');
   if(merged!=null)return merged;
-  fail('Benötigte Bibliothek unterscheidet sich im Zielbrowser. Die zugehörige Rubrik ausdrücklich mit auswählen.');
+  fail('A required library differs in the target browser. Select its category explicitly as well.');
  }
  function getCompactApi(){try{if(typeof __XenCompactPcmV1!=='undefined')return __XenCompactPcmV1}catch{}return env.__XenCompactPcmV1??null}
  function compactRecordForExport(dbName,storeName,row,stripWaveHistory,dropWaveMeta=false){
@@ -763,9 +763,9 @@ function __createXenPackageStation4(env=globalThis) {
   const xmem=globalThis.__XMEM_MR03_ENABLE_MELODIC__===true?await xmemWitness():null;
   if(globalThis.__XMEM_MR03_ENABLE_MELODIC__===true)check(xmem?.active&&xmem?.headVersion===2&&xmem.phase==='retained',
     'MR03C Melodic IDB must be active, retained and independently verified.');
-  check(!plan?.xmem||xmemSame(plan.xmem,xmem),'XMEM-Repository seit der Auswahl verändert.');
+  check(!plan?.xmem||xmemSame(plan.xmem,xmem),'XMEM repository has changed since the selection.');
   const w=await writer(sink,label),allLocal=localRows(env.localStorage),allSession=localRows(env.sessionStorage),allDBs=await inventory(),partial=plan&&!plan.scope.complete,local=partial?plan.local.local:allLocal,session=partial?plan.local.session:allSession,dbs=partial?allDBs.filter(d=>plan.rows.some(r=>r.db===d.name)):allDBs;
-  if(partial)check(JSON.stringify(plan.snapshot.local)===JSON.stringify(allLocal)&&JSON.stringify(plan.snapshot.session)===JSON.stringify(allSession),'Arbeitsstand wurde während der Sicherung geändert.');
+  if(partial)check(JSON.stringify(plan.snapshot.local)===JSON.stringify(allLocal)&&JSON.stringify(plan.snapshot.session)===JSON.stringify(allSession),'The working state was changed during the backup.');
   const xmemArchived=!!xmem?.active&&xmem.available&&dbs.some(d=>d.name===XMEM_REPO);
   const headerVersion=xmemArchived?6:(plan?5:4);
    const xmemArchive=xmemArchived?{schema:1,db:XMEM_REPO,active:xmem.active,released:!!xmem.released,sourceHash:xmem.legacyHash,
@@ -794,7 +794,7 @@ function __createXenPackageStation4(env=globalThis) {
      const protectedAssets=new Set();
      for(const item of workspaceItems){
       const value=await tx(db,store,'readonly',(s,set)=>{const q=s.get(item.key);q.onsuccess=()=>set(q.result)});
-      check(value!==undefined,'Datensatz wurde während der Sicherung geändert.');
+      check(value!==undefined,'A record was changed during the backup.');
       const ref=value?.value?.source?.sourceAsset?.__materialIntakeAssetRef;
       if(typeof ref==='string'&&ref.startsWith('asset:'))protectedAssets.add(ref);
       await emitRecord({key:item.key,value});
@@ -802,7 +802,7 @@ function __createXenPackageStation4(env=globalThis) {
      const presetsByAsset=new Map();
      for(const item of presetItems){
       const value=await tx(db,store,'readonly',(s,set)=>{const q=s.get(item.key);q.onsuccess=()=>set(q.result)});
-      check(value!==undefined,'Datensatz wurde während der Sicherung geändert.');
+      check(value!==undefined,'A record was changed during the backup.');
       const assetId=value?.value?.assetId;
       if(typeof assetId==='string'&&assetId.startsWith('asset:')&&!protectedAssets.has(assetId)&&value?.value?.selection?.fineLoopRange){
        const list=presetsByAsset.get(assetId)??[];list.push({key:item.key,row:value});presetsByAsset.set(assetId,list);
@@ -812,7 +812,7 @@ function __createXenPackageStation4(env=globalThis) {
      for(const [assetId,entries] of presetsByAsset.entries()){
       checkAbort();handledAssets.add(assetId);
       let assetRow=await tx(db,store,'readonly',(s,set)=>{const q=s.get(assetId);q.onsuccess=()=>set(q.result)});
-      check(assetRow!==undefined,'Datensatz wurde während der Sicherung geändert.');
+      check(assetRow!==undefined,'A record was changed during the backup.');
       const rawAsset=assetRow?.value;
       const canTrimAll=!!rawAsset&&entries.every(p=>compactApi.shouldTrimDonorAsset(rawAsset,p.row.value.selection.fineLoopRange));
       if(canTrimAll){
@@ -836,95 +836,95 @@ function __createXenPackageStation4(env=globalThis) {
      for(const item of [...assetItems,...otherItems]){
       if(handledAssets.has(item.key)||writtenAssets.has(item.key))continue;
       const value=await tx(db,store,'readonly',(s,set)=>{const q=s.get(item.key);q.onsuccess=()=>set(q.result)});
-      check(value!==undefined,'Datensatz wurde während der Sicherung geändert.');
+      check(value!==undefined,'A record was changed during the backup.');
       if(String(item.key).startsWith('asset:'))writtenAssets.add(item.key);
       await emitRecord(compactRecordForExport(entry.name,store,{key:item.key,value},stripWaveHistory,false));
      }
     }else{
-     while(true){let row;if(partial){const item=selected[count];if(!item)break;const value=await tx(db,store,'readonly',(s,set)=>{const q=s.get(item.key);q.onsuccess=()=>set(q.result)});check(value!==undefined,'Datensatz wurde während der Sicherung geändert.');row={key:item.key,value}}
+     while(true){let row;if(partial){const item=selected[count];if(!item)break;const value=await tx(db,store,'readonly',(s,set)=>{const q=s.get(item.key);q.onsuccess=()=>set(q.result)});check(value!==undefined,'A record was changed during the backup.');row={key:item.key,value}}
       else row=await nextRecord(db,store,after,first);
       if(!row)break;after=row.key;first=false;row=compactRecordForExport(entry.name,store,row,stripWaveHistory,false);await emitRecord(row);row=null}
     }
     await w.json({kind:'store-end',count});
    }await w.json({kind:'database-end'});
   }finally{db.close()}}
-  check(JSON.stringify(allLocal)===JSON.stringify(localRows(env.localStorage))&&JSON.stringify(allSession)===JSON.stringify(localRows(env.sessionStorage)),isRollback?'Arbeitsstand wurde während der Sicherung geändert. Bitte erneut versuchen.':'Arbeitsstand wurde während der Sicherung geändert. Bitte erneut sichern.');
-  check(JSON.stringify((await inventory()).map(d=>d.name))===JSON.stringify(allDBs.map(d=>d.name)),'Datenbankinventar wurde während der Sicherung geändert.');
-  if(xmem)check(xmemSame(xmem,await xmemWitness()),isRollback?'XMEM-Repository während der Rückfallsicherung verändert; Import abgebrochen.':'XMEM-Repository während der Paketsicherung verändert; Export verworfen.');
+  check(JSON.stringify(allLocal)===JSON.stringify(localRows(env.localStorage))&&JSON.stringify(allSession)===JSON.stringify(localRows(env.sessionStorage)),isRollback?'The working state was changed during the backup. Please try again.':'The working state was changed during the backup. Please back up again.');
+  check(JSON.stringify((await inventory()).map(d=>d.name))===JSON.stringify(allDBs.map(d=>d.name)),'The database inventory was changed during the backup.');
+  if(xmem)check(xmemSame(xmem,await xmemWitness()),isRollback?'XMEM repository changed during the rollback backup; import cancelled.':'XMEM repository changed during the package backup; export discarded.');
   await w.json({kind:'end',databases:stats.databases,records:stats.records});validate();
   const saved=await w.finish();
-  if(xmem)check(xmemSame(xmem,await xmemWitness()),isRollback?'XMEM-Repository während der Rückfallsicherung verändert; Import abgebrochen.':'XMEM-Repository während der Paketsicherung verändert; Export verworfen.');
+  if(xmem)check(xmemSame(xmem,await xmemWitness()),isRollback?'XMEM repository changed during the rollback backup; import cancelled.':'XMEM repository changed during the package backup; export discarded.');
   return saved;
  }
  // First pass validates all framing/checksums/structure with no decoded PCM allocation.
  // Second pass restores ONE record at a time. IDs and reference strings are untouched.
  async function walk(src,/** @type {import('../ts/runtime/packageStation').ArchiveVisitor | null} */ apply=null){const r=reader(src);await r.init();let f=await r.next(),header=f.value;
-  check(f.tag===1&&header.kind==='header'&&header.schema==='xensonar.browser-workspace'&&[4,5,6].includes(header.version),'Unbekannte Paketversion.');
-  if(header.version>=5){check(header.scope?.version===1,'Inhaltsauswahl fehlt.');const normalized=__XenPackageSelection41.scope(header.scope.selected);check(normalized.complete===header.scope.complete,'Inhaltsauswahl ist widersprüchlich.');for(const name of ['local','session'])check(Array.isArray(header.scope.localDependencies?.[name]??[]),'Ungültige Bibliotheksabhängigkeiten.')}
+  check(f.tag===1&&header.kind==='header'&&header.schema==='xensonar.browser-workspace'&&[4,5,6].includes(header.version),'Unknown package version.');
+  if(header.version>=5){check(header.scope?.version===1,'Content selection is missing.');const normalized=__XenPackageSelection41.scope(header.scope.selected);check(normalized.complete===header.scope.complete,'Content selection is contradictory.');for(const name of ['local','session'])check(Array.isArray(header.scope.localDependencies?.[name]??[]),'Invalid library dependencies.')}
   if(header.version>=6)check(header.xmem?.schema===1&&header.xmem.db===XMEM_REPO&&
    Number.isSafeInteger(header.xmem.revision)&&typeof header.xmem.digest==='string'&&
    Number.isSafeInteger(header.xmem.count)&&typeof header.xmem.active==='boolean'&&
     header.xmem.released!==true,
-    'XMEM-Archivkopf beschädigt oder unvollständig.');
+    'XMEM archive header is damaged or incomplete.');
   const names=new Set(),schemas=[];let databases=0,records=0,current=null,store=null,count=0,storage=null,runtime=null;
-  f=await r.next();check(f.value?.kind==='storage','Speicherinventar fehlt.');storage=await decode(r,true);
-  check(storage&&['local','session'].every(k=>Array.isArray(storage[k])&&storage[k].every(a=>Array.isArray(a)&&a.length===2&&dataKey(a[0])&&typeof a[1]==='string')),'Ungültiger Browserspeicher.');
-  for(const k of ['local','session'])check(new Set(storage[k].map(a=>a[0])).size===storage[k].length,'Doppelte Speicherschlüssel.');
-  f=await r.next();check(f.value?.kind==='runtime','Aktueller Arbeitsstand fehlt.');runtime=await decode(r,!!apply);
-  while(true){f=await r.next();check(f.tag===1,'Unerwarteter Datenblock.');const v=f.value;
+  f=await r.next();check(f.value?.kind==='storage','Storage inventory is missing.');storage=await decode(r,true);
+  check(storage&&['local','session'].every(k=>Array.isArray(storage[k])&&storage[k].every(a=>Array.isArray(a)&&a.length===2&&dataKey(a[0])&&typeof a[1]==='string')),'Invalid browser storage.');
+  for(const k of ['local','session'])check(new Set(storage[k].map(a=>a[0])).size===storage[k].length,'Duplicate storage keys.');
+  f=await r.next();check(f.value?.kind==='runtime','The current working state is missing.');runtime=await decode(r,!!apply);
+  while(true){f=await r.next();check(f.tag===1,'Unexpected data block.');const v=f.value;
    if(v.kind==='database'){
-    check(!current&&dbKey(v.schema?.name)&&!names.has(v.schema.name),'Ungültige oder doppelte Datenbank.');names.add(v.schema.name);current=v.schema;schemas.push(current);
-    check(Number.isSafeInteger(current.version)&&current.version>=1&&Array.isArray(current.stores),'Ungültiges Datenbankschema.');
-    const sn=new Set();for(const s of current.stores){check(s&&typeof s.name==='string'&&!sn.has(s.name)&&Array.isArray(s.indexes),'Ungültiger Objektspeicher.');sn.add(s.name);check(s.keyPath===null||typeof s.keyPath==='string'||Array.isArray(s.keyPath)&&s.keyPath.every(x=>typeof x==='string'),'Ungültiger Schlüsselpfad.');check(typeof s.autoIncrement==='boolean','Ungültiger Schlüsselgenerator.');const ix=new Set();for(const i of s.indexes){check(typeof i.name==='string'&&!ix.has(i.name)&&typeof i.unique==='boolean'&&typeof i.multiEntry==='boolean','Ungültiger Index.');ix.add(i.name)}}
+    check(!current&&dbKey(v.schema?.name)&&!names.has(v.schema.name),'Invalid or duplicate database.');names.add(v.schema.name);current=v.schema;schemas.push(current);
+    check(Number.isSafeInteger(current.version)&&current.version>=1&&Array.isArray(current.stores),'Invalid database schema.');
+    const sn=new Set();for(const s of current.stores){check(s&&typeof s.name==='string'&&!sn.has(s.name)&&Array.isArray(s.indexes),'Invalid object store.');sn.add(s.name);check(s.keyPath===null||typeof s.keyPath==='string'||Array.isArray(s.keyPath)&&s.keyPath.every(x=>typeof x==='string'),'Invalid key path.');check(typeof s.autoIncrement==='boolean','Invalid key generator.');const ix=new Set();for(const i of s.indexes){check(typeof i.name==='string'&&!ix.has(i.name)&&typeof i.unique==='boolean'&&typeof i.multiEntry==='boolean','Invalid index.');ix.add(i.name)}}
     current._stores=new Set();await apply?.database?.(current);databases++;trace('database-validated',{count:databases});
    }else if(v.kind==='store'){
-    check(current&&!store&&current.stores.some(x=>x.name===v.name)&&!current._stores.has(v.name),'Ungültige Speicherreihenfolge.');store=v.name;current._stores.add(store);count=0;await apply?.store?.(store);
+    check(current&&!store&&current.stores.some(x=>x.name===v.name)&&!current._stores.has(v.name),'Invalid store order.');store=v.name;current._stores.add(store);count=0;await apply?.store?.(store);
    }else if(v.kind==='record'){
-    check(current&&store!==null,'Datensatz außerhalb eines Speichers.');const row=await decode(r,!!apply);if(apply){check(row&&Object.hasOwn(row,'key')&&Object.hasOwn(row,'value'),'Ungültiger Datensatz.');await apply.record(row)}records++;count++;if(records%8===0){trace('records-validated',{records,bytes:r.offset});await yieldUI()}
-   }else if(v.kind==='store-end'){check(store!==null&&v.count===count,'Anzahl der Datensätze stimmt nicht.');store=null}
-   else if(v.kind==='database-end'){check(current&&store===null&&current._stores.size===current.stores.length,'Datenbank unvollständig.');await apply?.databaseEnd?.();current=null}
-   else if(v.kind==='end'){check(!current&&store===null&&v.databases===databases&&v.records===records&&header.databases===databases,'Archivinventar stimmt nicht.');break}
-   else fail('Unbekannter Archivabschnitt.');
+    check(current&&store!==null,'Record outside of a store.');const row=await decode(r,!!apply);if(apply){check(row&&Object.hasOwn(row,'key')&&Object.hasOwn(row,'value'),'Invalid record.');await apply.record(row)}records++;count++;if(records%8===0){trace('records-validated',{records,bytes:r.offset});await yieldUI()}
+   }else if(v.kind==='store-end'){check(store!==null&&v.count===count,'The number of records does not match.');store=null}
+   else if(v.kind==='database-end'){check(current&&store===null&&current._stores.size===current.stores.length,'Database incomplete.');await apply?.databaseEnd?.();current=null}
+   else if(v.kind==='end'){check(!current&&store===null&&v.databases===databases&&v.records===records&&header.databases===databases,'Archive inventory does not match.');break}
+   else fail('Unknown archive section.');
   }
-  f=await r.next();check(f.tag===3,'Archivabschluss fehlt.');
+  f=await r.next();check(f.tag===3,'End of archive is missing.');
   if(header.version>=6){
-    check(names.has(XMEM_REPO),'XMEM-Archiv ohne kanonisches Repository.');
+    check(names.has(XMEM_REPO),'XMEM archive without a canonical repository.');
     if(header.xmem.active){
      check(storage.local.some(([k])=>k===XMEM_MARKER),
-       'XMEM-Archiv ohne Authority-Marker.');
+       'XMEM archive without an authority marker.');
      if(header.version===7)check(
        storage.local.some(([k])=>k==='xensonar.xmem.release01.melodic.v1')&&
        !storage.local.some(([k])=>k===XMEM_LEGACY),
-       'XMEM-v7 braucht kleinen Freigabezeugen statt Legacy-JSON.');
+       'XMEM v7 needs a small release witness instead of legacy JSON.');
      else check(storage.local.some(([k])=>k===XMEM_LEGACY),
-       'XMEM-v6-Archiv ohne originale Legacy-Rückfallquelle.');
+       'XMEM v6 archive without the original legacy fallback source.');
     }
    }
   return {version:header.version,storage,runtime,databases,records,names:[...names],schemas,scope:header.scope??null,xmem:header.xmem??null};
  }
  function resetStats(){for(const k of Object.keys(stats))stats[k]=0}
- async function exportSpool(name,runtime,validate,plan){resetStats();const isRollback=name==='rollback';const out=await spool(name,true);try{return await writeArchive(out,runtime,validate,plan,{label:isRollback?'Rückfallsicherung':'Export',isRollback})}catch(e){await out.abort();throw e}}
+ async function exportSpool(name,runtime,validate,plan){resetStats();const isRollback=name==='rollback';const out=await spool(name,true);try{return await writeArchive(out,runtime,validate,plan,{label:isRollback?'Rollback backup':'Export',isRollback})}catch(e){await out.abort();throw e}}
  function filename(label){return (String(label||'XenSonar_Workspace').replace(/[^\p{L}\p{N}._-]+/gu,'_').slice(0,90)||'XenSonar_Workspace')+'_'+new Date().toISOString().replace(/[:.]/g,'-')+'.xenpack'}
  async function multipart(src,name){
-  check(dialog,'Browser ohne Dateistream benötigt den Paketstationsdialog.');trace('multipart-download',{bytes:src.size});
+  check(dialog,'A browser without file streams needs the Package Station dialog.');trace('multipart-download',{bytes:src.size});
   const limit=32*1024*1024,parts=Math.ceil(src.size/limit);dialog.cancel.disabled=false;
   for(let i=0;i<parts;i++){
    checkAbort();const blob=await src.slice(i*limit,Math.min(limit,src.size-i*limit)),url=URL.createObjectURL(blob);
    try{await /** @type {Promise<void>} */ (new Promise((resolve,reject)=>{
     dialog.text.textContent='Save part '+(i+1)+' / '+parts+' · Select all parts together when importing.';
     const link=env.document.createElement('a');link.textContent='Save part '+(i+1)+' and continue';link.href=url;link.download=name+'.'+String(i+1).padStart(4,'0');link.style.cssText='display:block;margin:15px 0;color:#6de8ee';
-    link.onclick=()=>{link.style.pointerEvents='none';setTimeout(()=>{link.remove();resolve()},1000)};dialog.actions.prepend(link);dialog.cancel.onclick=()=>{aborted=true;link.remove();reject(Error('Paketstation: Download abgebrochen.'))};
+    link.onclick=()=>{link.style.pointerEvents='none';setTimeout(()=>{link.remove();resolve()},1000)};dialog.actions.prepend(link);dialog.cancel.onclick=()=>{aborted=true;link.remove();reject(Error('Package Station: download cancelled.'))};
    }))}finally{URL.revokeObjectURL(url)}
   }
  }
  async function prepare(options={}){
   if(__xmemRootPilotEarly())throw Error('XMEM-MR03C Root-IDB pilot: Product backup is blocked.');
   if(globalThis.__XMEM_MR03_ENABLE_MELODIC__===true){
-   check(options.__allowXmemLabExport===true&&options.confirmTestExport===true,'MR03C: Produkt-Backup ist gesperrt; nur ausdrücklich bestätigter Testexport ohne Restore-Freigabe.');
-   check(options.selection==null||__XenPackageSelection41.scope(options.selection).complete,'MR03C: selektive XMEM-Projektsicherung ist noch gesperrt.');
+   check(options.__allowXmemLabExport===true&&options.confirmTestExport===true,'MR03C: product backup is locked; only an explicitly confirmed test export without release for restore.');
+   check(options.selection==null||__XenPackageSelection41.scope(options.selection).complete,'MR03C: selective XMEM project backup is still locked.');
   }
-  if(options.selection!=null)check(Object.values(__XenPackageSelection41.normalize(options.selection)).some(Boolean),'Mindestens eine Rubrik auswählen.');
-  check(!busy,'Ein Vorgang läuft bereits.');busy=true;aborted=false;const done=progress('Package Station · Backup');hooks.trace?.begin('export');trace('operation-begin');
+  if(options.selection!=null)check(Object.values(__XenPackageSelection41.normalize(options.selection)).some(Boolean),'Select at least one category.');
+  check(!busy,'An operation is already running.');busy=true;aborted=false;const done=progress('Package Station · Backup');hooks.trace?.begin('export');trace('operation-begin');
   let saved,chosen=options._chosen??null;
   try{
    // Must be invoked while the header button's user activation is still alive.
@@ -935,9 +935,9 @@ function __createXenPackageStation4(env=globalThis) {
    try{
     plan=await selectionPlan(options.selection,runtime);
     if(chosen){resetStats();const stream=await chosen.createWritable();let position=0;const sink={async write(bytes){checkAbort();await stream.write(bytes);position+=bytes.byteLength},async close(){await stream.close();const file=await chosen.getFile();return {...source(file),kind:'direct',size:position,remove:async()=>{}}},abort:async()=>{try{await stream.abort()}catch{}}};
-     try{saved=await writeArchive(sink,runtime,()=>check(writes===0,'Arbeitsstand wurde während der Sicherung geändert.'),plan)}catch(e){await sink.abort();throw e}
-    }else saved=await exportSpool('export',runtime,()=>check(writes===0,'Arbeitsstand wurde während der Sicherung geändert.'),plan);
-    check(writes===0,'Datenbank wurde während der Sicherung geändert. Bitte nach Abschluss laufender Speichervorgänge erneut sichern.')}finally{if(proto)for(const [k,v]of Object.entries(originals))proto[k]=v}
+     try{saved=await writeArchive(sink,runtime,()=>check(writes===0,'The working state was changed during the backup.'),plan)}catch(e){await sink.abort();throw e}
+    }else saved=await exportSpool('export',runtime,()=>check(writes===0,'The working state was changed during the backup.'),plan);
+    check(writes===0,'The database was changed during the backup. Please back up again once running saves have finished.')}finally{if(proto)for(const [k,v]of Object.entries(originals))proto[k]=v}
    trace('archive-written-'+saved.kind,{bytes:saved.size,records:stats.records});trace('archive-verify',{bytes:saved.size,records:stats.records});const verified=await walk(saved);
    let semantic=null;
    if(globalThis.__XMEM_MR03_ENABLE_MELODIC__===true){
@@ -957,10 +957,10 @@ function __createXenPackageStation4(env=globalThis) {
    if(saved.size<=32*1024*1024){const blob=await saved.slice(0,saved.size),url=URL.createObjectURL(blob);await saved.remove();trace('backup-verified',{bytes:saved.size,records:verified.records});hooks.trace?.finish({bytes:saved.size,records:verified.records});return {download:{url,byteLength:blob.size,filename:name,extension:'.xenpack',createdAt:new Date().toISOString(),summary},summary,statusMessage:semantic?'XMEM MR03C TEST EXPORT ONLY — RESTORE NOT APPROVED.':undefined}}
    await multipart(saved,name);await saved.remove();trace('backup-verified',{bytes:saved.size,records:verified.records});hooks.trace?.finish({bytes:saved.size,records:verified.records});return {saved:true,byteLength:saved.size,summary,statusMessage:'All backup parts downloaded.'};
   }catch(e){if(saved)await saved.remove().catch(()=>{});if(e?.name==='AbortError'){trace('operation-cancelled');hooks.trace?.fail(e);return {cancelled:true}}
-   if(/während der Sicherung geändert/.test(String(e?.message))&&(options._retry??0)<2){trace('snapshot-retry');hooks.trace?.fail(e);await new Promise(r=>setTimeout(r,500));done();busy=false;return await prepare({...options,_retry:(options._retry??0)+1,_chosen:chosen})}
+   if(/changed during the backup/.test(String(e?.message))&&(options._retry??0)<2){trace('snapshot-retry');hooks.trace?.fail(e);await new Promise(r=>setTimeout(r,500));done();busy=false;return await prepare({...options,_retry:(options._retry??0)+1,_chosen:chosen})}
    trace('operation-failed');hooks.trace?.fail(e);throw e}finally{done();busy=false}
  }
- async function copyTo(src,name,label='Übernehme Paket'){const out=await spool(name,true);let copied=0;try{for(let i=0;i<src.size;i+=CHUNK){checkAbort();const part=await src.read(i,Math.min(CHUNK,src.size-i));await out.write(part);copied+=part.byteLength;if(dialog&&Date.now()-lastProgress>150){lastProgress=Date.now();dialog.text.textContent=label+' · '+fmtBytes(copied)+' / '+fmtBytes(src.size)}}return await out.close()}catch(e){await out.abort();throw e}}
+ async function copyTo(src,name,label='Taking over package'){const out=await spool(name,true);let copied=0;try{for(let i=0;i<src.size;i+=CHUNK){checkAbort();const part=await src.read(i,Math.min(CHUNK,src.size-i));await out.write(part);copied+=part.byteLength;if(dialog&&Date.now()-lastProgress>150){lastProgress=Date.now();dialog.text.textContent=label+' · '+fmtBytes(copied)+' / '+fmtBytes(src.size)}}return await out.close()}catch(e){await out.abort();throw e}}
  const SCOPED_UNDO='undo',SCOPED_META='scoped-rollback';
  async function clearScopedUndo(){
   await transportIO('chunks','readwrite',s=>s.delete(IDBKeyRange.bound([SCOPED_UNDO,0],[SCOPED_UNDO,Number.MAX_SAFE_INTEGER])));
@@ -1017,7 +1017,7 @@ function __createXenPackageStation4(env=globalThis) {
  }
  async function applyArchive(src,mode='replace',/** @type {import('../ts/runtime/packageStation').ArchiveUndo | null} */ undo=null){
   if(__xmemRootPilotEarly()||globalThis.__XMEM_MR03_ENABLE_MELODIC__===true)throw Error('XMEM-MR03C APPLY BLOCKED: never mutate a selected IDB authority.');
-  check(['replace','merge','differential'].includes(mode),'Unbekannter Importmodus.');
+  check(['replace','merge','differential'].includes(mode),'Unknown import mode.');
   resetStats();
   // A COMPLETE validation pass precedes deleting or changing any application data.
   const valid=await walk(src);if(valid.version>=6)throw Error('XMEM-MR03C APPLY BLOCKED: v6/v7 IDB restore owner is not accepted.');
@@ -1058,7 +1058,7 @@ function __createXenPackageStation4(env=globalThis) {
   });
   const shape=s=>JSON.stringify({name:s.name,version:s.version,stores:s.stores.map(x=>({name:x.name,keyPath:x.keyPath,autoIncrement:x.autoIncrement,indexes:x.indexes})).sort((a,b)=>a.name.localeCompare(b.name))});
   // Schema compatibility is checked for ALL existing databases before the first clear.
-  for(const s of valid.schemas)if(existing.has(s.name)){const d=await open(s.name);try{check(shape(schema(d))===shape(s),'Speicherschema unterscheidet sich. Dieselbe XenSonar-Version im Zielbrowser verwenden.')}finally{d.close()}}
+  for(const s of valid.schemas)if(existing.has(s.name)){const d=await open(s.name);try{check(shape(schema(d))===shape(s),'The storage schema differs. Use the same XenSonar version in the target browser.')}finally{d.close()}}
   trace('import-schemas-verified',{count:valid.schemas.length});
   try{const info=await walk(src,{
    database:async s=>{activeSchema=s;db=await open(s.name,existing.has(s.name)?undefined:s.version,d=>{for(const x of s.stores){const os=d.createObjectStore(x.name,{keyPath:x.keyPath,autoIncrement:x.autoIncrement});for(const i of x.indexes)os.createIndex(i.name,i.keyPath,{unique:i.unique,multiEntry:i.multiEntry})}})},
@@ -1162,7 +1162,7 @@ function __createXenPackageStation4(env=globalThis) {
  function observeWrites(){
   let writes=0;const proto=env.IDBObjectStore?.prototype,original={};
   if(proto)for(const method of ['add','put','delete','clear']){original[method]=proto[method];proto[method]=function(...args){if(dbKey(this.transaction.db.name))writes++;return original[method].apply(this,args)}}
-  return {assert:()=>check(writes===0,'Arbeitsstand wurde während der Sicherung geändert. Bitte erneut versuchen.'),stop:()=>{if(proto)for(const [key,value]of Object.entries(original))proto[key]=value}};
+  return {assert:()=>check(writes===0,'The working state was changed during the backup. Please try again.'),stop:()=>{if(proto)for(const [key,value]of Object.entries(original))proto[key]=value}};
  }
  async function captureRollbackSnapshot(){
   // Cold boot hydration/autosave may finish while a large incoming archive is
@@ -1175,7 +1175,7 @@ function __createXenPackageStation4(env=globalThis) {
     await exportSpool('rollback',runtime,guard.assert);guard.assert();
     await walk(await spool('rollback'));checkAbort();return runtime;
    }catch(error){
-    const changed=/während der Sicherung geändert|Datenbankinventar wurde.*geändert/.test(String(error?.message));
+    const changed=/changed during the backup/.test(String(error?.message));
     if(!changed||attempt===2)throw error;
     trace('rollback-snapshot-retry',{attempt:attempt+1});
    }finally{guard.stop()}
@@ -1391,45 +1391,45 @@ function __createXenPackageStation4(env=globalThis) {
  }
  async function importFiles(files,mode='replace'){
   if(__xmemRootPilotEarly()||globalThis.__XMEM_MR03_ENABLE_MELODIC__===true)throw Error('XMEM-MR03C RESTORE BLOCKED: v6 canonical IDB+assets cold restore not yet proven.');
-  check(!busy,'Ein Vorgang läuft bereits.');check(!env.localStorage.getItem(JOURNAL),'Zuerst die ausstehende Wiederherstellung abschließen.');
-  check(['replace','merge','differential'].includes(mode),'Unbekannter Importmodus.');
-  const sorted=[...files].sort((a,b)=>a.name.localeCompare(b.name));check(sorted.length>0,'Keine Datei gewählt.');
-  if(sorted.length>1){const base=sorted[0].name.replace(/\.\d{4}$/,'');check(sorted.every((f,i)=>f.name===base+'.'+String(i+1).padStart(4,'0')),'Alle zusammengehörigen Archivteile in lückenloser Reihenfolge auswählen.');}
-  const file=sorted.length===1?sorted[0]:new Blob(sorted);check(await isPackage(file),'Kein vollständiges XenSonar-Archiv.');
-  busy=true;aborted=false;const done=progress('Package Station · Import');if(dialog)dialog.text.textContent='Prüfe Paket …';hooks.trace?.begin('import');trace('operation-begin');
+  check(!busy,'An operation is already running.');check(!env.localStorage.getItem(JOURNAL),'Finish the pending recovery first.');
+  check(['replace','merge','differential'].includes(mode),'Unknown import mode.');
+  const sorted=[...files].sort((a,b)=>a.name.localeCompare(b.name));check(sorted.length>0,'No file chosen.');
+  if(sorted.length>1){const base=sorted[0].name.replace(/\.\d{4}$/,'');check(sorted.every((f,i)=>f.name===base+'.'+String(i+1).padStart(4,'0')),'Select all archive parts that belong together, in order and without gaps.');}
+  const file=sorted.length===1?sorted[0]:new Blob(sorted);check(await isPackage(file),'Not a complete XenSonar archive.');
+  busy=true;aborted=false;const done=progress('Package Station · Import');if(dialog)dialog.text.textContent='Checking package …';hooks.trace?.begin('import');trace('operation-begin');
   try{
    const info=await walk(source(file));if(info.version>=6)throw Error('XMEM-MR03C RESTORE BLOCKED: v6/v7 archive is verification-only.');trace('import-preflight-complete',{records:info.records,bytes:file.size});
    const partial=!!(info.scope&&!info.scope.complete);
    const rollbackKind=mode==='replace'&&!partial?'full':'scoped';
    const labelMap=Object.fromEntries(__XenPackageSelection41.groups.flatMap(g=>g.items));
    const chosenLabels=partial?Object.entries(info.scope.selected).filter(([,v])=>v).map(([k])=>labelMap[k]??k):[];
-   const scopeLine=partial?'Rubriken: '+(chosenLabels.slice(0,6).join(', ')+(chosenLabels.length>6?' (+'+(chosenLabels.length-6)+' weitere)':'')):'Umfang: Vollständige Sicherung';
+   const scopeLine=partial?'Categories: '+(chosenLabels.slice(0,6).join(', ')+(chosenLabels.length>6?' (+'+(chosenLabels.length-6)+' more)':'')):'Scope: full backup';
    const modeLine=mode==='merge'
-    ?'Modus: Additiv — neue Einträge aus dem Paket werden hinzugefügt; bestehende Daten bleiben unverändert erhalten.'
+    ?'Mode: additive — new entries from the package are added; existing data stays unchanged.'
     :mode==='differential'
-     ?'Modus: Differenziell — Einträge mit gleicher ID oder gleichem Namen werden aktualisiert, neue hinzugefügt; übrige Daten bleiben erhalten.'
+     ?'Mode: differential — entries with the same ID or the same name are updated, new ones are added; all other data is kept.'
      :partial
-      ?'Modus: Ersetzend — nur die ausgewählten Rubriken werden ersetzt; nicht ausgewählte Rubriken bleiben erhalten.'
-      :'Modus: Ersetzend — die aktuelle Browser-Arbeitskopie wird vollständig ersetzt.';
+      ?'Mode: replace — only the selected categories are replaced; categories that are not selected are kept.'
+      :'Mode: replace — the current working copy in the browser is replaced completely.';
    let rollbackLine;
    if(rollbackKind==='scoped'){
     rollbackLine=mode==='merge'
-     ?'Rückfallsicherung: nur neue Einträge werden protokolliert (keine Kopie bestehender Browser-Audiodaten).'
-     :'Rückfallsicherung: nur direkt betroffene Einträge werden gesichert (übrige Browser-Daten bleiben unberührt).';
+     ?'Rollback backup: only new entries are logged (no copy of existing audio data in the browser).'
+     :'Rollback backup: only the entries directly affected are saved (all other browser data stays untouched).';
    }else{
     let usageNote='';
-    try{const est=await env.navigator?.storage?.estimate?.();if(Number.isFinite(est?.usage)&&/** @type {any} */ (est).usage>0)usageNote=' (aktuell ca. '+fmtBytes(est.usage)+' im Browserspeicher)'}catch{}
-    rollbackLine='Rückfallsicherung: vor dem vollständigen Ersetzen wird eine Komplettsicherung des aktuellen Browser-Stands angelegt'+usageNote+'.';
+    try{const est=await env.navigator?.storage?.estimate?.();if(Number.isFinite(est?.usage)&&/** @type {any} */ (est).usage>0)usageNote=' (currently about '+fmtBytes(est.usage)+' in browser storage)'}catch{}
+    rollbackLine='Rollback backup: before everything is replaced, a full backup of the current browser state is made'+usageNote+'.';
    }
-   if(!await confirmStep(modeLine+'\n'+scopeLine+'\n'+rollbackLine+'\n'+info.databases+' Datenbanken, '+info.records+' Datensätze ('+fmtBytes(file.size)+'). XenSonar startet anschließend neu.')){trace('operation-cancelled');hooks.trace?.fail(new DOMException('Cancelled','AbortError'));return;}
-   if(dialog)dialog.text.textContent='Übernehme Paket · 0 B / '+fmtBytes(file.size);
-   await copyTo(source(file),'incoming','Übernehme Paket');
+   if(!await confirmStep(modeLine+'\n'+scopeLine+'\n'+rollbackLine+'\n'+info.databases+' databases, '+info.records+' records ('+fmtBytes(file.size)+'). XenSonar restarts afterwards.')){trace('operation-cancelled');hooks.trace?.fail(new DOMException('Cancelled','AbortError'));return;}
+   if(dialog)dialog.text.textContent='Taking over package · 0 B / '+fmtBytes(file.size);
+   await copyTo(source(file),'incoming','Taking over package');
    let runtime=null;
    if(rollbackKind==='full'){
-    if(dialog)dialog.text.textContent='Sichere aktuellen Stand für Rückfall …';
+    if(dialog)dialog.text.textContent='Saving the current state for a rollback …';
     runtime=await captureRollbackSnapshot();
    }else{
-    if(dialog)dialog.text.textContent='Bereite Import vor …';
+    if(dialog)dialog.text.textContent='Preparing import …';
     await clearScopedUndo();
     await removeSpool('rollback').catch(()=>{});
     await hooks.flush?.(undefined,{operation:'import'});await yieldUI();
@@ -1445,7 +1445,7 @@ function __createXenPackageStation4(env=globalThis) {
   if(__xmemRootPilotEarly()||globalThis.__XMEM_MR03_ENABLE_MELODIC__===true)throw Error('XMEM-MR03C RESTORE BLOCKED: legacy boot recovery cannot own the IDB workspace.');
   const raw=env.localStorage.getItem(JOURNAL);
   if(raw){trace('recovery-start');
-   let journal;try{journal=JSON.parse(raw);check(journal.version===4&&['prepared','applying','rolling-back'].includes(journal.phase),'Wiederherstellungsjournal ist ungültig.')}catch(e){showRecoveryError(e);throw e}
+   let journal;try{journal=JSON.parse(raw);check(journal.version===4&&['prepared','applying','rolling-back'].includes(journal.phase),'The recovery journal is invalid.')}catch(e){showRecoveryError(e);throw e}
    aborted=false;const done=progress('Package Station · Restore');if(dialog)dialog.cancel.style.display='none';
    const mode=['replace','merge','differential'].includes(journal.mode)?journal.mode:'replace';
    const rollbackKind=journal.rollbackKind==='scoped'?'scoped':'full';
@@ -1456,15 +1456,15 @@ function __createXenPackageStation4(env=globalThis) {
      if(rollbackKind==='scoped'){await clearScopedUndo();await captureScopedRollbackMeta()}
      journal.phase='applying';env.localStorage.setItem(JOURNAL,JSON.stringify(journal));
      try{const info=await applyArchive(incoming,mode,rollbackKind==='scoped'?createScopedUndo():null);trace('import-committed',{records:info.records});journal.phase='committed'}
-     catch(error){journal.phase='rolling-back';env.localStorage.setItem(JOURNAL,JSON.stringify(journal));await runRollback();trace('rollback-complete');journal.phase='rolled-back';await noticeStep('Import nicht abgeschlossen. Der vorherige Arbeitsstand wurde wiederhergestellt.\n'+error.message)}
-    }else{journal.phase='rolling-back';env.localStorage.setItem(JOURNAL,JSON.stringify(journal));await runRollback();trace('rollback-complete');journal.phase='rolled-back';await noticeStep('Unterbrochener Import: Der vorherige Arbeitsstand wurde wiederhergestellt.')}
+     catch(error){journal.phase='rolling-back';env.localStorage.setItem(JOURNAL,JSON.stringify(journal));await runRollback();trace('rollback-complete');journal.phase='rolled-back';await noticeStep('Import not completed. The previous working state was restored.\n'+error.message)}
+    }else{journal.phase='rolling-back';env.localStorage.setItem(JOURNAL,JSON.stringify(journal));await runRollback();trace('rollback-complete');journal.phase='rolled-back';await noticeStep('Interrupted import: the previous working state was restored.')}
     env.localStorage.removeItem(JOURNAL);await removeSpool('incoming').catch(()=>trace('cleanup-deferred'));await removeSpool('rollback').catch(()=>trace('cleanup-deferred'));await clearScopedUndo().catch(()=>trace('cleanup-deferred'));await transportIO('files','readwrite',s=>s.delete('preserved-runtime')).catch(()=>{});trace('recovery-finished');
    }catch(e){trace('recovery-failed');showRecoveryError(e);throw e}finally{done()}
   }
   // The IDB record, not the localStorage marker, is authoritative for pending runtime.
   const marked=!!env.localStorage.getItem(RUNTIME);
   const rec=await transportIO('files','readonly',(s,set)=>{const r=s.get('runtime');r.onsuccess=()=>set(r.result)});
-  if(rec&&(rec.value===null||typeof rec.value!=='object'||Array.isArray(rec.value)))throw Error('Paketstation: Ungültige Runtime-Übergabe im Transport.');
+  if(rec&&(rec.value===null||typeof rec.value!=='object'||Array.isArray(rec.value)))throw Error('Package Station: invalid runtime handover in transport.');
   const value=rec?.value??null;
   if(value&&Object.keys(value).length){
    if(!marked)try{env.localStorage.setItem(RUNTIME,'1')}catch{note('runtime-marker-repair-deferred')}
@@ -1496,7 +1496,7 @@ function __createXenPackageStation4(env=globalThis) {
   }catch{}
   return {skipped:false,removed};
  }
- function showRecoveryError(error){const run=()=>{const x=progress('Package Station · Recovery needed');if(dialog){dialog.cancel.style.display='none';dialog.text.textContent='Wiederherstellung angehalten. '+error.message+' Nach Freigabe des Speichers oder Schließen anderer XenSonar-Tabs diese Datei erneut öffnen.'}};if(env.document?.body)run();else env.document?.addEventListener('DOMContentLoaded',run,{once:true})}
+ function showRecoveryError(error){const run=()=>{const x=progress('Package Station · Recovery needed');if(dialog){dialog.cancel.style.display='none';dialog.text.textContent='Recovery paused. '+error.message+' Free some storage or close other XenSonar tabs, then open this file again.'}};if(env.document?.body)run();else env.document?.addEventListener('DOMContentLoaded',run,{once:true})}
  async function consumeRuntime(field){
   if(field!=='main'&&field!=='melodic')return;
   // The read, field removal, and put/delete are ONE serialized IDB readwrite TX.
@@ -1564,7 +1564,7 @@ function __createXenPackageStation4(env=globalThis) {
   return bytes;
  }
  function catalogueDescription(value){
-  const kind=v=>v instanceof Blob?'Audio/Blob':ArrayBuffer.isView(v)?v.constructor.name:v instanceof ArrayBuffer?'ArrayBuffer':Array.isArray(v)?'Liste ('+v.length+')':v===null?'Null':typeof v==='object'?'Datensatz':typeof v;
+  const kind=v=>v instanceof Blob?'Audio/Blob':ArrayBuffer.isView(v)?v.constructor.name:v instanceof ArrayBuffer?'ArrayBuffer':Array.isArray(v)?'List ('+v.length+')':v===null?'Null':typeof v==='object'?'Record':typeof v;
   const fields=value&&typeof value==='object'&&!ArrayBuffer.isView(value)&&!(value instanceof Blob)?
    Object.keys(value).slice(0,16).map(k=>k.slice(0,72)+' ('+kind(value[k])+')'):[];
   let blobCount=0,blobBytes=0,binaryCount=0,binaryBytes=0,visited=0,truncated=false;
@@ -1583,40 +1583,40 @@ function __createXenPackageStation4(env=globalThis) {
   return {kind:kind(value),fields,blobCount,blobBytes,binaryCount,binaryBytes,truncated};
  }
  async function catalogueInspect(row){
-  check(row&&typeof row.id==='string','Unbekannter Inventareintrag.');
+  check(row&&typeof row.id==='string','Unknown inventory entry.');
   let value,location='',owner='';
   if(row.source==='local'){
    const storage=row.id.startsWith('local:')?env.localStorage:row.id.startsWith('session:')?env.sessionStorage:null;
-   check(storage,'Unbekannter Browser-Speicher.');
-   const raw=/** @type {Storage} */ (storage).getItem(row.key);check(raw!==null,'Eintrag nicht mehr vorhanden; Bestand aktualisieren.');
+   check(storage,'Unknown browser storage.');
+   const raw=/** @type {Storage} */ (storage).getItem(row.key);check(raw!==null,'Entry no longer exists; refresh the inventory.');
    let source;try{source=JSON.parse(/** @type {string} */ (raw))}catch{source=raw}
    const items=catalogueItems(source),index=Number(row.id.slice(row.id.lastIndexOf(':')+1));
-   check(Number.isSafeInteger(index)&&index>=0&&index<items.length,'Eintrag wurde verschoben; Bestand aktualisieren.');
+   check(Number.isSafeInteger(index)&&index>=0&&index<items.length,'Entry was moved; refresh the inventory.');
    value=items[index];
-   if(row.itemId!==null&&row.itemId!==undefined)check(value?.id===row.itemId,'Eintrag wurde verändert; Bestand aktualisieren.');
+   if(row.itemId!==null&&row.itemId!==undefined)check(value?.id===row.itemId,'Entry was changed; refresh the inventory.');
    location=(storage===env.localStorage?'localStorage':'sessionStorage')+' / '+row.key;
-   owner=row.owner||'Speichereigentümer nicht zugeordnet';
+   owner=row.owner||'Storage owner not assigned';
   }else if(row.source==='database'&&row.db===LONG_MASTER_DB&&row.store==='pcm'){
    value={type:'recording-fragments',recordingId:row.key,batches:row.parts??0};
    location='IndexedDB / '+row.db+' / pcm';owner='Master Recording';
   }else if(row.source==='database'){
-   check(dbKey(row.db),'Unbekannte Datenbank.');
+   check(dbKey(row.db),'Unknown database.');
    // Opening a deleted database without a version would otherwise recreate it.
    let nonexistent=false,db;
    try{db=await open(row.db,null,(_database,transaction,event)=>{
     if(event.oldVersion===0){nonexistent=true;transaction.abort()}
-   })}catch(error){if(nonexistent)fail('Datenbank wurde entfernt; Bestand aktualisieren.');throw error}
+   })}catch(error){if(nonexistent)fail('Database was removed; refresh the inventory.');throw error}
    try{
-    check(db.objectStoreNames.contains(row.store),'Objektspeicher nicht mehr vorhanden.');
+    check(db.objectStoreNames.contains(row.store),'Object store no longer exists.');
     value=await tx(db,row.store,'readonly',(store,set)=>{const q=store.get(row.key);q.onsuccess=()=>set(q.result)});
-    check(value!==undefined,'Eintrag wurde gelöscht; Bestand aktualisieren.');
+    check(value!==undefined,'Entry was deleted; refresh the inventory.');
    }finally{db.close()}
    location='IndexedDB / '+row.db+' / '+row.store;
-   owner=row.owner==='sample'?'Sample Database':row.owner==='recording'?'Master Recording':row.managed?'Materialbibliothek':'Kein sicherer Löschpfad für diesen Speicher-Owner im Auge';
+   owner=row.owner==='sample'?'Sample Database':row.owner==='recording'?'Master Recording':row.managed?'Material library':'No safe way to delete for this storage owner in the Eye';
   }else if(row.source==='runtime'){
-   value={type:'runtime',state:'Aktueller Laufzeitstatus, keine separat gespeicherte Audio-Datei'};
-   location='Aktuelle Arbeitssession';owner='Laufzeit';
-  }else fail('Unbekannte Eintragsquelle.');
+   value={type:'runtime',state:'Current runtime state, not a separately stored audio file'};
+   location='Current working session';owner='Runtime';
+  }else fail('Unknown entry source.');
   return {location,owner,key:row.source==='database'?String(row.key):row.key??row.id,category:row.category,
    inPackage:!!row.inPackage,managed:!!row.managed,summary:catalogueDescription(value)};
  }
@@ -1648,7 +1648,7 @@ function __createXenPackageStation4(env=globalThis) {
  }
  async function catalogue(selection){
   if(__xmemRootPilotEarly()||globalThis.__XMEM_MR03_ENABLE_MELODIC__===true)throw Error('XMEM-MR03C CATALOGUE BLOCKED: canonical IDB categories not yet independently verified.');
-  check(!busy,'Ein Vorgang läuft bereits.');
+  check(!busy,'An operation is already running.');
   aborted=false;
   const runtime=await hooks.capture?.(selection)??null,plan=await selectionPlan(selection??__XenPackageSelection41.all(),runtime),rows=[];
   const chosen=new Set((plan?.rows??[]).map(row=>JSON.stringify([row.db,row.store,row.key])));
@@ -1696,10 +1696,10 @@ function __createXenPackageStation4(env=globalThis) {
  }
  async function optimizeStorage(){
   if(__xmemRootPilotEarly()||globalThis.__XMEM_MR03_ENABLE_MELODIC__===true)throw Error('XMEM-MR03C OPTIMIZE BLOCKED.');
-  check(!busy,'Ein Vorgang läuft bereits.');
-  check(!env.localStorage.getItem(JOURNAL),'Zuerst die ausstehende Wiederherstellung abschließen.');
+  check(!busy,'An operation is already running.');
+  check(!env.localStorage.getItem(JOURNAL),'Finish the pending recovery first.');
   const compactApi=getCompactApi();
-  check(compactApi&&typeof compactApi.compactIfRedundant==='function','PCM-Optimierung ist nicht verfügbar.');
+  check(compactApi&&typeof compactApi.compactIfRedundant==='function','PCM optimization is not available.');
   busy=true;aborted=false;
   let beforeBytes=0,afterBytes=0,trimmedDonors=0,compactedAssets=0,prunedOrphans=0;
   try{
@@ -1795,8 +1795,8 @@ function __createXenPackageStation4(env=globalThis) {
   }finally{busy=false}
  }
  async function catalogueAudio(row){
-  check(row?.source==='database'&&dbKey(row.db),'Unbekannte Audioquelle.');const db=await open(row.db);
-  try{check(db.objectStoreNames.contains(row.store),'Audioarchiv nicht verfügbar.');const value=await tx(db,row.store,'readonly',(store,set)=>{const q=store.get(row.key);q.onsuccess=()=>set(q.result)});const blob=catalogueBlob(value);check(blob&&blob.size>0,'Für diesen Eintrag ist keine Audio-Vorschau gespeichert.');return blob}finally{db.close()}
+  check(row?.source==='database'&&dbKey(row.db),'Unknown audio source.');const db=await open(row.db);
+  try{check(db.objectStoreNames.contains(row.store),'Audio archive not available.');const value=await tx(db,row.store,'readonly',(store,set)=>{const q=store.get(row.key);q.onsuccess=()=>set(q.result)});const blob=catalogueBlob(value);check(blob&&blob.size>0,'No audio preview is stored for this entry.');return blob}finally{db.close()}
  }
  return Object.freeze({configure:v=>{hooks={...hooks,...v}},catalogue,catalogueAudio,optimizeStorage,prepare,prepareXmemLab,previewRestore,restoreXmemLab,verifyXmemLab,importFiles,isPackage,boot,consumeRuntime,
   inspect:file=>walk(source(file)),catalogueInspect,stats:()=>({...stats}),diagnostics:()=>({schemaVersion:4,events:[...events],limits:{chunkBytes:CHUNK,recordAtATime:true},stats:{...stats}}),_test:env.__XEN_PACKAGE_STATION_TEST__===true?{encode,decode,writer,reader,source,walk,spool,exportSpool,applyArchive,inventory,localRows,crc,resetStats,JOURNAL,RUNTIME,TRANSPORT,selectionPlan,writeArchive,xmemWitness,cleanupStaleSpools,recordPayloadBytes,optimizeStorage}:undefined});

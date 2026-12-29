@@ -1661,7 +1661,7 @@ function __XenMetaEditor({ onClose }) {
                     }),
                     u.jsx("div", {
                       role: "tablist",
-                      "aria-label": "Materialbibliotheken",
+                      "aria-label": "Material libraries",
                       className: "xen-meta-tabs",
                       children: __XenSongKinds.map((k) =>
                         u.jsxs(

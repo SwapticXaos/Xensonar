@@ -286,7 +286,7 @@ export const HARMONIC_XPLORE_PROFILES: HarmonicXploreProfile[] = [
   },
   {
     id: 'harmonic-xplore-undertone-mirror',
-    label: 'Unterton',
+    label: 'Undertone',
     seriesType: 'under',
     phase: 'phaseFull',
     count: 8,

@@ -27,7 +27,7 @@ function __DroneVoiceChoice({ preset, onChange }) {
             u.jsx("option", { value: item.value, children: item.label }, item.value)
           ),
           !pilot
-            ? u.jsx("option", { value: preset, children: "Bestehendes Projekt · " + preset })
+            ? u.jsx("option", { value: preset, children: "Existing Project · " + preset })
             : null
         ]
       })
@@ -49,7 +49,7 @@ function __XenDroneAnchorControls(/** @type {Xen.LiveControls} */ { params, upda
         children: [
           u.jsx("span", {
             className: "text-xs font-semibold text-violet-200",
-            children: "Grundfrequenz · 2 Bassoktaven"
+            children: "Root frequency · 2 bass octaves"
           }),
           u.jsxs("output", {
             "aria-label": "Drone active frequency",
@@ -64,7 +64,7 @@ function __XenDroneAnchorControls(/** @type {Xen.LiveControls} */ { params, upda
         max: 1,
         step: 0.001,
         value: position,
-        "aria-label": "Drone-Grundfrequenz",
+        "aria-label": "Drone root frequency",
         onChange: (event) =>
           update({ droneFixedHz: 27.5 * Math.pow(4, Number(event.target.value)) }),
         className: "w-full cursor-pointer",
@@ -273,7 +273,7 @@ function __XenLegacyDroneControls(/** @type {Xen.Props<'nParamsUI' | 'updateNPar
                   }),
                   u.jsx("span", {
                     className: "text-xs text-neutral-400",
-                    children: e.droneDriveOn ? "An" : "Aus"
+                    children: e.droneDriveOn ? "On" : "Off"
                   })
                 ]
               })
@@ -546,7 +546,7 @@ function vie(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
           }),
           u.jsx("p", {
             className: "mt-1 text-[10px] text-neutral-500",
-            children: "Original Refucktor · freie Grundfrequenz · Cursor optional · Drone Workbench"
+            children: "Original Refucktor · free root frequency · Cursor optional · Drone Workbench"
           })
         ]
       }),
@@ -622,7 +622,7 @@ function vie(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
             u.jsx("div", {
               className:
                 "border-t border-violet-950 pt-2 text-[11px] font-semibold text-violet-200",
-              children: "Dub / Wobble · filterbewegte Bassmodulation"
+              children: "Dub / Wobble · filter-driven bass modulation"
             }),
             u.jsxs("div", {
               className: "grid grid-cols-2 gap-2",
@@ -630,7 +630,7 @@ function vie(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
                 u.jsxs("label", {
                   className: "text-xs text-neutral-300",
                   children: [
-                    u.jsx("span", { children: "Wobble-Kurve" }),
+                    u.jsx("span", { children: "Wobble Curve" }),
                     u.jsx("select", {
                       "aria-label": "Drone Wobble Curve",
                       value: e.droneWobbleShape || "Sine",
@@ -677,7 +677,7 @@ function vie(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
       u.jsx("p", {
         className: "text-[10px] text-neutral-600",
         children:
-          "Original-Refucktor-Klangerzeugung → optionale Dub-Workbench → Refucktor-Echo → Kompressor → Drone-Bus. Legacy-Drone bleibt isoliert."
+          "Original Refucktor sound generation → optional Dub Workbench → Refucktor echo → compressor → Drone bus. The legacy Drone stays isolated."
       })
     ]
   });

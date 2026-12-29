@@ -457,7 +457,7 @@ function __ForgeMicrophoneIntake({ onFile, disabled = false, onBusyChange, compa
               color: state.phase === "failed" ? "#fca5a5" : "#94a3b8",
               maxWidth: 260
             },
-        children: state.message || "Stimme / Mikrofon · bis 60 s"
+        children: state.message || "Voice / microphone · up to 60 s"
       })
     ]
   });
@@ -506,7 +506,7 @@ function __audioCarrierWorkerMain() {
   };
 }
 function __audioCarrierAnalyze(/** @type {Xen.SourceAsset | null | undefined} */ source, range, options, /** @type {import('../ts/runtime/job').JobControl} */ { signal, onProgress = () => {} } = {}) {
-  if (signal?.aborted) return Promise.reject(new DOMException("Abgebrochen", "AbortError"));
+  if (signal?.aborted) return Promise.reject(new DOMException("Cancelled", "AbortError"));
   const rate = /** @type {number} */ (source?.sampleRate),
     start = Math.round(range?.startSec * rate),
     end = Math.min(
@@ -543,7 +543,7 @@ function __audioCarrierAnalyze(/** @type {Xen.SourceAsset | null | undefined} */
     onProgress,
     timeoutMs: 120000,
     timeoutMessage: "Analysis is taking too long. Please select a shorter region.",
-    errorMessage: "Audioanalyse fehlgeschlagen."
+    errorMessage: "Audio analysis failed."
   });
 }
 function __audioCarrierDocument(result, /** @type {Xen.MaterialExport} */ material) {
@@ -1238,10 +1238,10 @@ function oGe(e, t) {
   return `Loop corrected: start remains at ${e.primary.startSec.toFixed(2)}s, end was set to ${a$(e.primary).toFixed(2)}s. Working meter remains at ${t?.bars ?? e.primary.bars} bars and ${t?.bpm ?? e.primary.bpm} BPM.`;
 }
 function iGe(e) {
-  return `Alternative applied: start remains at ${e.startSec.toFixed(2)}s · Ende ${a$(e).toFixed(2)}s. Working meter remains unchanged.`;
+  return `Alternative applied: start remains at ${e.startSec.toFixed(2)}s · end ${a$(e).toFixed(2)}s. Working meter remains unchanged.`;
 }
 function sGe(e) {
-  return { success: `The raw loop was set to ${e}.`, failure: `Rohsendung an ${e} failed.` };
+  return { success: `The raw loop was set to ${e}.`, failure: `Sending the raw loop to ${e} failed.` };
 }
 function a$(e) {
   return e.startSec + e.durationSec;
@@ -1597,7 +1597,7 @@ function lGe({
               repairResult: y,
               exportTitle: te?.trim() || null
             }),
-            k(Z?.success ?? `${J.label} abgeschlossen.`),
+            k(Z?.success ?? `${J.label} completed.`),
             !0
           );
         } catch (X) {

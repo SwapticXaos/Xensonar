@@ -1117,7 +1117,7 @@ function $Se(/** @type {Pick<Xen.LiveParams, 'gridTuning' | 'gridBase' | 'manual
           ? "Pelog"
           : e.gridTuning === "maqam"
             ? "Maqam"
-            : (c?.family.toUpperCase() ?? "Raster"),
+            : (c?.family.toUpperCase() ?? "Grid"),
     b = [],
     __sr = c?.stepRatios;
   for (let g = d; g <= p; g += 1) {

@@ -2428,7 +2428,7 @@ function v7e(e) {
     : "";
 }
 function A7e(e) {
-  return e.reduce((n, r) => Math.max(n, Math.abs(r)), 0) < 0.02 ? "Neutral" : "Geformt";
+  return e.reduce((n, r) => Math.max(n, Math.abs(r)), 0) < 0.02 ? "Neutral" : "Shaped";
 }
 function G$({
   xweExpandMorph: __xweExpandMorph = null,
@@ -2669,7 +2669,7 @@ function G$({
                 className:
                   "mb-2 flex items-center justify-between gap-3 text-[10px] uppercase tracking-[0.16em] text-pink-200/78",
                 children: [
-                  u.jsxs("span", { children: ["Aktive Kurve: ", _] }),
+                  u.jsxs("span", { children: ["Active curve: ", _] }),
                   u.jsx("span", { children: "Curves Separate" })
                 ]
               }),
@@ -2997,9 +2997,9 @@ function G$({
               u.jsxs("div", {
                 className: "mt-1",
                 children: [
-                  "Kurvenstart ",
+                  "Curve start ",
                   (I.edgeHandles.left * 100).toFixed(0),
-                  " · Kurvenende ",
+                  " · curve end ",
                   (I.edgeHandles.right * 100).toFixed(0)
                 ]
               }),

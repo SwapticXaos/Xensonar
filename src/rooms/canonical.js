@@ -474,7 +474,7 @@ function TEe(/** @type {Xen.ComposerNote} */ e){return e?.noteClass==="carrier-f
 function ps(/** @type {Xen.ComposerNote | null} */ e){return fs(e)||d7(e)}
 function MM(/** @type {Xen.ComposerNote} */ e){return d7(e)?"carrier-field":fs(e)?"material":null}
 function LEe(/** @type {Xen.ComposerNote} */ e){return MM(e)==="carrier-field"?"carrier-fragment":"material-fragment"}
-function uc(/** @type {Xen.ComposerNote} */ e){const t=MM(e);return t==="carrier-field"?TEe(e)?"Carrier-Fragment":"Carrier-Feldclip":t==="material"?u7(e)?"Material-Fragment":"Materialbasis":"Import Body"}
+function uc(/** @type {Xen.ComposerNote} */ e){const t=MM(e);return t==="carrier-field"?TEe(e)?"Carrier-Fragment":"Carrier Field Clip":t==="material"?u7(e)?"Material-Fragment":"Material Base":"Import Body"}
 function BEe(e,t,n){if(!e||e.schemaVersion!=="carrier-integral-field-v1"||!Array.isArray(e.voices))return null;const r=Math.max(0,Math.min(1,Number.isFinite(t)?t:0)),a=Math.max(r+1e-4,Math.min(1,Number.isFinite(n)?n:1)),o=Math.max(1e-4,a-r),i=[];for(const s of e.voices){const l=Math.max(0,Math.min(1,s.startRatio)),c=Math.max(l,Math.min(1,s.startRatio+Math.max(1e-4,s.durationRatio))),d=Math.max(l,r),p=Math.min(c,a);p<=d+1e-4||i.push({...s,id:`${s.id||s.voiceId||"voice"}:slice:${r.toFixed(4)}-${a.toFixed(4)}`,startRatio:Math.max(0,Math.min(1,(d-r)/o)),durationRatio:Math.max(.001,Math.min(1,(p-d)/o))})}return{...e,label:`${e.label||"Carrier"} · Fragment`,voices:i,totalBeats:Math.max(1e-4,(e.totalBeats||1)*o)}}
 function melodicInstrumentTracks(/** @type {Xen.LoopComposer} */ composer){return composer.tracks.filter(track=>!Tp(track.id))}
 function removeLastMelodicInstrument(/** @type {Xen.LoopComposer} */ composer){

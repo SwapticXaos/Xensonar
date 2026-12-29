@@ -1453,7 +1453,7 @@ const kT = ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
     },
     {
       value: "dissonant_flares",
-      label: "Schillernd",
+      label: "Iridescent",
       globalLevel: 0.94,
       mix: Tb([
         ["7/6", 0.52],

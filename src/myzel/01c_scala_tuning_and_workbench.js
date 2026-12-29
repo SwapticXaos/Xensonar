@@ -307,7 +307,7 @@ function eie(e) {
         const oe = ne === "insert-before" ? Q : Q + 1;
         (ie.splice(Math.max(0, Math.min(ie.length, oe)), 0, ee.tuning), ie.splice(wA));
       } else ie[Q] = ee.tuning;
-      (T(ie), l(`${ti(F, ee.tuning)} loaded into slot ${Q + 1} geladen.`));
+      (T(ie), l(`${ti(F, ee.tuning)} loaded into slot ${Q + 1}.`));
     },
     G = (/** @type {Xen.MouseInput} */ Q, showHud = true) => {
       const ne = E.updatePreviewFromDragEvent(Q);
@@ -1041,8 +1041,8 @@ function U6({
                                         u.jsx("div", {
                                           className: "text-[10px] text-neutral-500",
                                           children: xe
-                                            ? `${xe.family.toUpperCase()} · ${xe.periodFamily === "tritave" ? "Tritave" : "Octave"} · ${xe.steps} Schritte`
-                                            : "Raster"
+                                            ? `${xe.family.toUpperCase()} · ${xe.periodFamily === "tritave" ? "Tritave" : "Octave"} · ${xe.steps} steps`
+                                            : "Grid"
                                         })
                                       ]
                                     }),
@@ -1100,7 +1100,7 @@ function U6({
                                 },
                                 className:
                                   "rounded border border-fuchsia-800/70 px-3 py-2 text-[10px] uppercase tracking-[0.2em] text-fuchsia-100 hover:bg-fuchsia-950/40",
-                                children: "Neu"
+                                children: "New"
                               })
                             ]
                           }),
@@ -1397,7 +1397,7 @@ function U6({
                                 children: [
                                   u.jsx("span", {
                                     className: "uppercase tracking-[0.18em] text-fuchsia-200/70",
-                                    children: "Speichertitel"
+                                    children: "Title for Saving"
                                   }),
                                   u.jsx("input", {
                                     type: "text",

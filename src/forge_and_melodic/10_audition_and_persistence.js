@@ -839,7 +839,7 @@ async function __f345ExportFlacCurrent(/** @type {Xen.ForgeWorkspace} */ state,o
   const /** @type {AudioBuffer} */ pcm=rendered.buffer;
   // Ordinary Forge WAV uses channel zero. Do not introduce an implicit stereo remix.
   const sourceBuffer=__f333StereoVoice(state,pcm)?pcm:{sampleRate:pcm.sampleRate,duration:pcm.duration,numberOfChannels:1,
-    getChannelData:(channel)=>{if(channel!==0)throw new RangeError('Unbekannter Audiokanal');return pcm.getChannelData(0);}};
+    getChannelData:(channel)=>{if(channel!==0)throw new RangeError('Unknown audio channel');return pcm.getChannelData(0);}};
   const blob=await f319RecorderFlacEncode(/** @type {AudioBuffer} */ (sourceBuffer),null,options.onEncodeProgress);
   if(!valid())throw new DOMException("Listening mode changed during FLAC encoding.",'AbortError');
   return blob;

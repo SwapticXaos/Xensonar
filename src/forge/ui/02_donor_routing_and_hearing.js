@@ -990,13 +990,13 @@ function IGe(e) {
     case "spektral_synthese":
       return "Spectral Synthesis";
     case "neutral_pigment":
-      return "Neutral-Pigment";
+      return "Neutral Pigment";
     case "audio_donor":
       return "Audio-Donor";
     case "legacy_direct":
       return "5.69 Legacy";
     default:
-      return "Archivquelle";
+      return "Archive Source";
   }
 }
 const EGe = {
@@ -1220,10 +1220,10 @@ const LGe = [
   BGe =
     "Direct renderer as a quick reference: immediate spectrogram preview/WAV without listening-mode orchestration. Intentionally retained, but not the same Play interpretation as the modes above.",
   DGe = [
-    { id: "additive", label: "Additive", desc: "Sinus direkt" },
-    { id: "ifft", label: "IFFT", desc: "Spektrum direkt" },
+    { id: "additive", label: "Additive", desc: "Sine direct" },
+    { id: "ifft", label: "IFFT", desc: "Spectrum direct" },
     { id: "granular", label: "Granular", desc: "Direct Granularity" },
-    { id: "glyph", label: "Glyph", desc: "Ereignis direkt" }
+    { id: "glyph", label: "Glyph", desc: "Event direct" }
   ];
 /* xen-lazy:lab */
 
@@ -1247,12 +1247,12 @@ const WGe = (/** @type {Xen.FieldInput} */ e) => {
   },
   gA = { onPointerUp: WGe, onMouseUp: (/** @type {Xen.FieldInput} */ e) => e.currentTarget.blur() },
   qGe = [
-    { label: "∿ Sinus", mix: { sine: 1, sawtooth: 0, square: 0, triangle: 0 } },
+    { label: "∿ Sine", mix: { sine: 1, sawtooth: 0, square: 0, triangle: 0 } },
     { label: "⩘ Sawtooth", mix: { sine: 0, sawtooth: 1, square: 0, triangle: 0 } },
     { label: "⊓ Rectangle", mix: { sine: 0, sawtooth: 0, square: 1, triangle: 0 } },
     { label: "△ Triangle", mix: { sine: 0, sawtooth: 0, square: 0, triangle: 1 } },
     { label: "🎛️ Warm", mix: { sine: 0.6, sawtooth: 0.3, square: 0, triangle: 0.1 } },
-    { label: "🔔 Voll", mix: { sine: 0.25, sawtooth: 0.25, square: 0.25, triangle: 0.25 } }
+    { label: "🔔 Full", mix: { sine: 0.25, sawtooth: 0.25, square: 0.25, triangle: 0.25 } }
   ];
 /* xen-lazy:lab */
 
@@ -1427,9 +1427,9 @@ function rHe(e) {
 }
 function ez(e) {
   return e === "swap"
-    ? "Tauschen"
+    ? "Swap"
     : e === "insert-before" || e === "insert-after"
-      ? "Reinschieben"
+      ? "Shove in"
       : "";
 }
 function tz(/** @type {Xen.MouseInput} */ e) {
@@ -1547,7 +1547,7 @@ function sHe({
         children: [
           u.jsx("span", {
             className: "text-[10px] uppercase tracking-[0.2em] text-neutral-500",
-            children: "Sortierung"
+            children: "Sort Order"
           }),
           u.jsxs("select", {
             value: a,
@@ -1673,7 +1673,7 @@ function Hn(e) {
         className: "mt-1 w-full accent-cyan-400"
       }),
       e.warning
-        ? u.jsx("div", { className: "mt-1 text-[9px] text-amber-200/80", children: "Grenzbereich" })
+        ? u.jsx("div", { className: "mt-1 text-[9px] text-amber-200/80", children: "Borderline Range" })
         : null
     ]
   });

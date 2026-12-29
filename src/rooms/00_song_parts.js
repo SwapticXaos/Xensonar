@@ -304,7 +304,7 @@ async function __xenDecimateSliced(/** @type {Float32Array} */ samples,sr,/** @t
  const f=Math.max(1,Math.floor(sr/target)),n=f===1?samples.length:Math.floor(samples.length/f),x=new Float32Array(n),clock=()=>typeof performance!=='undefined'?performance.now():Date.now();let t=clock();
  for(let i=0,o=0;i<n;){const e=Math.min(n,i+(1<<16));
   if(f===1){x.set(samples.subarray(i,e),i);i=e}else for(;i<e;i++,o+=f){let s=0;for(let j=0;j<f;j++)s+=samples[o+j];x[i]=s/f}
-  if(clock()-t>8){await __xenSliceYield();if(signal?.aborted)throw new DOMException('Abgebrochen','AbortError');t=clock()}}
+  if(clock()-t>8){await __xenSliceYield();if(signal?.aborted)throw new DOMException('Cancelled','AbortError');t=clock()}}
  return {samples:x,sampleRate:f===1?sr:sr/f};
 }
 function __xenAnalyzeSongParts(/** @type {Xen.SourceAsset} */ asset,/** @type {import('../ts/runtime/job').JobControl & { range?: any; mainMinSec?: number | null; sections?: any }} */ {signal,range=/** @type {any} */ (null),mainMinSec=null,sections=null}={}){
