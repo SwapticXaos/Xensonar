@@ -510,6 +510,20 @@ export interface MaskGesture {
   originalMask?: SecondsRange | null;
   state?: MaskGestureState;
 }
+/** The same for any window on a waveform: `startSec`, `durationSec` = the window as it was when the pointer went down. */
+export interface WindowGesture extends MaskGesture, SecondsRange {
+  anchorTime: number;
+}
+/** A press on one of the two waveforms of the room. It moves something only from 4 px on: `activated`. */
+export interface WaveformPress extends WindowGesture {
+  target: 'overview' | 'detail';
+  pointerId: number;
+  clientX: number;
+  activated: boolean;
+  finished?: boolean;
+  /** Esc, blur or pointercancel: everything goes back. */
+  cancelled?: boolean;
+}
 /** Kept for the length of the gesture, so that the size of a bar does not change under the hand. */
 export interface MaskGestureState {
   /** The Taktometer at the beginning; a cancelled gesture puts it back. */

@@ -1,3 +1,4 @@
+/** Buttons that show "running" and, for `e` ms, "done". `runActionWithFeedback(name, action)`; success = a truthy answer. */
 function uGe(e = cGe) {
   const t = P.useRef(/** @type {Record<string, number>} timer per action */ ({})),
     [n, r] = P.useState(/** @type {Record<string, boolean>} running */ ({})),
@@ -9,7 +10,7 @@ function uGe(e = cGe) {
     []
   );
   const i = P.useCallback(
-      (l) => {
+      (/** @type {string} */ l) => {
         (t.current[l] && window.clearTimeout(t.current[l]),
           o((c) => ({ ...c, [l]: !0 })),
           (t.current[l] = window.setTimeout(() => {
@@ -19,7 +20,7 @@ function uGe(e = cGe) {
       [e]
     ),
     s = P.useCallback(
-      async (l, c) => {
+      async (/** @type {string} */ l, /** @type {() => any} */ c) => {
         r((d) => ({ ...d, [l]: !0 }));
         try {
           const d = await c();
@@ -50,7 +51,7 @@ function pGe(/** @type {HTMLElement} */ e) {
         : "";
   return e.tagName.toLowerCase() + n + r + (t ? "[" + t + "]" : "");
 }
-function hGe(e, /** @type {HTMLElement} */ t) {
+function hGe(/** @type {string} */ e, /** @type {HTMLElement} */ t) {
   const n = window.getComputedStyle(t),
     r = t.getBoundingClientRect(),
     a = t.scrollHeight > t.clientHeight + 2;
@@ -73,7 +74,7 @@ function i$() {
   const t = { version: "3.2.91.5.20", lastOutcome: null, events: [], latestByToken: {} };
   return ((window.__xensonarSpectralForgeEntryScrollDiag = t), t);
 }
-function Eo(e) {
+function Eo(/** @type {{ phase: string; ts?: number; token?: string; [detail: string]: any }} */ e) {
   try {
     const t = i$(),
       n = { ts: e.ts ?? Math.round(performance.now()), ...e };
@@ -82,10 +83,16 @@ function Eo(e) {
       n.token && (t.latestByToken[n.token] = n));
   } catch {}
 }
-function Q_(e) {
+function Q_(/** @type {HTMLElement} */ e) {
   const n = window.getComputedStyle(e).overflowY;
   return (n === "auto" || n === "scroll" || n === "overlay") && e.scrollHeight > e.clientHeight + 2;
 }
+/**
+ * The element that scrolls `e`; `t` = the root of the Forge, if there is one.
+ * @param {HTMLElement} e
+ * @param {HTMLElement | null} t
+ * @returns {import('../ts/forge/labState').Scroller}
+ */
 function fGe(e, t) {
   if (t && Q_(t)) return { element: t, kind: "spectral-root" };
   let n = e.parentElement;
@@ -95,17 +102,18 @@ function fGe(e, t) {
   }
   return t ? { element: t, kind: "spectral-root" } : { element: null, kind: "window" };
 }
-function Zk(e) {
+function Zk(/** @type {import('../ts/forge/labState').Scroller} */ e) {
   return e.element?.scrollTop ?? document.scrollingElement?.scrollTop ?? window.scrollY;
 }
-function eP(e) {
+function eP(/** @type {import('../ts/forge/labState').Scroller} */ e) {
   return e.element ? window.getComputedStyle(e.element).overflowY : "window";
 }
-function gGe(e, t) {
+function gGe(/** @type {DOMRect} */ e, /** @type {import('../ts/forge/labState').Scroller} */ t) {
   const n = t.element?.getBoundingClientRect() ?? null;
   return n ? e.top - n.top : e.top;
 }
-function s$(/** @type {HTMLElement} */ e, t) {
+/** Visible share of `e`, 0…1. */
+function s$(/** @type {HTMLElement} */ e, /** @type {import('../ts/forge/labState').Scroller} */ t) {
   const n = e.getBoundingClientRect(),
     r = t.element?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight },
     a = Math.max(n.top, r.top),
@@ -113,7 +121,7 @@ function s$(/** @type {HTMLElement} */ e, t) {
     i = Math.max(0, o - a);
   return Math.max(0, Math.min(1, i / Math.max(1, n.height)));
 }
-function bGe(/** @type {HTMLElement} */ e, t, n) {
+function bGe(/** @type {HTMLElement} */ e, /** @type {import('../ts/forge/labState').Scroller} */ t, /** @type {number} px below the top edge */ n) {
   const r = e.getBoundingClientRect(),
     a = s$(e, t);
   if (!t.element)
@@ -130,7 +138,7 @@ function yGe(e = {}) {
       a = window.getComputedStyle(n),
       o = new Set(),
       i = [],
-      s = (c, /** @type {HTMLElement} */ d) => {
+      s = (/** @type {string} */ c, /** @type {HTMLElement} */ d) => {
         !d || o.has(d) || (o.add(d), i.push(hGe(c, d)));
       };
     (s("html", t),
@@ -352,6 +360,20 @@ function SGe(e = {}) {
     A
   );
 }
+/**
+ * Takes over a file or a wish from another room: loads the file, then scrolls to Import Audio. Because the page still
+ * grows while it is being built, the scrolling is repeated a few times (animation frames `p`, timers `f`).
+ * @param {object} props
+ * @param {boolean} props.sourceReady
+ * @param {Xen.Ref<HTMLDivElement | null>} props.intakeGatewayRef
+ * @param {File | null | undefined} props.externalLoadFile
+ * @param {string | null} [props.externalLoadOrigin]
+ * @param {import('../ts/forge/labState').EntryScrollIntent | null} [props.entryScrollIntent]
+ * @param {((...args: any[]) => void) | null | undefined} props.onExternalLoadConsumed
+ * @param {((token: string) => void) | null | undefined} props.onEntryScrollIntentConsumed
+ * @param {import('../ts/forge/materialIntake').MaterialIntake['loadSourceFromFile']} props.loadSourceFromFile
+ * @param {(name: string, action: () => any) => Promise<any>} props.runActionWithFeedback
+ */
 function xGe({
   sourceReady: e,
   intakeGatewayRef: t,
@@ -364,9 +386,9 @@ function xGe({
   runActionWithFeedback: l
 }) {
   const c = P.useRef(""),
-    d = P.useRef(null),
-    p = P.useRef([]),
-    f = P.useRef([]),
+    d = P.useRef(/** @type {import('../ts/forge/labState').EntryScrollIntent | null} */ (null)),
+    p = P.useRef(/** @type {number[]} */ ([])),
+    f = P.useRef(/** @type {number[]} */ ([])),
     b = P.useRef(0),
     g = P.useRef(e),
     y = P.useRef(s),
@@ -376,7 +398,7 @@ function xGe({
   P.useEffect(() => {
     ((g.current = e), (y.current = s), (x.current = l), (A.current = o), (M.current = i));
   }, [s, i, o, l, e]);
-  const v = P.useCallback((I) => {
+  const v = P.useCallback((/** @type {boolean} */ I) => {
       const E = p.current.length > 0 || f.current.length > 0;
       (p.current.forEach((F) => window.cancelAnimationFrame(F)),
         (p.current = []),
@@ -397,11 +419,11 @@ function xGe({
     }, [v]),
     R = P.useCallback(
       (I = "auto") => {
-        const E = d.current;
+        const E = /** @type {import('../ts/forge/labState').EntryScrollIntent} */ (d.current);
         if (!dy(E)) return !1;
         const F = b.current + 1;
         b.current = F;
-        const /** @type {HTMLElement} */ L = t.current;
+        const L = t.current;
         L &&
           (L.scrollIntoView({ block: "start", inline: "nearest", behavior: I }),
           window.scrollY > tP && window.scrollBy({ top: -tP, left: 0, behavior: "auto" }));
@@ -448,7 +470,7 @@ function xGe({
     ),
     k = P.useCallback(() => {
       if (!dy(d.current)) return;
-      const I = d.current;
+      const I = /** @type {import('../ts/forge/labState').EntryScrollIntent} */ (d.current);
       (Eo({
         phase: "intent-scheduled",
         reason: I.reason,
@@ -492,9 +514,9 @@ function xGe({
           ((d.current = a),
           Eo({
             phase: "intent-pending",
-            reason: a.reason,
-            target: a.target,
-            token: a.token,
+            reason: /** @type {import('../ts/forge/labState').EntryScrollIntent} */ (a).reason,
+            target: /** @type {import('../ts/forge/labState').EntryScrollIntent} */ (a).target,
+            token: /** @type {import('../ts/forge/labState').EntryScrollIntent} */ (a).token,
             fileSignature: I,
             note: "external file load attached a scroll intent before decoding"
           })),
@@ -551,9 +573,9 @@ function xGe({
       dy(a) &&
         (Eo({
           phase: "intent-seen",
-          reason: a.reason,
-          target: a.target,
-          token: a.token,
+          reason: /** @type {import('../ts/forge/labState').EntryScrollIntent} */ (a).reason,
+          target: /** @type {import('../ts/forge/labState').EntryScrollIntent} */ (a).target,
+          token: /** @type {import('../ts/forge/labState').EntryScrollIntent} */ (a).token,
           sourceReady: g.current,
           note: "MaterialIntakePanel observed a valid material-intake entry scroll intent"
         }),
@@ -561,13 +583,14 @@ function xGe({
         k());
     }, [a, k, e]));
 }
-function Jb(e) {
+function Jb(/** @type {number} */ e) {
   return Math.max(0, Math.min(1, e));
 }
-function pA(e, t, n) {
+/** Seconds `e` of `t` as pixels of `n`. */
+function pA(/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   return t <= 0 ? 0 : (e / t) * n;
 }
-function K_(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, rawGain = 1) {
+function K_(/** @type {CanvasRenderingContext2D} */ e, /** @type {ArrayLike<number>} loudness per column */ t, /** @type {number} */ n, /** @type {number} */ r, /** @type {string} */ a, rawGain = 1) {
   const o = r * 0.5;
   ((e.strokeStyle = a), (e.lineWidth = 1), e.beginPath());
   for (let i = 0; i < n; i += 1) {
@@ -579,7 +602,8 @@ function K_(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, rawGain = 1) 
   }
   e.stroke();
 }
-function MGe(/** @type {Float32Array} */ e, t, n, r) {
+/** Loudness of a stretch, one value per pixel column (`r` of them). */
+function MGe(/** @type {Float32Array} */ e, /** @type {number} */ t, /** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ n, /** @type {number} */ r) {
   const a = new Float32Array(r);
   if (e.length === 0 || t <= 0) return a;
   const o = Math.max(0, Math.floor(n.startSec * t)),
@@ -598,7 +622,8 @@ function MGe(/** @type {Float32Array} */ e, t, n, r) {
   return a;
 }
 /* __xenTaktPreview hoisted to src/rooms/02_lab_meter_and_parts.js for shared scope */
-function __xenDrawTaktPreview(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, i, pv) {
+/** A reading of the Taktometer analysis, drawn before it is applied. `r` = visible window, `a` = mask, `i` = playhead in seconds. */
+function __xenDrawTaktPreview(/** @type {CanvasRenderingContext2D} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ r, /** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ a, /** @type {number | null} */ i, /** @type {import('../ts/wave/songParts').TaktPreview} */ pv) {
   const l = Math.max(1e-4, r.durationSec),
     X = (s) => ((s - r.startSec) / l) * t,
     N = Math.max(1, Math.round(pv.segments)),
@@ -675,7 +700,8 @@ function __xenDrawTaktPreview(/** @type {CanvasRenderingContext2D} */ e, t, n, r
     e.fillText(txt, t - w - 7, 11);
   }
 }
-function wGe(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, /** @type {Xen.MaterialExport | null | undefined} */ o, i, pv, golden = false) {
+/** Draws the Taktometer. `r` = visible window, `a` = mask, `i` = playhead in seconds, `golden` = the Golden Move is armed. */
+function wGe(/** @type {CanvasRenderingContext2D} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ r, /** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ a, /** @type {Xen.MaterialExport | null | undefined} */ o, /** @type {number | null} */ i, /** @type {import('../ts/wave/songParts').TaktPreview | null} */ pv, golden = false) {
   (e.clearRect(0, 0, t, n),
     (e.fillStyle = "#020617"),
     e.fillRect(0, 0, t, n),
@@ -713,8 +739,8 @@ function wGe(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, /** @type {X
     y = a.startSec,
     x = Math.max(1e-4, a.durationSec),
     barSec = x / b;
-  if (pv?.segments > 0) {
-    __xenDrawTaktPreview(e, t, n, r, a, i, pv);
+  if (/** @type {number} */ (pv?.segments) > 0) {
+    __xenDrawTaktPreview(e, t, n, r, a, i, /** @type {import('../ts/wave/songParts').TaktPreview} */ (pv));
     return;
   }
   for (let M = 0; M <= Math.floor(b); M += 1) {
@@ -761,6 +787,12 @@ function wGe(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, /** @type {X
   n >= 28 && e.fillText(`Taktometer · Start = 1 · ${b} bars · ${A}`, 8, n - 7);
 }
 /* GRAB-EDGE-01: the NEAREST edge wins (a narrow mask: before, the start always did). One hit test for the import view AND the open Wave Editor (option maskHit). */
+/**
+ * @param {number} e seconds under the pointer
+ * @param {import('../ts/wave/editorAndPaint').SecondsRange} t
+ * @param {number} n seconds per pixel
+ * @returns {import('../ts/wave/songParts').MaskGesture['mode']}
+ */
 function hA(e, t, n) {
   const r = Math.max(n * 8, t.durationSec * 0.025, 0.015),
     a = t.startSec,
@@ -775,6 +807,14 @@ function hA(e, t, n) {
       ? "move"
       : "new";
 }
+/**
+ * The window while it is being drawn or moved.
+ * @param {number} e seconds under the pointer
+ * @param {import('../ts/wave/songParts').WindowGesture} t
+ * @param {number} n length of the recording
+ * @param {number} r shortest window
+ * @returns {import('../ts/wave/editorAndPaint').SecondsRange}
+ */
 function $_(e, t, n, r) {
   let a = t.startSec,
     o = t.durationSec;
@@ -791,14 +831,15 @@ function $_(e, t, n, r) {
 }
 // P10 — lower purple Term Mask only: a drag from the interior defines a new mask.
 // The upper overview retains its independent move/resize behavior.
-function __xenP10DetailMode(mode) {
+function __xenP10DetailMode(/** @type {import('../ts/wave/songParts').MaskGesture['mode']} */ mode) {
   return mode === "move" ? "new" : mode;
 }
-function __xenP10CrossedDragThreshold(x0, x1) {
+function __xenP10CrossedDragThreshold(/** @type {number} */ x0, /** @type {number} */ x1) {
   return Math.abs(x1 - x0) >= 4;
 }
+/** @type {WeakMap<Xen.SourceAsset, { start: number; duration: number; width: number; values: Float32Array }>} the last picture per recording */
 const __XenForgeWaveformCache = new WeakMap();
-function __XenForgeWaveformEnvelope(/** @type {Xen.SourceAsset} */ asset, range, width) {
+function __XenForgeWaveformEnvelope(/** @type {Xen.SourceAsset} */ asset, /** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ range, /** @type {number} */ width) {
   const old = __XenForgeWaveformCache.get(asset);
   if (
     old &&
@@ -817,6 +858,7 @@ function __XenForgeWaveformEnvelope(/** @type {Xen.SourceAsset} */ asset, range,
   return values;
 }
 
+/** @param {{ detailRef: Xen.Ref<HTMLCanvasElement | null> }} props */
 function __XenWaveNativeMorph({ detailRef: e }) {
   const editor = globalThis.__XenWaveUIW01.getEditor(e.current);
   const binding = editor?.nativeMorphBinding?.();
@@ -859,6 +901,7 @@ function __XenWaveNativeMorph({ detailRef: e }) {
   );
 }
 
+/** @param {{ detailRef: Xen.Ref<HTMLCanvasElement | null> }} props */
 function __XenWaveOfflineEQPortal({ detailRef: e }) {
   const editor = globalThis.__XenWaveUIW01.getEditor(e.current);
   const binding = editor?.offlineEqBinding?.();
@@ -879,6 +922,20 @@ function __XenWaveOfflineEQPortal({ detailRef: e }) {
   );
 }
 /* __xenPreviewCue hoisted to src/rooms/02_lab_meter_and_parts.js for shared scope */
+/**
+ * The two waveforms of Import Audio: drawing, drag gestures, the running playhead, and the Wave Editor attached to them.
+ * Overview `d` = the whole recording with the visible window, detail `p` = that window with the purple mask, `f` = Taktometer.
+ * Still pictures are kept (`…CacheRef`); per animation frame only they and the playhead are drawn.
+ * @param {Pick<import('../ts/forge/materialIntake').MaterialIntake, 'source' | 'selection' | 'previewPlaying' | 'setDetailViewport' | 'setFineLoopRange'
+ *   | 'clearRepairUndo' | 'scrubPreviewAt' | 'playOverviewFrom' | 'updateActivePreviewRange' | 'commitWaveDocument'
+ *   | 'setWaveSelection' | 'stopWaveSourcePreview' | 'pushMaskUndo'> & {
+ *   meter: Xen.MaterialExport | null | undefined;
+ *   exportMeta?: Xen.MaterialExport | null;
+ *   onMetaPatch?: ((patch: Partial<Xen.MaterialExport>) => void) | null;
+ *   onLoopPlay?: (range: import('../ts/wave/editorAndPaint').SecondsRange | null) => any;
+ *   sendBridge?: import('../ts/wave/editorAndPaint').SendBridge;
+ * }} e
+ */
 function RGe(e) {
   const {
       source: t,
@@ -892,16 +949,18 @@ function RGe(e) {
       playOverviewFrom: playOverviewFrom,
       updateActivePreviewRange: c
     } = e,
-    d = P.useRef(null),
-    p = P.useRef(null),
-    f = P.useRef(null),
-    snapMetaRef = P.useRef(null),
-    playSecRef = P.useRef(null),
-    overviewCacheRef = P.useRef(null),
-    detailCacheRef = P.useRef(null),
-    meterCacheRef = P.useRef(null),
-    playRenderRef = P.useRef(null),
-    [b, g] = P.useState(null),
+    d = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
+    p = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
+    f = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
+    snapMetaRef = P.useRef(/** @type {Pick<Parameters<typeof RGe>[0], 'exportMeta' | 'onMetaPatch'> | null} */ (null)),
+    playSecRef = P.useRef(/** @type {number | null} */ (null)),
+    overviewCacheRef = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
+    detailCacheRef = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
+    meterCacheRef = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
+    playRenderRef = P.useRef(
+      /** @type {{ t: import('../ts/forge/materialIntake').IntakeSource | null; n: import('../ts/forge/materialIntake').IntakeSelection | null; a: Xen.MaterialExport | null | undefined; r: boolean; waveActive: boolean; waveEd: import('../ts/wave/editorAndPaint').RoomWaveEditor | null | undefined; hasActiveMask: boolean } | null} what the running playhead needs, as of the last drawing */ (null)
+    ),
+    [b, g] = P.useState(/** @type {import('../ts/wave/songParts').WaveformPress | null} */ (null)),
     [A, M] = P.useState("crosshair"),
     [v, w] = P.useState("crosshair"),
     [rawGainRevision, bumpRawGain] = P.useState(0),
@@ -1047,7 +1106,7 @@ function RGe(e) {
       )
     : !!(n?.fineLoopRange && n.fineLoopRange.durationSec > 0);
   playRenderRef.current = { t, n, a, r, waveActive, waveEd, hasActiveMask };
-  const drawOverviewPlayheadLine = (/** @type {CanvasRenderingContext2D} */ L, B, O, src, absSec) => {
+  const drawOverviewPlayheadLine = (/** @type {CanvasRenderingContext2D} */ L, /** @type {number} */ B, /** @type {number} */ O, /** @type {import('../ts/forge/materialIntake').IntakeSource} */ src, /** @type {number | null} */ absSec) => {
     if (absSec == null || !src || !(src.durationSec > 0)) return;
     if (absSec >= 0 && absSec <= src.durationSec) {
       const H = Math.round(pA(absSec, src.durationSec, B));
@@ -1059,7 +1118,7 @@ function RGe(e) {
         L.stroke());
     }
   };
-  const drawDetailPlayheadLine = (/** @type {CanvasRenderingContext2D} */ L, B, O, sel, absSec) => {
+  const drawDetailPlayheadLine = (/** @type {CanvasRenderingContext2D} */ L, /** @type {number} */ B, /** @type {number} */ O, /** @type {import('../ts/forge/materialIntake').IntakeSelection} */ sel, /** @type {number | null} */ absSec) => {
     if (absSec == null || !sel) return;
     const vp = sel.detailViewport;
     if (!vp) return;
@@ -1073,7 +1132,7 @@ function RGe(e) {
         L.stroke());
     }
   };
-  const drawMeterPlayheadLine = (/** @type {CanvasRenderingContext2D} */ L, B, O, vp, activeRange, absSec) => {
+  const drawMeterPlayheadLine = (/** @type {CanvasRenderingContext2D} */ L, /** @type {number} */ B, /** @type {number} */ O, /** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ vp, /** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ activeRange, /** @type {number | null} */ absSec) => {
     if (absSec == null || !vp || !activeRange) return;
     if (absSec >= activeRange.startSec && absSec <= pc(activeRange)) {
       const v = Math.round(((absSec - vp.startSec) / Math.max(1e-4, vp.durationSec)) * B);
@@ -1085,7 +1144,7 @@ function RGe(e) {
         L.stroke());
     }
   };
-  const paintPlayheadFrame = (absSec) => {
+  const paintPlayheadFrame = (/** @type {number | null} */ absSec) => {
     playSecRef.current = absSec;
     const st = playRenderRef.current;
     if (!st) return;
@@ -1102,7 +1161,7 @@ function RGe(e) {
     const D = d.current,
       oCache = overviewCacheRef.current;
     if (D && oCache && src && !globalThis.__XenWaveUIW01.enabled(p.current)) {
-      const /** @type {CanvasRenderingContext2D} */ L = D.getContext("2d");
+      const L = D.getContext("2d");
       if (L) {
         L.drawImage(oCache, 0, 0);
         if (playing && absSec != null) drawOverviewPlayheadLine(L, D.width, D.height, src, absSec);
@@ -1111,7 +1170,7 @@ function RGe(e) {
     const F = p.current,
       cache = detailCacheRef.current;
     if (F && cache && src && sel && !globalThis.__XenWaveUIW01.enabled(F)) {
-      const /** @type {CanvasRenderingContext2D} */ L = F.getContext("2d");
+      const L = F.getContext("2d");
       if (L) {
         L.drawImage(cache, 0, 0);
         drawDetailPlayheadLine(L, F.width, F.height, sel, absSec);
@@ -1119,7 +1178,7 @@ function RGe(e) {
     }
     const M = f.current;
     if (M && sel) {
-      const /** @type {CanvasRenderingContext2D} */ L = M.getContext("2d");
+      const L = M.getContext("2d");
       if (L) {
         if (!hm) {
           L.clearRect(0, 0, M.width, M.height);
@@ -1169,11 +1228,11 @@ function RGe(e) {
               }
             : n?.fineLoopRange;
         const off = activeMask ? __xenPreviewCue.offsetIn(activeMask) : null;
-        paintPlayheadFrame(off != null ? activeMask.startSec + off : null);
+        paintPlayheadFrame(off != null ? /** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ (activeMask).startSec + off : null);
         return;
       }
       let F = 0;
-      const L = (rafTs) => {
+      const L = (/** @type {number} */ rafTs) => {
         (paintPlayheadFrame(Id.getPlaybackPositionSec(rafTs)),
           (F = window.requestAnimationFrame(L)));
       };
@@ -1182,7 +1241,7 @@ function RGe(e) {
     P.useEffect(() => {
       const F = d.current;
       if (!F || !t || !n) return;
-      const /** @type {CanvasRenderingContext2D} */ L = F.getContext("2d");
+      const L = F.getContext("2d");
       if (!L) return;
       const { width: B, height: O } = F;
       const editorOn = globalThis.__XenWaveUIW01.enabled(p.current);
@@ -1204,7 +1263,7 @@ function RGe(e) {
             O,
             __XenForgeRawGain.effective(t)
           )) ||
-          K_(L, t.waveformPreview, B, O, "rgba(248,250,252,0.92)", __XenForgeRawGain.effective(t)));
+          K_(L, /** @type {Float32Array} */ (t.waveformPreview), B, O, "rgba(248,250,252,0.92)", __XenForgeRawGain.effective(t)));
       const T = pA(n.detailViewport.startSec, t.durationSec, B),
         _ = Math.max(2, pA(n.detailViewport.durationSec, t.durationSec, B));
       ((L.fillStyle = "rgba(34, 211, 238, 0.12)"),
@@ -1235,7 +1294,7 @@ function RGe(e) {
           cache.height = O;
           overviewCacheRef.current = cache;
         }
-        const /** @type {CanvasRenderingContext2D} */ cl = cache.getContext("2d");
+        const cl = cache.getContext("2d");
         if (cl) {
           cl.clearRect(0, 0, B, O);
           cl.drawImage(F, 0, 0);
@@ -1247,7 +1306,7 @@ function RGe(e) {
     P.useEffect(() => {
       const F = p.current;
       if (!F || !t || !n) return;
-      const /** @type {CanvasRenderingContext2D} */ L = F.getContext("2d");
+      const L = F.getContext("2d");
       if (!L) return;
       const { width: B, height: O } = F;
       (L.clearRect(0, 0, B, O),
@@ -1299,7 +1358,7 @@ function RGe(e) {
           cache.height = O;
           detailCacheRef.current = cache;
         }
-        const /** @type {CanvasRenderingContext2D} */ cl = cache.getContext("2d");
+        const cl = cache.getContext("2d");
         if (cl) {
           cl.clearRect(0, 0, B, O);
           cl.drawImage(F, 0, 0);
@@ -1310,7 +1369,7 @@ function RGe(e) {
     P.useEffect(() => {
       const F = f.current;
       if (!F || !n) return;
-      const /** @type {CanvasRenderingContext2D} */ L = F.getContext("2d");
+      const L = F.getContext("2d");
       if (!L) return;
       if (!hasActiveMask) {
         meterCacheRef.current = null;
@@ -1357,7 +1416,7 @@ function RGe(e) {
       if (!b || !t || !n) return;
       const F = (/** @type {Xen.PointerInput} */ B) => {
           if (b.pointerId != null && B.pointerId !== b.pointerId) return;
-          const /** @type {HTMLElement} */ O = b.target === "overview" ? d.current : p.current;
+          const O = b.target === "overview" ? d.current : p.current;
           if (!O) return;
           const T = O.getBoundingClientRect(),
             _ = "clientX" in B ? B.clientX : 0,
@@ -1391,7 +1450,7 @@ function RGe(e) {
           });
           (i(V), r && c(V));
         },
-        L = (B) => {
+        L = (/** @type {PointerEvent} */ B) => {
           if (b.pointerId != null && B.pointerId !== b.pointerId) return;
           if (b.finished || b.cancelled) return;
           b.finished = true;
@@ -1403,7 +1462,7 @@ function RGe(e) {
           if (b.target === "detail" && b.activated && b.mode === "new") s();
           g(null);
         },
-        K = (B) => {
+        K = (/** @type {any} PointerEvent, or the blur of the window */ B) => {
           if (B?.pointerId != null && b.pointerId != null && B.pointerId !== b.pointerId) return;
           // Cancellation is not a commit: restore the original purple mask, including preview.
           if (b.finished || b.cancelled) return;
@@ -1502,13 +1561,14 @@ function RGe(e) {
     }
   );
 }
-function fA(e) {
+/** Name of a recording without its file extension. */
+function fA(/** @type {import('../ts/forge/materialIntake').IntakeSource | null | undefined} */ e) {
   const t = (e?.sourceAsset?.fileName || e?.label || "").trim();
   return t.replace(/\.[a-z0-9]{1,8}$/i, "").trim() || t || "Audio Selection";
 }
 function __f3562SameMask(/** @type {import('../ts/forge/forgeState').ForgeSource | null} */ a, /** @type {Xen.SourceAsset} */ b) {
   if (!a || !b) return false;
-  const close = (x, y) =>
+  const close = (/** @type {any} */ x, /** @type {any} */ y) =>
     Math.abs(Number(x) - Number(y)) < 1 / Math.max(1, a.sampleRate || b.sampleRate || 48000);
   return (
     a.sampleRate === b.sampleRate &&
@@ -1523,11 +1583,15 @@ function __f435OnExtractTimbre() {
   __ForgeListeningMode.choose("donor", { prepare: false });
   return "donor";
 }
+/**
+ * Says in words where the donor timbre comes from.
+ * @param {{ runtime: any, activeLibraryId: string | null, rawAsset: Xen.SourceAsset | null | undefined, mask: import('../ts/wave/editorAndPaint').SecondsRange | null | undefined }} props
+ */
 function __xenForgeTimbreProvenanceP29({ runtime, activeLibraryId, rawAsset, mask }) {
   const ready = !!(runtime?.model?.hybrid && runtime?.source);
   if (ready && activeLibraryId) return "Library · " + (runtime.source?.fileName || activeLibraryId);
   if (ready) return "Cache · Prepared Timbre";
-  if (rawAsset && Number.isFinite(mask?.durationSec) && mask.durationSec > 0)
+  if (rawAsset && Number.isFinite(mask?.durationSec) && /** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ (mask).durationSec > 0)
     return "Current Purple Mask · auto-extract when listening to Donor";
   if (rawAsset) return "Raw Audio · select the purple mask";
   return "Audio Import Missing · Donor Library Entry Missing";

@@ -103,7 +103,7 @@ export interface IntakeTarget {
 export interface SendIntent {
   fromUser?: boolean;
   sourceId?: string;
-  selection?: IntakeSelection;
+  selection?: IntakeSelection | null;
   meterScale?: number;
 }
 
@@ -149,7 +149,7 @@ export interface MaterialIntake {
   repairLoop(): Promise<boolean>;
   undoRepairLoop(): boolean;
   clearRepairUndo(): void;
-  applyRepairCandidate(candidate: SecondsRange & RepairCandidate): boolean;
+  applyRepairCandidate(candidate: SecondsRange): boolean;
   applyMeterRange(range: SecondsRange, message?: string): boolean;
   selectSongPart(part: LoopChoice): boolean;
   /* Listening */
@@ -206,6 +206,7 @@ export interface ExtractedNote {
   endSec: number;
   pitchHz: number;
 }
+/** Answer of the pitch detection. */
 export interface CarrierExtraction {
   durationSec: number;
   notes: ExtractedNote[];
@@ -232,8 +233,10 @@ export interface RawLoopPlayer {
   playOnceFrom(asset: SourceAsset, seconds: number): Promise<any>;
   /** Follows a moving mask; false when nothing is playing. */
   updateLoopRangeLive(range: SecondsRange): boolean;
-  setRawGainLive(gain: number): void;
-  getPlaybackPositionSec(): number | null;
+  /** Takes over a changed volume of the recording. */
+  setRawGainLive(): void;
+  /** Seconds of the recording at the moment of the frame. */
+  getPlaybackPositionSec(frameTime?: number): number | null;
   refreshLoopAssetLive?(asset: SourceAsset, baseAsset: SourceAsset): boolean;
   stop(): void;
 }
@@ -269,12 +272,30 @@ export interface DonorRouting {
   guardExport<Result>(render: () => Promise<Result>): Promise<Result>;
 }
 
+/** Tempo from the loudness curve alone, without counting. */
+export interface TempoGuess {
+  bpm: number;
+  confidence: number;
+  downbeatOffset: number;
+  onsets: any;
+  tempoStability: number;
+}
+
 /** Names the rooms take from the chunk; the unnamed rest are components. */
 export interface HearingUiChunk {
   Id: RawLoopPlayer;
   /** Intake states of this session by place of use. */
   ZK: Map<string, IntakeState>;
   __ForgeDonorRoutingF317: DonorRouting;
+  /** Tempo of a stretch, from its loudness curve. */
+  Q6e(asset: SourceAsset): any;
+  n$(curve: any, startSec: number, endSec: number, minBpm: number, maxBpm: number): TempoGuess;
+  /** Puts both ends of a loop on quiet places; `U6e` finds one near a sample. */
+  H_(asset: SourceAsset, startSec: number, durationSec: number): SecondsRange;
+  U6e(samples: Float32Array, index: number, radius: number): number;
+  /** Length of view and mask for a new recording, seconds. */
+  J6e: number;
+  Z6e: number;
   /** Sources: file, external device. */
   rVe: SourceAdapter;
   aVe: SourceAdapter;

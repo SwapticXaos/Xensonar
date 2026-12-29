@@ -6,9 +6,21 @@
  *   - lGe (raw audio loop workspace & material intake gateway)
  *   - RGe (detail/overview waveform viewport, fine trim handles & live loop seek)
  */
+/**
+ * Records the microphone and hands the finished file to the intake. Every start gets a number (`token`); whatever
+ * answers late, after a cancel or a new start, finds a newer number and is dropped.
+ * @param {object} options
+ * @param {(file: File) => any} options.onFile false = the room could not read it
+ * @param {(state: import('../ts/forge/materialIntake').MicState) => void} [options.onState]
+ * @param {MediaDevices} [options.mediaDevices]
+ * @param {any} [options.Recorder] MediaRecorder
+ * @param {boolean} [options.secure]
+ * @param {number} [options.maxSeconds]
+ * @returns {import('../ts/forge/materialIntake').MicCapture}
+ */
 function __createForgeMicCapture({
   onFile,
-  onState = /** @type {(...args: any[]) => any} */ (() => {}),
+  onState = /** @type {(state: import('../ts/forge/materialIntake').MicState) => void} */ (() => {}),
   mediaDevices = navigator.mediaDevices,
   Recorder = globalThis.MediaRecorder,
   secure = globalThis.isSecureContext !== false,
@@ -17,12 +29,12 @@ function __createForgeMicCapture({
   let phase = "idle",
     generation = 0,
     disposed = false,
-    stream = null,
-    /** @type {MediaRecorder | null} */ recorder = null,
-    tick = null,
-    limit = null,
+    /** @type {MediaStream | null} */ stream = null,
+    /** @type {(MediaRecorder & { __xenInputChannelCount?: number | null }) | null} */ recorder = null,
+    /** @type {any} timer ids */ tick = null,
+    /** @type {any} */ limit = null,
     started = 0;
-  const notify = (next, message = "", seconds = 0) => {
+  const notify = (/** @type {string} */ next, message = "", seconds = 0) => {
     phase = next;
     if (!disposed) onState({ phase, message, seconds });
   };
@@ -48,7 +60,7 @@ function __createForgeMicCapture({
       stream = null;
     }
   };
-  const messageFor = (error) =>
+  const messageFor = (/** @type {any} */ error) =>
     error?.name === "NotAllowedError" || error?.name === "SecurityError"
       ? "Microphone access was denied. Please allow microphone access in your browser and try again."
       : error?.name === "NotFoundError"
@@ -56,7 +68,7 @@ function __createForgeMicCapture({
         : error?.name === "NotReadableError" || error?.name === "AbortError"
           ? "The microphone could not be started (another program or a running tab / screen share is holding it). Stop the Speaker Sound recording, then choose Microphone again."
           : error?.message || "Microphone recording failed.";
-  const fail = (error, token) => {
+  const fail = (/** @type {any} */ error, /** @type {number} */ token) => {
     if (disposed || token !== generation) return;
     generation++;
     release();
@@ -142,9 +154,9 @@ function __createForgeMicCapture({
     try {
       /* MIC-RETRY-01: Opera GX (and others) can leave the input in a broken state after a tab / screen share (Line-In): NotReadable / Abort / Overconstrained.
         The microphone is then asked again, a moment later and with the plainest request; a real "denied" or "no device" is not retried. */
-      let acquired;
+      let /** @type {MediaStream | undefined} */ acquired;
       {
-        const ask = (c) => mediaDevices.getUserMedia(c);
+        const ask = (/** @type {MediaStreamConstraints} */ c) => mediaDevices.getUserMedia(c);
         try {
           acquired = await ask({
             audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
@@ -178,9 +190,9 @@ function __createForgeMicCapture({
       recorder = mime ? new Recorder(stream, { mimeType: mime }) : new Recorder(stream);
       const reportedChannels =
         Number(stream.getAudioTracks()[0]?.getSettings?.().channelCount) || null;
-      recorder.__xenInputChannelCount = reportedChannels;
-      const current = recorder,
-        chunks = [];
+      /** @type {any} */ (recorder).__xenInputChannelCount = reportedChannels;
+      const current = /** @type {MediaRecorder & { __xenInputChannelCount?: number | null }} */ (recorder),
+        /** @type {Blob[]} */ chunks = [];
       let finished = false;
       current.ondataavailable = (event) => {
         if (token === generation && event.data?.size) chunks.push(event.data);
@@ -261,9 +273,10 @@ function __createForgeMicCapture({
   }
   return { start, stop, cancel, dispose };
 }
+/** @param {{ onFile: (file: File) => any, disabled?: boolean, onBusyChange?: (busy: boolean) => void, compact?: boolean }} props */
 function __ForgeMicrophoneIntake({ onFile, disabled = false, onBusyChange, compact = false }) {
   const [state, setState] = P.useState({ phase: "idle", message: "", seconds: 0 }),
-    owner = P.useRef(null),
+    owner = P.useRef(/** @type {import('../ts/forge/materialIntake').MicCapture | null} */ (null)),
     element = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     importRef = P.useRef(onFile);
   importRef.current = onFile;
@@ -309,7 +322,7 @@ function __ForgeMicrophoneIntake({ onFile, disabled = false, onBusyChange, compa
     busy = recording || requesting || processing;
   P.useEffect(() => {
     if (!menu) return;
-    const off = (ev) => {
+    const off = (/** @type {any} */ ev) => {
       if (!element.current?.contains(ev.target) && !menuEl.current?.contains(ev.target))
         setMenu(false);
     };
@@ -462,8 +475,14 @@ function __ForgeMicrophoneIntake({ onFile, disabled = false, onBusyChange, compa
     ]
   });
 }
+/**
+ * Calls back as soon as the element is no longer on screen, whichever ancestor hid it. Returns the way to stop.
+ * @param {HTMLElement | null} element
+ * @param {() => void} onHidden
+ * @returns {() => void}
+ */
 function __forgeObserveIntakeVisibility(element, onHidden) {
-  const ancestors = [];
+  const /** @type {HTMLElement[]} */ ancestors = [];
   for (let node = element; node; node = node.parentElement) ancestors.push(node);
   const hidden = () =>
     ancestors.some(
@@ -505,7 +524,8 @@ function __audioCarrierWorkerMain() {
     }
   };
 }
-function __audioCarrierAnalyze(/** @type {Xen.SourceAsset | null | undefined} */ source, range, options, /** @type {import('../ts/runtime/job').JobControl} */ { signal, onProgress = () => {} } = {}) {
+/** @returns {Promise<import('../ts/forge/materialIntake').CarrierExtraction>} */
+function __audioCarrierAnalyze(/** @type {Xen.SourceAsset | null | undefined} */ source, /** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ range, /** @type {import('../ts/forge/materialIntake').CarrierExtraction['settings']} */ options, /** @type {import('../ts/runtime/job').JobControl} */ { signal, onProgress = () => {} } = {}) {
   if (signal?.aborted) return Promise.reject(new DOMException("Abgebrochen", "AbortError"));
   const rate = /** @type {number} */ (source?.sampleRate),
     start = Math.round(range?.startSec * rate),
@@ -523,7 +543,7 @@ function __audioCarrierAnalyze(/** @type {Xen.SourceAsset | null | undefined} */
     range.durationSec > 60
   )
     return Promise.reject(Error("Please select an audio region between 0.12 and 60 seconds."));
-  let code, samples;
+  let /** @type {string} */ code, /** @type {Float32Array} */ samples;
   try {
     const __carrierFactory = __xenLoadChunk("wave-analysis").carrierAnalysisFactory;
     code = [
@@ -546,7 +566,8 @@ function __audioCarrierAnalyze(/** @type {Xen.SourceAsset | null | undefined} */
     errorMessage: "Audioanalyse fehlgeschlagen."
   });
 }
-function __audioCarrierDocument(result, /** @type {Xen.MaterialExport} */ material) {
+/** The notes found as a melodic loop that lasts exactly as long as the recording: bars rounded, tempo adapted. */
+function __audioCarrierDocument(/** @type {import('../ts/forge/materialIntake').CarrierExtraction} */ result, /** @type {Xen.MaterialExport} */ material) {
   const duration = result.durationSec,
     reference = Math.max(40, material.bpm || 108),
     baseBeats = Math.max(1, material.beatsPerBar || 4);
@@ -725,6 +746,14 @@ function __ForgeDetuneControl() {
     ]
   });
 }
+/**
+ * @param {object} props
+ * @param {Xen.SourceAsset | null | undefined} props.source
+ * @param {import('../ts/wave/editorAndPaint').SecondsRange | null | undefined} props.range the purple mask
+ * @param {boolean} [props.disabled]
+ * @param {(busy: boolean) => void} [props.onBusyChange]
+ * @returns {import('../ts/forge/materialIntake').CarrierController}
+ */
 function __useAudioToCarrierController({ source, range, disabled = false, onBusyChange }) {
   const [status, setStatus] = P.useState({ phase: "idle", progress: 0, message: "" }),
     [settings, setSettings] = P.useState({
@@ -736,11 +765,11 @@ function __useAudioToCarrierController({ source, range, disabled = false, onBusy
     });
   const controller = P.useRef(/** @type {AbortController | null} */ (null)),
     generation = P.useRef(0),
-    input = P.useRef(null),
+    input = P.useRef(/** @type {{ source: Xen.SourceAsset | null | undefined; start?: number; duration?: number; range: import('../ts/wave/editorAndPaint').SecondsRange | null | undefined }} */ (/** @type {unknown} */ (null))),
     settingsRef = P.useRef(settings),
     busyRef = P.useRef(false),
     disabledRef = P.useRef(disabled),
-    onFailRef = P.useRef(null);
+    onFailRef = P.useRef(/** @type {(() => void) | null} */ (null));
   input.current = { source, start: range?.startSec, duration: range?.durationSec, range };
   settingsRef.current = settings;
   disabledRef.current = disabled;
@@ -756,7 +785,7 @@ function __useAudioToCarrierController({ source, range, disabled = false, onBusy
         : previous
     );
   }, []);
-  const updateSettings = P.useCallback((patch) => {
+  const updateSettings = P.useCallback((/** @type {Partial<import('../ts/forge/materialIntake').CarrierFilters>} */ patch) => {
     setSettings((value) => ({ ...value, ...patch }));
   }, []);
   P.useEffect(() => {
@@ -776,7 +805,7 @@ function __useAudioToCarrierController({ source, range, disabled = false, onBusy
     },
     []
   );
-  const transform = P.useCallback(async (/** @type {any} */ rangeOverride = null) => {
+  const transform = P.useCallback(async (/** @type {import('../ts/wave/editorAndPaint').SecondsRange | null} */ rangeOverride = null) => {
     /* SEND-MT-01: the Send menu's Full Track scope analyses the whole source instead of the purple mask */
     const base = input.current,
       curSettings = settingsRef.current,
@@ -815,7 +844,7 @@ function __useAudioToCarrierController({ source, range, disabled = false, onBusy
         { ...curSettings, ...register },
         {
           signal: abort.signal,
-          onProgress: (progress) => {
+          onProgress: (/** @type {number} */ progress) => {
             if (token === generation.current)
               setStatus({
                 phase: "analyzing",
@@ -879,7 +908,7 @@ function __useAudioToCarrierController({ source, range, disabled = false, onBusy
       if (token === generation.current) controller.current = null;
     }
   }, []);
-  const setOnFail = P.useCallback((fn) => {
+  const setOnFail = P.useCallback((/** @type {(() => void) | null} */ fn) => {
     onFailRef.current = fn;
   }, []);
   return P.useMemo(
@@ -887,6 +916,14 @@ function __useAudioToCarrierController({ source, range, disabled = false, onBusy
     [status, settings, busy, cancel, transform, updateSettings, setOnFail]
   );
 }
+/**
+ * @param {object} props
+ * @param {Xen.SourceAsset | null | undefined} props.source
+ * @param {import('../ts/wave/editorAndPaint').SecondsRange | null | undefined} props.range
+ * @param {boolean} [props.disabled]
+ * @param {(busy: boolean) => void} [props.onBusyChange]
+ * @param {import('../ts/forge/materialIntake').CarrierController | null} [props.sharedController] set = this panel only shows the detection the room runs
+ */
 function __AudioToCarrierControls({
   source,
   range,
@@ -1058,25 +1095,39 @@ function __AudioToCarrierControls({
     ]
   });
 }
+/**
+ * What was open when this place was left.
+ * @param {string | null | undefined} e persistence key
+ * @returns {import('../ts/forge/materialIntake').IntakeState | null}
+ */
 function E6e(e) {
   return e ? (ZK.get(e) ?? __ForgeF33.getPreloadedMaterialIntakeState(e) ?? null) : null;
 }
+/**
+ * @param {string | null | undefined} e
+ * @param {import('../ts/forge/materialIntake').IntakeState} t
+ */
 function F6e(e, t) {
   e && (ZK.set(e, t), __ForgeF33.saveMaterialIntakeState(e, t));
 }
-function qM(e) {
+/** 0…1 */
+function qM(/** @type {number} */ e) {
   return Math.max(0, Math.min(1, e));
 }
-function WE(e) {
+/** Bars, 1…8 */
+function WE(/** @type {number} */ e) {
   return Math.max(1, Math.min(8, Math.round(e)));
 }
-function j_(e) {
+/** @returns {e is number} */
+function j_(/** @type {number | null | undefined} */ e) {
   return typeof e == "number" && Number.isFinite(e) && e > 0;
 }
-function mA(e) {
+/** Tempo, 50…220 */
+function mA(/** @type {number} */ e) {
   return Math.max(50, Math.min(220, e));
 }
-function G_(/** @type {Xen.SourceAsset} */ e, t, n) {
+/** How alike the beginning and the end of a loop sound, 0…1. */
+function G_(/** @type {Xen.SourceAsset} */ e, /** @type {number} seconds */ t, /** @type {number} */ n) {
   const r = Math.max(0, Math.floor(t * e.sampleRate)),
     a = Math.max(1, Math.floor(n * e.sampleRate)),
     o = Math.min(e.monoSamples.length, r + a),
@@ -1096,7 +1147,8 @@ function G_(/** @type {Xen.SourceAsset} */ e, t, n) {
     f = Math.sqrt(Math.max(1e-8, c / d));
   return qM(1 - p / Math.max(0.02, f * 1.15));
 }
-function V_(/** @type {Float32Array} */ e, t, n) {
+/** Loudness around sample `t`. */
+function V_(/** @type {Float32Array} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   const r = Math.max(0, t - n),
     a = Math.min(e.length, t + n);
   if (a <= r) return 0;
@@ -1107,7 +1159,8 @@ function V_(/** @type {Float32Array} */ e, t, n) {
   }
   return Math.sqrt(o / Math.max(1, a - r));
 }
-function W_(/** @type {Xen.SourceAsset} */ e, t) {
+/** How well one can cut at second `t`: quiet, and equally loud on both sides, 0…1. */
+function W_(/** @type {Xen.SourceAsset} */ e, /** @type {number} */ t) {
   const n = Math.max(1, Math.min(e.monoSamples.length - 2, Math.floor(t * e.sampleRate))),
     r = Math.max(16, Math.floor(e.sampleRate * 0.008)),
     a = Math.abs(e.monoSamples[n] ?? 0),
@@ -1116,6 +1169,13 @@ function W_(/** @type {Xen.SourceAsset} */ e, t) {
     s = 1 - Math.min(1, Math.abs(o - i) / Math.max(0.005, Math.max(o, i)));
   return qM((1 - Math.min(1, a / 0.45)) * 0.6 + s * 0.4);
 }
+/**
+ * Tempo of the music around the mask.
+ * @param {Xen.SourceAsset} e
+ * @param {number} t start of the mask
+ * @param {number} n its length
+ * @param {import('../ts/wave/editorAndPaint').SecondsRange | undefined} r the visible window
+ */
 function K6e(e, t, n, r) {
   const a = Q6e(e),
     o = r?.startSec ?? t,
@@ -1125,6 +1185,10 @@ function K6e(e, t, n, r) {
     c = Math.max(s + 0.5, l);
   return n$(a, s, c, 60, 210);
 }
+/**
+ * Bar counts worth trying beside `e`.
+ * @param {number} e
+ */
 function $6e(e) {
   const t = [e];
   return (
@@ -1135,7 +1199,8 @@ function $6e(e) {
     Array.from(new Set(t.map(WE)))
   );
 }
-function X6e(/** @type {Xen.SourceAsset} */ e, t, n, r, a) {
+/** The best cut near the wanted length `r`, when the mask starts at `t` and is `n` long; `a` = seconds of a beat. */
+function X6e(/** @type {Xen.SourceAsset} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {number} */ r, /** @type {number} */ a) {
   const o = H_(e, t, r),
     i = o.startSec + o.durationSec,
     s = t + n,
@@ -1165,6 +1230,14 @@ function X6e(/** @type {Xen.SourceAsset} */ e, t, n, r, a) {
     fitScore: Math.max(0, f)
   };
 }
+/**
+ * The older loop correction: only the end moves, by tempo. Used when the counts cannot be read.
+ * @param {Xen.SourceAsset} e
+ * @param {number} t
+ * @param {number} n
+ * @param {{ detailViewport?: import('../ts/wave/editorAndPaint').SecondsRange; meter?: Partial<import('../ts/wave/meterReading').TaktometerPatch> | null }} r
+ * @returns {import('../ts/forge/materialIntake').TempoRepair}
+ */
 function Y6e(e, t, n, r = {}) {
   const a = K6e(e, t, n, r.detailViewport),
     o = mA(Math.round(a.bpm)),
@@ -1205,9 +1278,15 @@ function Y6e(e, t, n, r = {}) {
       );
   return { primary: y.find((A) => A.bars === c) ?? y[0], candidates: y.slice(0, 4) };
 }
+/** @param {string} e */
 function eGe(e) {
   return e.replace(/\.[^.]+$/, "").trim() || "material";
 }
+/**
+ * View and mask of a new recording: its beginning.
+ * @param {import('../ts/forge/materialIntake').IntakeSource} e
+ * @returns {import('../ts/forge/materialIntake').IntakeSelection}
+ */
 function tGe(e) {
   const t = Math.min(e.durationSec, Math.max(4, J6e)),
     n = Math.min(t, Math.max(0.5, Math.min(Z6e, e.durationSec)));
@@ -1216,36 +1295,74 @@ function tGe(e) {
     fineLoopRange: { startSec: 0, durationSec: n }
   };
 }
+/**
+ * @param {import('../ts/forge/materialIntake').IntakeSelection} e
+ * @param {import('../ts/forge/materialIntake').LoopCorrection | null} t
+ * @returns {import('../ts/forge/materialIntake').BeforeRepair}
+ */
 function nGe(e, t) {
   return { selection: r$(e), repairResult: t };
 }
+/**
+ * @param {import('../ts/forge/materialIntake').IntakeSelection} e
+ * @returns {import('../ts/forge/materialIntake').IntakeSelection}
+ */
 function r$(e) {
   return { detailViewport: { ...e.detailViewport }, fineLoopRange: { ...e.fineLoopRange } };
 }
+/**
+ * A corrected loop as mask, with a view around it; `t` = length of the recording.
+ * @param {import('../ts/forge/materialIntake').LoopCorrection} e
+ * @param {number} t
+ */
 function rGe(e, t) {
   return {
     fineLoopRange: { startSec: e.primary.startSec, durationSec: e.primary.durationSec },
     detailViewport: $B(e.primary.startSec, e.primary.durationSec, t, 2.6)
   };
 }
+/**
+ * @param {import('../ts/wave/editorAndPaint').SecondsRange} e
+ * @param {number} t
+ */
 function aGe(e, t) {
   return {
     fineLoopRange: { startSec: e.startSec, durationSec: e.durationSec },
     detailViewport: $B(e.startSec, e.durationSec, t, 2.6)
   };
 }
+/**
+ * @param {import('../ts/forge/materialIntake').LoopCorrection} e
+ * @param {Partial<import('../ts/wave/meterReading').TaktometerPatch> | null | undefined} t
+ */
 function oGe(e, t) {
   return `Loop corrected: start remains at ${e.primary.startSec.toFixed(2)}s, end was set to ${a$(e.primary).toFixed(2)}s. Working meter remains at ${t?.bars ?? e.primary.bars} bars and ${t?.bpm ?? e.primary.bpm} BPM.`;
 }
+/** @param {import('../ts/wave/editorAndPaint').SecondsRange} e */
 function iGe(e) {
   return `Alternative applied: start remains at ${e.startSec.toFixed(2)}s · Ende ${a$(e).toFixed(2)}s. Working meter remains unchanged.`;
 }
+/** @param {string} e */
 function sGe(e) {
   return { success: `The raw loop was set to ${e}.`, failure: `Rohsendung an ${e} failed.` };
 }
+/** @param {import('../ts/wave/editorAndPaint').SecondsRange} e */
 function a$(e) {
   return e.startSec + e.durationSec;
 }
+/**
+ * The state of Import Audio: recording, view, mask, what is heard and what is sent. One owner; the two waveforms and all
+ * buttons only call what it returns.
+ * @param {object} props
+ * @param {import('../ts/forge/materialIntake').SourceAdapter[]} props.sourceAdapters
+ * @param {import('../ts/forge/materialIntake').IntakeTarget} props.targetAdapter the Spectral Workbench
+ * @param {import('../ts/forge/materialIntake').IntakeTarget | null | undefined} props.rawTargetAdapter the Live Room
+ * @param {((patch: Partial<Xen.MaterialExport>) => void) | null | undefined} props.onMetaPatch
+ * @param {Partial<import('../ts/wave/meterReading').TaktometerPatch> | null | undefined} props.meter
+ * @param {string} props.persistenceKey
+ * @param {((shipment: import('../ts/forge/materialIntake').IntakeShipment) => any) | null | undefined} props.onUseDonorFromLibrary
+ * @returns {import('../ts/forge/materialIntake').MaterialIntake}
+ */
 function lGe({
   sourceAdapters: e,
   targetAdapter: t,
@@ -1256,7 +1373,7 @@ function lGe({
   onUseDonorFromLibrary: __useDonor
 }) {
   const i = E6e(o),
-    __activation = P.useRef(0),
+    __activation = P.useRef(/** @type {number | null} */ (0)),
     __fileLoadSerial = P.useRef(0),
     __fileLoadPending = P.useRef(false),
     __playReqRef = P.useRef(0),
@@ -1265,7 +1382,7 @@ function lGe({
     [p, f] = P.useState(() => i?.sourceAdapterId ?? e[0]?.id ?? "local-file"),
     [b, g] = P.useState(() => i?.readMode ?? "hybrid"),
     [y, x] = P.useState(() => i?.repairResult ?? null),
-    [A, M] = P.useState(null),
+    [A, M] = P.useState(/** @type {import('../ts/forge/materialIntake').BeforeRepair | null} */ (null)),
     [v, w] = P.useState(!1),
     [R, k] = P.useState(() => i?.status ?? "No source loaded yet."),
     __statusRef = P.useRef(R),
@@ -1291,7 +1408,7 @@ function lGe({
       });
     }, [o, b, y, c, s, p]));
   const L = P.useCallback(
-      (J) => {
+      (/** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ J) => {
         d((Z) =>
           !Z || !s
             ? Z
@@ -1301,7 +1418,7 @@ function lGe({
       [s]
     ),
     B = P.useCallback(
-      (J) => {
+      (/** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ J) => {
         d((Z) =>
           !Z || !s ? Z : { ...Z, fineLoopRange: VE(J.startSec, J.durationSec, s.durationSec, 0.05) }
         );
@@ -1403,7 +1520,7 @@ function lGe({
       }
     }, [a, y, c, s]),
     __selectSongPart = P.useCallback(
-      (part) => {
+      (/** @type {import('../ts/wave/songParts').LoopChoice} */ part) => {
         if (!s || !part) return !1;
         __pushMaskUndo();
         const total = s.durationSec,
@@ -1432,7 +1549,7 @@ function lGe({
       [s]
     ),
     __applyMeterRange = P.useCallback(
-      (J, message) => {
+      (/** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ J, /** @type {string | undefined} */ message) => {
         if (!s || !c || !J) return !1;
         __pushMaskUndo();
         d((Z) => Z && { ...Z, ...aGe(J, s.durationSec) });
@@ -1459,11 +1576,11 @@ function lGe({
       [A]
     ),
     N = P.useCallback(
-      (J) => (s ? (d((Z) => Z && { ...Z, ...aGe(J, s.durationSec) }), k(iGe(J)), !0) : !1),
+      (/** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ J) => (s ? (d((Z) => Z && { ...Z, ...aGe(J, s.durationSec) }), k(iGe(J)), !0) : !1),
       [s]
     ),
     W = P.useCallback(
-      async (J, Z = 0) => {
+      async (/** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ J, Z = 0) => {
         if (!s) return !1;
         const __req = ++__playReqRef.current;
         try {
@@ -1501,7 +1618,7 @@ function lGe({
       [s]
     ),
     __playOverviewFrom = P.useCallback(
-      async (J) => {
+      async (/** @type {number} */ J) => {
         if (!s || !Number.isFinite(J)) return !1;
         const __req = ++__playReqRef.current;
         try {
@@ -1535,7 +1652,7 @@ function lGe({
       [s]
     ),
     V = P.useCallback(
-      async (J, Z) => {
+      async (/** @type {number} */ J, /** @type {import('../ts/wave/editorAndPaint').SecondsRange | undefined} */ Z) => {
         if (!s || !c) return !1;
         const te = Z ?? c.fineLoopRange,
           X = Math.max(0, Math.min(Math.max(0, te.durationSec - 0.001), J - te.startSec));
@@ -1543,12 +1660,12 @@ function lGe({
       },
       [W, c, s]
     ),
-    U = P.useCallback((J) => {
+    U = P.useCallback((/** @type {import('../ts/wave/editorAndPaint').SecondsRange} */ J) => {
       const Z = Id.updateLoopRangeLive(J);
       return (Z && (E(!0), k("Loop preview follows the moved lower mask without restarting.")), Z);
     }, []),
     H = P.useCallback(
-      async (rangeOverride = null) =>
+      async (/** @type {import('../ts/wave/editorAndPaint').SecondsRange | null} */ rangeOverride = null) =>
         !s || !c
           ? !1
           : Id.isPlaying()
@@ -1578,7 +1695,7 @@ function lGe({
       }
     }, [b, y, c, s, t]),
     K = P.useCallback(
-      async (J, Z, te, /** @type {any} */ intent = null) => {
+      async (/** @type {import('../ts/forge/materialIntake').IntakeTarget | null | undefined} */ J, /** @type {{ success: string; failure: string } | null | undefined} */ Z, /** @type {string | null | undefined} */ te, /** @type {import('../ts/forge/materialIntake').SendIntent | null} */ intent = null) => {
         if (!J || !s || !c) return !1;
         if (
           J.id === "raw-melodic-pink-lane-send" &&
@@ -1613,11 +1730,11 @@ function lGe({
       [b, y, c, s]
     ),
     Y = P.useCallback(
-      async (J, intent = null) => (n ? K(n, sGe("Xensonar"), J, intent) : !1),
+      async (/** @type {string | null | undefined} */ J, /** @type {import('../ts/forge/materialIntake').SendIntent | null} */ intent = null) => (n ? K(n, sGe("Xensonar"), J, intent) : !1),
       [n, K]
     );
   const __commitWaveDocument = P.useCallback(
-    (result) => {
+    (/** @type {import('../ts/forge/materialIntake').EditedSource} */ result) => {
       if (!result?.source?.sourceAsset || !result?.selection) return false;
       const request = __XenForgeRawGain.get(s);
       Id.stop();
@@ -1638,12 +1755,12 @@ function lGe({
     [s]
   );
   /* WAVE-LOOP-LIVE: as in the import view (RGe: i(V),r&&c(V)), a running Preview Loop follows the moved loop mask without restarting */
-  const __setWaveSelection = P.useCallback((selection) => {
+  const __setWaveSelection = P.useCallback((/** @type {import('../ts/forge/materialIntake').IntakeSelection | null} */ selection) => {
     d(selection);
     if (selection?.fineLoopRange && Id.isPlaying()) Id.updateLoopRangeLive(selection.fineLoopRange);
   }, []);
   const __loadDonorLibrary = P.useCallback(
-    async (J, apply = false, requestedTicket = null) => {
+    async (/** @type {import('../ts/forge/materialIntake').IntakeLibraryEntry} */ J, apply = false, /** @type {number | null} */ requestedTicket = null) => {
       if (!J?.source?.sourceAsset || !J?.selection) throw Error("Incomplete saved donor.");
       if (!apply && requestedTicket === null && !J.__keepPreparedHybrid)
         __ForgeDonorRoutingF317.cancel();
@@ -1685,7 +1802,7 @@ function lGe({
         );
         if (!__ForgeDonorRoutingF317.current(ticket))
           throw new DOMException("Donor selection superseded.", "AbortError");
-        const ok = await __ForgeDonorRoutingF317.invoke(ticket, () =>
+        const ok = await __ForgeDonorRoutingF317.invoke(/** @type {number} */ (ticket), () =>
           __useDonor({
             source: J.source,
             selection: J.selection,
@@ -1695,7 +1812,7 @@ function lGe({
         );
         if (!__ForgeDonorRoutingF317.current(ticket) || ok === false)
           throw new DOMException("Donor activation cancelled.", "AbortError");
-        if (!Vt.selectDonor() || !__ForgeDonorRoutingF317.applied(ticket, J.id))
+        if (!Vt.selectDonor() || !__ForgeDonorRoutingF317.applied(/** @type {number} */ (ticket), J.id))
           throw Error("Donor analysis was not activated.");
         pe.getState().setSourcePreviewMode("forge");
         k("Donor timbre activated · painted figure unchanged.");
@@ -1716,9 +1833,9 @@ function lGe({
     [r, __useDonor]
   ); /* UNDO-MASK-01: the lower purple loop mask and its Taktometer count (bars / segments / tempo) had no undo. Every mask gesture, Taktometer apply, part pick and
      subdivision pushes the state BEFORE the change and tells the Wave Editor; the ONE existing Undo (button / Ctrl+Z) takes mask and audio steps in the order they happened. */
-  const __cur = P.useRef(null);
+  const __cur = P.useRef(/** @type {{ c: import('../ts/forge/materialIntake').IntakeSelection | null; a: Partial<import('../ts/wave/meterReading').TaktometerPatch> | null | undefined; r: ((patch: Partial<Xen.MaterialExport>) => void) | null | undefined } | null} mask, meter and its setter as they are now */ (null));
   __cur.current = { c, a, r };
-  const __mu = P.useRef([]),
+  const __mu = P.useRef(/** @type {import('../ts/forge/materialIntake').MaskUndoStep[]} */ ([])),
     /** @type {(...args: any[]) => any} */ __muBump = () => {};
   const __pushMaskUndo = P.useCallback(() => {
     const x = __cur.current;
@@ -1751,7 +1868,7 @@ function lGe({
     const st = __mu.current,
       en = st.pop();
     if (!en) return false;
-    const x = __cur.current;
+    const x = /** @type {NonNullable<typeof __cur.current>} */ (__cur.current);
     d(en.sel);
     if (
       en.meter.bars != null &&

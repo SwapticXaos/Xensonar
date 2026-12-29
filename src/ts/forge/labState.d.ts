@@ -21,6 +21,38 @@ export interface RestorationState {
   error: any;
 }
 
+/** Asks another part of the page for something: whoever takes it sets `handled`, then calls one of the two. */
+export interface RoomRequest {
+  handled?: boolean;
+  resolve?(value?: any): void;
+  reject?(error?: any): void;
+}
+
+/** Audio for the Wave Editor of the Forge, from the Multitrack or a library. */
+export interface EditorFileRequest extends RoomRequest {
+  file: File;
+  claimed?: boolean;
+  /** Ask before unsaved work is replaced. */
+  confirmUnsaved?: boolean;
+  scrollToEditor?: boolean;
+  /** Set = a clip of the Multitrack that wants to go back. */
+  roundTripToken?: string;
+  /** Layers and effects the clip was made with. */
+  materialRecipeJson?: string | Record<string, any>;
+}
+
+/** Another room sent the player here: scroll to `target`, once per `token`. */
+export interface EntryScrollIntent {
+  token: string;
+  reason: string;
+  target: string;
+}
+/** What scrolls: an element of the page, or null = the window. */
+export interface Scroller {
+  element: HTMLElement | null;
+  kind: 'spectral-root' | 'scrollable-parent' | 'window';
+}
+
 /** Progress of one way of listening while it is prepared. */
 export interface HearingPreparation {
   optionId: string | null;
