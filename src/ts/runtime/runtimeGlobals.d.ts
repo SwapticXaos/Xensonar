@@ -39,15 +39,9 @@ declare global {
   var module: { exports?: any } | undefined;
 
   // Stage C4 Wave 2 (src/contracts/*, src/audio/00_rfl_settings_cache.js)
-  var __XenCompactPcmV1:
-    | {
-        hydrateFromStorage: (value: any) => any;
-        compactForStorage: (value: any, opts?: Record<string, any>) => any;
-        trimDonorAssetForSelection?: (asset: any, range: any) => any;
-      }
-    | undefined;
+  var __XenCompactPcmV1: import('./recordStore').CompactPcmApi | undefined;
   var bn: ((scope: string, stage: string, detail?: Record<string, any>) => void) | undefined;
-  var __xenPackageStation4: (() => { diagnostics: () => any }) | undefined;
+  var __xenPackageStation4: (() => import('./packageStation').PackageStation) | undefined;
   var __XenLazyLoader: any;
   var Fw: (raw: any, mode: any) => any;
   var thinGranularSettings: (settings: any, density: number) => any;
@@ -124,11 +118,11 @@ declare global {
   // Stage C4 Wave 4 (src/storage/01-04, src/audio/02b,03*,hold_modulation, src/package_station/02)
   var __f35612Finite: (v: any) => number;
   var __f35612MaterialFingerprint: (asset: any) => string;
-  var __f35612RecordStore: (dbName: string, messages?: Record<string, string>) => any;
+  var __f35612RecordStore: (dbName: string, messages?: Record<string, string>) => import('./recordStore').RecordStore;
   var __F35614AudioRef: {
     samplePrefix: string;
     sampleId: (id: string) => string;
-    marker: (id: string) => Record<string, any>;
+    marker: (id: string) => import('./recordStore').AssetReference;
     fromSource: (source: any) => string | null;
     isLinkedSample: (id: any) => boolean;
     sampleIdFromAsset: (id: any) => string | null;
@@ -139,9 +133,9 @@ declare global {
     assertMode: (mode: any, onFail: () => never) => void;
     validateRows: (...args: any[]) => Set<string>;
   };
-  var __DonorLibraryF36: any;
-  var __XenDonorLibrary: any;
-  var gs: () => Promise<any[]>;
+  var __DonorLibraryF36: { donorLibrary: import('./recordStore').DonorLibrary; materialAssetId: (asset: any) => string };
+  var __XenDonorLibrary: import('./recordStore').DonorLibrary;
+  var gs: () => Promise<import('./recordStore').SampleRecord[]>;
   var gee: () => Promise<IDBDatabase>;
   var Cg: (file: File) => Promise<any>;
 
@@ -180,7 +174,7 @@ declare global {
     ) => Promise<R>;
   };
   var __XenWav: { float32StereoHeader: (frames: number, rate: number) => ArrayBuffer | Uint8Array<ArrayBuffer> };
-  var __XenDesktop: { isDesktop?: boolean } | undefined;
+  var __XenDesktop: { isDesktop?: boolean; library?: import('./desktopLibrary').DesktopLibraryApi } | undefined;
   var __xenTryNativeFlacEncode: ((...args: any[]) => Promise<Blob | null>) | undefined;
   var f319FlacWorkerEntry: () => void;
 }

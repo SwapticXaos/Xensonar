@@ -741,7 +741,7 @@ function mB() {
   const restored = __xenRestoredWorkspace4?.melodic;
   if (restored) {
     PQ = restored;
-    delete __xenRestoredWorkspace4.melodic;
+    delete /** @type {import('../../ts/runtime/packageStation').WorkspaceRuntime} */ (__xenRestoredWorkspace4).melodic;
     if (PQ.sourceAsset?.analysisCache && !PQ.bundle) {
       const target = PQ;
       Object.defineProperty(target, "bundle", {

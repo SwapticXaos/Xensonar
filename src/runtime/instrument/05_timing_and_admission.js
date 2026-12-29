@@ -1334,7 +1334,7 @@ function __XenArchiveInventory({ open, onClose, selection }) {
 }
 function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
   const fileRef = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
-    modeRef = P.useRef(n4),
+    modeRef = P.useRef(/** @type {import('../../ts/runtime/packageStation').ImportMode} */ (n4)),
     popupRef = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     triggerRef = P.useRef(/** @type {HTMLButtonElement | null} */ (null));
   const [chooseMode, setChooseMode] = P.useState(false),
