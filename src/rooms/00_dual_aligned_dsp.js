@@ -12,11 +12,19 @@
 (()=>{/* scope of the lab room payload: only the registration below leaves it */
 function __f35636DualDSPFactoryAligned(){
   const version='dual-donor-aligned-body-f3.57.1',TAU=Math.PI*2,SR=48000,N=2048,HOP=256,BINS=N/2+1;
-  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrap=x=>x-TAU*Math.round(x/TAU),lerp=(a,b,t)=>a+(b-a)*t;
-  const freq=(y,sr)=>35*Math.pow(sr*.46/35,1-y);
+  const clamp=(/** @type {number} */ x,/** @type {number} */ a,/** @type {number} */ b)=>Math.max(a,Math.min(b,x)),wrap=(/** @type {number} */ x)=>x-TAU*Math.round(x/TAU),lerp=(/** @type {number} */ a,/** @type {number} */ b,/** @type {number} */ t)=>a+(b-a)*t;
+  /** Height 0…1 on the spectrogram (0 = top) as frequency; the same axis as on screen. */
+  const freq=(/** @type {number} */ y,/** @type {number} */ sr)=>35*Math.pow(sr*.46/35,1-y);
   const fft=(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im,inverse=false)=>globalThis.__XenFFT.fft(re,im,inverse);
-  const hann=n=>globalThis.__XenFFT.hann(n,true);
+  const hann=(/** @type {number} */ n)=>globalThis.__XenFFT.hann(n,true);
   /* ---------- validation (same contract and messages as variants 1/2, plus morph settings) ---------- */
+  /**
+   * Checks everything that can go wrong and says it in words for the player.
+   * @param {import('../ts/forge/dualDonor').DualDonorPlan} plan
+   * @param {import('../ts/forge/labState').DonorPair<import('../ts/forge/dualDonor').DonorRecording>} sources
+   * @param {import('../ts/forge/dualDonor').DualDonorSettings} [settings]
+   * @returns {import('../ts/forge/dualDonor').DualRenderJob}
+   */
   function validate(plan,sources,settings={}){
     if(plan?.schema!=='xensonar-dual-donor-ui-v2')throw Error('Unsupported Dual Donor blueprint.');
     for(const slot of ['A','B']){const s=sources?.[slot];if(!(s?.samples instanceof Float32Array)||!s.samples.length||!(s.sampleRate>=8000&&s.sampleRate<=192000))throw Error('Load both donor recordings first.');
@@ -26,14 +34,14 @@ function __f35636DualDSPFactoryAligned(){
     if(!plan.links?.length)throw Error('Connect at least one region from each donor.');
     if(plan.links.length>12)throw Error('This renderer supports up to 12 relationships per body.');
     if(!['linked_only','keep_A','keep_B'].includes(plan.remainder))throw Error('Choose how unlinked material should be treated.');
-    const ids=new Set(),linkIds=new Set();
+    const /** @type {Set<string>} */ ids=new Set(),/** @type {Set<string>} */ linkIds=new Set();
     for(const r of plan.regions??[]){if(ids.has(r.id))throw Error('Region IDs must be unique.');ids.add(r.id);}
     const links=plan.links.map(l=>{
       if(typeof l.id!=='string'||!l.id||linkIds.has(l.id))throw Error('Every relationship needs a unique ID.');linkIds.add(l.id);
       const a=plan.regions.find(r=>r.id===l.a&&r.slot==='A'),b=plan.regions.find(r=>r.id===l.b&&r.slot==='B');
       if(!a||!b)throw Error('A relationship refers to unavailable marks.');
       if(!['cross','imprint','interlock'].includes(l.mode))throw Error('Unknown relationship operation.');
-      if(l.mode==='imprint'&&!['A_to_B','B_to_A'].includes(l.direction))throw Error('Set the direction of every Imprint relationship.');
+      if(l.mode==='imprint'&&!['A_to_B','B_to_A'].includes(/** @type {string} */ (l.direction)))throw Error('Set the direction of every Imprint relationship.');
       for(const r of [a,b]){if(![r.x0,r.x1,r.y0,r.y1].every(Number.isFinite)||r.x0<0||r.x1>1||r.y0<0||r.y1>1||r.x1<=r.x0||r.y1<=r.y0)throw Error('Invalid time-frequency mark.');
         if((r.x1-r.x0)*sources[r.slot].duration<.025)throw Error('Each marked time window needs at least 25 ms.');}
       return {id:l.id,mode:l.mode,direction:l.direction,A:a,B:b};
@@ -46,13 +54,28 @@ function __f35636DualDSPFactoryAligned(){
     const alignment=settings.alignment==='linear'?'linear':'events';
     return {links,sampleRate:SR,duration,strength,balance,balanceEnd,alignment,remainder:plan.remainder};
   }
+  /**
+   * Fingerprint: equal keys give the same sound.
+   * @param {import('../ts/forge/dualDonor').DualDonorPlan} plan
+   * @param {import('../ts/forge/labState').DonorPair<import('../ts/forge/dualDonor').DonorRecording>} sources
+   * @param {import('../ts/forge/dualDonor').DualDonorSettings} [settings]
+   */
   function key(plan,sources,settings={}){const j=validate(plan,sources,settings);
     return JSON.stringify({version,sources:{A:sources.A.revision,B:sources.B.revision},regions:plan.regions,links:plan.links,remainder:plan.remainder,
       settings:{duration:settings.duration??null,strength:j.strength,balance:j.balance,balanceEnd:j.balanceEnd,alignment:j.alignment}});}
   /* ---------- analysis: one pass per distinct region ---------- */
-  function cepSmooth(src,/** @type {Float64Array} */ dst,n,q,/** @type {Float64Array} */ re,/** @type {Float64Array} */ im){const half=n/2;
+  /** Smooths a log spectrum over frequency; only the first `q` cepstral values stay. */
+  function cepSmooth(/** @type {Float64Array} */ src,/** @type {Float64Array} */ dst,/** @type {number} */ n,/** @type {number} */ q,/** @type {Float64Array} */ re,/** @type {Float64Array} */ im){const half=n/2;
     for(let k=0;k<=half;k++){re[k]=src[k];im[k]=0;}for(let k=1;k<half;k++){re[n-k]=src[k];im[n-k]=0;}
     fft(re,im);for(let i=q+1;i<n-q;i++){re[i]=0;im[i]=0;}fft(re,im,true);for(let k=0;k<=half;k++)dst[k]=re[k];}
+  /**
+   * Measures one region of one donor.
+   * @param {import('../ts/forge/dualDonor').DonorRecording} source
+   * @param {import('../ts/forge/dualDonor').SpectrumBox} region
+   * @param {number} maxFrames
+   * @param {() => void} check throws when the build was cancelled
+   * @returns {Promise<import('../ts/forge/dualDonor').RegionAnalysis>}
+   */
   async function analyse(source,region,maxFrames,check){
     const sr=source.sampleRate,n=clamp(2**Math.round(Math.log2(N*sr/SR)),512,8192),bins=n/2+1,w=hann(n),pcm=source.samples,lag=n/8;
     let wsum=0;for(let j=0;j<n;j++)wsum+=w[j];const norm=2/wsum;
@@ -64,7 +87,7 @@ function __f35636DualDSPFactoryAligned(){
     const re=new Float64Array(n),im=new Float64Array(n),cr=new Float64Array(n),ci=new Float64Array(n),L=new Float64Array(bins),E=new Float64Array(bins),T=new Float64Array(bins);
     const wacf=new Float64Array(n);{for(let j=0;j<n;j++){re[j]=w[j];im[j]=0;}fft(re,im);for(let j=0;j<n;j++){re[j]=re[j]*re[j]+im[j]*im[j];im[j]=0;}fft(re,im,true);for(let j=0;j<n;j++)wacf[j]=re[j]/re[0];}
     const tauMin=Math.max(2,Math.floor(sr/1400)),tauMax=Math.min(Math.floor(.45*n),Math.ceil(sr/55));
-    const at=i=>i>=first&&i<=last?pcm[i]:0;let peakL=-Infinity;
+    const at=(/** @type {number} */ i)=>i>=first&&i<=last?pcm[i]:0;let peakL=-Infinity;
     for(let f=0;f<K;f++){
       if(f%16===0){check();await new Promise(r=>setTimeout(r,0));}
       const c=Math.round(first+(last-first)*(K===1?.5:f/(K-1)))-n/2;
@@ -93,71 +116,92 @@ function __f35636DualDSPFactoryAligned(){
     // do not count as attacks, and a sparse spectrum (few partials) attacks as clearly as a dense one.
     {const floor=peakL-7;for(let f=1;f<K;f++){let rise=0,active=0;const o=f*bins,p=o-bins;for(let k=k0;k<=k1;k++){const x=Math.max(floor,logmag[o+k]),y=Math.max(floor,logmag[p+k]);if(x>floor||y>floor)active++;rise+=Math.max(0,x-y);}onset[f]=rise/Math.max(8,active);}}
     // Stable pitch track: 5-frame median over voiced frames; region decision by voiced fraction.
-    const voicedIdx=[];for(let f=0;f<K;f++)if(f0[f]>0)voicedIdx.push(f);
+    const /** @type {number[]} */ voicedIdx=[];for(let f=0;f<K;f++)if(f0[f]>0)voicedIdx.push(f);
     const sm=Float32Array.from(f0);for(const f of voicedIdx){const near=[];for(let d=-2;d<=2;d++){const g=f+d;if(g>=0&&g<K&&f0[g]>0)near.push(f0[g]);}near.sort((a,b)=>a-b);sm[f]=near[near.length>>1];}
-    let topE=-Infinity;for(let f=0;f<K;f++)topE=Math.max(topE,logE[f]);const audible=f=>logE[f]>topE-4.6;let nAud=0;for(let f=0;f<K;f++)if(audible(f))nAud++;
+    let topE=-Infinity;for(let f=0;f<K;f++)topE=Math.max(topE,logE[f]);const audible=(/** @type {number} */ f)=>logE[f]>topE-4.6;let nAud=0;for(let f=0;f<K;f++)if(audible(f))nAud++;
     const sorted=voicedIdx.map(f=>sm[f]).sort((a,b)=>a-b),median=sorted.length?sorted[sorted.length>>1]:0,voiced=voicedIdx.filter(audible).length>=Math.max(1,nAud*.45);
     if(voiced){let last=median;for(let f=0;f<K;f++){if(sm[f]>0&&Math.abs(Math.log(sm[f]/median))<1.2)last=sm[f];sm[f]=last;}}
     let meanE=0,wE=0;for(let f=0;f<K;f++){const x=Math.exp(2*logE[f]);meanE+=x;wE+=1;}meanE=.5*Math.log(meanE/Math.max(1,wE)+1e-18);
     // Onsets: local maxima of the band flux above an adaptive threshold, at least 40 ms apart; not where the window runs past
     // the region end (truncation leakage looks like an attack).
-    const spacing=(last-first)/sr/Math.max(1,K-1),onsets=[];{const v=Array.from(onset).sort((a,b)=>a-b),med=v[v.length>>1]||0,mad=(v.map(x=>Math.abs(x-med)).sort((a,b)=>a-b)[v.length>>1])||0;
+    const spacing=(last-first)/sr/Math.max(1,K-1),/** @type {number[]} */ onsets=[];{const v=Array.from(onset).sort((a,b)=>a-b),med=v[v.length>>1]||0,mad=(v.map(x=>Math.abs(x-med)).sort((a,b)=>a-b)[v.length>>1])||0;
       const thr=Math.max(med+4*mad,.35);for(let f=1;f<K-1;f++)if(first+(last-first)*f/(K-1)+n/4<=last&&onset[f]>thr&&onset[f]>=onset[f-1]&&onset[f]>onset[f+1]&&(!onsets.length||(f-onsets[onsets.length-1])*spacing>.04))onsets.push(f);}
     return {sr,n,bins,K,logmag,env,ifreq,phase,f0:sm,voicing,voiced,f0Median:median,logE,topE,meanE,onset,onsets,centroid,low,high,spacing};
   }
   /* ---------- alignment: DTW over loudness, onset strength and brightness ---------- */
   // Both sequences share one scale: level relative to its own peak (60 dB range), onset strength relative to its strongest, brightness jointly z-scored.
-  function features(a,b,M){
-    const pick=(an,arr,i,useMax)=>{const lo=i*(an.K-1)/M,hi=(i+1)*(an.K-1)/M;if(!useMax||hi-lo<1){const x=clamp((lo+hi)/2,0,an.K-1),f=Math.floor(x),g=Math.min(an.K-1,f+1);return lerp(arr[f],arr[g],x-f);}
+  function features(/** @type {import('../ts/forge/dualDonor').RegionAnalysis} */ a,/** @type {import('../ts/forge/dualDonor').RegionAnalysis} */ b,/** @type {number} */ M){
+    const pick=(/** @type {import('../ts/forge/dualDonor').RegionAnalysis} */ an,/** @type {Float32Array} */ arr,/** @type {number} */ i,/** @type {boolean} */ useMax)=>{const lo=i*(an.K-1)/M,hi=(i+1)*(an.K-1)/M;if(!useMax||hi-lo<1){const x=clamp((lo+hi)/2,0,an.K-1),f=Math.floor(x),g=Math.min(an.K-1,f+1);return lerp(arr[f],arr[g],x-f);}
       let m=-Infinity;for(let f=Math.floor(lo);f<=Math.ceil(hi)&&f<an.K;f++)m=Math.max(m,arr[f]);return m;};
-    const one=an=>{let top=1e-9;for(const x of an.onset)top=Math.max(top,x);
+    const one=(/** @type {import('../ts/forge/dualDonor').RegionAnalysis} */ an)=>{let top=1e-9;for(const x of an.onset)top=Math.max(top,x);
       return Array.from({length:M},(_,i)=>[(Math.max(an.topE-7,pick(an,an.logE,i,false))-an.topE)/7*2,pick(an,an.onset,i,true)/top*2,pick(an,an.centroid,i,false)]);};
     const fa=one(a),fb=one(b),all=[...fa,...fb].map(v=>v[2]),m=all.reduce((x,y)=>x+y,0)/all.length,sd=Math.sqrt(all.reduce((x,y)=>x+(y-m)**2,0)/all.length)||1;
     for(const v of [...fa,...fb])v[2]=(v[2]-m)/sd*.5;return [fa,fb];}
+  /**
+   * Finds the common course of time of two regions.
+   * @param {import('../ts/forge/dualDonor').RegionAnalysis} a
+   * @param {import('../ts/forge/dualDonor').RegionAnalysis} b
+   * @param {import('../ts/forge/dualDonor').DualRenderJob['alignment']} mode
+   * @returns {import('../ts/forge/dualDonor').DonorAlignment}
+   */
   function align(a,b,mode){const G=512;
     if(mode==='linear'){const t=Float64Array.from({length:G},(_,i)=>i/(G-1));return {pa:t,pb:t.slice(),matched:0};}
     const M=128,[fa,fb]=features(a,b,M),W=Math.round(M*.6),D=new Float64Array(M*M).fill(Infinity),from=new Uint8Array(M*M);
-    const cost=(i,j)=>{let s=0;for(let d=0;d<3;d++)s+=(fa[i][d]-fb[j][d])**2;return Math.sqrt(s);};let mean=0;for(let i=0;i<M;i++)mean+=cost(i,i);const pen=.25*mean/M;
+    const cost=(/** @type {number} */ i,/** @type {number} */ j)=>{let s=0;for(let d=0;d<3;d++)s+=(fa[i][d]-fb[j][d])**2;return Math.sqrt(s);};let mean=0;for(let i=0;i<M;i++)mean+=cost(i,i);const pen=.25*mean/M;
     for(let i=0;i<M;i++)for(let j=Math.max(0,i-W);j<=Math.min(M-1,i+W);j++){const c=cost(i,j);if(!i&&!j){D[0]=c;continue;}
       let best=Infinity,dir=0;if(i&&j&&D[(i-1)*M+j-1]<best){best=D[(i-1)*M+j-1];dir=0;}if(i&&D[(i-1)*M+j]+pen<best){best=D[(i-1)*M+j]+pen;dir=1;}if(j&&D[i*M+j-1]+pen<best){best=D[i*M+j-1]+pen;dir=2;}
       D[i*M+j]=c+best;from[i*M+j]=dir;}
-    const path=[];let i=M-1,j=M-1;while(i>0||j>0){path.push([i,j]);const d=from[i*M+j];if(d===0){i--;j--;}else if(d===1)i--;else j--;}path.push([0,0]);path.reverse();
-    const P=path.length,smooth=(k)=>{const out=new Float64Array(P);for(let p=0;p<P;p++){let s=0,c=0;for(let d=-3;d<=3;d++){const q=clamp(p+d,0,P-1);s+=path[q][k];c++;}out[p]=s/c/(M-1);}out[0]=0;out[P-1]=1;return out;};
+    const /** @type {number[][]} */ path=[];let i=M-1,j=M-1;while(i>0||j>0){path.push([i,j]);const d=from[i*M+j];if(d===0){i--;j--;}else if(d===1)i--;else j--;}path.push([0,0]);path.reverse();
+    const P=path.length,smooth=(/** @type {number} */ k)=>{const out=new Float64Array(P);for(let p=0;p<P;p++){let s=0,c=0;for(let d=-3;d<=3;d++){const q=clamp(p+d,0,P-1);s+=path[q][k];c++;}out[p]=s/c/(M-1);}out[0]=0;out[P-1]=1;return out;};
     const sa=smooth(0),sb=smooth(1),pa=new Float64Array(G),pb=new Float64Array(G);
     for(let g=0;g<G;g++){const x=g/(G-1)*(P-1),p=Math.floor(x),q=Math.min(P-1,p+1);pa[g]=lerp(sa[p],sa[q],x-p);pb[g]=lerp(sb[p],sb[q],x-p);}
     for(let g=1;g<G;g++){pa[g]=Math.max(pa[g],pa[g-1]);pb[g]=Math.max(pb[g],pb[g-1]);}
     let matched=0;for(const fa0 of a.onsets){const t=fa0/(a.K-1);let g=0;while(g<G-1&&pa[g]<t)g++;const tb=pb[g];if(b.onsets.some(fb0=>Math.abs(fb0/(b.K-1)-tb)*(b.K-1)*b.spacing<.06))matched++;}
     return {pa,pb,matched};}
   // Output progress u -> (positions in A and B). The master clock is a weighted mix of both timings (beta = share of B).
-  function timeline(al,beta){const G=al.pa.length,m=new Float64Array(G);for(let g=0;g<G;g++)m[g]=lerp(al.pa[g],al.pb[g],beta)+1e-6*g/G;for(let g=1;g<G;g++)m[g]=Math.max(m[g],m[g-1]+1e-9);
-    const lo=m[0],hi=m[G-1];return u=>{const x=lo+(hi-lo)*clamp(u,0,1);let a=0,b=G-1;while(b-a>1){const c=(a+b)>>1;if(m[c]<=x)a=c;else b=c;}const t=(x-m[a])/Math.max(1e-12,m[b]-m[a]);return {A:lerp(al.pa[a],al.pa[b],t),B:lerp(al.pb[a],al.pb[b],t)};};}
+  function timeline(/** @type {import('../ts/forge/dualDonor').DonorAlignment} */ al,/** @type {number} */ beta){const G=al.pa.length,m=new Float64Array(G);for(let g=0;g<G;g++)m[g]=lerp(al.pa[g],al.pb[g],beta)+1e-6*g/G;for(let g=1;g<G;g++)m[g]=Math.max(m[g],m[g-1]+1e-9);
+    const lo=m[0],hi=m[G-1];return (/** @type {number} */ u)=>{const x=lo+(hi-lo)*clamp(u,0,1);let a=0,b=G-1;while(b-a>1){const c=(a+b)>>1;if(m[c]<=x)a=c;else b=c;}const t=(x-m[a])/Math.max(1e-12,m[b]-m[a]);return {A:lerp(al.pa[a],al.pa[b],t),B:lerp(al.pb[a],al.pb[b],t)};};}
   /* ---------- reading an analysed region at a progress position ---------- */
+  /**
+   * @param {import('../ts/forge/dualDonor').RegionAnalysis} a
+   * @param {number} pos 0…1
+   * @returns {import('../ts/forge/dualDonor').AnalysisCursor}
+   */
   function cursor(a,pos){const x=clamp(pos,0,1)*(a.K-1),f=Math.floor(x),g=Math.min(a.K-1,f+1),t=x-f,nearest=t<.5?f:g;
     return {a,f,g,t,nearest,logE:lerp(a.logE[f],a.logE[g],t),f0:a.voiced?lerp(a.f0[f],a.f0[g],t):0,frame:x};}
-  function sampleArr(arr,c,hz){const a=c.a,k=hz*a.n/a.sr;if(k<1||k>a.bins-2)return null;const k0=Math.floor(k),u=k-k0,o1=c.f*a.bins,o2=c.g*a.bins;
+  function sampleArr(/** @type {Float32Array} */ arr,/** @type {import('../ts/forge/dualDonor').AnalysisCursor} */ c,/** @type {number} */ hz){const a=c.a,k=hz*a.n/a.sr;if(k<1||k>a.bins-2)return null;const k0=Math.floor(k),u=k-k0,o1=c.f*a.bins,o2=c.g*a.bins;
     const v1=arr[o1+k0]+(arr[o1+k0+1]-arr[o1+k0])*u,v2=arr[o2+k0]+(arr[o2+k0+1]-arr[o2+k0])*u;return v1+(v2-v1)*c.t;}
-  const logAt=(c,hz)=>sampleArr(c.a.logmag,c,hz),envAt=(c,hz)=>sampleArr(c.a.env,c,hz);
-  function ifAt(c,hz){const a=c.a,k=Math.round(hz*a.n/a.sr);if(k<1||k>a.bins-2)return null;const o=c.nearest*a.bins+k;return {hz:a.ifreq[o],phase:a.phase[o]};}
+  const logAt=(/** @type {import('../ts/forge/dualDonor').AnalysisCursor} */ c,/** @type {number} */ hz)=>sampleArr(c.a.logmag,c,hz),envAt=(/** @type {import('../ts/forge/dualDonor').AnalysisCursor} */ c,/** @type {number} */ hz)=>sampleArr(c.a.env,c,hz);
+  function ifAt(/** @type {import('../ts/forge/dualDonor').AnalysisCursor} */ c,/** @type {number} */ hz){const a=c.a,k=Math.round(hz*a.n/a.sr);if(k<1||k>a.bins-2)return null;const o=c.nearest*a.bins+k;return {hz:a.ifreq[o],phase:a.phase[o]};}
+  /** How much a region of a given meaning says about resonance (env), fine structure (fine) and motion. */
   const role={env:{resonance:1,all:.5,texture:0,motion:0},fine:{texture:1,all:.5,resonance:0,motion:0},motion:{motion:1,all:.5,resonance:0,texture:0}};
-  const shareB=(prop,fa,fb,bal)=>{const shift=role[prop][fb]-role[prop][fa];return shift>0?lerp(bal,1,shift):lerp(bal,0,-shift);};
+  const shareB=(/** @type {keyof typeof role} */ prop,/** @type {import('../ts/forge/dualDonor').RegionMeaning} */ fa,/** @type {import('../ts/forge/dualDonor').RegionMeaning} */ fb,/** @type {number} */ bal)=>{const shift=role[prop][fb]-role[prop][fa];return shift>0?lerp(bal,1,shift):lerp(bal,0,-shift);};
   /* ---------- render ---------- */
+  /**
+   * Builds the hybrid; runs in a worker.
+   * @param {import('../ts/forge/dualDonor').DualDonorPlan} plan
+   * @param {import('../ts/forge/labState').DonorPair<import('../ts/forge/dualDonor').DonorRecording>} sources
+   * @param {import('../ts/forge/dualDonor').DualDonorSettings} [settings]
+   * @param {import('../ts/forge/dualDonor').DualRenderOptions} [options]
+   * @returns {Promise<import('../ts/forge/dualDonor').HybridBody>}
+   */
   async function render(plan,sources,settings={},options={}){
     const job=validate(plan,sources,settings);
     const check=()=>{if(options.isCancelled?.())throw new DOMException('Dual Donor synthesis cancelled.','AbortError');};check();
     for(const slot of ['A','B'])for(let i=0;i<sources[slot].samples.length;i++){if(!Number.isFinite(sources[slot].samples[i]))throw Error('Donor '+slot+' contains invalid PCM.');}
     const length=Math.round(job.duration*SR),outFrames=Math.ceil((length+N/2)/HOP)+1;
-    const regionKey=(slot,r)=>slot+'|'+r.x0+'|'+r.x1+'|'+r.y0+'|'+r.y1,wanted=new Map();
+    const regionKey=(/** @type {import('../ts/forge/dualDonor').DonorSlot} */ slot,/** @type {import('../ts/forge/dualDonor').SpectrumBox} */ r)=>slot+'|'+r.x0+'|'+r.x1+'|'+r.y0+'|'+r.y1,/** @type {Map<string, [import('../ts/forge/dualDonor').DonorSlot, import('../ts/forge/dualDonor').SpectrumBox]>} */ wanted=new Map();
     for(const l of job.links){wanted.set(regionKey('A',l.A),['A',l.A]);wanted.set(regionKey('B',l.B),['B',l.B]);}
     const remSlot=job.remainder==='keep_A'?'A':job.remainder==='keep_B'?'B':null,remRegion=remSlot?{...job.links[0][remSlot],y0:0,y1:1}:null;
-    if(remSlot)wanted.set('rem',[remSlot,remRegion]);
+    if(remSlot)wanted.set('rem',[remSlot,/** @type {import('../ts/forge/dualDonor').SpectrumBox} */ (remRegion)]);
     const budget=Math.floor(24e6/(4*BINS*Math.max(1,wanted.size))),maxFrames=Math.max(48,Math.min(outFrames+2,budget));
-    const analyses=new Map();let done=0;
+    const /** @type {Map<string, import('../ts/forge/dualDonor').RegionAnalysis>} */ analyses=new Map();let done=0;
     for(const [k,[slot,r]] of wanted){analyses.set(k,await analyse(sources[slot],r,maxFrames,check));done++;options.onProgress?.(.35*done/wanted.size);}
     const meanBal=(job.balance+job.balanceEnd)/2;
-    const links=job.links.map(l=>{const a=analyses.get(regionKey('A',l.A)),b=analyses.get(regionKey('B',l.B)),fa=l.A.feature??'all',fb=l.B.feature??'all';
+    const links=job.links.map(l=>{const a=/** @type {import('../ts/forge/dualDonor').RegionAnalysis} */ (analyses.get(regionKey('A',l.A))),b=/** @type {import('../ts/forge/dualDonor').RegionAnalysis} */ (analyses.get(regionKey('B',l.B))),fa=l.A.feature??'all',fb=l.B.feature??'all';
       const al=align(a,b,job.alignment),src=l.direction==='B_to_A'?'B':'A',tgt=src==='A'?'B':'A',srcFeature=src==='A'?fa:fb;
       const beta=l.mode==='imprint'?((srcFeature==='motion')===(src==='B')?1:0):l.mode==='cross'?shareB('motion',fa,fb,meanBal):.5;
-      return {l,a,b,fa,fb,al,src,tgt,srcFeature,at:timeline(al,beta),prev:null};});
+      return {l,a,b,fa,fb,al,src,tgt,srcFeature,at:timeline(al,beta),prev:/** @type {{ A: number, B: number } | null} the moment before */ (null)};});
     const remA=remSlot?analyses.get('rem'):null;
     const out=new Float64Array(length),weight=new Float64Array(length),w=hann(N);
     const power=new Float64Array(BINS),parts=new Float64Array(BINS),domMag=new Float64Array(BINS),domIF=new Float64Array(BINS),domPhase=new Float64Array(BINS),reset=new Uint8Array(BINS);
@@ -171,7 +215,7 @@ function __f35636DualDSPFactoryAligned(){
       power.fill(0);parts.fill(0);domMag.fill(0);reset.fill(0);let firstPos=null;
       for(let li=0;li<links.length;li++){const L=links[li],l=L.l,pos=L.at(u),ca=cursor(L.a,pos.A),cb=cursor(L.b,pos.B);if(li===0)firstPos=pos;
         // Transient reset when either relevant timeline crosses one of its onsets.
-        let crossed=false;if(L.prev){for(const [an,p0,p1,use] of [[L.a,L.prev.A,pos.A,l.mode!=='imprint'||L.tgt==='A'||L.srcFeature==='motion'],[L.b,L.prev.B,pos.B,l.mode!=='imprint'||L.tgt==='B'||L.srcFeature==='motion']])
+        let crossed=false;if(L.prev){for(const [an,p0,p1,use] of /** @type {Array<[import('../ts/forge/dualDonor').RegionAnalysis, number, number, boolean]>} */ ([[L.a,L.prev.A,pos.A,l.mode!=='imprint'||L.tgt==='A'||L.srcFeature==='motion'],[L.b,L.prev.B,pos.B,l.mode!=='imprint'||L.tgt==='B'||L.srcFeature==='motion']]))
           if(use)for(const f of an.onsets){const t=f/(an.K-1);if(t>p0&&t<=p1){crossed=true;break;}}}
         L.prev=pos;
         // Output band and log-relative band maps (identity when both regions cover the same band).
@@ -195,7 +239,7 @@ function __f35636DualDSPFactoryAligned(){
         let energy=0,count=0;
         for(let k=k0;k<=k1;k++){const hz=k*SR/N;
           const eA=envAt(ca,gA(hz)),eB=envAt(cb,gB(hz)),hA=gA(hz*rA),hB=gB(hz*rB);
-          const lA=logAt(ca,hA),lB=logAt(cb,hB),fineA=lA==null?null:lA-envAt(ca,hA),fineB=lB==null?null:lB-envAt(cb,hB);
+          const lA=logAt(ca,hA),lB=logAt(cb,hB),fineA=lA==null?null:lA-/** @type {number} */ (envAt(ca,hA)),fineB=lB==null?null:lB-/** @type {number} */ (envAt(cb,hB));
           let m=0,useB=false;
           if(eA==null||eB==null||fineA==null||fineB==null){tm[k]=0;tif[k]=0;tph[k]=0;diff[k]=0;continue;}
           const morph=Math.exp(lerp(eA,eB,wEnv)+lerp(fineA,fineB,wFine));
@@ -207,7 +251,7 @@ function __f35636DualDSPFactoryAligned(){
             const layerA=logAt(ca,gA(hz)),layerB=logAt(cb,gB(hz));
             const layer=Math.sqrt((1-bal)*Math.exp(2*(layerA??-30))+bal*Math.exp(2*(layerB??-30)));
             m=Math.exp(lerp(Math.log(layer+1e-12),Math.log(morph+1e-12),blend));
-            useB=wFine>.5||(wFine===.5&&lB>lA);
+            useB=wFine>.5||(wFine===.5&&/** @type {number} */ (lB)>/** @type {number} */ (lA));
             const src=useB?ifAt(cb,hB):ifAt(ca,hA),scale=hz/(useB?hB:hA);
             tm[k]=m;tif[k]=src?src.hz*scale:hz;tph[k]=src?src.phase:0;}
         }
@@ -245,7 +289,7 @@ function __f35636DualDSPFactoryAligned(){
     const gain=.88/peak;for(let i=0;i<length;i++)pcm[i]*=gain;
     options.onProgress?.(1);
     return {samples:pcm,sampleRate:SR,duration:job.duration,manifest:{schema:'xensonar-dual-donor-result-v1',version,key:key(plan,sources,settings),
-      sourceRevisions:{A:sources.A.revision,B:sources.B.revision},recipe:JSON.parse(JSON.stringify(plan)),
+      sourceRevisions:{A:/** @type {string} */ (sources.A.revision),B:/** @type {string} */ (sources.B.revision)},recipe:JSON.parse(JSON.stringify(plan)),
       settings:{duration:job.duration,strength:job.strength,balance:job.balance,balanceEnd:job.balanceEnd,alignment:job.alignment},
       alignment:job.alignment==='events'?'event-aligned (DTW over loudness, onsets, brightness)':'relative progress within each linked time window',
       frequencyMapping:'log-relative band map; fine structure re-pitched to one shared f0, true spectral envelope kept in place',

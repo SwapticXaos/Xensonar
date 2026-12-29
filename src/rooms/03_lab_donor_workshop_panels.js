@@ -29,7 +29,7 @@ function __f341CanvasSetup(/** @type {HTMLCanvasElement} */ canvas) {
   ctx.clearRect(0, 0, w, h);
   return { ctx, w, h };
 }
-function __f341Heatmap(/** @type {CanvasRenderingContext2D} */ ctx, heat, x, y, w, h) {
+function __f341Heatmap(/** @type {CanvasRenderingContext2D} */ ctx, /** @type {import('../ts/forge/dualDonor').SpectrumHeat | null | undefined} */ heat, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) {
   if (!heat) return;
   let small = __F343HeatCanvas.get(heat);
   if (!small) {
@@ -50,6 +50,10 @@ function __f341Heatmap(/** @type {CanvasRenderingContext2D} */ ctx, heat, x, y, 
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(small, x, y, w, h);
 }
+/**
+ * @param {Float32Array} samples
+ * @returns {import('../ts/forge/dualDonor').WaveformPeaks}
+ */
 function __f343WaveIndex(samples) {
   let index = __F343WaveIndices.get(samples);
   if (index) return index;
@@ -71,6 +75,13 @@ function __f343WaveIndex(samples) {
   __F343WaveIndices.set(samples, index);
   return index;
 }
+/**
+ * Lowest and highest sample between `a` and `b`.
+ * @param {Float32Array} samples
+ * @param {import('../ts/forge/dualDonor').WaveformPeaks} index
+ * @param {number} a
+ * @param {number} b
+ */
 function __f343WaveRange(samples, index, a, b) {
   const step = index.step, n = samples.length;
   a = Math.max(0, Math.min(n, a));
@@ -95,12 +106,27 @@ function __f343WaveRange(samples, index, a, b) {
   }
   return [low, high];
 }
+/**
+ * Draws the donor in the Workshop: spectrogram, waveform, rows of measurements, marks and what the figure reads. x = 0…1 of the selection.
+ * @param {HTMLCanvasElement | null} canvas
+ * @param {import('../ts/forge/dualDonor').WorkshopSelection | null} selection
+ * @param {any} body measurements of the analysed part (frames)
+ * @param {any} model the donor model with its `sourceIndex`
+ * @param {import('../ts/forge/dualDonor').SpectrumHeat | null} heat
+ * @param {import('../ts/forge/dualDonor').WorkshopRecipe} config
+ * @param {import('../ts/forge/dualDonor').AnalysisLayer} layer
+ * @param {[number, number] | null} range marked by dragging
+ * @param {number | null} point looked at
+ * @param {number[]} [viewport] visible part
+ * @param {import('../ts/forge/dualDonor').MaterialRun[]} [runs]
+ * @param {number | null} [selectedRun]
+ */
 function __f341Paint(canvas, selection, body, model, heat, config, layer, range, point, viewport = [0, 1], runs = [], selectedRun = null) {
   if (!canvas || !selection) return;
   const setup = __f341CanvasSetup(canvas), { ctx, w } = setup, sy = canvas.dataset?.f350Sample ? setup.h / 520 : 1, h = setup.h / sy;
   ctx.scale(1, sy);
   const left = w < 500 ? 64 : 84, right = 14, iw = Math.max(1, w - left - right), lo = viewport[0], hi = viewport[1], duration = selection.duration;
-  const xpos = (f) => left + (f - lo) / (hi - lo) * iw;
+  const xpos = (/** @type {number} */ f) => left + (f - lo) / (hi - lo) * iw;
   ctx.fillStyle = "#080d18";
   ctx.fillRect(0, 0, w, h);
   ctx.font = "11px system-ui";
@@ -269,14 +295,27 @@ function __f341Paint(canvas, selection, body, model, heat, config, layer, range,
 // ============================================================================
 // 2. Material Planning, Decision Readouts & Preview Progress
 // ============================================================================
+/**
+ * A slider of the recipe with "Base" / "Auto" (= null: the analysis decides).
+ * @param {import('../ts/forge/dualDonor').WorkshopControl} props
+ */
 function __F341Control({ label, name, min, max, step = 0.01, unit = "", help }) {
   const state = P.useSyncExternalStore(__F341Workbench.subscribe, __F341Workbench.getSnapshot, __F341Workbench.getSnapshot), value = state.config.params[name], base = __F341Workbench.defaults[name];
   const automatic = value == null, effective = automatic ? name === "mapping" ? 0.5 : 1 : value;
-  return u.jsxs("label", { className: "f341-control", children: [u.jsxs("span", { className: "f341-control-title", children: [u.jsx("span", { children: label }), u.jsx("button", { type: "button", className: automatic || value === base ? "f341-auto selected" : "f341-auto", onClick: (e) => {
+  return u.jsxs("label", { className: "f341-control", children: [u.jsxs("span", { className: "f341-control-title", children: [u.jsx("span", { children: label }), u.jsx("button", { type: "button", className: automatic || value === base ? "f341-auto selected" : "f341-auto", onClick: (/** @type {Xen.MouseInput} */ e) => {
     e.preventDefault();
     __F341Workbench.patch({ [name]: base });
-  }, children: base == null ? "Auto" : "Base" })] }), name === "detail" ? u.jsx("select", { "aria-label": label, value: effective, onChange: (e) => __F341Workbench.patch({ [name]: Number(e.currentTarget.value) }), children: [u.jsx("option", { value: 1, children: "Auto window \xB7 full length" }), u.jsx("option", { value: 0.5, children: "Half Length" }), u.jsx("option", { value: 0.25, children: "Quarter Length" })] }) : u.jsx("input", { type: "range", "aria-label": label, min, max, step, value: effective, onChange: (e) => __F341Workbench.patch({ [name]: Number(e.currentTarget.value) }) }), u.jsxs("span", { className: "f341-control-value", children: [automatic ? "Automatisch" : Number(value).toFixed(step < 0.1 ? 2 : 1) + unit, u.jsx("span", { children: help })] })] });
+  }, children: base == null ? "Auto" : "Base" })] }), name === "detail" ? u.jsx("select", { "aria-label": label, value: effective, onChange: (/** @type {Xen.FieldInput} */ e) => __F341Workbench.patch({ [name]: Number(e.currentTarget.value) }), children: [u.jsx("option", { value: 1, children: "Auto window \xB7 full length" }), u.jsx("option", { value: 0.5, children: "Half Length" }), u.jsx("option", { value: 0.25, children: "Quarter Length" })] }) : u.jsx("input", { type: "range", "aria-label": label, min, max, step, value: effective, onChange: (/** @type {Xen.FieldInput} */ e) => __F341Workbench.patch({ [name]: Number(e.currentTarget.value) }) }), u.jsxs("span", { className: "f341-control-value", children: [automatic ? "Automatisch" : Number(value).toFixed(step < 0.1 ? 2 : 1) + unit, u.jsx("span", { children: help })] })] });
 }
+/**
+ * Which part of the donor each stroke of the figure will read.
+ * @param {Xen.SpectralGrid} grid
+ * @param {any} model
+ * @param {import('../ts/forge/dualDonor').WorkshopRecipe} config
+ * @param {number} durationSec
+ * @param {number} sampleRate
+ * @returns {import('../ts/forge/dualDonor').MaterialPlan}
+ */
 function __f342Plan(grid, model, config, durationSec, sampleRate) {
   const plan = __ForgeF33.buildCarrierSupportPlan(grid, durationSec);
   if (config.params.gestaltPilot) return { ...(config.params.variantRevision === "original" ? __F356GestaltOriginal : __F356Gestalt).plan(plan, model, sampleRate, durationSec, config), error: "" };
@@ -291,11 +330,20 @@ function __f342Plan(grid, model, config, durationSec, sampleRate) {
   }
   return { ...material, error: "" };
 }
-function __f342DecisionText(decision) {
-  const names = { "source-state": "Audible source state in the sound atlas", manual: "Allowed by direct window selection or marking", outside: "Outside the selected material windows", evolving: "Allowed in varying motion", accepted: "Similarity accepted", attack: "Before the measured attack end", tail: "Beyond the analysis boundary", quiet: "Level below 8%", pitch: "Pitch confidence too low", air: "Aperiodicity outside donor tolerance", shape: "Spectral shape outside donor tolerance" };
-  return decision?.reasons?.map((r) => names[r] ?? r).join(" \xB7 ") ?? "No decision data for this frame.";
+/** Why a moment of the donor may or may not be used. */
+function __f342DecisionText(/** @type {any} */ decision) {
+  const /** @type {Record<string, string>} */ names = { "source-state": "Audible source state in the sound atlas", manual: "Allowed by direct window selection or marking", outside: "Outside the selected material windows", evolving: "Allowed in varying motion", accepted: "Similarity accepted", attack: "Before the measured attack end", tail: "Beyond the analysis boundary", quiet: "Level below 8%", pitch: "Pitch confidence too low", air: "Aperiodicity outside donor tolerance", shape: "Spectral shape outside donor tolerance" };
+  return decision?.reasons?.map((/** @type {string} */ r) => names[r] ?? r).join(" \xB7 ") ?? "No decision data for this frame.";
 }
-function __f344PreviewProgress(/** @type {import('../ts/forge/forgeState').ForgeStoreState} */ runtime, pending, planned, model, body) {
+/**
+ * What the computer is doing while a preview is rendered; null = nothing.
+ * @param {import('../ts/forge/forgeState').ForgeStoreState} runtime
+ * @param {boolean} pending
+ * @param {import('../ts/forge/dualDonor').MaterialPlan} planned
+ * @param {any} model
+ * @param {any} body
+ */
+function __f344PreviewProgress(runtime, pending, planned, model, body) {
   if (!pending && runtime.phase !== "rendering") return null;
   const runs = planned?.runs ?? [], voices = new Set(runs.map((run) => run.voice)).size;
   const windows = model?.sourceIndex?.windows?.length ?? 0, frames = body?.frames?.length ?? 0;
@@ -316,7 +364,7 @@ function __F351CombinationRack() {
   const session = P.useSyncExternalStore(__F352Session.subscribe, __F352Session.getSnapshot, __F352Session.getSnapshot), render = P.useSyncExternalStore(__F352Runtime.subscribe, __F352Runtime.getSnapshot, __F352Runtime.getSnapshot), wb = P.useSyncExternalStore(__F341Workbench.subscribe, __F341Workbench.getSnapshot, __F341Workbench.getSnapshot);
   const runtime = cU(), recipe = session.recipe, [error, setError] = P.useState("");
   const current = render.result?.key === __F352Runtime.identity(), supported = wb.config.params.materialPilot;
-  const slider = (name, label, help, enabled = true) => u.jsxs("label", { className: "f351-control", children: [u.jsxs("span", { className: "f351-control-head", children: [u.jsx("span", { children: label }), u.jsx("output", { htmlFor: "f351-" + name, children: Math.round(recipe[name] * 100) + " %" })] }), u.jsx("input", { id: "f351-" + name, type: "range", min: 0, max: 100, step: 1, value: Math.round(recipe[name] * 100), disabled: !enabled, "aria-label": "Kombinieren: " + label, "aria-describedby": "f351-explain-" + name, onChange: (e) => __F352Session.patch({ [name]: Number(e.currentTarget.value) / 100 }) }), u.jsx("small", { id: "f351-explain-" + name, children: help })] }, name);
+  const slider = (/** @type {'amount' | 'coupling' | 'color'} */ name, /** @type {string} */ label, /** @type {string} */ help, enabled = true) => u.jsxs("label", { className: "f351-control", children: [u.jsxs("span", { className: "f351-control-head", children: [u.jsx("span", { children: label }), u.jsx("output", { htmlFor: "f351-" + name, children: Math.round(recipe[name] * 100) + " %" })] }), u.jsx("input", { id: "f351-" + name, type: "range", min: 0, max: 100, step: 1, value: Math.round(recipe[name] * 100), disabled: !enabled, "aria-label": "Kombinieren: " + label, "aria-describedby": "f351-explain-" + name, onChange: (/** @type {Xen.FieldInput} */ e) => __F352Session.patch({ [name]: Number(e.currentTarget.value) / 100 }) }), u.jsx("small", { id: "f351-explain-" + name, children: help })] }, name);
   const audition = async () => {
     setError("");
     try {
@@ -326,7 +374,7 @@ function __F351CombinationRack() {
       if (e.name !== "AbortError") setError(e.message);
     }
   };
-  const exportAudio = async (format) => {
+  const exportAudio = async (/** @type {string} */ format) => {
     setError("");
     try {
       if (!Vt.selectDonor()) throw Error("Please load a donor first.");
@@ -340,9 +388,9 @@ function __F351CombinationRack() {
   const phase = render.phase === "rendering" ? "Calculated \xB7 " + render.stage : current ? "Result up to date" : render.result ? "Recipe changed \xB7 recalculate result" : "Ready to Render";
   return u.jsxs("div", { className: "f351-combination", "data-f351-combination-rack": "true", children: [
     u.jsxs("div", { className: "f351-combo-heading", children: [u.jsx("div", { className: "f351-overline", children: "SOUND BODY" }), u.jsx("h3", { children: "Combine with" }), u.jsx("p", { children: "Donor and Cecilia. One shared musical figure." })] }),
-    u.jsxs("label", { className: "f352-enable", children: [u.jsx("input", { type: "checkbox", checked: recipe.enabled, "aria-label": "Klangkombination aktivieren", onChange: (e) => __F352Session.patch({ enabled: e.currentTarget.checked }) }), " Kombination aktiv"] }),
+    u.jsxs("label", { className: "f352-enable", children: [u.jsx("input", { type: "checkbox", checked: recipe.enabled, "aria-label": "Klangkombination aktivieren", onChange: (/** @type {Xen.FieldInput} */ e) => __F352Session.patch({ enabled: e.currentTarget.checked }) }), " Kombination aktiv"] }),
     u.jsxs("label", { className: "f351-selector", children: [u.jsx("span", { children: "Klangerzeugung" }), u.jsx("select", { "aria-label": "Combine with Sound Generator", value: "cecilia", children: __F352Session.providers.map((p) => u.jsx("option", { value: p.id, disabled: !p.readyForPilot, children: p.label + (p.readyForPilot ? "" : " \xB7 later") }, p.id)) })] }),
-    u.jsxs("label", { className: "f351-selector", children: [u.jsx("span", { children: "Cecilia \xB7 connection method" }), u.jsx("select", { "aria-label": "Cecilia connection method", value: recipe.mode + "|" + (recipe.variantRevision === "original" ? "original" : "revised"), onChange: (e) => {
+    u.jsxs("label", { className: "f351-selector", children: [u.jsx("span", { children: "Cecilia \xB7 connection method" }), u.jsx("select", { "aria-label": "Cecilia connection method", value: recipe.mode + "|" + (recipe.variantRevision === "original" ? "original" : "revised"), onChange: (/** @type {Xen.FieldInput} */ e) => {
       const parts = e.currentTarget.value.split("|");
       __F352Session.patch({ mode: parts[0], variantRevision: parts[1] });
     }, children: __F352Session.modes.flatMap((m) => ["original", "revised"].map((revision) => u.jsx("option", { value: m.id + "|" + revision, children: m.label + " \xB7 " + (revision === "original" ? "1" : "2") }, m.id + "|" + revision))) })] }),
@@ -361,7 +409,7 @@ function __F351CombinationRack() {
 }
 function __F352CeciliaControls() {
   const readerSettings = pe((s) => s.carrierIntegralSynthLab?.readerSettings), p = xR("vocal", readerSettings);
-  const change = (name, value) => {
+  const change = (/** @type {string} */ name, /** @type {number} */ value) => {
     const s = pe.getState(), lab = s.carrierIntegralSynthLab;
     s.setCarrierIntegralSynthLab({ ...lab, readerSettings: { ...lab.readerSettings, vocal: { ...lab.readerSettings?.vocal, [name]: value } }, updatedAt: Date.now() });
   };
@@ -370,7 +418,7 @@ function __F352CeciliaControls() {
     ["formantShift", "Formant position", -10, 10, 0.5],
     ["breath", "Hauch", 0, 0.45, 0.01],
     ["presence", "Presence", 0, 1, 0.01]
-  ].map(([name, label, min, max, step]) => u.jsxs("label", { className: "f351-control", children: [u.jsxs("span", { className: "f351-control-head", children: [label, u.jsx("output", { children: p[name].toFixed(name === "formantShift" ? 1 : 2) })] }), u.jsx("input", { type: "range", min, max, step, value: p[name], "aria-label": "Cecilia " + label, onChange: (e) => change(name, Number(e.currentTarget.value)) })] }, name)), u.jsx("small", { children: "The carrier figure controls pitch motion, onsets and rests. Vowel shape, formant position, breath and presence shape Cecilia." })] });
+  ].map(([name, label, min, max, step]) => u.jsxs("label", { className: "f351-control", children: [u.jsxs("span", { className: "f351-control-head", children: [label, u.jsx("output", { children: p[name].toFixed(name === "formantShift" ? 1 : 2) })] }), u.jsx("input", { type: "range", min, max, step, value: p[name], "aria-label": "Cecilia " + label, onChange: (/** @type {Xen.FieldInput} */ e) => change(/** @type {string} */ (name), Number(e.currentTarget.value)) })] }, name)), u.jsx("small", { children: "The carrier figure controls pitch motion, onsets and rests. Vowel shape, formant position, breath and presence shape Cecilia." })] });
 }
 function __F352ResultPanel() {
   const rendering = P.useSyncExternalStore(__F352Runtime.subscribe, __F352Runtime.getSnapshot, __F352Runtime.getSnapshot), session = P.useSyncExternalStore(__F352Session.subscribe, __F352Session.getSnapshot, __F352Session.getSnapshot);
@@ -406,9 +454,13 @@ function __F352ResultPanel() {
     rendering.error ? u.jsx("p", { role: "alert", className: "f341-error", children: rendering.error }) : null
   ] });
 }
+/**
+ * One job at a time in the Workshop (preview, original, new analysis). `begin` gives a ticket; an answer counts only while `isCurrent(ticket)`.
+ * @param {{ operation: Xen.Ref<number>, activity: Xen.Ref<import('../ts/forge/dualDonor').WorkshopActivity | null>, disposed: Xen.Ref<boolean>, setBusy: (busy: boolean) => void, setPreviewPending: (pending: boolean) => void, setError: (text: string) => void }} props
+ */
 function __f35624WorkbenchActivity({ operation, activity, disposed, setBusy, setPreviewPending, setError }) {
-  const isCurrent = (token) => token != null && !disposed.current && operation.current === token && activity.current?.token === token;
-  const begin = (kind) => {
+  const isCurrent = (/** @type {number | null} */ token) => token != null && !disposed.current && operation.current === token && activity.current?.token === token;
+  const begin = (/** @type {import('../ts/forge/dualDonor').WorkshopActivity['kind']} */ kind) => {
     if (disposed.current) return null;
     if (activity.current) Vt.stop();
     const token = ++operation.current;
@@ -418,7 +470,7 @@ function __f35624WorkbenchActivity({ operation, activity, disposed, setBusy, set
     setError("");
     return token;
   };
-  const finish = (token) => {
+  const finish = (/** @type {number | null} */ token) => {
     if (!isCurrent(token)) return;
     activity.current = null;
     setBusy(false);
@@ -440,7 +492,7 @@ function __f35624WorkbenchActivity({ operation, activity, disposed, setBusy, set
     activity.current = null;
     if (owned) Vt.stop();
   };
-  const error = (token, e) => {
+  const error = (/** @type {number | null} */ token, /** @type {any} */ e) => {
     if (isCurrent(token) && e?.name !== "AbortError") setError(e?.message ?? String(e));
   };
   return { begin, isCurrent, finish, cancel, dispose, error };
@@ -449,13 +501,13 @@ function __f35624WorkbenchActivity({ operation, activity, disposed, setBusy, set
 // 4. Carrier Miniature, Gestalt & Material Inspection Panels
 // ============================================================================
 function __F3564CarrierMiniature({ material = null }) {
-  const ref = P.useRef(null), grid = pe((state) => state.spectralData);
+  const ref = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)), grid = pe((state) => state.spectralData);
   const donor = Vt.getSnapshot(), artifact = __F352Runtime.current(), active = !!donor.source && !!donor.model;
   P.useEffect(() => {
     let timer = 0, raf = 0, lastPaint = 0, alive = true;
     const paint = () => {
       lastPaint = performance.now();
-      const canvas = ref.current, /** @type {CanvasRenderingContext2D} */ ctx = canvas?.getContext("2d");
+      const canvas = /** @type {HTMLCanvasElement & { __miniImg?: ImageData } | null} the picture buffer is kept on the element */ (ref.current), ctx = canvas?.getContext("2d");
       if (!canvas || !ctx || !grid?.data) return;
       const w = canvas.width, h = canvas.height, top = h - 24;
       ctx.fillStyle = "#07111b";
@@ -542,6 +594,7 @@ function __F3564CarrierMiniature({ material = null }) {
     u.jsx("small", { children: active ? artifact ? "Orange: carrier \xB7 below: actual donor audio motion" : "Orange: carrier with loaded donor \xB7 sound motion after rendering" : "Carrier Figure \xB7 Donor Not Loaded Yet" })
   ] });
 }
+/** @param {{ range: [number, number] | null, selection: import('../ts/forge/dualDonor').WorkshopSelection | null, material: any }} props `material` = what the last render used */
 function __F356GestaltPanel({ range, selection, material }) {
   const wb = P.useSyncExternalStore(
     __F341Workbench.subscribe,
@@ -633,7 +686,7 @@ function __F356GestaltPanel({ range, selection, material }) {
                         step: 1,
                         value: p.carrierNeutralHz,
                         "aria-label": "Sound Form unpitched reference",
-                        onChange: (e) => {
+                        onChange: (/** @type {Xen.FieldInput} */ e) => {
                           if (e.currentTarget.value)
                             __F341Workbench.patch({
                               carrierNeutralHz: Number(e.currentTarget.value)
@@ -659,7 +712,7 @@ function __F356GestaltPanel({ range, selection, material }) {
           u.jsx("select", {
             "aria-label": "Sound Form source journey",
             value: p.planning === "reference" ? "reference" : "neutral",
-            onChange: (e) => __F341Workbench.patch({ planning: e.currentTarget.value }),
+            onChange: (/** @type {Xen.FieldInput} */ e) => __F341Workbench.patch({ planning: e.currentTarget.value }),
             children: [
               u.jsx("option", { value: "neutral", children: "Use Allowed Source Regions" }),
               u.jsx("option", { value: "reference", children: "Use a Marked Reference Journey" })
@@ -675,7 +728,7 @@ function __F356GestaltPanel({ range, selection, material }) {
           u.jsx("button", {
             type: "button",
             disabled: !range,
-            onClick: () => __F341Workbench.patch({ referenceStart: range[0], referenceEnd: range[1] }),
+            onClick: () => __F341Workbench.patch({ referenceStart: /** @type {[number, number]} */ (range)[0], referenceEnd: /** @type {[number, number]} */ (range)[1] }),
             children: "Use Marking as Reference"
           })
         ]
@@ -692,6 +745,7 @@ function __F356GestaltPanel({ range, selection, material }) {
     ]
   });
 }
+/** @param {{ range: [number, number] | null, selection: import('../ts/forge/dualDonor').WorkshopSelection | null, material: any }} props `material` = what the last render used */
 function __F356MaterialPanel({ range, selection, material }) {
   const wb = P.useSyncExternalStore(__F341Workbench.subscribe, __F341Workbench.getSnapshot, __F341Workbench.getSnapshot), p = wb.config.params;
   const info = material?.materialTransform;
@@ -701,15 +755,15 @@ function __F356MaterialPanel({ range, selection, material }) {
     u.jsxs("div", { className: "f3564-carrier-layout", children: [u.jsxs("div", { className: "f3564-carrier-controls", children: [
       u.jsxs("div", { className: "f341-controls f3564-three-cards", children: [
         u.jsx(__F341Control, { label: "Tune Carrier Together", name: "carrierTranspose", min: -48, max: 48, step: 0.1, unit: " st", help: "Continuously shifts all carrier voices together." }),
-        u.jsxs("label", { className: "f341-control", children: [u.jsx("span", { children: "Unchanged Pitch at Carrier Position" }), u.jsx("input", { type: "number", min: 20, max: 2e4, step: 1, value: p.carrierNeutralHz, "aria-label": "Carrier Position for Unchanged Pitch", onChange: (e) => {
+        u.jsxs("label", { className: "f341-control", children: [u.jsx("span", { children: "Unchanged Pitch at Carrier Position" }), u.jsx("input", { type: "number", min: 20, max: 2e4, step: 1, value: p.carrierNeutralHz, "aria-label": "Carrier Position for Unchanged Pitch", onChange: (/** @type {Xen.FieldInput} */ e) => {
           if (e.currentTarget.value) __F341Workbench.patch({ carrierNeutralHz: Number(e.currentTarget.value) });
         } }), u.jsx("small", { children: "Hz on the canvas. Fixed reference independent of the donor; above this position the entire recording shifts up, below it shifts down." })] }),
-        u.jsxs("label", { className: "f341-control", children: [u.jsx("span", { children: "Source time" }), u.jsx("select", { "aria-label": "Sound Material Source Time", value: p.materialTime, onChange: (e) => __F341Workbench.patch({ materialTime: e.currentTarget.value, ...e.currentTarget.value === "hold" && p.position === 0 ? { position: 0.5 } : {} }), children: [u.jsx("option", { value: "stretch", children: "Full Motion \xB7 Stretch to Event Length" }), u.jsx("option", { value: "loop", children: "Independent tempo \xB7 repeat" }), u.jsx("option", { value: "hold", children: "Hold sound state" })] }), u.jsx("small", { children: p.materialTime === "stretch" ? "One continuous source region runs through each carrier event once. Its own timing variations are stretched along with it." : p.materialTime === "loop" ? "Source time runs at the original tempo; only the loop boundary is crossfaded. Pitch transposition may introduce reconstruction artifacts." : "One excerpt stays fixed. This also freezes its internal motion." })] })
+        u.jsxs("label", { className: "f341-control", children: [u.jsx("span", { children: "Source time" }), u.jsx("select", { "aria-label": "Sound Material Source Time", value: p.materialTime, onChange: (/** @type {Xen.FieldInput} */ e) => __F341Workbench.patch({ materialTime: e.currentTarget.value, ...e.currentTarget.value === "hold" && p.position === 0 ? { position: 0.5 } : {} }), children: [u.jsx("option", { value: "stretch", children: "Full Motion \xB7 Stretch to Event Length" }), u.jsx("option", { value: "loop", children: "Independent tempo \xB7 repeat" }), u.jsx("option", { value: "hold", children: "Hold sound state" })] }), u.jsx("small", { children: p.materialTime === "stretch" ? "One continuous source region runs through each carrier event once. Its own timing variations are stretched along with it." : p.materialTime === "loop" ? "Source time runs at the original tempo; only the loop boundary is crossfaded. Pitch transposition may introduce reconstruction artifacts." : "One excerpt stays fixed. This also freezes its internal motion." })] })
       ] }),
       p.materialTime !== "stretch" ? u.jsx("div", { className: "f3564-position-row", children: u.jsx(__F341Control, { label: "Source position", name: "position", min: 0, max: 1, step: 0.01, help: "Start position within the allowed continuous source region." }) }) : null
     ] }), u.jsx(__F3564CarrierMiniature, { material })] }),
-    u.jsxs("label", { children: ["Choose Source Motion ", u.jsx("select", { "aria-label": "Choose Sound Material Motion", value: p.planning === "reference" ? "reference" : "neutral", onChange: (e) => __F341Workbench.patch({ planning: e.currentTarget.value }), children: [u.jsx("option", { value: "neutral", children: "Use Allowed Source Range" }), u.jsx("option", { value: "reference", children: "Fest markierter Referenzverlauf" })] })] }),
-    p.planning === "reference" ? u.jsxs("div", { children: [u.jsx("span", { children: selection ? " Referenz " + (p.referenceStart * selection.duration).toFixed(2) + "\u2013" + (p.referenceEnd * selection.duration).toFixed(2) + " s " : "" }), u.jsx("button", { type: "button", disabled: !range, onClick: () => __F341Workbench.patch({ referenceStart: range[0], referenceEnd: range[1] }), children: "Use Marking as Reference" })] }) : null,
+    u.jsxs("label", { children: ["Choose Source Motion ", u.jsx("select", { "aria-label": "Choose Sound Material Motion", value: p.planning === "reference" ? "reference" : "neutral", onChange: (/** @type {Xen.FieldInput} */ e) => __F341Workbench.patch({ planning: e.currentTarget.value }), children: [u.jsx("option", { value: "neutral", children: "Use Allowed Source Range" }), u.jsx("option", { value: "reference", children: "Fest markierter Referenzverlauf" })] })] }),
+    p.planning === "reference" ? u.jsxs("div", { children: [u.jsx("span", { children: selection ? " Referenz " + (p.referenceStart * selection.duration).toFixed(2) + "\u2013" + (p.referenceEnd * selection.duration).toFixed(2) + " s " : "" }), u.jsx("button", { type: "button", disabled: !range, onClick: () => __F341Workbench.patch({ referenceStart: /** @type {[number, number]} */ (range)[0], referenceEnd: /** @type {[number, number]} */ (range)[1] }), children: "Use Marking as Reference" })] }) : null,
     u.jsx("p", { className: "f341-muted", children: "Include/Exclude limits original material. Each carrier event remains within a continuous source region. Quiet states are not individually boosted. Playback and export use the same audio buffer." }),
     info ? u.jsx("p", { role: "status", children: "Last Auditioned State: " + ({ stretch: "Motion stretched", loop: "Independent tempo", hold: "Sound state held" }[info.timeMode] ?? "Sound Material") + " \xB7 shared pitch " + info.transpose.toFixed(1) + " semitones." }) : null
   ] });
@@ -717,6 +771,11 @@ function __F356MaterialPanel({ range, selection, material }) {
 // ============================================================================
 // 5. Workshop Visual Lifecycle, Pointer & Keyboard Interactions
 // ============================================================================
+/**
+ * The plan for the figure on screen; computed again only when the figure, the donor or the recipe changed.
+ * @param {{ effectiveModel: any, carrierState: Xen.ForgeWorkspace, duration: number, planRate: number, config: import('../ts/forge/dualDonor').WorkshopRecipe }} props
+ * @returns {import('../ts/forge/dualDonor').MaterialPlan}
+ */
 function __F341UseMaterialPlan({ effectiveModel, carrierState, duration, planRate, config }) {
   return P.useMemo(() => {
     try {
@@ -726,6 +785,32 @@ function __F341UseMaterialPlan({ effectiveModel, carrierState, duration, planRat
     }
   }, [effectiveModel, config, carrierState.spectralData, carrierState.renderVersion, duration, planRate]);
 }
+/**
+ * Draws the donor and, on demand, the spectrum of the result.
+ * @param {object} props
+ * @param {import('../ts/forge/dualDonor').WorkshopSelection | null} props.selection
+ * @param {any} props.source
+ * @param {(heat: import('../ts/forge/dualDonor').SpectrumHeat | null) => void} props.setHeat
+ * @param {(text: string) => void} props.setError
+ * @param {any} props.body
+ * @param {Xen.Ref<HTMLCanvasElement | null>} props.canvas
+ * @param {any} props.effectiveModel null = the marks leave nothing to read
+ * @param {any} props.hybrid
+ * @param {import('../ts/forge/dualDonor').SpectrumHeat | null} props.heat
+ * @param {import('../ts/forge/dualDonor').WorkshopRecipe} props.config
+ * @param {import('../ts/forge/dualDonor').AnalysisLayer} props.layer
+ * @param {[number, number] | null} props.range
+ * @param {number | null} props.point
+ * @param {number[]} props.viewport
+ * @param {string} props.materialError
+ * @param {'source' | 'carrier' | string} props.linkMode source = show the strokes that read the clicked moment
+ * @param {import('../ts/forge/dualDonor').MaterialRun[]} props.runs
+ * @param {number | null} props.selectedRun
+ * @param {boolean} props.showOutput
+ * @param {Xen.Ref<HTMLCanvasElement | null>} props.outputCanvas
+ * @param {{ mantle?: import('../ts/forge/dualDonor').SpectrumHeat, [detail: string]: any } | null} props.output
+ * @param {string} props.workshopMode
+ */
 function __F341UseWorkshopVisuals({ selection, source, setHeat, setError, body, canvas, effectiveModel, hybrid, heat, config, layer, range, point, viewport, materialError, linkMode, runs, selectedRun, showOutput, outputCanvas, output, workshopMode }) {
   P.useEffect(() => {
     let cancelled = false;
@@ -755,7 +840,7 @@ function __F341UseWorkshopVisuals({ selection, source, setHeat, setError, body, 
       pending = requestAnimationFrame(() => {
         pending = 0;
         if (!node.isConnected) return;
-        __f341Paint(node, selection, body, effectiveModel ?? { ...hybrid, sourceIndex: { ...hybrid.sourceIndex, windows: [] } }, heat, config, layer, range, point, viewport, materialError ? [] : linkMode === "source" ? runs.filter((run) => point != null && (point * selection.duration - selection.eventStart) * hybrid.sampleRate >= run.sourceStart && (point * selection.duration - selection.eventStart) * hybrid.sampleRate <= run.sourceEnd) : runs, linkMode === "source" ? null : selectedRun);
+        __f341Paint(node, selection, body, effectiveModel ?? { ...hybrid, sourceIndex: { ...hybrid.sourceIndex, windows: [] } }, heat, config, layer, range, point, viewport, materialError ? [] : linkMode === "source" ? runs.filter((run) => point != null && (point * selection.duration - selection.eventStart) * hybrid.sampleRate >= /** @type {number} */ (run.sourceStart) && (point * selection.duration - selection.eventStart) * hybrid.sampleRate <= /** @type {number} */ (run.sourceEnd)) : runs, linkMode === "source" ? null : selectedRun);
       });
     };
     paint();
@@ -790,6 +875,20 @@ function __F341UseWorkshopVisuals({ selection, source, setHeat, setError, body, 
     };
   }, [showOutput, output, workshopMode]);
 }
+/**
+ * Click = look at a moment, drag = mark a stretch, click on a row = choose what is measured.
+ * @param {object} props
+ * @param {Xen.Ref<{ start: number, x: number } | null>} props.drag
+ * @param {Xen.Ref<number | null>} props.keyboardAnchor
+ * @param {(layer: import('../ts/forge/dualDonor').AnalysisLayer) => void} props.setLayer
+ * @param {(mode: string) => void} props.setLinkMode
+ * @param {(point: number) => void} props.setPoint
+ * @param {(range: [number, number] | null) => void} props.setRange
+ * @param {import('../ts/forge/dualDonor').WorkshopSelection} props.selection
+ * @param {any} props.hybrid
+ * @param {import('../ts/forge/dualDonor').MaterialRun[]} props.runs
+ * @param {(run: number | null) => void} props.setSelectedRun
+ */
 function __f35623WorkbenchCanvasInteractions({ drag, keyboardAnchor, setLayer, setLinkMode, setPoint, setRange, selection, hybrid, runs, setSelectedRun }) {
   const setFromPointer = (/** @type {Xen.MouseInput} */ e) => {
     const /** @type {HTMLCanvasElement} */ c = e.currentTarget, box = c.getBoundingClientRect(), g = c.__f341Geometry;
@@ -808,7 +907,7 @@ function __f35623WorkbenchCanvasInteractions({ drag, keyboardAnchor, setLayer, s
     setPoint(f);
     setRange(null);
     const sample = (f * selection.duration - selection.eventStart) * hybrid.sampleRate;
-    const linked = runs.findIndex((run) => sample >= run.sourceStart && sample <= run.sourceEnd);
+    const linked = runs.findIndex((run) => sample >= /** @type {number} */ (run.sourceStart) && sample <= /** @type {number} */ (run.sourceEnd));
     setSelectedRun(linked < 0 ? null : linked);
     e.currentTarget.setPointerCapture(e.pointerId);
   };
@@ -828,6 +927,24 @@ function __f35623WorkbenchCanvasInteractions({ drag, keyboardAnchor, setLayer, s
   };
   return { down, move, up };
 }
+/**
+ * Arrows move the point (with Shift: mark), Space plays, Ctrl/Cmd+Z undoes, Esc closes; Tab stays inside the dialog.
+ * @param {object} props
+ * @param {Xen.Ref<HTMLCanvasElement | null>} props.canvas
+ * @param {import('../ts/forge/dualDonor').WorkshopSelection | null} props.selection
+ * @param {number | null} props.point
+ * @param {number[]} props.viewport
+ * @param {(point: number) => void} props.setPoint
+ * @param {(mode: string) => void} props.setLinkMode
+ * @param {Xen.Ref<number | null>} props.keyboardAnchor
+ * @param {(range: [number, number] | null) => void} props.setRange
+ * @param {() => void} props.close
+ * @param {Xen.Ref<HTMLElement | null>} props.dialog
+ * @param {import('../ts/forge/forgeState').ForgeStoreState} props.runtime
+ * @param {() => Promise<void>} props.preview
+ * @param {() => void} props.stopPreview
+ * @param {boolean} props.previewPending
+ */
 function __f35623WorkbenchKeyboard({ canvas, selection, point, viewport, setPoint, setLinkMode, keyboardAnchor, setRange, close, dialog, runtime, preview, stopPreview, previewPending }) {
   const keydown = (/** @type {Xen.KeyInput} */ e) => {
     if (e.target === canvas.current && selection && ["ArrowLeft", "ArrowRight"].includes(e.key)) {
@@ -852,7 +969,7 @@ function __f35623WorkbenchKeyboard({ canvas, selection, point, viewport, setPoin
       e.shiftKey ? __F341Workbench.redo() : __F341Workbench.undo();
     }
     if (e.key === "Tab") {
-      const nodes = [...dialog.current.querySelectorAll('button,input,select,[tabindex="0"]')].filter((n) => !n.disabled && n.offsetParent !== null), first = nodes[0], last = nodes[nodes.length - 1];
+      const nodes = [.../** @type {NodeListOf<HTMLInputElement>} */ (/** @type {HTMLElement} */ (dialog.current).querySelectorAll('button,input,select,[tabindex="0"]'))].filter((n) => !n.disabled && n.offsetParent !== null), first = nodes[0], last = nodes[nodes.length - 1];
       if (e.shiftKey && document.activeElement === first) {
         e.preventDefault();
         last?.focus();
@@ -873,6 +990,10 @@ function __f35623WorkbenchKeyboard({ canvas, selection, point, viewport, setPoin
 // ============================================================================
 // 6. Analysis View, Expert Controls, A/B Compare & Output Card
 // ============================================================================
+/**
+ * The donor with its measurements, and the rules for what may be used.
+ * @param {{ action: import('../ts/forge/dualDonor').WorkshopButton, config: import('../ts/forge/dualDonor').WorkshopRecipe, layer: import('../ts/forge/dualDonor').AnalysisLayer, setLayer: (layer: import('../ts/forge/dualDonor').AnalysisLayer) => void, point: number | null, range: [number, number] | null, selection: import('../ts/forge/dualDonor').WorkshopSelection, availableRoles: Record<string, string>, mark: (role: string) => void, reanalyse: () => Promise<void>, setViewport: (viewport: number[]) => void, drag: Xen.Ref<any>, [detail: string]: any }} props
+ */
 function __f35623WorkbenchAnalysisView({ action, analysisText, availableRoles, body, busy, canvas, choiceIndex, config, down, drag, frame, frameIndex, hybrid, layer, mark, materialMode, metrics, move, point, range, reanalyse, selection, setLayer, setViewport, source, sourceMode, up }) {
   return u.jsxs("div", { className: "f341-main", children: [u.jsxs("div", { className: "f341-source", children: [
     u.jsxs("div", { className: "f341-viewtools", children: [u.jsx("strong", { children: "Donor Selection \xB7 Spectrum & Time" }), action("Entire Selection", () => setViewport([0, 1])), action("Enlarge Marking", () => range && setViewport(range), !range)] }),
@@ -889,9 +1010,9 @@ function __f35623WorkbenchAnalysisView({ action, analysisText, availableRoles, b
     u.jsx("h3", { children: sourceMode ? "Observed Attacks" : "Onset & Material Rules" }),
     u.jsx("p", { className: "f341-muted", children: sourceMode ? (hybrid.atlas?.attacks?.length ?? 0) + " brief level rises observed. A selection boundary with ongoing sound counts as sustained sound." : __F347OnsetText(body) }),
     !sourceMode && !materialMode && u.jsxs("div", { className: "f347-choice", children: [
-      u.jsxs("label", { children: ["Material Strategy", u.jsxs("select", { "aria-label": "Donor Materialstrategie", disabled: config.params.windowMode !== "auto" || config.regions.some((r) => r.role === "include"), value: config.params.materialPolicy, onChange: (e) => __F341Workbench.patch({ materialPolicy: e.currentTarget.value }), children: [u.jsx("option", { value: "similar", children: "Prefer Similar States" }), u.jsx("option", { value: "evolving", children: "Allow Varying Motion" })] })] }),
+      u.jsxs("label", { children: ["Material Strategy", u.jsxs("select", { "aria-label": "Donor Materialstrategie", disabled: config.params.windowMode !== "auto" || config.regions.some((r) => r.role === "include"), value: config.params.materialPolicy, onChange: (/** @type {Xen.FieldInput} */ e) => __F341Workbench.patch({ materialPolicy: e.currentTarget.value }), children: [u.jsx("option", { value: "similar", children: "Prefer Similar States" }), u.jsx("option", { value: "evolving", children: "Allow Varying Motion" })] })] }),
       u.jsx("p", { children: config.params.windowMode !== "auto" || config.regions.some((r) => r.role === "include") ? "Direct window selection or your Include markings determine the material here." : config.params.materialPolicy === "similar" ? "Aperiodicity, spectral shape, level and, for periodic material, pitch confidence restrict the candidate pool. Adjust tolerance or choose motion mode." : "Local changes in spectral shape, level and aperiodicity divide the motion into material segments. Noisy or changing frames are not rejected solely for their sound class." }),
-      u.jsxs("label", { children: [(config.params.materialPolicy === "similar" ? "Similarity Tolerance" : "Sensitivity to Segment Changes") + " \xB7 " + config.params.selectionTolerance.toFixed(2) + "\xD7", u.jsx("input", { type: "range", "aria-label": "Donor selection tolerance", min: 0.5, max: 2.5, step: 0.05, value: config.params.selectionTolerance, disabled: config.params.windowMode !== "auto" || config.regions.some((r) => r.role === "include"), onChange: (e) => __F341Workbench.patch({ selectionTolerance: Number(e.currentTarget.value) }) })] }),
+      u.jsxs("label", { children: [(config.params.materialPolicy === "similar" ? "Similarity Tolerance" : "Sensitivity to Segment Changes") + " \xB7 " + config.params.selectionTolerance.toFixed(2) + "\xD7", u.jsx("input", { type: "range", "aria-label": "Donor selection tolerance", min: 0.5, max: 2.5, step: 0.05, value: config.params.selectionTolerance, disabled: config.params.windowMode !== "auto" || config.regions.some((r) => r.role === "include"), onChange: (/** @type {Xen.FieldInput} */ e) => __F341Workbench.patch({ selectionTolerance: Number(e.currentTarget.value) }) })] }),
       u.jsx("p", { children: config.params.materialPolicy === "similar" ? "Higher = wider similarity tolerance. Level and pitch limits remain part of this strategy." : "Higher = more sensitive to local changes; more material segments. This is a segmentation choice, not a rating of the sound." }),
       u.jsx("p", { children: (choiceIndex?.windows?.length ?? 0) + " permitted material windows \xB7 " + (choiceIndex?.acceptedFrames?.length ?? 0) + " accepted analysis frames" + (choiceIndex?.fallback ? " \xB7 automatic fallback region" : "") })
     ] }),
@@ -899,15 +1020,16 @@ function __f35623WorkbenchAnalysisView({ action, analysisText, availableRoles, b
     u.jsx("p", { children: range ? "Markiert: " + (range[0] * selection.duration).toFixed(3) + "\u2013" + (range[1] * selection.duration).toFixed(3) + " s" : "Drag to select a region directly in the sequence." }),
     u.jsx("div", { className: "f341-mark-actions", children: Object.entries(availableRoles).map(([id, label]) => action(label, () => mark(id), !range, { key: id, "data-f341-mark": id })) }),
     action("Reanalyze Region as Donor", () => void reanalyse(), !range || busy),
-    !sourceMode && !materialMode && u.jsxs("label", { className: "f341-select", children: [u.jsx("span", { children: "Direkte Fensterwahl" }), u.jsx("select", { "aria-label": "Donor material window", value: config.params.windowMode, onChange: (e) => __F341Workbench.patch({ windowMode: e.currentTarget.value }), children: [u.jsx("option", { value: "auto", children: "Choose by Material Strategy" }), u.jsx("option", { value: "all", children: "Allow Entire Analyzed Sound Body" }), u.jsx("option", { value: "pin", children: "Lock One Original Auto Window" })] })] }),
-    !sourceMode && !materialMode && config.params.windowMode === "pin" ? u.jsx("select", { "aria-label": "Hold auto window", value: config.params.windowId, onChange: (e) => __F341Workbench.patch({ windowId: Number(e.currentTarget.value) }), children: (hybrid.sourceIndex?.windows ?? []).map((win) => u.jsx("option", { value: win.id, children: "Window " + (win.id + 1) + " \xB7 " + ((win.endSample - win.startSample) / hybrid.sampleRate).toFixed(2) + " s" }, win.id)) }) : null,
+    !sourceMode && !materialMode && u.jsxs("label", { className: "f341-select", children: [u.jsx("span", { children: "Direkte Fensterwahl" }), u.jsx("select", { "aria-label": "Donor material window", value: config.params.windowMode, onChange: (/** @type {Xen.FieldInput} */ e) => __F341Workbench.patch({ windowMode: e.currentTarget.value }), children: [u.jsx("option", { value: "auto", children: "Choose by Material Strategy" }), u.jsx("option", { value: "all", children: "Allow Entire Analyzed Sound Body" }), u.jsx("option", { value: "pin", children: "Lock One Original Auto Window" })] })] }),
+    !sourceMode && !materialMode && config.params.windowMode === "pin" ? u.jsx("select", { "aria-label": "Hold auto window", value: config.params.windowId, onChange: (/** @type {Xen.FieldInput} */ e) => __F341Workbench.patch({ windowId: Number(e.currentTarget.value) }), children: (hybrid.sourceIndex?.windows ?? []).map((win) => u.jsx("option", { value: win.id, children: "Window " + (win.id + 1) + " \xB7 " + ((win.endSample - win.startSample) / hybrid.sampleRate).toFixed(2) + " s" }, win.id)) }) : null,
     u.jsx("p", { className: "f341-muted", children: materialMode ? "Include selects source regions, Exclude removes them. Without markings, the entire selection is available." : sourceMode ? "Include limits the source; Exclude removes regions. Without these markings, all audible states remain available." : config.regions.some((r) => r.role === "include") ? "Manual Include regions replace automatic window selection. Excluded regions are then subtracted." : "Noise/Tonal markings weight the spectrum used there. They do not change measured analysis values." })
   ] })] });
 }
+/** @param {{ materialMode: boolean, sourceMode: boolean, config: import('../ts/forge/dualDonor').WorkshopRecipe, controls: import('../ts/forge/dualDonor').WorkshopControl[], runs: import('../ts/forge/dualDonor').MaterialRun[], outputCurrent: boolean, output: any, planned: import('../ts/forge/dualDonor').MaterialPlan }} props */
 function __f35631WorkbenchExpertControls({ materialMode, sourceMode, config, controls, runs, outputCurrent, output, planned }) {
   return !materialMode && u.jsxs("details", { className: "f350-specialist", children: [
     u.jsx("summary", { children: sourceMode ? "Source Motion & Formant Position" : "Spectral Projection Controls" }),
-    u.jsxs("div", { className: "f341-controls-header", children: [u.jsxs("div", { children: [u.jsx("h3", { children: "03 \xB7 Design Transfer" }), u.jsx("p", { children: "The carrier figure controls time, pitch motion and rests. Control changes stop the preview. The current recipe is rendered on the next play. Apply activates it in Forge." })] }), u.jsxs("label", { className: "f341-select", children: [u.jsx("span", { children: "Material direction" }), u.jsx("select", { "aria-label": "Donor material direction", value: config.params.direction, onChange: (e) => __F341Workbench.patch({ direction: e.currentTarget.value }), children: [u.jsx("option", { value: "pendulum", children: "Pendulum" }), u.jsx("option", { value: "forward", children: "Forward" }), u.jsx("option", { value: "reverse", children: "Backward" })] })] })] }),
+    u.jsxs("div", { className: "f341-controls-header", children: [u.jsxs("div", { children: [u.jsx("h3", { children: "03 \xB7 Design Transfer" }), u.jsx("p", { children: "The carrier figure controls time, pitch motion and rests. Control changes stop the preview. The current recipe is rendered on the next play. Apply activates it in Forge." })] }), u.jsxs("label", { className: "f341-select", children: [u.jsx("span", { children: "Material direction" }), u.jsx("select", { "aria-label": "Donor material direction", value: config.params.direction, onChange: (/** @type {Xen.FieldInput} */ e) => __F341Workbench.patch({ direction: e.currentTarget.value }), children: [u.jsx("option", { value: "pendulum", children: "Pendulum" }), u.jsx("option", { value: "forward", children: "Forward" }), u.jsx("option", { value: "reverse", children: "Backward" })] })] })] }),
     ...[
       ["Project Spectrum onto Carrier Figure", ["mapping", "resonance", "formant", "spread"]],
       ["Read Material & Transfer Dynamics", ["motion", "position", "dynamics"]],
@@ -916,21 +1038,26 @@ function __f35631WorkbenchExpertControls({ materialMode, sourceMode, config, con
     !sourceMode && config.params.signaturePilot && u.jsx("p", { className: "f341-muted", children: "Donor-fidelity experiments: Preserve Spectrum opens the carrier mask; Preserve Source Motion avoids local pitch normalization. All three at 0 = baseline engine without experiments. Scale Peak Neighbors also changes analysis-window lobes; its quality depends on the material. With a static image, the second control cannot preserve moving vibrato. Neither experiment changes the saved original samples." }),
     !sourceMode && u.jsx("p", { className: "f341-muted", children: "Noise and tonal weights both default to 1: no additional separation. The weights are a spectral interpretation, not isolated breath/noise or tonal tracks. With textures lacking reliable partial frequencies, their separate effects may be subtle." }),
     !sourceMode && u.jsxs("div", { className: "f347-window-controls", children: [
-      u.jsxs("label", { children: ["Spectral Grain Windows \xB7 Rule", u.jsxs("select", { "aria-label": "Donor Fensterregel", value: config.params.windowStrategy, onChange: (e) => __F341Workbench.patch({ windowStrategy: e.currentTarget.value }), children: [u.jsx("option", { value: "capacity", children: "F3-45 \xB7 By Available Material Span" }), u.jsx("option", { value: "structure", children: "By Periods & Local Changes" }), u.jsx("option", { value: "duration", children: "Custom Target Duration" })] })] }),
+      u.jsxs("label", { children: ["Spectral Grain Windows \xB7 Rule", u.jsxs("select", { "aria-label": "Donor Fensterregel", value: config.params.windowStrategy, onChange: (/** @type {Xen.FieldInput} */ e) => __F341Workbench.patch({ windowStrategy: e.currentTarget.value }), children: [u.jsx("option", { value: "capacity", children: "F3-45 \xB7 By Available Material Span" }), u.jsx("option", { value: "structure", children: "By Periods & Local Changes" }), u.jsx("option", { value: "duration", children: "Custom Target Duration" })] })] }),
       u.jsx(__F341Control, controls.find((c) => c.name === "detail")),
-      config.params.windowStrategy === "duration" ? u.jsxs("label", { children: ["Target duration \xB7 " + config.params.windowMs.toFixed(0) + " ms", u.jsx("input", { type: "range", "aria-label": "Donor window target duration", min: 8, max: 170, step: 1, value: config.params.windowMs, onChange: (e) => __F341Workbench.patch({ windowMs: Number(e.currentTarget.value) }) })] }) : null,
+      config.params.windowStrategy === "duration" ? u.jsxs("label", { children: ["Target duration \xB7 " + config.params.windowMs.toFixed(0) + " ms", u.jsx("input", { type: "range", "aria-label": "Donor window target duration", min: 8, max: 170, step: 1, value: config.params.windowMs, onChange: (/** @type {Xen.FieldInput} */ e) => __F341Workbench.patch({ windowMs: Number(e.currentTarget.value) }) })] }) : null,
       u.jsx("p", { children: config.params.windowStrategy === "capacity" ? "The established F3-45 rule remains the baseline: the shortest allowed material span per voice limits window length." : config.params.windowStrategy === "structure" ? "The rule estimates duration from observed periods and local changes. Stronger changes shorten windows; available material span still limits their length." : "Target duration is rounded to a power-of-two FFT size and limited by available material span." }),
-      u.jsx("p", { "data-f347-window-summary": "true", children: runs.length ? "Actual " + [...new Set(runs.filter((r) => r.workbenchRead).map((r) => r.workbenchRead.size))].sort((a, b) => a - b).map((n) => n + " Samples / " + (n / (outputCurrent ? output.buffer.sampleRate : planned.sampleRate) * 1e3).toFixed(1) + " ms \xB7 grid " + ((outputCurrent ? output.buffer.sampleRate : planned.sampleRate) / n).toFixed(1) + " Hz").join(" \xB7 ") + " \xB7 " + (outputCurrent ? "gerendert" : "geplant") : "Window sizes appear once the figure contains a carrier run." }),
+      u.jsx("p", { "data-f347-window-summary": "true", children: runs.length ? "Actual " + [...new Set(runs.filter((r) => r.workbenchRead).map((r) => /** @type {NonNullable<import('../ts/forge/dualDonor').MaterialRun['workbenchRead']>} */ (r.workbenchRead).size))].sort((a, b) => a - b).map((n) => n + " Samples / " + (n / (outputCurrent ? output.buffer.sampleRate : planned.sampleRate) * 1e3).toFixed(1) + " ms \xB7 grid " + ((outputCurrent ? output.buffer.sampleRate : planned.sampleRate) / n).toFixed(1) + " Hz").join(" \xB7 ") + " \xB7 " + (outputCurrent ? "gerendert" : "geplant") : "Window sizes appear once the figure contains a carrier run." }),
       u.jsx("p", { children: "Short windows track changes more closely but resolve frequency more coarsely. Long windows preserve finer spectral structure. Original PCM excerpts are read with overlap and projected spectrally in full; analysis values do not replace the audio." })
     ] }),
     sourceMode && u.jsx(__F341Control, { label: "Formant position", name: "formant", min: -12, max: 12, step: 0.5, unit: " st", help: "0 preserves the original source pitch. This shift is an intentional timbral change." })
   ] });
 }
+/** @param {{ action: import('../ts/forge/dualDonor').WorkshopButton, wb: any, busy: boolean }} props */
 function __f35631WorkbenchABCompare({ action, wb, busy }) {
   return u.jsxs("details", { className: "f347-recipe-compare", children: [u.jsx("summary", { children: "Optional: Compare Two Transfer Recipes" }), u.jsxs("div", { children: [action("Remember Recipe A", () => __F341Workbench.storeA(), busy), action(wb.compareSide === "A" ? "Switch to Recipe B" : "Load Recipe A", () => __F341Workbench.toggleAB(), !wb.hasA || busy)] }), u.jsx("p", { className: "f341-muted", children: "Only controls and markings change. Source, carrier and tempo remain the same. Each side is heard with the normal Play control; no finished audio take is saved." })] });
 }
+/**
+ * A parameter preset fits every donor; a donor variant also keeps the marks and fits only this one.
+ * @param {{ presetName: string, setPresetName: (name: string) => void, setError: (text: string) => void, config: import('../ts/forge/dualDonor').WorkshopRecipe, materialError: string, action: import('../ts/forge/dualDonor').WorkshopButton }} props
+ */
 function __f35631WorkbenchPresetSave({ presetName, setPresetName, setError, config, materialError, action }) {
-  return u.jsxs("footer", { className: "f341-footer", children: [u.jsx("input", { "aria-label": "Name your custom recipe", placeholder: "Name Preset or Donor Variant", value: presetName, onChange: (e) => setPresetName(e.currentTarget.value) }), action("Save Parameter Preset", () => {
+  return u.jsxs("footer", { className: "f341-footer", children: [u.jsx("input", { "aria-label": "Name your custom recipe", placeholder: "Name Preset or Donor Variant", value: presetName, onChange: (/** @type {Xen.FieldInput} */ e) => setPresetName(e.currentTarget.value) }), action("Save Parameter Preset", () => {
     try {
       const item = __F341Workbench.savePreset(presetName);
       __F341Workbench.set({ ...config, preset: item.id });
@@ -950,6 +1077,10 @@ function __f35631WorkbenchPresetSave({ presetName, setPresetName, setError, conf
     }
   }, !presetName.trim() || !!materialError)] });
 }
+/**
+ * @param {{ hybrid: any, sourceMode: boolean }} props
+ * @returns {import('../ts/forge/dualDonor').WorkshopControl[]}
+ */
 function __f35631WorkbenchControlDescriptors({ hybrid, sourceMode }) {
   return [
     { label: "Projection \xB7 Partial Structure \u2194 Canvas", name: "mapping", min: 0, max: 1, help: "Auto follows the analysis suggestion and figure width. You can override this assumption with the control." },
@@ -967,6 +1098,11 @@ function __f35631WorkbenchControlDescriptors({ hybrid, sourceMode }) {
     { label: "Shorten Windows", name: "detail", min: 0.25, max: 1, step: 0.25, help: "Powers of two: full, half or quarter length of the selected window rule." }
   ];
 }
+/**
+ * The hybrid as a recording like any other: from here on the Forge does not know that it was made of two.
+ * @param {import('../ts/forge/dualDonor').HybridBody} result
+ * @param {string} name
+ */
 function __f35636Asset(result, name) {
   const pcm = result.samples, duration = pcm.length / result.sampleRate;
   return {
@@ -991,10 +1127,11 @@ function __f35636Asset(result, name) {
     contentRevision: result.revision
   };
 }
+/** @param {import('../ts/forge/dualDonor').DonorRecording} source */
 function __f35636Wav(source) {
   return /** @type {NonNullable<typeof globalThis.__XenWaveCoreW01>} */ (globalThis.__XenWaveCoreW01).exportWav({ channels: [source.samples], sampleRate: source.sampleRate, frames: source.samples.length }, { format: "float32" });
 }
-function __f35636Download(/** @type {Blob} */ blob, name) {
+function __f35636Download(/** @type {Blob} */ blob, /** @type {string} */ name) {
   const url = URL.createObjectURL(blob), a = document.createElement("a");
   a.href = url;
   a.download = name.replace(/[^a-z0-9._ -]/gi, "_");
@@ -1009,15 +1146,19 @@ function __f35636PortableRevision(/** @type {Uint8Array} */ bytes) {
   }
   return "pcm64:" + bytes.length + ":" + (a >>> 0).toString(16) + ":" + (b >>> 0).toString(16);
 }
-async function __f35636RevisionMatches(/** @type {Uint8Array} */ bytes, expected, sr = null, count = null) {
+async function __f35636RevisionMatches(/** @type {Uint8Array} */ bytes, /** @type {unknown} */ expected, /** @type {number | null} */ sr = null, /** @type {number | null} */ count = null) {
   if (typeof expected !== "string") return false;
   if (expected.startsWith("pcm64:")) return __f35636PortableRevision(bytes) === expected;
   const digest = await __f35635Digest(bytes);
   return (sr == null ? digest : digest + ":" + sr + ":" + count) === expected;
 }
+/**
+ * The .xds file: "XDS1", length of the header, header (JSON), then the samples of A, B, result and figure.
+ * @param {import('../ts/forge/dualDonor').DualDonorSession} value
+ */
 async function __f35636SessionFile(value) {
   const entries = [];
-  for (const slot of ["A", "B", "result"]) {
+  for (const slot of /** @type {import('../ts/forge/dualDonor').BenchAudition['slot'][]} */ (["A", "B", "result"])) {
     const s = slot === "result" ? value.result : value.sources[slot];
     if (s) entries.push({ slot, sampleRate: s.sampleRate, length: s.samples.length, revision: s.revision, duration: s.duration, pcmRevision: __f35636PortableRevision(new Uint8Array(s.samples.buffer, s.samples.byteOffset, s.samples.byteLength)) });
   }
@@ -1038,9 +1179,14 @@ async function __f35636SessionFile(value) {
   }));
   const size = new ArrayBuffer(4);
   new DataView(size).setUint32(0, header.length, true);
-  return new Blob([new Uint8Array([88, 68, 83, 49]), size, header, ...["A", "B", "result"].map((slot) => slot === "result" ? value.result?.samples : value.sources[slot]?.samples).filter(Boolean), ...grid ? [grid] : []], { type: "application/octet-stream" });
+  return new Blob([new Uint8Array([88, 68, 83, 49]), size, header, .../** @type {BlobPart[]} */ (/** @type {import('../ts/forge/dualDonor').BenchAudition['slot'][]} */ (["A", "B", "result"]).map((slot) => slot === "result" ? value.result?.samples : value.sources[slot]?.samples).filter(Boolean)), ...grid ? [grid] : []], { type: "application/octet-stream" });
 }
-async function __f35636ReadSession(/** @type {File} */ file) {
+/**
+ * Reads an .xds file. Every recording must match its fingerprint, otherwise nothing is loaded.
+ * @param {File} file
+ * @returns {Promise<import('../ts/forge/dualDonor').DualDonorSession & { sources: import('../ts/forge/labState').DonorPair<import('../ts/forge/dualDonor').DonorRecording> }>}
+ */
+async function __f35636ReadSession(file) {
   if (file.size > 72 * 1024 * 1024 || file.size < 12) throw Error("Invalid session size.");
   const bytes = await file.arrayBuffer(), v = new DataView(bytes);
   if (v.getUint32(0, false) !== 1480872753) throw Error("Not a Dual Donor audio session.");
@@ -1048,9 +1194,9 @@ async function __f35636ReadSession(/** @type {File} */ file) {
   if (len > 12 * 1024 * 1024 || len + 8 > bytes.byteLength) throw Error("Invalid session header.");
   const h = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 8, len)));
   if (!["xensonar-dual-donor-session-v1", "xensonar-dual-donor-session-v2"].includes(h.schema)) throw Error("Unsupported audio session.");
-  const sources = { A: /** @type {any} */ (null), B: /** @type {any} */ (null) }, slots = /* @__PURE__ */ new Set();
-  let result = null, at = 8 + len;
-  for (const p of h.pcm) {
+  const sources = /** @type {import('../ts/forge/labState').DonorPair<import('../ts/forge/dualDonor').DonorRecording>} */ (/** @type {unknown} */ ({ A: null, B: null })), slots = /* @__PURE__ */ new Set();
+  let /** @type {import('../ts/forge/dualDonor').HybridBody | null} */ result = null, at = 8 + len;
+  for (const /** @type {{ slot: string, length: number, sampleRate: number, revision: string, pcmRevision: string }} */ p of h.pcm) {
     const grid = p.slot === "carrier-grid";
     if (!["A", "B", "result", "carrier-grid"].includes(p.slot) || !Number.isSafeInteger(p.length) || p.length < (grid ? 1 : 256) || p.length > 12e6 || !grid && !(p.sampleRate >= 8e3 && p.sampleRate <= 192e3) || at + p.length * 4 > bytes.byteLength) throw Error("Invalid session audio.");
     if (slots.has(p.slot)) throw Error("Duplicate session audio.");
@@ -1066,7 +1212,7 @@ async function __f35636ReadSession(/** @type {File} */ file) {
     const source = { samples, sampleRate: p.sampleRate, duration: p.length / p.sampleRate, revision: p.revision };
     if (!await __f35636RevisionMatches(new Uint8Array(samples.buffer), p.pcmRevision, p.sampleRate, p.length)) throw Error("Session audio does not match its saved content revision.");
     if (p.slot === "result") result = { ...source, manifest: h.resultManifest };
-    else sources[p.slot] = source;
+    else sources[/** @type {import('../ts/forge/dualDonor').DonorSlot} */ (p.slot)] = source;
   }
   if (at !== bytes.byteLength) throw Error("Unexpected trailing session data.");
   if (!sources.A || !sources.B) throw Error("Session needs both original donor recordings.");
@@ -1080,39 +1226,48 @@ async function __f35636ReadSession(/** @type {File} */ file) {
     } catch {
     }
   }
-  for (const slot of ["A", "B"]) {
+  for (const slot of /** @type {import('../ts/forge/dualDonor').DonorSlot[]} */ (["A", "B"])) {
     const revision = await __f35635PCMRevision(sources[slot]);
     sources[slot].revision = revision;
-    plan.sources[slot] = { ...plan.sources[slot], kind: "file", id: "session:" + revision, revision };
+    plan.sources[slot] = { .../** @type {import('../ts/forge/dualDonor').DonorChoice} */ (plan.sources[slot]), kind: "file", id: "session:" + revision, revision };
   }
   if (result) {
     result.revision = await __f35635PCMRevision(result);
-    result.manifest = current ? { ...result.manifest, key: __F35636DualDSP.key(plan, sources, h.settings ?? {}), sourceRevisions: { A: sources.A.revision, B: sources.B.revision }, recipe: plan } : { ...result.manifest, key: "last-render:" + (result.manifest?.key ?? result.revision) };
+    result.manifest = current ? { ...result.manifest, key: __F35636DualDSP.key(plan, sources, h.settings ?? {}), sourceRevisions: { A: /** @type {string} */ (sources.A.revision), B: /** @type {string} */ (sources.B.revision) }, recipe: plan } : { ...result.manifest, key: "last-render:" + (result.manifest?.key ?? result.revision) };
   }
   return { plan, sources, result, settings: h.settings, carrier: h.carrier, workbench: h.workbench, combination: h.combination, renderContext: h.renderContext ?? null };
 }
+/** @param {import('../ts/forge/dualDonor').HybridBody | null} body */
 function __f35657AnalysisText(body) {
   const a = body?.manifest?.analysis;
   if (!Array.isArray(a) || !a.length) return "";
-  const pitch = (x) => x?.f0 ? Math.round(x.f0) + " Hz" : "no stable pitch";
+  const pitch = (/** @type {import('../ts/forge/dualDonor').LinkReport['A']} */ x) => x?.f0 ? Math.round(x.f0) + " Hz" : "no stable pitch";
   return a.map((l, i) => "Connection " + (i + 1) + ": A " + pitch(l.A) + " \xB7 B " + pitch(l.B) + (l.alignment === "events" ? " \xB7 attacks A/B " + l.A.onsets + "/" + l.B.onsets + (l.A.onsets && l.B.onsets ? ", " + l.matchedOnsets + " aligned" : "") : " \xB7 linear time")).join("  \xB7  ");
 }
+/**
+ * A row of buttons, one of them chosen.
+ * @param {{ label: string, value: string, options: string[][], onChange: (value: any) => void, className?: string }} props `options`: value, text, hint
+ */
 function __F35657Segmented({ label, value, options, onChange, className = "" }) {
   return u.jsx("div", { role: "radiogroup", "aria-label": label, className: "xdd-seg " + className, children: options.map(([v, text, hint]) => u.jsxs("button", { type: "button", role: "radio", "aria-checked": value === v, "data-value": v, className: value === v ? "on" : "", onClick: () => onChange(v), children: [u.jsx("strong", { children: text }), hint ? u.jsx("small", { children: hint }) : null] }, v)) });
 }
+/**
+ * Build, hear, hand over. "Use in Forge" and "Save" need `current` = the hybrid still belongs to the recipe on screen.
+ * @param {{ body: import('../ts/forge/dualDonor').HybridBody | null, current: boolean, problem: string, settings: Required<import('../ts/forge/dualDonor').DualDonorSettings>, onSettings: (settings: Required<import('../ts/forge/dualDonor').DualDonorSettings>) => void, job: import('../ts/forge/dualDonor').HybridBuild, buildReady: boolean, buildLabel: string, hasLinks: boolean, onBuild: () => void, onCancel: () => void, onListen: () => void, audition: import('../ts/forge/dualDonor').BenchAudition | null, onSave: () => void, onUse: () => void, onHearCarrier: () => void, onExport: () => void, transferReady: boolean, actionFeedback: import('../ts/forge/dualDonor').HandoverFeedback | null, carrierPreviewBusy: boolean }} props
+ */
 function __F35636Output({ body, current, problem, settings, onSettings, job, onBuild, buildLabel, buildReady, onCancel, onListen, audition, onSave, onUse, onHearCarrier, transferReady, actionFeedback, carrierPreviewBusy, onExport, hasLinks }) {
-  const set = (patch) => onSettings({ ...settings, ...patch }), pct = (v) => Math.round(v * 100) + "%", bal = settings.balance ?? 0.5, balEnd = settings.balanceEnd ?? bal;
+  const set = (/** @type {import('../ts/forge/dualDonor').DualDonorSettings} */ patch) => onSettings({ ...settings, ...patch }), pct = (/** @type {number} */ v) => Math.round(v * 100) + "%", bal = settings.balance ?? 0.5, balEnd = settings.balanceEnd ?? bal;
   const analysis = __f35657AnalysisText(body);
-  const slider = (label, aria, min, max, step, value, onChange, readout, hint) => u.jsxs("label", { className: "xdd-field", children: [u.jsxs("span", { className: "xdd-field-head", children: [u.jsx("span", { children: label }), u.jsx("output", { children: readout })] }), u.jsx("input", { type: "range", "aria-label": aria, min, max, step, value, onChange: (e) => onChange(Number(e.currentTarget.value)) }), hint ? u.jsx("small", { children: hint }) : null] });
+  const slider = (label, aria, min, max, step, value, onChange, readout, hint) => u.jsxs("label", { className: "xdd-field", children: [u.jsxs("span", { className: "xdd-field-head", children: [u.jsx("span", { children: label }), u.jsx("output", { children: readout })] }), u.jsx("input", { type: "range", "aria-label": aria, min, max, step, value, onChange: (/** @type {Xen.FieldInput} */ e) => onChange(Number(e.currentTarget.value)) }), hint ? u.jsx("small", { children: hint }) : null] });
   return u.jsxs("section", { className: "xdd-panel xdd-build f35636-output", "aria-label": "Hybrid donor output", children: [
     u.jsx("div", { className: "xdd-panel-head", children: u.jsxs("div", { children: [u.jsx("span", { className: "xdd-over", children: "03 \xB7 BUILD" }), u.jsx("h3", { children: "One new donor" })] }) }),
     u.jsxs("div", { className: "xdd-build-grid", children: [
       u.jsxs("div", { className: "xdd-controls", role: "group", "aria-label": "Hybrid settings", children: [
-        u.jsxs("label", { className: "xdd-field", children: [u.jsxs("span", { className: "xdd-field-head", children: [u.jsx("span", { children: "Length" }), u.jsx("output", { children: settings.duration.toFixed(1) + " s" })] }), u.jsx("input", { type: "number", "aria-label": "Hybrid duration", min: 0.1, max: 8, step: 0.1, value: settings.duration, onChange: (e) => set({ duration: Number(e.currentTarget.value) }) }), u.jsx("small", { children: "0.1 \u2013 8 s" })] }),
+        u.jsxs("label", { className: "xdd-field", children: [u.jsxs("span", { className: "xdd-field-head", children: [u.jsx("span", { children: "Length" }), u.jsx("output", { children: settings.duration.toFixed(1) + " s" })] }), u.jsx("input", { type: "number", "aria-label": "Hybrid duration", min: 0.1, max: 8, step: 0.1, value: settings.duration, onChange: (/** @type {Xen.FieldInput} */ e) => set({ duration: Number(e.currentTarget.value) }) }), u.jsx("small", { children: "0.1 \u2013 8 s" })] }),
         slider("Strength", "Relationship strength", 0, 1, 0.01, settings.strength, (v) => set({ strength: v }), pct(settings.strength), "0 layers both aligned sounds \xB7 100 % is the full morph"),
         slider("Morph start", "Morph balance at the start", 0, 1, 0.01, bal, (v) => set({ balance: v }), pct(1 - bal) + " A / " + pct(bal) + " B", "Where Cross begins"),
         slider("Morph end", "Morph balance at the end", 0, 1, 0.01, balEnd, (v) => set({ balanceEnd: v }), pct(1 - balEnd) + " A / " + pct(balEnd) + " B", "Where Cross ends \xB7 equal = fixed blend"),
-        u.jsxs("label", { className: "xdd-field", children: [u.jsx("span", { className: "xdd-field-head", children: u.jsx("span", { children: "Time alignment" }) }), u.jsxs("select", { "aria-label": "Time alignment of linked windows", value: settings.alignment === "linear" ? "linear" : "events", onChange: (e) => set({ alignment: e.currentTarget.value }), children: [u.jsx("option", { value: "events", children: "Align attacks and loudness" }), u.jsx("option", { value: "linear", children: "Linear progress" })] }), u.jsx("small", { children: "Attacks of A and B land together, or both simply run start to end" })] })
+        u.jsxs("label", { className: "xdd-field", children: [u.jsx("span", { className: "xdd-field-head", children: u.jsx("span", { children: "Time alignment" }) }), u.jsxs("select", { "aria-label": "Time alignment of linked windows", value: settings.alignment === "linear" ? "linear" : "events", onChange: (/** @type {Xen.FieldInput} */ e) => set({ alignment: e.currentTarget.value }), children: [u.jsx("option", { value: "events", children: "Align attacks and loudness" }), u.jsx("option", { value: "linear", children: "Linear progress" })] }), u.jsx("small", { children: "Attacks of A and B land together, or both simply run start to end" })] })
       ] }),
       u.jsxs("div", { className: "xdd-result" + (body && !current ? " stale" : ""), children: [
         u.jsxs("div", { className: "xdd-result-bar", children: [
