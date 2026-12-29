@@ -100,6 +100,32 @@ export interface DroneWorkbenchState {
   __xenLegacyDroneGateParkedBus?: AudioNode | null;
 }
 
+/** Character of the first drone voice, one per preset (`Ix`). A "Span" is what the control adds at its end. */
+export interface DroneCharacter {
+  oscA: OscillatorType;
+  oscB: OscillatorType;
+  /** The timbre control blends the waveforms instead of leaving `oscA` as it is. */
+  colourMorph?: boolean;
+  filterType: BiquadFilterType;
+  cutoffBase: number;
+  cutoffSpan: number;
+  timbreCutoffOctaves?: number;
+  qBase: number;
+  qSpan: number;
+  gainA: number;
+  gainASpan: number;
+  gainBBase: number;
+  gainBProfile: number;
+  lfoBase: number;
+  lfoSpan: number;
+  /** Second oscillator relative to the first. */
+  overtoneRatio: number;
+  overtoneDriftCents: number;
+  /** Missing = 5 Hz and 50 cents. */
+  vibratoRateHz?: number;
+  vibratoCents?: number;
+}
+
 /** Memory of one AudioParam: a write that would change nothing is left out (`__xenParamTarget`). */
 export interface ParamWrites {
   /** Time of the picture the calls below belong to. */

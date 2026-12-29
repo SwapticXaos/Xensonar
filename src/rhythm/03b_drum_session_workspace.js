@@ -6,7 +6,7 @@ var __XenDrumSessionWorkspace=(()=>{
  const effective=(/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ snapshot,edit,lane)=>edit?.laneKitOverrides?.[lane]||snapshot?.laneKitOverrides?.[lane]||snapshot?.exported?.laneKitOverrides?.[lane]||edit?.kit||snapshot?.kit||'dusty_tape';
  const currentSource=()=>__mlSharedDrumMachine?.snapshot?__f351DrumSource(__mlSharedDrumMachine.snapshot):'';
  const tell=()=>{if(restorePhase||__f351PreviewActive)return;for(const cb of listeners)try{cb()}catch(e){console.warn('[drum workspace listener]',e)}};
- const remember=(kit,lane,/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqConfig} */ eq)=>{
+ const remember=(kit,lane,/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqConfig | undefined} */ eq)=>{
   if(!kit||!voices.includes(lane))return;
   const value=__f52EQNormalize(eq),row=bank[kit]||(bank[kit]={});
   row[lane]=clone(value);

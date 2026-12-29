@@ -2159,6 +2159,7 @@ const mu = 1100,
     { value: "exponential", label: "Exponential" },
     { value: "late_falloff", label: "Late Falloff" }
   ],
+  /** @type {Record<string, import('../ts/live/droneWorkbench').DroneCharacter>} */
   Ix = {
     xenpolar_drone: {
       colourMorph: true,

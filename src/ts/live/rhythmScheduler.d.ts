@@ -16,7 +16,7 @@ import type { GridClock } from '../runtime/particleTraffic';
 import type { MyceliumLayerRef, MyceliumState } from '../runtime/myceliumVoices';
 import type { Ref } from '../runtime/react';
 import type { DrumMachine } from './drumBodies';
-import type { DrumGrid } from './drumMachine';
+import type { DrumGrid, SavedBeat } from './drumMachine';
 import type { LiveDrumParams, LiveGraphRef, LiveParams, OvertoneMix } from './liveState';
 
 /* ---- Clock ---- */
@@ -320,9 +320,6 @@ export type BassBranch =
 
 /* ---- Drums ---- */
 
-/** A saved beat as it is stored: a step grid with a name and a kit of its own. */
-export type SavedBeat = DrumGrid & { drumKit?: string; laneKitOverrides?: Record<string, string | undefined>; laneSettings?: DrumLaneSettingsMap };
-
 /** A saved beat, normalised and sorted by sixteenth. The key is the beat object itself: an edit makes a new one. */
 export interface CompiledBeat {
   laneSettings: DrumLaneSettingsMap | undefined;
@@ -335,7 +332,7 @@ export interface CompiledBeat {
 /** One step of a saved beat. */
 export interface BeatStepRequest {
   drumMachine: DrumMachine;
-  entry: SavedBeat | null | undefined;
+  entry: DrumGrid | null | undefined;
   /** Absolute step. */
   stepIndex: number;
   time: number;
@@ -350,7 +347,8 @@ export interface BeatStepRequest {
 
 export type DrumBranch =
   | { kind: 'inactive' }
-  | { kind: 'live-grid' | 'exported'; entry: SavedBeat }
+  /** 'live-grid' = the pattern the player is editing; it takes precedence over everything. */
+  | { kind: 'live-grid' | 'exported'; entry: DrumGrid }
   | { kind: 'rhythmforge' | 'classic'; pattern: string };
 
 /** Answer of the two classifiers. Only `branch` counts; the rest are labels. */

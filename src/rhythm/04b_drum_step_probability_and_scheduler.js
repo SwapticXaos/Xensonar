@@ -7,7 +7,7 @@
  */
 
 const wPe = ["kick", "snare", "hatClosed", "hatOpen", "clap", "perc"];
-/** @param {import('../ts/live/rhythmScheduler').SavedBeat} e @param {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneSettingsMap | undefined} t @returns {Record<string, unknown>} */
+/** @param {import('../ts/live/drumMachine').SavedBeat} e @param {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneSettingsMap | undefined} t @returns {Record<string, unknown>} */
 function RPe(e, t) {
   const n = Math.max(1, e.bars || 1);
   return {
@@ -29,7 +29,7 @@ function CPe(e = jT) {
   const /** @type {WeakMap<object, import('../ts/live/rhythmScheduler').CompiledBeat>} */ t = new WeakMap();
   let n = 0,
     r = 0;
-  /** @param {import('../ts/live/rhythmScheduler').SavedBeat} i @param {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneSettingsMap | undefined} s @returns {import('../ts/live/rhythmScheduler').CompiledBeat} */
+  /** @param {import('../ts/live/drumMachine').SavedBeat} i @param {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneSettingsMap | undefined} s @returns {import('../ts/live/rhythmScheduler').CompiledBeat} */
   const getEntry = (i, s) => {
     const l = t.get(i);
     if (l && l.laneSettings === s) return ((n += 1), l);
@@ -39,9 +39,9 @@ function CPe(e = jT) {
     return (t.set(i, entry), entry);
   };
   return {
-    /** @param {import('../ts/live/rhythmScheduler').SavedBeat} i @param {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneSettingsMap} [s] */
+    /** @param {import('../ts/live/drumMachine').SavedBeat} i @param {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneSettingsMap} [s] */
     resolve: (i, s) => getEntry(i, s).program,
-    /** @param {import('../ts/live/rhythmScheduler').SavedBeat} i @param {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneSettingsMap | undefined} s @param {number} totalSteps sixteenths of the beat
+    /** @param {import('../ts/live/drumMachine').SavedBeat} i @param {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneSettingsMap | undefined} s @param {number} totalSteps sixteenths of the beat
      * @returns {import('../ts/live/rhythmScheduler').CompiledBeat & { buckets: import('../ts/runtime/drumEqAndBeatLibrary').ActiveDrumStepEvent[][] }} */
     resolveBuckets: (i, s, totalSteps) => {
       const ent = getEntry(i, s),

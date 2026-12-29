@@ -243,6 +243,8 @@ const _9 = {
   attractorRadiusPx: 250,
   attractorStrength: 0.04
 };
+/** Ring where a particle has struck something.
+ * @param {{ state: Xen.LiveGraph; params: Xen.LiveParams; agentIndex: number; x: number; y: number }} e */
 function rO(e) {
   const t = bj(e.params.particleSystem, e.agentIndex, e.state.agents.length);
   e.state.impactRipples.push({ x: e.x, y: e.y, radius: 2, life: 1, hue: t });
@@ -589,6 +591,8 @@ const j2e = {
     softLagPx: 18,
     hardLagPx: 54
   };
+/** Radius a wave is drawn with: runs smoothly after the true one, at most 54 px behind.
+ * @param {{ rawFrameMs: number; displayRadius: number | undefined; previousTruthRadius: number; truthRadius: number; maxRadius: number; baseWaveSpeed: number }} e */
 function oO(e) {
   const t = j2e,
     n = clampNum(finiteOr(e.rawFrameMs, t.nominalFrameMs), 0, 96),
@@ -602,9 +606,10 @@ function oO(e) {
   let c = Math.min(a, Math.min(i, r + l));
   return (a - c > t.hardLagPx && (c = a - t.hardLagPx), clampNum(c, 0, e.maxRadius + 16));
 }
+/** @param {number | null | undefined} e @param {number} t @returns {number | null} */
 function iO(e, t) {
   if (!Number.isFinite(e ?? NaN)) return null;
-  const n = e,
+  const n = /** @type {number} */ (e),
     r = t - n;
   return r < 5.5 ? null : n + r * 0.52;
 }
@@ -899,7 +904,11 @@ function __xenCursorGlowSprite() {
   __xenCursorGlowCv = cv;
   return cv;
 }
-function __xenGridGrads(/** @type {CanvasRenderingContext2D} */ ctx) {
+/** Gradients of the grid per canvas; each with the key it was made for.
+ * @param {CanvasRenderingContext2D} ctx
+ * @returns {{ mainKey: string; mainGrad: CanvasGradient | null; bassKey: number; bassLine: CanvasGradient | null; bassMutedLine: CanvasGradient | null;
+ *   bassPlayedLine: CanvasGradient | null; snapKey: string; snapGrad: CanvasGradient | null; activeKey: number; activeGrad: CanvasGradient | null }} */
+function __xenGridGrads(ctx) {
   let c = __xenGridGradCache.get(ctx);
   if (!c) {
     c = {
@@ -918,7 +927,7 @@ function __xenGridGrads(/** @type {CanvasRenderingContext2D} */ ctx) {
   }
   return c;
 }
-/** @param {CanvasRenderingContext2D} ctx */
+/** @param {CanvasRenderingContext2D} ctx @param {number} vr width @param {number} B place of the light, 0…1 @param {number} Y strength 0…1 @returns {CanvasGradient} */
 function __xenSnapLineGrad(ctx, vr, B, Y) {
   const gc = __xenGridGrads(ctx),
     bQ = Math.round(B * 64),
@@ -941,7 +950,8 @@ function __xenSnapLineGrad(ctx, vr, B, Y) {
   gc.snapGrad = te;
   return te;
 }
-function __xenPaintActiveNotes(/** @type {CanvasRenderingContext2D} */ g, geo, notesHz, markY) {
+/** @param {CanvasRenderingContext2D} g @param {{ len: number; yOf: (hz: number) => number }} geo @param {Iterable<number>} notesHz @param {number} markY */
+function __xenPaintActiveNotes(g, geo, notesHz, markY) {
   const len = geo.len;
   let on = false;
   for (const hz of notesHz) {
@@ -978,7 +988,9 @@ function __xenPaintActiveNotes(/** @type {CanvasRenderingContext2D} */ g, geo, n
   }
   if (on) g.restore();
 }
-function __xenDrawMainGridLayer(/** @type {Xen.FieldFrame} */ e, width, yOfFreq, freqOfY) {
+/** Grid, ball and cursor. Also decides which line is the active one (the three refs).
+ * @param {Xen.FieldFrame} e @param {number} width @param {(freq: number) => number} yOfFreq @param {(y: number) => number} freqOfY */
+function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
   const vr = width,
     Zs = yOfFreq,
     Qa = freqOfY;
@@ -1043,7 +1055,7 @@ function __xenDrawMainGridLayer(/** @type {Xen.FieldFrame} */ e, width, yOfFreq,
     d.current = 0;
     return false;
   }
-  const A = i(),
+  const /** @type {import('../ts/nodal/installation').GridRow[]} */ A = i(),
     M = performance.now(),
     handleHover =
       __XenGridHandles.drag.step !== null
@@ -1456,8 +1468,8 @@ function V2e(/** @type {Xen.FieldFrame} */ e) {
       gc.bassPlayedLine = bp;
     }
     const bassLine = gc.bassLine,
-      bassMutedLine = gc.bassMutedLine,
-      bassPlayedLine = gc.bassPlayedLine;
+      bassMutedLine = /** @type {CanvasGradient} */ (gc.bassMutedLine),
+      bassPlayedLine = /** @type {CanvasGradient} */ (gc.bassPlayedLine);
     const canOff =
       typeof document !== "undefined" &&
       typeof document.createElement === "function" &&

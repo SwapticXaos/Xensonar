@@ -319,7 +319,7 @@ function D9(ctx, bus) {
   const prepareSamples = (grid) => {
     if (ctx.state === "closed") return Promise.resolve([]);
     const ids = [
-      ...new Set(__f52SampleLanes.map((lane) => grid?.sampleSlots?.[lane]?.id).filter(Boolean))
+      ...new Set(/** @type {string[]} */ (__f52SampleLanes.map((lane) => grid?.sampleSlots?.[lane]?.id).filter(Boolean)))
     ];
     wantedSampleIds = new Set(ids);
     for (const [old, buffer] of sampleBuffers)
