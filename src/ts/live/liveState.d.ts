@@ -248,7 +248,7 @@ export interface LiveAgent {
   ratio: number;
   label: string;
   phase: number;
-  /** Seconds of the drawing clock; Infinity = switched off. */
+  /** Milliseconds of the drawing clock (`frameNowMs`); Infinity = switched off. */
   lastHit: number;
   /** Seconds of the audio clock. */
   lastHitAudioTimeSec: number | undefined;

@@ -178,6 +178,7 @@ export interface NoteRequest
 /** A note that has been sent to the processor. */
 export interface NoteHandle {
   id: string;
+  isHoldPCM?: undefined;
   /** Repeats by its own clock. */
   isHoldClock: boolean;
   backend: 'pcm' | 'dsp';
