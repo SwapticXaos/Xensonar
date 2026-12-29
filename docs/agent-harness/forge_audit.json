@@ -1,0 +1,239 @@
+{
+  "schemaVersion": "1.0.0-phase4",
+  "generatedAt": "2026-12-28T04:13:00-08:00",
+  "project": "XenSonar",
+  "phase": "Phase IV — Underexposed Territory Audit: Spectral Forge Multi-Engine Resynthesis & Dual-Donor Ecology",
+  "workspaceBaseline": {
+    "indexHtmlBytes": 11025972,
+    "indexHtmlSha256": "a6e3abf0afe23f4dbb3774ad1b50b099efffe405f2b21159a2ae6a8cd1bcca09",
+    "forgeTotalFiles": 139,
+    "forgeTotalLines": 49949,
+    "forgeTotalKb": 2107.5,
+    "manifestSectionsSpanned": 7,
+    "eagerFiles": 38,
+    "eagerKb": 890.0,
+    "eagerPercent": 43.0,
+    "lazyFiles": 98,
+    "lazyKb": 1180.3,
+    "lazyPercent": 57.0,
+    "forgeRelatedTestsInRepo": 55,
+    "forgeRelatedTestsInGreenList": 54
+  },
+  "chunkDistribution": [
+    { "sectionId": "js-010-main-bundle", "loadMode": "eager", "files": 38, "sizeKb": 890.0, "primaryContents": "src/app/forge/ (553.5 KB), src/ts/forge/ (159.5 KB), src/forge/editor/ partial, Rich Transfer DSP, lazy proxies, src/05_dual_donor.js" },
+    { "sectionId": "js-019d-xen-chunk-forge-engines", "loadMode": "lazy", "files": 61, "sizeKb": 443.3, "primaryContents": "module_bundle/ (23 files), original/ & revised/ Gestalt/Material, hybrid/, dsp/ (Pure Dieter), dual/ router, workbench/, 99_forge_engines_init.js" },
+    { "sectionId": "js-019f-xen-chunk-forge-hearing-ui", "loadMode": "lazy", "files": 9, "sizeKb": 395.7, "primaryContents": "Hearing Workbench dialog, donor routing & method selection UI" },
+    { "sectionId": "js-019c-xen-chunk-forge-fractalia", "loadMode": "lazy", "files": 17, "sizeKb": 113.6, "primaryContents": "Fractalia F2/F3/F4 core, relational renderer, material atlas, donor ecology, material worker" },
+    { "sectionId": "js-019a-xen-chunk-forge-stamps", "loadMode": "lazy", "files": 2, "sizeKb": 98.5, "primaryContents": "Stamp Atlas 2026 Base64/deflate data bridge & export" },
+    { "sectionId": "js-019-xen-room-lab", "loadMode": "lazy", "files": 2, "sizeKb": 87.3, "primaryContents": "04_lab_dual_donor_workbench.js (66.2 KB) + Rich Transfer Lab UI (plus 00_dual_aligned_dsp.js registering Dual Donor factory)" },
+    { "sectionId": "js-019b-xen-chunk-forge-emilia", "loadMode": "lazy", "files": 7, "sizeKb": 42.0, "primaryContents": "Emilia Nodal Carrier (emilia-hx-reciprocal-v4), network color, preview worker" }
+  ],
+  "engineLineages": [
+    { "id": "engine.forge.gestalt_revised", "name": "Klanggestalt & Material (Revised F3.56.30)", "directory": "src/forge/revised/", "files": 2, "lines": 1015, "sizeKb": 44.9, "chunk": "js-019d-xen-chunk-forge-engines", "workerFactory": "src/forge/dsp/03_pcm_worker.js" },
+    { "id": "engine.forge.gestalt_original", "name": "Klanggestalt & Cecilia (Original Comparison Revision)", "directory": "src/forge/original/", "files": 5, "lines": 808, "sizeKb": 46.4, "chunk": "js-019d-xen-chunk-forge-engines", "workerFactory": "src/forge/99_forge_engines_init.js" },
+    { "id": "engine.forge.hybrid_cecilia", "name": "Hybrid Combination & Cecilia Frozen-Job Pipeline", "directory": "src/forge/hybrid/", "files": 10, "lines": 825, "sizeKb": 46.4, "chunk": "js-019d-xen-chunk-forge-engines", "workerFactory": "src/forge/lifecycle/01_offline_jobs.js" },
+    { "id": "engine.forge.pure_dieter", "name": "Pure Dieter & Polytrace Off-Thread Renderers", "directory": "src/forge/dsp/", "files": 6, "lines": 748, "sizeKb": 37.5, "chunk": "js-019d-xen-chunk-forge-engines", "workerFactory": "src/forge/dsp/08_pure_dieter_worker.js" },
+    { "id": "engine.forge.dual_donor", "name": "Dual Donor A+B Crossing (Aligned Variant)", "directory": "src/forge/dual/", "files": 3, "lines": 110, "sizeKb": 5.8, "chunk": "js-019d-xen-chunk-forge-engines + js-019-xen-room-lab", "workerFactory": "src/forge/lifecycle/01_offline_jobs.js" },
+    { "id": "engine.forge.emilia", "name": "Emilia Nodal Carrier (HX Reciprocal v4)", "directory": "src/forge/emilia/", "files": 8, "lines": 612, "sizeKb": 39.7, "chunk": "js-019b-xen-chunk-forge-emilia", "workerFactory": "src/forge/emilia/06_preview_worker.js" },
+    { "id": "engine.forge.fractalia", "name": "Fractalia Relational Material & Donor Ecology", "directory": "src/forge/fractalia/", "files": 18, "lines": 1145, "sizeKb": 114.5, "chunk": "js-019c-xen-chunk-forge-fractalia", "workerFactory": "src/forge/fractalia/11_material_runtime.js" },
+    { "id": "engine.forge.rich_transfer", "name": "Rich Transfer / Living Stereo Passage Implant", "directory": "src/forge/rich_transfer/", "files": 4, "lines": 1656, "sizeKb": 61.6, "chunk": "js-010-main-bundle + js-019d-xen-chunk-forge-engines + js-019-xen-room-lab", "workerFactory": "src/forge/rich_transfer/02_rich_transfer_ui.js" }
+  ],
+  "workerSpawners": [
+    { "file": "src/forge/lifecycle/01_offline_jobs.js", "line": 67, "symbol": "new Worker(url)", "usesXenFFT": true },
+    { "file": "src/forge/dsp/08_pure_dieter_worker.js", "line": 33, "symbol": "new Worker(workerURL())", "usesXenFFT": false },
+    { "file": "src/forge/emilia/06_preview_worker.js", "line": 26, "symbol": "URL.createObjectURL(new Blob(", "usesXenFFT": false },
+    { "file": "src/forge/fractalia/11_material_runtime.js", "line": 17, "symbol": "new Worker(script())", "usesXenFFT": true },
+    { "file": "src/forge/rich_transfer/02_rich_transfer_ui.js", "line": 40, "symbol": "new Worker(script())", "usesXenFFT": true }
+  ],
+  "liveExperimentalRuns": {
+    "executionDate": "2026-12-28",
+    "environment": "Linux x86_64 sandbox, Node.js v22.24.0, read-only execution (zero repo mutations)",
+    "totalSuitesRun": 18,
+    "passed": 18,
+    "failed": 0,
+    "suites": [
+      { "file": "tests/donor_analysis_p16.test.cjs", "status": "PASS", "durationMs": 6942 },
+      { "file": "tests/dual_donor_aligned.test.cjs", "status": "PASS", "durationMs": 26217, "note": "10/10 subtests; explicitly verifies Dual Donor factory registers from lab room" },
+      { "file": "tests/forge_carrier_support.test.cjs", "status": "PASS", "durationMs": 111 },
+      { "file": "tests/forge_emilia_carrier_worker.test.cjs", "status": "PASS", "durationMs": 37573, "note": "3/3 subtests; heaviest single Forge test (37.6 s)" },
+      { "file": "tests/forge_hybrid_playback.test.cjs", "status": "PASS", "durationMs": 119 },
+      { "file": "tests/forge_interpretations.test.cjs", "status": "PASS", "durationMs": 911 },
+      { "file": "tests/forge_rich_transfer.test.cjs", "status": "PASS", "durationMs": 3028 },
+      { "file": "tests/forge_snapshot_budget.test.cjs", "status": "PASS", "durationMs": 116 },
+      { "file": "tests/forge_snapshot_plan.test.cjs", "status": "PASS", "durationMs": 4994 },
+      { "file": "tests/forge_transfer_passage.test.cjs", "status": "PASS", "durationMs": 138 },
+      { "file": "tests/forge_transfer_transport.test.cjs", "status": "PASS", "durationMs": 105 },
+      { "file": "tests/forge_ts_contracts.test.cjs", "status": "PASS", "durationMs": 856 },
+      { "file": "tests/forge_workshop_draft.test.cjs", "status": "PASS", "durationMs": 123 },
+      { "file": "tests/forge_pink_transfer.test.cjs", "status": "PASS", "durationMs": 505, "note": "8/8 subtests green despite not being listed in GREEN_NODE_TESTS.txt" },
+      { "file": "tests/ts_mod27_28_spektral_synthese_donor_atlas_parity.test.cjs", "status": "PASS", "durationMs": 2161 },
+      { "file": "tests/ts_mod46_spectral_stamp_library_parity.test.cjs", "status": "PASS", "durationMs": 1066 },
+      { "file": "tests/ts_mod47_forge_state_reducers_parity.test.cjs", "status": "PASS", "durationMs": 292 },
+      { "file": "tests/ts_mod48_carrier_output_routing_parity.test.cjs", "status": "PASS", "durationMs": 337 }
+    ]
+  },
+  "bindings": [
+    {
+      "id": "bind.forge.dual_donor_inverted_room_dependency",
+      "name": "Dual Donor Engine Router Depends on Lab Room Chunk Registration",
+      "classification": "harmful",
+      "epistemicStatus": "verified_binding",
+      "summary": "__F35636DualDSP lives in js-019d-xen-chunk-forge-engines (accessible via __SpectralForgeF35.dualDonor), yet its aligned DSP factory registers from js-019-xen-room-lab (src/rooms/00_dual_aligned_dsp.js:257). Headless callers fail unless Lab UI is loaded first.",
+      "reversibility": "high",
+      "freedCapabilities": [
+        "forge.donor.library_and_rich_transfer",
+        "forge.workspace.state_and_tools"
+      ],
+      "evidence": [
+        { "file": "src/forge/dual/01_dsp_and_worker.js", "line": 4, "symbol": "__F35636DualDSP" },
+        { "file": "src/forge/dual/01_dsp_and_worker.js", "line": 6, "symbol": "The Dual Donor renderer is not loaded." },
+        { "file": "src/rooms/00_dual_aligned_dsp.js", "line": 257, "symbol": "__F35636DualDSP.register" },
+        { "file": "src/forge/99_forge_engines_init.js", "line": 99, "symbol": "dualDonor: __F35636DualDSP" }
+      ]
+    },
+    {
+      "id": "bind.forge.cjs_in_manifest_module_bundle",
+      "name": "23-File Split CommonJS Object Literal With Self-Serializing Micro-Loader",
+      "classification": "contingent",
+      "epistemicStatus": "verified_binding",
+      "summary": "src/forge/module_bundle/ (23 files, 3,527 lines, 166.6 KB) stores pre-compiled CommonJS module factories inside an open manifest-concatenated object literal using historical virtual paths (./module-source/src/features/l3lab/spectralForge/...) and serializes its own micro-require via .toString() for worker injection.",
+      "reversibility": "medium",
+      "freedCapabilities": [
+        "forge.carrier.projection_and_output_routing",
+        "forge.donor.library_and_rich_transfer"
+      ],
+      "evidence": [
+        { "file": "src/forge/module_bundle/01_entry.js", "line": 1, "symbol": "\"patch-entry.ts\"" },
+        { "file": "src/forge/module_bundle/01_entry.js", "line": 5, "symbol": "features/l3lab/spectralForge/donorV2" },
+        { "file": "src/forge/module_bundle/99_close.js", "line": 7, "symbol": "carrierSupportWorkerSource" },
+        { "file": "src/forge/module_bundle/99_close.js", "line": 14, "symbol": "__ForgeF33" }
+      ]
+    },
+    {
+      "id": "bind.forge.dual_revision_original_vs_revised",
+      "name": "Dual Original/Revised DSP Shadowing Inside Gestalt & Hybrid Worker",
+      "classification": "obsolete",
+      "epistemicStatus": "verified_binding",
+      "summary": "Although WAVE-4 already collapsed original/03_gestalt_material.js into a 4-line alias to revised/01_material.js, original/04_gestalt.js (490 L) and original/06_cecilia.js (70 L) remain wired into __SpectralForgeF35.variants.original and serialized alongside revised DSP inside __F352WorkerScript() on every worker boot.",
+      "reversibility": "high",
+      "freedCapabilities": [
+        "forge.workspace.state_and_tools",
+        "forge.donor.library_and_rich_transfer"
+      ],
+      "evidence": [
+        { "file": "src/forge/original/03_gestalt_material.js", "line": 4, "symbol": "__f347OriginalGestaltMaterialFactory" },
+        { "file": "src/forge/original/04_gestalt.js", "line": 2, "symbol": "__f347OriginalGestaltFactory" },
+        { "file": "src/forge/original/06_cecilia.js", "line": 3, "symbol": "__f347OriginalCeciliaDSPFactory" },
+        { "file": "src/forge/99_forge_engines_init.js", "line": 22, "symbol": "__F352DSPOriginal" },
+        { "file": "src/forge/99_forge_engines_init.js", "line": 109, "symbol": "original:" }
+      ]
+    },
+    {
+      "id": "bind.forge.eager_boot_bloat_890kb",
+      "name": "890 KB (43%) of Spectral Forge Loaded Eagerly in Main Bundle",
+      "classification": "contingent",
+      "epistemicStatus": "verified_binding",
+      "summary": "Despite six lazy Forge chunks deferring 1,180.3 KB (57%), 38 Forge files totaling 890.0 KB (including all 553.5 KB of src/app/forge/, 159.5 KB of src/ts/forge/, and src/05_dual_donor.js mixing empty xen-lazy tombstones with unrelated Live Room starter demo code) still load eagerly at startup.",
+      "reversibility": "medium",
+      "freedCapabilities": [
+        "forge.workspace.state_and_tools",
+        "infra.runtime.lazy_loader_room_bus_and_shadow"
+      ],
+      "evidence": [
+        { "file": "src/forge/00_forge_engines_lazy_proxy.js", "line": 22, "symbol": "__SpectralForgeF35" },
+        { "file": "src/05_dual_donor.js", "line": 4, "symbol": "xen-lazy:lab" },
+        { "file": "src/05_dual_donor.js", "line": 88, "symbol": "__xenStarterRenderDemo" }
+      ]
+    },
+    {
+      "id": "bind.forge.five_worker_factories_and_legacy_keys",
+      "name": "Five Separate Inline Blob Worker Spawners & Chained Legacy Storage Keys",
+      "classification": "contingent",
+      "epistemicStatus": "verified_binding",
+      "summary": "Five separate files inside src/forge/ construct Blob Worker URLs independently rather than sharing __xenCreateInlineWorker, while Emilia chains 9 historical localStorage keys and Fractalia retains F2 legacy schema support alongside its own IndexedDB store.",
+      "reversibility": "high",
+      "freedCapabilities": [
+        "forge.donor.library_and_rich_transfer",
+        "forge.workspace.state_and_tools"
+      ],
+      "evidence": [
+        { "file": "src/forge/lifecycle/01_offline_jobs.js", "line": 67, "symbol": "new Worker(url)" },
+        { "file": "src/forge/dsp/08_pure_dieter_worker.js", "line": 33, "symbol": "new Worker(workerURL())" },
+        { "file": "src/forge/emilia/01_nodal_carrier.js", "line": 51, "symbol": "emilia-timbre-body.v3" },
+        { "file": "src/forge/fractalia/00_legacy_f2.js", "line": 6, "symbol": "createFractaliaLegacyCore" },
+        { "file": "src/forge/fractalia/12_material_experiments.js", "line": 12, "symbol": "xensonar.fractalia.material-experiments" }
+      ]
+    },
+    {
+      "id": "bind.forge.clean_frozen_job_and_f35_facade",
+      "name": "Frozen-Job Hybrid Pipeline & Lazy Global __SpectralForgeF35 Facade",
+      "classification": "productive",
+      "epistemicStatus": "verified_binding",
+      "summary": "src/forge/hybrid/ enforces pure frozen-job orchestration (zero store/engine reads inside renders), src/forge/rich_transfer/ exposes globalThis.createRichTransferDSP, and globalThis.__SpectralForgeF35 already provides a lazy-loaded unified facade over Forge engines.",
+      "reversibility": "high",
+      "freedCapabilities": [
+        "forge.workspace.state_and_tools",
+        "forge.carrier.projection_and_output_routing",
+        "forge.donor.library_and_rich_transfer"
+      ],
+      "evidence": [
+        { "file": "src/forge/hybrid/03_render_pipeline.js", "line": 1, "symbol": "adapters consume a frozen job" },
+        { "file": "src/forge/hybrid/05_capture_tools.js", "line": 1, "symbol": "only bridge between the pure renderer" },
+        { "file": "src/forge/rich_transfer/01_rich_transfer_dsp.js", "line": 885, "symbol": "createRichTransferDSP" },
+        { "file": "src/forge/99_forge_engines_init.js", "line": 125, "symbol": "__SpectralForgeF35" }
+      ]
+    }
+  ],
+  "proposedExperiments": [
+    {
+      "id": "exp.f01_move_dual_donor_factory_to_forge_engines",
+      "name": "Move Aligned Dual Donor DSP Factory From Lab Room Into forge-engines Chunk",
+      "epistemicStatus": "proposed_experiment",
+      "implemented": false,
+      "targetBindings": ["bind.forge.dual_donor_inverted_room_dependency"],
+      "hypothesis": "Moving src/rooms/00_dual_aligned_dsp.js from js-019-xen-room-lab into js-019d-xen-chunk-forge-engines makes __SpectralForgeF35.dualDonor self-sufficient without mounting Lab UI.",
+      "parityGate": "dual_donor_aligned.test.cjs (10/10), arch_check.cjs Auditor 2 (0 scope leaks), and Lab Dual Donor UI smoke test all pass.",
+      "rollbackTrigger": "Any increase in Lab room boot failures or Dual Donor session restoration regression."
+    },
+    {
+      "id": "exp.f02_retire_original_gestalt_cecilia_comparison",
+      "name": "Gate or Retire Legacy original/ Gestalt & Cecilia Revision",
+      "epistemicStatus": "proposed_experiment",
+      "implemented": false,
+      "targetBindings": ["bind.forge.dual_revision_original_vs_revised"],
+      "hypothesis": "Auditing whether any persisted user recipe still sets variantRevision === 'original' and routing legacy blueprints cleanly to revised (matching Dual Donor's DUAL-ALIGN consolidation) removes ~46 KB of duplicated DSP and halves __F352WorkerScript serialization.",
+      "parityGate": "forge_hybrid_playback.test.cjs, forge_interpretations.test.cjs, and forge_snapshot_plan.test.cjs pass with identical revised output.",
+      "rollbackTrigger": "Any active user-facing A/B comparison toggle still relying on variantRevision === 'original'."
+    },
+    {
+      "id": "exp.f03_promote_module_bundle_to_native_ts_esbuild",
+      "name": "Replace 23-File Hand-Split CJS module_bundle With Native TS + esbuild Entry",
+      "epistemicStatus": "proposed_experiment",
+      "implemented": false,
+      "targetBindings": ["bind.forge.cjs_in_manifest_module_bundle"],
+      "hypothesis": "Converting src/forge/module_bundle/ (which already originates from TypeScript donorV2/donorHybrid modules) into genuine src/ts/forge/ ES modules compiled via tools/ts_module.cjs eliminates the hand-split CommonJS object literal and fragile .toString() micro-loader.",
+      "parityGate": "donor_analysis_p16.test.cjs, forge_carrier_support.test.cjs, and ts_mod25/30/31 parity suites produce bit-identical carrier/donor plans.",
+      "rollbackTrigger": "Any worker serialization regression on file:// origin or > 10 KB net index.html growth."
+    },
+    {
+      "id": "exp.f04_unify_five_forge_workers_and_split_starter_demo",
+      "name": "Consolidate Forge Blob Workers on __xenCreateInlineWorker & Untangle 05_dual_donor.js",
+      "epistemicStatus": "proposed_experiment",
+      "implemented": false,
+      "targetBindings": ["bind.forge.five_worker_factories_and_legacy_keys", "bind.forge.eager_boot_bloat_890kb"],
+      "hypothesis": "Routing all 5 Forge worker spawners through __xenCreateInlineWorker (centralizing FFT prelude injection, URL revocation, and timeout cleanup) and moving __xenStarterRenderDemo out of src/05_dual_donor.js cleans up boot-critical main-bundle hygiene.",
+      "parityGate": "All 18 Forge suites pass with zero leaked Blob URLs under repeated gesture aborts (forge_emilia_carrier_worker.test.cjs).",
+      "rollbackTrigger": "Any worker startup regression on file:// or Linux WebKitGTK."
+    },
+    {
+      "id": "exp.f05_promote_pink_transfer_and_fast_lane_forge_ci",
+      "name": "Promote forge_pink_transfer.test.cjs to GREEN_NODE_TESTS & Split Slow DSP Fixtures",
+      "epistemicStatus": "proposed_experiment",
+      "implemented": false,
+      "targetBindings": ["bind.forge.clean_frozen_job_and_f35_facade"],
+      "hypothesis": "Adding the already-green 505 ms forge_pink_transfer.test.cjs (8/8 pass) to GREEN_NODE_TESTS.txt and documenting a fast-lane vs. full-DSP-lane split (separating the 63.8 s combined dual_donor_aligned + forge_emilia_carrier_worker pair) speeds up iterative Forge verification 4x.",
+      "parityGate": "arch_guardrails.cjs R5 passes with zero duplicate entries; full CI still executes both heavy DSP suites.",
+      "rollbackTrigger": "Any silent skip of heavy DSP regression coverage in release checks."
+    }
+  ]
+}

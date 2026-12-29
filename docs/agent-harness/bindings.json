@@ -1,0 +1,694 @@
+{
+  "schemaVersion": "1.0.0-phase2",
+  "generatedAt": "2026-12-26T09:40:00-08:00",
+  "project": "XenSonar",
+  "phase": "Phase II — Architectural Unbinding, Degrees-of-Freedom Mapping & TypeScript Self-Audit",
+  "guidingPrinciple": "Maximum functional coherence, minimum premature commitment",
+  "epistemicPolicy": {
+    "verified_binding": "Coupling directly observed in source, manifest, test, or tooling files on disk with exact file/line/symbol evidence.",
+    "ununderstood_binding": "Observed structural boundary whose internal runtime contracts could not be fully unpacked statically without runtime instrumentation.",
+    "exploratory_topology": "Proposed alternative architectural organization for comparative evaluation; NOT implemented on main.",
+    "proposed_experiment": "Isolated, reversible probe or adapter experiment with explicit parity gates and rollback triggers; NOT implemented on main."
+  },
+  "workspaceBaseline": {
+    "indexHtmlBytes": 11025972,
+    "indexHtmlSha256": "a6e3abf0afe23f4dbb3774ad1b50b099efffe405f2b21159a2ae6a8cd1bcca09",
+    "manifestSections": 129,
+    "manifestFiles": 548,
+    "tsFilesOnDisk": 64,
+    "tsFilesInManifest": 56,
+    "tsFilesImportedOnlyOrBarrel": 8,
+    "idbCatalogCount": 23,
+    "modalDialogCallsInSrc": 36,
+    "totalTestJsCjsFiles": 575,
+    "vmRunTests": 236,
+    "textualMarkerSlicingTests": 90,
+    "manifestAssertingTests": 41
+  },
+  "classificationLegend": {
+    "essential": "Structurally necessary for musical correctness, DSP/Web Audio physics, or offline single-file delivery.",
+    "productive": "Historically grown coupling that currently delivers genuine runtime or zero-leak value, though not inherently eternal.",
+    "contingent": "Historically reasonable decision that is not strictly necessary and restricts alternative topologies or machine addressability.",
+    "obsolete": "Retained primarily for backwards compatibility with retired layers or superseded workflows.",
+    "harmful": "Actively blocks testability, headless agent addressability, or modular evolution without providing unique musical value.",
+    "ununderstood": "Present in the codebase with unclear runtime boundaries; must be empirically understood before unbinding or locking."
+  },
+  "bindings": [
+    {
+      "id": "bind.ui.browser_modal_dialogs",
+      "name": "Synchronous Browser Modal Dialogs Inside Domain Actions",
+      "category": "ui_closure",
+      "classification": "harmful",
+      "epistemicStatus": "verified_binding",
+      "origin": "Rapid interactive studio feature development where destructive confirmations and inline renames used native browser window.prompt / window.confirm calls directly inside action handlers (36 occurrences across src/).",
+      "necessity": "None for domain logic; confirmation belongs strictly in an interactive UI shell or policy adapter, never inside state-mutating operations.",
+      "contingency": "Fully contingent on interactive human browser clicks; impossible to drive safely in headless or automated agent runs without monkey-patching globals.",
+      "cost": "Blocks programmatic execution of Multitrack rename/delete/tempo-set, Meta Session load/delete, Hold Pattern overwrite/delete, Recorder archive delete, and Grid Mode management.",
+      "coherenceBenefit": "Provides zero-dependency accidental-click protection for human users in a single-file app.",
+      "reversibility": "high",
+      "freedCapabilities": [
+        "multitrack.timeline.arrangement_and_mixdown",
+        "persistence.sessions.v2_meta_store",
+        "rfl.hold_engine_and_thunder_patterns",
+        "recording.master.take_and_long_archive",
+        "tuning.user_modes.workbench"
+      ],
+      "risk": "Removing confirmations without keeping a UI-layer confirmation wrapper could expose human users to accidental destructive deletes.",
+      "parityVerification": "Verify identical IndexedDB/localStorage mutations with and without UI prompt shell, plus human UI confirmation test in Playwright.",
+      "evidence": [
+        { "file": "src/post-oct/032-xen-room-multitrack.js", "line": 75, "symbol": "window.prompt" },
+        { "file": "src/post-oct/032-xen-room-multitrack.js", "line": 76, "symbol": "window.confirm" },
+        { "file": "src/post-oct/032-xen-room-multitrack.js", "line": 414, "symbol": "window.prompt" },
+        { "file": "src/audio/03_recorder.js", "line": 2184, "symbol": "window.confirm" },
+        { "file": "src/factories/XenMetaEditor.js", "line": 1585, "symbol": "window.confirm" },
+        { "file": "src/post-oct/038-xen-grid-modes.js", "line": 515, "symbol": "prompt" }
+      ]
+    },
+    {
+      "id": "bind.ui.react_hook_engine_ownership",
+      "name": "Core Audio & Recording Engines Owned by React Component Hooks",
+      "category": "ui_closure",
+      "classification": "harmful",
+      "epistemicStatus": "verified_binding",
+      "origin": "Incremental growth of the Live Room UI caused Root Follow Loop playback (useRootFollowLoop), Master Recorder state/lifecycle (Dve), and Live Playfield expression controls (Zke) to be implemented inside React useState/useRef hooks.",
+      "necessity": "Only view synchronization needs React hooks; scheduling, voice admission, and PCM capture are audio/state engines.",
+      "contingency": "Contingent on mounting the React Live Room tree; notice that createLongPcmStreamPlayer in the exact same recorder file (03_recorder.js:967) is already exported cleanly as a headless factory.",
+      "cost": "Locks 4 core musical capabilities into Tier-4 UI-bound status; prevents deterministic headless testing, scripted live performances, and agent-driven master recording.",
+      "coherenceBenefit": "Automatic teardown on component unmount and direct binding to React UI controls.",
+      "reversibility": "medium",
+      "freedCapabilities": [
+        "live.playfield.performance_and_voices",
+        "rfl.scheduler_and_direct_synthesis",
+        "recording.master.take_and_long_archive"
+      ],
+      "risk": "Improper extraction could desynchronize React re-renders from live audio refs or duplicate AudioContext listeners.",
+      "parityVerification": "Compare recorded PCM/WAV take checksums, RFL trigger timestamps, and React state snapshots between hook-owned and controller-backed adapter via useSyncExternalStore.",
+      "evidence": [
+        { "file": "src/audio/03b_rfl_pattern_and_sample_playback.js", "line": 502, "symbol": "useRootFollowLoop" },
+        { "file": "src/audio/03_recorder.js", "line": 967, "symbol": "__xenCreateLongPcmStreamPlayer" },
+        { "file": "src/audio/03_recorder.js", "line": 969, "symbol": "function Dve" },
+        { "file": "src/rhythm/04_workspace_and_transport.js", "line": 1207, "symbol": "function Zke" }
+      ]
+    },
+    {
+      "id": "bind.ui.pointer_bound_spectral_paint",
+      "name": "Interactive Pointer-Bound Spectral Paint Over Headless Material Storage",
+      "category": "ui_closure",
+      "classification": "contingent",
+      "epistemicStatus": "verified_binding",
+      "origin": "Spectral Paint (js-015d2-xen-chunk-wave-spaint) was architected as a canvas brush/stamp overlay on top of the Wave Editor Loop Mask while persisting recipes and links to headless __XenMaterialStore.",
+      "necessity": "Human brush gestures require canvas pointer events, but the underlying field mutations (gain, dy, dx, blur, gate, smear, dodge, stamps) are mathematical 2D grid operators.",
+      "contingency": "Coupling field mutation exclusively to interactive canvas session methods prevents programmatic spectral sculpting or recipe replay without DOM pointer simulation.",
+      "cost": "Separates headless recipe storage (__XenMaterialStore) from headless recipe authoring/rendering.",
+      "coherenceBenefit": "Immediate visual live-image feedback while painting spectral transformations.",
+      "reversibility": "medium",
+      "freedCapabilities": [
+        "wave.spectral_paint.sessions_and_material_graph"
+      ],
+      "risk": "Divergence between live preview canvas warping and offline worker render if command parameters are not unified.",
+      "parityVerification": "Apply identical stamp/field-transform command sequence via pointer stroke vs. command payload and assert identical Float32Array field grids and worker PCM output.",
+      "evidence": [
+        { "file": "src/post-oct/015d-xen-wave-spaint-w01.js", "line": 4, "symbol": "js-015d2-xen-chunk-wave-spaint" },
+        { "file": "src/post-oct/015d-xen-wave-spaint-cursor-and-layers-w01.js", "line": 3, "symbol": "js-015d2-xen-chunk-wave-spaint" },
+        { "file": "src/post-oct/015d-xen-wave-material-store-w01.js", "line": 535, "symbol": "__XenMaterialStore" }
+      ]
+    },
+    {
+      "id": "bind.ui.room_mount_melodic_export",
+      "name": "Melodic Loop Composition & Export Bound to Canonical Room Mount",
+      "category": "ui_closure",
+      "classification": "contingent",
+      "epistemicStatus": "verified_binding",
+      "origin": "The Canonical Melodic Loop editor lives inside lazy room js-018-xen-room-canonical, mixing pure musical phrase/scale helpers with React toolbar components and DOM keyboard listeners.",
+      "necessity": "Keyboard shortcuts and canvas editing require a mounted view, whereas melodic phrase construction, archive storage, and bounce/export do not.",
+      "contingency": "Although pure math modules (melodicLoopDomain.ts, melodicPhraseBuilders.ts, melodicWorkspaceArchive.ts) already exist in js-010-main-bundle, end-to-end project composition and audio export still require mounting the Canonical room.",
+      "cost": "Forces UI room navigation before an agent or script can synthesize or export a melodic loop.",
+      "coherenceBenefit": "Keeps canonical room JS lazy-loaded until the user opens the Melodic workspace.",
+      "reversibility": "medium",
+      "freedCapabilities": [
+        "forge.melodic_loop.composer_and_storage"
+      ],
+      "risk": "Loading canonical synthesis code eagerly could increase initial boot latency if not kept lazy via a headless chunk loader.",
+      "parityVerification": "Render a canonical melodic project headlessly vs. from mounted Canonical UI and compare exported WAV buffers and IndexedDB compact-v1 records.",
+      "evidence": [
+        { "file": "src/rooms/canonical.js", "line": 2, "symbol": "js-018-xen-room-canonical" },
+        { "file": "src/rooms/canonical.js", "line": 229, "symbol": "__xenMlNoteClip" },
+        { "file": "src/rooms/03_canonical_melodic_samples_and_export.js", "line": 1358, "symbol": "window.confirm" }
+      ]
+    },
+    {
+      "id": "bind.room.analysis_trapped_in_lab",
+      "name": "Domain-General Song Structure, Taktometer & Tonal Analysis Bound to Lab Room",
+      "category": "room_ownership",
+      "classification": "harmful",
+      "epistemicStatus": "verified_binding",
+      "origin": "Taktometer and Song Parts evolved inside the Spectral Forge / Lab room (js-019-xen-room-lab), and later gained clean TypeScript analysis modules placed under src/ts/wave/ (songStructure.ts, meterMap.ts, tonalMap.ts, partRelations.ts, partReturn.ts).",
+      "necessity": "Zero necessity to tie pure PCM structural/meter/tonal analysis to the Lab room; Wave Editor, Multitrack, and Master Recorder all benefit from structural segmentation.",
+      "contingency": "Highly contingent historical artifact — underscored by the fact that src/ts/wave/songStructure.ts lives in the wave TS directory yet is compiled exclusively inside js-019-xen-room-lab.",
+      "cost": "An agent or room wanting Taktometer or Song Parts analysis must first load the entire Lab room chunk (js-019-xen-room-lab) and access globals attached by 02_lab_meter_and_parts.js.",
+      "coherenceBenefit": "Zero boot cost on initial page load because Lab is lazy-loaded.",
+      "reversibility": "high",
+      "freedCapabilities": [
+        "wave.analysis.song_structure_taktometer_and_tonal_map",
+        "wave.core.pcm_document_editing",
+        "multitrack.inbox.ingest_and_tempo_detect"
+      ],
+      "risk": "Moving songStructure.ts into a standalone lazy analysis chunk requires keeping js-019-xen-room-lab IIFE boundaries and existing song-parts tests green.",
+      "parityVerification": "Run existing song_structure.test.cjs, meter_map.test.cjs, tonal_map.test.cjs, part_relations.test.cjs, and song_parts.test.cjs against a room-agnostic analysis chunk.",
+      "evidence": [
+        { "file": "src/rooms/00_song_parts.js", "line": 4, "symbol": "Taktometer" },
+        { "file": "src/rooms/00_song_parts.js", "line": 298, "symbol": "__XenTs_songStructure" },
+        { "file": "src/rooms/02_lab_meter_and_parts.js", "line": 109, "symbol": "__xenSongPartsExport" }
+      ]
+    },
+    {
+      "id": "bind.room.psylab_fx_host_coupling",
+      "name": "Psy Lab Synth & FX Engine Packaged Inside Room Chunk",
+      "category": "room_ownership",
+      "classification": "contingent",
+      "epistemicStatus": "verified_binding",
+      "origin": "Psy Lab (js-020c-xen-room-psylab) bundles its AudioWorklet synth/FX engine, parameter table (PARAMS), patch persistence (localStorage), and room UI together behind a lazy room loader and a small main-bundle proxy (__XenPsyLab).",
+      "necessity": "Lazy loading the heavy worklet/UI is sensible, but binding the offline bounce/FX engine lifecycle to the room chunk prevents treating Psy Lab as a pure instrument/FX service.",
+      "contingency": "The room itself already declares in its header comment that tuning comes from the Main Room grid and bounce hands PCM to __XenMultitrackInbox — showing its engine is logically cross-room.",
+      "cost": "Other rooms and agents cannot invoke Psy Lab patch synthesis or FX rendering without loading the full Psy Lab room UI chunk.",
+      "coherenceBenefit": "Clean lazy chunk isolation and self-contained patch storage.",
+      "reversibility": "high",
+      "freedCapabilities": [
+        "psylab.synth.engine_patches_and_fx",
+        "multitrack.inbox.ingest_and_tempo_detect"
+      ],
+      "risk": "Splitting PsyEngine from PsyLab UI could introduce subtle worklet registration ordering bugs if not gated by __XenLazyLoader.",
+      "parityVerification": "Compare offline bounce Float32Array output of a Psy Lab patch rendered via standalone engine vs. mounted Psy Lab room.",
+      "evidence": [
+        { "file": "src/post-oct/034-xen-room-psylab.js", "line": 9, "symbol": "xensonar.psylab.instruments.v1" },
+        { "file": "src/post-oct/034-xen-room-psylab.js", "line": 14, "symbol": "const PARAMS=" },
+        { "file": "src/mix/02_performance_catalog.js", "line": 6, "symbol": "__XenPsyLab" }
+      ]
+    },
+    {
+      "id": "bind.room.opaque_generated_variante",
+      "name": "Opaque Generated Room Bundle for Xensonar Variante (XenPolar)",
+      "category": "room_ownership",
+      "classification": "ununderstood",
+      "epistemicStatus": "ununderstood_binding",
+      "origin": "src/post-oct/035-xen-room-xenpolar.js is generated by tools/port_variante.cjs from an external/sub-project TypeScript codebase (tools/variante/) and wrapped in an IIFE (var __xenVariante) inside js-020d-xen-room-xenpolar.",
+      "necessity": "Unclear whether the separate generation pipeline is still actively needed or represents a transitional porting boundary.",
+      "contingency": "High: its generated JS is excluded from arch_check.cjs readability scanning (arch_check.cjs:527) and its runtime action surface is not exposed to Phase I capability callers.",
+      "cost": "Creates an opaque architectural island whose internal capabilities, state persistence, and cross-room audio/tuning hooks cannot be audited uniformly with the rest of XenSonar.",
+      "coherenceBenefit": "Allows deferred evaluation on first room open without polluting main-bundle scope.",
+      "reversibility": "medium",
+      "freedCapabilities": [
+        "xenpolar.variante.room"
+      ],
+      "risk": "Modifying or unbinding without first auditing tools/variante/ and tools/port_variante.cjs risks breaking Variante-specific geometry or audio state.",
+      "parityVerification": "Audit tools/variante/ source against tests/variante_port.test.cjs and tests/xenpolar_ts_contracts.test.cjs before proposing any interface changes.",
+      "evidence": [
+        { "file": "src/post-oct/035-xen-room-xenpolar.js", "line": 2, "symbol": "tools/port_variante" },
+        { "file": "src/post-oct/035-xen-room-xenpolar.js", "line": 4, "symbol": "__xenVariante" },
+        { "file": "tools/arch_check.cjs", "line": 527, "symbol": "035-xen-room-xenpolar.js" }
+      ]
+    },
+    {
+      "id": "bind.delivery.single_file_offline_blob_workers",
+      "name": "Offline file:// Single-File Delivery & Inline Blob/Data Workers",
+      "category": "delivery_runtime",
+      "classification": "essential",
+      "epistemicStatus": "verified_binding",
+      "origin": "XenSonar ships as one self-contained ~11 MB offline index.html capable of running directly from file:// without a web server, bundler dev server, or external CDN.",
+      "necessity": "Essential product constraint: under file:// origin restrictions, classic Web Workers and AudioWorklet modules cannot load relative .js URLs and must boot from Blob URLs, data: URIs, or serialized .toString() worker preludes.",
+      "contingency": "Only contingent if the offline single-file product requirement were intentionally abandoned (not desired).",
+      "cost": "Complicates worker authoring, forces __XenFFT.workerSource() string concatenation across 10+ workers, and requires careful serialization hygiene (no closed-over outer variables inside worker factories).",
+      "coherenceBenefit": "Guarantees zero-install, offline-forever archival longevity and identical runtime behavior across desktop, local file://, and hosted preview.",
+      "reversibility": "low",
+      "freedCapabilities": [
+        "wave.dsp.fx_repair_and_structure_transfer",
+        "wave.analysis.song_structure_taktometer_and_tonal_map",
+        "nodal.backend.model_synthesis_and_installation",
+        "infra.runtime.lazy_loader_room_bus_and_shadow"
+      ],
+      "risk": "Breaking inline Blob/data-URI worker loading silently breaks DSP workers and AudioWorklets when opened from file://.",
+      "parityVerification": "Run build check + Playwright file:// and HTTP smoke verification confirming AudioWorklets and FFT/structure workers boot cleanly.",
+      "evidence": [
+        { "file": "src/startup/02_runtime_hygiene.js", "line": 5, "symbol": "__xenAddWorkletModule" },
+        { "file": "src/startup/02_runtime_hygiene.js", "line": 44, "symbol": "workerSource" },
+        { "file": "src/post-oct/015c-xen-wave-structure-w01.js", "line": 2118, "symbol": "createWaveStructure.toString()" },
+        { "file": "src/post-oct/033-xen-multitrack-shared.js", "line": 341, "symbol": "const WORKLET=" },
+        { "file": "src/rooms/00_song_parts.js", "line": 315, "symbol": "__xenMeterAnalysisFactory.toString()" }
+      ]
+    },
+    {
+      "id": "bind.bundle.lexical_concatenation_scope",
+      "name": "Main-Bundle Lexical Concatenation Scope Trapping Tier-2 Controllers",
+      "category": "delivery_runtime",
+      "classification": "productive",
+      "epistemicStatus": "verified_binding",
+      "origin": "tools/build.cjs concatenates js-010-main-bundle files into a shared lexical scope, preserving historical zero-overhead cross-module calls without polluting window.",
+      "necessity": "Productive for keeping global namespace clean and avoiding dynamic module loader overhead in a single-file bundle, but NOT necessary to hide already-headless capability controllers from an opt-in harness.",
+      "contingency": "Whether a headless controller is bundle-lexical (Tier 2) or exported on a frozen capability registry (Tier 1) is an arbitrary wiring decision made per module.",
+      "cost": "14 verified, already-DOM-free controllers (__XenMainRoomSessionBridge, __XenLiveTempo, __XenBassGrid, __mlSharedDrumMachine, __xenScalaImport, __registerDurableMaterial, __XenMetaSessions, etc.) cannot be invoked from an external harness or DevTools probe without modifying bundle scope.",
+      "coherenceBenefit": "Encapsulates internal helper symbols and prevents accidental global collisions across 548 source files.",
+      "reversibility": "high",
+      "freedCapabilities": [
+        "live.room.session_bridge_capture_restore",
+        "rhythm.tempo_map.live_clock_and_ramps",
+        "rhythm.drums.pattern_manager_and_eq",
+        "rhythm.bass.daw_transforms_and_grid",
+        "tuning.scala.import_export",
+        "material.library.register_and_validate",
+        "persistence.sessions.v2_meta_store"
+      ],
+      "risk": "Exposing raw mutable internals globally would break encapsulation; only frozen, typed facade handles should ever cross the boundary.",
+      "parityVerification": "Verify zero new enumerable window globals except one optional frozen facade, with arch_check.cjs scope-manifest auditor passing 100%.",
+      "evidence": [
+        { "file": "src/mix/03_meta_menu__before_v2-session-store.js", "line": 30, "symbol": "__XenMainRoomSessionBridge" },
+        { "file": "src/rhythm/liveTempoMap.js", "line": 11, "symbol": "__XenLiveTempo" },
+        { "file": "src/handoff/00_chat_feature_addons.js", "line": 67, "symbol": "__XenBassGrid" },
+        { "file": "src/rhythm/05_canonical_selection.js", "line": 9, "symbol": "__mlSharedDrumMachine" },
+        { "file": "src/myzel/01c_scala_tuning_and_workbench.js", "line": 66, "symbol": "__xenScalaImport" },
+        { "file": "src/audio/01b_material_library_and_rfl_bank.js", "line": 241, "symbol": "__registerDurableMaterial" }
+      ]
+    },
+    {
+      "id": "bind.runtime.global_singletons",
+      "name": "Process-Wide Single-Instance Runtime Singletons",
+      "category": "delivery_runtime",
+      "classification": "contingent",
+      "epistemicStatus": "verified_binding",
+      "origin": "Designed as a single-user single-tab studio workstation where one global Tempo Map, Live Grid, Room Bus, Material Store, and Multitrack Inbox serve all rooms.",
+      "necessity": "Appropriate for a live hardware-like AudioContext session, but contingent for offline rendering, deterministic simulation, and multi-session agent workflows.",
+      "contingency": "Prevents instantiating two isolated musical workspaces side-by-side (e.g., for A/B comparison, speculative agent drafts, or parallel unit/integration tests).",
+      "cost": "Tests must spin up fresh Node vm contexts (236 vm test files) to isolate state; agents cannot run speculative non-destructive musical drafts without mutating live global state.",
+      "coherenceBenefit": "Every room automatically sees the same live tuning grid, tempo clock, and material inbox without dependency injection plumbing.",
+      "reversibility": "medium",
+      "freedCapabilities": [
+        "tuning.live_grid.inspect_and_set",
+        "rhythm.tempo_map.live_clock_and_ramps",
+        "multitrack.inbox.ingest_and_tempo_detect",
+        "infra.runtime.lazy_loader_room_bus_and_shadow"
+      ],
+      "risk": "Injecting context handles across live audio callbacks could add allocation or indirection if applied to the hot audio thread; must stay strictly in cold/warm control planes.",
+      "parityVerification": "Ensure default global singleton delegates to a pure factory instance (`createX(deps)`) with zero behavior or latency regression.",
+      "evidence": [
+        { "file": "src/rhythm/liveTempoMap.js", "line": 11, "symbol": "__XenLiveTempo" },
+        { "file": "src/startup/02_runtime_hygiene.js", "line": 656, "symbol": "__XenRoomBus" },
+        { "file": "src/post-oct/033-xen-multitrack-shared.js", "line": 48, "symbol": "__XenMultitrackInbox" },
+        { "file": "src/post-oct/015d-xen-wave-material-store-w01.js", "line": 535, "symbol": "__XenMaterialStore" }
+      ]
+    },
+    {
+      "id": "bind.storage.fragmented_23_idb_catalog",
+      "name": "Fragmented Persistence Across 23 IndexedDB Databases and localStorage",
+      "category": "storage_schema",
+      "classification": "contingent",
+      "epistemicStatus": "verified_binding",
+      "origin": "Each feature and room independently created its own IndexedDB database or localStorage key over multi-year evolution; later inventoried in XEN_IDB_CATALOG (23 DBs) while Psy Lab and Session Store also write localStorage.",
+      "necessity": "Separating large PCM spool stores from lightweight metadata is sound, but 23 separate DBs plus mixed localStorage keys is historically contingent.",
+      "contingency": "No single atomic transaction or unified workspace snapshot spans all musical artifacts (projects, stamps, donors, materials, multitrack, patches, sessions) outside Package Station export.",
+      "cost": "Raises cognitive load, complicates cross-room undo/rollback, and requires specialized migration/archiving glue (Package Station v4, Meta Archive m9) to capture whole-workspace state.",
+      "coherenceBenefit": "Fault isolation: schema corruption or quota exhaustion in one room's DB does not block unrelated rooms from opening.",
+      "reversibility": "low",
+      "freedCapabilities": [
+        "persistence.sessions.v2_meta_store",
+        "persistence.package_station.xenpack_archive",
+        "material.library.register_and_validate"
+      ],
+      "risk": "Prematurely merging existing IndexedDB databases would risk data loss for existing user libraries unless backed by lossless read-through migration.",
+      "parityVerification": "Round-trip export/import of a full workspace via Package Station v4 verifying bit-exact preservation of all 23 cataloged stores.",
+      "evidence": [
+        { "file": "src/ts/runtime/versionedStore.ts", "line": 341, "symbol": "XEN_IDB_CATALOG" },
+        { "file": "src/post-oct/032-xen-room-multitrack-dsp.js", "line": 15, "symbol": "xensonar-multitrack-v1" },
+        { "file": "src/post-oct/015d-xen-wave-material-store-w01.js", "line": 10, "symbol": "xensonar-material-graph-v1" },
+        { "file": "src/post-oct/034-xen-room-psylab.js", "line": 9, "symbol": "xensonar.psylab.instruments.v1" }
+      ]
+    },
+    {
+      "id": "bind.storage.legacy_melodic_idb_layers",
+      "name": "Retained Historical Melodic IndexedDB Pilot & Stage Layers",
+      "category": "storage_schema",
+      "classification": "obsolete",
+      "epistemicStatus": "verified_binding",
+      "origin": "Earlier pilot/staging iterations of the Melodic Loop persistence layer (xensonar-xmem-melodic-repository-pilot-v1, xensonar-xmem-melodic-stage-v1) were superseded by xensonar-melodic-compact-v1.",
+      "necessity": "Only needed for one-time legacy data detection/migration from very old user browser profiles.",
+      "contingency": "Retained indefinitely in XEN_IDB_CATALOG alongside active databases.",
+      "cost": "Adds schema maintenance surface and confusion about the true canonical owner of melodic projects.",
+      "coherenceBenefit": "Preserves backwards-compatible migration safety for legacy user profiles.",
+      "reversibility": "high",
+      "freedCapabilities": [
+        "forge.melodic_loop.composer_and_storage",
+        "persistence.package_station.xenpack_archive"
+      ],
+      "risk": "Deleting migration readers prematurely could orphan old user recordings stored in pre-compact profiles.",
+      "parityVerification": "Verify migration-only read path cleanly imports fixture records from pilot/stage stores into xensonar-melodic-compact-v1 without writing back to legacy DBs.",
+      "evidence": [
+        { "file": "src/ts/runtime/versionedStore.ts", "line": 337, "symbol": "xensonar-xmem-melodic-repository-pilot-v1" },
+        { "file": "src/ts/runtime/versionedStore.ts", "line": 338, "symbol": "xensonar-xmem-melodic-stage-v1" }
+      ]
+    },
+    {
+      "id": "bind.ts.branded_units_and_core_contracts",
+      "name": "Physical Branded Units & Five Canonical Runtime Contracts",
+      "category": "ts_refactoring_self_audit",
+      "classification": "essential",
+      "epistemicStatus": "verified_binding",
+      "origin": "Introduced during the TypeScript modernization wave (src/ts/core/units.ts and src/ts/runtime/coreContracts.ts) to encode physical/musical invariants (Hz vs. Cents vs. Ratio, AudioSeconds vs. SampleIndex, Pitch/Time/Material/Voice/NativeRPC).",
+      "necessity": "Essential positive binding: prevents catastrophic silent musical bugs (e.g. passing milliseconds as seconds, cents as Hz, or mutating shared PCM backing buffers without revision bumps).",
+      "contingency": "Low — physical acoustics and digital audio time invariants are architecture-independent and survive any future topology shift.",
+      "cost": "Minimal compile-time ergonomics cost (zero runtime bytes after esbuild erasure of type brands).",
+      "coherenceBenefit": "Highest coherence-to-commitment ratio in the entire TS layer: unifies all rooms and future harnesses around shared physical truth without forcing UI or room structure.",
+      "reversibility": "high",
+      "freedCapabilities": [
+        "tuning.grid_resolver.pure_math",
+        "forge.carrier.projection_and_output_routing",
+        "wave.core.pcm_document_editing",
+        "nodal.backend.model_synthesis_and_installation"
+      ],
+      "risk": "Weakening or bypassing branded units with `any` casts reintroduces silent unit-swap bugs.",
+      "parityVerification": "Run `npm run typecheck` and `tests/core_units_synthesis_d1.test.cjs` confirming compile-time rejection of unit swaps.",
+      "evidence": [
+        { "file": "src/ts/core/units.ts", "line": 23, "symbol": "XenBranded" },
+        { "file": "src/ts/core/units.ts", "line": 30, "symbol": "FrequencyHz" },
+        { "file": "src/ts/runtime/coreContracts.ts", "line": 14, "symbol": "PitchSpec" },
+        { "file": "src/ts/runtime/coreContracts.ts", "line": 157, "symbol": "Contract 2: Time" },
+        { "file": "src/ts/runtime/coreContracts.ts", "line": 226, "symbol": "Contract 3: Material" }
+      ]
+    },
+    {
+      "id": "bind.ts.manifest_dual_registration_and_r1",
+      "name": "TS Build Dual-Registration (__XenCore + __XenTs_* + Guardrail R1)",
+      "category": "ts_refactoring_self_audit",
+      "classification": "contingent",
+      "epistemicStatus": "verified_binding",
+      "origin": "To integrate TypeScript incrementally into the legacy concatenated JS build without breaking callers, tools/ts_module.cjs compiles 52 main-bundle .ts files into one __XenCore IIFE AND emits 52 legacy `var __XenTs_<basename>=__XenCore.<basename>` aliases, while tools/arch_guardrails.cjs (R1) requires every file under src/ts/runtime/ to appear explicitly in source-manifest.json.",
+      "necessity": "Transitional scaffolding for hybrid JS+TS coexistence; NOT a permanent architectural law.",
+      "contingency": "High premature-binding risk: R1 forces every internal helper placed in src/ts/runtime/ to become a manifest-registered entry point (even pure internal TS modules that should simply be ES-imported by a barrel), duplicating module graph ownership between ES imports and source-manifest.json.",
+      "cost": "Creates a dual source of truth (64 .ts files on disk vs. 56 manifest-listed vs. 8 ES-import-only files) and couples TS refactoring to legacy manifest ordering.",
+      "coherenceBenefit": "Prevents orphaned dead TS files and guarantees single tree-shaken esbuild pass per section.",
+      "reversibility": "high",
+      "freedCapabilities": [
+        "infra.runtime.lazy_loader_room_bus_and_shadow",
+        "tuning.grid_resolver.pure_math"
+      ],
+      "risk": "Relaxing R1 without checking reachability from src/ts/index.ts or room entrypoints could allow unused TS modules to accumulate.",
+      "parityVerification": "Replace filename-in-manifest check with reachability check from bundle entry barrels while confirming identical built index.html behavior.",
+      "evidence": [
+        { "file": "tools/ts_module.cjs", "line": 60, "symbol": "compileBundle" },
+        { "file": "tools/ts_module.cjs", "line": 105, "symbol": "__XenTs_" },
+        { "file": "tools/arch_guardrails.cjs", "line": 97, "symbol": "unregisteredTs" },
+        { "file": "tools/arch_guardrails.cjs", "line": 105, "symbol": "R1-ts-runtime-ownership" },
+        { "file": "src/ts/index.ts", "line": 1, "symbol": "__XenCore" }
+      ]
+    },
+    {
+      "id": "bind.ts.room_mirrored_directory_layout",
+      "name": "TS Module Directory Structure Mirroring Legacy UI Rooms",
+      "category": "ts_refactoring_self_audit",
+      "classification": "contingent",
+      "epistemicStatus": "verified_binding",
+      "origin": "Incremental extraction from room files created directories src/ts/{forge,live,melodic,nodal,wave,bass,psylab,xenpolar,multitrack} plus a catch-all src/ts/runtime/ (31 modules).",
+      "necessity": "Helpful during initial extraction to track provenance back to legacy JS files, but contingent as a long-term domain architecture.",
+      "contingency": "Already shows structural friction: (1) src/ts/wave/songStructure.ts is compiled inside js-019-xen-room-lab rather than Wave Editor; (2) 52/56 manifest TS files are bundled eagerly in js-010-main-bundle including nodal, forge, melodic, bass, and multitrack contracts whose UI rooms are lazy; (3) src/ts/runtime/ mixes unrelated domains (drum EQ, spectral stamps, melodic archive, RFL crisis policy, world storage).",
+      "cost": "Risks hardening today's UI room boundaries into the new TypeScript layer, turning TS modernization into a fossilization of historical room splits rather than a clean capability-plane architecture.",
+      "coherenceBenefit": "Easy 1-to-1 lookup from legacy JS room files to their extracted TS counterparts during parallel multi-branch refactoring.",
+      "reversibility": "high",
+      "freedCapabilities": [
+        "wave.analysis.song_structure_taktometer_and_tonal_map",
+        "forge.stamp_library.builtin_and_custom",
+        "rhythm.drums.pattern_manager_and_eq",
+        "rhythm.bass.daw_transforms_and_grid"
+      ],
+      "risk": "Prematurely renaming TS directories during active parallel-branch TS porting would cause severe merge conflicts; reorganization must stay deferred until cross-branch convergence.",
+      "parityVerification": "Re-export capability-plane facades from existing TS modules without moving files first; validate zero import breakage via `npm run typecheck`.",
+      "evidence": [
+        { "file": "src/ts/index.ts", "line": 12, "symbol": "versionedStore" },
+        { "file": "src/rooms/00_song_parts.js", "line": 298, "symbol": "__XenTs_songStructure" },
+        { "file": "tools/build.cjs", "line": 4, "symbol": "__XenCore" }
+      ]
+    },
+    {
+      "id": "bind.tests.vm_textual_source_slicing",
+      "name": "Test Suite Coupled to Raw JS Textual Markers & Manifest Positions",
+      "category": "ts_refactoring_self_audit",
+      "classification": "harmful",
+      "epistemicStatus": "verified_binding",
+      "origin": "Because legacy js-010-main-bundle modules were not ES/CommonJS modules, 236/575 test files execute raw source snippets in Node vm sandboxes; 90 of those slice source files by exact string markers (`indexOf('function p2e(')`, `sliceBetween(...)`) and 41 assert directly on `source-manifest.json`.",
+      "necessity": "Was pragmatic for adding regression tests to unmodularized legacy JS, but is harmful as a permanent test architecture.",
+      "contingency": "Textual slicing locks legacy 2–3 letter minified function names (`p2e`, `due`, `mSe`, `cS`) and exact comment/declaration placement into the test suite.",
+      "cost": "Every readability refactor, function rename, or capability decoupling risks breaking brittle string-index tests even when runtime behavior is 100% identical — actively penalizing architectural simplification.",
+      "coherenceBenefit": "Allows fast Node-only unit verification of concatenated browser scripts without spinning up Chromium.",
+      "reversibility": "medium",
+      "freedCapabilities": [
+        "rhythm.drums.pattern_manager_and_eq",
+        "rhythm.bass.daw_transforms_and_grid",
+        "forge.carrier.projection_and_output_routing",
+        "multitrack.inbox.ingest_and_tempo_detect"
+      ],
+      "risk": "Deleting legacy VM tests before replacing them with behavioral contract tests on typed modules would lose valuable regression coverage.",
+      "parityVerification": "For each migrated subsystem, run old VM-sliced test and new typed-contract test side-by-side on identical input vectors before retiring textual slicing.",
+      "evidence": [
+        { "file": "tests/__audit_merge_manual_centers.test.cjs", "line": 99, "symbol": "function p2e(" },
+        { "file": "tests/audit_1117_capture_pool.test.cjs", "line": 11, "symbol": "const WORKLET=" },
+        { "file": "tests/avalanche_handlers.cjs", "line": 12, "symbol": "function due(e)" },
+        { "file": "tests/bass_tuning_identity.test.cjs", "line": 5, "symbol": "const __XenBassGrid=" },
+        { "file": "tests/ts_mod39_grain_sync_and_diagnostics_parity.test.cjs", "line": 390, "symbol": "grainSyncAndDiagnostics.ts" }
+      ]
+    },
+    {
+      "id": "bind.tooling.arch_check_hardcoded_file_lists",
+      "name": "Architecture Auditor Hardcoding Exact Decomposed Filenames",
+      "category": "ts_refactoring_self_audit",
+      "classification": "contingent",
+      "epistemicStatus": "verified_binding",
+      "origin": "tools/arch_check.cjs enforces valuable invariants (runtime safety, no monoliths >195 KB, compact index.html), but Auditor 3 (`splitCoreFiles`, 26 hardcoded paths) and Auditor 5 (`expectedDocRefs`, 23 hardcoded filename tokens) enforce exact filenames from the first decomposition wave.",
+      "necessity": "Size ceilings and runtime safety rules are essential/productive; hardcoding 26 specific transitional JS filenames is contingent.",
+      "contingency": "If a decomposed JS file is later superseded by a cleaner TypeScript capability module or merged into a cohesive domain package, arch_check.cjs fails on `Missing decomposed module` or `docs/ARCHITECTURE.md is out of sync`.",
+      "cost": "Turns a temporary decomposition milestone into a rigid structural lock that resists deeper consolidation.",
+      "coherenceBenefit": "Prevents accidental re-inlining or silent deletion of recently split core modules.",
+      "reversibility": "high",
+      "freedCapabilities": [
+        "infra.runtime.lazy_loader_room_bus_and_shadow"
+      ],
+      "risk": "Removing filename checks while keeping the global 195 KB non-vendor ceiling and 185 KB directory/section ceilings still preserves full anti-monolith protection.",
+      "parityVerification": "Compare audit findings before and after replacing hardcoded filename arrays with directory/section-level size policies; verify all 6 auditors still catch oversized or unsafe files.",
+      "evidence": [
+        { "file": "tools/arch_check.cjs", "line": 273, "symbol": "splitCoreFiles" },
+        { "file": "tools/arch_check.cjs", "line": 391, "symbol": "expectedDocRefs" },
+        { "file": "tools/arch_check.cjs", "line": 478, "symbol": "lockedCleanCoreModules" }
+      ]
+    },
+    {
+      "id": "bind.audio.browser_gesture_and_param_physics",
+      "name": "Web Audio User-Gesture Unlock, RT Zero-Alloc & Ramp Invariants",
+      "category": "audio_physics",
+      "classification": "essential",
+      "epistemicStatus": "verified_binding",
+      "origin": "Browser autoplay security policies, real-time AudioWorklet thread constraints (no GC/DOM allocations), and Web Audio spec constraints (`exponentialRampToValueAtTime` rejects 0).",
+      "necessity": "Absolute platform physics for glitch-free, cross-browser real-time synthesis and recording.",
+      "contingency": "Non-contingent in live browser playback; only offline rendering (`OfflineAudioContext` / pure JS DSP / native C++ graph) bypasses the user-gesture unlock requirement.",
+      "cost": "Live playback tests and agent runs in browsers require an explicit gesture/resume step or an offline rendering bypass.",
+      "coherenceBenefit": "Prevents browser audio glitches, Firefox AudioParam exceptions, and dropped real-time callbacks (guarded by arch_check.cjs Auditor 1 and arch_guardrails.cjs R2).",
+      "reversibility": "low",
+      "freedCapabilities": [
+        "live.playfield.performance_and_voices",
+        "rfl.scheduler_and_direct_synthesis",
+        "nodal.backend.model_synthesis_and_installation",
+        "psylab.synth.engine_patches_and_fx"
+      ],
+      "risk": "Any agent harness or refactoring that invokes live AudioNodes without separating offline DSP rendering from real-time playback will fail in headless/autoplay-restricted contexts.",
+      "parityVerification": "Enforced continuously by arch_check.cjs `auditRuntimeSafety` and native CTest `rt_callback_budget` (R2).",
+      "evidence": [
+        { "file": "tools/arch_check.cjs", "line": 55, "symbol": "auditRuntimeSafety" },
+        { "file": "tools/arch_check.cjs", "line": 110, "symbol": "exponentialRampToValueAtTime" },
+        { "file": "tools/arch_guardrails.cjs", "line": 113, "symbol": "R2-rt-callback-budget-registered" }
+      ]
+    }
+  ],
+  "freedomMap": [
+    {
+      "id": "freedom.human_ui_vs_machine_addressability",
+      "tension": "Human UI vs. Machine Addressability",
+      "currentlyMissing": "Ability to invoke core musical workflows (record take, compose melodic loop, edit multitrack arrangement, paint spectral transform, analyze Taktometer/song parts) without clicking React buttons, navigating UI rooms, or dismissing window.prompt/confirm modals.",
+      "blockingBindings": [
+        "bind.ui.browser_modal_dialogs",
+        "bind.ui.react_hook_engine_ownership",
+        "bind.bundle.lexical_concatenation_scope",
+        "bind.ui.pointer_bound_spectral_paint"
+      ],
+      "desiredDegreeOfFreedom": "Dual-surface architecture where every musical mutation exists as a pure command/service function first, with React UI and an AI/automation harness acting as equal peer clients."
+    },
+    {
+      "id": "freedom.rooms_vs_capabilities",
+      "tension": "Rooms vs. Capabilities",
+      "currentlyMissing": "Ability to combine capabilities across rooms freely (e.g., run Taktometer/Song Structure on a Master Recorder take or Multitrack clip without loading Lab; apply Psy Lab FX to a Wave Editor region without mounting Psy Lab UI).",
+      "blockingBindings": [
+        "bind.room.analysis_trapped_in_lab",
+        "bind.room.psylab_fx_host_coupling",
+        "bind.ui.room_mount_melodic_export",
+        "bind.ts.room_mirrored_directory_layout"
+      ],
+      "desiredDegreeOfFreedom": "Rooms act as ergonomic visual workspaces (views/presets over capabilities), not as exclusive code-loading or data-ownership silos."
+    },
+    {
+      "id": "freedom.historical_vs_emergent_architecture",
+      "tension": "Historical vs. Emergent Architecture",
+      "currentlyMissing": "Freedom to evolve module boundaries, rename legacy symbols, or consolidate files without tripping 90 textual-marker VM tests, 26 hardcoded arch_check filenames, or dual TS/manifest registration.",
+      "blockingBindings": [
+        "bind.tests.vm_textual_source_slicing",
+        "bind.tooling.arch_check_hardcoded_file_lists",
+        "bind.ts.manifest_dual_registration_and_r1",
+        "bind.storage.legacy_melodic_idb_layers"
+      ],
+      "desiredDegreeOfFreedom": "Invariants test musical and contract behavior (Pitch, Time, Material, Voice, PCM parity, size ceilings), leaving internal file topology and symbol names free to evolve."
+    },
+    {
+      "id": "freedom.speculative_vs_live_state",
+      "tension": "Live Session vs. Speculative / Parallel Evaluation",
+      "currentlyMissing": "Ability for an agent or user to evaluate multiple musical variations, A/B renders, or dry-run arrangements concurrently without mutating global singleton state or writing to live IndexedDB stores.",
+      "blockingBindings": [
+        "bind.runtime.global_singletons",
+        "bind.storage.fragmented_23_idb_catalog",
+        "bind.audio.browser_gesture_and_param_physics"
+      ],
+      "desiredDegreeOfFreedom": "Pure stateless/instanceable engines with injected storage/clock adapters so speculative offline workflows run in isolated memory before explicit user/agent commit."
+    },
+    {
+      "id": "freedom.integration_vs_modularity",
+      "tension": "Tight Studio Cohesion vs. Independent Subsystem Evolution",
+      "currentlyMissing": "Ability to replace or upgrade one subsystem (e.g. XenPolar/Variante, Spectral Paint worker, or Multitrack renderer) against explicit typed contracts without unintended lexical or manifest side effects.",
+      "blockingBindings": [
+        "bind.room.opaque_generated_variante",
+        "bind.bundle.lexical_concatenation_scope",
+        "bind.storage.fragmented_23_idb_catalog"
+      ],
+      "desiredDegreeOfFreedom": "Explicit, versioned cold-plane contracts (`coreContracts.ts` + `units.ts`) governing every cross-subsystem handoff while keeping hot DSP paths zero-overhead."
+    }
+  ],
+  "exploratoryTopologies": [
+    {
+      "id": "topology.capability_planes",
+      "name": "Capability-Plane Architecture (Room-Agnostic Services + Thin Room Views)",
+      "epistemicStatus": "exploratory_topology",
+      "implemented": false,
+      "coreIdea": "Organize XenSonar by 5 horizontal musical planes — (1) Tuning & Time Kernel, (2) Sound Generation & Synthesis Engines, (3) Analysis & Spectral Transformation, (4) Material & Arrangement Graph, (5) Human Room Views & Agent Harness — rather than by UI Rooms I–V.",
+      "solvesBindings": [
+        "bind.room.analysis_trapped_in_lab",
+        "bind.room.psylab_fx_host_coupling",
+        "bind.ts.room_mirrored_directory_layout",
+        "bind.ui.react_hook_engine_ownership"
+      ],
+      "preservesInvariants": [
+        "bind.delivery.single_file_offline_blob_workers",
+        "bind.ts.branded_units_and_core_contracts",
+        "bind.audio.browser_gesture_and_param_physics"
+      ],
+      "tradeoffs": "Requires discipline to keep lazy chunk boundaries aligned with heavy DSP payloads (not just rooms) so initial boot stays fast."
+    },
+    {
+      "id": "topology.command_graph_studio",
+      "name": "Command-and-Artifact Graph Studio (Deterministic Offline Kernel + Live Mirror)",
+      "epistemicStatus": "exploratory_topology",
+      "implemented": false,
+      "coreIdea": "Model every musical action (tune, generate donor, paint spectral field, slice wave, arrange multitrack, mixdown) as a serializable, replayable command node over immutable Material revisions (`coreContracts.ts` Contract 3), making live UI sessions and AI-agent pipelines structurally identical.",
+      "solvesBindings": [
+        "bind.ui.browser_modal_dialogs",
+        "bind.ui.pointer_bound_spectral_paint",
+        "bind.runtime.global_singletons",
+        "bind.storage.fragmented_23_idb_catalog"
+      ],
+      "preservesInvariants": [
+        "bind.ts.branded_units_and_core_contracts",
+        "bind.delivery.single_file_offline_blob_workers"
+      ],
+      "tradeoffs": "Higher conceptual overhead for exploratory real-time live jamming unless live improvisation enters the graph as captured take/event artifacts."
+    },
+    {
+      "id": "topology.dual_kernel_federated_rooms",
+      "name": "Minimal Shared Kernel + Federated Capability Adapters (Incremental Evolution)",
+      "epistemicStatus": "exploratory_topology",
+      "implemented": false,
+      "coreIdea": "Keep existing room chunks and single-file build intact, but extract a thin, frozen Capability Registry (`__XenCapabilities`) and pure domain adapters at the boundary of each room so both React UI and external agents call the exact same headless commands while legacy internals migrate opportunistically.",
+      "solvesBindings": [
+        "bind.bundle.lexical_concatenation_scope",
+        "bind.ui.browser_modal_dialogs",
+        "bind.ts.manifest_dual_registration_and_r1",
+        "bind.tooling.arch_check_hardcoded_file_lists"
+      ],
+      "preservesInvariants": [
+        "bind.delivery.single_file_offline_blob_workers",
+        "bind.ts.branded_units_and_core_contracts",
+        "bind.audio.browser_gesture_and_param_physics"
+      ],
+      "tradeoffs": "Lowest migration risk and zero conflict with parallel branches, though deeper room-ownership couplings (e.g., Lab-trapped analysis) are softened via adapters rather than immediately dissolved."
+    }
+  ],
+  "reversibleExperiments": [
+    {
+      "id": "exp.01_read_only_capability_probe",
+      "name": "Zero-Mutation Read-Only Capability Probe",
+      "epistemicStatus": "proposed_experiment",
+      "implemented": false,
+      "targetBindings": [
+        "bind.bundle.lexical_concatenation_scope",
+        "bind.runtime.global_singletons"
+      ],
+      "hypothesis": "Exposing a read-only, frozen diagnostic snapshot of Tier-1 and Tier-2 state (LiveGrid, LiveTempo, RoomBus status, Material library counts, Multitrack project summary) proves agent observability with zero audio-thread overhead and zero state mutation risk.",
+      "isolationBoundary": "Single additive opt-in read-only adapter module (or browser Playwright evaluation script) that reads existing snapshots without altering any writer path.",
+      "parityGate": "0 console errors, 0 bytes added to hot audio callbacks, `npm run check:arch` 6/6, `arch_guardrails.cjs` 5/5, all 67+ green Node tests unchanged.",
+      "rollbackTrigger": "Any increase in boot latency > 5 ms, any non-frozen mutable reference leak, or any conflict with parallel TS branch symbols."
+    },
+    {
+      "id": "exp.02_prompt_free_multitrack_command_port",
+      "name": "Prompt-Free Multitrack Command Service Adapter",
+      "epistemicStatus": "proposed_experiment",
+      "implemented": false,
+      "targetBindings": [
+        "bind.ui.browser_modal_dialogs"
+      ],
+      "hypothesis": "Separating Multitrack project mutations (rename, remove, set clip source tempo, remove track, unfreeze) into pure command functions invoked by both the React confirmation wrapper and a headless test runner eliminates 6 modal dialog locks without changing human UX.",
+      "isolationBoundary": "Localized to `src/post-oct/032-xen-room-multitrack.js` + `032-xen-room-multitrack-dsp.js`; human UI continues calling `window.prompt`/`window.confirm` before invoking the pure command.",
+      "parityGate": "Identical IndexedDB (`xensonar-multitrack-v1`) project JSON after UI action vs. direct command call; Playwright confirms human prompt/confirm dialogs still appear for interactive clicks.",
+      "rollbackTrigger": "Any behavioral divergence in Multitrack undo, clip linking, or freeze/unfreeze state."
+    },
+    {
+      "id": "exp.03_room_agnostic_song_analysis_chunk",
+      "name": "Room-Agnostic Song Structure & Taktometer Analysis Service",
+      "epistemicStatus": "proposed_experiment",
+      "implemented": false,
+      "targetBindings": [
+        "bind.room.analysis_trapped_in_lab",
+        "bind.ts.room_mirrored_directory_layout"
+      ],
+      "hypothesis": "Detaching `songStructure.ts` (with `meterMap.ts`, `tonalMap.ts`, `partRelations.ts`, `partReturn.ts`) and `__xenSongParts` from `js-019-xen-room-lab` into a dedicated lazy analysis chunk lets Wave Editor, Multitrack, Master Recorder, and agents invoke Taktometer and Song Structure analysis without loading Lab UI.",
+      "isolationBoundary": "New lazy chunk loaded on demand by both Lab (`js-019-xen-room-lab`) and any other consumer via `__XenLazyLoader.loadChunk(...)`.",
+      "parityGate": "100% pass on `song_structure.test.cjs`, `meter_map.test.cjs`, `tonal_map.test.cjs`, `part_relations.test.cjs`, `song_parts.test.cjs`, `song_parts_edit.test.cjs`, and Lab Taktometer E2E.",
+      "rollbackTrigger": "Any scope leak flagged by `arch_check.cjs` Auditor 2 or > 15 KB net growth in `index.html`."
+    },
+    {
+      "id": "exp.04_dual_track_contract_test_migration",
+      "name": "Dual-Track Replacement of Textual VM-Slicing Tests",
+      "epistemicStatus": "proposed_experiment",
+      "implemented": false,
+      "targetBindings": [
+        "bind.tests.vm_textual_source_slicing",
+        "bind.tooling.arch_check_hardcoded_file_lists"
+      ],
+      "hypothesis": "Migrating a pilot cohort of 5 textual-slicing tests (`indexOf('function ...')`) to behavioral contract tests against typed TS exports while preserving identical test vectors proves we can retire brittle textual bindings without losing regression safety.",
+      "isolationBoundary": "Test-only pilot (`tests/`) running old and new test suites side-by-side on identical fixtures until parity is empirically proven.",
+      "parityGate": "New contract tests fail on every seeded bug caught by the legacy VM-sliced tests (mutation-check parity) and pass after renaming internal JS helpers.",
+      "rollbackTrigger": "Any regression blind spot where a seeded defect is caught by the legacy VM test but missed by the typed contract test."
+    },
+    {
+      "id": "exp.05_headless_recorder_and_rfl_controller",
+      "name": "Headless Controller Extraction Behind useSyncExternalStore",
+      "epistemicStatus": "proposed_experiment",
+      "implemented": false,
+      "targetBindings": [
+        "bind.ui.react_hook_engine_ownership",
+        "bind.runtime.global_singletons"
+      ],
+      "hypothesis": "Extracting Master Recorder (`Dve` in `03_recorder.js`) into a plain `createMasterRecorderController(deps)` factory consumed by a thin React hook mirrors the already-proven `createLongPcmStreamPlayer` pattern in the same file, unlocking headless take capture.",
+      "isolationBoundary": "Confined to `src/audio/03_recorder.js`; external React props and UI behavior remain 100% unchanged.",
+      "parityGate": "Bit-identical WAV/FLAC take export and identical IndexedDB long-session chunks (`xensonar-master-long-sessions-v1`) between UI button recording and headless controller API.",
+      "rollbackTrigger": "Any React render-loop regression, stale ref during take stop/export, or Web Audio lifecycle leak."
+    }
+  ]
+}

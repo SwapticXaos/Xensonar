@@ -113,3 +113,48 @@ Every entry point recorded in `docs/agent-harness/capabilities.json` was validat
 - File existence check for 100% of referenced `entryPoints[].file` paths.
 - Line-bounds and symbol-substring presence verification within ±2 lines of every cited `entryPoints[].line`.
 - Confirmation that no runtime files were touched during this phase.
+
+---
+
+## 6. Phase II Addendum — Architectural Binding Audit & Degrees-of-Freedom Evidence
+
+Phase II extended `docs/agent-harness/` (strictly preserving zero edits outside `docs/agent-harness/` and identical `index.html` SHA-256 `a6e3abf0afe23f4dbb3774ad1b50b099efffe405f2b21159a2ae6a8cd1bcca09`) with three empirically grounded artifacts:
+
+1. **`docs/agent-harness/BINDING_AUDIT.md`** — 9-axis audit and 6-type classification (`essential`, `productive`, `contingent`, `obsolete`, `harmful`, `ununderstood`) across **18** architectural bindings, including a dedicated TypeScript refactoring process self-audit (`src/ts/**`, `tools/ts_module.cjs`, `tools/arch_guardrails.cjs`, `tools/arch_check.cjs`, and VM-slicing tests).
+2. **`docs/agent-harness/bindings.json`** — Machine-readable inventory of all 18 audited bindings, 5 freedom axes, 3 exploratory topologies (`implemented: false`), and 5 reversible experiments (`implemented: false`).
+3. **`docs/agent-harness/FREEDOM_AND_EXPERIMENTS.md`** — Degrees-of-Freedom Map, Blind Architecture Discovery comparing 3 non-dogmatic topologies, 5 reversible experiments with empirical parity gates and rollback triggers, and the 6-gate Adaptive Integration Policy.
+
+### Phase II Quantitative Empirical Measurements
+- **Modal Dialog Coupling:** `36` synchronous `window.prompt` / `window.confirm` calls verified across non-vendor `src/`.
+- **TypeScript Topology Split:** `64` `.ts` files on disk under `src/ts/`, `56` registered directly in `source-manifest.json` (`52` in `js-010-main-bundle`, `4` across room chunks), and `8` ES-import-only / barrel files (`index.ts`, `stableIdentity.ts`, `carrierReading.ts`, `carrierWindowPlans.ts`, `meterMap.ts`, `partRelations.ts`, `partReturn.ts`, `tonalMap.ts`).
+- **Test-to-Source Textual Coupling:** Out of `575` JS/CJS files in `tests/`, `236` execute raw source in Node `vm.runIn*`/`vm.Script`, `90` slice source via textual markers (`sliceBetween` / `indexOf('function ...')`), and `41` assert directly on `source-manifest.json`.
+- **Automated Phase II Validation:** Programmatically verified JSON syntax, 100% `freedCapabilities` ID cross-references against `capabilities.json`, 100% file/line/symbol existence within ±2 lines across all binding evidence entries, unchanged `index.html` SHA-256, and `node tools/build.cjs --check` exit code `0`.
+
+---
+
+## 7. Phase III Addendum — Native C++20 Core (`libxg`), Web-to-Native Bridge, Dual Desktop Hosts & CLAP Layer
+
+Phase III audited the previously unmapped `native/` codebase (`96` files, `46,635` lines, `1,890.6 KB`) and all `32` `src/` files consuming `window.__XenDesktop` / `__xenDesktopToken`, strictly inside `docs/agent-harness/` with zero repository runtime mutations:
+
+1. **`docs/agent-harness/NATIVE_BRIDGE_AUDIT.md`** — Standalone empirical Erkenntnispapier documenting the 5-layer hybrid architecture (`libxg`, JUCE `LocalServer`, Electron `--engine-only` sidecar, WebView shims, and `XenSonar.clap`), live C++20 + Node experimental results, 5 structural drifts/asymmetries, and 5 reversible experiments (`exp.n01`–`exp.n05`).
+2. **`docs/agent-harness/native_audit.json`** — Machine-readable inventory of subtree footprints, the 16-route `/__xen_*` contract diff (`11` declared in `coreContracts.ts` vs. `16` served in `LocalServer.cpp`), 13-worklet JS/C++ parity map, 5-offline-kernel C-ABI coverage, 18 live test runs, 6 verified bindings, and 5 proposed experiments.
+
+### Phase III Live Experimental Record (Ephemeral `/tmp` Build, Deleted After Run)
+- **C++20 `libxg_nojsc` + `XenSonar.clap`:** All `18` translation units compiled cleanly (`-std=c++20 -O2 -fPIC -DXG_HAVE_JSC=0`, 0 warnings/errors), `XenSonar.clap` linked (`1,390,248` bytes), and **10/10** official C++20 suites passed (`168,129` P14–P16 protocol checks + live `dlopen` of `com.xensonar.psylab` and `com.xensonar.myzelg`).
+- **Node.js Native/Bridge Suite:** **6/8** passed (`cpp_core_abi_and_clap`, `desktop_bridge_p10`, `native_transport_order`, `worklet_probe_p11a`, `arch_pilots_a01_a06` [17/17], `arch_guardrails` [5/5]); **2/8** failed solely on stripped `+x` mode bits in container snapshots (`desktop_live_latency.test.cjs:479` [36/37], `desktop_linux_parity.test.cjs:446` [22/23]).
+
+---
+
+## 8. Phase IV Addendum — Spectral Forge Multi-Engine Resynthesis & Dual-Donor Ecology
+
+Phase IV audited the entire Spectral Forge subsystem (`139` files, `49,949` lines, `2,107.5 KB` across `src/forge/`, `src/app/forge/`, `src/ts/forge/`, `src/05_dual_donor.js`, `src/rooms/04_lab_dual_donor_workbench.js`, and `src/rooms/00_dual_aligned_dsp.js`), strictly inside `docs/agent-harness/` with zero runtime mutations:
+
+1. **`docs/agent-harness/FORGE_ECOLOGY_AUDIT.md`** — Standalone empirical Erkenntnispapier mapping all **8** coexisting resynthesis engine lineages (`revised/` & `original/` Gestalt/Material, Hybrid/Cecilia, Pure Dieter, Dual Donor, Emilia, Fractalia, Rich Transfer), the **7**-section eager-vs-lazy split (`890.0 KB` / `43.0%` eager vs. `1,180.3 KB` / `57.0%` lazy), **6** audited structural bindings, and **5** reversible experiments (`exp.f01`–`exp.f05`).
+2. **`docs/agent-harness/forge_audit.json`** — Machine-readable inventory cross-linked to `capabilities.json` with exact `file:line:symbol` evidence across all bindings and worker spawners.
+
+### Phase IV Live Experimental Record
+- **18/18** core Forge/Donor/Worker/TS-Parity Node suites PASSED (`100%`), including `dual_donor_aligned.test.cjs` (`10/10`, `26.2 s`), `forge_emilia_carrier_worker.test.cjs` (`3/3`, `37.6 s`), and `forge_pink_transfer.test.cjs` (`8/8`, `505 ms` — currently missing from `GREEN_NODE_TESTS.txt`).
+- **Key Structural Discoveries:** Inverted Dual Donor dependency (`__F35636DualDSP` in `forge-engines` requires registration from `js-019-xen-room-lab`), 23-file hand-split CommonJS `module_bundle/` with `.toString()` micro-loader, retained `original/` DSP serialized alongside `revised/` in `__F352WorkerScript()`, 5 separate Blob Worker spawners, and the already-existing lazy global `__SpectralForgeF35` super-facade.
+
+
+

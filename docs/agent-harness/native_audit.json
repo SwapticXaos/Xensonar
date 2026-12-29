@@ -1,0 +1,257 @@
+{
+  "schemaVersion": "1.0.0-phase3",
+  "generatedAt": "2026-12-26T10:36:00-08:00",
+  "project": "XenSonar",
+  "phase": "Phase III — Underexposed Territory Audit: Native C++20 Audio Core (libxg), Web-to-Native Bridge, Dual Desktop Hosts & CLAP Plugins",
+  "workspaceBaseline": {
+    "indexHtmlBytes": 11025972,
+    "indexHtmlSha256": "a6e3abf0afe23f4dbb3774ad1b50b099efffe405f2b21159a2ae6a8cd1bcca09",
+    "nativeTotalFiles": 96,
+    "nativeTotalLines": 46635,
+    "nativeTotalKb": 1890.6,
+    "srcFilesConsumingDesktopBridge": 32
+  },
+  "subtrees": [
+    { "path": "native/graph", "files": 49, "lines": 27790, "sizeKb": 1103.2, "role": "JUCE-free C++20 real-time audio graph, 13 native worklets, 5 offline DSP kernels, C ABI & WASM bridge" },
+    { "path": "native/desktop/Source", "files": 31, "lines": 9596, "sizeKb": 410.3, "role": "JUCE native desktop shell, LocalServer (16 /__xen_* routes), VST3/LV2/AU host, NativeAudioHost" },
+    { "path": "native/desktop/Resources", "files": 5, "lines": 4042, "sizeKb": 187.4, "role": "WebView shims: native_audio_shim.js, desktop_bridge.js, native_audio_transport.js, worklet URL policy" },
+    { "path": "native/desktop/electron", "files": 4, "lines": 3404, "sizeKb": 125.4, "role": "Chromium/Electron desktop shell spawning JUCE binary in --engine-only mode + Library Vault & updater" },
+    { "path": "native/plugin/clap", "files": 6, "lines": 1711, "sizeKb": 59.4, "role": "Standalone JUCE-free CLAP 1.2 multi-plugin bundle (XenSonar PsyLab + XenSonar Myzel-G)" },
+    { "path": "native/dsp", "files": 1, "lines": 92, "sizeKb": 4.9, "role": "Shared native FFT reference kernel (xen_fft.cpp)" }
+  ],
+  "rpcRouteAudit": {
+    "declaredInCoreContracts": 11,
+    "actualInLocalServer": 16,
+    "missingFromCoreContracts": [
+      "/__xen_dsp_cancel",
+      "/__xen_pcm",
+      "/__xen_rpc",
+      "/__xen_rpc_batch",
+      "/__xen_selftest_trace"
+    ],
+    "routes": [
+      { "path": "/__xen_save", "inCoreContracts": true, "inLocalServer": true, "inMainCpp": true, "inElectronPreload": false, "maxBodyBytes": 536870912, "magic": null },
+      { "path": "/__xen_buffer", "inCoreContracts": true, "inLocalServer": true, "inMainCpp": true, "inElectronPreload": false, "maxBodyBytes": 268435456, "magic": null },
+      { "path": "/__xen_blob", "inCoreContracts": true, "inLocalServer": true, "inMainCpp": true, "inElectronPreload": false, "maxBodyBytes": 268435456, "magic": null },
+      { "path": "/__xen_dsp_stretch", "inCoreContracts": true, "inLocalServer": true, "inMainCpp": true, "inElectronPreload": false, "maxBodyBytes": 268435456, "magic": "XSTR" },
+      { "path": "/__xen_dsp_morph", "inCoreContracts": true, "inLocalServer": true, "inMainCpp": true, "inElectronPreload": false, "maxBodyBytes": 536870912, "magic": "XMRP" },
+      { "path": "/__xen_dsp_extract", "inCoreContracts": true, "inLocalServer": true, "inMainCpp": true, "inElectronPreload": false, "maxBodyBytes": 536870912, "magic": "XEXT" },
+      { "path": "/__xen_dsp_timbre", "inCoreContracts": true, "inLocalServer": true, "inMainCpp": true, "inElectronPreload": false, "maxBodyBytes": 536870912, "magic": "XTMB" },
+      { "path": "/__xen_dsp_spectrogram", "inCoreContracts": true, "inLocalServer": true, "inMainCpp": true, "inElectronPreload": false, "maxBodyBytes": 536870912, "magic": "XSPC" },
+      { "path": "/__xen_encode_flac", "inCoreContracts": true, "inLocalServer": true, "inMainCpp": true, "inElectronPreload": false, "maxBodyBytes": 536870912, "magic": null },
+      { "path": "/__xen_decode", "inCoreContracts": true, "inLocalServer": true, "inMainCpp": true, "inElectronPreload": false, "maxBodyBytes": 536870912, "magic": null },
+      { "path": "/__xen_vst_render", "inCoreContracts": true, "inLocalServer": true, "inMainCpp": true, "inElectronPreload": false, "maxBodyBytes": 536870912, "magic": null },
+      { "path": "/__xen_dsp_cancel", "inCoreContracts": false, "inLocalServer": true, "inMainCpp": true, "inElectronPreload": false, "maxBodyBytes": 65536, "magic": null },
+      { "path": "/__xen_pcm", "inCoreContracts": false, "inLocalServer": true, "inMainCpp": true, "inElectronPreload": false, "maxBodyBytes": 16777216, "magic": null },
+      { "path": "/__xen_rpc", "inCoreContracts": false, "inLocalServer": true, "inMainCpp": true, "inElectronPreload": true, "maxBodyBytes": 16777216, "magic": null },
+      { "path": "/__xen_rpc_batch", "inCoreContracts": false, "inLocalServer": true, "inMainCpp": true, "inElectronPreload": true, "maxBodyBytes": 16777216, "magic": null },
+      { "path": "/__xen_selftest_trace", "inCoreContracts": false, "inLocalServer": true, "inMainCpp": false, "inElectronPreload": false, "maxBodyBytes": null, "magic": null }
+    ]
+  },
+  "workletParity": {
+    "nativeCppWorkletCount": 13,
+    "nativeWorkletsWithJsTwins": [
+      "xensonar-raw-resident-v1",
+      "xen-drum-voices",
+      "xen-bass-voices",
+      "xensonar-eq-live-v2",
+      "xensonar-particle-resident-v1",
+      "xen-nodal-hold-pcm-nh01",
+      "xen-lane-time-pitch-v1",
+      "xen-material-phase-v1",
+      "xensonar-myzel-g",
+      "xen-psylab-v1",
+      "xensonar-master-pcm-v2",
+      "xensonar-stems-pcm-v1",
+      "xen-mt-capture"
+    ],
+    "jsOnlyWorkletsWithoutCppTwin": [
+      { "name": "xensonar-c11-host", "file": "src/audio/entrophon/02_worklet_and_voice_backend.js", "line": 8 },
+      { "name": "xensonar-wave-starter-shadow-pilot", "file": "src/audio/04_wave_worklet.js", "line": 20 },
+      { "name": "xensonar-blob-worklet-smoke-probe", "file": "src/runtime/instrument/02_observation_and_sample_storage.js", "line": 1579 }
+    ]
+  },
+  "offlineKernelAbiCoverage": [
+    { "kernel": "xg_stretch.cpp", "route": "/__xen_dsp_stretch", "magic": "XSTR", "inCApi": true, "cApiSymbol": "xg_dsp_stretch_hybrid", "inWasmBridge": true },
+    { "kernel": "xg_morph.cpp", "route": "/__xen_dsp_morph", "magic": "XMRP", "inCApi": true, "cApiSymbol": "xg_dsp_morph_xmrp_v1", "inWasmBridge": false },
+    { "kernel": "xg_spectrogram.cpp", "route": "/__xen_dsp_spectrogram", "magic": "XSPC", "inCApi": true, "cApiSymbol": "xg_dsp_spectrogram_xspc_v1", "inWasmBridge": false },
+    { "kernel": "xg_timbre.cpp", "route": "/__xen_dsp_timbre", "magic": "XTMB", "inCApi": false, "cApiSymbol": null, "inWasmBridge": false },
+    { "kernel": "xg_extract.cpp", "route": "/__xen_dsp_extract", "magic": "XEXT", "inCApi": false, "cApiSymbol": null, "inWasmBridge": false }
+  ],
+  "liveExperimentalRuns": {
+    "executionDate": "2026-12-26",
+    "environment": "Linux x86_64 sandbox, g++ C++20, Node.js v22.24.0, isolated /tmp build directory (deleted after run), zero repository mutations",
+    "cppLibxgNoJscBuild": {
+      "status": "PASS",
+      "translationUnits": 18,
+      "compileFlags": "-std=c++20 -O2 -fPIC -fno-fast-math -ffp-contract=off -DXG_HAVE_JSC=0",
+      "durationMs": 33343,
+      "archiveSizeBytes": 2726297,
+      "clapBundleSizeBytes": 1390248,
+      "clapPluginsExported": ["com.xensonar.psylab", "com.xensonar.myzelg"]
+    },
+    "cppSuites": [
+      { "target": "xg_rt_callback_budget", "status": "PASS", "durationMs": 6136, "note": "RT callback budget PASS (zero audio-thread allocations)" },
+      { "target": "xg_offline_kernels", "status": "PASS", "durationMs": 845, "note": "Stretch attack peak offset 0 samples at 0.65x and 1.5x" },
+      { "target": "xg_fft_accel_contracts", "status": "PASS", "durationMs": 373, "note": "FFT backend contracts passed; selected=3" },
+      { "target": "xg_offline_budget_and_protocols", "status": "PASS", "durationMs": 1294, "note": "All 168129 P14-P16 offline budget & protocol checks passed" },
+      { "target": "xg_core_abi_and_clap + dlopen(XenSonar.clap)", "status": "PASS", "durationMs": 123, "note": "C ABI + WASM flat stretch + live CLAP 1.2 multi-plugin dlopen green" },
+      { "target": "xg_scheduled_targets", "status": "PASS", "durationMs": 61, "note": "AudioParam scheduling parity green" },
+      { "target": "xg_resource_lifetime", "status": "PASS", "durationMs": 155, "note": "Deterministic resource cleanup green" },
+      { "target": "xg_partial_render", "status": "PASS", "durationMs": 65, "note": "Partial block render green" },
+      { "target": "xg_fluid_p1_isolation", "status": "PASS", "durationMs": 191, "note": "Fluid P1 isolation green" },
+      { "target": "xg_fluid_p2_workflow", "status": "PASS", "durationMs": 104, "note": "Fluid P2 workflow green" }
+    ],
+    "nodeSuites": [
+      { "file": "tests/cpp_core_abi_and_clap.test.cjs", "status": "PASS", "durationMs": 140, "note": "C ABI / JS PARAMS mirror & CLAP contract checks green" },
+      { "file": "tests/desktop_bridge_p10.test.cjs", "status": "PASS", "durationMs": 261, "note": "Desktop bridge P10 checks green" },
+      { "file": "tests/native_transport_order.test.cjs", "status": "PASS", "durationMs": 178, "note": "Strict per-context native transport ordering green" },
+      { "file": "tests/worklet_probe_p11a.test.cjs", "status": "PASS", "durationMs": 86, "note": "Worklet probe P11A checks green" },
+      { "file": "tests/arch_pilots_a01_a06.test.cjs", "status": "PASS", "durationMs": 18000, "note": "17/17 A01-A06 architecture pilot checks passed" },
+      { "file": "tools/arch_guardrails.cjs", "status": "PASS", "durationMs": 98, "note": "5/5 architectural guardrails green" },
+      { "file": "tests/desktop_live_latency.test.cjs", "status": "FAIL", "durationMs": 605, "note": "36/37 subtests passed; 1 failed (:479 postinst must be executable on container snapshot)" },
+      { "file": "tests/desktop_linux_parity.test.cjs", "status": "FAIL", "durationMs": 24789, "note": "22/23 subtests passed; 1 failed (:446 install.sh must be executable on container snapshot)" }
+    ]
+  },
+  "bindings": [
+    {
+      "id": "bind.native.rpc_inventory_drift_11_vs_16",
+      "name": "NativeRPC TypeScript Contract Missing 5 Active LocalServer Routes",
+      "classification": "harmful",
+      "epistemicStatus": "verified_binding",
+      "summary": "src/ts/runtime/coreContracts.ts claims a complete 11-route /__xen_* inventory, while LocalServer.cpp and Main.cpp serve 16 routes (missing /__xen_dsp_cancel, /__xen_pcm, /__xen_rpc, /__xen_rpc_batch, /__xen_selftest_trace).",
+      "reversibility": "high",
+      "evidence": [
+        { "file": "src/ts/runtime/coreContracts.ts", "line": 8, "symbol": "11-route /__xen_*" },
+        { "file": "src/ts/runtime/coreContracts.ts", "line": 431, "symbol": "NATIVE_RPC_INVENTORY" },
+        { "file": "native/desktop/Source/LocalServer.cpp", "line": 273, "symbol": "/__xen_pcm" },
+        { "file": "native/desktop/Source/LocalServer.cpp", "line": 283, "symbol": "/__xen_dsp_cancel" },
+        { "file": "native/desktop/Source/Main.cpp", "line": 978, "symbol": "/__xen_rpc" },
+        { "file": "native/desktop/electron/preload.js", "line": 77, "symbol": "/__xen_rpc_batch" }
+      ]
+    },
+    {
+      "id": "bind.native.c_abi_offline_kernel_gap",
+      "name": "Incomplete Offline DSP Coverage in Portable C ABI & WASM Bridge",
+      "classification": "contingent",
+      "epistemicStatus": "verified_binding",
+      "summary": "All 5 offline C++ DSP kernels are unified under OfflinePool::global() and LocalServer, yet xg_c_api.h exports only 3 (stretch, morph, spectrogram — omitting timbre XTMB and extract XEXT) and xg_wasm_bridge.cpp wraps only stretch.",
+      "reversibility": "high",
+      "evidence": [
+        { "file": "native/graph/xg_c_api.h", "line": 201, "symbol": "xg_dsp_stretch_hybrid" },
+        { "file": "native/graph/xg_c_api.h", "line": 207, "symbol": "xg_dsp_morph_xmrp_v1" },
+        { "file": "native/graph/xg_c_api.h", "line": 211, "symbol": "xg_dsp_spectrogram_xspc_v1" },
+        { "file": "native/graph/xg_wasm_bridge.cpp", "line": 24, "symbol": "xg_wasm_stretch_flat" },
+        { "file": "tools/arch_guardrails.cjs", "line": 126, "symbol": "xg_timbre.cpp" }
+      ]
+    },
+    {
+      "id": "bind.native.dual_desktop_host_asymmetry",
+      "name": "Dual Desktop Host Split (Electron + JUCE Sidecar vs. JUCE WebView)",
+      "classification": "contingent",
+      "epistemicStatus": "verified_binding",
+      "summary": "Electron spawns the JUCE binary with --engine-only for native DSP/VST/FLAC while exclusively exposing Library Vault filesystem sync; JUCE WebView carries a 2,144-line Web Audio monkey-patch shim and WebKitGTK data-URI worklet rewrite.",
+      "reversibility": "medium",
+      "evidence": [
+        { "file": "native/desktop/electron/main.js", "line": 886, "symbol": "--engine-only" },
+        { "file": "native/desktop/Resources/desktop_bridge.js", "line": 744, "symbol": "__xenDesktopRuntime" },
+        { "file": "native/desktop/Resources/desktop_bridge.js", "line": 863, "symbol": "xenLibraryInfo" },
+        { "file": "native/desktop/Resources/native_audio_shim.js", "line": 1, "symbol": "NATIVE-GRAPH-01" },
+        { "file": "native/desktop/Resources/desktop_worklet_url_policy.js", "line": 1, "symbol": "WebKit bug 328050" }
+      ]
+    },
+    {
+      "id": "bind.native.parallel_js_cpp_dsp_duplication",
+      "name": "Dual-Implementation Maintenance of 13 Worklets & 5 Offline DSP Kernels",
+      "classification": "contingent",
+      "epistemicStatus": "verified_binding",
+      "summary": "13 hot-path AudioWorklets and 5 offline DSP kernels are maintained in both JS (browser/offline index.html) and C++20 (libxg), creating ongoing parity burden (e.g., manual PARAMS mirror comment in xg_c_api.cpp:42).",
+      "reversibility": "low",
+      "evidence": [
+        { "file": "native/graph/xg_native_worklets.cpp", "line": 4610, "symbol": "isNativeWorkletName" },
+        { "file": "native/graph/xg_c_api.cpp", "line": 23, "symbol": "kNativeWorkletNames" },
+        { "file": "native/graph/xg_c_api.cpp", "line": 42, "symbol": "Exact mirror of PARAMS" },
+        { "file": "native/graph/CMakeLists.txt", "line": 42, "symbol": "XG_HAVE_JSC=0" }
+      ]
+    },
+    {
+      "id": "bind.native.libxg_clean_headless_core",
+      "name": "JUCE-Free, RT-Safe C++20 libxg Engine & CLAP 1.2 Core ABI",
+      "classification": "essential",
+      "epistemicStatus": "verified_binding",
+      "summary": "libxg compiles cleanly without JUCE or JavaScriptCore (10/10 C++20 test suites green, XenSonar.clap loads cleanly via dlopen) and already exposes a headless JSON graph + binary state C ABI suitable for plugins, WASM, and browserless CLI/agent rendering.",
+      "reversibility": "low",
+      "evidence": [
+        { "file": "native/graph/xg_c_api.h", "line": 4, "symbol": "CORE-ABI-01" },
+        { "file": "native/graph/xg_c_api.h", "line": 119, "symbol": "xg_engine_submit_json" },
+        { "file": "native/plugin/clap/xensonar_clap_bundle.cpp", "line": 1, "symbol": "XenSonar.clap" },
+        { "file": "native/plugin/clap/CMakeLists.txt", "line": 19, "symbol": "XENSONAR_CLAP_BUNDLE=1" }
+      ]
+    },
+    {
+      "id": "bind.native.packaging_exec_bit_test_fragility",
+      "name": "Desktop Packaging Tests Hard-Failing on Container Snapshot Exec Bits",
+      "classification": "harmful",
+      "epistemicStatus": "verified_binding",
+      "summary": "While tools/arch_guardrails.cjs:165 degrades missing +x bits on container snapshots to nonExecAdvisory, tests/desktop_live_latency.test.cjs:479 and tests/desktop_linux_parity.test.cjs:446 hard-fail on postinst and install.sh mode bits.",
+      "reversibility": "high",
+      "evidence": [
+        { "file": "tools/arch_guardrails.cjs", "line": 165, "symbol": "nonExecAdvisory" },
+        { "file": "tests/desktop_live_latency.test.cjs", "line": 479, "symbol": "postinst must be executable" },
+        { "file": "tests/desktop_linux_parity.test.cjs", "line": 446, "symbol": "install.sh must be executable" }
+      ]
+    }
+  ],
+  "proposedExperiments": [
+    {
+      "id": "exp.n01_unify_native_rpc_contract_16_routes",
+      "name": "Synchronize coreContracts.ts NATIVE_RPC_INVENTORY to All 16 Active Routes",
+      "epistemicStatus": "proposed_experiment",
+      "implemented": false,
+      "targetBindings": ["bind.native.rpc_inventory_drift_11_vs_16"],
+      "hypothesis": "Adding /__xen_dsp_cancel, /__xen_pcm, /__xen_rpc, /__xen_rpc_batch, and /__xen_selftest_trace (with exact LocalServer.cpp maxBodyBytes limits) and asserting 1-to-1 equality against LocalServer.cpp eliminates silent contract drift.",
+      "parityGate": "arch_pilots_a01_a06.test.cjs passes with 16-route check matching LocalServer.cpp:273-287 and :348-352 byte limits.",
+      "rollbackTrigger": "Any consumer test assuming NATIVE_RPC_INVENTORY.length === 11 without migration."
+    },
+    {
+      "id": "exp.n02_complete_c_abi_timbre_extract",
+      "name": "Expose xg_timbre (XTMB) & xg_extract (XEXT) in xg_c_api.h + WASM Bridge",
+      "epistemicStatus": "proposed_experiment",
+      "implemented": false,
+      "targetBindings": ["bind.native.c_abi_offline_kernel_gap"],
+      "hypothesis": "Adding xg_dsp_timbre_xtmb_v1 and xg_dsp_extract_xext_v1 to xg_c_api.h completes 5/5 offline kernel parity across Desktop, WASM, and CLI hosts.",
+      "parityGate": "All 10 C++20 suites + new XTMB/XEXT round-trip checks in core_abi_and_clap.cpp match LocalServer Main.cpp output bit-for-bit.",
+      "rollbackTrigger": "Any ABI break to XG_C_API_VERSION 1 existing structs or > 20 KB WASM growth."
+    },
+    {
+      "id": "exp.n03_browserless_libxg_agent_renderer",
+      "name": "Browserless CLI / Agent Audio Render Probe via libxg_nojsc + Record Transport",
+      "epistemicStatus": "proposed_experiment",
+      "implemented": false,
+      "targetBindings": ["bind.native.libxg_clean_headless_core"],
+      "hypothesis": "Pairing native_audio_shim.js's record transport (or direct xg_engine_submit_json / xg_psylab_* / xg_myzel_* calls) with xg_render lets an AI agent render real XenSonar stereo PCM headlessly in < 200 ms without launching Chromium or clicking UI.",
+      "parityGate": "Rendered stereo WAV from libxg_nojsc matches Chromium Web Audio render within existing A/B tolerance and passes xg_rt_callback_budget.",
+      "rollbackTrigger": "Divergence in worklet state initialization between browser JS and C++20 native worklets."
+    },
+    {
+      "id": "exp.n04_single_source_param_schema_codegen",
+      "name": "Single-Source Parameter Schema Verification for JS, C++20 & CLAP",
+      "epistemicStatus": "proposed_experiment",
+      "implemented": false,
+      "targetBindings": ["bind.native.parallel_js_cpp_dsp_duplication"],
+      "hypothesis": "Extending cpp_core_abi_and_clap.test.cjs to cross-check all 13 native worklet message schemas (not just PsyLab/Myzel PARAMS) prevents silent JS-vs-C++ protocol drift before attempting full WASM unification.",
+      "parityGate": "100% automated schema match across JS registerProcessor hosts and xg_native_worklets.cpp parsers.",
+      "rollbackTrigger": "False positives from intentionally desktop-only diagnostic fields."
+    },
+    {
+      "id": "exp.n05_snapshot_aware_exec_bit_policy",
+      "name": "Align Desktop Packaging Tests With arch_guardrails.cjs nonExecAdvisory Policy",
+      "epistemicStatus": "proposed_experiment",
+      "implemented": false,
+      "targetBindings": ["bind.native.packaging_exec_bit_test_fragility"],
+      "hypothesis": "Separating strict Linux release-packaging mode from container-snapshot mode (matching arch_guardrails.cjs:165) eliminates false-red desktop test failures in cloud sandboxes while keeping release builds 100% strict.",
+      "parityGate": "desktop_live_latency.test.cjs (37/37) and desktop_linux_parity.test.cjs (23/23) pass in snapshot mode while still failing when XEN_STRICT_PACKAGING=1 is set and +x is missing.",
+      "rollbackTrigger": "Any real Linux DEB/install.sh packaging regression slipping past CI."
+    }
+  ]
+}
