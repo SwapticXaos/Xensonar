@@ -142,3 +142,18 @@ test('changed returns keep their letter and say how they relate', () => {
     'ABABCB',
   );
 });
+
+test('symmetric chords preserve a return without inventing a unique transposition', () => {
+  // Diminished sevenths repeat every three semitones. Four shifts fit equally well.
+  const phrase = (shift) => [0, 1, 2, 1, 0, 2, 2, 0].map((root) =>
+    [0, 3, 6, 9].map((note) => (note + root + shift) % 12));
+  for (const shift of [1, 4, 7, 10]) {
+    const pair = compare(phrase(0), phrase(shift));
+    assert.equal(pair.harmony.distance, pair.harmony.runnerUp);
+    const v = relations.judge(1.5, pair);
+    assert.deepEqual([v.kind, v.confidence, v.transpose, v.ambiguousTranspose],
+      ['variant', 'open', 0, true]);
+  }
+  const ordinary = relations.judge(1.5, compare(cycle([vi, IV, I, V]), cycle([vi, IV, I, V], 2)));
+  assert.deepEqual([ordinary.transpose, ordinary.confidence], [2, 'likely']);
+});

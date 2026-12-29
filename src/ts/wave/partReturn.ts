@@ -160,6 +160,7 @@ export type PartRelationAmbiguity =
   | 'missing-chroma'
   | 'missing-tonal'
   | 'borderline-similarity'
+  | 'ambiguous-transposition'
   | 'indirect-grouping'
   | 'non-12-edo-tonal-unmapped';
 
@@ -357,7 +358,8 @@ export function describePartReturn(
   }
 
   if (link && reference && reference.id === link.to) {
-    if (link.confidence === 'open') ambiguities.push('indirect-grouping');
+    if (link.ambiguousTranspose) ambiguities.push('ambiguous-transposition');
+    else if (link.confidence === 'open') ambiguities.push('indirect-grouping');
     if (link.kind === 'variant') {
       if (link.transpose) changes.push('transposed');
       else if (link.changed.includes('timbre')) changes.push('sound');

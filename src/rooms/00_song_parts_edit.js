@@ -98,7 +98,7 @@ function __xenSongPartsEditFactory(storage=null){
  const markedTag=p=>p.label+(p.repeats>1?p.occ:'')+(p.mark||'')+unsure(p)+(p.isDuplicate?'*':'');
  function relationText(p,parts){
   const q=referenceOf(p,parts),r=p.relation;if(!q||r.kind!=='variant')return '';
-  const to=displayName(q),why=r.transpose?'same chords, '+(r.transpose>0?'+':'−')+Math.abs(r.transpose)+' semitone'+(Math.abs(r.transpose)>1?'s':'')
+  const to=displayName(q),why=r.ambiguousTranspose?'several transpositions fit equally well':r.transpose?'same chords, '+(r.transpose>0?'+':'−')+Math.abs(r.transpose)+' semitone'+(Math.abs(r.transpose)>1?'s':'')
    :r.changed?.includes('timbre')?'same chords, different sound':r.changed?.includes('harmony')?'similar sound, different chords'
    :r.confidence==='open'?'grouped through other '+p.label+' parts, not by direct comparison':'';
   return 'variant of '+to+(why?': '+why:'')+(r.byUser?' (confirmed)':r.confidence==='open'?' (uncertain)':'');
@@ -374,19 +374,7 @@ function __xenSongPartsEditFactory(storage=null){
    return out.sort((a,b)=>a-b);
   };
   const nextGrid=grid?{...grid,bars:remapLines(grid.bars),segments:remapLines(grid.segments)}:null;
-  let nextChroma=keyChroma;
-  if(keyChroma?.v?.length&&keyChroma.hopSec>0){
-   const hop=keyChroma.hopSec,nBins=Math.floor(keyChroma.v.length/12),outV=new Array(nBins*12).fill(0),cents=[];
-   for(let b=0;b<nBins;b++){
-    const t=(b+.5)*hop;
-    const sl=slices.find(s=>t>=s.dstStartSec&&t<s.dstEndSec)??slices[slices.length-1];
-    const srcT=sl.srcStartSec+(t-sl.dstStartSec);
-    const sb=Math.max(0,Math.min(nBins-1,Math.floor(srcT/hop)));
-    if(keyChroma.cents)cents.push(keyChroma.cents[sb]??null);
-    for(let q=0;q<12;q++)outV[b*12+q]=keyChroma.v[sb*12+q];
-   }
-   nextChroma={...keyChroma,v:outV,...(keyChroma.cents?{cents}:{})};
-  }
+  const nextChroma=remapChroma(slices,keyChroma,durTotal);
   const normParts=normalize(rawParts,nextGrid,durTotal);
   return {slices,parts:normParts,grid:nextGrid,keyChroma:nextChroma,durationSec:durTotal};
  }
@@ -581,6 +569,24 @@ function __xenSongPartsEditFactory(storage=null){
  /* SONG-PARTS-DUP-DEL-01: duplicate or delete a single Song Part (audio + parts + grid + chroma).
     Exact copies created by Duplicate share a dupGroup so both original and every clone display '*' (e.g. A2* / A2*),
     distinct from song-analysis repetition numbers (A1, A2). Removing clones until 1 remains clears '*' automatically. */
+ function remapChroma(slices,keyChroma,nextTotal){
+  let nextChroma=keyChroma;
+  if(keyChroma?.v?.length&&keyChroma.hopSec>0){
+   const hop=keyChroma.hopSec,srcBins=Math.floor(keyChroma.v.length/12);
+   const dstBins=Math.max(1,Math.ceil(nextTotal/hop)),outV=new Array(dstBins*12).fill(0),cents=[];
+   for(let b=0;b<dstBins;b++){
+    // A partial last bin must sample inside the edit, even after a reorder.
+    const t=(b*hop+Math.min((b+1)*hop,nextTotal))/2;
+    const sl=slices.find(s=>t>=s.dstStartSec&&t<s.dstEndSec)??slices[slices.length-1];
+    const srcT=sl.srcStartSec+(t-sl.dstStartSec);
+    const sb=Math.max(0,Math.min(srcBins-1,Math.floor(srcT/hop)));
+    if(keyChroma.cents)cents.push(keyChroma.cents[sb]??null);
+    for(let q=0;q<12;q++)outV[b*12+q]=keyChroma.v[sb*12+q];
+   }
+   nextChroma={...keyChroma,v:outV,...(keyChroma.cents?{cents}:{})};
+  }
+  return nextChroma;
+ }
  function remapTimeline(slices,grid,keyChroma,nextTotal){
   const r3=t=>Math.round(t*1000)/1000;
   const remapLines=lines=>{
@@ -598,20 +604,7 @@ function __xenSongPartsEditFactory(storage=null){
    return out.sort((a,b)=>a-b);
   };
   const nextGrid=grid?{...grid,bars:remapLines(grid.bars),segments:remapLines(grid.segments)}:null;
-  let nextChroma=keyChroma;
-  if(keyChroma?.v?.length&&keyChroma.hopSec>0){
-   const hop=keyChroma.hopSec,srcBins=Math.floor(keyChroma.v.length/12);
-   const dstBins=Math.max(1,Math.round(nextTotal/hop)),outV=new Array(dstBins*12).fill(0),cents=[];
-   for(let b=0;b<dstBins;b++){
-    const t=(b+.5)*hop;
-    const sl=slices.find(s=>t>=s.dstStartSec&&t<s.dstEndSec)??slices[slices.length-1];
-    const srcT=sl.srcStartSec+(t-sl.dstStartSec);
-    const sb=Math.max(0,Math.min(srcBins-1,Math.floor(srcT/hop)));
-    if(keyChroma.cents)cents.push(keyChroma.cents[sb]??null);
-    for(let q=0;q<12;q++)outV[b*12+q]=keyChroma.v[sb*12+q];
-   }
-   nextChroma={...keyChroma,v:outV,...(keyChroma.cents?{cents}:{})};
-  }
+  const nextChroma=remapChroma(slices,keyChroma,nextTotal);
   return {grid:nextGrid,keyChroma:nextChroma};
  }
  let __dupSerial=0;

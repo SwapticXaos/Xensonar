@@ -3,21 +3,18 @@
 // Before, "no node" was reported as 220 Hz, and the hum was pulled there without anyone choosing it.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
-const extract = require('./helpers/extract_function.cjs');
+const { compileBundle } = require('../tools/ts_module.cjs');
 const root = path.resolve(__dirname, '..');
-const source = fs.readFileSync(
-  path.join(root, 'src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js'),
-  'utf8'
+const compiled = compileBundle(
+  ['core/numeric.ts', 'runtime/room3ResidentExcitation.ts', 'runtime/room3TopologyEngine.ts', 'runtime/voiceAdmission.ts'].map(
+    (file) => path.join(root, 'src/ts', file)
+  )
 );
-const step = new Function(extract(source, 'Ywe') + '\nreturn Ywe;')();
-const compiled = execFileSync('node', [
-  path.join(root, 'tools/ts_module.cjs'),
-  path.join(root, 'src/ts/runtime/voiceAdmission.ts')
-]).toString();
-const VA = new Function(compiled + '\nreturn __XenTs_voiceAdmission;')();
+const { step, VA } = new Function(
+  compiled +
+    '\nreturn { step: __XenTs_room3TopologyEngine.stepTopologyPhysicsFrame, VA: __XenTs_voiceAdmission };'
+)();
 
 const field = (slimLayers, frames) => {
   const nodes = [{ x: 400, y: 300, energy: 0, freq: 330 }];
