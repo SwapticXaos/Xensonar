@@ -89,7 +89,7 @@ const awe = (e) => {
     } catch {}
   });
 };
-function owe(e, t, n, r, a) {
+function owe(/** @type {Xen.Props<'audioCtx'>} */ e, t, n, r, a) {
   if (!e.audioCtx || !e.enabled || !e.bodyEnabled || e.topologyMode === "installation") return;
   e = {
     ...e,
@@ -97,7 +97,7 @@ function owe(e, t, n, r, a) {
   };
   const o = e.destination;
   if (!o) return;
-  const i = e.audioCtx,
+  const /** @type {AudioContext} */ i = e.audioCtx,
     s = i.currentTime,
     l = clampNum(a?.bodyScale ?? 1, 0, 1.25),
     c = clampNum(r * l, 0, 1.4);
@@ -655,7 +655,7 @@ function v9(e) {
     (e.rotation = e.jobs.length > 0 ? (o + 1) % e.jobs.length : 0),
     zwe(e));
 }
-function jwe(e) {
+function jwe(/** @type {Xen.SoundRequest} */ e) {
   const {
       ctx: t,
       destination: n,
@@ -849,7 +849,7 @@ function Hwe(e, t, n, heldLong) {
 function Vwe(e, t) {
   return __XenTs_particleTonePlanner.resolveParticleToneIntendedStartSec(e, t);
 }
-function Wwe(e, t) {
+function Wwe(/** @type {Xen.Props<'transientRuntime'>} */ e, t) {
   const { synthTonePlan: n, targetDestinations: r, presetRoute: a, axes: o } = t,
     { sitarBias: i, psyBias: s } = n,
     l = (g) => () => NF(e.transientRuntime, t.transientPlan, g, r),
@@ -958,7 +958,7 @@ function Wwe(e, t) {
   for (const g of n.mainTones) c(g) && (b = !0);
   b && p();
 }
-function qwe(e, t) {
+function qwe(/** @type {Xen.Props<'transientRuntime'>} */ e, t) {
   if (
     e.ctx.state === "closed" ||
     !Number.isFinite(t.freq) ||
@@ -1149,7 +1149,7 @@ function qwe(e, t) {
   });
   return (Wwe(l, s.dispatchRequest), { dispatched: !0, admitted: !0 });
 }
-function Qwe(e) {
+function Qwe(/** @type {Xen.Props<'audioCtx'>} */ e) {
   return (
     P.useEffect(() => {
       const t = e.audioCtx;

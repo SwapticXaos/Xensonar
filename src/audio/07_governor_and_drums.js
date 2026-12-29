@@ -29,7 +29,7 @@
  * Evaluates whether a note attack should be claimed by the browser C11 AudioWorklet.
  * Returns `"owned"` if C11 triggers the attack, or `"fallthrough"` for the legacy path.
  */
-function RCe(e) {
+function RCe(/** @type {Xen.Props<'transientRuntime'>} */ e) {
   const { options: t } = e;
   if (t?.legacy9061DirectGate !== !0) return "fallthrough";
 
@@ -681,7 +681,7 @@ const __xenFmStepCurves = new ML(32, (steps) => {
  *   - `modal`: inharmonic sine-partial bank weighted by `1 / (1 + i)^0.9` with progressive high-partial damping
  *   - `fm`: 2-operator sine FM with exponentially decaying modulation index and optional staircase bit-quantizer
  */
-function __xenRenderExtended(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ out, when, spec) {
+function __xenRenderExtended(/** @type {BaseAudioContext} */ ctx, /** @type {AudioNode} */ out, when, spec) {
   // All oscillators are finite; no timer, long-lived node or live DSP loop.
   const d = spec.durationSec;
   const lv = spec.level;

@@ -74,7 +74,7 @@ function createNodalInstallationBackend({model, dsp, library, live}) {
       if (!audio || typeof audio.ensureReady !== 'function') throw new Error('Nodal audio adapter unavailable');
       await audio.ensureReady();
       if (revision !== generation) throw new Error('Nodal preview cancelled');
-      const context = audio.getContext();
+      const /** @type {AudioContext} */ context = audio.getContext();
       if (!context || context.state !== 'running') throw new Error('Audio context not running for Nodal preview');
       const plan = model.compile(instrument);
       if (plan.silent) throw new Error('Nodal instrument has no active organs');
@@ -183,7 +183,7 @@ function createNodalInstallationBackend({model, dsp, library, live}) {
     }
     function replace(instrument) {
       const normalized = model.normalize(instrument), extent = Math.max(config.width, config.height), old = ref.current.nodes;
-      ref.current.nodes = normalized.nodes.map(/** @type {Xen.NodalNode} */ n => ({...old.find(o => String(o.residentId ?? o.id) === n.id),
+      ref.current.nodes = normalized.nodes.map((/** @type {Xen.NodalNode} */ n) => ({...old.find(o => String(o.residentId ?? o.id) === n.id),
         residentId: n.id, label: n.label, x: config.width / 2 + (n.x - .5) * extent, y: config.height / 2 + (n.y - .5) * extent,
         freq: normalized.referenceHz * n.ratio * Math.pow(2, n.cents / 1200), ratio: n.ratio, tuningCents: 0, energy: 0,
         isCustomResident: true, residentMuted: n.muted}));

@@ -682,10 +682,10 @@ function __XenHoldDetailEditor({
   const [hzDraft, setHzDraft] = P.useState(""),
     [previewMessage, setPreviewMessage] = P.useState(""),
     [previewPlaying, setPreviewPlaying] = P.useState(false);
-  const drag = P.useRef(null),
-    panel = P.useRef(null),
+  const drag = P.useRef(/** @type {number | null} */ (null)),
+    panel = P.useRef(/** @type {HTMLElement | null} */ (null)),
     returnFocus = P.useRef(null),
-    hzInput = P.useRef(null);
+    hzInput = P.useRef(/** @type {HTMLInputElement | null} */ (null));
   /** What sounds in the panel. A higher `token` makes everything started earlier void. */
   const preview = P.useRef({ token: 0, nodes: /** @type {{ stop?(): void }[]} */ ([]), timer: /** @type {any} */ (null), dragTone: /** @type {any} */ (null) }),
     rootRef = P.useRef(rootHz);
@@ -1765,11 +1765,11 @@ function R4({
     planSlots = planPat ? eu(planPat.slots) : 0;
   const planLabel = (k) => (__holdPlan?.labels?.[k] || "").trim() || String(k + 1);
   /* HOLD-PLAYHEAD: golden border on the slot card that is playing now (the figure shown = the figure that plays); direct class toggle, no React render per pulse */
-  const panelRef = P.useRef(null);
+  const panelRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   P.useEffect(() => {
     if (!i) return;
     let raf = 0,
-      lit = null,
+      /** @type {HTMLElement | null} */ lit = null,
       cards = null,
       cardsRoot = null;
     const laneName = t === "Keyboard" ? "klaviatur" : "wellenstart";
@@ -1812,7 +1812,7 @@ function R4({
         cards = root.querySelectorAll("[data-xensonar-shared-segment-pattern-grid] > button");
         cardsRoot = root;
       }
-      const want = ph.slots === cards.length ? cards[ph.slot] || null : null;
+      const /** @type {HTMLElement} */ want = ph.slots === cards.length ? cards[ph.slot] || null : null;
       if (want !== lit) {
         if (lit) lit.classList.remove("xen-hold-playing");
         if (want) want.classList.add("xen-hold-playing");

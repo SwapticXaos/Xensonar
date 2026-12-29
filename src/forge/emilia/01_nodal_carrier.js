@@ -280,7 +280,7 @@ const __Emilia = (() => {
   async function refreshPreview(recipe,state,epoch){
     try{
       if(recipe.model.nodes.every(n=>n.muted))throw Error('Unmute at least one node to preview the sound.');
-      const ctx=state.ctx;
+      const /** @type {AudioContext} */ ctx=state.ctx;
       // Stable harmonic reference without an obligatory 1.8-second note-off.
       // The user may leave it playing while editing. Rendering is coalesced.
       // Only 0.25..1.25 s is used for the loop. Keep 64 post-copy samples
@@ -293,7 +293,7 @@ const __Emilia = (() => {
       }else result=await renderPCM({durationSec:secs,instrument:recipe,sampleRate:ctx.sampleRate,tracks:[track],isCancelled:()=>epoch!==previewEpoch});
       if(epoch!==previewEpoch||preview!==state)return;
       const start=Math.floor(ctx.sampleRate*.25),end=Math.floor(ctx.sampleRate*1.25),length=end-start;
-      const buffer=ctx.createBuffer(2,length,ctx.sampleRate);
+      const /** @type {AudioBuffer} */ buffer=ctx.createBuffer(2,length,ctx.sampleRate);
       const pcmL=buffer.getChannelData(0),pcmR=buffer.getChannelData(1);
       pcmL.set(result.left.subarray(start,end));
       pcmR.set((result.right||result.left).subarray(start,end));

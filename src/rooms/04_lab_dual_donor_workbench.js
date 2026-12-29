@@ -132,7 +132,7 @@ function __f35634RegionText(r, src) {
 // 3. Interactive Dual Spectrum Canvas & Numeric Region Marker
 // ============================================================================
 function __F35634Spectrum({ slot, source, regions, selected, onPick, onAdd, feature, links, activeLink, editable = true, scanProgress = null }) {
-  const canvas = P.useRef(null), draw = P.useRef(null), paintRef = P.useRef(null), [heat, setHeat] = P.useState(null), [draft, setDraft] = P.useState(null), drag = P.useRef(null), [analysisState, setAnalysisState] = P.useState("");
+  const canvas = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)), draw = P.useRef(/** @type {{ left: number; top: number; width: number; height: number; } | null} */ (null)), paintRef = P.useRef(/** @type {(() => void) | null} */ (null)), [heat, setHeat] = P.useState(null), [draft, setDraft] = P.useState(null), drag = P.useRef(/** @type {{ x: number; y: number; } | null} */ (null)), [analysisState, setAnalysisState] = P.useState("");
   P.useEffect(() => {
     let disposed = false;
     setHeat(null);
@@ -158,7 +158,7 @@ function __F35634Spectrum({ slot, source, regions, selected, onPick, onAdd, feat
       c.width = pw;
       c.height = ph;
     }
-    const ctx = c.getContext("2d");
+    const ctx = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d"));
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.fillStyle = "#07111e";
     ctx.fillRect(0, 0, w, h);
@@ -307,13 +307,13 @@ function __F35635NumericMark({ slot, source, feature, onAdd, disabled }) {
 function __F35634DualWorkbench({ activeSource, visible = true }) {
   const [plan, setPlan] = P.useState(__f35634Load), [library, setLibrary] = P.useState([]), [fetchError, setFetchError] = P.useState(""), [notice, setNotice] = P.useState(""), [sources, setSources] = P.useState(/** @type {import('../ts/forge/labState').DonorPair<any>} */ ({ A: null, B: null })), [loading, setLoading] = P.useState({ A: false, B: false }), [feature, setFeature] = P.useState({ A: "all", B: "all" }), [selected, setSelected] = P.useState(/** @type {import('../ts/forge/labState').DonorPair<any>} */ ({ A: null, B: null }));
   const [refreshLibrary, setRefreshLibrary] = P.useState(0), [saved, setSaved] = P.useState(true), [activeLink, setActiveLink] = P.useState(null), [audition, setAudition] = P.useState(null);
-  const fileA = P.useRef(null), fileB = P.useRef(null), importRef = P.useRef(null), tokens = P.useRef({ A: 0, B: 0 }), intentEpoch = P.useRef(0), active = P.useRef(true), resolved = P.useRef({ A: null, B: null }), sessionAudio = P.useRef(/* @__PURE__ */ new Map()), preview = P.useRef(/** @type {import('../ts/forge/labState').DonorPreview} */ ({ ctx: null, node: null, gain: null, token: 0 })), buffers = P.useRef(/* @__PURE__ */ new WeakMap());
+  const fileA = P.useRef(null), fileB = P.useRef(null), importRef = P.useRef(/** @type {HTMLInputElement | null} */ (null)), tokens = P.useRef({ A: 0, B: 0 }), intentEpoch = P.useRef(0), active = P.useRef(true), resolved = P.useRef({ A: null, B: null }), sessionAudio = P.useRef(/* @__PURE__ */ new Map()), preview = P.useRef(/** @type {import('../ts/forge/labState').DonorPreview} */ ({ ctx: null, node: null, gain: null, token: 0 })), buffers = P.useRef(/* @__PURE__ */ new WeakMap());
   const [body, setBody] = P.useState(null), [bodySettings, setBodySettings] = P.useState({ duration: 2, strength: 0.8, balance: 0.5, balanceEnd: 0.5, alignment: "events" }), [bodyJob, setBodyJob] = P.useState({ busy: false, progress: 0, label: "" }), [audioSaved, setAudioSaved] = P.useState(""), [savedFigure, setSavedFigure] = P.useState(null), [savedWorkbench, setSavedWorkbench] = P.useState(null), [savedCombination, setSavedCombination] = P.useState(null);
   const [hydrated, setHydrated] = P.useState(false), [renderContext, setRenderContext] = P.useState(null);
   const [transferredKey, setTransferredKey] = P.useState(null), [actionFeedback, setActionFeedback] = P.useState(null), [carrierPreviewBusy, setCarrierPreviewBusy] = P.useState(false);
   const latest = P.useRef(null), persist = P.useRef(null), pendingCarrier = P.useRef(null), restoreEpoch = P.useRef(0);
   latest.current = { plan, sources, body, bodySettings, renderContext };
-  const autoHearKey = P.useRef(null), bodyEpoch = P.useRef(0), bodyCapture = P.useRef(null), sessionImport = P.useRef(null), bodyRestore = P.useRef(false), bodySession = P.useRef(null);
+  const autoHearKey = P.useRef(null), bodyEpoch = P.useRef(0), bodyCapture = P.useRef(null), sessionImport = P.useRef(/** @type {HTMLInputElement | null} */ (null)), bodyRestore = P.useRef(false), bodySession = P.useRef(null);
   let bodyKey = "", bodyProblem = "";
   try {
     bodyKey = __F35636DualDSP.key(plan, sources, bodySettings);

@@ -16,7 +16,7 @@ function __f341Selection(/** @type {Pick<Xen.SourceAsset, 'monoSamples' | 'leftS
   const start = Math.max(0, Math.round(source.importStartSec * source.sampleRate)), end = Math.min(pcm.length, start + Math.round(source.importDurationSec * source.sampleRate));
   return { samples: pcm.subarray(start, end), sampleRate: source.sampleRate, duration: (end - start) / source.sampleRate, eventStart: __F341Workbench.getConfig().params.materialPilot ? 0 : model.bodyV3?.eventStartSec ?? 0, eventDuration: __F341Workbench.getConfig().params.materialPilot ? (end - start) / source.sampleRate : model.hybrid.samples.length / model.hybrid.sampleRate };
 }
-function __f341CanvasSetup(canvas) {
+function __f341CanvasSetup(/** @type {HTMLCanvasElement} */ canvas) {
   const box = canvas.getBoundingClientRect(), ratio = Math.min(2, globalThis.devicePixelRatio || 1);
   const w = Math.max(1, Math.round(box.width)), h = canvas.dataset.output ? 160 : canvas.dataset.f350Sample ? Math.max(280, Math.round(box.height) || 380) : 520;
   const pw = Math.round(w * ratio), ph = Math.round(h * ratio);
@@ -24,7 +24,7 @@ function __f341CanvasSetup(canvas) {
     canvas.width = pw;
     canvas.height = ph;
   }
-  const ctx = canvas.getContext("2d");
+  const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, w, h);
   return { ctx, w, h };
@@ -36,7 +36,7 @@ function __f341Heatmap(/** @type {CanvasRenderingContext2D} */ ctx, heat, x, y, 
     small = document.createElement("canvas");
     small.width = heat.width;
     small.height = heat.height;
-    const c = small.getContext("2d"), image = c.createImageData(heat.width, heat.height);
+    const /** @type {CanvasRenderingContext2D} */ c = small.getContext("2d"), image = c.createImageData(heat.width, heat.height);
     for (let i = 0; i < heat.values.length; i++) {
       const db = 20 * Math.log10(Math.max(1e-12, heat.values[i]) / Math.max(1e-12, heat.maximum)), t = Math.max(0, Math.min(1, (db + 66) / 66));
       image.data[i * 4] = Math.round(10 + 245 * t ** 2);
@@ -375,7 +375,7 @@ function __F352CeciliaControls() {
 function __F352ResultPanel() {
   const rendering = P.useSyncExternalStore(__F352Runtime.subscribe, __F352Runtime.getSnapshot, __F352Runtime.getSnapshot), session = P.useSyncExternalStore(__F352Session.subscribe, __F352Session.getSnapshot, __F352Session.getSnapshot);
   pe((s) => s.renderVersion);
-  const canvas = P.useRef(null), artifact = rendering.result, current = !!artifact && artifact.key === __F352Runtime.identity();
+  const canvas = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)), artifact = rendering.result, current = !!artifact && artifact.key === __F352Runtime.identity();
   P.useEffect(() => {
     if (!canvas.current || !artifact?.spectrum) return;
     const node = canvas.current;
@@ -455,7 +455,7 @@ function __F3564CarrierMiniature({ material = null }) {
     let timer = 0, raf = 0, lastPaint = 0, alive = true;
     const paint = () => {
       lastPaint = performance.now();
-      const canvas = ref.current, ctx = canvas?.getContext("2d");
+      const canvas = ref.current, /** @type {CanvasRenderingContext2D} */ ctx = canvas?.getContext("2d");
       if (!canvas || !ctx || !grid?.data) return;
       const w = canvas.width, h = canvas.height, top = h - 24;
       ctx.fillStyle = "#07111b";
@@ -792,7 +792,7 @@ function __F341UseWorkshopVisuals({ selection, source, setHeat, setError, body, 
 }
 function __f35623WorkbenchCanvasInteractions({ drag, keyboardAnchor, setLayer, setLinkMode, setPoint, setRange, selection, hybrid, runs, setSelectedRun }) {
   const setFromPointer = (/** @type {Xen.MouseInput} */ e) => {
-    const c = e.currentTarget, box = c.getBoundingClientRect(), g = c.__f341Geometry;
+    const /** @type {HTMLCanvasElement} */ c = e.currentTarget, box = c.getBoundingClientRect(), g = c.__f341Geometry;
     if (!g) return null;
     return __F341Workbench.clamp(g.lo + (e.clientX - box.left - g.left) / g.width * (g.hi - g.lo), g.lo, g.hi);
   };

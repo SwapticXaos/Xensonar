@@ -421,7 +421,7 @@ class PsyEngine{
   this.laneGain=undefined}
  async ensure(){if(this.node)return this.node;if(this.starting)return this.starting;
   this.starting=(async()=>{const bridge=/** @type {any} */ (__xenMultitrackBridge.current);if(!bridge)throw Error('The audio bridge is not ready: open the Live Room once.');
-   const ctx=await bridge.ensureAudioReady();await loadModule(ctx);if(this.closed)throw Error('Room closed.');
+   const /** @type {AudioContext} */ ctx=await bridge.ensureAudioReady();await loadModule(ctx);if(this.closed)throw Error('Room closed.');
    const node=new AudioWorkletNode(ctx,'xen-psylab-v1',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{params:this.params.slice(),res:this.res.slice()}});
    const out=ctx.createGain();out.gain.value=this.laneGain??1;node.connect(out);
    /* PSY-EQ-01 / LIVE-LANE-01: a Live Room lane (Wave Starter / Keyboard) enters through the lane input of the Live Room like every other synth: the SAME instrument EQ
@@ -451,7 +451,7 @@ class PsyEngine{
  }
  bend(id,hz){if(this.node)this.node.port.postMessage({t:'bend',id,hz})}
  allOff(){this.queue.length=0;if(this.node)this.node.port.postMessage({t:'alloff'})}
- dispose(){this.closed=true;if(this.raf){cancelAnimationFrame(this.raf);this.raf=0}const{node,out,split,anL,anR,ctx}=this;this.node=null;this.queue.length=0;if(!node)return;
+ dispose(){this.closed=true;if(this.raf){cancelAnimationFrame(this.raf);this.raf=0}const{node,out,split,anL,anR,ctx}=/** @type {{ [Part in 'node' | 'out' | 'split' | 'anL' | 'anR' | 'ctx']: any }} */ (this);this.node=null;this.queue.length=0;if(!node)return;
   try{node.port.postMessage({t:'alloff'});out.gain.setTargetAtTime(0,ctx.currentTime,.04)}catch{}
   this.laneIn=null;setTimeout(()=>{try{node.port.postMessage({t:'dispose'});node.disconnect();out.disconnect();split?.disconnect();anL?.disconnect();anR?.disconnect()}catch{}},400)}/* the lane input belongs to the Live Room and stays (the next Psy Lab engine of this lane reuses it) */
  setLaneGain(g,now){this.laneGain=g;const o=this.out,c=this.ctx;if(!o||!c)return;try{if(now&&c.state!=='running'){o.gain.cancelScheduledValues(c.currentTime);o.gain.setValueAtTime(g,c.currentTime)}else o.gain.setTargetAtTime(g,c.currentTime,now?.003:.02)}catch{}}
@@ -582,7 +582,7 @@ class Metronome{
   try{
    const bridge=__xenMultitrackBridge.current;
    if(!bridge)throw Error('The audio bridge is not ready: open the Live Room once.');
-   const ctx=await bridge.ensureAudioReady();
+   const /** @type {AudioContext} */ ctx=await bridge.ensureAudioReady();
    if(this.runId!==id)return;
    this.ctx=ctx;this.out=ctx.createGain();this.out.gain.value=this.vol;
    this.out.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(ctx)||ctx.destination);
@@ -610,7 +610,7 @@ class Metronome{
  tick(){if(!this.running||!this.ctx)return;const ctx=this.ctx,spb=60/this.bpm,id=this.runId,audibleNow=globalThis.__XenVisualClock?.audibleNow?.(ctx)??ctx.currentTime;
   while(this.next<ctx.currentTime+.12){const t=this.next,hi=this.accent(this.k);this.click(t,hi);if(this.onBeat){const wait=Math.max(0,(t-audibleNow)*1000);const cb=this.onBeat;setTimeout(()=>{if(this.running&&this.runId===id&&this.onBeat===cb)cb(hi)},wait)}this.k++;this.next+=spb}
   this.timer=setTimeout(()=>{if(this.runId===id)this.tick()},25)}
- click(t,hi){const ctx=this.ctx,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=hi?1600:1000;
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(hi?.9:.6,t+.002);g.gain.exponentialRampToValueAtTime(.0008,t+.045);o.connect(g);g.connect(this.out);o.start(t);o.stop(t+.06);o.onended=()=>{try{g.disconnect()}catch{}}}
+ click(t,hi){const ctx=/** @type {AudioContext} */ (this.ctx),o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=hi?1600:1000;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(hi?.9:.6,t+.002);g.gain.exponentialRampToValueAtTime(.0008,t+.045);o.connect(g);g.connect(/** @type {GainNode} */ (this.out));o.start(t);o.stop(t+.06);o.onended=()=>{try{g.disconnect()}catch{}}}
 }
 

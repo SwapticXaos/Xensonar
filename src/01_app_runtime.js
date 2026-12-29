@@ -777,7 +777,7 @@ function __wave39FillTone(encoder,reservation,e,/** @type {import('./ts/runtime/
         .set(14,duration*sr).set(15,(actualPeak-start)*sr).set(42,duration*sr).set(43,release*sr);
     }
 }
-function __wave39PlayTone(e, shape, intended) {
+function __wave39PlayTone(/** @type {Xen.Props<'transientRuntime'>} */ e, shape, intended) {
   if(!__wave39Owned(e.ctx))return null;
   const ctx=e.ctx,sr=ctx.sampleRate;
   const gradient=typeof __XenClassicSynth!=='undefined'?__XenClassicSynth.shouldUseGradientModel(shape,e.partialIndex,e.prominence):(!shape.useScheduledTonePath&&(e.partialIndex===undefined||e.partialIndex<=0||e.prominence>=0.75));
@@ -813,7 +813,7 @@ function __wave39PlayTone(e, shape, intended) {
     let rebuild=null;
     if(e.holdSession&&Number.isFinite(e.duration)){
      const snapshot={...e},enabled=e.holdSession.gradientEnabled,mode=e.holdSession.gradientMode,activeCount=e.activeScheduledTonesRef.current.length;
-     rebuild=x=>{const input={...snapshot,waveGradient:oZ(x,enabled,mode)},shaped=HW({waveGradient:input.waveGradient,duration:input.duration,gain:input.gain,resonance:input.resonance,cutoffHz:input.cutoffHz}),out=new __wave39Encoder();
+     rebuild=x=>{const /** @type {any} */ input={...snapshot,waveGradient:oZ(x,enabled,mode)},shaped=HW({waveGradient:input.waveGradient,duration:input.duration,gain:input.gain,resonance:input.resonance,cutoffHz:input.cutoffHz}),out=new __wave39Encoder();
       __wave39FillTone(out,{...reservation,frame:0,mask,immediate:false},input,shaped,start,intended,gainScale,softening,activeCount);return new Uint32Array(out.u32);};
     }
     return __wave39Submit(reservation,release,e.heldLong,ctx,e.activeScheduledTonesRef,ticket,e.holdSession,rebuild);

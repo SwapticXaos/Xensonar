@@ -249,10 +249,10 @@ function stop(){
 }
 function play(o){
  stop();
- const canvas=o?.canvas,img=o?.snapshot,view=o?.view;
+ const /** @type {HTMLCanvasElement} */ canvas=o?.canvas,img=o?.snapshot,view=o?.view;
  if(typeof document==='undefined'||!canvas||!img||reducedMotion())return false;
  if(img.width!==canvas.width||img.height!==canvas.height||!(view?.durationSec>0))return false;
- const parent=canvas.parentElement,c=canvas.getBoundingClientRect(),p=parent?.getBoundingClientRect();
+ const parent=canvas.parentElement,c=canvas.getBoundingClientRect(),p=/** @type {DOMRect} */ (parent?.getBoundingClientRect());
  if(!parent||!c.width||!c.height)return false;
  const W=canvas.width,H=canvas.height,X=sec=>(sec-view.startSec)/view.durationSec*W;
  const s0=X(o.sourceStartSec),s1=X(o.sourceEndSec),w=s1-s0;

@@ -324,7 +324,7 @@ const __xenLiveRectCache = (() => {
       { passive: !0, capture: !0 }
     );
   } catch {}
-  return function (el) {
+  return function (/** @type {HTMLElement} */ el) {
     if (!el || typeof el.getBoundingClientRect !== "function")
       return { left: 0, top: 0, width: 1, height: 1 };
     if (typeof ResizeObserver === "undefined") return el.getBoundingClientRect();
@@ -432,7 +432,8 @@ function __xenRflPlayfieldEnter(set) {
   }
   set(!0);
 }
-function due(/** @type {Xen.Props<'nexusParamsRef' | 'updateNParams' | 'nexusRefs'>} */ e) {
+/** @param {Xen.Props<'nexusParamsRef' | 'updateNParams' | 'nexusRefs'>} e */
+function due(e) {
   const pointer = __resonancePointerMotionFor(e);
   const syncBall = (target, lx, ly) => {
     const fn = target?.__xenSyncGpuBall;
@@ -1140,7 +1141,8 @@ function Pue(e) {
     onEntryScrollIntentConsumed: e.onEntryScrollIntentConsumed
   };
 }
-function Iue(/** @type {Xen.Props<'updateNParams' | 'nexusParamsRef' | 'nexusRefs' | 'nParamsUI'>} */ e) {
+/** @param {Xen.Props<'updateNParams' | 'nexusParamsRef' | 'nexusRefs' | 'nParamsUI'>} e */
+function Iue(e) {
   return {
     stage: {
       nexusActive: e.nexusActive,

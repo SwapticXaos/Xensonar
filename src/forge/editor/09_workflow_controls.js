@@ -356,7 +356,7 @@ async function __f333PreviewNavigatorSample(){
   if(!await idle.ready(ctx,()=>ticket===__f333NavigatorPreviewTicket))return;
   const render=await __f333RenderCurrent(state,{flacBuffer:true});
   if(ticket!==__f333NavigatorPreviewTicket||__ForgeNavigatorSample.current()!==selected||pe.getState().renderVersion!==revision||__f333Route(pe.getState())!==route||__F3564Master.getSnapshot().revision!==masterRevision)return;
-  const buffer=render.buffer;
+  const /** @type {AudioBuffer} */ buffer=render.buffer;
   if(!buffer||!buffer.sampleRate||!buffer.length)throw Error('No playable audio for this navigator selection.');
   const first=Math.max(0,Math.min(buffer.length-1,Math.floor(selected.start*buffer.length)));
   // Navigator Play auditions the whole purple selection. Save as Sample is
@@ -436,7 +436,7 @@ function __ForgeNavigatorSaveButton(){
    the two play-rack rows. The donor sign retains its tool-rail width; its
    geometry must not depend on whether Brush or Morph shows a second row.
    Measurements happen only on layout/resize, never in any audio hotpath. */
-function __ForgeRackVerticalAlign(rack){
+function __ForgeRackVerticalAlign(/** @type {HTMLElement} */ rack){
  const top=rack.querySelector('[data-forge-import-image]');
  const bottom=rack.querySelector('[data-f318-export-target="pink"]');
  const importAnchor=rack.querySelector('.xen-rack-vertical-import-anchor');
@@ -455,7 +455,7 @@ function __ForgeRackVerticalAlign(rack){
    const pink=bottom.getBoundingClientRect(),mic=microphone.getBoundingClientRect();
    const row=material.getBoundingClientRect(),bounds=destinations.getBoundingClientRect();
    const spans=bottom.querySelectorAll(':scope>span'),style=getComputedStyle(bottom);
-   const ink=[...spans].reduce((width,span)=>width+span.getBoundingClientRect().width,0)+
+   const ink=[...spans].reduce((width,/** @type {HTMLElement} */ span)=>width+span.getBoundingClientRect().width,0)+
     parseFloat(style.columnGap||'0')+parseFloat(style.borderLeftWidth)+parseFloat(style.borderRightWidth);
    const width=mic.right-pink.left;
    // Preserve R11's row choices. Never stretch a wrapped button under Projects.
@@ -498,7 +498,7 @@ function __ForgeRackVerticalAlign(rack){
   if(microphone){
    const projects=[rack.querySelector('.f33-rack-project-corner'),rack.querySelector('.f34-project-save-on-main')].filter(Boolean);
    const left=importAnchor.getBoundingClientRect().left;
-   const edge=Math.min(...projects.map(el=>el.getBoundingClientRect().left));
+   const edge=Math.min(.../** @type {HTMLElement[]} */ (projects).map(el=>el.getBoundingClientRect().left));
    const available=edge-left-4;
    if(available>0)importButton.style.setProperty('--forge-import-width',Math.min(43,available)+'px');
   }

@@ -70,7 +70,7 @@ function __xenRecipeAndEqZipEntries() {
   files.push({ name: "eq_presets_snapshot.json", text: JSON.stringify(eq, null, 2) + "\n" });
   return files;
 }
-async function Bre(e) {
+async function Bre(/** @type {Xen.Props<'audioCtx'>} */ e) {
   if (typeof document > "u" || typeof URL > "u") return !1;
   try {
     const t = await y6(),
@@ -502,7 +502,7 @@ function __XenDesktopDownloadButton() {
     [os, setOs] = P.useState(__xenDetectOs),
     [more, setMore] = P.useState(!1),
     [at, setAt] = P.useState(null);
-  const btnRef = P.useRef(null),
+  const btnRef = P.useRef(/** @type {HTMLButtonElement | null} */ (null)),
     fetchedAtRef = P.useRef(0);
   if (typeof window !== "undefined" && window.__XenDesktop?.isDesktop)
     return u.jsx(__XenDesktopMenu, {});
@@ -933,7 +933,7 @@ function __XenDesktopDownloadButton() {
      the buttons keep their pointer). A press only becomes a drag after 5 px of movement, so the
      header's buttons (which act on release) keep working; the click that ends a drag is swallowed. */
 const __xenIsDesktop = () => typeof window !== "undefined" && !!window.__XenDesktop?.isDesktop;
-function __xenHeaderDrag(el) {
+function __xenHeaderDrag(/** @type {HTMLElement | null} */ el) {
   const D = __xenIsDesktop() ? window.__XenDesktop : null;
   if (!el || !D?.window) return () => {};
   let st = null,
@@ -941,11 +941,11 @@ function __xenHeaderDrag(el) {
     raf = 0,
     swallow = !1,
     prevUserSelect = "";
-  const skip = (t) =>
+  const skip = (/** @type {HTMLElement} */ t) =>
     t?.closest?.(
       "input,select,textarea,[contenteditable=true],[data-xen-no-drag],[role=dialog],[role=menu]"
     );
-  const skipDbl = (t) =>
+  const skipDbl = (/** @type {HTMLElement} */ t) =>
     t?.closest?.(
       "button,a,input,select,textarea,label,[role=button],[contenteditable=true],[data-xen-no-drag],[role=dialog],[role=menu]"
     );
@@ -1144,8 +1144,8 @@ function __XenDesktopMenu() {
       return bo && bo.rolledBack ? bo : null;
     }),
     [updChecking, setUpdChecking] = P.useState(!1);
-  const btnRef = P.useRef(null),
-    panelRef = P.useRef(null);
+  const btnRef = P.useRef(/** @type {HTMLButtonElement | null} */ (null)),
+    panelRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   P.useEffect(() => {
     Promise.resolve(D.info?.())
       .then((v) => v && setDi(v))
@@ -2378,7 +2378,7 @@ function Nre({
   onOpenPsylab: __xenOpenPsylab
 }) {
   const [f, b] = P.useState(!1);
-  const __xenHdr = P.useRef(null);
+  const __xenHdr = P.useRef(/** @type {HTMLElement | null} */ (null));
   P.useEffect(() => __xenHeaderDrag(__xenHdr.current), []);
   return u.jsxs("header", {
     ref: __xenHdr,

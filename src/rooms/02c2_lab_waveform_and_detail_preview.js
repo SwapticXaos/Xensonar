@@ -105,7 +105,7 @@ function gGe(e, t) {
   const n = t.element?.getBoundingClientRect() ?? null;
   return n ? e.top - n.top : e.top;
 }
-function s$(e, t) {
+function s$(/** @type {HTMLElement} */ e, t) {
   const n = e.getBoundingClientRect(),
     r = t.element?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight },
     a = Math.max(n.top, r.top),
@@ -113,7 +113,7 @@ function s$(e, t) {
     i = Math.max(0, o - a);
   return Math.max(0, Math.min(1, i / Math.max(1, n.height)));
 }
-function bGe(e, t, n) {
+function bGe(/** @type {HTMLElement} */ e, t, n) {
   const r = e.getBoundingClientRect(),
     a = s$(e, t);
   if (!t.element)
@@ -181,8 +181,8 @@ function SGe(e = {}) {
     n = e.token ?? "manual",
     r = e.behavior ?? "auto",
     a = e.viewportOffsetPx ?? 8,
-    o = document.querySelector(dGe),
-    i = document.querySelector(qE);
+    /** @type {HTMLElement} */ o = document.querySelector(dGe),
+    /** @type {HTMLElement} */ i = document.querySelector(qE);
   if (!o) {
     const M = {
       ok: !1,
@@ -401,7 +401,7 @@ function xGe({
         if (!dy(E)) return !1;
         const F = b.current + 1;
         b.current = F;
-        const L = t.current;
+        const /** @type {HTMLElement} */ L = t.current;
         L &&
           (L.scrollIntoView({ block: "start", inline: "nearest", behavior: I }),
           window.scrollY > tP && window.scrollBy({ top: -tP, left: 0, behavior: "auto" }));
@@ -675,7 +675,7 @@ function __xenDrawTaktPreview(/** @type {CanvasRenderingContext2D} */ e, t, n, r
     e.fillText(txt, t - w - 7, 11);
   }
 }
-function wGe(e, t, n, r, a, /** @type {Xen.MaterialExport | null | undefined} */ o, i, pv, golden = false) {
+function wGe(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, /** @type {Xen.MaterialExport | null | undefined} */ o, i, pv, golden = false) {
   (e.clearRect(0, 0, t, n),
     (e.fillStyle = "#020617"),
     e.fillRect(0, 0, t, n),
@@ -1102,7 +1102,7 @@ function RGe(e) {
     const D = d.current,
       oCache = overviewCacheRef.current;
     if (D && oCache && src && !globalThis.__XenWaveUIW01.enabled(p.current)) {
-      const L = D.getContext("2d");
+      const /** @type {CanvasRenderingContext2D} */ L = D.getContext("2d");
       if (L) {
         L.drawImage(oCache, 0, 0);
         if (playing && absSec != null) drawOverviewPlayheadLine(L, D.width, D.height, src, absSec);
@@ -1111,7 +1111,7 @@ function RGe(e) {
     const F = p.current,
       cache = detailCacheRef.current;
     if (F && cache && src && sel && !globalThis.__XenWaveUIW01.enabled(F)) {
-      const L = F.getContext("2d");
+      const /** @type {CanvasRenderingContext2D} */ L = F.getContext("2d");
       if (L) {
         L.drawImage(cache, 0, 0);
         drawDetailPlayheadLine(L, F.width, F.height, sel, absSec);
@@ -1119,7 +1119,7 @@ function RGe(e) {
     }
     const M = f.current;
     if (M && sel) {
-      const L = M.getContext("2d");
+      const /** @type {CanvasRenderingContext2D} */ L = M.getContext("2d");
       if (L) {
         if (!hm) {
           L.clearRect(0, 0, M.width, M.height);
@@ -1182,7 +1182,7 @@ function RGe(e) {
     P.useEffect(() => {
       const F = d.current;
       if (!F || !t || !n) return;
-      const L = F.getContext("2d");
+      const /** @type {CanvasRenderingContext2D} */ L = F.getContext("2d");
       if (!L) return;
       const { width: B, height: O } = F;
       const editorOn = globalThis.__XenWaveUIW01.enabled(p.current);
@@ -1235,7 +1235,7 @@ function RGe(e) {
           cache.height = O;
           overviewCacheRef.current = cache;
         }
-        const cl = cache.getContext("2d");
+        const /** @type {CanvasRenderingContext2D} */ cl = cache.getContext("2d");
         if (cl) {
           cl.clearRect(0, 0, B, O);
           cl.drawImage(F, 0, 0);
@@ -1247,7 +1247,7 @@ function RGe(e) {
     P.useEffect(() => {
       const F = p.current;
       if (!F || !t || !n) return;
-      const L = F.getContext("2d");
+      const /** @type {CanvasRenderingContext2D} */ L = F.getContext("2d");
       if (!L) return;
       const { width: B, height: O } = F;
       (L.clearRect(0, 0, B, O),
@@ -1299,7 +1299,7 @@ function RGe(e) {
           cache.height = O;
           detailCacheRef.current = cache;
         }
-        const cl = cache.getContext("2d");
+        const /** @type {CanvasRenderingContext2D} */ cl = cache.getContext("2d");
         if (cl) {
           cl.clearRect(0, 0, B, O);
           cl.drawImage(F, 0, 0);
@@ -1310,7 +1310,7 @@ function RGe(e) {
     P.useEffect(() => {
       const F = f.current;
       if (!F || !n) return;
-      const L = F.getContext("2d");
+      const /** @type {CanvasRenderingContext2D} */ L = F.getContext("2d");
       if (!L) return;
       if (!hasActiveMask) {
         meterCacheRef.current = null;
@@ -1357,7 +1357,7 @@ function RGe(e) {
       if (!b || !t || !n) return;
       const F = (/** @type {Xen.PointerInput} */ B) => {
           if (b.pointerId != null && B.pointerId !== b.pointerId) return;
-          const O = b.target === "overview" ? d.current : p.current;
+          const /** @type {HTMLElement} */ O = b.target === "overview" ? d.current : p.current;
           if (!O) return;
           const T = O.getBoundingClientRect(),
             _ = "clientX" in B ? B.clientX : 0,

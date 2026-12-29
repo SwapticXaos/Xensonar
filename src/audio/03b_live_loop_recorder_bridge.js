@@ -49,7 +49,7 @@ const __XenLoopRec=(()=>{
   try{
    Object.assign(t,__XenMetaSessions.prepareLoopRec?.()??{});
    t.ownerKey=t.ownerKey??t.session;
-   const ctx=await t.owner.ready();if(take!==t)return;t.ctx=ctx;
+   const /** @type {AudioContext} */ ctx=await t.owner.ready();if(take!==t)return;t.ctx=ctx;
    if(ctx.state!=='running')throw Error('Audio is not running.');
    const bpm=Number(t.owner.params().quantizeBpm)||108;t.bpm=bpm;t.bar=240/bpm;
    t.anchor=Number.isFinite(t.owner.anchor())?t.owner.anchor():0;
@@ -230,7 +230,7 @@ function __XenLoopRecButton(){
  const hidden=P.useSyncExternalStore(__XenLoopRecVisibility.subscribe,__XenLoopRecVisibility.snapshot,__XenLoopRecVisibility.snapshot);
  const discardable=['arming','armed','recording'].includes(s.phase);
  /* LOOPREC-BARS-01: the running bar of the take, written straight into the button 5× a second while recording (no React render per update) */
- const barRef=P.useRef(null);
+ const barRef=P.useRef(/** @type {HTMLSpanElement | null} */ (null));
  P.useEffect(()=>{if(s.phase!=='recording')return;const show=()=>{const el=barRef.current,p=__XenLoopRec.progress();if(el&&p&&p.bar>0){const t=' · bar '+p.bar;if(el.textContent!==t)el.textContent=t}};show();const id=setInterval(show,200);return()=>clearInterval(id)},[s.phase]);
  P.useLayoutEffect(()=>{
   const dock=document.querySelector('.xen-power-loop-dock');

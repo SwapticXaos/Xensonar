@@ -103,7 +103,7 @@ function yQe(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
     [__melodicPitchSlot, __melodicSetPitchSlot] = P.useState(0);
   P.useEffect(() => __mlSubscribe(__mlSetLocalPhase), []);
   P.useEffect(() => {
-    const t = p.current;
+    const /** @type {HTMLElement} */ t = p.current;
     if (!t) return;
     const update = () =>
       __melodicSetPitchSlot(Math.max(0, (t.getBoundingClientRect().width * 152) / 1360 - 20));

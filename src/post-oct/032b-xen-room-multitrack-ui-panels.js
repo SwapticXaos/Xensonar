@@ -124,7 +124,7 @@ function XmtMaterialMasterBar({project,projectRef,pick,setPick,lib,addClipAt,tra
 function XmtListView({project,libMap,step,bpb,len,updClip,removeClip}){
  return u.jsx('div',{className:'bar',children:u.jsx('table',{children:u.jsxs('tbody',{children:[
   u.jsxs('tr',{children:['Track','Material','Start (beat)','Position','Length','In','Gain','Fade in','Fade out','',''].map((h,i)=>u.jsx('th',{children:h},i))}),
-  ...project.tracks.flatMap(t=>t.clips.map(/** @type {Xen.MultitrackClip} */ c=>u.jsxs('tr',{children:[u.jsx('td',{children:t.name}),u.jsx('td',{children:libMap.get(c.materialId)?.name||u.jsx('span',{className:'err',children:'missing'})}),
+  ...project.tracks.flatMap(t=>t.clips.map((/** @type {Xen.MultitrackClip} */ c)=>u.jsxs('tr',{children:[u.jsx('td',{children:t.name}),u.jsx('td',{children:libMap.get(c.materialId)?.name||u.jsx('span',{className:'err',children:'missing'})}),
    u.jsx('td',{children:u.jsx('input',{type:'number',min:0,step,'aria-label':'Start beat',value:c.startBeat,onChange:e=>updClip(c.id,{startBeat:Math.max(0,num(e.target.value,c.startBeat))})})}),
    u.jsx('td',{children:fmtPos(c.startBeat,bpb)}),
    u.jsx('td',{children:u.jsx('input',{type:'number',min:step,step,'aria-label':'Length in beats',value:len(c),onChange:e=>updClip(c.id,{lenBeats:Math.max(step,num(e.target.value,len(c))),repeats:undefined})})}),

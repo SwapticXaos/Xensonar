@@ -93,10 +93,10 @@ function __ForgeSpectrumToggle() {
   });
 }
 function ForgePCMSpectrumOwner({ frame }) {
-  const output = P.useRef(null),
-    redOutput = P.useRef(null),
+  const output = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
+    redOutput = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
     latest = P.useRef(frame),
-    image = P.useRef(null),
+    image = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
     drawRaf = P.useRef(0),
     animating = P.useRef(false);
   const [status, setStatus] = P.useState("Play to measure"),
@@ -147,7 +147,7 @@ function ForgePCMSpectrumOwner({ frame }) {
         red.width = target.width;
         red.height = target.height;
       }
-      const tint = red.getContext("2d");
+      const tint = /** @type {CanvasRenderingContext2D} */ (red.getContext("2d"));
       tint.globalCompositeOperation = "source-over";
       tint.clearRect(0, 0, red.width, red.height);
       tint.drawImage(target, 0, 0);
@@ -189,7 +189,7 @@ function ForgePCMSpectrumOwner({ frame }) {
       url = null,
       scheduled = null,
       sequence = 0,
-      buffer = null,
+      /** @type {AudioBuffer | null} */ buffer = null,
       animation = null,
       swapTimer = null;
     const removers = [];
@@ -461,7 +461,7 @@ function ForgePCMSpectrumOwner({ frame }) {
   });
 }
 function __F33BaseFrame(args) {
-  const ctx = args.canvas.getContext("2d");
+  const /** @type {CanvasRenderingContext2D} */ ctx = args.canvas.getContext("2d");
   if (!ctx) return;
   const layer = __forgeDisplayLayers(args),
     lut = args.colorLut;
@@ -762,7 +762,7 @@ function __xenForgeMountSprite(sp, spec, position) {
       left: left + "px",
       top: top + "px"
     });
-    const ctx = sp.getContext("2d");
+    const /** @type {CanvasRenderingContext2D} */ ctx = sp.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(bw / w, 0, 0, bh / h, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -890,7 +890,7 @@ function __xenForgeDrawStaticOverlay({
     return;
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
-  const ctx = canvas.getContext("2d");
+  const /** @type {CanvasRenderingContext2D} */ ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.clearRect(0, 0, width, height);
 
@@ -1082,7 +1082,7 @@ function N5e(/** @type {Xen.Props<'spectralData'>} */ {
     (r === "stamp" && ((i === "selecting" && s && l) || (i === "stamping" && c && y))) ||
     (y && !SC);
   if (!hasPreview && !__xenForgeActivePreviews.has(e)) return;
-  const N = e.getContext("2d");
+  const /** @type {CanvasRenderingContext2D} */ N = e.getContext("2d");
   if (!N) return;
   N.clearRect(0, 0, W, V);
   if (!hasPreview) {
@@ -1099,7 +1099,7 @@ function N5e(/** @type {Xen.Props<'spectralData'>} */ {
     if (ee >= 0 && ne <= W) {
       const ie = Math.max(0, ne),
         de = Math.min(W, ee),
-        oe = N.createLinearGradient(ie, 0, de, 0);
+        /** @type {CanvasGradient} */ oe = N.createLinearGradient(ie, 0, de, 0);
       (oe.addColorStop(0, "rgba(0, 255, 136, 0.00)"),
         oe.addColorStop(0.12, "rgba(0, 255, 136, 0.18)"),
         oe.addColorStop(0.5, "rgba(90, 255, 180, 0.40)"),
@@ -1226,8 +1226,8 @@ function N5e(/** @type {Xen.Props<'spectralData'>} */ {
   }
 }
 function O5e({ hoverInfo: e, forge3Hover: t, eraseMode: n, hoverBus: hb }) {
-  const boxRef = P.useRef(null),
-    txtRef = P.useRef(null);
+  const boxRef = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
+    txtRef = P.useRef(/** @type {HTMLSpanElement | null} */ (null));
   P.useEffect(() => {
     if (!hb) return;
     const apply = (info) => {
@@ -1434,7 +1434,7 @@ function __f375ForgeMainSelectionHandles({ mainCanvasRef, spectralWidth, viewPor
     __ForgeNavigatorSample.snapshot
   );
   const selected = __ForgeNavigatorSample.current(),
-    dragCleanup = P.useRef(null);
+    dragCleanup = P.useRef(/** @type {(() => void) | null} */ (null));
   P.useEffect(
     () => () => {
       dragCleanup.current?.();
@@ -1443,7 +1443,7 @@ function __f375ForgeMainSelectionHandles({ mainCanvasRef, spectralWidth, viewPor
     []
   );
   if (!selected || !Number.isFinite(spectralWidth) || spectralWidth <= 0) return null;
-  const canvas = mainCanvasRef.current,
+  const /** @type {HTMLCanvasElement} */ canvas = mainCanvasRef.current,
     rect = canvas?.getBoundingClientRect?.();
   if (!canvas || !rect || rect.width <= 0) return null;
   const geom = {
@@ -1466,7 +1466,7 @@ function __f375ForgeMainSelectionHandles({ mainCanvasRef, spectralWidth, viewPor
       if (!initial) return;
       const fixed = edge === "selection-left" ? initial.end : initial.start;
       const onMove = (pointer) => {
-        const c = mainCanvasRef.current,
+        const /** @type {HTMLCanvasElement} */ c = mainCanvasRef.current,
           box = c?.getBoundingClientRect?.();
         if (!c || !box || box.width <= 0) return;
         const x = Math.max(0, Math.min(box.width, pointer.clientX - box.left));
@@ -1717,7 +1717,7 @@ function e4e(/** @type {Xen.Props<'spectralData'>} */ {
     g = P.useCallback(() => {
       const A = f.current;
       if (!A) return;
-      const M = A.getContext("2d");
+      const /** @type {CanvasRenderingContext2D} */ M = A.getContext("2d");
       if (!M) return;
       let v = sizeRef.current.w,
         w = sizeRef.current.h;
@@ -1765,7 +1765,7 @@ function e4e(/** @type {Xen.Props<'spectralData'>} */ {
       ((M.fillStyle = "rgba(0, 0, 0, 0.28)"),
         M.fillRect(0, 0, T, w),
         M.fillRect(T + O, 0, v - (T + O), w));
-      const _ = M.createLinearGradient(T, 0, T + O, 0);
+      const /** @type {CanvasGradient} */ _ = M.createLinearGradient(T, 0, T + O, 0);
       if (
         (_.addColorStop(0, "rgba(34, 211, 238, 0.18)"),
         _.addColorStop(0.5, "rgba(34, 211, 238, 0.08)"),
@@ -1791,7 +1791,7 @@ function e4e(/** @type {Xen.Props<'spectralData'>} */ {
     }, [t, c, e, i, d, n, s, r, o]),
     y = P.useCallback(
       (A, M) => {
-        const v = p.current,
+        const /** @type {HTMLElement} */ v = p.current,
           w = e.current;
         if (!v || !w) return;
         const R = v.getBoundingClientRect(),
@@ -1854,7 +1854,7 @@ function e4e(/** @type {Xen.Props<'spectralData'>} */ {
   const x = P.useCallback(
     (/** @type {Xen.ClientPoint} */ A) => {
       if (A.button !== 0) return;
-      const M = p.current,
+      const /** @type {HTMLElement} */ M = p.current,
         v = e.current;
       if (!M || !v) return;
       const w = M.getBoundingClientRect(),
@@ -1963,11 +1963,11 @@ function t4e({
   shouldRedrawOnMove: sm
 }) {
   const __forgeVisible = P.useContext(__ForgeWorkspaceVisibility),
-    c = P.useRef(null),
+    c = P.useRef(/** @type {number | null} */ (null)),
     d = P.useRef(() => {}),
     sRef = P.useRef(s),
     ovRef = P.useRef(null),
-    kickRef = P.useRef(null),
+    kickRef = P.useRef(/** @type {(() => void) | null} */ (null)),
     followRef = P.useRef({ t, r }),
     movePredRef = P.useRef(sm);
   sRef.current = s;

@@ -74,7 +74,7 @@
   }
 
   function wavePreviewSource(editor, cs, sr, previewRev, mode) {
-    const ctx = editor.audioContext;
+    const /** @type {AudioContext} */ ctx = editor.audioContext;
     const c0 = cs[0],
       c1 = cs[1] || null;
     const state = editor.doc?.audioStateId,
@@ -2112,7 +2112,7 @@
         if (this.paint?.pointerDown(event))
           return; /* SPECTRAL-PAINT-01: a paint tool owns the Loop-Mask surface (the mask handles stay with the mask) */
       }
-      const target = surfaceCanvas || this.options.detailCanvas,
+      const /** @type {HTMLElement} */ target = surfaceCanvas || this.options.detailCanvas,
         rect = target?.getBoundingClientRect();
       if (!rect?.width) return;
       const verticalRect = this.options.detailCanvas?.getBoundingClientRect() || rect;

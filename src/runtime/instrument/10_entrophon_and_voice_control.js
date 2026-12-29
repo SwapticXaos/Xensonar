@@ -605,7 +605,7 @@ function __xenCutLiveScheduledTones(context, tones) {
         tone.release?.();
         continue;
       }
-      const gain = tone.gain?.gain;
+      const /** @type {AudioParam} */ gain = tone.gain?.gain;
       if (!gain || !tone.osc) continue;
       gain.cancelScheduledValues(now);
       gain.setValueAtTime(Math.max(1e-4, gain.value || 1e-4), now);
@@ -964,7 +964,7 @@ function Jf(e, t = 2) {
 }
 function lse({ gridBase: e, gridTuning: t, waveSoundPreset: n, surface: r = "wave" }) {
   const a = P.useRef(null),
-    __previewAbort = P.useRef(null),
+    __previewAbort = P.useRef(/** @type {AbortController | null} */ (null)),
     __previewSequence = P.useRef(0),
     [__previewError, __setPreviewError] = P.useState("");
   P.useEffect(

@@ -1233,6 +1233,7 @@ function S3e(e) {
     ((e.outL[o] = Math.tanh(Math.tanh(d * f) * c)), (e.outR[o] = Math.tanh(Math.tanh(p * f) * c)));
   }
 }
+/** @param {Xen.Props<'synthLab' | 'harmonicXplore' | 'spectralData'>} e */
 async function BR(e) {
   const t = Math.max(8e3, Math.round(e.sampleRate ?? 44100)),
     n = Math.max(

@@ -1054,8 +1054,8 @@ function T4({
   sideBySideLeft: W = !1
 }) {
   __useQuickActive(L === "root-follow" ? "rootFollow" : "material", n.id, n.name, true, f);
-  const V = P.useRef(null),
-    U = P.useRef(null),
+  const V = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
+    U = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
     [H, q] = P.useState(4),
     K = L === "root-follow" ? "Root-Follow-Loop Upload" : "Loop Upload",
     Y = L === "root-follow" ? $0.ROOT_FOLLOW_MANAGER : $0.MATERIAL_TRACK_MANAGER,
@@ -1582,8 +1582,8 @@ function L4({
   });
 }
 function B4({ tone: e, onLoopUploadFile: t, onAudioUploadAndCutFile: n }) {
-  const r = P.useRef(null),
-    a = P.useRef(null),
+  const r = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
+    a = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
     [o, i] = P.useState(4),
     s =
       e === "root-follow"

@@ -1833,7 +1833,7 @@
                 t.type || ""
               )) ||
             !!t.isContentEditable;
-      const isPopoverTarget = (t) =>
+      const isPopoverTarget = (/** @type {HTMLElement} */ t) =>
         !!(
           t?.closest?.(
             '.xwe-donor-popover,.xwe-stamp-persp-pop,.xwe-loupe-pop,.xwe-send-popover,.xwe-menu,.xwe-mix-popover,.xwe-meter-popup,[role="menu"],[role="dialog"],[role="listbox"]'

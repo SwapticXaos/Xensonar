@@ -94,10 +94,10 @@ function Qze(e, t, n, r) {
   }
   return c ? { timeOffsetsSec: s, pitchSemitones: l, rangeStartSec: n, rangeDurationSec: r } : null;
 }
-async function Kze(/** @type {BaseAudioContext} */ e, t, n, r, a, o = null, i = null, s = 24) {
+async function Kze(/** @type {BaseAudioContext} */ e, t, n, r, a, /** @type {import('../ts/runtime/props').DrawnGainProfile | null} */ o = null, /** @type {import('../ts/runtime/props').DrawnWarpProfile | null} */ i = null, s = 24) {
   const l = Yze(e, t, n, r, s, o, i);
   if (!a || a.amount <= 1e-4) return l;
-  const c = await a.audioEngine.renderToBuffer(a.spectralData, a.synthMode, a.waveformMix),
+  const /** @type {AudioBuffer} */ c = await a.audioEngine.renderToBuffer(a.spectralData, a.synthMode, a.waveformMix),
     d = e.createBuffer(1, l.length, l.sampleRate),
     p = l.getChannelData(0),
     f = c.getChannelData(0),
@@ -120,10 +120,10 @@ async function Kze(/** @type {BaseAudioContext} */ e, t, n, r, a, o = null, i = 
   }
   return d;
 }
-async function $ze(/** @type {BaseAudioContext} */ e, t, n, r, a, o = null, i = null) {
-  const s = VB(e, t, n, r, o, i);
+async function $ze(/** @type {AudioContext} */ e, t, n, r, a, /** @type {import('../ts/runtime/props').DrawnGainProfile | null} */ o = null, /** @type {import('../ts/runtime/props').DrawnWarpProfile | null} */ i = null) {
+  const /** @type {AudioBuffer} */ s = VB(e, t, n, r, o, i);
   if (!a || a.amount <= 1e-4) return s;
-  const l = await a.audioEngine.renderToBuffer(a.spectralData, a.synthMode, a.waveformMix),
+  const /** @type {AudioBuffer} */ l = await a.audioEngine.renderToBuffer(a.spectralData, a.synthMode, a.waveformMix),
     c = e.createBuffer(s.numberOfChannels, s.length, s.sampleRate),
     d = Math.max(0, Math.min(0.45, a.amount)),
     p = Math.sqrt(1 - d),
@@ -170,7 +170,7 @@ function Xze(/** @type {Xen.SourceAsset} */ e, t, n) {
     f = Math.sqrt(Math.max(1e-8, c / d));
   return _K(1 - p / Math.max(0.02, f * 1.15));
 }
-function Yze(/** @type {BaseAudioContext} */ e, /** @type {Xen.SourceAsset} */ t, n, r, a = 24, o = null, i = null) {
+function Yze(/** @type {BaseAudioContext} */ e, /** @type {Xen.SourceAsset} */ t, n, r, a = 24, /** @type {import('../ts/runtime/props').DrawnGainProfile | null} */ o = null, /** @type {import('../ts/runtime/props').DrawnWarpProfile | null} */ i = null) {
   const s = t.sampleRate,
     l = Math.max(0, Math.floor(n * s)),
     c = Math.max(1, Math.floor(r * s)),
@@ -1062,7 +1062,7 @@ function Sqe(/** @type {CanvasRenderingContext2D} */ e, t, n = {}) {
     e.fillText(String(k + 1), R - 3, o - 6);
   }
 }
-function k$(e, /** @type {Xen.ClientPoint} */ t, n, r) {
+function k$(/** @type {HTMLCanvasElement} */ e, /** @type {Xen.ClientPoint} */ t, n, r) {
   const a = e.getBoundingClientRect(),
     o = (t.clientX - a.left) / Math.max(1, a.width),
     i = (t.clientY - a.top) / Math.max(1, a.height),

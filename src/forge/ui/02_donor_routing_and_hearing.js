@@ -1321,7 +1321,7 @@ function UM(e) {
 }
 function tHe(e, t) {
   ((e.width = 640), (e.height = 112));
-  const a = e.getContext("2d");
+  const /** @type {CanvasRenderingContext2D} */ a = e.getContext("2d");
   if (!a) return;
   const o = a.createImageData(640, 112);
   for (let i = 0; i < 112; i += 1) {
@@ -1351,7 +1351,7 @@ function nHe(e, t) {
   return r;
 }
 function rHe(e) {
-  const t = P.useRef(null),
+  const t = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
     [n, r] = P.useState(null),
     a = UM(e.selection);
   (P.useEffect(() => {

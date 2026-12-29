@@ -123,7 +123,7 @@ function __xenUseDraggableDock({
     [storageKey, emitMove]
   );
   const getMeasureEl = P.useCallback(() => {
-    const dockEl = dockRef.current;
+    const /** @type {HTMLElement} */ dockEl = dockRef.current;
     if (!dockEl) return null;
     return (measureSelector && dockEl.querySelector(measureSelector)) || dockEl;
   }, [dockRef, measureSelector]);
@@ -573,7 +573,7 @@ function __QuickDock({ params = /** @type {Record<string, any>} */ ({}), update 
       return false;
     }
   });
-  const dockRef = P.useRef(null);
+  const dockRef = P.useRef(/** @type {HTMLElement | null} */ (null));
   const dockDrag = __xenUseDraggableDock({
     dockRef,
     measureSelector: ".xen-quick-collection.is-right-docked",
@@ -1163,7 +1163,7 @@ if (typeof document !== "undefined") {
     takes ownership of these rows; callbacks reuse each library's own session. */
   const __XenQuickPointerDrag = (() => {
     let session = null,
-      ghost = null,
+      /** There while something is dragged. @type {HTMLElement} */ ghost = /** @type {any} */ (null),
       suppressClick = false,
       frame = 0;
     const hooks = () => session && (__XenQuickDragBindings.get(session.source) || session.sort);
@@ -1205,7 +1205,7 @@ if (typeof document !== "undefined") {
         cancelAnimationFrame(frame);
         frame = 0;
         ghost?.remove();
-        ghost = null;
+        ghost = /** @type {any} */ (null);
         for (const lane of document.querySelectorAll("[data-xen-fill-column]"))
           lane.classList.remove("is-fill-drop", "is-fill-invalid");
         document.querySelector(".xen-meta-live-drop-target")?.remove();
@@ -1235,7 +1235,7 @@ if (typeof document !== "undefined") {
     function zoneAt(/** @type {Xen.ClientPoint} */ e) {
       const sort = hooks();
       if (!sort?.zone || !session.modal.isConnected) return null;
-      const zone = session.modal.querySelector('[data-xen-sort-zone="' + sort.zone + '"]');
+      const /** @type {HTMLElement} */ zone = session.modal.querySelector('[data-xen-sort-zone="' + sort.zone + '"]');
       if (!zone) return null;
       const r = zone.getBoundingClientRect();
       if (sort.zone === "drum" && session.modal.dataset.xenHeaderMenu === "drum") {
@@ -1416,7 +1416,7 @@ if (typeof document !== "undefined") {
         clear();
         return;
       }
-      const savedList =
+      const /** @type {HTMLElement} */ savedList =
         session.entry.kind === "session"
           ? session.modal.querySelector(".xen-meta-session-list")
           : null;
@@ -1427,7 +1427,7 @@ if (typeof document !== "undefined") {
         session.last.clientX < savedArea.right &&
         session.last.clientY >= savedArea.top &&
         session.last.clientY < savedArea.bottom;
-      const zone = savedInside
+      const /** @type {HTMLElement} */ zone = savedInside
         ? savedList
         : (session.metaTarget?.column ?? (session.overDock ? null : zoneAt(session.last)));
       if (zone && zone.scrollHeight > zone.clientHeight) {
@@ -1720,7 +1720,7 @@ if (typeof document !== "undefined") {
       hideQuickHint();
       return;
     }
-    const hint = getQuickHint();
+    const /** @type {HTMLElement} */ hint = getQuickHint();
     if (!hint) return;
     if (inside === undefined) inside = inDock(e);
     if (!inside) {
@@ -1796,7 +1796,7 @@ const __QuickMuteLanes = Object.freeze({
   drum: ["drumActive", "Drums"],
   bass: ["bassActive", "Bass"]
 });
-function __QuickMuteRow({ params, update, showIcons = false, titleMode = false }) {
+function __QuickMuteRow(/** @type {Xen.LiveControls} */ { params, update, showIcons = false, titleMode = false }) {
   return u.jsx("div", {
     className: "xen-quick-mutes",
     "aria-label": "Quick track mute",

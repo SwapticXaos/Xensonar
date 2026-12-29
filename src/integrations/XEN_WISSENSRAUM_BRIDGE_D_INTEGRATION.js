@@ -19,7 +19,7 @@
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   const widthCount=(conf.segments+1)*2*7;
   const mesh = new Float32Array(widthCount);
-  let canvas=null,/** @type {WebGLRenderingContext | null} */ gl=null,/** @type {WebGLProgram | null} */ program=null,/** @type {WebGLBuffer | null} */ buffer=null,loc={},fallback=null;
+  let canvas=null,/** @type {WebGLRenderingContext | null} */ gl=null,/** @type {WebGLProgram | null} */ program=null,/** @type {WebGLBuffer | null} */ buffer=null,loc={},/** @type {CanvasRenderingContext2D | null} */ fallback=null;
   let hovered=false, focused=false, visible=false, scheduled=false, time=0,last=0;
   let frame=0, anchor=null;
   let bounds={left:0,top:0,w:0,h:0}, webglReady=false;
@@ -157,7 +157,7 @@
     }else if(fallback){
       fallback.clearRect(0,0,bounds.w,bounds.h);
       // Nested full-length contours approximate a smooth cross-section on WebGL-less devices.
-      const end=samples[samples.length-1],gradient=fallback.createLinearGradient(samples[0].x,samples[0].y,end.x,end.y);
+      const end=samples[samples.length-1],/** @type {CanvasGradient} */ gradient=fallback.createLinearGradient(samples[0].x,samples[0].y,end.x,end.y);
       gradient.addColorStop(0,'rgb(105,228,244)');gradient.addColorStop(1,'rgb(110,255,198)');fallback.fillStyle=gradient;
       let accumulated=0;
       for(let layer=0;layer<48;layer++){

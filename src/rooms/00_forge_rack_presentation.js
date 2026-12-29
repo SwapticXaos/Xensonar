@@ -195,7 +195,7 @@ function __XenForgeRawVolumeTriangle({source,disabled=false}){
   setGain(sourceRef.current?__XenForgeRawGain.currentValue():1);
  }),[]);
  P.useLayoutEffect(()=>{
-  const element=ref.current,dock=element?.parentElement,rack=element?.closest('.xen-forge-action-rack');
+  const element=ref.current,/** @type {HTMLElement} */ dock=element?.parentElement,/** @type {HTMLElement} */ rack=element?.closest('.xen-forge-action-rack');
   if(!element||!dock||!rack)return;
   const upper=rack.querySelector('.xen-forge-upper-triangle');
   const measure=()=>{

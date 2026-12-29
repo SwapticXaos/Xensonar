@@ -773,7 +773,7 @@ const __XenLCR1A = (() => {
     return true;
   }
   function meter(name, perfMs) {
-    const node = ref(name);
+    const /** @type {AnalyserNode} */ node = ref(name);
     if (!node || typeof node.getByteTimeDomainData !== "function")
       return { status: "unavailable", rms: null, peak: null };
     const recent = sharedTaps[name];

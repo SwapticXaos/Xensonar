@@ -181,7 +181,7 @@ function padGeometry(orient,flip,log){const{min,max}=gj(),key=orient+'|'+(flip?1
   freqOf:y=>{const c=y<0?0:y>ext?ext:y,t=flip?c/ext:1-c/ext;return log?min*Math.pow(max/min,t):min+t*span}};
  __xenPsyPadGeoCache.key=key;__xenPsyPadGeoCache.geo=geo;return geo}
 /* pointer (client) to the layer's own coordinates */
-function padLocal(canvas,/** @type {Xen.ClientPoint} */ e,geo,rect){const r=rect||canvas.getBoundingClientRect(),sx=(e.clientX-r.left)/Math.max(1,r.width)*PAD_W,sy=(e.clientY-r.top)/Math.max(1,r.height)*PAD_H;
+function padLocal(/** @type {HTMLElement} */ canvas,/** @type {Xen.ClientPoint} */ e,geo,rect){const r=rect||canvas.getBoundingClientRect(),sx=(e.clientX-r.left)/Math.max(1,r.width)*PAD_W,sy=(e.clientY-r.top)/Math.max(1,r.height)*PAD_H;
  return geo.piano?{x:sy,y:PAD_W-sx}:{x:sx,y:sy}}
 /* ball target: the nearest un-muted grid line when "Snap" (lockCursorToGrid) is on, else the free pitch */
 function padTarget(p,geo,rows,y){if(p&&p.lockCursorToGrid&&rows.length){let best=null,bd=Infinity;for(const row of rows){if(!Number.isFinite(row.freq)||(p.cursorSnapAll!==true&&(row.manualMuted||row.modeMuted)))continue;const d=Math.abs(geo.yOf(row.freq)-y);if(d<bd){bd=d;best=row}}if(best)return{y:geo.yOf(best.freq),freq:best.freq}}
@@ -214,7 +214,7 @@ function paintKeyLabels(g,geo,lines,sig,scale){
   if(cache.ctx){
    if(cache.key!==key){
     if(cache.cv.width!==pw||cache.cv.height!==ph){cache.cv.width=pw;cache.cv.height=ph}
-    const c=cache.ctx;c.setTransform(sc,0,0,sc,0,0);c.clearRect(0,0,stripW,stripH);
+    const /** @type {CanvasRenderingContext2D} */ c=cache.ctx;c.setTransform(sc,0,0,sc,0,0);c.clearRect(0,0,stripW,stripH);
     c.font='9px monospace';c.textAlign='right';c.fillStyle='rgba(215,195,255,.62)';
     for(const e of lines)c.fillText(e.cap,stripW-5,e.y-3);
     cache.key=key;
@@ -242,14 +242,14 @@ function XenPsyLabRoom(){
  const[morphOpen,setMorphOpen]=P.useState(false),[morphA,setMorphA]=P.useState(FACTORY[0].id),[morphB,setMorphB]=P.useState(FACTORY[8]?.id||FACTORY[1].id),[morphAmt,setMorphAmt]=P.useState(0);
  const[dialog,setDialog]=P.useState(null);
  const modalOpenRef=P.useRef(false);modalOpenRef.current=!!dialog;
- const modalInputRef=P.useRef(null);
+ const modalInputRef=P.useRef(/** @type {HTMLInputElement | null} */ (null));
  P.useEffect(()=>{if(!dialog)return;
   if(dialog.kind==='save'||dialog.kind==='param'){const el=modalInputRef.current;if(el){el.focus();el.select()}}
   const onKey=(/** @type {Xen.KeyInput} */ e)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setDialog(null)}};
   window.addEventListener('keydown',onKey,true);return()=>window.removeEventListener('keydown',onKey,true)},[dialog?.kind,dialog?.openedAt]);
  const undoRef=P.useRef([]),[undoCount,setUndoCount]=P.useState(0),morphSnapshotRef=P.useRef(null);
  const live=P.useRef({hold,user,bounceSec,orient,flip,mirror,large,log:logAxis,edges,oct,metro:metroCfg,collapsed});live.current={hold,user,bounceSec,orient,flip,mirror,large,log:logAxis,edges,oct,metro:metroCfg,collapsed};
- const padRef=P.useRef(null),canvasRef=P.useRef(null),scopeRef=P.useRef(null),readoutRef=P.useRef(null),rootRef=P.useRef(null),beatRef=P.useRef(null);
+ const padRef=P.useRef(/** @type {HTMLDivElement | null} */ (null)),canvasRef=P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),scopeRef=P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),readoutRef=P.useRef(/** @type {HTMLDivElement | null} */ (null)),rootRef=P.useRef(/** @type {HTMLDivElement | null} */ (null)),beatRef=P.useRef(/** @type {HTMLSpanElement | null} */ (null));
  const held=P.useRef(new Map()),latched=P.useRef(new Map()),notesHz=P.useRef(new Map()),arrow=P.useRef({up:false,down:false,left:false,right:false,id:null}),intensity=P.useRef(.5),keyLines=P.useRef(/** @type {{ sig: string; lines: { y: number; hz: number; cap: string }[] }} */ ({sig:'',lines:[]})),saveTimer=P.useRef(0),noteSeq=P.useRef(100),tapTimes=P.useRef([]);
  const focus=P.useRef({x:PAD_W*.5,y:PAD_H*.5,inside:false}),ball=P.useRef({cursorX:PAD_W*.5,cursorY:PAD_H*.5,freq:0});
  const gridRef=P.useRef(null);gridRef.current=gridParams;
@@ -265,7 +265,7 @@ function XenPsyLabRoom(){
 
  /* metronome: its own clock, its own output, never recorded */
  P.useEffect(()=>{metro.bpm=metroCfg.bpm;metro.beats=metroCfg.beats;metro.setVolume(metroCfg.vol)},[metroCfg,metro]);
- P.useEffect(()=>{metro.onBeat=hi=>{const el=beatRef.current;if(!el)return;el.className='xpl-beat '+(hi?'hi':'on');clearTimeout(el.__off);el.__off=setTimeout(()=>{if(el)el.className='xpl-beat'},90)};
+ P.useEffect(()=>{metro.onBeat=hi=>{const el=/** @type {HTMLElement & { __off?: number }} */ (beatRef.current);if(!el)return;el.className='xpl-beat '+(hi?'hi':'on');clearTimeout(el.__off);el.__off=setTimeout(()=>{if(el)el.className='xpl-beat'},90)};
   if(metroOn)void metro.start().catch(e=>{setMetroOn(false);setStatus('Metronome: '+String(e?.message||e))});else metro.stop();return()=>{metro.onBeat=null}},[metroOn,metro]);
  const setMetro=patch=>setMetroCfg(c=>sanitizeMetro({...c,...patch}));
  const tapTempo=()=>{const now=performance.now(),t=tapTimes.current;if(t.length&&now-t[t.length-1]>2000)t.length=0;t.push(now);if(t.length>6)t.shift();
@@ -353,7 +353,7 @@ function XenPsyLabRoom(){
 
  /* drawing: the Live Room's grid layer (lines, green snapped line, blue triangles, cursor, ball) plus a scope figure behind it.
     Runs only while this room is mounted and the tab is visible. */
- P.useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;const g=canvas.getContext('2d');let raf=0,bufL=null,bufR=null,spec=null,last=performance.now(),sg=scopeRef.current?scopeRef.current.getContext('2d'):null,scopeBlank=true,scale=1,cachedW=canvas.clientWidth||PAD_W,lastReadout='';const ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{const cw=canvas.clientWidth;if(cw>0)cachedW=cw}):null;if(canvas instanceof Element)ro?.observe(canvas);const mandala={el:scopeRef.current,petal:new Float32Array(128),loud:.3,hue:0,level:MANDALA_LEVELS.length-2,tick:0,dt:16.7,changed:0,upAt:0,holdUp:0};
+ P.useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;const g=/** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));let raf=0,bufL=null,bufR=null,spec=null,last=performance.now(),sg=scopeRef.current?scopeRef.current.getContext('2d'):null,scopeBlank=true,scale=1,cachedW=canvas.clientWidth||PAD_W,lastReadout='';const ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{const cw=canvas.clientWidth;if(cw>0)cachedW=cw}):null;if(canvas instanceof Element)ro?.observe(canvas);const mandala={el:scopeRef.current,petal:new Float32Array(128),loud:.3,hue:0,level:MANDALA_LEVELS.length-2,tick:0,dt:16.7,changed:0,upAt:0,holdUp:0};
   const trk={s:{current:null},l:{current:0},c:{current:null},d:{current:0}},winRef={current:0},layer={ctx:g,state:ball.current,params:null,t:0,focusCursorRef:focus,getVisibleGridLines:()=>__NodalBallGrid.rows(),
    activeGridLineFreqRef:trk.s,activeGridLineSinceRef:trk.l,previousGridLineFreqRef:trk.c,previousGridLineAtRef:trk.d,keyboardWindowOffsetRef:winRef};
   const draw=now=>{raf=requestAnimationFrame(draw);if(document.hidden)return;const dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
@@ -363,7 +363,7 @@ function XenPsyLabRoom(){
    if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;if(scopeRef.current){scopeRef.current.width=bw;scopeRef.current.height=bh;scopeBlank=true}scale=want}
    g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.clearRect(0,0,bw,bh);
    // mandala: its own canvas BEHIND the pad, full resolution, redrawn every frame while something sounds (fading trails), then left alone
-   const an=engine.anL;
+   const /** @type {AnalyserNode} */ an=engine.anL;
    if(sg&&an){if(!bufL||bufL.length!==an.fftSize){bufL=new Float32Array(an.fftSize);bufR=new Float32Array(an.fftSize);spec=new Uint8Array(an.frequencyBinCount)}
     an.getFloatTimeDomainData(bufL);engine.anR.getFloatTimeDomainData(bufR);let peak=0;for(let i=0;i<bufL.length;i+=8){const a=Math.abs(bufL[i]),b=Math.abs(bufR[i]),m=a>b?a:b;if(m>peak)peak=m}
     // the colour follows the pitch of the ball: one turn per octave
@@ -377,7 +377,7 @@ function XenPsyLabRoom(){
    const rows=__NodalBallGrid.rows(),f=focus.current,tg=padTarget(p,geo,rows,f.y),k=1-Math.pow(.65,dt*60),b=ball.current;b.cursorX+=(f.x-b.cursorX)*k;b.cursorY+=(tg.y-b.cursorY)*k;b.freq=tg.freq;
    winRef.current=__NodalBallGrid.windowOffset();layer.params=keyWindowView(p);layer.edgeLines=live.current.edges;layer.t=now/1000;
    g.save();if(geo.piano)g.setTransform(0,scale,-scale,0,PAD_W*scale,0);else g.setTransform(scale,0,0,scale,0,0);
-   __xenDrawMainGridLayer(layer,geo.len,geo.yOf,geo.freqOf);
+   __xenDrawMainGridLayer(/** @type {any} */ (layer),geo.len,geo.yOf,geo.freqOf);
    if(p.gridOn!==false){const lc=live.current,sig=p.gridTuning+'|'+p.gridBase+'|'+(p.manualGridMutedSteps||[]).join()+'|'+(p.manualGridStepOffsets||[]).join()+'|'+winRef.current+'|'+lc.mirror+'|'+lc.orient+'|'+lc.flip+'|'+lc.log+'|'+__XenKeyboardLayout.getSnapshot();
     if(keyLines.current.sig!==sig)keyLines.current={sig,lines:keyLabelLines(p,geo,winRef.current,lc.mirror)};paintKeyLabels(g,geo,keyLines.current.lines,sig,scale)}
    __xenPaintActiveNotes(g,geo,notesHz.current.values(),b.cursorY);

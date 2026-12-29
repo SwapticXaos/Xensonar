@@ -252,7 +252,7 @@ function RUe({ initialProxyBaselineSnapshot: e, spectralWidth: t }) {
     }
   };
 }
-function CUe(e, /** @type {Xen.LoopComposer} */ t, n, r) {
+function CUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, n, r) {
   if (!e) return null;
   const a = e.getBoundingClientRect(),
     o = tD(t);
@@ -267,7 +267,7 @@ function CUe(e, /** @type {Xen.LoopComposer} */ t, n, r) {
     rectWidth: Math.max(1, a.width)
   };
 }
-function kUe(e, /** @type {Xen.LoopComposer} */ t, n) {
+function kUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, n) {
   if (!e) return null;
   const r = e.getBoundingClientRect(),
     a = tD(t),
@@ -299,7 +299,7 @@ function PUe(/** @type {Xen.LoopComposer} */ e, t, n) {
   const o = Math.max(t.startUnit + 8, Math.min(t.totalUnits, t.endUnit + a));
   vx(e, t.startUnit, o - t.startUnit);
 }
-function IUe(e, /** @type {Xen.LoopComposer} */ t, n, r) {
+function IUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, n, r) {
   if (!e) return null;
   const a = e.getBoundingClientRect(),
     o = rD(t);
@@ -314,7 +314,7 @@ function IUe(e, /** @type {Xen.LoopComposer} */ t, n, r) {
     rectHeight: Math.max(1, a.height)
   };
 }
-function EUe(e, /** @type {Xen.LoopComposer} */ t, n) {
+function EUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, n) {
   if (!e) return null;
   const r = e.getBoundingClientRect(),
     a = rD(t),
@@ -355,7 +355,7 @@ function TUe(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) 
     handleLoopComposerWheel: (/** @type {Xen.WheelInput} */ s) => {
       s.preventDefault();
       const l = e.clipComposerRef.current ? mD(e.clipComposerRef.current, e.loopComposer) : null,
-        c = e.clipComposerRef.current;
+        /** @type {HTMLCanvasElement} */ c = e.clipComposerRef.current;
       if (!l || !c) return;
       const d = c.getBoundingClientRect(),
         p = ((s.clientX - d.left) / Math.max(1, d.width)) * c.width,
@@ -1814,7 +1814,7 @@ function $Ue(/** @type {Xen.KeyInput} */ e) {
     t === "e"
   );
 }
-function XUe(e) {
+function XUe(/** @type {Xen.Props<'stampData' | 'setStatus'>} */ e) {
   const t = (/** @type {Xen.KeyInput} */ n, r) => {
     if (e.activeTool !== "stamp" || !$Ue(n)) return !1;
     const a = n.target;

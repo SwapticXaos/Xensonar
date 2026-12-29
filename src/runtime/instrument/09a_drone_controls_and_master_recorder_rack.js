@@ -34,7 +34,7 @@ function __DroneVoiceChoice({ preset, onChange }) {
     ]
   });
 }
-function __XenDroneAnchorControls({ params, update }) {
+function __XenDroneAnchorControls(/** @type {Xen.LiveControls} */ { params, update }) {
   const hz = Math.max(
     27.5,
     Math.min(110, Number.isFinite(params.droneFixedHz) ? params.droneFixedHz : 55)
@@ -887,11 +887,11 @@ function __XenMasterTakeTimeline({
   const [cursorStyle, setCursorStyle] = P.useState("crosshair");
   const [hoverEdge, setHoverEdge] = P.useState(null);
   const [canvasTick, setCanvasTick] = P.useState(0);
-  const overviewRef = P.useRef(null);
-  const detailRef = P.useRef(null);
+  const overviewRef = P.useRef(/** @type {HTMLCanvasElement | null} */ (null));
+  const detailRef = P.useRef(/** @type {HTMLCanvasElement | null} */ (null));
   const dragRef = P.useRef(null);
-  const ovDragRef = P.useRef(null);
-  const draftRef = P.useRef(null);
+  const ovDragRef = P.useRef(/** @type {number | null} */ (null));
+  const draftRef = P.useRef(/** @type {{ startMs: number; endMs: number; } | null} */ (null));
   const viewRef = P.useRef(view);
   viewRef.current = view;
 
@@ -1193,7 +1193,7 @@ function __XenMasterTakeTimeline({
         cache.cv.width = pw;
         cache.cv.height = ph;
       }
-      const cctx = cache.ctx;
+      const /** @type {CanvasRenderingContext2D} */ cctx = cache.ctx;
       if (cctx) {
         cctx.save();
         cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1579,7 +1579,7 @@ function __XenMasterTakeTimeline({
     return () => window.removeEventListener("keydown", onKey);
   }, [setCropDraft]);
 
-  const clientXToSec = (clientX, el, vStart, vEnd) => {
+  const clientXToSec = (clientX, /** @type {HTMLElement} */ el, vStart, vEnd) => {
     const rect = el.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
     return {

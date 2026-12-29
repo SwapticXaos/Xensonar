@@ -913,7 +913,7 @@ function Qje() {
     (window.__xensonarReadCarrierGestureSampleSaveProbe = () =>
       window.__xensonarCarrierGestureSampleSaveProbeReport ?? null);
 }
-function KK(e) {
+function KK(/** @type {Xen.Props<'waveformMix'>} */ e) {
   return Ti({
     version: "spectral-forge-transport-preview-request-v2",
     route: e.routeKind,
@@ -956,6 +956,7 @@ function $je(e) {
     detailMode: t?.detailMode ?? null
   };
 }
+/** @param {Xen.Props<'materialExport' | 'carrierIntegralSelection' | 'waveformMix' | 'carrierIntegralSynthLab'>} e */
 function Xje(e) {
   const t = Zp(e.materialExport.bars, e.materialExport.bpm, e.materialExport.beatsPerBar),
     n = Ar / Math.max(0.05, t),
@@ -1010,6 +1011,7 @@ function Xje(e) {
     currentPreviewRequest: c
   };
 }
+/** @param {Xen.Props<'spectralData' | 'waveformMix' | 'carrierIntegralSelection' | 'carrierIntegralSynthLab'>} e */
 function Yje(e) {
   return {
     spectralData: e.spectralData,
@@ -1724,6 +1726,7 @@ async function JK(e, t, n, r) {
   );
 }
 const HE = 0.86;
+/** @param {Xen.Props<'setWorkflowProgress' | 'setWorkflowBusy' | 'setStatusMessage' | 'spectralData'>} e */
 function p6e(e) {
   const [t, n] = P.useState(null),
     [r, a] = P.useState(null),
@@ -2412,6 +2415,7 @@ const __XenSFMLP8 = (() => {
   };
   return Object.freeze({ capture, matches, make, store, finalize, clear });
 })();
+/** @param {Xen.Props<'setStatusMessage' | 'setWorkflowProgress' | 'setWorkflowBusy' | 'materialExport' | 'sourceAsset' | 'spectralData' | 'waveformMix'>} e */
 function x6e(e) {
   const __f345BusyRef = P.useRef(false),
     __f345Transfer = P.useRef(null),

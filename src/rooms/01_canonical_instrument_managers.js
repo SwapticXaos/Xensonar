@@ -23,7 +23,7 @@ function NodalLibraryManager(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {c
   const [drafts, setDrafts] = P.useState({});
   const [message, setMessage] = P.useState('');
   const [previewId, setPreviewId] = P.useState(null);
-  const previewSeq = P.useRef(0), activePreview = P.useRef(null), previewTimer = P.useRef(null);
+  const previewSeq = P.useRef(0), activePreview = P.useRef(null), previewTimer = P.useRef(/** @type {number | null} */ (null));
   // Both Import Sounds managers form a single exclusive disclosure group.
   P.useEffect(() => {
     const onOtherOpen = event => {
@@ -88,7 +88,7 @@ function NodalLibraryManager(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {c
       const next = __XenNodalLibrary.rename(entry.id, entry.revision, drafts[entry.id]);
       const preset = 'nodal:' + entry.id + '@' + entry.revision;
       if (composer?.nodalInstruments?.[preset] && oldName !== next.instrument.name) {
-        onMutateLoopComposer(/** @type {Xen.LoopComposer} */ c => {
+        onMutateLoopComposer((/** @type {Xen.LoopComposer} */ c) => {
           if (c.nodalInstruments?.[preset]) c.nodalInstruments[preset] = {...c.nodalInstruments[preset], name: next.instrument.name};
           for (const track of c.tracks) if (track.instrumentPreset === preset && track.label === oldName) track.label = next.instrument.name;
         });
@@ -148,7 +148,7 @@ function EntrophonLibraryManager(/** @type {Xen.Props<'onMutateLoopComposer'>} *
   P.useEffect(() => { try { __xenSeedBuiltinSounds(); } catch {} }, []); /* BUILTIN-SEED-01 */
   const [drafts, setDrafts] = P.useState({}), [message, setMessage] = P.useState('');
   const [previewId, setPreviewId] = P.useState(null);
-  const sequence = P.useRef(0), active = P.useRef(null), timer = P.useRef(null), preparation = P.useRef(null);
+  const sequence = P.useRef(0), active = P.useRef(null), timer = P.useRef(/** @type {number | null} */ (null)), preparation = P.useRef(/** @type {AbortController | null} */ (null));
   P.useEffect(() => {
     const onOtherOpen = event => {
       if (event.detail?.manager !== 'entrophon') {

@@ -171,7 +171,7 @@ function XmtTempo({value,onCommit}){
    onChange:v=>{setDraft(null);const n=clamp(v,20,400);if(Math.abs(n-value)>1e-6)onCommit(Math.round(n*100)/100)}}),'BPM']});
 }
 function retempo(/** @type {Xen.MultitrackProject} */ project,bpm){const f=project.bpm/bpm;if(!(f>0)||f===1)return {...project,bpm};const r=v=>Math.round(v*1e9)/1e9;
- return {...project,bpm,tracks:project.tracks.map(t=>t.clips.some(c=>c.fit==='natural')?{...t,clips:t.clips.map(/** @type {Xen.MultitrackClip} */ c=>c.fit!=='natural'?c:{...c,...(/** @type {number} */ (c.lenBeats)>0?{lenBeats:Math.max(1/64,r(/** @type {number} */ (c.lenBeats)/f))}:{}),inBeat:r(c.inBeat/f)})}:t)}}
+ return {...project,bpm,tracks:project.tracks.map(t=>t.clips.some(c=>c.fit==='natural')?{...t,clips:t.clips.map((/** @type {Xen.MultitrackClip} */ c)=>c.fit!=='natural'?c:{...c,...(/** @type {number} */ (c.lenBeats)>0?{lenBeats:Math.max(1/64,r(/** @type {number} */ (c.lenBeats)/f))}:{}),inBeat:r(c.inBeat/f)})}:t)}}
 /* ---------- decoded audio: once per material, context-independent ---------- */
 const audio=new Map();// materialId -> {status,buffer,peaks,error,size}
 const audioListeners=new Set();const audioNotify=()=>{for(const f of audioListeners)f()};
@@ -398,7 +398,7 @@ function recSlice(cap,t0,latencyMs){const sr=cap.sampleRate,start=Math.round(t0*
  return cap.channels.map(c=>{if(start>=0)return c.slice(start);const o=new Float32Array(Math.max(0,n-start));o.set(c,-start);return o})}
 /* ---------- live engine (hot only while playing) ---------- */
 class Engine{
- constructor(){this.ctx=null;this.playing=false;this.voices=new Set();this.chains=new Map();this.timer=null;this.keys=new Set();this.segs=[];this.segSerial=0;/** Set by start(), before anything reads it. @type {Xen.MultitrackProject} */ this.project=/** @type {any} */ (null);this.lib=new Map();this.master=null;this.meter=null;this.sigs=new Map();this.metro=false;this.countIn=false;
+ constructor(){/** Set by start(), like `master`. @type {AudioContext} */ this.ctx=/** @type {any} */ (null);this.playing=false;this.voices=new Set();this.chains=new Map();this.timer=null;this.keys=new Set();this.segs=[];this.segSerial=0;/** Set by start(), before anything reads it. @type {Xen.MultitrackProject} */ this.project=/** @type {any} */ (null);this.lib=new Map();/** @type {GainNode} */ this.master=/** @type {any} */ (null);this.meter=null;this.sigs=new Map();this.metro=false;this.countIn=false;
   /** How far each automation lane is already scheduled, per track and parameter. @type {Map<string, { seg: number; beat: number }>} */
   this.autoPos=new Map()}
  spb(){return 60/this.project.bpm}
@@ -418,7 +418,7 @@ class Engine{
  /* automation: exact linear ramps per scheduling window (no setTargetAtTime on automated parameters: they never mix, which Firefox does not like) */
  scheduleAuto(s,now,horizon,spb){const tOf=b=>s.t+(b-s.a)*spb,cur=Math.max(s.a,s.a+(now-s.t)/spb),end=Math.min(s.b,s.a+(horizon-s.t)/spb);
   for(const t of this.project.tracks){const au=t.auto;if(!au||isFrozen(this.project,t))continue;const ch=this.chains.get(t.id);if(!ch)continue;
-   for(const name of Object.keys(au)){const pts=au[name],sp=AUTO[name],prm=sp&&this.autoParam(ch,name);if(!prm||!pts.length)continue;const key='a|'+t.id+'|'+name,rec=this.autoPos.get(key),first=!rec||rec.seg!==s.i,from=first?cur:rec.beat;
+   for(const name of Object.keys(au)){const pts=au[name],sp=AUTO[name],/** @type {AudioParam} */ prm=sp&&this.autoParam(ch,name);if(!prm||!pts.length)continue;const key='a|'+t.id+'|'+name,rec=this.autoPos.get(key),first=!rec||rec.seg!==s.i,from=first?cur:rec.beat;
     if(!(end>from+1e-6))continue;if(first){prm.cancelScheduledValues(Math.max(now,tOf(from)));prm.setValueAtTime(autoValue(pts,sp,from),Math.max(now,tOf(from)))}
     for(const e of autoEvents(pts,sp,from,end))prm.linearRampToValueAtTime(e.v,tOf(e.b));this.autoPos.set(key,{seg:s.i,beat:end})}}}
 
@@ -429,7 +429,7 @@ class Engine{
   setTimeout(()=>{try{ch.input.disconnect();ch.output.disconnect()}catch{}this.untap(ch.tap);try{ch.fx?.dispose()}catch{}try{ch.eq?.dispose?.()}catch{}},120)}
  async play(/** @type {Xen.MultitrackProject} */ project,fromBeat,lib){this.stop();this.project=project;this.lib=lib;const bridge=/** @type {any} */ (__xenMultitrackBridge.current);
   if(!bridge)throw Error('Audio bridge is not ready yet; open the Live Room once and come back.');
-  const ctx=await bridge.ensureAudioReady();this.ctx=ctx;
+  const /** @type {AudioContext} */ ctx=await bridge.ensureAudioReady();this.ctx=ctx;
   const used=new Set();for(const t of project.tracks)for(const c of t.clips)used.add(c.materialId);
   await Promise.all([...used].map(id=>requestAudio(lib.get(id))?.promise));await prepareVariants(project,lib,true);
   this.master=ctx.createGain();this.master.gain.value=project.master.volume;
@@ -444,7 +444,7 @@ class Engine{
   this.autoPos=new Map();this.segs=[{i:++this.segSerial,a:from,b:L.on&&from<L.end?L.end:Infinity,t:t0}];this.playing=true;this.keys.clear();this.sigs=new Map();
   for(const t of project.tracks)for(const c of t.clips)this.sigs.set(c.id,this.sigOf(t,c));
   const tick=()=>{if(!this.playing)return;this.schedule();this.timer=setTimeout(tick,200)};tick()}
- click(t,accent){const ctx=this.ctx;if(!ctx||!this.metroGain||t<ctx.currentTime-.02)return;const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=accent?1600:1000;
+ click(t,accent){const /** @type {AudioContext} */ ctx=this.ctx;if(!ctx||!this.metroGain||t<ctx.currentTime-.02)return;const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=accent?1600:1000;
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(accent?.9:.6,t+.002);g.gain.exponentialRampToValueAtTime(.0008,t+.045);o.connect(g);g.connect(this.metroGain);o.start(t);o.stop(t+.06);o.onended=()=>{try{g.disconnect()}catch{}}}
  extendSegments(horizon){const L=this.project.loop,spb=this.spb();let last=this.segs[this.segs.length-1];
   while(L.on&&last&&Number.isFinite(last.b)&&last.t+(last.b-last.a)*spb<horizon){const next={i:++this.segSerial,a:L.start,b:L.end,t:last.t+(last.b-last.a)*spb};this.segs.push(next);last=next}
@@ -475,7 +475,7 @@ class Engine{
   for(const t of project.tracks){const f=fxEff(t);let ch=this.chains.get(t.id);if(ch&&ch.sig!==chainSig(t)){this.dropChain(t.id);ch=null}// another set of effects or a new volume curve: rebuild this track (its clips re-plan through their signature)
    ch=ch||this.chainFor(t);const skip={};for(const k of Object.keys(t.auto||{}))skip[k]=true;
    const asig=JSON.stringify(t.auto||null);if(ch.asig!==asig){const old=ch.asig&&ch.asig!=='null'?Object.keys(JSON.parse(ch.asig)):[];ch.asig=asig;
-    for(const name of new Set([...old,...Object.keys(t.auto||{})])){const prm=this.autoParam(ch,name);if(prm){prm.cancelScheduledValues(now);if(!skip[name])prm.setValueAtTime(name==='volume'?1:name==='pan'?t.pan:name==='reverb'?f.reverb:name==='echoMix'?f.echoMix:name==='lowCut'?f.lowCut:f.highCut,now)}}
+    for(const name of new Set([...old,...Object.keys(t.auto||{})])){const /** @type {AudioParam} */ prm=this.autoParam(ch,name);if(prm){prm.cancelScheduledValues(now);if(!skip[name])prm.setValueAtTime(name==='volume'?1:name==='pan'?t.pan:name==='reverb'?f.reverb:name==='echoMix'?f.echoMix:name==='lowCut'?f.lowCut:f.highCut,now)}}
     for(const k of [...this.autoPos.keys()])if(k.startsWith('a|'+t.id+'|'))this.autoPos.delete(k)}
    ch.gain.gain.setTargetAtTime(this.gainFor(t),now,.02);if(!skip.pan)ch.pan?.pan.setTargetAtTime(t.pan,now,.02);ch.fx?.set(f,this.spb(),now,skip)}
   for(const id of [...this.chains.keys()])if(!project.tracks.some(t=>t.id===id))this.dropChain(id);
@@ -549,7 +549,7 @@ async function mixdown(project0,lib,fromBeat,toBeat,format,opts={}){
   /** @type {{ shape: string; params: { hp: any; lp: any; send: any; wet: any; }; set(g: any, spb2: any, now: any, skip: any): void; dispose(): void; } | null} */
   let fxo=null;const lane=__xenMaterialLaneChain(ctx,{source:src,gain:g,panValue:opts.unity?0:t.pan,eqKey:__XenEQ.keyFor('arrangement',t.id),route:out=>{fxo=buildTrackFx(ctx,fxEff(t),spb,out,master,getReverb,getSpiral,getPsy)}});lanes.push(lane);
   const fx=/** @type {ReturnType<typeof buildTrackFx> | null} */ (fxo);
-  for(const name of Object.keys(t.auto||{})){const pts=t.auto[name],sp=AUTO[name],prm=name==='volume'?ag?.gain:name==='pan'?lane.pan?.pan:name==='reverb'?fx?.params.send:name==='echoMix'?fx?.params.wet:name==='lowCut'?fx?.params.hp:fx?.params.lp;if(!prm||!pts.length||!sp)continue;
+  for(const name of Object.keys(t.auto||{})){const pts=t.auto[name],sp=AUTO[name],/** @type {AudioParam} */ prm=name==='volume'?ag?.gain:name==='pan'?lane.pan?.pan:name==='reverb'?fx?.params.send:name==='echoMix'?fx?.params.wet:name==='lowCut'?fx?.params.hp:fx?.params.lp;if(!prm||!pts.length||!sp)continue;
    prm.setValueAtTime(autoValue(pts,sp,fromBeat),0);for(const e of autoEvents(pts,sp,fromBeat,toBeat))prm.linearRampToValueAtTime(e.v,(e.b-fromBeat)*spb)}
   for(const c of t.clips){const e=lib.get(c.materialId),au=e?audio.get(e.id):null;if(!au||au.status!=='ready')continue;const cs=c.startBeat,ce=cs+clipLen(c,lib,project.bpm);
    const pa=Math.max(cs,fromBeat),pb=Math.min(ce,toBeat);if(pb<=pa)continue;planVoice(ctx,input,c,e,au.buffer,pa,pb,(pa-fromBeat)*spb,(pb-fromBeat)*spb,spb,pa===cs,pb===ce,t)}}
@@ -673,7 +673,7 @@ const gainDb=v=>v>0?(v>=1?'+':'')+(20*Math.log10(v)).toFixed(1)+' dB':'−∞ dB
 const fmtPos=(beat,bpb)=>{const bar=Math.floor(beat/bpb+1e-9)+1,b=beat-(bar-1)*bpb;return bar+'.'+(Math.round(b*100)/100+1)};
 let clipboard=null;
 function ClipWave({peaks,inBeat,len,mb,ppb,color,rev,fi,fo,fis,fos}){const ref=P.useRef(null);
- P.useEffect(()=>{const cv=ref.current;if(!cv||!peaks)return;const w=Math.max(1,Math.min(4096,Math.round(len*ppb))),h=48;cv.width=w;cv.height=h;const g=cv.getContext('2d');g.clearRect(0,0,w,h);g.fillStyle=color;
+ P.useEffect(()=>{const cv=ref.current;if(!cv||!peaks)return;const w=Math.max(1,Math.min(4096,Math.round(len*ppb))),h=48;cv.width=w;cv.height=h;const /** @type {CanvasRenderingContext2D} */ g=cv.getContext('2d');g.clearRect(0,0,w,h);g.fillStyle=color;
   const fg=fi>0||fo>0?fadeGeo({fadeIn:fi,fadeOut:fo,fadeInShape:fis,fadeOutShape:fos},len):null;/* MTW-02: the picture follows the fades */
   const n=peaks.length;for(let x=0;x<w;x++){const beat=inBeat+(x/w)*len,f0=((beat/mb)%1+1)%1,f=rev?1-f0:f0,v=(peaks[Math.max(0,Math.min(n-1,Math.floor(f*n)))]||0)*(fg?fadeLevel(fg,len,(x+.5)/w*len):1),y=Math.max(1,v*h*.95);g.fillRect(x,(h-y)/2,1,y)}
   if(fg){g.strokeStyle='rgba(255,255,255,.75)';g.lineWidth=1.25;const line=(a,b)=>{g.beginPath();const x0=a/len*w,x1=b/len*w,steps=Math.max(2,Math.min(64,Math.round(x1-x0)));for(let k=0;k<=steps;k++){const xb=a+(b-a)*k/steps,X=xb/len*w,Y=h-1-fadeLevel(fg,len,xb)*(h-2);k?g.lineTo(X,Y):g.moveTo(X,Y)}g.stroke()};if(fg.FI>0)line(0,fg.FI);if(fg.FO>0)line(len-fg.FO,len)}},[peaks,inBeat,len,mb,ppb,color,rev,fi,fo,fis,fos]);
@@ -697,9 +697,9 @@ function ClipParts({sp,inBeat,len,mb,ppb,a,nat,rev}){
   ...m.parts.map(b=>{const w=(b.x1-b.x0)*ppb;return u.jsx('span',{className:'spp','data-xmt-part':b.l,title:b.n||b.l,style:{left:b.x0*ppb,width:w,'--pc':b.c},children:w>=14?(b.n&&w>=8*b.n.length?b.n:b.l):null},b.key)}),
   ...m.secs.map(b=>{const w=(b.x1-b.x0)*ppb;return u.jsx('span',{className:'sps','data-xmt-sec':b.l,style:{left:b.x0*ppb,width:w,'--pc':b.c},children:w>=24?(b.n&&w>=7*b.n.length?b.n:b.l):null},b.key)})]})}
 function Menu({menu,close}){const ref=P.useRef(null);
- P.useEffect(()=>{if(!menu)return;const el=ref.current;el?.querySelector('button:not([disabled])')?.focus();
+ P.useEffect(()=>{if(!menu)return;const /** @type {HTMLElement} */ el=ref.current;el?.querySelector('button:not([disabled])')?.focus();
   const away=e=>{if(!el?.contains(e.target))close()};const key=(/** @type {Xen.KeyInput} */ e)=>{if(e.key==='Escape'){e.preventDefault();close()}
-   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const bs=[...el.querySelectorAll('button:not([disabled])')];const i=bs.indexOf(document.activeElement);bs[(i+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length]?.focus()}};
+   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const bs=[...el.querySelectorAll('button:not([disabled])')];const i=bs.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement));bs[(i+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length]?.focus()}};
   setTimeout(()=>document.addEventListener('pointerdown',away,true),0);el?.addEventListener('keydown',key);return()=>{document.removeEventListener('pointerdown',away,true);el?.removeEventListener('keydown',key)}},[menu]);
  if(!menu)return null;const x=Math.min(menu.x,innerWidth-240),y=Math.min(menu.y,innerHeight-28*menu.items.length-16);
  return u.jsx('div',{className:'xmt-menu',role:'menu','aria-label':menu.label,ref,style:{left:Math.max(4,x),top:Math.max(4,y)},children:menu.items.map((it,i)=>it==='-'?u.jsx('hr',{},'s'+i):

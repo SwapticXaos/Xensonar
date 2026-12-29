@@ -1,13 +1,13 @@
 /* Extracted from src/rooms/lab.js: Fractalia & Emilia Forge sub-labs */
 function rP(/** @type {Blob} */ e,t){if(typeof window>"u")return;const n=window.URL.createObjectURL(e);DV(n,e,t,"spectralForge/carrierDonorV2FrontActions.triggerBlobDownload");const r=window.document.createElement("a");r.href=n,r.download=t,window.document.body.appendChild(r),r.click(),r.remove(),window.setTimeout(()=>{window.URL.revokeObjectURL(n),NV(n,"spectral-forge-room-download-url-revoked")},5e3)}
 function FractaliaMaterialImage({material}){
- const ref=P.useRef(null);P.useEffect(()=>{const canvas=ref.current;if(!canvas)return;const ctx=canvas.getContext('2d');ctx.fillStyle='#081b1b';ctx.fillRect(0,0,288,96);if(!material)return;
+ const ref=P.useRef(null);P.useEffect(()=>{const canvas=ref.current;if(!canvas)return;const /** @type {CanvasRenderingContext2D} */ ctx=canvas.getContext('2d');ctx.fillStyle='#081b1b';ctx.fillRect(0,0,288,96);if(!material)return;
   if(material.version===3){const {field,columns,rows}=material;for(let x=0;x<columns;x++)for(let y=0;y<rows;y++){const value=Math.sqrt(field[x*rows+y]);if(value<=0)continue;ctx.fillStyle=`rgba(94,234,212,${value})`;ctx.fillRect(x/columns*288,96-(y+1)/rows*96,Math.ceil(288/columns),Math.ceil(96/rows))}}
   else{ctx.strokeStyle='#5eead4';ctx.beginPath();material.contour.forEach((v,i)=>{const x=i/(material.contour.length-1)*288,y=48-v*40;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
  },[material]);return P.createElement('canvas',{ref,width:288,height:96,'data-fractalia-template':material?.version||'none','aria-label':'Active instrument sound-colour template',style:{width:'100%',height:96,display:'block',border:'1px solid #285a51',borderRadius:4}});
 }
 function FractaliaForgeLab(){
- const h=P.createElement,[recipe,setRecipe]=P.useState(__Fractalia.snapshot),[atlas,setAtlas]=P.useState(null),[captureDetail,setCaptureDetail]=P.useState('standard'),[preparing,setPreparing]=P.useState(false),[busy,setBusy]=P.useState(false),[error,setError]=P.useState(''),[status,setStatus]=P.useState(''),[name,setName]=P.useState(recipe.name),[tick,refresh]=P.useReducer(v=>v+1,0),file=P.useRef(null);
+ const h=P.createElement,[recipe,setRecipe]=P.useState(__Fractalia.snapshot),[atlas,setAtlas]=P.useState(null),[captureDetail,setCaptureDetail]=P.useState('standard'),[preparing,setPreparing]=P.useState(false),[busy,setBusy]=P.useState(false),[error,setError]=P.useState(''),[status,setStatus]=P.useState(''),[name,setName]=P.useState(recipe.name),[tick,refresh]=P.useReducer(v=>v+1,0),file=P.useRef(/** @type {HTMLInputElement | null} */ (null));
  const grid=pe(s=>s.spectralData),version=pe(s=>s.renderVersion),material=pe(s=>s.materialExport),duration=material.bars*(material.beatsPerBar||4)*60/material.bpm,session=__Fractalia.libraryState(),entries=__Fractalia.libraryEntries(),slots=__Fractalia.slotState(),legacy=recipe.version===2;
  P.useEffect(()=>Vt.subscribe(()=>refresh()),[]);
  P.useEffect(()=>__Fractalia.subscribe(()=>{setRecipe(__Fractalia.snapshot());refresh()}),[]);
@@ -230,9 +230,9 @@ function EmiliaForgeLab(){
   const [focus,setFocus]=P.useState(()=>__Emilia.snapshot().model.nodes[0].id);
   const [preview,setPreview]=P.useState('off'),[error,setError]=P.useState(''),[revision,setRevision]=P.useState(0);
   const [dragPose,setDragPose]=P.useState(null);
-  const animationFrame=P.useRef(null),rippleOverlay=P.useRef(null),rippleTimers=P.useRef(new Set());
+  const animationFrame=P.useRef(/** @type {number | null} */ (null)),rippleOverlay=P.useRef(/** @type {HTMLDivElement | null} */ (null)),rippleTimers=P.useRef(new Set());
   const rippleFrames=P.useRef(new Set()),pendingRelease=P.useRef([]);
-  const area=P.useRef(null),drag=P.useRef(null),history=P.useRef([]),future=P.useRef([]),alive=P.useRef(false);
+  const area=P.useRef(/** @type {SVGSVGElement | null} */ (null)),drag=P.useRef(null),history=P.useRef([]),future=P.useRef([]),alive=P.useRef(false);
   P.useEffect(()=>{alive.current=true;const unsub=__Emilia.subscribe(()=>setRecipe(__Emilia.snapshot()));return()=>{
     alive.current=false;unsub();__Emilia.stopPreview();
     if(animationFrame.current!==null)cancelAnimationFrame(animationFrame.current);
@@ -257,7 +257,7 @@ function EmiliaForgeLab(){
   // Transform/opacity on a normal HTML element can be promoted to a compositor layer.
   function ring(x,y){
     const host=rippleOverlay.current;if(!host||!alive.current)return;
-    while(host.childElementCount>=6)host.firstElementChild.remove();
+    while(host.childElementCount>=6)/** @type {Element} */ (host.firstElementChild).remove();
     const wave=document.createElement('span');wave.className='emilia-b-ripple-wave';
     wave.setAttribute('data-emilia-ripple','true');
     wave.style.left=(Math.max(0,Math.min(1,x))*100)+'%';
@@ -295,7 +295,7 @@ function EmiliaForgeLab(){
   }
   function begin(/** @type {Xen.PointerInput} */ e,node){if(e.button!==0)return;e.preventDefault();
     const r=area.current?.getBoundingClientRect();if(!r?.width)return;
-    const el=e.currentTarget;el.setPointerCapture(e.pointerId);
+    const /** @type {HTMLElement} */ el=e.currentTarget;el.setPointerCapture(e.pointerId);
     drag.current={id:node.id,from:recipe,origin:{x:node.x,y:node.y},rect:r,clientX:e.clientX,clientY:e.clientY,element:el,pointer:e.pointerId,next:{x:node.x,y:node.y}};
     setDragPose({id:node.id,from:{x:node.x,y:node.y},to:{x:node.x,y:node.y}});
     setFocus(node.id);ring(node.x,node.y);

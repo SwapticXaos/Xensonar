@@ -175,7 +175,7 @@ async function previewEntrophonSavedSound(entry,options={}) {
   const assertActive=()=>{if(signal?.aborted)throw Object.assign(Error('Entrophon preview cancelled'),{name:'AbortError'});};
   assertActive();
   if(!runtime?.ensureAudio)throw Error('Audio runtime unavailable');
-  const ctx=await runtime.ensureAudio();let player=null,gain=null,ended=false,stopping=false,cleanupTimer=null;
+  const /** @type {AudioContext} */ ctx=await runtime.ensureAudio();let player=null,gain=null,ended=false,stopping=false,cleanupTimer=null;
   const cleanup=()=>{if(ended)return;ended=true;if(cleanupTimer!==null)clearTimeout(cleanupTimer);cleanupTimer=null;
     signal?.removeEventListener('abort',noteOff);if(player)player.onended=null;
     try{player?.disconnect();}catch{}try{gain?.disconnect();}catch{}

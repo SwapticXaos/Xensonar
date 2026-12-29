@@ -79,7 +79,7 @@ function __forgeOverviewRaster(ctx,cache,/** @type {Xen.SpectralGrid} */ grid,ve
   const canvas=cache?.canvas??__forgeDisplayCanvas(width,height);
   if(canvas.width!==width)canvas.width=width;
   if(canvas.height!==height)canvas.height=height;
-  const raster=canvas.getContext('2d');
+  const /** @type {CanvasRenderingContext2D} */ raster=canvas.getContext('2d');
   if(region)raster?.putImageData(image,0,0,left,top,right-left,bottom-top);
   else raster?.putImageData(image,0,0);
   return {grid,version,lut,grains,width,height,pixels:image,canvas:raster?canvas:null};
@@ -182,7 +182,7 @@ function __forgeDisplayCarrierLayers(args){
     return layer;
   }
   const reuse=!!(layer.protection&&layer.protectionImage&&layer.columnMask&&layer.columnImage&&layer.activeCounts&&layer.activeCells&&layer.protection.width===width&&layer.protection.height===height);
-  const protection=reuse?layer.protection:__forgeDisplayCanvas(width,height),ctx=protection.getContext('2d');
+  const protection=reuse?layer.protection:__forgeDisplayCanvas(width,height),/** @type {CanvasRenderingContext2D} */ ctx=protection.getContext('2d');
   const image=reuse?layer.protectionImage:ctx.createImageData(width,height),pixels=image.data;
   const counts=reuse?layer.activeCounts:new Uint16Array(width),cells=reuse?layer.activeCells:new Uint8Array(width*height),rawData=data.data;
   if(reuse){pixels.fill(0);counts.fill(0);cells.fill(0);}
@@ -204,7 +204,7 @@ function __forgeDisplayCarrierLayers(args){
     }
   }
   ctx.putImageData(image,0,0);
-  const columnMask=reuse?layer.columnMask:__forgeDisplayCanvas(width,1),mc=columnMask.getContext('2d'),mi=reuse?layer.columnImage:mc.createImageData(width,1);
+  const columnMask=reuse?layer.columnMask:__forgeDisplayCanvas(width,1),/** @type {CanvasRenderingContext2D} */ mc=columnMask.getContext('2d'),mi=reuse?layer.columnImage:mc.createImageData(width,1);
   for(let x=0;x<width;x++){mi.data[x*4]=255;mi.data[x*4+1]=255;mi.data[x*4+2]=255;mi.data[x*4+3]=counts[x]>0?255:0;}mc.putImageData(mi,0,0);
   layer.protection=protection;layer.protectionImage=image;layer.columnMask=columnMask;layer.columnImage=mi;
   layer.activeCounts=counts;layer.activeCells=cells;layer.protectionDirty=null;layer.protectionFullRebuild=false;return layer;

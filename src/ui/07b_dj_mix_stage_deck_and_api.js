@@ -36,10 +36,10 @@
     const [libTick, setLibTick] = P.useState(0);
     const [busMetaTick, setBusMetaTick] = P.useState(0);
     const [crateDropActive, setCrateDropActive] = P.useState(false);
-    const rootRef = P.useRef(null);
-    const fileInputRef = P.useRef(null);
-    const eqDrawerRef = P.useRef(null);
-    const eqResizeRef = P.useRef(null);
+    const rootRef = P.useRef(/** @type {HTMLElement | null} */ (null));
+    const fileInputRef = P.useRef(/** @type {HTMLInputElement | null} */ (null));
+    const eqDrawerRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
+    const eqResizeRef = P.useRef(/** @type {{ startY: number; startHeight: number; lastHeight: number; } | null} */ (null));
     const launchQueueRef = P.useRef(/** @type {Promise<any>} */ (Promise.resolve()));
 
     // Subscribe to Drum Machine & Bass clip library changes so bus bar counts stay live while desk is open
@@ -229,7 +229,7 @@
        * while still missing, at most every 500 ms. Styles are written only when they change. */
       const domCache = new Map();
       const LOOKUP_RETRY_MS = 500;
-      const lookup = (root, domKey, now) => {
+      const lookup = (/** @type {HTMLElement} */ root, domKey, now) => {
         let entry = domCache.get(domKey);
         const stale = entry && (entry.root !== root
           || entry.els.some(el => el && !el.isConnected)

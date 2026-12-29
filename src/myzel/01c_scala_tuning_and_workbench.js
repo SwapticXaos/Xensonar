@@ -204,7 +204,7 @@ function Cw(e = {}) {
       (p) => {
         const g = (n.current?.originVisibleIds ?? Array.from(t.current.keys()))
           .map((y) => {
-            const x = t.current.get(y);
+            const /** @type {HTMLElement} */ x = t.current.get(y);
             if (!x) return null;
             const A = x.getBoundingClientRect();
             return { id: y, top: A.top, bottom: A.bottom };

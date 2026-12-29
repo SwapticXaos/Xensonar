@@ -546,7 +546,7 @@ function J7e({ menuRef: e, anchorX: t, anchorY: n, fallbackMenuWidth: r, reposit
       }
       let s = 0;
       const l = () => {
-        const c = e.current,
+        const /** @type {HTMLElement} */ c = e.current,
           d = c?.offsetWidth ?? r,
           p = c?.offsetHeight ?? 160;
         i(
@@ -1604,7 +1604,7 @@ function uQe(e) {
 }
 /* xen-compose-patchbay-v1: one shared source, diagonal cross and two horizontal destinations. */
 function __XenComposeWiring() {
-  const svgRef = P.useRef(null);
+  const svgRef = P.useRef(/** @type {SVGSVGElement | null} */ (null));
   P.useEffect(() => {
     const svg = svgRef.current;
     const frame = svg?.parentElement;
@@ -1666,8 +1666,8 @@ function __XenComposeWiring() {
         [cx, cy]
       ].forEach(([x, y], i) => {
         if (sockets[i]) {
-          sockets[i].setAttribute("cx", x);
-          sockets[i].setAttribute("cy", y);
+          sockets[i].setAttribute("cx", /** @type {any} */ (x));
+          sockets[i].setAttribute("cy", /** @type {any} */ (y));
         }
       });
       svg.style.visibility = "visible";
@@ -1706,8 +1706,8 @@ function __XenMelodicProjectSaveDialog({ projects, selectedId, onSave, onClose }
   const current = projects.find((project) => project.id === selectedId),
     [name, setName] = P.useState(current?.name ?? H7(projects)),
     [message, setMessage] = P.useState("");
-  const nameRef = P.useRef(null),
-    dialogRef = P.useRef(null),
+  const nameRef = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
+    dialogRef = P.useRef(/** @type {HTMLElement | null} */ (null)),
     pendingRef = P.useRef(false);
   const [pending, setPending] = P.useState(false);
   P.useEffect(() => {
@@ -1904,7 +1904,7 @@ function mQe(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
   onAddInstrument,
   onRemoveInstrument
 }) {
-  const uploadRef = P.useRef(null),
+  const uploadRef = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
     [projectSaveOpen, setProjectSaveOpen] = P.useState(false);
   const melodicUpload = (/** @type {Xen.FieldInput} */ event) => {
     const files = Array.from(event.currentTarget.files ?? []);

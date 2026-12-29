@@ -573,7 +573,7 @@ function __xenBassV2Native(/** @type {BaseAudioContext} */ ctx, plan, dest, send
 }
 const NPe = new ML(64, (e) => globalThis.__XenCurves.tanh(0.65 + e * 2.6, 1024, false)),
   OPe = (/** @type {Xen.Props<'nexusParamsRef'>} */ e) => {
-    const ctx = e.audioCtx;
+    const /** @type {AudioContext} */ ctx = e.audioCtx;
     return {
       playBassNote: (time, hz, level, duration, accent = 0.72, options) => {
         if (
@@ -1284,7 +1284,7 @@ const UPe = (e) => ({
   }),
   KPe = (e) => e,
   $Pe = (e) => e.actionPort,
-  XPe = (e) =>
+  XPe = (/** @type {Xen.Props<'audioCtx'>} */ e) =>
     UPe({
       effectGate: { audioCtx: e.audioCtx, nexusActive: e.nexusActive, sourceOwnerStillApp: !0 },
       timeWindowArgs: {
@@ -2333,7 +2333,7 @@ const eIe = (e) => {
       }
     );
   },
-  xIe = (e) => {
+  xIe = (/** @type {Xen.Props<'audioCtx'>} */ e) => {
     const live = P.useRef(e);
     live.current = e;
     P.useEffect(() => {

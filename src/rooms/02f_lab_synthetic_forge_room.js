@@ -49,9 +49,9 @@ const __XenForgePitchHeaderState = (() => {
 function __ForgeHeaderPitch() {
   const store = __XenForgePitchHeaderState;
   const init = store.getSnapshot();
-  const markerRef = P.useRef(null),
-    noteRef = P.useRef(null),
-    freqRef = P.useRef(null);
+  const markerRef = P.useRef(/** @type {HTMLSpanElement | null} */ (null)),
+    noteRef = P.useRef(/** @type {HTMLSpanElement | null} */ (null)),
+    freqRef = P.useRef(/** @type {HTMLSpanElement | null} */ (null));
   P.useEffect(() => {
     const apply = () => {
       const v = store.getSnapshot();
@@ -220,8 +220,8 @@ function BWe({
   onExternalAudioUploadConsumed: l,
   onEntryScrollIntentConsumed: c
 }) {
-  const d = P.useRef(null),
-    p = P.useRef(null),
+  const d = P.useRef(/** @type {HTMLElement | null} */ (null)),
+    p = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     [f, b] = P.useState(!0),
     [__forgeSidebarCollapsed, __setForgeSidebarCollapsed] = P.useState(!1),
     [__forgeWaveFirst, __setForgeWaveFirst] = P.useState(() => {
@@ -452,10 +452,10 @@ function BWe({
         setForge3AudioMode: x,
         renderVersion: pe.getState().renderVersion,
         spectralData: _,
-        materialExport: {
+        materialExport: /** @type {any} */ ({
           bars: B.bars,
           bpm: B.bpm
-        },
+        }),
         transferProfile: J.transferProfile,
         intendedLoopDuration: Ne
       }),
@@ -1062,7 +1062,7 @@ function BWe({
     tabIndex: 0,
     onFocus: () => b(!0),
     onBlur: (Se) => {
-      d.current?.contains(Se.relatedTarget) || b(!1);
+      d.current?.contains(/** @type {Node | null} */ (Se.relatedTarget)) || b(!1);
     },
     onMouseDown: () => b(!0),
     "data-wheel-allow-scroll": "true",

@@ -83,7 +83,7 @@ if (typeof window !== 'undefined') {
 
 function __xenDragPointer(/** @type {Xen.PointerInput} */ ev, onMove, onEnd) {
   ev.preventDefault();
-  const el = ev.currentTarget;
+  const /** @type {HTMLElement} */ el = ev.currentTarget;
   try { el.setPointerCapture?.(ev.pointerId); } catch {}
   el.classList.add('is-dragging');
   document.documentElement.classList.add('xen-split-dragging');
@@ -123,8 +123,8 @@ function __XenStageSplit({ stage, desk }) {
     }
   }, [open]);
   const dock = open && lay.dock === 'side' ? 'side' : 'top';
-  const rootRef = P.useRef(null);
-  const ghostRef = P.useRef(null);
+  const rootRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
+  const ghostRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   const playH = lay.playH[dock] || 0;
   const sideTopRef = P.useRef(false);
   sideTopRef.current = dock === 'side' && !!lay.sideTop;

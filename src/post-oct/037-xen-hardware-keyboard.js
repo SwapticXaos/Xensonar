@@ -765,7 +765,7 @@ function __XenHwKeyboardSettings({onClose}){
 /* the slim row in the technical card row; "Set up…" opens the dialog (Escape or Close returns focus to the button) */
 function __XenHwKeyboardDock(){
  const s=P.useSyncExternalStore(__XenHwKeyboard.subscribe,__XenHwKeyboard.snapshot,__XenHwKeyboard.snapshot);
- const [open,setOpen]=P.useState(false);const opener=P.useRef(null),dlg=P.useRef(null),S=__xenHwStyle;
+ const [open,setOpen]=P.useState(false);const opener=P.useRef(/** @type {HTMLButtonElement | null} */ (null)),dlg=P.useRef(/** @type {HTMLDivElement | null} */ (null)),S=__xenHwStyle;
  const close=P.useCallback(()=>{setOpen(false);opener.current?.focus?.()},[]);
  P.useEffect(()=>{
   if(!open)return;

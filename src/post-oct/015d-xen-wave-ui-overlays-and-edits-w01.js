@@ -3,6 +3,7 @@
  * Sequential class-body slice inside `js-015d-xen-chunk-wave-editor-ui` (`source-manifest.json`).
  * Zone: WARM (canvas hit-testing & overlay rendering) + COLD (document publish, edit jobs & menus).
  */
+    /** @param {HTMLElement} canvas */
     cachedCanvasRect(canvas) {
       if (!canvas) return null;
       if (typeof globalThis.__xenGetCachedRect === "function")
@@ -1637,7 +1638,7 @@
     }
     contextMenu(/** @type {Xen.MouseInput} */ event) {
       if (!this.doc) return;
-      const surface = event.currentTarget;
+      const /** @type {HTMLElement} */ surface = event.currentTarget;
       const scratch = surface === this.scratchCanvas;
       if (scratch) {
         if (this.activeWorkspace !== "scratch") this.changeWorkspace("scratch");

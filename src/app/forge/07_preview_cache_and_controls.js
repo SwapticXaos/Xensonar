@@ -67,11 +67,11 @@ class o5e {
     return this.getAudioContext();
   }
   async renderToBuffer(/** @type {Xen.SpectralGrid} */ t, n, /** @type {import('../../ts/forge/forgeStateReducers').ForgeWaveformMix} */ r, a, o) {
-    const i = this.getContext(),
+    const /** @type {AudioContext} */ i = this.getContext(),
       s = i.sampleRate,
       l = Math.max(0.005, o?.durationSec ?? Ar),
       c = Math.round(l * s),
-      d = i.createBuffer(1, c, s),
+      /** @type {AudioBuffer} */ d = i.createBuffer(1, c, s),
       p = d.getChannelData(0),
       f = t.width,
       b = t.height,
@@ -435,10 +435,10 @@ class u5e {
     return this.getAudioContext();
   }
   renderForge3BodyPreviewToBuffer(/** @type {Xen.SourceAsset} */ t, n, r, a) {
-    const o = this.getContext(),
+    const /** @type {AudioContext} */ o = this.getContext(),
       i = t.sampleRate,
       s = Math.max(1, Math.round(Math.max(0.05, a) * i)),
-      l = o.createBuffer(1, s, i),
+      /** @type {AudioBuffer} */ l = o.createBuffer(1, s, i),
       c = l.getChannelData(0),
       d = Math.max(0, Math.floor(t.importStartSec * i)),
       p = Math.max(
@@ -529,10 +529,10 @@ class u5e {
     );
   }
   renderForge3BodyDrivenPreviewToBuffer(/** @type {Xen.SourceAsset} */ t, n, r) {
-    const a = this.getContext(),
+    const /** @type {AudioContext} */ a = this.getContext(),
       o = t.sampleRate,
       i = Math.max(1, Math.round(Math.max(0.05, r) * o)),
-      s = a.createBuffer(1, i, o),
+      /** @type {AudioBuffer} */ s = a.createBuffer(1, i, o),
       l = s.getChannelData(0),
       c = Math.max(1, n.width || 1),
       d = Math.max(1, n.height || 1),
@@ -644,7 +644,7 @@ function IU(e) {
     `square=${Math.round((e.square ?? 0) * 1e4)}`
   ].join(",");
 }
-function m5e(e) {
+function m5e(/** @type {Xen.Props<'spectralData' | 'waveformMix'>} */ e) {
   return [
     kU,
     d5e(e.spectralData),
@@ -654,7 +654,7 @@ function m5e(e) {
     Math.round(e.sampleRate)
   ].join("|");
 }
-function p5e(e) {
+function p5e(/** @type {Xen.Props<'waveformMix'>} */ e) {
   return [
     kU,
     "lineage",
@@ -693,7 +693,7 @@ function qO(e, t) {
 function h5e(e) {
   return S0.has(e);
 }
-async function EU(e) {
+async function EU(/** @type {Xen.Props<'spectralData'>} */ e) {
   const t = S0.get(e.key);
   if (t) {
     const prev = Vf.get(e.lineageKey),
@@ -1523,11 +1523,11 @@ class g5e {
     return this.forge3BodyRenderer.renderForge3BodyDrivenPreviewToBuffer(t, n, r);
   }
   async exportForge3BodyPreviewWAV(t, n, r, a) {
-    const o = this.renderForge3BodyPreviewToBuffer(t, n, r, a);
+    const /** @type {AudioBuffer} */ o = this.renderForge3BodyPreviewToBuffer(t, n, r, a);
     return this.encodeWAV(o.getChannelData(0), o.sampleRate);
   }
   async exportForge3BodyDrivenPreviewWAV(t, n, r) {
-    const a = this.renderForge3BodyDrivenPreviewToBuffer(t, n, r);
+    const /** @type {AudioBuffer} */ a = this.renderForge3BodyDrivenPreviewToBuffer(t, n, r);
     return this.encodeWAV(a.getChannelData(0), a.sampleRate);
   }
   async playForge3BodyPreview(t, n, r, a, o = 0, i, s) {
@@ -1664,7 +1664,7 @@ class g5e {
     }
   }
   async exportWAV(t, n, r, a) {
-    const o = await this.renderToBuffer(t, n, r, a),
+    const /** @type {AudioBuffer} */ o = await this.renderToBuffer(t, n, r, a),
       i = o.getChannelData(0);
     return this.encodeWAV(i, o.sampleRate);
   }
@@ -1771,7 +1771,7 @@ function UO() {
   }
   __xenTrimLineageMap(qf, 6);
 }
-async function RB(e) {
+async function RB(/** @type {Xen.Props<'spectralData'>} */ e) {
   const t = b5e(e.key),
     n = D0.get(e.key);
   if (n) {
@@ -1852,7 +1852,7 @@ async function RB(e) {
     .finally(() => Gk.delete(e.key));
   return (Gk.set(e.key, l), { buffer: await l, cacheHit: !1, partialRender: i, reusedFraction: s });
 }
-async function TU(e) {
+async function TU(/** @type {Xen.Props<'spectralData'>} */ e) {
   if (Dp.has(e.key)) {
     const s = Dp.get(e.key),
       prev = qf.get(e.lineageKey),
@@ -2153,7 +2153,7 @@ function kB(e) {
 /** @type {Uint8Array | null} */
 __F33NativeFrame._kBLut = null;
 function __F33NativeFrame(e, region, rgbaOut) {
-  const t = e.canvas.getContext("2d");
+  const /** @type {CanvasRenderingContext2D} */ t = e.canvas.getContext("2d");
   if (!t) return;
   const cw = e.canvas.width,
     ch = e.canvas.height;

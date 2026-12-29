@@ -634,7 +634,7 @@ function XP(e) {
 } /* P9-C3: a fallback plan can outlive its lead while awaiting a native owner.
    Drop past grains at the final audio boundary; never fold them onto now.
    Equality remains valid for offline rendering and immediate zero-time attacks. */
-function c6(e) {
+function c6(/** @type {Xen.SoundRequest} */ e) {
   const { ctx: t, destination: n, buffer: r, plan: a, noteEnd: o } = e;
   if (t.state === "closed") return;
   let i = 0,
@@ -700,7 +700,7 @@ function Une(e, t) {
 function u6(/** @type {import('../../ts/runtime/localFieldCurves').LocalFieldState} */ e, t, n) {
   return __XenTs_grainSyncAndDiagnostics.sampleLocalFieldCurveClamped(e, t, n);
 }
-function Kne(e) {
+function Kne(/** @type {Xen.SoundRequest} */ e) {
   const {
       ctx: t,
       destination: n,

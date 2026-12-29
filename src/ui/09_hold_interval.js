@@ -109,7 +109,7 @@ function __XenHoldIntervalCards({ interval }) {
   });
 }
 
-function __XenRightClickActionControl({ params, update }) {
+function __XenRightClickActionControl(/** @type {Xen.LiveControls} */ { params, update }) {
   const act = __xenRightClickAction(params);
   const opts = [
     ['root', 'Grid Root', 'Right-click in the playfield sets the grid root (tunes the whole grid), as now.'],
@@ -125,7 +125,7 @@ function __XenRightClickActionControl({ params, update }) {
       u.jsx('span', { className: 'text-xs text-neutral-400', children: 'Right-click in Playfield' }),
       u.jsx('div', {
         className: 'flex gap-1',
-        children: opts.map(([m, l, tt]) => u.jsx('button', {
+        children: /** @type {[Xen.LiveParams['rightClickAction'], string, string][]} */ (opts).map(([m, l, tt]) => u.jsx('button', {
           type: 'button', role: 'radio', 'aria-checked': act === m, title: tt,
           'data-xen-rclick-action-option': m,
           onClick: () => { update({ rightClickAction: m }); if (m !== 'interval') __XenHoldInterval.setActive(0); },

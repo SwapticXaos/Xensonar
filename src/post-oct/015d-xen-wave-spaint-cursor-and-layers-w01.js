@@ -94,7 +94,7 @@
   this.hideCursorOverlay();
   this.hideLaneLock();
  }
- ensureSpriteLayers(parent){
+ ensureSpriteLayers(/** @type {HTMLElement} */ parent){
   if(!this.spriteClip){
    /** @type {HTMLDivElement} */ this.spriteClip=$('div',{class:'xwe-paint-cursor-clip','aria-hidden':'true','data-xwe-paint-cursor-clip':'true'});
    /** @type {HTMLCanvasElement} */ this.spriteEl=$('canvas',{class:'xwe-paint-cursor-sprite','aria-hidden':'true','data-xwe-paint-cursor-sprite':'true'});
@@ -108,7 +108,7 @@
   if(!this.hzBadgeEl)/** @type {HTMLDivElement} */ this.hzBadgeEl=$('div',{class:'xwe-paint-cursor-hz','aria-hidden':'true','data-xwe-paint-cursor-hz':'true'});
   if(!this.hzBadgeEl.isConnected||this.hzBadgeEl.parentElement!==parent)parent.append(this.hzBadgeEl);
  }
- ensureMirrorLayers(parent){
+ ensureMirrorLayers(/** @type {HTMLElement} */ parent){
   if(!this.mirrorClip){
    /** @type {HTMLDivElement} */ this.mirrorClip=$('div',{class:'xwe-paint-cursor-clip','aria-hidden':'true','data-xwe-paint-mirror-clip':'true'});
    /** @type {HTMLCanvasElement} */ this.mirrorSpriteEl=$('canvas',{class:'xwe-paint-cursor-sprite','aria-hidden':'true','data-xwe-paint-mirror-sprite':'true'});
@@ -121,7 +121,7 @@
   }
  }
  ensureCursorOverlay(geo){
-  const canvas=geo.canvas,parent=geo.parent;if(!parent)return null;
+  const canvas=geo.canvas,/** @type {HTMLElement} */ parent=geo.parent;if(!parent)return null;
   let el=this.cursorOverlay;
   if(!el||!el.isConnected||el.parentElement!==parent){
    if(!el)el=this.cursorOverlay=$('canvas',{class:'xwe-paint-cursor-overlay','aria-hidden':'true','data-xwe-paint-cursor-overlay':'true'});
@@ -378,7 +378,7 @@
  }
  updateLaneLockGuide(geo,/** @type {Xen.WaveDocument} */ doc,cx,cy){
   if(!this._spaceHeld||this.laneLock==null){this.hideLaneLock();return}
-  const parent=geo.parent,rect=geo.rect,stereo=doc.channels.length===2,laneH=stereo?rect.height/2:rect.height;
+  const /** @type {HTMLElement} */ parent=geo.parent,rect=geo.rect,stereo=doc.channels.length===2,laneH=stereo?rect.height/2:rect.height;
   const ln=stereo?clamp(this.laneLock,0,1):0,topY=ln*laneH,botY=topY+laneH;
   if(!this.laneLockEl){
    /** @type {HTMLDivElement} */ this.laneLockEl=$('div',{class:'xwe-paint-lane-lock','aria-hidden':'true','data-xwe-paint-lane-lock':'true'});

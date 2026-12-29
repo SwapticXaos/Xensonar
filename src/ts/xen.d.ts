@@ -26,6 +26,14 @@ declare namespace Xen {
   type LiveAgent = import('./live/liveState').LiveAgent;
   type PannerStage = import('./live/liveState').PannerStage;
   type LiveWave = import('./live/liveState').LiveWave;
+  type LiveStep = import('./live/liveFrame').LiveStep;
+  type FieldFrame = import('./live/liveFrame').FieldFrame;
+  type SoundFrame = import('./live/liveFrame').SoundFrame;
+  type SoundRequest = import('./live/liveFrame').SoundRequest;
+  type LiveControls = import('./live/liveFrame').LiveControls;
+
+  /* Drums, in the Live Room and in the Melodic Loop */
+  type DrumGrid = import('./live/drumMachine').DrumGrid;
 
   /* Melodic Loop */
   type LoopComposer = import('./melodic/composer').LoopComposer;
@@ -42,6 +50,8 @@ declare namespace Xen {
   /* Nodal */
   type NodalInstrument = import('./nodal/instrument').NodalInstrument;
   type NodalNode = import('./nodal/instrument').NodalNode;
+  type NodalPlan = import('./nodal/nodalPlan').NodalPlan;
+  type NodalVoiceOptions = import('./nodal/nodalPlan').NodalVoiceOptions;
 
   /* Wave Editor */
   type WaveDocument = import('./wave/wave').WaveDocument;

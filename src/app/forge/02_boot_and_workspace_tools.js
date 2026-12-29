@@ -210,6 +210,7 @@ function iR(e, t, n) {
     stepPrograms: {}
   };
 }
+/** An empty pattern. @returns {Xen.DrumGrid} */
 function zL(e = il.barsInterpretation, t = 16, n) {
   const r = No(t),
     a = kL(il.drumPattern, e, r, n ?? _S(r));
@@ -231,7 +232,8 @@ function v7(e) {
     drumLaneSettings: tm(t.drumLaneSettings)
   };
 }
-function im(e) {
+/** A copy with every field in order. @returns {Xen.DrumGrid} */
+function im(/** @type {Xen.DrumGrid} */ e) {
   const t = Math.max(1, e.bars || 1),
     n = No(e.segmentsPerBar || Math.round((e.stepCount || 16) / t) || 16);
   return {
@@ -247,7 +249,8 @@ function im(e) {
     sampleSlots: __f52NormalizeSampleSlots(e.sampleSlots)
   };
 }
-function wg(e, t, n = e.segmentsPerBar, r = e.segmentMarkers) {
+/** The same pattern at another length or resolution. */
+function wg(/** @type {Xen.DrumGrid} */ e, t, n = e.segmentsPerBar, r = e.segmentMarkers) {
   const a = Math.max(1, Math.round(t || 1)),
     o = No(n || 16),
     i = a * o,

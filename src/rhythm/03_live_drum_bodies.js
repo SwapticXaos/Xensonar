@@ -43,8 +43,8 @@ function __drumPumpBodies() {
   if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 600 });
   else setTimeout(run, 24);
 }
-function D9(ctx, /** @type {GainNode} */ bus) {
-  if (typeof ctx.startRendering === "function") return __drumLegacySynth(ctx, bus);
+function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
+  if (typeof (/** @type {OfflineAudioContext} */ (ctx).startRendering) === "function") return __drumLegacySynth(ctx, bus);
   let destinations = __drumLiveMachines.get(ctx);
   if (!destinations) {
     destinations = new WeakMap();
@@ -284,7 +284,7 @@ function D9(ctx, /** @type {GainNode} */ bus) {
         openHat.gain.gain.setTargetAtTime(1e-4, time, 0.01);
       } else if (voice === "hat_closed" && openHat?.host) openHat.host.choke(time);
       if (voice === "hat_open") {
-        hat.gain = output;
+        /** @type {any} */ (hat).gain = output;
         openHat = hat;
       }
     }
@@ -404,7 +404,7 @@ function D9(ctx, /** @type {GainNode} */ bus) {
     }
     const source = ctx.createBufferSource(),
       gain = ctx.createGain(),
-      nodes = [source, gain];
+      nodes = /** @type {AudioNode[]} */ ([source, gain]);
     source.buffer = audio;
     source.connect(gain);
     gain.gain.setValueAtTime(0, at);
@@ -905,7 +905,8 @@ function y2e(/** @type {Xen.Props<'nexusParamsRef'>} */ e) {
     return ((s = requestAnimationFrame(l)), () => cancelAnimationFrame(s));
   }, [t, n, r]);
 }
-function v2e(/** @type {Xen.Props<'nParamsUI' | 'nexusRefs' | 'nexusParamsRef'>} */ e) {
+/** @param {Xen.Props<'nParamsUI' | 'nexusRefs' | 'nexusParamsRef'>} e */
+function v2e(e) {
   const {
       audioCtx: t,
       nexusActive: n,
@@ -1193,9 +1194,9 @@ function C2e(/** @type {CanvasRenderingContext2D} */ e, /** @type {Xen.LiveGraph
         bc.cv.width = gw;
         bc.cv.height = gh;
       }
-      const bctx = bc.ctx;
+      const /** @type {CanvasRenderingContext2D} */ bctx = bc.ctx;
       bctx.setTransform(gw / vr, 0, 0, gh / ir, 0, 0);
-      const r = bctx.createRadialGradient(cx, cy, 0, vr / 2, ir / 2, vr);
+      const /** @type {CanvasGradient} */ r = bctx.createRadialGradient(cx, cy, 0, vr / 2, ir / 2, vr);
       (r.addColorStop(0, "#1a1525"), r.addColorStop(1, "#050508"));
       bctx.fillStyle = r;
       bctx.fillRect(0, 0, vr, ir);
@@ -1799,7 +1800,7 @@ function __xenRefucktorStop(/** @type {Xen.LiveGraph} */ state) {
     }
   };
 }
-function __xenRefucktorSync(e) {
+function __xenRefucktorSync(/** @type {Xen.SoundFrame} */ e) {
   const { ctx, state: n, params: r } = e;
   // Nothing in this standalone sound controls other cursor-driven instruments.
   const cursorFreq = 55 + (1 - n.cursorY / ir) * 385;

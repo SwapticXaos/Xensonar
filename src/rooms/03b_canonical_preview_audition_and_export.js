@@ -76,6 +76,7 @@ function __xenAcquirePreviewAudioContext(ctxRef, targetSampleRate) {
   }
   return ctx;
 }
+/** @param {Xen.Props<'rawSourceAsset' | 'waveformMix' | 'destructiveAudioProfile' | 'warpAudioProfile' | 'setStatus'>} e */
 async function r9e(e) {
   const {
     rawSourceAsset: t,
@@ -107,7 +108,7 @@ async function r9e(e) {
     const __f35633Src = a.selectionLoopPreviewSourceRef,
       __f35633Ticket = __f35633Src.__xenPreviewEpoch || 0;
     __f35633Alive = () => (__f35633Src.__xenPreviewEpoch || 0) === __f35633Ticket;
-    const v = __xenAcquirePreviewAudioContext(a.selectionLoopPreviewCtxRef, t.sampleRate);
+    const /** @type {AudioContext} */ v = __xenAcquirePreviewAudioContext(a.selectionLoopPreviewCtxRef, t.sampleRate);
     v.state === "suspended" && (await v.resume());
     if (!__f35633Alive()) return;
     const w =
@@ -180,7 +181,7 @@ async function r9e(e) {
       x(`Loop preview failed: ${M instanceof Error ? M.message : String(M)}`));
   }
 }
-async function a9e(e) {
+async function a9e(/** @type {Xen.Props<'setStatus'>} */ e) {
   const {
     selectionLoopPreviewPlaying: t,
     stopSelectionLoopPreview: n,
@@ -193,6 +194,7 @@ async function a9e(e) {
   }
   await r();
 }
+/** @param {Xen.Props<'rawSourceAsset' | 'waveformMix' | 'destructiveAudioProfile' | 'warpAudioProfile'>} e */
 async function o9e(e) {
   const {
     previewMode: t,
@@ -216,7 +218,7 @@ async function o9e(e) {
     setIsPlaying: v
   } = e;
   if (!r) return !1;
-  const w = __xenAcquirePreviewAudioContext(a.sourceAuditionCtxRef, r.sampleRate);
+  const /** @type {AudioContext} */ w = __xenAcquirePreviewAudioContext(a.sourceAuditionCtxRef, r.sampleRate);
   (o(), i(), s(!1));
   const __f35633Src = a.sourceAuditionSourceRef,
     __f35633Ticket = __f35633Src.__xenPreviewEpoch || 0,
@@ -380,7 +382,7 @@ function i9e(e) {
       })
   };
 }
-function s9e(e) {
+function s9e(/** @type {Xen.Props<'setStatus'>} */ e) {
   const t = (s) => e.setStampData(s ? yR(s) : null),
     n = () => {
       (e.setStampScaleX(1),
@@ -616,8 +618,8 @@ async function D9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e
       " BPM"
   );
 }
-async function N9e(e) {
-  const t = await VR(e);
+async function N9e(/** @type {Xen.Props<'setStatus' | 'materialExport'>} */ e) {
+  const t = await VR(/** @type {any} */ (e));
   e.stopAllForge2Preview("Transferring Melodic Loop to the Wave/Material canvas …");
   const n = new File([t.blob], t.fileName, { type: t.blob.type || "audio/wav" }),
     r = await Cg(n, (i) => e.setStatus(`Decoding source ${(i * 100).toFixed(0)}%`)),
@@ -653,7 +655,8 @@ function Jd(e) {
     t.setClipPreviewStep(null),
     t.setStatus(n));
 }
-async function O9e(/** @type {Xen.Props<'spectralData' | 'materialExport' | 'loopComposer'>} */ e) {
+/** @param {Xen.Props<'spectralData' | 'materialExport' | 'loopComposer'>} e */
+async function O9e(e) {
   const {
     withDrums: t,
     trackMode: n = "visible",
@@ -1053,7 +1056,8 @@ async function Y9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e
       e.setStatus(`Clip preview failed: ${t instanceof Error ? t.message : String(t)}`));
   }
 }
-function J9e(/** @type {Xen.Props<'loopComposer' | 'materialExport' | 'spectralData'>} */ e) {
+/** @param {Xen.Props<'loopComposer' | 'materialExport' | 'spectralData'>} e */
+function J9e(e) {
   const t = (f = "Preview stopped.") => H9e(e.forge2PreviewActions, f),
     audioHandoff = (destination = "canonical") =>
       X9e({
@@ -1467,7 +1471,7 @@ async function cg(e) {
 function ZE(e, t, n) {
   e((r) => r.map((a) => (a.id === t ? n(a) : a)));
 }
-function e7e(e) {
+function e7e(/** @type {Xen.Props<'setStatus'>} */ e) {
   Aee(e.files)
     .then(async () => {
       (await cg(e.setMelodicSampleEntries),
@@ -1480,6 +1484,7 @@ function e7e(e) {
         e.setStatus("Sample upload failed."));
     });
 }
+/** @param {Xen.Props<'rawSourceAsset' | 'materialExport' | 'spectralData' | 'waveformMix' | 'warpAudioProfile' | 'setStatus'>} e */
 function t7e(e) {
   (async () => {
     const t =
@@ -1516,7 +1521,7 @@ function t7e(e) {
       e.setStatus("Transfer from SpectralForge failed."));
   });
 }
-function n7e(e) {
+function n7e(/** @type {Xen.Props<'setStatus'>} */ e) {
   const sample = e.melodicSampleEntries.find((row) => row.id === e.sampleId);
   DP(e.sampleId)
     .then(async (removed) => {
@@ -1537,7 +1542,7 @@ function n7e(e) {
     });
 }
 /* No optimistic rename; persistence and strict IDB readback precede success. */
-function r7e(e) {
+function r7e(/** @type {Xen.Props<'setStatus'>} */ e) {
   const title = e.name.trim();
   if (!title) {
     e.setStatus("Sample name unchanged: the new title is empty.");
@@ -1563,7 +1568,7 @@ function r7e(e) {
       );
     });
 }
-function a7e(e) {
+function a7e(/** @type {Xen.Props<'setStatus'>} */ e) {
   const t = e.melodicSampleEntries.find((n) => n.id === e.sampleId);
   mg(e.sampleId, { baseHz: e.baseHz })
     .then(async (result) => {
@@ -1585,7 +1590,7 @@ function a7e(e) {
         ));
     });
 }
-function o7e(e) {
+function o7e(/** @type {Xen.Props<'setStatus'>} */ e) {
   const t = e.melodicSampleEntries.find((s) => s.id === e.sampleId),
     n = e.target === "pitchEnvelope" ? "Pitch Envelope" : "Volume Envelope",
     r = e.field
@@ -1628,6 +1633,7 @@ function o7e(e) {
   }, 180);
   dP.set(a, i);
 }
+/** @param {Xen.Props<'setStatus'>} e */
 async function i7e(e) {
   const t = e.melodicSampleEntries.find((a) => a.id === e.sampleId),
     n = window.AudioContext || window.webkitAudioContext;
@@ -1694,7 +1700,7 @@ async function i7e(e) {
     if (r && !scheduledClose) await r.close().catch(() => {});
   }
 }
-function s7e(e) {
+function s7e(/** @type {Xen.Props<'setStatus'>} */ e) {
   const t = e.melodicSampleEntries.find((n) => n.id === e.sampleId);
   mg(e.sampleId, e.options)
     .then(async () => {
@@ -1710,6 +1716,7 @@ function s7e(e) {
         ));
     });
 }
+/** @param {Xen.Props<'setStatus'>} e */
 async function l7e(e) {
   const t = e.melodicSampleEntries.find((a) => a.id === e.sampleId),
     n = window.AudioContext || window.webkitAudioContext;
@@ -1875,7 +1882,8 @@ async function d7e(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} 
     );
   }
 }
-function m7e(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer' | 'materialExport' | 'spectralData'>} */ e) {
+/** @param {Xen.Props<'loopComposer' | 'mutateLoopComposer' | 'materialExport' | 'spectralData'>} e */
+function m7e(e) {
   async function t(g, y, x) {
     return d7e({
       blob: g,

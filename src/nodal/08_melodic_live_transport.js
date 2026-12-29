@@ -18,7 +18,7 @@ async function nodalStartMelodic(request) {
   // The live voice admission belongs to the main audio runtime. Use its context
   // and output as well: a second preview AudioContext can stay suspended under
   // browser autoplay policy while the main runtime rejects its voices.
-  const ctx = await bridge.ensureAudio();
+  const /** @type {AudioContext} */ ctx = await bridge.ensureAudio();
   if (!ctx || ctx.state !== 'running') throw new Error('Shared Nodal audio context is not running');
   if (!uP(token)) return false;
   const sources = await SW(request, ctx); if (!uP(token)) return false;

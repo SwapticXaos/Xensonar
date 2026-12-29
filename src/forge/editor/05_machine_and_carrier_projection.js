@@ -98,7 +98,7 @@ function N0(e) {
     previewPitchRatio: Math.round(e.previewPitchRatio * 1e4)
   });
 }
-async function OOe(e) {
+async function OOe(/** @type {Xen.Props<'spectralData'>} */ e) {
   const { request: t, context: n, resultCommonFields: r, spectralData: a } = e,
     { synthLab: o, previewBpm: i, previewGain: s, previewPitchRatio: l, durationSec: c } = n,
     d = nv({
@@ -149,7 +149,7 @@ async function OOe(e) {
     })
   );
 }
-async function zOe(e) {
+async function zOe(/** @type {Xen.Props<'spectralData'>} */ e) {
   const { request: t, context: n, resultCommonFields: r, spectralData: a } = e,
     o = LR(n.synthLab),
     i = t.machineId === "spektral-synthese-body",
@@ -223,7 +223,7 @@ async function zOe(e) {
     })
   );
 }
-async function vK(e) {
+async function vK(/** @type {Xen.Props<'spectralData'>} */ e) {
   const { request, context, spectralData: grid } = e;
   const duration = context.loopPreview ? context.durationSec : context.previewDurationSec,
     sampleRate = 48000,
@@ -344,7 +344,7 @@ function xK(e) {
           }
         : null;
 }
-async function HOe(e) {
+async function HOe(/** @type {Xen.Props<'spectralData'>} */ e) {
   const { request: t, context: n, resultCommonFields: r, spectralData: a } = e,
     { machine: o, previewBpm: i, previewGain: s, durationSec: l } = n,
     c = DR({ request: t, context: n, spectralData: a }).rootFollowBuild;
@@ -506,7 +506,7 @@ function h_e(e) {
     baseHz: 55
   });
 }
-function f_e(e) {
+function f_e(/** @type {Xen.Props<'spectralData'>} */ e) {
   const { request: t, context: n, commonFields: r, spectralData: a } = e,
     { rootFollowBuild: o } = DR({ request: t, context: n, spectralData: a });
   return kK({
@@ -520,7 +520,7 @@ function f_e(e) {
     summary: o.summary
   });
 }
-function g_e(e) {
+function g_e(/** @type {Xen.Props<'spectralData'>} */ e) {
   const { request: t, context: n, commonFields: r, spectralData: a } = e,
     { rootFollowBuild: o } = DR({ request: t, context: n, spectralData: a });
   return kK({
@@ -585,7 +585,7 @@ const y_e = 6,
 function v_e(e) {
   return `${e.entryId}:${e.machineId}:${e.valueSource}`;
 }
-function A_e(e) {
+function A_e(/** @type {Xen.Props<'synthLab' | 'harmonicXplore'>} */ e) {
   return e.valueSource === "right-override"
     ? {
         valueSource: e.valueSource,
@@ -595,7 +595,7 @@ function A_e(e) {
       }
     : { valueSource: e.valueSource };
 }
-function OB(e) {
+function OB(/** @type {Xen.Props<'synthLab' | 'harmonicXplore'>} */ e) {
   return {
     projectName: e.projectName,
     snapshot: e.snapshot,

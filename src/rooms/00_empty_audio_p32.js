@@ -3,7 +3,7 @@
  * A single existing Import Audio input handles both the rack button and mirrored cue.
  */
 function __XenForgeNoAudioP32({onImport,disabled=false,controls,controlsPortalTarget=null,waveFirst=false}){
- const h=P.createElement,mirror=P.useRef(null),[connect,setConnect]=P.useState(null);
+ const h=P.createElement,mirror=P.useRef(/** @type {SVGSVGElement | null} */ (null)),[connect,setConnect]=P.useState(null);
  P.useEffect(()=>{
   let active=true,frame=0;
   const update=()=>{
@@ -43,7 +43,7 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls,controlsPortalTa
  // P34: turn the A of the original animated NO SIGNAL into the import cue.
  // Use the actual existing donor text-mask runs to place the glyph substitute;
  // no font guesswork or secondary waveform renderer.
- const substituteA=(mask,canvas)=>{
+ const substituteA=(mask,/** @type {HTMLElement} */ canvas)=>{
   const groups=[];let start=-1;
   for(let x=0;x<mask.width;x++){
    if(mask.ink[x]&&start<0)start=x;
@@ -94,7 +94,7 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls,controlsPortalTa
   const measure=()=>{
    dirty=false;
    for(let i=0;i<2;i++){
-    const el=visualCanvas[i].current;if(!el)continue;
+    const /** @type {HTMLCanvasElement} */ el=visualCanvas[i].current;if(!el)continue;
     const box=el.getBoundingClientRect();
     if(box.width<2||box.height<2){
      surfaces[i]=null;sizes[i]='';cache[i]=null;
@@ -149,7 +149,7 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls,controlsPortalTa
  // Inert disables keyboard/pointer focus and prevents any first-contact side effects.
  /* NOAUDIO-NAV-01: the rack is no longer inert as a whole: UP and UPPER only scroll and work without audio. Every OTHER control is made inert one by one (no focus, no click, no first-contact side effect),
     also when the owner re-renders it, and keeps its normal look (see 040 css) instead of looking disabled. */
- const inactiveRef=P.useRef(null);
+ const inactiveRef=P.useRef(/** @type {HTMLDivElement | null} */ (null));
  P.useEffect(()=>{
   const root=inactiveRef.current;if(!root)return;
   const keep='.xen-forge-upper-triangle,.xen-forge-up-triangle';

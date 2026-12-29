@@ -1107,7 +1107,7 @@
    const eff=layApi.effectiveLayers(s.layers);
    for(let ch=0;ch<s.C;ch++){
     let v=s.vis[ch];if(!v){v=s.vis[ch]=document.createElement('canvas');v.width=M;v.height=R}
-    const g=v.getContext('2d');
+    const /** @type {CanvasRenderingContext2D} */ g=v.getContext('2d');
     if(!img)img=this._visScratch=g.createImageData(w,h);
     const px=img.data;px.fill(0);
     for(let li=0;li<eff.length;li++){
@@ -1162,7 +1162,7 @@
   const fxNames=names.filter(n=>n.startsWith('fx:')),dnNames=names.filter(n=>n.startsWith('dn:'));
   for(let ch=0;ch<s.C;ch++){
    let v=s.vis[ch];if(!v){v=s.vis[ch]=document.createElement('canvas');v.width=M;v.height=R}
-   const g=v.getContext('2d');
+   const /** @type {CanvasRenderingContext2D} */ g=v.getContext('2d');
    if(!img)img=this._visScratch=g.createImageData(w,h);
    const px=img.data,G=F.gain[ch],D=F.dy[ch],X=F.dx[ch];
    const FXS=fxNames.map(n=>F[n][ch]),DNS=dnNames.map(n=>F[n][ch]),AD=F.add?.[ch],BL=F.blur?.[ch],GT=F.gate?.[ch],SM=F.smear?.[ch],DG=F.dodge?.[ch],PH=F.phase?.[ch],WD=F.width?.[ch],FZ=F.freeze?.[ch],LVF=F.lv?.[ch],PINF=F.pin?.[ch];
@@ -1416,7 +1416,7 @@
   const cv=this.warp?.canvas||document.createElement('canvas');
   const sizeChanged=cv.width!==rw||cv.height!==rh;
   if(sizeChanged){cv.width=rw;cv.height=rh;}
-  const wctx=cv.getContext('2d');
+  const /** @type {CanvasRenderingContext2D} */ wctx=cv.getContext('2d');
   if(wctx){
    if(sizeChanged)wctx.putImageData(img,0,0);
    else if(canIncr&&ux1>ux0)wctx.putImageData(img,0,0,ux0-x0,0,ux1-ux0,rh);

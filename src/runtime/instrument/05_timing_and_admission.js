@@ -577,12 +577,12 @@ function __XenStorageSafetyLine({ safety, retry, desktopLib }) {
 function __XenArchiveInventory({ open, onClose, selection }) {
   const ref = P.useRef(null),
     player = P.useRef(null),
-    url = P.useRef(null),
+    url = P.useRef(/** @type {string | null} */ (null)),
     generation = P.useRef(0),
     ownerPreview = P.useRef(null),
-    ownerAbort = P.useRef(null),
-    ownerTimer = P.useRef(null),
-    nativeOwner = P.useRef(null);
+    ownerAbort = P.useRef(/** @type {AbortController | null} */ (null)),
+    ownerTimer = P.useRef(/** @type {number | null} */ (null)),
+    nativeOwner = P.useRef(/** @type {string | null} */ (null));
   const libSync = globalThis.__XenDesktopLibrarySync?.available
     ? globalThis.__XenDesktopLibrarySync
     : null;
@@ -1333,10 +1333,10 @@ function __XenArchiveInventory({ open, onClose, selection }) {
   });
 }
 function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
-  const fileRef = P.useRef(null),
+  const fileRef = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
     modeRef = P.useRef(n4),
-    popupRef = P.useRef(null),
-    triggerRef = P.useRef(null);
+    popupRef = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
+    triggerRef = P.useRef(/** @type {HTMLButtonElement | null} */ (null));
   const [chooseMode, setChooseMode] = P.useState(false),
     [download, setDownload] = P.useState(null),
     [alias, setAlias] = P.useState(GP),

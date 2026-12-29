@@ -143,7 +143,7 @@ function OGe({
 function Y_(e) {
   return { cacheKey: e.cacheKey, rendered: e.rendered, machineId: e.machineId };
 }
-function _Ge(e) {
+function _Ge(/** @type {Xen.Props<'synthLab' | 'harmonicXplore'>} */ e) {
   return Ti({
     version: "basis-hearing-stable-request-v1",
     optionId: e.option.id,

@@ -761,7 +761,7 @@ function Woe(e) {
     P.useEffect(() => {
       if (l === null) return;
       const I = (F) => {
-          const L = g.current;
+          const /** @type {HTMLElement} */ L = g.current;
           if (!L) return;
           const B = L.getBoundingClientRect(),
             O = Math.max(1, B.height - Eb - A2),

@@ -1355,7 +1355,7 @@ function iT({
     l = o.length <= 4 ? "h-8" : o.length <= 8 ? "h-7" : "h-6";
   const [popup, setPopup] = P.useState(null);
   const [hoveredTick, setHoveredTick] = P.useState(null);
-  const dragPointer = P.useRef(null);
+  const dragPointer = P.useRef(/** @type {number | null} */ (null));
   const gridRef =
     P.useRef(
       null

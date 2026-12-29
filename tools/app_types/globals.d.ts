@@ -7,15 +7,23 @@ declare class AudioWorkletProcessor {
   readonly port: MessagePort;
 }
 declare function registerProcessor(name: string, processor: unknown): void;
+/** `clearTimeout(null)` does nothing: timers that are not running are null in the app. */
+declare function clearTimeout(id: number | null | undefined): void;
+declare function clearInterval(id: number | null | undefined): void;
+declare function cancelAnimationFrame(handle: number | null | undefined): void;
 declare const navigation: any;
 declare var scheduler: any;
 /** Published on globalThis by the classic script js-013c-xen-idle-wave-core. */
 declare const __XenIdleWaveDonorP33: any;
 interface AudioContext {
+  /** Only the native engine of the desktop app has it. */
+  _prepareWavePreview?: any;
   readonly sinkId?: any;
   /** Kept out of the desktop recorder's tap (Forge previews). */
   __xenSkipDesktopTap?: boolean;
   __xenPitchReady?: any;
+  /** Number of the context in the native engine of the desktop app (native_audio_shim.js); missing in the browser. */
+  _cid?: any;
 }
 /** Fades that belong to one playing source; whoever stops the source lets them finish. */
 interface AudioBufferSourceNode {
@@ -24,11 +32,27 @@ interface AudioBufferSourceNode {
   /** Plays the repaired copy of a loop instead of the recording. */
   __seamRegion?: boolean;
   __seamCachedClean?: boolean;
+  /** Original / result comparison of a Spectral Paint preview: both play, only one is heard. */
+  compareGrid?(original: boolean): void;
+  originalActive?: boolean;
+  __gridDry?: AudioBufferSourceNode;
+  __ctx?: AudioContext;
+}
+interface HTMLCanvasElement {
+  /** Plot area of the last drawing, so that a pointer or the playhead finds it without measuring. */
+  __f341Geometry?: any;
+  __xenPlayheadGeo?: any;
+  /** Hands the ball of the playing field to the GPU layer; missing without one. */
+  __xenSyncGpuBall?: any;
 }
 interface GainNode {
   /** On the drum bus: the drum mix behind it (volume, echo and hall sends per voice). */
   __xenDrumMix?: any;
   __fadingOut?: boolean;
+  /** On a material voice: when it starts, its crop and the timeline it plays by. */
+  __f49StartAt?: number;
+  __xenMaterialCrop?: any;
+  __xenMaterialTimeline?: any;
   /** Of a balance panner: this gain is its input. */
   __xenPanOutput?: AudioNode;
   __xenBalancePan?: any;

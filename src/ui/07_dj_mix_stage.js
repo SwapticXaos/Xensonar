@@ -383,7 +383,7 @@ const __XenDjStage = (() => {
       // stores get the end level now; the effects then find target === value and leave the ramp alone
       const finalV = writeDeckLevel(d.id, d.effAt(1), primaryId, params, update);
       if (handle && handle.ctx === ctx && !(d.id === primaryId && primaryOff)) {
-        const param = handle.gain.gain;
+        const /** @type {AudioParam} */ param = handle.gain.gain;
         try {
           holdParam(param, now);
           param.setValueAtTime(d.effAt(0) * h, t0);
@@ -871,7 +871,7 @@ const __XenDjStage = (() => {
 
   /* ── Custom Tactile Vertical Channel Fader ── */
   function VerticalFader({ value, effectiveValue, max = 1, ariaLabel, onChange, onReset }) {
-    const trackRef = P.useRef(null);
+    const trackRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
     const dragging = P.useRef(false);
 
     const updateFromClientY = (clientY) => {
@@ -943,7 +943,7 @@ const __XenDjStage = (() => {
 
   /* ── Custom Machined Hardware Crossfader Plate ── */
   function MachinedCrossfader({ value, gains, onChange, onDragStart, onDragEnd }) {
-    const plateRef = P.useRef(null);
+    const plateRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
     const dragging = P.useRef(false);
 
     const updateFromClientX = (clientX) => {
@@ -1111,7 +1111,7 @@ const __XenDjStage = (() => {
       const r = e.currentTarget.getBoundingClientRect();
       return r.width > 0 ? (e.clientX - r.left) / r.width : 0;
     };
-    const showGhost = (el, k) => {
+    const showGhost = (/** @type {HTMLElement} */ el, k) => {
       const g = el.querySelector('.xen-dj-bar-ghost');
       if (!g) return;
       if (k == null) { g.style.opacity = '0'; return; }

@@ -80,7 +80,7 @@ const __mlNoteClip=(()=>{
   const comp=e.loopComposer,gone=hit.filter(n=>!fs(n)),skipped=hit.length-gone.length;
   if(!gone.length)return {count:0,skipped};
   const ids=new Set(gone.map(n=>n.id));
-  e.mutateLoopComposer(/** @type {Xen.LoopComposer} */ A=>{A.notes=A.notes.filter(n=>!ids.has(n.id));if(ids.has(/** @type {string} */ (A.selectedNoteId)))A.selectedNoteId=null;YM(A)},'Notes erased ('+ids.size+').');
+  e.mutateLoopComposer((/** @type {Xen.LoopComposer} */ A)=>{A.notes=A.notes.filter(n=>!ids.has(n.id));if(ids.has(/** @type {string} */ (A.selectedNoteId)))A.selectedNoteId=null;YM(A)},'Notes erased ('+ids.size+').');
   e.setSelectedLoopNoteIds(k=>k.filter(i=>!ids.has(i)));
   return {count:ids.size,skipped};
  };
@@ -135,7 +135,7 @@ const __mlNoteClip=(()=>{
    if(!picked.length){say(marked.length?'Only material import notes are marked; the import body is not mirrored.':'Nothing marked.');return {count:0}}
    const minS=Math.min(...picked.map(n=>cn(comp,n))),maxE=Math.max(...picked.map(n=>cn(comp,n)+yr(comp,n)));
    const minC=Math.min(...picked.map(n=>wa(comp,n))),maxC=Math.max(...picked.map(n=>wa(comp,n))),pick=new Set(picked.map(n=>n.id));
-   host.mutateLoopComposer(/** @type {Xen.LoopComposer} */ A=>{for(const n of A.notes){if(!pick.has(n.id))continue;
+   host.mutateLoopComposer((/** @type {Xen.LoopComposer} */ A)=>{for(const n of A.notes){if(!pick.has(n.id))continue;
     if(axis==='h'){const st=cn(A,n),d=yr(A,n),fi=n.fadeInUnits;n.startUnit=minS+maxE-(st+d);n.fadeInUnits=n.fadeOutUnits;n.fadeOutUnits=fi}
     else{const ch=minC+maxC-wa(A,n);n.channelIndex=ch;n.lineId=A.pitchLines[ch]?.id??n.lineId}
     pr(A,n)}},axis==='h'?'Marked notes mirrored in time.':'Marked notes mirrored in pitch.');
@@ -171,7 +171,7 @@ const __mlNoteClip=(()=>{
    for(let k=0;k<120&&sameRes(r);k++){f=dir>0?f*1.04:f/1.04;if(f<.02){say('Cannot compress any further.');return {count:0}}r=proj(f);if(!r){say('No room: the marked notes would leave the pitch lines.');return {count:0}}}
    if(sameRes(r)){say('Nothing changes any more.');return {count:0}}
    markV.factor=f;markV.res=r;
-   host.mutateLoopComposer(/** @type {Xen.LoopComposer} */ A=>{for(const n of A.notes){const c=r[n.id];if(c==null)continue;n.channelIndex=c;n.lineId=A.pitchLines[c]?.id??n.lineId;pr(A,n)}},dir>0?'Marked notes stretched in pitch.':'Marked notes compressed in pitch.');
+   host.mutateLoopComposer((/** @type {Xen.LoopComposer} */ A)=>{for(const n of A.notes){const c=r[n.id];if(c==null)continue;n.channelIndex=c;n.lineId=A.pitchLines[c]?.id??n.lineId;pr(A,n)}},dir>0?'Marked notes stretched in pitch.':'Marked notes compressed in pitch.');
    say(picked.length+' marked notes '+(dir>0?'stretched':'compressed')+' in pitch (projected from the original pitches).');return {count:picked.length};
   },
   /* ML-MARK-03: grab one marked note and drag all marked notes together (time and pitch), like the Scattered figure. Returns true when the press started such a drag. */
@@ -191,7 +191,7 @@ const __mlNoteClip=(()=>{
    const dU=Math.max(-x.minS,Math.min(Xa(comp)-x.maxE,snapped-lead.s)),dC=Math.max(-x.minC,Math.min(Ra(comp)-1-x.maxC,y.channelIndex-x.ch));
    if(dU===x.dU&&dC===x.dC)return;
    const first=!x.moved;x.moved=true;x.dU=dU;x.dC=dC;
-   e.mutateLoopComposer(/** @type {Xen.LoopComposer} */ A=>{for(const n of A.notes){const o=x.starts[n.id];if(!o)continue;const c=o.c+dC;n.startUnit=o.s+dU;n.channelIndex=c;n.lineId=A.pitchLines[c]?.id??n.lineId;pr(A,n)}},undefined,first?undefined:{history:false});
+   e.mutateLoopComposer((/** @type {Xen.LoopComposer} */ A)=>{for(const n of A.notes){const o=x.starts[n.id];if(!o)continue;const c=o.c+dC;n.startUnit=o.s+dU;n.channelIndex=c;n.lineId=A.pitchLines[c]?.id??n.lineId;pr(A,n)}},undefined,first?undefined:{history:false});
    const ln=e.loopComposer.notes.find(n=>n.id===x.lead);
    if(ln&&dC!==x.lastPreviewC){x.lastPreviewC=dC;e.previewComposerGesture({trackId:ln.trackId,channelIndex:lead.c+dC,note:{...ln,channelIndex:lead.c+dC},onlyOnChange:true,statusLabel:'Marked notes moved.'})}
   },
@@ -216,7 +216,7 @@ const __mlNoteClip=(()=>{
   place(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e,y){
    if(!clip||!clip.notes.length)return false;
    const comp=e.loopComposer,{start,base}=pos(comp,y),ids=[];
-   e.mutateLoopComposer(/** @type {Xen.LoopComposer} */ A=>{
+   e.mutateLoopComposer((/** @type {Xen.LoopComposer} */ A)=>{
     for(const c of clip.notes){const n=structuredClone(c.note),ch=Math.max(0,Math.min(A.pitchLines.length-1,base+c.dChan));
      n.id=crypto.randomUUID();n.startUnit=start+c.dStart;n.channelIndex=ch;n.lineId=A.pitchLines[ch]?.id??n.lineId;delete n.pendingPitchAnchor;delete n.pendingGroup;ids.push(n.id);A.notes.push(pr(A,n))}
     A.selectedNoteId=ids[0];A.selectedTrackId=clip.notes[0].note.trackId;

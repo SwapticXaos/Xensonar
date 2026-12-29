@@ -984,7 +984,7 @@ function REe() {
     [Mr]
   );
   // N6: shortcuts and full menus share selections and the same bounded history.
-  const __performanceLastSources = P.useRef(null);
+  const __performanceLastSources = P.useRef(/** @type {{ wave: string; particle: string; keyboard: string; } | null} */ (null));
   P.useEffect(() => {
     const remember = () => {
       const next = {

@@ -1,4 +1,4 @@
-function k2e(e) {
+function k2e(/** @type {Xen.SoundFrame} */ e) {
   if (__xenDroneIsPilot(e.params.dronePreset)) return __xenRefucktorSync(e);
   __xenRefucktorSync(e);
   const {
@@ -115,7 +115,7 @@ function nO(e) {
     elasticPitch: !!e.elasticPitchEnabled
   });
 }
-function I2e(e) {
+function I2e(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const t = LRe({
       active: e.active,
       config: e.config,
@@ -205,7 +205,7 @@ function I2e(e) {
     { residentEventCount: n.length, queuedEventCount: 0, directEventCount: n.length, quantized: !1 }
   );
 }
-function D2e(e) {
+function D2e(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ e) {
   const { candidate: t, params: n, onParticleTone: r } = e,
     { agent: a, agentIndex: o, targetFreq: i, waveGain: s } = t;
   if (
@@ -249,7 +249,7 @@ function rO(e) {
   const n = e.state.impactRipples.length - _9.maxImpactRipples;
   n > 0 && e.state.impactRipples.splice(0, n);
 }
-function N2e(e) {
+function N2e(/** @type {Xen.LiveStep} */ e) {
   const {
       state: t,
       params: n,
@@ -375,7 +375,7 @@ function N2e(e) {
       I.y < b.edgeMarginPx && (I.vy += b.edgePush * w),
       I.y > d - b.edgeMarginPx && (I.vy -= b.edgePush * w));
     if (I.history.length >= b.historyLimit) {
-      const pt = I.history.shift();
+      const pt = /** @type {{ x: number; y: number }} */ (I.history.shift());
       pt.x = I.x;
       pt.y = I.y;
       I.history.push(pt);
@@ -414,7 +414,7 @@ let __xenAgentPx = new Float32Array(32),
   __xenAgentPy = new Float32Array(32),
   __xenAgentEn = new Uint8Array(32),
   __xenGridYs = new Float64Array(96);
-function O2e(e) {
+function O2e(/** @type {Xen.FieldFrame} */ e) {
   const { ctx: t, state: n, params: r, frameNowMs: a, t: o } = e;
   if (n.impactRipples.length) {
     t.lineWidth = 1.15;
@@ -608,7 +608,7 @@ function iO(e, t) {
     r = t - n;
   return r < 5.5 ? null : n + r * 0.52;
 }
-function G2e(e) {
+function G2e(/** @type {{ ctx: CanvasRenderingContext2D; state: Xen.LiveGraph; clockState: any; frameNowMs: number }} */ e) {
   const { ctx: t, state: n, clockState: r, frameNowMs: a } = e,
     o = advanceFieldClock(r, a);
   return {
@@ -718,7 +718,7 @@ function G2e(e) {
     }
   };
 }
-function H2e(e) {
+function H2e(/** @type {Xen.FieldFrame} */ e) {
   const {
       ctx: t,
       state: n,
@@ -978,7 +978,7 @@ function __xenPaintActiveNotes(/** @type {CanvasRenderingContext2D} */ g, geo, n
   }
   if (on) g.restore();
 }
-function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
+function __xenDrawMainGridLayer(/** @type {Xen.FieldFrame} */ e, width, yOfFreq, freqOfY) {
   const vr = width,
     Zs = yOfFreq,
     Qa = freqOfY;
@@ -1007,7 +1007,7 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
   if (glow) {
     t.drawImage(glow, n.cursorX - 120, n.cursorY - 120);
   } else {
-    const x = t.createRadialGradient(n.cursorX, n.cursorY, 0, n.cursorX, n.cursorY, 120);
+    const /** @type {CanvasGradient} */ x = t.createRadialGradient(n.cursorX, n.cursorY, 0, n.cursorX, n.cursorY, 120);
     (x.addColorStop(0, "rgba(220, 180, 255, 0.15)"),
       x.addColorStop(1, "rgba(220, 180, 255, 0)"),
       (t.fillStyle = x),
@@ -1177,14 +1177,14 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
         sc.cv.width = pw;
         sc.cv.height = ph;
       }
-      const sctx = sc.ctx;
+      const /** @type {CanvasRenderingContext2D} */ sctx = sc.ctx;
       sctx.save();
       sctx.setTransform(sx, 0, 0, sy, 0, 0);
       sctx.clearRect(0, 0, vr, logicalH);
       sctx.lineWidth = 3;
       sctx.font = "10px monospace";
       sctx.textAlign = "left";
-      const ng = sctx.createLinearGradient(0, 0, vr, 0);
+      const /** @type {CanvasGradient} */ ng = sctx.createLinearGradient(0, 0, vr, 0);
       if (e.edgeLines) {
         (ng.addColorStop(0, "rgba(255,255,255,.14)"),
           ng.addColorStop(0.2, "rgba(255,255,255,.14)"),
@@ -1311,7 +1311,7 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
     const gc = __xenGridGrads(t),
       mKey = vr + "|" + (e.edgeLines ? 1 : 0);
     if (gc.mainKey !== mKey || !gc.mainGrad) {
-      const ng = t.createLinearGradient(0, 0, vr, 0);
+      const /** @type {CanvasGradient} */ ng = t.createLinearGradient(0, 0, vr, 0);
       if (e.edgeLines) {
         (ng.addColorStop(0, "rgba(255,255,255,.14)"),
           ng.addColorStop(0.2, "rgba(255,255,255,.14)"),
@@ -1412,7 +1412,7 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
   if (!e.edgeLines) __xenPaintActiveNotes(t, { len: vr, yOf: Zs }, __xenHeldKeys.hz(), n.cursorY);
   return true;
 }
-function V2e(e) {
+function V2e(/** @type {Xen.FieldFrame} */ e) {
   if (!__xenDrawMainGridLayer(e, vr, Zs, Qa)) return;
   const { ctx: t, state: n, params: r } = e;
   // Bass Grid runs in the opposite visual direction to Main: strongest at its
@@ -1439,14 +1439,14 @@ function V2e(e) {
     const playedRow = __XenBassGrid.projectPlayedRow(bassRows, playedBass, foundationHz);
     const gc = __xenGridGrads(t);
     if (gc.bassKey !== vr || !gc.bassLine) {
-      const bl = t.createLinearGradient(vr * 0.74, 0, vr, 0);
+      const /** @type {CanvasGradient} */ bl = t.createLinearGradient(vr * 0.74, 0, vr, 0);
       bl.addColorStop(0, "rgba(151,74,103,0)");
       bl.addColorStop(0.44, "rgba(151,74,103,.075)");
       bl.addColorStop(1, "rgba(151,74,103,.27)");
-      const bm = t.createLinearGradient(vr * 0.74, 0, vr, 0);
+      const /** @type {CanvasGradient} */ bm = t.createLinearGradient(vr * 0.74, 0, vr, 0);
       bm.addColorStop(0, "rgba(130,120,127,0)");
       bm.addColorStop(1, "rgba(130,120,127,.075)");
-      const bp = t.createLinearGradient(vr * 0.74, 0, vr, 0);
+      const /** @type {CanvasGradient} */ bp = t.createLinearGradient(vr * 0.74, 0, vr, 0);
       bp.addColorStop(0, "rgba(183,70,119,0)");
       bp.addColorStop(0.44, "rgba(183,70,119,.17)");
       bp.addColorStop(1, "rgba(183,70,119,.62)");
@@ -1494,16 +1494,16 @@ function V2e(e) {
           bc.cv.width = pw;
           bc.cv.height = ph;
         }
-        const bctx = bc.ctx;
+        const /** @type {CanvasRenderingContext2D} */ bctx = bc.ctx;
         bctx.save();
         bctx.setTransform(pw / vr, 0, 0, ph / ir, 0, 0);
         bctx.clearRect(0, 0, vr, ir);
         bctx.lineWidth = 1.35;
-        const bl = bctx.createLinearGradient(vr * 0.74, 0, vr, 0);
+        const /** @type {CanvasGradient} */ bl = bctx.createLinearGradient(vr * 0.74, 0, vr, 0);
         bl.addColorStop(0, "rgba(151,74,103,0)");
         bl.addColorStop(0.44, "rgba(151,74,103,.075)");
         bl.addColorStop(1, "rgba(151,74,103,.27)");
-        const bm = bctx.createLinearGradient(vr * 0.74, 0, vr, 0);
+        const /** @type {CanvasGradient} */ bm = bctx.createLinearGradient(vr * 0.74, 0, vr, 0);
         bm.addColorStop(0, "rgba(130,120,127,0)");
         bm.addColorStop(1, "rgba(130,120,127,.075)");
         let hasNorm = false,
@@ -1653,7 +1653,7 @@ const __xenLiveCanvasFit = (() => {
     } catch {}
     return rec;
   }
-  function fit(c, ctx) {
+  function fit(c, /** @type {CanvasRenderingContext2D} */ ctx) {
     let rec = st.get(c);
     if (!rec) {
       rec = init(c);

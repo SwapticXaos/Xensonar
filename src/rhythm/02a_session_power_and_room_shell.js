@@ -562,8 +562,8 @@ function Nce({
   active: r = n?.active ?? !1,
   interactive: a = n?.interactive ?? !1
 }) {
-  const o = P.useRef(null),
-    i = P.useRef(null),
+  const o = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
+    i = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     s = P.useRef(null),
     lastSigRef = P.useRef(""),
     [l, c] = P.useState({ width: e, height: t, entities: /** @type {any[]} */ ([]) });
@@ -1128,7 +1128,7 @@ function Oce({
   onCanvasMouseUp: p,
   onCanvasMouseLeave: f
 }) {
-  const ballRef = P.useRef(null);
+  const ballRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   P.useLayoutEffect(() => {
     window.__xnoIdlePrototype?.setPower(!!e);
     return () => window.__xnoIdlePrototype?.detach();
@@ -1350,7 +1350,8 @@ function $ce(e) {
 function Xce(e) {
   return e === "RESONANCE" || e === "MAIN" || e === "NEXUS";
 }
-function Yce(/** @type {Xen.Props<'nParamsUI' | 'updateNParams' | 'nexusRefs'>} */ e) {
+/** @param {Xen.Props<'nParamsUI' | 'updateNParams' | 'nexusRefs'>} e */
+function Yce(e) {
   const t = () => {
     e.quantizeAnchorRef.current = null;
   };
@@ -1423,7 +1424,8 @@ function Yce(/** @type {Xen.Props<'nParamsUI' | 'updateNParams' | 'nexusRefs'>} 
     onOpenInstallationRoom: e.openInstallationTopologyRoom
   };
 }
-function Jce(/** @type {Xen.Props<'nParamsUI' | 'updateNParams' | 'nexusParamsRef'>} */ e) {
+/** @param {Xen.Props<'nParamsUI' | 'updateNParams' | 'nexusParamsRef'>} e */
+function Jce(e) {
   const wave = {
     preset: e.waveSoundPreset,
     enabled: e.waveSoundEnabled,

@@ -3,16 +3,24 @@
    DrumSelection  what is chosen: kit, pattern, tempo. Read-only for everyone but the selection bridge.
    DrumEdit       what the player changed on top of it; null as long as the pattern is untouched. */
 
-/** Step grid of one pattern. A step list belongs to one lane (kick, snare …). */
+import type { DrumStepProgramsMap } from '../runtime/drumEqAndBeatLibrary';
+
+/** Step grid of one pattern: in the Live Room the shared beat, in the Melodic Loop the Drum Computer.
+    A step list belongs to one lane (kick, snare …). */
 export interface DrumGrid {
   bars: number;
   segmentsPerBar: number;
+  /** Where the segments of a bar begin, 0…1. */
   segmentMarkers: number[];
   stepCount: number;
   laneOrder: string[];
-  laneSteps: Record<string, any>;
-  stepPrograms: Record<string, any>;
-  sampleSlots: Record<string, any>;
+  /** Velocity per step, 0 = silent. */
+  laneSteps: Record<string, number[]>;
+  /** What a single step does beyond its velocity. */
+  stepPrograms: DrumStepProgramsMap;
+  /** Own samples in place of a lane's sound. */
+  sampleSlots?: any;
+  /** false = the preset `presetSource` plays as it is; true = the player has changed something. */
   useCustom?: boolean;
   presetSource?: any;
   [setting: string]: any;

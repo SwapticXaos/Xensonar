@@ -196,7 +196,7 @@ function __XenDigitInput({
   const [focused, setFocused] = P.useState(false);
   const [activeSlot, setActiveSlot] = P.useState(intCount - 1);
   const [draftText, setDraftText] = P.useState(null);
-  const boxRef = P.useRef(null);
+  const boxRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
 
   // Sync out stale draft whenever the committed value changes externally while unfocused.
   P.useEffect(() => {

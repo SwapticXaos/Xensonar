@@ -8,7 +8,7 @@ const __XenP36SamplePreviewOwner = (() => {
     const now = Math.max(0, ctx.currentTime),
       end = now + 0.008;
     try {
-      const control = previous.gain.gain;
+      const /** @type {AudioParam} */ control = previous.gain.gain;
       const level = Math.max(1e-5, control.value);
       control.cancelScheduledValues(now);
       control.setValueAtTime(level, now);

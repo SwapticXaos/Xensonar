@@ -68,10 +68,10 @@ function h7e(/** @type {Xen.Props<'loopComposer'>} */ { overviewRef: e, loopComp
     s = tD(t),
     clickRef = P.useRef(null),
     lastRightRef = P.useRef(0),
-    canvasRef = P.useRef(null),
+    canvasRef = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
     [canvasTick, setCanvasTick] = P.useState(0),
     playAtClientX = (clientX) => {
-      const el = e?.current;
+      const /** @type {HTMLElement} */ el = e?.current;
       if (!el || typeof onPlay !== "function") return;
       const rect = el.getBoundingClientRect(),
         ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
@@ -848,7 +848,7 @@ function Dy(e, t = 0.05) {
       ? { startRatio: Math.max(0, 1 - n), endRatio: 1 }
       : { startRatio: o - i, endRatio: o + i };
 }
-function mP(e, t) {
+function mP(/** @type {HTMLElement} */ e, t) {
   if (!e) return 0;
   const n = e.getBoundingClientRect();
   return zp((t - n.left) / Math.max(1, n.width));
@@ -876,7 +876,7 @@ function M7e({
   className: i = "",
   children: s
 }) {
-  const l = P.useRef(null),
+  const l = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     c = Dy(e, a),
     d = Math.max(0, c.endRatio - c.startRatio) * 100,
     p = P.useCallback((g) => `${o}: ${g === "start" ? "Anfang" : "End"} verschoben.`, [o]),
@@ -1018,11 +1018,11 @@ async function C7e(e, t, n) {
   };
 }
 function k7e(e, t, n, r) {
-  const a = e.getContext("2d");
+  const /** @type {CanvasRenderingContext2D} */ a = e.getContext("2d");
   if (!a) return;
   const { width: o, height: i } = e;
   (a.clearRect(0, 0, o, i), (a.fillStyle = "#020617"), a.fillRect(0, 0, o, i));
-  const s = a.createLinearGradient(0, 0, o, 0);
+  const /** @type {CanvasGradient} */ s = a.createLinearGradient(0, 0, o, 0);
   (s.addColorStop(0, "rgba(34,211,238,0.24)"),
     s.addColorStop(1, "rgba(248,250,252,0.18)"),
     (a.fillStyle = s),
@@ -1083,13 +1083,13 @@ function I7e(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {
   onMutateLoopComposer: i,
   onScrollToWorkspace: s
 }) {
-  const l = P.useRef(null),
+  const l = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
     [c, d] = P.useState(null),
     p = P.useMemo(() => Zr(t.localField), [t.localField]),
     [f, b] = P.useState(p.range),
     g = P.useRef(p.range),
     y = P.useRef(0),
-    x = P.useRef(null);
+    x = P.useRef(/** @type {number | null} */ (null));
   (P.useEffect(
     () => () => {
       (x.current != null && typeof cancelAnimationFrame < "u" && cancelAnimationFrame(x.current),

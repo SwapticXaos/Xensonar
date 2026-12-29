@@ -1448,9 +1448,9 @@ const nPe = (e) => ({
         }),
       s && e.actions.commitCursorY(r.current.cursorY, { syncHud: !0, primeSource: "resonance" }));
   },
-  oPe = (e) => {
+  oPe = (/** @type {Xen.Props<'audioCtx'>} */ e) => {
     P.useEffect(() => {
-      const t = rPe(e);
+      const t = rPe(/** @type {any} */ (e));
       if (!t.effectGate.resonanceInputActive) return;
       let n = 0;
       const r = () => {
@@ -1595,7 +1595,7 @@ function mPe(/** @type {Xen.Props<'updateNParams'>} */ e) {
       !0)
     : !1;
 }
-function pPe(e) {
+function pPe(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ e) {
   const {
     event: t,
     params: n,
@@ -1642,7 +1642,7 @@ function hPe(e, t, n) {
   const o = (a + n + r.length) % r.length;
   return r[o]?.value ?? null;
 }
-function fPe(e) {
+function fPe(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ e) {
   const { event: t, params: n, setChurchMode: r, cycleParticleSystem: a, preventDefault: o } = e,
     i = t.key;
   if (i === "m" || i === "n") {
@@ -1658,7 +1658,7 @@ function gPe({ params: e, pitchIdx: t, keyboardWindowOffset: n }) {
     ? { kind: "muted-keyboard-wsb-position", pitchIdx: t }
     : { kind: "keyboard-wsb-position", pitchIdx: t, targetHz: r, targetY: Zs(r) };
 }
-function bPe(e) {
+function bPe(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ e) {
   const {
       event: t,
       keyboardMirrorActive: n,

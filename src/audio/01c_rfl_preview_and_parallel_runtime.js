@@ -566,7 +566,7 @@ function __xenParallelMaterialRuntime(
     pitchRevision
   ]);
 }
-function Sge(e) {
+function Sge(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const editRevision = P.useSyncExternalStore(
     __XenRackLiveBarEdits.subscribe,
     __XenRackLiveBarEdits.revision,
@@ -597,7 +597,7 @@ function Sge(e) {
     : [];
   const headroom = 1 / Math.sqrt(1 + valid.length);
   __XenMaterialLivePhase.setHeadroom(headroom);
-  Jfe({ ...e, parallelHeadroom: headroom, primaryMuted: primaryOff, voiceMix });
+  Jfe(/** @type {any} */ ({ ...e, parallelHeadroom: headroom, primaryMuted: primaryOff, voiceMix }));
   __xenParallelMaterialRuntime(
     {
       audioCtx: e.audioCtx,
@@ -931,7 +931,7 @@ function bbe(e) {
   };
 }
 const NI = new WeakMap();
-function Sbe(e) {
+function Sbe(/** @type {Xen.SoundRequest} */ e) {
   const {
       ctx: t,
       destination: n,
@@ -1045,7 +1045,7 @@ function Sbe(e) {
     (ea("root-follow-sample-grain", "buffer-source-start", O),
     ea("root-follow-sample-grain", "gain-node-create", O));
 }
-function vbe(e) {
+function vbe(/** @type {Xen.SoundRequest} */ e) {
   const {
       ctx: t,
       destination: n,

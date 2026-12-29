@@ -952,10 +952,10 @@ class YNe {
     return n - Math.floor(n);
   }
   renderCarrierDonorV2TextureOverlayToBuffer(t, n, r, /** @type {Xen.SourceAsset} */ a, o, /** @type {import('../../ts/runtime/carrierBodyProfiles').TransferProfileResult} */ i) {
-    const s = this.getContext(),
+    const /** @type {AudioContext} */ s = this.getContext(),
       l = s.sampleRate,
       c = Math.max(1, Math.round(Math.max(0.05, o) * l)),
-      d = s.createBuffer(1, c, l),
+      /** @type {AudioBuffer} */ d = s.createBuffer(1, c, l),
       p = d.getChannelData(0),
       f = Math.max(1, t.width || 1),
       b = c / f,
@@ -1169,10 +1169,10 @@ class YNe {
     return e0(d, 0.92);
   }
   renderSourceFirstBodyToBuffer(t, /** @type {Xen.SourceAsset} */ n, r) {
-    const a = this.getContext(),
+    const /** @type {AudioContext} */ a = this.getContext(),
       o = n.sampleRate,
       i = Math.max(1, Math.round(Math.max(0.05, r) * o)),
-      s = a.createBuffer(1, i, o),
+      /** @type {AudioBuffer} */ s = a.createBuffer(1, i, o),
       l = s.getChannelData(0),
       c = Math.max(1, t.resolution.width || 1),
       d = Math.max(1, t.resolution.height || 1),
@@ -1262,10 +1262,10 @@ class YNe {
     return e0(s);
   }
   renderFormFirstBodyToBuffer(t, n, /** @type {Xen.SourceAsset | null | undefined} */ r) {
-    const a = this.getContext(),
+    const /** @type {AudioContext} */ a = this.getContext(),
       o = a.sampleRate,
       i = Math.max(1, Math.round(Math.max(0.05, n) * o)),
-      s = a.createBuffer(1, i, o),
+      /** @type {AudioBuffer} */ s = a.createBuffer(1, i, o),
       l = s.getChannelData(0),
       c = Math.max(1, t.resolution.width || 1),
       d = Math.max(1, t.resolution.height || 1),
@@ -1411,10 +1411,10 @@ class YNe {
   }
   blendBodyBuffers(/** @type {AudioBuffer} */ t, /** @type {AudioBuffer} */ n, r) {
     const a = Math.max(0, Math.min(1, r)),
-      o = this.getContext(),
+      /** @type {AudioContext} */ o = this.getContext(),
       i = t.sampleRate,
       s = Math.min(t.length, n.length),
-      l = o.createBuffer(1, s, i),
+      /** @type {AudioBuffer} */ l = o.createBuffer(1, s, i),
       c = l.getChannelData(0),
       d = t.getChannelData(0),
       p = n.getChannelData(0);
@@ -1443,10 +1443,10 @@ class YNe {
     }
   }
   renderCarrierDonorV2PreviewToBuffer(t, n, r, a, /** @type {import('../../ts/runtime/carrierBodyProfiles').TransferProfileResult} */ o) {
-    const i = this.getContext(),
+    const /** @type {AudioContext} */ i = this.getContext(),
       s = i.sampleRate,
       l = Math.max(1, Math.round(Math.max(0.05, a) * s)),
-      c = i.createBuffer(1, l, s),
+      /** @type {AudioBuffer} */ c = i.createBuffer(1, l, s),
       d = c.getChannelData(0),
       p = Math.max(1, t.width || 1),
       f = Math.max(1, t.height || 1),
@@ -1825,7 +1825,7 @@ class YNe {
     return e0(c);
   }
   async renderDonorBodyToBuffer(t, /** @type {import('../../ts/forge/forgeState').ForgeSource | null} */ n, r, a = () => !1, o, i, workbench) {
-    const s = this.getContext();
+    const /** @type {AudioContext} */ s = this.getContext();
     i?.(0.02);
     const l = o ?? (await kE(n));
     if ((i?.(0.06), a())) throw new DOMException("Donor preview cancelled.", "AbortError");
@@ -1839,13 +1839,13 @@ class YNe {
       Object.defineProperty(progress, "__forgeF321RenderKey", { value: i.__forgeF321RenderKey });
     i?.(0.08);
     const p = await CU(d, l, s.sampleRate, r, a, progress, workbench),
-      f = s.createBuffer(1, p.length, s.sampleRate);
+      /** @type {AudioBuffer} */ f = s.createBuffer(1, p.length, s.sampleRate);
     return (f.getChannelData(0).set(p), i?.(1), f);
   }
   async renderDonorProofToBuffer(/** @type {Xen.SourceAsset} */ t, /** @type {import('../../ts/forge/forgeState').ForgeFigure} */ n, r, a = () => !1, o) {
     const i = n.bodyV3;
     if (!i) throw new Error("Donor sound body missing. Please extract the timbre again.");
-    const s = this.getContext();
+    const /** @type {AudioContext} */ s = this.getContext();
     if ((o?.(0.02), r === "original")) {
       const d =
           i.sourceChannelIndex === 1 && t.rightSamples?.length
@@ -1869,7 +1869,7 @@ class YNe {
             )
           )
         ),
-        b = s.createBuffer(
+        /** @type {AudioBuffer} */ b = s.createBuffer(
           1,
           Math.max(1, Math.round((f / t.sampleRate) * s.sampleRate)),
           s.sampleRate
@@ -1888,7 +1888,7 @@ class YNe {
     const l = await wU(n, s.sampleRate, r === "transposed" ? 2 ** (7 / 12) : 1, a, (d) =>
         o?.(0.04 + d * 0.96)
       ),
-      c = s.createBuffer(1, l.length, s.sampleRate);
+      /** @type {AudioBuffer} */ c = s.createBuffer(1, l.length, s.sampleRate);
     return (c.getChannelData(0).set(l), o?.(1), c);
   }
 }

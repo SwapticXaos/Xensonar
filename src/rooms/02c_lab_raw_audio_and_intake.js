@@ -264,7 +264,7 @@ function __createForgeMicCapture({
 function __ForgeMicrophoneIntake({ onFile, disabled = false, onBusyChange, compact = false }) {
   const [state, setState] = P.useState({ phase: "idle", message: "", seconds: 0 }),
     owner = P.useRef(null),
-    element = P.useRef(null),
+    element = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     importRef = P.useRef(onFile);
   importRef.current = onFile;
   P.useEffect(() => {
@@ -281,7 +281,7 @@ function __ForgeMicrophoneIntake({ onFile, disabled = false, onBusyChange, compa
     };
   }, []);
   const [menu, setMenu] = P.useState(false),
-    menuEl = P.useRef(null);
+    menuEl = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   /* MIC-MENU-01: the rack clips (overflow) whatever hangs below the button, so the menu lives in a fixed layer on the page, under the button (above it when there is no room) */
   const __menuPos = () => {
     const b = element.current?.getBoundingClientRect();
@@ -734,7 +734,7 @@ function __useAudioToCarrierController({ source, range, disabled = false, onBusy
       minimumMs: 90,
       register: "standard"
     });
-  const controller = P.useRef(null),
+  const controller = P.useRef(/** @type {AbortController | null} */ (null)),
     generation = P.useRef(0),
     input = P.useRef(null),
     settingsRef = P.useRef(settings),
@@ -902,8 +902,8 @@ function __AudioToCarrierControls({
   });
   const ctrl = sharedController || localCtrl;
   const { status, settings, busy, cancel, transform, updateSettings } = ctrl;
-  const element = P.useRef(null),
-    filterPanel = P.useRef(null);
+  const element = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
+    filterPanel = P.useRef(/** @type {HTMLDetailsElement | null} */ (null));
   P.useEffect(() => {
     ctrl.setOnFail?.(() => {
       if (filterPanel.current) {

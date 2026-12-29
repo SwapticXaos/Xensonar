@@ -324,9 +324,9 @@ function __XenPresetPopover({
 }) {
   const [open, setOpen] = P.useState(false),
     [query, setQuery] = P.useState("");
-  const anchorRef = P.useRef(null),
-    popoverRef = P.useRef(null),
-    searchRef = P.useRef(null);
+  const anchorRef = P.useRef(/** @type {HTMLButtonElement | null} */ (null)),
+    popoverRef = P.useRef(/** @type {HTMLElement | null} */ (null)),
+    searchRef = P.useRef(/** @type {HTMLInputElement | null} */ (null));
   const [pos, setPos] = P.useState({ left: 8, top: 8, width: 220, maxHeight: 360 });
   const rows = __xenPrefixFilterGroups(groups, query);
   const canonicalValue =
@@ -486,7 +486,7 @@ function __XenPresetPopover({
                                     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                                       e.preventDefault();
                                       const nodes = [
-                                        ...popoverRef.current.querySelectorAll('[role="option"]')
+                                        .../** @type {HTMLElement} */ (popoverRef.current).querySelectorAll('[role="option"]')
                                       ];
                                       const i = nodes.indexOf(e.currentTarget),
                                         n = nodes[i + (e.key === "ArrowDown" ? 1 : -1)];
@@ -1230,13 +1230,13 @@ const __XenOSQRSilentEdit = (() => {
 
 function __XenFillSafeSlider({ sessionId, role, index, item, field, label, min, max, step }) {
   const initial = Number(item[field] ?? (field === "volume" ? 1 : 0));
-  const range = P.useRef(null),
-    display = P.useRef(null),
+  const range = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
+    display = P.useRef(/** @type {HTMLOutputElement | null} */ (null)),
     draft = P.useRef(initial);
   const committed = P.useRef(initial),
     dragging = P.useRef(false),
     pending = P.useRef(false),
-    lastSubmitted = P.useRef(null);
+    lastSubmitted = P.useRef(/** @type {number | null} */ (null));
   const show = (value, suffix = "") => {
     if (range.current) range.current.value = String(value);
     if (display.current)
@@ -1373,8 +1373,8 @@ function __XenFillDock() {
   // OSQR-RESIZE-01: purely visual, instance-local dock geometry. No Session, audio,
   // pattern, trigger, or Quick Rack ownership changes. Resize is imperative so
   // pointermove never competes with the real-time One-Shot trigger via React renders.
-  const fillDockRef = P.useRef(null),
-    resizeHandleRef = P.useRef(null),
+  const fillDockRef = P.useRef(/** @type {HTMLElement | null} */ (null)),
+    resizeHandleRef = P.useRef(/** @type {HTMLButtonElement | null} */ (null)),
     resizeGesture = P.useRef(null);
   const fillDrag = __xenUseDraggableDock({
     dockRef: fillDockRef,
@@ -1486,7 +1486,7 @@ function __XenFillDock() {
       localStorage.setItem("xensonar.one-shot-fills.collapsed.v1", next ? "1" : "0");
     } catch {}
   };
-  const menuRef = P.useRef(null);
+  const menuRef = P.useRef(/** @type {HTMLElement | null} */ (null));
   const key = id === null ? "working" : String(id);
   P.useEffect(() => {
     setMenu(null);
@@ -2020,7 +2020,7 @@ function Ioe({
       return false;
     }
   });
-  const handle = P.useRef(null),
+  const handle = P.useRef(/** @type {HTMLButtonElement | null} */ (null)),
     panelId = P.useId();
   const toggle = () => {
     const next = !collapsed;

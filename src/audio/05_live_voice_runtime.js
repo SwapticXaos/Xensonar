@@ -4,7 +4,7 @@
  * Part 1 of the live voice runtime (split with 05b_wave_starter_attack_and_direct_synth.js).
  * Owns sample auditioning, granular scheduling clocks, Hold composite admission, and Wave Starter buffer shadows.
  */
-function O1e(/** @type {AudioWorkletNode} */ e, t) {
+function O1e(/** @type {AudioWorkletNode} */ e, /** @type {{ snapshot: import('../ts/runtime/waveStarterReport').WaveStarterReport }} */ t) {
   e.port.onmessage = (n) => {
     const r = n.data || {},
       a = clockMs();
@@ -725,7 +725,7 @@ function O1e(/** @type {AudioWorkletNode} */ e, t) {
 }
 const _1e = mL;
 let Y2 = null,
-  Rn = null,
+  /** The pilot of the current AudioContext. @type {Awaited<ReturnType<typeof j1e>> | null} */ Rn = null,
   xg = 0;
 function z1e(e, t) {
   return {
@@ -828,7 +828,7 @@ function xu() {
 }
 async function Mg(e) {
   if (!e) return On(Nn({ status: "unsupported", detail: "missing-audio-context" }));
-  if (Rn?.ctx === e) return On(Nn(Rn.snapshot));
+  if (Rn?.ctx === e) return On(Nn(/** @type {NonNullable<typeof Rn>} */ (Rn).snapshot));
   Y2 || (Y2 = j1e(e).then((n) => ((Rn = n), n)));
   const t = await Y2;
   return On(Nn(t.snapshot));
@@ -1324,7 +1324,7 @@ function v8(e) {
   const n = aZ(e);
   return (B1.length >= oAe && B1.shift(), B1.push({ amount: e, curve: n }), n);
 }
-function iAe(e) {
+function iAe(/** @type {{ ctx: AudioContext; [own: string]: any }} */ e) {
   const {
       ctx: t,
       toneFreq: n,
@@ -1467,7 +1467,7 @@ function cAe() {
 function uAe(e) {
   return __XenTs_waveStarterGradientShape.resolveWaveStarterToneAudioStart(e);
 }
-function VW(e) {
+function VW(/** @type {Xen.Props<'transientRuntime'>} */ e) {
   const t = e.silentHotPath ? () => {} : ea,
     n = HW({
       waveGradient: e.waveGradient,

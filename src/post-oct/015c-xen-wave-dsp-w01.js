@@ -2797,7 +2797,7 @@
     const Off = OfflineCtx();
     if (!Off) throw new Error("This browser has no OfflineAudioContext.");
     const n = chs[0].length,
-      ctx = new Off(2, n, sr),
+      /** @type {OfflineAudioContext} */ ctx = new Off(2, n, sr),
       buf = ctx.createBuffer(2, n, sr);
     buf.copyToChannel(chs[0], 0);
     buf.copyToChannel(chs[1] || chs[0], 1);
@@ -2805,7 +2805,7 @@
     src.buffer = buf;
     await build(ctx, src, ctx.destination);
     src.start(0);
-    const out = await ctx.startRendering();
+    const /** @type {AudioBuffer} */ out = await ctx.startRendering();
     return chs.map((_, c) => new Float32Array(out.getChannelData(chs.length === 1 ? 0 : c)));
   }
   const GRAPH = Object.freeze({

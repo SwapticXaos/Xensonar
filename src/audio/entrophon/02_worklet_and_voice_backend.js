@@ -75,7 +75,7 @@ async function l9() {
     ak
   );
 }
-function QMe(e) {
+function QMe(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const n = P.useRef(VMe()).current && e.selectedForNormalDirect !== !1;
   n && kre();
   const r = P.useRef(null),
@@ -680,7 +680,7 @@ function YMe(e, t) {
     );
   }
 }
-function JMe(e) {
+function JMe(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const t = P.useRef(KMe()).current,
     [n, r] = P.useState({
       enabled: t,
@@ -739,7 +739,7 @@ function JMe(e) {
             const d = __XenLoopRec.route(o, "wave", dw(o, e.liveMasterBusRuntimeRefs, "main"));
             const cold = await __wave39Bank(o).catch(() => null);
             if (i) return;
-            const noise = e.getNoiseBuffer?.();
+            const /** @type {AudioBuffer} */ noise = e.getNoiseBuffer?.();
             if (
               ((l = new r9(o, d, 1)),
               (l.onFault = (p) => {
@@ -1041,7 +1041,7 @@ function ewe(e, t) {
     i && !s && i.bridge.cancel(i);
   }
 }
-function twe(e, t) {
+function twe(/** @type {Xen.Props<'transientRuntime'>} */ e, t) {
   const entrophonActive =
     !!t.options?.entrophonDefinition || t.options?.entrophonWaveActive === true;
   if (

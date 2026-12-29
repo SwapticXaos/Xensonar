@@ -104,7 +104,7 @@ function __forgeScrollCompletelyDown(/** @type {HTMLButtonElement} */ target) {
 }
 /* Details stay semantic and native; only the expensive panel leaves the
    horizontal rack's clipped overflow. Geometry updates only when open. */
-function __forgePositionCarrierFilterPanel(details) {
+function __forgePositionCarrierFilterPanel(/** @type {HTMLDetailsElement | null | undefined} */ details) {
   if (!details?.open) return;
   const trigger = details.querySelector("summary"),
     panel = details.querySelector(".xen-carrier-filter-panel");
@@ -524,7 +524,7 @@ function __F347Library() {
   });
 }
 function __F347Memory() {
-  const hostRef = P.useRef(null);
+  const hostRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   const [state, setState] = P.useState(() => __ForgeF33.experimentStatePersistenceStatus());
   P.useEffect(() => {
     const same = (a, b) =>
@@ -1110,7 +1110,7 @@ function GU(/** @type {Xen.SpectralGrid} */ e, t) {
     builtFromSignature: "carrier-donor-v2:donor-projection:carrier-view"
   };
 }
-function C5e(e) {
+function C5e(/** @type {Xen.Props<'spectralData'>} */ e) {
   const t = IR(e.spectralData, e.meter.intendedLoopDurationSec, {
       maxAnchorsPerFrame: 8,
       minPeakAmplitude: 0.025,
@@ -1189,7 +1189,7 @@ function C5e(e) {
 function eA(e, t, n) {
   return Number.isFinite(e) ? Math.max(t, Math.min(n, Math.round(e))) : t;
 }
-function VU(e) {
+function VU(/** @type {Xen.Props<'spectralData'>} */ e) {
   const t = Math.max(1, e.spectralData.width),
     n = Math.max(1, e.spectralData.height),
     r = eA(Math.min(e.x0, e.x1), 0, t - 1),
@@ -1200,7 +1200,7 @@ function VU(e) {
     ? null
     : { x0: r, x1: a, y0: o, y1: i, reason: e.reason || "spectral-forge-edit" };
 }
-function P5e(e) {
+function P5e(/** @type {Xen.Props<'spectralData'>} */ e) {
   const t = Math.max(1, Number.isFinite(e.radius) ? e.radius : 1);
   return VU({
     spectralData: e.spectralData,
@@ -1226,7 +1226,7 @@ const __forgeBoundedDisplayBrushes = new Set([
   "threshold",
   "sourceTrace"
 ]);
-function I5e(e) {
+function I5e(/** @type {Xen.Props<'spectralData'>} */ e) {
   (e.ports.invalidateAudioBuffer(), e.ports.setAudioBufferDirty(!0));
   const t = e.dirty;
   if (t) {
@@ -1258,7 +1258,7 @@ function E5e(e) {
       return "Workbench";
   }
 }
-function F5e(e) {
+function F5e(/** @type {Xen.Props<'spectralData' | 'sourceAsset'>} */ e) {
   CB[e.activeTool];
   const {
       brushSize: t,

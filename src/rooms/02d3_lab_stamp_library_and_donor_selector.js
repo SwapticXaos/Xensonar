@@ -66,7 +66,7 @@ function YGe({
   materialspurSendBusy: x = !1,
   materialspurEntryLabel: A = null
 }) {
-  const M = P.useRef(null),
+  const M = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
     v = o === "carrier_donor_v2",
     w = v && !!(i ?? e),
     R = s === "rendering" || s === "playing",
@@ -553,7 +553,7 @@ function ZGe(e, t) {
       .toLowerCase() || t
   );
 }
-async function eHe(e) {
+async function eHe(/** @type {Xen.Props<'spectralData' | 'waveformMix'>} */ e) {
   const { payload: t } = e,
     n = t.selection.fineLoopRange.durationSec;
   if (!(n > 0)) throw new Error("There is no valid raw excerpt yet.");

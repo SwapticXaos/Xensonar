@@ -548,7 +548,7 @@ function __xenDrumBusDriveCurve() {
    for native/offline drum hits (stem renders), a hall per (context, bus). */
 const __xenDrumHallIRs = new WeakMap();
 function __xenDrumHallIR(/** @type {BaseAudioContext} */ ctx) {
-  let ir = __xenDrumHallIRs.get(ctx);
+  let /** @type {AudioBuffer} */ ir = __xenDrumHallIRs.get(ctx);
   if (ir) return ir;
   const sr = ctx.sampleRate,
     len = Math.round(sr * 7.2);
@@ -1273,7 +1273,7 @@ function __xenBassAuditionCreate(onState) {
     }
     lastRequested = null;
     try {
-      const context = ensure();
+      const /** @type {AudioContext} */ context = ensure();
       if (context.state === "suspended") await context.resume();
       if (disposed || token !== revision || context.state !== "running") return;
       if (active) fade(active);
@@ -1364,7 +1364,7 @@ function __xenBassAuditionCreate(onState) {
   return { play, request, stop, dispose, ready: () => !!ctx && ctx.state === "running" };
 }
 /* BVE-01: this is the existing Bass Workshop sound panel, not a second instrument UI. */
-function __f48BassSound({ params, update }) {
+function __f48BassSound(/** @type {Xen.LiveControls} */ { params, update }) {
   const [expanded, setExpanded] = P.useState(false),
     [newName, setNewName] = P.useState(""),
     [notice, setNotice] = P.useState(""),
@@ -1837,8 +1837,8 @@ function __xenBassDuckPanel() {
     __XenBassDuck.snapshot,
     __XenBassDuck.snapshot
   );
-  const labelRef = P.useRef(null),
-    barRef = P.useRef(null);
+  const labelRef = P.useRef(/** @type {HTMLSpanElement | null} */ (null)),
+    barRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   P.useEffect(() => {
     const on = duck.depth > 1e-4;
     if (!on) {
@@ -2131,7 +2131,7 @@ function __f48DrumGlobalEQ() {
 }
 function __xenDrumEchoStepper({ label, value, min, max, onChange, title }) {
   const [draft, setDraft] = P.useState(null),
-    field = P.useRef(null),
+    field = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
     latest = P.useRef(null);
   const set = (n) => {
     if (Number.isFinite(n)) onChange(Math.max(min, Math.min(max, Math.round(n))));
@@ -2151,10 +2151,10 @@ function __xenDrumEchoStepper({ label, value, min, max, onChange, title }) {
       if (event.key === "Enter") {
         event.preventDefault();
         latest.current.commit();
-        field.current.blur();
+        /** @type {HTMLElement} */ (field.current).blur();
       } else if (event.key === "Escape") {
         latest.current.cancel();
-        field.current.blur();
+        /** @type {HTMLElement} */ (field.current).blur();
       }
     };
     window.addEventListener("keydown", onKey, true);
@@ -2297,8 +2297,8 @@ const __xenDrumEchoPolyChips = [
  * (React tree, session, storage) only when the hand rests or lets go. */
 function __xenDrumEchoLiveRange({ label, aria, value, min, max, step = 0.01, patchFor, update }) {
   const [local, setLocal] = P.useState(null),
-    timer = P.useRef(null),
-    last = P.useRef(null),
+    timer = P.useRef(/** @type {number | null} */ (null)),
+    last = P.useRef(/** @type {number | null} */ (null)),
     live = P.useRef({ patchFor, update });
   live.current = { patchFor, update };
   const commit = P.useCallback(() => {
@@ -2420,7 +2420,7 @@ function __xenDrumEchoNinM({ onSet }) {
     ]
   });
 }
-function __xenDrumEchoPanel({ params, update }) {
+function __xenDrumEchoPanel(/** @type {Xen.LiveControls} */ { params, update }) {
   const [, refresh] = P.useReducer((x) => x + 1, 0),
     [held, setHeld] = P.useState(null);
   const [open, setOpen] = P.useState(false),
@@ -2780,7 +2780,7 @@ function __xenDrumEchoPanel({ params, update }) {
                 className: "xen-rack-actions xen-echo-scenes",
                 children: [
                   u.jsx("span", { children: "Echo scenes" }),
-                  ...presets.map(([label, patch]) =>
+                  ...presets.map((/** @type {any[]} */ [label, patch]) =>
                     u.jsx(
                       "button",
                       { type: "button", onClick: () => update(patch), children: label },
@@ -2848,7 +2848,7 @@ function __xenDrumEchoPanel({ params, update }) {
                               ? { drumEchoMode: 1, drumEchoMs: ms(times.left) }
                               : id === 2 && mode !== 2
                                 ? { drumEchoMode: 2, drumEchoMarker: nearMarker.k }
-                                : { drumEchoMode: id }
+                                : { drumEchoMode: /** @type {Xen.LiveParams['drumEchoMode']} */ (id) }
                           ),
                         children: label
                       },
@@ -3219,7 +3219,7 @@ function __xenDrumEchoPanel({ params, update }) {
     ]
   });
 }
-function __f48DrumRack({ params, update }) {
+function __f48DrumRack(/** @type {Xen.LiveControls} */ { params, update }) {
   const [, refresh] = P.useReducer((x) => x + 1, 0);
   const [phaserOpen, setPhaserOpen] = P.useState(false);
   const lastPhaserRef = P.useRef(0.35);
@@ -3382,7 +3382,7 @@ function __f48DrumRack({ params, update }) {
             ["Velvet Room", "velvet_breaks", 0.3, 0.8, 0.35, 0.4, 0, 0.65, 0.25, 0.15, 0.15],
             ["Metal Sweep", "glass_metal", 0.65, 0.3, 0.8, 0.55, 0.5, 0.2, 0.3, 0.18, 0],
             ["Tape Drift", "dusty_tape", 0.4, 0.7, 0.4, 0.35, 0.32, 0.35, 0.32, 0.42, 0.25]
-          ].map(([label, kit, edge, softness, air, snap, phaser, distance, glue, drive, boom]) =>
+          ].map((/** @type {any[]} */ [label, kit, edge, softness, air, snap, phaser, distance, glue, drive, boom]) =>
             u.jsx(
               "button",
               {

@@ -170,7 +170,7 @@ function tSe(e) {
   }
   return r && n?.startsWith("sample:") ? null : dL(n ?? void 0, new Map());
 }
-function nSe(e) {
+function nSe(/** @type {{ ctx: AudioContext; [own: string]: any }} */ e) {
   const {
       ctx: t,
       noteId: n,
@@ -233,7 +233,7 @@ function __xenLiveTempoWarpEvents(F, anchor, bpm) {
   }
   return F;
 }
-async function renderRflSynth(t) {
+async function renderRflSynth(/** @type {{ ctx: AudioContext; [own: string]: any }} */ t) {
   const {
       ctx: r,
       entry: a,
@@ -335,7 +335,7 @@ async function renderRflSynth(t) {
     });
   return { nextSliceStart: E, sessionAnchorHz: M, delayMs: 24 };
 }
-function cSe(e) {
+function cSe(/** @type {Xen.SoundRequest} */ e) {
   if (__xenRflNodalNote(e) || __xenRflEntNote(e)) return;
   /* RFL-ML-DIRECT-01: Nodal notes are synthesized, not granulated */ const {
       ctx: t,
@@ -886,7 +886,7 @@ function wW(e) {
       : "generic";
 }
 function MSe(e) {
-  const t = e;
+  const /** @type {HTMLElement} */ t = e;
   return !t || typeof t.closest != "function"
     ? !1
     : !!t.closest(
@@ -1209,7 +1209,7 @@ function e8(e, t) {
       t((r) => r.filter((a) => a.id !== n));
     }, 1200));
 }
-function rve(e) {
+function rve(/** @type {Xen.Props<'setRecordingState'>} */ e) {
   const {
       source: t = "key",
       side: h = null,
@@ -1348,7 +1348,7 @@ function dve(e) {
 function mve(e, t = performance.now()) {
   return clampNum(Math.round(t - e), 0, Oy);
 }
-function pve(e) {
+function pve(/** @type {Xen.Props<'setRecordingState'>} */ e) {
   const {
     ctx: t,
     recorder: n,
@@ -1432,7 +1432,7 @@ function pve(e) {
     }
   };
 }
-function hve(e) {
+function hve(/** @type {Xen.Props<'setRecordingState'>} */ e) {
   const { recordingStopTimerRef: t, mediaRecorderRef: n, setRecordingState: r } = e;
   t.current !== null &&
     (window.clearTimeout(t.current), TV("recording-stop-cleared-timeout"), (t.current = null));
@@ -1446,7 +1446,7 @@ function hve(e) {
         : {})
     })));
 }
-async function fve(e) {
+async function fve(/** @type {Xen.Props<'setRecordingState'>} */ e) {
   const {
     ensureAudioReady: t,
     recordingSourceMode: n,
@@ -1635,7 +1635,7 @@ async function fve(e) {
     }));
   }
 }
-function t8(e) {
+function t8(/** @type {Xen.Props<'setRecordingState'>} */ e) {
   const {
     source: t = "key",
     side: h = null,
@@ -1671,7 +1671,7 @@ function bve(e, t, n) {
 function IW(e, t) {
   return e ? Math.round(e.duration * 1e3) : t;
 }
-function K2(e, t) {
+function K2(/** @type {HTMLElement} */ e, t) {
   if (!e) return 0;
   const n = e.getBoundingClientRect();
   return n.width ? clampNum((t - n.left) / n.width, 0, 1) : 0;

@@ -137,7 +137,7 @@ const __XenStemRecorder=(()=>{
     const refuse=message=>{emit({phase:'error',message});throw Error(message)};
     const src=source();
     if(!src?.ctx||!src.roleGains)refuse('Start the Live Room audio (Power) before recording stems.');
-    const ctx=src.ctx;if(ctx.state!=='running')refuse('The audio engine is not running.');
+    const /** @type {AudioContext} */ ctx=src.ctx;if(ctx.state!=='running')refuse('The audio engine is not running.');
     const extra=Array.isArray(options.extra)?options.extra:[];
     const mode=(options.mode||setup.mode)==='instruments'?'instruments':'roles';
     /** @type {import('../ts/live/recording').StemTap[]} */

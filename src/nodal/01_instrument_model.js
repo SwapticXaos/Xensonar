@@ -239,6 +239,7 @@ function createNodalInstrumentModel() {
     if (waveCache.size > 32) waveCache.delete(waveCache.keys().next().value);
     return bank;
   }
+  /** @returns {Xen.NodalPlan} */
   function compileOpen(/** @type {Xen.NodalInstrument} */ instrument) {
     // Canonical acoustic order is independent of technical IDs and insertion order.
     const nodes = instrument.nodes
@@ -575,6 +576,7 @@ function createNodalInstrumentModel() {
       vectors: v.map((_, k) => v[Math.floor(k / n) * n + order[k % n]])
     };
   }
+  /** @returns {Xen.NodalPlan} */
   function compile(/** @type {Xen.NodalInstrument} */ input) {
     const instrument = normalize(input);
     const resolver =

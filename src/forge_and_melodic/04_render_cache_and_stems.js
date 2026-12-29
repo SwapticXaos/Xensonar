@@ -112,7 +112,7 @@ function __mlPartialSpan(previous, next, e, priorBuffer) {
   if (hi <= lo || hi - lo > duration * 0.7) return null;
   return { startSec: lo, endSec: hi };
 }
-function __mlSpliceBuffer(oldBuffer, /** @type {AudioBuffer} */ fragment, region) {
+function __mlSpliceBuffer(/** @type {AudioBuffer} */ oldBuffer, /** @type {AudioBuffer} */ fragment, region) {
   const sr = oldBuffer.sampleRate,
     begin = Math.max(0, Math.round(region.startSec * sr)),
     end = Math.min(oldBuffer.length, begin + fragment.length);
@@ -412,7 +412,7 @@ async function __mlPumpDrumRefresh() {
       job.resolve(false);
       return;
     }
-    const ctx = playing.ctx,
+    const /** @type {AudioContext} */ ctx = playing.ctx,
       now = ctx.currentTime,
       start = Math.max(now + 0.024, playing.drumSwapUntilSec || 0);
     const duration = Math.min(buffer.duration, __mlStemPeriodSec(playing, "__drums__", request));
@@ -423,7 +423,7 @@ async function __mlPumpDrumRefresh() {
     nextSource.buffer = __mlFoldedLoop(buffer, duration);
     nextSource.loop = true;
     nextSource.loopStart = 0;
-    nextSource.loopEnd = Math.min(duration, nextSource.buffer.duration);
+    nextSource.loopEnd = Math.min(duration, /** @type {AudioBuffer} */ (nextSource.buffer).duration);
     nextSource.connect(nextGain);
     nextGain.connect(__XenEQ.route(ctx, "drum", __f48GetDrumRack(ctx, playing.master).input));
     nextGain.gain.setValueAtTime(0, start);
@@ -637,6 +637,8 @@ function __mlLaunchStemSources(playing, offset, when) {
 /* DRUM-ECHO-LANES-01 (preview playback): the drums play as one pre-rendered stem, so the lanes are no longer separable there.
  * With a lane selection the Dub Echo gets a companion stem in which only the ticked lanes play (dry, no hall), looping in step
  * with the drum stem on the same session clock and feeding the rack's echo input. All ticked: no companion (the bus feeds the echo). */
+/** Echo copy of the running drum stem: plays beside it until the drums change.
+ * @type {{ playing: any, key: string, token: object, source: AudioBufferSourceNode | null, gain: GainNode | null } | null} */
 let __xenEchoComp = null;
 function __xenDrumEchoLaneGrid(req) {
   // the same grid the drum preview renders: the request's own pattern, else the shared drum machine's live grid
@@ -673,9 +675,9 @@ function __xenDrumEchoCompanionStop(fade = true) {
     const ctx = c.source.context,
       t = ctx.currentTime;
     if (fade) {
-      c.gain.gain.cancelScheduledValues(t);
-      c.gain.gain.setValueAtTime(c.gain.gain.value, t);
-      c.gain.gain.linearRampToValueAtTime(0, t + 0.04);
+      /** @type {GainNode} */ (c.gain).gain.cancelScheduledValues(t);
+      /** @type {GainNode} */ (c.gain).gain.setValueAtTime(/** @type {GainNode} */ (c.gain).gain.value, t);
+      /** @type {GainNode} */ (c.gain).gain.linearRampToValueAtTime(0, t + 0.04);
     }
     c.source.stop(t + (fade ? 0.05 : 0));
   } catch {}
@@ -709,7 +711,7 @@ async function __xenDrumEchoCompanionSync() {
     if (!variant) throw Error("no drum grid");
     const buffer = await __mlGetStem(variant, "__drums__");
     if (__xenEchoComp?.token !== token || b9e() !== playing) return;
-    const ctx = playing.ctx,
+    const /** @type {AudioContext} */ ctx = playing.ctx,
       start = ctx.currentTime + 0.03;
     const duration = Math.min(buffer.duration, __mlStemPeriodSec(playing, "__drums__")); // the running drum stem's cycle
     const pos =
@@ -721,7 +723,7 @@ async function __xenDrumEchoCompanionSync() {
     src.buffer = __mlFoldedLoop(buffer, duration);
     src.loop = true;
     src.loopStart = 0;
-    src.loopEnd = Math.min(duration, src.buffer.duration);
+    src.loopEnd = Math.min(duration, /** @type {AudioBuffer} */ (src.buffer).duration);
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(
       (playing.drumMonitorExplicit || __mlDrumsAudible) && __mlSoloTrackId === null ? 1 : 0,
@@ -1043,7 +1045,7 @@ function M9e(e) {
   }
   return d;
 }
-function w9e(e) {
+function w9e(/** @type {Xen.SoundRequest} */ e) {
   const {
       ctx: t,
       destination: n,
@@ -1413,7 +1415,7 @@ function N$(/** @type {AudioContext} */ e, /** @type {GainNode} */ t, n, r, a, o
           l?.(K));
       }));
 }
-function C9e(/** @type {AudioContext} */ e, /** @type {GainNode} */ t, n, r, a) {
+function C9e(/** @type {BaseAudioContext} */ e, /** @type {GainNode} */ t, n, r, a) {
   if (!n.drumPattern || !n.drumKit) return;
   const o = IL({
     pattern: n.drumPattern,
@@ -1443,7 +1445,7 @@ function C9e(/** @type {AudioContext} */ e, /** @type {GainNode} */ t, n, r, a) 
     a
   );
 }
-function O$(/** @type {AudioContext} */ e, /** @type {GainNode} */ t, n, r, a) {
+function O$(/** @type {BaseAudioContext} */ e, /** @type {GainNode} */ t, n, r, a) {
   const o = n.drumKit;
   if (!n.customDrumPattern || !o) return;
   const i = D9(e, t),
@@ -1516,7 +1518,7 @@ function O$(/** @type {AudioContext} */ e, /** @type {GainNode} */ t, n, r, a) {
       fireAt(c + j * subDt, 0.74 + 0.26 * (j / (ratch - 1)), j === ratch - 1 ? 1 : subDec);
   });
 }
-function _$(/** @type {AudioContext} */ e, /** @type {GainNode} */ t, n, r, a) {
+function _$(/** @type {BaseAudioContext} */ e, /** @type {GainNode} */ t, n, r, a) {
   if (n.customDrumPattern?.useCustom) {
     O$(e, t, n, r, a);
     return;
@@ -1600,7 +1602,7 @@ function __f52BlendDrumRaw(/** @type {AudioBuffer} */ buffer, grid, cycleSec, de
   ];
   for (const lane of tracks) {
     const slot = grid.sampleSlots[lane],
-      decoded = decodedById.get(slot.id);
+      /** @type {AudioBuffer} */ decoded = decodedById.get(slot.id);
     if (!decoded) continue;
     const eqOn = __f52EQActive(slot.eq);
     const laneOutput = eqOn ? [new Float32Array(frameCount), new Float32Array(frameCount)] : output;
@@ -1820,7 +1822,7 @@ async function z$(e, t = {}) {
   }
 }
 async function j$(e, t) {
-  const n = await __mlRenderCached(e, t ?? {}),
+  const /** @type {AudioBuffer} */ n = await __mlRenderCached(e, t ?? {}),
     duration = t?.exactDurationSec;
   if (!(Number.isFinite(duration) && duration > 0)) return lg(n);
   const frames = Math.max(1, Math.round(duration * n.sampleRate));
@@ -2386,7 +2388,7 @@ const y7e = [
     zeroColor: "#164e63"
   }
 ];
-function Mz(e, t, n, r = 360) {
+function Mz(/** @type {HTMLCanvasElement} */ e, t, n, r = 360) {
   const a = e.getBoundingClientRect(),
     o = PF(e),
     i = ((t - a.left) / Math.max(1, a.width)) * e.width,
@@ -2447,7 +2449,7 @@ function G$({
   showBypass: __showBypass = true,
   showGrid: __showGrid = true
 }) {
-  const s = P.useRef(null),
+  const s = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
     l = P.useRef(new Map()),
     [__localMode, d] = P.useState("morph"),
     [__localSize, f] = P.useState(__eqView ? 42 : 122),

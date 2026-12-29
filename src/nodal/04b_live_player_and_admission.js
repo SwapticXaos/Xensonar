@@ -21,7 +21,7 @@ function createNodalAdmissionGate({maxVoices,maxCost,acquire}) {
 
 // Cold diagnostics only: describe the prepared renderer, never estimate CPU %
 // or change admission from an abstract operation count.
-function nodalPreparedWorkload(plan,sampleRate){
+function nodalPreparedWorkload(/** @type {Xen.NodalPlan} */ plan,sampleRate){
   const weave=plan.emiliaWeave,hx=weave?.hxSource,v2=plan.kernelVersion==='coupled-modal-v2';
   const nonlinear=plan.nonlinearNodes?.length??0,nodes=plan.nodes.length;
   return {kernel:weave?(hx?'emilia-hx-weave':'emilia-weave'):plan.emiliaMaterial?'emilia-material':plan.kernelVersion,

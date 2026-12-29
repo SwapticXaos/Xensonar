@@ -84,7 +84,7 @@ const __XenAvalanche=(()=>{
   for(const path of state.lanes[name].routes.values())setRouteEQ(state,name,path,enabled);
  }
  function ensureEQ(state,name,path,initial){
-  if(path.eq)return;const ctx=state.ctx;
+  if(path.eq)return;const /** @type {AudioContext} */ ctx=state.ctx;
   path.eq=__XenEQ.create(ctx,eqKey(state,name));path.wet=ctx.createGain();path.wet.gain.value=initial?1:0;path.eqEnabled=true;
   path.input.connect(path.eq.input);path.eq.output.connect(path.wet);path.wet.connect(path.destination);
   if(initial)path.dry.gain.value=0;
@@ -135,7 +135,7 @@ const __XenAvalanche=(()=>{
  function timbreX(opts,fallback){const ownerName=lane(opts),fallbackName=opts?.holdTimbreLane;const name=ownerName||(lanes[fallbackName]?.held?.size?fallbackName:null),l=lanes[name];if(l&&l.u==null&&ownerName&&l.held?.has(opts.holdSession.key)){l.width=typeof vr==='number'?vr:config?.gameWidth??1000;l.u=clamp(fallback/l.width);}return l?.u!=null?l.u*l.width:fallback;}
  function marker(name,/** @type {Xen.Props<'nexusRefs'>} */ e){
   const g=gesture;if(!g?.stage?.parentElement||typeof document==='undefined')return;
-  const parent=g.stage.parentElement,existing=parent.querySelector?.('[data-avalanche-marker="'+name+'"]');
+  const /** @type {HTMLElement} */ parent=g.stage.parentElement,existing=parent.querySelector?.('[data-avalanche-marker="'+name+'"]');
   const node=existing??document.createElement('div');
   if(!existing){node.dataset.avalancheMarker=name;node.style.cssText='position:absolute;pointer-events:none;width:12px;height:12px;border:2px solid #e4b7ff;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 9px #bd72ef;z-index:9';parent.appendChild(node);lanes[name].marker=node;}
   const held=active(e,name),y=held.length&&Number.isFinite(held[0].targetHz)?e.yFromFreq(held[0].targetHz):e.nexusRefs.current.cursorY;
@@ -174,7 +174,7 @@ const __XenAvalanche=(()=>{
  function begin(event,/** @type {Xen.Props<'nexusRefs'>} */ e){
   if(event.button!==0||e.nexusActive===false||!e.audioCtx||e.audioCtx.state!=='running')return false;
   const names=Object.keys(lanes).filter(n=>active(e,n).length);if(!names.length)return false;
-  end();config=e;const stage=event.currentTarget,rect=typeof globalThis.__xenGetCachedRect==='function'?globalThis.__xenGetCachedRect(stage):stage.getBoundingClientRect();if(!(rect&&rect.width>0&&rect.height>0))return false;
+  end();config=e;const /** @type {HTMLElement} */ stage=event.currentTarget,rect=typeof globalThis.__xenGetCachedRect==='function'?globalThis.__xenGetCachedRect(stage):stage.getBoundingClientRect();if(!(rect&&rect.width>0&&rect.height>0))return false;
   gesture={names,stage,x:event.clientX,y:event.clientY,width:rect.width,height:rect.height,starts:{},seen:new WeakSet(),pendingTimbres:new Map(),frame:null};
   for(const name of names){const l=lanes[name];l.u??=clamp(e.nexusRefs.current.cursorX/e.gameWidth);l.width=e.gameWidth;l.morph??=definition(name).morph??0;gesture.starts[name]={u:l.u,morph:l.morph,pointerY:event.clientY,height:rect.height,span:entrySpan(rect.height),signed:l.entrySigned??0,entryMorph:l.entryPhase==='entry'?(l.morph??definition(name).morph):null,morphAnchorY:event.clientY,morphAnchor:l.morph};}
   window.addEventListener('mouseup',end);window.addEventListener('pointercancel',abortDrag);window.addEventListener('blur',cancel);window.addEventListener('mousemove',outside);

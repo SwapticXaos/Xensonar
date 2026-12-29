@@ -547,7 +547,7 @@ function D7e(e) {
       onCancel: s
     } = e,
     [l, c] = P.useState(() => Rz(r)),
-    d = P.useRef(null);
+    d = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   P.useEffect(() => {
     t && c(Rz(r));
   }, [r, t]);

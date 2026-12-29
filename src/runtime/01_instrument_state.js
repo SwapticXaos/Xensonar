@@ -785,7 +785,7 @@ const QY = {
 function UY(e) {
   return QY[e];
 }
-const KY = (e, t) => {
+const KY = (/** @type {AnalyserNode} */ e, t) => {
     e.getFloatTimeDomainData(t);
     let n = 0,
       r = 0;
@@ -1543,7 +1543,7 @@ const KY = (e, t) => {
   lJ = [",", ";"],
   cJ = [".", ":"],
   w5 = (e, t) => {
-    const n = e;
+    const /** @type {HTMLElement} */ n = e;
     return !n || typeof n.closest != "function"
       ? false
       : !!n.closest(`[data-hotkey-scope~="${t}"]`);

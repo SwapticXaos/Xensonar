@@ -44,13 +44,13 @@ function pee(e) {
       volumeScale: __volumeScale = false,
       showGrid: __showGrid = true
     } = e,
-    o = t.getContext("2d");
+    /** @type {CanvasRenderingContext2D} */ o = t.getContext("2d");
   if (!o) return;
   const i = t.width,
     s = t.height,
     { padX: l, padY: c, usableW: d, usableH: p, midY: f } = PF(t);
   (o.clearRect(0, 0, i, s), (o.fillStyle = "#020617"), o.fillRect(0, 0, i, s));
-  const b = o.createLinearGradient(0, 0, 0, s);
+  const /** @type {CanvasGradient} */ b = o.createLinearGradient(0, 0, 0, s);
   (b.addColorStop(0, "rgba(217,70,239,0.08)"),
     b.addColorStop(1, "rgba(59,130,246,0.08)"),
     (o.fillStyle = b),
@@ -732,7 +732,7 @@ function __f447UseAudioCommit(context) {
     });
   };
 }
-function Fee(e) {
+function Fee(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const t = async () => {
       // This ref is stable across React renders; a closure-local promise is not.
       const owner = e.audioCtxRef;

@@ -8,7 +8,7 @@ const MYZEL_G_ORGANS=Object.freeze({resonator:'resonator',formant_filter:'forman
 // NODAL-GATE-01: the gate's sound. A sweep asked for before the engine exists waits (briefly) for its creation.
 let myzelGLive=null,myzelGGatePending=null;
 function myzelGGateApply(g,hold,ramp){
-  const f=g.gateLp.frequency,t=g.ctx.currentTime;
+  const /** @type {AudioParam} */ f=g.gateLp.frequency,t=g.ctx.currentTime;
   f.cancelScheduledValues(t);f.setValueAtTime(180,t);if(hold>0)f.setValueAtTime(180,t+hold);
   f.exponentialRampToValueAtTime(g.ctx.sampleRate/2,t+hold+ramp);
 }
@@ -17,11 +17,11 @@ function myzelGGateApply(g,hold,ramp){
    from 2.7 s the level fades to zero, gone exactly when the centre closes (3.7 s). Starts slightly ahead of ctx.currentTime (it is behind the render position, a ramp "now" would jump). */
 function myzelGGateClose(total=3.8){
   const g=myzelGLive;if(!g||g.disposed)return false;
-  const k=total/3.8,f=g.gateLp.frequency,t=g.ctx.currentTime+.03,ny=g.ctx.sampleRate/2,v=Math.max(180,Math.min(ny,f.value));
+  const k=total/3.8,/** @type {AudioParam} */ f=g.gateLp.frequency,t=g.ctx.currentTime+.03,ny=g.ctx.sampleRate/2,v=Math.max(180,Math.min(ny,f.value));
   f.cancelScheduledValues(t);f.setValueAtTime(v,t);
   let last=v;
   for(const [at,hz] of [[.5,9000],[1.5,2600],[2.5,650],[3.2,230],[3.7,150]]){const target=Math.min(last,hz);f.exponentialRampToValueAtTime(Math.max(100,target),t+at*k);last=target;}
-  if(g.gateGain){const a=g.gateGain.gain;a.cancelScheduledValues(t);a.setValueAtTime(1,t+2.7*k);a.linearRampToValueAtTime(0,t+3.7*k);}
+  if(g.gateGain){const /** @type {AudioParam} */ a=g.gateGain.gain;a.cancelScheduledValues(t);a.setValueAtTime(1,t+2.7*k);a.linearRampToValueAtTime(0,t+3.7*k);}
   return true;
 }
 /* NODAL-GATE-03: closing again while the gate is still opening: the gate "goes mad". The low-pass jumps between muffled and bright, the level stutters (short gaps, 5 ms edges),
@@ -30,10 +30,10 @@ const __myzelGlitchLp=[[0,1800],[.12,9000],[.2,400],[.3,5200],[.42,260],[.5,7000
 const __myzelGlitchGaps=[[.2,.26],[.42,.5],[.9,1],[1.2,1.28],[1.55,1.7],[1.85,1.9]];
 function myzelGGateGlitch(total=2.4){
   const g=myzelGLive;if(!g||g.disposed)return false;
-  const k=total/2.4,f=g.gateLp.frequency,t=g.ctx.currentTime+.03,ny=g.ctx.sampleRate/2;
+  const k=total/2.4,/** @type {AudioParam} */ f=g.gateLp.frequency,t=g.ctx.currentTime+.03,ny=g.ctx.sampleRate/2;
   f.cancelScheduledValues(t);f.setValueAtTime(Math.max(180,Math.min(ny,f.value)),t);
   for(const [at,hz] of __myzelGlitchLp)f.setValueAtTime(Math.min(ny,hz),t+.01+at*k);
-  if(g.gateGain){const a=g.gateGain.gain;a.cancelScheduledValues(t);a.setValueAtTime(1,t);
+  if(g.gateGain){const /** @type {AudioParam} */ a=g.gateGain.gain;a.cancelScheduledValues(t);a.setValueAtTime(1,t);
     for(const [s,e] of __myzelGlitchGaps){a.setValueAtTime(1,t+s*k-.005);a.linearRampToValueAtTime(0,t+s*k);a.setValueAtTime(0,t+e*k-.005);a.linearRampToValueAtTime(1,t+e*k);}
     a.setValueAtTime(1,t+2*k);a.linearRampToValueAtTime(0,t+2.3*k);}
   return true;

@@ -846,7 +846,7 @@ function __xenMaterialLoopPhaseSec(plan, attBeats, bpm, elapsedSourceSec = 0) {
       -(Number.isFinite(attBeats) ? attBeats : 0) * (60 / Math.max(40, bpm)) * plan.playbackRate;
   return plan.loopStartSec + ((((shift + elapsedSourceSec) % span) + span) % span);
 }
-function zfe(e) {
+function zfe(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const t = _fe(e.bpm),
     n = readGridClock({ nowSec: Ii(e.audioCtx), bpm: t, grid: s3, anchorSec: Nfe }),
     r = n.quantizeStepSec * s3,
@@ -1369,7 +1369,7 @@ function Kfe(e) {
     clearPendingRegisteredId: !!o
   };
 }
-async function $fe(e) {
+async function $fe(/** @type {{ ctx: AudioContext; [own: string]: any }} */ e) {
   const {
       ctx: t,
       entry: original,
@@ -1413,7 +1413,7 @@ async function $fe(e) {
             type: blob.type || ""
           })
         : await t.decodeAudioData(await blob.arrayBuffer());
-      if (s.tokenRef.current !== l || t.state === "closed") return false;
+      if (s.tokenRef.current !== l || /** @type {string} */ (t.state) === "closed") return false;
       (__xenBoundAudioBufferCache(s.cacheRef.current, n.id, c), Hfe(n, c));
     } catch (g) {
       if (s.tokenRef.current !== l || t.state === "closed") return false;
@@ -1487,7 +1487,7 @@ async function $fe(e) {
     console.warn("[xensonar][fractional-material]", d.unsupportedReason);
     return false;
   }
-  const p = phasePlayer?.node ?? t.createBufferSource(),
+  const p = /** @type {any} */ (phasePlayer?.node ?? t.createBufferSource()),
     f = t.createGain();
   const hasOld = !!published.gainRef.current && published.gainRef.current.context === t;
   // Switch at the next room BAR, not after the previous material's multi-bar
@@ -1799,7 +1799,7 @@ async function $fe(e) {
     bpm: r
   });
   // A newer selection may already have superseded this candidate. Never retire its owner.
-  if (published.tokenRef.current !== l || t.state === "closed") {
+  if (published.tokenRef.current !== l || /** @type {string} */ (t.state) === "closed") {
     releaseProbe();
     cV(s);
     return false;

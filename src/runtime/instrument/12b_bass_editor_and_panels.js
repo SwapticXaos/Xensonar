@@ -131,7 +131,7 @@ function uce(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
     [F, L] = P.useState(""),
     [B, O] = P.useState(""),
     [T, _] = P.useState({}),
-    G = P.useRef(null),
+    G = P.useRef(/** @type {{ clipId: string; signature: string; } | null} */ (null)),
     j = I.events.find((ce) => ce.id === F) ?? I.events[0] ?? null,
     [N, W] = P.useState("frei"),
     V = Mw(
@@ -364,7 +364,7 @@ function uce(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
         previewClip: liveClip,
         name: liveClip.name || e
       });
-      const buf = rendered.buffer,
+      const /** @type {AudioBuffer} */ buf = rendered.buffer,
         ch = [];
       for (let c = 0; c < buf.numberOfChannels; c++)
         ch.push(new Float32Array(buf.getChannelData(c)));

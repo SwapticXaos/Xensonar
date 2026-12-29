@@ -36,7 +36,7 @@ function excitationLaws(rate,prepared){
   }
   rateExcitations.set(rate,laws);return laws;
 }
-function pitchFamily(plan,rate){
+function pitchFamily(/** @type {Xen.NodalPlan} */ plan,rate){
   let rates=pitchFamilies.get(plan);if(!rates){rates=new Map();pitchFamilies.set(plan,rates);}
   let family=rates.get(rate);if(!family){family={entries:new Map(),builder:null,template:null};rates.set(rate,family);}return family;
 }
@@ -45,7 +45,7 @@ function rememberPitch(family,hz,arrays,bank='dynamic'){
   const entries=pitchEntries(family,bank);entries.set(hz,arrays.map(a=>a.slice()));
   if(entries.size>(bank==='grid'?2048:64))entries.delete(entries.keys().next().value);
 }
-function preparePitches(plan,frequencies,rate=48000,bank='dynamic'){
+function preparePitches(/** @type {Xen.NodalPlan} */ plan,frequencies,rate=48000,bank='dynamic'){
   if(!Array.isArray(frequencies)||frequencies.length>64)return false;
   if(bank!=='dynamic'&&bank!=='grid')throw Error('Invalid Nodal pitch bank');
   if(plan.kernelVersion!=='coupled-modal-v2'&&(plan.emiliaMaterial||plan.emiliaWeave))return false;
@@ -61,12 +61,12 @@ function preparePitches(plan,frequencies,rate=48000,bank='dynamic'){
 
 // Two independent coefficient banks: small moving families and a bounded grid.
 // Each port packet remains small. An unprepared exact Hz always uses normal DSP.
-function preparePacket(plan,frequencies,rate=48000,includeTemplate=false,bank='dynamic'){
+function preparePacket(/** @type {Xen.NodalPlan} */ plan,frequencies,rate=48000,includeTemplate=false,bank='dynamic'){
   if(!preparePitches(plan,frequencies,rate,bank))return null;
   const family=pitchFamily(plan,rate),entries=pitchEntries(family,bank);
   return {...(bank==='grid'?{bank:'grid'}:{}),template:includeTemplate?family.builder.getTemplate():null,pitches:frequencies.filter(hz=>entries.has(hz)).map(hz=>({hz,arrays:entries.get(hz)}))};
 }
-function installPrepared(plan,packet,rate=48000){
+function installPrepared(/** @type {Xen.NodalPlan} */ plan,packet,rate=48000){
   if(!packet||!Array.isArray(packet.pitches)||packet.pitches.length>64)throw Error('Invalid prepared Nodal packet');
   if(packet.bank!==undefined&&packet.bank!=='grid')throw Error('Invalid prepared Nodal bank');
   const family=pitchFamily(plan,rate),entries=pitchEntries(family,packet.bank);
@@ -130,7 +130,7 @@ function emiliaHXWaves(type){
 // Plan objects from the compiler are immutable. WeakMap permits whole-plan GC;
 // the bounded per-plan rate map prevents retaining arbitrary sample rates.
 const emiliaWeaveFixedCache=new WeakMap();
-function emiliaFixedFor(plan,sampleRate){
+function emiliaFixedFor(/** @type {Xen.NodalPlan} */ plan,sampleRate){
   let rates=emiliaWeaveFixedCache.get(plan);
   if(!rates){rates=new Map();emiliaWeaveFixedCache.set(plan,rates);}
   if(rates.has(sampleRate))return rates.get(sampleRate);
@@ -163,7 +163,7 @@ function emiliaFixedFor(plan,sampleRate){
   if(rates.size>=4)rates.delete(rates.keys().next().value);
   rates.set(sampleRate,fixed);return fixed;
 }
-function prepareEmiliaFixed(plan,sampleRate=48000){
+function prepareEmiliaFixed(/** @type {Xen.NodalPlan} */ plan,sampleRate=48000){
   if(!plan?.emiliaWeave||![2,3,4].includes(plan.emiliaWeave.version))return false;
   if(!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid sample rate');
   emiliaFixedFor(plan,sampleRate);return true;
@@ -271,7 +271,7 @@ function createNodalSculptStage(cfg, sr){
 }
 /* Self-contained opt-in voice, embedded in the Nodal factory. Source banks are
    shared by voices of this recipe; each voice owns all oscillator/filter states. */
-function createEmiliaWeaveVoice(plan,options={},sampleRate=48000){
+function createEmiliaWeaveVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.NodalVoiceOptions} */ options={},sampleRate=48000){
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),TAU=Math.PI*2;
   const frequency=options.frequency??220,velocity=options.velocity??.7,gain=options.gain??.7,duration=options.durationSec??plan.articulation.durationSec;
   if(!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid sample rate');
@@ -345,7 +345,7 @@ function createEmiliaWeaveVoice(plan,options={},sampleRate=48000){
   const filters=new Float64Array(n*6),coeff=fixed.coeff,combLow=new Float64Array(n),combDelay=new Float64Array(n);
   const ringSize=Math.ceil(sr*.12)+4,rings=Array.from({length:n},()=>new Float32Array(ringSize));let cursor=0;
   const attack=Math.max(1,Math.round((options.attackSec??.004)*sr)),release=Math.max(1,Math.round((options.releaseSec??.12)*sr));
-  const held=options.held===true,gateFrames=Math.round(duration*sr),lease=options.offlineDurationSec;
+  const held=options.held===true,gateFrames=Math.round(duration*sr),lease=/** @type {number} */ (options.offlineDurationSec);
   const watchdog=Math.round((Number.isFinite(lease)&&lease>0&&lease<=601?lease:30)*sr);
   const volume=options.volumeCurve??plan.articulation.volumeCurve,pitch=options.pitchCurve??plan.articulation.pitchCurve;
   let root=frequency,target=frequency,age=0,released=false,releaseAge=0,releaseLevel=0,envelope=0,ended=plan.silent,faults=0,peakInternal=0;
@@ -510,7 +510,7 @@ function createEmiliaWeaveVoice(plan,options={},sampleRate=48000){
 
 /* Embedded in the serializable Nodal factory at build time. Emilia owns this
    opt-in kernel; the original Nodal V1 branch remains byte-for-byte unchanged. */
-function createEmiliaMaterialVoice(plan, options = {}, sampleRate = 48000) {
+function createEmiliaMaterialVoice(/** @type {Xen.NodalPlan} */ plan, /** @type {Xen.NodalVoiceOptions} */ options = {}, sampleRate = 48000) {
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), PI2=Math.PI*2;
   const frequency=options.frequency??220, velocity=options.velocity??.7, gain=options.gain??.7;
   if(!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid sample rate');
@@ -530,7 +530,7 @@ function createEmiliaMaterialVoice(plan, options = {}, sampleRate = 48000) {
   const feedback=new Float64Array(n),textureStep=new Float64Array(n),transientStep=new Float64Array(n);
   const material=plan.emiliaMaterial, held=options.held===true;
   const attack=Math.max(1,Math.round((options.attackSec??.004)*sr)),release=Math.max(1,Math.round((options.releaseSec??.12)*sr));
-  const gateFrames=Math.round(duration*sr),lease=options.offlineDurationSec;
+  const gateFrames=Math.round(duration*sr),lease=/** @type {number} */ (options.offlineDurationSec);
   const watchdog=Math.round((Number.isFinite(lease)&&lease>0&&lease<=601?lease:30)*sr);
   const contour=options.volumeCurve??plan.articulation.volumeCurve,pitch=options.pitchCurve??plan.articulation.pitchCurve;
   let root=frequency,target=frequency,age=0,ended=plan.silent,released=false,releaseAge=0,releaseLevel=1,envelope=0,faults=0;
@@ -657,7 +657,7 @@ function createEmiliaMaterialVoice(plan, options = {}, sampleRate = 48000) {
 
 // Open modal body: the source, resonant lifetime and two pickup perspectives
 // share one immutable graph. Only oscillator/filter state is owned per voice.
-function createOpenNodalVoice(plan,options={},sampleRate=48000) {
+function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.NodalVoiceOptions} */ options={},sampleRate=48000) {
   const limit=(v,a,b)=>Math.max(a,Math.min(b,v)),tau=Math.PI*2;
   let hz,velocity,gain,duration,volume,pitch,attack,release,gate,held,plainAmplitude,gateDenominator;
   if(!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid sample rate');
@@ -902,7 +902,7 @@ function createOpenNodalVoice(plan,options={},sampleRate=48000) {
   function hash(text, seed) { let h = seed >>> 0; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0 || 1; }
   // Original coupled-modal synthesis from Emilia 1/2; a bounded offline lease
   // is the only opt-in extension needed by the Carrier renderer.
-  function voice(plan, options = {}, sampleRate = 48000) {
+  function voice(/** @type {Xen.NodalPlan} */ plan, /** @type {Xen.NodalVoiceOptions} */ options = {}, sampleRate = 48000) {
     if (plan?.kernelVersion === 'coupled-modal-v2') return createOpenNodalVoice(plan, options, sampleRate);
     if ([2,3,4].includes(plan?.emiliaWeave?.version)) return createEmiliaWeaveVoice(plan, options, sampleRate);
     if (plan?.emiliaMaterial?.version === 1) return createEmiliaMaterialVoice(plan, options, sampleRate);
@@ -971,7 +971,7 @@ function createOpenNodalVoice(plan,options={},sampleRate=48000) {
       gain=clamp(next.gain??.7,0,1);attack=Math.max(1,Math.round(clamp(next.attackSec??plan.articulation.attackSec,.001,2)*sr));
       release=Math.max(1,Math.round(clamp(next.releaseSec??plan.articulation.releaseSec,.001,3)*sr));
       volumeCurve=vol;pitchCurve=pit;gateFrames=Math.round(duration*sr);gateDenominator=Math.max(1,gateFrames);
-      const lease=next.offlineDurationSec;watchdogFrames=Math.round((Number.isFinite(lease)&&lease>0&&lease<=601?lease:30)*sr);
+      const lease=/** @type {number} */ (next.offlineDurationSec);watchdogFrames=Math.round((Number.isFinite(lease)&&lease>0&&lease<=601?lease:30)*sr);
       real.fill(0);imag.fill(0);deltas.fill(0);sources.fill(0);noiseLow.fill(0);timbreEnv.fill(1);
       modeOscR.set(initialModeR);modeOscI.set(initialModeI);
       const seed=(next.seed??plan.seed)>>>0;
@@ -1089,7 +1089,7 @@ function createOpenNodalVoice(plan,options={},sampleRate=48000) {
     }
     return {process, reset,getTemplate:()=>({damping,timbreStep,initialNoise,initialPhase,initialR,initialI,initialModeR,initialModeI,lp,nonlinearDrive,sourceNoiseStep}), rememberPitch:(bank)=>rememberPitch(family,frequency,[cos,sin,mask,phaseCos,phaseSin,harmonicMasks],bank), noteOff, setFrequency, get ended() { return ended; }, snapshot: () => ({ageFrames: Math.floor(age / oversampling), frequency: root, targetFrequency: targetRoot, released, ended, faults})};
   }
-  function render(plan, options = {}, sampleRate = 48000) {
+  function render(/** @type {Xen.NodalPlan} */ plan, /** @type {Xen.NodalVoiceOptions} */ options = {}, sampleRate = 48000) {
     const duration = options.durationSec ?? plan.articulation.durationSec;
     if (!Number.isFinite(duration) || duration < .02 || duration > 30 || !Number.isFinite(sampleRate) || sampleRate < 8000 || sampleRate > 192000) throw new Error('Invalid Nodal render bounds');
     const frames = Math.ceil((duration + Math.max(clamp(options.releaseSec ?? plan.articulation.releaseSec, .001, 3), plan.tailSec ?? 0) + .01) * sampleRate);

@@ -33,8 +33,8 @@ function __CGeHydrated({
   donorLibraryPortalTarget = null,
   waveFirst = false
 }) {
-  const k = P.useRef(null),
-    I = P.useRef(null),
+  const k = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
+    I = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     {
       source: E,
       selection: F,
@@ -411,7 +411,7 @@ function __CGeHydrated({
                 // ROOM4-03c: arrive with the blue mask bar at the top edge (the 'Wave Editor / Source options' row scrolls out).
                 if (request.roundTripToken || request.scrollToEditor) {
                   const top = () => {
-                    const c = editor.options?.overviewCanvas || editor.options?.detailCanvas;
+                    const /** @type {HTMLElement} */ c = editor.options?.overviewCanvas || editor.options?.detailCanvas;
                     if (!c?.isConnected) return;
                     window.scrollBy({ top: c.getBoundingClientRect().top - 2, behavior: "auto" });
                   };

@@ -59,9 +59,9 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
   );
   const [showRack, setShowRack] = P.useState(false);
   const canvas = P.useRef(null);
-  const outputCanvas = P.useRef(null);
+  const outputCanvas = P.useRef(/** @type {HTMLCanvasElement | null} */ (null));
   const drag = P.useRef(null);
-  const dialog = P.useRef(null);
+  const dialog = P.useRef(/** @type {HTMLElement | null} */ (null));
   const [selectedRun, setSelectedRun] = P.useState(null);
   const [linkMode, setLinkMode] = P.useState("carrier");
   const operation = P.useRef(0);

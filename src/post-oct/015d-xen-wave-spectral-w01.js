@@ -757,7 +757,7 @@ function render(e,profile,gainDb){
  if(lutChanged){e.lut=buildLut(profile,gainDb,floor);e.lutKey=lutKey;e.lutFloor=floor}
  const lut=e.lut,bg=lut[0],lv=e.levels,w=e.width,h=e.height;
  if(!e.img){e.img=document.createElement('canvas');e.img.width=w;e.img.height=h;e.imgCtx=null;e.imgData=null;e.imgPx=null}
- const ctx=e.imgCtx||(e.imgCtx=e.img.getContext('2d'));
+ const /** @type {CanvasRenderingContext2D} */ ctx=e.imgCtx||(e.imgCtx=e.img.getContext('2d'));
  const freshBuf=!e.imgData||e.imgData.width!==w||e.imgData.height!==h;
  if(freshBuf){e.imgData=ctx.createImageData(w,h);e.imgPx=new Uint32Array(e.imgData.data.buffer)}
  const px=e.imgPx;

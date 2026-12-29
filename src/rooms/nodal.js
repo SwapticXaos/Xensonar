@@ -503,9 +503,9 @@
   }
   function NodalAuditionSpectrum({ analyser, plan, instrument }) {
     const h = P.createElement,
-      canvas = P.useRef(null),
+      canvas = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
       last = P.useRef(null),
-      held = P.useRef(null),
+      held = P.useRef(/** @type {Float32Array | null} */ (null)),
       reference = P.useRef(null);
     P.useEffect(() => {
       let frame = 0,
@@ -566,7 +566,7 @@
           c.height = height;
           cachedGrad = null;
         }
-        const ctx = c.getContext("2d");
+        const ctx = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d"));
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, W, H);
         // Subtle studio logarithmic frequency grid
@@ -822,21 +822,21 @@
       history = P.useRef(null),
       drag = P.useRef(null),
       generation = P.useRef(0),
-      timer = P.useRef(null),
+      timer = P.useRef(/** @type {number | null} */ (null)),
       phaseRef = P.useRef("idle");
     const autoPreviewEnabled = P.useRef(false),
-      autoPreviewTimer = P.useRef(null);
-    const svg = P.useRef(null),
+      autoPreviewTimer = P.useRef(/** @type {number | null} */ (null));
+    const svg = P.useRef(/** @type {SVGSVGElement | null} */ (null)),
       playStarted = P.useRef(0);
-    const fileInput = P.useRef(null),
+    const fileInput = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
       libraryIdentity = P.useRef(initial.libraryEntry ?? null);
     const nodeFunctionMemory = P.useRef(new Map());
     const [, refreshHistory] = P.useState(0);
     if (!history.current) history.current = __XenNodalEditing.createHistory();
     const [contextNode, setContextNode] = P.useState(null),
-      menu = P.useRef(null),
-      stage = P.useRef(null),
-      inspector = P.useRef(null);
+      menu = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
+      stage = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
+      inspector = P.useRef(/** @type {HTMLDivElement | null} */ (null));
     const draft = P.useRef(null);
     if (!draft.current)
       draft.current = __XenNodalEditing.createDraftStore(
@@ -906,7 +906,7 @@
       event.stopPropagation();
       endGesture();
       setSelectedId(node.id);
-      const r = stage.current.getBoundingClientRect();
+      const r = /** @type {HTMLElement} */ (stage.current).getBoundingClientRect();
       setContextNode({
         id: node.id,
         x: event.clientX ? event.clientX - r.left : node.x * r.width,
@@ -1085,7 +1085,7 @@
       const inv = svg.current?.getScreenCTM()?.inverse(), point = position(event, inv);
       if (!point) return;
       drag.current = { id: node.id, dx: node.x - point.x, dy: node.y - point.y, x: node.x, y: node.y, inv, raf: 0, pending: null };
-      svg.current.setPointerCapture(event.pointerId);
+      /** @type {SVGSVGElement} */ (svg.current).setPointerCapture(event.pointerId);
     }
     function moveDrag(event) {
       const moving = drag.current, point = moving && position(event, moving.inv);
@@ -1542,7 +1542,7 @@
       h("button", { onClick: download, "aria-label": "Export instrument file" }, "↓ File"),
       h(
         "button",
-        { onClick: () => fileInput.current.click(), "aria-label": "Import instrument file" },
+        { onClick: () => /** @type {HTMLInputElement} */ (fileInput.current).click(), "aria-label": "Import instrument file" },
         "↑"
       ),
       h(
@@ -2060,8 +2060,8 @@
                     "aria-label": "Node actions",
                     style: { left: contextNode.x, top: contextNode.y },
                     onKeyDown: (e) => {
-                      const buttons = [...menu.current.querySelectorAll("button:not(:disabled)")],
-                        index = buttons.indexOf(document.activeElement);
+                      const buttons = [.../** @type {HTMLElement} */ (menu.current).querySelectorAll("button:not(:disabled)")],
+                        index = buttons.indexOf(/** @type {HTMLElement} */ (document.activeElement));
                       if (e.key === "Escape") {
                         e.preventDefault();
                         setContextNode(null);
@@ -2090,7 +2090,7 @@
                       role: "menuitem",
                       onClick: () => {
                         setContextNode(null);
-                        inspector.current.querySelector("select")?.focus();
+                        /** @type {HTMLElement} */ (inspector.current).querySelector("select")?.focus();
                       }
                     },
                     "Edit in inspector"

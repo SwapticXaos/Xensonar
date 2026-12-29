@@ -67,6 +67,8 @@ export interface LiveGridParams {
   /** Snap to every line of the grid, muted ones too; without it only the open tones of the scale catch the cursor. */
   /** What a right-click on the playfield does; missing = 'root'. */
   rightClickAction?: 'root' | 'echo' | 'interval';
+  /** Quick tiles per lane: switched to empty, or to the bus. */
+  xenQuickTileStateV1?: Record<string, { empty: boolean; busOn: boolean }>;
   cursorSnapAll?: boolean;
   /** What a right click on the field snaps to; undefined = like the left button. */
   rightClickGridRootMode?: string;
@@ -254,6 +256,9 @@ export interface LiveAgent {
   lastHitX: number;
   lastHitY: number;
   history: { x: number; y: number }[];
+  /** Where it was one frame ago. */
+  previousX?: number;
+  previousY?: number;
   /* The same as planned: set when the sound is scheduled, before the particle lights up. */
   lastAudioIntentHit?: number;
   lastAudioIntentAudioTimeSec?: number;
@@ -276,6 +281,8 @@ export interface LiveWave {
   launchedAtMs: number;
   /** Position follows the clock, not the frames. */
   timeLocked: boolean;
+  /** Radius one step ago: what lies between the two has been struck. */
+  prevRadius?: number;
   displayRadius: number;
   displayPrevRadius: number;
 }

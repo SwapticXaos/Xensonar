@@ -443,7 +443,7 @@ function Iae(e) {
   return __XenTs_roomRegistryAndWorlds.projectClientPointerToCanvas(e);
 }
 function Eae(/** @type {Xen.MouseInput} */ e) {
-  const t = e.currentTarget,
+  const /** @type {HTMLCanvasElement} */ t = e.currentTarget,
     n = t.getBoundingClientRect();
   return Iae({
     clientX: e.clientX,
@@ -589,7 +589,7 @@ function Vae({
   onImportWorld: c,
   firstRunDismissRef: d
 }) {
-  const p = P.useRef(null),
+  const p = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
     { firstRunHint: f, showFirstRunHint: b } = tae("COMMONS", {
       dismissOnGlobalInput: true,
       firstRunDismissRef: d

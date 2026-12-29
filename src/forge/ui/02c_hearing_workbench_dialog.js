@@ -235,7 +235,7 @@ function THe(e) {
     }
   };
 }
-function LHe(e) {
+function LHe(/** @type {Xen.Props<'harmonicXplore'> & { synthLab: import('../../ts/runtime/carrierBodyProfiles').SynthLabState }} */ e) {
   const [t, n] = P.useState(null),
     [r, a] = P.useState(null),
     [o, i] = P.useState(0),
@@ -378,7 +378,7 @@ function DHe({
     [V, U] = P.useState(null),
     [H, q] = P.useState({ start: 0.12, end: 0.38 }),
     [K, Y] = P.useState(!1),
-    J = P.useRef(null),
+    J = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     Z = P.useRef(null),
     te = P.useRef(null);
   P.useEffect(() => {
@@ -1673,7 +1673,7 @@ function jHe({ onOpenInSpectralForge: e, compact = false }) {
   const [open, setOpen] = P.useState(false),
     [intent, setIntent] = P.useState(null),
     [externalEditor, setExternalEditor] = P.useState(false),
-    wrapper = P.useRef(null);
+    wrapper = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   P.useEffect(() => {
     const receive = (event) => {
       const request = XB(event) ?? QE();

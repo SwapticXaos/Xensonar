@@ -3,7 +3,7 @@
 // Spend 15% for 3 nodes, 20% for 7/12 nodes; only these measured complexity
 // classes opt in. Other/V1 plans keep their old price. Tails retain the N5 price
 // against the ORIGINAL cost, so the two discounts can never compound.
-function nodalLivePlanCosts(plan, sampleRate=48000) {
+function nodalLivePlanCosts(/** @type {Xen.NodalPlan} */ plan, sampleRate=48000) {
   const modal=['coupled-modal-v1','coupled-modal-v2'].includes(plan.kernelVersion);
   const nodes=plan.nodes?.length??0, scale=Math.max(1,sampleRate/48000);
   const baseline=(modal?Math.max(plan.cost,Math.ceil(nodes/2)):plan.cost)*scale;
@@ -203,11 +203,10 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
       // Two quantum-sized buffers per slot are allocated at startup, never during
       // an audio callback. The second quantum is needed only for off-grid holds.
       /** @type {import('../ts/nodal/nodalVoice').NodalVoiceRecord[]} */
-      /** @type {any[]} */
-      this.records = Array.from({length:this.maxVoices},()=>({id:null,voice:null,plan:null,start:0,pooled:null,cost:0,
+      this.records = Array.from({length:this.maxVoices},()=>/** @type {import('../ts/nodal/nodalVoice').NodalVoiceRecord} */ (/** @type {any} */ ({id:null,voice:null,plan:null,start:0,pooled:null,cost:0,
         holdOldL:new Float32Array(256),holdOldR:new Float32Array(256),holdFadeActive:false,holdFadeOrigin:0,holdFadeAt:0,holdFadeFrames:0,
         // Four stages x two channels x previous-in/out; one-time slot memory.
-        nodalPhaseState:new Float32Array(16),nodalPhaseClean:true}));
+        nodalPhaseState:new Float32Array(16),nodalPhaseClean:true})));
       this.metrics={accepted:0,renderStarted:0,ended:0,rejected:0,processBlocks:0,activeBlocks:0,renderedVoiceFrames:0,peakVoices:0,holdDirectFrames:0,holdGatedFrames:0,holdReaderSwaps:0};
       this.rejectReasons=Object.create(null);
       this.retireL = new Float32Array(128); this.retireR = new Float32Array(128); this.fadeL = new Float32Array(128); this.fadeR = new Float32Array(128);

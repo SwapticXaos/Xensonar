@@ -13,7 +13,7 @@ function warnRflCycleTooShort(refs, detail) {
   console.warn("[xensonar][fractional-root-follow] Cannot play cycle below 25ms:", detail);
 }
 
-async function renderRflMaterial(e) {
+async function renderRflMaterial(/** @type {{ ctx: AudioContext; [own: string]: any }} */ e) {
   const { ctx, entry, quantizeBpm, refs, dynamicRefs } = e;
   const { nextWindowTime, planMaterialRun, clampRootHz } = __XenTs_rootFollowMaterial;
   const { MIN_CYCLE_SEC, requestedCycleSec, resolveMaterialClock } = __XenTs_rootFollowMaterial;
@@ -161,7 +161,7 @@ function Jp(e, t, n) {
     a = Math.max(0, finiteOr(n, 0));
   return e.currentTime <= r + a;
 }
-function fW(e) {
+function fW(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const { audioCtx: t } = e,
     n = finiteOr(e.intendedStartTime, t.currentTime),
     r = Math.max(0.001, finiteOr(e.minLeadSec ?? K3, K3)),
@@ -176,7 +176,7 @@ function fW(e) {
     latenessSec: i
   };
 }
-function sL(e) {
+function sL(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const { param: t, audioCtx: n, intendedStartTime: r, peakValue: a } = e,
     o = hM(e.baseValue ?? pM),
     i = Math.max(0.001, finiteOr(e.attackDurationSec, q2)),
@@ -194,7 +194,7 @@ function sL(e) {
     { ...l, actualPeakTime: p, attackDurationSec: i, usedCatchUpRamp: d }
   );
 }
-function lL(e) {
+function lL(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const { param: t, audioCtx: n } = e,
     r = hM(e.baseValue ?? pM),
     a = hM(e.startValue ?? r),
@@ -282,7 +282,7 @@ function Nye(e) {
     lastAppliedRatio: c
   });
 }
-function Oye(e) {
+function Oye(/** @type {Xen.SoundRequest} */ e) {
   const {
       ctx: t,
       destination: n,

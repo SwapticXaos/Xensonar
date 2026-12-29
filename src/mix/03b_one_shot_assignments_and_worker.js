@@ -805,7 +805,7 @@ self.onmessage=e=>{
     globalThis.__XenOfflinePCM = __xenOSQRPCMWorker;
   } catch {}
   async function renderMaterialPCM(item, t, data) {
-    const source = data.buffer,
+    const /** @type {AudioBuffer} */ source = data.buffer,
       rate = source?.sampleRate;
     if (!source || !(data.sourceSeconds > 0.002) || !(t.seconds > 0.002) || !(rate >= 8000))
       throw Error("OneShot PCM source/clock is not renderable.");
@@ -1167,7 +1167,7 @@ self.onmessage=e=>{
           ],
           activeTrackIds: ["p36-native"]
         };
-        const buffer = await z$(
+        const /** @type {AudioBuffer} */ buffer = await z$(
           {
             composer,
             bpm: t.bpm,
@@ -1633,8 +1633,8 @@ const __XenMaterialPitchVariants = (() => {
   }
   async function render(id) {
     const src = sources.get(id),
-      buffer = src?.buffer.deref(),
-      ctx = src?.ctx.deref();
+      /** @type {AudioBuffer} */ buffer = src?.buffer.deref(),
+      /** @type {AudioContext} */ ctx = src?.ctx.deref();
     if (!buffer || !ctx || ctx.state === "closed") return;
     const cents = __XenMaterialVoiceMix.get(id).pitch,
       current = active.get(id)?.cents ?? 0;
@@ -1669,7 +1669,7 @@ const __XenMaterialPitchVariants = (() => {
         channels
       });
       try {
-        if (ctx.state === "closed") {
+        if (/** @type {string} */ (ctx.state) === "closed") {
           row.status = "idle";
           return;
         }
@@ -2126,6 +2126,7 @@ function __xenQuickSelectionView(params, kind) {
   const empty = saved?.empty === true && params[field] !== true;
   return { empty, busOn: empty ? saved.busOn === true : params[field] === true };
 }
+/** @returns {Partial<Xen.LiveParams>} */
 function __xenQuickSelectionPatch(params, kind, { empty, busOn }) {
   const field = __XenQuickSelectableLanes[kind];
   return {
@@ -2267,7 +2268,7 @@ const __XenQuickDragBindings = new WeakMap();
 /* COLOR-CODE-MENUS-01: the entries of the own menus (Material Track, Root Follow Loop, Drums, Bass, Fretboard) show the colour
    code their Quick Rack card has (session colour of the live session, else song-part colours): a band on the left in the
    border colour, a hint of the card colour behind. No colour code: untouched. Quick Rack / Meta tiles colour themselves. */
-function __xenApplyColorCode(node, kind, id, name) {
+function __xenApplyColorCode(/** @type {HTMLElement} */ node, kind, id, name) {
   if (!node || node.closest?.(".xen-quick-tile,.xen-meta-tile")) return;
   let c = {};
   try {
@@ -2510,7 +2511,7 @@ function __xenNudgeGeometry(m, scope) {
   };
 }
 function __XenNudgeMotion({ id, scope }) {
-  const root = P.useRef(null);
+  const root = P.useRef(/** @type {HTMLSpanElement | null} */ (null));
   P.useEffect(() => {
     let raf = 0,
       clock = null,
@@ -2534,9 +2535,9 @@ function __XenNudgeMotion({ id, scope }) {
         visible = m.live && m.active;
       root.current.dataset.motion = visible ? (view.rate < 1 ? "brake" : "push") : "rest";
       root.current.dataset.feel = m.feel;
-      const dot = root.current.querySelector("i"),
-        svg = root.current.querySelector("svg"),
-        path = root.current.querySelector("path");
+      const dot = /** @type {HTMLElement} */ (root.current.querySelector("i")),
+        svg = /** @type {HTMLElement} */ (root.current.querySelector("svg")),
+        path = /** @type {HTMLElement} */ (root.current.querySelector("path"));
       dot.style.left = g.applied + "%";
       dot.style.top = g.top + "px";
       dot.style.opacity = visible ? "1" : "0";

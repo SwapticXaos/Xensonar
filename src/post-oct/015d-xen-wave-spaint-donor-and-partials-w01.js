@@ -1227,7 +1227,7 @@
   if(!tc||tc.key!==cacheKey){
    const cv=tc?.canvas||document.createElement('canvas');
    if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
-   const g2=cv.getContext('2d');
+   const /** @type {CanvasRenderingContext2D} */ g2=cv.getContext('2d');
    g2.clearRect(0,0,W,H);
    g2.save();g2.lineCap='round';g2.strokeStyle='rgba(255,255,255,.30)';g2.lineWidth=1*k;
    g2.beginPath();

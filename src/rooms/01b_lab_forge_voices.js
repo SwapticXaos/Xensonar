@@ -442,12 +442,12 @@ const __ForgeVoiceUI=(()=>{
  function Picture({engine,params,accent}){
   const h=P.createElement,ref=P.useRef(null),grid=pe(s=>s.spectralData),version=pe(s=>s.renderVersion),material=pe(s=>s.materialExport),W=320,H=engine==='isolde'?150:120;
   const fig=P.useMemo(()=>({...__ForgeVoicesRuntime.figure(),version}),[grid,version,material.bars,material.bpm,material.beatsPerBar]);
-  const latestRef=P.useRef({engine,params,fig,accent,W,H}),rafRef=P.useRef(null);
+  const latestRef=P.useRef({engine,params,fig,accent,W,H}),rafRef=P.useRef(/** @type {number | null} */ (null));
   latestRef.current={engine,params,fig,accent,W,H};
   P.useEffect(()=>{
    const paint=()=>{
     rafRef.current=null;
-    const canvas=ref.current,ctx=canvas?.getContext('2d');if(!ctx)return;
+    const canvas=ref.current,/** @type {CanvasRenderingContext2D} */ ctx=canvas?.getContext('2d');if(!ctx)return;
     const cur=latestRef.current;
     ctx.clearRect(0,0,cur.W,cur.H);
     try{DRAW[cur.engine](ctx,cur.W,cur.H,cur.accent,cur.params,cur.fig)}catch(error){ctx.fillStyle='#fca5a5';ctx.font='11px monospace';ctx.fillText('Picture unavailable',10,20)}
@@ -467,7 +467,7 @@ const __ForgeVoiceUI=(()=>{
   P.useEffect(()=>{pending.current=null;setDraft(recipe.params)},[recipe]);
   // Commit = one recipe change. If the figure was sounding, it is rendered again and keeps playing.
   // The Forge prepares the new sound by itself; playback resumes as soon as that is ready.
-  const resume=P.useRef(null),forget=()=>{if(resume.current){resume.current();resume.current=null}};P.useEffect(()=>forget,[]);
+  const resume=P.useRef(/** @type {(() => void) | null} */ (null)),forget=()=>{if(resume.current){resume.current();resume.current=null}};P.useEffect(()=>forget,[]);
   const apply=next=>{const sounding=__ForgeTransportAccess.snapshot().phase==='playing'||!!resume.current;forget();
    if(__ForgeVoices.set(engine,next)===recipe||!sounding)return;
    let seenBusy=false;const again=()=>{const phase=__ForgeTransportAccess.snapshot().phase;if(phase!=='idle'){seenBusy=true;return}if(!seenBusy)return;forget();

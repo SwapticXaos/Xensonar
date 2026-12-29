@@ -730,8 +730,8 @@ function __mlCompactDrumGrid() {
   const [, rerender] = P.useReducer((x) => x + 1, 0),
     painting = P.useRef(null),
     draggingMarker = P.useRef(null),
-    timingStrip = P.useRef(null),
-    stepScroll = P.useRef(null);
+    timingStrip = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
+    stepScroll = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   const [saving, setSaving] = P.useState(false),
     [saveStatus, setSaveStatus] = P.useState("");
   const [previewStatus, setPreviewStatus] = P.useState("");
@@ -746,9 +746,9 @@ function __mlCompactDrumGrid() {
   const [sampleRows, setSampleRows] = P.useState([]),
     [sampleNotice, setSampleNotice] = P.useState("");
   const [samplePicker, setSamplePicker] = P.useState(null);
-  const samplePickerRef = P.useRef(null);
+  const samplePickerRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   const [laneMixer, setLaneMixer] = P.useState(null),
-    laneMixerRef = P.useRef(null),
+    laneMixerRef = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     laneDrag = P.useRef(null);
   const [soloLanes, setSoloLanes] = P.useState(() => new Set()),
     soloBackupRef = P.useRef(null);
@@ -924,7 +924,7 @@ function __mlCompactDrumGrid() {
     markerStepRef.current = step;
     const host = timingStrip.current;
     if (!host) return;
-    const prev = litMarkerRef.current;
+    const /** @type {HTMLElement} */ prev = litMarkerRef.current;
     const next = step >= 0 ? host.querySelector(`[data-marker-step="${step}"]`) : null;
     if (prev && prev !== next) {
       prev.classList.remove("xen-drum-marker-playing");

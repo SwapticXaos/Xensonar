@@ -154,7 +154,7 @@ function Cve(e) {
     a = vve(n.current, t);
   ((n.current = a), r(a));
 }
-async function kve(e) {
+async function kve(/** @type {Xen.Props<'setRecordingState'>} */ e) {
   const {
       range: t = null,
       recordedBufferRef: n,
@@ -200,7 +200,7 @@ async function kve(e) {
     s((f) => ({ ...f, exportStatus: "error", exportMessage: `WAV export failed: ${p}` }));
   }
 }
-async function Pve(e) {
+async function Pve(/** @type {Xen.Props<'setRecordingState'>} */ e) {
   const {
       range: t = null,
       recordedBufferRef: n,
@@ -417,7 +417,7 @@ function Lve(e) {
     eL("recording-cleanup-media-recorder-stopped-or-inactive"),
     r.current && (a(r.current), (r.current = null)));
 }
-function Bve(e) {
+function Bve(/** @type {Xen.Props<'setRecordingState'>} */ e) {
   const {
     recordingMarkers: t,
     recordingMarkersRef: n,
@@ -512,7 +512,7 @@ function createLongPcmStreamPlayer({
     rangeEndFrame = 0,
     looping = false,
     loopRangeMs = null;
-  let ctx = null,
+  let /** @type {AudioContext | null} */ ctx = null,
     masterGain = null,
     sessionGain = null;
   let activeSources = new Set();
@@ -692,7 +692,7 @@ function createLongPcmStreamPlayer({
         }
         const interleaved = await readFrames(meta, chunkStart, chunkEnd);
         if (myEpoch !== epoch || !playing || !ctx || !sessionGain) break;
-        const buf = ctx.createBuffer(2, frames, sr);
+        const /** @type {AudioBuffer} */ buf = ctx.createBuffer(2, frames, sr);
         const chL = buf.getChannelData(0),
           chR = buf.getChannelData(1);
         for (let idx = 0; idx < frames; idx++) {
@@ -811,16 +811,16 @@ function createLongPcmStreamPlayer({
           masterGain?.disconnect();
         } catch {}
         ctx = nextCtx;
-        masterGain = ctx.createGain();
+        masterGain = /** @type {AudioContext} */ (ctx).createGain();
         masterGain.gain.value = muted ? 0 : volume;
         masterGain.connect(
-          globalThis.__XenAudioSafety?.getSafeDestination?.(ctx) || ctx.destination
+          globalThis.__XenAudioSafety?.getSafeDestination?.(ctx) || /** @type {AudioContext} */ (ctx).destination
         );
       }
-      sessionGain = ctx.createGain();
+      sessionGain = /** @type {AudioContext} */ (ctx).createGain();
       sessionGain.connect(masterGain);
-      const startAt = ctx.currentTime + 0.035;
-      sessionGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      const startAt = /** @type {AudioContext} */ (ctx).currentTime + 0.035;
+      sessionGain.gain.setValueAtTime(0.0001, /** @type {AudioContext} */ (ctx).currentTime);
       nextCtxTime = startAt;
       anchorCtxTime = startAt;
       anchorFrame = startFrame;
@@ -1360,7 +1360,7 @@ function Dve(e) {
         originOffsetSec: first / sr
       };
     }
-    const buf = c.current;
+    const /** @type {AudioBuffer} */ buf = c.current;
     if (!buf) throw Error("No take buffer available.");
     const sr = buf.sampleRate,
       totalSec = buf.duration;
@@ -1826,8 +1826,8 @@ function Dve(e) {
         try {
           const interleaved = await __xenLongMasterPCM.readFrames(meta, first, last);
           if (longSinkRef.current?.meta?.id !== meta.id) return;
-          const ctx = await t();
-          const buf = ctx.createBuffer(2, last - first, meta.sampleRate),
+          const /** @type {AudioContext} */ ctx = await t();
+          const /** @type {AudioBuffer} */ buf = ctx.createBuffer(2, last - first, meta.sampleRate),
             left = buf.getChannelData(0),
             right = buf.getChannelData(1);
           for (let idx = 0; idx < last - first; idx++) {

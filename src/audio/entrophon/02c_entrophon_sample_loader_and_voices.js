@@ -480,7 +480,7 @@ function MRe(e, t = 6) {
 function wRe(e) {
   return __XenTs_room3TopologyEngine.assembleRoom3Snapshot(e, eS);
 }
-function RRe(e) {
+function RRe(/** @type {{ ctx: CanvasRenderingContext2D; [own: string]: any }} */ e) {
   const {
     ctx: t,
     nodes: n,
@@ -503,7 +503,7 @@ function RRe(e) {
     sHue = vis?.secondaryHue ?? (pHue + 52) % 360,
     aHue = vis?.accentHue ?? (pHue + 145) % 360;
   ((t.fillStyle = "#06060b"), t.fillRect(0, 0, a, o));
-  const bgGrad = t.createRadialGradient(gCx, gCy, 12, gCx, gCy, Math.max(a, o) * 0.72);
+  const /** @type {CanvasGradient} */ bgGrad = t.createRadialGradient(gCx, gCy, 12, gCx, gCy, Math.max(a, o) * 0.72);
   (bgGrad.addColorStop(0, cHsla(pHue, 76, 42, 0.095 + i.ball.relationTension * 0.045)),
     bgGrad.addColorStop(0.45, cHsla(sHue, 68, 26, 0.042)),
     bgGrad.addColorStop(1, "rgba(5,5,10,0)"),
@@ -523,7 +523,7 @@ function RRe(e) {
     const p = p0(d.config.presetId),
       f = Math.max(36, Math.min(195, d.config.auraRadius)),
       en = Math.max(0, Math.min(1, d.energy)),
-      ag = t.createRadialGradient(d.x, d.y, 3, d.x, d.y, f);
+      /** @type {CanvasGradient} */ ag = t.createRadialGradient(d.x, d.y, 3, d.x, d.y, f);
     (ag.addColorStop(0, cHsla(p, 88, 64, 0.075 + en * 0.16)),
       ag.addColorStop(0.52, cHsla((p + 22) % 360, 78, 52, 0.028 + en * 0.065)),
       ag.addColorStop(1, "rgba(0,0,0,0)"),
@@ -616,7 +616,7 @@ function RRe(e) {
           t.stroke(),
           t.restore());
       }
-      const ng = t.createRadialGradient(d.x, d.y, 1, d.x, d.y, haloR);
+      const /** @type {CanvasGradient} */ ng = t.createRadialGradient(d.x, d.y, 1, d.x, d.y, haloR);
       (ng.addColorStop(0, cHsla(M, 92, 74, p ? 0.14 : 0.38 + en * 0.45)),
         ng.addColorStop(0.5, cHsla(M, 84, 58, p ? 0.05 : 0.14 + en * 0.22)),
         ng.addColorStop(1, "rgba(0,0,0,0)"),
@@ -688,7 +688,7 @@ function RRe(e) {
         t.restore());
     }));
   const c = 15 + i.ball.voidPressure * 28 + i.ball.relationTension * 24,
-    bgBall = t.createRadialGradient(r.x, r.y, 2, r.x, r.y, c);
+    /** @type {CanvasGradient} */ bgBall = t.createRadialGradient(r.x, r.y, 2, r.x, r.y, c);
   (bgBall.addColorStop(0, cHsla(aHue, 88, 78, 0.18 + i.ball.relationTension * 0.24)),
     bgBall.addColorStop(0.55, cHsla(pHue, 82, 64, 0.06 + i.ball.voidPressure * 0.14)),
     bgBall.addColorStop(1, "rgba(0,0,0,0)"),
@@ -715,7 +715,7 @@ function RRe(e) {
   if (vLen > 0.15) {
     const tx = r.x - r.vx * 7.5,
       ty = r.y - r.vy * 7.5,
-      tg = t.createLinearGradient(r.x, r.y, tx, ty);
+      /** @type {CanvasGradient} */ tg = t.createLinearGradient(r.x, r.y, tx, ty);
     (tg.addColorStop(0, "rgba(255,245,252,0.75)"),
       tg.addColorStop(1, "rgba(255,230,245,0)"),
       t.save(),
@@ -906,11 +906,11 @@ function NRe(
     P.useEffect(() => {
       if (!t || !n || !a) return;
       const M = r.current,
-        v = t,
+        /** @type {AudioContext} */ v = t,
         bodyActive = e.room3BodyEnabled !== false && e.myzelTopologyMode !== "installation";
       if (bodyActive && !M.noiseBuffer) {
         const k = v.sampleRate,
-          I = v.createBuffer(1, k, v.sampleRate),
+          /** @type {AudioBuffer} */ I = v.createBuffer(1, k, v.sampleRate),
           E = I.getChannelData(0);
         for (let F = 0; F < k; F += 1) E[F] = Math.random() * 2 - 1;
         M.noiseBuffer = I;

@@ -13,7 +13,7 @@ const __xenPreviewCue=(()=>{let sec=null;const ls=new Set(),emit=()=>ls.forEach(
   offsetIn(fr){return inside(sec,fr)?sec-fr.startSec:null},take(fr){const o=inside(sec,fr)?sec-fr.startSec:undefined;if(sec!=null){sec=null;emit()}return o},subscribe:f=>(ls.add(f),()=>ls.delete(f))}})();
 /* TAKT-SEEK: left click on the Taktometer (on mouse-up without drag) = start playing immediately from that point (or jump live while playing); right click = Number of Bars / Segments. */
 function __XenWaveTaktometer({canvasRef,meta,onPatch,disabled,onSeek,source=null,selection=null,onApplyRange=null,onListen=null,visible=true}){
- const [opened,setOpened]=P.useState(false),anchor=P.useRef(null),popupRef=P.useRef(null),downXRef=P.useRef(null);
+ const [opened,setOpened]=P.useState(false),anchor=P.useRef(/** @type {HTMLDivElement | null} */ (null)),popupRef=P.useRef(/** @type {HTMLDivElement | null} */ (null)),downXRef=P.useRef(null);
  P.useEffect(()=>{if(!visible)setOpened(false)},[visible]);
  const [requestedLeft,setRequestedLeft]=P.useState(0),[box,setBox]=P.useState(null);
  // The bar-meter spans the whole workspace. Anchor the settings to the
@@ -327,7 +327,7 @@ function __xenPartHexToHsv(hex){const m=/^#?([0-9a-f]{6})$/i.exec(String(hex||''
 function __XenSongPartColorRack({color,label,onChange}){
  const h=P.createElement,safeHex=/^#[0-9a-f]{6}$/i.test(String(color||''))?String(color).toLowerCase():'#38bdf8';
  const [hsv,setHsv]=P.useState(()=>__xenPartHexToHsv(safeHex));
- const svRef=P.useRef(null),hueRef=P.useRef(null),nativeRef=P.useRef(null),hsvRef=P.useRef(hsv);hsvRef.current=hsv;
+ const svRef=P.useRef(/** @type {HTMLDivElement | null} */ (null)),hueRef=P.useRef(/** @type {HTMLDivElement | null} */ (null)),nativeRef=P.useRef(/** @type {HTMLInputElement | null} */ (null)),hsvRef=P.useRef(hsv);hsvRef.current=hsv;
  P.useEffect(()=>{
   const curHex=__xenPartHsvToHex(hsvRef.current);
   if(curHex.toLowerCase()===safeHex)return;
@@ -434,11 +434,11 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
  const r=state.asset===asset?state.result:null,D=r?.durationSec||source?.durationSec||0,fr=selection?.fineLoopRange;
  /* SONG-PARTS-EDIT-01: the strip shows the WORKING COPY (saved edits re-derived on the grid) or the analysis. Boundaries can be
     dragged (snap: bar / beat / off), a right click offers split / merge / letter / reset. Edits persist per song. */
- const E=__xenSongPartsEdit,[rev,setRev]=P.useState(0),[drag,setDrag]=P.useState(null),[partDrag,setPartDrag]=P.useState(null),[menu,setMenu]=P.useState(null),stripRef=P.useRef(null),suppressPartClickRef=P.useRef(false),suppressClickTimerRef=P.useRef(null),pendingNoteRef=P.useRef('');
+ const E=__xenSongPartsEdit,[rev,setRev]=P.useState(0),[drag,setDrag]=P.useState(null),[partDrag,setPartDrag]=P.useState(null),[menu,setMenu]=P.useState(null),stripRef=P.useRef(/** @type {HTMLDivElement | null} */ (null)),suppressPartClickRef=P.useRef(false),suppressClickTimerRef=P.useRef(/** @type {number | null} */ (null)),pendingNoteRef=P.useRef('');
  const [note,setNote]=P.useState('');
  /* KEY-01/02: the key of every part and section from the stored chroma timeline (free), the pitch lines on request.
     "Other key" for a returning letter only with another root: major / minor of the same root is the weakest call of a chroma. */
- const [tonalRun,setTonalRun]=P.useState(null),tonalAbort=P.useRef(null);
+ const [tonalRun,setTonalRun]=P.useState(null),tonalAbort=P.useRef(/** @type {AbortController | null} */ (null));
  P.useEffect(()=>()=>{tonalAbort.current?.abort();if(suppressClickTimerRef.current)clearTimeout(suppressClickTimerRef.current);document.body?.classList?.remove('xwe-song-part-dragging')},[asset]);
  P.useEffect(()=>{const nextNote=pendingNoteRef.current||'';pendingNoteRef.current='';setNote(nextNote);setPartDrag(null);__xenPreviewCue.clear()},[asset]);// a new audio: carry over reorder note if any, else clear
  const keyOf=q=>r?.keyChroma?__xenSongParts.keyOfRange(r.keyChroma,q.startSec,q.endSec):null;
@@ -578,13 +578,13 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
   window.addEventListener('keydown',onKey,true);
  };
  // boundary drag (pointer capture on the handle; the preview follows the snap, the release saves the working copy)
- const startDrag=(i,/** @type {Xen.PointerInput} */ event)=>{if(event.button!==0)return;event.preventDefault();event.stopPropagation();const el=event.currentTarget;try{el.setPointerCapture(event.pointerId)}catch{}
+ const startDrag=(i,/** @type {Xen.PointerInput} */ event)=>{if(event.button!==0)return;event.preventDefault();event.stopPropagation();const /** @type {HTMLElement} */ el=event.currentTarget;try{el.setPointerCapture(event.pointerId)}catch{}
   setDrag({i,t:shown[i].startSec});
   const move=e=>setDrag({i,t:timeAt(e.clientX)}),end=e=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',end);el.removeEventListener('pointercancel',cancel);
    const t=timeAt(e.clientX);setDrag(null);commit(E.moveBoundary(view.parts,i,t,grid,snap,D))},
    cancel=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',end);el.removeEventListener('pointercancel',cancel);setDrag(null)};
   el.addEventListener('pointermove',move);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',cancel)};
- const startCutDrag=(i,k,/** @type {Xen.PointerInput} */ event)=>{if(event.button!==0)return;event.preventDefault();event.stopPropagation();const el=event.currentTarget;try{el.setPointerCapture(event.pointerId)}catch{}
+ const startCutDrag=(i,k,/** @type {Xen.PointerInput} */ event)=>{if(event.button!==0)return;event.preventDefault();event.stopPropagation();const /** @type {HTMLElement} */ el=event.currentTarget;try{el.setPointerCapture(event.pointerId)}catch{}
   setCutDrag({i,k,t:cutsOf(shown[i])[k]});
   const off=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',end);el.removeEventListener('pointercancel',cancel)},
    move=e=>setCutDrag({i,k,t:timeAt(e.clientX)}),end=e=>{off();setCutDrag(null);commit(E.moveCut(view.parts,i,k,timeAt(e.clientX),grid,snap,D))},cancel=()=>{off();setCutDrag(null)};

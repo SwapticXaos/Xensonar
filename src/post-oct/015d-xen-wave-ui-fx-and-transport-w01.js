@@ -479,7 +479,7 @@
   this.bluePanHeld=null;
   this.dialog?.querySelectorAll('[data-xwe-nav-held]').forEach(b=>delete b.dataset.xweNavHeld);
  }
- startBluePan(direction,control,/** @type {Xen.PointerInput} */ event){
+ startBluePan(direction,/** @type {HTMLElement} */ control,/** @type {Xen.PointerInput} */ event){
   if(event.button!==0)return;
   event.preventDefault();this.stopBluePan();
   const doc=this.navigatorDocument();if(!doc||!doc.frames)return;
@@ -930,7 +930,7 @@
   this.rangeStepHeld=null;
   this.dialog?.querySelectorAll('[data-xwe-step-held]').forEach(b=>delete b.dataset.xweStepHeld);
  }
- startRangeStep(action,dir,control,/** @type {Xen.PointerInput} */ event){
+ startRangeStep(action,dir,/** @type {HTMLElement} */ control,/** @type {Xen.PointerInput} */ event){
   this.stopRangeStep();
   if(!this.doc)return;
   const mods={shiftKey:!!event?.shiftKey,altKey:!!event?.altKey};

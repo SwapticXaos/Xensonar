@@ -1247,7 +1247,7 @@ const C6e = P.forwardRef(function (
     St = P.useRef(Ct);
   St.current = Ct;
   const { getQuietWindowState: At } = s6e(__forgeVisible);
-  const retryPrewarm = P.useRef(null);
+  const retryPrewarm = P.useRef(/** @type {(() => void) | null} */ (null));
   P.useEffect(() => {
     if (t === "forge3" && !__forgeVisible) __f449DropPrepared();
   }, [t, __forgeVisible, __f449DropPrepared]);

@@ -1870,7 +1870,7 @@
       const AC = root.AudioContext || root.webkitAudioContext;
       if (!AC) return null;
       const wasCold = !this.ed.audioContext || this.ed.audioContext.state !== "running";
-      const ctx =
+      const /** @type {AudioContext} */ ctx =
         this.ed.ensureAudioContext?.() ||
         this.ed.audioContext ||
         (this.ed.audioContext = (() => {
@@ -1925,10 +1925,10 @@
           node.compareGrid = (on) => {
             node.originalActive = on;
             const t = ctx.currentTime;
-            for (const [gain, to] of [
+            for (const [gain, to] of /** @type {[AudioParam, number][]} */ ([
               [a.gain, on ? 1 : 0],
               [b.gain, on ? 0 : 1]
-            ]) {
+            ])) {
               if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(t);
               else {
                 gain.cancelScheduledValues(t);
@@ -2110,7 +2110,7 @@
         this.engine
       ].join("|");
     }
-    async computeLiveGrid(out, strength, opts, /** @type {AbortController} */ abort, forPreview) {
+    async computeLiveGrid(/** @type {HTMLElement} */ out, strength, opts, /** @type {AbortController} */ abort, forPreview) {
       const ed = this.ed,
         doc = ed.doc,
         show = (t) => {
@@ -2309,7 +2309,7 @@
       this.gridMapView?.update(pack);
       return { ...pack, cached: false };
     }
-    async previewLiveGrid(out, strength = 1, opts = {}) {
+    async previewLiveGrid(/** @type {HTMLElement} */ out, strength = 1, opts = {}) {
       const ed = this.ed,
         show = (t) => {
           if (out) {
@@ -2388,7 +2388,7 @@
         this.syncGridPreviewUI();
       }
     }
-    async applyLiveGrid(out, strength = 1, opts = {}) {
+    async applyLiveGrid(/** @type {HTMLElement} */ out, strength = 1, opts = {}) {
       const ed = this.ed,
         show = (t) => {
           if (out) {
@@ -2416,7 +2416,7 @@
       const abort = new AbortController();
       this.gridJob = abort;
       this.gridDoc = doc;
-      const btn = ed.gridApplyButton,
+      const /** @type {HTMLElement} */ btn = ed.gridApplyButton,
         lab = btn?.querySelector(".xwe-chromatic-label"),
         label = lab?.textContent;
       if (lab) lab.textContent = "Cancel";
@@ -2473,7 +2473,7 @@
         );
       } finally {
         if (this.gridJob === abort) this.gridJob = null;
-        if (lab) lab.textContent = label;
+        if (lab) lab.textContent = /** @type {string | null} */ (label);
       }
     }
     runGridWorker(msg, /** @type {AbortSignal} */ signal, onProgress) {

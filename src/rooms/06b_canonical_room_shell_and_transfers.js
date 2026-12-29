@@ -1,4 +1,4 @@
-async function __xenApplyWheelMelodicHandoff(intent, api) {
+async function __xenApplyWheelMelodicHandoff(intent, /** @type {Xen.Props<'materialExport' | 'setStatus'>} */ api) {
   if (!intent || !["edit", "spectral"].includes(intent.route) || !intent.candidate?.composer)
     return false;
   const candidate = intent.candidate;
@@ -75,7 +75,7 @@ function eKe({
   const [__mlDraggedNoteIds, __mlSetDraggedNoteIds] = P.useState(null),
     __mlStartPreviewRef = P.useRef(null);
   const [__mlDrumRevision, __mlSetDrumRevision] = P.useState(0),
-    __mlLastSharedPattern = P.useRef(null);
+    __mlLastSharedPattern = P.useRef(/** @type {string | null} */ (null));
   const [__mlNodalLibraryRevision, __mlSetNodalLibraryRevision] = P.useState(0);
   P.useEffect(() => {
     const listener = () => __mlSetNodalLibraryRevision((v2) => v2 + 1);
@@ -245,7 +245,7 @@ function eKe({
       setComposerCursor: wu
     } = jQe(o),
     Ru = ZUe,
-    As = P.useRef(null),
+    As = P.useRef(/** @type {HTMLElement | null} */ (null)),
     ho = P.useRef(false),
     Cu = P.useRef(null),
     xs = P.useRef(null),

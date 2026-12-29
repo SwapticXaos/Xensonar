@@ -103,7 +103,7 @@ function __XenLaneControls(/** @type {Record<string, any>} */ { params, update, 
     ...chronology.filter((id) => activeIds.includes(id)),
     ...activeIds.filter((id) => !chronology.includes(id))
   ].slice(0, maxMaterialVoices);
-  const controlsRef = P.useRef(null);
+  const controlsRef = P.useRef(/** @type {HTMLElement | null} */ (null));
   P.useLayoutEffect(() => {
     if (djExpanded) return;
     const el = controlsRef.current;
@@ -1169,7 +1169,7 @@ function __xenRackClickBar(/** @type {BaseAudioContext} */ ctx, bpm, beatsPerBar
   return buffer;
 }
 function __xenRackCreatePreviewTransport() {
-  let ctx = null,
+  let /** Set by start(). @type {AudioContext} */ ctx = /** @type {any} */ (null),
     output = null,
     current = null,
     pending = null,
@@ -1207,7 +1207,7 @@ function __xenRackCreatePreviewTransport() {
   const fadeOut = (part, at) => {
     if (!part) return;
     try {
-      const param = part.gain.gain;
+      const /** @type {AudioParam} */ param = part.gain.gain;
       param.cancelScheduledValues(at);
       param.setValueAtTime(1, at);
       param.linearRampToValueAtTime(0, at + 0.012);
@@ -1338,7 +1338,7 @@ function __xenRackCreatePreviewTransport() {
       pending = null;
     }
     fadeOut(current, now);
-    ctx = null;
+    ctx = /** @type {any} */ (null);
     output = null;
     current = null;
     clickGain = null;
@@ -1378,8 +1378,8 @@ function __xenRackCreatePreviewTransport() {
    The handles drive the SAME front / back edit as the − / + buttons (one owner: __XenRackLiveBarEdits), so live play and preview follow at the next bar.
    The view is frozen while a handle is held, so the grid does not move under the pointer. */
 function __XenLoopBarMap({ bars, beatsPerBar, front, back, peaks, disabled, onEdges }) {
-  const canvas = P.useRef(null),
-    box = P.useRef(null),
+  const canvas = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
+    box = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     drag = P.useRef(null),
     [frozen, setFrozen] = P.useState(null),
     [width, setWidth] = P.useState(480);
@@ -1410,7 +1410,7 @@ function __XenLoopBarMap({ bars, beatsPerBar, front, back, peaks, disabled, onEd
       H = 88;
     cv.width = Math.round(W * dpr);
     cv.height = Math.round(H * dpr);
-    const g = cv.getContext("2d");
+    const g = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d"));
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
     const X = (b) => ((b - view.lo) / span) * W,
@@ -1486,7 +1486,7 @@ function __XenLoopBarMap({ bars, beatsPerBar, front, back, peaks, disabled, onEd
     g.strokeRect(X(s) + 1, top + 1, X(e) - X(s) - 2, H - top - 2);
   }, [width, peaks, bars, beatsPerBar, s, e, view.lo, view.hi]);
   const toBar = (clientX) => {
-    const r = box.current.getBoundingClientRect();
+    const r = /** @type {HTMLElement} */ (box.current).getBoundingClientRect();
     return Math.round(view.lo + ((clientX - r.left) / Math.max(1, r.width)) * span);
   };
   const down = (edge, /** @type {Xen.PointerInput} */ ev) => {
@@ -1584,7 +1584,7 @@ function __XenLoopRackBarEditor({ entry, onClose, onRemove, onDelete, onSaved, o
     [name, setName] = P.useState(""),
     [peaks, setPeaks] = P.useState(null);
   const engine = P.useRef(null),
-    decoded = P.useRef(null),
+    decoded = P.useRef(/** @type {AudioBuffer | null} */ (null)),
     job = P.useRef(0),
     closed = P.useRef(false),
     scopeAtOpen = P.useRef(__XenRackLiveBarEdits.scopeVersion());

@@ -72,7 +72,7 @@ function __f449ReleaseForgeDerivedCaches(){
 }
 // The cache key is shared by the renderer and the readiness indicator.
 // Reading it never causes audio rendering or changes the LRU order.
-function __f333HearingCacheKey(request,context){
+function __f333HearingCacheKey(request,/** @type {Xen.Props<'synthLab' | 'harmonicXplore'>} */ context){
  const soundSettings=settings=>{const {updatedAt,...sound}=settings??{};return sound};
  return Ti({version:'forge-hearing-f333',carrierDetune:request.snapshot.carrierDetune??0,spectral:ER(request.snapshot),carrier:request.snapshot.melodicCarrier,
     dimensions:[request.snapshot.spectralWidth??null,request.snapshot.spectralHeight??null],machine:request.machineId,selection:soundSettings(context.auditionSelection),lab:soundSettings(context.synthLab),hx:soundSettings(context.harmonicXplore),
@@ -250,7 +250,7 @@ function __f333HearingRequest(/** @type {Xen.ForgeWorkspace} */ state,progress,r
 }
 // One DSP dispatch for full Figure Projects and stamp miniatures. The caller
 // owns cancellation/cache/playback; synthesis never installs a drawing in pe.
-async function __f333SynthesizeHearing(request,context,/** @type {import('../ts/runtime/job').JobControl & { preparedDonorKey?: any; rawRenderer?: any; transient?: boolean }} */ {check=()=>{},signal,preparedDonorKey,rawRenderer=__PureDieter,transient=false}={}){
+async function __f333SynthesizeHearing(request,/** @type {Xen.Props<'synthLab' | 'harmonicXplore'>} */ context,/** @type {import('../ts/runtime/job').JobControl & { preparedDonorKey?: any; rawRenderer?: any; transient?: boolean }} */ {check=()=>{},signal,preparedDonorKey,rawRenderer=__PureDieter,transient=false}={}){
  check();const duration=context.durationSec,grid=TR(request.snapshot);
   let buffer;
   const branch=xK(String(request.machineId));
@@ -611,7 +611,7 @@ async function __f333RenderNavigatorClip(/** @type {import('../ts/forge/forgeSta
     __F3564Master.getSnapshot().revision!==masterRevision||
     (hybridIdentity&&__F352Runtime.identity()!==hybridIdentity))
    throw Error('Figure or listening mode changed during navigator export.');
- const buffer=result.buffer;
+ const /** @type {AudioBuffer} */ buffer=result.buffer;
  if(!buffer?.length||!buffer.sampleRate)throw Error('No playable PCM available for this listening mode.');
  const start=Math.min(buffer.length-1,Math.floor(selected.start*buffer.length));
  const requestedEnd=Math.min(buffer.length,Math.max(start+1,Math.ceil(selected.end*buffer.length)));
@@ -672,7 +672,7 @@ async function __f333SendToEditor(target='editor'){
    blob=clip.blob;
   }else{
    const rendered=await __f333RenderCurrent(state,{flacBuffer:true});
-   const buffer=rendered.buffer;
+   const /** @type {AudioBuffer} */ buffer=rendered.buffer;
    if(!buffer?.length||!buffer.sampleRate||!__f333AudiblePCM(rendered.signalBuffer??buffer))
     throw Error('The selected listening mode has no audible audio to edit.');
    const channels=Array.from({length:Math.min(2,buffer.numberOfChannels||1)},(_,ch)=>buffer.getChannelData(ch));
@@ -726,7 +726,7 @@ function __ForgeLineInButton(){
  const [open,setOpen]=P.useState(false),[pos,setPos]=P.useState(null),[devices,setDevices]=P.useState([]),[phase,setPhase]=P.useState('idle'),[msg,setMsg]=P.useState(''),[secs,setSecs]=P.useState(0),[lv,setLv]=P.useState([0,0,false]);
  const [src,setSrcRaw]=P.useState(()=>{let v='';try{v=localStorage.getItem(__XEN_LINEIN_SRC_KEY)||''}catch{}return v||(canShare?'share':'device:')});
  const setSrc=v=>{setSrcRaw(v);try{localStorage.setItem(__XEN_LINEIN_SRC_KEY,v)}catch{}};
- const btnRef=P.useRef(null),popRef=P.useRef(null),run=P.useRef(null);
+ const btnRef=P.useRef(/** @type {HTMLSpanElement | null} */ (null)),popRef=P.useRef(/** @type {HTMLDivElement | null} */ (null)),run=P.useRef(null);
  const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
  const listDevices=async ask=>{if(!md?.enumerateDevices)return;let held=null;try{if(ask){try{held=await md.getUserMedia({audio:true})}catch(e){/* MIC-DEVICES-02: a refused / empty request must not hide what the browser DOES list; say what happened below the list */const n=e?.name;setMsg(n==='NotFoundError'?'The browser reports no audio input for this page (error: no device). Check that the system has an input / monitor device and that this browser may use it (system sound settings; for Opera GX also its site settings). The share option above (tab or system sound) does not need a device.':n==='NotAllowedError'?'The browser did not allow audio input (answered without asking). Site icon in the address bar → Microphone → Allow, then reload.':'Audio input could not be opened: '+(e?.message||n))}}/* Firefox names the devices only while a capture is open: list first, then close */
    /* MIC-DEVICES-01: without a permission Chromium lists ONE nameless entry (deviceId ''), Firefox none: that is not a choice. Real entries (with an id) are kept once each; "default" / "communications" are the browser's aliases. */
@@ -752,7 +752,7 @@ function __ForgeLineInButton(){
    }else{if(!md?.getUserMedia)throw Error('This page cannot open an audio input (it needs HTTPS or localhost).');stream=await md.getUserMedia(__XenAudioCapture.constraints(deviceId||undefined))}
    const AC=globalThis.AudioContext||globalThis.webkitAudioContext;ctx=new AC({latencyHint:'playback'});if(ctx.state!=='running')await ctx.resume();
    const hd=await __XenAudioCapture.attach(ctx,stream),t0=performance.now(),buf=new Float32Array(1024);let peakHold=false;
-   const tick=setInterval(()=>{const t=(performance.now()-t0)/1000;setSecs(t);if(hd.tap){const pk=an=>{an.getFloatTimeDomainData(buf);let m=0;for(const v of buf)m=Math.max(m,Math.abs(v));return m};const l=pk(hd.tap.a),r=pk(hd.tap.b);peakHold=peakHold||l>=.999||r>=.999;setLv([l,r,peakHold])}
+   const tick=setInterval(()=>{const t=(performance.now()-t0)/1000;setSecs(t);if(hd.tap){const pk=(/** @type {AnalyserNode} */ an)=>{an.getFloatTimeDomainData(buf);let m=0;for(const v of buf)m=Math.max(m,Math.abs(v));return m};const l=pk(hd.tap.a),r=pk(hd.tap.b);peakHold=peakHold||l>=.999||r>=.999;setLv([l,r,peakHold])}
     if(t>=__XEN_LINEIN_MAX_SEC)stop()},120);
    run.current={ctx,h:hd,tick};for(const t of stream.getAudioTracks())t.onended=()=>stop();
    const label=src==='share'?'shared sound':(devices.find(d=>d.deviceId===deviceId)?.label||'audio input');setPhase('recording');setMsg('Recording '+label+' · lossless 32-bit float · max '+clock(__XEN_LINEIN_MAX_SEC)+'.');
@@ -836,11 +836,11 @@ async function __f345ExportFlacCurrent(/** @type {Xen.ForgeWorkspace} */ state,o
   const rendered=await __f333RenderCurrent(state,{...options,flacBuffer:true});
   if(!valid())throw new DOMException("Listening mode changed during FLAC preparation.",'AbortError');
   if(!rendered.buffer)throw new Error("No audio buffer available for FLAC export.");
-  const pcm=rendered.buffer;
+  const /** @type {AudioBuffer} */ pcm=rendered.buffer;
   // Ordinary Forge WAV uses channel zero. Do not introduce an implicit stereo remix.
   const sourceBuffer=__f333StereoVoice(state,pcm)?pcm:{sampleRate:pcm.sampleRate,duration:pcm.duration,numberOfChannels:1,
     getChannelData:(channel)=>{if(channel!==0)throw new RangeError('Unbekannter Audiokanal');return pcm.getChannelData(0);}};
-  const blob=await f319RecorderFlacEncode(sourceBuffer,null,options.onEncodeProgress);
+  const blob=await f319RecorderFlacEncode(/** @type {AudioBuffer} */ (sourceBuffer),null,options.onEncodeProgress);
   if(!valid())throw new DOMException("Listening mode changed during FLAC encoding.",'AbortError');
   return blob;
 }

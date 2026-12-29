@@ -336,14 +336,14 @@ function __xenMetaEntryTooltip(entry,originalIndex){
    IDs and payloads are owned exclusively by the canonical Session V2 archive. */
 function __xenMetaSessionOrderTarget(/** @type {Xen.ClientPoint} */ event,session){
  if(session?.modal?.dataset.xenHeaderMenu!=='meta'||session.entry?.kind!=='session'||!session.source?.matches('.xen-meta-session-row'))return null;
- const list=session.modal.querySelector('.xen-meta-session-list');if(!list)return null;
+ const /** @type {HTMLElement} */ list=session.modal.querySelector('.xen-meta-session-list');if(!list)return null;
  const bounds=list.getBoundingClientRect(),x=event.clientX,y=event.clientY;
  if(x<bounds.left||x>=bounds.right||y<bounds.top||y>=bounds.bottom)return null;
  const hit=document.elementFromPoint(x,y);
  if(!hit||!list.contains(hit)||hit.closest('button,input,textarea,select'))return null;
  const rows=[...list.querySelectorAll('.xen-meta-session-row[data-xen-meta-session-id]')];
  if(rows.length<2||!rows.some(row=>row.dataset.xenMetaSessionId===session.entry.id))return null;
- const geom=rows.map(row=>{const r=row.getBoundingClientRect();return {id:row.dataset.xenMetaSessionId,top:r.top,bottom:r.bottom,row}});
+ const geom=rows.map((/** @type {HTMLElement} */ row)=>{const r=row.getBoundingClientRect();return {id:row.dataset.xenMetaSessionId,top:r.top,bottom:r.bottom,row}});
  const found=zoe({pointerY:y,rows:geom,insertBandRatio:.20});
  if(!found||found.operation==='swap'&&found.entryId===session.entry.id)return null;
  const index=geom.findIndex(row=>row.id===found.entryId);if(index<0)return null;
@@ -368,14 +368,14 @@ function __xenMetaSessionOrderPaint(target){
 }
 function __xenMetaSessionOrderHud(target){
  if(!target)return '';
- const name=row=>row?.querySelector('.xen-meta-session-details strong')?.textContent||'–';
+ const name=(/** @type {HTMLElement} */ row)=>row?.querySelector('.xen-meta-session-details strong')?.textContent||'–';
  if(target.operation==='swap')return ' · TAUSCHEN 🔄 '+name(target.swapRow);
  return ' · REINSCHIEBEN '+name(target.before?.row)+' 🔽 '+name(target.after?.row);
 }
 
 function __xenMetaLibraryOrderTarget(/** @type {Xen.ClientPoint} */ event,session){
  if(session?.modal?.dataset.xenHeaderMenu!=='meta'||!session.source?.matches('.xen-meta-library-row')||!session.entry?.id)return null;
- const list=session.modal.querySelector('#xen-meta-library-list');
+ const /** @type {HTMLElement} */ list=session.modal.querySelector('#xen-meta-library-list');
  if(!list)return null;
  const rect=list.getBoundingClientRect(),x=event.clientX,y=event.clientY;
  if(x<rect.left||x>=rect.right||y<rect.top||y>=rect.bottom)return null;
@@ -384,7 +384,7 @@ function __xenMetaLibraryOrderTarget(/** @type {Xen.ClientPoint} */ event,sessio
  const rows=[...list.querySelectorAll('.xen-meta-library-row[data-xen-quick-id]')];
  if(rows.length<2||!rows.some(row=>row.dataset.xenQuickId===session.entry.id&&row.dataset.xenQuickKind===session.entry.kind))return null;
  if(rows.some(row=>row.dataset.xenQuickKind!==session.entry.kind))return null;
- const geom=rows.map(row=>{const r=row.getBoundingClientRect();return {id:row.dataset.xenQuickId,top:r.top,bottom:r.bottom,row}});
+ const geom=rows.map((/** @type {HTMLElement} */ row)=>{const r=row.getBoundingClientRect();return {id:row.dataset.xenQuickId,top:r.top,bottom:r.bottom,row}});
  const found=zoe({pointerY:y,rows:geom,insertBandRatio:.20});
  if(!found||found.operation==='swap'&&found.entryId===session.entry.id)return null;
  if(session.entry.kind==='bass'&&(session.entry.id.startsWith('preset:')!==found.entryId.startsWith('preset:')))return null;
@@ -410,7 +410,7 @@ function __xenMetaLibraryOrderPaint(target){
 function __xenMetaLibraryOrderHud(target){
  if(!target)return '';
  if(target.operation==='swap')return ' · TAUSCHEN 🔄 '+(target.swapRow?.querySelector('.xen-meta-source-name')?.textContent||target.targetId);
- const name=row=>row?.querySelector('.xen-meta-source-name')?.textContent||'–';
+ const name=(/** @type {HTMLElement} */ row)=>row?.querySelector('.xen-meta-source-name')?.textContent||'–';
  return ' · REINSCHIEBEN '+name(target.before?.row)+' 🔽 '+name(target.after?.row);
 }
 
@@ -1115,7 +1115,7 @@ function __xenMetaDropTarget(/** @type {Xen.ClientPoint} */ event,session){
 function __xenMetaRenderDropMarker(target){
  let marker=document.querySelector('.xen-meta-insertion-line');
  if(!target||target.swapWith){marker?.remove();return}
- const list=target.column.querySelector('.xen-meta-lane-items');if(!list){marker?.remove();return}
+ const /** @type {HTMLElement} */ list=target.column.querySelector('.xen-meta-lane-items');if(!list){marker?.remove();return}
  if(!marker){marker=document.createElement('span');marker.className='xen-meta-insertion-line';marker.setAttribute('aria-hidden','true')}
  if(marker.parentElement!==list)list.append(marker);
  const listRect=list.getBoundingClientRect();
@@ -1308,7 +1308,7 @@ const __XenMetaAudition=(()=>{
 })();
 function __XenSessionBassDialog({entry,onClose,onConfirm}){
  const [draft,setDraft]=P.useState(()=>JSON.parse(JSON.stringify(entry.gridProfile?.bassConfig||__XenBassGrid.normalize(null))));
- const first=P.useRef(null);
+ const first=P.useRef(/** @type {HTMLButtonElement | null} */ (null));
  P.useEffect(()=>{first.current?.focus({preventScroll:true})},[]);
  return ao.createPortal(u.jsx('div',{className:'xen-grid-bass-modal',onPointerDown:e=>e.stopPropagation(),onMouseDown:e=>e.stopPropagation(),onClick:e=>{e.stopPropagation();if(e.target===e.currentTarget)onClose()},onKeyDown:e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();onClose()}},children:u.jsxs('section',{className:'xen-grid-bass-dialog',role:'dialog','aria-modal':true,'aria-label':'Edit Session Bass Grid',children:[
   u.jsxs('header',{children:[u.jsx('strong',{children:'Bass Grid · '+entry.name}),u.jsx('button',{type:'button',onClick:onClose,'aria-label':'Close Bass Grid editor',children:'×'})]}),
@@ -1394,7 +1394,7 @@ function __xenM8SessionResults(saved,query,limit=48){
    The original session ID is always the selection key (not a duplicate name). */
 function __XenSessionPicker({saved,value='',onSelect,label='Saved sessions',placeholder='— Saved sessions —'}){
  const [open,setOpen]=P.useState(false),[query,setQuery]=P.useState(''),[active,setActive]=P.useState(0);
- const rootRef=P.useRef(null),buttonRef=P.useRef(null),inputRef=P.useRef(null);
+ const rootRef=P.useRef(/** @type {HTMLDivElement | null} */ (null)),buttonRef=P.useRef(/** @type {HTMLButtonElement | null} */ (null)),inputRef=P.useRef(/** @type {HTMLInputElement | null} */ (null));
  const id=P.useId();
  const listId='xen-sessions-list-'+id;
  const results=P.useMemo(()=>open?__xenM8SessionResults(saved,query,48):{entries:[],more:false},[saved,open,query]);
@@ -1441,7 +1441,7 @@ function __XenQuickSaveDialog({onClose}){
  const [name,setName]=P.useState(state.name&&state.name!=='Untitled Session'&&state.name!=='Freie Session'?state.name:'New Session');
  const [message,setMessage]=P.useState('');
  const [includeMainRoomSettings,setIncludeMainRoomSettings]=P.useState(false);
- const nameRef=P.useRef(null);
+ const nameRef=P.useRef(/** @type {HTMLInputElement | null} */ (null));
  P.useEffect(()=>{nameRef.current?.focus({preventScroll:true})},[]);
  const selectedRow=state.saved.find(e=>e.id===selected);
  const submit=action=>{

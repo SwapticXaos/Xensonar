@@ -1455,7 +1455,7 @@ function Jxe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs'>} */ {
     lane
       ? __xenThunderLane(o.current, lane)
       : __xenThunderLane(o.current, "wellenstart") || __xenThunderLane(o.current, "klaviatur");
-  const b = P.useRef(null),
+  const b = P.useRef(/** @type {number | null} */ (null)),
     g = P.useRef(!1),
     y = P.useRef(() => {}),
     x = () => {

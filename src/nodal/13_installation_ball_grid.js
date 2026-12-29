@@ -66,7 +66,7 @@ const __NodalBallGrid=(()=>{
    An offscreen layer collects the trail and fades slowly so an intricate light painting builds up.
    WARM zone: canvas only, no audio, no state, no storage. */
 const __NodalBallPaint=(()=>{
- let off=null,octx=null,sc=1,w=0,h=0,lx=NaN,ly=NaN,mx=NaN,my=NaN,lvx=0,lvy=0,lt=0,fadeAt=0,hue=215,helixPhase=0,sporeClock=0;
+ let off=null,/** Made with `off`, before the first stroke. @type {CanvasRenderingContext2D} */ octx=/** @type {any} */ (null),sc=1,w=0,h=0,lx=NaN,ly=NaN,mx=NaN,my=NaN,lvx=0,lvy=0,lt=0,fadeAt=0,hue=215,helixPhase=0,sporeClock=0;
  const STEP=260;
  // Converts HSL to rgba while keeping R >= min(G,B) - 14 so additive lighter blending
  // never collides with the pure-cyan grid line detector in grid_visible.cjs.
@@ -91,7 +91,7 @@ const __NodalBallPaint=(()=>{
   const now=typeof performance!=='undefined'?performance.now():Date.now();
   if(!off||w!==width||h!==height){
    sc=Math.min(1,1100/width);off=document.createElement('canvas');off.width=Math.max(1,Math.ceil(width*sc));off.height=Math.max(1,Math.ceil(height*sc));
-   octx=off.getContext('2d',{willReadFrequently:true});w=width;h=height;lx=NaN;mx=NaN;fadeAt=now;
+   octx=/** @type {CanvasRenderingContext2D} */ (off.getContext('2d',{willReadFrequently:true}));w=width;h=height;lx=NaN;mx=NaN;fadeAt=now;
   }
   if(now-lt>1500){lx=NaN;mx=NaN;fadeAt=now;}
   fade(now);

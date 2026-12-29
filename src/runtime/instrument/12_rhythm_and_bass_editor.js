@@ -389,7 +389,7 @@ function ple(e) {
     ]
   });
 }
-function hle(e) {
+function hle(/** @type {Xen.Props<'rootFollowGranularSettings'>} */ e) {
   const t = pT(e.rootFollowGranularSettings);
   return u.jsxs("div", {
     className: "space-y-3",
@@ -445,7 +445,7 @@ function SecondPointerSwitch() {
     ]
   });
 }
-function fle(e) {
+function fle(/** @type {Xen.Props<'rootFollowGranularSettings'>} */ e) {
   const t = BG(e.rootFollowLoopTimeMode),
     n = pT(e.rootFollowGranularSettings),
     r = `${Jx(e.rootFollowGranularSettings)} · ${Zx(e.rootFollowGranularSettings.powerMode)} · ${e.rootFollowGranularSettings.windowMs}/${e.rootFollowGranularSettings.stepMs} ms`,
@@ -650,11 +650,11 @@ function gle({
     [Xe, it] = P.useState(!1),
     [Ze, st] = P.useState(!1),
     ht = Jr(d, c),
-    ft = P.useRef(null),
+    ft = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     Ot = P.useRef(null),
     un = P.useRef(null),
     Xt = P.useRef(!1),
-    hn = P.useRef(null);
+    hn = P.useRef(/** @type {{ x: number; y: number; } | null} */ (null));
   (P.useEffect(() => {
     if (!!(k || E || Xe || Ze || Je)) {
       (Xt.current || (hn.current = { x: window.scrollX, y: window.scrollY }),
@@ -2093,9 +2093,9 @@ function cce({
   onRedo
 }) {
   const c = Ule(e),
-    d = P.useRef(null),
-    playheadRef = P.useRef(null),
-    liveDotRef = P.useRef(null),
+    d = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
+    playheadRef = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
+    liveDotRef = P.useRef(/** @type {HTMLSpanElement | null} */ (null)),
     dragRef = P.useRef(null),
     latestRef = P.useRef(null);
   const [laneMode, setLaneMode] = P.useState("velocity");

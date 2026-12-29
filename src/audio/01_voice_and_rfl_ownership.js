@@ -498,7 +498,7 @@ function stopWaveArp(refs) {
   refs.waveOvertoneArpQueueRef.current = [];
 }
 /** Every 20 ms: plays the queued overtone notes that are due. A note more than 90 ms late is dropped. */
-function startWaveArp(e) {
+function startWaveArp(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const { refs } = e;
   const liveCtx = () => e.getAudioCtx?.() ?? e.audioCtx;
   if (!e.enabled || e.room !== "RESONANCE" || !liveCtx()) return () => {};
@@ -665,7 +665,7 @@ function Hhe(e) {
     (e.waveCollisionQueueRef.current = []),
     (e.particleQuantizeSeenRef.current = []));
 }
-function Whe(e) {
+function Whe(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const { audioCtx: t, room: n, refs: r } = e;
   if (!t || n !== "RESONANCE") return () => {};
   const a = () => Hhe(r);

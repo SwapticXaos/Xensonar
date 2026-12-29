@@ -37,7 +37,7 @@ function __xenEqBandVisuals(eqView,drawnCurve){
 /* One screen-space hit-test for *both* hover and drag. The pointer is
  * measured in CSS pixels, the curve in canvas pixels, so the 11px target
  * stays stable at high-DPI and different panel widths. */
-function __xenEqHitMarker(view,curve,canvas,clientX,clientY){
+function __xenEqHitMarker(view,curve,/** @type {HTMLCanvasElement} */ canvas,clientX,clientY){
  const rect=canvas.getBoundingClientRect(),pos=PF(canvas),cfg=view.cfg;
  const mx=(clientX-rect.left)*canvas.width/rect.width,my=(clientY-rect.top)*canvas.height/rect.height;
  let picked=null,nearest=11;
@@ -51,7 +51,7 @@ function __xenEqHitMarker(view,curve,canvas,clientX,clientY){
  return picked;
 }
 function __xenEqPaint(/** @type {any} */ {canvas,field,brushPreview,eqView}) {
- const ctx=canvas.getContext('2d');if(!ctx)return;
+ const /** @type {CanvasRenderingContext2D} */ ctx=canvas.getContext('2d');if(!ctx)return;
  const {padX,padY,usableW,usableH,midY,ampH}=PF(canvas),cfg=eqView.cfg;
  const x=i=>padX+i*usableW,y=v=>midY-v*ampH;
  const curve=gc(field).resolved,markers=__xenEqBandVisuals(eqView,curve);
@@ -90,7 +90,7 @@ function __xenEqPaint(/** @type {any} */ {canvas,field,brushPreview,eqView}) {
  * preview path. A gesture is promoted only by a real numeric value change;
  * intermediate values coalesce into one update per animation frame. */
 function __XenEQMorph({sourceKey,value}){
- const input=P.useRef(null),pending=P.useRef(null),frame=P.useRef(null),gesture=P.useRef(false);
+ const input=P.useRef(/** @type {HTMLInputElement | null} */ (null)),pending=P.useRef(/** @type {number | null} */ (null)),frame=P.useRef(/** @type {number | null} */ (null)),gesture=P.useRef(false);
  const flush=()=>{if(frame.current!==null){cancelAnimationFrame(frame.current);frame.current=null}
   if(pending.current!==null){const next=pending.current;pending.current=null;__XenEQ.set(sourceKey,{morph:next})}};
  const begin=()=>{if(!gesture.current){gesture.current=true;__XenEQ.startGesture(sourceKey,'morph')}};
@@ -145,7 +145,7 @@ const __xenEqToolPreference=(()=>{
 // EQ-FLOAT01: Drag window header only; never rerender the EQ/audio plan per pointer move.
 // Locations live only for the current browser page, scoped by the EQ's stable source key.
 const __xenEQFloatLocations=new Map();
-function __xenEQFloatClamp(panel,left,top){
+function __xenEQFloatClamp(/** @type {HTMLElement} */ panel,left,top){
  const rect=panel.getBoundingClientRect();
  const maxLeft=Math.max(8,window.innerWidth-rect.width-8);
  const maxTop=Math.max(8,window.innerHeight-rect.height-8);
@@ -173,7 +173,7 @@ globalThis.__XenWaveOfflineEQ=Object.freeze({
 function __XenEQPanel({sourceKey,owner,onClose,expanded,setExpanded}) {
  const staticMode=/^(particle|wave|keyboard):instrument$/.test(sourceKey)||/^oneShot:/.test(sourceKey)||/^waveOffline:/.test(sourceKey);
  const waveOfflineMode=sourceKey.startsWith('waveOffline:');
- const movingWindow=P.useRef(null),windowRoot=P.useRef(null);
+ const movingWindow=P.useRef(null),windowRoot=P.useRef(/** @type {HTMLDivElement | null} */ (null));
  // Restore after a close/open or parent remeasurement; clamp again after viewport changes.
  P.useLayoutEffect(()=>{
   const panel=windowRoot.current?.closest('.xen-eq-flyout');
@@ -191,7 +191,7 @@ function __XenEQPanel({sourceKey,owner,onClose,expanded,setExpanded}) {
  },[sourceKey]);
  const windowDragStart=(/** @type {Xen.PointerInput} */ event)=>{
   if(event.button!==0||event.target.closest('button,input,select,textarea,a'))return;
-  const panel=event.currentTarget.closest('.xen-eq-flyout');if(!panel)return;
+  const /** @type {HTMLElement} */ panel=event.currentTarget.closest('.xen-eq-flyout');if(!panel)return;
   const rect=panel.getBoundingClientRect();
   movingWindow.current={id:event.pointerId,panel,x:event.clientX-rect.left,y:event.clientY-rect.top};
   event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -260,7 +260,7 @@ function __XenEQPanel({sourceKey,owner,onClose,expanded,setExpanded}) {
   capture(){const stack=undoStacks.current[name],cfg=__XenEQ.get(sourceKey);stack.push({curve:[...cfg[name]],manualCenters:[...(cfg.manualCenters||[])]});if(stack.length>24)stack.shift()},
   undo(){const previous=undoStacks.current[name].pop();if(previous)__XenEQ.set(sourceKey,{[name]:previous.curve,manualCenters:previous.manualCenters})}
  });
- const manualDrag=P.useRef(null),manualFrame=P.useRef(null),manualNext=P.useRef(null);
+ const manualDrag=P.useRef(null),manualFrame=P.useRef(/** @type {number | null} */ (null)),manualNext=P.useRef(null);
  function handleGesture(name,phase,/** @type {Xen.PointerInput} */ event,view){
   const held=manualDrag.current;
   if(phase==='down'){

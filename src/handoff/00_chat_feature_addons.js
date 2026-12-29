@@ -388,7 +388,7 @@ const __XenBassGrid=(()=>{
   if(!(hz>0))return;
   try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
    if(!previewCtx||previewCtx.state==='closed')previewCtx=new AC();if(previewCtx.state==='suspended')previewCtx.resume().catch(()=>{});
-   const ctx=previewCtx,t=ctx.currentTime,body=ctx.createOscillator(),upper=ctx.createOscillator(),filter=ctx.createBiquadFilter(),mix=ctx.createGain();
+   const /** @type {AudioContext} */ ctx=previewCtx,t=ctx.currentTime,body=ctx.createOscillator(),upper=ctx.createOscillator(),filter=ctx.createBiquadFilter(),mix=ctx.createGain();
    body.type='sine';body.frequency.value=hz;upper.type='triangle';upper.frequency.value=hz*1.5;filter.type='lowpass';filter.frequency.value=360;
    body.connect(filter);upper.connect(filter);filter.connect(mix);mix.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(ctx)||ctx.destination);
    mix.gain.setValueAtTime(.0001,t);mix.gain.exponentialRampToValueAtTime(.075,t+.014);mix.gain.exponentialRampToValueAtTime(.0001,t+.28);
@@ -412,7 +412,7 @@ const __XenBassGrid=(()=>{
  window.__xenBassGridDebug={compileCount:()=>compileCount,visualRows:()=>visualRows,visualOffset,editVisualDegree,hasVisualEdits,sessionConfig,read,source:()=>state.source,prepared:()=>!!table,status,availableTargets,refreshLibrary,quantize,resolveBassRoot,quantizeDrone,droneUsesGrid,quantizeRFL,rflUsesGrid,effectiveCents,frequencyForDegree,exportAll};
  return {read,set,setSource,captureTuning,applyTuning,syncTuningOwner,resolveTuningRoot,normalize,visualRows:()=>visualRows,recordPlayedBass,cancelPlayedBass,playedBass,activeGrid,projectPlayedRow,visualOffset,editVisualDegree,clearVisual,hasVisualEdits,sessionConfig,auditionFrequency,liveOverride:()=>liveOverride,setLiveOverride,clearLiveOverride,effectiveSource,snapshot:()=>snapshot,subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn)),prepare,refreshLibrary,availableTargets,descriptor,status,quantize,resolveBassRoot,quantizeDrone,droneUsesGrid,quantizeRFL,rflUsesGrid,effectiveCents,revision:()=>snapshot.serial,frequencyForDegree,auditionDegree,inheritedDegreeAllowed,exportAll,importExtensions};
 })();
-function __XenBassGridRuntime({params,update}){
+function __XenBassGridRuntime(/** @type {Xen.LiveControls} */ {params,update}){
  const version=P.useSyncExternalStore(__XenBassGrid.subscribe,__XenBassGrid.snapshot,__XenBassGrid.snapshot).serial;
  // Bass source is managed by shared derived-grid state; Bass Editor updates it directly.
  P.useEffect(()=>{__XenBassGrid.syncTuningOwner(params);__XenBassGrid.prepare(params)},[params?.gridTuning,params?.gridBase,params?.manualGridMutedSteps,params?.manualGridStepOffsets,params?.gridMode,version]);

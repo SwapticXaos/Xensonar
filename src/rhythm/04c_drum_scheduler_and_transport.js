@@ -700,7 +700,7 @@ const LL = 1,
     return (r.set(t), n.copyToChannel(r, 0, 0), n);
   },
   Gn = (e, t) => (e.connect(t), t);
-function zIe(/** @type {BaseAudioContext} */ e, t, n, r) {
+function zIe(/** @type {BaseAudioContext} */ e, /** @type {AudioNode} */ t, n, r) {
   if (n.kind === "extended") {
     __xenRenderExtended(e, t, 0, n.xenSpec);
     return;
@@ -905,7 +905,7 @@ async function VIe(e, t) {
     i = Math.max(1, Math.ceil(o * n)),
     s = OIe(1, i, n, t.offlineContextFactory);
   zIe(s, s.destination, e, a);
-  const l = await s.startRendering(),
+  const /** @type {AudioBuffer} */ l = await s.startRendering(),
     c = new Float32Array(l.getChannelData(0)),
     d = Math.min(c.length, Math.ceil(Z9(e) * n)),
     p = HIe(c, d),

@@ -842,7 +842,7 @@ function uNe(e) {
 }
 function kR(e) {
   if (e.plan.mode !== "partial") return e.replacement;
-  const t = e.previous,
+  const /** @type {AudioBuffer} */ t = e.previous,
     n = t.sampleRate,
     r = new AudioBuffer({ numberOfChannels: t.numberOfChannels, length: t.length, sampleRate: n });
   for (let c = 0; c < t.numberOfChannels; c += 1) r.copyToChannel(t.getChannelData(c), c);
@@ -878,7 +878,7 @@ function kR(e) {
   }
   return r;
 }
-function PR(e) {
+function PR(/** @type {Xen.Props<'spectralData'>} */ e) {
   const t =
       e.currentSnapshot &&
       e.currentSnapshot.width === e.spectralData.width &&

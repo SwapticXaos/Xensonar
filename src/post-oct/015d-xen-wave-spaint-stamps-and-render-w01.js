@@ -847,7 +847,7 @@
      spectrum — never in text fields, menus or other rooms (elsewhere the letters belong to the instrument) */
  stampKeyScope(/** @type {Xen.KeyInput} */ e){
   if(this.tool!=='stamp'&&this.tool!=='timbre'&&this.tool!=='donor'||!this.painting())return;
-  const t=e.target;if(/INPUT|SELECT|TEXTAREA/.test(t?.tagName)||t?.isContentEditable||t?.closest?.('[role=menu],[role=listbox],[role=dialog]')&&!this.ed.dialog?.contains(t))return;
+  const /** @type {HTMLElement} */ t=e.target;if(/INPUT|SELECT|TEXTAREA/.test(t?.tagName)||t?.isContentEditable||t?.closest?.('[role=menu],[role=listbox],[role=dialog]')&&!this.ed.dialog?.contains(t))return;
   if(!this.hover)return;/* only while the pointer is over the spectrum: elsewhere the letters belong to the instrument */
   if(this.stampKey(e))e.stopImmediatePropagation();
  }
@@ -1005,7 +1005,7 @@
   const g=this.geometry(x,y),core=P(),sr=doc.sampleRate,hz=clamp(core.uToHz(g.u,sr),30,sr*.45);
   const oct=clamp(this.loupeOct||LOUPE_OCT_DEF,LOUPE_OCT_MIN,LOUPE_OCT_MAX);
   const half=Math.max(Math.round(sr*(LOUPE_MS_MIN/2000)),Math.round(sr*(this.loupeMs/2000))),t=Math.round(g.frame);
-  const ctx=ed.ensureAudioContext?.()||(ed.audioContext||=(()=>{try{return new AC({latencyHint:'playback'})}catch{return new AC()}})());
+  const /** @type {AudioContext} */ ctx=ed.ensureAudioContext?.()||(ed.audioContext||=(()=>{try{return new AC({latencyHint:'playback'})}catch{return new AC()}})());
   if(!ctx)return;
   const lp=this.loupe,key=doc.id+'|'+doc.revision+'|'+(this.dirty&&!this.bypassPreview?/** @type {PaintSession} */ (this.session).renderedVersion:-1);
   if(lp&&!opts.forceSwap&&Math.abs(t-lp.t)<half*.5&&lp.half===half&&lp.key===key){
@@ -1044,7 +1044,7 @@
   if(this._loupeSwapTimer){root.clearTimeout(this._loupeSwapTimer);this._loupeSwapTimer=0}
   const lp=this.loupe;if(!lp)return;this.loupe=null;
   try{
-   const ctx=lp.gain.context,now=ctx.currentTime||0,gp=lp.gain.gain;
+   const ctx=lp.gain.context,now=ctx.currentTime||0,/** @type {AudioParam} */ gp=lp.gain.gain;
    if(typeof gp.cancelAndHoldAtTime==='function')gp.cancelAndHoldAtTime(now);
    else{gp.cancelScheduledValues(now);gp.setValueAtTime(gp.value,now)}
    gp.linearRampToValueAtTime(0,now+fade);

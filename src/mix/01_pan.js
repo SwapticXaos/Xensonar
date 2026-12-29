@@ -302,7 +302,7 @@ const __XenBassDuck=(()=>{
   for(const entry of activeNodes){
    if(entry.ctx!==ctx)continue;
    try{
-    const g=entry.gain.gain;
+    const /** @type {AudioParam} */ g=entry.gain.gain;
     g.cancelScheduledValues(at);
     g.setValueAtTime(Math.max(.04,Math.min(1,g.value)),at);
     g.linearRampToValueAtTime(floor,at+.004);

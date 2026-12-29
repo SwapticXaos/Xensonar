@@ -236,7 +236,7 @@ function RichTransferForgeLab(){
  const transport=__useForgeTransferTransport();
  const renderVersion=pe(s=>s.renderVersion);
  const [liveGrid,setLiveGrid]=P.useState(()=>globalThis.__XenLiveGrid?.snapshot?.()||null);
- const canvasRef=P.useRef(null);
+ const canvasRef=P.useRef(/** @type {HTMLCanvasElement | null} */ (null));
 
  P.useEffect(()=>globalThis.__XenLiveGrid?.subscribe?.(()=>setLiveGrid(globalThis.__XenLiveGrid?.snapshot?.()||null)),[]);
  const activePassageInfo=input.passage;

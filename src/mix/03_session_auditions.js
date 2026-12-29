@@ -13,7 +13,7 @@ const __XenSessionPCM=(()=>{
   return context;
  }
  async function play(/** @type {AudioBuffer} */ buffer,finished,task,options={}){
-  check(task);const ctx=getContext();
+  check(task);const /** @type {AudioContext} */ ctx=getContext();
   if(ctx.state==='suspended')await ctx.resume();check(task);
   const source=ctx.createBufferSource(),gain=ctx.createGain();
   let rack=null,released=false;
