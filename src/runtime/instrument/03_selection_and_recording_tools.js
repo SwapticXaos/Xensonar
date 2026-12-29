@@ -510,6 +510,7 @@ async function gw(e) {
 async function mg(e, t) {
   __xenM6Invalidate();
   const store = await AS("readwrite");
+  /** @type {any} */
   let updated;
   await new Promise((resolve, reject) => {
     const tx = store.transaction;

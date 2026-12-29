@@ -23,7 +23,7 @@ export interface LiveRuntimeResourceFailureInput {
   readonly subsystem: string;
   readonly label: string;
   readonly owner?: string;
-  readonly reason?: string;
+  readonly reason?: string | null;
 }
 
 export interface LiveRuntimeResourceRecord {
@@ -379,7 +379,7 @@ export function markMaterialTrackGainNodeReleased(
 
 export function markMaterialTrackPlaybackFailed(
   entry: MaterialEntryRef | null | undefined,
-  reason = 'material-track-playback-failed'
+  reason: string | null = 'material-track-playback-failed'
 ): void {
   markLiveRuntimeResourceFailed({
     id: entry ? `material-track:playback-failed:${entry.id}` : undefined,

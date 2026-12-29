@@ -76,7 +76,7 @@ function __mlCarrierSliceField(field,startRatio,durationRatio,id){
  if(!field)return null;
  const normalized=Zr(field);if(!normalized.enabled||normalized.bypassed)return normalized;
  const slots={};
- for(const target of ['dynamic-fade','pitch-elastic']){
+ for(const target of /** @type {const} */ (['dynamic-fade','pitch-elastic'])){
   const selected=$p(normalized,target),curve=gc(selected,512).resolved;
   const values=Array.from({length:512},(_,index)=>u6(selected,startRatio+durationRatio*index/511,curve));
   slots[target]={edgeHandles:{left:values[0],right:values[511]},deformation:{resolution:512,curve:values,interior:[...values],xOffsets:new Array(512).fill(0),smoothing:0}};

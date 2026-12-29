@@ -111,6 +111,7 @@ export const AUDIO_PRESSURE_ADAPTIVE_ACTIONS = [
   'transient-dropped-voice',
   'transient-send-gated',
   'root-follow-late-slice-resync',
+  'rfl-sample-late-grain-dropped',
   'keyboard-input-gliss-coalesced',
   'keyboard-input-wave-preview-suppressed',
   'keyboard-input-gliss-soft-attack',

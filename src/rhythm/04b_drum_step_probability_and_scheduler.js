@@ -82,6 +82,7 @@ function IPe(e) {
     heldRoot ?? e.freqFromY(e.cursorY)
   );
 }
+/** @returns {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */
 function Q9(e) {
   return {
     edge: clampNum(e.drumEdge ?? Kn.edge, 0, 1),

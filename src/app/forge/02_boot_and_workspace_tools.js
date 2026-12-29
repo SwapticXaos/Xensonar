@@ -630,7 +630,7 @@ function cR(e = il.barsInterpretation) {
     pitchLines: r,
     timeGuideMarkers: ll(e, 4, 4),
     tracks: Vp.map((a) => ({ ...a })),
-    notes: [],
+    notes: /** @type {any[]} */ ([]),
     selectedTrackId: "bass",
     selectedNoteId: null,
     compositionPresetId: "jazz",

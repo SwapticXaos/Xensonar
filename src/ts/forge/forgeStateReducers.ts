@@ -49,7 +49,7 @@ export interface ForgeToolSettings {
   brushSize?: number;
   hardness?: number;
   eraseMode?: boolean;
-  [key: string]: unknown;
+  [key: string]: any;
 }
 
 export interface ForgeToolSliceState {
@@ -60,7 +60,7 @@ export interface ForgeToolSliceState {
 
 export type ToolProfileNormalizer = (
   toolId: string,
-  profile: ForgeToolSettings | undefined
+  profile: any
 ) => ForgeToolSettings;
 
 export interface ForgeSourceAssetSliceState {

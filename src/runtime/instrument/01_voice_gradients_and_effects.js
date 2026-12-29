@@ -189,6 +189,7 @@ const P5 = new Map(); // LRU cache: descending keyboard frequency list
 const yj = (e, t, n, r, a) => __XenTs_microtonalGridResolver.buildGridCacheKey(a, t, e, n, r);
 const RA = (e, t, n) => __XenTs_microtonalGridResolver.lruSet(e, t, n, sZ);
 
+/** @returns {import('../../ts/runtime/microtonalGridResolver').GridTuningSpec} */
 const __xenResolveGridSpec = (t) =>
   t === "ji"
     ? { mode: "ji", ratios: fc.map((x) => x.ratio) }

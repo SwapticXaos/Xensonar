@@ -53,6 +53,7 @@ Lazy room chunks such as `js-019-xen-room-lab` and `js-018-xen-room-canonical` c
 
 - Files listed **before** `src/rooms/lab.js` (e.g. `02_lab_meter_and_parts.js`, `02_rich_transfer_ui.js`) execute **outside** the IIFE. They must **never** reference variables declared only inside `lab.js`'s IIFE (doing so causes runtime `ReferenceError` and esbuild `*2` shadowing renames).
 - Files listed **after** `src/rooms/lab.js` (`03_lab_donor_workshop_panels.js`, `04_lab_dual_donor_workbench.js`, `05_lab_donor_workshop_dialog.js`) live **inside** the same IIFE body, sharing lexical scope with `lab.js` and closing with `return Object.freeze({...})()`.
+- After adding a TypeScript module, run `node tools/typecheck_app.cjs --write-bridge`. `npm run typecheck:app` checks every call from JavaScript into TypeScript.
 - Always register any new file in `source-manifest.json` and run:
   ```bash
   node --test tests/room_scope_integrity.test.cjs

@@ -368,6 +368,7 @@ function _T(e, t) {
 function WA(e, t) {
   return __XenTs_drumEqAndBeatLibrary.mapStep16ToSegmentIndex(e, t);
 }
+/** @param {"start" | "end" | "center"} [a] */
 function Td(e, t, n, r, a = "center") {
   return __XenTs_drumEqAndBeatLibrary.computeStepTimelineRatio(e, t, n, r, a);
 }

@@ -368,7 +368,6 @@ export interface ParticleTransientPlanLike {
 export interface ParticleBodyExciterProfileLike {
   voices: readonly unknown[];
   noiseGain: number;
-  [key: string]: unknown;
 }
 
 /** Legacy `swe` */

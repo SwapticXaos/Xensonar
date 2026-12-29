@@ -74,7 +74,8 @@ export interface SharedSoundCatalogDeps {
   readonly particlePresets: readonly PresetDescriptor[];
   readonly dronePresets: readonly PresetDescriptor[];
   readonly residentOptions: readonly ResidentTimbreDescriptor[];
-  readonly formatSampleMeta: (sample: SampleDescriptor) => string;
+  /** Reads further fields of the stored sample that the catalog itself does not know. */
+  readonly formatSampleMeta: (sample: any) => string;
 }
 
 export interface SharedSoundCatalog {

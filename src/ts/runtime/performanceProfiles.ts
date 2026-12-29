@@ -39,12 +39,12 @@ export type EngineOwnershipKind = 'legacy' | 'canonical' | 'external';
 
 export interface MaterialRoutingInput {
   readonly role: MaterialRoleKind;
-  readonly workspaceOrigin: WorkspaceOriginKind;
+  readonly workspaceOrigin: WorkspaceOriginKind | undefined;
 }
 
 export interface MaterialRoutingPlan {
   readonly preferredMyzelGroup: MyzelPostGroupId;
-  readonly workspaceOrigin: WorkspaceOriginKind;
+  readonly workspaceOrigin: WorkspaceOriginKind | undefined;
   readonly transitionGuard: 'guarded-handoff' | 'stabilize-contracts';
   readonly balanceCarrier: string;
   readonly routeSummary: string;
@@ -177,7 +177,7 @@ export function getMyzelPostGroup(id: string): MyzelPostGroupProfile {
 
 export function resolvePreferredMyzelGroup(
   role: MaterialRoleKind,
-  workspaceOrigin: WorkspaceOriginKind,
+  workspaceOrigin: WorkspaceOriginKind | undefined,
 ): MyzelPostGroupId {
   if (role === 'particleExciter') return 'particles';
   if (role === 'droneTexture') return 'drone';

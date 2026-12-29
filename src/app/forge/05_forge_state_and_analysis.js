@@ -1241,6 +1241,7 @@ function ANe(e, t, n, r) {
     o = t ? (t[n] ?? 0) : 0;
   return Math.max(0, r - Math.max(a, o));
 }
+/** @returns {import('../../ts/forge/donorTimbreAtlas').AnchorRegime} */
 function xNe(e, t, n, r) {
   return r > 0.16 && e > 0.18
     ? "transient"

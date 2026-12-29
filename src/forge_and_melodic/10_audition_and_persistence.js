@@ -235,7 +235,7 @@ function __f333CarrierSkeleton(document,grid,durationSec) {
   return {width:grid.width,height:grid.height,durationSec,anchorsByTime:Array.from({length:grid.width},(_,x)=>
     __f333CarrierColumn(document,x,grid.width,grid.height).map(p=>({id:`${p.id}:${x}`,voiceId:p.voiceId,trackId:p.trackId,
       timeIndex:x,centerBin:p.bin,centerHz:p.hz,bandwidthBins:1,bandwidthHz:p.hz*.008,
-      energy:p.energy,ridgeness:1,continuity:1,regime:'tonal',clusterId:null})))};
+      energy:p.energy,ridgeness:1,continuity:1,regime:/** @type {const} */ ('tonal'),clusterId:null})))};
 }
 // Readiness, prewarm, Play and export build their raw PCM request here.
 // The editable project snapshot remains a private copy owned by this request.

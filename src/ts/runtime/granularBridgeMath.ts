@@ -902,7 +902,7 @@ export function wrapMaterialProfilePayload(profile: MaterialAudioProfile): Mater
 
 export function analyzeAudioBufferPayload(
   buffer: AudioBufferLike,
-  options: { route?: unknown; durationSec?: number; name?: string } = {}
+  options: { route?: unknown; durationSec?: number; name?: string; bars?: number } = {}
 ): MaterialBridgePayload {
   const route: MaterialFitRoute =
     options.route === 'spectralforge-carrier-donor'

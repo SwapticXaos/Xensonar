@@ -30,7 +30,7 @@ export type PatternLinksMap = Record<string, PatternLinksForTrack>;
 
 export interface MelodicNoteRecord {
   id?: string;
-  trackId: string;
+  trackId?: string;
   [key: string]: unknown;
 }
 
@@ -126,7 +126,7 @@ export function createLinkedToAPatternLinksMap(trackIds: readonly string[]): Pat
 export function buildPatternVariantsFromPresetBuilder<C extends MelodicComposerLike>(
   composer: C,
   buildPresetNotes: (trackId: string, presetId: PatternPresetId, composer: C) => MelodicNoteRecord[],
-  orderKey: (composer: C, note: MelodicNoteRecord) => number
+  orderKey: (composer: any, note: MelodicNoteRecord) => number
 ): PatternVariantsMap {
   return Object.fromEntries(
     composer.tracks.map((track) => [
@@ -144,7 +144,7 @@ export function buildPatternVariantsFromPresetBuilder<C extends MelodicComposerL
 /** Legacy `aB` */
 export function buildUniformPatternVariantsFromComposer<C extends MelodicComposerLike>(
   composer: C,
-  orderKey: (composer: C, note: MelodicNoteRecord) => number
+  orderKey: (composer: any, note: MelodicNoteRecord) => number
 ): PatternVariantsMap {
   return Object.fromEntries(
     composer.tracks.map((track) => {
@@ -191,7 +191,7 @@ export function applyPatternVariantsToComposer<C extends MelodicComposerLike>(
   variants: PatternVariantsMap,
   links: PatternLinksMap,
   cloneComposer: (c: C) => C,
-  orderKey: (composer: C, note: MelodicNoteRecord) => number
+  orderKey: (composer: any, note: MelodicNoteRecord) => number
 ): C {
   const next = cloneComposer(composer);
   const collected = next.tracks.flatMap((track) =>
@@ -210,7 +210,7 @@ export function applyPatternVariantsToComposer<C extends MelodicComposerLike>(
 export function serializeTrackNotes<C>(
   composer: C,
   notes: readonly MelodicNoteRecord[],
-  orderKey: (composer: C, note: MelodicNoteRecord) => number
+  orderKey: (composer: any, note: MelodicNoteRecord) => number
 ): string {
   return JSON.stringify(sortNotesByOrder(composer, notes, orderKey));
 }
@@ -223,7 +223,7 @@ export function syncEditedPatternVariants<C extends MelodicComposerLike>(
     variants: PatternVariantsMap;
     links: PatternLinksMap;
   },
-  orderKey: (composer: C, note: MelodicNoteRecord) => number
+  orderKey: (composer: any, note: MelodicNoteRecord) => number
 ): { variants: PatternVariantsMap; links: PatternLinksMap } {
   const { previousComposer, nextComposer, variants, links } = args;
   const nextVariants = clonePatternVariants(variants);

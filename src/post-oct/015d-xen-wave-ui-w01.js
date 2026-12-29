@@ -1337,7 +1337,6 @@
       if (which === "project") this.syncFxTargetsToSelection();
       this.dialog?.setAttribute("data-xwe-active-workspace", which);
       this.scratchRoot?.setAttribute("data-active", String(which === "scratch"));
-      this.projectSwitch?.setAttribute("aria-pressed", String(which === "project"));
       if (this.previewTargetButton)
         this.previewTargetButton.textContent =
           which === "scratch" ? "B · Scratchpad" : "B · Project";

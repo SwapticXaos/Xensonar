@@ -2134,26 +2134,28 @@ export interface Room3BodyCache<F = unknown, T = unknown, M = unknown> {
 }
 
 /** Legacy `__xenPrepareRoom3Body` */
-export function prepareRoom3BodyMemoized<F, T, M>(
+export function prepareRoom3BodyMemoized<S extends object, C extends object, P, F, T, M>(
   cache: Room3BodyCache<F, T, M>,
-  snapshot: Record<string, unknown>,
+  snapshot: S,
   gate: number,
-  controls: Record<string, unknown>,
+  controls: C,
   root: number,
-  preset: unknown,
+  preset: P,
   builders: {
-    buildField: (snapshot: Record<string, unknown>, gate: number, controls: Record<string, unknown>) => F;
-    buildTimbre: (snapshot: Record<string, unknown>, field: F, controls: Record<string, unknown>) => T;
+    buildField: (snapshot: S, gate: number, controls: C) => F;
+    buildTimbre: (snapshot: S, field: F, controls: C) => T;
     buildModal: (
-      snapshot: Record<string, unknown>,
+      snapshot: S,
       root: number,
       timbre: T,
       field: F,
-      preset: unknown
+      preset: P
     ) => M;
   }
 ): Room3BodyCache<F, T, M> {
-  const ratios = snapshot.constellationRatios as readonly unknown[] | undefined;
+  const snapshotFields = snapshot as Record<string, unknown>;
+  const controlFields = controls as Record<string, unknown>;
+  const ratios = snapshotFields.constellationRatios as readonly unknown[] | undefined;
   let changed =
     !cache.modal ||
     !Object.is(cache.gate, gate) ||
@@ -2162,12 +2164,12 @@ export function prepareRoom3BodyMemoized<F, T, M>(
     cache.ratioLength !== (ratios?.length ?? 0);
   let index = 0;
   for (const key of ROOM3_SNAPSHOT_CACHE_KEYS) {
-    const value = snapshot[key];
+    const value = snapshotFields[key];
     if (!Object.is(cache.values[index], value)) changed = true;
     cache.values[index++] = value;
   }
   for (const key of ROOM3_CONTROL_CACHE_KEYS) {
-    const value = controls[key];
+    const value = controlFields[key];
     if (!Object.is(cache.values[index], value)) changed = true;
     cache.values[index++] = value;
   }

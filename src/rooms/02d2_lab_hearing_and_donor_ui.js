@@ -248,7 +248,7 @@ function VGe() {
         Vt.selectCarrier();
         const _ = v(),
           G = T.harmonicXploreProfileId
-            ? { profileId: T.harmonicXploreProfileId, source: "user" }
+            ? { profileId: T.harmonicXploreProfileId, source: /** @type {const} */ ("user") }
             : null,
           j = G ? tU(r, G) : r,
           N = $Q(e, { machineId: T.machineId, source: "user" }),

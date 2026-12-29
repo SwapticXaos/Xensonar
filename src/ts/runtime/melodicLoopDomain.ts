@@ -567,7 +567,7 @@ export function resolveNoteFadeOutUnits(note: MelodicNoteLike): number {
 export function normalizeMelodicNote<T extends MelodicNoteLike>(
   state: MelodicLoopGridLike,
   note: T,
-  sanitizeLocalField?: (field: unknown) => unknown
+  sanitizeLocalField?: (field: any) => unknown
 ): T {
   const channelIndex = resolveNoteChannelIndex(state, note);
   const startUnit = resolveNoteStartUnit(state, note);

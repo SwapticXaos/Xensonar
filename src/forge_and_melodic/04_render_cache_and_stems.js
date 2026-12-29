@@ -2357,6 +2357,7 @@ const dP = new Map();
 /* xen-lazy:canonical */
 const g7e = ["kick", "snare", "hatClosed", "hatOpen", "clap", "perc"];
 /* xen-lazy:canonical */
+/** @type {Array<{ target: "dynamic-fade" | "pitch-elastic", [key: string]: any }>} */
 const y7e = [
   {
     target: "dynamic-fade",

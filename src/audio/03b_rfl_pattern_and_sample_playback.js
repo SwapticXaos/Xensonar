@@ -575,7 +575,9 @@ function useRootFollowLoop({
     );
     const continuous = rflRaster.isContinuous(raster);
     const pressureHold = { holdUntilSec: 0, heldPressure: 0 };
+    /** @type {{ value: any, lastAcceptedTimeSec: any }} */
     const rootHold = { value: null, lastAcceptedTimeSec: null };
+    /** @type {{ transportAnchor: any, nextSliceStart: any }} set by phaseRfl before the first window */
     const timeline = { transportAnchor: null, nextSliceStart: null };
     let sessionAnchorHz = null,
       materialSmoothedRootHz = null,
@@ -671,7 +673,7 @@ function useRootFollowLoop({
         liveHz: __XenBassGrid.quantizeRFL(live.current.getCurrentRootHzRef.current()),
         nowSec: ctx.currentTime,
         anchorSec,
-        bpm,
+        bpm: bpm || 108,
         pressureBias: audioPressureBias,
         state: rootHold
       }).value;

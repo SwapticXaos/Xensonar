@@ -52,6 +52,8 @@ export interface ChordNotesRequest {
   startUnit: number;
   durationUnits: number;
   velocity: number;
+  /** Always 0 from the callers; chords place their notes by scale line. */
+  octaveOffset?: number;
   voicing: string;
   strumUnits?: number;
   velocitySlope?: number;

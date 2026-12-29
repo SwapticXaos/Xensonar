@@ -414,7 +414,7 @@ export function buildMaterialPreviewCacheKey(
   helpers: {
     canonicalizeJson: (value: unknown) => string;
     hashText: (text: string) => string;
-    normalizeScalar: (value: number) => number;
+    normalizeScalar: (value: number) => number | string;
   }
 ): string {
   const payload = {
