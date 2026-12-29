@@ -5,6 +5,7 @@
  * dirty-raster invalidation keys, and bridges rendered audio into Live/Multitrack.
  */
 
+/** What a mix is made of, as text. View settings of the composer (zoom, selection …) are left out. @param {Xen.RenderRequest} e @param {import('../ts/melodic/melodicRender').RenderOptions} [t] @returns {import('../ts/melodic/melodicRender').MixDescriptor} */
 function __mlCacheDescriptor(e, t = {}) {
   const composer = e.composer;
   const {
@@ -49,6 +50,7 @@ function __mlCacheDescriptor(e, t = {}) {
     key: meta + "|" + JSON.stringify([...noteMap].sort(([a], [b]) => a.localeCompare(b)))
   };
 }
+/** Where a note sounds, with its release. @param {Xen.ComposerNote} note @param {Xen.LoopComposer} composer @param {number} bpm */
 function __mlNoteSpan(note, composer, bpm) {
   // Must use the same time coordinates as N$: Ax and F$ in units of seconds per step.
   const secStep = lD({ composer, bpm }) / iD(composer);
@@ -57,6 +59,8 @@ function __mlNoteSpan(note, composer, bpm) {
   const release = Math.max(0.12, duration * 0.8) + 0.12; // conservative tail bound for any supported preset release
   return { start, end: start + duration + release };
 }
+/** The stretch that has to be rendered again after some notes were changed; null = everything.
+ * @param {import('../ts/melodic/melodicRender').MixDescriptor} previous @param {import('../ts/melodic/melodicRender').MixDescriptor} next @param {Xen.RenderRequest} e @param {AudioBuffer} priorBuffer @returns {import('../ts/melodic/melodicRender').RenderRegion | null} */
 function __mlPartialSpan(previous, next, e, priorBuffer) {
   if (
     nodalHasMelodicNotes(e) ||
@@ -112,7 +116,7 @@ function __mlPartialSpan(previous, next, e, priorBuffer) {
   if (hi <= lo || hi - lo > duration * 0.7) return null;
   return { startSec: lo, endSec: hi };
 }
-function __mlSpliceBuffer(/** @type {AudioBuffer} */ oldBuffer, /** @type {AudioBuffer} */ fragment, region) {
+function __mlSpliceBuffer(/** @type {AudioBuffer} */ oldBuffer, /** @type {AudioBuffer} */ fragment, /** @type {import('../ts/melodic/melodicRender').RenderRegion} */ region) {
   const sr = oldBuffer.sampleRate,
     begin = Math.max(0, Math.round(region.startSec * sr)),
     end = Math.min(oldBuffer.length, begin + fragment.length);
@@ -135,6 +139,7 @@ function __mlSpliceBuffer(/** @type {AudioBuffer} */ oldBuffer, /** @type {Audio
   }
   return out;
 }
+/** @param {Xen.RenderRequest} e @param {import('../ts/melodic/melodicRender').RenderOptions} [opts] @returns {Promise<AudioBuffer>} Shared with the cache: read only. */
 async function __mlRenderCached(e, opts = {}) {
   const desc = __mlCacheDescriptor(e, opts),
     optionsKey = JSON.stringify(opts),
@@ -146,7 +151,13 @@ async function __mlRenderCached(e, opts = {}) {
   // Without a compatible unchanged background, fall back to the complete offline mix.
   const work = (async () => {
     const partial = region ? await z$(e, { ...opts, regionSec: region }) : null;
-    const buffer = partial ? __mlSpliceBuffer(old.buffer, partial, region) : await z$(e, opts);
+    const buffer = partial
+      ? __mlSpliceBuffer(
+          /** @type {import('../ts/melodic/melodicRender').PreparedMix} */ (old).buffer,
+          partial,
+          /** @type {import('../ts/melodic/melodicRender').RenderRegion} */ (region)
+        )
+      : await z$(e, opts);
     if (
       __mlInFlight?.key === desc.key &&
       buffer.length * buffer.numberOfChannels * 4 < 90 * 1024 * 1024
@@ -178,10 +189,12 @@ async function __mlRenderCached(e, opts = {}) {
 
 // F3.25: session-local synchronized independent track stems for live solo audition.
 // Does not mutate notes, does not touch Forge / instrument realtime hotpath.
-let __mlSoloTrackId = null;
+let /** @type {string | null} */ __mlSoloTrackId = null;
+/** StemPlan.key → stem, the longest unused first. @type {Map<string, AudioBuffer>} */
 const __mlStemCache = new Map();
 let __mlStemCacheBytes = 0;
 const __mlStemCacheLimit = 112 * 1024 * 1024;
+/** @param {Xen.RenderRequest} e @param {import('../ts/melodic/melodicRender').StemId} trackId @returns {import('../ts/melodic/melodicRender').StemPlan} */
 function __mlStemDescriptor(e, trackId) {
   const normalized =
     trackId === "__drums__"
@@ -191,7 +204,7 @@ function __mlStemDescriptor(e, trackId) {
           tracks: e.composer.tracks.map((t) => ({ ...t, enabled: true, volume: 0.8, pan: 0 })),
           activeTrackIds: e.composer.tracks.map((t) => t.id)
         };
-  const request = {
+  const /** @type {Xen.RenderRequest} */ request = {
     ...e,
     composer: normalized,
     trackIds: trackId === "__drums__" ? [] : [trackId],
@@ -239,13 +252,13 @@ function __mlStemDescriptor(e, trackId) {
       Boolean
     )
   );
-  const localComposer = {
+  const /** @type {Xen.LoopComposer} */ localComposer = {
     ...request.composer,
     tracks: ownTrack ? [ownTrack] : [],
     notes: ownNotes,
     activeTrackIds: [trackId]
   };
-  for (const bank of ["nodalInstruments", "entrophonInstruments"])
+  for (const bank of /** @type {('nodalInstruments' | 'entrophonInstruments')[]} */ (["nodalInstruments", "entrophonInstruments"]))
     if (localComposer[bank])
       localComposer[bank] = Object.fromEntries(
         Object.entries(localComposer[bank]).filter(([id]) => referenced.has(id))
@@ -254,16 +267,19 @@ function __mlStemDescriptor(e, trackId) {
   return { request, spec, key: trackId + "|" + E$(request) + "|" + descriptor.key };
 }
 /* One active drum-stem render and one latest request; transport owns its timing snapshot. */
+/** Stems that are being rendered. `preparationSignal`: whoever asked first may cancel it.
+ * @type {Map<string, Promise<AudioBuffer> & { preparationSignal?: AbortSignal }>} */
 const __mlStemInFlight = new Map();
-let __mlDrumRefreshRunning = null,
-  __mlDrumRefreshPending = null;
+let /** @type {import('../ts/melodic/melodicRender').DrumRefreshJob | null} */ __mlDrumRefreshRunning = null,
+  /** @type {import('../ts/melodic/melodicRender').DrumRefreshJob | null} */ __mlDrumRefreshPending = null;
+/** Tempo and length of the loop that is sounding, drums of the new request. @param {Xen.RenderRequest} e @param {Xen.LoopPlayback} playing @returns {Xen.RenderRequest} */
 function __mlSnapshotDrumRequest(e, playing) {
   const clock = playing.drumRenderRequest || e;
   const result = {
     ...clock,
     composer: { ...clock.composer, notes: [], tracks: [], activeTrackIds: [] }
   };
-  for (const key of [
+  for (const key of /** @type {(keyof import('../ts/melodic/melodicRender').DrumPart)[]} */ ([
     "customDrumPattern",
     "drumPattern",
     "drumKit",
@@ -273,10 +289,11 @@ function __mlSnapshotDrumRequest(e, playing) {
     "drumSegmentsPerBar",
     "drumSegmentMarkers",
     "drumCycleBars"
-  ])
+  ]))
     result[key] = e[key];
   return JSON.parse(JSON.stringify(result));
 }
+/** One track alone, or all drums; the ends are silent, so it can be repeated. @param {Xen.RenderRequest} e @param {import('../ts/melodic/melodicRender').StemId} trackId @returns {Promise<AudioBuffer>} Shared with the cache: read only. */
 async function __mlGetStem(e, trackId) {
   const { request, spec, key } = __mlStemDescriptor(e, trackId);
   const found = __mlStemCache.get(key);
@@ -288,7 +305,7 @@ async function __mlGetStem(e, trackId) {
   const pending = __mlStemInFlight.get(key);
   if (pending?.preparationSignal?.aborted) __mlStemInFlight.delete(key);
   else if (pending) return pending;
-  /** @type {any} */
+  /** @type {Promise<AudioBuffer> & { preparationSignal?: AbortSignal }} */
   const promise = (async () => {
     let buffer;
     if (trackId !== "__drums__" && !e.composer.notes.some((note) => note.trackId === trackId))
@@ -325,8 +342,8 @@ async function __mlGetStem(e, trackId) {
       __mlStemCache.set(key, buffer);
       __mlStemCacheBytes += bytes;
       while (__mlStemCacheBytes > __mlStemCacheLimit && __mlStemCache.size > 1) {
-        const first = __mlStemCache.keys().next().value,
-          evicted = __mlStemCache.get(first);
+        const first = /** @type {string} */ (__mlStemCache.keys().next().value),
+          evicted = /** @type {AudioBuffer} */ (__mlStemCache.get(first));
         __mlStemCache.delete(first);
         __mlStemCacheBytes -= evicted.length * evicted.numberOfChannels * 4;
       }
@@ -353,6 +370,7 @@ let __mlDrumsAudible = false,
 
 /* xen-lazy:canonical */
 
+/** @param {GainNode | null | undefined} gain @param {number} target @param {number} now */
 function __mlFadeGain(gain, target, now, seconds = 0.018) {
   if (!gain) return;
   if (typeof gain.gain.cancelAndHoldAtTime === "function") gain.gain.cancelAndHoldAtTime(now);
@@ -366,6 +384,7 @@ function __mlFadeGain(gain, target, now, seconds = 0.018) {
 
 /* xen-lazy:canonical */
 
+/** Exchanges the drums of the sounding loop. @param {Xen.PlayRequest} e @returns {Promise<boolean>} false = no loop with drums is sounding, or a newer wish came first */
 function __mlRefreshLiveDrumStem(e) {
   const playing = b9e();
   if (!playing?.stemGains || !playing.stemBuffers.has("__drums__")) return Promise.resolve(false);
@@ -385,8 +404,8 @@ function __mlRefreshLiveDrumStem(e) {
     __mlDrumRefreshPending = null;
   }
   if (key === playing.drumDescriptorKey) return Promise.resolve(true);
-  let resolve, reject;
-  const promise = new Promise((yes, no) => {
+  let /** @type {any} */ resolve, /** @type {any} */ reject;
+  const /** @type {Promise<boolean>} */ promise = new Promise((yes, no) => {
     resolve = yes;
     reject = no;
   });
@@ -477,6 +496,7 @@ async function __mlPumpDrumRefresh() {
   }
 }
 
+/** Length of the cycle of one stem. @param {Xen.LoopPlayback} playing @param {import('../ts/melodic/melodicRender').StemId} trackId */
 function __mlStemPeriodSec(playing, trackId, drumRequest = playing.drumRenderRequest) {
   if (trackId === "__drums__") return Math.max(0.05, cD(drumRequest) || playing.totalDurationSec);
   return Math.max(0.05, playing.melodicDurationSec || playing.totalDurationSec);
@@ -486,7 +506,7 @@ function __mlStemPeriodSec(playing, trackId, drumRequest = playing.drumRenderReq
 /* LOOP-SEAM-01: a loop whose end does not meet its start clicks at every wrap. No fade: the mismatch (where the signal WOULD continue at the end versus where the
    start really is, value and slope) is measured and glided away over the last ~15 ms with a raised-cosine offset, so the end flows into the start and the
    waveform keeps its level. Returns a smoothed COPY (cached per buffer + region); the original (export, display) stays untouched. */
-const __xenLoopSeamCache = new WeakMap();
+const /** @type {WeakMap<AudioBuffer, { key: string, out: AudioBuffer }>} */ __xenLoopSeamCache = new WeakMap();
 function __xenLoopSeam(
   /** @type {AudioBuffer | null | undefined} */ buffer,
   startSec = 0,
@@ -531,6 +551,7 @@ globalThis.__xenLoopSeam = __xenLoopSeam;
    The repair is no fade: the first ~30 ms of the loop are cross-blended (equal power) from what REALLY follows the loop end in the recording into the
    loop start. At the wrap the loop therefore continues exactly as the recording would (sample after loop end = first loop sample), then glides
    into its own start. Without audio after the end (mask at the file end) the end is glided onto the start instead (LOOP-SEAM-01). The original stays untouched. */
+/** @param {Float32Array} x @param {number} a First sample of the loop @param {number} b End, not included @param {number} sr @returns {import('../ts/melodic/melodicRender').SeamTest} */
 function __xenSeamTest(x, a, b, sr) {
   const n = b - a;
   if (n < 256) return { click: false };
@@ -556,7 +577,9 @@ function __xenSeamTest(x, a, b, sr) {
     levelRatio: lv
   };
 }
-function __xenSeamRegion(x, a, b, sr, /** @type {{ click: boolean; jump?: number; motion?: number; levelRatio?: number } | null} */ force = null) {
+/** The loop as its own piece of audio, repaired where needed.
+ * @param {Float32Array} x @param {number} a @param {number} b @param {number} sr @param {import('../ts/melodic/melodicRender').SeamTest | null} [force] Result of a test that was made before @returns {import('../ts/melodic/melodicRender').SeamRepair} */
+function __xenSeamRegion(x, a, b, sr, force = null) {
   const n = b - a,
     out = Float32Array.from(x.subarray(a, b));
   const t = force ?? __xenSeamTest(x, a, b, sr);
@@ -579,6 +602,7 @@ function __xenSeamRegion(x, a, b, sr, /** @type {{ click: boolean; jump?: number
   return { data: out, test: t, repaired: "glide" };
 }
 /* the same repair for every channel of a mask (decision taken once, on the mono sum, so L and R stay coherent) */
+/** @param {Float32Array[]} channels @param {Float32Array | null | undefined} mono @param {number} a @param {number} b @param {number} sr */
 function __xenSeamChannels(channels, mono, a, b, sr) {
   const t = __xenSeamTest(mono || channels[0], a, b, sr);
   return { channels: channels.map((c) => __xenSeamRegion(c, a, b, sr, t).data), test: t };
@@ -586,8 +610,8 @@ function __xenSeamChannels(channels, mono, a, b, sr) {
 globalThis.__xenSeamTest = __xenSeamTest;
 globalThis.__xenSeamRegion = __xenSeamRegion;
 globalThis.__xenSeamChannels = __xenSeamChannels;
-const __mlLoopFold = new WeakMap();
-function __mlFoldedLoop(/** @type {AudioBuffer} */ buffer, period) {
+const /** @type {WeakMap<AudioBuffer, { n: number, out: AudioBuffer }>} */ __mlLoopFold = new WeakMap();
+function __mlFoldedLoop(/** @type {AudioBuffer} */ buffer, /** @type {number} */ period) {
   const n = Math.round(period * buffer.sampleRate);
   if (n < 2 || buffer.length <= n + 1) return buffer;
   const hit = __mlLoopFold.get(buffer);
@@ -604,12 +628,13 @@ function __mlFoldedLoop(/** @type {AudioBuffer} */ buffer, period) {
     dst.set(src.subarray(0, n));
     for (let i = 0; i < tail; i++) dst[i] += src[n + i];
   }
-  const smooth = __xenLoopSeam(out, 0, n / buffer.sampleRate);
+  const smooth = /** @type {AudioBuffer} */ (__xenLoopSeam(out, 0, n / buffer.sampleRate));
   __mlLoopFold.set(buffer, { n, out: smooth });
   return smooth;
 }
+/** Starts a player for every stem. @param {Xen.LoopPlayback} playing @param {number} offset Seconds into the loop @param {number} when */
 function __mlLaunchStemSources(playing, offset, when) {
-  const starts = [];
+  const /** @type {AudioBufferSourceNode[]} */ starts = [];
   playing.stemSourceById = new Map();
   for (const [trackId, buffer] of playing.stemBuffers) {
     const source = playing.ctx.createBufferSource();
@@ -620,7 +645,7 @@ function __mlLaunchStemSources(playing, offset, when) {
     source.loop = true;
     source.loopStart = 0;
     source.loopEnd = Math.min(period, source.buffer.duration);
-    source.connect(playing.trackPanners?.get(trackId) ?? playing.stemGains.get(trackId));
+    source.connect(playing.trackPanners?.get(trackId) ?? /** @type {GainNode} */ (playing.stemGains.get(trackId)));
     source.start(when, localOffset);
     Mx(source);
     starts.push(source);
@@ -638,8 +663,9 @@ function __mlLaunchStemSources(playing, offset, when) {
  * With a lane selection the Dub Echo gets a companion stem in which only the ticked lanes play (dry, no hall), looping in step
  * with the drum stem on the same session clock and feeding the rack's echo input. All ticked: no companion (the bus feeds the echo). */
 /** Echo copy of the running drum stem: plays beside it until the drums change.
- * @type {{ playing: any, key: string, token: object, source: AudioBufferSourceNode | null, gain: GainNode | null } | null} */
+ * @type {{ playing: Xen.LoopPlayback, key: string, token: object, source: AudioBufferSourceNode | null, gain: GainNode | null } | null} */
 let __xenEchoComp = null;
+/** @param {Xen.RenderRequest | undefined} req @returns {import('../ts/live/drumMachine').DrumGrid | null} */
 function __xenDrumEchoLaneGrid(req) {
   // the same grid the drum preview renders: the request's own pattern, else the shared drum machine's live grid
   const bridge = typeof __mlSharedDrumMachine !== "undefined" ? __mlSharedDrumMachine : null;
@@ -651,6 +677,7 @@ function __xenDrumEchoLaneGrid(req) {
   g.useCustom = true;
   return g;
 }
+/** The same drums with only the chosen lanes. @param {Xen.RenderRequest} req @param {number} mask One bit for each lane */
 function __xenDrumEchoLaneRequest(req, mask) {
   const grid = __xenDrumEchoLaneGrid(req);
   if (!grid?.laneSteps) return null;
@@ -743,13 +770,13 @@ async function __xenDrumEchoCompanionSync() {
 }
 
 let /** @type {AudioContext | null} */ cP = null,
-  pS = [],
-  xx = null,
-  JM = 0,
-  iv = null,
-  __mlPhase = "idle";
-const __mlPhaseListeners = new Set();
-function __mlSetPhase(e) {
+  /** Every node of the previews; stopping releases them. @type {any[]} */ pS = [],
+  /** Pending drawing of the playhead. @type {number | null} */ xx = null,
+  /** Number of the newest playback. */ JM = 0,
+  /** The loop that is sounding. @type {Xen.LoopPlayback | null} */ iv = null,
+  /** @type {import('../ts/melodic/melodicRender').PlaybackPhase} */ __mlPhase = "idle";
+const /** @type {Set<(phase: import('../ts/melodic/melodicRender').PlaybackPhase) => void>} */ __mlPhaseListeners = new Set();
+function __mlSetPhase(/** @type {import('../ts/melodic/melodicRender').PlaybackPhase} */ e) {
   if (__mlPhase === e) return;
   __mlPhase = e;
   __mlPhaseListeners.forEach((t) => t(e));
@@ -759,8 +786,8 @@ function __mlSetPhase(e) {
  * A new audition cancels pending idle disposal and serializes against an
  * already-started suspension; it never touches the live-room AudioContext. */
 let __xenAuditionIdleVersion = 0,
-  __xenAuditionIdleTimer = null,
-  __xenAuditionSuspendJob = null,
+  /** @type {ReturnType<typeof setTimeout> | null} */ __xenAuditionIdleTimer = null,
+  /** @type {Promise<void> | null} */ __xenAuditionSuspendJob = null,
   __xenAuditionInUse = false;
 function __xenAuditionClaim() {
   __xenAuditionInUse = true;
@@ -861,13 +888,14 @@ function f9e() {
 function g9e() {
   return ((JM += 1), JM);
 }
+/** Is this still the newest playback? @param {number} e */
 function uP(e) {
   return e === JM;
 }
 function b9e() {
   return iv;
 }
-function y9e(e) {
+function y9e(/** @type {Xen.LoopPlayback} */ e) {
   iv = e;
 }
 function yA(e) {
@@ -925,6 +953,7 @@ function B$(/** @type {import('../ts/runtime/localFieldCurves').LocalFieldState[
   }
   return r;
 }
+/** @param {import('../ts/melodic/melodicRender').PitchBend} e */
 function D$(e) {
   const {
       param: t,
@@ -953,7 +982,7 @@ function D$(e) {
     g[y] = Math.max(
       20,
       Math.min(
-        Number.isFinite(e.maxFrequency) ? Math.max(20, Math.min(20000, e.maxFrequency)) : 12e3,
+        Number.isFinite(e.maxFrequency) ? Math.max(20, Math.min(20000, /** @type {number} */ (e.maxFrequency))) : 12e3,
         i * Math.pow(2, M / 12)
       )
     );
@@ -962,6 +991,7 @@ function D$(e) {
     t.setValueCurveAtTime(g, a, c),
     t.setValueAtTime(g[g.length - 1] ?? i, l));
 }
+/** The sound a figure brought along; null = the instrument plays. @param {Xen.ComposerNote} e @returns {import('../ts/live/rootFollowLoop').SynthNotePreset | null} */
 function x9e(e) {
   const t = e.carrierIntegralTimbre;
   if (
@@ -1045,7 +1075,8 @@ function M9e(e) {
   }
   return d;
 }
-function w9e(/** @type {Xen.SoundRequest} */ e) {
+/** Plays the lines of a figure. @param {import('../ts/melodic/melodicRender').FieldNote} e @returns {boolean} false = the note carries no figure */
+function w9e(e) {
   const {
       ctx: t,
       destination: n,
@@ -1073,7 +1104,7 @@ function w9e(/** @type {Xen.SoundRequest} */ e) {
     x = i + s + l + 0.04,
     A = Math.max(1, Math.min(192, f.voices.length));
   return (
-    f.voices.slice(0, A).forEach((M, v) => {
+    f.voices.slice(0, A).forEach((/** @type {import('../ts/forge/carrierField').CarrierFieldVoice} */ M, v) => {
       const w = i + Math.max(0, Math.min(1, M.startRatio)) * s,
         R = Math.max(
           M.geometryVersion === 1 ? 0.001 : 0.018,
@@ -1166,7 +1197,10 @@ function R9e(e) {
     chokeGroup: t.chokeGroup
   };
 }
-function N$(/** @type {AudioContext} */ e, /** @type {GainNode} */ t, n, r, a, o, i, s, /** @type {((event: any) => void) | null} */ l = null) {
+/** Schedules one note, live or offline.
+ * @param {AudioContext} e @param {GainNode} t @param {Xen.LoopComposer} n @param {Xen.ComposerNote} r @param {Xen.ComposerTrack} a
+ * @param {number} o Start of the loop @param {number} i Seconds per unit @param {import('../ts/melodic/melodicRender').InstrumentBank} s @param {import('../ts/melodic/melodicRender').RegisterNode | null} [l] */
+function N$(e, t, n, r, a, o, i, s, l = null) {
   if (Number.isFinite(r.carrierVoiceVolume))
     a = {
       ...a,
@@ -1208,13 +1242,13 @@ function N$(/** @type {AudioContext} */ e, /** @type {GainNode} */ t, n, r, a, o
     rawE = Math.min(
       rawY * 0.8,
       Number.isFinite(r.edgeFadeInMs)
-        ? Math.max(0.001, r.edgeFadeInMs / 1e3)
+        ? Math.max(0.001, /** @type {number} */ (r.edgeFadeInMs) / 1e3)
         : Math.max(k, d9e(r) * i || rawY * x)
     ),
     rawF = Math.min(
       rawY * 0.8,
       Number.isFinite(r.edgeFadeOutMs)
-        ? Math.max(0.001, r.edgeFadeOutMs / 1e3)
+        ? Math.max(0.001, /** @type {number} */ (r.edgeFadeOutMs) / 1e3)
         : Math.max(I, T$(r) * i || rawY * A)
     ),
     sampleBudget = __mlSampleAudibleBudget({
@@ -1415,11 +1449,11 @@ function N$(/** @type {AudioContext} */ e, /** @type {GainNode} */ t, n, r, a, o
           l?.(K));
       }));
 }
-function C9e(/** @type {BaseAudioContext} */ e, /** @type {GainNode} */ t, n, r, a) {
+function C9e(/** @type {BaseAudioContext} */ e, /** @type {GainNode} */ t, /** @type {Xen.RenderRequest} */ n, /** @type {number} */ r, /** @type {number} */ a) {
   if (!n.drumPattern || !n.drumKit) return;
   const o = IL({
     pattern: n.drumPattern,
-    bars: Math.max(1, n.bars),
+    bars: Math.max(1, /** @type {number} */ (n.bars)),
     segmentsPerBar: n.drumSegmentsPerBar ?? 16,
     segmentMarkers: n.drumSegmentMarkers
   });
@@ -1428,7 +1462,7 @@ function C9e(/** @type {BaseAudioContext} */ e, /** @type {GainNode} */ t, n, r,
     t,
     {
       ...n,
-      customDrumPattern: {
+      customDrumPattern: /** @type {import('../ts/live/drumMachine').DrumGrid} */ ({
         useCustom: !0,
         presetSource: n.drumPattern,
         bars: o.bars,
@@ -1439,13 +1473,13 @@ function C9e(/** @type {BaseAudioContext} */ e, /** @type {GainNode} */ t, n, r,
         laneSteps: Object.fromEntries(
           o.laneOrder.map((i) => [i, [...((o.laneSteps ?? {})[i] ?? [])]])
         )
-      }
+      })
     },
     r,
     a
   );
 }
-function O$(/** @type {BaseAudioContext} */ e, /** @type {GainNode} */ t, n, r, a) {
+function O$(/** @type {BaseAudioContext} */ e, /** @type {GainNode} */ t, /** @type {Xen.RenderRequest} */ n, /** @type {number} */ r, /** @type {number} */ a) {
   const o = n.drumKit;
   if (!n.customDrumPattern || !o) return;
   const i = D9(e, t),
@@ -1518,7 +1552,7 @@ function O$(/** @type {BaseAudioContext} */ e, /** @type {GainNode} */ t, n, r, 
       fireAt(c + j * subDt, 0.74 + 0.26 * (j / (ratch - 1)), j === ratch - 1 ? 1 : subDec);
   });
 }
-function _$(/** @type {BaseAudioContext} */ e, /** @type {GainNode} */ t, n, r, a) {
+function _$(/** @type {BaseAudioContext} */ e, /** @type {GainNode} */ t, /** @type {Xen.RenderRequest} */ n, /** @type {number} */ r, /** @type {number} */ a) {
   if (n.customDrumPattern?.useCustom) {
     O$(e, t, n, r, a);
     return;
@@ -1530,7 +1564,7 @@ function _$(/** @type {BaseAudioContext} */ e, /** @type {GainNode} */ t, n, r, 
  * the rendered loop (it is never choked at the next step, nor scheduled on main thread).
  * Sample originals remain in IndexedDB, never inside the grid/scratchpad.
  */
-const __f52RawDecodedCache = new Map();
+const /** @type {Map<string, AudioBuffer>} */ __f52RawDecodedCache = new Map();
 let __f52RawDecodedBytes = 0,
   __f52RawDecodedEpoch = 0;
 if (typeof window !== "undefined")
@@ -1538,7 +1572,7 @@ if (typeof window !== "undefined")
     const id = event?.detail?.sampleId;
     __f52RawDecodedEpoch++;
     if (id && __f52RawDecodedCache.has(id)) {
-      const old = __f52RawDecodedCache.get(id);
+      const old = /** @type {AudioBuffer} */ (__f52RawDecodedCache.get(id));
       __f52RawDecodedBytes -= old.length * old.numberOfChannels * 4;
       __f52RawDecodedCache.delete(id);
     } else if (!id) {
@@ -1546,7 +1580,7 @@ if (typeof window !== "undefined")
       __f52RawDecodedBytes = 0;
     }
   });
-function __f52CacheDecoded(id, /** @type {AudioBuffer} */ decoded) {
+function __f52CacheDecoded(/** @type {string} */ id, /** @type {AudioBuffer} */ decoded) {
   const bytes = decoded.length * decoded.numberOfChannels * 4;
   if (bytes > 32 * 1024 * 1024) return;
   const previous = __f52RawDecodedCache.get(id);
@@ -1555,14 +1589,14 @@ function __f52CacheDecoded(id, /** @type {AudioBuffer} */ decoded) {
   __f52RawDecodedCache.set(id, decoded);
   __f52RawDecodedBytes += bytes;
   while (__f52RawDecodedBytes > 32 * 1024 * 1024) {
-    const first = __f52RawDecodedCache.keys().next().value,
-      old = __f52RawDecodedCache.get(first);
+    const first = /** @type {string} */ (__f52RawDecodedCache.keys().next().value),
+      old = /** @type {AudioBuffer} */ (__f52RawDecodedCache.get(first));
     __f52RawDecodedCache.delete(first);
     __f52RawDecodedBytes -= old.length * old.numberOfChannels * 4;
   }
 }
-async function __f52PrepareDrumRaw(grid, /** @type {BaseAudioContext} */ ctx) {
-  const decoded = new Map();
+async function __f52PrepareDrumRaw(/** @type {import('../ts/live/drumMachine').DrumGrid | null | undefined} */ grid, /** @type {BaseAudioContext} */ ctx) {
+  const /** @type {Map<string, AudioBuffer>} */ decoded = new Map();
   if (!grid?.sampleSlots) return decoded;
   for (const lane of __f52SampleLanes) {
     const id = grid.sampleSlots[lane]?.id;
@@ -1586,7 +1620,10 @@ async function __f52PrepareDrumRaw(grid, /** @type {BaseAudioContext} */ ctx) {
   }
   return decoded;
 }
-function __f52BlendDrumRaw(/** @type {AudioBuffer} */ buffer, grid, cycleSec, decodedById, drumLevel = 1, /** @type {any[] | null} */ deferred = null) {
+/** Adds the own samples to rendered drums, in place.
+ * @param {AudioBuffer} buffer @param {import('../ts/live/drumMachine').DrumGrid | null | undefined} grid @param {number} cycleSec @param {Map<string, AudioBuffer>} decodedById
+ * @param {number} [drumLevel] @param {import('../ts/melodic/melodicRender').PendingLaneEq[] | null} [deferred] Collects the lanes whose equalizer has to be applied afterwards */
+function __f52BlendDrumRaw(buffer, grid, cycleSec, decodedById, drumLevel = 1, deferred = null) {
   if (!grid?.sampleSlots) return buffer;
   const tracks = __f52SampleLanes.filter(
     (lane) =>
@@ -1601,8 +1638,8 @@ function __f52BlendDrumRaw(/** @type {AudioBuffer} */ buffer, grid, cycleSec, de
     buffer.getChannelData(Math.min(1, buffer.numberOfChannels - 1))
   ];
   for (const lane of tracks) {
-    const slot = grid.sampleSlots[lane],
-      /** @type {AudioBuffer} */ decoded = decodedById.get(slot.id);
+    const /** @type {import('../ts/melodic/melodicRender').DrumSampleSlot} */ slot = grid.sampleSlots[lane],
+      decoded = decodedById.get(slot.id);
     if (!decoded) continue;
     const eqOn = __f52EQActive(slot.eq);
     const laneOutput = eqOn ? [new Float32Array(frameCount), new Float32Array(frameCount)] : output;
@@ -1700,6 +1737,7 @@ function __f52BlendDrumRaw(/** @type {AudioBuffer} */ buffer, grid, cycleSec, de
   return buffer;
 }
 
+/** @param {any} error @param {Xen.PlayRequest} request @param {string} phase */
 function melodicPreparationError(error, request, phase) {
   if (error?.name === "AbortError" || error?.melodicPreparation) return error;
   const selected = new Set(request.trackIds ?? []),
@@ -1728,6 +1766,7 @@ function melodicPreparationError(error, request, phase) {
     { melodicPreparation: detail }
   );
 }
+/** Renders a mix. @param {Xen.RenderRequest} e @param {import('../ts/melodic/melodicRender').RenderOptions} [t] @returns {Promise<AudioBuffer>} */
 async function z$(e, t = {}) {
   e = __mlResolveCustomRequest(e);
   let phase = "offline buffer allocation";
@@ -1753,7 +1792,7 @@ async function z$(e, t = {}) {
     /** @type {any} */
     let ctx = new OfflineAudioContext(initialChannels, frames, rate);
     phase = "instrument preparation";
-    const sources = await SW(e, ctx);
+    const /** @type {Xen.InstrumentBank} */ sources = await SW(e, ctx);
     assertInstrumentPreparationActive(e.signal);
     const rawGrid = !region && !t.excludeDrums ? e.customDrumPattern : null;
     const raw = rawGrid?.sampleSlots ? await __f52PrepareDrumRaw(rawGrid, ctx) : null;
@@ -1805,7 +1844,7 @@ async function z$(e, t = {}) {
     const rendered = await ctx.startRendering();
     assertInstrumentPreparationActive(e.signal);
     if (raw?.size) {
-      const staticEQTasks = [];
+      const /** @type {import('../ts/melodic/melodicRender').PendingLaneEq[]} */ staticEQTasks = [];
       __f52BlendDrumRaw(
         rendered,
         rawGrid,
@@ -1821,11 +1860,12 @@ async function z$(e, t = {}) {
     throw melodicPreparationError(error, e, phase);
   }
 }
+/** The mix as a WAV file. @param {Xen.RenderRequest} e @param {import('../ts/melodic/melodicRender').RenderOptions & { exactDurationSec?: number }} [t] @returns {Promise<Blob>} */
 async function j$(e, t) {
   const /** @type {AudioBuffer} */ n = await __mlRenderCached(e, t ?? {}),
     duration = t?.exactDurationSec;
-  if (!(Number.isFinite(duration) && duration > 0)) return lg(n);
-  const frames = Math.max(1, Math.round(duration * n.sampleRate));
+  if (!(Number.isFinite(duration) && /** @type {number} */ (duration) > 0)) return lg(n);
+  const frames = Math.max(1, Math.round(/** @type {number} */ (duration) * n.sampleRate));
   if (frames > n.length)
     throw new Error(
       `Melodic Loop renderer produced ${n.length} frames, ${frames} are required for exact bar length.`
@@ -1839,6 +1879,7 @@ async function j$(e, t) {
     getChannelData: (channel) => n.getChannelData(channel)
   });
 }
+/** Plays a composition, a track or one note. @param {Xen.PlayRequest} e @returns {Promise<boolean>} false = it was stopped or replaced before it began */
 async function hh(e) {
   e = __mlResolveCustomRequest(e);
   try {
@@ -1848,6 +1889,7 @@ async function hh(e) {
     throw melodicPreparationError(error, e, "playback preparation");
   }
 }
+/** @param {Xen.PlayRequest} e @returns {Promise<boolean>} */
 async function __mlPlayWithPreparation(e) {
   // Single-note auditions remain live Nodal Worklet synthesis. The composed loop
   // uses exactly the same already-present, deterministic per-track PCM stem
@@ -1889,7 +1931,7 @@ async function __mlPlayWithPreparation(e) {
       !e.composer.tracks.every((track) => track.enabled === (track.id === __mlSoloTrackId))
     )
       __mlSoloTrackId = null;
-    const stems = new Map();
+    const /** @type {Map<string, AudioBuffer>} */ stems = new Map();
     for (const trackId of trackIds) {
       const buffer = await __mlGetStem(e, trackId);
       if (!uP(n)) return false;
@@ -1908,8 +1950,8 @@ async function __mlPlayWithPreparation(e) {
     master.__f49PreviewMaster = true;
     master.connect(safeDest);
     Mx(master);
-    const gains = new Map(),
-      trackPanners = new Map();
+    const /** @type {Map<string, GainNode>} */ gains = new Map(),
+      /** @type {Map<string, StereoPannerNode>} */ trackPanners = new Map();
     for (const [id] of stems) {
       const gain = t.createGain();
       const slot = e.composer.tracks.find((track) => track.id === id);
@@ -1923,7 +1965,7 @@ async function __mlPlayWithPreparation(e) {
         active
           ? id === "__drums__"
             ? 1
-            : Math.max(0, Math.min(1, Number.isFinite(slot?.volume) ? slot.volume : 0.8)) / 0.8
+            : Math.max(0, Math.min(1, Number.isFinite(slot?.volume) ? /** @type {Xen.ComposerTrack} */ (slot).volume : 0.8)) / 0.8
           : 0,
         start
       );
@@ -1951,11 +1993,11 @@ async function __mlPlayWithPreparation(e) {
       ? Math.max(0.25, cD(e) || i)
       : Math.max(0.25, Math.max(1, e.composer.bars || 1) * sD(e));
     const safeStartStep = Number.isFinite(e.startStep)
-      ? ((e.startStep % Math.max(1, r)) + Math.max(1, r)) % Math.max(1, r)
+      ? ((/** @type {number} */ (e.startStep) % Math.max(1, r)) + Math.max(1, r)) % Math.max(1, r)
       : 0;
     const startOffsetSec =
       totalDurationSec > 0 ? (safeStartStep / Math.max(1, r)) * totalDurationSec : 0;
-    const session = {
+    const /** @type {Xen.LoopPlayback} */ session = {
       drumRenderRequest: JSON.parse(JSON.stringify(e)),
       token: n,
       ctx: t,
@@ -1998,7 +2040,7 @@ async function __mlPlayWithPreparation(e) {
     const __vc = globalThis.__XenVisualClock,
       __vclk = __vc ? __vc.create(t, start) : null;
     let __anchoredStartTime = start;
-    const tick = (rafTs) => {
+    const tick = (/** @type {number} */ rafTs) => {
       const current = b9e();
       if (!current || current.token !== n) return;
       if (__vc && __vclk && current.startTime !== __anchoredStartTime) {
@@ -2046,7 +2088,7 @@ async function __mlPlayWithPreparation(e) {
     ? p
         .get(
           yW(
-            e.composer.tracks.find((track) => track.id === g.trackId),
+            /** @type {Xen.ComposerTrack} */ (e.composer.tracks.find((track) => track.id === g.trackId)),
             g
           )
         )
@@ -2061,7 +2103,7 @@ async function __mlPlayWithPreparation(e) {
   (d?.(g ? Ax(e.composer, g) : 0), e.onGlobalPlayheadRatio?.(0));
   const __vc1 = globalThis.__XenVisualClock,
     __vclk1 = __vc1 ? __vc1.create(t, f) : null;
-  const v = (rafTs) => {
+  const v = (/** @type {number} */ rafTs) => {
     if (!uP(n)) return;
     const w = xz(t);
     if (w >= M) {
@@ -2082,7 +2124,8 @@ async function __mlPlayWithPreparation(e) {
   typeof requestAnimationFrame < "u" && yA(requestAnimationFrame(v));
   return !0;
 }
-async function P9e(/** @type {Xen.Props<'loopComposer'>} */ e) {
+/** The active tracks as a finished loop. @param {Xen.Props<'loopComposer'> & { material: { name: string, bpm: number } }} e @returns {Promise<import('../ts/melodic/melodicRender').RenderedLoop>} */
+async function P9e(e) {
   const { loopComposer: t, material: n } = e,
     r = t.activeTrackIds.filter((c) => Bo(t, c)?.enabled),
     a = r.length > 0 ? r : t.tracks.filter((c) => c.enabled).map((c) => c.id);
@@ -2109,7 +2152,8 @@ async function P9e(/** @type {Xen.Props<'loopComposer'>} */ e) {
     safeName: name
   };
 }
-function I9e(/** @type {Xen.Props<'loopComposer'>} */ e) {
+/** What the material library is told about such a loop. @param {{ material: { name: string, role?: string, bpm: number }, loopComposer: Xen.LoopComposer, rendered: import('../ts/melodic/melodicRender').RenderedLoop, handoff: any, referenceBpm?: number }} e */
+function I9e(e) {
   const { material: t, loopComposer: n, rendered: r, handoff: a } = e;
   return {
     name: t.name,
@@ -2137,6 +2181,8 @@ function I9e(/** @type {Xen.Props<'loopComposer'>} */ e) {
   };
 }
 /* xen-lazy:canonical */
+/** The note as Root Follow plays it; a note with a figure becomes one note for each line.
+ * @param {Record<string, any>} e @param {import('../ts/forge/carrierField').CarrierIntegralField | null | undefined} t @param {number} n Pitch 1:1 */
 function F9e(e, t, n) {
   if (!t || e.renderSourceKind !== "synth-live") return [e];
   if (!t.voices.length) return [];
@@ -2282,6 +2328,7 @@ function L9e(/** @type {Xen.Props<'loopComposer'>} */ e) {
     }
   };
 }
+/** @returns {Promise<import('../ts/melodic/melodicRender').RenderedLoop>} */
 async function VR(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e) {
   return P9e({
     loopComposer: e.loopComposer,
@@ -2388,7 +2435,8 @@ const y7e = [
     zeroColor: "#164e63"
   }
 ];
-function Mz(/** @type {HTMLCanvasElement} */ e, t, n, r = 360) {
+/** Pointer position → place in the curve. @param {HTMLCanvasElement} e @param {number} t @param {number} n */
+function Mz(e, t, n, r = 360) {
   const a = e.getBoundingClientRect(),
     o = PF(e),
     i = ((t - a.left) / Math.max(1, a.width)) * e.width,
@@ -2400,7 +2448,8 @@ function Mz(/** @type {HTMLCanvasElement} */ e, t, n, r = 360) {
     f = Math.max(0, Math.min(p, Math.round(l * p)));
   return { ratio: l, value: d, index: f, plotWidth: o.usableW, plotHeight: o.usableH };
 }
-function S7e(e, /** @type {import('../ts/runtime/localFieldCurves').LocalFieldState} */ t, n, r) {
+/** Which of the two end handles is under the pointer? @param {HTMLCanvasElement} e @param {import('../ts/runtime/localFieldCurves').LocalFieldState} t @param {number} n @param {number} r @returns {'left' | 'right' | null} */
+function S7e(e, t, n, r) {
   const a = e.getBoundingClientRect(),
     o = PF(e),
     i = ((n - a.left) / Math.max(1, a.width)) * e.width,
@@ -2416,6 +2465,7 @@ function S7e(e, /** @type {import('../ts/runtime/localFieldCurves').LocalFieldSt
     x = Math.abs(i - p) <= l && Math.abs(s - g) <= c;
   return y ? "left" : x ? "right" : null;
 }
+/** @param {number[]} e */
 function v7e(e) {
   return e.length
     ? e
@@ -2427,6 +2477,7 @@ function v7e(e) {
         .join(" ")
     : "";
 }
+/** @param {number[]} e */
 function A7e(e) {
   return e.reduce((n, r) => Math.max(n, Math.abs(r)), 0) < 0.02 ? "Neutral" : "Geformt";
 }
@@ -2450,13 +2501,13 @@ function G$({
   showGrid: __showGrid = true
 }) {
   const s = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
-    l = P.useRef(new Map()),
+    l = P.useRef(/** Older states of every curve, by `historyKey`. @type {Map<string, import('../ts/runtime/localFieldCurves').LocalFieldState[]>} */ (new Map())),
     [__localMode, d] = P.useState("morph"),
     [__localSize, f] = P.useState(__eqView ? 42 : 122),
     [__localIntensity, g] = P.useState(0.58),
     [__localHardness, x] = P.useState(0),
     [__localFluidity, M] = P.useState(1),
-    [v, w] = P.useState(null),
+    [v, w] = P.useState(/** What the pointer that is down is doing. @type {any} */ (null)),
     [R, k] = P.useState(/** @type {{ ratio: number; value: number } | null} */ ({ ratio: 0.5, value: 0 })),
     I = P.useMemo(() => {
       const G = Zr(e);
