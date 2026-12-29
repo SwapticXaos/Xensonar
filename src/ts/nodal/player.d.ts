@@ -13,6 +13,7 @@
 
 import type { HoldClock } from '../live/holdGesture';
 import type { NodalInstrument } from './instrument';
+import type { NodalAdmissionTicket } from './nodal';
 import type { HoldPcmIdentity, LanePlacement } from './playerMessages';
 import type { NodalPlan, NodalVoiceOptions } from './nodalPlan';
 import type { PitchPreparation, PitchPreparationReport } from './preparation';
@@ -196,7 +197,7 @@ export interface NoteHandle {
 
 /** A note of this player, from sending it until 'ended' or 'rejected'. */
 export interface ActiveNote {
-  ticket: VoiceTicket;
+  ticket: NodalAdmissionTicket;
   lane: string;
   traceId: any;
   startSec: number;
@@ -335,7 +336,7 @@ export interface PendingCapture {
   planId: string;
   planKey: string;
   /** Key it will be stored under. */
-  key: string | null;
+  key: string;
   frequency: number;
 }
 

@@ -83,13 +83,22 @@ export interface PitchFamily {
   entries: Map<number, Coefficients[]>;
   gridEntries?: Map<number, Coefficients[]>;
   /** Voice that never sounds; it computes the coefficients. */
-  builder: ReusableVoice | null;
+  builder: KernelVoice | null;
   template: VoiceTemplate | null;
 }
 
 /** A voice of 'coupled-modal-v1' or '-v2': can be reset and used again. */
 export interface ReusableVoice extends NodalVoice {
   reset(options?: NodalVoiceOptions): void | boolean;
+}
+
+/** … that computes, instead of playing stored PCM. */
+export interface KernelVoice extends ReusableVoice {
+  /** What other voices of the same instrument can take over from it. */
+  getTemplate(): VoiceTemplate;
+  /** Keeps the coefficients of its current pitch. */
+  rememberPitch(bank: PitchBank): void;
+  snapshot(): any;
 }
 
 /* --- The worker --- */
@@ -190,16 +199,22 @@ export interface RenderRequest {
   holdAttackFrames?: number;
 }
 
-/** The worker does not send the sample rate back, although `render()` returns it. */
+export interface RenderedByWorker {
+  type: 'rendered';
+  pcm?: Float32Array;
+  left?: Float32Array;
+  right?: Float32Array | null;
+  /** Never sent, although `render()` returns it and two receivers in the player ask for it. */
+  sampleRate?: undefined;
+  message?: undefined;
+}
+
 export type RenderAnswer =
-  | { type: 'rendered'; pcm?: Float32Array; left?: Float32Array; right?: Float32Array | null; message?: undefined }
+  | RenderedByWorker
   | { type: 'error'; message: string };
 
-/** Result of `render()`: `left` and `right` only from kernel version 2, `pcm` is their sum or the mono sound. */
-export interface RenderedNote {
-  pcm: Float32Array;
-  left?: Float32Array;
-  right?: Float32Array;
-  sampleRate: number;
-  snapshot?: any;
-}
+/** Result of `render()`. Kernel version 2 renders stereo; `pcm` is then the mono mix of the two. */
+export type RenderedNote = { pcm: Float32Array; sampleRate: number; snapshot: any } & (
+  | { left: Float32Array; right: Float32Array }
+  | { left?: undefined; right?: undefined }
+);

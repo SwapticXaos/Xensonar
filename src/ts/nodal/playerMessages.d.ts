@@ -202,7 +202,7 @@ export type FromProcessor =
   /** Accepted, not yet audible: the start may lie in the future. */
   | { type: 'started'; id: VoiceId; backend: 'pcm' | 'dsp' }
   /** Not accepted: 'late', 'voice capacity', 'plan missing', 'too far ahead' … The player drops it, it is never repeated. */
-  | { type: 'rejected'; id: VoiceId; reason: string }
+  | { type: 'rejected'; id: VoiceId; reason: string; message?: undefined }
   /** The voice has become cheaper (only its tail is left, or it now plays a prepared attack). */
   | { type: 'cost'; id: VoiceId; cost: number }
   /** The slot is free: only now the player gives its ticket back. */

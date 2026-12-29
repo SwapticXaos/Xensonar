@@ -377,7 +377,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
               bank.building=false;
               this.port.postMessage({type:'ready',id:data.id});
             }
-          } else if(data.type==='pitches'){const bank=this.plans.get(data.id);if(bank&&bank.reusable){if(data.prepared)dsp.installPrepared(bank.plan,data.prepared,rate);else dsp.preparePitches?.(bank.plan,data.frequencies,rate);}
+          } else if(data.type==='pitches'){const bank=this.plans.get(data.id);if(bank&&bank.reusable){if(data.prepared)dsp.installPrepared(bank.plan,data.prepared,rate);else dsp.preparePitches?.(bank.plan,/** @type {number[]} */ (data.frequencies),rate);}
           } else if (data.type === 'reclaim-pressure') {
             if(Number.isFinite(data.cost)&&data.cost>0&&data.cost<=this.maxCost){
               this.reclaimNeed=Math.max(this.reclaimNeed,data.cost);this.reclaimUntil=frameNow()+Math.round(rate*.5);
