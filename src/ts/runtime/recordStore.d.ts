@@ -116,9 +116,9 @@ export interface CompactPcmApi {
   sparseMonoHash(asset: any): string;
   stripWaveHistory(asset: any, dropWholeMeta?: boolean): any;
   /** More than two seconds outside of the mask, and the mask covers less than 85 % of the recording. */
-  shouldTrimDonorAsset(asset: any, range: SecondsRange | null | undefined): boolean;
+  shouldTrimDonorAsset(asset: any, range: Partial<SecondsRange> | null | undefined): boolean;
   /** null = not worth it. */
-  trimDonorAssetForSelection(asset: any, range: SecondsRange | null | undefined): TrimmedAsset | null;
+  trimDonorAssetForSelection(asset: any, range: Partial<SecondsRange> | null | undefined): TrimmedAsset | null;
 }
 
 export interface SecondsRange {
@@ -181,7 +181,8 @@ export interface LoadedDonor {
 /** What the material room shows at the moment "Save Current Selection" is pressed. */
 export interface DonorDraft {
   source: { sourceAsset: any; durationSec?: number; label?: string; [detail: string]: any };
-  selection: DonorSelection;
+  /** A missing number counts as 0. */
+  selection: { fineLoopRange: Partial<SecondsRange>; detailViewport?: Partial<SecondsRange>; [detail: string]: any };
   readMode?: string;
   sourceAdapterId?: string;
 }
@@ -289,4 +290,96 @@ export interface DonorPackageBridge {
   unpack(value: any): any;
   getRecord: RecordStore['get'];
   putRecords: RecordStore['putMany'];
+}
+
+/* --- Samples as donors: one sound, two roles --- */
+
+/** What the bridge needs from the two libraries (src/storage/04_sample_donor_bridge.js). */
+export interface SampleDonorPorts {
+  listSamples(): Promise<SampleRecord[]>;
+  getSample(id: string): Promise<SampleRecord | null>;
+  decodeAudio(row: SampleRecord): Promise<StoredAsset>;
+  /** Presets, or rows with a preset in `value`. */
+  listDonors(): Promise<(DonorPreset | DonorRow)[]>;
+  getDonor(key: string): Promise<DonorRow | null>;
+  putDonor(row: DonorRow): Promise<void>;
+  /** Stores the sound as an asset of its own and points these donors to it: their sample is about to be deleted. */
+  promote?(presets: DonorPreset[], pcm: SampleSound): Promise<void>;
+}
+/** A decoded sample that still knows where it comes from. */
+export type SampleSound = StoredAsset & { __melodicSampleId: string };
+
+/** Props of the donor library inside the material room. */
+export interface DonorLibraryPanelProps {
+  React: import('./react').ReactApi;
+  jsx: import('./react').JsxRuntime;
+  source: DonorDraft['source'] | null;
+  selection: DonorSelection | null;
+  readMode?: string;
+  sourceAdapterId?: string;
+  disabled?: boolean;
+  externalOpen?: boolean;
+  /** A new value reads both libraries again. */
+  refreshToken?: any;
+  /** `activate`: use the timbre at once instead of only showing the recording. */
+  onLoad(donor: LoadedDonor, activate: boolean): any;
+  onPreview(donor: LoadedDonor): any;
+  /* The same three by id: the owner then loads the donor itself. */
+  onActivate?(id: string): any;
+  onLoadSelection?(id: string): any;
+  onPreviewSelection?(id: string): any;
+  onStopPreview?(): void;
+  onClose?(): void;
+}
+
+/** Exports of src/storage/01_donor_library.js (`__DonorLibraryF36`). */
+export interface DonorLibraryModule {
+  donorLibrary: DonorLibrary;
+  /** "asset:" + fingerprint. The material room uses the same formula, so the same sound is stored once. */
+  materialAssetId(asset: StoredAsset): string;
+  createDonorLibrary(storage: DonorStorage, ports: { loadLinkedSample(assetId: string): Promise<StoredAsset> }): DonorLibrary;
+  DonorLibraryPanel(props: DonorLibraryPanelProps): import('./react').ReactNode;
+  sampleBrowse: Readonly<{
+    letters: string[];
+    bucket(name: unknown): string;
+    browse<Row extends { id: string; name: string }>(rows: Row[], query: unknown, letter: string, mode: 'donor' | string): Row[];
+  }>;
+}
+/** The record store under the shorter names the donor library uses. */
+export type DonorStorage = Pick<RecordStore, 'get' | 'has' | 'put'> & {
+  putLarge?: RecordStore['putLarge'];
+  list: RecordStore['listPrefix'];
+  del: RecordStore['delete'];
+};
+
+/** Turns the saved state of the Forge into a part of a JSON package and back (src/storage/03_forge_packages.js). */
+export interface ForgePackageBridge {
+  exportState(): Promise<ForgeStateArchive>;
+  prepareState(payload: unknown, mode: ImportMode): PreparedForgeImport | null;
+  commitPrepared(prepared: PreparedForgeImport | null): Promise<ForgeImportResult | null>;
+  importState(payload: unknown, mode: ImportMode): Promise<ForgeImportResult | null>;
+}
+/** The two sources of a saved Forge state that need their sound from the asset rows. */
+export interface ForgeStateValue {
+  mainSource?: { assetId?: string } | null;
+  donorSource?: { assetId?: string } | null;
+  [detail: string]: any;
+}
+
+/** Links between samples and donors (`__F3569SampleDonor`). */
+export interface SampleDonorBridge {
+  /** By name. */
+  listSamples(): Promise<SampleRecord[]>;
+  /** The whole sample as a donor. */
+  loadSample(id: string): Promise<LoadedDonor>;
+  loadLinkedPreset(preset: Pick<DonorPreset, 'assetId'> & Partial<DonorPreset>): Promise<LoadedDonor>;
+  /** Answers with the donor that exists already, if there is one. */
+  addToDonors(sample: Pick<SampleRecord, 'id'>, options?: { name?: string }): Promise<DonorPreset>;
+  /** Number of donors that got a sound of their own. */
+  detachBeforeSampleDelete(id: string): Promise<number>;
+  /** Throws when a donor of the package needs a sample the package does not contain. */
+  validatePackageSampleRefs(archive: any): void;
+  rebindImportedLinks(donorIds: string[], idMap: Map<string, string>): Promise<number>;
+  sampleIdFromAsset(assetId: unknown): string | null;
+  isLinked(assetId: unknown): boolean;
 }

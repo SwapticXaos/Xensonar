@@ -15,6 +15,7 @@ import type {
 } from '../runtime/carrierBodyProfiles';
 import type { HarmonicXploreSelection } from '../runtime/harmonicXploreLens';
 import type { ForgeViewportState, ForgeWaveformMix, MaterialExportState } from './forgeStateReducers';
+import type { HistoryStep, HistoryUsage, ProjectSnapshot } from './projectSnapshot';
 
 /** A small store: read with `getState`, change with `setState` (a patch, not a whole state), listen with `subscribe`. */
 export interface Store<State> {
@@ -160,8 +161,8 @@ export interface ForgeWorkspaceState extends ForgeStampState {
   /** Settings of the active tool; `toolProfiles` keeps those of the others. */
   toolSettings: BrushToolProfile;
   toolProfiles: Record<string, BrushToolProfile>;
-  undoStack: any[];
-  redoStack: any[];
+  undoStack: HistoryStep[];
+  redoStack: HistoryStep[];
   lineStart: any;
   lastCommitDomain: string;
   forge3EditTarget: string;
@@ -205,11 +206,12 @@ export interface ForgeWorkspaceActions {
   pushUndo(): void;
   undo(): void;
   redo(): void;
-  getHistoryUsage(): { bytes: number; maxBytes: number; maxEntries: number; undoEntries: number; redoEntries: number };
+  getHistoryUsage(): HistoryUsage;
   clearCanvas(): void;
   resetForgeMainPath(): void;
-  createProjectSnapshot(): any;
-  loadProjectSnapshot(snapshot: any): void;
+  createProjectSnapshot(): ProjectSnapshot;
+  /** Checks the snapshot first and throws when it does not fit; the open figure then stays. */
+  loadProjectSnapshot(snapshot: unknown): void;
   applyHarmonizer(mode: any, options?: any): void;
 
   setActiveTool(toolId: string): void;

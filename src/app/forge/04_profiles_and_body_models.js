@@ -858,6 +858,7 @@ const {
   } = __XenTs_carrierBodyProfiles,
   CR = __XenTs_carrierBodyProfiles.normalizeBrushProfiles,
   gDe = CR;
+/** @returns {import('../../ts/forge/projectSnapshot').ProjectSnapshot} */
 function bDe(/** @type {Xen.ForgeWorkspace} */ e) {
   return {
     carrierDetune: __forgeDetuneAmount(e.spectralData.carrierDetune),
@@ -906,6 +907,7 @@ function bDe(/** @type {Xen.ForgeWorkspace} */ e) {
     carrierIntegralHarmonicXplore: oi(e.carrierIntegralHarmonicXplore)
   };
 }
+/** @param {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} set @param {() => Xen.ForgeWorkspace} get @param {unknown} input */
 function yDe(set, get, input) {
   const prepared = __ForgeProjectSnapshot.prepare(input, get()),
     n = prepared.snapshot;
@@ -1086,7 +1088,7 @@ class xDe {
   traceBias = new Float32Array(0);
   initialized = !1;
   sourceSignature = "none";
-  /** @type {import('../../ts/forge/forgeState').StampMeta | null} */
+  /** @type {import('../../ts/forge/projectSnapshot').BodyPiece | null} */
   stampMeta = null;
   resize(t, n) {
     (this.width === t && this.height === n && this.bodyMass.length === t * n) ||
@@ -1311,7 +1313,7 @@ class xDe {
       E = Math.sin(-l.rotation),
       F = n.width / 2,
       L = n.height / 2,
-      B = /** @type {Required<import('../../ts/forge/forgeState').StampMeta>} */ (this.stampMeta);
+      B = this.stampMeta;
     for (let O = 0; O < x; O++)
       for (let T = 0; T < y; T++) {
         const _ = T - A,
@@ -1587,8 +1589,9 @@ class xDe {
             (this.bodyMass[T] = Math.max(this.bodyMass[T], t.get(B, O))));
       }
   }
+  /** @returns {import('../../ts/forge/projectSnapshot').BodySnapshot} */
   captureSnapshot() {
-    const t = (/** @type {Required<import('../../ts/forge/forgeState').StampMeta> | null} */ n) =>
+    const t = (/** @type {import('../../ts/forge/projectSnapshot').BodyPiece | null} */ n) =>
       n
         ? {
             width: n.width,
@@ -1616,10 +1619,10 @@ class xDe {
       traceBias: this.traceBias.slice(),
       initialized: this.initialized,
       sourceSignature: this.sourceSignature,
-      stampMeta: t(/** @type {any} */ (this.stampMeta))
+      stampMeta: t(this.stampMeta)
     };
   }
-  restoreSnapshot(t) {
+  restoreSnapshot(/** @type {import('../../ts/forge/projectSnapshot').BodySnapshot} */ t) {
     ((this.width = t.width),
       (this.height = t.height),
       (this.bodyMass = t.bodyMass.slice()),

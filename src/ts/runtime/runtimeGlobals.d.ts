@@ -81,13 +81,13 @@ declare global {
 
   // Forge project snapshot external helpers (05_project_snapshots.js)
   var Sw: (buf: ArrayBufferLike) => string;
-  var xDe: new () => { restoreSnapshot: (body: any) => void };
+  var xDe: new () => import('../forge/projectSnapshot').BodySnapshot & { restoreSnapshot(body: import('../forge/projectSnapshot').BodySnapshot): void };
   var CR: (raw: any) => Record<string, any>;
   var qr: (tool: string, profile: any) => any;
   var cc: (segments: any) => any;
   var nR: (markers: any, segments: any) => any;
   var yu: (segments: any) => any;
-  var __forgeRestoreViewport: (vp: any) => any;
+  var __forgeRestoreViewport: (view: any) => import('../forge/forgeStateReducers').ForgeViewportState;
   var F0: (sel: any, fallback: any) => any;
   var Rg: (lab: any, fallback: any) => any;
   var oi: (hx: any, fallback?: any) => any;
@@ -128,16 +128,30 @@ declare global {
     sampleIdFromAsset: (id: any) => string | null;
   };
   var __F35613Archive: {
-    exportAssets: (...args: any[]) => Promise<any[]>;
-    packRowsAsync: (...args: any[]) => Promise<any[]>;
+    exportAssets: (
+      storage: Pick<import('./recordStore').RecordStore, 'get'>,
+      ids: Iterable<string>,
+      pack: (value: any) => any,
+      assertAsset: (value: any, id: string) => void,
+      missing: (id: string) => never
+    ) => Promise<import('./recordStore').PackedRow[]>;
+    packRowsAsync: (
+      rows: import('./recordStore').StoredRow[],
+      pack: (value: any) => any
+    ) => Promise<import('./recordStore').PackedRow[]>;
     assertMode: (mode: any, onFail: () => never) => void;
-    validateRows: (...args: any[]) => Set<string>;
+    /** Every row has a valid, unused key and a value; answers with all keys. */
+    validateRows: (
+      groups: [rows: any[], prefix: string][],
+      valid: (id: any, prefix: string) => boolean,
+      reject: (row?: any) => never
+    ) => Set<string>;
   };
-  var __DonorLibraryF36: { donorLibrary: import('./recordStore').DonorLibrary; materialAssetId: (asset: any) => string };
+  var __DonorLibraryF36: import('./recordStore').DonorLibraryModule;
   var __XenDonorLibrary: import('./recordStore').DonorLibrary;
   var gs: () => Promise<import('./recordStore').SampleRecord[]>;
   var gee: () => Promise<IDBDatabase>;
-  var Cg: (file: File) => Promise<any>;
+  var Cg: (file: File) => Promise<import('./recordStore').StoredAsset>;
 
   // Audio helpers & long-master / FLAC spool
   var ove: (

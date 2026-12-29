@@ -1,3 +1,5 @@
+/** Repairs the visible part of the width of a saved view.
+ * @param {any} view As it was saved. @returns {import('../../ts/forge/forgeStateReducers').ForgeViewportState} */
 function __forgeRestoreViewport(view={}){const valid=Number.isFinite(view.spanX)&&view.spanX>0&&view.spanX<=1;return {...view,autoFitX:valid?view.spanX>=.999999:true,spanX:valid?view.spanX:1,startX:valid?Math.max(0,Math.min(1-view.spanX,view.startX||0)):0}}
 
 // Display-only, data-resolution raster cache. Audio/Carrier fields are never resampled in place.

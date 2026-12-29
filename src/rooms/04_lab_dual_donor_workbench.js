@@ -105,7 +105,7 @@ function __f35637AutomaticRecipe(plan, sources) {
   };
   return __f35634Clean(recipe);
 }
-function __f35634PCM(/** @type {Xen.SourceAsset | null | undefined} */ asset, start = 0, duration = null) {
+function __f35634PCM(/** @type {Xen.SourceAsset | null | undefined} */ asset, start = 0, /** @type {number | null} */ duration = null) {
   const pcm = asset?.monoSamples?.length ? asset.monoSamples : asset?.leftSamples?.length ? asset.leftSamples : null;
   const sampleRate = Number(asset?.sampleRate) || 0;
   if (!pcm || !sampleRate || sampleRate < 8e3) throw new Error("This source has no readable PCM.");
