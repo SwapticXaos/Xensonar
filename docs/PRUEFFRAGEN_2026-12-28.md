@@ -42,20 +42,20 @@ Test: `tests/e2e/silent_answers.cjs`. Welche Räume `navigate` erlaubt, ist unve
 - **Frage 1:** Steht im Live Room ein Raster, das es nicht gibt, zeigt die App nur dessen Kennung. Laut Code (`Kp`) rechnet sie dann mit 12 gleichen Stufen. Künstlich ausgelöst, der Klang wurde nicht gemessen, und offen ist, ob eine geladene Session dorthin führt.
 - **Frage 6:** Die Archiv-Vorschau eines Melodic Loops spielt laut Code immer mit 120 BPM, weil `$n` kein Tempo weitergibt. An der App nicht geprüft.
 - **Frage 6:** 62 Stellen ergänzen eine fehlende Taktangabe mit 4. Nicht einzeln geprüft, viele sind vermutlich harmlos.
-- **Frage 4:** Fünf Mischwerte des Myzels ohne Regler: geprüft, siehe nächster Abschnitt. Offen ist nur noch der Zug auf 220 Hz.
+- **Frage 4:** Fünf Mischwerte des Myzels ohne Regler: geprüft, siehe nächster Abschnitt. Beide Funde sind behoben.
 - **Frage 5:** 36 Variablen werden aus einer fremden Datei beschrieben, siehe Bindungs-Audit.
 
 ## Myzel-Werte, geprüft am 28.12.2026
 
-Gemessen an der laufenden App, vor der Korrektur unten. Die frühere Aussage „mindestens vier wirken im Klang“ stimmt nur für einen Sonderfall.
+Gemessen an der laufenden App, vor den Korrekturen unten. Die frühere Aussage „mindestens vier wirken im Klang“ stimmt nur für einen Sonderfall.
 
 | Wert | Wirkt im normalen Betrieb? | Wirkung |
 |---|---|---|
-| `hybridBlend` (0,64) | Ja, in Art Installation | Zieht den Grundton des Brummens Richtung 220 Hz: bei 330 Hz um etwa 90 Cent, bei 420 Hz um etwa 150 Cent. Nur wenn der Bass-Grundton nicht fest eingestellt ist |
+| `hybridBlend` (0,64) | Ja, in Art Installation | Zog den Grundton des Brummens Richtung 220 Hz: bei 330 Hz um etwa 90 Cent, bei 420 Hz um etwa 150 Cent. Zieht jetzt nur noch zu einem aktiven Knoten. Nur wenn der Bass-Grundton nicht fest eingestellt ist |
 | `weaveBlend`, `constellationBlend`, `driveAmount` | Nein | Wirken nur auf die alte Myzel-Stimme, siehe unten |
 | `driveResponse` | Nein | Wird nirgends gelesen |
 
-- **Der Zielton ist ein Ersatzwert (Frage 1).** Gedacht war der stärkste Knoten im Feld. Die Knoten verlieren aber mit der Vorgabe `slimLayers` 0,8 schneller Energie, als der Ball sie auflädt (Grenze laut Formel etwa 0,36). Deshalb blieb das Ziel in allen Messungen auf der festen Vorgabe von 220 Hz, auch nach acht Ringwellen. Mit „Layer-Slimness“ auf 20 % übernahmen die Knoten: Das Ziel wechselte zwischen 248 und 413 Hz.
+- **Der Zielton war ein Ersatzwert (Frage 1), behoben.** Gedacht war der stärkste Knoten im Feld. Die Knoten verlieren aber mit der Vorgabe `slimLayers` 0,8 schneller Energie, als der Ball sie auflädt (Grenze laut Formel etwa 0,36). Deshalb blieb das Ziel in allen Messungen auf der festen Vorgabe von 220 Hz, auch nach acht Ringwellen. Mit „Layer-Slimness“ auf 20 % übernahmen die Knoten: Das Ziel wechselte zwischen 248 und 413 Hz. Seit dem 29.12.2026 gibt es ohne aktiven Knoten keinen Zug mehr: Der Grundton folgt dem Ball. Ein aktiver Knoten zieht wie bisher. Test: `tests/myzel_node_pull.test.cjs`.
 - **Klang ohne Schalter (Frage 4), behoben.** Wer in Art Installation das Tor öffnete und zu Nodal Sound Design wechselte, hörte das Brummen weiter. Mit Power kamen die alte Myzel-Stimme und der Resonanzkörper dazu, und einen Schalter gab es dort nicht. Jetzt schläft das Myzel beim Wechsel ein, und das Tor ist bei der Rückkehr geschlossen. Test: `tests/e2e/nodal_sounddesign_silent.cjs`.
 - **Ergänzung zu `PATCH_DEAD-MYZEL-01.md`:** Dort entfernt wurde nur die Farbstimme `vpe`. Die ältere Stimme, die der Rhythmus-Takt steuert (`applyMyzelLayerStep`), war auf dem genannten Weg erreichbar. Seit der Korrektur ist kein Weg zu ihr mehr bekannt, damit wirken `weaveBlend`, `constellationBlend` und `driveAmount` nirgends hörbar. Entfernt ist sie nicht.
 

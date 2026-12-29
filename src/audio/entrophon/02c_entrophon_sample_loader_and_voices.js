@@ -366,11 +366,12 @@ function Xwe(e) {
   );
 }
 function Ywe(e) {
-  const { nodes: t, cursor: n, params: r, baseFreq: a, width: o, height: i } = e,
+  const { nodes: t, cursor: n, params: r, width: o, height: i } = e,
     { tension: s, slimLayers: l } = r,
     c = 0.005 + l * 0.02;
+  // p: frequency of the strongest node; 0 = no node has energy, so nothing pulls the root.
   let d = 0,
-    p = a,
+    p = 0,
     f = 0,
     b = 0,
     g = null;
@@ -1922,7 +1923,6 @@ function CRe(e) {
       nodes: t,
       cursor: n,
       params: r,
-      baseFreq: a,
       width: o,
       height: i,
       targetGameHeight: s,
@@ -1933,7 +1933,7 @@ function CRe(e) {
       maxEnergy: d,
       dominantFreq: p,
       activeNode: f
-    } = Ywe({ nodes: t, cursor: n, params: r, baseFreq: a, width: o, height: i }),
+    } = Ywe({ nodes: t, cursor: n, params: r, width: o, height: i }),
     b = xRe({ nodes: t, cursor: n, tension: c, maxEnergy: d, activeNode: f }),
     g = Jwe(t, o, i),
     y = yRe({ nodes: t, ball: n, width: o, height: i }),
@@ -2015,7 +2015,6 @@ function DRe(e) {
     (A.current = o),
     P.useEffect(() => {
       if (!t) return;
-      const M = 220;
       ((p.current = null),
         l.current.nodes.length || y(),
         (l.current.cursor =
@@ -2034,7 +2033,6 @@ function DRe(e) {
               nodes: I.nodes,
               cursor: I.cursor,
               params: r,
-              baseFreq: M,
               width: mu,
               height: tc,
               targetGameHeight: ir,
