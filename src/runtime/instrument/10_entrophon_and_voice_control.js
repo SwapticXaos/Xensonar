@@ -336,6 +336,7 @@ function Kie(e) {
 } /* P2: Current Entrophon settings belong to the song, independently of saved
    sound definitions. Restore prepares configuration data only; no voice starts. */
 const __XenEntrophonSongConfig = Object.freeze({
+  /** @returns {NonNullable<Xen.SongSources['entrophon']>} */
   capture: () => ({ version: 1, configs: $x() }),
   defaults: () => ({ version: 1, configs: cT(ES) }),
   normalize(value) {

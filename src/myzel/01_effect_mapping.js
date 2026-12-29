@@ -648,6 +648,7 @@ function __PerformanceSoundLane({
 /* SAMPLE-LIVE-02: independent role-scoped playback policy, no global sample asset writes. */
 const __XenLiveSampleProfiles = (() => {
   const roles = ["particle", "waveStarter", "keyboard"];
+  /** @type {(value: any) => import('../ts/live/songPerformance').SamplePlaybackProfile} */
   const clean = (value) => {
     const o = value && typeof value === "object" && !Array.isArray(value) ? value : {};
     return {
@@ -677,7 +678,9 @@ const __XenLiveSampleProfiles = (() => {
         cb();
       } catch {}
   };
-  const capture = () => Object.fromEntries(roles.map((role) => [role, { ...state[role] }]));
+  /** @type {() => NonNullable<Xen.SongSources['samplePlaybackProfiles']>} */
+  const capture = () =>
+    /** @type {any} */ (Object.fromEntries(roles.map((role) => [role, { ...state[role] }])));
   return Object.freeze({
     get: (role) => ({ ...state[roles.includes(role) ? role : "waveStarter"] }),
     active: (role) => {
@@ -775,7 +778,7 @@ const __XenP36SessionSampleLength = (() => {
    The sample-backed adapter below is deliberately fail-closed for other engines. */
 const __XenP36InstrumentFillTransfer = (() => {
   const roles = new Set(["particle", "wave", "keyboard"]);
-  const rendererPresetId = (role, preset) => {
+  const rendererPresetId = (/** @type {string} */ role, /** @type {string} */ preset) => {
     if (!roles.has(role) || typeof preset !== "string") return null;
     const parsed = /** @type {any} */ (role === "particle" ? particleSound(preset) : $w(preset));
     if (parsed?.kind === "nodal") return preset;
@@ -787,9 +790,11 @@ const __XenP36InstrumentFillTransfer = (() => {
     return null;
   };
   const hex = /^[0-9a-f]{64}$/;
-  const valid = (item) =>
+  /** @returns {item is import('../ts/live/oneShotFills').InstrumentFill} */
+  const valid = (/** @type {any} */ item) =>
     item?.kind === "instrumentRendered" ? __xenP36InstrumentRenderedValid(item) : sampleValid(item);
-  const sampleValid = (item) => {
+  /** @returns {item is import('../ts/live/oneShotFills').SampledFill} */
+  const sampleValid = (/** @type {any} */ item) => {
     const p = item?.sourceProvenance;
     return (
       item?.kind === "instrumentSample" &&
@@ -823,7 +828,7 @@ const __XenP36InstrumentFillTransfer = (() => {
           item.samplePlaybackLengthSec <= 600))
     );
   };
-  async function digest(blob) {
+  async function digest(/** @type {Blob} */ blob) {
     if (!blob?.size || !globalThis.crypto?.subtle)
       throw Error("SHA-256 for native sample verification requires a secure browser context.");
     const bytes = await blob.arrayBuffer();

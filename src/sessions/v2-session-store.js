@@ -1,6 +1,7 @@
 /* P0: project-scoped performance envelope. Stored inside the existing V2
  * session records (Package Station already classifies that archive as sessions).
  * Quickrack references remain canonical; no extra fields are added to them. */
+/** @type {Readonly<Record<string, import('../ts/live/bassSound').BassFactoryVoice>>} */
 const __f48BassVoices = Object.freeze({
  classic:{label:'Classic Forge',wave:'sawtooth',second:'triangle',detune:1.004,sub:1,color:1,gain:1},
  sub:{label:'Pure Sub',wave:'sine',sub:0,color:.65,gain:.85},
@@ -28,18 +29,20 @@ const __f48BassVoices = Object.freeze({
  /* BASS-V2-01 / BASS-DAW-01: bounds of the optional voice fields; a recipe without them is exactly the old recipe */
  const __xenBassVoiceV2Bounds=Object.freeze({att:[0,.08],fenv:[0,2.5],fdec:[.04,1.2],res:[0,1],pdrop:[1,4],pdec:[.005,.25],uni:[1,3],spread:[0,.02],drive:[0,1],glide:[0,.3],fm:[0,1],ftrack:[0,1],sus:[.05,1],rel:[.005,.5]});
  const __xenBassFilterTypes=Object.freeze(['lowpass','bandpass','notch']);
- function __xenBassVoiceV2(recipe){return !!recipe&&(recipe.poles===4||recipe.ftype==='bandpass'||recipe.ftype==='notch'||(recipe.subWave&&recipe.subWave!=='sine')||Object.keys(__xenBassVoiceV2Bounds).some(k=>Number.isFinite(recipe[k])))}
+ function __xenBassVoiceV2(/** @type {Partial<import('../ts/live/bassSound').BassRecipe> | null | undefined} */ recipe){return !!recipe&&(recipe.poles===4||recipe.ftype==='bandpass'||recipe.ftype==='notch'||(recipe.subWave&&recipe.subWave!=='sine')||Object.keys(__xenBassVoiceV2Bounds).some(k=>Number.isFinite(recipe[k])))}
  /* P1: one owned sound description; never include mixer, grid or global rack values.
   * Legacy clips without timbre remain distinguishable from saved Classic Forge. */
  /* BVE-01: factory bass recipes remain immutable; snapshots carry portable custom recipes.
     "detune" is the established oscillator FREQUENCY RATIO, not cents. */
  const __xenBassVoiceWaves=Object.freeze(['sine','triangle','sawtooth','square']);
  const __xenBassVoiceRecipeBounds=Object.freeze({detune:[.25,4],sub:[0,1.5],color:[.2,2.5],gain:[.05,1.25]});
+ /** Recipe from storage or from the editor, every value within its bounds; null = not a recipe.
+  * @param {any} value @returns {import('../ts/live/bassSound').BassRecipe | null} */
  function __xenBassVoiceRecipeClean(value){
   if(!value||typeof value!=='object'||Array.isArray(value)||
      !__xenBassVoiceWaves.includes(value.wave)||
      !(value.second===null||value.second===''||__xenBassVoiceWaves.includes(value.second)))return null;
-  const out={wave:value.wave,second:value.second||null};
+  const out=/** @type {import('../ts/live/bassSound').BassRecipe} */ ({wave:value.wave,second:value.second||null});
   for(const [key,[min,max]] of Object.entries(__xenBassVoiceRecipeBounds)){
    if(!Number.isFinite(value[key]))return null;
    out[key]=Math.max(min,Math.min(max,value[key]));
@@ -51,6 +54,7 @@ const __f48BassVoices = Object.freeze({
   for(const [key,[min,max]] of Object.entries(__xenBassVoiceV2Bounds))if(Number.isFinite(value[key]))out[key]=key==='uni'?Math.round(Math.max(min,Math.min(max,value[key]))):Math.max(min,Math.min(max,value[key]));
   return out;
  }
+ /** @param {string} id @returns {import('../ts/live/bassSound').BassRecipe} */
  function __xenBassVoiceFactoryRecipe(id){
   const key=Object.hasOwn(__f48BassVoices,id)?id:'classic',v=__f48BassVoices[key];
   const extra={};
@@ -58,20 +62,21 @@ const __f48BassVoices = Object.freeze({
   if(v.ftype&&v.ftype!=='lowpass')extra.ftype=v.ftype;
   if(v.subWave&&v.subWave!=='sine')extra.subWave=v.subWave;
   for(const k of Object.keys(__xenBassVoiceV2Bounds))if(Number.isFinite(v[k]))extra[k]=v[k];
-  return __xenBassVoiceRecipeClean({wave:v.wave,second:v.second||null,detune:v.detune??1,
-   sub:v.sub,color:v.color,gain:v.gain,classicMode:key==='classic',...extra});
+  return /** @type {import('../ts/live/bassSound').BassRecipe} */ (__xenBassVoiceRecipeClean({wave:v.wave,second:v.second||null,detune:v.detune??1,
+   sub:v.sub,color:v.color,gain:v.gain,classicMode:key==='classic',...extra}));
  }
 /** Recipe of the chosen bass voice. An unknown id falls back to the factory voice.
- * @param {any} params @returns {any} */
+ * @param {Pick<Xen.LiveParams, 'bassVoice' | 'bassVoiceRecipe'> | null | undefined} params @returns {import('../ts/live/bassSound').BassRecipe} */
 function __xenBassVoiceResolve(params){
  if(params?.bassVoice==='custom'){
   const recipe=__xenBassVoiceRecipeClean(params.bassVoiceRecipe);
   if(recipe)return recipe;
  }
- return __xenBassVoiceFactoryRecipe(params?.bassVoice);
+ return __xenBassVoiceFactoryRecipe(/** @type {string} */ (params?.bassVoice));
 }
 const __xenBassUserVoicesKey='xensonar.bass.userVoices.v1';
 const __xenBassUserVoicesChanged='xensonar:bass-user-voices-changed';
+/** @param {any} payload @returns {import('../ts/live/bassSound').BassUserVoice[] | null} */
 function __xenBassUserVoicesNormalizePayload(payload){
  if(!payload||typeof payload!=='object'||!Array.isArray(payload.voices))return null;
  const seen=new Set();
@@ -92,13 +97,14 @@ const __xenBassUserVoicesStore=typeof __XenTs_versionedStore!=='undefined'&&type
    serialize:voices=>({version:1,voices:voices.slice(0,80)})
   })
  :null;
+/** @returns {import('../ts/live/bassSound').BassUserVoice[]} */
 function __xenBassUserVoicesLoad(){
  if(__xenBassUserVoicesStore)return __xenBassUserVoicesStore.read();
  let payload=null;
  try{payload=JSON.parse(window.localStorage.getItem(__xenBassUserVoicesKey)||'null')}catch{}
  return __xenBassUserVoicesNormalizePayload(payload)||[];
 }
-function __xenBassUserVoicesWrite(voices){
+function __xenBassUserVoicesWrite(/** @type {import('../ts/live/bassSound').BassUserVoice[]} */ voices){
  const clean=voices.slice(0,80);
  if(__xenBassUserVoicesStore){
   const res=__xenBassUserVoicesStore.write(clean);
@@ -110,7 +116,7 @@ function __xenBassUserVoicesWrite(voices){
  window.dispatchEvent(new Event(__xenBassUserVoicesChanged));
  return clean;
 }
-function __xenBassUserVoiceSaveAs(name,recipe){
+function __xenBassUserVoiceSaveAs(/** @type {string} */ name,/** @type {import('../ts/live/bassSound').BassRecipe} */ recipe){
  const label=String(name??'').trim().slice(0,60);
  if(!label)throw Error('Enter a name for the new Voice.');
  const clean=__xenBassVoiceRecipeClean(recipe);
@@ -123,7 +129,7 @@ function __xenBassUserVoiceSaveAs(name,recipe){
  __xenBassUserVoicesWrite([...voices,saved]);
  return saved;
 }
-function __xenBassUserVoiceUpdate(id,recipe){
+function __xenBassUserVoiceUpdate(/** @type {string} */ id,/** @type {import('../ts/live/bassSound').BassRecipe} */ recipe){
  const voices=__xenBassUserVoicesLoad(),entry=voices.find(v=>v.id===id);
  if(!entry)throw Error('The selected saved Voice is no longer in the library.');
  const clean=__xenBassVoiceRecipeClean(recipe);
@@ -132,7 +138,7 @@ function __xenBassUserVoiceUpdate(id,recipe){
  __xenBassUserVoicesWrite(voices.map(v=>v.id===id?updated:v));
  return updated;
 }
-function __xenBassUserVoiceRemove(id){
+function __xenBassUserVoiceRemove(/** @type {string} */ id){
  const voices=__xenBassUserVoicesLoad();
  if(!voices.some(v=>v.id===id))throw Error('The selected saved Voice is missing.');
  __xenBassUserVoicesWrite(voices.filter(v=>v.id!==id));
@@ -141,10 +147,12 @@ const __xenBassTimbreDefaults=Object.freeze({bassVoice:'classic',bassTone:.48,ba
  bassResonance:0,bassEnvelope:1,bassDecay:1,bassSub:1});
 const __xenBassTimbreBounds=Object.freeze({bassTone:[0,1],bassGrit:[0,1],
  bassResonance:[0,1],bassEnvelope:[0,2],bassDecay:[.25,2],bassSub:[0,1.5]});
-function __xenBassTimbreClean(/** @type {Xen.LiveParams} */ value){
+/** The bass sound out of the settings of the room, a clip or a session; missing values become the default.
+ * @param {Partial<Xen.BassTimbre> | null | undefined} value @returns {Xen.BassTimbre} */
+function __xenBassTimbreClean(value){
  const input=value&&typeof value==='object'&&!Array.isArray(value)?value:{};
  const recipe=input.bassVoice==='custom'?__xenBassVoiceRecipeClean(input.bassVoiceRecipe):null;
- const out={bassVoice:recipe?'custom':Object.hasOwn(__f48BassVoices,input.bassVoice)?input.bassVoice:'classic'};
+ const out=/** @type {Xen.BassTimbre} */ ({bassVoice:recipe?'custom':Object.hasOwn(__f48BassVoices,/** @type {string} */ (input.bassVoice))?input.bassVoice:'classic'});
  for(const [key,[min,max]] of Object.entries(__xenBassTimbreBounds)){
   const n=input[key];out[key]=Number.isFinite(n)?Math.max(min,Math.min(max,n)):__xenBassTimbreDefaults[key];
  }
@@ -153,8 +161,9 @@ function __xenBassTimbreClean(/** @type {Xen.LiveParams} */ value){
  out.bassVoiceUserName=recipe&&typeof input.bassVoiceUserName==='string'?input.bassVoiceUserName.slice(0,60):'';
  return out;
 }
-function __xenBassTimbreCapture(/** @type {Xen.LiveParams} */ params){return __xenBassTimbreClean(params)}
-function __xenBassTimbrePatch(value){return value&&typeof value==='object'&&!Array.isArray(value)?__xenBassTimbreClean(value):null}
+function __xenBassTimbreCapture(/** @type {Partial<Xen.BassTimbre> | null | undefined} */ params){return __xenBassTimbreClean(params)}
+function __xenBassTimbrePatch(/** @type {any} */ value){return value&&typeof value==='object'&&!Array.isArray(value)?__xenBassTimbreClean(value):null}
+/** @param {any} value @returns {import('../ts/live/bassSound').BassTuning | null} */
 function __xenBassTuningClean(value){
  if(!value||value.version!==1||!['main','nested','original'].includes(value.source))return null;
  if(value.source!=='nested')return {version:1,source:value.source};
@@ -189,7 +198,10 @@ const __xenDronePersist=(()=>{
  const saveVolume=n=>{if(Number.isFinite(n)&&n>=0&&n<=1)try{localStorage.setItem(VOLUME,String(n))}catch{}};
  return {load,save,loadVolume,saveVolume,normalize,hadPreviousVolume:()=>{try{return localStorage.getItem(VOLUME)!==null}catch{return false}}};
 })();
+/** Instruments of a song from storage. Throws when they are damaged.
+ * @param {any} value @returns {Xen.SongSources | null} */
 function __xenSongSourcesSafe(value){
+ /** @type {Xen.SongSources | null} */
  const sources=value==null?null:JSON.parse(JSON.stringify(value));
  if(sources&&(typeof sources!=='object'||Array.isArray(sources)||JSON.stringify(sources).length>512000||
   Object.keys(sources).some(k=>!['particle','waveStarter','keyboard','octaves','pan','entrophon','definitions','bass','drone','samplePlaybackProfiles'].includes(k))))throw Error('Invalid song input configuration.');
@@ -227,6 +239,7 @@ function __xenSongSourcesSafe(value){
  return sources;
 }
 /* Pure musical EQ codec: no audio/runtime dependency during cold archive load. */
+/** @param {any} value @returns {Xen.EqDefinition} */
 function __xenSongEQSafe(value){
  if(!value||typeof value!=='object'||Array.isArray(value)||[value.a,value.b].some(c=>c!=null&&(!Array.isArray(c)||c.length>360)))throw Error('Invalid per-entry EQ curve.');
  const eqClamp=(x,min,max,fallback=0)=>Number.isFinite(Number(x))?Math.max(min,Math.min(max,Number(x))):fallback;
@@ -235,6 +248,7 @@ function __xenSongEQSafe(value){
   low:eqClamp(value.low,-60,-6,-36),high:eqClamp(value.high,0,12,12),enabled:value.enabled!==false,
   manualCenters:Array.isArray(value.manualCenters)?value.manualCenters.slice(0,24).map(v=>typeof v==='number'&&Number.isFinite(v)?Math.max(20,Math.min(20000,v)):null):[]};
 }
+/** @param {any} value @returns {NonNullable<Xen.SongPerformance['holdEQ']>} */
 function __xenSongHoldEQSafe(value){
  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['klaviatur','wellenstart'].includes(k)))throw Error('Invalid Hold EQ assignment.');
  const out={};
@@ -245,15 +259,17 @@ function __xenSongHoldEQSafe(value){
  }
  return out;
 }
+/** A song from storage or from the room, checked against the items of its session. Throws when it is damaged.
+ * @param {any} raw @param {Xen.SessionItem[]} items @param {boolean} [rollbackOnly] @returns {Xen.SongPerformance | null} */
 function __xenSongPerformanceSafe(raw,items,rollbackOnly=false){
  if(raw==null)return null;
  if(!raw||![1,2].includes(raw.version)||!Array.isArray(raw.entries)||raw.entries.length>(rollbackOnly?483:240))throw Error('Invalid song performance snapshot.');
  const allowed=new Set(items.filter(e=>e.kind!=='grid').map(e=>e.kind+'\0'+e.id));
- const rows=[],seen=new Set(),clamp=(x,min,max,fallback)=>Number.isFinite(x)?Math.max(min,Math.min(max,x)):fallback;
+ const /** @type {import('../ts/live/songPerformance').SongEntry[]} */ rows=[],seen=new Set(),clamp=(x,min,max,fallback)=>Number.isFinite(x)?Math.max(min,Math.min(max,x)):fallback;
  for(const e of raw.entries){
   if(!e||typeof e!=='object'||!['material','bass','drum','rootFollow'].includes(e.kind)||typeof e.id!=='string'||!allowed.has(e.kind+'\0'+e.id))throw Error('Song entry does not belong to session.');
   const key=e.kind+'\0'+e.id;if(seen.has(key))throw Error('Duplicate song performance entry.');seen.add(key);
-  const mix=e.kind==='material'&&e.mix?{volume:clamp(e.mix.volume,0,1.5,1),pan:clamp(e.mix.pan,-1,1,0),
+  const /** @type {import('../ts/live/songPerformance').MaterialMix | null} */ mix=e.kind==='material'&&e.mix?{volume:clamp(e.mix.volume,0,1.5,1),pan:clamp(e.mix.pan,-1,1,0),
    pitch:clamp(e.mix.pitch,-1200,1200,0),att:Number.isFinite(e.mix.att)?e.mix.att:0,
    nudgeMode:e.mix.nudgeMode==='vinyl'?'vinyl':'granular',nudgeFeel:e.mix.nudgeFeel==='hard'?'hard':'soft'}:null;
   const eq=e.eq||raw.version===2?__xenSongEQSafe(e.eq??{}):null;
@@ -265,7 +281,7 @@ function __xenSongPerformanceSafe(raw,items,rollbackOnly=false){
  const hold=Object.hasOwn(raw,'holdEQ')?{holdEQ:__xenSongHoldEQSafe(raw.holdEQ)}:{};
  // Persist live instrument EQs as song-owned values, even when the optional
  // full Main Room snapshot is omitted. Legacy records may lack this envelope.
- const instrumentEQ={};
+ const /** @type {NonNullable<Xen.SongPerformance['instrumentEQ']>} */ instrumentEQ={};
  if(Object.hasOwn(raw,'instrumentEQ')){
   const value=raw.instrumentEQ;
   if(raw.version!==2||!value||typeof value!=='object'||Array.isArray(value)||
@@ -300,7 +316,7 @@ function __xenSongPerformanceSafe(raw,items,rollbackOnly=false){
  }
  const mixer=raw.mixer;
  if(!mixer||typeof mixer!=='object'||Array.isArray(mixer)||Object.keys(mixer).some(k=>!['bass','rootFollow','drum'].includes(k)))throw Error('Invalid song mixer.');
- const cleanMixer={};
+ const cleanMixer=/** @type {import('../ts/live/songPerformance').SongMixer} */ ({});
  for(const role of ['bass','rootFollow','drum']){
   const value=mixer[role],ranges=role==='drum'?{volume:[0,1],pan:[-1,1]}:{volume:[0,1],pan:[-1,1],pitch:[-1200,1200],att:[-2,2]};
   if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!Object.prototype.hasOwnProperty.call(ranges,k)))throw Error('Invalid song mixer role.');
@@ -316,7 +332,7 @@ function __xenSongPerformanceSafe(raw,items,rollbackOnly=false){
  return {version:2,entries:rows,sources,...hold,...instrumentEnvelope,...(deskClean?{desk:deskClean}:{}),materialPlacement:{primaryId:placement.primaryId,secondaryIds:[...placement.secondaryIds],primaryMuted:placement.primaryMuted,enabled:placement.enabled,
   ...(placement.activationOrder?{activationOrder:[...placement.activationOrder]}:{})},mixer:cleanMixer};
 }
-function __xenSongPerformanceCapture(items,rollbackOnly=false,/** @type {any} */ previous=null){
+function __xenSongPerformanceCapture(/** @type {Xen.SessionItem[]} */ items,rollbackOnly=false,/** @type {Xen.SongPerformance | null | undefined} */ previous=null){
  if(typeof __XenMaterialVoiceMix!=='undefined'&&__XenMaterialVoiceMix.isSettling?.(items))throw Error('Nudge position is still settling. Please save again after releasing the control.');
  if(typeof __XenMainRoomSessionBridge==='undefined'||!__XenMainRoomSessionBridge.available()||typeof __XenMainRoomSessionBridge.captureSongMix!=='function')throw Error('Song mixer is not ready to capture.');
  const songMix=__XenMainRoomSessionBridge.captureSongMix(items);
@@ -354,23 +370,23 @@ function __xenSongPerformanceCapture(items,rollbackOnly=false,/** @type {any} */
 }
 /* Keep saved placement aligned when an editor/library operation removes a
  * reference. Catalog reordering never changes the three live roles. */
-function __xenSongPerformancePrune(raw,items){
+function __xenSongPerformancePrune(/** @type {Xen.SongPerformance | null | undefined} */ raw,/** @type {Xen.SessionItem[]} */ items){
  if(!raw)return raw;
  const valid=new Set(items.map(e=>e.kind+'\0'+e.id));
  raw.entries=raw.entries.filter(e=>valid.has(e.kind+'\0'+e.id));
- if(raw.version===2){const p=raw.materialPlacement;
+ if(raw.version===2){const p=/** @type {import('../ts/live/songPerformance').MaterialPlacement} */ (raw.materialPlacement);
   if(p.primaryId&&!valid.has('material\0'+p.primaryId)){p.primaryId=null;p.enabled=false;p.primaryMuted=false}
   p.secondaryIds=p.secondaryIds.filter(id=>valid.has('material\0'+id));
   if(p.activationOrder){
    const placed=p.enabled?[...(p.primaryMuted||!p.primaryId?[]:[p.primaryId]),...p.secondaryIds]:[];
-   p.activationOrder=[...placed.filter(id=>!p.activationOrder.includes(id)),
+   p.activationOrder=[...placed.filter(id=>!/** @type {string[]} */ (p.activationOrder).includes(id)),
     ...p.activationOrder.filter(id=>placed.includes(id))];
   }
  }
  return raw;
 }
-function __xenSongPerformanceApply(performance,items,/** @type {Record<string, any> | null} */ roomSettings=null,rollbackOnly=false,allowUnloaded=false){
- const cfg=/** @type {any} */ (__xenSongPerformanceSafe(performance,items,rollbackOnly)),mix={},eq={};
+function __xenSongPerformanceApply(/** @type {Xen.SongPerformance | null | undefined} */ performance,/** @type {Xen.SessionItem[]} */ items,/** @type {Xen.RoomSnapshot | null | undefined} */ roomSettings=null,rollbackOnly=false,allowUnloaded=false){
+ const cfg=__xenSongPerformanceSafe(performance,items,rollbackOnly),/** @type {Record<string, import('../ts/live/songPerformance').MaterialMix>} */ mix={},/** @type {NonNullable<Xen.RoomSnapshot['eq']>} */ eq={};
  const rows=new Map((cfg?.entries??[]).map(e=>[e.kind+'\0'+e.id,e]));
  // Every relevant entry gets an explicit default; an absent legacy envelope
  // must never inherit another song's Nudge, Pitch or EQ.
@@ -403,6 +419,7 @@ function __xenSongPerformanceApply(performance,items,/** @type {Record<string, a
  else {__xenBassSessionClipInstall(null,null);__XenP36SessionSampleLength.activate(null);__XenLiveSampleProfiles.restore(null);} // Source-less Engage clears Bass clip, sample cap, and Live sample role profiles.
 }
 /* LR2: tiny, JSON-safe references; WAV data remains in IndexedDB. */
+/** @param {any} raw @returns {import('../ts/live/sessionStore').SessionTake[]} */
 function __xenLoopRecSafeTakes(raw){
  if(!Array.isArray(raw))return [];
  const seen=new Set();return raw.filter(row=>{if(!row||typeof row.id!=='string'||!row.id.startsWith('loop-rec-')||seen.has(row.id))return false;seen.add(row.id);return true}).slice(0,2000).map(row=>{
@@ -424,9 +441,10 @@ function __xenMetaMergeOwnedTakeRefs(entry){
 }
 /* M5: inspect actual archive provenance without normalizing, accepting foreign
    references, writing storage or modifying the audio/session owners. */
+/** @param {Pick<Storage, 'getItem'>} storage @returns {import('../ts/live/sessionStore').ArchiveInspection} */
 function __xenM5ArchiveInspection(storage){
  const key='xensonar.meta-sessions.v2';
- const raw=storage.getItem(key),results={version:1,archive:{present:raw!==null,bytes:raw?.length??0,savedCount:null},conflicts:/** @type {any[]} */ ([]),errors:/** @type {string[]} */ ([]),readOnly:true};
+ const raw=storage.getItem(key),results={version:1,archive:{present:raw!==null,bytes:raw?.length??0,savedCount:null},conflicts:/** @type {import('../ts/live/sessionStore').ArchiveConflict[]} */ ([]),errors:/** @type {string[]} */ ([]),readOnly:true};
  if(raw===null){results.errors.push('Canonical V2 archive is missing.');return results;}
  let archive;
  try{archive=JSON.parse(raw)}catch(e){results.errors.push('V2 archive cannot be parsed: '+e.message);return results}
@@ -458,7 +476,7 @@ function __xenM5ArchiveInspection(storage){
   if(placement&&typeof placement==='object'){
    const ids=[placement.primaryId,...(Array.isArray(placement.secondaryIds)?placement.secondaryIds:[])].filter(Boolean);
    for(const id of ids){if(typeof id==='string'&&!allowed.has('material\0'+id)&&results.conflicts.length<200&&
-    !results.conflicts.some((/** @type {any} */ c)=>c.location===location&&c.kind==='material'&&c.id===id)){
+    !results.conflicts.some(c=>c.location===location&&c.kind==='material'&&c.id===id)){
     results.conflicts.push({location,sessionId:value.id??null,sessionName:value.name??null,kind:'material',id,
      reason:'Song material placement references absent item'});
    }}
@@ -486,7 +504,7 @@ function __xenM5ExportArchiveRescue(){
 /* M6 · manual, fail-closed recovery for cross-session performance references.
    Deliberately NOT a WAV-deleter: an invalid performance pointer may reference
    an audio asset actually owned by another session. IDB stays untouched. */
-function __xenM6PreviewRemoval(/** @type {Storage} */ storage,selection){
+function __xenM6PreviewRemoval(/** @type {Storage} */ storage,/** @type {import('../ts/live/sessionStore').ArchiveConflict[]} */ selection){
  const KEY='xensonar.meta-sessions.v2',raw=storage.getItem(KEY);
  if(typeof raw!=='string'||!raw)throw Error('Original session archive is missing.');
  const report=__xenM5ArchiveInspection(storage);
@@ -494,7 +512,7 @@ function __xenM6PreviewRemoval(/** @type {Storage} */ storage,selection){
  if(!report.conflicts.length)throw Error('No conflicts to remove.');
  if(report.conflicts.length>=200)throw Error('Conflict report is truncated. Manual review required.');
  if(!Array.isArray(selection)||!selection.length)throw Error('Select the problem references to remove.');
- const key=x=>x.location+'\u0000'+x.kind+'\u0000'+x.id;
+ const key=(/** @type {import('../ts/live/sessionStore').ArchiveConflict} */ x)=>x.location+'\u0000'+x.kind+'\u0000'+x.id;
  const reported=new Map(report.conflicts.map(x=>[key(x),x]));
  const chosen=new Set();
  for(const s of selection){if(!s||!reported.has(key(s)))throw Error('Selected reference is not a reported conflict.');chosen.add(key(s));}
@@ -530,7 +548,7 @@ function __xenM6PreviewRemoval(/** @type {Storage} */ storage,selection){
 
 /* M7 quota-safe rescue: verify the exact archive backup by READING a file saved outside
    localStorage. Do not allocate any additional localStorage key or touch IndexedDB. */
-function __xenM7VerifyExternalBackup(/** @type {Storage} */ storage,payload){
+function __xenM7VerifyExternalBackup(/** @type {Storage} */ storage,/** @type {import('../ts/live/sessionStore').ArchiveBackup | null} */ payload){
  const mandatory=['xensonar.meta-sessions.v2','xensonar.meta-sessions.v1','xensonar.working-session.v1',
   'xensonar.meta-sessions.m13.boot.v1','xensonar.meta-sessions.v2.before-delete.v1','xensonar.quick-menu.v2'];
  if(!payload||!payload.rawKeys||typeof payload.rawKeys!=='object'||Array.isArray(payload.rawKeys))throw Error('Backup file is not an archive-rescue export.');
@@ -543,7 +561,7 @@ function __xenM7VerifyExternalBackup(/** @type {Storage} */ storage,payload){
  if(typeof keys['xensonar.meta-sessions.v2']!=='string')throw Error('Backup contains no session archive.');
  return {ok:true,verifiedKeys:mandatory.length,archiveChars:keys['xensonar.meta-sessions.v2'].length};
 }
-function __xenM7ApplyWithVerifiedBackup(/** @type {Storage} */ storage,selection,payload,confirmFn){
+function __xenM7ApplyWithVerifiedBackup(/** @type {Storage} */ storage,/** @type {import('../ts/live/sessionStore').ArchiveConflict[]} */ selection,/** @type {import('../ts/live/sessionStore').ArchiveBackup | null} */ payload,/** @type {(plan: import('../ts/live/sessionStore').ArchiveRepair) => boolean} */ confirmFn){
  // Verify all protected keys, not just the visible conflict ids; never use a stale backup.
  __xenM7VerifyExternalBackup(storage,payload);
  const plan=__xenM6PreviewRemoval(storage,selection);
@@ -562,7 +580,7 @@ function __xenM7ApplyWithVerifiedBackup(/** @type {Storage} */ storage,selection
   if(storage.getItem(KEY)!==plan.repairedRaw)throw Error('Archive readback is different from the proposed correction.');
   const check=__xenM5ArchiveInspection(storage);
   if(check.errors.length||check.conflicts.length)throw Error('Archive still contains incompatible references.');
-  for(const [k,v] of Object.entries(payload.rawKeys))if(k!==KEY&&storage.getItem(k)!==v)throw Error('Another tab modified '+k+' during repair.');
+  for(const [k,v] of Object.entries(/** @type {import('../ts/live/sessionStore').ArchiveBackup} */ (payload).rawKeys))if(k!==KEY&&storage.getItem(k)!==v)throw Error('Another tab modified '+k+' during repair.');
  }catch(error){
   try{storage.setItem(KEY,plan.originalArchive)}catch(_){/* original is also held in verified external backup */}
   throw Error('Post-commit validation failed: '+error.message+'. The external backup was not altered.');
@@ -571,12 +589,12 @@ function __xenM7ApplyWithVerifiedBackup(/** @type {Storage} */ storage,selection
 }
 function __XenM5ArchiveRescuePanel({onClose}){
  const d=__xenM5ArchiveInspection(localStorage);
- const [selected,setSelected]=P.useState({}),[confirming,setConfirming]=P.useState(false),[message,setMessage]=P.useState('');
- const [backup,setBackup]=P.useState(null),[backupStatus,setBackupStatus]=P.useState('No verified external backup selected.');
- const key=c=>c.location+'\\u0000'+c.kind+'\\u0000'+c.id;
+ const [selected,setSelected]=P.useState(/** @type {Record<string, boolean>} */ ({})),[confirming,setConfirming]=P.useState(false),[message,setMessage]=P.useState('');
+ const [backup,setBackup]=P.useState(/** @type {import('../ts/live/sessionStore').ArchiveBackup | null} */ (null)),[backupStatus,setBackupStatus]=P.useState('No verified external backup selected.');
+ const key=(/** @type {import('../ts/live/sessionStore').ArchiveConflict} */ c)=>c.location+'\\u0000'+c.kind+'\\u0000'+c.id;
  const selectedRefs=d.conflicts.filter(c=>selected[key(c)]);
  const allReady=d.conflicts.length>0&&selectedRefs.length===d.conflicts.length&&d.errors.length===0&&!!backup;
- const toggle=c=>{setConfirming(false);setSelected(v=>({...v,[key(c)]:!v[key(c)]}));};
+ const toggle=(/** @type {import('../ts/live/sessionStore').ArchiveConflict} */ c)=>{setConfirming(false);setSelected(v=>({...v,[key(c)]:!v[key(c)]}));};
  const chooseAll=()=>{setConfirming(false);setSelected(Object.fromEntries(d.conflicts.map(c=>[key(c),true])));};
  const verifyBackupFile=async ev=>{
   setBackup(null);setConfirming(false);setMessage('');
@@ -601,7 +619,7 @@ function __XenM5ArchiveRescuePanel({onClose}){
    u.jsx('p',{children:'One or more song-performance references do not belong to their saved session. Select the incompatible references to remove. Only those references will be removed; actual Loop WAV assets, their owner sessions, Quick Rack and all other session contents stay intact.'}),
    u.jsx('p',{style:{color:'#ffb7a2'},children:__XenMetaSessions.snapshot().error||'Archive hydration failed.'}),
    u.jsx('p',{children:'Saved sessions: '+String(d.archive.savedCount??'unknown')+' · incompatible references: '+d.conflicts.length+' · structural errors: '+d.errors.length}),
-   ...d.conflicts.slice(0,200).map((/** @type {any} */ c)=>u.jsx('label',{style:{display:'flex',gap:10,alignItems:'start',padding:'7px 4px',borderBottom:'1px solid #373848',cursor:'pointer'},children:[u.jsx('input',{type:'checkbox',checked:!!selected[key(c)],onChange:()=>toggle(c),style:{marginTop:4,width:18,height:18}}),u.jsx('span',{style:{overflowWrap:'anywhere'},children:(c.sessionName||c.location)+' · '+c.kind+' · '+c.id+' · '+c.reason})],key:key(c)})),
+   ...d.conflicts.slice(0,200).map(c=>u.jsx('label',{style:{display:'flex',gap:10,alignItems:'start',padding:'7px 4px',borderBottom:'1px solid #373848',cursor:'pointer'},children:[u.jsx('input',{type:'checkbox',checked:!!selected[key(c)],onChange:()=>toggle(c),style:{marginTop:4,width:18,height:18}}),u.jsx('span',{style:{overflowWrap:'anywhere'},children:(c.sessionName||c.location)+' · '+c.kind+' · '+c.id+' · '+c.reason})],key:key(c)})),
    d.errors.length>0&&u.jsx('p',{style:{color:'#ffb7a2'},children:'Structural errors are present. Manual reference removal is disabled; export the archive for review.'}),
    u.jsx('p',{style:{fontSize:13,color:'#f8dbad'},children:'Your browser storage is nearly full. M7 requires a downloaded external JSON backup, verified by re-selecting it below, instead of duplicating the archive in localStorage.'}),
    u.jsx('p',{style:{fontSize:12,color:'#b9bed7'},children:'Step 1: Export original archive + diagnosis (or use your existing M5/M6 archive-rescue JSON). Step 2: Select that downloaded file below. Step 3: Select all incompatible references and confirm. No WAV assets are deleted; other sessions and the Working Copy remain intact.'}),
@@ -622,7 +640,7 @@ function __XenM5ArchiveRescuePanel({onClose}){
    Existing Sessions without this field stay readable until edited/migrated. */
 // P36-5G: instance suffix is for a separate assigned Fill, not a new sound.
 // Hydration remains pure and independent of the React or audio runtime.
-function __xenP36FillInstanceIdValid(id,base){
+function __xenP36FillInstanceIdValid(/** @type {string} */ id,/** @type {string} */ base){
  if(typeof id!=='string'||typeof base!=='string'||id.length>240)return false;
  if(id===base)return true;
  if(!id.startsWith(base+'~'))return false;
@@ -630,7 +648,8 @@ function __xenP36FillInstanceIdValid(id,base){
  return /^(?:[2-9]|1[0-2])$/.test(suffix);
 }
 // P36-5A: pure typed snapshot validator, safe during early Session V2 hydration.
-function __xenP36InstrumentFillValid(item){
+/** @returns {item is import('../ts/live/oneShotFills').SampledFill} */
+function __xenP36InstrumentFillValid(/** @type {any} */ item){
  const p=item?.sourceProvenance;
  const role=p?.role,preset=p?.presetId;
  const parsed=role==='particle'&&typeof preset==='string'
@@ -649,7 +668,8 @@ function __xenP36InstrumentFillValid(item){
     item.samplePlaybackLengthSec>=.05&&item.samplePlaybackLengthSec<=600));
 }
 // P36-5F: pure codec validator; no lazy UI, IndexedDB or AudioContext access.
-function __xenP36InstrumentRenderedValid(item){
+/** @returns {item is import('../ts/live/oneShotFills').RenderedFill} */
+function __xenP36InstrumentRenderedValid(/** @type {any} */ item){
  const p=item?.sourceProvenance;
  return item?.kind==='instrumentRendered'&&typeof item.id==='string'&&item.id.length<=240&&
   typeof item.name==='string'&&item.name.trim().length>0&&item.name.length<=240&&
@@ -663,8 +683,9 @@ function __xenP36InstrumentRenderedValid(item){
   Number.isInteger(item.pitch)&&Math.abs(item.pitch)<=24&&
   item.samplePlaybackLengthSec==null;
 }
+/** @param {any} value @returns {Xen.OneShotFills} */
 function __xenOneShotSafe(value){
- const result={melodic:[],drum:[]};
+ const /** @type {Xen.OneShotFills} */ result={melodic:[],drum:[]};
  for(const role of ['melodic','drum']){
   const entries=Array.isArray(value?.[role])?value[role]:[];
   for(const item of entries.slice(0,12)){
@@ -673,7 +694,7 @@ function __xenOneShotSafe(value){
       typeof item.id!=='string'||!item.id||item.id.length>240||
       typeof item.name!=='string'||!item.name||item.name.length>240)continue;
    const bounded=(v,lo,hi,defaultValue)=>Number.isFinite(Number(v))?Math.min(hi,Math.max(lo,Number(v))):defaultValue;
-   /** @type {Record<string, any>} */
+   /** @type {Xen.OneShotSlot} */
    const row={kind:item.kind,id:item.id,name:item.name,playbackRole:'one-shot',
      volume:bounded(item.volume,0,2,1),pan:bounded(item.pan,-1,1,0),
      ...(role==='melodic'?{pitch:Math.round(bounded(item.pitch,-24,24,0))}:{})};
@@ -693,7 +714,7 @@ function __xenOneShotSafe(value){
 /** @param {import('../ts/live/sessionStore').LoopBarEdit[] | undefined} rows */
 function __xenLoopBarEditsSafe(rows,items){
  const material=new Set((Array.isArray(items)?items:[]).filter(e=>e?.kind==='material').map(e=>e.id));
- const result=[],seen=new Set();
+ const /** @type {import('../ts/live/sessionStore').LoopBarEdit[]} */ result=[],seen=new Set();
  if(!Array.isArray(rows))return result;
  for(const row of rows.slice(0,240)){
   if(typeof row?.id!=='string'||!material.has(row.id)||seen.has(row.id))continue;
@@ -704,17 +725,18 @@ function __xenLoopBarEditsSafe(rows,items){
  return result;
 }
 /* DM1: The canonical Meta Session owns Drum Workspace data. Never PCM or samples. */
+/** @param {any} value @returns {import('../ts/live/drumWorkspace').DrumWorkspace} */
 function __xenDrumWorkspaceSafe(value){
- const empty=()=>({version:1,eqByKit:{},playground:null,selection:null});
+ const /** @type {() => import('../ts/live/drumWorkspace').DrumWorkspace} */ empty=()=>({version:1,eqByKit:{},playground:null,selection:null});
  if(value==null)return empty();
  if(typeof value!=='object'||value.version!==1)throw Error('Unsupported Drum Workspace schema; original Session archive protected.');
- const kits={},validLane=new Set(['kick','snare','hatClosed','hatOpen','clap','perc']);
+ const /** @type {import('../ts/live/drumWorkspace').DrumWorkspace['eqByKit']} */ kits={},validLane=new Set(['kick','snare','hatClosed','hatOpen','clap','perc']);
  const clamp=(number,min,max,fallback)=>Number.isFinite(Number(number))?Math.max(min,Math.min(max,Number(number))):fallback;
  try{
   if(value.eqByKit&&typeof value.eqByKit==='object'&&!Array.isArray(value.eqByKit)){
    for(const [kit,lanes] of Object.entries(value.eqByKit).slice(0,24)){
     if(!/^[a-z0-9][a-z0-9_]{0,39}$/.test(kit)||!lanes||typeof lanes!=='object'||Array.isArray(lanes))continue;
-    const row={};
+    const /** @type {Record<string, import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqConfig>} */ row={};
     for(const [lane,eq] of Object.entries(lanes)){
      if(!validLane.has(lane)||!eq||typeof eq!=='object')continue;
      if(eq.schema==='drum-lane-eq-v2'&&Array.isArray(eq.curve)&&eq.curve.length===360){
@@ -744,7 +766,7 @@ function __xenDrumWorkspaceSafe(value){
    playground={source:value.playground.source,edit};
   }
   const source=value.selection;
-  const selection=source&&typeof source==='object'&&
+  const /** @type {import('../ts/live/drumWorkspace').DrumChoice | null} */ selection=source&&typeof source==='object'&&
    typeof source.kit==='string'&&/^[a-z0-9][a-z0-9_]{0,39}$/.test(source.kit)?{
     kit:source.kit,
     pattern:typeof source.pattern==='string'?source.pattern.slice(0,120):'broken_lilt',
@@ -753,22 +775,25 @@ function __xenDrumWorkspaceSafe(value){
     laneKitOverrides:Object.fromEntries(['kick','snare','hatClosed','hatOpen','clap','perc'].map(lane=>{
      const kit=source.laneKitOverrides?.[lane];return [lane,typeof kit==='string'&&/^[a-z0-9][a-z0-9_]{0,39}$/.test(kit)?kit:null];
     }))}:null;
-  const result={version:1,eqByKit:kits,playground,selection};
+  const /** @type {import('../ts/live/drumWorkspace').DrumWorkspace} */ result={version:1,eqByKit:kits,playground,selection};
   if(JSON.stringify(result).length>900000)throw Error('Drum Workspace exceeds 900 KB safety limit.');
   return result;
  }catch(error){throw Error('Invalid Drum Workspace: '+error.message)}
 }
-function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
+function __createXenMetaSessionStore(/** @type {Storage} */ storage,/** @type {import('../ts/live/quickRack').QuickRack} */ quick){
  const WORKKEY='xensonar.working-session.v1';
- const KEY='xensonar.meta-sessions.v2',BOOTKEY='xensonar.meta-sessions.m13.boot.v1',listeners=new Set(),clone=x=>JSON.parse(JSON.stringify(x));
+ const KEY='xensonar.meta-sessions.v2',BOOTKEY='xensonar.meta-sessions.m13.boot.v1',listeners=new Set(),clone=/** @template T @param {T} x @returns {T} */ x=>JSON.parse(JSON.stringify(x));
  const uid=()=> 'session-'+(globalThis.crypto?.randomUUID?.()??Math.random().toString(36).slice(2));
  const safeName=name=>{if(typeof name!=='string'||!name.trim()||name.length>100)throw Error('Session name must contain 1–100 characters.');return name.trim()};
+ /** Session from storage; null = no session. Throws when a part of it is damaged.
+  * @param {any} entry @returns {Xen.SessionPalette | null} */
  function validate(entry){if(!entry||typeof entry!=='object'||typeof entry.id!=='string'||!entry.id||entry.id.length>100)return null;entry=__xenMetaMergeOwnedTakeRefs(entry);const items=__xenMetaValidateItems(entry.items);return {id:entry.id,name:safeName(entry.name),items,colors:__xenMetaValidateColors(items,entry.colors),roomSettings:__XenMainRoomSessionBridge.safe(entry.roomSettings),songPerformance:__xenSongPerformanceSafe(entry.songPerformance??(typeof __XenStarterPrimaryId!=='undefined'&&entry.id===__XenStarterPrimaryId&&typeof __xenStarterSourceSettings==='function'?{version:1,entries:[],sources:__xenStarterSourceSettings()}:null),items),sessionTakes:__xenLoopRecSafeTakes(entry.sessionTakes),loopBarEdits:__xenLoopBarEditsSafe(entry.loopBarEdits,items),drumWorkspace:__xenDrumWorkspaceSafe(entry.drumWorkspace),...(Object.hasOwn(entry,'oneShotFills')?{oneShotFills:__xenOneShotSafe(entry.oneShotFills)}:{}),loopRecOwnerKey:typeof entry.loopRecOwnerKey==='string'?entry.loopRecOwnerKey:null,...(entry.legacyOrigin?{legacyOrigin:clone(entry.legacyOrigin)}:{})}}
  /* M13: compact opt-in boot seed. No V2 getItem, JSON parse or archived record
     validation is performed at startup when the seed is present. The seed is a
     UI/live hint, NOT an authority; every archive read/write hydrates canonical
     V2 first, including mutations initiated outside the Meta Editor. */
- const emptyState=()=>({version:2,name:'Untitled Session',items:__xenMetaValidateItems(quick.getItems()),colors:{},roomSettings:/** @type {import('../ts/live/sessionStore').SessionState['roomSettings']} */ (null),songPerformance:/** @type {import('../ts/live/sessionStore').SessionState['songPerformance']} */ (null),sessionTakes:/** @type {import('../ts/live/sessionStore').SessionTake[]} */ ([]),loopBarEdits:/** @type {import('../ts/live/sessionStore').LoopBarEdit[]} */ ([]),drumWorkspace:__xenDrumWorkspaceSafe(null),saved:/** @type {import('../ts/live/sessionStore').SessionPalette[]} */ ([]),loadedId:/** @type {string | null} */ (null),activePalette:/** @type {import('../ts/live/sessionStore').SessionPalette | null} */ (null),dirty:true,error:''});
+ const /** @type {() => Xen.SessionState} */ emptyState=()=>({version:2,name:'Untitled Session',items:__xenMetaValidateItems(quick.getItems()),colors:{},roomSettings:/** @type {Xen.SessionState['roomSettings']} */ (null),songPerformance:/** @type {Xen.SessionState['songPerformance']} */ (null),sessionTakes:/** @type {import('../ts/live/sessionStore').SessionTake[]} */ ([]),loopBarEdits:/** @type {import('../ts/live/sessionStore').LoopBarEdit[]} */ ([]),drumWorkspace:__xenDrumWorkspaceSafe(null),saved:/** @type {Xen.SessionPalette[]} */ ([]),loadedId:/** @type {string | null} */ (null),activePalette:/** @type {Xen.SessionPalette | null} */ (null),dirty:true,error:''});
+ /** @param {string | null} raw @returns {Xen.SessionState} */
  function decodeV2(raw){
   const next=emptyState();if(!raw)return next;
   const found=JSON.parse(raw);
@@ -776,7 +801,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
   const canonical=__xenMetaMergeOwnedTakeRefs(found);const items=__xenMetaValidateItems(canonical.items);
   const saved=found.saved.map(validate);
   if(saved.some(x=>!x)||new Set(saved.map(x=>x.id)).size!==saved.length)throw Error('Invalid saved sessions');
-  return {...next,name:typeof found.name==='string'&&found.name.length<=100?(found.name==='Freie Session'&&!found.loadedId?'Untitled Session':found.name):'Untitled Session',items,colors:__xenMetaValidateColors(items,found.colors),roomSettings:__XenMainRoomSessionBridge.safe(found.roomSettings),songPerformance:__xenSongPerformanceSafe(found.songPerformance,items),saved,sessionTakes:__xenLoopRecSafeTakes(found.sessionTakes),loopBarEdits:__xenLoopBarEditsSafe(found.loopBarEdits,items),drumWorkspace:__xenDrumWorkspaceSafe(found.drumWorkspace),loopRecOwnerKey:found.loopRecOwnerKey??null,loadedId:found.loadedId??null,activePalette:found.activePalette?{...validate({id:'active',name:'Active',items:found.activePalette.items,colors:found.activePalette.colors,sessionTakes:found.activePalette.sessionTakes,loopBarEdits:found.activePalette.loopBarEdits,loopRecOwnerKey:found.activePalette.loopRecOwnerKey}),id:found.activePalette.id??null,name:found.activePalette.name??null}:null,dirty:!!found.dirty};
+  return {...next,name:typeof found.name==='string'&&found.name.length<=100?(found.name==='Freie Session'&&!found.loadedId?'Untitled Session':found.name):'Untitled Session',items,colors:__xenMetaValidateColors(items,found.colors),roomSettings:__XenMainRoomSessionBridge.safe(found.roomSettings),songPerformance:__xenSongPerformanceSafe(found.songPerformance,items),saved,sessionTakes:__xenLoopRecSafeTakes(found.sessionTakes),loopBarEdits:__xenLoopBarEditsSafe(found.loopBarEdits,items),drumWorkspace:__xenDrumWorkspaceSafe(found.drumWorkspace),loopRecOwnerKey:found.loopRecOwnerKey??null,loadedId:found.loadedId??null,activePalette:found.activePalette?{.../** @type {Xen.SessionPalette} */ (validate({id:'active',name:'Active',items:found.activePalette.items,colors:found.activePalette.colors,sessionTakes:found.activePalette.sessionTakes,loopBarEdits:found.activePalette.loopBarEdits,loopRecOwnerKey:found.activePalette.loopRecOwnerKey})),id:found.activePalette.id??null,name:found.activePalette.name??null}:null,dirty:!!found.dirty};
  }
  /* STARTER-SOUNDS-V2 (once): the saved "Three Minor Worlds" row carries the Troodle / Barber Spiral / 24-slot Hold defaults.
     Only rows whose instrument fields are still EXACTLY the earlier factory values are patched, field by field;
@@ -784,7 +809,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
  function __xenUpgradeStarterSoundsV2(){
   const marker='xensonar.starter-factory-sounds.v2';
   try{if(storage.getItem(marker)==='ready')return false}catch{}
-  const factory=__xenStarterPresetRecords().primary,fresh=factory.songPerformance?.sources;
+  const factory=__xenStarterPresetRecords().primary,fresh=/** @type {import('../ts/live/songPerformance').StarterSources | undefined} */ (factory.songPerformance?.sources);
   if(!fresh)return false;
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),oldCents=[0,386,702,1200,702,386,0,702,1200,702,386,0,702,386,1200,702];
   const isOld=src=>{const w=src?.waveStarter,k=src?.keyboard;return !!w&&!!k&&w.preset==='entrophon:factory:glas-zerrbild@1'&&
@@ -795,8 +820,8 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
    for(const key of ['keyboardHoldSoundPreset','keyboardHoldSegments','keyboardHoldReferenceBars','keyboardHoldPatternSteps','keyboardHoldPitchCents'])src.keyboard[key]=clone(fresh.keyboard[key])};
   const rows=state.saved.filter(row=>row.id===factory.id&&row.name===factory.name&&!row.legacyOrigin&&isOld(row.songPerformance?.sources));
   let changed=false;
-  if(rows.length){changed=!!update(n=>{for(const row of n.saved)if(row.id===factory.id&&row.name===factory.name&&!row.legacyOrigin&&isOld(row.songPerformance?.sources))patch(row.songPerformance.sources);
-   if(n.loadedId===factory.id&&!n.dirty&&isOld(n.songPerformance?.sources))patch(n.songPerformance.sources)});
+  if(rows.length){changed=!!update(n=>{for(const row of n.saved)if(row.id===factory.id&&row.name===factory.name&&!row.legacyOrigin&&isOld(row.songPerformance?.sources))patch(/** @type {Xen.SongPerformance} */ (row.songPerformance).sources);
+   if(n.loadedId===factory.id&&!n.dirty&&isOld(n.songPerformance?.sources))patch(/** @type {Xen.SongPerformance} */ (n.songPerformance).sources)});
    if(!changed)return false}
   try{storage.setItem(marker,'ready')}catch(error){console.warn('[xensonar][factory-sounds-v2] Marker unavailable:',error)}
   return changed;
@@ -901,7 +926,8 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
   try{storage.setItem(marker,'ready');storage.setItem(syncMarker,'ready')}catch(error){console.warn('[xensonar][starter-demos-v2] Marker unavailable:',error)}
   return changed||liveChanged;
  }
- function activeSongSources(/** @type {import('../ts/live/sessionStore').SessionState} */ source){
+ /** @returns {Xen.SongSources | null} */
+ function activeSongSources(/** @type {Xen.SessionState} */ source){
   const row=source.saved.find(row=>row.id===source.activePalette?.id);
   if(row?.songPerformance?.sources)return clone(row.songPerformance.sources);
   // Older projects may have saved instruments only in the optional room snapshot.
@@ -910,13 +936,15 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
   return __xenSongSourcesSafe({particle:pick(/^(particle|agent|nexus.*(Gradient|Volume|Overtone))/i),
    waveStarter:{...pick(/^(wave|waveStarter|waveSound)/i),...room.wave},keyboard:pick(/^(keyboard|keyHold|keyboardWindow)/i),pan:room.pan,octaves:room.octaves});
  }
- function compactSeed(/** @type {import('../ts/live/sessionStore').SessionState} */ source){
+ /** @returns {import('../ts/live/sessionStore').BootSeed} */
+ function compactSeed(/** @type {Xen.SessionState} */ source){
   const maximum=__xenQuickGlobalRows(source.saved,quick.getItems());
   return {version:1,archiveRows:maximum,activePalette:source.activePalette?clone(source.activePalette):null,
    // The current Quickrack is already restored separately. Never cache full
    // saved session records or an unsaved editor draft in localStorage twice.
    name:source.activePalette?.name??'',count:source.saved.length,songSources:activeSongSources(source)};
  }
+ /** @param {string | null} raw @returns {import('../ts/live/sessionStore').BootSeed | null} */
  function safeSeed(raw){
   if(!raw)return null;
   try{const seed=JSON.parse(raw);
@@ -934,7 +962,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
  }
  const bootSeed=safeSeed(storage.getItem(BOOTKEY));
  let dormant=!!bootSeed,bootSourcesRestored=false;
- let /** @type {import('../ts/live/sessionStore').SessionState} */ state=/** @type {any} */ (emptyState()),lastRaw=null,libraryDeletePending=false,readFailure=false;
+ let /** @type {Xen.SessionState} */ state=emptyState(),lastRaw=null,libraryDeletePending=false,readFailure=false;
  // D1: missing V2 + durable XenSonar user artifacts is NOT an empty archive.
  // Fail closed instead of populating an apparently blank Meta Menu and committing it.
  const hasPriorSessionFootprint=()=>[
@@ -947,12 +975,12 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
    const legacy=lastRaw===null?storage.getItem('xensonar.meta-sessions.v1'):null;
    if(lastRaw===null&&legacy===null&&hasPriorSessionFootprint())
     throw Error('Session archive key is missing but other session/Quick Rack data exists in this browser context. Writes are blocked; inspect or restore the original archive first.');
-   state=/** @type {any} */ (decodeV2(lastRaw??legacy));
+   state=decodeV2(lastRaw??legacy);
   }catch(error){readFailure=true;state={...state,error:'Session data could not be loaded; archive left untouched: '+error.message}}
  }
  // One replaceable working row uses the same project envelope as named songs.
  // It never contains saved[] or the offline editor draft.
- let workingRaw=null,workingRow=null,workingError='',workingReady=false,workingRestored=false,workingTimer=null,workingIdle=null,workingPreview=false,workingLegacyDrum=false;
+ let /** @type {string | null} */ workingRaw=null,/** @type {import('../ts/live/sessionStore').WorkingSession | null} */ workingRow=null,workingError='',workingReady=false,workingRestored=false,workingTimer=null,workingIdle=null,workingPreview=false,workingLegacyDrum=false;
  try{workingRaw=storage.getItem(WORKKEY);if(workingRaw){
   if(workingRaw.length>2*1024*1024)throw Error('Working session exceeds 2 MB.');
   const value=JSON.parse(workingRaw);
@@ -978,6 +1006,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
   return __xenLoopRecSafeTakes(workingRow?.id===id?workingRow.sessionTakes:state.activePalette?.sessionTakes);
  }
  function liveItems(){return __xenMetaValidateItems(loopRecPublicationPending?(workingRow?.id===(state.activePalette?.id??null)?workingRow.items:state.activePalette?.items??quick.getItems()):quick.getItems())}
+ /** @param {import('../ts/live/sessionStore').ActiveSession | null} identity @returns {import('../ts/live/sessionStore').WorkingSession} */
  function captureWorking(identity=state.activePalette){
   const items=identity===state.activePalette?liveItems():__xenMetaValidateItems(quick.getItems());
   /* ROOM-AWAY-01: while the Live Room is closed its controls cannot change; keep its part of the
@@ -994,7 +1023,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
    loopBarEdits:identity===state.activePalette?__XenRackLiveBarEdits.snapshot(items):__xenLoopBarEditsSafe(identity?.loopBarEdits,items),
    drumWorkspace:identity===state.activePalette?__XenDrumSessionWorkspace.capture():__xenDrumWorkspaceSafe(identity?.drumWorkspace)};
  }
- function writeWorking(row){
+ function writeWorking(/** @type {import('../ts/live/sessionStore').WorkingSession} */ row){
   if(storage.getItem(WORKKEY)!==workingRaw)throw Error('Working session changed in another tab. Reload before replacing it.');
   const raw=JSON.stringify({version:1,row});if(raw.length>2*1024*1024)throw Error('Working session exceeds 2 MB.');
   if(raw!==workingRaw)storage.setItem(WORKKEY,raw);
@@ -1027,12 +1056,12 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
   if(typeof window!=='undefined')window.addEventListener('pagehide',flushWorkingCopy);
   scheduleWorkingCopy();
  }
- const undoStack=[],redoStack=[];
+ const /** @type {import('../ts/live/sessionStore').SessionCheckpoint[]} */ undoStack=[],/** @type {import('../ts/live/sessionStore').SessionCheckpoint[]} */ redoStack=[];
  // Only a pending recapture guard, not another parameter store: values live in songPerformance.entries[].mix.att.
  const pendingOfflineNudge=new Set();
  const clearPendingNudgeFor=id=>{if(id)for(const key of [...pendingOfflineNudge])if(key.startsWith(id+'\0'))pendingOfflineNudge.delete(key)};
- const capture=(/** @type {import('../ts/live/sessionStore').SessionState} */ source,fillHistoryId=undefined,instrumentHistoryId=undefined)=>{
-  const checkpoint={name:source.name,items:clone(source.items),colors:clone(source.colors),roomSettings:clone(source.roomSettings),songPerformance:clone(source.songPerformance),sessionTakes:clone(source.sessionTakes??[]),loopBarEdits:clone(source.loopBarEdits??[]),drumWorkspace:clone(source.drumWorkspace??__xenDrumWorkspaceSafe(null)),loopRecOwnerKey:source.loopRecOwnerKey??null,loadedId:source.loadedId,dirty:source.dirty};
+ const capture=(/** @type {Xen.SessionState} */ source,/** @type {string | null | undefined} */ fillHistoryId=undefined,/** @type {string | undefined} */ instrumentHistoryId=undefined)=>{
+  const /** @type {import('../ts/live/sessionStore').SessionCheckpoint} */ checkpoint={name:source.name,items:clone(source.items),colors:clone(source.colors),roomSettings:clone(source.roomSettings),songPerformance:clone(source.songPerformance),sessionTakes:clone(source.sessionTakes??[]),loopBarEdits:clone(source.loopBarEdits??[]),drumWorkspace:clone(source.drumWorkspace??__xenDrumWorkspaceSafe(null)),loopRecOwnerKey:source.loopRecOwnerKey??null,loadedId:source.loadedId,dirty:source.dirty};
   // A Fill delta travels with the *existing* Meta-Session undo/redo stack.
   // Other Session edits never overwrite unrelated saved Sessions' Fill records.
   if(fillHistoryId!==undefined){
@@ -1046,7 +1075,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
   return checkpoint;
  };
  let loopRecEpoch=0;
- let snapshot={...state,canUndo:false,canRedo:false};
+ let /** @type {import('../ts/live/sessionStore').SessionSnapshot} */ snapshot={...state,canUndo:false,canRedo:false};
  const emit=()=>{snapshot={...state,canUndo:undoStack.length>0,canRedo:redoStack.length>0};for(const listener of listeners)listener()};
  const ensureHydrated=()=>{
   if(readFailure)return false;
@@ -1055,7 +1084,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
    const raw=storage.getItem(KEY);
    if(!raw)throw Error('V2 archive is missing; no writes permitted. Disable Fast Boot and inspect the original data.');
    const restored=decodeV2(raw);
-   lastRaw=raw;dormant=false;state=/** @type {import('../ts/live/sessionStore').SessionState} */ ({...restored,...(workingRestored?{activePalette:state.activePalette}:{}),error:''});
+   lastRaw=raw;dormant=false;state=/** @type {Xen.SessionState} */ ({...restored,...(workingRestored?{activePalette:state.activePalette}:{}),error:''});
    undoStack.length=0;redoStack.length=0;emit();
    // Starter repairs are deliberately not run during dormant boot.
    // After a real archive operation, recheck without touching live playback.
@@ -1074,7 +1103,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
    fastBootPresent:storage.getItem(BOOTKEY)!==null,workingPresent:storage.getItem(WORKKEY)!==null,
    quickRackPresent:storage.getItem('xensonar.quick-menu.v2')!==null,readOnly:true};
  };
- const updateSeed=(/** @type {import('../ts/live/sessionStore').SessionState} */ source)=>{
+ const updateSeed=(/** @type {Xen.SessionState} */ source)=>{
   if(!fastBootEnabled())return;
   try{const value=JSON.stringify(compactSeed(source));
    if(value.length>250000)throw Error('Active session too large for boot snapshot.');
@@ -1099,7 +1128,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
 
  // MERGE-SEAM SP-P0 x LD1: the V2 transaction must preserve the performance envelope
  // while forbidding concurrent edits during a guarded library-owner deletion.
- function update(mutator,opts={}){if(!ensureHydrated())return false;try{if(libraryDeletePending&&!opts.libraryDelete)throw Error('A library deletion is being committed. Try the edit again after it completes.');const next=clone(state);mutator(next);next.items=__xenMetaValidateItems(next.items);next.colors=__xenMetaValidateColors(next.items,next.colors);next.loopBarEdits=__xenLoopBarEditsSafe(next.loopBarEdits,next.items);next.drumWorkspace=__xenDrumWorkspaceSafe(next.drumWorkspace);next.songPerformance=__xenSongPerformanceSafe(__xenSongPerformancePrune(next.songPerformance,next.items),next.items);
+ function update(/** @type {(next: Xen.SessionState) => void} */ mutator,/** @type {import('../ts/live/sessionStore').SessionUpdateOptions} */ opts={}){if(!ensureHydrated())return false;try{if(libraryDeletePending&&!opts.libraryDelete)throw Error('A library deletion is being committed. Try the edit again after it completes.');const next=clone(state);mutator(next);next.items=__xenMetaValidateItems(next.items);next.colors=__xenMetaValidateColors(next.items,next.colors);next.loopBarEdits=__xenLoopBarEditsSafe(next.loopBarEdits,next.items);next.drumWorkspace=__xenDrumWorkspaceSafe(next.drumWorkspace);next.songPerformance=__xenSongPerformanceSafe(__xenSongPerformancePrune(next.songPerformance,next.items),next.items);
   // D1: global invariant -- no unrelated operation, including Wheel, may erase
   // even one saved session ID. Deletion is authorized only for the exact row.
   const beforeIds=new Set(state.saved.map(row=>row.id)),afterIds=new Set(next.saved.map(row=>row.id));
@@ -1143,8 +1172,8 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
     This mutates canonical V2 once, never audio assets, IDB or an AudioWorklet.
     A physical library owner invokes this function *instead* of deleting directly.
     There is no global event interception or fragile menu-text matching. */
- const libraryReferenceCodecs=new Map();
- function registerLibraryReferenceCodec(kind,codec){
+ const /** @type {Map<string, import('../ts/live/sessionStore').LibraryReferenceCodec>} */ libraryReferenceCodecs=new Map();
+ function registerLibraryReferenceCodec(/** @type {string} */ kind,/** @type {import('../ts/live/sessionStore').LibraryReferenceCodec} */ codec){
   if(typeof kind!=='string'||!kind||!codec||typeof codec.inspect!=='function'||typeof codec.prune!=='function'||libraryReferenceCodecs.has(kind))
    throw new TypeError('Session deletion requires one inspect/prune codec per additional reference kind.');
   libraryReferenceCodecs.set(kind,codec);
@@ -1152,23 +1181,23 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
  }
  const supportedLibraryKind=kind=>['grid','material','rootFollow','drum','bass'].includes(kind)||libraryReferenceCodecs.has(kind);
  // Material and Root Follow can reference the same physical audio asset.
- const libraryKinds=entry=>entry.kind==='material'&&entry.relatedKinds?.includes('rootFollow')?['material','rootFollow']:[entry.kind];
+ const libraryKinds=(/** @type {Xen.SessionItem} */ entry)=>entry.kind==='material'&&entry.relatedKinds?.includes('rootFollow')?['material','rootFollow']:[entry.kind];
  // Grid instances keep a distinct instanceId but share the library tuning id.
  // Other reference kinds in the current schema have kind/id ownership; P3 Bass
  // Clone & Deviate is NOT present yet and must not be simulated by name matching.
- const matchLibraryRef=(item,entry)=>libraryKinds(entry).includes(item?.kind)&&item?.id===entry.id;
- const bassSourceMatches=(owner,entry)=>entry.kind==='bass'&&entry.id.startsWith('clip:')&&
+ const matchLibraryRef=(/** @type {{ kind: string; id: string } | null | undefined} */ item,/** @type {Xen.SessionItem} */ entry)=>libraryKinds(entry).includes(/** @type {string} */ (item?.kind))&&item?.id===entry.id;
+ const bassSourceMatches=(/** @type {Partial<import('../ts/live/sessionStore').ActiveSession> | null | undefined} */ owner,/** @type {Xen.SessionItem} */ entry)=>entry.kind==='bass'&&entry.id.startsWith('clip:')&&
   owner?.songPerformance?.sources?.bass?.mode==='clip'&&
   owner.songPerformance.sources.bass.clipId===entry.id.slice(5);
- const roomBassMatches=(owner,entry)=>entry.kind==='bass'&&entry.id.startsWith('clip:')&&
+ const roomBassMatches=(/** @type {Partial<import('../ts/live/sessionStore').ActiveSession> | null | undefined} */ owner,/** @type {Xen.SessionItem} */ entry)=>entry.kind==='bass'&&entry.id.startsWith('clip:')&&
   owner?.roomSettings?.nParamsUI?.bassPatternMode==='clip'&&
   owner.roomSettings.nParamsUI.bassClipId===entry.id.slice(5);
- const roomDrumMatches=(owner,entry)=>entry.kind==='drum'&&
+ const roomDrumMatches=(/** @type {Partial<import('../ts/live/sessionStore').ActiveSession> | null | undefined} */ owner,/** @type {Xen.SessionItem} */ entry)=>entry.kind==='drum'&&
   (entry.id.startsWith('preset:')?owner?.roomSettings?.nParamsUI?.drumConfigMode!=='exported'&&
     entry.id.slice(7)===owner?.roomSettings?.nParamsUI?.drumPattern:
    entry.id.startsWith('exported:')?owner?.roomSettings?.nParamsUI?.drumConfigMode==='exported'&&
     entry.id.slice(9)===owner?.roomSettings?.nParamsUI?.drumConfigId:false);
- const roomDirectMatches=(owner,entry)=>{
+ const roomDirectMatches=(/** @type {Partial<import('../ts/live/sessionStore').ActiveSession> | null | undefined} */ owner,/** @type {Xen.SessionItem} */ entry)=>{
   const room=owner?.roomSettings?.nParamsUI;
   if(!room)return 0;
   if(entry.kind==='grid')return Number(room.gridTuning===entry.id);
@@ -1177,10 +1206,11 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
   if(entry.kind==='rootFollow')return Number(room.rootFollowLoopId===entry.id);
   return 0;
  };
- const ownerRefCount=(owner,entry)=>(owner?.items??[]).filter(item=>matchLibraryRef(item,entry)).length+
+ const ownerRefCount=(/** @type {Partial<import('../ts/live/sessionStore').ActiveSession> | null | undefined} */ owner,/** @type {Xen.SessionItem} */ entry)=>(owner?.items??[]).filter(item=>matchLibraryRef(item,entry)).length+
   (entry.kind==='material'&&entry.id.startsWith('loop-rec-')?(owner?.sessionTakes??[]).filter(t=>t.id===entry.id).length:0)+
   (bassSourceMatches(owner,entry)?1:0)+(roomBassMatches(owner,entry)?1:0)+(roomDrumMatches(owner,entry)?1:0)+roomDirectMatches(owner,entry)+
   (['melodic','drum'].reduce((sum,role)=>sum+(owner?.oneShotFills?.[role]??[]).filter(item=>matchLibraryRef(item,entry)).length,0));
+ /** @param {Xen.SessionItem} entry @returns {Readonly<import('../ts/live/sessionStore').LibraryImpact>} */
  function inspectLibraryReferences(entry){
   if(!entry||typeof entry.kind!=='string'||typeof entry.id!=='string'||!entry.id||!supportedLibraryKind(entry.kind))
    return Object.freeze({supported:false,savedProjectCount:0,savedProjectNames:Object.freeze([]),savedReferenceCount:0,draftReferenceCount:0,liveReferenceCount:0});
@@ -1203,7 +1233,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
    draftReferenceCount:ownerRefCount(state,entry)+(extra.draftReferenceCount??0),
    liveReferenceCount:ownerRefCount(state.activePalette,entry)+(extra.liveReferenceCount??0)});
  }
- function pruneLibraryOwner(owner,entry){
+ function pruneLibraryOwner(/** @type {Partial<import('../ts/live/sessionStore').ActiveSession> | null | undefined} */ owner,/** @type {Xen.SessionItem} */ entry){
    if(!owner?.items)return;
    // One-Shot slots are references to the same library owner, not new assets.
    // Remove only matching assignments when that owner is explicitly deleted.
@@ -1222,24 +1252,27 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
    }
    // Bass Song Role P2 can own a snapshot even without a Quickrack tile.
    // A clip deletion may not leave that independently serialized derivative alive.
-   if(bassSourceMatches(owner,entry))owner.songPerformance.sources.bass=null; // explicit removed-role tombstone
-   if(roomBassMatches(owner,entry))Object.assign(owner.roomSettings.nParamsUI,
+   if(bassSourceMatches(owner,entry))/** @type {any} */ (owner).songPerformance.sources.bass=null; // explicit removed-role tombstone
+   if(roomBassMatches(owner,entry))Object.assign(/** @type {Xen.RoomSnapshot} */ (owner.roomSettings).nParamsUI,
     {bassPatternMode:'preset',bassClipId:'',bassActive:false});
-   if(roomDrumMatches(owner,entry))Object.assign(owner.roomSettings.nParamsUI,
+   if(roomDrumMatches(owner,entry))Object.assign(/** @type {Xen.RoomSnapshot} */ (owner.roomSettings).nParamsUI,
     {drumConfigMode:'preset',drumPattern:'',drumConfigId:'',drumActive:false});
    if(roomDirectMatches(owner,entry)){
-    const room=owner.roomSettings.nParamsUI;
+    const room=/** @type {Xen.RoomSnapshot} */ (owner.roomSettings).nParamsUI;
     if(entry.kind==='grid'&&room.gridTuning===entry.id)room.gridTuning='12edo';
     if(entry.kind==='material'&&room.materialLoopId===entry.id){room.materialLoopId='';room.materialLoopActive=false;}
     if((entry.kind==='rootFollow'||entry.kind==='material'&&entry.relatedKinds?.includes('rootFollow'))&&room.rootFollowLoopId===entry.id){room.rootFollowLoopId='';room.rootFollowLoopActive=false;}
    }
  }
- function removeReferences(next,entry){
+ function removeReferences(/** @type {Xen.SessionState} */ next,/** @type {Xen.SessionItem} */ entry){
   for(const row of next.saved)pruneLibraryOwner(row,entry);
   pruneLibraryOwner(next,entry);
   pruneLibraryOwner(next.activePalette,entry);
   libraryReferenceCodecs.get(entry.kind)?.prune(next,entry);
  }
+ /** Deletes an entry of a library together with everything that refers to it, or nothing at all.
+  * @param {Xen.SessionItem} entry @param {() => any} deleteAsset what removes it from its library; false = failed
+  * @param {import('../ts/live/sessionStore').AskBeforeDeletion} [confirmDelete] @returns {Promise<import('../ts/live/sessionStore').LibraryDeletion>} */
  async function deleteReferencedLibraryEntry(entry,deleteAsset,confirmDelete){
   if(libraryDeletePending)return {status:'busy',error:'Another library deletion is already running.'};
   if(typeof deleteAsset!=='function')throw new TypeError('Library owner must supply a deletion function.');
@@ -1279,7 +1312,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
    const remaining=quickBefore.filter(item=>!matchLibraryRef(item,entry));
    if(remaining.length!==quickBefore.length){quickChanged=true;quick.replaceItems(remaining);}
    if(impact.workingReferenceCount){
-    const cleaned=clone(workingRow);
+    const cleaned=clone(/** @type {import('../ts/live/sessionStore').WorkingSession} */ (workingRow));
     pruneLibraryOwner(cleaned,entry);
     writeWorking(cleaned);workingCommitted=true;
    }
@@ -1312,18 +1345,18 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
    return {status:recovery.length?'recovery-required':'failed',error:message,impact};
   }finally{libraryDeletePending=false;}
  }
- function engage(row,clearGrid,options={}){loopRecEpoch++;
+ function engage(/** @type {import('../ts/live/sessionStore').ActiveSession} */ row,/** @type {boolean} */ clearGrid,/** @type {import('../ts/live/sessionStore').EngageOptions} */ options={}){loopRecEpoch++;
   const previousTransientBassPalette=transientBassPalette;
   const previousWorkingOneShots=workingOneShots;
   const previousQuick=quick.getItems(),selection={...(quick.snapshot?.().selectedByKind??{})};
-  let previousRoom=null,previousPerformance=null,rollbackItems=null,override=null,changedQuick=false,attemptedLive=false,workingWritten=false;
+  let /** @type {Xen.RoomSnapshot | null} */ previousRoom=null,/** @type {Xen.SongPerformance | null} */ previousPerformance=null,/** @type {Xen.SessionItem[]} */ rollbackItems=/** @type {any} */ (null),override=null,changedQuick=false,attemptedLive=false,workingWritten=false;
   const beforeWorkingRaw=workingRaw,beforeWorkingRow=workingRow,beforeWorkingError=workingError;
    const beforeDrum=__XenDrumSessionWorkspace.capture();
   try{
    if(!__XenMainRoomSessionBridge.available())throw Error('Main Room controls are unavailable.');
    if(typeof __XenBassGrid!=='undefined')override=__XenBassGrid.liveOverride?.()??null;
    previousRoom=__XenMainRoomSessionBridge.capture();
-   const ids=[previousRoom.nParamsUI?.materialLoopId,...(typeof __XenMaterialLayers!=='undefined'?__XenMaterialLayers.snapshot?.()??[]:[])].filter(Boolean);
+   const /** @type {string[]} */ ids=/** @type {any} */ ([previousRoom.nParamsUI?.materialLoopId,...(typeof __XenMaterialLayers!=='undefined'?__XenMaterialLayers.snapshot?.()??[]:[])].filter(Boolean));
    const all=[...previousQuick,...row.items,...ids.map(id=>({kind:'material',id,name:id}))],seen=new Set();
    rollbackItems=all.filter(e=>{const key=e.kind+'\0'+e.id;if(seen.has(key))return false;seen.add(key);return true});
    // Two legal 240-entry racks plus up to three out-of-rack live voices.
@@ -1368,8 +1401,8 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
    state={...state,error:'Could not activate session: '+error.message+(failures.length?' · Restore failed: '+failures.join('; '):'')};emit();return false;
   }
  }
- const mark=n=>{n.dirty=true};
- function travel(from,to){
+ const mark=(/** @type {Xen.SessionState} */ n)=>{n.dirty=true};
+ function travel(/** @type {import('../ts/live/sessionStore').SessionCheckpoint[]} */ from,/** @type {import('../ts/live/sessionStore').SessionCheckpoint[]} */ to){
   if(!from.length)return false;
   const next=from[from.length-1],fill=next.__oneShotUndo,instrument=next.__instrumentSettingsUndo;
   const current=capture(state,fill?.id,instrument?.id);
@@ -1393,7 +1426,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
  }
   /* META-APPLY-01: Save captures the Live mix, but a changed instrument choice
      in the Session editor is authoritative for that role. No parallel storage. */
-  function preserveDraftInstrumentChoices(n,captured){
+  function preserveDraftInstrumentChoices(/** @type {Xen.SessionState} */ n,/** @type {Xen.SongPerformance | null} */ captured){
    const saved=n.loadedId?n.saved.find(row=>row.id===n.loadedId):null;
    const draft=n.songPerformance?.sources,previous=saved?.songPerformance?.sources;
    if(!saved||!draft||!captured)return;
@@ -1416,7 +1449,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
    const items=quick.getItems(),selected={...quick.snapshot().selectedByKind},
     choices=Object.fromEntries([...quick.adapters].map(([kind,adapter])=>[kind,adapter.selected])),
     room=__XenMainRoomSessionBridge.capture(),
-    liveIds=[room.nParamsUI?.materialLoopId,...__XenMaterialLayers.snapshot()].filter(Boolean),
+    /** @type {string[]} */ liveIds=/** @type {any} */ ([room.nParamsUI?.materialLoopId,...__XenMaterialLayers.snapshot()].filter(Boolean)),
     rollbackItems=[...items,...liveIds.filter(id=>!items.some(item=>item.kind==='material'&&item.id===id)).map(id=>({kind:'material',id,name:id}))],
     performance=__xenSongPerformanceCapture(rollbackItems,true),override=__XenBassGrid.liveOverride();
    const rhythm=__f351BeginPreview();workingPreview=true;
@@ -1459,7 +1492,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
   },
   scheduleWorkingCopy,flushWorkingCopy,startWorkingCopy,hasWorkingSession:()=>!!workingRow,
   workingOneShots:()=>workingOneShots,
-  updateWorkingOneShots:slots=>{
+  updateWorkingOneShots:(/** @type {Xen.OneShotFills} */ slots)=>{
    if(readFailure||workingError)return false;
     const normalized=__xenOneShotSafe(slots);
     if(JSON.stringify(normalized)===JSON.stringify(__xenOneShotSafe(workingOneShots)))return false;
@@ -1543,13 +1576,13 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
     return update(n=>{
       const fix=items=>{if(!Array.isArray(items))return;
         for(const item of items){if(!isLegacy(item))continue;
-          const p=originals.get(item.instanceId).gridProfile;
+          const p=/** @type {any} */ (originals.get(item.instanceId)).gridProfile;
           item.gridProfile={...item.gridProfile,modeId:p.modeId,mainMutedDegrees:[...p.mainMutedDegrees]};
         }
       };
       for(const row of n.saved)if(__xenStarterKnownRecord(row))fix(row.items);
       if(__xenStarterKnownRecord({id:n.loadedId,name:n.name})&&!n.dirty)fix(n.items);
-      if(__xenStarterKnownRecord(n.activePalette))fix(n.activePalette.items);
+      if(__xenStarterKnownRecord(n.activePalette))fix(/** @type {import('../ts/live/sessionStore').ActiveSession} */ (n.activePalette).items);
     });
   },
      // One-time update of unmodified P3 starter Bass Grid defaults. Personal Grid edits
@@ -1566,10 +1599,10 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
      const committed=update(n=>{
       const apply=items=>{if(!Array.isArray(items))return;for(const item of items){
        const target=originals.get(item.instanceId);
-       if(candidate(item))item.gridProfile=clone(target.gridProfile);
+       if(candidate(item))item.gridProfile=clone(/** @type {Xen.SessionItem} */ (target).gridProfile);
       }};
       for(const row of n.saved)if(__xenStarterKnownRecord(row))apply(row.items);
-      if(__xenStarterKnownRecord(n.activePalette))apply(n.activePalette.items);
+      if(__xenStarterKnownRecord(n.activePalette))apply(/** @type {import('../ts/live/sessionStore').ActiveSession} */ (n.activePalette).items);
       if(!n.dirty&&__xenStarterKnownRecord({id:n.loadedId,name:n.name}))apply(n.items);
      });
      if(!committed)return false;
@@ -1617,8 +1650,8 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
           // Preserve the user's session archive and current live selection.
           const currentPrimary=n.saved.find(row=>row.id===primary.id);
           const currentSecondary=n.saved.find(row=>row.id===secondary.id);
-          if(!currentPrimary)n.saved.push(validate(primary));
-          if(!currentSecondary)n.saved.push(validate(secondary));
+          if(!currentPrimary)n.saved.push(/** @type {Xen.SessionPalette} */ (validate(primary)));
+          if(!currentSecondary)n.saved.push(/** @type {Xen.SessionPalette} */ (validate(secondary)));
           if(currentPrimary)addTo(currentPrimary);
           if(n.activePalette)addTo(n.activePalette);
           if(!n.dirty&&n.loadedId===primary.id){const row={id:n.loadedId,name:n.name,items:n.items,colors:n.colors};addTo(row);n.items=row.items;n.colors=row.colors;}
@@ -1634,7 +1667,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
       return {changed:false,activated:false};
     }
   },
-  installStarterPresets:(primary,secondary)=>update(n=>{
+  installStarterPresets:(/** @type {import('../ts/live/sessionStore').StarterSession} */ primary,/** @type {import('../ts/live/sessionStore').StarterSession} */ secondary)=>update(n=>{
     if(n.saved.length||n.items.length||n.loadedId||n.activePalette)throw Error('Existing sessions are not starter-installable.');
     const base=validate(primary),alt=validate(secondary);
     if(!base||!alt)throw Error('Invalid starter sessions.');
@@ -1680,7 +1713,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
    activeSessionTakeIds:()=>liveTakes().map(t=>t.id),
    // LR9: right-click on ordinary material removes THIS Session's reference,
    // never deletes the globally reusable audio asset or other Sessions' refs.
-   detachLiveMaterial:(entry)=>{
+   detachLiveMaterial:(/** @type {Xen.SessionItem} */ entry)=>{
     if(!entry||entry.kind!=='material'||typeof entry.id!=='string'||!ensureHydrated()||libraryDeletePending||workingPreview||workingError||readFailure)return false;
     const isTake=entry.id.startsWith('loop-rec-')&&liveTakes().some(t=>t.id===entry.id);
     // A TAKE belonging to another Session must not be detached in this one;
@@ -1738,7 +1771,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
      emit();return false;
     }
    },
-   appendLoopRec:(entry,sessionId,epoch)=>{
+   appendLoopRec:(/** @type {Pick<import('../ts/live/sessionStore').SessionTake, 'id' | 'name'>} */ entry,/** @type {string | null} */ sessionId,/** @type {number | undefined} */ epoch)=>{
     if(!ensureHydrated()||(epoch!==undefined&&epoch!==loopRecEpoch)||(state.activePalette?.id??null)!==sessionId)return false;
     if(workingPreview||workingError||readFailure||libraryDeletePending)return false;
     try{
@@ -1758,7 +1791,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
      // Named Session Take inventory survives navigation independently of saved
      // performance edits. Only these references are added to the named row.
      if(sessionId&&state.saved.some(saved=>saved.id===sessionId)){
-      if(!update(n=>{const saved=n.saved.find(saved=>saved.id===sessionId);
+      if(!update(n=>{const saved=/** @type {Xen.SessionPalette} */ (n.saved.find(saved=>saved.id===sessionId));
        const previousOwnedIds=new Set(__xenLoopRecSafeTakes(saved.sessionTakes).map(t=>t.id));
        saved.sessionTakes=clone(sessionTakes);
        saved.items=__xenMetaValidateItems([...saved.items.filter(x=>x.kind!=='material'||!previousOwnedIds.has(x.id)), ...sessionTakes.map(t=>({kind:'material',id:t.id,name:t.name}))]);
@@ -1774,7 +1807,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
    },
   /* M-ID1: reconcile a successfully persisted canonical material name in existing reference caches.
      This method never writes audio data and never creates a session-local alias. */
-  reconcileMaterialName:(id,label)=>{
+  reconcileMaterialName:(/** @type {string} */ id,/** @type {string} */ label)=>{
    if(typeof id!=='string'||!id||typeof label!=='string'||!label||!ensureHydrated()||libraryDeletePending||readFailure||workingPreview||workingError)return false;
    const touch=owner=>{if(!owner)return owner;
     for(const row of owner.items??[])if(row.kind==='material'&&row.id===id)row.name=label;
@@ -1799,7 +1832,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
    }
   },
   // BVE04: a Song tile owns its captured Voice; ordinary library playback does not.
-  bassTimbreForTile:(id)=>{
+  bassTimbreForTile:(/** @type {string} */ id)=>{
    const active=state.activePalette;
    if(transientBassPalette||!active?.id||!active.items?.some(e=>e.kind==='bass'&&e.id===id))return null;
    const saved=state.saved.find(row=>row.id===active.id);
@@ -1807,7 +1840,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
    return entry?.timbre?__xenBassTimbreCapture(entry.timbre):null;
   },
   liveSessionLabel:()=>state.activePalette?.name||'', 
-  reorderSaved:(visibleIds,draggedId,targetId,operation)=>{
+  reorderSaved:(/** @type {string[]} */ visibleIds,/** @type {string} */ draggedId,/** @type {string} */ targetId,/** @type {'swap' | 'insert-before' | 'insert-after' | string} */ operation)=>{
    if(!['swap','insert-before','insert-after'].includes(operation))return false;
    if(!Array.isArray(visibleIds))return false;
    const full=state.saved.map(row=>row.id),all=new Set(full);
@@ -1822,16 +1855,16 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
     const current=n.saved.map(row=>row.id);
     if(current.length!==full.length||current.some((id,i)=>id!==full[i]))throw Error('Session order changed during drag');
     const byId=new Map(n.saved.map(row=>[row.id,row]));
-    n.saved=expected.map(id=>byId.get(id));
+    n.saved=/** @type {Xen.SessionPalette[]} */ (expected.map(id=>byId.get(id)));
    });
   },
   key:KEY,snapshot:()=>snapshot,subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn)),
   undo:()=>travel(undoStack,redoStack),redo:()=>travel(redoStack,undoStack),
-  setName:name=>update(n=>{if(typeof name!=='string'||name.length>100)throw Error('Session title exceeds 100 characters.');n.name=name;mark(n)},{record:true}),
+  setName:(/** @type {string} */ name)=>update(n=>{if(typeof name!=='string'||name.length>100)throw Error('Session title exceeds 100 characters.');n.name=name;mark(n)},{record:true}),
   newSession:()=>update(n=>{n.name='Untitled Session';n.items=[];n.colors={};n.roomSettings=null;n.songPerformance=null;n.sessionTakes=[];n.loopBarEdits=[];n.drumWorkspace=__xenDrumWorkspaceSafe(null);n.loopRecOwnerKey=null;n.loadedId=null;n.dirty=true},{reset:true}),
   /* Meta library rows can carry display-only metadata (e.g. bars). Both the
      + button and positioned drag/drop must store only canonical references. */
-  addItem:(entry,beforeId=null)=>{if(!ensureHydrated())return false;if(!entry||typeof entry!=='object')return false;
+  addItem:(/** @type {Xen.SessionItem} */ entry,/** @type {string | null} */ beforeId=null)=>{if(!ensureHydrated())return false;if(!entry||typeof entry!=='object')return false;
    const reference={kind:entry.kind,id:entry.id,name:entry.name};
    if(entry.kind==='grid')reference.gridProfile=entry.gridProfile;
    if(state.items.some(e=>e.kind===reference.kind&&e.id===reference.id))return false;
@@ -1840,7 +1873,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
 
   /* M3 Shift+drag: exchange two independently compatible Session references.
      Neither native library, playback, nor Live is touched. */
-  exchangeLanes:(/** @type {import('../ts/live/sessionStore').SessionItem} */ first,/** @type {import('../ts/live/sessionStore').SessionItem} */ second)=>{
+  exchangeLanes:(/** @type {Xen.SessionItem} */ first,/** @type {Xen.SessionItem} */ second)=>{
    if(!ensureHydrated()||!first||!second||first.kind===second.kind||first.id===second.id)return false;
    const firstCheck=__xenMetaLaneCompatibility(first,second.kind),secondCheck=__xenMetaLaneCompatibility(second,first.kind);
    if(!firstCheck.ok||!secondCheck.ok){state={...state,error:'Cross-lane swap blocked: '+(!firstCheck.ok?firstCheck.reason:secondCheck.reason)};emit();return false;}
@@ -1862,8 +1895,8 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
     mark(n);
    },{record:true});
   },
-  patchGridProfile:(entry,patch)=>update(n=>{const target=n.items.find(e=>__xenGridKey(e)===__xenGridKey(entry));if(!target||target.kind!=='grid')throw Error('Grid profile not found.');target.gridProfile=__xenGridProfile({...target.gridProfile,...patch,...(typeof patch.modeId==='string'&&!Object.hasOwn(patch,'mainMutedDegrees')?{mainMutedDegrees:xF(__xenGridCompatibleMode(target.id,patch.modeId),target.id)}:{})});mark(n)},{record:true}),
-  createTuningVariation:(entry,periodDraft)=>{if(!ensureHydrated())return false;
+  patchGridProfile:(/** @type {Xen.SessionItem} */ entry,/** @type {Partial<import('../ts/live/quickRack').GridProfile>} */ patch)=>update(n=>{const target=n.items.find(e=>__xenGridKey(e)===__xenGridKey(entry));if(!target||target.kind!=='grid')throw Error('Grid profile not found.');target.gridProfile=__xenGridProfile({...target.gridProfile,...patch,...(typeof patch.modeId==='string'&&!Object.hasOwn(patch,'mainMutedDegrees')?{mainMutedDegrees:xF(__xenGridCompatibleMode(target.id,patch.modeId),target.id)}:{})});mark(n)},{record:true}),
+  createTuningVariation:(/** @type {Xen.SessionItem} */ entry,/** @type {any} */ periodDraft)=>{if(!ensureHydrated())return false;
    if(entry.kind!=='grid'||!periodDraft||!Array.isArray(periodDraft.stepCents))return false;
    const family=periodDraft.periodFamily==='tritave'?'tritave':'octave';
    const cents=Number(periodDraft.periodCents),steps=periodDraft.stepCents.map(Number);
@@ -1882,15 +1915,15 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
     target.gridProfile=config;mark(n)},{record:true});
    if(!result)BJ(id);return result;
   },
-  cloneGrid:(entry)=>{if(!ensureHydrated())return null;if(entry.kind!=='grid')return null;const fresh={...JSON.parse(JSON.stringify(entry)),instanceId:__xenGridUid(),gridProfile:__xenGridProfile(entry.gridProfile),name:entry.name+' · Variation'};
+  cloneGrid:(/** @type {Xen.SessionItem} */ entry)=>{if(!ensureHydrated())return null;if(entry.kind!=='grid')return null;const fresh={...JSON.parse(JSON.stringify(entry)),instanceId:__xenGridUid(),gridProfile:__xenGridProfile(entry.gridProfile),name:entry.name+' · Variation'};
    return update(n=>{const index=n.items.findIndex(e=>__xenGridKey(e)===__xenGridKey(entry));if(index<0)throw Error('Original grid missing.');n.items.splice(index+1,0,fresh);
     if(n.colors[__xenMetaColorKey(entry)])n.colors[__xenMetaColorKey(fresh)]=clone(n.colors[__xenMetaColorKey(entry)]);mark(n)},{record:true})?fresh:null;},
-  removeItem:entry=>{if(!ensureHydrated())return false;if(!state.items.some(e=>__xenGridKey(e)===__xenGridKey(entry)))return false;return update(n=>{n.items=n.items.filter(e=>__xenGridKey(e)!==__xenGridKey(entry));delete n.colors[__xenMetaColorKey(entry)];mark(n)},{record:true})},
-  moveItem:(/** @type {import('../ts/live/sessionStore').SessionItem} */ entry,beforeId=null)=>{if(!ensureHydrated())return false;if(!state.items.some(e=>__xenGridKey(e)===__xenGridKey(entry)))return false;return update(n=>{const group=n.items.filter(e=>e.kind===entry.kind),at=group.findIndex(e=>__xenGridKey(e)===__xenGridKey(entry));const [moving]=group.splice(at,1);let insertion=beforeId===null?group.length:group.findIndex(e=>(e.instanceId||e.id)===beforeId);if(insertion<0)insertion=group.length;group.splice(insertion,0,moving);n.items=[...n.items.filter(e=>e.kind!==entry.kind),...group];mark(n)},{record:true})},
+  removeItem:(/** @type {Xen.SessionItem} */ entry)=>{if(!ensureHydrated())return false;if(!state.items.some(e=>__xenGridKey(e)===__xenGridKey(entry)))return false;return update(n=>{n.items=n.items.filter(e=>__xenGridKey(e)!==__xenGridKey(entry));delete n.colors[__xenMetaColorKey(entry)];mark(n)},{record:true})},
+  moveItem:(/** @type {Xen.SessionItem} */ entry,/** @type {string | null} */ beforeId=null)=>{if(!ensureHydrated())return false;if(!state.items.some(e=>__xenGridKey(e)===__xenGridKey(entry)))return false;return update(n=>{const group=n.items.filter(e=>e.kind===entry.kind),at=group.findIndex(e=>__xenGridKey(e)===__xenGridKey(entry));const [moving]=group.splice(at,1);let insertion=beforeId===null?group.length:group.findIndex(e=>(e.instanceId||e.id)===beforeId);if(insertion<0)insertion=group.length;group.splice(insertion,0,moving);n.items=[...n.items.filter(e=>e.kind!==entry.kind),...group];mark(n)},{record:true})},
 
   /* M3: commit one canonical Session V2 transaction; native libraries, Quick Rack,
      Active Palette and Root Follow bank are neither written nor activated. */
-  reassignLane:(/** @type {import('../ts/live/sessionStore').SessionItem} */ entry,targetKind,beforeId=null)=>{
+  reassignLane:(/** @type {Xen.SessionItem} */ entry,/** @type {string} */ targetKind,/** @type {string | null} */ beforeId=null)=>{
    if(!ensureHydrated())return false;
    if(!entry||entry.kind===targetKind)return false;
    const proposal=__xenMetaLaneCompatibility(entry,targetKind);
@@ -1919,7 +1952,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
 
   /* Saved-Session instrument edit: update only the selected archived source;
      other instruments, takes, rooms and active Live Room playback remain unchanged. */
-  updateSavedOneShots:(id,slots)=>{
+  updateSavedOneShots:(/** @type {string} */ id,/** @type {Xen.OneShotFills} */ slots)=>{
    if(typeof id!=='string'||!id)return false;
    const normalized=__xenOneShotSafe(slots);
    return update(n=>{
@@ -1931,7 +1964,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
   /* META-APPLY-01: Applies ONLY to this Session's working editor. The saved
      Session row remains byte-for-byte unchanged until the top Save is used.
      The Live Room remains unchanged until Engage. */
-  applyDraftInstrument:(id,role,preset)=>{
+  applyDraftInstrument:(/** @type {string} */ id,/** @type {import('../ts/live/songPerformance').InstrumentRole} */ role,/** @type {string} */ preset)=>{
    if(!id||!['particle','wave','keyboard'].includes(role)||typeof preset!=='string'||!preset||preset.length>240)return false;
    return update(n=>{
     if(n.loadedId!==id)throw Error('Selected Session changed; Apply was cancelled.');
@@ -1953,7 +1986,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
     mark(n);
    },{record:true});
   },
-  updateSavedInstrument:(id,role,preset)=>{
+  updateSavedInstrument:(/** @type {string} */ id,/** @type {import('../ts/live/songPerformance').InstrumentRole} */ role,/** @type {string} */ preset)=>{
    if(!id||!['particle','wave','keyboard'].includes(role)||typeof preset!=='string'||!preset||preset.length>240)return false;
    return update(n=>{
     const row=n.saved.find(row=>row.id===id);if(!row)throw Error('Select a saved Session before saving instruments.');
@@ -1982,7 +2015,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
      n.songPerformance=original?clone(original):{version:1,entries:[],sources:{}};
      n.songPerformance.sources={...(n.songPerformance.sources||{}),...seed};
      n.songPerformance.sources[key]={...(n.songPerformance.sources[key]||{}),[field]:preset};
-     if(role==='wave')n.songPerformance.sources[key].waveStarterHoldSoundPreset=preset;
+     if(role==='wave')/** @type {any} */ (n.songPerformance.sources[key]).waveStarterHoldSoundPreset=preset;
      // This source edit was committed immediately; preserve pre-existing draft dirty state.
     }
    },{record:true});
@@ -1990,7 +2023,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
   /* P36-3: edits the existing saved performance source owner, never global
      __XenPan/__XenOctaves, nParamsUI or another Session. One Save = one history
      checkpoint. Opening/dragging/cancelling the popover does not write. */
-  updateSavedInstrumentSettings:(id,role,settings)=>{
+  updateSavedInstrumentSettings:(/** @type {string} */ id,/** @type {import('../ts/live/songPerformance').InstrumentRole} */ role,/** @type {any} */ settings)=>{
    if(!id||!['particle','wave','keyboard'].includes(role)||!settings||typeof settings!=='object'||Array.isArray(settings))return false;
    const wanted={};
    for(const field of ['volume','pan','octave','samplePlaybackLengthSec'])if(Object.hasOwn(settings,field)){
@@ -2044,13 +2077,13 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
   /* P36-4b: Material Nudge uses existing Song V2 performance mix.att, not a second clock or global Live slider.
      Meta Save commits to the selected saved Session; live transport changes only on Engage.
      Edits are one native History checkpoint and survive a later Session Save recapture. */
-  savedMaterialNudge:(sessionId,entryId)=>{
+  savedMaterialNudge:(/** @type {string} */ sessionId,/** @type {string} */ entryId)=>{
    const row=state.saved.find(r=>r.id===sessionId);
    if(!row?.items?.some(e=>e.kind==='material'&&e.id===entryId))return null;
    const lane=row.songPerformance?.entries?.find(e=>e.kind==='material'&&e.id===entryId);
-   return Number.isFinite(lane?.mix?.att)?lane.mix.att:0;
+   return Number.isFinite(lane?.mix?.att)?/** @type {any} */ (lane).mix.att:0;
   },
-  updateSavedMaterialNudge:(sessionId,entryId,beats)=>{
+  updateSavedMaterialNudge:(/** @type {string} */ sessionId,/** @type {string} */ entryId,/** @type {number} */ beats)=>{
    if(typeof sessionId!=='string'||!sessionId||typeof entryId!=='string'||!entryId||
       !Number.isFinite(beats)||beats < -2||beats > 2)return false;
    const ok=update(n=>{
@@ -2073,14 +2106,14 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
   },
   // Bass/RootFollow Attack Nudge belongs to the existing Song V2 mixer, in beats.
   // No new scheduler, phase accumulator, or global Live owner is introduced here.
-  savedLaneAttackNudge:(sessionId,role)=>{
+  savedLaneAttackNudge:(/** @type {string} */ sessionId,/** @type {'bass' | 'rootFollow'} */ role)=>{
    if(role!=='bass'&&role!=='rootFollow')return null;
    const row=state.saved.find(r=>r.id===sessionId);
    if(!row?.items?.some(e=>e.kind===role)||row.songPerformance?.version!==2)return null;
    const beats=row.songPerformance?.mixer?.[role]?.att;
    return Number.isFinite(beats)?beats:null;
   },
-  updateSavedLaneAttackNudge:(sessionId,role,beats)=>{
+  updateSavedLaneAttackNudge:(/** @type {string} */ sessionId,/** @type {'bass' | 'rootFollow'} */ role,/** @type {number} */ beats)=>{
    if(typeof sessionId!=='string'||!sessionId||!['bass','rootFollow'].includes(role)||
       !Number.isFinite(beats)||beats < -2||beats > 2)return false;
    const row=state.saved.find(r=>r.id===sessionId);
@@ -2105,13 +2138,13 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
   /* The former 'Add settings to session' action is folded into Save.
      Capturing a different live session while editing a saved OFFLINE draft would
      silently overwrite that draft's restored settings; guard that case. */
-  save:name=>update(n=>{n.name=safeName(name??n.name);
+  save:(/** @type {string | undefined} */ name)=>update(n=>{n.name=safeName(name??n.name);
     if(!n.loadedId||n.activePalette?.id===n.loadedId){
-     const captured=/** @type {any} */ (__xenSongPerformanceCapture(n.items,false,n.songPerformance));
+     const captured=/** @type {import('../ts/live/songPerformance').FullSongPerformance} */ (__xenSongPerformanceCapture(n.items,false,n.songPerformance));
      if(n.loadedId){for(const e of captured.entries){
       if(e.kind!=='material'||!pendingOfflineNudge.has(n.loadedId+'\0'+e.id))continue;
       const edited=n.songPerformance?.entries?.find(x=>x.kind==='material'&&x.id===e.id);
-      if(edited?.mix&&Number.isFinite(edited.mix.att))e.mix={...(e.mix||{}),att:edited.mix.att};
+      if(edited?.mix&&Number.isFinite(edited.mix.att))e.mix={.../** @type {import('../ts/live/songPerformance').MaterialMix} */ (e.mix||{}),att:edited.mix.att};
      }}
      if(n.loadedId&&n.songPerformance?.version===2&&captured.version===2){
       for(const role of ['bass','rootFollow']){
@@ -2126,17 +2159,17 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
     if(__XenMainRoomSessionBridge.available()&&(!n.loadedId||n.activePalette?.id===n.loadedId))n.roomSettings=__XenMainRoomSessionBridge.capture();
     if(!n.loadedId||n.activePalette?.id===n.loadedId)n.drumWorkspace=__XenDrumSessionWorkspace.capture();
     const id=n.loadedId??uid();const previous=n.saved.find(e=>e.id===id);const row={id,name:n.name,items:clone(n.items),colors:clone(n.colors),roomSettings:clone(n.roomSettings),songPerformance:clone(n.songPerformance),oneShotFills:__xenOneShotSafe(__XenOneShotAssignments.read(n.loadedId)),loopRecOwnerKey:n.loopRecOwnerKey||id,sessionTakes:__xenLoopRecSafeTakes(n.sessionTakes??n.activePalette?.sessionTakes),loopBarEdits:__xenLoopBarEditsSafe(n.loopBarEdits,n.items),drumWorkspace:__xenDrumWorkspaceSafe(n.drumWorkspace),...(previous?.legacyOrigin?{legacyOrigin:clone(previous.legacyOrigin)}:{})},index=n.saved.findIndex(e=>e.id===id);if(index>=0)n.saved[index]=row;else n.saved.push(row);n.loadedId=id;n.dirty=false}),
-  saveAsNew:name=>update(n=>{
+  saveAsNew:(/** @type {string | undefined} */ name)=>update(n=>{
     n.name=safeName(name??n.name);
     if(n.saved.some(row=>row.name.toLocaleLowerCase()===n.name.toLocaleLowerCase()))throw Error('Session name already exists. Choose another name to save as new.');
     if(__XenMainRoomSessionBridge.available()&&(!n.loadedId||n.activePalette?.id===n.loadedId))n.roomSettings=__XenMainRoomSessionBridge.capture();
     if(!n.loadedId||n.activePalette?.id===n.loadedId)n.drumWorkspace=__XenDrumSessionWorkspace.capture();
     if(!n.loadedId||n.activePalette?.id===n.loadedId){
-     const captured=/** @type {any} */ (__xenSongPerformanceCapture(n.items,false,n.songPerformance));
+     const captured=/** @type {import('../ts/live/songPerformance').FullSongPerformance} */ (__xenSongPerformanceCapture(n.items,false,n.songPerformance));
      if(n.loadedId){for(const e of captured.entries){
       if(e.kind!=='material'||!pendingOfflineNudge.has(n.loadedId+'\0'+e.id))continue;
       const edited=n.songPerformance?.entries?.find(x=>x.kind==='material'&&x.id===e.id);
-      if(edited?.mix&&Number.isFinite(edited.mix.att))e.mix={...(e.mix||{}),att:edited.mix.att};
+      if(edited?.mix&&Number.isFinite(edited.mix.att))e.mix={.../** @type {import('../ts/live/songPerformance').MaterialMix} */ (e.mix||{}),att:edited.mix.att};
      }}
      if(n.loadedId&&n.songPerformance?.version===2&&captured.version===2){
       for(const role of ['bass','rootFollow']){
@@ -2156,10 +2189,10 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
     if(existing){n.name=existing.name;n.items=clone(existing.items);n.colors=clone(existing.colors);n.roomSettings=clone(existing.roomSettings);n.songPerformance=clone(existing.songPerformance);n.sessionTakes=__xenLoopRecSafeTakes(existing.sessionTakes);n.loopBarEdits=__xenLoopBarEditsSafe(existing.loopBarEdits,existing.items);n.drumWorkspace=__xenDrumWorkspaceSafe(existing.drumWorkspace);n.loopRecOwnerKey=existing.loopRecOwnerKey??existing.id;n.dirty=false}
     else{n.name='Untitled Session';n.items=[];n.colors={};n.roomSettings=null;n.songPerformance=null;n.sessionTakes=[];n.loopBarEdits=[];n.drumWorkspace=__xenDrumWorkspaceSafe(null);n.loopRecOwnerKey=null;n.loadedId=null;n.dirty=true}
   },{reset:true}),
-  load:id=>update(n=>{const row=n.saved.find(x=>x.id===id);if(!row)throw Error('Unknown session.');n.name=row.name;n.items=clone(row.items);n.colors=clone(row.colors??{});n.roomSettings=clone(row.roomSettings);n.songPerformance=clone(row.songPerformance);n.sessionTakes=__xenLoopRecSafeTakes(row.sessionTakes);n.loopBarEdits=__xenLoopBarEditsSafe(row.loopBarEdits,row.items);n.drumWorkspace=__xenDrumWorkspaceSafe(row.drumWorkspace);n.loopRecOwnerKey=row.loopRecOwnerKey??row.id;n.loadedId=row.id;n.dirty=false},{reset:true}),
+  load:(/** @type {string} */ id)=>update(n=>{const row=n.saved.find(x=>x.id===id);if(!row)throw Error('Unknown session.');n.name=row.name;n.items=clone(row.items);n.colors=clone(row.colors??{});n.roomSettings=clone(row.roomSettings);n.songPerformance=clone(row.songPerformance);n.sessionTakes=__xenLoopRecSafeTakes(row.sessionTakes);n.loopBarEdits=__xenLoopBarEditsSafe(row.loopBarEdits,row.items);n.drumWorkspace=__xenDrumWorkspaceSafe(row.drumWorkspace);n.loopRecOwnerKey=row.loopRecOwnerKey??row.id;n.loadedId=row.id;n.dirty=false},{reset:true}),
   /* The quick-dock disk writes the LIVE quick-access palette, not an editor draft.
      Saving never activates music, switches the editor selection or mutates a library. */
-  saveFromQuickAsNew:(name,includeMainRoomSettings=false)=>update(n=>{
+  saveFromQuickAsNew:(/** @type {string} */ name,includeMainRoomSettings=false)=>update(n=>{
     const label=safeName(name);
     if(n.saved.some(e=>e.name.toLocaleLowerCase()===label.toLocaleLowerCase()))throw Error('Session name already exists. Choose Update Session or another name.');
     const items=liveItems();
@@ -2167,9 +2200,9 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
     const roomSettings=includeMainRoomSettings===true?__XenMainRoomSessionBridge.capture():null;
     // First naming retains the anonymous recovery identity; named copies own only their future pending takes.
     const sessionTakes=liveTakes(),id=uid(),ownerKey=n.activePalette?.id?id:loopRecOwnerKey();n.saved.push({id,loopRecOwnerKey:ownerKey,name:label,items:clone(items),colors:clone(liveColors),roomSettings,songPerformance:__xenSongPerformanceCapture(items,false,
-   (n.activePalette?.id?n.saved.find(row=>row.id===n.activePalette.id)?.songPerformance:null)??n.songPerformance),oneShotFills:__xenOneShotSafe(__XenOneShotAssignments.read(n.activePalette?.id??null)),sessionTakes,loopBarEdits:__XenRackLiveBarEdits.snapshot(items),drumWorkspace:__XenDrumSessionWorkspace.capture()});n.activePalette={id,loopRecOwnerKey:ownerKey,name:label,items:clone(items),colors:clone(liveColors),sessionTakes:clone(sessionTakes),loopBarEdits:__XenRackLiveBarEdits.snapshot(items)};
+   (n.activePalette?.id?n.saved.find(row=>row.id===/** @type {import('../ts/live/sessionStore').ActiveSession} */ (n.activePalette).id)?.songPerformance:null)??n.songPerformance),oneShotFills:__xenOneShotSafe(__XenOneShotAssignments.read(n.activePalette?.id??null)),sessionTakes,loopBarEdits:__XenRackLiveBarEdits.snapshot(items),drumWorkspace:__XenDrumSessionWorkspace.capture()});n.activePalette={id,loopRecOwnerKey:ownerKey,name:label,items:clone(items),colors:clone(liveColors),sessionTakes:clone(sessionTakes),loopBarEdits:__XenRackLiveBarEdits.snapshot(items)};
   }),
-  updateSavedFromQuick:(id,name,includeMainRoomSettings=false)=>update(n=>{
+  updateSavedFromQuick:(/** @type {string} */ id,/** @type {string | null | undefined} */ name,includeMainRoomSettings=false)=>update(n=>{
     const row=n.saved.find(e=>e.id===id);if(!row)throw Error('Choose an existing session to update.');
     const label=safeName(name??row.name);
     if(n.saved.some(e=>e.id!==id&&e.name.toLocaleLowerCase()===label.toLocaleLowerCase()))throw Error('Another session already has this name.');
@@ -2183,16 +2216,16 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
     if(n.loadedId===id)n.dirty=true;
   }),
 
-  importLegacyPart:record=>update(n=>{
+  importLegacyPart:(/** @type {any} */ record)=>update(n=>{
     if(!record?.origin||typeof record.name!=='string')throw Error('Choose a P7.24 song part.');
     const origin=clone(record.origin),key=JSON.stringify(origin);
     if(n.saved.some(row=>JSON.stringify(row.legacyOrigin)===key))throw Error('This saved/draft part was already imported.');
     const items=__xenMetaValidateItems(record.items),id=uid();
-    const row={id,name:safeName(record.name.slice(0,100)),items:clone(items),colors:{},roomSettings:null,legacyOrigin:origin};
+    const row=/** @type {Xen.SessionPalette} */ ({id,name:safeName(record.name.slice(0,100)),items:clone(items),colors:{},roomSettings:null,legacyOrigin:origin});
     n.saved.push(row);n.name=row.name;n.items=clone(items);n.colors={};n.roomSettings=null;n.songPerformance=null;n.loadedId=id;n.dirty=false;
   },{reset:true}),
 
-  deleteSaved:id=>update(n=>{if(!n.saved.some(x=>x.id===id))throw Error('Choose a stored session to delete.');n.saved=n.saved.filter(x=>x.id!==id);if(n.loadedId===id){n.loadedId=null;n.dirty=true}},{allowSavedRemoval:id}),
+  deleteSaved:(/** @type {string} */ id)=>update(n=>{if(!n.saved.some(x=>x.id===id))throw Error('Choose a stored session to delete.');n.saved=n.saved.filter(x=>x.id!==id);if(n.loadedId===id){n.loadedId=null;n.dirty=true}},{allowSavedRemoval:id}),
   /* Live palette navigation: uses the same transactional Engage path, but does
      not touch the Meta Menu editor's current draft or its undo/redo history. */
   safetyReport,
@@ -2209,7 +2242,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
     return update(n=>{n.saved.push(...clone(missing))});
    }catch(error){state={...state,error:'Session recovery: '+error.message};emit();return false}
   },
-  activateSaved:id=>{
+  activateSaved:(/** @type {string} */ id)=>{
    if(!ensureHydrated())return false;
    const row=state.saved.find(entry=>entry.id===id);
    if(!row){state={...state,error:'Saved session no longer found in the current archive. Original storage was not modified.'};emit();return false;}
@@ -2217,18 +2250,18 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
   },
   // Wheel preview: use the live session-engage owner without touching canonical
   // Session V2, the saved list, the editor draft, or Working Session storage.
-  activateTransient:items=>{
+  activateTransient:(/** @type {Xen.SessionItem[]} */ items)=>{
    if(!ensureHydrated())return false;
    const entries=__xenMetaValidateItems(items);
    return engage({id:null,name:'Wheel Session',items:entries,colors:{},roomSettings:null,songPerformance:null},true,{transient:true});
   },
   use:()=>{if(!ensureHydrated())return false;return engage({id:state.loadedId,name:state.loadedId?state.name:null,items:state.items,colors:state.colors,roomSettings:state.roomSettings,songPerformance:state.songPerformance,sessionTakes:state.sessionTakes,loopRecOwnerKey:state.loopRecOwnerKey||state.saved.find(row=>row.id===state.loadedId)?.loopRecOwnerKey,drumWorkspace:state.drumWorkspace},true)},
-  itemColor:e=>state.colors[__xenMetaColorKey(e)]??{},
-  liveItemColor:e=>state.activePalette?.items.some(x=>__xenGridKey(x)===__xenGridKey(e))?state.activePalette.colors[__xenMetaColorKey(e)]??{}:{},
-  setItemColor:(entry,property,value)=>update(n=>{if(property!=='border'&&property!=='background')throw Error('Unknown color property.');const hex=__xenMetaHex(value);if(!hex)throw Error('Color must be a #RRGGBB value.');if(!n.items.some(e=>__xenGridKey(e)===__xenGridKey(entry)))throw Error('Entry is not in this session.');const key=__xenMetaColorKey(entry);n.colors[key]={...(n.colors[key]??{}),[property]:hex};mark(n)},{record:true}),
+  itemColor:(/** @type {Xen.SessionItem} */ e)=>state.colors[__xenMetaColorKey(e)]??{},
+  liveItemColor:(/** @type {Xen.SessionItem} */ e)=>state.activePalette?.items.some(x=>__xenGridKey(x)===__xenGridKey(e))?state.activePalette.colors[__xenMetaColorKey(e)]??{}:{},
+  setItemColor:(/** @type {Xen.SessionItem} */ entry,/** @type {'border' | 'background'} */ property,/** @type {string} */ value)=>update(n=>{if(property!=='border'&&property!=='background')throw Error('Unknown color property.');const hex=__xenMetaHex(value);if(!hex)throw Error('Color must be a #RRGGBB value.');if(!n.items.some(e=>__xenGridKey(e)===__xenGridKey(entry)))throw Error('Entry is not in this session.');const key=__xenMetaColorKey(entry);n.colors[key]={...(n.colors[key]??{}),[property]:hex};mark(n)},{record:true}),
   /* Bulk visual edit, scoped to the editor draft. One atomic store write and one Undo.
      Unselected channel is copied untouched, including an unset/default channel. */
-  setGlobalColor:(mode,value,targetKind=null)=>update(n=>{
+  setGlobalColor:(/** @type {'border' | 'background' | 'both'} */ mode,/** @type {any} */ value,/** @type {string | null} */ targetKind=null)=>update(n=>{
     if(!['border','background','both'].includes(mode))throw Error('Unknown global color mode.');
     if(targetKind!==null&&!__XenSongKinds.includes(targetKind))throw Error('Unknown session column.');
     const targets=targetKind===null?n.items:n.items.filter(e=>e.kind===targetKind);
@@ -2244,7 +2277,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
     for(const entry of targets){const key=__xenMetaColorKey(entry);n.colors[key]={...(n.colors[key]??{}),...changes}}
     mark(n);
   },{record:true}),
-  resetItemColor:entry=>update(n=>{delete n.colors[__xenMetaColorKey(entry)];mark(n)},{record:true}),
+  resetItemColor:(/** @type {Xen.SessionItem} */ entry)=>update(n=>{delete n.colors[__xenMetaColorKey(entry)];mark(n)},{record:true}),
   /* Open the actual live Quick Access as an editable session draft. A named live
      session may retain its saved identity, but the stored row is untouched until Save.
      Avoid accidentally overwriting an unrelated session selected in the editor. */
@@ -2260,7 +2293,7 @@ function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
      const selected=quick.snapshot?.().selectedByKind?.grid;
      const target=items.find(row=>row.kind==='grid'&&(row.instanceId===selected||(!selected&&row.id===activeId)));
      if(target){
-      const main=current.nParamsUI;
+      const main=/** @type {Xen.RoomSnapshot} */ (current).nParamsUI;
       target.gridProfile=__xenGridProfile({...target.gridProfile,modeId:main.gridMode,
        mainMutedDegrees:main.manualGridMutedSteps??[],mainStepOffsets:main.manualGridStepOffsets??[],
        bassEnabled:__XenBassGrid.effectiveSource()==='bass'||!!target.gridProfile?.bassEnabled,

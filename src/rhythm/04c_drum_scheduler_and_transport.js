@@ -1534,8 +1534,8 @@ function __f351BeginPreview() {
           : null
       );
       const params = __XenMainRoomSessionBridge.capture().nParamsUI;
-      __f350PersistRhythm(params);
-      K2e(params);
+      __f350PersistRhythm(/** @type {Xen.LiveParams} */ (params));
+      K2e(/** @type {Xen.LiveParams} */ (params));
     }
   };
 }

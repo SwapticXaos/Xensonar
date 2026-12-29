@@ -1454,7 +1454,7 @@ async function $fe(/** @type {import('../ts/live/materialPlayer').MaterialStart}
     return true;
   if (pitchVariant) {
     c = pitchVariant.buffer;
-    n = pitchVariant.entry;
+    n = /** @type {Xen.MaterialEntry} */ (pitchVariant.entry);
   }
   // Load processor only at source activation. The native zero-pitch bypass is exact.
   const pitchReady = await __XenTimeStablePitch.ensure(t);

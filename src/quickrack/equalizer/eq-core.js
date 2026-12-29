@@ -158,6 +158,7 @@ const __XenEQ = (() => {
     routes = new WeakMap(),
     deviceKeys = new WeakMap();
   const clamp = (v, lo, hi, f = 0) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : f));
+  /** @returns {Required<Xen.EqDefinition>} */
   const neutral = () => ({
     a: Array(360).fill(0),
     b: Array(360).fill(0),
@@ -180,6 +181,7 @@ const __XenEQ = (() => {
           .map((v) => (typeof v === "number" && Number.isFinite(v) ? clamp(v, 20, 20000) : null))
       : [];
   }
+  /** @param {Partial<Xen.EqDefinition>} v @returns {Required<Xen.EqDefinition>} */
   function clean(v = {}) {
     return {
       a: cleanCurve(v.a),
@@ -327,7 +329,7 @@ const __XenEQ = (() => {
   const get = (key) => runtimeState.get(key) || state[key] || empty;
   function runtime(key, value) {
     if (!/^avalanche:/.test(key)) throw Error("Invalid runtime EQ owner");
-    const cfg = clean(value);
+    const cfg = /** @type {Xen.EqDefinition & { holdDepth?: number }} */ (clean(value));
     cfg.holdDepth = clamp(value?.holdDepth, 0, 1, 1);
     if (morphGestures.has(key)) audioKinds.set(cfg, "morph");
     runtimeState.set(key, cfg);
@@ -1940,7 +1942,7 @@ const __XenEQ = (() => {
       ?.get(kind + ":" + (id || "selected"));
     return d?.output ?? null;
   }
-  function releaseRoute(/** @type {AudioContext} */ ctx, kind, destination, id = null) {
+  function releaseRoute(/** @type {AudioContext} */ ctx, /** @type {string} */ kind, /** @type {AudioNode} */ destination, id = /** @type {string | null} */ (null)) {
     const channels = routes.get(ctx)?.get(destination),
       routeKey = kind + ":" + (id || "selected"),
       d = channels?.get(routeKey);

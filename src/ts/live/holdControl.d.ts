@@ -1,13 +1,15 @@
 /* Shaping a held note with the pointer (src/audio/avalanche.js): X is the timbre, Y the depth of an equalizer that was
    dragged onto the lane. Zero runtime bytes. */
 
+import type { EqDefinition } from './equalizer';
+
 /** Equalizer that was dragged onto a lane. */
 export interface HoldEqAssignment {
   /** Instrument whose equalizer it is. */
   sourceKey: string;
   label: string;
   /** Copy, used only when that equalizer no longer exists. */
-  definition: any;
+  definition: EqDefinition;
 }
 
 export interface HoldControlLane {

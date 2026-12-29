@@ -97,8 +97,11 @@ const __XenSongInstrumentDefinitions=(()=>{
     return entrophonFindInstrument(id, null);
   }
 
+  /** @param {string[]} ids @returns {NonNullable<Xen.SongSources['definitions']>} */
   function capture(ids) {
+    /** @type {Record<string, Xen.NodalInstrument>} */
     const nodal = {};
+    /** @type {Record<string, any>} */
     const entrophon = {};
     const seen = new Set();
     for (const id of Array.isArray(ids) ? ids : []) {

@@ -159,3 +159,52 @@ export interface MaterialLayer {
   pitchVersion: any;
   refs: MaterialPlayerRefs;
 }
+
+/** A loop at another pitch and the same length, rendered in advance (`__XenMaterialPitchVariants`). */
+export interface PitchVariant {
+  status: 'idle' | 'pending' | 'ready' | 'failed';
+  buffer: AudioBuffer | null;
+  /** All variants of the same recording, by pitch and loop range. */
+  map: Map<string, PitchVariant>;
+  key: string;
+}
+
+/** The recording that plays under an id. */
+export interface PitchSource {
+  ctx: WeakRef<BaseAudioContext>;
+  buffer: WeakRef<AudioBuffer>;
+  entry: Partial<MaterialEntry> | null | undefined;
+}
+
+/** A loop on its way to a new place against the beat (Nudge). Reported by the voice, read by the display. */
+export interface NudgeMotion {
+  live: boolean;
+  /** Still on its way. */
+  active: boolean;
+  /** Beats, with the sign of the Nudge reversed: above 0 = ahead of the beat. */
+  phase: number;
+  target: number;
+  /** Speed while it catches up; 1 = normal. */
+  rate: number;
+  acceleration: number;
+  feel: 'soft' | 'hard';
+  /** Time of the audio context at which this was true. */
+  audioTime: number;
+  curve: NudgeCurve | null;
+}
+
+/** `phase` as a polynomial of u = elapsed / duration: c0 + c1·u + … + c5·u⁵. Times in seconds. */
+export interface NudgeCurve {
+  c0: number;
+  c1: number;
+  c2: number;
+  c3: number;
+  c4: number;
+  c5: number;
+  duration: number;
+  elapsed: number;
+  /** Seconds per beat. */
+  beat: number;
+  /** Phase on arrival. */
+  end: number;
+}

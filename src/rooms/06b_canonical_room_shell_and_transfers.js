@@ -1310,11 +1310,11 @@ function eKe({
         pitchLines,
         pitchSteps: WS(pitchLines, draft.baseHz),
         timeGuideMarkers: ll(draft.bars, draft.beatsPerBar, draft.segmentCount),
-        tracks: draft.tracks,
+        tracks: /** @type {any[]} */ (draft.tracks),
         activeTrackIds: draft.activeTrackIds.length
           ? draft.activeTrackIds
           : draft.tracks.filter((t2) => t2.enabled !== false).map((t2) => t2.id),
-        notes: draft.notes,
+        notes: /** @type {any[]} */ (draft.notes),
         selectedTrackId: draft.selectedTrackId,
         selectedNoteId: draft.selectedNoteId
       });

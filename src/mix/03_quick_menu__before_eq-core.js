@@ -19,6 +19,7 @@ const __xenGridCompatibleMode = (tuningId, mode) =>
 const __xenGridModeName = (id) =>
   (typeof yF !== "undefined" ? yF : []).find((m) => m.value === id)?.label ||
   String(id || "Chromatic");
+/** @param {any} raw @returns {import('../ts/live/quickRack').GridProfile & { bassConfig: import('../ts/live/bassSound').BassGridConfig }} */
 function __xenGridProfile(raw) {
   const v = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const degrees = (a) =>
@@ -41,6 +42,8 @@ function __xenGridProfile(raw) {
     bassConfig: { ...bc, bassUsesGrid: v.bassConfig?.bassUsesGrid !== false }
   };
 }
+/** Tiles from storage or from another part, checked and without doubles. Throws on anything unknown.
+ * @param {any} value @returns {Xen.SessionItem[]} */
 function __xenValidateQuickItems(value) {
   if (!Array.isArray(value)) throw Error("Invalid quick-access references.");
   // LR8: session inventory is independent of the pinned-library allowance.
@@ -50,7 +53,7 @@ function __xenValidateQuickItems(value) {
   if (value.length - takes > 240 || takes > 2000)
     throw Error("A constellation supports 240 pinned references and 2000 Session Takes.");
   const seen = new Set(),
-    out = [];
+    out = /** @type {Xen.SessionItem[]} */ ([]);
   for (const entry of value) {
     if (
       !entry ||
@@ -1338,7 +1341,7 @@ const __XenMaterialPhase = (() => {
           voiceId = id;
           selectedMode = mode;
           granularFeel = feel === "hard" ? "hard" : "soft";
-          __XenNudgeFeedback.begin(id, player, attack, ctx, granularFeel);
+          __XenNudgeFeedback.begin(id, player, attack, ctx, /** @type {any} */ (granularFeel));
           diagnostics.materials[id] = { state: "phase-transport", mode, attack };
           node.port.postMessage({
             type: "tempo-warp",
@@ -1567,7 +1570,7 @@ const __XenMaterialPhase = (() => {
 
 /* P9-N3: audio-owned, per-material display feedback. No display timer drives DSP. */
 const __XenNudgeFeedback = (() => {
-  const idle = Object.freeze({
+  const /** @type {Readonly<import('../ts/live/materialPlayer').NudgeMotion>} */ idle = Object.freeze({
     live: false,
     active: false,
     phase: 0,
@@ -1578,14 +1581,16 @@ const __XenNudgeFeedback = (() => {
     audioTime: 0,
     curve: null
   });
-  const owners = new Map(),
-    contexts = new Map(),
-    states = new Map(),
-    listeners = new Map(),
-    previews = new Map();
-  function emit(id) {
+  const /** @type {Map<string, any>} */ owners = new Map(),
+    /** @type {Map<string, BaseAudioContext>} */ contexts = new Map(),
+    /** @type {Map<string, Readonly<import('../ts/live/materialPlayer').NudgeMotion>>} */ states = new Map(),
+    /** @type {Map<string, Set<() => void>>} */ listeners = new Map(),
+    /** @type {Map<string, { phase: number; released: boolean }>} */ previews = new Map();
+  function emit(/** @type {string} */ id) {
     for (const fn of listeners.get(id) ?? []) fn();
   }
+  /** @param {string} id @param {any} owner the voice; only it may push and release @param {number} attack beats @param {BaseAudioContext} ctx
+   * @param {import('../ts/live/materialPlayer').NudgeMotion['feel']} [feel] */
   function begin(id, owner, attack, ctx, feel = "soft") {
     previews.delete(id);
     owners.set(id, owner);
@@ -1593,7 +1598,7 @@ const __XenNudgeFeedback = (() => {
     states.set(id, Object.freeze({ ...idle, live: true, phase: -attack, target: -attack, feel }));
     emit(id);
   }
-  function push(id, owner, m) {
+  function push(/** @type {string} */ id, /** @type {any} */ owner, /** @type {import('../ts/live/materialPlayer').NudgeMotion} */ m) {
     if (
       owners.get(id) !== owner ||
       ![m.phase, m.target, m.rate, m.acceleration].every(Number.isFinite)
@@ -1627,7 +1632,7 @@ const __XenNudgeFeedback = (() => {
     );
     emit(id);
   }
-  function release(id, owner) {
+  function release(/** @type {string} */ id, /** @type {any} */ owner) {
     if (owners.get(id) !== owner) return;
     previews.delete(id);
     owners.delete(id);
@@ -1635,18 +1640,19 @@ const __XenNudgeFeedback = (() => {
     states.delete(id);
     emit(id);
   }
-  function preview(id, attack) {
+  function preview(/** @type {string} */ id, /** @type {number} */ attack) {
     if (!owners.has(id)) return;
     previews.set(id, { phase: -attack, released: false });
     emit(id);
   }
-  function endPreview(id, force = false) {
+  function endPreview(/** @type {string} */ id, force = false) {
     const p = previews.get(id);
     if (!p) return;
     if (force) previews.delete(id);
     else previews.set(id, { ...p, released: true });
     emit(id);
   }
+  /** @param {string} id @returns {Readonly<import('../ts/live/materialPlayer').NudgeMotion>} */
   function get(id) {
     const state = states.get(id) ?? idle,
       p = previews.get(id);
@@ -1662,7 +1668,7 @@ const __XenNudgeFeedback = (() => {
           feel: "hard"
         };
   }
-  function subscribe(id, fn) {
+  function subscribe(/** @type {string} */ id, /** @type {() => void} */ fn) {
     let set = listeners.get(id);
     if (!set) {
       set = new Set();
@@ -1682,6 +1688,6 @@ const __XenNudgeFeedback = (() => {
     endPreview,
     get,
     subscribe,
-    context: (id) => contexts.get(id)
+    context: (/** @type {string} */ id) => contexts.get(id)
   });
 })();

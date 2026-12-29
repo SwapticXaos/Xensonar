@@ -44,6 +44,18 @@ declare namespace Xen {
   type CoreHost = import('./live/soundCore').CoreHost;
   type CoreRoute = import('./live/soundCore').CoreRoute;
 
+  /* Sessions: what is open, what sounds, what is saved */
+  type SessionItem = import('./live/sessionStore').SessionItem;
+  type SessionState = import('./live/sessionStore').SessionState;
+  type SessionPalette = import('./live/sessionStore').SessionPalette;
+  type SongPerformance = import('./live/songPerformance').SongPerformance;
+  type SongSources = import('./live/songPerformance').SongSources;
+  type RoomSnapshot = import('./live/mainRoomBridge').RoomSnapshot;
+  type EqDefinition = import('./live/equalizer').EqDefinition;
+  type BassTimbre = import('./live/bassSound').BassTimbre;
+  type OneShotFills = import('./live/oneShotFills').OneShotFills;
+  type OneShotSlot = import('./live/oneShotFills').OneShotSlot;
+
   /* Library */
   type MaterialEntry = import('./live/materialLibrary').MaterialEntry;
   type MaterialPackage = import('./live/materialLibrary').MaterialPackage;

@@ -1,6 +1,9 @@
 /* Structures of the material library: the loops, samples and takes the Live Room can play
    (src/audio/01b_material_library_and_rfl_bank.js, `bs()`), and the saved beats (`tS()`). Zero runtime bytes. */
 
+import type { CarrierIntegralField } from '../forge/carrierField';
+import type { OriginLink } from './editRoute';
+
 /** One stored sound. `blob` is the original file; decoded PCM never lives here. */
 export interface MaterialEntry {
   id: string;
@@ -15,7 +18,14 @@ export interface MaterialEntry {
   durationSec?: number;
   loopStartSec?: number;
   loopEndSec?: number;
+  fileName?: string;
   sourceProvenance?: any;
+  /** Figure of continuous lines the sound was made from. */
+  carrierIntegralField?: CarrierIntegralField | null;
+  /** Set when the sound came out of a carrier project of the Forge: the import report as JSON. */
+  audioPaintImportDetailJson?: string | null;
+  /** Only read, by the Edit route; the app itself never writes it. */
+  originProjectRef?: OriginLink | null;
   /** Set on takes recorded with Loop-Rec. */
   sessionTake?: boolean;
   loopRecIntent?: { state: string; ownerKey?: string; [detail: string]: any };

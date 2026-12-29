@@ -139,12 +139,17 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
   | Library | `live/materialLibrary.d.ts`, `live/importReport.d.ts` | sound and beat entries, exported package; result of an import |
   | Wave Starter | `live/waveStarterVoice.d.ts`, `live/scheduledTone.d.ts`, `live/soundCore.d.ts` | attack → recipe → tones or sample; one scheduled tone and its Entrophon note; reservation in the C11 core |
   | Held notes | `live/holdGesture.d.ts`, `live/holdControl.d.ts` | press → gesture → pulses → session; what the held pointer moves |
-  | Material Track | `live/materialPlayer.d.ts` | plan for the tempo → loop that sounds → next loop, prepared until its bar |
+  | Material Track | `live/materialPlayer.d.ts` | plan for the tempo → loop that sounds → next loop, prepared until its bar; way of a Nudge |
   | Root Follow Loop | `live/rootFollowLoop.d.ts`, `live/rootFollowVoices.d.ts` | window → planned notes → voices; Entrophon notes rendered in a worker |
   | Particles, residents | `live/particleVoice.d.ts` | hit → tones, sample or grains, plus the body; held samples |
   | Myzel sound | `live/myzelSound.d.ts` | field → spatial frame → constellation → controls → organs in the worklet |
   | Drone, grid queue, grid keyboard | `live/tonePath.d.ts` | nodes of the drone; hits that wait for their grid point; speed of playing |
-  | Sessions | `live/sessionStore.d.ts` | open work → saved palette → archive; active session (what sounds now) |
+  | Sessions | `live/sessionStore.d.ts` | open work → saved palette → archive; active session (what sounds now); undo, deleting, rescue |
+  | | `live/songPerformance.d.ts`, `live/mainRoomBridge.d.ts` | what a session contains: mix, layers, instruments and bass; settings of the room |
+  | | `live/drumWorkspace.d.ts`, `live/bassSound.d.ts`, `live/equalizer.d.ts` | drum choice and EQ per kit; bass voice, grid and tuning; EQ curve |
+  | Quick Rack, fills | `live/quickRack.d.ts`, `live/oneShotFills.d.ts` | tile → library entry, pitch grid of a tile; fill → source → prepared sound → voice |
+  | Meta menu | `live/metaMenu.d.ts` | drag → target (order, lane, copy); preview of any library entry |
+  | "Edit" on a tile | `live/editRoute.d.ts`, `forge/carrierField.d.ts` | origin → route → sent → collected; figure of continuous lines, stored and drawn |
   | DJ Mix Stage | `live/djStage.d.ts` | stage state, stored mixes, deck EQ |
   | Lane output | `live/laneChain.d.ts` | source → pitch → gain → pan → EQ → bus |
   | Recorders | `live/recording.d.ts`, `runtime/recorderState.d.ts` | phase, spill-over to disk, stem taps; what the recorder shows |
