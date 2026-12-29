@@ -1872,6 +1872,7 @@ function makeSpectralPaintCore(cfg){
    for(let i=active.length-1;i>=0;i--)if(m-active[i].lm>1){done.push(active[i]);active.splice(i,1)}
   }
   done.push(...active);
+  /** @type {any} */
   const out=done.filter(t=>t.f.length>=minFrames).map(t=>{const f=Float32Array.from(t.f),srt=[...t.f].sort((x,y)=>x-y);return {id:t.id,m0:t.m0,f,a:Float32Array.from(t.a),med:srt[srt.length>>1]}});
   out.energy=energy;/* frame energy (skeleton: a glide that smears the spectrum keeps sounding) */return out;
  }

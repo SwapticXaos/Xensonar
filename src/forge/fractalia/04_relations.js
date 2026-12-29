@@ -49,7 +49,7 @@ async function analyzeFractaliaRelations(material,{check=()=>{},onProgress=/** @
   descriptors.push({u:(x-first)/Math.max(1,last-first),change,near:frame.reduce((a,b)=>a+b.near,0)/count,width:frame.reduce((a,b)=>a+b.width,0)/count});
   onProgress(.5+.5*(x-first+1)/Math.max(1,last-first+1));if(x%4===3)await new Promise(r=>setTimeout(r,0));
  }
- for(const m of modes){const den=Math.max(eps,m.mass);m.signature={center:m.points.reduce((a,p)=>a+p.center*p.mass,0)/den,width:m.points.reduce((a,p)=>a+p.width*p.mass,0)/den,near:m.points.reduce((a,p)=>a+p.near*p.mass,0)/den,branch:m.points.reduce((a,p)=>a+p.branch*p.mass,0)/den,bend:m.points.reduce((a,p)=>a+Math.abs(p.bend)*p.mass,0)/den,mass:m.mass/total};delete m.center}
+ for(const /** @type {any} */ m of modes){const den=Math.max(eps,m.mass);m.signature={center:m.points.reduce((a,p)=>a+p.center*p.mass,0)/den,width:m.points.reduce((a,p)=>a+p.width*p.mass,0)/den,near:m.points.reduce((a,p)=>a+p.near*p.mass,0)/den,branch:m.points.reduce((a,p)=>a+p.branch*p.mass,0)/den,bend:m.points.reduce((a,p)=>a+Math.abs(p.bend)*p.mass,0)/den,mass:m.mass/total};delete m.center}
  // Quantiles of an integrated change density. Every column contributes; dense
  // control curves remain independent of the 9/17 expensive table states.
  const stateCount=R===256?17:9,weights=descriptors.map(d=>1+2*d.change+3*d.near),weightTotal=weights.reduce((a,b)=>a+b,0),statePositions=[0];

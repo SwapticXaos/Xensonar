@@ -110,7 +110,7 @@ function createWaveRepair(){
     const fft=fftApi(),hop=N/2,half=N/2,win=sqrtHann(N),re=new Float64Array(N),im=new Float64Array(N);
     const autoCap=isDesktopHiRes()?1800:600;
     const count=Math.max(1,Math.floor((to-from-N)/hop)+1),take=Math.min(count,mode==='auto'?autoCap:4000),step=count/take;
-    const rows=mode==='auto'?[]:null,sum=new Float64Array(half+1);
+    const /** @type {any[] | null} */ rows=mode==='auto'?[]:null,sum=new Float64Array(half+1);
     for(let t=0;t<take;t++){const p=from+Math.floor(t*step)*hop;frameMag(fft,get,p,N,win,re,im);
       const mag=new Float64Array(half+1);for(let k=0;k<=half;k++)mag[k]=Math.hypot(re[k],im[k]);
       if(rows)rows.push(mag);else for(let k=0;k<=half;k++)sum[k]+=mag[k]}
@@ -237,7 +237,7 @@ function createWaveRepair(){
   const OS4_FIR=(()=>{const count=65,center=32,cutoff=0.42/4,taps=new Float64Array(count);let sum=0;
     for(let i=0;i<count;i++){const x=i-center,s=x===0?2*cutoff:Math.sin(2*Math.PI*cutoff*x)/(Math.PI*x),w=0.42+0.5*Math.cos(Math.PI*x/center)+0.08*Math.cos(2*Math.PI*x/center);taps[i]=s*w;sum+=taps[i]}
     for(let i=0;i<count;i++)taps[i]/=sum;return taps})();
-  const OS4_PHASES=(()=>{const ph=[null];for(let q=1;q<4;q++){const wt=new Float64Array(25),t=q/4;let sum=0;
+  const OS4_PHASES=(()=>{/** @type {any[]} */ const ph=[null];for(let q=1;q<4;q++){const wt=new Float64Array(25),t=q/4;let sum=0;
     for(let j=-12;j<=12;j++){const d=t-j,w=0.42+0.5*Math.cos(Math.PI*d/12.5)+0.08*Math.cos(2*Math.PI*d/12.5),s=Math.abs(d)<1e-9?1:Math.sin(Math.PI*d)/(Math.PI*d);wt[j+12]=s*w;sum+=wt[j+12]}
     for(let j=0;j<25;j++)wt[j]/=sum;ph[q]=wt}return ph})();
   /* ---- De-Esser (focused 4th-order bandpass detector, zero-latency lookahead, dynamic high shelf, Sibilance/Removed listen modes) ---- */
@@ -815,7 +815,7 @@ function createWaveRepair(){
         const active=!linked||refEnv[frame].level>=1e-9;
         const protect=1-clamp((edge-2)/6,0,1);
         for(let b=0;b<now.length;b++){
-          const v=now[b],r=src?.[b];
+          const v=/** @type {import('../ts/wave/waveStructure').BandMeasure} */ (now[b]),r=src?.[b];
           // Compare geometric mean power relative to the entire frame.
           // A moved harmonic can cross a band boundary without creating
           // diffuse noise. Ignore small changes and floors below -90 dB.
@@ -828,7 +828,7 @@ function createWaveRepair(){
         let b=0;
         for(let k=0;k<K;k++){
           while(b+1<now.length&&k>now[b+1].mid)b++;
-          const l=/** @type {import('../ts/wave/waveStructure').BandMeasure} */ (now[b]),r=now[b+1]||l,u=clamp((k-l.mid)/(r.mid-l.mid||1),0,1);
+          const l=/** @type {import('../ts/wave/waveStructure').BandMeasure} */ (now[b]),r=/** @type {import('../ts/wave/waveStructure').BandMeasure} */ (now[b+1]||l),u=clamp((k-l.mid)/(r.mid-l.mid||1),0,1);
           const lo=Math.max(0,k-8),hi=Math.min(K,k+9),avg=(local[hi]-local[lo])/(hi-lo);
           // Protect a peak and its Hann main lobe from subtraction.
           const peak=Math.max(power[k],power[Math.max(0,k-1)],power[Math.min(k+1,K-1)]);
@@ -896,7 +896,7 @@ function createWaveRepair(){
   function process(type,data,node,ev,start,ctx){const r=PROCESSORS[type](data,node,ev,start,ctx);return r&&typeof r==='object'?r:undefined}
   /* ---- Diagnosis (Analyze): what needs repair? Reads only. ---- */
   function diagnose(channels,sampleRate,range){
-    const from=Math.max(0,range?.start|0),to=Math.min(channels[0].length,range?.end??channels[0].length),lim=Math.min(to,from+Math.round(sampleRate*30)),L=lim-from,report={clipRuns:0,clicks:0,hum:null,noiseFloorDb:null,seconds:+(L/sampleRate).toFixed(2)};
+    const from=Math.max(0,range?.start|0),to=Math.min(channels[0].length,range?.end??channels[0].length),lim=Math.min(to,from+Math.round(sampleRate*30)),L=lim-from,/** @type {Record<string, any>} */ report={clipRuns:0,clicks:0,hum:null,noiseFloorDb:null,seconds:+(L/sampleRate).toFixed(2)};
     if(L<64)return report;
     for(const ch of channels){let peak=0;for(let i=from;i<lim;i++)peak=Math.max(peak,Math.abs(ch[i]));if(peak>0.05)report.clipRuns+=plateaus(ch,from,lim,peak).runs;
       const seg=Float64Array.from(ch.subarray(from,lim));report.clicks+=detectClicks(seg,L,sampleRate,0.45,Math.round(sampleRate*0.004)).regions.length}

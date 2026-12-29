@@ -2087,7 +2087,7 @@ function Dve(e) {
       const last = range
         ? Math.min(meta.frames, Math.round((range.endMs / 1000) * meta.sampleRate))
         : meta.frames;
-      const wav = range
+      const wav = /** @type {any} */ (range
         ? await __xenLongMasterPCM.exportRange(meta, first, last)
         : await __xenLongMasterPCM.exportWhole(meta, {
             onProgress: (p) => {
@@ -2098,7 +2098,7 @@ function Dve(e) {
                 exportMessage: `Preparing one continuous WAV: ${percent}%`
               }));
             }
-          });
+          }));
       if (longSinkRef.current?.meta?.id !== meta.id) return;
       const base =
         String(nameOverride || y.filenameBase || "xensonar-take")

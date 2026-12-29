@@ -68,3 +68,7 @@ declare const module: any;
 declare const require: any;
 declare const exports: any;
 declare const process: any;
+
+/** Chunks publish these on the global object; other chunks read them by their bare name. */
+declare var __XenForgeRawGain: any;
+declare var __audioCarrierAnalysisFactory: any;

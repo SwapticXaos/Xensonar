@@ -5,7 +5,7 @@
  *   2. Cross-room Material Graph Links (`links`: materialId -> original sourceBlob + non-destructive recipeJson)
  *   3. Built-in reusable Material Recipe Library (`recipes`)
  * Pure logic with pluggable storage adapter (IndexedDB in browser, memory adapter in Node unit tests). */
-(function(root){'use strict';
+(function(/** @type {any} */ root){'use strict';
 
 const DB_NAME='xensonar-material-graph-v1';
 const DB_VERSION=1;
@@ -91,7 +91,7 @@ function channelDigest(channel){
  return task;
 }
 
-async function computeClipKey({scope=null,sourceAssetId='',docName='Audio',sampleRate,frames,channels}={}){
+async function computeClipKey(/** @type {{ scope?: any; sourceAssetId?: string; docName?: string; sampleRate?: number; frames?: number; channels?: any }} */ {scope=null,sourceAssetId='',docName='Audio',sampleRate,frames,channels}={}){
  if(!Number.isInteger(sampleRate)||sampleRate<=0||!Number.isInteger(frames)||frames<=0||
     !Array.isArray(channels)||channels.length<1||channels.some(ch=>!(ch instanceof Float32Array)||ch.length!==frames))return '';
  if(!root.crypto?.subtle)return '';

@@ -73,6 +73,7 @@ const __XenGranularClock06 = (() => {
       cache.set(key, hit);
       return hit.promise;
     }
+    /** @type {{ promise: Promise<AudioBuffer | null> | null; bytes: number; buffer: AudioBuffer | null }} */
     const entry = { promise: null, bytes: 0, buffer: null };
     entry.promise = (async () => {
       // LIVEPERF01: cold preparation must leave the live note's call stack first.

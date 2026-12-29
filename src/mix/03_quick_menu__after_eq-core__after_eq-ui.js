@@ -1,4 +1,4 @@
-function __XenLaneControls({ params, update, primaryId, extras = [] } = {}) {
+function __XenLaneControls(/** @type {Record<string, any>} */ { params, update, primaryId, extras = [] } = {}) {
   const [tab, setTab] = P.useState("material");
   const [eqOpen, setEqOpen] = P.useState(null);
   const eqDock = (kind, id, owner, rowId) => {
@@ -1687,6 +1687,7 @@ function __XenLoopRackBarEditor({ entry, onClose, onRemove, onDelete, onSaved, o
             if (front === 0 && back === 0) __XenRackLiveBarEdits.clear(source.id);
             else __XenRackLiveBarEdits.publish(source.id, { plan }, front, back);
           }
+          /** @type {{ plan: any; pcm: any; blob: Blob | null }} */
           let result = { plan, pcm: null, blob: null };
           if (!trim || engine.current)
             result = await __xenRackRenderBarEdit(

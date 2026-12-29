@@ -190,7 +190,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       // Requeue only the descriptor, never old partial PCM or an audible note.
       holdPcmRequest({...job,abandoned:false},'hint');
     }
-    function warmHoldPitches(instrument,frequencies,{anchor,velocity=.8,gain=.5,seed=instrument?.seed}={}){
+    function warmHoldPitches(instrument,frequencies,/** @type {{ anchor?: any; velocity?: number; gain?: number; seed?: any }} */ {anchor,velocity=.8,gain=.5,seed=instrument?.seed}={}){
       const record=preparedReferences.get(instrument);
       if(disposed||!record?.ready||plans.get(record.plan.key)!==record||
          !Array.isArray(frequencies)||frequencies.length>2048||

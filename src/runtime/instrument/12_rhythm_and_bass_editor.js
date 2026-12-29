@@ -1066,7 +1066,7 @@ function vle(e, t, n) {
   );
 }
 function Ale(e, t, n) {
-  const r = fT(e, t, n);
+  const r = /** @type {any} */ (fT(e, t, n));
   return (
     (e === 32 ? [5, 13, 21, 29] : [5, 13]).forEach((i) => {
       gu(r, i, 0, 0.34 + t * 0.15, 0.16, { ghost: !0 });
@@ -1218,7 +1218,7 @@ const Cle = (e, t) => {
           (1 - e.recurrence) * 0.18 +
           (n === "fractured" ? 0.18 : 0)
       ),
-      i = new Array(Qy).fill(null).map(() => ({ active: !1, ratio: 1, octave: -1, accent: 0.6 }));
+      /** @type {any[]} */ i = new Array(Qy).fill(null).map(() => ({ active: !1, ratio: 1, octave: -1, accent: 0.6 }));
     (n === "braided" ? [0, 2, 4, 6, 8, 10, 12, 14] : [0, 3, 6, 8, 10, 12, 14]).forEach((l, c) => {
       const d = c === 0 ? 1 : a - (l % 4 === 2 ? 0.08 : 0);
       if (t() <= d) {
@@ -2103,6 +2103,7 @@ function cce({
   const [qStrength, setQStrength] = P.useState(1);
   const [marquee, setMarquee] = P.useState(null);
   const selectedSet = P.useMemo(() => {
+    /** @type {Set<string>} */
     const out = new Set(selIds || []);
     if (n && !out.size) out.add(n);
     return out;
@@ -2302,7 +2303,7 @@ function cce({
     I = [0.25, 0.5, 1, 16 / 15, 9 / 8, 6 / 5, 5 / 4, 4 / 3, 3 / 2, 7 / 4, 2, 3, 4].filter(
       (_) => _ >= M * 0.74 && _ <= v * 1.34
     ),
-    __labC = [null],
+    /** @type {any[]} */ __labC = [null],
     __lab = () =>
       (__labC[0] ??= (() => {
         const keep = [];

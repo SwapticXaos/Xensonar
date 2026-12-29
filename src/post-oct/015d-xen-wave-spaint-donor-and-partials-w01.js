@@ -151,7 +151,7 @@
   this.donorPickerBtn=$('button',{type:'button',class:'xwe-donor-picker-btn','data-xwe-donor-picker':'true','aria-haspopup':'listbox','aria-expanded':'false',title:'Choose a Donor — each entry has a ▶ Play button so you can audition samples before selecting',onclick:()=>this.toggleDonorPopover()},'— choose a donor — ▾');
   this.donorSelect=$('select',{class:'xwe-paint-select xwe-sr-only','data-xwe-donor-select':'true',tabindex:'-1','aria-hidden':'true',title:'Donor: surgical Extract Timbre clip, active Forge Donor, or Donor Library (incl. Dual Donor hybrids)'});
   this.donorSelect.addEventListener('change',()=>{const v=this.donorSelect.value;this.donorSelect.blur();this.selectDonor(v)});
-  this.donorLibBtn=$('button',{type:'button','data-xwe-donor-library-btn':'true','aria-pressed':String(this.donorLibOpen),title:'Open the Donor Library (browse, preview, Sample Library, and “Use as Donor” — synced directly with this brush)',onclick:()=>{const acc=this.donorAccess();if(acc?.openLibrary)acc.openLibrary();else this.notice('Donor Library panel is unavailable in this view.',2500)}},'Library');
+  this.donorLibBtn=$('button',{type:'button','data-xwe-donor-library-btn':'true','aria-pressed':String(this.donorLibOpen),title:'Open the Donor Library (browse, preview, Sample Library, and “Use as Donor” — synced directly with this brush)',onclick:()=>{const acc=/** @type {any} */ (this.donorAccess());if(acc?.openLibrary)acc.openLibrary();else this.notice('Donor Library panel is unavailable in this view.',2500)}},'Library');
   this.donorCapBtn=$('button',{type:'button','data-xwe-donor-capture':'true','aria-pressed':'false',title:'Switch to Extract Timbre (Lasso / Box / Mask) · R — surgically isolate any region of this song as a donor',onclick:()=>this.setTool('donorExtract')},'Extract…');
   this.donorMaskBtn=$('button',{type:'button','data-xwe-donor-from-mask':'true',title:'One-click capture: turns your current purple Loop Mask selection directly into a Donor (up to 12 s) and arms Elastic Fusion immediately',onclick:()=>this.captureDonorFromMask()},'From Mask');
   this.donorChainBtn=$('button',{type:'button',class:'xwe-donor-chain-toggle','data-xwe-donor-chain-toggle':'true','aria-pressed':'false',title:'Route the Donor timbre through the active Offline Effect Chain before painting (e.g. add Distortion, EQ, Chorus, or Reverb to the Donor)',onclick:()=>this.setDonorUseChain(this.donorUseChain!==true)},'FX Chain: Off');
@@ -489,7 +489,7 @@
   if(libEntry&&this.donors.has('forge_active')&&!forgeUsed)this.donors.delete('forge_active');
  }
  syncDonor(){
-  const d=this.donors.get(this.donorSlot),acc=this.donorAccess(),fixedRoot=d?.follow===false||this.donorMode==='pulse';
+  const d=this.donors.get(this.donorSlot),acc=/** @type {any} */ (this.donorAccess()),fixedRoot=d?.follow===false||this.donorMode==='pulse';
   this.donorModes?.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweDonorMode===this.donorMode)));
   this.donorTiming?.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.xweDonorTiming===(d?.timing||'elastic')));b.disabled=!d});
   this.donorFit?.sync(d);

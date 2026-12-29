@@ -684,7 +684,7 @@ function kee(e) {
   __xenDecodedSampleCache.invalidate(e);
 }
 typeof window < "u" &&
-  window.addEventListener(Kd, (e) => {
+  window.addEventListener(Kd, (/** @type {any} */ e) => {
     const t = e.detail;
     kee(t?.sampleId);
   });

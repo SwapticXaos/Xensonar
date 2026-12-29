@@ -119,7 +119,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
     if (path === "reply") sections.reverse();
     let span = 0;
     const beats = [];
-    for (const section of sections) {
+    for (const /** @type {any} */ section of sections) {
       const w = section.window;
       section.base = span;
       if (path === "reply") beats.push(span);
@@ -156,7 +156,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
       return a[to] + (value - a[from]) / (b[from] - a[from]) * (b[to] - a[to]);
     }
     const events = [];
-    for (const /** @type {any} */ section of sections) {
+    for (const /** @type {any} */ /** @type {any} */ section of sections) {
       const {window:w, base} = section;
       section.start = Math.round(map(base, "y", "x"));
       section.end = Math.round(map(base + w.endSample + 1 - w.startSample, "y", "x"));
@@ -246,7 +246,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
     let priorWindow = null,
       plannedBytes = 0;
     for (let id = 0; id < material.runs.length; id++) {
-      const run = material.runs[id],
+      const run = /** @type {any} */ (material.runs[id]),
         band = carrier.bands[run.voice],
         count = run.endSample - run.startSample;
       let meanGain = 0,

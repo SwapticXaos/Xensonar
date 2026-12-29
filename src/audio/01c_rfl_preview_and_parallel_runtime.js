@@ -688,12 +688,12 @@ function zV(e) {
 function jV(e) {
   if (!vt(e)) return null;
   const t = e.mode === "replace" || e.mode === "differential" ? e.mode : "merge",
-    n = zV({
+    n = /** @type {any} */ (zV({
       mode: t,
       packageId: typeof e.packageId == "string" ? e.packageId : "unknown-package",
       packageLabel: typeof e.packageLabel == "string" ? e.packageLabel : "Workspace Package",
       warnings: Array.isArray(e.warnings) ? e.warnings.filter((a) => typeof a == "string") : []
-    });
+    }));
   n.importedAt = typeof e.importedAt == "number" ? e.importedAt : Date.now();
   const r = (a, o) => {
     vt(o) &&

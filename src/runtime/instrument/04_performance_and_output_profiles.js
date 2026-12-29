@@ -196,6 +196,7 @@ const Gte = function (e, t) {
 };
 const t4 = {};
 const yy = function (t, n, r) {
+  /** @type {Promise<any>} */
   let a = Promise.resolve();
   if (n && n.length > 0) {
     const c = d =>
@@ -240,6 +241,7 @@ const yy = function (t, n, r) {
     );
   }
   function o(i) {
+    /** @type {any} */
     const s = new Event('vite:preloadError', { cancelable: !0 });
     s.payload = i;
     window.dispatchEvent(s);

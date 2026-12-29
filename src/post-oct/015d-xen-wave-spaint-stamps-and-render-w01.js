@@ -884,7 +884,7 @@
   c.octSlider.value=String(Math.round(clamp(octNorm,0,100)));
   c.octVal.textContent=full?'Full':this.loupeOct.toFixed(2)+' oct';
  }
- setLoupeSize({ms,oct}={}){
+ setLoupeSize(/** @type {{ ms?: number; oct?: number }} */ {ms,oct}={}){
   let changedMs=false,changedOct=false;
   if(Number.isFinite(ms)){const next=clamp(Math.round(ms),LOUPE_MS_MIN,LOUPE_MS_MAX);if(next!==this.loupeMs){this.loupeMs=next;changedMs=true}}
   if(Number.isFinite(oct)){const next=clamp(oct,LOUPE_OCT_MIN,LOUPE_OCT_MAX);if(Math.abs(next-this.loupeOct)>1e-4){this.loupeOct=next;changedOct=true}}

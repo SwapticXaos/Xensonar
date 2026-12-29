@@ -3,6 +3,7 @@
 /* Pure orchestration: adapters consume a frozen job; no store or engine reads inside a render. */
 function __f352CreatePipeline(adapters,{maxBytes=96*1024*1024}={}){
  const cache=new Map(),artifacts=new Map(),listeners=new Set();let bytes=0,artifactBytes=0,epoch=0,active=null,result=null,disposed=false;
+ /** @type {Readonly<{ phase: string; stage: string; progress: number; error: string; result: any }>} */
  let status=Object.freeze({phase:'idle',stage:'',progress:0,error:'',result:null});
  const stats={donorRenders:0,syntheticRenders:0,combinations:0,cacheHits:0};
  function publish(fields){status=Object.freeze({...status,...fields,result});for(const f of listeners)f();}

@@ -193,7 +193,7 @@ const __XenEQ = (() => {
       manualCenters: cleanCenters(v.manualCenters)
     };
   }
-  let state = Object.freeze({}),
+  let /** @type {Readonly<Record<string, any>>} */ state = Object.freeze({}),
     timer = null,
     pending = null,
     version = 0;
@@ -228,6 +228,7 @@ const __XenEQ = (() => {
     }
     const ms = kind === "paint" ? 240 : kind === "settle" ? 160 : 0;
     if (ms) {
+      /** @type {{ kind: any; timer: ReturnType<typeof setTimeout> | null }} */
       const hold = { kind, timer: null };
       hold.timer = setTimeout(() => {
         if (audioHolds.get(key) !== hold) return;
@@ -514,6 +515,7 @@ const __XenEQ = (() => {
 
   function restore(data) {
     if (!data || typeof data !== "object") return;
+    /** @type {Record<string, any>} */
     const next = { ...state };
     for (const key of Object.keys(next)) if (key.startsWith("oneShot:")) delete next[key];
     for (const [key, v] of Object.entries(data))

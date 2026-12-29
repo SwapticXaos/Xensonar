@@ -141,6 +141,7 @@ const __XenMainRoomSessionBridge=(()=>{
    const p=params(),pick=re=>Object.fromEntries(Object.entries(p).filter(([k,v])=>re.test(k)&&
     (v===null||['boolean','number','string'].includes(typeof v)||Array.isArray(v)&&v.length<=64||
      v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length<=64&&Object.values(v).every(Number.isFinite))).map(([k,v])=>[k,clone(v)]));
+   /** @type {Record<string, any>} */
    const result={samplePlaybackProfiles:__XenLiveSampleProfiles.capture(),particle:pick(/^(particle|agent|nexus.*(Gradient|Volume|Overtone))/i),
     waveStarter:{...pick(/^(wave|waveStarter|waveSound)/i),...wave()},
     keyboard:pick(/^(keyboard|keyHold|keyboardWindow)/i),
@@ -373,7 +374,7 @@ function __xenRemapLegacyStarterDemoRow(row,fallbackColors){
 /* One demand seam for starter PCM. Metadata installs independently; the late
    renderer attaches after module initialization and never runs on cold boot. */
 const __XenStarterMaterial=(()=>{
- let provider=null,/** @type {(...args: any[]) => any} */ ready=()=>false,task=null,retryValue='material',status=Object.freeze({phase:'idle',error:''});const listeners=new Set();
+ let provider=null,/** @type {(...args: any[]) => any} */ ready=()=>false,task=null,retryValue='material',/** @type {Readonly<{ phase: string; error: string }>} */ status=Object.freeze({phase:'idle',error:''});const listeners=new Set();
  const requested=value=>{const id=typeof value==='string'?value:value?.id;return __XenStarterDemoIds.includes(id)&&(!value?.kind||['material','rootFollow'].includes(value.kind))};
  const pending=()=>{try{return localStorage.getItem(__XenStarterPendingKey)==='pending'}catch{return false}};
  const publish=(phase,error='')=>{status=Object.freeze({phase,error});for(const fn of listeners)fn()};

@@ -384,7 +384,7 @@ function N2e(e) {
   const R = selectAudibleHits(y, n);
   for (const k of R) D2e({ candidate: k, params: n, onParticleTone: f });
 }
-const __xenAgentHueCache = { sig: "", hues: [] },
+const /** @type {{ sig: string; hues: any[] }} */ __xenAgentHueCache = { sig: "", hues: [] },
   __xenAgentLabelCache = new Map();
 function __xenAgentLabelSprite(label, key, fillStyle) {
   let entry = __xenAgentLabelCache.get(key);

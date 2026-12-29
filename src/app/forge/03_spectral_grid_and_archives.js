@@ -684,6 +684,7 @@ const kLe = "xensonar-canonical-forge-projects",
     storeName: PLe,
     openErrorMessage: "Failed to open SyntheticForge workspace project DB"
   };
+/** @type {{ entries: any[] }} */
 let xE = { entries: [] };
 const ME = new Set();
 let RO = !1;

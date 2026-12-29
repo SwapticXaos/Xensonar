@@ -442,6 +442,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
       return previous.promise??previous;
     const stamp=(previous?.stamp??0)+1;
     if(previous?.pinned)previous.player.unpin?.(previous.instrument);
+    /** @type {Record<string, any>} */
     const entry={id,instrument,context:ctx,stamp,player:null,pinned:false,promise:null};
     holdReady.set(lane,entry);
     entry.promise=(async()=>{

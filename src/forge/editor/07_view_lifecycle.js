@@ -23,5 +23,5 @@ function __setForgeWorkspaceVisible(visible){
     listeners (Backspace = octave hold in the Live Room); the focus never stays in the hidden box (also inert, see the keepalive wrapper). */
  globalThis.__XenWaveUIW01?.setAwake?.(visible);
  if(visible){if(typeof __F352Runtime!=='undefined'&&(!globalThis.__XenLazyLoader||globalThis.__XenLazyLoader.isLoaded('chunk','forge-engines')))__F352Runtime.attach()}
- else{__deactivateForgeWorkspace();const a=document.activeElement;if(a&&a!==document.body&&a.closest?.('[data-package-station-keepalive]'))a.blur?.()}
+ else{__deactivateForgeWorkspace();const a=/** @type {HTMLElement | null} */ (document.activeElement);if(a&&a!==document.body&&a.closest?.('[data-package-station-keepalive]'))a.blur?.()}
 }

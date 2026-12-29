@@ -80,7 +80,7 @@ function installPrepared(plan,packet,rate=48000){
       ?{...template,rateLaws:excitationLaws(rate,template.rateLaws)}:template;
   }
   for(const item of packet.pitches){
-    if(!Number.isFinite(item.hz)||item.hz<5||item.hz>12000||!Array.isArray(item.arrays)||item.arrays.length>7||!item.arrays.every(a=>ArrayBuffer.isView(a)&&a.length<=plan.nodes.length*6))throw Error('Invalid prepared pitch coefficients');
+    if(!Number.isFinite(item.hz)||item.hz<5||item.hz>12000||!Array.isArray(item.arrays)||item.arrays.length>7||!item.arrays.every(/** @type {any} */ a=>ArrayBuffer.isView(a)&&a.length<=plan.nodes.length*6))throw Error('Invalid prepared pitch coefficients');
     entries.delete(item.hz);entries.set(item.hz,item.arrays);
     if(entries.size>(packet.bank==='grid'?2048:64))entries.delete(entries.keys().next().value);
   }

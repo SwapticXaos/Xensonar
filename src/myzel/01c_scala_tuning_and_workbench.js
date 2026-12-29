@@ -423,7 +423,7 @@ function eie(e) {
       const ne = Q.target.files?.[0];
       if (((Q.target.value = ""), !!ne))
         try {
-          const ee = await Zoe({ file: ne, mode: I.current, fallbackCurrentTuning: n });
+          const ee = /** @type {any} */ (await Zoe({ file: ne, mode: I.current, fallbackCurrentTuning: n }));
           (w((ie) => ie + 1),
             ee.mode === "replace"
               ? (i(ee.nextRack),

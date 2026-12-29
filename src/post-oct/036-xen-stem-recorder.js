@@ -16,7 +16,7 @@ function __xenStemsWorkletModule(){
       super();
       const op=options.processorOptions||{};
       this.n=Math.max(1,op.stems|0);this.fpc=8192;this.max=op.maxFrames>0?op.maxFrames:Infinity;
-      this.pools=[];this.blocks=[];
+      this.pools=[];/** @type {Float32Array[]} */ this.blocks=[];
       for(let s=0;s<this.n;s++){const a=[];for(let k=0;k<8;k++)a.push(new Float32Array(this.fpc*2));this.blocks.push(a.pop());this.pools.push(a)}
       this.peaks=new Float32Array(this.n);
       this.pos=0;this.running=false;this.start=0;this.end=Infinity;this.captured=0;this.first=-1;this.expected=-1;this.gaps=0;this.missing=0;this.dead=false;
@@ -183,7 +183,7 @@ const __XenStemRecorder=(()=>{
     if(mode==='roles')taps.forEach((t,i)=>link(t.node,node,i));
     else{
       const idx=id=>taps.findIndex(t=>t.id===id),kindIdx=new Map();
-      for(const t of taps)if(t.part.kind)kindIdx.set(t.part.kind,idx(t.id));
+      for(const /** @type {import('../ts/live/recording').StemTap} */ t of taps)if(t.part.kind)kindIdx.set(t.part.kind,idx(t.id));
       const restI=idx('rest'),psyI=idx('psylab');
       /* same synth family on the Wave Starter and the Keyboard (classic sounds / samples): one track, the keyboard lane joins the wave track */
       const fw=family(src.sounds?.waveStarter),fk=family(src.sounds?.keyboard),classic=f=>f==='Classic'||f==='Samples';
@@ -194,7 +194,7 @@ const __XenStemRecorder=(()=>{
       /* LIVE-LANE-01: every live synth is a lane tap; its family (if named) picks its own track, e.g. Psy Lab */
       const wire=rec=>{const i=rec.family==='psylab'&&psyI>=0?psyI:kindIdx.get(rec.kind);if(i===undefined)return;link(rec.node,node,i);if(s.neg&&bus(rec.destination))link(rec.node,s.neg,0)};
       for(const rec of __XenLoopRec.kindTaps(ctx))wire(rec);
-      for(const t of taps){const i=idx(t.id);if(t.part.role)link(src.splices[t.part.role],node,i);if(t.part.presum)for(const role of['main','drone','rhythm','space'])link(src.splices[role],node,i)}
+      for(const /** @type {import('../ts/live/recording').StemTap} */ t of taps){const i=idx(t.id);if(t.part.role)link(src.splices[t.part.role],node,i);if(t.part.presum)for(const role of['main','drone','rhythm','space'])link(src.splices[role],node,i)}
       if(restI>=0){link(src.splices.main,node,restI);link(src.splices.space,node,restI)}
       /* a kind node that appears while recording (e.g. the first particle) is wired the moment it is created */
       const offKinds=__XenLoopRec.watchKindTaps(ctx,rec=>{if(session===s)wire(rec)});

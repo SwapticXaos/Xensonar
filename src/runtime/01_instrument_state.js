@@ -67,7 +67,7 @@ function RY(e, t) {
     r = wY(e, t);
   return e.loop ? (((r % n) + n) % n) / n : Math.max(0, Math.min(1, r / n));
 }
-const EY = ({ getAudioNow: e, shouldRun: t, tasks: n, onMetrics: r, onTaskError: a }) => {
+const EY = (/** @type {Record<string, any>} */ { getAudioNow: e, shouldRun: t, tasks: n, onMetrics: r, onTaskError: a }) => {
     let o = 0,
       i = false,
       s = 0,

@@ -44,7 +44,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
     let priorWindow = null,
       plannedBytes = 0;
     for (let id = 0; id < material.runs.length; id++) {
-      const run = material.runs[id],
+      const run = /** @type {any} */ (material.runs[id]),
         band = carrier.bands[run.voice],
         count = run.endSample - run.startSample;
       let meanGain = 0,

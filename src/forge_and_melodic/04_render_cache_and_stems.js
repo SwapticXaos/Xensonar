@@ -288,6 +288,7 @@ async function __mlGetStem(e, trackId) {
   const pending = __mlStemInFlight.get(key);
   if (pending?.preparationSignal?.aborted) __mlStemInFlight.delete(key);
   else if (pending) return pending;
+  /** @type {any} */
   const promise = (async () => {
     let buffer;
     if (trackId !== "__drums__" && !e.composer.notes.some((note) => note.trackId === trackId))
@@ -802,6 +803,7 @@ function __xenAuditionScheduleIdle() {
   __xenAuditionClaim();
   if (cP && cP.state !== "closed") return cP;
   const isDesktop = !!(typeof window < "u" && window.__xenDesktopRuntime === "electron");
+  /** @type {AudioContextOptions} */
   const opts = isDesktop ? { latencyHint: 0.15 } : { latencyHint: "playback" };
   try {
     cP = new AudioContext(opts);
@@ -1525,7 +1527,7 @@ const __f52RawDecodedCache = new Map();
 let __f52RawDecodedBytes = 0,
   __f52RawDecodedEpoch = 0;
 if (typeof window !== "undefined")
-  window.addEventListener("xensonar:melodic-sample-library-updated", (event) => {
+  window.addEventListener("xensonar:melodic-sample-library-updated", (/** @type {any} */ event) => {
     const id = event?.detail?.sampleId;
     __f52RawDecodedEpoch++;
     if (id && __f52RawDecodedCache.has(id)) {
@@ -1741,6 +1743,7 @@ async function z$(e, t = {}) {
           );
     const initialChannels = __mlOutputChannels(e, t),
       frames = Math.ceil(seconds * rate);
+    /** @type {any} */
     let ctx = new OfflineAudioContext(initialChannels, frames, rate);
     phase = "instrument preparation";
     const sources = await SW(e, ctx);

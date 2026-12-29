@@ -2160,13 +2160,13 @@ function __xenForgePinkPlan(state, selection, options = {}) {
         "Navigator selection contains only a rendered audio window; Scattered requires the complete carrier figure."
     };
   const snapshot = state.createProjectSnapshot();
-  const geometry = __xenCompileCarrierGeometry(TR(snapshot), {
+  const geometry = /** @type {any} */ (__xenCompileCarrierGeometry(TR(snapshot), {
     bars: state.materialExport.bars,
     beatsPerBar: state.materialExport.beatsPerBar,
     bpm: state.materialExport.bpm,
     baseHz: state.materialExport.rootHz,
     pitchRatio: Math.pow(2, (options.pitchSemis ?? __f3565PitchSemis()) / 12)
-  });
+  }));
   if (!geometry.config) return { detail: null, reason: geometry.summary.reason };
   const field = __xenSfmlFieldChoice(state, snapshot, options),
     label = options.sourceName ?? __f333CurrentLabel(state);

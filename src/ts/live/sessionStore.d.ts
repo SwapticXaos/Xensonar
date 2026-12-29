@@ -58,3 +58,10 @@ export interface SessionState extends SessionWork {
   error: string;
   [detail: string]: any;
 }
+
+/** Points at one entry of the archive; which kind field is set depends on the reader. */
+export interface SessionEntryRef {
+  targetKind?: string;
+  sessionKind?: string;
+  entryId?: string;
+}

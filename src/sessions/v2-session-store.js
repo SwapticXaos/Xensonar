@@ -370,7 +370,7 @@ function __xenSongPerformancePrune(raw,items){
  return raw;
 }
 function __xenSongPerformanceApply(performance,items,/** @type {Record<string, any> | null} */ roomSettings=null,rollbackOnly=false,allowUnloaded=false){
- const cfg=__xenSongPerformanceSafe(performance,items,rollbackOnly),mix={},eq={};
+ const cfg=/** @type {any} */ (__xenSongPerformanceSafe(performance,items,rollbackOnly)),mix={},eq={};
  const rows=new Map((cfg?.entries??[]).map(e=>[e.kind+'\0'+e.id,e]));
  // Every relevant entry gets an explicit default; an absent legacy envelope
  // must never inherit another song's Nudge, Pitch or EQ.
@@ -933,7 +933,7 @@ function __createXenMetaSessionStore(storage,quick){
  }
  const bootSeed=safeSeed(storage.getItem(BOOTKEY));
  let dormant=!!bootSeed,bootSourcesRestored=false;
- let state=emptyState(),lastRaw=null,libraryDeletePending=false,readFailure=false;
+ let /** @type {import('../ts/live/sessionStore').SessionState} */ state=emptyState(),lastRaw=null,libraryDeletePending=false,readFailure=false;
  // D1: missing V2 + durable XenSonar user artifacts is NOT an empty archive.
  // Fail closed instead of populating an apparently blank Meta Menu and committing it.
  const hasPriorSessionFootprint=()=>[

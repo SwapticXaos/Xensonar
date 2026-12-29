@@ -38,7 +38,7 @@ const __XenPackageSelection41=(()=>{
   return'settings';
  }
  /** @param {string} db @param {string} store @param {any} key */
- function recordCategory(db,store,key){
+ function recordCategory(/** @type {string | undefined} */ db,store,key){
   if(db==='xensonar-melodic-compact-v1'){
    if(store==='projects')return 'melodicProjects';
    if(store==='working')return 'currentEditor';

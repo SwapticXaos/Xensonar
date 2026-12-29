@@ -53,11 +53,11 @@ const __XenHwKeyboard=(()=>{
  // The displayed mapping changes only after a complete keyboard read.
  const blankBoard=()=>({notes:null,channels:null,types:null,red:null,green:null,blue:null});
  const blankLuma=()=>({detected:false,firmware:/** @type {any} */ (null),lastStatus:null,pingEcho:null,peripherals:null,lumaTouchLut:null,txCount:0,rxCount:0,busyRetries:0,boards:{1:blankBoard(),2:blankBoard(),3:blankBoard(),4:blankBoard(),5:blankBoard()}});
- let lumaState=blankLuma(),txQueue=[],txInflight=null,txTimer=0,ledSyncTimer=0;
+ let /** @type {Record<string, any>} */ lumaState=blankLuma(),txQueue=[],txInflight=null,txTimer=0,ledSyncTimer=0;
  let lumaInput=null,lumaOutput=null,unsubscribeGrid=null,lastLedFrame=null,writingLayout=false,readingLayout=false;
  let session=0,accessRequest=0,gridColours=null;
  const blank=()=>({messages:0,noteOn:0,noteOff:0,cc:{},bend:0,aftertouch:0,pc:0,other:0,sysex:0,velMin:null,velMax:null,below:0,above:0,filtered:0,controls:0,channels:{},errors:/** @type {string[]} */ ([]),first:null});
- let stats=blank(),log=[],snap=null,timer=0;
+ let /** @type {Record<string, any>} */ stats=blank(),log=[],snap=null,timer=0;
  const notify=()=>{snap=null;for(const fn of listeners)try{fn()}catch{}};
  const publish=(now)=>{if(now){if(timer){clearTimeout(timer);timer=0}notify();return}if(timer)return;timer=setTimeout(()=>{timer=0;notify()},120)};
  /* position of a hardware key in the Keyboard window (negative = below the first position: ignored, never played as another note) */
@@ -203,7 +203,7 @@ const __XenHwKeyboard=(()=>{
   return out;
  }
  function emit(type,code,pos,key,shift){
-  try{const ev=new KeyboardEvent(type,{code,key:key||'Unidentified',shiftKey:!!shift,bubbles:true,cancelable:true});if(type==='keydown'&&pos!==undefined)ev.__xenHwPos=pos;window.dispatchEvent(ev)}
+  try{/** @type {any} */ const ev=new KeyboardEvent(type,{code,key:key||'Unidentified',shiftKey:!!shift,bubbles:true,cancelable:true});if(type==='keydown'&&pos!==undefined)ev.__xenHwPos=pos;window.dispatchEvent(ev)}
   catch(e){if(stats.errors.length<5)stats.errors.push(String(e&&e.message||e).slice(0,120))}
  }
  const say=t=>{log.push(t);if(log.length>12)log.shift()};

@@ -11,7 +11,7 @@
 const __drumLiveMachines = new WeakMap();
 let __f53ActiveLiveDrumMachine = null;
 if (typeof window !== "undefined")
-  window.addEventListener("xensonar:melodic-sample-library-updated", (ev) => {
+  window.addEventListener("xensonar:melodic-sample-library-updated", (/** @type {any} */ ev) => {
     const machine = __f53ActiveLiveDrumMachine;
     if (!machine) return;
     machine.invalidateSample(ev?.detail?.sampleId);

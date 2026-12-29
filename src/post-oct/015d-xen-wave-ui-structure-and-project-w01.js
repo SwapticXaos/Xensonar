@@ -1101,7 +1101,7 @@
   const {start:a,end:b}=doc.selection,sr=doc.sampleRate,clip=activeBp.ref||activeBp;
   if(b-a<Math.round(0.05*sr)){show('Select at least 50 ms as the Target passage.');return}
   const maxFrames=Math.round(90*sr);
-  const expression=this.structureRibbonUI?.readExpression?.();
+  const expression=/** @type {any} */ (this.structureRibbonUI?.readExpression?.());
   if(!expression?.original&&ui.route.value!=='arrange'&&(b-a>maxFrames||activeBp.frames/(activeBp.sampleRate||sr)>90)){
    show('Select passages up to 90 s for Structure Transfer.');return;
   }

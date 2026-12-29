@@ -427,6 +427,7 @@ const afe = "xensonar-drum-config-library",
   ife = 64,
   jw = { dbName: afe, storeName: ofe, openErrorMessage: "Failed to open IndexedDB" };
 /** @type {import('../ts/live/materialLibrary').LibrarySnapshot<import('../ts/live/materialLibrary').BeatEntry>} */
+/** @type {{ entries: any[] }} */
 let lc = { entries: [] };
 const EI = new Set();
 let i3 = !1;
@@ -1163,7 +1164,7 @@ function __xenLRF5MaterialStop(refs) {
    their own EQ key, pan binding and output route. */
 function __xenMaterialLaneChain(
   ctx,
-  { source, pitchNode = /** @type {AudioWorkletNode | null} */ (null), gain, panValue = 0, onPan, eqKey, route }
+  /** @type {import('../ts/live/laneChain').LaneChainParts} */ { source, pitchNode = /** @type {AudioWorkletNode | null} */ (null), gain, panValue = 0, onPan, eqKey, route }
 ) {
   source.connect(pitchNode ?? gain);
   if (pitchNode) pitchNode.connect(gain);
@@ -2096,7 +2097,7 @@ const __XenMaterialStandalonePreview = (() => {
     stop();
     if (typeof __XenMetaAudition !== "undefined") __XenMetaAudition.stopExternal();
     const ticket = ++generation,
-      session = { id, url: null, audio: null };
+      /** @type {{ id: string; url: string | null; audio: HTMLAudioElement | null }} */ session = { id, url: null, audio: null };
     active = session;
     emit();
     const current = () => active === session && ticket === generation;

@@ -339,7 +339,7 @@ const __XenDjStage = (() => {
   }
 
   // [t0, t1] on the audio clock. quantize: t0 = next room bar line (4 beats). beats: musical length (follows a tempo glide).
-  function planMorphWindow(ctx, bpm, { quantize, beats, ms }) {
+  function planMorphWindow(ctx, bpm, /** @type {{ quantize: boolean; beats?: number; ms?: number }} */ { quantize, beats, ms }) {
     const clock = roomClock(bpm);
     const lead = 0.03; // scheduling headroom
     let t0 = ctx.currentTime + lead;

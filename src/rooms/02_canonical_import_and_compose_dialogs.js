@@ -618,7 +618,7 @@ function rQe(e) {
   return dD(e).toFixed(2);
 }
 function aQe({
-  sample: e,
+  /** @type {any} */ sample: e,
   menuRef: t,
   x: n,
   y: r,
@@ -1711,7 +1711,7 @@ function __XenMelodicProjectSaveDialog({ projects, selectedId, onSave, onClose }
     pendingRef = P.useRef(false);
   const [pending, setPending] = P.useState(false);
   P.useEffect(() => {
-    const prior = document.activeElement;
+    const prior = /** @type {HTMLElement | null} */ (document.activeElement);
     nameRef.current?.focus({ preventScroll: true });
     nameRef.current?.select();
     return () => prior?.focus?.({ preventScroll: true });

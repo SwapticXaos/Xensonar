@@ -283,6 +283,7 @@ function EmiliaForgeLab(){
   function afterAudioRelease(x,y){
     // refreshPreview() calls its onState('playing') only once PCM synthesis/copy
     // has completed. Fallback is only for a failed/stalled render.
+    /** @type {{ x: number; y: number; timer: ReturnType<typeof setTimeout> | null }} */
     const task={x,y,timer:null};pendingRelease.current.push(task);
     const timer=setTimeout(()=>{rippleTimers.current.delete(timer);completeReleaseWave(task)},2800);
     task.timer=timer;rippleTimers.current.add(timer);

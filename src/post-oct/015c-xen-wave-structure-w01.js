@@ -1010,7 +1010,7 @@
       const distance=t=>Math.abs(s.level-t.level)*.65+Math.abs(s.attack-t.attack)*.65+
        Math.abs(s.brightRank-t.brightRank)*.8+Math.abs(s.noteRank-t.noteRank)*1.3+
        (Boolean(s.note)!==Boolean(t.note) ? .35 : 0);
-      const motif=mode==='mosaic'&&motifs.find(m=>distance(m.s)<.14);
+      const motif=/** @type {any} */ (mode==='mosaic'&&motifs.find(m=>distance(m.s)<.14));
       let pick=motif?.pick;
       if(!pick){
        let best=Infinity;
@@ -1254,7 +1254,7 @@
       const g=performanceFrames(guide,sr,melody||bends),t=performanceFrames(x,sr,melody||bends);
       // A robust local pitch centre separates vibrato and small scoops
       // from the notes themselves. Discard neighbours beyond a semitone.
-      if(bends)g.frames.forEach((f,i)=>{
+      if(bends)g.frames.forEach((/** @type {any} */ f,i)=>{
         if(!f.hz)return;
         const near=[];
         for(let j=Math.max(0,i-12);j<=Math.min(i+12,g.frames.length-1);j++){
@@ -1280,7 +1280,7 @@
           at=lerp(s.guideStart,s.guideEnd,rev?1-p+k:p-k);
         }else if(!opts.swap&&(!opts.fit||opts.fit==='stretch'))at*=guide[0].length/n;
         if(opts.fit==='tile')at%=guide[0].length;
-        const b=g.frames[Math.min(g.frames.length-1,Math.max(0,Math.round(at/g.hop)))];
+        const b=/** @type {any} */ (g.frames[Math.min(g.frames.length-1,Math.max(0,Math.round(at/g.hop)))]);
         const active=at<guide[0].length&&g.rms>1e-7;
         const contour=active?b.level/g.rms:0;
         // Transfer relative dynamics without matching recording gain.

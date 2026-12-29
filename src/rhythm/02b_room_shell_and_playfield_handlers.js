@@ -2055,7 +2055,7 @@ function Lde(e) {
 function Bde(e) {
   return {
     addInstallationResident: () => {
-      const t = voe({
+      const t = /** @type {any} */ (voe({
         nodes: e.topologyRefs.current.nodes,
         baseFreq: e.residentBaseHz,
         width: e.topologyWidth,
@@ -2063,7 +2063,7 @@ function Bde(e) {
         system: e.installationFieldConfigRef.current.residentSystem,
         mode: e.installationFieldConfigRef.current.residentMode,
         frequencyHz: e.residentAddFrequencyHz
-      });
+      }));
       ((t.customResidentSound = e.customResidentSoundPreset),
         (t.customResidentElasticPitch = !!e.customResidentElasticPitch),
         e.setSelectedResidentId(t.residentId ?? null),

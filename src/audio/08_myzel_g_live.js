@@ -65,6 +65,7 @@ function myzelGCreate(ctx,refs,destination){
   const voices=[['triangle',1,0],['triangle',1,0],['triangle',1,0],['sine',1,0]].map(([type,ratio,level])=>{
     const oscillator=osc(type),amp=gain(level);oscillator.connect(amp);amp.connect(fallbackGain);return {type,oscillator,amp,ratio};
   });
+  /** @type {Record<string, any>} */
   const engine={ctx,output,gateLp,gateGain,fallFilter,fallbackGain,voices,nodes,sources,disposed:false,
     history:[],candidate:null,candidateSince:0,lastUpdate:ctx.currentTime,lastMessage:-Infinity,
     /** @type {any} */ worklet:null,lastControls:null,error:null,active:false,

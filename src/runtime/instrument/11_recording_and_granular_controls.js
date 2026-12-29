@@ -221,7 +221,7 @@ function Qse({
         x(!1);
       }
     },
-    T = ({ label: _, value: G, min: j, max: N, step: W, unit: V, onValue: U }) =>
+    T = (/** @type {{ label: any; value: any; min: any; max: any; step: any; unit?: any; onValue(value: any): void }} */ { label: _, value: G, min: j, max: N, step: W, unit: V, onValue: U }) =>
       u.jsxs("label", {
         className: "block",
         children: [

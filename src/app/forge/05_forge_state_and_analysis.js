@@ -1288,6 +1288,7 @@ function IR(e, t = Ar, n) {
     o = e.height,
     i = [];
   for (let c = 0; c < a; c++) i.push(yNe(e.getColumn(c), r.verticalSmoothingRadius));
+  /** @type {any[][]} */
   const s = Array.from({ length: a }, () => []);
   let l = [];
   for (let c = 0; c < a; c++) {
@@ -1573,7 +1574,7 @@ function INe(e, t, n, r) {
     for (; p < o && l[p];) ((b += i[p] * i[p] * Math.min(a, r - p * a)), p++);
     c.push({ start: f * a, end: Math.min(r, p * a), energy: b });
   }
-  const d = c.reduce((p, f) => (!p || f.energy > p.energy ? f : p), null);
+  const d = c.reduce((/** @type {any} */ p, f) => (!p || f.energy > p.energy ? f : p), null);
   if (!d) throw new Error("The donor selection contains no continuous sound body.");
   return { start: n + d.start, length: d.end - d.start, count: c.length };
 }

@@ -250,7 +250,7 @@ function __f333HearingRequest(state,progress,route='hearing',machineOverride) {
 }
 // One DSP dispatch for full Figure Projects and stamp miniatures. The caller
 // owns cancellation/cache/playback; synthesis never installs a drawing in pe.
-async function __f333SynthesizeHearing(request,context,{check=()=>{},signal,preparedDonorKey,rawRenderer=__PureDieter,transient=false}={}){
+async function __f333SynthesizeHearing(request,context,/** @type {import('../ts/runtime/job').JobControl & { preparedDonorKey?: any; rawRenderer?: any; transient?: boolean }} */ {check=()=>{},signal,preparedDonorKey,rawRenderer=__PureDieter,transient=false}={}){
  check();const duration=context.durationSec,grid=TR(request.snapshot);
   let buffer;
   const branch=xK(String(request.machineId));
@@ -341,6 +341,7 @@ async function __f333RenderHearing(request) {
   if(existing?.epoch===epoch)return listen(existing);
   const abortController=typeof AbortController==='function'?new AbortController():null;
   const unsubStop=abortController?__f333OnStop(()=>{try{abortController.abort()}catch{}}):null;
+  /** @type {Record<string, any>} */
   const job={epoch,progress:0,listeners:new Set(),promise:null,abortController};
   const report=value=>{
     if(epoch!==(typeof __f333Epoch==='number'?__f333Epoch:0)||!Number.isFinite(value))return;
@@ -372,6 +373,7 @@ function __f3565PitchRatio(){return 2**(__f3565PitchSemis()/12);}
 function __f3565PitchGrid(grid,ratio){
  if(!grid||!Number.isFinite(ratio)||Math.abs(ratio-1)<1e-10)return grid;
  const width=grid.width,height=grid.height,shift=height*Math.log(ratio)/Math.log(1000);
+ /** @type {any} */
  const output=new ph(width,height); output.melodicCarrier=grid.melodicCarrier??null;
  for(let y=0;y<height;y++){
   const pos=y+shift,lo=Math.floor(pos),t=pos-lo;
@@ -397,6 +399,7 @@ function __f3565PitchSupport(support,semitones){
 // F3.56.4: transport-level controls; not part of saved Donor recipes or source PCM.
 const __F3564Master=(()=>{
  const listeners=new Set();
+ /** @type {Readonly<{ tuning: number; volume: number; revision: number }>} */
  let state=Object.freeze({tuning:0,volume:100,revision:0});
  const subscribe=fn=>(listeners.add(fn),()=>listeners.delete(fn));
  return Object.freeze({subscribe,getSnapshot:()=>state,set(name,value){

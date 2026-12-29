@@ -141,7 +141,7 @@ function tK(args) {
     return step.value;
 }
 
-async function __forgePolytraceCooperative(args, {onProgress, check = () => {}} = {}) {
+async function __forgePolytraceCooperative(args, /** @type {import('../../ts/runtime/job').JobControl} */ {onProgress, check = () => {}} = {}) {
     const frames = __forgePolytraceFrames(args);
     let lastYield = performance.now(), /** @type {MessageChannel | null} */ channel = null;
     const yieldToUI = () => new Promise(resolve => {

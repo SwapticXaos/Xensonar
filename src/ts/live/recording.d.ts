@@ -18,7 +18,11 @@ export interface PcmSpilloverOptions {
 export interface StemTap {
   id: string;
   name: string;
-  node: AudioNode;
+  node?: AudioNode;
+  /** Which part of the mix it is; without it the tap reads `node`. */
+  part?: any;
+  /** Only for checking, not one of the user's stems. */
+  diagnostic?: boolean;
   [detail: string]: any;
 }
 
@@ -42,4 +46,8 @@ export interface StemRecording {
   finishing: Promise<any> | null;
   keep: boolean;
   forTake: boolean;
+  /** Inverter used to subtract the taps from the sum. */
+  neg?: any;
+  unwatch?(): void;
+  onState?: (...args: any[]) => void;
 }

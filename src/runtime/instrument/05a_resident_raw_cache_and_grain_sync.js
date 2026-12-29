@@ -1045,6 +1045,7 @@ class Are {
   /** @type {AudioWorkletNode | null} */
   node = null;
   claims = new Map();
+  /** @type {({ destination: AudioNode; refs: number } | null)[]} */
   routes = Array.from({ length: DA }, () => null);
   buffers = Array.from({ length: ure }, () => new ArrayBuffer(f2));
   cost = 0;
@@ -1438,7 +1439,7 @@ function kre() {
     window.addEventListener("unhandledrejection", (e) => {
       bn("window", "unhandledrejection", { reason: e.reason });
     }),
-    window.addEventListener(_x, (e) => {
+    window.addEventListener(_x, (/** @type {any} */ e) => {
       const t = nc(e.detail ?? null),
         recorded =
           typeof window.__XenRecorderSyncMark === "function"

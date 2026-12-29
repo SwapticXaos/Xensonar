@@ -1761,6 +1761,7 @@
       /** @type {PaintStroke | null} */
       this.stroke = null;
       /** @type {{ x: number; y: number; shift: boolean; alt: boolean } | null} */
+      /** @type {import('../ts/wave/spectralPaint').PointerPoint | null} */
       this.hover = null;
       this.frame = 0;
       this._curFrame = 0;

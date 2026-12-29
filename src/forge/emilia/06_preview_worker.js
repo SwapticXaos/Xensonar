@@ -1,6 +1,6 @@
 /* A sustained Emilia audition is offline work. Run its original PCM renderer
    and calibration in a disposable worker; a newer request owns the only job. */
-function createEmiliaPreviewWorker({kernelFactory,renderPCM,recipeTrim,audibleHz,engine,createWorker}){
+function createEmiliaPreviewWorker(/** @type {Record<string, any>} */ {kernelFactory,renderPCM,recipeTrim,audibleHz,engine,createWorker}){
  let active=null,url=null,disposed=false;
  const abort=()=>new DOMException('Emilia preview superseded','AbortError');
  function source(){return `

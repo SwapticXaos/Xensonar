@@ -167,7 +167,7 @@ const __mlNoteClip=(()=>{
    const top=Math.max(...P),bot=Math.min(...P),gapT=top-Math.max(...P.filter(v=>v<top),bot),gapB=Math.min(...P.filter(v=>v>bot),top)-bot;
    const proj=f=>{const r={};for(const id of markV.ids){const p=markV.mid+(markV.p[id]-markV.mid)*f;if(p>top+gapT/2||p<bot-gapB/2)return null;r[id]=near(p)}return r};
    const sameRes=r=>markV.ids.every(id=>r[id]===cur[id]);
-   let f=markV.factor,r=cur;
+   let f=markV.factor,/** @type {any} */ r=cur;
    for(let k=0;k<120&&sameRes(r);k++){f=dir>0?f*1.04:f/1.04;if(f<.02){say('Cannot compress any further.');return {count:0}}r=proj(f);if(!r){say('No room: the marked notes would leave the pitch lines.');return {count:0}}}
    if(sameRes(r)){say('Nothing changes any more.');return {count:0}}
    markV.factor=f;markV.res=r;
@@ -466,7 +466,7 @@ function pfe(e){ch();const t=e??(n=>n);return P.useSyncExternalStore(XH,()=>t(lc
 function m0e(e){uh();const t=e??(n=>n);return P.useSyncExternalStore(mV,()=>t(Ei),()=>t(Ei))}
 function uL(e,t=[]){if(typeof e==="string"&&e.startsWith("entrophon:"))return entrophonFindInstrument(e)?.name??"Entrophon Instrument";return bW(e,t)?.label??e??"Sound"}
 function jye(e,t){return e.includes(`· ${t}`)?e:`${e} · ${t}`}
-function Gye(e=[],nodalComposer=null){const t=[...cL,...e.map(gW)];return _ye.map(n=>({...n,options:t.filter(r=>r.groupId===n.id).sort((r,a)=>r.label.localeCompare(a.label)).map(r=>({id:r.id,label:jye(r.label,r.originLabel),hint:r.hint,originLabel:r.originLabel,baseHz:r.baseHz}))})).filter(n=>n.options.length>0).concat(nodalInstrumentMenu(nodalComposer))}
+function Gye(e=[],nodalComposer=null){const t=[...cL,...e.map(gW)];return _ye.map(n=>({...n,options:t.filter(/** @type {any} */ r=>r.groupId===n.id).sort((r,a)=>r.label.localeCompare(a.label)).map(r=>({id:r.id,label:jye(r.label,r.originLabel),hint:r.hint,originLabel:r.originLabel,baseHz:r.baseHz}))})).filter(n=>n.options.length>0).concat(nodalInstrumentMenu(nodalComposer))}
 function c7(e){return typeof e=="string"&&(e===ag.carrierPink||e.startsWith(`${ag.carrierPink}:`))}
 function Tp(e){return l7(e)||c7(e)}
 function d7(e){return!!e&&(c7(e.trackId)||e.noteClass==="carrier-field"||e.noteClass==="carrier-fragment"||!!e.carrierIntegralField)}

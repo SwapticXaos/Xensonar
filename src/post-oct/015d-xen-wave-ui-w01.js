@@ -7,7 +7,7 @@
  */
 
 /* W01 UI: native DOM overlay; source owner remains lGe, PCM authority remains Core. */
-(function (root) {
+(function (/** @type {any} */ root) {
   "use strict";
   /* STAB-02: sliced whole-file edits. Above this many samples (all channels) a range edit runs in slices with a yield between them. */
   const SLICE_MIN_SAMPLES = 1 << 20;
@@ -478,6 +478,7 @@
   /* WAVE-SPEC-01: view (Wave | Spectrum) and colour profiles, shared by every Wave Editor, remembered per browser */
   const VIEW_KEY = "xensonar.waveEditor.view.v1";
   const viewPrefs = (() => {
+    /** @type {Record<string, any>} */
     const d = {
       mode: "wave",
       wave: "classic",

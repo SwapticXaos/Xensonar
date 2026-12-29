@@ -53,7 +53,7 @@ function __f347DonorFieldFactory(){
   function plan(material,carrier,model,sr,duration,p){
     const mode=p.gestaltMode, field=/** @type {ReturnType<typeof build>} */ (mode==='weave'?build(model):null), prior=new Map();
     const windows=model.sourceIndex.windows;
-    const stateById=field?new Map(field.states.map(state=>[state.id,state])):null;
+    const stateById=/** @type {Map<any, any>} */ (field?new Map(field.states.map(state=>[state.id,state])):null);
     const members=field?membersByAssignment(field.entries,field.entries.map(entry=>entry.state),field.transitions.length):null;
     for(let id=0;id<material.runs.length;id++){
       const run=material.runs[id],band=carrier.bands[run.voice],curve=run.gestalt.sourceCurve,count=run.endSample-run.startSample;

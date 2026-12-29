@@ -778,7 +778,7 @@
   if(this.paint?.dirty){show('Apply or clear pending spectral edits first.');return}
   const {start:a,end:b}=doc.selection,sr=doc.sampleRate,original=doc.original;
   if(b<=a){show('Select audio to repair.');return}
-  const settings=Object.fromEntries(Object.entries(ui.sliders).map(([k,v])=>[k,Number(v.value)/100]));
+  const settings=/** @type {any} */ (Object.fromEntries(Object.entries(ui.sliders).map(([k,v])=>[k,Number(v.value)/100])));
   const gapsOnly=settings.gaps&&!settings.clarity&&!settings.attack&&!settings.tone&&!settings.tails;
   const linked=!gapsOnly&&ui.source.value!=='none';
   const manual=linked&&ui.source.value==='offset',auto=linked&&ui.source.value==='auto';

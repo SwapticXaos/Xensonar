@@ -1140,6 +1140,7 @@
     }
     beginComputeFeedback(token) {
       this.clearComputeNotice();
+      /** @type {Record<string, any>} */
       const job = { token, startedAt: root.performance.now(), showTimer: null, longTimer: null };
       this.computeJob = job;
       if (this.computeStrip) {

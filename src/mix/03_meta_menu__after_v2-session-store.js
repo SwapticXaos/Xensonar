@@ -16,7 +16,7 @@ function __xenConfirmLibraryDeletion(_legacyPrompt,entry,impact,options={}){
  if(__xenLibraryDeleteDialogOpen||typeof document==='undefined'||!document.body||typeof HTMLDialogElement==='undefined')return Promise.resolve(false);
  __xenLibraryDeleteDialogOpen=true;
  return new Promise(resolve=>{
-  const trigger=document.activeElement;
+  const trigger=/** @type {HTMLElement | null} */ (document.activeElement);
   const dialog=document.createElement('dialog');dialog.className='xen-library-delete-dialog';
   dialog.setAttribute('aria-labelledby','xen-library-delete-title');
   dialog.setAttribute('aria-describedby','xen-library-delete-details');
@@ -496,7 +496,7 @@ const __XenOriginInspector=(()=>{
   return {status:synthetic?'synthetic-structure-only':'audio-only',originKind:null,
    reason:synthetic?'A playable synthetic structure exists, but no saved source project is linked.':'No verified source project is linked.'};
  };
- async function inspectWithOwners({targetKind,entryId}={},owners={}){
+ async function inspectWithOwners(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ {targetKind,entryId}={},owners={}){
   if(!kinds.has(targetKind)||typeof entryId!=='string'||!entryId.trim())return unavailable('Unsupported target or empty material ID.');
   let entry;
   try{entry=await owners.readMaterial(entryId);}catch{return unavailable('Material library could not be read.');}
@@ -580,7 +580,7 @@ const __XenMetaEditResolver=(()=>{
  const isHybridComposer=c=>Array.isArray(c?.notes)&&c.notes.some(n=>
    n&&typeof n.sourceMaterialId==='string'&&n.sourceMaterialId.length>0&&
    (n.renderSourceKind==='sample'||n.renderSourceKind==='raw-audio'||n.renderSourceKind==='material'||n.renderSourceKind==='sample-asset'));
- async function inspectWithOwners({sessionKind,entryId}={},owners={}){
+ async function inspectWithOwners(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ {sessionKind,entryId}={},owners={}){
   if(sessionKind!=='material'&&sessionKind!=='rootFollow')return error('unsupported','XEN_EDIT_UNSUPPORTED_KIND','Only Material Track and Root Follow Loop expose this edit route.');
   if(typeof entryId!=='string'||!entryId.trim())return error('unavailable','XEN_EDIT_EMPTY_ID','No saved source ID was supplied.');
   let entry;
@@ -670,7 +670,7 @@ const __XenMetaEditE2=(()=>{
   if(/\.(wav|flac|mp3|ogg|m4a|aac)$/i.test(clean))return clean;
   return clean+({'audio/mpeg':'.mp3','audio/ogg':'.ogg','audio/mp4':'.m4a','audio/flac':'.flac'}[type]||'.wav');
  };
- async function openWithOwners({sessionKind,entryId}={},owners={}){
+ async function openWithOwners(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ {sessionKind,entryId}={},owners={}){
   const ticket=++generation;
   if(!['material','rootFollow'].includes(sessionKind)||typeof entryId!=='string'||!entryId.trim())
    return fail('unsupported','XEN_EDIT_INVALID_TARGET','No editable Material / Root Follow source was selected.');
@@ -720,7 +720,7 @@ window.__XenMetaEditE2=__XenMetaEditE2;
 const __XenMetaEditE3=(()=>{
  let nonce=0,pending=null;
  const fail=(status,code,reason)=>({status,code,reason});
- async function openWithOwners({sessionKind,entryId}={},owners={}){
+ async function openWithOwners(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ {sessionKind,entryId}={},owners={}){
   const token=++nonce;pending=null;
   let route;
   try{route=await owners.inspectSource({sessionKind,entryId})}catch{return fail('unavailable','XEN_EDIT_PROJECT_INSPECTION_FAILED','The original Melodic project could not be inspected.');}
@@ -813,7 +813,7 @@ const __XenMetaEditE3b=(()=>{
    origin:'derived-root-follow-pattern',sourceAnchorGridStep:config.anchorGridStep??null};
   return {status:'ready',code:'XEN_EDIT_SYNTH_DRAFT_READY',draft};
  }
- async function openWithOwners({sessionKind,entryId}={},owners={}){
+ async function openWithOwners(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ {sessionKind,entryId}={},owners={}){
   const token=++generation;pending=null;
   if(sessionKind!=='rootFollow'||typeof entryId!=='string'||!entryId.trim())
    return fail('unsupported','XEN_EDIT_SYNTH_KIND','This synthetic pattern is available only from a Root Follow source.');
@@ -932,7 +932,7 @@ const __XenMetaEditE4=(()=>{
    carrier:{version:'melodic-carrier-v1',durationBeats:total,tracks:[...trackIds].map(id=>({id,label:id,enabled:true})),notes,
     origin:'derived-material-field'}}};
  }
- async function openWithOwners({sessionKind,entryId}={},owners={}){
+ async function openWithOwners(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ {sessionKind,entryId}={},owners={}){
   const token=++generation;pending=null;
   if(!['rootFollow','material'].includes(sessionKind)||typeof entryId!=='string'||!entryId.trim())
    return fail('not-applicable','XEN_EDIT_FIELD_NOT_APPLICABLE','Not an editable field entry.');
@@ -1263,7 +1263,7 @@ function __xenMetaGridPreviewPitches(base,gridId,/** @type {any} */ profile=null
 }
 const __XenMetaAudition=(()=>{
  const providers=new Map(),listeners=new Set();
- let external=null,generation=0,status=Object.freeze({phase:'idle',key:null,error:null});
+ let external=null,generation=0,/** @type {Readonly<{ phase: string; key: any; error: any }>} */ status=Object.freeze({phase:'idle',key:null,error:null});
  const materialOwner=()=>typeof __XenMaterialStandalonePreview!=='undefined'?__XenMaterialStandalonePreview:null;
  const emit=()=>{for(const listener of listeners)listener()};
  const key=e=>__xenGridKey(e);

@@ -12,7 +12,7 @@ function createFractaliaCompileJobs(compile,{maxCache=12}={}) {
    for(const c of job.consumers){c.signal?.removeEventListener('abort',c.abort);c.resolve(atlas)}job.consumers.clear();
   }catch(error){job.done=true;for(const c of [...job.consumers])rejectConsumer(job,c,error)}finally{remove(job);running=null;queueMicrotask(pump)}
  }
- function request(key,args,{check=()=>{},onProgress,signal,priority=1}={}){
+ function request(key,args,/** @type {import('../../ts/runtime/job').JobControl} */ {check=()=>{},onProgress,signal,priority=1}={}){
   try{check();if(signal?.aborted)throw abort()}catch(error){return Promise.reject(error)}
   if(cache.has(key)){onProgress?.(1);return Promise.resolve(cache.get(key))}
   let job=pending.get(key);if(!job||job.cancelled){job={key,args,id:++serial,priority,consumers:new Set(),progress:0,cancelled:false,done:false};pending.set(key,job);queue.push(job)}else job.priority=Math.max(job.priority,priority);

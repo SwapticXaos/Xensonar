@@ -77,6 +77,7 @@ function __xenVoiceHostModule(){
    const exact=m.s*SR;let start=frameUp(m.s),read0=Math.max(0,start-exact);
    if(this.clock>=0&&start<this.clock+this.clockLen){start=this.clock+this.clockLen;read0=0}
    const eo=typeof m.eo==='number'&&m.eo>=0&&m.eo<this.outputsN?m.eo:-1,ho=typeof m.ho==='number'&&m.ho>=0&&m.ho<this.outputsN&&m.hg>0?m.ho:-1,hg=ho>=0?F(m.hg):0;
+   /** @type {Record<string, any>} */
    const v={ch,o:m.o,eo,ho,hg,start,read0,stop:m.e>0?frameUp(m.e):Infinity,gain:m.g?timeline(1,m.g):null,pan:Math.max(-1,Math.min(1,m.p||0)),
     lp:null,done:false,tail:0,quiet:0};
    const pr=(v.pan*.5+.5)*Math.PI/2,pr2=(v.pan<=0?v.pan+1:v.pan)*Math.PI/2;

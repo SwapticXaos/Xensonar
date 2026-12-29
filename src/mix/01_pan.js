@@ -175,6 +175,7 @@ function __xenCreateBalancePanner(ctx,initialPan=0){
 const __XenPan=(()=>{
  const key='xensonar.mix-pan.v1',listeners=new Set(),liveListeners=new Set(),notify=__xenControlNotifier(listeners),contexts=new WeakMap(),devices=new Set();
  const clean=v=>Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0;
+ /** @type {Readonly<Record<string, number>>} */
  let state=Object.freeze({material:0,rootFollow:0,bass:0,particle:0,wave:0,keyboard:0,...Object.fromEntries(Array.from({length:32},(_,i)=>["particle:"+i,0]))});
  try{const saved=JSON.parse(localStorage.getItem(key)||'{}');state=Object.freeze(Object.fromEntries(Object.keys(state).map(k=>[k,clean(saved[k])])))}catch{}
  let persistTimer=null;const persist=()=>{persistTimer=null;try{localStorage.setItem(key,JSON.stringify(state))}catch{}};

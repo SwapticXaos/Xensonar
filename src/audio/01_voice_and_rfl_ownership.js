@@ -617,7 +617,7 @@ const particleSound = (selectionId) => readParticleSound(selectionId, particleSo
 const particlePitch = (rootHz, ratio) =>
   __XenTs_particleSound.particlePitch(rootHz, ratio, __XenOctaves.factor("particle"));
 /** `held`: false, true for the interval of Backspace / right-click (UI-HOLD-INTERVAL-01), or a factor. */
-const waveToneHz = ({ lineHz, sector, held, lane = "wave", exact }) =>
+const waveToneHz = (/** @type {{ lineHz: any; sector?: any; held?: any; lane?: string; exact?: boolean }} */ { lineHz, sector, held, lane = "wave", exact }) =>
   __XenTs_particleSound.waveToneHz({
     lineHz,
     factor: (typeof held === "number" ? held : held ? __XenHoldInterval.factor() : 1) * __XenOctaves.factor(lane),

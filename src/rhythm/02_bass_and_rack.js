@@ -1909,7 +1909,7 @@ function __xenBassDuckPanel() {
   });
 }
 function __f48TransformBeat(grid, kind) {
-  const next = im(grid),
+  const next = /** @type {any} */ (im(grid)),
     steps = next.stepCount,
     seg = next.segmentsPerBar || 16;
   if (kind === "double") {

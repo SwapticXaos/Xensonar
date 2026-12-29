@@ -142,7 +142,7 @@ const __Emilia = (() => {
     trimCache.set(key,trim);if(trimCache.size>36)trimCache.delete(trimCache.keys().next().value);
     return trim;
   }
-  async function renderPCM({tracks,durationSec,instrument:input=snapshot(),sampleRate=48000,onProgress,signal,isCancelled}){
+  async function renderPCM(/** @type {import('../../ts/runtime/job').FieldCompileRequest} */ {tracks,durationSec,instrument:input=snapshot(),sampleRate=48000,onProgress,signal,isCancelled}){
     if(!Number.isFinite(durationSec)||durationSec<=0||durationSec>600||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid Emilia render bounds');
     const frames=Math.ceil(durationSec*sampleRate);if(frames>24000000)throw Error('Emilia render is too large. Use a shorter figure or lower sample rate.');
     const recipe=normalized(input),plan=compileEmiliaNetworkColor(recipe.model,recipe.character);

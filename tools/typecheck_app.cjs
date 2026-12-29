@@ -52,12 +52,15 @@ function bridgeText(manifest = readManifest()) {
 
 /** JSDoc writes import('../ts/x') relative to its own file; the joined program lies in src/. Line numbers stay the same. */
 const rebaseImports = (code, file) =>
-  code.replace(/\bimport\((['"])(\.{1,2}\/[^'"]+)\1\)/g, (all, quote, target) => {
+  code
+    // The Forge module bundle brings its own `require`: these are its functions, not files on disk.
+    .replace(/\brequire\((?=['"]\.\/module-source\/)/g, '(require)(')
+    .replace(/\bimport\((['"])(\.{1,2}\/[^'"]+)\1\)/g, (all, quote, target) => {
     const from = path.posix.relative('src', path.posix.join(path.posix.dirname(file), target));
     return `import(${quote}./${from}${quote})`;
   });
 
-/** Main bundle first, then every lazy chunk and room in a block of its own: that is what direct eval sees. */
+/** Main bundle first, then every lazy chunk and room in a function of its own: that is what direct eval sees. */
 function joinApp(manifest) {
   const parts = [];
   let text = '';
@@ -74,9 +77,9 @@ function joinApp(manifest) {
       starts.push([body.length, file]);
       body += rebaseImports(fs.readFileSync(path.join(root, file), 'utf8'), file) + '\n';
     }
-    if (!main) text += '{\n';
+    if (!main) text += '(() => {\n';
     for (const [start, file] of starts) parts.push([text.length + start, file]);
-    text += body + (main ? '' : '}\n');
+    text += body + (main ? '' : '})();\n');
   }
   const locate = (position) => {
     let low = 0;

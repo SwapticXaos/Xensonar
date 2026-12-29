@@ -372,6 +372,7 @@ const __XenOneShotAudio = (() => {
       return cached.promise;
     }
     const epoch = sourceEpoch;
+    /** @type {{ status: string; value: any; promise: Promise<any> | null }} */
     const entry = { status: "preparing", value: null, promise: null };
     decodedSources.set(key, entry);
     entry.promise = (async () => {
@@ -1778,6 +1779,7 @@ const __XenQuick = (() => {
     tilePulse = null,
     tileTimer = null,
     tileSerial = 0;
+  /** @type {Record<string, any>} */
   let snapshot = { items, active, pulse, hotkeys, tilePulse, storageError, selectedByKind };
   const emit = () => {
     snapshot = { items, active, pulse, hotkeys, tilePulse, storageError, selectedByKind };

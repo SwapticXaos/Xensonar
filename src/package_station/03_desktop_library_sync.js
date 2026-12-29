@@ -40,8 +40,8 @@ const __XenDesktopLibrarySync = (() => {
     available: true,
     syncing: false,
     info: null,
-    lastResult: null,
-    error: null,
+    /** @type {Record<string, any> | null} */ lastResult: null,
+    /** @type {string | null} */ error: null,
     itemPaths: {}
   };
   let inflight = null;

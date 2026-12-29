@@ -397,7 +397,7 @@ const tR = "xensonar-root-follow-loop-ui-v1",
   },
   ax = { ripples: 32, sectorPulses: 18 },
   j9 = ({ waveRadius: e, baseWaveMaxRadius: t, clampValue: n }) => t * n(e ?? 1, 0.35, 2.2),
-  H9 = ({
+  H9 = (/** @type {Record<string, any>} */ {
     refs: e,
     waveRadius: t,
     waveDecay: n,

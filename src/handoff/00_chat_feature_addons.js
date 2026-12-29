@@ -14,6 +14,7 @@ const __xenHeldKeys=(()=>{
  return {press:(code,hz)=>{if(code&&Number.isFinite(hz)&&hz>0)m.set(code,hz)},hz:()=>m.size?[...m.values()]:[],clear:()=>m.clear()};
 })();
 const __xenKeyboardFoundationDetach=(()=>{
+ /** @type {Readonly<{ held: boolean; pending: boolean; rootHz: number | null; cursorY: number | null }>} */
  let state=Object.freeze({held:false,pending:false,rootHz:null,cursorY:null});
  const listeners=new Set(),emit=()=>{for(const cb of listeners)cb()};
  const validHz=v=>Number.isFinite(v)&&v>0?v:null;

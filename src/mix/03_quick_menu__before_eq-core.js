@@ -673,6 +673,7 @@ class XenLaneShift extends AudioWorkletProcessor {
   const contexts = new WeakMap();
   // Reuse C11's proven scheme order for standalone file:// builds: data: first,
   // blob: fallback. A rejected attempt must never poison this AudioContext forever.
+  /** @type {Record<string, any>} */
   const diagnostics = {
     version: 1,
     loader: "xen-lane-time-pitch-v1",

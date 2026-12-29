@@ -718,7 +718,7 @@ globalThis.__XenLiveGrid = Object.freeze({
     );
   },
   /* the same switches as the Live Room's grid controls (automation / tests): {tuning, mode, rootHz} */
-  set({ tuning, mode, rootHz } = {}) {
+  set(/** @type {{ tuning?: any; mode?: any; rootHz?: number }} */ { tuning, mode, rootHz } = {}) {
     if (typeof __NodalBallGrid === "undefined" || !__NodalBallGrid.params?.()) return false;
     if (tuning) __NodalBallGrid.changeTuning(tuning);
     if (mode) __NodalBallGrid.changeMode(mode);

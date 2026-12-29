@@ -1,7 +1,7 @@
 // Split from src/mix/03_quick_menu__after_eq-core__after_eq-ui.js: floating QuickDock drag geometry, QuickDock UI, mute rows, and hotkeys.
 /* WAVE-2: shared floating-dock drag hook & symmetrical pot/cup wood handle used by
    both Quickrack (left-side handle) and One-Shot Fills (mirrored right-side handle). */
-function __xenClampDockOffset({
+function __xenClampDockOffset(/** @type {Record<string, any>} */ {
   dx = 0,
   dy = 0,
   baseRect,

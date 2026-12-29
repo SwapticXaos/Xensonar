@@ -222,7 +222,7 @@ function __createXenPackageStation4(env=globalThis) {
   };
   const token=v=>w.json(v);
   const raw=async bytes=>{recordBinary+=bytes.byteLength;for(let i=0;i<bytes.byteLength;i+=CHUNK)await w.raw(bytes.subarray(i,i+CHUNK))};
-  async function visit(v){
+  async function visit(/** @type {any} */ v){
    if(v===null||typeof v==='boolean'){await token({t:'primitive',v});return}
    if(typeof v==='number'){await token({t:'number',v:Object.is(v,-0)?'-0':String(v)});return}
    if(typeof v==='undefined'){await token({t:'undefined'});return}
@@ -278,7 +278,7 @@ function __createXenPackageStation4(env=globalThis) {
     case 'string':{integer(n.length);const parts=[];let len=0;while(len<n.length){const t=await token();check(t.t==='text'&&typeof t.v==='string'&&t.v.length>0,'Ungültiger Textblock.');len+=t.v.length;if(materialize)parts.push(t.v)}check(len===n.length,'Textlänge stimmt nicht.');return materialize?parts.join(''):null}
     case 'ref':check(refs.has(n.id),'Ungültige Objektbeziehung.');return refs.get(n.id);
    }
-   integer(n.id);check(!refs.has(n.id),'Doppelte Objektkennung.');let out;
+   integer(n.id);check(!refs.has(n.id),'Doppelte Objektkennung.');/** @type {any} */ let out;
    if(n.t==='buffer'||n.t==='blob'||n.t==='file'){
     integer(n.size);binary+=n.size;const parts=[];out=n.t==='buffer'&&materialize?new Uint8Array(n.size):null;let pos=0;
     while(pos<n.size){const f=await r.next();check(f.tag===2&&f.bytes.length>0&&pos+f.bytes.length<=n.size,'Binärdaten unvollständig.');if(materialize){if(out)out.set(f.bytes,pos);else parts.push(new Blob([f.bytes]))}pos+=f.bytes.length}

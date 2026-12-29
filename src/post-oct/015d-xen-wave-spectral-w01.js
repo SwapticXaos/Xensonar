@@ -169,6 +169,7 @@ function adoptState(fromAsset,toAsset){
   if(dstMap.has(key))continue;
   const peFrames=pe.frames||pe.chans?.[0]?.length||0;
   if(nchOf(pe)!==nextChans.length||pe.sr!==sr||peFrames!==nextFrames)continue;
+  /** @type {Record<string, any>} */
   const clone={
    key:pe.key,asset:toAsset,chans:nextChans,nch:nextChans.length,off:0,frames:nextFrames,sr:pe.sr,
    width:pe.width,height:pe.height,laneH:pe.laneH,levels:pe.levels.slice(),exact:pe.exact.slice(),

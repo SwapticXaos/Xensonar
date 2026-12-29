@@ -37,10 +37,10 @@ const __XenStampFigureAudition=(()=>{
    carrierIntegralSelection:state.carrierIntegralSelection,carrierIntegralSynthLab:state.carrierIntegralSynthLab,
    carrierIntegralHarmonicXplore:state.carrierIntegralHarmonicXplore,
    emiliaInstrument:__Emilia.snapshot(),fractaliaInstrument:__Fractalia.snapshot(),forgeVoices:__ForgeVoices.snapshot()};
-  const request=OB({projectName:preset.name,snapshot,machineId:state.carrierIntegralSelection.machineId,
+  const request=/** @type {any} */ (OB({projectName:preset.name,snapshot,machineId:state.carrierIntegralSelection.machineId,
    valueSource:'right-override',selection:state.carrierIntegralSelection,synthLab:state.carrierIntegralSynthLab,
    harmonicXplore:state.carrierIntegralHarmonicXplore,previewBpm:state.materialExport.bpm,
-   previewGain:1,previewPitchSemitones:__f3565PitchSemis(),loopPreview:false});
+   previewGain:1,previewPitchSemitones:__f3565PitchSemis(),loopPreview:false}));
   request.renderDurationSec=duration;
   return {grid,request};
  }
@@ -49,7 +49,7 @@ const __XenStampFigureAudition=(()=>{
   __f333Route(state),__Emilia.snapshot(),__Fractalia.snapshot()];}
  const equal=(a,b)=>a.length===b.length&&a.every((value,i)=>Object.is(value,b[i]));
  function create({onState=/** @type {(...args: any[]) => any} */ (()=>{})}={}){
-  let disposed=false,controller=null,source=null,gain=null,tail=Promise.resolve(),epoch=0;
+  let disposed=false,controller=null,source=null,gain=null,/** @type {Promise<any>} */ tail=Promise.resolve(),epoch=0;
   let inputs=null,capturedDonor=null,cacheBytes=0;
   const cache=new Map(),rawRenderer=__PureDieter.create();
   const notify=(phase,text='')=>{if(!disposed)onState({phase,text});};

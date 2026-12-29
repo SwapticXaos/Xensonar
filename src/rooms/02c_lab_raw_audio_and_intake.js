@@ -505,7 +505,7 @@ function __audioCarrierWorkerMain() {
     }
   };
 }
-function __audioCarrierAnalyze(source, range, options, { signal, onProgress = () => {} } = {}) {
+function __audioCarrierAnalyze(source, range, options, /** @type {import('../ts/runtime/job').JobControl} */ { signal, onProgress = () => {} } = {}) {
   if (signal?.aborted) return Promise.reject(new DOMException("Abgebrochen", "AbortError"));
   const rate = source?.sampleRate,
     start = Math.round(range?.startSec * rate),

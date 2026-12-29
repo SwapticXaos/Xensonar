@@ -777,7 +777,7 @@ const __XenP36InstrumentFillTransfer = (() => {
   const roles = new Set(["particle", "wave", "keyboard"]);
   const rendererPresetId = (role, preset) => {
     if (!roles.has(role) || typeof preset !== "string") return null;
-    const parsed = role === "particle" ? particleSound(preset) : $w(preset);
+    const parsed = /** @type {any} */ (role === "particle" ? particleSound(preset) : $w(preset));
     if (parsed?.kind === "nodal") return preset;
     if (parsed?.entrophonPreset) return parsed.entrophonPreset;
     if (parsed?.kind === "preset") {

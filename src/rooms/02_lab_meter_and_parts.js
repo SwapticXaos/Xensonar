@@ -142,7 +142,7 @@ function __xenParseBarsNumber(v){const t=String(v??'').trim().replace(',','.'),f
  const n=f?Number(f[1])/Number(f[2]):/^\d*\.?\d+$/.test(t)?Number(t):NaN;return Number.isFinite(n)&&n>0?n:NaN}
 /* KEY-02: the Wave Editor's analysis (pitch lines -> root in Hz, tuning system, scale; 015b) on one part, in its own worker.
    At most 2 minutes (the middle of a longer part). Only on request, one part after the other – never on upload. */
-function __xenPartTonal(asset,part,{signal,onProgress}={}){
+function __xenPartTonal(asset,part,/** @type {import('../ts/runtime/job').JobControl} */ {signal,onProgress}={}){
  const wa=__xenLoadChunk('wave-analysis'),sr=asset.sampleRate,L=part.endSec-part.startSec,max=wa.MAX_SEC||120;
  const a=part.startSec+Math.max(0,(L-max)/2),b=Math.min(part.endSec,a+max);
  if(b-a<4)return Promise.resolve({startSec:part.startSec,endSec:part.endSec,fromSec:a,toSec:b,ok:false,note:'shorter than 4 s'});

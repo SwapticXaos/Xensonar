@@ -332,6 +332,7 @@ const __XenCompactPcmV1 = (() => {
       .replace(/\s*\[W01 [^\]]*\]$/, '')
       .slice(0, 140) || 'donor';
     const fileName = `${rawName} [${startSec.toFixed(2)}-${(startSec + durationSec).toFixed(2)}s].wav`;
+    /** @type {any} */
     let trimmed;
     if (ch.stereo) {
       const left = ch.left.slice(startFrame, endFrame);
@@ -1098,7 +1099,7 @@ var __F350Donor=(()=>{
   const low=logs[Math.floor((logs.length-1)*.06)],high=logs[Math.floor((logs.length-1)*.94)];
   const attacks=[];let lastAttack=-sr;
   for(let i=0;i<nodes.length;i++){
-   const n=nodes[i];n.relativeLevel=n.rms/maxRms;n.level=high-low>.08?clamp((Math.log(Math.max(1e-9,n.rms))-low)/(high-low),0,1):.5;
+   const n=/** @type {any} */ (nodes[i]);n.relativeLevel=n.rms/maxRms;n.level=high-low>.08?clamp((Math.log(Math.max(1e-9,n.rms))-low)/(high-low),0,1):.5;
    const prev=nodes[Math.max(0,i-1)],before=nodes[Math.max(0,i-2)];
    // A sounding selection boundary is never invented as an attack.
    if(i>=2&&n.center-lastAttack>sr*.12&&n.rms>maxRms*.12&&n.rms>Math.max(maxRms*.025,before.rms)*2.2&&n.rms>prev.rms*1.12){

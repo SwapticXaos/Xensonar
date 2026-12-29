@@ -221,6 +221,7 @@ function createNodalInstrumentModel() {
       coefficients[h - 1] = a;
     }
     const norm = 0.8 / Math.max(1, Math.sqrt(coefficients.reduce((v, a) => v + a * a, 0)));
+    /** @type {number[][] & { harmonics?: number[] }} */
     const tables = [1, 2, 4, 8, 16, 32].map((limit) => {
       const t = Array(size + 1).fill(0);
       for (let h = 1; h <= limit; h++)

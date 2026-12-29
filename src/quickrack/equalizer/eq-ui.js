@@ -4,7 +4,7 @@
  * canvas or an EQ panel (nothing there is draggable on purpose) is cancelled. Explicitly draggable elements are untouched. */
 if(typeof window!=='undefined'&&!window.__xenNoCanvasDragV1){
  window.__xenNoCanvasDragV1=true;
- window.addEventListener('dragstart',e=>{const t=e.target,el=t&&t.nodeType===1?t:t?.parentElement;
+ window.addEventListener('dragstart',e=>{const t=/** @type {HTMLElement | null} */ (e.target),el=t&&t.nodeType===1?t:t?.parentElement;
   if(!el||el.closest?.('[draggable="true"]'))return;
   if(el.tagName==='CANVAS'||el.closest?.('.xen-eq-panel,[data-eq-paint]')){e.preventDefault();e.stopImmediatePropagation()}},true);
  window.addEventListener('pointerdown',e=>{if(e.button===0&&e.target?.closest?.('[data-eq-paint]')){try{const s=window.getSelection();if(s&&!s.isCollapsed)s.removeAllRanges()}catch{}}},true);

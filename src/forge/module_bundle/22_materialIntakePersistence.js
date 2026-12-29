@@ -64,7 +64,7 @@ function joinWorkspaceRead(request, signal) {
     request.then(resolve,reject).finally(() => signal.removeEventListener('abort',abort));
   });
 }
-function ensureMaterialIntakeState(key, {signal} = {}) {
+function ensureMaterialIntakeState(key, /** @type {import('../../ts/runtime/job').JobControl} */ {signal} = {}) {
   if (!key) return joinWorkspaceRead(Promise.resolve(null),signal);
   if (preloadCache.has(key)) {
     const hit = preloadCache.get(key);

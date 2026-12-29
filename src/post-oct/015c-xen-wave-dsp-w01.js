@@ -1,5 +1,5 @@
 /* XenSonar Wave Editor W01: deterministic offline DSP. No live-audio hooks. */
-(function installWaveDSP(global) {
+(function installWaveDSP(/** @type {any} */ global) {
   "use strict";
   function makeRegistry() {
     const p = (label, unit, min, max, value, neutral, log) => ({
@@ -1690,6 +1690,7 @@
     const distortionFIR4 = distortionFIR(4),
       distortionFIR8 = distortionFIR(8);
     function buildSincPhases(factor) {
+      /** @type {any[]} */
       const phases = [null];
       for (let q = 1; q < factor; q++) {
         const weights = new Float64Array(25),

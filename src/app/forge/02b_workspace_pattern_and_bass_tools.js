@@ -684,6 +684,7 @@ const lFe = "xensonar-spectral-forge-projects",
   cFe = "forgeProjects",
   pR = 64,
   mh = { dbName: lFe, storeName: cFe, openErrorMessage: "Failed to open forge project DB" };
+/** @type {{ entries: any[] }} */
 let oS = { entries: [] };
 const mE = new Set();
 let bO = !1;
@@ -1026,6 +1027,7 @@ const wFe = "xensonar-spectral-forge-custom-stamps",
   RFe = "customStamps",
   tQ = 96,
   uB = { dbName: wFe, storeName: RFe, openErrorMessage: "Failed to open custom stamp DB" };
+/** @type {{ entries: any[] }} */
 let nh = { entries: [] };
 const hE = new Set();
 let SO = !1;

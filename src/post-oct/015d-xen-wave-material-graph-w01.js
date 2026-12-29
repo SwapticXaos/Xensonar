@@ -744,7 +744,7 @@ function exportMaterialRecipe({name='',docMeta=/** @type {any} */ (null),session
 
 /** Validate and unpack a Material Recipe JSON object (or JSON string) back into live Spectral Layers.
     Gracefully adapts if the target session has a different frame count or channel count. */
-function importMaterialRecipe(raw,{frames,C,layersApi=null,fieldDefs=null}={}){
+function importMaterialRecipe(raw,/** @type {{ frames?: number; C?: number; layersApi?: any; fieldDefs?: any }} */ {frames,C,layersApi=null,fieldDefs=null}={}){
  const obj=typeof raw==='string'?JSON.parse(raw):raw;
  if(!obj||typeof obj!=='object')throw new Error('Invalid Material Recipe: expected JSON object');
  if(obj.schema!==SCHEMA_ID||Number(obj.version)!==SCHEMA_VERSION){

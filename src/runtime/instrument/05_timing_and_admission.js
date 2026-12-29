@@ -161,7 +161,7 @@ function __xenConfirmArchiveOwnerRemoval(row) {
   if (typeof document === "undefined" || typeof HTMLDialogElement === "undefined")
     return Promise.resolve(false);
   return new Promise((resolve) => {
-    const trigger = document.activeElement,
+    const trigger = /** @type {HTMLElement | null} */ (document.activeElement),
       dialog = document.createElement("dialog");
     dialog.className = "xen-library-delete-dialog";
     const heading = document.createElement("h2");
@@ -215,7 +215,7 @@ function __xenConfirmArchiveBatchRemoval(rows, bytes) {
   if (typeof document === "undefined" || typeof HTMLDialogElement === "undefined")
     return Promise.resolve(false);
   return new Promise((resolve) => {
-    const trigger = document.activeElement,
+    const trigger = /** @type {HTMLElement | null} */ (document.activeElement),
       dialog = document.createElement("dialog");
     dialog.className = "xen-library-delete-dialog xen-eye-confirm";
     const heading = document.createElement("h2");
@@ -386,7 +386,7 @@ const __XenArchiveOwnerActions = Object.freeze({
     if (row.owner === "melodicProject") {
       const project = j7().find((item) => item.id === row.itemId);
       if (!project) throw Error("Saved project is no longer available. Refresh the archive.");
-      const composer = $n(project.composer);
+      const composer = /** @type {any} */ ($n(project.composer));
       let token = null;
       const stop = () => {
         if (token !== null && uP(token)) hS();

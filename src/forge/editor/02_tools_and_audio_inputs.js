@@ -569,7 +569,7 @@ function TR(e, t = {}) {
     h <= 2048 &&
     n.length === w * h * 2;
   const r = explicit ? { width: w, height: h } : _4e(n, t),
-    a = new ph(r.width, r.height);
+    a = /** @type {any} */ (new ph(r.width, r.height));
   a.restoreData(n);
   a.melodicCarrier = e.melodicCarrier ?? null;
   return __forgeDetuneRenderGrid(a, e.carrierDetune);

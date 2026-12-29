@@ -307,7 +307,7 @@ async function __xenDecimateSliced(samples,sr,signal,target=11025){
   if(clock()-t>8){await __xenSliceYield();if(signal?.aborted)throw new DOMException('Abgebrochen','AbortError');t=clock()}}
  return {samples:x,sampleRate:f===1?sr:sr/f};
 }
-function __xenAnalyzeSongParts(asset,{signal,range=/** @type {any} */ (null),mainMinSec=null,sections=null}={}){
+function __xenAnalyzeSongParts(asset,/** @type {import('../ts/runtime/job').JobControl & { range?: any; mainMinSec?: number | null; sections?: any }} */ {signal,range=/** @type {any} */ (null),mainMinSec=null,sections=null}={}){
  /* range: analyse only [start, end) of the audio (Subdivide by analysis); times come back in song time */
  const sr=asset.sampleRate,off=range?Math.max(0,range.startSec):0,full=asset.monoSamples;
  const src=range?full.subarray(Math.floor(off*sr),Math.min(full.length,Math.ceil(range.endSec*sr))):full;

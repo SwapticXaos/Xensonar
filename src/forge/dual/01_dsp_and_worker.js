@@ -3,7 +3,9 @@
 let __F35636DualFactory=null,__F35636DualInstance=null;
 const __F35636DualDSP=Object.freeze({
   register(revision,factory){__F35636DualFactory=factory;__F35636DualInstance=null;},
+  /** @param {any} [plan] */
   factoryFor(){if(!__F35636DualFactory)throw Error('The Dual Donor renderer is not loaded.');return [ 'aligned',__F35636DualFactory];},
+  /** @param {any} [plan] */
   forPlan(){this.factoryFor();return __F35636DualInstance??(__F35636DualInstance=__F35636DualFactory());},
   get version(){return 'dual-variant-router-f3.57.2';},
   validate(plan,sources,settings){return this.forPlan(plan).validate(plan,sources,settings);},

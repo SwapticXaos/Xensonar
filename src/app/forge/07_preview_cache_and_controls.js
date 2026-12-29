@@ -355,8 +355,8 @@ function l5e(e, t, n, r, a, o) {
     y = c / f,
     x = d / f,
     A = p / f;
-  let M = "none",
-    v = 0;
+  let /** @type {any} */ M = "none",
+    /** @type {any} */ v = 0;
   const w = [
     ["body", g],
     ["air", y],
@@ -762,6 +762,7 @@ async function f5e(e) {
    only audible starts claim/resume this context. Never closes or touches Live Room. */
 function __xenForgePreviewIdle(owner) {
   if (owner.__previewIdle) return owner.__previewIdle;
+  /** @type {Record<string, any>} */
   const idle = {
     timer: null,
     version: 0,
@@ -1357,7 +1358,7 @@ class g5e {
       s.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(r) || r.destination));
     const l = new Set(),
       c = new Map(),
-      d = {
+      /** @type {Record<string, any>} */ d = {
         cacheRef: { current: new Map() },
         gainRef: { current: s },
         tokenRef: { current: 0 },
@@ -2147,6 +2148,7 @@ function kB(e) {
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
+/** @type {{ (e: any, region: any, rgbaOut?: any): any; _kBLut?: Uint8Array }} */
 function __F33NativeFrame(e, region, rgbaOut) {
   const t = e.canvas.getContext("2d");
   if (!t) return;

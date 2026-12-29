@@ -89,7 +89,7 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls,controlsPortalTa
    {peak:'#5fe3f7',core:'#d7fbff',body:'rgba(34,211,238,.24)',bodyEdge:'rgba(34,211,238,.08)',noise:'rgba(94,215,240,.42)'},
    {peak:'#bda6ff',core:'#efe9ff',body:'rgba(167,139,250,.24)',bodyEdge:'rgba(167,139,250,.08)',noise:'rgba(181,160,255,.4)'}
   ];
-  const cache=[null,null],surfaces=[null,null];
+  const /** @type {any[]} */ cache=[null,null],/** @type {any[]} */ surfaces=[null,null];
   let visible=true,dirty=true;
   const measure=()=>{
    dirty=false;

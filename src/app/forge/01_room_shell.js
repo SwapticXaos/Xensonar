@@ -1668,7 +1668,7 @@ function REe() {
     }, [e, Gr]));
   P.useEffect(() => {
     /* KEY-OWNER-01: a room that is parked on a room change (aria-hidden keepalive) gives its focus back, so keys go to the room on screen */ const f =
-      document.activeElement;
+      /** @type {HTMLElement | null} */ (document.activeElement);
     f &&
       f !== document.body &&
       f.closest?.('[data-package-station-keepalive],[aria-hidden="true"]') &&

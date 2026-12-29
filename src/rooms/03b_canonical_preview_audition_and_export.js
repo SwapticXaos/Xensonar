@@ -1826,6 +1826,7 @@ function u7e(e) {
     return;
   }
   const r = e.materialFragmentGuideSnapshot.map((o) => ({ ...o }));
+  /** @type {Record<string, any>} */
   let a = { selectedIds: [], spanCount: 0, bodyLabel: uc(n), restoredOnly: !0 };
   if (
     (e.mutateLoopComposer((o) => {

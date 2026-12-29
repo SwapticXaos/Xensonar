@@ -89,6 +89,7 @@ const o0e = "xensonar-material-library",
   u3 = 108,
   QT = { dbName: o0e, storeName: i0e, openErrorMessage: "Failed to open IndexedDB" };
 /** @type {import('../ts/live/materialLibrary').MaterialLibrary} */
+/** @type {{ entries: any[] }} */
 let Ei = { entries: [] };
 const TI = new Set();
 let d3 = !1;

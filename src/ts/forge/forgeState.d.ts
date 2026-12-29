@@ -80,3 +80,23 @@ export interface StampMeta {
   traceBias?: Float32Array;
   [layer: string]: any;
 }
+
+/** The stretch of the carrier picked in the Navigator, as fractions 0…1. It belongs to one source and one render. */
+export interface NavigatorSelection {
+  start: number;
+  end: number;
+  source: any;
+  revision: any;
+  route: string;
+}
+
+/** A draft next to the project, not part of its undo history. */
+export interface NavigatorSampleState {
+  selection: NavigatorSelection | null;
+  busy: boolean;
+  message: string;
+  previewing?: boolean;
+  previewBusy?: boolean;
+  nameDraft?: string | null;
+  barsDraft?: any;
+}

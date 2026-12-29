@@ -2804,7 +2804,7 @@ function Xre(e, t, n, r) {
         );
     }, [n, t, e]));
 }
-function Yre({
+function Yre(/** @type {Record<string, any>} */ {
   room: e,
   roomId: t,
   canvasRef: n,

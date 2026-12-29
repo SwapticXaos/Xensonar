@@ -1508,7 +1508,7 @@ async function fve(e) {
       setRecordingPlayheadMs: b,
       updateRecordingPreviewUrl: g
     });
-    let F,
+    let /** @type {any} */ F,
       E = "audio/wav",
       longSink = null;
     const createDiskSink = async (sampleRate) => {
@@ -1586,7 +1586,7 @@ async function fve(e) {
       (F.ondataavailable = (B) => {
         B.data.size > 0 && i.current.push(B.data);
       }),
-      (F.onerror = (event) => {
+      (F.onerror = (/** @type {any} */ event) => {
         f3("recording-media-recorder-error-event");
         const B = lve();
         const reason = event?.error?.message;

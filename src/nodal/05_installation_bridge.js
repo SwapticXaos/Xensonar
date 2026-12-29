@@ -116,6 +116,7 @@ function createNodalInstallationBackend({model, dsp, library, live}) {
       } catch (error) { release(); if (previewRelease === release) previewRelease = null; throw error; }
     }
 
+    /** @type {{ revision: number; error: string | null; diagnostics: any[] }} */
     const status = {revision: 0, error: null, diagnostics: []};
     function capture() {
       const result = model.fromInstallation({nodes: ref.current.nodes, width: config.width, height: config.height,

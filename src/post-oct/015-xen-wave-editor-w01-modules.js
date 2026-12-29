@@ -3,7 +3,7 @@
 /* XenSonar Wave Editor W01 — standalone PCM document and edit kernel.
  * Samples and history payloads are read-only by contract. Edits never mutate inputs.
  * Time is integer sample frames; ranges are half-open [start,end). */
-(function (root) {
+(function (/** @type {any} */ root) {
   'use strict';
   const OPERATION_TYPES=Object.freeze(['cut','delete','rippleDelete','trim','crop','silence','clear','reverse','invert','normalize','gain','amplify','fadeIn','fadeOut','dcRemove','insertSilence','insert','pasteInsert','overwrite','pasteOverwrite','replace','pasteReplace','mix','mixPaste','moveMix','moveInsert','toMono','mono','toStereo','stereo','swapChannels','split','trimSilence','stripSilence']);
   const VERSION = 1, DEFAULT_HISTORY_BYTES = 64 * 1024 * 1024, MAX_AUTO_HISTORY_BYTES = 512 * 1024 * 1024, DESKTOP_MAX_AUTO_HISTORY_BYTES = 1536 * 1024 * 1024;
@@ -1083,6 +1083,7 @@
     return {shelf,high};
   }
   const LUFS=energy=>energy>0?-.691+10*Math.log10(energy):-Infinity;
+  /** @type {{ (channelsIn: any, sampleRate: any, inputRange?: any): any; fir?: Float64Array }} */
   function loudness(channelsIn, sampleRate, inputRange) {
     const channels=Array.isArray(channelsIn)?channelsIn:[channelsIn],fs=rate(sampleRate),count=channels.length,total=channels[0]?.length||0;
     const start=inputRange?clamp(Math.round(finite(inputRange.start)),0,total):0,end=inputRange?clamp(Math.round(finite(inputRange.end,total)),start,total):total,n=end-start;

@@ -2608,7 +2608,7 @@ class SeamlessLoopPlayer extends I6e {
   }
 }
 if (typeof window !== "undefined") {
-  window.addEventListener("xensonar:spectral-preview-updated", (e) => {
+  window.addEventListener("xensonar:spectral-preview-updated", (/** @type {any} */ e) => {
     const d = e?.detail;
     if (d?.asset && typeof Id !== "undefined" && Id?.isPlaying?.())
       try {

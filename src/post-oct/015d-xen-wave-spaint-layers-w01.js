@@ -3,7 +3,7 @@
    Each layer owns an isolated set of spectral edit fields (gain, dy, dx, add, grain, fx:*, dn:*, etc.),
    plus visibility, solo, lock, opacity (0..1), blendMode (normal|add|max), and non-destructive
    time/pitch offsets (offsetCols, offsetRows). */
-(function(root){'use strict';
+(function(/** @type {any} */ root){'use strict';
 
 const ROWS=512;
 const LAYER_PALETTE=Object.freeze([

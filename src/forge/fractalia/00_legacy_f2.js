@@ -24,7 +24,7 @@ function createFractaliaLegacyCore(){
    body:['prism','reed','hollow'].includes(p.body)?p.body:p.method==='surface'?'hollow':p.method==='classic'?'reed':'prism',
    depth:Math.round(n('depth',2,0,4)),fold:n('fold',.8,0,1.5),motion:n('motion',.45),brightness:n('brightness',.6)},material:input.material?material(input.material):null});
  }
- function capture({grid,tracks=[],durationSec=1}={}){
+ function capture(/** @type {import('../../ts/runtime/job').FieldCompileRequest} */ {grid,tracks=[],durationSec=1}={}){
   const energy=new Float64Array(POINTS),pitch=new Float64Array(POINTS),detail=new Float64Array(POINTS),vertical=new Float64Array(POINTS);let total=0,mean=0,density=0;
   if(grid?.width>0&&grid.height>1){
    const w=grid.width,h=grid.height;
@@ -55,7 +55,7 @@ function createFractaliaLegacyCore(){
   if(input?.schema==='xensonar.fractalia')return settings(input);
   throw Error('This file is not a Fractalia instrument');
  }
- async function compile({grid,tracks,durationSec,instrument={},onProgress,check=()=>{}}){
+ async function compile(/** @type {import('../../ts/runtime/job').FieldCompileRequest} */ {grid,tracks,durationSec,instrument={},onProgress,check=()=>{}}){
   const recipe=settings(instrument),m=recipe.material||capture({grid,tracks,durationSec}),p=recipe.params,states=[];let peak=0;
   for(let si=0;si<STATES;si++){check();const u=si/(STATES-1),shift=(u-.5)*.36*p.motion,wave=new Float64Array(SIZE);
    for(let i=0;i<SIZE;i++){
