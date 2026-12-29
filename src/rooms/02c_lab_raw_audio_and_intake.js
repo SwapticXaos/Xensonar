@@ -505,9 +505,9 @@ function __audioCarrierWorkerMain() {
     }
   };
 }
-function __audioCarrierAnalyze(source, range, options, /** @type {import('../ts/runtime/job').JobControl} */ { signal, onProgress = () => {} } = {}) {
+function __audioCarrierAnalyze(/** @type {Xen.SourceAsset | null | undefined} */ source, range, options, /** @type {import('../ts/runtime/job').JobControl} */ { signal, onProgress = () => {} } = {}) {
   if (signal?.aborted) return Promise.reject(new DOMException("Abgebrochen", "AbortError"));
-  const rate = source?.sampleRate,
+  const rate = /** @type {number} */ (source?.sampleRate),
     start = Math.round(range?.startSec * rate),
     end = Math.min(
       source?.monoSamples?.length ?? 0,
@@ -531,7 +531,7 @@ function __audioCarrierAnalyze(source, range, options, /** @type {import('../ts/
       __carrierFactory.toString(),
       "(" + __audioCarrierWorkerMain.toString() + ")();"
     ].join("\n");
-    samples = source.monoSamples.slice(start, end);
+    samples = /** @type {Xen.SourceAsset} */ (source).monoSamples.slice(start, end);
   } catch (error) {
     return Promise.reject(error);
   }
@@ -1076,7 +1076,7 @@ function j_(e) {
 function mA(e) {
   return Math.max(50, Math.min(220, e));
 }
-function G_(e, t, n) {
+function G_(/** @type {Xen.SourceAsset} */ e, t, n) {
   const r = Math.max(0, Math.floor(t * e.sampleRate)),
     a = Math.max(1, Math.floor(n * e.sampleRate)),
     o = Math.min(e.monoSamples.length, r + a),
@@ -1107,7 +1107,7 @@ function V_(e, t, n) {
   }
   return Math.sqrt(o / Math.max(1, a - r));
 }
-function W_(e, t) {
+function W_(/** @type {Xen.SourceAsset} */ e, t) {
   const n = Math.max(1, Math.min(e.monoSamples.length - 2, Math.floor(t * e.sampleRate))),
     r = Math.max(16, Math.floor(e.sampleRate * 0.008)),
     a = Math.abs(e.monoSamples[n] ?? 0),
@@ -1135,7 +1135,7 @@ function $6e(e) {
     Array.from(new Set(t.map(WE)))
   );
 }
-function X6e(e, t, n, r, a) {
+function X6e(/** @type {Xen.SourceAsset} */ e, t, n, r, a) {
   const o = H_(e, t, r),
     i = o.startSec + o.durationSec,
     s = t + n,

@@ -135,19 +135,19 @@ const y4e = new Set([
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
-const PE = (e) => {
+const PE = (/** @type {Xen.FieldInput} */ e) => {
     e.currentTarget.blur();
   },
-  tA = { tabIndex: -1, onPointerUp: PE, onMouseUp: (e) => e.currentTarget.blur() };
+  tA = { tabIndex: -1, onPointerUp: PE, onMouseUp: (/** @type {Xen.FieldInput} */ e) => e.currentTarget.blur() };
 /* xen-lazy:lab */
-function n_(e, t) {
+function n_(/** @type {AudioBuffer} */ e, t) {
   const { length: n, numberOfChannels: r } = e,
     a = new Float32Array(n);
   if (r <= 0) return a;
   const o = e.getChannelData(Math.max(0, Math.min(r - 1, t)));
   return (a.set(o), a);
 }
-function k4e(e) {
+function k4e(/** @type {AudioBuffer} */ e) {
   const { numberOfChannels: t, length: n } = e,
     r = new Float32Array(n);
   for (let a = 0; a < t; a++) {
@@ -220,7 +220,7 @@ function QU(e, t = -160) {
   }
   return a;
 }
-async function UU(e, t, n, r) {
+async function UU(/** @type {Xen.SourceAsset} */ e, t, n, r) {
   const a = e.monoSamples,
     o = e.sampleRate,
     i = Math.max(0.05, e.importDurationSec),
@@ -263,7 +263,7 @@ async function UU(e, t, n, r) {
   }
   return (r?.(1), f);
 }
-function KU(e, t) {
+function KU(/** @type {Xen.SourceAsset} */ e, t) {
   const n = new Float32Array(t),
     r = e.sampleRate,
     a = Math.max(0.05, e.importDurationSec),
@@ -441,7 +441,7 @@ function sg(e, t) {
     i = Math.max(0.05, Math.min(n, o));
   return { ...e, importStartSec: a, importDurationSec: i, analysisCache: void 0 };
 }
-function L4e(e, t, n, r, a = "window") {
+function L4e(/** @type {CanvasRenderingContext2D} */ e, /** @type {Xen.SourceAsset} */ t, n, r, a = "window") {
   (e.clearRect(0, 0, n, r), (e.fillStyle = "#060913"), e.fillRect(0, 0, n, r));
   const o = t?.waveformPreview?.length
       ? t.waveformPreview
@@ -1088,7 +1088,7 @@ function b3e(e, t, n = 2) {
   const i = globalThis.AudioContext || globalThis.webkitAudioContext;
   return new i({ sampleRate: a }).createBuffer(n, r, a);
 }
-function y3e(e) {
+function y3e(/** @type {Xen.SpectralGrid} */ e) {
   if (!!!(e && e.width > 0 && e.height > 0))
     return {
       gestaltKey: da("harmonic-xplore-direct/no-spectral-gestalt"),

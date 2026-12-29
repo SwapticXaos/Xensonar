@@ -94,7 +94,7 @@ function Qze(e, t, n, r) {
   }
   return c ? { timeOffsetsSec: s, pitchSemitones: l, rangeStartSec: n, rangeDurationSec: r } : null;
 }
-async function Kze(e, t, n, r, a, o = null, i = null, s = 24) {
+async function Kze(/** @type {BaseAudioContext} */ e, t, n, r, a, o = null, i = null, s = 24) {
   const l = Yze(e, t, n, r, s, o, i);
   if (!a || a.amount <= 1e-4) return l;
   const c = await a.audioEngine.renderToBuffer(a.spectralData, a.synthMode, a.waveformMix),
@@ -120,7 +120,7 @@ async function Kze(e, t, n, r, a, o = null, i = null, s = 24) {
   }
   return d;
 }
-async function $ze(e, t, n, r, a, o = null, i = null) {
+async function $ze(/** @type {BaseAudioContext} */ e, t, n, r, a, o = null, i = null) {
   const s = VB(e, t, n, r, o, i);
   if (!a || a.amount <= 1e-4) return s;
   const l = await a.audioEngine.renderToBuffer(a.spectralData, a.synthMode, a.waveformMix),
@@ -150,7 +150,7 @@ async function $ze(e, t, n, r, a, o = null, i = null) {
   }
   return c;
 }
-function Xze(e, t, n) {
+function Xze(/** @type {Xen.SourceAsset} */ e, t, n) {
   const r = Math.max(0, Math.floor(t * e.sampleRate)),
     a = Math.max(1, Math.floor(n * e.sampleRate)),
     o = Math.min(e.monoSamples.length, r + a),
@@ -170,7 +170,7 @@ function Xze(e, t, n) {
     f = Math.sqrt(Math.max(1e-8, c / d));
   return _K(1 - p / Math.max(0.02, f * 1.15));
 }
-function Yze(e, t, n, r, a = 24, o = null, i = null) {
+function Yze(e, /** @type {Xen.SourceAsset} */ t, n, r, a = 24, o = null, i = null) {
   const s = t.sampleRate,
     l = Math.max(0, Math.floor(n * s)),
     c = Math.max(1, Math.floor(r * s)),
@@ -194,8 +194,8 @@ function Yze(e, t, n, r, a = 24, o = null, i = null) {
         }
     };
   return (
-    y(b.getChannelData(0), t.leftSamples.length > 0 ? t.leftSamples : t.monoSamples),
-    f > 1 && y(b.getChannelData(1), t.rightSamples.length > 0 ? t.rightSamples : t.leftSamples),
+    y(b.getChannelData(0), /** @type {Float32Array} */ (t.leftSamples).length > 0 ? t.leftSamples : t.monoSamples),
+    f > 1 && y(b.getChannelData(1), /** @type {Float32Array} */ (t.rightSamples).length > 0 ? t.rightSamples : t.leftSamples),
     zK(b, n, r, o),
     jK(b, n, r, i),
     b
@@ -220,7 +220,7 @@ function Zze(e, t, n = 4) {
     ? Math.max(0.01, Number(e.intendedLoopDurationSec))
     : Math.max(0.01, (Math.max(1, e.bars) * Math.max(1, n) * 60) / Math.max(40, t));
 }
-function eje(e, t) {
+function eje(/** @type {Xen.LoopComposer} */ e, t) {
   const {
       sampleId: n,
       entry: r,
@@ -284,7 +284,7 @@ function eje(e, t) {
     (x.pendingPitchAnchor = c?.pendingPitchAnchor === !0),
     e.notes.push(pr(e, x)),
     d === gx ? (e.selectedTrackId = gx) : (e.selectedTrackId = d),
-    (e.selectedNoteId = x.id),
+    (e.selectedNoteId = /** @type {string} */ (x.id)),
     e.activeTrackIds.includes(d) || e.activeTrackIds.push(d),
     x.id
   );
@@ -296,7 +296,7 @@ function E_(e, t, n) {
     o = Math.max(0.005, Number(e.samplePlaybackDurationSec) || 0.005);
   e.samplePlaybackDurationSec = Math.max(0.005, o * (a / r));
 }
-function tje(e) {
+function tje(/** @type {Xen.LoopComposer} */ e) {
   const t = e.notes.find((a) => a.id === e.selectedNoteId) ?? null;
   if (t && ps(t) && !t.pendingPitchAnchor) return t;
   const n = e.notes.filter((a) => ps(a) && !a.pendingPitchAnchor);
@@ -304,14 +304,14 @@ function tje(e) {
   const r = n.filter((a) => a.noteClass === "material-base" || a.noteClass === "carrier-field");
   return r.length === 1 ? (r[0] ?? null) : null;
 }
-function nje(e, t) {
+function nje(/** @type {Xen.LoopComposer} */ e, t) {
   ((e.selectedNoteId = t.id),
     (e.selectedTrackId = t.trackId || e.selectedTrackId),
     (e.timeGuideMarkers = ni(e).map((n) =>
       n.kind === "guide" ? { ...n, repeatPerBar: !1 } : { ...n }
     )));
 }
-function rje(e, t, n) {
+function rje(/** @type {Xen.LoopComposer} */ e, t, n) {
   const r = e.notes.find((s) => s.id === t) ?? null;
   if (!r || !ps(r) || r.pendingPitchAnchor)
     return (
@@ -358,7 +358,7 @@ function aje(e, t) {
   }
   return l;
 }
-function oje(e, t, n, r) {
+function oje(/** @type {Xen.LoopComposer} */ e, t, n, r) {
   const a = [];
   if (!ps(t)) return [];
   const o = t.fragmentGroupId || t.id,
@@ -373,7 +373,7 @@ function oje(e, t, n, r) {
   e.notes = e.notes.filter((b) => b.id !== t.id);
   const d = fs(t),
     p = LEe(t),
-    f = n.map((b, g) => {
+    f = n.map((/** @type {Xen.ComposerNote} */ b, g) => {
       const y = Math.max(0, b.startUnit - i),
         x = c != null ? l + (y / s) * c : l,
         A = c != null ? Math.max(0.005, (b.durationUnits / s) * c) : null,
@@ -627,7 +627,7 @@ function cqe(e, t, n) {
   }
   return r;
 }
-function fz(e, t, n) {
+function fz(/** @type {Xen.SourceAsset} */ e, t, n) {
   const r = Math.max(0, Math.floor(t * e.sampleRate)),
     a = Math.max(1, Math.floor(n * e.sampleRate)),
     o = Math.min(e.monoSamples.length, r + a),
@@ -647,7 +647,7 @@ function fz(e, t, n) {
     f = Math.sqrt(Math.max(1e-8, c / d));
   return YE(1 - p / Math.max(0.02, f * 1.15));
 }
-function uqe(e, t, n) {
+function uqe(/** @type {Xen.SourceAsset} */ e, t, n) {
   const r = Q6e(e),
     a = n$(r, t, Math.min(e.originalDuration, t + n), 60, 210),
     o = Math.max(60, Math.min(220, Math.round(a.bpm))),
@@ -786,10 +786,10 @@ function nD(e) {
 /* PINK-REVEAL-01: after an import the new track must be SEEN. A raw pink track is anchored at 55 Hz, i.e. on the LOWEST pitch line;
    with a zoomed grid that line is below the visible window (it sounded, the navigator showed it, the grid did not). If none of the
    track's notes is inside the vertical window, scroll (zoom unchanged) so their middle line is centred. Returns true when it scrolled. */
-function __mlRevealTrack(c, trackId) {
-  const ns = (c?.notes || []).filter(
-    (n) => n.trackId === trackId && Number.isFinite(n.channelIndex)
-  );
+function __mlRevealTrack(/** @type {Xen.LoopComposer} */ c, trackId) {
+  const ns = /** @type {(Xen.ComposerNote & { channelIndex: number })[]} */ ((c?.notes || []).filter(
+    (/** @type {Xen.ComposerNote} */ n) => n.trackId === trackId && Number.isFinite(n.channelIndex)
+  ));
   if (!ns.length) return false;
   const { totalLines: t, visibleLines: n, scrollStart: a, scrollEnd: b } = nD(c);
   if (ns.some((x) => x.channelIndex >= a && x.channelIndex < b)) return false;
@@ -803,7 +803,7 @@ function __mlRevealTrack(c, trackId) {
 /* PINK-STACK-01: default anchor of a raw pink track (Import Audio · Send as Pink Track carries a fixed 55 Hz, i.e. the lowest line):
    the MIDDLE pitch line; every further pink track one grid step below the previous one (k = pink tracks already in the loop),
    past the bottom it continues above the middle. Several sends lie in the middle, each on its own grid level. */
-function __mlDefaultPinkAnchorHz(c) {
+function __mlDefaultPinkAnchorHz(/** @type {Xen.LoopComposer} */ c) {
   const L = c?.pitchLines || [];
   if (!L.length) return null;
   const k = new Set(
@@ -919,7 +919,7 @@ function bqe(e, t, n = 0.018) {
     o <= n ? a : null
   );
 }
-function yqe(e, t, n, r = {}) {
+function yqe(/** @type {CanvasRenderingContext2D} */ e, t, n, r = {}) {
   const a = r.width ?? 14,
     o = r.height ?? 10,
     i = a / 2;
@@ -935,7 +935,7 @@ function yqe(e, t, n, r = {}) {
       ((e.lineWidth = r.lineWidth ?? 1), (e.strokeStyle = r.strokeStyle), e.stroke()),
     e.restore());
 }
-function Sqe(e, t, n = {}) {
+function Sqe(/** @type {CanvasRenderingContext2D} */ e, t, n = {}) {
   const r = aD(e.canvas, t, n.viewport ?? { startRatio: 0, endRatio: 1 }),
     {
       width: a,
@@ -1062,7 +1062,7 @@ function Sqe(e, t, n = {}) {
     e.fillText(String(k + 1), R - 3, o - 6);
   }
 }
-function k$(e, t, n, r) {
+function k$(e, /** @type {Xen.ClientPoint} */ t, n, r) {
   const a = e.getBoundingClientRect(),
     o = (t.clientX - a.left) / Math.max(1, a.width),
     i = (t.clientY - a.top) / Math.max(1, a.height),
@@ -1189,7 +1189,7 @@ function P$(e) {
     .toLowerCase();
   return t === oD || t === zqe;
 }
-function Vqe(e) {
+function Vqe(/** @type {Xen.LoopComposer} */ e) {
   const t = new Set(e.notes.filter((n) => Tp(n.trackId)).map((n) => n.trackId));
   return e.tracks.some((n) => t.has(n.id) && P$(n.color));
 }
@@ -1203,7 +1203,7 @@ function Az(e, t = oD) {
     pendingPitchAnchor: !0
   };
 }
-function YM(e) {
+function YM(/** @type {Xen.LoopComposer} */ e) {
   const t = new Set(e.notes.map((r) => r.trackId)),
     n = new Set(
       e.tracks.filter((r) => Tp(r.id) && r.id.includes(":") && !t.has(r.id)).map((r) => r.id)
@@ -1217,7 +1217,7 @@ function qqe(e) {
   const t = new Set(e.tracks.map((n) => n.color.toLowerCase()));
   return lP.find((n) => !t.has(n.toLowerCase())) ?? lP[Wqe(e) % lP.length] ?? "#22d3ee";
 }
-function __mlPrepareExplicitBarResize(previous, stores, bars) {
+function __mlPrepareExplicitBarResize(/** @type {Xen.LoopComposer} */ previous, stores, bars) {
   const next = $n(previous),
     out = { variants: Bi(stores.variants), links: Di(stores.links) };
   next.bars = bars;
@@ -1256,7 +1256,7 @@ function __mlPrepareExplicitBarResize(previous, stores, bars) {
   next.scrollX = Math.max(0, Math.min(1, next.scrollX));
   return { composer: next, stores: out, affected };
 }
-function Qqe(e) {
+function Qqe(/** @type {Xen.Props<'loopComposer'>} */ e) {
   const t = (c, d, p) => {
     const f = p?.history !== !1;
     // Explicit multi-owner edits capture one original snapshot before preparing
@@ -1391,7 +1391,7 @@ function Qqe(e) {
     },
     handleLoopSegmentCountChange: (c) => {
       const d = cc(c || e.loopComposer.segmentCount);
-      t((p) => {
+      t((/** @type {Xen.LoopComposer} */ p) => {
         ((p.segmentCount = d),
           (p.timeGuideMarkers = ll(p.bars, p.beatsPerBar, d)),
           (p.notes = p.notes.map((f) => pr(p, { ...f }))));
@@ -1405,7 +1405,7 @@ function Qqe(e) {
         const f = e.loopComposer.notes.find((b) => b.id === p[0]);
         f &&
           t(
-            (b) => {
+            (/** @type {Xen.LoopComposer} */ b) => {
               ((b.selectedNoteId = f.id), (b.selectedTrackId = f.trackId));
             },
             void 0,
@@ -1423,7 +1423,7 @@ function Qqe(e) {
     },
     clearSelectedNotes: () => {
       e.selectedLoopNoteIds.length !== 0 &&
-        (t((c) => {
+        (t((/** @type {Xen.LoopComposer} */ c) => {
           ((c.notes = c.notes.filter((d) => !e.selectedLoopNoteIds.includes(d.id))),
             c.selectedNoteId &&
               e.selectedLoopNoteIds.includes(c.selectedNoteId) &&
@@ -1445,14 +1445,14 @@ function Qqe(e) {
         );
     },
     updateSelectedNote: (c) => {
-      t((d) => {
+      t((/** @type {Xen.LoopComposer} */ d) => {
         const p = d.notes.find((f) => f.id === d.selectedNoteId);
         p && (c(p), pr(d, p));
       });
     }
   };
 }
-function Uqe(e) {
+function Uqe(/** @type {Xen.Props<'loopComposer'>} */ e) {
   const t = e.stores ?? {
       variants: e.loopPatternVariantsRef.current,
       links: e.loopPatternLinksRef.current
@@ -1479,9 +1479,9 @@ function Uqe(e) {
     })
   );
 }
-function Kqe(e) {
+function Kqe(/** @type {Xen.Props<'mutateLoopComposer' | 'loopComposer'>} */ e) {
   e.mutateLoopComposer(
-    (t) => {
+    (/** @type {Xen.LoopComposer} */ t) => {
       const n = t.tracks.find((a) => a.id === e.trackId);
       if (!n) return;
       ((n.patternPresetId = e.patternPresetId),
@@ -1499,9 +1499,9 @@ function Kqe(e) {
     `Pattern for ${Bo(e.loopComposer, e.trackId)?.label ?? e.trackId}.`
   );
 }
-function $qe(e) {
+function $qe(/** @type {Xen.Props<'mutateLoopComposer'>} */ e) {
   e.mutateLoopComposer(
-    (t) => {
+    (/** @type {Xen.LoopComposer} */ t) => {
       const n = t.tracks.find((r) => r.id === e.trackId);
       if (n) {
         if (
@@ -1526,7 +1526,7 @@ function $qe(e) {
     void 0
   );
 }
-function Xqe(e) {
+function Xqe(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) {
   const isCurrentSolo =
       e.loopComposer.tracks.length > 1 &&
       e.loopComposer.tracks.every((r) => r.enabled === (r.id === e.trackId)),
@@ -1537,7 +1537,7 @@ function Xqe(e) {
     nextSolo === null ? e.loopComposer.tracks.map((r) => r.id) : [nextSolo]
   );
   e.mutateLoopComposer(
-    (t) => {
+    (/** @type {Xen.LoopComposer} */ t) => {
       t.tracks.forEach((r) => {
         r.enabled = nextSolo === null || r.id === nextSolo;
       });
@@ -1550,7 +1550,7 @@ function Xqe(e) {
     { history: !1 }
   );
 }
-function Yqe(e) {
+function Yqe(/** @type {Xen.Props<'mutateLoopComposer' | 'loopComposer'>} */ e) {
   e.mutateLoopComposer(
     (t) => {
       const n =
@@ -1609,10 +1609,10 @@ function __mlSelectScatteredPatternVoices(stores, trackId) {
     ? { variants: { ...stores.variants, [trackId]: next }, links: stores.links }
     : stores;
 }
-function Jqe(e) {
+function Jqe(/** @type {Xen.Props<'mutateLoopComposer' | 'loopComposer'>} */ e) {
   const t = uL(e.preset, e.melodicSampleEntries);
   (e.mutateLoopComposer(
-    (n) => {
+    (/** @type {Xen.LoopComposer} */ n) => {
       const r = n.tracks.find((a) => a.id === e.trackId);
       __mlEmbedCustomInstrument(n, e.preset);
       if (isSavedEntrophonSound(e.preset)) {
@@ -1632,7 +1632,7 @@ function Jqe(e) {
   ),
     e.previewTrackInstrumentSelection(e.trackId, e.preset));
 }
-function Zqe(e) {
+function Zqe(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) {
   const t = (s, l) =>
     Uqe({
       trackId: s,

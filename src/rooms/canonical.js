@@ -76,11 +76,11 @@ const __mlNoteClip=(()=>{
   ghost=null;mode='paste';refresh();return {count:notes.length,skipped};
  };
  /* Delete these notes in one undo step (import body excluded). */
- const wipe=(e,hit)=>{
+ const wipe=(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e,hit)=>{
   const comp=e.loopComposer,gone=hit.filter(n=>!fs(n)),skipped=hit.length-gone.length;
   if(!gone.length)return {count:0,skipped};
   const ids=new Set(gone.map(n=>n.id));
-  e.mutateLoopComposer(A=>{A.notes=A.notes.filter(n=>!ids.has(n.id));if(ids.has(A.selectedNoteId))A.selectedNoteId=null;YM(A)},'Notes erased ('+ids.size+').');
+  e.mutateLoopComposer(/** @type {Xen.LoopComposer} */ A=>{A.notes=A.notes.filter(n=>!ids.has(n.id));if(ids.has(A.selectedNoteId))A.selectedNoteId=null;YM(A)},'Notes erased ('+ids.size+').');
   e.setSelectedLoopNoteIds(k=>k.filter(i=>!ids.has(i)));
   return {count:ids.size,skipped};
  };
@@ -92,7 +92,7 @@ const __mlNoteClip=(()=>{
    if(markIds.length&&!markIds.every(id=>sel.includes(id)))markIds=[];
    if(markIds.length!==markedCount){markedCount=markIds.length;queueMicrotask(refresh)}},
   /* While a Mark/Copy/Erase rectangle is dragged only the highlight follows. refreshSelectionFromBox also rewrites the composer's selected note/track on every pointer move, which re-rendered the panels and made the whole page scroll jump up and down. */
-  liveMark(e,box){const ids=e.loopComposer.notes.filter(n=>T7(e.loopComposer,n,box)).map(n=>n.id);
+  liveMark(/** @type {Xen.Props<'loopComposer'>} */ e,box){const ids=e.loopComposer.notes.filter(n=>T7(e.loopComposer,n,box)).map(n=>n.id);
    e.setSelectedLoopNoteIds(prev=>prev.length===ids.length&&prev.every((v,i)=>v===ids[i])?prev:ids)},
   /* read-only: start, length and pitch line of the marked notes (tests, diagnosis) */
   inspectMarked(){if(!host)return [];const c=host.loopComposer;return markedNotes(c).map(n=>({s:cn(c,n),d:yr(c,n),c:wa(c,n),p:1200*Math.log2(Su(c.pitchLines[wa(c,n)]))}))},
@@ -135,7 +135,7 @@ const __mlNoteClip=(()=>{
    if(!picked.length){say(marked.length?'Only material import notes are marked; the import body is not mirrored.':'Nothing marked.');return {count:0}}
    const minS=Math.min(...picked.map(n=>cn(comp,n))),maxE=Math.max(...picked.map(n=>cn(comp,n)+yr(comp,n)));
    const minC=Math.min(...picked.map(n=>wa(comp,n))),maxC=Math.max(...picked.map(n=>wa(comp,n))),pick=new Set(picked.map(n=>n.id));
-   host.mutateLoopComposer(A=>{for(const n of A.notes){if(!pick.has(n.id))continue;
+   host.mutateLoopComposer(/** @type {Xen.LoopComposer} */ A=>{for(const n of A.notes){if(!pick.has(n.id))continue;
     if(axis==='h'){const st=cn(A,n),d=yr(A,n),fi=n.fadeInUnits;n.startUnit=minS+maxE-(st+d);n.fadeInUnits=n.fadeOutUnits;n.fadeOutUnits=fi}
     else{const ch=minC+maxC-wa(A,n);n.channelIndex=ch;n.lineId=A.pitchLines[ch]?.id??n.lineId}
     pr(A,n)}},axis==='h'?'Marked notes mirrored in time.':'Marked notes mirrored in pitch.');
@@ -171,11 +171,11 @@ const __mlNoteClip=(()=>{
    for(let k=0;k<120&&sameRes(r);k++){f=dir>0?f*1.04:f/1.04;if(f<.02){say('Cannot compress any further.');return {count:0}}r=proj(f);if(!r){say('No room: the marked notes would leave the pitch lines.');return {count:0}}}
    if(sameRes(r)){say('Nothing changes any more.');return {count:0}}
    markV.factor=f;markV.res=r;
-   host.mutateLoopComposer(A=>{for(const n of A.notes){const c=r[n.id];if(c==null)continue;n.channelIndex=c;n.lineId=A.pitchLines[c]?.id??n.lineId;pr(A,n)}},dir>0?'Marked notes stretched in pitch.':'Marked notes compressed in pitch.');
+   host.mutateLoopComposer(/** @type {Xen.LoopComposer} */ A=>{for(const n of A.notes){const c=r[n.id];if(c==null)continue;n.channelIndex=c;n.lineId=A.pitchLines[c]?.id??n.lineId;pr(A,n)}},dir>0?'Marked notes stretched in pitch.':'Marked notes compressed in pitch.');
    say(picked.length+' marked notes '+(dir>0?'stretched':'compressed')+' in pitch (projected from the original pitches).');return {count:picked.length};
   },
   /* ML-MARK-03: grab one marked note and drag all marked notes together (time and pitch), like the Scattered figure. Returns true when the press started such a drag. */
-  grab(e,y){
+  grab(/** @type {Xen.Props<'loopComposer'>} */ e,y){
    if(!y.note||!markIds.includes(y.note.id)||fs(y.note))return false;
    const comp=e.loopComposer,ids=markedNotes(comp).filter(n=>!fs(n)),starts={};
    let minS=Infinity,maxE=-Infinity,minC=Infinity,maxC=-Infinity;
@@ -185,18 +185,18 @@ const __mlNoteClip=(()=>{
    e.setComposerCursor('grabbing');say(ids.length+' marked notes: drag to move them together in time and pitch.');
    return true;
   },
-  dragMove(e,x,y){
+  dragMove(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e,x,y){
    const comp=e.loopComposer,lead=x.starts[x.lead];if(!lead)return;
    const snapped=Ed(comp,lead.s+(y.rawUnit-x.raw),y.geometry.cellW);
    const dU=Math.max(-x.minS,Math.min(Xa(comp)-x.maxE,snapped-lead.s)),dC=Math.max(-x.minC,Math.min(Ra(comp)-1-x.maxC,y.channelIndex-x.ch));
    if(dU===x.dU&&dC===x.dC)return;
    const first=!x.moved;x.moved=true;x.dU=dU;x.dC=dC;
-   e.mutateLoopComposer(A=>{for(const n of A.notes){const o=x.starts[n.id];if(!o)continue;const c=o.c+dC;n.startUnit=o.s+dU;n.channelIndex=c;n.lineId=A.pitchLines[c]?.id??n.lineId;pr(A,n)}},undefined,first?undefined:{history:false});
+   e.mutateLoopComposer(/** @type {Xen.LoopComposer} */ A=>{for(const n of A.notes){const o=x.starts[n.id];if(!o)continue;const c=o.c+dC;n.startUnit=o.s+dU;n.channelIndex=c;n.lineId=A.pitchLines[c]?.id??n.lineId;pr(A,n)}},undefined,first?undefined:{history:false});
    const ln=e.loopComposer.notes.find(n=>n.id===x.lead);
    if(ln&&dC!==x.lastPreviewC){x.lastPreviewC=dC;e.previewComposerGesture({trackId:ln.trackId,channelIndex:lead.c+dC,note:{...ln,channelIndex:lead.c+dC},onlyOnChange:true,statusLabel:'Marked notes moved.'})}
   },
   /* ML-ERASE-01: Erase shares the Copy rectangle; release deletes the notes inside (one undo step). The material import body stays, as in Copy. */
-  erase(e,box){
+  erase(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e,box){
    if(!box)return {count:0,skipped:0};
    return wipe(e,e.loopComposer.notes.filter(n=>T7(e.loopComposer,n,box)));
   },
@@ -213,10 +213,10 @@ const __mlNoteClip=(()=>{
     n.id='ml-clip-ghost-'+i;n.startUnit=ghost.start+c.dStart;n.channelIndex=ch;n.lineId=comp.pitchLines[ch]?.id??n.lineId;n.pendingPitchAnchor=true;return pr(comp,n)});
   },
   /* One click lays the figure down exactly where the preview blinks. One undo step. */
-  place(e,y){
+  place(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e,y){
    if(!clip||!clip.notes.length)return false;
    const comp=e.loopComposer,{start,base}=pos(comp,y),ids=[];
-   e.mutateLoopComposer(A=>{
+   e.mutateLoopComposer(/** @type {Xen.LoopComposer} */ A=>{
     for(const c of clip.notes){const n=structuredClone(c.note),ch=Math.max(0,Math.min(A.pitchLines.length-1,base+c.dChan));
      n.id=crypto.randomUUID();n.startUnit=start+c.dStart;n.channelIndex=ch;n.lineId=A.pitchLines[ch]?.id??n.lineId;delete n.pendingPitchAnchor;delete n.pendingGroup;ids.push(n.id);A.notes.push(pr(A,n))}
     A.selectedNoteId=ids[0];A.selectedTrackId=clip.notes[0].note.trackId;
@@ -231,7 +231,7 @@ function __MelodicNoteClipButtons(){
  const s=P.useSyncExternalStore(__mlNoteClip.subscribe,__mlNoteClip.snapshot,__mlNoteClip.snapshot);
  P.useEffect(()=>{if(s.mode==='off')return;const k=ev=>{if(ev.key==='Escape')__mlNoteClip.setMode('off')};window.addEventListener('keydown',k);return()=>window.removeEventListener('keydown',k)},[s.mode]);
  /* ML-MARK-02: with something marked (or a figure in Paste) the arrow keys stretch/compress, like the Spectral Forge stamp: left/right in time, up/down in pitch. */
- P.useEffect(()=>{if(!(s.marked>0||(s.mode==='paste'&&s.count>0)))return;const k=ev=>{const t=ev.target,tag=t&&t.tagName;if(ev.altKey||ev.ctrlKey||ev.metaKey||ev.shiftKey||tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(t&&t.isContentEditable))return;
+ P.useEffect(()=>{if(!(s.marked>0||(s.mode==='paste'&&s.count>0)))return;const k=(/** @type {Xen.KeyInput} */ ev)=>{const t=ev.target,tag=t&&t.tagName;if(ev.altKey||ev.ctrlKey||ev.metaKey||ev.shiftKey||tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(t&&t.isContentEditable))return;
   const m={ArrowRight:['h',1],ArrowLeft:['h',-1],ArrowUp:['v',1],ArrowDown:['v',-1]}[ev.key];if(!m)return;ev.preventDefault();__mlNoteClip.scale(m[0],m[1])};window.addEventListener('keydown',k);return()=>window.removeEventListener('keydown',k)},[s.marked,s.mode,s.count]);
  const key='rounded border border-neutral-700 bg-neutral-900/55 text-neutral-300 hover:bg-neutral-800';
  const on='rounded border border-emerald-500 bg-emerald-950/60 px-1.5 py-2 text-[11px] font-semibold text-emerald-100',off='rounded border border-neutral-700 bg-neutral-900/55 px-1.5 py-2 text-[11px] text-neutral-300 hover:bg-neutral-800';
@@ -304,7 +304,7 @@ function __mlEmbedCustomInstrument(composer,id) {
   if (!definition) throw Error('Custom instrument is missing');
   composer.customInstruments={...composer.customInstruments,[id]:definition};
 }
-function __mlCustomMenu(composer) {
+function __mlCustomMenu(/** @type {Xen.LoopComposer | null | undefined} */ composer) {
   let saved=[];try{saved=__mlCustomList()}catch{}
   const entries=new Map(saved.map(entry=>[entry.id,entry.instrument]));
   const referenced=new Set([...(composer?.tracks??[]).map(track=>track.instrumentPreset),...(composer?.notes??[]).map(note=>note.instrumentPresetOverride)]);
@@ -319,7 +319,7 @@ function __MelodicCustomSave({composer,note,mutate}) {
     u.jsxs('label',{children:['Instrument name',u.jsx('input',{'aria-label':'Custom instrument name',autoFocus:true,required:true,maxLength:96,value:name,onChange:event=>setName(event.currentTarget.value)})]}),
     u.jsx('button',{type:'submit',children:'Save Instrument'}),u.jsx('button',{type:'button',onClick:()=>setOpen(false),children:'Cancel'}),message&&u.jsx('span',{role:'status',children:message})]});
 }
-function nodalInstrumentMenu(composer) {
+function nodalInstrumentMenu(/** @type {Xen.LoopComposer | null | undefined} */ composer) {
   // Library sound sources and currently referenced project snapshots are different entities.
   // Deleting a library entry must never silence an existing composition.
   const choices = new Map(), entries = (() => { try { return __XenNodalLibrary.list(); } catch { return []; } })();
@@ -352,7 +352,7 @@ function nodalInstrumentMenu(composer) {
       (kind === 'project' ? ' · in project' : kind === 'factory' ? ' · built-in preset' : ''), hint: 'Direct synthesis', baseHz: instrument.referenceHz, originLabel: 'Nodal'};
   })}].concat(/** @type {any[]} */ (entrophonInstrumentMenu(composer)),/** @type {any[]} */ (__mlCustomMenu(composer)));
 }
-function __mlContainsNodalTracks(composer) {
+function __mlContainsNodalTracks(/** @type {Xen.LoopComposer | null | undefined} */ composer) {
   if (!composer?.tracks || !composer?.notes) return false;
   const enabled = new Map(composer.tracks.filter(track => track.enabled !== false).map(track => [track.id, track]));
   return composer.notes.some(note => {
@@ -365,7 +365,7 @@ function __mlContainsNodalTracks(composer) {
    granular or elastic: the loop is then a hybrid. Rendering the whole loop to audio (which the Root Follow Loop then granulates)
    is left only for sounds the direct path cannot synthesize yet: custom instruments.
    Track pan is no reason any more: the direct path pans every note (track pan / note pan override). */
-function __mlRflUnsupportedPresets(composer) {
+function __mlRflUnsupportedPresets(/** @type {Xen.LoopComposer | null | undefined} */ composer) {
   if (!composer?.tracks || !composer?.notes) return [];
   const enabled = new Map(composer.tracks.filter(track => track.enabled !== false).map(track => [track.id, track]));
   const out = new Set();
@@ -376,7 +376,7 @@ function __mlRflUnsupportedPresets(composer) {
   }
   return [...out];
 }
-function __mlRflNodalBank(composer) {
+function __mlRflNodalBank(/** @type {Xen.LoopComposer | null | undefined} */ composer) {
   const bank = {};
   for (const track of composer?.tracks ?? []) for (const note of composer?.notes ?? []) {
     if (note.trackId !== track.id || track.enabled === false) continue;
@@ -388,7 +388,7 @@ function __mlRflNodalBank(composer) {
   }
   return bank;
 }
-function __mlRflEntrophonBank(composer) {
+function __mlRflEntrophonBank(/** @type {Xen.LoopComposer | null | undefined} */ composer) {
   const bank = {};
   for (const track of composer?.tracks ?? []) for (const note of composer?.notes ?? []) {
     if (note.trackId !== track.id || track.enabled === false) continue;
@@ -410,7 +410,7 @@ function __mlNodalRflConfig(composer) {
   if (Object.keys(entrophon).length) config.synthPattern = {...config.synthPattern, entrophonInstruments: entrophon};
   return config;
 }
-function __mlRflRouteLabel(composer) {
+function __mlRflRouteLabel(/** @type {Xen.LoopComposer | null | undefined} */ composer) {
   const unsupported = __mlRflUnsupportedPresets(composer);
   if (unsupported.length) return 'rendered audio assigned to Root Follow (custom instruments are not synthesized there yet)';
   const hasAudio = composer?.notes?.some(note => { const track = composer.tracks?.find(t => t.id === note.trackId); const p = track ? yW(track, note) : null;
@@ -466,7 +466,7 @@ function pfe(e){ch();const t=e??(n=>n);return P.useSyncExternalStore(XH,()=>t(lc
 function m0e(e){uh();const t=e??(n=>n);return P.useSyncExternalStore(mV,()=>t(Ei),()=>t(Ei))}
 function uL(e,t=[]){if(typeof e==="string"&&e.startsWith("entrophon:"))return entrophonFindInstrument(e)?.name??"Entrophon Instrument";return bW(e,t)?.label??e??"Sound"}
 function jye(e,t){return e.includes(`· ${t}`)?e:`${e} · ${t}`}
-function Gye(e=[],nodalComposer=null){const t=/** @type {any[]} */ ([...cL,...e.map(gW)]);return _ye.map(n=>({...n,options:t.filter((/** @type {any} */ r)=>r.groupId===n.id).sort((r,a)=>r.label.localeCompare(a.label)).map(r=>({id:r.id,label:jye(r.label,r.originLabel),hint:r.hint,originLabel:r.originLabel,baseHz:r.baseHz}))})).filter(n=>n.options.length>0).concat(/** @type {any[]} */ (nodalInstrumentMenu(nodalComposer)))}
+function Gye(e=[],/** @type {Xen.LoopComposer | null} */ nodalComposer=null){const t=/** @type {any[]} */ ([...cL,...e.map(gW)]);return _ye.map(n=>({...n,options:t.filter((/** @type {any} */ r)=>r.groupId===n.id).sort((r,a)=>r.label.localeCompare(a.label)).map(r=>({id:r.id,label:jye(r.label,r.originLabel),hint:r.hint,originLabel:r.originLabel,baseHz:r.baseHz}))})).filter(n=>n.options.length>0).concat(/** @type {any[]} */ (nodalInstrumentMenu(nodalComposer)))}
 function c7(e){return typeof e=="string"&&(e===ag.carrierPink||e.startsWith(`${ag.carrierPink}:`))}
 function Tp(e){return l7(e)||c7(e)}
 function d7(e){return!!e&&(c7(e.trackId)||e.noteClass==="carrier-field"||e.noteClass==="carrier-fragment"||!!e.carrierIntegralField)}
@@ -477,7 +477,7 @@ function LEe(e){return MM(e)==="carrier-field"?"carrier-fragment":"material-frag
 function uc(e){const t=MM(e);return t==="carrier-field"?TEe(e)?"Carrier-Fragment":"Carrier-Feldclip":t==="material"?u7(e)?"Material-Fragment":"Materialbasis":"Import Body"}
 function BEe(e,t,n){if(!e||e.schemaVersion!=="carrier-integral-field-v1"||!Array.isArray(e.voices))return null;const r=Math.max(0,Math.min(1,Number.isFinite(t)?t:0)),a=Math.max(r+1e-4,Math.min(1,Number.isFinite(n)?n:1)),o=Math.max(1e-4,a-r),i=[];for(const s of e.voices){const l=Math.max(0,Math.min(1,s.startRatio)),c=Math.max(l,Math.min(1,s.startRatio+Math.max(1e-4,s.durationRatio))),d=Math.max(l,r),p=Math.min(c,a);p<=d+1e-4||i.push({...s,id:`${s.id||s.voiceId||"voice"}:slice:${r.toFixed(4)}-${a.toFixed(4)}`,startRatio:Math.max(0,Math.min(1,(d-r)/o)),durationRatio:Math.max(.001,Math.min(1,(p-d)/o))})}return{...e,label:`${e.label||"Carrier"} · Fragment`,voices:i,totalBeats:Math.max(1e-4,(e.totalBeats||1)*o)}}
 function melodicInstrumentTracks(composer){return composer.tracks.filter(track=>!Tp(track.id))}
-function removeLastMelodicInstrument(composer){
+function removeLastMelodicInstrument(/** @type {Xen.LoopComposer} */ composer){
  const slots=melodicInstrumentTracks(composer);
  if(slots.length<=4)return null;
  const last=slots[slots.length-1];
@@ -489,7 +489,7 @@ function removeLastMelodicInstrument(composer){
  if(composer.selectedNoteId&&!composer.notes.some(n=>n.id===composer.selectedNoteId))composer.selectedNoteId=null;
  return last;
 }
-function addMelodicInstrument(composer){
+function addMelodicInstrument(/** @type {Xen.LoopComposer} */ composer){
  if(melodicInstrumentTracks(composer).length>=MELODIC_INSTRUMENT_LIMIT)return null;
  const template=[...Vp,...MELODIC_EXTRA_TRACKS].find(track=>!composer.tracks.some(existing=>existing.id===track.id));
  if(!template)return null;

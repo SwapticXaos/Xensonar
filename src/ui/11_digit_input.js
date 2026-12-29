@@ -257,7 +257,7 @@ function __XenDigitInput({
     if (next !== committed) onChange?.(next);
   };
 
-  const handlePointerDown = ev => {
+  const handlePointerDown = (/** @type {Xen.MouseInput} */ ev) => {
     if (disabled || ev.button !== 0) return;
     ev.preventDefault();
     ev.stopPropagation();
@@ -284,7 +284,7 @@ function __XenDigitInput({
     commitDraft(false);
   };
 
-  const handleKeyDown = ev => {
+  const handleKeyDown = (/** @type {Xen.KeyInput} */ ev) => {
     if (disabled) return;
     const key = ev.key;
     if (/^[0-9]$/.test(key) && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
@@ -343,7 +343,7 @@ function __XenDigitInput({
     }
   };
 
-  const handleWheel = ev => {
+  const handleWheel = (/** @type {Xen.WheelInput} */ ev) => {
     if (disabled || !focused) return;
     ev.preventDefault();
     ev.stopPropagation();

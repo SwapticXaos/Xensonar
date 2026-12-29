@@ -193,7 +193,7 @@ function Qse({
         f(""));
     },
     L = Math.max(27.5, Math.min(3520, Number.isFinite(t?.rootHz ?? NaN) ? Number(t?.rootHz) : 220)),
-    B = (_) => {
+    B = (/** @type {Xen.MouseInput} */ _) => {
       if (!o || !i) return;
       const G = _.currentTarget.getBoundingClientRect(),
         N = (0.5 - Math.max(0, Math.min(1, (_.clientY - G.top) / Math.max(1, G.height)))) * 4,
@@ -1070,11 +1070,11 @@ function T4({
       : "",
     de = new Set(Q && Q.operation !== "swap" ? Q.highlightedEntryIds : []),
     oe = Cw(),
-    ue = (re, showHud = true) => {
+    ue = (/** @type {Xen.ClientPoint} */ re, showHud = true) => {
       const le = oe.updatePreviewFromDragEvent(re);
       le && (showHud && Z({ x: re.clientX, y: re.clientY }), w(re, le.entryId, le.operation));
     },
-    fe = (re) => {
+    fe = (/** @type {Xen.FieldInput} */ re) => {
       const le = oe.getSession();
       if (!le) return;
       const Ae = oe.getDropTarget();
@@ -1160,7 +1160,7 @@ function T4({
     "data-xensonar-loop-manager-clicks-do-not-trigger-wavestarter": "true",
     className: `fixed inset-0 z-[140] flex items-start ${W ? K0.leftOverlayClass : "justify-center bg-black/65 px-4 pb-4 pt-4"} overflow-hidden`,
     onPointerDownCapture: (re) => re.stopPropagation(),
-    onMouseDownCapture: (re) => re.stopPropagation(),
+    onMouseDownCapture: (/** @type {Xen.FieldInput} */ re) => re.stopPropagation(),
     onKeyDownCapture: (re) => {
       (re.stopPropagation(), re.key === "Escape" && (re.preventDefault(), f()));
     },
@@ -1506,7 +1506,7 @@ function L4({
     "data-xensonar-loop-manager-clicks-do-not-trigger-wavestarter": "true",
     className: `fixed inset-0 z-[140] flex ${s} bg-black/65 p-4`,
     onPointerDownCapture: (l) => l.stopPropagation(),
-    onMouseDownCapture: (l) => l.stopPropagation(),
+    onMouseDownCapture: (/** @type {Xen.FieldInput} */ l) => l.stopPropagation(),
     onKeyDownCapture: (l) => {
       (l.stopPropagation(), l.key === "Escape" && (l.preventDefault(), o()));
     },

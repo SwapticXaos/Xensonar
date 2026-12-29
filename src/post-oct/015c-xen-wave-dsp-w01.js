@@ -2839,7 +2839,7 @@
       run(chs, sr, v) {
         const m = lazyRoom("multitrack")?.NodeFx;
         if (!m) throw new Error("The Multitrack devices are not available.");
-        return renderNodeGraph(chs, sr, (ctx, src, dest) => {
+        return renderNodeGraph(chs, sr, (/** @type {BaseAudioContext} */ ctx, src, dest) => {
           const dry = ctx.createGain(),
             wet = ctx.createGain();
           dry.gain.value = 1 - v.wet;

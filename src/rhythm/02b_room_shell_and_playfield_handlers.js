@@ -361,7 +361,7 @@ const __xenLiveRectCache = (() => {
 function __xenGetCachedRect(el) {
   return __xenLiveRectCache(el);
 }
-function j4(e, t, n) {
+function j4(/** @type {Pick<Xen.MouseInput, 'currentTarget' | 'clientX' | 'clientY'>} */ e, t, n) {
   const r = __xenGetCachedRect(e.currentTarget),
     a = t / r.width,
     o = n / r.height;
@@ -432,7 +432,7 @@ function __xenRflPlayfieldEnter(set) {
   }
   set(!0);
 }
-function due(e) {
+function due(/** @type {Xen.Props<'nexusParamsRef' | 'updateNParams' | 'nexusRefs'>} */ e) {
   const pointer = __resonancePointerMotionFor(e);
   const syncBall = (target, lx, ly) => {
     const fn = target?.__xenSyncGpuBall;
@@ -458,7 +458,7 @@ function due(e) {
         hr("audio", "nexus-power-start", error);
       });
     },
-    onCanvasContextMenu: (t) => {
+    onCanvasContextMenu: (/** @type {Xen.MouseInput} */ t) => {
       t.preventDefault();
       /* UI-HOLD-INTERVAL-01 */ const rcAct = __xenRightClickAction(e.nexusParamsRef.current);
       if (rcAct === "interval") {
@@ -487,7 +487,7 @@ function due(e) {
       if (reference !== null && Math.abs(reference - e.nexusParamsRef.current.gridBase) > 1e-7)
         e.updateNParams({ gridBase: reference });
     },
-    onCanvasMouseMove: (t) => {
+    onCanvasMouseMove: (/** @type {Xen.MouseInput} */ t) => {
       (__xenRflPlayfieldEnter(e.setPlayfieldCursorInside),
         e.audioCtx && e.audioCtx.state !== "running" && e.audioCtx.resume());
       const { x: n, y: r } = j4(t, e.gameWidth, e.gameHeight);
@@ -626,7 +626,7 @@ function due(e) {
         (__XenGridHandles.drag.step = null),
         (e.activeGridDragStartYRef.current = null));
     },
-    onCanvasMouseLeave: (t) => {
+    onCanvasMouseLeave: (/** @type {Xen.FieldInput} */ t) => {
       t.currentTarget.style.cursor = "";
       if (__XenAvalanche.dragging()) {
         pointer.cancel();
@@ -1140,7 +1140,7 @@ function Pue(e) {
     onEntryScrollIntentConsumed: e.onEntryScrollIntentConsumed
   };
 }
-function Iue(e) {
+function Iue(/** @type {Xen.Props<'updateNParams' | 'nexusParamsRef' | 'nexusRefs' | 'nParamsUI'>} */ e) {
   return {
     stage: {
       nexusActive: e.nexusActive,
@@ -1472,7 +1472,7 @@ const kT = ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
       ])
     }
   ];
-function Kue(e) {
+function Kue(/** @type {Xen.LiveParams & { activeParticleNodeCount: number }} */ e) {
   const t =
       e.particleSystem === "ji"
         ? "Just Intonation"
@@ -1664,10 +1664,10 @@ function ide({
     }
   };
 }
-function sde(e, t, n, r, a) {
+function sde(/** @type {Xen.MouseInput} */ e, t, n, r, a) {
   ade(t, n, r, a, e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
 }
-function lde(e, t, n, r, a) {
+function lde(/** @type {Xen.MouseInput} */ e, t, n, r, a) {
   hH(t, n, r, a, e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
 }
 function cde(e) {
@@ -1771,7 +1771,7 @@ const VA = {
   }),
   Mde = (e, t) => ({ ...e, residentSound: t }),
   wde = (e, t) => ({ ...e, residentElasticPitch: !!t });
-function Rde(e) {
+function Rde(/** @type {Xen.Props<'updateNParams'>} */ e) {
   return {
     toggleInstallNomadAttractor: (t) => {
       e.setInstallationFieldConfig((n) => gde(n, t));
@@ -1841,7 +1841,7 @@ function Pde(e) {
       (e.setSelectedResidentId(a),
         sde(t, e.topologyRefs, e.topologyDragRef, e.topologyWidth, e.topologyHeight));
     },
-    handleTopologyCanvasContextMenu: (t) => {
+    handleTopologyCanvasContextMenu: (/** @type {Xen.MouseInput} */ t) => {
       t.preventDefault();
       const { x: n, y: r } = j4(t, e.topologyWidth, e.topologyHeight),
         a = Cde(e.topologyRefs.current.nodes, n, r);
@@ -2114,7 +2114,7 @@ function Dde(e) {
     ...Rde(e.installationFieldActions)
   };
 }
-function Nde(e) {
+function Nde(/** @type {Xen.Props<'updateNParams'>} */ e) {
   return Dde({
     canvasHandlers: {
       topologyRefs: e.topologyRefs,
@@ -2154,7 +2154,7 @@ function Nde(e) {
 function Ode(e) {
   return { topologyNodes: e.topologyNodes, residentBaseHz: e.residentBaseHz };
 }
-function _de(e) {
+function _de(/** @type {Xen.Props<'updateNParams'>} */ e) {
   return {
     topologyRefs: e.topologyRefs,
     topologyDragRef: e.topologyDragRef,

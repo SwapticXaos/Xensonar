@@ -39,10 +39,10 @@ const __XenDesktopLibrarySync = (() => {
   let state = {
     available: true,
     syncing: false,
-    info: null,
+    /** @type {any} */ info: null,
     /** @type {Record<string, any> | null} */ lastResult: null,
     /** @type {string | null} */ error: null,
-    itemPaths: {}
+    /** @type {Record<string, any>} */ itemPaths: {}
   };
   let inflight = null;
   let queuedSync = false;

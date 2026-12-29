@@ -213,7 +213,7 @@ const __XenEqLive=(()=>{
   const gain=Math.pow(10,plan.base/20);coefficientCache.set(plan,{count,rate,used,gain,values});
   return {kind:'plan',count:used,gain,coefficients:new Float64Array(values)};
  }
- function prepare(ctx){
+ function prepare(/** @type {BaseAudioContext} */ ctx){
   if(!ctx.audioWorklet?.addModule||typeof AudioWorkletNode!=='function')return Promise.reject(Error('EQ worklet unavailable'));
   if(contexts.has(ctx))return contexts.get(ctx);
   const job=(async()=>{

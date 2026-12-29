@@ -745,7 +745,7 @@ function z1e(e, t) {
     )
   };
 }
-async function j1e(e) {
+async function j1e(/** @type {BaseAudioContext} */ e) {
   const t = clockMs();
   On(Nn({ status: "loading", requestedAtMs: t, detail: "wave-starter-shadow-pilot-requested" }));
   const n = aW(e);

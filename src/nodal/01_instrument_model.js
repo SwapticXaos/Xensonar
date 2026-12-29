@@ -31,6 +31,7 @@ function createNodalInstrumentModel() {
   function fail(message) {
     throw new Error("[nodal] " + message);
   }
+  /** @returns {Xen.NodalInstrument} */
   function normalize(input) {
     if (input && normalizedValues.has(input)) return input;
     const modern = input?.schemaVersion === 2 && input?.kernelVersion === "coupled-modal-v2";
@@ -238,13 +239,13 @@ function createNodalInstrumentModel() {
     if (waveCache.size > 32) waveCache.delete(waveCache.keys().next().value);
     return bank;
   }
-  function compileOpen(instrument) {
+  function compileOpen(/** @type {Xen.NodalInstrument} */ instrument) {
     // Canonical acoustic order is independent of technical IDs and insertion order.
     const nodes = instrument.nodes
         .filter((n) => !n.muted)
         .slice()
         .sort((a, b) => {
-          const acoustic = (n) =>
+          const acoustic = (/** @type {Xen.NodalNode} */ n) =>
             JSON.stringify([
               n.ratio,
               n.cents,
@@ -299,7 +300,7 @@ function createNodalInstrumentModel() {
     ];
     const energy = Math.sqrt(weights.reduce((s, v) => s + v * v, 0));
     weights.forEach((v, i) => (weights[i] = v / energy));
-    const programs = nodes.map((node) => {
+    const programs = nodes.map((/** @type {Xen.NodalNode} */ node) => {
       const base =
         node.role === "sub" ? [0.5, 1, 2] : node.role === "formant" ? [1, 2.8, 4.3] : [1, 2, 4];
       const partials = base.map((v, b) =>

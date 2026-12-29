@@ -175,7 +175,7 @@ const BZ = (e) => __XenTs_fxCurvesAndAudioTaps.smoothstepUnit(e),
     Io(e, t, n, r, !0);
   };
 class NZ {
-  constructor(t) {
+  constructor(/** @type {BaseAudioContext} */ t) {
     ((this.ctx = t),
       (this.input = t.createGain()),
       (this.output = t.createGain()),
@@ -576,7 +576,7 @@ function Rj(e, t, n, r) {
     n.release.setValueAtTime(0.16, e.currentTime),
     (r.gain.value = 0.92));
 }
-function VZ(e) {
+function VZ(/** @type {Pick<Xen.LiveParams, 'dronePreset' | 'droneJIOvertonesByPreset' | 'droneJIOvertones'>} */ e) {
   return e.droneJIOvertonesByPreset?.[e.dronePreset] ?? e.droneJIOvertones;
 }
 function WZ(e) {
@@ -1012,7 +1012,7 @@ const __XenLCR1A = (() => {
 /* WAVE-1: diagnostic master-bus tap analysers (pre_fx, post_fx, monitor) are attached
  * lazily on demand (when __XenLCR1A, a tap monitor subscriber, or burst recorder is active)
  * instead of running 3 extra FFT AnalyserNodes continuously on the live master bus. */
-function __xenEnsureTapAnalysers(e, t) {
+function __xenEnsureTapAnalysers(/** @type {BaseAudioContext} */ e, t) {
   if (!e || !t || !t.finalMixBusRef?.current || t.preFxTapAnalyserRef?.current) return;
   const i = e.createAnalyser(),
     s = e.createAnalyser(),
@@ -1040,7 +1040,7 @@ function __xenEnsureTapAnalysers(e, t) {
   t.monitorTapAnalyserRef.current = l;
 }
 
-function sh(e, t) {
+function sh(/** @type {BaseAudioContext} */ e, t) {
   const old = t.finalMixBusRef.current?.context;
   if (old && old !== e) {
     if (old.state !== "closed") throw Error("Main mix bus belongs to another active AudioContext.");
@@ -1131,14 +1131,14 @@ function kP(e) {
     };
   (r(e.recordingDestinationWithDrumsRef.current), r(e.recordingDestinationWithoutDrumsRef.current));
 }
-function KZ(e, t) {
+function KZ(/** @type {BaseAudioContext} */ e, t) {
   if ((sh(e, t), !t.externalGameRecordingBusRef.current)) {
     const n = e.createGain();
     ((n.gain.value = 1), (t.externalGameRecordingBusRef.current = n));
   }
   return (kP(t), t.externalGameRecordingBusRef.current);
 }
-function $Z(e, t) {
+function $Z(/** @type {BaseAudioContext} */ e, t) {
   if ((sh(e, t), !t.noDrumRecordOutputRef.current)) {
     const n = e.createWaveShaper(),
       r = e.createDynamicsCompressor(),
@@ -1156,7 +1156,7 @@ function $Z(e, t) {
   }
   return t.noDrumRecordOutputRef.current;
 }
-function XZ(e, t, n) {
+function XZ(/** @type {AudioContext} */ e, t, n) {
   if (n === "without_drums") {
     if (!t.recordingDestinationWithoutDrumsRef.current) {
       const r = e.createMediaStreamDestination();
@@ -1184,7 +1184,7 @@ function XZ(e, t, n) {
 } // P3: disconnected stable ports let a running source enable a later effect
 // without restarting its dry path. No filter, shaper or delay exists yet.
 const __xenMyzelPostPortBanks = new WeakMap();
-function __xenPrepareMyzelPostPorts(ctx, sends) {
+function __xenPrepareMyzelPostPorts(/** @type {BaseAudioContext} */ ctx, sends) {
   let bank = __xenMyzelPostPortBanks.get(sends);
   if (bank?.ctx === ctx) return bank.inputs;
   const inputs = {};
@@ -1199,13 +1199,13 @@ function __xenPrepareMyzelPostPorts(ctx, sends) {
   __xenMyzelPostPortBanks.set(sends, bank);
   return inputs;
 }
-function YZ(e) {
+function YZ(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   const t = P.useRef(e);
   t.current = e;
   /* Cold-OFF: a live source lane is stable only within its AudioContext. Never connect
    an old-context GainNode to a newly allocated renderer. The optional renderer is
    disposable; the lane belongs to this rack and is reused only within ctx. */
-  const __xenLocalSend = (ctx, ports, key, initial = 0) => {
+  const __xenLocalSend = (/** @type {BaseAudioContext} */ ctx, ports, key, initial = 0) => {
     let port = ports[key];
     if (port && port.context && port.context !== ctx) {
       try {
@@ -1400,7 +1400,7 @@ function YZ(e) {
       v.psychedelicSpiralRef.current = null;
       return true;
     },
-    ensureTransientDriveDevice: (M) => {
+    ensureTransientDriveDevice: (/** @type {BaseAudioContext} */ M) => {
       const v = t.current;
       if (!Od(!!v.nParamsUI.droneDriveOn, v.transientDriveUi)) return v.transientDriveFxRef.current;
       if ((r(M), !v.transientDriveFxRef.current)) {
@@ -1529,7 +1529,7 @@ function YZ(e) {
       const M = performance.now(),
         v = [];
       return (
-        e.nexusRefs.current.agents.slice(0, 40).forEach((w, R) => {
+        e.nexusRefs.current.agents.slice(0, 40).forEach((/** @type {Xen.LiveAgent} */ w, R) => {
           const k = Number.isFinite(w.lastHit) ? Math.max(0, 1 - (M - w.lastHit) / 420) : 0;
           v.push({
             id: `agent-${R}`,
@@ -1645,7 +1645,7 @@ function j5(e, t) {
     t?.disconnect?.();
   } catch {}
 }
-async function eee(e) {
+async function eee(/** @type {BaseAudioContext} */ e) {
   const t = clockMs();
   if (
     (IA({
@@ -1745,7 +1745,7 @@ const nee = [
     { freq: 440, offsetSec: 0.12, cutoffHz: 2400 }
   ],
   G5 = { outputGain: 0 };
-function ree(e, t, n) {
+function ree(/** @type {BaseAudioContext} */ e, t, n) {
   const r = e.currentTime + Math.max(0, n.offsetSec),
     a = e.createOscillator(),
     o = e.createBiquadFilter(),

@@ -232,7 +232,7 @@ function VGe() {
     f = pe((T) => T.setPlayheadPosition),
     b = pe((T) => T.setShowPlayheadMarker),
     [g, y] = P.useState(null),
-    [x, A] = P.useState({ optionId: null, phase: "idle", progress: 0, cacheHit: null }),
+    [x, A] = P.useState(/** @type {import('../ts/forge/labState').HearingPreparation} */ ({ optionId: null, phase: "idle", progress: 0, cacheHit: null })),
     M = $K(),
     {
       beginGeneration: v,

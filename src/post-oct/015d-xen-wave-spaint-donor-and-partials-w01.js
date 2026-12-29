@@ -64,7 +64,7 @@
   this.rhythmCache={key,v};return v;
  }
  /** step grid on the spectrum while a rhythmic brush is chosen (active steps brighter) */
- drawRhythm(ctx,W,H,k){
+ drawRhythm(/** @type {CanvasRenderingContext2D} */ ctx,W,H,k){
   const R=this.rhythm;if(R.mode!=='grid'&&R.mode!=='lfo')return;const doc=this.ed.doc,v=this.activeViewport(),span=Math.max(1,v.end-v.start),mt=this.meter(),step=this.stepFrames();if(step/span*W<3)return;
   ctx.save();const i0=Math.floor((v.start-mt.anchor)/step),i1=Math.ceil((v.end-mt.anchor)/step);
   for(let i=i0;i<=i1;i++){const x=(mt.anchor+i*step-v.start)/span*W,len=Math.max(1,R.len),on=R.mode==='lfo'||R.pattern[((i%len)+len)%len];
@@ -104,7 +104,7 @@
    const d=this.donors.get(this.donorSlot);
    if(d&&d.kind==='song'){const v=this.extractNameInput.value.trim();if(v){d.name=v;this.fillDonorSelect()}}
   });
-  this.extractNameInput.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'||e.key==='Escape')this.extractNameInput.blur()});
+  this.extractNameInput.addEventListener('keydown',(/** @type {Xen.KeyInput} */ e)=>{e.stopPropagation();if(e.key==='Enter'||e.key==='Escape')this.extractNameInput.blur()});
   this.extractPaintBtn=$('button',{type:'button',class:'xwe-extract-paint-btn','data-xwe-extract-paint':'true',title:'Switch straight to the Donor Brush (U) with this extracted timbre armed and ready to paint',onclick:()=>{if(!this.donorSlot){this.notice('Extract a region first (Lasso, Box, or From Mask).',2400);return}this.setTool('donor')}},'Paint →');
   this.extractFitBtn=$('button',{type:'button','data-xwe-extract-fit':'true',title:'Paint this clip once per continuous painted region. Drag the waveform to choose start and end.',onclick:()=>{
    const d=this.donors.get(this.donorSlot);if(!d)return;
@@ -208,7 +208,7 @@
   };
   const at=e=>{const box=wave.getBoundingClientRect();return clamp((e.clientX-box.left)/Math.max(1,box.width),0,1)};
   let drag=null;
-  wave.addEventListener('pointerdown',e=>{
+  wave.addEventListener('pointerdown',(/** @type {Xen.PointerInput} */ e)=>{
    if(e.button!==0||drag)return;
    e.preventDefault();wave.setPointerCapture(e.pointerId);
    drag={id:e.pointerId,d:current(),start:at(e)};
@@ -415,7 +415,7 @@
   }
   this.donorPickerBtn?.setAttribute('aria-expanded','true');
   this._donorPopOutside=e=>{if(!pop.contains(e.target)&&!this.donorPickerBtn?.contains(e.target)&&!this.donorPlayBtn?.contains(e.target))this.closeDonorPopover()};
-  this._donorPopKey=e=>{if(e.key==='Escape'){e.preventDefault();this.closeDonorPopover();this.donorPickerBtn?.focus?.()}};
+  this._donorPopKey=(/** @type {Xen.KeyInput} */ e)=>{if(e.key==='Escape'){e.preventDefault();this.closeDonorPopover();this.donorPickerBtn?.focus?.()}};
   document.addEventListener('pointerdown',this._donorPopOutside,true);
   document.addEventListener('keydown',this._donorPopKey,true);
  }
@@ -432,7 +432,7 @@
     for(const it of grp.items){
      const row=$('div',{class:'xwe-donor-pop-row','data-selected':String(it.value===cur)});
      const isPlaying=playing&&this.donorPreviewKey===it.value;
-     const playBtn=$('button',{type:'button',class:'xwe-donor-row-play','data-xwe-donor-row-preview':it.value,'aria-pressed':String(isPlaying),'aria-label':`Preview ${it.name}`,title:`Play / Stop preview of “${it.name}” before selecting`,onclick:e=>{e.stopPropagation();void this.previewDonor(it.value)}},isPlaying?'■':'▶');
+     const playBtn=$('button',{type:'button',class:'xwe-donor-row-play','data-xwe-donor-row-preview':it.value,'aria-pressed':String(isPlaying),'aria-label':`Preview ${it.name}`,title:`Play / Stop preview of “${it.name}” before selecting`,onclick:(/** @type {Xen.FieldInput} */ e)=>{e.stopPropagation();void this.previewDonor(it.value)}},isPlaying?'■':'▶');
      const pickBtn=$('button',{type:'button',class:'xwe-donor-row-pick','data-xwe-donor-row-pick':it.value,role:'option','aria-selected':String(it.value===cur),onclick:()=>{this.stopDonorPreview();this.closeDonorPopover();void this.selectDonor(it.value)}},it.label);
      row.append(playBtn,pickBtn);pop.append(row);
     }
@@ -821,7 +821,7 @@
   s.voices=[...byId.values()].filter(v=>v.f0.length>=3);return s.voices;
  }
  /** the song's skeleton for aiming: its notes as pink lines (the voice the stroke follows brighter) */
- drawVoices(ctx,W,H,k,cachedRect=null){
+ drawVoices(/** @type {CanvasRenderingContext2D} */ ctx,W,H,k,cachedRect=null){
   const s=this.session;if(!s)return;
   if(!(s.skel&&s.skelId===s.id)){this.requestSkeleton(s);return}
   const core=P(),doc=this.ed.doc,v=this.activeViewport(),span=Math.max(1,v.end-v.start),f=this.fv(),stereo=doc.channels.length===2,laneH=stereo?H/2:H,vs=this.voices();
@@ -1137,7 +1137,7 @@
      - Drag an already-grabbed partial immediately, OR click-and-drag (> 4 px) in one smooth motion.
      - Accidental Alt-click / Shift-click misses NEVER wipe the existing selection.
      - Zero per-frame undo-snapshot GC storms while dragging: visual curves update at 120 fps, audio commits cleanly on release (or after 220 ms pause). */
- partialDown(event){
+ partialDown(/** @type {Xen.PointerInput} */ event){
   const g=this.geometry(event.clientX,event.clientY),sr=this.ed.doc.sampleRate;
   this.pLane=g.lane;
   const s=this.ensureSession(g.frame,Math.round(sr*1.5));if(!s){this.sync();return}
@@ -1174,7 +1174,7 @@
    if(this._pDragCommitTimer)root.clearTimeout(this._pDragCommitTimer);
    this._pDragCommitTimer=root.setTimeout(()=>{this._pDragCommitTimer=0;if(activeDrag&&moved)this.rewritePartials()},220);
   };
-  const move=e=>{
+  const move=(/** @type {Xen.PointerInput} */ e)=>{
    if(e.pointerId!==id)return;
    e.stopPropagation();
    this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};
@@ -1206,7 +1206,7 @@
    this.syncPartialCursor();
    this.requestDraw();
   };
-  const finish=e=>{
+  const finish=(/** @type {Xen.PointerInput} */ e)=>{
    if(e.pointerId!==id)return;
    e.stopPropagation();
    teardown(true);
@@ -1216,7 +1216,7 @@
   root.addEventListener('pointerup',finish,true);
   root.addEventListener('pointercancel',finish,true);
  }
- drawTracks(ctx,W,H,k){
+ drawTracks(/** @type {CanvasRenderingContext2D} */ ctx,W,H,k){
   const s=this.session;if(!s?.tracks||!(W>0&&H>0))return;const core=P(),doc=this.ed.doc,v=this.activeViewport(),span=Math.max(1,v.end-v.start),f=this.fv(),stereo=doc.channels.length===2,laneH=stereo?H/2:H,lanes=stereo?2:1;
   const invSpanW=W/span,invFw=1/Math.max(1e-6,f.hi-f.lo),xOff=s.lay.first+core.N/2-v.start,hop=core.HOP;
   const X=c=>(xOff+c*hop)*invSpanW,Y=(u,ln)=>ln*laneH+(1-(u-f.lo)*invFw)*laneH;

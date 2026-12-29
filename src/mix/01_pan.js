@@ -77,7 +77,8 @@ function __xenBalanceGains(pan){
  const a=(1+p)*Math.PI/4;
  return [Math.SQRT2*Math.cos(a),Math.SQRT2*Math.sin(a)];
 }
-function __xenCreateBalancePanner(ctx,initialPan=0){
+/** @returns {Xen.PannerStage | null} */
+function __xenCreateBalancePanner(/** @type {BaseAudioContext | null | undefined} */ ctx,initialPan=0){
  const clampPan=v=>Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0;
  const p0=clampPan(initialPan);
  if(!ctx||typeof ctx.createChannelSplitter!=='function'||typeof ctx.createChannelMerger!=='function'){
@@ -164,9 +165,9 @@ function __xenCreateBalancePanner(ctx,initialPan=0){
  input.__xenPanOutput=merger;input.__xenBalancePan=panParam;
  return {
   context:ctx,input,output:merger,pan:panParam,gainL,gainR,
-  connect(...args){return merger.connect(...args)},
+  connect(/** @type {any[]} */ ...args){return /** @type {any} */ (merger).connect(...args)},
   disconnect(...args){
-   if(args.length)return merger.disconnect(...args);
+   if(args.length)return /** @type {any} */ (merger).disconnect(...args);
    for(const n of [input,splitter,gainL,gainR,merger])try{n.disconnect()}catch{}
   }
  };
@@ -186,7 +187,7 @@ const __XenPan=(()=>{
   for(const d of devices)if(d.kind===kind&&d.ctx.state!=='closed')__xenSmoothMixParam(d.pan,value,d.ctx)
   for(const fn of liveListeners)fn();notify.queue();
  }
- function route(ctx,kind,destination){
+ function route(/** @type {BaseAudioContext} */ ctx,kind,destination){
   if(!ctx||!destination||(typeof ctx.createChannelSplitter!=='function'&&typeof ctx.createStereoPanner!=='function'))return destination;
   let targets=contexts.get(ctx);if(!targets){targets=new WeakMap();contexts.set(ctx,targets)}
   let channels=targets.get(destination);if(!channels){channels=new Map();targets.set(destination,channels)}
@@ -254,7 +255,7 @@ const __XenBassPitch=(()=>{
   }
   for(const fn of listeners)fn();
  }
- function register(ctx,param){
+ function register(ctx,/** @type {AudioParam} */ param){
   if(!param)return()=>{};
   const dev={ctx,param};devices.add(dev);
   param.setValueAtTime(cents,ctx.currentTime);
@@ -281,7 +282,7 @@ const __XenBassDuck=(()=>{
   if(state.depth<=1e-4)for(const entry of activeNodes){if(entry.ctx.state==='closed'){activeNodes.delete(entry);continue}try{const now=entry.ctx.currentTime;entry.gain.gain.cancelScheduledValues(now);entry.gain.gain.setTargetAtTime(1,now,.015)}catch{}}
   emit();
  }
- function route(ctx,destination){
+ function route(/** @type {BaseAudioContext} */ ctx,destination){
   if(!ctx||!destination||isOffline(ctx)||typeof ctx.createGain!=='function')return destination;
   let map=nodesByCtx.get(ctx);if(!map){map=new WeakMap();nodesByCtx.set(ctx,map)}
   const existing=map.get(destination);if(existing)return existing.gain;

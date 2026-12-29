@@ -174,7 +174,7 @@
   const PAD=34;
   const toCanvas=(x,y,W,H)=>[PAD+x*(W-PAD*2),PAD+y*(H-PAD*2)];
   const fromCanvas=(px,py,W,H)=>[(px-PAD)/Math.max(1,W-PAD*2),(py-PAD)/Math.max(1,H-PAD*2)];
-  const hitTarget=(e)=>{
+  const hitTarget=(/** @type {Xen.ClientPoint} */ e)=>{
    const rect=cv.getBoundingClientRect();
    const W=rect.width||256,H=rect.height||208;
    const mx=e.clientX-rect.left,my=e.clientY-rect.top;
@@ -204,7 +204,7 @@
    if(hit==='attr'){this.setStampWarp({attrX:.5,attrY:.5,attrPull:0});return}
    if(WARP_CORNERS.includes(hit))this.setStampWarp({[hit]:{...def[hit]}});
   });
-  cv.addEventListener('pointerdown',e=>{
+  cv.addEventListener('pointerdown',(/** @type {Xen.PointerInput} */ e)=>{
    if(e.button!==0)return;
    const {hit}=hitTarget(e);
    if(!hit)return;
@@ -221,7 +221,7 @@
    const symPair={A:'B',B:'A',C:'D',D:'C'};
    let dragRaf=0,pendingPatch=null;
    const flush=()=>{dragRaf=0;if(pendingPatch){const p=pendingPatch;pendingPatch=null;this.setStampWarp(p,{save:false})}};
-   const move=ev=>{
+   const move=(/** @type {Xen.PointerInput} */ ev)=>{
     if(ev.pointerId!==pid)return;
     const [nx,ny]=fromCanvas(ev.clientX-dragRect.left,ev.clientY-dragRect.top,W,H);
     if(hit==='attr'){
@@ -297,7 +297,7 @@
    if(this._perspDragging)return;
    if(!pop.contains(e.target)&&!this.stampPerspBtn?.contains(e.target))this.closeStampPerspective();
   };
-  this._perspPopKey=e=>{
+  this._perspPopKey=(/** @type {Xen.KeyInput} */ e)=>{
    if(e.key==='Escape'){e.preventDefault();this.closeStampPerspective();this.stampPerspBtn?.focus?.()}
   };
   document.addEventListener('pointerdown',this._perspPopOutside,true);
@@ -437,7 +437,7 @@
  selectStamp(id){const s=this.allStamps().find(x=>x.id===id);if(!s)return;this.stamp=s;this.timbreUseDonor=false;this.stampPhase='stamping';this.ed.setStatus(`Stamp “${s.name}” · click to place · right-click: clear & capture · Soft: edge feather · ←→ width · ↑↓ height · Q/E rotate · wheel size · Shift: original pitch · Alt carves`);this.syncStamp()}
  setStampPhase(phase){const has=this.tool==='donor'?!!this.donorSlot:!!this.stamp;this.stampPhase=phase==='selecting'||!has?'selecting':'stamping';if(this.tool==='donor'){this.ed.setStatus(this.stampPhase==='selecting'?'Donor capture: drag a rectangle over the part of this song whose timbre you want (its time span and band). Esc cancels.':'Donor: paint where its timbre should go.');this.syncDonor();this.requestDraw();return}this.ed.setStatus(this.stampPhase==='selecting'?(this.stampCut?'Cut out: drag a rectangle over the spectrum — it is cut out (with Soft edges) and loaded into the stamp. Esc cancels.':'Capture: drag a rectangle over the spectrum — it becomes the stamp (Cut or Alt: cut it out as well). Esc cancels.'):'Stamp: click to place it (right-click clears the stamp for a new capture).');this.syncStamp()}
  /** right-click on the spectrum clears the active stamp and switches to capture mode (like the Spectral Forge), suppressing the Wave Editor context menu */
- contextMenu(event){
+ contextMenu(/** @type {Xen.FieldInput} */ event){
   if(!this.painting())return false;
   if(this.capture||this.extractLasso){event.preventDefault();event.stopPropagation();this.capture=null;this.extractLasso=null;this.requestDraw();return true}
   if(this.tool==='donorExtract'&&this.lastExtractShape){event.preventDefault();event.stopPropagation();this.lastExtractShape=null;this.requestDraw();return true}
@@ -458,7 +458,7 @@
  rotateStamp(dir){this.stampXf.rot=((this.stampXf.rot+dir*ROT_STEP)%TAU+TAU)%TAU;if(this.stampXf.rot>Math.PI)this.stampXf.rot-=TAU;this.syncStamp()}
  scaleStamp(kx,ky){const x=this.stampXf;x.sx=clamp(x.sx*kx,STAMP_MIN,STAMP_MAX);x.sy=clamp(x.sy*ky,STAMP_MIN,STAMP_MAX);this.syncStamp()}
  /** arrow keys like the Forge: a tap is fine (0.004), holding accelerates (after 2 / 4 / 6 s: 0.015 / 0.03 / 0.06) */
- arrowDelta(e){const now=performance.now();if(!e.repeat||!(e.key in this.arrowHold)){this.arrowHold[e.key]=now;return .004}const held=now-this.arrowHold[e.key];return held>=6000?.06:held>=4000?.03:held>=2000?.015:.004}
+ arrowDelta(/** @type {Xen.KeyInput} */ e){const now=performance.now();if(!e.repeat||!(e.key in this.arrowHold)){this.arrowHold[e.key]=now;return .004}const held=now-this.arrowHold[e.key];return held>=6000?.06:held>=4000?.03:held>=2000?.015:.004}
  syncStamp(){
   const x=this.stampXf,warped=!isStampWarpIdentity(this.stampWarp);
   if(this.stampReadout)this.stampReadout.textContent=`W ${x.sx.toFixed(2)} · H ${x.sy.toFixed(2)} · ${Math.round(x.rot*180/Math.PI)}°${x.fx<0?' ⇋':''}${x.fy<0?' ⇵':''}${warped?' · Warp':''}`;
@@ -795,7 +795,7 @@
  }
  zoomFreq(factor,/** @type {number | null} */ atU=null){const f=this.fv(),c=atU??(f.lo+f.hi)/2,lo=c-(c-f.lo)*factor,hi=c+(f.hi-c)*factor;this.setFreqView(lo,hi)}
  /** Alt + wheel: zoom around the pointer's frequency; Alt + Shift + wheel: move the frequency window; Stamp tool: the wheel sizes the stamp */
- wheel(e){
+ wheel(/** @type {Xen.WheelInput} */ e){
   if(!this.spectral()||!this.ed.overlay)return false;
   if(!e.altKey){
    if(this.tool!=='stamp'||!this.stamp||this.stampPhase!=='stamping'||!this.painting())return false;
@@ -806,7 +806,7 @@
   return true;
  }
  /* ---------- keys (only while the Spectrum view is shown) ---------- */
- handleKey(e){
+ handleKey(/** @type {Xen.KeyInput} */ e){
   if(!this.spectral()||!this.ed.overlay)return false;
   const altGr=!!(e.getModifierState?.('AltGraph')||(e.ctrlKey&&e.altKey&&!e.metaKey));
   const noMod=!e.ctrlKey&&!e.metaKey&&!e.altKey;
@@ -831,7 +831,7 @@
   return false;
  }
  /** the stamp's transform keys (as in the Forge; they come first, so E rotates here instead of choosing the eraser) */
- stampKey(e){
+ stampKey(/** @type {Xen.KeyInput} */ e){
   if(e.ctrlKey||e.metaKey||e.altKey)return false;
   const k=String(e.key).toLowerCase();
   if(this.tool==='donor'){if(k==='r'){e.preventDefault();this.setTool('donorExtract');return true}return false}
@@ -947,7 +947,7 @@
    if(pop.contains(e.target)||this.loupeBtn?.contains(e.target))return;
    this.closeLoupePopover();
   };
-  this._loupePopKey=e=>{
+  this._loupePopKey=(/** @type {Xen.KeyInput} */ e)=>{
    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();this.closeLoupePopover()}
   };
   document.addEventListener('pointerdown',this._loupePopDown,true);
@@ -961,7 +961,7 @@
   this.sync();
  }
  /** Persistent critically-damped 4th-order Butterworth HPF+LPF flat-top band window (zero high-Q resonance or startup pops). */
- ensureLoupeBus(ctx,hz,oct,sr){
+ ensureLoupeBus(/** @type {BaseAudioContext} */ ctx,hz,oct,sr){
   if(this._loupeBus&&this._loupeBus.ctx===ctx)return this._loupeBus;
   if(this._loupeBus){
    const old=this._loupeBus;this._loupeBus=null;
@@ -989,7 +989,7 @@
   const r4=Math.pow(r,-4),passMag=full?1:1/((1+r4)*(1+r4));
   const targetGain=clamp(.76/Math.max(.34,passMag),.68,1.55);
   const now=bus.ctx.currentTime||0,tau=.028;
-  const setParam=(param,val)=>{if(!param)return;if(immediate||typeof param.setTargetAtTime!=='function')param.value=val;else param.setTargetAtTime(val,now,tau)};
+  const setParam=(/** @type {AudioParam} */ param,val)=>{if(!param)return;if(immediate||typeof param.setTargetAtTime!=='function')param.value=val;else param.setTargetAtTime(val,now,tau)};
   setParam(bus.center.frequency,hz);
   setParam(bus.hp1.frequency,fLo);setParam(bus.hp2.frequency,fLo);
   setParam(bus.lp1.frequency,fHi);setParam(bus.lp2.frequency,fHi);

@@ -742,7 +742,7 @@ function BWe({
                                   disabled: J.busy !== "none",
                                   onChange: (Se) => {
                                     (xt.stop(),
-                                      pe.getState().setCarrierDonorV2DonorUseMode(Se.target.value),
+                                      pe.getState().setCarrierDonorV2DonorUseMode(/** @type {any} */ (Se.target.value)),
                                       M(null),
                                       E(null));
                                   },
@@ -796,7 +796,7 @@ function BWe({
                             disabled: J.busy !== "none",
                             onChange: (Se) => {
                               (xt.stop(),
-                                pe.getState().setCarrierDonorV2DonorUseMode(Se.target.value),
+                                pe.getState().setCarrierDonorV2DonorUseMode(/** @type {any} */ (Se.target.value)),
                                 M(null),
                                 E(null));
                             },
@@ -934,7 +934,7 @@ function BWe({
                                           (xt.stop(),
                                             pe
                                               .getState()
-                                              .setCarrierDonorV2DonorUseMode(Se.target.value),
+                                              .setCarrierDonorV2DonorUseMode(/** @type {any} */ (Se.target.value)),
                                             M(null),
                                             E(null));
                                         },
@@ -992,7 +992,7 @@ function BWe({
                                   disabled: J.busy !== "none",
                                   onChange: (Se) => {
                                     (xt.stop(),
-                                      pe.getState().setCarrierDonorV2DonorUseMode(Se.target.value),
+                                      pe.getState().setCarrierDonorV2DonorUseMode(/** @type {any} */ (Se.target.value)),
                                       M(null),
                                       E(null));
                                   },

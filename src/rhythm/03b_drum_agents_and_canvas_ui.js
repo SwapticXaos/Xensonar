@@ -850,7 +850,7 @@ function H2e(e) {
    width of a line, y of a frequency, frequency of a y. Returns false when the grid is switched off (V2e then skips the rest, as before). */
 /* ROOM5-06: the triangle under the cursor is always visible (also when muted): a short guide line, a larger triangle with a bright outline.
    Filled = sounding (a click mutes it), hollow = muted (a click unmutes it). Shared by the Live Room and Room V. */
-function __xenDrawGridHandleHover(t, y, muted) {
+function __xenDrawGridHandleHover(/** @type {CanvasRenderingContext2D} */ t, y, muted) {
   t.save();
   t.lineWidth = 1.5;
   t.strokeStyle = muted ? "rgba(255, 170, 170, 0.5)" : "rgba(190, 230, 255, 0.5)";
@@ -918,6 +918,7 @@ function __xenGridGrads(ctx) {
   }
   return c;
 }
+/** @param {CanvasRenderingContext2D} ctx */
 function __xenSnapLineGrad(ctx, vr, B, Y) {
   const gc = __xenGridGrads(ctx),
     bQ = Math.round(B * 64),
@@ -940,7 +941,7 @@ function __xenSnapLineGrad(ctx, vr, B, Y) {
   gc.snapGrad = te;
   return te;
 }
-function __xenPaintActiveNotes(g, geo, notesHz, markY) {
+function __xenPaintActiveNotes(/** @type {CanvasRenderingContext2D} */ g, geo, notesHz, markY) {
   const len = geo.len;
   let on = false;
   for (const hz of notesHz) {
@@ -1684,7 +1685,7 @@ const __xenLiveCanvasFit = (() => {
   }
   return { fit };
 })();
-function W2e(e) {
+function W2e(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   const {
     audioCtx: t,
     osc: n,
@@ -1834,7 +1835,7 @@ function W2e(e) {
   };
   return (Y(), { stop: () => cancelAnimationFrame(V) });
 }
-function q2e(e) {
+function q2e(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   const { room: t, nexusActive: n, audioCtx: r, getLiveMasterBus: a, nexusRefs: o } = e;
   P.useEffect(() => {
     if (t !== "RESONANCE" || !n || !r) return;

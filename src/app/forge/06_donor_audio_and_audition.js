@@ -647,7 +647,7 @@ function MU(e) {
 const jk = new WeakMap();
 let $Ne = 1;
 const jO = new WeakMap();
-function __f353PrepareDonorBase(e, /** @type {(() => boolean) | null} */ isCancelled = null) {
+function __f353PrepareDonorBase(/** @type {Xen.SourceAsset} */ e, /** @type {(() => boolean) | null} */ isCancelled = null) {
   const t = e.leftSamples?.length ? e.leftSamples : e.monoSamples,
     n = e.channelCount > 1 && e.rightSamples?.length ? e.rightSamples : null;
   let r = jO.get(t);
@@ -951,7 +951,7 @@ class YNe {
     const n = Math.sin(t * 12.9898 + 78.233) * 43758.5453123;
     return n - Math.floor(n);
   }
-  renderCarrierDonorV2TextureOverlayToBuffer(t, n, r, a, o, i) {
+  renderCarrierDonorV2TextureOverlayToBuffer(t, n, r, /** @type {Xen.SourceAsset} */ a, o, i) {
     const s = this.getContext(),
       l = s.sampleRate,
       c = Math.max(1, Math.round(Math.max(0.05, o) * l)),
@@ -1168,7 +1168,7 @@ class YNe {
     }
     return e0(d, 0.92);
   }
-  renderSourceFirstBodyToBuffer(t, n, r) {
+  renderSourceFirstBodyToBuffer(t, /** @type {Xen.SourceAsset} */ n, r) {
     const a = this.getContext(),
       o = n.sampleRate,
       i = Math.max(1, Math.round(Math.max(0.05, r) * o)),
@@ -1261,7 +1261,7 @@ class YNe {
     }
     return e0(s);
   }
-  renderFormFirstBodyToBuffer(t, n, r) {
+  renderFormFirstBodyToBuffer(t, n, /** @type {Xen.SourceAsset | null | undefined} */ r) {
     const a = this.getContext(),
       o = a.sampleRate,
       i = Math.max(1, Math.round(Math.max(0.05, n) * o)),
@@ -1409,7 +1409,7 @@ class YNe {
     }
     return e0(s);
   }
-  blendBodyBuffers(t, n, r) {
+  blendBodyBuffers(t, /** @type {AudioBuffer} */ n, r) {
     const a = Math.max(0, Math.min(1, r)),
       o = this.getContext(),
       i = t.sampleRate,
@@ -1842,7 +1842,7 @@ class YNe {
       f = s.createBuffer(1, p.length, s.sampleRate);
     return (f.getChannelData(0).set(p), i?.(1), f);
   }
-  async renderDonorProofToBuffer(t, n, r, a = () => !1, o) {
+  async renderDonorProofToBuffer(/** @type {Xen.SourceAsset} */ t, n, r, a = () => !1, o) {
     const i = n.bodyV3;
     if (!i) throw new Error("Donor sound body missing. Please extract the timbre again.");
     const s = this.getContext();

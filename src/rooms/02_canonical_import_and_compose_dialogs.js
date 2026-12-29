@@ -961,7 +961,7 @@ function aQe({
     ]
   });
 }
-function oQe(e, t) {
+function oQe(/** @type {Xen.DragInput} */ e, t) {
   (e.dataTransfer.setData("application/xensonar-sample-id", t),
     e.dataTransfer.setData("text/x-xensonar-sample-id", t),
     e.dataTransfer.setData("text/plain", t),
@@ -1099,7 +1099,7 @@ const {
   bucket: __xenSampleBucket,
   browse: __xenSampleLibraryBrowse
 } = __DonorLibraryF36.sampleBrowse;
-function lQe({
+function lQe(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {
   samplePlaybackSettings: __mlPlaybackSettings,
   onMutateLoopComposer: __mlMutateComposer,
   open: te,
@@ -1716,7 +1716,7 @@ function __XenMelodicProjectSaveDialog({ projects, selectedId, onSave, onClose }
     nameRef.current?.select();
     return () => prior?.focus?.({ preventScroll: true });
   }, []);
-  const close = (event) => {
+  const close = (/** @type {Xen.FieldInput | null | undefined} */ event) => {
     event?.stopPropagation();
     if (!pendingRef.current) onClose();
   };
@@ -1735,7 +1735,7 @@ function __XenMelodicProjectSaveDialog({ projects, selectedId, onSave, onClose }
       setPending(false);
     }
   };
-  const keydown = (event) => {
+  const keydown = (/** @type {Xen.KeyInput} */ event) => {
     event.stopPropagation();
     if (event.key === "Escape") {
       event.preventDefault();
@@ -1861,7 +1861,7 @@ function __mlGridLineDegree(composer, line, index) {
     preset = Number.isFinite(line.presetIndex) ? line.presetIndex : index;
   return ((Math.round(preset) % count) + count) % count;
 }
-function __mlGridModeValue(composer) {
+function __mlGridModeValue(/** @type {Xen.LoopComposer} */ composer) {
   for (const mode of __mlGridModeOptions(composer)) {
     const muted = new Set(xF(mode.value, composer.tuning));
     if (
@@ -1873,7 +1873,7 @@ function __mlGridModeValue(composer) {
   }
   return "custom";
 }
-function __mlApplyGridMode(composer, modeId) {
+function __mlApplyGridMode(/** @type {Xen.LoopComposer} */ composer, modeId) {
   if (!__mlGridModeOptions(composer).some((mode) => mode.value === modeId)) return;
   const muted = new Set(xF(modeId, composer.tuning));
   composer.pitchLines = composer.pitchLines.map((line, index) => ({
@@ -1882,7 +1882,7 @@ function __mlApplyGridMode(composer, modeId) {
   }));
   composer.pitchSteps = WS(composer.pitchLines, composer.baseHz);
 }
-function mQe({
+function mQe(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
   selectedMelodicProjectId: e,
   melodicProjectChoices: t,
   canDeleteMelodicProject: n,
@@ -1906,7 +1906,7 @@ function mQe({
 }) {
   const uploadRef = P.useRef(null),
     [projectSaveOpen, setProjectSaveOpen] = P.useState(false);
-  const melodicUpload = (event) => {
+  const melodicUpload = (/** @type {Xen.FieldInput} */ event) => {
     const files = Array.from(event.currentTarget.files ?? []);
     if (files.length) onUploadMelodicSamples(files);
     event.currentTarget.value = "";
@@ -1955,7 +1955,7 @@ function mQe({
                   u.jsx("select", {
                     value: d.tuning,
                     onChange: (x) =>
-                      p((A) => {
+                      p((/** @type {Xen.LoopComposer} */ A) => {
                         ((A.tuning = x.target.value), (A.repetitionModel = am(A.tuning)));
                         const M = th(A);
                         ((A.pitchLines = M.nextPitchLines),
@@ -2023,7 +2023,7 @@ function mQe({
                 step: 0.1,
                 value: d.baseHz,
                 onChange: (x) =>
-                  p((A) => {
+                  p((/** @type {Xen.LoopComposer} */ A) => {
                     A.baseHz = Math.max(30, Math.min(1200, Number(x.target.value) || 220));
                     const M = th(A),
                       same = M.nextPitchLines.length === A.pitchLines.length;

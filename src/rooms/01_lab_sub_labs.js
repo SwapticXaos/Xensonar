@@ -293,14 +293,14 @@ function EmiliaForgeLab(){
       for(const task of [...pendingRelease.current])completeReleaseWave(task);
     }
   }
-  function begin(e,node){if(e.button!==0)return;e.preventDefault();
+  function begin(/** @type {Xen.PointerInput} */ e,node){if(e.button!==0)return;e.preventDefault();
     const r=area.current?.getBoundingClientRect();if(!r?.width)return;
     const el=e.currentTarget;el.setPointerCapture(e.pointerId);
     drag.current={id:node.id,from:recipe,origin:{x:node.x,y:node.y},rect:r,clientX:e.clientX,clientY:e.clientY,element:el,pointer:e.pointerId,next:{x:node.x,y:node.y}};
     setDragPose({id:node.id,from:{x:node.x,y:node.y},to:{x:node.x,y:node.y}});
     setFocus(node.id);ring(node.x,node.y);
   }
-  function move(e){const d=drag.current;if(!d||d.pointer!==e.pointerId)return;
+  function move(/** @type {Xen.PointerInput} */ e){const d=drag.current;if(!d||d.pointer!==e.pointerId)return;
     const x=Math.min(.965,Math.max(.035,d.origin.x+(e.clientX-d.clientX)/d.rect.width));
     const y=Math.min(.965,Math.max(.035,d.origin.y+(e.clientY-d.clientY)/d.rect.height));
     d.next={x,y};

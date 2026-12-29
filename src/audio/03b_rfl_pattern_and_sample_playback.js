@@ -458,7 +458,7 @@ async function loadRflBuffer(ctx, refs, entry, isCurrent) {
   }
   const blob = __materialAudioBlob(entry, "root-follow-decode");
   if (!isCurrent() || ctx.state === "closed") return null;
-  const buffer = await globalThis.__XenAudioDecode.decode(blob, {
+  const buffer = await /** @type {any} */ (globalThis.__XenAudioDecode).decode(blob, {
     ctx,
     name: entry.name || "",
     type: blob.type || ""
@@ -470,7 +470,7 @@ async function loadRflBuffer(ctx, refs, entry, isCurrent) {
 
 /** The bus of one run. `deferFade`: silent until the first window is planned (__f49ArmRFLBoundaryAttack), then a short fade. */
 function openRflBus(
-  ctx,
+  /** @type {BaseAudioContext} */ ctx,
   { volume, deferFade, getRhythmBus, ensureMyzelPostFxRouter, getForgeSend }
 ) {
   const bus = ctx.createGain();
@@ -773,7 +773,7 @@ function hSe() {
 function gSe(e) {
   return null;
 }
-function bSe(e, t) {
+function bSe(/** @type {Xen.LiveParams} */ e, t) {
   const n = `${e.drumActive ? 1 : 0}|${e.drumPattern}|${e.drumVolume}|${e.bassActive ? 1 : 0}|${e.bassPatternMode}|${e.bassPattern}|${e.bassClipId ?? "-"}|${e.bassVolume}|${e.bassRootMode}|${e.bassRootHz}|${t}`;
   return {
     input: P.useMemo(
@@ -897,7 +897,7 @@ function RSe(e) {
   const t = e.toLowerCase();
   return kT.includes(t) || t === "#" || t === "'" || t === "ö" || t === "ä" || t === "ü";
 }
-function CSe(e, t) {
+function CSe(/** @type {Xen.KeyInput} */ e, t) {
   return (
     e.code === "Space" ||
     e.code === "Backspace" ||
@@ -1039,7 +1039,7 @@ function CW(e, t) {
   const n = Zd(e);
   return ((t % n) + n) % n;
 }
-function qSe(e, t) {
+function qSe(/** @type {Pick<Xen.LiveParams, 'gridTuning' | 'gridBase' | 'gridMode' | 'rememberGrid' | 'gridStates' | 'manualGridMutedSteps' | 'manualGridStepOffsets'>} */ e, t) {
   const n = { ...e.gridStates };
   n[e.gridTuning] = { mutes: [...e.manualGridMutedSteps], offsets: [...e.manualGridStepOffsets] };
   const r = Ka(t),
@@ -1057,7 +1057,7 @@ function qSe(e, t) {
 }
 const QSe = 48,
   Ep = new Map(),
-  USe = (e) => {
+  USe = (/** @type {Pick<Xen.LiveParams, 'gridTuning' | 'gridBase' | 'manualGridMutedSteps' | 'manualGridStepOffsets'>} */ e) => {
     const t = (e.manualGridMutedSteps ?? []).join(","),
       n = (e.manualGridStepOffsets ?? [])
         .map((r, a) => (r ? `${a}:${r}` : ""))
@@ -1076,7 +1076,7 @@ const QSe = 48,
     }
     return t;
   };
-function $Se(e) {
+function $Se(/** @type {Pick<Xen.LiveParams, 'gridTuning' | 'gridBase' | 'manualGridMutedSteps' | 'manualGridStepOffsets'>} */ e) {
   const t = USe(e),
     n = KSe(t);
   if (n) return n;
@@ -1238,7 +1238,7 @@ function rve(e) {
   m?.({ marker: p.nextMarker, source: t, side: h, recordingActive: !0 });
   return !0;
 }
-const ave = (e, t = 1400) => {
+const ave = (/** @type {AudioBuffer} */ e, t = 1400) => {
     const n = Math.max(1, e.numberOfChannels),
       r = e.length;
     if (!r) return [];
@@ -1260,7 +1260,7 @@ const ave = (e, t = 1400) => {
     }
     return i;
   },
-  ove = (e, t, n) => {
+  ove = (/** @type {AudioBuffer} */ e, t, n) => {
     const r = Math.round(e.duration * 1e3),
       a = clampNum(Math.floor((t / 1e3) * e.sampleRate), 0, e.length),
       o = clampNum(Math.ceil((n / 1e3) * e.sampleRate), 0, e.length),

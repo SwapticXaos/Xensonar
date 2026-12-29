@@ -558,7 +558,7 @@ function __xenHPM03PreviewPatternEvents({
    routing, or the existing instrument-specific audition paths. One PeriodicWave per AudioContext. */
 const __xenHPM04WaveCache = new WeakMap();
 function __xenHPM04WarmVoice(
-  ctx,
+  /** @type {BaseAudioContext} */ ctx,
   hz,
   at,
   duration,
@@ -686,7 +686,8 @@ function __XenHoldDetailEditor({
     panel = P.useRef(null),
     returnFocus = P.useRef(null),
     hzInput = P.useRef(null);
-  const preview = P.useRef({ token: 0, nodes: [], timer: null, dragTone: null }),
+  /** What sounds in the panel. A higher `token` makes everything started earlier void. */
+  const preview = P.useRef({ token: 0, nodes: /** @type {{ stop?(): void }[]} */ ([]), timer: /** @type {any} */ (null), dragTone: /** @type {any} */ (null) }),
     rootRef = P.useRef(rootHz);
   rootRef.current = rootHz;
   const n = Math.max(1, Math.min(256, Math.round(Number(slots) || 1))),
@@ -812,7 +813,7 @@ function __XenHoldDetailEditor({
   };
   P.useEffect(() => {
     returnFocus.current = document.activeElement;
-    const key = (ev) => {
+    const key = (/** @type {Xen.KeyInput} */ ev) => {
       if (ev.key === "Escape") {
         ev.preventDefault();
         ev.stopPropagation();
@@ -861,7 +862,7 @@ function __XenHoldDetailEditor({
   };
   const scheduleOsc = (ctx, hz, at, duration, gain) =>
     __xenHPM04WarmVoice(ctx, hz, at, duration, gain, outputFor(ctx));
-  const scheduleSample = (ctx, loaded, hz, at, duration, gain) => {
+  const scheduleSample = (/** @type {BaseAudioContext} */ ctx, loaded, hz, at, duration, gain) => {
     const src = ctx.createBufferSource(),
       g = ctx.createGain();
     src.buffer = loaded.buffer;
@@ -993,7 +994,7 @@ function __XenHoldDetailEditor({
             microtiming: other.microtiming
           }
         : { slots: n, referenceBars, muteSteps, pitches, volumes, microtiming };
-      const root = /** @type {number} */ (otherRootHz) > 0 ? otherRootHz : rootHz;
+      const root = /** @type {number} */ (/** @type {number} */ (otherRootHz) > 0 ? otherRootHz : rootHz);
       const clock = __XenMainRoomSessionBridge.liveClock(),
         events = __xenHPM03PreviewPatternEvents({
           ...pat,
@@ -1083,7 +1084,7 @@ function __XenHoldDetailEditor({
       }
     }
   };
-  const updateDrag = (ev) => {
+  const updateDrag = (/** @type {Xen.MouseInput} */ ev) => {
     const r = ev.currentTarget.getBoundingClientRect(),
       c = (1200 * (r.top + r.height / 2 - ev.clientY)) / (r.height / 2),
       v = Math.max(-1200, Math.min(1200, Math.round(c * 1000) / 1000));
@@ -1114,7 +1115,7 @@ function __XenHoldDetailEditor({
       setPreviewMessage("Tuning preview unavailable: " + (e?.message || e));
     }
   };
-  const finishDrag = (ev, canceled = false) => {
+  const finishDrag = (/** @type {Xen.PointerInput} */ ev, canceled = false) => {
     if (drag.current !== ev.pointerId) return;
     const value = canceled ? current : updateDrag(ev);
     drag.current = null;
@@ -1127,7 +1128,7 @@ function __XenHoldDetailEditor({
     setPreviewPlaying(false);
     if (!canceled) void playSingle(rootRef.current * Math.pow(2, value / 1200));
   };
-  const closeOnBackdrop = (ev) => {
+  const closeOnBackdrop = (/** @type {Xen.FieldInput} */ ev) => {
     if (ev.target === ev.currentTarget) onClose();
   };
   return ao.createPortal(
@@ -1860,7 +1861,7 @@ function R4({
     P.useEffect(() => {
       A(Math.max(0.125, Math.min(16, Number.isFinite(a) ? a : 1)));
     }, [a]));
-  const w = P.useMemo(() => M.reduce((B, O) => B + (O === 0 ? 0 : 1), 0), [M]),
+  const w = P.useMemo(() => M.reduce((/** @type {number} */ B, O) => B + (O === 0 ? 0 : 1), 0), [M]),
     k = eG(f) ? String(f) : "other",
     I = (B) => {
       const O = l0(B, f);
@@ -2234,7 +2235,7 @@ const __XenHoldPlanRuntime = (() => {
     seenOffs = null;
   const overrides = new WeakMap();
   const last = { position: -1, serial: 0 };
-  function gridTable(p) {
+  function gridTable(/** @type {Xen.LiveParams | null | undefined} */ p) {
     const id = String(p?.gridTuning || "12edo"),
       base = Number(p?.gridBase) || 0;
     const mutes = Array.isArray(p?.manualGridMutedSteps) ? p.manualGridMutedSteps : [],

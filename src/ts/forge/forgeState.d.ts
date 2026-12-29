@@ -47,7 +47,8 @@ export interface ForgeStoreState {
   sourceRevision: number;
   renderProgress: number;
   preparedFigureKey: string | null;
-  preparedFigureRenderVersion: string | null;
+  /** `renderVersion` of the picture the figure was made from. */
+  preparedFigureRenderVersion: number | null;
   preparedFigureCacheHit: boolean | null;
   /** What is sounding or being rendered to be heard. */
   auditionKind?: string | null;
@@ -99,6 +100,8 @@ export interface NavigatorSampleState {
   message: string;
   previewing?: boolean;
   previewBusy?: boolean;
+  /** Length of the part that is playing. */
+  previewDurationSec?: number;
   nameDraft?: string | null;
   barsDraft?: any;
 }

@@ -1,7 +1,7 @@
 function uGe(e = cGe) {
-  const t = P.useRef({}),
-    [n, r] = P.useState({}),
-    [a, o] = P.useState({});
+  const t = P.useRef(/** @type {Record<string, number>} timer per action */ ({})),
+    [n, r] = P.useState(/** @type {Record<string, boolean>} running */ ({})),
+    [a, o] = P.useState(/** @type {Record<string, boolean>} just succeeded */ ({}));
   P.useEffect(
     () => () => {
       (Object.values(t.current).forEach((l) => window.clearTimeout(l)), (t.current = {}));
@@ -567,7 +567,7 @@ function Jb(e) {
 function pA(e, t, n) {
   return t <= 0 ? 0 : (e / t) * n;
 }
-function K_(e, t, n, r, a, rawGain = 1) {
+function K_(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, rawGain = 1) {
   const o = r * 0.5;
   ((e.strokeStyle = a), (e.lineWidth = 1), e.beginPath());
   for (let i = 0; i < n; i += 1) {
@@ -598,7 +598,7 @@ function MGe(e, t, n, r) {
   return a;
 }
 /* __xenTaktPreview hoisted to src/rooms/02_lab_meter_and_parts.js for shared scope */
-function __xenDrawTaktPreview(e, t, n, r, a, i, pv) {
+function __xenDrawTaktPreview(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, i, pv) {
   const l = Math.max(1e-4, r.durationSec),
     X = (s) => ((s - r.startSec) / l) * t,
     N = Math.max(1, Math.round(pv.segments)),
@@ -675,7 +675,7 @@ function __xenDrawTaktPreview(e, t, n, r, a, i, pv) {
     e.fillText(txt, t - w - 7, 11);
   }
 }
-function wGe(e, t, n, r, a, o, i, pv, golden = false) {
+function wGe(e, t, n, r, a, /** @type {Xen.MaterialExport | null | undefined} */ o, i, pv, golden = false) {
   (e.clearRect(0, 0, t, n),
     (e.fillStyle = "#020617"),
     e.fillRect(0, 0, t, n),
@@ -798,7 +798,7 @@ function __xenP10CrossedDragThreshold(x0, x1) {
   return Math.abs(x1 - x0) >= 4;
 }
 const __XenForgeWaveformCache = new WeakMap();
-function __XenForgeWaveformEnvelope(asset, range, width) {
+function __XenForgeWaveformEnvelope(/** @type {Xen.SourceAsset} */ asset, range, width) {
   const old = __XenForgeWaveformCache.get(asset);
   if (
     old &&
@@ -1047,7 +1047,7 @@ function RGe(e) {
       )
     : !!(n?.fineLoopRange && n.fineLoopRange.durationSec > 0);
   playRenderRef.current = { t, n, a, r, waveActive, waveEd, hasActiveMask };
-  const drawOverviewPlayheadLine = (L, B, O, src, absSec) => {
+  const drawOverviewPlayheadLine = (/** @type {CanvasRenderingContext2D} */ L, B, O, src, absSec) => {
     if (absSec == null || !src || !(src.durationSec > 0)) return;
     if (absSec >= 0 && absSec <= src.durationSec) {
       const H = Math.round(pA(absSec, src.durationSec, B));
@@ -1059,7 +1059,7 @@ function RGe(e) {
         L.stroke());
     }
   };
-  const drawDetailPlayheadLine = (L, B, O, sel, absSec) => {
+  const drawDetailPlayheadLine = (/** @type {CanvasRenderingContext2D} */ L, B, O, sel, absSec) => {
     if (absSec == null || !sel) return;
     const vp = sel.detailViewport;
     if (!vp) return;
@@ -1073,7 +1073,7 @@ function RGe(e) {
         L.stroke());
     }
   };
-  const drawMeterPlayheadLine = (L, B, O, vp, activeRange, absSec) => {
+  const drawMeterPlayheadLine = (/** @type {CanvasRenderingContext2D} */ L, B, O, vp, activeRange, absSec) => {
     if (absSec == null || !vp || !activeRange) return;
     if (absSec >= activeRange.startSec && absSec <= pc(activeRange)) {
       const v = Math.round(((absSec - vp.startSec) / Math.max(1e-4, vp.durationSec)) * B);
@@ -1355,7 +1355,7 @@ function RGe(e) {
     }, [a, r, n, pvRev, waveEditorRevision, hasActiveMask]),
     P.useEffect(() => {
       if (!b || !t || !n) return;
-      const F = (B) => {
+      const F = (/** @type {Xen.PointerInput} */ B) => {
           if (b.pointerId != null && B.pointerId !== b.pointerId) return;
           const O = b.target === "overview" ? d.current : p.current;
           if (!O) return;
@@ -1435,7 +1435,7 @@ function RGe(e) {
       detailCursor: v,
       resetOverviewCursor: () => M("crosshair"),
       resetDetailCursor: () => w("crosshair"),
-      updateOverviewCursor: (F) => {
+      updateOverviewCursor: (/** @type {Xen.MouseInput} */ F) => {
         if (!t || !n) {
           M("crosshair");
           return;
@@ -1451,7 +1451,7 @@ function RGe(e) {
               : "crosshair"
         );
       },
-      updateDetailCursor: (F) => {
+      updateDetailCursor: (/** @type {Xen.MouseInput} */ F) => {
         if (!t || !n) {
           w("crosshair");
           return;
@@ -1463,7 +1463,7 @@ function RGe(e) {
           _ = hA(O, T, n.detailViewport.durationSec / Math.max(1, L.width));
         w(_ === "resize-start" || _ === "resize-end" ? "ew-resize" : "crosshair");
       },
-      beginOverviewDrag: (F) => {
+      beginOverviewDrag: (/** @type {Xen.PointerInput} */ F) => {
         if (F.button !== 0 || !t || !n) return;
         const L = F.currentTarget.getBoundingClientRect(),
           O = Jb((F.clientX - L.left) / Math.max(1, L.width)) * t.durationSec,
@@ -1479,7 +1479,7 @@ function RGe(e) {
           durationSec: T === "new" ? 0.15 : n.detailViewport.durationSec
         });
       },
-      beginDetailDrag: (F) => {
+      beginDetailDrag: (/** @type {Xen.PointerInput} */ F) => {
         if (F.button !== 0 || !t || !n) return;
         const L = F.currentTarget.getBoundingClientRect(),
           B = Jb((F.clientX - L.left) / Math.max(1, L.width)),
@@ -1506,7 +1506,7 @@ function fA(e) {
   const t = (e?.sourceAsset?.fileName || e?.label || "").trim();
   return t.replace(/\.[a-z0-9]{1,8}$/i, "").trim() || t || "Audio Selection";
 }
-function __f3562SameMask(a, b) {
+function __f3562SameMask(a, /** @type {Xen.SourceAsset} */ b) {
   if (!a || !b) return false;
   const close = (x, y) =>
     Math.abs(Number(x) - Number(y)) < 1 / Math.max(1, a.sampleRate || b.sampleRate || 48000);
@@ -1535,7 +1535,7 @@ function __xenForgeTimbreProvenanceP29({ runtime, activeLibraryId, rawAsset, mas
 function CGe(props) {
   const key = props.persistenceKey ?? null;
   const [attempt, retry] = P.useState(0),
-    [restoration, setRestoration] = P.useState({ key: null, status: "loading", error: null });
+    [restoration, setRestoration] = P.useState(/** @type {import('../ts/forge/labState').RestorationState} */ ({ key: null, status: "loading", error: null }));
   P.useEffect(() => {
     const controller = new AbortController();
     const releaseBootHold = window.__XenBoot?.isBooting?.()

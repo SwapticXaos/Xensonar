@@ -14,6 +14,7 @@
  * Zero DOM/window globals; compiled to `__XenTs_melodicPhraseBuilders`.
  */
 
+import type { ComposerNote } from '../melodic/composer';
 import {
   clampMinDurationUnits,
   clampUnit01,
@@ -157,8 +158,8 @@ function neighborDegree(degree: number, delta: number): number {
 }
 
 /** Legacy `Fi`: a new note with its own id, clamped to the pitch lines and normalized to the grid. */
-export function createLoopNote(state: PhraseComposerLike, note: LoopNoteRequest): MelodicNoteLike {
-  return normalizeMelodicNote<MelodicNoteLike>(state, {
+export function createLoopNote(state: PhraseComposerLike, note: LoopNoteRequest): ComposerNote {
+  return normalizeMelodicNote<ComposerNote>(state, {
     id: crypto.randomUUID(),
     trackId: note.trackId,
     channelIndex: Math.max(0, Math.min(resolvePitchLineCount(state) - 1, note.channelIndex)),

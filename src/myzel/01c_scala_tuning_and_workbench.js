@@ -309,14 +309,14 @@ function eie(e) {
       } else ie[Q] = ee.tuning;
       (T(ie), l(`${ti(F, ee.tuning)} loaded into slot ${Q + 1} geladen.`));
     },
-    G = (Q, showHud = true) => {
+    G = (/** @type {Xen.MouseInput} */ Q, showHud = true) => {
       const ne = E.updatePreviewFromDragEvent(Q);
       ne &&
         (Q.preventDefault(),
         showHud && M({ x: Q.clientX, y: Q.clientY }),
         x(Hy(ne.operation, ne.entryId)));
     },
-    j = (Q) => {
+    j = (/** @type {Xen.FieldInput} */ Q) => {
       const ne = E.getSession();
       if (!ne) return;
       const ee = E.getDropTarget();
@@ -330,7 +330,7 @@ function eie(e) {
     N = () => {
       (E.clearDrag(), g(null), x(""), M(null));
     },
-    W = (Q, ne, ee) => {
+    W = (/** @type {Xen.DragInput} */ Q, ne, ee) => {
       Q0(Q.dataTransfer);
       const ie = { source: "rack", tuning: ne, fromIndex: ee };
       (E.beginDrag({
@@ -340,7 +340,7 @@ function eie(e) {
       }),
         g(ie));
     },
-    V = (Q, ne) => {
+    V = (/** @type {Xen.DragInput} */ Q, ne) => {
       Q0(Q.dataTransfer);
       const ee = { source: "library", tuning: ne };
       (E.beginDrag({
@@ -538,7 +538,7 @@ function U6({
     P.useEffect(() => {
       if (!e) return;
       const se = document.body.style.overflow,
-        xe = (Be) => {
+        xe = (/** @type {Xen.KeyInput} */ Be) => {
           Be.key !== "Escape" &&
             [
               "ArrowUp",
@@ -641,7 +641,7 @@ function U6({
       "fixed inset-0 z-[160] flex items-start justify-center overflow-hidden bg-black/70 px-4 pb-4 pt-4 sm:pt-6",
     style: { zIndex: 2000 },
     onClick: r,
-    onKeyDownCapture: (se) => {
+    onKeyDownCapture: (/** @type {Xen.KeyInput} */ se) => {
       if ((se.stopPropagation(), se.key === "Escape")) {
         (se.preventDefault(), r());
         return;
@@ -785,7 +785,7 @@ function U6({
                 children: [
                   u.jsx("div", {
                     className: "min-h-0 space-y-3 overflow-y-auto pr-1",
-                    onWheelCapture: (se) => se.stopPropagation(),
+                    onWheelCapture: (/** @type {Xen.FieldInput} */ se) => se.stopPropagation(),
                     children: u.jsxs("div", {
                       className: "rounded border border-fuchsia-900/50 bg-fuchsia-950/20 p-3",
                       children: [
@@ -998,7 +998,7 @@ function U6({
                         }),
                         u.jsx("div", {
                           className: "min-h-0 flex-1 space-y-2 overflow-y-auto pr-1",
-                          onWheelCapture: (se) => se.stopPropagation(),
+                          onWheelCapture: (/** @type {Xen.FieldInput} */ se) => se.stopPropagation(),
                           children: U.map((se) => {
                             const xe = hc(se.value),
                               Be = G === se.value,
@@ -1070,7 +1070,7 @@ function U6({
                   }),
                   u.jsxs("div", {
                     className: "min-h-0 space-y-3 overflow-y-auto pr-1",
-                    onWheelCapture: (se) => se.stopPropagation(),
+                    onWheelCapture: (/** @type {Xen.FieldInput} */ se) => se.stopPropagation(),
                     children: [
                       u.jsxs("div", {
                         className: "rounded border border-fuchsia-900/50 bg-fuchsia-950/20 p-3",

@@ -627,7 +627,7 @@
    type:'text',class:'xwe-recipe-lib-input','data-xwe-recipe-name':'true',maxlength:'72',
    placeholder:'Recipe name (e.g. Warm Air Lift)…',
    'aria-label':'Material Recipe name',
-   onkeydown:ev=>{
+   onkeydown:(/** @type {Xen.KeyInput} */ ev)=>{
     ev.stopPropagation();
     if(ev.key==='Enter'){ev.preventDefault();void this.saveRecipeToLibrary(this.recipeNameInput.value)}
    },
@@ -745,7 +745,7 @@
    if(this._renamingLayerId===layer.id){
     const inp=$('input',{
      type:'text',class:'xwe-layer-rename','aria-label':`Rename ${layer.name}`,value:layer.name,maxlength:'36',
-     onkeydown:ev=>{
+     onkeydown:(/** @type {Xen.KeyInput} */ ev)=>{
       ev.stopPropagation();
       if(ev.key==='Enter'){ev.preventDefault();this.renameLayer(layer.id,inp.value)}
       else if(ev.key==='Escape'){ev.preventDefault();this._renamingLayerId=null;this.sync()}
@@ -758,7 +758,7 @@
     const nameBtn=$('button',{
      type:'button',class:'xwe-layer-name',title:'Click to select · double-click to rename',
      onclick:()=>this.selectLayer(layer.id),
-     ondblclick:ev=>{ev.stopPropagation();this._renamingLayerId=layer.id;this.sync()},
+     ondblclick:(/** @type {Xen.FieldInput} */ ev)=>{ev.stopPropagation();this._renamingLayerId=layer.id;this.sync()},
     },layer.name);
     main.append(nameBtn);
    }

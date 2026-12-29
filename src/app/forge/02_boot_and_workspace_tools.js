@@ -164,9 +164,9 @@ function g7(e, t, n) {
       beatsPerBar: n?.beatsPerBar ?? 4,
       bars: n?.bars ?? 4
     };
-  return e.map((i) => {
+  return e.map((/** @type {Xen.ComposerNote} */ i) => {
     const s = OL(i.lineId),
-      l = Number.isFinite(i.channelIndex) ? i.channelIndex : NL(i.stepId),
+      l = Number.isFinite(i.channelIndex) ? /** @type {number} */ (i.channelIndex) : NL(i.stepId),
       c = Math.max(0, Math.min(r, s >= 0 ? s : l >= 0 ? l : 0));
     return QS(o, { ...i, channelIndex: c, lineId: t[c]?.id ?? `line-${c}` });
   });
@@ -275,7 +275,7 @@ const {
 const HL = 96;
 /* UNKNOWN-GRID-01: a composer may carry a grid this library does not know (deleted, or never named).
    Its stored pitch lines are then the only truth: a new base transposes them, 12-EDO never replaces them. */
-function __mlTransposeStoredLines(e) {
+function __mlTransposeStoredLines(/** @type {Xen.LoopComposer} */ e) {
   const base = Math.max(30, Math.min(1200, Number.isFinite(e.baseHz) ? e.baseHz : 220));
   return e.pitchLines.map((line, index) => {
     const ratio = line.ratio ?? e.pitchSteps?.[index]?.ratio;
@@ -293,7 +293,7 @@ function __mlTuningOfLines(lines, baseHz) {
   };
   return sj().find((grid) => fits(grid.id))?.id ?? "unknown";
 }
-function th(e) {
+function th(/** @type {Xen.LoopComposer} */ e) {
   const t = !hc(e.tuning) && e.pitchLines?.length ? __mlTransposeStoredLines(e) : sR(e.tuning, e.baseHz),
     n = new Map((e.pitchLines ?? []).map((s, l) => [l, s.offsetCents])),
     r = t.map((s, l) => ({ ...s, offsetCents: n.get(l) ?? 0 })),
@@ -603,10 +603,12 @@ function US(e) {
   return Vp.find((t) => t.id === e)?.patternPresetId ?? "patternA";
 }
 // Built-in scores (02a) come first; every other composition preset uses the typed phrase motifs.
+/** Notes of a pattern preset for one track.
+ * @returns {Xen.ComposerNote[]} */
 function lR(trackId, patternPresetId, composer) {
-  return __xenHasBuiltinCompositionScore(composer.compositionPresetId)
+  return /** @type {any[]} */ (__xenHasBuiltinCompositionScore(composer.compositionPresetId)
     ? __xenBuildBuiltinCompositionNotes(composer.compositionPresetId, trackId, patternPresetId, composer)
-    : buildTrackPatternNotes(trackId, patternPresetId, composer);
+    : buildTrackPatternNotes(trackId, patternPresetId, composer));
 }
 const E7 = 32,
   Cp = { brushSize: 20, intensity: 0.4, hardness: 0.42, eraseMode: !1, morphMode: "push" },
@@ -623,6 +625,8 @@ const E7 = 32,
     "31edo": "octave",
     bp: "tritave"
   };
+/** An empty composer.
+ * @returns {Xen.LoopComposer} */
 function cR(e = il.barsInterpretation) {
   const r = sR("ji", 220);
   return {
@@ -648,7 +652,7 @@ function cR(e = il.barsInterpretation) {
     activeTrackIds: Vp.map((a) => a.id)
   };
 }
-function uR(e, t) {
+function uR(/** @type {Xen.ComposerTrack} */ e, t) {
   const n =
       Vp.find((a) => a.id === e.id) ??
       MELODIC_EXTRA_TRACKS.find((a) => a.id === e.id) ??
@@ -689,7 +693,7 @@ function __xenSampleSecToLengthSlider(seconds) {
 function __mlSampleAudibleBudget(input) {
   return __XenTs_melodicLoopDomain.computeSampleAudibleBudget(input);
 }
-function __mlApplyTapeRateEnvelope(param, baseRate, fields, noteStart, nominalDur) {
+function __mlApplyTapeRateEnvelope(/** @type {AudioParam} */ param, baseRate, fields, noteStart, nominalDur) {
   if (!fields?.length) {
     param.setValueAtTime(baseRate, noteStart);
     return;

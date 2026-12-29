@@ -228,7 +228,7 @@ function __XenLaneControls(/** @type {Record<string, any>} */ { params, update, 
               step: inputStep,
               value,
               disabled,
-              onPointerDown: (e) => {
+              onPointerDown: (/** @type {Xen.PointerInput} */ e) => {
                 if (label !== "Nudge" || !scopeKey?.startsWith("att:") || disabled) return;
                 const rect = e.currentTarget.getBoundingClientRect(),
                   span = Math.max(1, rect.width - 10);
@@ -912,7 +912,7 @@ const __XenRackLiveBarEdits = (() => {
       pending.set(spec.id, { ticket, promise });
     }
   }
-  function bufferFor(ctx, edit) {
+  function bufferFor(/** @type {BaseAudioContext} */ ctx, edit) {
     if (!ctx || ctx.state === "closed" || !edit?.pcm) return null;
     let byId = buffers.get(ctx);
     if (!byId) {
@@ -994,7 +994,7 @@ function __xenRackBarPlan(meta, front = 0, back = 0) {
 }
 /* XLRBE1 PURE END */
 /* LOOPREC-BARS-01: a compact picture of the loop region of the take (max of both channels), the same region the bar edit reads */
-function __xenLoopBarPeaks(buffer, source, n = 720) {
+function __xenLoopBarPeaks(/** @type {AudioBuffer} */ buffer, source, n = 720) {
   const rate = buffer.sampleRate,
     beats = Math.max(1, Math.round(Number(source.beatsPerBar) || 4)),
     start = Math.max(0, Math.round((Number(source.loopStartSec) || 0) * rate));
@@ -1045,7 +1045,7 @@ function __xenRackSeamFade(left, right, from, length, rate) {
   return f;
 }
 async function __xenRackRenderBarEdit(
-  buffer,
+  /** @type {AudioBuffer} */ buffer,
   source,
   front,
   back,
@@ -1151,7 +1151,7 @@ function __xenRackPhaseHandoff(old, edit, now) {
     retainsClock: true
   });
 }
-function __xenRackClickBar(ctx, bpm, beatsPerBar) {
+function __xenRackClickBar(/** @type {BaseAudioContext} */ ctx, bpm, beatsPerBar) {
   const rate = ctx.sampleRate,
     seconds = (beatsPerBar * 60) / bpm,
     frames = Math.max(64, Math.round(seconds * rate));
@@ -1489,7 +1489,7 @@ function __XenLoopBarMap({ bars, beatsPerBar, front, back, peaks, disabled, onEd
     const r = box.current.getBoundingClientRect();
     return Math.round(view.lo + ((clientX - r.left) / Math.max(1, r.width)) * span);
   };
-  const down = (edge, ev) => {
+  const down = (edge, /** @type {Xen.PointerInput} */ ev) => {
     if (disabled) return;
     ev.preventDefault();
     ev.stopPropagation();
@@ -1509,7 +1509,7 @@ function __XenLoopBarMap({ bars, beatsPerBar, front, back, peaks, disabled, onEd
     drag.current = null;
     setFrozen(null);
   };
-  const key = (edge, ev) => {
+  const key = (edge, /** @type {Xen.KeyInput} */ ev) => {
     const d = ev.key === "ArrowLeft" ? -1 : ev.key === "ArrowRight" ? 1 : 0;
     if (!d || disabled) return;
     ev.preventDefault();

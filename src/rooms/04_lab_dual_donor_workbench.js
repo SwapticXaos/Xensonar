@@ -105,7 +105,7 @@ function __f35637AutomaticRecipe(plan, sources) {
   };
   return __f35634Clean(recipe);
 }
-function __f35634PCM(asset, start = 0, duration = null) {
+function __f35634PCM(/** @type {Xen.SourceAsset | null | undefined} */ asset, start = 0, duration = null) {
   const pcm = asset?.monoSamples?.length ? asset.monoSamples : asset?.leftSamples?.length ? asset.leftSamples : null;
   const sampleRate = Number(asset?.sampleRate) || 0;
   if (!pcm || !sampleRate || sampleRate < 8e3) throw new Error("This source has no readable PCM.");
@@ -245,13 +245,13 @@ function __F35634Spectrum({ slot, source, regions, selected, onPick, onAdd, feat
     if (obs && canvas.current instanceof Element) obs.observe(canvas.current);
     return () => obs?.disconnect();
   }, []);
-  const point = (e) => {
+  const point = (/** @type {Xen.ClientPoint} */ e) => {
     const g = draw.current, c = canvas.current;
     if (!g || !c) return null;
     const b = c.getBoundingClientRect(), x = (e.clientX - b.left - g.left) / g.width, y = (e.clientY - b.top - g.top) / g.height;
     return { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) };
   };
-  const down = (e) => {
+  const down = (/** @type {Xen.PointerInput} */ e) => {
     if (!source || !editable || e.button !== 0) return;
     const p = point(e);
     if (!p) return;
@@ -265,7 +265,7 @@ function __F35634Spectrum({ slot, source, regions, selected, onPick, onAdd, feat
     if (!p) return;
     setDraft({ x0: Math.min(p.x, drag.current.x), x1: Math.max(p.x, drag.current.x), y0: Math.min(p.y, drag.current.y), y1: Math.max(p.y, drag.current.y) });
   };
-  const up = (e) => {
+  const up = (/** @type {Xen.PointerInput} */ e) => {
     if (!drag.current) return;
     const p = point(e);
     const start = drag.current;
@@ -305,9 +305,9 @@ function __F35635NumericMark({ slot, source, feature, onAdd, disabled }) {
 // 4. Dual Donor A + B Assembly Workbench Component
 // ============================================================================
 function __F35634DualWorkbench({ activeSource, visible = true }) {
-  const [plan, setPlan] = P.useState(__f35634Load), [library, setLibrary] = P.useState([]), [fetchError, setFetchError] = P.useState(""), [notice, setNotice] = P.useState(""), [sources, setSources] = P.useState({ A: null, B: null }), [loading, setLoading] = P.useState({ A: false, B: false }), [feature, setFeature] = P.useState({ A: "all", B: "all" }), [selected, setSelected] = P.useState({ A: null, B: null });
+  const [plan, setPlan] = P.useState(__f35634Load), [library, setLibrary] = P.useState([]), [fetchError, setFetchError] = P.useState(""), [notice, setNotice] = P.useState(""), [sources, setSources] = P.useState(/** @type {import('../ts/forge/labState').DonorPair<any>} */ ({ A: null, B: null })), [loading, setLoading] = P.useState({ A: false, B: false }), [feature, setFeature] = P.useState({ A: "all", B: "all" }), [selected, setSelected] = P.useState(/** @type {import('../ts/forge/labState').DonorPair<any>} */ ({ A: null, B: null }));
   const [refreshLibrary, setRefreshLibrary] = P.useState(0), [saved, setSaved] = P.useState(true), [activeLink, setActiveLink] = P.useState(null), [audition, setAudition] = P.useState(null);
-  const fileA = P.useRef(null), fileB = P.useRef(null), importRef = P.useRef(null), tokens = P.useRef({ A: 0, B: 0 }), intentEpoch = P.useRef(0), active = P.useRef(true), resolved = P.useRef({ A: null, B: null }), sessionAudio = P.useRef(/* @__PURE__ */ new Map()), preview = P.useRef({ ctx: null, node: null, gain: null, token: 0 }), buffers = P.useRef(/* @__PURE__ */ new WeakMap());
+  const fileA = P.useRef(null), fileB = P.useRef(null), importRef = P.useRef(null), tokens = P.useRef({ A: 0, B: 0 }), intentEpoch = P.useRef(0), active = P.useRef(true), resolved = P.useRef({ A: null, B: null }), sessionAudio = P.useRef(/* @__PURE__ */ new Map()), preview = P.useRef(/** @type {import('../ts/forge/labState').DonorPreview} */ ({ ctx: null, node: null, gain: null, token: 0 })), buffers = P.useRef(/* @__PURE__ */ new WeakMap());
   const [body, setBody] = P.useState(null), [bodySettings, setBodySettings] = P.useState({ duration: 2, strength: 0.8, balance: 0.5, balanceEnd: 0.5, alignment: "events" }), [bodyJob, setBodyJob] = P.useState({ busy: false, progress: 0, label: "" }), [audioSaved, setAudioSaved] = P.useState(""), [savedFigure, setSavedFigure] = P.useState(null), [savedWorkbench, setSavedWorkbench] = P.useState(null), [savedCombination, setSavedCombination] = P.useState(null);
   const [hydrated, setHydrated] = P.useState(false), [renderContext, setRenderContext] = P.useState(null);
   const [transferredKey, setTransferredKey] = P.useState(null), [actionFeedback, setActionFeedback] = P.useState(null), [carrierPreviewBusy, setCarrierPreviewBusy] = P.useState(false);

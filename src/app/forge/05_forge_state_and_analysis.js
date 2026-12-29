@@ -31,7 +31,7 @@ function wDe(e, keepStamp) {
 function RDe(e) {
   return { ...wDe(e), sourceAsset: null, sourceAssetContext: "none" };
 }
-function CDe(e, t) {
+function CDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ e, /** @type {() => Xen.ForgeWorkspace} */ t) {
   const clear = (reset) => {
     t().pushUndo();
     ++__f333RestoreBarrier;
@@ -81,7 +81,7 @@ function LO(e, t) {
     audioBufferDirty: true
   };
 }
-function PDe(set, get) {
+function PDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ set, /** @type {() => Xen.ForgeWorkspace} */ get) {
   const move = (from, to) => {
     const state = get();
     if (!state[from].length) return;
@@ -126,14 +126,15 @@ const __forgeMaterialExportNormalizers = {
   createDefaultMarkers: (segments) => yu(segments),
   sanitizeMarkers: (markers, segments) => nR(markers, segments)
 };
-function IDe(current, patch) {
+/** @returns {Xen.MaterialExport} */
+function IDe(/** @type {Xen.MaterialExport} */ current, /** @type {Partial<Xen.MaterialExport>} */ patch) {
   return __XenTs_forgeStateReducers.updateMaterialExportState(
     current,
     patch,
     __forgeMaterialExportNormalizers
   );
 }
-function FDe(set) {
+function FDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ set) {
   return {
     updateMaterialExport: (patch) => set((state) => ({ materialExport: IDe(state.materialExport, patch) })),
     setGuideMarker: (index, value) =>
@@ -162,7 +163,7 @@ function jDe(set) {
     setStampSelStart: (stampSelStart) => set({ stampSelStart })
   };
 }
-function VDe(set) {
+function VDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ set) {
   const R = __XenTs_forgeStateReducers;
   return {
     setActiveTool: (toolId) => set((state) => R.selectForgeToolPatch(state, toolId, qr)),
@@ -173,7 +174,7 @@ function VDe(set) {
 function WDe() {
   return __XenTs_forgeStateReducers.createInitialSourceAssetState();
 }
-function $De(set) {
+function $De(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ set) {
   return {
     setSourceAsset: (sourceAsset, context) =>
       set(() => {
@@ -291,7 +292,7 @@ function nNe(state) {
     audioBufferDirty: true
   };
 }
-function rNe(set) {
+function rNe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ set) {
   return {
     setViewPort: (patch) => set((state) => YDe(state, patch)),
     setIsPlaying: (isPlaying) => set({ isPlaying }),
@@ -332,6 +333,8 @@ function rNe(set) {
 const ns = 2048,
   sS = 512,
   Ar = 10;
+/** The Forge when it opens: an empty picture, nothing selected.
+ * @returns {import('../../ts/forge/forgeWorkspace').ForgeWorkspaceState} */
 function aNe() {
   return {
     spectralData: new ph(ns, sS),
@@ -385,6 +388,7 @@ function aNe() {
     stampSelStart: null
   };
 }
+/** @type {Xen.ForgeStore} */
 const pe = KLe((e, t) => ({
   ...aNe(),
   ...hDe(e),
@@ -440,7 +444,7 @@ function oNe() {
       e = { ...e, ...l };
       for (const c of [...t]) c();
     },
-    s = (l, c = l?.importStartSec, d = l?.importDurationSec) =>
+    s = (/** @type {Xen.SourceAsset | null | undefined} */ l, c = l?.importStartSec, d = l?.importDurationSec) =>
       !!l &&
       !!e.source &&
       l.monoSamples === e.source.monoSamples &&
@@ -786,7 +790,7 @@ function lNe(e, t, n) {
   }
   return i;
 }
-function uU(e, t, n) {
+function uU(/** @type {AudioBuffer} */ e, t, n) {
   const r = Math.max(0, Math.min(e.length, Math.floor(t))),
     a = Math.max(r, Math.min(e.length, Math.ceil(n)));
   if (a <= r) return 0;
@@ -1103,7 +1107,7 @@ function L0(e, t) {
     a
   );
 }
-function pNe(e, t, n, r, a, o, i, s, l) {
+function pNe(/** @type {BaseAudioContext} */ e, t, n, r, a, o, i, s, l) {
   const c = [],
     d = Da(r),
     p = cc(a),
@@ -1151,7 +1155,7 @@ function gU(e, t) {
     throw new Error("Invalid audio channels or sample rate");
   return globalThis.__XenWav.encodePcm16Blob(e, t);
 }
-function e0(e, t = 0.9) {
+function e0(/** @type {AudioBuffer} */ e, t = 0.9) {
   const n = e.getChannelData(0);
   let r = 0;
   for (let a = 0; a < n.length; a += 1) r = Math.max(r, Math.abs(n[a]));
@@ -1161,7 +1165,7 @@ function e0(e, t = 0.9) {
   }
   return e;
 }
-function fNe(e, t, n) {
+function fNe(e, /** @type {AudioBuffer} */ t, n) {
   const r = Math.max(1, n);
   if (t.length === r) return t;
   const a = e.createBuffer(1, r, t.sampleRate),
@@ -1179,7 +1183,7 @@ function fNe(e, t, n) {
   }
   return a;
 }
-function gNe(e, t, n = 0.92) {
+function gNe(/** @type {BaseAudioContext} */ e, t, n = 0.92) {
   const r = t.filter((l) => l.gain > 0 && l.buffer.length > 0);
   if (!r.length) return e.createBuffer(1, 1, e.sampleRate);
   const a = r[0].buffer.sampleRate,
@@ -1280,7 +1284,7 @@ function MNe(e, t, n) {
       break;
   return a.sort((o, i) => o - i);
 }
-function IR(e, t = Ar, n) {
+function IR(/** @type {Xen.SpectralGrid} */ e, t = Ar, n) {
   const document = __f333ReadCarrier(e);
   if (document) return __f333CarrierSkeleton(document, e, t);
   const r = { ...bNe, ...(n ?? {}) },

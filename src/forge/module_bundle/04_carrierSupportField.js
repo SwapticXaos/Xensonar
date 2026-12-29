@@ -10,7 +10,7 @@ const carrierContinuity_1 = require("./carrierContinuity");
 const supportBinHz = (bin, height) => 20 * 1000 ** (1 - bin / height);
 exports.supportBinHz = supportBinHz;
 const finiteAmplitude = (v) => Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
-function buildCarrierSupportPlan(grid, durationSec) {
+function buildCarrierSupportPlan(/** @type {Xen.SpectralGrid} */ grid, durationSec) {
 const { width, height } = grid;
 if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 2 || !(durationSec > 0))
 throw new Error("Invalid carrier canvas.");

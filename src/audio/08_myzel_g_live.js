@@ -42,7 +42,7 @@ function myzelGGateSweep(hold=0,ramp=3.4){
   if(myzelGLive&&!myzelGLive.disposed){myzelGGateApply(myzelGLive,hold,ramp);myzelGGatePending=null;return;}
   myzelGGatePending={hold,ramp,at:performance.now()};
 }
-function myzelGCreate(ctx,refs,destination){
+function myzelGCreate(/** @type {BaseAudioContext} */ ctx,refs,destination){
   if(refs.__myzelG?.ctx===ctx&&!refs.__myzelG.disposed)return refs;
   refs.__myzelG?.dispose();
   const nodes=[],sources=[];
@@ -187,7 +187,7 @@ function myzelGUpdate(ctx,refs,request){
   const g=refs.__myzelG;if(!g||g.ctx!==ctx||g.disposed)return;
   const now=ctx.currentTime,c=myzelGClamp,dt=c(now-g.lastUpdate,0,.25);g.lastUpdate=now;
   const active=!!(request.enabled&&request.mode==='installation'&&request.audible!==false);
-  const set=(param,value,seconds=.08)=>param.setTargetAtTime(value,now,seconds);
+  const set=(/** @type {AudioParam} */ param,value,seconds=.08)=>param.setTargetAtTime(value,now,seconds);
   if(!active){
     if(g.active){g.active=false;set(g.output.gain,0,.06);g.history.length=0;g.candidate=null;g.gestureEnergy=0;
       g.ballToneState={};g.lastControls={active:0,rootLevel:0,ballLevel:0,nodeLevel:0,ballToneLevel:0,ballToneHz:0,ballToneGate:0,webLevel:0,stages:[]};g.worklet?.port.postMessage(g.lastControls);}

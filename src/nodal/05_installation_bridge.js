@@ -61,12 +61,12 @@ function createNodalInstallationBackend({model, dsp, library, live}) {
             worker = new Worker(url); previewWorker = worker;
           }
           worker.onmessage = ({data}) => data.type === 'rendered' ? finish(null, data) : finish(new Error(data.message ?? 'Nodal preview render failed'));
-          worker.onerror = event => { event.preventDefault?.(); finish(new Error('Nodal preview rendering worker failed')); };
+          worker.onerror = (/** @type {Xen.FieldInput} */ event) => { event.preventDefault?.(); finish(new Error('Nodal preview rendering worker failed')); };
           worker.postMessage({plan, options: note, sampleRate});
         } catch (error) { finish(error); }
       });
     }
-    async function preview(instrument, note = {}) {
+    async function preview(/** @type {Xen.NodalInstrument} */ instrument, note = {}) {
       // Unlike the realtime loop transport, manual audition may be prepared offline:
       // worklet registration and admission cannot silently turn a click into silence.
       stopPreview(); const revision = generation;
@@ -183,13 +183,13 @@ function createNodalInstallationBackend({model, dsp, library, live}) {
     }
     function replace(instrument) {
       const normalized = model.normalize(instrument), extent = Math.max(config.width, config.height), old = ref.current.nodes;
-      ref.current.nodes = normalized.nodes.map(n => ({...old.find(o => String(o.residentId ?? o.id) === n.id),
+      ref.current.nodes = normalized.nodes.map(/** @type {Xen.NodalNode} */ n => ({...old.find(o => String(o.residentId ?? o.id) === n.id),
         residentId: n.id, label: n.label, x: config.width / 2 + (n.x - .5) * extent, y: config.height / 2 + (n.y - .5) * extent,
         freq: normalized.referenceHz * n.ratio * Math.pow(2, n.cents / 1200), ratio: n.ratio, tuningCents: 0, energy: 0,
         isCustomResident: true, residentMuted: n.muted}));
       restore(normalized); return capture();
     }
-    function checkpoint(entry) {
+    function checkpoint(/** @type {Xen.Props<'nodalInstrument'>} */ entry) {
       try { entry.nodalInstrument = capture(); status.error = null; }
       catch (error) { status.error = String(error.message); }
       return entry;
@@ -209,7 +209,7 @@ function createNodalInstallationBackend({model, dsp, library, live}) {
   function activate(ref, bridge) { current = bridge; ref.current.nodalBackend = bridge; }
   function deactivate(ref, bridge) { if (current === bridge) current = null; if (ref.current.nodalBackend === bridge) delete ref.current.nodalBackend; bridge.dispose(); }
   function checkpoint(ref, entry) { return attached.get(ref)?.checkpoint(entry) ?? entry; }
-  function restore(ref, entry) { if (entry.nodalInstrument) attached.get(ref)?.restore(entry.nodalInstrument); }
+  function restore(ref, /** @type {Xen.Props<'nodalInstrument'>} */ entry) { if (entry.nodalInstrument) attached.get(ref)?.restore(entry.nodalInstrument); }
   return Object.freeze({attach, activate, deactivate, checkpoint, restore, get current() { return current; }});
 }
 const __XenNodalInstallation = createNodalInstallationBackend({model: __XenNodalModel, dsp: __XenNodalDSP, library: __XenNodalLibrary, live: __XenNodalLive});
@@ -234,7 +234,7 @@ function nodalPersistedNodeFields(node) {
   }
   return out;
 }
-function nodalPersistedInstrument(entry) {
+function nodalPersistedInstrument(/** @type {{ nodalInstrument?: any }} */ entry) {
   if (entry.nodalInstrument == null) return {};
   try { return {nodalInstrument: __XenNodalModel.normalize(entry.nodalInstrument)}; }
   catch { return {}; } // Unsupported optional additions never invalidate a legacy constellation.

@@ -180,7 +180,7 @@ function uF(e, t, n, r, a) {
       ? true
       : ((rl.refreshed += 1), false);
 }
-function Io(e, t, n, r, a = false) {
+function Io(/** @type {AudioParam} */ e, t, n, r, a = false) {
   const o = a ? "target-cancel" : "target";
   return uF(_0.get(e), o, t, r, n)
     ? ((rl.skipped += 1), false)
@@ -199,7 +199,7 @@ function wo(e, t, n) {
       (rl.issued += 1),
       true);
 }
-function o2(e, t, n) {
+function o2(/** @type {AudioParam} */ e, t, n) {
   const r = "set-value-at-time";
   return uF(_0.get(e), r, t, 0, n)
     ? ((rl.skipped += 1), false)
@@ -300,7 +300,7 @@ const jn = (e) => clampNum(e, 0, 1),
     };
   },
   jY = (e = 1.6, t = 2048) => globalThis.__XenCurves.tanh(e, t, false),
-  Wz = (e, t, n = 2048) => {
+  Wz = (/** @type {BaseAudioContext} */ e, t, n = 2048) => {
     const r = t ?? e.createAnalyser();
     return (
       (r.fftSize = n),
@@ -474,7 +474,7 @@ const jn = (e) => clampNum(e, 0, 1),
       windowSeconds: t
     };
   },
-  VY = (e, t) => {
+  VY = (/** @type {BaseAudioContext} */ e, t) => {
     const n = e.createGain(),
       r = e.createGain(),
       a = e.createGain(),
@@ -795,7 +795,7 @@ const KY = (e, t) => {
     }
     return { rms: Math.sqrt(n / Math.max(1, t.length)), peak: r };
   },
-  $Y = (e) => {
+  $Y = (/** @type {BaseAudioContext} */ e) => {
     const t = e.createGain(),
       n = e.createGain(),
       r = e.createDynamicsCompressor();
@@ -1131,7 +1131,7 @@ const KY = (e, t) => {
   },
   Kz = /* @__PURE__ */ new WeakMap(),
   $z = (e = 0.5) => globalThis.__XenCurves.tanh(1 + e * 10, 2048, true),
-  eJ = (e, t, preparedInputs = null) => {
+  eJ = (/** @type {BaseAudioContext} */ e, t, preparedInputs = null) => {
     const n = e.createGain(),
       r = e.createBiquadFilter(),
       a = e.createBiquadFilter(),
@@ -1287,7 +1287,7 @@ const KY = (e, t) => {
     for (let s = 0; s < 8192; s += 1) r[s] = clampNum(r[s] / i, -1, 1);
     return r;
   },
-  aJ = (e, t, n, r) => {
+  aJ = (/** @type {BaseAudioContext} */ e, t, n, r) => {
     const a = e.createGain(),
       o = e.createGain(),
       i = e.createGain(),
@@ -1438,7 +1438,7 @@ const KY = (e, t) => {
         ((e.driveShaper.curve = ow(f, b)), (e.curveAmount = f), (e.curveAsymmetry = b)));
     cache.ready = true;
   },
-  iJ = (e, t) => {
+  iJ = (/** @type {BaseAudioContext} */ e, t) => {
     const n = e.createGain(),
       r = e.createGain(),
       a = e.createBiquadFilter(),
@@ -1569,7 +1569,7 @@ const KY = (e, t) => {
   },
   dJ = (e) => e === Cx.down || e === Cx.up,
   mJ = (e) => (e === Cx.down ? 1 : e === Cx.up ? -1 : null),
-  __xenWindowShiftDir = (e) => {
+  __xenWindowShiftDir = (/** @type {Xen.KeyInput | null | undefined} */ e) => {
     const d = mJ(e?.code);
     if (d !== null) return d;
     const c = e?.code;
@@ -1583,14 +1583,14 @@ const KY = (e, t) => {
   },
   pJ = (e) => lJ.includes(e),
   hJ = (e) => cJ.includes(e),
-  fJ = (e) => e.key === "AltGraph" || e.code === "ControlRight",
+  fJ = (/** @type {Xen.KeyInput} */ e) => e.key === "AltGraph" || e.code === "ControlRight",
   gJ = (e) => (e.code === "ControlRight" ? -1 : 1),
   Jz = (e) => e.toLowerCase(),
   bJ = (e) => new Map(e.map((t, n) => [Jz(t), n])),
   yJ = (e, t) => (e < 0 || t <= 0 ? e : t - 1 - e),
   SJ = (e, t) => t.get(Jz(e)) ?? -1,
   vJ = (e) => new Map(e.map((t, n) => [t, n])),
-  AJ = (e, t, n) => n.get(e.code) ?? SJ(e.key, t),
+  AJ = (/** @type {Xen.KeyInput} */ e, t, n) => n.get(e.code) ?? SJ(e.key, t),
   dF = "xensonar:grid-tuning-library:v2",
   AP = "xensonar:grid-tuning-library-updated",
   mF = "xensonar:grid-tuning-active-rack:v1",
@@ -1680,7 +1680,7 @@ function __xenNormalizeResonanceKey(event) {
 /* XEN-HOTKEY-KBD-V1 END */
 /* HKE1: third row maps to the existing melodic keyboard pitch path.
    Only selected in keyboard-extension mode. Physical positions match 12 DE/EN keys. */
-function __xenThirdKeyboardRowIndex(event) {
+function __xenThirdKeyboardRowIndex(/** @type {Xen.KeyInput} */ event) {
   const suffix = __XenKeyboardLayout.getSnapshot() === "en" ? "Slash" : "Backslash";
   const codes = [
     "KeyA",
@@ -2599,8 +2599,10 @@ const mu = 1100,
     }
     return e;
   },
+  /** Own copy of the overtone mix of every drone preset.
+   * @returns {Record<string, import('../ts/live/liveState').OvertoneMix>} */
   pj = (e) => {
-    const t = {};
+    const t = /** @type {Record<string, any>} */ ({});
     for (const n of dg) t[n.value] = { ...e[n.value] };
     return t;
   },

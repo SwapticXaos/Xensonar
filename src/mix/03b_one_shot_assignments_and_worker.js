@@ -350,7 +350,7 @@ const __XenOneShotAudio = (() => {
   };
   const SOURCE_BUDGET = 24 * 1024 * 1024,
     VARIANT_BUDGET = 48 * 1024 * 1024;
-  const pcmBytes = (buffer) => (buffer ? buffer.length * buffer.numberOfChannels * 4 : 0);
+  const pcmBytes = (/** @type {AudioBuffer} */ buffer) => (buffer ? buffer.length * buffer.numberOfChannels * 4 : 0);
   const memoryBound = (map, budget, getSize, maxCount) => {
     let bytes = 0;
     for (const v of map.values()) bytes += getSize(v);
@@ -1345,7 +1345,7 @@ self.onmessage=e=>{
     (["instrumentSample", "instrumentRendered"].includes(item.kind) ? 1 : 0.72) *
     Math.max(0, Math.min(2, Number(item.volume ?? 1)));
   const panValue = (item) => Math.max(-1, Math.min(1, Number(item.pan ?? 0)));
-  function mix(ctx, destination, at, item, end) {
+  function mix(/** @type {BaseAudioContext} */ ctx, destination, at, item, end) {
     const gain = ctx.createGain(),
       pan = ctx.createStereoPanner(),
       volume = volumeValue(item);
@@ -1360,7 +1360,7 @@ self.onmessage=e=>{
 
   // PCMR-03: silent settings do not address active voices. The live EQ owner
   // retains its expressly live behavior; these three settings do not.
-  function firePrepared(item, t, data, sessionId = null, /** @type {{ ctx: any; destination: any; } | null} */ previewPort = null) {
+  function firePrepared(item, t, data, sessionId = /** @type {string | null} */ (null), /** @type {{ ctx: any; destination: any; } | null} */ previewPort = null) {
     // Live trigger keeps its original guarded port. Only Meta preview supplies the
     // existing independent PCM audition AudioContext and destination.
     // PCMR-05: reject an unprepared voice *before* reserving its EQ route.
@@ -1498,7 +1498,7 @@ self.onmessage=e=>{
     firePrepared(item, t, data, null, { ctx, destination: ctx.destination });
     return { ok: true, message: "▶ " + item.name + " · independent Fill preview" };
   }
-  async function trigger(item, sessionId = null) {
+  async function trigger(item, sessionId = /** @type {string | null} */ (null)) {
     // Trigger is a pure ready-PCM lookup. A cold fill starts background preparation
     // but MUST NOT await a renderer in the time-critical input-handler path.
     const t = clock(),

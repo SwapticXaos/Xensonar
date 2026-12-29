@@ -3,7 +3,7 @@
 const __resonancePointerMotionOwners=new WeakMap();
 function __flushResonancePointerMotion(ref){__resonancePointerMotionOwners.get(ref)?.flush();}
 function __cancelResonancePointerMotion(ref){__resonancePointerMotionOwners.get(ref)?.cancel();}
-function __resonancePointerMotionFor(config){
+function __resonancePointerMotionFor(/** @type {Xen.Props<'nexusRefs'>} */ config){
   const ref=config.nexusRefs;
   let owner=__resonancePointerMotionOwners.get(ref);
   if(owner){owner.configure(config);return owner;}

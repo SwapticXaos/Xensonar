@@ -125,6 +125,10 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
 
   | Area | File in `src/ts/` | Structures |
   | --- | --- | --- |
+  | **Vocabulary** | `xen.d.ts` | short names (`Xen.…`) for everything below that several parts share |
+  | React | `runtime/react.d.ts`, `runtime/props.d.ts` | elements, hooks, input events; shared state a component is given |
+  | Live Room | `live/liveState.d.ts`, `live/entrophonLane.d.ts` | parameters (what is set) → graph (what sounds now): drones, mycelium, bodies, agents, waves; Entrophon lane |
+  | Melodic Loop | `melodic/composer.d.ts` | composer → tracks → notes |
   | Spectral Paint | `wave/spectralPaint.d.ts` | analysis → layout → session (layers, render) → stroke; harmony voices |
   | Wave Editor | `wave/waveEditor.d.ts`, `wave/waveStructure.d.ts`, `wave/wave.d.ts` | edit operation, rhythm steps (detected → grouped), band levels (measured → corrected), core and DSP API |
   | Drums | `live/drumMachine.d.ts` | grid, selection, live edit |
@@ -132,9 +136,11 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
   | Sessions | `live/sessionStore.d.ts` | open work → saved palette → archive; active session (what sounds now) |
   | DJ Mix Stage | `live/djStage.d.ts` | stage state, stored mixes, deck EQ |
   | Lane output | `live/laneChain.d.ts` | source → pitch → gain → pan → EQ → bus |
-  | Recorders | `live/recording.d.ts` | phase, spill-over to disk, stem taps |
-  | Spectral Forge | `forge/forgeState.d.ts` | source → figure → preview, Navigator selection, stamps |
-  | Nodal | `nodal/nodalVoice.d.ts` | sounding voice, hold capture |
+  | Recorders | `live/recording.d.ts`, `runtime/recorderState.d.ts` | phase, spill-over to disk, stem taps; what the recorder shows |
+  | Spectral Forge | `forge/forgeWorkspace.d.ts` | the whole store: picture, tools, stamps, carrier, what came in and what leaves |
+  | | `forge/forgeState.d.ts`, `forge/previewMachine.d.ts`, `forge/labState.d.ts` | source → figure → preview, Navigator selection; preview phases; Lab panels |
+  | Nodal | `nodal/instrument.d.ts`, `nodal/nodalVoice.d.ts` | instrument → nodes, edges, material, articulation; sounding voice, hold capture |
+  | Multitrack | `multitrack/multitrack.d.ts` | project → tracks → clips |
   | Package Station | `runtime/packageStation.d.ts` | archive scope, plan, visitor, undo |
   | Jobs | `runtime/job.d.ts` | signal, check, progress; worker job; field compile request |
 

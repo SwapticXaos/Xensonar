@@ -27,6 +27,13 @@ interface AudioBufferSourceNode {
 }
 interface GainNode {
   __fadingOut?: boolean;
+  /** Of a balance panner: this gain is its input. */
+  __xenPanOutput?: AudioNode;
+  __xenBalancePan?: any;
+  /** Bus of a root-follow run (openRflBus). */
+  __f49BoundaryPending?: boolean;
+  __f49VolumeTarget?: number;
+  __f49DCGuard?: BiquadFilterNode;
   __f49PreviewMaster?: any;
   /** Equalizer of the lane this gain belongs to. */
   __xenEQDevice?: any;
@@ -89,3 +96,7 @@ declare const process: any;
 /** Chunks publish these on the global object; other chunks read them by their bare name. */
 declare var __XenForgeRawGain: any;
 declare var __audioCarrierAnalysisFactory: any;
+interface MediaStreamAudioDestinationNode {
+  /** Where the PCM recorder taps the same signal. */
+  __xenPcmTap?: any;
+}

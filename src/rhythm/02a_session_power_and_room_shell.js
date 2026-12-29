@@ -111,7 +111,7 @@ function Tce(e) {
   }
   return gg({ ...t, order: o });
 }
-function Lce(e) {
+function Lce(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ e) {
   const {
       nParamsUI: t,
       updateNParams: n,
@@ -217,17 +217,17 @@ function Lce(e) {
       const oe = nM({ drumPatterns: a, exportedDrumConfigs: r, state: ie })[0] ?? null;
       oe && F?.id === ee && O(oe);
     },
-    j = (ee, ie) => {
+    j = (/** @type {Xen.DragInput} */ ee, ie) => {
       ((ee.dataTransfer.effectAllowed = "move"),
         ee.dataTransfer.setData("text/plain", ie),
         Q0(ee.dataTransfer),
         R(ie),
         I(""));
     },
-    N = (ee, ie, de) => {
+    N = (/** @type {Xen.DragInput} */ ee, ie, de) => {
       (ee.preventDefault(), (ee.dataTransfer.dropEffect = "move"), I(Hy(de, ie)));
     },
-    W = (ee, ie, de, oe, ue) => {
+    W = (/** @type {Xen.DragInput} */ ee, ie, de, oe, ue) => {
       ee.preventDefault();
       const fe = ue || w || ee.dataTransfer.getData("text/plain");
       (R(""),
@@ -306,17 +306,17 @@ function Lce(e) {
           __xenBassTimbreCapture(currentClip.timbre))
       });
     },
-    handleBassClipDragStart: (ee, ie) => {
+    handleBassClipDragStart: (/** @type {Xen.DragInput} */ ee, ie) => {
       ((ee.dataTransfer.effectAllowed = "move"),
         ee.dataTransfer.setData("text/plain", ie),
         Q0(ee.dataTransfer),
         y(ie),
         A(""));
     },
-    handleBassClipDragOver: (ee, ie, de) => {
+    handleBassClipDragOver: (/** @type {Xen.DragInput} */ ee, ie, de) => {
       !g || g === ie || (ee.preventDefault(), (ee.dataTransfer.dropEffect = "move"), A(Hy(de, ie)));
     },
-    handleBassClipDrop: (ee, ie, de) => {
+    handleBassClipDrop: (/** @type {Xen.DragInput} */ ee, ie, de) => {
       ee.preventDefault();
       const oe = g || ee.dataTransfer.getData("text/plain");
       (y(""),
@@ -328,7 +328,7 @@ function Lce(e) {
     }
   };
 }
-function Bce({
+function Bce(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
   nParamsUI: e,
   updateNParams: t,
   onOpenForgeRoom: n,
@@ -512,7 +512,7 @@ function Bce({
     ]
   });
 }
-function Dce(e, t) {
+function Dce(/** @type {CanvasRenderingContext2D} */ e, t) {
   e.clearRect(0, 0, t.width, t.height);
   const n = t.entities.filter((a) => a.kind === "ji-node"),
     r = t.entities.find((a) => a.kind === "oscillator-ball");
@@ -566,7 +566,7 @@ function Nce({
     i = P.useRef(null),
     s = P.useRef(null),
     lastSigRef = P.useRef(""),
-    [l, c] = P.useState({ width: e, height: t, entities: [] });
+    [l, c] = P.useState({ width: e, height: t, entities: /** @type {any[]} */ ([]) });
   (P.useEffect(() => {
     const p = o.current;
     if (!p) return;
@@ -609,7 +609,7 @@ function Nce({
   }, [r, n, t, e, a]),
     P.useEffect(() => {
       if (!a || !n) return;
-      const p = (b) => {
+      const p = (/** @type {Xen.ClientPoint} */ b) => {
           const g = s.current,
             y = i.current?.getBoundingClientRect();
           !g || !y || n.onNodeDragMove?.(g, b.clientX, b.clientY, y);
@@ -671,7 +671,7 @@ function Nce({
     ]
   });
 }
-function __f447TogglePower(e) {
+function __f447TogglePower(/** @type {Xen.Props<'nexusRefs' | 'updateNParams'>} */ e) {
   const owner = e.nexusRefs;
   if (owner.__f447PowerPromise) {
     // POWER D3: a second trusted click rescues a pending POWER init too.
@@ -1350,7 +1350,7 @@ function $ce(e) {
 function Xce(e) {
   return e === "RESONANCE" || e === "MAIN" || e === "NEXUS";
 }
-function Yce(e) {
+function Yce(/** @type {Xen.Props<'nParamsUI' | 'updateNParams' | 'nexusRefs'>} */ e) {
   const t = () => {
     e.quantizeAnchorRef.current = null;
   };
@@ -1423,7 +1423,7 @@ function Yce(e) {
     onOpenInstallationRoom: e.openInstallationTopologyRoom
   };
 }
-function Jce(e) {
+function Jce(/** @type {Xen.Props<'nParamsUI' | 'updateNParams' | 'nexusParamsRef'>} */ e) {
   const wave = {
     preset: e.waveSoundPreset,
     enabled: e.waveSoundEnabled,
@@ -1515,7 +1515,7 @@ function Jce(e) {
     hexToRgba: e.hexToRgba
   };
 }
-function Zce(e) {
+function Zce(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ e) {
   return {
     nParamsUI: e.nParamsUI,
     updateNParams: e.updateNParams,

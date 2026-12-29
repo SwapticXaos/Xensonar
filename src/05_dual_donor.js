@@ -101,7 +101,7 @@ async function __xenStarterRenderDemo(){
   // Existing legacy audio remains available to Material Track. Migration only rebinds RFL.
   const stored=entry?await Uhe(QT,id,'Failed to verify starter material'):null;
   if(!stored?.blob||stored.blob.size<=44){
-   const rendered=await VR({loopComposer:loop,materialExport:{name,bpm:108}});
+   const rendered=await VR(/** @type {any} */ ({loopComposer:loop,materialExport:{name,bpm:108}}));
    const meta=I9e({material:{name,role:'loop',bpm:108},loopComposer:loop,rendered,handoff:{}});
    const pkg=$M('canonical-forge-bridge',Ly(meta,rendered.blob));
    entry=await __registerDurableMaterial({...pkg,id,rootFollowPreferred:true});

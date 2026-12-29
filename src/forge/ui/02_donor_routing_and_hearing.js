@@ -192,7 +192,7 @@ function __createDonorRoutingF317(runtime, rawPlayer, engine) {
   };
 }
 
-function __donorSampleBufferF317(context, source, isCancelled = () => false) {
+function __donorSampleBufferF317(context, /** @type {Xen.SourceAsset} */ source, isCancelled = () => false) {
   if (isCancelled()) throw new DOMException("Donor preview cancelled.", "AbortError");
   const sr = source.sampleRate,
     start = Math.floor(source.importStartSec * sr),
@@ -203,10 +203,10 @@ function __donorSampleBufferF317(context, source, isCancelled = () => false) {
     source.leftSamples && source.rightSamples && source.leftSamples !== source.rightSamples;
   const buffer = context.createBuffer(stereo ? 2 : 1, length, sr);
   buffer.copyToChannel(
-    (stereo ? source.leftSamples : source.monoSamples).subarray(start, start + length),
+    /** @type {Float32Array} */ (stereo ? source.leftSamples : source.monoSamples).subarray(start, start + length),
     0
   );
-  if (stereo) buffer.copyToChannel(source.rightSamples.subarray(start, start + length), 1);
+  if (stereo) buffer.copyToChannel(/** @type {Float32Array} */ (source.rightSamples).subarray(start, start + length), 1);
   return buffer;
 }
 const __ForgeDonorRoutingF317 = __createDonorRoutingF317(Vt, Id, xt);
@@ -759,7 +759,7 @@ function W6e(e, t) {
   const a = r.reduce((o, i) => o + i, 0) / r.length;
   return Math.max(0, Math.min(1, 1 - a * 5));
 }
-function n$(e, t = 0, n, r = 55, a = 210) {
+function n$(/** @type {AudioBuffer} */ e, t = 0, n, r = 55, a = 210) {
   const o = e.sampleRate,
     i = Math.floor(t * o),
     l = (n ? Math.min(Math.floor(n * o), e.length) : e.length) - i,
@@ -834,7 +834,7 @@ function n$(e, t = 0, n, r = 55, a = 210) {
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
-function Q6e(e) {
+function Q6e(/** @type {Xen.SourceAsset} */ e) {
   return {
     sampleRate: e.sampleRate,
     length: e.monoSamples.length,
@@ -1242,10 +1242,10 @@ const LGe = [
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
-const WGe = (e) => {
+const WGe = (/** @type {Xen.FieldInput} */ e) => {
     e.currentTarget.blur();
   },
-  gA = { onPointerUp: WGe, onMouseUp: (e) => e.currentTarget.blur() },
+  gA = { onPointerUp: WGe, onMouseUp: (/** @type {Xen.FieldInput} */ e) => e.currentTarget.blur() },
   qGe = [
     { label: "∿ Sinus", mix: { sine: 1, sawtooth: 0, square: 0, triangle: 0 } },
     { label: "⩘ Sawtooth", mix: { sine: 0, sawtooth: 1, square: 0, triangle: 0 } },
@@ -1370,7 +1370,7 @@ function rHe(e) {
         }
       );
     }, [n]));
-  const o = (s) => {
+  const o = (/** @type {Xen.MouseInput} */ s) => {
       const l = s.currentTarget.getBoundingClientRect();
       return QM((s.clientX - l.left) / Math.max(1, l.width));
     },
@@ -1432,7 +1432,7 @@ function ez(e) {
       ? "Reinschieben"
       : "";
 }
-function tz(e) {
+function tz(/** @type {Xen.MouseInput} */ e) {
   const t = e.currentTarget.getBoundingClientRect(),
     n = e.clientY - t.top;
   return n < t.height * 0.28 ? "insert-before" : n > t.height * 0.72 ? "insert-after" : "swap";
@@ -1669,7 +1669,7 @@ function Hn(e) {
         max: e.max,
         step: e.step,
         value: e.value,
-        onChange: (t) => e.onChange(Number(t.currentTarget.value)),
+        onChange: (/** @type {Xen.FieldInput} */ t) => e.onChange(Number(t.currentTarget.value)),
         className: "mt-1 w-full accent-cyan-400"
       }),
       e.warning

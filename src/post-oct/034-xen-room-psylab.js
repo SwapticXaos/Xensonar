@@ -404,7 +404,7 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
 /*PSY-WORKLET-END*/
 const moduleCode=()=>'('+psyLabWorkletModule.toString()+')('+JSON.stringify(RANGES.lo)+','+JSON.stringify(RANGES.hi)+','+JSON.stringify(RANGES.def)+');';
 const moduleReady=new WeakMap();
-function loadModule(ctx){let job=moduleReady.get(ctx);if(job)return job;
+function loadModule(/** @type {BaseAudioContext} */ ctx){let job=moduleReady.get(ctx);if(job)return job;
  job=(async()=>{const code=moduleCode();
   try{
    if(typeof __xenAddWorkletModule==='function')await __xenAddWorkletModule(ctx,code);
@@ -477,7 +477,7 @@ async function fxRender({channels,sampleRate,params,res,mix=1}){
  const out=await ctx.startRendering();return channels.map((_,c)=>new Float32Array(out.getChannelData(channels.length===1?0:c)))}
 /* FX-NET-02: a Psy Lab patch chain as a live (or offline) BUS for other hosts: a stable input gain; the worklet attaches once the module is loaded
    (`ready`); set() moves params / resonator pitches without rebuilding; dispose() ends the processor. */
-function fxBus(ctx,{params,res,dest}){const input=ctx.createGain();let node=null,dead=false;const cur={params:params.slice(),res:(res&&res.length?res:[220]).slice()};
+function fxBus(/** @type {BaseAudioContext} */ ctx,{params,res,dest}){const input=ctx.createGain();let node=null,dead=false;const cur={params:params.slice(),res:(res&&res.length?res:[220]).slice()};
  const ready=loadModule(ctx).then(()=>{if(dead)return;node=new AudioWorkletNode(ctx,'xen-psylab-v1',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:{params:cur.params.slice(),res:cur.res.slice(),fxIn:true}});input.connect(node);node.connect(dest)});
  return {input,ready,set(p2,r2){if(p2)cur.params=p2.slice();if(r2&&r2.length)cur.res=r2.slice();if(node){if(p2)node.port.postMessage({t:'all',v:cur.params});if(r2&&r2.length)node.port.postMessage({t:'res',hz:cur.res})}},
   dispose(){dead=true;try{input.disconnect()}catch{}try{node?.port.postMessage({t:'dispose'});node?.disconnect()}catch{}}}}

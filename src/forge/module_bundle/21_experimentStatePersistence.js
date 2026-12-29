@@ -32,7 +32,7 @@ monoLen,
 hash,
 ].join('|');
 }
-function stripDerivedAudioAsset(asset) {
+function stripDerivedAudioAsset(/** @type {Xen.SourceAsset} */ asset) {
 const base = {
 kind: 'audio',
 fileName: asset.fileName,

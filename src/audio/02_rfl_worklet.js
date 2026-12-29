@@ -291,7 +291,7 @@ const {
   holdRootUnderPressure
 } = __XenTs_rootFollowCrisisPolicy;
 
-function aW(e) {
+function aW(/** @type {BaseAudioContext} */ e) {
   if (typeof Blob > "u" || typeof URL > "u" || typeof URL.createObjectURL !== "function") {
     return "blob-url-unavailable";
   }
@@ -307,7 +307,7 @@ function Ube(e) {
   return URL.createObjectURL(t);
 }
 
-async function oW(e, t) {
+async function oW(/** @type {BaseAudioContext} */ e, t) {
   if (typeof __xenAddWorkletModule === "function") return __xenAddWorkletModule(e, t);
   const n = Ube(t);
   try {

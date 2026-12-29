@@ -52,7 +52,7 @@
           onclick: () => this.setTool(this.tool === id && id !== "select" ? "select" : id)
         });
         if (id === "morph")
-          b.addEventListener("dblclick", (e) => {
+          b.addEventListener("dblclick", (/** @type {Xen.FieldInput} */ e) => {
             e.preventDefault();
             if (this.tool !== "morph") this.setTool("morph");
             this.cycleMorphCursor();
@@ -99,7 +99,7 @@
         onclick: () => this.onLoupeBtnClick()
       });
       this.loupeBtn.innerHTML = ICONS.loupe;
-      this.loupeBtn.addEventListener("contextmenu", (e) => {
+      this.loupeBtn.addEventListener("contextmenu", (/** @type {Xen.FieldInput} */ e) => {
         e.preventDefault();
         this.toggleLoupePopover();
       });
@@ -168,7 +168,7 @@
       if (pushModeBtn) {
         pushModeBtn.dataset.xweBaseTitle =
           "Drag: the spectrum under the brush follows the pointer in time and frequency (Shift: frequency only) · Hold Space: elastic Lift — the part under the brush is pulled out like a rubber band (its ends stay attached) and passes OVER the other lines, which stay (Alt at the start: copy)";
-        pushModeBtn.addEventListener("dblclick", (e) => {
+        pushModeBtn.addEventListener("dblclick", (/** @type {Xen.FieldInput} */ e) => {
           e.preventDefault();
           this.morphMode = "push";
           this.morphAxis = "free";
@@ -224,7 +224,7 @@
         });
         if (id === "free") {
           b.dataset.xweBaseTitle = title;
-          b.addEventListener("dblclick", (e) => {
+          b.addEventListener("dblclick", (/** @type {Xen.FieldInput} */ e) => {
             e.preventDefault();
             this.morphAxis = "free";
             this.cycleMorphCursor();
@@ -1196,7 +1196,7 @@
         "data-xwe-tip-curve": "true",
         title: "Your brush curve: drag the points (left = centre of the tip, right = rim)"
       }));
-      const pick = (e) => {
+      const pick = (/** @type {Xen.ClientPoint} */ e) => {
         const r = cv.getBoundingClientRect(),
           x = (e.clientX - r.left) / r.width,
           y = 1 - (e.clientY - r.top) / r.height,
@@ -1206,7 +1206,7 @@
         this.refreshCustomIcon();
         this.requestDraw();
       };
-      cv.addEventListener("pointerdown", (e) => {
+      cv.addEventListener("pointerdown", (/** @type {Xen.PointerInput} */ e) => {
         e.preventDefault();
         cv.setPointerCapture?.(e.pointerId);
         pick(e);
@@ -1783,7 +1783,7 @@
         canvas.setAttribute("aria-valuenow", String(index + 1));
         canvas.setAttribute("aria-valuetext", label.textContent);
       };
-      const pick = (e) => {
+      const pick = (/** @type {Xen.ClientPoint} */ e) => {
         const rect = canvas.getBoundingClientRect(),
           x = ((e.clientX - rect.left) * 1600) / rect.width,
           y = ((e.clientY - rect.top) * 120) / rect.height;
@@ -1804,7 +1804,7 @@
       };
       canvas.addEventListener("pointermove", pick);
       canvas.addEventListener("pointerdown", pick);
-      canvas.addEventListener("keydown", (e) => {
+      canvas.addEventListener("keydown", (/** @type {Xen.KeyInput} */ e) => {
         const next = {
           ArrowRight: index + 1,
           ArrowLeft: index - 1,
@@ -2071,7 +2071,7 @@
       this.syncGridPreviewUI();
     }
     gridCacheKey(
-      doc,
+      /** @type {Xen.WaveDocument} */ doc,
       a,
       b,
       grid,

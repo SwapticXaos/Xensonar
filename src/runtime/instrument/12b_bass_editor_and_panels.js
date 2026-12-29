@@ -30,7 +30,7 @@ function WG({ label: e, value: t, onChange: n }) {
     ]
   });
 }
-function uce({
+function uce(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
   activeName: e,
   nParamsUI: t,
   updateNParams: n,
@@ -142,11 +142,11 @@ function uce({
     U = o.find((ce) => ce.id === i) ?? null,
     H = new Set(V && V.operation !== "swap" ? V.highlightedEntryIds : []),
     q = Cw(),
-    K = (ce, showHud = true) => {
+    K = (/** @type {Xen.ClientPoint} */ ce, showHud = true) => {
       const ge = q.updatePreviewFromDragEvent(ce);
       ge && (showHud && c({ x: ce.clientX, y: ce.clientY }), p(ce, ge.entryId, ge.operation));
     },
-    Y = (ce) => {
+    Y = (/** @type {Xen.FieldInput} */ ce) => {
       if (!q.getSession()) return;
       const Ce = q.getDropTarget();
       if ((c(null), !Ce)) {
@@ -1640,7 +1640,7 @@ function qG(e, t, n) {
 function C0(e) {
   return e.overrides?.[e.laneId] ?? e.globalKit;
 }
-function mce({ nParamsUI: e, updateNParams: t, drumKits: n, drumLaneKitOverrides: r }) {
+function mce(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ { nParamsUI: e, updateNParams: t, drumKits: n, drumLaneKitOverrides: r }) {
   return u.jsxs("div", {
     className: "rounded border border-neutral-800 bg-neutral-950/60 p-3 space-y-3 text-neutral-300",
     children: [

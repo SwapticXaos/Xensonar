@@ -385,7 +385,7 @@ function __XenPresetPopover({
     close();
     anchorRef.current?.focus({ preventScroll: true });
   };
-  const key = (e) => {
+  const key = (/** @type {Xen.KeyInput} */ e) => {
     e.stopPropagation();
     if (e.key === "Escape") {
       e.preventDefault();
@@ -1244,7 +1244,7 @@ function __XenFillSafeSlider({ sessionId, role, index, item, field, label, min, 
   };
   // While dragging: pure DOM data, no Session transaction, Worklet message,
   // PCM renderer, AudioNode or active voice modification.
-  const change = (event) => {
+  const change = (/** @type {Xen.FieldInput} */ event) => {
     const value = Number(event.currentTarget.value);
     if (!Number.isFinite(value)) return;
     draft.current = value;
@@ -1410,7 +1410,7 @@ function __XenFillDock() {
     knob.setAttribute("aria-valuenow", String(height));
     return height;
   };
-  const resizeDown = (event) => {
+  const resizeDown = (/** @type {Xen.PointerInput} */ event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
@@ -1423,14 +1423,14 @@ function __XenFillDock() {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {}
   };
-  const resizeMove = (event) => {
+  const resizeMove = (/** @type {Xen.PointerInput} */ event) => {
     const drag = resizeGesture.current;
     if (!drag || event.pointerId !== drag.id) return;
     event.preventDefault();
     event.stopPropagation();
     setResizeHeight(drag.height + event.clientY - drag.y);
   };
-  const resizeStop = (event) => {
+  const resizeStop = (/** @type {Xen.PointerInput} */ event) => {
     const drag = resizeGesture.current;
     if (!drag || drag.id !== event.pointerId) return;
     event.stopPropagation();
@@ -1439,7 +1439,7 @@ function __XenFillDock() {
     knob?.removeAttribute("data-osqr-dragging");
     if (knob?.hasPointerCapture(event.pointerId)) knob.releasePointerCapture(event.pointerId);
   };
-  const resizeKeys = (event) => {
+  const resizeKeys = (/** @type {Xen.KeyInput} */ event) => {
     const step = { ArrowUp: -20, ArrowDown: 20, PageUp: -80, PageDown: 80 }[event.key];
     if (step === undefined && event.key !== "Home" && event.key !== "End") return;
     event.preventDefault();
@@ -2158,7 +2158,7 @@ function Ioe({
 const __XenSpaceDecouplingHelp =
   "Hold Space: Decoupling Mode — freeze RFL, Bass and Drone Loop on a grid step while Keyboard, Wave Starter and Particles stay flexible.";
 const B6 = "Numpad × forward · Numpad ÷ backward";
-function Eoe(e) {
+function Eoe(/** @type {Xen.KeyInput} */ e) {
   return e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey
     ? null
     : e.code === "NumpadMultiply"

@@ -20,6 +20,7 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const bridgeFile = path.join(root, 'src/ts/tsBridge.d.ts');
+const vocabularyFile = path.join(root, 'src/ts/xen.d.ts');
 const globalsFile = path.join(root, 'tools/app_types/globals.d.ts');
 const baselineFile = path.join(root, 'tools/app_types/baseline.json');
 const appFile = path.join(root, 'src/__app.js'); // virtual, never written
@@ -60,6 +61,20 @@ const rebaseImports = (code, file) =>
     return `import(${quote}./${from}${quote})`;
   });
 
+/** The bundled React says nothing about its types: `P` and `u` get the contract of src/ts/runtime/react.d.ts. */
+const typeReact = (code) => {
+  const contracts = { P: 'ReactApi', u: 'JsxRuntime' };
+  for (const [name, contract] of Object.entries(contracts)) {
+    let found = 0;
+    code = code.replace(new RegExp(`([;, ]${name}=)(\\w+\\(\\))(?=[,;])`, 'g'), (all, left, value) => {
+      found++;
+      return `${left}/** @type {import('./ts/runtime/react').${contract}} */ (${value})`;
+    });
+    if (found !== 1) throw new Error(`src/vendor/01_react_dom.js: expected one definition of ${name}, found ${found}`);
+  }
+  return code;
+};
+
 /** Main bundle first, then every lazy chunk and room in a function of its own: that is what direct eval sees. */
 function joinApp(manifest) {
   const parts = [];
@@ -75,7 +90,8 @@ function joinApp(manifest) {
     for (const file of section.files) {
       if (!file.endsWith('.js')) continue;
       starts.push([body.length, file]);
-      body += rebaseImports(fs.readFileSync(path.join(root, file), 'utf8'), file) + '\n';
+      const code = rebaseImports(fs.readFileSync(path.join(root, file), 'utf8'), file);
+      body += (file === 'src/vendor/01_react_dom.js' ? typeReact(code) : code) + '\n';
     }
     if (!main) text += '(() => {\n';
     for (const [start, file] of starts) parts.push([text.length + start, file]);
@@ -124,7 +140,7 @@ function checkApp() {
   host.fileExists = (file) => file === appFile || fileExists(file);
   host.getSourceFile = (file, ...rest) =>
     file === appFile ? ts.createSourceFile(file, text, options.target, true, ts.ScriptKind.JS) : getSourceFile(file, ...rest);
-  const program = ts.createProgram([bridgeFile, globalsFile, appFile], options, host);
+  const program = ts.createProgram([bridgeFile, vocabularyFile, globalsFile, appFile], options, host);
   const source = program.getSourceFile(appFile);
   const checker = program.getTypeChecker();
   const message = (d) => `TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ').slice(0, 700)}`;

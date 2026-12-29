@@ -547,7 +547,7 @@ function R0e(e) {
 function gV(e, t, n) {
   return __XenTs_rflBankAndMaterialSelection.formatMaterialPlaylistMovedStatus(e, t, n);
 }
-function C0e(e) {
+function C0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const {
       entries: t,
       entryId: n,
@@ -564,13 +564,13 @@ function C0e(e) {
       !0)
     : !1;
 }
-function k0e(e) {
+function k0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const { currentActive: t, updateNParams: n, setStatus: r, setBrowseArmed: a } = e;
   a(!1);
   const o = !t;
   return (n({ materialLoopActive: o }), r(M0e(o)), o);
 }
-function P0e(e) {
+function P0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const {
       entries: t,
       currentId: n,
@@ -736,7 +736,7 @@ async function z0e(e) {
 function j0e(e) {
   (e.setDragId(""), e.setDropId(""));
 }
-function G0e(e) {
+function G0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
   return (t) => {
     const n = t.detail;
     if (n?.role === "loop" && n.id) {
@@ -759,7 +759,7 @@ function G0e(e) {
     }
   };
 }
-function H0e(e) {
+function H0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
   return (t) => {
     const n = t.detail;
     if (
@@ -920,7 +920,7 @@ function __xenStarterNativeRun(scope, action, status, request = scope, activatio
   })();
   return true;
 }
-function K0e(e) {
+function K0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const {
       materialLoopId: t,
       materialLoopActive: n,
@@ -1447,7 +1447,7 @@ function __mlRflLegacyNodalFallback(entry, config) {
     __xenRflEntInstrument
   );
 }
-function cge({
+function cge(/** @type {Xen.Props<'updateNParams'>} */ {
   exportedLoopMaterials: e,
   rootFollowLoopId: t,
   updateNParams: n,
@@ -1734,19 +1734,19 @@ function cge({
         c(error.message);
       }
     },
-    j = (Z, te) => {
+    j = (/** @type {Xen.DragInput} */ Z, te) => {
       ((Z.dataTransfer.effectAllowed = "move"),
         Z.dataTransfer.setData("text/plain", te),
         Q0(Z.dataTransfer),
         y(te),
         A(te));
     },
-    N = (Z, te, X = "swap") => {
+    N = (/** @type {Xen.FieldInput} */ Z, te, X = "swap") => {
       Z.preventDefault();
       const Q = Hy(X, te);
       x !== Q && A(Q);
     },
-    W = (Z, te, X = "swap", Q, ne) => {
+    W = (/** @type {Xen.DragInput} */ Z, te, X = "swap", Q, ne) => {
       Z.preventDefault();
       const ee = ne || Z.dataTransfer.getData("text/plain") || g;
       if ((y(""), A(""), !ee || ee === te || !Q?.length)) return;
@@ -1860,7 +1860,7 @@ function cge({
     isEntryInRootFollowLoopBank: (Z) => i.memberIds.includes(Z)
   };
 }
-function uge(e) {
+function uge(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ e) {
   return {
     rootFollowLoopActive: e.nParamsUI.rootFollowLoopActive,
     rootFollowLoopId: e.nParamsUI.rootFollowLoopId,
@@ -1919,7 +1919,7 @@ function uge(e) {
     onStampCurrentRootFollowLoopAnchor: e.controller.stampCurrentRootFollowLoopAnchor
   };
 }
-function dge({
+function dge(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
   nParamsUI: e,
   controller: t,
   myzelGroups: n,

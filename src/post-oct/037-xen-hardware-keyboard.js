@@ -691,7 +691,7 @@ function __xenHwExplain(s){
 /* add a control in two steps: move it on the device, then say which XenSonar key it presses (from the list, or any key of the computer keyboard) */
 function __XenHwAddControl({s}){
  const HW=__XenHwKeyboard,S=__xenHwStyle;const [target,setTarget]=P.useState('swell'),[wait,setWait]=P.useState(false);
- P.useEffect(()=>{if(!wait)return;const key=e=>{if(e.key==='Escape'){setWait(false);return}if(String(e.code||'').startsWith('XenHw'))return;e.preventDefault();e.stopPropagation();
+ P.useEffect(()=>{if(!wait)return;const key=(/** @type {Xen.KeyInput} */ e)=>{if(e.key==='Escape'){setWait(false);return}if(String(e.code||'').startsWith('XenHw'))return;e.preventDefault();e.stopPropagation();
    if(s.lastControl)HW.addAssign(s.lastControl,{code:e.code,key:e.key,shift:e.shiftKey,label:'key '+(e.key&&e.key.length===1?e.key.toUpperCase():e.code)});setWait(false)};
   window.addEventListener('keydown',key,true);return()=>window.removeEventListener('keydown',key,true)},[wait,s.lastControl]);
  const add=()=>{if(!s.lastControl)return;if(target==='other'){setWait(true);return}const a=s.actions.find(x=>x.id===target);if(a)HW.addAssign(s.lastControl,{code:a.code,key:a.key,label:a.label})};
@@ -770,7 +770,7 @@ function __XenHwKeyboardDock(){
  P.useEffect(()=>{
   if(!open)return;
   dlg.current?.querySelector('[data-xen-hw-close]')?.focus?.();
-  const key=e=>{if(e.key==='Escape'&&!e.defaultPrevented){e.stopPropagation();e.preventDefault();close()}};
+  const key=(/** @type {Xen.KeyInput} */ e)=>{if(e.key==='Escape'&&!e.defaultPrevented){e.stopPropagation();e.preventDefault();close()}};
   window.addEventListener('keydown',key,true);return()=>window.removeEventListener('keydown',key,true);
  },[open,close]);
  return u.jsxs('div',{style:S.row,'data-xen-hw-keyboard':'true','aria-label':'Hardware keyboard',children:[

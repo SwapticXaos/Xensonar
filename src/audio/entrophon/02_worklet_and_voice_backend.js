@@ -84,7 +84,8 @@ function QMe(e) {
     i = P.useRef(!1),
     s = P.useRef(!1),
     l = P.useRef(1),
-    c = P.useRef({
+    /** Counters of the audio path; the display reads them at its own pace. */
+    c = P.useRef(/** @type {import('../../ts/live/entrophonLane').EntrophonAttackCounters} */ ({
       submittedAttacks: 0,
       submittedSinceFlush: 0,
       failedSubmissions: 0,
@@ -95,8 +96,8 @@ function QMe(e) {
       lastSoundId: null,
       lastSubmissionOutcome: null,
       dirty: !1
-    }),
-    [d, p] = P.useState({
+    })),
+    [d, p] = P.useState(/** @type {import('../../ts/live/entrophonLane').EntrophonLaneStatus} */ ({
       enabled: n,
       state: n ? "waiting-audio-context" : "disabled",
       ownsLane: !1,
@@ -108,7 +109,7 @@ function QMe(e) {
       lastBypassReason: null,
       lastSoundId: null,
       lastError: null
-    }),
+    })),
     f = P.useCallback((w) => {
       if ("lastError" in w) c.current.uiPendingOutcome = null;
       p((R) => ({ ...R, ...w }));

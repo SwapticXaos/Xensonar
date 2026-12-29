@@ -1073,7 +1073,9 @@ function dA(e) {
       return null;
   }
 }
-function n6e(e, t) {
+/** Next state of the preview for an action.
+ * @returns {import('../../ts/forge/previewMachine').PreviewMachineState} */
+function n6e(/** @type {import('../../ts/forge/previewMachine').PreviewMachineState} */ e, t) {
   switch (t.type) {
     case "markDirty":
       return { kind: "dirty", reason: t.reason, routeKind: t.routeKind };
@@ -1213,7 +1215,7 @@ function o6e(e, t) {
 }
 function $K(e = {}) {
   const t = e.maxPreparedEntries ?? a6e,
-    n = P.useRef({ kind: "idle" }),
+    n = P.useRef(/** @type {import('../../ts/forge/previewMachine').PreviewMachineState} */ ({ kind: "idle" })),
     r = P.useRef(null),
     {
       transportPrewarmState: a,
@@ -1473,12 +1475,12 @@ function s6e(visible = true) {
       state.pointers.add(event.pointerId);
       mark();
     };
-    const pointerUp = (event) => {
+    const pointerUp = (/** @type {Xen.PointerInput} */ event) => {
       state.pointers.delete(event.pointerId);
       if (event.pointerType === "mouse") state.mouseDown = false;
       mark();
     };
-    const pointerMove = (event) => {
+    const pointerMove = (/** @type {Xen.PointerInput} */ event) => {
       if (event.buttons === 0 && state.pointers.has(event.pointerId)) pointerUp(event);
       else mark();
     };
@@ -1491,7 +1493,7 @@ function s6e(visible = true) {
       state.mouseDown = false;
       mark();
     };
-    const listeners = {
+    const listeners = /** @type {Record<string, (event: any) => void>} */ ({
       pointerdown: pointerDown,
       pointermove: pointerMove,
       pointerup: pointerUp,
@@ -1501,7 +1503,7 @@ function s6e(visible = true) {
       mouseup: mouse,
       wheel: mark,
       blur: reset
-    };
+    });
     for (const [name, listener] of Object.entries(listeners))
       window.addEventListener(name, listener, { capture: true, passive: true });
     let revision = pe.getState().renderVersion;
@@ -1611,7 +1613,7 @@ function u6e(e, t, n, r, a) {
     d = (r - l) * 0.5;
   return { dx: c, dy: d, drawWidth: s, drawHeight: l };
 }
-function YK(e, t, n, r, a, o, i) {
+function YK(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, o, i) {
   (e.save(),
     (e.fillStyle = "#ffffff"),
     e.fillRect(0, 0, o, i),

@@ -40,7 +40,7 @@
     const fileInputRef = P.useRef(null);
     const eqDrawerRef = P.useRef(null);
     const eqResizeRef = P.useRef(null);
-    const launchQueueRef = P.useRef(Promise.resolve());
+    const launchQueueRef = P.useRef(/** @type {Promise<any>} */ (Promise.resolve()));
 
     // Subscribe to Drum Machine & Bass clip library changes so bus bar counts stay live while desk is open
     P.useEffect(() => {
@@ -209,7 +209,7 @@
 
     // Zero-React-re-render WebAudio phase loop: reads ONLY true WebAudio clocks!
     // Never moves when Live Room audio is OFF, AudioContext is suspended, or lane is inactive.
-    const phaseMetaRef = P.useRef({ deckIds: [], visibleBuses: [], busMetrics: {}, primaryId: null, primaryMuted: false, active: false, params: {}, bpm: 120 });
+    const phaseMetaRef = P.useRef(/** @type {import('../ts/live/djStage').DjPhaseMeta} */ ({ deckIds: [], visibleBuses: [], busMetrics: {}, primaryId: null, primaryMuted: false, active: false, params: {}, bpm: 120 }));
     phaseMetaRef.current = {
       deckIds: visibleDecks,
       visibleBuses,
@@ -642,7 +642,7 @@
     };
 
     // Vertical bottom resize handle for the Paintable 24-Band Morph-EQ Drawer
-    const startEqDrawerResize = (e) => {
+    const startEqDrawerResize = (/** @type {Xen.PointerInput} */ e) => {
       e.preventDefault();
       e.currentTarget.setPointerCapture?.(e.pointerId);
       eqResizeRef.current = { startY: e.clientY, startHeight: dj.eqCanvasHeight, lastHeight: dj.eqCanvasHeight };
@@ -657,7 +657,7 @@
         eqDrawerRef.current.style.setProperty('--xen-eq-canvas-height', next + 'px');
       }
     };
-    const endEqDrawerResize = (e) => {
+    const endEqDrawerResize = (/** @type {Xen.PointerInput} */ e) => {
       const drag = eqResizeRef.current;
       if (!drag) return;
       eqResizeRef.current = null;
@@ -1465,7 +1465,7 @@
             }
           },
           onDragLeave: (e) => {
-            if (!e.currentTarget.contains(e.relatedTarget)) setCrateDropActive(false);
+            if (!e.currentTarget.contains(/** @type {Node | null} */ (e.relatedTarget))) setCrateDropActive(false);
           },
           onDrop: (e) => {
             const file = e.dataTransfer?.files?.[0];

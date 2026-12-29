@@ -13,7 +13,7 @@ const __XenLoopRec=(()=>{
  /* LIVE-LANE-01: route() is THE lane input of the Live Room. Every voice that is played live on the Wave Starter, the Keyboard, by the particles or the Root Follow Loop
     enters its lane here, whatever synth makes it: here sit the instrument EQ of the lane and the Loop-Rec tap. A new synth only has to connect to this input
     (bridge / __XenLiveLane.input) and is recorded at once; it never has to be known by Loop-Rec. `family` (optional) only names the synth for the stems by instrument. */
- function route(ctx,kind,destination,opts){const family=typeof opts?.family==='string'?opts.family:'',mk=family?kind+'|'+family:kind;
+ function route(/** @type {BaseAudioContext} */ ctx,kind,destination,opts){const family=typeof opts?.family==='string'?opts.family:'',mk=family?kind+'|'+family:kind;
   // ROUTE-STABILITY03: Avalanche inputs already feed an owned LoopRec/instrument EQ chain.
   // Re-routing them here would build a second EQ/recorder tap and oscillate audio graph targets.
   if(!eligible(kind)||!destination||captured.has(destination)||

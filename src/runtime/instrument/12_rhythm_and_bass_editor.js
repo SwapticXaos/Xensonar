@@ -2109,7 +2109,7 @@ function cce({
     return out;
   }, [selIds, n]);
   const widthRef = P.useRef(0),
-    domListsRef = P.useRef({ blocks: [], bars: [] });
+    domListsRef = P.useRef({ blocks: /** @type {any[]} */ ([]), bars: /** @type {any[]} */ ([]) });
   const refreshBassPlayheadDom = P.useCallback(() => {
     const cv = d.current;
     if (!cv) {
@@ -2443,7 +2443,7 @@ function cce({
         cur?.setSelIds?.(new Set([drag.id]));
       }
     };
-    const onMove = (ev) => {
+    const onMove = (/** @type {Xen.PointerInput} */ ev) => {
       const drag = dragRef.current;
       if (!drag) return;
       if (drag.pointerId !== void 0 && ev.pointerId !== void 0 && ev.pointerId !== drag.pointerId)

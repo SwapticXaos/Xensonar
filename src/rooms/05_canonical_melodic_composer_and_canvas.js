@@ -6,7 +6,7 @@
  *   - Logic-view & transport header bars (SQe, AQe) and Bass bridge (HQe)
  *   - Microtonal Piano-Roll canvas renderer (tUe, oUe) and undo/hotkey helpers (gUe..SUe)
  */
-function yQe({
+function yQe(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
   quickAccessProps: __mlQuickAccessProps,
   loopComposer: e,
   drumPatternLabel: __mlPatternLabel,
@@ -178,7 +178,7 @@ function yQe({
     ma = P.useCallback(
       (je) => {
         const Jt = Ja(je);
-        g((Bt) => {
+        g((/** @type {Xen.LoopComposer} */ Bt) => {
           ((Bt.tuning = je), (Bt.repetitionModel = am(je)));
           const An = th(Bt);
           ((Bt.pitchLines = An.nextPitchLines),
@@ -199,7 +199,7 @@ function yQe({
       Ir();
     }, [Ir]),
     ka = P.useCallback(
-      (je) => {
+      (/** @type {Xen.DragInput} */ je) => {
         const Bt = (
           je.dataTransfer.getData("application/xensonar-sample-id") ||
           je.dataTransfer.getData("text/x-xensonar-sample-id") ||
@@ -212,7 +212,7 @@ function yQe({
       [Dn, A]
     ),
     po = P.useCallback(
-      (je, Jt) => {
+      (/** @type {Xen.DragInput} */ je, Jt) => {
         if (Tp(Jt)) return !1;
         if (Dn && A.some((An) => An.id === Dn)) return !0;
         const Bt = Array.from(je.dataTransfer?.types ?? []);
@@ -225,7 +225,7 @@ function yQe({
       [Dn, A]
     ),
     nr = P.useCallback(
-      (je, Jt) => {
+      (/** @type {Xen.DragInput} */ je, Jt) => {
         if (Tp(Jt)) return !1;
         const Bt = ka(je);
         return Bt
@@ -235,7 +235,7 @@ function yQe({
       [le, y, ka]
     );
   const __mlSelectPitchOnMouseDown = P.useCallback(
-    (evt) => {
+    (/** @type {Xen.ClientPoint} */ evt) => {
       if (evt.button === 0) {
         const canvas = p.current,
           hit = canvas
@@ -327,7 +327,7 @@ function yQe({
         return;
       }
       (g(
-        (qt) => {
+        (/** @type {Xen.LoopComposer} */ qt) => {
           const Kr = qt.pitchLines[be.channelIndex],
             _i = qt.pitchSteps[be.channelIndex];
           Kr && ((Kr.offsetCents = An), _i && (_i.offsetCents = An));
@@ -374,7 +374,7 @@ function yQe({
         const Bt = e.tracks.find((Sn) => Sn.id === Jt.trackId) ?? null,
           An = uc(Jt);
         g(
-          (Sn) => {
+          (/** @type {Xen.LoopComposer} */ Sn) => {
             const na = Sn.notes.find((qt) => qt.id === je && ps(qt)) ?? null;
             na &&
               ((Sn.selectedNoteId = na.id),
@@ -522,7 +522,7 @@ function yQe({
                     className:
                       "melodic-instrument-cards relative grid items-start gap-2 md:grid-cols-2 xl:grid-cols-4",
                     children: [
-                      e.tracks.map((je, Jt) => {
+                      e.tracks.map((/** @type {Xen.ComposerTrack} */ je, Jt) => {
                         const Bt = e.selectedTrackId === je.id,
                           An = isSavedEntrophonSound(je.instrumentPreset)
                             ? (entrophonFindInstrument(je.instrumentPreset, e)?.name ??
@@ -913,7 +913,7 @@ function yQe({
                         !values.every((v) => v[0] === first[0] && v[1] === first[1])
                       )
                         return 50;
-                      return Math.max(0, Math.min(100, Math.round((100 * (50 - first[0])) / 49)));
+                      return Math.max(0, Math.min(100, Math.round((100 * (50 - /** @type {number} */ (first[0]))) / 49)));
                     })(),
                     edgeEditEnabled: e.notes.length > 0,
                     onEdgeHardnessChange: (hardness) => {
@@ -952,7 +952,7 @@ function yQe({
                             "data-xensonar-melodic-loop-workspace-canvas": "true",
                             className: "block h-[700px] w-full bg-black",
                             style: { cursor: d, userSelect: "none", touchAction: "none" },
-                            onDragStart: (je) => je.preventDefault(),
+                            onDragStart: (/** @type {Xen.FieldInput} */ je) => je.preventDefault(),
                             onMouseDown: __mlSelectPitchOnMouseDown,
                             onMouseMove: se,
                             onMouseUp: xe,
@@ -1515,7 +1515,7 @@ function vQe({
     ]
   });
 }
-function AQe({
+function AQe(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
   logicView: e,
   currentDrumPatternLabel: t,
   currentDrumKitLabel: n,

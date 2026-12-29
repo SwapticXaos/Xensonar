@@ -64,6 +64,8 @@ export interface ActiveSession {
 }
 
 export interface SessionState extends SessionWork {
+  /** Sessions in the archive, when a reader has counted them. */
+  archiveCount?: number;
   version: 2;
   saved: SessionPalette[];
   loadedId: string | null;

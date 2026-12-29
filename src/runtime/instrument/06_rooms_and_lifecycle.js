@@ -442,7 +442,7 @@ function Pae(e) {
 function Iae(e) {
   return __XenTs_roomRegistryAndWorlds.projectClientPointerToCanvas(e);
 }
-function Eae(e) {
+function Eae(/** @type {Xen.MouseInput} */ e) {
   const t = e.currentTarget,
     n = t.getBoundingClientRect();
   return Iae({
@@ -519,7 +519,7 @@ function zae(e, t, n) {
 function jae(e, t, n, r, a) {
   return __XenTs_roomRegistryAndWorlds.stepCommonsFieldSimulation(e, t, n, r, a);
 }
-function Gae(e, t, n, r) {
+function Gae(/** @type {CanvasRenderingContext2D} */ e, t, n, r) {
   ((e.fillStyle = "#060711"), e.fillRect(0, 0, n, r));
   for (let a = 0; a < 18; a += 1) {
     const o = t.t * 0.06 + a * 0.43,
@@ -601,11 +601,13 @@ function Vae({
     [k, I] = P.useState(1),
     [E, F] = P.useState({ score: 0, integrity: 100, queued: 0, state: "Resonance Open" }),
     L = P.useRef(Hae()),
-    B = P.useRef({ ctx: null, droneA: null, droneB: null, droneFilter: null, droneGain: null });
+    /** The two-voice drone of the game; all null until the first sound.
+     * @type {Xen.Ref<{ ctx: BaseAudioContext | null; droneA: OscillatorNode | null; droneB: OscillatorNode | null; droneFilter: BiquadFilterNode | null; droneGain: GainNode | null }>} */
+    B = P.useRef(/** @type {any} */ ({ ctx: null, droneA: null, droneB: null, droneFilter: null, droneGain: null }));
   P.useEffect(() => {
     ((L.current.agents = zae(x, Jc, Zc)), (L.current.queuedHits = []));
   }, [x]);
-  const O = P.useCallback((U) => {
+  const O = P.useCallback((/** @type {BaseAudioContext} */ U) => {
     if (B.current.ctx) return;
     const H = U.createOscillator(),
       q = U.createOscillator(),
@@ -660,7 +662,7 @@ function Vae({
         ((U.pulseAt = H), U.pulses.push({ x: U.cursorX, y: U.cursorY, r: 8, life: 1 }));
     }, []),
     G = P.useCallback(
-      (U) => {
+      (/** @type {Xen.KeyInput} */ U) => {
         const H = L.current,
           q = Pae(U.key);
         if (q)

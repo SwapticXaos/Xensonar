@@ -10,7 +10,7 @@
 const { projectCarrierToNotes: yK } = __XenTs_carrierNoteProjection;
 // The donor of the built-in listening modes never changes, so its atlas is built once.
 let __neutralDonorAtlas = null;
-function DR({ request, context, spectralData }) {
+function DR(/** @type {Xen.Props<'spectralData'>} */ { request, context, spectralData }) {
   const skeleton = IR(spectralData, context.durationSec);
   __neutralDonorAtlas ??= lK(qBe().tensor);
   return {

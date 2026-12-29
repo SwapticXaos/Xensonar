@@ -175,8 +175,8 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
     dragRafRef = P.useRef(0),
     pendingDragRef = P.useRef(null),
     dragStepRef = P.useRef(null),
-    rectCacheRef = P.useRef({ rect: null, at: 0 }),
-    hoverBusRef = P.useRef({ current: null, listeners: new Set() }),
+    rectCacheRef = P.useRef({ rect: /** @type {DOMRect | null} */ (null), at: 0 }),
+    hoverBusRef = P.useRef(/** @type {import('../ts/forge/labState').HoverBus} */ ({ current: null, listeners: new Set() })),
     [x, A] = P.useState(null),
     M = pe((be) => be.spectralData),
     v = pe((be) => be.viewPort),
@@ -546,7 +546,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
       [R, Qe, ee, Q, I, M, at, qe, e]
     ),
     It = P.useCallback(
-      (be) => {
+      (/** @type {Xen.ClientPoint} */ be) => {
         if (be.button === 0) {
           const Je = Ye(be.clientX, be.clientY);
           if (Je) {
@@ -649,7 +649,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
       [Ne, R, Qe, j, N, B, mt, I, M, qe, v, ce, ue, fe, he, re, le, Ae, xe, Re, ge, Ye, ee, at, e]
     ),
     Ct = P.useCallback(
-      (be) => {
+      (/** @type {Xen.ClientPoint} */ be) => {
         const Je = getCanvasRect();
         if (!Je) return;
         const sx = be.clientX - Je.left,
@@ -888,7 +888,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
       ]
     ),
     St = P.useCallback(
-      (be) => {
+      (/** @type {Xen.ClientPoint} */ be) => {
         if (dragRafRef.current) {
           cancelAnimationFrame(dragRafRef.current);
           dragRafRef.current = 0;
@@ -953,7 +953,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
       [R, se, M, I.eraseMode, B, qe, ge, Ce, Re, xe, Ne, ee, e]
     ),
     At = P.useCallback(
-      (be) => {
+      (/** @type {Xen.ClientPoint} */ be) => {
         if (i.current || l.current) return;
         if (e === "forge3") __XenForgePitchHeaderState.clear();
         else {
@@ -1000,7 +1000,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
   );
   P.useEffect(() => {
     if (!__forgeShown) return;
-    /* FORGE-SLEEP-01 */ const track = (event) => {
+    /* FORGE-SLEEP-01 */ const track = (/** @type {Xen.MouseInput} */ event) => {
         if (p.current && pe.getState().activeTool === "stamp") {
           const box = getCanvasRect();
           if (!box) return;
@@ -1017,7 +1017,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
           Ct(event);
         }
       },
-      finish = (event) => {
+      finish = (/** @type {Xen.ClientPoint} */ event) => {
         if (p.current && pe.getState().activeTool === "stamp") {
           St(event);
           return;
@@ -1067,7 +1067,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
         const st = Math.exp(-it * W5e);
         Ze.setStampScale(ZO(Ze.stampScaleX * st), ZO(Ze.stampScaleY * st));
       },
-      Xe = (it) => {
+      Xe = (/** @type {Xen.WheelInput} */ it) => {
         (it.preventDefault(), it.stopPropagation());
         const Ze = pe.getState();
         if (Ze.activeTool === "stamp" && Ze.stampPhase === "stamping") {
@@ -1083,14 +1083,14 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
     );
   }, []);
   const Et = P.useCallback(
-      (be) => {
+      (/** @type {Xen.ClientPoint} */ be) => {
         const ve = Ne(be.clientX, be.clientY);
         (pe.getState().setShowPlayheadMarker(!1), xt.previewColumn(M, ve.x, W, 300));
       },
       [Ne, M, W]
     ),
     Se = P.useCallback(
-      (be) => {
+      (/** @type {Xen.FieldInput} */ be) => {
         (be.preventDefault(),
           R === "stamp" && (Re("idle"), ge(null), xe(null), (f.current = null), (p.current = !1)),
           R === "line" && j && N(null));

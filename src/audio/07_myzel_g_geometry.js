@@ -290,7 +290,7 @@ function __xenCosmosHsla(hDeg,sPct,lPct,alpha){
   return `rgba(${R},${G},${B},${Math.max(0,Math.min(1,alpha)).toFixed(3)})`;
 }
 // Canvas overlay: the constellation geometry, triad membranes, astrolabe center, and living synaptic links.
-function myzelGDrawCosmos(ctx){
+function myzelGDrawCosmos(/** @type {CanvasRenderingContext2D} */ ctx){
   const view=__myzelCosmosView;if(!view||!ctx)return;
   const now=typeof performance!=='undefined'?performance.now():Date.now();if(now-view.at>600)return;
   const cosmos=view.cosmos,vis=cosmos.visual,tSec=now*.001;

@@ -91,7 +91,7 @@ const __Emilia = (() => {
     let id;do{id='emilia-added-'+(++serial)}while(r.model.nodes.some(n=>n.id===id));
     return modify(r,m=>({nodes:[...m.nodes,{id,label:__NodalOrgans[role].label,role,x:.35+(m.nodes.length%3)*.16,y:.3+(m.nodes.length%2)*.27,ratio:1,cents:0,radius:.32,strength:.8,excitation:.7,pickup:.8,muted:false}]}));
   }
-  const removeNode=(input,id)=>modify(input,m=>m.nodes.length<=1?{}:{nodes:m.nodes.filter(n=>n.id!==id),blockedEdges:m.blockedEdges.filter(e=>!e.includes(id))});
+  const removeNode=(input,id)=>modify(input,(/** @type {Xen.NodalInstrument} */ m)=>m.nodes.length<=1?{}:{nodes:m.nodes.filter(n=>n.id!==id),blockedEdges:m.blockedEdges.filter(e=>!e.includes(id))});
   const changeRole=(input,id,role)=>editNode(input,id,{role});
   const curve=(values,t,fallback=0)=>{if(!values?.length)return fallback;const p=clamp(t,0,1)*(values.length-1),a=Math.floor(p);return values[a]+(values[Math.min(a+1,values.length-1)]-values[a])*(p-a)};
   function carrierTracks(grid,durationSec,pitchRatio=1){
@@ -194,7 +194,7 @@ const __Emilia = (() => {
   }
   let carrierWorker=null,lastTimings=null;
   const lastRenderTimings=()=>lastTimings?{...lastTimings}:null;
-  function snapshotGrid(grid){
+  function snapshotGrid(/** @type {Xen.SpectralGrid} */ grid){
     const width=grid.width,height=grid.height,len=width*height;
     let data;
     if(grid.data instanceof Float32Array&&grid.data.length>=len)data=grid.data.slice(0,len);

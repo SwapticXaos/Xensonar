@@ -289,7 +289,7 @@ function ForgePCMSpectrumOwner({ frame }) {
           ? requestIdleCallback(run, { timeout: 100 })
           : setTimeout(run, 0);
     }
-    function receive(pcm, options) {
+    function receive(/** @type {AudioBuffer | null | undefined} */ pcm, options) {
       if (!alive || !pcm?.getChannelData) return;
       if (!/^(forge-f333-|forge-f352-hybrid$|donor-projection$)/.test(options.lifecycleMode || ""))
         return;
@@ -573,7 +573,7 @@ function __xenForgeLinePreviewCells(x0, y0, x1, y1, brushSize, visit) {
 const __xenForgeHwCursorCache = new Map();
 let __xenForgeStampCache = null;
 function __xenForgeDrawCursorShape(
-  ctx,
+  /** @type {CanvasRenderingContext2D} */ ctx,
   cx,
   cy,
   rx,
@@ -1018,7 +1018,7 @@ function __xenForgeDrawStaticOverlay({
   __xenForgeStaticOverlayKeys.set(canvas, keys);
 }
 
-function N5e({
+function N5e(/** @type {Xen.Props<'spectralData'>} */ {
   canvas: e,
   staticCanvas,
   viewPort: t,
@@ -1598,7 +1598,7 @@ function G5e({ overviewWrapRef: e, overviewCanvasRef: t, viewPort: n, onNavigato
         "data-forge-navigator": "full-drawing",
         style: { width: "100%" },
         onMouseDown: r,
-        onMouseMove: (event) => {
+        onMouseMove: (/** @type {Xen.MouseInput} */ event) => {
           const box = event.currentTarget.getBoundingClientRect(),
             geometry = t.current?.__navigatorViewport;
           const pointer = Math.max(0, Math.min(box.width, event.clientX - box.left));
@@ -1636,7 +1636,7 @@ function G5e({ overviewWrapRef: e, overviewCanvasRef: t, viewPort: n, onNavigato
               children:
                 state.previewing &&
                 Number.isFinite(state.previewDurationSec) &&
-                state.previewDurationSec > 0
+                /** @type {number} */ (state.previewDurationSec) > 0
                   ? u.jsx("span", {
                       "data-forge-navigator-region-playhead": true,
                       "aria-hidden": true,
@@ -1654,7 +1654,7 @@ function G5e({ overviewWrapRef: e, overviewCanvasRef: t, viewPort: n, onNavigato
 function ZO(e) {
   return Number.isFinite(e) ? Math.max(H5e, Math.min(V5e, e)) : 1;
 }
-function X5e(e) {
+function X5e(/** @type {Xen.WheelInput} */ e) {
   const t = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 160 : e.deltaY;
   return Number.isFinite(t) ? Math.max(-YO, Math.min(YO, t)) : 0;
 }
@@ -1696,7 +1696,7 @@ function Z5e(e, t, n = U5e) {
       ? "resize-right"
       : "move";
 }
-function e4e({
+function e4e(/** @type {Xen.Props<'spectralData'>} */ {
   mainCanvasRef: e,
   colorLUTRef: t,
   spectralData: n,
@@ -1852,7 +1852,7 @@ function e4e({
     };
   }, []);
   const x = P.useCallback(
-    (A) => {
+    (/** @type {Xen.ClientPoint} */ A) => {
       if (A.button !== 0) return;
       const M = p.current,
         v = e.current;

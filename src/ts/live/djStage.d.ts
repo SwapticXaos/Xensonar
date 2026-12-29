@@ -55,3 +55,15 @@ export interface StageState {
   cues: Record<string, (number | null)[]>;
   statusMsg: string;
 }
+
+/** What the phase display reads at every frame; written by the last drawing, so the loop needs no new one. */
+export interface DjPhaseMeta {
+  deckIds: string[];
+  visibleBuses: string[];
+  busMetrics: Record<string, any>;
+  primaryId: string | null;
+  primaryMuted: boolean;
+  active: boolean;
+  params: any;
+  bpm: number;
+}

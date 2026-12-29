@@ -14,8 +14,12 @@ const DM = new Map();
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
+/** A small store: one state object, replaced by patches, that components can subscribe to.
+ * @template State
+ * @param {(set: import('../../ts/forge/forgeWorkspace').StoreSet<State>, get: () => State) => State} e
+ * @returns {import('../../ts/forge/forgeWorkspace').Store<State>} */
 function KLe(e) {
-  let t;
+  let /** @type {any} */ t;
   const n = new Set(),
     r = () => t,
     a = (s, l = !1) => {
@@ -144,7 +148,7 @@ function VQ() {
     freshness: nBe()
   };
 }
-function OBe(e) {
+function OBe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ e) {
   const t = (n) => {
     e((r) => ({ carrierDonorV2: n(r.carrierDonorV2) }));
   };
@@ -187,7 +191,7 @@ function wE() {
 function RE(e = "No timbre extracted for the Embodiment Room yet.") {
   return { stage: "donor_missing", freshness: "clean", message: e, lastUpdatedAt: null };
 }
-function zBe(e) {
+function zBe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ e) {
   return {
     setActiveMediatedBody: (t) => e({ activeMediatedBody: t }),
     setSpectralEmbodimentSourceAsset: (t) => e({ spectralEmbodimentSourceAsset: t }),
@@ -810,7 +814,7 @@ function oU() {
 function iU() {
   return wR();
 }
-function hDe(e) {
+function hDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ e) {
   return {
     setCarrierIntegralSelection: (t) => {
       __f333Stop();
@@ -947,10 +951,10 @@ function yDe(set, get, input) {
   }));
   if (!__F341Workbench.isProjectRestore()) void __f342RestoreProject(n.donorWorkbench);
 }
-function SDe(e, t) {
+function SDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ e, /** @type {() => Xen.ForgeWorkspace} */ t) {
   return { createProjectSnapshot: () => bDe(t()), loadProjectSnapshot: (n) => yDe(e, t, n) };
 }
-function vDe(e, t, n = {}) {
+function vDe(/** @type {Xen.SpectralGrid} */ e, t, n = {}) {
   const r = e.height,
     a = e.width;
   switch (t) {
@@ -1363,7 +1367,7 @@ class xDe {
             (this.traceBias[te] = Math.max(this.traceBias[te], fe * X)));
       }
   }
-  applySteinmetz(t, n, r, a, o, i, s) {
+  applySteinmetz(/** @type {Xen.SpectralGrid} */ t, n, r, a, o, i, s) {
     if (!this.initialized) return;
     const l = Math.max(1, Math.ceil(a));
     for (let c = -l; c <= l; c++)

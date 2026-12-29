@@ -6,8 +6,12 @@
  */
 
 const __xenLive15Uninitialized = {};
+/** Like `useRef`, but the first value is made only once.
+ * @template Value
+ * @param {() => Value} create
+ * @returns {Xen.Ref<Value>} */
 function __xenLive15OwnedRef(create) {
-  const ref = P.useRef(__xenLive15Uninitialized);
+  const ref = /** @type {Xen.Ref<any>} */ (P.useRef(__xenLive15Uninitialized));
   if (ref.current === __xenLive15Uninitialized) ref.current = create();
   return ref;
 }
@@ -205,7 +209,7 @@ function Wpe() {
     installationSharedFieldFlags: it
   };
 }
-function qpe({
+function qpe(/** @type {Xen.Props<'updateNParams'>} */ {
   room3Topology: e,
   residentBaseHz: t,
   residentAddFrequencyHz: n,
@@ -450,7 +454,7 @@ function Kpe(e) {
 
 /* P9-C2: resetting queue contents is not stopping the runtime. Only Whe/Hhe
    own flush-timer teardown; unchanged/coalesced React values may not rerun effects. */
-function _w(e) {
+function _w(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   ((e.quantizeAnchorRef.current = null),
     (e.nexusRefs.current.nextAbsoluteStep = null),
     (e.waveCollisionQueueRef.current = []),
@@ -472,7 +476,7 @@ function che(e) {
     (_w(e.refs), e.setQuantizeGrid(t));
   };
 }
-function uhe(e) {
+function uhe(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   return "refs" in e
     ? e.refs
     : {
@@ -539,7 +543,7 @@ function startWaveArp(e) {
     if (refs.waveOvertoneArpTimerRef.current === timer) stopWaveArp(refs);
   };
 }
-function hhe({
+function hhe(/** @type {Xen.Props<'nexusRefs' | 'nexusParamsRef'>} */ {
   nexusRefs: e,
   nexusParamsRef: t,
   setGridTempoBpm: r,
@@ -626,7 +630,7 @@ const waveToneHz = (/** @type {{ lineHz: any; sector?: any; held?: any; lane?: s
   });
 // P4: shutdown is an explicit control command, never a new particle hit.
 // Invalidate only particle decode intent; shared context/beat leases stay live.
-function __xenRetireParticleTraffic(refs) {
+function __xenRetireParticleTraffic(/** @type {Xen.Props<'nexusRefs' | 'nexusParamsRef'>} */ refs) {
   const state = refs.nexusRefs.current,
     params = refs.nexusParamsRef?.current;
   state.__xenParticlePowerActive = false;
@@ -637,7 +641,7 @@ function __xenRetireParticleTraffic(refs) {
         writable: true,
         configurable: true
       });
-    params.__xenParticleSourceRevision++;
+    /** @type {{ __xenParticleSourceRevision: number }} */ (params).__xenParticleSourceRevision++;
   }
   for (const agent of state.agents ?? []) {
     agent.lastAudioIntentHit = 0;
@@ -652,7 +656,7 @@ function HH(e) {
   const t = e.lastAudioIntentHit ?? e.lastHit ?? 0;
   return Number.isFinite(t) ? t : 0;
 }
-function a3(e) {
+function a3(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   return (e.nexusRefs.current.agents ?? []).map((t) => HH(t));
 }
 function Hhe(e) {
@@ -850,7 +854,7 @@ function Qhe() {
 function NS(e) {
   return globalThis.__XenIDB.open(e.dbName, e.version ?? 1, {
     idb: Qhe() ? indexedDB : null,
-    onUpgrade: (db) => {
+    onUpgrade: (/** @type {IDBDatabase} */ db) => {
       e.upgrade?.(db);
       if (!db.objectStoreNames.contains(e.storeName))
         db.createObjectStore(e.storeName, { keyPath: e.keyPath ?? "id" });

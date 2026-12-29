@@ -137,7 +137,7 @@ class o5e {
       (c && c(b / o), await Hf());
     }
   }
-  async renderGranular(t, n, r, a, o, i, s, l, c) {
+  async renderGranular(/** @type {Xen.SpectralGrid} */ t, n, r, a, o, i, s, l, c) {
     const d = ZNe,
       __fSpeed2Wave = __fSpeed2OfflineWaveform(l);
     for (let p = 0; p < a; p += d) {
@@ -172,7 +172,7 @@ class o5e {
       c && (c(f / a), await Hf());
     }
   }
-  async renderGlyph(t, n, r, a, o, i, s, l, c) {
+  async renderGlyph(/** @type {Xen.SpectralGrid} */ t, n, r, a, o, i, s, l, c) {
     const __fSpeed2Wave = __fSpeed2OfflineWaveform(l),
       d = e5e,
       p = 5,
@@ -434,7 +434,7 @@ class u5e {
   getContext() {
     return this.getAudioContext();
   }
-  renderForge3BodyPreviewToBuffer(t, n, r, a) {
+  renderForge3BodyPreviewToBuffer(/** @type {Xen.SourceAsset} */ t, n, r, a) {
     const o = this.getContext(),
       i = t.sampleRate,
       s = Math.max(1, Math.round(Math.max(0.05, a) * i)),
@@ -528,7 +528,7 @@ class u5e {
       l
     );
   }
-  renderForge3BodyDrivenPreviewToBuffer(t, n, r) {
+  renderForge3BodyDrivenPreviewToBuffer(/** @type {Xen.SourceAsset} */ t, n, r) {
     const a = this.getContext(),
       o = t.sampleRate,
       i = Math.max(1, Math.round(Math.max(0.05, r) * o)),
@@ -664,7 +664,7 @@ function p5e(e) {
     Math.round(e.sampleRate)
   ].join("|");
 }
-function __xenPreviewBufBytes(b) {
+function __xenPreviewBufBytes(/** @type {AudioBuffer | null | undefined} */ b) {
   return (b?.length ?? 0) * (b?.numberOfChannels ?? 1) * 4;
 }
 function __xenTrimLineageMap(m, max = 6) {
@@ -806,7 +806,7 @@ function __xenForgePreviewIdle(owner) {
         }
       }, 1200);
     },
-    async ready(ctx, isCurrent = () => true) {
+    async ready(/** @type {AudioContext} */ ctx, isCurrent = () => true) {
       idle.claim();
       idle.pending++;
       try {
@@ -1132,7 +1132,7 @@ class g5e {
         }),
         { cacheHit: f, cacheKey: d });
   }
-  async playSourceAsset(t, n = "window", r = 0, a, o) {
+  async playSourceAsset(/** @type {Xen.SourceAsset} */ t, n = "window", r = 0, a, o) {
     const i = this.getContext(),
       s = t.sampleRate,
       l = n === "full" ? 0 : t.importStartSec,

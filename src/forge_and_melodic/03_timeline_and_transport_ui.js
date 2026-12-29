@@ -660,13 +660,13 @@ function E$(e) {
     r = Math.max(0.25, Math.max(1, e.bars || e.composer.bars || 1) * sD(e));
   return Math.max(t, n, r);
 }
-function uD(e, t) {
+function uD(e, /** @type {Xen.ComposerNote} */ t) {
   const n = t.lineId,
     r = typeof n == "string" ? /line-(\d+)/.exec(n) : null;
   if (r)
     return Math.max(0, Math.min((e.pitchLines?.length || e.pitchSteps.length) - 1, Number(r[1])));
   if (Number.isFinite(t.channelIndex))
-    return Math.max(0, Math.min((e.pitchLines?.length || e.pitchSteps.length) - 1, t.channelIndex));
+    return Math.max(0, Math.min((e.pitchLines?.length || e.pitchSteps.length) - 1, /** @type {number} */ (t.channelIndex)));
   const a = t.stepId,
     o = typeof a == "string" ? /step-(\d+)/.exec(a) : null,
     i = o ? Number(o[1]) : 0;
@@ -702,7 +702,7 @@ function T$(e) {
     ? Math.max(0, e.fadeOutUnits)
     : Math.max(0, e.fadeOutSteps ?? 0);
 }
-function m9e(e, t, n) {
+function m9e(/** @type {Xen.LoopComposer} */ e, t, n) {
   const r = uD(e, t),
     a = e.pitchLines?.[r],
     o = e.pitchSteps[r] ?? e.pitchSteps[0],

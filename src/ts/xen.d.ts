@@ -1,0 +1,54 @@
+// The words of Xensonar: structures that several parts of the app hand to each other. Zero runtime bytes.
+//
+// In the source they are written short: /** @type {Xen.LoopComposer} */
+// A structure that only one part uses stays with that part and is written with its path:
+// /** @type {import('../ts/wave/spectralPaint').PaintStroke} */
+
+declare namespace Xen {
+  /* What a component or helper is given (src/ts/runtime/props.d.ts): `Xen.Props<'nexusRefs' | 'nParamsUI'>`. */
+  type Props<Shared extends keyof import('./runtime/props').SharedState> = import('./runtime/props').Props<Shared>;
+  /** A value that stays between two drawings; changing it does not draw. */
+  type Ref<Value> = import('./runtime/react').Ref<Value>;
+
+  /* Input. They serve handlers of React and of `addEventListener` alike. */
+  type ClientPoint = import('./runtime/react').ClientPoint;
+  type MouseInput = import('./runtime/react').MouseInput;
+  type PointerInput = import('./runtime/react').PointerInput;
+  type KeyInput = import('./runtime/react').KeyInput;
+  type WheelInput = import('./runtime/react').WheelInput;
+  type DragInput = import('./runtime/react').DragInput;
+  type AnyInput = import('./runtime/react').AnyInput;
+  type FieldInput = import('./runtime/react').FieldInput;
+
+  /* Live Room */
+  type LiveParams = import('./live/liveState').LiveParams;
+  type LiveGraph = import('./live/liveState').LiveGraph;
+  type LiveAgent = import('./live/liveState').LiveAgent;
+  type PannerStage = import('./live/liveState').PannerStage;
+  type LiveWave = import('./live/liveState').LiveWave;
+
+  /* Melodic Loop */
+  type LoopComposer = import('./melodic/composer').LoopComposer;
+  type ComposerNote = import('./melodic/composer').ComposerNote;
+  type ComposerTrack = import('./melodic/composer').ComposerTrack;
+
+  /* Spectral Forge */
+  type ForgeWorkspace = import('./forge/forgeWorkspace').ForgeWorkspace;
+  type ForgeStore = import('./forge/forgeWorkspace').ForgeStore;
+  type SpectralGrid = import('./forge/forgeWorkspace').SpectralGrid;
+  type SourceAsset = import('./forge/forgeWorkspace').SourceAsset;
+  type MaterialExport = import('./forge/forgeWorkspace').MaterialExport;
+
+  /* Nodal */
+  type NodalInstrument = import('./nodal/instrument').NodalInstrument;
+  type NodalNode = import('./nodal/instrument').NodalNode;
+
+  /* Wave Editor */
+  type WaveDocument = import('./wave/wave').WaveDocument;
+  type WaveSelection = import('./wave/wave').WaveSelection;
+
+  /* Multitrack */
+  type MultitrackProject = import('./multitrack/multitrack').MultitrackProject;
+  type MultitrackTrack = import('./multitrack/multitrack').MultitrackTrack;
+  type MultitrackClip = import('./multitrack/multitrack').MultitrackClip;
+}

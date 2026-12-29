@@ -1578,7 +1578,7 @@ function FWe(e, t, n = "legacy", r = "classic") {
     /* FORGE-SLEEP-01: parked Spectral Forge owns no key (letters, Space = play, Ctrl+Z/Y). */
     if (!e || !__forgeShown) return;
 
-    const key = (event) => {
+    const key = (/** @type {Xen.KeyInput} */ event) => {
       const state = pe.getState();
       const target = event.target;
       const inTextOrDialog = !!(

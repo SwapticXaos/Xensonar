@@ -775,7 +775,7 @@ function A5e(e, t = 0) {
 function Po(e) {
   return A5e(e).toFixed(2);
 }
-function BU(e) {
+function BU(/** @type {AudioBuffer} */ e) {
   const t = e.getChannelData(0);
   let n = 0,
     r = 0,

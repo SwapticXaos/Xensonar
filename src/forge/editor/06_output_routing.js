@@ -285,7 +285,7 @@ function Wze() {
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-function zK(buffer, startSec, durationSec, profile) {
+function zK(/** @type {AudioBuffer} */ buffer, startSec, durationSec, profile) {
   if (!profile || profile.gains.length === 0 || durationSec <= 1e-4 || profile.rangeDurationSec <= 1e-4) return;
   const len = Math.max(1, buffer.length),
     sr = buffer.sampleRate || 44100,
@@ -302,7 +302,7 @@ function zK(buffer, startSec, durationSec, profile) {
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-function jK(buffer, startSec, durationSec, warp) {
+function jK(/** @type {AudioBuffer} */ buffer, startSec, durationSec, warp) {
   if (!warp || warp.timeOffsetsSec.length === 0 || durationSec <= 1e-4 || warp.rangeDurationSec <= 1e-4) return;
   const len = Math.max(1, buffer.length),
     sr = buffer.sampleRate || 44100,
@@ -349,7 +349,7 @@ function jK(buffer, startSec, durationSec, warp) {
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-function VB(ctx, asset, startSec, durationSec, gainProfile = null, warpProfile = null) {
+function VB(ctx, /** @type {Xen.SourceAsset} */ asset, startSec, durationSec, gainProfile = null, warpProfile = null) {
   const sr = asset.sampleRate,
     startIdx = Math.max(0, Math.floor(startSec * sr)),
     frameCount = Math.max(1, Math.floor(durationSec * sr)),
@@ -361,14 +361,14 @@ function VB(ctx, asset, startSec, durationSec, gainProfile = null, warpProfile =
       for (let i = 0; i < len; i += 1) dst[i] = src[startIdx + i] ?? 0;
     };
   return (
-    copySlice(buf.getChannelData(0), asset.leftSamples.length > 0 ? asset.leftSamples : asset.monoSamples),
-    channels > 1 && copySlice(buf.getChannelData(1), asset.rightSamples.length > 0 ? asset.rightSamples : asset.leftSamples),
+    copySlice(buf.getChannelData(0), /** @type {Float32Array} */ (asset.leftSamples).length > 0 ? asset.leftSamples : asset.monoSamples),
+    channels > 1 && copySlice(buf.getChannelData(1), /** @type {Float32Array} */ (asset.rightSamples).length > 0 ? asset.rightSamples : asset.leftSamples),
     zK(buf, startSec, durationSec, gainProfile),
     jK(buf, startSec, durationSec, warpProfile),
     buf
   );
 }
-function lg(buffer) {
+function lg(/** @type {Pick<AudioBuffer, 'numberOfChannels' | 'sampleRate' | 'length' | 'getChannelData'>} */ buffer) {
   const channels = Math.max(1, buffer.numberOfChannels || 1),
     sr = buffer.sampleRate || 44100,
     channelData = Array.from({ length: channels }, (_, i) => buffer.getChannelData(i));

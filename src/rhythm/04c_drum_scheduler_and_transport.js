@@ -694,13 +694,13 @@ const LL = 1,
       );
     return new a(e, t, n);
   },
-  _Ie = (e, t) => {
+  _Ie = (/** @type {BaseAudioContext} */ e, t) => {
     const n = e.createBuffer(1, t.length, e.sampleRate),
       r = new Float32Array(t.length);
     return (r.set(t), n.copyToChannel(r, 0, 0), n);
   },
   Gn = (e, t) => (e.connect(t), t);
-function zIe(e, t, n, r) {
+function zIe(/** @type {BaseAudioContext} */ e, t, n, r) {
   if (n.kind === "extended") {
     __xenRenderExtended(e, t, 0, n.xenSpec);
     return;
@@ -970,7 +970,9 @@ function nEe(e) {
     t
   );
 }
-const rEe = ({ gameWidth: e, gameHeight: t }) => ({
+const /** The live graph before anything sounds.
+   * @type {(field: { gameWidth: number; gameHeight: number }) => Xen.LiveGraph} */
+  rEe = ({ gameWidth: e, gameHeight: t }) => ({
     cursorX: e / 2,
     cursorY: t / 2,
     wobble: 0,
@@ -1048,6 +1050,8 @@ const rEe = ({ gameWidth: e, gameHeight: t }) => ({
     _semanticDevice: null,
     _topologicalResonator: null
   }),
+  /** Place of the cursor for the drawing.
+   * @type {(graph: Xen.Ref<Xen.LiveGraph>) => import('../ts/live/liveState').LiveCursor} */
   dO = (e) => ({
     cursorX: e.current.cursorX,
     cursorY: e.current.cursorY,
@@ -1062,7 +1066,7 @@ const rEe = ({ gameWidth: e, gameHeight: t }) => ({
       (e.current.impactRipples = []),
       (e.current.nextAbsoluteStep = null));
   };
-function iEe({ nexusParamsRef: e, updateNParams: t }) {
+function iEe(/** @type {Xen.Props<'nexusParamsRef' | 'updateNParams'>} */ { nexusParamsRef: e, updateNParams: t }) {
   return {
     setDronePreset: (i) => {
       const l = e.current.droneJIOvertonesByPreset[i] ?? Ud();
@@ -1120,14 +1124,14 @@ function lEe(e, t, n, r) {
 function cEe(e, t, n) {
   n({ manualGridMutedSteps: WSe(e, t) });
 }
-function uEe(e) {
+function uEe(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const { params: t, step: n, updateNParams: r, commitResonanceCursorY: a, currentCursorY: o } = e,
     i = CW(t.gridTuning, n),
     s = t.manualGridMutedSteps ?? [],
     l = sEe(i, s);
   (cEe(t.gridTuning, l, r), t.lockCursorToGrid && a(o, { syncHud: !1 }));
 }
-function dEe(e) {
+function dEe(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const {
       params: t,
       step: n,
@@ -1141,7 +1145,7 @@ function dEe(e) {
     c = lEe(s, t.manualGridStepOffsets, l, r);
   (a({ manualGridStepOffsets: c }), t.lockCursorToGrid && o(i, { syncHud: !1 }));
 }
-function mEe(e) {
+function mEe(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const {
       params: t,
       nextTuning: n,
@@ -1178,7 +1182,7 @@ function mEe(e) {
     (a.current = 0),
     t.lockCursorToGrid ? o(s, { syncHud: !1, refreshKeyboardWindow: !0 }) : i((f) => f + 1));
 }
-function pEe(e) {
+function pEe(/** @type {Pick<Xen.LiveParams, 'gridTuning' | 'gridBase' | 'manualGridMutedSteps' | 'manualGridStepOffsets'>} */ e) {
   return $Se({
     gridTuning: e.gridTuning,
     gridBase: e.gridBase,
@@ -1186,7 +1190,7 @@ function pEe(e) {
     manualGridStepOffsets: e.manualGridStepOffsets ?? []
   });
 }
-function hEe({
+function hEe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs' | 'updateNParams'>} */ {
   nexusParamsRef: e,
   nexusRefs: t,
   updateNParams: n,
@@ -1243,7 +1247,7 @@ function hEe({
           })
   };
 }
-function fEe({
+function fEe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs' | 'updateNParams'>} */ {
   particleSystem: e,
   audioCtx: t,
   audioCtxRef: n,
@@ -1285,7 +1289,7 @@ function fEe({
     },
     setAllNexusAgents: (enabled) => {
       const next = r.current.agentEnabled.map(() => !!enabled);
-      a.current.agents.forEach((agent, index) => {
+      a.current.agents.forEach((/** @type {Xen.LiveAgent} */ agent, index) => {
         if (index >= next.length) return;
         agent.lastHit = next[index] ? 0 : Number.POSITIVE_INFINITY;
         agent.lastHitAudioTimeSec = void 0;
@@ -1298,7 +1302,7 @@ function fEe({
     }
   };
 }
-function gEe({ nexusParamsRef: e, nexusRefs: t, updateNParams: n, commitResonanceCursorY: r }) {
+function gEe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs' | 'updateNParams'>} */ { nexusParamsRef: e, nexusRefs: t, updateNParams: n, commitResonanceCursorY: r }) {
   const a = (l) => {
     const { nodes: c, nexusPatch: d } = ike(l, e.current.churchMode),
       p = vr * 0.5,
@@ -1331,7 +1335,7 @@ function gEe({ nexusParamsRef: e, nexusRefs: t, updateNParams: n, commitResonanc
     },
     setChurchMode: (l) => {
       const { nextEnabled: c, nexusPatch: d } = ske(e.current.particleSystem, l);
-      (t.current.agents.forEach((p, f) => {
+      (t.current.agents.forEach((/** @type {Xen.LiveAgent} */ p, f) => {
         f >= c.length ||
           ((p.lastHit = c[f] ? 0 : Number.POSITIVE_INFINITY), (p.lastHitAudioTimeSec = void 0));
       }),
@@ -1390,7 +1394,7 @@ async function SEe(e) {
     waveStarterPreviewDurationSec: e.previewDurationSec
   });
 }
-async function vEe(e) {
+async function vEe(/** @type {Xen.Props<'nexusParamsRef'>} */ e) {
   const token = o7(yEe, e.nexusParamsRef),
     context = await e.initAudio();
   if (!context || !token.isCurrent()) return;
@@ -1434,7 +1438,7 @@ async function vEe(e) {
     { previewDurationSec: e.previewDurationSec }
   );
 }
-function AEe({
+function AEe(/** @type {Xen.Props<'nexusParamsRef'>} */ {
   initAudio: e,
   waveSoundRuntimeRef: t,
   nexusParamsRef: n,

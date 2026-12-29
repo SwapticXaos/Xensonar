@@ -72,7 +72,7 @@ function D9(ctx, bus) {
   let group = null,
     openHat = null;
   // Only cold voices use the factory facade; warm voices create at most three nodes.
-  const facade = { sampleRate: ctx.sampleRate };
+  const facade = /** @type {any} */ ({ sampleRate: ctx.sampleRate });
   for (const method of [
     "createBuffer",
     "createBufferSource",
@@ -763,7 +763,8 @@ const aE = (e) => e === "normal" || e === "double" || e === "half",
     droneJIOvertones: { ...(e[__XenDroneStart.dronePreset] ?? Ud()) },
     droneJIOvertonesByPreset: pj(e)
   }),
-  d2e = (e, t) => {
+  /** @returns {Xen.LiveParams} */
+  d2e = (/** @type {Xen.LiveParams} */ e, /** @type {Partial<Xen.LiveParams>} */ t) => {
     const n = { ...e, ...t };
     n.particleVolume = Math.min(hF, Math.max(0, n.particleVolume));
     const r = synthPresetOf(particleSound(n.particlePreset));
@@ -828,7 +829,7 @@ const aE = (e) => e === "normal" || e === "double" || e === "half",
       agentVolumes: a.map(() => 1)
     };
   };
-function p2e(e) {
+function p2e(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const initialized = P.useRef(false);
   P.useEffect(() => {
     if (initialized.current) return;
@@ -875,7 +876,7 @@ function g2e(e) {
     return ((o = requestAnimationFrame(i)), () => cancelAnimationFrame(o));
   }, [t]);
 }
-function y2e(e) {
+function y2e(/** @type {Xen.Props<'nexusParamsRef'>} */ e) {
   const {
     audioCtx: t,
     impactDecayOn: n,
@@ -904,7 +905,7 @@ function y2e(e) {
     return ((s = requestAnimationFrame(l)), () => cancelAnimationFrame(s));
   }, [t, n, r]);
 }
-function v2e(e) {
+function v2e(/** @type {Xen.Props<'nParamsUI' | 'nexusRefs' | 'nexusParamsRef'>} */ e) {
   const {
       audioCtx: t,
       nexusActive: n,
@@ -1017,7 +1018,7 @@ if (typeof globalThis < "u") {
   const e = globalThis;
   e.__XENSONAR_JI_OWNERSHIP_PROBE__ ??= { read: A2e, clear: x2e };
 }
-function M2e(e, t, n) {
+function M2e(/** @type {BaseAudioContext} */ e, t, n) {
   Object.keys(n.current.jiOscs).length === 0 &&
     oc.forEach((r) => {
       const a = e.createOscillator(),
@@ -1116,7 +1117,7 @@ function __xenEchoSyncFeedback(state, params, now) {
     state.__xenEchoForceResync = false;
   }
 }
-function R2e(e) {
+function R2e(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   const { ctx: t, getLiveMasterBus: n, nexusRefs: r } = e,
     a = t.createOscillator(),
     o = t.createBiquadFilter(),
@@ -1164,7 +1165,7 @@ function R2e(e) {
 }
 const __xenBgGradCache = new WeakMap(),
   __xenBgCanvasCache = new WeakMap();
-function C2e(e, t, n) {
+function C2e(/** @type {CanvasRenderingContext2D} */ e, t, n) {
   const canOff =
     typeof document !== "undefined" &&
     typeof document.createElement === "function" &&
@@ -1232,7 +1233,7 @@ function C2e(e, t, n) {
 function __xenDroneIsPilot(p) {
   return p === "dark_sub" || p === "ethereal_halo";
 }
-function __xenDroneTargetHz(params) {
+function __xenDroneTargetHz(/** @type {Xen.LiveParams} */ params) {
   const raw = Math.max(
     27.5,
     Math.min(110, Number.isFinite(params.droneFixedHz) ? params.droneFixedHz : 55)
@@ -1262,7 +1263,7 @@ function __xenDroneTargetHz(params) {
    The new oscillator->filter->gain feeds ARCHIVED Refucktor echo/master/compressor;
    that independent output joins the shared DRONE VOLUME bus, bypassing Legacy FX.
    AudioNode LFO performs detune autonomously. Cursor visuals never retune it. */
-function __xenRefucktorCreateDroneVoice(ctx, destination, frequency, preset) {
+function __xenRefucktorCreateDroneVoice(/** @type {BaseAudioContext} */ ctx, destination, frequency, preset) {
   const root = ctx.createOscillator();
   const upper = ctx.createOscillator();
   const gain = ctx.createGain();
@@ -1351,7 +1352,7 @@ function __xenRefucktorCreateDroneVoice(ctx, destination, frequency, preset) {
   };
 }
 
-function __xenRefucktorCreateEcho(ctx) {
+function __xenRefucktorCreateEcho(/** @type {BaseAudioContext} */ ctx) {
   const input = ctx.createGain();
   const output = ctx.createGain();
   const wet = ctx.createGain();
@@ -1415,7 +1416,7 @@ function __xenRefucktorStepCurve(type) {
  * AudioParam.setValueCurveAtTime cannot reliably be cancelled mid-curve in
  * Firefox. Approximate the same cached step shapes with cancellable ramps:
  * linear=2 points, chop=6, cosine=17/33. No new audio nodes or timers. */
-function __xenRefucktorScheduleStepShape(param, type, at, duration) {
+function __xenRefucktorScheduleStepShape(/** @type {AudioParam} */ param, type, at, duration) {
   const curve = __xenRefucktorStepCurve(type),
     last = curve.length - 1;
   param.setValueAtTime(curve[0], at);
@@ -1430,7 +1431,7 @@ function __xenRefucktorScheduleStepShape(param, type, at, duration) {
     param.linearRampToValueAtTime(curve[i], at + (duration * i) / last);
   param.linearRampToValueAtTime(curve[last], at + duration);
 }
-function __xenRefucktorBuildWorkbenchFX(ctx, destination) {
+function __xenRefucktorBuildWorkbenchFX(/** @type {BaseAudioContext} */ ctx, destination) {
   const input = ctx.createGain(),
     dry = ctx.createGain(),
     pre = ctx.createGain();
@@ -1636,7 +1637,7 @@ const __xenRefucktorRateMultipliers = Object.freeze({
   "1/16": 4,
   "1/32": 8
 });
-function __xenRefucktorSyncWorkbench(fx, voice, params) {
+function __xenRefucktorSyncWorkbench(fx, voice, /** @type {Xen.LiveParams} */ params) {
   const ctx = fx.ctx,
     t = ctx.currentTime;
   // A completely neutral Workbench leaves the archived Refucktor PCM unchanged.
@@ -1696,7 +1697,7 @@ function __xenRefucktorSyncWorkbench(fx, voice, params) {
   __xenRefucktorScheduleMute(fx, params);
 }
 
-function __xenRefucktorBuildSubmix(ctx, destination) {
+function __xenRefucktorBuildSubmix(/** @type {BaseAudioContext} */ ctx, destination) {
   const echo = __xenRefucktorCreateEcho(ctx);
   const master = ctx.createGain();
   master.gain.value = 0.72;

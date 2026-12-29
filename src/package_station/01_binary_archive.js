@@ -537,7 +537,7 @@ function __createXenPackageStation4(env=globalThis) {
  }
 
  function localRows(storage){const rows=[];for(let i=0;i<storage.length;i++){const k=storage.key(i);if(dataKey(k))rows.push([k,storage.getItem(k)])}return rows.sort((a,b)=>a[0].localeCompare(b[0]))}
- function schema(db){return {name:db.name,version:db.version,stores:Array.from(db.objectStoreNames,name=>{const s=db.transaction(name).objectStore(name);return {name,keyPath:s.keyPath,autoIncrement:s.autoIncrement,indexes:Array.from(s.indexNames,name=>{const i=s.index(name);return{name,keyPath:i.keyPath,unique:i.unique,multiEntry:i.multiEntry}})}})}}
+ function schema(/** @type {IDBDatabase} */ db){return {name:db.name,version:db.version,stores:Array.from(db.objectStoreNames,name=>{const s=db.transaction(name).objectStore(name);return {name,keyPath:s.keyPath,autoIncrement:s.autoIncrement,indexes:Array.from(s.indexNames,name=>{const i=s.index(name);return{name,keyPath:i.keyPath,unique:i.unique,multiEntry:i.multiEntry}})}})}}
  async function nextRecord(db,store,after,first){return tx(db,store,'readonly',(s,set)=>{const q=s.openCursor(first?null:IDBKeyRange.lowerBound(after,true));q.onsuccess=()=>{const c=q.result;set(c?{key:c.primaryKey,value:c.value}:null)}})}
  // Build an index of KEYS before reading values. Unselected audio records are not
  // materialized. Follow references from selected roots, retaining one record at a time.
@@ -990,7 +990,7 @@ function __createXenPackageStation4(env=globalThis) {
    q.onsuccess=()=>{const c=q.result;if(!c){set(out);return}out.push(c.primaryKey[1]);c.continue()};
   });
   const existing=new Set((await inventory()).map(d=>d.name));
-  let curDB=null,curName=null;
+  let /** @type {any} */ curDB=null,curName=null;
   try{
    for(let i=seqs.length-1;i>=0;i--){
     const entry=await transportIO('chunks','readonly',(s,set)=>{const q=s.get([SCOPED_UNDO,seqs[i]]);q.onsuccess=()=>set(q.result)});

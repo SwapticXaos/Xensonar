@@ -14,7 +14,7 @@
   return {rect,laneH,lane,u,uRaw,laneLocked:lockLane!=null,frame,frameRaw,framesPerPx:span/rect.width,uPerPx:(f.hi-f.lo)/laneH,stereo};
  }
  /* ---------- strokes ---------- */
- pointerDown(event){
+ pointerDown(/** @type {Xen.PointerInput} */ event){
   const ed=this.ed;
   if(!this.painting()||event.button!==0||!ed.doc||ed.goldenMoveArmed)return false;
   if(this.applying){event.preventDefault();event.stopPropagation();return true}
@@ -43,8 +43,8 @@
    if(this.autoApply){
     /* the open window is being applied: keep the gesture, replay it in the new window as soon as that is ready */
     const id=event.pointerId,first={clientX:event.clientX,clientY:event.clientY,altKey:event.altKey,shiftKey:event.shiftKey,pointerId:id,button:0},buf=[];let released=false;
-    const keep=e=>{if(e.pointerId!==id)return;e.stopPropagation();buf.push({clientX:e.clientX,clientY:e.clientY,altKey:e.altKey,shiftKey:e.shiftKey,pointerId:id})};
-    const rel=e=>{if(e.pointerId!==id)return;e.stopPropagation();released=true};
+    const keep=(/** @type {Xen.PointerInput} */ e)=>{if(e.pointerId!==id)return;e.stopPropagation();buf.push({clientX:e.clientX,clientY:e.clientY,altKey:e.altKey,shiftKey:e.shiftKey,pointerId:id})};
+    const rel=(/** @type {Xen.PointerInput} */ e)=>{if(e.pointerId!==id)return;e.stopPropagation();released=true};
     root.addEventListener('pointermove',keep,true);root.addEventListener('pointerup',rel,true);root.addEventListener('pointercancel',rel,true);
     this.autoApply.then(ok=>{
      root.removeEventListener('pointermove',keep,true);root.removeEventListener('pointerup',rel,true);root.removeEventListener('pointercancel',rel,true);
@@ -69,16 +69,16 @@
   this.startStroke(event,s);return true;
  }
  /** CLONE-LASSO-01 · trace the clone source: a freehand lasso around the structure (frame / u per point, on the lane where it starts) */
- cloneLassoGesture(event){
+ cloneLassoGesture(/** @type {Xen.PointerInput} */ event){
   this._abortGesture?.();
   const g0=this.geometry(event.clientX,event.clientY,this.laneLock),id=event.pointerId;
   this.cloneTrace={lane:g0.lane,pts:[{x:event.clientX,y:event.clientY,frame:g0.frame,u:g0.u}]};
   const cleanup=()=>{root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);if(this._abortGesture===abort)this._abortGesture=null};
   const abort=()=>{cleanup();this.cloneTrace=null;this.requestDraw()};
-  const move=e=>{if(e.pointerId!==id||!this.cloneTrace)return;e.stopPropagation();const pts=this.cloneTrace.pts,last=pts[pts.length-1];
+  const move=(/** @type {Xen.PointerInput} */ e)=>{if(e.pointerId!==id||!this.cloneTrace)return;e.stopPropagation();const pts=this.cloneTrace.pts,last=pts[pts.length-1];
    if(Math.hypot(e.clientX-last.x,e.clientY-last.y)<3)return;const g=this.geometry(e.clientX,e.clientY,this.cloneTrace.lane);pts.push({x:e.clientX,y:e.clientY,frame:g.frame,u:g.u});
    this.hover={shift:false,alt:false,...(this.hover||{}),x:e.clientX,y:e.clientY};this.requestDraw()};
-  const up=e=>{if(e.pointerId!==id)return;e.stopPropagation();cleanup();
+  const up=(/** @type {Xen.PointerInput} */ e)=>{if(e.pointerId!==id)return;e.stopPropagation();cleanup();
    const tr=this.cloneTrace;this.cloneTrace=null;
    if(!tr||e.type!=='pointerup'){this.requestDraw();return}
    const pts=tr.pts;let area=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];area+=a.x*b.y-b.x*a.y}area=Math.abs(area)/2;
@@ -157,7 +157,7 @@
   return {frame:fr,u:du};
  }
  /** begins a stroke at a pointer position (a real event or a replayed one) and follows the pointer until it is released */
- startStroke(event,s){
+ startStroke(/** @type {import('../ts/wave/spectralPaint').StrokePoint} */ event,s){
   if(this.bypassPreview){this.bypassPreview=false;this.notifySurfaceRedraw()}
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
   const al=this.activeLayer(s);
@@ -185,7 +185,7 @@
    this.flowScale=Math.min(8,Math.max(.25,(now-/** @type {number} */ (st.lastTick))/TICK_MS));st.lastTick=now;const gg=this.geometry(st.last.x,st.last.y,st.lane,this._ovGeo?.rect||st.geo?.rect||null);this.dab(gg,0,0);this.flowScale=1;this.requestDraw()},TICK_MS)}
   /* Whole-patch drag modes (Space-Lift, Chaos-Stern, Clone-Lasso) recompute the full patch directly from st.base at the latest pointer position —
      coalesced intermediate samples would recompute the entire patch redundantly and stall the main thread. */
-  const move=e=>{
+  const move=(/** @type {Xen.PointerInput} */ e)=>{
    const st=this.stroke;if(!st||e.pointerId!==st.id)return;
    e.stopPropagation();st.alt=e.altKey;st.shift=e.shiftKey;
    const wholePatch=!!(st.lift||st.star||st.lasso||st.liftAborted);
@@ -195,13 +195,13 @@
    let budget=64;
    for(let i=0;i<list.length;i++){const ev=list[i],last=i===list.length-1;if(!last&&budget<=0)continue;this.penInput(ev);budget-=this.strokeTo(ev,!last,last?Math.max(1,budget):budget)}
   };
-  const up=e=>{if(e.pointerId!==this.stroke?.id)return;e.stopPropagation();finish()};
+  const up=(/** @type {Xen.PointerInput} */ e)=>{if(e.pointerId!==this.stroke?.id)return;e.stopPropagation();finish()};
   const finish=()=>{this.finishStroke=null;root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);if(this.tick){root.clearInterval(this.tick);this.tick=0}this.endStroke()};
   this.finishStroke=finish;
   root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',up,true);root.addEventListener('pointercancel',up,true);
   this.requestDraw();
  }
- strokeTo(e,deferVisual=false,maxSteps=64){
+ strokeTo(/** @type {{ clientX: number; clientY: number; shiftKey: boolean; altKey: boolean }} */ e,deferVisual=false,maxSteps=64){
   const st=this.stroke;if(!st)return 0;
   const geo=this._ovGeo||st.geo||this.cachedGeo();
   st.geo=geo;
@@ -229,7 +229,7 @@
   return used;
  }
  /** a pen: its pressure scales the strength of every imprint (0.15 … 1), its tilt turns a flat tip (tiltX/tiltY → angle) */
- penInput(e){const st=this.stroke;if(!st)return;if(e.pointerType==='pen'&&this.penPressure){st.pressure=clamp(Number(e.pressure)||0,.15,1);if((e.tiltX||e.tiltY)&&this.roundness<.98)st.tilt=Math.atan2(e.tiltY||0,e.tiltX||0)*180/Math.PI}else{st.pressure=1;st.tilt=null}}
+ penInput(/** @type {import('../ts/wave/spectralPaint').StrokePoint} */ e){const st=this.stroke;if(!st)return;if(e.pointerType==='pen'&&this.penPressure){st.pressure=clamp(Number(e.pressure)||0,.15,1);if((e.tiltX||e.tiltY)&&this.roundness<.98)st.tilt=Math.atan2(e.tiltY||0,e.tiltX||0)*180/Math.PI}else{st.pressure=1;st.tilt=null}}
  /** session column / row of a pointer position and the brush radii in columns / rows;
      when laneLocked (Space lock or active stroke), use unclamped uRaw & frameRaw so only the peeking crescent paints into the locked lane */
  brushAt(g){
@@ -728,26 +728,26 @@
  }
  /** Capture (R): a rectangle drawn over the spectrum becomes a stamp — taken from the sound you hear (the preview while strokes are open).
      Alt: the rectangle is cut out of the audio as well (one stroke). */
- captureGesture(event){
+ captureGesture(/** @type {Xen.PointerInput} */ event){
   this._abortGesture?.();
   const g0=this.geometry(event.clientX,event.clientY,this.laneLock),id=event.pointerId;
   this.capture={x0:event.clientX,y0:event.clientY,x1:event.clientX,y1:event.clientY,lane:g0.lane,alt:event.altKey};
   const cleanup=()=>{root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);if(this._abortGesture===abort)this._abortGesture=null};
   const abort=()=>{cleanup();this.capture=null;this.requestDraw()};
-  const move=e=>{if(e.pointerId!==id||!this.capture)return;e.stopPropagation();Object.assign(this.capture,{x1:e.clientX,y1:e.clientY,alt:e.altKey});this.requestDraw()};
-  const up=e=>{if(e.pointerId!==id)return;e.stopPropagation();cleanup();
+  const move=(/** @type {Xen.PointerInput} */ e)=>{if(e.pointerId!==id||!this.capture)return;e.stopPropagation();Object.assign(this.capture,{x1:e.clientX,y1:e.clientY,alt:e.altKey});this.requestDraw()};
+  const up=(/** @type {Xen.PointerInput} */ e)=>{if(e.pointerId!==id)return;e.stopPropagation();cleanup();
    const c=this.capture;this.capture=null;this.requestDraw();if(c&&e.type==='pointerup'){if(this.tool==='donor'||this.tool==='donorExtract')this.captureDonor(c);else this.captureRect(c)}};
   this._abortGesture=abort;
   root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',up,true);root.addEventListener('pointercancel',up,true);this.requestDraw();
  }
  /** Freehand Lasso gesture for DNA Extract: traces an arbitrary polygon over the time-frequency spectrum */
- extractLassoGesture(event){
+ extractLassoGesture(/** @type {Xen.PointerInput} */ event){
   this._abortGesture?.();
   const g0=this.geometry(event.clientX,event.clientY,this.laneLock),id=event.pointerId;
   this.extractLasso={lane:g0.lane,points:[{x:event.clientX,y:event.clientY,frame:g0.frame,u:g0.u}]};
   const cleanup=()=>{root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);if(this._abortGesture===abort)this._abortGesture=null};
   const abort=()=>{cleanup();this.extractLasso=null;this.requestDraw()};
-  const move=e=>{
+  const move=(/** @type {Xen.PointerInput} */ e)=>{
    if(e.pointerId!==id||!this.extractLasso)return;
    e.stopPropagation();
    const pts=this.extractLasso.points,last=pts[pts.length-1];
@@ -756,7 +756,7 @@
    pts.push({x:e.clientX,y:e.clientY,frame:g.frame,u:g.u});
    this.requestDraw();
   };
-  const up=e=>{
+  const up=(/** @type {Xen.PointerInput} */ e)=>{
    if(e.pointerId!==id)return;
    e.stopPropagation();
    cleanup();
@@ -1250,7 +1250,7 @@
    bar=this.scroll=$('div',{class:'xwe-freq-scroll','data-xwe-freq-scroll':'true',role:'scrollbar','aria-orientation':'vertical','aria-label':'Frequency window',title:'Frequency window: drag to move it up or down · click above / below to page · wheel moves it'});
    this.thumb=$('div',{class:'xwe-freq-thumb'});bar.append(this.thumb);parent.classList?.add('xwe-playhead-owner');parent.append(bar);
    bar.addEventListener('pointerdown',e=>this.scrollDown(e));
-   bar.addEventListener('wheel',e=>{e.preventDefault();e.stopPropagation();const v=this.fv(),step=(v.hi-v.lo)*.12*-Math.sign(e.deltaY||e.deltaX);this.setFreqView(v.lo+step,v.hi+step)},{passive:false});
+   bar.addEventListener('wheel',(/** @type {Xen.WheelInput} */ e)=>{e.preventDefault();e.stopPropagation();const v=this.fv(),step=(v.hi-v.lo)*.12*-Math.sign(e.deltaY||e.deltaX);this.setFreqView(v.lo+step,v.hi+step)},{passive:false});
    this._scrollKey='';
   }
   const c=rect||canvas.getBoundingClientRect();
@@ -1262,12 +1262,12 @@
   this.thumb.style.top=((1-f.hi)*100)+'%';this.thumb.style.height=Math.max(4,(f.hi-f.lo)*100)+'%';
   bar.setAttribute('aria-valuenow',String(Math.round((1-f.hi)*100)));
  }
- scrollDown(e){
+ scrollDown(/** @type {Xen.PointerInput} */ e){
   if(e.button!==0)return;e.preventDefault();e.stopPropagation();
   const bar=this.scroll,r=bar.getBoundingClientRect(),f=this.fv(),span=f.hi-f.lo,y=(e.clientY-r.top)/r.height;
   if(e.target!==this.thumb){/* page towards the click */const top=1-f.hi;if(y<top)this.setFreqView(f.lo+span,f.hi+span);else if(y>top+span)this.setFreqView(f.lo-span,f.hi-span);return}
   const y0=e.clientY,lo0=f.lo,id=e.pointerId;try{bar.setPointerCapture(id)}catch{}
-  const move=ev=>{if(ev.pointerId!==id)return;const d=(ev.clientY-y0)/r.height;this.setFreqView(lo0-d,lo0-d+span)};
+  const move=(/** @type {Xen.PointerInput} */ ev)=>{if(ev.pointerId!==id)return;const d=(ev.clientY-y0)/r.height;this.setFreqView(lo0-d,lo0-d+span)};
   const up=ev=>{if(ev.pointerId!==id)return;bar.removeEventListener('pointermove',move);bar.removeEventListener('pointerup',up);bar.removeEventListener('pointercancel',up)};
   bar.addEventListener('pointermove',move);bar.addEventListener('pointerup',up);bar.addEventListener('pointercancel',up);
  }

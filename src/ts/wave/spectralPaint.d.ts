@@ -9,7 +9,7 @@
    Coordinates: `frame` = sample of the document, `col` = STFT frame of the session, `u` = 0…1 on the log
    frequency axis, `row` = one of ROWS lines on that axis. */
 
-import type { SpectralPaintLayer, SpectralPaintLayerFields } from './wave';
+import type { SpectralPaintLayer, SpectralPaintLayerFields, WaveDocument } from './wave';
 
 /** Which STFT frames cover the window a…b. Edits act on inFirst…inLast only. */
 export interface SpectralLayout {
@@ -77,6 +77,20 @@ export interface HoverPoint {
   y: number;
   shift: boolean;
   alt: boolean;
+}
+
+/** What a stroke needs of a pointer event; also made by hand for strokes that were held back. */
+export interface StrokePoint {
+  clientX: number;
+  clientY: number;
+  altKey: boolean;
+  shiftKey: boolean;
+  pointerId: number;
+  button?: number;
+  pressure?: number;
+  tiltX?: number;
+  tiltY?: number;
+  pointerType?: string;
 }
 
 /** Channel 0 = left / mono, 1 = right. */
@@ -178,7 +192,7 @@ export interface SpaceClickGuard {
 /** The compute window that is being painted. */
 export interface PaintSession {
   readonly id: number;
-  doc: any;
+  doc: WaveDocument;
   readonly sr: number;
   readonly a: number;
   readonly b: number;

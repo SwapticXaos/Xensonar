@@ -10,9 +10,9 @@ const jb = (e, t) => {
     e.connect(t);
   }
 };
-function Uwe(e) {
+function Uwe(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   return {
-    ensureDroneGraphRouting: (n) => {
+    ensureDroneGraphRouting: (/** @type {BaseAudioContext} */ n) => {
       const r = e.nexusRefs.current;
       if (!r.droneVolumeBus) {
         const a = n.createGain();
@@ -92,7 +92,7 @@ function Uwe(e) {
     noWaveStarterOrRootFollowPolicyOwnedHere: !0
   };
 }
-function Kwe(e) {
+function Kwe(/** @type {Xen.Props<'nexusRefs' | 'nexusParamsRef'>} */ e) {
   const { audioCtx: t, nexusActive: n, nexusRefs: r, nexusParamsRef: a, getLiveMasterBus: o } = e;
   return (
     P.useEffect(() => {
@@ -143,7 +143,7 @@ function Kwe(e) {
           const x = i.manualJiOscs[y.label],
             A = i.manualJiGains[y.label];
           if (!x || !A) return;
-          x.type !== d.droneOvertoneWaveform && (x.type = d.droneOvertoneWaveform);
+          x.type !== d.droneOvertoneWaveform && (x.type = /** @type {OscillatorType} */ (d.droneOvertoneWaveform));
           const M = d.droneJIOvertones[y.label] ?? 0;
           __xenParamTarget(x.frequency, p * y.ratio, t.currentTime, 0.03);
           const v = M * (b + g * f);
@@ -175,7 +175,7 @@ function Kwe(e) {
     }
   );
 }
-function $we(e) {
+function $we(/** @type {Xen.Props<'nexusRefs' | 'nParamsUI'>} */ e) {
   const {
     audioCtx: t,
     nexusActive: n,
@@ -263,8 +263,8 @@ function $we(e) {
           const B = c.current.flangerBias,
             O = (E?.shimmer ?? 0) * 1.8 + I * 0.12,
             T = clampNum((o.droneFlanger ?? 0) + B + O, 0, 1);
-          (__xenParamTarget(x.flangerWet.gain, M ? 0 : T * 0.8, A, M ? 0.02 : 0.05),
-            __xenParamTarget(x.flangerFeedback.gain, M ? 0 : 0.4 + T * 0.5, A, M ? 0.02 : 0.05));
+          (__xenParamTarget(/** @type {GainNode} */ (x.flangerWet).gain, M ? 0 : T * 0.8, A, M ? 0.02 : 0.05),
+            __xenParamTarget(/** @type {GainNode} */ (x.flangerFeedback).gain, M ? 0 : 0.4 + T * 0.5, A, M ? 0.02 : 0.05));
         }
         for (const B of oc) {
           const O = x.manualJiGains[B.label];
@@ -312,7 +312,7 @@ function $we(e) {
     }
   );
 }
-function Xwe(e) {
+function Xwe(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   const { room: t, nexusActive: n, audioCtx: r, nexusRefs: a } = e;
   return (
     P.useEffect(() => {
@@ -880,7 +880,9 @@ function __xenPrepareRoom3Body(cache, snapshot, gate, controls, root, preset) {
     { buildField: RH, buildTimbre: dH, buildModal: PH }
   );
 }
-function NRe(e) {
+function NRe(
+  /** @type {Xen.Props<'nexusRefs'> & { nParamsUI: Pick<Xen.LiveParams, 'bassRootMode' | 'bassRootHz' | 'dronePreset'> }} */ e
+) {
   const {
     audioCtx: t,
     nexusActive: n,

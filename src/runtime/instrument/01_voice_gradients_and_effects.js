@@ -644,7 +644,7 @@ function dZ(eRef) {
 }
 
 /** React hook wiring FX subgraphs, idle release timers (400 ms), and the control scheduler. */
-function mZ(e) {
+function mZ(/** @type {Xen.Props<'nParamsUI'>} */ e) {
   const liveE = P.useRef(e);
   liveE.current = e;
   const masterRoute = P.useRef(e.getLiveMasterBus);
@@ -781,7 +781,7 @@ const yZ = (e, t, n = 4096) => __XenTs_fxCurvesAndAudioTaps.makePsychedelicSpira
 const SZ = (e = 2048) => __XenTs_fxCurvesAndAudioTaps.makeSpiralOutputClipperCurve(e);
 
 /** Builds a cascaded chain of `t` all-pass BiquadFilters (`Q = 0.9`). */
-const E5 = (e, t) => {
+const E5 = (/** @type {BaseAudioContext} */ e, t) => {
   const n = Array.from({ length: t }, () => {
     const r = e.createBiquadFilter();
     r.type = "allpass";
@@ -865,7 +865,7 @@ class vZ {
   wavefolderDrive;
   wavefolderColor;
 
-  constructor(t, n = {}) {
+  constructor(/** @type {BaseAudioContext} */ t, n = {}) {
     this.context = t;
     this.options = { ...bZ, ...n };
     this.input = t.createGain();
@@ -1193,7 +1193,7 @@ const AZ = (e, t = {}) => new vZ(e, t);
  *   - Wave lane: HPF(180 Hz) -> BPF -> 3-stage feedback all-pass phaser -> AM gain
  *   - Bass lane: LPF(980 Hz) -> tanh drive -> BPF -> 2-stage feedback all-pass phaser -> AM gain
  */
-const xZ = (e, t) => {
+const xZ = (/** @type {BaseAudioContext} */ e, t) => {
   const n = e.createGain(); // waveInput
   const r = e.createGain(); // bassInput
   const a = e.createGain(); // output

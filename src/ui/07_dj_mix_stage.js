@@ -349,7 +349,7 @@ const __XenDjStage = (() => {
     return { t0, t1 };
   }
 
-  function holdParam(p, at) {
+  function holdParam(/** @type {AudioParam} */ p, at) {
     if (typeof p.cancelAndHoldAtTime === 'function') p.cancelAndHoldAtTime(at);
     else { const v = p.value; p.cancelScheduledValues(at); p.setValueAtTime(v, at); }
   }
@@ -1107,7 +1107,7 @@ const __XenDjStage = (() => {
   // Pointer & keyboard handlers shared by the per-strip loop ruler and the "Takt & Phase" rails.
   function barSeekProps(id, metric, ownerName) {
     const eff = metric.effectiveBars;
-    const ratioOf = (e) => {
+    const ratioOf = (/** @type {Xen.MouseInput} */ e) => {
       const r = e.currentTarget.getBoundingClientRect();
       return r.width > 0 ? (e.clientX - r.left) / r.width : 0;
     };
@@ -1123,14 +1123,14 @@ const __XenDjStage = (() => {
       tabIndex: 0,
       'data-xen-bar-seek': id,
       'aria-label': ownerName + ': spool to a bar (click a bar, ←/→ one bar)',
-      onPointerMove: (e) => showGhost(e.currentTarget, __XenDjMixMath.barAtRatio(ratioOf(e), eff)),
-      onPointerLeave: (e) => showGhost(e.currentTarget, null),
+      onPointerMove: (/** @type {Xen.MouseInput} */ e) => showGhost(e.currentTarget, __XenDjMixMath.barAtRatio(ratioOf(e), eff)),
+      onPointerLeave: (/** @type {Xen.FieldInput} */ e) => showGhost(e.currentTarget, null),
       onPointerDown: (e) => {
         if (e.button != null && e.button !== 0) return;
         e.preventDefault();
         jumpToBar(id, metric, __XenDjMixMath.barAtRatio(ratioOf(e), eff));
       },
-      onKeyDown: (e) => {
+      onKeyDown: (/** @type {Xen.KeyInput} */ e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         e.preventDefault();
         jumpToBar(id, metric, e.key === 'ArrowRight' ? 1 : -1, { relative: true });
@@ -1209,7 +1209,7 @@ const __XenDjStage = (() => {
     const { grid } = liveGrid(id, metric, 0);
     const held = P.useRef(null);
     P.useEffect(() => () => rollEnd(id), [id]); // a removed strip never leaves a roll running
-    const release = (e) => {
+    const release = (/** @type {Xen.PointerInput} */ e) => {
       if (held.current == null || (e.pointerId != null && held.current !== e.pointerId)) return;
       held.current = null;
       e.currentTarget.classList.remove('is-active');
@@ -1457,7 +1457,7 @@ const __XenDjStage = (() => {
       const k = el && el.querySelector('b');
       if (k) k.style.left = (50 + v * 50).toFixed(1) + '%';
     };
-    const finish = (e) => {
+    const finish = (/** @type {Xen.PointerInput} */ e) => {
       const d = dragRef.current;
       if (!d || d.pointerId !== e.pointerId) return;
       dragRef.current = null;
@@ -1548,7 +1548,7 @@ const __XenDjStage = (() => {
     const dragRef = P.useRef(null);
     const set = v => __XenAttackLanes.set(lane, __XenDjMixMath.clamp(v, -2, 2));
     const moveKnob = (el, v) => { const k = el && el.querySelector('b'); if (k) k.style.left = (50 + v * 50).toFixed(1) + '%'; };
-    const finish = (e) => {
+    const finish = (/** @type {Xen.PointerInput} */ e) => {
       const d = dragRef.current;
       if (!d || d.pointerId !== e.pointerId) return;
       dragRef.current = null;

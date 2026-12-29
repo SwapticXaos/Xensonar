@@ -90,7 +90,7 @@ const __XenAvalanche=(()=>{
   if(initial)path.dry.gain.value=0;
   else{path.dry.gain.setTargetAtTime(0,ctx.currentTime,.012);path.wet.gain.setTargetAtTime(1,ctx.currentTime,.012);}
  }
- function route(ctx,name,destination){if(!name||!destination)return destination;const state=context(ctx),l=state.lanes[name];if(!l||l.ownedInputs.has(destination))return destination;
+ function route(/** @type {BaseAudioContext} */ ctx,name,destination){if(!name||!destination)return destination;const state=context(ctx),l=state.lanes[name];if(!l||l.ownedInputs.has(destination))return destination;
   if(l.routes.has(destination))return l.routes.get(destination).input;
   if(l.routes.size>=16){l.limitReached=true;return destination;}
   const key=eqKey(state,name);__XenEQ.runtime(key,definition(name));
@@ -133,7 +133,7 @@ const __XenAvalanche=(()=>{
  function isInput(ctx,node){const state=contexts.get(ctx);return !!state&&Object.values(state.lanes).some(l=>l.ownedInputs.has(node));}
  function options(opts,ctx){const name=lane(opts),l=lanes[name];return name&&l?.u!=null?{...opts,holdTimbreX:l.u*l.width}:opts;}
  function timbreX(opts,fallback){const ownerName=lane(opts),fallbackName=opts?.holdTimbreLane;const name=ownerName||(lanes[fallbackName]?.held?.size?fallbackName:null),l=lanes[name];if(l&&l.u==null&&ownerName&&l.held?.has(opts.holdSession.key)){l.width=typeof vr==='number'?vr:config?.gameWidth??1000;l.u=clamp(fallback/l.width);}return l?.u!=null?l.u*l.width:fallback;}
- function marker(name,e){
+ function marker(name,/** @type {Xen.Props<'nexusRefs'>} */ e){
   const g=gesture;if(!g?.stage?.parentElement||typeof document==='undefined')return;
   const parent=g.stage.parentElement,existing=parent.querySelector?.('[data-avalanche-marker="'+name+'"]');
   const node=existing??document.createElement('div');
@@ -171,7 +171,7 @@ const __XenAvalanche=(()=>{
   if(hoverLatest.size&&hoverFrame===null)hoverFrame=requestAnimationFrame(flushHover);
   return false;
  }
- function begin(event,e){
+ function begin(event,/** @type {Xen.Props<'nexusRefs'>} */ e){
   if(event.button!==0||e.nexusActive===false||!e.audioCtx||e.audioCtx.state!=='running')return false;
   const names=Object.keys(lanes).filter(n=>active(e,n).length);if(!names.length)return false;
   end();config=e;const stage=event.currentTarget,rect=typeof globalThis.__xenGetCachedRect==='function'?globalThis.__xenGetCachedRect(stage):stage.getBoundingClientRect();if(!(rect&&rect.width>0&&rect.height>0))return false;
@@ -181,7 +181,7 @@ const __XenAvalanche=(()=>{
   return true;
  }
  function outside(event){if(!gesture||event.target===gesture.stage||gesture.stage.contains?.(event.target))return;move(event,config);}
- function move(event,e=config){
+ function move(/** @type {Xen.MouseInput} */ event,e=config){
   if(!gesture)return false;sync();if(!gesture)return false;
   if(event.buttons!==undefined&&!(event.buttons&1)){end();return true;}
   if(gesture.seen.has(event))return true;gesture.seen.add(event);

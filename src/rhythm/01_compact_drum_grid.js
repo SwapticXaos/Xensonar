@@ -772,7 +772,7 @@ function __mlCompactDrumGrid() {
       for (const r of allRows) __f52MixerSet(r, { muted: !next.has(r) });
     }
   };
-  const toggleSamplePicker = (lane, event) => {
+  const toggleSamplePicker = (lane, /** @type {Xen.FieldInput} */ event) => {
     if (samplePicker?.lane === lane) {
       setSamplePicker(null);
       return;
@@ -786,7 +786,7 @@ function __mlCompactDrumGrid() {
       top: Math.max(8, Math.min(window.innerHeight - height - 8, box.top))
     });
   };
-  const openDrumLaneEditor = (lane, event) => {
+  const openDrumLaneEditor = (lane, /** @type {Xen.FieldInput} */ event) => {
     if (laneDrag.current?.suppressClick) {
       event.preventDefault();
       laneDrag.current = null;
@@ -818,7 +818,7 @@ function __mlCompactDrumGrid() {
           }
     );
   };
-  const beginLaneDrag = (event, lane) => {
+  const beginLaneDrag = (/** @type {Xen.PointerInput} */ event, lane) => {
     if (event.button !== 0) return;
     const rect = event.currentTarget.getBoundingClientRect();
     laneDrag.current = {
@@ -830,7 +830,7 @@ function __mlCompactDrumGrid() {
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
-  const moveLaneDrag = (event, lane) => {
+  const moveLaneDrag = (/** @type {Xen.PointerInput} */ event, lane) => {
     const gesture = laneDrag.current;
     if (!gesture || gesture.lane !== lane || gesture.pointerId !== event.pointerId) return;
     if (!gesture.dragged) {
@@ -846,7 +846,7 @@ function __mlCompactDrumGrid() {
     );
     if (Math.abs(__f52MixerRead(lane).volume - volume) > 0.008) __f52MixerSet(lane, { volume });
   };
-  const endLaneDrag = (event, lane) => {
+  const endLaneDrag = (/** @type {Xen.PointerInput} */ event, lane) => {
     const gesture = laneDrag.current;
     if (!gesture || gesture.lane !== lane || gesture.pointerId !== event.pointerId) return;
     if (gesture.dragged) {
@@ -866,7 +866,7 @@ function __mlCompactDrumGrid() {
   };
   P.useEffect(() => {
     if (!laneMixer) return;
-    const close = (e) => {
+    const close = (/** @type {Xen.AnyInput} */ e) => {
       if (e.key === "Escape") setLaneMixer(null);
       else if (
         e.type === "pointerdown" &&
@@ -884,7 +884,7 @@ function __mlCompactDrumGrid() {
   }, [laneMixer]);
   P.useEffect(() => {
     if (!samplePicker) return;
-    const close = (e) => {
+    const close = (/** @type {Xen.AnyInput} */ e) => {
       if (e.key === "Escape") setSamplePicker(null);
       else if (
         e.type === "pointerdown" &&
@@ -1067,7 +1067,7 @@ function __mlCompactDrumGrid() {
     else if (activeLane) __f52PatchDrumLane(activeLane, field, value);
   };
   // Dragging the leading edge edits one hit, not the global segment boundaries.
-  const beginMicro = (event, lane, index) => {
+  const beginMicro = (/** @type {Xen.PointerInput} */ event, lane, index) => {
     if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
@@ -1088,7 +1088,7 @@ function __mlCompactDrumGrid() {
     __mlSharedDrumMachine.beginGesture();
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
-  const moveMicro = (event) => {
+  const moveMicro = (/** @type {Xen.PointerInput} */ event) => {
     const drag = microDrag.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     event.preventDefault();
@@ -1104,7 +1104,7 @@ function __mlCompactDrumGrid() {
     if (Math.abs(next - __f52HitVisualOffset(latest, drag.lane, drag.index)) >= 0.005)
       __f52PatchDrumHit(drag.lane, drag.index, "offset", next);
   };
-  const endMicro = (event) => {
+  const endMicro = (/** @type {Xen.PointerInput} */ event) => {
     if (!microDrag.current || microDrag.current.pointerId !== event.pointerId) return;
     event.preventDefault();
     event.stopPropagation();
@@ -1162,7 +1162,7 @@ function __mlCompactDrumGrid() {
         stepValue
       )
     : null;
-  const beginMarker = (event, index, bar) => {
+  const beginMarker = (/** @type {Xen.PointerInput} */ event, index, bar) => {
     if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
@@ -1170,7 +1170,7 @@ function __mlCompactDrumGrid() {
     draggingMarker.current = { index, bar };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
-  const endMarker = (event) => {
+  const endMarker = (/** @type {Xen.PointerInput} */ event) => {
     draggingMarker.current = null;
     __mlSharedDrumMachine.endGesture();
     event.currentTarget.releasePointerCapture?.(event.pointerId);
@@ -2192,11 +2192,11 @@ function pce({
       : "",
     F = new Set(R && R.operation !== "swap" ? R.highlightedEntryIds : []),
     L = Cw(),
-    B = (T, showHud = true) => {
+    B = (/** @type {Xen.ClientPoint} */ T, showHud = true) => {
       const _ = L.updatePreviewFromDragEvent(T);
       _ && (showHud && M({ x: T.clientX, y: T.clientY }), c(T, _.entryId, _.operation));
     },
-    O = (T) => {
+    O = (/** @type {Xen.FieldInput} */ T) => {
       const _ = L.getSession();
       if (!_) return;
       const G = L.getDropTarget();
@@ -2632,7 +2632,7 @@ function nM(e) {
       return s ? { ...i, name: s } : i;
     });
 }
-function XG(e) {
+function XG(/** @type {Xen.LiveParams} */ e) {
   return e.drumConfigMode === "exported" && e.drumConfigId ? $G(e.drumConfigId) : KG(e.drumPattern);
 }
 function YG(e) {

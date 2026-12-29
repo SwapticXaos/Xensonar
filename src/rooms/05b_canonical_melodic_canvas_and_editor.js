@@ -241,7 +241,7 @@ function OQe(e) {
         setStatus: e.setStatus
       });
     },
-    handleDrumComputerDown: (f) => {
+    handleDrumComputerDown: (/** @type {Xen.MouseInput} */ f) => {
       const b = e.drumComputerRef.current;
       if (!b) return;
       const g = e.hitDrumComputerCanvas(b, f, e.visibleDrumComputer, e.safeDrumViewport);
@@ -271,7 +271,7 @@ function _Qe(e) {
     const t = () => {
         ((e.drumPointerRef.current = null), e.setDrumMarkerDragIndex(null));
       },
-      n = (r) => {
+      n = (/** @type {Xen.ClientPoint} */ r) => {
         const a = e.drumPointerRef.current;
         if (!a) return;
         const o = e.drumComputerRef.current;
@@ -316,7 +316,7 @@ function _Qe(e) {
     P.useEffect(() => {
       const t = e.drumViewportWrapperRef.current;
       if (!t) return;
-      const n = (r) => {
+      const n = (/** @type {Xen.WheelInput} */ r) => {
         const a = t.getBoundingClientRect();
         if (r.clientX < a.left || r.clientX > a.right || r.clientY < a.top || r.clientY > a.bottom)
           return;
@@ -551,7 +551,7 @@ function GQe() {
     composerVerticalViewportDragRef: a
   };
 }
-function HQe(e) {
+function HQe(/** @type {Xen.Props<'loopComposer' | 'materialExport' | 'sourceAsset' | 'spectralData'>} */ e) {
   const t = P.useMemo(() => {
       const k = e.loopComposer.notes.filter((E) => E.trackId === "bass");
       if (k.length > 0)
@@ -603,7 +603,7 @@ function HQe(e) {
         : Math.max(0, Math.floor(e.loopComposer.pitchSteps.length / 2));
     }, [s, e.composerHover.stepIndex, e.loopComposer]),
     d = e.loopComposer.pitchSteps[c] ?? e.loopComposer.pitchSteps[0] ?? null,
-    p = P.useRef({ signature: "", at: 0 }),
+    p = P.useRef(/** @type {{ signature: string; at: number; timer?: any }} */ ({ signature: "", at: 0 })),
     f = async (k) => {
       const I = `${k.trackId}:${k.channelIndex}:${k.note?.id ?? "grid"}:${Math.round(e.materialExport.bpm)}`,
         E = typeof performance < "u" ? performance.now() : Date.now();
@@ -1441,7 +1441,7 @@ function eUe() {
         cancelAnimationFrame(f.current);
         f.current = null;
       }
-      for (const srcRef of [n, l]) {
+      for (const srcRef of /** @type {(Xen.Ref<any> & { __xenPreviewEpoch?: number })[]} */ ([n, l])) {
         srcRef.__xenPreviewEpoch = (srcRef.__xenPreviewEpoch || 0) + 1;
         if (srcRef.current) {
           try {
@@ -1496,7 +1496,7 @@ function eUe() {
     sourceAuditionModeRef: b
   };
 }
-function tUe(e, t) {
+function tUe(/** @type {Xen.LoopComposer} */ e, t) {
   if (!fs(t)) return null;
   const n = wa(e, t),
     r = e.pitchLines?.[n],
@@ -1517,7 +1517,7 @@ function tUe(e, t) {
     rawAnchorPosition: !p && t.pendingPitchAnchor !== !0 && g <= 6
   };
 }
-function o0(e, t, n, r, a, o) {
+function o0(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, o) {
   const i = Math.max(0, Math.min(o, Math.abs(r) * 0.5, Math.abs(a) * 0.5));
   (e.beginPath(),
     e.moveTo(t + i, n),
@@ -1563,7 +1563,7 @@ function nUe(e) {
     o = e.fadeOutRatio > 0 ? Math.min(1, (1 - t) / e.fadeOutRatio) : 1;
   return Math.max(0, Math.min(1, n * r * a * o));
 }
-function rUe(e, t) {
+function rUe(/** @type {CanvasRenderingContext2D} */ e, t) {
   if (t.width < 8 || t.height < 6) return;
   const n = 2,
     r = Math.max(2, t.width - n * 2),
@@ -1607,7 +1607,7 @@ function rUe(e, t) {
     e.stroke(),
     e.restore());
 }
-function __mlComputeDragPitchMatches(composer, visibleNotes, draggedNoteIds) {
+function __mlComputeDragPitchMatches(/** @type {Xen.LoopComposer} */ composer, visibleNotes, draggedNoteIds) {
   const matchedNoteIds = new Set(),
     matchedLineIndices = new Set(),
     draggedIds = new Set(Array.isArray(draggedNoteIds) ? draggedNoteIds : []);
@@ -1644,7 +1644,7 @@ function __mlComputeDragPitchMatches(composer, visibleNotes, draggedNoteIds) {
   }
   return { matchedNoteIds, matchedLineIndices, draggedIds };
 }
-function oUe(e, t, n = {}) {
+function oUe(e, /** @type {Xen.LoopComposer} */ t, n = {}) {
   const { width: r, height: a } = e.canvas;
   (e.clearRect(0, 0, r, a), (e.fillStyle = "#050816"), e.fillRect(0, 0, r, a));
   const o = KL,
@@ -1972,7 +1972,7 @@ function oUe(e, t, n = {}) {
       e.stroke());
   }
 }
-function iUe(e, t = 192) {
+function iUe(/** @type {AudioBuffer} */ e, t = 192) {
   const n = Math.max(24, Math.min(512, Math.round(t))),
     r = new Float32Array(n),
     a = Math.max(1, e.numberOfChannels),
@@ -2031,7 +2031,7 @@ function cUe(e) {
     });
   return (pP.set(e, n), n);
 }
-function uUe(e) {
+function uUe(/** @type {Xen.Props<'loopComposer'>} */ e) {
   const {
       logicView: t,
       activeWorkspace: n,
@@ -2494,7 +2494,7 @@ function Tz(e) {
     ? "loop-composer"
     : "spectral";
 }
-function gUe(e) {
+function gUe(/** @type {Xen.Props<'spectralData' | 'loopComposer'>} */ e) {
   const t = () => {
       const d = Ek(e.spectralData, e.warpTimeColumnsRef.current, e.warpPitchColumnsRef.current);
       ((e.undoStackRef.current = AA(e.undoStackRef.current, d, e.maxHistory)),
@@ -2610,7 +2610,7 @@ function gUe(e) {
     }
   };
 }
-function bUe(e) {
+function bUe(/** @type {Xen.Props<'spectralData' | 'loopComposer'>} */ e) {
   const t = P.useRef([]),
     n = P.useRef([]),
     r = P.useRef([]),
@@ -2667,7 +2667,7 @@ function SUe({
   handleStampTransformKey: r
 }) {
   P.useEffect(() => {
-    const a = (o) => {
+    const a = (/** @type {Xen.KeyInput} */ o) => {
       if (!e.current || yUe(o.target)) return;
       const i = o.key.toLowerCase();
       if (o.ctrlKey || o.metaKey) {

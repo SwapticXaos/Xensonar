@@ -547,7 +547,7 @@ function __xenDrumBusDriveCurve() {
 /* DRUM-HALL-01: one long hall (~7 s generated stereo impulse, 35 ms pre-delay, 180 Hz–7.2 kHz) – the live rack's hall and,
    for native/offline drum hits (stem renders), a hall per (context, bus). */
 const __xenDrumHallIRs = new WeakMap();
-function __xenDrumHallIR(ctx) {
+function __xenDrumHallIR(/** @type {BaseAudioContext} */ ctx) {
   let ir = __xenDrumHallIRs.get(ctx);
   if (ir) return ir;
   const sr = ctx.sampleRate,
@@ -566,7 +566,7 @@ function __xenDrumHallIR(ctx) {
   __xenDrumHallIRs.set(ctx, ir);
   return ir;
 }
-function __xenDrumHallChain(ctx, dest) {
+function __xenDrumHallChain(/** @type {BaseAudioContext} */ ctx, dest) {
   const input = ctx.createGain(),
     pre = ctx.createDelay(0.2),
     hp = ctx.createBiquadFilter(),
@@ -590,7 +590,7 @@ function __xenDrumHallChain(ctx, dest) {
   return { input, nodes: [input, pre, hp, conv, lp, wet] };
 }
 const __xenDrumHallBuses = new WeakMap();
-function __xenDrumHallFor(ctx, bus) {
+function __xenDrumHallFor(/** @type {BaseAudioContext} */ ctx, bus) {
   if (!ctx || !bus || typeof ctx.createConvolver !== "function") return null;
   let byBus = __xenDrumHallBuses.get(ctx);
   if (!byBus) {
@@ -604,7 +604,7 @@ function __xenDrumHallFor(ctx, bus) {
   }
   return h.input;
 }
-function __f48GetDrumRack(ctx, destination) {
+function __f48GetDrumRack(/** @type {BaseAudioContext} */ ctx, destination) {
   let buses = __f48DrumRacks.get(ctx);
   if (!buses) {
     buses = new WeakMap();
@@ -618,10 +618,11 @@ function __f48GetDrumRack(ctx, destination) {
     busBypass = ctx.createGain(),
     postBus = ctx.createGain(),
     bypass = ctx.createGain(),
-    pan =
+    pan = /** @type {Xen.PannerStage} */ (
       typeof __xenCreateBalancePanner === "function"
         ? __xenCreateBalancePanner(ctx, 0)
-        : ctx.createStereoPanner(),
+        : ctx.createStereoPanner()
+    ),
     panIn = pan.input ?? pan,
     panOut = pan.output ?? pan,
     level = ctx.createGain();
@@ -938,7 +939,7 @@ function __f48GetDrumRack(ctx, destination) {
       [echo.delayL, times.left],
       [echo.delayR, times.right]
     ];
-    const hold = (param) => {
+    const hold = (/** @type {AudioParam} */ param) => {
       if (typeof param.cancelAndHoldAtTime === "function") param.cancelAndHoldAtTime(now);
       else {
         const v = param.value;
@@ -2145,7 +2146,7 @@ function __xenDrumEchoStepper({ label, value, min, max, onChange, title }) {
   // The instrument's keyboard guard stops key events at window level before they reach
   // inputs, so Enter/Escape are read there too, but only while this field has focus.
   P.useEffect(() => {
-    const onKey = (event) => {
+    const onKey = (/** @type {Xen.KeyInput} */ event) => {
       if (event.target !== field.current) return;
       if (event.key === "Enter") {
         event.preventDefault();
@@ -2465,7 +2466,7 @@ function __xenDrumEchoPanel({ params, update }) {
     reduced = g > 1 ? " (= " + num / g + "/" + den / g + ")" : "";
   const feelMs = ms(times.feel);
   const hold = (m) => ({
-    onPointerDown: (event) => {
+    onPointerDown: (/** @type {Xen.PointerInput} */ event) => {
       event.preventDefault();
       event.currentTarget.setPointerCapture?.(event.pointerId);
       setHeld(m);
@@ -2479,7 +2480,7 @@ function __xenDrumEchoPanel({ params, update }) {
       setHeld(null);
       __xenDrumEchoThrow(null);
     },
-    onKeyDown: (event) => {
+    onKeyDown: (/** @type {Xen.KeyInput} */ event) => {
       if ((event.key === " " || event.key === "Enter") && !event.repeat) {
         event.preventDefault();
         setHeld(m);

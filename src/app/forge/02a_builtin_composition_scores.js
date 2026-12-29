@@ -37,7 +37,7 @@ function __xenFindLineIndexByCents(lines, targetCents) {
 function __xenHasBuiltinCompositionScore(presetId) {
   return presetId === "jazz31" || presetId === "jazz12" || presetId === "baroqueJi";
 }
-function __xenScoreEventsToNotes(composer, trackId, events, centsOf, cycleBars, fadeProfile) {
+function __xenScoreEventsToNotes(/** @type {Xen.LoopComposer} */ composer, trackId, events, centsOf, cycleBars, fadeProfile) {
   const totalUnits = Xa(composer),
     spb = Math.max(1, composer.stepsPerBar || 16),
     scale = spb / 16,

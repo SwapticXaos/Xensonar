@@ -1688,7 +1688,7 @@ function __XenWheelMandala({ state }) {
     roll = () => {
       if (!state.busy) __XenWheel.roll();
     },
-    keyRoll = (event) => {
+    keyRoll = (/** @type {Xen.KeyInput} */ event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         roll();
@@ -2106,7 +2106,7 @@ function __xenChooseParticleSource(next, { setNParams, preview }) {
 function __xenWaveStarterMenuValue(preset) {
   return typeof preset === "string" && preset ? preset : __XenFactoryStartSounds.waveStarter;
 }
-function fse({
+function fse(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
   nParamsUI: e,
   updateNParams: t,
   setParticleSystem: __setParticleSystem,

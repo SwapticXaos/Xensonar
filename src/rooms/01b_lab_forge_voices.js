@@ -289,7 +289,7 @@ const dsp=createForgeVoicesDSP();onmessage=async e=>{try{const r=await dsp.rende
   });
  }
  // The drawing as height map. Row 0 is the top of the picture (20 kHz), as everywhere in the Forge.
- function terrainOf(grid){
+ function terrainOf(/** @type {Xen.SpectralGrid} */ grid){
   const width=grid.width,height=grid.height,data=new Float32Array(width*height);
   for(let x=0;x<width;x++){const column=grid.getColumn(x);for(let y=0;y<height;y++){const v=column[y];if(v>0)data[y*width+x]=v<1?v:1}}
   return {width,height,data};
@@ -395,7 +395,7 @@ const __ForgeVoiceUI=(()=>{
  /* Pictures. Each shows what the renderer will actually read. */
  // A magnifier on the longest note: the terrain around it and the path the two ears travel.
  const __gaiaBgCache=new WeakMap();
- function drawGaia(ctx,W,H,accent,params,fig){
+ function drawGaia(/** @type {CanvasRenderingContext2D} */ ctx,W,H,accent,params,fig){
   const cacheKey=ctx.canvas||ctx;
   const ev=fig.events.slice().sort((a,b)=>(b.endSec-b.startSec)*Math.max(...b.gain)-(a.endSec-a.startSec)*Math.max(...a.gain))[0];
   if(!ev){__gaiaBgCache.delete(cacheKey);ctx.fillStyle='#94a3b8';ctx.font='11px monospace';ctx.fillText('Draw a figure: it becomes the landscape.',10,H/2);return}
@@ -421,14 +421,14 @@ const __ForgeVoiceUI=(()=>{
   ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,2.4,0,Math.PI*2);ctx.fill();
   ctx.fillStyle='#cbd5e1';ctx.font='10px monospace';ctx.fillText('± '+(halfRows/rowsPerSemi).toFixed(1)+' st · ± '+Math.round(halfCols/gw*fig.durationSec*1000)+' ms around the longest note',6,H-5);
  }
- function drawHildegard(ctx,W,H,accent,params,fig){
+ function drawHildegard(/** @type {CanvasRenderingContext2D} */ ctx,W,H,accent,params,fig){
   const dsp=__ForgeVoicesRuntime.dsp(),tones=dsp.scaleOf(fig.events),P2=Math.round(params.partials),spec=dsp.mirrorSpectrum(tones,{partials:P2,mirror:params.mirror,equave:params.equave});
   const top=Math.log(P2+1),X=r=>8+Math.log(r)/top*(W-16),slope=2.2-1.7*params.tilt;
   ctx.strokeStyle='#33415588';ctx.lineWidth=1;for(let k=1;k<=P2;k++){ctx.beginPath();ctx.moveTo(X(k),H-14);ctx.lineTo(X(k),H-8);ctx.stroke()}
   spec.ratios.forEach((r,k)=>{const a=Math.pow(k+1,-slope*.45),moved=Math.abs(Math.log(r/(k+1)))>.002;ctx.strokeStyle=moved?accent:'#e2e8f0';ctx.lineWidth=moved?2:1.2;ctx.beginPath();ctx.moveTo(X(r),H-16);ctx.lineTo(X(r),H-16-a*(H-30));ctx.stroke()});
   ctx.fillStyle='#94a3b8';ctx.font='10px monospace';ctx.fillText(tones.length<2?'One pitch only: add a second note to mirror':tones.length+' tones · '+spec.intervals.length+' intervals · '+spec.ratios.filter((r,k)=>Math.abs(Math.log(r/(k+1)))>.002).length+' overtones moved',8,11);
  }
- function drawIsolde(ctx,W,H,accent,params,fig){
+ function drawIsolde(/** @type {CanvasRenderingContext2D} */ ctx,W,H,accent,params,fig){
   const E=params.equave,D=Math.max(1,Math.min(Math.round(params.density),Math.floor(Math.log(E)/Math.log(1.07)))),step=Math.log(E)/D,ev=fig.events[0],hz=ev?ev.pitch[0]:220;
   const cx=W/2,cy=H/2+2,R=Math.min(W,H)/2-8,lo=Math.log(20),range=Math.log(1000),half=params.span/2;
   ctx.strokeStyle='#475569';ctx.lineWidth=1;ctx.beginPath();

@@ -45,7 +45,7 @@ const __NodalBallGrid=(()=>{
   const age=time-state.lastHit,gate=age>=0&&age<.14?(1-age/.14)**2:0;
   return {hz:state.frequency,gate:(mix.rootLevel??.62)>0&&(mix.ballToneLevel??1)>0?gate:0};
  }
- function draw(ctx,width,height){
+ function draw(/** @type {CanvasRenderingContext2D} */ ctx,width,height){
   if(!__nodalGridLinesVisible||binding?.modeRef.current!=='installation'||binding?.mixRef.current?.ballToneMode!=='grid')return;
   const rows=lines();if(!rows.length)return;
   ctx.save();ctx.strokeStyle='rgba(80,215,230,.25)';ctx.fillStyle='rgba(140,235,245,.72)';ctx.lineWidth=.75;ctx.font='10px sans-serif';
@@ -86,7 +86,7 @@ const __NodalBallPaint=(()=>{
   for(let i=3;i<d.length;i+=4){const a=d[i];if(a)d[i]=a-Math.max(1,(a*.0048)|0);}
   octx.putImageData(img,0,0);
  }
- function draw(ctx,ball,width,height,probe){
+ function draw(/** @type {CanvasRenderingContext2D} */ ctx,ball,width,height,probe){
   if(!__nodalPaintTrailOn||!(width>0&&height>0)||!ball||!Number.isFinite(ball.x)||!Number.isFinite(ball.y))return;
   const now=typeof performance!=='undefined'?performance.now():Date.now();
   if(!off||w!==width||h!==height){

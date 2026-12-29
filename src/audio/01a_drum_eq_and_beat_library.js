@@ -86,7 +86,7 @@ function __f52EQStaticFilters(eq, rate) {
  * gains and Q as the canonical raster planner. No preview-only EQ. When band
  * count changes, the previous bus is retired outside the audio render thread. */
 const __f52DrumEQContexts = new WeakMap();
-function __f52DrumEQBus(ctx, master, lane, rawEq, at = 0) {
+function __f52DrumEQBus(/** @type {BaseAudioContext} */ ctx, master, lane, rawEq, at = 0) {
   const eq = __f52EQNormalize(rawEq);
   if (!__f52EQActive(eq)) return master;
   if (!ctx || typeof ctx.createBiquadFilter !== "function")
@@ -258,7 +258,7 @@ self.onmessage=async event=>{
         return;
       }
       signal?.addEventListener?.("abort", onAbort, { once: true });
-      worker.onerror = (event) => {
+      worker.onerror = (/** @type {Xen.FieldInput} */ event) => {
         event.preventDefault();
         complete(Error("Static Drum EQ Worker crashed"));
       };
@@ -282,7 +282,7 @@ self.onmessage=async event=>{
   }
 }
 let __f52StaticDrumEQTail = Promise.resolve();
-async function __f52FinishStaticDrumEQ(buffer, tasks, signal) {
+async function __f52FinishStaticDrumEQ(/** @type {AudioBuffer} */ buffer, tasks, signal) {
   // One non-realtime EQ render at a time across preview/export/recording.
   // This prevents competing PCM-filter workers from saturating the CPU.
   const previous = __f52StaticDrumEQTail;
@@ -687,7 +687,7 @@ async function vfe(e) {
   const n = window.prompt("Rename Drum Configuration", t.name);
   return n == null ? !1 : (await mfe(t.id, { name: n }), !0);
 }
-async function Afe(e) {
+async function Afe(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const { selectedExportedDrumConfig: t, currentDrumConfigId: n, updateNParams: r } = e;
   return t
     ? (await $H(t.id), n() === t.id && r({ drumConfigMode: "preset", drumConfigId: "" }), !0)
@@ -719,7 +719,7 @@ function wfe(e) {
 function Rfe(e) {
   return __XenTs_drumEqAndBeatLibrary.resolveDeletedDrumConfigFallback(e, xT, Q9({}));
 }
-function Cfe(e) {
+function Cfe(/** @type {Xen.Props<'updateNParams'>} */ e) {
   return (t) => {
     const n = t.detail;
     if (n?.id && e.currentDrumConfigMode() === "exported" && !e.currentDrumConfigId()) {
@@ -728,7 +728,7 @@ function Cfe(e) {
     }
   };
 }
-function kfe(e) {
+function kfe(/** @type {Xen.Props<'updateNParams'>} */ e) {
   return (t) => {
     const n = t.detail;
     if (!n?.id) return;
@@ -740,7 +740,7 @@ function kfe(e) {
     r && e.updateNParams(r);
   };
 }
-function Pfe(e) {
+function Pfe(/** @type {Xen.Props<'updateNParams'>} */ e) {
   return (t) => {
     const n = t.detail;
     if (!n?.id) return;
@@ -751,7 +751,7 @@ function Pfe(e) {
     });
   };
 }
-function Ife(e) {
+function Ife(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const t = wfe({
     drumConfigMode: e.drumConfigMode,
     drumConfigId: e.drumConfigId,
@@ -772,7 +772,7 @@ function Efe(e) {
     a = P.useMemo(() => Mfe(r, e), [r, e]);
   return { drumConfigLibraryState: t, exportedDrumConfigs: r, selectedExportedDrumConfig: a };
 }
-function Ffe({ drumConfigId: e, drumConfigMode: t, nexusParamsRef: n, updateNParams: r }) {
+function Ffe(/** @type {Xen.Props<'nexusParamsRef' | 'updateNParams'>} */ { drumConfigId: e, drumConfigMode: t, nexusParamsRef: n, updateNParams: r }) {
   const {
     drumConfigLibraryState: a,
     exportedDrumConfigs: o,
@@ -808,6 +808,7 @@ function Ffe({ drumConfigId: e, drumConfigMode: t, nexusParamsRef: n, updateNPar
     { drumConfigLibraryState: a, exportedDrumConfigs: o, selectedExportedDrumConfig: i }
   );
 }
+/** @returns {any} */
 function Tfe(e) {
   const t = Ffe(e);
   return (xfe(), t);
@@ -1078,7 +1079,7 @@ const __xenLRF53CurveUp = Float32Array.from({ length: 33 }, (_, i) => {
   return u * u * (3 - 2 * u);
 });
 const __xenLRF53CurveDown = Float32Array.from(__xenLRF53CurveUp, (x) => 1 - x);
-function __xenLRF53Fade(param, ctx, at, seconds, level, descending) {
+function __xenLRF53Fade(/** @type {AudioParam} */ param, ctx, at, seconds, level, descending) {
   if (ctx.state !== "running" || !(seconds > 0)) return false;
   const now = ctx.currentTime;
   if (at < now + 0.002) return false;
@@ -1163,11 +1164,12 @@ function __xenLRF5MaterialStop(refs) {
    are exactly those of the Live Material Track ($fe); Room IV clips reuse it with
    their own EQ key, pan binding and output route. */
 function __xenMaterialLaneChain(
-  ctx,
+  /** @type {BaseAudioContext} */ ctx,
   /** @type {import('../ts/live/laneChain').LaneChainParts} */ { source, pitchNode = /** @type {AudioWorkletNode | null} */ (null), gain, panValue = 0, onPan, eqKey, route }
 ) {
   source.connect(pitchNode ?? gain);
   if (pitchNode) pitchNode.connect(gain);
+  /** @type {Xen.PannerStage | null} */
   const pan =
     typeof __xenCreateBalancePanner === "function"
       ? __xenCreateBalancePanner(ctx, panValue)

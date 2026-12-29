@@ -2,7 +2,9 @@
  * Forge/Melodic workspace pattern builders, bass utilities, and atomic project/stamp persistence.
  * Sequential slice of js-010-main-bundle split from 02_boot_and_workspace_tools.js.
  */
-function $n(e) {
+/** A clean, independent copy of a composer; fills what older saves do not have.
+ * @returns {Xen.LoopComposer} */
+function $n(/** @type {Xen.LoopComposer} */ e) {
   const t = Number.isFinite(e.baseHz) ? e.baseHz : 220,
     n = e.beatsPerBar ?? 4,
     /* UNKNOWN-GRID-01: one answer for lines AND name. Without both, the default of a new composer (cR) applies. */
@@ -107,7 +109,7 @@ function L7(e, t, n = e.bars) {
     $n(a)
   );
 }
-function YL(e, t, n) {
+function YL(/** @type {Xen.LoopComposer} */ e, t, n) {
   e.compositionPresetId || (e.compositionPresetId = "jazz");
   const r = e.tracks.find((a) => a.id === t);
   (r && ((r.patternPresetId = n), (r.enabled = !0)),

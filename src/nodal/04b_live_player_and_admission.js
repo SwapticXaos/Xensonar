@@ -33,7 +33,7 @@ function nodalPreparedWorkload(plan,sampleRate){
 }
 function createNodalLiveRuntime({model, kernelFactory}) {
   const modules = new WeakMap(), capacities=new WeakMap(), readers=new Set();let playerSequence=0;
-  async function createPlayer(context, destination, admission, policy = {}) {
+  async function createPlayer(/** @type {BaseAudioContext} */ context, destination, admission, policy = {}) {
     if (!context || context.state === 'closed' || !context.audioWorklet || !destination || typeof admission?.acquire !== 'function') throw new Error('Nodal audio adapter unavailable');
     let load = modules.get(context);
     if (!load) {
@@ -149,7 +149,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         const timer=setTimeout(()=>done(new Error('PCM render timeout')),18000);
         holdPcmBusy={job,renderTimer:timer};
         worker.onmessage=({data})=>data?.type==='rendered'?done(null,data):done(new Error(data?.message||'PCM render error'));
-        worker.onerror=event=>{event.preventDefault?.();done(new Error('PCM worker error'));};
+        worker.onerror=(/** @type {Xen.FieldInput} */ event)=>{event.preventDefault?.();done(new Error('PCM worker error'));};
         worker.postMessage({plan:job.plan,options:{frequency:job.frequency,velocity:job.velocity,gain:job.gain,
           seed:job.seed,durationSec:job.durationSec,held:true},holdAttackFrames:Math.ceil(context.sampleRate*1.25),sampleRate:context.sampleRate});
       }catch{holdPcmBusy=null;holdPcmStats.errors++;setTimeout(holdPcmNext,0);}
@@ -384,7 +384,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         };
         const timer=setTimeout(()=>finish(new Error('G2 worker timeout')),14000);
         const cancelThis=()=>finish('cancelled');g2Cancel=cancelThis;
-        worker.onerror=e=>{e.preventDefault?.();finish(new Error('G2 worker failed'));};
+        worker.onerror=(/** @type {Xen.FieldInput} */ e)=>{e.preventDefault?.();finish(new Error('G2 worker failed'));};
         worker.onmessage=({data})=>data?.type==='rendered'?finish(null,data):finish(new Error(data?.message||'G2 render failed'));
         worker.postMessage({plan:candidate.plan,options:candidate.options,sampleRate:context.sampleRate});
       }catch(e){
@@ -611,7 +611,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         const result=await new Promise((resolve,reject)=>{
           const timer=setTimeout(()=>reject(new Error('Nodal PCM PoC render timed out')),15000);
           worker.onmessage=({data})=>{clearTimeout(timer);data.type==='rendered'?resolve(data):reject(new Error(data.message||'PCM render failed'));};
-          worker.onerror=event=>{event.preventDefault?.();clearTimeout(timer);reject(new Error('PCM worker failed'));};
+          worker.onerror=(/** @type {Xen.FieldInput} */ event)=>{event.preventDefault?.();clearTimeout(timer);reject(new Error('PCM worker failed'));};
           worker.postMessage({plan,options:{frequency,velocity,gain,durationSec,seed},sampleRate:context.sampleRate});
         });
         if(disposed||plans.get(record.plan.key)!==record||pocSequence!==id)throw new Error('PCM PoC state changed during render');

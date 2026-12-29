@@ -177,7 +177,7 @@ function __xenUseDraggableDock({
     [handleSide]
   );
   const onPointerDown = P.useCallback(
-    (e) => {
+    (/** @type {Xen.PointerInput} */ e) => {
       if ((e.pointerType === "mouse" || e.pointerType === undefined) && e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
@@ -196,7 +196,7 @@ function __xenUseDraggableDock({
       } catch {}
       draggingRef.current = true;
       setDragging(true);
-      const onMove = (ev) => {
+      const onMove = (/** @type {Xen.ClientPoint} */ ev) => {
         const next = clampDragOffset(
           startDx + (ev.clientX - startX),
           startDy + (ev.clientY - startY),
@@ -229,7 +229,7 @@ function __xenUseDraggableDock({
     [measureDockGeometry, clampDragOffset, saveDragOffset, cssDx, cssDy, emitMove]
   );
   const onKeyDown = P.useCallback(
-    (e) => {
+    (/** @type {Xen.KeyInput} */ e) => {
       if (e.key === "Home" || e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -322,7 +322,7 @@ function __xenUseDraggableDock({
     };
   }, [dragMoved, collapsed, dockRef, measureDockGeometry, clampDragOffset, saveDragOffset]);
   const reset = P.useCallback(
-    (e) => {
+    (/** @type {Xen.FieldInput} */ e) => {
       if (e) {
         e.preventDefault();
         e.stopPropagation();
@@ -522,7 +522,7 @@ function __xenQuickPressProps(action) {
       if (event.shiftKey) event.preventDefault();
       action(event);
     },
-    onKeyDown: (event) => {
+    onKeyDown: (/** @type {Xen.KeyInput} */ event) => {
       if (event.key === "Enter" || event.key === " ") event.currentTarget.__xenQuickPtrDown = false;
     },
     onClick: (event) => {
@@ -1140,7 +1140,7 @@ if (typeof document !== "undefined") {
     /** @type {DOMRect[]} */ ([".xen-quick-collection.is-right-docked", ".xen-quick-dock", ".xen-quick-left-landing"]
       .map((sel) => document.querySelector(sel)?.getBoundingClientRect())
       .filter(Boolean));
-  const inDock = (e) => {
+  const inDock = (/** @type {Xen.ClientPoint} */ e) => {
     const special = document.querySelector(".xen-meta-live-drop-target");
     if (special) {
       const r = special.getBoundingClientRect();
@@ -1181,7 +1181,7 @@ if (typeof document !== "undefined") {
         setDragImage() {}
       };
     }
-    const libraryEvent = (e) => ({
+    const libraryEvent = (/** @type {Xen.ClientPoint} */ e) => ({
       clientX: e.clientX,
       clientY: e.clientY,
       dataTransfer: session.transfer,
@@ -1232,7 +1232,7 @@ if (typeof document !== "undefined") {
         } catch {}
       }
     }
-    function zoneAt(e) {
+    function zoneAt(/** @type {Xen.ClientPoint} */ e) {
       const sort = hooks();
       if (!sort?.zone || !session.modal.isConnected) return null;
       const zone = session.modal.querySelector('[data-xen-sort-zone="' + sort.zone + '"]');
@@ -1262,7 +1262,7 @@ if (typeof document !== "undefined") {
         ? zone
         : null;
     }
-    function fillAt(e) {
+    function fillAt(/** @type {Xen.ClientPoint} */ e) {
       if (
         session?.modal?.dataset.xenHeaderMenu !== "meta" ||
         session.source.hasAttribute("data-xen-meta-item")
@@ -1281,7 +1281,7 @@ if (typeof document !== "undefined") {
       const allowed = ["drum", "material", "rootFollow"].includes(session.entry.kind);
       return { role, valid: allowed && role === expected, element: lane };
     }
-    function update(e) {
+    function update(/** @type {Xen.ClientPoint} */ e) {
       if (!session?.dragging) return;
       session.last = { clientX: e.clientX, clientY: e.clientY };
       const fill = fillAt(e);
@@ -1715,7 +1715,7 @@ if (typeof document !== "undefined") {
     if (hint && hint.style.display !== "none") hint.style.display = "none";
     quickHintVisible = false;
   };
-  const applyQuickHelp = (e, inside) => {
+  const applyQuickHelp = (/** @type {Xen.PointerInput} */ e, inside) => {
     if (e.pointerType === "touch" || !__XenQuick.snapshot().active) {
       hideQuickHint();
       return;

@@ -622,7 +622,7 @@ function __F3564TransportTrim({ isPlaying, restartPreview }) {
           max,
           step,
           value: st[name],
-          onChange: (e) => __F3564Master.set(name, Number(e.currentTarget.value)),
+          onChange: (/** @type {Xen.FieldInput} */ e) => __F3564Master.set(name, Number(e.currentTarget.value)),
           onPointerUp: () => {
             if (name === "tuning" && isPlaying) restartPreview?.(true);
           },
@@ -667,7 +667,7 @@ function __F3564TransportTrim({ isPlaying, restartPreview }) {
     ]
   });
 }
-function R6e(e) {
+function R6e(/** @type {Xen.Props<'updateMaterialExport'>} */ e) {
   if (e.variant === "forge3") return __ForgeTransportRack(e);
   return u.jsxs(u.Fragment, {
     children: [
@@ -1844,7 +1844,7 @@ function xi({
 const Jk = 0.05,
   Yb = 0.001,
   r0 = (e, t, n) => Math.max(t, Math.min(n, e)),
-  P6e = (e) => (e.sampleRate <= 0 ? 0 : e.monoSamples.length / e.sampleRate),
+  P6e = (/** @type {Xen.SourceAsset} */ e) => (e.sampleRate <= 0 ? 0 : e.monoSamples.length / e.sampleRate),
   O_ = (e, t) => {
     const n = Math.max(Jk, Math.min(Math.max(Jk, t), e.durationSec)),
       r = r0(e.startSec, 0, Math.max(0, t - n));
@@ -2310,7 +2310,7 @@ class I6e {
 } /* SEEK-JANK-01: every click into the Taktometer while looping restarts the raw loop (playLoop). It copied the WHOLE recording into a new AudioBuffer each time (hundreds of ms on a long
    file = the page stutters). The buffer of an asset is built once per audio context and reused; the samples of an asset object never change (an edit makes a new asset). */
 const __xenRawLoopBuffers = new WeakMap();
-function __xenRawLoopBuffer(ctx, t) {
+function __xenRawLoopBuffer(/** @type {BaseAudioContext} */ ctx, /** @type {Xen.SourceAsset} */ t) {
   const sk = t?.__specStateKey || "";
   const hit = __xenRawLoopBuffers.get(t);
   if (hit && hit.ctx === ctx && hit.len === t.monoSamples.length && hit.stateKey === sk)
@@ -2321,8 +2321,8 @@ function __xenRawLoopBuffer(ctx, t) {
     t.sampleRate
   );
   if (d.numberOfChannels === 2) {
-    d.copyToChannel(t.leftSamples, 0, 0);
-    d.copyToChannel(t.rightSamples, 1, 0);
+    d.copyToChannel(/** @type {Float32Array} */ (t.leftSamples), 0, 0);
+    d.copyToChannel(/** @type {Float32Array} */ (t.rightSamples), 1, 0);
   } else
     d.copyToChannel(
       t.monoSamples instanceof Float32Array ? t.monoSamples : Float32Array.from(t.monoSamples),
@@ -2587,7 +2587,7 @@ class SeamlessLoopPlayer extends I6e {
     this.playbackInitialAbsoluteSec = pos;
     return true;
   }
-  refreshLoopAssetLive(newAsset, baseAsset) {
+  refreshLoopAssetLive(newAsset, /** @type {Xen.SourceAsset} */ baseAsset) {
     if (!this.playing || this.oneShot || !this.ctx || !this.sourceNode || !newAsset) return false;
     const cur = this.rawPreviewAsset;
     const sameOwner =

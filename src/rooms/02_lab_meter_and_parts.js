@@ -43,7 +43,7 @@ function __XenWaveTaktometer({canvasRef,meta,onPatch,disabled,onSeek,source=null
   if(!opened)return;
   const inside=t=>anchor.current?.contains(t)||popupRef.current?.contains(t);
   /* a press on a scrollbar (page or panel) is scrolling, not "somewhere else": the menu stays (Firefox reports the scroller as target) */
-  const onScrollbar=event=>{const el=event.target;if(!(el instanceof Element)||el===document.documentElement||el===document.body)return true;const r=el.getBoundingClientRect();
+  const onScrollbar=(/** @type {Xen.MouseInput} */ event)=>{const el=event.target;if(!(el instanceof Element)||el===document.documentElement||el===document.body)return true;const r=el.getBoundingClientRect();
    return (el.scrollHeight>el.clientHeight+1&&event.clientX>=r.left+el.clientLeft+el.clientWidth)||(el.scrollWidth>el.clientWidth+1&&event.clientY>=r.top+el.clientTop+el.clientHeight)};
   const outside=event=>{if(!inside(event.target)&&!onScrollbar(event))setOpened(false)};
   const escape=event=>{if(event.key==='Escape')setOpened(false)};
@@ -52,7 +52,7 @@ function __XenWaveTaktometer({canvasRef,meta,onPatch,disabled,onSeek,source=null
   return()=>{document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',escape,true)};
  },[opened]);
  P.useEffect(()=>{if(!opened)setBox(null)},[opened]);
- const edit=(key,event)=>{if(disabled||!onPatch)return;const value=Math.max(1,Math.min(16,Math.round(Number(event.currentTarget.value)||1)));onPatch({[key]:value})};
+ const edit=(key,/** @type {Xen.FieldInput} */ event)=>{if(disabled||!onPatch)return;const value=Math.max(1,Math.min(16,Math.round(Number(event.currentTarget.value)||1)));onPatch({[key]:value})};
  const field=(key,label)=>u.jsxs('label',{children:[label,key==='bars'?u.jsx(__XenMaterialBarsInput,{value:meta?.bars??1,disabled:disabled||!onPatch,onCommit:bars=>onPatch({bars}),'aria-label':label}):u.jsx('input',{type:'number',min:1,max:16,step:1,value:meta?.[key]??1,disabled:disabled||!onPatch,'aria-label':label,onChange:event=>edit(key,event)})]});
  const menu=opened?u.jsxs('div',{ref:popupRef,'data-xwe-meter-menu':'true',className:'xwe-meter-popup xwe-meter-popup-fixed',
   style:{position:'fixed',left:box?.left??-9999,top:box?.top,bottom:box?.bottom,maxHeight:box?.maxHeight,overflowY:'auto',visibility:box?'visible':'hidden'},
@@ -77,7 +77,7 @@ function __xenSongPartsPutSnap(k,snap){
  __xenSongPartsRevMap.set(k,snap);
  while(__xenSongPartsRevMap.size>96){const first=__xenSongPartsRevMap.keys().next().value;__xenSongPartsRevMap.delete(first);}
 }
-function __xenSongPartsSaveRevSnap(docId,depth,snap,revision=null){
+function __xenSongPartsSaveRevSnap(docId,depth,snap,revision=/** @type {number | null} */ (null)){
  if(!docId||!snap)return;
  if(Number.isInteger(revision))__xenSongPartsPutSnap(docId+':r'+revision,snap);
  if(Number.isInteger(depth))__xenSongPartsPutSnap(docId+':d'+depth,snap);
@@ -120,7 +120,7 @@ function __xenSongPartForRange(asset,range){
 }
 /* MT-SONGPARTS-02: a Multitrack clip opened in the Wave Editor brings its parts along: the strip shows them at once (no analysis),
    on the bar grid of the Multitrack project (its tempo and bar, counted from where the clip sits). Stored like an analysis. */
-function __xenSongPartsFromRoundTrip(asset){
+function __xenSongPartsFromRoundTrip(/** @type {Xen.SourceAsset | null | undefined} */ asset){
  const inc=globalThis.__XenMultitrackRoundTrip?.incomingSongParts?.();if(!inc||!asset?.monoSamples?.length||!(inc.bpm>0))return null;
  const D=Number(asset.originalDuration)||asset.monoSamples.length/asset.sampleRate;if(Math.abs(D-inc.durationSec)>.05)return null;
  const spb=60/inc.bpm,bpb=Math.max(.5,Number(inc.beatsPerBar)||4),S=Math.max(1,Math.round(bpb)),sb=Number(inc.startBeat)||0,r3=t=>Math.round(t*1000)/1000;
@@ -142,7 +142,7 @@ function __xenParseBarsNumber(v){const t=String(v??'').trim().replace(',','.'),f
  const n=f?Number(f[1])/Number(f[2]):/^\d*\.?\d+$/.test(t)?Number(t):NaN;return Number.isFinite(n)&&n>0?n:NaN}
 /* KEY-02: the Wave Editor's analysis (pitch lines -> root in Hz, tuning system, scale; 015b) on one part, in its own worker.
    At most 2 minutes (the middle of a longer part). Only on request, one part after the other – never on upload. */
-function __xenPartTonal(asset,part,/** @type {import('../ts/runtime/job').JobControl} */ {signal,onProgress}={}){
+function __xenPartTonal(/** @type {Xen.SourceAsset} */ asset,part,/** @type {import('../ts/runtime/job').JobControl} */ {signal,onProgress}={}){
  const wa=__xenLoadChunk('wave-analysis'),sr=asset.sampleRate,L=part.endSec-part.startSec,max=wa.MAX_SEC||120;
  const a=part.startSec+Math.max(0,(L-max)/2),b=Math.min(part.endSec,a+max);
  if(b-a<4)return Promise.resolve({startSec:part.startSec,endSec:part.endSec,fromSec:a,toSec:b,ok:false,note:'shorter than 4 s'});
@@ -383,7 +383,7 @@ function __XenSongPartColorRack({color,label,onChange}){
 }
 function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReorderParts,onDuplicatePart,onDeletePart,onUndoReorder,canUndoReorder=false}){
  const h=P.createElement,asset=source?.sourceAsset??null;
- const [state,setState]=P.useState({asset:null,status:'idle',result:null,error:''}),[nonce,setNonce]=P.useState(0);
+ const [state,setState]=P.useState(/** @type {import('../ts/forge/labState').SongPartsState} */ ({asset:null,status:'idle',result:null,error:''})),[nonce,setNonce]=P.useState(0);
  /* SONG-PARTS-MANUAL-01: no analysis on upload. A song analysed before shows its stored parts at once (persistent memory);
     otherwise the strip waits ('ready') until it is clicked. ↻ analyses again. Running jobs are shared per audio object. */
  const runRef=P.useRef(0),autoRef=P.useRef(null),E0=__xenSongPartsEdit;
@@ -488,7 +488,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
  const activeSub=shown.flatMap(subsOf).find(isActive)??null;
  const activeRun=runs.find(isActive);
  const active=activeSub??shown.find(isActive)??null,letterList=[...new Set(shown.map(p=>p.label))];
- const clickPart=(p,event)=>{if(suppressPartClickRef.current){suppressPartClickRef.current=false;return}if(menu){setMenu(null);return}setNote('');
+ const clickPart=(p,/** @type {Xen.ClientPoint} */ event)=>{if(suppressPartClickRef.current){suppressPartClickRef.current=false;return}if(menu){setMenu(null);return}setNote('');
   // Shift + click: a section boundary right at the mouse (snapped) – "here" is where you click
   if(event.shiftKey){const t=timeAt(event.clientX),next=E.addCut(view.parts,p.index,t,grid,snap,D);if(next!==view.parts){commit(next);setNote('Section boundary set in '+p.label+' at '+clock(E.snapTime(t,grid,snap))+'.')}return}
   const subs=subsOf(p);if(subs.length>1&&(isActive(p)||subs.some(isActive))){const t=timeAt(event.clientX);
@@ -500,6 +500,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
   if(suppressClickTimerRef.current)clearTimeout(suppressClickTimerRef.current);
   suppressClickTimerRef.current=setTimeout(()=>{suppressPartClickRef.current=false;suppressClickTimerRef.current=null},80);
  };
+ /** @param {Xen.PointerInput} event */
  const startPartDrag=(p,event)=>{
   if(event.button!==0||event.shiftKey||shown.length<2||typeof onReorderParts!=='function'||!(D>0))return;
   const stripEl=stripRef.current;if(!stripEl)return;
@@ -523,8 +524,8 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
    window.removeEventListener('keydown',onKey,true);
    document.body?.classList?.remove('xwe-song-part-dragging');
   };
-  const onKey=ev=>{if(ev.key==='Escape'){ev.preventDefault();cleanup();setPartDrag(null);if(activeDrag)armSuppressClick()}};
-  const onMove=ev=>{
+  const onKey=(/** @type {Xen.KeyInput} */ ev)=>{if(ev.key==='Escape'){ev.preventDefault();cleanup();setPartDrag(null);if(activeDrag)armSuppressClick()}};
+  const onMove=(/** @type {Xen.PointerInput} */ ev)=>{
    if(ev.pointerId!=null&&pid!=null&&ev.pointerId!==pid)return;
    if(activeDrag&&ev.pointerType==='mouse'&&ev.buttons===0){onUp(ev);return}
    if(!activeDrag&&Math.hypot(ev.clientX-startX,ev.clientY-startY)<5)return;
@@ -577,13 +578,13 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
   window.addEventListener('keydown',onKey,true);
  };
  // boundary drag (pointer capture on the handle; the preview follows the snap, the release saves the working copy)
- const startDrag=(i,event)=>{if(event.button!==0)return;event.preventDefault();event.stopPropagation();const el=event.currentTarget;try{el.setPointerCapture(event.pointerId)}catch{}
+ const startDrag=(i,/** @type {Xen.PointerInput} */ event)=>{if(event.button!==0)return;event.preventDefault();event.stopPropagation();const el=event.currentTarget;try{el.setPointerCapture(event.pointerId)}catch{}
   setDrag({i,t:shown[i].startSec});
   const move=e=>setDrag({i,t:timeAt(e.clientX)}),end=e=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',end);el.removeEventListener('pointercancel',cancel);
    const t=timeAt(e.clientX);setDrag(null);commit(E.moveBoundary(view.parts,i,t,grid,snap,D))},
    cancel=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',end);el.removeEventListener('pointercancel',cancel);setDrag(null)};
   el.addEventListener('pointermove',move);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',cancel)};
- const startCutDrag=(i,k,event)=>{if(event.button!==0)return;event.preventDefault();event.stopPropagation();const el=event.currentTarget;try{el.setPointerCapture(event.pointerId)}catch{}
+ const startCutDrag=(i,k,/** @type {Xen.PointerInput} */ event)=>{if(event.button!==0)return;event.preventDefault();event.stopPropagation();const el=event.currentTarget;try{el.setPointerCapture(event.pointerId)}catch{}
   setCutDrag({i,k,t:cutsOf(shown[i])[k]});
   const off=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',end);el.removeEventListener('pointercancel',cancel)},
    move=e=>setCutDrag({i,k,t:timeAt(e.clientX)}),end=e=>{off();setCutDrag(null);commit(E.moveCut(view.parts,i,k,timeAt(e.clientX),grid,snap,D))},cancel=()=>{off();setCutDrag(null)};

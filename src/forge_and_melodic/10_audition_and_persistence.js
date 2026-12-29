@@ -24,7 +24,7 @@ function __f333CacheReadyNotify(){__f333ReadyMemo=null;++__f333CacheReadyRevisio
 
 // Cached AudioBuffers are RAM-only. Retain useful A/B variants without unbounded allocation.
 
-function __f433CacheBytes(buffer){return Math.max(0,(buffer?.length||0)*(buffer?.numberOfChannels||1)*4)}
+function __f433CacheBytes(/** @type {AudioBuffer | null | undefined} */ buffer){return Math.max(0,(buffer?.length||0)*(buffer?.numberOfChannels||1)*4)}
 function __f433RememberHearing(key,buffer){
  const wasCached=__f333HearingCache.has(key);
  __f333HearingCache.delete(key);__f333HearingCache.set(key,buffer);
@@ -40,7 +40,7 @@ function __f433RememberHearing(key,buffer){
 // Fractalia/Carrier render can produce an AudioBuffer containing only zeros.
 // Check at control rate and memoize by buffer identity, never on the audio thread.
 const __f333AudibleBuffers=new WeakMap();
-function __f333AudiblePCM(buffer){
+function __f333AudiblePCM(/** @type {AudioBuffer} */ buffer){
  if(!buffer||typeof buffer.getChannelData!=='function'||!Number.isFinite(buffer.length)||buffer.length<1)return false;
  if(__f333AudibleBuffers.has(buffer))return __f333AudibleBuffers.get(buffer);
  let audible=false;
@@ -55,7 +55,7 @@ function __f333SamplesHaveSignal(samples){
  for(let at=0;at<samples.length;at++)if(Number.isFinite(samples[at])&&Math.abs(samples[at])>1e-8){audible=true;break;}
  __f333AudibleSamples.set(samples,audible);return audible;
 }
-function __f333AudibleSource(source){
+function __f333AudibleSource(/** @type {Xen.SourceAsset | null | undefined} */ source){
  // The legacy reference/body readers consume monoSamples; their readiness
  // must describe that signal rather than unused original stereo channels.
  return __f333SamplesHaveSignal(source?.monoSamples);
@@ -370,7 +370,7 @@ function __f3565PitchSemis(){return __F3564Master.getSnapshot().tuning;}
 function __f3565PitchRatio(){return 2**(__f3565PitchSemis()/12);}
 // Legacy pixel-frequency renderers have no root-pitch parameter. Re-bin only the
 // private OFFLINE render copy; the editable figure and persisted JSON stay untouched.
-function __f3565PitchGrid(grid,ratio){
+function __f3565PitchGrid(/** @type {Xen.SpectralGrid} */ grid,ratio){
  if(!grid||!Number.isFinite(ratio)||Math.abs(ratio-1)<1e-10)return grid;
  const width=grid.width,height=grid.height,shift=height*Math.log(ratio)/Math.log(1000);
  /** @type {any} */
@@ -415,7 +415,7 @@ const __F3564Master=(()=>{
 // exports instead apply the equivalent transform to an independent PCM copy.
 let __f3564Live=null;
 const __f3564PeakMemo=new WeakMap();
-function __f3564BufferPeak(buffer){
+function __f3564BufferPeak(/** @type {AudioBuffer} */ buffer){
  if(__f3564PeakMemo.has(buffer))return __f3564PeakMemo.get(buffer);
  let peak=0;
  for(let c=0;c<buffer.numberOfChannels;c++){
@@ -446,7 +446,7 @@ function __f3564UpdateLiveGain(){
 // Gain is applied on a COPY after synthesis, so revising the transport volume
 // never destroys a cached raw PCM result. A shared, full-buffer peak guard
 // prevents hard clipping on WAV/FLAC/material export when boosting quiet donors.
-function __f3564ApplyGain(original){
+function __f3564ApplyGain(/** @type {AudioBuffer} */ original){
  const volume=__F3564Master.getSnapshot().volume;
  if(volume===100)return original;
  const channels=original.numberOfChannels;
@@ -825,7 +825,7 @@ async function __f333ExportCurrent(state,options={}) {
   return result.blob??xt.encodeSamplesToWAV(result.buffer.getChannelData(0),result.buffer.sampleRate);
 }
 // Only the Forge Voices export two channels; every earlier listening mode keeps its channel-zero file.
-function __f333StereoVoice(state,buffer){return buffer?.numberOfChannels===2&&__f333Route(state)==='hearing'&&typeof __ForgeVoices!=='undefined'&&__ForgeVoices.is(state.carrierIntegralSelection?.machineId)}
+function __f333StereoVoice(state,/** @type {AudioBuffer | null | undefined} */ buffer){return buffer?.numberOfChannels===2&&__f333Route(state)==='hearing'&&typeof __ForgeVoices!=='undefined'&&__ForgeVoices.is(state.carrierIntegralSelection?.machineId)}
 // F3_45: download-format adapter. Preserve the original PCM-16 WAV source channel;
 // F3.19.1 recorder FLAC worker writes an identical first channel and duplicates mono to stereo.
 // It does not change the Forge hearing, re-render for format conversion, or attach a new DSP path.

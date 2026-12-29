@@ -1300,10 +1300,10 @@ const $q = (e) => Qp(e.target) || ng(e.target) || kSe(e.target),
         .then(r)
         .catch((i) => a(i, { key: t, ...o })));
   },
-  Yw = (e) =>
+  Yw = (/** @type {Xen.KeyInput} */ e) =>
     e.code !== "Backquote" &&
     (e.code === "Equal" || e.key === "`" || e.key === "´" || e.key === "'"),
-  Xxe = (e, t) =>
+  Xxe = (/** @type {Xen.KeyInput} */ e, t) =>
     Yw(e)
       ? (e.preventDefault(), t.setSustainHoldActive(!0), !0)
       : e.code === "Space"
@@ -1315,7 +1315,7 @@ const $q = (e) => Qp(e.target) || ng(e.target) || kSe(e.target),
             : e.code === "Backspace"
               ? (e.preventDefault(), t.setOctaveHoldActive(!0), !0)
               : !1,
-  Yxe = (e, t) => {
+  Yxe = (/** @type {Xen.KeyInput} */ e, t) => {
     if (Yw(e)) {
       const wasHeld = t.setSustainHoldActive(!1);
       t.releaseHeldScheduledTones?.(wasHeld === true ? { shorten: true } : undefined);
@@ -1334,7 +1334,7 @@ const $q = (e) => Qp(e.target) || ng(e.target) || kSe(e.target),
               : !1;
   }; /* ROOM5-07: Thunder Mode is switchable per input: Enter / Wave Starter (thunderModeEnabled, as before) and Keyboard (thunderKeyboardEnabled; absent = follows thunderModeEnabled, so every saved state behaves as before). */
 /* MOD-SYNTH-01: Thunder Mode & Hold-Pattern-Plan availability comes from __XenSynthRegistry (now enabled for Psy Lab via rhythmic gate-chopping, Desktop VST3/MPE, and custom synths). */
-const __xenDirectSynthKeyCtx = { code: null, seq: 0, pointer: false };
+const __xenDirectSynthKeyCtx = { code: /** @type {string | null} */ (null), seq: 0, pointer: false };
 const __xenPsyLabKeyCtx = __xenDirectSynthKeyCtx;
 const __XEN_PSYLAB_GATE_MS = 600;
 function __xenDirectSynthNote(keyboard, hz, sound, volume, shape, opts) {
@@ -1434,7 +1434,7 @@ function __xenThunderLane(p, lane) {
     ? (p?.thunderKeyboardEnabled ?? p?.thunderModeEnabled) !== false
     : p?.thunderModeEnabled !== false;
 }
-function Jxe({
+function Jxe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs'>} */ {
   resonanceInputActive: e,
   thunderModeEnabled: __thunderEnabled,
   audioCtx: t,
@@ -1564,6 +1564,8 @@ function Jxe({
         }
       });
     },
+    /** Does this Enter press sound? Repeats of a held key go through the hold rhythm.
+     * @type {(isRepeat: boolean, targetHz?: number) => boolean} */
     L = (T, _) => {
       if (!thunderOn("wellenstart")) return !T;
       const G = w4({
@@ -1623,6 +1625,8 @@ function Jxe({
         G.allowImmediateAudio
       );
     },
+    /** The same question for a key of the keyboard lane.
+     * @type {(key: Xen.KeyInput, note?: { targetHz?: number }) => boolean} */
     B = (T, _) => {
       if (!thunderOn("klaviatur")) return !T.repeat;
       const hp = { hpp: __XenHoldPlanRuntime.forHz(o.current, _?.targetHz) };
@@ -1684,7 +1688,7 @@ function Jxe({
         G.allowImmediateAudio
       );
     },
-    O = (T) => {
+    O = (/** @type {Xen.KeyInput} */ T) => {
       {
         if (T.key === "Enter") {
           const wasActive = !!f.current.gestures.wellenstart.Enter?.active;

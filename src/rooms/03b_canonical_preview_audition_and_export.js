@@ -426,7 +426,7 @@ function __mlTrackFaderValue(playing, trackId) {
   const level = Number.isFinite(raw) ? raw : 0.8;
   return Math.max(0, Math.min(1, level)) / 0.8;
 }
-function __mlApplyLiveSolo(id, enabledIds = null) {
+function __mlApplyLiveSolo(id, enabledIds = /** @type {string[] | null} */ (null)) {
   const playing = b9e();
   if (!playing?.stemGains) return false;
   const enabled = enabledIds ? new Set(enabledIds) : playing.liveEnabledIds;
@@ -478,7 +478,7 @@ function __mlSubscribe(e) {
   e(__mlPhase);
   return () => __mlPhaseListeners.delete(e);
 }
-function L$(e, t, n, r) {
+function L$(/** @type {BaseAudioContext} */ e, t, n, r) {
   const a = e.createBufferSource();
   return (
     (a.buffer =
@@ -539,7 +539,7 @@ function E9e(e) {
     nextViewBlend: 0.26
   };
 }
-async function B9e(e) {
+async function B9e(/** @type {Xen.Props<'materialExport' | 'loopComposer'>} */ e) {
   ULe("legacy");
   const t = await VR(e),
     n = I9e({
@@ -602,7 +602,7 @@ async function B9e(e) {
     );
   }
 }
-async function D9e(e) {
+async function D9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e) {
   const transfer = __f334CreateTransfer(e.loopComposer, e.materialExport);
   QLe(transfer);
   e.onRequestModeChange?.("experimental");
@@ -653,7 +653,7 @@ function Jd(e) {
     t.setClipPreviewStep(null),
     t.setStatus(n));
 }
-async function O9e(e) {
+async function O9e(/** @type {Xen.Props<'spectralData' | 'materialExport' | 'loopComposer'>} */ e) {
   const {
     withDrums: t,
     trackMode: n = "visible",
@@ -722,7 +722,7 @@ async function O9e(e) {
       }));
   }
 }
-async function _9e(e) {
+async function _9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e) {
   const {
     withTracks: t = "none",
     loopComposer: n,
@@ -776,7 +776,7 @@ async function _9e(e) {
       i.setStatus(`Drum preview failed: ${s instanceof Error ? s.message : String(s)}`));
   }
 }
-async function z9e(e) {
+async function z9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e) {
   const { loopComposer: t, materialExport: n, actions: r } = e;
   let a = null;
   try {
@@ -823,7 +823,7 @@ async function z9e(e) {
     console.error("[xensonar][forge2][enabled-track-preview]", o);
   }
 }
-async function j9e(e) {
+async function j9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e) {
   const { trackId: t, presetId: n, loopComposer: r, materialExport: a, actions: o } = e;
   try {
     Jd({ actions: o, statusMessage: "Previewing instrument selection ..." });
@@ -882,7 +882,7 @@ async function j9e(e) {
       o.setStatus(`Instrument preview failed: ${i instanceof Error ? i.message : String(i)}`));
   }
 }
-async function G9e(e) {
+async function G9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e) {
   const { trackId: t, loopComposer: n, materialExport: r, actions: a } = e;
   try {
     (Jd({ actions: a, statusMessage: "Starting track preview ..." }),
@@ -921,7 +921,7 @@ async function Q9e(e) {
 async function U9e(e) {
   return z9e(e);
 }
-async function K9e(e) {
+async function K9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e) {
   (e.setBusy(!0), e.setStatus("Rendering Melodic Loop for Xensonar ..."));
   try {
     await B9e({
@@ -940,7 +940,7 @@ async function K9e(e) {
     e.setBusy(!1);
   }
 }
-async function $9e(e) {
+async function $9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e) {
   (e.setBusy(!0), e.setStatus("Preparing Melodic carrier figure for Spectral Forge …"));
   try {
     await D9e({
@@ -958,7 +958,7 @@ async function $9e(e) {
     e.setBusy(!1);
   }
 }
-async function X9e(e) {
+async function X9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e) {
   (e.setBusy(!0), e.setStatus("Rendering Melodic Loop inside SyntheticForge ..."));
   try {
     if (e.destination === "spectral") {
@@ -996,7 +996,7 @@ async function X9e(e) {
     e.setBusy(!1);
   }
 }
-async function Y9e(e) {
+async function Y9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e) {
   try {
     e.stopAllForge2Preview("Starting clip preview ...");
     const t =
@@ -1053,7 +1053,7 @@ async function Y9e(e) {
       e.setStatus(`Clip preview failed: ${t instanceof Error ? t.message : String(t)}`));
   }
 }
-function J9e(e) {
+function J9e(/** @type {Xen.Props<'loopComposer' | 'materialExport' | 'spectralData'>} */ e) {
   const t = (f = "Preview stopped.") => H9e(e.forge2PreviewActions, f),
     audioHandoff = (destination = "canonical") =>
       X9e({
@@ -1191,7 +1191,7 @@ function __mlProjectSaveRequest(request, projects, selectedId) {
     };
   return { ok: true, name, current };
 }
-function Z9e(e) {
+function Z9e(/** @type {Xen.Props<'loopComposer'>} */ e) {
   function t(l) {
     if (!l) {
       e.setSelectedMelodicProjectId("");
@@ -1387,7 +1387,12 @@ function Z9e(e) {
           if (JSON.stringify(persisted) !== JSON.stringify(e.savedMelodicProjects))
             throw Error("P3.7 stale IDB/React project contents; import refused");
         } else __XenProjectCommitP37.assertBaseline(__xenP37RawBefore, e.savedMelodicProjects);
-        const d = await _Q({ file: l, mode: c, savedMelodicProjects: e.savedMelodicProjects });
+        const d = await _Q({
+          file: l,
+          mode: c,
+          loopComposer: e.loopComposer,
+          savedMelodicProjects: e.savedMelodicProjects
+        });
         // P3.7: commit and read back project data BEFORE announcing success or
         // requesting React to apply it. The later useEffect may persist it again.
         const __p37Commit = __xmem02c?.active()
@@ -1760,7 +1765,7 @@ async function l7e(e) {
     if (r && !scheduledClose) await r.close().catch(() => {});
   }
 }
-async function c7e(e) {
+async function c7e(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) {
   const t = e.materialEntries.find((b) => b.id === e.materialId);
   if (!t) {
     e.setStatus("Material Track entry not found.");
@@ -1798,7 +1803,7 @@ async function c7e(e) {
     });
   }, f);
 }
-function u7e(e) {
+function u7e(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) {
   if (
     (e.loopComposer.notes.find((o) => o.id === e.loopComposer.selectedNoteId) ?? null)
       ?.pendingPitchAnchor
@@ -1845,7 +1850,7 @@ function u7e(e) {
   }
   e.setStatus(`${a.bodyLabel} split into ${a.spanCount} fragments along the current bar segments.`);
 }
-async function d7e(e) {
+async function d7e(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) {
   try {
     const t = await xS(e.name, e.blob),
       n = await gs();
@@ -1870,7 +1875,7 @@ async function d7e(e) {
     );
   }
 }
-function m7e(e) {
+function m7e(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer' | 'materialExport' | 'spectralData'>} */ e) {
   async function t(g, y, x) {
     return d7e({
       blob: g,

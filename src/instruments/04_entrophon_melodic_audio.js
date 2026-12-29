@@ -105,7 +105,7 @@ async function renderEntrophonSound(instrument,options={},sampleRate=48000) {
   try {await worker.send({type:'init',wasm:GMe()});const pcm=await worker.send({...plan,sampleRate,volumeCurve:options.volumeCurve,pitchCurve:options.pitchCurve});return {...pcm,durationSec:plan.durationSec,sampleRate};}
   finally {worker.dispose();}
 }
-async function prepareEntrophonMelodicSources(request,sources,ctx) {
+async function prepareEntrophonMelodicSources(request,sources,/** @type {BaseAudioContext} */ ctx) {
   if(request.drumPreviewOnly)return sources;
   if(request.signal?.aborted)throw Object.assign(Error('Entrophon rendering cancelled'),{name:'AbortError'});
   const composer=request.composer,stepSec=lD(request)/iD(composer),notes=[],tracks=new Map(composer.tracks.map(track=>[track.id,track])),selectedTracks=new Set(request.trackIds);

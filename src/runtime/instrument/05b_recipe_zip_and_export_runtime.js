@@ -966,11 +966,11 @@ function __xenHeaderDrag(el) {
       swallow = !1;
     }, 0);
   };
-  const down = (ev) => {
+  const down = (/** @type {Xen.PointerInput} */ ev) => {
     if (ev.button !== 0 || skip(ev.target)) return;
     st = { x: ev.screenX, y: ev.screenY, id: ev.pointerId, moving: !1, nativeMove: !1 };
   };
-  const move = (ev) => {
+  const move = (/** @type {Xen.PointerInput} */ ev) => {
     if (!st || ev.pointerId !== st.id) return;
     if (st.nativeMove) return;
     const dx = Math.round(ev.screenX - st.x),
@@ -1023,7 +1023,7 @@ function __xenHeaderDrag(el) {
   const lost = () => {
     if (st && st.moving) finish();
   };
-  const click = (ev) => {
+  const click = (/** @type {Xen.FieldInput} */ ev) => {
     if (swallow) {
       ev.stopPropagation();
       ev.preventDefault();
@@ -1066,7 +1066,7 @@ function __XenWindowControls() {
   P.useEffect(() => {
     act("state");
     const off = D.onWindowState?.(apply);
-    const key = (ev) => {
+    const key = (/** @type {Xen.KeyInput} */ ev) => {
       if (ev.key === "F11" && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
         ev.preventDefault();
         act("fullscreen");
@@ -2624,7 +2624,7 @@ function _re(e, t, n, r) {
       const i = (b, g, y) => {
           o.current?.onInputEvent?.({ room: t, type: b, key: g, pointer: y });
         },
-        s = (b) => {
+        s = (/** @type {Xen.KeyInput} */ b) => {
           const y = b.target?.tagName?.toLowerCase();
           y === "input" ||
             y === "textarea" ||
@@ -2634,13 +2634,13 @@ function _re(e, t, n, r) {
         l = (b) => {
           (i("keyup", b.key), a.current.onKeyUp?.(b));
         },
-        c = (b) => {
+        c = (/** @type {Xen.ClientPoint} */ b) => {
           (i("pointerdown", void 0, { x: b.clientX, y: b.clientY }), a.current.onPointerDown?.(b));
         },
-        d = (b) => {
+        d = (/** @type {Xen.ClientPoint} */ b) => {
           (i("pointermove", void 0, { x: b.clientX, y: b.clientY }), a.current.onPointerMove?.(b));
         },
-        p = (b) => {
+        p = (/** @type {Xen.ClientPoint} */ b) => {
           (i("pointerup", void 0, { x: b.clientX, y: b.clientY }), a.current.onPointerUp?.(b));
         },
         f = [];

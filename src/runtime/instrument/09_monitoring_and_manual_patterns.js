@@ -9,7 +9,7 @@
 const M2 = 400,
   w2 = 1760,
   A4 = 0.1;
-function nie({
+function nie(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
   nParamsUI: e,
   updateNParams: t,
   setParticleSystem: n,
@@ -501,7 +501,7 @@ function __XenTempoRampControl({ bpm, commit }) {
     ]
   });
 }
-function iie({
+function iie(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
   nParamsUI: e,
   updateNParams: t,
   onLockCursorToGridChange: n,
@@ -1382,7 +1382,7 @@ function iT({
     };
     // PITCH04: while this ruler is open, any in-app right click resets this active slot.
     // Capture prevents other context-menu handlers from changing a different slot.
-    const resetOnContextMenu = (ev) => {
+    const resetOnContextMenu = (/** @type {Xen.FieldInput} */ ev) => {
       if (!ev.target.closest?.("#root,[data-xen-hold-pitch-popup]")) return;
       /* PITCH05: a right click on ANOTHER slot of this row opens that slot's ruler (its own handler) and leaves the tuning of this one alone;
       on the open slot itself, on its ruler or anywhere else it still resets this slot to 0 */
@@ -1423,7 +1423,7 @@ function iT({
     pitchesRef.current = next;
     W(next);
   };
-  const showPitch = (event, index) => {
+  const showPitch = (/** @type {Xen.FieldInput} */ event, index) => {
     if (!W) return;
     event.preventDefault();
     event.stopPropagation();
@@ -1449,7 +1449,7 @@ function iT({
     });
   };
   const current = popup ? __xenHoldPitchValue(Q, popup.index) : 0;
-  const move = (ev) =>
+  const move = (/** @type {Xen.MouseInput} */ ev) =>
     setCents(
       popup.index,
       __xenHoldPitchPointerCents(ev.currentTarget.getBoundingClientRect(), ev.clientY)

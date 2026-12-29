@@ -69,7 +69,7 @@ const __XenStampFigureAudition=(()=>{
    __F341Workbench.fingerprint(__F341Workbench.getConfig()),Ti(__F352Session.export())];
   const donorChanged=()=>{if(capturedDonor&&!equal(capturedDonor,donorInputs()))stop();};
   release.push(Vt.subscribe(donorChanged),__F341Workbench.subscribe(donorChanged),__F352Session.subscribe(donorChanged));
-  function remember(key,buffer){
+  function remember(key,/** @type {AudioBuffer} */ buffer){
    const bytes=buffer.length*buffer.numberOfChannels*4;if(bytes>4*1024*1024)return;
    if(cache.has(key))cacheBytes-=cache.get(key).length*cache.get(key).numberOfChannels*4;
    cache.delete(key);cache.set(key,buffer);cacheBytes+=bytes;
@@ -122,7 +122,7 @@ const __XenStampFigureAudition=(()=>{
     }
     // A ready donor identity is included. Preparation can change its model, so
     // donor cache insertion uses the identity AFTER acquisition as well.
-    const key=()=>__f333HearingCacheKey(request,context)+'|stamp|'+(donorRoute?Ti({route,source:__F353SourceIdentity.key(Vt.getSnapshot().source),revision:Vt.getSnapshot().sourceRevision,model:modelKey(Vt.getSnapshot().model),
+    const key=()=>__f333HearingCacheKey(request,context)+'|stamp|'+(donorRoute?Ti({route,source:__F353SourceIdentity.key(/** @type {any} */ (Vt.getSnapshot().source)),revision:Vt.getSnapshot().sourceRevision,model:modelKey(Vt.getSnapshot().model),
      workbench:__F341Workbench.fingerprint(__F341Workbench.getConfig()),hybrid:__F352Session.export()}):'machine');
     let cacheKey=key(),buffer=cache.get(cacheKey);
     if(!buffer){buffer=donorRoute?await renderDonor(state,grid,request,route,check):

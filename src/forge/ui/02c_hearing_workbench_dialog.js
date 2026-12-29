@@ -129,14 +129,14 @@ function THe(e) {
   }, [e.materialExportName, a]);
   const M = P.useMemo(() => MHe(t, i, g), [t, i, g]),
     v = P.useMemo(() => M.find((T) => T.id === a) ?? null, [a, M]),
-    w = (T, _) => {
+    w = (T, /** @type {Xen.DragInput} */ _) => {
       ((_.dataTransfer.effectAllowed = "move"),
         _.dataTransfer.setData("text/plain", T),
         g.length === 0 && y(wHe(M)),
         s("manual"),
         A({ dragId: T, overId: null, operation: null }));
     },
-    R = (T, _) => {
+    R = (T, /** @type {Xen.DragInput} */ _) => {
       if (!x) return;
       _.preventDefault();
       const G = tz(_);
@@ -145,7 +145,7 @@ function THe(e) {
           j ? { ...j, overId: T, operation: G } : { dragId: x.dragId, overId: T, operation: G }
         ));
     },
-    k = (T, _) => {
+    k = (T, /** @type {Xen.DragInput} */ _) => {
       _.preventDefault();
       const G = x?.dragId ?? _.dataTransfer.getData("text/plain");
       if (!G || G === T) {

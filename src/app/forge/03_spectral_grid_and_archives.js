@@ -825,6 +825,7 @@ function DQ() {
     hasContent: e.customTunings.length > 0 || t.clips.length > 0
   };
 }
+/** @param {Xen.Props<'loopComposer'>} e */
 async function pB(e) {
   __XenPackageExportTraceP315.begin();
   try {
@@ -1035,6 +1036,7 @@ function __xenP31LibraryPorts() {
     forgeStamps: ({ payload, mode }) => DFe({ payload, mode })
   };
 }
+/** @param {Xen.Props<'loopComposer'>} e */
 async function _Q(e) {
   const __archiveText = await e.file.text(),
     t = vLe(__archiveText),

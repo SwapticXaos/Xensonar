@@ -780,7 +780,7 @@ function render(e,profile,gainDb){
    musically in any tuning. Hairlines only; the numbers sit at the right edge. */
 const A_OCTAVES=[[55,'A1'],[110,'A2'],[220,'A3'],[440,'A4'],[880,'A5'],[1760,'A6'],[3520,'A7'],[7040,'A8'],[14080,'A9']];
 const hzText=hz=>hz>=1000?(hz/1000).toFixed(hz%1000?2:0).replace(/0$/,'')+'k':String(hz);
-function grid(ctx,e,width){
+function grid(/** @type {CanvasRenderingContext2D} */ ctx,e,width){
  const {laneH,map:m}=e,nch=nchOf(e),span=m.vhi-m.vlo,octPx=laneH*Math.LN2/(Math.log(m.ratio)*span),step=Math.max(1,Math.ceil(11/octPx));/* label only as many octaves as fit; always includes A4 */
  const yOf=(c,hz)=>{const u=Math.log(hz/MIN_HZ)/Math.log(m.ratio);return u<m.vlo||u>m.vhi?null:Math.round(c*laneH+(1-(u-m.vlo)/span)*laneH)+.5};
  /* SPEC-PERF-02: labels get a dark outline (strokeText) instead of a Gaussian shadowBlur: the grid is drawn on every refinement slice of the
@@ -804,7 +804,7 @@ function grid(ctx,e,width){
  ctx.restore();
 }
 /** draws the spectrogram of `chans` (Float32Array per channel) for `range` into ctx; false = nothing drawable */
-function draw(ctx,asset,chans,range,width,height,gain=1,{profile='turquoise',onProgress=null,freqView=null}={}){
+function draw(/** @type {CanvasRenderingContext2D} */ ctx,asset,chans,range,width,height,gain=1,{profile='turquoise',onProgress=null,freqView=null}={}){
  if(typeof document==='undefined'||!asset||!chans?.length||!chans[0]?.length||!(width>0)||!(height>0)||!(range?.durationSec>0))return false;
  const e=entryFor(asset,chans,range,Math.round(width),Math.round(height),viewOf(freqView));
  if(onProgress)registerOwner(e,onProgress);

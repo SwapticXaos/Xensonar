@@ -545,7 +545,7 @@ const __XenRFLPitchReentryProbe = (() => {
   }
   // Distinguish physical canvas boundary crossings from the semantic RFL playfield gate.
   if (typeof document !== "undefined") {
-    const boundary = (name, e) => {
+    const boundary = (name, /** @type {Xen.PointerInput} */ e) => {
       if (!enabled) return;
       const canvas = e.target?.closest?.("[data-xen-play-area]");
       if (!canvas || canvas.contains(e.relatedTarget)) return;
@@ -683,7 +683,7 @@ class XenLaneShift extends AudioWorkletProcessor {
     material: {}
   };
   if (typeof globalThis !== "undefined") globalThis.__XEN_LANE_PITCH_DIAGNOSTICS__ = diagnostics;
-  function ensure(ctx) {
+  function ensure(/** @type {BaseAudioContext | null | undefined} */ ctx) {
     if (!ctx?.audioWorklet || typeof AudioWorkletNode === "undefined") {
       diagnostics.state = "unavailable";
       diagnostics.reason = "audioWorklet/AudioWorkletNode missing";
@@ -1191,8 +1191,8 @@ const __XenMaterialPhase = (() => {
   };
   if (typeof globalThis !== "undefined")
     globalThis.__XEN_MATERIAL_PHASE_DIAGNOSTICS__ = diagnostics;
-  async function ensure(ctx) {
-    if (failed.has(ctx) || !ctx?.audioWorklet || typeof AudioWorkletNode !== "function")
+  async function ensure(/** @type {BaseAudioContext | null | undefined} */ ctx) {
+    if (failed.has(/** @type {BaseAudioContext} */ (ctx)) || !ctx?.audioWorklet || typeof AudioWorkletNode !== "function")
       return false;
     let task = contexts.get(ctx);
     if (task) return task;
@@ -1246,7 +1246,7 @@ const __XenMaterialPhase = (() => {
    * not monopolize the main thread that schedules the Drum/Bass transport.
    * This is preparation, NEVER a second audio clock; audio output remains worklet-owned.
    * A superseded selection releases its incomplete bank before a new PCM post. */
-  async function copyChannelsCooperatively(buffer, stillCurrent) {
+  async function copyChannelsCooperatively(/** @type {AudioBuffer} */ buffer, stillCurrent) {
     const channels = [];
     let prepYieldSequence = 0,
       channel = /** @type {MessageChannel | null} */ (null),
@@ -1290,7 +1290,7 @@ const __XenMaterialPhase = (() => {
       }
     }
   }
-  async function create(ctx, buffer, stillCurrent = () => true) {
+  async function create(ctx, /** @type {AudioBuffer} */ buffer, stillCurrent = () => true) {
     const __xm0 = performance.now();
     if (
       !stillCurrent() ||

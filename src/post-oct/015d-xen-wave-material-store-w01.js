@@ -135,7 +135,7 @@ function createIdbAdapter(){
   if(openTask)return openTask;
   openTask=Promise.resolve().then(()=>idbApi().open(DB_NAME,DB_VERSION,{
    idb:typeof indexedDB!=='undefined'?indexedDB:null,
-   onUpgrade:d=>{
+   onUpgrade:(/** @type {IDBDatabase} */ d)=>{
     for(const name of STORES){
      if(!d.objectStoreNames.contains(name))d.createObjectStore(name);
     }

@@ -261,7 +261,7 @@ const __XenLiveVoiceHost=(()=>{
  const contexts=new WeakMap();
  let disabled=false;try{disabled=new URLSearchParams(location.search).get('xenVoiceHost')==='0'}catch{}
  const isOffline=ctx=>typeof OfflineAudioContext==='function'&&ctx instanceof OfflineAudioContext;
- function state(ctx){
+ function state(/** @type {BaseAudioContext} */ ctx){
   if(disabled||!ctx||!ctx.audioWorklet||ctx.state==='closed')return null;
   if(isOffline(ctx)&&!api.allowOffline)return null;
   let s=contexts.get(ctx);if(s)return s;
@@ -338,7 +338,7 @@ const __XenLiveVoiceHost=(()=>{
     if(!r){if(routes.size>=OUTPUTS)return -1;r={index:routes.size,dest:null};routes.set(key,r)}
     if(r.dest!==dest){if(r.dest)try{node.disconnect(r.index)}catch{}node.connect(dest,r.index);r.dest=dest}
     return r.index},
-   id(buffer){let id=bufferIds.get(buffer);if(!id){id=nextBufferId++;bufferIds.set(buffer,id)}
+   id(/** @type {AudioBuffer} */ buffer){let id=bufferIds.get(buffer);if(!id){id=nextBufferId++;bufferIds.set(buffer,id)}
     if(!uploaded.has(id)){const ch=[];for(let c=0;c<Math.min(2,buffer.numberOfChannels);c++)ch.push(buffer.getChannelData(c).slice());
      node.port.postMessage({t:'buf',id,ch},ch.map(x=>x.buffer));uploaded.add(id)}
     return id},
@@ -357,7 +357,7 @@ const __XenLiveVoiceHost=(()=>{
   const node=new AudioWorkletNode(ctx,'xen-bass-voices',{numberOfInputs:0,numberOfOutputs:2,outputChannelCount:[1,1]});
   node.port.postMessage({t:'tables',tables:s.tables});
   node.connect(dest,0);
-  const detune=node.parameters.get('detune');__XenBassPitch.register(ctx,detune);
+  const detune=/** @type {AudioParam} */(node.parameters.get('detune'));__XenBassPitch.register(ctx,detune);
   let sendDest=null;
   h={node,
    send(target){if(target===sendDest)return;if(sendDest)try{node.disconnect(1)}catch{}if(target)node.connect(target,1);sendDest=target},

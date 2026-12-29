@@ -41,12 +41,12 @@
     if (r < 1000 || r > 768000) fail('Unsupported sample rate.');
     return r;
   }
-  function range(doc, value = doc.selection) {
+  function range(/** @type {Pick<Xen.WaveDocument, 'frames'> & Partial<Xen.WaveDocument>} */ doc, value = doc.selection) {
     if (Array.isArray(value)) value = {start:value[0], end:value[1]};
     const a = frame(value?.start, 0, doc.frames), b = frame(value?.end ?? doc.frames, 0, doc.frames);
     return {start:Math.min(a,b), end:Math.max(a,b)};
   }
-  function view(doc, value) {
+  function view(/** @type {Pick<Xen.WaveDocument, 'frames'>} */ doc, value) {
     const r = range(doc, value || {start:0,end:doc.frames});
     if (r.start === r.end && doc.frames) {
       r.end = Math.min(doc.frames, r.start + 1);
@@ -78,6 +78,7 @@
     const defaultMaxSteps = isDesk ? 128 : 64;
     const deviceGb = Number(root.navigator?.deviceMemory), autoCap = isDesk ? maxAutoBytes : (Number.isFinite(deviceGb) && deviceGb > 0 ? Math.max(DEFAULT_HISTORY_BYTES, Math.min(maxAutoBytes, deviceGb * 64 * 1024 * 1024)) : maxAutoBytes);
     const defaultMaxHistoryBytes = Math.max(DEFAULT_HISTORY_BYTES, Math.min(autoCap, docBytes * (isDesk ? 8 : 4)));
+    /** @type {Xen.WaveDocument} */
     const doc = {
       id:uid(), revision:0, sampleRate:sr, channels, frames:channels[0].length,
       original:{channels:channels.slice(),sampleRate:sr},
@@ -104,22 +105,22 @@
     else if (options.viewport) doc.viewport = view(doc,options.viewport);
     return doc;
   }
-  function setSelection(doc, start, end) {
+  function setSelection(/** @type {Xen.WaveDocument} */ doc, start, end) {
     const selection = range(doc,typeof start === 'object' ? start : {start,end});
     return equalRange(doc.selection,selection) ? doc : {...doc,selection};
   }
-  function setViewport(doc, start, end) {
+  function setViewport(/** @type {Xen.WaveDocument} */ doc, start, end) {
     const viewport = view(doc,typeof start === 'object' ? start : {start,end});
     return equalRange(doc.viewport,viewport) ? doc : {...doc,viewport};
   }
-  function selectedChannels(doc, value) {
+  function selectedChannels(/** @type {Xen.WaveDocument} */ doc, value) {
     if (value == null || value === 'all' || value === 'both' || value === 'linked') return doc.channels.map((_,i) => i);
     const v = value === 'L' || value === 'left' ? [0] : value === 'R' || value === 'right' ? [1] : Array.isArray(value) ? value : [value];
     const indices = [...new Set(v.map(Number))];
     if (!indices.length || indices.some(i => !Number.isInteger(i) || i < 0 || i >= doc.channels.length)) fail('Selected audio channel does not exist.');
     return indices;
   }
-  function copy(doc, r = doc.selection, channels = 'all') {
+  function copy(/** @type {Xen.WaveDocument} */ doc, r = doc.selection, channels = 'all') {
     const area = range(doc,r),chosen=selectedChannels(doc,channels);
 
     if(area.start===area.end)fail('Select a time range to copy.');
@@ -153,7 +154,7 @@
     const drop = keep === 'before' ? 'after' : 'before';
     return {...entry, stored:keep, patches:entry.patches.map(p => p.segments ? {...p,segments:p.segments.map(part => ({...part,[drop]:null}))} : {...p,[drop]:null})};
   }
-  function fillSide(doc, entry, side) {
+  function fillSide(/** @type {Xen.WaveDocument} */ doc, entry, side) {
     if (entry.gain || !entry.stored || entry.stored === side) return entry;
     const take = (c, a, n) => { const ch = doc.channels[c]; return ch ? (a === 0 && n === ch.length ? ch : ch.slice(a, a + n)) : null; };
     return {...entry, patches:entry.patches.map(p => {
@@ -167,7 +168,7 @@
   }
   /* UNDO-STEPS-01: the number of kept undo steps, set by the user (right-click on Undo / Redo). Keeps the NEWEST steps (and the nearest
      redo steps); the memory budget still applies on top. Fewer steps = less memory and a smaller crash backup of the song. */
-  function limitHistory(doc, steps) {
+  function limitHistory(/** @type {Xen.WaveDocument} */ doc, steps) {
     const maxAllowed = root.__XenDesktop?.isDesktop ? 128 : 64;
     const maxSteps = Math.max(1, Math.min(maxAllowed, Math.round(finite(steps, maxAllowed))));
     const h = doc.history;
@@ -176,20 +177,20 @@
     const bytes = past.reduce((n, e) => n + payloadBytes(e), 0);
     return {...doc, history:{...h, past, future, bytes, maxSteps, dropped:h.dropped + (h.past.length - past.length)}};
   }
-  function pushHistory(doc, next, entry) {
+  function pushHistory(doc, /** @type {Xen.WaveDocument} */ next, entry) {
     const prevStateId = doc.audioStateId || nextAudioStateId(doc.id);
     const nextStateId = nextAudioStateId(doc.id);
     next.audioStateId = nextStateId;
     next.history = limitedHistory(doc.history, oneSide({ ...entry, beforeStateId: prevStateId, afterStateId: nextStateId }, 'before'));
     return next;
   }
-  function changedMetadata(doc, nextFrames, start, removed, inserted) {
+  function changedMetadata(/** @type {Xen.WaveDocument} */ doc, nextFrames, start, removed, inserted) {
     const map = x => x <= start ? x : x >= start+removed ? x + inserted-removed : start+Math.min(inserted,x-start);
     const temp = {...doc,frames:nextFrames};
     const viewport = view(temp,{start:map(doc.viewport.start),end:map(doc.viewport.end)});
     return {viewport,markers:doc.markers.map(map).filter(x=>x>=0&&x<=nextFrames)};
   }
-  function commit(doc, nextChannels, start, remove, insert, label, options = {}) {
+  function commit(/** @type {Xen.WaveDocument} */ doc, nextChannels, start, remove, insert, label, options = {}) {
     const frames = nextChannels[0].length;
     for(const c of nextChannels)if(c.length!==frames)fail('Committed channels have different frame counts.');
     const before = {frames:doc.frames,selection:{...doc.selection},viewport:{...doc.viewport},markers:doc.markers.slice(),channelCount:doc.channels.length};
@@ -212,7 +213,7 @@
     const entry = {label,start,remove,insert,before,after,patches};
     return pushHistory(doc,next,entry);
   }
-  function splice(doc, start, remove, inserts, label, options) {
+  function splice(/** @type {Xen.WaveDocument} */ doc, start, remove, inserts, label, options) {
     const length = inserts[0].length;
     const channels = doc.channels.map((c,i) => spliceChannel(c,start,remove,inserts[i]));
     return commit(doc,channels,start,remove,length,label,options);
@@ -303,7 +304,7 @@
     }
     return output;
   }
-  function mapClipboard(doc, clip) {
+  function mapClipboard(/** @type {Xen.WaveDocument} */ doc, clip) {
     if (!clip) fail('The audio clipboard is empty.');
     const sr=rate(clip.sampleRate), input=validateChannels(clip.channels), converted=input.map(c=>resampleChannel(c,sr,doc.sampleRate));
     if (doc.channels.length===converted.length) return converted;
@@ -313,7 +314,7 @@
     return [mono];
   }
   const EDIT_ALIASES=Object.freeze({pasteInsert:'insert',pasteOverwrite:'overwrite',pasteReplace:'replace',mixPaste:'mix',swapChannels:'swap'});
-  function edit(doc, operation) {
+  function edit(/** @type {Xen.WaveDocument} */ doc, operation) {
     if (!operation || typeof operation.type !== 'string') fail('Edit operation is missing a type.');
     const op=operation,type=EDIT_ALIASES[op.type]||op.type, r=range(doc,op.range), n=r.end-r.start;
     const chosen=selectedChannels(doc,op.channels), all=doc.channels.map((_,i)=>i);
@@ -334,9 +335,9 @@
       const channels=doc.channels.slice();
       const outputs=new Map(touched.map(c=>[c,doc.channels[c].slice()]));
       const snapshots=new Map(chosen.map(c=>[c,doc.channels[c].slice(r.start,r.end)]));
-      for(const c of chosen)outputs.get(c).fill(0,r.start,r.end);
+      for(const c of chosen)/** @type {Float32Array} */ (outputs.get(c)).fill(0,r.start,r.end);
       for(const [c,t] of pairs){
-        const output=outputs.get(t),snapshot=snapshots.get(c);
+        const output=/** @type {Float32Array} */ (outputs.get(t)),snapshot=/** @type {Float32Array} */ (snapshots.get(c));
         for(let i=0;i<n;i++){
           const sum=output[destination+i]+snapshot[i];
           if(!Number.isFinite(sum)||Math.abs(sum)>3.4028234663852886e38)
@@ -563,7 +564,7 @@
   const RANGE_OPS=Object.freeze(['silence','clear','reverse','invert','normalize','gain','amplify','fadeIn','fadeOut','dcRemove','removeDC']);
   const STEP_FRAMES=1<<16;
   function drainSteps(gen){for(;;){const s=gen.next();if(s.done)return s.value;}}
-  function* rangeSteps(doc, op, type) {
+  function* rangeSteps(/** @type {Xen.WaveDocument} */ doc, op, type) {
     const r=range(doc,op.range), n=r.end-r.start, chosen=selectedChannels(doc,op.channels);
     if(!n)return doc;
     if((type==='gain'||type==='amplify')&&(op.db!=null?finite(op.db)===0:finite(op.gain,1)===1)&&op.clip!==true)return doc;
@@ -880,7 +881,7 @@
     if (pos !== totalFrames) return null;
     return byDst;
   }
-  function applyHistory(doc, entry, backwards) {
+  function applyHistory(/** @type {Xen.WaveDocument} */ doc, entry, backwards) {
     if(entry.gain===true){
       const to=backwards?entry.before:entry.after;
       const mult=backwards?(1/entry.factor):entry.factor;
@@ -936,19 +937,19 @@
     if(channels.some(c=>c.length!==to.frames))fail('History frame count is inconsistent.');
     return {...doc,channels,frames:to.frames,selection:{...to.selection},viewport:{...to.viewport},markers:to.markers.slice(),revision:doc.revision+1,lastOperation:(backwards?'undo:':'redo:')+entry.label};
   }
-  function undo(doc) {
+  function undo(/** @type {Xen.WaveDocument} */ doc) {
     if(!doc.history.past.length)return doc;
     const entry=fillSide(doc,doc.history.past[doc.history.past.length-1],'after'), next=applyHistory(doc,entry,true);
     next.audioStateId=entry.beforeStateId||nextAudioStateId(doc.id);
     next.history={...doc.history,past:doc.history.past.slice(0,-1),future:[...doc.history.future,oneSide(entry,'after')]};return next;
   }
-  function redo(doc) {
+  function redo(/** @type {Xen.WaveDocument} */ doc) {
     if(!doc.history.future.length)return doc;
     const entry=fillSide(doc,doc.history.future[doc.history.future.length-1],'before'), next=applyHistory(doc,entry,false);
     next.audioStateId=entry.afterStateId||nextAudioStateId(doc.id);
     next.history={...doc.history,past:[...doc.history.past,oneSide(entry,'before')],future:doc.history.future.slice(0,-1)};return next;
   }
-  function commitRender(doc, result, options = {}) {
+  function commitRender(/** @type {Xen.WaveDocument} */ doc, result, options = {}) {
     if(!result||result.documentId!==doc.id||result.revision!==doc.revision)fail('This render belongs to an older audio revision.','WAVE_STALE_RENDER');
     // W29/P6: validate borrowed Worker Float32Arrays before allocating output.
     // Previously even a byte-identical, neutral render copied the WHOLE document
@@ -1063,7 +1064,7 @@
       return {min,max};
     });
   }
-  function analyze(doc, inputRange = doc.selection) {
+  function analyze(/** @type {Xen.WaveDocument} */ doc, inputRange = doc.selection) {
     const r=range(doc,inputRange), n=r.end-r.start;
     return {frames:n,duration:n/doc.sampleRate,channels:doc.channels.map(c=>{
       let peak=0,power=0,sum=0,clipped=0;
@@ -1146,13 +1147,13 @@
     }
     return quiet;
   }
-  function metadata(doc) {
+  function metadata(/** @type {Xen.WaveDocument} */ doc) {
     return {version:VERSION,id:doc.id,revision:doc.revision,audioStateId:doc.audioStateId,original:doc.original,selection:doc.selection,viewport:doc.viewport,markers:doc.markers,history:doc.history};
   }
   let sharedZeroSide=null;
   function zeroSide(frames){if(!sharedZeroSide||sharedZeroSide.length!==frames)sharedZeroSide=new Float32Array(frames);return sharedZeroSide}
   function materialize(doc, priorSource = {}) { return drainSteps(materializeSteps(doc, priorSource)); }
-  function* materializeSteps(doc, priorSource = {}) {
+  function* materializeSteps(/** @type {Xen.WaveDocument} */ doc, priorSource = {}) {
     const wrapper=priorSource.sourceAsset ? priorSource : null;
     const priorAsset=wrapper?.sourceAsset || priorSource;
     /* STAB-01: a mono document's side channel is silence: one shared, read-only zero array per length instead of a new full-length
@@ -1184,7 +1185,7 @@
     source.durationSec=doc.frames/doc.sampleRate;
     return {source,selection:{...doc.selection}};
   }
-  function encodeWav(doc, options = {}) {
+  function encodeWav(/** @type {Xen.WaveDocument} */ doc, options = {}) {
     const r=range(doc,options.range||{start:0,end:doc.frames}), n=r.end-r.start, count=doc.channels.length;
     const format=options.format||'pcm16';if(!['pcm16','pcm24','float32'].includes(format))fail('WAV format must be pcm16, pcm24 or float32.');
     const floating=format==='float32',bytes=floating?4:format==='pcm24'?3:2,dataBytes=n*count*bytes;
@@ -1264,7 +1265,7 @@
     return history;
   }
   // Portable, lossless recovery container. JSON index + little-endian Float32 payloads.
-  function encodeProject(doc) {
+  function encodeProject(/** @type {Xen.WaveDocument} */ doc) {
     const arrays=[],seen=new Map();
     function pack(value) {
       if(value instanceof Float32Array) {

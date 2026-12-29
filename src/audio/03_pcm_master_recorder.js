@@ -85,7 +85,7 @@ const __xenPcmModuleByContext = new WeakMap();
 const __XenPcmCaptureStatus={format:"float32",state:"idle",frames:0,firstFrame:null,lastFrame:null,frameGaps:0,missingFrames:0,overlapFrames:0};
 /* AUDIT-1117 (COLD): closing or reloading the tab while a take is recorded or still being saved asks first (one listener, reads one field). */
 try{addEventListener('beforeunload',e=>{const s=__XenPcmCaptureStatus.state;if(s==='recording'||s==='stopping'||s==='saving'){e.preventDefault();e.returnValue=''}})}catch{}
-function __xenPcmModuleReady(ctx) {
+function __xenPcmModuleReady(/** @type {BaseAudioContext} */ ctx) {
   let ready = __xenPcmModuleByContext.get(ctx);
   if (ready) return ready;
   ready = (async () => {
@@ -97,7 +97,7 @@ function __xenPcmModuleReady(ctx) {
   ready.catch(() => { if (__xenPcmModuleByContext.get(ctx) === ready) __xenPcmModuleByContext.delete(ctx); });
   return ready;
 }
-async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,/** @type {Record<string, any>} */ captureStatus=__XenPcmCaptureStatus,longSessionSink=null,/** @type {import('../ts/live/recording').PcmSpilloverOptions | null} */ spilloverOptions=null) {
+async function __xenCreateMasterPCMRecorder(/** @type {AudioContext | null | undefined} */ ctx, captureStream, directTap=null,/** @type {Record<string, any>} */ captureStatus=__XenPcmCaptureStatus,longSessionSink=null,/** @type {import('../ts/live/recording').PcmSpilloverOptions | null} */ spilloverOptions=null) {
   if (!ctx?.audioWorklet?.addModule || typeof AudioWorkletNode !== 'function'
       || (!directTap && (!ctx.createMediaStreamSource || !captureStream?.getAudioTracks?.().length)))
     throw Error('Native PCM capture is not supported by this browser.');
@@ -148,7 +148,7 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,/
       const header=globalThis.__XenWav.float32StereoHeader(frames,this.sampleRate);
       return new Blob([header, ...this.chunks], {type:'audio/wav'});
     },
-    async toAudioBuffer(audioContext, cancelled=()=>false) {
+    async toAudioBuffer(/** @type {BaseAudioContext} */ audioContext, cancelled=()=>false) {
       if(activeSink || spilloverStarted)throw Error('Long PCM sessions cannot allocate a full AudioBuffer.');
       if (!this.frames) throw Error('PCM recording contains no frames.');
       const decoded=audioContext.createBuffer(2,this.frames,this.sampleRate);
@@ -245,7 +245,7 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,/
     recorder.__xenSpilledToDisk = true;
     try { /** @type {NonNullable<typeof spilloverOptions>} */ (spilloverOptions).onSpilloverStart?.(); } catch {}
     spilloverPromise = (async () => {
-      const sink = await /** @type {NonNullable<typeof spilloverOptions>} */ (spilloverOptions).createSink(ctx.sampleRate);
+      const sink = await /** @type {NonNullable<typeof spilloverOptions>} */ (spilloverOptions).createSink(/** @type {AudioContext} */ (ctx).sampleRate);
       if (aborted) { await sink.discard().catch(()=>{}); return null; }
       // Drain all accumulated RAM chunks in exact FIFO order while live worklet chunks
       // continue pushing to the back of recorder.chunks. Release each chunk immediately.

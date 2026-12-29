@@ -47,7 +47,7 @@ function createNodalPreparationCoordinator({modelFactory,kernelFactory}){
       else if(job.type==='pitches')job.resolve(data.prepared);
       else job.resolve({plan:data.plan,prepared:data.prepared,workerPlanId:data.id});
     };
-    worker.onerror=event=>{event.preventDefault?.();const failure=new Error('Nodal preparation Worker failed');failAll(failure);worker?.terminate();worker=null;};
+    worker.onerror=(/** @type {Xen.FieldInput} */ event)=>{event.preventDefault?.();const failure=new Error('Nodal preparation Worker failed');failAll(failure);worker?.terminate();worker=null;};
     return worker;
   }
   function prepare(instrument,sampleRate,contours){

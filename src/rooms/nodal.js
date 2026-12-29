@@ -277,7 +277,7 @@
     const h = P.createElement,
       ref = P.useRef(null),
       active = P.useRef(false);
-    function move(e) {
+    function move(/** @type {Xen.ClientPoint} */ e) {
       if (!active.current) return;
       const r = ref.current.getBoundingClientRect();
       onChange({
@@ -901,7 +901,7 @@
       } while (current.current.nodes.some((n) => n.id === id));
       return id;
     }
-    function openNodeMenu(event, node) {
+    function openNodeMenu(/** @type {Xen.AnyInput} */ event, node) {
       event.preventDefault();
       event.stopPropagation();
       endGesture();
@@ -1071,13 +1071,13 @@
         }
       }
     }
-    function position(event, inv) {
+    function position(/** @type {Xen.ClientPoint} */ event, inv) {
       const m = inv || svg.current?.getScreenCTM()?.inverse();
       if (!m) return null;
       const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(m);
       return { x: Math.max(0.04, Math.min(0.96, point.x / 1000)), y: Math.max(0.04, Math.min(0.96, point.y / 1000)) };
     }
-    function startDrag(event, node) {
+    function startDrag(/** @type {Xen.PointerInput} */ event, node) {
       if (event.button !== 0) return;
       event.preventDefault();
       setContextNode(null);
@@ -1816,7 +1816,7 @@
                   pointerEvents: "none"
                 })
               ),
-              ...instrument.nodes.map((node) =>
+              ...instrument.nodes.map((/** @type {Xen.NodalNode} */ node) =>
                 h("circle", {
                   key: "aura-" + node.id,
                   className: "nd-node-aura",

@@ -246,12 +246,12 @@ function XenModeWorkbench({ currentTuning }) {
     pvInfo = Mw(pv, rows, dnd?.source === "rack" ? String(dnd.fromIndex) : void 0),
     near = new Set(pvInfo && pvInfo.operation !== "swap" ? pvInfo.highlightedEntryIds : []),
     pvKey = PS(pv);
-  const begin = (e, payload, draggedId) => {
+  const begin = (/** @type {Xen.DragInput} */ e, payload, draggedId) => {
     Q0(e.dataTransfer);
     E.beginDrag({ draggedId, originVisibleIds: slots.map((_, k) => String(k)), payload });
     setDnd(payload);
   };
-  const over = (e, showHud = true) => {
+  const over = (/** @type {Xen.MouseInput} */ e, showHud = true) => {
     const t = E.updatePreviewFromDragEvent(e);
     if (t) {
       e.preventDefault();
@@ -292,7 +292,7 @@ function XenModeWorkbench({ currentTuning }) {
     setSlots(l);
     setMsg(label(pl.value) + " added to the cycle.");
   };
-  const dropIt = (e) => {
+  const dropIt = (/** @type {Xen.FieldInput} */ e) => {
     const sess = E.getSession();
     if (!sess) return;
     const t = E.getDropTarget();
@@ -469,7 +469,7 @@ function XenModeWorkbench({ currentTuning }) {
           u.jsx("div", {
             className: "min-h-0 flex-1 space-y-1 overflow-y-auto pr-1",
             "data-xen-mode-library": "true",
-            onWheelCapture: (e) => e.stopPropagation(),
+            onWheelCapture: (/** @type {Xen.FieldInput} */ e) => e.stopPropagation(),
             children: base.map((m) =>
               u.jsxs(
                 "div",

@@ -225,7 +225,7 @@ function __XenForgeRawVolumeTriangle({source,disabled=false}){
   const target=Math.max(8,Math.min(maxReach,event.clientX-box.left-dragOffset.current));
   update(__XenForgeRawVolumeGain(target,maxReach));
  };
- const key=event=>{
+ const key=(/** @type {Xen.KeyInput} */ event)=>{
   if(disabled||!source)return;
   let next=gain;
   switch(event.key){

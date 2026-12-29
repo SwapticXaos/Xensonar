@@ -136,7 +136,7 @@
   if(el.style.height!==h)el.style.height=h;
   return el;
  }
- traceChaosStar(ctx,hx,hy,srx,sry){
+ traceChaosStar(/** @type {CanvasRenderingContext2D} */ ctx,hx,hy,srx,sry){
   const starRay=(ang,tip,neck,bR,bW,sw,base,tcR,tcW)=>{
    const c=Math.cos(ang),s=Math.sin(ang),ucR=neck+(tip-neck)*.08,ucW=sw*1.4;
    const X=(x,y)=>hx+(x*c-y*s)*srx,Y=(x,y)=>hy+(x*s+y*c)*sry;
@@ -159,7 +159,7 @@
     blits only the tiny star-sized patch from the spectrogram (+ live warp overlay when active)
     and applies W3C canvas blend modes ('difference' + 'luminosity') directly on GPU —
     ZERO getImageData() stalls, ZERO shadowBlur, ZERO stacking-context mix-blend-mode breakage. */
- drawChaosStarLens(ctx,hx,hy,srx,sry,cm,lensSrc){
+ drawChaosStarLens(/** @type {CanvasRenderingContext2D} */ ctx,hx,hy,srx,sry,cm,lensSrc){
   const srcCanvas=lensSrc?.canvas,rect=lensSrc?.rect;
   if(!srcCanvas||!rect||!(srcCanvas.width>0&&srcCanvas.height>0&&rect.width>0&&rect.height>0))return false;
   const lw=Math.max(4,Math.ceil(srx*2)),lh=Math.max(4,Math.ceil(sry*2));
@@ -232,7 +232,7 @@
   ctx.restore();
   return true;
  }
- drawChaosStarTo(ctx,hx,hy,srx,sry,k,cm,prof,/** @type {Record<string, any> | null} */ lensSrc=null){
+ drawChaosStarTo(/** @type {CanvasRenderingContext2D} */ ctx,hx,hy,srx,sry,k,cm,prof,/** @type {Record<string, any> | null} */ lensSrc=null){
   const [pr,pg,pb]=spectralStopRgb(prof,.72),[hr,hg,hb]=spectralStopRgb(prof,.88);
   const [cr,cg,cb]=compRgb(pr,pg,pb);
   const lw=Math.min(1.15*k,Math.max(.75*k,srx*.045));
@@ -376,7 +376,7 @@
   ctx.save();ctx.globalAlpha=.38;ctx.setLineDash([4*dpr,3*dpr]);ctx.strokeStyle='rgba(255,255,255,.90)';ctx.lineWidth=1.2*dpr;ctx.stroke();ctx.restore();
   return pad;
  }
- updateLaneLockGuide(geo,doc,cx,cy){
+ updateLaneLockGuide(geo,/** @type {Xen.WaveDocument} */ doc,cx,cy){
   if(!this._spaceHeld||this.laneLock==null){this.hideLaneLock();return}
   const parent=geo.parent,rect=geo.rect,stereo=doc.channels.length===2,laneH=stereo?rect.height/2:rect.height;
   const ln=stereo?clamp(this.laneLock,0,1):0,topY=ln*laneH,botY=topY+laneH;
@@ -542,7 +542,7 @@
    }
   }
  }
- drawCursor(ctx,rect,k,ky,W,H,skipLaneLock=false){
+ drawCursor(/** @type {CanvasRenderingContext2D} */ ctx,rect,k,ky,W,H,skipLaneLock=false){
   const hover=/** @type {import('../ts/wave/spectralPaint').HoverPoint} */ (this.hover),doc=this.ed.doc,hx=(hover.x-rect.left)*k,hy=(hover.y-rect.top)*ky,r=this.size*k,ry=this.size*ky,tool=this.tool,core=P();
   const activeLane=this.stroke?this.stroke.lane:this.laneLock;
   const g=this.geometry(hover.x,hover.y,activeLane,rect),R=core.ROWS;

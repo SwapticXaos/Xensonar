@@ -1612,7 +1612,7 @@ const __XenEQ = (() => {
     deviceKeys.set(d, key);
     if (previous !== undefined) releaseUnownedKey(previous);
   }
-  function smooth(param, value, ctx, initial) {
+  function smooth(/** @type {AudioParam} */ param, value, ctx, initial) {
     if (initial) {
       param.value = value;
       return;

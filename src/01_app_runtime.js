@@ -470,7 +470,7 @@ function __f35612RecordStore(dbName, errors = {}) {
   function open() {
     return globalThis.__XenIDB.open(dbName, 1, {
       idb: typeof indexedDB !== 'undefined' ? indexedDB : null,
-      onUpgrade: db => {
+      onUpgrade: (/** @type {IDBDatabase} */ db) => {
         if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName, { keyPath: 'id' });
       },
       unavailableMessage: errors.unavailable || 'IndexedDB unavailable.',
@@ -865,7 +865,7 @@ function __wave39Body(e, profile, frequency, gain, options) {
   if(profile.noiseGain>0&&e.noiseBuffer)emit(4,modal*1.4,scaled*coupling*profile.bodyGain*profile.noiseGain,0,.04);
   return true; // Owned, including rejection. Never rebuild a legacy graph.
 }
-function __wave39WarmNoise(ctx,buffer) {
+function __wave39WarmNoise(ctx,/** @type {AudioBuffer} */ buffer) {
   const route=rg.get(ctx),host=route?.host;
   if(!buffer||!host?.waveReady||host.waveNoiseBuffer===buffer||buffer.length>192000)return;
   const data=buffer.getChannelData(0).slice();host.waveNoiseBuffer=buffer;

@@ -319,7 +319,7 @@ function Eve(e) {
 }
 function Fve(e) {
   const { addRecordingMarker: t, isEditableTarget: n, isForgeHotkeyTarget: r } = e;
-  return (a) => {
+  return (/** @type {Xen.KeyInput} */ a) => {
     n(a.target) ||
       r(a.target) ||
       !(a.code === "F9" || a.key === "F9") ||
@@ -986,7 +986,7 @@ function Dve(e) {
     g = P.useRef("with_drums"),
     flacBusyRef = P.useRef(!1),
     [flacBusy, setFlacBusy] = P.useState(!1),
-    [y, x] = P.useState({
+    [y, x] = P.useState(/** @type {import('../ts/runtime/recorderState').RecorderState} */ ({
       isRecording: !1,
       durationMs: 0,
       hasTake: !1,
@@ -995,7 +995,7 @@ function Dve(e) {
       exportStatus: "idle",
       exportMessage: "",
       liveBpm: null
-    }),
+    })),
     [A, M] = P.useState([]),
     [v, w] = P.useState([]),
     [recordingStereoPeaks, setRecordingStereoPeaks] = P.useState(null),
@@ -2305,7 +2305,7 @@ function Dve(e) {
     }
   };
 }
-function Nve({ nexusParamsRef: e }) {
+function Nve(/** @type {Xen.Props<'nexusParamsRef'>} */ { nexusParamsRef: e }) {
   return () =>
     VZ({
       dronePreset: e.current.dronePreset,
@@ -2313,7 +2313,7 @@ function Nve({ nexusParamsRef: e }) {
       droneJIOvertones: e.current.droneJIOvertones
     });
 }
-function Ove(e) {
+function Ove(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   return {
     droneGraphRouting: {
       nexusRefs: e.nexusRefs,
@@ -2348,7 +2348,7 @@ function Ove(e) {
     portMapOnlyNoAudioNodeFactoryMoved: !0
   };
 }
-function _ve(e) {
+function _ve(/** @type {BaseAudioContext} */ e) {
   const t = e.createOscillator(),
     n = e.createOscillator(),
     r = e.createGain(),
@@ -2522,7 +2522,7 @@ function e1e(e) {
 function t1e(e, t, n) {
   ((t.type = e === 0 ? "triangle" : e === 1 ? "sine" : "sawtooth"), (n.gain.value = 1e-4));
 }
-function n1e(e, t) {
+function n1e(/** @type {Xen.LiveGraph} */ e, t) {
   ((e.myzelCarrierOsc = t.carrierOsc),
     (e.myzelSubOsc = t.subOsc),
     (e.myzelCarrierGain = t.carrierGain),

@@ -107,7 +107,7 @@ function REe() {
     X = P.useRef(kte()),
     Q = P.useRef(null),
     ne = P.useRef(null),
-    ee = P.useRef(() => {}),
+    ee = P.useRef(/** @type {(hz: number, sector: boolean, options?: any) => any} */ (() => {})),
     ue = QMe({ audioCtx: i, liveMasterBusRuntimeRefs: x, selectedForNormalDirect: !0 }),
     fe = JMe({
       audioCtx: i,
@@ -878,7 +878,7 @@ function REe() {
         // No prewarming on room load; first click activates the existing audio bus.
         Promise.resolve()
           .then(() => Bs())
-          .then(async (ctx) => {
+          .then(async (/** @type {BaseAudioContext} */ ctx) => {
             if (canceled) return;
             if (!ctx || ctx.state !== "running") {
               finished();
@@ -1296,7 +1296,7 @@ function REe() {
         rootFollowLoopGranulationMode: et.rootFollowLoopGranulationMode,
         rootFollowGranularSettings: Jr(
           et.rootFollowGranularSettings,
-          et.rootFollowLoopGranulationMode
+          /** @type {any} */ (et.rootFollowLoopGranulationMode)
         ),
         rootFollowImpulsRasterEvery: et.rootFollowImpulsRasterEvery,
         rootFollowImpulsRasterCycleDiv: et.rootFollowImpulsRasterCycleDiv,
@@ -1706,7 +1706,7 @@ function REe() {
       rootFollowLoopGranulationMode: et.rootFollowLoopGranulationMode,
       rootFollowGranularSettings: Jr(
         et.rootFollowGranularSettings,
-        et.rootFollowLoopGranulationMode
+        /** @type {any} */ (et.rootFollowLoopGranulationMode)
       ),
       rootFollowImpulsRasterEvery: et.rootFollowImpulsRasterEvery,
       rootFollowImpulsRasterCycleDiv: et.rootFollowImpulsRasterCycleDiv,
@@ -1804,7 +1804,7 @@ function REe() {
       noWaveStarterBassOrRootFollowHotPathMoved: !0,
       fullBrowserSanityRequiredAfterThisCut: !0
     }));
-  const __xenRouteSyncSigRef = P.useRef("");
+  const __xenRouteSyncSigRef = /** @type {Xen.Ref<string> & { ctx?: BaseAudioContext | null }} */ (P.useRef(""));
   P.useEffect(() => {
     const ctx = Lr.current ?? i;
     if (!ctx || ctx.state !== "running") return;
@@ -2265,9 +2265,9 @@ function REe() {
           }),
         shouldEmitKeyboardHoldWavePreview: Kg,
         resolveKeyboardWaveStarterSoundPreset: af,
-        resolveKeyboardHoldResidentSession: (event) =>
+        resolveKeyboardHoldResidentSession: (/** @type {Xen.KeyInput} */ event) =>
           __XenHoldResident.peek("klaviatur:" + (event.code || event.key)),
-        resolveKeyboardInitialNodalHoldOptions: (event) =>
+        resolveKeyboardInitialNodalHoldOptions: (/** @type {Xen.KeyInput} */ event) =>
           String(af() || "").startsWith("nodal:") ? mh("klaviatur", event.code || event.key) : {},
         releaseWaveStarterHoldGestureForKey: _s,
         updateNParams: Mr,
@@ -2975,7 +2975,7 @@ function REe() {
       enterHoldPsyFxEnabled: Ao,
       enterHoldActive: _o.current
     });
-    __wave39WarmNoise(i, xn.current.noiseBuffer);
+    __wave39WarmNoise(i, /** @type {AudioBuffer} */ (xn.current.noiseBuffer));
   }, [
     i,
     Br,
@@ -3037,7 +3037,7 @@ function REe() {
     }
   }, [e]);
   const __xenLiveZonePrev = P.useRef(e),
-    __xenLiveZoneSleep = P.useRef({ timer: null, ctx: null });
+    __xenLiveZoneSleep = P.useRef({ timer: /** @type {any} */ (null), ctx: /** @type {AudioContext | null} */ (null) });
   P.useEffect(() => {
     const prev = __xenLiveZonePrev.current;
     __xenLiveZonePrev.current = e;

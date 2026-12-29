@@ -195,7 +195,7 @@ function __xenMeterAnalysisFactory(){
   for(const r of list){if(r.wholeBars<1)r.score-=2;else if(r.wholeBars<2&&r.extraSegments>0&&r.segmentsPerBar>8)r.score-=.15}
   list.sort((a,b)=>b.score-a.score||a.segmentsPerBar-b.segmentsPerBar);return list.slice(0,limit);
  }
- function input(asset){
+ function input(/** @type {Xen.SourceAsset | null | undefined} */ asset){
   const samples=asset?.monoSamples,sr=Number(asset?.sampleRate);if(!samples||!samples.length||!(sr>0))throw Error('No audio for the meter analysis.');
   return {samples,sr,total:Number(asset.originalDuration)||samples.length/sr};
  }

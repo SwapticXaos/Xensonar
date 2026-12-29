@@ -2,7 +2,7 @@
    Changing colour keeps the running oscillator and its phase. No extra voice,
    worklet, timer or audio-callback allocation is introduced. */
 const __xenDroneColourBanks = new WeakMap();
-function __xenDroneColour(ctx, oscillator, value, owner) {
+function __xenDroneColour(/** @type {BaseAudioContext} */ ctx, oscillator, value, owner) {
   if (!ctx.createPeriodicWave || !oscillator.setPeriodicWave) {
     if (oscillator.type !== 'triangle') oscillator.type = 'triangle';
     return;

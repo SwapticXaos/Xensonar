@@ -6,7 +6,9 @@
 const __F35638DonorBridge=(()=>{
  const library=__DonorLibraryF36.donorLibrary;
  const originalLoad=library.load.bind(library);
- function asset(raw){
+ /** A saved donor as a complete recording; older saves lack some of the fields.
+  * @returns {Xen.SourceAsset} */
+ function asset(/** @type {any} */ raw){
   const pcm=raw?.monoSamples?.length?raw.monoSamples:raw?.leftSamples;
   if(!(pcm?.length>0)||!(raw.sampleRate>=8000))throw Error('Saved donor is missing readable PCM.');
   const preview=raw.waveformPreview?.length?raw.waveformPreview:E4e(pcm,1024);

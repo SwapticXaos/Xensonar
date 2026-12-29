@@ -378,7 +378,7 @@ function vme(e) {
         ? "Keyboard Extension"
         : "Material Track";
 }
-function Ame({
+function Ame(/** @type {Xen.Props<'nParamsUI'>} */ {
   nParamsUI: e,
   cursorHudHz: t,
   materialLoopName: n,
@@ -431,7 +431,7 @@ function xme({ addLogoMarker: e, ...t }) {
 function Mme({ addSideMarker: e, ...t }) {
   return { ...t, addSideMarker: e };
 }
-function wme({ exportedDrumConfigs: e, nParamsUI: t }) {
+function wme(/** @type {Xen.Props<'nParamsUI'>} */ { exportedDrumConfigs: e, nParamsUI: t }) {
   return {
     exportedDrumConfigs: e,
     drumConfigMode: t.drumConfigMode,
@@ -477,7 +477,7 @@ function vH(e, t) {
 function Cme(e) {
   return "previewSource" in e;
 }
-function kme(e) {
+function kme(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   return {
     myceliumSnapshot: e.myceliumSnapshotRef.current,
     currentTimeSec: e.audioCtx?.currentTime ?? 0,
@@ -501,7 +501,7 @@ function Ime(e) {
 function Eme({ selection: e, presetCatalogSource: t, agentActions: n }) {
   return { ...e, ...t, particleGradientPresets: MP, agentKeys: ej, particleVolumeMax: hF, ...n };
 }
-function Fme(e) {
+function Fme(/** @type {Xen.Props<'updateNParams' | 'nexusRefs'>} */ e) {
   const { updateNParams: t, commitResonanceCursorY: n, nexusRefs: r, ...a } = e;
   return a;
 }
@@ -576,13 +576,13 @@ const Wl = {
     air: tp(e?.air ?? Wl.air)
   }),
   ipe = () => ({ obs: 0, raw: 0 }),
-  spe = (e) => {
+  spe = (/** @type {BaseAudioContext} */ e) => {
     const t = e.createBuffer(1, Math.max(1, e.sampleRate), e.sampleRate),
       n = t.getChannelData(0);
     for (let r = 0; r < n.length; r += 1) n[r] = Math.random() * 2 - 1;
     return t;
   };
-function lpe(e, t, n, r) {
+function lpe(/** @type {BaseAudioContext} */ e, t, n, r) {
   if (t._semanticDevice) return t._semanticDevice;
   if (!e || !n || typeof n.connect != "function") return null;
   const a = e.createOscillator(),
@@ -641,7 +641,7 @@ const dpe = () => {
     return t;
   },
   mpe = () => ({ relationEnergy: 0, interference: 0, sparkle: 0 });
-function hpe(e, t, n) {
+function hpe(/** @type {BaseAudioContext} */ e, t, n) {
   if (t._topologicalResonator) return t._topologicalResonator;
   if (!e || !n || typeof n.connect != "function") return null;
   /** @type {{ osc: OscillatorNode; gain: GainNode; fmSends: GainNode[] }[]} */
@@ -705,7 +705,7 @@ function gpe(e, t, n, r) {
   return { semantic: lpe(e, t, n, r), topological: hpe(e, t, n) };
 }
 const ype = () => ({ tension: 0, rawTension: 0, voidPressure: 0, splash: 0 });
-function Spe(e, t, n, r, a) {
+function Spe(/** @type {Xen.LiveGraph} */ e, t, n, r, a) {
   ((t.tension = 0),
     (t.rawTension = 0),
     (t.voidPressure = 0),
@@ -790,7 +790,7 @@ const __xenLegacyMyzelFields = [
   "_semanticDevice",
   "_topologicalResonator"
 ];
-function __xenParkLegacyMyzel(ctx, refs) {
+function __xenParkLegacyMyzel(ctx, /** @type {Xen.LiveGraph} */ refs) {
   const nodes = __xenLegacyMyzelFields.map((key) => refs[key]);
   const masters = [
     refs.myzelMasterGain,
@@ -804,7 +804,7 @@ function __xenParkLegacyMyzel(ctx, refs) {
 /* DEAD-MYZEL-01: the old Mycelium colour voice (vpe) never ran: Tpe passes myzelEnabled && !installationAudible, and
    myzelEnabled and installationSoundEnabled are only ever set together (toggle, Nodal autostart, leave, session, cold room).
    What stays is the park branch with its old dependencies, so legacy nodes built elsewhere (warmup) are still parked. */
-function Ape(e) {
+function Ape(/** @type {Xen.Props<'nexusRefs' | 'nParamsUI'>} */ e) {
   const {
     audioCtx: t,
     nexusActive: n,
@@ -904,7 +904,7 @@ const eS = (e) => {
     tensionReleaseSplash: 0
   }),
   Epe = (e, t, n) => myzelGUpdate(e, t, n);
-function Fpe(e) {
+function Fpe(/** @type {Xen.Props<'nParamsUI'>} */ e) {
   const {
       installationAudible: installationAudible = true,
       audioCtx: t,

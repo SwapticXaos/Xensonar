@@ -144,7 +144,7 @@ function __XenDroneStepWobbleEditor({ steps, update }) {
   });
 }
 
-function __XenLegacyDroneControls({
+function __XenLegacyDroneControls(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
   onDronePresetChange: __chooseDrone,
   nParamsUI: e,
   droneVolume: t,
@@ -475,7 +475,7 @@ function __XenLegacyDroneControls({
   });
 }
 
-function vie({
+function vie(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
   onDronePresetChange: __chooseDrone,
   nParamsUI: e,
   droneVolume: t,
@@ -729,7 +729,7 @@ const Y6 = () => {
   },
   xie = 400,
   Mie = 1760;
-function wie(e) {
+function wie(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const { gridBase: t, gridTuning: n, updateNParams: r } = e,
     [a, o] = P.useState(() => t.toFixed(1)),
     [l, c] = P.useState(!1),
@@ -762,7 +762,7 @@ function wie(e) {
     handleResetActiveRack: () => b()
   };
 }
-function __XenGridWorkbenchHost(e) {
+function __XenGridWorkbenchHost(/** @type {Xen.Props<'nParamsUI'>} */ e) {
   const { nParamsUI: t, changeGridTuning: r } = e,
     [open, setOpen] = P.useState(!1),
     { activeGridRack: d, setStoredActiveGridRack: f, resetStoredActiveGridRack: b } = Y6();
@@ -792,7 +792,7 @@ function __XenGridWorkbenchHost(e) {
     onResetRack: () => b()
   });
 }
-function Rie(e) {
+function Rie(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ e) {
   const { nParamsUI: t, updateNParams: n, changeGridTuning: r } = e,
     a = wie({ gridBase: t.gridBase, gridTuning: t.gridTuning, updateNParams: n });
   __useQuickAdapter(
@@ -1020,7 +1020,7 @@ function __XenMasterTakeTimeline({
   };
 
   // Helper: draw a stereo L/R waveform into a canvas rectangle
-  const drawStereoWave = (ctx, w, h, vStart, vEnd, buf, stPeaks, monoPeaks, isOverview) => {
+  const drawStereoWave = (/** @type {CanvasRenderingContext2D} */ ctx, w, h, vStart, vEnd, /** @type {AudioBuffer} */ buf, stPeaks, monoPeaks, isOverview) => {
     const laneH = h / 2,
       midL = laneH * 0.5,
       midR = laneH * 1.5,
@@ -1163,7 +1163,7 @@ function __XenMasterTakeTimeline({
   });
   const blitStereoWave = (
     cacheRef,
-    ctx,
+    /** @type {CanvasRenderingContext2D} */ ctx,
     w,
     h,
     dpr,
@@ -1567,7 +1567,7 @@ function __XenMasterTakeTimeline({
 
   // Escape-to-cancel active mask drag
   P.useEffect(() => {
-    const onKey = (ev) => {
+    const onKey = (/** @type {Xen.KeyInput} */ ev) => {
       if (ev.key === "Escape" && dragRef.current) {
         ev.preventDefault();
         dragRef.current = null;
@@ -1589,7 +1589,7 @@ function __XenMasterTakeTimeline({
     };
   };
 
-  const onDetailPointerDown = (ev) => {
+  const onDetailPointerDown = (/** @type {Xen.PointerInput} */ ev) => {
     if (ev.button !== 0) return;
     const el = detailRef.current;
     if (!el) return;
@@ -1618,7 +1618,7 @@ function __XenMasterTakeTimeline({
     } catch {}
   };
 
-  const onDetailPointerMove = (ev) => {
+  const onDetailPointerMove = (/** @type {Xen.ClientPoint} */ ev) => {
     const el = detailRef.current;
     if (!el) return;
     const v = viewRef.current;
@@ -1689,7 +1689,7 @@ function __XenMasterTakeTimeline({
     }
   };
 
-  const onDetailWheel = (ev) => {
+  const onDetailWheel = (/** @type {Xen.WheelInput} */ ev) => {
     if (Math.abs(ev.deltaY) < 1) return;
     ev.preventDefault();
     const el = detailRef.current;
@@ -1714,7 +1714,7 @@ function __XenMasterTakeTimeline({
     setView(clampView(center - span / 2, center + span / 2));
   };
 
-  const onOverviewPointerDown = (ev) => {
+  const onOverviewPointerDown = (/** @type {Xen.PointerInput} */ ev) => {
     if (ev.button !== 0) return;
     ovDragRef.current = ev.pointerId;
     try {

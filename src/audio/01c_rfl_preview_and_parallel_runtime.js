@@ -1,4 +1,4 @@
-function bge({
+function bge(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
   nParamsUI: e,
   getCurrentMaterialLoopId: t,
   getCurrentMaterialLoopActive: n,
@@ -792,7 +792,7 @@ function GV(e) {
 
 /** The quiet compressor chain under the RFL bus that all main-thread and worklet material goes through. One per AudioContext. */
 class RflBed {
-  constructor(ctx, bus) {
+  constructor(/** @type {BaseAudioContext} */ ctx, bus) {
     this.ctx = ctx;
     this.level = null;
     this.input = ctx.createGain();
@@ -1131,7 +1131,7 @@ function Abe() {
     activeSynthVoicesRef: o
   };
 } // F3.56.49 WORK: RFL owns its retiring graph; a new gate never reuses the old bus.
-function __f49HoldParam(param, time) {
+function __f49HoldParam(/** @type {AudioParam} */ param, time) {
   /* RFL-SOFT: cancelAndHoldAtTime(ctx.currentTime) used to be called here. currentTime is BEHIND the audio thread's render position, so a running ramp was rewound by that difference: an audible
     gain step, measured as the click that appears exactly when the Root-Follow gate closes (8-10 clicks in 16 exits; none with this value-based hold; PCM measurement in docs/RFL_MESSUNG_2026-11-13.md).
     Reading the current value and holding it from `time` has no rewind (and is what Firefox, without cancelAndHoldAtTime, always did). */

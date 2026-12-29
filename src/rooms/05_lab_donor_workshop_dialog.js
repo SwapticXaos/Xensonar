@@ -104,9 +104,9 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
   }, []);
 
   const carrierState = P.useSyncExternalStore(pe.subscribe, pe.getState, pe.getState);
-  const selection = P.useMemo(() => (source && hybrid ? __f341Selection(source, model) : null), [source, model, false, materialMode]);
+  const selection = P.useMemo(() => (source && hybrid ? __f341Selection(/** @type {any} */ (source), model) : null), [source, model, false, materialMode]);
   const analysed = selection && point != null ? point * selection.duration - selection.eventStart : null;
-  const frame = analysed != null && analysed >= 0 && analysed <= selection.eventDuration
+  const frame = analysed != null && analysed >= 0 && analysed <= /** @type {NonNullable<typeof selection>} */ (selection).eventDuration
     ? body.frames[Math.max(0, Math.min(body.frames.length - 1, Math.round(analysed / Math.max(1e-9, body.frameHopSec))))]
     : null;
   const metrics = __F341Workbench.metrics(frame);
@@ -248,11 +248,11 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
       Vt.stop(), xt.stop();
       const start = range[0] * selection.duration, dur = (range[1] - range[0]) * selection.duration;
       if (dur < 0.025 || dur > 8) throw Error("Please mark a region between 25 ms and 8 seconds.");
-      const next = { ...source, importStartSec: source.importStartSec + start, importDurationSec: dur };
+      const next = { ...source, importStartSec: /** @type {number} */ (source.importStartSec) + start, importDurationSec: dur };
       ticket = Vt.beginReplacement(next);
       const prepared = await kE(next, () => !workbenchActivity.isCurrent(id) || Vt.getSnapshot().generation !== ticket);
       if (!workbenchActivity.isCurrent(id) || Vt.getSnapshot().generation !== ticket) return;
-      Vt.commitExtraction(ticket, next, prepared) ? (committed = true, pe.getState().setSpectralEmbodimentSourceAsset(next)) : workbenchActivity.error(id, new Error("Reanalysis discarded. The previous donor is preserved."));
+      Vt.commitExtraction(ticket, next, prepared) ? (committed = true, pe.getState().setSpectralEmbodimentSourceAsset(/** @type {any} */ (next))) : workbenchActivity.error(id, new Error("Reanalysis discarded. The previous donor is preserved."));
     } catch (e) {
       !committed && workbenchActivity.isCurrent(id) && null != ticket && Vt.getSnapshot().generation === ticket && Vt.failExtraction(ticket, e);
       workbenchActivity.error(id, e);
@@ -274,7 +274,7 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
     { id: "dual", label: "Dual Donor", sub: "Combine A + B", controls: "f35634-dual-panel", dataAttr: "data-f35634-open" }
   ];
   const roomTitle = dualMode ? "Dual Donor Assembly" : spectralMode ? "Rich Transfer \xB7 Spectral Implant" : phraseMode ? "Rich Transfer \xB7 Phrase Transfer" : materialMode ? "Timbre & Sound Material" : "Timbre & Sound Form";
-  const sourceSubtitle = dualMode ? "Blend and cross-link two donor recordings into a single hybrid source" : spectralMode ? "Shapes painted Carrier voices from stereo audio passage harmonics & accents" : source ? source.fileName + " \xB7 " + source.importStartSec.toFixed(2) + "\u2013" + (source.importStartSec + source.importDurationSec).toFixed(2) + " s" : "Load audio in Sound Material or pick a saved donor from the Library";
+  const sourceSubtitle = dualMode ? "Blend and cross-link two donor recordings into a single hybrid source" : spectralMode ? "Shapes painted Carrier voices from stereo audio passage harmonics & accents" : source ? source.fileName + " \xB7 " + /** @type {number} */ (source.importStartSec).toFixed(2) + "\u2013" + (/** @type {number} */ (source.importStartSec) + /** @type {number} */ (source.importDurationSec)).toFixed(2) + " s" : "Load audio in Sound Material or pick a saved donor from the Library";
   const applyDisabled = spectralMode ? false : dualMode ? false : !hybrid || busy || !!materialError;
   const applyLabel = spectralMode ? "Activate Spectral & Return" : phraseMode ? "Activate Phrase & Return" : dualMode ? "Return to Forge" : "Apply & Return to Forge";
   const transportBar = u.jsxs("div", { className: "dw-transport-bar", children: [
@@ -319,7 +319,7 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
   ] });
   const analysisSection = u.jsxs(u.Fragment, { children: [
     __f35623WorkbenchAnalysisView({ action, analysisText, availableRoles, body, busy, canvas, choiceIndex, config, down, drag, frame, frameIndex, hybrid, layer, mark: markRegion, materialMode: materialMode || phraseMode, metrics, move, point, range, reanalyse, selection, setLayer, setViewport, source, sourceMode: false, up }),
-    config.regions.length ? u.jsxs("div", { className: "f341-regions", children: [u.jsx("strong", { children: "Active Markings" }), ...config.regions.map((r) => u.jsxs("span", { className: "f341-region", children: [roleNames[r.role] + " \xB7 " + (r.start * selection.duration).toFixed(2) + "\u2013" + (r.end * selection.duration).toFixed(2) + " s", action("\xD7", () => __F341Workbench.removeRegion(r.id), false, { "aria-label": "Remove marking" })] }, r.id))] }) : null
+    config.regions.length ? u.jsxs("div", { className: "f341-regions", children: [u.jsx("strong", { children: "Active Markings" }), ...config.regions.map((r) => u.jsxs("span", { className: "f341-region", children: [roleNames[r.role] + " \xB7 " + (r.start * /** @type {NonNullable<typeof selection>} */ (selection).duration).toFixed(2) + "\u2013" + (r.end * /** @type {NonNullable<typeof selection>} */ (selection).duration).toFixed(2) + " s", action("\xD7", () => __F341Workbench.removeRegion(r.id), false, { "aria-label": "Remove marking" })] }, r.id))] }) : null
   ] });
   return u.jsx("div", { className: "f341-backdrop", onPointerDown: (e) => e.stopPropagation(), children: u.jsxs("section", { ref: dialog, tabIndex: -1, role: "dialog", "aria-modal": "true", "aria-label": "Donor Workshop", className: "f341-dialog f349-dialog f350-dialog f351-dialog dw-dialog " + (showLibrary || showRack ? "f349-docked" : "f349-expanded") + (dualMode ? " f35634-dual-mode" : ""), onKeyDown: keydown, onKeyUp: (e) => {
     "Shift" === e.key && (keyboardAnchor.current = null);

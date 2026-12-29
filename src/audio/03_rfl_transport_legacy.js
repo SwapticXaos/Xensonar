@@ -225,7 +225,7 @@ function Dye(e) {
       return;
     a.lastAppliedRatio = n;
     const i = Math.max(1e-4, a.baseTargetValue * n);
-    a.frequencyTargets.forEach((s) => {
+    a.frequencyTargets.forEach((/** @type {AudioParam} */ s) => {
       try {
         const l = s;
         (typeof l.cancelAndHoldAtTime == "function"

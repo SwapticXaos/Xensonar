@@ -24,13 +24,13 @@ function capture(canvas){
  return c;
 }
 // draws the slice [sx,sx+sw)×[sy,sy+sh) of img at (dx,dy), clipped to the image (no negative source rects)
-function blit(ctx,img,sx,sy,sw,sh,dx,dy,dw=sw,dh=sh){
+function blit(/** @type {CanvasRenderingContext2D} */ ctx,img,sx,sy,sw,sh,dx,dy,dw=sw,dh=sh){
  const x0=Math.max(0,sx),x1=Math.min(img.width,sx+sw);if(x1-x0<1||sh<1||sw<=0)return;
  const kx=dw/sw;ctx.drawImage(img,x0,sy,x1-x0,sh,dx+(x0-sx)*kx,dy,(x1-x0)*kx,dh);
 }
 // the source block as its own canvas (full width w; parts outside the view stay transparent)
 function extract(img,x,y,w,h){
- const c=makeCanvas(Math.ceil(w),h);blit(c.getContext('2d'),img,x,y,w,h,0,0);return c;
+ const c=makeCanvas(Math.ceil(w),h);blit(/** @type {CanvasRenderingContext2D} */ (c.getContext('2d')),img,x,y,w,h,0,0);return c;
 }
 // Background colour + a keyed copy: only the waveform strokes survive, recoloured by a palette (glow / molten metal).
 function analyse(chunk,palette){
@@ -65,7 +65,7 @@ function particles(){
  return {
   add(p){if(list.length<520)list.push({drag:.94,g:0,...p,max:p.life})},
   step(dt){for(let i=list.length-1;i>=0;i--){const p=list[i];p.life-=dt;if(p.life<=0){list.splice(i,1);continue}const d=Math.pow(p.drag,dt*60);p.vx*=d;p.vy=p.vy*d+p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}},
-  draw(ctx,k){
+  draw(/** @type {CanvasRenderingContext2D} */ ctx,k){
    ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
    for(const p of list){
     const a=clamp(p.life/p.max,0,1);ctx.globalAlpha=a;
@@ -76,7 +76,7 @@ function particles(){
   }
  };
 }
-function glowLine(ctx,x,y,h,color,width,blur,alpha){
+function glowLine(/** @type {CanvasRenderingContext2D} */ ctx,x,y,h,color,width,blur,alpha){
  if(alpha<=.01)return;
  ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=color;ctx.lineCap='butt';
  const outer=Math.max(width*2,blur*.9),mid=Math.max(width*1.4,blur*.38);
@@ -85,7 +85,7 @@ function glowLine(ctx,x,y,h,color,width,blur,alpha){
  ctx.globalAlpha=alpha;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+h);ctx.stroke();
  ctx.restore();
 }
-function cardShadow(ctx,cx,cy,w,h,alpha,k){
+function cardShadow(/** @type {CanvasRenderingContext2D} */ ctx,cx,cy,w,h,alpha,k){
  if(alpha<=.01)return;
  const oy=6*k,pad1=12*k,pad2=5*k;
  ctx.save();ctx.fillStyle='rgba(0,0,0,.9)';
@@ -95,7 +95,7 @@ function cardShadow(ctx,cx,cy,w,h,alpha,k){
  ctx.restore();
 }
 // a canvas drawn as a floating card around (cx,cy); `wobble` shifts row strips sideways (heat shimmer)
-function drawCard(ctx,src,cx,cy,w,h,sx,sy,alpha,wobble=0,phase=0,k=1){
+function drawCard(/** @type {CanvasRenderingContext2D} */ ctx,src,cx,cy,w,h,sx,sy,alpha,wobble=0,phase=0,k=1){
  if(alpha<=.005)return;
  ctx.save();ctx.globalAlpha=alpha;ctx.translate(cx,cy);ctx.scale(sx,sy);
  if(wobble>.05){
@@ -104,7 +104,7 @@ function drawCard(ctx,src,cx,cy,w,h,sx,sy,alpha,wobble=0,phase=0,k=1){
  }else ctx.drawImage(src,-w/2,-h/2,w,h);
  ctx.restore();
 }
-function cardRim(ctx,cx,cy,w,h,sx,sy,color,alpha,k){
+function cardRim(/** @type {CanvasRenderingContext2D} */ ctx,cx,cy,w,h,sx,sy,color,alpha,k){
  if(alpha<=.01)return;
  const rx=cx-w*sx/2,ry=cy-h*sy/2,rw=w*sx,rh=h*sy;
  ctx.save();ctx.strokeStyle=color;
@@ -125,7 +125,7 @@ function insertScene(o,env){
  const voidCol=bg.map(v=>v*.45),gold='#fcd34d',parts=particles();
  let cracked=false,impacted=false,lastEmit=0;
  const seamSparks=(x,count,dir)=>{for(let i=0;i<count;i++){const a=(dir>0?0:Math.PI)+(Math.random()-.5)*2.2-.4;const v=(140+Math.random()*420)*k;parts.add({x,y:ly0+Math.random()*lh,vx:Math.cos(a)*v,vy:Math.sin(a)*v-80*k,g:900*k,drag:.93,life:.3+Math.random()*.45,size:1+Math.random()*1.4,color:Math.random()<.3?'#fffbeb':Math.random()<.5?'#fde047':'#f59e0b',streak:true})}};
- return {duration:1350,fadeFrom:.84,draw(ctx,t,dt,now){
+ return {duration:1350,fadeFrom:.84,draw(/** @type {CanvasRenderingContext2D} */ ctx,t,dt,now){
   ctx.drawImage(img,0,0);
   // the moving zone becomes a void, then the pieces are laid back on top
   ctx.fillStyle=rgba(voidCol,1);ctx.fillRect(zone0,ly0,zone1-zone0,lh);
@@ -192,7 +192,7 @@ function mixScene(o,env){
  const centres=(o.stereo?[.25,.75]:[.5]).filter(c=>c>o.laneFrom.top&&c<o.laneFrom.bottom).map(c=>Math.round(c*H)+.5);
  let flashed=false,lastEmit=0;
  const ember=(x,y,up=1)=>parts.add({x,y,vx:(Math.random()-.5)*50*k,vy:-(40+Math.random()*150)*k*up,g:-30*k,drag:.97,life:.5+Math.random()*.7,size:.9+Math.random()*1.8,color:Math.random()<.25?'#fff7d6':Math.random()<.55?'#ffb347':'#ff6a1a'});
- return {duration:1650,fadeFrom:.86,draw(ctx,t,dt,now){
+ return {duration:1650,fadeFrom:.86,draw(/** @type {CanvasRenderingContext2D} */ ctx,t,dt,now){
   ctx.drawImage(img,0,0);
   // the source lane is cut to silence: void + flat zero line
   const hole=easeOut(seg(t,0,.14));

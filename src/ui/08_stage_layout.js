@@ -81,7 +81,7 @@ if (typeof window !== 'undefined') {
   window.__XenGridMapProbe = Object.freeze({ yToHz: y => Qa(y), hzToY: f => Zs(f), toLogical: (canvas, cx, cy) => j4({ currentTarget: canvas, clientX: cx, clientY: cy }, vr, ir) });
 }
 
-function __xenDragPointer(ev, onMove, onEnd) {
+function __xenDragPointer(/** @type {Xen.PointerInput} */ ev, onMove, onEnd) {
   ev.preventDefault();
   const el = ev.currentTarget;
   try { el.setPointerCapture?.(ev.pointerId); } catch {}
@@ -246,12 +246,12 @@ function __XenStageSplit({ stage, desk }) {
       e => __XenStageLayout.setDeskFrac((e.clientX - rect.left) / Math.max(1, rect.width), false),
       () => __XenStageLayout.commit());
   };
-  const onHandleKey = ev => {
+  const onHandleKey = (/** @type {Xen.KeyInput} */ ev) => {
     const step = ev.shiftKey ? 0.05 : 0.01;
     if (ev.key === 'ArrowLeft') { ev.preventDefault(); __XenStageLayout.setDeskFrac(lay.deskFrac - step); }
     else if (ev.key === 'ArrowRight') { ev.preventDefault(); __XenStageLayout.setDeskFrac(lay.deskFrac + step); }
   };
-  const onVgripDown = ev => {
+  const onVgripDown = (/** @type {Xen.PointerInput} */ ev) => {
     if (ev.button !== undefined && ev.button !== 0) return;
     const canvas = rootRef.current?.querySelector('canvas[data-xen-play-area]');
     if (!canvas) return;
@@ -261,7 +261,7 @@ function __XenStageSplit({ stage, desk }) {
       e => __XenStageLayout.setPlayHeight(dock, startH + (e.clientY - startY), false),
       () => __XenStageLayout.commit());
   };
-  const onVgripKey = ev => {
+  const onVgripKey = (/** @type {Xen.KeyInput} */ ev) => {
     const canvas = rootRef.current?.querySelector('canvas[data-xen-play-area]');
     if (!canvas) return;
     const step = ev.shiftKey ? 60 : 12;

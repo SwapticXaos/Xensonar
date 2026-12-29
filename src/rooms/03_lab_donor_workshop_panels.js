@@ -10,7 +10,7 @@
 // ============================================================================
 // 1. Donor Selection, Canvas Setup & Spectrogram / Waveform Painting
 // ============================================================================
-function __f341Selection(source, model) {
+function __f341Selection(/** @type {Pick<Xen.SourceAsset, 'monoSamples' | 'leftSamples' | 'rightSamples' | 'sampleRate' | 'importStartSec' | 'importDurationSec'>} */ source, model) {
   const preferred = model.bodyV3?.sourceChannelIndex === 1 ? source.rightSamples : source.leftSamples;
   const pcm = preferred?.length ? preferred : source.monoSamples;
   const start = Math.max(0, Math.round(source.importStartSec * source.sampleRate)), end = Math.min(pcm.length, start + Math.round(source.importDurationSec * source.sampleRate));
@@ -29,7 +29,7 @@ function __f341CanvasSetup(canvas) {
   ctx.clearRect(0, 0, w, h);
   return { ctx, w, h };
 }
-function __f341Heatmap(ctx, heat, x, y, w, h) {
+function __f341Heatmap(/** @type {CanvasRenderingContext2D} */ ctx, heat, x, y, w, h) {
   if (!heat) return;
   let small = __F343HeatCanvas.get(heat);
   if (!small) {
@@ -791,12 +791,12 @@ function __F341UseWorkshopVisuals({ selection, source, setHeat, setError, body, 
   }, [showOutput, output, workshopMode]);
 }
 function __f35623WorkbenchCanvasInteractions({ drag, keyboardAnchor, setLayer, setLinkMode, setPoint, setRange, selection, hybrid, runs, setSelectedRun }) {
-  const setFromPointer = (e) => {
+  const setFromPointer = (/** @type {Xen.MouseInput} */ e) => {
     const c = e.currentTarget, box = c.getBoundingClientRect(), g = c.__f341Geometry;
     if (!g) return null;
     return __F341Workbench.clamp(g.lo + (e.clientX - box.left - g.left) / g.width * (g.hi - g.lo), g.lo, g.hi);
   };
-  const down = (e) => {
+  const down = (/** @type {Xen.PointerInput} */ e) => {
     if (e.button !== 0) return;
     const f = setFromPointer(e);
     if (f == null) return;
@@ -819,7 +819,7 @@ function __f35623WorkbenchCanvasInteractions({ drag, keyboardAnchor, setLayer, s
     setPoint(f);
     if (Math.abs(e.clientX - drag.current.x) > 4) setRange([Math.min(f, drag.current.start), Math.max(f, drag.current.start)]);
   };
-  const up = (e) => {
+  const up = (/** @type {Xen.PointerInput} */ e) => {
     if (drag.current) {
       move(e);
       drag.current = null;
@@ -829,7 +829,7 @@ function __f35623WorkbenchCanvasInteractions({ drag, keyboardAnchor, setLayer, s
   return { down, move, up };
 }
 function __f35623WorkbenchKeyboard({ canvas, selection, point, viewport, setPoint, setLinkMode, keyboardAnchor, setRange, close, dialog, runtime, preview, stopPreview, previewPending }) {
-  const keydown = (e) => {
+  const keydown = (/** @type {Xen.KeyInput} */ e) => {
     if (e.target === canvas.current && selection && ["ArrowLeft", "ArrowRight"].includes(e.key)) {
       e.preventDefault();
       const start = point ?? viewport[0], next = __F341Workbench.clamp(start + (e.key === "ArrowLeft" ? -1 : 1) * 0.01 / selection.duration, 0, 1);

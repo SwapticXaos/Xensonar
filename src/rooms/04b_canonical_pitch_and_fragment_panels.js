@@ -1,4 +1,4 @@
-function eF(e, t) {
+function eF(/** @type {Xen.LoopComposer} */ e, t) {
   const n = wa(e, t),
     r = e.pitchLines?.[n],
     a = e.pitchSteps[n] ?? e.pitchSteps[0],
@@ -22,7 +22,7 @@ function F7e(e, t) {
     rawAnchorPosition: !r && t.pendingPitchAnchor !== !0 && i <= 6
   };
 }
-function T7e({
+function T7e(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
   transportProps: __mlTransportProps,
   quickAccessProps: __mlQuickAccessProps,
   loopComposer: e,
@@ -817,7 +817,7 @@ function z7e(e, t) {
     focusTarget: "melodic-pink-send"
   });
 }
-async function j7e(e) {
+async function j7e(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ e) {
   const t = e.entry ?? null;
   if (!t)
     return {
@@ -882,7 +882,7 @@ async function j7e(e) {
     }
   );
 }
-async function G7e(e) {
+async function G7e(/** @type {Xen.Props<'loopComposer'>} */ e) {
   if (!e.entry) return e.emitStatus("Select an import body first.");
   const n = qp(e.entry, e.variant).kind === "structured-carrier" ? "carrier-field" : "material";
   try {
@@ -921,7 +921,7 @@ async function G7e(e) {
     e.emitStatus(r instanceof Error ? r.message : "Carrier melodic import could not be completed.");
   }
 }
-async function H7e(e) {
+async function H7e(/** @type {Xen.Props<'loopComposer'>} */ e) {
   const t = e.materialEntries.find((n) => n.id === e.entryId) ?? null;
   if (!(!t || t.lane !== "audio-paint")) {
     (e.setBusy(!0), e.setActionMessage(`Calculating Fretless pink-track plan · ${t.name}`));
@@ -1152,7 +1152,7 @@ function Q7e(e) {
         });
     }, [e.materialEntries, e.onReadyToImport, e.emitStatus, t]));
 }
-function U7e(e) {
+function U7e(/** @type {Xen.Props<'loopComposer'>} */ e) {
   const [t, n] = P.useState(null),
     [r, a] = P.useState("#22d3ee"),
     o = P.useCallback(
@@ -1191,7 +1191,7 @@ function U7e(e) {
     cancelColoredImport: s
   };
 }
-function K7e(e) {
+function K7e(/** @type {Xen.Props<'onMutateLoopComposer' | 'loopComposer'>} */ e) {
   const t = P.useRef(null),
     [n, r] = P.useState(!1),
     [a, o] = P.useState(""),
@@ -1600,7 +1600,7 @@ function U$(e, t) {
   const n = Xa(e);
   return Math.max(0, Math.min(n, t));
 }
-function Ed(e, t, n) {
+function Ed(/** @type {Xen.LoopComposer} */ e, t, n) {
   const r = Xa(e),
     a = Li(e),
     i = ni({ ...e, segmentCount: e.timeGuideMarkers.length || e.beatsPerBar })
@@ -1638,7 +1638,7 @@ function mD(e, t) {
     lineLayout: c
   };
 }
-function wx(e, t, n, r, a = {}) {
+function wx(e, t, n, /** @type {Xen.LoopComposer} */ r, a = {}) {
   const o = mD(e, r);
   if (!o) return null;
   const i = !!a.lockTrackEditing,

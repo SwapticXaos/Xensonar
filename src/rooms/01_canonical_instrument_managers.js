@@ -15,7 +15,7 @@ function nodalEditLibraryEntry(entry, eventTarget = window) {
   eventTarget.dispatchEvent(new CustomEvent('xensonar:nodal-open-designer', {detail}));
   return detail;
 }
-function NodalLibraryManager({composer, onMutateLoopComposer, compact = false}) {
+function NodalLibraryManager(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {composer, onMutateLoopComposer, compact = false}) {
   const h = P.createElement;
   const [open, setOpen] = P.useState(false);
   const [entries, setEntries] = P.useState(() => { try { return __XenNodalLibrary.list(); } catch { return []; } });
@@ -88,7 +88,7 @@ function NodalLibraryManager({composer, onMutateLoopComposer, compact = false}) 
       const next = __XenNodalLibrary.rename(entry.id, entry.revision, drafts[entry.id]);
       const preset = 'nodal:' + entry.id + '@' + entry.revision;
       if (composer?.nodalInstruments?.[preset] && oldName !== next.instrument.name) {
-        onMutateLoopComposer(c => {
+        onMutateLoopComposer(/** @type {Xen.LoopComposer} */ c => {
           if (c.nodalInstruments?.[preset]) c.nodalInstruments[preset] = {...c.nodalInstruments[preset], name: next.instrument.name};
           for (const track of c.tracks) if (track.instrumentPreset === preset && track.label === oldName) track.label = next.instrument.name;
         });
@@ -141,7 +141,7 @@ function entrophonLibraryEntryLabel(entry, entries = []) {
   if (entries.filter(item => item.instrument.name === name).length < 2) return name;
   return name + ' · ' + entry.instrument.surface + ' · ' + (entries.filter(item => item.instrument.name === name).findIndex(item => item.id === entry.id) + 1);
 }
-function EntrophonLibraryManager({composer, onMutateLoopComposer, compact = false}) {
+function EntrophonLibraryManager(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {composer, onMutateLoopComposer, compact = false}) {
   const h = P.createElement;
   const [open, setOpen] = P.useState(false);
   const [entries, setEntries] = P.useState(() => { try { return __XenEntrophonLibrary.list(); } catch { return []; } });

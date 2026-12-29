@@ -247,9 +247,9 @@ async function __xenTryNativeFlacEncode(left, right, sampleRate, bitsPerSample, 
   return new Blob([ab], { type: 'audio/flac' });
 }
 
-function f319RecorderFlacEncode(buffer, range, onProgress, /** @type {Record<string, any> | null} */ acousticPlan=null, bitsPerSample=16, strictLevels=(bitsPerSample===24)) {
+function f319RecorderFlacEncode(/** @type {Pick<AudioBuffer, 'sampleRate' | 'numberOfChannels' | 'length' | 'duration'> & { getChannelData(channel: number): Float32Array }} */ buffer, range, onProgress, /** @type {Record<string, any> | null} */ acousticPlan=null, bitsPerSample=16, strictLevels=(bitsPerSample===24)) {
   if(!buffer) return Promise.reject(new Error('No recording available.'));
-  const {left,right}=typeof TW==='function'?TW(buffer,range):{left:buffer.getChannelData(0),right:buffer.numberOfChannels>1?buffer.getChannelData(1):buffer.getChannelData(0)};
+  const {left,right}=typeof TW==='function'?TW(/** @type {AudioBuffer} */ (buffer),range):{left:buffer.getChannelData(0),right:buffer.numberOfChannels>1?buffer.getChannelData(1):buffer.getChannelData(0)};
   if(left.length!==right.length||left.length<16) return Promise.reject(new Error("FLAC requires at least 16 samples."));
   const runJsWorker = () => {
     let worker, workerURL, disposeWorker=null;

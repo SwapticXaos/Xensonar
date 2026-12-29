@@ -550,7 +550,7 @@ function hk(e) {
 }
 
 /** Synthesizes a 1-second amplitude-modulated white-noise buffer shared across drum voices. */
-function r2e(e) {
+function r2e(/** @type {BaseAudioContext} */ e) {
   const t = e.sampleRate;
   const n = e.createBuffer(1, t, e.sampleRate);
   const r = n.getChannelData(0);
@@ -681,7 +681,7 @@ const __xenFmStepCurves = new ML(32, (steps) => {
  *   - `modal`: inharmonic sine-partial bank weighted by `1 / (1 + i)^0.9` with progressive high-partial damping
  *   - `fm`: 2-operator sine FM with exponentially decaying modulation index and optional staircase bit-quantizer
  */
-function __xenRenderExtended(ctx, out, when, spec) {
+function __xenRenderExtended(/** @type {BaseAudioContext} */ ctx, out, when, spec) {
   // All oscillators are finite; no timer, long-lived node or live DSP loop.
   const d = spec.durationSec;
   const lv = spec.level;
@@ -791,9 +791,9 @@ function __xenRenderExtended(ctx, out, when, spec) {
  * Supports all 6 lanes (kick, snare, hat_closed, hat_open, clap, perc), hi-hat choke groups,
  * per-lane EQ routing, Hall/Echo auxiliary sends, and swing-scheduled pattern steps.
  */
-function __drumLegacySynth(e, t, sharedNoise, primeFilters = false, eqContext = e) {
+function __drumLegacySynth(/** @type {BaseAudioContext} */ e, t, sharedNoise, primeFilters = false, eqContext = e) {
   const n = sharedNoise ?? r2e(e);
-  const initFilter = (param, value, time) => {
+  const initFilter = (/** @type {AudioParam} */ param, value, time) => {
     if (primeFilters) param.value = value;
     param.setValueAtTime(value, time);
   };

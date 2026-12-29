@@ -28,21 +28,89 @@ import type {
 // Layer 1: Core PCM & Document Engine (__XenWaveCoreW01)
 // ============================================================================
 
+/** Samples of the document, `end` not included. */
 export interface WaveSelection {
-  readonly start: SampleIndex;
-  readonly end: SampleIndex;
+  start: number;
+  end: number;
 }
 
-export interface WaveViewport {
-  readonly start: SampleIndex;
-  readonly end: SampleIndex;
+export type WaveViewport = WaveSelection;
+
+/** State of a document next to its audio, kept on both sides of an undo step. */
+export interface WaveHistoryMark {
+  frames: number;
+  selection: WaveSelection;
+  viewport: WaveViewport;
+  markers: number[];
+  channelCount: number;
 }
 
-export interface WaveDocument extends WaveDocumentSummary {
-  readonly revision: number;
-  readonly selection: WaveSelection;
-  readonly viewport: WaveViewport;
-  readonly history?: { readonly undo: readonly unknown[]; readonly redo: readonly unknown[] };
+/** Audio one step replaced in one channel. `segments` when it is only parts of the channel. */
+export interface WavePatch {
+  channel: number;
+  before?: Float32Array | null;
+  after?: Float32Array | null;
+  segments?: any[];
+}
+
+/** One undo step. It keeps ONE side of the audio (`stored`); the other one is in the document at that moment. */
+export interface WaveHistoryEntry {
+  label: string;
+  before: WaveHistoryMark;
+  after: WaveHistoryMark;
+  patches: WavePatch[];
+  start?: number;
+  remove?: number;
+  insert?: number;
+  stored?: 'before' | 'after';
+  sparse?: boolean;
+  permutation?: boolean;
+  gain?: any;
+  beforeStateId?: string;
+  afterStateId?: string;
+  [detail: string]: any;
+}
+
+export interface WaveHistory {
+  past: WaveHistoryEntry[];
+  future: WaveHistoryEntry[];
+  bytes: number;
+  maxBytes: number;
+  maxSteps: number;
+  /** Steps lost to the limits. */
+  dropped: number;
+  lastWarning?: string | null;
+}
+
+/** The open audio. Every edit returns a NEW document with `revision` + 1; the samples in `channels` are read-only by contract. */
+export interface WaveDocument {
+  id: string;
+  label: string;
+  /** Name of a saved project, when there is one. */
+  name?: string;
+  sampleRate: number;
+  /** One or two arrays of `frames` samples. */
+  channels: Float32Array[];
+  frames: number;
+  revision: number;
+  /** Changes with the audio only, comes back with undo. */
+  audioStateId?: string;
+  original: { channels: Float32Array[]; sampleRate: number };
+  selection: WaveSelection;
+  viewport: WaveViewport;
+  markers: number[];
+  history: WaveHistory;
+  lastOperation: string | null;
+  restoreWarning?: string;
+}
+
+/** Audio cut out of a document. */
+export interface WaveClipboard {
+  version?: string;
+  channels: Float32Array[];
+  sampleRate: number;
+  frames: number;
+  sourceDocumentId?: string;
 }
 
 /** Result of `loudness`. Values are -Infinity for silence; `shortTermMax` is null below 3 s. */
@@ -86,26 +154,27 @@ export interface WaveRenderResult {
 export interface WaveCoreApi {
   readonly version: string;
   readonly operationTypes: readonly string[];
-  create(source: Record<string, any>, options?: Record<string, any>): any;
-  createDocument(source: Record<string, any>, options?: Record<string, any>): any;
-  edit(doc: any, operation: Record<string, any>): any;
-  applyEdit(doc: any, operation: Record<string, any>): any;
-  undo(doc: any): any;
-  redo(doc: any): any;
-  setSelection(doc: any, start: SampleIndex | number, end: SampleIndex | number): any;
-  setViewport(doc: any, start: SampleIndex | number, end: SampleIndex | number): any;
-  materialize(doc: any, priorSource?: unknown): { readonly source: any; readonly [field: string]: any };
+  create(source: Record<string, any>, options?: Record<string, any>): WaveDocument;
+  createDocument(source: Record<string, any>, options?: Record<string, any>): WaveDocument;
+  edit(doc: WaveDocument, operation: Record<string, any>): WaveDocument;
+  applyEdit(doc: WaveDocument, operation: Record<string, any>): WaveDocument;
+  undo(doc: WaveDocument): WaveDocument;
+  redo(doc: WaveDocument): WaveDocument;
+  limitHistory(doc: WaveDocument, steps: number): WaveDocument;
+  setSelection(doc: WaveDocument, start: number | WaveSelection, end?: number): WaveDocument;
+  setViewport(doc: WaveDocument, start: number | WaveSelection, end?: number): WaveDocument;
+  materialize(doc: WaveDocument, priorSource?: unknown): { readonly source: any; readonly [field: string]: any };
   encodeWav(source: WavePcmSource, options?: WaveWavOptions): ArrayBuffer;
   exportWav(source: WavePcmSource, options?: WaveWavOptions): Blob;
-  commitRender(doc: any, result: WaveRenderResult, options?: Record<string, any>): any;
+  commitRender(doc: WaveDocument, result: WaveRenderResult, options?: Record<string, any>): WaveDocument;
   loudness(
     channels: Float32Array | readonly Float32Array[],
     sampleRate: SampleRateHz | number,
     range?: { readonly start: number; readonly end: number } | null
   ): WaveLoudnessReport;
   zeroCrossing(channels: Float32Array | readonly Float32Array[], at: SampleIndex | number, radius?: SampleCount | number): number;
-  encodeProject(doc: any): ArrayBuffer;
-  decodeProject(input: ArrayBuffer): any;
+  encodeProject(doc: WaveDocument): ArrayBuffer;
+  decodeProject(input: ArrayBuffer): WaveDocument;
   /** Further exports that have no contract yet. */
   readonly [name: string]: any;
 }

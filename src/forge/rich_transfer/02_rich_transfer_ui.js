@@ -68,7 +68,7 @@ const __ForgeRichTransferRuntime=(()=>{
   return out;
  }
 
- function gridSnapshotOf(grid){
+ function gridSnapshotOf(/** @type {Xen.SpectralGrid} */ grid){
   const w=grid.width,h=grid.height,len=w*h;
   let data;
   if(grid.data instanceof Float32Array&&grid.data.length>=len){
@@ -181,7 +181,7 @@ function __ForgeTransferSourcePicker({input,mode}){
  },[]);
  const {spec,passage,error}=input;
  const value=spec.kind==='library'?'lib:'+spec.id:spec.kind;
- const choose=event=>{
+ const choose=(/** @type {Xen.FieldInput} */ event)=>{
   const id=event.currentTarget.value;
   __ForgePassageImplant.set({passageSource:id.startsWith('lib:')?
    {kind:'library',id:id.slice(4),label:donors.find(d=>d.id===id.slice(4))?.name}: {kind:id}});

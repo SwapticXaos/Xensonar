@@ -478,7 +478,7 @@
   this.bluePanHeld=null;
   this.dialog?.querySelectorAll('[data-xwe-nav-held]').forEach(b=>delete b.dataset.xweNavHeld);
  }
- startBluePan(direction,control,event){
+ startBluePan(direction,control,/** @type {Xen.PointerInput} */ event){
   if(event.button!==0)return;
   event.preventDefault();this.stopBluePan();
   const doc=this.navigatorDocument();if(!doc||!doc.frames)return;
@@ -688,7 +688,7 @@
    });
    const ctrl={edge,display,activeDigit:0,spec:/** @type {any} */ (null),text:''};
    /** @type {NonNullable<typeof this.rangeControls>} */ (this.rangeControls)[edge]=ctrl;
-   display.addEventListener('pointerdown',ev=>{
+   display.addEventListener('pointerdown',(/** @type {Xen.MouseInput} */ ev)=>{
     if(ev.button!==0)return;
     ev.preventDefault();
     const digitEl=ev.target?.closest?.('[data-xwe-digit]');
@@ -927,7 +927,7 @@
   this.rangeStepHeld=null;
   this.dialog?.querySelectorAll('[data-xwe-step-held]').forEach(b=>delete b.dataset.xweStepHeld);
  }
- startRangeStep(action,dir,control,event){
+ startRangeStep(action,dir,control,/** @type {Xen.PointerInput} */ event){
   this.stopRangeStep();
   if(!this.doc)return;
   const mods={shiftKey:!!event?.shiftKey,altKey:!!event?.altKey};
@@ -1386,7 +1386,7 @@
     this.invalidate();
     this.requestMorphRefresh();
    };
-   const resetDefault=e=>{
+   const resetDefault=(/** @type {Xen.FieldInput | null | undefined} */ e)=>{
     e?.preventDefault?.();
     applyVal(defVal);
    };
@@ -2055,7 +2055,7 @@
   if(this.playMode==='loop'){return this.triggerLoopPlay()}
   return this.playSelection();
  }
- togglePlayMode(e){
+ togglePlayMode(/** @type {Xen.FieldInput} */ e){
   e.preventDefault();e.stopPropagation();
   if(this.audioNode||this._previewPreparing)this.stopAudio();
   if(this.loopPlaying){this.options.stopSourcePreview?.();this.loopPlaying=false}

@@ -276,7 +276,7 @@
    return best;
   };
   let dragBar=-1,hoverInfo=null;
-  const hitTestBar=e=>{
+  const hitTestBar=(/** @type {Xen.ClientPoint} */ e)=>{
    const ui=this.structureUI;if(!ui||ui.route.value==='spectral'||this.structureRibbonUI?.original.checked)return null;
    const rect=mapCanvas.getBoundingClientRect();
    if(!(rect.width>0&&rect.height>0))return null;
@@ -296,7 +296,7 @@
    field.value=String(pct);
    field.dispatchEvent(new Event('input',{bubbles:true}));
   };
-  mapCanvas.addEventListener('pointerdown',e=>{
+  mapCanvas.addEventListener('pointerdown',(/** @type {Xen.PointerInput} */ e)=>{
    if(e.button!==0)return;
    const hit=hitTestBar(e);if(!hit)return;
    const ui=this.structureUI;if(!ui)return;

@@ -467,12 +467,12 @@ function __xenBassV2Plan({
   }
   return m;
 }
-function __xenBassV2Native(ctx, plan, dest, send, audition) {
+function __xenBassV2Native(/** @type {BaseAudioContext} */ ctx, plan, dest, send, audition) {
   const nodes = [],
     sources = [],
     disposers = [],
     own = (x) => (nodes.push(x), x);
-  const apply = (param, list) => {
+  const apply = (/** @type {AudioParam} */ param, list) => {
     for (const [k, t, v, tau] of list) {
       if (k === 0) param.setValueAtTime(v, t);
       else if (k === 1) param.linearRampToValueAtTime(v, t);
@@ -572,7 +572,7 @@ function __xenBassV2Native(ctx, plan, dest, send, audition) {
   };
 }
 const NPe = new ML(64, (e) => globalThis.__XenCurves.tanh(0.65 + e * 2.6, 1024, false)),
-  OPe = (e) => {
+  OPe = (/** @type {Xen.Props<'nexusParamsRef'>} */ e) => {
     const ctx = e.audioCtx;
     return {
       playBassNote: (time, hz, level, duration, accent = 0.72, options) => {
@@ -1057,7 +1057,7 @@ const NPe = new ML(64, (e) => globalThis.__XenCurves.tanh(0.65 + e * 2.6, 1024, 
   GPe = 0;
 /* LIVE-TEMPO-01: one scheduler tick while the tempo map is in charge. Same window sizes, stale rule, step builder and actions as the
    absolute path; only the time of a 16th comes from the map (and its duration is the distance to the next one). */
-function __xenLiveTempoTick(e, r, pressure, lt) {
+function __xenLiveTempoTick(/** @type {Xen.Props<'nexusRefs'>} */ e, r, pressure, lt) {
   const ctx = e.audioCtx,
     now = ctx.currentTime,
     bpm = lt.bpmAt(now),
@@ -1070,7 +1070,7 @@ function __xenLiveTempoTick(e, r, pressure, lt) {
       beatProtection: pressure
     }),
     o = qPe(a.timeWindowArgs);
-  let l = e.nexusRefs.current.nextAbsoluteStep;
+  let l = /** @type {number} */ (e.nexusRefs.current.nextAbsoluteStep);
   if (!Number.isFinite(l) || stepAt(l) < now + o.minAheadSec - 1e-9)
     l = Math.max(0, Math.ceil(lt.beatAt(now + o.minAheadSec) * 4 - 1e-9));
   if (lt.hasPending()) {
@@ -1387,7 +1387,7 @@ const eIe = (e) => {
       }
     );
   },
-  K9 = (e) =>
+  K9 = (/** @type {Pick<Xen.LiveParams, 'bassActive' | 'bassPatternMode' | 'bassClipId' | 'bassPattern'>} */ e) =>
     e.bassActive
       ? e.bassPatternMode === "clip" && e.bassClipId
         ? {
@@ -2228,7 +2228,7 @@ const eIe = (e) => {
         e.suppressLegacyDrumWhenStableMusicLaneBeatRunning === !0
     });
   },
-  AIe = (e) => {
+  AIe = (/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs'>} */ e) => {
     let t = 0,
       stopped = false,
       lastFb = null,

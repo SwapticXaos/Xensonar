@@ -537,7 +537,7 @@
   function waveProfile() {
     return spectralApi()?.WAVE_PROFILES?.[viewPrefs.wave] || CLASSIC_WAVE;
   }
-  function drawStereo(ctx, asset, range, width, height, gain = 1, /** @type {any} */ owner = null) {
+  function drawStereo(/** @type {CanvasRenderingContext2D} */ ctx, asset, range, width, height, gain = 1, /** @type {any} */ owner = null) {
     if (!asset) return false;
     const editor = canvasOwners.get(ctx.canvas);
     asset =
@@ -870,7 +870,7 @@
       this.meterCanvas = null;
       this.meterPointerMove = (e) => this.onMeterPointerMove(e);
       this.meterPointerLeave = () => this.onMeterPointerLeave();
-      this.meterPointerDown = (e) => {
+      this.meterPointerDown = (/** @type {Xen.PointerInput} */ e) => {
         if (e.button !== 0) return;
         if (this.meterCanvas) this.meterCanvas.dataset.xweDownX = String(e.clientX);
         const region = this.meterPointerRegion(e);
@@ -945,7 +945,7 @@
       });
       if (root.__XenDesktop?.wavePlugin) void this.refreshVstPlugins(false);
     }
-    handleKey(e) {
+    handleKey(/** @type {Xen.KeyInput} */ e) {
       /* WAVE-KEYS-01: a mouse click on the waveform or the Taktometer leaves the focus on the focusable Forge panel that hosts the canvases (not on the canvas), so Delete/Backspace/Space/arrows were ignored until a button was clicked; that host counts as the editor's own focus */ const host =
         this.options.detailCanvas?.closest?.("[tabindex]");
       /* WAVE-KEYS-03 room separation: FORGE-SLEEP-01 removes this listener while the Forge is parked */ if (
@@ -1696,7 +1696,7 @@
             ? "ew-resize"
             : "crosshair";
     }
-    beginScratchPointer(event) {
+    beginScratchPointer(/** @type {Xen.PointerInput} */ event) {
       if (event.button !== 0 || (!this.scratchContext && this.activeWorkspace !== "scratch"))
         return;
       if (!this.changeWorkspace("scratch")) return;
@@ -1727,7 +1727,7 @@
         frame = null;
         this.refresh(false);
       };
-      const move = (e) => {
+      const move = (/** @type {Xen.PointerInput} */ e) => {
         if (e.pointerId !== id) return;
         e.stopPropagation();
         if (mode === "move") {
@@ -2088,7 +2088,7 @@
         return false;
       }
     }
-    beginEditPointer(event, /** @type {string | null} */ forcedMode = null, /** @type {any} */ surfaceCanvas = null) {
+    beginEditPointer(/** @type {Xen.PointerInput} */ event, /** @type {string | null} */ forcedMode = null, /** @type {any} */ surfaceCanvas = null) {
       if (!this.overlay || event.button !== 0 || !this.doc) return;
       const wasScratch = this.activeWorkspace === "scratch" || !!this._justLeftScratch;
       this._justLeftScratch = false;
@@ -2264,7 +2264,7 @@
         if (golden) this.options.onViewChange?.();
         else this.applySelection();
       };
-      const move = (e) => {
+      const move = (/** @type {Xen.PointerInput} */ e) => {
         if (e.pointerId !== gesture.pointerId) return;
         e.stopPropagation();
         if (
@@ -2336,7 +2336,7 @@
         this.selectionGestureActive = false;
         root.__XenRuntimeHygiene?.focusArbitrator?.releasePointer?.("wave-editor-edit");
       };
-      const up = (e) => {
+      const up = (/** @type {Xen.PointerInput} */ e) => {
         if (e.pointerId !== gesture.pointerId) return;
         e.stopPropagation();
         const redrawPending = liveFrame !== null;

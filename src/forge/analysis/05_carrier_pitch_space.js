@@ -12,7 +12,7 @@ function __forgePeakRow(row,center,left,right){
  const a=Math.log(left),b=Math.log(center),c=Math.log(right),curve=a-2*b+c;
  return curve<0?row+Math.max(-.5,Math.min(.5,.5*(a-c)/curve)):row;
 }
-function __forgeDetuneRenderGrid(grid,value){
+function __forgeDetuneRenderGrid(/** @type {Xen.SpectralGrid} */ grid,value){
  const amount=__forgeDetuneAmount(value);if(!amount)return grid;
  const raw=/** @type {(hz: any) => number} */ (__forgeDetuneMapper(grid,amount)),mapHz=hz=>Math.max(20,Math.min(20000,raw(hz)));
  const /** @type {any} */ out=new ph(grid.width,grid.height),doc=__f333ReadCarrier(grid);

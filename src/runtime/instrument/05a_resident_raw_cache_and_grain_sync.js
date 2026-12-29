@@ -50,7 +50,7 @@ let Rne = 0,
 const o4 = new WeakMap();
 let M0 = null;
 const kne = () => ({ ...RS(), preparing: M0 !== null });
-function WF(e, t) {
+function WF(/** @type {AudioBuffer} */ e, t) {
   return t ? pne(e.length, e.numberOfChannels, e.sampleRate) : e.length * e.numberOfChannels * 4;
 }
 /** @type {{ state: string; reason: string | null; session: number; asset: any; token: any }} */
@@ -795,7 +795,7 @@ function XF(e, t = 96) {
   }
   return a;
 }
-function $ne(e, t, n, r) {
+function $ne(/** @type {AudioParam} */ e, t, n, r) {
   if (!e || r <= 0.01) return;
   const a = XF(t, 96);
   if (!a || a.length < 2) return;
@@ -1329,7 +1329,7 @@ class Are {
     this.finishRelease();
   }
 }
-function f6(e) {
+function f6(/** @type {BaseAudioContext} */ e) {
   if (
     e.state === "closed" ||
     !e.audioWorklet ||
@@ -1462,7 +1462,7 @@ function kre() {
     }),
     bn("runtime", "diagnostic-hooks-installed", xw()));
 }
-function xw(e) {
+function xw(/** @type {AudioContext} */ e) {
   const t = typeof navigator < "u" ? navigator : null,
     n = typeof window < "u" ? window.location : null;
   return {

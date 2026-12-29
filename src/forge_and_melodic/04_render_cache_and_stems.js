@@ -112,7 +112,7 @@ function __mlPartialSpan(previous, next, e, priorBuffer) {
   if (hi <= lo || hi - lo > duration * 0.7) return null;
   return { startSec: lo, endSec: hi };
 }
-function __mlSpliceBuffer(oldBuffer, fragment, region) {
+function __mlSpliceBuffer(oldBuffer, /** @type {AudioBuffer} */ fragment, region) {
   const sr = oldBuffer.sampleRate,
     begin = Math.max(0, Math.round(region.startSec * sr)),
     end = Math.min(oldBuffer.length, begin + fragment.length);
@@ -487,7 +487,11 @@ function __mlStemPeriodSec(playing, trackId, drumRequest = playing.drumRenderReq
    start really is, value and slope) is measured and glided away over the last ~15 ms with a raised-cosine offset, so the end flows into the start and the
    waveform keeps its level. Returns a smoothed COPY (cached per buffer + region); the original (export, display) stays untouched. */
 const __xenLoopSeamCache = new WeakMap();
-function __xenLoopSeam(buffer, startSec = 0, endSec = buffer?.duration) {
+function __xenLoopSeam(
+  /** @type {AudioBuffer | null | undefined} */ buffer,
+  startSec = 0,
+  endSec = /** @type {AudioBuffer} */ (buffer)?.duration
+) {
   if (!buffer || !(endSec > startSec)) return buffer;
   const sr = buffer.sampleRate,
     a = Math.max(0, Math.round(startSec * sr)),
@@ -583,7 +587,7 @@ globalThis.__xenSeamTest = __xenSeamTest;
 globalThis.__xenSeamRegion = __xenSeamRegion;
 globalThis.__xenSeamChannels = __xenSeamChannels;
 const __mlLoopFold = new WeakMap();
-function __mlFoldedLoop(buffer, period) {
+function __mlFoldedLoop(/** @type {AudioBuffer} */ buffer, period) {
   const n = Math.round(period * buffer.sampleRate);
   if (n < 2 || buffer.length <= n + 1) return buffer;
   const hit = __mlLoopFold.get(buffer);
@@ -1539,7 +1543,7 @@ if (typeof window !== "undefined")
       __f52RawDecodedBytes = 0;
     }
   });
-function __f52CacheDecoded(id, decoded) {
+function __f52CacheDecoded(id, /** @type {AudioBuffer} */ decoded) {
   const bytes = decoded.length * decoded.numberOfChannels * 4;
   if (bytes > 32 * 1024 * 1024) return;
   const previous = __f52RawDecodedCache.get(id);
@@ -1554,7 +1558,7 @@ function __f52CacheDecoded(id, decoded) {
     __f52RawDecodedBytes -= old.length * old.numberOfChannels * 4;
   }
 }
-async function __f52PrepareDrumRaw(grid, ctx) {
+async function __f52PrepareDrumRaw(grid, /** @type {BaseAudioContext} */ ctx) {
   const decoded = new Map();
   if (!grid?.sampleSlots) return decoded;
   for (const lane of __f52SampleLanes) {
@@ -1579,7 +1583,7 @@ async function __f52PrepareDrumRaw(grid, ctx) {
   }
   return decoded;
 }
-function __f52BlendDrumRaw(buffer, grid, cycleSec, decodedById, drumLevel = 1, /** @type {any[] | null} */ deferred = null) {
+function __f52BlendDrumRaw(/** @type {AudioBuffer} */ buffer, grid, cycleSec, decodedById, drumLevel = 1, /** @type {any[] | null} */ deferred = null) {
   if (!grid?.sampleSlots) return buffer;
   const tracks = __f52SampleLanes.filter(
     (lane) =>
@@ -2075,7 +2079,7 @@ async function __mlPlayWithPreparation(e) {
   typeof requestAnimationFrame < "u" && yA(requestAnimationFrame(v));
   return !0;
 }
-async function P9e(e) {
+async function P9e(/** @type {Xen.Props<'loopComposer'>} */ e) {
   const { loopComposer: t, material: n } = e,
     r = t.activeTrackIds.filter((c) => Bo(t, c)?.enabled),
     a = r.length > 0 ? r : t.tracks.filter((c) => c.enabled).map((c) => c.id);
@@ -2102,7 +2106,7 @@ async function P9e(e) {
     safeName: name
   };
 }
-function I9e(e) {
+function I9e(/** @type {Xen.Props<'loopComposer'>} */ e) {
   const { material: t, loopComposer: n, rendered: r, handoff: a } = e;
   return {
     name: t.name,
@@ -2166,7 +2170,7 @@ function F9e(e, t, n) {
     };
   });
 }
-function T9e(e) {
+function T9e(/** @type {Xen.LoopComposer} */ e) {
   if (!e.pitchLines.length) return 0;
   let t = 0,
     n = Number.POSITIVE_INFINITY;
@@ -2178,7 +2182,7 @@ function T9e(e) {
     t
   );
 }
-function L9e(e) {
+function L9e(/** @type {Xen.Props<'loopComposer'>} */ e) {
   const t = $n(e.loopComposer),
     n = Li(t),
     r = T9e(t);
@@ -2275,7 +2279,7 @@ function L9e(e) {
     }
   };
 }
-async function VR(e) {
+async function VR(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e) {
   return P9e({
     loopComposer: e.loopComposer,
     material: { name: e.materialExport.name, bpm: e.materialExport.bpm }
@@ -2360,7 +2364,8 @@ const dP = new Map();
 /* xen-lazy:canonical */
 const g7e = ["kick", "snare", "hatClosed", "hatOpen", "clap", "perc"];
 /* xen-lazy:canonical */
-/** @type {Array<{ target: "dynamic-fade" | "pitch-elastic", [key: string]: any }>} */
+/** The two curves of a note and how their buttons look.
+ * @type {{ target: "dynamic-fade" | "pitch-elastic"; label: string; activeClasses: string; inactiveClasses: string; lineColor: string; zeroColor: string }[]} */
 const y7e = [
   {
     target: "dynamic-fade",
@@ -2449,7 +2454,7 @@ function G$({
     [__localHardness, x] = P.useState(0),
     [__localFluidity, M] = P.useState(1),
     [v, w] = P.useState(null),
-    [R, k] = P.useState({ ratio: 0.5, value: 0 }),
+    [R, k] = P.useState(/** @type {{ ratio: number; value: number } | null} */ ({ ratio: 0.5, value: 0 })),
     I = P.useMemo(() => {
       const G = Zr(e);
       return o ? Yf(G, o) : G;

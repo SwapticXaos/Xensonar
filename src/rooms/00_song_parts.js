@@ -277,7 +277,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
   return {ok:true,rhythmic:true,durationSec:D,grid,segmentsPerBar:S,groups:bl.groups,tatumsPerBar:St,bpm:60/(T*bl.level),tempo:tp,barCount:parts.reduce((sum,p)=>sum+p.bars,0),beats:beats.length,parts,novelty,keyChroma:keyTimeline(x,sr),...(debug?{debug:{...relationDebug(vs,onsets,bd.edges),bars,dm:Array.from(dm),threshold:bd.threshold,edges:bd.edges,contrast:bd.contrast}}:{})};
  }
  /* after the worker: put every loop edge on the real attack of the full-rate audio (sample exact, zero crossing) */
- function snap(result,asset){
+ function snap(result,/** @type {Xen.SourceAsset} */ asset){
   if(!result?.ok||!result.rhythmic)return result;const x=asset.monoSamples,sr=asset.sampleRate;
   const at=t=>{const a=I.attackBefore(x,sr,t,.03);return a!=null&&Math.abs(a-t)<.035?a:I.zeroCross(x,sr,t,.0007)};
   const total=asset.originalDuration??x.length/sr,fix=p=>{const s=at(p.loopStartSec),e=Math.min(total,at(p.loopEndSec));return {...p,loopStartSec:s,loopEndSec:e,bpm:60*p.segments/(e-s)}};
@@ -307,7 +307,7 @@ async function __xenDecimateSliced(samples,sr,signal,target=11025){
   if(clock()-t>8){await __xenSliceYield();if(signal?.aborted)throw new DOMException('Abgebrochen','AbortError');t=clock()}}
  return {samples:x,sampleRate:f===1?sr:sr/f};
 }
-function __xenAnalyzeSongParts(asset,/** @type {import('../ts/runtime/job').JobControl & { range?: any; mainMinSec?: number | null; sections?: any }} */ {signal,range=/** @type {any} */ (null),mainMinSec=null,sections=null}={}){
+function __xenAnalyzeSongParts(/** @type {Xen.SourceAsset} */ asset,/** @type {import('../ts/runtime/job').JobControl & { range?: any; mainMinSec?: number | null; sections?: any }} */ {signal,range=/** @type {any} */ (null),mainMinSec=null,sections=null}={}){
  /* range: analyse only [start, end) of the audio (Subdivide by analysis); times come back in song time */
  const sr=asset.sampleRate,off=range?Math.max(0,range.startSec):0,full=asset.monoSamples;
  const src=range?full.subarray(Math.floor(off*sr),Math.min(full.length,Math.ceil(range.endSec*sr))):full;

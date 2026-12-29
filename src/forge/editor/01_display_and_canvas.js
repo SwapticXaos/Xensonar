@@ -42,7 +42,7 @@ function __forgeBrushDisplayRegion(grid, from, to){
   const cap=(value,limit)=>Math.max(0,Math.min(limit,value));
   return {left:cap(left,grid.width),top:cap(top,grid.height),right:cap(right,grid.width),bottom:cap(bottom,grid.height)};
 }
-function __forgeOverviewRaster(ctx,cache,grid,version,lut,grains,width,height){
+function __forgeOverviewRaster(ctx,cache,/** @type {Xen.SpectralGrid} */ grid,version,lut,grains,width,height){
   const sameInputs=cache&&cache.grid===grid&&cache.lut===lut&&cache.grains===grains&&cache.width===width&&cache.height===height;
   if(sameInputs&&cache.version===version)return cache;
   const region=sameInputs?__forgeBrushDisplayRegion(grid,cache.version,version):null;
@@ -122,7 +122,7 @@ function __forgeDisplayLayers(args){
   }
   return layer;
 }
-function __forgeDisplayDraw(ctx,raster,args){
+function __forgeDisplayDraw(/** @type {CanvasRenderingContext2D} */ ctx,raster,args){
   const {offsetX,offsetY,zoomX,zoomY}=args.viewPort;
   if(!(zoomX>0&&zoomY>0))return;
   const unit=zoomX===1&&zoomY===1&&Number.isInteger(offsetX)&&Number.isInteger(offsetY);

@@ -56,7 +56,7 @@ function __xenConfirmLibraryDeletion(_legacyPrompt,entry,impact,options={}){
    if(trigger?.isConnected&&typeof trigger.focus==='function')trigger.focus({preventScroll:true});
    resolve(answer);
   };
-  const intercept=event=>{if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();finish(false);return;}
+  const intercept=(/** @type {Xen.KeyInput} */ event)=>{if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();finish(false);return;}
    // Keyboard, Drum and other global playing shortcuts must not leak through a modal.
    event.stopImmediatePropagation();};
   cancel.addEventListener('click',()=>finish(false));approve.addEventListener('click',()=>{
@@ -188,7 +188,7 @@ async function __xenMetaTrashAsk(prompt,entry,impact){
  return __xenConfirmLibraryDeletion(prompt,entry,impact,{trash:true});
 }
 __xenMetaTrashAsk.alwaysConfirm=true;
-function __xenMetaTrashAt(event,session){
+function __xenMetaTrashAt(/** @type {Xen.ClientPoint} */ event,session){
  if(session?.modal?.dataset?.xenHeaderMenu!=='meta'||!session.source?.classList?.contains('xen-meta-library-row'))return null;
  const hit=document.elementFromPoint(event.clientX,event.clientY);
  const bin=hit?.closest('[data-xen-meta-library-trash]');
@@ -334,7 +334,7 @@ function __xenMetaEntryTooltip(entry,originalIndex){
 }
 /* META-ORD-02: saved Sessions share the identical swap/insert geometry.
    IDs and payloads are owned exclusively by the canonical Session V2 archive. */
-function __xenMetaSessionOrderTarget(event,session){
+function __xenMetaSessionOrderTarget(/** @type {Xen.ClientPoint} */ event,session){
  if(session?.modal?.dataset.xenHeaderMenu!=='meta'||session.entry?.kind!=='session'||!session.source?.matches('.xen-meta-session-row'))return null;
  const list=session.modal.querySelector('.xen-meta-session-list');if(!list)return null;
  const bounds=list.getBoundingClientRect(),x=event.clientX,y=event.clientY;
@@ -373,7 +373,7 @@ function __xenMetaSessionOrderHud(target){
  return ' · REINSCHIEBEN '+name(target.before?.row)+' 🔽 '+name(target.after?.row);
 }
 
-function __xenMetaLibraryOrderTarget(event,session){
+function __xenMetaLibraryOrderTarget(/** @type {Xen.ClientPoint} */ event,session){
  if(session?.modal?.dataset.xenHeaderMenu!=='meta'||!session.source?.matches('.xen-meta-library-row')||!session.entry?.id)return null;
  const list=session.modal.querySelector('#xen-meta-library-list');
  if(!list)return null;
@@ -1081,7 +1081,7 @@ window.__XenMetaForgeIntake=__XenMetaForgeIntake;
 
 
 
-function __xenMetaDropTarget(event,session){
+function __xenMetaDropTarget(/** @type {Xen.ClientPoint} */ event,session){
  const element=document.elementFromPoint(event.clientX,event.clientY),board=element?.closest('.xen-meta-board');
  const panel=board?.closest('[data-xen-header-menu="meta"]');if(!board||!panel)return null;
  const hoveredLane=element?.closest('[data-xen-meta-column]');
@@ -1412,7 +1412,7 @@ function __XenSessionPicker({saved,value='',onSelect,label='Saved sessions',plac
  /* Keep the highlighted option visible during arrow-key navigation, while
     keyboard focus remains in the filter input. */
  P.useEffect(()=>{if(open)rootRef.current?.querySelectorAll('.xen-session-picker-option')[active]?.scrollIntoView?.({block:'nearest'})},[open,active,query]);
- const keyDown=e=>{
+ const keyDown=(/** @type {Xen.KeyInput} */ e)=>{
   if(e.key==='Escape'){if(open){e.preventDefault();e.stopPropagation();close(true)}return}
   if(!open){if(['ArrowDown','ArrowUp','Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();show()}return}
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){

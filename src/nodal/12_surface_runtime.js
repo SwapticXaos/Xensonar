@@ -177,7 +177,7 @@ const __XenNodalHoldPCM=(()=>{
  const stats={prepared:0,pending:0,triggers:0,fallback:0,failed:0,releases:0,routeChanges:0,queueSuperseded:0,staleSuppressed:0};
  const frame=(ctx,s)=>Math.round(s*ctx.sampleRate);
  const sec=(ctx,atMs)=>ctx.currentTime+(atMs-performance.now())/1000;
- const valid=(ctx)=>ctx&&ctx.state==='running'&&ctx.audioWorklet&&typeof Worker==='function';
+ const valid=(/** @type {BaseAudioContext} */ ctx)=>ctx&&ctx.state==='running'&&ctx.audioWorklet&&typeof Worker==='function';
  function device(ctx){let d=active.get(ctx);if(d)return d;
    d={ctx,node:null,promise:null,moduleLoaded:false,worker:null,workerURL:null,moduleURL:null,entries:new Map(),renders:new Map(),queue:new Map(),inflight:null,routes:{keyboard:[],wave:[]},heldKeys:new Map(),seenEpochs:new Map(),releasedEpochs:new Map(),generation:0,disposed:false};active.set(ctx,d);devices.add(d);
    const close=()=>{if(ctx.state!=='closed')return;d.disposed=true;d.generation++;try{d.worker?.terminate()}catch{}try{d.node?.disconnect()}catch{}
@@ -245,7 +245,7 @@ const __XenNodalHoldPCM=(()=>{
    for(const target of targets)try{d.node.connect(target,index)}catch{}
    d.routes[lane]=targets;stats.routeChanges++;
  }
- function play(lane,id,instrument,opt,ctx){
+ function play(lane,id,/** @type {Xen.NodalInstrument} */ instrument,opt,ctx){
    if(!ENABLED||!valid(ctx)||!instrument||!Number.isFinite(opt.nodalHoldIntervalMs)||!opt.nodalHoldKeyId||!['keyboard','wave'].includes(lane))return false;
    const hz=opt.frequency,interval=opt.nodalHoldIntervalMs;
    if(!Number.isFinite(hz)||hz<5||hz>12000||interval<4||interval>16000)return false;

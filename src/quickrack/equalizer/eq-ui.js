@@ -98,7 +98,7 @@ function __XenEQMorph({sourceKey,value}){
  P.useLayoutEffect(()=>{if(!gesture.current&&pending.current===null&&input.current)input.current.value=String(value)},[value,sourceKey]);
  P.useEffect(()=>()=>{if(frame.current!==null)cancelAnimationFrame(frame.current);pending.current=null;
   if(gesture.current){gesture.current=false;__XenEQ.endGesture(sourceKey)}},[sourceKey]);
- const update=event=>{
+ const update=(/** @type {Xen.FieldInput} */ event)=>{
   const next=Number(event.currentTarget.value),last=pending.current===null?__XenEQ.get(sourceKey).morph:pending.current;
   if(!Number.isFinite(next)||next===last)return;
   begin();pending.current=next;
@@ -189,7 +189,7 @@ function __XenEQPanel({sourceKey,owner,onClose,expanded,setExpanded}) {
   window.addEventListener('resize',onResize);
   return()=>window.removeEventListener('resize',onResize);
  },[sourceKey]);
- const windowDragStart=event=>{
+ const windowDragStart=(/** @type {Xen.PointerInput} */ event)=>{
   if(event.button!==0||event.target.closest('button,input,select,textarea,a'))return;
   const panel=event.currentTarget.closest('.xen-eq-flyout');if(!panel)return;
   const rect=panel.getBoundingClientRect();
@@ -197,12 +197,12 @@ function __XenEQPanel({sourceKey,owner,onClose,expanded,setExpanded}) {
   event.currentTarget.setPointerCapture?.(event.pointerId);
   event.preventDefault();event.stopPropagation();
  };
- const windowDragMove=event=>{
+ const windowDragMove=(/** @type {Xen.PointerInput} */ event)=>{
   const moving=movingWindow.current;if(!moving||moving.id!==event.pointerId)return;
   __xenEQFloatLocations.set(sourceKey,__xenEQFloatApply(moving.panel,{left:event.clientX-moving.x,top:event.clientY-moving.y}));
   event.preventDefault();event.stopPropagation();
  };
- const windowDragEnd=event=>{
+ const windowDragEnd=(/** @type {Xen.PointerInput} */ event)=>{
   if(!movingWindow.current||movingWindow.current.id!==event.pointerId)return;
   movingWindow.current=null;
   try{if(event.currentTarget.hasPointerCapture?.(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId)}catch{}
@@ -220,7 +220,7 @@ function __XenEQPanel({sourceKey,owner,onClose,expanded,setExpanded}) {
  const report=(result,success)=>setPatternNotice(result.ok?success:result.error||'EQ pattern operation failed');
  P.useEffect(()=>{if(!patternNotice)return;const id=setTimeout(()=>setPatternNotice(''),2600);return()=>clearTimeout(id)},[patternNotice]);
  const selectedLibraryPattern=savedPatterns.find(p=>p.id===chosenPattern)||savedPatterns[0]||null;
- const savePattern=()=>{const result=saveFrom==='frozen'?__XenEQ.saveFrozenPattern(patternName):__XenEQ.savePattern(sourceKey,patternName);report(result,'Saved '+patternName.trim());if(result.ok){setSaveOpen(false);setChosenPattern(result.id);setPatternName('')}};
+ const savePattern=()=>{const result=saveFrom==='frozen'?__XenEQ.saveFrozenPattern(patternName):__XenEQ.savePattern(sourceKey,patternName);report(result,'Saved '+patternName.trim());if(result.ok){setSaveOpen(false);setChosenPattern(/** @type {string} */ (result.id));setPatternName('')}};
 
  const [brushTools,setBrushTools]=P.useState({size:42,intensity:.58,hardness:0,fluidity:0});
  const toolMode=P.useSyncExternalStore(__xenEqToolPreference.subscribe,__xenEqToolPreference.get,__xenEqToolPreference.get);
@@ -261,7 +261,7 @@ function __XenEQPanel({sourceKey,owner,onClose,expanded,setExpanded}) {
   undo(){const previous=undoStacks.current[name].pop();if(previous)__XenEQ.set(sourceKey,{[name]:previous.curve,manualCenters:previous.manualCenters})}
  });
  const manualDrag=P.useRef(null),manualFrame=P.useRef(null),manualNext=P.useRef(null);
- function handleGesture(name,phase,event,view){
+ function handleGesture(name,phase,/** @type {Xen.PointerInput} */ event,view){
   const held=manualDrag.current;
   if(phase==='down'){
    if(cfg.mode!=='adaptive'||event.target?.tagName?.toLowerCase()!=='canvas'||event.button!==0)return false;
@@ -299,7 +299,7 @@ function __XenEQPanel({sourceKey,owner,onClose,expanded,setExpanded}) {
  }
  P.useEffect(()=>()=>{if(manualFrame.current!==null)cancelAnimationFrame(manualFrame.current)},[sourceKey]);
  const rasterDrag=P.useRef(null);
- function rasterGesture(name,phase,event){
+ function rasterGesture(name,phase,/** @type {Xen.PointerInput} */ event){
   let drag=rasterDrag.current;
   if(phase==='down'){
    if(cfg.mode!=='raster'||tools.mode!=='draw'||event.target?.tagName?.toLowerCase()!=='canvas'||(event.pointerType==='mouse'&&event.button!==0))return;

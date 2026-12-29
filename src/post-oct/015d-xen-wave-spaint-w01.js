@@ -1813,7 +1813,7 @@
       this.renderTimer = 0;
       /** @type {Record<string, any> | null} */
       this.pending = null;
-      const isSpaceEvent = (e) => e && (e.code === "Space" || e.key === " ");
+      const isSpaceEvent = (/** @type {Xen.KeyInput} */ e) => e && (e.code === "Space" || e.key === " ");
       /* SPACE-SCROLL-01: only fields that TAKE text (and selects) keep Space. A slider, checkbox or button with the focus (after setting
      Size / Hard / Round …) is not one: there Space belongs to the editor (hold = Lock / Lift) and must never scroll the page. */
       const isEditableTarget = (t) =>
@@ -1846,7 +1846,7 @@
         if (g.tid) root.clearTimeout?.(g.tid);
       };
       this._clearSpaceClickGuard = clearSpaceClickGuard;
-      this.onWinPtrMove = (e) => {
+      this.onWinPtrMove = (/** @type {Xen.MouseInput} */ e) => {
         this._lastPtr = { x: e.clientX, y: e.clientY, shift: e.shiftKey, alt: e.altKey };
         if (
           this._spaceHeld &&
@@ -1889,7 +1889,7 @@
           }
         }
       };
-      this.onWinPtrDown = (e) => {
+      this.onWinPtrDown = (/** @type {Xen.PointerInput} */ e) => {
         if (
           !this._spaceHeld ||
           e.button !== 0 ||
@@ -1937,7 +1937,7 @@
         root.addEventListener?.("pointercancel", guard.upFn, true);
         this.pointerDown(e);
       };
-      this.onHover = (e) => {
+      this.onHover = (/** @type {Xen.MouseInput} */ e) => {
         const tc = this.targetCanvas();
         if (e.currentTarget && tc && e.currentTarget !== tc) return;
         this._lastPtr = { x: e.clientX, y: e.clientY, shift: e.shiftKey, alt: e.altKey };
@@ -2002,7 +2002,7 @@
         this.updateCursorImmediate(geo);
         if (needOverlay) this.requestDraw();
       };
-      this.onLeave = (e) => {
+      this.onLeave = (/** @type {Xen.FieldInput | null | undefined} */ e) => {
         const tc = this.targetCanvas();
         if (e?.currentTarget && tc && e.currentTarget !== tc) return;
         this.loupeStop();
@@ -2018,12 +2018,12 @@
           if (hadPartial || hadEdge) this.requestDraw();
         }
       };
-      this.onWheel = (e) => {
+      this.onWheel = (/** @type {Xen.WheelInput} */ e) => {
         const tc = this.targetCanvas();
         if (e.currentTarget && tc && e.currentTarget !== tc) return;
         this.wheel(e);
       };
-      this.onKeyUp = (e) => {
+      this.onKeyUp = (/** @type {Xen.KeyInput} */ e) => {
         delete this.arrowHold[e.key];
         if (isSpaceEvent(e)) {
           if (this._spaceHeld) {
@@ -2078,7 +2078,7 @@
           if (this.stroke) this.requestDraw();
         }
       };
-      this.onKeyDown = (e) => {
+      this.onKeyDown = (/** @type {Xen.KeyInput} */ e) => {
         let modChanged = false;
         if (e.key === "Shift" && this.hover && !this.hover.shift) {
           this.hover.shift = true;
@@ -2309,7 +2309,7 @@
     /** Hold Space over a spectrum (Stereo L/R or Mono) with any paint/stamp tool to lock the active channel lane and allow
      peeking-crescent / partial-stamp editing symmetrically across ALL boundaries (top of L, horizon, bottom of R, Mono top/bottom, left/right).
      Space NEVER triggers playback — Enter handles Play / Loop. */
-    handleSpaceDown(e) {
+    handleSpaceDown(/** @type {Xen.KeyInput} */ e) {
       if (this._spaceHeld) {
         e.preventDefault();
         return true;
@@ -2380,13 +2380,13 @@
       if (this.keysOn === on) return;
       this.keysOn = on;
       const m = on ? "addEventListener" : "removeEventListener";
-      root[m]?.("keyup", this.onKeyUp, true);
-      root[m]?.("keydown", this.onKeyDown, true);
+      root[m]?.("keyup", /** @type {any} */ (this.onKeyUp), true);
+      root[m]?.("keydown", /** @type {any} */ (this.onKeyDown), true);
       root[m]?.("blur", this.onWindowBlur);
       if (typeof document !== "undefined")
         document[m]?.("visibilitychange", this.onVisibilityChange);
-      root[m]?.("pointermove", this.onWinPtrMove, true);
-      root[m]?.("pointerdown", this.onWinPtrDown, true);
+      root[m]?.("pointermove", /** @type {any} */ (this.onWinPtrMove), true);
+      root[m]?.("pointerdown", /** @type {any} */ (this.onWinPtrDown), true);
       if (!on) {
         this.resetInteractionState({ finishStroke: true, clearHover: true });
         this.loupeStop();

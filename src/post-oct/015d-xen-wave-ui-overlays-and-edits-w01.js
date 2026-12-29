@@ -18,7 +18,7 @@
     }
     // The visible L/R letters painted by drawStereo are the sole channel controls.
     // Never create a duplicate toolbar control, square badge, or a second pointer overlay.
-    waveformChannelHit(event) {
+    waveformChannelHit(/** @type {Xen.MouseInput} */ event) {
       if (!this.overlay || this.doc.channels.length !== 2 || this.paint?._spaceHeld) return null;
       const canvas = event.currentTarget,
         rect = this.cachedCanvasRect(canvas);
@@ -109,7 +109,7 @@
           else this.paint?.requestDraw?.();
         }
       };
-      this.detailResizeDown = (e) => {
+      this.detailResizeDown = (/** @type {Xen.PointerInput} */ e) => {
         if (e.button !== 0 || this.paint?._spaceHeld) return;
         const r = canvas.getBoundingClientRect();
         if (e.clientY < r.bottom - 11 || e.clientY > r.bottom + 3) return;
@@ -151,10 +151,10 @@
             if (other !== this) other.applySavedDetailHeight(true);
           }
         };
-        const move = (ev) => {
+        const move = (/** @type {Xen.PointerInput} */ ev) => {
           if (ev.pointerId === id) queueHeight(ev.clientY);
         };
-        const up = (ev) => {
+        const up = (/** @type {Xen.PointerInput} */ ev) => {
           if (ev.pointerId !== id) return;
           finish(ev.clientY);
           clean();
@@ -236,7 +236,7 @@
         const near = String(isNearEdge(e, r));
         if (canvas.dataset.xweOverviewEdge !== near) canvas.dataset.xweOverviewEdge = near;
       };
-      this.overviewResizeDown = (e) => {
+      this.overviewResizeDown = (/** @type {Xen.PointerInput} */ e) => {
         if (e.button !== 0) return;
         const r = canvas.getBoundingClientRect();
         if (!isNearEdge(e, r)) return;
@@ -284,10 +284,10 @@
             if (other !== this) other.applySavedOverviewHeight(true);
           }
         };
-        const move = (ev) => {
+        const move = (/** @type {Xen.PointerInput} */ ev) => {
           if (ev.pointerId === id) queueHeight(ev.clientY);
         };
-        const up = (ev) => {
+        const up = (/** @type {Xen.PointerInput} */ ev) => {
           if (ev.pointerId !== id) return;
           finish(ev.clientY);
           clean();
@@ -310,7 +310,7 @@
         root.addEventListener("pointerup", up, true);
         root.addEventListener("pointercancel", cancel, true);
       };
-      this.overviewResizeDblClick = (e) => {
+      this.overviewResizeDblClick = (/** @type {Xen.FieldInput} */ e) => {
         const r = canvas.getBoundingClientRect();
         if (!isNearEdge(e, r)) return;
         e.preventDefault();
@@ -328,7 +328,7 @@
       canvas.addEventListener("pointerdown", this.overviewResizeDown, true);
       canvas.addEventListener("dblclick", this.overviewResizeDblClick, true);
     }
-    onWavePointerMove(event) {
+    onWavePointerMove(/** @type {Xen.MouseInput} */ event) {
       const canvas = event.currentTarget;
       if (canvas === this.options.detailCanvas && this.paint?.painting?.()) {
         if ("xweHoverHit" in canvas.dataset) delete canvas.dataset.xweHoverHit;
@@ -361,7 +361,7 @@
         if (canvas.dataset.xweHoverHit !== region) canvas.dataset.xweHoverHit = region;
       } else if ("xweHoverHit" in canvas.dataset) delete canvas.dataset.xweHoverHit;
     }
-    onWavePointerLeave(event) {
+    onWavePointerLeave(/** @type {Xen.FieldInput} */ event) {
       const canvas = event.currentTarget;
       if ("xweHoverHit" in canvas.dataset) delete canvas.dataset.xweHoverHit;
       if (canvas === this.options.detailCanvas && canvas.dataset.xweWorkspaceEdge === "true") {
@@ -434,7 +434,7 @@
       if (this.meterCanvas) delete this.meterCanvas.dataset.xweHoverHit;
     }
     selectionPointerRegion(
-      event,
+      /** @type {Xen.ClientPoint} */ event,
       canvas = this.options.detailCanvas,
       doc = this.doc,
       mask = this.maskVertical,
@@ -493,7 +493,7 @@
       // Loop Mask waveform's outer lower border (separate workflow).
       return "select";
     }
-    drawEditOverlay(ctx, view, w, h) {
+    drawEditOverlay(/** @type {CanvasRenderingContext2D} */ ctx, view, w, h) {
       const isDetail = ctx.canvas === this.options.detailCanvas;
       if (isDetail && view?.durationSec)
         this.lastDetailView = {
@@ -1197,7 +1197,7 @@
       }
     }
     async publish(
-      next,
+      /** @type {Xen.WaveDocument} */ next,
       message,
       {
         consumeChain = false,
@@ -1297,7 +1297,10 @@
               Number.isFinite(last.insert) &&
               last.remove === last.insert
             )
-              dr = { start: last.start, end: last.start + last.insert };
+              dr = {
+                start: /** @type {number} */ (last.start),
+                end: /** @type {number} */ (last.start) + /** @type {number} */ (last.insert)
+              };
           }
           if (dr) spec.seedFrom?.(prevAsset, nextAsset, dr.start, dr.end);
         }
@@ -1632,7 +1635,7 @@
         }[type] || type
       );
     }
-    contextMenu(event) {
+    contextMenu(/** @type {Xen.MouseInput} */ event) {
       if (!this.doc) return;
       const surface = event.currentTarget;
       const scratch = surface === this.scratchCanvas;
@@ -1684,7 +1687,7 @@
     }
 
     /* UNDO-STEPS-01: right-click on Undo / Redo: how many undo steps are kept. */
-    undoStepsMenu(event) {
+    undoStepsMenu(/** @type {Xen.MouseInput} */ event) {
       event.preventDefault();
       event.stopPropagation();
       this.closeMenu();
@@ -1739,7 +1742,7 @@
       this.menuOutside = (e) => {
         if (!menu.contains(e.target)) this.closeMenu();
       };
-      this.menuKey = (e) => {
+      this.menuKey = (/** @type {Xen.KeyInput} */ e) => {
         const items = [...menu.querySelectorAll("button")],
           index = items.indexOf(document.activeElement);
         if (e.key === "Escape") {
@@ -1891,7 +1894,7 @@
       this.menuOutside = (e) => {
         if (!menu.contains(e.target)) this.closeMenu();
       };
-      this.menuKey = (e) => {
+      this.menuKey = (/** @type {Xen.KeyInput} */ e) => {
         const items = [...menu.querySelectorAll("button")],
           index = items.indexOf(document.activeElement);
         if (e.key === "Escape") {

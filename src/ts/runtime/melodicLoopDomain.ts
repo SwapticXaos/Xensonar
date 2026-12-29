@@ -104,7 +104,7 @@ export interface MelodicNoteLike {
   fadeOutSteps?: number;
   velocity?: number;
   noteClass?: string;
-  instrumentPresetOverride?: string;
+  instrumentPresetOverride?: string | null;
   renderSourceKind?: string | null;
   carrierGeometryVersion?: number;
   localField?: unknown;

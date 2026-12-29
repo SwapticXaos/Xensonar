@@ -11,7 +11,7 @@ function p7e({ navigatorRef: e, hitRatios: t, viewport: n, onStartDrag: r, onRes
   return u.jsxs("div", {
     ref: e,
     className: "relative h-12 rounded border border-neutral-800 bg-neutral-950/90 select-none",
-    onMouseDown: (o) => {
+    onMouseDown: (/** @type {Xen.MouseInput} */ o) => {
       const i = o.target;
       (i.dataset.dragMode === "start" ||
         i.dataset.dragMode === "end" ||
@@ -61,7 +61,7 @@ function p7e({ navigatorRef: e, hitRatios: t, viewport: n, onStartDrag: r, onRes
     ]
   });
 }
-function h7e({ overviewRef: e, loopComposer: t, onJump: n, onStartDrag: r, onPlayAtStep: onPlay }) {
+function h7e(/** @type {Xen.Props<'loopComposer'>} */ { overviewRef: e, loopComposer: t, onJump: n, onStartDrag: r, onPlayAtStep: onPlay }) {
   const a = Math.max(1, Xa(t)),
     o = Math.max(1, Ra(t) - 1 || 1),
     i = Li(t),
@@ -233,7 +233,7 @@ function h7e({ overviewRef: e, loopComposer: t, onJump: n, onStartDrag: r, onPla
     ]
   });
 }
-function f7e({
+function f7e(/** @type {Xen.Props<'loopComposer'>} */ {
   overviewRef: e,
   loopComposer: t,
   activeLoopPitchIndex: n,
@@ -805,7 +805,7 @@ function b7e({
     })
   });
 }
-function H$({
+function H$(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {
   selectedNote: e,
   onMutateLoopComposer: t,
   title: n = "Lokaler Editor",
@@ -881,7 +881,7 @@ function M7e({
     d = Math.max(0, c.endRatio - c.startRatio) * 100,
     p = P.useCallback((g) => `${o}: ${g === "start" ? "Anfang" : "End"} verschoben.`, [o]),
     f = P.useCallback(
-      (g) => {
+      (/** @type {Xen.MouseInput} */ g) => {
         if (
           !r ||
           g.button !== 0 ||
@@ -896,7 +896,7 @@ function M7e({
       [r]
     ),
     b = P.useCallback(
-      (g) => (y) => {
+      (g) => (/** @type {Xen.MouseInput} */ y) => {
         if (y.button !== 0) return;
         const x = l.current;
         if (!x) return;
@@ -1071,7 +1071,7 @@ function k7e(e, t, n, r) {
 function P7e(e) {
   return Number.isFinite(e) ? Math.max(0, Math.min(1, e)) : 0;
 }
-function I7e({
+function I7e(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {
   transportProps: __mlTransportProps,
   composer: __mlComposer,
   sample: e,
@@ -1301,7 +1301,7 @@ function I7e({
     ]
   });
 }
-function E7e({
+function E7e(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
   transportProps: __mlTransportProps,
   loopComposer: e,
   selectedLoopNote: t,

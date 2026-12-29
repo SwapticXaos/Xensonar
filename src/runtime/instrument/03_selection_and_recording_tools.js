@@ -29,7 +29,7 @@ const {
 } = __XenTs_localFieldCurves;
 const Zr = ai,
   $p = Yf;
-function A1(e, t, n) {
+function A1(/** @type {CanvasRenderingContext2D} */ e, t, n) {
   if (!(!t.length || !n.length)) {
     (e.beginPath(), e.moveTo(t[0] ?? 0, n[0] ?? 0));
     for (let r = 1; r < Math.min(t.length, n.length); r += 1) e.lineTo(t[r] ?? 0, n[r] ?? 0);
@@ -175,7 +175,7 @@ function gee() {
   Mf = globalThis.__XenIDB
     .open(hee, fee, {
       idb: window.indexedDB,
-      onUpgrade: (a, r, o) => {
+      onUpgrade: (/** @type {IDBDatabase} */ a, r, o) => {
         a.objectStoreNames.contains(by) || a.createObjectStore(by, { keyPath: "id" });
         if (o && r.oldVersion < 3) {
           const s = o.objectStore(by).openCursor();
@@ -296,7 +296,7 @@ async function vee(e) {
 } /* P9/M6: non-authoritative metadata sidecar. Canonical sample database remains v3.
    The sidecar never stores PCM/Blobs and is not trusted across launches without
    re-reading canonical records, because older standalone HTMLs can still write v3. */
-const __xenM6Meta = { epoch: 0, cache: /** @type {{ epoch: number; rows: any; } | null} */ (null), pending: null, saveTimer: 0, sidecarOpen: null };
+const __xenM6Meta = { epoch: 0, cache: /** @type {{ epoch: number; rows: any; } | null} */ (null), pending: null, saveTimer: 0, sidecarOpen: /** @type {Promise<any> | null} */ (null) };
 function __xenM6Clone(rows) {
   return typeof structuredClone === "function"
     ? structuredClone(rows)
@@ -338,7 +338,7 @@ function __xenM6OpenSidecar() {
   if (__xenM6Meta.sidecarOpen) return __xenM6Meta.sidecarOpen;
   const attempt = globalThis.__XenIDB.open("xensonar-melodic-metadata-m6", 1, {
     idb: typeof window !== "undefined" ? window.indexedDB : null,
-    onUpgrade: (db) => {
+    onUpgrade: (/** @type {IDBDatabase} */ db) => {
       if (!db.objectStoreNames.contains("entries"))
         db.createObjectStore("entries", { keyPath: "id" });
       if (!db.objectStoreNames.contains("control"))
@@ -642,7 +642,7 @@ async function __xenSampleReadRecord(id) {
     return null;
   }
 }
-async function pg(id, ctx) {
+async function pg(id, /** @type {BaseAudioContext} */ ctx) {
   // The generation-aware outer cache is the single decoded-PCM owner.
   // Never consult or publish the legacy unbounded BP map.
   const record = await __xenSampleReadRecord(id);

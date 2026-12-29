@@ -46,7 +46,7 @@ const __XenNodalEditing = (() => {
       flush
     };
   }
-  function removeNode(instrument, id) {
+  function removeNode(/** @type {Xen.NodalInstrument} */ instrument, id) {
     if (instrument.nodes.length <= 1 || !instrument.nodes.some(n => n.id === id)) return instrument;
     const next = {...instrument, nodes: instrument.nodes.filter(n => n.id !== id),
       blockedEdges: instrument.blockedEdges.filter(pair => !pair.includes(id))};
