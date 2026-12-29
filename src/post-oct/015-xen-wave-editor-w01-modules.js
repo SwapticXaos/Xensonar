@@ -1083,7 +1083,8 @@
     return {shelf,high};
   }
   const LUFS=energy=>energy>0?-.691+10*Math.log10(energy):-Infinity;
-  /** @type {{ (channelsIn: any, sampleRate: any, inputRange?: any): any; fir?: Float64Array }} */
+  /** Oversampling filter for the true peak, built once. @type {Float64Array | null} */
+  loudness.fir = null;
   function loudness(channelsIn, sampleRate, inputRange) {
     const channels=Array.isArray(channelsIn)?channelsIn:[channelsIn],fs=rate(sampleRate),count=channels.length,total=channels[0]?.length||0;
     const start=inputRange?clamp(Math.round(finite(inputRange.start)),0,total):0,end=inputRange?clamp(Math.round(finite(inputRange.end,total)),start,total):total,n=end-start;

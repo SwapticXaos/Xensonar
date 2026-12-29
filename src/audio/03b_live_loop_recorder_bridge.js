@@ -164,7 +164,7 @@ const __XenLoopRec=(()=>{
    await __ensureMaterialLibraryHydrated();
    const identity=__XenMetaSessions.prepareLoopRec();
    const eligible=intent=>intent?.ownerKey===identity.ownerKey;
-   const rows=new Map(bs().entries.filter(e=>e.sessionTake&&e.loopRecIntent?.state==='pending'&&eligible(e.loopRecIntent)).map(e=>[e.id,{entry:e}]));
+   const rows=/** @type {Map<string, any>} */ (new Map(bs().entries.filter(e=>e.sessionTake&&e.loopRecIntent?.state==='pending'&&eligible(e.loopRecIntent)).map(e=>[e.id,{entry:e}])));
    for(const /** @type {any} */ [id,t]of pending)if((t.ownerKey??t.session)===identity.ownerKey)rows.set(id,t);
    for(const [id,t]of rows){
     // Recheck after each await: navigation may have changed the live owner.

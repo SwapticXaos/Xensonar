@@ -149,10 +149,10 @@ const __XenCompactPcmV1 = (() => {
     return true;
   }
   const drain = gen => { for (;;) { const s = gen.next(); if (s.done) return s.value; } };
-  const sliceYield = () => new Promise(resolve => {
+  const sliceYield = () => /** @type {Promise<void>} */ (new Promise(resolve => {
     if (typeof MessageChannel === 'undefined') { setTimeout(resolve, 0); return; }
     const ch = new MessageChannel(); ch.port1.onmessage = () => { ch.port1.close(); resolve(); }; ch.port2.postMessage(0);
-  });
+  }));
   const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
   async function drainSliced(gen) {
     let t = now();
@@ -1110,7 +1110,7 @@ var __F350Donor=(()=>{
     if(transition){attacks.push({...transition,confidence:clamp((n.rms-before.rms)/n.rms,0,1)});lastAttack=n.center;}
    }
   }
-  for(const /** @type {any} */ n of nodes){const attack=attacks.find(a=>n.center>=a.start&&n.center<=a.end);if(attack){n.role='attack';n.attackStart=attack.start;n.attackEnd=attack.end;}else if(n.relativeLevel<.10)n.role='quiet';else if(n.id>1&&n.rms<nodes[n.id-2].rms*.72)n.role='release';}
+  for(const n of /** @type {any[]} */ (nodes)){const attack=attacks.find(a=>n.center>=a.start&&n.center<=a.end);if(attack){n.role='attack';n.attackStart=attack.start;n.attackEnd=attack.end;}else if(n.relativeLevel<.10)n.role='quiet';else if(n.id>1&&n.rms<nodes[n.id-2].rms*.72)n.role='release';}
   // Local marks follow local fundamental, including vibrato. No mark clock is
   // invented in unvoiced regions, and source marks never cross an excluded span.
   const filtered=new Float32Array(pcm.length);let lp=0,lp2=0;

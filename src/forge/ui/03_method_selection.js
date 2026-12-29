@@ -20,7 +20,9 @@ const __f35645PairedMethods = Object.freeze([
 
 /* xen-lazy:lab */
 
-/** @type {{ (): any; inFlight?: Promise<any> | null }} */
+/** The preparation that is running; everybody who asks meanwhile gets the same one.
+ * @type {Promise<any> | null} */
+__f3562EnsureDonor.inFlight = null;
 function __f3562EnsureDonor() {
   // The currently committed purple mask (or the last library donor) owns Donor preparation.
   // Deduplicate competing Play requests and allow cached exact-mask reuse in its resolver.

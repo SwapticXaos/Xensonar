@@ -9,6 +9,7 @@ function __xenMasterPcmWorkletModule() {
     constructor() {
       super();
       this.framesPerChunk = 8192;
+      /** @type {(Float32Array | null)[]} */
       this.pool=Array.from({length:8},()=>new Float32Array(this.framesPerChunk*2));
       this.block=this.pool.pop();
       this.position = 0;

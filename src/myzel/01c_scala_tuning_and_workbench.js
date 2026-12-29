@@ -1018,7 +1018,6 @@ function U6({
                                   children: [
                                     u.jsxs("button", {
                                       type: "button",
-                                      draggable: true,
                                       ...__quickProps("grid", se.value, se.label, {
                                         zone: "grid",
                                         start: (Qe) => ne(Qe, se.value),

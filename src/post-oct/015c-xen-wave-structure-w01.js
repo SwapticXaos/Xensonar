@@ -159,6 +159,7 @@
       const maxHz = Math.min(16000, sr * 0.46);
       const span = Math.log(maxHz / minHz);
       const binToBand = new Float32Array(K);
+      /** @type {number[][]} */
       const bandBins = Array.from({ length: NUM_FORMANT }, () => []);
       for (let k = 1; k < K; k++) {
         const hz = k * binHz;

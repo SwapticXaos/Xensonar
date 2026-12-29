@@ -119,7 +119,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
     if (path === "reply") sections.reverse();
     let span = 0;
     const beats = [];
-    for (const /** @type {any} */ section of sections) {
+    for (const section of /** @type {any[]} */ (sections)) {
       const w = section.window;
       section.base = span;
       if (path === "reply") beats.push(span);
@@ -171,7 +171,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
     const runs = [];
     let bytes = 0;
     for (const run of material.runs) {
-      for (const /** @type {any} */ section of sections) {
+      for (const section of /** @type {any[]} */ (sections)) {
         if (section.start >= run.endSample) break;
         const start = Math.max(section.start, run.startSample);
         const end = Math.min(section.end, run.endSample);

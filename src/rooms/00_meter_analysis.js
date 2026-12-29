@@ -151,7 +151,7 @@ function __xenMeterAnalysisFactory(){
   let best=null;for(let T=.09;T<=1.2;T*=1.01){for(const o of origins){const r=gridFit(peaks,T,o,t0,t1);if(!best||r.f>best.f+1e-9)best={T,origin:o,...r}}}
   /* triplet / swing material: the F-measure likes the PAIR of tatums (fewer empty grid points); if the half grid explains clearly
      more attacks (+15 points recall; straight material gains at most ~3), the half grid is the tatum */
-  if(best&&best.T/2>=.08){/** @type {{ f: number; recall: number; precision: number; T: number; origin: any; } | null} */ let h=null;for(const o of [best.origin,...origins]){const r=gridFit(peaks,best.T/2,o,t0,t1);if(!h||r.f>h.f)h={T:best.T/2,origin:o,...r}}
+  if(best&&best.T/2>=.08){let /** @type {{ f: number; recall: number; precision: number; T: number; origin: any; } | null} */ h=null;for(const o of [best.origin,...origins]){const r=gridFit(peaks,best.T/2,o,t0,t1);if(!h||r.f>h.f)h={T:best.T/2,origin:o,...r}}
    if(h.recall>=best.recall+.15)best={...h,halved:true}}
   return best;
  }

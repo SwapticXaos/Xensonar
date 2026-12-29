@@ -207,7 +207,10 @@ export interface WaveDspCapabilities {
 export interface WaveDspApi {
   readonly version: string;
   readonly capabilities: WaveDspCapabilities;
-  getRegistry(): Record<string, unknown>;
+  getRegistry(): Record<string, any>;
+  readonly registry?: Record<string, any>;
+  /** Choices of a node parameter that depend on the other parameters. */
+  graphOptions(type: string, key: string): any;
   render(
     request: Record<string, any>,
     options?: { signal?: AbortSignal; onProgress?: (progress: any) => void; [option: string]: any }

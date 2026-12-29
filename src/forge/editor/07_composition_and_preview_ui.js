@@ -2305,7 +2305,7 @@ async function __xenSfmlPrepareRawListeningBeforeGuard(requestedRoute) {
     __ForgeDonorRoutingF317.getSnapshot().phase === "idle" &&
     Vt.getSnapshot().phase !== "analyzing";
   if (!ready())
-    await new Promise((resolve, reject) => {
+    await /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
       let settled = false,
         timer = null,
         unsubscribeRouting = () => {},
@@ -2329,7 +2329,7 @@ async function __xenSfmlPrepareRawListeningBeforeGuard(requestedRoute) {
         30000
       );
       check();
-    });
+    }));
   const route = __f333Route(pe.getState());
   if (route !== "donor" && route !== "hybrid")
     throw Error(

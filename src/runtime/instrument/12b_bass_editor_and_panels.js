@@ -663,7 +663,6 @@ function uce({
                         "button",
                         {
                           type: "button",
-                          draggable: true,
                           ...__quickProps("bass", "preset:" + ce.value, ce.label),
                           onClick: () => {
                             _({});
@@ -727,7 +726,6 @@ function uce({
                               className: "relative",
                               children: u.jsxs("button", {
                                 type: "button",
-                                draggable: !0,
                                 onDragStart: (Be) => {
                                   (q.beginDrag({
                                     draggedId: ce.id,

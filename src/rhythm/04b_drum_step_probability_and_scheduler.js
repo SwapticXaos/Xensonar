@@ -41,6 +41,7 @@ function CPe(e = jT) {
       const ent = getEntry(i, s),
         f = Math.max(1, totalSteps | 0);
       if (ent.buckets && ent.bucketSteps === f) return ent;
+      /** @type {any[][]} */
       const buckets = Array.from({ length: f }, () => []);
       GT(ent.program, (ev) => {
         const ratio = ((ev.startRatio % 1) + 1) % 1,

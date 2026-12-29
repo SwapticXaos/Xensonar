@@ -1760,8 +1760,7 @@
       this._workRevSeq = 0;
       /** @type {PaintStroke | null} */
       this.stroke = null;
-      /** @type {{ x: number; y: number; shift: boolean; alt: boolean } | null} */
-      /** @type {import('../ts/wave/spectralPaint').PointerPoint | null} */
+      /** @type {import('../ts/wave/spectralPaint').HoverPoint | null} */
       this.hover = null;
       this.frame = 0;
       this._curFrame = 0;

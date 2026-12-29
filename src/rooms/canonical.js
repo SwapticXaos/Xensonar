@@ -466,7 +466,7 @@ function pfe(e){ch();const t=e??(n=>n);return P.useSyncExternalStore(XH,()=>t(lc
 function m0e(e){uh();const t=e??(n=>n);return P.useSyncExternalStore(mV,()=>t(Ei),()=>t(Ei))}
 function uL(e,t=[]){if(typeof e==="string"&&e.startsWith("entrophon:"))return entrophonFindInstrument(e)?.name??"Entrophon Instrument";return bW(e,t)?.label??e??"Sound"}
 function jye(e,t){return e.includes(`· ${t}`)?e:`${e} · ${t}`}
-function Gye(e=[],nodalComposer=null){const t=[...cL,...e.map(gW)];return _ye.map(n=>({...n,options:t.filter(/** @type {any} */ r=>r.groupId===n.id).sort((r,a)=>r.label.localeCompare(a.label)).map(r=>({id:r.id,label:jye(r.label,r.originLabel),hint:r.hint,originLabel:r.originLabel,baseHz:r.baseHz}))})).filter(n=>n.options.length>0).concat(nodalInstrumentMenu(nodalComposer))}
+function Gye(e=[],nodalComposer=null){const t=[...cL,...e.map(gW)];return _ye.map(n=>({...n,options:t.filter((/** @type {any} */ r)=>r.groupId===n.id).sort((r,a)=>r.label.localeCompare(a.label)).map(r=>({id:r.id,label:jye(r.label,r.originLabel),hint:r.hint,originLabel:r.originLabel,baseHz:r.baseHz}))})).filter(n=>n.options.length>0).concat(nodalInstrumentMenu(nodalComposer))}
 function c7(e){return typeof e=="string"&&(e===ag.carrierPink||e.startsWith(`${ag.carrierPink}:`))}
 function Tp(e){return l7(e)||c7(e)}
 function d7(e){return!!e&&(c7(e.trackId)||e.noteClass==="carrier-field"||e.noteClass==="carrier-fragment"||!!e.carrierIntegralField)}

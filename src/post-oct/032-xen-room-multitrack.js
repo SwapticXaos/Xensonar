@@ -487,7 +487,7 @@ function XenMultitrackRoom(){
   else if(e.key==='-'){const m=cyc(f.c);updClip(sel,{lenBeats:Math.max(step,len(f.c)-m),repeats:undefined},'Length '+Math.max(step,len(f.c)-m)+' beats')}};
  keyRef.current=onKey;
  /* ---- pointer: move (also across tracks), Alt = copy, edges = trim ---- */
- const trackAt=(x,y)=>{for(const el of document.elementsFromPoint(x,y)){const id=el.dataset?.lane;if(id)return id}return null};
+ const trackAt=(x,y)=>{for(const el of /** @type {HTMLElement[]} */ (document.elementsFromPoint(x,y))){const id=el.dataset?.lane;if(id)return id}return null};
  const pointerDown=(e,t,c)=>{if(e.button!==0)return;e.stopPropagation();setTrackSel(t.id);const edge=e.target.dataset?.edge||'move';
   if(e.shiftKey||e.ctrlKey||e.metaKey){/* toggle in the multi-selection */const cur=group.length>1?group:(sel?[sel]:[]),has=cur.includes(c.id),next=has?cur.filter(x=>x!==c.id):[...cur,c.id];setGroup(next);setSel(next.includes(c.id)?c.id:(next[0]||null));announce(next.length+' clips selected');return}
   if(!inGroup(c.id)){setGroup([]);setSel(c.id)}else setSel(c.id);

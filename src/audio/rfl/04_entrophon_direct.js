@@ -147,4 +147,4 @@ function __xenRflEntRetune(refs,now,ratio){
  return n;
 }
 globalThis.__XenRflEntrophonDirect=Object.freeze({stats:()=>({...__xenRflEntStats}),
- renderedFrequencies:()=>{/** @type {number[]} */ const out=[];for(const m of __xenRflEntLastSession?.cache.values()??[])for(const hz of m.keys())out.push(hz);return out.sort((a,b)=>a-b)}});
+ renderedFrequencies:()=>{const /** @type {number[]} */ out=[];for(const m of __xenRflEntLastSession?.cache.values()??[])for(const hz of m.keys())out.push(hz);return out.sort((a,b)=>a-b)}});

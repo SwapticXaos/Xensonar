@@ -1307,7 +1307,7 @@ const C6e = P.forwardRef(function (
                   phase: "start"
                 })
               ),
-              await new Promise((Yt) => window.requestAnimationFrame(() => Yt())),
+              await /** @type {Promise<void>} */ (new Promise((Yt) => window.requestAnimationFrame(() => Yt()))),
               await new Promise((Yt) => window.setTimeout(Yt, 0)));
             // A gesture or edit can arrive while the progress indicator is painting.
             if (!retryPrewarm.current || !an() || !Ce.isCurrentRequest(pt)) return;

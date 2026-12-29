@@ -1669,6 +1669,7 @@ function makeSpectralPaintCore(cfg){
      splits (inheriting age with a new independent vid), portamento bridging, noteLen, and energy flux.
      → {f0, w, vAmp, vid, age, noteLen, flux, onsets, notes, maxNotes} */
  function skeleton(tracks,frames,{maxNotes=4,minRel=.15}={}){
+  /** @type {[hz: number, level: number][][]} */
   const pts=Array.from({length:frames},()=>[]);
   for(const t of tracks)for(let i=0;i<t.f.length;i++){const m=t.m0+i;if(m>=0&&m<frames&&t.a[i]>0)pts[m].push([t.f[i],t.a[i]])}
   const gcd=(a,b)=>b?gcd(b,a%b):a;

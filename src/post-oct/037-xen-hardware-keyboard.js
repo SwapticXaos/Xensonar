@@ -203,7 +203,7 @@ const __XenHwKeyboard=(()=>{
   return out;
  }
  function emit(type,code,pos,key,shift){
-  try{/** @type {any} */ const ev=new KeyboardEvent(type,{code,key:key||'Unidentified',shiftKey:!!shift,bubbles:true,cancelable:true});if(type==='keydown'&&pos!==undefined)ev.__xenHwPos=pos;window.dispatchEvent(ev)}
+  try{const /** @type {any} */ ev=new KeyboardEvent(type,{code,key:key||'Unidentified',shiftKey:!!shift,bubbles:true,cancelable:true});if(type==='keydown'&&pos!==undefined)ev.__xenHwPos=pos;window.dispatchEvent(ev)}
   catch(e){if(stats.errors.length<5)stats.errors.push(String(e&&e.message||e).slice(0,120))}
  }
  const say=t=>{log.push(t);if(log.length>12)log.shift()};
@@ -298,7 +298,7 @@ const __XenHwKeyboard=(()=>{
   }
  }
  const equalBytes=(a,b)=>a?.length===b.length&&b.every((value,i)=>value===a[i]);
- function enqueueLumaSysex(bytes,{priority=false,coalesceKey=null,onAck=null,led=false}={}){
+ function enqueueLumaSysex(bytes,/** @type {{ priority?: boolean; coalesceKey?: string | null; onAck?: (() => void) | null; led?: boolean }} */ {priority=false,coalesceKey=null,onAck=null,led=false}={}){
   if(!bytes||!enabled||!cfg.luma.sysex||!sysexGranted||!lumaInput||!lumaOutput)return Promise.resolve(null);
   return new Promise(resolve=>{
    const item={bytes,board:bytes[4],cmd:bytes[5],retries:0,coalesceKey,onAck,led,priority,resolve};
@@ -463,7 +463,7 @@ const __XenHwKeyboard=(()=>{
   let count=0;
   const pending=new Set(txQueue.filter(item=>item.led).map(item=>item.coalesceKey));
   for(let pos=0;pos<280;pos++){
-   const {board,key}=boardKeyOf(pos);
+   const {board,key}=/** @type {{ board: number; key: number }} */ (boardKeyOf(pos));
    const [r,g,b]=keyColour(pos);
    if(ledCache.get(board+'_'+key)!==r+','+g+','+b||txInflight?.coalesceKey==='led_'+board+'_'+key||pending.has('led_'+board+'_'+key)){
     lumaSetKeyRgb(board,key,r,g,b);

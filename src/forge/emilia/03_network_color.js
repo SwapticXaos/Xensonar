@@ -33,7 +33,7 @@ function compileEmiliaNetworkColor(model,/** @type {any} */ character=null){
   if(!n)return base;
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
   const points=base.nodes.map(node=>model.nodes.find(p=>p.id===node.id));
-  const degree=Array(n).fill(0),dx=Array(n).fill(0),dy=Array(n).fill(0),links=Array.from({length:n},()=>[]);
+  const degree=Array(n).fill(0),dx=Array(n).fill(0),dy=Array(n).fill(0),/** @type {{ node: number; weight: number }[][]} */ links=Array.from({length:n},()=>[]);
   for(const e of base.edges){
     degree[e.a]+=e.weight;degree[e.b]+=e.weight;
     dx[e.a]+=e.weight*(points[e.b].x-points[e.a].x);dx[e.b]-=e.weight*(points[e.b].x-points[e.a].x);

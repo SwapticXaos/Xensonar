@@ -71,6 +71,14 @@ export interface PointerPoint {
   frameRaw: number;
 }
 
+/** Where the pointer rests while nothing is drawn, in client pixels. */
+export interface HoverPoint {
+  x: number;
+  y: number;
+  shift: boolean;
+  alt: boolean;
+}
+
 /** Channel 0 = left / mono, 1 = right. */
 export type PaintLane = number;
 

@@ -30,7 +30,7 @@ async function __xenAddWorkletModule(ctx,code,{preferDataOnFile=true}={}){
 function __xenRunBlobWorker({code,payload,transfer=[],signal,timeoutMs=240000,timeoutMessage='Background job timed out.',errorMessage='Background worker failed.',onProgress,name}){
  return new Promise((resolve,reject)=>{
   if(signal?.aborted){reject(new DOMException('Aborted','AbortError'));return}
-  /** @type {Worker|null} */ /** @type {Worker | null} */ let worker=null;
+  let /** @type {Worker | null} */ worker=null;
   /** @type {string|null} */ let url=null;
   /** @type {(()=>void)|null} */ let disposeWorker=null;
   /** @type {ReturnType<typeof setTimeout>|null} */ let timer=null;

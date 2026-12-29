@@ -353,7 +353,7 @@ function __CGeHydrated({
           throw Error(
             "Material Intake could not decode the editor audio. The previous source was preserved."
           );
-        await new Promise((resolve, reject) => {
+        await /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
           let frames = 0;
           const find = () => {
             const editor = editors().find(
@@ -431,7 +431,7 @@ function __CGeHydrated({
             requestAnimationFrame(find);
           };
           requestAnimationFrame(find);
-        });
+        }));
         request.resolve?.();
       })().catch((error) => request.reject?.(error));
       return true;

@@ -644,6 +644,7 @@ const dpe = () => {
 function hpe(e, t, n) {
   if (t._topologicalResonator) return t._topologicalResonator;
   if (!e || !n || typeof n.connect != "function") return null;
+  /** @type {{ osc: OscillatorNode; gain: GainNode; fmSends: GainNode[] }[]} */
   const r = [];
   for (let p = 0; p < 3; p += 1) {
     const f = e.createOscillator(),

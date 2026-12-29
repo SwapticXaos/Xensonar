@@ -237,7 +237,7 @@ let __forgeDonorDisplayCache=new WeakMap();
 /* Navigator one-shot selection lives outside the undoable musical project.
    Selection is a draft, never a second playback or sample library owner. */
 const __ForgeNavigatorSample=(()=>{
- const listeners=new Set();/** @type {Readonly<import('../../ts/forge/forgeState').NavigatorSampleState>} */ let state=Object.freeze({selection:null,busy:false,message:''});
+ const listeners=new Set();let /** @type {Readonly<import('../../ts/forge/forgeState').NavigatorSampleState>} */ state=Object.freeze({selection:null,busy:false,message:''});
  const snapshot=()=>state,subscribe=fn=>(listeners.add(fn),()=>listeners.delete(fn));
  function update(patch){state=Object.freeze({...state,...patch});for(const fn of listeners)fn()}
  function select(a,b){__f333StopNavigatorPreview();const source=pe.getState(),start=Math.max(0,Math.min(1,Math.min(a,b))),end=Math.max(0,Math.min(1,Math.max(a,b)));

@@ -391,7 +391,7 @@ function recSlice(cap,t0,latencyMs){const sr=cap.sampleRate,start=Math.round(t0*
  return cap.channels.map(c=>{if(start>=0)return c.slice(start);const o=new Float32Array(Math.max(0,n-start));o.set(c,-start);return o})}
 /* ---------- live engine (hot only while playing) ---------- */
 class Engine{
- constructor(){this.ctx=null;this.playing=false;this.voices=new Set();this.chains=new Map();this.timer=null;this.keys=new Set();this.segs=[];this.segSerial=0;this.project=null;this.lib=new Map();this.master=null;this.meter=null;this.sigs=new Map()}
+ constructor(){this.ctx=null;this.playing=false;this.voices=new Set();this.chains=new Map();this.timer=null;this.keys=new Set();this.segs=[];this.segSerial=0;this.project=null;this.lib=new Map();this.master=null;this.meter=null;this.sigs=new Map();this.metro=false;this.countIn=false}
  spb(){return 60/this.project.bpm}
  gainFor(t){const any=this.project.tracks.some(x=>x.solo);return (t.mute||(any&&!t.solo))?0:t.volume}
  sigOf(t,c){return t.id+'|'+c.materialId+'|'+c.startBeat+'|'+c.inBeat+'|'+clipLen(c,this.lib,this.project.bpm)+'|'+c.gain+'|'+c.fadeIn+(c.fadeInShape||'')+'|'+c.fadeOut+(c.fadeOutShape||'')+'|'+c.muted+'|'+c.fit+'|'+(c.sourceBpm||0)+'|'+(c.stretch||1)+'|'+(c.warp||'')+'|'+pitchCentsOf(c,t)+'|'+this.vkey(t,c)+'|'+fxShape(fxOf(t))+(isFrozen(this.project,t)?'|z':'')}
@@ -565,7 +565,8 @@ async function finishMix(channels,sr,finish){const core=/** @type {import('../ts
  after=after||core.loudness(work,sr);return {channels:work,before,after,gainDb,limited,target:finish.lufs}}
 const fmtDb=(v,unit)=>Number.isFinite(v)?v.toFixed(1)+' '+unit:'silent';
 /* MTW-01: all stems in ONE file: a store-only ZIP (WAV does not shrink, so no compression code is needed) */
-/** @type {{ (files: any): Blob; t?: Uint32Array }} */
+/** CRC table, built once. @type {Uint32Array | null} */
+zipStore.t=null;
 function zipStore(files){let crcT=zipStore.t;if(!crcT){crcT=zipStore.t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;crcT[i]=c>>>0}}
  const enc=new TextEncoder(),now=new Date(),dt=((now.getFullYear()-1980)<<9|(now.getMonth()+1)<<5|now.getDate()),tm=(now.getHours()<<11|now.getMinutes()<<5|now.getSeconds()>>1),parts=[],central=[];let at=0;
  for(const f of files){const name=enc.encode(f.name),data=f.bytes instanceof Uint8Array?f.bytes:new Uint8Array(f.bytes);let c=0xffffffff;for(let i=0;i<data.length;i++)c=crcT[(c^data[i])&255]^(c>>>8);c=(c^0xffffffff)>>>0;
@@ -678,7 +679,7 @@ function songPartsInClip(sp,inBeat,len,mb,a,nat,rev){const out={parts:/** @type 
  out.parts.sort((x,y)=>x.x0-y.x0);return out}
 /* MT-SONGPARTS-02: the parts as the Wave Editor gets them on "Edit in Wave Editor": seconds of the rendered clip */
 function songPartsForRender(sp,inBeat,len,mb,a,nat,rev,spb){const m=songPartsInClip(sp,inBeat,len,mb,a,nat,rev);if(!m.parts.length)return null;const t=x=>Math.round(x*spb*1000)/1000;
- return {v:1,durationSec:t(len),parts:m.parts.map(/** @type {any} */ p=>({s:t(p.x0),e:t(p.x1),l:p.l,...(p.n?{n:p.n}:{}),c:p.c,subs:(p.subs||[]).map(r=>({s:t(r.x0),e:t(r.x1),l:r.l,...(r.n?{n:r.n}:{}),c:r.c}))}))}}
+ return {v:1,durationSec:t(len),parts:m.parts.map((/** @type {any} */ p)=>({s:t(p.x0),e:t(p.x1),l:p.l,...(p.n?{n:p.n}:{}),c:p.c,subs:(p.subs||[]).map(r=>({s:t(r.x0),e:t(r.x1),l:r.l,...(r.n?{n:r.n}:{}),c:r.c}))}))}}
 function ClipParts({sp,inBeat,len,mb,ppb,a,nat,rev}){
  const m=P.useMemo(()=>songPartsInClip(sp,inBeat,len,mb,a,nat,rev),[sp,inBeat,len,mb,a,nat,rev]);if(!m.parts.length)return null;
  return u.jsxs('div',{className:'sp','aria-hidden':'true','data-xmt-songparts':sp.parts.map(q=>q.l).join(' '),children:[

@@ -557,7 +557,7 @@ function due(e) {
         pointer.cancel();
       }
       if (__XenBassGridPointer.begin(n, r, e.gameWidth, e.yFromFreq)) {
-        document.activeElement?.blur();
+        /** @type {HTMLElement | null} */ (document.activeElement)?.blur();
         return;
       }
       e.updateFocusCursor(n, r, "mouse");
@@ -583,7 +583,7 @@ function due(e) {
               },
               { once: !0 }
             ));
-          document.activeElement?.blur();
+          /** @type {HTMLElement | null} */ (document.activeElement)?.blur();
           return;
         }
       }
@@ -611,7 +611,7 @@ function due(e) {
         e.gameWidth,
         e.gameHeight
       );
-      document.activeElement?.blur();
+      /** @type {HTMLElement | null} */ (document.activeElement)?.blur();
     },
     onCanvasMouseUp: () => {
       if (__XenAvalanche.dragging()) {

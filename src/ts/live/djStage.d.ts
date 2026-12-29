@@ -20,3 +20,38 @@ export interface DeskScene {
   soloId: string | null;
   eqSnapshots: Record<string, DeckEqSnapshot>;
 }
+
+/** Everything the stage shows. Maps are keyed by the id of a lane. */
+export interface StageState {
+  expanded: boolean;
+  showTracks: boolean;
+  showBuses: Record<string, boolean>;
+  monitorMode: 'spectrum' | 'time' | string;
+  crateOpen: boolean;
+  crateTab: 'rack' | 'library' | string;
+  crateQuery: string;
+  libHydrated: boolean;
+  /** 0 = deck A … 1 = deck B */
+  crossfade: number;
+  curve: DeskScene['curve'];
+  fadeUnit: 'bars' | 'cycle' | 'sec' | string;
+  /** An automatic fade waits for the next bar of the room. */
+  quantizeFade: boolean;
+  armedFadeDir: string | number | null;
+  autoFadeDir: string | number | null;
+  linkEqMorph: boolean;
+  buses: Record<string, DeckBus>;
+  baseVolumes: Record<string, number>;
+  muted: Record<string, boolean>;
+  soloId: string | null;
+  scenes: (DeskScene | null)[];
+  /** −1 = none */
+  activeScene: number;
+  openEqKey: string | null;
+  openEqOwner: string;
+  eqExpanded: boolean;
+  eqCanvasHeight: number;
+  /** Four hot cue positions per lane, in beats. */
+  cues: Record<string, (number | null)[]>;
+  statusMsg: string;
+}

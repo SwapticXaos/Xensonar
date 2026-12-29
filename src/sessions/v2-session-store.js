@@ -458,7 +458,7 @@ function __xenM5ArchiveInspection(storage){
   if(placement&&typeof placement==='object'){
    const ids=[placement.primaryId,...(Array.isArray(placement.secondaryIds)?placement.secondaryIds:[])].filter(Boolean);
    for(const id of ids){if(typeof id==='string'&&!allowed.has('material\0'+id)&&results.conflicts.length<200&&
-    !results.conflicts.some(/** @type {any} */ c=>c.location===location&&c.kind==='material'&&c.id===id)){
+    !results.conflicts.some((/** @type {any} */ c)=>c.location===location&&c.kind==='material'&&c.id===id)){
     results.conflicts.push({location,sessionId:value.id??null,sessionName:value.name??null,kind:'material',id,
      reason:'Song material placement references absent item'});
    }}
@@ -601,7 +601,7 @@ function __XenM5ArchiveRescuePanel({onClose}){
    u.jsx('p',{children:'One or more song-performance references do not belong to their saved session. Select the incompatible references to remove. Only those references will be removed; actual Loop WAV assets, their owner sessions, Quick Rack and all other session contents stay intact.'}),
    u.jsx('p',{style:{color:'#ffb7a2'},children:__XenMetaSessions.snapshot().error||'Archive hydration failed.'}),
    u.jsx('p',{children:'Saved sessions: '+String(d.archive.savedCount??'unknown')+' · incompatible references: '+d.conflicts.length+' · structural errors: '+d.errors.length}),
-   ...d.conflicts.slice(0,200).map(/** @type {any} */ c=>u.jsx('label',{style:{display:'flex',gap:10,alignItems:'start',padding:'7px 4px',borderBottom:'1px solid #373848',cursor:'pointer'},children:[u.jsx('input',{type:'checkbox',checked:!!selected[key(c)],onChange:()=>toggle(c),style:{marginTop:4,width:18,height:18}}),u.jsx('span',{style:{overflowWrap:'anywhere'},children:(c.sessionName||c.location)+' · '+c.kind+' · '+c.id+' · '+c.reason})],key:key(c)})),
+   ...d.conflicts.slice(0,200).map((/** @type {any} */ c)=>u.jsx('label',{style:{display:'flex',gap:10,alignItems:'start',padding:'7px 4px',borderBottom:'1px solid #373848',cursor:'pointer'},children:[u.jsx('input',{type:'checkbox',checked:!!selected[key(c)],onChange:()=>toggle(c),style:{marginTop:4,width:18,height:18}}),u.jsx('span',{style:{overflowWrap:'anywhere'},children:(c.sessionName||c.location)+' · '+c.kind+' · '+c.id+' · '+c.reason})],key:key(c)})),
    d.errors.length>0&&u.jsx('p',{style:{color:'#ffb7a2'},children:'Structural errors are present. Manual reference removal is disabled; export the archive for review.'}),
    u.jsx('p',{style:{fontSize:13,color:'#f8dbad'},children:'Your browser storage is nearly full. M7 requires a downloaded external JSON backup, verified by re-selecting it below, instead of duplicating the archive in localStorage.'}),
    u.jsx('p',{style:{fontSize:12,color:'#b9bed7'},children:'Step 1: Export original archive + diagnosis (or use your existing M5/M6 archive-rescue JSON). Step 2: Select that downloaded file below. Step 3: Select all incompatible references and confirm. No WAV assets are deleted; other sessions and the Working Copy remain intact.'}),
@@ -933,7 +933,7 @@ function __createXenMetaSessionStore(storage,quick){
  }
  const bootSeed=safeSeed(storage.getItem(BOOTKEY));
  let dormant=!!bootSeed,bootSourcesRestored=false;
- let /** @type {import('../ts/live/sessionStore').SessionState} */ state=emptyState(),lastRaw=null,libraryDeletePending=false,readFailure=false;
+ let /** @type {import('../ts/live/sessionStore').SessionState} */ state=/** @type {any} */ (emptyState()),lastRaw=null,libraryDeletePending=false,readFailure=false;
  // D1: missing V2 + durable XenSonar user artifacts is NOT an empty archive.
  // Fail closed instead of populating an apparently blank Meta Menu and committing it.
  const hasPriorSessionFootprint=()=>[
@@ -946,7 +946,7 @@ function __createXenMetaSessionStore(storage,quick){
    const legacy=lastRaw===null?storage.getItem('xensonar.meta-sessions.v1'):null;
    if(lastRaw===null&&legacy===null&&hasPriorSessionFootprint())
     throw Error('Session archive key is missing but other session/Quick Rack data exists in this browser context. Writes are blocked; inspect or restore the original archive first.');
-   state=decodeV2(lastRaw??legacy);
+   state=/** @type {any} */ (decodeV2(lastRaw??legacy));
   }catch(error){readFailure=true;state={...state,error:'Session data could not be loaded; archive left untouched: '+error.message}}
  }
  // One replaceable working row uses the same project envelope as named songs.
@@ -2060,7 +2060,7 @@ function __createXenMetaSessionStore(storage,quick){
      const next=perf?clone(perf):{version:1,entries:[],sources:null};
      const i=next.entries.findIndex(e=>e.kind==='material'&&e.id===entryId);
      const base=i>=0?next.entries[i]:{kind:'material',id:entryId,eq:null};
-     const mix={volume:1,pan:0,pitch:0,att:0,nudgeMode:'granular',nudgeFeel:'soft',...(base.mix||{}),att:beats};
+     const mix={volume:1,pan:0,pitch:0,nudgeMode:'granular',nudgeFeel:'soft',...(base.mix||{}),att:beats};
      if(i>=0)next.entries[i]={...base,mix};else next.entries.push({...base,mix});
      return __xenSongPerformanceSafe(next,items);
     };

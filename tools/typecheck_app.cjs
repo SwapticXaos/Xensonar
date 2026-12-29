@@ -53,8 +53,8 @@ function bridgeText(manifest = readManifest()) {
 /** JSDoc writes import('../ts/x') relative to its own file; the joined program lies in src/. Line numbers stay the same. */
 const rebaseImports = (code, file) =>
   code
-    // The Forge module bundle brings its own `require`: these are its functions, not files on disk.
-    .replace(/\brequire\((?=['"]\.\/module-source\/)/g, '(require)(')
+    // The Forge bundles bring their own `require`: these are its functions, not files on disk.
+    .replace(/\brequire\((?=['"]\.{1,2}\/)/g, '(require)(')
     .replace(/\bimport\((['"])(\.{1,2}\/[^'"]+)\1\)/g, (all, quote, target) => {
     const from = path.posix.relative('src', path.posix.join(path.posix.dirname(file), target));
     return `import(${quote}./${from}${quote})`;

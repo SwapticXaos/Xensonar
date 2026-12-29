@@ -21,15 +21,3 @@ export interface BarHover {
   inHeader: boolean;
   dragging: boolean;
 }
-
-/** A held transport or trim button that keeps repeating. */
-export interface HoldRepeat {
-  action: string;
-  dir: number;
-  control: HTMLElement;
-  pointerId: number;
-  mods: { shiftKey: boolean; altKey: boolean };
-  fromRange: boolean;
-  start: number;
-  lastTick: number;
-}

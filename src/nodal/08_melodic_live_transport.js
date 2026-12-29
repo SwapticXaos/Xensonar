@@ -95,7 +95,7 @@ async function nodalStartMelodic(request) {
       session.playheadCallback?.(position / stepSec + (request.noteId ? noteOrigin / stepSec : 0));
       session.globalPlayheadCallback?.(Math.max(0, Math.min(1, position / Math.max(1e-4, duration))));
     };
-    const session = {token, ctx, master, stemBuffers: stems, stemGains: gains, trackPanners, stemSources: [],
+    const session = {token, ctx, master, stemBuffers: stems, stemGains: gains, trackPanners, stemSources: /** @type {AudioBufferSourceNode[]} */ ([]),
       totalDurationSec: request.loop ? duration : total, totalSteps: steps, stepDurationSec: stepSec, startTime, loopOffsetSec: 0,
       liveEnabledIds: new Set(composer.tracks.filter(t => t.enabled).map(t => t.id)), drumRenderRequest: JSON.parse(JSON.stringify(request)),
       drumMonitorExplicit: request.drumMonitorEnabled === true,

@@ -653,7 +653,7 @@ function aQe({
       anchorX: n,
       anchorY: r,
       fallbackMenuWidth: E,
-      repositionKeys: [M, e.id]
+      repositionKeys: /** @type {any[]} */ ([M, e.id])
     });
   return u.jsxs("div", {
     ref: t,

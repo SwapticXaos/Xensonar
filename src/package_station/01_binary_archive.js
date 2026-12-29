@@ -75,7 +75,7 @@ function __createXenPackageStation4(env=globalThis) {
  async function noticeStep(message){
   if(!isFramed()&&typeof env.alert==='function'){env.alert(message);return}
   if(!env.document)return;
-  await new Promise(resolve=>{
+  await /** @type {Promise<void>} */ (new Promise(resolve=>{
    const outer=env.document.createElement('div');outer.setAttribute('role','alertdialog');outer.setAttribute('aria-modal','true');
    outer.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#050b14e8;display:grid;place-items:center;color:#d5fcff;font:15px system-ui';
    const box=env.document.createElement('div');box.style.cssText='max-width:560px;padding:28px;border:1px solid #277c89;border-radius:18px;background:#08151f';
@@ -84,7 +84,7 @@ function __createXenPackageStation4(env=globalThis) {
    const ok=env.document.createElement('button');ok.type='button';ok.textContent='OK';ok.style.cssText='margin-top:14px;padding:9px 20px;background:#173841;color:#d5fcff;border:1px solid #3e818b;border-radius:8px;cursor:pointer';
    ok.onclick=()=>{outer.remove();resolve()};
    box.append(heading,text,ok);outer.append(box);env.document.body.append(outer);ok.focus();
-  });
+  }));
  }
  const crcTable=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
  function crc(bytes,c=0xffffffff){for(let i=0;i<bytes.length;i++)c=crcTable[(c^bytes[i])&255]^(c>>>8);return c>>>0}
@@ -278,7 +278,7 @@ function __createXenPackageStation4(env=globalThis) {
     case 'string':{integer(n.length);const parts=[];let len=0;while(len<n.length){const t=await token();check(t.t==='text'&&typeof t.v==='string'&&t.v.length>0,'Ungültiger Textblock.');len+=t.v.length;if(materialize)parts.push(t.v)}check(len===n.length,'Textlänge stimmt nicht.');return materialize?parts.join(''):null}
     case 'ref':check(refs.has(n.id),'Ungültige Objektbeziehung.');return refs.get(n.id);
    }
-   integer(n.id);check(!refs.has(n.id),'Doppelte Objektkennung.');/** @type {any} */ let out;
+   integer(n.id);check(!refs.has(n.id),'Doppelte Objektkennung.');let /** @type {any} */ out;
    if(n.t==='buffer'||n.t==='blob'||n.t==='file'){
     integer(n.size);binary+=n.size;const parts=[];out=n.t==='buffer'&&materialize?new Uint8Array(n.size):null;let pos=0;
     while(pos<n.size){const f=await r.next();check(f.tag===2&&f.bytes.length>0&&pos+f.bytes.length<=n.size,'Binärdaten unvollständig.');if(materialize){if(out)out.set(f.bytes,pos);else parts.push(new Blob([f.bytes]))}pos+=f.bytes.length}
@@ -910,11 +910,11 @@ function __createXenPackageStation4(env=globalThis) {
   const limit=32*1024*1024,parts=Math.ceil(src.size/limit);dialog.cancel.disabled=false;
   for(let i=0;i<parts;i++){
    checkAbort();const blob=await src.slice(i*limit,Math.min(limit,src.size-i*limit)),url=URL.createObjectURL(blob);
-   try{await new Promise((resolve,reject)=>{
+   try{await /** @type {Promise<void>} */ (new Promise((resolve,reject)=>{
     dialog.text.textContent='Save part '+(i+1)+' / '+parts+' · Select all parts together when importing.';
     const link=env.document.createElement('a');link.textContent='Save part '+(i+1)+' and continue';link.href=url;link.download=name+'.'+String(i+1).padStart(4,'0');link.style.cssText='display:block;margin:15px 0;color:#6de8ee';
     link.onclick=()=>{link.style.pointerEvents='none';setTimeout(()=>{link.remove();resolve()},1000)};dialog.actions.prepend(link);dialog.cancel.onclick=()=>{aborted=true;link.remove();reject(Error('Paketstation: Download abgebrochen.'))};
-   })}finally{URL.revokeObjectURL(url)}
+   }))}finally{URL.revokeObjectURL(url)}
   }
  }
  async function prepare(options={}){

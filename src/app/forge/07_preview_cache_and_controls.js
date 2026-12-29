@@ -2148,7 +2148,8 @@ function kB(e) {
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
-/** @type {{ (e: any, region: any, rgbaOut?: any): any; _kBLut?: Uint8Array }} */
+/** @type {Uint8Array | null} */
+__F33NativeFrame._kBLut = null;
 function __F33NativeFrame(e, region, rgbaOut) {
   const t = e.canvas.getContext("2d");
   if (!t) return;

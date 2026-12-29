@@ -232,7 +232,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
       textureFrames = 0,
       resets = 0,
       lostBins = 0;
-    for (const /** @type {any} */ run of material.runs) {
+    for (const run of /** @type {any[]} */ (material.runs)) {
       check(options);
       const count = run.endSample - run.startSample;
       const pitchNodes = (model.atlas?.nodes ?? [])

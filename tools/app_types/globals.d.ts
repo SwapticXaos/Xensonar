@@ -28,6 +28,8 @@ interface AudioBufferSourceNode {
 interface GainNode {
   __fadingOut?: boolean;
   __f49PreviewMaster?: any;
+  /** Equalizer of the lane this gain belongs to. */
+  __xenEQDevice?: any;
 }
 interface AudioBuffer {
   /** Start of a repaired loop copy inside the recording, in seconds. */
@@ -54,6 +56,13 @@ interface Error {
   reason?: any;
   stage?: string;
   materialId?: string;
+}
+interface MediaRecorder {
+  __xenInputChannelCount?: number;
+}
+interface KeyboardEvent {
+  /** Key position of a hardware keyboard that plays through this event. */
+  __xenHwPos?: number;
 }
 interface Navigator {
   readonly deviceMemory?: number;

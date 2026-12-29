@@ -235,7 +235,7 @@ async function EF(e) {
   __xenM6Invalidate();
   const store = await AS("readwrite"),
     tx = store.transaction;
-  await new Promise((resolve, reject) => {
+  await /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error ?? new Error("Failed to commit melodic sample"));
     tx.onerror = () => reject(tx.error ?? new Error("Failed to save melodic sample"));
@@ -245,7 +245,7 @@ async function EF(e) {
     } catch (error) {
       reject(error);
     }
-  });
+  }));
   __xenM6Invalidate(true);
 }
 async function Ij(e, t) {
@@ -358,7 +358,7 @@ function __xenM6OpenSidecar() {
   return __xenM6Meta.sidecarOpen;
 }
 function __xenM6SidecarTransaction(db, stores, apply) {
-  return new Promise((resolve, reject) => {
+  return /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
     let tx;
     try {
       tx = db.transaction(stores, "readwrite");
@@ -370,7 +370,7 @@ function __xenM6SidecarTransaction(db, stores, apply) {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("metadata-sidecar write failed"));
     tx.onabort = () => reject(tx.error ?? new Error("metadata-sidecar transaction aborted"));
-  });
+  }));
 }
 async function __xenM6PersistMetadata(rows, epoch) {
   if (epoch !== __xenM6Meta.epoch || (typeof document !== "undefined" && document.hidden)) return;
@@ -512,7 +512,7 @@ async function mg(e, t) {
   const store = await AS("readwrite");
   /** @type {any} */
   let updated;
-  await new Promise((resolve, reject) => {
+  await /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
     const tx = store.transaction;
     if (!tx) {
       reject(new Error("Sample update transaction unavailable"));
@@ -578,7 +578,7 @@ async function mg(e, t) {
       } catch {}
       reject(error);
     }
-  });
+  }));
   __xenM6Invalidate(true);
   pw({ reason: "update", sampleId: updated.id, name: updated.name });
   return fw(updated);
@@ -612,7 +612,7 @@ async function __xenP24SampleDeleteStrict(id) {
   if (!row) return false;
   // Promotion is durable before removing the last sample-owned audio copy.
   await __F3569SampleDonor.detachBeforeSampleDelete(id);
-  await new Promise((resolve, reject) => {
+  await /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
     let tx;
     try {
       tx = db.transaction(by, "readwrite");
@@ -623,7 +623,7 @@ async function __xenP24SampleDeleteStrict(id) {
     } catch (e) {
       reject(e);
     }
-  });
+  }));
   __xenM6Invalidate(true);
   BP.delete(id);
   pw({ reason: "delete", sampleId: id });

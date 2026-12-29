@@ -144,13 +144,13 @@ function tK(args) {
 async function __forgePolytraceCooperative(args, /** @type {import('../../ts/runtime/job').JobControl} */ {onProgress, check = () => {}} = {}) {
     const frames = __forgePolytraceFrames(args);
     let lastYield = performance.now(), /** @type {MessageChannel | null} */ channel = null;
-    const yieldToUI = () => new Promise(resolve => {
+    const yieldToUI = () => /** @type {Promise<void>} */ (new Promise(resolve => {
         if (typeof MessageChannel === 'function') {
             channel ??= new MessageChannel();
             channel.port1.onmessage = () => resolve();
             channel.port2.postMessage(null);
         } else setTimeout(resolve, 0);
-    });
+    }));
     try {
         for (;;) {
             check();

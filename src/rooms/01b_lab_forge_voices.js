@@ -103,7 +103,7 @@ function createForgeVoicesDSP(){
   for(const ev of events){const len=Math.max(1e-4,ev.endSec-ev.startSec),n=Math.min(64,ev.pitch.length);let sum=0,wt=0,lo=Infinity,hi=-Infinity,first=null,last=null;
    for(let i=0;i<n;i++){const u=n===1?0:i/(n-1),g=curve(ev.gain,u);if(g<=1e-4)continue;const l=Math.log(audibleHz(curve(ev.pitch,u),sr));sum+=l*g;wt+=g;if(l<lo)lo=l;if(l>hi)hi=l;if(first===null)first=l;last=l}
    if(!(wt>0))continue;const weight=wt/n*len;if(hi-lo<=steady)pts.push([sum/wt,weight]);else pts.push([first,weight/2],[last,weight/2])}
-  pts.sort((a,b)=>a[0]-b[0]);const tones=[],tol=12/1200*LN2;
+  pts.sort((a,b)=>a[0]-b[0]);const /** @type {{ log: number; weight: number }[]} */ tones=[],tol=12/1200*LN2;
   for(const [l,wt] of pts){const t=tones[tones.length-1];if(t&&l-t.log/t.weight<tol){t.log+=l*wt;t.weight+=wt}else tones.push({log:l*wt,weight:wt})}
   return tones.map(t=>({hz:Math.exp(t.log/t.weight),weight:t.weight})).sort((a,b)=>b.weight-a.weight).slice(0,12).sort((a,b)=>a.hz-b.hz);
  }

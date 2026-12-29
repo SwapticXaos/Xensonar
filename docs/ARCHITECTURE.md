@@ -121,6 +121,24 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
 - **IndexedDB catalog:** `XEN_IDB_CATALOG` (`src/ts/runtime/versionedStore.ts`) lists every database with its version, stores and desktop mirroring. `node tools/idb_inventory.cjs` derives the real schemas from the source; `tests/ts_audit_hardening.test.cjs` fails when the two differ, so a new database needs a catalog row.
 - **Capability surface & binding audit (TS-MOD-49):** `src/ts/runtime/capabilityRegistry.ts` provides a reversible, zero-DOM `CapabilityRegistry` (`__XenRuntimeHygiene.capabilities()`) and `probeRuntimeEnvironment()` (`__XenRuntimeHygiene.environmentReport()`) backed by passive AudioWorklet/Blob-Worker load telemetry in `src/startup/02_runtime_hygiene.js`. Pure capabilities (`tuning.resolveStep`, `tuning.buildGrid`, `worlds.buildExportV1`, `forge.listProceduralStamps`, `room.handoff`, `runtime.probeEnvironment`) are directly discoverable and invocable by humans, tests, and future harnesses without forcing room rewrites. Run `node tools/binding_audit.cjs` (or `--json`) for an empirical inventory of global ownership, runtime hard-bindings, and room-vs-TS unbinding leverage.
 - **Whole-app type check (TS-APP-01):** `tools/typecheck_app.cjs` (`npm run typecheck:app`, also in `npm test`) checks the main bundle and all rooms as one program. Calls from JavaScript into `__XenTs_*` modules must fit; `src/ts/tsBridge.d.ts` is generated from `source-manifest.json` (`--write-bridge` after adding a module). Other findings are counted per file in `tools/app_types/baseline.json` and may only go down.
+- **Structure map (TS-APP-02):** what the JavaScript passes around has a name in a `.d.ts` file next to the contracts of its area. The files hold types only; the build drops them and every JSDoc comment, so an annotation never changes `index.html`.
+
+  | Area | File in `src/ts/` | Structures |
+  | --- | --- | --- |
+  | Spectral Paint | `wave/spectralPaint.d.ts` | analysis → layout → session (layers, render) → stroke; harmony voices |
+  | Wave Editor | `wave/waveEditor.d.ts`, `wave/waveStructure.d.ts`, `wave/wave.d.ts` | edit operation, rhythm steps, band levels, core and DSP API |
+  | Drums | `live/drumMachine.d.ts` | grid, selection, live edit |
+  | Library | `live/materialLibrary.d.ts` | sound and beat entries |
+  | Sessions | `live/sessionStore.d.ts` | open work → saved palette → archive |
+  | DJ Mix Stage | `live/djStage.d.ts` | stage state, stored mixes, deck EQ |
+  | Lane output | `live/laneChain.d.ts` | source → pitch → gain → pan → EQ → bus |
+  | Recorders | `live/recording.d.ts` | phase, spill-over to disk, stem taps |
+  | Spectral Forge | `forge/forgeState.d.ts` | source → figure → preview, Navigator selection, stamps |
+  | Nodal | `nodal/nodalVoice.d.ts` | sounding voice, hold capture |
+  | Package Station | `runtime/packageStation.d.ts` | archive scope, plan, visitor, undo |
+  | Jobs | `runtime/job.d.ts` | signal, check, progress; worker job; field compile request |
+
+  Extra fields the app puts on browser objects (`AudioBufferSourceNode.__fade` …) are listed in `tools/app_types/globals.d.ts`.
 - **Shadow validation:** Room boundaries compare live data with the TypeScript contracts and record the result without changing it. Read it in DevTools with `__XenRuntimeHygiene.boundaryShadow()`. The main bundle is a module: a name that other code reads through `globalThis` must be assigned there explicitly.
 - **Package Station / Eye:** Export/import user workspaces as `.xenpack` archives, inspect stored assets, and delete selectively while protecting referenced/shared assets.
 - **Visual & Diagnostic Adapters:** Startup diagnostics, Power Trace, Spectral Visuals, LCR Collector, Sound Path Inspector. Keep read-only diagnostics strictly out of the audio hot path.

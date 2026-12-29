@@ -702,12 +702,12 @@
       let fresh = false;
       if (this.source?.sourceAsset !== options.source.sourceAsset) {
         if (this.committedAsset === options.source.sourceAsset) {
-          this.staleSourceAssets?.clear();
+          this.staleSourceAssets.clear();
           this.source = options.source;
-        } else if (this.staleSourceAssets?.has(options.source.sourceAsset)) {
+        } else if (this.staleSourceAssets.has(options.source.sourceAsset)) {
           /* Ignore stale pre-commit React render echoes before onCommit flushes so we never revert committed audio or wipe Undo history. */
         } else {
-          this.staleSourceAssets?.clear();
+          this.staleSourceAssets.clear();
           this.committedAsset = null;
           this.abort();
           this.stopAudio();
@@ -747,7 +747,7 @@
           this.paint?.docChanged();
         }
       } else if (this.committedAsset && this.committedAsset === options.source.sourceAsset) {
-        this.staleSourceAssets?.clear();
+        this.staleSourceAssets.clear();
       }
       let activeSelectionChanged = false;
       if (this.doc && options.selection) {
@@ -1317,7 +1317,6 @@
         this.pendingOutgoingRange = { ...result.selection.fineLoopRange };
       }
       if (this.source?.sourceAsset && this.source.sourceAsset !== result.source.sourceAsset) {
-        this.staleSourceAssets ||= new Set();
         this.staleSourceAssets.add(this.source.sourceAsset);
         if (this.staleSourceAssets.size > 16)
           this.staleSourceAssets.delete(this.staleSourceAssets.values().next().value);

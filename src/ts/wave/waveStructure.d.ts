@@ -19,21 +19,6 @@ export interface RhythmStep {
   [measurement: string]: any;
 }
 
-/** One cell of the target plan: which step of the source it takes and how. */
-export interface PlanCell {
-  a: number;
-  b: number;
-  guideStart: number;
-  guideEnd: number;
-  mode: string;
-  level: number;
-  /** Source step; -1 = rest. */
-  index: number;
-  repeats: number;
-  reverse: boolean;
-  [detail: string]: any;
-}
-
 /** Level of one band in a stretch of audio; `cut` and `eq` are the correction. */
 export interface BandMeasure {
   level: number;

@@ -223,6 +223,7 @@ const __xenDrumEchoEvenGrid = {
   cuts: Array.from({ length: 17 }, (_, i) => i / 16),
   shifted: false
 };
+/** @type {{ key: any; grid: { seg: number; cuts: number[]; shifted: boolean } }} */
 let __xenDrumEchoGridCache = { key: null, grid: __xenDrumEchoEvenGrid };
 function __xenDrumEchoGrid() {
   try {

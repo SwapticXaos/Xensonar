@@ -2309,7 +2309,6 @@ function pce({
                                 className: "relative",
                                 children: u.jsxs("button", {
                                   type: "button",
-                                  draggable: !0,
                                   onDragStart: (V) => {
                                     (L.beginDrag({
                                       draggedId: T.id,

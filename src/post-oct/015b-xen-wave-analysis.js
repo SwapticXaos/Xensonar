@@ -157,7 +157,7 @@ function __audioAnalysisFactory(tools,carrier) {
   function smooth(H,tol){const L=H.length,t=Math.max(1,Math.floor(tol)),K=new Float64Array(L);for(let i=0;i<L;i++){let s=0;for(let d=-t;d<=t;d++)s+=H[(i+d+L)%L]*(1-Math.abs(d)/(t+1));K[i]=s;}return K;}
   function fitSystems(obs,total){
     const folded=new Map(),kernels=new Map(),out=[];
-    for(const /** @type {any} */ sys of SYSTEMS){
+    for(const sys of /** @type {any[]} */ (SYSTEMS)){
       const tol=tolOf(sys),t=Math.max(1,Math.floor(tol));let H=folded.get(sys.period);if(!H){H=fold(obs,sys.period);folded.set(sys.period,H);}
       const key=sys.period+':'+t;let K=kernels.get(key);if(!K){K=smooth(H,tol);kernels.set(key,K);}
       const L=K.length,maxOff=sys.just?L:Math.ceil(sys.period/sys.n),g=sys.grid.map(Math.round);let bf=-1,bo=0;

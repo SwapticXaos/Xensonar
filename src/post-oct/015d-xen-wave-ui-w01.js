@@ -768,6 +768,12 @@
   class Editor {
     constructor(options) {
       this.options = options;
+      /** Assets this editor has replaced: the host may still hand one of them back.
+       * @type {Set<any>} */
+      this.staleSourceAssets = new Set();
+      /** Revision last handed over to the Multitrack; nothing to save while the document still has it.
+       * @type {number | undefined} */
+      this.cleanRevision = undefined;
       /* UNDO-MASK-01: mask / Taktometer steps of the host join this editor's Undo; each remembers how many audio edits existed then, so one Undo walks back in the order of the actions */ this.maskUndo =
         [];
       this.onMaskUndoPush = () => {

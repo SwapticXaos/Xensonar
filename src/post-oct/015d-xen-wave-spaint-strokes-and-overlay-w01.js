@@ -77,7 +77,7 @@
   const abort=()=>{cleanup();this.cloneTrace=null;this.requestDraw()};
   const move=e=>{if(e.pointerId!==id||!this.cloneTrace)return;e.stopPropagation();const pts=this.cloneTrace.pts,last=pts[pts.length-1];
    if(Math.hypot(e.clientX-last.x,e.clientY-last.y)<3)return;const g=this.geometry(e.clientX,e.clientY,this.cloneTrace.lane);pts.push({x:e.clientX,y:e.clientY,frame:g.frame,u:g.u});
-   this.hover={...(this.hover||{}),x:e.clientX,y:e.clientY};this.requestDraw()};
+   this.hover={shift:false,alt:false,...(this.hover||{}),x:e.clientX,y:e.clientY};this.requestDraw()};
   const up=e=>{if(e.pointerId!==id)return;e.stopPropagation();cleanup();
    const tr=this.cloneTrace;this.cloneTrace=null;
    if(!tr||e.type!=='pointerup'){this.requestDraw();return}

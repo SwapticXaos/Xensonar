@@ -414,7 +414,11 @@ function loadModule(ctx){let job=moduleReady.get(ctx);if(job)return job;
 
 /* Live engine: created on the first note, removed when the room closes. Slider moves are coalesced to one message per frame. */
 class PsyEngine{
- constructor(options){this.visual=!options||options.visual!==false;this.ctx=null;this.node=null;this.out=null;this.anL=null;this.anR=null;this.split=null;this.starting=null;this.pending=new Map();this.raf=0;this.queue=[];this.params=defaultParams();this.res=[220];this.closed=false}
+ constructor(options){this.visual=!options||options.visual!==false;this.ctx=null;this.node=null;this.out=null;this.anL=null;this.anR=null;this.split=null;this.starting=null;this.pending=new Map();this.raf=0;this.queue=[];this.params=defaultParams();this.res=[220];this.closed=false;
+  /** Lane of the Live Room this engine plays for; none in Room V. @type {string | undefined} */
+  this.lane=undefined;
+  /** @type {number | undefined} */
+  this.laneGain=undefined}
  async ensure(){if(this.node)return this.node;if(this.starting)return this.starting;
   this.starting=(async()=>{const bridge=/** @type {any} */ (__xenMultitrackBridge.current);if(!bridge)throw Error('The audio bridge is not ready: open the Live Room once.');
    const ctx=await bridge.ensureAudioReady();await loadModule(ctx);if(this.closed)throw Error('Room closed.');

@@ -49,6 +49,8 @@ export interface ForgeStoreState {
   preparedFigureKey: string | null;
   preparedFigureRenderVersion: string | null;
   preparedFigureCacheHit: boolean | null;
+  /** What is sounding or being rendered to be heard. */
+  auditionKind?: string | null;
   error: any;
 }
 

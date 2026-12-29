@@ -1437,7 +1437,7 @@ const __XenWheel = (() => {
     if (state.mode === "Melodic Loop") hS();
   };
   function spin() {
-    return new Promise((resolve, reject) => {
+    return /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
       const random = Math.random,
         start = Math.floor(random() * 8),
         target = Math.floor(random() * 8);
@@ -1470,7 +1470,7 @@ const __XenWheel = (() => {
         timer = setTimeout(step, 44 + progress * progress * 310 + random() * 24);
       };
       step();
-    });
+    }));
   }
   function run(action) {
     if (state.busy || modeTransition) return Promise.resolve();

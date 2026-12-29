@@ -13,6 +13,7 @@ function __f347DonorFieldFactory(){
   const featureWeights=Object.freeze([1.5,1,1,.8,.8,.8,.35]);
   const distance=(a,b)=>a.reduce((s,v,i)=>s+(v-b[i])**2*featureWeights[i],0);
   function membersByAssignment(entries,assignments,count){
+    /** @type {any[][]} */
     const groups=Array.from({length:count},()=>[]);
     for(let i=0;i<entries.length;i++)groups[assignments[i]].push(entries[i]);
     return groups;

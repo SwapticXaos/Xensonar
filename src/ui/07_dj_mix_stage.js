@@ -46,6 +46,7 @@ const __XenDjStage = (() => {
     if (Number.isFinite(h) && h >= 100 && h <= 380) savedEqHeight = Math.round(h);
   } catch {}
 
+  /** @type {import('../ts/live/djStage').StageState} */
   let state = {
     expanded: false,
     showTracks: true,

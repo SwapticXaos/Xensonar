@@ -1259,7 +1259,6 @@ function T4({
                             className: "relative",
                             children: u.jsxs("button", {
                               type: "button",
-                              draggable: !re.sessionTake,
                               onDragStart: (Re) => {
                                 if (re.sessionTake) {
                                   Re.preventDefault();

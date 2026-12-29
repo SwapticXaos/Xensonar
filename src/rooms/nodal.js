@@ -59,7 +59,7 @@
     const entry = __XenNodalLibrary.save(instrument),
       preset = "nodal:" + entry.id + "@" + entry.revision;
     const state = EQ() ?? Oqe({ initialSession: null, externalLogicView: "melodic" }),
-      composer = $n(state.loopComposer),
+      composer = /** @type {any} */ ($n(state.loopComposer)),
       trackId =
         "nodal-track-" + Date.now().toString(36) + "-" + (++__NodalTransferSequence).toString(36);
     composer.nodalInstruments = { ...composer.nodalInstruments, [preset]: entry.instrument };
