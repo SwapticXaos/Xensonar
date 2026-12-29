@@ -4,6 +4,8 @@
      └─ compile() →  NodalPlan: what the synthesis kernel runs. Nodes became programs, couplings became matrices.
    `normalize()` is the only way to an instrument, `compile()` the only way to a plan; both results are frozen. */
 
+import type { LocalFieldState } from '../runtime/localFieldCurves';
+
 export type NodalRole = 'sub' | 'resonator' | 'formant' | 'fold' | 'drive' | 'tilt';
 export type NodalExcitationKind = 'impulse' | 'tone' | 'breath';
 export type NodalWave = 'sine' | 'triangle' | 'saw' | 'hollow' | 'pulse';
@@ -61,8 +63,8 @@ export interface NodalArticulation {
   releaseSec: number;
   durationSec: number;
   /** Drawn curves over the length of the note. */
-  volumeEnvelope: any;
-  pitchEnvelope: any;
+  volumeEnvelope: LocalFieldState | null;
+  pitchEnvelope: LocalFieldState | null;
 }
 
 export interface NodalInstrument {
@@ -83,4 +85,6 @@ export interface NodalInstrument {
   /** Pairs coupled with the opposite sign. */
   edgePolarities: NodalEdge[];
   previewRatios: string[];
+  /** Never there: couplings follow from places and radii, see NodalPlan.edges. The report of the Live Room asks for it. */
+  edges?: undefined;
 }

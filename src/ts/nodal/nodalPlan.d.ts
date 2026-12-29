@@ -31,9 +31,15 @@ export interface NodalProgram {
   excitationSeed: number;
   /** How strongly its wave drives each mode. */
   modeColor: number[];
-  /** Its wave in six bandwidths (1, 2, 4 … 32 harmonics), 1025 samples each. */
-  bank: Float32Array[];
+  bank: WaveBank;
 }
+
+/** A wave in six bandwidths (1, 2, 4 … 32 harmonics), 1025 samples each. Lists of numbers as the compiler makes them,
+    Float32Arrays in a plan that has gone through the worker. */
+export type WaveBank = (number[] | Float32Array)[] & {
+  /** Level of the 32 harmonics; only the compiler has it. */
+  harmonics?: number[];
+};
 
 /** A coupling between the nodes `a` and `b` (places in `nodes`). */
 export interface NodalCoupling {

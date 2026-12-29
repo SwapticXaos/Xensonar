@@ -699,7 +699,7 @@ function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.N
     dryExcitation[i]=p.excitation;dryPickup[i]=p.pickup;dryPosition[i]=p.x-.5;dryNoiseStep[i]=.03+p.brightness*.2;
   }
   const /** @type {Float32Array[]} */ dryTableA=Array(n),/** @type {Float32Array[]} */ dryTableB=Array(n);
-  function selectDryTables(){for(let i=0;i<n;i++)if(dryKind[i]===0){const banks=plan.nodes[i].bank,index=mips[i];dryTableA[i]=banks[index];dryTableB[i]=banks[Math.min(5,index+1)];}}
+  function selectDryTables(){for(let i=0;i<n;i++)if(dryKind[i]===0){const banks=/** @type {Float32Array[]} */ (plan.nodes[i].bank),index=mips[i];dryTableA[i]=banks[index];dryTableB[i]=banks[Math.min(5,index+1)];}}
   const levels=[1,2,4,8,16,32],tableSize=1024;
   const hasDryImpulse=template?.hasDryImpulse??plan.nodes.some(node=>node.kind==='impulse');
   // Packed immutable modal coefficients: no band/node object traversal inside

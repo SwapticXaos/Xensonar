@@ -35,7 +35,7 @@ function nodalRestoreComposerSession() {
    status:'Melodic IndexedDB unreadable; existing data protected. Export before recovery.'};
  }
 }
-function useNodalNavigation(/** @type {import('../ts/runtime/react').ReactApi} */ react, callbacks) {
+function useNodalNavigation(/** @type {import('../ts/runtime/react').ReactApi} */ react, /** @type {{ openMelodic: () => void, openDesigner: (request: any) => void }} */ callbacks) {
   const latest = react.useRef(callbacks); latest.current = callbacks;
   react.useEffect(() => {
     const melodic = () => latest.current.openMelodic(), designer = event => latest.current.openDesigner(event.detail);
