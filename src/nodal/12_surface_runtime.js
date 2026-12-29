@@ -62,7 +62,11 @@ function nodalImpactPreparationOrder(agents,prediction,baseSpeed,sectorAngle){
 function xenNodalHoldProcessorFactory(){
   class XenNodalHoldPCMProcessor extends AudioWorkletProcessor{
     constructor(){
-      super();/** @type {Map<string, import('../ts/nodal/holdPcmTrial').HoldTemplate>} */ this.templates=new Map();/** @type {Map<string, import('../ts/nodal/holdPcmTrial').HoldReaderVoice>} */ this.voices=new Map();/** @type {import('../ts/nodal/holdPcmTrial').HoldReaderEvent[]} */ this.queue=[];this.totalBytes=0;
+      super();
+      /** @type {Map<string, import('../ts/nodal/holdPcmTrial').HoldTemplate>} */ this.templates=new Map();
+      /** @type {Map<string, import('../ts/nodal/holdPcmTrial').HoldReaderVoice>} */ this.voices=new Map();
+      /** @type {import('../ts/nodal/holdPcmTrial').HoldReaderEvent[]} */ this.queue=[];
+      this.totalBytes=0;
       this.counts={triggers:0,retired:0,missed:0,missing:0,peakReaders:0,mutedSampleFrames:0,late:0,expired:0,released:0};
       this.port.onmessage=ev=>this.message(ev.data);
     }

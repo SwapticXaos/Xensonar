@@ -1,7 +1,12 @@
 const __NodalDraftKey = 'xensonar.nodal.sounddesigner.v1';
+// A NodalInstrument (PendingDesign in soundDesigner.d.ts); any, because src/rooms/nodal.js that takes it is not described yet.
+/** @type {any} */
 let __NodalPendingDesign = null;
+/** @type {import('../ts/nodal/soundDesigner').DesignerDraft | null} */
 let __NodalSessionDraft = null;
+/** @type {import('../ts/nodal/soundDesigner').PendingDesign['target']} */
 let __NodalPendingEditTarget = null;
+/** @type {import('../ts/nodal/soundDesigner').PendingDesign['libraryEntry']} */
 let __NodalPendingLibraryEntry = null;
 const __NodalOrgans = {sub: {label: 'Sub', color: '#eead79', glyph: '∿'}, resonator: {label: 'Resonator', color: '#78d9d0', glyph: '◎'}, formant: {label: 'Formant', color: '#d8b2e8', glyph: '◖'}, fold: {label: 'Fold', color: '#ff8e83', glyph: '⋀'}, drive: {label: 'Drive', color: '#e4bc6b', glyph: '◈'}, tilt: {label: 'Tilt', color: '#a4c7f0', glyph: '╱'}};
 function __xenNodalOrganSigil(/** @type {import('../ts/runtime/react').ElementFactory} */ h, role, color) {
@@ -65,6 +70,7 @@ function nodalOpenStarter(id='prism') {
 }
 /* NODAL-FACTORY-01: the built-in Nodal starter sounds (Prism, Ember, Hollow, Filament, Reed, Obsidian, troodle) as read-only factory sounds with a key and no revision,
    like nodal:factory:troodle: resolved by key, never stored in a song bank, available in the Melodic Loop sound menu and the library manager. */
+/** @type {Map<string, Xen.NodalInstrument>} */
 const __xenNodalFactoryCache = new Map();
 function __xenNodalFactoryInstrument(key) {
   const match = typeof key === 'string' && /^nodal:factory:([a-z0-9-]+)$/.exec(key);

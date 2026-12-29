@@ -228,7 +228,9 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
           this.nodalPhaseCoefficients[j*4+k]=(t-1)/(t+1);
         }
       }
-      /** @type {Map<string, import('../ts/nodal/nodalVoice').PlanBank>} */ this.plans = new Map(); /** @type {(import('../ts/nodal/nodalVoice').VoiceSlot | null)[]} */ this.slots = Array(this.maxVoices).fill(null); /** Slots from here on are free. */ this.slotEnd=0;this.hasRetired=false;this.cost = 0; this.running = true;this.reclaimNeed=0;this.reclaimUntil=0;this.quietTailMinimumBlocks=Math.max(8,Math.ceil(rate*.020/128));
+      /** @type {Map<string, import('../ts/nodal/nodalVoice').PlanBank>} */ this.plans = new Map();
+      /** @type {(import('../ts/nodal/nodalVoice').VoiceSlot | null)[]} */ this.slots = Array(this.maxVoices).fill(null);
+      /** Slots from here on are free. */ this.slotEnd=0;this.hasRetired=false;this.cost = 0; this.running = true;this.reclaimNeed=0;this.reclaimUntil=0;this.quietTailMinimumBlocks=Math.max(8,Math.ceil(rate*.020/128));
       // Two quantum-sized buffers per slot are allocated at startup, never during
       // an audio callback. The second quantum is needed only for off-grid holds.
       /** @type {import('../ts/nodal/nodalVoice').NodalVoiceRecord[]} */
@@ -491,7 +493,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
             }
           } else if(data.type==='cut'){
             const index=this.slots.findIndex(s=>s&&s.id===data.id);
-            if(index>=0){if(this.slots[index].rendered)this.retire(index);else this.finish(index);}
+            if(index>=0){if(/** @type {import('../ts/nodal/nodalVoice').VoiceSlot} */ (this.slots[index]).rendered)this.retire(index);else this.finish(index);}
           } else if (data.type === 'stop') { for(let i=0;i<this.slots.length;i++){const s=this.slots[i];if(!s)continue;
             // A scheduled note which has never rendered owns no audible tail.
             // Rendering a retire fade here would create a phantom early attack.
@@ -753,7 +755,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
         // Worklet finish emits 'ended'; host ticket is released only on receipt.
         if(!s.pcmPoc&&s.plan.kernelVersion==='coupled-modal-v2' && s.plan.tailSec>0 &&
            s.voice.released && s.voice.dryEnded && Number.isFinite(s.voice.tailPeak) &&
-           s.voice.tailPeak <= 0.0000316227766016838) {
+           /** @type {number} */ (s.voice.tailPeak) <= 0.0000316227766016838) {
           s.quietTailBlocks=(s.quietTailBlocks||0)+1;
         } else s.quietTailBlocks=0;
         if(s.quietTailBlocks>=this.quietTailMinimumBlocks && (this.cost>=this.maxCost-1e-9 || this.slots.every(Boolean) ||

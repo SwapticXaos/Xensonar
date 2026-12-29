@@ -11,7 +11,13 @@ let __NodalTransferSequence = 0;
 /* ML-WORKCOPY-P1: the pre-existing Nodal session key is the single Melodic
    working-copy owner. A regular or deliberately empty composer is not an
    absent Nodal instrument. Never erase the last valid state on restore error. */
+/**
+ * What the Melodic Loop has open. `status` is only there when it could not be read.
+ * @typedef {{ loopComposer: Xen.LoopComposer, materialExport?: Xen.MaterialExport | null, loopPatternVariants?: any, loopPatternLinks?: any, logicView?: string, status?: string }} ComposerSession
+ */
+// Set after the first error: the saved copy is not touched again until the page is reloaded.
 let __mlWorkingCopyProtected = false;
+/** @param {ComposerSession | null | undefined} session */
 function nodalPersistComposerSession(session) {
  if(!session?.loopComposer||__mlWorkingCopyProtected)return;
  try {
@@ -21,6 +27,8 @@ function nodalPersistComposerSession(session) {
    throw Error('IndexedDB Melodic working copy is not ready');
  }catch(error){__mlWorkingCopyProtected=true;console.error('[melodic][working-copy-save-protected]',error)}
 }
+/** null = nothing saved yet.
+ * @returns {ComposerSession | null} */
 function nodalRestoreComposerSession() {
  try {
   const payload=window.__XenMelodicCompact.loadedWorking();
