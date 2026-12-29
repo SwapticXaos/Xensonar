@@ -15,10 +15,28 @@ export type HoldLane = 'wellenstart' | 'klaviatur';
 export interface TempoWarp {
   /** Counts up with every change. */
   v: number;
-  key: number | null;
-  base: number | null;
+  /** BPM the app counts with during the change: a step of `intervalMs` is worth intervalMs / 1000 · key / 60 beats. */
+  key: number;
+  /** Tempo before the first change, in BPM. */
+  base: number;
+  /** Frames per second of the clock it was made for. */
   rate: number;
-  segs: any[];
+  /** In order of time; the last one goes on for ever. */
+  segs: TempoSegment[];
+}
+
+/** One tempo change: linear in beats from `f` to `to`. Seconds of the AudioContext and quarter-note beats. */
+export interface TempoSegment {
+  t0: number;
+  b0: number;
+  /** BPM at the start. */
+  f: number;
+  /** BPM per beat; 0 = a jump. */
+  k: number;
+  t1: number;
+  b1: number;
+  /** BPM from `t1` on. */
+  to: number;
 }
 
 /** Pitch of every step as a ratio to the held tone; missing when no step is transposed. */

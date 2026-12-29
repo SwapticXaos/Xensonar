@@ -89,4 +89,10 @@ declare namespace Xen {
   type MultitrackProject = import('./multitrack/multitrack').MultitrackProject;
   type MultitrackTrack = import('./multitrack/multitrack').MultitrackTrack;
   type MultitrackClip = import('./multitrack/multitrack').MultitrackClip;
+
+  /* Live sound engines: Nodal player */
+  type NodalVoice = import('./nodal/nodalPlan').NodalVoice;
+  type NodalPlayer = import('./nodal/player').NodalPlayer;
+  type NodalNoteRequest = import('./nodal/player').NoteRequest;
+  type NodalNoteHandle = import('./nodal/player').NoteHandle;
 }
