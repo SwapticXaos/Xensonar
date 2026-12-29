@@ -5,18 +5,18 @@
  */
  buildStampGroup(){
   const g=$('div',{class:'xwe-paint-seg xwe-paint-stamp',role:'group','aria-label':'Stamp','data-xwe-stamp-group':'true'});
-  this.stampSelect=$('select',{class:'xwe-paint-select','aria-label':'Stamp','data-xwe-stamp-select':'true',title:'Stamp from the Spectral Forge library, the Atlas 2026 or your own captures'});
+  /** @type {HTMLSelectElement} */ this.stampSelect=$('select',{class:'xwe-paint-select','aria-label':'Stamp','data-xwe-stamp-select':'true',title:'Stamp from the Spectral Forge library, the Atlas 2026 or your own captures'});
   this.stampSelect.addEventListener('change',()=>{this.selectStamp(this.stampSelect.value);this.stampSelect.blur()});
   const btn=(text,title,fn,attr)=>$('button',{type:'button',title,class:'xwe-stamp-xf-ctl',[attr||'data-xwe-stamp-act']:attr?'true':text,onclick:fn},text);
-  this.captureBtn=$('button',{type:'button',title:'Capture (or right-click canvas to clear) — drag a rectangle over the spectrum: it becomes the stamp (Alt: cut it out as well)','aria-pressed':'false','data-xwe-stamp-capture':'true',onclick:()=>{if(this.stampPhase==='selecting'&&!this.stampCut){this.setStampPhase('stamping')}else{this.stampCut=false;this.setStampPhase('selecting')}}},'Capture');
-  this.cutBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl',title:'Cut out — drag a rectangle to capture AND cut it out of the audio with Soft edges, ready to stamp elsewhere (same as Alt + Capture)','aria-pressed':'false','data-xwe-stamp-cut':'true',onclick:()=>{if(this.stampPhase==='selecting'&&this.stampCut){this.stampCut=false;this.setStampPhase('stamping')}else{this.stampCut=true;this.setStampPhase('selecting')}}},'Cut');
-  this.stampPerspBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl xwe-stamp-persp-btn','data-xwe-stamp-perspective':'true','aria-haspopup':'dialog','aria-expanded':'false',title:'Perspective & Curvature Warp — drag A/B/C/D corners, mirror shape, bend AB/CD & AC/BD arches, curve skew and attractor',onclick:()=>this.toggleStampPerspective()});
+  /** @type {HTMLButtonElement} */ this.captureBtn=$('button',{type:'button',title:'Capture (or right-click canvas to clear) — drag a rectangle over the spectrum: it becomes the stamp (Alt: cut it out as well)','aria-pressed':'false','data-xwe-stamp-capture':'true',onclick:()=>{if(this.stampPhase==='selecting'&&!this.stampCut){this.setStampPhase('stamping')}else{this.stampCut=false;this.setStampPhase('selecting')}}},'Capture');
+  /** @type {HTMLButtonElement} */ this.cutBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl',title:'Cut out — drag a rectangle to capture AND cut it out of the audio with Soft edges, ready to stamp elsewhere (same as Alt + Capture)','aria-pressed':'false','data-xwe-stamp-cut':'true',onclick:()=>{if(this.stampPhase==='selecting'&&this.stampCut){this.stampCut=false;this.setStampPhase('stamping')}else{this.stampCut=true;this.setStampPhase('selecting')}}},'Cut');
+  /** @type {HTMLButtonElement} */ this.stampPerspBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl xwe-stamp-persp-btn','data-xwe-stamp-perspective':'true','aria-haspopup':'dialog','aria-expanded':'false',title:'Perspective & Curvature Warp — drag A/B/C/D corners, mirror shape, bend AB/CD & AC/BD arches, curve skew and attractor',onclick:()=>this.toggleStampPerspective()});
   this.stampPerspBtn.innerHTML='<svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><path d="M4.2 3.2 L13.8 4.4 L16 14.8 L2 13.6 Z" fill="rgba(56,189,248,.16)" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M3.1 8.4 Q9 6.7 14.9 9.6 M9 3.8 Q10.4 9 9 14.2" fill="none" stroke="currentColor" stroke-width="1" opacity=".78"/><circle cx="4.2" cy="3.2" r="1.4" fill="#67e8f9"/><circle cx="13.8" cy="4.4" r="1.4" fill="#67e8f9"/><circle cx="2" cy="13.6" r="1.4" fill="#c084fc"/><circle cx="16" cy="14.8" r="1.4" fill="#c084fc"/></svg><span>Perspective</span>';
-  this.stampScratchBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl xwe-stamp-scratch-btn','data-xwe-stamp-to-scratch':'true',title:'Edit unwarped stamp motif in the Audio Scratchpad — soft-erase edges, morph, paint, or apply FX, then bring it back as a stamp (keeps Perspective warp separate)',onclick:()=>this.sendStampToScratchpad()});
+  /** @type {HTMLButtonElement} */ this.stampScratchBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl xwe-stamp-scratch-btn','data-xwe-stamp-to-scratch':'true',title:'Edit unwarped stamp motif in the Audio Scratchpad — soft-erase edges, morph, paint, or apply FX, then bring it back as a stamp (keeps Perspective warp separate)',onclick:()=>this.sendStampToScratchpad()});
   this.stampScratchBtn.innerHTML='<svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><rect x="2.2" y="3" width="13.6" height="12" rx="2.2" fill="rgba(192,132,252,.14)" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 11.2 L7.2 7.5 L10 10.2 L12.2 6.8 L13.8 9" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="13.4" cy="12.2" r="1.6" fill="#67e8f9"/></svg><span>Scratchpad</span>';
-  this.timbreDnaBtn=$('button',{type:'button',class:'xwe-timbre-only-ctl','data-xwe-timbre-dna':'true','aria-pressed':'false',title:'Use the active Donor (from Extract Timbre or Donor Library) as the overtone source for Timbre Pen',onclick:()=>{if(!this.donors.get(this.donorSlot)){this.notice('No Donor loaded yet — extract one with Extract Timbre (Shift+U) or pick one in Donor Brush (U).',3400);return}this.timbreUseDonor=!this.isTimbreUsingDonor();this.syncStamp()}},'From Donor');
-  this.timbreSourceReadout=$('span',{class:'xwe-paint-value xwe-paint-stamp-xf xwe-timbre-only-ctl','data-xwe-timbre-src':'true'});
-  this.stampReadout=$('span',{class:'xwe-paint-value xwe-paint-stamp-xf xwe-stamp-xf-ctl','data-xwe-stamp-xf':'true'});
+  /** @type {HTMLButtonElement} */ this.timbreDnaBtn=$('button',{type:'button',class:'xwe-timbre-only-ctl','data-xwe-timbre-dna':'true','aria-pressed':'false',title:'Use the active Donor (from Extract Timbre or Donor Library) as the overtone source for Timbre Pen',onclick:()=>{if(!this.donors.get(this.donorSlot)){this.notice('No Donor loaded yet — extract one with Extract Timbre (Shift+U) or pick one in Donor Brush (U).',3400);return}this.timbreUseDonor=!this.isTimbreUsingDonor();this.syncStamp()}},'From Donor');
+  /** @type {HTMLSpanElement} */ this.timbreSourceReadout=$('span',{class:'xwe-paint-value xwe-paint-stamp-xf xwe-timbre-only-ctl','data-xwe-timbre-src':'true'});
+  /** @type {HTMLSpanElement} */ this.stampReadout=$('span',{class:'xwe-paint-value xwe-paint-stamp-xf xwe-stamp-xf-ctl','data-xwe-stamp-xf':'true'});
   g.append(this.timbreDnaBtn,this.stampSelect,this.captureBtn,this.cutBtn,
    btn('⇋','Mirror stamp motif horizontally (time · keeps Perspective shape)',()=>{this.stampXf.fx*=-1;this.syncStamp()}),btn('⇵','Mirror stamp motif vertically (frequency · keeps Perspective shape)',()=>{this.stampXf.fy*=-1;this.syncStamp()}),
    btn('↺','Rotate left · Q',()=>this.rotateStamp(-1)),btn('↻','Rotate right · E',()=>this.rotateStamp(1)),
@@ -166,7 +166,7 @@
 
   const stage=$('div',{class:'xwe-persp-stage'});
   const cv=$('canvas',{class:'xwe-persp-canvas',width:256,height:208,'data-xwe-persp-canvas':'true','aria-label':'Interactive Perspective quad A B C D and Attractor'});
-  this._perspCanvas=cv;
+  /** @type {HTMLCanvasElement | null} */ this._perspCanvas=cv;
   this._perspHover=null;
   const caption=$('div',{class:'xwe-persp-caption'},'Drag A–D corners (Shift: symmetric) · Drag ◎ attractor · Double-click handle to reset');
   stage.append(cv,caption);
@@ -424,7 +424,7 @@
   if(!this.stampAtlas&&lib?.atlas){this.stampAtlas=[];Promise.resolve().then(()=>lib.atlas()).then(list=>{this.stampAtlas=(list||[]).map(p=>this.wrapStamp(p,'atlas'));this.fillStampSelect()}).catch(e=>{console.warn('[Spectral Paint] Atlas 2026 unavailable:',e)})}
   this.fillStampSelect();
  }
- wrapStamp(p,kind){const s=p.stamp;return {id:(kind==='atlas'?'atlas:':'')+p.id,name:p.name,category:kind==='atlas'?'Atlas 2026':p.category,color:p.previewColor||'#70d8e3',width:s.width,height:s.height,data:s.data,grainData:s.grainData,ref:1,uPerRow:null,natU:null,kind}}
+ wrapStamp(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset} */ p,kind){const s=p.stamp;return {id:(kind==='atlas'?'atlas:':'')+p.id,name:p.name,category:kind==='atlas'?'Atlas 2026':p.category,color:p.previewColor||'#70d8e3',width:s.width,height:s.height,data:s.data,grainData:s.grainData,ref:1,uPerRow:null,natU:null,kind}}
  allStamps(){return [...this.captures,...this.stampLib,...(this.stampAtlas||[])]}
  fillStampSelect(){
   const sel=this.stampSelect;if(!sel)return;
@@ -484,7 +484,7 @@
  }
  /** geometry of a stamp placed at g: centre (column / row of the session grid), rows per stamp row, the rotated + warped half extents */
  stampPlace(g,shift){
-  const st=this.stamp,s=this.session,core=P(),R=core.ROWS,sr=s?.sr||this.ed.doc.sampleRate,L=Math.log(core.maxHz(sr)/core.MIN_HZ);
+  const st=/** @type {import('../ts/wave/editorAndPaint').SpectralStamp} */ (this.stamp),s=this.session,core=P(),R=core.ROWS,sr=s?.sr||this.ed.doc.sampleRate,L=Math.log(core.maxHz(sr)/core.MIN_HZ);
   const uRow=st.uPerRow??Math.log(1000)/(st.height*L);/* Forge stamps: the height spans 20 Hz … 20 kHz at scale 1 */
   const natU=st.natU??core.hzToU(Math.sqrt(20*20000),sr),uEff=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,u=shift?natU:uEff,x=this.stampXf,cos=Math.cos(x.rot),sin=Math.sin(x.rot);
   const cw=this.compiledStampWarp();
@@ -514,7 +514,7 @@
  /** stamp value (0…1) and grain at an offset from its centre, in stamp pixels (x = frames, y = stamp rows downwards).
      Perspective warp defines the shape (and its own mirrored orientation); stampXf.fx / fy mirror ONLY the motif inside that shape. */
  stampSample(ox,oy,pl,out){
-  const st=this.stamp,x=this.stampXf,cw=pl?.cw||this.compiledStampWarp();
+  const st=/** @type {import('../ts/wave/editorAndPaint').SpectralStamp} */ (this.stamp),x=this.stampXf,cw=pl?.cw||this.compiledStampWarp();
   const lx=(pl.cos*ox+pl.sin*oy)/x.sx,ly=(-pl.sin*ox+pl.cos*oy)/x.sy;
   let u,v,mask=1;
   if(cw.identity){
@@ -636,7 +636,7 @@
   for(const [k,el] of Object.entries(this.sliders)){
    const off=!!dis[k];
    el.dataset.disabled=String(off);
-   const inp=el.querySelector('input');if(inp)inp.disabled=off;
+   const inp=/** @type {HTMLInputElement | null} */ (el.querySelector('input'));if(inp)inp.disabled=off;
   }
  }
  sync(){
@@ -695,12 +695,12 @@
    this.phaseModes.hidden = !is("phase");
    this.stampGroup.hidden = t !== "stamp" && t !== "timbre";
    this.stampGroup.dataset.mode = t;
-   const tipT=TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient';this.tipGroup.hidden=!tipT;this.curveCanvas.hidden=!tipT||this.profile!=='custom';if(!this.curveCanvas.hidden)this.drawCurve();
+   const tipT=TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient';this.tipGroup.hidden=!tipT;/** @type {HTMLCanvasElement} */ (this.curveCanvas).hidden=!tipT||this.profile!=='custom';if(!/** @type {HTMLCanvasElement} */ (this.curveCanvas).hidden)this.drawCurve();
    this.tipGroup.querySelectorAll('[data-xwe-tip]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweTip===this.profile)));
    const show={size:!['stamp','select','line','partial','livegrid','donorExtract','structure'].includes(t),intensity:!['select','partial','livegrid','donorExtract','structure'].includes(t),soft:t==='stamp',hardness:TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient',tone:t==='brush'||t==='line',partials:t==='harmonic',rolloff:t==='harmonic',density:t==='spray',roundness:TIP_TOOLS.has(t),angle:TIP_TOOLS.has(t),flow:AIR_TOOLS.has(t)};
    for(const [k,el] of Object.entries(this.sliders??{}))el.hidden=!show[k];
    this.syncSliderStates();
-   for(const [seg,key,attr] of [[this.cloneModes,'cloneMode','xweCloneMode'],[this.cloneShapeSeg,'cloneShape','xweCloneShape'],[this.cloneAlignSeg,'cloneAlign','xweCloneAlign'],[this.cloneAxisSeg,'cloneAxis','xweCloneAxis'],[this.cloneBlendSeg,'cloneMix','xweCloneBlend'],[this.phaseModes,'phaseMode','xwePhaseMode'],[this.brushModes,'brushMode','xweBrushMode'],[this.eraserModes,'eraserMode','xweEraserMode'],[this.morphModes,'morphMode','xweMorphMode'],[this.morphAxes,'morphAxis','xweMorphAxis'],[this.morphCrossSeg,'morphCrossMode','xweMorphCross'],[this.starSpaceSeg,'starSpaceMode','xweStarSpace'],[this.vowelSeg,'vowel','xweVowel']])
+   for(const [seg,key,attr] of /** @type {[buttons: HTMLElement | undefined, setting: keyof this, attribute: string][]} */ ([[this.cloneModes,'cloneMode','xweCloneMode'],[this.cloneShapeSeg,'cloneShape','xweCloneShape'],[this.cloneAlignSeg,'cloneAlign','xweCloneAlign'],[this.cloneAxisSeg,'cloneAxis','xweCloneAxis'],[this.cloneBlendSeg,'cloneMix','xweCloneBlend'],[this.phaseModes,'phaseMode','xwePhaseMode'],[this.brushModes,'brushMode','xweBrushMode'],[this.eraserModes,'eraserMode','xweEraserMode'],[this.morphModes,'morphMode','xweMorphMode'],[this.morphAxes,'morphAxis','xweMorphAxis'],[this.morphCrossSeg,'morphCrossMode','xweMorphCross'],[this.starSpaceSeg,'starSpaceMode','xweStarSpace'],[this.vowelSeg,'vowel','xweVowel']]))
     seg?.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===this[key])));
    const cm=MORPH_CURSOR_MODES.find(m=>m[0]===this.morphCursor)||MORPH_CURSOR_MODES[0];
    const morphToolBtn=this.toolsEl?.querySelector('[data-xwe-paint-tool="morph"]');
@@ -811,7 +811,7 @@
   const altGr=!!(e.getModifierState?.('AltGraph')||(e.ctrlKey&&e.altKey&&!e.metaKey));
   const noMod=!e.ctrlKey&&!e.metaKey&&!e.altKey;
   if(e.key==='\\'&&this.dirty&&(noMod||altGr)){e.preventDefault();this.toggleBypass();return true}
-  if((e.key==='['||e.key===']')&&(noMod||altGr)){e.preventDefault();this.size=clamp(Math.round(this.size*(e.key===']'?1.2:1/1.2)),4,160);const inp=this.bar?.querySelector('[data-xwe-paint-param="size"]');if(inp){inp.value=String(this.size);inp.dispatchEvent(new Event('input'))}return true}
+  if((e.key==='['||e.key===']')&&(noMod||altGr)){e.preventDefault();this.size=clamp(Math.round(this.size*(e.key===']'?1.2:1/1.2)),4,160);const inp=/** @type {HTMLInputElement | null | undefined} */ (this.bar?.querySelector('[data-xwe-paint-param="size"]'));if(inp){inp.value=String(this.size);inp.dispatchEvent(new Event('input'))}return true}
   if(!noMod)return false;
   if((e.code==='Space'||e.key===' ')&&this.handleSpaceDown(e))return true;
   const k=String(e.key).toLowerCase();
@@ -827,7 +827,7 @@
   if(k==='u'&&e.shiftKey){e.preventDefault();this.setTool('donorExtract');return true}
   const tool=k?TOOLS.find(t=>t[1]&&t[1]===k):null;
   if(tool&&!e.shiftKey){e.preventDefault();this.setTool(tool[0]);return true}
-  if(e.key==='-'||e.key==='+'||e.key==='='){e.preventDefault();this.size=clamp(Math.round(this.size*(e.key==='-'?1/1.2:1.2)),4,160);const inp=this.bar?.querySelector('[data-xwe-paint-param="size"]');if(inp){inp.value=String(this.size);inp.dispatchEvent(new Event('input'))}return true}
+  if(e.key==='-'||e.key==='+'||e.key==='='){e.preventDefault();this.size=clamp(Math.round(this.size*(e.key==='-'?1/1.2:1.2)),4,160);const inp=/** @type {HTMLInputElement | null | undefined} */ (this.bar?.querySelector('[data-xwe-paint-param="size"]'));if(inp){inp.value=String(this.size);inp.dispatchEvent(new Event('input'))}return true}
   return false;
  }
  /** the stamp's transform keys (as in the Forge; they come first, so E rotates here instead of choosing the eraser) */
@@ -845,7 +845,7 @@
  }
  /** the stamp keys also work while the focus is still on a button (e.g. the stamp icon just clicked): whenever the pointer is over the
      spectrum — never in text fields, menus or other rooms (elsewhere the letters belong to the instrument) */
- stampKeyScope(e){
+ stampKeyScope(/** @type {Xen.KeyInput} */ e){
   if(this.tool!=='stamp'&&this.tool!=='timbre'&&this.tool!=='donor'||!this.painting())return;
   const t=e.target;if(/INPUT|SELECT|TEXTAREA/.test(t?.tagName)||t?.isContentEditable||t?.closest?.('[role=menu],[role=listbox],[role=dialog]')&&!this.ed.dialog?.contains(t))return;
   if(!this.hover)return;/* only while the pointer is over the spectrum: elsewhere the letters belong to the instrument */
@@ -1169,7 +1169,7 @@
  /** widen the open session to [a2, b2) (a2 lies whole hops before a): fields, undo steps and tint move by whole columns */
  growSession(a2,b2){
   const s=/** @type {PaintSession} */ (this.session),core=P(),R=core.ROWS,off=Math.round((s.a-a2)/core.HOP),lay=core.layout(a2,b2),n=lay.frames*R,doc=s.doc;
-  const move=(arr,def)=>arr.map(old=>{const f=new Float32Array(n);if(def)f.fill(def);f.set(old.subarray(0,Math.min(old.length,n-off*R)),off*R);return f});
+  const move=(/** @type {Float32Array[]} */ arr,def)=>arr.map(old=>{const f=new Float32Array(n);if(def)f.fill(def);f.set(old.subarray(0,Math.min(old.length,n-off*R)),off*R);return f});
   if(s.layers?.length&&LAY()){
    LAY().growLayers(s.layers,lay.frames,off,s.C,core.FIELD_DEFAULTS,R);
    for(const l of s.layers)this.nextLayerRev?.(l);
@@ -1275,7 +1275,7 @@
   }catch(error){console.warn('[Spectral Paint] no worker, computing on the main thread:',error);this.workerFailed=true;return false}
  }
  dropWorker(){this.abortNativeMorph?.();try{this._workerHandle?.dispose?.()}catch{}this._workerHandle=null;this.worker=null;this.workerBusy=false;if(this.pending){this.pending.resolve(false);this.pending=null}this.cancelQueuedRenders()}
- initRunner(s){
+ initRunner(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s){
   /* STAMP-PAD-01: an 'init' clears EVERYTHING the worker held (the worker keeps one session). A session re-initialised after a workspace
      switch Project ⇄ Scratchpad (or after the worker fell back to the main thread) still believed its FX wets and donors were there:
      the next render silently left those strokes out, so painted FX / donor areas jumped back to the unedited sound. Send them again. */
@@ -1286,14 +1286,15 @@
    for(const [t,wa] of wets)this.worker.postMessage({kind:'wet',id:s.id,slot:t,excerpt:{start:Math.round(wa.__specOffset||0),channels:chansOf(wa).slice(0,s.C)},sampleRate:s.sr,a:s.a,b:s.b});
   }else{
    s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);
-   for(const [t,wa] of wets){s.analysis.wets=s.analysis.wets||{};s.analysis.wets[t]=P().analyze({start:Math.round(wa.__specOffset||0),channels:chansOf(wa).slice(0,s.C)},s.sr,s.a,s.b)}
+   for(const [t,wa] of wets){/** @type {any} */ (s.analysis).wets=/** @type {any} */ (s.analysis).wets||{};/** @type {any} */ (s.analysis).wets[t]=P().analyze({start:Math.round(wa.__specOffset||0),channels:chansOf(wa).slice(0,s.C)},s.sr,s.a,s.b)}
   }
  }
  /** SPAINT-MEM-01: the full-length preview PCM (the song with the session window replaced by the rendered preview) lives in TWO pooled
      buffer sets per session (double buffering): the shown state keeps its set, the next result is written into the other one. Only the
      window is rewritten. Before, every render and every cached Undo/Redo allocated a fresh full-song copy (≈ 80 MB per stroke on a 4-minute
      stereo song), and the spectrogram cache kept them alive: GBs within minutes of painting. A recycled set is first retired from the
-     spectrogram cache, so no unfinished picture ever reads overwritten PCM. */
+     spectrogram cache, so no unfinished picture ever reads overwritten PCM.
+  * @param {import('../ts/wave/spectralPaint').PaintSession} s */
  previewWork(s,preview){
   const src=s.doc.channels,len=preview?.[0]?.length||0;
   const srcBytes=src.reduce((sum,ch)=>sum+(ch?.byteLength||0),0);
@@ -1394,7 +1395,7 @@
   const rs=this._queuedResolvers;this._queuedResolvers=[];
   this.renderNow().then(ok=>{for(const r of rs)try{r(ok)}catch{}});
  }
- canUseNativeMorph(s,fields,engine,donorCfg){
+ canUseNativeMorph(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,fields,engine,donorCfg){
   const desk=root.__XenDesktop;
   if(!desk?.isDesktop||this._nativeMorphFailed||typeof root.fetch!=='function')return false;
   const tok=String(desk.token||root.__xenDesktopToken||'');
@@ -1405,7 +1406,7 @@
   for(const k of Object.keys(fields))if(!(k in NATIVE_IDS))return false;
   return true;
  }
- encodeNativeMorphPayload(s,fields,opts){
+ encodeNativeMorphPayload(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,fields,opts){
   const NATIVE_IDS={gain:0,dy:1,dx:2,lx:3,ly:4,lg:5,lx1:6,ly1:7,lg1:8,lx2:9,ly2:10,lg2:11,lx3:12,ly3:13,lg3:14,lv:15,pin:16};
   const defs=P().FIELD_DEFAULTS;
   const active=[];
@@ -1465,7 +1466,7 @@
   const job=++this.job,liveFields={},ipdLock=s.C===2,version=s.version,engine=this.engine,stn=this.morphStn,formantLock=this.morphFormant,crossMode=this.morphCrossMode==='fuse'?'fuse':'penetrate',highBand=engine!=='painterly';
   /* optional fields that are back at their default everywhere (undone, restored) are not sent: less copying, less worker memory */
   const comp=this.compositeFields(s);
-  const defs=P().FIELD_DEFAULTS,neutral=(arr,d)=>arr.every(f=>{for(let i=0;i<f.length;i++)if(f[i]!==d)return false;return true});
+  const defs=P().FIELD_DEFAULTS,neutral=(/** @type {Float32Array[]} */ arr,d)=>arr.every(f=>{for(let i=0;i<f.length;i++)if(f[i]!==d)return false;return true});
   for(const [name,arr] of Object.entries(comp)){if(name!=='gain'&&name!=='dy'&&name!=='dx'&&neutral(arr,defs[name]||0))continue;liveFields[name]=arr}
   this.sendDonors(s);const donorCfg=this.donorCfg(s);
   const hasWets=!!Object.keys(s.wetAssets||{}).some(k=>s.wetKey?.[k]!=null);
@@ -1538,7 +1539,7 @@
    if(payload){
     this.abortNativeMorph?.();
     const ctrl=typeof AbortController==='function'?new AbortController():null;
-    this._nativeMorphAbort=ctrl;
+    /** @type {AbortController | null} */ this._nativeMorphAbort=ctrl;
     const fetchOpts={method:'POST',headers:{'Content-Type':'application/octet-stream','x-xen-token':tok},body:payload};
     if(ctrl)fetchOpts.signal=ctrl.signal;
     root.fetch('/__xen_dsp_morph',fetchOpts).then(async resp=>{
@@ -1610,13 +1611,13 @@
   }
   const elapsedMs=Math.max(0,performance.now()-(p.tStart||performance.now()));
   this._lastRenderMs=elapsedMs;
-  this.commitRender(s,finalChannels,p.sig,p.version,{plan:p.plan,peak:finalPeak,nonFinite:finalNonFinite,elapsedMs});
+  this.commitRender(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ (s),finalChannels,p.sig,p.version,{plan:p.plan,peak:finalPeak,nonFinite:finalNonFinite,elapsedMs});
   if(finalPeak>1)this.ed.setStatus(`Spectral preview peaks at ${(20*Math.log10(finalPeak)).toFixed(1)} dBFS: lower the intensity or apply gain later.`);
   this.notifySurfaceRedraw();this.sync();this.notifyAudioChanged();p.resolve(true);
   if(this.renderQueued&&this.session&&!this.stroke)this.flushQueuedRender();
  }
  /** takes a finished render of session s (worker, main thread or the parked-workspace finish) as the shown preview */
- commitRender(s,channels,sig,version,/** @type {PaintRenderReport | null} */ meta=null){
+ commitRender(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,channels,sig,version,/** @type {PaintRenderReport | null} */ meta=null){
   const stateKey=`sp:${this._instId}:${s.id}:${sig||version}`,prevAsset=s.asset;
   s.preview=channels;
   const work=this.previewWork(s,channels);
@@ -1628,7 +1629,7 @@
    s.renderCache.set(sig,{preview:channels,stateKey,bytes:channels.reduce((n,c)=>n+c.byteLength,0)});
    /* instant Undo/Redo for the last steps: at most 12 states and RENDER_CACHE_BYTES of preview PCM (a 20 s stereo window ≈ 7 MB each) */
    let bytes=0;for(const v of s.renderCache.values())bytes+=v.bytes;
-   while(s.renderCache.size>2&&(s.renderCache.size>12||bytes>RENDER_CACHE_BYTES)){const k=s.renderCache.keys().next().value;bytes-=s.renderCache.get(k).bytes;s.renderCache.delete(k)}
+   while(s.renderCache.size>2&&(s.renderCache.size>12||bytes>RENDER_CACHE_BYTES)){const k=/** @type {string} */ (s.renderCache.keys().next().value);bytes-=s.renderCache.get(k).bytes;s.renderCache.delete(k)}
   }
   const mg=MG(),g=mg&&s.layers?.length?this.ensureMaterialGraph(s):null;
   if(g){
@@ -1649,7 +1650,7 @@
  /** STAMP-PAD-01: a new preview state starts its spectrogram from the state shown JUST BEFORE (all earlier strokes included), not from the
      unedited original. Seeded from the original, every render made the whole window (in the Scratchpad: the whole motif) flash back to the
      un-erased picture until the recompute had caught up — on every surface without the live overlay (overview, parked Scratchpad). */
- seedSpectrum(s,prevAsset){
+ seedSpectrum(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,prevAsset){
   const api=SPEC();if(!api||!s.asset||api.hasState?.(s.asset))return;
   if(prevAsset&&prevAsset!==s.asset&&api.hasState?.(prevAsset)&&api.seedFrom?.(prevAsset,s.asset,s.a,s.b))return;
   if(s.baseAsset)api.seedFrom?.(s.baseAsset,s.asset,s.a,s.b);

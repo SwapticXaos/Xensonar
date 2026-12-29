@@ -1057,7 +1057,7 @@ const NPe = new ML(64, (e) => globalThis.__XenCurves.tanh(0.65 + e * 2.6, 1024, 
   GPe = 0;
 /* LIVE-TEMPO-01: one scheduler tick while the tempo map is in charge. Same window sizes, stale rule, step builder and actions as the
    absolute path; only the time of a 16th comes from the map (and its duration is the distance to the next one). */
-function __xenLiveTempoTick(/** @type {Xen.Props<'nexusRefs'>} */ e, r, pressure, lt) {
+function __xenLiveTempoTick(/** @type {Xen.Props<'nexusRefs'>} */ e, /** @type {Xen.LiveParams} */ r, pressure, lt) {
   const ctx = e.audioCtx,
     now = ctx.currentTime,
     bpm = lt.bpmAt(now),

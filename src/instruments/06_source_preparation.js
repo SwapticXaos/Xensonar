@@ -60,7 +60,7 @@ function releasePreparedInstrumentSources(sources) {
   for (const source of sources.values()) if (source.kind === 'entrophon') source.noteBuffers.clear();
   sources.clear();
 }
-async function prepareMelodicInstrumentSources(request, ctx, initialSources = new Map()) {
+async function prepareMelodicInstrumentSources(request, /** @type {AudioContext} */ ctx, initialSources = new Map()) {
   assertInstrumentPreparationActive(request.signal);
   if (!Number.isFinite(ctx?.sampleRate) || ctx.sampleRate < 8000 || ctx.sampleRate > 192000) throw new Error('Invalid instrument preparation sample rate');
   const scoped = instrumentPreparationSelection(request);
@@ -85,7 +85,7 @@ async function prepareMelodicInstrumentSources(request, ctx, initialSources = ne
     return sources;
   } catch (error) { releasePreparedInstrumentSources(sources); throw error; }
 }
-async function loadMelodicInstrumentSources(request, ctx) {
+async function loadMelodicInstrumentSources(request, /** @type {AudioContext} */ ctx) {
   assertInstrumentPreparationActive(request.signal);
   const scoped = instrumentPreparationSelection(request), presets = new Set();
   const tracks = new Map(scoped.composer.tracks.map(track => [track.id, track]));

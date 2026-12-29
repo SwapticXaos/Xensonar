@@ -4,7 +4,7 @@
 const __XenStampFigureAudition=(()=>{
  const owners=new Set(),modelIds=new WeakMap(),WIDTH=128,HEIGHT=128,MAX_SECONDS=2.15;
  let nextModelId=0;
- const modelKey=model=>{if(!model)return 'missing';if(!modelIds.has(model))modelIds.set(model,++nextModelId);return modelIds.get(model);};
+ const modelKey=(/** @type {import('../../ts/forge/forgeState').ForgeFigure | null} */ model)=>{if(!model)return 'missing';if(!modelIds.has(model))modelIds.set(model,++nextModelId);return modelIds.get(model);};
  const abort=()=>new DOMException('Stamp audition superseded','AbortError');
  // Area energy pooling retains narrow transients/ridges and their grain. No
  // crop/normalization of the frequency axis: +X=time, +Y=lower log frequency.
@@ -28,7 +28,7 @@ const __XenStampFigureAudition=(()=>{
   }
   return grid;
  }
- function requestFor(preset,state){
+ function requestFor(preset,/** @type {Xen.ForgeWorkspace} */ state){
   const grid=miniature(preset.stamp),duration=Math.max(.25,Math.min(MAX_SECONDS,Zp(1,state.materialExport.bpm,state.materialExport.beatsPerBar)));
   const snapshot={version:'spectral-forge-project-v1',routingContractVersion:1,
    spectralWidth:grid.width,spectralHeight:grid.height,spectralSnapshot:grid.cloneData(),melodicCarrier:null,carrierDetune:0,
@@ -44,7 +44,7 @@ const __XenStampFigureAudition=(()=>{
   request.renderDurationSec=duration;
   return {grid,request};
  }
- function controls(state){return [state.carrierIntegralSelection,state.carrierIntegralSynthLab,state.carrierIntegralHarmonicXplore,
+ function controls(/** @type {Xen.ForgeWorkspace} */ state){return [state.carrierIntegralSelection,state.carrierIntegralSynthLab,state.carrierIntegralHarmonicXplore,
   state.synthMode,state.waveformMix,state.materialExport.bpm,state.materialExport.beatsPerBar,__f3565PitchSemis(),
   __f333Route(state),__Emilia.snapshot(),__Fractalia.snapshot()];}
  const equal=(a,b)=>a.length===b.length&&a.every((value,i)=>Object.is(value,b[i]));
@@ -75,7 +75,7 @@ const __XenStampFigureAudition=(()=>{
    cache.delete(key);cache.set(key,buffer);cacheBytes+=bytes;
    while(cache.size>6||cacheBytes>4*1024*1024){const first=cache.keys().next().value,b=cache.get(first);cacheBytes-=b.length*b.numberOfChannels*4;cache.delete(first);}
   }
-  async function renderDonor(state,grid,request,route,check){
+  async function renderDonor(/** @type {Xen.ForgeWorkspace} */ state,grid,request,route,check){
    const duration=request.renderDurationSec;
    if(route==='donor'){
     const donor=Vt.getSnapshot();

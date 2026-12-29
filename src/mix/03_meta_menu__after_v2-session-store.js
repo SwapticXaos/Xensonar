@@ -760,7 +760,7 @@ const __XenMetaEditE3b=(()=>{
  const fail=(status,code,reason)=>({status,code,reason});
  const finite=(n)=>typeof n==='number'&&Number.isFinite(n);
  const supportedTracks=new Set(['bass','companion','aux','texture','instrument5','instrument6','instrument7','instrument8']);
- function convertPattern(config){
+ function convertPattern(/** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowEntryConfig} */ config){
   if(!config||config.sourceKind!=='synth'||config.renderMode!=='direct'||!config.synthPattern)
    return fail('unsupported','XEN_EDIT_SYNTH_NOT_DIRECT','This material is not a direct synthetic Root Follow pattern.');
   const p=config.synthPattern;
@@ -781,18 +781,18 @@ const __XenMetaEditE3b=(()=>{
    if(!n||typeof n.id!=='string'||!n.id||seenNotes.has(n.id)||!trackIds.has(n.trackId)||
       !finite(n.startBeat)||n.startBeat<0||!finite(n.durationBeats)||n.durationBeats<=0||n.startBeat+n.durationBeats>totalBeats+1e-7||
       !Number.isInteger(n.channelIndex)||n.channelIndex<0||n.channelIndex>127||
-      !finite(n.lineHz)||n.lineHz<=0||n.lineHz>40000)
+      !finite(n.lineHz)||/** @type {number} */ (n.lineHz)<=0||/** @type {number} */ (n.lineHz)>40000)
     return fail('unsupported','XEN_EDIT_SYNTH_NOTE','One or more notes cannot be mapped to a precise Melodic pitch/time position.');
    // No invisible conversion of audio, curves, glide geometry, gate, panning or octave shifts.
    if((Array.isArray(n.compiledPitchSemitones)&&n.compiledPitchSemitones.length)||
-      (Array.isArray(n.compiledGainCurve)&&n.compiledGainCurve.length)||n.localField||n.carrierIntegralField||
+      (Array.isArray(n.compiledGainCurve)&&n.compiledGainCurve.length)||n.localField||/** @type {any} */ (n).carrierIntegralField||
       n.sourceMaterialId||n.noteClass&&n.noteClass!=='standard'||
       n.renderSourceKind&&n.renderSourceKind!=='synth-live'||
       n.gate!=null&&Math.abs(n.gate-1)>1e-8||n.panOverride!=null||
       n.octaveOffset!=null&&n.octaveOffset!==0)
     return fail('unsupported','XEN_EDIT_SYNTH_COMPLEX','Continuous curves, hybrid audio or specialized voice attributes require the dedicated Field/Hybrid editor. No conversion was performed.');
    const previous=byChannel.get(n.channelIndex);
-   if(previous!=null&&Math.abs(Math.log2(previous/n.lineHz))>1e-8)
+   if(previous!=null&&Math.abs(Math.log2(previous/ /** @type {number} */ (n.lineHz)))>1e-8)
     return fail('unsupported','XEN_EDIT_SYNTH_PITCH_COLLISION','Multiple frequencies occupy the same source pitch line. A precise inverse cannot be guaranteed.');
    byChannel.set(n.channelIndex,n.lineHz);seenNotes.add(n.id);
    // Preserve fields that are natively supported; the current input is never modified.
@@ -1212,7 +1212,7 @@ if(typeof window!=='undefined'&&typeof window.addEventListener==='function'){
    Native click/hotkey preparation remains a fallback for direct performance. */
 async function __xenMetaPrimeStarterMaterials(){
  const snap=__XenMetaSessions.snapshot(),referenced=new Set();
- const inspect=items=>{for(const entry of Array.isArray(items)?items:[])
+ const inspect=(/** @type {import('../ts/live/sessionStore').SessionItem[] | undefined} */ items)=>{for(const entry of Array.isArray(items)?items:[])
   if(__XenStarterMaterial.requested(entry))referenced.add(entry.id)};
  inspect(snap.items);
  inspect(snap.activePalette?.items);

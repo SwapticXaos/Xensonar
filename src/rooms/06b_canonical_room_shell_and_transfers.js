@@ -1383,7 +1383,7 @@ function eKe({
     ]
   });
 }
-function __f334CreateTransfer(composer, material) {
+function __f334CreateTransfer(/** @type {Xen.LoopComposer} */ composer, /** @type {Xen.MaterialExport} */ material) {
   const normalized = $n(composer);
   const active = normalized.activeTrackIds.filter((id) => Bo(normalized, id)?.enabled);
   const tracks = active.length

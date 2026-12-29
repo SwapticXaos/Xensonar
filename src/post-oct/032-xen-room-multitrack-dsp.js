@@ -26,6 +26,7 @@ const partKey=n=>String(n||'').trim().toLowerCase();
 function partColors(markers){const named=new Map();for(const m of markers)if(m.color&&partKey(m.name)&&!named.has(partKey(m.name)))named.set(partKey(m.name),m.color);return markers.map(m=>m.color||named.get(partKey(m.name))||null)}
 function partBands(markers,endBeat){const cols=partColors(markers),out=[];for(let i=0;i<markers.length;i++){if(!cols[i])continue;const a=markers[i].beat,b=i+1<markers.length?markers[i+1].beat:Math.max(a,endBeat);if(b>a)out.push({id:markers[i].id,a,b,color:cols[i],name:markers[i].name})}return out}
 function blankTrack(i){return {id:uid('track'),name:'Track '+(i+1),volume:.8,pan:0,mute:false,solo:false,pitch:0,clips:[]}}
+/** @returns {Xen.MultitrackProject} */
 function blankProject(liveBpm){return {format:FORMAT,version:VERSION,id:KEY,name:'Untitled Arrangement',bpm:clamp(num(liveBpm,108),20,400),beatsPerBar:4,
  grid:{div:4,snap:true},zoom:28,trackHeight:64,loop:{on:false,start:0,end:16},master:{volume:.9},tracks:[blankTrack(0)],updatedAt:Date.now()}}
 /* ROOM4-11 track EQ: the XenSonar EQ (A/B curves, morph, adaptive bands) is edited with the shared EQ panel under the key 'arrangement:<trackId>'.
@@ -38,35 +39,37 @@ function sanitizeEq(e){if(!e||typeof e!=='object'||!Array.isArray(e.a)||!Array.i
  return eqFlat(o)?undefined:o}
 const eqPick=c=>({a:Array.from(c.a),b:Array.from(c.b),morph:c.morph,bands:c.bands,mode:c.mode,low:c.low,high:c.high,enabled:c.enabled!==false,manualCenters:Array.from(c.manualCenters||[])});
 /* ROOM4-12 freeze: a frozen track is replaced by its bounce track (track.frozenBy = id of that track) and stays untouched but silent and free of DSP; unfreezing removes the bounce and wakes it up again. */
-const isFrozen=(project,t)=>!!t?.frozenBy&&project.tracks.some(x=>x.id===t.frozenBy);
+const isFrozen=(/** @type {Xen.MultitrackProject} */ project,/** @type {Xen.MultitrackTrack} */ t)=>!!t?.frozenBy&&project.tracks.some(x=>x.id===t.frozenBy);
 /* ROOM4-09 track effect data (the audio builder is further down) */
 const FX0=Object.freeze({lowCut:0,highCut:20000,drive:0,echoBeats:0,echoFb:.35,echoMix:.3,reverb:0,spiral:0,psy:0});
-const fxOf=t=>({...FX0,...(t?.fx||{})});
+const fxOf=(/** @type {Xen.MultitrackTrack} */ t)=>({...FX0,...(t?.fx||{})});
 /* project data of the master strip and the shared send buses (MT-MASTER-01, MT-SPIRAL-01, FX-NET-02/03): pure normalisers, next to the track effect data */
 const SPIRAL_DEF=Object.freeze({drive:.42,color:.55,motion:.58,feedback:.34});
-function spiralOf(raw){const m=raw||{};return {drive:clamp(num(m.drive,.42),0,1),color:clamp(num(m.color,.55),0,1),motion:clamp(num(m.motion,.58),0,1),feedback:clamp(num(m.feedback,.34),0,.9)}}
+function spiralOf(/** @type {import('../ts/multitrack/multitrack').MultitrackSpiralConfig | undefined} */ raw){const m=/** @type {Partial<import('../ts/multitrack/multitrack').MultitrackSpiralConfig>} */ (raw||{});return {drive:clamp(num(m.drive,.42),0,1),color:clamp(num(m.color,.55),0,1),motion:clamp(num(m.motion,.58),0,1),feedback:clamp(num(m.feedback,.34),0,.9)}}
 const PSY_DEF_PATCH='factory:Barber Spiral';
+/** @param {import('../ts/multitrack/multitrack').MultitrackPsySendConfig | undefined} raw
+ * @returns {import('../ts/multitrack/multitrack').MultitrackPsySendConfig} */
 function psyOf(raw){return {patch:typeof raw?.patch==='string'&&raw.patch?raw.patch:PSY_DEF_PATCH,res:raw?.res==='fixed'?'fixed':'grid'}}
 const MASTER_STRIP_DEF=Object.freeze({on:false,glue:.35,tape:0,air:0,ceil:-1});
-function masterStripOf(raw){const m=raw||{};return {on:m.on===true,glue:clamp(num(m.glue,.35),0,1),tape:clamp(num(m.tape,0),0,1),air:clamp(num(m.air,0),-6,9),ceil:clamp(num(m.ceil,-1),-12,-.1)}}
+function masterStripOf(/** @type {import('../ts/multitrack/multitrack').MultitrackMasterStrip} */ raw){const m=raw||{};return {on:m.on===true,glue:clamp(num(m.glue,.35),0,1),tape:clamp(num(m.tape,0),0,1),air:clamp(num(m.air,0),-6,9),ceil:clamp(num(m.ceil,-1),-12,-.1)}}
 const fxShape=f=>(f.lowCut>0?'h':'')+(f.highCut<20000?'l':'')+(f.drive>0?'d':'')+(f.echoBeats>0&&f.echoMix>0?'e':'')+(f.reverb>0?'r':'')+(f.spiral>0?'s':'')+(f.psy>0?'p':'');
-function sanitizeFx(f){if(!f||typeof f!=='object')return undefined;const o={lowCut:clamp(num(f.lowCut,0),0,8000),highCut:clamp(num(f.highCut,20000),200,20000),drive:clamp(num(f.drive,0),0,1),
+function sanitizeFx(/** @type {import('../ts/multitrack/multitrack').MultitrackTrackFx | undefined} */ f){if(!f||typeof f!=='object')return undefined;const o={lowCut:clamp(num(f.lowCut,0),0,8000),highCut:clamp(num(f.highCut,20000),200,20000),drive:clamp(num(f.drive,0),0,1),
  echoBeats:clamp(num(f.echoBeats,0),0,16),echoFb:clamp(num(f.echoFb,.35),0,.92),echoMix:clamp(num(f.echoMix,.3),0,1),reverb:clamp(num(f.reverb,0),0,1),spiral:clamp(num(f.spiral,0),0,1),psy:clamp(num(f.psy,0),0,1)};return fxShape(o)?o:undefined}
 /* ROOM4-13 automation: piecewise-linear curves over beats, per track and parameter. Volume is a MULTIPLIER on the track fader (1 = fader unchanged), the others
    take over their knob while a curve exists. Log parameters (filter frequencies) are interpolated geometrically. Points are plain {b,v}; no curve = no extra node. */
 const AUTO=Object.freeze({volume:{label:'Volume ×',min:0,max:2,def:1},pan:{label:'Pan',min:-1,max:1,def:0},reverb:{label:'Reverb send',min:0,max:1,def:0},echoMix:{label:'Echo mix',min:0,max:1,def:.3},
  lowCut:{label:'Low cut Hz',min:20,max:8000,def:20,log:true},highCut:{label:'High cut Hz',min:200,max:20000,def:20000,log:true}});
-function sanitizeAuto(a){if(!a||typeof a!=='object')return undefined;const out={};
+function sanitizeAuto(/** @type {Record<string, import('../ts/multitrack/multitrack').MultitrackAutoPoint[]> | undefined} */ a){if(!a||typeof a!=='object')return undefined;const out={};
  for(const name of Object.keys(AUTO)){const sp=AUTO[name],src=Array.isArray(a[name])?a[name]:null;if(!src)continue;
   const m=new Map();for(const q of src.slice(0,512)){if(!q||!Number.isFinite(Number(q.b))||!Number.isFinite(Number(q.v)))continue;m.set(Math.round(Math.max(0,Number(q.b))*1000)/1000,clamp(Number(q.v),sp.min,sp.max))}
   const pts=[...m].sort((x,y)=>x[0]-y[0]).map(([b,v])=>({b,v}));if(pts.length)out[name]=pts}
  return Object.keys(out).length?out:undefined}
-function autoValue(pts,sp,b){if(!pts.length)return sp.def;if(b<=pts[0].b)return pts[0].v;const n=pts.length;if(b>=pts[n-1].b)return pts[n-1].v;
+function autoValue(/** @type {import('../ts/multitrack/multitrack').MultitrackAutoPoint[]} */ pts,sp,b){if(!pts.length)return sp.def;if(b<=pts[0].b)return pts[0].v;const n=pts.length;if(b>=pts[n-1].b)return pts[n-1].v;
  let i=1;while(i<n&&pts[i].b<b)i++;const a=pts[i-1],c=pts[i],f=(b-a.b)/Math.max(1e-9,c.b-a.b);return sp.log?a.v*Math.pow(c.v/a.v,f):a.v+(c.v-a.v)*f}
 /* ramp targets after `from` up to and including `to` (log parameters are cut into short geometric steps) */
 function autoEvents(pts,sp,from,to){const marks=[from,...pts.map(q=>q.b).filter(x=>x>from+1e-9&&x<to-1e-9),to],out=[];
  for(let i=1;i<marks.length;i++){const x=marks[i-1],y=marks[i];if(!(y>x+1e-9))continue;const n=sp.log?clamp(Math.ceil((y-x)*4),1,32):1;for(let k=1;k<=n;k++){const bb=x+(y-x)*k/n;out.push({b:bb,v:autoValue(pts,sp,bb)})}}return out}
-const hasAuto=(t,name)=>!!t?.auto?.[name]?.length;
+const hasAuto=(/** @type {Xen.MultitrackTrack} */ t,name)=>!!t?.auto?.[name]?.length;
 const FADE=Object.freeze(Object.assign(Object.create(null),{eq:u=>Math.sin(u*Math.PI/2),s:u=>.5-.5*Math.cos(u*Math.PI)}));/* no prototype: only these two names exist */
 const FADE_NAME=Object.freeze({'':'linear',eq:'equal power',s:'S-curve'});
 /* MTW-02: the level of a clip at the clip-relative beat x (0 … 1): fade-in from the clip start, fade-out to the clip end, each at most half the clip */
@@ -75,7 +78,7 @@ function fadeLevel(g,Lc,x){let v=1;if(x<g.FI){const u=Math.max(0,x)/g.FI;v*=g.fi
 /* The level of ONE voice = any portion [xa,xb) of a clip (play from the cursor, a loop pass, an export range). It gets the level that belongs to its place in the clip
    (so starting inside a fade plays the fade from there), drawn with short linear ramps only (the same automation primitive as always: no value curves, nothing mixed),
    plus a 4 / 6 ms guard against clicks where the voice does not begin or end in a fade. */
-function clipEnvelope(/** @type {AudioParam} */ param,clip,lvl,tA,tB,spb,xa,xb,Lc){const g=fadeGeo(clip,Lc),dur=tB-tA,at=x=>tA+(x-xa)*spb;
+function clipEnvelope(/** @type {AudioParam} */ param,/** @type {Xen.MultitrackClip} */ clip,lvl,tA,tB,spb,xa,xb,Lc){const g=fadeGeo(clip,Lc),dur=tB-tA,at=x=>tA+(x-xa)*spb;
  const gA=xa<=1e-9&&g.FI*spb>=.004?0:Math.min(dur*.5,.004),gB=xb>=Lc-1e-9&&g.FO*spb>=.006?0:Math.min(dur*.5,.006),x0=xa+gA/spb,x1=xb-gB/spb,marks=[];
  const sub=(a,b,shaped)=>{if(shaped)for(let k=0;k<=12;k++)marks.push(a+(b-a)*k/12);else marks.push(a,b)};if(g.FI>0)sub(0,g.FI,!!g.fin);if(g.FO>0)sub(Lc-g.FO,Lc,!!g.fout);marks.sort((p,q)=>p-q);
  param.setValueAtTime(0,tA);if(gA>0)param.linearRampToValueAtTime(lvl*fadeLevel(g,Lc,x0),tA+gA);let last=x0;
@@ -98,6 +101,8 @@ function sanitizeClip(c){const out={id:String(c.id||uid('clip')),materialId:Stri
  {const sp=sanitizeSongParts(c.songParts);if(sp)out.songParts=sp}
  if(Number.isFinite(Number(c.lenBeats))&&Number(c.lenBeats)>0)out.lenBeats=clamp(Number(c.lenBeats),1/64,1e5);else out.repeats=clamp(Math.round(num(c.repeats,1)),1,256);
  return out}
+/** Any saved or imported project becomes a valid one; what is no project becomes a blank one.
+ * @returns {Xen.MultitrackProject} */
 function sanitize(raw,liveBpm){
  if(!raw||raw.format!==FORMAT||!Array.isArray(raw.tracks))return blankProject(liveBpm);
  const tracks=raw.tracks.slice(0,MAX_TRACKS).map((/** @type {Xen.MultitrackTrack} */ t,i)=>({id:String(t.id||uid('track')),name:String(t.name||('Track '+(i+1))).slice(0,60),volume:clamp(num(t.volume,.8),0,1.5),pan:clamp(num(t.pan,0),-1,1),
@@ -190,7 +195,7 @@ function sourceInfo(/** @type {AudioBuffer} */ b){if(!b)return 'decoding source 
  const hz=b.sampleRate/1000;return (ch===1?'Mono':ch===2?'Stereo':ch+' channels')+' · '+(Number.isInteger(hz)?hz:hz.toFixed(1).replace('.',','))+' kHz · '+String(m).padStart(2,'0')+':'+r}
 /* ROOM4-05: decoded PCM is only needed while Room IV is open (cold-room contract); finished buffers are dropped on leaving, in-flight decodes are left alone. */
 function releaseDecoded(){for(const [id,r] of [...audio])if(r.status!=='loading')audio.delete(id);for(const [k,v] of [...variants])if(v.status!=='loading')variants.delete(k);for(const [k,v] of [...synthVars])if(v.status!=='loading')synthVars.delete(k)}
-function regionOf(entry,buffer){const d=buffer.duration,a=clamp(num(entry?.loopStartSec,0),0,Math.max(0,d-.01)),b=clamp(num(entry?.loopEndSec,d),a+.01,d);return {a,b,len:b-a}}
+function regionOf(entry,/** @type {AudioBuffer} */ buffer){const d=buffer.duration,a=clamp(num(entry?.loopStartSec,0),0,Math.max(0,d-.01)),b=clamp(num(entry?.loopEndSec,d),a+.01,d);return {a,b,len:b-a}}
 /* One voice: a portion [pa,pb) of a clip, in beats, starting at audio time tA. Shared by live play and mixdown. */
 /* ---------- ROOM4-07 · warp: stretch / compress, granular (pitch-keeping) fit and granular pitch ----------
    Nothing is stored: a variant is PCM derived from the untouched source and kept in RAM only (cold, rendered in the
@@ -208,8 +213,8 @@ function trimAudioCache(map,maxCount,maxBytes,keepRow){
  const old=[...map].filter(([,v])=>v.status!=='loading'&&v!==keepRow).sort((x,y)=>x[1].last-y[1].last);
  for(const [k,v] of old){if(map.size<=maxCount&&bytes<=maxBytes)break;map.delete(k);bytes-=rowBytes(v)}
 }
-const pitchCentsOf=(c,t)=>num(c?.pitch,0)+num(t?.pitch,0);
-function variantPlan(c,t,entry,/** @type {AudioBuffer} */ buffer,bpm){
+const pitchCentsOf=(/** @type {Xen.MultitrackClip} */ c,/** @type {Xen.MultitrackTrack | null} */ t)=>num(c?.pitch,0)+num(t?.pitch,0);
+function variantPlan(/** @type {Xen.MultitrackClip} */ c,/** @type {Xen.MultitrackTrack | null} */ t,entry,/** @type {AudioBuffer} */ buffer,bpm){
  const cents=pitchCentsOf(c,t),grain=c.warp==='grain',rev=!!c.reverse;if(!grain&&Math.abs(cents)<.5&&!rev)return null;if(!entry||!buffer)return null;
  const r=regionOf(entry,buffer),spb=60/bpm,R=clamp(r.len/(cycleBeats(entry,c,bpm)*spb),.0625,16),p=Math.pow(2,cents/1200);
  const shift=grain?p/R:p,up=grain&&R<1?1/R:1;if(Math.abs(shift-1)<1e-4&&Math.abs(up-1)<1e-4&&!rev)return null;
@@ -260,17 +265,17 @@ function requestSynth(plan){if(!plan||plan.error)return null;let row=synthVars.g
   }catch(e){row.status='error';row.error=String(e?.message||e).slice(0,160)}finally{audioNotify();for(const f of variantListeners)f()}})();
  return row}
 /* What a voice really plays: the ready variant (whole buffer = one material cycle) or the source region (tape). */
-function voiceSource(c,t,entry,buffer,bpm){const sp=synthPlan(c,bpm);let buf=buffer,ent=entry,pre='',note='',ready=false;
+function voiceSource(/** @type {Xen.MultitrackClip} */ c,/** @type {Xen.MultitrackTrack} */ t,entry,buffer,bpm){const sp=synthPlan(c,bpm);let buf=buffer,ent=entry,pre='',note='',ready=false;
  if(sp){if(sp.error){note=sp.error;pre='s!|'}else{const row=synthVars.get(sp.key);if(row?.status==='ready'){row.last=Date.now();buf=row.buffer;ent={...entry,loopStartSec:0,loopEndSec:row.buffer.duration};pre='s:'+sp.key+'|';ready=true}
   else{note=row?.status==='error'?'pattern render failed ('+row.error+'): playing the recorded audio':'rendering the pattern …';pre='s?'+(row?.status||'none')+'|'}}}
  const v=voiceSourceBase(c,t,ent,buf,bpm);return {...v,key:pre+v.key,state:v.state&&v.state!=='granular'?v.state:ready?'pattern '+Math.round(/** @type {any} */ (sp).bpm)+' BPM':(note||v.state)}}
-function voiceSourceBase(c,t,entry,buffer,bpm){const plan=variantPlan(c,t,entry,buffer,bpm);
+function voiceSourceBase(/** @type {Xen.MultitrackClip} */ c,t,entry,buffer,bpm){const plan=variantPlan(c,t,entry,buffer,bpm);
  if(!plan)return {buffer,region:regionOf(entry,buffer),state:'',key:''};
  if(plan.error)return {buffer,region:regionOf(entry,buffer),state:plan.error,key:'!'};
  const row=variants.get(plan.key);if(row?.status==='ready'){row.last=Date.now();return {buffer:row.buffer,region:{a:0,b:row.buffer.duration,len:row.buffer.duration},state:'granular',key:plan.key}}
  return {buffer,region:regionOf(entry,buffer),state:row?.status==='error'?'render failed ('+row.error+'): playing the plain source':'rendering …',key:plan.key+'?'+(row?.status||'none')}}
 function prepareVariants(/** @type {Xen.MultitrackProject} */ project,lib,wait){const jobs=[];for(const t of project.tracks){if(isFrozen(project,t))continue;for(const c of t.clips){const sy=requestSynth(synthPlan(c,project.bpm));if(sy?.promise&&sy.status==='loading')jobs.push(sy.promise);const e=lib.get(c.materialId),au=e?audio.get(e.id):null;if(!au||au.status!=='ready')continue;const row=requestVariant(variantPlan(c,t,e,au.buffer,project.bpm),au.buffer);if(row?.promise&&row.status==='loading')jobs.push(row.promise)}}return wait?Promise.all(jobs):null}
-function planVoice(ctx,dest,/** @type {Xen.MultitrackClip} */ clip,entry,sourceBuffer,pa,pb,tA,tB,spb,isStart,isEnd,track){
+function planVoice(/** @type {OfflineAudioContext} */ ctx,dest,/** @type {Xen.MultitrackClip} */ clip,entry,sourceBuffer,pa,pb,tA,tB,spb,isStart,isEnd,track){
  const vs=voiceSource(clip,track,entry,sourceBuffer,60/spb),buffer=vs.buffer;
  const mb=cycleBeats(entry,clip,60/spb),r=vs.region,rate=clamp(r.len/(mb*spb),.0625,16),off=pa-clip.startBeat+clip.inBeat;
  const frac=((off/mb)%1+1)%1,offset=r.a+frac*r.len,dur=Math.max(.004,tB-tA),lvl=clip.muted?0:clip.gain;
@@ -287,8 +292,8 @@ function planVoice(ctx,dest,/** @type {Xen.MultitrackClip} */ clip,entry,sourceB
    Chain after the track EQ: low cut -> high cut -> drive -> master, plus a tempo-synced echo and a send into one shared
    reverb. A track without effects gets NO extra node (the signal path, and so the exported PCM, is exactly as before). */
 /* effective effect settings: a parameter with a curve forces its stage to exist (its knob value is only the starting point) */
-function fxEff(t){const f=fxOf(t),a=t?.auto;if(a){if(a.lowCut&&f.lowCut<=0)f.lowCut=AUTO.lowCut.min;if(a.highCut&&f.highCut>=20000)f.highCut=19999;if(a.reverb&&f.reverb<=0)f.reverb=.0001;if(a.echoMix&&f.echoBeats>0&&f.echoMix<=0)f.echoMix=.0001}return f}
-const chainSig=t=>fxShape(fxEff(t))+(hasAuto(t,'volume')?'v':'');
+function fxEff(/** @type {Xen.MultitrackTrack} */ t){const f=fxOf(t),a=t?.auto;if(a){if(a.lowCut&&f.lowCut<=0)f.lowCut=AUTO.lowCut.min;if(a.highCut&&f.highCut>=20000)f.highCut=19999;if(a.reverb&&f.reverb<=0)f.reverb=.0001;if(a.echoMix&&f.echoBeats>0&&f.echoMix<=0)f.echoMix=.0001}return f}
+const chainSig=(/** @type {Xen.MultitrackTrack} */ t)=>fxShape(fxEff(t))+(hasAuto(t,'volume')?'v':'');
 function driveCurve(a){return globalThis.__XenCurves.tanh(1+a*8,1024,true)}
 const driveMakeup=a=>1/Math.pow(1+a*8,.7);
 /* Deterministic stereo impulse response (seeded noise, exponential decay, darker towards the end): the same tail live and in every export. */
@@ -301,7 +306,7 @@ const driveMakeup=a=>1/Math.pow(1+a*8,.7);
    Settings (project, master.spiral): drive (fold), color (tone / phaser range), motion (LFO speed and depth), feedback (crossed echo). */
 /* unit gain for small signals (slope 1 at 0): the fold only folds where the drive pushes it, a quiet send stays quiet */
 function foldCurve(drive){const n=4096,c=new Float32Array(n),k=1+drive*5,g=k*Math.PI/2;for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=Math.sin(x*g)/g*1.4}return c}
-function buildSpiralBus(/** @type {BaseAudioContext} */ ctx,raw,dest){const v0=spiralOf(raw),N=[],mk=n=>{N.push(n);return n},bq=(type,f,q)=>{const b=mk(ctx.createBiquadFilter());b.type=type;b.frequency.value=f;if(q!=null)b.Q.value=q;return b};
+function buildSpiralBus(/** @type {BaseAudioContext} */ ctx,raw,/** @type {GainNode} */ dest){const v0=spiralOf(raw),N=[],mk=n=>{N.push(n);return n},bq=(type,f,q)=>{const b=mk(ctx.createBiquadFilter());b.type=type;b.frequency.value=f;if(q!=null)b.Q.value=q;return b};
  const input=mk(ctx.createGain()),pre=bq('highpass',120,.6),tilt=bq('highshelf',2400),drv=mk(ctx.createGain()),fold=mk(ctx.createWaveShaper()),dc=bq('highpass',25,.7);fold.oversample='4x';
  input.connect(pre);pre.connect(tilt);tilt.connect(drv);drv.connect(fold);fold.connect(dc);
  const lfoS=mk(ctx.createOscillator()),lfoD=mk(ctx.createOscillator());lfoS.frequency.value=.11;lfoD.frequency.value=.037;lfoD.type='triangle';
@@ -323,12 +328,12 @@ function buildSpiralBus(/** @type {BaseAudioContext} */ ctx,raw,dest){const v0=s
 const psyRes=raw=>{const m=psyLab();return psyOf(raw).res==='grid'&&m?.gridRes?m.gridRes():[220]};
 const psyLab=()=>{try{return __xenLoadDeferred('psylab')}catch{return null}};
 function psyPatchOf(id){const m=psyLab(),list=m?.fxPatches?m.fxPatches():[];return list.find(p=>p.id===id)||list.find(p=>p.id===PSY_DEF_PATCH)||list[0]||null}
-function buildPsyBus(/** @type {BaseAudioContext} */ ctx,raw,dest){const m=psyLab(),pat=psyPatchOf(psyOf(raw).patch);if(!m?.fxBus||!pat){const g=ctx.createGain();return {input:g,ready:Promise.resolve(),set(){},dispose(){try{g.disconnect()}catch{}},sig:''}}
+function buildPsyBus(/** @type {BaseAudioContext} */ ctx,raw,/** @type {GainNode} */ dest){const m=psyLab(),pat=psyPatchOf(psyOf(raw).patch);if(!m?.fxBus||!pat){const g=ctx.createGain();return {input:g,ready:Promise.resolve(),set(){},dispose(){try{g.disconnect()}catch{}},sig:''}}
  const b=m.fxBus(ctx,{params:pat.params,res:psyRes(raw),dest});return {...b,sig:pat.id,resSig:psyOf(raw).res,setPatch(id){const q=psyPatchOf(id);if(q){this.sig=q.id;b.set(q.params)}},setRes(raw2){this.resSig=psyOf(raw2).res;b.set(null,psyRes(raw2))}}}
 function tapeCurve(amount){if(amount<=0){const c=new Float32Array(2048);for(let i=0;i<2048;i++)c[i]=i/2047*2-1;return c}return globalThis.__XenCurves.tanh(1+amount*7,2048,true)}
 /* Limit: soft limiter lim·tanh(x/lim) – below the ceiling almost linear, never above it. The shaper sees x/4 (range ±4) and stores y/4; the post gain ×4 restores the level. */
 function limitCurve(ceilDb){const n=4096,c=new Float32Array(n),lim=Math.pow(10,ceilDb/20);for(let i=0;i<n;i++){const x=(i/(n-1)*2-1)*4;c[i]=lim*Math.tanh(x/lim)/4}return c}
-function buildMasterStrip(/** @type {BaseAudioContext} */ ctx,st){const s=masterStripOf(st),input=ctx.createGain(),glue=ctx.createDynamicsCompressor(),tape=ctx.createWaveShaper(),air=ctx.createBiquadFilter(),pre=ctx.createGain(),clip=ctx.createWaveShaper(),post=ctx.createGain(),output=ctx.createGain();
+function buildMasterStrip(/** @type {BaseAudioContext} */ ctx,/** @type {import('../ts/multitrack/multitrack').MultitrackMasterStrip} */ st){const s=masterStripOf(st),input=ctx.createGain(),glue=ctx.createDynamicsCompressor(),tape=ctx.createWaveShaper(),air=ctx.createBiquadFilter(),pre=ctx.createGain(),clip=ctx.createWaveShaper(),post=ctx.createGain(),output=ctx.createGain();
  air.type='highshelf';air.frequency.value=9000;tape.oversample='4x';clip.oversample='4x';pre.gain.value=.25;post.gain.value=4;
  /* the Web Audio compressor adds its own make-up gain: Glue needs none; a compressor is NOT used as the limiter (its make-up made it louder, not safe) */
  input.connect(glue);glue.connect(tape);tape.connect(air);air.connect(pre);pre.connect(clip);clip.connect(post);post.connect(output);
@@ -351,7 +356,7 @@ function fxTailSec(/** @type {Xen.MultitrackProject} */ project){let tail=0;cons
   if(sh.includes('p'))tail=Math.max(tail,6);/* Psy Lab spiral echo / space cloud */
   if(sh.includes('s')){const fb=spiralOf(project.master.spiral).feedback;tail=Math.max(tail,.31*(fb>0?Math.min(40,Math.ceil(Math.log(.001)/Math.log(fb))):1)+.5)}}
  return Math.min(12,tail)}
-function buildTrackFx(/** @type {BaseAudioContext} */ ctx,f,spb,out,master,getReverb,getSpiral,getPsy){
+function buildTrackFx(/** @type {BaseAudioContext} */ ctx,f,spb,/** @type {AudioNode} */ out,/** @type {GainNode} */ master,getReverb,getSpiral,getPsy){
  const shape=fxShape(f),nodes=[];let tail=out,hp=null,lp=null,ws=null,post=null,dl=null,fb=null,wet=null,send=null,ssend=null,psend=null;const add=n=>{tail.connect(n);nodes.push(n);tail=n;return n};
  if(shape.includes('h')){hp=add(ctx.createBiquadFilter());hp.type='highpass';hp.Q.value=.707;hp.frequency.value=f.lowCut}
  if(shape.includes('l')){lp=add(ctx.createBiquadFilter());lp.type='lowpass';lp.Q.value=.707;lp.frequency.value=f.highCut}
@@ -398,14 +403,14 @@ class Engine{
   this.autoPos=new Map()}
  spb(){return 60/this.project.bpm}
  gainFor(/** @type {Xen.MultitrackTrack} */ t){const any=this.project.tracks.some(x=>x.solo);return (t.mute||(any&&!t.solo))?0:t.volume}
- sigOf(t,/** @type {Xen.MultitrackClip} */ c){return t.id+'|'+c.materialId+'|'+c.startBeat+'|'+c.inBeat+'|'+clipLen(c,this.lib,this.project.bpm)+'|'+c.gain+'|'+c.fadeIn+(c.fadeInShape||'')+'|'+c.fadeOut+(c.fadeOutShape||'')+'|'+c.muted+'|'+c.fit+'|'+(c.sourceBpm||0)+'|'+(c.stretch||1)+'|'+(c.warp||'')+'|'+pitchCentsOf(c,t)+'|'+this.vkey(t,c)+'|'+fxShape(fxOf(t))+(isFrozen(this.project,t)?'|z':'')}
- vkey(t,c){const e=this.lib.get(c.materialId),au=e?audio.get(e.id):null;return au?.status==='ready'?voiceSource(c,t,e,au.buffer,this.project.bpm).key:''}
- chainFor(t){let ch=this.chains.get(t.id);if(ch)return ch;const ctx=this.ctx,input=ctx.createGain(),gain=ctx.createGain();gain.gain.value=this.gainFor(t);
+ sigOf(/** @type {Xen.MultitrackTrack} */ t,/** @type {Xen.MultitrackClip} */ c){return t.id+'|'+c.materialId+'|'+c.startBeat+'|'+c.inBeat+'|'+clipLen(c,this.lib,this.project.bpm)+'|'+c.gain+'|'+c.fadeIn+(c.fadeInShape||'')+'|'+c.fadeOut+(c.fadeOutShape||'')+'|'+c.muted+'|'+c.fit+'|'+(c.sourceBpm||0)+'|'+(c.stretch||1)+'|'+(c.warp||'')+'|'+pitchCentsOf(c,t)+'|'+this.vkey(t,c)+'|'+fxShape(fxOf(t))+(isFrozen(this.project,t)?'|z':'')}
+ vkey(/** @type {Xen.MultitrackTrack} */ t,/** @type {Xen.MultitrackClip} */ c){const e=this.lib.get(c.materialId),au=e?audio.get(e.id):null;return au?.status==='ready'?voiceSource(c,t,e,au.buffer,this.project.bpm).key:''}
+ chainFor(/** @type {Xen.MultitrackTrack} */ t){let ch=this.chains.get(t.id);if(ch)return ch;const ctx=this.ctx,input=ctx.createGain(),gain=ctx.createGain();gain.gain.value=this.gainFor(t);
   let src=input,ag=null;if(hasAuto(t,'volume')){ag=ctx.createGain();ag.gain.value=1;input.connect(ag);src=ag}
   let fx=null;const chain=__xenMaterialLaneChain(ctx,{source:src,gain,panValue:t.pan,eqKey:__XenEQ.keyFor('arrangement',t.id),route:out=>{fx=buildTrackFx(ctx,fxEff(t),this.spb(),out,this.master,()=>this.reverbIn(),()=>this.spiralIn(),()=>this.psyIn())}});
   ch={input,ag,gain,pan:chain.pan,eq:chain.eq,output:chain.output,fx,tap:this.tap(chain.output),sig:chainSig(t),asig:JSON.stringify(t.auto||null)};this.chains.set(t.id,ch);return ch}
  /* MTW-02 meters: taps only (a fan-out after fader, pan and EQ; left and right apart, so a panned track reads right). They exist while playing, are not in the signal path and never in the export. */
- tap(node){const ctx=this.ctx;if(typeof ctx.createChannelSplitter!=='function'||typeof ctx.createAnalyser!=='function')return null;const sp=ctx.createChannelSplitter(2),a=ctx.createAnalyser(),b=ctx.createAnalyser();a.fftSize=b.fftSize=1024;node.connect(sp);sp.connect(a,0);sp.connect(b,1);return {sp,a,b,buf:new Float32Array(1024)}}
+ tap(/** @type {GainNode} */ node){const ctx=this.ctx;if(typeof ctx.createChannelSplitter!=='function'||typeof ctx.createAnalyser!=='function')return null;const sp=ctx.createChannelSplitter(2),a=ctx.createAnalyser(),b=ctx.createAnalyser();a.fftSize=b.fftSize=1024;node.connect(sp);sp.connect(a,0);sp.connect(b,1);return {sp,a,b,buf:new Float32Array(1024)}}
  untap(m){if(!m)return;for(const n of [m.sp,m.a,m.b]){try{n.disconnect()}catch{}}}
  peakOf(m){if(!m)return 0;let p=0;const d=m.buf;for(const an of [m.a,m.b]){an.getFloatTimeDomainData(d);for(let i=0;i<d.length;i++){const v=d[i]<0?-d[i]:d[i];if(v>p)p=v}}return p}
  trackLevel(id){return this.peakOf(this.chains.get(id)?.tap)}
@@ -561,13 +566,13 @@ async function mixdown(project0,lib,fromBeat,toBeat,format,opts={}){
    finish = {lufs:target} brings the mix to the loudness target with one gain; only when the true peak would pass the ceiling (-1 dBTP) the limiter takes the peaks,
    and a last trim keeps the true peak at the ceiling. The report says what was measured before and what was reached. finish = null only measures. */
 const FINISH=Object.freeze({'':null,'lufs-14':{lufs:-14,label:'-14 LUFS'},'lufs-16':{lufs:-16,label:'-16 LUFS'},'lufs-23':{lufs:-23,label:'-23 LUFS'}});
-async function finishMix(channels,sr,finish){const core=/** @type {import('../ts/wave/wave').WaveCoreApi} */ (globalThis.__XenWaveCoreW01),before=core.loudness(channels,sr);
+async function finishMix(/** @type {Float32Array[]} */ channels,sr,finish){const core=/** @type {import('../ts/wave/wave').WaveCoreApi} */ (globalThis.__XenWaveCoreW01),before=core.loudness(channels,sr);
  if(!finish||!Number.isFinite(before.integrated))return {channels,before,after:before,gainDb:0,limited:false};
- const ceiling=-1,scale=(list,db)=>{const k=Math.pow(10,db/20);return list.map(c=>{const o=new Float32Array(c.length);for(let i=0;i<c.length;i++)o[i]=c[i]*k;return o})};
+ const ceiling=-1,scale=(/** @type {Float32Array[]} */ list,db)=>{const k=Math.pow(10,db/20);return list.map(c=>{const o=new Float32Array(c.length);for(let i=0;i<c.length;i++)o[i]=c[i]*k;return o})};
  const gainDb=finish.lufs-before.integrated;let work=scale(channels,gainDb),limited=false,after=null;
  if(before.truePeakDb+gainDb>ceiling){const dsp=globalThis.__XenWaveDSPW01,n=work[0].length;if(!dsp?.render)throw Error('The limiter of the Wave Editor is not available.');
   const r=await dsp.render({sampleRate:sr,channels:work,range:{start:0,end:n},tailMode:'truncate',nodes:[{id:'mt-limit',type:'limiter',enabled:true,version:1,channels:'all',targetRange:{start:0,end:n},automation:{},params:{ceilingDb:ceiling-.3,releaseMs:120,lookaheadMs:5}}]});
-  work=r.channels;limited=true;after=core.loudness(work,sr);if(after.truePeakDb>ceiling){work=scale(work,ceiling-after.truePeakDb);after=null}}
+  work=/** @type {Float32Array[]} */ (r.channels);limited=true;after=core.loudness(work,sr);if(after.truePeakDb>ceiling){work=scale(work,ceiling-after.truePeakDb);after=null}}
  after=after||core.loudness(work,sr);return {channels:work,before,after,gainDb,limited,target:finish.lufs}}
 const fmtDb=(v,unit)=>Number.isFinite(v)?v.toFixed(1)+' '+unit:'silent';
 /* MTW-01: all stems in ONE file: a store-only ZIP (WAV does not shrink, so no compression code is needed) */

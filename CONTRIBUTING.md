@@ -59,6 +59,8 @@ Lazy room chunks such as `js-019-xen-room-lab` and `js-018-xen-room-canonical` c
 - Annotate structures, not plain numbers and text. Files listed in a `tsconfig.*.json` do not know the `Xen` names; use the path there.
   - Put the comment on the line above a declaration or directly before the name: `let /** @type {T | null} */ x = null;`. Before a `let` in the middle of a line, or inside `for (const … of …)`, TypeScript ignores it; there, cast the list: `of /** @type {T[]} */ (list)`.
   - A cast `/** @type {T} */ (value)` says that the caller guarantees it. Do not cast a possible `null` away without looking whether it can happen.
+  - A field that a class fills outside its constructor (`build()`, `open()`): `/** @type {HTMLButtonElement} */ this.playButton = …` where it is made. The named type means it is there when it is read; write `| null` if readers must check.
+  - If a test looks a function up by its text, put the types in `@param` lines above it instead of inside the brackets.
   - `node tools/typecheck_app.cjs --list <text>` names every finding. The baseline is empty: fix a new finding or type it, do not add it to the baseline.
 - Always register any new file in `source-manifest.json` and run:
   ```bash

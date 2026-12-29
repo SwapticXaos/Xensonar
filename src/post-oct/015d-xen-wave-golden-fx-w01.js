@@ -33,10 +33,10 @@ function extract(img,x,y,w,h){
  const c=makeCanvas(Math.ceil(w),h);blit(/** @type {CanvasRenderingContext2D} */ (c.getContext('2d')),img,x,y,w,h,0,0);return c;
 }
 // Background colour + a keyed copy: only the waveform strokes survive, recoloured by a palette (glow / molten metal).
-function analyse(chunk,palette){
+function analyse(/** @type {HTMLCanvasElement} */ chunk,palette){
  let bg=[7,6,15],keyed=null;
  try{
-  const g=chunk.getContext('2d'),data=g.getImageData(0,0,chunk.width,chunk.height),px=data.data,hist=new Uint32Array(256);
+  const g=/** @type {CanvasRenderingContext2D} */ (chunk.getContext('2d')),data=g.getImageData(0,0,chunk.width,chunk.height),px=data.data,hist=new Uint32Array(256);
   const step=Math.max(1,Math.floor(px.length/4/60000));
   for(let i=0;i<px.length;i+=4*step){if(px[i+3]<200)continue;hist[(px[i]*.3+px[i+1]*.59+px[i+2]*.11)|0]++}
   let total=0;for(const v of hist)total+=v;
@@ -95,7 +95,7 @@ function cardShadow(/** @type {CanvasRenderingContext2D} */ ctx,cx,cy,w,h,alpha,
  ctx.restore();
 }
 // a canvas drawn as a floating card around (cx,cy); `wobble` shifts row strips sideways (heat shimmer)
-function drawCard(/** @type {CanvasRenderingContext2D} */ ctx,src,cx,cy,w,h,sx,sy,alpha,wobble=0,phase=0,k=1){
+function drawCard(/** @type {CanvasRenderingContext2D} */ ctx,/** @type {HTMLCanvasElement} */ src,cx,cy,w,h,sx,sy,alpha,wobble=0,phase=0,k=1){
  if(alpha<=.005)return;
  ctx.save();ctx.globalAlpha=alpha;ctx.translate(cx,cy);ctx.scale(sx,sy);
  if(wobble>.05){

@@ -2,7 +2,7 @@
  * SpectralForge viewport projection, stamp boundary, main interactive canvas renderer (r4e), and overlays.
  * Sequential IIFE slice of js-019-xen-room-lab split from 02b_lab_spectral_canvas_and_tools.js.
  */
-function __forgeResizeViewportProjection(view, previous, size, spectralWidth, spectralHeight) {
+function __forgeResizeViewportProjection(/** @type {import('../ts/forge/forgeStateReducers').ForgeViewportState} */ view, previous, size, spectralWidth, spectralHeight) {
   if (!size || size.width <= 0 || size.height <= 0) return view;
   let next = { ...view };
   if (Number.isFinite(view.spanX) || view.autoFitX) {
@@ -38,11 +38,11 @@ function __forgeResizeViewportProjection(view, previous, size, spectralWidth, sp
     next.zoomY = size.height / spectralHeight;
   return __forgeClampHorizontalViewport(next, size.width, spectralWidth);
 }
-function __forgeClampHorizontalViewport(view, canvasWidth, spectralWidth) {
+function __forgeClampHorizontalViewport(/** @type {import('../ts/forge/forgeStateReducers').ForgeViewportState} */ view, canvasWidth, spectralWidth) {
   const width = Math.max(1, canvasWidth),
     spectral = Math.max(1, spectralWidth),
     span = Number.isFinite(view.spanX)
-      ? Math.max(0.005, Math.min(1, view.autoFitX ? 1 : view.spanX))
+      ? Math.max(0.005, Math.min(1, view.autoFitX ? 1 : /** @type {number} */ (view.spanX)))
       : null;
   const zoom = span
       ? width / (spectral * span)
@@ -1204,13 +1204,13 @@ function c4e(e) {
       : "bg-gray-800 hover:bg-gray-700 text-gray-400"
   ].join(" ");
 }
-function qU(e) {
+function qU(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset[]} */ e) {
   return Array.from(new Set(e.map((t) => t.category)));
 }
-function u4e(e, t) {
+function u4e(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset[]} */ e, t) {
   return qU(e).filter((n) => t === "all" || t === n);
 }
-function d4e(e, t) {
+function d4e(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset[]} */ e, t) {
   return e.filter((n) => n.category === t);
 }
 function t_(e, t) {
@@ -1220,21 +1220,21 @@ function t_(e, t) {
       ? "bg-amber-950/40 text-amber-300 hover:bg-amber-900/30"
       : "bg-gray-800 text-gray-400 hover:bg-gray-700";
 }
-function m4e(e) {
+function m4e(/** @type {import('../ts/runtime/spectralGridRaster').StampPresetCategory} */ e) {
   return e === "legacy" ? "legacy bank" : `core · ${e}`;
 }
-function p4e(e) {
+function p4e(/** @type {import('../ts/runtime/spectralGridRaster').StampPresetCategory} */ e) {
   return `text-[10px] uppercase tracking-wide px-1 ${e === "legacy" ? "text-amber-500" : "text-gray-500"}`;
 }
-function h4e(e) {
+function h4e(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset} */ e) {
   return e.legacy
     ? "bg-amber-950/30 hover:bg-amber-900/30 border border-amber-800/40"
     : "bg-gray-800 hover:bg-gray-700";
 }
-function f4e(e) {
+function f4e(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset} */ e) {
   return e.legacy ? "legacy" : e.category;
 }
-function g4e(e) {
+function g4e(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset} */ e) {
   return e.legacy ? "text-amber-400/90" : "text-cyan-400/80";
 }
 function b4e() {
@@ -1859,7 +1859,7 @@ function C4e() {
     ]
   });
 }
-function sK(e, t) {
+function sK(e, /** @type {import('../ts/forge/donorTimbreAtlas').AnchorBinding[]} */ t) {
   const n = t.length,
     r = n > 0 ? t.reduce((p, f) => p + f.confidence, 0) / n : 0,
     a = n > 0 ? t.reduce((p, f) => p + f.donorCellIds.length, 0) / n : 0,
@@ -2021,7 +2021,7 @@ function e_e(e) {
   for (const n of e.anchors) t[n.regime] += n.energy || 1;
   return Object.entries(t).sort((n, r) => r[1] - n[1])[0]?.[0] ?? "noise";
 }
-function t_e(e, t, n) {
+function t_e(e, t, /** @type {import('../ts/runtime/carrierBodyProfiles').TransferProfileResult} */ n) {
   const r = n.detail.anchorFocus,
     a = n.detail.inharmonicFreedom;
   return e === t.regime
@@ -2032,7 +2032,7 @@ function t_e(e, t, n) {
         ? 0.65 + r * 0.2
         : 0.2 + a * 0.2;
 }
-function n_e(e, t, n) {
+function n_e(e, t, /** @type {import('../ts/runtime/carrierBodyProfiles').TransferProfileResult} */ n) {
   switch (t.kind) {
     case "transient":
       return e < 0.3 + n.detail.bandwidthSpread * 0.3 ? 1 : 0.45 + n.detail.transientLoad * 0.2;
@@ -2049,7 +2049,7 @@ function n_e(e, t, n) {
       return 0.4 + n.detail.zoneCoupling * 0.2 + n.detail.inharmonicFreedom * 0.15;
   }
 }
-function MK(e, t) {
+function MK(e, /** @type {import('../ts/runtime/carrierBodyProfiles').TransferProfileResult} */ t) {
   const n =
       e.sequenceRecoverability * (0.25 + t.detail.sequenceDecoupling * 0.55) +
       e.prosodicTrace * (0.2 + t.detail.prosodySuppression * 0.65) +
@@ -2059,7 +2059,7 @@ function MK(e, t) {
       (e.recommendedSuppression ?? 0) * (0.25 + t.detail.prosodySuppression * 0.35);
   return clampUnit((n / 1.75) * 0.45 + r * 0.55);
 }
-function r_e(e, t, n, r) {
+function r_e(e, t, n, /** @type {import('../ts/runtime/carrierBodyProfiles').TransferProfileResult} */ r) {
   const a = t_e(t, n, r),
     o = n_e(e.density, n, r),
     i = clampUnit(e.totalEnergy / Math.max(1, e.anchors.length)),
@@ -2198,7 +2198,7 @@ function s_e(e) {
     recommendedSuppression: e.leakAuditModel?.meanRecommendedSuppression
   };
 }
-function l_e(e) {
+function l_e(/** @type {import('../ts/forge/donorTimbreAtlas').DonorTimbreAtlas} */ e) {
   return { cells: e.cells.map(s_e) };
 }
 function c_e(e) {
@@ -2277,7 +2277,7 @@ function c_e(e) {
 function du(e) {
   return Number.isFinite(e) ? Math.max(0, Math.min(1, e)) : 0;
 }
-function sA(e, t, n, r, a, o, i) {
+function sA(/** @type {Float32Array} */ e, t, n, r, a, o, i) {
   const s = Math.max(0, Math.min(t - 1, Math.round(r))),
     l = Math.max(0, Math.min(n - 1, Math.round(a))),
     c = Math.max(0, Math.min(n, Math.round(o))),
@@ -2290,7 +2290,7 @@ function sA(e, t, n, r, a, o, i) {
       e[g] = du((e[g] ?? 0) + d * b);
     }
 }
-function $f(e) {
+function $f(/** @type {Float32Array} */ e) {
   let t = 0;
   for (let n = 0; n < e.length; n += 1) t = Math.max(t, e[n] ?? 0);
   if (t <= 1e-6) return e;
@@ -2480,7 +2480,7 @@ const __forgeFeaturedStampIds = [
 ];
 /* One visible-content contract for atlas thumbnails and the stamp tool.
  * Cropping changes only preset-load geometry, never the stored atlas or arbitrary user stamps. */
-function __forgeStampContentRect(stamp) {
+function __forgeStampContentRect(/** @type {import('../ts/runtime/spectralGridRaster').SpectralRasterGrid} */ stamp) {
   const W = Math.max(1, Math.floor(stamp?.width || 1)),
     H = Math.max(1, Math.floor(stamp?.height || 1)),
     data = stamp?.data || [];
@@ -2507,7 +2507,7 @@ function __forgeStampContentRect(stamp) {
     y1: Math.min(H, Math.ceil(y1 + 1 + py))
   };
 }
-function __forgePresetStampForTool(stamp) {
+function __forgePresetStampForTool(/** @type {import('../ts/runtime/spectralGridRaster').SpectralRasterGrid} */ stamp) {
   const { x0, y0, x1, y1 } = __forgeStampContentRect(stamp),
     width = x1 - x0,
     height = y1 - y0,

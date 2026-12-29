@@ -14,7 +14,7 @@ function __forgeDisplayCanvas(width,height){
 // (undo, project changes, unbounded tools) force consumers to rebuild.
 const __forgeBrushDisplayRegions = new WeakMap();
 const __forgeDisplayHistoryLength = 64;
-function __forgeRememberBrushDisplayRegion(grid, version, dirty){
+function __forgeRememberBrushDisplayRegion(/** @type {Xen.SpectralGrid} */ grid, version, dirty){
   let history=__forgeBrushDisplayRegions.get(grid);
   if(!history){
     history=new Map();
@@ -28,7 +28,7 @@ function __forgeRememberBrushDisplayRegion(grid, version, dirty){
     history.set(version,{left:Math.floor(x0),top:Math.floor(y0),right:Math.ceil(x1)+1,bottom:Math.ceil(y1)+1});
   }
 }
-function __forgeBrushDisplayRegion(grid, from, to){
+function __forgeBrushDisplayRegion(/** @type {Xen.SpectralGrid} */ grid, from, to){
   if(!Number.isInteger(from)||!Number.isInteger(to)||to<=from||to-from>__forgeDisplayHistoryLength)return null;
   const history=__forgeBrushDisplayRegions.get(grid);
   if(!history)return null;
@@ -250,7 +250,7 @@ const __ForgeNavigatorSample=(()=>{
 })();
 /* Navigator selection metadata belongs to the selection draft, never to the Carrier.
    An untouched suggestion is marked uncertain; users can override it explicitly. */
-function __f333NavigatorEstimateBars(selection,sourceBars){
+function __f333NavigatorEstimateBars(/** @type {import('../../ts/forge/forgeState').NavigatorSelection} */ selection,sourceBars){
  if(!selection)return null;
  const source=__xenAudioMaterialBars(sourceBars);
  return __xenAudioMaterialBars((selection.end-selection.start)*source);

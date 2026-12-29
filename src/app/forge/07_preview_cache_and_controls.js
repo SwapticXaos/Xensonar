@@ -66,7 +66,7 @@ class o5e {
   getContext() {
     return this.getAudioContext();
   }
-  async renderToBuffer(t, n, r, a, o) {
+  async renderToBuffer(/** @type {Xen.SpectralGrid} */ t, n, /** @type {import('../../ts/forge/forgeStateReducers').ForgeWaveformMix} */ r, a, o) {
     const i = this.getContext(),
       s = i.sampleRate,
       l = Math.max(0.005, o?.durationSec ?? Ar),
@@ -104,7 +104,7 @@ class o5e {
       d
     );
   }
-  async renderAdditive(t, n, r, a, o, i, s, l, c) {
+  async renderAdditive(t, n, r, a, o, i, s, /** @type {import('../../ts/forge/forgeStateReducers').ForgeWaveformMix} */ l, c) {
     const d = JNe,
       p = new Float32Array(o),
       __fSpeed2Wave = __fSpeed2OfflineWaveform(l);
@@ -137,7 +137,7 @@ class o5e {
       (c && c(b / o), await Hf());
     }
   }
-  async renderGranular(/** @type {Xen.SpectralGrid} */ t, n, r, a, o, i, s, l, c) {
+  async renderGranular(/** @type {Xen.SpectralGrid} */ t, n, r, a, o, i, s, /** @type {import('../../ts/forge/forgeStateReducers').ForgeWaveformMix} */ l, c) {
     const d = ZNe,
       __fSpeed2Wave = __fSpeed2OfflineWaveform(l);
     for (let p = 0; p < a; p += d) {
@@ -172,7 +172,7 @@ class o5e {
       c && (c(f / a), await Hf());
     }
   }
-  async renderGlyph(/** @type {Xen.SpectralGrid} */ t, n, r, a, o, i, s, l, c) {
+  async renderGlyph(/** @type {Xen.SpectralGrid} */ t, n, r, a, o, i, s, /** @type {import('../../ts/forge/forgeStateReducers').ForgeWaveformMix} */ l, c) {
     const __fSpeed2Wave = __fSpeed2OfflineWaveform(l),
       d = e5e,
       p = 5,
@@ -251,7 +251,7 @@ class o5e {
       l && p % t5e === 0 && (l(p / a), await Hf());
     }
   }
-  idft(t, n, r) {
+  idft(/** @type {Float32Array} */ t, /** @type {Float32Array} */ n, r) {
     const a = new Float32Array(r),
       o = [];
     for (let i = 0; i < r; i++) (Math.abs(t[i]) > 1e-4 || Math.abs(n[i]) > 1e-4) && o.push(i);
@@ -892,11 +892,11 @@ class g5e {
     __xenForgePreviewIdle(this).schedule();
     return this.ctx;
   }
-  async renderToBuffer(t, n, r, a, o) {
+  async renderToBuffer(t, n, /** @type {import('../../ts/forge/forgeStateReducers').ForgeWaveformMix} */ r, a, o) {
     const i = await this.spectralBufferRenderer.renderToBuffer(t, n, r, a, o);
     return ((this.renderedBuffer = i), (this.renderedBufferCacheKey = null), i);
   }
-  async playBufferInternal(t, n, r, a, o, i) {
+  async playBufferInternal(/** @type {AudioBuffer} */ t, n, r, a, o, i) {
     if (i?.isCurrent && !i.isCurrent()) return !1;
     this.stop(!!i?.__f340PreserveSession);
     const s = this.playToken,
@@ -1061,7 +1061,7 @@ class g5e {
       { ...session.options, __f340PreserveSession: true }
     );
   }
-  buildPreviewCacheKey(t, n, r) {
+  buildPreviewCacheKey(/** @type {Xen.SpectralGrid} */ t, n, r) {
     const a = this.getContext();
     return m5e({
       spectralData: t,
@@ -1071,7 +1071,7 @@ class g5e {
       durationSec: Ar
     });
   }
-  buildPreviewLineageKey(t, n, r) {
+  buildPreviewLineageKey(/** @type {Xen.SpectralGrid} */ t, n, r) {
     const a = this.getContext();
     return p5e({ synthMode: n, waveformMix: r, sampleRate: a.sampleRate, durationSec: Ar });
   }
@@ -1099,7 +1099,7 @@ class g5e {
       { cacheHit: i.cacheHit, cacheKey: o, rendered: !i.cacheHit }
     );
   }
-  async play(t, n, r, a = 0, o, i, s, l) {
+  async play(/** @type {Xen.SpectralGrid} */ t, n, r, a = 0, o, i, s, l) {
     this.stop();
     const c = this.playToken,
       d = this.buildPreviewCacheKey(t, n, r);
@@ -1123,7 +1123,7 @@ class g5e {
     } else s?.(1);
     return c !== this.playToken
       ? { cacheHit: f, cacheKey: d }
-      : (await this.playBufferInternal(p, Ar, a, o, i, {
+      : (await this.playBufferInternal(/** @type {AudioBuffer} */ (p), Ar, a, o, i, {
           playbackRate: Math.max(0.05, l?.playbackRate ?? 1),
           loopPreview: !!l?.loopPreview,
           beatGuide: l,
@@ -1150,7 +1150,7 @@ class g5e {
   renderForge3BodyPreviewToBuffer(t, n, r, a) {
     return this.forge3BodyRenderer.renderForge3BodyPreviewToBuffer(t, n, r, a);
   }
-  renderCarrierDonorV2TextureOverlayToBuffer(t, n, r, a, o, i) {
+  renderCarrierDonorV2TextureOverlayToBuffer(t, n, r, /** @type {Xen.SourceAsset} */ a, o, /** @type {import('../../ts/runtime/carrierBodyProfiles').TransferProfileResult} */ i) {
     return this.carrierDonorBodyRenderer.renderCarrierDonorV2TextureOverlayToBuffer(
       t,
       n,
@@ -1163,16 +1163,16 @@ class g5e {
   renderFromMediatedAudioBodyToBuffer(t, n) {
     return this.carrierDonorBodyRenderer.renderFromMediatedAudioBodyToBuffer(t, n);
   }
-  renderCarrierDonorV2PreviewToBuffer(t, n, r, a, o) {
+  renderCarrierDonorV2PreviewToBuffer(t, n, r, a, /** @type {import('../../ts/runtime/carrierBodyProfiles').TransferProfileResult} */ o) {
     return this.carrierDonorBodyRenderer.renderCarrierDonorV2PreviewToBuffer(t, n, r, a, o);
   }
-  async renderDonorBodyToBuffer(t, n, r, a = () => !1, o, i, workbench) {
+  async renderDonorBodyToBuffer(t, /** @type {import('../../ts/forge/forgeState').ForgeSource | null} */ n, r, a = () => !1, o, i, workbench) {
     return this.carrierDonorBodyRenderer.renderDonorBodyToBuffer(t, n, r, a, o, i, workbench);
   }
-  async renderDonorProofToBuffer(t, n, r, a = () => !1, o) {
+  async renderDonorProofToBuffer(t, /** @type {import('../../ts/forge/forgeState').ForgeFigure} */ n, r, a = () => !1, o) {
     return this.carrierDonorBodyRenderer.renderDonorProofToBuffer(t, n, r, a, o);
   }
-  async playDonorProofPreview(t, n, r, a, o = () => !1, i) {
+  async playDonorProofPreview(t, /** @type {import('../../ts/forge/forgeState').ForgeFigure} */ n, r, a, o = () => !1, i) {
     this.stop();
     const s = this.playToken,
       l = this.getContext();
@@ -1197,7 +1197,7 @@ class g5e {
           loopPreview: !1
         }));
   }
-  async playDonorBodyPreview(t, n, r, a, o) {
+  async playDonorBodyPreview(t, /** @type {import('../../ts/forge/forgeState').ForgeSource} */ n, r, a, o) {
     this.stop();
     const i = this.playToken,
       s = this.getContext();
@@ -1254,16 +1254,16 @@ class g5e {
     }
   }
   async renderCarrierDonorV2CompositeToBuffer(
-    t,
+    /** @type {Xen.SpectralGrid} */ t,
     n,
-    r,
+    /** @type {import('../../ts/forge/forgeStateReducers').ForgeWaveformMix} */ r,
     a,
     o,
     i,
     s,
     l,
-    c,
-    d,
+    /** @type {Xen.SourceAsset | null} */ c,
+    /** @type {import('../../ts/runtime/carrierBodyProfiles').TransferProfileResult} */ d,
     p,
     f = "synthetic_pigment"
   ) {
@@ -1271,7 +1271,7 @@ class g5e {
       g = Math.max(1, Math.round(Math.max(0.05, p) * b.sampleRate));
     if (f === "timbre_projection") {
       if (!c) throw new Error("Donor projection requires an extracted audio sample.");
-      return this.renderDonorBodyToBuffer(t, c, p);
+      return this.renderDonorBodyToBuffer(t, /** @type {any} */ (c), p);
     }
     const y = this.renderedBuffer,
       x = await this.renderToBuffer(t, n, r);
@@ -1302,16 +1302,16 @@ class g5e {
     return gNe(this.getContext(), R, 0.95);
   }
   async playCarrierDonorV2Preview(
-    t,
+    /** @type {Xen.SpectralGrid} */ t,
     n,
-    r,
+    /** @type {import('../../ts/forge/forgeStateReducers').ForgeWaveformMix} */ r,
     a,
     o,
     i,
     s,
     l,
-    c,
-    d,
+    /** @type {Xen.SourceAsset | null} */ c,
+    /** @type {import('../../ts/runtime/carrierBodyProfiles').TransferProfileResult} */ d,
     p,
     f = "synthetic_pigment",
     b = 0,
@@ -1613,10 +1613,10 @@ class g5e {
     }
     this.guideNodes = [];
   }
-  scheduleBeatGuide(t, n, r, a, o, i, s, l, c) {
+  scheduleBeatGuide(/** @type {AudioContext} */ t, n, r, a, o, i, s, l, c) {
     (this.stopBeatGuide(), (this.guideNodes = pNe(t, n, r, a, o, i, s, l, c)));
   }
-  async previewColumn(t, n, r, a = 200) {
+  async previewColumn(/** @type {Xen.SpectralGrid} */ t, n, /** @type {import('../../ts/forge/forgeStateReducers').ForgeWaveformMix} */ r, a = 200) {
     const __previewToken = this.playToken,
       o = this.getContext();
     if (!(await __xenForgePreviewIdle(this).ready(o, () => this.playToken === __previewToken)))
@@ -1668,10 +1668,10 @@ class g5e {
       i = o.getChannelData(0);
     return this.encodeWAV(i, o.sampleRate);
   }
-  encodeSamplesToWAV(t, n) {
+  encodeSamplesToWAV(/** @type {Float32Array} */ t, n) {
     return this.encodeWAV(t, n);
   }
-  encodeWAV(t, n) {
+  encodeWAV(/** @type {Float32Array} */ t, n) {
     return hNe(t, n);
   }
 }
@@ -1917,7 +1917,7 @@ async function TU(e) {
     .finally(() => Hk.delete(e.key));
   return (Hk.set(e.key, i), { value: await i, cacheHit: !1, partialRender: a, reusedFraction: o });
 }
-async function __f352LegacyPlayDonor(grid, durationSec, options = {}) {
+async function __f352LegacyPlayDonor(/** @type {Xen.SpectralGrid} */ grid, durationSec, options = {}) {
   Vt.stop();
   const donor = Vt.getSnapshot();
   const workbench = options.draft?.config;

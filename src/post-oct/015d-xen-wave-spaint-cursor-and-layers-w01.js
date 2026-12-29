@@ -4,7 +4,7 @@
  * Zone: WARM (cursor sprite & lens rendering) + COLD (layer compositing hooks & module exports).
  */
  usesFastSprite(tool=this.tool){return FAST_SPRITE_TOOLS.has(tool)}
- clearHwCursor(extraCanvas=null){
+ clearHwCursor(/** @type {HTMLCanvasElement | null} */ extraCanvas=null){
   const clearEl=el=>{
    const st=el&&el.style;if(!st)return;
    if(typeof st.removeProperty==='function')st.removeProperty('cursor');
@@ -29,7 +29,7 @@
   if(!(cssSize>=8&&cssSize<=124))return '';
   const isStar=tool==='morph'&&info.cm&&info.cm!=='off';
   const cacheKey=`${this._spriteKey}|${isStar?1:0}`;
-  if(!this._hwCursorCache)this._hwCursorCache=new Map();
+  if(!this._hwCursorCache)/** @type {Map<any, any> | null} */ this._hwCursorCache=new Map();
   if(this._hwCursorCache.has(cacheKey))return this._hwCursorCache.get(cacheKey);
   try{
    let cv=this._hwCursorCanvas;
@@ -96,8 +96,8 @@
  }
  ensureSpriteLayers(parent){
   if(!this.spriteClip){
-   this.spriteClip=$('div',{class:'xwe-paint-cursor-clip','aria-hidden':'true','data-xwe-paint-cursor-clip':'true'});
-   this.spriteEl=$('canvas',{class:'xwe-paint-cursor-sprite','aria-hidden':'true','data-xwe-paint-cursor-sprite':'true'});
+   /** @type {HTMLDivElement} */ this.spriteClip=$('div',{class:'xwe-paint-cursor-clip','aria-hidden':'true','data-xwe-paint-cursor-clip':'true'});
+   /** @type {HTMLCanvasElement} */ this.spriteEl=$('canvas',{class:'xwe-paint-cursor-sprite','aria-hidden':'true','data-xwe-paint-cursor-sprite':'true'});
    this.spriteClip.append(this.spriteEl);
   }
   if(!this.spriteClip.isConnected||this.spriteClip.parentElement!==parent){
@@ -105,13 +105,13 @@
    parent.append(this.spriteClip);
    this._spriteClipKey='';
   }
-  if(!this.hzBadgeEl)this.hzBadgeEl=$('div',{class:'xwe-paint-cursor-hz','aria-hidden':'true','data-xwe-paint-cursor-hz':'true'});
+  if(!this.hzBadgeEl)/** @type {HTMLDivElement} */ this.hzBadgeEl=$('div',{class:'xwe-paint-cursor-hz','aria-hidden':'true','data-xwe-paint-cursor-hz':'true'});
   if(!this.hzBadgeEl.isConnected||this.hzBadgeEl.parentElement!==parent)parent.append(this.hzBadgeEl);
  }
  ensureMirrorLayers(parent){
   if(!this.mirrorClip){
-   this.mirrorClip=$('div',{class:'xwe-paint-cursor-clip','aria-hidden':'true','data-xwe-paint-mirror-clip':'true'});
-   this.mirrorSpriteEl=$('canvas',{class:'xwe-paint-cursor-sprite','aria-hidden':'true','data-xwe-paint-mirror-sprite':'true'});
+   /** @type {HTMLDivElement} */ this.mirrorClip=$('div',{class:'xwe-paint-cursor-clip','aria-hidden':'true','data-xwe-paint-mirror-clip':'true'});
+   /** @type {HTMLCanvasElement} */ this.mirrorSpriteEl=$('canvas',{class:'xwe-paint-cursor-sprite','aria-hidden':'true','data-xwe-paint-mirror-sprite':'true'});
    this.mirrorClip.append(this.mirrorSpriteEl);
   }
   if(!this.mirrorClip.isConnected||this.mirrorClip.parentElement!==parent){
@@ -381,8 +381,8 @@
   const parent=geo.parent,rect=geo.rect,stereo=doc.channels.length===2,laneH=stereo?rect.height/2:rect.height;
   const ln=stereo?clamp(this.laneLock,0,1):0,topY=ln*laneH,botY=topY+laneH;
   if(!this.laneLockEl){
-   this.laneLockEl=$('div',{class:'xwe-paint-lane-lock','aria-hidden':'true','data-xwe-paint-lane-lock':'true'});
-   this.laneLockBadgeEl=$('span',{class:'xwe-paint-lane-lock-badge'});
+   /** @type {HTMLDivElement} */ this.laneLockEl=$('div',{class:'xwe-paint-lane-lock','aria-hidden':'true','data-xwe-paint-lane-lock':'true'});
+   /** @type {HTMLSpanElement} */ this.laneLockBadgeEl=$('span',{class:'xwe-paint-lane-lock-badge'});
    this.laneLockEl.append(this.laneLockBadgeEl);
   }
   if(!this.laneLockEl.isConnected||this.laneLockEl.parentElement!==parent){
@@ -819,7 +819,7 @@
   ctx.restore();
  }
  /* ---------- SPECTRAL-LAYERS-01: Non-Destructive Multi-Layer Stack Controller & Dock UI ---------- */
- ensureSessionLayers(s){
+ ensureSessionLayers(/** @type {import('../ts/wave/spectralPaint').PaintSession | null} */ s){
   if(!s)return;
   const layApi=LAY();if(!layApi)return;
   if(!Array.isArray(s.layers)||!s.layers.length){
@@ -841,7 +841,7 @@
   for(const l of s.layers)if(l?.fields)for(const k of Object.keys(l.fields))set.add(k);
   return [...set];
  }
- markCompDirty(s,c0,c1){
+ markCompDirty(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,c0,c1){
   if(!s)return;
   if(!s.compFields){s.compKey='';s.compStructKey='';s.compDirty=null;return}
   const al=this.activeLayer(s),off=al?(al.offsetCols|0):0,M=s.lay.frames;
@@ -890,7 +890,7 @@
   this._layersHaveContent=any;
   return any;
  }
- snapshotLayerStack(s){
+ snapshotLayerStack(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s){
   const layApi=LAY();
   if(!s?.layers?.length||!layApi)return null;
   return {
@@ -898,7 +898,7 @@
    layers:s.layers.map(l=>({...l,fields:layApi.cloneFields(l.fields)})),
   };
  }
- pushLayerOpUndo(s,label,beforeSnap){
+ pushLayerOpUndo(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,label,beforeSnap){
   const afterSnap=this.snapshotLayerStack(s);
   if(!beforeSnap||!afterSnap)return;
   const R=P().ROWS,M=s.lay.frames;
@@ -910,7 +910,7 @@
   let uBytes=this.undoBytes();
   while(this.undoStack.length>6&&uBytes>MAX_UNDO_BYTES){const drop=this.undoStack.shift();uBytes-=drop?.bytes||0}
  }
- invalidateLayerComposite(s,{immediate=true,status=''}={}){
+ invalidateLayerComposite(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,{immediate=true,status=''}={}){
   if(!s)return;
   s.compKey='';s.compStructKey='';s.compFields=null;s.compDirty=null;
   this.warp=null;s.liveDirty=null;s.visDirty=null;
@@ -1060,8 +1060,8 @@
      this.cursorOverlay?.remove();
      this.cursorOverlay = null;
      this.spriteClip?.remove();
-     this.spriteClip = null;
-     this.spriteEl = null;
+     this.spriteClip = /** @type {any} */ (null);
+     this.spriteEl = /** @type {any} */ (null);
      this._spriteBaseEl = null;
      this._starLensCanvas = null;
      this._starPatchCanvas = null;
@@ -1072,13 +1072,13 @@
      this._lensState = null;
      this._lensDrawnKey = "";
      this.mirrorClip?.remove();
-     this.mirrorClip = null;
-     this.mirrorSpriteEl = null;
+     this.mirrorClip = /** @type {any} */ (null);
+     this.mirrorSpriteEl = /** @type {any} */ (null);
      this.hzBadgeEl?.remove();
-     this.hzBadgeEl = null;
+     this.hzBadgeEl = /** @type {any} */ (null);
      this.laneLockEl?.remove();
-     this.laneLockEl = null;
-     this.laneLockBadgeEl = null;
+     this.laneLockEl = /** @type {any} */ (null);
+     this.laneLockBadgeEl = /** @type {any} */ (null);
      this.scroll?.remove();
      this.scroll = null;
      this.dropWorker();
@@ -1092,4 +1092,4 @@ function previewAsset(asset){for(const p of live){const a=p.displayAsset(asset);
 function needsRender(asset){const p=findForAsset(asset);return !!(p&&p.needsRender())}
 async function ensureRendered(asset){const p=findForAsset(asset);if(!p||!p.needsRender())return true;return p.ensureRendered()}
 root.__XenSpectralPaint=Object.freeze({create:editor=>new SpectralPaint(editor),previewAsset,needsRender,ensureRendered,compileStampWarp,defaultStampWarp,mirrorStampWarpData,isStampWarpIdentity,buildLoupeLoopSamples,buildCleanTimbreProfile,stampToPcm,pcmToStamp,ICONS:Object.freeze({...ICONS}),MAX_SEC,TOOLS:Object.freeze(TOOLS.map(t=>t[0]))});
-})(typeof window!=='undefined'?window:globalThis);
+})(/** @type {Window & typeof globalThis} */ (typeof window!=='undefined'?window:globalThis));

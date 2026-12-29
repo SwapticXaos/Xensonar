@@ -26,6 +26,8 @@ interface AudioBufferSourceNode {
   __seamCachedClean?: boolean;
 }
 interface GainNode {
+  /** On the drum bus: the drum mix behind it (volume, echo and hall sends per voice). */
+  __xenDrumMix?: any;
   __fadingOut?: boolean;
   /** Of a balance panner: this gain is its input. */
   __xenPanOutput?: AudioNode;
@@ -46,11 +48,15 @@ interface AudioBuffer {
 interface AudioWorkletNode {
   /** Voice hosts that behave like a source node. */
   stop?(when?: number): void;
+  /** Pitch of the lane's material and what the node plays now, both in cents. */
   __xenPitchBaseCents?: number;
+  __xenPitchCents?: number;
   __xenMaterialPitchOff?: any;
 }
 /** All pages of the app are HTML: a selector finds an HTMLElement unless the selector names another tag. */
 interface ParentNode {
+  querySelector<Tag extends keyof HTMLElementTagNameMap>(selectors: Tag): HTMLElementTagNameMap[Tag] | null;
+  querySelectorAll<Tag extends keyof HTMLElementTagNameMap>(selectors: Tag): NodeListOf<HTMLElementTagNameMap[Tag]>;
   querySelector(selectors: string): HTMLElement | null;
   querySelectorAll(selectors: string): NodeListOf<HTMLElement>;
 }
@@ -99,4 +105,19 @@ declare var __audioCarrierAnalysisFactory: any;
 interface MediaStreamAudioDestinationNode {
   /** Where the PCM recorder taps the same signal. */
   __xenPcmTap?: any;
+}
+
+interface AudioParam {
+  /** What the drawing loop last wrote (LIVE-GF-02): skips repeats that would only restart the same glide. */
+  __xenPT?: any;
+  /** A pan made of several gains (01_pan.js) moves all of them itself. */
+  __xenApplySmooth?(value: number, ctx: BaseAudioContext): void;
+}
+
+interface BaseAudioContext {
+  /** The native live engine of the desktop app instead of the browser's audio context. */
+  __xenNative?: boolean;
+  _transport?: any;
+  /** This offline render has one channel: no pan nodes. */
+  __mlMonoRender?: boolean;
 }

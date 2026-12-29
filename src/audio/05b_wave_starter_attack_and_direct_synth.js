@@ -1426,7 +1426,7 @@ function __xenDirectSynthNote(keyboard, hz, sound, volume, shape, opts) {
   if (ok) setTimeout(() => __XenPsyLab.stop("wave", keyId), __XEN_PSYLAB_GATE_MS);
   return ok;
 }
-function __xenThunderLane(p, lane) {
+function __xenThunderLane(/** @type {Xen.LiveParams} */ p, lane) {
   const snd = lane === "klaviatur" ? p?.keyboardHoldSoundPreset : p?.waveStarterHoldSoundPreset;
   if (typeof __XenSynthRegistry !== "undefined" && !__XenSynthRegistry.supportsHold(snd))
     return false;
@@ -2348,7 +2348,7 @@ function MMe(e) {
   };
 }
 class wMe {
-  constructor(t, n = 32) {
+  constructor(/** @type {MessagePort} */ t, n = 32) {
     if (((this.port = t), !Number.isInteger(n) || n < 1)) throw new RangeError("capacity");
     ((this.capacityRecords = n), (this.lowWaterAvailable = n));
     for (let r = 0; r < n; r++) this.free.push(new ArrayBuffer(yM));
@@ -2385,7 +2385,7 @@ class wMe {
   }
 }
 class n9 {
-  static getStorageForCapacity(t, n) {
+  static getStorageForCapacity(t, /** @type {Uint32ArrayConstructor} */ n) {
     if (!n.BYTES_PER_ELEMENT) throw TypeError("Pass in an ArrayBuffer subclass");
     const r = 8 + (t + 1) * n.BYTES_PER_ELEMENT;
     return new SharedArrayBuffer(r);
@@ -2396,7 +2396,7 @@ class n9 {
   write_ptr;
   read_ptr;
   storage;
-  constructor(t, n) {
+  constructor(/** @type {SharedArrayBuffer} */ t, /** @type {Uint32ArrayConstructor} */ n) {
     if (n.BYTES_PER_ELEMENT === void 0)
       throw TypeError("Pass a concrete typed array class as second argument");
     ((this._type = n),
@@ -2497,7 +2497,7 @@ class n9 {
   _storage_capacity() {
     return this._capacity;
   }
-  _copy(t, n, r, a, o) {
+  _copy(t, n, /** @type {Uint32Array} */ r, a, o) {
     if (!o) return;
     if (n === 0 && a + t.length <= this._storage_capacity() && t.length === o) {
       r.set(t, a);
@@ -2552,7 +2552,7 @@ class kMe {
   writer;
   capacityRecords;
   lowWaterAvailable;
-  constructor(t) {
+  constructor(/** @type {SharedArrayBuffer} */ t) {
     ((this.writer = new RMe(new n9(t, Uint32Array), Jw)),
       (this.capacityRecords = this.writer.capacityRecords),
       (this.lowWaterAvailable = this.capacityRecords));

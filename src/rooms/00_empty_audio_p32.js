@@ -13,7 +13,7 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls,controlsPortalTa
    const down=mirror.current;
    if(!up||!down){setConnect(null);return;}
    const a=up.getBoundingClientRect(),b=down.getBoundingClientRect();
-   const inView=r=>r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight;
+   const inView=(/** @type {DOMRect} */ r)=>r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight;
    if(!inView(a)||!inView(b)||a.top>b.bottom){setConnect(null);return;}
    // Source has a downward triangle; destination an upward mirror triangle.
    const source=[[a.left+a.width*.045,a.top+a.height*.087],

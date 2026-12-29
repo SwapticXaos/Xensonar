@@ -38,17 +38,17 @@
   `;
   document.head.append(style);
 
-  function isVisible(el){
+  function isVisible(/** @type {HTMLElement | null} */ el){
     if(!el || !el.isConnected || !el.getClientRects().length) return false;
     const s=getComputedStyle(el);const r=el.getBoundingClientRect();
     return s.visibility!=='hidden'&&s.display!=='none'&&r.width>1&&r.height>1 && r.bottom>0&&r.right>0&&r.left<innerWidth&&r.top<innerHeight;
   }
-  function rect(el){const r=el.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}}
+  function rect(/** @type {HTMLElement} */ el){const r=el.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}}
   function getAnchors(){
     const disk=document.querySelector('.xen-quick-save-trigger');
     const meta=document.querySelector('.xen-meta-rack');
     if(!isVisible(disk)||!meta||!isVisible(meta)||meta.getAttribute('aria-expanded')==='true'||document.querySelector('.xen-quick-save-overlay'))return null;
-    return {meta:rect(meta),disk:rect(disk),metaElement:meta,diskElement:disk};
+    return {meta:rect(meta),disk:rect(/** @type {HTMLElement} */ (disk)),metaElement:meta,diskElement:disk};
   }
   function initRenderer(){
     if(canvas)return;

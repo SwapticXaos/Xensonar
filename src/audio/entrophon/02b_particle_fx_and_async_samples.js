@@ -1167,7 +1167,7 @@ function Qwe(e) {
       const t = e.recordAudioPressureCount ?? ea,
         n = e.recordAudioPressureAdaptiveAction ?? fr,
         particleGenerationGetter = () => e.particleRuntime.getParticleSourceGeneration?.(),
-        r = (l, c, d, p, f, b = 1, g = 2400, y, x) => {
+        r = (l, c, d, p, f, b = 1, g = 2400, /** @type {null[]} */ y, x) => {
           const A = e.getAudioCtx();
           return A
             ? twe(

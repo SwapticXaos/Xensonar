@@ -174,7 +174,7 @@ function UCe(e, t, n, r) {
     : a;
 }
 
-function KCe(e, t, n, r, a = "auto") {
+function KCe(e, /** @type {Xen.Ref<any>} */ t, /** @type {Xen.Ref<string>} */ n, r, a = "auto") {
   if (Number.isFinite(e)) {
     t.current = clampNum(e, 0, r);
     n.current = a;
@@ -199,13 +199,13 @@ function $Ce(e) {
   }
 }
 
-function XCe(e, t, n, r, a, o, i = "mouse") {
+function XCe(e, t, /** @type {Xen.Ref<any>} */ n, /** @type {Xen.Ref<string>} */ r, a, o, i = "mouse") {
   n.current = qCe(e, t, a, o);
   r.current = i;
   return n.current;
 }
 
-function YCe(e, t, n, r) {
+function YCe(e, /** @type {Xen.LiveParams} */ t, n, r) {
   return UCe(e, n, t, r);
 }
 
@@ -562,7 +562,7 @@ function r2e(/** @type {BaseAudioContext} */ e) {
 }
 
 /** Fast linear-attack / exponential-decay-target gain envelope for metallic and clap bursts. */
-const fk = (e, t, n, r, a) => {
+const fk = (/** @type {GainNode} */ e, t, n, r, a) => {
   const o = Math.max(2e-4, n);
   e.gain.cancelScheduledValues(t);
   e.gain.setValueAtTime(1e-4, t);
@@ -681,13 +681,13 @@ const __xenFmStepCurves = new ML(32, (steps) => {
  *   - `modal`: inharmonic sine-partial bank weighted by `1 / (1 + i)^0.9` with progressive high-partial damping
  *   - `fm`: 2-operator sine FM with exponentially decaying modulation index and optional staircase bit-quantizer
  */
-function __xenRenderExtended(/** @type {BaseAudioContext} */ ctx, out, when, spec) {
+function __xenRenderExtended(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ out, when, spec) {
   // All oscillators are finite; no timer, long-lived node or live DSP loop.
   const d = spec.durationSec;
   const lv = spec.level;
   const b = spec.brightness;
 
-  const amp = (gain, max, end) => {
+  const amp = (/** @type {GainNode} */ gain, max, end) => {
     const a = Math.max(1e-5, max);
     gain.gain.setValueAtTime(1e-5, when);
     gain.gain.linearRampToValueAtTime(a, when + spec.attackSec);

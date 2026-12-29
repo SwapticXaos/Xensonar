@@ -353,7 +353,7 @@ function makeSpectralPaintCore(cfg){
   const dnVRe=new Float64Array(K),dnVIm=new Float64Array(K),dnBinClaim=new Float64Array(K);
   const dnMemo=new Map(),dnMemoPool=[];let dnMemoUsed=0,dnMemoFrame=-1;
   const axRow=ax.row,axRow0=ax.row0,axRow1=ax.row1,axRowF=ax.rowF;
-  const envAt=(rows,k)=>{const f=axRowF[k];return rows[axRow0[k]]*(1-f)+rows[axRow1[k]]*f};
+  const envAt=(/** @type {Float64Array} */ rows,k)=>{const f=axRowF[k];return rows[axRow0[k]]*(1-f)+rows[axRow1[k]]*f};
   const rowOfBinF=xk=>{if(xk<=1)return axRow[1];if(xk>=K-1)return axRow[K-1];const bi=xk|0,bf=xk-bi;return axRow[bi]+(axRow[bi+1]-axRow[bi])*bf};
   /* seamless elastic frame mapping over a donor's analyzed structure (activeStart..attackEnd..susStart..susEnd..activeEnd).
      Returns {fA, fB, mix} so any note duration (short staccato or long drone) stretches smoothly without jump clicks or silent loops. */
@@ -390,7 +390,7 @@ function makeSpectralPaintCore(cfg){
   };
   /* Synthesizes ONE voice's full complex Donor spectrum (outRe, outIm) at transposition ratio q via Forge-grade
      peak-locked Phase-Vocoder transport (zero-phase-aligned fractional lobe shifts + trapezoidal phase integration). */
-  const synthDonorVoice=(D,mp,timed,q,recipe,vState,mNow,outRe,outIm,/** @type {Float64Array | null} */ rawRe=null,/** @type {Float64Array | null} */ rawIm=null)=>{
+  const synthDonorVoice=(D,mp,timed,q,recipe,vState,mNow,/** @type {Float64Array} */ outRe,/** @type {Float64Array} */ outIm,/** @type {Float64Array | null} */ rawRe=null,/** @type {Float64Array | null} */ rawIm=null)=>{
    outRe.fill(0);outIm.fill(0);if(rawRe){rawRe.fill(0);/** @type {Float64Array} */ (rawIm).fill(0)}
    const fA=mp.fA,fB=mp.fB,mix=mp.mix,omMix=1-mix,fSrc=mix<.5?fA:fB;
    const peaks=timed?(D.peaks?.[fSrc]||[]):(D.avgPeaks||[]);
@@ -659,7 +659,7 @@ function makeSpectralPaintCore(cfg){
       envC=envRows(dnMag,ax,dnEnvC[c]||(dnEnvC[c]=new Float64Array(ROWS)));
      }
      let sd=0;
-     for(let k=1;k<K-1;k++){const w=dnPaintW[k];if(w>0)sd+=w*(envAt(envC,k)-envAtBase(k))}
+     for(let k=1;k<K-1;k++){const w=dnPaintW[k];if(w>0)sd+=w*(envAt(/** @type {Float64Array} */ (envC),k)-envAtBase(k))}
      norm=clamp(sd/sw,-40/20*Math.LN10,20/20*Math.LN10);
     }
     if(hasFuse){dnSumRe.fill(0);dnSumIm.fill(0)}
@@ -757,7 +757,7 @@ function makeSpectralPaintCore(cfg){
        if(dm<=1e-12){dnTexRe[k]=0;dnTexIm[k]=0;continue}
        const dEnv=Math.exp(envAt(dnTexEnv,k));
        const fine=dEnv>1e-12?clamp(dm/dEnv,0,2.0):0;
-       const tmRaw=Math.exp(envAt(envC,k))*fine;
+       const tmRaw=Math.exp(envAt(/** @type {Float64Array} */ (envC),k))*fine;
        tE+=s*tmRaw*tmRaw;
        const invDm=tmRaw/dm;
        dnTexRe[k]=dr*invDm;dnTexIm[k]=di*invDm;
@@ -834,7 +834,7 @@ function makeSpectralPaintCore(cfg){
       for(let k=1;k<K-1;k++){
        const s=Math.min(1,sampleField(Ac,fo,k)*tau);if(s<=0){dnResG[k]=1;continue}
        const re=S.yr[k],im=S.yi[k],e2=re*re+im*im;
-       const rg=Math.exp(s*clamp(envAtBase(k)-envAt(envC,k)+norm,-2.4,2.0));
+       const rg=Math.exp(s*clamp(envAtBase(k)-envAt(/** @type {Float64Array} */ (envC),k)+norm,-2.4,2.0));
        dnResG[k]=rg;
        cE+=s*e2;rE+=s*e2*rg*rg;
       }
@@ -866,12 +866,12 @@ function makeSpectralPaintCore(cfg){
       const lc=Math.log(Math.max(mc,1e-12)),ph=Math.atan2(im,re);let nm=mc;
       if(md==='fuse'){
        /* Unpitched/percussive Carrier frame while Follow is ON: NEVER leak raw unshifted donor pitch; apply subtle formant body only */
-       nm=Math.exp(lc+s*.5*clamp(envAtBase(k)-envAt(envC,k)+norm,-1.8,1.8));
+       nm=Math.exp(lc+s*.5*clamp(envAtBase(k)-envAt(/** @type {Float64Array} */ (envC),k)+norm,-1.8,1.8));
       }
       else if(md==='pulse'){
        /* Original pulsing fixed-pitch sample-imprint variant (kept as creative option):
           Donor stays at its own absolute root frequency (× off), pulsing inside the carrier's per-band loudness & rhythm envelope */
-       const eC=envAt(envC,k),eD=envAtBase(k),xk=k/off;
+       const eC=envAt(/** @type {Float64Array} */ (envC),k),eD=envAtBase(k),xk=k/off;
        const hasHN=!!(D.harm&&D.noise),cFlux=cfg.flux&&m<cfg.flux.length?cfg.flux[m]:0;
        const hm=hasHN?magAtMap(D.harm,D.avgHarm,baseMap,xk):magAtMap(D.mag,D.avgMag,baseMap,xk);
        const hFine=hm>0?clamp(hm/Math.max(1e-12,Math.exp(envAtBinMap(baseMap,xk))),0,2.5):0;
@@ -1308,7 +1308,7 @@ function makeSpectralPaintCore(cfg){
     if(mb<=1e-5||ml<=1e-5){S.yr[k]+=Lc.yr[k];S.yi[k]+=Lc.yi[k];continue}
     /* Cross-Fusion: right where two crossing spectral layers intersect, exchange smoothed formant contours while preserving energy */
     const ov=clamp(Math.min(mb,ml)/Math.max(mb,ml),0,1)*.72;
-    const eb=envAt(fuseBgEnv,k),el=envAt(fuseLyEnv,k),de=(el-eb)*ov;
+    const eb=envAt(/** @type {Float64Array} */ (fuseBgEnv),k),el=envAt(/** @type {Float64Array} */ (fuseLyEnv),k),de=(el-eb)*ov;
     const gb=Math.exp(clamp(de,-1.4,1.4)),gl=Math.exp(clamp(-de,-1.4,1.4));
     const br=S.yr[k]*gb,bi=S.yi[k]*gb,lr=Lc.yr[k]*gl,li=Lc.yi[k]*gl;
     const eOrig=mb*mb+ml*ml,sr_=br+lr,si_=bi+li,eNew=sr_*sr_+si_*si_;
@@ -1401,7 +1401,7 @@ function makeSpectralPaintCore(cfg){
     a0[t]+=re[i]*wn;if(a1)a1[t]+=-im[i]*wn;wsum[t]+=w*w;
    }
   }
-  if(painterly)griffinLim(an,edited,acc,wsum,opts.iterations??12);
+  if(painterly)griffinLim(an,/** @type {Map<number, any>} */ (edited),acc,wsum,opts.iterations??12);
   let peak=0,nonFinite=0;
   const out=acc.map(a=>{const y=new Float32Array(len);for(let t=0;t<len;t++){let v=wsum[t]>1e-12?a[t]/wsum[t]:0;if(!Number.isFinite(v)){v=0;nonFinite++}y[t]=v;const av=v<0?-v:v;if(av>peak)peak=av}return y});
   return {channels:out,peak,nonFinite};
@@ -1412,7 +1412,7 @@ function makeSpectralPaintCore(cfg){
   for(let k=0;k<K;k++){const lr=yl.yr[k],li=k===0||k===K-1?0:yl.yi[k],rr=yr?yr.yr[k]:0,ri=yr&&k>0&&k<K-1?yr.yi[k]:0;re[k]=lr-ri;im[k]=-(li+rr);if(k>0&&k<N/2){re[N-k]=lr+ri;im[N-k]=-(rr-li)}}
   fft();
  }
- function griffinLim(an,edited,acc,wsum,iterations){
+ function griffinLim(an,/** @type {Map<number, any>} */ edited,/** @type {Float64Array[]} */ acc,/** @type {Float64Array} */ wsum,iterations){
   const {lay,spec,channels:C}=an,M=lay.frames,Lf=(M-1)*HOP+N,origin=lay.first,ALPHA=.82,invN=1/N;
   // un-normalised OLA of ALL frames (original where untouched) and the window-square sum
   const sig=[];for(let c=0;c<C;c++)sig.push(new Float64Array(Lf));const ws=new Float64Array(Lf);
@@ -1451,7 +1451,7 @@ function makeSpectralPaintCore(cfg){
  /** spectral envelope on the 512 log rows (natural log of magnitude): per row the strongest bin (rows finer than a bin read the bin
      magnitude interpolated), then the upper hull over ±1/6 octave (bridges the gaps between harmonics → formants / resonances, not the
      comb) and a moving average over the same width. O(ROWS) monotone deque + prefix sum with precomputed row-bin maps. */
- function envRows(mag,ax,out){
+ function envRows(/** @type {Float64Array} */ mag,ax,/** @type {Float64Array | null} */ out){
   const R=ROWS,raw=_envRaw,tmp=_envTmp,cs=_envCs,dq=_envDq,w=ax.envW,rowIdx=ax.rowIdx,u=ax.u,rk0=ax.rowK0,rkf=ax.rowKfFrac;
   raw.fill(-1e9);
   for(let k=1;k<K-1;k++){const uk=u[k];if(uk<0||uk>1)continue;const r=rowIdx[k],v=mag[k];if(v>raw[r])raw[r]=v}
@@ -1467,11 +1467,11 @@ function makeSpectralPaintCore(cfg){
   }
   /* O(R) moving average via prefix sum */
   cs[0]=0;for(let r=0;r<R;r++)cs[r+1]=cs[r]+tmp[r];
-  for(let r=0;r<R;r++){const lo=r>w?r-w:0,hi=r+w<R-1?r+w:R-1;out[r]=(cs[hi+1]-cs[lo])/(hi-lo+1)}
+  for(let r=0;r<R;r++){const lo=r>w?r-w:0,hi=r+w<R-1?r+w:R-1;/** @type {Float64Array} */ (out)[r]=(cs[hi+1]-cs[lo])/(hi-lo+1)}
   return out;
  }
  /** fast unbiased FFT autocorrelation pitch estimate from a frame's magnitude spectrum (Wiener–Khinchin ÷ Hann window ACF) */
- function acfPitch(mm,sr){
+ function acfPitch(/** @type {Float64Array} */ mm,sr){
   im.fill(0);
   for(let k=0;k<K;k++)re[k]=mm[k]*mm[k];
   for(let k=1;k<K-1;k++)re[N-k]=re[k];
@@ -1491,7 +1491,7 @@ function makeSpectralPaintCore(cfg){
   return {hz:sr/(pk+off),conf:clamp(b,0,1)};
  }
  /** extract frame-centered spectral peaks + zero-phase angles using zero-lag central-difference PV frequency (< 1 ct accuracy even at low bins) */
- function extractFramePeaks(mm,angZ,binHz,prevAngZ,nextAngZ,mOff=0,aOff=0,pOff=0,nOff=0){
+ function extractFramePeaks(mm,/** @type {Float32Array} */ angZ,binHz,/** @type {Float32Array | null} */ prevAngZ,/** @type {Float32Array | null} */ nextAngZ,mOff=0,aOff=0,pOff=0,nOff=0){
   let mx=0;for(let k=1;k<K-1;k++){const v=mm[mOff+k];if(v>mx)mx=v}
   if(!(mx>1e-12))return [];
   const thr=mx*1e-4,out=[],wHopStep=TAU*HOP/N,estScale=binHz*N/(TAU*HOP);
@@ -2034,7 +2034,7 @@ function makeSpectralPaintCore(cfg){
   }
   return mask;
  }
- function gridTonalMask(an,tracks,trans,/** @type {Float32Array | null} */ hpss=null){
+ function gridTonalMask(an,tracks,/** @type {Float32Array} */ trans,/** @type {Float32Array | null} */ hpss=null){
   const {spec,lay,sampleRate}=an,mask=new Float32Array(lay.frames*K);
   for(const t of tracks)for(let i=0;i<t.f.length;i++){
    if(!t.a[i])continue;
@@ -2052,7 +2052,7 @@ function makeSpectralPaintCore(cfg){
  }
  // Partition the complex spectra before pitch transport. The complementary
  // component returns at its original time, pitch and stereo phase.
- function splitGridResidual(an,mask){
+ function splitGridResidual(an,/** @type {Float32Array} */ mask){
   const {spec,lay,channels:C}=an,len=an.b-an.a;
   const residual=spec.map(()=>new Float32Array(len)),weights=new Float32Array(len);
   const bins=spec.map(()=>({yr:new Float32Array(K),yi:new Float32Array(K)}));
@@ -2710,7 +2710,7 @@ function makeSpectralPaintCore(cfg){
      `opts`: { soft:0..1 (default 0.25), mono:boolean (default true), normalize:boolean (default true) } */
  // Avoid cancelling wide, polarity-inverted recordings in mono. Choose
  // one matrix for the entire clip to avoid modulation at phase crossings.
- function extractMono(left,right){
+ function extractMono(/** @type {Float32Array} */ left,/** @type {Float32Array} */ right){
   let mid=0,side=0;
   for(let i=0;i<left.length;i++){
    const l=left[i],r=right[i];

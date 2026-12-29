@@ -27,7 +27,7 @@ function __f35634Load() {
     return __F35634Default();
   }
 }
-async function __f35635Digest(bufferLike) {
+async function __f35635Digest(/** @type {any} */ bufferLike) {
   const bytes = bufferLike instanceof Uint8Array ? bufferLike : new Uint8Array(bufferLike.buffer || bufferLike, bufferLike.byteOffset || 0, bufferLike.byteLength || bufferLike.length);
   if (globalThis.crypto?.subtle) {
     const hash = await crypto.subtle.digest("SHA-256", bytes);
@@ -44,7 +44,7 @@ async function __f35635PCMRevision(pcm) {
   const raw = new Uint8Array(pcm.samples.buffer, pcm.samples.byteOffset, pcm.samples.byteLength);
   return await __f35635Digest(raw) + ":" + pcm.sampleRate + ":" + pcm.samples.length;
 }
-function __f35646CarrierStamp(s) {
+function __f35646CarrierStamp(/** @type {Xen.ForgeWorkspace} */ s) {
   return [s.renderVersion, s.spectralData, s.materialExport, s.viewPort, s.activeTool, s.toolProfiles, s.synthMode, s.waveformMix, s.colorMapName, s.showGrainLayer, s.logScale, s.stampScaleX, s.stampScaleY, s.stampRotation, s.stampFlipX, s.stampFlipY, s.carrierIntegralSelection, s.carrierIntegralSynthLab, s.carrierIntegralHarmonicXplore];
 }
 function __f35646DraftSaver(capture, write, /** @type {(...args: any[]) => any} */ onState = () => {
@@ -597,7 +597,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
       setNotice("Session export: " + e.message);
     }
   };
-  const importSession = async (file) => {
+  const importSession = async (/** @type {File | undefined} */ file) => {
     if (!file) return;
     cancelBody();
     const intent = ++intentEpoch.current;
@@ -861,7 +861,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
       return { ...p, sources: { ...p.sources, [slot]: kind ? { kind, id, label, revision: null } : null }, regions: p.regions.filter((r) => r.slot !== slot), links: p.links.filter((l) => !removed.has(l.a) && !removed.has(l.b)) };
     });
   };
-  const localFile = async (slot, file) => {
+  const localFile = async (slot, /** @type {File | undefined} */ file) => {
     if (!file) return;
     intentEpoch.current++;
     const token = ++tokens.current[slot];
@@ -945,7 +945,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1e3);
   };
-  const importPlan = async (f) => {
+  const importPlan = async (/** @type {File | undefined} */ f) => {
     if (!f) return;
     cancelBody();
     const intent = ++intentEpoch.current;

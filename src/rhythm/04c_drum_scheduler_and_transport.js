@@ -679,7 +679,7 @@ const LL = 1,
     }
     return r;
   },
-  xk = (e, t, n) => {
+  xk = (/** @type {GainNode} */ e, t, n) => {
     (e.gain.cancelScheduledValues(t),
       e.gain.setValueAtTime(n.initialGain, t),
       e.gain.linearRampToValueAtTime(n.peakGain, t + n.attackSec),
@@ -883,7 +883,7 @@ function DL(e, t, n) {
 function GIe(e, t = DIe) {
   return Z9(e) + Math.max(0.1, t);
 }
-const HIe = (e, t) => {
+const HIe = (/** @type {Float32Array} */ e, t) => {
   let n = 0,
     r = 0,
     a = 0;
@@ -1058,8 +1058,8 @@ const /** The live graph before anything sounds.
     wobble: e.current.wobble,
     wobblePhase: e.current.wobblePhase
   }),
-  aEe = (e, t) => ((e.current.cursorY = t), t),
-  oEe = (e) => {
+  aEe = (/** @type {Xen.Ref<Xen.LiveGraph>} */ e, t) => ((e.current.cursorY = t), t),
+  oEe = (/** @type {Xen.Ref<Xen.LiveGraph>} */ e) => {
     ((e.current.ripples = []),
       (e.current.sectorPulses = []),
       (e.current.directedPulses = []),
@@ -1349,7 +1349,7 @@ function gEe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs' | 'updateNParam
 }
 const bEe = new WeakMap(),
   yEe = new WeakMap();
-function o7(e, t) {
+function o7(e, /** @type {Xen.Ref<Xen.LiveParams>} */ t) {
   const n = (e.get(t) ?? 0) + 1;
   return (e.set(t, n), { generation: n, isCurrent: () => e.get(t) === n });
 }

@@ -248,7 +248,7 @@ async function EF(e) {
   }));
   __xenM6Invalidate(true);
 }
-async function Ij(e, t) {
+async function Ij(/** @type {Blob} */ e, t) {
   const n = await vee(e),
     r = t.createdAt ?? Date.now(),
     a = {
@@ -271,7 +271,7 @@ async function Ij(e, t) {
     };
   return (await EF(a), pw({ reason: "save", sampleId: a.id, name: a.name }), fw(a));
 }
-async function See(e) {
+async function See(/** @type {Blob & { name?: string }} */ e) {
   if (globalThis.__XenAudioDecode?.decode)
     return await globalThis.__XenAudioDecode.decode(e, {
       name: e?.name || "",
@@ -287,7 +287,7 @@ async function See(e) {
     n.close().catch(() => {});
   }
 }
-async function vee(e) {
+async function vee(/** @type {Blob} */ e) {
   const t = await See(e),
     n = kj(t),
     r = bee(n, t.sampleRate),
@@ -461,10 +461,10 @@ async function gs() {
   }
 }
 /* xen-lazy:canonical */
-async function xS(e, t) {
+async function xS(e, /** @type {Blob} */ t) {
   return Ij(t, { name: e });
 }
-async function xee(e, t) {
+async function xee(/** @type {Blob} */ e, t) {
   const n = {
     id: t.replaceSampleId ?? Pj(),
     name: t.name,

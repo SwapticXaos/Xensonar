@@ -10,7 +10,7 @@
  * preserves all lexical identifiers and runtime contracts).
  */
 const x6 = __XenTs_roomRegistryAndWorlds.TOP_NAV_ROOMS;
-function Vx(e) {
+function Vx(/** @type {import('../../ts/runtime/roomRegistryAndWorlds').RoomId} */ e) {
   return __XenTs_roomRegistryAndWorlds.getRoomMeta(e);
 }
 function Jre(e) {
@@ -131,7 +131,7 @@ function C6() {
   const e = window.localStorage.getItem(w6);
   return oae(e);
 }
-function m4(e) {
+function m4(/** @type {import('../../ts/runtime/worldV1Storage').WorldNotesMap} */ e) {
   typeof window > "u" || window.localStorage.setItem(w6, iae(e));
 }
 function sae(e) {
@@ -153,7 +153,7 @@ function mae(e, t) {
 function k6(e) {
   return __XenTs_roomRegistryAndWorlds.expandWorldIdAliases(e);
 }
-function pae(e, t) {
+function pae(/** @type {import('../../ts/runtime/roomRegistryAndWorlds').HarmonicWorldJourney} */ e, t) {
   return __XenTs_roomRegistryAndWorlds.findJourneyStepForWorld(e, t);
 }
 function hae(e) {
@@ -171,7 +171,7 @@ function h4() {
   const e = window.localStorage.getItem(ZF);
   return yae(e);
 }
-function f4(e) {
+function f4(/** @type {import('../../ts/runtime/worldV1Storage').WorldExportV1[]} */ e) {
   typeof window > "u" || window.localStorage.setItem(ZF, Sae(e));
 }
 function xae(e, t) {
@@ -516,10 +516,10 @@ function _ae(e) {
 function zae(e, t, n) {
   return __XenTs_roomRegistryAndWorlds.createCommonsAgents(e, t, n);
 }
-function jae(e, t, n, r, a) {
+function jae(/** @type {import('../../ts/runtime/roomRegistryAndWorlds').CommonsFieldState} */ e, t, n, r, a) {
   return __XenTs_roomRegistryAndWorlds.stepCommonsFieldSimulation(e, t, n, r, a);
 }
-function Gae(/** @type {CanvasRenderingContext2D} */ e, t, n, r) {
+function Gae(/** @type {CanvasRenderingContext2D} */ e, /** @type {import('../../ts/runtime/roomRegistryAndWorlds').CommonsFieldState} */ t, n, r) {
   ((e.fillStyle = "#060711"), e.fillRect(0, 0, n, r));
   for (let a = 0; a < 18; a += 1) {
     const o = t.t * 0.06 + a * 0.43,

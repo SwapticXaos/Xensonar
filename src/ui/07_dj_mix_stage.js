@@ -1453,7 +1453,7 @@ const __XenDjStage = (() => {
     const dragRef = P.useRef(null);
     const { grid } = liveGrid(id, metric, 0);
     const FINE_SEGMENTS = 0.5; // a full throw of the jog = ± ½ segment
-    const moveKnob = (el, v) => {
+    const moveKnob = (/** @type {HTMLDivElement} */ el, v) => {
       const k = el && el.querySelector('b');
       if (k) k.style.left = (50 + v * 50).toFixed(1) + '%';
     };
@@ -1547,7 +1547,7 @@ const __XenDjStage = (() => {
   function LaneNudge({ lane, att, title }) {
     const dragRef = P.useRef(null);
     const set = v => __XenAttackLanes.set(lane, __XenDjMixMath.clamp(v, -2, 2));
-    const moveKnob = (el, v) => { const k = el && el.querySelector('b'); if (k) k.style.left = (50 + v * 50).toFixed(1) + '%'; };
+    const moveKnob = (/** @type {HTMLDivElement} */ el, v) => { const k = el && el.querySelector('b'); if (k) k.style.left = (50 + v * 50).toFixed(1) + '%'; };
     const finish = (/** @type {Xen.PointerInput} */ e) => {
       const d = dragRef.current;
       if (!d || d.pointerId !== e.pointerId) return;

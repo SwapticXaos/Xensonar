@@ -32,7 +32,7 @@ function uGe(e = cGe) {
     );
   return { pendingMap: n, successMap: a, flashSuccess: i, runActionWithFeedback: s };
 }
-function o$(e) {
+function o$(/** @type {HTMLElement} */ e) {
   if (e.getAttribute("data-spectralforge-scroll-root") === "true") return "spectral-root";
   const t = e.getAttribute("data-xensonar-scroll-island");
   return t
@@ -41,7 +41,7 @@ function o$(e) {
       ? "wheel-allow-scroll"
       : null;
 }
-function pGe(e) {
+function pGe(/** @type {HTMLElement} */ e) {
   const t = o$(e),
     n = e.id ? "#" + e.id : "",
     r =
@@ -50,7 +50,7 @@ function pGe(e) {
         : "";
   return e.tagName.toLowerCase() + n + r + (t ? "[" + t + "]" : "");
 }
-function hGe(e, t) {
+function hGe(e, /** @type {HTMLElement} */ t) {
   const n = window.getComputedStyle(t),
     r = t.getBoundingClientRect(),
     a = t.scrollHeight > t.clientHeight + 2;
@@ -130,7 +130,7 @@ function yGe(e = {}) {
       a = window.getComputedStyle(n),
       o = new Set(),
       i = [],
-      s = (c, d) => {
+      s = (c, /** @type {HTMLElement} */ d) => {
         !d || o.has(d) || (o.add(d), i.push(hGe(c, d)));
       };
     (s("html", t),
@@ -579,7 +579,7 @@ function K_(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, rawGain = 1) 
   }
   e.stroke();
 }
-function MGe(e, t, n, r) {
+function MGe(/** @type {Float32Array} */ e, t, n, r) {
   const a = new Float32Array(r);
   if (e.length === 0 || t <= 0) return a;
   const o = Math.max(0, Math.floor(n.startSec * t)),
@@ -1506,7 +1506,7 @@ function fA(e) {
   const t = (e?.sourceAsset?.fileName || e?.label || "").trim();
   return t.replace(/\.[a-z0-9]{1,8}$/i, "").trim() || t || "Audio Selection";
 }
-function __f3562SameMask(a, /** @type {Xen.SourceAsset} */ b) {
+function __f3562SameMask(/** @type {import('../ts/forge/forgeState').ForgeSource | null} */ a, /** @type {Xen.SourceAsset} */ b) {
   if (!a || !b) return false;
   const close = (x, y) =>
     Math.abs(Number(x) - Number(y)) < 1 / Math.max(1, a.sampleRate || b.sampleRate || 48000);

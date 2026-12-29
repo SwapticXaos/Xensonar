@@ -56,7 +56,7 @@ const __XenHoldInterval = (() => {
 if (typeof window !== 'undefined') window.__XenHoldInterval = __XenHoldInterval;
 
 /* What the playfield right-click does (nParams.rightClickAction): 'root' (default) | 'echo' | 'interval' */
-function __xenRightClickAction(params) {
+function __xenRightClickAction(/** @type {Xen.LiveParams} */ params) {
   const a = params?.rightClickAction;
   return a === 'echo' || a === 'interval' ? a : 'root';
 }

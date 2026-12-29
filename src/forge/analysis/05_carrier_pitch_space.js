@@ -4,7 +4,7 @@
    -1 = spread: the same transform continued the other way (away from the compressed space), so the picture is played wider. */
 function __forgeDetuneAmount(value){return Number.isFinite(value)?Math.max(-1,Math.min(1,value)):0}
 /* hz (as drawn) -> hz (as rendered), unclamped; null when Detune is off. One owner for the render and for the left Hz axis. */
-function __forgeDetuneMapper(grid,value){const amount=__forgeDetuneAmount(value);if(!amount||!grid)return null;const root=JU(grid);return hz=>2**((1-amount)*Math.log2(hz)+amount*p3e(Rt(hz,grid.height),grid.height,root))}
+function __forgeDetuneMapper(/** @type {Xen.SpectralGrid} */ grid,value){const amount=__forgeDetuneAmount(value);if(!amount||!grid)return null;const root=JU(grid);return hz=>2**((1-amount)*Math.log2(hz)+amount*p3e(Rt(hz,grid.height),grid.height,root))}
 /* the drawn Hz whose rendered pitch is `target` (the mapping rises monotonically): null when no drawn Hz reaches it */
 function __forgeDetuneInverse(mapper,target){if(!mapper||!(target>0))return null;let lo=Math.log2(20),hi=Math.log2(20000);if(Math.log2(mapper(2**lo))>Math.log2(target)||Math.log2(mapper(2**hi))<Math.log2(target))return null;for(let i=0;i<40;i++){const mid=(lo+hi)/2;if(mapper(2**mid)<target)lo=mid;else hi=mid}return 2**((lo+hi)/2)}
 function __forgePeakRow(row,center,left,right){

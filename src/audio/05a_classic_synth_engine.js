@@ -36,7 +36,7 @@ const __XenClassicSynth = (() => {
     return 6 + 2 * (record[baseIdx] + record[colorIdx]) + (record[delayIdx] ? 4 : 0);
   }
 
-  function shouldUseGradientModel(shape, partialIndex, prominence) {
+  function shouldUseGradientModel(/** @type {import('../ts/runtime/waveStarterGradientShape').WaveStarterGradientToneShape & { enabled?: boolean }} */ shape, partialIndex, prominence) {
     if (!shape || shape.enabled === false || shape.useScheduledTonePath) return false;
     if (partialIndex === undefined || partialIndex === null || partialIndex <= 0) return true;
     return Number.isFinite(prominence) && prominence >= 0.75;

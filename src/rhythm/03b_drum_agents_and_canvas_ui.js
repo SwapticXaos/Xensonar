@@ -899,7 +899,7 @@ function __xenCursorGlowSprite() {
   __xenCursorGlowCv = cv;
   return cv;
 }
-function __xenGridGrads(ctx) {
+function __xenGridGrads(/** @type {CanvasRenderingContext2D} */ ctx) {
   let c = __xenGridGradCache.get(ctx);
   if (!c) {
     c = {

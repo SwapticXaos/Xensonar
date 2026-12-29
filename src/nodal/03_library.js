@@ -34,7 +34,7 @@ function createNodalInstrumentLibrary(model, getStorage = () => typeof localStor
     cachedText = text; cachedEntries = validated;
     if (typeof window !== 'undefined' && typeof Event === 'function') window.dispatchEvent(new Event(eventName));
   }
-  function save(instrument, options = {}) {
+  function save(/** @type {Xen.NodalInstrument} */ instrument, options = {}) {
     const normalized = model.normalize(instrument), entries = list();
     if (!options.id && !options.asVariant) {
       const serialized = model.serialize(normalized);

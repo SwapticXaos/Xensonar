@@ -582,7 +582,7 @@ const Wl = {
     for (let r = 0; r < n.length; r += 1) n[r] = Math.random() * 2 - 1;
     return t;
   };
-function lpe(/** @type {BaseAudioContext} */ e, t, n, r) {
+function lpe(/** @type {BaseAudioContext} */ e, /** @type {Xen.LiveGraph} */ t, n, /** @type {AudioBuffer | null} */ r) {
   if (t._semanticDevice) return t._semanticDevice;
   if (!e || !n || typeof n.connect != "function") return null;
   const a = e.createOscillator(),
@@ -641,7 +641,7 @@ const dpe = () => {
     return t;
   },
   mpe = () => ({ relationEnergy: 0, interference: 0, sparkle: 0 });
-function hpe(/** @type {BaseAudioContext} */ e, t, n) {
+function hpe(/** @type {BaseAudioContext} */ e, /** @type {Xen.LiveGraph} */ t, n) {
   if (t._topologicalResonator) return t._topologicalResonator;
   if (!e || !n || typeof n.connect != "function") return null;
   /** @type {{ osc: OscillatorNode; gain: GainNode; fmSends: GainNode[] }[]} */
@@ -701,7 +701,7 @@ function hpe(/** @type {BaseAudioContext} */ e, t, n) {
   };
   return ((t._topologicalResonator = d), d);
 }
-function gpe(e, t, n, r) {
+function gpe(e, /** @type {Xen.LiveGraph} */ t, n, /** @type {AudioBuffer | null} */ r) {
   return { semantic: lpe(e, t, n, r), topological: hpe(e, t, n) };
 }
 const ype = () => ({ tension: 0, rawTension: 0, voidPressure: 0, splash: 0 });

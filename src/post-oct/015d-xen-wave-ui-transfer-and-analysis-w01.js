@@ -28,6 +28,7 @@
   if(!this.dialog||!this.sendButton)return;
   this.closeMenu();this.closeMixPane();this.closeSendPopover();
   const bridge=this.options.sendBridge||null;
+  /** @type {import('../ts/wave/editorAndPaint').SendPopover} */
   const pane=$('div',{class:'xwe-send-popover',role:'dialog','aria-label':'Send','data-xwe-send-popover':'true'});
   this.sendPopover=pane;
   this.sendButton.setAttribute('aria-expanded','true');
@@ -187,7 +188,7 @@
   const m=this.sendMaskMetrics(),hasSource=!!(this.doc?.frames||st?.hasSource),busy=!!st?.busy;
   /* SEND-MT-01: one scope for every target — purple Mask (default) or Full Track; the length gates follow the scope */
   const full=this.sendScope==='full',pdoc=this.activeWorkspace==='scratch'?this.projectContext?.doc:this.doc;
-  const fullSec=Number(st?.sourceSec)>0?Number(st.sourceSec):(pdoc?.frames?pdoc.frames/(pdoc.sampleRate||44100):0);
+  const fullSec=Number(st?.sourceSec)>0?Number(/** @type {import('../ts/wave/editorAndPaint').SendBridgeState} */ (st).sourceSec):(pdoc?.frames?pdoc.frames/(pdoc.sampleRate||44100):0);
   const hasMask=full?fullSec>0:m.hasMask&&m.durationSec>0,lenSec=full?fullSec:m.durationSec,what=full?'track':'mask';
   for(const b of r.scopeBtns)b.setAttribute('aria-pressed',String(b.dataset.xweSendScope===(full?'full':'mask')));
   r.rangeEl.textContent=full?(fullSec>0?`Full track · ${fmt(fullSec,2)} s`:'No audio loaded'):(hasMask?`Purple mask · ${fmt(m.startSec,2)} s → ${fmt(m.endSec,2)} s (${fmt(m.durationSec,2)} s)`:'No purple mask range selected');
@@ -195,7 +196,7 @@
   r.nameInput.disabled=!hasSource;
   if(st?.placeholder)r.nameInput.placeholder=st.placeholder;
   r.unbakedBanner.hidden=!(this.paint?.dirty||this.nodes?.length);
-  const caps=st?.capabilities||{};
+  const caps=st?.capabilities||/** @type {Partial<import('../ts/wave/editorAndPaint').SendBridgeState['capabilities']>} */ ({});
   r.rowStable.btn.hidden=st?!caps.stableLoop:false;
   r.rowPink.btn.hidden=st?!caps.pinkTrack:false;
   r.rowRoot.btn.hidden=st?!caps.rootFollow:false;
@@ -267,12 +268,12 @@
   if(this.audioContext&&this.audioContext.state!=='closed'&&this._audioContextLatencyTag===tag)return this.audioContext;
   if(this.audioContext&&!this.audioNode){
    const old=this.audioContext;
-   this.audioContext=null;
+   this.audioContext=/** @type {any} */ (null);
    releaseWavePreview(this);
    try{old.close?.()?.catch?.(()=>{})}catch{}
   }
   if(!this.audioContext||this.audioContext.state==='closed'){
-   try{this.audioContext=new AC({latencyHint:hint})}catch{this.audioContext=new AC()}
+   try{/** There from the first playback on. @type {AudioContext} */ this.audioContext=new AC({latencyHint:hint})}catch{this.audioContext=new AC()}
    // The rack toggle routes the live web instrument. Wave audition plays
    // locally, including offline-rendered plug-in effects and comparisons.
    if(isElectron)this.audioContext.__xenSkipDesktopTap=true;
@@ -387,8 +388,8 @@
     node.start(t0, start, duration);
     this.audioNode = node;
     this._activePreviewBuffer = buffer;
-    this.audioGain = gain;
-    this.audioStopGain = stopGain;
+    /** @type {GainNode | null} */ this.audioGain = gain;
+    /** @type {GainNode | null} */ this.audioStopGain = stopGain;
     this.startPlayhead(mode, range, sr, c0.length, t0);
     node.onended = () => {
       if (this.audioNode === node) {
@@ -463,7 +464,7 @@
   try{
    const name=(this.activeWorkspace==='scratch'?'Scratchpad':(this.source?.label||'Wave Editor'));
    const out=await this.renderNonDestructiveOutput({fullRange:true});
-   if(globalThis.__XenWaveContracts&&globalThis.__XenTs_units)globalThis.__XenTs_units.recordBoundaryShadow('wave.transfer.multitrack',globalThis.__XenWaveContracts.assertWaveChannelIntegrity(out.channels,out.frames));
+   if(globalThis.__XenWaveContracts&&globalThis.__XenTs_units)globalThis.__XenTs_units.recordBoundaryShadow('wave.transfer.multitrack',globalThis.__XenWaveContracts.assertWaveChannelIntegrity(out.channels,/** @type {import('../ts/core/units').SampleCount} */ (out.frames)));
    /* MT-SONGPARTS-01: the song parts of the strip travel along (not for the scratchpad, not when the length was edited) */
    const songParts=this.activeWorkspace==='scratch'?null:(globalThis.__xenSongPartsExport?.(this.source?.sourceAsset,out.frames/this.doc.sampleRate)??null);
    const r=await inbox.send({channels:out.channels,sampleRate:out.sampleRate,name,origin:'wave-editor',songParts});
@@ -535,7 +536,7 @@
   const scopeVal=this.exportScopeSelect?.value||viewPrefs.exportScope||'full';
   const sel=this.doc?.selection,hasCrop=!!(this.doc&&sel&&sel.end>sel.start);
   if(this.exportScopeSelect){
-   const cropOpt=this.exportScopeSelect.querySelector('option[value="crop"]');
+   const cropOpt=/** @type {HTMLOptionElement | null} */ (this.exportScopeSelect.querySelector('option[value="crop"]'));
    if(cropOpt)cropOpt.disabled=!hasCrop&&scopeVal!=='crop';
    const sr=this.doc?.sampleRate||48000;
    this.exportScopeSelect.title=hasCrop
@@ -584,7 +585,7 @@
     this._exportBusy=true;
     this.syncExportUI(0);
     this.setStatus(`Encoding ${scope==='crop'?'cropped':'full'} audio as lossless ${bits}-bit FLAC…`);
-    const blob=await flacEnc.encodeChannels(chans,sr,{bitsPerSample:bits,onProgress:p=>this.syncExportUI(clamp(Math.round((p||0)*100),0,99))});
+    const blob=await flacEnc.encodeChannels(chans,sr,/** @type {any} */ ({bitsPerSample:bits,onProgress:p=>this.syncExportUI(clamp(Math.round((p||0)*100),0,99))}));
     this.download(blob,`${baseName}_W01${scopeTag}_flac${bits}.flac`);
     this.setStatus(`Exported ${scope==='crop'?'cropped selection':'full audio'} (${fmt(frames/sr,2)} s) as ${bits}-bit FLAC.${unbakedNote}`);
     return true;
@@ -603,7 +604,7 @@
    this.syncExportUI();
   }
  }
- download(blob,name){const url=URL.createObjectURL(blob),a=$('a',{href:url,download:name});a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+ download(/** @type {Blob} */ blob,name){const url=URL.createObjectURL(blob),a=$('a',{href:url,download:name});a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
  /* MTW-03 Pitch / Time for the selection (or the whole file): the SAME offline pitch engine as the Material Track and Room IV (granular, windowed sinc, transient guard), so a
     material sounds the same wherever it is retuned. Pitch as a ratio or in cents (microtonal: any value); length as a factor, pitch kept. Order as in Room IV, so no band is lost:
     longer = lengthen by resampling first, then shift up; shorter = shift down first, then shorten by resampling. Resampling uses the browser's own decoder (the audio is declared
@@ -635,7 +636,7 @@
    let attacks=-1,xsBackend='';
    const useFormant=!!this.pitchFormant?.checked;
    if(useXS){/* XS-STRETCH-02: one pass for length and pitch (STN + optional Formant Lock, Native C++ accelerated on Desktop). */
-    const out=[];attacks=0;for(let i=0;i<data.length;i+=2){const r=await root.__XenStretchAsync(data.slice(i,i+2),sr,{time:s,pitch:p,anchors:[PAD,PAD+L],formant:useFormant});out.push(...r.channels);attacks+=(r.onsets||[]).filter(o=>o.t>=PAD&&o.t<PAD+L).length;if(r.engine==='native-cpp')xsBackend=' Native C++'}
+    const out=[];attacks=0;for(let i=0;i<data.length;i+=2){const r=await /** @type {NonNullable<typeof root.__XenStretchAsync>} */ (root.__XenStretchAsync)(data.slice(i,i+2),sr,{time:s,pitch:p,anchors:[PAD,PAD+L],formant:useFormant});out.push(...r.channels);attacks+=(r.onsets||[]).filter(o=>o.t>=PAD&&o.t<PAD+L).length;if(r.engine==='native-cpp')xsBackend=' Native C++'}
     data=out}
    const shift=useXS?1:p*s;if(!useXS&&s>1+1e-6)data=await resample(data);
    if(Math.abs(shift-1)>=1e-6){let r;for(let attempt=0;;attempt++){try{r=await engine.render({loop:true,rate:sr,sourceRate:sr,frames:data[0].length,pitch:shift,channels:data.map(c=>c.slice())});break}catch(e){if(attempt<8&&/capacity busy/i.test(String(e?.message||e))){await new Promise(ok=>setTimeout(ok,600));continue}throw e}}
@@ -710,7 +711,7 @@
   panel.addEventListener('input',event=>{
    this.stopDetailRepair();
    if(event.target===match){info.textContent='Level matching '+(match.checked?'on':'off')+' for Preview / Before only.';return}
-   if(event.target.type==='range')presets.value='custom';
+   if(/** @type {HTMLInputElement} */ (event.target).type==='range')presets.value='custom';
    this.detailCache=null;
    position.hidden=source.value!=='offset';
    sliders.tone.disabled=sliders.tails.disabled=source.value==='none';
@@ -728,7 +729,7 @@
   ui.preview.textContent='Preview';ui.diff.textContent='Difference';
   ui.compare.disabled=true;ui.compare.setAttribute('aria-pressed','false');
  }
- runCoreWorkerJob(body,payload,transferables,signal,progress,fallbackFn,workerErrorMsg){
+ runCoreWorkerJob(body,payload,transferables,/** @type {AbortSignal} */ signal,progress,fallbackFn,workerErrorMsg){
   return new Promise((resolve,reject)=>{
    let handle=null;
    try{handle=this.paint?.spawnCoreWorker?.(body)||null}catch{handle=null}
@@ -752,7 +753,7 @@
    try{worker.postMessage(payload,transferables)}catch(e){finish(null,e)}
   });
  }
- renderDetailRepair(payload,signal,progress){
+ renderDetailRepair(payload,/** @type {AbortSignal} */ signal,progress){
   const api=root.__XenWaveRepairDSP;
   const body=api.workerSource()+`
    self.onmessage=e=>{

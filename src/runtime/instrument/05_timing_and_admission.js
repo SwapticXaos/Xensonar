@@ -378,7 +378,7 @@ const __XenArchiveOwnerActions = Object.freeze({
       return typeof hh === "function" && typeof hS === "function" && typeof uP === "function";
     return false;
   },
-  async preview(row, signal) {
+  async preview(row, /** @type {AbortSignal} */ signal) {
     const current = () => {
       if (signal?.aborted) throw Object.assign(Error("Preview cancelled"), { name: "AbortError" });
     };
@@ -1926,7 +1926,7 @@ function pne(e, t, n) {
   const r = Math.max(24, Math.min(128, Math.round(n * 0.0012)));
   return e * (t * 4 + 9) + 16 * Math.ceil(e / r);
 }
-function TA(e) {
+function TA(/** @type {Float32Array} */ e) {
   return (
     e.buffer instanceof ArrayBuffer && e.byteOffset === 0 && e.byteLength === e.buffer.byteLength
   );

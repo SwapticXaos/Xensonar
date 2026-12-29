@@ -604,7 +604,7 @@ function entryFor(asset,chans,range,width,height,fv){
  e.seen=tNow;
  return e;
 }
-function fillLane(levels,width,laneH,m,top,x,pw){
+function fillLane(levels,width,laneH,m,top,x,/** @type {Float32Array} */ pw){
  for(let y=0;y<laneH;y++){
   let p;
   if(m.mode[y]){p=0;const b0=m.lo[y],b1=m.hi[y];for(let b=b0;b<=b1;b++)p+=pw[b];p/=b1-b0+1}

@@ -456,7 +456,7 @@ function h0e(e) {
 function f0e(e) {
   return e ? Nx({ role: e.role, workspaceOrigin: h0e(e) }) : null;
 }
-function g0e(e, t, n) {
+function g0e(e, /** @type {import('../ts/runtime/performanceProfiles').MaterialRoutingPlan | null} */ t, n) {
   return __XenTs_rflBankAndMaterialSelection.resolveMaterialPreferredMyzelGroup(e, t, n);
 }
 function b0e(e, t) {
@@ -1273,7 +1273,7 @@ function X0e(e) {
 function XT(e) {
   return __XenTs_rflBankAndMaterialSelection.inferNoteRenderSourceKind(e);
 }
-function vV(e) {
+function vV(/** @type {import('../ts/runtime/rflBankAndMaterialSelection').RenderSourceKind} */ e) {
   return __XenTs_rflBankAndMaterialSelection.isSampleBackedRenderSource(e);
 }
 const Y0e = __XenTs_rflBankAndMaterialSelection.RFL_BANK_SCHEMA_VERSION,
@@ -1326,7 +1326,7 @@ function age(e, t) {
 function oge(e) {
   return __XenTs_rflBankAndMaterialSelection.normalizeFormantWindowPlan(e);
 }
-function __xenPitchIdentity(value) {
+function __xenPitchIdentity(/** @type {import('../ts/runtime/rflBankAndMaterialSelection').RflPitchIdentity | undefined} */ value) {
   if (
     !value ||
     value.version !== 1 ||
@@ -1347,7 +1347,7 @@ function __xenPitchIdentity(value) {
       : "unknown"
   };
 }
-function __xenRflPitchLabel(config) {
+function __xenRflPitchLabel(/** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowEntryConfig} */ config) {
   const identity = __xenPitchIdentity(config?.pitchIdentity);
   if (!identity || identity.reference === "unknown") return "Unknown";
   const label =
@@ -1368,7 +1368,7 @@ function __xenRflPitchLabel(config) {
 function tg(e) {
   return __XenTs_rflBankAndMaterialSelection.normalizeRootFollowEntryConfig(e);
 }
-function BI(e, t) {
+function BI(e, /** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowEntryConfig} */ t) {
   return __XenTs_rflBankAndMaterialSelection.areRootFollowEntryConfigsEqual(e, t);
 }
 function YT() {
@@ -1430,7 +1430,7 @@ if (__XMEM_MR03_ROOT_PILOT)
 function sge(e) {
   return __XenTs_rflBankAndMaterialSelection.remapRootFollowBankIds(e);
 }
-function lge(e, t) {
+function lge(e, /** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowBankState} */ t) {
   return __XenTs_rflBankAndMaterialSelection.areRootFollowBanksEqual(e, t);
 }
 function h3(e, t, n, r) {
@@ -1439,7 +1439,7 @@ function h3(e, t, n, r) {
    with Nodal IDs. There is no Nodal synth-event player in Root Follow. If its independent
    WAV snapshot still exists, play that WAV without changing the persisted old recipe.
    Do not apply this to ordinary synth loops or to an entry with missing audio. */
-function __mlRflLegacyNodalFallback(entry, config) {
+function __mlRflLegacyNodalFallback(entry, /** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowEntryConfig} */ config) {
   return __XenTs_rflBankAndMaterialSelection.resolveLegacyNodalRflFallback(
     entry,
     config,

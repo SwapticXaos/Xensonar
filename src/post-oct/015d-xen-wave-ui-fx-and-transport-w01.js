@@ -23,9 +23,9 @@
   }
   if(persist&&!viewPrefs.editorOpen){viewPrefs.editorOpen=true;saveViewPrefs()}
   this.setEnabled(true);
-  this.previousFocus=silent?null:document.activeElement;
-  this.overlay=$('div',{class:'xwe-inline','data-xwe-editor':'open'});
-  this.dialog=$('section',{class:'xwe-dialog',role:'region','aria-label':'XenSonar Stereo Wave Editor'});
+  /** @type {Element | null} */ this.previousFocus=silent?null:document.activeElement;
+  /** @type {HTMLDivElement | null} */ this.overlay=$('div',{class:'xwe-inline','data-xwe-editor':'open'});
+  /** There while `overlay` is there. @type {HTMLElement} */ this.dialog=$('section',{class:'xwe-dialog',role:'region','aria-label':'XenSonar Stereo Wave Editor'});
   this.overlay.append(this.dialog);host.append(this.overlay);
   this.build();globalThis.__XenForgeRawGain?.setMode('gain',this);this.refresh();
   root.dispatchEvent(new CustomEvent('xensonar:wave-editor-visibility',{detail:{open:true}}));
@@ -38,7 +38,7 @@
    this.goldenMoveArmed=false;this.goldenGesture=null;this.goldenSnapshot=null;root.__XenWaveGoldenFx?.stop();this.hideGoldenInsertEdge();this.stopBluePan();this.stopRangeStep();this.clearP5Warning();this.abort();this.tonalAbort?.abort();this.stopAudio();releaseWavePreview(this);this.cancelEditGesture?.();this.closeSendPopover();this.closeMixPane();
   const wasOpen=!!this.overlay;
   if(this.activeWorkspace==='scratch')this.changeWorkspace('project');
-  this.paint?.unmount();this.toolbarObserver?.disconnect();this.toolbarObserver=null;this.scratchResizeObserver?.disconnect();this.scratchResizeObserver=null;if(this.scratchResizeFrame){root.cancelAnimationFrame?.(this.scratchResizeFrame);this.scratchResizeFrame=0}this.overlay?.remove();this.overlay=null;this.dialog=null;this.goldenMoveGroup=null;this.viewGroup=null;this.viewProfileSelect=null;this.rangeControls=null;this.rangeGroup=null;this.rangeIcon=null;this.rangeUnitToggle=null;this.rangeEndUnitToggle=null;this.rangeExpandGroup=null;for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas,this.meterCanvas])if(canvas)delete canvas.dataset.xweHoverHit;this.hoverChannelLabel=null;
+  this.paint?.unmount();this.toolbarObserver?.disconnect();this.toolbarObserver=null;this.scratchResizeObserver?.disconnect();this.scratchResizeObserver=null;if(this.scratchResizeFrame){root.cancelAnimationFrame?.(this.scratchResizeFrame);this.scratchResizeFrame=0}this.overlay?.remove();this.overlay=null;this.dialog=/** @type {any} */ (null);this.goldenMoveGroup=null;this.viewGroup=null;this.viewProfileSelect=null;this.rangeControls=null;this.rangeGroup=null;this.rangeIcon=null;this.rangeUnitToggle=null;this.rangeEndUnitToggle=null;this.rangeExpandGroup=null;for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas,this.meterCanvas])if(canvas)delete canvas.dataset.xweHoverHit;this.hoverChannelLabel=null;
   if(wasOpen)root.dispatchEvent(new CustomEvent('xensonar:wave-editor-visibility',{detail:{open:false}}));
   if(wasOpen){globalThis.__XenForgeRawGain?.setMode('volume');this.setEnabled(false);/** @type {HTMLElement | null} */ (this.previousFocus)?.focus?.({preventScroll:true})}
  }
@@ -50,7 +50,7 @@
   const pane=this.mixPopover,doc=this.doc;
   if(!pane||!doc)return;
   const selected=doc.channels.length===1?'all':this.channel;
-  for(const input of pane.querySelectorAll('[data-xwe-mix-channel]')){
+  for(const input of /** @type {NodeListOf<HTMLInputElement>} */ (pane.querySelectorAll('[data-xwe-mix-channel]'))){
    const ch=input.dataset.xweMixChannel;
    input.disabled=doc.channels.length===1?ch==='R':selected!=='all'&&selected!==ch;
   }
@@ -71,7 +71,7 @@
   this.closeMixPane();
   if(!clipboard){this.setStatus('Mix Paste: copy audio first.');return}
   const pane=$('div',{class:'xwe-mix-popup',role:'dialog','aria-label':'Mix Paste – Stereo','data-xwe-mix-dialog':'true'});
-  this.mixPopover=pane;
+  /** @type {HTMLDivElement | null} */ this.mixPopover=pane;
   pane.append($('h3',{},'Mix Paste · Added Audio'),$('p',{class:'xwe-small'},'7% added = 0.07× the clipboard signal. Existing audio stays at 100% unless you change it below.'));
   // Accessible confirmation of the live editor target; never an error or lock.
   pane.append($('p',{class:'xwe-small','data-xwe-mix-target':'true'}));
@@ -117,21 +117,21 @@
  }
 
  build(){const dialog=this.dialog;dialog.replaceChildren();const head=$('header',{class:'xwe-head'}),headMain=$('div',{class:'xwe-head-main'}),title=$('div',{class:'xwe-title-with-channels'});title.append($('h2',{},'Wave Editor'));
- this.channelConvertButton=button(this.doc?.channels?.length===1?'Mono':'Stereo',()=>{
+ /** @type {HTMLButtonElement} */ this.channelConvertButton=button(this.doc?.channels?.length===1?'Mono':'Stereo',()=>{
   if(this.doc?.channels.length===1)void this.runEdit('toStereo');
  },{'data-xwe-mono-stereo-toggle':'true','aria-label':this.doc?.channels?.length===1?'Convert Mono to Stereo':'Stereo source',title:'Mono: click to convert to stereo · Stereo: source already has two channels'});
  title.append(this.channelConvertButton);
- this.statusElement=$('output',{class:'xwe-status xwe-sr-only','aria-live':'polite'},this.status);
- this.progressElement=$('progress',{class:'xwe-progress',max:1});
- this.computeMessage=$('span',{class:'xwe-compute-message'},'Processing…');
- this.computeCancel=button('×',()=>{this.abort('manual');this.setStatus('Processing interrupted.')},{'aria-label':'Cancel long-running process',title:'Cancel this long-running job only',class:'xwe-compute-cancel',hidden:true});
- this.computeStrip=$('div',{class:'xwe-compute-strip','data-xwe-compute-status':'true',hidden:true});
+ /** @type {HTMLOutputElement} */ this.statusElement=$('output',{class:'xwe-status xwe-sr-only','aria-live':'polite'},this.status);
+ /** @type {HTMLProgressElement} */ this.progressElement=$('progress',{class:'xwe-progress',max:1});
+ /** @type {HTMLSpanElement} */ this.computeMessage=$('span',{class:'xwe-compute-message'},'Processing…');
+ /** @type {HTMLButtonElement} */ this.computeCancel=button('×',()=>{this.abort('manual');this.setStatus('Processing interrupted.')},{'aria-label':'Cancel long-running process',title:'Cancel this long-running job only',class:'xwe-compute-cancel',hidden:true});
+ /** @type {HTMLDivElement} */ this.computeStrip=$('div',{class:'xwe-compute-strip','data-xwe-compute-status':'true',hidden:true});
  this.computeStrip.append(this.computeMessage,this.progressElement,this.computeCancel);
  /* Row 1 left-to-right: Title · Undo/Redo (inseparable) · Stopwatch Time & Frame Range (right-aligned) | Right dock: Play/Loop · Send */
  const undoRedoPair=$('div',{class:'xwe-undo-redo-pair',role:'group','aria-label':'Undo and Redo'});
- this.undoApplyButton=button('',()=>this.undoDocument(),{'aria-label':'Undo',title:'Undo last step in exact order: 1) open spectral brush strokes, 2) purple mask / bar changes, 3) committed audio & baked effect steps · Ctrl+Z · Right-click: set the number of undo steps (fewer = less memory)',class:'xwe-apply-undo'});
+ /** @type {HTMLButtonElement} */ this.undoApplyButton=button('',()=>this.undoDocument(),{'aria-label':'Undo',title:'Undo last step in exact order: 1) open spectral brush strokes, 2) purple mask / bar changes, 3) committed audio & baked effect steps · Ctrl+Z · Right-click: set the number of undo steps (fewer = less memory)',class:'xwe-apply-undo'});
  setIconButtonContent(this.undoApplyButton,'undoFire','Undo');
- this.redoButton=button('',()=>this.runEdit('redo'),{'data-xwe-document-redo':'true','aria-label':'Redo',class:'xwe-apply-redo',title:'Redo last undone spectral stroke or committed audio step · Ctrl+Shift+Z · Right-click: set the number of undo steps (fewer = less memory)'});
+ /** @type {HTMLButtonElement} */ this.redoButton=button('',()=>this.runEdit('redo'),{'data-xwe-document-redo':'true','aria-label':'Redo',class:'xwe-apply-redo',title:'Redo last undone spectral stroke or committed audio step · Ctrl+Shift+Z · Right-click: set the number of undo steps (fewer = less memory)'});
  setIconButtonContent(this.redoButton,'redoGlow','Redo');
  undoRedoPair.append(this.undoApplyButton,this.redoButton);
  undoRedoPair.addEventListener('contextmenu',e=>this.undoStepsMenu(e)); // on the pair: a disabled button gets no events of its own
@@ -139,18 +139,18 @@
  headMain.append(title,undoRedoPair,rangeGroup);
  const headActions=$('div',{class:'xwe-head-actions'});
  /* WAVE-TRANSPORT-01: Play (once) and Loop (continuous) share one right-click-switchable transport button; right-click toggles mode without moving hand. */
- this.playButton=button('',()=>this.togglePlayTransport(),{class:'xwe-btn-play','data-xwe-transport-button':'true','data-play-mode':this.playMode,'aria-label':'Play Audio','aria-pressed':'false'});
+ /** @type {HTMLButtonElement} */ this.playButton=button('',()=>this.togglePlayTransport(),{class:'xwe-btn-play','data-xwe-transport-button':'true','data-play-mode':this.playMode,'aria-label':'Play Audio','aria-pressed':'false'});
  this.playButton.addEventListener('contextmenu',e=>this.togglePlayMode(e));
- this.loopButton=this.playButton;
+ /** @type {HTMLButtonElement} */ this.loopButton=this.playButton;
  this.syncPlayButtonUI();
  /* WAVE-SEND-01: Send opens a clean Mask Selection distribution popover right in the Wave Editor header (excludes Extract Timbre, which has its own DNA Extract tool). */
- this.sendButton=button('',()=>this.toggleSendPopover(),{class:'xwe-btn-send','data-xwe-send-trigger':'true','aria-label':'Send Mask Selection','aria-haspopup':'dialog','aria-expanded':'false',title:'Send the purple mask selection to rooms, sample/donor libraries, Multitrack, or Spectral Forge Carrier'});
+ /** @type {HTMLButtonElement} */ this.sendButton=button('',()=>this.toggleSendPopover(),{class:'xwe-btn-send','data-xwe-send-trigger':'true','aria-label':'Send Mask Selection','aria-haspopup':'dialog','aria-expanded':'false',title:'Send the purple mask selection to rooms, sample/donor libraries, Multitrack, or Spectral Forge Carrier'});
  setIconButtonContent(this.sendButton,'send','Send');
  headActions.append(this.playButton,this.sendButton);
  head.append(headMain,headActions,this.statusElement,this.computeStrip);dialog.append(head);
  /* Row 2 left-to-right: Channels · View/Cursor/Snap · A/B & Fused WAV Download | Right dock: Preview FX (under Play) · Apply / Bake (under Loop) */
  const tool=$('div',{class:'xwe-toolbar'}),toolMain=$('div',{class:'xwe-toolbar-main'});
- this.channelModes=$('div',{class:'xwe-channel-modes',role:'group','aria-label':'Channel Selection'});
+ /** @type {HTMLDivElement} */ this.channelModes=$('div',{class:'xwe-channel-modes',role:'group','aria-label':'Channel Selection'});
  for(const [value,label] of [['L','L'],['R','R'],['all','L+R']])this.channelModes.append(button(label,()=>this.setChannel(value),{'data-xwe-channel-mode':value,'aria-pressed':String(this.channel===value),title:value==='all'?'Edit Both Channels':`Edit Channel ${value}`}));
  if(this.doc.channels.length>1)toolMain.append(this.channelModes);
  const navGroup=$('div',{class:'xwe-tool-group xwe-tool-group-nav'});
@@ -171,14 +171,14 @@
  const specViewBtn=iconButton('viewSpectrum',()=>this.setViewMode('spectral'),{class:'xwe-view-btn','data-xwe-view-mode':'spectral','aria-pressed':String(viewPrefs.mode==='spectral'),'aria-label':'Spectrum view',title:'Spectrum view (spectrogram): frequency over time on a log scale (30 Hz – 20 kHz), brightness = level. Overtones show as horizontal lines, noise as haze, attacks as vertical streaks.'});
  this.viewProfileSelect=$('select',{class:'xwe-view-profile','aria-label':'Colour profile','data-xwe-view-profile':'true',onchange:()=>this.setViewProfile(this.viewProfileSelect.value)});
  viewGroup.append(waveViewBtn,specViewBtn,this.viewProfileSelect);
- this.viewGroup=viewGroup;this.syncViewUI();
+ /** @type {HTMLDivElement | null} */ this.viewGroup=viewGroup;this.syncViewUI();
  navGroup.append(this.buildBlueViewControls(),button('← Start',()=>this.setCursor(this.doc.selection.start),{title:'Cursor ← Start'}),button('End →',()=>this.setCursor(this.doc.selection.end),{title:'Cursor → End'}),iconButton('zoomSelection',()=>{if(this.doc.selection.start===this.doc.selection.end){this.setStatus('Select an audio range before zooming.');return}this.setEditorViewport(this.doc.selection.start,this.doc.selection.end)},{class:'xwe-btn-zoom-sel','aria-label':'Zoom to Selection',title:'Zoom to Selection: fit the purple mask into the view'}),iconButton('fullView',()=>this.setEditorViewport(0,this.doc.frames),{class:'xwe-btn-full-view','aria-label':'Full View',title:'Full View: show the whole waveform'}),snapZeroBtn,goldenGroup);
  toolMain.append(navGroup);
  const utilGroup=$('div',{class:'xwe-tool-group xwe-tool-group-util'});
  const abOrig=button('A · Original',()=>this.preview('original'),{class:'xwe-btn-ab',title:'Audition the unmodified original audio as loaded (before all spectral & audio edits)'});
- this.previewTargetButton=button('B · Project',()=>this.preview('document'),{class:'xwe-btn-ab',title:'Audition the current project audio including any live open spectral paint strokes'});
+ /** @type {HTMLButtonElement} */ this.previewTargetButton=button('B · Project',()=>this.preview('document'),{class:'xwe-btn-ab',title:'Audition the current project audio including any live open spectral paint strokes'});
  const exportGroup=$('div',{class:'xwe-export-group',role:'group','aria-label':'Download Audio (WAV / FLAC)','data-xwe-export-group':'true'});
- this.formatSelect=$('select',{'aria-label':'Export Format',class:'xwe-format-select','data-xwe-export-format':'true'});
+ /** @type {HTMLSelectElement} */ this.formatSelect=$('select',{'aria-label':'Export Format',class:'xwe-format-select','data-xwe-export-format':'true'});
  this.formatSelect.append(
   $('option',{value:'float32'},'WAV 32f'),
   $('option',{value:'pcm24'},'WAV 24'),
@@ -189,12 +189,12 @@
  this.formatSelect.value=viewPrefs.exportFormat||'float32';
  this.formatSelect.title='Export format: lossless WAV (32-bit float, 24-bit PCM, 16-bit PCM with TPDF dither) or lossless FLAC (24-bit / 16-bit)';
  this.formatSelect.addEventListener('change',()=>{viewPrefs.exportFormat=this.formatSelect.value;saveViewPrefs();this.syncExportUI()});
- this.exportScopeSelect=$('select',{'aria-label':'Export Scope',class:'xwe-scope-select','data-xwe-export-scope':'true'});
+ /** @type {HTMLSelectElement} */ this.exportScopeSelect=$('select',{'aria-label':'Export Scope',class:'xwe-scope-select','data-xwe-export-scope':'true'});
  this.exportScopeSelect.append($('option',{value:'full'},'Full'),$('option',{value:'crop'},'Crop'));
  this.exportScopeSelect.value=viewPrefs.exportScope||'full';
  this.exportScopeSelect.addEventListener('change',()=>{viewPrefs.exportScope=this.exportScopeSelect.value;saveViewPrefs();this.syncExportUI()});
  const wavExport=button('',()=>void this.downloadWav(),{class:'xwe-btn-export','data-xwe-export-btn':'true','aria-label':'Download Audio',title:'Download edited audio as WAV or FLAC'});
- this.exportButton=wavExport;
+ /** @type {HTMLButtonElement} */ this.exportButton=wavExport;
  exportGroup.append(this.formatSelect,this.exportScopeSelect,wavExport);
  this.syncExportUI();
  utilGroup.append(abOrig,this.previewTargetButton,exportGroup);
@@ -212,23 +212,24 @@
   const uw=Math.ceil(utilGroup.getBoundingClientRect().width);if(uw>goldenGroup.getBoundingClientRect().width)goldenGroup.style.minWidth=uw+'px';
   const span=Math.round(goldenGroup.getBoundingClientRect().right-endGroup.getBoundingClientRect().left);if(span>endGroup.scrollWidth)endGroup.style.width=span+'px';
  };
- if(root.ResizeObserver&&toolMain&&(typeof Element==='undefined'||toolMain instanceof Element)){this.toolbarObserver=new ResizeObserver(markWrap);this.toolbarObserver.observe(toolMain)}root.requestAnimationFrame?.(markWrap);
+ if(root.ResizeObserver&&toolMain&&(typeof Element==='undefined'||toolMain instanceof Element)){/** @type {ResizeObserver | null} */ this.toolbarObserver=new ResizeObserver(markWrap);this.toolbarObserver.observe(toolMain)}root.requestAnimationFrame?.(markWrap);
  const fxActions=$('div',{class:'xwe-fx-actions'});
- this.previewButton=button('▶ Preview FX',()=>this.preview('chain'),{class:'xwe-btn-preview',title:'Non-destructive audition of the Offline Effect Chain across the purple selection mask (does not modify audio)'});
- this.applyButton=button('Apply / Bake',()=>this.applyChain(),{class:'xwe-primary xwe-btn-apply',title:'Bake the Offline Effect Chain permanently across the purple selection mask into the project audio (one undoable step)'});
+ /** @type {HTMLButtonElement} */ this.previewButton=button('▶ Preview FX',()=>this.preview('chain'),{class:'xwe-btn-preview',title:'Non-destructive audition of the Offline Effect Chain across the purple selection mask (does not modify audio)'});
+ /** @type {HTMLButtonElement} */ this.applyButton=button('Apply / Bake',()=>this.applyChain(),{class:'xwe-primary xwe-btn-apply',title:'Bake the Offline Effect Chain permanently across the purple selection mask into the project audio (one undoable step)'});
  fxActions.append(this.previewButton,this.applyButton);
  tool.append(toolMain,fxActions);dialog.append(tool);
  /* SPECTRAL-PAINT: tools in the Loop Mask header slot, parameters between Taktometer and editor */
+ /** @type {import('../ts/wave/editorAndPaint').SpectralPaintHandle | null} */
  this.paint??=root.__XenSpectralPaint?.create(this)||null;this.paint?.mount();
 
  const body=$('div',{class:'xwe-body'}),edits=$('div',{class:'xwe-panel','data-xwe-edit-panel':'true'});edits.append($('h3',{},'Edit Audio'));const grid=$('div',{class:'xwe-edit-grid'});for(const key of ['copy','cut','insert','overwrite','mix','delete','trim','split','silence','reverse','invert','normalize','dcRemove'])grid.append(chromaticButton(key,this.operationLabel(key),()=>key==='mix'?this.openMixPane():this.runEdit(key),key==='mix'?{'data-xwe-mix-trigger':'true'}:{}));grid.append(chromaticButton('envelope','Envelope',()=>this.openVolumeEnvelope(),{title:'Draw a gain envelope with the original XenSonar Morph/Paint tool.'}));grid.append(chromaticButton('mix','Extract Structure',()=>this.openStructurePanel(),{'data-xwe-structure-trigger':'true',title:'Extract Structure & Cross-Breed: transfer rhythm, slices, harmony, or psychedelic halo from the copied clipboard passage onto the current selection.'}));edits.append(grid);edits.append(this.buildStructureTransfer());
  edits.append($('div',{class:'xwe-subhead'},'Level & Silence'));
- this.gainInput=this.field(edits,'Gain dB','number',0,{step:.5,min:-96,max:36});edits.append(chromaticButton('gain','Apply Gain',()=>this.runEdit('gain')));this.silenceInput=this.field(edits,'Silence duration (seconds)','number',1,{step:.1,min:.001,max:3600});edits.append(chromaticButton('insertSilence','Insert Silence',()=>this.runEdit('insertSilence')));
+ /** @type {HTMLInputElement} */ this.gainInput=this.field(edits,'Gain dB','number',0,{step:.5,min:-96,max:36});edits.append(chromaticButton('gain','Apply Gain',()=>this.runEdit('gain')));/** @type {HTMLInputElement} */ this.silenceInput=this.field(edits,'Silence duration (seconds)','number',1,{step:.1,min:.001,max:3600});edits.append(chromaticButton('insertSilence','Insert Silence',()=>this.runEdit('insertSilence')));
  this.lufsInput=this.field(edits,'Loudness target (LUFS)','number',this.lufsInput?.value||-14,{step:.5,min:-70,max:-5,title:'Programme loudness target after ITU-R BS.1770 / EBU R128. Typical: -14 streaming, -16 podcasts, -23 broadcast (EBU R128). The true peak is kept at or below -1 dBTP.','data-xwe-lufs-target':'true'});{const b=chromaticButton('normalize','Normalize Loudness',()=>this.normalizeLoudness(),{title:'Measure the selection (or the whole file when nothing is selected) and bring it to the loudness target with one gain step. Undo works as for every edit.'});b.setAttribute('data-xwe-chromatic-action','loudness');edits.append(b)}
  /* WAVE-REPAIR-01: peak target, fades with curves, silence tools, channels, restoration */
  this.peakInput=this.field(edits,'Peak target (dBFS)','number',this.peakInput?.value||-1,{step:.1,min:-60,max:0,'data-xwe-peak-target':'true',title:'Target of "Normalize Peak" (the loudest sample of the selection lands exactly here).'});
  edits.append($('div',{class:'xwe-subhead'},'Fades'));
- this.fadeCurve=$('select',{'aria-label':'Fade curve','data-xwe-fade-curve':'true'});for(const [v,l] of [['linear','Linear'],['equalPower','Equal power (crossfade-safe)'],['sCurve','S-curve (smooth)'],['exponential','Exponential (slow start / fast end)'],['logarithmic','Logarithmic (fast start)']])this.fadeCurve.append($('option',{value:v},l));
+ /** @type {HTMLSelectElement} */ this.fadeCurve=$('select',{'aria-label':'Fade curve','data-xwe-fade-curve':'true'});for(const [v,l] of [['linear','Linear'],['equalPower','Equal power (crossfade-safe)'],['sCurve','S-curve (smooth)'],['exponential','Exponential (slow start / fast end)'],['logarithmic','Logarithmic (fast start)']])this.fadeCurve.append($('option',{value:v},l));
  {const row=$('label',{class:'xwe-field'},'Curve');row.append(this.fadeCurve);edits.append(row)}
  {const g=$('div',{class:'xwe-edit-grid'});for(const key of ['fadeIn','fadeOut']){const b=chromaticButton('envelope',this.operationLabel(key),()=>this.runEdit(key),{title:key==='fadeIn'?'Fade the selection in from silence with the chosen curve.':'Fade the selection out to silence with the chosen curve.'});b.setAttribute('data-xwe-chromatic-action',key);g.append(b)}edits.append(g)}
  edits.append($('div',{class:'xwe-subhead'},'Silence Tools'));
@@ -246,23 +247,23 @@
   const learn=chromaticButton('analyze','Learn Noise Profile',()=>this.learnNoiseProfile(),{title:'Select a moment that is only noise (no voice, no music), then press: Noise Reduction will remove exactly this noise.','data-xwe-learn-noise':'true'});learn.setAttribute('data-xwe-chromatic-action','learnNoise');g.append(learn);
   edits.append(g)}
  edits.append(this.buildDetailRepair());
- this.noiseNotice=$('p',{class:'xwe-small','data-xwe-noise-notice':'true','aria-live':'polite'},this.noiseProfile?'Noise profile learned ('+fmt(this.noiseProfile.frames/this.noiseProfile.sampleRate,2)+' s).':'');edits.append(this.noiseNotice);
+ /** @type {HTMLParagraphElement} */ this.noiseNotice=$('p',{class:'xwe-small','data-xwe-noise-notice':'true','aria-live':'polite'},this.noiseProfile?'Noise profile learned ('+fmt(this.noiseProfile.frames/this.noiseProfile.sampleRate,2)+' s).':'');edits.append(this.noiseNotice);
  edits.append($('div',{class:'xwe-subhead'},'Pitch & Time'));
  this.pitchInput=this.field(edits,'Pitch (ratio or cents)','text',this.pitchInput?.value||'0',{'data-xwe-pitch':'true',title:'Retune the selection (or the whole file) without changing its length. A frequency ratio (3/2, 7:4, 81/80) or cents (50, -1200, 386.3). Between ¼ and 4.'});
  this.timeInput=this.field(edits,'Length × (factor or ratio)','text',this.timeInput?.value||'1',{'data-xwe-time':'true',title:'Make the selection (or the whole file) longer or shorter without changing its pitch. 2 = twice as long, 0.5 = half, 3/2 = one and a half. XS Hybrid: between ⅛ and 8; Granular: between ¼ and 4.'});
- {const row=$('label',{class:'xwe-field'},'Pitch / Time engine');const prev=this.pitchEngine?.value||'xs';this.pitchEngine=$('select',{'aria-label':'Pitch / Time engine','data-xwe-pitch-engine':'true',title:'XS Hybrid (XS-2): 4-band multi-resolution STN (tonal + noise + transient) phase vocoder, sample-accurate attacks, stereo IPD preserved. Length ⅛–8, pitch ¼–4. Granular: classic engine (¼–4).'});
+ {const row=$('label',{class:'xwe-field'},'Pitch / Time engine');const prev=this.pitchEngine?.value||'xs';/** @type {HTMLSelectElement} */ this.pitchEngine=$('select',{'aria-label':'Pitch / Time engine','data-xwe-pitch-engine':'true',title:'XS Hybrid (XS-2): 4-band multi-resolution STN (tonal + noise + transient) phase vocoder, sample-accurate attacks, stereo IPD preserved. Length ⅛–8, pitch ¼–4. Granular: classic engine (¼–4).'});
  this.pitchEngine.append($('option',{value:'xs'},'XS-2 Hybrid (STN + attacks)'),$('option',{value:'granular'},'Granular (classic)'));this.pitchEngine.value=prev;row.append(this.pitchEngine);edits.append(row)}
- {const row=$('label',{class:'xwe-check',title:'Preserve vocal & instrument formants when shifting pitch (XS-2 Hybrid only): prevents chipmunk / monster timbre.'});const prev=!!this.pitchFormant?.checked;this.pitchFormant=$('input',{type:'checkbox','data-xwe-pitch-formant':'true'});this.pitchFormant.checked=prev;row.append(this.pitchFormant,' Formant Lock (preserve timbre)');edits.append(row)}
- this.pitchButton=chromaticButton('reverse','Apply Pitch / Time',()=>this.pitchTime(),{title:'Render with the chosen engine (XS-2 Hybrid by default; Granular = classic engine). One undoable edit.'});this.pitchButton.setAttribute('data-xwe-chromatic-action','pitchtime');edits.append(this.pitchButton);
+ {const row=$('label',{class:'xwe-check',title:'Preserve vocal & instrument formants when shifting pitch (XS-2 Hybrid only): prevents chipmunk / monster timbre.'});const prev=!!this.pitchFormant?.checked;/** @type {HTMLInputElement} */ this.pitchFormant=$('input',{type:'checkbox','data-xwe-pitch-formant':'true'});this.pitchFormant.checked=prev;row.append(this.pitchFormant,' Formant Lock (preserve timbre)');edits.append(row)}
+ /** @type {HTMLButtonElement} */ this.pitchButton=chromaticButton('reverse','Apply Pitch / Time',()=>this.pitchTime(),{title:'Render with the chosen engine (XS-2 Hybrid by default; Granular = classic engine). One undoable edit.'});this.pitchButton.setAttribute('data-xwe-chromatic-action','pitchtime');edits.append(this.pitchButton);
  /* KEY-GRID-01/02/03: Live Room Harmony Grid now lives directly in the Spectral Tools row & top context bar under the Wave (015d-xen-wave-spaint-w01.js) */
- this.pitchNotice=$('p',{class:'xwe-small','data-xwe-pitch-notice':'true','aria-live':'polite'},'');edits.append(this.pitchNotice);
+ /** @type {HTMLParagraphElement} */ this.pitchNotice=$('p',{class:'xwe-small','data-xwe-pitch-notice':'true','aria-live':'polite'},'');edits.append(this.pitchNotice);
  edits.append($('div',{class:'xwe-subhead'},'Analysis'));
- edits.append(chromaticButton('analyze','Analyze Selection',()=>this.analyze()));this.analysisElement=$('div',{class:'xwe-analysis xwe-hidden'});edits.append(this.analysisElement);
- this.tonalButton=chromaticButton('analyze','Analyse Tempo · Root · Scale',()=>this.analyseTonal(),{'data-xwe-tonal-analysis':'true',title:'Tempo (BPM), root in Hz, tuning system (12-EDO, 19-EDO, just, Bohlen–Pierce …) and scale of the purple selection, each with an accuracy estimate. With no selection (caret only) the whole file; at most the first 2 minutes. Reads only: nothing is changed.'});this.tonalButton.setAttribute('data-xwe-chromatic-action','tonal-analysis');edits.append(this.tonalButton);this.tonalElement=$('div',{class:'xwe-tonal xwe-hidden','data-xwe-tonal-result':'true','aria-live':'polite'});edits.append(this.tonalElement);
+ edits.append(chromaticButton('analyze','Analyze Selection',()=>this.analyze()));/** @type {HTMLDivElement} */ this.analysisElement=$('div',{class:'xwe-analysis xwe-hidden'});edits.append(this.analysisElement);
+ /** @type {HTMLButtonElement} */ this.tonalButton=chromaticButton('analyze','Analyse Tempo · Root · Scale',()=>this.analyseTonal(),{'data-xwe-tonal-analysis':'true',title:'Tempo (BPM), root in Hz, tuning system (12-EDO, 19-EDO, just, Bohlen–Pierce …) and scale of the purple selection, each with an accuracy estimate. With no selection (caret only) the whole file; at most the first 2 minutes. Reads only: nothing is changed.'});this.tonalButton.setAttribute('data-xwe-chromatic-action','tonal-analysis');edits.append(this.tonalButton);/** @type {HTMLDivElement} */ this.tonalElement=$('div',{class:'xwe-tonal xwe-hidden','data-xwe-tonal-result':'true','aria-live':'polite'});edits.append(this.tonalElement);
  const shortcutHint=$('div',{class:'xwe-shortcuts-hint'});
  shortcutHint.innerHTML='<span><kbd>Click</kbd> Caret</span><span><kbd>Drag</kbd> Select</span><span><kbd>Ctrl+C/X/V</kbd> Edit</span><span><kbd>Z</kbd> Snap Zero</span><span><kbd>Enter</kbd> Play / Loop</span><span><kbd>Space</kbd> Hold: Lane Lock</span>';
  edits.append(shortcutHint);body.append(edits);
- const fx=$('div',{class:'xwe-panel xwe-fx-layout','data-xwe-fx-focus':this.fxFocus});this.fxLayout=fx;
+ const fx=$('div',{class:'xwe-panel xwe-fx-layout','data-xwe-fx-focus':this.fxFocus});/** @type {HTMLDivElement} */ this.fxLayout=fx;
  const fxHeader=$('div',{class:'xwe-fx-header','data-xwe-fx-header':'true'});
  fxHeader.append($('h3',{},'Offline Effect Chain'));
  // W21: native per-effect Morph button is the sole focus control.
@@ -270,7 +271,7 @@
  fx.append(fxHeader);
  const fxControls = $("div", { class: "xwe-fx-controls" });
  const add = $("div", { class: "xwe-toolbar xwe-fx-add-bar", style: "padding:0 0 9px;border:0" });
- this.fxSelect = $("select", { "aria-label": "Add effect" });
+ /** @type {HTMLSelectElement} */ this.fxSelect = $("select", { "aria-label": "Add effect" });
  for (const effect of selectableEffects())
    this.fxSelect.append($("option", { value: effect.type }, displayEffect(effect)));
  add.append(
@@ -303,53 +304,53 @@
  bypass.append(this.bypassInput);
  add.append(bypass);
  fxControls.append(add);
- this.chainElement = $("div", { class: "xwe-chain" });
+ /** @type {HTMLDivElement} */ this.chainElement = $("div", { class: "xwe-chain" });
  fxControls.append(this.chainElement);
- this.parametersElement = $("div", { class: "xwe-parameters" });
+ /** @type {HTMLDivElement} */ this.parametersElement = $("div", { class: "xwe-parameters" });
  fxControls.append(this.parametersElement);
  const laneHead = $("div", { class: "xwe-lane-head" });
- this.laneHead = laneHead;
+ /** @type {HTMLDivElement} */ this.laneHead = laneHead;
  this.laneSelect=$('select',{'aria-label':'Automation Parameter',onchange:()=>{this.activeParam=this.laneSelect.value;this.modGestureBase=null;this.syncParamLaneHighlights();this.syncModStrip();this.requestMorphRefresh()}});
  this.interpolation=$('select',{'aria-label':'Interpolation',onchange:()=>{const lane=this.activeLane();if(lane){lane.interpolation=this.interpolation.value;this.invalidate();this.requestMorphRefresh()}}});
  this.interpolation.append($('option',{value:'linear'},'Linear'),$('option',{value:'hold'},'Steps'));
  this.modStripOpen=true;
  this.modGestureBase=null;
- this.modToggleBtn=button('Parameter Mod',()=>this.toggleModStrip(),{class:'xwe-mod-toggle','data-xwe-mod-toggle':'true','aria-pressed':'true',title:'Modulate the selected effect parameter from Audio Envelope, Spectral Brightness, Synced LFO, or the SpectralForge Carrier contour'});
+ /** @type {HTMLButtonElement} */ this.modToggleBtn=button('Parameter Mod',()=>this.toggleModStrip(),{class:'xwe-mod-toggle','data-xwe-mod-toggle':'true','aria-pressed':'true',title:'Modulate the selected effect parameter from Audio Envelope, Spectral Brightness, Synced LFO, or the SpectralForge Carrier contour'});
  laneHead.append(this.laneSelect,this.interpolation,
   button('Copy Curve',()=>{laneClipboard=this.activeLane()?JSON.parse(JSON.stringify(this.activeLane())):null;this.setStatus('Automation curve copied.')}),
   button('Paste Curve',()=>this.lanePaste()),
   this.modToggleBtn);
- this.modStrip=this.buildModStrip();
- this.morphArea=$('div',{class:'xwe-morph-area','data-xwe-morph-area':'true'});this.morphArea.append(laneHead,this.modStrip);
+ /** @type {HTMLDivElement} */ this.modStrip=this.buildModStrip();
+ /** @type {HTMLDivElement} */ this.morphArea=$('div',{class:'xwe-morph-area','data-xwe-morph-area':'true'});this.morphArea.append(laneHead,this.modStrip);
  this.morphArea.addEventListener('click',event=>{
-  if(this.fxFocus==='morph'||event.target.closest('button,input,select,textarea,.xwe-morph-mount,.xwe-offline-eq-host'))return;
+  if(this.fxFocus==='morph'||/** @type {HTMLElement} */ (event.target).closest('button,input,select,textarea,.xwe-morph-mount,.xwe-offline-eq-host'))return;
   this.setFxFocus('morph');
  });
- this.nativeMorphHost=$('div',{class:'xwe-morph-mount','data-xwe-morph-host':'true'});
+ /** @type {HTMLDivElement} */ this.nativeMorphHost=$('div',{class:'xwe-morph-mount','data-xwe-morph-host':'true'});
  this.nativeMorphHost.addEventListener('click',event=>{
-  const target=event.target;
+  const target=/** @type {HTMLElement | null} */ (event.target);
   if(target?.nodeType===1&&target.matches?.('div.font-semibold.text-pink-100')&&/· Morph\s*$/.test(target.textContent||''))this.setFxFocus('morph');
  });
  this.morphArea.append(this.nativeMorphHost);
- this.offlineEQHost=$('div',{class:'xwe-offline-eq-host','data-xwe-offline-eq-host':'true'});
+ /** @type {HTMLDivElement} */ this.offlineEQHost=$('div',{class:'xwe-offline-eq-host','data-xwe-offline-eq-host':'true'});
  this.morphArea.append(this.offlineEQHost);
- this.curveHint=$('div',{class:'xwe-hint xwe-small'},'XenSonar Morph tools directly control the selected effect parameter.');
+ /** @type {HTMLDivElement} */ this.curveHint=$('div',{class:'xwe-hint xwe-small'},'XenSonar Morph tools directly control the selected effect parameter.');
  this.morphArea.append(this.curveHint);fxControls.append(this.morphArea);fx.append(fxControls);
 
- this.scratchRoot=$('section',{class:'xwe-scratchpad','data-xwe-scratchpad':'true','data-active':String(this.activeWorkspace==='scratch'),'data-has-audio':String(!!this.scratchContext)});
+ /** @type {HTMLElement} */ this.scratchRoot=$('section',{class:'xwe-scratchpad','data-xwe-scratchpad':'true','data-active':String(this.activeWorkspace==='scratch'),'data-has-audio':String(!!this.scratchContext)});
  const scratchHeader=$('div',{class:'xwe-scratch-head'});
- this.scratchFocusButton=button('Audio Scratchpad',()=>{
+ /** @type {HTMLButtonElement} */ this.scratchFocusButton=button('Audio Scratchpad',()=>{
   if(this.scratchContext&&this.activeWorkspace!=='scratch')this.changeWorkspace('scratch');
   this.setFxFocus('scratch');
  },{'aria-label':'Audio Scratchpad','aria-pressed':String(this.fxFocus==='scratch'),class:'xwe-fx-focus-button xwe-scratch-focus-button',title:'Expand the Audio Scratchpad and fold Frequency Morph'});
  scratchHeader.append(this.scratchFocusButton);
- this.scratchModeLabel=$('span',{class:'xwe-scratch-active'},'Editing: '+(this.activeWorkspace==='scratch'?'Scratchpad':'Project'));
- this.scratchInfo=$('span',{class:'xwe-scratch-info'},'Empty');
+ /** @type {HTMLSpanElement} */ this.scratchModeLabel=$('span',{class:'xwe-scratch-active'},'Editing: '+(this.activeWorkspace==='scratch'?'Scratchpad':'Project'));
+ /** @type {HTMLSpanElement} */ this.scratchInfo=$('span',{class:'xwe-scratch-info'},'Empty');
  scratchHeader.prepend(this.scratchModeLabel,this.scratchInfo);
  const scratchWorkspace=$('div',{class:'xwe-scratch-workspace'});
  const scratchActions=$('div',{class:'xwe-scratch-actions'});
- this.scratchFromStampBtn=button('Stamp → Pad',()=>this.paint?.sendStampToScratchpad?.(),{class:'xwe-scratch-stamp-btn','data-xwe-scratch-from-stamp':'true','aria-label':'Load unwarped Stamp motif into Scratchpad',title:'Load the active Stamp motif (unwarped) into the Audio Scratchpad to soft-erase edges, morph, paint, or apply FX'});
- this.scratchToStampBtn=button('Pad → Stamp',()=>void this.paint?.captureStampFromScratchpad?.(),{class:'xwe-scratch-stamp-btn xwe-scratch-stamp-out','data-xwe-scratch-to-stamp':'true','aria-label':'Use edited Scratchpad audio as Stamp motif',title:'Bake Scratchpad edits and load back as the active Stamp motif (keeps persistent Perspective warp separate & active)'});
+ /** @type {HTMLButtonElement} */ this.scratchFromStampBtn=button('Stamp → Pad',()=>this.paint?.sendStampToScratchpad?.(),{class:'xwe-scratch-stamp-btn','data-xwe-scratch-from-stamp':'true','aria-label':'Load unwarped Stamp motif into Scratchpad',title:'Load the active Stamp motif (unwarped) into the Audio Scratchpad to soft-erase edges, morph, paint, or apply FX'});
+ /** @type {HTMLButtonElement} */ this.scratchToStampBtn=button('Pad → Stamp',()=>void this.paint?.captureStampFromScratchpad?.(),{class:'xwe-scratch-stamp-btn xwe-scratch-stamp-out','data-xwe-scratch-to-stamp':'true','aria-label':'Use edited Scratchpad audio as Stamp motif',title:'Bake Scratchpad edits and load back as the active Stamp motif (keeps persistent Perspective warp separate & active)'});
  scratchActions.append(
   this.scratchFromStampBtn,
   this.scratchToStampBtn,
@@ -359,7 +360,7 @@
   button('Fade In',()=>this.scratchAction('fadeIn'),{'aria-label':'Fade In',title:'Fade from silence · selected range, or entire pad'}),
   button('Fade Out',()=>this.scratchAction('fadeOut'),{'aria-label':'Fade Out',title:'Fade to silence · selected range, or entire pad'})
  );
- this.scratchCanvas=$('canvas',{width:480,height:220,'aria-label':'Scratchpad waveform & spectral canvas · use any Spectral Paint tool, left-click to select, right-click for editing and effects','data-xwe-scratch-wave':'true'});
+ /** @type {HTMLCanvasElement} */ this.scratchCanvas=$('canvas',{width:480,height:220,'aria-label':'Scratchpad waveform & spectral canvas · use any Spectral Paint tool, left-click to select, right-click for editing and effects','data-xwe-scratch-wave':'true'});
  canvasOwners.set(this.scratchCanvas,this);
  this.paint?.bindScratchCanvas?.(this.scratchCanvas);
  this.scratchCanvas.addEventListener('pointerdown',e=>this.beginScratchPointer(e),true);
@@ -372,7 +373,7 @@
    if(this.scratchResizeFrame)return;
    this.scratchResizeFrame=root.requestAnimationFrame?.(()=>{this.scratchResizeFrame=0;if(this.syncScratchCanvasSize())this.drawScratchpad()})||0;
   };
-  this.scratchResizeObserver=new ResizeObserver(scheduleScratchResize);
+  /** @type {ResizeObserver | null} */ this.scratchResizeObserver=new ResizeObserver(scheduleScratchResize);
   if(this.scratchCanvas&&(typeof Element==='undefined'||this.scratchCanvas instanceof Element))this.scratchResizeObserver.observe(this.scratchCanvas);
  }
  scratchWorkspace.append(scratchActions,this.scratchCanvas);
@@ -380,7 +381,7 @@
  fxHeader.append(scratchHeader);
  this.scratchRoot.append(scratchWorkspace);
  fx.append(this.scratchRoot);
- this.tailSelect = $("select", { "aria-label": "Effect Tail", onchange: () => this.invalidate() });
+ /** @type {HTMLSelectElement} */ this.tailSelect = $("select", { "aria-label": "Effect Tail", onchange: () => this.invalidate() });
  for (const [v, l] of [
    ["extend", "Tail · Overlay and extend project if needed (default)"],
    ["overlay", "Tail · Overlay existing project, truncate at its end"],
@@ -396,7 +397,7 @@
    button("Save Chain", () => this.savePreset()),
    button("Load Chain", () => this.loadPreset())
  );
- this.presetInput = $("input", {
+ /** @type {HTMLInputElement} */ this.presetInput = $("input", {
    type: "file",
    accept: ".json,application/json",
    class: "xwe-hidden",
@@ -407,7 +408,7 @@
    button("Save Project", () => this.saveProject()),
    button("Load Project", () => this.projectInput.click())
  );
- this.projectInput = $("input", {
+ /** @type {HTMLInputElement} */ this.projectInput = $("input", {
    type: "file",
    accept: ".xwe,application/x-xensonar-wave-project",
    class: "xwe-hidden",
@@ -416,9 +417,9 @@
  presets.append(
    this.projectInput
  ); /* SEND-MT-01: the former bottom-right “Send Full Track to Multitrack” button lives in the top Send menu now (Send to Multitrack · Mask | Full Track). */
-  this.roundTripButton=button('✓ Apply & Return to Multitrack',()=>this.applyAndReturnToMultitrack(),{class:'xwe-primary','data-xwe-apply-return':'true',title:'Bake pending FX, then replace ONLY the selected originating Multitrack clip at the same start position.'});
+  /** @type {HTMLButtonElement} */ this.roundTripButton=button('✓ Apply & Return to Multitrack',()=>this.applyAndReturnToMultitrack(),{class:'xwe-primary','data-xwe-apply-return':'true',title:'Bake pending FX, then replace ONLY the selected originating Multitrack clip at the same start position.'});
   const handoffActions=$('div',{class:'xwe-roundtrip-actions',style:'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;padding:6px 0'});
-  this.roundTripLabel=$('span',{class:'xwe-roundtrip-label','data-xwe-roundtrip-label':'true',style:'margin-right:auto;align-self:center;font-size:12px;opacity:.85'});handoffActions.append(this.roundTripLabel,this.roundTripButton);fx.style.position='relative';fx.append(presets,handoffActions);this.refreshRoundTripButton();body.append(fx);dialog.append(body);
+  /** @type {HTMLSpanElement} */ this.roundTripLabel=$('span',{class:'xwe-roundtrip-label','data-xwe-roundtrip-label':'true',style:'margin-right:auto;align-self:center;font-size:12px;opacity:.85'});handoffActions.append(this.roundTripLabel,this.roundTripButton);fx.style.position='relative';fx.append(presets,handoffActions);this.refreshRoundTripButton();body.append(fx);dialog.append(body);
 }
  field(parent,label,type,value,attrs={}){const row=$('label',{class:'xwe-field'},label),input=$('input',{type,'aria-label':label,...attrs});if(type==='checkbox')input.checked=value;else input.value=value;row.append(input);parent.append(row);return input}
  refresh(rebuild=true,redrawScratch=true){if(!this.overlay)return;if(redrawScratch)this.drawScratchpad();
@@ -513,6 +514,7 @@
    ['pan-left','Move blue viewport left · hold for gentle acceleration',()=>this.panBlueViewport(-1)],
    ['pan-right','Move blue viewport right · hold for gentle acceleration',()=>this.panBlueViewport(1)]
   ])){
+   /** @type {HTMLButtonElement & { __navPointerClick?: boolean }} */
    const control=button('',()=>{if(kind.startsWith('zoom'))callback();else if(!control.__navPointerClick)callback();control.__navPointerClick=false},{type:'button',class:'xwe-view-control','data-xwe-view':kind,'aria-label':label,title:label});
    control.append(icon(kind));
    if(kind.startsWith('pan')){
@@ -573,8 +575,8 @@
   const {text,spec}=this.formatRangeDisplay(rawVal,unit);
   const secInput=edge==='start'?this.startInput:this.endInput;
   const frmInput=edge==='start'?this.startFrameInput:this.endFrameInput;
-  if(secInput){secInput.value=fmt(frameVal/sr,3);secInput.max=this.doc.frames/sr}
-  if(frmInput){frmInput.value=String(Math.round(frameVal));frmInput.max=this.doc.frames}
+  if(secInput){secInput.value=fmt(frameVal/sr,3);secInput.max=/** @type {any} */ (this.doc.frames/sr)}
+  if(frmInput){frmInput.value=String(Math.round(frameVal));frmInput.max=/** @type {any} */ (this.doc.frames)}
   const isFocused=document.activeElement===display;
   const activeDigit=isFocused?clamp(ctrl.activeDigit??0,0,spec.totalDigits-1):-1;
   ctrl.activeDigit=isFocused?activeDigit:ctrl.activeDigit;
@@ -652,25 +654,26 @@
  buildRangeStrip(){
   this.rangeControls={};
   const rangeGroup=$('div',{class:'xwe-tool-group xwe-tool-group-range is-single-point','data-xwe-range-mode':'point','data-xwe-range-unit':this.rangeUnit||'sec'});
-  this.rangeGroup=rangeGroup;
+  /** @type {HTMLDivElement | null} */ this.rangeGroup=rangeGroup;
   const rangeIcon=$('span',{class:'xwe-range-icon','aria-hidden':'true',title:'Position and selection range'});
-  this.rangeIcon=rangeIcon;
+  /** @type {HTMLSpanElement | null} */ this.rangeIcon=rangeIcon;
   rangeIcon.innerHTML=WAVE_UI_ICONS.stopwatch;
   const unitToggle=button('Pos sec',()=>this.toggleRangeUnit(),{
    class:'xwe-unit-toggle xwe-unit-toggle-start','data-xwe-unit-toggle':'start','aria-pressed':String(this.rangeUnit==='frame'),
    title:'Click to switch between Seconds (sec) and Frames'
   });
-  this.rangeUnitToggle=unitToggle;
+  /** @type {HTMLButtonElement | null} */ this.rangeUnitToggle=unitToggle;
   const endUnitToggle=button('End sec',()=>this.toggleRangeUnit(),{
    class:'xwe-unit-toggle xwe-unit-toggle-end','data-xwe-unit-toggle':'end','aria-pressed':String(this.rangeUnit==='frame'),
    title:'Click to switch between Seconds (sec) and Frames',hidden:true
   });
-  this.rangeEndUnitToggle=endUnitToggle;
-  this.startInput=$('input',{type:'hidden',value:'0','aria-hidden':'true'});
-  this.endInput=$('input',{type:'hidden',value:'0','aria-hidden':'true'});
-  this.startFrameInput=$('input',{type:'hidden',value:'0','aria-hidden':'true'});
-  this.endFrameInput=$('input',{type:'hidden',value:'0','aria-hidden':'true'});
+  /** @type {HTMLButtonElement | null} */ this.rangeEndUnitToggle=endUnitToggle;
+  /** @type {HTMLInputElement} */ this.startInput=$('input',{type:'hidden',value:'0','aria-hidden':'true'});
+  /** @type {HTMLInputElement} */ this.endInput=$('input',{type:'hidden',value:'0','aria-hidden':'true'});
+  /** @type {HTMLInputElement} */ this.startFrameInput=$('input',{type:'hidden',value:'0','aria-hidden':'true'});
+  /** @type {HTMLInputElement} */ this.endFrameInput=$('input',{type:'hidden',value:'0','aria-hidden':'true'});
   const makeActionBtn=(action,dir,content,ariaText,titleText,cls,isHtml=false)=>{
+   /** @type {HTMLButtonElement & { __xweStepPtr?: boolean }} */
    const btn=$('button',{type:'button',tabindex:'-1',class:`xwe-num-step ${cls}`,'aria-label':ariaText,title:titleText,'data-xwe-range-action':`${action}:${dir>0?'up':'down'}`});
    if(isHtml)btn.innerHTML=content;
    else btn.textContent=content;
@@ -726,7 +729,7 @@
    makeActionBtn('expand',1,expandOutMarkup,'Expand selection outward','Expand selection symmetrically in both directions (hold to glide)','xwe-num-step-up xwe-expand-out',true),
    makeActionBtn('expand',-1,expandInMarkup,'Contract selection inward','Contract selection symmetrically from both sides inward (hold to glide)','xwe-num-step-down xwe-expand-in',true)
   );
-  this.rangeExpandGroup=expandGroup;
+  /** @type {HTMLDivElement | null} */ this.rangeExpandGroup=expandGroup;
   const endDisplay=makeDigitDisplay('end');
   endDisplay.hidden=true;
   const endSteppers=$('div',{class:'xwe-num-steppers xwe-steppers-end',role:'group','aria-label':'Adjust end edge'});
@@ -778,7 +781,7 @@
   this.commitRangeSelection(nextA,nextB,true,true);
   return true;
  }
- handleRangeInputKey(e){
+ handleRangeInputKey(/** @type {Xen.KeyInput & { __xweRangeHandled?: boolean }} */ e){
   if(e.__xweRangeHandled)return;
   const fieldId=e.target?.dataset?.xweRangeField;if(!fieldId)return;
   const ctrl=this.rangeControls?.[fieldId];if(!ctrl)return;
@@ -1027,10 +1030,11 @@
  // The __XenEQ planner owns the filter-bank geometry and gain curve. The
  // existing W01 worker owns the PCM bake. This adapter just converts the
  // shared bank into its already-registered peaking and gain effect types.
+ /** @returns {any[]} */
  offlineDSPNodes(list=this.nodes){
   const bridge=root.__XenWaveOfflineEQ;
   return (list||[]).flatMap(node=>{
-   if(node.type!=='liveRoomEQ')return [node];
+   if(node.type!=='liveRoomEQ')return /** @type {any[]} */ ([node]);
    if(!node.enabled||!bridge)return [];
    const cfg=bridge.get(node.eqSourceKey);
    if(!cfg.enabled)return [];
@@ -1467,28 +1471,28 @@
  buildModStrip(){
   const strip=$('div',{class:'xwe-mod-strip xwe-hidden','data-xwe-mod-strip':'true'});
   const head=$('div',{class:'xwe-mod-head'});
-  this.modTitleEl=$('span',{class:'xwe-mod-title'},'◈ Parameter Modulation');
-  this.modTargetEl=$('span',{class:'xwe-mod-target','data-xwe-mod-target':'true'},'');
+  /** @type {HTMLSpanElement} */ this.modTitleEl=$('span',{class:'xwe-mod-title'},'◈ Parameter Modulation');
+  /** @type {HTMLSpanElement} */ this.modTargetEl=$('span',{class:'xwe-mod-target','data-xwe-mod-target':'true'},'');
   head.append(this.modTitleEl,this.modTargetEl);
   const row=$('div',{class:'xwe-mod-row'});
-  this.modSourceEl=$('select',{'aria-label':'Modulation source','data-xwe-mod-source':'true'});
+  /** @type {HTMLSelectElement} */ this.modSourceEl=$('select',{'aria-label':'Modulation source','data-xwe-mod-source':'true'});
   this.modSourceEl.append(
    $('option',{value:'env'},'Env Follower'),
    $('option',{value:'bright'},'Brightness'),
    $('option',{value:'lfo'},'Synced LFO'),
    $('option',{value:'carrier'},'Forge Carrier')
   );
-  this.modDepthEl=$('input',{type:'range',min:'-100',max:'100',step:'1',value:'0',class:'xwe-mod-range','aria-label':'Modulation depth','data-xwe-mod-depth':'true'});
-  this.modDepthReadout=$('span',{class:'xwe-mod-val','data-xwe-mod-depth-val':'true'},'0%');
+  /** @type {HTMLInputElement} */ this.modDepthEl=$('input',{type:'range',min:'-100',max:'100',step:'1',value:'0',class:'xwe-mod-range','aria-label':'Modulation depth','data-xwe-mod-depth':'true'});
+  /** @type {HTMLSpanElement} */ this.modDepthReadout=$('span',{class:'xwe-mod-val','data-xwe-mod-depth-val':'true'},'0%');
   const depthWrap=$('label',{class:'xwe-mod-ctrl',title:'Bipolar depth · positive pushes up, negative ducks down'});
   depthWrap.append($('span',{},'Depth'),this.modDepthEl,this.modDepthReadout);
 
-  this.modSmoothEl=$('input',{type:'range',min:'5',max:'250',step:'1',value:'35',class:'xwe-mod-range xwe-mod-range-sm','aria-label':'Follower smoothing','data-xwe-mod-smooth':'true'});
-  this.modSmoothVal=$('span',{class:'xwe-mod-val'},'35 ms');
-  this.modSmoothWrap=$('label',{class:'xwe-mod-ctrl'});
+  /** @type {HTMLInputElement} */ this.modSmoothEl=$('input',{type:'range',min:'5',max:'250',step:'1',value:'35',class:'xwe-mod-range xwe-mod-range-sm','aria-label':'Follower smoothing','data-xwe-mod-smooth':'true'});
+  /** @type {HTMLSpanElement} */ this.modSmoothVal=$('span',{class:'xwe-mod-val'},'35 ms');
+  /** @type {HTMLLabelElement} */ this.modSmoothWrap=$('label',{class:'xwe-mod-ctrl'});
   this.modSmoothWrap.append($('span',{},'Smooth'),this.modSmoothEl,this.modSmoothVal);
 
-  this.modShapeEl=$('select',{'aria-label':'LFO shape','data-xwe-mod-shape':'true'});
+  /** @type {HTMLSelectElement} */ this.modShapeEl=$('select',{'aria-label':'LFO shape','data-xwe-mod-shape':'true'});
   this.modShapeEl.append(
    $('option',{value:'sine'},'Sine'),
    $('option',{value:'triangle'},'Tri'),
@@ -1496,34 +1500,34 @@
    $('option',{value:'sawUp'},'Saw ↑'),
    $('option',{value:'step'},'Step')
   );
-  this.modCyclesEl=$('input',{type:'range',min:'0.5',max:'16',step:'0.5',value:'2',class:'xwe-mod-range xwe-mod-range-sm','aria-label':'LFO cycles','data-xwe-mod-cycles':'true'});
-  this.modCyclesVal=$('span',{class:'xwe-mod-val'},'2×');
-  this.modPhaseEl=$('input',{type:'range',min:'0',max:'360',step:'15',value:'0',class:'xwe-mod-range xwe-mod-range-xs','aria-label':'LFO phase','data-xwe-mod-phase':'true'});
-  this.modPhaseVal=$('span',{class:'xwe-mod-val'},'0°');
+  /** @type {HTMLInputElement} */ this.modCyclesEl=$('input',{type:'range',min:'0.5',max:'16',step:'0.5',value:'2',class:'xwe-mod-range xwe-mod-range-sm','aria-label':'LFO cycles','data-xwe-mod-cycles':'true'});
+  /** @type {HTMLSpanElement} */ this.modCyclesVal=$('span',{class:'xwe-mod-val'},'2×');
+  /** @type {HTMLInputElement} */ this.modPhaseEl=$('input',{type:'range',min:'0',max:'360',step:'15',value:'0',class:'xwe-mod-range xwe-mod-range-xs','aria-label':'LFO phase','data-xwe-mod-phase':'true'});
+  /** @type {HTMLSpanElement} */ this.modPhaseVal=$('span',{class:'xwe-mod-val'},'0°');
   const cycWrap=$('label',{class:'xwe-mod-ctrl'});
   cycWrap.append($('span',{},'Cyc'),this.modCyclesEl,this.modCyclesVal);
   const phWrap=$('label',{class:'xwe-mod-ctrl'});
   phWrap.append($('span',{},'Ø'),this.modPhaseEl,this.modPhaseVal);
-  this.modLfoWrap=$('span',{class:'xwe-mod-group'});
+  /** @type {HTMLSpanElement} */ this.modLfoWrap=$('span',{class:'xwe-mod-group'});
   this.modLfoWrap.append(this.modShapeEl,cycWrap,phWrap);
 
-  this.modCarrierReadEl=$('select',{'aria-label':'Carrier signal','data-xwe-mod-carrier-read':'true'});
+  /** @type {HTMLSelectElement} */ this.modCarrierReadEl=$('select',{'aria-label':'Carrier signal','data-xwe-mod-carrier-read':'true'});
   this.modCarrierReadEl.append($('option',{value:'pitch'},'Pitch Contour'),$('option',{value:'energy'},'Energy'));
-  this.modCarrierWrap=$('span',{class:'xwe-mod-group'});
+  /** @type {HTMLSpanElement} */ this.modCarrierWrap=$('span',{class:'xwe-mod-group'});
   this.modCarrierWrap.append(this.modCarrierReadEl);
 
-  this.modModeEl=$('select',{'aria-label':'Modulation combine mode','data-xwe-mod-mode':'true',title:'Replace overwrites the automation lane; Add modulates on top of your drawn Morph curve'});
+  /** @type {HTMLSelectElement} */ this.modModeEl=$('select',{'aria-label':'Modulation combine mode','data-xwe-mod-mode':'true',title:'Replace overwrites the automation lane; Add modulates on top of your drawn Morph curve'});
   this.modModeEl.append($('option',{value:'replace'},'Replace'),$('option',{value:'add'},'Add to Curve'));
 
-  this.modInvertBtn=button('Inv',()=>{
+  /** @type {HTMLButtonElement} */ this.modInvertBtn=button('Inv',()=>{
    const cfg=this.activeModConfig(true);
    cfg.invert=!cfg.invert;
    if(Math.abs(cfg.depth)<1)cfg.depth=60;
    this.applyModulation({commitHistory:true});
   },{class:'xwe-mod-mini','data-xwe-mod-invert':'true','aria-pressed':'false',title:'Invert modulation polarity'});
 
-  this.modClearBtn=button('Clear',()=>this.clearModulation(),{class:'xwe-mod-mini','data-xwe-mod-clear':'true',title:'Clear modulation and flatten this automation lane'});
-  this.modNoteEl=$('span',{class:'xwe-mod-note','data-xwe-mod-note':'true'},'');
+  /** @type {HTMLButtonElement} */ this.modClearBtn=button('Clear',()=>this.clearModulation(),{class:'xwe-mod-mini','data-xwe-mod-clear':'true',title:'Clear modulation and flatten this automation lane'});
+  /** @type {HTMLSpanElement} */ this.modNoteEl=$('span',{class:'xwe-mod-note','data-xwe-mod-note':'true'},'');
 
   const onChange=(autoDepth=false)=>{
    const cfg=this.activeModConfig(true);
@@ -1567,7 +1571,7 @@
   }
   if(this.parametersElement&&node){
    for(const btn of this.parametersElement.querySelectorAll('[data-xwe-param-mod]')){
-    const pk=btn.getAttribute('data-xwe-param-mod');
+    const pk=/** @type {string} */ (btn.getAttribute('data-xwe-param-mod'));
     const pc=node.modConfig?.[pk];
     const on=!!(pc&&Math.abs(pc.depth||0)>=1);
     btn.dataset.modActive=String(on);
@@ -1689,7 +1693,7 @@
  activeLane(create=false){const node=this.currentNode();if(!node||!this.activeParam)return null;if(create&&!node.automation[this.activeParam])node.automation[this.activeParam]={points:[],interpolation:'linear'};return node.automation[this.activeParam]}
  laneHistory(){const node=this.currentNode();if(!node)return;this.curveHistory||=[];this.curveHistory.push({id:node.id,param:this.activeParam,lane:this.activeLane()?JSON.parse(JSON.stringify(this.activeLane())):null});if(this.curveHistory.length>40)this.curveHistory.shift()}
  laneUndo(){const item=this.curveHistory?.pop();if(!item)return;const node=this.nodes.find(x=>x.id===item.id);if(!node)return;if(item.lane)node.automation[item.param]=item.lane;else delete node.automation[item.param];this.activeNode=node.id;this.activeParam=item.param;this.invalidate();this.refresh()}
- lanePaste(){if(!laneClipboard||!this.currentNode())return;this.laneHistory();const node=this.currentNode(),points=laneClipboard.points||[],lo=points[0]?.frame??node.targetRange.start,hi=points[points.length-1]?.frame??node.targetRange.end,meta=this.paramMeta();node.automation[this.activeParam]={interpolation:laneClipboard.interpolation,points:points.map(p=>({frame:Math.round(node.targetRange.start+(p.frame-lo)/Math.max(1,hi-lo)*(node.targetRange.end-node.targetRange.start-1)),value:clamp(p.value,meta.min,meta.max)}))};this.invalidate();this.requestMorphRefresh()}
+ lanePaste(){if(!laneClipboard||!this.currentNode())return;this.laneHistory();const node=/** @type {import('../ts/wave/editorAndPaint').WaveEffectNode} */ (this.currentNode()),points=laneClipboard.points||[],lo=points[0]?.frame??node.targetRange.start,hi=points[points.length-1]?.frame??node.targetRange.end,meta=this.paramMeta();node.automation[this.activeParam]={interpolation:laneClipboard.interpolation,points:points.map(p=>({frame:Math.round(node.targetRange.start+(p.frame-lo)/Math.max(1,hi-lo)*(node.targetRange.end-node.targetRange.start-1)),value:clamp(p.value,meta.min,meta.max)}))};this.invalidate();this.requestMorphRefresh()}
  normalized(value,meta){const lo=meta.min??0,hi=meta.max??1;return (meta.scale==='log'||meta.log===true)&&lo>0?Math.log(clamp(value,lo,hi)/lo)/Math.log(hi/lo):(value-lo)/Math.max(1e-12,hi-lo)}
  denormalized(value,meta){const lo=meta.min??0,hi=meta.max??1;return (meta.scale==='log'||meta.log===true)&&lo>0?lo*Math.pow(hi/lo,value):lo+(hi-lo)*value}
  requestMorphRefresh(){this.options.onViewChange?.()}
@@ -1739,7 +1743,7 @@
   if(this.doc.selection.end<=this.doc.selection.start)throw Error('No active time range · select a purple region before Preview FX or Apply.');
   this.syncFxTargetsToSelection();
   this.abort('replace');
-  const token=++this.renderToken,controller=new AbortController();this.controller=controller;
+  const token=++this.renderToken,controller=new AbortController();/** @type {AbortController | null} */ this.controller=controller;
   const doc=this.doc,nodes=this.bypass?[]:this.offlineDSPNodes();
   this.beginComputeFeedback(token);
   try{
@@ -1797,7 +1801,7 @@
   }
   root.addEventListener?.('resize',inv,{passive:true});
   root.addEventListener?.('scroll',inv,{passive:true,capture:true});
-  this._phObserved=observed;
+  /** @type {Set<any> | null} */ this._phObserved=observed;
   this._phGeoCleanup=()=>{this._phObserved=null;ro?.disconnect();root.removeEventListener?.('resize',inv);root.removeEventListener?.('scroll',inv,{capture:true});this._phGeoCleanup=null};
  }
  detachPlayheadGeoObserver(){this._phGeoCleanup?.()}
@@ -1990,7 +1994,9 @@
    }
  /* PLAYHEAD-CLOCK: the running time above the Forge loop playhead (drawn on the canvas) as the same floating label the editor playhead carries */
  setLoopClock(sec){
-  const canvas=this.options.detailCanvas,doc=this.doc;let el=this.loopClockEl;
+  const canvas=this.options.detailCanvas,doc=this.doc;
+  /** @type {import('../ts/wave/editorAndPaint').LoopClockElement | null | undefined} */
+  let el=this.loopClockEl;
   /* SEEK-JUMP-01: the clock label was removed / re-inserted (and display:none/block) around every jump of the playhead; each of those flips changed the height of the whole Import panel by ~12 px,
      so the picture jumped up and down for a frame on every Taktometer click. It now stays in the DOM and is only hidden by visibility (the geometry does not change). */
   if(sec==null||!Number.isFinite(sec)||!canvas?.parentElement||!doc?.viewport){if(el&&el.isConnected&&el.style.visibility!=='hidden')el.style.visibility='hidden';return}

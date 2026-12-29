@@ -2,7 +2,7 @@
  * Entrophon sample loader, node routing, and voice playback builders.
  * Sequential slice of js-010-main-bundle split from 02b_particle_fx_and_async_samples.js.
  */
-const jb = (e, t) => {
+const jb = (/** @type {GainNode | null} */ e, t) => {
   if (!(!e || !t)) {
     try {
       e.disconnect();

@@ -794,7 +794,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
     try{for(const voice of liveVoices.values())__xenCutOwnedVoice(voice);}
     finally{liveVoices.clear();heldVoices.clear();}
   }
-  return Object.freeze({prepareHold,setHoldX,refreshPitch:()=>{const ctx=config?.getContext?.();if(ctx)warmWaveField(ctx)},placement:state=>{placementState=state??{};owner?.player?.placement?.(placementState)},configure,publishRoute,select,note,preview,selectionStatus,traceControl,traceSnapshot,recipeForLane:lane=>{const slot=lanes.get(lane);if(!slot||!isNodal(slot.id))return null;const instrument=slot.ready?.instrument??find(slot.id);return instrument?{id:slot.id,instrument:model.normalize(instrument)}:null;},debugRecipeFlow:lane=>{
+  return Object.freeze({prepareHold,setHoldX,refreshPitch:()=>{const ctx=config?.getContext?.();if(ctx)warmWaveField(ctx)},placement:(/** @type {Readonly<Record<string, number>>} */ state)=>{placementState=state??{};owner?.player?.placement?.(placementState)},configure,publishRoute,select,note,preview,selectionStatus,traceControl,traceSnapshot,recipeForLane:lane=>{const slot=lanes.get(lane);if(!slot||!isNodal(slot.id))return null;const instrument=slot.ready?.instrument??find(slot.id);return instrument?{id:slot.id,instrument:model.normalize(instrument)}:null;},debugRecipeFlow:lane=>{
     // Read-only, on-demand source-of-truth inspection. No PCM render, timer,
     // acoustic processing or mutation of the instrument library.
     const slot=lanes.get(lane),hold=holdReady.get(lane),selected=slot?.id?find(slot.id):null;

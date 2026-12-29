@@ -30,7 +30,7 @@ function createWaveRepair(){
   function tick(f,x){const c=f.co,y=c[0]*x+f.s1;f.s1=c[1]*x-c[3]*y+f.s2;f.s2=c[2]*x-c[4]*y;return y}
   const BW=Math.SQRT1_2;
   /* ---- shared: linear prediction (autocorrelation method, Levinson–Durbin) ---- */
-  function lpc(x,segments,order){
+  function lpc(/** @type {Float64Array} */ x,segments,order){
     const r=new Float64Array(order+1);let total=0;
     for(const [from,to] of segments){const n=to-from;if(n<=order)continue;total+=n;
       const w=new Float64Array(n);for(let i=0;i<n;i++)w[i]=x[from+i]*(0.5-0.5*Math.cos(TAU*(i+0.5)/n));
@@ -42,7 +42,7 @@ function createWaveRepair(){
     return a;
   }
   /* Fill y[a..b) from both sides with the AR model: forward prediction from the left, backward from the right, crossfaded. */
-  function arFill(y,a,b,coef,limit){
+  function arFill(/** @type {Float64Array} */ y,a,b,/** @type {Float64Array} */ coef,limit){
     const p=coef.length-1,len=b-a,L=y.length,fw=new Float64Array(len),bw=new Float64Array(len);
     const hasLeft=a>=p,hasRight=b+p<=L;
     if(hasLeft){for(let i=0;i<len;i++){let s=0;for(let j=1;j<=p;j++){const k=a+i-j;s-=coef[j]*(k>=a?fw[k-a]:y[k])}fw[i]=s}}
@@ -54,9 +54,9 @@ function createWaveRepair(){
       if(!Number.isFinite(v))v=0;y[a+i]=clamp(v,-limit,limit);
     }
   }
-  function localPeak(y,a,b,span){let m=0;for(let i=Math.max(0,a-span);i<Math.min(y.length,b+span);i++)if(i<a||i>=b)m=Math.max(m,Math.abs(y[i]));return m}
+  function localPeak(/** @type {Float64Array} */ y,a,b,span){let m=0;for(let i=Math.max(0,a-span);i<Math.min(y.length,b+span);i++)if(i<a||i>=b)m=Math.max(m,Math.abs(y[i]));return m}
   /* ---- De-Click / De-Crackle ---- */
-  function detectClicks(src,L,sr,sensitivity,maxLen){
+  function detectClicks(/** @type {Float64Array} */ src,L,sr,sensitivity,maxLen){
     const P=isDesktopHiRes()?(sr>=88000?48:32):(sr>=88000?40:24),block=4096,K=11-7.5*clamp(sensitivity,0,1),marks=[];
     for(let bs=0;bs<L;bs+=block){const be=Math.min(L,bs+block);const a=lpc(src,[[Math.max(0,bs-512),Math.min(L,be+512)]],P);if(!a)continue;
       const from=Math.max(P,bs),n=be-from;if(n<=8)continue;const e=new Float64Array(n);
@@ -105,7 +105,7 @@ function createWaveRepair(){
   /* ---- Spectral noise reduction (decision-directed Wiener gain, learned or automatic noise profile) ---- */
   const STFT=sr=>isDesktopHiRes()?(sr>=88200?8192:4096):(sr>=88200?4096:2048);
   function sqrtHann(N){const w=new Float64Array(N);for(let i=0;i<N;i++)w[i]=Math.sqrt(0.5-0.5*Math.cos(TAU*i/N));return w}
-  function frameMag(fft,get,p,N,win,re,im){for(let i=0;i<N;i++){re[i]=get(p+i)*win[i];im[i]=0}fft.fft(re,im,false,true)}
+  function frameMag(fft,get,p,N,/** @type {Float64Array} */ win,/** @type {Float64Array} */ re,/** @type {Float64Array} */ im){for(let i=0;i<N;i++){re[i]=get(p+i)*win[i];im[i]=0}fft.fft(re,im,false,true)}
   function profileFor(get,from,to,N,mode){/* mode 'mean' (learned from noise) or 'auto' (quiet moments: 20th percentile, Rayleigh-corrected) */
     const fft=fftApi(),hop=N/2,half=N/2,win=sqrtHann(N),re=new Float64Array(N),im=new Float64Array(N);
     const autoCap=isDesktopHiRes()?1800:600;

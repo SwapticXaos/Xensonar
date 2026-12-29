@@ -7,7 +7,7 @@ function __f347CeciliaDSPFactory(){
     const yieldTask = () => new Promise(r => setTimeout(r, 0));
     const check = o => { if (o?.isCancelled?.())
         throw new DOMException('Klangberechnung abgebrochen.', 'AbortError'); };
-    function fft(re, im, inverse = false) { return globalThis.__XenFFT.fft(re, im, inverse); }
+    function fft(/** @type {Float64Array} */ re, /** @type {Float64Array} */ im, inverse = false) { return globalThis.__XenFFT.fft(re, im, inverse); }
     async function complement(donor, synth, sr, strength, options) {
         if (strength === 0)
             return synth;

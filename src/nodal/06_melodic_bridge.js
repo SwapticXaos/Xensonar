@@ -8,7 +8,7 @@ function resolveNodalArticulationFields(articulation, localField = null, zeroVol
   const volumeEnvelope = articulation.volumeEnvelope ? Zr(articulation.volumeEnvelope) : null;
   const sharedFields = [...instrumentFields, ...[localField].flat()].filter(Boolean).map(f => Zr(f));
   const pitchEnvelope = articulation.pitchEnvelope ? Zr(articulation.pitchEnvelope) : null;
-  const active = (envelope, target) => [envelope, ...sharedFields].filter(Boolean)
+  const active = (/** @type {import('../ts/runtime/localFieldCurves').LocalFieldState | null} */ envelope, target) => [envelope, ...sharedFields].filter(Boolean)
     .map(f => $p(f, target)).filter(f => f.enabled && !f.bypassed);
   const volume = active(volumeEnvelope, 'dynamic-fade');
   const pitch = active(pitchEnvelope, 'pitch-elastic');
@@ -18,7 +18,7 @@ function resolveNodalArticulationFields(articulation, localField = null, zeroVol
   const pitchCurve = pitch.length ? Array.from(B$(pitch, count)) : null;
   return {volumeCurve, pitchCurve};
 }
-function nodalComposerSourceFields(composer) {
+function nodalComposerSourceFields(/** @type {Xen.LoopComposer} */ composer) {
   const additional={...entrophonComposerSourceFields(composer),...__mlCustomSourceFields(composer)};
   if (!composer.nodalInstruments) return additional;
   const entries = Object.entries(composer.nodalInstruments);
@@ -103,7 +103,7 @@ function nodalRenderTailSeconds(request) {
   }
   return end - nominal;
 }
-function nodalScheduleOffline(ctx, destination, composer, note, track, start, stepSec, source, register) {
+function nodalScheduleOffline(/** @type {AudioContext} */ ctx, /** @type {GainNode} */ destination, composer, note, track, start, stepSec, source, register) {
   const options = nodalMelodicNoteOptions(composer, note, track, source, stepSec);
   const result = __XenNodalDSP.render(source.plan, options, ctx.sampleRate);
   // Keep intentional instrument width. A width-zero instrument uses the same

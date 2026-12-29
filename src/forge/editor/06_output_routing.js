@@ -357,12 +357,12 @@ function VB(ctx, /** @type {Xen.SourceAsset} */ asset, startSec, durationSec, ga
     len = Math.max(1, endIdx - startIdx),
     channels = asset.channelCount >= 2 ? 2 : 1,
     buf = ctx.createBuffer(channels, len, sr),
-    copySlice = (dst, src) => {
+    copySlice = (dst, /** @type {Float32Array} */ src) => {
       for (let i = 0; i < len; i += 1) dst[i] = src[startIdx + i] ?? 0;
     };
   return (
-    copySlice(buf.getChannelData(0), /** @type {Float32Array} */ (asset.leftSamples).length > 0 ? asset.leftSamples : asset.monoSamples),
-    channels > 1 && copySlice(buf.getChannelData(1), /** @type {Float32Array} */ (asset.rightSamples).length > 0 ? asset.rightSamples : asset.leftSamples),
+    copySlice(buf.getChannelData(0), /** @type {Float32Array} */ (/** @type {Float32Array} */ (asset.leftSamples).length > 0 ? asset.leftSamples : asset.monoSamples)),
+    channels > 1 && copySlice(buf.getChannelData(1), /** @type {Float32Array} */ (/** @type {Float32Array} */ (asset.rightSamples).length > 0 ? asset.rightSamples : asset.leftSamples)),
     zK(buf, startSec, durationSec, gainProfile),
     jK(buf, startSec, durationSec, warpProfile),
     buf
@@ -410,9 +410,9 @@ async function cS(e) {
 const gx = ag.materialBase,
   Jze = "#ec4899";
 /* xen-lazy:canonical */
-function WB(host, targetHz, activeOnly = false) {
+function WB(/** @type {Xen.LoopComposer} */ host, targetHz, activeOnly = false) {
   const hz = Number.isFinite(targetHz) && targetHz > 0 ? targetHz : 55,
-    nearest = host.pitchLines.reduce((best, line, idx) => {
+    nearest = host.pitchLines.reduce((/** @type {{ index: number; hz: number; label: string; delta: number } | null} */ best, line, idx) => {
       if (activeOnly && (line.muted || host.pitchSteps?.[idx]?.muted)) return best;
       const lineHz = Su(line),
         delta = Math.abs(lineHz - hz);

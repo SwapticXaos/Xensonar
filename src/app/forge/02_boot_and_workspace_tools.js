@@ -149,11 +149,11 @@ function om(e) {
   return OEe;
 }
 const QS = (e, t) => __XenTs_melodicLoopDomain.normalizeMelodicNote(e, t, ai);
-function pr(e, t) {
+function pr(/** @type {Xen.LoopComposer} */ e, t) {
   const n = QS(e, t);
   return (Object.assign(t, n), t);
 }
-function g7(e, t, n) {
+function g7(/** @type {Xen.ComposerNote[]} */ e, t, /** @type {Xen.LoopComposer} */ n) {
   if (t.length === 0) return [];
   const r = t.length - 1,
     a = WS(t, t[0]?.hz ?? 220),
@@ -283,7 +283,7 @@ function __mlTransposeStoredLines(/** @type {Xen.LoopComposer} */ e) {
   });
 }
 /* Names the grid the stored lines really lie on, or "unknown" when none in the library fits. */
-function __mlTuningOfLines(lines, baseHz) {
+function __mlTuningOfLines(/** @type {import('../../ts/runtime/melodicLoopDomain').PitchLineLike[]} */ lines, baseHz) {
   const fits = (id) => {
     const known = sR(id, baseHz);
     return (
@@ -499,6 +499,8 @@ const cE = {
 function x7(e) {
   return cE[e ?? "jazz"] ?? cE.jazz;
 }
+/** The tracks every new loop starts with.
+ * @type {Xen.ComposerTrack[]} */
 const Vp = [
   {
     id: "bass",
@@ -575,7 +577,7 @@ const MELODIC_EXTRA_TRACKS = [
     instrumentRole: "bass",
     pan: 0
   }
-].map((track, index) => ({
+].map((track, index) => /** @type {Xen.ComposerTrack} */ ({
   ...track,
   label: Lp(track.id, index + 4),
   volume: 0.65,
@@ -605,7 +607,7 @@ function US(e) {
 // Built-in scores (02a) come first; every other composition preset uses the typed phrase motifs.
 /** Notes of a pattern preset for one track.
  * @returns {Xen.ComposerNote[]} */
-function lR(trackId, patternPresetId, composer) {
+function lR(trackId, /** @type {import('../../ts/runtime/melodicWorkspaceArchive').PatternPresetId} */ patternPresetId, /** @type {Xen.LoopComposer} */ composer) {
   return /** @type {any[]} */ (__xenHasBuiltinCompositionScore(composer.compositionPresetId)
     ? __xenBuildBuiltinCompositionNotes(composer.compositionPresetId, trackId, patternPresetId, composer)
     : buildTrackPatternNotes(trackId, patternPresetId, composer));
@@ -652,7 +654,9 @@ function cR(e = il.barsInterpretation) {
     activeTrackIds: Vp.map((a) => a.id)
   };
 }
-function uR(/** @type {Xen.ComposerTrack} */ e, t) {
+/** A clean copy of a track; missing settings get their defaults.
+ * @returns {Xen.ComposerTrack} */
+function uR(/** @type {Partial<Xen.ComposerTrack> & { id: string }} */ e, t) {
   const n =
       Vp.find((a) => a.id === e.id) ??
       MELODIC_EXTRA_TRACKS.find((a) => a.id === e.id) ??
@@ -678,7 +682,7 @@ function __xenAnchorRateToSlider(rate) {
   return __XenTs_melodicLoopDomain.anchorRateToSlider(rate);
 }
 /* ML-SAMPLE-REV01: composer-wide interpretation of Sample Database instruments. */
-function __mlNormalizeSamplePlaybackSettings(value) {
+function __mlNormalizeSamplePlaybackSettings(/** @type {import('../../ts/runtime/melodicLoopDomain').SamplePlaybackSettings | null | undefined} */ value) {
   return __XenTs_melodicLoopDomain.normalizeSamplePlaybackSettings(value);
 }
 function __xenSampleTailFadeSec(durationSec, hardness) {

@@ -7,7 +7,7 @@
  */
 
 /* W01 UI: native DOM overlay; source owner remains lGe, PCM authority remains Core. */
-(function (/** @type {any} */ root) {
+(function (/** @type {Window & typeof globalThis} */ root) {
   "use strict";
   /* STAB-02: sliced whole-file edits. Above this many samples (all channels) a range edit runs in slices with a yield between them. */
   const SLICE_MIN_SAMPLES = 1 << 20;
@@ -137,6 +137,12 @@
     serial = 0,
     clipboard = null,
     laneClipboard = null;
+  /** Makes an element; `on…` attributes become listeners.
+   * @template {keyof HTMLElementTagNameMap} Tag
+   * @param {Tag} tag
+   * @param {Record<string, any>} [attrs]
+   * @param {any} [text]
+   * @returns {HTMLElementTagNameMap[Tag]} */
   const $ = (tag, attrs = {}, text) => {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
@@ -389,7 +395,7 @@
     }
     return mips;
   }
-  function queryExactPeak(samples, mip, a, b, out, idx) {
+  function queryExactPeak(samples, mip, a, b, /** @type {Float32Array} */ out, idx) {
     let lo = Infinity,
       hi = -Infinity;
     const span = b - a;
@@ -766,7 +772,7 @@
     };
   }
   class Editor {
-    constructor(options) {
+    constructor(/** @type {import('../ts/wave/editorAndPaint').WaveEditorOptions} */ options) {
       this.options = options;
       /** Assets this editor has replaced: the host may still hand one of them back.
        * @type {Set<any>} */
@@ -817,8 +823,12 @@
       this.goldenGesture = null;
       this.goldenInsertEdgeEl = null;
       this.goldenMoveGroup = null;
-      this.doc = null;
+      /** The open document. Only `open()` and later code reads it.
+       * @type {Xen.WaveDocument} */
+      this.doc = /** @type {any} */ (null);
       this.source = null;
+      /** The effect chain of the active workspace.
+       * @type {import('../ts/wave/editorAndPaint').WaveEffectNode[]} */
       this.nodes = [];
       this.activeNode = null;
       this.eqVisible = false;
@@ -1532,7 +1542,7 @@
       if (this.activeWorkspace !== "scratch" && !this.changeWorkspace("scratch")) return false;
       if (isSubRange && this.doc.channels.length === 1 && clipboard.channels.length === 2) {
         await this.runEdit("toStereo");
-        if (this.doc.channels.length !== 2) return false;
+        if (/** @type {number} */ (this.doc.channels.length) !== 2) return false;
       }
       await this.runEdit("replace");
       return true;
@@ -1570,7 +1580,7 @@
       const canvas = this.scratchCanvas;
       if (!canvas) return;
       const resized = this.syncScratchCanvasSize();
-      const ctx = canvas.getContext("2d"),
+      const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")),
         w = canvas.width,
         h = canvas.height;
       ctx.fillStyle = "#050a14";
@@ -1708,7 +1718,7 @@
         rect = canvas.getBoundingClientRect();
       if (!rect.width) return;
       const full = { start: 0, end: this.doc.frames },
-        at = (e) => Math.round(clamp((e.clientX - rect.left) / rect.width, 0, 1) * this.doc.frames);
+        at = (/** @type {Xen.PointerInput} */ e) => Math.round(clamp((e.clientX - rect.left) / rect.width, 0, 1) * this.doc.frames);
       const mode = this.selectionPointerRegion(event, canvas, this.doc, this.maskVertical, full);
       if (mode === "select" && this.doc.channels.length === 2) {
         const y = event.clientY - rect.top,
@@ -2115,7 +2125,7 @@
       root.__XenWaveGoldenFx?.stop();
       const rate = this.doc.sampleRate,
         view = this.doc.viewport;
-      const at = (e) =>
+      const at = (/** @type {Xen.PointerInput} */ e) =>
         clamp(
           Math.round(
             view.start + clamp((e.clientX - rect.left) / rect.width, 0, 1) * (view.end - view.start)
@@ -2231,7 +2241,7 @@
       const hostSel = (frame) => {
         let r = null;
         try {
-          r = rangeHook(frame / rate, snapDrag);
+          r = /** @type {NonNullable<typeof rangeHook>} */ (rangeHook)(frame / rate, snapDrag);
         } catch (error) {
           console.warn("[Wave Editor W01] mask range failed:", error);
         }

@@ -8,6 +8,7 @@
    `cR()` makes an empty composer, `$n()` a clean deep copy; both return this shape. */
 
 import type { PitchLineLike, PitchStepLike, SamplePlaybackSettings, TimeGuideMarker } from '../runtime/melodicLoopDomain';
+import type { PatternPresetId } from '../runtime/melodicWorkspaceArchive';
 
 export type ComposerPitchLine = PitchLineLike;
 export type ComposerPitchStep = PitchStepLike;
@@ -65,7 +66,7 @@ export interface ComposerTrack {
   instrumentRole: string;
   instrumentPreset: string;
   /** null = notes that were placed by hand or sent from elsewhere. */
-  patternPresetId: string | null;
+  patternPresetId: PatternPresetId | null;
   enabled: boolean;
   muted?: boolean;
   [detail: string]: any;

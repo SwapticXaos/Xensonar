@@ -4,7 +4,7 @@
  * Part 1 of the live voice runtime (split with 05b_wave_starter_attack_and_direct_synth.js).
  * Owns sample auditioning, granular scheduling clocks, Hold composite admission, and Wave Starter buffer shadows.
  */
-function O1e(e, t) {
+function O1e(/** @type {AudioWorkletNode} */ e, t) {
   e.port.onmessage = (n) => {
     const r = n.data || {},
       a = clockMs();
@@ -1213,7 +1213,7 @@ const eAe = ({ runtimeRef: e, ...t }) => (e.current || (e.current = Z1e(t)), e.c
   tAe = (e, t, n = !1, r) => {
     eAe(e).request(t, n, r);
   },
-  nAe = (e) => {
+  nAe = (/** @type {Xen.Ref<any>} */ e) => {
     (e.current?.dispose(), (e.current = null));
   },
   S8 = "tape_halo",

@@ -17,7 +17,7 @@ function createForgeVoicesDSP(){
  // phase in cycles; linear interpolation of an 8192-point table (error below -90 dB)
  const sin1=p=>{p-=Math.floor(p);const x=p*SN,i=x|0;return SINE[i]+(SINE[i+1]-SINE[i])*(x-i)};
  const curve=(a,u)=>{const n=a.length;if(n===1)return a[0];const x=clamp(u,0,1)*(n-1),i=Math.min(n-2,x|0);return a[i]+(a[i+1]-a[i])*(x-i)};
- function fft(re,im,inverse){return globalThis.__XenFFT.fft(re,im,!!inverse,false);}
+ function fft(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im,inverse){return globalThis.__XenFFT.fft(re,im,!!inverse,false);}
  const rng=seed=>{let a=seed>>>0||1;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
  // Same audible-range convention as the existing Carrier renderers: fold by octaves, never drop a note.
  function audibleHz(v,sr){let hz=Number.isFinite(v)&&v>0?v:220;const top=Math.min(12000,sr*.43);if(hz<20)hz*=2**Math.ceil(Math.log2(20/hz));if(hz>top)hz*=2**Math.floor(Math.log2(top/hz));return clamp(hz,20,top)}
@@ -58,7 +58,7 @@ function createForgeVoicesDSP(){
   const sample=(x,y)=>{if(y<=-1||y>=h)return 0;x-=Math.floor(x/w)*w;const x0=x|0,x1=x0+1===w?0:x0+1,fy=Math.floor(y),ty=y-fy,tx=x-x0;
    const r0=fy>=0?fy*w:-1,r1=fy+1<h?(fy+1)*w:-1,a=r0<0?0:D[r0+x0]+(D[r0+x1]-D[r0+x0])*tx,b=r1<0?0:D[r1+x0]+(D[r1+x1]-D[r1+x0])*tx;return a+(b-a)*ty};
   // One table = one revolution of the orbit, analysed and rebuilt with only the harmonics that fit below Nyquist.
-  function table(out,xc,yc,rx,ry,phase,dir,harmonics){
+  function table(/** @type {Float32Array} */ out,xc,yc,rx,ry,phase,dir,harmonics){
    for(let j=0;j<N;j++){are[j]=sample(xc+dir*rx*cosT[j],yc-ry*Math.sin(lobes*sinArg[j]+phase));aim[j]=0}
    fft(are,aim,false);const K=Math.max(1,Math.min(harmonics,N/2-1));let rest=0;for(let k=2;k<=K;k++)rest+=are[k]*are[k]+aim[k]*aim[k];
    let m1=Math.hypot(are[1],aim[1]);const want=p.anchor*Math.sqrt(rest);
@@ -72,12 +72,12 @@ function createForgeVoicesDSP(){
    tim[1]-=(1-found)*.5;tim[TS-1]+=(1-found)*.5;fft(tre,tim,true);
    for(let i=0;i<TS;i++)out[i+1]=tre[i];out[0]=out[TS];out[TS+1]=out[1];out[TS+2]=out[2];
   }
-  const read=(t,ph)=>{const x=ph*TS,i=x|0,f=x-i,a=t[i],b=t[i+1],c=t[i+2],d=t[i+3];return b+.5*f*(c-a+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a)))};
+  const read=(/** @type {Float32Array} */ t,ph)=>{const x=ph*TS,i=x|0,f=x-i,a=t[i],b=t[i+1],c=t[i+2],d=t[i+3];return b+.5*f*(c-a+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a)))};
   // Carrier Tuning transposes the notes, not the picture: look the terrain up at the drawn pitch.
   const shift=Math.log(job.pitchRatio>0?job.pitchRatio:1),rowOf=logHz=>(1-(logHz-shift-Math.log(20))/Math.log(1000))*h-.5,semis=h/(12*Math.log2(1000));
   for(let vi=0;vi<job.events.length;vi++){
    const v=voice(job.events[vi],job,p);let tables=[0,1,2,3].map(()=>new Float32Array(TS+3)),ph=0,o=v.n0%v.frames;
-   const build=(i,lt,rt)=>{const g=v.gain(i),lh=v.logHz(Math.min(i,v.len-1)),hz=Math.exp(lh),age=i/sr,gn=Math.sqrt(clamp(g/v.peak,0,1));
+   const build=(i,/** @type {Float32Array} */ lt,/** @type {Float32Array} */ rt)=>{const g=v.gain(i),lh=v.logHz(Math.min(i,v.len-1)),hz=Math.exp(lh),age=i/sr,gn=Math.sqrt(clamp(g/v.peak,0,1));
     const ry=p.reachPitch*semis*(1-p.dynamics*.6*(1-gn)),rx=p.reachTime/dur*w,yc=rowOf(lh)+p.lift*ry,xc=(v.startSec+age)/dur*w,phase=TAU*p.drift*.35*age;
     const K=Math.min(Math.round(p.richness),Math.floor(.45*sr/hz));
     table(lt,xc,yc,rx,ry,phase,1,K);if(p.width>0)table(rt,xc,yc,rx,ry,phase+p.width*.6,-1,K);else rt.set(lt)};
@@ -126,7 +126,7 @@ function createForgeVoicesDSP(){
   const base=new Float64Array(P),hard=new Float64Array(P),tau=new Float64Array(P),det=new Float64Array(P);let norm=0;
   for(let k=0;k<P;k++){base[k]=Math.pow(k+1,-slope);hard[k]=Math.exp(-k*(1-p.hardness)*.22);tau[k]=Math.max(.03,p.decay*Math.pow(k+1,-.7));det[k]=p.shimmer*.0012*(.3+.7*random());norm+=base[k]*base[k]}
   norm=.36/Math.sqrt(norm);const mid=(1+p.width)/2,side=(1-p.width)/2,phL=new Float64Array(P),phR=new Float64Array(P),a0=new Float64Array(P),a1=new Float64Array(P);
-  const amps=(v,i,out)=>{const g=v.gain(i),gn=clamp(g/v.peak,0,1),age=i/sr,soft=p.dynamics*1.2*(1-gn),level=Math.sqrt(gn);
+  const amps=(v,i,/** @type {Float64Array} */ out)=>{const g=v.gain(i),gn=clamp(g/v.peak,0,1),age=i/sr,soft=p.dynamics*1.2*(1-gn),level=Math.sqrt(gn);
    for(let k=0;k<P;k++)out[k]=base[k]*norm*((1-p.bow)*v.peak*hard[k]*Math.exp(-age/tau[k])*level+p.bow*g*Math.pow(k+1,-soft))};
   for(let vi=0;vi<job.events.length;vi++){
    const v=voice(job.events[vi],job,p),top=.45*sr,noise=rng(0x9e3779b9^vi*2654435761);let o=v.n0%frames;amps(v,0,a0);
@@ -173,7 +173,7 @@ function createForgeVoicesDSP(){
    const v=voice(job.events[vi],job,p),rotMax=Math.abs(p.spiral)*(1+v.total/frames);
    const nLo=Math.floor(Math.log(18/v.maxHz)/step-rotMax)-1,nHi=Math.ceil(Math.log(top/v.minHz)/step+rotMax)+1,C=nHi-nLo+1;
    const seed=rng(0x49534f4c^vi*40503),phase=Float64Array.from({length:C*H},seed),w0=new Float32Array(C),w1=new Float32Array(C),pl0=new Float32Array(C),pl1=new Float32Array(C),pr0=new Float32Array(C),pr1=new Float32Array(C),env=new Float32Array(C).fill(-1);
-   const weights=(i,wt,pl,pr)=>{const t=v.startSec+i/sr,rot=p.spiral*t/dur,lh=v.logHz(Math.min(i,v.len-1)),g=v.gain(i);
+   const weights=(i,/** @type {Float32Array} */ wt,/** @type {Float32Array} */ pl,/** @type {Float32Array} */ pr)=>{const t=v.startSec+i/sr,rot=p.spiral*t/dur,lh=v.logHz(Math.min(i,v.len-1)),g=v.gain(i);
     for(let c=0;c<C;c++){const lf=lh+(nLo+c+rot)*step,hz=Math.exp(lf);let a=bell(lf)*edge(hz);if(a<=0){wt[c]=0;env[c]=-1;continue}
      const slot=(lf-lc)/step;
      if(p.pulse>0){ // every register pulses at its own, loop-synchronous rate
@@ -200,7 +200,7 @@ function createForgeVoicesDSP(){
  /* ---------- Room: 8-line feedback delay network, exact for a loop ---------- */
  // The network is time-periodic with the loop (its slow modulation completes whole
  // cycles), so folding the complete tail back equals the steady state of endless repetition.
- async function room(L,R,job,io){
+ async function room(/** @type {Float32Array} */ L,/** @type {Float32Array} */ R,job,io){
   const p=job.params,sr=job.sampleRate,frames=L.length;if(!(p.space>0))return 0;
   const t60=.4+p.size*p.size*7,scale=(.55+p.size*.9)*sr/1000,wrap=p.tailWrap>=.5,tail=wrap?Math.min(Math.round(t60*1.25*sr),14*sr):0,total=frames+tail;
   const ms=[29.7,37.1,41.1,43.7,53.3,59.9,67.3,73.1],n=8,len=ms.map(m=>Math.round(m*scale)|1),size=1<<Math.ceil(Math.log2(Math.max(...len)+64)),mask=size-1;
@@ -294,7 +294,7 @@ const dsp=createForgeVoicesDSP();onmessage=async e=>{try{const r=await dsp.rende
   for(let x=0;x<width;x++){const column=grid.getColumn(x);for(let y=0;y<height;y++){const v=column[y];if(v>0)data[y*width+x]=v<1?v:1}}
   return {width,height,data};
  }
- const eventsOf=(grid,durationSec,pitchRatio)=>__FractaliaMaterialRuntime.events(grid,durationSec,pitchRatio)
+ const eventsOf=(/** @type {Xen.SpectralGrid} */ grid,durationSec,pitchRatio)=>__FractaliaMaterialRuntime.events(grid,durationSec,pitchRatio)
   .map(e=>({startSec:e.startSec,endSec:e.endSec,pitch:Array.from(e.pitch),gain:Array.from(e.gain),fadeInSec:e.fadeInSec||0,fadeOutSec:e.fadeOutSec||0}));
  async function renderCarrier({machineId,grid,durationSec,previewPitchRatio=1,instrument,onProgress,signal}){
   const spec=__ForgeVoices.spec,engine=spec.engineOf(machineId);if(!engine)throw Error('Unknown Forge voice');

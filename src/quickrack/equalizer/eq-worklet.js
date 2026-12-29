@@ -227,7 +227,7 @@ const __XenEqLive=(()=>{
   job.catch(()=>{if(contexts.get(ctx)===job)contexts.delete(ctx)});
   return job;
  }
- function create(ctx,plan,count,options={}){
+ function create(/** @type {BaseAudioContext} */ ctx,plan,count,options={}){
   let revision=0,last=plan,lastCount=count,disposed=false,queued=null,timer=null,dueAt=0,lastSent=0;
   const initial={...coefficients(plan,count,ctx.sampleRate),revision};
   const node=new AudioWorkletNode(ctx,'xensonar-eq-live-v2',{numberOfInputs:1,numberOfOutputs:1,

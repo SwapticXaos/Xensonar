@@ -476,7 +476,7 @@ function __F33BaseFrame(args) {
   __forgeDisplayDraw(ctx, layer.raster, args);
   ctx.restore();
 }
-function __forgeDisplayVisibility(data, field) {
+function __forgeDisplayVisibility(/** @type {Xen.SpectralGrid} */ data, field) {
   const count = data.width * data.height,
     active = new Float32Array(count),
     trace = new Float32Array(count);
@@ -796,7 +796,7 @@ function __xenForgeMountSprite(sp, spec, position) {
     return () => ro.disconnect();
   }
 }
-function __xenForgeGetStampCanvas(n, c, d, p, f, b, g, M, ne, ee, ie, de) {
+function __xenForgeGetStampCanvas(/** @type {Xen.SpectralGrid} */ n, c, d, p, f, b, g, M, ne, ee, ie, de) {
   if (
     __xenForgeStampCache &&
     __xenForgeStampCache.stamp === c &&
@@ -1380,7 +1380,7 @@ function j5e({ spectralHeight: e, viewPort: t, canvasHeight: n }) {
     ]
   });
 }
-function __f333NavigatorSampleEdgeHit(x, width, selected, zone = 9) {
+function __f333NavigatorSampleEdgeHit(x, width, /** @type {import('../ts/forge/forgeState').NavigatorSelection | null} */ selected, zone = 9) {
   if (
     !selected ||
     !Number.isFinite(x) ||

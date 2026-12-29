@@ -9,7 +9,7 @@ const MDe = new xDe();
 function ys() {
   return MDe;
 }
-function wDe(e, keepStamp) {
+function wDe(/** @type {Xen.ForgeWorkspace} */ e, keepStamp) {
   e.spectralData.clear();
   e.spectralData.melodicCarrier = null;
   ys().clear();
@@ -28,7 +28,7 @@ function wDe(e, keepStamp) {
     audioBufferDirty: true
   };
 }
-function RDe(e) {
+function RDe(/** @type {Xen.ForgeWorkspace} */ e) {
   return { ...wDe(e), sourceAsset: null, sourceAssetContext: "none" };
 }
 function CDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ e, /** @type {() => Xen.ForgeWorkspace} */ t) {
@@ -41,7 +41,7 @@ function CDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.For
   };
   return { clearCanvas: () => clear(false), resetForgeMainPath: () => clear(true) };
 }
-function Dk(e, previous) {
+function Dk(/** @type {Xen.ForgeWorkspace} */ e, previous) {
   return {
     carrierDetune: __forgeDetuneAmount(e.spectralData.carrierDetune),
     historyData: __ForgeHistorySnapshots.capture(e.spectralData, ys(), previous?.historyData),
@@ -56,7 +56,7 @@ function Dk(e, previous) {
     forge3EditTarget: e.forge3EditTarget
   };
 }
-function LO(e, t) {
+function LO(e, /** @type {Xen.ForgeWorkspace} */ t) {
   ++__f333RestoreBarrier;
   __f333Stop();
   if (e.historyData) __ForgeHistorySnapshots.restore(e.historyData, t.spectralData, ys());
@@ -248,7 +248,7 @@ function __xenReadForgeCanvasWidth(explicitWidth) {
   }
   return 0;
 }
-function YDe(e, t) {
+function YDe(/** @type {Xen.ForgeWorkspace} */ e, t) {
   const explicitWidth = Object.hasOwn(t, "canvasWidth") ? t.canvasWidth : undefined;
   const patch = explicitWidth !== undefined ? (({ canvasWidth: _cw, ...rest }) => rest)(t) : t;
   const next = { ...e.viewPort, ...patch };
@@ -270,10 +270,10 @@ function YDe(e, t) {
   }
   return { viewPort: next };
 }
-function JDe(state, patch) {
+function JDe(/** @type {Xen.ForgeWorkspace} */ state, patch) {
   return __XenTs_forgeStateReducers.createWaveformMixPatch(state, patch);
 }
-function nNe(state) {
+function nNe(/** @type {Xen.ForgeWorkspace} */ state) {
   ++__f333RestoreBarrier;
   __f333Stop();
   if (
@@ -1147,7 +1147,7 @@ function pNe(/** @type {BaseAudioContext} */ e, t, n, r, a, o, i, s, l) {
     }
   return c;
 }
-function hNe(e, t) {
+function hNe(/** @type {Float32Array} */ e, t) {
   return gU([e], t);
 }
 function gU(e, t) {
@@ -1165,7 +1165,7 @@ function e0(/** @type {AudioBuffer} */ e, t = 0.9) {
   }
   return e;
 }
-function fNe(e, /** @type {AudioBuffer} */ t, n) {
+function fNe(/** @type {AudioContext} */ e, /** @type {AudioBuffer} */ t, n) {
   const r = Math.max(1, n);
   if (t.length === r) return t;
   const a = e.createBuffer(1, r, t.sampleRate),
@@ -1206,7 +1206,7 @@ const bNe = {
   verticalSmoothingRadius: 2,
   minPeakDistanceBins: 4
 };
-function yNe(e, t) {
+function yNe(/** @type {Float32Array} */ e, t) {
   if (t <= 0) return e.slice();
   const n = new Float32Array(e.length);
   for (let r = 0; r < e.length; r++) {
@@ -1222,7 +1222,7 @@ function yNe(e, t) {
   }
   return n;
 }
-function SNe(e, t, n) {
+function SNe(/** @type {Float32Array} */ e, t, n) {
   const r = Math.max(n * 0.45, 0.025);
   let a = t;
   for (; a > 0 && e[a - 1] >= r;) a--;
@@ -1230,7 +1230,7 @@ function SNe(e, t, n) {
   for (; o < e.length - 1 && e[o + 1] >= r;) o++;
   return Math.max(1, o - a + 1);
 }
-function vNe(e, t, n) {
+function vNe(/** @type {Float32Array} */ e, t, n) {
   let r = 0,
     a = 0;
   for (let i = -4; i <= 4; i++) {
@@ -1241,7 +1241,7 @@ function vNe(e, t, n) {
   const o = a > 0 ? r / a : 0;
   return Math.max(0, n - o);
 }
-function ANe(e, t, n, r) {
+function ANe(/** @type {Float32Array | null} */ e, /** @type {Float32Array | null} */ t, n, r) {
   const a = e ? (e[n] ?? 0) : 0,
     o = t ? (t[n] ?? 0) : 0;
   return Math.max(0, r - Math.max(a, o));
@@ -1256,7 +1256,7 @@ function xNe(e, t, n, r) {
         ? "noise"
         : "tonal";
 }
-function MNe(e, t, n) {
+function MNe(/** @type {Float32Array} */ e, /** @type {Float32Array} */ t, n) {
   const r = [];
   for (let o = 0; o < e.length;) {
     const i = o,
@@ -1334,10 +1334,10 @@ function IR(/** @type {Xen.SpectralGrid} */ e, t = Ar, n) {
   }
   return { width: a, height: o, durationSec: t, anchorsByTime: s };
 }
-function ah(e) {
+function ah(/** @type {Float32Array} */ e) {
   return globalThis.__XenFFT.fftMagnitudesReal(e);
 }
-function cx(e, t) {
+function cx(/** @type {Float32Array} */ e, t) {
   const n = Math.max(1, Math.floor(t / 12e3)),
     r = Math.floor(e.length / n),
     a = new Float64Array(r);
@@ -1371,7 +1371,7 @@ function cx(e, t) {
 }
 const __xenDeskTimbre = () => !!(typeof globalThis < "u" && globalThis.__XenDesktop?.isDesktop);
 let __xenNativeTimbreUnavailable = false;
-async function __xenTryNativeTimbre(e, t, n, r, hiRes) {
+async function __xenTryNativeTimbre(/** @type {Float32Array[]} */ e, t, n, r, hiRes) {
   if (
     !hiRes ||
     typeof globalThis > "u" ||
@@ -1442,7 +1442,7 @@ async function __xenTryNativeTimbre(e, t, n, r, hiRes) {
     return null;
   }
 }
-function RNe(e, t) {
+function RNe(/** @type {Float32Array} */ e, t) {
   const hi = __xenDeskTimbre();
   let n = 1;
   for (; n < e.length;) n *= 2;
@@ -1541,7 +1541,7 @@ function MB(e) {
   const t = (n) => (n ?? []).map((r) => uu(r).toFixed(6)).join(",");
   return `${t(e.partials)}|${t(e.attackPartials)}|${t(e.spectralEnvelope)}|${uu(e.noiseAmount).toFixed(6)}|${uu(e.modalAmount ?? 0).toFixed(6)}`;
 }
-function INe(e, t, n, r) {
+function INe(/** @type {Float32Array} */ e, t, n, r) {
   const a = Math.max(32, Math.round(t * 0.01)),
     o = Math.max(1, Math.ceil(r / a)),
     i = new Float64Array(o);
@@ -1613,6 +1613,7 @@ function FNe(e) {
   }
   return r && t > 1e-20 ? Math.exp(n / r) / (t / r) : 1;
 }
+/** @param {Float32Array[]} e */
 async function TNe(e, t, n, r, isCancelled = () => false) {
   if (isCancelled()) throw new DOMException("Donor analysis cancelled.", "AbortError");
   const hi = __xenDeskTimbre(),

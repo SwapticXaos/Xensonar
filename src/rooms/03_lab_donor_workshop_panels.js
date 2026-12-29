@@ -10,7 +10,7 @@
 // ============================================================================
 // 1. Donor Selection, Canvas Setup & Spectrogram / Waveform Painting
 // ============================================================================
-function __f341Selection(/** @type {Pick<Xen.SourceAsset, 'monoSamples' | 'leftSamples' | 'rightSamples' | 'sampleRate' | 'importStartSec' | 'importDurationSec'>} */ source, model) {
+function __f341Selection(/** @type {Pick<Xen.SourceAsset, 'monoSamples' | 'leftSamples' | 'rightSamples' | 'sampleRate' | 'importStartSec' | 'importDurationSec'>} */ source, /** @type {import('../ts/forge/forgeState').ForgeFigure} */ model) {
   const preferred = model.bodyV3?.sourceChannelIndex === 1 ? source.rightSamples : source.leftSamples;
   const pcm = preferred?.length ? preferred : source.monoSamples;
   const start = Math.max(0, Math.round(source.importStartSec * source.sampleRate)), end = Math.min(pcm.length, start + Math.round(source.importDurationSec * source.sampleRate));
@@ -295,7 +295,7 @@ function __f342DecisionText(decision) {
   const names = { "source-state": "Audible source state in the sound atlas", manual: "Allowed by direct window selection or marking", outside: "Outside the selected material windows", evolving: "Allowed in varying motion", accepted: "Similarity accepted", attack: "Before the measured attack end", tail: "Beyond the analysis boundary", quiet: "Level below 8%", pitch: "Pitch confidence too low", air: "Aperiodicity outside donor tolerance", shape: "Spectral shape outside donor tolerance" };
   return decision?.reasons?.map((r) => names[r] ?? r).join(" \xB7 ") ?? "No decision data for this frame.";
 }
-function __f344PreviewProgress(runtime, pending, planned, model, body) {
+function __f344PreviewProgress(/** @type {import('../ts/forge/forgeState').ForgeStoreState} */ runtime, pending, planned, model, body) {
   if (!pending && runtime.phase !== "rendering") return null;
   const runs = planned?.runs ?? [], voices = new Set(runs.map((run) => run.voice)).size;
   const windows = model?.sourceIndex?.windows?.length ?? 0, frames = body?.frames?.length ?? 0;
@@ -812,7 +812,7 @@ function __f35623WorkbenchCanvasInteractions({ drag, keyboardAnchor, setLayer, s
     setSelectedRun(linked < 0 ? null : linked);
     e.currentTarget.setPointerCapture(e.pointerId);
   };
-  const move = (e) => {
+  const move = (/** @type {Xen.PointerInput} */ e) => {
     if (!drag.current) return;
     const f = setFromPointer(e);
     if (f == null) return;
@@ -994,14 +994,14 @@ function __f35636Asset(result, name) {
 function __f35636Wav(source) {
   return /** @type {NonNullable<typeof globalThis.__XenWaveCoreW01>} */ (globalThis.__XenWaveCoreW01).exportWav({ channels: [source.samples], sampleRate: source.sampleRate, frames: source.samples.length }, { format: "float32" });
 }
-function __f35636Download(blob, name) {
+function __f35636Download(/** @type {Blob} */ blob, name) {
   const url = URL.createObjectURL(blob), a = document.createElement("a");
   a.href = url;
   a.download = name.replace(/[^a-z0-9._ -]/gi, "_");
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1e3);
 }
-function __f35636PortableRevision(bytes) {
+function __f35636PortableRevision(/** @type {Uint8Array} */ bytes) {
   let a = 2166136261, b = 2246822519;
   for (let i = 0; i < bytes.length; i++) {
     a = Math.imul(a ^ bytes[i], 16777619);
@@ -1009,7 +1009,7 @@ function __f35636PortableRevision(bytes) {
   }
   return "pcm64:" + bytes.length + ":" + (a >>> 0).toString(16) + ":" + (b >>> 0).toString(16);
 }
-async function __f35636RevisionMatches(bytes, expected, sr = null, count = null) {
+async function __f35636RevisionMatches(/** @type {Uint8Array} */ bytes, expected, sr = null, count = null) {
   if (typeof expected !== "string") return false;
   if (expected.startsWith("pcm64:")) return __f35636PortableRevision(bytes) === expected;
   const digest = await __f35635Digest(bytes);
@@ -1040,7 +1040,7 @@ async function __f35636SessionFile(value) {
   new DataView(size).setUint32(0, header.length, true);
   return new Blob([new Uint8Array([88, 68, 83, 49]), size, header, ...["A", "B", "result"].map((slot) => slot === "result" ? value.result?.samples : value.sources[slot]?.samples).filter(Boolean), ...grid ? [grid] : []], { type: "application/octet-stream" });
 }
-async function __f35636ReadSession(file) {
+async function __f35636ReadSession(/** @type {File} */ file) {
   if (file.size > 72 * 1024 * 1024 || file.size < 12) throw Error("Invalid session size.");
   const bytes = await file.arrayBuffer(), v = new DataView(bytes);
   if (v.getUint32(0, false) !== 1480872753) throw Error("Not a Dual Donor audio session.");

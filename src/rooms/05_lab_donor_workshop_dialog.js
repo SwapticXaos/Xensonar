@@ -104,7 +104,7 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
   }, []);
 
   const carrierState = P.useSyncExternalStore(pe.subscribe, pe.getState, pe.getState);
-  const selection = P.useMemo(() => (source && hybrid ? __f341Selection(/** @type {any} */ (source), model) : null), [source, model, false, materialMode]);
+  const selection = P.useMemo(() => (source && hybrid ? __f341Selection(/** @type {any} */ (source), /** @type {any} */ (model)) : null), [source, model, false, materialMode]);
   const analysed = selection && point != null ? point * selection.duration - selection.eventStart : null;
   const frame = analysed != null && analysed >= 0 && analysed <= /** @type {NonNullable<typeof selection>} */ (selection).eventDuration
     ? body.frames[Math.max(0, Math.min(body.frames.length - 1, Math.round(analysed / Math.max(1e-9, body.frameHopSec))))]

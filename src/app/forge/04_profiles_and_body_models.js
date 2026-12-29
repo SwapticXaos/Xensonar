@@ -742,7 +742,7 @@ function F0(e, t) {
     source: e?.source ?? n.source
   };
 }
-function $Q(e, t) {
+function $Q(/** @type {import('../../ts/forge/forgeWorkspace').CarrierIntegralSelection} */ e, t) {
   const n = t.machineId ?? e.machineId,
     r = n !== e.machineId,
     a = mo(n),
@@ -858,7 +858,7 @@ const {
   } = __XenTs_carrierBodyProfiles,
   CR = __XenTs_carrierBodyProfiles.normalizeBrushProfiles,
   gDe = CR;
-function bDe(e) {
+function bDe(/** @type {Xen.ForgeWorkspace} */ e) {
   return {
     carrierDetune: __forgeDetuneAmount(e.spectralData.carrierDetune),
     fractaliaInstrument:
@@ -1119,7 +1119,7 @@ class xDe {
   getIndex(t, n) {
     return n * this.width + t;
   }
-  sampleBilinear(t, n, r, a, o, i = 0) {
+  sampleBilinear(/** @type {Float32Array} */ t, n, r, a, o, i = 0) {
     if (a < 0 || a >= n || o < 0 || o >= r) return i;
     const s = Math.floor(a),
       l = Math.floor(o),
@@ -1133,7 +1133,7 @@ class xDe {
       x = t[d * n + c] ?? i;
     return b * (1 - p) * (1 - f) + g * p * (1 - f) + y * (1 - p) * f + x * p * f;
   }
-  buildSignature(t, n) {
+  buildSignature(/** @type {Xen.SourceAsset | null} */ t, /** @type {Xen.SpectralGrid} */ n) {
     return t
       ? `${t.fileName}:${t.originalDuration}:${t.importStartSec}:${t.importDurationSec}:${n.width}x${n.height}`
       : `none:${n.width}x${n.height}`;
@@ -1152,7 +1152,7 @@ class xDe {
       traceBias: r > 0.01 ? 0.06 : 0
     };
   }
-  reseedCellFromSpectralData(t, n, r, a = "reseed") {
+  reseedCellFromSpectralData(/** @type {Xen.SpectralGrid} */ t, n, r, a = "reseed") {
     const o = this.getIndex(n, r),
       i = t.get(n, r),
       s = this.computeDefaultCellState(n, r, i);
@@ -1183,7 +1183,7 @@ class xDe {
       (this.impactBias[o] = s.impactBias),
       (this.traceBias[o] = s.traceBias));
   }
-  ensureInitialized(t, n) {
+  ensureInitialized(/** @type {Xen.SpectralGrid} */ t, /** @type {Xen.SourceAsset | null} */ n) {
     const r = this.buildSignature(n, t);
     (!this.initialized ||
       this.width !== t.width ||
@@ -1191,7 +1191,7 @@ class xDe {
       r !== this.sourceSignature) &&
       this.seedFromSpectralData(t, n);
   }
-  seedFromSpectralData(t, n) {
+  seedFromSpectralData(/** @type {Xen.SpectralGrid} */ t, /** @type {Xen.SourceAsset | null} */ n) {
     this.resize(t.width, t.height);
     const r = n?.analysisCache?.transientEnvelope;
     for (let a = 0; a < this.height; a++)
@@ -1213,7 +1213,7 @@ class xDe {
       }
     ((this.initialized = !0), (this.sourceSignature = this.buildSignature(n, t)));
   }
-  syncRegionFromSpectralData(t, n, r, a, o = "reseed") {
+  syncRegionFromSpectralData(/** @type {Xen.SpectralGrid} */ t, n, r, a, o = "reseed") {
     if (!this.initialized) return;
     const i = Math.max(1, Math.ceil(a + 2)),
       s = Math.max(0, n - i),
@@ -1223,7 +1223,7 @@ class xDe {
     for (let p = c; p <= d; p++)
       for (let f = s; f <= l; f++) this.reseedCellFromSpectralData(t, f, p, o);
   }
-  scrubSilentRegionFromSpectralData(t, n, r, a) {
+  scrubSilentRegionFromSpectralData(/** @type {Xen.SpectralGrid} */ t, n, r, a) {
     this.syncRegionFromSpectralData(t, n, r, a, "preserve");
   }
   captureStampMeta(t, n, r, a) {
@@ -1281,7 +1281,7 @@ class xDe {
             (this.traceBias[c] = Math.min(1, this.traceBias[c] + 0.25)));
         }
   }
-  pasteCapturedStampMetadata(t, n, r, a, o, i, s = {}) {
+  pasteCapturedStampMetadata(/** @type {Xen.SpectralGrid} */ t, n, r, a, o, i, s = {}) {
     if (!this.stampMeta) {
       this.syncRegionFromSpectralData(t, r, a, Math.max(n.width, n.height) * 0.6);
       return;
@@ -1311,7 +1311,7 @@ class xDe {
       E = Math.sin(-l.rotation),
       F = n.width / 2,
       L = n.height / 2,
-      B = /** @type {import('../../ts/forge/forgeState').StampMeta} */ (this.stampMeta);
+      B = /** @type {Required<import('../../ts/forge/forgeState').StampMeta>} */ (this.stampMeta);
     for (let O = 0; O < x; O++)
       for (let T = 0; T < y; T++) {
         const _ = T - A,
@@ -1399,7 +1399,7 @@ class xDe {
         }
       }
   }
-  applyMorph(t, n, r, a, o, i, s, l) {
+  applyMorph(/** @type {Xen.SpectralGrid} */ t, n, r, a, o, i, s, l) {
     if (!this.initialized) return;
     const c = Math.max(2, Math.ceil(a)),
       d = Math.max(0, n - c - 2),
@@ -1534,7 +1534,7 @@ class xDe {
     }
     this.scrubSilentRegionFromSpectralData(t, n, r, a + 2);
   }
-  applySourceTraceMetadata(t, n, r, a, o, i, s, l) {
+  applySourceTraceMetadata(/** @type {Xen.SpectralGrid} */ t, /** @type {Xen.SourceAsset} */ n, r, a, o, i, s, l) {
     if (!this.initialized) return;
     const c = n.analysisCache;
     if (!c) return;
@@ -1588,7 +1588,7 @@ class xDe {
       }
   }
   captureSnapshot() {
-    const t = (n) =>
+    const t = (/** @type {Required<import('../../ts/forge/forgeState').StampMeta> | null} */ n) =>
       n
         ? {
             width: n.width,
@@ -1616,7 +1616,7 @@ class xDe {
       traceBias: this.traceBias.slice(),
       initialized: this.initialized,
       sourceSignature: this.sourceSignature,
-      stampMeta: t(this.stampMeta)
+      stampMeta: t(/** @type {any} */ (this.stampMeta))
     };
   }
   restoreSnapshot(t) {

@@ -198,7 +198,7 @@ function createNodalSculptStage(cfg, sr){
     if(hasMotion){motionBufL.fill(0);motionBufR.fill(0);motionW=0;motionPhL=((seed&1023)/1024)*tau;motionPhR=(((seed>>>10)&1023)/1024)*tau+1.57;}
     if(hasSpace){spL1.fill(0);spL2.fill(0);spR1.fill(0);spR2.fill(0);spIL1=spIL2=spIR1=spIR2=0;spFbL=spFbR=0;}
   }
-  function processSample(l,r,rootHz,velocity,out){
+  function processSample(l,r,rootHz,velocity,/** @type {Float64Array} */ out){
     envState*=envDecay;
     const dynEnv=envState*(.55+.45*velocity);
     if(hasDrive){
@@ -498,7 +498,7 @@ function createEmiliaWeaveVoice(plan,options={},sampleRate=48000){
     for(let i=start;i<start+frames;i++){
       for(let k=0;k<oversampling;k++)sample();
       let l=lastMid-lastSide,r=lastMid+lastSide;
-      if(sculpt){sculpt.processSample(l,r,root,velocity,sculptOut);l=softKnee(/** @type {Float64Array} */ (sculptOut)[0]);r=softKnee(/** @type {Float64Array} */ (sculptOut)[1]);}
+      if(sculpt){sculpt.processSample(l,r,root,velocity,/** @type {Float64Array} */ (sculptOut));l=softKnee(/** @type {Float64Array} */ (sculptOut)[0]);r=softKnee(/** @type {Float64Array} */ (sculptOut)[1]);}
       else if(stereoWidth>0){l=softKnee(l);r=softKnee(r);}
       if(stereo){if(accumulate){left[i]+=l;right[i]+=r;}else{left[i]=l;right[i]=r;}}
       else{const mono=(l+r)*.5;if(accumulate)left[i]+=mono;else left[i]=mono;}
@@ -687,7 +687,7 @@ function createOpenNodalVoice(plan,options={},sampleRate=48000) {
   const initialNoise=template?.initialNoise??new Uint32Array(size),initialR=template?.initialR??new Float64Array(size),initialI=template?.initialI??new Float64Array(size),initialPhase=template?.initialPhase??new Float64Array(n);
   if(!template)for(let k=0;k<size;k++){damp[k]=Math.exp(-plan.bands[Math.floor(k/n)].decayRates[k%n]/sr);oneMinusDamp[k]=1-damp[k];}
   if(!template)for(let i=0;i<n;i++)initialPhase[i]=(plan.nodes[i].excitationSeed%4096)/4096;
-  function seedState(seed,outNoise,outR,outI){
+  function seedState(seed,/** @type {Uint32Array} */ outNoise,/** @type {Float64Array} */ outR,/** @type {Float64Array} */ outI){
     for(let k=0;k<size;k++){
       outNoise[k]=(Math.imul((plan.nodes[k%n]?.excitationSeed??913)^seed^(k+1),2654435761)>>>0)||1;
       const a=(outNoise[k]%65536)/65536*tau;outR[k]=Math.cos(a);outI[k]=Math.sin(a);
@@ -762,7 +762,7 @@ function createOpenNodalVoice(plan,options={},sampleRate=48000) {
   // N7: diagonal modal states are independent. Advance one mode through a
   // bounded segment, holding its coefficients/state in local scalar values.
   // Ordered sums and every recurrence operation match the sample reference.
-  function process(left,right,start=0,frames=left.length-start,accumulate=false){
+  function process(/** @type {Float32Array} */ left,right,start=0,frames=left.length-start,accumulate=false){
     const stereo=right&&right!==left,end=start+frames;
     let output=start,blockTailPeak=0,allTailOnly=frames>0;
     while(output<end){
@@ -871,7 +871,7 @@ function createOpenNodalVoice(plan,options={},sampleRate=48000) {
         const mid=(bodyBlock[j]*materialBody*bodyEnvelope+dryBlock[j]*materialDry*dryEnvelope)*amplitude;
         const spread=(sideBlock[j]*materialBody*bodyEnvelope+drySideBlock[j]*materialDry*dryEnvelope)*amplitude;
         let l=mid-spread,r=mid+spread;
-        if(sculpt){sculpt.processSample(l,r,root,velocity,sculptOut);l=/** @type {Float64Array} */ (sculptOut)[0];r=/** @type {Float64Array} */ (sculptOut)[1];}
+        if(sculpt){sculpt.processSample(l,r,root,velocity,/** @type {Float64Array} */ (sculptOut));l=/** @type {Float64Array} */ (sculptOut)[0];r=/** @type {Float64Array} */ (sculptOut)[1];}
         lastEnvelope=Math.min(1,age/attack);
         if(!Number.isFinite(l)||!Number.isFinite(r)){faults++;ended=true;lastL=lastR=0;}
         else{

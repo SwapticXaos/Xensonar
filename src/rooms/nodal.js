@@ -123,7 +123,7 @@
     }
     return Number(node.ratio.toPrecision(7)).toString();
   }
-  function nodalPresetGlyphSvg(h, id) {
+  function nodalPresetGlyphSvg(/** @type {import('../ts/runtime/react').ElementFactory} */ h, id) {
     const common = {
       className: "nd-preset-glyph-svg",
       viewBox: "0 0 28 28",

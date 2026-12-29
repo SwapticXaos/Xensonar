@@ -14,7 +14,7 @@ function __f35636DualDSPFactoryAligned(){
   const version='dual-donor-aligned-body-f3.57.1',TAU=Math.PI*2,SR=48000,N=2048,HOP=256,BINS=N/2+1;
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrap=x=>x-TAU*Math.round(x/TAU),lerp=(a,b,t)=>a+(b-a)*t;
   const freq=(y,sr)=>35*Math.pow(sr*.46/35,1-y);
-  const fft=(re,im,inverse=false)=>globalThis.__XenFFT.fft(re,im,inverse);
+  const fft=(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im,inverse=false)=>globalThis.__XenFFT.fft(re,im,inverse);
   const hann=n=>globalThis.__XenFFT.hann(n,true);
   /* ---------- validation (same contract and messages as variants 1/2, plus morph settings) ---------- */
   function validate(plan,sources,settings={}){
@@ -50,7 +50,7 @@ function __f35636DualDSPFactoryAligned(){
     return JSON.stringify({version,sources:{A:sources.A.revision,B:sources.B.revision},regions:plan.regions,links:plan.links,remainder:plan.remainder,
       settings:{duration:settings.duration??null,strength:j.strength,balance:j.balance,balanceEnd:j.balanceEnd,alignment:j.alignment}});}
   /* ---------- analysis: one pass per distinct region ---------- */
-  function cepSmooth(src,dst,n,q,re,im){const half=n/2;
+  function cepSmooth(src,/** @type {Float64Array} */ dst,n,q,/** @type {Float64Array} */ re,/** @type {Float64Array} */ im){const half=n/2;
     for(let k=0;k<=half;k++){re[k]=src[k];im[k]=0;}for(let k=1;k<half;k++){re[n-k]=src[k];im[n-k]=0;}
     fft(re,im);for(let i=q+1;i<n-q;i++){re[i]=0;im[i]=0;}fft(re,im,true);for(let k=0;k<=half;k++)dst[k]=re[k];}
   async function analyse(source,region,maxFrames,check){

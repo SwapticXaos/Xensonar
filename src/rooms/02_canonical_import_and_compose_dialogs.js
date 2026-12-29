@@ -1846,7 +1846,7 @@ function __XenMelodicProjectSaveDialog({ projects, selectedId, onSave, onClose }
 /* ML-GRID-01: named modes use the existing tuning-specific mute masks.
    The pitch lines remain the owner, so manual triangle edits and saved projects
    need no second mode state or migration. */
-function __mlGridModeOptions(composer) {
+function __mlGridModeOptions(/** @type {Xen.LoopComposer} */ composer) {
   const seen = new Set(),
     known = !!hc(composer.tuning);
   return Ka(composer.tuning).filter((mode) => {
@@ -1856,7 +1856,7 @@ function __mlGridModeOptions(composer) {
     return true;
   });
 }
-function __mlGridLineDegree(composer, line, index) {
+function __mlGridLineDegree(/** @type {Xen.LoopComposer} */ composer, /** @type {import('../ts/runtime/melodicLoopDomain').PitchLineLike} */ line, index) {
   const count = Math.max(1, Kp(composer.tuning).length),
     preset = Number.isFinite(line.presetIndex) ? line.presetIndex : index;
   return ((Math.round(preset) % count) + count) % count;

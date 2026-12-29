@@ -184,8 +184,8 @@ const __XenStemRecorder=(()=>{
       }else if(m.kind==='done'){s.done=m;doneResolve(m);if(state.phase==='recording')finish().catch(()=>{})}
       else if(m.kind==='error'){s.error=s.error||Error(m.message);doneResolve(null);if(state.phase==='recording')finish().catch(()=>{})}
     };
-    const link=(from,to,input)=>{from.connect(to,0,input);connected.push({from,to,input})};
-    if(mode==='roles')taps.forEach((t,i)=>link(t.node,node,i));
+    const link=(/** @type {AudioNode} */ from,/** @type {AudioWorkletNode} */ to,input)=>{from.connect(to,0,input);connected.push({from,to,input})};
+    if(mode==='roles')taps.forEach((t,i)=>link(/** @type {AudioNode} */ (t.node),node,i));
     else{
       const idx=id=>taps.findIndex(t=>t.id===id),kindIdx=new Map();
       for(const t of taps)if(t.part.kind)kindIdx.set(t.part.kind,idx(t.id));

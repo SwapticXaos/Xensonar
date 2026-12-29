@@ -3,7 +3,7 @@
 function createFractaliaMaterialEngine() {
  const {complexFFT:fft}=__forgeMaterialToolsFactory(),clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
  const lerp=(a,b,t)=>a+(b-a)*t,tick=()=>new Promise(r=>setTimeout(r,0));
- function sample(a,u){const x=clamp(u)*(a.length-1),i=Math.floor(x);return lerp(a[i],a[Math.min(i+1,a.length-1)],x-i)}
+ function sample(/** @type {Float64Array} */ a,u){const x=clamp(u)*(a.length-1),i=Math.floor(x);return lerp(a[i],a[Math.min(i+1,a.length-1)],x-i)}
  async function analyze(model,{check=()=>{},onProgress=/** @type {(...progress: any[]) => void} */ (()=>{})}={}) {
   const sr=model.sampleRate,windows=model.sourceIndex.windows;
   const shortest=Math.min(...windows.map(w=>w.endSample-w.startSample+1));

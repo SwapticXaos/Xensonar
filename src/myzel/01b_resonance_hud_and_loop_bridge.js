@@ -513,7 +513,7 @@ function ww(e) {
 function nT(e, t) {
   return e.length === t.length && e.every((n, r) => n === t[r]);
 }
-function Q0(e) {
+function Q0(/** @type {DataTransfer} */ e) {
   !e ||
     typeof document > "u" ||
     (Ib || ((Ib = document.createElement("canvas")), (Ib.width = 1), (Ib.height = 1)),

@@ -282,7 +282,7 @@ const Tx = (e = 0.35) => __XenTs_fxCurvesAndAudioTaps.makeHarmonicWavefolderCurv
  * Each task cleanly zeroes sends when disabled (`gd`), wakes active sends (`Ym`), and
  * throttles React HUD monitor snapshots to ~3 Hz (320–360 ms).
  */
-function dZ(eRef) {
+function dZ(/** @type {Xen.Ref<any>} */ eRef) {
   let t = 0; // collective-memory HUD throttle timestamp
   let n = 0; // psychedelic-spiral HUD throttle timestamp
   let r = 0; // schwarmdeuter HUD throttle timestamp
@@ -762,7 +762,7 @@ const pZ = (e, t) => __XenTs_fxCurvesAndAudioTaps.analyseTapMeter(e, t);
 
 const hZ = (e, t, n, r, a) => __XenTs_fxCurvesAndAudioTaps.createAudioTapSnapshot(e, t, n, r, a);
 
-const fZ = (e, t, n = 24) => __XenTs_fxCurvesAndAudioTaps.pushAudioTapSnapshot(e, t, n);
+const fZ = (e, /** @type {import('../../ts/runtime/fxCurvesAndAudioTaps').AudioTapSnapshot} */ t, n = 24) => __XenTs_fxCurvesAndAudioTaps.pushAudioTapSnapshot(e, t, n);
 
 const gZ = (e) => __XenTs_fxCurvesAndAudioTaps.latestTapSnapshotsByPoint(e);
 
@@ -771,7 +771,7 @@ const vj = (e) => __XenTs_fxCurvesAndAudioTaps.diagnoseAudioTapBottleneck(e);
 
 const bZ = __XenTs_fxCurvesAndAudioTaps.DEFAULT_PSYCHEDELIC_SPIRAL_PARAMS;
 
-const Mn = (e, t, n, r = 0.03) => {
+const Mn = (/** @type {AudioParam} */ e, t, /** @type {BaseAudioContext} */ n, r = 0.03) => {
   Io(e, t, n.currentTime, r, !0);
 };
 

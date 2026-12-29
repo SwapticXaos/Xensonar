@@ -489,7 +489,7 @@ const __XenRFLPitchReentryProbe = (() => {
     iso: new Date().toISOString(),
     audioSec: ctx?.currentTime ?? null
   });
-  function event(type, detail = {}, ctx = null) {
+  function event(type, detail = {}, ctx = /** @type {BaseAudioContext | null} */ (null)) {
     const row = { seq: ++seq, type, ...stamp(ctx), detail };
     if (events.length === max) {
       events.shift();
@@ -497,7 +497,7 @@ const __XenRFLPitchReentryProbe = (() => {
     }
     events.push(row);
   }
-  function attach(ctx, node) {
+  function attach(/** @type {BaseAudioContext} */ ctx, /** @type {AudioWorkletNode} */ node) {
     if (!node?.port) return () => {};
     const link = { ctx, node };
     connections.add(link);
@@ -740,7 +740,7 @@ class XenLaneShift extends AudioWorkletProcessor {
     );
     return task;
   }
-  function create(ctx, cents = 0, materialWarmup = true, startAtSec = 0) {
+  function create(/** @type {BaseAudioContext} */ ctx, cents = 0, materialWarmup = true, startAtSec = 0) {
     try {
       try {
         globalThis.__XenRenderMonitor?.mark("pitch-node-create", { material: materialWarmup }, ctx);
@@ -764,7 +764,7 @@ class XenLaneShift extends AudioWorkletProcessor {
       return null;
     }
   }
-  const tune = (node, cents) => {
+  const tune = (/** @type {AudioWorkletNode} */ node, cents) => {
     if (!node || !Number.isFinite(cents)) return;
     const target = Math.max(-1200, Math.min(1200, cents));
     if (node.__xenPitchCents === target) return;
@@ -797,7 +797,7 @@ const __XenRootFollowPitch = (() => {
     for (const item of devices) __XenTimeStablePitch.tune(item.node, cents);
     for (const cb of listeners) cb();
   }
-  function register(ctx, node) {
+  function register(/** @type {BaseAudioContext} */ ctx, /** @type {AudioWorkletNode} */ node) {
     const device = { ctx, node };
     devices.add(device);
     const offProbe = __XenRFLPitchReentryProbe.attach(ctx, node);
@@ -889,7 +889,7 @@ function __xenCreateControlPersistence(commit, keys) {
     if (latest) commit(latest);
   };
   if (typeof window !== "undefined") window.addEventListener?.("pagehide", flush);
-  return (state) => {
+  return (/** @type {Xen.LiveParams} */ state) => {
     // Preview state must never become a delayed write after preview ends.
     if (typeof __f351PreviewActive !== "undefined" && __f351PreviewActive) {
       cancel();
@@ -1168,7 +1168,7 @@ const __XenMaterialPhase = (() => {
    * Keys are scoped to AudioContext; an obsolete Context never shares PCM. */
   const sourceKeys = new WeakMap();
   let nextSourceKey = 0;
-  function bankKey(ctx, buffer) {
+  function bankKey(ctx, /** @type {AudioBuffer} */ buffer) {
     let byCtx = sourceKeys.get(buffer);
     if (!byCtx) {
       byCtx = new WeakMap();

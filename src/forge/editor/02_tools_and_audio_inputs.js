@@ -156,7 +156,7 @@ function k4e(/** @type {AudioBuffer} */ e) {
   }
   return r;
 }
-function P4e(e, t) {
+function P4e(/** @type {Float32Array} */ e, /** @type {Float32Array} */ t) {
   const n = Math.min(e.length, t.length),
     r = new Float32Array(n),
     a = new Float32Array(n);
@@ -172,7 +172,7 @@ function I4e(e) {
   for (let n = 0; n < e; n++) t[n] = 0.5 * (1 - Math.cos((2 * Math.PI * n) / Math.max(1, e - 1)));
   return t;
 }
-function E4e(e, t = 1024) {
+function E4e(/** @type {Float32Array} */ e, t = 1024) {
   const n = new Float32Array(t);
   if (e.length === 0) return n;
   for (let r = 0; r < t; r++) {
@@ -187,7 +187,7 @@ function E4e(e, t = 1024) {
   }
   return n;
 }
-function F4e(e, t, n = 1024) {
+function F4e(/** @type {Float32Array} */ e, /** @type {Float32Array} */ t, n = 1024) {
   const r = new Float32Array(n);
   if (e.length === 0 || t.length === 0) return r;
   for (let a = 0; a < n; a++) {
@@ -209,7 +209,7 @@ function F4e(e, t, n = 1024) {
   }
   return r;
 }
-function QU(e, t = -160) {
+function QU(/** @type {Float32Array} */ e, t = -160) {
   let n = -160;
   for (let o = 0; o < e.length; o++) e[o] > n && (n = e[o]);
   const r = n > -159 ? n - 85 : t,
@@ -308,7 +308,7 @@ async function av(e, t) {
   const n = await T4e(e, t);
   return { ...e, analysisCache: n };
 } // F3.5.1: replace legacy FLAC/audio preload without changing the exported audio-source contract.
-async function Cg(file, onProgress) {
+async function Cg(/** @type {File} */ file, onProgress) {
   const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextCtor) throw new Error("AudioContext unavailable.");
   // A compressed file's byte length is not its decoded PCM footprint.
@@ -544,13 +544,13 @@ function N4e(e) {
       ? new Float32Array(e.map((t) => Number(t) || 0))
       : new Float32Array(zM * _M * 2);
 }
-function O4e(e, t = _M) {
+function O4e(/** @type {Float32Array} */ e, t = _M) {
   const n = Math.max(1, Math.round(Number.isFinite(t) ? t : _M)),
     r = e.length >= zM * n * 2 ? e.length / 2 : e.length,
     a = r > 0 && r % n === 0 ? r / n : zM;
   return Math.max(8, Math.round(a));
 }
-function _4e(e, t = {}) {
+function _4e(/** @type {Float32Array} */ e, t = {}) {
   const n = Math.max(1, Math.round(Number.isFinite(t.height ?? NaN) ? Number(t.height) : _M)),
     r = t.widthMode ?? "inferred-width",
     a = Math.max(8, Math.round(Number.isFinite(t.fixedWidth ?? NaN) ? Number(t.fixedWidth) : zM));
@@ -984,7 +984,7 @@ function p3e(e, t, n) {
   const a = (1 - $l(e, 0, Math.max(1, t) - 1) / Math.max(1, t - 1) - 0.5) * d3e;
   return Math.log2($l(n, 16, 2e4)) + a;
 }
-function JU(e, t = 1) {
+function JU(/** @type {Xen.SpectralGrid} */ e, t = 1) {
   if (!e || e.width < 1 || e.height < 1) return 110 * $l(t, 0.0625, 16);
   const n = Math.max(1, Math.floor(e.width / 32)),
     r = Math.max(1, Math.floor(e.height / 96));
@@ -1011,7 +1011,7 @@ function Ey(e) {
 function Qb(e, t) {
   return e <= 0 ? 1 : 1 - Math.exp(-1 / (t * (e / 1e3)));
 }
-function ZU(e, t) {
+function ZU(/** @type {import('../../ts/runtime/harmonicXploreLens').HarmonicXploreOscillatorType} */ e, t) {
   const n = (((t / (Math.PI * 2)) % 1) + 1) % 1;
   switch (e) {
     case "square":
@@ -1189,7 +1189,7 @@ function TB(e) {
 function LR(e) {
   return TB(e);
 }
-function eK(e, t) {
+function eK(e, /** @type {import('../../ts/runtime/harmonicXploreLens').HarmonicXploreSelection} */ t) {
   const n = TB(e),
     r = oi(t ?? wR()),
     a = yB(n),

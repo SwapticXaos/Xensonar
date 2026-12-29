@@ -178,7 +178,8 @@ const __xenLazyRuntime=(()=>{
   return {totals:{count,loadedCount,coldCount:count-loadedCount,totalBytes,loadedBytes,deferredBytes:totalBytes-loadedBytes},rooms:r,chunks:c,functions:f};
  }
 
- /** @param {string} chunkKey @param {string} [prop] */
+ /** Stands for a part of a chunk that is loaded at the first access.
+  * @param {string} chunkKey @param {string} [prop] @returns {any} */
  function lazyObject(chunkKey,prop){
   /** @type {any} */ let resolved=null;
   const target=()=>resolved??(resolved=prop?loadChunk(chunkKey)[prop]:loadChunk(chunkKey));

@@ -425,7 +425,7 @@ function __xenStarterGridNames(instanceId){
 function __xenStarterGridCanonicalName(instanceId,name){
  const names=__xenStarterGridNames(instanceId);return names&&name===names[1]?names[0]:name;
 }
-function __xenStarterGridNameMatches(item,standard){
+function __xenStarterGridNameMatches(/** @type {import('../ts/live/sessionStore').SessionItem} */ item,standard){
  return item?.name===standard?.name||(item?.kind==='grid'&&item.instanceId===standard?.instanceId&&item.name===__xenStarterGridNames(item.instanceId)?.[1]);
 }
 function __xenStarterPresetRecords(){
@@ -501,7 +501,7 @@ function __xenStarterLegacyGridProfile(item,standard){
  return p.modeId===legacyMode&&p.mainMutedDegrees.join(',')===legacyMutes.join(',')&&
   p.mainStepOffsets.every(offset=>offset===0)&&!p.bassEnabled;
 }
-function __xenStarterBassGridUpgradeCandidate(item,standard){
+function __xenStarterBassGridUpgradeCandidate(/** @type {import('../ts/live/sessionStore').SessionItem} */ item,standard){
  if(item?.kind!=='grid'||!standard||!standard.gridProfile?.bassEnabled||item.id!==standard.id||
     item.instanceId!==standard.instanceId||!__xenStarterGridNameMatches(item,standard)||!item.gridProfile)return false;
  const p=__xenGridProfile(item.gridProfile);

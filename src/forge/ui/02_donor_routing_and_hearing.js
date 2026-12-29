@@ -192,7 +192,7 @@ function __createDonorRoutingF317(runtime, rawPlayer, engine) {
   };
 }
 
-function __donorSampleBufferF317(context, /** @type {Xen.SourceAsset} */ source, isCancelled = () => false) {
+function __donorSampleBufferF317(/** @type {AudioContext} */ context, /** @type {Xen.SourceAsset} */ source, isCancelled = () => false) {
   if (isCancelled()) throw new DOMException("Donor preview cancelled.", "AbortError");
   const sr = source.sampleRate,
     start = Math.floor(source.importStartSec * sr),
@@ -386,7 +386,7 @@ xt.renderDonorProofToBuffer = async (source, model, kind, isCancelled, progress)
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
-function T6e(e, t) {
+function T6e(/** @type {Float64Array} */ e, /** @type {Float64Array} */ t) {
   const fft = globalThis.__XenFFT;
   if (!fft || typeof fft.fft !== "function") {
     throw new Error("Canonical __XenFFT primitive is not available.");
@@ -406,7 +406,7 @@ function B6e(e) {
   for (let n = 0; n < e; n++) t[n] = 0.5 * (1 - Math.cos((2 * Math.PI * n) / (e - 1)));
   return t;
 }
-function D6e(e, t, n = 2048, r = 512) {
+function D6e(/** @type {Float32Array} */ e, t, n = 2048, r = 512) {
   const a = L6e(n),
     o = Math.floor((e.length - n) / r) + 1,
     i = B6e(n),
@@ -508,7 +508,7 @@ function O6e(e, t = !0) {
     { times: M, strengths: v } = _6e(x, A, 0.06);
   return { onsetTimes: M, onsetStrengths: v, odf: x, odfRate: A };
 }
-function _6e(e, t, n = 0.06) {
+function _6e(/** @type {Float64Array} */ e, t, n = 0.06) {
   const r = [],
     a = [],
     o = Math.max(4, Math.round(t * 0.12)),
@@ -574,7 +574,7 @@ function z6e(e, t, n, r) {
   const f = p > 0 ? Math.min(1, (l - p) / (l + 0.001)) : 0;
   return { bpm: d, score: f };
 }
-function e$(e, t, n, r) {
+function e$(/** @type {Float64Array} */ e, t, n, r) {
   if (e.length < 32) return { bpm: 120, score: 0 };
   const a = Math.floor((60 / r) * t),
     o = Math.ceil((60 / n) * t),
@@ -620,7 +620,7 @@ function e$(e, t, n, r) {
   const y = g > 0 ? Math.min(1, (c[p] - g) / (c[p] + 0.001)) : 0;
   return { bpm: b, score: y };
 }
-function j6e(e, t, n, r) {
+function j6e(/** @type {Float64Array} */ e, t, n, r) {
   if (e.length < 32) return { bpm: 120, score: 0 };
   const a = 0.5,
     o = Math.floor((r - n) / a) + 1,
@@ -652,7 +652,7 @@ function j6e(e, t, n, r) {
   const p = d > 0 ? Math.min(1, (s - d) / (s + 0.001)) : 0;
   return { bpm: Math.max(n, Math.min(r, c)), score: p };
 }
-function G6e(e, t, n, r) {
+function G6e(/** @type {Float32Array} */ e, t, n, r) {
   const a = Math.round(t * 0.02),
     o = Math.round(t * 0.04),
     i = Math.floor((e.length - o) / a);
@@ -675,7 +675,7 @@ function G6e(e, t, n, r) {
     b = e$(p, f, n, r);
   return { bpm: b.bpm, score: b.score * 0.85 };
 }
-function t$(e, t, n) {
+function t$(/** @type {Float64Array} */ e, t, n) {
   if (t <= 0 || t >= e.length - 1) return t * n;
   const r = e[t - 1],
     a = e[t],
@@ -711,7 +711,7 @@ function H6e(e, t, n, r = 80, a = 160) {
   }
   return o;
 }
-function V6e(e, t, n, r, a) {
+function V6e(/** @type {Float64Array} */ e, t, n, r, a) {
   const o = (60 / n) * t,
     i = o * 4;
   if (i <= 0 || e.length < i) return 0;

@@ -985,7 +985,7 @@
     }
     // State belongs to each processed channel; a warm-up pass may seed it
     // from untouched *preceding* audio. The warm-up audio is never committed.
-    function processFilter(data, node, ev, start, initialStates) {
+    function processFilter(/** @type {Float32Array[]} */ data, node, ev, start, initialStates) {
       const stages = filterStageCount(node);
       const states = initialStates || Array.from({ length: stages }, () => data.map(() => [0, 0]));
       const n = data[0].length;
@@ -1072,7 +1072,7 @@
     // The render buffer normally starts exactly at the purple range boundary.
     // Warm-up the seven stateful Biquads using a bounded preceding input window
     // (with absolute-frame automation) so they do not start at a false zero.
-    function processSelectionFilter(data, node, ev, start, indices, channels, serialContext) {
+    function processSelectionFilter(/** @type {Float32Array[]} */ data, node, ev, start, indices, channels, serialContext) {
       const length = data[0].length;
       const stages = filterStageCount(node);
       const minFreq = Math.max(20, Math.min(...bounds(node, "frequency")));
@@ -1133,7 +1133,7 @@
           blendAt(at, i / transition);
         }
     }
-    function dynamics(data, node, ev, start) {
+    function dynamics(/** @type {Float32Array[]} */ data, node, ev, start) {
       const n = data[0].length;
       if (node.type === "limiter") {
         const look = Math.max(0, Math.round((bounds(node, "lookaheadMs")[1] * sampleRate) / 1000));
@@ -1206,7 +1206,7 @@
       const scHz = isComp || isGate ? node.params.sidechainHpHz || 20 : 20;
       const useScHp = (isComp || isGate) && scHz > 20.5;
       const scCoeff = /** @type {number[]} */ (useScHp ? biquad("highpass", scHz, Math.SQRT1_2, 0) : null);
-      const scState = useScHp ? data.map(() => [0, 0]) : null;
+      const scState = /** @type {number[][]} */ (useScHp ? data.map(() => [0, 0]) : null);
       const rmsAlpha = 1 - Math.exp(-1 / (sampleRate * 0.015));
       let gain = 1,
         envelope = 0,
@@ -1302,7 +1302,7 @@
         }
       }
     }
-    function cubicRead(buffer, position) {
+    function cubicRead(/** @type {Float64Array} */ buffer, position) {
       const n = buffer.length;
       position = ((position % n) + n) % n;
       const i1 = Math.floor(position),
@@ -1319,7 +1319,7 @@
       const c3 = 1.5 * (y1 - y2) + 0.5 * (y3 - y0);
       return y1 + t * (c1 + t * (c2 + t * c3));
     }
-    function delay(data, node, ev, start) {
+    function delay(/** @type {Float32Array[]} */ data, node, ev, start) {
       const n = data[0].length,
         mod = node.type !== "delay",
         chorus = node.type === "chorus",
@@ -1437,7 +1437,7 @@
         }
       }
     }
-    function reverb(data, node, ev, start) {
+    function reverb(/** @type {Float32Array[]} */ data, node, ev, start) {
       // 8-line modulated Hadamard FDN Hall: pre-delay -> input low-cut -> 2x input allpass diffusion
       // -> 8 mutually-prime modulated delay lines mixed by orthogonal 8x8 Walsh-Hadamard matrix -> stereo tap & width.
       const n = data[0].length,
@@ -1609,7 +1609,7 @@
       }
     }
     const PHASER_STAGES = [2, 4, 6, 8, 12];
-    function phaser(data, node, ev, start) {
+    function phaser(/** @type {Float32Array[]} */ data, node, ev, start) {
       const stages = PHASER_STAGES[Math.round(clamp(node.params.stages ?? 2, 0, 4))] || 6;
       const spread = new Float64Array(stages);
       for (let st = 0; st < stages; st++) spread[st] = Math.pow(1.42, st - (stages - 1) * 0.5);
@@ -1714,7 +1714,7 @@
     }
     const sincPhases4 = buildSincPhases(4),
       sincPhases8 = buildSincPhases(8);
-    function processGuitarDistortion(data, node, ev, start) {
+    function processGuitarDistortion(/** @type {Float32Array[]} */ data, node, ev, start) {
       const factor = node.type === "hardDistortion" || node.type === "fuzz" ? 8 : 4;
       const taps = factor === 8 ? distortionFIR8 : distortionFIR4;
       const phases = factor === 8 ? sincPhases8 : sincPhases4;
@@ -1856,10 +1856,10 @@
     }
     /* FX-PALETTE-01 · Tuning Resonator / Harmonic Memory (from Collective Memory): resonators on a pitch set over a root that is found in the
        audio itself (harmonic-sum on an averaged spectrum) or typed. Offline: the "memory" is the whole selection, not a guess per second. */
-    function fftMag(re) {
+    function fftMag(/** @type {Float64Array} */ re) {
       return globalThis.__XenFFT.fftMag(re);
     }
-    function detectRootHz(data, length) {
+    function detectRootHz(/** @type {Float32Array[]} */ data, length) {
       const N = 8192;
       if (length < N / 2) return 110;
       const frames = Math.max(1, Math.min(48, Math.floor(length / N))),
@@ -1937,7 +1937,7 @@
       for (let i = 0; i < MAX; i++) thin.push(out[Math.floor(i * step)]);
       return thin;
     }
-    function tuningResonator(data, node, ev, start, length) {
+    function tuningResonator(/** @type {Float32Array[]} */ data, node, ev, start, length) {
       const set = Math.round(clamp(node.params.set, 0, 5)),
         root = node.params.rootHz > 0 ? node.params.rootHz : detectRootHz(data, length),
         high = Math.max(node.params.lowHz * 1.01, node.params.highHz);
@@ -2022,7 +2022,7 @@
       { q: 6, spread: 1.1, shimmer: 0.74, bright: 0.78, fb: 0.22, stereo: 0.56, under: 0.18 },
       { q: 14, spread: 1.86, shimmer: 2.15, bright: 1.32, fb: 0.48, stereo: 1, under: 0.38 }
     ];
-    function materialResonator(data, node, ev, start, length) {
+    function materialResonator(/** @type {Float32Array[]} */ data, node, ev, start, length) {
       const M = MATERIALS[Math.round(clamp(node.params.material, 0, 5))],
         n = data[0].length,
         B = 128,
@@ -2067,7 +2067,7 @@
         fS = 0,
         cS = 1000,
         prevR = 0;
-      const run = (co, s, o, x) => {
+      const run = (co, /** @type {Float64Array} */ s, o, x) => {
         const y = co[0] * x + co[1] * s[o] + co[2] * s[o + 1] - co[3] * s[o + 2] - co[4] * s[o + 3];
         s[o + 1] = s[o];
         s[o] = x;
@@ -2159,7 +2159,7 @@
       return tri + (sq - tri) * t;
     }
     /* FX-PALETTE-01 · Wavefolder (4x polyphase windowed-sinc oversampling + 65-tap FIR decimation + post-tone + DC blocker) */
-    function wavefolder(data, node, ev, start) {
+    function wavefolder(/** @type {Float32Array[]} */ data, node, ev, start) {
       const factor = 4,
         taps = distortionFIR4,
         phases = sincPhases4,
@@ -2231,7 +2231,7 @@
       }
     }
     /* Upgraded Saturation (4x polyphase windowed-sinc oversampling + Soft / Tape / Tube character + post-tone + DC blocker) */
-    function processSaturation(data, node, ev, start) {
+    function processSaturation(/** @type {Float32Array[]} */ data, node, ev, start) {
       const mode = Math.round(clamp(node.params.mode ?? 0, 0, 2));
       const factor = 4,
         taps = distortionFIR4,
@@ -2315,7 +2315,7 @@
       }
     }
     function processSimple(
-      data,
+      /** @type {Float32Array[]} */ data,
       node,
       ev,
       start,
@@ -2388,7 +2388,7 @@
       "vibrato",
       "autoPan"
     ]);
-    function blendSelectionEdges(data, drySource, start, selectionLength, totalFrames, tail) {
+    function blendSelectionEdges(/** @type {Float32Array[]} */ data, drySource, start, selectionLength, totalFrames, tail) {
       if (selectionLength < 8) return;
       const leftSeam = start > 0,
         rightSeam = tail === 0 && start + selectionLength < totalFrames;

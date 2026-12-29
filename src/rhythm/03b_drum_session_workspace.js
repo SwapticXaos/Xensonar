@@ -3,15 +3,15 @@ var __XenDrumSessionWorkspace=(()=>{
  const listeners=new Set(),voices=['kick','snare','hatClosed','hatOpen','clap','perc'];
  const clone=x=>x==null?null:JSON.parse(JSON.stringify(x));
  const neutral=()=>({schema:'drum-lane-eq-v1',enabled:false,lowDb:0,midDb:0,highDb:0});
- const effective=(snapshot,edit,lane)=>edit?.laneKitOverrides?.[lane]||snapshot?.laneKitOverrides?.[lane]||snapshot?.exported?.laneKitOverrides?.[lane]||edit?.kit||snapshot?.kit||'dusty_tape';
+ const effective=(/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ snapshot,edit,lane)=>edit?.laneKitOverrides?.[lane]||snapshot?.laneKitOverrides?.[lane]||snapshot?.exported?.laneKitOverrides?.[lane]||edit?.kit||snapshot?.kit||'dusty_tape';
  const currentSource=()=>__mlSharedDrumMachine?.snapshot?__f351DrumSource(__mlSharedDrumMachine.snapshot):'';
  const tell=()=>{if(restorePhase||__f351PreviewActive)return;for(const cb of listeners)try{cb()}catch(e){console.warn('[drum workspace listener]',e)}};
- const remember=(kit,lane,eq)=>{
+ const remember=(kit,lane,/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqConfig} */ eq)=>{
   if(!kit||!voices.includes(lane))return;
   const value=__f52EQNormalize(eq),row=bank[kit]||(bank[kit]={});
   row[lane]=clone(value);
  };
- const liveEQ=(edit,snapshot,lane)=>edit?.laneSettings?.[lane]?.eq??snapshot?.exported?.laneSettings?.[lane]?.eq??snapshot?.laneSettings?.[lane]?.eq;
+ const liveEQ=(/** @type {import('../ts/live/drumMachine').DrumEdit | null} */ edit,/** @type {import('../ts/live/drumMachine').DrumSelection} */ snapshot,lane)=>edit?.laneSettings?.[lane]?.eq??snapshot?.exported?.laneSettings?.[lane]?.eq??snapshot?.laneSettings?.[lane]?.eq;
  const capture=()=>{
   const machine=__mlSharedDrumMachine;
   const edit=machine?.liveEdit;
@@ -20,7 +20,7 @@ var __XenDrumSessionWorkspace=(()=>{
   const selection=snap?{kit:edit?.kit||snap.kit,pattern:snap.pattern,mode:snap.mode,configId:snap.configId,laneKitOverrides:edit?.laneKitOverrides||snap.laneKitOverrides}:null;
   return __xenDrumWorkspaceSafe({version:1,eqByKit:bank,playground,selection});
  };
- const applyBank=(edit,snapshot,previousSnapshot=null,previousEdit=null,force=false,preserveBeatEQ=false)=>{
+ const applyBank=(edit,/** @type {import('../ts/live/drumMachine').DrumSelection} */ snapshot,previousSnapshot=/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ (null),previousEdit=/** @type {any} */ (null),force=false,preserveBeatEQ=false)=>{
   if(!edit)return edit;
   let settings=edit.laneSettings,changed=false;
   for(const lane of voices){
@@ -38,7 +38,7 @@ var __XenDrumSessionWorkspace=(()=>{
   }
   return changed?{...edit,laneSettings:settings}:edit;
  };
- const seedBankOnly=(machine,next)=>{
+ const seedBankOnly=(machine,/** @type {import('../ts/live/drumMachine').DrumSelection} */ next)=>{
   if(!next||machine.liveEdit)return false;
   const overrides=next.laneKitOverrides||next.exported?.laneKitOverrides||{};
   if(!voices.some(lane=>bank[effective(next,{kit:next.kit,laneKitOverrides:overrides},lane)]?.[lane]))return false;
@@ -51,12 +51,12 @@ var __XenDrumSessionWorkspace=(()=>{
   subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn)),
   noteDraftChanged:tell,
   capture,
-  rememberEQ(lane,eq){
+  rememberEQ(lane,/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqConfig} */ eq){
    if(restorePhase||__f351PreviewActive)return;
    const machine=__mlSharedDrumMachine,kit=effective(machine.snapshot,machine.liveEdit,lane);
    remember(kit,lane,eq);tell();
   },
-  reconcileEdit(before,after,snapshot){
+  reconcileEdit(/** @type {import('../ts/live/drumMachine').DrumEdit | null} */ before,after,/** @type {import('../ts/live/drumMachine').DrumSelection} */ snapshot){
    if(restorePhase||__f351PreviewActive||!after)return after;
    let changed=false;
    for(const lane of voices){
@@ -70,7 +70,7 @@ var __XenDrumSessionWorkspace=(()=>{
    }
    return changed?applyBank(after,snapshot,snapshot,before):after;
   },
-  onPublish(previous,next,machine){
+  onPublish(/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ previous,next,machine){
    if(restorePhase||__f351PreviewActive)return;
    if(pending){
     if(pending.source===__f351DrumSource(next)){

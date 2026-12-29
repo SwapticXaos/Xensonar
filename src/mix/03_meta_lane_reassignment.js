@@ -3,7 +3,7 @@
    Session-lane reassignment is a change of owner REFERENCE, not a conversion.
    No Root Follow bank registration, WAV rendering or audio asset duplication here.
    A target must independently own the SAME material ID before reassignment. */
-function __xenMetaLaneCompatibility(entry,targetKind){
+function __xenMetaLaneCompatibility(/** @type {import('../ts/live/sessionStore').SessionItem} */ entry,targetKind){
  if(!entry||typeof entry.id!=='string'||!entry.id)return {ok:false,reason:'Missing source identity.'};
  if(entry.kind===targetKind)return {ok:true,sameLane:true};
  if(!(['material','rootFollow'].includes(entry.kind)&&['material','rootFollow'].includes(targetKind)))
@@ -34,7 +34,7 @@ function __xenMetaLaneCompatibility(entry,targetKind){
    The new Root Follow entry is its own durable loop with the length currently set in the loop
    editor (front/back bar edit; e.g. 6 original bars, 4 played -> 4 bars). The Material entry,
    including Loop-Rec session takes, stays untouched. Cold path: runs once per drop. */
-async function __xenMetaCopyMaterialToRootFollow(entry,beforeId=null){
+async function __xenMetaCopyMaterialToRootFollow(/** @type {import('../ts/live/sessionStore').SessionItem} */ entry,beforeId=null){
  if(!entry||entry.kind!=='material'||typeof entry.id!=='string'||!entry.id)throw Error('Missing Material source.');
  if(__xenMaterialImportBusy)throw Error('Material import is in progress.');
  await __ensureMaterialLibraryHydrated();

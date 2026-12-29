@@ -201,7 +201,7 @@ function __xenSongPartsEditFactory(/** @type {Storage | null} */ /** @type {Stor
  function nextLetter(parts){const used=new Set(parts.map(p=>p.label));for(let k=0;k<26;k++){const l=String.fromCharCode(65+k);if(!used.has(l))return l}return 'Z'}
  /* store: edits per song, persisted as the plain part list (start, end, letter, segments per bar) */
  const KEY='xensonar.songParts.edit.v1:',listeners=new Set(),mem=new Map();
- const keyOf=asset=>asset?`${asset.fileName||asset.label||'audio'}|${(Number(asset.originalDuration)||0).toFixed(3)}|${asset.sampleRate||0}`:null;
+ const keyOf=(/** @type {Xen.SourceAsset} */ asset)=>asset?`${asset.fileName||asset.label||'audio'}|${(Number(asset.originalDuration)||0).toFixed(3)}|${asset.sampleRate||0}`:null;
  function load(asset){const k=keyOf(asset);if(!k)return null;if(mem.has(k))return mem.get(k);
   try{const raw=storage?.getItem(KEY+k);const v=raw?JSON.parse(raw):null;if(v&&Array.isArray(v.parts)){mem.set(k,v);return v}}catch{}return null}
  function save(asset,parts){const k=keyOf(asset);if(!k)return;const v={savedAt:Date.now(),parts:parts.map(p=>({startSec:p.startSec,endSec:p.endSec,label:p.label,segmentsPerBar:p.segmentsPerBar,groups:p.groups??null,cuts:p.cuts??[],edited:!!p.edited,...(p.dupGroup?{dupGroup:p.dupGroup}:{}),...link(p)}))};
@@ -210,8 +210,8 @@ function __xenSongPartsEditFactory(/** @type {Storage | null} */ /** @type {Stor
  /* PART-NAMES-01: a name and a colour per KIND of part (letter), per song: all A parts are "Verse" and share the colour, their
     sections read "Verse 1", "Verse 2" in shades of it. The letter stays the identity (what returns), the name is what you read. */
  const KIND_KEY='xensonar.songParts.kinds.v1:',HEXC=/^#[0-9a-f]{6}$/i;
- function kinds(asset){const k=keyOf(asset);if(!k)return {};try{const v=JSON.parse(storage?.getItem(KIND_KEY+k)||'{}');return v&&typeof v==='object'?v:{}}catch{return {}}}
- function setKind(asset,letter,patch){const k=keyOf(asset);if(!k||!letter)return;const all=kinds(asset),cur={...(all[letter]||{})};
+ function kinds(/** @type {Xen.SourceAsset} */ asset){const k=keyOf(asset);if(!k)return {};try{const v=JSON.parse(storage?.getItem(KIND_KEY+k)||'{}');return v&&typeof v==='object'?v:{}}catch{return {}}}
+ function setKind(/** @type {Xen.SourceAsset} */ asset,letter,patch){const k=keyOf(asset);if(!k||!letter)return;const all=kinds(asset),cur={...(all[letter]||{})};
   if('name' in patch){const n=String(patch.name??'').trim().slice(0,32);if(n&&n!==letter)cur.name=n;else delete cur.name}
   if('color' in patch){if(HEXC.test(patch.color||''))cur.color=String(patch.color).toLowerCase();else delete cur.color}
   if(Object.keys(cur).length)all[letter]=cur;else delete all[letter];
@@ -241,7 +241,7 @@ function __xenSongPartsEditFactory(/** @type {Storage | null} */ /** @type {Stor
  const RES_KEY='xensonar.songParts.analysis.v1:',RES_INDEX='xensonar.songParts.analysis.index.v1',MAX_RESULTS=24,resMem=new Map();
  function loadResult(asset){const k=keyOf(asset);if(!k)return null;if(resMem.has(k))return resMem.get(k);
   try{const raw=storage?.getItem(RES_KEY+k);const v=raw?JSON.parse(raw):null;if(v?.ok&&Array.isArray(v.parts)){resMem.set(k,v);return v}}catch{}return null}
- function saveResult(asset,result){const k=keyOf(asset);if(!k||!result?.ok||!Array.isArray(result.parts))return;
+ function saveResult(/** @type {Xen.SourceAsset} */ asset,result){const k=keyOf(asset);if(!k||!result?.ok||!Array.isArray(result.parts))return;
   const {novelty,debug,...keep}=result;keep.analyzedAt=Date.now();resMem.set(k,keep);
   try{let idx=[];try{idx=JSON.parse(storage?.getItem(RES_INDEX)||'[]')}catch{}if(!Array.isArray(idx))idx=[];idx=idx.filter(x=>x!==k);idx.push(k);
    while(idx.length>MAX_RESULTS){const old=idx.shift();try{storage?.removeItem(RES_KEY+old);storage?.removeItem('xensonar.songParts.tonal.v1:'+old)}catch{}}
@@ -380,7 +380,7 @@ function __xenSongPartsEditFactory(/** @type {Storage | null} */ /** @type {Stor
  }
  /* SMART-SPLICE-01: Phase-coherent, transient-aware, correlation-adaptive de-click seam splicer.
   * Delegates to __XenWaveCoreW01.smartSpliceSeam when loaded, with identical standalone fallback for unit tests. */
- function smartSpliceSeam(srcChannels,outChannels,sampleRate,opts){
+ function smartSpliceSeam(srcChannels,/** @type {Float32Array[]} */ outChannels,sampleRate,opts){
   if(globalThis.__XenWaveCoreW01?.smartSpliceSeam)return globalThis.__XenWaveCoreW01.smartSpliceSeam(srcChannels,outChannels,sampleRate,opts);
   if(!Array.isArray(srcChannels)||!srcChannels.length||!Array.isArray(outChannels)||outChannels.length!==srcChannels.length)return null;
   const sr=Math.max(1,Number(sampleRate)||44100);

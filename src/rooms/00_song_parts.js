@@ -10,7 +10,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
  const I=meter.internals,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const COLORS=['#38bdf8','#f472b6','#a3e635','#fbbf24','#a78bfa','#2dd4bf','#fb923c','#f87171','#818cf8','#e879f9','#facc15','#4ade80'];
  const letter=i=>i<26?String.fromCharCode(65+i):String.fromCharCode(65+i%26)+Math.floor(i/26+1);
- function decimate(samples,sr,target=11025){
+ function decimate(/** @type {Float32Array} */ samples,sr,target=11025){
   const f=Math.max(1,Math.floor(sr/target));if(f===1)return {samples:Float32Array.from(samples),sampleRate:sr};
   const n=Math.floor(samples.length/f),x=new Float32Array(n);for(let i=0,o=0;i<n;i++,o+=f){let s=0;for(let j=0;j<f;j++)s+=samples[o+j];x[i]=s/f}
   return {samples:x,sampleRate:sr/f};
@@ -96,7 +96,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
   return {St,phase:v.phase,level:lv.level,S:lv.S,groups:lv.groups,scores:ms.scores};
  }
  /* spectrum per frame: radix-2 FFT, 8 log bands, 12-bin chroma, level */
- function fft(re,im){return globalThis.__XenFFT.fft(re,im,false);}
+ function fft(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im){return globalThis.__XenFFT.fft(re,im,false);}
  /* timbre = 13 MFCC from 24 mel bands (60–5000 Hz), harmony = 12-bin chroma (110–2000 Hz, 2048-point FFT), plus onset density */
  const NMEL=24,NMFCC=13,DIM=NMFCC+12+1;
  function frames(x,sr,D){
@@ -135,7 +135,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
  /* repetition profile (second-order similarity): similarity scaled by the median distance, smoothed along diagonals over
     ±L bars (a repeated SEQUENCE becomes a strong stripe), then every bar = its row of similarities to the whole piece;
     two bars of the same kind of part are similar to the same places. Returns 1 − correlation of those rows. */
- function profileDistance(dm,B,L){
+ function profileDistance(/** @type {Float64Array} */ dm,B,L){
   const off=[];for(let i=0;i<B;i++)for(let j=i+1;j<B;j+=Math.max(1,Math.floor(B/60)))off.push(dm[i*B+j]);off.sort((a,b)=>a-b);
   const sig=off[Math.floor(off.length/2)]||1,S=new Float64Array(B*B);for(let i=0;i<B*B;i++){const d=dm[i]/sig;S[i]=Math.exp(-d*d)}
   const Sp=new Float64Array(B*B);for(let i=0;i<B;i++)for(let j=0;j<B;j++){let s=0,c=0;for(let l=-L;l<=L;l++){const a=i+l,b=j+l;if(a<0||b<0||a>=B||b>=B)continue;s+=S[a*B+b];c++}Sp[i*B+j]=s/c}
@@ -165,7 +165,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
    const L=Math.min(kl,i,n-i);if(L>=2){let a=0,b=0;for(let j=i-L;j<i;j++)a+=lev[j];for(let j=i;j<i+L;j++)b+=lev[j];const d=(b-a)/L;loud[i]=d>0?d:.6*-d}
    const Tn=Math.min(kt,i,n-i);if(Tn>=3){const A=new Float64Array(12),Bv=new Float64Array(12);for(let j=i-Tn;j<i;j++)for(let q=0;q<12;q++)A[q]+=chroma[j][q];for(let j=i;j<i+Tn;j++)for(let q=0;q<12;q++)Bv[q]+=chroma[j][q];
     let ab=0,aa=0,bb=0;for(let q=0;q<12;q++){ab+=A[q]*Bv[q];aa+=A[q]*A[q];bb+=Bv[q]*Bv[q]}tonal[i]=1-ab/Math.max(1e-9,Math.sqrt(aa*bb))}}
-  const norm=a=>{let m2=0;for(const v of a)m2=Math.max(m2,v);if(m2>0)for(let i=0;i<a.length;i++)a[i]/=m2};norm(loud);norm(tonal);
+  const norm=(/** @type {Float64Array} */ a)=>{let m2=0;for(const v of a)m2=Math.max(m2,v);if(m2>0)for(let i=0;i<a.length;i++)a[i]/=m2};norm(loud);norm(tonal);
   const wT=opt.wTimbre??.6,wL=opt.wLoud??.25,wK=opt.wTonal??.15;
   for(let i=0;i<n;i++)nov[i]=wT*nov[i]+wL*loud[i]+wK*tonal[i];
   mx=0;for(const v of nov)mx=Math.max(mx,v);if(mx>0)for(let i=0;i<n;i++)nov[i]/=mx;
@@ -300,7 +300,7 @@ const __xenSongParts=__xenSongPartsFactory(__xenMeterAnalysis,__XenTs_songStruct
 /* worker run (keeps the UI responsive on long songs); falls back to the main thread when Blob workers are unavailable */
 const __xenSliceYield=(()=>{let ch=null;const waits=[];return()=>new Promise(resolve=>{if(typeof MessageChannel==='undefined'){setTimeout(resolve,0);return}if(!ch){ch=new MessageChannel();ch.port1.onmessage=()=>{const w=waits.shift();if(w)w()}}waits.push(resolve);ch.port2.postMessage(0)})})();
 /* STAB-02: decimate() in slices of about 8 ms with a yield between them: identical output */
-async function __xenDecimateSliced(samples,sr,signal,target=11025){
+async function __xenDecimateSliced(/** @type {Float32Array} */ samples,sr,/** @type {AbortSignal | undefined} */ signal,target=11025){
  const f=Math.max(1,Math.floor(sr/target)),n=f===1?samples.length:Math.floor(samples.length/f),x=new Float32Array(n),clock=()=>typeof performance!=='undefined'?performance.now():Date.now();let t=clock();
  for(let i=0,o=0;i<n;){const e=Math.min(n,i+(1<<16));
   if(f===1){x.set(samples.subarray(i,e),i);i=e}else for(;i<e;i++,o+=f){let s=0;for(let j=0;j<f;j++)s+=samples[o+j];x[i]=s/f}

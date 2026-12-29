@@ -32,7 +32,7 @@ const __XenHoldResident=(()=>{
   failed.set(s.key,{signature:s.signature,gestureStartAtMs:s.gestureStartAtMs,ctx:s.ctx,until:performance.now()+400,pulse:reason==='incomplete'?s.index:Infinity});
   stop(s);s.unsupported=true;}
  function clear(){__XenNodalSurfaces.stopHoldClocks?.();failed.clear();for(const s of [...sessions.values()])stop(s)}
- function session(key,gesture,ctx,pattern,preset,hz,pitchState,gradientState,slotVolumes,slotMicrotiming){
+ function session(key,gesture,ctx,pattern,preset,hz,pitchState,/** @type {Xen.LiveParams} */ gradientState,slotVolumes,slotMicrotiming){
   if(typeof __XenSynthRegistry!=='undefined'&&__XenSynthRegistry.isDirectProvider(preset)){stop(sessions.get(key));return null;}
   const vols=__xenHoldVolumeVector(slotVolumes,pattern.length),micros=__xenHoldMicroVector(slotMicrotiming,pattern.length);
   __XenNodalSurfaces.syncHoldClock?.(key.startsWith('klaviatur:')?'keyboard':'wave',gesture,pattern,preset,ctx,hz,pitchState,vols,micros);

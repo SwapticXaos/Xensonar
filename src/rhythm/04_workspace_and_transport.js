@@ -43,7 +43,7 @@ function __f351SaveDraft(which, value) {
     if (raw.length <= 524288) window.localStorage.setItem(__f351DraftStorageKey, raw);
   } catch {}
 }
-function __f351DrumSource(snapshot) {
+function __f351DrumSource(/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ snapshot) {
   if (!snapshot) return "";
   return JSON.stringify([
     snapshot.mode || "preset",
@@ -997,7 +997,7 @@ function $ke({ resonanceInputActive: t }) {
 }
 function Xke(/** @type {Xen.Props<'nexusParamsRef'>} */ { resonanceInputActive: e, nexusParamsRef: t }) {
   P.useEffect(() => {
-    const n = (/** @type {Xen.FieldInput} */ r) => {
+    const n = (/** @type {Xen.KeyInput} */ r) => {
       !e || Qp(r.target) || ng(r.target) || (ISe(r, t.current.quantizeOn) && r.preventDefault());
     };
     return (

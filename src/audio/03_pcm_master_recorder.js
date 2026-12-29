@@ -344,7 +344,7 @@ async function __xenCreateMasterPCMRecorder(/** @type {AudioContext | null | und
 
 // Shared codec-free recorder export/Forge bridge; serialize cooperatively.
 // Crop is frame-indexed and does not quantize, normalize, resample or remix stereo.
-async function __xenRecorderFloatWav(left,right,rate,cancelled=()=>false){
+async function __xenRecorderFloatWav(/** @type {Float32Array} */ left,/** @type {Float32Array} */ right,rate,cancelled=()=>false){
  if(left.length!==right.length||!left.length||left.length*8>0xffffffff-36)throw Error('Invalid Float32 WAV size');
  const header=globalThis.__XenWav.float32StereoHeader(left.length,rate);
  const parts=[header];

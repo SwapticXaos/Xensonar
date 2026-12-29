@@ -126,35 +126,35 @@
     if(area.start===area.end)fail('Select a time range to copy.');
     return {version:VERSION,channels:chosen.map(i => doc.channels[i].slice(area.start,area.end)),sampleRate:doc.sampleRate,frames:area.end-area.start,sourceDocumentId:doc.id};
   }
-  function spliceChannel(channel, start, remove, inserted) {
+  function spliceChannel(/** @type {Float32Array} */ channel, start, remove, /** @type {Float32Array} */ inserted) {
     const size = channel.length - remove + inserted.length;
     if (size > MAX_FRAMES) fail('Edit would exceed the W01 frame limit.');
     const out = new Float32Array(size);
     out.set(channel.subarray(0,start)); out.set(inserted,start); out.set(channel.subarray(start+remove),start+inserted.length);
     return out;
   }
-  const payloadBytes = entry => entry.patches.reduce((s,p) => s+
+  const payloadBytes = (/** @type {import('../ts/wave/wave').WaveHistoryEntry} */ entry) => entry.patches.reduce((s,p) => s+
     (p.segments ? p.segments.reduce((n,part)=>n+(part.before?.byteLength||0)+(part.after?.byteLength||0),0)
                 : (p.before?.byteLength||0)+(p.after?.byteLength||0)),0);
-  function limitedHistory(history, entry) {
+  function limitedHistory(/** @type {import('../ts/wave/wave').WaveHistory} */ history, entry) {
     let past = history.past.slice(), dropped = history.dropped;
     const cost = payloadBytes(entry);
     if (cost > history.maxBytes) fail('Die Bearbeitung überschreitet das Undo-Speicherlimit. Bitte einen kleineren Bereich bearbeiten oder das History-Budget erhöhen. Der aktuelle Audiostand bleibt erhalten.','WAVE_HISTORY_LIMIT');
     past.push(entry);
     let bytes = past.reduce((s,e)=>s+payloadBytes(e),0);
-    while (past.length > history.maxSteps || bytes > history.maxBytes) { bytes -= payloadBytes(past.shift()); dropped++; }
+    while (past.length > history.maxSteps || bytes > history.maxBytes) { bytes -= payloadBytes(/** @type {import('../ts/wave/wave').WaveHistoryEntry} */ (past.shift())); dropped++; }
     return {...history,past,future:[],bytes,dropped,lastWarning:null};
   }
   /* STAB-01: a history step keeps ONE side of its audio. An undo step (past) keeps `before`: its `after` is exactly the current document then.
      A redo step (future) keeps `after`. The missing side is copied from the document right before the step is applied (fillSide).
      Half the undo memory, half the copies per edit, and a whole-file edit of a long file fits the budget again (it needed 2x before).
      Steps from older saves (both sides, no `stored`) keep working. */
-  function oneSide(entry, keep) {
+  function oneSide(/** @type {import('../ts/wave/wave').WaveHistoryEntry} */ entry, keep) {
     if (entry.gain) return entry;
     const drop = keep === 'before' ? 'after' : 'before';
     return {...entry, stored:keep, patches:entry.patches.map(p => p.segments ? {...p,segments:p.segments.map(part => ({...part,[drop]:null}))} : {...p,[drop]:null})};
   }
-  function fillSide(/** @type {Xen.WaveDocument} */ doc, entry, side) {
+  function fillSide(/** @type {Xen.WaveDocument} */ doc, /** @type {import('../ts/wave/wave').WaveHistoryEntry} */ entry, side) {
     if (entry.gain || !entry.stored || entry.stored === side) return entry;
     const take = (c, a, n) => { const ch = doc.channels[c]; return ch ? (a === 0 && n === ch.length ? ch : ch.slice(a, a + n)) : null; };
     return {...entry, patches:entry.patches.map(p => {
@@ -177,7 +177,7 @@
     const bytes = past.reduce((n, e) => n + payloadBytes(e), 0);
     return {...doc, history:{...h, past, future, bytes, maxSteps, dropped:h.dropped + (h.past.length - past.length)}};
   }
-  function pushHistory(doc, /** @type {Xen.WaveDocument} */ next, entry) {
+  function pushHistory(/** @type {Xen.WaveDocument} */ doc, /** @type {Xen.WaveDocument} */ next, entry) {
     const prevStateId = doc.audioStateId || nextAudioStateId(doc.id);
     const nextStateId = nextAudioStateId(doc.id);
     next.audioStateId = nextStateId;
@@ -190,7 +190,7 @@
     const viewport = view(temp,{start:map(doc.viewport.start),end:map(doc.viewport.end)});
     return {viewport,markers:doc.markers.map(map).filter(x=>x>=0&&x<=nextFrames)};
   }
-  function commit(/** @type {Xen.WaveDocument} */ doc, nextChannels, start, remove, insert, label, options = {}) {
+  function commit(/** @type {Xen.WaveDocument} */ doc, /** @type {Float32Array[]} */ nextChannels, start, remove, insert, label, options = {}) {
     const frames = nextChannels[0].length;
     for(const c of nextChannels)if(c.length!==frames)fail('Committed channels have different frame counts.');
     const before = {frames:doc.frames,selection:{...doc.selection},viewport:{...doc.viewport},markers:doc.markers.slice(),channelCount:doc.channels.length};
@@ -213,7 +213,7 @@
     const entry = {label,start,remove,insert,before,after,patches};
     return pushHistory(doc,next,entry);
   }
-  function splice(/** @type {Xen.WaveDocument} */ doc, start, remove, inserts, label, options) {
+  function splice(/** @type {Xen.WaveDocument} */ doc, start, remove, /** @type {Float32Array[]} */ inserts, label, options) {
     const length = inserts[0].length;
     const channels = doc.channels.map((c,i) => spliceChannel(c,start,remove,inserts[i]));
     return commit(doc,channels,start,remove,length,label,options);
@@ -617,7 +617,7 @@
    * 2. Asymmetric real-handle placement (uses real post-A / pre-B audio near file edges; pitch-period / mirrored fallback if both edges lack handles).
    * 3. Stereo-linked NCC phase-coherent cut-point search (±6 ms, 0 ms timing drift) + anti-phase intersection tightening.
    * 4. Correlation-adaptive constant-loudness C¹ raised-cosine curve (equal-gain at r=+1 ↔ equal-power at r=0). */
-  function smartSpliceSeam(srcChannels, outChannels, sampleRate, opts) {
+  function smartSpliceSeam(/** @type {Float32Array[]} */ srcChannels, /** @type {Float32Array[]} */ outChannels, sampleRate, opts) {
     if (!Array.isArray(srcChannels) || !srcChannels.length || !Array.isArray(outChannels) || outChannels.length !== srcChannels.length) return null;
     const sr = Math.max(1, Number(sampleRate) || 44100);
     const srcLen = srcChannels[0].length, outLen = outChannels[0].length;
@@ -881,7 +881,7 @@
     if (pos !== totalFrames) return null;
     return byDst;
   }
-  function applyHistory(/** @type {Xen.WaveDocument} */ doc, entry, backwards) {
+  function applyHistory(/** @type {Xen.WaveDocument} */ doc, /** @type {import('../ts/wave/wave').WaveHistoryEntry} */ entry, backwards) {
     if(entry.gain===true){
       const to=backwards?entry.before:entry.after;
       const mult=backwards?(1/entry.factor):entry.factor;
@@ -902,7 +902,7 @@
           if(backwards)out.set(src.subarray(s.dstStart,s.dstStart+s.length),s.srcStart);
           else out.set(src.subarray(s.srcStart,s.srcStart+s.length),s.dstStart);
         }
-        for(const part of patch.segments)out.set(part[backwards?'before':'after'],backwards?part.srcStart:part.dstStart);
+        for(const part of /** @type {any[]} */ (patch.segments))out.set(part[backwards?'before':'after'],backwards?part.srcStart:part.dstStart);
         channels[patch.channel]=out;
       }
       return {...doc,channels,frames:to.frames,selection:{...to.selection},viewport:{...to.viewport},
@@ -913,7 +913,7 @@
       const to=backwards?entry.before:entry.after,channels=doc.channels.slice();
       for(const patch of entry.patches){
         const out=channels[patch.channel].slice();
-        for(const part of patch.segments)out.set(part[backwards?'before':'after'],part.start);
+        for(const part of /** @type {any[]} */ (patch.segments))out.set(part[backwards?'before':'after'],part.start);
         channels[patch.channel]=out;
       }
       return {...doc,channels,frames:to.frames,selection:{...to.selection},viewport:{...to.viewport},
@@ -930,7 +930,7 @@
       if(!patch) {if(!current)fail('History is missing an audio channel.');channels.push(current);}
       else if(!current) {
         if(entry.start!==0||insert!==to.frames||!data)fail('History channel reconstruction failed.');
-        channels.push(data.slice());
+        channels.push(/** @type {Float32Array} */ (data).slice());
       } else if(data&&entry.start===0&&remove===current.length&&data.length===to.frames)channels.push(data); // STAB-02: whole channel, shared read-only
       else channels.push(spliceChannel(current,entry.start,remove,data||new Float32Array(0)));
     }
@@ -1206,7 +1206,7 @@
     return buffer;
   }
   function exportWav(doc,options){return new Blob([encodeWav(doc,options)],{type:'audio/wav'});}
-  function hydrateHistory(input, defaults) {
+  function hydrateHistory(input, /** @type {import('../ts/wave/wave').WaveHistory} */ defaults) {
     const rawMaxBytes=finite(input.maxBytes,defaults.maxBytes);
     const effectiveMaxBytes=rawMaxBytes===DEFAULT_HISTORY_BYTES&&defaults.maxBytes>DEFAULT_HISTORY_BYTES?defaults.maxBytes:rawMaxBytes;
     const history={...defaults,maxBytes:Math.max(0,effectiveMaxBytes),maxSteps:Math.max(1,Math.round(finite(input.maxSteps,64))),dropped:Math.max(0,Math.round(finite(input.dropped))),past:[],future:[]};
@@ -1260,7 +1260,7 @@
     };
     history.past=(input.past||[]).map(parse);history.future=(input.future||[]).map(parse);
     history.bytes=[...history.past,...history.future].reduce((s,e)=>s+payloadBytes(e),0);
-    while(history.bytes>history.maxBytes&&history.past.length){history.bytes-=payloadBytes(history.past.shift());history.dropped++;}
+    while(history.bytes>history.maxBytes&&history.past.length){history.bytes-=payloadBytes(/** @type {any} */ (history.past.shift()));history.dropped++;}
     if(history.bytes>history.maxBytes){history.future=[];history.bytes=history.past.reduce((s,e)=>s+payloadBytes(e),0);}
     return history;
   }

@@ -50,7 +50,7 @@ function __createF341WorkbenchStore({recipe: recipe, selection: selection, resto
             }
         });
     }
-    function configForSource(value, source) {
+    function configForSource(value, /** @type {import('../../ts/forge/forgeState').ForgeSource} */ source) {
         const key = sourceKey(source);
         if (!value.sourceKey || value.sourceKey === key) return make({...value,sourceKey:key});
         const reusable = presets.some(p => p.id === value.preset) ||
@@ -203,7 +203,7 @@ function __createF341WorkbenchStore({recipe: recipe, selection: selection, resto
         },
         sourceKey: sourceKey,
         configForSource,
-        sourceChanged: function(source) {
+        sourceChanged: function(/** @type {import('../../ts/forge/forgeState').ForgeSource} */ source) {
             const key = sourceKey(source);
             if (config.sourceKey && key !== config.sourceKey) {
                 past = [], future = [], compareA = null, compareB = null, compareSide = "B", set(configForSource(config, source), {

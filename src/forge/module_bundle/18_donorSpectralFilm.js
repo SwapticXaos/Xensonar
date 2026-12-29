@@ -111,7 +111,7 @@ return false;
 // Working memory follows the caller's FFT scratch buffer and can be collected
 // with it. Only arrays are reused across frames, never source/weight results.
 const fractionalFilmScratch = new WeakMap();
-function readSpectralFilmInto(model,geometry,sourceCenter,re,im){
+function readSpectralFilmInto(model,geometry,sourceCenter,/** @type {Float64Array} */ re,/** @type {Float64Array} */ im){
 const { size, step } = geometry;
 const window = (0, complexSpectrum_1.rootHannWindow)(size);
 if(re.length!==size||im.length!==size)throw new Error("Invalid film working buffers.");

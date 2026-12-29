@@ -604,7 +604,7 @@ function __xenDrumHallFor(/** @type {BaseAudioContext} */ ctx, bus) {
   }
   return h.input;
 }
-function __f48GetDrumRack(/** @type {BaseAudioContext} */ ctx, destination) {
+function __f48GetDrumRack(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ destination) {
   let buses = __f48DrumRacks.get(ctx);
   if (!buses) {
     buses = new WeakMap();
@@ -645,7 +645,7 @@ function __f48GetDrumRack(/** @type {BaseAudioContext} */ ctx, destination) {
     disableTimer = null,
     echoRetireTimer = null,
     lastParams = __f48RackParams;
-  const ramp = (param, value) => __xenSmoothMixParam(param, value, ctx);
+  const ramp = (/** @type {AudioParam} */ param, value) => __xenSmoothMixParam(param, value, ctx);
   const release = (branch) => {
     if (!branch) return;
     try {

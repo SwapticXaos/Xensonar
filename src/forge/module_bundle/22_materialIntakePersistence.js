@@ -55,7 +55,7 @@ async function drainAssetQueue() {
     }
   } finally { assetReaderBusy = false; }
 }
-function joinWorkspaceRead(request, signal) {
+function joinWorkspaceRead(request, /** @type {AbortSignal | undefined} */ signal) {
   if (!signal) return request;
   if (signal.aborted) return Promise.reject(new DOMException('Workspace restoration cancelled.', 'AbortError'));
   return new Promise((resolve,reject) => {

@@ -263,7 +263,7 @@ function yQe(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
     330,
     42 + x.reduce((sum, group) => sum + 27 + 32 * group.options.length, 0)
   );
-  const __mlSoundMenuLayout = (card) => {
+  const __mlSoundMenuLayout = (/** @type {HTMLElement} */ card) => {
     const rect = card.getBoundingClientRect(),
       below = Math.max(0, window.innerHeight - rect.bottom - 8),
       above = Math.max(0, rect.top - 8),

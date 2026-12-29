@@ -65,6 +65,8 @@ export interface LiveGridParams {
   cursorSnap?: boolean;
   quantizeEvents?: boolean;
   /** Snap to every line of the grid, muted ones too; without it only the open tones of the scale catch the cursor. */
+  /** What a right-click on the playfield does; missing = 'root'. */
+  rightClickAction?: 'root' | 'echo' | 'interval';
   cursorSnapAll?: boolean;
   /** What a right click on the field snaps to; undefined = like the left button. */
   rightClickGridRootMode?: string;
@@ -288,6 +290,8 @@ export interface LiveImpactRipple {
 
 /** Drive stage behind the drone. */
 export interface DroneDriveNodes {
+  /** Wet share the drive is heading for; at 0 the unused branch is unhooked after a while. */
+  driveWetTarget?: number;
   driveIn: GainNode;
   driveOut: GainNode;
   driveDry: GainNode;

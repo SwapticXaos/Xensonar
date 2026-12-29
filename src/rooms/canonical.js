@@ -40,14 +40,14 @@ function __MelodicTrackVolume(props) { return u.jsx(__MelodicTrackMix, {...props
    One owner for mode + clipboard. Placement REUSES the Scattered "pending grid projection":
    pasted notes are pending (pendingPitchAnchor + pendingGroup); the existing pending drag moves the whole
    figure in time and pitch and the existing release anchors it. Nothing here touches audio or storage. */
-const __mlGK=n=>n.pendingGroup||n.trackId;
+const __mlGK=(/** @type {Xen.ComposerNote} */ n)=>n.pendingGroup||n.trackId;
 const __mlNoteClip=(()=>{
  let mode='off',clip=null,ghost=null,host=null,markIds=[],markedCount=0,snap={mode:'off',count:0,marked:0,ghost:null};const subs=new Set();
- const markedNotes=comp=>{const ids=new Set(markIds);return comp.notes.filter(n=>ids.has(n.id))};
+ const markedNotes=(/** @type {Xen.LoopComposer} */ comp)=>{const ids=new Set(markIds);return comp.notes.filter(n=>ids.has(n.id))};
  const say=m=>{try{host&&host.setStatus&&host.setStatus(m)}catch{}};
  const refresh=()=>{snap={mode,count:clip?clip.notes.length:0,marked:markedCount,ghost};for(const f of subs)try{f()}catch{}};
  /* Snapped target position of the figure for a pointer hit (same rule for the blinking preview and for placing). */
- const pos=(comp,y)=>{const total=Xa(comp),maxCh=Ra(comp)-1;
+ const pos=(/** @type {Xen.LoopComposer} */ comp,y)=>{const total=Xa(comp),maxCh=Ra(comp)-1;
   return {start:Math.max(0,Math.min(Math.max(0,total-clip.span),Ed(comp,y.rawUnit,y.geometry.cellW))),base:Math.max(0,Math.min(Math.max(0,maxCh-clip.maxRel),y.channelIndex))}};
 
  /* the same stretch for the loaded stamp (Paste) */
@@ -67,7 +67,7 @@ const __mlNoteClip=(()=>{
   refresh();return {count:clip.notes.length};
  };
  /* Put these notes on the clipboard (import body excluded) and switch to Paste. */
- const load=(comp,hit)=>{
+ const load=(/** @type {Xen.LoopComposer} */ comp,/** @type {Xen.ComposerNote[]} */ hit)=>{
   const picked=hit.filter(n=>!fs(n)),skipped=hit.length-picked.length;
   if(!picked.length)return {count:0,skipped};
   const minStart=Math.min(...picked.map(n=>cn(comp,n))),minChan=Math.min(...picked.map(n=>wa(comp,n)));
@@ -76,11 +76,11 @@ const __mlNoteClip=(()=>{
   ghost=null;mode='paste';refresh();return {count:notes.length,skipped};
  };
  /* Delete these notes in one undo step (import body excluded). */
- const wipe=(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e,hit)=>{
+ const wipe=(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e,/** @type {Xen.ComposerNote[]} */ hit)=>{
   const comp=e.loopComposer,gone=hit.filter(n=>!fs(n)),skipped=hit.length-gone.length;
   if(!gone.length)return {count:0,skipped};
   const ids=new Set(gone.map(n=>n.id));
-  e.mutateLoopComposer(/** @type {Xen.LoopComposer} */ A=>{A.notes=A.notes.filter(n=>!ids.has(n.id));if(ids.has(A.selectedNoteId))A.selectedNoteId=null;YM(A)},'Notes erased ('+ids.size+').');
+  e.mutateLoopComposer(/** @type {Xen.LoopComposer} */ A=>{A.notes=A.notes.filter(n=>!ids.has(n.id));if(ids.has(/** @type {string} */ (A.selectedNoteId)))A.selectedNoteId=null;YM(A)},'Notes erased ('+ids.size+').');
   e.setSelectedLoopNoteIds(k=>k.filter(i=>!ids.has(i)));
   return {count:ids.size,skipped};
  };
@@ -107,7 +107,7 @@ const __mlNoteClip=(()=>{
     return {...c,dChan:clip.maxRel-c.dChan}})};
    refresh();
   },
-  capture(comp,box){
+  capture(/** @type {Xen.LoopComposer} */ comp,box){
    if(!box)return {count:0,skipped:0};
    return load(comp,comp.notes.filter(n=>T7(comp,n,box)));
   },
@@ -201,13 +201,13 @@ const __mlNoteClip=(()=>{
    return wipe(e,e.loopComposer.notes.filter(n=>T7(e.loopComposer,n,box)));
   },
   /* Pointer over the grid in paste mode: the figure follows on the grid and blinks where it would land. */
-  hover(comp,y){
+  hover(/** @type {Xen.LoopComposer} */ comp,y){
    const next=clip&&mode==='paste'&&y&&y.inGrid?pos(comp,y):null;
    if(!next&&!ghost)return;if(next&&ghost&&next.start===ghost.start&&next.base===ghost.base)return;
    ghost=next;refresh();
   },
   /* Blinking preview = the existing pending-note look; never stored in the composer. */
-  ghostNotes(comp){
+  ghostNotes(/** @type {Xen.LoopComposer} */ comp){
    if(!clip||!ghost)return [];
    return clip.notes.map((c,i)=>{const n=structuredClone(c.note),ch=Math.max(0,Math.min(comp.pitchLines.length-1,ghost.base+c.dChan));
     n.id='ml-clip-ghost-'+i;n.startUnit=ghost.start+c.dStart;n.channelIndex=ch;n.lineId=comp.pitchLines[ch]?.id??n.lineId;n.pendingPitchAnchor=true;return pr(comp,n)});
@@ -298,7 +298,7 @@ function __mlSaveCustomInstrument(composer, note, name, mutate) {
   mutate(project=>{project.customInstruments={...project.customInstruments,[id]:definition};},'Saved custom instrument · '+definition.name,{history:false});
   return {id,instrument:definition};
 }
-function __mlEmbedCustomInstrument(composer,id) {
+function __mlEmbedCustomInstrument(/** @type {Xen.LoopComposer} */ composer,id) {
   if (!__mlCustomId(id)) return;
   const definition=__mlCustomFind(id,composer);
   if (!definition) throw Error('Custom instrument is missing');
@@ -400,7 +400,7 @@ function __mlRflEntrophonBank(/** @type {Xen.LoopComposer | null | undefined} */
   }
   return bank;
 }
-function __mlNodalRflConfig(composer) {
+function __mlNodalRflConfig(/** @type {Xen.LoopComposer} */ composer) {
   if (__mlRflUnsupportedPresets(composer).length) return {
     sourceKind: 'material', renderMode: 'flowing', anchorGridStep: null,
     synthPattern: null, synthPatch: null, formantWindowPlan: null
@@ -445,7 +445,7 @@ function __f52FullDrumSampleInspector({lane}){
  const patch=(delta)=>{const latest=__f52EnsureDrumGrid(__mlSharedDrumMachine.liveEdit?.grid||grid);
   latest.sampleSlots[lane]={...latest.sampleSlots[lane],...delta};__f52CommitSharedDrumGrid(latest)};
  const choose=id=>{const row=rows.find(v=>v.id===id);patch({id,name:row?.name||''});setStatus(row?'Linked '+row.name+'.':'Sample unlinked.')};
- const upload=async file=>{if(!file)return;const source=__f351DrumSource(__mlSharedDrumMachine.snapshot);setStatus('Importing '+file.name+'…');
+ const upload=async (/** @type {File} */ file)=>{if(!file)return;const source=__f351DrumSource(__mlSharedDrumMachine.snapshot);setStatus('Importing '+file.name+'…');
   try{const result=await __f52ImportDrumSample(file);setRows(await gs());
    if(source!==__f351DrumSource(__mlSharedDrumMachine.snapshot)){setStatus('Saved to database. Pattern changed — choose sample manually.');return;}
    patch({id:result.id,name:result.name});setStatus('Linked '+result.name+'.');
@@ -469,14 +469,14 @@ function jye(e,t){return e.includes(`· ${t}`)?e:`${e} · ${t}`}
 function Gye(e=[],/** @type {Xen.LoopComposer | null} */ nodalComposer=null){const t=/** @type {any[]} */ ([...cL,...e.map(gW)]);return _ye.map(n=>({...n,options:t.filter((/** @type {any} */ r)=>r.groupId===n.id).sort((r,a)=>r.label.localeCompare(a.label)).map(r=>({id:r.id,label:jye(r.label,r.originLabel),hint:r.hint,originLabel:r.originLabel,baseHz:r.baseHz}))})).filter(n=>n.options.length>0).concat(/** @type {any[]} */ (nodalInstrumentMenu(nodalComposer)))}
 function c7(e){return typeof e=="string"&&(e===ag.carrierPink||e.startsWith(`${ag.carrierPink}:`))}
 function Tp(e){return l7(e)||c7(e)}
-function d7(e){return!!e&&(c7(e.trackId)||e.noteClass==="carrier-field"||e.noteClass==="carrier-fragment"||!!e.carrierIntegralField)}
-function TEe(e){return e?.noteClass==="carrier-fragment"}
-function ps(e){return fs(e)||d7(e)}
-function MM(e){return d7(e)?"carrier-field":fs(e)?"material":null}
-function LEe(e){return MM(e)==="carrier-field"?"carrier-fragment":"material-fragment"}
-function uc(e){const t=MM(e);return t==="carrier-field"?TEe(e)?"Carrier-Fragment":"Carrier-Feldclip":t==="material"?u7(e)?"Material-Fragment":"Materialbasis":"Import Body"}
+function d7(/** @type {Xen.ComposerNote | null} */ e){return!!e&&(c7(e.trackId)||e.noteClass==="carrier-field"||e.noteClass==="carrier-fragment"||!!e.carrierIntegralField)}
+function TEe(/** @type {Xen.ComposerNote} */ e){return e?.noteClass==="carrier-fragment"}
+function ps(/** @type {Xen.ComposerNote | null} */ e){return fs(e)||d7(e)}
+function MM(/** @type {Xen.ComposerNote} */ e){return d7(e)?"carrier-field":fs(e)?"material":null}
+function LEe(/** @type {Xen.ComposerNote} */ e){return MM(e)==="carrier-field"?"carrier-fragment":"material-fragment"}
+function uc(/** @type {Xen.ComposerNote} */ e){const t=MM(e);return t==="carrier-field"?TEe(e)?"Carrier-Fragment":"Carrier-Feldclip":t==="material"?u7(e)?"Material-Fragment":"Materialbasis":"Import Body"}
 function BEe(e,t,n){if(!e||e.schemaVersion!=="carrier-integral-field-v1"||!Array.isArray(e.voices))return null;const r=Math.max(0,Math.min(1,Number.isFinite(t)?t:0)),a=Math.max(r+1e-4,Math.min(1,Number.isFinite(n)?n:1)),o=Math.max(1e-4,a-r),i=[];for(const s of e.voices){const l=Math.max(0,Math.min(1,s.startRatio)),c=Math.max(l,Math.min(1,s.startRatio+Math.max(1e-4,s.durationRatio))),d=Math.max(l,r),p=Math.min(c,a);p<=d+1e-4||i.push({...s,id:`${s.id||s.voiceId||"voice"}:slice:${r.toFixed(4)}-${a.toFixed(4)}`,startRatio:Math.max(0,Math.min(1,(d-r)/o)),durationRatio:Math.max(.001,Math.min(1,(p-d)/o))})}return{...e,label:`${e.label||"Carrier"} · Fragment`,voices:i,totalBeats:Math.max(1e-4,(e.totalBeats||1)*o)}}
-function melodicInstrumentTracks(composer){return composer.tracks.filter(track=>!Tp(track.id))}
+function melodicInstrumentTracks(/** @type {Xen.LoopComposer} */ composer){return composer.tracks.filter(track=>!Tp(track.id))}
 function removeLastMelodicInstrument(/** @type {Xen.LoopComposer} */ composer){
  const slots=melodicInstrumentTracks(composer);
  if(slots.length<=4)return null;
@@ -498,8 +498,8 @@ function addMelodicInstrument(/** @type {Xen.LoopComposer} */ composer){
 }
 function AO(e,t,n,r){const a=gE(e,t);return uQ(a,e.width,e.height,n,r)}
 function LM(e){return e?e.slice():null}
-function Ek(e,t=null,n=null){return{spectral:e.cloneData(),warpTime:LM(t),warpPitch:LM(n)}}
-function MO(e,t,n){e.restoreData(t.spectral),n?.(LM(t.warpTime),LM(t.warpPitch))}
+function Ek(/** @type {Xen.SpectralGrid} */ e,t=null,n=null){return{spectral:e.cloneData(),warpTime:LM(t),warpPitch:LM(n)}}
+function MO(/** @type {Xen.SpectralGrid} */ e,t,n){e.restoreData(t.spectral),n?.(LM(t.warpTime),LM(t.warpPitch))}
 function gQ(e,t,n,r=.05){const a=Math.max(r,Math.min(t,n));return{startSec:Math.max(0,Math.min(n-a,e)),durationSec:a}}
 function tLe(e,t,n,r=2.2){const a=Math.max(.15,Math.min(n,t*r)),o=e+t*.5;return gQ(o-a*.5,a,n,.15)}
 async function FLe(){if(typeof indexedDB>"u")return;const e=await em(BM,"Failed to load SyntheticForge workspace projects");CQ(e.map(RQ))}

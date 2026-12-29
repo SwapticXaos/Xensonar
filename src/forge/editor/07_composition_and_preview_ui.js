@@ -1056,7 +1056,7 @@ function uA(e) {
   }
 }
 const t6e = (e) => Math.max(0, Math.min(1, Number.isFinite(e) ? e : 0));
-function dA(e) {
+function dA(/** @type {import('../../ts/forge/previewMachine').PreviewMachineState} */ e) {
   switch (e.kind) {
     case "scheduled":
     case "prewarming":
@@ -1537,7 +1537,7 @@ function s6e(visible = true) {
     }, [])
   };
 }
-async function l6e(e) {
+async function l6e(/** @type {HTMLCanvasElement} */ e) {
   const t = await new Promise((r) => e.toBlob(r, "image/png"));
   if (!t) throw new Error("Could not prepare image after downscaling");
   const n = URL.createObjectURL(t);
@@ -1622,7 +1622,7 @@ function YK(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, o, i) {
   const { dx: s, dy: l, drawWidth: c, drawHeight: d } = u6e(n, r, o, i, a);
   (e.drawImage(t, s, l, c, d), e.restore());
 }
-function d6e(e, t, n, r, a) {
+function d6e(/** @type {Float32Array} */ e, t, n, r, a) {
   const o = (l, c) => {
       const d = Math.max(0, Math.min(t - 1, l)),
         p = Math.max(0, Math.min(n - 1, c));
@@ -1644,7 +1644,7 @@ function d6e(e, t, n, r, a) {
       o(r + 1, a + 1);
   return Math.sqrt(i * i + s * s) * 0.25;
 }
-function m6e(e, t, n, r, a) {
+function m6e(/** @type {Float32Array} */ e, t, n, r, a) {
   let o = 0,
     i = 0;
   for (let s = -1; s <= 1; s++)
@@ -1996,7 +1996,7 @@ function Xk(e) {
       .replace(/^-+|-+$/g, "") || "spectral-material"
   );
 }
-function Yk(e, t, n) {
+function Yk(/** @type {Blob} */ e, t, n) {
   const r = URL.createObjectURL(e);
   DV(r, e, t, n);
   const a = document.createElement("a");
@@ -2125,7 +2125,7 @@ function A6e(e) {
  * If the current machine happens to supply a Fretless timbre it rides along as an
  * optional extra; otherwise the notes carry none and the receiving track's
  * instrument plays them (same as Scattered). */
-function __xenSfmlFieldChoice(state, snapshot, options = {}) {
+function __xenSfmlFieldChoice(/** @type {Xen.ForgeWorkspace} */ state, snapshot, options = {}) {
   const machineId = state.carrierIntegralSelection?.machineId ?? null;
   let timbre = null;
   if (machineId)
@@ -2154,7 +2154,7 @@ function __xenSfmlFieldChoice(state, snapshot, options = {}) {
     }
   return { machineId: timbre ? machineId : null, timbre, fallback: false, reason: null };
 }
-function __xenForgePinkPlan(state, selection, options = {}) {
+function __xenForgePinkPlan(/** @type {Xen.ForgeWorkspace} */ state, /** @type {import('../../ts/forge/forgeState').NavigatorSelection | null} */ selection, options = {}) {
   if (selection)
     return {
       detail: null,
@@ -2177,7 +2177,7 @@ function __xenForgePinkPlan(state, selection, options = {}) {
   return {
     request: null,
     detail: {
-      carrierProjectId: state.selectedProjectId ?? null,
+      carrierProjectId: /** @type {any} */ (state).selectedProjectId ?? null,
       carrierRevision: state.renderVersion ?? null,
       machineId: field.machineId ?? "carrier-geometry",
       sourcePrism: label,
@@ -2244,7 +2244,7 @@ function __xenSfmlPreflightContract(e) {
           : "Audio Paint variant is unavailable."
       };
 }
-function __xenSfmlDirectAvailability(state, selection) {
+function __xenSfmlDirectAvailability(/** @type {Xen.ForgeWorkspace} */ state, /** @type {import('../../ts/forge/forgeState').NavigatorSelection | null} */ selection) {
   const off = (reason) => ({ ready: false, reason }),
     on = () => ({ ready: true, reason: null });
   let plan = null,
@@ -2288,7 +2288,7 @@ function __xenSfmlDirectAvailability(state, selection) {
     grained: raw
   });
 }
-async function __xenForgePinkRender(state, plan, options = {}) {
+async function __xenForgePinkRender(/** @type {Xen.ForgeWorkspace} */ state, plan, options = {}) {
   // The currently active hearing is captured by __f333ExportCurrent at Send time.
   // Rendering may prepare Donor, but must not silently become Basic Synth.
   return {
@@ -2363,16 +2363,16 @@ const __XenSFMLP8 = (() => {
     "stampFlipX",
     "stampFlipY"
   ];
-  const capture = (state, selection) => ({
+  const capture = (/** @type {Xen.ForgeWorkspace} */ state, /** @type {import('../../ts/forge/forgeState').NavigatorSelection | null} */ selection) => ({
     values: fields.map((key) => state?.[key]),
     selection,
     pitchSemis: __f3565PitchSemis()
   });
-  const matches = (snapshot, state, selection) =>
+  const matches = (snapshot, /** @type {Xen.ForgeWorkspace} */ state, /** @type {import('../../ts/forge/forgeState').NavigatorSelection | null} */ selection) =>
     snapshot.selection === selection &&
     snapshot.pitchSemis === __f3565PitchSemis() &&
     fields.every((key, index) => snapshot.values[index] === state?.[key]);
-  const make = (entryId, detail, state) => ({
+  const make = (entryId, detail, /** @type {Xen.ForgeWorkspace} */ state) => ({
     schemaVersion: 1,
     transferId: crypto.randomUUID(),
     entryId,

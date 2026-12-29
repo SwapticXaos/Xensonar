@@ -1030,7 +1030,7 @@ function __xenLoopBarPeaks(/** @type {AudioBuffer} */ buffer, source, n = 720) {
    the wrap of the loop and every audio/silence seam would be a jump = a click. Raised-cosine fade (first / last sample exactly 0) over the copied audio, in place, once per edit (cold, not in the audio thread).
    Not for an unedited loop (front = back = 0: the original plays as recorded). */
 const __XEN_LOOP_SEAM_SEC = 0.005;
-function __xenRackSeamFade(left, right, from, length, rate) {
+function __xenRackSeamFade(/** @type {Float32Array} */ left, /** @type {Float32Array} */ right, from, length, rate) {
   const f = Math.min(Math.max(2, Math.round(__XEN_LOOP_SEAM_SEC * rate)), length >> 1);
   if (f < 2) return 0;
   for (let i = 0; i < f; i++) {

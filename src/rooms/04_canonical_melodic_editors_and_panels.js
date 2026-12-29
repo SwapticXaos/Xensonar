@@ -957,7 +957,7 @@ function M7e({
     ]
   });
 }
-function w7e(e, t) {
+function w7e(/** @type {Float32Array} */ e, t) {
   if (e.length === 0 || t <= 0) return new Float32Array(t);
   const n = new Float32Array(t);
   for (let r = 0; r < t; r += 1) {
@@ -1320,7 +1320,7 @@ function E7e(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
       !!t &&
       !!nodalFindInstrument(
         yW(
-          e.tracks.find((track) => track.id === t.trackId),
+            /** @type {Xen.ComposerTrack} */ (e.tracks.find((track) => track.id === t.trackId)),
           t
         ),
         e

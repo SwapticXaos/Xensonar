@@ -368,7 +368,7 @@ class a6 {
       t.every((n) => n instanceof Float32Array && n.length === this.buffer.length && TA(n))
     );
   }
-  submitBank(t, n) {
+  submitBank(/** @type {Float32Array[]} */ t, n) {
     const r = t.map((a) => a.buffer);
     (n &&
       r.push(
@@ -588,10 +588,10 @@ function One(e) {
 function i6(e) {
   return __XenTs_grainSyncAndDiagnostics.createStreamingGrainPlan(e);
 }
-function _ne(e, t, n, r) {
+function _ne(/** @type {import('../../ts/runtime/grainSyncAndDiagnostics').StreamingGrainPlan} */ e, t, n, r) {
   return __XenTs_grainSyncAndDiagnostics.solveStreamingGrainStep(e, t, n, r);
 }
-function zne(e, t, n, r, a, o, i) {
+function zne(e, t, /** @type {import('../../ts/runtime/grainSyncAndDiagnostics').StreamingGrainPlan} */ n, r, a, o, i) {
   return __XenTs_grainSyncAndDiagnostics.fillStreamingGrainEnvelope(e, t, n, r, a, o, i);
 }
 const s6 = __XenTs_grainSyncAndDiagnostics.GRAIN_HANN_WINDOW_160,
@@ -697,7 +697,7 @@ function Qne(e) {
 function Une(e, t) {
   return __XenTs_grainSyncAndDiagnostics.sampleCurveLinear(e, t);
 }
-function u6(e, t, n) {
+function u6(/** @type {import('../../ts/runtime/localFieldCurves').LocalFieldState} */ e, t, n) {
   return __XenTs_grainSyncAndDiagnostics.sampleLocalFieldCurveClamped(e, t, n);
 }
 function Kne(e) {
@@ -749,7 +749,7 @@ function Kne(e) {
     (G.start(E, _, W), G.stop(Math.min(o + 0.03, E + N + 0.02)), f?.(G), f?.(j));
   }
 }
-function $F(e, t, n, r, a) {
+function $F(/** @type {GainNode} */ e, t, n, r, a) {
   const o = t
     .map((f) => (f ? $p(Zr(f), "dynamic-fade") : null))
     .filter((f) => !!f && f.enabled && !f.bypassed);
@@ -776,7 +776,7 @@ function $F(e, t, n, r, a) {
 function d6(e, t) {
   return __XenTs_grainSyncAndDiagnostics.sampleCurveUnitLinear(e, t);
 }
-function m6(e, t, n) {
+function m6(/** @type {import('../../ts/runtime/localFieldCurves').LocalFieldState} */ e, t, n) {
   return __XenTs_grainSyncAndDiagnostics.sampleLocalFieldCurveMasked(e, t, n);
 }
 function Aw(e, t) {
@@ -858,7 +858,7 @@ const tre = () => !1,
       connected: e.state === "ready" && e.destination !== null
     }))
   });
-function rre(e, t, n) {
+function rre(/** @type {AudioContext} */ e, t, n) {
   return !1;
 }
 const ore = `var B=Object.defineProperty;var w=(t,s,n)=>s in t?B(t,s,{enumerable:!0,configurable:!0,writable:!0,value:n}):t[s]=n;var i=(t,s,n)=>w(t,typeof s!="symbol"?s+"":s,n);var e={version:0,id:1,routes:2,start:3,peakAt:4,releaseAt:5,stop:6,floor:7,peak:8,attackSlope:9,mode:10,decayFactor:11,floorAt:12,decaySeed:13,phaseStep:14,table:15,filters:16,cost:17,sentFrame:18,coefficients:20};function T(t){return t instanceof Float32Array&&t.length===782718&&t.byteOffset===0&&t.buffer.byteLength===3130872}function g(t){if(t.length!==40||t[e.version]!==1)return!1;for(let s=0;s<t.length;s++)if(!Number.isFinite(t[s]))return!1;return Number.isSafeInteger(t[e.id])&&t[e.id]>0&&Number.isInteger(t[e.routes])&&t[e.routes]>0&&t[e.routes]<2**16&&t[e.start]>=0&&t[e.peakAt]>t[e.start]&&t[e.releaseAt]>=t[e.peakAt]&&t[e.stop]>t[e.releaseAt]&&t[e.stop]-t[e.start]<=192e3*5&&t[e.floor]>0&&t[e.floor]<=t[e.peak]&&t[e.peak]<=4&&(t[e.mode]===1||t[e.mode]===2)&&t[e.decayFactor]>0&&t[e.decayFactor]<=1&&t[e.floorAt]>=t[e.releaseAt]&&t[e.floorAt]<=t[e.stop]&&t[e.phaseStep]>0&&t[e.phaseStep]<.5&&Number.isInteger(t[e.table])&&t[e.table]>=0&&t[e.table]%2049===0&&t[e.table]+2049<=782718&&Number.isInteger(t[e.filters])&&t[e.filters]>=1&&t[e.filters]<=3&&t[e.cost]===t[e.filters]}var b=class{constructor(s){this.sampleRate=s;i(this,"bank",null);i(this,"records",Array.from({length:64},()=>new Float64Array(40)));i(this,"states",Array.from({length:64},()=>new Float64Array(6)));i(this,"phases",new Float64Array(64));i(this,"decay",new Float64Array(64));i(this,"decaying",new Uint8Array(64));i(this,"active",new Uint8Array(64));i(this,"cutActive",new Uint8Array(64));i(this,"cutRemaining",new Uint16Array(64));i(this,"cutFadeLength",Math.max(96,Math.round(s*.004)));i(this,"scratch",new Float32Array(512));i(this,"activeCount",0);i(this,"filterCost",0);i(this,"lastCommand",0);i(this,"renderFrame",0);i(this,"expectedContextFrame",null);i(this,"fault",null);i(this,"onEnded",()=>{})}load(s){return this.bank||!T(s)?!1:(this.bank=s,!0)}arm(s,n){if(!this.bank||this.fault)return"not-ready";if(!g(s)||s[e.stop]-s[e.start]>this.sampleRate*5)return"record";if(s[e.id]<=this.lastCommand)return"duplicate";if(this.lastCommand=s[e.id],Math.ceil(s[e.start])<n)return"late-attack";if(this.activeCount>=64||this.filterCost+s[e.cost]>96)return"pool-full";for(let o=0;o<this.active.length;o++)if(!this.active[o]){let a=this.records[o];a.set(s);let c=this.renderFrame-n;return a[e.start]+=c,a[e.peakAt]+=c,a[e.releaseAt]+=c,a[e.stop]+=c,a[e.floorAt]+=c,this.states[o].fill(0),this.phases[o]=0,this.decaying[o]=0,this.decay[o]=a[e.decaySeed],this.cutActive[o]=0,this.cutRemaining[o]=0,this.active[o]=1,this.activeCount++,this.filterCost+=a[e.cost],null}return"pool-full"}finish(s,n){this.active[s]&&(this.active[s]=0,this.cutActive[s]=0,this.cutRemaining[s]=0,this.activeCount--,this.filterCost-=this.records[s][e.cost],this.onEnded(this.records[s][e.id],n))}cut(t){for(let n=0;n<this.active.length;n++)if(this.active[n]&&this.records[n][e.id]===t){if(this.cutActive[n])break;if(this.records[n][e.start]>this.renderFrame){this.finish(n,"key-up-cut");break}this.cutActive[n]=1,this.cutRemaining[n]=this.cutFadeLength;break}}resetVoices(s){for(let n=0;n<this.active.length;n++)this.finish(n,s)}stop(s="stop"){this.resetVoices(s),this.bank=null}render(s,n){/* LIVE-GF-01: indexed loops only; closures/iterators here allocated ~2.3 KB per quantum (GC on the audio thread) */for(let l=0;l<n.length;l++){let r=n[l];for(let q=0;q<r.length;q++)r[q].fill(0)}let o=n[0]?.[0]?.length??0;if(!o)return;let bad=o>512;for(let l=0;l<n.length&&!bad;l++){let r=n[l];for(let q=0;q<r.length;q++)if(r[q].length!==o){bad=!0;break}}if(bad){this.fault="quantum",this.stop("fault");return}if(this.expectedContextFrame!==null&&s!==this.expectedContextFrame){let l=s-this.expectedContextFrame;this.activeCount&&Math.abs(l)>Math.ceil(this.sampleRate*.05)&&this.resetVoices("clock-reset")}this.expectedContextFrame=s+o;let a=this.renderFrame;if(this.renderFrame+=o,!this.bank||this.fault||this.activeCount===0)return;let c=this.bank;for(let l=0;l<this.active.length;l++){if(!this.active[l])continue;let r=this.records[l],m=this.states[l],L=Math.max(0,Math.ceil(r[e.start])-a),C=Math.min(o,Math.ceil(r[e.stop])-a);if(C<=0){this.finish(l,"ended");continue}if(L>=C)continue;let P=this.phases[l],_=this.decay[l],S=r[e.table],x=r[e.phaseStep],O=r[e.filters];for(let p=L;p<C;p++){let E=a+p,h=P*2048,I=h|0,N=h-I,A=c[S+I]+(c[S+I+1]-c[S+I])*N;P+=x,P>=1&&(P-=1);for(let u=0;u<O;u++){let f=e.coefficients+u*5,R=u*2,M=r[f]*A+m[R];m[R]=r[f+1]*A-r[f+3]*M+m[R+1],m[R+1]=r[f+2]*A-r[f+4]*M,A=Math.fround(M)}let y;if(E<r[e.peakAt]?y=r[e.floor]+(E-r[e.start])*r[e.attackSlope]:E<r[e.releaseAt]?y=r[e.peak]:(this.decaying[l]=1,y=r[e.mode]===2&&E>=r[e.floorAt]?r[e.floor]:_,_=r[e.mode]===1?r[e.floor]+(_-r[e.floor])*r[e.decayFactor]:_*r[e.decayFactor]),A*=y,this.cutActive[l]&&(this.cutRemaining[l]>0?(A*=this.cutRemaining[l]/this.cutFadeLength,this.cutRemaining[l]--):A=0),!Number.isFinite(A)){this.fault="nonfinite-render",this.stop("fault");for(let u of n)for(let f of u)f.fill(0);return}this.scratch[p]=A}this.phases[l]=P,this.decay[l]=_;let v=r[e.routes],k=0;for(;v;){if(v&1){let p=n[k];if(p)for(let q=0;q<p.length;q++){let E=p[q],W=this.scratch;for(let h=L;h<C;h++)E[h]+=W[h]}}v>>>=1,k++}this.cutActive[l]&&this.cutRemaining[l]===0?this.finish(l,"key-up-cut"):a+o>=Math.ceil(r[e.stop])&&this.finish(l,"ended")}}};var F=class extends AudioWorkletProcessor{constructor(n){super(n);i(this,"core",new b(sampleRate));i(this,"session");i(this,"stopped",!1);i(this,"ready",!1);i(this,"faultSent",!1);this.session=n?.processorOptions?.session,this.core.onEnded=(o,a)=>this.send({type:"ended",id:o,reason:a}),this.port.onmessage=o=>{let a=o.data;if(!(!a||a.session!==this.session||this.stopped)){if(a.type==="stop"){this.stopped=!0,this.ready=!1,this.core.stop(),this.port.onmessage=null,this.send({type:"released"});return}if(a.type==="load"&&!this.ready&&T(a.bank))this.ready=this.core.load(a.bank),this.ready&&this.send({type:"ready"});else if(a.type==="cut"&&this.ready&&Number.isSafeInteger(a.id)&&a.id>0)this.core.cut(a.id);else if(a.type==="arm"&&a.record instanceof ArrayBuffer&&a.record.byteLength===320){let c=new Float64Array(a.record),l=c[e.id],r=this.ready?this.core.arm(c,currentFrame):"not-ready";this.send({type:"consumed",id:l,reason:r==="duplicate"?"duplicate":r,record:a.record},[a.record])}}}}send(n,o=[]){this.port.postMessage({...n,session:this.session},o)}process(n,o){if(this.stopped)return!1;try{this.core.render(currentFrame,o)}catch{this.core.fault="render-error",this.core.stop("fault");for(let a of o)for(let c of a)c.fill(0)}return this.core.fault&&!this.faultSent&&(this.faultSent=!0,this.ready=!1,this.send({type:"fault",reason:this.core.fault})),!0}};registerProcessor("xensonar-particle-resident-v1",F);export{F as ParticleResidentProcessor};
@@ -899,7 +899,7 @@ const ore = `var B=Object.defineProperty;var w=(t,s,n)=>s in t?B(t,s,{enumerable
     sentFrame: 18,
     coefficients: 20
   };
-function mre(e, t, n, r) {
+function mre(/** @type {Float64Array} */ e, t, n, r) {
   const a = Math.min(r * 0.5, Math.max(0, n.frequency));
   if (a === 0 || a === r * 0.5) {
     const d = n.type === "lowpass" ? a > 0 : n.type === "highpass" ? a === 0 : !1;
@@ -925,7 +925,7 @@ function pre(e, t, n) {
   const a = Math.min(YP, Math.max(1, Math.floor((n * 0.5) / t)));
   return Gx * (1 + r * YP + a - 1);
 }
-function hre(e, t, n, r, a, o) {
+function hre(/** @type {Float64Array} */ e, t, n, r, a, o) {
   e.fill(0);
   const i = r.envelope;
   ((e[Nt.version] = 1),
@@ -954,7 +954,7 @@ function hre(e, t, n, r, a, o) {
     (e[Nt.sentFrame] = o * a),
     r.filters.forEach((c, d) => mre(e, Nt.coefficients + d * 5, c, a)));
 }
-function gre(e) {
+function gre(/** @type {Float64Array} */ e) {
   if (e.length !== h6 || e[Nt.version] !== 1) return !1;
   for (let t = 0; t < e.length; t++) if (!Number.isFinite(e[t])) return !1;
   return (
@@ -1017,7 +1017,7 @@ const yre = () => !0,
       nativeNodesAvoided: e.nativeNodesAvoided
     }))
   });
-function vre(e) {
+function vre(/** @type {BaseAudioContext} */ e) {
   let t = g2.get(e);
   return (
     t || ((t = jF(e, ore, "Particle Resident")), g2.set(e, t), t.catch(() => g2.delete(e))),
@@ -1025,7 +1025,7 @@ function vre(e) {
   );
 }
 class Are {
-  constructor(t, n) {
+  constructor(/** @type {BaseAudioContext} */ t, n) {
     ((this.ctx = t),
       (this.credit = n),
       JP.add(this),
@@ -1515,7 +1515,7 @@ function Ire(e = new Date()) {
 function Ere(e) {
   return __XenTs_grainSyncAndDiagnostics.buildStoredZipArchive(e);
 }
-function Fre(e) {
+function Fre(/** @type {any[]} */ e) {
   return __XenTs_grainSyncAndDiagnostics.formatDiagnosticEventLog(e);
 }
 function Tre() {

@@ -227,7 +227,7 @@ function RUe({ initialProxyBaselineSnapshot: e, spectralWidth: t }) {
     r = P.useRef(null),
     a = P.useRef(null),
     [o, i] = P.useState(0),
-    s = (p, f) => {
+    s = (/** @type {Float32Array | null} */ p, /** @type {Float32Array | null} */ f) => {
       ((r.current = p && p.length === t ? p : null),
         (a.current = f && f.length === t ? f : null),
         i((b) => b + 1));
@@ -252,7 +252,7 @@ function RUe({ initialProxyBaselineSnapshot: e, spectralWidth: t }) {
     }
   };
 }
-function CUe(e, t, n, r) {
+function CUe(e, /** @type {Xen.LoopComposer} */ t, n, r) {
   if (!e) return null;
   const a = e.getBoundingClientRect(),
     o = tD(t);
@@ -267,7 +267,7 @@ function CUe(e, t, n, r) {
     rectWidth: Math.max(1, a.width)
   };
 }
-function kUe(e, t, n) {
+function kUe(e, /** @type {Xen.LoopComposer} */ t, n) {
   if (!e) return null;
   const r = e.getBoundingClientRect(),
     a = tD(t),
@@ -285,7 +285,7 @@ function kUe(e, t, n) {
     rectWidth: Math.max(1, r.width)
   };
 }
-function PUe(e, t, n) {
+function PUe(/** @type {Xen.LoopComposer} */ e, t, n) {
   const a = ((n - t.pointerStartX) / Math.max(1, t.rectWidth)) * t.totalUnits;
   if (t.mode === "move") {
     vx(e, t.startUnit + a, t.visibleUnits);
@@ -299,7 +299,7 @@ function PUe(e, t, n) {
   const o = Math.max(t.startUnit + 8, Math.min(t.totalUnits, t.endUnit + a));
   vx(e, t.startUnit, o - t.startUnit);
 }
-function IUe(e, t, n, r) {
+function IUe(e, /** @type {Xen.LoopComposer} */ t, n, r) {
   if (!e) return null;
   const a = e.getBoundingClientRect(),
     o = rD(t);
@@ -314,7 +314,7 @@ function IUe(e, t, n, r) {
     rectHeight: Math.max(1, a.height)
   };
 }
-function EUe(e, t, n) {
+function EUe(e, /** @type {Xen.LoopComposer} */ t, n) {
   if (!e) return null;
   const r = e.getBoundingClientRect(),
     a = rD(t),
@@ -333,7 +333,7 @@ function EUe(e, t, n) {
     rectHeight: Math.max(1, r.height)
   };
 }
-function FUe(e, t, n) {
+function FUe(/** @type {Xen.LoopComposer} */ e, t, n) {
   const a = ((n - t.pointerStartY) / Math.max(1, t.rectHeight)) * t.totalLines;
   if (t.mode === "move") {
     By(e, t.startLine - a, t.visibleLines);
@@ -471,7 +471,7 @@ function TUe(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) 
 function LUe(e) {
   return Math.max(0, Math.min(1, e));
 }
-function BUe(e, t, n) {
+function BUe(/** @type {Xen.LoopComposer} */ e, t, n) {
   const r = Xa(e),
     a = Math.max(1, Math.min(12, e.zoom * n)),
     o = Math.max(8, Math.min(r, r / Math.max(1, a))),
@@ -482,7 +482,7 @@ function BUe(e, t, n) {
 /* XEN-SCATTERED-TIME-01 BEGIN */
 // The Scattered projection is a coherent figure while its pitch anchor is pending.
 // Capture original positions once; preserve sub-grid timings and all note identities.
-function __xenScatteredPendingTimeFigure(composer, selected, pointerClientX, pixelPerUnit) {
+function __xenScatteredPendingTimeFigure(/** @type {Xen.LoopComposer} */ composer, /** @type {Xen.ComposerNote} */ selected, pointerClientX, pixelPerUnit) {
   if (
     selected?.pendingPitchAnchor &&
     selected.pendingGroup &&

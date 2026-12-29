@@ -179,7 +179,7 @@ function createNodalInstrumentModel() {
     }
     return result.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b), "en"));
   }
-  function upgrade(input) {
+  function upgrade(/** @type {Xen.NodalInstrument} */ input) {
     const old = normalize(input);
     if (old.schemaVersion === 2) return old;
     return normalize({
@@ -192,7 +192,7 @@ function createNodalInstrumentModel() {
   }
   // Fourier-limited banks are compiled on the editor thread, then transferred
   // with the immutable plan. No table creation or trigonometric build in Worklet.
-  function waveBank(wave, richness, role, strength) {
+  function waveBank(wave, richness, /** @type {import('../ts/nodal/instrument').NodalRole} */ role, strength) {
     const key = JSON.stringify([wave, richness, role, strength]);
     if (waveCache.has(key)) return waveCache.get(key);
     const size = 1024,
@@ -575,7 +575,7 @@ function createNodalInstrumentModel() {
       vectors: v.map((_, k) => v[Math.floor(k / n) * n + order[k % n]])
     };
   }
-  function compile(input) {
+  function compile(/** @type {Xen.NodalInstrument} */ input) {
     const instrument = normalize(input);
     const resolver =
       typeof resolveNodalArticulationFields === "function" ? resolveNodalArticulationFields : null;

@@ -546,7 +546,7 @@ function __audioCarrierAnalyze(/** @type {Xen.SourceAsset | null | undefined} */
     errorMessage: "Audioanalyse fehlgeschlagen."
   });
 }
-function __audioCarrierDocument(result, material) {
+function __audioCarrierDocument(result, /** @type {Xen.MaterialExport} */ material) {
   const duration = result.durationSec,
     reference = Math.max(40, material.bpm || 108),
     baseBeats = Math.max(1, material.beatsPerBar || 4);
@@ -1096,7 +1096,7 @@ function G_(/** @type {Xen.SourceAsset} */ e, t, n) {
     f = Math.sqrt(Math.max(1e-8, c / d));
   return qM(1 - p / Math.max(0.02, f * 1.15));
 }
-function V_(e, t, n) {
+function V_(/** @type {Float32Array} */ e, t, n) {
   const r = Math.max(0, t - n),
     a = Math.min(e.length, t + n);
   if (a <= r) return 0;
@@ -1309,7 +1309,7 @@ function lGe({
       [s]
     ),
     O = P.useCallback(
-      async (J, { fromEditor = false } = {}) => {
+      async (/** @type {File} */ J, { fromEditor = false } = {}) => {
         __ForgeDonorRoutingF317.cancel();
         const sourceAdapter = fromEditor ? rVe : F;
         if (!sourceAdapter?.loadFromFile)

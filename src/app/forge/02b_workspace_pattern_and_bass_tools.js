@@ -43,7 +43,7 @@ function $n(/** @type {Xen.LoopComposer} */ e) {
 function Bo(e, t) {
   return e.tracks.find((n) => n.id === t) ?? e.tracks[0];
 }
-function XL(e, t, n, r, a) {
+function XL(/** @type {Xen.LoopComposer} */ e, t, n, r, a) {
   return e.notes
     .filter((o) => wa(e, o) === t && n >= cn(e, o) && n < cn(e, o) + yr(e, o))
     .sort((o, i) => {
@@ -60,7 +60,7 @@ function XL(e, t, n, r, a) {
       return yr(e, o) !== yr(e, i) ? yr(e, o) - yr(e, i) : cn(e, o) - cn(e, i);
     });
 }
-function uE(e, t, n) {
+function uE(/** @type {Xen.LoopComposer} */ e, t, n) {
   return XL(e, t, n).length;
 }
 function dE(e) {
@@ -71,13 +71,13 @@ function dE(e) {
     endChannelIndex: Math.max(e.anchorChannelIndex, e.headChannelIndex)
   };
 }
-function T7(e, t, n) {
+function T7(/** @type {Xen.LoopComposer} */ e, /** @type {Xen.ComposerNote} */ t, n) {
   const r = wa(e, t);
   if (r < n.startChannelIndex || r > n.endChannelIndex) return !1;
   const a = cn(e, t);
   return a + yr(e, t) >= n.startUnit && a <= n.endUnit;
 }
-function L7(e, t, n = e.bars) {
+function L7(/** @type {Xen.LoopComposer} */ e, t, n = e.bars) {
   const r = x7(t),
     a = $n({ ...e, bars: Da(n) });
   return (
@@ -153,19 +153,19 @@ function tB(e) {
 function nB(e) {
   return __XenTs_melodicWorkspaceArchive.createLinkedToAPatternLinksMap(e);
 }
-function rB(e) {
+function rB(/** @type {Xen.LoopComposer} */ e) {
   return __XenTs_melodicWorkspaceArchive.buildPatternVariantsFromPresetBuilder(e, lR, cn);
 }
-function aB(e) {
+function aB(/** @type {Xen.LoopComposer} */ e) {
   return __XenTs_melodicWorkspaceArchive.buildUniformPatternVariantsFromComposer(e, cn);
 }
 function O7(e, t, n) {
   return __XenTs_melodicWorkspaceArchive.resolveEffectivePatternPresetId(e, t, n);
 }
-function KS(e, t, n, r) {
+function KS(e, t, n, /** @type {import('../../ts/runtime/melodicWorkspaceArchive').PatternPresetId} */ r) {
   return __XenTs_melodicWorkspaceArchive.resolveTrackPatternNotes(e, t, n, r);
 }
-function _7(e, t, n) {
+function _7(/** @type {Xen.LoopComposer} */ e, t, n) {
   return __XenTs_melodicWorkspaceArchive.applyPatternVariantsToComposer(e, t, n, $n, cn);
 }
 function hO(e, t) {
@@ -191,7 +191,7 @@ function z7(e) {
     ...__xenBuildBuiltinCompositionChoices()
   ];
 }
-function iB(e) {
+function iB(/** @type {Xen.LoopComposer} */ e) {
   const t = $n(e);
   return (
     (t.notes = []),
@@ -1325,7 +1325,7 @@ class ph {
       (this.grainData = new Float32Array(t * n)),
       this.grainData.fill(0.5));
   }
-  sampleBilinear(t, n, r, a, o, i = 0) {
+  sampleBilinear(/** @type {Float32Array} */ t, n, r, a, o, i = 0) {
     if (a < 0 || a >= n || o < 0 || o >= r) return i;
     const s = Math.floor(a),
       l = Math.floor(o),

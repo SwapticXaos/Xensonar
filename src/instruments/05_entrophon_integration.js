@@ -21,7 +21,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   });
 }
 
-function entrophonComposerSourceFields(composer) {
+function entrophonComposerSourceFields(/** @type {Xen.LoopComposer} */ composer) {
   if (!composer?.entrophonInstruments) return {};
   const entries = Object.entries(composer.entrophonInstruments);
   if (entries.length > 48) throw new Error('Too many Entrophon instrument sources');
@@ -55,7 +55,7 @@ function beginEntrophonMelodicPreparation() {
   return __entrophonMelodicPrepAbort.signal;
 }
 
-function entrophonScheduleMelodic(ctx, destination, composer, note, track, start, stepSec, source, register) {
+function entrophonScheduleMelodic(/** @type {AudioContext} */ ctx, /** @type {GainNode} */ destination, composer, note, track, start, stepSec, source, register) {
   const prepared = source?.noteBuffers?.get(note.id);
   if (!prepared?.buffer) throw new Error('Entrophon note not prepared: ' + note.id);
   const player = ctx.createBufferSource();

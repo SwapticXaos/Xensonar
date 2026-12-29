@@ -652,7 +652,7 @@ function __xenRetireParticleTraffic(/** @type {Xen.Props<'nexusRefs' | 'nexusPar
   }
   Hhe(refs);
 }
-function HH(e) {
+function HH(/** @type {Xen.LiveAgent} */ e) {
   const t = e.lastAudioIntentHit ?? e.lastHit ?? 0;
   return Number.isFinite(t) ? t : 0;
 }

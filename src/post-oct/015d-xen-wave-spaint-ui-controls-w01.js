@@ -12,8 +12,8 @@
       if (!canvas || !ed.overlay) return;
       if (ed.keysOn && !this.keysOn) this.listenKeys(true);
       if (ed.scratchCanvas) this.bindScratchCanvas(ed.scratchCanvas);
-      if (!this.toolsEl) this.toolsEl = this.buildTools();
-      if (!this.bar) this.bar = this.buildParams();
+      if (!this.toolsEl) /** @type {HTMLDivElement | null} */ this.toolsEl = this.buildTools();
+      if (!this.bar) /** @type {HTMLDivElement | null} */ this.bar = this.buildParams();
       if (!this.layersDock) this.layersDock = this.buildLayersDock?.();
       const slot =
         canvas.parentElement?.querySelector("[data-xwe-spectral-tools-slot]") ||
@@ -87,8 +87,8 @@
         b.innerHTML = ICONS[icon];
         return b;
       };
-      this.zoomLabel = $("span", { class: "xwe-paint-zoom-label", "aria-live": "polite" });
-      this.loupeBtn = $("button", {
+      /** @type {HTMLSpanElement} */ this.zoomLabel = $("span", { class: "xwe-paint-zoom-label", "aria-live": "polite" });
+      /** @type {HTMLButtonElement} */ this.loupeBtn = $("button", {
         type: "button",
         class: "xwe-paint-tool",
         "data-xwe-loupe": "true",
@@ -122,7 +122,7 @@
         "aria-label": "Spectral paint",
         "data-xwe-paint-bar": "true"
       });
-      this.toolNameEl = $("span", { class: "xwe-paint-name" });
+      /** @type {HTMLSpanElement} */ this.toolNameEl = $("span", { class: "xwe-paint-name" });
       const ctx = $("div", { class: "xwe-paint-context" });
       const seg = (items, key, attr, label) => {
         const g = $("div", { class: "xwe-paint-seg", role: "group", "aria-label": label });
@@ -145,7 +145,7 @@
           );
         return g;
       };
-      this.brushModes = seg(
+      /** @type {HTMLDivElement} */ this.brushModes = seg(
         [
           ["paint", "Paint", "Adds energy where you paint (Tone: noise … tonal)"],
           ["boost", "Boost", "Raises what is already there (up to +24 dB)"]
@@ -154,7 +154,7 @@
         "data-xwe-brush-mode",
         "Brush mode"
       );
-      this.eraserModes = seg(
+      /** @type {HTMLDivElement} */ this.eraserModes = seg(
         [
           ["attenuate", "Attenuate", "Removes sound where you paint"],
           ["restore", "Restore", "Paints the edit back to the original audio"]
@@ -163,7 +163,7 @@
         "data-xwe-eraser-mode",
         "Eraser mode"
       );
-      this.morphModes = seg(MORPHS, "morphMode", "data-xwe-morph-mode", "Morph mode");
+      /** @type {HTMLDivElement} */ this.morphModes = seg(MORPHS, "morphMode", "data-xwe-morph-mode", "Morph mode");
       const pushModeBtn = this.morphModes.querySelector('[data-xwe-morph-mode="push"]');
       if (pushModeBtn) {
         pushModeBtn.dataset.xweBaseTitle =
@@ -233,12 +233,12 @@
         b.innerHTML = ic;
         morphAxes.append(b);
       }
-      this.morphAxes = morphAxes;
+      /** @type {HTMLDivElement} */ this.morphAxes = morphAxes;
       const reRenderOpt = () => {
         this.sync();
         if (this.session && this.dirty) this.scheduleRender(0);
       };
-      this.morphCrossSeg = $("div", {
+      /** @type {HTMLDivElement} */ this.morphCrossSeg = $("div", {
         class: "xwe-paint-seg",
         role: "group",
         "aria-label": "Space cross mode",
@@ -277,7 +277,7 @@
             text
           )
         );
-      this.starSpaceSeg = $("div", {
+      /** @type {HTMLDivElement} */ this.starSpaceSeg = $("div", {
         class: "xwe-paint-seg",
         role: "group",
         "aria-label": "Star Space mode",
@@ -311,13 +311,13 @@
             text
           )
         );
-      this.morphQualSeg = $("div", {
+      /** @type {HTMLDivElement} */ this.morphQualSeg = $("div", {
         class: "xwe-paint-seg",
         role: "group",
         "aria-label": "Morph quality options",
         "data-xwe-morph-qual-group": "true"
       });
-      this.morphFormantBtn = $(
+      /** @type {HTMLButtonElement} */ this.morphFormantBtn = $(
         "button",
         {
           type: "button",
@@ -332,7 +332,7 @@
         },
         "Formant"
       );
-      this.morphStnBtn = $(
+      /** @type {HTMLButtonElement} */ this.morphStnBtn = $(
         "button",
         {
           type: "button",
@@ -348,7 +348,7 @@
         "STN"
       );
       this.morphQualSeg.append(this.morphFormantBtn, this.morphStnBtn);
-      this.phaseModes = seg(
+      /** @type {HTMLDivElement} */ this.phaseModes = seg(
         [
           [
             "whisper",
@@ -365,7 +365,7 @@
         "data-xwe-phase-mode",
         "Phase mode"
       );
-      this.cloneModes = seg(
+      /** @type {HTMLDivElement} */ this.cloneModes = seg(
         [
           [
             "clone",
@@ -383,7 +383,7 @@
         "Clone mode"
       );
       /* CLONE-02 options (shown with Clone) */
-      this.cloneShapeSeg = seg(
+      /** @type {HTMLDivElement} */ this.cloneShapeSeg = seg(
         [
           ["brush", "Brush", "Brush: Alt-click a source point, then paint with the brush"],
           [
@@ -396,7 +396,7 @@
         "data-xwe-clone-shape",
         "Clone source shape"
       );
-      this.cloneAlignSeg = seg(
+      /** @type {HTMLDivElement} */ this.cloneAlignSeg = seg(
         [
           [
             "aligned",
@@ -418,7 +418,7 @@
         "data-xwe-clone-align",
         "Clone alignment"
       );
-      this.cloneAxisSeg = seg(
+      /** @type {HTMLDivElement} */ this.cloneAxisSeg = seg(
         [
           ["free", "Free", "Free: the copy is shifted in time and frequency"],
           [
@@ -436,7 +436,7 @@
         "data-xwe-clone-axis",
         "Clone axis"
       );
-      this.cloneBlendSeg = seg(
+      /** @type {HTMLDivElement} */ this.cloneBlendSeg = seg(
         [
           [
             "warp",
@@ -458,7 +458,7 @@
         "data-xwe-clone-blend",
         "Clone mix"
       );
-      this.cloneSnapBtn = $(
+      /** @type {HTMLButtonElement} */ this.cloneSnapBtn = $(
         "button",
         {
           type: "button",
@@ -473,7 +473,7 @@
         },
         "♪ Semitones"
       );
-      this.vowelSeg = seg(
+      /** @type {HTMLDivElement} */ this.vowelSeg = seg(
         Object.keys(VOWELS).map((v) => [
           v,
           v,
@@ -483,8 +483,8 @@
         "data-xwe-vowel",
         "Vowel"
       );
-      this.stampGroup = this.buildStampGroup();
-      this.gradSelect = $("select", {
+      /** @type {HTMLDivElement} */ this.stampGroup = this.buildStampGroup();
+      /** @type {HTMLSelectElement} */ this.gradSelect = $("select", {
         class: "xwe-paint-select",
         "data-xwe-grad-tool": "true",
         title: "Which effect the gradient lays down (with that tool's current settings)"
@@ -511,16 +511,16 @@
         if (this.gradTool === "donor") this.loadDonorLib();
         this.sync();
       });
-      this.tipGroup = this.buildTipGroup();
-      this.partialGroup = this.buildPartialGroup();
-      this.liveGridGroup = this.buildLiveGridGroup();
+      /** @type {HTMLDivElement} */ this.tipGroup = this.buildTipGroup();
+      /** @type {HTMLDivElement} */ this.partialGroup = this.buildPartialGroup();
+      /** @type {HTMLDivElement} */ this.liveGridGroup = this.buildLiveGridGroup();
       this.structureGroup =
         this.ed.buildStructureRibbon?.() ||
         $("div", { class: "xwe-paint-structure", "data-xwe-structure-group": "true" });
-      this.fxGroup = this.buildFxGroup();
-      this.extractGroup = this.buildExtractGroup();
-      this.donorGroup = this.buildDonorGroup();
-      this.rhythmGroup = this.buildRhythmGroup();
+      /** @type {HTMLDivElement} */ this.fxGroup = this.buildFxGroup();
+      /** @type {HTMLDivElement} */ this.extractGroup = this.buildExtractGroup();
+      /** @type {HTMLDivElement} */ this.donorGroup = this.buildDonorGroup();
+      /** @type {HTMLDivElement} */ this.rhythmGroup = this.buildRhythmGroup();
       this.cloneSnapBtn.classList.add("xwe-paint-seg");
       ctx.append(
         this.cloneModes,
@@ -674,11 +674,11 @@
             label
           )
         );
-      this.engineSeg = engine;
-      this.info = $("span", { class: "xwe-paint-info", "aria-live": "polite" });
+      /** @type {HTMLDivElement} */ this.engineSeg = engine;
+      /** @type {HTMLSpanElement} */ this.info = $("span", { class: "xwe-paint-info", "aria-live": "polite" });
       const act = $("div", { class: "xwe-paint-actions" });
-      this.paintActions = act;
-      this.layersBtn = $(
+      /** @type {HTMLDivElement} */ this.paintActions = act;
+      /** @type {HTMLButtonElement} */ this.layersBtn = $(
         "button",
         {
           type: "button",
@@ -691,7 +691,7 @@
         },
         "Layers (1)"
       );
-      this.reopenLayersBtn = $(
+      /** @type {HTMLButtonElement} */ this.reopenLayersBtn = $(
         "button",
         {
           type: "button",
@@ -704,7 +704,7 @@
         },
         "Reopen Layers"
       );
-      this.abBtn = $(
+      /** @type {HTMLButtonElement} */ this.abBtn = $(
         "button",
         {
           type: "button",
@@ -717,7 +717,7 @@
         },
         "A/B"
       );
-      this.undoBtn = $(
+      /** @type {HTMLButtonElement} */ this.undoBtn = $(
         "button",
         {
           type: "button",
@@ -727,7 +727,7 @@
         },
         "↶"
       );
-      this.redoBtn = $(
+      /** @type {HTMLButtonElement} */ this.redoBtn = $(
         "button",
         {
           type: "button",
@@ -737,7 +737,7 @@
         },
         "↷"
       );
-      this.clearBtn = $(
+      /** @type {HTMLButtonElement} */ this.clearBtn = $(
         "button",
         {
           type: "button",
@@ -746,7 +746,7 @@
         },
         "Clear"
       );
-      this.applyBtn = $(
+      /** @type {HTMLButtonElement} */ this.applyBtn = $(
         "button",
         {
           type: "button",
@@ -797,7 +797,7 @@
           formantLock: fm === "on" ? true : fm === "off" ? false : undefined
         };
       };
-      this.gridStatusBadge = $("button", {
+      /** @type {HTMLButtonElement} */ this.gridStatusBadge = $("button", {
         type: "button",
         class: "xwe-harmony-status xwe-livegrid-wb-btn",
         "data-xwe-live-grid-status": "true",
@@ -932,8 +932,8 @@
             "aria-pressed": "false",
             title: tip,
             onclick: () => {
-              if (this.gridMapMode) this.gridMapMode.value = pm;
-              if (this.gridVoicing) this.gridVoicing.value = pv;
+              if (this.gridMapMode) this.gridMapMode.value = /** @type {string} */ (pm);
+              if (this.gridVoicing) this.gridVoicing.value = /** @type {string} */ (pv);
               if (this.gridXenTimbre) this.gridXenTimbre.value = String(px);
               if (this.gridStrength) this.gridStrength.value = "100";
               this.stopGridPreview();
@@ -947,14 +947,14 @@
         presetBtns.push([b, pm, pv, px]);
         presetsRow.append(b);
       }
-      this.gridStrength = $("select", {
+      /** @type {HTMLSelectElement} */ this.gridStrength = $("select", {
         class: "xwe-paint-select",
         "data-xwe-live-grid-strength": "true",
         title: "How far the notes move onto the grid (100 % = exact)"
       });
       for (const v of [100, 75, 50, 25])
         this.gridStrength.append($("option", { value: String(v) }, v + " %"));
-      this.gridMapMode = $("select", {
+      /** @type {HTMLSelectElement} */ this.gridMapMode = $("select", {
         class: "xwe-paint-select",
         "data-xwe-live-grid-map": "true",
         title:
@@ -967,7 +967,7 @@
         ["lattice", "Spectral lattice (Full mix)"]
       ])
         this.gridMapMode.append($("option", { value: val }, lbl));
-      this.gridVoicing = $("select", {
+      /** @type {HTMLSelectElement} */ this.gridVoicing = $("select", {
         class: "xwe-paint-select",
         "data-xwe-live-grid-voicing": "true",
         title:
@@ -982,7 +982,7 @@
         ["tetradSpread", "+ 4th & Spread"]
       ])
         this.gridVoicing.append($("option", { value: val }, lbl));
-      this.gridRootSource = $("select", {
+      /** @type {HTMLSelectElement} */ this.gridRootSource = $("select", {
         class: "xwe-paint-select",
         "data-xwe-live-grid-root": "true",
         title:
@@ -1002,7 +1002,7 @@
         for (const [id, label] of values) el.append($("option", { value: id }, label));
         return el;
       };
-      this.gridContour = choice(
+      /** @type {HTMLSelectElement} */ this.gridContour = choice(
         "contour",
         "Natural moves the note centre and keeps bends. Steady corrects slow drift while retaining vibrato. Locked also corrects fast pitch changes within a note.",
         [
@@ -1011,7 +1011,7 @@
           ["locked", "Locked"]
         ]
       );
-      this.gridMaterial = choice(
+      /** @type {HTMLSelectElement} */ this.gridMaterial = choice(
         "material",
         "Full shifts the complete sound. Mix uses HPSS to separate sustained partials from percussive attacks and noise. Voice keeps the spectral envelope in place.",
         [
@@ -1020,7 +1020,7 @@
           ["voice", "Voice · keep formants"]
         ]
       );
-      this.gridXenTimbre = choice(
+      /** @type {HTMLSelectElement} */ this.gridXenTimbre = choice(
         "xentimbre",
         "Sethares Xen-Timbre: bends upper harmonics (2×, 3×, 4×…) of each voice onto the Live Room target tuning lattice for consonant xenharmonic timbre.",
         [
@@ -1029,7 +1029,7 @@
           ["1", "Xen-Grid (100 %)"]
         ]
       );
-      this.gridFormant = choice(
+      /** @type {HTMLSelectElement} */ this.gridFormant = choice(
         "formant",
         "Formant envelope preservation. Auto follows Sound (on for Voice). Keep formants locks vocal/instrument formants even in Mix · protect hits mode.",
         [
@@ -1065,7 +1065,7 @@
         w.append($("span", { class: "xwe-paint-label" }, lbl), el);
         return w;
       };
-      this.gridPreviewBtn = $(
+      /** @type {HTMLButtonElement} */ this.gridPreviewBtn = $(
         "button",
         {
           type: "button",
@@ -1083,7 +1083,7 @@
         },
         "▶ Preview"
       );
-      this.gridCompareBtn = $(
+      /** @type {HTMLButtonElement} */ this.gridCompareBtn = $(
         "button",
         {
           type: "button",
@@ -1100,8 +1100,8 @@
         "Original"
       );
       this.gridCompareBtn.disabled = true;
-      this.gridMapView = this.buildGridMap();
-      this.gridApplyBtn = $("button", {
+      /** @type {import('../ts/wave/editorAndPaint').GridMapElement} */ this.gridMapView = this.buildGridMap();
+      /** @type {HTMLButtonElement} */ this.gridApplyBtn = $("button", {
         type: "button",
         class: "xwe-paint-apply xwe-livegrid-apply",
         "data-xwe-live-grid": "true",
@@ -1115,7 +1115,7 @@
           )
       });
       this.gridApplyBtn.append($("span", { class: "xwe-chromatic-label" }, "Apply Live Room Grid"));
-      this.gridApplyElement = $("span", {
+      /** @type {HTMLSpanElement} */ this.gridApplyElement = $("span", {
         class: "xwe-livegrid-result xwe-hidden",
         "data-xwe-live-grid-result": "true",
         "aria-live": "polite"
@@ -1235,7 +1235,7 @@
     drawCurve() {
       const cv = this.curveCanvas;
       if (!cv) return;
-      const g = cv.getContext("2d"),
+      const g = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d")),
         W = cv.width,
         H = cv.height,
         c = this.curve,
@@ -1296,7 +1296,7 @@
         "aria-label": "FX brush",
         "data-xwe-fx-group": "true"
       });
-      this.fxSelect = $("select", {
+      /** @type {HTMLSelectElement} */ this.fxSelect = $("select", {
         class: "xwe-paint-select",
         "data-xwe-fx-type": "true",
         title: "Effect or full Offline Effect Chain that the brush paints"
@@ -1309,7 +1309,7 @@
         this.sync();
         this.prewarmFx();
       });
-      this.fxParamsEl = $("span", { class: "xwe-paint-fxparams" });
+      /** @type {HTMLSpanElement} */ this.fxParamsEl = $("span", { class: "xwe-paint-fxparams" });
       g.append(this.fxSelect, this.fxParamsEl);
       return g;
     }
@@ -1367,8 +1367,8 @@
     chainSignature(type) {
       const ed = this.ed,
         nodes = ed?.nodes || [];
-      const rawList =
-        type === "__stage__" ? (ed?.currentNode() ? [ed.currentNode()] : nodes.slice(-1)) : nodes;
+      const rawList = /** @type {import('../ts/wave/editorAndPaint').WaveEffectNode[]} */ (
+        type === "__stage__" ? (ed?.currentNode() ? [ed.currentNode()] : nodes.slice(-1)) : nodes);
       const eqBridge = root.__XenWaveOfflineEQ;
       return JSON.stringify({
         bp: !!ed?.bypass,
@@ -1609,7 +1609,7 @@
       if (!need.length) return null;
       return Promise.all(need.map((t) => this.computeWet(s, t))).then((r) => r.every(Boolean));
     }
-    computeWet(s, type) {
+    computeWet(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s, type) {
       const key = this.fxKey(type);
       if (s.wetJobs[type]?.key === key) return s.wetJobs[type].p;
       const d = root.__XenWaveDSPW01,
@@ -1692,8 +1692,8 @@
               b: s.b
             });
           else {
-            s.analysis.wets = s.analysis.wets || {};
-            s.analysis.wets[type] = P().analyze(ex, s.sr, s.a, s.b);
+            /** @type {any} */ (s.analysis).wets = /** @type {any} */ (s.analysis).wets || {};
+            /** @type {any} */ (s.analysis).wets[type] = P().analyze(ex, s.sr, s.a, s.b);
           }
           /* the wet excerpt, placed in the song by __specOffset / __specFrames, so liveImage() shows the REAL spectral effect while painting
       (SPAINT-MEM-01: no full-song copy per FX type any more — the spectrogram reads the excerpt in place) */
@@ -1739,8 +1739,9 @@
     }
     /* ---------- KEY-GRID-01: Apply Live Room Grid (the Live Room's grid onto one song part, root from the song) ---------- */
     /** the range to transform: the purple mask (the whole file with a caret), at most ONE song part — the part with the largest overlap */
+    /** @returns {import('../ts/wave/editorAndPaint').GridMapElement} */
     buildGridMap() {
-      const panel = $("div", { class: "xwe-grid-map", "data-xwe-grid-map-view": "true" });
+      const panel = /** @type {import('../ts/wave/editorAndPaint').GridMapElement} */ ($("div", { class: "xwe-grid-map", "data-xwe-grid-map-view": "true" }));
       const canvas = $("canvas", {
         width: 1600,
         height: 120,
@@ -1758,7 +1759,7 @@
         index = clamp(i, 0, points.length - 1);
         const p = points[index];
         if (!p) return;
-        const ctx = canvas.getContext("2d");
+        const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
         ctx.clearRect(0, 0, 1600, 120);
         for (const q of points) {
           ctx.fillStyle = q === p ? "#fff" : "#94a3b8";
@@ -1865,7 +1866,7 @@
       }
       return { a, b, note };
     }
-    async playPreviewBuffer(channels, sr, onEnded, original = null) {
+    async playPreviewBuffer(channels, sr, onEnded, /** @type {Float32Array[] | null} */ original = null) {
       const AC = root.AudioContext || root.webkitAudioContext;
       if (!AC) return null;
       const wasCold = !this.ed.audioContext || this.ed.audioContext.state !== "running";
@@ -2109,7 +2110,7 @@
         this.engine
       ].join("|");
     }
-    async computeLiveGrid(out, strength, opts, abort, forPreview) {
+    async computeLiveGrid(out, strength, opts, /** @type {AbortController} */ abort, forPreview) {
       const ed = this.ed,
         doc = ed.doc,
         show = (t) => {
@@ -2329,8 +2330,8 @@
       const doc = ed.doc,
         abort = new AbortController(),
         gTok = (this.gridPreviewToken = (this.gridPreviewToken || 0) + 1);
-      this.gridJob = abort;
-      this.gridDoc = doc;
+      /** @type {AbortController | null} */ this.gridJob = abort;
+      /** @type {Xen.WaveDocument} */ this.gridDoc = doc;
       const pBtn = ed.gridPreviewButton;
       if (pBtn) {
         pBtn.textContent = "Cancel";
@@ -2475,7 +2476,7 @@
         if (lab) lab.textContent = label;
       }
     }
-    runGridWorker(msg, signal, onProgress) {
+    runGridWorker(msg, /** @type {AbortSignal} */ signal, onProgress) {
       return new Promise((resolve, reject) => {
         const body =
           "self.onmessage=function(e){const d=e.data;try{const r=P.retuneRange(d.excerpt,d.sr,d.a,d.b,d.grid,{strength:d.strength,mapMode:d.mapMode,spread:d.spread,addVoice:d.addVoice,contour:d.contour,material:d.material,xenTimbre:d.xenTimbre,formantLock:d.formantLock,engine:d.engine,onProgress:function(p){self.postMessage({progress:p})}});self.postMessage({done:true,channels:r.channels,stats:r.stats},r.channels.map(function(c){return c.buffer}))}catch(err){self.postMessage({error:String(err&&err.message||err)})}};";

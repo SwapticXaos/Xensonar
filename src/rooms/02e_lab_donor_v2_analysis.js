@@ -57,19 +57,19 @@ function UE(e) {
 }
 
 /** Sums all numeric entries of a typed/plain array. */
-function p$(e) {
+function p$(/** @type {Float32Array} */ e) {
   let t = 0;
   for (let n = 0; n < e.length; n += 1) t += e[n] ?? 0;
   return t;
 }
 
 /** Arithmetic mean of a numeric array. */
-function AVe(e) {
+function AVe(/** @type {Float32Array} */ e) {
   return e.length ? p$(e) / e.length : 0;
 }
 
 /** L1-normalizes a non-negative vector so its elements sum to 1. */
-function xVe(e) {
+function xVe(/** @type {Float32Array} */ e) {
   const t = p$(e);
   if (t <= 1e-9) return new Float32Array(e.length);
   const n = new Float32Array(e.length);
@@ -85,7 +85,7 @@ function mVe(e, t, n, r) {
 }
 
 /** Triangular 1D smoothing filter with half-width `t` bins. */
-function pVe(e, t) {
+function pVe(/** @type {Float32Array} */ e, t) {
   if (t <= 0) return e.slice();
   const n = new Float32Array(e.length);
   for (let r = 0; r < e.length; r += 1) {
@@ -119,7 +119,7 @@ function MVe(e, t) {
 }
 
 /** Computes the normalized energy-weighted centroid [0..1] of vector `e`. */
-function FVe(e) {
+function FVe(/** @type {Float32Array} */ e) {
   const t = p$(e);
   if (t <= 1e-9) return 0.5;
   let n = 0;
@@ -131,7 +131,7 @@ function FVe(e) {
 }
 
 /** Median of numeric vector `e`. */
-function TVe(e) {
+function TVe(/** @type {Float32Array} */ e) {
   if (!e.length) return 0;
   const t = Array.from(e).sort((r, a) => r - a);
   const n = Math.floor(t.length / 2);
@@ -139,7 +139,7 @@ function TVe(e) {
 }
 
 /** Peak-normalizes vector `e` in place to max = 1. */
-function eD(e) {
+function eD(/** @type {Float32Array} */ e) {
   let t = 0;
   for (let n = 0; n < e.length; n += 1) t = Math.max(t, e[n] ?? 0);
   if (t <= 1e-6) return e;
@@ -157,7 +157,7 @@ function dVe(e) {
 }
 
 /** Measures peak bandwidth in bins at 42% of peak height (min floor 0.025). */
-function hVe(e, t, n) {
+function hVe(/** @type {Float32Array} */ e, t, n) {
   const r = Math.max(n * 0.42, 0.025);
   let a = t;
   while (a > 0 && e[a - 1] >= r) a -= 1;
@@ -167,7 +167,7 @@ function hVe(e, t, n) {
 }
 
 /** Finds up to `t.maxAnchorsPerFrame` local spectral maxima separated by >= `minPeakDistanceBins`. */
-function fVe(e, t) {
+function fVe(/** @type {Float32Array} */ e, t) {
   const n = [];
   for (let a = 1; a < e.length - 1; a += 1) {
     const o = e[a] ?? 0;
@@ -187,7 +187,7 @@ function fVe(e, t) {
 }
 
 /** Computes peak prominence above the 8-neighbor local floor (±4 bins). */
-function gVe(e, t, n) {
+function gVe(/** @type {Float32Array} */ e, t, n) {
   let r = 0;
   let a = 0;
   for (let i = -4; i <= 4; i += 1) {
@@ -267,7 +267,7 @@ function vVe(e, t) {
  * ========================================================================== */
 
 /** Linear regression slope of log-amplitude across partial index (spectral rolloff). */
-function wVe(e) {
+function wVe(/** @type {Float32Array} */ e) {
   if (e.length < 2) return 0;
   let t = 0;
   let n = 0;
@@ -288,7 +288,7 @@ function wVe(e) {
 }
 
 /** Normalized contrast between odd-indexed and even-indexed partial energies [-1..1]. */
-function RVe(e) {
+function RVe(/** @type {Float32Array} */ e) {
   let t = 0;
   let n = 0;
   for (let a = 0; a < e.length; a += 1) {
@@ -300,7 +300,7 @@ function RVe(e) {
 }
 
 /** Measures harmonic peak concentration vs. bin-to-bin jitter (`orderedness`). */
-function CVe(e) {
+function CVe(/** @type {Float32Array} */ e) {
   if (!e.length) return 0;
   const t = AVe(e);
   let n = 0;
@@ -318,7 +318,7 @@ function CVe(e) {
 }
 
 /** Mean second-difference curvature of partial envelope (`inharmonicSpread`). */
-function kVe(e) {
+function kVe(/** @type {Float32Array} */ e) {
   if (e.length < 3) return 0;
   let t = 0;
   for (let n = 1; n < e.length - 1; n += 1) {
@@ -354,7 +354,7 @@ function IVe(e) {
 }
 
 /** Extracts top `fy` formant resonance peaks above the envelope median. */
-function LVe(e) {
+function LVe(/** @type {Float32Array} */ e) {
   const t = TVe(e);
   const n = [];
   for (let r = 0; r < e.length; r += 1) {
@@ -374,7 +374,7 @@ function LVe(e) {
   return n.slice(0, fy);
 }
 
-function BVe(e, t) {
+function BVe(/** @type {Float32Array} */ e, t) {
   if (!e.length || !t.length) return 0;
   const n = t.reduce((a, o) => a + o.prominence, 0);
   const r = p$(e);
@@ -433,7 +433,7 @@ function _Ve(e) {
 }
 
 /** Spectral flatness (geometric mean / arithmetic mean) of residual noise bands. */
-function GVe(e) {
+function GVe(/** @type {Float32Array} */ e) {
   if (!e.length) return 0;
   let t = 0;
   let n = 0;
@@ -447,7 +447,7 @@ function GVe(e) {
   return n <= 1e-9 ? 0 : UE(t / n);
 }
 
-function VVe(e, t) {
+function VVe(/** @type {Float32Array} */ e, t) {
   if (!e.length) return 0;
   const n = TVe(e);
   let r = 0;
@@ -498,27 +498,27 @@ function $Ve(e) {
   return xVe(new Float32Array([Math.max(0, t), Math.max(0, 1 - a), Math.max(0, n), Math.max(0, r)]));
 }
 
-function XVe(e, t) {
+function XVe(e, /** @type {Float32Array} */ t) {
   const n = e.modulationProfile[0] ?? e.transientValue ?? 0;
   const r = t[1] ?? 0;
   const a = t[3] ?? 0;
   return UE(n * 0.54 + KVe(e.phase) * 0.24 + r * 0.12 + a * 0.1);
 }
 
-function YVe(e, t) {
+function YVe(e, /** @type {Float32Array} */ t) {
   const n = e.modulationProfile[0] ?? e.transientValue ?? 0;
   const r = t[1] ?? 0;
   const a = e.phase === "attack" ? 1 : e.phase === "sustain" ? 0.55 : 0.25;
   return UE(n * 0.58 + r * 0.24 + a * 0.18);
 }
 
-function JVe(e, t) {
+function JVe(e, /** @type {Float32Array} */ t) {
   const n = t[2] ?? 0;
   const r = e.modulationProfile[0] ?? e.transientValue ?? 0;
   return UE(n * (0.7 + r * 0.3));
 }
 
-function ZVe(e, t) {
+function ZVe(e, /** @type {Float32Array} */ t) {
   const n = t[3] ?? 0;
   const r = t[1] ?? 0;
   const a = e.phase === "release" ? 0.42 : e.phase === "sustain" ? 0.68 : 0.84;
@@ -758,7 +758,7 @@ function fWe(e) {
 }
 
 /** Extracts `r` coarse spectral residual bands excluding the anchor peak ±`n` bins. */
-function yWe(e, t, n, r) {
+function yWe(/** @type {Float32Array} */ e, t, n, r) {
   const a = new Float32Array(r);
   const o = Math.max(1, Math.floor(e.length / r));
   for (let i = 0; i < r; i += 1) {
@@ -777,7 +777,7 @@ function yWe(e, t, n, r) {
 }
 
 /** Slices a peak-centered relative spectral window of radius `n` bins (`2n + 1` samples). */
-function SWe(e, t, n) {
+function SWe(/** @type {Float32Array} */ e, t, n) {
   const r = n * 2 + 1;
   const a = new Float32Array(r);
   for (let o = 0; o < r; o += 1) {
@@ -788,7 +788,7 @@ function SWe(e, t, n) {
   return eD(a);
 }
 
-function vWe(e, t, n, r) {
+function vWe(e, /** @type {Float32Array} */ t, n, /** @type {Float32Array} */ r) {
   let a = 0;
   for (let s = 0; s < t.length; s += 1) a += t[s] ?? 0;
   a /= Math.max(1, t.length);
@@ -925,7 +925,7 @@ function xWe(e, t) {
   };
 }
 
-function MWe(e) {
+function MWe(/** @type {import('../ts/forge/donorTimbreAtlas').DonorTimbreAtlas} */ e) {
   const t = e.cells.length;
   const n = { low: 0, mid: 0, high: 0 };
   const r = { attack: 0, sustain: 0, release: 0 };
@@ -1572,7 +1572,7 @@ function EWe(e) {
  * 6. Forge Canvas Keyboard Shortcut Binding (`FWe`) & Buffer Clone (`LWe`)
  * ========================================================================== */
 
-function FWe(e, t, n = "legacy", r = "classic") {
+function FWe(e, /** @type {Xen.MaterialExport} */ t, n = "legacy", r = "classic") {
   const __forgeShown = P.useContext(__ForgeWorkspaceVisibility);
   P.useEffect(() => {
     /* FORGE-SLEEP-01: parked Spectral Forge owns no key (letters, Space = play, Ctrl+Z/Y). */

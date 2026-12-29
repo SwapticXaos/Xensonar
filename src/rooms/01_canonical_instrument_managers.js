@@ -236,7 +236,7 @@ function EntrophonLibraryManager(/** @type {Xen.Props<'onMutateLoopComposer'>} *
       message ? h('div', {className: 'nd-library-manager-message', role: 'status'}, message) : null
     ) : null);
 }
-function entrophonInstrumentMenu(composer){
+function entrophonInstrumentMenu(/** @type {Xen.LoopComposer | null | undefined} */ composer){
   const choices=new Map();let entries=[];try{entries=__XenEntrophonLibrary.list();}catch{}
   for(const entry of entries)choices.set('entrophon:'+entry.id+'@'+entry.revision,{instrument:entry.instrument,project:false});
   for(const [key,value] of Object.entries(composer?.entrophonInstruments??{}))choices.set(key,{instrument:choices.get(key)?.instrument??value,project:!choices.has(key)});

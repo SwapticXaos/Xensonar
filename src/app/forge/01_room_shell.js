@@ -925,7 +925,7 @@ function REe() {
               return;
             }
             // Exactly ONE live source; no per-step JS wakeups or catch-up bursts.
-            const output = __XenPan.route(ctx, "keyboard", hi(ctx, "space"));
+            const output = __XenPan.route(ctx, "keyboard", hi(/** @type {AudioContext} */ (ctx), "space"));
             source = ctx.createBufferSource();
             source.buffer = rendered;
             source.connect(output);

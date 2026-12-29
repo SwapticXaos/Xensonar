@@ -43,7 +43,7 @@ function __drumPumpBodies() {
   if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 600 });
   else setTimeout(run, 24);
 }
-function D9(ctx, bus) {
+function D9(ctx, /** @type {GainNode} */ bus) {
   if (typeof ctx.startRendering === "function") return __drumLegacySynth(ctx, bus);
   let destinations = __drumLiveMachines.get(ctx);
   if (!destinations) {
@@ -670,7 +670,7 @@ const aE = (e) => e === "normal" || e === "double" || e === "half",
       return "current_db_v2";
     }
   },
-  u2e = (e) => ({
+  u2e = (/** @type {Record<string, import('../ts/live/liveState').OvertoneMix>} */ e) => ({
     ...__XenDroneStart,
     echoOn: !1,
     echoTempo: 400,
@@ -996,7 +996,7 @@ function v2e(/** @type {Xen.Props<'nParamsUI' | 'nexusRefs' | 'nexusParamsRef'>}
 }
 const g0 = [];
 let O9 = 0;
-const Hb = (e, t) => {
+const Hb = (e, /** @type {import('../ts/live/liveState').LiveGraphRef} */ t) => {
     const n = t.current;
     (g0.push({
       sequence: ++O9,
@@ -1018,7 +1018,7 @@ if (typeof globalThis < "u") {
   const e = globalThis;
   e.__XENSONAR_JI_OWNERSHIP_PROBE__ ??= { read: A2e, clear: x2e };
 }
-function M2e(/** @type {BaseAudioContext} */ e, t, n) {
+function M2e(/** @type {BaseAudioContext} */ e, t, /** @type {import('../ts/live/liveState').LiveGraphRef} */ n) {
   Object.keys(n.current.jiOscs).length === 0 &&
     oc.forEach((r) => {
       const a = e.createOscillator(),
@@ -1032,7 +1032,7 @@ function M2e(/** @type {BaseAudioContext} */ e, t, n) {
         (n.current.jiGains[r.label] = o));
     });
 }
-function w2e(e) {
+function w2e(/** @type {import('../ts/live/liveState').LiveGraphRef} */ e) {
   (Object.values(e.current.jiOscs).forEach((t) => {
     (t.stop(), t.disconnect());
   }),
@@ -1045,7 +1045,7 @@ function w2e(e) {
    the same animation frame keep their order: the first changed call makes the rest of the frame
    write again, so the last writer stays effective. Any doubt (value moved by another writer, more
    than 4 calls per frame, NaN, no frame clock) falls back to the plain call. */
-function __xenParamTarget(param, target, now, tc) {
+function __xenParamTarget(/** @type {AudioParam} */ param, target, now, tc) {
   if (!param) return;
   let s = param.__xenPT;
   if (!s)
@@ -1098,7 +1098,7 @@ function __xenParamTarget(param, target, now, tc) {
   s.eT = target;
   s.eC = tc;
 }
-function __xenEchoSyncFeedback(state, params, now) {
+function __xenEchoSyncFeedback(/** @type {Xen.LiveGraph} */ state, params, now) {
   const feedback = state?.delayFeedback?.gain;
   const delay = state?.delayNode?.delayTime;
   if (!feedback) return;
@@ -1165,7 +1165,7 @@ function R2e(/** @type {Xen.Props<'nexusRefs'>} */ e) {
 }
 const __xenBgGradCache = new WeakMap(),
   __xenBgCanvasCache = new WeakMap();
-function C2e(/** @type {CanvasRenderingContext2D} */ e, t, n) {
+function C2e(/** @type {CanvasRenderingContext2D} */ e, /** @type {Xen.LiveGraph} */ t, n) {
   const canOff =
     typeof document !== "undefined" &&
     typeof document.createElement === "function" &&
@@ -1431,7 +1431,7 @@ function __xenRefucktorScheduleStepShape(/** @type {AudioParam} */ param, type, 
     param.linearRampToValueAtTime(curve[i], at + (duration * i) / last);
   param.linearRampToValueAtTime(curve[last], at + duration);
 }
-function __xenRefucktorBuildWorkbenchFX(/** @type {BaseAudioContext} */ ctx, destination) {
+function __xenRefucktorBuildWorkbenchFX(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ destination) {
   const input = ctx.createGain(),
     dry = ctx.createGain(),
     pre = ctx.createGain();
@@ -1540,7 +1540,7 @@ function __xenRefucktorStopPattern(fx) {
   fx.patternStep = 0;
   fx.patternLastValue = 1;
 }
-function __xenRefucktorScheduleMute(fx, params) {
+function __xenRefucktorScheduleMute(fx, /** @type {Xen.LiveParams} */ params) {
   /* LIVE-TEMPO-01: the pattern identity keeps the follower tempo (no restart when a glide lands); the steps take the gliding tempo */
   const ctx = fx.ctx,
     bpm = Math.min(260, Math.max(40, Number(__XenLiveTempo.followKey(params.quantizeBpm)) || 120));
@@ -1593,7 +1593,7 @@ function __xenRefucktorScheduleMute(fx, params) {
   }
   __xenRefucktorFillPattern(fx, params);
 }
-function __xenRefucktorFillPattern(fx, params) {
+function __xenRefucktorFillPattern(fx, /** @type {Xen.LiveParams} */ params) {
   const ctx = fx.ctx,
     bpm = Math.min(260, Math.max(40, Number(__XenLiveTempo.bpmNow(params.quantizeBpm)) || 120));
   const mode = params.droneRhythm || "Off";
@@ -1719,7 +1719,7 @@ function __xenRefucktorBuildSubmix(/** @type {BaseAudioContext} */ ctx, destinat
   echo.wet.gain.value = 0.24;
   return { ctx, echo, master, compressor, output, fx };
 }
-function __xenRefucktorDispose(state) {
+function __xenRefucktorDispose(/** @type {Xen.LiveGraph} */ state) {
   __xenRefucktorStop(state);
   const mix = state?.__xenRefucktorSubmix;
   if (mix) {
@@ -1774,7 +1774,7 @@ function __xenRefucktorDispose(state) {
     state.__xenRefucktorSubmix = null;
   }
 }
-function __xenRefucktorStop(state) {
+function __xenRefucktorStop(/** @type {Xen.LiveGraph} */ state) {
   const voice = state?.__xenRefucktorVoice;
   if (!voice) return;
   state.__xenRefucktorVoice = null;

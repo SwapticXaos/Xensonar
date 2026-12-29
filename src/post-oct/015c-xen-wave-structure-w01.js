@@ -40,7 +40,7 @@
       return f;
     }
 
-    function fftInPlace(re, im, N, inverse) {
+    function fftInPlace(/** @type {Float64Array} */ re, /** @type {Float64Array} */ im, N, inverse) {
       const api = fftApi();
       if (re.length === N && im.length === N) {
         api.fft(re, im, !!inverse, true);
@@ -59,7 +59,7 @@
       return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
     }
 
-    function resampleChannel(ch, fromSr, toSr) {
+    function resampleChannel(/** @type {Float32Array} */ ch, fromSr, toSr) {
       if (!fromSr || !toSr || Math.abs(fromSr - toSr) < 0.5) return ch;
       const ratio = fromSr / toSr;
       const outLen = Math.max(1, Math.round(ch.length / ratio));
@@ -83,7 +83,7 @@
       return out;
     }
 
-    function normalizeChannels(channels, srcSr, targetSr) {
+    function normalizeChannels(/** @type {Float32Array[]} */ channels, srcSr, targetSr) {
       const list = Array.isArray(channels) ? channels.filter(Boolean) : [];
       if (!list.length) return [new Float32Array(0)];
       return list.slice(0, 2).map((ch) => {
@@ -117,7 +117,7 @@
       return Float64Array.from(dedup);
     }
 
-    function nearestFreq(hz, sortedHz) {
+    function nearestFreq(hz, /** @type {Float64Array} */ sortedHz) {
       if (!sortedHz || !sortedHz.length) return hz;
       let lo = 0;
       let hi = sortedHz.length - 1;
@@ -135,7 +135,7 @@
     }
 
     /* ---------- Fast small-array median ---------- */
-    function medianOf(buf, len) {
+    function medianOf(/** @type {Float64Array} */ buf, len) {
       // Insertion sort on tiny scratch buffer (len <= 11)
       for (let i = 1; i < len; i++) {
         const v = buf[i];
@@ -179,7 +179,7 @@
       return { binToBand, bandBins, minHz, maxHz, span };
     }
 
-    function analyseSTFT(channels, sr, N, H) {
+    function analyseSTFT(/** @type {Float32Array[]} */ channels, sr, N, H) {
       const C = channels.length;
       const len = channels[0].length;
       const K = (N >> 1) + 1;
@@ -557,7 +557,7 @@
     }
 
     /* ---------- Mode 1 Pre-Stage: Groove & Slice Re-Choreograph ---------- */
-    function reChoreographSlices(targetChs, structA, structB, sr, fit, structureAmt, harmonyAmt, gridHz) {
+    function reChoreographSlices(/** @type {Float32Array[]} */ targetChs, structA, structB, sr, fit, structureAmt, harmonyAmt, /** @type {Float64Array | null} */ gridHz) {
       const C = targetChs.length;
       const lenA = targetChs[0].length;
       const lenB = structB.len;
@@ -1008,7 +1008,7 @@
       }
       // A repeated source gesture recalls the same target slice, even in a
       // different bar. Relative pitch keeps the target's own tuning vocabulary.
-      const distance=t=>Math.abs(s.level-t.level)*.65+Math.abs(s.attack-t.attack)*.65+
+      const distance=(/** @type {import('../ts/wave/waveStructure').GroupedStep} */ t)=>Math.abs(s.level-t.level)*.65+Math.abs(s.attack-t.attack)*.65+
        Math.abs(s.brightRank-t.brightRank)*.8+Math.abs(s.noteRank-t.noteRank)*1.3+
        (Boolean(s.note)!==Boolean(t.note) ? .35 : 0);
       const motif=/** @type {any} */ (mode==='mosaic'&&motifs.find(m=>distance(m.s)<.14));
@@ -1177,13 +1177,13 @@
 
     // Track performance independently of the bar grid. Power is linked
     // across channels, pitch is measured on the louder channel per frame.
-    function performanceFrames(channels,sr,trackPitch){
+    function performanceFrames(/** @type {Float32Array[]} */ channels,sr,trackPitch){
       const n=channels[0].length,hop=Math.round(.01*sr),frames=[];
       const stride=Math.max(1,Math.floor(sr/6000)),rate=sr/stride;
       const span=Math.round(.05*rate),buf=new Float64Array(span);
       const corr=new Float64Array(Math.ceil(rate/52)+2);
       let total=0;
-      function fundamental(x,mid){
+      function fundamental(/** @type {Float32Array} */ x,mid){
         const start=clamp(mid-Math.floor(span/2)*stride,0,n-span*stride);
         if(n<span*stride)return 0;
         let mean=0;
@@ -1343,7 +1343,7 @@
 
     // One arrangement, one spectral pass, one final mix against the untouched
     // selection. The spectral layer can enter and leave at individual bars.
-    function renderBase(targetChannels, blueprintChannels, sr, opts = {}, /** @type {((progress: any) => void) | null} */ onProgress = null) {
+    function renderBase(targetChannels, /** @type {Float32Array[]} */ blueprintChannels, sr, opts = {}, /** @type {((progress: any) => void) | null} */ onProgress = null) {
       const route = opts.route || 'spectral';
       if (!['arrange','spectral','hybrid'].includes(route)) throw Error('Unknown processing path.');
       const mix = clamp(opts.mix ?? 1, 0, 1);
@@ -1402,7 +1402,7 @@
       }};
     }
 
-    function renderSpectral(targetChannels, blueprintChannels, sr, opts = {}, /** @type {((...progress: any[]) => void) | null} */ onProgress = null) {
+    function renderSpectral(targetChannels, /** @type {Float32Array[]} */ blueprintChannels, sr, opts = {}, /** @type {((...progress: any[]) => void) | null} */ onProgress = null) {
       const mode = ['groove', 'skeleton', 'cross', 'alchemist', 'shatter', 'mirror'].includes(opts.mode)
         ? opts.mode
         : 'groove';

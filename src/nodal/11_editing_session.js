@@ -1,6 +1,6 @@
 // Editing state is separate from DSP, library revisions and Melodic ownership.
 const __XenNodalEditing = (() => {
-  const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+  const same = (/** @type {Xen.NodalInstrument} */ a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
   function createHistory(limit = 24) {
     const past = [], future = [];
     let gesture = null;

@@ -48,7 +48,7 @@ function __f333AudiblePCM(/** @type {AudioBuffer} */ buffer){
  __f333AudibleBuffers.set(buffer,audible);return audible;
 }
 const __f333AudibleSamples=new WeakMap();
-function __f333SamplesHaveSignal(samples){
+function __f333SamplesHaveSignal(/** @type {Float32Array | undefined} */ samples){
  if(!samples?.length)return false;
  if(__f333AudibleSamples.has(samples))return __f333AudibleSamples.get(samples);
  let audible=false;
@@ -90,7 +90,7 @@ function __f333HearingCacheKey(request,context){
 // These are the same sound inputs as the full cache key. Store fields and
 // instrument recipes are immutable; grid edits commit through renderVersion.
 // Never memoize createProjectSnapshot itself: callers own and may edit that copy.
-function __f333ReadyInputs(state,route){
+function __f333ReadyInputs(/** @type {Xen.ForgeWorkspace} */ state,route){
  const machine=route==='carrier'?'raw-darkpsy-oscillator':state.carrierIntegralSelection?.machineId;
  const fractalia=machine==='fractalia-self-carrier'?__Fractalia.snapshot():null;
  return [route,state.spectralData,state.renderVersion,state.spectralData?.carrierDetune??0,
@@ -101,7 +101,7 @@ function __f333ReadyInputs(state,route){
   fractalia?.donor?fractaliaDonorSnapshot().key:null,
   machine==='emilia-nodal-carrier'?__Emilia.snapshot():null,typeof __ForgeVoices!=='undefined'&&__ForgeVoices.is(machine)?__ForgeVoices.snapshot():null,typeof __ForgePassageImplant!=='undefined'&&__ForgePassageImplant.is(machine)?__ForgePassageImplant.semanticKey():null,__f333CacheReadyRevision];
 }
-function __f333CachedPreviewReady(state){
+function __f333CachedPreviewReady(/** @type {Xen.ForgeWorkspace} */ state){
  const route=__f333Route(state);
  if(route==='hybrid')return __f333AudiblePCM(__F352Runtime.current()?.buffer);
  if(route==='reference')return __f333AudibleSource(state.sourceAsset);
@@ -138,11 +138,11 @@ function __f333Idle() {
   return {isPlaying:false,playheadPosition:0,showPlayheadMarker:false,activeMediatedBody:null,
     basisHearingTransportBridge:{requestKey:null,optionId:null,machineId:null,phase:'idle',progress:0,loopPreview:false,updatedAt:Date.now()}};
 }
-function __f333WorkingSource(state) {
+function __f333WorkingSource(/** @type {Xen.ForgeWorkspace} */ state) {
   return !!state.sourceAsset && state.sourceAssetContext === 'forge3_main' &&
     state.sourcePreviewMode === 'forge' && state.carrierIntegralSelection.source === 'default';
 }
-function __f333AttachTransitionGuard(store) {
+function __f333AttachTransitionGuard(/** @type {Xen.ForgeStore} */ store) {
   let previous=store.getState(),handling=false;
   return store.subscribe(()=>{
     const state=store.getState(),before=previous;previous=state;
@@ -164,7 +164,7 @@ function __f333AttachTransitionGuard(store) {
     try{__f333Stop();store.setState(__f333Idle());}finally{handling=false;}
   });
 }
-function __f333Signature(grid) {
+function __f333Signature(/** @type {Xen.SpectralGrid} */ grid) {
   const words = new Uint32Array(grid.data.buffer,grid.data.byteOffset,grid.data.length);
   let hash=2166136261;
   for(let i=0;i<words.length;i++) hash=Math.imul(hash^words[i],16777619);
@@ -175,7 +175,7 @@ function __f333Curve(curve,t,fallback) {
   const at=Math.max(0,Math.min(curve.length-1,t*(curve.length-1))),a=Math.floor(at),b=Math.min(curve.length-1,a+1);
   return curve[a]+(curve[b]-curve[a])*(at-a);
 }
-function __f333BuildCarrier(composer,trackIds) {
+function __f333BuildCarrier(/** @type {Xen.LoopComposer} */ composer,trackIds) {
   const normalized=$n(composer),score=L9e({loopComposer:normalized}).synthPattern;
   const chosen=new Set(trackIds),tracks=new Map(score.tracks.map(t=>[t.id,t]));
   const audible=new Set(normalized.notes.filter(n=>{
@@ -227,11 +227,11 @@ function __f333MaterializeCarrier(document,grid) {
   grid.melodicCarrier=result;
   return result;
 }
-function __f333ReadCarrier(grid) {
+function __f333ReadCarrier(/** @type {Xen.SpectralGrid} */ grid) {
   const doc=grid.melodicCarrier;
   return doc?.version==='melodic-carrier-v1'&&doc.rasterSignature===__f333Signature(grid)?doc:null;
 }
-function __f333CarrierSkeleton(document,grid,durationSec) {
+function __f333CarrierSkeleton(document,/** @type {Xen.SpectralGrid} */ grid,durationSec) {
   return {width:grid.width,height:grid.height,durationSec,anchorsByTime:Array.from({length:grid.width},(_,x)=>
     __f333CarrierColumn(document,x,grid.width,grid.height).map(p=>({id:`${p.id}:${x}`,voiceId:p.voiceId,trackId:p.trackId,
       timeIndex:x,centerBin:p.bin,centerHz:p.hz,bandwidthBins:1,bandwidthHz:p.hz*.008,
@@ -239,7 +239,7 @@ function __f333CarrierSkeleton(document,grid,durationSec) {
 }
 // Readiness, prewarm, Play and export build their raw PCM request here.
 // The editable project snapshot remains a private copy owned by this request.
-function __f333HearingRequest(state,progress,route='hearing',machineOverride) {
+function __f333HearingRequest(/** @type {Xen.ForgeWorkspace} */ state,progress,route='hearing',machineOverride) {
   const snapshot=state.createProjectSnapshot();
   const machineId=machineOverride??(route==='carrier'?'raw-darkpsy-oscillator':state.carrierIntegralSelection.machineId);
   const selection=machineOverride?{...state.carrierIntegralSelection,machineId}:state.carrierIntegralSelection;
@@ -425,7 +425,7 @@ function __f3564BufferPeak(/** @type {AudioBuffer} */ buffer){
  __f3564PeakMemo.set(buffer,peak);
  return peak;
 }
-function __f3564SafeGain(buffer,volume){
+function __f3564SafeGain(/** @type {AudioBuffer} */ buffer,volume){
  if(volume===100)return 1;
  const gain=volume/100,peak=__f3564BufferPeak(buffer);
  return peak>0?Math.min(gain,.985/peak):gain;
@@ -460,17 +460,17 @@ function __f3564ApplyGain(/** @type {AudioBuffer} */ original){
 }
 
 function __f352Enabled(){return __F341Workbench.getConfig().params.materialPilot===true;}
-async function LU(e,t,n={}){
+async function LU(/** @type {Xen.SpectralGrid} */ e,t,n={}){
  const material=n.draft?n.draft.config.params.materialPilot:__f352Enabled();
  return material?__F352Runtime.play(pe.getState(),n):__f352LegacyPlayDonor(e,t,n);
 }
 async function KO(e,t,returnPcmBuffer=false){if(!__f352Enabled())return __f352LegacyExportDonor(e,t,returnPcmBuffer);const artifact=await __F352Runtime.render();return returnPcmBuffer?artifact.buffer:xt.encodeSamplesToWAV(artifact.pcm,artifact.sampleRate);}
-function __f333PhraseListening(state){
+function __f333PhraseListening(/** @type {Xen.ForgeWorkspace} */ state){
  return typeof __forgeRichActive==='function'&&
   (__F35611DonorIntent||(!__forgeSelfMachine(state.carrierIntegralSelection?.machineId)&&Vt.getSnapshot().selected))&&
   __forgeRichActive(__F341Workbench.getConfig().params);
 }
-function __f333Route(state) {
+function __f333Route(/** @type {Xen.ForgeWorkspace} */ state) {
   if(__f333PhraseListening(state))return 'hybrid';
   // F3.5: the EXPLICIT selected Donor hearing mode always beats a stale Emilia/Fractalia machine.
   // Never silently play the previous carrier when the donor is not prepared.
@@ -523,7 +523,7 @@ async function __f333RenderCurrentRaw(state,options={}) {
   }
   throw new Error('Unsupported Forge listening route: '+route);
 }
-async function __f333RenderCurrent(state,options={}) {
+async function __f333RenderCurrent(/** @type {Xen.ForgeWorkspace} */ state,options={}) {
  const needsGain=__F3564Master.getSnapshot().volume!==100;
  const result=await __f333RenderCurrentRaw(state,needsGain?{...options,flacBuffer:true}:options);
  if(!needsGain||!result.buffer)return result;
@@ -599,7 +599,7 @@ function __f333NavigatorName(projectName){
   /** @type {HTMLInputElement | null} */ (document.querySelector('[data-forge-project-save-in-rack="true"] input[aria-label="Project Name"]'))?.value:null;
  return __f333NavigatorTypedName()||String(draft||projectName||'Forge').trim().slice(0,74)||'Forge';
 }
-async function __f333RenderNavigatorClip(selected,{oneShot=false,maxSeconds=/** @type {number | null} */ (null),float=false}={}){
+async function __f333RenderNavigatorClip(/** @type {import('../ts/forge/forgeState').NavigatorSelection} */ selected,{oneShot=false,maxSeconds=/** @type {number | null} */ (null),float=false}={}){
  if(!selected||__ForgeNavigatorSample.current()!==selected)throw Error('Navigator selection is no longer valid.');
  const state=pe.getState(),revision=state.renderVersion,source=state.sourceAsset,
        route=__f333Route(state),masterRevision=__F3564Master.getSnapshot().revision,
@@ -816,7 +816,7 @@ async function __f333SaveNavigatorSample(){
  }catch(error){__ForgeNavigatorSample.update({message:error?.message||'Sample could not be saved.'});return false;}
  finally{__ForgeNavigatorSample.update({busy:false});}
 }
-async function __f333ExportCurrent(state,options={}) {
+async function __f333ExportCurrent(/** @type {Xen.ForgeWorkspace} */ state,options={}) {
   const epoch=__f333Epoch,revision=state.renderVersion,masterRevision=__F3564Master.getSnapshot().revision,hybridIdentity=__f333Route(state)==='hybrid'?__F352Runtime.identity(state):null;
   const result=await __f333RenderCurrent(state,options);
   if(epoch!==__f333Epoch||pe.getState().renderVersion!==revision||__F3564Master.getSnapshot().revision!==masterRevision||(hybridIdentity&&__F352Runtime.identity()!==hybridIdentity))throw new DOMException("The figure changed during export.",'AbortError');
@@ -825,11 +825,11 @@ async function __f333ExportCurrent(state,options={}) {
   return result.blob??xt.encodeSamplesToWAV(result.buffer.getChannelData(0),result.buffer.sampleRate);
 }
 // Only the Forge Voices export two channels; every earlier listening mode keeps its channel-zero file.
-function __f333StereoVoice(state,/** @type {AudioBuffer | null | undefined} */ buffer){return buffer?.numberOfChannels===2&&__f333Route(state)==='hearing'&&typeof __ForgeVoices!=='undefined'&&__ForgeVoices.is(state.carrierIntegralSelection?.machineId)}
+function __f333StereoVoice(/** @type {Xen.ForgeWorkspace} */ state,/** @type {AudioBuffer | null | undefined} */ buffer){return buffer?.numberOfChannels===2&&__f333Route(state)==='hearing'&&typeof __ForgeVoices!=='undefined'&&__ForgeVoices.is(state.carrierIntegralSelection?.machineId)}
 // F3_45: download-format adapter. Preserve the original PCM-16 WAV source channel;
 // F3.19.1 recorder FLAC worker writes an identical first channel and duplicates mono to stereo.
 // It does not change the Forge hearing, re-render for format conversion, or attach a new DSP path.
-async function __f345ExportFlacCurrent(state,options={}) {
+async function __f345ExportFlacCurrent(/** @type {Xen.ForgeWorkspace} */ state,options={}) {
   const epoch=__f333Epoch,revision=state.renderVersion,source=state.sourceAsset,route=__f333Route(state),masterRevision=__F3564Master.getSnapshot().revision,hybridIdentity=route==='hybrid'&&!__f333PhraseListening(state)?__F352Runtime.identity(state):null;
   const valid=()=>epoch===__f333Epoch&&pe.getState().renderVersion===revision&&
     pe.getState().sourceAsset===source&&__f333Route(pe.getState())===route&&__F3564Master.getSnapshot().revision===masterRevision&&(!hybridIdentity||__F352Runtime.identity()===hybridIdentity);
@@ -844,7 +844,7 @@ async function __f345ExportFlacCurrent(state,options={}) {
   if(!valid())throw new DOMException("Listening mode changed during FLAC encoding.",'AbortError');
   return blob;
 }
-function __f333CurrentLabel(state) {
+function __f333CurrentLabel(/** @type {Xen.ForgeWorkspace} */ state) {
   const route=__f333Route(state);
   return route==='hybrid'?(__F352Session.getSnapshot().recipe.enabled&&__F352Session.getSnapshot().recipe.amount>0?'Donor + Cecilia':"Figure with Donor"):route==='donor'?"Figure with Donor":route==='reference'?"Original · Reference":route==='hearing'?
     (LGe.find(option=>option.machineId===state.carrierIntegralSelection.machineId)?.label??"Carrier Listening Mode"):
@@ -924,7 +924,7 @@ const __F343WaveIndices=new WeakMap();
 
 /* xen-lazy:lab */
 
-function __f342ProjectState(state){const runtime=Vt.getSnapshot();return {version:1,config:__F341Workbench.export(),session:__F341Workbench.exportSession(),combinationDraft:__F351Combination.export(),source:runtime.source,selected:runtime.selected,registerPolicy:runtime.model?.bodyV3?.registerPolicy??'resonance',donorUseMode:state.carrierDonorV2?.donorUseMode??'timbre_projection'};}
+function __f342ProjectState(/** @type {Xen.ForgeWorkspace} */ state){const runtime=Vt.getSnapshot();return {version:1,config:__F341Workbench.export(),session:__F341Workbench.exportSession(),combinationDraft:__F351Combination.export(),source:runtime.source,selected:runtime.selected,registerPolicy:runtime.model?.bodyV3?.registerPolicy??'resonance',donorUseMode:state.carrierDonorV2?.donorUseMode??'timbre_projection'};}
 async function __f342RestoreProject(value){
  Vt.stop();Vt.invalidateInput(null);__F341Workbench.restore(value?.config);__F341Workbench.restoreSession(value?.session);__F351Combination.restore(value?.combinationDraft??__F351Combination.defaults);
  const source=value?.source;pe.getState().setSpectralEmbodimentSourceAsset(source??null);

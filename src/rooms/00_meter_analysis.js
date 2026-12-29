@@ -11,7 +11,7 @@ function __xenMeterAnalysisFactory(){
  const MIN_T=.17,MAX_T=2,HOP_SEC=.005,MAX_S=16;
  const gcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b){const r=a%b;a=b;b=r}return a||1};
  /* one-pole band split: low < 180 Hz, high > 2.5 kHz, full; energy per 5 ms hop, compressed against the context mean */
- function features(samples,sr,t0,t1){
+ function features(/** @type {Float32Array} */ samples,sr,t0,t1){
   /* a start before 0 s reads silence, so an attack right at the file start is still an onset */
   const hop=Math.max(16,Math.round(sr*HOP_SEC)),i0=clamp(Math.floor(t0*sr),-Math.round(sr*.2),samples.length),i1=clamp(Math.floor(t1*sr),i0,samples.length);
   const n=Math.max(0,Math.floor((i1-i0)/hop)),low=new Float64Array(n),high=new Float64Array(n),full=new Float64Array(n);
@@ -19,11 +19,11 @@ function __xenMeterAnalysisFactory(){
   for(let i=Math.max(0,i0-Math.round(sr*.03));i<i0;i++){const x=samples[i]||0;lp+=aL*(x-lp);hp+=aH*(x-hp)}
   for(let f=0;f<n;f++){let el=0,eh=0,ef=0;const s=i0+f*hop;for(let i=s;i<s+hop;i++){const x=samples[i]||0;lp+=aL*(x-lp);hp+=aH*(x-hp);const h=x-hp;el+=lp*lp;eh+=h*h;ef+=x*x}low[f]=el/hop;high[f]=eh/hop;full[f]=ef/hop}
   /* trailing energy windows longer than a period of low notes (65 Hz = 15 ms): no ripple onsets from sustained bass or drones */
-  const trail=(a,k)=>{const o=new Float64Array(a.length);let s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=k)s-=a[i-k];o[i]=s/Math.min(k,i+1)}return o};
+  const trail=(/** @type {Float64Array} */ a,k)=>{const o=new Float64Array(a.length);let s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=k)s-=a[i-k];o[i]=s/Math.min(k,i+1)}return o};
   low.set(trail(low,6));full.set(trail(full,4));high.set(trail(high,2));
-  const comp=a=>{let m=0;for(const v of a)m+=v;m=m/Math.max(1,a.length)+1e-12;const c=new Float64Array(a.length);for(let i=0;i<a.length;i++)c[i]=Math.log1p(12*a[i]/m);return c};
+  const comp=(/** @type {Float64Array} */ a)=>{let m=0;for(const v of a)m+=v;m=m/Math.max(1,a.length)+1e-12;const c=new Float64Array(a.length);for(let i=0;i<a.length;i++)c[i]=Math.log1p(12*a[i]/m);return c};
   const cl=comp(low),ch=comp(high),cf=comp(full);
-  const diff=c=>{const d=new Float64Array(c.length);for(let i=2;i<c.length;i++)d[i]=Math.max(0,c[i]-Math.max(c[i-1],c[i-2]*.5+c[i-1]*.5));return d};
+  const diff=(/** @type {Float64Array} */ c)=>{const d=new Float64Array(c.length);for(let i=2;i<c.length;i++)d[i]=Math.max(0,c[i]-Math.max(c[i-1],c[i-2]*.5+c[i-1]*.5));return d};
   const nl=diff(cl),nh=diff(ch),nf=diff(cf),nov=new Float64Array(n);
   for(let i=0;i<n;i++)nov[i]=1.3*nl[i]+nf[i]+.8*nh[i];
   // remove the slow floor (sustained noise) and smooth with a 10 ms gaussian for fast grid reads
@@ -80,14 +80,14 @@ function __xenMeterAnalysisFactory(){
   return {T:bt,phase:bp,score:bv};
  }
  /* sample-exact attack: first rise of a 0.5 ms envelope before the onset peak, minus a 1.5 ms pre-roll, on a zero crossing */
- function attackBefore(samples,sr,t,search=.03){
+ function attackBefore(/** @type {Float32Array} */ samples,sr,t,search=.03){
   const a=clamp(Math.floor((t-search)*sr),1,samples.length-2),b=clamp(Math.floor((t+search*.5)*sr),a+1,samples.length-1),w=Math.max(4,Math.round(sr*.0005));
   const env=[];let peak=0,pi=a;for(let i=a;i<b;i+=w){let m=0;for(let j=i;j<Math.min(b,i+w);j++)m=Math.max(m,Math.abs(samples[j]||0));env.push(m);if(m>peak){peak=m;pi=i}}
   if(peak<=1e-5)return null;let base=Infinity;for(let i=0;i<=Math.floor((pi-a)/w);i++)base=Math.min(base,env[i]);
   const thr=base+(peak-base)*.2;let k=0;for(;k<env.length;k++)if(env[k]>=thr)break;
   const tA=(a+k*w)/sr-.0015;return zeroCross(samples,sr,tA,.0007);
  }
- function zeroCross(samples,sr,t,span){
+ function zeroCross(/** @type {Float32Array} */ samples,sr,t,span){
   const c=Math.round(t*sr),r=Math.max(1,Math.round(span*sr));let best=c,bd=Infinity;
   for(let i=Math.max(1,c-r);i<=Math.min(samples.length-1,c+r);i++){const p=samples[i-1]||0,q=samples[i]||0;if(p<=0&&q>=0||p>=0&&q<=0){const d=Math.abs(i-c)+(Math.abs(p)+Math.abs(q))*sr*.002;if(d<bd){bd=d;best=i}}}
   return Math.max(0,best)/sr;

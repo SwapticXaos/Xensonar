@@ -2410,9 +2410,9 @@ function __xenQuickEntryTitle(entry) {
    The longest single column in ANY saved session controls the common grid
    height, regardless of which session is open. Current unsaved quick tiles
    may extend the height temporarily without mutating any stored session. */
-function __xenQuickGlobalRows(savedSessions, liveItems) {
+function __xenQuickGlobalRows(/** @type {import('../ts/live/sessionStore').SessionPalette[] | null} */ savedSessions, liveItems) {
   let maximum = 5;
-  const inspect = (items) => {
+  const inspect = (/** @type {import('../ts/live/sessionStore').SessionItem[]} */ items) => {
     if (!Array.isArray(items)) return;
     const counts = { grid: 0, material: 0, rootFollow: 0, drum: 0, bass: 0 };
     for (const item of items)

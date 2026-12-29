@@ -473,7 +473,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
  const commit=parts=>{E.save(asset,parts)};
  const timeAt=clientX=>{const rect=stripRef.current?.getBoundingClientRect();return rect?Math.max(0,Math.min(D,(clientX-rect.left)/Math.max(1,rect.width)*D)):0};
  const pct=v=>(D>0?v/D*100:0)+'%',clock=t=>{const r=Math.round(t);return Math.floor(r/60)+':'+String(r%60).padStart(2,'0')};
- const isActive=p=>!!fr&&Math.abs(fr.startSec-p.loopStartSec)<.02&&Math.abs(fr.startSec+fr.durationSec-p.loopEndSec)<.02;
+ const isActive=(/** @type {import('../ts/wave/meterMap').Run} */ p)=>!!fr&&Math.abs(fr.startSec-p.loopStartSec)<.02&&Math.abs(fr.startSec+fr.durationSec-p.loopEndSec)<.02;
  const infoBase=p=>p.segmentsPerBar>1?`${E.displayName(p)} · ${clock(p.startSec)}–${clock(p.endSec)} · ${p.bars} bars × ${p.segmentsPerBar}${(p.groups??(p.ownMeter?null:r?.groups))?' ('+(p.groups??r.groups).join('+')+')':''} = ${p.segments} counts · ${p.bpm.toFixed(2)} BPM${p.ownMeter?' · own meter':''}${p.edited?' · edited':''}`:`${E.displayName(p)} · ${clock(p.startSec)}–${clock(p.endSec)} · no clear meter: 1 bar, 1 count`;
  /* what else a return changed against the part it refers to: length, meter */
  const differences=p=>{const r=__XenTs_songStructure.describePartReturn(shown,p);return r?.isReturn?__XenTs_songStructure.returnDifferences(r,E.displayName(shown[/** @type {number} */ (r.returnsFromIndex)])):''};
@@ -544,7 +544,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
    setPartDrag({draggedIndex:dragIdx,pointerX:ev.clientX,pointerY:ev.clientY,target:lastTarget,stripRect:{left:rect.left,top:rect.top,width:rect.width,height:rect.height}});
   };
   const onCancel=()=>{cleanup();setPartDrag(null);if(activeDrag)armSuppressClick()};
-  const onUp=ev=>{
+  const onUp=(/** @type {Xen.PointerInput} */ ev)=>{
    if(ev?.pointerId!=null&&pid!=null&&ev.pointerId!==pid)return;
    cleanup();setPartDrag(null);
    if(!activeDrag)return;

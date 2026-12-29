@@ -6,8 +6,8 @@
 function createFractaliaLegacyCore(){
  const ENGINE='fractalia-contour-resonance-f2',SIZE=1024,STATES=7,POINTS=128,LEVELS=[1,2,4,8,16,32,64,128,256],TAU=Math.PI*2;
  const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a)),wrap=v=>v-Math.floor(v);
- const read=(a,x,cyclic=true)=>{const p=(cyclic?wrap(x):clamp(x))*(cyclic?a.length:a.length-1),i=Math.floor(p),f=p-i;return a[i]+(a[cyclic?(i+1)%a.length:Math.min(i+1,a.length-1)]-a[i])*f};
- function fft(re,im,inverse=false){return globalThis.__XenFFT.fft(re,im,inverse);}
+ const read=(/** @type {Float64Array} */ a,x,cyclic=true)=>{const p=(cyclic?wrap(x):clamp(x))*(cyclic?a.length:a.length-1),i=Math.floor(p),f=p-i;return a[i]+(a[cyclic?(i+1)%a.length:Math.min(i+1,a.length-1)]-a[i])*f};
+ function fft(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im,inverse=false){return globalThis.__XenFFT.fft(re,im,inverse);}
  const freeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){for(const x of Object.values(v))freeze(x);Object.freeze(v)}return v};
  function material(input){
   if(!input||input.schema!=='xensonar.fractalia-material'||input.version!==2)throw Error('Unsupported Fractalia material');
@@ -93,7 +93,7 @@ function createFractaliaLegacyCore(){
  }
  function inkMean(m){return m.energy.reduce((a,b)=>a+b,0)/POINTS}
  const sine=Float32Array.from({length:2048},(_,i)=>Math.sin(TAU*i/2048));
- function oscillator(table,phase){const pos=phase*table.length,i=Math.floor(pos),f=pos-i;return table[i]+(table[(i+1)%table.length]-table[i])*f}
+ function oscillator(/** @type {Float32Array} */ table,phase){const pos=phase*table.length,i=Math.floor(pos),f=pos-i;return table[i]+(table[(i+1)%table.length]-table[i])*f}
  async function renderPCM({tracks=[],durationSec,instrument={},atlas=/** @type {any} */ (null),grid,sampleRate=48000,onProgress,check=()=>{}}){
   if(!Number.isFinite(durationSec)||durationSec<=0||durationSec>600||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid Fractalia render bounds');
   const frames=Math.ceil(durationSec*sampleRate);if(frames>24000000)throw Error('Fractalia figure is too long for this sample rate');

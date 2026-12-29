@@ -141,7 +141,7 @@ const __xenBassTimbreDefaults=Object.freeze({bassVoice:'classic',bassTone:.48,ba
  bassResonance:0,bassEnvelope:1,bassDecay:1,bassSub:1});
 const __xenBassTimbreBounds=Object.freeze({bassTone:[0,1],bassGrit:[0,1],
  bassResonance:[0,1],bassEnvelope:[0,2],bassDecay:[.25,2],bassSub:[0,1.5]});
-function __xenBassTimbreClean(value){
+function __xenBassTimbreClean(/** @type {Xen.LiveParams} */ value){
  const input=value&&typeof value==='object'&&!Array.isArray(value)?value:{};
  const recipe=input.bassVoice==='custom'?__xenBassVoiceRecipeClean(input.bassVoiceRecipe):null;
  const out={bassVoice:recipe?'custom':Object.hasOwn(__f48BassVoices,input.bassVoice)?input.bassVoice:'classic'};
@@ -153,7 +153,7 @@ function __xenBassTimbreClean(value){
  out.bassVoiceUserName=recipe&&typeof input.bassVoiceUserName==='string'?input.bassVoiceUserName.slice(0,60):'';
  return out;
 }
-function __xenBassTimbreCapture(params){return __xenBassTimbreClean(params)}
+function __xenBassTimbreCapture(/** @type {Xen.LiveParams} */ params){return __xenBassTimbreClean(params)}
 function __xenBassTimbrePatch(value){return value&&typeof value==='object'&&!Array.isArray(value)?__xenBassTimbreClean(value):null}
 function __xenBassTuningClean(value){
  if(!value||value.version!==1||!['main','nested','original'].includes(value.source))return null;
@@ -486,7 +486,7 @@ function __xenM5ExportArchiveRescue(){
 /* M6 · manual, fail-closed recovery for cross-session performance references.
    Deliberately NOT a WAV-deleter: an invalid performance pointer may reference
    an audio asset actually owned by another session. IDB stays untouched. */
-function __xenM6PreviewRemoval(storage,selection){
+function __xenM6PreviewRemoval(/** @type {Storage} */ storage,selection){
  const KEY='xensonar.meta-sessions.v2',raw=storage.getItem(KEY);
  if(typeof raw!=='string'||!raw)throw Error('Original session archive is missing.');
  const report=__xenM5ArchiveInspection(storage);
@@ -530,7 +530,7 @@ function __xenM6PreviewRemoval(storage,selection){
 
 /* M7 quota-safe rescue: verify the exact archive backup by READING a file saved outside
    localStorage. Do not allocate any additional localStorage key or touch IndexedDB. */
-function __xenM7VerifyExternalBackup(storage,payload){
+function __xenM7VerifyExternalBackup(/** @type {Storage} */ storage,payload){
  const mandatory=['xensonar.meta-sessions.v2','xensonar.meta-sessions.v1','xensonar.working-session.v1',
   'xensonar.meta-sessions.m13.boot.v1','xensonar.meta-sessions.v2.before-delete.v1','xensonar.quick-menu.v2'];
  if(!payload||!payload.rawKeys||typeof payload.rawKeys!=='object'||Array.isArray(payload.rawKeys))throw Error('Backup file is not an archive-rescue export.');
@@ -543,7 +543,7 @@ function __xenM7VerifyExternalBackup(storage,payload){
  if(typeof keys['xensonar.meta-sessions.v2']!=='string')throw Error('Backup contains no session archive.');
  return {ok:true,verifiedKeys:mandatory.length,archiveChars:keys['xensonar.meta-sessions.v2'].length};
 }
-function __xenM7ApplyWithVerifiedBackup(storage,selection,payload,confirmFn){
+function __xenM7ApplyWithVerifiedBackup(/** @type {Storage} */ storage,selection,payload,confirmFn){
  // Verify all protected keys, not just the visible conflict ids; never use a stale backup.
  __xenM7VerifyExternalBackup(storage,payload);
  const plan=__xenM6PreviewRemoval(storage,selection);
@@ -690,6 +690,7 @@ function __xenOneShotSafe(value){
  return result;
 }
 /* XLR-LIVE-BAR-02: compact, schema-safe Session metadata, never PCM. */
+/** @param {import('../ts/live/sessionStore').LoopBarEdit[] | undefined} rows */
 function __xenLoopBarEditsSafe(rows,items){
  const material=new Set((Array.isArray(items)?items:[]).filter(e=>e?.kind==='material').map(e=>e.id));
  const result=[],seen=new Set();
@@ -757,7 +758,7 @@ function __xenDrumWorkspaceSafe(value){
   return result;
  }catch(error){throw Error('Invalid Drum Workspace: '+error.message)}
 }
-function __createXenMetaSessionStore(storage,quick){
+function __createXenMetaSessionStore(/** @type {Storage} */ storage,quick){
  const WORKKEY='xensonar.working-session.v1';
  const KEY='xensonar.meta-sessions.v2',BOOTKEY='xensonar.meta-sessions.m13.boot.v1',listeners=new Set(),clone=x=>JSON.parse(JSON.stringify(x));
  const uid=()=> 'session-'+(globalThis.crypto?.randomUUID?.()??Math.random().toString(36).slice(2));
@@ -804,7 +805,7 @@ function __createXenMetaSessionStore(storage,quick){
     with 31 EDO Mikrotonale Jazz-Komposition and Barocke Fuge (Just Intonation) across V2 archive,
     Working Session (xensonar.working-session.v1), Fast Boot seed, and Quickrack.
     Markers: xensonar.starter-demos.v2 (legacy), xensonar.starter-demos.v3 (full live+working sync). */
- const isStarterDemoEligibleRow=row=>!!(row&&!row.legacyOrigin&&(row.id===null||__xenStarterKnownRecord(row)));
+ const isStarterDemoEligibleRow=(/** @type {import('../ts/live/sessionStore').ActiveSession | null} */ row)=>!!(row&&!row.legacyOrigin&&(row.id===null||__xenStarterKnownRecord(row)));
  function syncStarterDemosLive(){
   if(readFailure||workingError)return false;
   const factory=__xenStarterPresetRecords().primary;
@@ -900,7 +901,7 @@ function __createXenMetaSessionStore(storage,quick){
   try{storage.setItem(marker,'ready');storage.setItem(syncMarker,'ready')}catch(error){console.warn('[xensonar][starter-demos-v2] Marker unavailable:',error)}
   return changed||liveChanged;
  }
- function activeSongSources(source){
+ function activeSongSources(/** @type {import('../ts/live/sessionStore').SessionState} */ source){
   const row=source.saved.find(row=>row.id===source.activePalette?.id);
   if(row?.songPerformance?.sources)return clone(row.songPerformance.sources);
   // Older projects may have saved instruments only in the optional room snapshot.
@@ -909,7 +910,7 @@ function __createXenMetaSessionStore(storage,quick){
   return __xenSongSourcesSafe({particle:pick(/^(particle|agent|nexus.*(Gradient|Volume|Overtone))/i),
    waveStarter:{...pick(/^(wave|waveStarter|waveSound)/i),...room.wave},keyboard:pick(/^(keyboard|keyHold|keyboardWindow)/i),pan:room.pan,octaves:room.octaves});
  }
- function compactSeed(source){
+ function compactSeed(/** @type {import('../ts/live/sessionStore').SessionState} */ source){
   const maximum=__xenQuickGlobalRows(source.saved,quick.getItems());
   return {version:1,archiveRows:maximum,activePalette:source.activePalette?clone(source.activePalette):null,
    // The current Quickrack is already restored separately. Never cache full
@@ -1030,7 +1031,7 @@ function __createXenMetaSessionStore(storage,quick){
  // Only a pending recapture guard, not another parameter store: values live in songPerformance.entries[].mix.att.
  const pendingOfflineNudge=new Set();
  const clearPendingNudgeFor=id=>{if(id)for(const key of [...pendingOfflineNudge])if(key.startsWith(id+'\0'))pendingOfflineNudge.delete(key)};
- const capture=(source,fillHistoryId=undefined,instrumentHistoryId=undefined)=>{
+ const capture=(/** @type {import('../ts/live/sessionStore').SessionState} */ source,fillHistoryId=undefined,instrumentHistoryId=undefined)=>{
   const checkpoint={name:source.name,items:clone(source.items),colors:clone(source.colors),roomSettings:clone(source.roomSettings),songPerformance:clone(source.songPerformance),sessionTakes:clone(source.sessionTakes??[]),loopBarEdits:clone(source.loopBarEdits??[]),drumWorkspace:clone(source.drumWorkspace??__xenDrumWorkspaceSafe(null)),loopRecOwnerKey:source.loopRecOwnerKey??null,loadedId:source.loadedId,dirty:source.dirty};
   // A Fill delta travels with the *existing* Meta-Session undo/redo stack.
   // Other Session edits never overwrite unrelated saved Sessions' Fill records.
@@ -1073,7 +1074,7 @@ function __createXenMetaSessionStore(storage,quick){
    fastBootPresent:storage.getItem(BOOTKEY)!==null,workingPresent:storage.getItem(WORKKEY)!==null,
    quickRackPresent:storage.getItem('xensonar.quick-menu.v2')!==null,readOnly:true};
  };
- const updateSeed=source=>{
+ const updateSeed=(/** @type {import('../ts/live/sessionStore').SessionState} */ source)=>{
   if(!fastBootEnabled())return;
   try{const value=JSON.stringify(compactSeed(source));
    if(value.length>250000)throw Error('Active session too large for boot snapshot.');
@@ -1586,9 +1587,9 @@ function __createXenMetaSessionStore(storage,quick){
     const {primary,secondary}=__xenStarterPresetRecords();
     const base=primary.items.filter(e=>e.kind!=='material'&&e.kind!=='rootFollow');
     const demo=__xenStarterDemoReferences();
-    const original=row=>row?.id===__XenStarterPrimaryId&&!row.legacyOrigin&&
+    const original=(/** @type {import('../ts/live/sessionStore').ActiveSession} */ row)=>row?.id===__XenStarterPrimaryId&&!row.legacyOrigin&&
       (row.name===primary.name||row.name==='01 · Three Minor Worlds');
-    const pristine=row=>original(row)&&Array.isArray(row.items)&&row.items.length===base.length&&
+    const pristine=(/** @type {import('../ts/live/sessionStore').ActiveSession} */ row)=>original(row)&&Array.isArray(row.items)&&row.items.length===base.length&&
       row.items.every((e,i)=>__xenGridKey(e)===__xenGridKey(base[i])&&(e.kind==='grid'?__xenStarterGridNameMatches(e,base[i]):e.name===base[i].name)&&
         (e.kind!=='grid'||JSON.stringify(__xenGridProfile(e.gridProfile))===JSON.stringify(__xenGridProfile(base[i].gridProfile))||__xenStarterBassGridUpgradeCandidate(e,base[i])));
     const fresh=state.saved.length===0&&state.items.length===0&&!state.loadedId&&
@@ -1839,7 +1840,7 @@ function __createXenMetaSessionStore(storage,quick){
 
   /* M3 Shift+drag: exchange two independently compatible Session references.
      Neither native library, playback, nor Live is touched. */
-  exchangeLanes:(first,second)=>{
+  exchangeLanes:(/** @type {import('../ts/live/sessionStore').SessionItem} */ first,/** @type {import('../ts/live/sessionStore').SessionItem} */ second)=>{
    if(!ensureHydrated()||!first||!second||first.kind===second.kind||first.id===second.id)return false;
    const firstCheck=__xenMetaLaneCompatibility(first,second.kind),secondCheck=__xenMetaLaneCompatibility(second,first.kind);
    if(!firstCheck.ok||!secondCheck.ok){state={...state,error:'Cross-lane swap blocked: '+(!firstCheck.ok?firstCheck.reason:secondCheck.reason)};emit();return false;}
@@ -1885,11 +1886,11 @@ function __createXenMetaSessionStore(storage,quick){
    return update(n=>{const index=n.items.findIndex(e=>__xenGridKey(e)===__xenGridKey(entry));if(index<0)throw Error('Original grid missing.');n.items.splice(index+1,0,fresh);
     if(n.colors[__xenMetaColorKey(entry)])n.colors[__xenMetaColorKey(fresh)]=clone(n.colors[__xenMetaColorKey(entry)]);mark(n)},{record:true})?fresh:null;},
   removeItem:entry=>{if(!ensureHydrated())return false;if(!state.items.some(e=>__xenGridKey(e)===__xenGridKey(entry)))return false;return update(n=>{n.items=n.items.filter(e=>__xenGridKey(e)!==__xenGridKey(entry));delete n.colors[__xenMetaColorKey(entry)];mark(n)},{record:true})},
-  moveItem:(entry,beforeId=null)=>{if(!ensureHydrated())return false;if(!state.items.some(e=>__xenGridKey(e)===__xenGridKey(entry)))return false;return update(n=>{const group=n.items.filter(e=>e.kind===entry.kind),at=group.findIndex(e=>__xenGridKey(e)===__xenGridKey(entry));const [moving]=group.splice(at,1);let insertion=beforeId===null?group.length:group.findIndex(e=>(e.instanceId||e.id)===beforeId);if(insertion<0)insertion=group.length;group.splice(insertion,0,moving);n.items=[...n.items.filter(e=>e.kind!==entry.kind),...group];mark(n)},{record:true})},
+  moveItem:(/** @type {import('../ts/live/sessionStore').SessionItem} */ entry,beforeId=null)=>{if(!ensureHydrated())return false;if(!state.items.some(e=>__xenGridKey(e)===__xenGridKey(entry)))return false;return update(n=>{const group=n.items.filter(e=>e.kind===entry.kind),at=group.findIndex(e=>__xenGridKey(e)===__xenGridKey(entry));const [moving]=group.splice(at,1);let insertion=beforeId===null?group.length:group.findIndex(e=>(e.instanceId||e.id)===beforeId);if(insertion<0)insertion=group.length;group.splice(insertion,0,moving);n.items=[...n.items.filter(e=>e.kind!==entry.kind),...group];mark(n)},{record:true})},
 
   /* M3: commit one canonical Session V2 transaction; native libraries, Quick Rack,
      Active Palette and Root Follow bank are neither written nor activated. */
-  reassignLane:(entry,targetKind,beforeId=null)=>{
+  reassignLane:(/** @type {import('../ts/live/sessionStore').SessionItem} */ entry,targetKind,beforeId=null)=>{
    if(!ensureHydrated())return false;
    if(!entry||entry.kind===targetKind)return false;
    const proposal=__xenMetaLaneCompatibility(entry,targetKind);

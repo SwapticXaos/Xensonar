@@ -37,8 +37,8 @@ export interface MelodicNoteRecord {
 export interface MelodicTrackRecord {
   id: string;
   enabled?: boolean;
-  patternPresetId?: PatternPresetId;
-  [key: string]: unknown;
+  patternPresetId?: PatternPresetId | null;
+  [key: string]: any;
 }
 
 export interface MelodicComposerLike {
@@ -47,7 +47,6 @@ export interface MelodicComposerLike {
   selectedTrackId?: string;
   selectedNoteId?: string | null;
   activeTrackIds?: string[];
-  [key: string]: unknown;
 }
 
 export type PatternVariantsForTrack = Record<PatternPresetId, MelodicNoteRecord[]>;
@@ -615,7 +614,7 @@ export function normalizeBassClipLibraryState<T extends BassClipRecordLike>(
 export function computeBassClipContentHash<T extends BassClipRecordLike>(
   clip: unknown,
   normalizeClip: (raw: unknown) => T,
-  cleanTimbre: (t: unknown) => unknown,
+  cleanTimbre: (t: any) => unknown,
   cleanTuning: (t: unknown) => unknown
 ): string {
   const c = normalizeClip(clip);
@@ -656,7 +655,7 @@ export function computeBassClipContentHash<T extends BassClipRecordLike>(
 export function computeBassClipMatchKey<T extends BassClipRecordLike>(
   clip: unknown,
   normalizeClip: (raw: unknown) => T,
-  cleanTimbre: (t: unknown) => unknown,
+  cleanTimbre: (t: any) => unknown,
   cleanTuning: (t: unknown) => unknown
 ): string {
   const c = normalizeClip(clip);
@@ -707,7 +706,7 @@ export function mergeBassClipLibraryImport<T extends BassClipRecordLike>(
   },
   deps: {
     normalizeClip: (raw: unknown) => T;
-    cleanTimbre: (t: unknown) => unknown;
+    cleanTimbre: (t: any) => unknown;
     cleanTuning: (t: unknown) => unknown;
     makeImportId?: (suffix: string) => string;
   }

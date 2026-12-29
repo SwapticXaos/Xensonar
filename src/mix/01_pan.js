@@ -21,7 +21,7 @@ function __xenNParamsPersistFlush(g,includeQueued){
  try{__XenMetaSessions.scheduleWorkingCopy()}catch{}
 }
 if(typeof window!=='undefined')window.addEventListener?.('pagehide',()=>{for(const g of [...__xenNParamsPersistPending])__xenNParamsPersistFlush(g,true)});
-function __xenNParamsPublish(ref,render,patch){
+function __xenNParamsPublish(/** @type {Xen.Ref<Xen.LiveParams>} */ ref,render,patch){
  let g=__xenNParamsGate.get(ref);if(!g){g={last:-1e9,timer:0,keys:{},persistTimer:0,persistKeys:{},ref};__xenNParamsGate.set(ref,g)}
  Object.assign(g.keys,patch);__xenNParamsPersistPending.add(g);if(g.timer)return;
  const flush=()=>{g.timer=0;g.last=performance.now();const keys=g.keys;g.keys={};render({...ref.current});
@@ -42,7 +42,7 @@ function __XenRange(props){
  const onDoubleClick=typeof props.onDoubleClick==='function'?event=>{clearLocal();props.onDoubleClick(event)}:undefined;
  return u.jsx('input',{...props,value:local??props.value,onChange,...(onDoubleClick?{onDoubleClick}:{})});
 }
-function __xenSmoothMixParam(param,value,ctx){
+function __xenSmoothMixParam(/** @type {AudioParam} */ param,value,/** @type {BaseAudioContext} */ ctx){
  if(!param||!Number.isFinite(value)||ctx?.state==='closed')return;
  if(typeof param.__xenApplySmooth==='function')return param.__xenApplySmooth(value,ctx);
  if(__XenMixTargets.get(param)===value)return;
@@ -222,7 +222,7 @@ const __XenPan=(()=>{
   * tap the post-EQ output of that chain instead of building a full duplicate chain
   * (2x panner, 2x duck/pitch, 2x EQ worklet) for the identical signal. */
  const tapped=new WeakMap();
- function tap(ctx,kind,primaryDestination,source,extraDestination){
+ function tap(/** @type {BaseAudioContext} */ ctx,kind,primaryDestination,/** @type {BiquadFilterNode | null} */ source,extraDestination){
   if(!ctx||!primaryDestination||!extraDestination)return false;
   const input=route(ctx,kind,primaryDestination);
   const eqOut=(kind==='bass'||kind==='rootFollow')&&typeof __XenEQ!=='undefined'&&typeof __XenEQ.routeOutput==='function'?__XenEQ.routeOutput(ctx,kind,primaryDestination):null;
@@ -255,7 +255,7 @@ const __XenBassPitch=(()=>{
   }
   for(const fn of listeners)fn();
  }
- function register(ctx,/** @type {AudioParam} */ param){
+ function register(/** @type {BaseAudioContext} */ ctx,/** @type {AudioParam} */ param){
   if(!param)return()=>{};
   const dev={ctx,param};devices.add(dev);
   param.setValueAtTime(cents,ctx.currentTime);
@@ -267,7 +267,7 @@ const __XenBassPitch=(()=>{
    Uses one resident GainNode per live AudioContext (skipped on OfflineAudioContext so offline renders remain untouched). */
 const __XenBassDuck=(()=>{
  const KEY='xensonar.bass-duck.v1',listeners=new Set(),nodesByCtx=new WeakMap(),activeNodes=new Set();
- const isOffline=ctx=>typeof OfflineAudioContext==='function'&&ctx instanceof OfflineAudioContext;
+ const isOffline=(/** @type {BaseAudioContext} */ ctx)=>typeof OfflineAudioContext==='function'&&ctx instanceof OfflineAudioContext;
  const clamp=(v,lo,hi)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):lo;
  let state=Object.freeze({depth:0,release:.14});
  try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved&&typeof saved==='object')state=Object.freeze({depth:clamp(saved.depth,0,.95),release:clamp(saved.release,.03,.45)})}catch{}

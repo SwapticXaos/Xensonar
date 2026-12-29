@@ -17,7 +17,7 @@
 /* P30 – upper-layer page navigation. Does not affect UP's Synth Lab target.
  * Scroll both the page and any actual scrollable Forge ancestor to the top;
  * never scroll the Stamp Library's independent thumbnail gallery. */
-function __forgeScrollCompletelyUp(target) {
+function __forgeScrollCompletelyUp(/** @type {HTMLButtonElement} */ target) {
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   const options = /** @type {ScrollToOptions} */ ({ top: 0, behavior: reduce ? "auto" : "smooth" });
   let el = target?.parentElement;
@@ -39,7 +39,7 @@ function __forgeIsVisibleTarget(el) {
   if (st && (st.display === "none" || st.visibility === "hidden")) return false;
   return true;
 }
-function __forgeScrollUp(trigger) {
+function __forgeScrollUp(/** @type {HTMLButtonElement} */ trigger) {
   const gateway = trigger?.closest?.("[data-material-intake-gateway]") || document;
   const waveOpen = !!(
     globalThis.__XenWaveUIW01?.anyOpen?.() || gateway?.querySelector?.('[data-xwe-editor="open"]')
@@ -84,7 +84,7 @@ function __forgeScrollToForgeActionRack() {
 }
 /* Gold is the full-page return, cyan is the original rack shortcut.
    Scroll only the click target's containing scroll chains, not inner galleries. */
-function __forgeScrollCompletelyDown(target) {
+function __forgeScrollCompletelyDown(/** @type {HTMLButtonElement} */ target) {
   const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
     ? "auto"
     : "smooth";
@@ -1094,7 +1094,7 @@ function jU(e, t, n) {
     meanActiveColumnEnergy: e.stats.meanActiveColumnEnergy
   };
 }
-function GU(e, t) {
+function GU(/** @type {Xen.SpectralGrid} */ e, t) {
   const n = e.data.slice(),
     r = new Float32Array(n.length);
   return {

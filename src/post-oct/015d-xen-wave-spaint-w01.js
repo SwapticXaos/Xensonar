@@ -20,7 +20,7 @@
      Felder je Kanal (Frames × 512 log-Zeilen): gain / dy / dx immer, add · grain · blur · gate · smear · dodge erst, wenn ein Werkzeug sie braucht.
    - Eine Undo-Kette (offene Striche zuerst), offene Sitzung sperrt andere Audio-Änderungen, Host-Loop / Play / B · Project hören die Vorschau,
      Apply = ein Undo-Schritt im Wave-Dokument. */
-(function (root) {
+(function (/** @type {Window & typeof globalThis} */ root) {
   "use strict";
   if (root.__XenSpectralPaint) return;
   /** @typedef {import('../ts/wave/spectralPaint').PaintSession} PaintSession */
@@ -30,6 +30,12 @@
   /** @typedef {import('../ts/wave/spectralPaint').CanvasGeometry} CanvasGeometry */
   /** @typedef {import('../ts/wave/spectralPaint').SpaceClickGuard} SpaceClickGuard */
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  /** Makes an element; `on…` attributes become listeners.
+   * @template {keyof HTMLElementTagNameMap} Tag
+   * @param {Tag} tag
+   * @param {Record<string, any>} [attrs]
+   * @param {any} [text]
+   * @returns {HTMLElementTagNameMap[Tag]} */
   const $ = (tag, attrs = {}, text) => {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
@@ -40,7 +46,7 @@
     if (text != null) e.textContent = text;
     return e;
   };
-  const P = () => root.__XenSpectralPaintCore,
+  const P = () => /** @type {import('../ts/wave/editorAndPaint').SpectralCoreApi} */ (root.__XenSpectralPaintCore),
     LAY = () => /** @type {import('../ts/wave/wave').SpectralLayersApi} */ (root.__XenSpectralLayers),
     MG = () => root.__XenMaterialGraph,
     MS = () => /** @type {import('../ts/wave/wave').MaterialStoreApi} */ (root.__XenMaterialStore),
@@ -555,7 +561,7 @@
     "gradient"
   ]);
   /** true when two immutable Wave Editor document wrappers share the exact same underlying PCM audio (selection/viewport edits create a new wrapper without changing PCM) */
-  function sameAudioDoc(a, b) {
+  function sameAudioDoc(/** @type {Xen.WaveDocument} */ a, b) {
     if (a === b) return true;
     if (!a || !b) return false;
     if (
@@ -701,7 +707,7 @@
     }
     return { peaks: peaks.map((p) => ({ y: p.y, a: p.a / max })), noiseProf };
   }
-  function buildCleanTimbreProfile(rawProf, H, uRow, sr, core, /** @type {number | null} */ grainHint = null, /** @type {{ peaks: { y: number; a: number }[]; noiseProf: Float32Array } | null} */ resolved = null) {
+  function buildCleanTimbreProfile(/** @type {Float32Array} */ rawProf, H, uRow, sr, core, /** @type {number | null} */ grainHint = null, /** @type {{ peaks: { y: number; a: number }[]; noiseProf: Float32Array } | null} */ resolved = null) {
     if (!rawProf || !(H >= 4) || !core) return null;
     let mx = 0;
     for (let y = 0; y < H; y++) if (rawProf[y] > mx) mx = rawProf[y];
@@ -1560,7 +1566,7 @@
 
   let _spInstSeq = 0;
   class SpectralPaint {
-    constructor(editor) {
+    constructor(/** @type {import('../ts/wave/editorAndPaint').WaveEditorHandle} */ editor) {
       this._instId = ++_spInstSeq;
       const saved = loadSpaintPrefs();
       this.ed = editor;
@@ -1698,6 +1704,8 @@
       this.stampLib = [];
       this.stampAtlas = null;
       this.captures = [];
+      /** The chosen stamp.
+       * @type {import('../ts/wave/editorAndPaint').SpectralStamp | null} */
       this.stamp = null;
       this.stampXf = { sx: 1, sy: 1, rot: 0, fx: 1, fy: 1 };
       this.stampPhase = "stamping";
@@ -2186,7 +2194,7 @@
         delete document.documentElement.dataset.xweSpaceLock;
     }
     /** Monotonic per-instance layer revision generator — prevents MaterialGraph cache collisions across Undo/Clear/Merge/Grow. */
-    nextLayerRev(layer) {
+    nextLayerRev(/** @type {import('../ts/wave/wave').SpectralPaintLayer} */ layer) {
       this._layerRevSeq = Math.max(this._layerRevSeq || 1, layer?.rev || 1) + 1;
       if (layer) layer.rev = this._layerRevSeq;
       return this._layerRevSeq;
@@ -2522,7 +2530,7 @@
     }
     /** renders the open strokes of s synchronously (main thread) into its preview — used when a workspace is parked mid-render.
      Donor strokes and FX strokes whose processed window is not ready yet stay with the last finished render. */
-    renderParkedSync(s) {
+    renderParkedSync(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s) {
       const core = P();
       if (!core || !s) return false;
       const comp = this.compositeFields(s);
@@ -2548,7 +2556,7 @@
               );
         const defs = core.FIELD_DEFAULTS,
           fields = {};
-        const neutral = (arr, d) =>
+        const neutral = (/** @type {Float32Array[]} */ arr, d) =>
           arr.every((f) => {
             for (let i = 0; i < f.length; i++) if (f[i] !== d) return false;
             return true;
@@ -2597,7 +2605,7 @@
         this.pDonor = snap.pDonor || 0;
         this.ensureSessionLayers(this.session);
         this.refreshLayersDirtyFlag(this.session);
-        this.initRunner(this.session);
+        this.initRunner(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ (this.session));
         if (this.dirty && this.needsRender()) this.scheduleRender(0);
       } else {
         this.session = null;
@@ -2797,6 +2805,8 @@
       this.notifyAudioChanged();
       return next;
     }
+    /** The shown band.
+     * @returns {import('../ts/wave/editorAndPaint').FrequencyView} */
     fv() {
       return this.isScratch() ? { lo: 0, hi: 1 } : this.ed.freqView || { lo: 0, hi: 1 };
     }

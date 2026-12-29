@@ -101,7 +101,7 @@ function __f52NormalizeSampleSlots(input) {
     })
   );
 }
-async function __f52ImportDrumSample(file) {
+async function __f52ImportDrumSample(/** @type {File} */ file) {
   // Reuse the Melodic Loop Sample Database, but do not estimate pitch on percussion/noise.
   const decoded = await See(file),
     record = {
@@ -296,7 +296,7 @@ function __xenRequestDrumMuteRefresh() {
 /* DRUM-LANE-EQ-03 · reuse the ORIGINAL right-side EQ's MWCM drawing,
  * response painter and raster-band planner, configured as one STATIC curve.
  * Neither a second graphical editor nor a live per-lane A/B owner exists. */
-function __f52EQLegacyCurve(eq) {
+function __f52EQLegacyCurve(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqV1} */ eq) {
   const points = [
     [0, eq.lowDb < 0 ? eq.lowDb / 36 : eq.lowDb / 12],
     [Math.log(160 / 20) / Math.log(1000), eq.lowDb < 0 ? eq.lowDb / 36 : eq.lowDb / 12],
@@ -322,7 +322,7 @@ function __f52EQEditor(rawEq) {
     ? eq
     : { schema: "drum-lane-eq-v2", enabled: eq.enabled, bands: 12, curve: __f52EQLegacyCurve(eq) };
 }
-function __f52EQView(rawEq, rate = 48000) {
+function __f52EQView(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqConfig} */ rawEq, rate = 48000) {
   const eq = __f52EQNormalize(rawEq),
     sampleRate = Math.max(8000, Math.min(192000, Number(rate) || 48000));
   if (eq.schema === "drum-lane-eq-v2") {
@@ -1120,7 +1120,7 @@ function __mlCompactDrumGrid() {
     commit(next);
     setSampleNotice(row ? "Linked " + row.name + " to " + lane + "." : lane + " cleared.");
   };
-  const uploadSample = async (lane, file) => {
+  const uploadSample = async (lane, /** @type {File} */ file) => {
     if (!file) return;
     const source = __f351DrumSource(__mlSharedDrumMachine.snapshot);
     setSampleNotice("Adding " + file.name + " to sample database…");

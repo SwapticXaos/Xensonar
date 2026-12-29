@@ -58,7 +58,7 @@ const pcmDigests=new WeakMap();
 const PCM_CHUNK_BYTES=1024*1024;
 const littleEndian=new Uint8Array(new Uint16Array([1]).buffer)[0]===1;
 
-async function sha256(bytes){
+async function sha256(/** @type {Uint8Array} */ bytes){
  const subtle=root.crypto?.subtle;
  if(!subtle)throw new Error('Secure audio fingerprint unavailable.');
  const hash=await subtle.digest('SHA-256',bytes);

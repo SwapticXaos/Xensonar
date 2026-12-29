@@ -5,7 +5,7 @@ function __f347OriginalMaterialFactory(){
  const phase=p=>p-2*Math.PI*Math.round(p/(2*Math.PI));
  const check=o=>{if(o.isCancelled?.())throw new DOMException("Sound Material rendering cancelled.",'AbortError');};
  const tick=()=>new Promise(r=>setTimeout(r,0));
- function complexFFT(real, imag, inverse = false) { return globalThis.__XenFFT.fft(real, imag, inverse); }
+ function complexFFT(/** @type {Float64Array} */ real, /** @type {Float64Array} */ imag, inverse = false) { return globalThis.__XenFFT.fft(real, imag, inverse); }
  function allowedModel(input,cfg){
   const model=input.sourceGrains??input, count=model.samples?.length??0;
   if(count<128)throw Error("The donor selection contains too little sound material.");

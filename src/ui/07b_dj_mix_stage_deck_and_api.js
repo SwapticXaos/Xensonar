@@ -439,7 +439,7 @@
       flashStatus('Tracks alternate between bus A / B');
     };
 
-    const openAudioCutForFile = (file) => {
+    const openAudioCutForFile = (/** @type {File} */ file) => {
       if (!file) return;
       try {
         if (typeof wG === 'function' && typeof fG === 'function' && typeof RG === 'function') {

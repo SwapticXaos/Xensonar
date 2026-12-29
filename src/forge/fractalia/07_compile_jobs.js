@@ -3,7 +3,7 @@ function createFractaliaCompileJobs(compile,{maxCache=12}={}) {
  const cache=new Map(),pending=new Map(),queue=[];let running=null,serial=0;
  const abort=()=>new DOMException('Fractalia preparation cancelled','AbortError');
  function remove(job){if(pending.get(job.key)===job)pending.delete(job.key)}
- function rejectConsumer(job,c,error){if(!job.consumers.delete(c))return;c.signal?.removeEventListener('abort',c.abort);c.reject(error);if(!job.consumers.size&&!job.done){job.cancelled=true;remove(job)}}
+ function rejectConsumer(job,c,/** @type {DOMException} */ error){if(!job.consumers.delete(c))return;c.signal?.removeEventListener('abort',c.abort);c.reject(error);if(!job.consumers.size&&!job.done){job.cancelled=true;remove(job)}}
  function checkJob(job){for(const c of [...job.consumers]){try{if(c.signal?.aborted)throw abort();c.check()}catch(error){rejectConsumer(job,c,error)}}if(job.cancelled||!job.consumers.size)throw abort()}
  async function pump(){if(running)return;queue.sort((a,b)=>b.priority-a.priority||a.id-b.id);const job=queue.shift();if(!job)return;
   if(job.cancelled){pump();return}running=job;

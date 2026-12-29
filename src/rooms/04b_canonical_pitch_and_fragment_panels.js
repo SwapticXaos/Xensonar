@@ -9,7 +9,7 @@ function eF(/** @type {Xen.LoopComposer} */ e, t) {
     c = om();
   return Math.max(1, i * Math.pow(l, c) * Math.pow(2, s));
 }
-function F7e(e, t) {
+function F7e(/** @type {Xen.LoopComposer} */ e, t) {
   if (!fs(t)) return null;
   const n = eF(e, t),
     r = t.materialPitchMode === "source-fixed",
@@ -1596,7 +1596,7 @@ function hQe(e) {
 function fQe(e) {
   return Math.max(0, Math.min(1, e));
 }
-function U$(e, t) {
+function U$(/** @type {Xen.LoopComposer} */ e, t) {
   const n = Xa(e);
   return Math.max(0, Math.min(n, t));
 }
@@ -1615,10 +1615,10 @@ function Ed(/** @type {Xen.LoopComposer} */ e, t, n) {
   }
   return Math.max(0, Math.min(r, s));
 }
-function gQe(e, t, n) {
+function gQe(/** @type {Xen.LoopComposer} */ e, t, n) {
   return U$(e, Ed(e, t, n));
 }
-function mD(e, t) {
+function mD(e, /** @type {Xen.LoopComposer} */ t) {
   const n = Xa(t),
     r = Math.max(8, Math.min(n, Math.round(n / Math.max(1, t.zoom)))),
     a = Math.max(0, n - r),

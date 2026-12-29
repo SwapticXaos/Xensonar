@@ -260,7 +260,7 @@ const __XenLiveVoiceHost=(()=>{
  const OUTPUTS=16;
  const contexts=new WeakMap();
  let disabled=false;try{disabled=new URLSearchParams(location.search).get('xenVoiceHost')==='0'}catch{}
- const isOffline=ctx=>typeof OfflineAudioContext==='function'&&ctx instanceof OfflineAudioContext;
+ const isOffline=(/** @type {BaseAudioContext} */ ctx)=>typeof OfflineAudioContext==='function'&&ctx instanceof OfflineAudioContext;
  function state(/** @type {BaseAudioContext} */ ctx){
   if(disabled||!ctx||!ctx.audioWorklet||ctx.state==='closed')return null;
   if(isOffline(ctx)&&!api.allowOffline)return null;
@@ -301,7 +301,7 @@ const __XenLiveVoiceHost=(()=>{
   let t=tableCache.get(sampleRate);if(t)return t;
   t=computeTables(sampleRate);tableCache.set(sampleRate,t);return t;
  }
- function ensureTables(ctx,s){
+ function ensureTables(/** @type {BaseAudioContext} */ ctx,s){
   if(s.tables)return;
   const sr=ctx.sampleRate,cached=tableCache.get(sr);
   if(cached){s.tables=cached;return}
@@ -324,7 +324,7 @@ const __XenLiveVoiceHost=(()=>{
  }
  /* round trip through a worklet port: every message posted before has been handled (tests render offline with this) */
  let syncIds=1;
- function syncPort(port){return new Promise(resolve=>{const id=syncIds++,prev=port.onmessage;
+ function syncPort(/** @type {MessagePort} */ port){return new Promise(resolve=>{const id=syncIds++,prev=/** @type {((event: MessageEvent) => void) | null} */ (port.onmessage);
   port.onmessage=e=>{if(e.data?.t==='sync'&&e.data.id===id){port.onmessage=prev;resolve(true)}else prev?.(e)};port.postMessage({t:'sync',id})})}
  /* ---- drums ---- */
  const bufferIds=new WeakMap();let nextBufferId=1;

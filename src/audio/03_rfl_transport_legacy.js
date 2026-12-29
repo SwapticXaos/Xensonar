@@ -877,12 +877,12 @@ const Hye = {
     }
   ]
 };
-function yW(e, t) {
+function yW(/** @type {Xen.ComposerTrack} */ e, /** @type {Xen.ComposerNote} */ t) {
   const n =
     typeof t?.instrumentPresetOverride == "string" ? String(t.instrumentPresetOverride) : null;
   return n && n.trim() ? n : e.instrumentPreset;
 }
-async function SW(e, t) {
+async function SW(e, /** @type {AudioContext} */ t) {
   return loadMelodicInstrumentSources(e, t);
 }
 const Vye = {

@@ -1157,19 +1157,19 @@ const __XenSFPNG01 = (() => {
     return x >>> 0;
   });
   const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
-  const u32 = (b, o) => (b[o] * 16777216 + (b[o + 1] << 16) + (b[o + 2] << 8) + b[o + 3]) >>> 0;
-  const put32 = (b, o, n) => {
+  const u32 = (/** @type {Uint8Array} */ b, o) => (b[o] * 16777216 + (b[o + 1] << 16) + (b[o + 2] << 8) + b[o + 3]) >>> 0;
+  const put32 = (/** @type {Uint8Array} */ b, o, n) => {
     b[o] = (n >>> 24) & 255;
     b[o + 1] = (n >>> 16) & 255;
     b[o + 2] = (n >>> 8) & 255;
     b[o + 3] = n & 255;
   };
-  const crc = (bytes) => {
+  const crc = (/** @type {Uint8Array} */ bytes) => {
     let x = 0xffffffff;
     for (const b of bytes) x = table[(x ^ b) & 255] ^ (x >>> 8);
     return (x ^ 0xffffffff) >>> 0;
   };
-  function chunk(kind, data) {
+  function chunk(/** @type {Uint8Array} */ kind, /** @type {Uint8Array} */ data) {
     const bytes = new Uint8Array(12 + data.length);
     put32(bytes, 0, data.length);
     bytes.set(kind, 4);
@@ -1177,7 +1177,7 @@ const __XenSFPNG01 = (() => {
     put32(bytes, bytes.length - 4, crc(bytes.subarray(4, bytes.length - 4)));
     return bytes;
   }
-  function findEnd(bytes) {
+  function findEnd(/** @type {Uint8Array} */ bytes) {
     if (bytes.length < 20 || !same([...bytes.subarray(0, 8)], [...signature]))
       throw Error("Not a PNG file.");
     let cursor = 8,
@@ -1205,7 +1205,7 @@ const __XenSFPNG01 = (() => {
     if (last === null) throw Error("PNG has no IEND chunk.");
     return { last, found };
   }
-  async function gzip(bytes) {
+  async function gzip(/** @type {Uint8Array} */ bytes) {
     if (typeof CompressionStream !== "function")
       throw Error("This browser does not support lossless PNG project compression.");
     return new Uint8Array(
@@ -1214,7 +1214,7 @@ const __XenSFPNG01 = (() => {
       ).arrayBuffer()
     );
   }
-  async function gunzip(bytes, expected) {
+  async function gunzip(/** @type {Uint8Array} */ bytes, expected) {
     if (typeof DecompressionStream !== "function")
       throw Error("This browser does not support lossless PNG project decompression.");
     const reader = new Blob([bytes])

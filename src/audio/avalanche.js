@@ -43,7 +43,7 @@ const __XenAvalanche=(()=>{
  function assignment(name){return lanes[name]?.assignment??null;}
  function capture(){const out={};for(const name of Object.keys(lanes))if(lanes[name].assignment)out[name]=JSON.parse(JSON.stringify(lanes[name].assignment));return out;}
  function restore(data,stopResident=true){cancel();if(stopResident&&typeof __XenHoldResident!=='undefined')__XenHoldResident.clear();for(const name of Object.keys(lanes)){const a=data?.[name];lanes[name].assignment=a&&typeof a.sourceKey==='string'?{sourceKey:a.sourceKey,label:String(a.label??'EQ'),definition:__XenEQ.clean(a.definition)}:null;resetEntry(lanes[name]);updateDefinition(name)}signal();}
- function context(ctx){let state=contexts.get(ctx);if(state)return state;
+ function context(/** @type {BaseAudioContext} */ ctx){let state=contexts.get(ctx);if(state)return state;
   state={ctx,id:++contextSerial,lanes:{klaviatur:{routes:new Map(),ownedInputs:new WeakSet()},wellenstart:{routes:new Map(),ownedInputs:new WeakSet()}}};contexts.set(ctx,state);liveContexts.add(state);
   const close=()=>{if(ctx.state!=='closed')return;liveContexts.delete(state);disposeHosts(ctx);for(const name of Object.keys(lanes))__XenEQ.dropRuntime(eqKey(state,name));for(const l of Object.values(state.lanes))for(const d of l.routes.values())d.dispose();ctx.removeEventListener?.('statechange',close)};
   ctx.addEventListener?.('statechange',close);return state;
@@ -126,11 +126,11 @@ const __XenAvalanche=(()=>{
   let used=0,count=0,builds=0;for(const h of hosts){used+=h.reservations.usedUnits;count+=h.reservations.usedVoices;if(h.admissionQuantum===quantum)builds+=h.quantumBuilds;}
   return used+units<=main.reservations.unitLimit&&count+voices<=main.reservations.voiceLimit&&builds<EMe;
  }
- function disposeHosts(ctx){const states=hostStates.get(ctx);if(states)for(const s of Object.values(states)){u9(s);s.host.destroy();}hostStates.delete(ctx);__XenHoldMod.dispose(ctx);}
+ function disposeHosts(/** @type {BaseAudioContext} */ ctx){const states=hostStates.get(ctx);if(states)for(const s of Object.values(states)){u9(s);s.host.destroy();}hostStates.delete(ctx);__XenHoldMod.dispose(ctx);}
  function targets(ctx,name,values){return name?values.map(d=>route(ctx,name,d)):values;}
  // Stable audio-owner lookup for the control plane. Never infer hold ownership from a cached EQ assignment.
  function held(name){return !!lanes[name]?.held?.size;}
- function isInput(ctx,node){const state=contexts.get(ctx);return !!state&&Object.values(state.lanes).some(l=>l.ownedInputs.has(node));}
+ function isInput(/** @type {BaseAudioContext} */ ctx,node){const state=contexts.get(ctx);return !!state&&Object.values(state.lanes).some(l=>l.ownedInputs.has(node));}
  function options(opts,ctx){const name=lane(opts),l=lanes[name];return name&&l?.u!=null?{...opts,holdTimbreX:l.u*l.width}:opts;}
  function timbreX(opts,fallback){const ownerName=lane(opts),fallbackName=opts?.holdTimbreLane;const name=ownerName||(lanes[fallbackName]?.held?.size?fallbackName:null),l=lanes[name];if(l&&l.u==null&&ownerName&&l.held?.has(opts.holdSession.key)){l.width=typeof vr==='number'?vr:config?.gameWidth??1000;l.u=clamp(fallback/l.width);}return l?.u!=null?l.u*l.width:fallback;}
  function marker(name,/** @type {Xen.Props<'nexusRefs'>} */ e){

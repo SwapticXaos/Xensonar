@@ -1496,7 +1496,7 @@ function eUe() {
     sourceAuditionModeRef: b
   };
 }
-function tUe(/** @type {Xen.LoopComposer} */ e, t) {
+function tUe(/** @type {Xen.LoopComposer} */ e, /** @type {Xen.ComposerNote} */ t) {
   if (!fs(t)) return null;
   const n = wa(e, t),
     r = e.pitchLines?.[n],
@@ -1607,7 +1607,7 @@ function rUe(/** @type {CanvasRenderingContext2D} */ e, t) {
     e.stroke(),
     e.restore());
 }
-function __mlComputeDragPitchMatches(/** @type {Xen.LoopComposer} */ composer, visibleNotes, draggedNoteIds) {
+function __mlComputeDragPitchMatches(/** @type {Xen.LoopComposer} */ composer, /** @type {Xen.ComposerNote[]} */ visibleNotes, draggedNoteIds) {
   const matchedNoteIds = new Set(),
     matchedLineIndices = new Set(),
     draggedIds = new Set(Array.isArray(draggedNoteIds) ? draggedNoteIds : []);
@@ -1773,7 +1773,7 @@ function oUe(e, /** @type {Xen.LoopComposer} */ t, n = {}) {
             R + 10
           ))));
   }
-  const M = (v, w = !1) => {
+  const M = (/** @type {Xen.ComposerNote} */ v, w = !1) => {
     const R = wa(t, v);
     if (R < 0 || R >= s) return;
     const k = cn(t, v);

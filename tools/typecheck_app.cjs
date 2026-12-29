@@ -113,13 +113,74 @@ function joinApp(manifest) {
   return { text, locate };
 }
 
+/** `/** @type {T} *\/ this.field = …` in a method, e.g. in `build()`: a named type means the field is there when it is read,
+ * like `field!: T` in TypeScript. TypeScript itself adds `| undefined` to every field that the constructor does not mention,
+ * so the program that is checked mentions it there. The app does not contain these lines. */
+function declareNamedFields(ts, { text, locate }) {
+  const source = ts.createSourceFile(appFile, text, ts.ScriptTarget.ES2020, true, ts.ScriptKind.JS);
+  const inserts = [];
+  const thisField = (node) =>
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+    ts.isPropertyAccessExpression(node.left) &&
+    node.left.expression.kind === ts.SyntaxKind.ThisKeyword
+      ? node.left.name.text
+      : null;
+  const fieldsOf = (method) => {
+    const fields = [];
+    const visit = (node) => {
+      if (ts.isClassLike(node) || ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node)) return;
+      const name = ts.isExpressionStatement(node) ? thisField(node.expression) : null;
+      if (name) fields.push([name, ts.getJSDocType(node)?.getText(source)]);
+      ts.forEachChild(node, visit);
+    };
+    if (method.body) ts.forEachChild(method.body, visit);
+    return fields;
+  };
+  const visit = (node) => {
+    if (ts.isClassLike(node)) {
+      const maker = node.members.find((member) => ts.isConstructorDeclaration(member) && member.body);
+      const known = new Set(maker ? fieldsOf(maker).map(([name]) => name) : []);
+      let lines = '';
+      for (const member of node.members) {
+        if (member === maker || !ts.isMethodDeclaration(member)) continue;
+        for (const [name, type] of fieldsOf(member)) {
+          if (!type || known.has(name)) continue;
+          known.add(name);
+          lines += ` /** @type {${type.replace(/\s+/g, ' ')}} */ this.${name} = /** @type {any} */ (null);`;
+        }
+      }
+      if (lines && maker) inserts.push([maker.body.getStart(source) + 1, lines]);
+      else if (lines && !node.heritageClauses) inserts.push([node.members[0].getFullStart(), ` constructor() {${lines} }`]);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  inserts.sort((a, b) => a[0] - b[0]);
+  let joined = '';
+  let from = 0;
+  for (const [at, lines] of inserts) {
+    joined += text.slice(from, at) + lines;
+    from = at;
+  }
+  const original = (position) => {
+    let shift = 0;
+    for (const [at, lines] of inserts) {
+      if (at + shift + lines.length > position) return Math.min(position - shift, Math.max(at, 0));
+      shift += lines.length;
+    }
+    return position - shift;
+  };
+  return { text: joined + text.slice(from), locate: (position) => locate(original(position)) };
+}
+
 /** esbuild output (tools/port_variante.cjs): the type annotations of tools/variante/ are gone here, so a parameter with
  * default null reads as "always null". Such findings say nothing; missing names and broken seams still count. */
 const GENERATED = new Set(['src/post-oct/035-xen-room-xenpolar.js']);
 
 function checkApp() {
   const ts = loadTypeScript();
-  const { text, locate } = joinApp(readManifest());
+  const { text, locate } = declareNamedFields(ts, joinApp(readManifest()));
   const options = {
     target: ts.ScriptTarget.ES2020,
     module: ts.ModuleKind.ESNext,

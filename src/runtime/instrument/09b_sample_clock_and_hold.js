@@ -855,7 +855,7 @@ function __XenHoldDetailEditor({
       throw Error("Enable Live Room audio (Power) to hear the preview.");
     return ctx;
   };
-  const outputFor = (ctx) => {
+  const outputFor = (/** @type {BaseAudioContext} */ ctx) => {
     const out = previewRuntime?.getDestination?.(ctx, outLane);
     if (!out) throw Error("Live Room preview output is unavailable.");
     return out;
@@ -2332,7 +2332,7 @@ const __XenHoldPlanRuntime = (() => {
     return o;
   }
   /* Returns the frozen override for this key frequency, or null = lane working pattern. */
-  function forHz(params, hz) {
+  function forHz(/** @type {Xen.LiveParams} */ params, hz) {
     const plan = params?.keyboardHoldPlan;
     if (!plan || plan.enabled === false || !Array.isArray(plan.entries) || !plan.entries.length)
       return null;

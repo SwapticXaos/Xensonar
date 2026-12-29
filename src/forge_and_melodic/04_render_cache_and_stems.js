@@ -886,6 +886,7 @@ function hS() {
     f9e(),
     __mlSetPhase("idle"));
 }
+/** @param {AudioContext} e */
 function xz(e) {
   const vc = globalThis.__XenVisualClock;
   return vc ? vc.audioNow(e) : e.currentTime;
@@ -898,7 +899,7 @@ const A9e = {
   clap: "clap",
   perc: "perc"
 };
-function ew(e, t) {
+function ew(/** @type {ArrayLike<number>} */ e, t) {
   const n = e.length;
   if (!n) return 0;
   const a = clampNumLo(t, 0, 1) * Math.max(0, n - 1),
@@ -909,7 +910,7 @@ function ew(e, t) {
     c = Number(e[i] ?? l);
   return l + (c - l) * s;
 }
-function B$(e, t = 96) {
+function B$(/** @type {import('../ts/runtime/localFieldCurves').LocalFieldState[]} */ e, t = 96) {
   const n = e.map((a) => ({ field: a, curve: gc(a, Math.max(32, t)).resolved })),
     r = new Float32Array(Math.max(32, t));
   for (let a = 0; a < r.length; a += 1) {
@@ -1163,7 +1164,7 @@ function R9e(e) {
     chokeGroup: t.chokeGroup
   };
 }
-function N$(e, t, n, r, a, o, i, s, /** @type {((event: any) => void) | null} */ l = null) {
+function N$(/** @type {AudioContext} */ e, /** @type {GainNode} */ t, n, r, a, o, i, s, /** @type {((event: any) => void) | null} */ l = null) {
   if (Number.isFinite(r.carrierVoiceVolume))
     a = {
       ...a,
@@ -1412,7 +1413,7 @@ function N$(e, t, n, r, a, o, i, s, /** @type {((event: any) => void) | null} */
           l?.(K));
       }));
 }
-function C9e(e, t, n, r, a) {
+function C9e(/** @type {AudioContext} */ e, /** @type {GainNode} */ t, n, r, a) {
   if (!n.drumPattern || !n.drumKit) return;
   const o = IL({
     pattern: n.drumPattern,
@@ -1442,7 +1443,7 @@ function C9e(e, t, n, r, a) {
     a
   );
 }
-function O$(e, t, n, r, a) {
+function O$(/** @type {AudioContext} */ e, /** @type {GainNode} */ t, n, r, a) {
   const o = n.drumKit;
   if (!n.customDrumPattern || !o) return;
   const i = D9(e, t),
@@ -1515,7 +1516,7 @@ function O$(e, t, n, r, a) {
       fireAt(c + j * subDt, 0.74 + 0.26 * (j / (ratch - 1)), j === ratch - 1 ? 1 : subDec);
   });
 }
-function _$(e, t, n, r, a) {
+function _$(/** @type {AudioContext} */ e, /** @type {GainNode} */ t, n, r, a) {
   if (n.customDrumPattern?.useCustom) {
     O$(e, t, n, r, a);
     return;
@@ -2397,7 +2398,7 @@ function Mz(e, t, n, r = 360) {
     f = Math.max(0, Math.min(p, Math.round(l * p)));
   return { ratio: l, value: d, index: f, plotWidth: o.usableW, plotHeight: o.usableH };
 }
-function S7e(e, t, n, r) {
+function S7e(e, /** @type {import('../ts/runtime/localFieldCurves').LocalFieldState} */ t, n, r) {
   const a = e.getBoundingClientRect(),
     o = PF(e),
     i = ((n - a.left) / Math.max(1, a.width)) * e.width,
@@ -3092,7 +3093,7 @@ const O7e = new Set([
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-function nw(e, t, n, r, a) {
+function nw(/** @type {Xen.LoopComposer} */ e, t, n, r, a) {
   if (!t)
     return {
       applied: !1,

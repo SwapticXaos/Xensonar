@@ -80,7 +80,7 @@ function __entrophonRenderWorkerMain() {
   }}catch(error){result={error:error?.message??String(error)};}finally{if(processor?.bridge){try{processor.bridge.destroy();}catch(error){result={error:error?.message??String(error)};}processor.bridge=null;processor.ready=false;}}
     if(result)postMessage(result,result.tap?result.tap.ch.map(c=>c.buf.buffer):result.left?[result.left.buffer,result.right.buffer]:[]);};
 }
-function __entrophonCreateRenderWorker(signal) {
+function __entrophonCreateRenderWorker(/** @type {AbortSignal | null} */ signal) {
   if(typeof Worker==='undefined')throw Error('Entrophon rendering requires Worker support');
   const prelude='globalThis.__entFrame=0;globalThis.sampleRate=48000;globalThis.AudioWorkletProcessor=class{constructor(){this.port={postMessage(){},start(){}}}};globalThis.registerProcessor=(name,processor)=>{globalThis.__entProcessor=processor};\n';
   const code=prelude+'const __xenHoldClock='+xenHoldClockSource()+';\n'+T8.replace(/\bcurrentFrame\b/g,'globalThis.__entFrame')+'\n('+__entrophonRenderWorkerMain.toString()+')();';

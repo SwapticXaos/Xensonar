@@ -273,7 +273,7 @@ function E3e(e) {
 }
 
 /** Wraps a mono Float32Array in a 1-channel Web Audio AudioBuffer. */
-function i_(e, t) {
+function i_(/** @type {Float32Array} */ e, t) {
   const n = new AudioBuffer({ numberOfChannels: 1, length: e.length, sampleRate: t });
   n.getChannelData(0).set(e);
   return n;

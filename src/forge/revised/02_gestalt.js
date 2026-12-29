@@ -208,7 +208,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
 
   // Restore a single attack per chord at original speed. A short high-pass
   // favours consonants and stick noise. Carrier rests gate this layer too.
-  function restoreAttacks(out, carrier, model, events, sr, kernel, gain, amount) {
+  function restoreAttacks(/** @type {Float32Array} */ out, carrier, model, events, sr, kernel, gain, amount) {
     if (!amount) return;
     const step = model.sampleRate / sr;
     const pole = Math.exp(-2 * Math.PI * 1100 / sr);

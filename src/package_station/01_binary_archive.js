@@ -87,7 +87,7 @@ function __createXenPackageStation4(env=globalThis) {
   }));
  }
  const crcTable=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
- function crc(bytes,c=0xffffffff){for(let i=0;i<bytes.length;i++)c=crcTable[(c^bytes[i])&255]^(c>>>8);return c>>>0}
+ function crc(/** @type {Uint8Array} */ bytes,c=0xffffffff){for(let i=0;i<bytes.length;i++)c=crcTable[(c^bytes[i])&255]^(c>>>8);return c>>>0}
  const u32=n=>{const b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,n,true);return b};
  function request(r){return new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error||Error('IndexedDB request failed'))})}
  function open(name,version,upgrade){
@@ -98,7 +98,7 @@ function __createXenPackageStation4(env=globalThis) {
    blockedMessage:'Paketstation: Datenbank blockiert. Andere XenSonar-Tabs derselben Datei schließen.'
   });
  }
- async function tx(db,store,mode,run){
+ async function tx(/** @type {IDBDatabase} */ db,store,mode,run){
   return (env.__XenIDB||globalThis.__XenIDB).tx(db,store,mode,(t,set)=>run(t.objectStore(store),set,t),{
    abortMessage:'IndexedDB transaction aborted'
   });
@@ -144,7 +144,7 @@ function __createXenPackageStation4(env=globalThis) {
  async function writer(sink,label='Export'){
   let pending=new Uint8Array(CHUNK),used=0;
   async function flush(){if(used){await sink.write(pending.subarray(0,used));pending=new Uint8Array(CHUNK);used=0}}
-  async function output(bytes){for(let at=0;at<bytes.length;){const take=Math.min(CHUNK-used,bytes.length-at);pending.set(bytes.subarray(at,at+take),used);used+=take;at+=take;if(used===CHUNK)await flush()}}
+  async function output(/** @type {Uint8Array} */ bytes){for(let at=0;at<bytes.length;){const take=Math.min(CHUNK-used,bytes.length-at);pending.set(bytes.subarray(at,at+take),used);used+=take;at+=take;if(used===CHUNK)await flush()}}
   await output(te.encode(MAGIC));let checksum=0xffffffff,frames=0;
   async function frame(tag,payload){checkAbort();const b=payload instanceof Uint8Array?payload:te.encode(JSON.stringify(payload));check(b.byteLength<=CHUNK,'Metadatenblock zu groß.');
    const head=new Uint8Array(9);head[0]=tag;new DataView(head.buffer).setUint32(1,b.length,true);new DataView(head.buffer).setUint32(5,(crc(b)^0xffffffff)>>>0,true);
@@ -221,7 +221,7 @@ function __createXenPackageStation4(env=globalThis) {
    return true;
   };
   const token=v=>w.json(v);
-  const raw=async bytes=>{recordBinary+=bytes.byteLength;for(let i=0;i<bytes.byteLength;i+=CHUNK)await w.raw(bytes.subarray(i,i+CHUNK))};
+  const raw=async (/** @type {Uint8Array} */ bytes)=>{recordBinary+=bytes.byteLength;for(let i=0;i<bytes.byteLength;i+=CHUNK)await w.raw(bytes.subarray(i,i+CHUNK))};
   async function visit(/** @type {any} */ v){
    if(v===null||typeof v==='boolean'){await token({t:'primitive',v});return}
    if(typeof v==='number'){await token({t:'number',v:Object.is(v,-0)?'-0':String(v)});return}
@@ -538,7 +538,7 @@ function __createXenPackageStation4(env=globalThis) {
 
  function localRows(storage){const rows=[];for(let i=0;i<storage.length;i++){const k=storage.key(i);if(dataKey(k))rows.push([k,storage.getItem(k)])}return rows.sort((a,b)=>a[0].localeCompare(b[0]))}
  function schema(/** @type {IDBDatabase} */ db){return {name:db.name,version:db.version,stores:Array.from(db.objectStoreNames,name=>{const s=db.transaction(name).objectStore(name);return {name,keyPath:s.keyPath,autoIncrement:s.autoIncrement,indexes:Array.from(s.indexNames,name=>{const i=s.index(name);return{name,keyPath:i.keyPath,unique:i.unique,multiEntry:i.multiEntry}})}})}}
- async function nextRecord(db,store,after,first){return tx(db,store,'readonly',(s,set)=>{const q=s.openCursor(first?null:IDBKeyRange.lowerBound(after,true));q.onsuccess=()=>{const c=q.result;set(c?{key:c.primaryKey,value:c.value}:null)}})}
+ async function nextRecord(/** @type {IDBDatabase} */ db,store,after,first){return tx(db,store,'readonly',(s,set)=>{const q=s.openCursor(first?null:IDBKeyRange.lowerBound(after,true));q.onsuccess=()=>{const c=q.result;set(c?{key:c.primaryKey,value:c.value}:null)}})}
  // Build an index of KEYS before reading values. Unselected audio records are not
  // materialized. Follow references from selected roots, retaining one record at a time.
  async function selectionPlan(selection,runtime){
@@ -1025,7 +1025,7 @@ function __createXenPackageStation4(env=globalThis) {
   const partial=valid.scope&&!valid.scope.complete,selected=valid.scope?.selected;
   const NAME_MATCH_STORES=new Set(['forgeProjects','canonicalForgeProjects','customStamps','drumConfigs','patterns','plans']);
   const normName=v=>typeof v?.name==='string'?v.name.trim().toLocaleLowerCase():'';
-  async function prune(storeDB,name){
+  async function prune(/** @type {IDBDatabase} */ storeDB,name){
    if(mode!=='replace')return;
    if(!partial){await tx(storeDB,name,'readwrite',s=>s.clear());return}
    if(!undo){
@@ -1621,7 +1621,7 @@ function __createXenPackageStation4(env=globalThis) {
    inPackage:!!row.inPackage,managed:!!row.managed,summary:catalogueDescription(value)};
  }
  const LONG_MASTER_DB='xensonar-master-long-sessions-v1';
- async function catalogueLongMaster(entry,rows,complete,chosen){
+ async function catalogueLongMaster(entry,rows,complete,/** @type {Set<string>} */ chosen){
   const db=await open(entry.name);try{
    const names=db.objectStoreNames,batches=new Map();
    if(names.contains('pcm'))await tx(db,'pcm','readonly',(s,set)=>{const q=s.openKeyCursor();q.onsuccess=()=>{const c=q.result;if(!c){set();return}

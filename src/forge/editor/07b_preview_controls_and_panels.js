@@ -2218,7 +2218,7 @@ class I6e {
     this.previewGeneration = (this.previewGeneration ?? 0) + 1;
     this.rawPreviewAsset = null;
     const __ctx = this.ctx,
-      __fadeStop = (nd, fd, sfd, gn) => {
+      __fadeStop = (nd, /** @type {GainNode | undefined} */ fd, /** @type {GainNode | undefined} */ sfd, /** @type {GainNode | null} */ gn) => {
         if (!nd || nd.__stopping) return;
         nd.__stopping = !0;
         try {
@@ -2335,12 +2335,12 @@ function __xenRawLoopBuffer(/** @type {BaseAudioContext} */ ctx, /** @type {Xen.
 /* LOOP-SEAM-04: cache repaired seam buffers (and clean-seam verdicts) per AudioBuffer + exact sample bounds [a, b] so repeat Taktometer seeks
    inside the same mask start directly on the clean loop buffer without a 120 ms post-start mid-playback swap. */
 const __xenSeamRegionCache = new WeakMap();
-function __xenSeamRegionGet(full, a, b) {
+function __xenSeamRegionGet(/** @type {AudioBuffer} */ full, a, b) {
   if (!full) return null;
   const m = __xenSeamRegionCache.get(full);
   return m ? m.get(a + ":" + b) || null : null;
 }
-function __xenSeamRegionSet(full, a, b, entry) {
+function __xenSeamRegionSet(/** @type {AudioBuffer} */ full, a, b, entry) {
   if (!full) return;
   let m = __xenSeamRegionCache.get(full);
   if (!m) {
@@ -2456,7 +2456,7 @@ class SeamlessLoopPlayer extends I6e {
         new CustomEvent("xensonar:forge:loop-seam", { detail: { ...r.test, repaired: true } })
       );
   }
-  __seamSwapTo(region, range) {
+  __seamSwapTo(/** @type {AudioBuffer | null} */ region, range) {
     const ctx = this.ctx,
       old = this.sourceNode,
       full = this.__seamFull;
@@ -2486,7 +2486,7 @@ class SeamlessLoopPlayer extends I6e {
     let ls = this.playbackLoopStartSec,
       ld = this.playbackLoopDurationSec;
     if (!(ld > 0)) return false;
-    const regionLs = region && Number.isFinite(region.__seamStartSec) ? region.__seamStartSec : ls;
+    const regionLs = /** @type {number} */ (region && Number.isFinite(region.__seamStartSec) ? region.__seamStartSec : ls);
     const rate = old.playbackRate?.value || 1;
     const calcPos = (t) => {
       const el = Math.max(0, (t - this.playbackStartedAtCtxSec) * rate),

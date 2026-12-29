@@ -332,8 +332,8 @@ async function jNe(e, t, n = 1, r = () => !1, a) {
   if (Math.abs(p - 1) > 1e-6) for (let f = 0; f < o.length; f++) o[f] *= p;
   return o;
 }
-const OO = (e) => Math.sqrt(e.reduce((t, n) => t + n * n, 0) / Math.max(1, e.length));
-function GNe(e, t) {
+const OO = (/** @type {Float32Array} */ e) => Math.sqrt(e.reduce((t, n) => t + n * n, 0) / Math.max(1, e.length));
+function GNe(/** @type {Float32Array} */ e, t) {
   const n = Math.min(e.length, t.length),
     r = Math.min(2048, Math.max(256, 2 ** Math.floor(Math.log2(Math.max(256, n / 4))))),
     a = Math.max(128, Math.floor(r / 2));
@@ -398,7 +398,7 @@ const zO = 64,
     const t = Math.sqrt(e.reduce((n, r) => n + r * r, 0)) || 1;
     return e.map((n) => n / t);
   };
-async function KNe(e, t, n = 0, r = e[0]?.length ?? 0, isCancelled = () => false) {
+async function KNe(/** @type {Float32Array[]} */ e, t, n = 0, r = e[0]?.length ?? 0, isCancelled = () => false) {
   if (isCancelled()) throw new DOMException("Donor analysis cancelled.", "AbortError");
   if (!Number.isFinite(t) || t < 8e3 || t > 192e3 || !e.length)
     throw new Error("Invalid donor audio.");
@@ -617,7 +617,7 @@ const xU = 64,
   Qd = 2048,
   ig = (e) => (Number.isFinite(e) ? e : 0),
   Pd = (e) => Math.max(0, Math.min(1, ig(e)));
-function wB(e) {
+function wB(/** @type {import('../../ts/forge/forgeState').ForgeFigure} */ e) {
   const t = e.bodyV3,
     n =
       t?.frames
@@ -777,7 +777,7 @@ function HO(e, t, n) {
   }
   return ((i[Qd] = i[0]), i);
 }
-function qb(e, t) {
+function qb(/** @type {Float32Array} */ e, t) {
   const n = t * Qd,
     r = Math.floor(n);
   return e[r] + (e[r + 1] - e[r]) * (n - r);
@@ -951,7 +951,7 @@ class YNe {
     const n = Math.sin(t * 12.9898 + 78.233) * 43758.5453123;
     return n - Math.floor(n);
   }
-  renderCarrierDonorV2TextureOverlayToBuffer(t, n, r, /** @type {Xen.SourceAsset} */ a, o, i) {
+  renderCarrierDonorV2TextureOverlayToBuffer(t, n, r, /** @type {Xen.SourceAsset} */ a, o, /** @type {import('../../ts/runtime/carrierBodyProfiles').TransferProfileResult} */ i) {
     const s = this.getContext(),
       l = s.sampleRate,
       c = Math.max(1, Math.round(Math.max(0.05, o) * l)),
@@ -1409,7 +1409,7 @@ class YNe {
     }
     return e0(s);
   }
-  blendBodyBuffers(t, /** @type {AudioBuffer} */ n, r) {
+  blendBodyBuffers(/** @type {AudioBuffer} */ t, /** @type {AudioBuffer} */ n, r) {
     const a = Math.max(0, Math.min(1, r)),
       o = this.getContext(),
       i = t.sampleRate,
@@ -1442,7 +1442,7 @@ class YNe {
         return this.renderSourceFirstBodyToBuffer(t, r, a);
     }
   }
-  renderCarrierDonorV2PreviewToBuffer(t, n, r, a, o) {
+  renderCarrierDonorV2PreviewToBuffer(t, n, r, a, /** @type {import('../../ts/runtime/carrierBodyProfiles').TransferProfileResult} */ o) {
     const i = this.getContext(),
       s = i.sampleRate,
       l = Math.max(1, Math.round(Math.max(0.05, a) * s)),
@@ -1824,7 +1824,7 @@ class YNe {
     }
     return e0(c);
   }
-  async renderDonorBodyToBuffer(t, n, r, a = () => !1, o, i, workbench) {
+  async renderDonorBodyToBuffer(t, /** @type {import('../../ts/forge/forgeState').ForgeSource | null} */ n, r, a = () => !1, o, i, workbench) {
     const s = this.getContext();
     i?.(0.02);
     const l = o ?? (await kE(n));
@@ -1842,7 +1842,7 @@ class YNe {
       f = s.createBuffer(1, p.length, s.sampleRate);
     return (f.getChannelData(0).set(p), i?.(1), f);
   }
-  async renderDonorProofToBuffer(/** @type {Xen.SourceAsset} */ t, n, r, a = () => !1, o) {
+  async renderDonorProofToBuffer(/** @type {Xen.SourceAsset} */ t, /** @type {import('../../ts/forge/forgeState').ForgeFigure} */ n, r, a = () => !1, o) {
     const i = n.bodyV3;
     if (!i) throw new Error("Donor sound body missing. Please extract the timbre again.");
     const s = this.getContext();

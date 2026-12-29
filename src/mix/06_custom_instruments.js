@@ -37,13 +37,13 @@ function __mlCustomList() {
   __mlCustomStoredText=text;__mlCustomStoredEntries=next;
   return next;
 }
-function __mlCustomFind(id, composer) {
+function __mlCustomFind(id, /** @type {Xen.LoopComposer} */ composer) {
   if (!__mlCustomId(id)) return null;
   const embedded=composer?.customInstruments?.[id];
   if (embedded) return embedded;
   return __mlCustomList().find(entry=>entry.id===id)?.instrument??null;
 }
-function __mlCustomSourceFields(composer) {
+function __mlCustomSourceFields(/** @type {Xen.LoopComposer} */ composer) {
   if (!composer.customInstruments) return {};
   const entries=Object.entries(composer.customInstruments);
   if (entries.length>48) throw Error('Too many custom instrument snapshots');

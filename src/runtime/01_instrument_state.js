@@ -51,7 +51,7 @@ AY();
 function xY() {
   return performance.now() / 1e3;
 }
-function Ii(e) {
+function Ii(/** @type {AudioContext} */ e) {
   return e?.currentTime ?? xY();
 }
 function MY(e, t, n = 0) {
@@ -190,7 +190,7 @@ function Io(/** @type {AudioParam} */ e, t, n, r, a = false) {
       (rl.issued += 1),
       true);
 }
-function wo(e, t, n) {
+function wo(/** @type {AudioParam} */ e, t, n) {
   const r = "assign";
   return uF(_0.get(e), r, t, 0, n)
     ? ((rl.skipped += 1), false)
@@ -215,7 +215,7 @@ const NY = ["drone", "particles", "waves", "myzel"],
   Vz = /* @__PURE__ */ new WeakMap(),
   Ap = (e, t) => !!e && !!t?.enabled && (t.send ?? 0) > 2e-3,
   Od = (e, t) => !!e && NY.some((n) => Ap(true, t[n])),
-  Xm = (e, t) => {
+  Xm = (/** @type {GainNode} */ e, t) => {
     e && Vz.set(e, t);
   },
   aw = (e) => !!e && Vz.get(e) !== false,
@@ -1287,7 +1287,7 @@ const KY = (e, t) => {
     for (let s = 0; s < 8192; s += 1) r[s] = clampNum(r[s] / i, -1, 1);
     return r;
   },
-  aJ = (/** @type {BaseAudioContext} */ e, t, n, r) => {
+  aJ = (/** @type {BaseAudioContext} */ e, /** @type {GainNode} */ t, /** @type {GainNode} */ n, /** @type {DelayNode} */ r) => {
     const a = e.createGain(),
       o = e.createGain(),
       i = e.createGain(),
@@ -1352,6 +1352,7 @@ const KY = (e, t) => {
       }
     );
   },
+  /** @type {(e: import('../ts/live/liveState').DroneDriveNodes, wet: number) => void} */
   __xenDriveWetPark = (e, wet) => {
     if (e.driveParked === undefined) return; // graphs built before LIVE-GF-04 stay permanently connected
     if (wet > 0) {
@@ -1368,7 +1369,7 @@ const KY = (e, t) => {
     } else if (!e.driveParked && !e.driveParkTimer) {
       const attempt = () => {
         e.driveParkTimer = 0;
-        if (e.driveParked || e.driveWetTarget > 0) return;
+        if (e.driveParked || /** @type {number} */ (e.driveWetTarget) > 0) return;
         // unhook only once the wet gain is inaudible; a suspended context keeps its old value: retry later
         if (e.driveWet.gain.value < 1e-4) {
           try {
@@ -1547,7 +1548,7 @@ const KY = (e, t) => {
       ? false
       : !!n.closest(`[data-hotkey-scope~="${t}"]`);
   },
-  Qp = (e) => {
+  Qp = (/** @type {(Element & { isContentEditable?: boolean; type?: string }) | null} */ e) => {
     const t = e;
     if (!t) return false;
     if (t.isContentEditable) return true;

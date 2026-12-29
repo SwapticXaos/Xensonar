@@ -283,7 +283,7 @@ const rVe = {
     }
   }; /* SEND-MT-01: the meter (bars / Taktometer guides) belongs to the purple mask. A Full Track send keeps the mask's TEMPO: its bar count
    is scaled to the track length (fractional bars, like a raw import), the mask-relative guides are left out. Before, 4 mask bars on a 3-minute track meant 5 BPM. */
-function __xenScopedMeter(l, e, d) {
+function __xenScopedMeter(/** @type {Xen.MaterialExport} */ l, e, d) {
   if (!e?.fullTrack || !l) return l;
   const bpb = l.beatsPerBar || 4,
     bars =
@@ -343,7 +343,7 @@ function m$(e) {
         guideMarkers: l.guideMarkers,
         loopStartSec: 0,
         loopEndSec: d,
-        rootHz: __forgeMaterialRootHz(l.rootHz),
+        rootHz: __forgeMaterialRootHz(/** @type {any} */ (l).rootHz),
         sourceVersion: "xensonar-material-intake-v1",
         renderMode: "raw-loop-selection",
         durationSec: d,
@@ -405,7 +405,7 @@ const iVe = {
             guideMarkers: l.guideMarkers,
             loopStartSec: 0,
             loopEndSec: d,
-            rootHz: __forgeMaterialRootHz(l.rootHz),
+            rootHz: __forgeMaterialRootHz(/** @type {any} */ (l).rootHz),
             sourceVersion: "xensonar-material-intake-v1",
             renderMode: "raw-root-follow-loop-selection",
             durationSec: d,

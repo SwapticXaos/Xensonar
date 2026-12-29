@@ -4,7 +4,7 @@ let __NodalSessionDraft = null;
 let __NodalPendingEditTarget = null;
 let __NodalPendingLibraryEntry = null;
 const __NodalOrgans = {sub: {label: 'Sub', color: '#eead79', glyph: '∿'}, resonator: {label: 'Resonator', color: '#78d9d0', glyph: '◎'}, formant: {label: 'Formant', color: '#d8b2e8', glyph: '◖'}, fold: {label: 'Fold', color: '#ff8e83', glyph: '⋀'}, drive: {label: 'Drive', color: '#e4bc6b', glyph: '◈'}, tilt: {label: 'Tilt', color: '#a4c7f0', glyph: '╱'}};
-function __xenNodalOrganSigil(h, role, color) {
+function __xenNodalOrganSigil(/** @type {import('../ts/runtime/react').ElementFactory} */ h, role, color) {
   switch (role) {
     case 'sub':
       return h('path', {d:'M-16 0 C-10 -15 -3 -15 0 0 S10 15 16 0', fill:'none', stroke:color, strokeWidth:3.4, strokeLinecap:'round'});

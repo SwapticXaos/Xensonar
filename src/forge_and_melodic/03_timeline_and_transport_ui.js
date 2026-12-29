@@ -367,7 +367,7 @@ const iP = {
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-function M$(e) {
+function M$(/** @type {Xen.LoopComposer} */ e) {
   return { variants: rB(e), links: tB(e.tracks.map((t) => t.id)) };
 }
 /* xen-lazy:canonical */
@@ -379,7 +379,7 @@ function vu(e) {
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-function vx(e, t, n) {
+function vx(/** @type {Xen.LoopComposer} */ e, t, n) {
   const r = Xa(e),
     a = Math.min(r, 8),
     o = Math.max(a, Math.min(r, n)),
@@ -660,7 +660,7 @@ function E$(e) {
     r = Math.max(0.25, Math.max(1, e.bars || e.composer.bars || 1) * sD(e));
   return Math.max(t, n, r);
 }
-function uD(e, /** @type {Xen.ComposerNote} */ t) {
+function uD(/** @type {Xen.LoopComposer} */ e, /** @type {Xen.ComposerNote} */ t) {
   const n = t.lineId,
     r = typeof n == "string" ? /line-(\d+)/.exec(n) : null;
   if (r)

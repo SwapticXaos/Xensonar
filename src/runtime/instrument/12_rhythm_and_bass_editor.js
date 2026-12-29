@@ -2420,7 +2420,7 @@ function cce({
     } catch {}
   };
   P.useEffect(() => {
-    const endDrag = (ev) => {
+    const endDrag = (/** @type {Xen.AnyInput} */ ev) => {
       const drag = dragRef.current;
       if (!drag) return;
       if (

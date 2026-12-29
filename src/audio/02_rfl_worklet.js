@@ -58,7 +58,7 @@ function Pbe(e) {
 
 const P3 = new WeakMap();
 
-function KV(e, t = e) {
+function KV(/** @type {AudioContext} */ e, /** @type {any} */ t = e) {
   const n = "tokenRef" in t ? t.tokenRef : t;
   let r = P3.get(n);
   if (!r || r.ctx !== e) {
@@ -77,7 +77,7 @@ function Ibe(e, t, n) {
   return KV(e, n).get(t);
 }
 
-async function Ebe(e, t, n) {
+async function Ebe(/** @type {AudioContext} */ e, t, n) {
   const r = KV(e, n);
   const a = n && "tokenRef" in n ? n : null;
   const o = a?.tokenRef.current;
@@ -95,7 +95,7 @@ async function Ebe(e, t, n) {
   return i;
 }
 
-function $V(e, t, n) {
+function $V(/** @type {AudioContext} */ e, t, n) {
   const r = t.synthPattern;
   if (!r) return Promise.resolve({ committed: !0, missing: [], generation: 0 });
   const a = new Map(r.tracks.map((s) => [s.id, s]));

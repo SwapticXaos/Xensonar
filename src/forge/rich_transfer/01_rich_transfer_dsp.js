@@ -26,8 +26,8 @@ function makeFFT(size){
  api.plan(size);
  return {
   size,
-  forward:(re,im)=>api.fft(re,im,false,true),
-  inverse:(re,im)=>api.fft(re,im,true,true)
+  forward:(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im)=>api.fft(re,im,false,true),
+  inverse:(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im)=>api.fft(re,im,true,true)
  };
 }
 function makeHann(n){
@@ -474,7 +474,7 @@ function buildReplyPassage(srcLeft,srcRight,sampleRate){
  return {left:outL,right:outR,segments:segments.length};
 }
 
-function readPassageWindow(src,srcLen,sampleRate,outTimeSec,durationSec,flow,winLen,dest){
+function readPassageWindow(src,srcLen,sampleRate,outTimeSec,durationSec,flow,winLen,/** @type {Float32Array} */ dest){
  const passageDur=srcLen/sampleRate;
  if(srcLen<2||passageDur<=1e-4){
   dest.fill(0);
@@ -505,7 +505,7 @@ function readPassageWindow(src,srcLen,sampleRate,outTimeSec,durationSec,flow,win
  }
 }
 
-function readLinearWindow(src,totalFrames,frameStart,winLen,tailWrap,dest){
+function readLinearWindow(/** @type {Float32Array} */ src,totalFrames,frameStart,winLen,tailWrap,/** @type {Float32Array} */ dest){
  for(let i=0;i<winLen;i++){
   let idx=frameStart+i;
   if(idx<0||idx>=totalFrames){

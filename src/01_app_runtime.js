@@ -148,13 +148,13 @@ const __XenCompactPcmV1 = (() => {
     }
     return true;
   }
-  const drain = gen => { for (;;) { const s = gen.next(); if (s.done) return s.value; } };
+  const drain = (/** @type {Generator<undefined, any, any>} */ gen) => { for (;;) { const s = gen.next(); if (s.done) return s.value; } };
   const sliceYield = () => /** @type {Promise<void>} */ (new Promise(resolve => {
     if (typeof MessageChannel === 'undefined') { setTimeout(resolve, 0); return; }
     const ch = new MessageChannel(); ch.port1.onmessage = () => { ch.port1.close(); resolve(); }; ch.port2.postMessage(0);
   }));
   const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
-  async function drainSliced(gen) {
+  async function drainSliced(/** @type {Generator<undefined, any, any>} */ gen) {
     let t = now();
     for (;;) { const s = gen.next(); if (s.done) return s.value; if (now() - t > 8) { await sliceYield(); t = now(); } }
   }
@@ -668,7 +668,7 @@ const __wave39Banks = new WeakMap();
 /** @type {readonly any[]} */
 const __wave39Empty = Object.freeze([]);
 const __wave39GradientCache = [];
-function __wave39Bank(ctx) {
+function __wave39Bank(/** @type {BaseAudioContext} */ ctx) {
   const existing = __wave39Banks.get(ctx);
   if (existing) return existing;
   const pending = new Promise((resolve, reject) => {
@@ -750,7 +750,7 @@ function __wave39Submit(reservation, onEnded, held, ctx, activeScheduledTonesRef
     cleanup=Xx({activeScheduledTonesRef,transientRuntime:{releaseVoice:onEnded},activeTone:handle,disconnect:()=>handle.end()});}
   return true;
 }
-function __wave39FillTone(encoder,reservation,e,shape,start,intended,gainScale,softening,activeCount){
+function __wave39FillTone(encoder,reservation,e,/** @type {import('./ts/runtime/waveStarterGradientShape').WaveStarterGradientToneShape} */ shape,start,intended,gainScale,softening,activeCount){
  const ctx=e.ctx,sr=ctx.sampleRate,gradient=typeof __XenClassicSynth!=='undefined'?__XenClassicSynth.shouldUseGradientModel(shape,e.partialIndex,e.prominence):(!shape.useScheduledTonePath&&(e.partialIndex===undefined||e.partialIndex<=0||e.prominence>=0.75)),type={sine:0,triangle:1,sawtooth:2,square:3}[e.waveform],mask=reservation.mask,immediate=reservation.immediate===true;
     if(gradient){
       const g=e.waveGradient,p=lAe({waveGradient:g,toneFreq:e.toneFreq,now:start,gradientDuration:shape.gradientDuration,shapedVolume:shape.shapedVolume,activeCount,heldLong:e.heldLong,gainScale,overloadSoftening:softening,attackSoftening:e.attackSoftening??1});
@@ -983,6 +983,7 @@ function __entPreparedConfig(config,surface='wave') {
 
 // F3_41 visual donor workbench. Analysis is immutable; manual annotations are independent.
 // F3-47: selection edges are not evidence of an attack.
+/** @param {Float32Array} samples */
 function __F347OnsetEvidence(samples,sampleRate,start,length){
  const block=Math.max(32,Math.round(sampleRate*.005)),end=Math.min(samples.length,start+length),levels=[];
  const rms=(a,b)=>{let sum=0;for(let i=Math.max(0,a);i<Math.min(samples.length,b);i++){const x=samples[i];if(Number.isFinite(x))sum+=x*x;}return Math.sqrt(sum/Math.max(1,Math.min(samples.length,b)-Math.max(0,a)));};
@@ -1054,8 +1055,8 @@ var __F350Donor=(()=>{
  const yieldTask=()=>new Promise(r=>setTimeout(r,0));
  const check=o=>{if(o?.isCancelled?.())throw new DOMException('Donor-Berechnung abgebrochen.','AbortError');};
  const cache=new WeakMap();
- const fft=(re,im,inverse=false)=>globalThis.__XenFFT.fft(re,im,inverse);
- function pitch(samples,sr,center,hiRes=false){
+ const fft=(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im,inverse=false)=>globalThis.__XenFFT.fft(re,im,inverse);
+ function pitch(/** @type {Float32Array} */ samples,sr,center,hiRes=false){
   // A low-pass decimated autocorrelation, with the first strong local maximum
   // preferred over its octave/subharmonic. A noisy source can stay unpitched.
   const stride=Math.max(1,Math.floor(sr/(hiRes?20000:10000))),rate=sr/stride,n=Math.round(rate*.055),a=new Float64Array(n);
@@ -1071,7 +1072,7 @@ var __F350Donor=(()=>{
   const delta=clamp(.5*(corr[best-1]-corr[best+1])/(corr[best-1]-2*corr[best]+corr[best+1]||1),-.5,.5);
   return {hz:rate/(best+delta),confidence:clamp(corr[best],0,1)};
  }
- async function prepare(samples,sr,options={}){
+ async function prepare(/** @type {Float32Array} */ samples,sr,options={}){
   check(options);
   const hiRes=!!(typeof globalThis!=='undefined'&&globalThis.__XenDesktop?.isDesktop);
   const maxDur=hiRes?30.01:8.01;

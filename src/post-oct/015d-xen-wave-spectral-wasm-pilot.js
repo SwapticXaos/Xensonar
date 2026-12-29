@@ -129,7 +129,7 @@
     return { lo, hi, frac, mode };
   }
 
-  function fillLaneColumn(levels, width, laneH, rmap, topRow, x, pw){
+  function fillLaneColumn(/** @type {Uint8Array} */ levels, width, laneH, rmap, topRow, x, /** @type {Float32Array} */ pw){
     const { lo, hi, frac, mode } = rmap;
     for (let y = 0; y < laneH; y++){
       let p = 0;

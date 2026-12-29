@@ -75,10 +75,12 @@ const __f35635FeatureName={all:'Sound character',resonance:'Resonances',texture:
    ordinary Melodic Loop -> Root Follow send action (rather than a flowing PCM route).
    On re-entry, an already-rendered legacy starter needs only its RFL recipe updated;
    do not re-render its WAV. No startup renderer is added. */
+/** The loop of a demo project with one pattern on all tracks.
+ * @returns {Xen.LoopComposer} */
 function __xenStarterDemoComposer(project,pattern){
  const state=$n(project.composer);
  state.tracks=state.tracks.map(track=>({...track,patternPresetId:pattern}));
- return _7(state,project.patternVariants,project.patternLinks);
+ return /** @type {any} */ (_7(state,project.patternVariants,project.patternLinks));
 }
 function __xenStarterIsDirectSynth(id){
  const cfg=Yp().entryConfigs[id];

@@ -28,7 +28,7 @@ function __emiliaLocalSpectrum(x,y,role,strength){
   if(__emiliaLocalSpectrumCache.size>64)__emiliaLocalSpectrumCache.delete(__emiliaLocalSpectrumCache.keys().next().value);
   return basis;
 }
-function compileEmiliaNetworkColor(model,/** @type {any} */ character=null){
+function compileEmiliaNetworkColor(/** @type {Xen.NodalInstrument} */ model,/** @type {any} */ character=null){
   const base=__XenNodalModel.compile(model),n=base.nodes.length;
   if(!n)return base;
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));

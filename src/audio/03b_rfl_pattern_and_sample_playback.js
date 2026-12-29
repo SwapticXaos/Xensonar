@@ -918,7 +918,7 @@ function kSe(e) {
 function PSe(e) {
   return MSe(e);
 }
-function ISe(e, t) {
+function ISe(/** @type {Xen.KeyInput} */ e, t) {
   return CSe(e, t);
 }
 const ESe = [

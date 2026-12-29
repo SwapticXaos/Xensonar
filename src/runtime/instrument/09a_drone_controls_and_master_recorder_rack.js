@@ -1162,7 +1162,7 @@ function __XenMasterTakeTimeline({
     mono: null
   });
   const blitStereoWave = (
-    cacheRef,
+    /** @type {Xen.Ref<any>} */ cacheRef,
     /** @type {CanvasRenderingContext2D} */ ctx,
     w,
     h,

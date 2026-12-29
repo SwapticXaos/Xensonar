@@ -105,8 +105,12 @@ function Qse({
       __live,
       __setLive
     ] = P.useState(null),
-    __thr = P.useRef({ timer: 0, at: 0, next: null }),
-    __commit = (nx) => {
+    __thr = P.useRef({
+      timer: 0,
+      at: 0,
+      next: /** @type {import('../../ts/runtime/granularBridgeMath').GranularSettings | null} */ (null)
+    }),
+    __commit = (/** @type {import('../../ts/runtime/granularBridgeMath').GranularSettings} */ nx) => {
       __setLive(nx);
       const T0 = __thr.current;
       T0.next = nx;
@@ -744,7 +748,7 @@ const nle = Vy.spectralForgeAudioCutUpload,
     ROOT_FOLLOW_MANAGER: "root-follow-manager",
     MASTER_RECORDING_RACK: "master-recording-rack"
   };
-const wG = (e, t, n = Date.now()) =>
+const wG = (/** @type {File} */ e, t, n = Date.now()) =>
   __XenTs_granularBridgeMath.createAudioCutUploadPayload(nle, e, t, n);
 function RG(e, t) {
   ri("spectralForgeAudioCutUpload", e.detail);

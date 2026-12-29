@@ -725,7 +725,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
       s.panA=a;s.panB=b;s.panC=c;s.panD=d;
       if(initial){s.curA=a;s.curB=b;s.curC=c;s.curD=d;s.panRamp=0}else s.panRamp=128;
     }
-    renderPlaced(s,left,right,offset=0,count=128,add=false){
+    renderPlaced(s,/** @type {Float32Array} */ left,/** @type {Float32Array} */ right,offset=0,count=128,add=false){
       const centered=!s.panRamp&&s.panA===1&&s.panB===0&&s.panC===0&&s.panD===1;
       if(!s.g3&&centered&&(!s.nodalColorEnabled||
           (Math.abs(s.nodalColorTarget-.5)<1e-5&&Math.abs(s.nodalColorCurrent-.5)<1e-5))){

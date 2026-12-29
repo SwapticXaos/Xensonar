@@ -1,6 +1,6 @@
 /* TS-MOD-40: Drum Lane EQ normalization & RBJ coefficients delegated to src/ts/runtime/drumEqAndBeatLibrary.ts */
 const __f52EQNeutralCurve = __XenTs_drumEqAndBeatLibrary.DRUM_EQ_NEUTRAL_CURVE;
-function __f52EQNormalize(value) {
+function __f52EQNormalize(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqConfig} */ value) {
   return __XenTs_drumEqAndBeatLibrary.normalizeDrumLaneEq(value);
 }
 function __f52EQActive(value) {
@@ -52,7 +52,7 @@ function __f52EQSet(lane, change) {
  * curve, no per-lane B curve, and never an EQ device/Worker per lane. A plan is
  * memoized by normalized lane-config identity and sample rate. */
 const __f52EQStaticPlans = new WeakMap();
-function __f52EQStaticPlan(rawEq, rate) {
+function __f52EQStaticPlan(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqV2} */ rawEq, rate) {
   const eq = __f52EQNormalize(rawEq);
   if (eq.schema !== "drum-lane-eq-v2") return null;
   let rates = __f52EQStaticPlans.get(eq);
@@ -78,7 +78,7 @@ function __f52EQStaticPlan(rawEq, rate) {
   rates.set(sampleRate, result);
   return result;
 }
-function __f52EQStaticFilters(eq, rate) {
+function __f52EQStaticFilters(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqV2} */ eq, rate) {
   const info = __f52EQStaticPlan(eq, rate);
   return info && __f52EQActive(eq) ? info.filters : [];
 }
@@ -163,7 +163,7 @@ function __f52EQCoefficients(type, freq, db, rate, q = 1) {
 /* One numerical biquad kernel: synchronous legacy / test fallback AND
  * isolated Worker use the same function body. Chunk boundaries do not reset
  * filter state. Warm-up remains the historical two-pass cyclic contract. */
-function* __f52DrumBiquadKernel(channels, banks) {
+function* __f52DrumBiquadKernel(/** @type {Float32Array[]} */ channels, /** @type {import('../ts/runtime/drumEqAndBeatLibrary').BiquadCoefficients[]} */ banks) {
   for (const samples of channels) {
     for (const [b0, b1, b2, a1, a2] of banks) {
       let z1 = 0,
@@ -192,7 +192,7 @@ function __f52DrumEQCoefficientsFor(rawEq, rate) {
     __f52EQStaticFilters
   );
 }
-function __f52FilterRawLanePCM(channels, rawEq, rate) {
+function __f52FilterRawLanePCM(/** @type {Float32Array[]} */ channels, rawEq, rate) {
   const banks = __f52DrumEQCoefficientsFor(rawEq, rate);
   const job = __f52DrumBiquadKernel(channels, banks);
   for (let current = job.next(); !current.done; current = job.next()) {}
@@ -383,7 +383,7 @@ function Zhe(e, t) {
 function PI(e) {
   return __XenTs_drumEqAndBeatLibrary.createDefaultStepProgram(e);
 }
-function WH(e, t, n, r) {
+function WH(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumStepProgram | null} */ e, t, n, r) {
   return __XenTs_drumEqAndBeatLibrary.normalizeStepProgram(e, t, n, r);
 }
 function Sg(e, t = {}) {
@@ -392,7 +392,7 @@ function Sg(e, t = {}) {
 function efe(e) {
   return __XenTs_drumEqAndBeatLibrary.cloneStepProgramsMap(e);
 }
-function tfe(e, t) {
+function tfe(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumStepProgramsMap} */ e, t) {
   return __XenTs_drumEqAndBeatLibrary.sliceStepProgramsMap(e, t);
 }
 function jT(e) {
@@ -401,7 +401,7 @@ function jT(e) {
 function nfe(e, t, n) {
   return __XenTs_drumEqAndBeatLibrary.resolveStepProgram(e, t, n);
 }
-function GT(e, t) {
+function GT(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumPatternState} */ e, t) {
   return __XenTs_drumEqAndBeatLibrary.forEachActiveDrumStep(e, t);
 }
 const II = {
@@ -472,7 +472,7 @@ function ch() {
       console.warn("[xensonar][drum-config-library][hydrate]", e);
     }));
 }
-async function UH(e) {
+async function UH(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumConfigRecordLike} */ e) {
   typeof indexedDB > "u" || (await bg(jw, e, "Failed to persist drum config"));
 }
 async function cfe(e) {
@@ -505,7 +505,7 @@ function ufe(e) {
     sourceWorkspace: e.sourceWorkspace
   });
 }
-async function KH(e) {
+async function KH(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumConfigRecordLike} */ e) {
   ch();
   const t = nm(e);
   return (
@@ -586,7 +586,7 @@ async function JH() {
 function ffe(e) {
   return __XenTs_drumEqAndBeatLibrary.normalizeDrumPlaylist(e);
 }
-function gfe(e, t, n) {
+function gfe(e, /** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumPlaylistState} */ t, n) {
   return __XenTs_drumEqAndBeatLibrary.mergeDrumPlaylists(e, t, n);
 }
 function ZH(e) {
@@ -604,7 +604,7 @@ function bfe(e) {
 async function yfe() {
   return { entries: await JH(), playlist: Yl() };
 }
-function _2(e) {
+function _2(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumConfigRecordLike} */ e) {
   return __XenTs_drumEqAndBeatLibrary.normalizeDrumConfigMatchName(e);
 } /* P3.8: Prepare one complete drum-library mutation before touching storage.
  * One IDB readwrite transaction owns all item deletions and writes. Cache,
@@ -1882,7 +1882,7 @@ function qA(e) {
 }
  /* Material Pitch P1: each live graph follows its stable material ID directly.
    A knob gesture changes only the processor, never the source/clock/ATT. */
-function __xenBindMaterialPitch(node, id, mix = __XenMaterialVoiceMix) {
+function __xenBindMaterialPitch(/** @type {AudioWorkletNode} */ node, id, mix = __XenMaterialVoiceMix) {
   node.__xenMaterialPitchOff?.();
   let applied = NaN;
   const apply = () => {

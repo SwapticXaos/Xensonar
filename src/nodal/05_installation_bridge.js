@@ -213,7 +213,7 @@ function createNodalInstallationBackend({model, dsp, library, live}) {
   return Object.freeze({attach, activate, deactivate, checkpoint, restore, get current() { return current; }});
 }
 const __XenNodalInstallation = createNodalInstallationBackend({model: __XenNodalModel, dsp: __XenNodalDSP, library: __XenNodalLibrary, live: __XenNodalLive});
-function useNodalInstallationBackend(react, ref, config) {
+function useNodalInstallationBackend(/** @type {import('../ts/runtime/react').ReactApi} */ react, ref, config) {
   const bridge = react.useMemo(() => __XenNodalInstallation.attach(ref, config), [ref]);
   bridge.configure(config);
   react.useEffect(() => { __XenNodalInstallation.activate(ref, bridge); return () => __XenNodalInstallation.deactivate(ref, bridge); }, [ref, bridge]);

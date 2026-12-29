@@ -989,7 +989,7 @@ const __XenEQ = (() => {
       }
       return result;
     };
-    function objective(r) {
+    function objective(/** @type {Float64Array} */ r) {
       let loss = 0;
       for (let j = 0; j < FIT_POINTS; j++) {
         const actual = goals[j] - r[j],
@@ -1612,7 +1612,7 @@ const __XenEQ = (() => {
     deviceKeys.set(d, key);
     if (previous !== undefined) releaseUnownedKey(previous);
   }
-  function smooth(/** @type {AudioParam} */ param, value, ctx, initial) {
+  function smooth(/** @type {AudioParam} */ param, value, /** @type {BaseAudioContext} */ ctx, initial) {
     if (initial) {
       param.value = value;
       return;
@@ -1625,7 +1625,7 @@ const __XenEQ = (() => {
     }
     param.setTargetAtTime(value, now, 0.012);
   }
-  function create(ctx, key) {
+  function create(/** @type {BaseAudioContext} */ ctx, key) {
     const input = ctx.createGain(),
       output = ctx.createGain(),
       dry = ctx.createGain();
@@ -1828,7 +1828,7 @@ const __XenEQ = (() => {
     if (
       typeof __XenEqLive !== "undefined" &&
       ctx.audioWorklet &&
-      typeof ctx.startRendering !== "function"
+      typeof (/** @type {any} */ (ctx).startRendering) !== "function"
     ) {
       backendState = "preparing";
       __XenEqLive
@@ -1899,7 +1899,7 @@ const __XenEQ = (() => {
     }
     return d;
   }
-  function route(ctx, kind, destination, /** @type {string | null} */ id = null) {
+  function route(ctx, kind, /** @type {GainNode} */ destination, /** @type {string | null} */ id = null) {
     let targets = routes.get(ctx);
     if (!targets) {
       targets = new WeakMap();
@@ -1933,14 +1933,14 @@ const __XenEQ = (() => {
   }
   /* PAN-BAL-02: read-only access to the post-EQ output of an existing route, so a second
    * listener (RFL forge send) can tap the one shared RFL chain instead of building a duplicate. */
-  function routeOutput(ctx, kind, destination, id = null) {
+  function routeOutput(/** @type {BaseAudioContext} */ ctx, kind, destination, id = null) {
     const d = routes
       .get(ctx)
       ?.get(destination)
       ?.get(kind + ":" + (id || "selected"));
     return d?.output ?? null;
   }
-  function releaseRoute(ctx, kind, destination, id = null) {
+  function releaseRoute(/** @type {AudioContext} */ ctx, kind, destination, id = null) {
     const channels = routes.get(ctx)?.get(destination),
       routeKey = kind + ":" + (id || "selected"),
       d = channels?.get(routeKey);

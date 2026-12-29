@@ -1,8 +1,10 @@
 
 /* F3.27: one canonical Drum Machine selection; Forge only chooses through this bridge. */
-function __f350CloneDrumEdit(value){
+/** An own copy of what is being edited; the undo steps keep such copies.
+ * @returns {import('../ts/live/drumMachine').DrumEdit | null} */
+function __f350CloneDrumEdit(/** @type {import('../ts/live/drumMachine').DrumEdit | null} */ value){
  if(!value)return null;
- return {...value,grid:value.grid?im(value.grid):null,
+ return {...value,grid:/** @type {any} */ (value.grid?im(value.grid):null),
   laneKitOverrides:JSON.parse(JSON.stringify(value.laneKitOverrides||{})),
   laneSettings:JSON.parse(JSON.stringify(value.laneSettings||{}))};
 }
@@ -102,7 +104,7 @@ var __mlSharedDrumMachine={snapshot:/** @type {import('../ts/live/drumMachine').
    if(this.previewOwned&&previous&&(previous.kit!==next.kit||JSON.stringify(previous.drumStyle)!==JSON.stringify(next.drumStyle)||JSON.stringify(previous.laneKitOverrides)!==JSON.stringify(next.laneKitOverrides))){const playing=b9e();if(playing?.drumRenderRequest)void __mlRefreshLiveDrumStem({...playing.drumRenderRequest,...__mlCanonicalDrumSpec(next,this.previewContext?.groove||{},this.previewContext?.computer||{})})}
  for(const fn of this.listeners)try{fn(next)}catch(e){console.error("[ml drum bridge]",e)}},
  subscribe(fn){this.listeners.add(fn);if(this.snapshot)fn(this.snapshot);return()=>this.listeners.delete(fn)} };
-function __f48BaseDrumSpec(snapshot,localGroove,localComputer){
+function __f48BaseDrumSpec(/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ snapshot,localGroove,localComputer){
  const edit=__mlSharedDrumMachine.liveEdit;
  if(edit?.grid){return {drumPattern:undefined,drumKit:edit.kit||snapshot?.kit||localGroove.drumKit,
   drumLevel:.9,customDrumPattern:edit.grid,drumLaneKitOverrides:edit.laneKitOverrides||{},
@@ -122,7 +124,7 @@ function __f48BaseDrumSpec(snapshot,localGroove,localComputer){
   drumKit:localGroove.drumKit,drumLevel:.9,customDrumPattern:localComputer.useCustom?localComputer:null,
   drumLaneKitOverrides:localGroove.drumLaneKitOverrides,drumLaneSettings:localGroove.drumLaneSettings};
 }
-function __mlCanonicalDrumSpec(snapshot,groove,computer){
+function __mlCanonicalDrumSpec(/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ snapshot,groove,computer){
  const spec=__f48BaseDrumSpec(snapshot,groove,computer);
  const cycleBars=spec.customDrumPattern?.bars||__mlSharedDrumMachine.liveEdit?.grid?.bars||(snapshot?__mlGridFromSelection(snapshot)?.bars:null)||computer?.bars||groove?.barsInterpretation||2;
  const liveStyle=__mlSharedDrumMachine.liveEdit?.drumStyle||snapshot?.drumStyle;

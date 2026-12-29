@@ -404,7 +404,7 @@ const __XenGridHandles = Object.freeze({
     return baseOffset + -(y - startY) / 25;
   }
 });
-function __xenMainRootHit(e, event) {
+function __xenMainRootHit(e, /** @type {Xen.MouseInput} */ event) {
   const { x, y } = j4(event, e.gameWidth, e.gameHeight);
   return __XenGridHandles.hit(e.getVisibleGridLines(), e.yFromFreq, x, y);
 }

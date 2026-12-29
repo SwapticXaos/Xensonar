@@ -154,7 +154,7 @@ function __audioAnalysisFactory(tools,carrier) {
   /* ---------- tuning / root / scale ---------- */
   const tolOf=sys=>sys.just?9:Math.min(14,sys.period/sys.n*.25);
   function fold(obs,period){const L=Math.ceil(period),H=new Float64Array(L);for(const o of obs)H[Math.round(mod(o.c,period))%L]+=o.w;return H;}
-  function smooth(H,tol){const L=H.length,t=Math.max(1,Math.floor(tol)),K=new Float64Array(L);for(let i=0;i<L;i++){let s=0;for(let d=-t;d<=t;d++)s+=H[(i+d+L)%L]*(1-Math.abs(d)/(t+1));K[i]=s;}return K;}
+  function smooth(/** @type {Float64Array} */ H,tol){const L=H.length,t=Math.max(1,Math.floor(tol)),K=new Float64Array(L);for(let i=0;i<L;i++){let s=0;for(let d=-t;d<=t;d++)s+=H[(i+d+L)%L]*(1-Math.abs(d)/(t+1));K[i]=s;}return K;}
   function fitSystems(obs,total){
     const folded=new Map(),kernels=new Map(),out=[];
     for(const sys of /** @type {any[]} */ (SYSTEMS)){
@@ -185,7 +185,7 @@ function __audioAnalysisFactory(tools,carrier) {
     for(let k=0;k<tpl.n;k++){D[k]/=d||1;B[k]/=b||1;}
     return {D,B,bass:b};
   }
-  function pickScale(D,B,tpl){
+  function pickScale(/** @type {Float64Array} */ D,/** @type {Float64Array} */ B,tpl){
     const n=tpl.n,five=Math.round(n*7/12),mix=Float64Array.from(D,(d,k)=>d+.5*B[k]),mx=Math.max(...mix)||1,res=[];
     for(const T of tpl.list)for(let r=0;r<n;r++){
       let inside=0,cov=0;for(const k of T.set){const d=(k+r)%n;inside+=D[d];if(D[d]>=.03)cov++;}
@@ -226,7 +226,7 @@ function __audioAnalysisFactory(tools,carrier) {
        edges where they part clearly become section borders, every section is then analysed on its own. */
     const B=5,nb=Math.ceil(duration/B),V=Array.from({length:nb},()=>new Float64Array(1200));
     for(const o of obs){const b=Math.min(nb-1,Math.floor(o.t/B));V[b][Math.round(mod(o.c,1200))%1200]+=o.w;}
-    const sm=V.map(h=>smooth(h,7)),pair=(a,b)=>{let dot=0,x=0,y=0;for(let i=0;i<1200;i++){dot+=a[i]*b[i];x+=a[i]*a[i];y+=b[i]*b[i];}return x&&y?dot/Math.sqrt(x*y):null;};
+    const sm=V.map(h=>smooth(h,7)),pair=(/** @type {Float64Array} */ a,/** @type {Float64Array} */ b)=>{let dot=0,x=0,y=0;for(let i=0;i<1200;i++){dot+=a[i]*b[i];x+=a[i]*a[i];y+=b[i]*b[i];}return x&&y?dot/Math.sqrt(x*y):null;};
     const sum=(from,to)=>{const h=new Float64Array(1200);for(let b=from;b<to;b++)for(let i=0;i<1200;i++)h[i]+=sm[b][i];return h;};
     const cand=[];for(let j=2;j<=nb-2;j++){const c=pair(sum(j-2,j),sum(j,j+2));if(c!==null&&1-c>.3)cand.push({j,d:1-c});}
     cand.sort((a,b)=>b.d-a.d);const cuts=[];for(const c of cand)if(cuts.every(x=>Math.abs(x-c.j)>=3))cuts.push(c.j);

@@ -87,7 +87,7 @@
       const canvas = this.options.detailCanvas;
       canvas.dataset.xweWorkspaceResize = "true";
       this.applySavedDetailHeight(false);
-      this.detailResizeMove = (e) => {
+      /** @type {(e: any) => void} */ this.detailResizeMove = (e) => {
         const g = this.paint?._ovGeo,
           now = performance.now();
         let r = g && g.canvas === canvas && g.rect?.width && now - g.at < 15000 ? g.rect : null;
@@ -109,7 +109,7 @@
           else this.paint?.requestDraw?.();
         }
       };
-      this.detailResizeDown = (/** @type {Xen.PointerInput} */ e) => {
+      /** @type {(e: any) => void} */ this.detailResizeDown = (/** @type {Xen.PointerInput} */ e) => {
         if (e.button !== 0 || this.paint?._spaceHeld) return;
         const r = canvas.getBoundingClientRect();
         if (e.clientY < r.bottom - 11 || e.clientY > r.bottom + 3) return;
@@ -223,7 +223,7 @@
       this.applySavedOverviewHeight(false);
       const edgeZone = (r) => Math.min(10, Math.max(7, Math.round((r.height || 34) * 0.28)));
       const isNearEdge = (e, r) => e.clientY >= r.bottom - edgeZone(r) && e.clientY <= r.bottom + 3;
-      this.overviewResizeMove = (e) => {
+      /** @type {(e: any) => void} */ this.overviewResizeMove = (e) => {
         const now = performance.now();
         let r =
           this._overviewRectCache && now - this._overviewRectCache.at < 200
@@ -236,7 +236,7 @@
         const near = String(isNearEdge(e, r));
         if (canvas.dataset.xweOverviewEdge !== near) canvas.dataset.xweOverviewEdge = near;
       };
-      this.overviewResizeDown = (/** @type {Xen.PointerInput} */ e) => {
+      /** @type {(e: any) => void} */ this.overviewResizeDown = (/** @type {Xen.PointerInput} */ e) => {
         if (e.button !== 0) return;
         const r = canvas.getBoundingClientRect();
         if (!isNearEdge(e, r)) return;
@@ -310,7 +310,7 @@
         root.addEventListener("pointerup", up, true);
         root.addEventListener("pointercancel", cancel, true);
       };
-      this.overviewResizeDblClick = (/** @type {Xen.FieldInput} */ e) => {
+      /** @type {(e: any) => void} */ this.overviewResizeDblClick = (/** @type {Xen.FieldInput} */ e) => {
         const r = canvas.getBoundingClientRect();
         if (!isNearEdge(e, r)) return;
         e.preventDefault();
@@ -398,7 +398,7 @@
         next.addEventListener("dblclick", this.meterDoubleClick, true);
       }
     }
-    meterPointerRegion(event) {
+    meterPointerRegion(/** @type {Xen.PointerInput} */ event) {
       const canvas = this.meterCanvas;
       if (!canvas || !this.overlay || !this.doc || this.activeWorkspace !== "project") return null;
       const selection = this.doc.selection,
@@ -466,7 +466,7 @@
       if (hostHit && y >= 0 && y <= rect.height) {
         const r = doc.sampleRate,
           vs = { startSec: view.start / r, durationSec: span / r },
-          hit = this.options.maskHit(
+          hit = /** @type {Required<import('../ts/wave/editorAndPaint').WaveEditorOptions>} */ (this.options).maskHit(
             (view.start + clamp(x / rect.width, 0, 1) * span) / r,
             { startSec: selection.start / r, durationSec: (selection.end - selection.start) / r },
             vs,
@@ -1332,7 +1332,7 @@
         globalThis.__XenForgeRawGain?.resetEditorGain();
       }
       globalThis.__XenForgeRawGain?.rebindCommitted(result.source);
-      this.options.onCommit(result);
+      /** @type {Required<import('../ts/wave/editorAndPaint').WaveEditorOptions>} */ (this.options).onCommit(result);
       this.options.onViewChange?.();
       this.drawScratchpad();
       this.setStatus(
@@ -1446,7 +1446,7 @@
         }
       }
     }
-    async computeEdit(base, op, label) {
+    async computeEdit(base, /** @type {import('../ts/wave/waveEditor').WaveEditOperation} */ op, label) {
       const steps = core().editSteps?.(base, op);
       if (!steps || base.frames * base.channels.length < SLICE_MIN_SAMPLES)
         return { next: steps ? drain(steps) : core().edit(base, op) };
@@ -1701,7 +1701,7 @@
         "aria-label": "Undo steps",
         "data-xwe-undo-steps-menu": "true"
       });
-      this.menu = menu;
+      /** @type {HTMLDivElement | null} */ this.menu = menu;
       menu.append($("div", { class: "xwe-menu-title" }, "Undo steps"));
       if (h)
         menu.append(
@@ -1744,7 +1744,7 @@
       };
       this.menuKey = (/** @type {Xen.KeyInput} */ e) => {
         const items = [...menu.querySelectorAll("button")],
-          index = items.indexOf(document.activeElement);
+          index = items.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement));
         if (e.key === "Escape") {
           e.preventDefault();
           this.closeMenu();
@@ -1896,7 +1896,7 @@
       };
       this.menuKey = (/** @type {Xen.KeyInput} */ e) => {
         const items = [...menu.querySelectorAll("button")],
-          index = items.indexOf(document.activeElement);
+          index = items.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement));
         if (e.key === "Escape") {
           e.preventDefault();
           this.closeMenu();

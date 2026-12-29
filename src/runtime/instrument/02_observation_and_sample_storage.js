@@ -171,7 +171,7 @@ class LZ {
 }
 const BZ = (e) => __XenTs_fxCurvesAndAudioTaps.smoothstepUnit(e),
   DZ = (e, t = 2048) => __XenTs_fxCurvesAndAudioTaps.makeTanhDriveCurve(e, t),
-  sa = (e, t, n, r = 0.03) => {
+  sa = (/** @type {AudioParam} */ e, t, n, r = 0.03) => {
     Io(e, t, n, r, !0);
   };
 class NZ {
@@ -566,7 +566,7 @@ function Mj(e, t = "caller-released") {
     !0
   );
 }
-function Rj(e, t, n, r) {
+function Rj(e, /** @type {WaveShaperNode} */ t, /** @type {DynamicsCompressorNode} */ n, /** @type {GainNode} */ r) {
   ((t.curve = WZ(1.45)),
     (t.oversample = globalThis.__xenOS?.(t, "4x") ?? "4x"),
     n.threshold.setValueAtTime(-10, e.currentTime),
@@ -613,14 +613,14 @@ function qZ() {
   };
 }
 class ih {
-  static for(t, n) {
+  static for(/** @type {AudioContext} */ t, n) {
     const r = kA.get(t.destination);
     if (r) return (n !== void 0 && (r.mode = n), r);
     qZ();
     const a = new ih(t.destination, n ?? "enforce");
     return (kA.set(t.destination, a), a);
   }
-  static existing(t) {
+  static existing(/** @type {BaseAudioContext} */ t) {
     return kA.get(t.destination) ?? null;
   }
   destination;
@@ -632,7 +632,7 @@ class ih {
   silent = new WeakMap();
   live = new Map();
   events = [];
-  constructor(t, n) {
+  constructor(/** @type {AudioDestinationNode} */ t, n) {
     ((this.destination = t), (this.mode = n));
   }
   authorizeAudible(t, n) {
@@ -711,7 +711,7 @@ class ih {
     };
   }
 }
-function QZ(e) {
+function QZ(/** @type {AudioContext} */ e) {
   return ih.for(e);
 } /* LCR-1A-DIAGNOSTIC-BEGIN */
 // Master / recording observability only. No audio graph changes, no worklet,
@@ -746,7 +746,7 @@ const __XenLCR1A = (() => {
     if (on && ctx && refs) __xenEnsureTapAnalysers(ctx, refs);
     return true;
   }
-  function publishTap(label, node, measurement, atMs) {
+  function publishTap(label, node, /** @type {import('../../ts/runtime/fxCurvesAndAudioTaps').AudioTapSnapshot} */ measurement, atMs) {
     if (!on || !node || !measurement || !Number.isFinite(atMs)) return false;
     const name =
       label === "pre_fx"
@@ -1040,7 +1040,7 @@ function __xenEnsureTapAnalysers(/** @type {BaseAudioContext} */ e, t) {
   t.monitorTapAnalyserRef.current = l;
 }
 
-function sh(/** @type {BaseAudioContext} */ e, t) {
+function sh(/** @type {AudioContext} */ e, t) {
   const old = t.finalMixBusRef.current?.context;
   if (old && old !== e) {
     if (old.state !== "closed") throw Error("Main mix bus belongs to another active AudioContext.");
@@ -1109,11 +1109,11 @@ function Cj(ctx, refs) {
   input.__xenDrumMix = rack;
   return input;
 }
-function dw(e, t, n = "main") {
+function dw(/** @type {AudioContext} */ e, t, n = "main") {
   const r = sh(e, t);
   return __XenLoopRec.mark(t.liveMasteringRef.current?.inputs[n] ?? r);
 }
-function UZ(e, t, n) {
+function UZ(/** @type {AudioContext} */ e, t, n) {
   return dw(e, t, UY(n));
 }
 function kP(e) {
@@ -1131,14 +1131,14 @@ function kP(e) {
     };
   (r(e.recordingDestinationWithDrumsRef.current), r(e.recordingDestinationWithoutDrumsRef.current));
 }
-function KZ(/** @type {BaseAudioContext} */ e, t) {
+function KZ(/** @type {AudioContext} */ e, t) {
   if ((sh(e, t), !t.externalGameRecordingBusRef.current)) {
     const n = e.createGain();
     ((n.gain.value = 1), (t.externalGameRecordingBusRef.current = n));
   }
   return (kP(t), t.externalGameRecordingBusRef.current);
 }
-function $Z(/** @type {BaseAudioContext} */ e, t) {
+function $Z(/** @type {AudioContext} */ e, t) {
   if ((sh(e, t), !t.noDrumRecordOutputRef.current)) {
     const n = e.createWaveShaper(),
       r = e.createDynamicsCompressor(),
@@ -1220,7 +1220,7 @@ function YZ(/** @type {Xen.Props<'nexusRefs'>} */ e) {
     } else port.disconnect();
     return port;
   };
-  const __xenConnectLocal = (ctx, source, port) => {
+  const __xenConnectLocal = (ctx, /** @type {GainNode | null} */ source, port) => {
     if (!source || (source.context && source.context !== ctx)) return;
     try {
       source.disconnect(port);
@@ -1257,10 +1257,10 @@ function YZ(/** @type {Xen.Props<'nexusRefs'>} */ e) {
       ));
   };
   n();
-  const r = (M) => sh(M, e.liveMasterBusRuntimeRefs),
+  const r = (/** @type {AudioContext} */ M) => sh(M, e.liveMasterBusRuntimeRefs),
     a = (M) => Cj(M, e.liveMasterBusRuntimeRefs),
-    o = (M, v = "main") => dw(M, e.liveMasterBusRuntimeRefs, v),
-    i = (M, v) => UZ(M, e.liveMasterBusRuntimeRefs, v);
+    o = (/** @type {AudioContext} */ M, v = "main") => dw(M, e.liveMasterBusRuntimeRefs, v),
+    i = (/** @type {AudioContext} */ M, v) => UZ(M, e.liveMasterBusRuntimeRefs, v);
   return {
     ensureFinalMixBus: r,
     ensureDrumMixBus: a,
@@ -1400,7 +1400,7 @@ function YZ(/** @type {Xen.Props<'nexusRefs'>} */ e) {
       v.psychedelicSpiralRef.current = null;
       return true;
     },
-    ensureTransientDriveDevice: (/** @type {BaseAudioContext} */ M) => {
+    ensureTransientDriveDevice: (/** @type {AudioContext} */ M) => {
       const v = t.current;
       if (!Od(!!v.nParamsUI.droneDriveOn, v.transientDriveUi)) return v.transientDriveFxRef.current;
       if ((r(M), !v.transientDriveFxRef.current)) {
@@ -1609,7 +1609,7 @@ function ZZ() {
     return !1;
   }
 }
-function __xenIsVerifiedNativeLiveContext(e) {
+function __xenIsVerifiedNativeLiveContext(/** @type {BaseAudioContext} */ e) {
   return !!(
     e &&
     e.__xenNative === !0 &&

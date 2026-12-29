@@ -130,6 +130,7 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
   | Live Room | `live/liveState.d.ts`, `live/entrophonLane.d.ts` | parameters (what is set) → graph (what sounds now): drones, mycelium, bodies, agents, waves; Entrophon lane |
   | Melodic Loop | `melodic/composer.d.ts` | composer → tracks → notes |
   | Spectral Paint | `wave/spectralPaint.d.ts` | analysis → layout → session (layers, render) → stroke; harmony voices |
+  | Wave Editor ↔ Spectral Paint | `wave/editorAndPaint.d.ts` | what the room gives the editor, what editor and paint use of each other, effect chain, stamps, the spectral core |
   | Wave Editor | `wave/waveEditor.d.ts`, `wave/waveStructure.d.ts`, `wave/wave.d.ts` | edit operation, rhythm steps (detected → grouped), band levels (measured → corrected), core and DSP API |
   | Drums | `live/drumMachine.d.ts` | grid, selection, live edit |
   | Library | `live/materialLibrary.d.ts` | sound and beat entries |
