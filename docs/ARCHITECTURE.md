@@ -135,7 +135,15 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
   | Wave Editor ↔ Spectral Paint | `wave/editorAndPaint.d.ts` | what the room gives the editor, what editor and paint use of each other, effect chain, stamps, the spectral core |
   | Wave Editor | `wave/waveEditor.d.ts`, `wave/waveStructure.d.ts`, `wave/wave.d.ts` | edit operation, rhythm steps (detected → grouped), band levels (measured → corrected), core and DSP API |
   | Drums | `live/drumMachine.d.ts` | grid (the same in Live Room and Melodic Loop), selection, live edit |
-  | Library | `live/materialLibrary.d.ts` | sound and beat entries |
+  | Drum and bass voices | `live/voiceHost.d.ts` | hit or note → message → voice in the worklet; parameter curves, wave tables |
+  | Library | `live/materialLibrary.d.ts`, `live/importReport.d.ts` | sound and beat entries, exported package; result of an import |
+  | Wave Starter | `live/waveStarterVoice.d.ts`, `live/scheduledTone.d.ts`, `live/soundCore.d.ts` | attack → recipe → tones or sample; one scheduled tone and its Entrophon note; reservation in the C11 core |
+  | Held notes | `live/holdGesture.d.ts`, `live/holdControl.d.ts` | press → gesture → pulses → session; what the held pointer moves |
+  | Material Track | `live/materialPlayer.d.ts` | plan for the tempo → loop that sounds → next loop, prepared until its bar |
+  | Root Follow Loop | `live/rootFollowLoop.d.ts`, `live/rootFollowVoices.d.ts` | window → planned notes → voices; Entrophon notes rendered in a worker |
+  | Particles, residents | `live/particleVoice.d.ts` | hit → tones, sample or grains, plus the body; held samples |
+  | Myzel sound | `live/myzelSound.d.ts` | field → spatial frame → constellation → controls → organs in the worklet |
+  | Drone, grid queue, grid keyboard | `live/tonePath.d.ts` | nodes of the drone; hits that wait for their grid point; speed of playing |
   | Sessions | `live/sessionStore.d.ts` | open work → saved palette → archive; active session (what sounds now) |
   | DJ Mix Stage | `live/djStage.d.ts` | stage state, stored mixes, deck EQ |
   | Lane output | `live/laneChain.d.ts` | source → pitch → gain → pan → EQ → bus |

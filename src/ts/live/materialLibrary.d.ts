@@ -37,3 +37,59 @@ export interface BeatEntry {
   name: string;
   [detail: string]: any;
 }
+
+/** What the renderer of a sound says about it (`Yd`). Tempo either as `bpm` or in sixteenths. */
+export interface MaterialRender {
+  stableId?: string | null;
+  name: string;
+  role: string;
+  bpm?: number;
+  tempo16?: number;
+  bars?: number;
+  beatsPerBar?: number;
+  durationSec?: number;
+  loopStartSec?: number;
+  loopEndSec?: number;
+  intendedLoopDurationSec?: number;
+  guideSegments?: number;
+  guideMarkers?: number[];
+  rootHz?: number | null;
+  sourceVersion?: string;
+  renderMode?: string;
+  [detail: string]: any;
+}
+
+/** A sound on its way into the library or into a file: the audio, its timing and where it comes from. */
+export interface MaterialPackage {
+  schemaVersion: any;
+  id: string;
+  name: string;
+  role: string;
+  audio: {
+    kind: string;
+    blob: Blob;
+    mimeType: string;
+    durationSec?: number;
+    channels?: number;
+    sampleRate?: number;
+  };
+  /** Rendered duration, loop range and intended length are independent of each other. */
+  timing: {
+    bpm: number;
+    bars: number;
+    beatsPerBar?: number;
+    loopStartSec: number;
+    loopEndSec: number;
+    intendedLoopDurationSec: number;
+  };
+  guide?: { segmentsPerBar?: number; markers16?: number[] };
+  pitch?: { rootHz: number | null };
+  renderInfo?: {
+    sourceDevice?: string;
+    sourceVersion?: string;
+    renderMode?: string;
+    workspaceOrigin?: string;
+    [detail: string]: any;
+  };
+  provenance?: { createdAt: string };
+}

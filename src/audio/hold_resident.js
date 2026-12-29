@@ -5,15 +5,15 @@
 const __XenHoldXLivePairExperiment=(()=>{try{return new URLSearchParams(location.search).get('xenHoldXPair')!=='0'}catch{return true}})();
 // The slot volume the voice starter really applied to the note a hold session captures (some paths drop it on the way);
 // the clock then scales every step relative to that note, so a slot volume is applied exactly once.
-function __xenHoldCaptureGain(o){const g=__xenHoldSlotGain([o?.holdSlotGain],0),s=o?.holdSession;if(s&&!s.sealed&&!s.count)s.capturedGain=g;return g}
+function __xenHoldCaptureGain(/** @type {Xen.WaveAttackOptions | null | undefined} */ o){const g=__xenHoldSlotGain([o?.holdSlotGain],0),s=o?.holdSession;if(s&&!s.sealed&&!s.count)s.capturedGain=g;return g}
 const __XenHoldResident=(()=>{
- let serial=0;const sessions=new Map(),failed=new Map(),totals={sessionsCreated:0,captures:0,rejections:0,stops:0,active:0,prefixUnderruns:0};
- function disposeListeners(s){
+ let serial=0;const sessions=/** @type {Map<string, Xen.HoldSession>} */ (new Map()),failed=new Map(),totals={sessionsCreated:0,captures:0,rejections:0,stops:0,active:0,prefixUnderruns:0};
+ function disposeListeners(/** @type {Xen.HoldSession} */ s){
   if(!s?.listeners)return;
   for(const [host,listener] of s.listeners)try{host.node?.port?.removeEventListener?.('message',listener)}catch{}
   s.listeners.clear();
  }
- function stop(s){
+ function stop(/** @type {Xen.HoldSession | undefined} */ s){
   if(!s)return;
   totals.stops++;
   disposeListeners(s);
@@ -22,7 +22,7 @@ const __XenHoldResident=(()=>{
   s.armed=false;
  }
  const lastRejects=[];
- function reject(s,reason='unknown'){if(!s)return;totals.rejections++;
+ function reject(/** @type {Xen.HoldSession | null | undefined} */ s,reason='unknown'){if(!s)return;totals.rejections++;
   lastRejects.push({reason:String(reason).slice(0,40),key:s.key,index:s.index,count:s.count,at:Math.round(performance.now())});if(lastRejects.length>8)lastRejects.shift();
   // Prevent failed resident takeovers from retrying every 60 Hz RAF frame.
   // This throttles only preparations; the original Main hold loop still plays.
@@ -32,7 +32,7 @@ const __XenHoldResident=(()=>{
   failed.set(s.key,{signature:s.signature,gestureStartAtMs:s.gestureStartAtMs,ctx:s.ctx,until:performance.now()+400,pulse:reason==='incomplete'?s.index:Infinity});
   stop(s);s.unsupported=true;}
  function clear(){__XenNodalSurfaces.stopHoldClocks?.();failed.clear();for(const s of [...sessions.values()])stop(s)}
- function session(key,gesture,ctx,pattern,preset,hz,pitchState,/** @type {Xen.LiveParams} */ gradientState,slotVolumes,slotMicrotiming){
+ function session(key,/** @type {Xen.HoldGesture} */ gesture,/** @type {BaseAudioContext} */ ctx,/** @type {number[]} */ pattern,preset,hz,/** @type {import('../ts/live/holdGesture').HoldPitch | null} */ pitchState,/** @type {Xen.LiveParams} */ gradientState,slotVolumes,slotMicrotiming){
   if(typeof __XenSynthRegistry!=='undefined'&&__XenSynthRegistry.isDirectProvider(preset)){stop(sessions.get(key));return null;}
   const vols=__xenHoldVolumeVector(slotVolumes,pattern.length),micros=__xenHoldMicroVector(slotMicrotiming,pattern.length);
   __XenNodalSurfaces.syncHoldClock?.(key.startsWith('klaviatur:')?'keyboard':'wave',gesture,pattern,preset,ctx,hz,pitchState,vols,micros);
@@ -49,7 +49,7 @@ const __XenHoldResident=(()=>{
    if(block.signature===signature&&block.gestureStartAtMs===gesture.startedAtMs&&block.ctx===ctx&&performance.now()<block.until&&!((gesture.pulseCount??0)>block.pulse))return null;
    failed.delete(key);
   }
-  let s=sessions.get(key);
+  let s=/** @type {Xen.HoldSession | null | undefined} */ (sessions.get(key));
   if(s&&(s.signature!==signature||s.gestureStartAtMs!==gesture.startedAtMs||s.ctx!==ctx)){stop(s);s=null}
   if(!s){
    if(sessions.size>=16)return null;
@@ -71,13 +71,13 @@ const __XenHoldResident=(()=>{
   }
   return s;
  }
- function handleReply(s,host,msg){
+ function handleReply(/** @type {Xen.HoldSession} */ s,/** @type {Xen.CoreHost} */ host,msg){
   if(sessions.get(s.key)!==s||s.unsupported||!s.sealed||!msg||msg.id!==s.id||msg.epoch!==s.epochs.get(host))return;
   // A refused plan or a PCM producer that fell behind: the main loop plays this key again from its next pulse.
   if(msg.type==='HOLD_REJECT'||msg.type==='HOLD_PREFIX_UNDERRUN'){if(msg.type==='HOLD_PREFIX_UNDERRUN')totals.prefixUnderruns++;reject(s,'worklet:'+(msg.reason||msg.type));return}
   if(msg.type==='HOLD_ACTIVE'){totals.active++;if(typeof __XenHoldMod!=='undefined')__XenHoldMod.activate(s);}
  }
- function capture(s,host,record,rebuild){
+ function capture(/** @type {Xen.HoldSession | null | undefined} */ s,/** @type {Xen.CoreHost} */ host,/** @type {Uint32Array} */ record,/** @type {((x: number) => Uint32Array) | null | undefined} */ rebuild){
   if(!s||sessions.get(s.key)!==s||s.unsupported||s.sealed||host.profile!==1||!host.node||!host.canSubmit)return;
   if(s.count>=24){reject(s,'capture-limit');return;}/* ARP-HOLD-01: up to 24 records per gesture (tones + body + up to 16 overtone-arpeggio steps) */
   const port=host.node.port;
@@ -100,21 +100,21 @@ const __XenHoldResident=(()=>{
   if (slot === 0) queueMicrotask(() => submitCapturedAttack(s));
  }
 
- function submitCapturedAttack(session) {
+ function submitCapturedAttack(/** @type {Xen.HoldSession} */ session) {
   if (sessions.get(session.key) !== session || session.unsupported) return;
 
   // Anchor offsets to the earliest scheduled component, independent of capture order.
   let firstFrame = Infinity;
-  for (const component of session.pending) {
+  for (const component of /** @type {import('../ts/live/holdGesture').HoldTone[]} */ (session.pending)) {
    if (component.frame < firstFrame) firstFrame = component.frame;
   }
   session.captureFrame = firstFrame;
 
   const initialX = __XenHoldXLivePairExperiment ? __XenAvalanche.value(session.key.split(':')[0]) : null;
-  session.initialX = Number.isFinite(initialX) && initialX >= 0 && initialX <= 1 ? initialX : null;
+  session.initialX = Number.isFinite(initialX) && /** @type {number} */ (initialX) >= 0 && /** @type {number} */ (initialX) <= 1 ? initialX : null;
   const { pitchState } = session;
   const attackPitchRatio = pitchState ? pitchState.ratios[(session.index - 1) % pitchState.ratios.length] || 1 : 1;
-  const attackGain = session.capturedGain > 0 ? session.capturedGain : 1;
+  const attackGain = /** @type {number} */ (session.capturedGain) > 0 ? /** @type {number} */ (session.capturedGain) : 1;
   const sampleRate = session.ctx.sampleRate;
 
   // The host scales the captured voice relative to its original pitch and gain.
@@ -130,14 +130,14 @@ const __XenHoldResident=(()=>{
 
   // Each host activates the plan after receiving all of its components.
   try {
-   for (const component of session.pending) {
-    component.host.node.port.postMessage({
+   for (const component of /** @type {import('../ts/live/holdGesture').HoldTone[]} */ (session.pending)) {
+    /** @type {AudioWorkletNode} */ (component.host.node).port.postMessage({
      type: 'HOLD_PLAN', id: session.id, epoch: component.epoch,
      clock: session.clock, index: session.index, offset: component.frame - firstFrame,
      slot: component.slot, record: component.copy, xInitial: session.initialX
     });
    }
-   session.program = session.pending;
+   session.program = /** @type {import('../ts/live/holdGesture').HoldTone[]} */ (session.pending);
    session.pending = null;
    session.sealed = true;
    for (const host of session.hosts) {
@@ -155,8 +155,8 @@ const __XenHoldResident=(()=>{
    // Lightweight audio-rate target transport. No new preparation or slot clock.
    if(__XenHoldXLivePairExperiment&&Number.isFinite(xNormalized))for(const host of s.hosts)if(s.epochs.get(host)===host.epoch&&host.node?.port)
     host.node.port.postMessage({type:'HOLD_X_POSITION',id:s.id,epoch:host.epoch,position:Math.max(0,Math.min(1,xNormalized)),livePair:true});
-   const records=s.program.map(p=>{if(p.rebuild)return p.rebuild(x);const rec=new Uint32Array(p.copy);if((rec[0]&255)===3&&rec[5]===2){const f=new Float32Array(rec.buffer),old=s.initialGradientAmount>.1?.9:1,next=oZ(x,s.gradientEnabled,s.gradientMode).amount>.1?.9:1;f[12]*=next/old;}return rec;});
-   __XenHoldMod.request(s,records,s.program.map(p=>p.frame-s.captureFrame),__XenHoldXLivePairExperiment?xNormalized:null);
+   const records=s.program.map(p=>{if(p.rebuild)return p.rebuild(x);const rec=new Uint32Array(p.copy);if((rec[0]&255)===3&&rec[5]===2){const f=new Float32Array(rec.buffer),old=/** @type {number} */ (s.initialGradientAmount)>.1?.9:1,next=oZ(x,s.gradientEnabled,s.gradientMode).amount>.1?.9:1;f[12]*=next/old;}return rec;});
+   __XenHoldMod.request(s,records,s.program.map(p=>p.frame-/** @type {number} */ (s.captureFrame)),__XenHoldXLivePairExperiment?xNormalized:null);
   }
  }
  return{modulate,isCurrent:s=>sessions.get(s.key)===s,session,capture,reject,peek:key=>sessions.get(key)||null,stopKey:key=>{failed.delete(key);stop(sessions.get(key))},clear,

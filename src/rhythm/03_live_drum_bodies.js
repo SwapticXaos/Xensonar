@@ -204,7 +204,7 @@ function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
           const hallAmt = eqRef && eqRef.hall > 0.001 ? Math.min(1, eqRef.hall) : 0,
             hallIn = hallAmt ? bus.__xenDrumMix?.hallTap?.() : null;
           const ho = hallIn ? host.output("hall", hallIn) : -1;
-          const hit = {
+          const /** @type {import('../ts/live/voiceHost').DrumHit} */ hit = {
             b: host.id(entry.buffer),
             o: out,
             s: time,
@@ -375,10 +375,10 @@ function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
         out = host.output(options.lane ? "lane:" + options.lane : "bus", sampleEqBus);
       if (out >= 0) {
         const peak = Math.min(1.8, level),
-          g = [
+          g = /** @type {import('../ts/live/voiceHost').CurvePoint[]} */ ([
             [0, at, 0],
             [1, at + when, peak]
-          ];
+          ]);
         if (decay < 1)
           g.push([0, Math.max(at + when, at + playSec - release), peak], [1, at + playSec, 0]);
         const hit = {

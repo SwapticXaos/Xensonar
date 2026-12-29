@@ -1,6 +1,7 @@
 // Manual Sample Hold is a scheduler client of the existing RFL grain planner
 // (i6/_ne) and native renderer (c6). It never owns the RFL transport or settings.
-const __XenSampleHolds = new WeakMap();
+const __XenSampleHolds = /** @type {WeakMap<BaseAudioContext, import('../ts/live/particleVoice').SampleHoldState>} */ (new WeakMap());
+/** @returns {import('../ts/live/particleVoice').SampleHoldState} */
 function __xenSampleHoldState(ctx) {
   let state = __XenSampleHolds.get(ctx);
   if (!state) {
@@ -19,7 +20,7 @@ function __xenSetSampleHold(ctx, held) {
     catch { voice.cut(); }
   }
 }
-function __xenSampleHoldTick(state) {
+function __xenSampleHoldTick(/** @type {import('../ts/live/particleVoice').SampleHoldState} */ state) {
   state.timer = null;
   if (!state.held || state.active.size === 0) return;
   if (state.ctx.state === 'closed') {

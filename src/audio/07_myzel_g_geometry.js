@@ -1,18 +1,19 @@
 /* G2: one spatial language. X opens the spectrum; Y extends retention.
    Distances between differently labelled organs change the source material.
    IDs identify state only; they never seed random timbre. */
-function myzelGSpatialFrame(snapshot, rootHz, cosmosAmount = 0) {
+/** @returns {import('../ts/live/myzelSound').SpatialFrame} */
+function myzelGSpatialFrame(/** @type {import('../ts/live/myzelSound').FieldSnapshot} */ snapshot, rootHz, cosmosAmount = 0) {
   const c = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo));
   const width = Math.max(1, snapshot.myzelAudioWidth || 1000);
   const height = Math.max(1, snapshot.myzelAudioHeight || 600);
   const sx=width/Math.min(width,height), sy=height/Math.min(width,height), diagonal=Math.hypot(sx,sy);
   const distance=(a,b)=>Math.hypot((a.x-b.x)*sx,(a.y-b.y)*sy);
   const nodes = (snapshot.myzelAudioNodes || []).filter(n => !n.muted && n.frequency > 0)
-    .map(n => ({id: String(n.id), type: n.config?.modules?.[0]?.type || '',
+    .map(/** @returns {import('../ts/live/myzelSound').NearNode} */ n => (/** @type {any} */ ({id: String(n.id), type: n.config?.modules?.[0]?.type || '',
       custom: !!n.isCustomResident, frequency: c(n.frequency, 35, 8000),
       x: c(n.x / width), y: c(n.y / height),
       radius: Math.max(.035, c(n.config?.auraRadius || 150, 36, 300) / Math.min(width, height)),
-      amount: c(n.config?.modules?.[0]?.intensity ?? .8), energy: c(n.energy)}))
+      amount: c(n.config?.modules?.[0]?.intensity ?? .8), energy: c(n.energy)})))
     .sort((a,b) => a.frequency-b.frequency || a.x-b.x || a.y-b.y || a.type.localeCompare(b.type));
   const originals = nodes.filter(n => !n.custom).slice(0, 12);
   const bx = c(snapshot.cursorNormalizedX ?? .5), by = c(snapshot.cursorNormalizedY ?? .5);
@@ -51,7 +52,7 @@ function myzelGSpatialFrame(snapshot, rootHz, cosmosAmount = 0) {
   const spanScale = cosmos ? cosmos.params.span * c(cosmosAmount) : 0;
   const pitched = n => {
     if (!n || !(spanScale > 0)) return n ? n.frequency : rootHz;
-    const oct = Math.round((.5 - n.y) * cosmos.params.span);
+    const oct = Math.round((.5 - n.y) * /** @type {import('../ts/live/myzelSound').Constellation} */ (cosmos).params.span);
     return c(n.frequency * Math.pow(2, oct * c(cosmosAmount)), 40, 3200);
   };
   return {
@@ -113,12 +114,12 @@ function myzelCosmosAffinity(ratio){
   }
   return best;
 }
-let __myzelCosmosCache=null,__myzelCosmosView=null,__myzelCosmosVersion=0;
-function myzelGConstellationRaw(points){
+let __myzelCosmosCache=/** @type {import('../ts/live/myzelSound').Constellation | null} */ (null),__myzelCosmosView=/** @type {{ cosmos: import('../ts/live/myzelSound').Constellation; at: number; wall: number } | null} */ (null),__myzelCosmosVersion=0;
+function myzelGConstellationRaw(/** @type {import('../ts/live/myzelSound').CosmosPoint[]} */ points){
   // points: [{X,Y,u,v,f,type,custom}], X/Y aspect-corrected (short side = 1).
   const n=points.length,c=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,Number.isFinite(v)?v:lo));
   const dist=(a,b)=>Math.hypot(a.X-b.X,a.Y-b.Y);
-  const edges=[],seen=new Set();
+  const edges=/** @type {import('../ts/live/myzelSound').CosmosEdge[]} */ ([]),seen=new Set();
   for(let i=0;i<n;i++){
     const order=[];for(let j=0;j<n;j++)if(j!==i)order.push([dist(points[i],points[j]),j]);
     order.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
@@ -169,7 +170,8 @@ function myzelGConstellationRaw(points){
     centreX:mu,centreY:mv,
     nonlinear:nonlinear/m,resonant:resonant/m,components}};
 }
-function myzelGConstellation(snapshot){
+/** @returns {import('../ts/live/myzelSound').Constellation | null} */
+function myzelGConstellation(/** @type {import('../ts/live/myzelSound').FieldSnapshot} */ snapshot){
   const list=snapshot?.myzelAudioNodes;if(!Array.isArray(list))return null;
   const width=Math.max(1,snapshot.myzelAudioWidth||1000),height=Math.max(1,snapshot.myzelAudioHeight||600);
   let key=width+'x'+height;

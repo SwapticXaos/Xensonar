@@ -2401,7 +2401,7 @@ function _ve(/** @type {BaseAudioContext} */ e) {
     constellationGains: I
   };
 }
-function zve(e, t) {
+function zve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e, t) {
   (Yve(e, t),
     e.formantFilters.forEach((n, r) => {
       Jve(r, n, e.formantGains[r]);
@@ -2414,7 +2414,7 @@ function zve(e, t) {
       t1e(r, n, e.constellationGains[r]);
     }));
 }
-function jve(e) {
+function jve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e) {
   (e.carrierOsc.connect(e.carrierGain),
     e.subOsc.connect(e.subGain),
     e.carrierGain.connect(e.lowpass),
@@ -2422,39 +2422,39 @@ function jve(e) {
     e.lowpass.connect(e.bodyGain),
     e.bodyGain.connect(e.pan));
 }
-function Gve(e) {
+function Gve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e) {
   e.formantFilters.forEach((t, n) => {
     const r = e.formantGains[n];
     (e.lowpass.connect(t), t.connect(r), r.connect(e.pan));
   });
 }
-function Hve(e) {
+function Hve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e) {
   e.overtoneOscs.forEach((t, n) => {
     const r = e.overtoneGains[n];
     (t.connect(r), r.connect(e.pan));
   });
 }
-function Vve(e) {
+function Vve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e) {
   e.overtoneOscs.forEach((t) => t.start());
 }
-function Wve(e) {
+function Wve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e) {
   (e.constellationOscs.forEach((t, n) => {
     const r = e.constellationGains[n];
     (t.connect(r), r.connect(e.constellationFilter));
   }),
     e.constellationFilter.connect(e.pan));
 }
-function qve(e) {
+function qve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e) {
   e.constellationOscs.forEach((t) => t.start());
 }
-function Qve(e, t) {
+function Qve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e, t) {
   (e.pan.connect(e.driveGain),
     e.driveGain.connect(e.driveShaper),
     e.driveShaper.connect(e.colorPostGain),
     e.colorPostGain.connect(e.master),
     e.master.connect(t));
 }
-function Uve(e, t) {
+function Uve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e, t) {
   (e.colorPostGain.connect(e.airSend),
     e.airSend.connect(e.airHighpass),
     e.airHighpass.connect(e.airDelay),
@@ -2463,7 +2463,7 @@ function Uve(e, t) {
     e.airDelay.connect(e.airWetGain),
     e.airWetGain.connect(t));
 }
-function Kve(e, t, n) {
+function Kve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e, t, n) {
   const r = t.ensureCollectiveMemoryFx(n),
     a = t.ensurePsychedelicSpiralDevice(n);
   (r.myzel &&
@@ -2475,16 +2475,16 @@ function Kve(e, t, n) {
     t.schwarmdeuterSendsRef.current.myzel &&
       e.master.connect(t.schwarmdeuterSendsRef.current.myzel));
 }
-function $ve(e) {
+function $ve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e) {
   (e.carrierOsc.start(), e.subOsc.start());
 }
-function Xve(e, t) {
+function Xve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e, t) {
   t.myzelPostFxSendsRef.current.myzel &&
     !t.myzelPostFxConnectionsRef.current.myzel &&
     (e.master.connect(t.myzelPostFxSendsRef.current.myzel),
     (t.myzelPostFxConnectionsRef.current.myzel = !0));
 }
-function Yve(e, t) {
+function Yve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e, t) {
   ((e.carrierOsc.type = "sawtooth"),
     (e.subOsc.type = "triangle"),
     (e.carrierGain.gain.value = 1e-4),
@@ -2522,7 +2522,7 @@ function e1e(e) {
 function t1e(e, t, n) {
   ((t.type = e === 0 ? "triangle" : e === 1 ? "sine" : "sawtooth"), (n.gain.value = 1e-4));
 }
-function n1e(/** @type {Xen.LiveGraph} */ e, t) {
+function n1e(/** @type {Xen.LiveGraph} */ e, /** @type {import('../ts/live/tonePath').DroneNodes} */ t) {
   ((e.myzelCarrierOsc = t.carrierOsc),
     (e.myzelSubOsc = t.subOsc),
     (e.myzelCarrierGain = t.carrierGain),
@@ -2574,6 +2574,7 @@ function r1e({
   );
   return (r((i) => i + 1), o !== null && a(Zs(o), q ? {} : { previewWave: !0 }), o);
 }
+/** @returns {import('../ts/live/tonePath').RootFollowControl} */
 function a1e() {
   return {
     lastAppliedAtMs: -1 / 0,
@@ -2587,6 +2588,7 @@ function a1e() {
     recoupleCount: 0
   };
 }
+/** @returns {import('../ts/live/tonePath').KeyRun} */
 function o1e() {
   return {
     lastAtMs: -1 / 0,
@@ -2601,7 +2603,7 @@ function o1e() {
     rootFollowControl: a1e()
   };
 }
-function i1e({
+function i1e(/** @type {{ state: import('../ts/live/tonePath').KeyRun; params: Xen.LiveParams; [own: string]: any }} */ {
   state: e,
   params: t,
   pitchIdx: n,

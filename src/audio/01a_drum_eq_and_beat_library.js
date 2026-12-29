@@ -846,6 +846,7 @@ function __xenMaterialLoopPhaseSec(plan, attBeats, bpm, elapsedSourceSec = 0) {
       -(Number.isFinite(attBeats) ? attBeats : 0) * (60 / Math.max(40, bpm)) * plan.playbackRate;
   return plan.loopStartSec + ((((shift + elapsedSourceSec) % span) + span) % span);
 }
+/** @returns {import('../ts/live/materialPlayer').MaterialPlan} */
 function zfe(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const t = _fe(e.bpm),
     n = readGridClock({ nowSec: Ii(e.audioCtx), bpm: t, grid: s3, anchorSec: Nfe }),
@@ -898,7 +899,7 @@ const {
 /* MIX-PHASE-01: Passive, zero-allocation live WebAudio phase observer for Material Track voices.
    Reads only VSync-smoothed audible audio time + each running voice's exact audio timeline; adds zero AudioNodes. */
 const __XenMaterialLivePhase = (() => {
-  const active = new Map();
+  const active = /** @type {Map<string, import('../ts/live/materialPlayer').SoundingMaterial>} */ (new Map());
   let headroom = 1;
   return Object.freeze({
     /* DJ-CLOCK-01: the Mixing Desk schedules crossfades on the audio clock directly on a voice's level gain.
@@ -956,7 +957,7 @@ const __XenMaterialLivePhase = (() => {
 /* MIX-PHASE-02: Passive, zero-allocation live WebAudio phase observer for Root Follow Loop (RFL).
    Mirrors __XenMaterialLivePhase: reads only VSync-smoothed audible audio time + RFL's real transportAnchor & cycle duration. */
 const __XenRflLivePhase = (() => {
-  let cur = null;
+  let cur = /** @type {import('../ts/live/materialPlayer').SoundingRootFollow | null} */ (null);
   return Object.freeze({
     update(info) {
       if (!info || !info.ctx || !(info.durationSec > 0)) {
@@ -1018,7 +1019,7 @@ const __XenRflLivePhase = (() => {
 })();
 /* P9-C1: detach ownership immediately, release the complete captured graph after its fade.
    A replacement voice may already own these refs when the old callback runs. */
-function cV(refs) {
+function cV(/** @type {import('../ts/live/materialPlayer').MaterialPlayerRefs} */ refs) {
   const source = refs.sourceRef.current,
     gain = refs.gainRef.current,
     pitch = refs.pitchRef?.current,
@@ -1062,7 +1063,8 @@ function cV(refs) {
 } /* LRF5: detached candidate graph. The published refs remain the audible owner until
  * the candidate has an actual scheduled source, and a source-buffer onset has been
  * estimated. No extra Master destination edges or permanent audio processors. */
-function __xenLRF5MaterialShadow(refs, copy = false) {
+/** @returns {import('../ts/live/materialPlayer').MaterialPlayerRefs} */
+function __xenLRF5MaterialShadow(/** @type {import('../ts/live/materialPlayer').MaterialPlayerRefs} */ refs, copy = false) {
   const wrap = (key) => ({ current: copy ? (refs[key]?.current ?? null) : null });
   return {
     ...refs,
@@ -1216,7 +1218,7 @@ function __xenMaterialNaturalRegion(entry, duration) {
     end = Math.max(start + 0.01, Math.min(dur, entry?.loopEndSec ?? dur));
   return { start, end };
 }
-function __xenMaterialTrimEntry(entry, trim, natural) {
+function __xenMaterialTrimEntry(/** @type {Xen.MaterialEntry} */ entry, trim, natural) {
   const bars = Math.max(1, Math.round(Number(entry.bars) || 1)),
     bar = (natural.end - natural.start) / bars;
   return {
@@ -1229,7 +1231,7 @@ function __xenMaterialTrimEntry(entry, trim, natural) {
 /* LOOP-TRIM-LIVE-01: a pure trim of the material that is playing, on the same running phase player: its loop bounds move at the next bar (the
    bar the old handoff would have used, same phase mapping), the playhead goes on. No new graph, no PCM transfer, no crossfade between two players.
    Anything else changed (tempo, time mode, ATT applied, pitch variant, edited PCM, a pending handoff) → false: the regular handoff runs. */
-function __xenMaterialLiveCrop({
+function __xenMaterialLiveCrop(/** @type {{ refs: import('../ts/live/materialPlayer').MaterialPlayerRefs; entry: Xen.MaterialEntry; ctx: AudioContext; [own: string]: any }} */ {
   ctx: t,
   refs: published,
   entry: n,
@@ -1369,7 +1371,7 @@ function Kfe(e) {
     clearPendingRegisteredId: !!o
   };
 }
-async function $fe(/** @type {{ ctx: AudioContext; [own: string]: any }} */ e) {
+async function $fe(/** @type {import('../ts/live/materialPlayer').MaterialStart} */ e) {
   const {
       ctx: t,
       entry: original,
@@ -1649,7 +1651,7 @@ async function $fe(/** @type {{ ctx: AudioContext; [own: string]: any }} */ e) {
     gain: f,
     panValue: initialMaterialPan,
     onPan: (pan) => {
-      s.panRef.current = pan;
+      /** @type {{ current: any }} */ (s.panRef).current = pan;
       __xenBindMaterialPan(pan, s.__xenMaterialVoiceId, s.__xenMaterialPrimary === true);
     },
     eqKey: __XenEQ.keyFor("material", n.id),
@@ -1754,7 +1756,7 @@ async function $fe(/** @type {{ ctx: AudioContext; [own: string]: any }} */ e) {
       source: localOutput,
       id: n.id,
       entryId: n.id,
-      recordedBpm: n.bpm ?? n.timing?.bpm ?? null,
+      recordedBpm: n.bpm ?? /** @type {any} */ (n).timing?.bpm ?? null,
       bpm: r,
       materialTimeMode: a,
       playbackRate: d.playbackRate,
@@ -1805,7 +1807,7 @@ async function $fe(/** @type {{ ctx: AudioContext; [own: string]: any }} */ e) {
     return false;
   }
   __xenLRF5MaterialCancelPending(published);
-  /** @type {Record<string, any>} */
+  /** @type {import('../ts/live/materialPlayer').MaterialHandoff} */
   const job = {
     refs: s,
     timer: null,

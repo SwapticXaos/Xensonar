@@ -544,7 +544,7 @@ async function CLe(e) {
   // P3.9: a short-lived import fence keeps cache and durable storage aligned.
   if (__xenMaterialImportBusy) throw new Error("Material library import already running");
   __xenMaterialImportBusy = true;
-  const created = [];
+  const created = /** @type {any[]} */ ([]);
   try {
     await __ensureMaterialLibraryHydrated();
     // Pending live edits must settle before we derive the replacement inventory.

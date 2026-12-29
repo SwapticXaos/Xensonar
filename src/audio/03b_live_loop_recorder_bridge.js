@@ -3,9 +3,9 @@ const __xenNoopLoopRecWitness=Object.freeze({setBoundary(){},attach(){},detach()
 
 /* Loop-Rec LR1: separate take owner; no Master Recording state or second synth. */
 const __XenLoopRec=(()=>{
- const destinations=new WeakSet(),tapWatchers=new Set(),routes=new WeakMap(),captured=new WeakSet(),nodes=new Map(),origins=new Map(),listeners=new Set();
- let owner=null,take=null,last=null,/** @type {any} */ captureReport=null,rootRouteAttempts=0,rootRouteAccepted=0,rootWanted=false,/** @type {import('../ts/live/recording').RecorderPhase} */ state=Object.freeze({phase:'idle',message:''});
- const history=[],pending=new Map();let sequence=0,recoveryBusy=false;
+ const destinations=new WeakSet(),tapWatchers=/** @type {Set<{ ctx: BaseAudioContext; fn(tap: import('../ts/live/recording').LaneTap): void }>} */ (new Set()),routes=/** @type {WeakMap<AudioNode, Map<string, GainNode>>} */ (new WeakMap()),captured=new WeakSet(),nodes=/** @type {Map<AudioNode, import('../ts/live/recording').LaneTap>} */ (new Map()),origins=/** @type {Map<string, { ctx: AudioContext; origin: number }>} */ (new Map()),listeners=/** @type {Set<() => void>} */ (new Set());
+ let owner=null,take=/** @type {import('../ts/live/recording').LoopTake | null} */ (null),last=/** @type {import('../ts/live/recording').LoopTake | null} */ (null),/** @type {any} */ captureReport=null,rootRouteAttempts=0,rootRouteAccepted=0,rootWanted=false,/** @type {import('../ts/live/recording').RecorderPhase} */ state=Object.freeze({phase:'idle',message:''});
+ const history=[],pending=/** @type {Map<string, import('../ts/live/recording').LoopTake>} */ (new Map());let sequence=0,recoveryBusy=false;
  const note=(event,details={})=>{history.push({seq:++sequence,at:Date.now(),event,...details});if(history.length>96)history.shift()};
  const publish=(phase,message='')=>{state=Object.freeze({phase,message});note('phase',{phase,message});for(const fn of listeners)fn()};
  function eligible(kind){return ['wave','keyboard','particle','rootFollow'].includes(kind)}
@@ -34,18 +34,18 @@ const __XenLoopRec=(()=>{
  }
  function rootDestination(ctx,kind,/** @type {GainNode} */ destination){if(kind!=='rootFollow')return destination;rootRouteAttempts++;if(destinations.has(destination)){rootRouteAccepted++;return route(ctx,kind,destination)}return destination}
  function boundary(now,anchor,bar,window){const n=Math.round((now-anchor)/bar),near=anchor+n*bar;return Math.abs(now-near)<=window?near:anchor+Math.ceil((now-anchor)/bar)*bar}
- function connectCapture(t,/** @type {GainNode} */ node){if(!t?.bus||t.wired?.has(node))return;node.connect(t.bus);t.wired.add(node);
+ function connectCapture(/** @type {import('../ts/live/recording').LoopTake | null} */ t,/** @type {GainNode} */ node){if(!t?.bus||t.wired?.has(node))return;node.connect(t.bus);t.wired.add(node);
   const kind=nodes.get(node)?.kind;if(kind)t.witness?.attach(kind,node);
  }
- function disconnectCapture(t,node){if(!t?.bus||!t.wired?.has(node))return;
+ function disconnectCapture(/** @type {import('../ts/live/recording').LoopTake | null} */ t,/** @type {GainNode} */ node){if(!t?.bus||!t.wired?.has(node))return;
   const kind=nodes.get(node)?.kind;if(kind)t.witness?.detach(kind,node);
   try{node.disconnect(t.bus)}catch{}t.wired.delete(node);
  }
- function disconnect(t){for(const node of t.wired??[])disconnectCapture(t,node);try{t.bus?.disconnect()}catch{}t.ctx.removeEventListener?.('statechange',t.onstate);clearTimeout(t.limitTimer);clearTimeout(t.startTimer);if(t.witness)t.witnessResult=t.witness.stop('disconnected')}
+ function disconnect(/** @type {import('../ts/live/recording').LoopTake} */ t){for(const node of t.wired??[])disconnectCapture(t,node);try{t.bus?.disconnect()}catch{}t.ctx.removeEventListener?.('statechange',t.onstate);clearTimeout(t.limitTimer);clearTimeout(t.startTimer);if(t.witness)t.witnessResult=t.witness.stop('disconnected')}
  function fail(error){if(last?.blob&&!last.committed)pending.set(last.id,last);note('failed',{reason:String(error?.message||error),takeId:take?.id??last?.id??null});const t=take;if(t){t.rec?.abort();if(t.ctx)disconnect(t);take=null}publish('failed',String(error?.message||error));}
  async function start(){
   if(take||!owner){note('start-rejected',{reason:take?'active-take':'owner-unavailable'});return;}
-  const t={owner,epoch:__XenMetaSessions.loopRecEpoch?.(),session:__XenMetaSessions.snapshot().activePalette?.id??null,wired:new Set(),traceId:'diag1-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8)};take=t;last=null;captureReport=null;publish('arming');
+  const t=/** @type {import('../ts/live/recording').LoopTake} */ (/** @type {unknown} */ ({owner,epoch:__XenMetaSessions.loopRecEpoch?.(),session:__XenMetaSessions.snapshot().activePalette?.id??null,wired:new Set(),traceId:'diag1-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8)}));take=t;last=null;captureReport=null;publish('arming');
   try{
    Object.assign(t,__XenMetaSessions.prepareLoopRec?.()??{});
    t.ownerKey=t.ownerKey??t.session;
@@ -54,7 +54,7 @@ const __XenLoopRec=(()=>{
    const bpm=Number(t.owner.params().quantizeBpm)||108;t.bpm=bpm;t.bar=240/bpm;
    t.anchor=Number.isFinite(t.owner.anchor())?t.owner.anchor():0;
    t.bus=ctx.createGain();t.bus.gain.value=1;
-   t.rec=await __xenCreateMasterPCMRecorder(ctx,null,t.bus,{});
+   t.rec=await __xenCreateMasterPCMRecorder(ctx,null,/** @type {any} */ (t.bus),{});
    if(take!==t){t.rec.abort();disconnect(t);return}
    t.witness=globalThis.__XenLoopRecWitness?.start?.(ctx,{traceId:t.traceId,startSec:Infinity,startFrame:null,bpm:t.bpm})??__xenNoopLoopRecWitness;t.start= t.anchor+Math.ceil((ctx.currentTime+.025-t.anchor)/t.bar)*t.bar;
    t.startFrame=Math.round(t.start*ctx.sampleRate);t.witness.setBoundary(t.start,t.startFrame);
@@ -77,7 +77,7 @@ const __XenLoopRec=(()=>{
   // Worklet owns the future cut; past cuts are cropped by absolute frame index.
   t.rec.stopAtFrame(t.endFrame);
  }
- async function finish(t){
+ async function finish(/** @type {import('../ts/live/recording').LoopTake} */ t){
   disconnect(t);if(take!==t)return;
   const rate=t.ctx.sampleRate,first=t.rec.firstFrame;
   if(!Number.isFinite(first))throw Error('Capture has no audio frame origin.');
@@ -112,7 +112,7 @@ const __XenLoopRec=(()=>{
   t.name='Loop '+(1+Math.max(0,...previousNames.map(e=>Number(e.name?.match(/^Loop (\d+)$/)?.[1])).filter(Number.isFinite)));
   last=t;await commit(t);
  }
- async function commit(t){
+ async function commit(/** @type {import('../ts/live/recording').LoopTake} */ t){
   publish('saving');
   const pkg={schemaVersion:qT,id:t.id,name:t.name,role:'loop',audio:{kind:'audio',mimeType:'audio/wav',blob:t.blob,durationSec:t.duration,channels:2,sampleRate:t.ctx.sampleRate},timing:{bpm:t.bpm,bars:t.bars,beatsPerBar:4,loopStartSec:0,loopEndSec:t.duration,intendedLoopDurationSec:t.duration},renderInfo:{sourceVersion:'Loop-Rec LR8',renderMode:'live-pcm',workspaceOrigin:'external'},provenance:{createdAt:new Date().toISOString()}};
   const entry=t.entry??await __registerDurableMaterial(pkg,{sessionTake:true,loopRecIntent:{version:1,state:'pending',sessionId:t.session,ownerKey:t.ownerKey??t.session,captureIntegrity:t.captureIntegrity??null,rawCaptureBlob:t.rawCaptureBlob??null}});t.entry=entry;note('asset-durable',{id:entry.id});if(captureReport)captureReport.assetWritten=true;
@@ -152,7 +152,7 @@ const __XenLoopRec=(()=>{
     evicted:previous.filter(id=>!keep.includes(id))});
   publish('idle',entry.name+' saved · playing ('+(keep.length+1)+'/3 voices).');last=null;
  }
- async function markLinked(entry){
+ async function markLinked(/** @type {Xen.MaterialEntry} */ entry){
   if(!entry.loopRecIntent)return;
   const next={...entry,loopRecIntent:{...entry.loopRecIntent,state:'linked'}};
   try{await KT(next);entry.loopRecIntent=next.loopRecIntent}catch(error){note('recovery-marker-pending',{id:entry.id,reason:String(error)})}
@@ -220,7 +220,7 @@ const __XenLoopRec=(()=>{
  }
  return {observe:(event,details={})=>note(event,details),diagnostics:()=>({state,witness:globalThis.__XenLoopRecWitness?.snapshot?.()??null,pending:[...new Set([...pending.keys(),...bs().entries.filter(e=>e.sessionTake&&e.loopRecIntent?.state==='pending').map(e=>e.id)])],history:history.slice(),captureReport,rootRouteAttempts,rootRouteAccepted,rootWanted,liveRoutes:Object.fromEntries(['wave','keyboard','particle','rootFollow'].map(kind=>[kind,[...nodes.values()].filter(n=>n.kind===kind).length])),take:take?{start:take.start,end:take.end,frames:take.rec?.frames??0,session:take.session,assetWritten:!!take.entry,sessionCommitted:!!take.committed}:null}),/* LOOPREC-BARS-01: where the running take is, in bars (read by the Loop-Rec button while recording; nothing is computed otherwise) */
  progress(){const t=take;if(!t?.ctx||!Number.isFinite(t.start)||!(t.bar>0))return null;const el=t.ctx.currentTime-t.start;return {phase:state.phase,bar:el<0?0:Math.floor(el/t.bar)+1,beat:el<0?0:Math.floor((el%t.bar)/(t.bar/4))+1,toStart:el<0?-el:0}},
- rootActive(active){rootWanted=!!active;if(!take?.bus)return;for(const {node,kind,ctx}of nodes.values())if(kind==='rootFollow'&&ctx===take.ctx){try{active?connectCapture(take,node):disconnectCapture(take,node)}catch{}}},route,mark,isDestination:node=>destinations.has(node),rootDestination,boundary,capturedInput:node=>captured.add(node),isCaptured:node=>captured.has(node),/* STEMS-03: the per-kind Loop-Rec gain nodes that already exist in the live path (read-only view; used as extra outputs by the stem recorder) */watchKindTaps:(ctx,fn)=>{const w={ctx,fn};tapWatchers.add(w);return()=>tapWatchers.delete(w)},kindTaps:ctx=>{const out=[];for(const r of nodes.values())if(r.ctx===ctx)out.push({kind:r.kind,family:r.family,node:r.node,destination:r.destination});return out},origin:(id,ctx)=>origins.get(id)?.ctx===ctx?origins.get(id).origin:null,snapshot:()=>state,subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn)),bind(value){owner=value;return()=>{if(owner===value)owner=null}},toggle,retryPending,stop,cancel:discard};
+ rootActive(active){rootWanted=!!active;if(!take?.bus)return;for(const {node,kind,ctx}of nodes.values())if(kind==='rootFollow'&&ctx===take.ctx){try{active?connectCapture(take,node):disconnectCapture(take,node)}catch{}}},route,mark,isDestination:node=>destinations.has(node),rootDestination,boundary,capturedInput:node=>captured.add(node),isCaptured:node=>captured.has(node),/* STEMS-03: the per-kind Loop-Rec gain nodes that already exist in the live path (read-only view; used as extra outputs by the stem recorder) */watchKindTaps:(ctx,fn)=>{const w={ctx,fn};tapWatchers.add(w);return()=>tapWatchers.delete(w)},kindTaps:ctx=>{const out=[];for(const r of nodes.values())if(r.ctx===ctx)out.push({kind:r.kind,family:r.family,node:r.node,destination:r.destination});return out},origin:(id,ctx)=>origins.get(id)?.ctx===ctx?/** @type {{ origin: number }} */ (origins.get(id)).origin:null,snapshot:()=>state,subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn)),bind(value){owner=value;return()=>{if(owner===value)owner=null}},toggle,retryPending,stop,cancel:discard};
 })();
 /* LIVE-LANE-01: the name a synth uses. lane = 'wave' | 'keyboard' | 'particle' | 'rootFollow'; returns the node to connect the voice output to. */
 const __XenLiveLane=Object.freeze({input:(ctx,lane,destination,family)=>__XenLoopRec.route(ctx,lane,destination,family?{family}:undefined)});

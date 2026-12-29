@@ -23,7 +23,7 @@ function fM(e) {
       return 4;
   }
 }
-function $ye(e, t) {
+function $ye(/** @type {import('../ts/live/rootFollowLoop').NoteTraffic | null} */ e, t) {
   if (!e) return { startOffsetSec: 0, peakScale: 1, minAttackSec: 0.003, minReleaseSec: 0.02 };
   const n = Math.max(1, e.onsetCount),
     r = Math.max(1, e.activeEventCount / 72),
@@ -42,7 +42,7 @@ function $ye(e, t) {
 function Xye(e) {
   return e === "tritave" ? 3 : 2;
 }
-function Yye(e) {
+function Yye(/** @type {import('../ts/live/rootFollowLoop').PlannedNote[]} */ e) {
   if (!e.length) return;
   const t = new Map();
   for (const n of e) {
@@ -65,7 +65,7 @@ function Yye(e) {
         };
       }));
 }
-function Jye(e) {
+function Jye(/** @type {{ pattern: import('../ts/runtime/rflBankAndMaterialSelection').RflSynthPattern; [own: string]: any }} */ e) {
   const {
       entryConfig: t,
       pattern: n,
@@ -83,7 +83,7 @@ function Jye(e) {
     b = Math.max(0, Math.floor((i - o) / a)),
     g = Math.max(b, Math.floor((s - o) / a) + 1),
     y = Kye(t),
-    x = [];
+    x = /** @type {import('../ts/live/rootFollowLoop').PlannedNote[]} */ ([]);
   for (let A = b; A <= g; A += 1) {
     const M = o + A * a;
     for (const v of n.notes) {
@@ -136,7 +136,7 @@ function Jye(e) {
     { events: x, spectralForgeV2SupernoteTraffic: y }
   );
 }
-function Zye(e, t) {
+function Zye(/** @type {import('../ts/live/rootFollowLoop').SynthNotePreset} */ e, /** @type {import('../ts/runtime/rflBankAndMaterialSelection').CarrierIntegralTimbre | null | undefined} */ t) {
   if (!t || !t.oscillators.length) return e;
   const n = 1 + clampNum(t.drive, 0, 1) * 0.28;
   return {
@@ -220,7 +220,7 @@ function nSe(/** @type {{ ctx: AudioContext; [own: string]: any }} */ e) {
 
 /* LIVE-TEMPO-01: the RFL synth pattern plans notes in its own constant-tempo time; during/after a Live Room tempo ramp the window is
    handed over in follower time and the notes come back in audio time (start, end, length follow the gliding beat). No ramp: unchanged. */
-function __xenLiveTempoWarpEvents(F, anchor, bpm) {
+function __xenLiveTempoWarpEvents(/** @type {{ events: import('../ts/live/rootFollowLoop').PlannedNote[]; [own: string]: any }} */ F, anchor, bpm) {
   const L = __XenLiveTempo;
   if (!L.mappedFor(bpm)) return F;
   for (const ev of F.events) {
@@ -233,7 +233,8 @@ function __xenLiveTempoWarpEvents(F, anchor, bpm) {
   }
   return F;
 }
-async function renderRflSynth(/** @type {{ ctx: AudioContext; [own: string]: any }} */ t) {
+/** @returns {Promise<import('../ts/live/rootFollowLoop').RootFollowWindowResult>} */
+async function renderRflSynth(/** @type {import('../ts/live/rootFollowLoop').RootFollowWindow} */ t) {
   const {
       ctx: r,
       entry: a,
@@ -276,8 +277,8 @@ async function renderRflSynth(/** @type {{ ctx: AudioContext; [own: string]: any
         beatDurationSec: p,
         loopDurationSec: f,
         transportAnchor: c,
-        nextSliceStart: __XenLiveTempo.toFollower(x, c, i),
-        horizon: __XenLiveTempo.toFollower(E, c, i),
+        nextSliceStart: __XenLiveTempo.toFollower(x, c, /** @type {number} */ (i)),
+        horizon: __XenLiveTempo.toFollower(E, c, /** @type {number} */ (i)),
         sessionAnchorHz: M,
         ratio: v
       }),
@@ -447,7 +448,7 @@ function notifyRflLoop(event) {
     }
 }
 
-async function loadRflBuffer(ctx, refs, entry, isCurrent) {
+async function loadRflBuffer(/** @type {AudioContext} */ ctx, /** @type {import('../ts/live/rootFollowLoop').RootFollowRefs} */ refs, /** @type {Xen.MaterialEntry} */ entry, /** @type {() => boolean} */ isCurrent) {
   const cache = refs.cacheRef.current;
   const cached = cache.get(entry.id);
   if (cached) {
@@ -463,7 +464,7 @@ async function loadRflBuffer(ctx, refs, entry, isCurrent) {
     name: entry.name || "",
     type: blob.type || ""
   });
-  if (!isCurrent() || ctx.state === "closed") return null;
+  if (!isCurrent() || /** @type {string} */ (ctx.state) === "closed") return null;
   __xenBoundAudioBufferCache(cache, entry.id, buffer);
   return buffer;
 }
@@ -473,7 +474,7 @@ function openRflBus(
   /** @type {BaseAudioContext} */ ctx,
   { volume, deferFade, getRhythmBus, ensureMyzelPostFxRouter, getForgeSend }
 ) {
-  const bus = ctx.createGain();
+  const bus = /** @type {import('../ts/live/rootFollowLoop').RootFollowBus} */ (ctx.createGain());
   const target = Math.max(0, volume);
   if (deferFade) {
     bus.gain.setValueAtTime(0, ctx.currentTime);
@@ -528,7 +529,7 @@ function useRootFollowLoop({
   const bpm = __XenLiveTempo.followKey(quantizeBpm);
   const gateOpen = previewActive || playfieldInside;
   // Read by the running loop; a change here does not restart it.
-  const live = P.useRef(null);
+  const live = P.useRef(/** @type {import('../ts/live/rootFollowLoop').RootFollowLive} */ (/** @type {any} */ (null)));
   live.current ??= {
     volumeRef: { current: volume },
     getCurrentRootHzRef: { current: getCurrentRootHz },
@@ -556,7 +557,7 @@ function useRootFollowLoop({
   P.useEffect(() => {
     if (!ctx || !nexusActive || !rootFollowLoopActive || !gateOpen || !entry) return;
     // One object per run: the resident worklet and the settings cache keep their state under it.
-    const refs = {
+    const /** @type {import('../ts/live/rootFollowLoop').RootFollowRefs} */ refs = {
       cacheRef: sharedRefs.cacheRef,
       gainRef: sharedRefs.gainRef,
       tokenRef: sharedRefs.tokenRef,

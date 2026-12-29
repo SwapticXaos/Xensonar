@@ -693,7 +693,7 @@ function __wave39Bank(/** @type {BaseAudioContext} */ ctx) {
   });
   __wave39Banks.set(ctx,pending);pending.catch(()=>__wave39Banks.delete(ctx));return pending;
 }
-function __wave39Owned(ctx) {
+function __wave39Owned(/** @type {BaseAudioContext} */ ctx) {
   const route=rg.get(ctx);
   return !!(route?.owned && route.waveEnabled!==false && route.host?.waveReady);
 }
@@ -720,8 +720,9 @@ function __wave39CompoundLease(runtime,count,intensity) {
   if(!tickets.length)return null;
   return {release,cancel,admitted:tickets.length};
 }
-function __wave39Reserve(ctx, start, units, holdSession) {
-  const route=__XenAvalanche.hostState(ctx,holdSession);if(!__wave39Owned(ctx))return null;
+/** null = the core is not there, false = no place. @returns {import('./ts/live/soundCore').CoreReservation | false | null} */
+function __wave39Reserve(/** @type {AudioContext} */ ctx, start, units, /** @type {Xen.HoldSession | null | undefined} */ holdSession) {
+  const route=/** @type {Xen.CoreRoute & { host: Xen.CoreHost }} */ (__XenAvalanche.hostState(ctx,holdSession));if(!__wave39Owned(ctx))return null;
   if(!route.ready || !route.host.canSubmit)return false;
   const host=route.host,token=route.token++>>>0||(route.token=1),frame=Math.max(host.currentContextFrame(),Math.round(start*ctx.sampleRate));
   host.observeInputAge((ctx.currentTime-start)*1000);
@@ -731,7 +732,7 @@ function __wave39Reserve(ctx, start, units, holdSession) {
 class __wave39Encoder {
   u32=new Uint32Array(64);
   f32=new Float32Array(this.u32.buffer);
-  begin(reservation, model, waveform, held, stopFrames, mask=0, immediate=false) {
+  begin(/** @type {Pick<import('./ts/live/soundCore').CoreReservation, 'token' | 'epoch' | 'frame'>} */ reservation, model, waveform, held, stopFrames, mask=0, immediate=false) {
     this.u32.fill(0);this.u32[0]=259|(immediate?65536:0);this.u32[1]=reservation.token;this.u32[2]=reservation.epoch;
     this.u32[3]=reservation.frame>>>0;this.u32[4]=Math.floor(reservation.frame/4294967296);
     this.u32[5]=model;this.u32[7]=waveform|(held?65536:0);this.u32[26]=stopFrames;this.u32[44]=mask;
@@ -739,7 +740,7 @@ class __wave39Encoder {
   }
   set(slot,value){if(!Number.isFinite(value))throw new RangeError('Wave field '+slot);this.f32[slot]=value;return this;}
 }
-function __wave39Submit(reservation, onEnded, held, ctx, activeScheduledTonesRef, ticket, holdSession, rebuild) {
+function __wave39Submit(/** @type {import('./ts/live/soundCore').CoreReservation} */ reservation, /** @type {() => void} */ onEnded, held, /** @type {AudioContext} */ ctx, /** @type {any} */ activeScheduledTonesRef, ticket, /** @type {Xen.HoldSession | null | undefined} */ holdSession, /** @type {((x: number) => Uint32Array) | null | undefined} */ rebuild) {
   const {route,host,token,epoch}=reservation;
   let cleanup=null,/** @type {any} */ handle=null,finished=false;
   const end=()=>{if(finished)return;finished=true;handle?.end();if(cleanup)cleanup();else onEnded()};
@@ -819,7 +820,7 @@ function __wave39PlayTone(/** @type {Xen.Props<'transientRuntime'>} */ e, shape,
     return __wave39Submit(reservation,release,e.heldLong,ctx,e.activeScheduledTonesRef,ticket,e.holdSession,rebuild);
   }catch(error){reservation.host.cancelUnsubmitted(reservation.token);if(ticket)cancel();return false;}
 }
-function __wave39Scheduled(e,t) {
+function __wave39Scheduled(/** @type {Xen.ToneRuntime} */ e,/** @type {Xen.ToneRequest} */ t) {
   const held=t.options?.c11Arp!==true&&(t.options?.heldLong===true||e.heldLong===true);// ARP-HOLD-01: arpeggio tones keep their own length, like on the timer
   const plan=t.options?.plan??e.transientRuntime.beginEvent('wave',1,t.volume);
   return __wave39PlayTone({ctx:e.ctx,toneFreq:t.freq,delay:t.offset??0,waveform:t.type,wavePlan:plan,prominence:t.options?.prominence??1,c11Arp:t.options?.c11Arp===true,
@@ -829,7 +830,7 @@ function __wave39Scheduled(e,t) {
 }
 function __wave39Body(e, profile, frequency, gain, options) {
   if(!__wave39Owned(e.audioCtx))return null;
-  const ctx=e.audioCtx,route=__XenAvalanche.hostState(ctx,options?.holdSession),sr=ctx.sampleRate;
+  const ctx=e.audioCtx,route=/** @type {Xen.CoreRoute & { host: Xen.CoreHost }} */ (__XenAvalanche.hostState(ctx,options?.holdSession)),sr=ctx.sampleRate;
   e={...e,destination:__XenAvalanche.route(ctx,__XenAvalanche.lane(options),e.destination)};
   const modal=e.modal.modes[1]?.freq??e.modal.modes[0]?.freq??frequency;
   const coupling=.28+e.controls.coupling*.72;
@@ -873,7 +874,8 @@ function __wave39WarmNoise(ctx,/** @type {AudioBuffer} */ buffer) {
 }
 
 // F3.29: use existing color voices/body filter; no extra per-note WebAudio graph.
-function __ent29Gradient(spec, gradient) {
+/** @returns {import('./ts/live/scheduledTone').EntrophonSound} */
+function __ent29Gradient(/** @type {import('./ts/live/scheduledTone').EntrophonSound} */ spec, gradient) {
   if (!gradient || !Number.isFinite(gradient.amount) || gradient.amount <= 0) return spec;
   const wire=clampNumLo(Number.isFinite(gradient.wire)?gradient.wire:0,0,1);
   const shine=clampNumLo(Number.isFinite(gradient.shine)?gradient.shine:0,0,1);
@@ -897,7 +899,7 @@ function __ent29Gradient(spec, gradient) {
   return spec;
 }
 
-function __ent29HeldHandle(ctx, token, epoch, owningHost) {
+function __ent29HeldHandle(/** @type {AudioContext} */ ctx, token, epoch, /** @type {Xen.CoreHost | null | undefined} */ owningHost) {
   let released=false, ended=false,cut=false;
   const send=(op,changes={})=>{
     const route=rg.get(ctx),host=owningHost??route?.host;
@@ -931,7 +933,7 @@ const __entResults = Object.freeze({
   pressure: Object.freeze({handled:true, admitted:false, reason:"voice-budget"}),
   failed: Object.freeze({handled:true, admitted:false, reason:"owned-rejected"})
 });
-function __entResult(t, key, legacyHandled = false) {
+function __entResult(/** @type {Xen.ToneRequest} */ t, key, legacyHandled = false) {
   const result = __entResults[key];
   return t.options?.admissionResult === true ? result : result.admitted || legacyHandled;
 }
@@ -943,14 +945,14 @@ function __entLeadFrames(ctx) {
   const tight = !!(ctx?.__xenNative || (globalThis.__XenDesktop?.isDesktop && globalThis.crossOriginIsolated === true && typeof SharedArrayBuffer === 'function'));
   return Math.max(1, Math.round(ctx.sampleRate * ((tight ? 192 : 256) / 48000)));
 }
-function __entTargetFrame(ctx, intendedStart) {
+function __entTargetFrame(/** @type {BaseAudioContext} */ ctx, intendedStart) {
   return Math.round(intendedStart * ctx.sampleRate) + __entLeadFrames(ctx);
 }
-function __entTargetIsCurrent(ctx, intendedStart) {
+function __entTargetIsCurrent(/** @type {BaseAudioContext} */ ctx, intendedStart) {
   const target = __entTargetFrame(ctx, intendedStart);
   return Number.isSafeInteger(target) && target >= Math.round(ctx.currentTime * ctx.sampleRate);
 }
-function __entCanPrepare(ctx, held, explicitEntrophon = false) {
+function __entCanPrepare(/** @type {AudioContext} */ ctx, held, explicitEntrophon = false) {
   if (!explicitEntrophon) return true;
   const route = rg.get(ctx);
   if (!route?.owned) return true;

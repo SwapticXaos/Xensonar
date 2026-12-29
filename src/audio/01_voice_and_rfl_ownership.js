@@ -650,7 +650,7 @@ function __xenRetireParticleTraffic(/** @type {Xen.Props<'nexusRefs' | 'nexusPar
     agent.lastAudioIntentX = agent.x;
     agent.lastAudioIntentY = agent.y;
   }
-  Hhe(refs);
+  Hhe(/** @type {any} */ (refs));
 }
 function HH(/** @type {Xen.LiveAgent} */ e) {
   const t = e.lastAudioIntentHit ?? e.lastHit ?? 0;
@@ -659,13 +659,13 @@ function HH(/** @type {Xen.LiveAgent} */ e) {
 function a3(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   return (e.nexusRefs.current.agents ?? []).map((t) => HH(t));
 }
-function Hhe(e) {
+function Hhe(/** @type {import('../ts/live/tonePath').GridQueueRefs} */ e) {
   (Uce(e, "quantized-collision-runtime-stop-raf"),
     rM(e, "quantized-collision-runtime-stop-interval"),
     (e.waveCollisionQueueRef.current = []),
     (e.particleQuantizeSeenRef.current = []));
 }
-function Whe(/** @type {Xen.Props<'audioCtx'>} */ e) {
+function Whe(/** @type {Xen.Props<'audioCtx'> & { refs: import('../ts/live/tonePath').GridQueueRefs }} */ e) {
   const { audioCtx: t, room: n, refs: r } = e;
   if (!t || n !== "RESONANCE") return () => {};
   const a = () => Hhe(r);
@@ -674,7 +674,7 @@ function Whe(/** @type {Xen.Props<'audioCtx'>} */ e) {
     return a;
   }
   if (!__xenLiveGridParams(r.nexusParamsRef.current).quantizeOn) return (a(), a);
-  ((r.waveCollisionQueueRef.current = []), (r.particleQuantizeSeenRef.current = a3(r)));
+  ((r.waveCollisionQueueRef.current = /** @type {import('../ts/live/tonePath').WaitingHit[]} */ ([])), (r.particleQuantizeSeenRef.current = a3(r)));
   /* The grid follows a running tempo glide (LIVE-TEMPO-01); its latest point becomes the new anchor. */
   const readGrid = () => {
     const grid = readGridClock({
@@ -784,8 +784,8 @@ function Whe(/** @type {Xen.Props<'audioCtx'>} */ e) {
         i = s;
         const c = s + 0.02;
         readGrid();
-        const p = r.waveCollisionQueueRef.current,
-          f = [];
+        const p = /** @type {import('../ts/live/tonePath').WaitingHit[]} */ (r.waveCollisionQueueRef.current),
+          f = /** @type {import('../ts/live/tonePath').WaitingHit[]} */ ([]);
         let b = 0;
         for (let v = 0; v < p.length; v += 1) {
           const w = p[v];

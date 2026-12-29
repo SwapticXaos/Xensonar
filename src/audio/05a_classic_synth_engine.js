@@ -21,7 +21,7 @@ const __XenClassicSynth = (() => {
   const QUANTUM_BUILD_CAP = 32;
   const LIVE_PAST_TOLERANCE_FRAMES = 512;
 
-  function recordUnits(record) {
+  function recordUnits(/** @type {Uint32Array} */ record) {
     const kind = record[0] & 255;
     if (kind === 3) {
       return record[5] === 1 ? COSTS.GRADIENT : COSTS.CLEAN;
@@ -65,7 +65,7 @@ const __XenClassicSynth = (() => {
     return s >= 0.84 ? 3 : s >= 0.56 ? 2 : 1;
   }
 
-  function emitWaveAttack(e, cfg) {
+  function emitWaveAttack(/** @type {Xen.WaveAttack} */ e, /** @type {import('../ts/live/waveStarterVoice').WaveEmission} */ cfg) {
     const {
       selection,
       playbackFreq,
@@ -137,7 +137,7 @@ const __XenClassicSynth = (() => {
         nodalHoldClock: e.options?.nodalHoldClock,
         nodalTimbreEnabled: !!e.nexusSound?.waveTimbreGradientEnabled && !!(e.options?.nodalHoldKeyId || e.options?.nodalExpressiveHoldOneShot),
         nodalTimbreX: __XenAvalanche.value(keyboard ? 'klaviatur' : 'wellenstart') ??
-          (Number.isFinite(e.cursorX) && e.gameWidth > 0 ? Math.max(0, Math.min(1, e.cursorX / e.gameWidth)) : 0.5),
+          (Number.isFinite(e.cursorX) && /** @type {number} */ (e.gameWidth) > 0 ? Math.max(0, Math.min(1, /** @type {number} */ (e.cursorX) / /** @type {number} */ (e.gameWidth))) : 0.5),
       }, e.ctx);
       return;
     }

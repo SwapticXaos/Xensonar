@@ -6,7 +6,7 @@
  */
 const ML = __XenTs_particleTonePlanner.CurveRingCache;
 const nwe = new ML(64, RP);
-function rwe(e, t) {
+function rwe(e, /** @type {import('../../ts/live/particleVoice').NoiseAccent} */ t) {
   if (!e.noiseBuffer) return !1;
   const n = clampNum(t.psyBias, 0, 1);
   if (n <= 0.04 || t.volume <= 1e-4) return !1;
@@ -34,7 +34,7 @@ function rwe(e, t) {
         }),
         i?.release());
     },
-    p = (f) => (s.push(f), f);
+    p = /** @template {AudioNode} Node @param {Node} f */ (f) => (s.push(f), f);
   try {
     const f = e.getMainOutput(e.ctx),
       b = i?.auxTargets ?? o,
@@ -89,7 +89,7 @@ const awe = (e) => {
     } catch {}
   });
 };
-function owe(/** @type {Xen.Props<'audioCtx'>} */ e, t, n, r, a) {
+function owe(/** @type {Xen.Props<'audioCtx'>} */ e, /** @type {import('../../ts/live/particleVoice').BodyProfile} */ t, n, r, a) {
   if (!e.audioCtx || !e.enabled || !e.bodyEnabled || e.topologyMode === "installation") return;
   e = {
     ...e,
@@ -107,7 +107,7 @@ function owe(/** @type {Xen.Props<'audioCtx'>} */ e, t, n, r, a) {
     f = 0.28 + p.coupling * 0.72,
     b = d.modes[1]?.freq ?? d.modes[0]?.freq ?? n,
     g = (A, M, v, w, R) => {
-      const k = (B) => (R.push(B), B),
+      const k = /** @template {AudioNode} Node @param {Node} B */ (B) => (R.push(B), B),
         I = k(i.createBiquadFilter()),
         E = k(i.createBiquadFilter()),
         F = k(i.createBiquadFilter()),
@@ -333,7 +333,7 @@ const {
   resolveSampleAnchor: y9,
   isAsyncSampleOwned: __xenAsyncSampleOwned
 } = __XenTs_asyncSampleOwnership;
-async function Pwe(e) {
+async function Pwe(/** @type {import('../../ts/live/particleVoice').ParticleSampleHit} */ e) {
   const voiceEpoch = __xenVoiceEpoch(e.ctx);
   const t = Number.isFinite(e.requestedAtMs ?? NaN) ? Number(e.requestedAtMs) : MS(),
     n = await TF({ sampleId: e.sampleId, ctx: e.ctx, scheduledStartTime: e.startTime });
@@ -372,7 +372,7 @@ async function Pwe(e) {
       forgetPreview?.();
       lease.onEnded();
     },
-    g = (y) => (d.push(y), y);
+    g = /** @template {AudioNode} Node @param {Node} y */ (y) => (d.push(y), y);
   try {
     const y = e.axes ?? { brightness: 0, attackHardness: 0 },
       x = Math.max(r.currentTime + 0.002, l ?? 0);
@@ -412,8 +412,8 @@ async function Pwe(e) {
               0.02,
               Math.min(
                 F,
-                Number.isFinite(e.previewDurationSec) && e.previewDurationSec > 0
-                  ? e.previewDurationSec
+                Number.isFinite(e.previewDurationSec) && /** @type {number} */ (e.previewDurationSec) > 0
+                  ? /** @type {number} */ (e.previewDurationSec)
                   : F
               )
             )
@@ -505,17 +505,17 @@ const Iwe = __XenTs_particleTonePlanner.ELASTIC_GRAIN_WINDOW_CURVE,
   L8 = 12,
   Lwe = 8,
   Bwe = 96,
-  B8 = new WeakMap();
+  B8 = /** @type {WeakMap<BaseAudioContext, import('../../ts/live/particleVoice').GrainClock>} */ (new WeakMap());
 function Dwe(e, t) {
   return __XenTs_particleTonePlanner.computeElasticGrainParams(e, t);
 }
 function Nwe(e) {
   const t = B8.get(e);
   if (t) return t;
-  const n = { ctx: e, jobs: [], timer: null, rotation: 0, activeGrainCount: 0, nextJobOrdinal: 0 };
+  const /** @type {import('../../ts/live/particleVoice').GrainClock} */ n = { ctx: e, jobs: [], timer: null, rotation: 0, activeGrainCount: 0, nextJobOrdinal: 0 };
   return (B8.set(e, n), n);
 }
-function ZI(e, t, n) {
+function ZI(/** @type {import('../../ts/live/particleVoice').GrainClock} */ e, /** @type {import('../../ts/live/particleVoice').GrainJob} */ t, /** @type {import('../../ts/live/particleVoice').Grain} */ n) {
   if (t.active.delete(n)) {
     e.activeGrainCount = Math.max(0, e.activeGrainCount - 1);
     try {
@@ -526,7 +526,7 @@ function ZI(e, t, n) {
     } catch {}
   }
 }
-function S9(e, t) {
+function S9(/** @type {import('../../ts/live/particleVoice').GrainClock} */ e, /** @type {import('../../ts/live/particleVoice').GrainJob} */ t) {
   if (t.cancelled) return;
   t.cancelled = !0;
   const n = e.jobs.indexOf(t);
@@ -542,7 +542,7 @@ function S9(e, t) {
 function Owe(e, t) {
   return __XenTs_particleTonePlanner.computeElasticGrainStartSec(e, t);
 }
-function _we(e, t, n, r) {
+function _we(/** @type {import('../../ts/live/particleVoice').GrainClock} */ e, /** @type {import('../../ts/live/particleVoice').GrainJob} */ t, n, r) {
   if (e.activeGrainCount >= Bwe) return "capacity";
   const { ctx: a } = e,
     o = Math.max(r, a.currentTime + 0.002),
@@ -596,10 +596,10 @@ function _we(e, t, n, r) {
     return "failed";
   }
 }
-function zwe(e) {
+function zwe(/** @type {import('../../ts/live/particleVoice').GrainClock} */ e) {
   e.timer !== null || e.jobs.length === 0 || (e.timer = window.setTimeout(() => v9(e), Twe));
 }
-function v9(e) {
+function v9(/** @type {import('../../ts/live/particleVoice').GrainClock} */ e) {
   e.timer = null;
   const { ctx: t } = e;
   if (t.state !== "running") {
@@ -684,7 +684,7 @@ function jwe(/** @type {Xen.SoundRequest} */ e) {
     e.normalizeGains === true
       ? __XenTs_particleTonePlanner.buildNormalizedElasticGrainCurve(overlap)
       : null;
-  const v = {
+  const /** @type {import('../../ts/live/particleVoice').GrainJob} */ v = {
     destination: n,
     buffer: r,
     noteStart: a,
@@ -707,7 +707,7 @@ function jwe(/** @type {Xen.SoundRequest} */ e) {
   };
   return (A.jobs.push(v), A.timer === null && v9(A), () => S9(A, v));
 }
-async function Gwe(e) {
+async function Gwe(/** @type {import('../../ts/live/particleVoice').ResidentSampleHit} */ e) {
   const voiceEpoch = __xenVoiceEpoch(e.ctx);
   const t = Number.isFinite(e.requestedAtMs ?? NaN) ? Number(e.requestedAtMs) : MS(),
     n = await TF({ sampleId: e.sampleId, ctx: e.ctx, scheduledStartTime: e.startTime });
@@ -785,7 +785,7 @@ async function Gwe(e) {
     }
   });
   const p = () => lease.onEnded(),
-    f = (b) => (s.push(b), b);
+    f = /** @template {AudioNode} Node @param {Node} b */ (b) => (s.push(b), b);
   try {
     const b = f(e.ctx.createBiquadFilter()),
       g = f(e.ctx.createStereoPanner()),
@@ -958,7 +958,7 @@ function Wwe(/** @type {Xen.Props<'transientRuntime'>} */ e, t) {
   for (const g of n.mainTones) c(g) && (b = !0);
   b && p();
 }
-function qwe(/** @type {Xen.Props<'transientRuntime'>} */ e, t) {
+function qwe(/** @type {Xen.Props<'transientRuntime'>} */ e, /** @type {import('../../ts/live/particleVoice').ParticleHit} */ t) {
   if (
     e.ctx.state === "closed" ||
     !Number.isFinite(t.freq) ||
@@ -1062,7 +1062,7 @@ function qwe(/** @type {Xen.Props<'transientRuntime'>} */ e, t) {
       t.sustainExtended === true
         ? 680
         : Number.isFinite(t.previewDurationSec)
-          ? Math.max(120, t.previewDurationSec * 1000)
+          ? Math.max(120, /** @type {number} */ (t.previewDurationSec) * 1000)
           : isPrev
             ? 380
             : 220;

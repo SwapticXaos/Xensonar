@@ -443,6 +443,7 @@ function __xenForcedWaveConfig(config) {
   }
   return active;
 }
+/** @returns {import('../../ts/live/scheduledTone').EntrophonSound} */
 function dT(e, definitionConfig = null) {
   const t = e.surface,
     original = definitionConfig ?? uT(t),
@@ -533,7 +534,7 @@ function mG(e = 1) {
   }
   return (Fb.size >= 32 && Fb.delete(Fb.keys().next().value), Fb.set(t, a), a.slice());
 }
-function Xx({ activeScheduledTonesRef: e, transientRuntime: t, activeTone: n, disconnect: r }) {
+function Xx(/** @type {{ activeScheduledTonesRef: { current: Xen.ActiveTone[] }; transientRuntime: { releaseVoice(ticket: any): void }; activeTone: Xen.ActiveTone; disconnect(): void }} */ { activeScheduledTonesRef: e, transientRuntime: t, activeTone: n, disconnect: r }) {
   e.current.push(n);
   let a = !1;
   return () => {
@@ -550,9 +551,10 @@ function Xx({ activeScheduledTonesRef: e, transientRuntime: t, activeTone: n, di
   };
 }
 function mT() {
-  const e = [];
+  const e = /** @type {AudioNode[]} */ ([]);
   let t = !1;
   return {
+    /** @template {AudioNode} Node @param {Node} n */
     own(n) {
       if (t) throw new Error("Cannot add nodes to a released tone graph");
       return (e.push(n), n);
@@ -563,7 +565,7 @@ function mT() {
         for (const n of e) {
           if ("stop" in n)
             try {
-              n.stop();
+              /** @type {AudioScheduledSourceNode} */ (n).stop();
             } catch {}
           try {
             n.disconnect();

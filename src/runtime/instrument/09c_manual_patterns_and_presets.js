@@ -2161,6 +2161,7 @@ function Lie({
 const Z6 = [16, 24, 27, 32, 64],
   sT = 24;
 Array.from({ length: sT }, () => 1);
+/** @returns {import('../../ts/live/holdGesture').HoldGestures} */
 function Bie() {
   return {
     gestures: { wellenstart: {}, klaviatur: {} },
@@ -2208,7 +2209,7 @@ function nG(e) {
 const lT = (e) => e.trim() || "unknown-hold-key",
   Ux = (e, t) => (e || t ? "sustain-extend" : "normal"),
   Kx = (e, t) => (e || t ? "apostrophe-safe-extend" : "none");
-function rG(e, t, n) {
+function rG(/** @type {Xen.HoldGesture} */ e, t, n) {
   t &&
     ((e.sustainExtendLatched = !0),
     e.sustainExtendSinceMs === null && (e.sustainExtendSinceMs = n));
@@ -2232,11 +2233,13 @@ function __xenThunderQ01AttackAtMs({ enabled, nowMs, ctx, bpm, segmentsPerBar, r
   const slot = Math.ceil((audioNow + leadSec - 1e-9) / stepSec);
   return nowMs + (slot * stepSec - audioNow) * 1000;
 }
+/** @returns {Xen.HoldGesture}
+ * @param {Omit<import('../../ts/live/holdGesture').HoldPress, "isRepeat" | "bpm" | "activeSteps"> & { intervalMs: number; referenceBars: number }} e */
 function Die(e) {
   const t = lT(e.keyId),
     n = e.state.gestures[e.lane],
     r = n[t],
-    a = Number.isFinite(e.targetHz ?? NaN) ? e.targetHz : (r?.targetHz ?? null),
+    a = /** @type {number | null} */ (Number.isFinite(e.targetHz ?? NaN) ? e.targetHz : (r?.targetHz ?? null)),
     o = e.sustainExtendActive === !0;
   if (r?.active) {
     rG(r, o, e.nowMs);
@@ -2259,12 +2262,12 @@ function Die(e) {
   const previous = lastStart[t],
     quantized = Number.isFinite(e.quantizedAttackAtMs);
   const started = quantized
-    ? Math.max(e.quantizedAttackAtMs, Number.isFinite(previous) ? previous + 0.01 : -Infinity)
+    ? Math.max(/** @type {number} */ (e.quantizedAttackAtMs), Number.isFinite(previous) ? previous + 0.01 : -Infinity)
     : Number.isFinite(previous)
       ? Math.max(e.nowMs, previous + 0.01)
       : e.nowMs;
   lastStart[t] = started;
-  const i = {
+  const /** @type {Xen.HoldGesture} */ i = {
     lane: e.lane,
     keyId: t,
     active: !0,
@@ -2288,6 +2291,8 @@ function Die(e) {
   };
   return ((n[t] = i), i);
 }
+/** @returns {import('../../ts/live/holdGesture').HoldPressResult}
+ * @param {import('../../ts/live/holdGesture').HoldPress} e */
 function w4(e) {
   const t = nG({ bpm: e.bpm, segmentsPerBar: e.segmentsPerBar, referenceBars: e.referenceBars }),
     n = Math.max(1, Math.min(256, Math.round(e.segmentsPerBar))),
@@ -2304,7 +2309,7 @@ function w4(e) {
       segmentsPerBar: n,
       lane: e.lane,
       keyId: r,
-      targetHz: Number.isFinite(e.targetHz ?? NaN) ? e.targetHz : null,
+      targetHz: Number.isFinite(e.targetHz ?? NaN) ? /** @type {number} */ (e.targetHz) : null,
       sustainExtendActive: e.sustainExtendActive === !0,
       articulation: Ux(e.sustainExtendActive),
       extendPolicy: Kx(e.sustainExtendActive),
@@ -2399,7 +2404,7 @@ function w4(e) {
             }));
 }
 const __XenSampleClock04 = (() => {
-  const sessions = new Map();
+  const sessions = /** @type {Map<string, import('../../ts/live/holdGesture').SampleStepToken['owner']>} */ (new Map());
   let sequence = 0;
   const key = (lane, code, epoch) => lane + ":" + code + ":" + epoch;
   function get(ctx, lane, code, epoch) {
@@ -2411,7 +2416,7 @@ const __XenSampleClock04 = (() => {
     }
     return s;
   }
-  function live(t) {
+  function live(/** @type {import('../../ts/live/holdGesture').SampleStepToken | null | undefined} */ t) {
     return !!(
       t &&
       !t.cancelled &&
@@ -2420,7 +2425,8 @@ const __XenSampleClock04 = (() => {
       t.ctx.state === "running"
     );
   }
-  function reserve(ctx, lane, code, epoch, atSec) {
+  /** @returns {import('../../ts/live/holdGesture').SampleStepToken} */
+  function reserve(/** @type {BaseAudioContext} */ ctx, lane, code, epoch, atSec) {
     const s = get(ctx, lane, code, epoch);
     for (const t of s.items) if (t.atSec + 2 < ctx.currentTime) s.items.delete(t);
     const t = {
@@ -2435,7 +2441,7 @@ const __XenSampleClock04 = (() => {
     if (!t.cancelled) s.items.add(t);
     return t;
   }
-  function attach(t, stop) {
+  function attach(/** @type {import('../../ts/live/holdGesture').SampleStepToken | null | undefined} */ t, stop) {
     if (!t) return false;
     t.stop = stop;
     if (!live(t)) {
@@ -2446,7 +2452,7 @@ const __XenSampleClock04 = (() => {
     }
     return true;
   }
-  function finish(t) {
+  function finish(/** @type {import('../../ts/live/holdGesture').SampleStepToken | null | undefined} */ t) {
     if (!t) return;
     const s = t.owner;
     s.items.delete(t);
@@ -2520,11 +2526,13 @@ const __XenSampleClock04 = (() => {
   }
   return Object.freeze({ reserve, attach, finish, live, cancelKey, stopAll, stats, admitShared });
 })();
+/** @returns {import('../../ts/live/holdGesture').HoldPulse[]}
+ * @param {import('../../ts/live/holdGesture').HoldTick} e */
 function Nie(e) {
   if (!Number.isFinite(e.nowMs)) return [];
   const limit = Math.max(1, Math.min(12, Math.round(e.maxPulses))),
-    out = [];
-  for (const lane of ["wellenstart", "klaviatur"]) {
+    out = /** @type {import('../../ts/live/holdGesture').HoldPulse[]} */ ([]);
+  for (const lane of /** @type {const} */ (["wellenstart", "klaviatur"])) {
     const gestures = e.state.gestures[lane];
     const laneSegments = Math.max(1, Math.min(256, Math.round(e.segmentsByLane[lane] ?? sT)));
     const laneBars = Math.max(

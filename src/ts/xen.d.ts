@@ -32,6 +32,22 @@ declare namespace Xen {
   type SoundRequest = import('./live/liveFrame').SoundRequest;
   type LiveControls = import('./live/liveFrame').LiveControls;
 
+  /* From the key to the sound */
+  type HoldGesture = import('./live/holdGesture').HoldGesture;
+  type HoldSession = import('./live/holdGesture').HoldSession;
+  type WaveAttack = import('./live/waveStarterVoice').WaveAttack;
+  type WaveAttackOptions = import('./live/waveStarterVoice').WaveAttackOptions;
+  type WaveVoiceSpec = import('./live/waveStarterVoice').WaveVoiceSpec;
+  type ToneRequest = import('./live/scheduledTone').ToneRequest;
+  type ToneRuntime = import('./live/scheduledTone').ToneRuntime;
+  type ActiveTone = import('./live/scheduledTone').ActiveTone;
+  type CoreHost = import('./live/soundCore').CoreHost;
+  type CoreRoute = import('./live/soundCore').CoreRoute;
+
+  /* Library */
+  type MaterialEntry = import('./live/materialLibrary').MaterialEntry;
+  type MaterialPackage = import('./live/materialLibrary').MaterialPackage;
+
   /* Drums, in the Live Room and in the Melodic Loop */
   type DrumGrid = import('./live/drumMachine').DrumGrid;
 

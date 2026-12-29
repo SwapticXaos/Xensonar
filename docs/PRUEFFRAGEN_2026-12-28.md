@@ -44,6 +44,9 @@ Test: `tests/e2e/silent_answers.cjs`. Welche Räume `navigate` erlaubt, ist unve
 - **Frage 6:** 62 Stellen ergänzen eine fehlende Taktangabe mit 4. Nicht einzeln geprüft, viele sind vermutlich harmlos.
 - **Frage 4:** Fünf Mischwerte des Myzels ohne Regler: geprüft, siehe nächster Abschnitt. Beide Funde sind behoben.
 - **Frage 5:** 36 Variablen werden aus einer fremden Datei beschrieben, siehe Bindungs-Audit.
+- **Frage 1, gehaltene Nodal-Töne:** Ohne gesetzten Klangfarben-Wert soll die Zeigerposition die Klangfarbe bestimmen. `nodalTimbreX` (`src/audio/05a_classic_synth_engine.js`) sucht sie in `e.cursorX` und `e.gameWidth`. Beides setzt laut Code niemand, die Position steht in `e.cursor.cursorX`. Die Farbe ist dann immer der Mittelwert 0,5. So seit dem ersten Stand vom 9.11.2026. Beim Lesen gefunden, nicht gehört. Nicht geändert, weil sich der Klang ändern würde.
+- **Frage 2, Körperklang:** `__wave39Body` (`src/01_app_runtime.js`) gibt beim Absenden `null` statt der Liste der laufenden Töne weiter. Der Ton ist da schon abgeschickt und erklingt, danach bricht die Buchführung mit einem still abgefangenen Fehler ab. Folge laut Code: Der Platz im Stimmenbudget wird sofort frei statt am Ende des Tons. Der Fehler ist mit der echten Funktion außerhalb der App nachgestellt. Nicht geändert, weil danach bei dichtem Spiel mehr Töne abgelehnt werden könnten.
+- **Import-Bericht:** Die Zusammenfassung mischt deutsche Wörter („wiederverwendet“, „ersetzt“, „Legacy rekonstruiert“) in die englische Oberfläche (`Hs` und `GV` in `src/audio/01c_rfl_preview_and_parallel_runtime.js`).
 
 ## Myzel-Werte, geprüft am 28.12.2026
 

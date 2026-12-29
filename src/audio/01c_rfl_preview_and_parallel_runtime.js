@@ -386,7 +386,7 @@ function __xenParallelMaterialRuntime(
   },
   secondaryIds
 ) {
-  const voices = P.useRef(new Map());
+  const voices = P.useRef(/** @type {Map<string, import('../ts/live/materialPlayer').MaterialLayer>} */ (new Map()));
   const list = secondaryIds.length
     ? __xenMaterialPolyPlan(bs().entries, primaryEntry?.id, secondaryIds)
     : [];
@@ -512,7 +512,7 @@ function __xenParallelMaterialRuntime(
       };
       preservedTimelines.delete(id);
       refs.__f35639MaterialVolume = headroom * __XenMaterialVoiceMix.get(id, voiceMix).volume;
-      const record = {
+      const /** @type {import('../ts/live/materialPlayer').MaterialLayer} */ record = {
         ctx,
         bpm,
         timeMode,
@@ -657,6 +657,7 @@ function Yi(e) {
 function Jge(e) {
   return Array.from(new Set(e.map((t) => (t ?? "").trim()).filter(Boolean)));
 }
+/** @returns {import('../ts/live/importReport').ImportReport} */
 function zV(e) {
   return {
     schemaVersion: 1,
@@ -754,7 +755,7 @@ function Zge(e) {
   } catch {}
 }
 
-function Hs(e, t) {
+function Hs(e, /** @type {import('../ts/live/importReport').ImportCount} */ t) {
   if (!t.present) return `${e}: —`;
   const n = [`${e}: ${t.imported}/${t.incoming}`];
   return (
@@ -765,7 +766,7 @@ function Hs(e, t) {
     n.join(" · ")
   );
 }
-function GV(e) {
+function GV(/** @type {import('../ts/live/importReport').ImportReport} */ e) {
   const t = [
     `Root Follow: ${e.rootFollow.importedBankEntries + e.rootFollow.reconstructedLegacyEntries}`
   ];
@@ -832,7 +833,7 @@ function rflBedFor(ctx, bus) {
   if (!bed) rflBeds.set(ctx, (bed = new RflBed(ctx, bus)));
   return bed;
 }
-function vg(e) {
+function vg(/** @type {{ loaded: import('../ts/live/particleVoice').LoadedSample; [own: string]: any }} */ e) {
   const t =
       e.loaded.baseHz && e.loaded.baseHz > 24
         ? e.loaded.baseHz
@@ -847,7 +848,7 @@ function vg(e) {
     r = e.loaded.tempoPitchLinked !== !1,
     a =
       !r && (e.loaded.playbackDurationSec ?? null) != null
-        ? Math.max(0.02, e.loaded.playbackDurationSec)
+        ? Math.max(0.02, /** @type {number} */ (e.loaded.playbackDurationSec))
         : (e.requestedDurationSec ?? e.loaded.buffer.duration / n),
     o = r ? e.loaded.buffer.duration / n : Math.max(0.02, a);
   return {
@@ -1179,8 +1180,8 @@ function __xenRflStopFadeSec() {
 function __xenRflFadeParallel() {
   return true;
 }
-function __f49FadeAndRelease(bus, seconds, release, lead = 0) {
-  const ctx = bus?.context;
+function __f49FadeAndRelease(/** @type {AudioNode & { gain: AudioParam } | null} */ bus, seconds, release, lead = 0) {
+  const ctx = /** @type {BaseAudioContext} */ (bus?.context);
   if (!bus || ctx.state !== "running") {
     release();
     return;
@@ -1218,7 +1219,7 @@ function __f49MaterialLevel(gain, ctx, value) {
   }
   __xenSmoothMixParam(gain.gain, target, ctx);
 }
-function __f49StopRFL(refs) {
+function __f49StopRFL(/** @type {import('../ts/live/rootFollowLoop').RootFollowRefs} */ refs) {
   // Invalidate async renders before detaching anything. Stop the clock now, fade audio next.
   refs.tokenRef.current += 1;
   if (refs.timerRef.current !== null) {
@@ -1277,8 +1278,8 @@ function __f49StopRFL(refs) {
   /* RFL-SOFT: the bed fades with the bus instead of being cut when the fade ends. */
   if (bed && __xenRflFadeParallel()) {
     try {
-      __f49HoldParam(bed.outputBus.gain, ctx.currentTime);
-      bed.outputBus.gain.linearRampToValueAtTime(0, ctx.currentTime + fadeSec);
+      __f49HoldParam(bed.outputBus.gain, /** @type {BaseAudioContext} */ (ctx).currentTime);
+      bed.outputBus.gain.linearRampToValueAtTime(0, /** @type {BaseAudioContext} */ (ctx).currentTime + fadeSec);
     } catch {}
   }
   __f49FadeAndRelease(bus, fadeSec, retire);

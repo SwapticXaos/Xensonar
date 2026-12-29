@@ -13,7 +13,8 @@ function warnRflCycleTooShort(refs, detail) {
   console.warn("[xensonar][fractional-root-follow] Cannot play cycle below 25ms:", detail);
 }
 
-async function renderRflMaterial(/** @type {{ ctx: AudioContext; [own: string]: any }} */ e) {
+/** @returns {Promise<import('../ts/live/rootFollowLoop').RootFollowWindowResult>} */
+async function renderRflMaterial(/** @type {import('../ts/live/rootFollowLoop').MaterialWindow} */ e) {
   const { ctx, entry, quantizeBpm, refs, dynamicRefs } = e;
   const { nextWindowTime, planMaterialRun, clampRootHz } = __XenTs_rootFollowMaterial;
   const { MIN_CYCLE_SEC, requestedCycleSec, resolveMaterialClock } = __XenTs_rootFollowMaterial;
@@ -25,9 +26,9 @@ async function renderRflMaterial(/** @type {{ ctx: AudioContext; [own: string]: 
 
   // A material of less than one bar keeps its short cycle; whole bars never go below a quarter second.
   const barSec = (60 / Math.max(40, quantizeBpm || 108)) * 4;
-  const fractionalBars = Number.isFinite(entry.bars) && entry.bars > 0 && entry.bars < 1;
+  const fractionalBars = Number.isFinite(entry.bars) && /** @type {number} */ (entry.bars) > 0 && /** @type {number} */ (entry.bars) < 1;
   const cycleSec = fractionalBars
-    ? barSec * entry.bars * tV(e.rootFollowLoopTimeMode)
+    ? barSec * /** @type {number} */ (entry.bars) * tV(e.rootFollowLoopTimeMode)
     : Math.max(0.25, barSec * Hw(entry, e.rootFollowLoopTimeMode));
   const slot = e.impulseRasterWindow && !e.impulseRasterWindow.bypass ? e.impulseRasterWindow : null;
   if (fractionalBars && !(Math.min(cycleSec, requestedCycleSec(cycleSec, slot)) >= MIN_CYCLE_SEC)) {
@@ -73,7 +74,7 @@ async function renderRflMaterial(/** @type {{ ctx: AudioContext; [own: string]: 
     eligible: (settings.qualityMode === "base" || settings.qualityMode === "fragment") && !slot && !shortCycle,
     firstWindowSec,
     program: {
-      warp: __XenLiveTempo.warpSpec(clock.anchorSec, quantizeBpm),
+      warp: __XenLiveTempo.warpSpec(clock.anchorSec, /** @type {number} */ (quantizeBpm)),
       mode: settings.qualityMode,
       transportAnchorSec: clock.anchorSec,
       desiredLoopDurationSec: clock.cycleSec,
@@ -102,9 +103,9 @@ async function renderRflMaterial(/** @type {{ ctx: AudioContext; [own: string]: 
     clock,
     tempo: {
       gliding: __XenLiveTempo.mappedFor(quantizeBpm),
-      elapsed: (timeSec) => __XenLiveTempo.warpElapsed(timeSec, clock.anchorSec, quantizeBpm),
+      elapsed: (timeSec) => __XenLiveTempo.warpElapsed(timeSec, clock.anchorSec, /** @type {number} */ (quantizeBpm)),
       timeAt: (elapsedSec) =>
-        __XenLiveTempo.fromFollower(clock.anchorSec + elapsedSec, clock.anchorSec, quantizeBpm)
+        __XenLiveTempo.fromFollower(clock.anchorSec + elapsedSec, clock.anchorSec, /** @type {number} */ (quantizeBpm))
     },
     loopStartSec,
     loopEndSec,
@@ -208,11 +209,11 @@ function lL(/** @type {Xen.Props<'audioCtx'>} */ e) {
 }
 const Tye = 1.5,
   Lye = 0.002;
-function Bye(e) {
+function Bye(/** @type {{ now: number; activeSynthVoices: Map<string, import('../ts/live/rootFollowLoop').PitchedVoice> }} */ e) {
   const { now: t, activeSynthVoices: n } = e;
   for (const [r, a] of n.entries()) a.endTime < t - 0.08 && n.delete(r);
 }
-function Dye(e) {
+function Dye(/** @type {{ now: number; ratio: number; activeSynthVoices: Map<string, import('../ts/live/rootFollowLoop').PitchedVoice>; timeConstantSec?: number }} */ e) {
   const { now: t, ratio: n, activeSynthVoices: r, timeConstantSec: __p7389RampTime = 0.026 } = e;
   r.forEach((a) => {
     if (
@@ -259,7 +260,7 @@ function __xenP7389FastReconnectSynth({ ctx, refs, targetHz, anchorHz, timeConst
   Dye({ now: ctx.currentTime, ratio, activeSynthVoices: voices, timeConstantSec });
   return true;
 }
-function Nye(e) {
+function Nye(/** @type {Omit<import('../ts/live/rootFollowLoop').PitchedVoice, 'lastAppliedRatio'> & { activeSynthVoices: Map<string, import('../ts/live/rootFollowLoop').PitchedVoice>; lastAppliedRatio?: number | null }} */ e) {
   const {
     activeSynthVoices: t,
     id: n,

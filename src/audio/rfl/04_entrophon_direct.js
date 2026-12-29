@@ -11,11 +11,11 @@
    Zone: WARM (one worker per Root Follow session, sequential jobs, bounded cache), the audio path is one buffer source per note,
    exactly like the Melodic Loop's own Entrophon playback. Owner of the instruments: the Root Follow entry
    (synthPattern.entrophonInstruments, embedded at send time); factory/library as fallback. Disposed by the RFL stop (activeNodesRef). */
-const __xenRflEntSessions=new WeakMap();
+const __xenRflEntSessions=/** @type {WeakMap<any, import('../../ts/live/rootFollowVoices').NoteRenderSession>} */ (new WeakMap());
 const __xenRflEntBanks=new WeakMap(),__xenRflEntLibraryCache=new Map();
 const __xenRflEntStats={notes:0,exact:0,varispeed:0,dropped:0,renders:0,renderErrors:0,missing:0,retuned:0,cacheBytes:0};
 const __XEN_RFL_ENT_CACHE_BYTES=64*1024*1024,__XEN_RFL_ENT_QUEUE=96;
-/** @type {any} */ let __xenRflEntLastSession=null; // diagnostics only
+let __xenRflEntLastSession=/** @type {import('../../ts/live/rootFollowVoices').NoteRenderSession | null} */ (null); // diagnostics only
 /** @param {string} presetId @param {any} bank */
 function __xenRflEntInstrument(presetId,bank){
  const embedded=!!bank&&typeof bank==='object';
@@ -28,7 +28,7 @@ function __xenRflEntInstrument(presetId,bank){
  return instrument;
 }
 /* Everything that changes the rendered PCM, except the frequency (cache key = shape + frequency). */
-/** @param {string} presetId @param {any} instrument @param {any} e */
+/** @param {string} presetId @param {any} instrument @param {any} e @returns {import('../../ts/live/rootFollowVoices').NoteShape} */
 function __xenRflEntShape(presetId,instrument,e){
  const durationSec=Math.max(.04,Math.min(30,e.noteDuration)),velocity=Math.max(0,Math.min(1,e.velocity??.8));
  const attackSec=Math.max(instrument.config.attack,e.fadeInSec>0?e.fadeInSec:0),releaseSec=Math.max(instrument.config.release,e.fadeOutSec>0?e.fadeOutSec:0);
@@ -40,9 +40,9 @@ function __xenRflEntShape(presetId,instrument,e){
 }
 /** @param {number} hz */
 const __xenRflEntHz=hz=>Math.round(hz*100)/100;
-/** @param {any} ctx @param {any} refs @param {any} bus */
+/** @param {BaseAudioContext} ctx @param {any} refs @param {AudioNode} bus @returns {import('../../ts/live/rootFollowVoices').NoteRenderSession} */
 function __xenRflEntSession(ctx,refs,bus){
- let s=__xenRflEntSessions.get(refs);
+ let s=/** @type {import('../../ts/live/rootFollowVoices').NoteRenderSession | null | undefined} */ (__xenRflEntSessions.get(refs));
  if(s&&(s.bus!==bus||s.ctx!==ctx||s.disposed)){__xenRflEntSessions.delete(refs);s=null}
  if(s)return s;
  s={ctx,bus,cache:new Map(),queue:[],queued:new Set(),busy:false,worker:null,init:null,disposed:false,bytes:0,voices:[]};
@@ -51,7 +51,7 @@ function __xenRflEntSession(ctx,refs,bus){
  refs.activeNodesRef.current.add(handle);__xenRflEntSessions.set(refs,s);__xenRflEntLastSession=s;
  return s;
 }
-/** @param {any} s @param {string} presetId @param {any} instrument @param {any} shape @param {number} hz */
+/** @param {import('../../ts/live/rootFollowVoices').NoteRenderSession} s @param {string} presetId @param {any} instrument @param {import('../../ts/live/rootFollowVoices').NoteShape} shape @param {number} hz */
 function __xenRflEntRequest(s,presetId,instrument,shape,hz){
  const key=shape.key+'@'+__xenRflEntHz(hz);
  if(s.disposed||s.queued.has(key)||s.cache.get(shape.key)?.has(__xenRflEntHz(hz)))return;
@@ -59,14 +59,14 @@ function __xenRflEntRequest(s,presetId,instrument,shape,hz){
  s.queued.add(key);s.queue.push({key,presetId,instrument,shape,hz:__xenRflEntHz(hz)});
  __xenRflEntPump(s);
 }
-/** @param {any} s */
+/** @param {import('../../ts/live/rootFollowVoices').NoteRenderSession} s */
 async function __xenRflEntPump(s){
  if(s.busy||s.disposed)return;s.busy=true;
  try{
   if(!s.worker){s.worker=__entrophonCreateRenderWorker(null);s.init=s.worker.send({type:'init',wasm:GMe()})}
   await s.init;
   while(s.queue.length&&!s.disposed){
-   const job=s.queue.shift();
+   const job=/** @type {import('../../ts/live/rootFollowVoices').RenderJob} */ (s.queue.shift());
    try{
     const plan=__entrophonMelodicRecord(job.instrument,{...job.shape.options,frequency:job.hz},s.ctx.sampleRate);
     const pcm=await s.worker.send({...plan,sampleRate:s.ctx.sampleRate,volumeCurve:job.shape.options.volumeCurve??undefined,pitchCurve:job.shape.options.pitchCurve??undefined});
@@ -82,13 +82,13 @@ async function __xenRflEntPump(s){
  }catch{__xenRflEntStats.renderErrors++}
  finally{s.busy=false}
 }
-/** @param {any} s */
+/** @param {import('../../ts/live/rootFollowVoices').NoteRenderSession} s */
 function __xenRflEntEvict(s){
  if(s.bytes<=__XEN_RFL_ENT_CACHE_BYTES)return;
- /** @type {Array<[string,number,any]>} */ const all=[];
+ /** @type {Array<[string,number,import('../../ts/live/rootFollowVoices').RenderedNote]>} */ const all=[];
  for(const [shape,m] of s.cache)for(const [hz,v] of m)all.push([shape,hz,v]);
  all.sort((a,b)=>a[2].used-b[2].used);
- for(const [shape,hz,v] of all){if(s.bytes<=__XEN_RFL_ENT_CACHE_BYTES*.75)break;s.cache.get(shape).delete(hz);s.bytes-=v.bytes;__xenRflEntStats.cacheBytes-=v.bytes}
+ for(const [shape,hz,v] of all){if(s.bytes<=__XEN_RFL_ENT_CACHE_BYTES*.75)break;/** @type {Map<number, import('../../ts/live/rootFollowVoices').RenderedNote>} */ (s.cache.get(shape)).delete(hz);s.bytes-=v.bytes;__xenRflEntStats.cacheBytes-=v.bytes}
 }
 /* Prewarm from the scheduler tick: every Entrophon note of the pattern at the present root ratio. Same note geometry as Jye. */
 /** @param {any} ctx @param {any} refs @param {any} pattern @param {number} ratio @param {number} beatSec */
@@ -141,7 +141,7 @@ function __xenRflEntNote(e){
 /** @param {any} refs @param {number} now @param {number} ratio */
 function __xenRflEntRetune(refs,now,ratio){
  const s=__xenRflEntSessions.get(refs);if(!s?.voices?.length||!Number.isFinite(ratio)||ratio<=0)return 0;
- let n=0;s.voices=s.voices.filter(/** @param {any} v */ v=>v.end>now);
+ let n=0;s.voices=s.voices.filter(v=>v.end>now);
  for(const v of s.voices){if(Math.abs(1200*Math.log2(ratio/v.ratio))<1)continue;
   try{const p=v.src.playbackRate;p.cancelScheduledValues(now);p.setTargetAtTime(Math.max(.0625,Math.min(16,v.base*ratio/v.renderedHz)),now,.026);v.ratio=ratio;n++;__xenRflEntStats.retuned++}catch{}}
  return n;

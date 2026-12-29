@@ -339,8 +339,8 @@ function __xenBassV2Plan({
           at + (Number.isFinite(voice.glide) ? voice.glide : hasTrueGlide ? 0.12 : 0.08)
         )
       : 0;
-  const fq = (f, to) => {
-    const l =
+  const fq = /** @returns {import('../ts/live/voiceHost').CurvePoint[]} */ (f, to) => {
+    const /** @type {import('../ts/live/voiceHost').CurvePoint[]} */ l =
       drop > 1
         ? [
             [0, at, f * drop],
@@ -351,7 +351,7 @@ function __xenBassV2Plan({
     return l;
   };
   const fm = Number.isFinite(voice.fm) && voice.fm > 0 ? voice.fm : 0;
-  const osc = [],
+  const osc = /** @type {import('../ts/live/voiceHost').BassOscillatorSpec[]} */ ([]),
     waveA = classic ? (grit > 0.56 ? "square" : "sawtooth") : voice.wave,
     w = Math.fround(1 / Math.sqrt(n));
   for (const r of n === 1 ? [1] : n === 2 ? [1 - sp / 2, 1 + sp / 2] : [1 - sp, 1, 1 + sp])
@@ -409,7 +409,7 @@ function __xenBassV2Plan({
     ? Math.max(0.005, voice.rel)
     : (ghost ? 0.016 : 0.024) + (1 - tone) * 0.02;
   const sus = Number.isFinite(voice.sus) ? clampNum(voice.sus, 0.05, 1) : 1;
-  let gain;
+  let /** @type {import('../ts/live/voiceHost').CurvePoint[]} */ gain;
   if (hasAdsr && sus < 0.999) {
     const decEnd = Math.min(at + length * 0.72, at + att + Math.max(0.02, length * 0.32));
     gain =
@@ -439,6 +439,7 @@ function __xenBassV2Plan({
           ];
   }
   const extraTail = Number.isFinite(voice.rel) ? Math.min(0.45, voice.rel * 2.2) : 0;
+  /** @type {Omit<import('../ts/live/voiceHost').BassNote, 'id'>} */
   const m = {
     at,
     stop: at + length + extraTail,
@@ -693,7 +694,7 @@ const NPe = new ML(64, (e) => globalThis.__XenCurves.tanh(0.65 + e * 2.6, 1024, 
             const send = !!sendTarget;
             if (sendTarget) host.send(sendTarget);
             const glideEnd = options?.glideToNext ? Math.min(at + length * 0.42, at + 0.08) : 0,
-              osc = [];
+              osc = /** @type {import('../ts/live/voiceHost').BassOscillatorSpec[]} */ ([]);
             osc.push({
               type: waveA,
               w: 1,

@@ -1452,8 +1452,8 @@ class g5e {
             entry: f,
             entryConfig: t,
             quantizeBpm: f.bpm,
-            refs: d,
-            dynamicRefs: p,
+            refs: /** @type {any} */ (d),
+            dynamicRefs: /** @type {any} */ (p),
             transportAnchor: x,
             nextSliceStart: A,
             sessionAnchorHz: M
