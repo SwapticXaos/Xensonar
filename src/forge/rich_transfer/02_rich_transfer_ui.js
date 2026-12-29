@@ -324,6 +324,7 @@ function RichTransferForgeLab(){
  const commitParam=(k,v)=>__ForgePassageImplant.set({params:{[k]:v}});
  const pct=v=>Math.round(v*100)+'%';
 
+ /** @type {[key: string, label: string, min: number, max: number, step: number, format: (value: any) => string, hint: string][]} */
  const SLIDERS=[
   ['implant','Harmonic Tracking',0,1,0.01,pct,'Move from fixed resonances to matching donor and Carrier overtones by harmonic number'],
   ['rhythm','Passage ↔ Carrier',0,1,0.01,pct,'Follow the full passage dynamics or compress them to emphasize the figure’s dynamics'],

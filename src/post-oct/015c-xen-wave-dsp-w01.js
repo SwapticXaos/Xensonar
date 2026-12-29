@@ -719,6 +719,7 @@
       let rawParams = node.params || {},
         rawAuto = node.automation || {};
       if (node.type === "multibandCompressor") {
+        /** Old name and the three band values it stands for. @type {[legacy: string, targets: string[]][]} */
         const aliases = [
           ["ratio", ["lowRatio", "midRatio", "highRatio"]],
           ["attackMs", ["lowAttackMs", "midAttackMs", "highAttackMs"]],
@@ -1914,7 +1915,7 @@
           add(f);
         }
       } else {
-        for (let o = -8; o <= 10; o++) for (const r of lists[set]) add(root * r * Math.pow(2, o));
+        for (let o = -8; o <= 10; o++) for (const r of /** @type {number[]} */ (lists[set])) add(root * r * Math.pow(2, o));
       }
       out.sort((a, b) => a - b);
       const MAX = 96;

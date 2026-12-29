@@ -99,8 +99,9 @@ function createForgeVoicesDSP(){
     slightly shaky hand-drawn one) is one tone at its mean pitch; a real glide counts
     with where it starts and where it arrives. Tones closer than 12 cents are one tone. */
  function scaleOf(events,sr=48000){
-  const pts=[],steady=50/1200*LN2;
-  for(const ev of events){const len=Math.max(1e-4,ev.endSec-ev.startSec),n=Math.min(64,ev.pitch.length);let sum=0,wt=0,lo=Infinity,hi=-Infinity,first=null,last=null;
+  /** @type {[log: number, weight: number][]} */
+  const pts=[];const steady=50/1200*LN2;
+  for(const ev of events){const len=Math.max(1e-4,ev.endSec-ev.startSec),n=Math.min(64,ev.pitch.length);let sum=0,wt=0,lo=Infinity,hi=-Infinity,/** @type {any} */ first=null,/** @type {any} */ last=null;
    for(let i=0;i<n;i++){const u=n===1?0:i/(n-1),g=curve(ev.gain,u);if(g<=1e-4)continue;const l=Math.log(audibleHz(curve(ev.pitch,u),sr));sum+=l*g;wt+=g;if(l<lo)lo=l;if(l>hi)hi=l;if(first===null)first=l;last=l}
    if(!(wt>0))continue;const weight=wt/n*len;if(hi-lo<=steady)pts.push([sum/wt,weight]);else pts.push([first,weight/2],[last,weight/2])}
   pts.sort((a,b)=>a[0]-b[0]);const /** @type {{ log: number; weight: number }[]} */ tones=[],tol=12/1200*LN2;
@@ -415,7 +416,7 @@ const __ForgeVoiceUI=(()=>{
   }
   ctx.putImageData(image,0,0);
   const sx=W/2/halfCols,sy=H/2/halfRows,x=W/2,y=H/2,cy=y+params.lift*ryg*sy,lobes=Math.round(params.lobes);
-  for(const [color,dir,offset] of [['#7dd3fc',1,0],['#fdba74',-1,params.width*.6]]){ctx.strokeStyle=color;ctx.lineWidth=1.6;ctx.beginPath();
+  for(const [color,dir,offset] of /** @type {[color: string, dir: number, offset: number][]} */ ([['#7dd3fc',1,0],['#fdba74',-1,params.width*.6]])){ctx.strokeStyle=color;ctx.lineWidth=1.6;ctx.beginPath();
    for(let j=0;j<=240;j++){const a=Math.PI*2*j/240,px=x+dir*Math.max(1,rxg*sx)*Math.cos(a),py=cy-ryg*sy*Math.sin(lobes*a+offset);j?ctx.lineTo(px,py):ctx.moveTo(px,py)}ctx.stroke()}
   ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,2.4,0,Math.PI*2);ctx.fill();
   ctx.fillStyle='#cbd5e1';ctx.font='10px monospace';ctx.fillText('± '+(halfRows/rowsPerSemi).toFixed(1)+' st · ± '+Math.round(halfCols/gw*fig.durationSec*1000)+' ms around the longest note',6,H-5);
@@ -476,7 +477,7 @@ const __ForgeVoiceUI=(()=>{
   const live=(name,value)=>{pending.current={...(pending.current??recipe.params),[name]:value};setDraft(pending.current)};
   const commit=()=>{if(pending.current){const params=pending.current;pending.current=null;apply({preset:null,params})}};
   const setNow=(name,value)=>{pending.current=null;apply({preset:null,params:{...recipe.params,[name]:value}})};
-  const slider=([name,label,format,hint])=>h(Slider,{key:name,engine,name,label,format,hint,value:draft[name],spec:def.params[name],accent,onLive:live,onCommit:commit});
+  const slider=(/** @type {any} */ [name,label,format,hint])=>h(Slider,{key:name,engine,name,label,format,hint,value:draft[name],spec:def.params[name],accent,onLive:live,onCommit:commit});
   const ratio=name=>h(RatioField,{key:name,name,value:recipe.params[name],spec:def.params[name],accent,onSet:setNow});
   const box={border:'1px solid '+accent+'33',borderRadius:6,padding:'8px 9px',marginTop:8,background:ground},head={fontSize:10,letterSpacing:'.12em',textTransform:'uppercase',color:accent,marginBottom:4};
   const own=report?.engine===engine?report:null,db=v=>(20*Math.log10(Math.max(v,1e-6))).toFixed(1);

@@ -16,7 +16,7 @@ export interface DeskScene {
   curve: 'smooth' | 'linear' | 'cut' | string;
   buses: Record<string, DeckBus>;
   baseVolumes: Record<string, number>;
-  muted: Record<string, true>;
+  muted: Record<string, boolean>;
   soloId: string | null;
   eqSnapshots: Record<string, DeckEqSnapshot>;
 }

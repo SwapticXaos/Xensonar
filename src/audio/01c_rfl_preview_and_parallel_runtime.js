@@ -432,7 +432,7 @@ function __xenParallelMaterialRuntime(
         __xenLRF5MaterialCancelPending(record.refs);
         $fe({
           ctx,
-          entry: wanted.get(id).entry,
+          entry: /** @type {{ entry: any }} */ (wanted.get(id)).entry,
           quantizeBpm: bpm,
           timeMode,
           volume: headroom * __XenMaterialVoiceMix.get(id, voiceMix).volume,
@@ -463,7 +463,7 @@ function __xenParallelMaterialRuntime(
         __xenLRF5MaterialCancelPending(record.refs);
         $fe({
           ctx,
-          entry: wanted.get(id).entry,
+          entry: /** @type {{ entry: any }} */ (wanted.get(id)).entry,
           quantizeBpm: bpm,
           timeMode,
           volume: headroom * __XenMaterialVoiceMix.get(id, voiceMix).volume,

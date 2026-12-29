@@ -456,7 +456,7 @@ function __ForgeRackVerticalAlign(rack){
    const row=material.getBoundingClientRect(),bounds=destinations.getBoundingClientRect();
    const spans=bottom.querySelectorAll(':scope>span'),style=getComputedStyle(bottom);
    const ink=[...spans].reduce((width,span)=>width+span.getBoundingClientRect().width,0)+
-    parseFloat(style.columnGap||0)+parseFloat(style.borderLeftWidth)+parseFloat(style.borderRightWidth);
+    parseFloat(style.columnGap||'0')+parseFloat(style.borderLeftWidth)+parseFloat(style.borderRightWidth);
    const width=mic.right-pink.left;
    // Preserve R11's row choices. Never stretch a wrapped button under Projects.
    const fits=Math.abs(pink.top-row.top)<1&&width>=ink&&mic.right<=bounds.right+.5;
@@ -543,6 +543,7 @@ function __ForgeRackVerticalAlign(rack){
   window.removeEventListener('xensonar:forge-layout-swap',queue);
  };
 }
+/** @this {any} */
 function __ForgeTransportRack(e){
  return __xenGetDeferredFn("__ForgeTransportRack").apply(this, arguments);
 }

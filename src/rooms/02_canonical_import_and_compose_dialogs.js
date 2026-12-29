@@ -536,7 +536,7 @@ function Y7e({
       ? { left: p, top: vA(t - d, i, Math.max(i, l - d - i)) }
       : { left: p, top: vA(t - d / 2, i, Math.max(i, l - d - i)) };
 }
-function J7e({ menuRef: e, anchorX: t, anchorY: n, fallbackMenuWidth: r, repositionKeys: a = [] }) {
+function J7e({ menuRef: e, anchorX: t, anchorY: n, fallbackMenuWidth: r, repositionKeys: a = /** @type {any[]} */ ([]) }) {
   const [o, i] = P.useState(() => ({ left: t, top: n }));
   return (
     P.useLayoutEffect(() => {
@@ -653,7 +653,7 @@ function aQe({
       anchorX: n,
       anchorY: r,
       fallbackMenuWidth: E,
-      repositionKeys: /** @type {any[]} */ ([M, e.id])
+      repositionKeys: [M, e.id]
     });
   return u.jsxs("div", {
     ref: t,

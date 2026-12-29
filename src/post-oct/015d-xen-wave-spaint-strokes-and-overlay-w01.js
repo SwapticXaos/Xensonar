@@ -182,7 +182,7 @@
   const timed=tool==='morph'&&!this.stroke.pinPaint&&!this.stroke.liftAborted&&this.morphMode!=='push'&&!STAR_MODES.has(this.morphMode)||tool==='spray'||AIR_TOOLS.has(tool)&&this.flow<1;
   if(timed){this.stroke.lastTick=performance.now();this.tick=root.setInterval(()=>{const st=/** @type {PaintStroke} */ (this.stroke);if(!st)return;const now=performance.now();
    /* airbrush / held tools build up with the time that really passed, not with the number of timer ticks (a busy page ticks less often) */
-   this.flowScale=Math.min(8,Math.max(.25,(now-st.lastTick)/TICK_MS));st.lastTick=now;const gg=this.geometry(st.last.x,st.last.y,st.lane,this._ovGeo?.rect||st.geo?.rect||null);this.dab(gg,0,0);this.flowScale=1;this.requestDraw()},TICK_MS)}
+   this.flowScale=Math.min(8,Math.max(.25,(now-/** @type {number} */ (st.lastTick))/TICK_MS));st.lastTick=now;const gg=this.geometry(st.last.x,st.last.y,st.lane,this._ovGeo?.rect||st.geo?.rect||null);this.dab(gg,0,0);this.flowScale=1;this.requestDraw()},TICK_MS)}
   /* Whole-patch drag modes (Space-Lift, Chaos-Stern, Clone-Lasso) recompute the full patch directly from st.base at the latest pointer position —
      coalesced intermediate samples would recompute the entire patch redundantly and stall the main thread. */
   const move=e=>{
@@ -310,7 +310,7 @@
  }
  /** writes for the paint tools: energy, cut, boost, the optional fields — all from the column's state before the stroke (base) */
  writer(tool,alt,grainOf){
-  const F=this.session.fields,I=this.intensity,amp=Math.pow(10,-24*(1-I)/20),sgn=alt?-1:1;
+  const F=/** @type {PaintSession} */ (this.session).fields,I=this.intensity,amp=Math.pow(10,-24*(1-I)/20),sgn=alt?-1:1;
   const cut=(i,r,ch,b,w)=>{const k=Math.max(0,1-I*w);F.gain[ch][i]=b.gain[ch][r]*k;if(F.add&&b.add)F.add[ch][i]=b.add[ch][r]*k};
   if((ADD_TOOLS.has(tool)||tool==='brush'&&this.brushMode==='paint')&&alt)return cut;
   if(ADD_TOOLS.has(tool)||tool==='brush'&&this.brushMode==='paint')return (i,r,ch,b,w,c)=>{
@@ -326,11 +326,11 @@
   if(tool==='phase'){const d=this.phaseMode==='robot'?-1:1;return alt?(i,r,ch,b,w)=>{F.phase[ch][i]=b.phase[ch][r]*Math.max(0,1-I*w)}:(i,r,ch,b,w)=>{F.phase[ch][i]=clamp(b.phase[ch][r]+d*I*w,-1,1)}}
   if(tool==='donor'){if(!this.donorSlot)return null;const n='dn:'+this.donorSlot+':'+this.donorMode;return alt?(i,r,ch,b,w)=>{F[n][ch][i]=(b[n]?.[ch]?.[r]||0)*Math.max(0,1-I*w)}:(i,r,ch,b,w)=>{F[n][ch][i]=clamp((b[n]?.[ch]?.[r]||0)+I*w,0,1)}}
   if(tool==='fx'){const n='fx:'+this.fxType;return alt?(i,r,ch,b,w)=>{F[n][ch][i]=(b[n]?.[ch]?.[r]||0)*Math.max(0,1-I*w)}:(i,r,ch,b,w)=>{F[n][ch][i]=clamp((b[n]?.[ch]?.[r]||0)+I*w,0,1)}}
-  if(tool==='clone'&&this.cloneMix==='warp'){const off=this.stroke?.off;if(!off)return null;const M=this.session.lay.frames,dx=clamp(off.frame/P().HOP,-Math.max(400,M),Math.max(400,M)),du=clamp(off.u,-.5,.5);
+  if(tool==='clone'&&this.cloneMix==='warp'){const off=this.stroke?.off;if(!off)return null;const M=/** @type {PaintSession} */ (this.session).lay.frames,dx=clamp(off.frame/P().HOP,-Math.max(400,M),Math.max(400,M)),du=clamp(off.u,-.5,.5);
    /* Warp (the original clone, unchanged): the warp reads the content at (m − dx, u − dy): the source, shifted by the offset. At a soft
       brush edge the offset is blended with what was there, so the reading point slides between brush and source — the copy bulges in. */
    return (i,r,ch,b,w)=>{F.dx[ch][i]=b.dx[ch][r]+(dx-b.dx[ch][r])*w;F.dy[ch][i]=b.dy[ch][r]+(du-b.dy[ch][r])*w}}
-  if(tool==='clone'){const off=this.stroke?.off;if(!off)return null;const M=this.session.lay.frames,dx=clamp(off.frame/P().HOP,-M,M),du=clamp(off.u,-1,1),layer=this.cloneMix==='layer';
+  if(tool==='clone'){const off=this.stroke?.off;if(!off)return null;const M=/** @type {PaintSession} */ (this.session).lay.frames,dx=clamp(off.frame/P().HOP,-M,M),du=clamp(off.u,-1,1),layer=this.cloneMix==='layer';
    /* CLONE-02 Replace / Layer: the copy is an ADDED layer (lx / ly = where it reads, lg = its weight). Replace fades the original out by
       the same weight (lv), so a soft brush edge crossfades source and original (no bulge, unlike Warp). Layer keeps the original
       (doubling). A stronger earlier copy in a cell stays. */
@@ -399,7 +399,7 @@
   this.cells(col-rc,col+rc,row-rr,row+rr,tip,put,true,flow);
  }
  morphDab(col,row,rc,rr,inner,dU,dF){
-  const st=/** @type {PaintStroke} */ (this.stroke),F=this.session.fields,R=P().ROWS,HOP=P().HOP,I=this.intensity,alt=st.alt;
+  const st=/** @type {PaintStroke} */ (this.stroke),F=/** @type {PaintSession} */ (this.session).fields,R=P().ROWS,HOP=P().HOP,I=this.intensity,alt=st.alt;
   if(st.pinPaint){
    this.cells(col-rc,col+rc,row-rr,row+rr,this.tipFn(st.g,col,row),(i,r,ch,base,w)=>{
     const PF=F.pin[ch];
@@ -413,7 +413,7 @@
   let mode=this.morphMode;if(alt&&mode==='expand')mode='pinch';else if(alt&&mode==='pinch')mode='expand';
   const sgn=alt&&mode==='shear'?-1:1;
   const ax=st.shift?'vert':(this.morphAxis||'free'),allowY=ax!=='horiz',allowX=ax!=='vert';
-  this.cells(col-rc,col+rc,row-rr,row+rr,this.tipFn(this.stroke.g,col,row),(i,r,ch,base,w,c)=>{
+  this.cells(col-rc,col+rc,row-rr,row+rr,this.tipFn(st.g,col,row),(i,r,ch,base,w,c)=>{
    const DY=F.dy[ch],DX=F.dx[ch],y0=base.dy[ch][r],x0=base.dx[ch][r];
    /* the field is BACKWARD (content at u − dy appears at u): adding the pointer motion makes the content follow the pointer */
    /* follow like the Gemini gesture: 85 % of the drag in frequency, 65 % in time at full intensity */
@@ -494,7 +494,7 @@
  }
  /** the warp of a star for its current drag: per column c (and row r) the displacement to ADD to the state before the stroke */
  starShape(S,dc,dr,R){
-  const I=this.intensity,M=this.session.lay.frames;
+  const I=this.intensity,M=/** @type {PaintSession} */ (this.session).lay.frames;
   if(S.mode==='radial'){
    /* spread factors above / below the pivot (log frequency): a drag of a quarter of the axis ≈ e-fold at full intensity */
    const a=clamp(4*I*dr/(R-1),-1.2,1.2),bal=clamp(dc/(2*S.rc),-.9,.9),aU=a*(1+bal),aL=a*(1-bal),up=S.row/(R-1);
@@ -581,7 +581,7 @@
      }
     }
    }
-   S.prev={c0,c1,r0,r1};
+   S.prev={c0,c1,r0,r1,field:''};
    this.liftDirty(c0,c1,r0,r1);
    return;
   }
@@ -795,7 +795,7 @@
   if(doCut){/* cut it out: gain 0 over the rectangle with matching soft edges as one undoable stroke */
    const mid=(f0+f1)/2,s=this.ensureSession(mid,Math.round((f1-f0)/2+sr*.5));
    if(s){const chans=this.paintChans(c.lane);
-    this.stroke={id:-1,tool:'eraser',chans,base:new Map(),weight:new Map(),box:{c0:Infinity,c1:-1,r0:Infinity,r1:-1},alt:false,shift:false};
+    this.stroke=/** @type {PaintStroke} */ ({id:-1,tool:'eraser',chans,base:new Map(),weight:new Map(),box:{c0:Infinity,c1:-1,r0:Infinity,r1:-1},alt:false,shift:false});
     const cA=(f0-(s.lay.first+core.N/2))/core.HOP,cB=(f1-(s.lay.first+core.N/2))/core.HOP,F=s.fields;
     const soft=clamp(this.stampSoft,0,1),edge=(x,lo,hi)=>clamp(Math.min(x-lo,hi-x)+1,0,1);
     const mask=(cc,r)=>soft>1e-4?this.stampEdge((cc-cA)/Math.max(1,cB-cA),(r-r0)/Math.max(1,r1-r0)):edge(cc,cA,cB)*edge(r,r0,r1);
@@ -1053,7 +1053,7 @@
    if(this.session!==s||!sameAudioDoc(s.doc,ed.doc)||!s.preview)return false;
    s.doc=ed.doc;
    const core=/** @type {import('../ts/wave/wave').WaveCoreApi} */ (root.__XenWaveCoreW01),doc=ed.doc,F=this.compositeFields(s);
-   const channels=doc.channels.map((orig,c)=>{if(c>=s.C||untouchedIn(F,c))return orig;const out=orig.slice();out.set(s.preview[c],s.a);return out});
+   const channels=doc.channels.map((orig,c)=>{if(c>=s.C||untouchedIn(F,c))return orig;const out=orig.slice();out.set(/** @type {Float32Array[]} */ (s.preview)[c],s.a);return out});
    /* the purple mask stays as it was: it decides what is heard and sent on, painting does not move it */
    const edited=core.commitRender(doc,{documentId:doc.id,revision:doc.revision,channels,sampleRate:s.sr,selection:{...doc.selection}},{label:'spectral paint'});
    /* SPECTRAL-LAYERS-01: archive a sparse column snapshot + pre-bake doc so the user can reopen all layers non-destructively after Apply */
@@ -1231,7 +1231,7 @@
   return {el,rect:g.rect,geo:g};
  }
  watchOverlayGeometry(canvas,parent){
-  if(this._ovWatch?.canvas===canvas&&this._ovWatch.parent===parent)return;
+  if(this._ovWatch?.canvas===canvas&&this._ovWatch?.parent===parent)return;
   this.unwatchOverlayGeometry();
   const inval=()=>{this._ovGeo=null;this._spriteClipKey='';this._mirrorClipKey='';this._laneLockKey='';this._spriteTf='';this._mirrorTf='';this._laneLockTf='';this.cancelPendingHz()},RO=root.ResizeObserver,ro=RO?new RO(inval):null;
   try{if(canvas&&(typeof Element==='undefined'||canvas instanceof Element))ro?.observe(canvas);if(parent&&(typeof Element==='undefined'||parent instanceof Element))ro?.observe(parent)}catch{}

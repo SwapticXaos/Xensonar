@@ -92,7 +92,7 @@ function channelDigest(channel){
 }
 
 async function computeClipKey(/** @type {{ scope?: any; sourceAssetId?: string; docName?: string; sampleRate?: number; frames?: number; channels?: any }} */ {scope=null,sourceAssetId='',docName='Audio',sampleRate,frames,channels}={}){
- if(!Number.isInteger(sampleRate)||sampleRate<=0||!Number.isInteger(frames)||frames<=0||
+ if(!Number.isInteger(sampleRate)||/** @type {number} */ (sampleRate)<=0||!Number.isInteger(frames)||/** @type {number} */ (frames)<=0||
     !Array.isArray(channels)||channels.length<1||channels.some(ch=>!(ch instanceof Float32Array)||ch.length!==frames))return '';
  if(!root.crypto?.subtle)return '';
  const clipScope=scope??

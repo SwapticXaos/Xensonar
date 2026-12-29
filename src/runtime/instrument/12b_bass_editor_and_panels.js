@@ -715,7 +715,7 @@ function uce({
                           const Ce = R?.id === ce.id,
                             Re = PS(s),
                             se =
-                              Re?.entryId === ce.id && Re.operation === "swap" && i && i !== ce.id,
+                              Re?.entryId === ce.id && Re?.operation === "swap" && i && i !== ce.id,
                             xe = H.has(ce.id) && i && i !== ce.id;
                           return u.jsx(
                             "div",

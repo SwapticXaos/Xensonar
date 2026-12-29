@@ -25,7 +25,7 @@ function XenMultitrackRoom(){
  const toggleMetro=()=>{const v=!metro;setMetro(v);try{localStorage.setItem('xensonar.mt.metro',v?'1':'0')}catch{}announce(v?'Metronome on':'Metronome off')};
  const toggleCountIn=()=>{const v=!countIn;setCountIn(v);try{localStorage.setItem('xensonar.mt.countin',v?'1':'0')}catch{}announce(v?'Count-in on':'Count-in off')};
  const inGroup=id=>group.length>1&&group.includes(id);const selIds=()=>group.length>1?group.filter(id=>findClip(id)):(sel?[sel]:[]);
- const [exportFormat,setExportFormat]=P.useState(()=>{try{const v=localStorage.getItem('xensonar.mt.exportfmt');return ['pcm16','pcm24','float32'].includes(v)?v:'pcm16'}catch{return 'pcm16'}}),[exportFinish,setExportFinish]=P.useState(()=>{try{const v=localStorage.getItem('xensonar.mt.exportfinish');return ['','lufs-14','lufs-16','lufs-23'].includes(v)?v:''}catch{return ''}}),[busy,setBusy]=P.useState(false);
+ const [exportFormat,setExportFormat]=P.useState(()=>{try{const v=localStorage.getItem('xensonar.mt.exportfmt');return ['pcm16','pcm24','float32'].includes(v??'')?v:'pcm16'}catch{return 'pcm16'}}),[exportFinish,setExportFinish]=P.useState(()=>{try{const v=localStorage.getItem('xensonar.mt.exportfinish');return ['','lufs-14','lufs-16','lufs-23'].includes(v??'')?v:''}catch{return ''}}),[busy,setBusy]=P.useState(false);
  const rootRef=P.useRef(null),keyRef=P.useRef(null),hist=P.useRef({past:[],future:[]}),saveTimer=P.useRef(null),phRef=P.useRef(null),meterRef=P.useRef(null),rafRef=P.useRef(0),meterCleanupRef=P.useRef(null),drag=P.useRef(null),projectRef=P.useRef(null),libRef=P.useRef(new Map());
  projectRef.current=project;
  const scrollRef=P.useRef(null),railRef=P.useRef(null),thumbRef=P.useRef(null),hrailRef=P.useRef(null),hthumbRef=P.useRef(null),rulerRef=P.useRef(null),totalRef=P.useRef(64),songEndRef=P.useRef(0),playFromRef=P.useRef(0),railDrag=P.useRef(null),pendingScroll=P.useRef(null),consumeRef=P.useRef(null),importRef=P.useRef(null),inboxWaiting=P.useRef(false);
@@ -353,7 +353,7 @@ function XenMultitrackRoom(){
   setBusy(true);setStatus('Rendering the mixdown for the Wave Editor …');let left=false;
   try{const [a,b]=exportRange(range),p=projectRef.current,r=await mixdown(p,libMap,a,b,'float32');if(!(r.peak>1e-6))throw Error('the mixdown is silent');
    clearTimeout(saveTimer.current);await saveProject(p);engine.stop();setPlaying(false);
-   left=true;await __XenSendToWaveEditor.send(new File([r.blob],fileBase()+' · mixdown.wav',{type:'audio/wav'}))}
+   left=true;await __XenSendToWaveEditor.send(new File([/** @type {Blob} */ (r.blob)],fileBase()+' · mixdown.wav',{type:'audio/wav'}))}
   catch(e){if(left)window.dispatchEvent(new CustomEvent('xensonar:multitrack:roundtrip-navigate',{detail:{room:'MULTITRACK'}}));setStatus('Could not open the mixdown in the Wave Editor: '+(e?.message||e))}finally{setBusy(false)}};
  const exportMenu=e=>{const r=project.loop.on?'loop':'song',what=project.loop.on?' (loop range)':' (whole song)';openMenu(e,'Export',[
   {label:'Mixdown'+what,run:()=>exportMix(r),disabled:busy||!songEnd},

@@ -181,7 +181,7 @@ function myzelGConstellation(snapshot){
   const points=list.filter(node=>!node.muted&&node.frequency>0)
     .map(node=>({id:String(node.id),f:c(node.frequency,35,8000),u:c(node.x/width),v:c(node.y/height),
       type:node.config?.modules?.[0]?.type||'',custom:!!node.isCustomResident,
-      radius:Math.max(.035,c(node.config?.auraRadius||150,36,300)/short),px:node.x,py:node.y,sx,sy}))
+      radius:Math.max(.035,c(node.config?.auraRadius||150,36,300)/short),px:node.x,py:node.y,sx,sy,X:0,Y:0}))
     .sort((a,b)=>a.f-b.f||a.u-b.u||a.v-b.v||a.id.localeCompare(b.id)).slice(0,16);
   for(const p of points){p.X=p.u*sx;p.Y=p.v*sy;}
   const R=MYZEL_COSMOS_RANKS,{edges,triangles,components,raw}=myzelGConstellationRaw(points);

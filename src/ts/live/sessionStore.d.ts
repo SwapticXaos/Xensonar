@@ -2,7 +2,8 @@
 
    SessionWork     the state of the room: what sounds, in which colours, with which settings
    SessionPalette  the same under a name and an id, saved in the archive
-   SessionState    the open work plus the archive */
+   ActiveSession   the session that is sounding now
+   SessionState    the open work, the active session and the archive */
 
 /** One sound in the quick menu: a library sound, a synth or a one-shot. */
 export interface SessionItem {
@@ -49,11 +50,24 @@ export interface SessionPalette extends SessionWork {
   [detail: string]: any;
 }
 
+/** The session that is sounding now. Room, drums and mix are live, so they are not repeated here. */
+export interface ActiveSession {
+  /** null = played from the open work, not yet saved. */
+  id: string | null;
+  name: string;
+  items: SessionItem[];
+  colors: Record<string, any>;
+  sessionTakes?: SessionTake[];
+  loopBarEdits?: LoopBarEdit[];
+  loopRecOwnerKey?: string | null;
+  [detail: string]: any;
+}
+
 export interface SessionState extends SessionWork {
   version: 2;
   saved: SessionPalette[];
   loadedId: string | null;
-  activePalette: SessionPalette | null;
+  activePalette: ActiveSession | null;
   dirty: boolean;
   error: string;
   [detail: string]: any;

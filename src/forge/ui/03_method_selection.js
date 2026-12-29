@@ -309,9 +309,7 @@ function m$(e) {
       Math.min(r.monoSamples.length - a, Math.floor(Math.max(0.05, n.durationSec) * r.sampleRate))
     ),
     i = __XenForgeRawGain.apply(
-      globalThis.__xenSeamRegion
-        ? __xenSeamRegion(r.monoSamples, a, a + o, r.sampleRate).data
-        : Float32Array.from(r.monoSamples.subarray(a, a + o)),
+      __xenSeamRegion(r.monoSamples, a, a + o, r.sampleRate).data,
       e.source
     ),
     s = (() => {
@@ -385,9 +383,7 @@ const iVe = {
         ),
         i = r.channelCount > 1 ? [r.leftSamples, r.rightSamples] : [r.monoSamples],
         s = gU(
-          globalThis.__xenSeamChannels
-            ? __xenSeamChannels(i, r.monoSamples, a, a + o, r.sampleRate).channels
-            : i.map((b) => b.subarray(a, a + o)),
+          __xenSeamChannels(i, r.monoSamples, a, a + o, r.sampleRate).channels,
           r.sampleRate
         ),
         l = __xenScopedMeter(t.materialExport, e, o / Math.max(1, r.sampleRate)),

@@ -135,7 +135,7 @@ function __useSessionRhythmAuditions(value){
     const ph={perfStartMs:performance.now(),loopSec:(r.bars||1)*16*stepSec,bars:r.bars||1,bpm:r.bpm||120,source:'preview'};
     if(typeof __xenSetBassPlayhead==='function')__xenSetBassPlayhead(ph);
     const clearPh=()=>{if(typeof __xenClearBassPlayhead==='function')__xenClearBassPlayhead(ph)};
-    const stopPlay=__XenSessionPCM.play(r.buffer,()=>{clearPh();finished()},task);
+    const stopPlay=/** @type {any} */ (__XenSessionPCM.play(r.buffer,()=>{clearPh();finished()},task));
     return()=>{clearPh();if(typeof stopPlay==='function')stopPlay()};
    }};
   /* Stays registered after this component sleeps: it only reads the last parameter snapshot and the libraries. */

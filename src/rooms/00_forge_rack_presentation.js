@@ -311,14 +311,14 @@ const __xenTileArtMelodic='<svg viewBox="0 0 360 150" preserveAspectRatio="xMaxY
  '<g stroke="#c4b5fd" stroke-opacity=".2" stroke-width=".9"><path d="M90 6V144M180 6V144M270 6V144"/></g>'+
  /* the same contour, stepped into blocks (one block = one pitch line, one length) */
  (()=>{
-  const B=[ /* [x,y,width,gradient] main voice: follows the contour of the Spectral Forge stroke */
+  const B=/** @type {[x: number, y: number, width: number, colour: string][]} */ ([ /* [x,y,width,gradient] main voice: follows the contour of the Spectral Forge stroke */
    [14,110,34,'b'],[54,98,18,'b'],[76,62,30,'b'],[110,56,34,'b'],[150,86,26,'b'],[180,86,24,'b'],[208,74,22,'b'],[234,38,26,'b'],[264,32,40,'b'],[308,38,16,'b'],[328,32,22,'b'],
    /* second voice */
    [30,122,24,'p'],[60,122,20,'p'],[92,86,36,'p'],[134,80,22,'p'],[162,110,28,'p'],[196,104,34,'p'],[238,98,18,'p'],[262,62,26,'p'],[296,66,22,'p'],[324,70,24,'p'],
    /* third voice */
    [44,38,26,'g'],[78,38,16,'g'],[100,26,34,'g'],[142,26,20,'g'],[170,50,36,'g'],[214,50,20,'g'],[242,50,26,'g'],[274,86,30,'g'],[308,90,36,'g'],
    /* short accents */
-   [58,134,10,'o'],[118,134,10,'o'],[154,122,10,'o'],[226,122,12,'o'],[286,122,10,'o'],[338,110,12,'o'],[190,14,10,'o'],[250,14,12,'o']];
+   [58,134,10,'o'],[118,134,10,'o'],[154,122,10,'o'],[226,122,12,'o'],[286,122,10,'o'],[338,110,12,'o'],[190,14,10,'o'],[250,14,12,'o']]);
   return B.map(b=>'<g><rect x="'+b[0]+'" y="'+(b[1]-4.5)+'" width="'+b[2]+'" height="9" rx="2.6" fill="url(#xta-m'+b[3]+')"/><rect x="'+(b[0]+1.5)+'" y="'+(b[1]-3.7)+'" width="'+Math.max(2,b[2]-3)+'" height="2.2" rx="1.1" fill="#fff" fill-opacity=".38"/></g>').join('');
  })()+
  '<g class="xta-head"><rect x="249" y="6" width="1.4" height="138" fill="#f3e8ff" fill-opacity=".85"/><rect x="246" y="6" width="7.4" height="138" fill="#c4b5fd" fill-opacity=".14"/></g>'+

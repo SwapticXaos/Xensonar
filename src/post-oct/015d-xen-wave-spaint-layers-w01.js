@@ -310,7 +310,7 @@ function compositeLayers(layers,frames,C,defs=DEFAULT_FIELD_DEFAULTS,opts={}){
    }
    const srcGrain=F.grain;
    for(let ch=0;ch<C;ch++){
-    const src=F.add[ch],dst=dstAdd[ch],sg=srcGrain?.[ch],gn=grainNum[ch],gd=grainDen[ch];
+    const src=F.add[ch],dst=dstAdd[ch],sg=srcGrain?.[ch],gn=grainNum[ch],gd=/** @type {Float32Array[]} */ (grainDen)[ch];
     if(!src)continue;
     if(!shifted){
      for(let i=0;i<n;i++){
@@ -603,7 +603,7 @@ function compositeLayersColumns(layers,frames,C,defs=DEFAULT_FIELD_DEFAULTS,opts
    }
    const srcGrain=F.grain;
    for(let ch=0;ch<C;ch++){
-    const src=F.add[ch],dArr=dst.add[ch],sg=srcGrain?.[ch],gn=grainNum[ch],gd=grainDen[ch];
+    const src=F.add[ch],dArr=dst.add[ch],sg=srcGrain?.[ch],gn=grainNum[ch],gd=/** @type {Float32Array[]} */ (grainDen)[ch];
     if(!src||!dArr)continue;
     if(!shifted){
      for(let i=i0;i<i1;i++){

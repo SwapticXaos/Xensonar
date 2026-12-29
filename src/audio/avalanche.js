@@ -224,7 +224,7 @@ const __XenAvalanche=(()=>{
   gesture.pendingTimbres.delete(name);
   gesture.names=gesture.names.filter(n=>n!==name);
  }
- function end(flush=true){if(!gesture)return;if(flush!==false)flushTimbre();else if(gesture.frame!==null)cancelAnimationFrame(gesture.frame);
+ function end(/** @type {any} */ flush=true){if(!gesture)return;if(flush!==false)flushTimbre();else if(gesture.frame!==null)cancelAnimationFrame(gesture.frame);
   for(const name of gesture.names){const l=lanes[name];if(l.eqGesture){__XenEQ.endGesture(l.eqGesture);l.eqGesture=null;}}
   gesture=null;window.removeEventListener('mouseup',end);window.removeEventListener('pointercancel',abortDrag);window.removeEventListener('blur',cancel);window.removeEventListener('mousemove',outside);
  }

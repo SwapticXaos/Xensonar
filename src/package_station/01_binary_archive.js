@@ -241,12 +241,12 @@ function __createXenPackageStation4(env=globalThis) {
     const sliced=(v.byteOffset!==0||v.byteLength!==v.buffer.byteLength)&&(bufRefs.get(v.buffer)??0)<=1;
     if(sliced){
      const bid=next++;
-     await token({t:'view',id,kind:v.constructor.name,offset:0,length:v instanceof DataView?v.byteLength:v.length});
+     await token({t:'view',id,kind:v.constructor.name,offset:0,length:v instanceof DataView?v.byteLength:/** @type {any} */ (v).length});
      await token({t:'buffer',id:bid,size:v.byteLength});
      await raw(new Uint8Array(v.buffer,v.byteOffset,v.byteLength));
      return;
     }
-    await token({t:'view',id,kind:v.constructor.name,offset:v.byteOffset,length:v instanceof DataView?v.byteLength:v.length});await visit(v.buffer);return;
+    await token({t:'view',id,kind:v.constructor.name,offset:v.byteOffset,length:v instanceof DataView?v.byteLength:/** @type {any} */ (v).length});await visit(v.buffer);return;
    }
    if(v instanceof Blob){const file=typeof File!=='undefined'&&v instanceof File;await token({t:file?'file':'blob',id,size:v.size,mime:v.type,name:file?v.name:null,modified:file?v.lastModified:null});recordBinary+=v.size;
     for(let i=0;i<v.size;i+=CHUNK)await w.raw(new Uint8Array(await v.slice(i,i+CHUNK).arrayBuffer()));return}
@@ -286,7 +286,7 @@ function __createXenPackageStation4(env=globalThis) {
    }else if(n.t==='numarray'){
     integer(n.length,0x0fffffff);const byteLen=n.length*8;binary+=byteLen;const rawBuf=materialize?new Uint8Array(byteLen):null;let pos=0;
     while(pos<byteLen){const f=await r.next();check(f.tag===2&&f.bytes.length>0&&pos+f.bytes.length<=byteLen,'Binärdaten unvollständig.');if(rawBuf)rawBuf.set(f.bytes,pos);pos+=f.bytes.length}
-    out=materialize?Array.from(new Float64Array(rawBuf.buffer)):null;
+    out=materialize?Array.from(new Float64Array(/** @type {Uint8Array} */ (rawBuf).buffer)):null;
    }else if(n.t==='view'){
     const types={Int8Array,Uint8Array,Uint8ClampedArray,Int16Array,Uint16Array,Int32Array,Uint32Array,Float32Array,Float64Array,BigInt64Array,BigUint64Array,DataView};
     check(Object.hasOwn(types,n.kind),'Unbekanntes Binärformat.');integer(n.offset);integer(n.length);refs.set(n.id,null);const b=await visit(depth+1);out=materialize?new types[n.kind](b,n.offset,n.length):null;
@@ -309,9 +309,9 @@ function __createXenPackageStation4(env=globalThis) {
    fail('Vollständiges Datenbankinventar in diesem Browser nicht prüfbar; Paketvorgang sicher abgebrochen.');
   const all=await env.indexedDB.databases();
   check(Array.isArray(all)&&all.every(x=>x&&typeof x.name==='string'&&
-   Number.isInteger(x.version)&&x.version>=1),
+   Number.isInteger(x.version)&&/** @type {number} */ (x.version)>=1),
    'Datenbankinventar unvollständig oder ungültig; Paketvorgang sicher abgebrochen.');
-  return all.filter(x=>dbKey(x.name)).map(x=>({name:x.name,version:x.version})).sort((a,b)=>a.name.localeCompare(b.name));
+  return /** @type {Required<IDBDatabaseInfo>[]} */ (all.filter(x=>dbKey(x.name))).map(x=>({name:x.name,version:x.version})).sort((a,b)=>a.name.localeCompare(b.name));
  }
  // PKG-XMEM-01: canonical Melodic snapshot fence (EXPORT ONLY).
  // No repository mutation, import migration, or legacy cleanup is performed here.
@@ -405,7 +405,7 @@ function __createXenPackageStation4(env=globalThis) {
    parsedMarker.db===XMEM_REPO&&parsedMarker.source==='xmem02c2-test',
    'Authority-Marker im Archiv unvereinbar.');
   const refs=new Set(),seenSampleKeys=new Set(),sampleAssets=new Map(),recordLines=[],ids=new Set(),ordinals=new Set();
-  let head=/** @type {import('../ts/runtime/packageStation').RepositoryHead} */ (null),live=0,tombstones=0,charCount=0,recordCount=0,currentDB=null,currentStore=null,
+  let head=/** @type {any} */ (null),live=0,tombstones=0,charCount=0,recordCount=0,currentDB=null,currentStore=null,
    repoSchema=null,hasHeadStore=false,hasRecordStore=false,attachedAssets=0;
   const sampleRx=/^(?:melodic-sample:|sample:)(.+)$/;
   function collectRefs(v){
@@ -698,7 +698,7 @@ function __createXenPackageStation4(env=globalThis) {
    out.forEach((v,i)=>{const n=normName(v);if(n&&!byName.has(n))byName.set(n,i)});
    for(const item of y){
     if(byId.has(item.id)){
-     if(mode==='differential'){const idx=byId.get(item.id);out[idx]=item;const n=normName(item);if(n)byName.set(n,idx)}
+     if(mode==='differential'){const idx=/** @type {number} */ (byId.get(item.id));out[idx]=item;const n=normName(item);if(n)byName.set(n,idx)}
      continue;
     }
     const n=mode==='differential'?normName(item):'';
@@ -1418,7 +1418,7 @@ function __createXenPackageStation4(env=globalThis) {
      :'Rückfallsicherung: nur direkt betroffene Einträge werden gesichert (übrige Browser-Daten bleiben unberührt).';
    }else{
     let usageNote='';
-    try{const est=await env.navigator?.storage?.estimate?.();if(Number.isFinite(est?.usage)&&est.usage>0)usageNote=' (aktuell ca. '+fmtBytes(est.usage)+' im Browserspeicher)'}catch{}
+    try{const est=await env.navigator?.storage?.estimate?.();if(Number.isFinite(est?.usage)&&/** @type {any} */ (est).usage>0)usageNote=' (aktuell ca. '+fmtBytes(est.usage)+' im Browserspeicher)'}catch{}
     rollbackLine='Rückfallsicherung: vor dem vollständigen Ersetzen wird eine Komplettsicherung des aktuellen Browser-Stands angelegt'+usageNote+'.';
    }
    if(!await confirmStep(modeLine+'\n'+scopeLine+'\n'+rollbackLine+'\n'+info.databases+' Datenbanken, '+info.records+' Datensätze ('+fmtBytes(file.size)+'). XenSonar startet anschließend neu.')){trace('operation-cancelled');hooks.trace?.fail(new DOMException('Cancelled','AbortError'));return;}
@@ -1588,8 +1588,8 @@ function __createXenPackageStation4(env=globalThis) {
   if(row.source==='local'){
    const storage=row.id.startsWith('local:')?env.localStorage:row.id.startsWith('session:')?env.sessionStorage:null;
    check(storage,'Unbekannter Browser-Speicher.');
-   const raw=storage.getItem(row.key);check(raw!==null,'Eintrag nicht mehr vorhanden; Bestand aktualisieren.');
-   let source;try{source=JSON.parse(raw)}catch{source=raw}
+   const raw=/** @type {Storage} */ (storage).getItem(row.key);check(raw!==null,'Eintrag nicht mehr vorhanden; Bestand aktualisieren.');
+   let source;try{source=JSON.parse(/** @type {string} */ (raw))}catch{source=raw}
    const items=catalogueItems(source),index=Number(row.id.slice(row.id.lastIndexOf(':')+1));
    check(Number.isSafeInteger(index)&&index>=0&&index<items.length,'Eintrag wurde verschoben; Bestand aktualisieren.');
    value=items[index];
@@ -1652,7 +1652,7 @@ function __createXenPackageStation4(env=globalThis) {
   aborted=false;
   const runtime=await hooks.capture?.(selection)??null,plan=await selectionPlan(selection??__XenPackageSelection41.all(),runtime),rows=[];
   const chosen=new Set((plan?.rows??[]).map(row=>JSON.stringify([row.db,row.store,row.key])));
-  const chosenLocal=new Set(Object.entries(plan?.local??{}).flatMap(([storage,list])=>list.map(([key])=>storage+':'+key)));
+  const chosenLocal=new Set(Object.entries(/** @type {Record<string, any[][]>} */ (plan?.local??{})).flatMap(([storage,list])=>list.map(([key])=>storage+':'+key)));
   const complete=plan?.scope.complete??true;
   /* ROOM4-05: read-only. How many Multitrack clips (and unplaced inbox items) use each Material; shown as 'Used in' and as the basis of the delete warning. */
   const mtUse=new Map();

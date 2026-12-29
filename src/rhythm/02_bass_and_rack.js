@@ -335,14 +335,14 @@ function __xenDrumEchoTupletName(num, den) {
         : n === 7
           ? "double-dotted"
           : "odd " + n + "/" + d;
-  for (const [k, name] of [
+  for (const [k, name] of /** @type {[divisor: number, name: string][]} */ ([
     [3, "triplet"],
     [5, "quintuplet"],
     [7, "septuplet"],
     [9, "nonuplet"],
     [11, "11-tuplet"],
     [13, "13-tuplet"]
-  ])
+  ]))
     if (d % k === 0 && pow2(d / k)) return name + (n > 1 ? " ×" + n : "");
   return "free ratio";
 }
@@ -501,7 +501,7 @@ function __f48CleanRack(value) {
 }
 function __f48ReadRack() {
   try {
-    return __f48CleanRack(JSON.parse(window.localStorage.getItem(__f48RackKey)));
+    return __f48CleanRack(JSON.parse(window.localStorage.getItem(__f48RackKey) || "null"));
   } catch {
     return { ...__f48RackDefaults };
   }
@@ -1725,7 +1725,7 @@ function __f48BassSound({ params, update }) {
                     })
                   ]
                 }),
-                ...[
+                .../** @type {[label: string, key: string, min: number, max: number, step: number, def: number][]} */ ([
                   ["Attack (s)", "att", 0, 0.08, 0.001, 0],
                   ["Amp Sustain", "sus", 0.05, 1, 0.01, 1],
                   ["Amp Release (s)", "rel", 0.005, 0.5, 0.005, 0.035],
@@ -1740,7 +1740,7 @@ function __f48BassSound({ params, update }) {
                   ["Unison Spread", "spread", 0, 0.02, 0.0005, 0],
                   ["Drive", "drive", 0, 1, 0.01, 0],
                   ["Glide Time (s)", "glide", 0, 0.3, 0.005, 0.08]
-                ].map(([label, key, min, max, step, def]) =>
+                ]).map(([label, key, min, max, step, def]) =>
                   u.jsx(
                     __f48Range,
                     {
@@ -2203,6 +2203,7 @@ function __xenDrumEchoStepper({ label, value, min, max, onChange, title }) {
     ]
   });
 }
+/** Echo times as fractions of a bar, in groups. @type {[group: string, fractions: [num: number, den: number][]][]} */
 const __xenDrumEchoChips = [
   [
     "Straight",
@@ -3089,7 +3090,7 @@ function __xenDrumEchoPanel({ params, update }) {
                                       );
                                     }
                                   }),
-                                  ...[
+                                  .../** @type {[warp: number, label: string][]} */ ([
                                     [0.5, "½"],
                                     [2 / 3, "⅔"],
                                     [0.75, "¾"],
@@ -3097,7 +3098,7 @@ function __xenDrumEchoPanel({ params, update }) {
                                     [4 / 3, "4/3"],
                                     [1.5, "3/2"],
                                     [2, "2"]
-                                  ].map(([w, label]) =>
+                                  ]).map(([w, label]) =>
                                     u.jsx(
                                       "button",
                                       {

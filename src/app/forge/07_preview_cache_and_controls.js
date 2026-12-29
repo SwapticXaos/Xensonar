@@ -858,6 +858,8 @@ class g5e {
   /** @type {AudioBufferSourceNode | null} */
   currentSource = null;
   isPlaying = !1;
+  /** The Navigator plays its selection through this player. */
+  __f333NavigatorPreviewActive = !1;
   /** @type {import('../../ts/forge/forgeState').ForgePreviewSession | null} */
   __f340PreviewSession = null;
   startTime = 0;
@@ -1657,7 +1659,7 @@ class g5e {
         g.start(s),
         g.stop(s + l + 0.05));
     } catch (error) {
-      g.onended();
+      /** @type {any} */ (g.onended)();
       throw error;
     }
   }
@@ -2210,9 +2212,9 @@ function __F33NativeFrame(e, region, rgbaOut) {
       if (showG && y > 0.01) {
         const R = e.spectralData.getGrain(g, f),
           gi = (R <= 0 ? 0 : R >= 1 ? 255 : (R * 255 + 0.5) | 0) * 3;
-        M = (M * 0.6 + kl[gi] * 0.4 + 0.5) | 0;
-        v = (v * 0.6 + kl[gi + 1] * 0.4 + 0.5) | 0;
-        w = (w * 0.6 + kl[gi + 2] * 0.4 + 0.5) | 0;
+        M = (M * 0.6 + /** @type {Uint8Array} */ (kl)[gi] * 0.4 + 0.5) | 0;
+        v = (v * 0.6 + /** @type {Uint8Array} */ (kl)[gi + 1] * 0.4 + 0.5) | 0;
+        w = (w * 0.6 + /** @type {Uint8Array} */ (kl)[gi + 2] * 0.4 + 0.5) | 0;
       }
       if (f3 && g >= 0 && g < f3.width && f >= 0 && f < f3.height) {
         const R = f * f3.width + g,

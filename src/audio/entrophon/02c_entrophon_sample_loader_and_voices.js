@@ -1020,11 +1020,11 @@ function NRe(e) {
         lastModel = _;
         lastGate = G;
         const j = G ? 1e-4 : _.masterGain,
-          N = G ? 1e-4 : 0.55 + O.gateBody * 0.45;
+          N = G ? 1e-4 : 0.55 + /** @type {any} */ (O).gateBody * 0.45;
         if (
           (M.room3BodyPulseOsc?.frequency.setTargetAtTime(_.pulseFrequency, k, 0.06),
           M.room3BodyPulseGain?.gain.setTargetAtTime(
-            G ? 1e-4 : _.exciterGain * (0.72 + T.exciterHardness * 0.42),
+            G ? 1e-4 : _.exciterGain * (0.72 + /** @type {any} */ (T).exciterHardness * 0.42),
             k,
             0.04
           ),

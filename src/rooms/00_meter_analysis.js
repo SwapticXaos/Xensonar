@@ -152,7 +152,7 @@ function __xenMeterAnalysisFactory(){
   /* triplet / swing material: the F-measure likes the PAIR of tatums (fewer empty grid points); if the half grid explains clearly
      more attacks (+15 points recall; straight material gains at most ~3), the half grid is the tatum */
   if(best&&best.T/2>=.08){let /** @type {{ f: number; recall: number; precision: number; T: number; origin: any; } | null} */ h=null;for(const o of [best.origin,...origins]){const r=gridFit(peaks,best.T/2,o,t0,t1);if(!h||r.f>h.f)h={T:best.T/2,origin:o,...r}}
-   if(h.recall>=best.recall+.15)best={...h,halved:true}}
+   if(h&&h.recall>=best.recall+.15)best={...h,halved:true}}
   return best;
  }
  /* bar prior: common tatum counts slightly, and above all a typical bar DURATION (log-normal around 1.6 s, ±1.2 octaves; tuned on the real and the progressive test sets):
@@ -182,7 +182,7 @@ function __xenMeterAnalysisFactory(){
   const g=gcd(rn,S),whole=Math.floor(rn/S),extra=rn-whole*S;
   return {text:g===S?String(rn/S):(rn/g)+'/'+(S/g),whole,extra,mixed:extra?(whole?whole+' ':'')+(extra/gcd(extra,S))+'/'+(S/gcd(extra,S)):String(whole)};
  }
- function reading(N,S,/** @type {number | null} */ score=null){
+ function reading(N,S,/** @type {any} */ score=null){
   const f=fraction(N,S),bars=N/S;
   const label=f.whole>0&&f.extra>0?`${f.whole} × ${S} + ${f.extra}`:f.whole>0?`${f.whole} × ${S}`:`${f.extra} of ${S}`;
   return {segmentsPerBar:S,bars,barsText:f.text,mixed:f.mixed??f.text,wholeBars:f.whole,extraSegments:f.extra,totalSegments:N,label,decimal:Number(bars.toFixed(4)),score};
@@ -215,7 +215,7 @@ function __xenMeterAnalysisFactory(){
    options={...options,__hier:{T0:pref.segmentSec,St:pref.segmentsPerBar,level:1,S:pref.segmentsPerBar,groups:pref.groups??null,fit:.75,fromPart:pref.label??true},segments:Math.max(1,Math.round(L/pref.segmentSec))};
   }else if(!(forced>0)){
    const tt=tatum(F,ctx0,ctx1,start);
-   if(tt&&tt.f>=.35){
+   if(tt&&/** @type {number} */ (tt.f)>=.35){
     const r0=refine(F,tt.T,start,ctx0,ctx1,m0,m1),T0=r0.T,origin0=start+r0.phase;
     const k0=Math.ceil((ctx0-origin0)/T0),k1=Math.floor((ctx1-origin0-T0*.5)/T0),times=[],ks=[];for(let k=k0;k<=k1;k++){times.push(origin0+k*T0);ks.push(k)}
     const ms=meterScoresAt(F,times,ks,T0,{maxS:32,prior:S=>TATUM_PRIOR(S,T0),minBarSec:1.1});let St=0,bs=-Infinity;for(const [S,v] of Object.entries(ms.scores))if(v.score>bs){bs=v.score;St=+S}

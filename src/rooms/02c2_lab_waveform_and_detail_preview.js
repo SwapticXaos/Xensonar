@@ -827,7 +827,7 @@ function __XenWaveNativeMorph({ detailRef: e }) {
   field.deformation.curve = [...values];
   field.deformation.interior = [...values];
   field.edgeHandles = { left: values[0] ?? 0, right: values[values.length - 1] ?? 0 };
-  field.targetSlots["dynamic-fade"] = {
+  /** @type {Record<string, any>} */ (field.targetSlots)["dynamic-fade"] = {
     edgeHandles: { ...field.edgeHandles },
     deformation: {
       ...field.deformation,

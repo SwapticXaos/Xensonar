@@ -625,7 +625,7 @@ function oNe() {
     beginRender(kind = "carrier", hasExplicitPassage = false) {
       if (!hasExplicitPassage && (!e.model || !e.source))
         throw new Error("Please extract timbre first.");
-      if (!hasExplicitPassage && !e.model.hybrid)
+      if (!hasExplicitPassage && !/** @type {NonNullable<typeof e.model>} */ (e.model).hybrid)
         throw new Error("Please reanalyze a donor sound body of up to 8 seconds.");
       return (
         o(),

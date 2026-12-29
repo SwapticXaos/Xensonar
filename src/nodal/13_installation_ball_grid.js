@@ -17,7 +17,7 @@ function __XenGridVisibleToggle(){
 }
 
 const __NodalBallGrid=(()=>{
- let binding=null,revision=0,cache=null;const listeners=new Set(),empty=Object.freeze([]);
+ let binding=null,revision=0,cache=null;const listeners=new Set(),/** @type {readonly any[]} */ empty=Object.freeze([]);
  const params=()=>binding?.paramsRef.current;
  function lines(){
   const p=params();if(!p||__xenGridMuted(p))return empty;

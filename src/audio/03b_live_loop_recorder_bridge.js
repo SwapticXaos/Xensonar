@@ -199,7 +199,7 @@ const __XenLoopRec=(()=>{
    catch(error){publish('failed','Working Session: '+(error?.message||error));return}
   }
   const hasPending=[...pending.values()].some(p=>!p.committed)||bs().entries.some(e=>e.sessionTake&&e.loopRecIntent?.state==='pending');
-  if(hasPending){const n=await retryPending();if(n>0||state.phase==='failed')return}
+  if(hasPending){const n=await retryPending();if(/** @type {number} */ (n)>0||state.phase==='failed')return}
   await start();
  }
  else if(state.phase==='idle'){await start()}}

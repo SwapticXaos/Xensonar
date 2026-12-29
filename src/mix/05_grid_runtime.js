@@ -1,5 +1,6 @@
 /* One master bypass for the live tuning/impulse grid. The historical stored
    key is retained so existing sessions and the RFL switch share one owner. */
+/** @type {readonly any[]} */
 const __xenEmptyGrid = Object.freeze([]);
 const __xenMutedGridViews = new WeakMap();
 const __xenMutedGridProperties = Object.fromEntries(Object.entries({

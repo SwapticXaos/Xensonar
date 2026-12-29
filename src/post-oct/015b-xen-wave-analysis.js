@@ -88,7 +88,7 @@ function __audioCarrierAnalysisFactory(tools) {
     for(let center=Math.floor(hop/2);center<pcm.length;center+=hop){
       const time=center/rate,pitches=detect(center),used=new Set();
       for(const track of active)track.matched=false;
-      const pairs=[];for(let t=0;t<active.length;t++)for(let p=0;p<pitches.length;p++){const distance=Math.abs(1200*Math.log2(active[t].points.at(-1).hz/pitches[p].hz));if(distance<85)pairs.push({t,p,distance});}
+      const pairs=[];for(let t=0;t<active.length;t++)for(let p=0;p<pitches.length;p++){const distance=Math.abs(1200*Math.log2(/** @type {{ hz: number }} */ (active[t].points.at(-1)).hz/pitches[p].hz));if(distance<85)pairs.push({t,p,distance});}
       pairs.sort((a,b)=>a.distance-b.distance);
       for(const pair of pairs){const track=active[pair.t];if(track.matched||used.has(pair.p))continue;track.points.push({time,hz:pitches[pair.p].hz});track.last=time;track.matched=true;used.add(pair.p);}
       for(let i=active.length-1;i>=0;i--)if(time-active[i].last>.041){close(active[i]);active.splice(i,1);}
@@ -109,7 +109,7 @@ function __audioAnalysisFactory(tools,carrier) {
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),BP=1901.955,NOTE=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],mod=(x,m)=>((x%m)+m)%m;
   const JI5=[0,111.73,203.91,315.64,386.31,498.04,590.22,701.96,813.69,884.36,1017.6,1088.27];
   const JI7=JI5.concat([231.17,266.87,582.51,617.49,933.13,968.83]).sort((a,b)=>a-b);
-  const SYSTEMS=[5,7,12,14,17,19,22,24,31,41,53].map(n=>({id:n+'-EDO',label:n+'-EDO',n,period:1200,grid:Array.from({length:n},(_,i)=>1200*i/n)}))
+  const SYSTEMS=/** @type {{ id: string; label: string; n: number; period: number; grid: number[]; just?: boolean }[]} */ ([5,7,12,14,17,19,22,24,31,41,53].map(n=>({id:n+'-EDO',label:n+'-EDO',n,period:1200,grid:Array.from({length:n},(_,i)=>1200*i/n)})))
     .concat([{id:'13ED3',label:'Bohlen–Pierce (13 per 3:1)',n:13,period:BP,grid:Array.from({length:13},(_,i)=>BP*i/13)},
       {id:'JI5',label:'Just intonation (5-limit)',n:12,period:1200,grid:JI5,just:true},{id:'JI7',label:'Just intonation (7-limit)',n:18,period:1200,grid:JI7,just:true}]);
   const SCALES=[['Major (Ionian)','0 2 4 5 7 9 11'],['Natural minor (Aeolian)','0 2 3 5 7 8 10'],['Dorian','0 2 3 5 7 9 10'],['Phrygian','0 1 3 5 7 8 10'],['Lydian','0 2 4 6 7 9 11'],['Mixolydian','0 2 4 5 7 9 10'],['Locrian','0 1 3 5 6 8 10'],['Harmonic minor','0 2 3 5 7 8 11'],['Melodic minor','0 2 3 5 7 9 11'],['Phrygian dominant','0 1 4 5 7 8 10'],['Double harmonic','0 1 4 5 7 8 11'],['Hungarian minor','0 2 3 6 7 8 11'],['Whole tone','0 2 4 6 8 10'],['Octatonic (dim.)','0 2 3 5 6 8 9 11'],['Pentatonic major','0 2 4 7 9'],['Pentatonic minor','0 3 5 7 10'],['Blues','0 3 5 6 7 10']].map(([name,set])=>({name,semis:set.split(' ').map(Number)}));

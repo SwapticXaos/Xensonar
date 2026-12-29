@@ -259,7 +259,7 @@ function Ive(e) {
   Sve(e);
 }
 const __XenLiveRecClock =
-  globalThis.__XenLiveRecClock ||
+  /** @type {any} */ (globalThis).__XenLiveRecClock ||
   (globalThis.__XenLiveRecClock = (() => {
     let active = !1,
       ms = 0,
@@ -762,9 +762,9 @@ function createLongPcmStreamPlayer({
   };
   const startPlayback = async ({
     meta: nextMeta = null,
-    startMs = /** @type {number | null} */ (null),
-    rangeStartMs = null,
-    endMs = /** @type {number | null} */ (null),
+    startMs = /** @type {any} */ (null),
+    rangeStartMs = /** @type {any} */ (null),
+    endMs = /** @type {any} */ (null),
     loop = false
   } = {}) => {
     if (nextMeta) meta = nextMeta;

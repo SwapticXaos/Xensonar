@@ -434,7 +434,7 @@
   if(!show){this.hideCursorLayer();return}
   const geo=geoHint&&geoHint.canvas===canvas&&geoHint.rect?.width>0?geoHint:this.cachedGeo();
   if(!geo||!geo.parent||!(geo.rect?.width>0&&geo.rect?.height>0)){this.hideCursorLayer();return}
-  const rect=geo.rect,parent=geo.parent,cx=this.hover.x-rect.left,cy=this.hover.y-rect.top;
+  const rect=geo.rect,parent=geo.parent,{x:hoverX,y:hoverY}=/** @type {import('../ts/wave/spectralPaint').HoverPoint} */ (this.hover),cx=hoverX-rect.left,cy=hoverY-rect.top;
   const ext=this.toolExtentPx(rect),exW=Math.max(this.size,ext.rx),exH=Math.max(this.size,ext.ry);
   if(cx<-exW||cx>rect.width+exW||cy<-exH||cy>rect.height+exH){this.hideCursorLayer();return}
   this.updateLaneLockGuide(geo,doc,cx,cy);
@@ -543,9 +543,9 @@
   }
  }
  drawCursor(ctx,rect,k,ky,W,H,skipLaneLock=false){
-  const doc=this.ed.doc,hx=(this.hover.x-rect.left)*k,hy=(this.hover.y-rect.top)*ky,r=this.size*k,ry=this.size*ky,tool=this.tool,core=P();
+  const hover=/** @type {import('../ts/wave/spectralPaint').HoverPoint} */ (this.hover),doc=this.ed.doc,hx=(hover.x-rect.left)*k,hy=(hover.y-rect.top)*ky,r=this.size*k,ry=this.size*ky,tool=this.tool,core=P();
   const activeLane=this.stroke?this.stroke.lane:this.laneLock;
-  const g=this.geometry(this.hover.x,this.hover.y,activeLane,rect),R=core.ROWS;
+  const g=this.geometry(hover.x,hover.y,activeLane,rect),R=core.ROWS;
   const ext=this.toolExtentPx(rect),exW=Math.max(r,ext.rx*k),exH=Math.max(ry,ext.ry*ky);
   if(hx<-exW||hx>W+exW||hy<-exH||hy>H+exH)return;
   ctx.save();ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineWidth=1.3*k;
@@ -575,7 +575,7 @@
     ctx.setLineDash([]);ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle=this.stampCut?'#fecdd3':'#e0f7ff';ctx.textBaseline='bottom';ctx.fillText(this.stampCut?'drag to capture + cut out':'drag to capture (Cut / Alt: + cut out)',clamp(hx+8*k,6*k,W-180*k),clamp(hy-6*k,14*ky,H-4*ky));drawLaneLockGuide();ctx.restore();return;
    }
    /* the stamp's ghost: exactly the transform the sound gets (persistent warp + non-persistent scale/rotate/mirror), clipped truthfully to the active stereo lane */
-   const pl=this.stampPlace(g,this.hover.shift),st=this.stamp,x=this.stampXf,img=this.ghostImage(),soft=clamp(this.stampSoft,0,1),cw=pl.cw;
+   const pl=this.stampPlace(g,hover.shift),st=this.stamp,x=this.stampXf,img=this.ghostImage(),soft=clamp(this.stampSoft,0,1),cw=pl.cw;
    const kx=core.HOP/g.framesPerPx*k,ksy=pl.uRow/g.uPerPx*ky,cy=yOfU(pl.u);
    const traceStampOutline=()=>{
     ctx.beginPath();
@@ -590,7 +590,7 @@
     }
    };
    ctx.save();clipToLane(g.lane);
-   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx,x.sy);ctx.globalAlpha=this.hover.alt?.55:.8;
+   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx,x.sy);ctx.globalAlpha=hover.alt?.55:.8;
    if(img){
     if(cw.identity)ctx.drawImage(img,-st.width/2,-st.height/2);
     else ctx.drawImage(img,cw.minX*st.width,cw.minY*st.height,(cw.maxX-cw.minX)*st.width,(cw.maxY-cw.minY)*st.height);
@@ -599,7 +599,7 @@
    ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx,x.sy);
    traceStampOutline();
    ctx.restore();
-   ctx.strokeStyle=this.hover.alt?'rgba(244,63,94,.95)':(cw.identity?'rgba(255,255,255,.85)':'rgba(103,232,249,.92)');ctx.setLineDash([5*k,3*k]);ctx.stroke();
+   ctx.strokeStyle=hover.alt?'rgba(244,63,94,.95)':(cw.identity?'rgba(255,255,255,.85)':'rgba(103,232,249,.92)');ctx.setLineDash([5*k,3*k]);ctx.stroke();
    if(soft>.01&&soft<.99){
     ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx,x.sy);ctx.beginPath();
     if(cw.identity){
@@ -622,15 +622,15 @@
     const mirLane=1-g.lane,mirCy=(mirLane*g.laneH+(cy/ky-g.lane*g.laneH))*ky;
     ctx.save();clipToLane(mirLane);ctx.globalAlpha=.38;ctx.setLineDash([4*k,3*k]);
     ctx.save();ctx.translate(hx,mirCy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx,x.sy);traceStampOutline();ctx.restore();
-    ctx.strokeStyle=this.hover.alt?'rgba(244,63,94,.85)':'rgba(255,255,255,.85)';ctx.stroke();ctx.restore();
+    ctx.strokeStyle=hover.alt?'rgba(244,63,94,.85)':'rgba(255,255,255,.85)';ctx.stroke();ctx.restore();
    }
    ctx.setLineDash([]);
-   ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#f8fafc';ctx.textBaseline='bottom';ctx.fillText((this.hover.alt?'carve · ':'')+st.name+(cw.identity?'':' · warped')+(this.hover.shift?' · original pitch':'')+(soft>.01?' · soft '+Math.round(soft*100)+' %':''),clamp(hx+8*k,6*k,Math.max(6*k,W-150*k)),clamp(cy-6*k,14*ky,H-4*ky));
+   ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#f8fafc';ctx.textBaseline='bottom';ctx.fillText((hover.alt?'carve · ':'')+st.name+(cw.identity?'':' · warped')+(hover.shift?' · original pitch':'')+(soft>.01?' · soft '+Math.round(soft*100)+' %':''),clamp(hx+8*k,6*k,Math.max(6*k,W-150*k)),clamp(cy-6*k,14*ky,H-4*ky));
    drawLaneLockGuide();ctx.restore();return;
   }
   if(tool==='clone'){const sr=doc.sampleRate,v=this.activeViewport(),span=Math.max(1,v.end-v.start),f=this.fv();let off=this.stroke?.off||this.cloneOff;
    const uEff=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,fEff=g.laneLocked&&Number.isFinite(g.frameRaw)?g.frameRaw:g.frame;
-   if(!this.stroke)off=this.cloneOffset(g,'hover',!!this.hover.alt);
+   if(!this.stroke)off=this.cloneOffset(g,'hover',!!hover.alt);
    ctx.save();clipToLane(g.lane);
    if(this.cloneMode==='clone'&&this.cloneShape==='lasso'){/* CLONE-LASSO-01: the traced shape at the source (dashed) and where it lands (solid) */
     const X=fr=>(fr-v.start)/span*W,path=(pts,df,du)=>{ctx.beginPath();pts.forEach((q,i)=>{const x=X(q.frame+df),y=yOfU(q.u+du);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});ctx.closePath()};
@@ -703,7 +703,7 @@
    ctx.beginPath();ctx.arc(hx,hy,4*k,0,TAU);ctx.stroke();
    if(this.session?.skelPending){
     drawBadge('Analyzing partials…',hx,hy,'#94a3b8','rgba(148,163,184,.45)');
-   }else if(this.hover.alt){
+   }else if(hover.alt){
     drawBadge('Alt · aim at a partial line for Harmonic Family',hx,hy,'#c4b5fd','rgba(167,139,250,.55)');
    }else if(this.pSel.size){
     drawBadge(`${this.pSel.size} grabbed · aim at gold line to drag (Esc to release)`,hx,hy,'#cbd5e1','rgba(148,163,184,.45)');
@@ -746,7 +746,7 @@
    if(this.stampPhase==='selecting'||!src){ctx.restore();ctx.setLineDash([4*k,3*k]);ctx.beginPath();ctx.moveTo(hx-12*k,hy);ctx.lineTo(hx+12*k,hy);ctx.moveTo(hx,hy-12*ky);ctx.lineTo(hx,hy+12*ky);ctx.stroke();
     ctx.setLineDash([]);ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#e0f7ff';ctx.textBaseline='bottom';ctx.fillText('drag to capture a timbre (Alt: + cut out)',hx+8*k,clamp(hy-6*k,14*ky,H-4*ky));drawLaneLockGuide();ctx.restore();return}
    /* the source's partials + breath/air halo relative to the pointer (fundamental sits at the pointer) */
-   const f=this.fv(),uEff=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,uStart=this.stroke?(g.laneLocked&&Number.isFinite(this.stroke.start.uRaw)?this.stroke.start.uRaw:this.stroke.start.u):uEff,u0=this.hover.shift&&this.stroke?uStart:uEff;
+   const f=this.fv(),uEff=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,uStart=this.stroke?(g.laneLocked&&Number.isFinite(this.stroke.start.uRaw)?this.stroke.start.uRaw:this.stroke.start.u):uEff,u0=hover.shift&&this.stroke?uStart:uEff;
    if(src.breathProf){
     const bp=src.breathProf,bh=bp.length,step=Math.max(1,Math.floor(bh/40));
     ctx.save();ctx.strokeStyle='rgba(103,232,249,.65)';
@@ -778,13 +778,13 @@
    ctx.lineWidth=1.3*k;ctx.strokeStyle='rgba(255,255,255,.9)';
   }
   if(tool==='morph'){
-   const a=r*.5,ay=ry*.5,t=4*k,m=this.morphMode,inward=m==='pinch',ax=this.hover.shift?'vert':(this.morphAxis||'free'),arrow=(x1,y1,x2,y2)=>{ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);const ang=Math.atan2(y2-y1,x2-x1);ctx.lineTo(x2-t*Math.cos(ang-.5),y2-t*Math.sin(ang-.5));ctx.moveTo(x2,y2);ctx.lineTo(x2-t*Math.cos(ang+.5),y2-t*Math.sin(ang+.5))};
+   const a=r*.5,ay=ry*.5,t=4*k,m=this.morphMode,inward=m==='pinch',ax=hover.shift?'vert':(this.morphAxis||'free'),arrow=(x1,y1,x2,y2)=>{ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);const ang=Math.atan2(y2-y1,x2-x1);ctx.lineTo(x2-t*Math.cos(ang-.5),y2-t*Math.sin(ang-.5));ctx.moveTo(x2,y2);ctx.lineTo(x2-t*Math.cos(ang+.5),y2-t*Math.sin(ang+.5))};
    if(m==='push'&&ax==='free'){
     const cm=this.morphCursor||'complement';
     if(cm!=='off'){
      const srx=Math.min(r*.74,Math.max(r*.52,36*k)),sry=srx*(ry/Math.max(1e-6,r));
      const prof=root.__XenWaveUIW01?.spectralProfile?.()||'turquoise';
-     this.drawChaosStarTo(ctx,hx,hy,srx,sry,k,cm,prof,{canvas:this.targetCanvas(),overlay:this.overlay,cx:this.hover.x-rect.left,cy:this.hover.y-rect.top,rect,dprX:k,dprY:ky});
+     this.drawChaosStarTo(ctx,hx,hy,srx,sry,k,cm,prof,{canvas:this.targetCanvas(),overlay:this.overlay,cx:hover.x-rect.left,cy:hover.y-rect.top,rect,dprX:k,dprY:ky});
     }
    }else{
     ctx.beginPath();

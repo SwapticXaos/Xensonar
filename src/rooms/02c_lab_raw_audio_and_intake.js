@@ -64,7 +64,7 @@ function __createForgeMicCapture({
     /* MIC-PROMPT-01: "denied" without any question means the browser holds a stored Block for this page; say so and where to undo it */
     if (error?.name === "NotAllowedError" || error?.name === "SecurityError") {
       try {
-        navigator.permissions?.query({ name: "microphone" }).then(
+        navigator.permissions?.query({ name: /** @type {any} */ ("microphone") }).then(
           (st) => {
             if (disposed || phase !== "failed") return;
             if (st.state === "denied")
@@ -105,7 +105,7 @@ function __createForgeMicCapture({
       }, 45000);
     }
     try {
-      if (recorder?.state !== "inactive") recorder.stop();
+      if (recorder?.state !== "inactive") /** @type {MediaRecorder} */ (recorder).stop();
     } catch (error) {
       fail(error, generation);
     }
@@ -185,7 +185,7 @@ function __createForgeMicCapture({
       current.ondataavailable = (event) => {
         if (token === generation && event.data?.size) chunks.push(event.data);
       };
-      current.onerror = (event) =>
+      current.onerror = (/** @type {any} */ event) =>
         fail(event.error || Error("Microphone recording was interrupted."), token);
       current.onstop = async () => {
         if (finished || disposed || token !== generation) return;

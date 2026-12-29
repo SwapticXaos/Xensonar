@@ -526,8 +526,8 @@
         for (let i = 0; i < 64; i++) {
           const low = minHz * Math.pow(400, i / 64),
             high = minHz * Math.pow(400, (i + 1) / 64);
-          binA[i] = Math.max(1, Math.floor((low / sr) * fftN));
-          binB[i] = Math.min(maxIdx, Math.ceil((high / sr) * fftN));
+          /** @type {Int32Array} */ (binA)[i] = Math.max(1, Math.floor((low / sr) * fftN));
+          /** @type {Int32Array} */ (binB)[i] = Math.min(maxIdx, Math.ceil((high / sr) * fftN));
         }
         if (held.current) reference.current = held.current.slice();
         held.current = null;
@@ -667,8 +667,8 @@
           analyser.getFloatFrequencyData(buffer);
           for (let i = 0; i < 64; i++) {
             let db = -100;
-            const a = binA[i],
-              b = binB[i];
+            const a = /** @type {Int32Array} */ (binA)[i],
+              b = /** @type {Int32Array} */ (binB)[i];
             for (let k = a; k <= b; k++) if (buffer[k] > db) db = buffer[k];
             const v = (db + 90) / 75;
             liveScratch[i] = v <= 0 ? 0 : v >= 1 ? 1 : v;

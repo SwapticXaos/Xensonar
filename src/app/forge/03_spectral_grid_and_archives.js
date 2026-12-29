@@ -1201,7 +1201,7 @@ async function _Q(e) {
     y = 0,
     x = 0;
   if (__sampleRecoveryP23) {
-    const __sampleResultP23 = await __packageP22.execute("samples", () =>
+    const __sampleResultP23 = await /** @type {NonNullable<typeof __packageP22>} */ (__packageP22).execute("samples", () =>
       __XenSampleImportP23.importMerge({
         samples: t.samples,
         existing: c,
@@ -1238,7 +1238,7 @@ async function _Q(e) {
       __packageFingerprint
     );
     for (const [oldId, newId] of __validatedMapP23) l.set(oldId, newId);
-    __packageP22.sealSampleMap(__XenImportCoordinatorV1.mappingFingerprint(l));
+    /** @type {NonNullable<typeof __packageP22>} */ (__packageP22).sealSampleMap(__XenImportCoordinatorV1.mappingFingerprint(l));
     b = __sampleResultP23.imported;
     y = __sampleResultP23.reused;
   } else if (e.mode === "replace") {

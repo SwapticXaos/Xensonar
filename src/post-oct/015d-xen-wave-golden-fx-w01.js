@@ -20,7 +20,7 @@ const makeCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=Math.m
 function capture(canvas){
  if(typeof document==='undefined'||!canvas?.width||!canvas.height)return null;/* also with reduced motion: the Spectrum view's drag ghost is cut from this picture; only play() honours reduced motion */
  const c=makeCanvas(canvas.width,canvas.height);
- try{c.getContext('2d').drawImage(canvas,0,0)}catch{return null}
+ try{/** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).drawImage(canvas,0,0)}catch{return null}
  return c;
 }
 // draws the slice [sx,sx+sw)×[sy,sy+sh) of img at (dx,dy), clipped to the image (no negative source rects)

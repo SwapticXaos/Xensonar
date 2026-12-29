@@ -180,7 +180,7 @@ function __XenLaneControls(/** @type {Record<string, any>} */ { params, update, 
   ) {
     const usingWindow = !disabled && scopeKey != null;
     const isLevelWindow = label === "Volume" || label === "Pan";
-    const vertical = windows[scopeKey] ?? (isLevelWindow ? 1 : 0);
+    const vertical = windows[/** @type {string} */ (scopeKey)] ?? (isLevelWindow ? 1 : 0);
     const bounds =
       usingWindow && isLevelWindow
         ? __XenLevelWindowBounds(min, max, value, vertical, windowCenters[scopeKey])
@@ -244,28 +244,28 @@ function __XenLaneControls(/** @type {Record<string, any>} */ { params, update, 
                 const g = nudgeGestures.current.get(scopeKey);
                 if (g && g.pointerId === e.pointerId) {
                   nudgeGestures.current.delete(scopeKey);
-                  __XenMaterialVoiceMix.endGesture(scopeKey.slice(4), g.kind);
+                  __XenMaterialVoiceMix.endGesture(/** @type {string} */ (scopeKey).slice(4), g.kind);
                 }
               },
               onPointerCancel: (e) => {
                 const g = nudgeGestures.current.get(scopeKey);
                 if (g && g.pointerId === e.pointerId) {
                   nudgeGestures.current.delete(scopeKey);
-                  __XenMaterialVoiceMix.endGesture(scopeKey.slice(4), g.kind);
+                  __XenMaterialVoiceMix.endGesture(/** @type {string} */ (scopeKey).slice(4), g.kind);
                 }
               },
               onLostPointerCapture: (e) => {
                 const g = nudgeGestures.current.get(scopeKey);
                 if (g && g.pointerId === e.pointerId) {
                   nudgeGestures.current.delete(scopeKey);
-                  __XenMaterialVoiceMix.endGesture(scopeKey.slice(4), g.kind);
+                  __XenMaterialVoiceMix.endGesture(/** @type {string} */ (scopeKey).slice(4), g.kind);
                 }
               },
               onBlur: () => {
                 const g = nudgeGestures.current.get(scopeKey);
                 if (g) {
                   nudgeGestures.current.delete(scopeKey);
-                  __XenMaterialVoiceMix.endGesture(scopeKey.slice(4), g.kind);
+                  __XenMaterialVoiceMix.endGesture(/** @type {string} */ (scopeKey).slice(4), g.kind);
                 }
               },
               onChange: (e) => {
@@ -284,8 +284,8 @@ function __XenLaneControls(/** @type {Record<string, any>} */ { params, update, 
                       priorCents: __XenRootFollowPitch.snapshot()
                     });
                   if (isLevelWindow) {
-                    setWindows((old) => ({ ...old, [scopeKey]: 1 }));
-                    setWindowCenters((old) => ({ ...old, [scopeKey]: label === "Volume" ? 1 : 0 }));
+                    setWindows((old) => ({ ...old, [/** @type {string} */ (scopeKey)]: 1 }));
+                    setWindowCenters((old) => ({ ...old, [/** @type {string} */ (scopeKey)]: label === "Volume" ? 1 : 0 }));
                   }
                   onChange(label === "Volume" ? 1 : 0, label === "Nudge" ? "click" : undefined);
                 }
@@ -1283,8 +1283,6 @@ function __xenRackCreatePreviewTransport() {
         ...settings,
         barSec,
         origin: startAt,
-        startAt,
-        offset: 0,
         ...makeSource(draft, startAt, 0)
       };
       if (metronome) tickOn();
@@ -1312,8 +1310,6 @@ function __xenRackCreatePreviewTransport() {
       ...settings,
       barSec: handoff.barSec,
       origin: current.origin,
-      startAt: at,
-      offset: handoff.offset,
       ...incoming
     };
     pending = { at, next };
@@ -1687,8 +1683,7 @@ function __XenLoopRackBarEditor({ entry, onClose, onRemove, onDelete, onSaved, o
             if (front === 0 && back === 0) __XenRackLiveBarEdits.clear(source.id);
             else __XenRackLiveBarEdits.publish(source.id, { plan }, front, back);
           }
-          /** @type {{ plan: any; pcm: any; blob: Blob | null }} */
-          let result = { plan, pcm: null, blob: null };
+          let result = /** @type {any} */ ({ plan, pcm: null, blob: null });
           if (!trim || engine.current)
             result = await __xenRackRenderBarEdit(
               decoded.current,

@@ -121,7 +121,7 @@ const __XenDjStage = (() => {
       cues: Object.fromEntries(Object.entries(isObj(raw.cues) ? raw.cues : {})
         .filter(([id, row]) => typeof id === 'string' && id.length <= 300 && (!allow || allow.has(id)) && Array.isArray(row))
         .map(([id, row]) => [id, Array.from({ length: 4 }, (_, k) => (Number.isFinite(row[k]) && row[k] >= 0 && row[k] < 4096 ? row[k] : null))])
-        .filter(([, row]) => row.some(v => v !== null))),
+        .filter(([, row]) => /** @type {(number | null)[]} */ (row).some(v => v !== null))),
       scenes: Array.from({ length: 4 }, (_, i) => (Array.isArray(raw.scenes) ? cleanScene(raw.scenes[i], allow) : null))
     };
   }
@@ -345,7 +345,7 @@ const __XenDjStage = (() => {
     const lead = 0.03; // scheduling headroom
     let t0 = ctx.currentTime + lead;
     if (quantize) t0 = clock.timeAt(Math.ceil(clock.beatAt(t0) / 4 - 1e-9) * 4);
-    const t1 = Number.isFinite(beats) && beats > 0 ? clock.timeAt(clock.beatAt(t0) + beats) : t0 + Math.max(0.12, (Number(ms) || 0) / 1000);
+    const t1 = Number.isFinite(/** @type {number} */ (beats)) && /** @type {number} */ (beats) > 0 ? clock.timeAt(clock.beatAt(t0) + /** @type {number} */ (beats)) : t0 + Math.max(0.12, (Number(ms) || 0) / 1000);
     return { t0, t1 };
   }
 
@@ -519,6 +519,7 @@ const __XenDjStage = (() => {
   // Mix Scenes snapshot real painted 24-band __XenEQ curves (A, B, morph, enabled) + volumes + crossfade + buses
   function captureScene(slotIdx, deckIds, primaryId, params) {
     ensureBaseVolumes(deckIds, primaryId, params);
+    /** @type {Record<string, import('../ts/live/djStage').DeckEqSnapshot>} */
     const eqSnapshots = {};
     for (const id of deckIds) {
       const cfg = __XenEQ.get(__XenEQ.keyFor('material', id));
@@ -1177,7 +1178,7 @@ const __XenDjStage = (() => {
     if (!Number.isFinite(cue)) return false;
     const { att, P, grid, playing } = audiblePosition(id, metric);
     const frac = playing ? P - Math.floor(P / grid.segBeats + 1e-9) * grid.segBeats : 0;
-    const delta = cue + frac - P;
+    const delta = /** @type {number} */ (cue) + frac - P;
     if (Math.abs(delta) > 1e-9) setPhase(id, __XenDjMixMath.wrapCyclic(att - delta, grid.L), 'jump');
     if (!playing) flashStatus('Track starts at cue ' + (slot + 1));
     return true;

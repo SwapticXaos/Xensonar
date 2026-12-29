@@ -80,7 +80,7 @@ function installPrepared(plan,packet,rate=48000){
       ?{...template,rateLaws:excitationLaws(rate,template.rateLaws)}:template;
   }
   for(const item of packet.pitches){
-    if(!Number.isFinite(item.hz)||item.hz<5||item.hz>12000||!Array.isArray(item.arrays)||item.arrays.length>7||!item.arrays.every((/** @type {any} */ a)=>ArrayBuffer.isView(a)&&a.length<=plan.nodes.length*6))throw Error('Invalid prepared pitch coefficients');
+    if(!Number.isFinite(item.hz)||item.hz<5||item.hz>12000||!Array.isArray(item.arrays)||item.arrays.length>7||!item.arrays.every((/** @type {any} */ a)=>ArrayBuffer.isView(a)&&/** @type {any} */ (a).length<=plan.nodes.length*6))throw Error('Invalid prepared pitch coefficients');
     entries.delete(item.hz);entries.set(item.hz,item.arrays);
     if(entries.size>(packet.bank==='grid'?2048:64))entries.delete(entries.keys().next().value);
   }
@@ -121,7 +121,7 @@ function emiliaHXWaves(type){
     }table[i]=value;}
     table[size]=table[0];return table;
   });
-  let peak=0;for(const v of tables.at(-1))peak=Math.max(peak,Math.abs(v));
+  let peak=0;for(const v of /** @type {Float32Array} */ (tables.at(-1)))peak=Math.max(peak,Math.abs(v));
   for(const table of tables)for(let i=0;i<=size;i++)table[i]*=.78/peak;
   emiliaHXWaveCache.set(type,tables);return tables;
 }
@@ -498,7 +498,7 @@ function createEmiliaWeaveVoice(plan,options={},sampleRate=48000){
     for(let i=start;i<start+frames;i++){
       for(let k=0;k<oversampling;k++)sample();
       let l=lastMid-lastSide,r=lastMid+lastSide;
-      if(sculpt){sculpt.processSample(l,r,root,velocity,sculptOut);l=softKnee(sculptOut[0]);r=softKnee(sculptOut[1]);}
+      if(sculpt){sculpt.processSample(l,r,root,velocity,sculptOut);l=softKnee(/** @type {Float64Array} */ (sculptOut)[0]);r=softKnee(/** @type {Float64Array} */ (sculptOut)[1]);}
       else if(stereoWidth>0){l=softKnee(l);r=softKnee(r);}
       if(stereo){if(accumulate){left[i]+=l;right[i]+=r;}else{left[i]=l;right[i]=r;}}
       else{const mono=(l+r)*.5;if(accumulate)left[i]+=mono;else left[i]=mono;}
@@ -871,7 +871,7 @@ function createOpenNodalVoice(plan,options={},sampleRate=48000) {
         const mid=(bodyBlock[j]*materialBody*bodyEnvelope+dryBlock[j]*materialDry*dryEnvelope)*amplitude;
         const spread=(sideBlock[j]*materialBody*bodyEnvelope+drySideBlock[j]*materialDry*dryEnvelope)*amplitude;
         let l=mid-spread,r=mid+spread;
-        if(sculpt){sculpt.processSample(l,r,root,velocity,sculptOut);l=sculptOut[0];r=sculptOut[1];}
+        if(sculpt){sculpt.processSample(l,r,root,velocity,sculptOut);l=/** @type {Float64Array} */ (sculptOut)[0];r=/** @type {Float64Array} */ (sculptOut)[1];}
         lastEnvelope=Math.min(1,age/attack);
         if(!Number.isFinite(l)||!Number.isFinite(r)){faults++;ended=true;lastL=lastR=0;}
         else{

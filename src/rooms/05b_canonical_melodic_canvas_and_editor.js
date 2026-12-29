@@ -2095,7 +2095,7 @@ function uUe(e) {
           }
         },
         E = (L = performance.now()) => {
-          const B = new Map(I.map((O) => [O, lUe(O)]).filter((O) => !!O[1]));
+          const B = new Map(/** @type {[any, any][]} */ (I.map((O) => [O, lUe(O)]).filter((O) => !!O[1])));
           let base = __baseRef.current;
           if (!base && typeof document < "u")
             ((base = document.createElement("canvas")), (__baseRef.current = base));

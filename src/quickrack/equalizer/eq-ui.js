@@ -50,7 +50,7 @@ function __xenEqHitMarker(view,curve,canvas,clientX,clientY){
  }
  return picked;
 }
-function __xenEqPaint({canvas,field,brushPreview,eqView}) {
+function __xenEqPaint(/** @type {any} */ {canvas,field,brushPreview,eqView}) {
  const ctx=canvas.getContext('2d');if(!ctx)return;
  const {padX,padY,usableW,usableH,midY,ampH}=PF(canvas),cfg=eqView.cfg;
  const x=i=>padX+i*usableW,y=v=>midY-v*ampH;

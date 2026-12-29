@@ -2688,6 +2688,8 @@ class r9 {
   }
   /** @type {AudioWorkletNode | null} */
   node = null;
+  /** Name of the owner in the diagnostics. @type {string | undefined} */
+  diagnosticOwner = undefined;
   /** @type {kMe | null} */
   writer = null;
   /** @type {any} */
@@ -3174,7 +3176,7 @@ class r9 {
                 }));
             }, 750);
           ((this.pendingDiagnostic = { id: n, resolve: t, timer: r }),
-            this.node.port.postMessage({ type: "DIAGNOSTIC_REQUEST", requestId: n }));
+            /** @type {AudioWorkletNode} */ (this.node).port.postMessage({ type: "DIAGNOSTIC_REQUEST", requestId: n }));
         });
   }
   trySubmitRecord(t) {

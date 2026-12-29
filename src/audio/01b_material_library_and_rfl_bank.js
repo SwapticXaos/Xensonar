@@ -594,9 +594,11 @@ function P0e(e) {
     !0
   );
 }
+/** @param {any} e @param {string} t @returns {{ entry: { id: string; name: string; [detail: string]: any }; index: number } | null} */
 function bV(e, t) {
   return __XenTs_rflBankAndMaterialSelection.findMaterialEntryWithIndex(e, t);
 }
+/** @returns {{ entry: { id: string; name: string; [detail: string]: any }; index: number } | null} */
 function I0e(e) {
   return __XenTs_rflBankAndMaterialSelection.stepMaterialManageCursor(e);
 }
@@ -853,7 +855,7 @@ function __xenStarterNativePending(value = "material") {
   if (typeof __XenStarterMaterial === "undefined") return false;
   const ready = __XenStarterMaterial.snapshot().phase === "ready";
   if (__XenStarterMaterial.requested(value)) {
-    const id = typeof value === "string" ? value : value.id;
+    const id = typeof value === "string" ? value : /** @type {any} */ (value).id;
     return (
       !ready ||
       !bs().entries.some((entry) => entry.id === id && entry.blob?.size > 44) ||

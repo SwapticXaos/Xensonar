@@ -19,7 +19,7 @@
  * never scroll the Stamp Library's independent thumbnail gallery. */
 function __forgeScrollCompletelyUp(target) {
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-  const options = { top: 0, behavior: reduce ? "auto" : "smooth" };
+  const options = /** @type {ScrollToOptions} */ ({ top: 0, behavior: reduce ? "auto" : "smooth" });
   let el = target?.parentElement;
   while (el && el !== document.documentElement) {
     const style = window.getComputedStyle?.(el);

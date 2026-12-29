@@ -258,7 +258,7 @@ function __MelodicNoteClipButtons(){
   u.jsx('div',{className:'ml-noteclip-grid',children:[
   u.jsx('button',{type:'button','data-ml-noteclip':'flip-h',disabled:!flipOn,onClick:()=>flip('h'),title:flipTitle('horizontally (reverse in time)'),'aria-label':'Mirror horizontally',className:key+(flipOn?'':' opacity-40'),children:'⇆'}),
   u.jsx('button',{type:'button','data-ml-noteclip':'flip-v',disabled:!flipOn,onClick:()=>flip('v'),title:flipTitle('vertically (invert the pitch order)'),'aria-label':'Mirror vertically',className:key+(flipOn?'':' opacity-40'),children:'⇅'}),
-  ...[['sh-p','h',1,0,'Stretch','in time'],['sh-m','h',-1,0,'Compress','in time'],['sv-p','v',1,0,'Stretch','in pitch'],['sv-m','v',-1,0,'Compress','in pitch']].map(([k,ax,d,lab,verb,what])=>
+  .../** @type {[id: string, axis: string, direction: number, label: any, verb: string, what: string][]} */ ([['sh-p','h',1,0,'Stretch','in time'],['sh-m','h',-1,0,'Compress','in time'],['sv-p','v',1,0,'Stretch','in pitch'],['sv-m','v',-1,0,'Compress','in pitch']]).map(([k,ax,d,lab,verb,what])=>
    u.jsx('button',{key:k,type:'button','data-ml-noteclip':k,disabled:!scaleOn,onClick:()=>__mlNoteClip.scale(ax,d),title:scaleOn?verb+' '+(stamp?'the loaded figure ':'the marked notes ')+what+' (arrow keys: '+(ax==='h'?(d>0?'→':'←'):(d>0?'↑':'↓'))+')':'Mark notes first (or load a figure with Copy)','aria-label':verb+' '+what,className:key+(scaleOn?'':' opacity-40'),children:P.createElement('svg',{width:22,height:14,viewBox:'0 0 30 18','aria-hidden':'true',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round',style:{display:'block',transform:ax==='v'?'rotate(90deg)':undefined}},d>0?P.createElement('path',{d:'M14 9H3M7 5L3 9L7 13M16 9H27M23 5L27 9L23 13'}):P.createElement('path',{d:'M3 9H12M8 5L12 9L8 13M27 9H18M22 5L18 9L22 13'}))}))]})]});
 }
 function __MelodicTransportControls({phase, drums, pattern, onPlay, onStop, onDrums, onNext, placement='editor'}) {
@@ -338,7 +338,7 @@ function nodalInstrumentMenu(composer) {
     // The project owns its snapshot; the library may only contribute a changed display name.
     choices.set(id, {...stored, instrument: stored?.instrument ?? instrument, kind: stored ? 'library' : 'project'});
   }
-  if (!choices.size) return entrophonInstrumentMenu(composer).concat(__mlCustomMenu(composer));
+  if (!choices.size) return entrophonInstrumentMenu(composer).concat(/** @type {any[]} */ (__mlCustomMenu(composer)));
   const values = Array.from(choices, ([id, data]) => ({id, ...data}));
   const counts = new Map();
   for (const value of values) counts.set(value.instrument.name, (counts.get(value.instrument.name) ?? 0) + 1);
@@ -350,7 +350,7 @@ function nodalInstrumentMenu(composer) {
     return {id, label: instrument.name + ' · ' + instrument.nodes.length + ' nodes' +
       (counts.get(instrument.name) > 1 ? ' · ' + index + '/' + counts.get(instrument.name) : '') +
       (kind === 'project' ? ' · in project' : kind === 'factory' ? ' · built-in preset' : ''), hint: 'Direct synthesis', baseHz: instrument.referenceHz, originLabel: 'Nodal'};
-  })}].concat(entrophonInstrumentMenu(composer),__mlCustomMenu(composer));
+  })}].concat(/** @type {any[]} */ (entrophonInstrumentMenu(composer)),/** @type {any[]} */ (__mlCustomMenu(composer)));
 }
 function __mlContainsNodalTracks(composer) {
   if (!composer?.tracks || !composer?.notes) return false;
@@ -466,7 +466,7 @@ function pfe(e){ch();const t=e??(n=>n);return P.useSyncExternalStore(XH,()=>t(lc
 function m0e(e){uh();const t=e??(n=>n);return P.useSyncExternalStore(mV,()=>t(Ei),()=>t(Ei))}
 function uL(e,t=[]){if(typeof e==="string"&&e.startsWith("entrophon:"))return entrophonFindInstrument(e)?.name??"Entrophon Instrument";return bW(e,t)?.label??e??"Sound"}
 function jye(e,t){return e.includes(`· ${t}`)?e:`${e} · ${t}`}
-function Gye(e=[],nodalComposer=null){const t=[...cL,...e.map(gW)];return _ye.map(n=>({...n,options:t.filter((/** @type {any} */ r)=>r.groupId===n.id).sort((r,a)=>r.label.localeCompare(a.label)).map(r=>({id:r.id,label:jye(r.label,r.originLabel),hint:r.hint,originLabel:r.originLabel,baseHz:r.baseHz}))})).filter(n=>n.options.length>0).concat(nodalInstrumentMenu(nodalComposer))}
+function Gye(e=[],nodalComposer=null){const t=/** @type {any[]} */ ([...cL,...e.map(gW)]);return _ye.map(n=>({...n,options:t.filter((/** @type {any} */ r)=>r.groupId===n.id).sort((r,a)=>r.label.localeCompare(a.label)).map(r=>({id:r.id,label:jye(r.label,r.originLabel),hint:r.hint,originLabel:r.originLabel,baseHz:r.baseHz}))})).filter(n=>n.options.length>0).concat(/** @type {any[]} */ (nodalInstrumentMenu(nodalComposer)))}
 function c7(e){return typeof e=="string"&&(e===ag.carrierPink||e.startsWith(`${ag.carrierPink}:`))}
 function Tp(e){return l7(e)||c7(e)}
 function d7(e){return!!e&&(c7(e.trackId)||e.noteClass==="carrier-field"||e.noteClass==="carrier-fragment"||!!e.carrierIntegralField)}

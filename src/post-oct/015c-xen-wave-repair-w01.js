@@ -828,7 +828,7 @@ function createWaveRepair(){
         let b=0;
         for(let k=0;k<K;k++){
           while(b+1<now.length&&k>now[b+1].mid)b++;
-          const l=/** @type {import('../ts/wave/waveStructure').BandMeasure} */ (now[b]),r=/** @type {import('../ts/wave/waveStructure').BandMeasure} */ (now[b+1]||l),u=clamp((k-l.mid)/(r.mid-l.mid||1),0,1);
+          const l=/** @type {import('../ts/wave/waveStructure').CorrectedBand} */ (now[b]),r=/** @type {import('../ts/wave/waveStructure').CorrectedBand} */ (now[b+1]||l),u=clamp((k-l.mid)/(r.mid-l.mid||1),0,1);
           const lo=Math.max(0,k-8),hi=Math.min(K,k+9),avg=(local[hi]-local[lo])/(hi-lo);
           // Protect a peak and its Hann main lobe from subtraction.
           const peak=Math.max(power[k],power[Math.max(0,k-1)],power[Math.min(k+1,K-1)]);

@@ -90,6 +90,7 @@ function __ForgeHeaderPitch() {
 }
 /* FP9: one projected Forge transport-status owner, not a second persisted status. */
 const __ForgeBottomStatusState = (() => {
+  /** @type {Readonly<{ message: string; error: boolean }>} */
   let current = Object.freeze({ message: "", error: false });
   const listeners = new Set();
   const subscribe = (fn) => {
@@ -1817,7 +1818,7 @@ function __f334CommitCarrier(
   const viewPort = {
     offsetX: 0,
     offsetY: 0,
-    zoomX: bounds?.width > 0 ? bounds.width / target.width : 1,
+    zoomX: /** @type {number} */ (bounds?.width) > 0 ? /** @type {DOMRect} */ (bounds).width / target.width : 1,
     zoomY: 1,
     autoFitY: true
   };

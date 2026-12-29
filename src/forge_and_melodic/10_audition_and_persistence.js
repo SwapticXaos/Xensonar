@@ -596,10 +596,10 @@ function __f333NavigatorName(projectName){
  // Project Name is a local editable draft in the rack. Read the visible draft
  // at export, rather than silently using the older persisted material name.
  const draft=typeof document!=='undefined'?
-  document.querySelector('[data-forge-project-save-in-rack="true"] input[aria-label="Project Name"]')?.value:null;
+  /** @type {HTMLInputElement | null} */ (document.querySelector('[data-forge-project-save-in-rack="true"] input[aria-label="Project Name"]'))?.value:null;
  return __f333NavigatorTypedName()||String(draft||projectName||'Forge').trim().slice(0,74)||'Forge';
 }
-async function __f333RenderNavigatorClip(selected,{oneShot=false,maxSeconds=null,float=false}={}){
+async function __f333RenderNavigatorClip(selected,{oneShot=false,maxSeconds=/** @type {number | null} */ (null),float=false}={}){
  if(!selected||__ForgeNavigatorSample.current()!==selected)throw Error('Navigator selection is no longer valid.');
  const state=pe.getState(),revision=state.renderVersion,source=state.sourceAsset,
        route=__f333Route(state),masterRevision=__F3564Master.getSnapshot().revision,
@@ -618,9 +618,9 @@ async function __f333RenderNavigatorClip(selected,{oneShot=false,maxSeconds=null
  // Role cap = one free-phase bar of the current Live Room. Not a new sample store.
  // Shared Forge sample export has a separate 5-second safe-sample bound.
  const clock=oneShot?__XenMainRoomSessionBridge.liveClock():null;
- const oneBarSec=oneShot?__XenOneShotAssignments.barSeconds(clock.bpm,clock.beatsPerBar):null;
+ const oneBarSec=oneShot?__XenOneShotAssignments.barSeconds(clock?.bpm,clock?.beatsPerBar):null;
  const exportMaxSec=oneShot?oneBarSec:maxSeconds;
- const maxFrames=Number.isFinite(exportMaxSec)&&exportMaxSec>0?Math.max(1,Math.floor(exportMaxSec*buffer.sampleRate)):requestedEnd-start;
+ const maxFrames=Number.isFinite(/** @type {number} */ (exportMaxSec))&&/** @type {number} */ (exportMaxSec)>0?Math.max(1,Math.floor(/** @type {number} */ (exportMaxSec)*buffer.sampleRate)):requestedEnd-start;
  const end=Math.min(requestedEnd,start+maxFrames);
  const frames=end-start,seconds=frames/buffer.sampleRate;
  if(seconds<.025)throw Error('Navigator sample selection must be at least 25 ms.');
@@ -747,7 +747,7 @@ function __ForgeLineInButton(){
    if(src==='share'){
     if(!canShare)throw Error('This browser cannot share a tab’s sound. Use an input device (loopback) instead.');
     setMsg('Choose the tab (or screen) that plays the sound and switch on “Share tab audio” / “Share system audio”.');
-    const s=await md.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false},systemAudio:'include',selfBrowserSurface:'exclude',surfaceSwitching:'include'});
+    const s=await md.getDisplayMedia(/** @type {any} */ ({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false},systemAudio:'include',selfBrowserSurface:'exclude',surfaceSwitching:'include'}));
     s.getVideoTracks().forEach(t=>t.stop());const at=s.getAudioTracks();if(!at.length)throw Error('No sound was shared. Choose the tab again and switch on “Share tab audio”.');stream=new MediaStream(at);
    }else{if(!md?.getUserMedia)throw Error('This page cannot open an audio input (it needs HTTPS or localhost).');stream=await md.getUserMedia(__XenAudioCapture.constraints(deviceId||undefined))}
    const AC=globalThis.AudioContext||globalThis.webkitAudioContext;ctx=new AC({latencyHint:'playback'});if(ctx.state!=='running')await ctx.resume();

@@ -550,7 +550,7 @@ const __XenEQ = (() => {
       out[fillKey] = asPresentation(fillKey, get(fillKey));
     }
     const b = bindings();
-    if (Object.keys(b).length) out.__avalancheBindings = b;
+    if (Object.keys(b ?? {}).length) out.__avalancheBindings = b;
     return out;
   }
   function signalLibrary() {
@@ -892,7 +892,7 @@ const __XenEQ = (() => {
         if (++scanned % 12 === 0) yield; // Let newly drawn curves preempt the dictionary search.
       }
       if (!leaders.length) break;
-      let best = /** @type {{ candidate: any; gain: number; gainResponse: Float64Array; improvement: number }} */ (null);
+      let best = /** @type {{ candidate: any; gain: number; gainResponse: Float64Array; improvement: number } | null} */ (null);
       for (const { candidate, gain } of leaders) {
         const gainResponse = bandResponse(candidate.frequency, candidate.q, gain, bank);
         let improvement = 0;
@@ -901,7 +901,7 @@ const __XenEQ = (() => {
         if (!best || improvement > best.improvement)
           best = { candidate, gain, gainResponse, improvement };
       }
-      if (best.improvement < 0.12) break;
+      if (!best || best.improvement < 0.12) break;
       chosen.push({
         frequency: best.candidate.frequency,
         x: best.candidate.x,

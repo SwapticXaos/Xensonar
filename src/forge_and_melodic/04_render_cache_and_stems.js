@@ -792,7 +792,7 @@ function __xenAuditionScheduleIdle() {
     }
     // Recovery from the in-flight suspend/new-start race: never strand an
     // active audition in the suspended state.
-    if (version !== __xenAuditionIdleVersion && ctx === cP && ctx.state === "suspended") {
+    if (version !== __xenAuditionIdleVersion && ctx === cP && /** @type {AudioContextState} */ (ctx.state) === "suspended") {
       try {
         await ctx.resume();
       } catch {}
@@ -1750,7 +1750,7 @@ async function z$(e, t = {}) {
     assertInstrumentPreparationActive(e.signal);
     const rawGrid = !region && !t.excludeDrums ? e.customDrumPattern : null;
     const raw = rawGrid?.sampleSlots ? await __f52PrepareDrumRaw(rawGrid, ctx) : null;
-    const channels = __mlOutputChannels(e, t, sources, raw);
+    const channels = __mlOutputChannels(e, t, sources, raw ?? undefined);
     // Loaded stereo samples are known only after source preparation. AudioBuffers
     // are reusable across contexts at this same rate; no synthesis is repeated.
     if (channels !== initialChannels) ctx = new OfflineAudioContext(channels, frames, rate);
@@ -1775,7 +1775,7 @@ async function z$(e, t = {}) {
       const track = tracks.get(note.trackId),
         pitch = e.composer.pitchSteps[uD(e.composer, note)] ?? e.composer.pitchSteps[0],
         span = region ? __mlNoteSpan(note, e.composer, e.bpm) : null;
-      if (region && (span.end <= region.startSec || span.start >= region.endSec)) continue;
+      if (region && (/** @type {NonNullable<typeof span>} */ (span).end <= region.startSec || /** @type {NonNullable<typeof span>} */ (span).start >= region.endSec)) continue;
       if (track?.enabled && pitch && !pitch.muted) {
         assertInstrumentPreparationActive(e.signal);
         N$(

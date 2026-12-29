@@ -488,7 +488,7 @@ function __XenTempoRampControl({ bpm, commit }) {
             "data-xen-tempo-ramp-stop": !0,
             className:
               "rounded border border-amber-700/70 px-2 py-0.5 text-amber-100 hover:bg-amber-950/30",
-            children: "Stop · " + (Number.isFinite(live) ? live.toFixed(1) : "…") + " → " + run.to
+            children: "Stop · " + (Number.isFinite(live) ? /** @type {number} */ (live).toFixed(1) : "…") + " → " + run.to
           })
         : u.jsx("button", {
             type: "button",
@@ -1251,12 +1251,13 @@ if (typeof document !== "undefined" && !window.__xenNativeContextMenuGuardV4) {
   document.addEventListener(
     "contextmenu",
     (event) => {
-      if (event.target.closest?.("#root,[data-xen-hold-pitch-popup]")) event.preventDefault();
+      if (event.target?.closest?.("#root,[data-xen-hold-pitch-popup]")) event.preventDefault();
     },
     true
   );
 }
 /* PITCH03: named reference marks, but the names are visible only while hovering a mark. */
+/** @type {readonly [ratio: string, value: number, name: string][]} */
 const __xenHoldPitchJIRatios = Object.freeze([
   ["16/15", 16 / 15, "Minor second"],
   ["9/8", 9 / 8, "Major second"],

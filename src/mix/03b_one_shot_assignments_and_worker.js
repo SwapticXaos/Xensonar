@@ -949,7 +949,9 @@ self.onmessage=e=>{
       (!requested && item.kind === "rootFollow" && hasSynth) ||
       (!requested && !hasRawAudio && hasSynth)
     ) {
-      const notes = config.synthPattern.notes;
+      /** hasSynth: there is a pattern. */
+      const pattern = /** @type {{ notes: any[]; tracks: any[] }} */ (config?.synthPattern),
+        notes = pattern.notes;
       const usesSamples =
         notes.some(
           (note) =>
@@ -960,7 +962,7 @@ self.onmessage=e=>{
             ["material-base", "material-fragment"].includes(note.noteClass) ||
             String(note.instrumentPresetOverride ?? "").startsWith("sample:")
         ) ||
-        config.synthPattern.tracks.some((track) =>
+        pattern.tracks.some((track) =>
           String(track.instrumentPreset ?? "").startsWith("sample:")
         );
       return {

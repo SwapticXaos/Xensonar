@@ -497,7 +497,7 @@ const __XenOriginInspector=(()=>{
    reason:synthetic?'A playable synthetic structure exists, but no saved source project is linked.':'No verified source project is linked.'};
  };
  async function inspectWithOwners(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ {targetKind,entryId}={},owners={}){
-  if(!kinds.has(targetKind)||typeof entryId!=='string'||!entryId.trim())return unavailable('Unsupported target or empty material ID.');
+  if(!kinds.has(targetKind??'')||typeof entryId!=='string'||!entryId.trim())return unavailable('Unsupported target or empty material ID.');
   let entry;
   try{entry=await owners.readMaterial(entryId);}catch{return unavailable('Material library could not be read.');}
   if(!entry||String(entry.id)!==entryId)return unavailable('Material source is no longer available.');
@@ -672,7 +672,7 @@ const __XenMetaEditE2=(()=>{
  };
  async function openWithOwners(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ {sessionKind,entryId}={},owners={}){
   const ticket=++generation;
-  if(!['material','rootFollow'].includes(sessionKind)||typeof entryId!=='string'||!entryId.trim())
+  if(!['material','rootFollow'].includes(sessionKind??'')||typeof entryId!=='string'||!entryId.trim())
    return fail('unsupported','XEN_EDIT_INVALID_TARGET','No editable Material / Root Follow source was selected.');
   let route;
   try{route=await owners.inspectSource({sessionKind,entryId})}catch{return fail('unavailable','XEN_EDIT_INSPECT_FAILED','Source could not be inspected. Nothing changed.');}
@@ -934,7 +934,7 @@ const __XenMetaEditE4=(()=>{
  }
  async function openWithOwners(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ {sessionKind,entryId}={},owners={}){
   const token=++generation;pending=null;
-  if(!['rootFollow','material'].includes(sessionKind)||typeof entryId!=='string'||!entryId.trim())
+  if(!['rootFollow','material'].includes(sessionKind??'')||typeof entryId!=='string'||!entryId.trim())
    return fail('not-applicable','XEN_EDIT_FIELD_NOT_APPLICABLE','Not an editable field entry.');
   let route;try{route=await owners.inspectSource({sessionKind,entryId})}catch{return fail('unavailable','XEN_EDIT_FIELD_INSPECT','Field cannot be inspected.');}
   if(token!==generation)return fail('superseded','XEN_EDIT_SUPERSEDED','A newer Edit operation is active.');
@@ -1363,9 +1363,11 @@ function __XenNativePeriodMarkerRack({editor,markers,selectedIndex,onSelect,onDr
  ]});
 }
 /* Reuses Woe from the native Grid Workbench: same editable period, markers, JI and validation. */
+/** @this {any} */
 function __XenSessionPeriodDialog({entry,onClose,onConfirm}){
  return __xenGetDeferredFn("__XenSessionPeriodDialog").apply(this, arguments);
 }
+/** @this {any} */
 function __XenMetaEditor({onClose}){
  return __xenGetDeferredFn("__XenMetaEditor").apply(this, arguments);
 }

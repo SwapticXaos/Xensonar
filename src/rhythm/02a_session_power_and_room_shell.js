@@ -837,7 +837,7 @@ function __XenPowerRecContour() {
         `A ${fmt(r)} ${fmt(r)} 0 0 1 ${fmt(outX)} ${fmt(cy)} ` +
         closeRight +
         ` L ${fmt(prowX)} ${fmt(bottom)} Z`;
-      path.setAttribute("d", edge);
+      /** @type {NonNullable<typeof path>} */ (path).setAttribute("d", edge);
       // Decorative parallel traces follow the ORIGINAL slanted edge on each resize.
       // They are not hit targets and do not change the Loop-Rec silhouette.
       const echoes = svg.querySelectorAll(".xen-looprec-slope-echo");
@@ -881,15 +881,15 @@ function __XenPowerRecContour() {
     const syncRecObserver = () => {
       const current = dock.querySelector("[data-xen-loop-rec]");
       if (current === observedRec) return;
-      if (observedRec) observer.unobserve(observedRec);
+      if (observedRec) observer?.unobserve(observedRec);
       observedRec = current;
-      if (observedRec instanceof Element) observer.observe(observedRec);
+      if (observedRec instanceof Element) observer?.observe(observedRec);
     };
     window.addEventListener("resize", schedule, { passive: true });
     window.addEventListener("xen-loop-rec-layout", schedule);
     schedule();
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       window.removeEventListener("resize", schedule);
       window.removeEventListener("xen-loop-rec-layout", schedule);
       cancelAnimationFrame(pending);
@@ -1049,12 +1049,12 @@ function __XenQuietCorePower({ on, onToggle }) {
       quickDock instanceof Element && typeof MutationObserver === "function"
         ? new MutationObserver(schedule)
         : null;
-    if (contentChanges) contentChanges.observe(quickDock, { childList: true, subtree: true });
+    if (contentChanges) contentChanges.observe(/** @type {NonNullable<typeof quickDock>} */ (quickDock), { childList: true, subtree: true });
     window.addEventListener("resize", schedule, { passive: true });
     schedule();
     return () => {
       window.removeEventListener("resize", schedule);
-      obs.disconnect();
+      obs?.disconnect();
       contentChanges?.disconnect();
       cancelAnimationFrame(raf);
     };
@@ -1593,11 +1593,11 @@ function nue(e) {
         __xenForgeWasOpened.current = true;
         __xenSetPendingForgeIntent({ mode, view, token: performance.now() });
       };
-      window.addEventListener(event, handler);
+      window.addEventListener(/** @type {string} */ (event), handler);
       return [event, handler];
     });
     return () => {
-      for (const [event, handler] of handlers) window.removeEventListener(event, handler);
+      for (const [event, handler] of /** @type {[string, (event: any) => void][]} */ (handlers)) window.removeEventListener(event, handler);
     };
   }, [e.setRoom]);
   return u.jsxs("main", {

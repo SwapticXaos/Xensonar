@@ -1054,7 +1054,7 @@ function __createXenMetaSessionStore(storage,quick){
    const raw=storage.getItem(KEY);
    if(!raw)throw Error('V2 archive is missing; no writes permitted. Disable Fast Boot and inspect the original data.');
    const restored=decodeV2(raw);
-   lastRaw=raw;dormant=false;state={...restored,...(workingRestored?{activePalette:state.activePalette}:{}),error:''};
+   lastRaw=raw;dormant=false;state=/** @type {import('../ts/live/sessionStore').SessionState} */ ({...restored,...(workingRestored?{activePalette:state.activePalette}:{}),error:''});
    undoStack.length=0;redoStack.length=0;emit();
    // Starter repairs are deliberately not run during dormant boot.
    // After a real archive operation, recheck without touching live playback.
@@ -1462,7 +1462,7 @@ function __createXenMetaSessionStore(storage,quick){
    if(readFailure||workingError)return false;
     const normalized=__xenOneShotSafe(slots);
     if(JSON.stringify(normalized)===JSON.stringify(__xenOneShotSafe(workingOneShots)))return false;
-    undoStack.push(capture(state,null));if(undoStack.length>80)undoStack.shift();
+    undoStack.push(capture(state,/** @type {any} */ (null)));if(undoStack.length>80)undoStack.shift();
     redoStack.length=0;
     workingOneShots=normalized;
     emit();scheduleWorkingCopy();return true;
@@ -1537,7 +1537,7 @@ function __createXenMetaSessionStore(storage,quick){
     const originals=new Map(wanted.map(x=>[x.instanceId,x]));
     const isLegacy=item=>__xenStarterLegacyGridProfile(item,originals.get(item?.instanceId));
     const currentRecord={id:state.loadedId,name:state.name,items:state.items};
-    const eligible=[...state.saved,state.activePalette,...(!state.dirty?[currentRecord]:[])].some(row=>__xenStarterKnownRecord(row)&&row.items?.some(isLegacy));
+    const eligible=[...state.saved,state.activePalette,...(!state.dirty?[currentRecord]:[])].some(row=>__xenStarterKnownRecord(row)&&row?.items?.some(isLegacy));
     if(!eligible)return false;
     return update(n=>{
       const fix=items=>{if(!Array.isArray(items))return;
@@ -1560,7 +1560,7 @@ function __createXenMetaSessionStore(storage,quick){
     const originals=new Map(__xenStarterPresetRecords().primary.items.filter(e=>e.kind==='grid').map(e=>[e.instanceId,e]));
     const candidate=item=>__xenStarterBassGridUpgradeCandidate(item,originals.get(item?.instanceId));
     const eligible=[...state.saved,state.activePalette,...(!state.dirty?[{id:state.loadedId,name:state.name,items:state.items}]:[])].some(row=>
-     __xenStarterKnownRecord(row)&&row.items?.some(candidate));
+     __xenStarterKnownRecord(row)&&row?.items?.some(candidate));
     if(eligible){
      const committed=update(n=>{
       const apply=items=>{if(!Array.isArray(items))return;for(const item of items){

@@ -391,7 +391,7 @@ function makeSpectralPaintCore(cfg){
   /* Synthesizes ONE voice's full complex Donor spectrum (outRe, outIm) at transposition ratio q via Forge-grade
      peak-locked Phase-Vocoder transport (zero-phase-aligned fractional lobe shifts + trapezoidal phase integration). */
   const synthDonorVoice=(D,mp,timed,q,recipe,vState,mNow,outRe,outIm,/** @type {Float64Array | null} */ rawRe=null,/** @type {Float64Array | null} */ rawIm=null)=>{
-   outRe.fill(0);outIm.fill(0);if(rawRe){rawRe.fill(0);rawIm.fill(0)}
+   outRe.fill(0);outIm.fill(0);if(rawRe){rawRe.fill(0);/** @type {Float64Array} */ (rawIm).fill(0)}
    const fA=mp.fA,fB=mp.fB,mix=mp.mix,omMix=1-mix,fSrc=mix<.5?fA:fB;
    const peaks=timed?(D.peaks?.[fSrc]||[]):(D.avgPeaks||[]);
    const continuous=vState.lastM===mNow-1&&vState.peaks.length>0;
@@ -449,7 +449,7 @@ function makeSpectralPaintCore(cfg){
     outRe[a+1]-=sA*dr*fr;outIm[a+1]-=sA*di*fr;
     // Texture needs the original transposed fine structure, not the formant-shaped spectrum.
     if(rawRe){const rr=rawAmp*Math.cos(phZ),ri=rawAmp*Math.sin(phZ);
-     rawRe[a]+=sA*rr*omfr;rawIm[a]+=sA*ri*omfr;rawRe[a+1]-=sA*rr*fr;rawIm[a+1]-=sA*ri*fr;
+     rawRe[a]+=sA*rr*omfr;/** @type {Float64Array} */ (rawIm)[a]+=sA*ri*omfr;rawRe[a+1]-=sA*rr*fr;/** @type {Float64Array} */ (rawIm)[a+1]-=sA*ri*fr;
     }
    }
    let energy=0;
@@ -1367,7 +1367,7 @@ function makeSpectralPaintCore(cfg){
     // target = the warped magnitude, start = the Phase-Warp spectrum itself (resolved by Griffin-Lim below)
     const fr={mag:/** @type {Float32Array[]} */ ([]),y:/** @type {{ yr: Float32Array; yi: Float32Array }[]} */ ([])};
     for(let c=0;c<C;c++){const S=st[c],mg=new Float32Array(K);for(let k=0;k<K;k++){const r=S.yr[k],i=S.yi[k];mg[k]=Math.sqrt(r*r+i*i)}fr.mag.push(mg);fr.y.push({yr:Float32Array.from(S.yr),yi:Float32Array.from(S.yi)})}
-    edited.set(m,fr);
+    /** @type {NonNullable<typeof edited>} */ (edited).set(m,fr);
    }
    if(painterly)continue;/* painterly: OLA happens after the Griffin-Lim pass */
    // one inverse FFT for L+R: Z = YL + i·YR (Hermitian halves), ifft = conj(fft(conj Z))/N
@@ -1520,7 +1520,7 @@ function makeSpectralPaintCore(cfg){
   const hiRes=!!opts?.highRes;
   const len=excerpt.channels[0].length,an=analyze(excerpt,sr,excerpt.start,excerpt.start+len),ax=axis(sr),C=an.channels;
   /* a captured band (lo / hi Hz): only that part of the donor counts, soft edges of 1/6 octave */
-  const bw=band?new Float64Array(K):null;if(bw){const e=Math.LN2/6;for(let k=0;k<K;k++){const hz=Math.max(1,k*ax.binHz),d=Math.max(Math.log(band.lo/hz),Math.log(hz/band.hi));bw[k]=d<=0?1:d>=e?0:.5+.5*Math.cos(Math.PI*d/e)}}
+  const bw=band?new Float64Array(K):null;if(bw&&band){const e=Math.LN2/6;for(let k=0;k<K;k++){const hz=Math.max(1,k*ax.binHz),d=Math.max(Math.log(band.lo/hz),Math.log(hz/band.hi));bw[k]=d<=0?1:d>=e?0:.5+.5*Math.cos(Math.PI*d/e)}}
   const m0=an.lay.inFirst,F=Math.max(1,an.lay.inLast-m0+1),R=ROWS,invF=1/F,invC=1/C;
   const re=new Float32Array(F*K),im=new Float32Array(F*K),mag=new Float32Array(F*K),angZp=new Float32Array(F*K);
   const env=new Float32Array(F*R),loud=new Float32Array(F*R),avgMag=new Float64Array(K),avgEnv=new Float64Array(R),avgLoud=new Float64Array(R);
@@ -1910,7 +1910,7 @@ function makeSpectralPaintCore(cfg){
    if(prev&&Math.abs(r.pc-prev.c)<=38){prev.c=(prev.c*prev.w+r.pc*r.w)/(prev.w+r.w);prev.w+=r.w}
    else cl.push({c:r.pc,w:r.w});
   }
-  if(cl.length>1&&period-cl.at(-1).c+cl[0].c<=38){const a=cl[0],b=/** @type {PitchCluster} */ (cl.pop());a.c=modP((a.c*a.w+(b.c-period)*b.w)/(a.w+b.w));a.w+=b.w}
+  if(cl.length>1&&period-/** @type {PitchCluster} */ (cl.at(-1)).c+cl[0].c<=38){const a=cl[0],b=/** @type {PitchCluster} */ (cl.pop());a.c=modP((a.c*a.w+(b.c-period)*b.w)/(a.w+b.w));a.w+=b.w}
   const maxW=Math.max(...cl.map(x=>x.w),1e-9);
   const degrees=cl.filter(x=>x.w>=maxW*.08).map(x=>modP(x.c)).sort((a,b)=>a-b);
   return {rootHz,degrees,confidence:clamp(bestV/Math.max(1e-9,tot/14),0,1),observations:obs.length};
@@ -1937,7 +1937,7 @@ function makeSpectralPaintCore(cfg){
  // Shared overtones (e.g. 3:2) pull neighbouring pitch estimates together.
  // Re-estimate each voice using only peaks that have an unambiguous owner.
  function refineGridVoices(tracks,sk){
-  const n=sk.maxNotes,points=Array.from({length:sk.f0.length},()=>[]);
+  const n=sk.maxNotes,points=Array.from({length:sk.f0.length},()=>/** @type {{ f: number; w: number }[]} */ ([]));
   for(const t of tracks)for(let i=0;i<t.f.length;i++){
    if(!t.a[i])continue;
    const f=t.f[i],start=(t.m0+i)*n;
@@ -2096,7 +2096,7 @@ function makeSpectralPaintCore(cfg){
   const modS=x=>((x%Psrc)+Psrc)%Psrc,wrapS=d=>d-Psrc*Math.round(d/Psrc);
   const rawAllowed=Array.from(grid.allowed||[]).filter(Number.isFinite).map(modP).sort((a,b)=>a-b);
   /** @type {number[]} */
-  const allowed=[];for(const c of rawAllowed)if(!allowed.length||c-allowed.at(-1)>.001)allowed.push(c);
+  const allowed=[];for(const c of rawAllowed)if(!allowed.length||c-/** @type {number} */ (allowed.at(-1))>.001)allowed.push(c);
   const root=grid.rootHz,L=allowed.length;
   const stats={notes:0,moved:0,meanAbs:0,addedVoices:0,mapMode,spread,xenTimbre,xenMoved:false};
   if(!L||!(root>0)||!strength)return {fields,addFields:null,stats};
@@ -2127,7 +2127,7 @@ function makeSpectralPaintCore(cfg){
      if(vo.m1<m&&d<bd&&Math.abs(1200*Math.log2(f/vo.anchorF))<55){bd=d;v=pv}
     }
    }
-   if(v<0){v=voices.length;voices.push({id:v,fs:[],m0:m,m1:m,lastF:f,anchorF:f,amp:0,frames:new Set(),obs:new Map(),obsW:new Map()})}
+   if(v<0){v=voices.length;voices.push(/** @type {any} */ ({id:v,fs:[],m0:m,m1:m,lastF:f,anchorF:f,amp:0,frames:new Set(),obs:new Map(),obsW:new Map()}))}
    if(id>0)vidMap.set(id,v);
    vidIdx[idx]=v;const vo=voices[v],vw=sk.vAmp?.[idx]||sk.w[idx]||1;
    vo.fs.push(f);vo.m1=m;vo.lastF=f;vo.frames.add(m);vo.amp+=vw;
@@ -2159,7 +2159,7 @@ function makeSpectralPaintCore(cfg){
      if(prev&&Math.abs(vo.pcSrc-prev.c)<=38){prev.c=(prev.c*prev.w+vo.pcSrc*vo.fs.length)/(prev.w+vo.fs.length);prev.w+=vo.fs.length}
      else cl.push({c:vo.pcSrc,w:vo.fs.length});
     }
-    if(cl.length>1&&Psrc-cl.at(-1).c+cl[0].c<=38){const a=cl[0],b=/** @type {PitchCluster} */ (cl.pop());a.c=modS((a.c*a.w+(b.c-Psrc)*b.w)/(a.w+b.w));a.w+=b.w}
+    if(cl.length>1&&Psrc-/** @type {PitchCluster} */ (cl.at(-1)).c+cl[0].c<=38){const a=cl[0],b=/** @type {PitchCluster} */ (cl.pop());a.c=modS((a.c*a.w+(b.c-Psrc)*b.w)/(a.w+b.w));a.w+=b.w}
     srcDeg=cl.map(x=>modS(x.c)).sort((a,b)=>a-b);
    }
    // A root just below zero belongs at the beginning of the scale.

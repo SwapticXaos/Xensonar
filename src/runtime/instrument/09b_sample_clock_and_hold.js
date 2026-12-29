@@ -993,7 +993,7 @@ function __XenHoldDetailEditor({
             microtiming: other.microtiming
           }
         : { slots: n, referenceBars, muteSteps, pitches, volumes, microtiming };
-      const root = otherRootHz > 0 ? otherRootHz : rootHz;
+      const root = /** @type {number} */ (otherRootHz) > 0 ? otherRootHz : rootHz;
       const clock = __XenMainRoomSessionBridge.liveClock(),
         events = __xenHPM03PreviewPatternEvents({
           ...pat,

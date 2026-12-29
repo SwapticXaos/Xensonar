@@ -1914,21 +1914,21 @@ class I6e {
       this._clkSmoothElapsed = v;
       return v;
     }
-    const ctxNow = ctx.currentTime,
+    const ctxNow = /** @type {NonNullable<typeof ctx>} */ (ctx).currentTime,
       ctxElapsed = Math.max(0, ctxNow - this.playbackStartedAtCtxSec),
       perfNow = (Number.isFinite(rafMs) ? rafMs : performance.now()) * 0.001;
-    if (ctx.state !== "running") {
+    if (/** @type {NonNullable<typeof ctx>} */ (ctx).state !== "running") {
       this._clkLastPerf = perfNow;
       this._clkSmoothElapsed = ctxElapsed;
       this._clkRate = 1;
       return ctxElapsed;
     }
-    if (perfNow < this._clkStartPerf) {
+    if (perfNow < /** @type {number} */ (this._clkStartPerf)) {
       this._clkLastPerf = perfNow;
       this._clkSmoothElapsed = 0;
       return 0;
     }
-    const prev = Math.max(this._clkStartPerf, this._clkLastPerf),
+    const prev = Math.max(/** @type {number} */ (this._clkStartPerf), /** @type {number} */ (this._clkLastPerf)),
       dt = Math.max(0, Math.min(0.1, perfNow - prev));
     this._clkLastPerf = perfNow;
     let next = this._clkSmoothElapsed + dt * this._clkRate;
@@ -2195,11 +2195,11 @@ class I6e {
       sr = buf?.sampleRate || 0,
       lsSec =
         sr > 0
-          ? Math.max(0, Math.min(Math.max(0, buf.length - 1), Math.round(r.startSec * sr))) / sr
+          ? Math.max(0, Math.min(Math.max(0, /** @type {AudioBuffer} */ (buf).length - 1), Math.round(r.startSec * sr))) / sr
           : r.startSec,
       leSec =
         sr > 0
-          ? Math.max(Math.round(lsSec * sr) + 1, Math.min(buf.length, Math.round(a * sr))) / sr
+          ? Math.max(Math.round(lsSec * sr) + 1, Math.min(/** @type {AudioBuffer} */ (buf).length, Math.round(a * sr))) / sr
           : a,
       ldSec = Math.max(Yb, leSec - lsSec);
     ((this.sourceNode.loopStart = lsSec), (this.sourceNode.loopEnd = leSec));

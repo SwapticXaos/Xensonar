@@ -56,10 +56,10 @@ function __XenKeyboardDetachBadge(){
 /* XenSonar P1/P2: sparse, per-grid derived Bass Grid; no new grid library or scheduler. */
 /* Conventional JI reference points are orientation labels, not forced quantization. */
 function __XenBassGridInterval(cents){
- const names=[[0,'Root'],[111.731,'minor 2nd'],[203.91,'major 2nd'],
+ const names=/** @type {[cents: number, name: string][]} */ ([[0,'Root'],[111.731,'minor 2nd'],[203.91,'major 2nd'],
   [315.641,'minor 3rd'],[386.314,'major 3rd'],[498.045,'4th'],
   [701.955,'5th'],[813.686,'minor 6th'],[884.359,'major 6th'],
-  [996.09,'minor 7th'],[1088.269,'major 7th'],[1200,'Octave']];
+  [996.09,'minor 7th'],[1088.269,'major 7th'],[1200,'Octave']]);
  const octave=((cents%1200)+1200)%1200;
  const nearest=names.map(([at,name])=>({name,delta:Math.abs(octave-at)})).sort((a,b)=>a.delta-b.delta)[0];
  if(!nearest||nearest.delta>32)return {label:'',fifth:false};
@@ -235,7 +235,7 @@ const __XenBassGrid=(()=>{
   const local={...cfg,stageMutedDegrees:[...stage]};
   const config=normalize({...local,sourceMode:'linked',linkedTuningId:tuningId,
    linkedMutedDegrees:cfg.sourceMode==='linked'?cfg.linkedMutedDegrees:cfg.mutedDegrees,offsetsCents:offsets});
-  if(!includeSharedUsage){delete config.droneEnabled;delete config.rflEnabled;}
+  if(!includeSharedUsage){const shared=/** @type {Partial<typeof config>} */ (config);delete shared.droneEnabled;delete shared.rflEnabled;}
   return {version:1,source:'nested',tuningId,config};
  }
  function applyTuning(value,params=lastParams,{restoreSharedUsage=false}={}){
@@ -433,6 +433,7 @@ function __XenBassGridDraftAPI(id,draft,onChange,profile){
    effectiveCents,inheritedDegreeAllowed:(tuning,idx)=>true,auditionDegree:(tuning,idx)=>{const hz=frequencyForDegree(tuning,idx);if(hz>0)__XenBassGrid.auditionFrequency(hz)},
    source:()=>draft.bassUsesGrid!==false};
 }
+/** @this {any} */
 function __XenBassGridEditor({tuningId,draft=null,onDraftChange=null,profile=null,forceOpen=false}){
  return __xenGetDeferredFn("__XenBassGridEditor").apply(this, arguments);
 }
@@ -441,7 +442,7 @@ function __XenBassGridSource({params,update,clip=null,onTuningChange=/** @type {
  const source=__XenBassGrid.effectiveSource(),cfg=__XenBassGrid.read(params.gridTuning||'12edo');
  const change=event=>{__XenBassGrid.clearLiveOverride();__XenBassGrid.setSource(event.target.value);
   update({bassPitchGridSource:event.target.value});
-  if(clip&&onTuningChange)onTuningChange({...clip,tuning:__XenBassGrid.captureTuning(params)});
+  if(clip&&onTuningChange)onTuningChange({.../** @type {any} */ (clip),tuning:__XenBassGrid.captureTuning(params)});
  };
  return u.jsxs('label',{className:'block rounded border border-cyan-900/50 bg-cyan-950/10 p-2 text-xs text-cyan-100',children:[u.jsx('span',{className:'mb-1 block font-semibold',children:'Tuning Source'}),u.jsxs('select',{'aria-label':'Bass Tuning Source',value:source,onChange:change,className:'w-full bg-neutral-950 border border-cyan-800 p-1 text-sm',children:[
   source==='main'?u.jsx('option',{value:'main',children:'Original pitch · legacy'}):null,

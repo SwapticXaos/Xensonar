@@ -445,7 +445,7 @@ function __xenStarterPresetRecords(){
    const bassConfig=bassEnabled?{...__XenBassGrid.normalize(null),bassUsesGrid:true,
      // Both bass patterns use independent degree selections in the same tuning.
      inheritMainMutes:false,
-     mutedDegrees:tuningSteps.map((_,idx)=>idx).filter(idx=>!wanted.has(idx))}:null;
+     mutedDegrees:tuningSteps.map((_,idx)=>idx).filter(idx=>!wanted?.has(idx))}:null;
    return {kind:'grid',id,name,instanceId,
      gridProfile:{modeId,mainMutedDegrees:[...(modeMasks[id+'|'+modeId]??[])],mainStepOffsets:[],bassEnabled,
        ...(bassConfig?{bassConfig}:{} )}};

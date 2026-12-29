@@ -262,7 +262,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       const bytes=left.byteLength+right.byteLength;
       if(bytes>g2CacheMaxBytes||!g2MakeRoom(bytes)){g3RecordError('No PCM budget; DSP unaffected');return;}
       const id=++g2Sequence,generation=g2Generation;
-      let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});
+      let resolve,/** @type {any} */ reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});
       const timer=setTimeout(()=>{if(g2Pending?.id===id){g2Pending=null;reject(new Error('G3 install ACK timeout'));}},2000);
       g2Pending={id,timer,resolve,reject};
       try{node.port.postMessage({type:'pcm-g2-install',pcmId:id,planId:capture.planId,left,right},[left.buffer,right.buffer]);}
@@ -364,7 +364,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
             g2Failures++;g2Problems.push('PCM budget in use; keeping Live DSP');return;
           }
           const id=++g2Sequence;
-          let resolve,reject;
+          let resolve,/** @type {any} */ reject;
           const promise=new Promise((r,j)=>{resolve=r;reject=j});
           const ackTimer=setTimeout(()=>{
             if(g2Pending?.id===id){g2Pending=null;reject(new Error('G2 Worklet ACK timeout'));}
@@ -414,7 +414,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
     function requestDiagnostics(){
       if(disposed)return Promise.resolve({status:'disposed'});
       if(diagnosticPending)return diagnosticPending.promise;
-      let resolve;const promise=new Promise(r=>resolve=r),requestId=++diagnosticSequence;
+      let /** @type {any} */ resolve;const promise=new Promise(r=>resolve=r),requestId=++diagnosticSequence;
       const timer=setTimeout(()=>{diagnosticPending=null;resolve({status:'timeout',host:snapshot()});},750);
       diagnosticPending={promise,resolve,timer};
       try{node.port.postMessage({type:'diagnostic',requestId});}catch{clearTimeout(timer);diagnosticPending=null;resolve({status:'unavailable',host:snapshot()});}
@@ -828,7 +828,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       const current=state.latest.filter(hz=>!state.installed.has(hz)).slice(0,8),generation=state.generation;
       if(!current.length)return;
       state.inflight=true;
-      background.prepareFrequencies(record.workerPlanId,current,context.sampleRate).then(prepared=>{
+      /** @type {NonNullable<typeof background>} */ (background).prepareFrequencies(record.workerPlanId,current,context.sampleRate).then(prepared=>{
         if(!disposed&&state.generation===generation&&plans.get(record.plan.key)===record){
           node.port.postMessage({type:'pitches',id:record.id,prepared});
           for(const hz of current){state.installed.delete(hz);state.installed.set(hz,true);if(state.installed.size>64)state.installed.delete(state.installed.keys().next().value);}

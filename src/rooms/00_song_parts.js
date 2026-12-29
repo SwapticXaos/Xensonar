@@ -46,7 +46,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
   /** @type {{ items: any[]; fit: any; } | null} */
   let best=null;
   for(const level of levels){const items=levels.length===1?family:family.map(r=>level.items.includes(r)?r:atLevel(r,level.T)),fit=sum(items,q=>q.fit);if(!best||fit>best.fit)best={items,fit}}
-  const n=best.items.length,mean=k=>sum(best.items,q=>q[k])/n;
+  const n=/** @type {{ items: any[] }} */ (best).items.length,mean=k=>sum(/** @type {{ items: any[] }} */ (best).items,q=>q[k])/n;
   return {T:mean('T'),contrast:mean('contrast'),acf:mean('acf'),fit:mean('fit'),support:n/res.length,windows:res.length};
  }
  /* PULSE-RESCUE-01: a pulse can be weak in every single window and still run through the whole song. When the first look finds
@@ -198,7 +198,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
   if(sections&&unclear(tp)){const F0=I.features(x,sr,-.1,D),fr0=frames(x,sr,D),blk=[];for(let t=0;t+.5<=D;t+=.5)blk.push([t,t+.5]);
    return {ok:true,rhythmic:false,durationSec:D,sections:footeSections(fr0,F0,blk,null,0,sections).map(t=>Math.round(t*1000)/1000)}}
   if(unclear(tp))return single(D,'No clear meter (drone, texture or effect): one part.',{tempo:tp,keyChroma:keyTimeline(x,sr)});
-  const F=I.features(x,sr,-.1,D),T=tp.T,beats=track(F,T).filter(t=>t>-.05&&t<D).map(t=>Math.max(0,t));
+  const F=I.features(x,sr,-.1,D),T=/** @type {{ T: number }} */ (tp).T,beats=track(F,T).filter(t=>t>-.05&&t<D).map(t=>Math.max(0,t));
   if(beats.length<4)return single(D,'Too few beats: one part.',{tempo:tp});
   const fr=frames(x,sr,D),bl=barLength(F,beats,T,fr),S=bl.S,St=bl.St,downs=[];let segGrid=beats;
   if(bl.level>1){
@@ -222,7 +222,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
   bars.length=structure.activeBars(x,sr,bars);
   const vs=unitVectors(fr,F,bars),B=vs.length,onsets=relations.patterns(F.nl,F.nh,F.rate,F.t0,bars),measure=relations.pairing(vs,onsets,NMFCC);
   const dm=profileDistance(distMatrix(phraseSmooth(vs,clamp(Math.round(6/barDur),1,4))),B,2);
-  const bd=structure.segment(distMatrix(vs),dm,B,barDur,Math.max(2,Math.ceil((mainMinSec>0?mainMinSec:Math.max(10,D/20))/barDur)),
+  const bd=structure.segment(distMatrix(vs),dm,B,barDur,Math.max(2,Math.ceil((mainMinSec!==null&&mainMinSec>0?mainMinSec:Math.max(10,D/20))/barDur)),
    (p,q,d)=>{const r=measure(p,q);return relations.judge(d,r)?r.harmony?.distance??null:null},(p,q)=>relations.clash(measure(p,q)),bars[0][0]<barDur/2);
   const {novelty}=bd,lp=map?meterMap.split(bd.parts,map.sizes):bd.parts;
 

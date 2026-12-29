@@ -101,7 +101,7 @@ function __xenEqLiveModule(){
      this.transitionFade=m.intent==='morph'?Math.round(sampleRate*.020):['paint','settle'].includes(m.intent)?Math.round(sampleRate*.025):this.fadeFrames;
     }else this.stats.deferredQuanta++;
    }
-   const a=this.banks[this.active],b=this.phase?this.banks[this.next]:null;
+   const a=this.banks[this.active],b=this.phase?this.banks[/** @type {number} */ (this.next)]:null;
    // LIVE-GF-01: the three render paths are call-free block loops. The former
    // per-sample run helper returned a boxed double whenever V8 did not inline it
    // (garbage on the audio thread); per-sample stats stores are block-local now.
@@ -185,7 +185,7 @@ function __xenEqLiveModule(){
    if(inPk>st.inputPeak)st.inputPeak=inPk;if(outPk>st.outputPeak)st.outputPeak=outPk;if(pk>st.peak)st.peak=pk;
    if(inOver)st.inputOverUnity+=inOver;if(outOver)st.outputOverUnity+=outOver;if(bad)st.nonfinite+=bad;
    // Finish only at a quantum boundary; the next pending bank starts next call.
-   if(this.phase===2&&this.elapsed>=this.transitionFade){this.active=this.next;this.next=null;this.phase=0;this.elapsed=0;release(this,n);}
+   if(this.phase===2&&this.elapsed>=this.transitionFade){this.active=/** @type {number} */ (this.next);this.next=null;this.phase=0;this.elapsed=0;release(this,n);}
    this.quietFrames=!inputActive&&blockPeak<1e-12&&!this.phase?this.quietFrames+n:0;
    if(this.quietFrames>=sampleRate){this.banks[0].z.fill(0);this.banks[1].z.fill(0);this.sleeping=true}
    this.stats.filters=a.count+(b?b.count:0);this.stats.frames+=n;

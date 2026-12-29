@@ -1299,7 +1299,7 @@ function b4e() {
         title: s4e(n),
         onClick: r,
         className: c4e(n),
-        children: __XenForgeEraseIcon(n)
+        children: __XenForgeEraseIcon()
       }),
       u.jsxs("button", {
         type: "button",
@@ -2150,12 +2150,12 @@ function i_e(e) {
           e.leakAuditModel.meanOverallLeakRisk * 0.85
         )
       : e.prosodicTrace * 0.45 + e.sequenceRecoverability * 0.35 + e.cellEntanglement * 0.2,
-    s = [
+    s = /** @type {[kind: string, share: number][]} */ ([
       ["ordered", Math.max(0, a - o)],
       ["resonant", n],
       ["residual", t],
       ["transient", r]
-    ];
+    ]);
   s.sort((f, b) => b[1] - f[1]);
   const l = s[0];
   if (!l) return "mixed";

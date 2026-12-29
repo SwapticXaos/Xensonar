@@ -496,7 +496,7 @@ const __XenArchiveOwnerActions = Object.freeze({
         return true;
       };
       return typeof __XenProjectCommitP37 !== "undefined"
-        ? __XenProjectCommitP37.runExclusive(perform, window.navigator?.locks)
+        ? __XenProjectCommitP37.runExclusive(perform, /** @type {any} */ (window.navigator?.locks))
         : perform();
     }
     const library = row.owner === "nodal" ? __XenNodalLibrary : __XenEntrophonLibrary;
@@ -1006,7 +1006,7 @@ function __XenArchiveInventory({ open, onClose, selection }) {
                                   u.jsx("button", {
                                     type: "button",
                                     className: "xen-eye-btn",
-                                    onClick: () => void libSync.openFolder(relPath),
+                                    onClick: () => void /** @type {NonNullable<typeof libSync>} */ (libSync).openFolder(relPath),
                                     children: "Reveal in Folder"
                                   })
                                 ]

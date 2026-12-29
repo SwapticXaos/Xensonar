@@ -6,7 +6,7 @@
  *   Vt: any;
  *   __F341Workbench: any;
  *   __F352Session: any;
- *   xR: (kind: string, settings?: any) => any;
+ *   xR: (kind: any, settings?: any) => any;
  *   __f333Signature: (spectralData: any) => string;
  *   __f352Clone: <T>(value: T) => T;
  *   __f352Freeze: <T>(value: T) => T;

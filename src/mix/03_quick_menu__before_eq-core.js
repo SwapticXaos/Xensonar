@@ -1249,7 +1249,7 @@ const __XenMaterialPhase = (() => {
   async function copyChannelsCooperatively(buffer, stillCurrent) {
     const channels = [];
     let prepYieldSequence = 0,
-      /** @type {MessageChannel | null} */ channel = null,
+      channel = /** @type {MessageChannel | null} */ (null),
       receive = null;
     const postMessageYield = () => {
       if (typeof MessageChannel !== "function") return null;
@@ -1263,7 +1263,7 @@ const __XenMaterialPhase = (() => {
       }
       return new Promise((resolve) => {
         receive = resolve;
-        channel.port2.postMessage(0);
+        /** @type {MessageChannel} */ (channel).port2.postMessage(0);
       });
     };
     try {
@@ -1550,7 +1550,7 @@ const __XenMaterialPhase = (() => {
     } catch (error) {
       clearTimeout(timer);
       clearTimeout(probeTimer);
-      resolveProbe?.(false);
+      /** @type {any} */ (resolveProbe)?.(false);
       try {
         node?.disconnect();
       } catch {}

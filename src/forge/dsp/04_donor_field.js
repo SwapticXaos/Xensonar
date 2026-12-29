@@ -67,7 +67,7 @@ function __f347DonorFieldFactory(){
           const score=(s.aperiodicity-target[0])**2*.8+(s.brightness-target[1])**2*.4+(s.level-target[2])**2+transition;
           if(score<best){best=score;stateId=s.id;}}
         const selected=stateById.get(stateId);let d=Infinity;
-        for(const e of members[stateId]??[]){const score=Math.abs(e.node.center/model.samples.length-(p.position??0))*.15+distance(e.features,selected.features);
+        for(const e of members?.[/** @type {any} */ (stateId)]??[]){const score=Math.abs(e.node.center/model.samples.length-(p.position??0))*.15+distance(e.features,selected.features);
           if(score<d){d=score;focus=e.node;chosen=windows.find(w=>w.id===e.window);}}
       }
       if(mode==='wander')chosen=windows[(id+Math.floor((p.position??0)*windows.length))%windows.length];

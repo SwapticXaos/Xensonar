@@ -838,12 +838,12 @@ function Rie(e) {
 }
 const J6 = "data-xensonar-master-recording-rack",
   Cie = `[${J6}="true"]`;
-function kie(e = "smooth") {
+function kie(/** @type {ScrollBehavior} */ e = "smooth") {
   if (typeof document > "u") return !1;
   const t = document.querySelector(Cie);
   return t ? (t.scrollIntoView({ behavior: e, block: "start", inline: "nearest" }), !0) : !1;
 }
-function Pie(e = "smooth") {
+function Pie(/** @type {ScrollBehavior} */ e = "smooth") {
   if (typeof window > "u") return;
   const t = () => kie(e);
   (window.requestAnimationFrame(() => {

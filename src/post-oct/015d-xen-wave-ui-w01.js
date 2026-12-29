@@ -869,7 +869,7 @@
       this.attachOverviewResize();
       this.meterCanvas = null;
       this.meterPointerMove = (e) => this.onMeterPointerMove(e);
-      this.meterPointerLeave = (e) => this.onMeterPointerLeave(e);
+      this.meterPointerLeave = () => this.onMeterPointerLeave();
       this.meterPointerDown = (e) => {
         if (e.button !== 0) return;
         if (this.meterCanvas) this.meterCanvas.dataset.xweDownX = String(e.clientX);
@@ -1647,7 +1647,7 @@
       }
       drawStereo(
         ctx,
-        this.scratchPeakAsset.asset,
+        /** @type {NonNullable<typeof this.scratchPeakAsset>} */ (this.scratchPeakAsset).asset,
         { startSec: 0, durationSec: d.frames / Math.max(1, d.sampleRate) },
         w,
         h,
@@ -2291,7 +2291,8 @@
               (gesture.priorChannel === "L" ? 0.25 : 0.75) +
               (e.clientY - gesture.clientY) / Math.max(1, verticalRect.height);
             const dest = centre < 0.375 ? "L" : centre > 0.625 ? "R" : "all";
-            this.goldenGesture.dest = dest;
+            // An edit that finishes meanwhile, or the toggle, ends the Golden Move under the pointer.
+            if (this.goldenGesture) this.goldenGesture.dest = dest;
             this.maskVertical =
               dest === "L"
                 ? { top: 0, bottom: 0.5 }

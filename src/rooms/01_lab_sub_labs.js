@@ -119,7 +119,7 @@ function __PureDieterControls(){
 }
 /* One existing field in three locations; display 1/3 without storing a duplicate string. */
 /* FMB05: native material bars owners share one keyboard, text and visibly stepped control. */
-function __XenMaterialBarsInput({value,onCommit,disabled=false,className='',style=null,'aria-label':ariaLabel='Number of Bars',max=__xenMaxPatternBars,digitSlots=false}){
+function __XenMaterialBarsInput({value,onCommit,disabled=false,className='',style=/** @type {Record<string, any> | null} */ (null),'aria-label':ariaLabel='Number of Bars',max=__xenMaxPatternBars,digitSlots=false}){
  const h=P.createElement;
  const [draft,setDraft]=P.useState(()=>value===''?'':__xenFormatAudioMaterialBars(value));
  const [invalid,setInvalid]=P.useState(false);
@@ -340,6 +340,7 @@ function EmiliaForgeLab(){
   const setChar=patch=>commit(__Emilia.setCharacter(recipe,patch));
   const RAW_CHAR={grit:1,core:0,width:0,tone:0,resonance:0,motion:0,space:0};
   const isRaw=Math.abs(ch.grit-1)<.02&&ch.core<.02&&ch.width<.02&&Math.abs(ch.tone)<.02&&ch.motion<.02&&ch.space<.02;
+  /** @type {[key: string, label: string, min: number, max: number, step: number, format: (value: any) => string][]} */
   const charControls=[
     ['grit','Grit / Fold',0,1.35,.01,v=>Math.round(v*100)+'%'],
     ['core','Core Body',0,1,.01,v=>Math.round(v*100)+'%'],

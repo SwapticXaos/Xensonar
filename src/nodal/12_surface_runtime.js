@@ -373,7 +373,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
   }
   // Compare event destinations without normalization/allocations per attack.
   // Publication owns deduplication; the stable route is already prepared.
-  const emptyAux=Object.freeze([]);
+  const /** @type {readonly any[]} */ emptyAux=Object.freeze([]);
   function sameEventRoute(route,main,aux,context){
     if(!route||route.context!==context)return false;
     // Compare the same destination that the player actually connects.

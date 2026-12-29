@@ -103,5 +103,5 @@ async function loadMelodicInstrumentSources(request, ctx) {
       pitchEnvelope: item.pitchEnvelope ? Zr(item.pitchEnvelope) : null, buffer: item.buffer}] : null;
   }));
   assertInstrumentPreparationActive(request.signal);
-  return prepareMelodicInstrumentSources(scoped, ctx, new Map(samples.filter(Boolean)));
+  return prepareMelodicInstrumentSources(scoped, ctx, new Map(/** @type {[any, any][]} */ (samples.filter(Boolean))));
 }

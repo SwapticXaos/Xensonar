@@ -827,7 +827,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
   /* C2-0C TEST-ONLY: raw post-render keyboard lane PCM, per audio frame. */
   const __c20cNativeProcess=NodalProcessor.prototype.process;
   NodalProcessor.prototype.process=function(inputs,outputs,parameters){
-    const alive=__c20cNativeProcess.call(this,inputs,outputs,parameters);
+    const alive=/** @type {any} */ (__c20cNativeProcess).call(this,inputs,outputs,parameters);
     const c=this.__c20c;
     if(!c?.enabled||!outputs?.length)return alive;
     const lane=outputs[2]??outputs[0],left=lane?.[0],right=lane?.[1]??left;

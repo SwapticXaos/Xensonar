@@ -19,6 +19,15 @@ export interface RhythmStep {
   [measurement: string]: any;
 }
 
+/** A step after the note grouping: every measurement is there. */
+export interface GroupedStep extends RhythmStep {
+  index: number;
+  stop: number;
+  onset: number;
+  noteRank: number;
+  brightRank: number;
+}
+
 /** Level of one band in a stretch of audio; `cut` and `eq` are the correction. */
 export interface BandMeasure {
   level: number;
@@ -26,4 +35,10 @@ export interface BandMeasure {
   mid: number;
   cut?: number;
   eq?: number;
+}
+
+/** The same band after the correction is worked out. */
+export interface CorrectedBand extends BandMeasure {
+  cut: number;
+  eq: number;
 }

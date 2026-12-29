@@ -95,7 +95,7 @@ function createGraph({
  C=1,
  N=2048,
  hop=512,
- layFirst=null,
+ layFirst=/** @type {number | null} */ (null),
  maxEntries=DEFAULT_MAX_ENTRIES,
  maxBytes=DEFAULT_MAX_BYTES,
 }={}){
@@ -109,7 +109,7 @@ function createGraph({
   C:Math.max(1,Math.round(Number(C)||1)),
   N:Math.max(256,Math.round(Number(N)||2048)),
   hop:Math.max(64,Math.round(Number(hop)||512)),
-  layFirst:Number.isFinite(layFirst)?Math.round(layFirst):Math.round(Number(a)||0),
+  layFirst:Number.isFinite(layFirst)?Math.round(/** @type {number} */ (layFirst)):Math.round(Number(a)||0),
  };
  source.fingerprint=computeSourceFingerprint(source);
  return {
@@ -309,6 +309,7 @@ function deserializeFxChain(fxData,{frames=0,selection=/** @type {any} */ (null)
   :totalFrames;
  const allowed=registryTypes instanceof Set?registryTypes:(Array.isArray(registryTypes)?new Set(registryTypes):null);
  let localId=0;
+ /** @type {(...hint: any[]) => string} */
  const makeId=typeof nextId==='function'?nextId:()=>`fx-rec-${++localId}`;
  const nodes=[];
  for(let i=0;i<rawStages.length;i++){

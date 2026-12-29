@@ -576,7 +576,7 @@ const __XenHwKeyboard=(()=>{
   if(typeof navigator==='undefined'||typeof navigator.requestMIDIAccess!=='function'){status='unsupported';publish(true);return}
   const request=++accessRequest;
   enabled=true;status='asking';lastErr=null;errorText='';sysexGranted=false;publish(true);
-  try{navigator.permissions?.query({name:'midi',sysex:askSysex}).then(r=>{permState=r.state},()=>{})}catch{}
+  try{navigator.permissions?.query(/** @type {any} */ ({name:'midi',sysex:askSysex})).then(r=>{permState=r.state},()=>{})}catch{}
   let req;try{req=navigator.requestMIDIAccess({sysex:askSysex})}catch(e){req=Promise.reject(e)}
   Promise.resolve(req).then(a=>{if(!enabled||request!==accessRequest)return;access=a;sysexGranted=askSysex&&a?.sysexEnabled!==false;a.onstatechange=()=>{releaseAllIfGone();refresh()};try{window.addEventListener('blur',onBlur)}catch{}refresh()})
    .catch(e=>{

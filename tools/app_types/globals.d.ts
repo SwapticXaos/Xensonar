@@ -50,6 +50,14 @@ interface ParentNode {
 interface Element {
   closest(selectors: string): HTMLElement | null;
 }
+/** An event can also come from the window or the document: those have no `closest`. */
+interface EventTarget {
+  closest?(selectors: string): HTMLElement | null;
+}
+interface Window {
+  /** Worker code is part of the same files: there the second argument is the transfer list. */
+  postMessage(message: any, transfer: Transferable[]): void;
+}
 /** Set on errors that carry more than a message. */
 interface Error {
   code?: any;
@@ -58,7 +66,7 @@ interface Error {
   materialId?: string;
 }
 interface MediaRecorder {
-  __xenInputChannelCount?: number;
+  __xenInputChannelCount?: number | null;
 }
 interface KeyboardEvent {
   /** Key position of a hardware keyboard that plays through this event. */

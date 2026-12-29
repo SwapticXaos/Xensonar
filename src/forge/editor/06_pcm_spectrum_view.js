@@ -5,6 +5,7 @@
 function observeForgePreviewPCM(engine,receive) {
  const original=engine.playBufferInternal;
  let open=true;
+ /** @this {any} */
  function observed(...args) {
   const result=Reflect.apply(original,this,args);
   // Return the very same value/promise. A broken display must never fail playback.

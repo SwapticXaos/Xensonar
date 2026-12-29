@@ -413,10 +413,10 @@ function ForgePCMSpectrumOwner({ frame }) {
       __F352Session
     ])
       removers.push(store.subscribe(invalidate));
-    for (const [chunkId, getStore] of [
+    for (const [chunkId, getStore] of /** @type {[chunkId: string, getStore: () => any][]} */ ([
       ["forge-fractalia", () => __Fractalia],
       ["forge-emilia", () => __Emilia]
-    ]) {
+    ])) {
       let unsub = null;
       const off = __xenLazyRuntime.onLoad("chunk", chunkId, () => {
         if (alive) unsub = getStore().subscribe(invalidate);
@@ -1875,8 +1875,8 @@ function e4e({
         selectionResize,
         fixedRatio: selectionResize
           ? selectionResize === "selection-left"
-            ? selection.end
-            : selection.start
+            ? /** @type {NonNullable<typeof selection>} */ (selection).end
+            : /** @type {NonNullable<typeof selection>} */ (selection).start
           : 0,
         select: !A.altKey && !selectionResize && E === "move",
         startRatio: w.width ? R / w.width : 0,

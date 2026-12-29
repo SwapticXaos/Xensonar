@@ -224,7 +224,7 @@ function __f35636DualDSPFactoryAligned(){
           power[k]+=m*m;parts[k]+=edge;if(m>domMag[k]){domMag[k]=m;domIF[k]=tif[k];domPhase[k]=tph[k];}if(crossed)reset[k]=1;}
       }
       // Remainder: the same moment of its donor (timeline of the first link), filling exactly what the links leave open.
-      const remC=remA&&firstPos?cursor(remA,firstPos[remSlot]):null;
+      const remC=remA&&firstPos?cursor(remA,firstPos[/** @type {'A' | 'B'} */ (remSlot)]):null;
       for(let k=1;k<BINS-1;k++){let m=parts[k]>1e-9?Math.sqrt(power[k]/Math.max(1,parts[k])):0;
         if(remC){const cov=Math.min(1,parts[k]),hz=k*SR/N,lr=logAt(remC,hz);if(lr!=null&&cov<1){const rm=Math.exp(lr)*(1-cov);m=Math.sqrt(m*m+rm*rm);if(rm>domMag[k]){const src=ifAt(remC,hz);domMag[k]=rm;domIF[k]=src?src.hz:hz;domPhase[k]=src?src.phase:0;}}}
         mag[k]=m;}

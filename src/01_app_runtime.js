@@ -652,7 +652,7 @@ function __f35612RecordStore(dbName, errors = {}) {
       const worker=packed&&__f35612PutWorkerGet();
       if(!worker)return write([row], []);
       const seq=++__f35612PutSeq;
-      const reply=await new Promise(resolve=>{__f35612PutWaits.set(seq,resolve);try{worker.postMessage({seq,dbName,row:packed.row},packed.transfer)}catch(error){__f35612PutWaits.delete(seq);resolve({infra:String(error)})}});
+      const reply=await new Promise(resolve=>{__f35612PutWaits.set(seq,resolve);try{worker.postMessage({seq,dbName,row:/** @type {NonNullable<typeof packed>} */ (packed).row},/** @type {NonNullable<typeof packed>} */ (packed).transfer)}catch(error){__f35612PutWaits.delete(seq);resolve({infra:String(error)})}});
       if(reply.ok)return;
       if(reply.infra)return write([row], []);
       const error=typeof DOMException!=='undefined'?new DOMException(reply.error?.message||'put failed',reply.error?.name||'Error'):new Error(reply.error?.message);
@@ -665,6 +665,7 @@ function __f35612RecordStore(dbName, errors = {}) {
 // F3_39 control-side Wave renderer. Fixed records and existing C11 host only.
 // All cold preparation is coalesced per AudioContext, outside an attack.
 const __wave39Banks = new WeakMap();
+/** @type {readonly any[]} */
 const __wave39Empty = Object.freeze([]);
 const __wave39GradientCache = [];
 function __wave39Bank(ctx) {

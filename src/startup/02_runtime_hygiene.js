@@ -58,13 +58,13 @@ function __xenRunBlobWorker({code,payload,transfer=[],signal,timeoutMs=240000,ti
     url=URL.createObjectURL(new Blob([fullCode],{type:'text/javascript'}));
     worker=name?new Worker(url,{name}):new Worker(url);
    }
-   worker.onmessage=({data})=>{
+   /** @type {Worker} */ (worker).onmessage=({data})=>{
     if(!data)return;
     if(data.error)done(Error(data.error));
     else if(data.result!==undefined)done(null,data.result);
     else if(Number.isFinite(data.progress)&&typeof onProgress==='function')onProgress(data.progress);
    };
-   worker.onerror=event=>{
+   /** @type {Worker} */ (worker).onerror=event=>{
     const msg=event?.message||errorMessage;
     __xenRuntimeTelemetry.workerLoadFailures+=1;
     __xenRuntimeTelemetry.lastWorkerError=String(msg);
@@ -72,7 +72,7 @@ function __xenRunBlobWorker({code,payload,transfer=[],signal,timeoutMs=240000,ti
    };
    signal?.addEventListener('abort',abort,{once:true});
    if(Number.isFinite(timeoutMs)&&timeoutMs>0)timer=setTimeout(()=>done(Error(timeoutMessage)),timeoutMs);
-   worker.postMessage(payload,transfer);
+   /** @type {Worker} */ (worker).postMessage(payload,transfer);
   }catch(error){
    __xenRuntimeTelemetry.workerLoadFailures+=1;
    __xenRuntimeTelemetry.lastWorkerError=error instanceof Error?error.message:String(error);

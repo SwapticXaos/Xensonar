@@ -286,7 +286,7 @@ async function __f52FinishStaticDrumEQ(buffer, tasks, signal) {
   // One non-realtime EQ render at a time across preview/export/recording.
   // This prevents competing PCM-filter workers from saturating the CPU.
   const previous = __f52StaticDrumEQTail;
-  let release;
+  let release = /** @type {(value?: any) => void} */ (() => {});
   __f52StaticDrumEQTail = new Promise((resolve) => {
     release = resolve;
   });
@@ -1552,7 +1552,6 @@ async function $fe(e) {
     __xenBindMaterialPitch(pitchNode, n.id);
   }
   if (
-    __XenTimeStablePitch.ensure &&
     typeof globalThis !== "undefined" &&
     globalThis.__XEN_LANE_PITCH_DIAGNOSTICS__
   ) {
@@ -1992,7 +1991,7 @@ function Jfe({
   a = __XenLiveTempo.followKey(a);
   // Ordinary mixing controls must not own the loop source or its beat phase.
   // Update synchronously so an asynchronous decoder takes the newest target.
-  const voice = __XenMaterialVoiceMix.get(r?.id, voiceMix);
+  const voice = __XenMaterialVoiceMix.get(r?.id, /** @type {any} */ (voiceMix));
   const editVersion = __XenRackLiveBarEdits.version(r?.id);
   const pitchVersion = __XenMaterialPitchVariants.version(r?.id);
   const value = muted ? 0 : i * headroom;

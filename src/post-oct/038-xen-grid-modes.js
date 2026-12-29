@@ -722,7 +722,7 @@ globalThis.__XenLiveGrid = Object.freeze({
     if (typeof __NodalBallGrid === "undefined" || !__NodalBallGrid.params?.()) return false;
     if (tuning) __NodalBallGrid.changeTuning(tuning);
     if (mode) __NodalBallGrid.changeMode(mode);
-    if (rootHz > 0) __NodalBallGrid.update({ gridBase: rootHz });
+    if (/** @type {number} */ (rootHz) > 0) __NodalBallGrid.update({ gridBase: rootHz });
     return true;
   }
 });

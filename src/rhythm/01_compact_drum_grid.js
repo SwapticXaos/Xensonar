@@ -339,11 +339,11 @@ function __f52EQView(rawEq, rate = 48000) {
   // response. Merely opening its editor never changes either its sound or data.
   const editor = __f52EQEditor(eq);
   const coefficients = __f52EQActive(eq)
-    ? [
+    ? /** @type {[type: string, hz: number, db: number][]} */ ([
         ["low", 160, eq.lowDb],
         ["peak", 1000, eq.midDb],
         ["high", 5000, eq.highDb]
-      ]
+      ])
         .filter(([, , db]) => Math.abs(db) > 1e-6)
         .map(([type, hz, db]) => __f52EQCoefficients(type, hz, db, sampleRate))
     : [];
@@ -1807,7 +1807,7 @@ function __mlCompactDrumGrid() {
                     ...Array.from({ length: steps }, (_, i) => {
                       const amount = grid.laneSteps[lane]?.[i] || 0;
                       const hitOffset = __f52HitVisualOffset(grid, lane, i);
-                      const prog = amount > 0 ? grid.stepPrograms?.[lane]?.[i] : null;
+                      const prog = /** @type {any} */ (amount > 0 ? grid.stepPrograms?.[lane]?.[i] : null);
                       const ratch = prog?.ratchet > 1 ? Math.round(prog.ratchet) : 1,
                         hasFlam = (prog?.flam || 0) > 0.01;
                       const badge =
@@ -2298,7 +2298,7 @@ function pce({
                           children: e.map((T, _) => {
                             const G = !newDraft && t?.id === T.id,
                               j = PS(r),
-                              N = j?.entryId === T.id && j.operation === "swap" && n && n !== T.id,
+                              N = j?.entryId === T.id && j?.operation === "swap" && n && n !== T.id,
                               W = F.has(T.id) && n && n !== T.id;
                             return u.jsx(
                               "div",

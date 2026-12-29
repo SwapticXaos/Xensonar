@@ -102,7 +102,7 @@ const __F35640OfflineJob = (() => {
           if (message.error) {
             finish(message.name === 'AbortError' ? new DOMException(message.error,'AbortError') : Error(message.error)); return;
           }
-          const value = decode(message);
+          const value = /** @type {(message: any) => any} */ (decode)(message);
           if (!cancelled()) finish(null, value);
         } catch (error) { finish(error); }
       };

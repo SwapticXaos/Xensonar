@@ -850,8 +850,7 @@ function vFe(e, t) {
   if (Array.isArray(e))
     return new Float32Array(e.filter((n) => typeof n == "number" && Number.isFinite(n)));
   if (vt(e)) {
-    const n = Object.entries(e)
-      .map(([r, a]) => [Number(r), a])
+    const n = /** @type {[index: number, value: number][]} */ (Object.entries(e).map(([r, a]) => [Number(r), a]))
       .filter(
         ([r, a]) => Number.isInteger(r) && r >= 0 && typeof a == "number" && Number.isFinite(a)
       )

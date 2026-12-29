@@ -99,7 +99,7 @@ var __XenDrumSessionWorkspace=(()=>{
     }
    }
   },
-  restore(value,{sessionId:id=null,allowLegacy=false}={}){
+  restore(value,{sessionId:id=/** @type {string | null} */ (null),allowLegacy=false}={}){
    const row=__xenDrumWorkspaceSafe(value),machine=__mlSharedDrumMachine;
    restorePhase=true;
    try{

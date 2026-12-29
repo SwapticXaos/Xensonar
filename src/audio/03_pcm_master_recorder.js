@@ -27,7 +27,7 @@ function __xenMasterPcmWorkletModule() {
     emit() {
       if (!this.position) return;
       // Transfer the backing buffer; browser needn't clone the PCM samples.
-      const data=this.block.buffer;
+      const data=/** @type {Float32Array} */ (this.block).buffer;
       this.port.postMessage({kind:'chunk', frames:this.position,firstFrame:this.firstFrame,lastFrame:this.expectedFrame,frameGaps:this.frameGaps,firstGapFrame:this.firstGapFrame,gaps:this.gaps,missingFrames:this.missingFrames,overlapFrames:this.overlapFrames, data}, [data]);
       this.block=this.pool.pop()||null;
       this.position = 0;
@@ -97,7 +97,7 @@ function __xenPcmModuleReady(ctx) {
   ready.catch(() => { if (__xenPcmModuleByContext.get(ctx) === ready) __xenPcmModuleByContext.delete(ctx); });
   return ready;
 }
-async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,captureStatus=__XenPcmCaptureStatus,longSessionSink=null,/** @type {import('../ts/live/recording').PcmSpilloverOptions | null} */ spilloverOptions=null) {
+async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,/** @type {Record<string, any>} */ captureStatus=__XenPcmCaptureStatus,longSessionSink=null,/** @type {import('../ts/live/recording').PcmSpilloverOptions | null} */ spilloverOptions=null) {
   if (!ctx?.audioWorklet?.addModule || typeof AudioWorkletNode !== 'function'
       || (!directTap && (!ctx.createMediaStreamSource || !captureStream?.getAudioTracks?.().length)))
     throw Error('Native PCM capture is not supported by this browser.');
@@ -211,7 +211,7 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,c
           while(eventIndex<events.length&&events[eventIndex].sampleIndex===inputIndex){
             deltaSum+=events[eventIndex].delta;eventIndex++;
           }
-          const dst=first+inputIndex+deltaSum-startFrame;
+          const dst=/** @type {any} */ (first)+inputIndex+deltaSum-startFrame;
           if(dst>=0&&dst<count){
             if(!coverage[dst]){left[dst]=samples[j];right[dst]=samples[j+1];coverage[dst]=1;covered++;}
             else duplicateFrames++;
@@ -243,9 +243,9 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,c
     if (spilloverStarted || activeSink || aborted) return;
     spilloverStarted = true;
     recorder.__xenSpilledToDisk = true;
-    try { spilloverOptions.onSpilloverStart?.(); } catch {}
+    try { /** @type {NonNullable<typeof spilloverOptions>} */ (spilloverOptions).onSpilloverStart?.(); } catch {}
     spilloverPromise = (async () => {
-      const sink = await spilloverOptions.createSink(ctx.sampleRate);
+      const sink = await /** @type {NonNullable<typeof spilloverOptions>} */ (spilloverOptions).createSink(ctx.sampleRate);
       if (aborted) { await sink.discard().catch(()=>{}); return null; }
       // Drain all accumulated RAM chunks in exact FIFO order while live worklet chunks
       // continue pushing to the back of recorder.chunks. Release each chunk immediately.
@@ -253,7 +253,7 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,c
       while (head < recorder.chunks.length) {
         if (aborted) { await sink.discard().catch(()=>{}); return null; }
         const pcm = recorder.chunks[head];
-        recorder.chunks[head] = null;
+        recorder.chunks[head] = /** @type {any} */ (null);
         head++;
         if (pcm && pcm.byteLength > 0) {
           if (typeof sink.waitForQueueBelow === 'function') {
@@ -267,11 +267,11 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,c
       recorder.chunks = [];
       activeSink = sink;
       recorder.__xenLongSessionSink = sink;
-      try { spilloverOptions.onSpilloverComplete?.(sink); } catch {}
+      try { /** @type {NonNullable<typeof spilloverOptions>} */ (spilloverOptions).onSpilloverComplete?.(sink); } catch {}
       return sink;
     })().catch(err => {
       spilloverError = err;
-      try { spilloverOptions.onSpilloverError?.(err); } catch {}
+      try { /** @type {NonNullable<typeof spilloverOptions>} */ (spilloverOptions).onSpilloverError?.(err); } catch {}
       if (!finished) fail(err);
       return null;
     });
@@ -298,7 +298,7 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,c
         if(recorder.onstop)recorder.onstop();else recorder.release();
       })().catch(error => {
         captureStatus.state='error';
-        recorder.onerror?.({error});
+        /** @type {any} */ (recorder).onerror?.({error});
       });
       return;
     }
@@ -312,7 +312,7 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,c
     recorder.chunks=[];
     if(activeSink)void activeSink.finish(true).catch(()=>{});
     else if(spilloverPromise)void spilloverPromise.then(s=>s?.finish(true).catch(()=>{})).catch(()=>{});
-    recorder.onerror?.({error});
+    /** @type {any} */ (recorder).onerror?.({error});
   }
   worklet.port.onmessage = event => {
     if (finished) return;

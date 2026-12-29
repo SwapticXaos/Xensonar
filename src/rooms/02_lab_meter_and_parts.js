@@ -476,7 +476,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
  const isActive=p=>!!fr&&Math.abs(fr.startSec-p.loopStartSec)<.02&&Math.abs(fr.startSec+fr.durationSec-p.loopEndSec)<.02;
  const infoBase=p=>p.segmentsPerBar>1?`${E.displayName(p)} · ${clock(p.startSec)}–${clock(p.endSec)} · ${p.bars} bars × ${p.segmentsPerBar}${(p.groups??(p.ownMeter?null:r?.groups))?' ('+(p.groups??r.groups).join('+')+')':''} = ${p.segments} counts · ${p.bpm.toFixed(2)} BPM${p.ownMeter?' · own meter':''}${p.edited?' · edited':''}`:`${E.displayName(p)} · ${clock(p.startSec)}–${clock(p.endSec)} · no clear meter: 1 bar, 1 count`;
  /* what else a return changed against the part it refers to: length, meter */
- const differences=p=>{const r=__XenTs_songStructure.describePartReturn(shown,p);return r?.isReturn?__XenTs_songStructure.returnDifferences(r,E.displayName(shown[r.returnsFromIndex])):''};
+ const differences=p=>{const r=__XenTs_songStructure.describePartReturn(shown,p);return r?.isReturn?__XenTs_songStructure.returnDifferences(r,E.displayName(shown[/** @type {number} */ (r.returnsFromIndex)])):''};
  const info=p=>{const k=keyOf(p),t=E.tonalFor(asset,p),ag=__xenTonalAgreement(k,t);
   const other=!p.parent&&k&&k.clarity!=='unclear'?shown.find(q=>q!==p&&q.label===p.label&&(()=>{const k2=keyOf(q);return k2&&k2.clarity!=='unclear'&&k2.pc!==k.pc&&__xenSongParts.keyDistance(k,k2)>=2})()):null;
   const rel=p.parent?'':[E.relationText(p,shown),differences(p)].filter(Boolean).join(', ');

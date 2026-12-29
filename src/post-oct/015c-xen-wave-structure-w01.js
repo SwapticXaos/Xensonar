@@ -230,8 +230,8 @@
             const rr = 0.5 * (zi + vi);
             const ri = -0.5 * (zr - vr);
             const mr = Math.hypot(rr, ri);
-            mR[k] = mr;
-            pR[k] = Math.atan2(ri, rr);
+            /** @type {Float32Array} */ (mR)[k] = mr;
+            /** @type {Float32Array} */ (pR)[k] = Math.atan2(ri, rr);
             rM[k] = Math.sqrt(0.5 * (ml * ml + mr * mr));
           } else {
             rM[k] = ml;
@@ -240,8 +240,8 @@
         magL[m] = mL;
         phL[m] = pL;
         if (x1) {
-          magR[m] = mR;
-          phR[m] = pR;
+          /** @type {any[]} */ (magR)[m] = mR;
+          /** @type {any[]} */ (phR)[m] = pR;
         }
         refMag[m] = rM;
       }
@@ -762,14 +762,14 @@
 
     // All coordinates are fractions of the exact mask, including partial
     // bars. Keep line positions separate from the per-bar edit indices.
-    function structureTiming({start,end,meta,grid,snap,choice='auto',steps='auto',shortest=end-start}){
+    function structureTiming({start,end,meta,grid,snap,choice='auto',/** @type {number | string} */ steps='auto',shortest=end-start}){
       const duration=end-start;
       const tracked=choice==='auto'&&(snap==='beat'||(snap==='bar'&&grid?.mixed))&&grid?.segments?.length>=2;
       const manual=Number(choice)>0;
       const free=choice==='free'||choice==='auto'&&(!tracked&&(snap==='off'||!(meta?.bars>0)));
       const counts=Math.max(1,Math.round(Number(tracked?grid.segmentsPerBar:meta?.guideSegments||meta?.beatsPerBar)||1));
       const autoSteps=steps==='auto';
-      if(autoSteps)steps=manual?16:counts*(counts<=4?4:counts<=8?2:1);
+      if(autoSteps)steps=/** @type {any} */ (manual?16:counts*(counts<=4?4:counts<=8?2:1));
       const bars=[0],ticks=[0],labels=[],edges=[0],starts=[];
       const epsilon=Math.max(1e-6,1/(8000*shortest));
       const inside=x=>x>epsilon&&x<1-epsilon;
@@ -817,7 +817,7 @@
         const partial=Math.abs(fraction-1)>.0001;
         const amount=Math.round(fraction*width*100)/100;
         labels.push(free?'Free':partial?amount+' ct':'B'+(i+1));
-        const count=free?Math.max(1,Math.round(duration/.12)):Math.max(1,Math.round(density*fraction));
+        const count=free?Math.max(1,Math.round(duration/.12)):Math.max(1,Math.round(/** @type {number} */ (density)*fraction));
         const parts=Math.min(count,Math.max(1,Math.floor(limit*(b-a))),Math.max(1,Math.min(Math.round(b*budget)-(edges.length-1),budget-(edges.length-1)-(bars.length-i-2))));
         const firstBeat=tracked?beatAt(a):0;
         for(let j=1;j<parts;j++){
@@ -827,7 +827,7 @@
             const k=Math.max(0,Math.min(times.length-2,Math.floor(p)));
             x=(lerp(times[k],times[k+1],p-k)-start)/duration;
           }
-          if(x-edges.at(-1)>=.022/shortest&&b-x>=.022/shortest)edges.push(x);
+          if(x-/** @type {number} */ (edges.at(-1))>=.022/shortest&&b-x>=.022/shortest)edges.push(x);
         }
         edges.push(b);
       }
@@ -954,7 +954,7 @@
        steps.push({a,b,level,note,bright,attack:front/(power+1e-14)});
        maximum=Math.max(maximum,level);
       }
-      const active=steps.filter(s=>s.level>maximum*.018);
+      const active=/** @type {import('../ts/wave/waveStructure').GroupedStep[]} */ (steps.filter(s=>s.level>maximum*.018));
       if(!active.length)throw Error('Could not find active steps.');
       for(const key of ['note','bright']){
        const list=active.filter(s=>key!=='note'||s.note);
@@ -992,7 +992,7 @@
      for(let i=0;i<cells;i++){
       if(starts&&i===starts[group+1])group++;
       const mode=barModes[starts?group:Math.floor(i*barModes.length/cells)]||defaultMode;
-      const s=/** @type {import('../ts/wave/waveStructure').RhythmStep} */ (from.steps[i]),a=at(i),b=i===cells-1?length:at(i+1);
+      const s=/** @type {import('../ts/wave/waveStructure').GroupedStep} */ (from.steps[i]),a=at(i),b=i===cells-1?length:at(i+1);
       const entry={a,b,guideStart:s.a,guideEnd:s.b,mode,level:s.level,index:-1,repeats:1,reverse:false};
       plan.push(entry);
       if(s.rest)continue;
@@ -1245,12 +1245,12 @@
       const n=target[0].length,C=target.length;
       const copy=normalizeChannels(blueprint,opts.blueprintSampleRate||sr,sr);
       const guide=opts.swap?target:copy;
-      const base=ex.original?{channels:opts.swap?target.map((_,c)=>{
+      const base=/** @type {{ channels: Float32Array[]; stats: { plan?: any; [figure: string]: any } }} */ (ex.original?{channels:opts.swap?target.map((_,c)=>{
         const x=copy[Math.min(c,copy.length-1)];
         const y=new Float32Array(n);
         for(let i=0;i<n;i++)y[i]=x[i%x.length];
         return y;
-      }):target,stats:{}}:renderBase(target,copy,sr,{...opts,blueprintSampleRate:sr,mix:1,edgeBlend:false},p=>progress?.(.64*p));
+      }):target,stats:{}}:renderBase(target,copy,sr,{...opts,blueprintSampleRate:sr,mix:1,edgeBlend:false},p=>progress?.(.64*p)));
       const x=base.channels,output=x.map(()=>new Float32Array(n));
       const g=performanceFrames(guide,sr,melody||bends),t=performanceFrames(x,sr,melody||bends);
       // A robust local pitch centre separates vibrato and small scoops
@@ -1574,13 +1574,13 @@
 
         const mAL = stftA.magL[m];
         const pAL = stftA.phL[m];
-        const mAR = C > 1 ? stftA.magR[m] : mAL;
-        const pAR = C > 1 ? stftA.phR[m] : pAL;
+        const mAR = C > 1 ? /** @type {NonNullable<typeof stftA.magR>} */ (stftA.magR)[m] : mAL;
+        const pAR = C > 1 ? /** @type {NonNullable<typeof stftA.phR>} */ (stftA.phR)[m] : pAL;
         const tonA = structA.tonal[m];
 
         const mBL = stftB.magL[bm0];
         const pBL = stftB.phL[bm0];
-        const mBR = stftB.C > 1 ? stftB.magR[bm0] : mBL;
+        const mBR = stftB.C > 1 ? /** @type {NonNullable<typeof stftB.magR>} */ (stftB.magR)[bm0] : mBL;
         const tonB = structB.tonal[bm0];
         const refB = stftB.refMag[bm0];
 
@@ -2110,7 +2110,7 @@
   }
 
   const api = createWaveStructure();
-  global.__XenWaveStructureDSP = Object.freeze({
+  /** @type {any} */ (global).__XenWaveStructureDSP = Object.freeze({
     ...api,
     factory: createWaveStructure,
     workerSource() {

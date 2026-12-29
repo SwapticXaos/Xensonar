@@ -93,7 +93,7 @@ function Q9(e) {
     swing: clampNum(e.grooveSwing ?? Kn.swing, 0, 1),
     pan: Kn.pan,
     decayScale: __f48RackParams.drumDecay,
-    chokeGroup: Kn.chokeGroup
+    chokeGroup: /** @type {'hat' | 'none'} */ (Kn.chokeGroup)
   };
 }
 function EPe(e) {
@@ -1818,9 +1818,9 @@ const eIe = (e) => {
           stepDurationSec: l.stepDurationSec,
           drumLevel: l.drumLevel,
           drumStyle: l.drumStyle,
-          runtimeGlobalKit: live.kit || l.drumKit,
-          laneKitOverrides: live.laneKitOverrides || l.drumLaneKitOverrides,
-          laneSettings: live.laneSettings || {}
+          runtimeGlobalKit: /** @type {NonNullable<typeof live>} */ (live).kit || l.drumKit,
+          laneKitOverrides: /** @type {NonNullable<typeof live>} */ (live).laneKitOverrides || l.drumLaneKitOverrides,
+          laneSettings: /** @type {NonNullable<typeof live>} */ (live).laneSettings || {}
         });
         return;
       case "inactive":

@@ -29,7 +29,7 @@ function __drumPumpBodies() {
       setTimeout(run, 40);
       return;
     }
-    const [ticket, job] = __drumBodyQueue.entries().next().value;
+    const [ticket, job] = /** @type {[any, any]} */ (__drumBodyQueue.entries().next().value);
     __drumBodyQueue.delete(ticket);
     try {
       if (job.ctx.state !== "closed") await job.build();

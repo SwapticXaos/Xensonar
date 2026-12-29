@@ -40,7 +40,7 @@
   if(this.activeWorkspace==='scratch')this.changeWorkspace('project');
   this.paint?.unmount();this.toolbarObserver?.disconnect();this.toolbarObserver=null;this.scratchResizeObserver?.disconnect();this.scratchResizeObserver=null;if(this.scratchResizeFrame){root.cancelAnimationFrame?.(this.scratchResizeFrame);this.scratchResizeFrame=0}this.overlay?.remove();this.overlay=null;this.dialog=null;this.goldenMoveGroup=null;this.viewGroup=null;this.viewProfileSelect=null;this.rangeControls=null;this.rangeGroup=null;this.rangeIcon=null;this.rangeUnitToggle=null;this.rangeEndUnitToggle=null;this.rangeExpandGroup=null;for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas,this.meterCanvas])if(canvas)delete canvas.dataset.xweHoverHit;this.hoverChannelLabel=null;
   if(wasOpen)root.dispatchEvent(new CustomEvent('xensonar:wave-editor-visibility',{detail:{open:false}}));
-  if(wasOpen){globalThis.__XenForgeRawGain?.setMode('volume');this.setEnabled(false);this.previousFocus?.focus?.({preventScroll:true})}
+  if(wasOpen){globalThis.__XenForgeRawGain?.setMode('volume');this.setEnabled(false);/** @type {HTMLElement | null} */ (this.previousFocus)?.focus?.({preventScroll:true})}
  }
 
  closeMixPane(){this.mixPopover?.remove();this.mixPopover=null}
@@ -423,7 +423,7 @@
  field(parent,label,type,value,attrs={}){const row=$('label',{class:'xwe-field'},label),input=$('input',{type,'aria-label':label,...attrs});if(type==='checkbox')input.checked=value;else input.value=value;row.append(input);parent.append(row);return input}
  refresh(rebuild=true,redrawScratch=true){if(!this.overlay)return;if(redrawScratch)this.drawScratchpad();
   if(this.channelConvertButton){const mono=this.doc?.channels?.length===1;this.channelConvertButton.textContent=mono?'Mono':'Stereo';this.channelConvertButton.disabled=!mono;this.channelConvertButton.setAttribute('aria-label',mono?'Convert Mono to Stereo':'Stereo source');this.channelConvertButton.title=mono?'Click to convert Mono to Stereo (copy channel; preserve amplitude; Undo supported)':'Already stereo (two original or edited channels)';}
- this.channelModes?.querySelectorAll('[data-xwe-channel-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweChannelMode===this.channel)));if(this.undoApplyButton)this.undoApplyButton.disabled=!this.canUndoDocument();if(this.redoButton)this.redoButton.disabled=!(this.paint?.redoStack?.length||this.doc?.history?.future?.length);this.syncRangeInputs(false);if(rebuild){this.drawChain();this.drawParameters();this.requestMorphRefresh()}this.syncMixPaneTarget();this.syncStructureClipboard?.();this.syncSendPopover();this.syncExportUI?.();this.setStatus(this.status);this.scheduleFxLayout();this.paint?.requestDraw?.()}
+ this.channelModes?.querySelectorAll('[data-xwe-channel-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweChannelMode===this.channel)));if(this.undoApplyButton)this.undoApplyButton.disabled=!this.canUndoDocument();if(this.redoButton)this.redoButton.disabled=!(this.paint?.redoStack?.length||this.doc?.history?.future?.length);this.syncRangeInputs();if(rebuild){this.drawChain();this.drawParameters();this.requestMorphRefresh()}this.syncMixPaneTarget();this.syncStructureClipboard?.();this.syncSendPopover();this.syncExportUI?.();this.setStatus(this.status);this.scheduleFxLayout();this.paint?.requestDraw?.()}
  applySelection(){
   this.syncFxTargetsToSelection();
   const selection=this.doc.selection;
@@ -507,12 +507,12 @@
    svg.innerHTML=kind.startsWith('zoom')?'<circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 6 6"/>'+(kind==='zoom-in'?'<path d="M10 7v6M7 10h6"/>':'<path d="M7 10h6"/>'):(kind==='pan-left'?'<path d="m15 5-8 7 8 7"/>':'<path d="m9 5 8 7-8 7"/>');
    return svg;
   };
-  for(const [kind,label,callback] of [
+  for(const [kind,label,callback] of /** @type {[kind: string, label: string, callback: () => void][]} */ ([
    ['zoom-in','Zoom in blue viewport · magnifier +',()=>this.zoomBlueViewport(1)],
    ['zoom-out','Zoom out blue viewport · magnifier −',()=>this.zoomBlueViewport(-1)],
    ['pan-left','Move blue viewport left · hold for gentle acceleration',()=>this.panBlueViewport(-1)],
    ['pan-right','Move blue viewport right · hold for gentle acceleration',()=>this.panBlueViewport(1)]
-  ]){
+  ])){
    const control=button('',()=>{if(kind.startsWith('zoom'))callback();else if(!control.__navPointerClick)callback();control.__navPointerClick=false},{type:'button',class:'xwe-view-control','data-xwe-view':kind,'aria-label':label,title:label});
    control.append(icon(kind));
    if(kind.startsWith('pan')){
@@ -687,7 +687,7 @@
     'aria-label':edge==='start'?'Start sec':'End sec','data-xwe-range-field':edge,title:hint
    });
    const ctrl={edge,display,activeDigit:0,spec:/** @type {any} */ (null),text:''};
-   this.rangeControls[edge]=ctrl;
+   /** @type {NonNullable<typeof this.rangeControls>} */ (this.rangeControls)[edge]=ctrl;
    display.addEventListener('pointerdown',ev=>{
     if(ev.button!==0)return;
     ev.preventDefault();

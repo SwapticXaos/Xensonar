@@ -353,7 +353,7 @@ const __XenEntrophonSongConfig = Object.freeze({
   restore(value) {
     const next = __XenEntrophonSongConfig.normalize(value);
     Iw();
-    rc = next.configs;
+    rc = /** @type {any} */ (next.configs);
     for (const surface of ["wave", "particle", "spectral"])
       __entPreparedConfig(rc[surface], surface);
     cG();

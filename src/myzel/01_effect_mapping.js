@@ -304,7 +304,7 @@ function __xenPrefixFilterGroups(groups, query) {
         entries: group.entries.filter((item) => {
           const label = String(item.label || "").toLowerCase();
           const category = label.split(" · ").at(-1);
-          return groupMatch || label.startsWith(prefix) || category.startsWith(prefix);
+          return groupMatch || label.startsWith(prefix) || category?.startsWith(prefix);
         })
       };
     })

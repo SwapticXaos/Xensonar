@@ -57,7 +57,7 @@ Lazy room chunks such as `js-019-xen-room-lab` and `js-018-xen-room-canonical` c
 - Give data that crosses a function boundary a name: an interface in the `.d.ts` file of its area (map: `docs/ARCHITECTURE.md`, TS-APP-02), used as `/** @type {import('../ts/<area>/<file>').Name} */`.
   - Put the comment on the line above a declaration or directly before the name: `let /** @type {T | null} */ x = null;`. Before a `let` in the middle of a line, or inside `for (const … of …)`, TypeScript ignores it; there, cast the list: `of /** @type {T[]} */ (list)`.
   - A cast `/** @type {T} */ (value)` says that the caller guarantees it. Do not cast a possible `null` away without looking whether it can happen.
-  - `node tools/typecheck_app.cjs --list <text>` shows what is still open; after fixing findings run it with `--write-baseline`.
+  - `node tools/typecheck_app.cjs --list <text>` names every finding. The baseline is empty: fix a new finding or type it, do not add it to the baseline.
 - Always register any new file in `source-manifest.json` and run:
   ```bash
   node --test tests/room_scope_integrity.test.cjs

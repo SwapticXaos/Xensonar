@@ -94,7 +94,7 @@ var __mlSharedDrumMachine={snapshot:/** @type {import('../ts/live/drumMachine').
      this.liveEdit=null;this.resetHistory();
      if(!previous){
        const draft=__XenDrumSessionWorkspace.legacyBootDraft(next);
-       if(draft)this.liveEdit=draft;
+       if(draft)this.liveEdit=/** @type {any} */ (draft);
      }
      __f351SaveDraft('drum',this.liveEdit?{source:__f351DrumSource(next),edit:__f350CloneDrumEdit(this.liveEdit)}:null);
    }

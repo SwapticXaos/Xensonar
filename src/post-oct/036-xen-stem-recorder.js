@@ -16,7 +16,9 @@ function __xenStemsWorkletModule(){
       super();
       const op=options.processorOptions||{};
       this.n=Math.max(1,op.stems|0);this.fpc=8192;this.max=op.maxFrames>0?op.maxFrames:Infinity;
-      this.pools=[];/** @type {Float32Array[]} */ this.blocks=[];
+      this.pools=[];
+      /** One open block per stem; null until a buffer comes back. @type {(Float32Array | null | undefined)[]} */
+      this.blocks=[];
       for(let s=0;s<this.n;s++){const a=[];for(let k=0;k<8;k++)a.push(new Float32Array(this.fpc*2));this.blocks.push(a.pop());this.pools.push(a)}
       this.peaks=new Float32Array(this.n);
       this.pos=0;this.running=false;this.start=0;this.end=Infinity;this.captured=0;this.first=-1;this.expected=-1;this.gaps=0;this.missing=0;this.dead=false;
@@ -35,7 +37,7 @@ function __xenStemsWorkletModule(){
     }
     emit(){
       if(!this.pos)return true;
-      for(let s=0;s<this.n;s++){const d=this.blocks[s].buffer;this.port.postMessage({kind:'chunk',stem:s,frames:this.pos,data:d},[d]);this.blocks[s]=null}
+      for(let s=0;s<this.n;s++){const d=/** @type {Float32Array} */ (this.blocks[s]).buffer;this.port.postMessage({kind:'chunk',stem:s,frames:this.pos,data:d},[d]);this.blocks[s]=null}
       this.pos=0;
       return this.refill();
     }
@@ -59,7 +61,7 @@ function __xenStemsWorkletModule(){
           const inp=inputs[s],L=inp&&inp[0],R=inp&&(inp[1]||inp[0]);
           let l=L?L[i]:0,r=R?R[i]:0;
           if(l!==l)l=0;if(r!==r)r=0;
-          const blk=this.blocks[s];blk[at]=l;blk[at+1]=r;
+          const blk=/** @type {Float32Array} */ (this.blocks[s]);blk[at]=l;blk[at+1]=r;
           const al=l<0?-l:l,ar=r<0?-r:r,pk=al>ar?al:ar;if(pk>this.peaks[s])this.peaks[s]=pk;
         }
         this.pos++;this.captured++;

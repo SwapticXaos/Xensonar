@@ -53,6 +53,7 @@ const kne = () => ({ ...RS(), preparing: M0 !== null });
 function WF(e, t) {
   return t ? pne(e.length, e.numberOfChannels, e.sampleRate) : e.length * e.numberOfChannels * 4;
 }
+/** @type {{ state: string; reason: string | null; session: number; asset: any; token: any }} */
 let w0 = { state: "stopped", reason: null, session: 0, asset: null, token: null };
 const Pne = () => !0,
   Ine = 64,
@@ -381,7 +382,7 @@ class a6 {
       this.watchdog("missing-pcm-receipt"),
       (this.bankSubmitted = !0));
     try {
-      this.node.port.postMessage(
+      /** @type {AudioWorkletNode} */ (this.node).port.postMessage(
         {
           type: "load",
           session: this.session,
@@ -423,7 +424,7 @@ class a6 {
       : ((this.lastProgram = t),
         (this.firstWindowSec = n),
         (this.destination = r),
-        this.node.connect(r),
+        /** @type {AudioWorkletNode} */ (this.node).connect(r),
         this.status("arming"),
         this.watchdog("missing-arm-receipt"),
         this.send({ type: "arm", program: t, firstWindowSec: n, sequence: ++this.sequence }),
@@ -1073,13 +1074,13 @@ class Are {
     (this.clearTimer(), (this.timer = setTimeout(() => this.fail(t), n)));
   }
   send(t, n = []) {
-    this.node.port.postMessage({ ...t, session: this.session }, n);
+    /** @type {AudioWorkletNode} */ (this.node).port.postMessage({ ...t, session: this.session }, n);
   }
   finishClaim(t) {
     const n = this.claims.get(t);
     if (n) {
       (this.claims.delete(t), (this.cost -= n.cost));
-      for (let r = 0; r < this.routes.length; r++) n.mask & (1 << r) && this.routes[r].refs--;
+      for (let r = 0; r < this.routes.length; r++) n.mask & (1 << r) && /** @type {NonNullable<typeof this.routes[r]>} */ (this.routes[r]).refs--;
       try {
         n.release();
       } catch {
@@ -1241,9 +1242,9 @@ class Are {
         throw new Error("route-capacity");
       const o = this.routes[a];
       ((!o || o.destination !== r) &&
-        (o && this.node.disconnect(a),
+        (o && /** @type {AudioWorkletNode} */ (this.node).disconnect(a),
         (this.routes[a] = null),
-        this.node.connect(r, a, 0),
+        /** @type {AudioWorkletNode} */ (this.node).connect(r, a, 0),
         (this.routes[a] = { destination: r, refs: 0 })),
         (n |= 1 << a));
     }
@@ -1264,7 +1265,7 @@ class Are {
       )
         return (this.rejected++, this.cancel(t), !1);
       ((o.mask = i), (o.stop = n.envelope.stop));
-      for (let l = 0; l < this.routes.length; l++) i & (1 << l) && this.routes[l].refs++;
+      for (let l = 0; l < this.routes.length; l++) i & (1 << l) && /** @type {NonNullable<typeof this.routes[l]>} */ (this.routes[l]).refs++;
       this.pendingBuffers.set(o.id, Date.now() + 1500);
       try {
         this.send({ type: "arm", record: t.buffer }, [t.buffer]);
@@ -1447,7 +1448,7 @@ function kre() {
             : null;
       if (typeof __XenAcousticSync !== "undefined") __XenAcousticSync.runtimeAnchor(t, recorded);
       (bn("audible-output", "user-dropout-marker", {
-        ...t,
+        .../** @type {object} */ (t),
         recordingMarkerId: recorded?.id ?? null,
         recordingId: recorded?.recordingId ?? null
       }),

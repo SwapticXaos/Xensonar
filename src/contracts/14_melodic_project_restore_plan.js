@@ -18,7 +18,7 @@ const __XenMelodicProjectRestoreP35=(()=>{
    *   normalizeName: (project: Record<string, any>) => string,
    *   allocateId: () => string,
    *   uniqueName: (name: string, used: Set<string>) => string,
-   *   reservations?: Array<{ id: string, name: string }> | null
+   *   reservations?: ReadonlyArray<{ id: string, name: string }> | null
    * }} args
    */
   function prepare({incoming,existing,mapping,mode,packageId,convert,contentHash,

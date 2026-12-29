@@ -767,7 +767,7 @@
    if(sig&&!(d._chainCache?.sr===s.sr&&d._chainCache?.sig===sig))needChain.push(d);
   }
   if(!waitHiRes.length&&!needChain.length)return null;
-  return Promise.all(waitHiRes).then(()=>needChain.length?Promise.all(needChain.map(d=>this.ensureDonorChainAudio(d,s.sr))):true).then(()=>true);
+  return Promise.all(waitHiRes).then(()=>Promise.all(needChain.map(d=>this.ensureDonorChainAudio(d,s.sr)))).then(()=>true);
  }
  /** the donors painted in this session go to the worker once per session window (prepDonor analyses them at the session rate) */
  sendDonorSlot(s,slot){
@@ -914,7 +914,7 @@
  matchDonorPitch(){
   const d=this.donors.get(this.donorSlot),s=this.session;if(!d)return;
   const fD=this.mainPitch(this.donorTracks(d,this.ed.doc.sampleRate));
-  let tr=s?this.tracks():[];if(s&&this.lastDonorCol!=null)tr=tr.filter(t=>t.m0<=this.lastDonorCol+40&&t.m0+t.f.length>=this.lastDonorCol-40);
+  let tr=s?this.tracks():[];const at=this.lastDonorCol;if(s&&at!=null)tr=tr.filter(t=>t.m0<=at+40&&t.m0+t.f.length>=at-40);
   const fC=this.mainPitch(tr);if(!fD||!fC){this.notice('Match: no clear pitch found '+(fD?'in your sound here':'in the donor')+'.',3000);return}
   let c=1200*Math.log2(fC/fD);c-=1200*Math.round(c/1200);d.cents=Math.round(c);this.notice(`Match: donor ${fD.toFixed(1)} Hz → ${(fD*Math.pow(2,d.cents/1200)).toFixed(1)} Hz (your sound ${fC.toFixed(1)} Hz, octave-equivalent).`,3500);this.donorParamChanged();
  }
@@ -942,7 +942,7 @@
   this.pEdoSel=$('select',{class:'xwe-paint-select','data-xwe-partial-edo':'true',title:'Tuning for Xen-Snap: an equal division of the octave (A4 = 440 Hz) or the harmonic series of the lowest grabbed partial'});
   for(const v of ['5','7','9','10','11','12','13','14','15','16','17','19','22','24','31','41','53'])this.pEdoSel.append($('option',{value:v},v+'-EDO'));this.pEdoSel.append($('option',{value:'harm'},'Harmonics'));
   this.pEdoSel.value=this.pEdo;this.pEdoSel.addEventListener('change',()=>{this.pEdo=this.pEdoSel.value;this.pEdoSel.blur();this.rewritePartials()});
-  g.append(this.pInfo,...this.pSliders,this.pEdoSel,$('button',{type:'button',title:'Mute the grabbed partials',onclick:()=>{this.pLevel=-36;this.pSliders[0].sync();this.rewritePartials()}},'Mute'),$('button',{type:'button',title:'Let go of the grabbed partials (their edit stays)',onclick:()=>this.selectPartials(new Set())},'Release'));
+  g.append(this.pInfo,...this.pSliders,this.pEdoSel,$('button',{type:'button',title:'Mute the grabbed partials',onclick:()=>{this.pLevel=-36;/** @type {any[]} */ (this.pSliders)[0].sync();this.rewritePartials()}},'Mute'),$('button',{type:'button',title:'Let go of the grabbed partials (their edit stays)',onclick:()=>this.selectPartials(new Set())},'Release'));
   return g;
  }
  syncPartials(){
@@ -1110,7 +1110,7 @@
    for(const [t,c,d] of rows)if(c>0)dGain.set(t.id,Math.pow(clamp(Math.max(d*k,1e-4)/c,1/16,16),this.pDonor))}}
   this.ensureFields([]);
   const chans=this.paintChans(this.pLane);
-  this.stroke={id:-2,tool:'partial',chans,base:new Map(),weight:new Map(),box:{c0:Infinity,c1:-1,r0:Infinity,r1:-1},alt:false,shift:false};
+  this.stroke=/** @type {PaintStroke} */ ({id:-2,tool:'partial',chans,base:new Map(),weight:new Map(),box:{c0:Infinity,c1:-1,r0:Infinity,r1:-1},alt:false,shift:false});
   const F=s.fields;
   for(const t of sel){
    const cents=this.pCents+this.pSnap*this.snapCents(t,f0),du=cents/1200*Math.LN2/L,dRow=du*(R-1),g=g0*(dGain.get(t.id)??1);

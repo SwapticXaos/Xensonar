@@ -261,7 +261,7 @@ function requestSynth(plan){if(!plan||plan.error)return null;let row=synthVars.g
 function voiceSource(c,t,entry,buffer,bpm){const sp=synthPlan(c,bpm);let buf=buffer,ent=entry,pre='',note='',ready=false;
  if(sp){if(sp.error){note=sp.error;pre='s!|'}else{const row=synthVars.get(sp.key);if(row?.status==='ready'){row.last=Date.now();buf=row.buffer;ent={...entry,loopStartSec:0,loopEndSec:row.buffer.duration};pre='s:'+sp.key+'|';ready=true}
   else{note=row?.status==='error'?'pattern render failed ('+row.error+'): playing the recorded audio':'rendering the pattern …';pre='s?'+(row?.status||'none')+'|'}}}
- const v=voiceSourceBase(c,t,ent,buf,bpm);return {...v,key:pre+v.key,state:v.state&&v.state!=='granular'?v.state:ready?'pattern '+Math.round(sp.bpm)+' BPM':(note||v.state)}}
+ const v=voiceSourceBase(c,t,ent,buf,bpm);return {...v,key:pre+v.key,state:v.state&&v.state!=='granular'?v.state:ready?'pattern '+Math.round(/** @type {any} */ (sp).bpm)+' BPM':(note||v.state)}}
 function voiceSourceBase(c,t,entry,buffer,bpm){const plan=variantPlan(c,t,entry,buffer,bpm);
  if(!plan)return {buffer,region:regionOf(entry,buffer),state:'',key:''};
  if(plan.error)return {buffer,region:regionOf(entry,buffer),state:plan.error,key:'!'};
@@ -391,7 +391,9 @@ function recSlice(cap,t0,latencyMs){const sr=cap.sampleRate,start=Math.round(t0*
  return cap.channels.map(c=>{if(start>=0)return c.slice(start);const o=new Float32Array(Math.max(0,n-start));o.set(c,-start);return o})}
 /* ---------- live engine (hot only while playing) ---------- */
 class Engine{
- constructor(){this.ctx=null;this.playing=false;this.voices=new Set();this.chains=new Map();this.timer=null;this.keys=new Set();this.segs=[];this.segSerial=0;this.project=null;this.lib=new Map();this.master=null;this.meter=null;this.sigs=new Map();this.metro=false;this.countIn=false}
+ constructor(){this.ctx=null;this.playing=false;this.voices=new Set();this.chains=new Map();this.timer=null;this.keys=new Set();this.segs=[];this.segSerial=0;this.project=null;this.lib=new Map();this.master=null;this.meter=null;this.sigs=new Map();this.metro=false;this.countIn=false;
+  /** How far each automation lane is already scheduled, per track and parameter. @type {Map<string, { seg: number; beat: number }>} */
+  this.autoPos=new Map()}
  spb(){return 60/this.project.bpm}
  gainFor(t){const any=this.project.tracks.some(x=>x.solo);return (t.mute||(any&&!t.solo))?0:t.volume}
  sigOf(t,c){return t.id+'|'+c.materialId+'|'+c.startBeat+'|'+c.inBeat+'|'+clipLen(c,this.lib,this.project.bpm)+'|'+c.gain+'|'+c.fadeIn+(c.fadeInShape||'')+'|'+c.fadeOut+(c.fadeOutShape||'')+'|'+c.muted+'|'+c.fit+'|'+(c.sourceBpm||0)+'|'+(c.stretch||1)+'|'+(c.warp||'')+'|'+pitchCentsOf(c,t)+'|'+this.vkey(t,c)+'|'+fxShape(fxOf(t))+(isFrozen(this.project,t)?'|z':'')}
@@ -504,7 +506,7 @@ class Engine{
   return s?Math.max(s.a,s.a+(now-s.t)/spb):null;
  }
  level(){return this.peakOf(this.meter)}
- stop(){this.playing=false;this._vclk=null;this._vclkAnchor=0;this._vclkSeg=null;clearTimeout(this.timer);this.timer=null;const ctx=this.ctx;
+ stop(){this.playing=false;this._vclk=null;this._vclkAnchor=0;this._vclkSeg=null;clearTimeout(this.timer??undefined);this.timer=null;const ctx=this.ctx;
   if(ctx){const now=ctx.currentTime;for(const v of this.voices){try{v.g.gain.cancelScheduledValues(now);v.g.gain.setTargetAtTime(0,now,.008);v.src.stop(now+.06)}catch{}}}this.voices.clear();
   const chains=[...this.chains.values()],master=this.master,meter=this.meter,rev=this.rev,mg=this.metroGain,strip=this.strip,spi=this.spi,psyb=this.psyb;this.metroGain=null;this.strip=null;this.spi=null;this.psyb=null;this.chains.clear();this.master=null;this.meter=null;this.rev=null;
   setTimeout(()=>{for(const c of chains){try{c.input.disconnect();c.output.disconnect()}catch{}this.untap(c.tap);try{c.fx?.dispose()}catch{}try{c.eq?.dispose?.()}catch{}}try{mg?.disconnect()}catch{}try{rev?.input.disconnect();rev?.conv.disconnect()}catch{}try{master?.disconnect()}catch{}try{strip?.dispose()}catch{}try{spi?.dispose()}catch{}try{psyb?.dispose()}catch{}this.untap(meter)},120);this.keys.clear();this.segs=[]}
@@ -518,6 +520,7 @@ function mixdownMissing(project,lib,fromBeat,toBeat){
   for(const c of t.clips){if(c.muted||!(c.gain>0))continue;const e=lib.get(c.materialId),cs=c.startBeat,ce=cs+clipLen(c,lib,project.bpm);if(Math.min(ce,toBeat)<=Math.max(cs,fromBeat))continue;
    const au=e?audio.get(e.id):null;if(!e||!au||au.status!=='ready')out.push({name:String(e?.name||c.materialId).slice(0,40),track:t.name,reason:e?(au?.error||au?.status||''):'material not found in the library'})}}
  return out}
+/** @returns {Promise<any>} a WAV file (`blob`), or `channels` + `sampleRate` with opts.raw */
 async function mixdown(project0,lib,fromBeat,toBeat,format,opts={}){
  /* ROOM4-12: opts.only = render just that track, unity = at neutral volume/pan/master (what a bounce stores: the new track brings its own volume and pan), raw = PCM instead of a WAV file */
  const project=opts.only?{...project0,tracks:project0.tracks.filter(t=>t.id===opts.only)}:project0;
@@ -538,7 +541,8 @@ async function mixdown(project0,lib,fromBeat,toBeat,format,opts={}){
   let src=input,ag=null;if(hasAuto(t,'volume')){ag=ctx.createGain();ag.gain.value=1;input.connect(ag);src=ag}
   /** @type {{ shape: string; params: { hp: any; lp: any; send: any; wet: any; }; set(g: any, spb2: any, now: any, skip: any): void; dispose(): void; } | null} */
   let fxo=null;const lane=__xenMaterialLaneChain(ctx,{source:src,gain:g,panValue:opts.unity?0:t.pan,eqKey:__XenEQ.keyFor('arrangement',t.id),route:out=>{fxo=buildTrackFx(ctx,fxEff(t),spb,out,master,getReverb,getSpiral,getPsy)}});lanes.push(lane);
-  for(const name of Object.keys(t.auto||{})){const pts=t.auto[name],sp=AUTO[name],prm=name==='volume'?ag?.gain:name==='pan'?lane.pan?.pan:name==='reverb'?fxo?.params.send:name==='echoMix'?fxo?.params.wet:name==='lowCut'?fxo?.params.hp:fxo?.params.lp;if(!prm||!pts.length||!sp)continue;
+  const fx=/** @type {ReturnType<typeof buildTrackFx> | null} */ (fxo);
+  for(const name of Object.keys(t.auto||{})){const pts=t.auto[name],sp=AUTO[name],prm=name==='volume'?ag?.gain:name==='pan'?lane.pan?.pan:name==='reverb'?fx?.params.send:name==='echoMix'?fx?.params.wet:name==='lowCut'?fx?.params.hp:fx?.params.lp;if(!prm||!pts.length||!sp)continue;
    prm.setValueAtTime(autoValue(pts,sp,fromBeat),0);for(const e of autoEvents(pts,sp,fromBeat,toBeat))prm.linearRampToValueAtTime(e.v,(e.b-fromBeat)*spb)}
   for(const c of t.clips){const e=lib.get(c.materialId),au=e?audio.get(e.id):null;if(!au||au.status!=='ready')continue;const cs=c.startBeat,ce=cs+clipLen(c,lib,project.bpm);
    const pa=Math.max(cs,fromBeat),pb=Math.min(ce,toBeat);if(pb<=pa)continue;planVoice(ctx,input,c,e,au.buffer,pa,pb,(pa-fromBeat)*spb,(pb-fromBeat)*spb,spb,pa===cs,pb===ce,t)}}

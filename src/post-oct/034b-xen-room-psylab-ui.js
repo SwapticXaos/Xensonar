@@ -169,6 +169,7 @@ function watchMandala(st,dtMs,now){
 const PAD_W=1100,PAD_H=580,SCOPE_W=1100,SCOPE_H=580;
 /* orient: 'live' = pitch runs up the page, 'piano' = along the page. flip turns the direction of the pitch axis round (live: low on top, piano: high on the left).
    The view and the direction only change the picture and the pointer: the keys never depend on them. */
+/** Pad geometry of the last canvas size. @type {{ key: string; geo: any }} */
 const __xenPsyPadGeoCache={key:'',geo:null};
 function padGeometry(orient,flip,log){const{min,max}=gj(),key=orient+'|'+(flip?1:0)+'|'+(log?1:0)+'|'+min+'|'+max;
  if(__xenPsyPadGeoCache.key===key&&__xenPsyPadGeoCache.geo)return __xenPsyPadGeoCache.geo;
@@ -291,7 +292,7 @@ function XenPsyLabRoom(){
   const ro=typeof ResizeObserver==='function'?new ResizeObserver(clearRect):null;if(canvas instanceof Element)ro?.observe(canvas);
   window.addEventListener('resize',clearRect);window.addEventListener('scroll',clearRect,{capture:true,passive:true});
   const show=(hz,label)=>{if(readoutRef.current)readoutRef.current.textContent=fmtReadout(hz,label||'')};
-  const down=e=>{if(e.button!==0)return;e.preventDefault();document.activeElement?.blur?.();try{canvas.setPointerCapture(e.pointerId)}catch{};const p=liveGridParams();if(!p)return;
+  const down=e=>{if(e.button!==0)return;e.preventDefault();/** @type {HTMLElement | null} */ (document.activeElement)?.blur?.();try{canvas.setPointerCapture(e.pointerId)}catch{};const p=liveGridParams();if(!p)return;
    cachedRect=canvas.getBoundingClientRect();
    const geo=padGeometry(live.current.orient,live.current.flip,live.current.log),pt=padLocal(canvas,e,geo,cachedRect),rows=__NodalBallGrid.rows(),hit=__XenGridHandles.hit(rows,geo.yOf,pt.x,pt.y);
    focus.current={x:pt.x,y:pt.y,inside:true};
@@ -438,7 +439,7 @@ function XenPsyLabRoom(){
  const panels=GROUPS.map(([id,title,text])=>{
   const groupParams=PARAMS.filter(p=>p[8]===id);
   const isClosed=!!collapsed[id],isLocked=!!locked[id];
-  const isActive=isClosed&&groupParams.some(p=>Math.abs(patchRef.current.params[p[0]]-p[5])>1e-3);
+  const isActive=isClosed&&groupParams.some(p=>Math.abs(patchRef.current.params[p[0]]-/** @type {number} */ (p[5]))>1e-3);
   return u.jsxs('section',{className:'xpl-panel'+(isClosed?' is-collapsed':'')+(isLocked?' is-locked':''),'aria-label':title,'data-psy-panel':id,children:[
    u.jsxs('div',{className:'xpl-panel-head',children:[
     u.jsxs('button',{type:'button',className:'xpl-panel-toggle','data-psy-panel-toggle':id,'aria-expanded':!isClosed,

@@ -183,8 +183,8 @@
             ? (tS()?.entries?.find(e => e.id === params.drumConfigId) || null)
             : null);
         const src = liveGrid || exported || adapterRow;
-        const rawBars = (Number.isFinite(Number(liveGrid?.bars)) && Number(liveGrid.bars) > 0)
-          ? Number(liveGrid.bars)
+        const rawBars = (Number.isFinite(Number(liveGrid?.bars)) && Number(/** @type {NonNullable<typeof liveGrid>} */ (liveGrid).bars) > 0)
+          ? Number(/** @type {NonNullable<typeof liveGrid>} */ (liveGrid).bars)
           : (Number.isFinite(Number(exported?.bars)) && Number(exported.bars) > 0)
             ? Number(exported.bars)
             : (readBars(src) ?? 1);
@@ -1446,7 +1446,7 @@
                   children: [
                     u.jsx('i', { className: 'xen-dj-spectrum-dot', style: { background: item.color } }),
                     isMat
-                      ? u.jsxs('span', { children: [spv.tint ? u.jsx(__XenSongPartChip, { name: item.owner, small: true }) : null, spv.label.primary] })
+                      ? u.jsxs('span', { children: [spv?.tint ? u.jsx(__XenSongPartChip, { name: item.owner, small: true }) : null, spv?.label.primary] })
                       : u.jsx('span', { children: item.short })
                   ]
                 }, 'leg-' + item.domKey);

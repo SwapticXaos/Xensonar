@@ -359,7 +359,7 @@ function L7e({
   onFragmentMaterialBaseSelection: s,
   edgeHardness = 50,
   edgeEditEnabled = false,
-  onEdgeHardnessChange = () => {}
+  onEdgeHardnessChange = /** @type {(hardness: number) => void} */ (() => {})
 }) {
   const l = n?.pendingPitchAnchor === !0,
     c = uc(n),

@@ -578,8 +578,8 @@
                 const sr = this.doc.sampleRate,
                   sw = snap.width,
                   sh = snap.height,
-                  sx = ((ghost.sourceStart / sr - sv.startSec) / sv.durationSec) * sw,
-                  sW = (frames / sr / sv.durationSec) * sw;
+                  sx = ((ghost.sourceStart / sr - /** @type {NonNullable<typeof sv>} */ (sv).startSec) / /** @type {NonNullable<typeof sv>} */ (sv).durationSec) * sw,
+                  sW = (frames / sr / /** @type {NonNullable<typeof sv>} */ (sv).durationSec) * sw;
                 const stereoSrc = ghost.channels.length === 2;
                 ctx.save();
                 ctx.globalAlpha = 0.9;
@@ -1203,7 +1203,7 @@
         consumeChain = false,
         preserveChain = false,
         adoptAsset = null,
-        dirtyRange = null,
+        dirtyRange = /** @type {{ start: number; end: number } | null} */ (null),
         materialized = /** @type {any} */ (null)
       } = {}
     ) {

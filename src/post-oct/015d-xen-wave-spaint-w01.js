@@ -1762,6 +1762,12 @@
       this.stroke = null;
       /** @type {import('../ts/wave/spectralPaint').HoverPoint | null} */
       this.hover = null;
+      /** Until when the overlay shows the notice, on the clock of performance.now(). */
+      this.noticeUntil = 0;
+      /** How long the last preview render took. */
+      this._lastRenderMs = 0;
+      /** Column of the last donor stroke. @type {number | null} */
+      this.lastDonorCol = null;
       this.frame = 0;
       this._curFrame = 0;
       this._lensFrame = 0;
@@ -1832,7 +1838,7 @@
         if (!this._spaceClickGuard) return;
         const g = this._spaceClickGuard;
         this._spaceClickGuard = null;
-        root.removeEventListener?.("click", g.fn, true);
+        root.removeEventListener?.("click", /** @type {EventListener} */ (g.fn), true);
         if (g.upFn) {
           root.removeEventListener?.("pointerup", g.upFn, true);
           root.removeEventListener?.("pointercancel", g.upFn, true);
@@ -1917,8 +1923,8 @@
         };
         guard.upFn = () => {
           if (this._spaceClickGuard !== guard) return;
-          root.removeEventListener?.("pointerup", guard.upFn, true);
-          root.removeEventListener?.("pointercancel", guard.upFn, true);
+          root.removeEventListener?.("pointerup", /** @type {EventListener} */ (guard.upFn), true);
+          root.removeEventListener?.("pointercancel", /** @type {EventListener} */ (guard.upFn), true);
           guard.upFn = null;
           guard.tid =
             root.setTimeout?.(() => {
@@ -2578,7 +2584,7 @@
       this._ovGeo = null;
       if (snap && snap.session && sameAudioDoc(snap.session.doc, this.ed.doc)) {
         this.session = snap.session;
-        this.session.doc = this.ed.doc;
+        /** @type {PaintSession} */ (this.session).doc = this.ed.doc;
         this.undoStack = snap.undoStack || [];
         this.redoStack = snap.redoStack || [];
         this.bypassPreview = !!snap.bypassPreview;

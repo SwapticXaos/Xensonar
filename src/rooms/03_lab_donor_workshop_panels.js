@@ -992,7 +992,7 @@ function __f35636Asset(result, name) {
   };
 }
 function __f35636Wav(source) {
-  return globalThis.__XenWaveCoreW01.exportWav({ channels: [source.samples], sampleRate: source.sampleRate, frames: source.samples.length }, { format: "float32" });
+  return /** @type {NonNullable<typeof globalThis.__XenWaveCoreW01>} */ (globalThis.__XenWaveCoreW01).exportWav({ channels: [source.samples], sampleRate: source.sampleRate, frames: source.samples.length }, { format: "float32" });
 }
 function __f35636Download(blob, name) {
   const url = URL.createObjectURL(blob), a = document.createElement("a");

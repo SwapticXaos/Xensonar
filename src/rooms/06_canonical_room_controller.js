@@ -1162,7 +1162,7 @@ function DUe(e) {
         lengthSteps: w.durationUnits,
         originStep: y.rawUnit,
         anchorStartUnit: w.startUnit,
-        anchorEndUnit: w.startUnit + w.durationUnits
+        anchorEndUnit: /** @type {number} */ (w.startUnit) + /** @type {number} */ (w.durationUnits)
       }),
         e.setComposerCursor("ew-resize"),
         e.mutateLoopComposer((R) => {

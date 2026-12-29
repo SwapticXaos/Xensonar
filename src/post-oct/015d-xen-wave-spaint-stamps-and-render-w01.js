@@ -276,7 +276,7 @@
    inp.addEventListener('change',()=>this.savePrefs());
    inp.addEventListener('dblclick',()=>this.setStampWarp({[key]:0}));
    top.append(lbl,val);row.append(top,inp);slidersBox.append(row);
-   this._perspSliders[key]={inp,val};
+   /** @type {NonNullable<typeof this._perspSliders>} */ (this._perspSliders)[key]={inp,val};
   };
   makeSlider('bendH','AB ↔ CD Arch','Bends the top (A–B) and bottom (C–D) edges vertically (pitch arch over time)');
   makeSlider('bendV','AC ↔ BD Bow','Bends the left (A–C) and right (B–D) edges horizontally (time bow across pitch)');
@@ -698,7 +698,7 @@
    const tipT=TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient';this.tipGroup.hidden=!tipT;this.curveCanvas.hidden=!tipT||this.profile!=='custom';if(!this.curveCanvas.hidden)this.drawCurve();
    this.tipGroup.querySelectorAll('[data-xwe-tip]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweTip===this.profile)));
    const show={size:!['stamp','select','line','partial','livegrid','donorExtract','structure'].includes(t),intensity:!['select','partial','livegrid','donorExtract','structure'].includes(t),soft:t==='stamp',hardness:TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient',tone:t==='brush'||t==='line',partials:t==='harmonic',rolloff:t==='harmonic',density:t==='spray',roundness:TIP_TOOLS.has(t),angle:TIP_TOOLS.has(t),flow:AIR_TOOLS.has(t)};
-   for(const [k,el] of Object.entries(this.sliders))el.hidden=!show[k];
+   for(const [k,el] of Object.entries(this.sliders??{}))el.hidden=!show[k];
    this.syncSliderStates();
    for(const [seg,key,attr] of [[this.cloneModes,'cloneMode','xweCloneMode'],[this.cloneShapeSeg,'cloneShape','xweCloneShape'],[this.cloneAlignSeg,'cloneAlign','xweCloneAlign'],[this.cloneAxisSeg,'cloneAxis','xweCloneAxis'],[this.cloneBlendSeg,'cloneMix','xweCloneBlend'],[this.phaseModes,'phaseMode','xwePhaseMode'],[this.brushModes,'brushMode','xweBrushMode'],[this.eraserModes,'eraserMode','xweEraserMode'],[this.morphModes,'morphMode','xweMorphMode'],[this.morphAxes,'morphAxis','xweMorphAxis'],[this.morphCrossSeg,'morphCrossMode','xweMorphCross'],[this.starSpaceSeg,'starSpaceMode','xweStarSpace'],[this.vowelSeg,'vowel','xweVowel']])
     seg?.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===this[key])));
@@ -886,7 +886,7 @@
  }
  setLoupeSize(/** @type {{ ms?: number; oct?: number }} */ {ms,oct}={}){
   let changedMs=false,changedOct=false;
-  if(Number.isFinite(ms)){const next=clamp(Math.round(ms),LOUPE_MS_MIN,LOUPE_MS_MAX);if(next!==this.loupeMs){this.loupeMs=next;changedMs=true}}
+  if(Number.isFinite(ms)){const next=clamp(Math.round(/** @type {number} */ (ms)),LOUPE_MS_MIN,LOUPE_MS_MAX);if(next!==this.loupeMs){this.loupeMs=next;changedMs=true}}
   if(Number.isFinite(oct)){const next=clamp(oct,LOUPE_OCT_MIN,LOUPE_OCT_MAX);if(Math.abs(next-this.loupeOct)>1e-4){this.loupeOct=next;changedOct=true}}
   if(!changedMs&&!changedOct)return;
   this.syncLoupePopover();
@@ -1007,7 +1007,7 @@
   const half=Math.max(Math.round(sr*(LOUPE_MS_MIN/2000)),Math.round(sr*(this.loupeMs/2000))),t=Math.round(g.frame);
   const ctx=ed.ensureAudioContext?.()||(ed.audioContext||=(()=>{try{return new AC({latencyHint:'playback'})}catch{return new AC()}})());
   if(!ctx)return;
-  const lp=this.loupe,key=doc.id+'|'+doc.revision+'|'+(this.dirty&&!this.bypassPreview?this.session.renderedVersion:-1);
+  const lp=this.loupe,key=doc.id+'|'+doc.revision+'|'+(this.dirty&&!this.bypassPreview?/** @type {PaintSession} */ (this.session).renderedVersion:-1);
   if(lp&&!opts.forceSwap&&Math.abs(t-lp.t)<half*.5&&lp.half===half&&lp.key===key){
    ctx.resume?.();
    this.applyLoupeFilter(hz,oct,sr,false);
@@ -1136,9 +1136,9 @@
   const fields=firstLayer?firstLayer.fields:(()=>{const n=lay.frames*core.ROWS,f={gain:/** @type {Float32Array[]} */ ([]),dy:/** @type {Float32Array[]} */ ([]),dx:/** @type {Float32Array[]} */ ([])};for(let c=0;c<C;c++){const g=new Float32Array(n);g.fill(1);f.gain.push(g);f.dy.push(new Float32Array(n));f.dx.push(new Float32Array(n))}return f})();
   const e0=Math.max(0,a-core.N),e1=Math.min(doc.frames,b+core.N);
   const baseAsset=this.isScratch()?(this.ed.scratchPeakAsset?.asset||{channelCount:C,leftSamples:doc.channels[0],rightSamples:doc.channels[1],monoSamples:doc.channels[0],sampleRate:sr}):(this.ed.source?.sourceAsset||this.ed.committedAsset||null);
-  /** @type {PaintSession} */
-  this.session={id:++this.job,doc,sr,a,b,lay,C,fields,layers:firstLayer?[firstLayer]:[],activeLayerId:firstLayer?firstLayer.id:null,compKey:'',compStructKey:'',compFields:null,compDirty:null,baseAsset,excerpt:{start:e0,channels:doc.channels.slice(0,C).map(ch=>ch.slice(e0,e1))},
-   preview:null,work:null,asset:null,vis:[],visDirty:null,version:0,renderedVersion:-1,renderCache:new Map()};
+
+  this.session=/** @type {PaintSession} */ ({id:++this.job,doc,sr,a,b,lay,C,fields,layers:firstLayer?[firstLayer]:[],activeLayerId:firstLayer?firstLayer.id:null,compKey:'',compStructKey:'',compFields:null,compDirty:null,baseAsset,excerpt:{start:e0,channels:doc.channels.slice(0,C).map(ch=>ch.slice(e0,e1))},
+   preview:null,work:null,asset:null,vis:[],visDirty:null,version:0,renderedVersion:-1,renderCache:new Map()});
   this.undoStack=[];this.redoStack=[];this._layersHaveContent=false;
   this.initRunner(this.session);
   if(B-A>max)this.notice(`Painting in a ${MAX_SEC} s compute window (${(a/sr).toFixed(1)}–${(b/sr).toFixed(1)} s); it widens or commits automatically as you paint.`);
@@ -1528,7 +1528,7 @@
    const cloned={};
    for(const [name,arr] of Object.entries(liveFields))cloned[name]=arr.map(f=>f.slice());
    if(this.worker){this.workerBusy=true;this.worker.postMessage({kind:'render',id:s.id,job,fields:cloned,ipdLock,engine,stn,formantLock,crossMode,highBand,donorCfg},Object.values(cloned).flat().map(f=>f.buffer))}
-   else root.setTimeout(()=>{try{if(!s.analysis)s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);const dn={};for(const [k,c] of Object.entries(donorCfg))if(s.analysis.donors?.[k])dn[k]={...c,data:s.analysis.donors[k]};const out=P().render(s.analysis,cloned,{ipdLock,engine,stn,formantLock,crossMode,highBand,wets:s.analysis.wets||{},donors:dn});this.onWorker({kind:'result',id:s.id,job,channels:out.channels,peak:out.peak,nonFinite:out.nonFinite})}catch(error){this.onWorker({kind:'error',id:s.id,job,message:String(error?.message||error)})}},0);
+   else root.setTimeout(()=>{try{if(!s.analysis)s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);const dn={};for(const [k,c] of Object.entries(donorCfg))if(/** @type {NonNullable<typeof s.analysis>} */ (s.analysis).donors?.[k])dn[k]={...c,data:/** @type {NonNullable<typeof s.analysis>} */ (s.analysis).donors[k]};const out=P().render(s.analysis,cloned,{ipdLock,engine,stn,formantLock,crossMode,highBand,wets:/** @type {NonNullable<typeof s.analysis>} */ (s.analysis).wets||{},donors:dn});this.onWorker({kind:'result',id:s.id,job,channels:out.channels,peak:out.peak,nonFinite:out.nonFinite})}catch(error){this.onWorker({kind:'error',id:s.id,job,message:String(error?.message||error)})}},0);
   };
   if(useNative){
    this.workerBusy=true;
@@ -1591,7 +1591,7 @@
   }
   this.pending=null;
   const s=this.session;
-  if(d.kind==='error'||s!==p.session||d.id!==s?.id||p.version!==s.version){
+  if(d.kind==='error'||s!==p.session||d.id!==s?.id||p.version!==/** @type {PaintSession} */ (s).version){
    if(d.kind==='error'){console.warn('[Spectral Paint] render failed:',d.message);this.ed.setStatus('Spectral render failed: '+d.message)}
    p.resolve(false);this.sync();
    if(this.renderQueued&&this.session&&!this.stroke)this.flushQueuedRender();
@@ -1674,4 +1674,4 @@
   const hasImported=!!(!st?.length&&ps?.session?.asset&&ps.session.layers?.some(l=>l&&l.visible!==false&&(l.rev>1||l.strokeCount>0||LAY()?.isLayerDirty?.(l,P().FIELD_DEFAULTS))));
   return ps?.session&&!ps.bypassPreview&&(hasUndo||hasImported)?ps:null;
  }
- previewChannels(){return this.hasPreview()?this.session.work:null}
+ previewChannels(){return this.hasPreview()?/** @type {PaintSession} */ (this.session).work:null}

@@ -666,7 +666,7 @@ function gle({
     }
     if (!Xt.current) return;
     ((Xt.current = !1),
-      document.activeElement?.blur?.(),
+      /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.(),
       window.requestAnimationFrame(() => {
         const Mt = bse(),
           Fe = hn.current;

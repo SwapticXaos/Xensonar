@@ -424,8 +424,8 @@ function cSe(e) {
       baseFrequency: s,
       targetFrequency: l,
       peak: L.peak,
-      attack: Math.max(L.attack, Math.min(i * 0.8, e.fadeInSec ?? 0)),
-      release: Math.max(L.release, Math.min(i * 0.8, e.fadeOutSec ?? 0)),
+      attack: Math.max(/** @type {number} */ (L.attack), Math.min(i * 0.8, e.fadeInSec ?? 0)),
+      release: Math.max(/** @type {number} */ (L.release), Math.min(i * 0.8, e.fadeOutSec ?? 0)),
       trackPan: p,
       localField: M
     });

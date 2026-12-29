@@ -243,7 +243,7 @@ async function dAe(e) {
         ? null
         : __XenLiveSampleProfiles.active(e.sampleRole === "keyboard" ? "keyboard" : "waveStarter");
     const exactRate = liveProfile
-      ? baseFreq / (loaded.baseHz > 24 ? loaded.baseHz : 220)
+      ? baseFreq / ((loaded.baseHz ?? 0) > 24 ? /** @type {number} */ (loaded.baseHz) : 220)
       : playback.playbackRate;
     const liveTiming = liveProfile
       ? __xenLiveSampleDuration({

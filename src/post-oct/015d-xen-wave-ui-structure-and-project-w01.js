@@ -1,12 +1,12 @@
 // Split from src/post-oct/015d-xen-wave-ui-transfer-and-analysis-w01.js: Structure Transfer studio, Analysis dialog, .xenwave Project I/O, and __XenWaveUIW01 export.
  /* WAVE-STRUCTURE-01/03 · Extract Structure & Cross-Breed (Dedicated Blueprint DNA Slot + Playable Top Ribbon + Live Interactive Map) */
  getActiveStructureBlueprint(){
-  const api=root.__XenWaveStructureDSP;
-  if(this.structureBlueprint?.frames>0&&this.structureBlueprint.channels?.length){
-   if(!this.structureBlueprint.profile&&api?.extractBlueprintProfile){
-    this.structureBlueprint.profile=api.extractBlueprintProfile(this.structureBlueprint.channels,this.structureBlueprint.sampleRate||this.doc?.sampleRate||48000,48);
+  const api=root.__XenWaveStructureDSP,own=this.structureBlueprint;
+  if(own&&own.frames>0&&own.channels?.length){
+   if(!own.profile&&api?.extractBlueprintProfile){
+    own.profile=api.extractBlueprintProfile(own.channels,own.sampleRate||this.doc?.sampleRate||48000,48);
    }
-   return this.structureBlueprint;
+   return own;
   }
   if(clipboard?.frames>0&&clipboard.channels?.length){
    if(!clipboard._structureProfile&&api?.extractBlueprintProfile){
@@ -99,7 +99,7 @@
   panel.open=true;
   this.syncStructureClipboard();
   panel.scrollIntoView?.({block:'nearest',behavior:'smooth'});
-  this.structureUI.route?.focus?.({preventScroll:true});
+  this.structureUI?.route?.focus?.({preventScroll:true});
  }
  buildStructureRibbon(){
   const rootEl=$('div',{class:'xwe-paint-structure','data-xwe-structure-group':'true'});

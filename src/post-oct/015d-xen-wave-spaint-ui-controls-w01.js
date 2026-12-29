@@ -1224,7 +1224,7 @@
     refreshCustomIcon() {
       const b = this.tipGroup?.querySelector('[data-xwe-tip="custom"]');
       if (b)
-        b.innerHTML = this.tipIcon((t) => {
+        b.innerHTML = /** @type {any} */ (this.tipIcon)((t) => {
           const c = this.curve,
             x = t * (c.length - 1),
             i = Math.min(c.length - 2, Math.floor(x)),
@@ -2438,7 +2438,7 @@
           o.set(result.channels[c], a);
           return o;
         });
-        const edited = root.__XenWaveCoreW01.commitRender(
+        const edited = /** @type {NonNullable<typeof root.__XenWaveCoreW01>} */ (root.__XenWaveCoreW01).commitRender(
           doc,
           {
             documentId: doc.id,

@@ -259,6 +259,7 @@ const {
   formatFixed4: IO,
   withDefaultMachineParams: pp
 } = __XenTs_carrierBodyProfiles;
+/** @type {any[]} */
 const WQ = [
     {
       id: "legacy-supernote-5.69",

@@ -771,10 +771,10 @@ async function __xenS1cCommitRootBank(entryId, rootConfig) {
     entryId,
     stage: "root-bank-verified",
     sourceKind: saved.sourceKind,
-    continuous: saved.synthPattern.notes.some(
-      (n) => n.localField || n.compiledPitchSemitones?.length > 1 || n.compiledGainCurve?.length > 1
+    continuous: /** @type {NonNullable<typeof saved.synthPattern>} */ (saved.synthPattern).notes.some(
+      (n) => n.localField || /** @type {number} */ (n.compiledPitchSemitones?.length) > 1 || /** @type {number} */ (n.compiledGainCurve?.length) > 1
     ),
-    noteCount: saved.synthPattern.notes.length
+    noteCount: /** @type {NonNullable<typeof saved.synthPattern>} */ (saved.synthPattern).notes.length
   };
 }
 function Gje() {
@@ -2339,7 +2339,7 @@ async function __xenSfmlPrepareRawListeningBeforeGuard(requestedRoute) {
 function __xenSfmlNoRawPlaceholder() {
   // The durable Material API requires a WAV body. Mark it explicitly unavailable
   // to the Raw importer; it is NEVER played or advertised as actual audio.
-  return globalThis.__XenWaveCoreW01.exportWav(
+  return /** @type {NonNullable<typeof globalThis.__XenWaveCoreW01>} */ (globalThis.__XenWaveCoreW01).exportWav(
     { channels: [new Float32Array(1)], sampleRate: 44100, frames: 1 },
     { format: "pcm16", dither: false }
   );
@@ -2542,7 +2542,7 @@ function x6e(e) {
           // SEND-FIG-01: Scattered / Fretless Field / Monotone send the abstract Carrier
           // figure only. They neither prepare nor render the current hearing.
           const figureOnly =
-            pink && ["scattered", "last-hearing", "monotone"].includes(selectedPinkMode);
+            pink && ["scattered", "last-hearing", "monotone"].includes(/** @type {any} */ (selectedPinkMode));
           const requestedRawRoute = pink ? __f333Route(pe.getState()) : null;
           let rawPreflightError = null;
           if (pink && !figureOnly) {
@@ -2559,7 +2559,7 @@ function x6e(e) {
               ? __xenForgePinkPlan(state, selected, { strictMachine: !!selectedPinkMode })
               : null);
           if (pink && selectedPinkMode) {
-            const capability = __xenSfmlDirectAvailability(state, selected)[selectedPinkMode];
+            const capability = /** @type {Record<string, any>} */ (__xenSfmlDirectAvailability(state, selected))[selectedPinkMode];
             if (!capability?.ready)
               throw Error(
                 capability?.reason || "Requested interpretation is unavailable for this figure."
@@ -2659,8 +2659,8 @@ function x6e(e) {
             ...(clip
               ? {
                   sourceVersion: "xensonar-forge-navigator-selection-v1",
-                  navigatorSourceStart: selected.start,
-                  navigatorSourceEnd: selected.end
+                  navigatorSourceStart: /** @type {NonNullable<typeof selected>} */ (selected).start,
+                  navigatorSourceEnd: /** @type {NonNullable<typeof selected>} */ (selected).end
                 }
               : {}),
             durationSec,
@@ -2686,12 +2686,12 @@ function x6e(e) {
               materialName: exportMeta.name,
               durationSec,
               projectionMode: ["scattered", "last-hearing", "monotone", "grained"].includes(
-                selectedPinkMode
+                selectedPinkMode ?? ""
               )
                 ? selectedPinkMode
                 : pinkPlan.detail.projectionMode,
               directMode: ["scattered", "last-hearing", "monotone", "grained"].includes(
-                selectedPinkMode
+                selectedPinkMode ?? ""
               )
                 ? selectedPinkMode
                 : null

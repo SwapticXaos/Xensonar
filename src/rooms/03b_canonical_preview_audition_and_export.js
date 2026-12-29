@@ -1395,7 +1395,7 @@ function Z9e(e) {
               const next = __XenProjectCommitP37.plan({
                 mode: d.mode,
                 existing: e.savedMelodicProjects,
-                incoming: d.importedProjects,
+                incoming: /** @type {any[]} */ (d.importedProjects),
                 reserved: !!d.projectReservationP36,
                 mergeReserved: __XenMelodicProjectReservationsP36.applyMerge
               });
@@ -1409,7 +1409,7 @@ function Z9e(e) {
           : __XenProjectCommitP37.commit({
               mode: d.mode,
               existing: e.savedMelodicProjects,
-              incoming: d.importedProjects,
+              incoming: /** @type {any[]} */ (d.importedProjects),
               expectedRaw: __xenP37RawBefore,
               readRaw: () => window.localStorage.getItem(D7),
               write: (projects) => G7(projects),
@@ -1435,7 +1435,7 @@ function Z9e(e) {
           e.applyLogicView("melodic");
         }
         e.setStatus(d.statusMessage);
-      }, window.navigator?.locks);
+      }, /** @type {any} */ (window.navigator?.locks));
     } catch (d) {
       (console.error("[xensonar][workspace-archive][import]", d),
         e.setStatus(

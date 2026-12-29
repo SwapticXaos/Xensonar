@@ -97,6 +97,10 @@ function joinApp(manifest) {
   return { text, locate };
 }
 
+/** esbuild output (tools/port_variante.cjs): the type annotations of tools/variante/ are gone here, so a parameter with
+ * default null reads as "always null". Such findings say nothing; missing names and broken seams still count. */
+const GENERATED = new Set(['src/post-oct/035-xen-room-xenpolar.js']);
+
 function checkApp() {
   const ts = loadTypeScript();
   const { text, locate } = joinApp(readManifest());
@@ -169,7 +173,7 @@ function checkApp() {
     if (file.startsWith('src/vendor/')) continue;
     const entry = { file, line, code: d.code, text: `${file}:${line} ${message(d)}` };
     if (syntax.length || d.code === 2304 || d.code === 2552 || isSeam(d)) hard.push(entry);
-    else known.push(entry);
+    else if (!GENERATED.has(file)) known.push(entry);
   }
   return { hard, known, calls, bytes: text.length };
 }

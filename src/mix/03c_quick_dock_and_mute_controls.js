@@ -83,13 +83,13 @@ function __xenReadAppliedTranslate(el) {
 }
 function __xenUseDraggableDock({
   dockRef,
-  measureSelector,
+  measureSelector = /** @type {string | undefined} */ (undefined),
   storageKey,
   cssDx,
   cssDy,
   handleSide = "left",
   collapsed = false,
-  moveEvent = null
+  moveEvent = /** @type {string | null} */ (null)
 }) {
   const [dragOffset, setDragOffset] = P.useState(() => {
     try {
@@ -1137,9 +1137,9 @@ if (typeof document !== "undefined") {
   // The original LEFT drop/flash area remains active after the content rack migrates RIGHT.
   // Both rects feed the SAME existing pointer transaction and __XenQuick.add.
   const landingRects = () =>
-    [".xen-quick-collection.is-right-docked", ".xen-quick-dock", ".xen-quick-left-landing"]
+    /** @type {DOMRect[]} */ ([".xen-quick-collection.is-right-docked", ".xen-quick-dock", ".xen-quick-left-landing"]
       .map((sel) => document.querySelector(sel)?.getBoundingClientRect())
-      .filter(Boolean);
+      .filter(Boolean));
   const inDock = (e) => {
     const special = document.querySelector(".xen-meta-live-drop-target");
     if (special) {
@@ -1319,11 +1319,12 @@ if (typeof document !== "undefined") {
         lane.classList.toggle("is-drop-invalid", !!meta?.invalidReason && lane === meta.column);
       for (const tile of document.querySelectorAll(".xen-meta-tile.is-swap-target"))
         tile.classList.remove("is-swap-target");
-      if (meta?.swapWith) {
+      const swapWith = meta?.swapWith;
+      if (swapWith) {
         const other = [...document.querySelectorAll(".xen-meta-tile")].find(
           (tile) =>
-            tile.dataset.xenQuickKind === meta.swapWith.kind &&
-            tile.dataset.xenQuickId === meta.swapWith.id
+            tile.dataset.xenQuickKind === swapWith.kind &&
+            tile.dataset.xenQuickId === swapWith.id
         );
         other?.classList.add("is-swap-target");
       }
@@ -1457,6 +1458,7 @@ if (typeof document !== "undefined") {
         const row = target?.closest("[data-xen-quick-kind][data-xen-quick-id]");
         const modal = row?.closest("[data-xen-header-menu]");
         if (
+          !target ||
           !row ||
           !modal ||
           !row.dataset.xenQuickId ||
@@ -1771,7 +1773,7 @@ if (typeof document !== "undefined") {
         e.altKey ||
         e.ctrlKey ||
         e.metaKey ||
-        e.target?.closest(
+        e.target?.closest?.(
           'input,select,textarea,[contenteditable="true"],[role="slider"],.xen-quick-session-nav'
         )
       )
@@ -1785,6 +1787,8 @@ if (typeof document !== "undefined") {
 }
 
 // One canonical switch per column; Raster bypasses the RFL impulse timing.
+/** Parameter that switches a lane, its label, and whether the parameter means "muted" instead of "on".
+ * @type {Readonly<Record<string, [field: string, label: string, inverted?: boolean]>>} */
 const __QuickMuteLanes = Object.freeze({
   grid: ["rootFollowImpulsRasterMuted", "Raster", true],
   material: ["materialLoopActive", "Material Track"],
@@ -1798,7 +1802,7 @@ function __QuickMuteRow({ params, update, showIcons = false, titleMode = false }
     "aria-label": "Quick track mute",
     children: Object.entries(__QuickMuteLanes).map(([kind, [field, label, inverted]]) => {
       const tileLane = !!__XenQuickSelectableLanes[kind],
-        tileView = tileLane ? __xenQuickSelectionView(params, kind) : null;
+        tileView = /** @type {any} */ (tileLane ? __xenQuickSelectionView(params, kind) : null);
       const muted = tileLane ? !tileView.busOn : inverted ? !!params[field] : !params[field];
       return u.jsx(
         "button",

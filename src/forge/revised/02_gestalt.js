@@ -140,7 +140,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
           continue;
         }
         const last = knots.at(-1);
-        if (x > last.x && y > last.y) knots.push({x,y});
+        if (x > /** @type {NonNullable<typeof last>} */ (last).x && y > /** @type {NonNullable<typeof last>} */ (last).y) knots.push({x,y});
       }
     }
     knots.push({x:length, y:span});
@@ -156,7 +156,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
       return a[to] + (value - a[from]) / (b[from] - a[from]) * (b[to] - a[to]);
     }
     const events = [];
-    for (const /** @type {any} */ /** @type {any} */ section of sections) {
+    for (const section of /** @type {any[]} */ (sections)) {
       const {window:w, base} = section;
       section.start = Math.round(map(base, "y", "x"));
       section.end = Math.round(map(base + w.endSample + 1 - w.startSample, "y", "x"));
@@ -187,7 +187,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
           positions[k] = clamp(w.startSample + map(at, "x", "y") - section.base, w.startSample, w.endSample);
           widths[k] = control(carrier, run.voice, at, length)?.width ?? 0;
         }
-        const from = positions[0], extent = positions.at(-1) - from;
+        const from = positions[0], extent = /** @type {number} */ (positions.at(-1)) - from;
         runs.push({...run, startSample:start, endSample:end, states:[],
           windowId:w.id, sourceStart:w.startSample, sourceEnd:w.endSample,
           sourceOffset:from - w.startSample, sourceSpeed:extent / Math.max(1, end - start - 1),

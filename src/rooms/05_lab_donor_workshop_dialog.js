@@ -27,6 +27,7 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
   const source = runtime.source;
   const body = materialMode ? hybrid?.workbenchAnalysis ?? model?.bodyV3 : model?.bodyV3;
 
+  /** @returns {"timbre" | "phrase" | "spectral" | "dual"} */
   const resolveInitialMode = () => {
     if (initialMode && ["timbre", "phrase", "spectral", "dual"].includes(initialMode)) return initialMode;
     if (listeningMode.value === "rich-transfer") return "spectral";
@@ -140,14 +141,14 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
   const effectiveModel = validation.model;
   const duration = Zp(carrierState.materialExport.bars, carrierState.materialExport.bpm, carrierState.materialExport.beatsPerBar);
   const planRate = outputCurrent ? output.buffer.sampleRate : 48000;
-  const planned = __F341UseMaterialPlan({ sourceMode: false, effectiveModel, carrierState, duration, planRate, config });
+  const planned = __F341UseMaterialPlan({ effectiveModel, carrierState, duration, planRate, config });
   const materialError = validation.error || planned.error;
   const runs = outputCurrent && output.material?.runs ? output.material.runs : planned.runs;
   const rawIndex = hybrid?.sourceIndex;
   const choiceIndex = effectiveModel?.sourceIndex ?? rawIndex;
   const frameIndex = frame ? body.frames.indexOf(frame) : -1;
   P.useEffect(() => {
-    const prior = document.activeElement, overflow = document.body.style.overflow;
+    const prior = /** @type {HTMLElement | null} */ (document.activeElement), overflow = document.body.style.overflow;
     return document.body.style.overflow = "hidden", dialog.current?.focus(), () => {
       document.body.style.overflow = overflow, prior?.focus?.();
     };

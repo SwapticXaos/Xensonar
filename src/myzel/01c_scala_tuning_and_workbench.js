@@ -626,8 +626,8 @@ function U6({
         ? ` (${__liveSnap.allowed.length}/${__liveSnap.steps.length})`
         : "",
     __actRootHz =
-      Number.isFinite(__liveSnap?.rootHz) && __liveSnap.rootHz > 0
-        ? __liveSnap.rootHz
+      Number.isFinite(__liveSnap?.rootHz) && /** @type {NonNullable<typeof __liveSnap>} */ (__liveSnap).rootHz > 0
+        ? /** @type {NonNullable<typeof __liveSnap>} */ (__liveSnap).rootHz
         : Number.isFinite(_cr) && _cr > 0
           ? _cr
           : null,

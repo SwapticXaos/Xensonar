@@ -896,7 +896,7 @@ function Gke({ transientRuntimeRef: e, setTransientRuntimeMonitor: t, intervalMs
         ? new MutationObserver(sync)
         : null;
     if (observer)
-      observer.observe(button, { attributes: true, attributeFilter: ["aria-expanded"] });
+      observer.observe(/** @type {Node} */ (button), { attributes: true, attributeFilter: ["aria-expanded"] });
     document.addEventListener("visibilitychange", sync);
     sync();
     return () => {
