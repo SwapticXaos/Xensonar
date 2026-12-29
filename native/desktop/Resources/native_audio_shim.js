@@ -952,6 +952,20 @@
         ctx._pendingPortState.delete(n._id);
       }
       ctx._send(['port', n._id, text], isRflState);
+      // The C11 live flag (d1e) requests playback on receipt. Hand off the
+      // existing FIFO before the input handler continues with UI work. Keep
+      // scheduled plans and the rest of a synchronous burst microtask-batched.
+      if (!ctx._transport.stamps || ctx._state !== 'running' || ctx._attackSent) return;
+      const livePlan = n._workletName === 'xensonar-c11-host' && data?.type === 'HOT_TONE_PLAN'
+        && data.buffer instanceof ArrayBuffer && data.buffer.byteLength === 64 * 4
+        && (new Uint32Array(data.buffer, 0, 1)[0] & 0x10000) !== 0;
+      const firstNote = n._workletName === 'xensonar-nodal-instrument-v1'
+        && data?.type === 'note' && data.firstHit === true;
+      if (livePlan || firstNote) {
+        ctx._attackSent = true;
+        queueMicrotask(() => { ctx._attackSent = false; });
+        ctx._flush();
+      }
     }
     _startAsyncEntry(entry) {
       const n = this._node, ctx = n._ctx;
@@ -1355,6 +1369,7 @@
       this._pendingPortState = new Map();
       this._pendingParam = new Map();
       this._pendingCancelHold = new Map();
+      this._attackSent = false;
       this._live = new Map();
       this._nodes = new Map();          // id -> WeakRef(node) for events
       this._wavePreviews = new Map();   // id -> { id, released, failed, onError, preview }
