@@ -1,21 +1,23 @@
 /* Extracted from src/rooms/lab.js: Fractalia & Emilia Forge sub-labs */
-function rP(/** @type {Blob} */ e,t){if(typeof window>"u")return;const n=window.URL.createObjectURL(e);DV(n,e,t,"spectralForge/carrierDonorV2FrontActions.triggerBlobDownload");const r=window.document.createElement("a");r.href=n,r.download=t,window.document.body.appendChild(r),r.click(),r.remove(),window.setTimeout(()=>{window.URL.revokeObjectURL(n),NV(n,"spectral-forge-room-download-url-revoked")},5e3)}
+/** Hands a file to the player. */
+function rP(/** @type {Blob} */ e,/** @type {string} */ t){if(typeof window>"u")return;const n=window.URL.createObjectURL(e);DV(n,e,t,"spectralForge/carrierDonorV2FrontActions.triggerBlobDownload");const r=window.document.createElement("a");r.href=n,r.download=t,window.document.body.appendChild(r),r.click(),r.remove(),window.setTimeout(()=>{window.URL.revokeObjectURL(n),NV(n,"spectral-forge-room-download-url-revoked")},5e3)}
+/** @param {{ material: import('../ts/forge/synthLabs').FractaliaMaterial | null | undefined }} props */
 function FractaliaMaterialImage({material}){
- const ref=P.useRef(null);P.useEffect(()=>{const canvas=ref.current;if(!canvas)return;const /** @type {CanvasRenderingContext2D} */ ctx=canvas.getContext('2d');ctx.fillStyle='#081b1b';ctx.fillRect(0,0,288,96);if(!material)return;
+ const ref=P.useRef(/** @type {HTMLCanvasElement | null} */ (null));P.useEffect(()=>{const canvas=ref.current;if(!canvas)return;const ctx=/** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));ctx.fillStyle='#081b1b';ctx.fillRect(0,0,288,96);if(!material)return;
   if(material.version===3){const {field,columns,rows}=material;for(let x=0;x<columns;x++)for(let y=0;y<rows;y++){const value=Math.sqrt(field[x*rows+y]);if(value<=0)continue;ctx.fillStyle=`rgba(94,234,212,${value})`;ctx.fillRect(x/columns*288,96-(y+1)/rows*96,Math.ceil(288/columns),Math.ceil(96/rows))}}
   else{ctx.strokeStyle='#5eead4';ctx.beginPath();material.contour.forEach((v,i)=>{const x=i/(material.contour.length-1)*288,y=48-v*40;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
  },[material]);return P.createElement('canvas',{ref,width:288,height:96,'data-fractalia-template':material?.version||'none','aria-label':'Active instrument sound-colour template',style:{width:'100%',height:96,display:'block',border:'1px solid #285a51',borderRadius:4}});
 }
 function FractaliaForgeLab(){
- const h=P.createElement,[recipe,setRecipe]=P.useState(__Fractalia.snapshot),[atlas,setAtlas]=P.useState(null),[captureDetail,setCaptureDetail]=P.useState('standard'),[preparing,setPreparing]=P.useState(false),[busy,setBusy]=P.useState(false),[error,setError]=P.useState(''),[status,setStatus]=P.useState(''),[name,setName]=P.useState(recipe.name),[tick,refresh]=P.useReducer(v=>v+1,0),file=P.useRef(/** @type {HTMLInputElement | null} */ (null));
+ const h=P.createElement,[recipe,setRecipe]=P.useState(/** @type {() => import('../ts/forge/synthLabs').FractaliaRecipe} */ (__Fractalia.snapshot)),[atlas,setAtlas]=P.useState(/** @type {any} what the renderer reads, prepared from drawing and recipe */ (null)),[captureDetail,setCaptureDetail]=P.useState('standard'),[preparing,setPreparing]=P.useState(false),[busy,setBusy]=P.useState(false),[error,setError]=P.useState(''),[status,setStatus]=P.useState(''),[name,setName]=P.useState(recipe.name),[tick,refresh]=P.useReducer(v=>v+1,0),file=P.useRef(/** @type {HTMLInputElement | null} */ (null));
  const grid=pe(s=>s.spectralData),version=pe(s=>s.renderVersion),material=pe(s=>s.materialExport),duration=material.bars*(material.beatsPerBar||4)*60/material.bpm,session=__Fractalia.libraryState(),entries=__Fractalia.libraryEntries(),slots=__Fractalia.slotState(),legacy=recipe.version===2;
  P.useEffect(()=>Vt.subscribe(()=>refresh()),[]);
  P.useEffect(()=>__Fractalia.subscribe(()=>{setRecipe(__Fractalia.snapshot());refresh()}),[]);
  P.useEffect(()=>{setName(recipe.name)},[recipe.name]);
  P.useEffect(()=>{let active=true;const controller=new AbortController();setPreparing(true);setAtlas(null);__Fractalia.atlasFor({grid,durationSec:duration,instrument:recipe,signal:controller.signal,priority:0,check:()=>{if(!active)throw new DOMException('Cancelled','AbortError')}}).then(a=>{if(active){setAtlas(a);setPreparing(false)}}).catch(e=>{if(active){setPreparing(false);if(e.name!=='AbortError'&&recipe.material)setError(e.message)}});return()=>{active=false;controller.abort()}},[grid,version,duration,recipe]);
- const run=async fn=>{setError('');setStatus('');setBusy(true);try{await fn()}catch(e){setError(e.name==='QuotaExceededError'?'Browser storage is full. Export the instrument to a file.':e.name==='AbortError'?'Cancelled: the drawing or instrument changed.':e.message)}finally{setBusy(false)}};
- const materialMode=recipe.donor?.revision>=2;
- const edit=(key,value)=>run(async()=>__Fractalia.set({...recipe,params:{...recipe.params,[key]:value}})),modified=session.modified||name!==recipe.name;
+ const run=async (/** @type {() => any} */ fn)=>{setError('');setStatus('');setBusy(true);try{await fn()}catch(e){setError(e.name==='QuotaExceededError'?'Browser storage is full. Export the instrument to a file.':e.name==='AbortError'?'Cancelled: the drawing or instrument changed.':e.message)}finally{setBusy(false)}};
+ const materialMode=/** @type {number} */ (recipe.donor?.revision)>=2;
+ const edit=(/** @type {string} */ key,/** @type {any} */ value)=>run(async()=>__Fractalia.set({...recipe,params:{...recipe.params,[key]:value}})),modified=session.modified||name!==recipe.name;
  const button={type:'button',className:'rounded border border-teal-800 bg-teal-950/40 px-2 py-2 text-[11px] text-teal-100 disabled:opacity-40'};
  return h('section',{'data-fractalia-lab':'f3','data-fractalia-engine':recipe.version,style:{padding:'8px 0',color:'#d1fae5',minWidth:0}},
   h('strong',null,'FRACTALIA · Compare & Cache F4.3.3'),h('p',{style:{fontSize:11,lineHeight:1.5,color:'#a7b8b3',margin:'6px 0'}},'Capture a drawing as sound colour. Load that instrument to play any melody drawing.'),
@@ -28,21 +30,21 @@ function FractaliaForgeLab(){
    h('label',{style:{fontSize:11}},'Reading ',h('select',{'aria-label':'Fractalia reading',disabled:busy||legacy,value:recipe.version,onChange:e=>run(async()=>{await __Fractalia.changeReading(+e.target.value);setStatus('New interpretation active. Save Active Instrument keeps a separate copy.')}),className:'rounded border border-teal-800 bg-neutral-900 p-1'},...[[4,'Relational F4'],[3,'Spectral F3'],...legacy?[[2,'Legacy F2']]:[]].map(([id,label])=>h('option',{key:id,value:id},label)))),
    h('label',{style:{fontSize:11}},'Body ',h('select',{'aria-label':'Fractalia Body',disabled:busy,value:recipe.params.body,onChange:e=>edit('body',e.target.value),className:'rounded border border-teal-800 bg-neutral-900 p-1'},...['prism','reed','hollow'].map(v=>h('option',{key:v,value:v},v[0].toUpperCase()+v.slice(1))))),
    !materialMode&&h('label',{style:{fontSize:11}},'Depth ',h('select',{'aria-label':'Fractalia Depth',disabled:busy,value:recipe.params.depth,onChange:e=>edit('depth',+e.target.value),className:'rounded border border-teal-800 bg-neutral-900 p-1'},...[0,1,2,3,4].map(v=>h('option',{key:v,value:v},v)))),
-   ...(materialMode?[['motion','Motion',1]]:[['fold','Fold',1.5],['brightness','Brightness',1],['motion','Motion',1],...legacy?[]:[['geometry','Drawn Spacing',1]]]).map(([key,label,max])=>h('label',{key,title:key==='geometry'?'Blend harmonic alignment with the template’s geometric partial spacing':undefined,style:{fontSize:11,display:'flex',gap:5,alignItems:'center'}},label,h('input',{type:'range','aria-label':'Fractalia '+label,min:0,max,step:.05,value:recipe.params[key],onChange:e=>edit(key,+e.target.value),style:{width:85}}),recipe.params[key].toFixed(2)))),
+   ...(materialMode?[['motion','Motion',1]]:[['fold','Fold',1.5],['brightness','Brightness',1],['motion','Motion',1],...legacy?[]:[['geometry','Drawn Spacing',1]]]).map((/** @type {any} */ [key,label,max])=>h('label',{key,title:key==='geometry'?'Blend harmonic alignment with the template’s geometric partial spacing':undefined,style:{fontSize:11,display:'flex',gap:5,alignItems:'center'}},label,h('input',{type:'range','aria-label':'Fractalia '+label,min:0,max,step:.05,value:recipe.params[key],onChange:e=>edit(key,+e.target.value),style:{width:85}}),recipe.params[key].toFixed(2)))),
   recipe.version===4&&h('div',{'data-fractalia-donor':true,style:{padding:8,marginTop:8,border:'1px solid #285a51',borderRadius:5,fontSize:11,minHeight:140,overflowWrap:'anywhere'}},
    h('label',null,'Sound source ',h('select',{'aria-label':'Fractalia sound source',style:{maxWidth:'100%',display:'block',minWidth:0},value:!recipe.donor?'internal':materialMode?'material':'donor',disabled:busy,onChange:e=>run(()=>__Fractalia.bindDonor(e.target.value!=='internal',e.target.value==='donor'?'material-flow':'material-relations')),className:'rounded border border-teal-800 bg-neutral-900 p-1'},h('option',{value:'internal'},'Fractalia synthesis'),h('option',{value:'material'},'Current cached donor · Material Relations'),h('option',{value:'donor'},'Current cached donor · Motion 2 pilot'))),
    h('p',{'data-fractalia-source-state':true},recipe.donor?(fractaliaDonorSnapshot().ready?'Current cached donor: '+fractaliaDonorSnapshot().name:'Current cached donor: not prepared'):'Audio source: Fractalia synthesis'),
    recipe.donor&&h('div',null,h('p',null,materialMode?'Material Relations · source-only · mono. Uses the prepared PCM and region mask. Other Donor presets are independent.':'Motion 2 pilot · fixed reading; other Donor presets are independent · mono.'),
     h('label',null,'Ecology ',h('input',{'aria-label':'Fractalia donor ecology',type:'range',min:0,max:1,step:.05,value:recipe.donor.amount,onChange:e=>run(()=>__Fractalia.set({...recipe,donor:{...recipe.donor,amount:+e.target.value}}))}),recipe.donor.amount.toFixed(2))),
-   materialMode&&recipe.donor.revision===2&&h('button',{...button,disabled:busy,onClick:()=>run(async()=>{await __Fractalia.bindDonor(true);setStatus('New recombination interpretation active. Save Active Instrument keeps a separate copy.')})},'Enable new recombination'),
+   materialMode&&/** @type {import('../ts/forge/synthLabs').FractaliaDonorLink} */ (recipe.donor).revision===2&&h('button',{...button,disabled:busy,onClick:()=>run(async()=>{await __Fractalia.bindDonor(true);setStatus('New recombination interpretation active. Save Active Instrument keeps a separate copy.')})},'Enable new recombination'),
    materialMode&&h('div',{'data-fractalia-material-controls':true},
-    ...[['warp','Elastic spacing'],['exchange','Family distribution']].map(([key,label])=>h('label',{key,style:{display:'block',marginTop:6}},label,h('input',{'aria-label':'Fractalia '+label,type:'range',min:0,max:1,step:.05,value:recipe.donor[key],onChange:e=>run(()=>__Fractalia.set({...recipe,donor:{...recipe.donor,[key]:+e.target.value}}))}),recipe.donor[key].toFixed(2))),
-    recipe.donor.revision>=3&&h('div',null,
-     h('label',{style:{display:'block',marginTop:6}},'Recombination ',h('input',{'aria-label':'Fractalia Recombination',type:'range',min:0,max:1,step:.05,value:recipe.donor.recombine,onChange:e=>run(()=>__Fractalia.set({...recipe,donor:{...recipe.donor,recombine:+e.target.value}}))}),recipe.donor.recombine.toFixed(2)),
-     h('label',null,'Structure levels ',h('select',{'aria-label':'Fractalia structure levels',value:recipe.donor.layers,onChange:e=>run(()=>__Fractalia.set({...recipe,donor:{...recipe.donor,layers:+e.target.value}}))},h('option',{value:1},'One · family'),h('option',{value:2},'Two · family + internal')))),
-    h('label',null,'Material axis ',h('select',{'aria-label':'Fractalia material axis',style:{maxWidth:'100%',display:'block'},value:recipe.donor.axis,onChange:e=>run(()=>__Fractalia.set({...recipe,donor:{...recipe.donor,axis:e.target.value}}))},...[["energy","Material energy"],["absolute","Absolute Hz · 20–20000"],["relative","Harmonic reference · 6 octaves"]].map(([id,label])=>h('option',{key:id,value:id},label)))),
-    h('label',{style:{display:'block',marginTop:6}},'Pitch anchor ',h('select',{'aria-label':'Fractalia pitch anchor',style:{maxWidth:'100%',display:'block'},value:recipe.donor.pitchReference,onChange:e=>run(()=>__Fractalia.set({...recipe,donor:{...recipe.donor,pitchReference:e.target.value}}))},h('option',{value:'measured'},'Lowest strong donor peak'),h('option',{value:'neutral'},'Raw donor reference · 220 Hz'))),
-    h('label',{style:{display:'block',marginTop:6}},'Evolution seconds ',h('input',{'aria-label':'Fractalia evolution seconds',type:'number',min:.2,max:60,step:.2,value:recipe.donor.evolutionSec,onChange:e=>run(()=>__Fractalia.set({...recipe,donor:{...recipe.donor,evolutionSec:+e.target.value}})),style:{width:65}})),
+    ...[['warp','Elastic spacing'],['exchange','Family distribution']].map((/** @type {any} 'warp' or 'exchange' */ [key,label])=>h('label',{key,style:{display:'block',marginTop:6}},label,h('input',{'aria-label':'Fractalia '+label,type:'range',min:0,max:1,step:.05,value:/** @type {import('../ts/forge/synthLabs').FractaliaDonorLink} */ (recipe.donor)[key],onChange:e=>run(()=>__Fractalia.set({...recipe,donor:{...recipe.donor,[key]:+e.target.value}}))}),/** @type {import('../ts/forge/synthLabs').FractaliaDonorLink} */ (recipe.donor)[key].toFixed(2))),
+    /** @type {import('../ts/forge/synthLabs').FractaliaDonorLink} */ (recipe.donor).revision>=3&&h('div',null,
+     h('label',{style:{display:'block',marginTop:6}},'Recombination ',h('input',{'aria-label':'Fractalia Recombination',type:'range',min:0,max:1,step:.05,value:/** @type {import('../ts/forge/synthLabs').FractaliaDonorLink} */ (recipe.donor).recombine,onChange:e=>run(()=>__Fractalia.set({...recipe,donor:{...recipe.donor,recombine:+e.target.value}}))}),/** @type {import('../ts/forge/synthLabs').FractaliaDonorLink} */ (recipe.donor).recombine.toFixed(2)),
+     h('label',null,'Structure levels ',h('select',{'aria-label':'Fractalia structure levels',value:/** @type {import('../ts/forge/synthLabs').FractaliaDonorLink} */ (recipe.donor).layers,onChange:e=>run(()=>__Fractalia.set({...recipe,donor:{...recipe.donor,layers:+e.target.value}}))},h('option',{value:1},'One · family'),h('option',{value:2},'Two · family + internal')))),
+    h('label',null,'Material axis ',h('select',{'aria-label':'Fractalia material axis',style:{maxWidth:'100%',display:'block'},value:/** @type {import('../ts/forge/synthLabs').FractaliaDonorLink} */ (recipe.donor).axis,onChange:e=>run(()=>__Fractalia.set({...recipe,donor:{...recipe.donor,axis:e.target.value}}))},...[["energy","Material energy"],["absolute","Absolute Hz · 20–20000"],["relative","Harmonic reference · 6 octaves"]].map(([id,label])=>h('option',{key:id,value:id},label)))),
+    h('label',{style:{display:'block',marginTop:6}},'Pitch anchor ',h('select',{'aria-label':'Fractalia pitch anchor',style:{maxWidth:'100%',display:'block'},value:/** @type {import('../ts/forge/synthLabs').FractaliaDonorLink} */ (recipe.donor).pitchReference,onChange:e=>run(()=>__Fractalia.set({...recipe,donor:{...recipe.donor,pitchReference:e.target.value}}))},h('option',{value:'measured'},'Lowest strong donor peak'),h('option',{value:'neutral'},'Raw donor reference · 220 Hz'))),
+    h('label',{style:{display:'block',marginTop:6}},'Evolution seconds ',h('input',{'aria-label':'Fractalia evolution seconds',type:'number',min:.2,max:60,step:.2,value:/** @type {import('../ts/forge/synthLabs').FractaliaDonorLink} */ (recipe.donor).evolutionSec,onChange:e=>run(()=>__Fractalia.set({...recipe,donor:{...recipe.donor,evolutionSec:+e.target.value}})),style:{width:65}})),
     h('p',{'data-fractalia-material-report':true},__FractaliaMaterialRuntime.getReport()?(__FractaliaMaterialRuntime.getReport().richness===0?'Sparse donor: no structural deformation is inferred.':'Measured donor material drives spacing and distribution.'):'Play to analyze this donor. Ecology 0 uses the same phase transport as the deformed sound.'),
     h('p',{'data-fractalia-live-audio':true,style:{color:'#a7b8b3'}},'Live transfer: prepared audio. Root Follow and Melodic Loop receive the rendered sound; keep the experiment to edit and render again.'),
     h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},h('button',{...button,disabled:busy,onClick:()=>run(async()=>{const json=await __FractaliaExperiments.exported();rP(new Blob([json],{type:'application/json'}),'Fractalia_Material_Experiment.json');setStatus('Frozen donor, instrument, Carrier and timing exported.')})},'Export Frozen Experiment'),
@@ -119,6 +121,10 @@ function __PureDieterControls(){
 }
 /* One existing field in three locations; display 1/3 without storing a duplicate string. */
 /* FMB05: native material bars owners share one keyboard, text and visibly stepped control. */
+/**
+ * Bars as text: "4" or "1/3". `value` '' = nothing chosen.
+ * @param {{ value: number | '', onCommit?: (bars: number) => void, disabled?: boolean, className?: string, style?: Record<string, any> | null, 'aria-label'?: string, max?: number, digitSlots?: boolean }} props
+ */
 function __XenMaterialBarsInput({value,onCommit,disabled=false,className='',style=/** @type {Record<string, any> | null} */ (null),'aria-label':ariaLabel='Number of Bars',max=__xenMaxPatternBars,digitSlots=false}){
  const h=P.createElement;
  const [draft,setDraft]=P.useState(()=>value===''?'':__xenFormatAudioMaterialBars(value));
@@ -126,16 +132,16 @@ function __XenMaterialBarsInput({value,onCommit,disabled=false,className='',styl
  P.useEffect(()=>{setDraft(value===''?'':__xenFormatAudioMaterialBars(value));setInvalid(false)},[value]);
  const commit=()=>{
   const parsed=__xenParseAudioMaterialBars(draft,max);
-  if(parsed.ok){setInvalid(false);setDraft(__xenFormatAudioMaterialBars(parsed.bars));onCommit?.(parsed.bars)}
+  if(parsed.ok){setInvalid(false);setDraft(__xenFormatAudioMaterialBars(parsed.bars));onCommit?.(/** @type {number} */ (parsed.bars))}
   else {setInvalid(true);setDraft(value===''?'':__xenFormatAudioMaterialBars(value))}
  };
- const step=direction=>{
+ const step=(/** @type {number} */ direction)=>{
   if(disabled)return;
   const parsed=__xenParseAudioMaterialBars(draft,max);
   const next=__xenStepAudioMaterialBars(parsed.ok?parsed.bars:value,direction,max);
   setInvalid(false);setDraft(__xenFormatAudioMaterialBars(next));onCommit?.(next);
  };
- const button=(direction,label,symbol,top)=>h('button',{
+ const button=(/** @type {number} */ direction,/** @type {string} */ label,/** @type {string} */ symbol,/** @type {boolean} */ top)=>h('button',{
   type:'button',disabled,'data-xen-bars-step':direction>0?'up':'down',
   'aria-label':label+' '+ariaLabel,
   title:direction>0?'Increase Bars (above 1: +1; below 1: smaller denominator)':'Decrease Bars (below 1: 1/2, 1/3, 1/4 …)',
@@ -158,8 +164,8 @@ function __XenMaterialBarsInput({value,onCommit,disabled=false,className='',styl
         style:{...style,width:'100%',height:'100%',maxWidth:'none',minWidth:0,padding:'0 16px 0 4px'},
         'aria-label':ariaLabel,
         title:'Click any digit (or empty left slot) and type 0–9 · ↑/↓ adjust · press / or ▼ below 1 for fractions (1/2, 1/3 …)',
-        onChange:next=>onCommit?.(next),
-        onStepBoundary:dir=>{if(dir<0){step(-1);return true}return false},
+        onChange:(/** @type {number} */ next)=>onCommit?.(next),
+        onStepBoundary:(/** @type {number} */ dir)=>{if(dir<0){step(-1);return true}return false},
         onSlashKey:()=>onCommit?.(0.5)
       })
     : h(Digit,{
@@ -167,7 +173,7 @@ function __XenMaterialBarsInput({value,onCommit,disabled=false,className='',styl
         style:{...style,width:'100%',height:'100%',maxWidth:'none',minWidth:0,padding:'0 16px 0 4px'},
         'aria-label':ariaLabel,
         title:'Fractional bar span (1/N) · click denominator digit and type 0–9 · use ▲ to return to whole bars',
-        onChange:nextDenom=>onCommit?.(1/Math.max(2,Math.min(64,Math.round(nextDenom))))
+        onChange:(/** @type {number} */ nextDenom)=>onCommit?.(1/Math.max(2,Math.min(64,Math.round(nextDenom))))
       }),
    button(1,'Increase','▲',true),button(-1,'Decrease','▼',false));
  }
@@ -184,6 +190,10 @@ function __XenMaterialBarsInput({value,onCommit,disabled=false,className='',styl
   button(1,'Increase','▲',true),button(-1,'Decrease','▼',false));
 }
 globalThis.__XenMaterialBarsInput=__XenMaterialBarsInput;
+/**
+ * The three numbers of a recording that the player types most.
+ * @param {{ meta: Xen.MaterialExport, onPatch: (patch: Partial<Xen.MaterialExport>) => void, disabled?: boolean }} props
+ */
 function __ForgeMaterialQuickFields({meta,onPatch,disabled=false}){
  const h=P.createElement,cls='xen-forge-quick-input rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-neutral-100';
  const field=(label,input)=>h('label',{className:'xen-forge-quick-field',key:label},
@@ -199,11 +209,12 @@ function __ForgeMaterialQuickFields({meta,onPatch,disabled=false}){
      value:__forgeMaterialRootHz(meta.rootHz)??'',placeholder:'Auto','aria-label':'Material Frequency Anchor (Hz)',
      disabled:disabled,onChange:event=>{if(disabled)return;const value=event.currentTarget.value;onPatch({rootHz:value===''?null:__forgeMaterialRootHz(Number(value))})},className:cls})));
 }
+/** @param {{ meta: Xen.MaterialExport, onPatch: (patch: Partial<Xen.MaterialExport>) => void, selection: import('../ts/forge/materialIntake').IntakeSelection | null | undefined }} props */
 function __ForgeMaterialMetadata({meta,onPatch,selection}){
- const h=P.createElement,duration=selection?.fineLoopRange?.durationSec;
- const label=(text,control)=>h('label',{className:'space-y-1 text-[11px] text-neutral-400'},h('span',{className:'block uppercase tracking-[0.18em] text-neutral-500'},text),control);
+ const h=P.createElement,duration=/** @type {number} */ (selection?.fineLoopRange?.durationSec);
+ const label=(/** @type {string} */ text,/** @type {any} */ control)=>h('label',{className:'space-y-1 text-[11px] text-neutral-400'},h('span',{className:'block uppercase tracking-[0.18em] text-neutral-500'},text),control);
  const input='w-full rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-neutral-100';
- const count=(key,value)=>h('input',{type:'number',min:1,max:16,value, 'aria-label':key==='bars'?'Number of Bars':'Melodic Loop Counts per Bar',onChange:event=>onPatch({[key]:Math.max(1,Math.min(key==='bars'?__xenMaxPatternBars:16,Math.round(Number(event.currentTarget.value)||1)))}),className:input});
+ const count=(/** @type {string} */ key,/** @type {number} */ value)=>h('input',{type:'number',min:1,max:16,value, 'aria-label':key==='bars'?'Number of Bars':'Melodic Loop Counts per Bar',onChange:event=>onPatch({[key]:Math.max(1,Math.min(key==='bars'?__xenMaxPatternBars:16,Math.round(Number(event.currentTarget.value)||1)))}),className:input});
  return h('section',{'data-forge-material-metadata':true,className:'rounded border border-neutral-800 bg-neutral-900/40 px-3 py-2 text-[11px] text-neutral-300'},
   h('div',{className:'mb-2 uppercase tracking-[0.22em] text-neutral-500'},'Raw Audio · Metadata'),
   h('p',{className:'mb-2 text-neutral-400'},'Sample / Loop · usable in Particles, Wave Starter, Melodic Loop and Drums. The destination does not change the source.'),
@@ -211,9 +222,14 @@ function __ForgeMaterialMetadata({meta,onPatch,selection}){
   h('p',{className:'mt-2 text-neutral-500'},'Bars describe loop length. The frequency anchor is used for pitch following; empty keeps the existing automatic/default behavior.'),
   h('details',{className:'mt-2'},h('summary',{className:'cursor-pointer text-neutral-400'},'Melodic Loop · visual guides'),label('Counts per Bar (Guide Markers)',count('guideSegments',meta.guideSegments)),h('p',{className:'mt-1 text-neutral-500'},'Visual editing guides; no additional Root Follow subdivision.')));
 }
-function __emiliaGestureMoved(a,b){return Math.hypot(b.x-a.x,b.y-a.y)>.006;}
+function __emiliaGestureMoved(/** @type {import('../ts/forge/synthLabs').FieldPlace} */ a,/** @type {import('../ts/forge/synthLabs').FieldPlace} */ b){return Math.hypot(b.x-a.x,b.y-a.y)>.006;}
+/**
+ * The couplings during a drag, computed quickly; the real ones come from the compiler.
+ * @param {Xen.NodalInstrument} model
+ * @returns {import('../ts/forge/synthLabs').CouplingGraph}
+ */
 function __emiliaVisualGraph(model){
- const nodes=model.nodes.filter(n=>!n.muted),degree=Array(nodes.length).fill(0),edges=[];
+ const nodes=model.nodes.filter(n=>!n.muted),degree=Array(nodes.length).fill(0),/** @type {{ a: number, b: number, weight: number }[]} */ edges=[];
  const blocked=new Set((model.blockedEdges||[]).map(pair=>pair.slice().sort().join('\0')));
  for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){
   const a=nodes[i],b=nodes[j];if(blocked.has([a.id,b.id].sort().join('\0')))continue;
@@ -226,13 +242,13 @@ function __emiliaVisualGraph(model){
  return {nodes,edges};
 }
 function EmiliaForgeLab(){
-  const h=P.createElement,[recipe,setRecipe]=P.useState(()=>__Emilia.snapshot());
-  const [focus,setFocus]=P.useState(()=>__Emilia.snapshot().model.nodes[0].id);
-  const [preview,setPreview]=P.useState('off'),[error,setError]=P.useState(''),[revision,setRevision]=P.useState(0);
-  const [dragPose,setDragPose]=P.useState(null);
-  const animationFrame=P.useRef(/** @type {number | null} */ (null)),rippleOverlay=P.useRef(/** @type {HTMLDivElement | null} */ (null)),rippleTimers=P.useRef(new Set());
-  const rippleFrames=P.useRef(new Set()),pendingRelease=P.useRef([]);
-  const area=P.useRef(/** @type {SVGSVGElement | null} */ (null)),drag=P.useRef(null),history=P.useRef([]),future=P.useRef([]),alive=P.useRef(false);
+  const h=P.createElement,[recipe,setRecipe]=P.useState(()=>/** @type {import('../ts/forge/synthLabs').EmiliaInstrument} */ (__Emilia.snapshot()));
+  const [focus,setFocus]=P.useState(()=>/** @type {string} */ (__Emilia.snapshot().model.nodes[0].id));
+  const [preview,setPreview]=P.useState(/** @type {import('../ts/forge/synthLabs').EmiliaPreviewState} */ ('off')),[error,setError]=P.useState(''),[revision,setRevision]=P.useState(0);
+  const [dragPose,setDragPose]=P.useState(/** @type {import('../ts/forge/synthLabs').EmiliaDragPose | null} */ (null));
+  const animationFrame=P.useRef(/** @type {number | null} */ (null)),rippleOverlay=P.useRef(/** @type {HTMLDivElement | null} */ (null)),rippleTimers=P.useRef(/** @type {Set<ReturnType<typeof setTimeout>>} */ (new Set()));
+  const rippleFrames=P.useRef(/** @type {Set<number>} */ (new Set())),pendingRelease=P.useRef(/** @type {import('../ts/forge/synthLabs').PendingRipple[]} */ ([]));
+  const area=P.useRef(/** @type {SVGSVGElement | null} */ (null)),drag=P.useRef(/** @type {import('../ts/forge/synthLabs').EmiliaNodeDrag | null} */ (null)),history=P.useRef(/** @type {import('../ts/forge/synthLabs').EmiliaInstrument[]} */ ([])),future=P.useRef(/** @type {import('../ts/forge/synthLabs').EmiliaInstrument[]} */ ([])),alive=P.useRef(false);
   P.useEffect(()=>{alive.current=true;const unsub=__Emilia.subscribe(()=>setRecipe(__Emilia.snapshot()));return()=>{
     alive.current=false;unsub();__Emilia.stopPreview();
     if(animationFrame.current!==null)cancelAnimationFrame(animationFrame.current);
@@ -247,15 +263,15 @@ function EmiliaForgeLab(){
   const liveInstrument=P.useMemo(()=>dragging?{...instrument,nodes:instrument.nodes.map(n=>n.id===dragPose.id?{...n,...dragPose.to}:n)}:instrument,[instrument,dragPose,dragging]);
   const liveGraph=P.useMemo(()=>dragging?__emiliaVisualGraph(liveInstrument):graph,[dragging,liveInstrument,graph]);
   const roles=__XenNodalModel.roles,organs=__NodalOrgans;
-  function commit(next,record=true){try{
+  function commit(/** @type {import('../ts/forge/synthLabs').EmiliaInstrument} */ next,record=true){try{
     if(__Emilia.semanticKey(next)===__Emilia.semanticKey(__Emilia.snapshot()))return;
     if(record){history.current=[...history.current.slice(-31),__Emilia.snapshot()];future.current=[];}
     __Emilia.set(next);setRecipe(__Emilia.snapshot());setError('');setRevision(v=>v+1);
   }catch(err){setError(err.message)}}
-  const edit=(id,patch)=>commit(__Emilia.editNode(recipe,id,patch));
+  const edit=(/** @type {string} */ id,/** @type {Partial<Xen.NodalNode>} */ patch)=>commit(__Emilia.editNode(recipe,id,patch));
   // Inert HTML layer: no setState, React reconciliation or SVG radius animation on any wave.
   // Transform/opacity on a normal HTML element can be promoted to a compositor layer.
-  function ring(x,y){
+  function ring(/** @type {number} */ x,/** @type {number} */ y){
     const host=rippleOverlay.current;if(!host||!alive.current)return;
     while(host.childElementCount>=6)/** @type {Element} */ (host.firstElementChild).remove();
     const wave=document.createElement('span');wave.className='emilia-b-ripple-wave';
@@ -267,33 +283,32 @@ function EmiliaForgeLab(){
     rippleTimers.current.add(timer);
     wave.addEventListener('animationend',()=>{clearTimeout(timer);rippleTimers.current.delete(timer);wave.remove()},{once:true});
   }
-  function afterTwoFrames(fn){
+  function afterTwoFrames(/** @type {() => void} */ fn){
     const one=requestAnimationFrame(()=>{rippleFrames.current.delete(one);
       const two=requestAnimationFrame(()=>{rippleFrames.current.delete(two);if(alive.current)fn()});
       rippleFrames.current.add(two);
     });rippleFrames.current.add(one);
   }
-  function completeReleaseWave(task){
+  function completeReleaseWave(/** @type {import('../ts/forge/synthLabs').PendingRipple} */ task){
     if(!pendingRelease.current.includes(task))return;
     pendingRelease.current=pendingRelease.current.filter(item=>item!==task);
     if(task.timer){clearTimeout(task.timer);rippleTimers.current.delete(task.timer)}
     // Wait for React's commit and the first post-audio paints before creating motion.
     afterTwoFrames(()=>ring(task.x,task.y));
   }
-  function afterAudioRelease(x,y){
+  function afterAudioRelease(/** @type {number} */ x,/** @type {number} */ y){
     // refreshPreview() calls its onState('playing') only once PCM synthesis/copy
     // has completed. Fallback is only for a failed/stalled render.
-    /** @type {{ x: number; y: number; timer: ReturnType<typeof setTimeout> | null }} */
-    const task={x,y,timer:null};pendingRelease.current.push(task);
+    const /** @type {import('../ts/forge/synthLabs').PendingRipple} */ task={x,y,timer:null};pendingRelease.current.push(task);
     const timer=setTimeout(()=>{rippleTimers.current.delete(timer);completeReleaseWave(task)},2800);
     task.timer=timer;rippleTimers.current.add(timer);
   }
-  function notifyPreviewSettled(state){
+  function notifyPreviewSettled(/** @type {import('../ts/forge/synthLabs').EmiliaPreviewState} */ state){
     if(state==='playing'||state==='error'||state==='off'){
       for(const task of [...pendingRelease.current])completeReleaseWave(task);
     }
   }
-  function begin(/** @type {Xen.PointerInput} */ e,node){if(e.button!==0)return;e.preventDefault();
+  function begin(/** @type {Xen.PointerInput} */ e,/** @type {Xen.NodalNode} */ node){if(e.button!==0)return;e.preventDefault();
     const r=area.current?.getBoundingClientRect();if(!r?.width)return;
     const /** @type {HTMLElement} */ el=e.currentTarget;el.setPointerCapture(e.pointerId);
     drag.current={id:node.id,from:recipe,origin:{x:node.x,y:node.y},rect:r,clientX:e.clientX,clientY:e.clientY,element:el,pointer:e.pointerId,next:{x:node.x,y:node.y}};
@@ -307,7 +322,7 @@ function EmiliaForgeLab(){
     if(animationFrame.current!==null)return;
     animationFrame.current=requestAnimationFrame(()=>{animationFrame.current=null;const active=drag.current;if(active&&active.pointer===e.pointerId)setDragPose({id:active.id,from:active.origin,to:active.next})});
   }
-  function finish(e,cancel=false){const d=drag.current;if(!d||d.pointer!==e.pointerId)return;
+  function finish(/** @type {Xen.PointerInput} */ e,cancel=false){const d=drag.current;if(!d||d.pointer!==e.pointerId)return;
     drag.current=null;try{d.element.releasePointerCapture(d.pointer)}catch{}
     if(animationFrame.current!==null){cancelAnimationFrame(animationFrame.current);animationFrame.current=null;}
     setDragPose(null);
@@ -321,26 +336,26 @@ function EmiliaForgeLab(){
       if(!waitForPreview)afterTwoFrames(()=>ring(d.next.x,d.next.y));
     }
   }
-  function add(role){if(instrument.nodes.length>=__Emilia.MAX_NODES||!roles.includes(role))return;
+  function add(/** @type {string} */ role){if(instrument.nodes.length>=__Emilia.MAX_NODES||!roles.includes(role))return;
     const next=__Emilia.createNode(recipe,role);
     const item=next.model.nodes.find(n=>!instrument.nodes.some(o=>o.id===n.id));
     commit(next);if(item)setFocus(item.id);
   }
-  function remove(id){if(instrument.nodes.length<=1)return;
+  function remove(/** @type {string} */ id){if(instrument.nodes.length<=1)return;
     const next=__Emilia.removeNode(recipe,id);commit(next);
     if(focus===id)setFocus(next.model.nodes[0].id);
   }
   function undo(){const prev=history.current.pop();if(prev){future.current.push(__Emilia.snapshot());commit(prev,false)}}
   function redo(){const next=future.current.pop();if(next){history.current.push(__Emilia.snapshot());commit(next,false)}}
   async function toggle(){if(preview==='playing'||preview==='loading'){__Emilia.stopPreview();setPreview('off');return;}
-    setError('');await __Emilia.startPreview((state,cause)=>{if(!alive.current)return;setPreview(state==='error'?'off':state);notifyPreviewSettled(state);if(cause)setError(cause.message)});
+    setError('');await __Emilia.startPreview((/** @type {import('../ts/forge/synthLabs').EmiliaPreviewState} */ state,/** @type {any} */ cause)=>{if(!alive.current)return;setPreview(state==='error'?'off':state);notifyPreviewSettled(state);if(cause)setError(cause.message)});
   }
   const atMax=instrument.nodes.length>=__Emilia.MAX_NODES;
   const ch=recipe.character||__Emilia.DEFAULT_CHARACTER||{grit:.78,core:.32,width:.56,tone:0,resonance:0,motion:.16,space:.22};
-  const setChar=patch=>commit(__Emilia.setCharacter(recipe,patch));
+  const setChar=(/** @type {Partial<import('../ts/forge/synthLabs').EmiliaInstrument['character']>} */ patch)=>commit(__Emilia.setCharacter(recipe,patch));
   const RAW_CHAR={grit:1,core:0,width:0,tone:0,resonance:0,motion:0,space:0};
   const isRaw=Math.abs(ch.grit-1)<.02&&ch.core<.02&&ch.width<.02&&Math.abs(ch.tone)<.02&&ch.motion<.02&&ch.space<.02;
-  /** @type {[key: string, label: string, min: number, max: number, step: number, format: (value: any) => string][]} */
+  /** @type {[key: keyof import('../ts/forge/synthLabs').EmiliaInstrument['character'], label: string, min: number, max: number, step: number, format: (value: number) => string][]} */
   const charControls=[
     ['grit','Grit / Fold',0,1.35,.01,v=>Math.round(v*100)+'%'],
     ['core','Core Body',0,1,.01,v=>Math.round(v*100)+'%'],
@@ -369,9 +384,9 @@ function EmiliaForgeLab(){
         h('circle',{cx:500,cy:500,r:175,strokeDasharray:'5 9'}),
         h('circle',{cx:500,cy:500,r:325,strokeDasharray:'4 10'}),
         h('circle',{cx:500,cy:500,r:455,strokeOpacity:.07})),
-      ...graph.edges.map((e,i)=>{const a=instrument.nodes.find(n=>n.id===graph.nodes[e.a].id),b=instrument.nodes.find(n=>n.id===graph.nodes[e.b].id);return h('line',{key:'link'+i,x1:a.x*1000,y1:a.y*1000,x2:b.x*1000,y2:b.y*1000,
+      ...graph.edges.map((e,i)=>{const a=/** @type {Xen.NodalNode} */ (instrument.nodes.find(n=>n.id===graph.nodes[e.a].id)),b=/** @type {Xen.NodalNode} */ (instrument.nodes.find(n=>n.id===graph.nodes[e.b].id));return h('line',{key:'link'+i,x1:a.x*1000,y1:a.y*1000,x2:b.x*1000,y2:b.y*1000,
         stroke:'#72f7cf',strokeWidth:2+e.weight*8.5,strokeLinecap:'round',strokeOpacity:(dragging?.12:.22)+e.weight*(dragging?.18:.62),filter:'url(#emilia-b-glow)',pointerEvents:'none'});}),
-      ...dragging?liveGraph.edges.map((e,i)=>{const a=liveInstrument.nodes.find(n=>n.id===liveGraph.nodes[e.a].id),b=liveInstrument.nodes.find(n=>n.id===liveGraph.nodes[e.b].id);return h('line',{key:'live-link'+i,'data-emilia-live-link':'true',x1:a.x*1000,y1:a.y*1000,x2:b.x*1000,y2:b.y*1000,stroke:'#b1ffef',strokeWidth:2+e.weight*8.5,strokeLinecap:'round',strokeOpacity:.32+e.weight*.65,pointerEvents:'none'});}):[],
+      ...dragging?liveGraph.edges.map((e,i)=>{const a=/** @type {Xen.NodalNode} */ (liveInstrument.nodes.find(n=>n.id===liveGraph.nodes[e.a].id)),b=/** @type {Xen.NodalNode} */ (liveInstrument.nodes.find(n=>n.id===liveGraph.nodes[e.b].id));return h('line',{key:'live-link'+i,'data-emilia-live-link':'true',x1:a.x*1000,y1:a.y*1000,x2:b.x*1000,y2:b.y*1000,stroke:'#b1ffef',strokeWidth:2+e.weight*8.5,strokeLinecap:'round',strokeOpacity:.32+e.weight*.65,pointerEvents:'none'});}):[],
       ...dragging?[h('g',{key:'origin-'+dragPose.id,className:'emilia-b-ghost',transform:`translate(${dragPose.from.x*1000} ${dragPose.from.y*1000})`,pointerEvents:'none'},h('circle',{r:43,fill:'#163c49',stroke:'#82dace',strokeDasharray:'9 7',strokeWidth:4}),h('circle',{r:9,fill:'#b5fff2'}))]:[],
       ...liveInstrument.nodes.map(node=>{const col=organs[node.role].color,isSel=selected.id===node.id;return h('g',{key:node.id,transform:`translate(${node.x*1000} ${node.y*1000})`,
         className:'emilia-b-node drag-ghost'+(isSel?' is-selected':''),tabIndex:0,role:'button',
@@ -403,7 +418,7 @@ function EmiliaForgeLab(){
         disabled:instrument.nodes.length<=1,onClick:()=>remove(node.id)},'×')))),
     h('div',{className:'emilia-b-inspector'},
       h('span',null,'Selected · '+organs[selected.role].label),
-      h('label',null,'Role',h('select',{value:selected.role,'aria-label':'Emilia selected organ',onChange:e=>edit(selected.id,{role:e.target.value})},...roles.map(role=>h('option',{key:role,value:role},organs[role].label)))),
+      h('label',null,'Role',h('select',{value:selected.role,'aria-label':'Emilia selected organ',onChange:e=>edit(selected.id,{role:/** @type {any} */ (e.target.value)})},...roles.map(role=>h('option',{key:role,value:role},organs[role].label)))),
       h('label',null,'Ratio',h('input',{type:'number',min:.125,max:8,step:.05,value:selected.ratio,'aria-label':'Emilia ratio',onChange:e=>{const v=Number(e.target.value);if(v>=.125&&v<=8)edit(selected.id,{ratio:v})}})),
       h('label',null,'Reach',h('input',{type:'range',min:.05,max:.7,step:.01,value:selected.radius,'aria-label':'Emilia coupling reach',onChange:e=>edit(selected.id,{radius:Number(e.target.value)})})),
       h('label',null,'Strength',h('input',{type:'range',min:0,max:2,step:.05,value:selected.strength,'aria-label':'Emilia influence',onChange:e=>edit(selected.id,{strength:Number(e.target.value)})})),
