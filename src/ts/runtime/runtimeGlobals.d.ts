@@ -61,6 +61,7 @@ declare global {
   };
   var __XenTs_roomBus: { createRoomBus: (opts?: any) => any } | undefined;
   var __XenTs_units: typeof import('../core/units') | undefined;
+  var __XenTs_capabilityRegistry: typeof import('./capabilityRegistry') | undefined;
   var __XenTs_coreContracts: Record<string, any> | undefined;
   var __XenTs_versionedStore: typeof import('./versionedStore');
   var __XenTs_numeric: typeof import('../core/numeric');

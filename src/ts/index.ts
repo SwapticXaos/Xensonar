@@ -53,6 +53,7 @@ export * as asyncSampleOwnership from './runtime/asyncSampleOwnership';
 export * as particleTonePlanner from './runtime/particleTonePlanner';
 export * as worldV1Storage from './runtime/worldV1Storage';
 export * as roomRegistryAndWorlds from './runtime/roomRegistryAndWorlds';
+export * as capabilityRegistry from './runtime/capabilityRegistry';
 export * as nodalContracts from './nodal/nodalContracts';
 export * as nodalDeviceMatrix from './nodal/nodalDeviceMatrix';
 export * as nodalModulationMatrix from './nodal/nodalModulationMatrix';
