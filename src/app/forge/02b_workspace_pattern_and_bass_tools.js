@@ -877,7 +877,7 @@ function J7(e) {
 }
 function AFe(e) {
   if (!vt(e) || !vt(e.snapshot)) return null;
-  const t = J7(e.snapshot);
+  const t = /** @type {any} */ (J7(e.snapshot));
   if (!t) return null;
   const n = Date.now(),
     r = typeof e.id == "string" && e.id ? e.id : hFe(),

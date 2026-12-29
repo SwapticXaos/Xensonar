@@ -1,14 +1,8 @@
-/* Extracted from src/post-oct/015d-xen-wave-spaint-w01.js:
- * Non-destructive Spectral Layers Dock, Material Recipe Library & Clip Auto-Draft Persistence.
+/*
+ * Spectral Paint — Layers Dock, Material Recipe Library & Clip Auto-Draft
+ * Sequential class-body slice of `class SpectralPaint` inside `js-015d2-xen-chunk-wave-spaint` (`source-manifest.json`).
+ * Helpers ($, clamp, P, LAY, MG, MS) come from 015d-xen-wave-spaint-w01.js.
  */
-(function(root){"use strict";
-const api=root.__XenSpectralPaint;
-const proto=api&&api._proto;
-if(!proto)return;
-const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const $=(tag,attrs={},text)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v!=null)e.setAttribute(k,v)}if(text!=null)e.textContent=text;return e};
-const P=()=>root.__XenSpectralPaintCore,LAY=()=>root.__XenSpectralLayers,MG=()=>root.__XenMaterialGraph,MS=()=>root.__XenMaterialStore,SPEC=()=>root.__XenWaveSpectral;
-class __XenSpectralPaintLayersUI{
  toggleLayersDock(force){
   this.layersOpen=typeof force==='boolean'?force:!this.layersOpen;
   this.savePrefs();
@@ -651,7 +645,7 @@ class __XenSpectralPaintLayersUI{
   const open=this.spectral()&&this.layersOpen;
   dock.hidden=!open;
   if(!open)return;
-  const s=this.session,layApi=LAY();
+  const s=/** @type {PaintSession} */ (this.session),layApi=LAY();
   const layers=s?.layers?.length?s.layers:[];
   const al=this.activeLayer(s);
   const anySolo=!!(layApi&&layApi.hasAnySolo(layers));
@@ -886,9 +880,3 @@ class __XenSpectralPaintLayersUI{
   if(this.recipeSaveBtn)this.recipeSaveBtn.disabled=!layers.length&&!hasPortableFx;
   this.syncRecipeLibraryUI();
  }
-}
-for(const name of Object.getOwnPropertyNames(__XenSpectralPaintLayersUI.prototype)){
- if(name==="constructor")continue;
- Object.defineProperty(proto,name,Object.getOwnPropertyDescriptor(__XenSpectralPaintLayersUI.prototype,name));
-}
-})(typeof window!=="undefined"?window:globalThis);

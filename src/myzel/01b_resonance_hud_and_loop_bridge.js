@@ -265,7 +265,7 @@ function Noe({
     G = () => {
       (y?.(), Pb(uI));
     },
-    j = Doe({ material: s, rootFollow: l, drum: c, bass: d });
+    j = /** @type {any} */ (Doe({ material: s, rootFollow: l, drum: c, bass: d }));
   return u.jsx("div", {
     "data-xensonar-performance-strip": true,
     className: "mb-2 border border-neutral-800 bg-neutral-950/70 px-3 py-1.5 text-[10px]",

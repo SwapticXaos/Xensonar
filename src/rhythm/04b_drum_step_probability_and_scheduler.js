@@ -56,7 +56,7 @@ function CPe(e = jT) {
 }
 const kPe = CPe();
 function PPe(e) {
-  const t = OT({ laneId: e.laneId, laneSettings: e.laneSettings });
+  const t = /** @type {any} */ (OT({ laneId: e.laneId, laneSettings: e.laneSettings }));
   return {
     ...e.drumStyle,
     edge:

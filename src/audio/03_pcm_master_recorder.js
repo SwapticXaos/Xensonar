@@ -96,7 +96,7 @@ function __xenPcmModuleReady(ctx) {
   ready.catch(() => { if (__xenPcmModuleByContext.get(ctx) === ready) __xenPcmModuleByContext.delete(ctx); });
   return ready;
 }
-async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,captureStatus=__XenPcmCaptureStatus,longSessionSink=null,spilloverOptions=null) {
+async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,captureStatus=__XenPcmCaptureStatus,longSessionSink=null,/** @type {import('../ts/live/recording').PcmSpilloverOptions | null} */ spilloverOptions=null) {
   if (!ctx?.audioWorklet?.addModule || typeof AudioWorkletNode !== 'function'
       || (!directTap && (!ctx.createMediaStreamSource || !captureStream?.getAudioTracks?.().length)))
     throw Error('Native PCM capture is not supported by this browser.');
@@ -112,6 +112,7 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,c
   } catch(error) {try{worklet?.disconnect();worklet?.port.close()}catch{}if(ownsInput)try{input.disconnect()}catch{}throw error}
   silence.gain.value = 0;  // keep capture alive, never add the take to live sound
   let cleanupTimer = null, finished = false, aborted = false;
+  /** @type {any} */
   let activeSink = longSessionSink || null;
   let spilloverPromise = null, spilloverStarted = false, spilloverError = null;
   const spillThreshold = spilloverOptions && Number(spilloverOptions.thresholdFrames) > 0 && typeof spilloverOptions.createSink === 'function'
@@ -119,8 +120,8 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,c
     : Infinity;
   const recorder = {
     __xenPcmCapture:true, __xenLongSessionSink:activeSink, __xenSpilledToDisk:!!activeSink, state:'inactive', mimeType:'audio/wav',
-    onstop:null, onerror:null, ondataavailable:null,
-    chunks:[], frames:0, firstFrame:null,frameGaps:0,timelineEvents:[],timelineOverflow:false,sampleRate:ctx.sampleRate,
+    /** @type {(() => Promise<void>) | null} */ onstop:null, onerror:/** @type {((this: MediaRecorder, event: Event) => void) | null} */ (null), ondataavailable:null,
+    /** @type {Float32Array[]} */ chunks:[], frames:0, firstFrame:null,frameGaps:0,timelineEvents:[],timelineOverflow:false,sampleRate:ctx.sampleRate,
     stopAtFrame(frame){if(this.state!=='recording')return;this.state='inactive';worklet.port.postMessage({kind:'stopAt',frame});cleanupTimer=setTimeout(()=>fail(Error('Loop-Rec boundary timeout.')),Math.max(2000,(frame/ctx.sampleRate-ctx.currentTime)*1000+2000));},
     start(options) {
       if (this.state !== 'inactive' || finished) throw Error('PCM recorder cannot restart.');

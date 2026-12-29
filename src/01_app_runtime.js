@@ -646,6 +646,7 @@ function __f35612RecordStore(dbName, errors = {}) {
     put: row => write([row], []), delete: id => write([], [id], true),
     // PERSIST-OFFTHREAD-01: same record, written by the put worker; old main-thread put when the worker cannot run.
     putLarge: async row => {
+      /** @type {{ row: any; transfer: any[]; } | null} */
       let packed=null;try{packed=await __f35612DetachedCopy(row)}catch(_){packed=null}
       const worker=packed&&__f35612PutWorkerGet();
       if(!worker)return write([row], []);
@@ -738,7 +739,7 @@ class __wave39Encoder {
 }
 function __wave39Submit(reservation, onEnded, held, ctx, activeScheduledTonesRef, ticket, holdSession, rebuild) {
   const {route,host,token,epoch}=reservation;
-  let cleanup=null,handle=null,finished=false;
+  let cleanup=null,/** @type {any} */ handle=null,finished=false;
   const end=()=>{if(finished)return;finished=true;handle?.end();if(cleanup)cleanup();else onEnded()};
   host.onFinished(token,end);
   if(!host.trySubmitRecord(route.waveEncoder.u32)){end();return false;}
@@ -1108,7 +1109,7 @@ var __F350Donor=(()=>{
     if(transition){attacks.push({...transition,confidence:clamp((n.rms-before.rms)/n.rms,0,1)});lastAttack=n.center;}
    }
   }
-  for(const n of nodes){const attack=attacks.find(a=>n.center>=a.start&&n.center<=a.end);if(attack){n.role='attack';n.attackStart=attack.start;n.attackEnd=attack.end;}else if(n.relativeLevel<.10)n.role='quiet';else if(n.id>1&&n.rms<nodes[n.id-2].rms*.72)n.role='release';}
+  for(const /** @type {any} */ n of nodes){const attack=attacks.find(a=>n.center>=a.start&&n.center<=a.end);if(attack){n.role='attack';n.attackStart=attack.start;n.attackEnd=attack.end;}else if(n.relativeLevel<.10)n.role='quiet';else if(n.id>1&&n.rms<nodes[n.id-2].rms*.72)n.role='release';}
   // Local marks follow local fundamental, including vibrato. No mark clock is
   // invented in unvoiced regions, and source marks never cross an excluded span.
   const filtered=new Float32Array(pcm.length);let lp=0,lp2=0;
@@ -1140,6 +1141,7 @@ var __F354SustainScout=(()=>{
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,Number.isFinite(Number(x))?Number(x):a));
  const defaults=Object.freeze({mode:'auto',minMs:8,maxMs:170,targetMs:35,hopRatio:.5,preRollMs:0,microDensity:1,jitter:0,maxSourceMs:1400});
  const normalize=(v={})=>{
+  /** @type {Record<string, any>} */
   const p={...defaults,...v};p.mode=['auto','bounded','fixed'].includes(p.mode)?p.mode:'auto';
   p.minMs=clamp(p.minMs,8,170);p.maxMs=clamp(p.maxMs,p.minMs,170);p.targetMs=clamp(p.targetMs,8,170);p.hopRatio=clamp(p.hopRatio,.1,1);p.preRollMs=clamp(p.preRollMs,0,250);p.microDensity=clamp(p.microDensity,.5,3);p.jitter=clamp(p.jitter,0,1);p.maxSourceMs=clamp(p.maxSourceMs,250,1800);
   return p;

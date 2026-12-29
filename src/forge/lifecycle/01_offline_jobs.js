@@ -10,7 +10,7 @@ const __F35640OfflineJob = (() => {
       length * Math.max(1, bands) <= 1536000 &&
       (samples?.byteLength ?? Infinity) <= 4 * 1024 * 1024;
   }
-  function run({script, payload, transfer, options = {}, decode, fallback, label}) {
+  function run({script, payload, transfer, options = /** @type {{ signal?: AbortSignal; [setting: string]: any }} */ ({}), decode, fallback, label}) {
     let cancel;
     const promise = new Promise((resolve, reject) => {
       let worker = null, url = null, done = false, ready = false, recovering = false;

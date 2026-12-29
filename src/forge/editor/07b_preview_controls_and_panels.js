@@ -1852,9 +1852,13 @@ const Jk = 0.05,
   },
   __ = (e) => e.startSec + e.durationSec;
 class I6e {
+  /** @type {AudioContext | null} */
   ctx = null;
+  /** @type {AudioBufferSourceNode | null} */
   sourceNode = null;
+  /** @type {GainNode | null} */
   gainNode = null;
+  /** @type {any} */
   rawPreviewAsset = null;
   playing = !1;
   oneShot = !1;
@@ -1864,6 +1868,7 @@ class I6e {
   playbackInitialAbsoluteSec = 0;
   assetDurationSec = 0;
   _clkSmoothElapsed = 0;
+  /** @type {any} */
   _vclk = null;
   getContext() {
     if (!this.ctx || this.ctx.state === "closed") {
@@ -2351,13 +2356,23 @@ function __xenSeamRegionSet(full, a, b, entry) {
    clicks is handed over, while it plays, to a repaired copy of just that loop (LOOP-SEAM-02: continuation blend, no fade); the hand-over is a
    25 ms crossfade of identical audio at the same position, inaudible. A mask change returns to the recording (live update as before), then the
    new loop is tested again. The recording itself is never changed. */
-(() => {
-  const P0 = I6e.prototype,
-    origPlay = P0.playLoop,
-    origLive = P0.updateLoopRangeLive,
-    origStop = P0.stop;
-  P0.playLoop = async function (t, n, r = 0) {
-    const ok = await origPlay.call(this, t, n, r);
+class SeamlessLoopPlayer extends I6e {
+  /** @type {AudioBuffer | null} the recording as it is */
+  __seamFull = null;
+  /** @type {any} */
+  __seamAsset = null;
+  /** @type {any} result of the last click test */
+  seamTest = null;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  __seamTimer = undefined;
+  /** @type {AudioBufferSourceNode | null} fading out after a hand-over */
+  __seamOldNode = null;
+  /** @type {GainNode | null} */
+  __seamOldFade = null;
+  /** @type {GainNode | null} */
+  __seamOldStopFade = null;
+  async playLoop(t, n, r = 0) {
+    const ok = await super.playLoop(t, n, r);
     if (ok !== false && this.playing && this.sourceNode) {
       this.__seamFull = this.__seamFull || this.sourceNode.buffer;
       this.__seamAsset = t;
@@ -2365,24 +2380,24 @@ function __xenSeamRegionSet(full, a, b, entry) {
         this.__seamSchedule(120);
     }
     return ok;
-  };
-  P0.updateLoopRangeLive = function (t) {
+  }
+  updateLoopRangeLive(t) {
     if (this.sourceNode?.__seamRegion) {
       const done = this.__seamSwapTo(null, t);
       if (done) this.__seamSchedule(260);
       return done;
     }
-    const ok = origLive.call(this, t);
+    const ok = super.updateLoopRangeLive(t);
     if (ok) this.__seamSchedule(260);
     return ok;
-  };
-  P0.stop = function () {
+  }
+  stop() {
     clearTimeout(this.__seamTimer);
     this.__seamFull = null;
     this.__seamAsset = null;
-    return origStop.call(this);
-  };
-  P0.__seamSchedule = function (ms) {
+    return super.stop();
+  }
+  __seamSchedule(ms) {
     clearTimeout(this.__seamTimer);
     this.__seamTimer = setTimeout(() => {
       try {
@@ -2391,8 +2406,8 @@ function __xenSeamRegionSet(full, a, b, entry) {
         console.warn("[xensonar][loop-seam]", e);
       }
     }, ms);
-  };
-  P0.__seamApply = function () {
+  }
+  __seamApply() {
     if (
       !this.playing ||
       !this.__seamFull ||
@@ -2440,8 +2455,8 @@ function __xenSeamRegionSet(full, a, b, entry) {
       window.dispatchEvent(
         new CustomEvent("xensonar:forge:loop-seam", { detail: { ...r.test, repaired: true } })
       );
-  };
-  P0.__seamSwapTo = function (region, range) {
+  }
+  __seamSwapTo(region, range) {
     const ctx = this.ctx,
       old = this.sourceNode,
       full = this.__seamFull;
@@ -2571,8 +2586,8 @@ function __xenSeamRegionSet(full, a, b, entry) {
     this.playbackLoopDurationSec = ld;
     this.playbackInitialAbsoluteSec = pos;
     return true;
-  };
-  P0.refreshLoopAssetLive = function (newAsset, baseAsset) {
+  }
+  refreshLoopAssetLive(newAsset, baseAsset) {
     if (!this.playing || this.oneShot || !this.ctx || !this.sourceNode || !newAsset) return false;
     const cur = this.rawPreviewAsset;
     const sameOwner =
@@ -2590,8 +2605,8 @@ function __xenSeamRegionSet(full, a, b, entry) {
     const swapped = this.__seamSwapTo(null, null);
     if (swapped) this.__seamSchedule(180);
     return swapped;
-  };
-})();
+  }
+}
 if (typeof window !== "undefined") {
   window.addEventListener("xensonar:spectral-preview-updated", (e) => {
     const d = e?.detail;
@@ -2601,7 +2616,7 @@ if (typeof window !== "undefined") {
       } catch {}
   });
 }
-const Id = new I6e(),
+const Id = new SeamlessLoopPlayer(),
   ZK = new Map();
 globalThis.__XenRawPreviewPlaying = () =>
   Id.isPlaying(); /* Presets and database stamps are accessible from the same visible library. */

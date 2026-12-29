@@ -232,7 +232,7 @@
   ctx.restore();
   return true;
  }
- drawChaosStarTo(ctx,hx,hy,srx,sry,k,cm,prof,lensSrc=null){
+ drawChaosStarTo(ctx,hx,hy,srx,sry,k,cm,prof,/** @type {Record<string, any> | null} */ lensSrc=null){
   const [pr,pg,pb]=spectralStopRgb(prof,.72),[hr,hg,hb]=spectralStopRgb(prof,.88);
   const [cr,cg,cb]=compRgb(pr,pg,pb);
   const lw=Math.min(1.15*k,Math.max(.75*k,srx*.045));
@@ -410,7 +410,7 @@
   if(this._curFrame)return;
   this._curFrame=root.requestAnimationFrame(()=>{this._curFrame=0;this.drawCursorOverlay()});
  }
- drawCursorOverlay(geoHint=null){
+ drawCursorOverlay(/** @type {CanvasGeometry | null} */ geoHint=null){
   const ed=this.ed,doc=ed.doc,canvas=this.targetCanvas();
   const onResizeEdge=!this.isScratch()&&ed.options.detailCanvas?.dataset?.xweWorkspaceEdge==='true'&&!this.stroke;
   if(!this.hover||!this.painting()||onResizeEdge||!this.spectral()||!ed.overlay||!doc||!canvas){this.hideCursorOverlay();return}
@@ -427,7 +427,7 @@
  /* SPAINT-CURSOR-02: synchronous GPU-composited cursor move on pointermove.
     Fast sprite tools (Morph Chaos Star, Brush, Eraser, Dodge, Blur, FX, Donor, ...) move via a single translate3d() —
     ZERO overlay redraws, ZERO getImageData GPU stalls, ZERO shadowBlur, ZERO layout reflows! */
- updateCursorImmediate(geoHint=null,forceLens=false){
+ updateCursorImmediate(/** @type {CanvasGeometry | null} */ geoHint=null,forceLens=false){
   const ed=this.ed,doc=ed.doc,canvas=this.targetCanvas();
   const onResizeEdge=!this.isScratch()&&ed.options.detailCanvas?.dataset?.xweWorkspaceEdge==='true'&&!this.stroke;
   const show=!!(this.hover&&this.painting()&&!onResizeEdge&&this.spectral()&&ed.overlay&&doc&&canvas);
@@ -851,6 +851,17 @@
   if(s.compDirty){s.compDirty.c0=Math.min(s.compDirty.c0,a);s.compDirty.c1=Math.max(s.compDirty.c1,b)}
   else s.compDirty={c0:a,c1:b};
  }
+ /**
+  * @overload
+  * @param {PaintSession} s
+  * @returns {import('../ts/wave/wave').SpectralPaintLayerFields}
+  */
+ /**
+  * @overload
+  * @param {PaintSession | null} [s]
+  * @returns {import('../ts/wave/wave').SpectralPaintLayerFields | null}
+  */
+ /** @param {PaintSession | null} [s] */
  compositeFields(s=this.session){
   if(!s)return null;
   const layApi=LAY();
@@ -1021,7 +1032,7 @@
      }
      this.gridCache = null;
      this.donorPreviewCache.clear();
-     if (this._appliedLayerArchives) this._appliedLayerArchives.length = 0;
+     this._appliedLayerArchives.clear();
      if (this.donors?.clear) this.donors.clear();
      if (this.captures) this.captures.length = 0;
      this.warp = null;
@@ -1080,5 +1091,5 @@ function findForAsset(asset){if(!asset)return null;for(const p of live){const ed
 function previewAsset(asset){for(const p of live){const a=p.displayAsset(asset);if(a!==asset)return a}return null}
 function needsRender(asset){const p=findForAsset(asset);return !!(p&&p.needsRender())}
 async function ensureRendered(asset){const p=findForAsset(asset);if(!p||!p.needsRender())return true;return p.ensureRendered()}
-root.__XenSpectralPaint=Object.freeze({create:editor=>new SpectralPaint(editor),_proto:SpectralPaint.prototype,previewAsset,needsRender,ensureRendered,compileStampWarp,defaultStampWarp,mirrorStampWarpData,isStampWarpIdentity,buildLoupeLoopSamples,buildCleanTimbreProfile,stampToPcm,pcmToStamp,ICONS:Object.freeze({...ICONS}),MAX_SEC,TOOLS:Object.freeze(TOOLS.map(t=>t[0]))});
+root.__XenSpectralPaint=Object.freeze({create:editor=>new SpectralPaint(editor),previewAsset,needsRender,ensureRendered,compileStampWarp,defaultStampWarp,mirrorStampWarpData,isStampWarpIdentity,buildLoupeLoopSamples,buildCleanTimbreProfile,stampToPcm,pcmToStamp,ICONS:Object.freeze({...ICONS}),MAX_SEC,TOOLS:Object.freeze(TOOLS.map(t=>t[0]))});
 })(typeof window!=='undefined'?window:globalThis);

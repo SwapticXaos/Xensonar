@@ -507,7 +507,7 @@ function D9(ctx, bus) {
 /* The drum grid owns its audition entry point, even before Melodic Loop mounts. */
 async function __mlPreviewSharedDrums() {
   const bridge = __mlSharedDrumMachine,
-    context = bridge.previewContext;
+    context = /** @type {any} */ (bridge.previewContext);
   const grid = im(bridge.liveEdit?.grid || __mlGridFromSelection(bridge.snapshot));
   grid.useCustom = true;
   const bars = Math.max(1, grid.bars || 1),

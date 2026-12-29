@@ -55,7 +55,7 @@ const __NodalOpenPresets = [
 ];
 function nodalOpenStarter(id='prism') {
   if(id==='troodle') return __XenNodalModel.normalize(window.__XenNodalBuiltinTroodle);
-  const p=__NodalOpenPresets.find(p=>p.id===id)??__NodalOpenPresets[0],legacy=nodalStarter('glass');
+  const p=/** @type {any} */ (__NodalOpenPresets.find(p=>p.id===id)??__NodalOpenPresets[0]),legacy=nodalStarter('glass');
   return __XenNodalModel.normalize({...__XenNodalModel.upgrade(legacy),name:p.name+' Network',excitation:{kind:p.kind,level:.78},coupling:.18,
     material:{...p,richness:.85},articulation:{...legacy.articulation,durationSec:1.6,attackSec:.006,releaseSec:.12},
     nodes:legacy.nodes.map((n,i)=>({...n,role:p.roles[i],label:__NodalOrgans[p.roles[i]].label,ratio:p.ratios[i],radius:.4,

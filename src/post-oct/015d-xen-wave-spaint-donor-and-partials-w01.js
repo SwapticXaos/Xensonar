@@ -464,6 +464,7 @@
  syncActiveForgeDonor(fromEvent=false){
   if(this._activatingOwnDonor)return;
   const acc=this.donorAccess();if(!acc?.active)return;
+  /** @type {Record<string, any> | null} */
   let act=null;try{act=acc.active()}catch{act=null}
   this.forgeActiveDonor=act;this.donorActiveId=act?.id||null;
   if(act?.id)this.donorLastId=act.id;
@@ -839,7 +840,7 @@
   ctx.restore();
  }
  /** the song's notes inside the brush at a column: those with a partial (n ≤ 16) within the brush's frequency span */
- notesInBrush(col,uLo,uHi){const s=this.session,sk=s?.skel&&s.skelId===s.id?s.skel:null,core=P();if(!sk||col<0||col>=s.lay.frames)return [];const lo=core.uToHz(uLo,s.sr),hi=core.uToHz(uHi,s.sr),out=[];
+ notesInBrush(col,uLo,uHi){const s=/** @type {PaintSession} */ (this.session),sk=s?.skel&&s.skelId===s.id?s.skel:null,core=P();if(!sk||col<0||col>=s.lay.frames)return [];const lo=core.uToHz(uLo,s.sr),hi=core.uToHz(uHi,s.sr),out=[];
   for(let j=0;j<sk.maxNotes;j++){const f=sk.f0[col*sk.maxNotes+j];if(!(f>0))continue;for(let h=1;h<=16;h++){const p=h*f;if(p>hi*1.03)break;if(p>=lo*.97){out.push(f);break}}}return out}
  /** attacks of the song in the session window (energy flux of the original, peaks), per column: the column of the last attack */
  hitOnsets(s){

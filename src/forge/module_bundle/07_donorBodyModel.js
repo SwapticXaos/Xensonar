@@ -238,7 +238,7 @@ sum += w;
 cachedHannSize = windowSize;
 cachedHannSum = sum;
 }
-const windowValues = cachedHannValues;
+const windowValues = /** @type {Float64Array} */ (cachedHannValues);
 const windowSum = cachedHannSum;
 let mean = 0;
 for (let i = 0; i < windowSize; i++)

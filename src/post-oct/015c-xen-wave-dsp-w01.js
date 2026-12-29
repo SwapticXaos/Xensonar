@@ -1204,7 +1204,7 @@
         isGate = node.type === "gate";
       const scHz = isComp || isGate ? node.params.sidechainHpHz || 20 : 20;
       const useScHp = (isComp || isGate) && scHz > 20.5;
-      const scCoeff = useScHp ? biquad("highpass", scHz, Math.SQRT1_2, 0) : null;
+      const scCoeff = /** @type {number[]} */ (useScHp ? biquad("highpass", scHz, Math.SQRT1_2, 0) : null);
       const scState = useScHp ? data.map(() => [0, 0]) : null;
       const rmsAlpha = 1 - Math.exp(-1 / (sampleRate * 0.015));
       let gain = 1,

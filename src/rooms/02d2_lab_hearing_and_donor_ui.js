@@ -570,7 +570,7 @@ function __F341BaseHearing({
   onDonorRenderMethod: M,
   layout: __layout = "rail",
   selectedPicker: __selectedPicker = null,
-  onPickerChange: __onPickerChange = null
+  onPickerChange: __onPickerChange = /** @type {any} */ (null)
 }) {
   const __route = P.useSyncExternalStore(
       __ForgeDonorRoutingF317.subscribe,

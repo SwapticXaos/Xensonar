@@ -1482,6 +1482,7 @@ async function fve(e) {
     }
   };
   x.current = pendingCapture;
+  /** @type {any} */
   let captureCandidate = null;
   let capturedBpm = null;
   try {

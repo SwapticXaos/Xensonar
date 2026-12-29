@@ -585,7 +585,7 @@
   }
   this.drawStructureRibbonMap(null);
  }
- drawStructureRibbonMap(hoverInfo=null){
+ drawStructureRibbonMap(/** @type {import('../ts/wave/waveEditor').BarHover | null} */ hoverInfo=null){
   const r=this.structureRibbonUI,ui=this.structureUI;
   if(!r?.mapCanvas||!ui)return;
   const cv=r.mapCanvas;

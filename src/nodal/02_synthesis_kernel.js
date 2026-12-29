@@ -181,7 +181,7 @@ function createNodalSculptStage(cfg, sr){
   const envDecay=Math.exp(-1/(sr*(.018+(1-damping)*.14)));
   let envState=1,svfL1=0,svfL2=0,svfR1=0,svfR2=0;
   const motionSize=hasMotion?1024:0,motionMask=motionSize-1;
-  const motionBufL=hasMotion?new Float32Array(motionSize):null,motionBufR=hasMotion?new Float32Array(motionSize):null;
+  const motionBufL=/** @type {Float32Array} */ (hasMotion?new Float32Array(motionSize):null),motionBufR=/** @type {Float32Array} */ (hasMotion?new Float32Array(motionSize):null);
   const motionBaseDelay=hasMotion?limit(sr*.0038,16,motionSize*.4):0;
   const motionDepth=hasMotion?limit(sr*.0019*mMotion,1,motionSize*.3):0;
   const motionIncL=hasMotion?tau*.43/sr:0,motionIncR=hasMotion?tau*.61/sr:0;
@@ -189,8 +189,8 @@ function createNodalSculptStage(cfg, sr){
   const srScale=sr/48000;
   const spLenL1=hasSpace?Math.max(29,Math.round(179*srScale)):0,spLenL2=hasSpace?Math.max(47,Math.round(347*srScale)):0;
   const spLenR1=hasSpace?Math.max(31,Math.round(211*srScale)):0,spLenR2=hasSpace?Math.max(53,Math.round(409*srScale)):0;
-  const spL1=hasSpace?new Float32Array(spLenL1):null,spL2=hasSpace?new Float32Array(spLenL2):null;
-  const spR1=hasSpace?new Float32Array(spLenR1):null,spR2=hasSpace?new Float32Array(spLenR2):null;
+  const spL1=/** @type {Float32Array} */ (hasSpace?new Float32Array(spLenL1):null),spL2=/** @type {Float32Array} */ (hasSpace?new Float32Array(spLenL2):null);
+  const spR1=/** @type {Float32Array} */ (hasSpace?new Float32Array(spLenR1):null),spR2=/** @type {Float32Array} */ (hasSpace?new Float32Array(spLenR2):null);
   const spDampLp=hasSpace?1-Math.exp(-tau*(5600-damping*3200)/sr):0;
   let spIL1=0,spIL2=0,spIR1=0,spIR2=0,spFbL=0,spFbR=0;
   function reset(seed=913){

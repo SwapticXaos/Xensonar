@@ -1048,7 +1048,7 @@ async function __f35636ReadSession(file) {
   if (len > 12 * 1024 * 1024 || len + 8 > bytes.byteLength) throw Error("Invalid session header.");
   const h = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 8, len)));
   if (!["xensonar-dual-donor-session-v1", "xensonar-dual-donor-session-v2"].includes(h.schema)) throw Error("Unsupported audio session.");
-  const sources = { A: null, B: null }, slots = /* @__PURE__ */ new Set();
+  const sources = { A: /** @type {any} */ (null), B: /** @type {any} */ (null) }, slots = /* @__PURE__ */ new Set();
   let result = null, at = 8 + len;
   for (const p of h.pcm) {
     const grid = p.slot === "carrier-grid";

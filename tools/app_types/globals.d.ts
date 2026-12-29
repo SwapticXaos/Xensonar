@@ -1,5 +1,5 @@
 /* Browser and worklet names used by the whole-app check only (tools/typecheck_app.cjs). Zero runtime bytes. */
-declare const sampleRate: number;
+declare var sampleRate: number;
 declare const currentFrame: number;
 declare const currentTime: number;
 declare class AudioWorkletProcessor {
@@ -8,11 +8,56 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, processor: unknown): void;
 declare const navigation: any;
-declare const scheduler: any;
+declare var scheduler: any;
 /** Published on globalThis by the classic script js-013c-xen-idle-wave-core. */
 declare const __XenIdleWaveDonorP33: any;
 interface AudioContext {
   readonly sinkId?: any;
+  /** Kept out of the desktop recorder's tap (Forge previews). */
+  __xenSkipDesktopTap?: boolean;
+  __xenPitchReady?: any;
+}
+/** Fades that belong to one playing source; whoever stops the source lets them finish. */
+interface AudioBufferSourceNode {
+  __fade?: GainNode;
+  __stopFade?: GainNode;
+  /** Plays the repaired copy of a loop instead of the recording. */
+  __seamRegion?: boolean;
+  __seamCachedClean?: boolean;
+}
+interface GainNode {
+  __fadingOut?: boolean;
+  __f49PreviewMaster?: any;
+}
+interface AudioBuffer {
+  /** Start of a repaired loop copy inside the recording, in seconds. */
+  __seamStartSec?: number;
+  __xenDeclicked?: boolean;
+}
+interface AudioWorkletNode {
+  /** Voice hosts that behave like a source node. */
+  stop?(when?: number): void;
+  __xenPitchBaseCents?: number;
+  __xenMaterialPitchOff?: any;
+}
+/** All pages of the app are HTML: a selector finds an HTMLElement unless the selector names another tag. */
+interface ParentNode {
+  querySelector(selectors: string): HTMLElement | null;
+  querySelectorAll(selectors: string): NodeListOf<HTMLElement>;
+}
+interface Element {
+  closest(selectors: string): HTMLElement | null;
+}
+/** Set on errors that carry more than a message. */
+interface Error {
+  code?: any;
+  reason?: any;
+  stage?: string;
+  materialId?: string;
+}
+interface Navigator {
+  readonly deviceMemory?: number;
+  readonly userAgentData?: any;
 }
 interface Window {
   /** Published `window.__Xen…` hooks and prefixed browser names are looked up by name at run time. */

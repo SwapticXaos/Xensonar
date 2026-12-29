@@ -418,7 +418,7 @@ class Engine{
  reverbIn(){if(this.rev)return this.rev.input;const ctx=this.ctx,input=ctx.createGain(),conv=ctx.createConvolver();conv.buffer=reverbIR(ctx,num(this.project.master.reverbSize,2.2));input.connect(conv);conv.connect(this.master);this.rev={input,conv,size:num(this.project.master.reverbSize,2.2)};return input}
  dropChain(id){const ch=this.chains.get(id);if(!ch)return;this.chains.delete(id);const now=this.ctx.currentTime;ch.gain.gain.setTargetAtTime(0,now,.01);
   setTimeout(()=>{try{ch.input.disconnect();ch.output.disconnect()}catch{}this.untap(ch.tap);try{ch.fx?.dispose()}catch{}try{ch.eq?.dispose?.()}catch{}},120)}
- async play(project,fromBeat,lib){this.stop();this.project=project;this.lib=lib;const bridge=__xenMultitrackBridge.current;
+ async play(project,fromBeat,lib){this.stop();this.project=project;this.lib=lib;const bridge=/** @type {any} */ (__xenMultitrackBridge.current);
   if(!bridge)throw Error('Audio bridge is not ready yet; open the Live Room once and come back.');
   const ctx=await bridge.ensureAudioReady();this.ctx=ctx;
   const used=new Set();for(const t of project.tracks)for(const c of t.clips)used.add(c.materialId);
@@ -533,9 +533,10 @@ async function mixdown(project0,lib,fromBeat,toBeat,format,opts={}){
  /* MT-MASTER-01: the mixdown runs through the same master strip as listening; stems / unity renders stay raw */
  const mstrip=!opts.unity&&project.master.strip?.on?buildMasterStrip(ctx,project.master.strip):null;if(mstrip){master.connect(mstrip.input);mstrip.output.connect(ctx.destination)}else master.connect(ctx.destination);const any=!opts.unity&&project.tracks.some(t=>t.solo);
  /* ROOM4-05: same lane chain as live play (gain -> pan -> track EQ), so the export matches what is heard. */
- const lanes=[];let revIn=null,spiBus=null,psyBus=null;const getSpiral=()=>{if(!spiBus)spiBus=buildSpiralBus(ctx,project.master.spiral,master);return spiBus.input};const getPsy=()=>{if(!psyBus)psyBus=buildPsyBus(ctx,project.master.psy,master);return psyBus.input};const getReverb=()=>{if(revIn)return revIn;revIn=ctx.createGain();const conv=ctx.createConvolver();conv.buffer=reverbIR(ctx,num(project.master.reverbSize,2.2));revIn.connect(conv);conv.connect(master);return revIn};
+ const lanes=[];let revIn=null,spiBus=null,/** @type {any} */ psyBus=null;const getSpiral=()=>{if(!spiBus)spiBus=buildSpiralBus(ctx,project.master.spiral,master);return spiBus.input};const getPsy=()=>{if(!psyBus)psyBus=buildPsyBus(ctx,project.master.psy,master);return psyBus.input};const getReverb=()=>{if(revIn)return revIn;revIn=ctx.createGain();const conv=ctx.createConvolver();conv.buffer=reverbIR(ctx,num(project.master.reverbSize,2.2));revIn.connect(conv);conv.connect(master);return revIn};
  for(const t of project.tracks){if(isFrozen(project,t))continue;const g=ctx.createGain(),input=ctx.createGain();g.gain.value=opts.unity?1:(t.mute||(any&&!t.solo))?0:t.volume;
   let src=input,ag=null;if(hasAuto(t,'volume')){ag=ctx.createGain();ag.gain.value=1;input.connect(ag);src=ag}
+  /** @type {{ shape: string; params: { hp: any; lp: any; send: any; wet: any; }; set(g: any, spb2: any, now: any, skip: any): void; dispose(): void; } | null} */
   let fxo=null;const lane=__xenMaterialLaneChain(ctx,{source:src,gain:g,panValue:opts.unity?0:t.pan,eqKey:__XenEQ.keyFor('arrangement',t.id),route:out=>{fxo=buildTrackFx(ctx,fxEff(t),spb,out,master,getReverb,getSpiral,getPsy)}});lanes.push(lane);
   for(const name of Object.keys(t.auto||{})){const pts=t.auto[name],sp=AUTO[name],prm=name==='volume'?ag?.gain:name==='pan'?lane.pan?.pan:name==='reverb'?fxo?.params.send:name==='echoMix'?fxo?.params.wet:name==='lowCut'?fxo?.params.hp:fxo?.params.lp;if(!prm||!pts.length||!sp)continue;
    prm.setValueAtTime(autoValue(pts,sp,fromBeat),0);for(const e of autoEvents(pts,sp,fromBeat,toBeat))prm.linearRampToValueAtTime(e.v,(e.b-fromBeat)*spb)}
@@ -554,7 +555,7 @@ async function mixdown(project0,lib,fromBeat,toBeat,format,opts={}){
    finish = {lufs:target} brings the mix to the loudness target with one gain; only when the true peak would pass the ceiling (-1 dBTP) the limiter takes the peaks,
    and a last trim keeps the true peak at the ceiling. The report says what was measured before and what was reached. finish = null only measures. */
 const FINISH=Object.freeze({'':null,'lufs-14':{lufs:-14,label:'-14 LUFS'},'lufs-16':{lufs:-16,label:'-16 LUFS'},'lufs-23':{lufs:-23,label:'-23 LUFS'}});
-async function finishMix(channels,sr,finish){const core=globalThis.__XenWaveCoreW01,before=core.loudness(channels,sr);
+async function finishMix(channels,sr,finish){const core=/** @type {import('../ts/wave/wave').WaveCoreApi} */ (globalThis.__XenWaveCoreW01),before=core.loudness(channels,sr);
  if(!finish||!Number.isFinite(before.integrated))return {channels,before,after:before,gainDb:0,limited:false};
  const ceiling=-1,scale=(list,db)=>{const k=Math.pow(10,db/20);return list.map(c=>{const o=new Float32Array(c.length);for(let i=0;i<c.length;i++)o[i]=c[i]*k;return o})};
  const gainDb=finish.lufs-before.integrated;let work=scale(channels,gainDb),limited=false,after=null;
@@ -667,7 +668,7 @@ function ClipWave({peaks,inBeat,len,mb,ppb,color,rev,fi,fo,fis,fos}){const ref=P
 /* MT-SONGPARTS-01: three levels in one clip – the clip colour on top (name band), the song parts in the middle (letters), their sections
    at the bottom (C1, C2 … in their own shades). Clip beats -> seconds of the audio exactly as the waveform maps them (cycle, in-point, reverse). */
 /* clip beats of every part / section: [x0, x1) from the clip start, one entry per loop pass of the material */
-function songPartsInClip(sp,inBeat,len,mb,a,nat,rev){const out={parts:[],secs:[]};if(!sp?.parts?.length||!(len>0)||!(mb>0)||!(nat>0))return out;
+function songPartsInClip(sp,inBeat,len,mb,a,nat,rev){const out={parts:/** @type {{ key: string; x0: number; x1: number; l: any; n: any; c: any; k: any; }[]} */ ([]),secs:/** @type {any[]} */ ([])};if(!sp?.parts?.length||!(len>0)||!(mb>0)||!(nat>0))return out;
  const k0=Math.floor(inBeat/mb),k1=Math.ceil((inBeat+len)/mb);
  const place=(q,k)=>{let fs=(q.s-a)/nat,fe=(q.e-a)/nat;if(fe<=0||fs>=1)return null;fs=Math.max(0,fs);fe=Math.min(1,fe);if(rev){const x=1-fe;fe=1-fs;fs=x}
   const x0=Math.max(0,k*mb-inBeat+fs*mb),x1=Math.min(len,k*mb-inBeat+fe*mb);return x1-x0>Math.max(1e-6,mb*1e-3)?{x0,x1,l:q.l,n:q.n,c:q.c,k}:null};/* a rounding crumb of the next loop pass (< 0.1 %) is no part */
@@ -676,7 +677,7 @@ function songPartsInClip(sp,inBeat,len,mb,a,nat,rev){const out={parts:[],secs:[]
  out.parts.sort((x,y)=>x.x0-y.x0);return out}
 /* MT-SONGPARTS-02: the parts as the Wave Editor gets them on "Edit in Wave Editor": seconds of the rendered clip */
 function songPartsForRender(sp,inBeat,len,mb,a,nat,rev,spb){const m=songPartsInClip(sp,inBeat,len,mb,a,nat,rev);if(!m.parts.length)return null;const t=x=>Math.round(x*spb*1000)/1000;
- return {v:1,durationSec:t(len),parts:m.parts.map(p=>({s:t(p.x0),e:t(p.x1),l:p.l,...(p.n?{n:p.n}:{}),c:p.c,subs:(p.subs||[]).map(r=>({s:t(r.x0),e:t(r.x1),l:r.l,...(r.n?{n:r.n}:{}),c:r.c}))}))}}
+ return {v:1,durationSec:t(len),parts:m.parts.map(/** @type {any} */ p=>({s:t(p.x0),e:t(p.x1),l:p.l,...(p.n?{n:p.n}:{}),c:p.c,subs:(p.subs||[]).map(r=>({s:t(r.x0),e:t(r.x1),l:r.l,...(r.n?{n:r.n}:{}),c:r.c}))}))}}
 function ClipParts({sp,inBeat,len,mb,ppb,a,nat,rev}){
  const m=P.useMemo(()=>songPartsInClip(sp,inBeat,len,mb,a,nat,rev),[sp,inBeat,len,mb,a,nat,rev]);if(!m.parts.length)return null;
  return u.jsxs('div',{className:'sp','aria-hidden':'true','data-xmt-songparts':sp.parts.map(q=>q.l).join(' '),children:[

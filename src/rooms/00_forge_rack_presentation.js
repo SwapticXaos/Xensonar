@@ -122,7 +122,7 @@ const __XenForgeRawGain=(()=>{
   // This is the same editor document, never a new imported source.
   sourceKey=keyOf(source);asset=source?.sourceAsset??null;emit();return mode==='gain'?gain:volume;
  }
- function setMode(next,owner=null){
+ function setMode(next,/** @type {any} */ owner=null){
   if(next!=='volume'&&next!=='gain')return false;
   if(next==='gain'&&!owner)return false;
   mode=next;editor=next==='gain'?owner:null;gain=1;committed=1;busy=false;emit();return true;

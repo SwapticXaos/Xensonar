@@ -14,7 +14,7 @@ function __xenIsColdRoom(room){return room==="L3LAB"||room==="MULTITRACK"||room=
    multitrack room). The live-zone sleep never suspends the context for them. */
 const __xenRoomsUsingLiveContext=new Set(["MULTITRACK","PSYLAB"]);/* ROOM5-01: Room V plays through the live context via the same shell bridge */
 /* ROOM4-01: services the lazy Multitrack room needs from the shell (set by REe). */
-const __xenMultitrackBridge={current:null};
+const __xenMultitrackBridge={current:/** @type {any} */ (null)};
 function __xenRoomUsesLiveContext(room){return __xenRoomsUsingLiveContext.has(room)}
 function __setForgeWorkspaceVisible(visible){
  if(visible===__forgeWorkspaceVisible)return;

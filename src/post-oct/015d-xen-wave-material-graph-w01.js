@@ -293,7 +293,7 @@ function serializeFxChain(nodes=[],{frames=0,bypass=false,tailMode='extend'}={})
 
 /** Reconstruct live Wave Editor FX nodes from either the structured `serializeFxChain` object
     or a legacy stage array, adapting targetRange & normalized automation to the target clip. */
-function deserializeFxChain(fxData,{frames=0,selection=null,channelCount=2,registryTypes=null,nextId=null}={}){
+function deserializeFxChain(fxData,{frames=0,selection=/** @type {any} */ (null),channelCount=2,registryTypes=/** @type {any} */ (null),nextId=null}={}){
  const isObj=fxData&&!Array.isArray(fxData)&&typeof fxData==='object';
  const rawStages=isObj
   ?(Array.isArray(fxData.stages)?fxData.stages:[])
@@ -699,7 +699,7 @@ function encodeLayerSparseJson(layer,frames,C,rows,fieldDefs){
 
 /** Export a portable, non-destructive Material Recipe JSON object capturing Source metadata,
     ultra-compact JSON-safe sparse Spectral Layers, render engine parameters, and optional FX chain metadata. */
-function exportMaterialRecipe({name='',docMeta=null,sessionMeta=null,layers=[],activeLayerId=null,renderParams={},fxChain=null,layersApi=null,fieldDefs=null}){
+function exportMaterialRecipe({name='',docMeta=/** @type {any} */ (null),sessionMeta=/** @type {any} */ (null),layers=[],activeLayerId=null,renderParams=/** @type {Record<string, any>} */ ({}),fxChain=/** @type {any} */ (null),layersApi=null,fieldDefs=null}){
  const SL=layersApi||(root&&root.__XenSpectralLayers);
  const rows=(SL&&SL.ROWS)||512;
  const frames=Math.max(0,Math.round(Number(sessionMeta&&sessionMeta.frames)||0));

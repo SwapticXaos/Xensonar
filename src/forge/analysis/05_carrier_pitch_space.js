@@ -14,7 +14,7 @@ function __forgePeakRow(row,center,left,right){
 }
 function __forgeDetuneRenderGrid(grid,value){
  const amount=__forgeDetuneAmount(value);if(!amount)return grid;
- const raw=__forgeDetuneMapper(grid,amount),mapHz=hz=>Math.max(20,Math.min(20000,raw(hz)));
+ const raw=/** @type {(hz: any) => number} */ (__forgeDetuneMapper(grid,amount)),mapHz=hz=>Math.max(20,Math.min(20000,raw(hz)));
  const out=new ph(grid.width,grid.height),doc=__f333ReadCarrier(grid);
  if(doc){
   const mapped={...doc,notes:doc.notes.map(note=>({...note,pitchHz:note.pitchHz.map(mapHz)}))};

@@ -145,13 +145,13 @@ function __xenMeterAnalysisFactory(){
   const g=Math.max(1,Math.floor((t1-origin)/T)-Math.ceil((t0-origin)/T)+1),R=tw?hw/tw:0,Pr=Math.min(1,hit.size/g);
   return {f:R+Pr>0?2*R*Pr/(R+Pr):0,recall:R,precision:Pr};
  }
- function tatum(F,t0,t1,anchor=null){
+ function tatum(F,t0,t1,/** @type {number | null} */ anchor=null){
   const peaks=onsetPeaks(F,t0,t1);if(peaks.length<4)return null;
   const strong=[...peaks].sort((a,b)=>b.w-a.w).slice(0,24),origins=anchor!=null?[anchor,...strong.map(p=>p.t)]:strong.map(p=>p.t);
   let best=null;for(let T=.09;T<=1.2;T*=1.01){for(const o of origins){const r=gridFit(peaks,T,o,t0,t1);if(!best||r.f>best.f+1e-9)best={T,origin:o,...r}}}
   /* triplet / swing material: the F-measure likes the PAIR of tatums (fewer empty grid points); if the half grid explains clearly
      more attacks (+15 points recall; straight material gains at most ~3), the half grid is the tatum */
-  if(best&&best.T/2>=.08){let h=null;for(const o of [best.origin,...origins]){const r=gridFit(peaks,best.T/2,o,t0,t1);if(!h||r.f>h.f)h={T:best.T/2,origin:o,...r}}
+  if(best&&best.T/2>=.08){/** @type {{ f: number; recall: number; precision: number; T: number; origin: any; } | null} */ let h=null;for(const o of [best.origin,...origins]){const r=gridFit(peaks,best.T/2,o,t0,t1);if(!h||r.f>h.f)h={T:best.T/2,origin:o,...r}}
    if(h.recall>=best.recall+.15)best={...h,halved:true}}
   return best;
  }
@@ -182,7 +182,7 @@ function __xenMeterAnalysisFactory(){
   const g=gcd(rn,S),whole=Math.floor(rn/S),extra=rn-whole*S;
   return {text:g===S?String(rn/S):(rn/g)+'/'+(S/g),whole,extra,mixed:extra?(whole?whole+' ':'')+(extra/gcd(extra,S))+'/'+(S/gcd(extra,S)):String(whole)};
  }
- function reading(N,S,score=null){
+ function reading(N,S,/** @type {number | null} */ score=null){
   const f=fraction(N,S),bars=N/S;
   const label=f.whole>0&&f.extra>0?`${f.whole} × ${S} + ${f.extra}`:f.whole>0?`${f.whole} × ${S}`:`${f.extra} of ${S}`;
   return {segmentsPerBar:S,bars,barsText:f.text,mixed:f.mixed??f.text,wholeBars:f.whole,extraSegments:f.extra,totalSegments:N,label,decimal:Number(bars.toFixed(4)),score};

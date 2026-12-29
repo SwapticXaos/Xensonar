@@ -96,7 +96,7 @@ const __XenMainRoomSessionBridge=(()=>{
      rootFollow:{volume:bounded(p.rootFollowLoopVolume,0,1,.22),pan:pan.rootFollow??0,pitch:__XenRootFollowPitch.snapshot(),att:attack.rootFollow},
      drum:{volume:bounded(p.drumVolume,0,1,.52),pan:bounded(p.drumPan,-1,1,0)}}};
   },
-  applySongMix(cfg,items,roomSettings=null,allowUnloaded=false){
+  applySongMix(cfg,items,/** @type {Record<string, any> | null} */ roomSettings=null,allowUnloaded=false){
    if(!owner||typeof owner.updateNParams!=='function')throw Error('Song mixer cannot be restored right now.');
    const legacy=cfg?.version!==2,room=roomSettings?.nParamsUI??{},savedPan=roomSettings?.pan??{};
    const allowed=items.filter(e=>e.kind==='material').map(e=>e.id);
@@ -165,7 +165,7 @@ const __XenMainRoomSessionBridge=(()=>{
    if(JSON.stringify(result).length>512000)throw Error('Song input settings exceed 512 KB.');
    return result;
   },
-  applySongSources(value,pitchFallback=null){
+  applySongSources(value,/** @type {any} */ pitchFallback=null){
    if(!value){__XenP36SessionSampleLength.activate(null);__XenLiveSampleProfiles.restore(null);return true;}
    const definitions=typeof __XenSongInstrumentDefinitions!=='undefined'?__XenSongInstrumentDefinitions.normalize(value.definitions):null;
    const entrophon=value.entrophon&&typeof __XenEntrophonSongConfig!=='undefined'?__XenEntrophonSongConfig.normalize(value.entrophon):null;
@@ -373,7 +373,7 @@ function __xenRemapLegacyStarterDemoRow(row,fallbackColors){
 /* One demand seam for starter PCM. Metadata installs independently; the late
    renderer attaches after module initialization and never runs on cold boot. */
 const __XenStarterMaterial=(()=>{
- let provider=null,ready=()=>false,task=null,retryValue='material',status=Object.freeze({phase:'idle',error:''});const listeners=new Set();
+ let provider=null,/** @type {(...args: any[]) => any} */ ready=()=>false,task=null,retryValue='material',status=Object.freeze({phase:'idle',error:''});const listeners=new Set();
  const requested=value=>{const id=typeof value==='string'?value:value?.id;return __XenStarterDemoIds.includes(id)&&(!value?.kind||['material','rootFollow'].includes(value.kind))};
  const pending=()=>{try{return localStorage.getItem(__XenStarterPendingKey)==='pending'}catch{return false}};
  const publish=(phase,error='')=>{status=Object.freeze({phase,error});for(const fn of listeners)fn()};
@@ -436,7 +436,7 @@ function __xenStarterPresetRecords(){
   '31edo|harmonic_minor':[1,2,3,4,6,7,9,10,11,12,14,15,16,17,19,20,22,23,24,25,26,27,29,30],
   '31edo|dorian':[1,2,3,4,6,7,9,10,11,12,14,15,16,17,19,20,21,22,24,25,27,28,29,30]
  };
- const profile=(id,name,instanceId,modeId,bassDegrees=null)=>{
+ const profile=(id,name,instanceId,modeId,/** @type {number[] | null} */ bassDegrees=null)=>{
    // Both enabled starters have twelve degrees. Avoid Kp's later bundle TDZ during bootstrap.
    const tuningSteps=bassDegrees?Array.from({length:12},(_,idx)=>idx):[];
    const bassEnabled=Array.isArray(bassDegrees);

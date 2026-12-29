@@ -1210,6 +1210,7 @@ self.onmessage=e=>{
         });
       }
       await __XenStarterMaterial.ensure({ kind: item.kind, id: item.id });
+      /** @type {any} */
       const source = resolveSource(item);
       if (source.playbackBackend === "structured-events") {
         if (source.unsupported) throw Error("Saved synthetic audio package is incomplete.");
@@ -1356,7 +1357,7 @@ self.onmessage=e=>{
 
   // PCMR-03: silent settings do not address active voices. The live EQ owner
   // retains its expressly live behavior; these three settings do not.
-  function firePrepared(item, t, data, sessionId = null, previewPort = null) {
+  function firePrepared(item, t, data, sessionId = null, /** @type {{ ctx: any; destination: any; } | null} */ previewPort = null) {
     // Live trigger keeps its original guarded port. Only Meta preview supplies the
     // existing independent PCM audition AudioContext and destination.
     // PCMR-05: reject an unprepared voice *before* reserving its EQ route.
@@ -1382,7 +1383,7 @@ self.onmessage=e=>{
       owner = {
         done: false,
         nodes: [output.gain, output.pan],
-        sources: [],
+        /** @type {any[]} */ sources: [],
         sessionId,
         kind: item.kind,
         id: item.id,
@@ -2015,7 +2016,7 @@ const __XenQuick = (() => {
 /* LRF1: canonical Material click semantics restored from LR8/L9.
    Audio assets and Session takes share this selector; the newer rolling
    algorithm is preserved. Prepare before touching the live arrangement. */
-async function __xenQuickTileAction(entry, { shift = false, params = {}, update = () => {} } = {}) {
+async function __xenQuickTileAction(entry, { shift = false, params = /** @type {Record<string, any>} */ ({}), update = /** @type {(...args: any[]) => any} */ (() => {}) } = {}) {
   __XenQuick.cancelActivation();
   const material = entry.kind === "material";
   const adapter = material ? __XenQuick.adapters.get("material") : null;

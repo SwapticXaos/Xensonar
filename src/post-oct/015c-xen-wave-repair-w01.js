@@ -770,7 +770,7 @@ function createWaveRepair(){
     const stats={gaps:count,linked};
     if(!clarity&&!tone&&!attack&&!tails)return {channels:out,stats};
     if(linked&&!count&&C===reference.length&&channels.every((x,c)=>x.every((v,i)=>v===reference[c][i])))return {channels:out,stats};
-    const env=repairEnvelope(out,sr),refEnv=linked?repairEnvelope(reference,sr):null;
+    const env=repairEnvelope(out,sr),refEnv=/** @type {{ level: number; edge: number }[]} */ (linked?repairEnvelope(reference,sr):null);
     const step=Math.max(1,Math.round(sr*.003));
     const edges=env.map(({level,edge},i)=>{
       if(level<1e-9||linked&&refEnv[i].level<1e-9)return 0;
@@ -828,7 +828,7 @@ function createWaveRepair(){
         let b=0;
         for(let k=0;k<K;k++){
           while(b+1<now.length&&k>now[b+1].mid)b++;
-          const l=now[b],r=now[b+1]||l,u=clamp((k-l.mid)/(r.mid-l.mid||1),0,1);
+          const l=/** @type {import('../ts/wave/waveStructure').BandMeasure} */ (now[b]),r=now[b+1]||l,u=clamp((k-l.mid)/(r.mid-l.mid||1),0,1);
           const lo=Math.max(0,k-8),hi=Math.min(K,k+9),avg=(local[hi]-local[lo])/(hi-lo);
           // Protect a peak and its Hann main lobe from subtraction.
           const peak=Math.max(power[k],power[Math.max(0,k-1)],power[Math.min(k+1,K-1)]);

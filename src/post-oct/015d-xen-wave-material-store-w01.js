@@ -252,7 +252,7 @@ function createStore(options={}){
   }
  }
 
- async function enforceLimit(store,bucketObj,maxCount,keyField,include=null){
+ async function enforceLimit(store,bucketObj,maxCount,keyField,/** @type {((key: any) => boolean) | null} */ include=null){
   const entries=Object.entries(bucketObj).filter(([key])=>!include||include(key));
   if(entries.length<=maxCount)return;
   entries.sort((a,b)=>(Number(a[1]?.updatedAt)||0)-(Number(b[1]?.updatedAt)||0));

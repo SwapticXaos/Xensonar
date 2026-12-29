@@ -1875,7 +1875,7 @@ function $j(e) {
     typeof CustomEvent > "u" ||
     window.dispatchEvent(new CustomEvent(_x, { detail: e }));
 }
-async function jF(e, t, n, r = () => {}) {
+async function jF(e, t, n, /** @type {(...args: any[]) => any} */ r = () => {}) {
   if (!e.audioWorklet || typeof e.audioWorklet.addModule != "function")
     throw (r("audio-worklet-unavailable", {}), new Error(`${n}: AudioWorklet unavailable`));
   const a = typeof window > "u" ? "" : (window.location?.protocol ?? ""),

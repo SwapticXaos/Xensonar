@@ -135,16 +135,22 @@ class a6 {
   token;
   asset;
   state = "preparing";
+  /** @type {AudioWorkletNode | null} */
   node = null;
   sourceId;
+  /** @type {Worker | null} */
   worker = null;
+  /** @type {{ release(): void; } | null} */
   reservation = null;
   copying = !1;
   bankSubmitted = !1;
   releasing = !1;
   sequence = 0;
+  /** @type {number | null} */
   timeout = null;
+  /** @type {((value?: any) => void) | null} */
   drainResolve = null;
+  /** @type {any} */
   lastProgram = null;
   firstWindowSec = 0;
   reason = null;
@@ -1027,12 +1033,16 @@ class Are {
   }
   session = ++bre;
   state = "preparing";
+  /** @type {string | null} */
   reason = null;
   preparePhase = "module";
+  /** @type {string | null} */
   lastError = null;
   workerTransport = "blob-classic";
   workerStage = "not-started";
+  /** @type {{ kind: any; message: string | null; filename: any; line: number | null; column: number | null; } | null} */
   workerError = null;
+  /** @type {AudioWorkletNode | null} */
   node = null;
   claims = new Map();
   routes = Array.from({ length: DA }, () => null);
@@ -1043,8 +1053,10 @@ class Are {
   rejected = 0;
   nativeNodesAvoided = 0;
   command = 0;
+  /** @type {Worker | null} */
   worker = null;
   workerUrl = null;
+  /** @type {number | null} */
   timer = null;
   bankSubmitted = !1;
   releasing = !1;
@@ -1391,7 +1403,7 @@ const ki = {
   build: Hx,
   sessionId: Cre(),
   startedIso: new Date().toISOString(),
-  events: []
+  /** @type {Record<string, any>[]} */ events: []
 };
 function nc(e, t = 0) {
   return __XenTs_grainSyncAndDiagnostics.sanitizeDiagnosticValue(e, t);

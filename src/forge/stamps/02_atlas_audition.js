@@ -48,7 +48,7 @@ const __XenStampFigureAudition=(()=>{
   state.synthMode,state.waveformMix,state.materialExport.bpm,state.materialExport.beatsPerBar,__f3565PitchSemis(),
   __f333Route(state),__Emilia.snapshot(),__Fractalia.snapshot()];}
  const equal=(a,b)=>a.length===b.length&&a.every((value,i)=>Object.is(value,b[i]));
- function create({onState=()=>{}}={}){
+ function create({onState=/** @type {(...args: any[]) => any} */ (()=>{})}={}){
   let disposed=false,controller=null,source=null,gain=null,tail=Promise.resolve(),epoch=0;
   let inputs=null,capturedDonor=null,cacheBytes=0;
   const cache=new Map(),rawRenderer=__PureDieter.create();

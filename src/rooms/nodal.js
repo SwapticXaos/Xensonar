@@ -13,6 +13,7 @@
       throw new Error("No Melodic note block selected for updating.");
     const state = EQ();
     if (!state?.loopComposer) throw new Error("Melodic session is unavailable.");
+    /** @type {any} */
     const composer = $n(state.loopComposer);
     const track = composer.tracks.find((t) => t.id === target.trackId);
     const note = composer.notes.find((n) => n.id === target.noteId && n.trackId === target.trackId);
@@ -512,7 +513,7 @@
         sizeH = 0,
         cachedGrad = null,
         gradH = 0;
-      const buffer = analyser ? new Float32Array(analyser.frequencyBinCount) : null;
+      const buffer = /** @type {Float32Array} */ (analyser ? new Float32Array(analyser.frequencyBinCount) : null);
       const binA = analyser ? new Int32Array(64) : null,
         binB = analyser ? new Int32Array(64) : null;
       const minHz = 40,
@@ -531,7 +532,7 @@
         if (held.current) reference.current = held.current.slice();
         held.current = null;
       } else if (held.current) last.current = held.current.slice();
-      const liveScratch = analyser ? new Float32Array(64) : null;
+      const liveScratch = /** @type {Float32Array} */ (analyser ? new Float32Array(64) : null);
       const freqToX = (f, w) =>
         Math.max(
           0,

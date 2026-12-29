@@ -136,7 +136,7 @@ function createFractaliaCore({resolution='standard'}={}){
    evolutionSec:.12+(1-p.motion)*1.4+d.roughness*.25,releaseSec:.008+d.width*.12+(p.body==='prism'?.04:p.body==='hollow'?.025:.008),roughness:d.roughness,
    key:JSON.stringify({engine:ENGINE,params:p,material:m}),bytes:STATES*LEVELS.length*SIZE*4};
  }
- async function renderPCM({tracks=[],durationSec,instrument={},atlas=null,grid,sampleRate=48000,onProgress,check=()=>{}}){
+ async function renderPCM({tracks=[],durationSec,instrument={},atlas=/** @type {any} */ (null),grid,sampleRate=48000,onProgress,check=()=>{}}){
   if(atlas?.recipe.version===2||!atlas&&settings(instrument).version===2)return legacy.renderPCM({tracks,durationSec,instrument,atlas,grid,sampleRate,onProgress,check});
   if(!Number.isFinite(durationSec)||durationSec<=0||durationSec>600||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid Fractalia render bounds');
   const frames=Math.ceil(durationSec*sampleRate);if(frames>24000000)throw Error('Fractalia figure is too long for this sample rate');

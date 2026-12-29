@@ -15,7 +15,7 @@ const __XenAudioProbe=(()=>{
       const id=session+':'+(++eventSequence);
       api.record('ingress',lane,'requested',now,id,{origin});return id;
     },
-    record(stage,lane,reason,now,eventId=null,details=null){
+    record(stage,lane,reason,now,/** @type {string | null} */ eventId=null,/** @type {Record<string, any> | null} */ details=null){
       if(!enabled)return;
       // Delayed acknowledgements from a previous capture are not current data.
       if(eventId!==null&&(typeof eventId!=='string'||!eventId.startsWith(session+':')))return;
@@ -60,9 +60,9 @@ const __XenSoundTrace=(()=>{
     start(){capturing=true;history.length=0;sequence=0;dropped=0;markerCount=0;latestKey='';phasesKey='';configurationKey='';lastLoadKey='';lastLoadAt=0;signalCapture();if(latest)api.observe(latest,true);return api;},
     stop(){capturing=false;signalCapture();return api.read();},
     subscribeCapture(fn){captureListeners.add(fn);return()=>captureListeners.delete(fn);},
-    request(slot,next,details=null){return put('source-request',slot,{requested:next,details});},
-    mark(kind,slot,data=null,ctx=null){return put(kind,slot,data,ctx);},
-    sideMarker(side,marker=null,recordingActive=false){if(side!=="left"&&side!=="right")return null;const event=put("recorder-side-marker",null,{side,markerId:marker?.id??null,recordingTimeMs:recordingActive?marker?.timeMs??null:null,recordingActive:!!recordingActive,allSources:latest?.sources??null,settings:latest?.settings??null,room:latest?.room??null,note:"User annotation, not an automatically detected audio dropout"},latest?.audioContext??null);if(event){markerCount++;if(typeof window!=="undefined"&&typeof CustomEvent!=="undefined")window.dispatchEvent(new CustomEvent("xensonar-recorder-side-marker",{detail:{seq:event.seq,side,recordingActive}}));}return event;},
+    request(slot,next,/** @type {{ via: string; } | null} */ details=null){return put('source-request',slot,{requested:next,details});},
+    mark(kind,slot,/** @type {any} */ data=null,ctx=null){return put(kind,slot,data,ctx);},
+    sideMarker(side,/** @type {any} */ marker=null,recordingActive=false){if(side!=="left"&&side!=="right")return null;const event=put("recorder-side-marker",null,{side,markerId:marker?.id??null,recordingTimeMs:recordingActive?marker?.timeMs??null:null,recordingActive:!!recordingActive,allSources:latest?.sources??null,settings:latest?.settings??null,room:latest?.room??null,note:"User annotation, not an automatically detected audio dropout"},latest?.audioContext??null);if(event){markerCount++;if(typeof window!=="undefined"&&typeof CustomEvent!=="undefined")window.dispatchEvent(new CustomEvent("xensonar-recorder-side-marker",{detail:{seq:event.seq,side,recordingActive}}));}return event;},
     observe(snapshot,force=false){
       if(!snapshot)return;
       latest=snapshot;

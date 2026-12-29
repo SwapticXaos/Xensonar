@@ -1,0 +1,60 @@
+/* Structures of the session store (src/sessions/v2-session-store.js). Zero runtime bytes.
+
+   SessionWork     the state of the room: what sounds, in which colours, with which settings
+   SessionPalette  the same under a name and an id, saved in the archive
+   SessionState    the open work plus the archive */
+
+/** One sound in the quick menu: a library sound, a synth or a one-shot. */
+export interface SessionItem {
+  id: string;
+  kind: string;
+  name: string;
+  instanceId?: string;
+  gridProfile?: any;
+  [setting: string]: any;
+}
+
+export interface SessionTake {
+  id: string;
+  name: string;
+  durationSec: number;
+  bars: number;
+  createdAt: string;
+}
+
+export interface LoopBarEdit {
+  id: string;
+  front: any;
+  back: any;
+}
+
+export interface SessionWork {
+  name: string;
+  items: SessionItem[];
+  colors: Record<string, any>;
+  /** Settings of the Live Room; null = leave them as they are. */
+  roomSettings: Record<string, any> | null;
+  songPerformance: Record<string, any> | null;
+  sessionTakes: SessionTake[];
+  loopBarEdits: LoopBarEdit[];
+  drumWorkspace: any;
+  oneShotFills?: { melodic: any[]; drum: any[] };
+  /** Loop-Rec writes a take only into the session that owned the recording. */
+  loopRecOwnerKey?: string | null;
+}
+
+export interface SessionPalette extends SessionWork {
+  id: string;
+  legacyOrigin?: any;
+  [detail: string]: any;
+}
+
+export interface SessionState extends SessionWork {
+  version: 2;
+  saved: SessionPalette[];
+  loadedId: string | null;
+  activePalette: SessionPalette | null;
+  dirty: boolean;
+  error: string;
+  [detail: string]: any;
+}

@@ -686,7 +686,7 @@
     class:`xwe-num-digits xwe-num-digits-${edge}`,tabindex:'0',role:'spinbutton',
     'aria-label':edge==='start'?'Start sec':'End sec','data-xwe-range-field':edge,title:hint
    });
-   const ctrl={edge,display,activeDigit:0,spec:null,text:''};
+   const ctrl={edge,display,activeDigit:0,spec:/** @type {any} */ (null),text:''};
    this.rangeControls[edge]=ctrl;
    display.addEventListener('pointerdown',ev=>{
     if(ev.button!==0)return;
@@ -843,7 +843,7 @@
   if(forceSync)this.syncRangeInputs();
   return changed;
  }
- stepRangeAction(action,dir,event,pushUndo=true,accel=1,holdState=null){
+ stepRangeAction(action,dir,event,pushUndo=true,accel=1,/** @type {Record<string, any> | null} */ holdState=null){
   if(!this.doc)return false;
   const sr=this.doc.sampleRate,frames=this.doc.frames,prev=this.doc.selection;
   const unit=this.rangeUnit||'sec';

@@ -48,15 +48,15 @@ const __XenHwKeyboard=(()=>{
  /* one profile per device name (ids are not stable between browsers), so two keyboards keep their own first key, layout, velocity curve and controls */
  const cleanProfiles=p=>{const out={};if(p&&typeof p==='object')for(const k of Object.keys(p).slice(0,16)){const {deviceId,...rest}=clean(p[k]);out[k.slice(0,120)]=rest}return out};
  const load=()=>{try{const raw=typeof localStorage!=='undefined'?localStorage.getItem(KEY):null;if(!raw)return{cfg:clean(DEFAULTS),profiles:{}};const j=JSON.parse(raw);return{cfg:clean(j),profiles:cleanProfiles(j?.profiles)}}catch{return{cfg:clean(DEFAULTS),profiles:{}}}};
- let {cfg,profiles}=load(),enabled=false,status='off',access=null,learning=false,errorText='',lastErr=null,permState='',lastControl=null,sysexGranted=false;
+ let {cfg,profiles}=load(),enabled=false,status='off',access=null,/** @type {string | boolean} */ learning=false,errorText='',lastErr=null,permState='',lastControl=null,sysexGranted=false;
  const held=new Map(),attached=new Map(),listeners=new Set(),gains=new Map(),brights=new Map(),ctl=new Map(),lumaMap=new Map(),ledCache=new Map();
  // The displayed mapping changes only after a complete keyboard read.
  const blankBoard=()=>({notes:null,channels:null,types:null,red:null,green:null,blue:null});
- const blankLuma=()=>({detected:false,firmware:null,lastStatus:null,pingEcho:null,peripherals:null,lumaTouchLut:null,txCount:0,rxCount:0,busyRetries:0,boards:{1:blankBoard(),2:blankBoard(),3:blankBoard(),4:blankBoard(),5:blankBoard()}});
+ const blankLuma=()=>({detected:false,firmware:/** @type {any} */ (null),lastStatus:null,pingEcho:null,peripherals:null,lumaTouchLut:null,txCount:0,rxCount:0,busyRetries:0,boards:{1:blankBoard(),2:blankBoard(),3:blankBoard(),4:blankBoard(),5:blankBoard()}});
  let lumaState=blankLuma(),txQueue=[],txInflight=null,txTimer=0,ledSyncTimer=0;
  let lumaInput=null,lumaOutput=null,unsubscribeGrid=null,lastLedFrame=null,writingLayout=false,readingLayout=false;
  let session=0,accessRequest=0,gridColours=null;
- const blank=()=>({messages:0,noteOn:0,noteOff:0,cc:{},bend:0,aftertouch:0,pc:0,other:0,sysex:0,velMin:null,velMax:null,below:0,above:0,filtered:0,controls:0,channels:{},errors:[],first:null});
+ const blank=()=>({messages:0,noteOn:0,noteOff:0,cc:{},bend:0,aftertouch:0,pc:0,other:0,sysex:0,velMin:null,velMax:null,below:0,above:0,filtered:0,controls:0,channels:{},errors:/** @type {string[]} */ ([]),first:null});
  let stats=blank(),log=[],snap=null,timer=0;
  const notify=()=>{snap=null;for(const fn of listeners)try{fn()}catch{}};
  const publish=(now)=>{if(now){if(timer){clearTimeout(timer);timer=0}notify();return}if(timer)return;timer=setTimeout(()=>{timer=0;notify()},120)};

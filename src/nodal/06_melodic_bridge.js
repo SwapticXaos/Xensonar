@@ -30,7 +30,7 @@ function nodalComposerSourceFields(composer) {
   }
   return {...additional,nodalInstruments: bank};
 }
-function nodalFindInstrument(preset, composer = null) {
+function nodalFindInstrument(preset, /** @type {any} */ composer = null) {
   if (typeof preset !== 'string' || !preset.startsWith('nodal:')) return null;
   if (preset===__XenNodalFactoryTroodleKey) return __XenNodalBuiltinTroodle;
   const factory = typeof __xenNodalFactoryInstrument === 'function' ? __xenNodalFactoryInstrument(preset) : null; if (factory) return factory;

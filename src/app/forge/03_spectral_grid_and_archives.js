@@ -1446,13 +1446,13 @@ async function _Q(e) {
     reconstructLegacy: GLe
   });
   if (__rootP34Plan.kind !== "none") {
-    const __rootP34Resolution = __XenRootFollowImportP34.resolve({
+    const __rootP34Resolution = /** @type {any} */ (__XenRootFollowImportP34.resolve({
       prepared: __rootP34Plan,
       mode: e.mode,
       currentBank: __rootP34Plan.kind === "cleared" ? undefined : Yp(),
       mergeBank: fO,
       emptyBank: () => xV({})
-    });
+    }));
     // Only this line persists the prepared bank; failures still propagate exactly
     // as in the historical importer (UA retains its legacy exception behavior).
     UA(__rootP34Resolution.bank);

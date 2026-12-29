@@ -787,7 +787,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
    and offer bar readings (12 = 2 × 5 + 2 = 12/5 bars, 3 × 4, 4 × 3 …) plus a precise correction when the mask is off the grid;
    Fit to target = Number of Bars × Number of Segments above, cut from where the mask starts along the segment grid of the music.
    Every apply writes bars = segments / S, beatsPerBar = guideSegments = S and bpm = 60 · segments / length (time truth). */
-function __XenMeterAnalysisPanel({meta,onPatch,disabled,source,selection,onApplyRange,onListen=null}){
+function __XenMeterAnalysisPanel({meta,onPatch,disabled,source,selection,onApplyRange,onListen=/** @type {((...args: any[]) => any) | null} */ (null)}){
  const [hoverS,setHoverS]=P.useState(null);P.useEffect(()=>()=>__xenTaktPreview.set(null),[]);
  const h=P.createElement,A=__xenMeterAnalysis;
  const [result,setResult]=P.useState(null),[chosen,setChosen]=P.useState(null),[status,setStatus]=P.useState(''),[otherS,setOtherS]=P.useState(''),[undo,setUndo]=P.useState(null);

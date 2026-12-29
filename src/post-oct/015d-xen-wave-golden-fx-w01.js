@@ -264,7 +264,7 @@ function play(o){
  const el=makeCanvas(W,H);el.className='xwe-golden-fx';el.setAttribute('aria-hidden','true');el.dataset.mode=o.mode==='mix'?'mix':'insert';
  Object.assign(el.style,{left:(c.left-p.left+parent.scrollLeft)+'px',top:(c.top-p.top+parent.scrollTop)+'px',width:c.width+'px',height:c.height+'px'});
  parent.append(el);
- const ctx=el.getContext('2d'),t0=root.performance?.now?.()??Date.now();let last=t0;
+ const ctx=/** @type {CanvasRenderingContext2D} */ (el.getContext('2d')),t0=root.performance?.now?.()??Date.now();let last=t0;
  const me={el,raf:0};active=me;
  const frame=now=>{
   if(active!==me)return;

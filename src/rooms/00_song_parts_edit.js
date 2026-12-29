@@ -2,7 +2,7 @@
  * snap to the bar / beat grid of the analysis (or free). The analysis offers, the user decides – edits persist per song
  * (localStorage, keyed by the audio) until "Reset to analysis". The same grid snaps the purple loop mask while dragging.
  * Pure functions + a tiny store; parts have the shape of __xenSongParts results. */
-function __xenSongPartsEditFactory(storage=null){
+function __xenSongPartsEditFactory(/** @type {Storage | null} */ /** @type {Storage | null} */ storage=null){
  const COLORS=['#38bdf8','#f472b6','#a3e635','#fbbf24','#a78bfa','#2dd4bf','#fb923c','#f87171','#818cf8','#e879f9','#facc15','#4ade80'];
  const letterIndex=l=>{const c=String(l||'A').charCodeAt(0)-65;return c>=0&&c<26?c:0};
  const colorOf=l=>COLORS[letterIndex(l)%COLORS.length];

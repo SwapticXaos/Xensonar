@@ -1,6 +1,6 @@
 /* F4 revision 1. Continuous mass flow is authoritative. Bands/links are a
    confidence-weighted description, never a claim about drawing history. */
-async function analyzeFractaliaRelations(material,{check=()=>{},onProgress=()=>{}}={}) {
+async function analyzeFractaliaRelations(material,{check=()=>{},onProgress=/** @type {(...progress: any[]) => void} */ (()=>{})}={}) {
  const {columns:C,rows:R,field}=material,clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),eps=1e-18;
  const raw=[],smooth=[],bands=[],profile=new Float64Array(R),strength=[],links=[];
  const radius=Math.max(1,Math.round(R/128));let first=C,last=0;
@@ -30,7 +30,7 @@ async function analyzeFractaliaRelations(material,{check=()=>{},onProgress=()=>{
  const count=Math.max(1,Math.min(8,Math.max(...bands.map(bs=>bs.filter(b=>b.mass>=strength[b.x]*.025).length))));
  const total=profile.reduce((a,b)=>a+b,0),anchors=[];
  for(let k=0;k<count;k++){const target=(k+.5)/count*total;let sum=0,y=0;for(;y<R-1;y++){sum+=profile[y];if(sum>=target)break}anchors.push(y)}
- const modes=anchors.map((center,k)=>({id:'material-'+k,center,points:[],mass:0}));
+ const modes=anchors.map((center,k)=>({id:'material-'+k,center,points:/** @type {{ u: number; center: number; width: number; mass: number; bend: number; near: number; branch: number; }[]} */ ([]),mass:0}));
  const descriptors=[];
  for(let x=first;x<=last;x++){
   check();const col=raw[x],sum=strength[x],moments=modes.map(()=>({mass:0,mean:0,variance:0}));

@@ -1,4 +1,4 @@
-  function Stage({ params = {}, update = () => {}, bpm = 120 } = {}) {
+  function Stage({ params = /** @type {Record<string, any>} */ ({}), update = /** @type {(...args: any[]) => any} */ (() => {}), bpm = 120 } = {}) {
     const dj = P.useSyncExternalStore(
       fn => (listeners.add(fn), () => listeners.delete(fn)),
       () => state,

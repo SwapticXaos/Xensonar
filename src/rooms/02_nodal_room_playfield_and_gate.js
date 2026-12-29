@@ -1267,7 +1267,7 @@
    (louder to muffled), and only at the end Mycelium is really switched off (audio released). The real switch-off waits for the end: that is what __nodalGateCtl.close(finish) does. */
   const NODAL_GATE_SEAL_MS = 3800,
     NODAL_GATE_GLITCH_MS = 2400;
-  const __nodalGateCtl = { close: null };
+  const __nodalGateCtl = { close: /** @type {((finish: any) => boolean) | null} */ (null) };
   const __nodalGateRunes = [
     "M0 -1a1 1 0 1 1-1 1a2 2 0 1 1 2 2a3 3 0 1 1-3-3M-0.9 5.5a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0",
     "M-4 -3Q0 -7 4 -3M-2.9 1a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0M1.1 1a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0M-0.9 4.5a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0",

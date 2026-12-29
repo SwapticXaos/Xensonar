@@ -346,7 +346,7 @@ const BHe = [
 function DHe({
   onClose: e,
   onOpenInSpectralForge: t,
-  initialFocusIntent: n = null,
+  initialFocusIntent: n = /** @type {any} */ (null),
   onInitialFocusConsumed: r
 }) {
   const a = P.useMemo(() => TK(), []),

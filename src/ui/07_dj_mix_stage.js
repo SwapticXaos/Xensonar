@@ -109,7 +109,7 @@ const __XenDjStage = (() => {
     };
   }
   // The mix part of the state (also the song payload). allow: optional Set of material IDs that may appear.
-  function cleanDesk(raw, allow = null) {
+  function cleanDesk(raw, /** @type {Set<any> | null} */ allow = null) {
     if (!isObj(raw)) return null;
     const base = cleanScene(raw, allow);
     return {
@@ -124,7 +124,7 @@ const __XenDjStage = (() => {
       scenes: Array.from({ length: 4 }, (_, i) => (Array.isArray(raw.scenes) ? cleanScene(raw.scenes[i], allow) : null))
     };
   }
-  function deskPayload(st = state, allow = null) {
+  function deskPayload(st = state, /** @type {Set<any> | null} */ allow = null) {
     const keep = o => Object.fromEntries(Object.entries(o || {}).filter(([id]) => !allow || allow.has(id)));
     return cleanDesk({
       crossfade: st.crossfade, curve: st.curve, buses: keep(st.buses), baseVolumes: keep(st.baseVolumes),
@@ -132,7 +132,7 @@ const __XenDjStage = (() => {
       linkEqMorph: st.linkEqMorph, cues: keep(st.cues), scenes: st.scenes
     }, allow);
   }
-  function applyDesk(desk, view = null) {
+  function applyDesk(desk, /** @type {Record<string, any> | null} */ view = null) {
     if (!desk) return;
     const { eqSnapshots, ...mix } = desk; // a desk's own state has no EQ snapshot (EQs belong to the EQ store)
     void eqSnapshots;
@@ -544,7 +544,8 @@ const __XenDjStage = (() => {
   }
 
   function recallScene(slotIdx, getCtx, bpm) {
-    const target = state.scenes[slotIdx];
+    /** @type {import('../ts/live/djStage').DeskScene | null} */
+    const target = /** @type {import('../ts/live/djStage').DeskScene} */ (state.scenes[slotIdx]);
     if (!target) return;
     stopAutoFade();
     stopSceneMorph();

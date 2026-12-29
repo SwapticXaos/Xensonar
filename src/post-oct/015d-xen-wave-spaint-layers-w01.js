@@ -52,6 +52,7 @@ function hexToRgb(hex){
 
 function createEmptyFields(frames,C,rows=ROWS){
  const n=frames*rows;
+ /** @type {import('../ts/wave/wave').SpectralPaintLayerFields} */
  const fields={gain:[],dy:[],dx:[]};
  for(let c=0;c<C;c++){
   const g=new Float32Array(n);g.fill(1);
@@ -227,7 +228,7 @@ function compositeLayers(layers,frames,C,defs=DEFAULT_FIELD_DEFAULTS,opts={}){
  };
 
  // Track weighted grain accumulation across layers that paint energy (`add`).
- let grainNum=null,grainDen=null;
+ let grainNum=null,/** @type {Float32Array[] | null} */ grainDen=null;
  // Track next free output Space-Lift slot (0..3) so multiple layers using Space-Lift don't collide.
  let nextLiftSlot=0;
  const liftPlan=[];
@@ -531,7 +532,7 @@ function compositeLayersColumns(layers,frames,C,defs=DEFAULT_FIELD_DEFAULTS,opts
   const def=fieldDef(defs,name);
   for(let ch=0;ch<C;ch++)if(arr[ch])arr[ch].fill(def,i0,i1);
  }
- let grainNum=null,grainDen=null;
+ let grainNum=null,/** @type {Float32Array[] | null} */ grainDen=null;
  for(let li=0;li<eff.length;li++){
   const layer=eff[li],F=layer.fields;if(!F)continue;
   const alpha=clamp(layer.opacity,0,1);if(alpha<=1e-4)continue;

@@ -762,9 +762,9 @@ function createLongPcmStreamPlayer({
   };
   const startPlayback = async ({
     meta: nextMeta = null,
-    startMs = null,
+    startMs = /** @type {number | null} */ (null),
     rangeStartMs = null,
-    endMs = null,
+    endMs = /** @type {number | null} */ (null),
     loop = false
   } = {}) => {
     if (nextMeta) meta = nextMeta;
@@ -1380,7 +1380,7 @@ function Dve(e) {
       originOffsetSec: first / sr
     };
   };
-  const analyzeTakeGrid = async (range = null) => {
+  const analyzeTakeGrid = async (/** @type {{ startMs: number; endMs: number } | null} */ range = null) => {
     if (analyzingGrid || !y.hasTake) return;
     setAnalyzingGrid(true);
     x((st) => ({
@@ -1681,7 +1681,7 @@ function Dve(e) {
                 last: Math.min(meta.frames, Math.round((range.endMs / 1e3) * meta.sampleRate))
               }
             : null;
-          const exported = await __xenLongSessionEncodeFlac(
+          const exported = /** @type {{ file: Blob; release(): Promise<any>; storage: string }} */ (await __xenLongSessionEncodeFlac(
             meta,
             bitDepth,
             (progress) => {
@@ -1697,7 +1697,7 @@ function Dve(e) {
               );
             },
             frameRange
-          );
+          ));
           if (longSinkRef.current?.meta?.id !== meta.id) {
             await exported.release().catch(() => {});
             return;
@@ -2067,7 +2067,7 @@ function Dve(e) {
       exportMessage: `Archived ${meta.status} session selected. Full-length streaming playback & continuous WAV/FLAC export ready.`
     }));
   }
-  async function downloadLongSessionPart(range = null, nameOverride = null) {
+  async function downloadLongSessionPart(/** @type {any} */ range = null, nameOverride = null) {
     const meta = longSinkRef.current?.meta;
     if (!meta) {
       x((st) => ({

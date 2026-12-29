@@ -120,7 +120,7 @@ function ov() {
       supportedRoles: ["loop", "waveMaterial", "particleExciter", "droneTexture"],
       buildPackage(e) {
         const t = Yd(e.meta, e.blob),
-          n = sz(e.producer.family),
+          n = /** @type {any} */ (sz(e.producer.family)),
           r = Nx({
             role: e.meta.role,
             workspaceOrigin:
@@ -161,7 +161,7 @@ function ov() {
       supportedRoles: ["loop", "waveMaterial", "particleExciter", "droneTexture"],
       buildPackage(e) {
         const t = Yd(e.meta, e.blob),
-          n = sz(e.producer.family),
+          n = /** @type {any} */ (sz(e.producer.family)),
           r = Nx({
             role: e.meta.role,
             workspaceOrigin:

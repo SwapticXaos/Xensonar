@@ -7,7 +7,7 @@
 /* ---------- room component ---------- */
 function XenMultitrackRoom(){
  useStyle();
- const bridge=__xenMultitrackBridge.current;
+ const bridge=/** @type {any} */ (__xenMultitrackBridge.current);
  const [project,setProject]=P.useState(null),[sel,setSel]=P.useState(null),[trackSel,setTrackSel]=P.useState(null);
  const [libRev,setLibRev]=P.useState(0),[audioRev,setAudioRev]=P.useState(0),[pick,setPick]=P.useState(''),[cursor,setCursor]=P.useState(0),[playing,setPlaying]=P.useState(false);
  /* MT-FOLLOW-01: the view follows the playhead page by page (remembered per browser) */
@@ -332,7 +332,7 @@ function XenMultitrackRoom(){
  /* MTW-01: the status line reports what was delivered: length, programme loudness (BS.1770), true peak; with a loudness target also what was measured before */
  const exportMix=async(range)=>{setBusy(true);setStatus('Rendering mixdown …');try{const [a,b]=exportRange(range),fin=FINISH[exportFinish]||null;
    const r=await mixdown(project,libMap,a,b,exportFormat,{measure:true,finish:fin});saveFile(r.blob,fileBase()+(range==='loop'?'-loop':'')+(fin?' '+fin.label.replace(/\s+/g,''):'')+'.wav');
-   const m=r.report,af=m.after,clipped=af.truePeakDb>0&&exportFormat!=='float32';
+   const m=/** @type {any} */ (r.report),af=m.after,clipped=af.truePeakDb>0&&exportFormat!=='float32';
    setStatus('Mixdown ready: '+r.seconds.toFixed(1)+' s · '+fmtDb(af.integrated,'LUFS')+' · true peak '+fmtDb(af.truePeakDb,'dBTP')+(af.range>0?' · range '+af.range.toFixed(1)+' LU':'')
     +(fin&&Number.isFinite(m.before.integrated)?' · brought from '+fmtDb(m.before.integrated,'LUFS')+' to the target '+fin.label+(m.limited?' with the Wave Editor limiter (peaks held at −1 dBTP'+(Math.abs(af.integrated-fin.lufs)>.3?', so the result is '+fmtDb(af.integrated,'LUFS'):'')+')':' by gain only ('+(m.gainDb>=0?'+':'')+m.gainDb.toFixed(1)+' dB)'):'')
     +(clipped?' · CLIPPED in this format: lower Master, choose a loudness target or export 32-bit float':af.truePeakDb>-1&&!fin?' · less than 1 dB of headroom':''));announce('Mixdown exported')}

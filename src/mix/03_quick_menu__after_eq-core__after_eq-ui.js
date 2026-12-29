@@ -176,7 +176,7 @@ function __XenLaneControls({ params, update, primaryId, extras = [] } = {}) {
     step,
     onChange,
     disabled = false,
-    scopeKey = null
+    /** @type {string | null} */ scopeKey = null
   ) {
     const usingWindow = !disabled && scopeKey != null;
     const isLevelWindow = label === "Volume" || label === "Pan";
@@ -1050,7 +1050,7 @@ async function __xenRackRenderBarEdit(
   front,
   back,
   cancelled = () => false,
-  onPcmReady = null,
+  /** @type {((prepared: any) => void) | null} */ onPcmReady = null,
   pcmOnly = false
 ) {
   const rate = buffer.sampleRate,

@@ -2,7 +2,7 @@
  * and temporarily owns that existing engine. Drums/Bass use their authentic
  * render owners and send finished PCM to a separate, disposable preview bus. */
 /* ROOM4-08: owner seam for 'drum pattern / bass pattern -> PCM' (set by the rhythm audition hook, read by Room IV). */
-const __XenRhythmSources={current:null};
+const __XenRhythmSources={current:/** @type {any} */ (null)};
 const __XenSessionPCM=(()=>{
  let context=null;
  const check=task=>{if(!task.isCurrent())throw new DOMException('Preview cancelled','AbortError')};

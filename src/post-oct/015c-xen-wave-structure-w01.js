@@ -936,6 +936,7 @@
        cuts.push(Math.round(pos));
       }
       cuts.push(n);
+      /** @type {import('../ts/wave/waveStructure').RhythmStep[]} */
       const steps=[];
       let maximum=0;
       for(let i=0;i<cells;i++){
@@ -970,7 +971,7 @@
       // An analysis subdivision need not be a new musical event.
       // Preserve breaths, fresh attacks, and sustained changes of pitch.
       for(let i=0;i<steps.length;i++){
-       const s=steps[i],prev=steps[i-1];
+       const s=/** @type {import('../ts/wave/waveStructure').RhythmStep} */ (steps[i]),prev=steps[i-1];
        s.index=i;s.stop=s.b;
        const j=Math.round(s.a/hop);
        const onset=Math.max(rise[j-1]||0,rise[j]||0,rise[j+1]||0,rise[j+2]||0);
@@ -990,7 +991,7 @@
      for(let i=0;i<cells;i++){
       if(starts&&i===starts[group+1])group++;
       const mode=barModes[starts?group:Math.floor(i*barModes.length/cells)]||defaultMode;
-      const s=from.steps[i],a=at(i),b=i===cells-1?length:at(i+1);
+      const s=/** @type {import('../ts/wave/waveStructure').RhythmStep} */ (from.steps[i]),a=at(i),b=i===cells-1?length:at(i+1);
       const entry={a,b,guideStart:s.a,guideEnd:s.b,mode,level:s.level,index:-1,repeats:1,reverse:false};
       plan.push(entry);
       if(s.rest)continue;
@@ -1341,7 +1342,7 @@
 
     // One arrangement, one spectral pass, one final mix against the untouched
     // selection. The spectral layer can enter and leave at individual bars.
-    function renderBase(targetChannels, blueprintChannels, sr, opts = {}, onProgress = null) {
+    function renderBase(targetChannels, blueprintChannels, sr, opts = {}, /** @type {((progress: any) => void) | null} */ onProgress = null) {
       const route = opts.route || 'spectral';
       if (!['arrange','spectral','hybrid'].includes(route)) throw Error('Unknown processing path.');
       const mix = clamp(opts.mix ?? 1, 0, 1);
@@ -1400,7 +1401,7 @@
       }};
     }
 
-    function renderSpectral(targetChannels, blueprintChannels, sr, opts = {}, onProgress = null) {
+    function renderSpectral(targetChannels, blueprintChannels, sr, opts = {}, /** @type {((...progress: any[]) => void) | null} */ onProgress = null) {
       const mode = ['groove', 'skeleton', 'cross', 'alchemist', 'shatter', 'mirror'].includes(opts.mode)
         ? opts.mode
         : 'groove';

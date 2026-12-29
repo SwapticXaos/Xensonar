@@ -1791,7 +1791,7 @@ var __xenVariante = (() => {
 
   // tools/variante/refactor/XensonarRefactorRoom.tsx
   var TWO_PI3 = Math.PI * 2;
-  function XensonarRefactorRoom({ embedded = false, title = XENSONAR_VARIANTE_LABEL, sharedField = null }) {
+  function XensonarRefactorRoom({ embedded = false, title = XENSONAR_VARIANTE_LABEL, sharedField = /** @type {Record<string, any> | null} */ (null) }) {
     const canvasRef = useRef(null);
     const gridDragStepRef = useRef(null);
     const gridDragStartYRef = useRef(null);

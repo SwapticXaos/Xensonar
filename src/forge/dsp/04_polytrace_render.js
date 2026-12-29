@@ -143,7 +143,7 @@ function tK(args) {
 
 async function __forgePolytraceCooperative(args, {onProgress, check = () => {}} = {}) {
     const frames = __forgePolytraceFrames(args);
-    let lastYield = performance.now(), channel = null;
+    let lastYield = performance.now(), /** @type {MessageChannel | null} */ channel = null;
     const yieldToUI = () => new Promise(resolve => {
         if (typeof MessageChannel === 'function') {
             channel ??= new MessageChannel();

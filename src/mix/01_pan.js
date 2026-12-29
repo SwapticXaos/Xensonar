@@ -200,7 +200,7 @@ const __XenPan=(()=>{
   const stage=__xenCreateBalancePanner(ctx,initialPan);if(!stage)return destination;
   const node=stage.input??stage,out=stage.output??stage;
   out.connect(destination);if(loopRecInput||insideLane)__XenLoopRec.capturedInput(node);
-  const d={ctx,kind,node,out,stage,pan:stage.pan,destination,pitchNode:null,pitchOff:null};channels.set(kind,d);devices.add(d);
+  const d={ctx,kind,node,out,stage,pan:stage.pan,destination,pitchNode:/** @type {AudioWorkletNode | null} */ (null),pitchOff:/** @type {(() => void) | null} */ (null)};channels.set(kind,d);devices.add(d);
   // One shared RFL pitch processor after all RFL synthesis and PCM components.
   // Switch to the worklet only after it has been prepared; never retime RFL notes.
   if(kind==='rootFollow')__XenTimeStablePitch.ensure(ctx).then(ready=>{

@@ -175,7 +175,7 @@ function __XenDigitInput({
   digits,
   decimals = 0,
   commitOnBlurOrEnter = false,
-  onEnter = null,
+  onEnter = /** @type {((...args: any[]) => any) | null} */ (null),
   onChange,
   onStepBoundary,
   onSlashKey,
@@ -227,7 +227,7 @@ function __XenDigitInput({
     }
   };
 
-  const applyDigitChar = (digitChar, overrideSlot = null, advance = true) => {
+  const applyDigitChar = (digitChar, /** @type {number | null} */ overrideSlot = null, advance = true) => {
     const slot = overrideSlot != null ? overrideSlot : activeSlot;
     const res = __XenDigitMath.replaceFixedSlot(displayText, slot, digitChar, min, max, decCount);
     if (commitOnBlurOrEnter) {

@@ -51,14 +51,14 @@ function __f347DonorFieldFactory(){
   }
   function summary(field){return {version:field.version,evidence:field.evidence,states:field.states,transitions:field.transitions,analyzedFrames:field.entries.length};}
   function plan(material,carrier,model,sr,duration,p){
-    const mode=p.gestaltMode, field=mode==='weave'?build(model):null, prior=new Map();
+    const mode=p.gestaltMode, field=/** @type {ReturnType<typeof build>} */ (mode==='weave'?build(model):null), prior=new Map();
     const windows=model.sourceIndex.windows;
     const stateById=field?new Map(field.states.map(state=>[state.id,state])):null;
     const members=field?membersByAssignment(field.entries,field.entries.map(entry=>entry.state),field.transitions.length):null;
     for(let id=0;id<material.runs.length;id++){
       const run=material.runs[id],band=carrier.bands[run.voice],curve=run.gestalt.sourceCurve,count=run.endSample-run.startSample;
       const durationSec=count/sr,prev=prior.get(run.voice), gesture=clamp(p.gestaltGesture??.6,0,1),motion=clamp(p.gestaltMotion??.6,0,1);
-      let chosen=windows.find(w=>w.id===run.windowId)??windows[0],focus=null,stateId=null;
+      let chosen=windows.find(w=>w.id===run.windowId)??windows[0],focus=null,/** @type {number | null} */ stateId=null;
       if(mode==='weave'&&field.states.length){
         const target=[run.gestalt.meanWidth,.2+.65*run.gestalt.meanWidth,run.gestalt.meanGain];let best=Infinity;
         for(const s of field.states){const total=prev!=null?field.transitions[prev]?.reduce((a,b)=>a+b,0)??0:0;

@@ -8,7 +8,7 @@
  */
 function __createForgeMicCapture({
   onFile,
-  onState = () => {},
+  onState = /** @type {(...args: any[]) => any} */ (() => {}),
   mediaDevices = navigator.mediaDevices,
   Recorder = globalThis.MediaRecorder,
   secure = globalThis.isSecureContext !== false,
@@ -18,7 +18,7 @@ function __createForgeMicCapture({
     generation = 0,
     disposed = false,
     stream = null,
-    recorder = null,
+    /** @type {MediaRecorder | null} */ recorder = null,
     tick = null,
     limit = null,
     started = 0;
@@ -776,7 +776,7 @@ function __useAudioToCarrierController({ source, range, disabled = false, onBusy
     },
     []
   );
-  const transform = P.useCallback(async (rangeOverride = null) => {
+  const transform = P.useCallback(async (/** @type {any} */ rangeOverride = null) => {
     /* SEND-MT-01: the Send menu's Full Track scope analyses the whole source instead of the purple mask */
     const base = input.current,
       curSettings = settingsRef.current,
@@ -1578,7 +1578,7 @@ function lGe({
       }
     }, [b, y, c, s, t]),
     K = P.useCallback(
-      async (J, Z, te, intent = null) => {
+      async (J, Z, te, /** @type {any} */ intent = null) => {
         if (!J || !s || !c) return !1;
         if (
           J.id === "raw-melodic-pink-lane-send" &&
@@ -1719,7 +1719,7 @@ function lGe({
   const __cur = P.useRef(null);
   __cur.current = { c, a, r };
   const __mu = P.useRef([]),
-    __muBump = () => {};
+    /** @type {(...args: any[]) => any} */ __muBump = () => {};
   const __pushMaskUndo = P.useCallback(() => {
     const x = __cur.current;
     if (!x?.c) return;

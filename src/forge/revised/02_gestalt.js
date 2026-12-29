@@ -156,7 +156,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
       return a[to] + (value - a[from]) / (b[from] - a[from]) * (b[to] - a[to]);
     }
     const events = [];
-    for (const section of sections) {
+    for (const /** @type {any} */ section of sections) {
       const {window:w, base} = section;
       section.start = Math.round(map(base, "y", "x"));
       section.end = Math.round(map(base + w.endSample + 1 - w.startSample, "y", "x"));
@@ -171,7 +171,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
     const runs = [];
     let bytes = 0;
     for (const run of material.runs) {
-      for (const section of sections) {
+      for (const /** @type {any} */ section of sections) {
         if (section.start >= run.endSample) break;
         const start = Math.max(section.start, run.startSample);
         const end = Math.min(section.end, run.endSample);

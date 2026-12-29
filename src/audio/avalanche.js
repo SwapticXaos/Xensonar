@@ -95,16 +95,17 @@ const __XenAvalanche=(()=>{
   if(l.routes.size>=16){l.limitReached=true;return destination;}
   const key=eqKey(state,name);__XenEQ.runtime(key,definition(name));
   const input=ctx.createGain(),dry=ctx.createGain();input.connect(dry);dry.connect(destination);
-  const path={input,dry,destination,eq:null,wet:null,dispose(){path.eq?.dispose();for(const node of [input,dry,path.wet])try{node?.disconnect()}catch{}}};
+  const path={input,dry,destination,eq:/** @type {any} */ (null),wet:null,dispose(){path.eq?.dispose();for(const node of [input,dry,path.wet])try{node?.disconnect()}catch{}}};
   l.routes.set(destination,path);l.ownedInputs.add(input);if(wantsEQ(name))ensureEQ(state,name,path,true);return input;
  }
- async function prepareHosts(ctx,main,init,mainDestination,spaceDestination,isCancelled=()=>false,rawBuses=null){
+ async function prepareHosts(ctx,main,init,mainDestination,spaceDestination,isCancelled=()=>false,/** @type {{ main: any; space: any; } | null} */ rawBuses=null){
   const routes={};hostStates.set(ctx,routes);
   __XenHoldMod.prepare(ctx,init);
   try{for(const name of Object.keys(lanes)){
    if(isCancelled())throw Error('Hold initialization cancelled');
    // LANE-EQ-01: the Keyboard's host enters the KEYBOARD lane (its own instrument EQ + Loop-Rec tap), the Wave Starter's the wave lane
    const laneMain=rawBuses&&name==='klaviatur'?__XenLoopRec.route(ctx,'keyboard',rawBuses.main):mainDestination,laneSpace=rawBuses&&name==='klaviatur'?__XenLoopRec.route(ctx,'keyboard',rawBuses.space):spaceDestination;
+   /** @type {any} */
    const host=new r9(ctx,route(ctx,name,laneMain),1);host.diagnosticOwner='hold-'+name;host.onFault=error=>YI(ctx,main,error,'hold-worklet-fault');
    const state=Object.create(main);state.host=host;state.encoder=new xMe();state.waveEncoder=new __wave39Encoder();
    Object.defineProperty(state,'token',{get:()=>main.token,set:v=>{main.token=v;}});

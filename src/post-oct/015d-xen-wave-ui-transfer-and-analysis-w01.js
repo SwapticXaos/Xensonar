@@ -529,7 +529,7 @@
    throw error;
   }
  }
- syncExportUI(progressPct=null){
+ syncExportUI(/** @type {number | null} */ progressPct=null){
   const fmtVal=this.formatSelect?.value||viewPrefs.exportFormat||'float32';
   const isFlac=fmtVal==='flac16'||fmtVal==='flac24';
   const scopeVal=this.exportScopeSelect?.value||viewPrefs.exportScope||'full';

@@ -405,7 +405,7 @@ function __createXenPackageStation4(env=globalThis) {
    parsedMarker.db===XMEM_REPO&&parsedMarker.source==='xmem02c2-test',
    'Authority-Marker im Archiv unvereinbar.');
   const refs=new Set(),seenSampleKeys=new Set(),sampleAssets=new Map(),recordLines=[],ids=new Set(),ordinals=new Set();
-  let head=null,live=0,tombstones=0,charCount=0,recordCount=0,currentDB=null,currentStore=null,
+  let head=/** @type {import('../ts/runtime/packageStation').RepositoryHead} */ (null),live=0,tombstones=0,charCount=0,recordCount=0,currentDB=null,currentStore=null,
    repoSchema=null,hasHeadStore=false,hasRecordStore=false,attachedAssets=0;
   const sampleRx=/^(?:melodic-sample:|sample:)(.+)$/;
   function collectRefs(v){
@@ -758,7 +758,7 @@ function __createXenPackageStation4(env=globalThis) {
    source:{...(v.source??{}),durationSec:trimmed.durationSec,sourceAsset:{__materialIntakeAssetRef:trimmed.assetId}},
    selection:{...(v.selection??{}),detailViewport:{startSec:0,durationSec:trimmed.durationSec},fineLoopRange:{startSec:0,durationSec:trimmed.durationSec}}}};
  }
- async function writeArchive(sink,runtime=null,validate=()=>{},plan=null,meta=null){
+ async function writeArchive(sink,runtime=null,validate=()=>{},/** @type {import('../ts/runtime/packageStation').ArchivePlan | null} */ plan=null,/** @type {import('../ts/runtime/packageStation').ArchiveMeta | null} */ meta=null){
   const label=meta?.label||'Export',isRollback=!!meta?.isRollback;
   const xmem=globalThis.__XMEM_MR03_ENABLE_MELODIC__===true?await xmemWitness():null;
   if(globalThis.__XMEM_MR03_ENABLE_MELODIC__===true)check(xmem?.active&&xmem?.headVersion===2&&xmem.phase==='retained',
@@ -858,7 +858,7 @@ function __createXenPackageStation4(env=globalThis) {
  }
  // First pass validates all framing/checksums/structure with no decoded PCM allocation.
  // Second pass restores ONE record at a time. IDs and reference strings are untouched.
- async function walk(src,apply=null){const r=reader(src);await r.init();let f=await r.next(),header=f.value;
+ async function walk(src,/** @type {import('../ts/runtime/packageStation').ArchiveVisitor | null} */ apply=null){const r=reader(src);await r.init();let f=await r.next(),header=f.value;
   check(f.tag===1&&header.kind==='header'&&header.schema==='xensonar.browser-workspace'&&[4,5,6].includes(header.version),'Unbekannte Paketversion.');
   if(header.version>=5){check(header.scope?.version===1,'Inhaltsauswahl fehlt.');const normalized=__XenPackageSelection41.scope(header.scope.selected);check(normalized.complete===header.scope.complete,'Inhaltsauswahl ist widersprüchlich.');for(const name of ['local','session'])check(Array.isArray(header.scope.localDependencies?.[name]??[]),'Ungültige Bibliotheksabhängigkeiten.')}
   if(header.version>=6)check(header.xmem?.schema===1&&header.xmem.db===XMEM_REPO&&
@@ -1015,13 +1015,13 @@ function __createXenPackageStation4(env=globalThis) {
   }
   await clearScopedUndo();
  }
- async function applyArchive(src,mode='replace',undo=null){
+ async function applyArchive(src,mode='replace',/** @type {import('../ts/runtime/packageStation').ArchiveUndo | null} */ undo=null){
   if(__xmemRootPilotEarly()||globalThis.__XMEM_MR03_ENABLE_MELODIC__===true)throw Error('XMEM-MR03C APPLY BLOCKED: never mutate a selected IDB authority.');
   check(['replace','merge','differential'].includes(mode),'Unbekannter Importmodus.');
   resetStats();
   // A COMPLETE validation pass precedes deleting or changing any application data.
   const valid=await walk(src);if(valid.version>=6)throw Error('XMEM-MR03C APPLY BLOCKED: v6/v7 IDB restore owner is not accepted.');
-  const existing=new Set((await inventory()).map(d=>d.name));let db=null,storeName=null,activeSchema=null,storeNameIndex=null;
+  const existing=new Set((await inventory()).map(d=>d.name));let /** @type {any} */ db=null,storeName=null,activeSchema=null,storeNameIndex=null;
   const partial=valid.scope&&!valid.scope.complete,selected=valid.scope?.selected;
   const NAME_MATCH_STORES=new Set(['forgeProjects','canonicalForgeProjects','customStamps','drumConfigs','patterns','plans']);
   const normName=v=>typeof v?.name==='string'?v.name.trim().toLocaleLowerCase():'';
@@ -1327,10 +1327,10 @@ function __createXenPackageStation4(env=globalThis) {
       'MR03D: target changed while inspecting the archive.');
     const journal={version:1,phase:'intent',createdAt:new Date().toISOString(),
      ledger:proof.ledgerSha256,count:proof.projectCount,revision:proof.headRevision,
-     schemas:incoming.schemas.map(s=>({name:s.name,version:s.version,stores:s.stores})),records:[],storage:[]};
+     schemas:incoming.schemas.map(s=>({name:s.name,version:s.version,stores:s.stores})),records:/** @type {{ db: any; store: any; key: string; digest: string; }[]} */ ([]),storage:/** @type {{ scope: any; key: any; hash: string; }[]} */ ([])};
     // Intent before first DB write. Any failure leaves a blocking marker.
     mr03dWriteJournal(journal);mr03dWrittenInThisFactory=true;
-    let db=null,activeSchema=null,storeName=null;
+    let /** @type {any} */ db=null,activeSchema=null,storeName=null;
     try{
      await walk(source(file),{
       database:async s=>{

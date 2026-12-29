@@ -166,6 +166,7 @@ const __XenStemRecorder=(()=>{
       node=new AudioWorkletNode(ctx,'xensonar-stems-pcm-v1',{numberOfInputs:taps.length,numberOfOutputs:0,channelCount:2,channelCountMode:'explicit',channelInterpretation:'speakers',
         processorOptions:{stems:taps.length,maxFrames:Math.round(maxSec*ctx.sampleRate)}});
     }catch(error){for(const s of sinks)await s.discard().catch(()=>{});try{node?.disconnect()}catch{}emit({phase:'error',message:String(error?.message||error)});throw error}
+    /** @type {import('../ts/live/recording').StemRecording} */
     const s=session={ctx,node,taps,sinks,connected,peaks:null,done:null,startedAt:0,bpm:null,name:String(options.name||'').trim()||'xensonar-stems',silent:[],error:null,sent:[],finishing:null,keep:!!options.keep,forTake:!!options.forTake};
     try{const live=Number(__XenMainRoomSessionBridge.liveClock().bpm);s.bpm=live>0?live:null}catch{}
     let doneResolve;s.doneP=new Promise(r=>{doneResolve=r});

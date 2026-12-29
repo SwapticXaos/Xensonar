@@ -1,4 +1,4 @@
-function __createF341WorkbenchStore({recipe: recipe, selection: selection, restoreSound: restoreSound, soundSettings: soundSettings, emitChange: emitChange, readPresets = null}) {
+function __createF341WorkbenchStore({recipe: recipe, selection: selection, restoreSound: restoreSound, soundSettings: soundSettings, emitChange: emitChange, readPresets = /** @type {any} */ (null)}) {
     const {clamp: clamp, defaults: defaults, limits: limits, presets: presets, make: make, portable: portable, sourceKey: sourceKey} = recipe;
     let bindings = null, revision = 0, config = make(), snapshot = {
         revision: revision,

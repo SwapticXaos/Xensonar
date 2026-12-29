@@ -94,7 +94,7 @@ function createFractaliaLegacyCore(){
  function inkMean(m){return m.energy.reduce((a,b)=>a+b,0)/POINTS}
  const sine=Float32Array.from({length:2048},(_,i)=>Math.sin(TAU*i/2048));
  function oscillator(table,phase){const pos=phase*table.length,i=Math.floor(pos),f=pos-i;return table[i]+(table[(i+1)%table.length]-table[i])*f}
- async function renderPCM({tracks=[],durationSec,instrument={},atlas=null,grid,sampleRate=48000,onProgress,check=()=>{}}){
+ async function renderPCM({tracks=[],durationSec,instrument={},atlas=/** @type {any} */ (null),grid,sampleRate=48000,onProgress,check=()=>{}}){
   if(!Number.isFinite(durationSec)||durationSec<=0||durationSec>600||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid Fractalia render bounds');
   const frames=Math.ceil(durationSec*sampleRate);if(frames>24000000)throw Error('Fractalia figure is too long for this sample rate');
   atlas??=await compile({grid,tracks,durationSec,instrument,check});const left=new Float32Array(frames),p=atlas.recipe.params;

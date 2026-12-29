@@ -93,7 +93,6 @@ function makeEl(tag, attrs = {}) {
 function loadCoreAndPaint(windowStub) {
   const coreCode = fs.readFileSync('src/post-oct/015d-xen-wave-spaint-core-w01.js', 'utf8');
   const paintCode = require('./helpers/load_section.cjs').readSpaintMain();
-  const layersUiCode = fs.readFileSync('src/post-oct/015d-xen-wave-spaint-layers-ui-w01.js', 'utf8');
   const ctx = {
     window: windowStub,
     globalThis: windowStub,
@@ -127,7 +126,6 @@ function loadCoreAndPaint(windowStub) {
   ctx.window.__XenFFT = ctx.__XenFFT;
   vm.runInNewContext(coreCode, ctx);
   vm.runInNewContext(paintCode, ctx);
-  vm.runInNewContext(layersUiCode, ctx);
   return {
     core: windowStub.__XenSpectralPaintCore,
     paintApi: windowStub.__XenSpectralPaint,

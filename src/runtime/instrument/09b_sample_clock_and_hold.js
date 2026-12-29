@@ -632,7 +632,7 @@ function __xenHPM04WarmVoice(
     }
   };
 }
-const __XenHPM03LivePreviewBridge = { current: null };
+const __XenHPM03LivePreviewBridge = { current: /** @type {{ getContext(): any; ensureReady(): Promise<any>; getDestination(ctx: any, lane: any): any; sourceForLane(lane: any): any } | null} */ (null) };
 function __XenHoldDetailEditor({
   lane,
   slots,
@@ -975,7 +975,7 @@ function __XenHoldDetailEditor({
       }
     }
   };
-  const playPattern = async (other = null, otherRootHz = null) => {
+  const playPattern = async (/** @type {any} */ other = null, /** @type {number | null} */ otherRootHz = null) => {
     stopPreview(false);
     const token = preview.current.token;
     setPreviewPlaying(true);

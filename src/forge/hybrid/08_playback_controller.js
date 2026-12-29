@@ -1,7 +1,7 @@
 
 
 // One owner for playback epochs, cancellation and the subscriptions that observe them.
-function __createF352PlaybackRuntime({pipeline,identity,watchIdentity=identity,capture,pe,Vt,xt,__F352Worker,__F341Workbench,__F352Session,__f3564ActivateLiveGain,subscribeTuning,preparePhrase,phraseRequested=()=>false,subscribePassage=()=>()=>{}}){
+function __createF352PlaybackRuntime({pipeline,identity,watchIdentity=identity,capture,pe,Vt,xt,__F352Worker,__F341Workbench,__F352Session,__f3564ActivateLiveGain,subscribeTuning,preparePhrase,phraseRequested=/** @type {(...args: any[]) => any} */ (()=>false),subscribePassage=()=>()=>{}}){
  let playEpoch=0,disposed=false,subscriptions=null,releaseProgress=null,releasePlayback=null,activePhrase=false;
  function checkLive(){if(disposed)throw new DOMException("Playback runtime disposed.",'AbortError');}
  function invalidate(){

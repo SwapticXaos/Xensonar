@@ -535,7 +535,7 @@ function __xenQuickPressProps(action) {
     }
   };
 }
-function __QuickDock({ params = {}, update = () => {} } = {}) {
+function __QuickDock({ params = /** @type {Record<string, any>} */ ({}), update = () => {} } = {}) {
   const displayMode = P.useSyncExternalStore(
     __XenQuickDisplay.subscribe,
     __XenQuickDisplay.snapshot,

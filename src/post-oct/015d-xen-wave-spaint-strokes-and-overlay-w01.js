@@ -5,7 +5,7 @@
  */
  /* ---------- geometry ---------- */
  /** pointer → session coordinates in the visible frequency window; a stroke keeps the lane it started in */
- geometry(clientX,clientY,lockLane=null,cachedRect=null){
+ geometry(clientX,clientY,/** @type {PaintLane | null} */ lockLane=null,cachedRect=null){
   const ed=this.ed,doc=ed.doc,canvas=this.targetCanvas(),g0=this._ovGeo;
   const rect=cachedRect||(g0&&g0.canvas===canvas&&g0.rect?.width>0&&performance.now()-g0.at<15000?g0.rect:canvas.getBoundingClientRect());
   const view=this.activeViewport(),span=Math.max(1,view.end-view.start),f=this.fv();
@@ -99,7 +99,7 @@
  /** the lasso as weights over session cells (inside = 1, a soft rim of (1 − Hardness) × 18 px inside the outline, outside = 0) × the
      background's gain there (an erased spot stays erased when it is copied) */
  cloneLassoMask(L,g,chans){
-  const s=this.session,core=P(),R=core.ROWS,HOP=core.HOP,M=s.lay.frames,F=s.fields;
+  const s=/** @type {PaintSession} */ (this.session),core=P(),R=core.ROWS,HOP=core.HOP,M=s.lay.frames,F=s.fields;
   const col=f=>(f-(s.lay.first+core.N/2))/HOP,pc=L.pts.map(q=>[col(q.frame),q.u*(R-1)]);
   let minC=Infinity,maxC=-Infinity,minR=Infinity,maxR=-Infinity;
   for(let i=0;i<pc.length;i++){const qc=pc[i][0],qr=pc[i][1];if(qc<minC)minC=qc;if(qc>maxC)maxC=qc;if(qr<minR)minR=qr;if(qr>maxR)maxR=qr}
@@ -119,7 +119,7 @@
  /** CLONE-LASSO-01 · place the lasso's content at the pointer (the lasso centre follows it; axis lock / ♪ / Replace / Layer as for the
      brush clone). Every move rewrites the copy from the state before the stroke, so the copy can be dragged into place. */
  cloneLassoDab(g){
-  const st=this.stroke,s=this.session,L=this.cloneLasso,Z=st.lasso;if(!s||!L||!Z)return;
+  const st=/** @type {PaintStroke} */ (this.stroke),s=this.session,L=this.cloneLasso,Z=st.lasso;if(!s||!L||!Z)return;
   const core=P(),R=core.ROWS,HOP=core.HOP,M=s.lay.frames,F=s.fields,I=this.intensity,layer=this.cloneMix==='layer',warp=this.cloneMix==='warp';
   const off=this.cloneOffset(g,'dab',false);if(!off)return;st.off=off;
   const key=off.frame.toFixed(1)+'|'+off.u.toFixed(6);if(key===Z.key)return;Z.key=key;
@@ -180,7 +180,7 @@
   else if(tool==='morph'&&this._spaceHeld&&this.morphMode!=='relax'){if(!this.liftBegin(g,event.altKey))this.stroke.liftAborted=true}
   if(tool!=='line'&&tool!=='gradient'&&!this.stroke.liftAborted)this.dab(g,0,0);
   const timed=tool==='morph'&&!this.stroke.pinPaint&&!this.stroke.liftAborted&&this.morphMode!=='push'&&!STAR_MODES.has(this.morphMode)||tool==='spray'||AIR_TOOLS.has(tool)&&this.flow<1;
-  if(timed){this.stroke.lastTick=performance.now();this.tick=root.setInterval(()=>{const st=this.stroke;if(!st)return;const now=performance.now();
+  if(timed){this.stroke.lastTick=performance.now();this.tick=root.setInterval(()=>{const st=/** @type {PaintStroke} */ (this.stroke);if(!st)return;const now=performance.now();
    /* airbrush / held tools build up with the time that really passed, not with the number of timer ticks (a busy page ticks less often) */
    this.flowScale=Math.min(8,Math.max(.25,(now-st.lastTick)/TICK_MS));st.lastTick=now;const gg=this.geometry(st.last.x,st.last.y,st.lane,this._ovGeo?.rect||st.geo?.rect||null);this.dab(gg,0,0);this.flowScale=1;this.requestDraw()},TICK_MS)}
   /* Whole-patch drag modes (Space-Lift, Chaos-Stern, Clone-Lasso) recompute the full patch directly from st.base at the latest pointer position —
@@ -233,7 +233,7 @@
  /** session column / row of a pointer position and the brush radii in columns / rows;
      when laneLocked (Space lock or active stroke), use unclamped uRaw & frameRaw so only the peeking crescent paints into the locked lane */
  brushAt(g){
-  const s=this.session,core=P(),R=core.ROWS,uPos=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,fPos=g.laneLocked&&Number.isFinite(g.frameRaw)?g.frameRaw:g.frame;
+  const s=/** @type {PaintSession} */ (this.session),core=P(),R=core.ROWS,uPos=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,fPos=g.laneLocked&&Number.isFinite(g.frameRaw)?g.frameRaw:g.frame;
   return {col:(fPos-(s.lay.first+core.N/2))/core.HOP,row:uPos*(R-1),rc:Math.max(.5,this.size*g.framesPerPx/core.HOP),rr:Math.max(.5,this.size*g.uPerPx*(R-1))};
  }
  /** Strength at distance d: full hard core, then the chosen profile. */
@@ -267,11 +267,11 @@
   };
  }
  tipFlow(tool){return AIR_TOOLS.has(tool)?Math.min(1,this.flow*(this.flowScale||1)):1}
- saveCol(c){const s=this.session,st=this.stroke,R=P().ROWS,o=c*R,v={};for(const n of Object.keys(s.fields))v[n]=s.fields[n].map(f=>f.slice(o,o+R));st.base.set(c,v);st.weight.set(c,new Float32Array(R))}
+ saveCol(c){const s=/** @type {PaintSession} */ (this.session),st=/** @type {PaintStroke} */ (this.stroke),R=P().ROWS,o=c*R,v={};for(const n of Object.keys(s.fields))v[n]=s.fields[n].map(f=>f.slice(o,o+R));st.base.set(c,v);st.weight.set(c,new Float32Array(R))}
  /** visits the cells of a box; weight(c, r) → 0…1. Paint tools keep the strongest weight the stroke has given a cell (overlapping dabs do
      not pile up, a stroke is like one coat of paint); apply(i, r, ch, base, w, c) writes the fields from the column's state before the stroke */
  cells(c0,c1,r0,r1,weight,apply,keepMax=true,flow=1){
-  const s=this.session,st=this.stroke,R=P().ROWS,M=s.lay.frames,f=this.fv();
+  const s=/** @type {PaintSession} */ (this.session),st=/** @type {PaintStroke} */ (this.stroke),R=P().ROWS,M=s.lay.frames,f=this.fv();
   const rLo=this._spaceHeld&&f.lo>1e-4?Math.floor(f.lo*(R-1)):0;
   const rHi=this._spaceHeld&&f.hi<1-1e-4?Math.ceil(f.hi*(R-1)):(R-1);
   c0=Math.max(0,Math.floor(c0));c1=Math.min(M-1,Math.ceil(c1));r0=Math.max(rLo,Math.floor(r0));r1=Math.min(rHi,Math.ceil(r1));if(c0>c1||r0>r1)return false;
@@ -399,7 +399,7 @@
   this.cells(col-rc,col+rc,row-rr,row+rr,tip,put,true,flow);
  }
  morphDab(col,row,rc,rr,inner,dU,dF){
-  const st=this.stroke,F=this.session.fields,R=P().ROWS,HOP=P().HOP,I=this.intensity,alt=st.alt;
+  const st=/** @type {PaintStroke} */ (this.stroke),F=this.session.fields,R=P().ROWS,HOP=P().HOP,I=this.intensity,alt=st.alt;
   if(st.pinPaint){
    this.cells(col-rc,col+rc,row-rr,row+rr,this.tipFn(st.g,col,row),(i,r,ch,base,w)=>{
     const PF=F.pin[ch];
@@ -434,7 +434,7 @@
  }
  /** Picks an unoccupied lift layer slot (0..3) over [c0..c1, r0..r1] so crossing Space-Lift strokes never overwrite each other. */
  pickLiftSlot(c0,c1,r0,r1,excludeIdx=-1){
-  const s=this.session,core=P(),R=core.ROWS,F=s.fields,slots=core.LIFT_SLOTS,chans=this.stroke?.chans||[0];
+  const s=/** @type {PaintSession} */ (this.session),core=P(),R=core.ROWS,F=s.fields,slots=core.LIFT_SLOTS,chans=this.stroke?.chans||[0];
   let bestIdx=-1,bestPeak=Infinity;
   for(let si=0;si<slots.length;si++){
    if(si===excludeIdx)continue;
@@ -511,7 +511,7 @@
    at:(c,r)=>{const wr=kern(Math.abs(r-S.row)/S.rr,S.inner);if(!wr)return 0;const d=c-S.col;if(Math.abs(d)>=W)return 0;return wr*(d-T(d))}};
  }
  starDab(col,row){
-  const st=this.stroke,S=st.star,s=this.session;if(!S||!s)return;
+  const st=/** @type {PaintStroke} */ (this.stroke),S=st.star,s=this.session;if(!S||!s)return;
   const R=P().ROWS,M=s.lay.frames,F=s.fields,dc=col-S.col,dr=row-S.row,I=this.intensity;
   if(S.space){
    /* Space-Hold Chaos-Stern: writes into independent crossing lift layer(s) */
@@ -620,7 +620,7 @@
   return true;
  }
  liftDirty(c0,c1,r0,r1){
-  const s=this.session,st=this.stroke,b=st.box;
+  const s=/** @type {PaintSession} */ (this.session),st=/** @type {PaintStroke} */ (this.stroke),b=st.box;
   b.c0=Math.min(b.c0,c0);b.c1=Math.max(b.c1,c1);b.r0=Math.min(b.r0,r0);b.r1=Math.max(b.r1,r1);
   if(s.liveDirty){s.liveDirty.c0=Math.min(s.liveDirty.c0,c0);s.liveDirty.c1=Math.max(s.liveDirty.c1,c1)}else s.liveDirty={c0,c1};
   this.markCompDirty(s,c0,c1);
@@ -628,7 +628,7 @@
   s.version++;this.requestDraw();
  }
  liftDab(col,row,rc,rr){
-  const st=this.stroke,L=st.lift,s=this.session;if(!L||!s)return;
+  const st=/** @type {PaintStroke} */ (this.stroke),L=st.lift,s=this.session;if(!L||!s)return;
   const core=P(),R=core.ROWS,M=s.lay.frames,F=s.fields,I=this.intensity,ax=st.shift?'vert':(this.morphAxis||'free'),mode=this.morphMode;
   const sl=L.slot||{lx:'lx',ly:'ly',lg:'lg'};
   const now=performance.now(),dt=Math.min(.25,Math.max(0,(now-L.t)/1000));L.t=now;
@@ -688,7 +688,7 @@
  /** Gradient: the chosen tool's effect rises from A to B (its curve = the tip profile read from the rim to the centre), in a corridor of
      ± Size around the drag (soft edges by Hardness). Geometry on SCREEN (like the tip), so the corridor looks and acts the same at any zoom. */
  gradientFill(){
-  const st=this.stroke,s=this.session,core=P(),R=core.ROWS;if(!st||!s)return;
+  const st=/** @type {PaintStroke} */ (this.stroke),s=this.session,core=P(),R=core.ROWS;if(!st||!s)return;
   const tool=this.gradTool,put=this.writer(tool,st.alt&&false);if(!put)return;
   let a={x:st.start.x,y:st.start.y},b={x:st.last.x,y:st.last.y};
   if(st.shift){if(Math.abs(b.x-a.x)>=Math.abs(b.y-a.y))b.y=a.y;else b.x=a.x}
@@ -805,7 +805,7 @@
   this.notice(this.tool==='timbre'?`${stamp.name} captured${doCut?' and cut out':''} · paint it along a stroke: its fundamental follows the pointer.`:`${stamp.name} captured${doCut?' and cut out':''} · click to place (Soft ${Math.round(this.stampSoft*100)} % · right-click: clear · Shift: original pitch).`,3500);
  }
  endStroke(){
-  const st=this.stroke;
+  const st=/** @type {PaintStroke} */ (this.stroke);
   if(st?.tool==='gradient'&&this.session){
    const lo=Math.min(st.start.frame,st.last.frame),hi=Math.max(st.start.frame,st.last.frame),sr=this.ed.doc.sampleRate;
    if(this.ensureSession(Math.round((lo+hi)/2),Math.round((hi-lo)/2+sr*.5))){this.ensureFields(this.fieldsFor('gradient'));this.gradientFill()}
@@ -849,7 +849,7 @@
   this.scheduleAutoSaveDraft?.();
  }
  writeEntry(entry,which){
-  const s=this.session,R=P().ROWS;
+  const s=/** @type {PaintSession} */ (this.session),R=P().ROWS;
   if(entry.kind==='layerOp'){
    const snap=entry[which];
    if(snap&&LAY()){
@@ -1015,7 +1015,7 @@
  async apply(){
   if(this.applying)return false;
   if(this.stroke)this.finishActiveStroke?.();
-  const s=this.session,ed=this.ed;if(!s||!this.dirty)return true;
+  const s=/** @type {PaintSession} */ (this.session),ed=this.ed;if(!s||!this.dirty)return true;
   this.bypassPreview=false;
   if(!sameAudioDoc(s.doc,ed.doc)){this.discard('The audio changed: the open spectral edits were discarded.');return false}
   s.doc=ed.doc;
@@ -1052,7 +1052,7 @@
    }
    if(this.session!==s||!sameAudioDoc(s.doc,ed.doc)||!s.preview)return false;
    s.doc=ed.doc;
-   const core=root.__XenWaveCoreW01,doc=ed.doc,F=this.compositeFields(s);
+   const core=/** @type {import('../ts/wave/wave').WaveCoreApi} */ (root.__XenWaveCoreW01),doc=ed.doc,F=this.compositeFields(s);
    const channels=doc.channels.map((orig,c)=>{if(c>=s.C||untouchedIn(F,c))return orig;const out=orig.slice();out.set(s.preview[c],s.a);return out});
    /* the purple mask stays as it was: it decides what is heard and sent on, painting does not move it */
    const edited=core.commitRender(doc,{documentId:doc.id,revision:doc.revision,channels,sampleRate:s.sr,selection:{...doc.selection}},{label:'spectral paint'});
@@ -1327,12 +1327,12 @@
   const rw=x1-x0,rh=lanes*laneH;
   const freshBuf=!this.warpImg||this.warpImg.width!==rw||this.warpImg.height!==rh;
   if(freshBuf){this.warpImg=new ImageData(rw,rh);this.warpPx=new Uint32Array(this.warpImg.data.buffer)}
-  const img=this.warpImg,px=this.warpPx,fw=f.hi-f.lo,invFw=1/Math.max(1e-9,fw),invSpanW=W/span,bg=lut[0];
+  const img=this.warpImg,px=/** @type {Uint32Array} */ (this.warpPx),fw=f.hi-f.lo,invFw=1/Math.max(1e-9,fw),invSpanW=W/span,bg=lut[0];
   /* Incremental dirty-column strip during brush strokes: only recompute columns touched since last frame (<1 ms vs 35 ms full redraw). */
   const canIncr=!freshBuf&&this.warp?.sessionId===s.id&&this.warp?.baseKey===baseKey&&this.warp.x0===x0&&this.warp.x1===x1&&this.warp.H===rh&&!!s.liveDirty;
   let ux0=x0,ux1=x1;
   if(canIncr){
-   const d=s.liveDirty,fLo=lay.first+core.N/2+(d.c0-1)*HOP,fHi=lay.first+core.N/2+(d.c1+2)*HOP;
+   const d=/** @type {import('../ts/wave/spectralPaint').ColumnSpan} */ (s.liveDirty),fLo=lay.first+core.N/2+(d.c0-1)*HOP,fHi=lay.first+core.N/2+(d.c1+2)*HOP;
    ux0=Math.max(x0,Math.floor((fLo-v.start)/span*W)-2);
    ux1=Math.min(x1,Math.ceil((fHi-v.start)/span*W)+2);
   }
@@ -1580,7 +1580,7 @@
    ctx.restore();
   }
   if(this.stroke?.tool==='gradient'){/* the gradient under construction: its corridor, brightening towards B, clipped truthfully to the active stereo lane */
-   const st=this.stroke;let ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*ky,bx=(st.last.x-rect.left)*k,by=(st.last.y-rect.top)*ky;
+   const st=/** @type {PaintStroke} */ (this.stroke);let ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*ky,bx=(st.last.x-rect.left)*k,by=(st.last.y-rect.top)*ky;
    if(st.shift){if(Math.abs(bx-ax)>=Math.abs(by-ay))by=ay;else bx=ax}
    const L=Math.hypot(bx-ax,by-ay);if(L>2){ctx.save();if(stereo){ctx.beginPath();ctx.rect(0,st.lane*laneH,W,laneH);ctx.clip()}ctx.translate(ax,ay);ctx.rotate(Math.atan2(by-ay,bx-ax));const h=this.size*ky,gr=ctx.createLinearGradient(0,0,L,0);
     for(let i=0;i<=10;i++){const t=i/10;gr.addColorStop(t,`rgba(250,204,21,${(.32*this.tipKern(1-(st.alt?1-t:t))).toFixed(3)})`)}
@@ -1588,7 +1588,7 @@
     ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#fde68a';ctx.textBaseline='bottom';ctx.fillText((st.alt?'falls':'rises')+' · '+(this.gradSelect?.selectedOptions?.[0]?.textContent||this.gradTool),0,-h-3*k);ctx.restore()}
   }
   if(this.stroke?.tool==='line'){/* the line under construction, clipped truthfully to the active stereo lane */
-   const st=this.stroke,ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*ky,bx=(st.last.x-rect.left)*k,by=st.shift?ay:(st.last.y-rect.top)*ky;
+   const st=/** @type {PaintStroke} */ (this.stroke),ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*ky,bx=(st.last.x-rect.left)*k,by=st.shift?ay:(st.last.y-rect.top)*ky;
    const col=st.alt?'rgba(244,63,94,.95)':'rgba(255,214,130,.95)';
    ctx.save();if(stereo){ctx.beginPath();ctx.rect(0,st.lane*laneH,W,laneH);ctx.clip()}
    ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);

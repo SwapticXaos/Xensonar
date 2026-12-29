@@ -51,7 +51,7 @@ function YGe({
   embodimentStatus: t,
   embodimentMessage: n,
   embodimentLayersVisibility: r,
-  v2ValidationReport: a = null,
+  v2ValidationReport: a = /** @type {Record<string, any> | null} */ (null),
   fieldMode: o = "legacy",
   previewAvailable: i,
   previewPhase: s = "idle",
@@ -1440,7 +1440,7 @@ function __DonorSelectorF315({ onAudition }) {
     ]
   });
 }
-function ZHe({ hearingPanel: __hearingPanel = null, donorSelected: __donorSelected = !1 }) {
+function ZHe({ hearingPanel: __hearingPanel = /** @type {any} */ (null), donorSelected: __donorSelected = !1 }) {
   const e = P.useMemo(() => TK(), []),
     t = pe((F) => F.carrierIntegralSelection),
     n = pe((F) => F.carrierIntegralSynthLab),

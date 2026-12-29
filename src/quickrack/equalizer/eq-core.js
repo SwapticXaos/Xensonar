@@ -890,7 +890,7 @@ const __XenEQ = (() => {
         if (++scanned % 12 === 0) yield; // Let newly drawn curves preempt the dictionary search.
       }
       if (!leaders.length) break;
-      let best = null;
+      let best = /** @type {{ candidate: any; gain: number; gainResponse: Float64Array; improvement: number }} */ (null);
       for (const { candidate, gain } of leaders) {
         const gainResponse = bandResponse(candidate.frequency, candidate.q, gain, bank);
         let improvement = 0;
@@ -1104,7 +1104,7 @@ const __XenEQ = (() => {
     flatTargets.set(cfg, flat);
     return flat;
   }
-  let fitWorker = null,
+  let /** @type {any} */ fitWorker = null,
     fitWorkerFailed = false,
     fitRunning = null,
     fitSequence = 0;
@@ -1181,7 +1181,7 @@ const __XenEQ = (() => {
     (2 ms per 14 ms, as in the Worker) instead of leaving the provisional plan (one bell per equal slice = the rigid raster) in place for good. */
   function localFitWorker() {
     let work = null;
-    const w = { onmessage: null, onerror: null };
+    const w = { onmessage: /** @type {((event: any) => void) | null} */ (null), onerror: null };
     const say = (d) => {
       if (w.onmessage) w.onmessage({ data: d });
     };
@@ -1694,7 +1694,7 @@ const __XenEQ = (() => {
       input,
       output,
       last: null,
-      appliedPlan: null,
+      /** @type {any} */ appliedPlan: null,
       apply(cfg, initial = false, resolvedPlan = null, intent = "standard") {
         if (disposed) return;
         const sourceKey = typeof key === "function" ? key() : key;
@@ -1897,7 +1897,7 @@ const __XenEQ = (() => {
     }
     return d;
   }
-  function route(ctx, kind, destination, id = null) {
+  function route(ctx, kind, destination, /** @type {string | null} */ id = null) {
     let targets = routes.get(ctx);
     if (!targets) {
       targets = new WeakMap();

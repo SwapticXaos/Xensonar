@@ -296,7 +296,7 @@ async function vee(e) {
 } /* P9/M6: non-authoritative metadata sidecar. Canonical sample database remains v3.
    The sidecar never stores PCM/Blobs and is not trusted across launches without
    re-reading canonical records, because older standalone HTMLs can still write v3. */
-const __xenM6Meta = { epoch: 0, cache: null, pending: null, saveTimer: 0, sidecarOpen: null };
+const __xenM6Meta = { epoch: 0, cache: /** @type {{ epoch: number; rows: any; } | null} */ (null), pending: null, saveTimer: 0, sidecarOpen: null };
 function __xenM6Clone(rows) {
   return typeof structuredClone === "function"
     ? structuredClone(rows)
@@ -442,7 +442,7 @@ async function gs() {
   __xenM6EnsureListeners();
   const epoch = __xenM6Meta.epoch;
   if (__xenM6Meta.cache?.epoch === epoch) return __xenM6Clone(__xenM6Meta.cache.rows);
-  let pending = __xenM6Meta.pending;
+  let pending = /** @type {any} */ (__xenM6Meta.pending);
   if (!pending || pending.epoch !== epoch) {
     pending = { epoch, promise: __xenM6CanonicalList() };
     __xenM6Meta.pending = pending;

@@ -1006,7 +1006,7 @@ function NRe(e) {
         p.current = O;
         const T = C.timbre;
         f.current = T;
-        const _ = C.modal;
+        const _ = /** @type {any} */ (C.modal);
         b.current = _;
         if (!bodyActive) {
           w = requestAnimationFrame(R);

@@ -27,7 +27,7 @@ if (capacity < 32)
 throw new Error("Donor window too short for a coherent spectral projection.");
 return Math.min(isDesktopHiRes() ? 8192 : 4096, 2 ** Math.floor(Math.log2(capacity)));
 }
-function filmSample(model, geometry, position, kernel = null) {
+function filmSample(model, geometry, position, /** @type {any} */ kernel = null) {
 if (geometry.step <= 1.02) {
 const a = Math.floor(position), f = position - a;
 if (a < geometry.lo || a + 1 > geometry.hi)

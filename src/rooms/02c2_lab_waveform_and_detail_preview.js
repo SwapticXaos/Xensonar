@@ -357,7 +357,7 @@ function xGe({
   intakeGatewayRef: t,
   externalLoadFile: n,
   externalLoadOrigin: r = null,
-  entryScrollIntent: a = null,
+  entryScrollIntent: a = /** @type {Record<string, any> | null} */ /** @type {any} */ ((null)),
   onExternalLoadConsumed: o,
   onEntryScrollIntentConsumed: i,
   loadSourceFromFile: s,

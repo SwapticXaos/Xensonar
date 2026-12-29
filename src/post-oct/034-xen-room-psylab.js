@@ -416,7 +416,7 @@ function loadModule(ctx){let job=moduleReady.get(ctx);if(job)return job;
 class PsyEngine{
  constructor(options){this.visual=!options||options.visual!==false;this.ctx=null;this.node=null;this.out=null;this.anL=null;this.anR=null;this.split=null;this.starting=null;this.pending=new Map();this.raf=0;this.queue=[];this.params=defaultParams();this.res=[220];this.closed=false}
  async ensure(){if(this.node)return this.node;if(this.starting)return this.starting;
-  this.starting=(async()=>{const bridge=__xenMultitrackBridge.current;if(!bridge)throw Error('The audio bridge is not ready: open the Live Room once.');
+  this.starting=(async()=>{const bridge=/** @type {any} */ (__xenMultitrackBridge.current);if(!bridge)throw Error('The audio bridge is not ready: open the Live Room once.');
    const ctx=await bridge.ensureAudioReady();await loadModule(ctx);if(this.closed)throw Error('Room closed.');
    const node=new AudioWorkletNode(ctx,'xen-psylab-v1',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{params:this.params.slice(),res:this.res.slice()}});
    const out=ctx.createGain();out.gain.value=this.laneGain??1;node.connect(out);

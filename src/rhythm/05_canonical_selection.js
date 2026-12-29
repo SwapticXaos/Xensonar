@@ -6,8 +6,8 @@ function __f350CloneDrumEdit(value){
   laneKitOverrides:JSON.parse(JSON.stringify(value.laneKitOverrides||{})),
   laneSettings:JSON.parse(JSON.stringify(value.laneSettings||{}))};
 }
-var __mlSharedDrumMachine={snapshot:null,signature:"",listeners:new Set(),editListeners:new Set(),cycle:null,choosePreset:null,liveEdit:null,
- historyPast:[],historyFuture:[],editGesture:null,
+var __mlSharedDrumMachine={snapshot:/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ (null),signature:"",listeners:new Set(),editListeners:new Set(),cycle:/** @type {any} */ (null),choosePreset:/** @type {((preset: any) => void) | null} */ (null),liveEdit:/** @type {import('../ts/live/drumMachine').DrumEdit | null} */ (null),
+ /** @type {(import('../ts/live/drumMachine').DrumEdit | null)[]} */ historyPast:[],historyFuture:/** @type {(import('../ts/live/drumMachine').DrumEdit | null)[]} */ ([]),editGesture:/** @type {import('../ts/live/drumMachine').DrumEditGesture | null} */ (null),
  canUndo(){return this.historyPast.length>0},canRedo(){return this.historyFuture.length>0},
  beginGesture(){if(!this.editGesture)this.editGesture={before:__f350CloneDrumEdit(this.liveEdit),recorded:false}},
  endGesture(){
@@ -19,7 +19,7 @@ var __mlSharedDrumMachine={snapshot:null,signature:"",listeners:new Set(),editLi
  undo(){if(!this.canUndo())return false;this.endGesture();const previous=this.historyPast.pop();this.historyFuture.push(__f350CloneDrumEdit(this.liveEdit));this.setLiveEdit(previous,true,false);return true},
  redo(){if(!this.canRedo())return false;this.endGesture();const next=this.historyFuture.pop();this.historyPast.push(__f350CloneDrumEdit(this.liveEdit));this.setLiveEdit(next,true,false);return true},
  resetHistory(){this.historyPast=[];this.historyFuture=[];this.editGesture=null;this.gestureDraftPending=false},
- preview:__mlPreviewSharedDrums,stop:__mlStopSharedDrums,previewContext:null,previewOwned:false,previewToken:null,
+ preview:__mlPreviewSharedDrums,stop:__mlStopSharedDrums,previewContext:/** @type {any} */ (null),previewOwned:false,previewToken:null,
  previewPhase:"idle",previewStep:-1,previewListeners:new Set(),
  // LIVE-GUARD-01: strictly read-only rAF clock witness; no scheduler callbacks.
  mainPowerOn:false,

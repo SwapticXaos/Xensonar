@@ -24,7 +24,7 @@ function __xenAnalysisToolsFactory(){
 /* Offline pitch extraction (harmonic-pitch-skeleton-v1), moved here unchanged from the Forge room. The Forge's "Transform to Carrier" keeps calling it by name. */
 function __audioCarrierAnalysisFactory(tools) {
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-  function analyze({samples,sampleRate,options={}},progress=()=>{}) {
+  function analyze({samples,sampleRate,options=/** @type {Record<string, any>} */ ({})},/** @type {(...progress: any[]) => void} */ progress=()=>{}) {
     if(!(samples instanceof Float32Array)||!samples.length||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid audio source.');
     const duration=samples.length/sampleRate;
     if(duration<.12||duration>60.01)throw Error('Please select an audio region between 0.12 and 60 seconds.');
@@ -83,7 +83,7 @@ function __audioCarrierAnalysisFactory(tools) {
       }
       return chosen;
     }
-    const active=[],finished=[];let serial=0,lastProgress=0;
+    const /** @type {{ id: string; last: number; matched: boolean; points: { time: number; hz: number; }[]; }[]} */ active=[],finished=[];let serial=0,lastProgress=0;
     function close(track){if(track.points.length*hop/rate>=minimum){if(finished.length>=4096)throw Error("Too many pitch lines. Please select a shorter region or stricter filters.");finished.push(track);}}
     for(let center=Math.floor(hop/2);center<pcm.length;center+=hop){
       const time=center/rate,pitches=detect(center),used=new Set();
@@ -234,11 +234,12 @@ function __audioAnalysisFactory(tools,carrier) {
     for(let i=0;i<edges.length-1;i++){const a=edges[i],b=edges[i+1],r=infer(obs.filter(o=>o.t>=a&&o.t<b));if(r&&!r.none&&r.tuning.length)parts.push({startSec:a,endSec:b,tuning:r.tuning[0],root:r.root,scale:r.scale});}
     return parts.length>1?parts:[];
   }
-  function analyze({samples,sampleRate},progress=()=>{}){
+  function analyze({samples,sampleRate},/** @type {(...progress: any[]) => void} */ progress=()=>{}){
     if(!(samples instanceof Float32Array)||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid audio source.');
     const duration=samples.length/sampleRate;if(duration<4)throw Error('Please select at least 4 seconds of audio for the analysis.');
     let peak=0;for(let i=0;i<samples.length;i++){const v=samples[i];if(!Number.isFinite(v))throw Error('The source contains invalid audio data.');if(v>peak)peak=v;else if(-v>peak)peak=-v;}
     if(peak>1e-5&&peak<.3){const gain=.5/peak;samples=samples.map(v=>v*gain);} // the noise gate of the pitch lines is absolute: a quiet recording must not read as silence
+    /** @type {{ durationSec: number; bpm: any; tonal: any; sections: any[] }} */
     const result={durationSec:duration,bpm:null,tonal:null,sections:[]};
     result.bpm=tempo(samples,sampleRate,p=>progress(p));progress(.2);
     const CH=Math.round(55*sampleRate),obs=[];let hop=.02,failure=null;

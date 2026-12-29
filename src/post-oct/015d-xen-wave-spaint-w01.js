@@ -23,6 +23,12 @@
 (function (root) {
   "use strict";
   if (root.__XenSpectralPaint) return;
+  /** @typedef {import('../ts/wave/spectralPaint').PaintSession} PaintSession */
+  /** @typedef {import('../ts/wave/spectralPaint').PaintStroke} PaintStroke */
+  /** @typedef {import('../ts/wave/spectralPaint').PaintLane} PaintLane */
+  /** @typedef {import('../ts/wave/spectralPaint').PaintRenderReport} PaintRenderReport */
+  /** @typedef {import('../ts/wave/spectralPaint').CanvasGeometry} CanvasGeometry */
+  /** @typedef {import('../ts/wave/spectralPaint').SpaceClickGuard} SpaceClickGuard */
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const $ = (tag, attrs = {}, text) => {
     const e = document.createElement(tag);
@@ -35,9 +41,9 @@
     return e;
   };
   const P = () => root.__XenSpectralPaintCore,
-    LAY = () => root.__XenSpectralLayers,
+    LAY = () => /** @type {import('../ts/wave/wave').SpectralLayersApi} */ (root.__XenSpectralLayers),
     MG = () => root.__XenMaterialGraph,
-    MS = () => root.__XenMaterialStore,
+    MS = () => /** @type {import('../ts/wave/wave').MaterialStoreApi} */ (root.__XenMaterialStore),
     SPEC = () => root.__XenWaveSpectral;
   const RENDER_CACHE_BYTES = 48 * 1024 * 1024;
   const MAX_UNDO_BYTES = 96 * 1024 * 1024,
@@ -144,6 +150,8 @@
     } /* own gradient / filter ids next to the Forge's */
     return ICONS[id];
   }
+  /** @type {any[][]} */
+  /** @type {any[]} */
   const TOOLS = [
     [
       "select",
@@ -276,6 +284,8 @@
     width: "width",
     freeze: "freeze"
   };
+  /** @type {any[][]} */
+  /** @type {any[]} */
   const ENGINES = [
     [
       "phase-warp",
@@ -691,7 +701,7 @@
     }
     return { peaks: peaks.map((p) => ({ y: p.y, a: p.a / max })), noiseProf };
   }
-  function buildCleanTimbreProfile(rawProf, H, uRow, sr, core, grainHint = null, resolved = null) {
+  function buildCleanTimbreProfile(rawProf, H, uRow, sr, core, /** @type {number | null} */ grainHint = null, /** @type {{ peaks: { y: number; a: number }[]; noiseProf: Float32Array } | null} */ resolved = null) {
     if (!rawProf || !(H >= 4) || !core) return null;
     let mx = 0;
     for (let y = 0; y < H; y++) if (rawProf[y] > mx) mx = rawProf[y];
@@ -1731,21 +1741,26 @@
       this._restoringDraft = false;
       this._draftLookup = null;
       this._draftIdentity = null;
+      /** @type {Promise<any>} */
       this._draftWrites = Promise.resolve();
       this.recipeLibOpen = false;
       this._recipeLibUnsub = null;
       this.arrowHold = {};
+      /** @type {PaintLane | null} */
       this.laneLock = null;
       this._spaceHeld = false;
       this._spaceDownAt = 0;
       this._spaceUsed = false;
       this._lastPtr = null;
+      /** @type {PaintSession | null} */
       this.session = null;
       this.undoStack = [];
       this.redoStack = [];
       this._strokeIdSeq = 0;
       this._workRevSeq = 0;
+      /** @type {PaintStroke | null} */
       this.stroke = null;
+      /** @type {{ x: number; y: number; shift: boolean; alt: boolean } | null} */
       this.hover = null;
       this.frame = 0;
       this._curFrame = 0;
@@ -1790,6 +1805,7 @@
       this._queuedResolvers = [];
       this.job = 0;
       this.renderTimer = 0;
+      /** @type {Record<string, any> | null} */
       this.pending = null;
       const isSpaceEvent = (e) => e && (e.code === "Space" || e.key === " ");
       /* SPACE-SCROLL-01: only fields that TAKE text (and selects) keep Space. A slider, checkbox or button with the focus (after setting
@@ -1891,6 +1907,7 @@
         this.hover = { x: e.clientX, y: e.clientY, shift: e.shiftKey, alt: e.altKey };
         /* Suppress the browser's synthetic click after overhang pointerup (including long held airbrush/morph strokes) */
         clearSpaceClickGuard();
+        /** @type {SpaceClickGuard} */
         const guard = { fn: null, upFn: null, tid: 0 };
         guard.fn = (ev) => {
           ev.preventDefault();

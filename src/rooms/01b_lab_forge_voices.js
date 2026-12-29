@@ -226,7 +226,7 @@ function createForgeVoicesDSP(){
  const engines={gaia,hildegard,isolde};
  /* job: {engine,params,events:[{startSec,endSec,pitch:[Hz],gain:[0..1],fadeInSec?,fadeOutSec?}],durationSec,sampleRate,terrain?}
     returns {left,right,sampleRate,report}. Never mutates its input. */
- async function render(job,{onProgress=()=>{},check=()=>{},cooperative=false}={}){
+ async function render(job,{onProgress=/** @type {(...progress: any[]) => void} */ (()=>{}),check=()=>{},cooperative=false}={}){
   const run=engines[job?.engine];if(!run)throw Error('Unknown Forge voice engine');
   const {durationSec,sampleRate:sr}=job;
   if(!Number.isFinite(durationSec)||durationSec<=0||durationSec>600||!Number.isFinite(sr)||sr<8000||sr>192000)throw Error('Invalid Forge voice render bounds');
@@ -264,7 +264,7 @@ const dsp=createForgeVoicesDSP();onmessage=async e=>{try{const r=await dsp.rende
   return scriptURL;
  }
  const local=()=>direct??(direct=createForgeVoicesDSP());
- function run(job,{check=()=>{},onProgress=()=>{},signal=null}={}){
+ function run(job,{check=()=>{},onProgress=/** @type {(...progress: any[]) => void} */ (()=>{}),signal=/** @type {AbortSignal | null} */ (null)}={}){
   const abortErr=()=>new DOMException('Forge voice render cancelled','AbortError');
   if(signal?.aborted)return Promise.reject(abortErr());
   try{check()}catch(error){return Promise.reject(error)}

@@ -709,7 +709,7 @@ function JMe(e) {
         lastError: null
       });
       const s = {
-        host: null,
+        /** @type {any} */ host: null,
         ready: !1,
         owned: !1,
         failedAfterOwnership: !1,
@@ -729,6 +729,7 @@ function JMe(e) {
         rg.set(o, s),
         nx(o, s),
         (async () => {
+          /** @type {any} */
           let l = null;
           try {
             if ((await s9(o), i)) return;
@@ -1209,7 +1210,7 @@ function twe(e, t) {
         ue = Math.max(oe + 1 / ne, Math.max(0.012, k.filterDecay));
       let fe = !1,
         heldCleanup = null,
-        heldHandle = null;
+        /** @type {any} */ heldHandle = null;
       const he = () => {
           fe ||
             ((fe = !0),

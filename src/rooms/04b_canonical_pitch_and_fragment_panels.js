@@ -956,7 +956,7 @@ async function H7e(e) {
 }
 /* SFML-P8 receiver: distinct queue/verified-chooser/composer-submitted acknowledgements.
    A queued React state update is not a persisted composer commit or audible PCM. */
-function __xenSfmlAckP8(ticket, stage, reason = null) {
+function __xenSfmlAckP8(ticket, stage, /** @type {string | null} */ reason = null) {
   if (!ticket?.transferId || !ticket.entryId) return;
   const ack = {
     schemaVersion: 1,

@@ -67,8 +67,8 @@ function myzelGCreate(ctx,refs,destination){
   });
   const engine={ctx,output,gateLp,gateGain,fallFilter,fallbackGain,voices,nodes,sources,disposed:false,
     history:[],candidate:null,candidateSince:0,lastUpdate:ctx.currentTime,lastMessage:-Infinity,
-    worklet:null,lastControls:null,error:null,active:false,
-    fallbackRunning:true,fallbackParkTimer:null,fallbackWake:null,workletFailed:false,
+    /** @type {any} */ worklet:null,lastControls:null,error:null,active:false,
+    fallbackRunning:true,fallbackParkTimer:/** @type {number | null} */ (null),fallbackWake:/** @type {(() => void) | null} */ (null),workletFailed:false,
     // Reuse fixed target arrays even while the fallback is parked: a processor
     // fault can rehydrate the correct current pitch and gain without a UI event.
     fallbackPitches:[0,0,0,0],fallbackLevels:[0,0,0,0],

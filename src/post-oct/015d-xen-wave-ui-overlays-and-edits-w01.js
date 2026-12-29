@@ -1203,7 +1203,7 @@
         preserveChain = false,
         adoptAsset = null,
         dirtyRange = null,
-        materialized = null
+        materialized = /** @type {any} */ (null)
       } = {}
     ) {
       if (!next) return false;
@@ -1283,6 +1283,7 @@
           next.channels.length === prevDoc.channels.length &&
           next.sampleRate === prevDoc.sampleRate
         ) {
+          /** @type {{ start: number; end: number } | null} */
           let dr = dirtyRange;
           if (!dr) {
             const last = next.history?.past?.[next.history.past.length - 1];
@@ -1522,6 +1523,7 @@
           return;
         }
         const selection = this.range();
+        /** @type {import('../ts/wave/waveEditor').WaveEditOperation} */
         const op = {
           type: type === "insert" && selection.start < selection.end ? "replace" : type,
           range: selection,

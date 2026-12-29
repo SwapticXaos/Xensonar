@@ -1405,7 +1405,7 @@ const __XenWheelMelodicHandoff = (() => {
 const __XenWheel = (() => {
   const listeners = new Set(),
     modes = ["Session", "Melodic Loop", "Entrophon", "Nodal"];
-  let state = Object.freeze({
+  let /** @type {Readonly<Record<string, any>>} */ state = Object.freeze({
       mode: "Session",
       candidate: null,
       name: "Untitled",

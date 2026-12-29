@@ -517,7 +517,7 @@ function readLinearWindow(src,totalFrames,frameStart,winLen,tailWrap,dest){
 }
 
 /* ---------- Main Hybrid Stereo Cross-Synthesis Renderer ---------- */
-async function render(job,{check=()=>{},onProgress=()=>{},cooperative=false}={}){
+async function render(job,{check=()=>{},onProgress=/** @type {(...progress: any[]) => void} */ (()=>{}),cooperative=false}={}){
  const sampleRate=clamp(Math.round(job.sampleRate||44100),8000,192000);
  const durationSec=clamp(Number(job.durationSec)||2,0.15,120);
  const totalFrames=Math.max(256,Math.round(durationSec*sampleRate));

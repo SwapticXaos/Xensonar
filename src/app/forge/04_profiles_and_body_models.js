@@ -654,8 +654,10 @@ function HBe() {
     sourceBranches: [...e.sourceBranches]
   }));
 }
+/** Carrier body machine by id; an unknown id gives the interval body.
+ * @param {string} e @returns {NonNullable<ReturnType<typeof EO.get>>} */
 function mo(e) {
-  return EO.get(e) ?? EO.get("branch-c-interval-body");
+  return /** @type {any} */ (EO.get(e) ?? EO.get("branch-c-interval-body"));
 }
 function qQ(e, t) {
   const n = mo(e);
@@ -1079,6 +1081,7 @@ class xDe {
   traceBias = new Float32Array(0);
   initialized = !1;
   sourceSignature = "none";
+  /** @type {import('../../ts/forge/forgeState').StampMeta | null} */
   stampMeta = null;
   resize(t, n) {
     (this.width === t && this.height === n && this.bodyMass.length === t * n) ||
@@ -1303,7 +1306,7 @@ class xDe {
       E = Math.sin(-l.rotation),
       F = n.width / 2,
       L = n.height / 2,
-      B = this.stampMeta;
+      B = /** @type {import('../../ts/forge/forgeState').StampMeta} */ (this.stampMeta);
     for (let O = 0; O < x; O++)
       for (let T = 0; T < y; T++) {
         const _ = T - A,

@@ -542,13 +542,13 @@
   const hex=String(st.color||'#70d8e3').replace('#',''),col=hex.length===6?[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)):[112,216,227];
   const cv=document.createElement('canvas');
   if(cw.identity){
-   cv.width=st.width;cv.height=st.height;const g=cv.getContext('2d'),img=g.createImageData(st.width,st.height),px=img.data;
+   cv.width=st.width;cv.height=st.height;const g=/** @type {CanvasRenderingContext2D} */ (cv.getContext('2d')),img=g.createImageData(st.width,st.height),px=img.data;
    for(let y=0;y<st.height;y++){const sy=fy<0?st.height-1-y:y,uy=(sy+.5)/st.height;for(let x=0;x<st.width;x++){const sx=fx<0?st.width-1-x:x,i=y*st.width+x,v=st.data[sy*st.width+sx]*this.stampEdge((sx+.5)/st.width,uy),a=v>1e-4?clamp(1+20*Math.log10(v)/42,0,1):0;px[i*4]=col[0];px[i*4+1]=col[1];px[i*4+2]=col[2];px[i*4+3]=a*235}}
    g.putImageData(img,0,0);
   }else{
    const spanX=cw.maxX-cw.minX,spanY=cw.maxY-cw.minY;
    const gw=clamp(Math.round(st.width*spanX),24,256),gh=clamp(Math.round(st.height*spanY),24,256);
-   cv.width=gw;cv.height=gh;const g=cv.getContext('2d'),img=g.createImageData(gw,gh),px=img.data,uv={u:0,v:0},W=st.width,H=st.height;
+   cv.width=gw;cv.height=gh;const g=/** @type {CanvasRenderingContext2D} */ (cv.getContext('2d')),img=g.createImageData(gw,gh),px=img.data,uv={u:0,v:0},W=st.width,H=st.height;
    for(let y=0;y<gh;y++){
     const ny=cw.minY+(y+.5)/gh*spanY;
     for(let x=0;x<gw;x++){
@@ -793,7 +793,7 @@
   const span=clamp(hi-lo,1/48,1);let a=lo,b=lo+span;if(a<0){b-=a;a=0}if(b>1){a-=b-1;b=1}
   this.ed.freqView={lo:clamp(a,0,1),hi:clamp(b,0,1)};this.ed.options.onViewChange?.();this.sync();this.syncScroll(null);
  }
- zoomFreq(factor,atU=null){const f=this.fv(),c=atU??(f.lo+f.hi)/2,lo=c-(c-f.lo)*factor,hi=c+(f.hi-c)*factor;this.setFreqView(lo,hi)}
+ zoomFreq(factor,/** @type {number | null} */ atU=null){const f=this.fv(),c=atU??(f.lo+f.hi)/2,lo=c-(c-f.lo)*factor,hi=c+(f.hi-c)*factor;this.setFreqView(lo,hi)}
  /** Alt + wheel: zoom around the pointer's frequency; Alt + Shift + wheel: move the frequency window; Stamp tool: the wheel sizes the stamp */
  wheel(e){
   if(!this.spectral()||!this.ed.overlay)return false;
@@ -1083,7 +1083,7 @@
  /** Painting works anywhere in the file (the purple mask only decides what is heard and sent on). The session is a window of at most
      20 s around where the stroke starts; a stroke outside an open session GROWS it (whole hops, the strokes keep their place); beyond
      20 s the open window is applied (one undo step) and a new one opens there. */
- ensureSession(atFrame=null,margin=0,brushSpan=0){
+ ensureSession(/** @type {number | null} */ atFrame=null,margin=0,brushSpan=0){
   const doc=this.ed.doc,core=P();if(!doc||!core)return null;
   if(this.session){
    if(sameAudioDoc(this.session.doc,doc))this.session.doc=doc;
@@ -1133,9 +1133,10 @@
   const lay=core.layout(a,b),C=Math.min(2,doc.channels.length);
   const layApi=LAY();
   const firstLayer=layApi?layApi.createLayer({id:'ly_'+(++this._layerSeq),name:'Layer 1',colorIndex:0,frames:lay.frames,C}):null;
-  const fields=firstLayer?firstLayer.fields:(()=>{const n=lay.frames*core.ROWS,f={gain:[],dy:[],dx:[]};for(let c=0;c<C;c++){const g=new Float32Array(n);g.fill(1);f.gain.push(g);f.dy.push(new Float32Array(n));f.dx.push(new Float32Array(n))}return f})();
+  const fields=firstLayer?firstLayer.fields:(()=>{const n=lay.frames*core.ROWS,f={gain:/** @type {Float32Array[]} */ ([]),dy:/** @type {Float32Array[]} */ ([]),dx:/** @type {Float32Array[]} */ ([])};for(let c=0;c<C;c++){const g=new Float32Array(n);g.fill(1);f.gain.push(g);f.dy.push(new Float32Array(n));f.dx.push(new Float32Array(n))}return f})();
   const e0=Math.max(0,a-core.N),e1=Math.min(doc.frames,b+core.N);
   const baseAsset=this.isScratch()?(this.ed.scratchPeakAsset?.asset||{channelCount:C,leftSamples:doc.channels[0],rightSamples:doc.channels[1],monoSamples:doc.channels[0],sampleRate:sr}):(this.ed.source?.sourceAsset||this.ed.committedAsset||null);
+  /** @type {PaintSession} */
   this.session={id:++this.job,doc,sr,a,b,lay,C,fields,layers:firstLayer?[firstLayer]:[],activeLayerId:firstLayer?firstLayer.id:null,compKey:'',compStructKey:'',compFields:null,compDirty:null,baseAsset,excerpt:{start:e0,channels:doc.channels.slice(0,C).map(ch=>ch.slice(e0,e1))},
    preview:null,work:null,asset:null,vis:[],visDirty:null,version:0,renderedVersion:-1,renderCache:new Map()};
   this.undoStack=[];this.redoStack=[];this._layersHaveContent=false;
@@ -1145,7 +1146,7 @@
  }
  /** the optional fields a tool writes are created the first time it is used in a session (defaults = no change) */
  ensureFields(names){
-  const s=this.session,core=P(),n=s.lay.frames*core.ROWS;
+  const s=/** @type {PaintSession} */ (this.session),core=P(),n=s.lay.frames*core.ROWS;
   const al=this.activeLayer(s);
   if(al&&s.fields!==al.fields)s.fields=al.fields;
   for(const name of names)if(!s.fields[name]){const d=core.FIELD_DEFAULTS[name]||0;s.fields[name]=Array.from({length:s.C},()=>{const f=new Float32Array(n);if(d)f.fill(d);return f})}
@@ -1167,7 +1168,7 @@
  }
  /** widen the open session to [a2, b2) (a2 lies whole hops before a): fields, undo steps and tint move by whole columns */
  growSession(a2,b2){
-  const s=this.session,core=P(),R=core.ROWS,off=Math.round((s.a-a2)/core.HOP),lay=core.layout(a2,b2),n=lay.frames*R,doc=s.doc;
+  const s=/** @type {PaintSession} */ (this.session),core=P(),R=core.ROWS,off=Math.round((s.a-a2)/core.HOP),lay=core.layout(a2,b2),n=lay.frames*R,doc=s.doc;
   const move=(arr,def)=>arr.map(old=>{const f=new Float32Array(n);if(def)f.fill(def);f.set(old.subarray(0,Math.min(old.length,n-off*R)),off*R);return f});
   if(s.layers?.length&&LAY()){
    LAY().growLayers(s.layers,lay.frames,off,s.C,core.FIELD_DEFAULTS,R);
@@ -1615,7 +1616,7 @@
   if(this.renderQueued&&this.session&&!this.stroke)this.flushQueuedRender();
  }
  /** takes a finished render of session s (worker, main thread or the parked-workspace finish) as the shown preview */
- commitRender(s,channels,sig,version,meta=null){
+ commitRender(s,channels,sig,version,/** @type {PaintRenderReport | null} */ meta=null){
   const stateKey=`sp:${this._instId}:${s.id}:${sig||version}`,prevAsset=s.asset;
   s.preview=channels;
   const work=this.previewWork(s,channels);

@@ -9,11 +9,11 @@ class LZ {
   memory = {
     previousTime: null,
     previousCount: 0,
-    previousCenter: null,
+    /** @type {{ x: number; y: number; } | null} */ previousCenter: null,
     previousEnergy: 0,
-    shortVector: null,
-    midVector: null,
-    history: []
+    /** @type {any} */ shortVector: null,
+    /** @type {any} */ midVector: null,
+    /** @type {{ time: any; vector: number[]; }[]} */ history: []
   };
   update(t, n) {
     const r = t.particles ?? [],
@@ -411,6 +411,7 @@ class OZ {
   analyser = new LZ();
   engine;
   params;
+  /** @type {any} */
   lastState = null;
   constructor(t, n = {}) {
     ((this.params = { ...MZ, ...(n.params ?? {}) }),

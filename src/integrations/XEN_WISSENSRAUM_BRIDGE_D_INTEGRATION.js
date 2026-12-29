@@ -19,7 +19,7 @@
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   const widthCount=(conf.segments+1)*2*7;
   const mesh = new Float32Array(widthCount);
-  let canvas=null,gl=null,program=null,buffer=null,loc={},fallback=null;
+  let canvas=null,/** @type {WebGLRenderingContext | null} */ gl=null,/** @type {WebGLProgram | null} */ program=null,/** @type {WebGLBuffer | null} */ buffer=null,loc={},fallback=null;
   let hovered=false, focused=false, visible=false, scheduled=false, time=0,last=0;
   let frame=0, anchor=null;
   let bounds={left:0,top:0,w:0,h:0}, webglReady=false;

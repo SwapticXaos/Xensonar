@@ -1243,7 +1243,7 @@ function __XenMetaRack(){
    Fx(base, ...) is NOT a scale generator: it clamps the keyboard's three-
    octave playing region BELOW base. Sampling it above base collapses the
    preview to root + period. Kp is the existing saved-tuning step owner. */
-function __xenMetaGridPreviewPitches(base,gridId,profile=null){
+function __xenMetaGridPreviewPitches(base,gridId,/** @type {any} */ profile=null){
  if(!Number.isFinite(base)||base<=0||typeof Kp!=='function'||typeof AF!=='function')return [];
  const period=AF(gridId);
  if(!Number.isFinite(period)||period<=1)return [];
@@ -1267,7 +1267,7 @@ const __XenMetaAudition=(()=>{
  const materialOwner=()=>typeof __XenMaterialStandalonePreview!=='undefined'?__XenMaterialStandalonePreview:null;
  const emit=()=>{for(const listener of listeners)listener()};
  const key=e=>__xenGridKey(e);
- const phase=(value,selected=null,error=null)=>{status=Object.freeze({phase:value,key:selected,error});emit()};
+ const phase=(value,/** @type {string | null} */ selected=null,/** @type {any} */ error=null)=>{status=Object.freeze({phase:value,key:selected,error});emit()};
  function stopExternal(){generation++;const former=external;external=null;if(former){former.controller.abort();try{former.stop?.()}catch(error){console.warn('[xensonar][meta-audition][stop]',error)}}phase('idle');}
  function stop(){stopExternal();materialOwner()?.stop();}
  function snapshot(){const id=materialOwner()?.activeId();return external?.key??(id!==null&&id!==undefined?'material\0'+id:null)}
@@ -1276,7 +1276,7 @@ const __XenMetaAudition=(()=>{
   if(snapshot()===selected){stop();return 'stopped'}
   stop();
   if(e.kind==='material')return materialOwner()?.toggleById(e.id)??'unavailable';
-  const ticket=++generation,controller=new AbortController(),session={key:selected,controller,stop:null};
+  const ticket=++generation,controller=new AbortController(),session={key:selected,controller,stop:/** @type {(() => void) | null} */ (null)};
   external=session;phase('preparing',selected);
   const current=()=>external===session&&ticket===generation&&!controller.signal.aborted;
   const finished=()=>{if(!current())return;external=null;try{session.stop?.()}finally{phase('idle')}};

@@ -852,20 +852,31 @@ globalThis.__xenCreateForgePreviewAudioContext = function __xenCreateForgePrevie
   return ctx;
 };
 class g5e {
+  /** @type {AudioContext | null} */
   ctx = null;
+  /** @type {AudioBufferSourceNode | null} */
   currentSource = null;
   isPlaying = !1;
+  /** @type {import('../../ts/forge/forgeState').ForgePreviewSession | null} */
   __f340PreviewSession = null;
   startTime = 0;
   startOffset = 0;
+  /** @type {((seconds: number) => void) | null} */
   onPositionUpdate = null;
+  /** @type {number | null} */
   animFrameId = null;
+  /** @type {AudioBuffer | null} */
   renderedBuffer = null;
+  /** @type {string | null} */
   renderedBufferCacheKey = null;
   playToken = 0;
+  /** @type {(() => void) | null} */
   currentBufferCleanup = null;
+  /** @type {(() => void) | null} */
   donorPreviewOnStop = null;
+  /** @type {any[]} */
   guideNodes = [];
+  /** @type {(() => void) | null} */
   rootFollowPreviewCleanup = null;
   carrierDonorBodyRenderer = new YNe(() => this.getContext());
   spectralBufferRenderer = new o5e(() => this.getContext());

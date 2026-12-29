@@ -936,7 +936,7 @@ const __XenSessionInstrumentView = (() => {
   }
   const empty = (reason = "Not saved in this Session") =>
     Object.freeze({ id: null, name: "—", reason });
-  function nameFrom(id, entries, includeCurrent = false, lane = null) {
+  function nameFrom(id, entries, includeCurrent = false, /** @type {string | null} */ lane = null) {
     if (!id) return "—";
     const rows = __XenPerformanceCatalog.groups(entries, includeCurrent, [], lane);
     const match = rows.flatMap((row) => row.entries).find((row) => row.value === id);

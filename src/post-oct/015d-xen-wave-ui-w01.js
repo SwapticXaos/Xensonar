@@ -335,8 +335,8 @@
     el.replaceChildren(...(iconAfter ? [text, icon] : [icon, text]));
   };
 
-  const core = () => root.__XenWaveCoreW01,
-    dsp = () => root.__XenWaveDSPW01;
+  const core = /** @type {() => import('../ts/wave/wave').WaveCoreApi} */ (() => root.__XenWaveCoreW01),
+    dsp = /** @type {() => import('../ts/wave/wave').WaveDspApi} */ (() => root.__XenWaveDSPW01);
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
     fmt = (v, n = 3) => Number(v || 0).toFixed(n);
   function channels(asset) {
@@ -536,7 +536,7 @@
   function waveProfile() {
     return spectralApi()?.WAVE_PROFILES?.[viewPrefs.wave] || CLASSIC_WAVE;
   }
-  function drawStereo(ctx, asset, range, width, height, gain = 1, owner = null) {
+  function drawStereo(ctx, asset, range, width, height, gain = 1, /** @type {any} */ owner = null) {
     if (!asset) return false;
     const editor = canvasOwners.get(ctx.canvas);
     asset =
@@ -2081,7 +2081,7 @@
         return false;
       }
     }
-    beginEditPointer(event, forcedMode = null, surfaceCanvas = null) {
+    beginEditPointer(event, /** @type {string | null} */ forcedMode = null, /** @type {any} */ surfaceCanvas = null) {
       if (!this.overlay || event.button !== 0 || !this.doc) return;
       const wasScratch = this.activeWorkspace === "scratch" || !!this._justLeftScratch;
       this._justLeftScratch = false;

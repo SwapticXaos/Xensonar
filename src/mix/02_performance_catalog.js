@@ -156,7 +156,7 @@ const __XenPerformanceCatalog=(()=>{
  if(typeof __XenSynthRegistry!=='undefined'){
   __XenSynthRegistry.subscribe(()=>{regRev++;state=Object.freeze({...state,__regRev:regRev});notifyAll()});
  }
- function groups(entries=[],includeCurrent=false,latest=[],lane=null){
+ function groups(entries=[],includeCurrent=false,/** @type {any[]} */ latest=[],/** @type {any} */ lane=null){
   const effectiveLane=lane||(includeCurrent?'wave':'particle');
   const catalog=new Map();for(const item of entries)if(valid(item?.value)&&!catalog.has(item.value))catalog.set(item.value,item);
   if(includeCurrent&&!catalog.has('entrophon'))catalog.set('entrophon',{value:'entrophon',label:'Current Sound'});

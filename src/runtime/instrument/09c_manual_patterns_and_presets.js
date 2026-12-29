@@ -46,7 +46,7 @@ function Iie({
   gridOriginSec = 0,
   analyzingGrid = false,
   analyzeTakeGrid,
-  takeAnalysis = null,
+  takeAnalysis = /** @type {any} */ (null),
   microCorrectCrop,
   seekTake,
   auditionRange,

@@ -49,7 +49,7 @@ function __f347OriginalMaterialFactory(){
     const speed=mode==='stretch'?(span-1)/Math.max(1,end-start-1):mode==='hold'?0:model.sampleRate/sr;
     runs.push({voice,firstCell:first,lastCell:i-1,startSample:start,endSample:end,windowId:selected.id,sourceStart,sourceEnd:sourceEnd-1,stateDistance:0,
      sourceSpeed:speed,sourceOffset:mode==='stretch'?0:clamp(cfg.params.position??0,0,1)*Math.max(0,span-1),timeMode:mode,
-     workbenchRead:{size:0,safeLo:sourceStart,safeHi:sourceEnd-1,firstSourceCenter:sourceStart,lastSourceCenter:sourceEnd-1},states:[]});
+     workbenchRead:{size:0,safeLo:sourceStart,safeHi:sourceEnd-1,firstSourceCenter:sourceStart,lastSourceCenter:sourceEnd-1},states:/** @type {any[]} */ ([])});
    }
   }
   return {version,sampleRate:sr,durationSec:duration,runs,workbench:cfg,sourceFallback:false,maximumLevelCorrection:1,

@@ -1283,7 +1283,7 @@
     return buffer;
   }
   function decodeProject(input) {
-    const buffer=input instanceof ArrayBuffer?input:ArrayBuffer.isView(input)?input.buffer.slice(input.byteOffset,input.byteOffset+input.byteLength):null;
+    const buffer=/** @type {ArrayBuffer} */ (input instanceof ArrayBuffer?input:ArrayBuffer.isView(input)?input.buffer.slice(input.byteOffset,input.byteOffset+input.byteLength):null);
     if(!buffer||buffer.byteLength<16)fail('This is not a W01 project file.');
     const v=new DataView(buffer),u=new Uint8Array(buffer);
     if(String.fromCharCode(...u.subarray(0,4))!=='XW01'||v.getUint32(4,true)!==VERSION)fail('Unsupported W01 project version.');

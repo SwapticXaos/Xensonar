@@ -62,8 +62,10 @@ function joinApp(manifest) {
   const parts = [];
   let text = '';
   const isRoomOrChunk = (id) => /^js-(01[5-9]|020)/.test(id);
-  for (const section of manifest.sources) {
-    const main = section.id === 'js-010-main-bundle';
+  const isMain = (section) => section.id === 'js-010-main-bundle';
+  const sections = [...manifest.sources.filter(isMain), ...manifest.sources.filter((section) => !isMain(section))];
+  for (const section of sections) {
+    const main = isMain(section);
     if (!main && !isRoomOrChunk(section.id)) continue;
     let body = '';
     const starts = [];
@@ -102,6 +104,7 @@ function checkApp() {
     lib: ['lib.es2022.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'],
     strict: true,
     noImplicitAny: false, // true would turn every untyped `{}` into 12,000 messages without a finding
+    useUnknownInCatchVariables: false, // a caught error is read for its message everywhere
     noEmit: true,
     allowJs: true,
     checkJs: true,

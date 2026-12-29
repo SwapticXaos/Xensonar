@@ -16,7 +16,7 @@ const __F35638DonorBridge=(()=>{
    importStartSec:raw.importStartSec??0,importDurationSec:raw.importDurationSec??pcm.length/raw.sampleRate,
    waveformPreview:preview,stereoWidthPreview:stereo};
  }
- function entryFromAsset(raw,name,selection=null){
+ function entryFromAsset(raw,name,/** @type {any} */ selection=null){
   const clean=asset(raw),duration=clean.originalDuration;
   // Legacy F3.56.36/37 hybrids saved only fineLoopRange. The normal Material Intake
   // navigator also requires detailViewport; lacking it could crash React render.

@@ -43,6 +43,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
   const cluster=(list,same)=>{const out=[];for(const r of list){const g=out.find(g=>same(g,r));if(g){g.items.push(r);g.T=sum(g.items,q=>q.T)/g.items.length}else out.push({T:r.T,items:[r]})}
    return out.sort((a,b)=>sum(b.items,q=>q.fit)-sum(a.items,q=>q.fit))};
   const family=cluster(res,(g,r)=>g.items.some(q=>near(q.T,r.T)||near(q.T,r.T*2)||near(q.T*2,r.T)))[0].items,levels=cluster(family,(g,r)=>near(g.T,r.T));
+  /** @type {{ items: any[]; fit: any; } | null} */
   let best=null;
   for(const level of levels){const items=levels.length===1?family:family.map(r=>level.items.includes(r)?r:atLevel(r,level.T)),fit=sum(items,q=>q.fit);if(!best||fit>best.fit)best={items,fit}}
   const n=best.items.length,mean=k=>sum(best.items,q=>q[k])/n;
@@ -188,7 +189,7 @@ function __xenSongPartsFactory(meter,structure,meterMap,tonal,relations){
   return {vectors,onsets,coefficients:NMFCC,relations:relations.relate(vectors,onsets,NMFCC,spans)};
  }
  /* analyze({samples,sampleRate}) — samples are best decimated already (decimate()) */
- function analyze({samples,sampleRate,debug=false,mainMinSec=null,sections=null}){
+ function analyze({samples,sampleRate,debug=false,mainMinSec=/** @type {number | null} */ (null),sections=null}){
   const x=samples,sr=sampleRate,D=x.length/sr;
   if(!(D>0))return {ok:false,reason:'No audio.'};
   if(D<3)return single(D,'Shorter than 3 s: one part.');
@@ -306,7 +307,7 @@ async function __xenDecimateSliced(samples,sr,signal,target=11025){
   if(clock()-t>8){await __xenSliceYield();if(signal?.aborted)throw new DOMException('Abgebrochen','AbortError');t=clock()}}
  return {samples:x,sampleRate:f===1?sr:sr/f};
 }
-function __xenAnalyzeSongParts(asset,{signal,range=null,mainMinSec=null,sections=null}={}){
+function __xenAnalyzeSongParts(asset,{signal,range=/** @type {any} */ (null),mainMinSec=null,sections=null}={}){
  /* range: analyse only [start, end) of the audio (Subdivide by analysis); times come back in song time */
  const sr=asset.sampleRate,off=range?Math.max(0,range.startSec):0,full=asset.monoSamples;
  const src=range?full.subarray(Math.floor(off*sr),Math.min(full.length,Math.ceil(range.endSec*sr))):full;

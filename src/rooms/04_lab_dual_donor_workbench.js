@@ -47,7 +47,7 @@ async function __f35635PCMRevision(pcm) {
 function __f35646CarrierStamp(s) {
   return [s.renderVersion, s.spectralData, s.materialExport, s.viewPort, s.activeTool, s.toolProfiles, s.synthMode, s.waveformMix, s.colorMapName, s.showGrainLayer, s.logScale, s.stampScaleX, s.stampScaleY, s.stampRotation, s.stampFlipX, s.stampFlipY, s.carrierIntegralSelection, s.carrierIntegralSynthLab, s.carrierIntegralHarmonicXplore];
 }
-function __f35646DraftSaver(capture, write, onState = () => {
+function __f35646DraftSaver(capture, write, /** @type {(...args: any[]) => any} */ onState = () => {
 }, delay = 300) {
   let timer = null, pending = false, closed = false, queue = Promise.resolve();
   function flush() {

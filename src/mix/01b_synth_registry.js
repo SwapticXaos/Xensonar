@@ -42,7 +42,7 @@ const __XenSynthRegistry=(()=>{
   enabled:false,
   shadow:false,
   lane:'keyboard',
-  dispatch:null,
+  /** @type {any} */ dispatch:null,
   activeVoices:new Map(),
   stats:{directTriggers:0,shadowChecks:0,shadowMismatches:0,stops:0,allOffs:0,panics:0,doubleTriggerPrevented:0}
  };

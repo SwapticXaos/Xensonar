@@ -66,7 +66,7 @@ function bge({
     [r]
   );
   const R = P.useCallback(
-    async (entryId = null, options = null) => {
+    async (entryId = null, /** @type {Record<string, any> | null} */ options = null) => {
       const requested = typeof entryId === "string" ? entryId : null,
         inherited = A.current;
       if (inherited) {

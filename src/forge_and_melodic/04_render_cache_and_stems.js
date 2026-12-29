@@ -551,7 +551,7 @@ function __xenSeamTest(x, a, b, sr) {
     levelRatio: lv
   };
 }
-function __xenSeamRegion(x, a, b, sr, force = null) {
+function __xenSeamRegion(x, a, b, sr, /** @type {{ click: boolean; jump?: number; motion?: number; levelRatio?: number } | null} */ force = null) {
   const n = b - a,
     out = Float32Array.from(x.subarray(a, b));
   const t = force ?? __xenSeamTest(x, a, b, sr);
@@ -735,7 +735,7 @@ async function __xenDrumEchoCompanionSync() {
   }
 }
 
-let cP = null,
+let /** @type {AudioContext | null} */ cP = null,
   pS = [],
   xx = null,
   JM = 0,
@@ -1145,7 +1145,7 @@ function w9e(e) {
   );
 }
 function R9e(e) {
-  const t = OT({ laneId: e.laneId, laneSettings: e.laneSettings });
+  const t = /** @type {any} */ (OT({ laneId: e.laneId, laneSettings: e.laneSettings }));
   return {
     swing: 0.24,
     edge: e.laneId === "hatClosed" || e.laneId === "hatOpen" ? 0.58 : 0.46,
@@ -1157,7 +1157,7 @@ function R9e(e) {
     chokeGroup: t.chokeGroup
   };
 }
-function N$(e, t, n, r, a, o, i, s, l = null) {
+function N$(e, t, n, r, a, o, i, s, /** @type {((event: any) => void) | null} */ l = null) {
   if (Number.isFinite(r.carrierVoiceVolume))
     a = {
       ...a,
@@ -1577,7 +1577,7 @@ async function __f52PrepareDrumRaw(grid, ctx) {
   }
   return decoded;
 }
-function __f52BlendDrumRaw(buffer, grid, cycleSec, decodedById, drumLevel = 1, deferred = null) {
+function __f52BlendDrumRaw(buffer, grid, cycleSec, decodedById, drumLevel = 1, /** @type {any[] | null} */ deferred = null) {
   if (!grid?.sampleSlots) return buffer;
   const tracks = __f52SampleLanes.filter(
     (lane) =>
@@ -2430,11 +2430,11 @@ function G$({
     a = "Paint writes directly into the visible curve. Morph / Warp reshapes only this view; the other curve remains separate. The triangles hold the respective zero axis.",
   fixedTarget: o = null,
   onCommit: i,
-  historyController: externalHistory = null,
+  historyController: externalHistory = /** @type {any} */ (null),
   compact: compact = false,
   volumeScale: __volumeScale = false,
   eqView: __eqView = null,
-  eqTool: __eqTool = null,
+  eqTool: __eqTool = /** @type {any} */ (null),
   showBypass: __showBypass = true,
   showGrid: __showGrid = true
 }) {

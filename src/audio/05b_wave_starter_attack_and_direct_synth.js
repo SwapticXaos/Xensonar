@@ -2686,8 +2686,11 @@ class r9 {
         sampleRate: t.sampleRate
       }));
   }
+  /** @type {AudioWorkletNode | null} */
   node = null;
+  /** @type {kMe | null} */
   writer = null;
+  /** @type {any} */
   messagePool = null;
   epochValue = 0;
   sessionActive = !1;
@@ -2718,11 +2721,14 @@ class r9 {
   allResultAccepted = 0;
   allResultRejected = 0;
   diagnosticSequence = 0;
+  /** @type {{ id: number; resolve: (value: any) => void; timer: ReturnType<typeof setTimeout>; } | null} */
   pendingDiagnostic = null;
+  /** @type {(() => void) | null} */
   unregisterDiagnostic = null;
   caps;
   auxRoutes = new Map();
   directMirrorTargets = new Set();
+  /** @type {((error: any) => void) | null} */
   onFault = null;
   get epoch() {
     return this.epochValue;

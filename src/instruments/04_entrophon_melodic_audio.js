@@ -32,7 +32,7 @@ function __entrophonMelodicRecord(instrument,options,sampleRate) {
 }
 function __entrophonRenderWorkerMain() {
   let module=null,holdInit=null;
-  onmessage=async({data})=>{let processor=null,result=null;try {
+  onmessage=async({data})=>{let processor=null,/** @type {any} */ result=null;try {
     if(data.type==='init'){holdInit=data.holdInit;module=await WebAssembly.compile(data.wasm);postMessage({ready:true});return;}
     if(data.type==='hold-program'){
       const rate=data.sampleRate,records=data.records,offsets=data.offsets;

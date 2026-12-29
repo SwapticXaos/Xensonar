@@ -426,6 +426,7 @@ const afe = "xensonar-drum-config-library",
   ofe = "drumConfigs",
   ife = 64,
   jw = { dbName: afe, storeName: ofe, openErrorMessage: "Failed to open IndexedDB" };
+/** @type {import('../ts/live/materialLibrary').LibrarySnapshot<import('../ts/live/materialLibrary').BeatEntry>} */
 let lc = { entries: [] };
 const EI = new Set();
 let i3 = !1;
@@ -1162,7 +1163,7 @@ function __xenLRF5MaterialStop(refs) {
    their own EQ key, pan binding and output route. */
 function __xenMaterialLaneChain(
   ctx,
-  { source, pitchNode = null, gain, panValue = 0, onPan, eqKey, route }
+  { source, pitchNode = /** @type {AudioWorkletNode | null} */ (null), gain, panValue = 0, onPan, eqKey, route }
 ) {
   source.connect(pitchNode ?? gain);
   if (pitchNode) pitchNode.connect(gain);
@@ -1802,6 +1803,7 @@ async function $fe(e) {
     return false;
   }
   __xenLRF5MaterialCancelPending(published);
+  /** @type {Record<string, any>} */
   const job = {
     refs: s,
     timer: null,

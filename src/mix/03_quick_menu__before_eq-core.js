@@ -265,9 +265,9 @@ function __SourceOctave({ lane, title }) {
    primary selection. Each audio source owns its own timing metadata and node.
    All streams share a bar reference but never share a loop duration/phase. */
 const __XenMaterialLayers = (() => {
-  let ids = Object.freeze([]),
-    order = Object.freeze([]),
-    observedPrimary = null,
+  let /** @type {readonly string[]} */ ids = Object.freeze([]),
+    /** @type {readonly string[]} */ order = Object.freeze([]),
+    /** @type {string | null} */ observedPrimary = null,
     listeners = new Set();
   let maxVoices = 3;
   try {
@@ -678,7 +678,7 @@ class XenLaneShift extends AudioWorkletProcessor {
     loader: "xen-lane-time-pitch-v1",
     state: "idle",
     via: null,
-    attempts: [],
+    /** @type {{ scheme: string; result: string }[]} */ attempts: [],
     material: {}
   };
   if (typeof globalThis !== "undefined") globalThis.__XEN_LANE_PITCH_DIAGNOSTICS__ = diagnostics;
@@ -1248,7 +1248,7 @@ const __XenMaterialPhase = (() => {
   async function copyChannelsCooperatively(buffer, stillCurrent) {
     const channels = [];
     let prepYieldSequence = 0,
-      channel = null,
+      /** @type {MessageChannel | null} */ channel = null,
       receive = null;
     const postMessageYield = () => {
       if (typeof MessageChannel !== "function") return null;
@@ -1328,7 +1328,7 @@ const __XenMaterialPhase = (() => {
       });
       const player = {
         node,
-        onFault: null,
+        /** @type {(() => void) | null} */ onFault: null,
         ended: false,
         start(plan, offset, attack, mode, id, feel = "soft") {
           try {

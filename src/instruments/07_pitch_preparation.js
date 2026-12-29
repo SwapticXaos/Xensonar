@@ -1,6 +1,6 @@
 /* Control-side, engine-independent preparation. Owns no notes, DSP budget,
    audio clock or audible fallback. Engine adapters own payloads and workers. */
-function createInstrumentPitchPreparation({prepare,install,prune=()=>{},isCurrent=()=>true,capacity=2048,batchSize=16,pauseMs=12,schedule=setTimeout,cancel=clearTimeout}){
+function createInstrumentPitchPreparation({prepare,install,prune=/** @type {(...args: any[]) => any} */ (()=>{}),isCurrent=()=>true,capacity=2048,batchSize=16,pauseMs=12,schedule=setTimeout,cancel=clearTimeout}){
   let disposed=false,generation=0,desired=[],inflight=false,timer=null,error=null,failedGeneration=-1;
   const resident=new Map(),waiters=new Set(),counts={jobs:0,submitted:0,stale:0};let desiredSet=new Set();
   function current(){return !disposed&&isCurrent();}

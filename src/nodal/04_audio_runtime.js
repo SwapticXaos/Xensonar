@@ -202,6 +202,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
       this.plans = new Map(); this.slots = Array(this.maxVoices).fill(null); this.slotEnd=0;this.hasRetired=false;this.cost = 0; this.running = true;this.reclaimNeed=0;this.reclaimUntil=0;this.quietTailMinimumBlocks=Math.max(8,Math.ceil(rate*.020/128));
       // Two quantum-sized buffers per slot are allocated at startup, never during
       // an audio callback. The second quantum is needed only for off-grid holds.
+      /** @type {import('../ts/nodal/nodalVoice').NodalVoiceRecord[]} */
       this.records = Array.from({length:this.maxVoices},()=>({id:null,voice:null,plan:null,start:0,pooled:null,cost:0,
         holdOldL:new Float32Array(256),holdOldR:new Float32Array(256),holdFadeActive:false,holdFadeOrigin:0,holdFadeAt:0,holdFadeFrames:0,
         // Four stages x two channels x previous-in/out; one-time slot memory.

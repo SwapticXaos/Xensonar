@@ -647,7 +647,7 @@ function MU(e) {
 const jk = new WeakMap();
 let $Ne = 1;
 const jO = new WeakMap();
-function __f353PrepareDonorBase(e, isCancelled = null) {
+function __f353PrepareDonorBase(e, /** @type {(() => boolean) | null} */ isCancelled = null) {
   const t = e.leftSamples?.length ? e.leftSamples : e.monoSamples,
     n = e.channelCount > 1 && e.rightSamples?.length ? e.rightSamples : null;
   let r = jO.get(t);

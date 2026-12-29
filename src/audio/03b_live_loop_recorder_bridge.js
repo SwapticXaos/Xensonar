@@ -4,7 +4,7 @@ const __xenNoopLoopRecWitness=Object.freeze({setBoundary(){},attach(){},detach()
 /* Loop-Rec LR1: separate take owner; no Master Recording state or second synth. */
 const __XenLoopRec=(()=>{
  const destinations=new WeakSet(),tapWatchers=new Set(),routes=new WeakMap(),captured=new WeakSet(),nodes=new Map(),origins=new Map(),listeners=new Set();
- let owner=null,take=null,last=null,captureReport=null,rootRouteAttempts=0,rootRouteAccepted=0,rootWanted=false,state=Object.freeze({phase:'idle',message:''});
+ let owner=null,take=null,last=null,/** @type {any} */ captureReport=null,rootRouteAttempts=0,rootRouteAccepted=0,rootWanted=false,/** @type {import('../ts/live/recording').RecorderPhase} */ state=Object.freeze({phase:'idle',message:''});
  const history=[],pending=new Map();let sequence=0,recoveryBusy=false;
  const note=(event,details={})=>{history.push({seq:++sequence,at:Date.now(),event,...details});if(history.length>96)history.shift()};
  const publish=(phase,message='')=>{state=Object.freeze({phase,message});note('phase',{phase,message});for(const fn of listeners)fn()};
@@ -165,7 +165,7 @@ const __XenLoopRec=(()=>{
    const identity=__XenMetaSessions.prepareLoopRec();
    const eligible=intent=>intent?.ownerKey===identity.ownerKey;
    const rows=new Map(bs().entries.filter(e=>e.sessionTake&&e.loopRecIntent?.state==='pending'&&eligible(e.loopRecIntent)).map(e=>[e.id,{entry:e}]));
-   for(const [id,t]of pending)if((t.ownerKey??t.session)===identity.ownerKey)rows.set(id,t);
+   for(const /** @type {any} */ [id,t]of pending)if((t.ownerKey??t.session)===identity.ownerKey)rows.set(id,t);
    for(const [id,t]of rows){
     // Recheck after each await: navigation may have changed the live owner.
     if(__XenMetaSessions.loopRecOwnerKey()!==identity.ownerKey||__XenMetaSessions.loopRecEpoch()!==identity.epoch)throw Error('Session changed during recovery.');

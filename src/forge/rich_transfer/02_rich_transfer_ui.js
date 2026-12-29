@@ -15,7 +15,7 @@ const __ForgeRichTransferRuntime=(()=>{
  }
  const local=()=>direct||(direct=globalThis.createRichTransferDSP());
 
- function run(job,{check=()=>{},onProgress=()=>{},signal=null}={}){
+ function run(job,{check=()=>{},onProgress=/** @type {(...progress: any[]) => void} */ (()=>{}),signal=/** @type {AbortSignal | null} */ (null)}={}){
   const abortErr=()=>new DOMException('Rich Transfer render cancelled','AbortError');
   if(signal?.aborted)return Promise.reject(abortErr());
   try{check()}catch(err){return Promise.reject(err)}

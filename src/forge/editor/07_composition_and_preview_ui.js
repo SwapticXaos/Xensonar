@@ -262,7 +262,7 @@ function fje(e, t, n, r) {
     })),
       (M = `${t.prism ?? "Carrier"} applied as scattered experimental grid projection`));
   else {
-    const v = hje({
+    const v = /** @type {any} */ (hje({
       draft: e,
       channelIndex: g,
       totalBeats: b,
@@ -272,7 +272,7 @@ function fje(e, t, n, r) {
       velocity: Math.max(0.18, Math.min(1, y)),
       trackId: d,
       pendingPitchAnchor: r?.pendingPitchAnchor === !0
-    });
+    }));
     ((v.carrierIntegralTimbre = i === "last-hearing" ? (t.fieldTimbre ?? null) : null),
       (v.anchorHz = s.roundedAnchorHz),
       (v.carrierGeometryVersion = t.geometry?.version === 1 ? 1 : null),
@@ -2555,9 +2555,9 @@ function x6e(e) {
           const state = pe.getState(),
             originalHearing = requestedRawRoute,
             sourceSnapshot = pink ? __XenSFMLP8.capture(state, selected) : null,
-            pinkPlan = pink
+            pinkPlan = /** @type {any} */ (pink
               ? __xenForgePinkPlan(state, selected, { strictMachine: !!selectedPinkMode })
-              : null;
+              : null);
           if (pink && selectedPinkMode) {
             const capability = __xenSfmlDirectAvailability(state, selected)[selectedPinkMode];
             if (!capability?.ready)

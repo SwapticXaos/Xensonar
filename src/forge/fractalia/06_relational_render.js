@@ -1,6 +1,6 @@
 /* F4 revision 1: Carrier events, amplitude and material age are independent.
    Phases belong to voices; the shared atlas is never mutated by playback. */
-async function renderFractaliaRelationalPCM({tracks=[],durationSec,atlas,sampleRate=48000,check=()=>{},onProgress=()=>{},diagnostics={}}) {
+async function renderFractaliaRelationalPCM({tracks=[],durationSec,atlas,sampleRate=48000,check=()=>{},onProgress=/** @type {(...progress: any[]) => void} */ (()=>{}),diagnostics=/** @type {Record<string, any>} */ ({})}) {
  if(!Number.isFinite(durationSec)||durationSec<=0||durationSec>600||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid Fractalia render bounds');
  const frames=Math.ceil(durationSec*sampleRate);if(frames>24000000)throw Error('Fractalia figure is too long for this sample rate');
  const left=new Float32Array(frames),clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a)),lerp=(a,b,t)=>a+(b-a)*t,wrap=v=>v-Math.floor(v),TAU=2*Math.PI;

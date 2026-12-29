@@ -317,6 +317,7 @@ saveLightweight(key, state);
 const prior = pending.get(key);
 if (prior?.timer)
 clearTimeout(prior.timer);
+/** @type {{ state: any; timer: ReturnType<typeof setTimeout> | null }} */
 const entry = { state: snap, timer: null };
 let wasPlaying = false;
 const fireWrite = () => {

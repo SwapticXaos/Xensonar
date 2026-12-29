@@ -1285,7 +1285,7 @@ const __XenHoldCompositeIntegrity = (() => {
   return { enabled, observe, snapshot };
 })();
 function nq(e) {
-  const t = tq(e),
+  const t = /** @type {any} */ (tq(e)),
     hs = e.holdSession;
   // ARP-HOLD-01: an overtone arpeggio no longer forces the main loop. At the first note of a held key its tones are played at once
   // inside the hold session (captured with the note, repeated by the hold clock); only when that is not possible the old rule holds.

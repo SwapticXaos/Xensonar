@@ -242,7 +242,7 @@ function __xenReadForgeCanvasWidth(explicitWidth) {
     if (__xenForgeCanvasWidth > 0) return __xenForgeCanvasWidth;
   } else if (__xenForgeCanvasWidth > 0) return __xenForgeCanvasWidth;
   if (typeof document !== "undefined" && typeof document.querySelector === "function") {
-    const c = document.querySelector("[data-forge-carrier-canvas]");
+    const c = /** @type {HTMLCanvasElement} */ (document.querySelector("[data-forge-carrier-canvas]"));
     if (c && Number.isFinite(c.width) && c.width > 0) return c.width;
   }
   return 0;
@@ -408,6 +408,7 @@ const pe = KLe((e, t) => ({
     }))
 }));
 function oNe() {
+  /** @type {import('../../ts/forge/forgeState').ForgeStoreState} */
   let e = {
     phase: "missing",
     source: null,
@@ -1356,7 +1357,7 @@ function cx(e, t) {
   for (let g = s; g <= l; g++) c[g] > c[g - 1] && c[g] >= c[g + 1] && d.push(g);
   const p = d.reduce((g, y) => Math.max(g, c[y]), 0);
   if (p < 0.72) return { hz: 0, confidence: p };
-  const f = d.find((g) => c[g] >= Math.max(0.72, p * 0.96)),
+  const f = /** @type {number} */ (d.find((g) => c[g] >= Math.max(0.72, p * 0.96))),
     b = Math.max(
       -0.5,
       Math.min(0.5, (0.5 * (c[f - 1] - c[f + 1])) / (c[f - 1] - 2 * c[f] + c[f + 1] || 1))
@@ -1681,7 +1682,7 @@ async function TNe(e, t, n, r, isCancelled = () => false) {
       }
       ((__hannSize = Z), (__hannSum = __s));
     }
-    const Q = __hannVals,
+    const Q = /** @type {Float64Array} */ (__hannVals),
       ne = __hannSum;
     let ee = 0;
     for (let Ge = 0; Ge < Z; Ge++) ee += uu(i[te + Ge]);

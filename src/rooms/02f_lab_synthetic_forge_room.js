@@ -1669,7 +1669,7 @@ function WWe({
   entryScrollIntent: a = null,
   onExternalAudioUploadConsumed: o,
   onEntryScrollIntentConsumed: i,
-  __xenFirstForgeIntent = null
+  __xenFirstForgeIntent = /** @type {any} */ (null)
 }) {
   const [s, l] = P.useState(() => VWe()),
     [c, d] = P.useState(() =>

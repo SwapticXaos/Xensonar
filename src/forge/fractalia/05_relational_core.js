@@ -43,7 +43,7 @@ function createFractaliaInstrumentCore({resolution='standard'}={}) {
  }
  function point(points,u) {const pos=clamp(u)*(points.length-1),a=Math.floor(pos),b=Math.min(points.length-1,a+1),t=pos-a;const out={};for(const k of ['center','width','mass','near','branch','bend'])out[k]=lerp(points[a][k],points[b][k],t);return out}
  function sample(w,p){p=(p-Math.floor(p))*w.length;const i=Math.floor(p);return lerp(w[i],w[(i+1)%w.length],p-i)}
- async function compile({grid,tracks,durationSec,instrument={},check=()=>{},onProgress=()=>{},diagnostics={}}={}) {
+ async function compile({grid,tracks,durationSec,instrument={},check=()=>{},onProgress=/** @type {(...progress: any[]) => void} */ (()=>{}),diagnostics=/** @type {Record<string, any>} */ ({})}={}) {
   const recipe=settings(instrument);if(recipe.version!==4)return f3.compile({grid,tracks,durationSec,instrument:recipe,check,onProgress});
   if(recipe.material&&recipe.material.rows!==(resolution==='fine'?256:128))return createFractaliaInstrumentCore({resolution:recipe.material.rows===256?'fine':'standard'}).compile({grid,tracks,durationSec,instrument:recipe,check,onProgress,diagnostics});
   check();const material=recipe.material||await captureAsync({grid,tracks,durationSec,check}),relations=await analyze(material,{check,onProgress:p=>onProgress(p*.16)}),p=recipe.params;

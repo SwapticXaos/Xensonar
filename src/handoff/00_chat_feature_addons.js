@@ -89,7 +89,7 @@ const __XenBassGrid=(()=>{
  try{const loaded=JSON.parse(localStorage.getItem(KEY)||'null');if(loaded&&typeof loaded==='object'){
   state.source=['bass','main-grid'].includes(loaded.source)?loaded.source:'main';for(const [id,value] of Object.entries(loaded.grids||{}))if(cleanId(id)===id)state.grids[id]=normalize(value);
  }}catch{}
- let snapshot={...state,serial:0};let table=null,mainTable=null,mainPeriodRatio=2,compiledPeriodRatio=2,visualRows=Object.freeze([]);let lastParams=null,missing=false,compiledKey='',libraryRevision=0,compileCount=0;
+ let snapshot={...state,serial:0};let table=null,mainTable=null,mainPeriodRatio=2,compiledPeriodRatio=2,/** @type {readonly any[]} */ visualRows=Object.freeze([]);let lastParams=null,missing=false,compiledKey='',libraryRevision=0,compileCount=0;
  // P7.39.26 — Read-only bass-note visual tap. No React updates, library writes or
  // work on the audio thread; bounded 48-slot ledger of notes already scheduled by Bass.
  const visualNotes=Array.from({length:48},()=>({token:0,hz:0,start:0,end:0}));
@@ -435,7 +435,7 @@ function __XenBassGridDraftAPI(id,draft,onChange,profile){
 function __XenBassGridEditor({tuningId,draft=null,onDraftChange=null,profile=null,forceOpen=false}){
  return __xenGetDeferredFn("__XenBassGridEditor").apply(this, arguments);
 }
-function __XenBassGridSource({params,update,clip=null,onTuningChange=null}){
+function __XenBassGridSource({params,update,clip=null,onTuningChange=/** @type {((...args: any[]) => any) | null} */ (null)}){
  P.useSyncExternalStore(__XenBassGrid.subscribe,__XenBassGrid.snapshot,__XenBassGrid.snapshot);
  const source=__XenBassGrid.effectiveSource(),cfg=__XenBassGrid.read(params.gridTuning||'12edo');
  const change=event=>{__XenBassGrid.clearLiveOverride();__XenBassGrid.setSource(event.target.value);
