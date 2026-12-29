@@ -8,7 +8,9 @@
 /* F3.56.27: finite PCM bodies share the original recipes, noise and audio bus.
  * Preparation is serial and deferred; a cache miss always sounds via the original synth.
  * Hi-hat output envelopes stay live so choke remains the original AudioParam operation. */
-const __drumLiveMachines = new WeakMap();
+const /** @type {WeakMap<BaseAudioContext, WeakMap<GainNode, import('../ts/live/drumBodies').LiveDrumMachine>>} */ __drumLiveMachines = new WeakMap();
+/** The machine whose bus was asked for last; null = the drums have not been set up yet.
+ * @type {import('../ts/live/drumBodies').LiveDrumMachine | null} */
 let __f53ActiveLiveDrumMachine = null;
 if (typeof window !== "undefined")
   window.addEventListener("xensonar:melodic-sample-library-updated", (/** @type {any} */ ev) => {
@@ -18,7 +20,7 @@ if (typeof window !== "undefined")
     const grid = __mlSharedDrumMachine.liveEdit?.grid || __mlSharedDrumMachine.snapshot?.exported;
     void machine.prepareSamples(grid).catch(() => {});
   });
-const __drumBodyQueue = new Map();
+const /** @type {Map<object, import('../ts/live/drumBodies').BodyJob>} */ __drumBodyQueue = new Map();
 let __drumBodyWorker = false,
   __drumLiveBuildHold = 0;
 function __drumPumpBodies() {
@@ -29,7 +31,7 @@ function __drumPumpBodies() {
       setTimeout(run, 40);
       return;
     }
-    const [ticket, job] = /** @type {[any, any]} */ (__drumBodyQueue.entries().next().value);
+    const [ticket, job] = /** @type {[object, import('../ts/live/drumBodies').BodyJob]} */ (__drumBodyQueue.entries().next().value);
     __drumBodyQueue.delete(ticket);
     try {
       if (job.ctx.state !== "closed") await job.build();
@@ -43,7 +45,9 @@ function __drumPumpBodies() {
   if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 600 });
   else setTimeout(run, 24);
 }
-function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
+/** The drums of one bus; an offline render gets the synth without the store.
+ * @param {BaseAudioContext} ctx @param {import('../ts/live/drumBodies').DrumBus} bus @returns {import('../ts/live/drumBodies').DrumMachine} */
+function D9(ctx, bus) {
   if (typeof (/** @type {OfflineAudioContext} */ (ctx).startRendering) === "function") return __drumLegacySynth(ctx, bus);
   let destinations = __drumLiveMachines.get(ctx);
   if (!destinations) {
@@ -57,9 +61,9 @@ function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
   }
   const noise = r2e(ctx),
     noiseTable = noise.getChannelData(0),
-    cache = new Map(),
-    pending = new Set(),
-    failed = new Set();
+    /** Oldest use first. @type {Map<string, import('../ts/live/drumBodies').PreparedBody>} */ cache = new Map(),
+    /** @type {Set<string>} */ pending = new Set(),
+    /** @type {Set<string>} */ failed = new Set();
   const diagnostics = {
     hits: 0,
     misses: 0,
@@ -69,8 +73,8 @@ function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
     peakVoices: 0,
     cacheBytes: 0
   };
-  let group = null,
-    openHat = null;
+  let /** Collects the nodes the cold synth makes for one hit. @type {AudioNode[] | null} */ group = null,
+    /** @type {import('../ts/live/drumBodies').OpenHat | null} */ openHat = null;
   // Only cold voices use the factory facade; warm voices create at most three nodes.
   const facade = /** @type {any} */ ({ sampleRate: ctx.sampleRate });
   for (const method of [
@@ -91,12 +95,14 @@ function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
   }
   const legacy = __drumLegacySynth(facade, bus, noise, true, ctx);
   void __XenLiveVoiceHost.prepare(ctx);
+  /** Unhooks the nodes of a hit when its last source has ended.
+   * @param {AudioNode[]} nodes @param {import('../ts/live/drumBodies').OpenHat} voice */
   const retire = (nodes, voice) => {
     diagnostics.activeVoices++;
     diagnostics.peakVoices = Math.max(diagnostics.peakVoices, diagnostics.activeVoices);
-    const sources = nodes.filter(
-      (node) => typeof node.start === "function" && typeof node.stop === "function"
-    );
+    const sources = /** @type {AudioScheduledSourceNode[]} */ (nodes.filter(
+      (/** @type {any} */ node) => typeof node.start === "function" && typeof node.stop === "function"
+    ));
     let left = sources.length,
       done = false;
     const disconnect = () => {
@@ -118,19 +124,21 @@ function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
     for (const source of sources) source.addEventListener("ended", ended, { once: true });
     if (!sources.length) disconnect();
   };
+  /** Has the body of a hit rendered for the next time.
+   * @param {string} key @param {string} voice @param {number} level @param {string} kit @param {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} style */
   const queue = (key, voice, level, kit, style) => {
     if (pending.has(key) || failed.has(key) || typeof OfflineAudioContext !== "function") return;
     const recipe = PIe({ voice, level, kit, style });
     if (!recipe) return;
     const ticket = {};
     pending.add(key);
-    const job = {
+    const /** @type {import('../ts/live/drumBodies').BodyJob} */ job = {
       ctx,
       fail: () => {
         pending.delete(key);
         failed.add(key);
         diagnostics.compileErrors++;
-        if (failed.size > 128) failed.delete(failed.values().next().value);
+        if (failed.size > 128) failed.delete(/** @type {string} */ (failed.values().next().value));
       },
       build: async () => {
         const body = await VIe(
@@ -151,23 +159,24 @@ function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
         diagnostics.compiled++;
         pending.delete(key);
         while (cache.size > 128 || diagnostics.cacheBytes > 12 * 1024 * 1024) {
-          const oldest = cache.keys().next().value;
-          diagnostics.cacheBytes -= cache.get(oldest).buffer.length * 4;
-          __XenLiveVoiceHost.drums(ctx, bus)?.drop(cache.get(oldest).buffer);
+          const oldest = /** @type {string} */ (cache.keys().next().value);
+          diagnostics.cacheBytes -= /** @type {import('../ts/live/drumBodies').PreparedBody} */ (cache.get(oldest)).buffer.length * 4;
+          __XenLiveVoiceHost.drums(ctx, bus)?.drop(/** @type {import('../ts/live/drumBodies').PreparedBody} */ (cache.get(oldest)).buffer);
           cache.delete(oldest);
         }
       }
     };
     // Discard only obsolete preparation requests, never an audible event.
     if (__drumBodyQueue.size >= 64) {
-      const first = __drumBodyQueue.keys().next().value;
-      __drumBodyQueue.get(first).cancel();
+      const first = /** @type {object} */ (__drumBodyQueue.keys().next().value);
+      /** @type {import('../ts/live/drumBodies').BodyJob & Required<Pick<import('../ts/live/drumBodies').BodyJob, 'cancel'>>} */ (__drumBodyQueue.get(first)).cancel();
       __drumBodyQueue.delete(first);
     }
     job.cancel = () => pending.delete(key);
     __drumBodyQueue.set(ticket, job);
     __drumPumpBodies();
   };
+  /** @type {import('../ts/live/drumBodies').DrumMachine['trigger']} */
   const trigger = (voice, time, level, kit, inputStyle, eqRef) => {
     if (!["kick", "snare", "hat_closed", "hat_open", "clap", "perc"].includes(voice)) return;
     const style = tO(inputStyle),
@@ -178,8 +187,8 @@ function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
     const key = CIe(voice, kit, value, style),
       entry = cache.get(key);
     let output,
-      nodes = [],
-      hat = { gain: null, cached: !!entry },
+      /** @type {AudioNode[]} */ nodes = [],
+      /** @type {import('../ts/live/drumBodies').OpenHat} */ hat = { gain: null, cached: !!entry },
       nativeHit = false;
     if (entry) {
       diagnostics.hits++;
@@ -194,14 +203,15 @@ function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
         if (out >= 0) {
           const env = entry.recipe.kind === "hat" ? entry.recipe.outputEnvelope : null,
             choke = style.chokeGroup === "hat";
+          // cast: `chokeOpen` is only true when a hat is open
           const chokeOpen = choke && voice === "hat_closed" && openHat;
-          if (chokeOpen && openHat.gain) {
-            openHat.gain.gain.cancelScheduledValues(time);
-            openHat.gain.gain.setTargetAtTime(1e-4, time, 0.01);
-          } else if (chokeOpen && openHat.host && openHat.host !== host) openHat.host.choke(time);
+          if (chokeOpen && /** @type {import('../ts/live/drumBodies').OpenHat} */ (openHat).gain) {
+            /** @type {GainNode} */ (/** @type {import('../ts/live/drumBodies').OpenHat} */ (openHat).gain).gain.cancelScheduledValues(time);
+            /** @type {GainNode} */ (/** @type {import('../ts/live/drumBodies').OpenHat} */ (openHat).gain).gain.setTargetAtTime(1e-4, time, 0.01);
+          } else if (chokeOpen && /** @type {import('../ts/live/drumBodies').OpenHat} */ (openHat).host && /** @type {import('../ts/live/drumBodies').OpenHat} */ (openHat).host !== host) /** @type {import('../ts/live/voiceHost').DrumHost} */ (/** @type {import('../ts/live/drumBodies').OpenHat} */ (openHat).host).choke(time);
           const echoTap = bus.__xenDrumMix?.echoTapFor?.(voice);
           const eo = echoTap ? host.output("echo", echoTap) : -1;
-          const hallAmt = eqRef && eqRef.hall > 0.001 ? Math.min(1, eqRef.hall) : 0,
+          const hallAmt = eqRef && /** @type {number} */ (eqRef.hall) > 0.001 ? Math.min(1, /** @type {number} */ (eqRef.hall)) : 0,
             hallIn = hallAmt ? bus.__xenDrumMix?.hallTap?.() : null;
           const ho = hallIn ? host.output("hall", hallIn) : -1;
           const /** @type {import('../ts/live/voiceHost').DrumHit} */ hit = {
@@ -219,7 +229,7 @@ function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
                   [3, time + env.attackSec, env.targetGain, env.targetTimeConstantSec]
                 ]
               : null,
-            ck: !!(chokeOpen && openHat.host === host),
+            ck: !!(chokeOpen && /** @type {import('../ts/live/drumBodies').OpenHat} */ (openHat).host === host),
             oh: choke && voice === "hat_open"
           };
           host.play(hit);
@@ -259,7 +269,7 @@ function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
      the hit's own output also feeds the hall (amount = Last Drum Hit · Hall) and, for a ticked lane, the echo input. */
     if (nativeHit && output && typeof output.connect === "function") {
       // the cold path (legacy synth) sends on its own
-      const hallAmt = eqRef && eqRef.hall > 0.001 ? Math.min(1, eqRef.hall) : 0;
+      const hallAmt = eqRef && /** @type {number} */ (eqRef.hall) > 0.001 ? Math.min(1, /** @type {number} */ (eqRef.hall)) : 0;
       if (hallAmt) {
         const hin = bus.__xenDrumMix?.hallTap?.() || __xenDrumHallFor(ctx, bus);
         if (hin) {
@@ -284,7 +294,7 @@ function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
         openHat.gain.gain.setTargetAtTime(1e-4, time, 0.01);
       } else if (voice === "hat_closed" && openHat?.host) openHat.host.choke(time);
       if (voice === "hat_open") {
-        /** @type {any} */ (hat).gain = output;
+        hat.gain = output;
         openHat = hat;
       }
     }
@@ -292,10 +302,10 @@ function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
   };
   /* Loaded outside the scheduler; pending/failed samples drop rather than being replayed late.
     Drum samples share the established main-room drum bus and never allocate worklets. */
-  const sampleBuffers = new Map(),
-    sampleLoads = new Map(),
-    sampleVoices = new Set();
-  let wantedSampleIds = new Set();
+  const /** @type {Map<string, AudioBuffer>} */ sampleBuffers = new Map(),
+    /** @type {Map<string, Promise<AudioBuffer | null>>} */ sampleLoads = new Map(),
+    /** Sounding recordings: a node, or in the worklet only the time it ends. @type {Set<AudioBufferSourceNode | { end: number }>} */ sampleVoices = new Set();
+  let /** @type {Set<string>} */ wantedSampleIds = new Set();
   const sampleStats = {
     ready: 0,
     loads: 0,
@@ -305,6 +315,7 @@ function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
     played: 0,
     active: 0
   };
+  /** @type {import('../ts/live/drumBodies').LiveDrumMachine['prepareSamples']} */
   const prepareSamples = (grid) => {
     if (ctx.state === "closed") return Promise.resolve([]);
     const ids = [
@@ -343,13 +354,14 @@ function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
       })
     );
   };
+  /** @type {import('../ts/live/drumBodies').LiveDrumMachine['triggerSample']} */
   const triggerSample = (id, time, level, options = {}) => {
     const audio = sampleBuffers.get(id);
     if (!audio || ctx.state === "closed") {
       sampleStats.misses++;
       return false;
     }
-    for (const v of sampleVoices)
+    for (const v of /** @type {Set<any>} */ (sampleVoices))
       if (v.end !== undefined && v.end < ctx.currentTime) sampleVoices.delete(v);
     if (sampleVoices.size >= 24) {
       sampleStats.dropped++;
@@ -452,7 +464,7 @@ function D9(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ bus) {
     if (decay < 1) source.stop(at + playSec);
     return true;
   };
-  const machine = {
+  const /** @type {import('../ts/live/drumBodies').LiveDrumMachine} */ machine = {
     __visualClock: ctx,
     mixLevel: bus.__xenDrumMix
       ? (value) => {
@@ -712,7 +724,8 @@ const aE = (e) => e === "normal" || e === "double" || e === "half",
     bassPatternMode: "preset",
     bassClipId: "",
     psyBassPitchMode: "classic-semitone",
-    ...__f48RackParams,
+    // the volume above comes from here once more
+    .../** @type {Partial<import('../ts/live/drumRack').RackParams>} */ (__f48RackParams),
     bassVolume: 0.1,
     bassTone: 0.48,
     bassGrit: 0.18,
@@ -1019,7 +1032,7 @@ if (typeof globalThis < "u") {
   const e = globalThis;
   e.__XENSONAR_JI_OWNERSHIP_PROBE__ ??= { read: A2e, clear: x2e };
 }
-function M2e(/** @type {BaseAudioContext} */ e, t, /** @type {import('../ts/live/liveState').LiveGraphRef} */ n) {
+function M2e(/** @type {BaseAudioContext} */ e, /** @type {AudioNode} */ t, /** @type {import('../ts/live/liveState').LiveGraphRef} */ n) {
   Object.keys(n.current.jiOscs).length === 0 &&
     oc.forEach((r) => {
       const a = e.createOscillator(),
@@ -1046,7 +1059,8 @@ function w2e(/** @type {import('../ts/live/liveState').LiveGraphRef} */ e) {
    the same animation frame keep their order: the first changed call makes the rest of the frame
    write again, so the last writer stays effective. Any doubt (value moved by another writer, more
    than 4 calls per frame, NaN, no frame clock) falls back to the plain call. */
-function __xenParamTarget(/** @type {AudioParam} */ param, target, now, tc) {
+/** @param {(AudioParam & { __xenPT?: import('../ts/live/droneWorkbench').ParamWrites }) | null | undefined} param @param {number} target @param {number} now @param {number} tc time constant */
+function __xenParamTarget(param, target, now, tc) {
   if (!param) return;
   let s = param.__xenPT;
   if (!s)
@@ -1099,7 +1113,7 @@ function __xenParamTarget(/** @type {AudioParam} */ param, target, now, tc) {
   s.eT = target;
   s.eC = tc;
 }
-function __xenEchoSyncFeedback(/** @type {Xen.LiveGraph} */ state, params, now) {
+function __xenEchoSyncFeedback(/** @type {Xen.LiveGraph} */ state, /** @type {Xen.LiveParams} */ params, /** @type {number} */ now) {
   const feedback = state?.delayFeedback?.gain;
   const delay = state?.delayNode?.delayTime;
   if (!feedback) return;
@@ -1118,7 +1132,9 @@ function __xenEchoSyncFeedback(/** @type {Xen.LiveGraph} */ state, params, now) 
     state.__xenEchoForceResync = false;
   }
 }
-function R2e(/** @type {Xen.Props<'nexusRefs'>} */ e) {
+/** The first drone voice and the echo of the room.
+ * @param {{ ctx: AudioContext; getLiveMasterBus: (ctx: AudioContext, input: string) => AudioNode; nexusRefs: import('../ts/live/liveState').LiveGraphRef }} e */
+function R2e(e) {
   const { ctx: t, getLiveMasterBus: n, nexusRefs: r } = e,
     a = t.createOscillator(),
     o = t.createBiquadFilter(),
@@ -1164,9 +1180,10 @@ function R2e(/** @type {Xen.Props<'nexusRefs'>} */ e) {
     }
   );
 }
-const __xenBgGradCache = new WeakMap(),
-  __xenBgCanvasCache = new WeakMap();
-function C2e(/** @type {CanvasRenderingContext2D} */ e, /** @type {Xen.LiveGraph} */ t, n) {
+const /** @type {WeakMap<CanvasRenderingContext2D, { cx: number; cy: number; w: number; h: number; r: CanvasGradient }>} */ __xenBgGradCache = new WeakMap(),
+  /** The background at 160 × 88, kept until the cursor has moved four pixels.
+   * @type {WeakMap<CanvasRenderingContext2D, { cv: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null; key: string }>} */ __xenBgCanvasCache = new WeakMap();
+function C2e(/** @type {CanvasRenderingContext2D} */ e, /** @type {Xen.LiveGraph} */ t, /** @type {number} */ n) {
   const canOff =
     typeof document !== "undefined" &&
     typeof document.createElement === "function" &&
@@ -1264,7 +1281,8 @@ function __xenDroneTargetHz(/** @type {Xen.LiveParams} */ params) {
    The new oscillator->filter->gain feeds ARCHIVED Refucktor echo/master/compressor;
    that independent output joins the shared DRONE VOLUME bus, bypassing Legacy FX.
    AudioNode LFO performs detune autonomously. Cursor visuals never retune it. */
-function __xenRefucktorCreateDroneVoice(/** @type {BaseAudioContext} */ ctx, destination, frequency, preset) {
+/** @param {BaseAudioContext} ctx @param {AudioNode} destination @param {number} frequency @param {string} preset @returns {import('../ts/live/droneWorkbench').DroneVoice} */
+function __xenRefucktorCreateDroneVoice(ctx, destination, frequency, preset) {
   const root = ctx.createOscillator();
   const upper = ctx.createOscillator();
   const gain = ctx.createGain();
@@ -1353,7 +1371,8 @@ function __xenRefucktorCreateDroneVoice(/** @type {BaseAudioContext} */ ctx, des
   };
 }
 
-function __xenRefucktorCreateEcho(/** @type {BaseAudioContext} */ ctx) {
+/** @param {BaseAudioContext} ctx @returns {import('../ts/live/droneWorkbench').DroneEcho} */
+function __xenRefucktorCreateEcho(ctx) {
   const input = ctx.createGain();
   const output = ctx.createGain();
   const wet = ctx.createGain();
@@ -1383,6 +1402,7 @@ function __xenRefucktorCreateEcho(/** @type {BaseAudioContext} */ ctx) {
 // by XenSonar's main-room mixer and must not be duplicated in the Drone.
 
 /* P3: independent Refucktor Drone Workbench, native AudioNode modulation. */
+/** @param {string} shape */
 function __xenRefucktorWobbleCurve(shape) {
   const out = new Float32Array(1024);
   for (let i = 0; i < out.length; i++) {
@@ -1396,7 +1416,8 @@ function __xenRefucktorWobbleCurve(shape) {
   }
   return out;
 }
-const __xenRefucktorStepCurveCache = new Map();
+const /** @type {Map<number, Float32Array>} */ __xenRefucktorStepCurveCache = new Map();
+/** @param {number} type 0…4, see below */
 function __xenRefucktorStepCurve(type) {
   const cached = __xenRefucktorStepCurveCache.get(type);
   if (cached) return cached;
@@ -1417,7 +1438,8 @@ function __xenRefucktorStepCurve(type) {
  * AudioParam.setValueCurveAtTime cannot reliably be cancelled mid-curve in
  * Firefox. Approximate the same cached step shapes with cancellable ramps:
  * linear=2 points, chop=6, cosine=17/33. No new audio nodes or timers. */
-function __xenRefucktorScheduleStepShape(/** @type {AudioParam} */ param, type, at, duration) {
+/** @param {AudioParam} param @param {number} type @param {number} at @param {number} duration */
+function __xenRefucktorScheduleStepShape(param, type, at, duration) {
   const curve = __xenRefucktorStepCurve(type),
     last = curve.length - 1;
   param.setValueAtTime(curve[0], at);
@@ -1432,7 +1454,8 @@ function __xenRefucktorScheduleStepShape(/** @type {AudioParam} */ param, type, 
     param.linearRampToValueAtTime(curve[i], at + (duration * i) / last);
   param.linearRampToValueAtTime(curve[last], at + duration);
 }
-function __xenRefucktorBuildWorkbenchFX(/** @type {BaseAudioContext} */ ctx, /** @type {GainNode} */ destination) {
+/** @param {BaseAudioContext} ctx @param {GainNode} destination @returns {import('../ts/live/droneWorkbench').WorkbenchFx} */
+function __xenRefucktorBuildWorkbenchFX(ctx, destination) {
   const input = ctx.createGain(),
     dry = ctx.createGain(),
     pre = ctx.createGain();
@@ -1525,6 +1548,7 @@ function __xenRefucktorBuildWorkbenchFX(/** @type {BaseAudioContext} */ ctx, /**
     drive: null
   };
 }
+/** @param {import('../ts/live/droneWorkbench').WorkbenchFx} fx */
 function __xenRefucktorStopPattern(fx) {
   if (fx?.patternTimer != null) {
     clearInterval(fx.patternTimer);
@@ -1541,7 +1565,8 @@ function __xenRefucktorStopPattern(fx) {
   fx.patternStep = 0;
   fx.patternLastValue = 1;
 }
-function __xenRefucktorScheduleMute(fx, /** @type {Xen.LiveParams} */ params) {
+/** Starts or changes the rhythm of the drone. */
+function __xenRefucktorScheduleMute(/** @type {import('../ts/live/droneWorkbench').WorkbenchFx} */ fx, /** @type {Xen.LiveParams} */ params) {
   /* LIVE-TEMPO-01: the pattern identity keeps the follower tempo (no restart when a glide lands); the steps take the gliding tempo */
   const ctx = fx.ctx,
     bpm = Math.min(260, Math.max(40, Number(__XenLiveTempo.followKey(params.quantizeBpm)) || 120));
@@ -1594,7 +1619,7 @@ function __xenRefucktorScheduleMute(fx, /** @type {Xen.LiveParams} */ params) {
   }
   __xenRefucktorFillPattern(fx, params);
 }
-function __xenRefucktorFillPattern(fx, /** @type {Xen.LiveParams} */ params) {
+function __xenRefucktorFillPattern(/** @type {import('../ts/live/droneWorkbench').WorkbenchFx} */ fx, /** @type {Xen.LiveParams} */ params) {
   const ctx = fx.ctx,
     bpm = Math.min(260, Math.max(40, Number(__XenLiveTempo.bpmNow(params.quantizeBpm)) || 120));
   const mode = params.droneRhythm || "Off";
@@ -1638,7 +1663,7 @@ const __xenRefucktorRateMultipliers = Object.freeze({
   "1/16": 4,
   "1/32": 8
 });
-function __xenRefucktorSyncWorkbench(fx, voice, /** @type {Xen.LiveParams} */ params) {
+function __xenRefucktorSyncWorkbench(/** @type {import('../ts/live/droneWorkbench').WorkbenchFx} */ fx, /** @type {import('../ts/live/droneWorkbench').DroneVoice} */ voice, /** @type {Xen.LiveParams} */ params) {
   const ctx = fx.ctx,
     t = ctx.currentTime;
   // A completely neutral Workbench leaves the archived Refucktor PCM unchanged.
@@ -1698,7 +1723,8 @@ function __xenRefucktorSyncWorkbench(fx, voice, /** @type {Xen.LiveParams} */ pa
   __xenRefucktorScheduleMute(fx, params);
 }
 
-function __xenRefucktorBuildSubmix(/** @type {BaseAudioContext} */ ctx, destination) {
+/** @param {BaseAudioContext} ctx @param {AudioNode} destination @returns {import('../ts/live/droneWorkbench').DroneSubmix} */
+function __xenRefucktorBuildSubmix(ctx, destination) {
   const echo = __xenRefucktorCreateEcho(ctx);
   const master = ctx.createGain();
   master.gain.value = 0.72;
@@ -1911,7 +1937,7 @@ function __xenRefucktorSync(/** @type {Xen.SoundFrame} */ e) {
     n.__xenRefucktorCursorAmount = depth;
     n.__xenRefucktorDerivedGridRev = derivedGridRev;
   }
-  const hz = n.__xenRefucktorTargetHz;
+  const hz = /** @type {number} */ (n.__xenRefucktorTargetHz);
   if (n.__xenRefucktorPreset !== preset || n.__xenRefucktorContext !== ctx) {
     __xenRefucktorStop(n);
     n.__xenRefucktorVoice = __xenRefucktorCreateDroneVoice(

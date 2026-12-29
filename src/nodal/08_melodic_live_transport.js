@@ -126,7 +126,8 @@ async function nodalStartMelodic(request) {
     if (!request.loop && !request.noteId) _$(ctx, master, request, startTime, cD(request));
     const /** @type {Promise<void>[]} */ firstStarts = [];
     let initialAttempts = 0, initialAccepted = 0;
-    function tickVisualPlayhead(/** @type {number} */ rafTs) {
+    /** @param {number} rafTs */
+    function tickVisualPlayhead(rafTs) {
       playheadRaf = 0;
       if (stopped || halted || !uP(token)) return;
       const elapsed = (vc && vclk)
