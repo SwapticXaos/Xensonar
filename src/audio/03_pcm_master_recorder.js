@@ -97,7 +97,7 @@ function __xenPcmModuleReady(/** @type {BaseAudioContext} */ ctx) {
   ready.catch(() => { if (__xenPcmModuleByContext.get(ctx) === ready) __xenPcmModuleByContext.delete(ctx); });
   return ready;
 }
-async function __xenCreateMasterPCMRecorder(/** @type {AudioContext | null | undefined} */ ctx, captureStream, directTap=null,/** @type {Record<string, any>} */ captureStatus=__XenPcmCaptureStatus,longSessionSink=null,/** @type {import('../ts/live/recording').PcmSpilloverOptions | null} */ spilloverOptions=null) {
+async function __xenCreateMasterPCMRecorder(/** @type {AudioContext | null | undefined} */ ctx, captureStream, directTap=null,/** @type {Record<string, any>} */ captureStatus=__XenPcmCaptureStatus,/** @type {import('../ts/runtime/longRecording').LongTakeWriter | null} */ longSessionSink=null,/** @type {import('../ts/live/recording').PcmSpilloverOptions | null} */ spilloverOptions=null) {
   if (!ctx?.audioWorklet?.addModule || typeof AudioWorkletNode !== 'function'
       || (!directTap && (!ctx.createMediaStreamSource || !captureStream?.getAudioTracks?.().length)))
     throw Error('Native PCM capture is not supported by this browser.');
@@ -113,7 +113,7 @@ async function __xenCreateMasterPCMRecorder(/** @type {AudioContext | null | und
   } catch(error) {try{worklet?.disconnect();worklet?.port.close()}catch{}if(ownsInput)try{input.disconnect()}catch{}throw error}
   silence.gain.value = 0;  // keep capture alive, never add the take to live sound
   let cleanupTimer = null, finished = false, aborted = false;
-  /** @type {any} */
+  /** @type {import('../ts/runtime/longRecording').LongTakeWriter | null} */
   let activeSink = longSessionSink || null;
   let spilloverPromise = null, spilloverStarted = false, spilloverError = null;
   const spillThreshold = spilloverOptions && Number(spilloverOptions.thresholdFrames) > 0 && typeof spilloverOptions.createSink === 'function'

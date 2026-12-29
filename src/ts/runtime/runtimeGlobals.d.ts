@@ -188,7 +188,10 @@ declare global {
     ) => Promise<R>;
   };
   var __XenWav: { float32StereoHeader: (frames: number, rate: number) => ArrayBuffer | Uint8Array<ArrayBuffer> };
-  var __XenDesktop: { isDesktop?: boolean; library?: import('./desktopLibrary').DesktopLibraryApi } | undefined;
+  /** Only inside the desktop app. */
+  var __XenDesktop:
+    | ({ isDesktop?: boolean; library?: import('./desktopLibrary').DesktopLibraryApi } & import('../live/synthRegistry').DesktopInstruments)
+    | undefined;
   var __xenTryNativeFlacEncode: ((...args: any[]) => Promise<Blob | null>) | undefined;
   var f319FlacWorkerEntry: () => void;
 }
