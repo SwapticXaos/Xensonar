@@ -342,3 +342,5 @@ ts_mod48_carrier_output_routing_parity.test.cjs
 myzel_node_pull.test.cjs
 ts_bridge_names.test.cjs
 ts_mod49_capability_registry_and_binding_audit.test.cjs
+forge_voices_dsp.test.cjs
+forge_voices_owner.test.cjs
