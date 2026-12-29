@@ -956,7 +956,7 @@ function RGe(e) {
     playSecRef = P.useRef(/** @type {number | null} */ (null)),
     overviewCacheRef = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
     detailCacheRef = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
-    meterCacheRef = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
+    /** @type {Xen.Ref<HTMLCanvasElement | null>} */ meterCacheRef = P.useRef(null),
     playRenderRef = P.useRef(
       /** @type {{ t: import('../ts/forge/materialIntake').IntakeSource | null; n: import('../ts/forge/materialIntake').IntakeSelection | null; a: Xen.MaterialExport | null | undefined; r: boolean; waveActive: boolean; waveEd: import('../ts/wave/editorAndPaint').RoomWaveEditor | null | undefined; hasActiveMask: boolean } | null} what the running playhead needs, as of the last drawing */ (null)
     ),

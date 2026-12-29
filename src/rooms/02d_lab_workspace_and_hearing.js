@@ -1812,7 +1812,10 @@ function __CGeHydrated({
                   const vp = F?.detailViewport;
                   if (!vp) return false;
                   const sec = vp.startSec + fraction * vp.durationSec,
-                    ed = globalThis.__XenWaveUIW01?.getEditor(ge.current);
+                    /* Missing while the Wave Editor is closed; from `edOpen` on it is there. */
+                    ed = /** @type {import('../ts/wave/editorAndPaint').RoomWaveEditor} */ (
+                      globalThis.__XenWaveUIW01?.getEditor(ge.current)
+                    );
                   if (ed?.goldenMoveArmed) return false;
                   const projDoc = ed?.overlay
                     ? ed.activeWorkspace === "scratch"
@@ -1841,22 +1844,22 @@ function __CGeHydrated({
                       Q(sec, activeMask);
                       return true;
                     }
-                    if (edOpen && /** @type {import('../ts/wave/editorAndPaint').RoomWaveEditor} */ (ed).playFromSec) return /** @type {import('../ts/wave/editorAndPaint').RoomWaveEditor} */ (ed).playFromSec(sec);
+                    if (edOpen && ed.playFromSec) return ed.playFromSec(sec);
                     __playOverviewFrom(sec);
                     return true;
                   }
                   /* TAKT-PLAY-01: clean left-click (mouse-up without drag) starts playback immediately from the clicked point */ if (
                     edOpen
                   ) {
-                    if (/** @type {import('../ts/wave/editorAndPaint').RoomWaveEditor} */ (ed).activeWorkspace === "scratch") /** @type {import('../ts/wave/editorAndPaint').RoomWaveEditor} */ (ed).changeWorkspace?.("project");
+                    if (ed.activeWorkspace === "scratch") ed.changeWorkspace?.("project");
                     if (inMask) {
-                      void /** @type {import('../ts/wave/editorAndPaint').RoomWaveEditor} */ (ed).preview("document", {
+                      void ed.preview("document", {
                         from: Math.round(sec * projDoc.sampleRate),
                         to: projDoc.selection.end
                       });
                       return true;
                     }
-                    return !!/** @type {import('../ts/wave/editorAndPaint').RoomWaveEditor} */ (ed).playFromSec?.(sec);
+                    return !!ed.playFromSec?.(sec);
                   }
                   if (inMask) {
                     Q(sec, activeMask);

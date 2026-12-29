@@ -460,7 +460,8 @@ const __ForgeVoiceUI=(()=>{
 
  /* Pictures. Each shows what the renderer will actually read. */
  // A magnifier on the longest note: the terrain around it and the path the two ears travel.
- const __gaiaBgCache=/** @type {WeakMap<object, any>} the landscape of the last picture, per canvas */ (new WeakMap());
+ /** The landscape of the last picture, per canvas. @type {WeakMap<object, any>} */
+ const __gaiaBgCache=new WeakMap();
  function drawGaia(/** @type {CanvasRenderingContext2D} */ ctx,/** @type {number} */ W,/** @type {number} */ H,/** @type {string} */ accent,/** @type {import('../ts/forge/synthLabs').ForgeVoiceParams} */ params,/** @type {import('../ts/forge/synthLabs').PaintedFigure} */ fig){
   const cacheKey=ctx.canvas||ctx;
   const ev=fig.events.slice().sort((a,b)=>(b.endSec-b.startSec)*Math.max(...b.gain)-(a.endSec-a.startSec)*Math.max(...a.gain))[0];
