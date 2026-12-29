@@ -142,7 +142,7 @@ export function createMeterMap() {
 type Grid = { bars: number[]; segments: number[]; mixed?: boolean };
 /** One stretch with the same metre, as the meter panel lists it. */
 export type Run = Loop & { startSec: number; endSec: number; segments: number; bpm: number };
-export function meterRuns(grid?: Grid): Run[] {
+export function meterRuns(grid?: Grid | null): Run[] {
   if (!grid?.mixed) return [];
   const out: Run[] = [];
   let tick = 0;

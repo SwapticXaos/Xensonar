@@ -11,7 +11,14 @@ function __xenMeterAnalysisFactory(){
  const MIN_T=.17,MAX_T=2,HOP_SEC=.005,MAX_S=16;
  const gcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b){const r=a%b;a=b;b=r}return a||1};
  /* one-pole band split: low < 180 Hz, high > 2.5 kHz, full; energy per 5 ms hop, compressed against the context mean */
- function features(/** @type {Float32Array} */ samples,sr,t0,t1){
+/**
+ * @param {Float32Array} samples
+ * @param {number} sr
+ * @param {number} t0
+ * @param {number} t1
+ * @returns {import('../ts/wave/meterReading').OnsetCurve}
+ */
+ function features(samples,sr,t0,t1){
   /* a start before 0 s reads silence, so an attack right at the file start is still an onset */
   const hop=Math.max(16,Math.round(sr*HOP_SEC)),i0=clamp(Math.floor(t0*sr),-Math.round(sr*.2),samples.length),i1=clamp(Math.floor(t1*sr),i0,samples.length);
   const n=Math.max(0,Math.floor((i1-i0)/hop)),low=new Float64Array(n),high=new Float64Array(n),full=new Float64Array(n);
@@ -36,6 +43,10 @@ function __xenMeterAnalysisFactory(){
  /* is there a pulse at all? two tests, both must hold (tuned on real recordings: strings, celesta, ragtime, folk, D&B vs.
     speech, whale song, drones, noise): attacks stand out of the novelty (p99 / median), and the novelty repeats on whole
     multiples of one period much more than half-way between them (speech has attacks but no repeating period). */
+/**
+ * @param {import('../ts/wave/meterReading').OnsetCurve} F
+ * @returns {import('../ts/wave/meterReading').PulseCheck}
+ */
  function pulse(F){
   if(F.n<32)return {ok:false,p99:0,peak:0,periodicity:0};
   const a=Array.from(F.nov).sort((x,y)=>y-x),p99=a[Math.floor(a.length*.01)],p50=a[Math.floor(a.length*.5)],peak=p99/(p50+.05);
@@ -46,15 +57,17 @@ function __xenMeterAnalysisFactory(){
    const v=nk>=3?(on-off)/nk:-1;if(v>periodicity){periodicity=v;bt=T}}
   return {ok:p99>=.25&&peak>=4.5&&periodicity>=.06,p99,peak,periodicity,period:bt};
  }
- const at=(F,arr,t)=>{const x=(t-F.t0)*F.rate;if(x<0||x>F.n-1)return null;const i=Math.floor(x),f=x-i;return arr[i]*(1-f)+(arr[Math.min(F.n-1,i+1)]??0)*f};
- const peakNear=(F,arr,t,w)=>{const a=Math.max(0,Math.floor((t-w-F.t0)*F.rate)),b=Math.min(F.n-1,Math.ceil((t+w-F.t0)*F.rate));let m=0;for(let i=a;i<=b;i++)m=Math.max(m,arr[i]);return m};
- const meanOver=(F,arr,t,len)=>{const a=Math.max(0,Math.floor((t-F.t0)*F.rate)),b=Math.min(F.n,Math.ceil((t+len-F.t0)*F.rate));if(b<=a)return 0;let s=0;for(let i=a;i<b;i++)s+=arr[i];return s/(b-a)};
+ const at=(/** @type {import('../ts/wave/meterReading').OnsetCurve} */ F,/** @type {Float64Array} */ arr,t)=>{const x=(t-F.t0)*F.rate;if(x<0||x>F.n-1)return null;const i=Math.floor(x),f=x-i;return arr[i]*(1-f)+(arr[Math.min(F.n-1,i+1)]??0)*f};
+ const peakNear=(/** @type {import('../ts/wave/meterReading').OnsetCurve} */ F,/** @type {Float64Array} */ arr,t,w)=>{const a=Math.max(0,Math.floor((t-w-F.t0)*F.rate)),b=Math.min(F.n-1,Math.ceil((t+w-F.t0)*F.rate));let m=0;for(let i=a;i<=b;i++)m=Math.max(m,arr[i]);return m};
+ const meanOver=(/** @type {import('../ts/wave/meterReading').OnsetCurve} */ F,/** @type {Float64Array} */ arr,t,len)=>{const a=Math.max(0,Math.floor((t-F.t0)*F.rate)),b=Math.min(F.n,Math.ceil((t+len-F.t0)*F.rate));if(b<=a)return 0;let s=0;for(let i=a;i<b;i++)s+=arr[i];return s/(b-a)};
  /* grid read: mean onset strength on start+phase+k·T over the context; points inside the mask count fully, context 0.6 */
+/** @param {import('../ts/wave/meterReading').OnsetCurve} F */
  function comb(F,T,origin,ctx0,ctx1,m0,m1){
   const k0=Math.ceil((ctx0-origin)/T),k1=Math.floor((ctx1-origin)/T);let s=0,w=0;
   for(let k=k0;k<=k1;k++){const t=origin+k*T,v=at(F,F.nov,t);if(v==null)continue;const ww=t>=m0-1e-6&&t<=m1+1e-6?1:.6;s+=v*ww;w+=ww}
   return w>0?s/w:0;
  }
+/** @param {import('../ts/wave/meterReading').OnsetCurve} F */
  function acf(F,T){
   const L=Math.round(T*F.rate);if(L<1||L>=F.n-4)return 0;let m=0;for(let i=0;i<F.n;i++)m+=F.nov[i];m/=F.n;
   let s0=0,s=0,c=0;for(let i=0;i<F.n;i++){const a=F.nov[i]-m;s0+=a*a;if(i+L<F.n){s+=a*(F.nov[i+L]-m);c++}}
@@ -62,15 +75,18 @@ function __xenMeterAnalysisFactory(){
  }
  const tempoPrior=T=>{const b=60/T,z=Math.log2(b/112)/.9;return Math.exp(-.5*z*z)};
  /* strength of the grid against the same grid shifted off-beat: high only when onsets sit ON the grid */
+/** @param {import('../ts/wave/meterReading').OnsetCurve} F */
  function gridContrast(F,T,origin,ctx0,ctx1,m0,m1){
   const on=comb(F,T,origin,ctx0,ctx1,m0,m1);let off=0;const fr=[.5,.25,.75,1/3,2/3];for(const f of fr)off+=comb(F,T,origin+f*T,ctx0,ctx1,m0,m1);off/=fr.length;
   return {on,off,contrast:(on-off)/(on+off+1e-9)};
  }
+/** @param {import('../ts/wave/meterReading').OnsetCurve} F */
  function bestPhase(F,T,start,ctx0,ctx1,m0,m1,span){
   let best={phase:0,v:-1};const step=.0025;for(let p=-span;p<=span+1e-9;p+=step){const v=comb(F,T,start+p,ctx0,ctx1,m0,m1);if(v>best.v)best={phase:p,v}}
   return best;
  }
  /* refine the segment period and the grid phase together (coarse → fine) */
+/** @param {import('../ts/wave/meterReading').OnsetCurve} F */
  function refine(F,T,start,ctx0,ctx1,m0,m1){
   let bt=T,bp=0,bv=-1;const span=Math.min(.06,T*.3);
   for(const [rel,steps,pSpan] of [[.04,80,span],[.004,40,Math.min(span,.012)],[.0006,30,.004]]){
@@ -93,12 +109,21 @@ function __xenMeterAnalysisFactory(){
   return Math.max(0,best)/sr;
  }
  /* accent profile per segment and the meter score for every bar length S (segments per bar) */
+/** @param {import('../ts/wave/meterReading').OnsetCurve} F */
  function meterScores(F,T,origin,ctx0,ctx1){
   const k0=Math.ceil((ctx0-origin)/T),k1=Math.floor((ctx1-origin-T*.5)/T),ks=[],rows=[];
   const times=[];for(let k=k0;k<=k1;k++){times.push(origin+k*T);ks.push(k)}
   return meterScoresAt(F,times,ks,T);
  }
  /* the same on given beat times (song analysis: tracked beats with drift); ks[i] = beat index, 0 = a downbeat candidate */
+/**
+ * @param {import('../ts/wave/meterReading').OnsetCurve} F
+ * @param {number[]} times
+ * @param {number[]} ks
+ * @param {number} T
+ * @param {{ maxS?: number; prior?: (S: number) => number; freePhase?: boolean; minBarSec?: number }} opt
+ * @returns {import('../ts/wave/meterReading').BarScores}
+ */
  function meterScoresAt(F,times,ks,T,opt={}){
   const maxS=opt.maxS??MAX_S,priorOf=opt.prior??(S=>({2:0,3:.05,4:.08,5:.02,6:.03,7:.02,8:.01}[S]??-.012*(S-8)));
   const rows=[];
@@ -106,7 +131,7 @@ function __xenMeterAnalysisFactory(){
    rows.push([peakNear(F,F.nl,t,w),peakNear(F,F.nf,t,w),peakNear(F,F.nh,t,w),meanOver(F,F.cl,t,T*.5),meanOver(F,F.cf,t,T*.9)])}
   const K=rows.length,D=5;if(K<4)return {scores:{},segmentsInContext:K};
   for(let d=0;d<D;d++){let m=0,v=0;for(const r of rows)m+=r[d];m/=K;for(const r of rows)v+=(r[d]-m)**2;const sd=Math.sqrt(v/K)||1;for(const r of rows)r[d]=(r[d]-m)/sd}
-  const acc=rows.map(r=>r[0]+.6*r[1]+.8*r[3]+.4*r[4]),scores={},raw={};
+  const acc=rows.map(r=>r[0]+.6*r[1]+.8*r[3]+.4*r[4]),scores=/** @type {import('../ts/wave/meterReading').BarScores['scores']} */ ({}),raw=/** @type {import('../ts/wave/meterReading').BarScores['scores']} */ ({});
   for(let S=2;S<=maxS;S++){
    // repetition of the RHYTHM (attack dims 0–2): harmony and level may change every bar, the bar is still the bar
    let s=0,c=0;for(let i=0;i+S<K;i++){let p=0;for(let d=0;d<3;d++)p+=rows[i][d]*rows[i+S][d];s+=p/3;c++}
@@ -133,25 +158,40 @@ function __xenMeterAnalysisFactory(){
     2. bar length in tatums from the accent repetition (2 … 32);
     3. counting level: tatums are paired only while the bar is even AND the accents are clearly two-part (4/4 in eighths
        -> 4 quarters); 7/8, 9/8, 11/8, 6/8 (3+3) stay in eighths; grouping (2+2+3 …) from the accented positions. */
+/**
+ * @param {import('../ts/wave/meterReading').OnsetCurve} F
+ * @returns {import('../ts/wave/meterReading').OnsetPeak[]}
+ */
  function onsetPeaks(F,t0,t1){
   const a=Math.max(1,Math.floor((t0-F.t0)*F.rate)),b=Math.min(F.n-2,Math.ceil((t1-F.t0)*F.rate));if(b<=a)return [];
   let m=0,c=0;for(let i=a;i<=b;i++){m+=F.nov[i];c++}m/=c;let v=0;for(let i=a;i<=b;i++)v+=(F.nov[i]-m)**2;const sd=Math.sqrt(v/c),thr=m,gap=Math.round(.05*F.rate),out=[];
   for(let i=a;i<=b;i++){const x=F.nov[i];if(x<thr||x<F.nov[i-1]||x<F.nov[i+1])continue;const l=out[out.length-1];if(l&&i-l.i<gap){if(x>l.w)out[out.length-1]={i,t:F.t0+i/F.rate,w:x};continue}out.push({i,t:F.t0+i/F.rate,w:x})}
   return out;
  }
+/**
+ * @param {import('../ts/wave/meterReading').OnsetPeak[]} peaks
+ * @returns {import('../ts/wave/meterReading').GridFit}
+ */
  function gridFit(peaks,T,origin,t0,t1){
   const tol=Math.min(.035,Math.max(.012,.12*T)),hit=new Set();let hw=0,tw=0;
   for(const p of peaks){tw+=p.w;const k=Math.round((p.t-origin)/T);if(Math.abs(p.t-origin-k*T)<=tol){hw+=p.w;hit.add(k)}}
   const g=Math.max(1,Math.floor((t1-origin)/T)-Math.ceil((t0-origin)/T)+1),R=tw?hw/tw:0,Pr=Math.min(1,hit.size/g);
   return {f:R+Pr>0?2*R*Pr/(R+Pr):0,recall:R,precision:Pr};
  }
- function tatum(F,t0,t1,/** @type {number | null} */ anchor=null){
+/**
+ * @param {import('../ts/wave/meterReading').OnsetCurve} F
+ * @param {number} t0
+ * @param {number} t1
+ * @param {number | null} [anchor]
+ * @returns {import('../ts/wave/meterReading').Tatum | null}
+ */
+ function tatum(F,t0,t1,anchor=null){
   const peaks=onsetPeaks(F,t0,t1);if(peaks.length<4)return null;
   const strong=[...peaks].sort((a,b)=>b.w-a.w).slice(0,24),origins=anchor!=null?[anchor,...strong.map(p=>p.t)]:strong.map(p=>p.t);
-  let best=null;for(let T=.09;T<=1.2;T*=1.01){for(const o of origins){const r=gridFit(peaks,T,o,t0,t1);if(!best||r.f>best.f+1e-9)best={T,origin:o,...r}}}
+  let /** @type {import('../ts/wave/meterReading').Tatum | null} */ best=null;for(let T=.09;T<=1.2;T*=1.01){for(const o of origins){const r=gridFit(peaks,T,o,t0,t1);if(!best||r.f>best.f+1e-9)best={T,origin:o,...r}}}
   /* triplet / swing material: the F-measure likes the PAIR of tatums (fewer empty grid points); if the half grid explains clearly
      more attacks (+15 points recall; straight material gains at most ~3), the half grid is the tatum */
-  if(best&&best.T/2>=.08){let /** @type {{ f: number; recall: number; precision: number; T: number; origin: any; } | null} */ h=null;for(const o of [best.origin,...origins]){const r=gridFit(peaks,best.T/2,o,t0,t1);if(!h||r.f>h.f)h={T:best.T/2,origin:o,...r}}
+  if(best&&best.T/2>=.08){let /** @type {import('../ts/wave/meterReading').Tatum | null} */ h=null;for(const o of [best.origin,...origins]){const r=gridFit(peaks,best.T/2,o,t0,t1);if(!h||r.f>h.f)h={T:best.T/2,origin:o,...r}}
    if(h&&h.recall>=best.recall+.15)best={...h,halved:true}}
   return best;
  }
@@ -159,6 +199,12 @@ function __xenMeterAnalysisFactory(){
     a 0.6 s "bar" is a beat group, a 3.7 s one mostly a two-bar pattern; 7/4 at 124 (3.4 s) costs only a little */
  const TATUM_PRIOR=(S,T0)=>{const base={2:-.05,3:.02,4:.03,6:.04,8:.05,12:.03,16:.04}[S]??(S>16?-.01*(S-16):0);if(!(T0>0))return base;const bar=S*T0,z=Math.log2(bar/1.6)/1.2;return base-.2*z*z-Math.max(0,1-bar)};   // under 1 s: a beat group, not a bar
  /* positions[p] = mean accent of tatum position p in the bar (p = 0 is "1") */
+/**
+ * @param {number[]} positions
+ * @param {number} St
+ * @param {number} T0
+ * @returns {import('../ts/wave/meterReading').CountingLevel}
+ */
  function countingLevel(positions,St,T0){
   let level=1,S=St;
   // triplet / compound grouping first: only when EVERY accented position lies on a multiple of 3 (9/8 = 2+2+2+3 stays 9)
@@ -182,15 +228,25 @@ function __xenMeterAnalysisFactory(){
   const g=gcd(rn,S),whole=Math.floor(rn/S),extra=rn-whole*S;
   return {text:g===S?String(rn/S):(rn/g)+'/'+(S/g),whole,extra,mixed:extra?(whole?whole+' ':'')+(extra/gcd(extra,S))+'/'+(S/gcd(extra,S)):String(whole)};
  }
- function reading(N,S,/** @type {any} */ score=null){
+/**
+ * @param {number} N
+ * @param {number} S
+ * @param {number | null} [score]
+ * @returns {import('../ts/wave/meterReading').BarReading}
+ */
+ function reading(N,S,score=null){
   const f=fraction(N,S),bars=N/S;
   const label=f.whole>0&&f.extra>0?`${f.whole} × ${S} + ${f.extra}`:f.whole>0?`${f.whole} × ${S}`:`${f.extra} of ${S}`;
   return {segmentsPerBar:S,bars,barsText:f.text,mixed:f.mixed??f.text,wholeBars:f.whole,extraSegments:f.extra,totalSegments:N,label,decimal:Number(bars.toFixed(4)),score};
  }
  /* readings of N segments as bars of S, best musical reading first */
+/**
+ * @param {number} N
+ * @param {import('../ts/wave/meterReading').BarScores['scores']} [scores]
+ */
  function readings(N,scores={},limit=MAX_S){
-  const list=[];for(let S=2;S<=MAX_S;S++){const sc=scores[S]?.score;list.push(reading(N,S,Number.isFinite(sc)?sc:({3:.05,4:.08,5:.02,6:.03,7:.02}[S]??-.01*S)))}
-  if(N>=1&&N<=MAX_S&&Math.abs(N-Math.round(N))<1e-9&&!list.some(r=>r.segmentsPerBar===N))list.push(reading(N,Math.round(N),-1));
+  const /** @type {import('../ts/wave/meterReading').RankedReading[]} */ list=[];for(let S=2;S<=MAX_S;S++){const sc=scores[S]?.score;list.push(/** @type {import('../ts/wave/meterReading').RankedReading} */ (reading(N,S,Number.isFinite(sc)?sc:({3:.05,4:.08,5:.02,6:.03,7:.02}[S]??-.01*S))))}
+  if(N>=1&&N<=MAX_S&&Math.abs(N-Math.round(N))<1e-9&&!list.some(r=>r.segmentsPerBar===N))list.push(/** @type {import('../ts/wave/meterReading').RankedReading} */ (reading(N,Math.round(N),-1)));
   // a bar longer than the mask, or one bar plus a remainder of a very long bar, is a weak reading: keep it, rank it low
   for(const r of list){if(r.wholeBars<1)r.score-=2;else if(r.wholeBars<2&&r.extraSegments>0&&r.segmentsPerBar>8)r.score-=.15}
   list.sort((a,b)=>b.score-a.score||a.segmentsPerBar-b.segmentsPerBar);return list.slice(0,limit);
@@ -200,6 +256,13 @@ function __xenMeterAnalysisFactory(){
   return {samples,sr,total:Number(asset.originalDuration)||samples.length/sr};
  }
  /* analyze(asset,start,dur,{segments}) — segments forces the count (tempo level ×½ / ×2) */
+/**
+ * @param {Xen.SourceAsset | null | undefined} asset
+ * @param {number} startSec
+ * @param {number} durationSec
+ * @param {import('../ts/wave/meterReading').MeterOptions} options
+ * @returns {import('../ts/wave/meterReading').MeterResult}
+ */
  function analyze(asset,startSec,durationSec,options={}){
   const {samples,sr,total}=input(asset),L=Number(durationSec),start=Number(startSec);
   if(!(L>=MIN_T*1.5))return {ok:false,reason:'The mask is too short for a meter analysis.'};
@@ -241,13 +304,19 @@ function __xenMeterAnalysisFactory(){
   const second=cands.find(c=>!near(c.T,best.T));
   const confidence=clamp(.5*clamp(best.contrast,0,1)+.3*clamp(best.acf,0,1)+.2*clamp(second?(best.score-second.score)/(best.score+1e-9)*2:1,0,1),0,1);
   const conf=H?clamp(.5*confidence+.5*H.fit,0,1):confidence;
-  const levels=[.5,2].map(f=>{const n=N*f;return Number.isInteger(n)&&n>=1&&L/n>=MIN_T*.9&&L/n<=MAX_T*1.1?{segments:n,bpm:Number((60*n/L).toFixed(2))}:null}).filter(Boolean);
+  const levels=/** @type {import('../ts/wave/meterReading').MeterCount['levels']} */ ([.5,2].map(f=>{const n=N*f;return Number.isInteger(n)&&n>=1&&L/n>=MIN_T*.9&&L/n<=MAX_T*1.1?{segments:n,bpm:Number((60*n/L).toFixed(2))}:null}).filter(Boolean));
   return {ok:true,startSec:start,durationSec:L,segmentPeriodSec:T,segmentBpm:Number((60/T).toFixed(3)),segmentsExact:Number(exact.toFixed(4)),segments:N,
    deviationSec:Number((L-N*T).toFixed(5)),startOffsetSec:Number((startPrecise-start).toFixed(5)),startPreciseSec:startPrecise,
    confidence:Number(conf.toFixed(3)),hierarchy:H?{tatumSec:H.T0,tatumsPerBar:H.St,level:H.level,groups:H.groups,fromPart:H.fromPart??null}:null,segmentsInContext:meter.segmentsInContext,meterScores:meter.scores,readings:list,best:list[0]??null,levels,
    context:{startSec:Number(ctx0.toFixed(3)),endSec:Number(ctx1.toFixed(3))},__F:F};
  }
  /* cut a loop of `segments` (may be fractional) counts from the analysed grid; snaps the end to the next real attack */
+/**
+ * @param {Xen.SourceAsset | null | undefined} asset
+ * @param {import('../ts/wave/meterReading').MeterCount} analysis
+ * @param {number} segments
+ * @returns {import('../ts/wave/meterReading').CutLoop}
+ */
  function cut(asset,analysis,segments){
   const {samples,sr,total}=input(asset),T=analysis.segmentPeriodSec,n=Number(segments);if(!(n>0)||!(T>0))throw Error('Invalid target.');
   let start=analysis.startPreciseSec,len=n*T;
@@ -260,22 +329,48 @@ function __xenMeterAnalysisFactory(){
   return {startSec:start,durationSec:dur,segments:n,bpm:60*n/dur,segmentPeriodSec:T};
  }
  /* Loop korrigieren (micro): same number of counts, exact grid, real attacks */
+/**
+ * @param {Xen.SourceAsset | null | undefined} asset
+ * @param {number} startSec
+ * @param {number} durationSec
+ * @param {import('../ts/wave/meterReading').MeterOptions} options
+ * @returns {import('../ts/wave/meterReading').MeterRefusal | import('../ts/wave/meterReading').CorrectedCount}
+ */
  function microCorrect(asset,startSec,durationSec,options={}){
   const a=options.analysis??analyze(asset,startSec,durationSec,options);if(!a.ok)return a;
   const c=cut(asset,a,a.segments);return {...a,ok:true,corrected:c,changeStartSec:c.startSec-startSec,changeEndSec:c.startSec+c.durationSec-(startSec+durationSec)};
  }
  /* Fit to target (coarse): bars × counts per bar from the Taktometer, cut along the count grid of the music */
+/**
+ * @param {Xen.SourceAsset | null | undefined} asset
+ * @param {number} startSec
+ * @param {number} durationSec
+ * @param {{ bars: number; segmentsPerBar: number }} target
+ * @param {import('../ts/wave/meterReading').MeterOptions} options
+ * @returns {import('../ts/wave/meterReading').MeterRefusal | import('../ts/wave/meterReading').FittedCount}
+ */
  function fitTarget(asset,startSec,durationSec,target,options={}){
   const bars=Number(target?.bars),S=Math.round(Number(target?.segmentsPerBar));if(!(bars>0)||!(S>=1))throw Error('Set Number of Bars and Counts per Bar first.');
   const a=options.analysis??analyze(asset,startSec,durationSec,options);if(!a.ok)return a;
   const n=bars*S,c=cut(asset,a,n);return {...a,ok:true,corrected:c,target:{bars,segmentsPerBar:S,segments:n},reading:reading(n,S,null)};
  }
  /* metadata patch with exact time truth: bars × S × 60 / bpm = loop length */
+/**
+ * @param {number} segments
+ * @param {number} S
+ * @param {number} durationSec
+ * @returns {import('../ts/wave/meterReading').TaktometerPatch}
+ */
  function metaPatch(segments,S,durationSec){
   const s=Math.max(1,Math.min(MAX_S,Math.round(S))),bars=segments/s;
   return {bars,beatsPerBar:s,guideSegments:s,bpm:60*segments/Math.max(1e-6,durationSec)};
  }
  /* repair-result shape of the old Loop korrigieren, so undo, persistence and candidates keep working */
+/**
+ * @param {import('../ts/wave/meterReading').CorrectedCount} result
+ * @param {number} S
+ * @returns {import('../ts/wave/meterReading').LoopRepair}
+ */
  function asRepairResult(result,S){
   const c=result.corrected,s=Math.max(1,Math.round(S||result.best?.segmentsPerBar||4));
   const primary={bars:c.segments/s,bpm:Math.round(c.bpm*100)/100,startSec:c.startSec,durationSec:c.durationSec,confidence:result.confidence,fitScore:result.confidence,segments:c.segments,segmentsPerBar:s,method:'meter-analysis-01'};
@@ -283,12 +378,22 @@ function __xenMeterAnalysisFactory(){
   for(const lv of result.levels??[])candidates.push({...primary,segments:lv.segments,bars:lv.segments/s,bpm:lv.bpm,durationSec:c.durationSec,fitScore:result.confidence*.6});
   return {primary,candidates,meterAnalysis:{segments:result.segments,segmentsExact:result.segmentsExact,segmentBpm:result.segmentBpm,deviationSec:result.deviationSec,startOffsetSec:result.startOffsetSec,confidence:result.confidence}};
  }
- const strip=a=>{if(!a||typeof a!=='object')return a;const {__F,...rest}=a;return rest};
- return Object.freeze({analyze:(...x)=>strip(analyze(...x)),analyzeRaw:analyze,cut,microCorrect:(...x)=>strip(microCorrect(...x)),fitTarget:(...x)=>strip(fitTarget(...x)),readings,reading,metaPatch,asRepairResult,fraction,
+/**
+ * @template {import('../ts/wave/meterReading').MeterResult} Result
+ * @param {Result} a
+ * @returns {Result}
+ */
+ const strip=a=>{if(!a||typeof a!=='object')return a;const {__F,...rest}=a;return /** @type {Result} */ (rest)};
+ return Object.freeze({analyze:(/** @type {Parameters<typeof analyze>} */ ...x)=>strip(analyze(...x)),analyzeRaw:analyze,cut,microCorrect:(/** @type {Parameters<typeof microCorrect>} */ ...x)=>strip(microCorrect(...x)),fitTarget:(/** @type {Parameters<typeof fitTarget>} */ ...x)=>strip(fitTarget(...x)),readings,reading,metaPatch,asRepairResult,fraction,
   internals:Object.freeze({pulse,onsetPeaks,gridFit,tatum,countingLevel,TATUM_PRIOR,features,at,comb,acf,tempoPrior,gridContrast,bestPhase,refine,attackBefore,zeroCross,meterScoresAt,MIN_T,MAX_T})});
 }
 const __xenMeterAnalysis=__xenMeterAnalysisFactory();
 /* Loop korrigieren (micro) for lGe: the counted counts on the exact grid, real attacks; null = fall back to the old tempo repair */
+/**
+ * @param {Xen.SourceAsset} asset
+ * @param {import('../ts/wave/editorAndPaint').SecondsRange} range
+ * @param {Partial<Pick<Xen.MaterialExport, 'guideSegments' | 'beatsPerBar'>> | null | undefined} meter
+ */
 function __xenMeterRepair(asset,range,meter){
  try{
   const r=__xenMeterAnalysis.microCorrect(asset,range.startSec,range.durationSec);
@@ -298,6 +403,7 @@ function __xenMeterRepair(asset,range,meter){
   return out;
  }catch(error){console.warn('[xensonar][meter-analysis][repair]',error);return null}
 }
+/** @param {import('../ts/wave/meterReading').LoopRepair & { meterAnalysis: { changeStartMs: number; changeEndMs: number } }} result */
 function __xenMeterRepairMessage(result){
  const m=result.meterAnalysis,p=result.primary,ms=v=>(v>0?'+':'')+v.toFixed(1)+' ms';
  return `Loop corrected precisely: ${m.segments} counts at ${m.segmentBpm.toFixed(2)} BPM (the mask measured ${m.segmentsExact}). Start ${ms(m.changeStartMs)}, end ${ms(m.changeEndMs)} · ${p.durationSec.toFixed(3)} s. Bars and counts: right click on the Taktometer → Analyze.`;

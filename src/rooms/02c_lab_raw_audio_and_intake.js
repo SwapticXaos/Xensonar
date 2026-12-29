@@ -1389,7 +1389,7 @@ function lGe({
           d((Z) => Z && { ...Z, ...rGe(J, s.durationSec) }),
           Id.stop(),
           E(!1),
-          k(J.meterAnalysis ? __xenMeterRepairMessage(J) : oGe(J, a)),
+          k(J.meterAnalysis ? __xenMeterRepairMessage(/** @type {Parameters<typeof __xenMeterRepairMessage>[0]} */ (J)) : oGe(J, a)),
           !0
         );
       } catch (J) {

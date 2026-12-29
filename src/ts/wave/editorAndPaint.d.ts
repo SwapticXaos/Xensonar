@@ -7,6 +7,7 @@
    The two classes live in separate script blocks and know each other only through the handles below.
    A handle lists what the OTHER side uses; everything else is private to its class. */
 
+import type { CarrierController } from '../forge/materialIntake';
 import type { WaveDocument, WaveSelection } from './wave';
 import type {
   CanvasGeometry,
@@ -40,8 +41,8 @@ export interface SendBridgeState {
   busy: boolean;
   micBusy: boolean;
   carrierBusy: boolean;
-  carrierStatus: any;
-  carrierSettings: any;
+  carrierStatus: CarrierController['status'];
+  carrierSettings: CarrierController['settings'];
   title: string;
   placeholder: string;
   maskBars: number;
@@ -69,6 +70,11 @@ export interface PreviewCue {
   set(sec: number): void;
   clear(): void;
   inside(sec: number, range: SecondsRange): boolean;
+  /** Seconds from the start of the mask; null = the cue lies elsewhere. */
+  offsetIn(range: SecondsRange | null | undefined): number | null;
+  /** The same for the next Play, which uses the cue up. */
+  take(range: SecondsRange | null | undefined): number | undefined;
+  subscribe(listener: () => void): () => void;
 }
 
 export interface WaveEditorOptions {
