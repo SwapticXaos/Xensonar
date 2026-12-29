@@ -162,11 +162,8 @@ export interface WaveAttack {
   isSector: boolean;
   octaveHeld: boolean;
   swellBlend: number;
+  /** In pixels of the stage. */
   cursor: { cursorX: number; cursorY: number; [own: string]: any };
-  /* Read for the timbre of held Nodal notes, but nobody sets them: the position is in `cursor.cursorX`.
-     See docs/PRUEFFRAGEN_2026-12-28.md. */
-  cursorX?: number;
-  gameWidth?: number;
   nexusSound: WaveSound;
   heldLong: boolean;
   /** Worked out before, so that it is not done twice. */

@@ -748,7 +748,7 @@ function __wave39Submit(/** @type {import('./ts/live/soundCore').CoreReservation
   if(!host.trySubmitRecord(route.waveEncoder.u32)){end();return false;}
   __XenHoldResident.capture(holdSession,host,route.waveEncoder.u32,rebuild);route.submitted++;I0(ctx,route);
   if(!finished){handle=__ent29HeldHandle(ctx,token,epoch,host);handle.backend='wave-c11-held';handle.holdOwner=held?'wave-sustain':undefined;handle.liveLengthOwner='wave';handle.ticket=ticket;
-    cleanup=Xx({activeScheduledTonesRef,transientRuntime:{releaseVoice:onEnded},activeTone:handle,disconnect:()=>handle.end()});}
+    if(activeScheduledTonesRef)cleanup=Xx({activeScheduledTonesRef,transientRuntime:{releaseVoice:onEnded},activeTone:handle,disconnect:()=>handle.end()});}
   return true;
 }
 function __wave39FillTone(encoder,reservation,e,/** @type {import('./ts/runtime/waveStarterGradientShape').WaveStarterGradientToneShape} */ shape,start,intended,gainScale,softening,activeCount){

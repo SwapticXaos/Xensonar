@@ -1267,10 +1267,15 @@ function aAe(e) {
       return 1;
   }
 }
+/** Where on the timbre axis an attack sits, in pixels of the stage: the place it was launched from, else the pointer. */
+function waveTimbreX(/** @type {Xen.WaveAttackOptions | null | undefined} */ options, /** @type {number} */ cursorX) {
+  const launchX = /** @type {number} */ (Number.isFinite(options?.waveLaunchX) ? options?.waveLaunchX : cursorX);
+  return { launchX, timbreX: __XenAvalanche.timbreX(options, launchX) };
+}
 function pL(/** @type {{ baseFreq: number; isSector: boolean; cursorX: number; octaveHeld: boolean; swell: number; runtimeVolume: number; waveTimbreGradientEnabled: boolean; waveTimbreGradientX: any; waveVolumeGradientEnabled: boolean; waveVolumeGradientX: any; options?: Xen.WaveAttackOptions | null | undefined }} */ e) {
-  const launchX = /** @type {number} */ (Number.isFinite(e.options?.waveLaunchX) ? /** @type {any} */ (e.options).waveLaunchX : e.cursorX);
+  const { launchX, timbreX } = waveTimbreX(e.options, e.cursorX);
   let t = oZ(
-    __XenAvalanche.timbreX(e.options, launchX),
+    timbreX,
     e.waveTimbreGradientEnabled,
     e.waveTimbreGradientX
   );

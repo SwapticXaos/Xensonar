@@ -50,6 +50,7 @@ mt_parts_01.test.cjs
 mtw_01_loudness_and_wav.test.cjs
 mtw_02_fades.test.cjs
 myzel_cosmos_01.test.cjs
+held_timbre_and_body_ticket.cjs
 nodal_hold_stale_clock.cjs
 omega_acoustic_sync.test.cjs
 omega_async_sample_ownership.test.cjs

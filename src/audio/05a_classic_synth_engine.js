@@ -136,8 +136,9 @@ const __XenClassicSynth = (() => {
         nodalHoldGestureEpochMs: e.options?.nodalHoldGestureEpochMs,
         nodalHoldClock: e.options?.nodalHoldClock,
         nodalTimbreEnabled: !!e.nexusSound?.waveTimbreGradientEnabled && !!(e.options?.nodalHoldKeyId || e.options?.nodalExpressiveHoldOneShot),
-        nodalTimbreX: __XenAvalanche.value(keyboard ? 'klaviatur' : 'wellenstart') ??
-          (Number.isFinite(e.cursorX) && /** @type {number} */ (e.gameWidth) > 0 ? Math.max(0, Math.min(1, /** @type {number} */ (e.cursorX) / /** @type {number} */ (e.gameWidth))) : 0.5),
+        nodalTimbreX:
+          __XenAvalanche.value(keyboard ? 'klaviatur' : 'wellenstart') ??
+          Math.max(0, Math.min(1, waveTimbreX(e.options, e.cursor.cursorX).timbreX / vr)),
       }, e.ctx);
       return;
     }
