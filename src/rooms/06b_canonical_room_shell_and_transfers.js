@@ -1274,7 +1274,7 @@ function eKe({
       }
       const draft = intent.draft;
       const seed = cR(draft.bars);
-      const pitchLines = [...sR(draft.tuning, draft.baseHz)];
+      const /** @type {(import('../ts/runtime/melodicLoopDomain').PitchLineLike & { id: string })[]} */ pitchLines = [...sR(draft.tuning, draft.baseHz)];
       const maxLine = Math.max(...draft.pitchLines.map((row) => row.index));
       while (pitchLines.length <= maxLine) {
         const idx = pitchLines.length;
