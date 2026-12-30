@@ -344,6 +344,7 @@ ts_mod47_forge_state_reducers_parity.test.cjs
 ts_mod48_carrier_output_routing_parity.test.cjs
 schwebwerk_live.test.cjs
 schwebwerk_wechsellicht.test.cjs
+schwebwerk_afterimage.test.cjs
 myzel_node_pull.test.cjs
 ts_bridge_names.test.cjs
 ts_mod49_capability_registry_and_binding_audit.test.cjs

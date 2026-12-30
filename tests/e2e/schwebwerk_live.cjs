@@ -8,7 +8,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
  p.setDefaultTimeout(8000);p.on('pageerror',e=>errors.push(e.message));
  await p.addInitScript(()=>{const S=window.__sw={msgs:[],views:[],taps:[]},O=window.AudioWorkletNode,connect=AudioNode.prototype.connect;
   window.AudioWorkletNode=class extends O{constructor(c,n,o){super(c,n,o);if(n!=='xen-schwebwerk-v1')return;S.node=this;S.taps=[0,1,2].map(h=>{const a=c.createAnalyser();a.fftSize=8192;connect.call(this,a,h);return a});
-   const post=this.port.postMessage.bind(this.port);this.port.postMessage=m=>{S.msgs.push(m);if(m.t==='ground')S.ground=m.lines.length;post(m)};this.port.addEventListener('message',e=>{if(Array.isArray(e.data))S.views=e.data})}};
+   const post=this.port.postMessage.bind(this.port);this.port.postMessage=m=>{S.msgs.push(m);if(m.t==='ground')S.ground=m.lines.length;post(m)};this.port.addEventListener('message',e=>{if(Array.isArray(e.data))S.views=e.data;else if(e.data instanceof Float32Array)S.worn=Math.max(...e.data)})}};
   S.level=()=>S.taps.map(a=>{const x=new Float32Array(a.fftSize);a.getFloatTimeDomainData(x);return Math.max(...x.map(Math.abs))})});
  const E=code=>p.evaluate(c=>window.__xenProbe.draw.evalInBundle(c),code),status=()=>E('JSON.stringify(__XenSchwebwerk.loaded()?.host.status()??null)').then(JSON.parse);
  const chunk=()=>p.evaluate(()=>window.__XenLazyLoader.status().chunks.schwebwerk),msgs=t=>p.evaluate(t=>window.__sw.msgs.filter(m=>m.t===t),t),clear=()=>p.evaluate(()=>{window.__sw.msgs.length=0});
@@ -98,6 +98,28 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
  assert.ok(level[1]>.01&&level[0]===0,'bow sends control only: '+level);
  if(shots)await panel.screenshot({path:path.join(shots,'wechsellicht.png')});
  await p.mouse.up();await p.keyboard.up('KeyA');
+ await panel.getByLabel('Reach').focus();await p.keyboard.press('Escape');
+ // Afterimage: a contact that lasted leaves its opposite on the note that is still held.
+ await pick('Keyboard','Afterimage');await p.getByRole('button',{name:'Keyboard sound editor'}).click();await panel.waitFor();
+ await p.keyboard.down('KeyA');
+ const kept=await until('held note',async()=>p.evaluate(()=>window.__sw.views.find(v=>v.hand===1&&v.levels&&v.level>.5)));
+ await clear();await p.mouse.move(...at(.3,.45));await p.mouse.down();
+ const line=await until('silent bow again',async()=>(await msgs('on')).find(x=>x.hand===0));
+ await p.evaluate(({id,hz})=>window.__sw.node.port.postMessage({t:'bend',id,hz}),{id:line.id,hz:kept.home*3});
+ const third=()=>p.evaluate(()=>window.__sw.views.find(v=>v.hand===1&&v.levels)?.levels[2]);
+ await until('carved',async()=>await third()<.8);await p.waitForTimeout(1300);
+ await p.mouse.up();await until('the gap sings',async()=>await third()>1.25);
+ if(shots)await panel.screenshot({path:path.join(shots,'afterimage.png')});
+ await p.keyboard.up('KeyA');
+ // Long memory: the voice held longest stays, and the editor shows the pitches that wore in.
+ await panel.getByLabel('Sound',{exact:true}).selectOption({label:'Gahjer Memory'});
+ assert.equal(await panel.getByRole('button',{name:'Longest held',exact:true}).getAttribute('aria-pressed'),'true');
+ for(const k of ['KeyA','KeyD','KeyA','KeyD','KeyA']){await p.keyboard.down(k);await p.waitForTimeout(450);await p.keyboard.up(k)}
+ await until('worn pitches',async()=>p.evaluate(()=>window.__sw.worn>.2));
+ if(shots)await panel.screenshot({path:path.join(shots,'memory.png')});
+ await panel.getByRole('button',{name:'Lowest note',exact:true}).click();
+ await until('lowest note stays',async()=>(await msgs('set')).some(m=>m.hand===1&&m.params.stays==='lowest'));
+ await panel.getByRole('button',{name:'Reset',exact:true}).click();
  await panel.getByLabel('Reach').focus();await p.keyboard.press('Escape');
  // Both external instruments stay in their own lanes. The worklet sees the actual samples.
  await pick('Wave Starter','Wechsellicht');await pick('Keyboard','Liquid Bell');await pick('Particles','Liquid Bell');

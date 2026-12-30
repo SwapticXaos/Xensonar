@@ -58,3 +58,5 @@ Im Node-Versuch bei 48 kHz benötigte eine Sekunde mit vier Stimmen 23–32 ms, 
 ## Vor einer Freigabe
 
 Den aktuellen Stand von Claude würde ich wegen der Stimmenvergabe und der beiden Mergekonflikte nicht direkt auf Main setzen. Die integrierte Fassung ist ein Kandidat für einen Spieltest. Zu prüfen bleiben die kürzesten Audiofristen mit aktivem Loop-Rec unter Ubuntu, die Hörbarkeit der Partikel bei sehr leisen Presets und das Verhalten bei wechselnden Einstellungen während langer Akkorde. Für ein unabhängiges Urteil die drei Durchläufe verdeckt und in wechselnder Reihenfolge anbieten. Die entscheidende Frage ist, ob Musiker die Richtung der Änderung gezielt spielen und wiederholen können.
+
+Die Weiterentwicklung nach der Review von Gemini Neon steht in [Nachbild](SCHWEBWERK-NACHBILD.md). Die Striche in der Stimmenzeile zeigen seitdem die Pegeländerung je Teilton statt des Kontakts.

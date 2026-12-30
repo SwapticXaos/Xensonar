@@ -44,12 +44,21 @@ export interface Params {
   imprint: number;
   /** Decay time of the partial traces, in seconds. */
   trace: number;
+  /** 0..1: what is taken from a partial moves on to its open neighbours, and what comes forward is taken from them.
+      At 1 the heard strength of the note stays the same. */
+  displace: number;
+  /** A new contact sends a crest (or a trough) along the row of partials, 0..1. */
+  ripple: number;
+  /** A contact that lasted and ends leaves its opposite behind for about a second, 0..1. */
+  after: number;
   /** A silent exciter. Only imprint listeners receive it. */
   bow: boolean;
   /** Side-chain levels from the live keyboard and particles to Wave Starter. */
   keys: number;
   particles: number;
   listen: Listen;
+  /** Which voice keeps its pitch while the others move: the lowest, or the one held longest. */
+  stays: 'lowest' | 'eldest';
   attend: Attend;
   /** Partial frequencies relative to the played pitch. */
   spectrum: readonly number[];
@@ -88,8 +97,10 @@ export interface Params {
   drift: number;
   /** Height of the tuning's own lines in the landscape, 0..1. */
   ground: number;
+  /** Height of the pitches that were played over the last minutes, 0..1. */
+  memory: number;
 }
-export interface VoiceView { slot: number; id: number; hand: number; company: boolean; home: number; cents: number; level: number; fixed: boolean; attending: number; heard: number; angle: number; depth: number; age: number; bow: boolean; contacts?: number[]; room?: { keys: number; particles: number; imprint: number } }
+export interface VoiceView { slot: number; id: number; hand: number; company: boolean; home: number; cents: number; level: number; fixed: boolean; attending: number; heard: number; angle: number; depth: number; age: number; bow: boolean; contacts?: number[]; levels?: number[]; room?: { keys: number; particles: number; imprint: number } }
 
 export function engineModule() {
   /** The first PARTIALS of a voice listen; TONES can sound. */
@@ -104,10 +115,10 @@ export function engineModule() {
   const SPLIT_HZ = 0.3;
   const DEFAULTS: Params = {
     beat: 0, pattern: [1], ears: true, pull: 0.6, leash: 40, reach: 35, sync: 0, focus: 0.3,
-    keys: 0, particles: 0, imprint: 0, trace: 0.32, bow: false, listen: 'all', attend: 'strongest', spectrum: Array.from({ length: PARTIALS }, (_, i) => i + 1),
+    keys: 0, particles: 0, imprint: 0, trace: 0.32, displace: 0, ripple: 0, after: 0, bow: false, listen: 'all', stays: 'lowest', attend: 'strongest', spectrum: Array.from({ length: PARTIALS }, (_, i) => i + 1),
     tilt: 1, attack: 0.03, decay: 0, release: 0.5, width: 0.6, outside: 0.5,
     motion: 0, company: 0, companyLevel: 0.5, spacing: 1, anchor: 440, level: 1,
-    even: 0, terrain: 0, orbit: 5, past: 0.3, folds: 1, lean: 0.8, drift: 0.25, ground: 0.3,
+    even: 0, terrain: 0, orbit: 5, past: 0.3, folds: 1, lean: 0.8, drift: 0.25, ground: 0.3, memory: 0,
   };
   /** Landscape: ROW rows per octave from LOW Hz, one column every STRIDE blocks. */
   const ROW = 36, ROWS = 360, LOW = 20, STRIDE = 16, COLUMNS = 1024, ORBIT = 256;
@@ -122,6 +133,12 @@ export function engineModule() {
     const q = f * f;
     return (1.2589 * 148693636 * q * q) / ((q + 424.36) * Math.sqrt((q + 11599.29) * (q + 544496.41)) * (q + 148693636));
   };
+  /** No partial is raised more than this (11 dB). */
+  const MOST = 3.6;
+  /** A ripple runs over this many partials per second and has faded to a third after SETTLE seconds. */
+  const RUN = 30, SETTLE = 0.3;
+  /** Long memory of the landscape: seconds of sounding until a pitch is learned, and until it is forgotten. */
+  const LEARN = 5, FORGET = 150;
   const wrap = (x: number) => x - Math.round(x);
   /** Where a voice wants its beat to be, given where the beat is now. The tiny offset
       stops two exactly equal voices from balancing forever on the unstable middle. */
@@ -158,6 +175,14 @@ export function engineModule() {
     readonly contact = new Float64Array(PARTIALS);
     readonly familiar = new Float64Array(PARTIALS);
     readonly mask = new Float64Array(PARTIALS).fill(1);
+    /** What each partial is asked to do: above 0 come forward, below 0 step back. */
+    readonly relief = new Float64Array(PARTIALS);
+    /** The ripple: its height at each partial and how fast that changes. */
+    readonly crest = new Float64Array(PARTIALS);
+    readonly swing = new Float64Array(PARTIALS);
+    rippling = false;
+    /** Sensitivity of the ear at each partial, squared. */
+    readonly ear2 = new Float64Array(PARTIALS);
     readonly lift = new Float64Array(PARTIALS).fill(1);
     readonly amp = new Float64Array(TONES);
     readonly was = new Float64Array(TONES);
@@ -256,6 +281,14 @@ export function engineModule() {
     private silentSamples = 0;
     private readonly land = new Float32Array(COLUMNS * ROWS);
     private readonly ground = new Float32Array(ROWS);
+    /** Pitches of the last minutes. Has no time axis: it is a second ground, laid by playing. */
+    readonly worn = new Float32Array(ROWS);
+    private readonly forget: number;
+    private readonly learn: number;
+    private readonly heardPower = new Float64Array(PARTIALS);
+    private readonly open = new Float64Array(PARTIALS);
+    private readonly given = new Float64Array(PARTIALS);
+    private readonly passed = new Float64Array(PARTIALS);
     private readonly re = new Float64Array(ORBIT);
     private readonly im = new Float64Array(ORBIT);
     private readonly cosine = Float64Array.from({ length: ORBIT }, (_, i) => Math.cos((TAU * i) / ORBIT));
@@ -298,6 +331,8 @@ export function engineModule() {
       this.dt = BLOCK / sr;
       // Preserve the full six-second orbit at high sample rates too.
       this.stride = Math.max(STRIDE, Math.ceil(6 / ((COLUMNS - 2) * this.dt)));
+      this.forget = Math.exp((-this.stride * this.dt) / FORGET);
+      this.learn = 1 - Math.exp((-this.stride * this.dt) / LEARN);
       this.attackTrace = 1 - Math.exp(-this.dt / 0.012);
       this.habituation = 1 - Math.exp(-this.dt / 0.55);
       this.lifting = 1 - Math.exp(-this.dt / 0.12);
@@ -317,7 +352,7 @@ export function engineModule() {
         v.mask.fill(1); v.lift.fill(1);
       }
       h.set(p);
-      if (clearTrace) for (const v of this.voices) if (v.hand === hand) { v.contact.fill(0); v.familiar.fill(0); }
+      if (clearTrace) for (const v of this.voices) if (v.hand === hand) { v.contact.fill(0); v.familiar.fill(0); v.relief.fill(0); v.crest.fill(0); v.swing.fill(0); v.rippling = false; }
       let sounding = false;
       for (const v of this.voices) if (!v.quiet && v.hand === hand) sounding = true;
       if (!sounding) { h.glide(1); if (h.params.bow) h.now = h.was = 0; }
@@ -339,6 +374,12 @@ export function engineModule() {
         const offset = (col % COLUMNS) * ROWS;
         this.land.fill(0, offset, offset + ROWS);
       }
+      if (last > first) { const k = this.forget ** (last - first); for (let y = 0; y < ROWS; y++) this.worn[y] *= k; }
+    }
+    /** A pitch wears itself in while it sounds, the more slowly the better it is known. Stray notes hardly do. */
+    private wear(row: number, height: number) {
+      const { worn, learn } = this;
+      for (let y = Math.max(0, Math.ceil(row - 5)); y <= row + 5 && y < ROWS; y++) worn[y] += learn * Math.max(0, height * Math.exp(-0.5 * ((y - row) / 1.5) ** 2) - worn[y]);
     }
     /** The open lines of the tuning, in Hz: the relief of a landscape in which nobody has played yet. */
     setGround(lines: readonly number[]) {
@@ -382,7 +423,7 @@ export function engineModule() {
       else { v.next = note; v.cut ||= CUT; } // taken from a sounding voice: that one fades first
     }
     private resetEar(v: Voice) {
-      v.contact.fill(0); v.familiar.fill(0);
+      v.contact.fill(0); v.familiar.fill(0); v.relief.fill(0); v.crest.fill(0); v.swing.fill(0); v.rippling = false;
       v.px.fill(0); v.py.fill(0); v.fx.fill(0); v.fy.fill(0); v.fturn.fill(0); v.fpower.fill(0); v.turn.fill(0); v.power.fill(0); v.wide.fill(0); v.beat.fill(0); v.other.fill(0); v.ax.fill(0); v.ay.fill(0);
     }
     private begin(v: Voice, note: NonNullable<Voice['next']>) {
@@ -406,7 +447,7 @@ export function engineModule() {
       const hand = this.hands[v.hand], q = hand.params, { mid1, side1 } = v;
       let mix = 0;
       if (q.terrain > 0) {
-        const { re, im, land, ground, cosine, sine } = this, now = this.blocks / this.stride;
+        const { re, im, land, ground, worn, cosine, sine } = this, now = this.blocks / this.stride;
         const force = Math.sqrt(Math.min(1, first ? 1 : v.level * Math.max(v.ring[0], v.strike)));
         const ry = (q.orbit * ROW * (0.7 + 0.3 * force)) / 12, rx = q.past / (this.stride * this.dt);
         const yc = Math.log2(v.hz / LOW) * ROW - q.lean * ry, turn = q.drift * 0.35 * v.age * ORBIT, apart = (q.width * 0.6 * ORBIT) / TAU, folds = Math.round(q.folds);
@@ -416,7 +457,7 @@ export function engineModule() {
           if (y >= 0 && y < ROWS - 1) {
             const x0 = Math.floor(x), y0 = Math.floor(y), tx = x - x0, ty = y - y0, a = (x0 % COLUMNS) * ROWS + y0, b = ((x0 + 1) % COLUMNS) * ROWS + y0;
             const p = land[a] + (land[b] - land[a]) * tx, r = land[a + 1] + (land[b + 1] - land[a + 1]) * tx;
-            h = p + (r - p) * ty + q.ground * (ground[y0] + (ground[y0 + 1] - ground[y0]) * ty);
+            h = p + (r - p) * ty + q.ground * (ground[y0] + (ground[y0 + 1] - ground[y0]) * ty) + q.memory * (worn[y0] + (worn[y0 + 1] - worn[y0]) * ty);
           }
           if (e) im[j] = h; else re[j] = h;
         }
@@ -454,7 +495,7 @@ export function engineModule() {
       for (let k = 0; k < TONES; k++) {
         const more = rich > 0 ? (k + 1) ** rich : 1;
         mid1[k] = (mid1[k] + (1 - mix) * hand.tilt[k]) * more; side1[k] *= more;
-        const f = v.hz * hand.spec[k] * hand.there[k]; if (f > 0) loud += (mid1[k] * ear(f)) ** 2;
+        const f = v.hz * hand.spec[k] * hand.there[k], e = f > 0 ? ear(f) : 0; loud += (mid1[k] * e) ** 2; if (k < PARTIALS) v.ear2[k] = e * e;
       }
       // Low notes are heard much more softly at the same level: most of that is given back.
       const want = q.even <= 0 ? 1 : Math.max(0.25, Math.min(3.4, (EVEN / (Math.sqrt(loud) + 1e-6)) ** (0.85 * q.even)));
@@ -491,14 +532,14 @@ export function engineModule() {
     }
     allOff(hand = -1, fast = false) { for (const v of this.voices) { if (hand < 0 || v.hand === hand) { v.gate = false; v.fast ||= fast; } if (v.next && (hand < 0 || v.next.hand === hand)) v.next.open = false; } }
 
-    /** Slot of the lowest note a listener takes as fixed. Particles and company carry a chord only when nothing else sounds. */
-    private lowest(live: number, hand: number) {
-      let best = -1, rank = 9;
+    /** Slot of the note a hand takes as fixed. Particles and company carry a chord only when nothing else sounds. */
+    private fixed(live: number, hand: number, eldest: boolean) {
+      let best = -1, rank = 9, age = -1;
       for (let i = 0; i < live; i++) {
         const v = this.order[i];
         if (this.hands[v.hand].params.bow || (hand >= 0 && v.hand !== hand)) continue;
         const r = (v.gate ? 0 : 4) + (v.company ? 2 : 0) + (hand < 0 && v.hand === PARTICLES ? 1 : 0);
-        if (r < rank) { rank = r; best = v.slot; }
+        if (r < rank || (eldest && r === rank && v.age > age)) { rank = r; best = v.slot; age = v.age; }
       }
       return best;
     }
@@ -511,7 +552,7 @@ export function engineModule() {
       this.particleEnvelope += (this.particlePeak > this.particleEnvelope ? this.attackTrace : this.smooth) * (this.particlePeak - this.particleEnvelope);
       this.particlePeak = 0;
       const column = this.blocks % this.stride === 0 ? ((this.blocks / this.stride) % COLUMNS) * ROWS : -1;
-      if (column >= 0) this.land.fill(0, column, column + ROWS);
+      if (column >= 0) { this.land.fill(0, column, column + ROWS); for (let y = 0; y < ROWS; y++) this.worn[y] *= this.forget; }
       for (let h = 0; h < HANDS; h++) {
         const a = this.hands[h];
         a.glide(0.05); a.pulse += a.beat * dt; a.was = a.now;
@@ -540,12 +581,12 @@ export function engineModule() {
         while (k > 0 && order[k - 1].at > v.at) { order[k] = order[k - 1]; k--; }
         order[k] = v;
       }
-      // The lowest note is the musician's fixed point, unless the reference is a recording.
-      for (let h = -1; h < HANDS; h++) low[h + 1] = this.lowest(live, h);
+      // One note is the musician's fixed point, unless the reference is a recording.
+      for (let h = 0; h < HANDS; h++) { const q = this.hands[h].params; low[h] = q.listen === 'outside' ? -1 : this.fixed(live, q.listen === 'own' ? h : -1, q.stays === 'eldest'); }
       let rank = 0;
       for (let i = 0; i < live; i++) {
         const v = order[i], hand = this.hands[v.hand], q = hand.params;
-        v.ref = q.bow || q.listen === 'outside' ? -1 : q.listen === 'own' ? low[v.hand + 1] : low[0];
+        v.ref = q.bow ? -1 : low[v.hand];
         const fixed = v.ref === v.slot;
         // Wave Starter's horizontal gradient can turn resonance into its negative.
         const imprint = v.hand === 0 ? q.imprint * (1 - 2 * hand.motion) : q.imprint;
@@ -606,8 +647,14 @@ export function engineModule() {
             const match = r > 0 ? Math.max(fieldDepth * this.field[p], inside * trust * energy / (energy + 0.0036)) : 0;
             const fresh = match * (1 - 0.55 * v.familiar[p]);
             v.familiar[p] += this.habituation * (match - v.familiar[p]);
-            v.contact[p] += (fresh > v.contact[p] ? this.attackTrace : hand.releaseTrace) * (fresh - v.contact[p]);
-            peak = Math.max(peak, v.contact[p]);
+            const before = v.contact[p];
+            v.contact[p] += (fresh > before ? this.attackTrace : hand.releaseTrace) * (fresh - before);
+            if (q.ripple > 0 && v.contact[p] > before) this.push(v, p, imprint * (v.contact[p] - before));
+            // What was there long enough to be expected and is now missing. Compared with the contact itself, not
+            // with its adapted accent: that one is lower than the expectation even while the contact lasts.
+            const missing = q.after > 0 ? q.after * Math.max(0, v.familiar[p] - match) : 0;
+            v.relief[p] = imprint * (v.contact[p] - missing);
+            peak = Math.max(peak, v.relief[p]);
           }
           if (!heard) continue;
           // Audible depth of a beat between amplitudes a and b goes with their product.
@@ -642,16 +689,14 @@ export function engineModule() {
         const env = v.level * v.gain * (v.next ? 0.5 - 0.5 * Math.cos((Math.PI * v.cut) / CUT) : 1);
         let loud = 0;
         const now = v.hz;
+        const shaped = !q.bow && q.imprint !== 0;
+        if (shaped) this.shape(v, q, peak);
         for (let p = 0; p < TONES; p++) {
           const r = hand.spec[p], fp = now * r;
           if (p < PARTIALS) {
-            // Positive: bring out coincident partials against their neighbours.
-            // Negative: leave a moving gap. With no contact both converge to unity.
-            if (!q.bow && (q.imprint || v.mask[p] !== 1)) {
-              const amount = imprint > 0 ? 3.2 * v.contact[p] - 0.9 * peak : 0.97 * v.contact[p];
-              const goal = 1 + imprint * amount;
-              v.mask[p] += this.attackTrace * (goal - v.mask[p]);
-              if (!q.imprint && Math.abs(1 - v.mask[p]) < 1e-6) v.mask[p] = 1;
+            if (!shaped && !q.bow && v.mask[p] !== 1) {
+              v.mask[p] += this.attackTrace * (1 - v.mask[p]);
+              if (Math.abs(1 - v.mask[p]) < 1e-6) v.mask[p] = 1;
             }
             v.ring[p] *= hand.fade[p];
             if (rise) v.ring[p] += rise * (v.strike - v.ring[p]);
@@ -675,9 +720,50 @@ export function engineModule() {
         if (v.turn0 < 0) { v.turn0 = th; v.th[2] = Math.cos(th); v.th[3] = Math.sin(th); }
         v.turn0 += 0.02 * (th - v.turn0);
         v.th[0] = v.th[2]; v.th[1] = v.th[3]; v.th[2] = Math.cos(v.turn0); v.th[3] = Math.sin(v.turn0);
-        if (!q.bow && column >= 0) { const h = Math.min(1, 1.4 * v.level * v.ring[0]); if (h > 0.01) this.ridge(this.land, column, Math.log2(now / LOW) * ROW, h); }
+        if (!q.bow && column >= 0) { const h = Math.min(1, 1.4 * v.level * v.ring[0]); if (h > 0.01) { const row = Math.log2(now / LOW) * ROW; this.ridge(this.land, column, row, h); this.wear(row, h); } }
         if (loud < 5e-5 && v.age > 0.1 && !v.next && (!v.gate || q.decay > 0)) { v.quiet = true; v.gate = false; }
       }
+    }
+    /** A contact strikes the row of partials. Spread over three, so that it runs instead of ringing between neighbours. */
+    private push(v: Voice, p: number, x: number) {
+      v.crest[p] += x; v.rippling = true;
+      if (p > 0) v.crest[p - 1] += 0.5 * x;
+      if (p < PARTIALS - 1) v.crest[p + 1] += 0.5 * x;
+    }
+    /** Levels of the partials from their relief: which come forward, which step back, and where the difference goes. */
+    private shape(v: Voice, q: Params, peak: number) {
+      const { dt, heardPower, open, given, passed } = this, { crest, swing, relief, mask } = v;
+      if (v.rippling) {
+        // A wave on a row of twelve with free ends. RUN * dt stays below 0.03, far from its limit of 1.
+        const keep = Math.exp(-dt / SETTLE), pull = RUN * RUN * dt;
+        let most = 0;
+        for (let p = 0; p < PARTIALS; p++) swing[p] = keep * (swing[p] + pull * ((p ? crest[p - 1] : crest[p]) - 2 * crest[p] + (p < PARTIALS - 1 ? crest[p + 1] : crest[p])));
+        for (let p = 0; p < PARTIALS; p++) { crest[p] = Math.max(-1.5, Math.min(1.5, keep * crest[p] + dt * swing[p])); most = Math.max(most, Math.abs(crest[p]), Math.abs(swing[p]) / RUN); }
+        if (most < 1e-4) { crest.fill(0); swing.fill(0); v.rippling = false; }
+      }
+      const d = q.displace;
+      let whole = 0, left = 0, carry = 0;
+      if (d > 0) {
+        // Each partial gives up part of its heard power. It passes partials that are closed themselves and stays at
+        // the next open ones, half of it upwards and half downwards.
+        for (let p = 0; p < PARTIALS; p++) {
+          const s = Math.max(0, Math.min(1, 1 - 0.9 * (peak - Math.max(0, relief[p])) + 0.97 * Math.min(0, relief[p])));
+          const e = (v.mid0[p] * v.ring[p] * v.lift[p]) ** 2 * v.ear2[p];
+          whole += heardPower[p] = e; open[p] = e > 0 ? s ** 6 : 0; given[p] = e * s * s;
+        }
+        for (let p = 0; p < PARTIALS; p++) { const e = heardPower[p], kept = given[p], got = carry * open[p]; carry += (e - kept) / 2 - got; passed[p] = got; }
+        for (let p = PARTIALS - 1; p >= 0; p--) { const lost = heardPower[p] - given[p], got = carry * open[p]; carry += lost / 2 - got; given[p] += passed[p] + got; }
+      }
+      for (let p = 0; p < PARTIALS; p++) {
+        const forward = Math.max(0, relief[p]), back = Math.min(0, relief[p]);
+        let goal = Math.max(0, 1 + 3.2 * forward - 0.9 * peak + 0.97 * back);
+        if (d > 0 && heardPower[p] > 0) goal += d * (Math.min(MOST, Math.sqrt(given[p] / heardPower[p])) - goal);
+        if (v.rippling && q.ripple > 0) goal *= Math.exp(1.7 * q.ripple * crest[p]);
+        open[p] = goal; left += goal * goal * heardPower[p];
+      }
+      // The rest that found no open partial, and what the ripple added or took, is shared by all.
+      const even = d > 0 && left > 0 ? (whole / left) ** (d / 2) : 1;
+      for (let p = 0; p < PARTIALS; p++) mask[p] += this.attackTrace * (Math.min(MOST, open[p] * even) - mask[p]);
     }
     private phase(v: Voice, p: number) {
       const o = p * POLES + 3;
@@ -844,13 +930,13 @@ export function engineModule() {
         const q = this.hands[v.hand].params;
         const room = v.hand === 0 && !q.bow && (q.keys || q.particles)
           ? { keys: this.keyEnvelope, particles: this.particleEnvelope, imprint: q.imprint * (1 - 2 * this.hands[0].motion) } : undefined;
-        return { room, bow: q.bow, contacts: q.imprint ? Array.from(v.contact) : undefined, slot: v.slot, id: v.id, hand: v.hand, company: v.company, home: v.home, cents: v.cents, level: v.level, fixed: v.heldLowest, attending: p, heard: v.heard, angle: v.angle, depth: a && b ? Math.min(a, b) / Math.max(a, b) : 0, age: v.age };
+        return { room, bow: q.bow, contacts: q.imprint ? Array.from(v.contact) : undefined, levels: q.imprint ? Array.from(v.mask) : undefined, slot: v.slot, id: v.id, hand: v.hand, company: v.company, home: v.home, cents: v.cents, level: v.level, fixed: v.heldLowest, attending: p, heard: v.heard, angle: v.angle, depth: a && b ? Math.min(a, b) / Math.max(a, b) : 0, age: v.age };
       });
     }
   }
-  return { VOICES, PARTIALS, TONES, BLOCK, HANDS, PARTICLES, SPLIT_HZ, DEFAULTS, wish, Voice, Hand, Engine };
+  return { VOICES, PARTIALS, TONES, BLOCK, HANDS, PARTICLES, ROW, LOW, SPLIT_HZ, DEFAULTS, wish, Voice, Hand, Engine };
 }
 
-export const { VOICES, PARTIALS, TONES, BLOCK, HANDS, PARTICLES, SPLIT_HZ, DEFAULTS, wish, Voice, Engine } = engineModule();
+export const { VOICES, PARTIALS, TONES, BLOCK, HANDS, PARTICLES, ROW, LOW, SPLIT_HZ, DEFAULTS, wish, Voice, Engine } = engineModule();
 export type Voice = InstanceType<typeof Voice>;
 export type Engine = InstanceType<typeof Engine>;

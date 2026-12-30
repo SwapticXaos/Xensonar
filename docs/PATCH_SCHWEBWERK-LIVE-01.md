@@ -67,4 +67,4 @@ Klänge: *Gahjer World*, *Gahjer Canyon*, *Gahjer Needle*, *Gahjer Fold*. Jeder 
 
 `tests/schwebwerk_live.test.cjs`, `research/schwebwerk/engine.test.cjs`, im Browser `tests/e2e/schwebwerk_live.cjs`.
 
-Die Erweiterung mit Keyboard- und Partikelanalyse ist in [Wechsellicht](SCHWEBWERK-WECHSELLICHT.md) beschrieben.
+Die Erweiterung mit Keyboard- und Partikelanalyse ist in [Wechsellicht](SCHWEBWERK-WECHSELLICHT.md) beschrieben. Verdrängung, Wellenzug, Nachbild, wählbarer Anker und Langzeitrelief stehen in [Nachbild](SCHWEBWERK-NACHBILD.md).

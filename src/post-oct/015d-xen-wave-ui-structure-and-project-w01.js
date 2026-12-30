@@ -1,4 +1,5 @@
 // Split from src/post-oct/015d-xen-wave-ui-transfer-and-analysis-w01.js: Structure Transfer studio, Analysis dialog, .xenwave Project I/O, and __XenWaveUIW01 export.
+ analogyFactory(){const c=root.__XenWaveContracts;if(!c)throw Error('Wave contracts are not loaded.');return c.createAnalogy}
  openStructurePanel(){
   if(!this.overlay){this.open();if(!this.overlay)return}
   if(this.paint?.setTool){
@@ -429,7 +430,7 @@
   };
   toggle.onclick=()=>{state.active=!state.active;update()};
   for(const b of routeBtns)b.addEventListener('click',()=>{if(state.active){state.active=false;update()}});
-  const engine=()=>/** @type {NonNullable<typeof __XenWaveContracts>} */ (root.__XenWaveContracts).createAnalogy();
+  const engine=()=>this.analogyFactory()();
   const prepare=()=>{
    const bp=this.getActiveStructureBlueprint();
    if(!bp||bp.frames/bp.sampleRate>90){info.textContent='Capture A first (up to 90 s).';return}
@@ -1076,7 +1077,7 @@
   const api=root.__XenWaveStructureDSP;
   if(!api)return Promise.reject(new Error('Structure Transfer DSP module is not loaded.'));
   if(payload.opts.analogy){
-   const factory=/** @type {NonNullable<typeof __XenWaveContracts>} */ (root.__XenWaveContracts).createAnalogy;
+   const factory=this.analogyFactory();
    const render=(api,d)=>api.render(d.target,d.sr,...d.pair,{...d.opts.analogy,mix:d.opts.mix});
    const body=`const api=(${factory.toString()})();self.onmessage=e=>{
     try{const r=(${render.toString()})(api,e.data);self.postMessage(r,r.channels.map(x=>x.buffer))}

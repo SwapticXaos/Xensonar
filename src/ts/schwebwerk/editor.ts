@@ -1,5 +1,5 @@
 /** The sound editor: a small window over the Live Room, so the sound changes while it is played. */
-import { type VoiceView } from './engine';
+import { LOW, ROW, type VoiceView } from './engine';
 import * as sounds from './sounds';
 import * as host from './host';
 
@@ -180,6 +180,11 @@ function build() {
         notes.push(() => { row.hidden = params.output === 'bow'; });
         body.append(row);
       }
+      else if (c === 'stays') {
+        const row = choice('Stays put', 'The note that keeps its pitch while the others move. Longest held: a drone stays, a bass played under it gives way.', sounds.STAYS, () => params.stays, (x) => { params.stays = x; });
+        notes.push(() => { row.hidden = params.output === 'bow'; });
+        body.append(row);
+      }
       else {
         const out = el('output', { textContent: c.show(params[c.key]) }), id = `xsw-${c.key}`;
         const input = el('input', { type: 'range', id, min: '0', max: '1000', step: '1', value: String(Math.round(sounds.toUnit(c, params[c.key]) * 1000)) });
@@ -189,7 +194,7 @@ function build() {
         input.ondblclick = () => { const x = sounds.saved(o.id)?.params[c.key]; if (x !== undefined) { input.value = String(Math.round(sounds.toUnit(c, x) * 1000)); set(x); } };
         const row = el('div', { className: 'xsw-row', title: `${c.hint} Double-click: saved value.` }, el('label', { htmlFor: id, textContent: c.label }), input, out);
         if (room) notes.push(() => { row.hidden = hideRoom(); });
-        if (['imprint', 'trace', 'width', 'level', 'glow', 'pull', 'beat', 'motion', 'reach', 'company', 'companyLevel'].includes(c.key)) {
+        if (['imprint', 'trace', 'displace', 'ripple', 'after', 'width', 'level', 'glow', 'pull', 'beat', 'motion', 'reach', 'company', 'companyLevel'].includes(c.key)) {
           notes.push(() => { row.hidden = params.output === 'bow'; });
         }
         body.append(row);
@@ -252,6 +257,10 @@ function drawLand() {
   const X = (age: number) => w - 6 - (age / seconds) * (w - 12), Y = (o: number) => h - 5 - ((o - low) / (high - low)) * (h - 10);
   g.fillStyle = `rgba(150,125,205,${0.1 + 0.45 * q.ground})`;
   for (const f of host.lines()) g.fillRect(6, Y(octave(f)), w - 12, 0.75);
+  if (q.memory > 0 && host.worn) {
+    g.fillStyle = '#ff9ec7';
+    for (let y = 0; y < host.worn.length; y++) if (host.worn[y] > 0.02) { g.globalAlpha = 0.75 * q.memory * Math.min(1, host.worn[y]); g.fillRect(6, Y(y / ROW + octave(LOW)) - 1, w - 12, Math.max(1, (h - 10) / (high - low) / ROW)); }
+  }
   for (const s of trail) {
     const age = now - s.t;
     if (age > seconds) continue;
@@ -306,12 +315,13 @@ function draw() {
     const beat = Math.abs(v.heard);
     g.fillText(v.fixed ? 'stays' : `${v.cents >= 0 ? '+' : '−'}${Math.abs(v.cents).toFixed(0)} ct`, w - right + 8, y);
     if (v.bow) g.fillText('bow', w - right + 52, y);
-    else if (v.contacts) {
+    else if (v.contacts && v.levels) {
       // Same order as the material, including stretched and non-harmonic sounds.
+      // Up = raised, down = lowered, full height at 12 dB.
       for (let k = 0; k < v.contacts.length; k++) {
-        const size = 1 + 10 * v.contacts[k];
+        const size = Math.max(-1, Math.min(1, Math.log2(v.levels[k] + 1e-3) / 2)) * (row / 2 - 1);
         g.fillStyle = v.contacts[k] > 0.02 ? c : '#57417f';
-        g.fillRect(w - right + 50 + k * 4, y + 5 - size, 3, size);
+        g.fillRect(w - right + 50 + k * 4, y - Math.max(0, size) - 0.5, 3, Math.abs(size) + 1);
       }
     }
     else if (!v.fixed) g.fillText(v.attending < 0 ? 'alone' : beat < 0.15 ? 'at rest' : `${beat.toFixed(1)} / s`, w - right + 52, y);

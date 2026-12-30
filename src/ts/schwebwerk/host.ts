@@ -46,7 +46,7 @@ function shell(M: ReturnType<typeof engineModule>) {
     engine = new M.Engine(W.sampleRate);
     outs: Float32Array[] = new Array(M.HANDS * 2);
     tracking = false;
-    alive = true; watch = false; wait = 0; sentIdle = false;
+    alive = true; watch = false; wait = 0; map = 0; sentIdle = false;
     constructor() { super(); this.port.onmessage = (e: MessageEvent<Message>) => this.receive(e.data); }
     receive(m: Message) {
       const e = this.engine;
@@ -58,7 +58,7 @@ function shell(M: ReturnType<typeof engineModule>) {
       else if (m.t === 'alloff') e.allOff(m.hand, m.fast);
       else if (m.t === 'field') e.setField(m.weights);
       else if (m.t === 'ground') e.setGround(m.lines);
-      else if (m.t === 'watch') { this.watch = m.on; this.wait = 0; this.sentIdle = false; }
+      else if (m.t === 'watch') { this.watch = m.on; this.wait = this.map = 0; this.sentIdle = false; }
       else this.alive = false;
     }
     process(inputs: Float32Array[][], out: Float32Array[][]) {
@@ -82,6 +82,7 @@ function shell(M: ReturnType<typeof engineModule>) {
           this.wait = idle ? 0 : W.sampleRate / 30;
           this.port.postMessage(this.engine.view());
         }
+        if (!idle && (this.map -= out[0][0].length) <= 0) { this.map = W.sampleRate / 2; this.port.postMessage(this.engine.worn.slice()); }
         this.sentIdle = idle;
       }
       return this.alive;
@@ -100,6 +101,8 @@ function loadModule(ctx: BaseAudioContext) {
 /* ---------- node ---------- */
 let node: AudioWorkletNode | null = null, gains: GainNode[] = [], ctx: AudioContext | null = null, starting: Promise<void> | null = null;
 let epoch = 0, queue: Extract<Message, { t: 'on' }>[] = [], watcher: ((v: VoiceView[]) => void) | null = null;
+/** Long memory of the landscape as the audio thread last reported it, while the editor is open. */
+export let worn: Float32Array | null = null;
 const chosen: (string | null)[] = [null, null, null], motion = [0, 0, 0], gain = [1, 1, 1];
 
 const anchor = () => { try { const x = Number(__NodalBallGrid.params()?.gridBase); return x > 0 ? x : 440; } catch { return 440; } };
@@ -187,10 +190,11 @@ async function ensure() {
       g.connect(__XenLiveLane.input(c, lane, bridge.getMasterInput(c), 'schwebwerk'));
       return g;
     });
-    n.port.onmessage = (e: MessageEvent<VoiceView[] | 'track' | 'rest'>) => {
+    n.port.onmessage = (e: MessageEvent<VoiceView[] | Float32Array | 'track' | 'rest'>) => {
       if (node !== n) return;
       if (e.data === 'track') { if (!fieldFrame) trackField(performance.now()); }
       else if (e.data === 'rest') stopField();
+      else if (e.data instanceof Float32Array) worn = e.data;
       else watcher?.(e.data);
     };
     node = n; ctx = c;
@@ -208,7 +212,7 @@ function dispose() {
   epoch++; queue = []; starting = null;
   stopField(); disconnectPeers?.(); disconnectPeers = null;
   const n = node, gs = gains, c = ctx;
-  node = null; gains = []; ctx = null;
+  node = null; gains = []; ctx = null; worn = null;
   if (!n || !c) return;
   for (const g of gs) g.gain.setTargetAtTime(0, c.currentTime, 0.012);
   setTimeout(() => { n.port.postMessage({ t: 'dispose' }); n.disconnect(); for (const g of gs) g.disconnect(); }, 150);
