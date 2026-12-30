@@ -371,14 +371,14 @@ export function computeForgeViewportPatch(
   rawPatch: Partial<ForgeViewportState> & { canvasWidth?: number },
   resolvedCanvasWidth: number
 ): { viewPort: ForgeViewportState } {
-  const patch: Partial<ForgeViewportState> = Object.hasOwn(rawPatch, 'canvasWidth')
+  const patch: Partial<ForgeViewportState> = Object.prototype.hasOwnProperty.call(rawPatch, 'canvasWidth')
     ? (({ canvasWidth: _cw, ...rest }) => rest)(rawPatch)
     : rawPatch;
   const next: ForgeViewportState = { ...currentViewPort, ...patch };
   if (
-    (Object.hasOwn(patch, 'zoomX') || Object.hasOwn(patch, 'offsetX')) &&
-    !Object.hasOwn(patch, 'spanX') &&
-    !Object.hasOwn(patch, 'autoFitX')
+    (Object.prototype.hasOwnProperty.call(patch, 'zoomX') || Object.prototype.hasOwnProperty.call(patch, 'offsetX')) &&
+    !Object.prototype.hasOwnProperty.call(patch, 'spanX') &&
+    !Object.prototype.hasOwnProperty.call(patch, 'autoFitX')
   ) {
     const width =
       resolvedCanvasWidth || spectralWidth * currentViewPort.zoomX * (currentViewPort.spanX || 1);
