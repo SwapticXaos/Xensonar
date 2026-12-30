@@ -60,6 +60,8 @@ export interface PlayRequest extends RenderRequest {
   /** The number of the playback; a newer one makes it void (`uP`). */
   onToken?(token: any): void;
   onPhase?(phase: PlaybackPhase): void;
+  /** The playback broke off on its own. */
+  onPlaybackError?(error: unknown): void;
   /** Position in units; null at the end. */
   onPlayhead?: PlayheadCallback;
   onComposerPlayhead?: PlayheadCallback;
@@ -213,17 +215,7 @@ export interface FieldNote {
 /* --- Own samples in the drums --- */
 
 /** Sound in place of a drum lane ("sample1" … "sample6"). */
-export interface DrumSampleSlot {
-  /** Id in the sample library; empty = nothing chosen. */
-  id: string;
-  name?: string;
-  muted?: boolean;
-  /** 0…2 */
-  volume?: number;
-  /** −1…1 */
-  pan?: number;
-  eq: DrumLaneEqConfig;
-}
+export type { DrumSampleSlot } from '../live/drumMachine';
 /** Lane that waits for its equalizer, which runs in an audio context of its own. */
 export interface PendingLaneEq {
   lane: string;

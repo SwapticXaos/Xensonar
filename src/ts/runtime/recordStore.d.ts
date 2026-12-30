@@ -8,6 +8,7 @@
    stored once, however many refer to it. The store itself is built in src/01_app_runtime.js (`__f35612RecordStore`),
    donors in src/storage/01–04, packing for JSON packages in src/storage/02 and 03. */
 
+import type { IntakeSelection, IntakeSource } from '../forge/materialIntake';
 import type { ImportMode } from './packageStation';
 
 /** One record. `Value` is a promise of the writer: nothing checks it when it is read. */
@@ -160,29 +161,25 @@ export interface DonorPreset {
   selectionDurationSec: number;
 }
 
+/** … and its sound: a recording of the Forge, or a sample of the melodic library. */
+export interface LoadedDonorSource extends IntakeSource {
+  sourceAsset: any;
+}
 /** A donor with its sound, ready to be loaded, previewed or used. */
 export interface LoadedDonor {
   id: string;
-  source: {
-    id?: string;
-    kind?: string;
-    label?: string;
-    durationSec?: number;
-    waveformPreview?: Float32Array | null;
-    sourceAsset: any;
-    [detail: string]: any;
-  };
-  selection: DonorSelection;
+  source: LoadedDonorSource;
+  selection: IntakeSelection;
   readMode: string;
   sourceAdapterId: string;
   name: string;
 }
 
-/** What the material room shows at the moment "Save Current Selection" is pressed. */
+/** What the material room shows at the moment "Save Current Selection" is pressed. Without source or mask `save` refuses. */
 export interface DonorDraft {
-  source: { sourceAsset: any; durationSec?: number; label?: string; [detail: string]: any };
+  source: { sourceAsset: any; durationSec?: number; label?: string; [detail: string]: any } | null;
   /** A missing number counts as 0. */
-  selection: { fineLoopRange: Partial<SecondsRange>; detailViewport?: Partial<SecondsRange>; [detail: string]: any };
+  selection: { fineLoopRange: Partial<SecondsRange>; detailViewport?: Partial<SecondsRange>; [detail: string]: any } | null;
   readMode?: string;
   sourceAdapterId?: string;
 }

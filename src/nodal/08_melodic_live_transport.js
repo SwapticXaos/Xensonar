@@ -1,4 +1,4 @@
-async function nodalPlayMelodic(/** @type {import('../ts/nodal/melodicNotes').MelodicPlayRequest} */ request) {
+async function nodalPlayMelodic(/** @type {Xen.PlayRequest} */ request) {
   let /** @type {number | null} */ token = null;
   const fail = (/** @type {any} */ error) => {
     if (token !== null && !uP(token)) return;
@@ -14,7 +14,7 @@ async function nodalPlayMelodic(/** @type {import('../ts/nodal/melodicNotes').Me
 }
 /**
  * The music plays when the promise settles; false = a newer playback has replaced this one.
- * @param {import('../ts/nodal/melodicNotes').MelodicPlayRequest} request
+ * @param {Xen.PlayRequest} request
  * @returns {Promise<boolean>}
  */
 async function nodalStartMelodic(request) {

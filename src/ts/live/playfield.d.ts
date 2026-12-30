@@ -79,7 +79,7 @@ export interface Resident extends ResidentNode {
   customResidentSound?: string;
   customResidentElasticPitch?: boolean;
   /** Its settings as a node of a Nodal instrument. */
-  nodalDesign?: any;
+  nodalDesign?: import('../nodal/installation').NodalNodeDesign;
 }
 
 /** Runtime of the installation field; `cursor` is the oscillator ball. */

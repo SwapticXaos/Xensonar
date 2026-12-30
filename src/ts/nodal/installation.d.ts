@@ -6,8 +6,8 @@
    One bridge per field. The one of the open room is also what the Melodic Loop and the library manager play through. */
 
 import type { LiveParams } from '../live/liveState';
+import type { Resident } from '../live/playfield';
 import type { Ref } from '../runtime/react';
-import type { TopologyNodeLike } from '../runtime/room3TopologyEngine';
 import type { GridLine } from './surface';
 import type { LibraryEntry, LibrarySave } from './library';
 import type { NodalArticulation, NodalEdge, NodalExcitationKind, NodalInstrument, NodalNode } from './instrument';
@@ -24,8 +24,12 @@ export type NodalNodeDesign = Partial<
 >;
 
 /** A resident of the field. x and y in field pixels. */
-export interface InstallationNode extends TopologyNodeLike {
-  nodalDesign?: NodalNodeDesign;
+export interface InstallationNode extends Resident {
+  /* Nodes of very old arrangements */
+  id?: string;
+  myzelEffectModuleType?: string;
+  myzelEffectStrength?: number;
+  myzelAuraRadius?: number;
 }
 
 export interface InstallationField {

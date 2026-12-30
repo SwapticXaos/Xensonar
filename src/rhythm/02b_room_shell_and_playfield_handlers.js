@@ -398,7 +398,7 @@ const __XenGridHandles = Object.freeze({
   reach: 12,
   perPixel: 25,
   drag: { step: /** @type {number | null} */ (null) },
-  hit(/** @type {import('../ts/live/playfield').GrabbableLine[]} */ rows, /** @type {(hz: number) => number} */ yOf, /** @type {number} */ x, /** @type {number} */ y) {
+  hit(/** @type {readonly import('../ts/live/playfield').GrabbableLine[]} */ rows, /** @type {(hz: number) => number} */ yOf, /** @type {number} */ x, /** @type {number} */ y) {
     if (x < 0 || x >= 30) return null;
     let best = /** @type {{ freq: number, stepIndex: number } | null} */ (null),
       bd = 12;
@@ -412,7 +412,7 @@ const __XenGridHandles = Object.freeze({
     }
     return best;
   },
-  near(/** @type {import('../ts/live/playfield').GrabbableLine[]} */ rows, /** @type {(hz: number) => number} */ yOf, /** @type {number} */ x, /** @type {number} */ y) {
+  near(/** @type {readonly import('../ts/live/playfield').GrabbableLine[]} */ rows, /** @type {(hz: number) => number} */ yOf, /** @type {number} */ x, /** @type {number} */ y) {
     return (
       x >= 0 &&
       x < 30 &&

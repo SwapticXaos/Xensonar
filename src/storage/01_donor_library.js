@@ -6,6 +6,7 @@ const __DonorLibraryF36=(()=>{const module={exports:/** @type {import('../ts/run
  * asset fingerprint. Derived donor analysis / render output is never frozen. */
 /**
  * @typedef {import('../ts/runtime/recordStore').DonorPreset} DonorPreset
+ * @typedef {import('../ts/runtime/recordStore').LoadedDonor} LoadedDonor
  * @typedef {import('../ts/runtime/recordStore').DonorLibrary} DonorLibrary
  * @typedef {import('../ts/runtime/recordStore').DonorSelection} DonorSelection
  * @typedef {import('../ts/runtime/recordStore').StoredAsset} StoredAsset
@@ -142,7 +143,7 @@ function createDonorLibrary(storage, ports) {
             const {asset} = await audioRefs.resolve(preset.assetId);
             // Contract + PCM shape were validated at the boundary. The original
             // backing TypedArray and persisted reference remain untouched.
-            return { id: preset.id, source: { ...preset.source, sourceAsset: asset, waveformPreview: asset.waveformPreview ?? preset.source.waveformPreview ?? null }, selection: smallClone(preset.selection),
+            return { id: preset.id, source: /** @type {LoadedDonor['source']} */ ({ ...preset.source, sourceAsset: asset, waveformPreview: asset.waveformPreview ?? preset.source.waveformPreview ?? null }), selection: /** @type {LoadedDonor['selection']} */ (smallClone(preset.selection)),
                 readMode: preset.readMode, sourceAdapterId: preset.sourceAdapterId, name: preset.name };
         },
         /** @param {string} id @param {boolean} value */

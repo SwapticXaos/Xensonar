@@ -59,7 +59,7 @@ function nodalLibraryEntryLabel(/** @type {import('../ts/nodal/library').Library
 /* xen-lazy:canonical */
 
 /**
- * @param {import('../ts/nodal/melodicNotes').MelodicPlayRequest} request
+ * @param {Xen.PlayRequest} request
  * @param {Map<string, any>} sources by preset; the ones of other engines are in here too
  */
 function nodalLoadMelodicSources(request, sources) {
@@ -73,7 +73,7 @@ function nodalLoadMelodicSources(request, sources) {
   }
   return sources;
 }
-function nodalHasMelodicNotes(/** @type {import('../ts/nodal/melodicNotes').MelodicPlayRequest} */ request) {
+function nodalHasMelodicNotes(/** @type {Xen.PlayRequest} */ request) {
   if (request.drumPreviewOnly) return false;
   return request.composer.notes.some(note => {
     const track = request.composer.tracks.find(t => t.id === note.trackId);
@@ -119,7 +119,7 @@ function nodalMelodicNoteOptions(composer, note, track, source, stepSec) {
     ...nodalMelodicNoteTiming(composer, note, source, stepSec), ...curves};
 }
 /** How long the last notes ring on after the end of the loop. */
-function nodalRenderTailSeconds(/** @type {import('../ts/nodal/melodicNotes').MelodicPlayRequest} */ request) {
+function nodalRenderTailSeconds(/** @type {Xen.PlayRequest} */ request) {
   const composer = request.composer, stepSec = lD(request) / iD(composer), nominal = E$(request);
   let end = nominal;
   for (const note of composer.notes) {

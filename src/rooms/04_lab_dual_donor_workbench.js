@@ -880,7 +880,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
           let pcm;
           if (descriptor.kind === "active") pcm = __f35634CurrentPCM(activeSource);
           else {
-            const entry = await __DonorLibraryF36.donorLibrary.load(descriptor.id);
+            const entry = await __DonorLibraryF36.donorLibrary.load(/** @type {string} */ (descriptor.id));
             const a = entry.source?.sourceAsset;
             const region = entry.selection?.fineLoopRange;
             pcm = __f35634PCM(a, region?.startSec ?? 0, region?.durationSec ?? 60);

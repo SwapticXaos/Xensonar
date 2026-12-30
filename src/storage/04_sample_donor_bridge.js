@@ -39,7 +39,7 @@ function __createF3569SampleDonorBridge(io) {
     const title=String(row.name || pcm.fileName || 'Sample');
     return { ...pcm, fileName: /\.[a-z0-9]{2,5}$/i.test(title) ? title : title + '.wav', __melodicSampleId:row.id };
   }
-  /** @param {SampleRecord} row @param {SampleSound} asset @param {string} [name] @param {DonorPreset['selection']} [selection] @returns {LoadedDonor} */
+  /** @param {SampleRecord} row @param {SampleSound} asset @param {string} [name] @param {LoadedDonor['selection']} [selection] @returns {LoadedDonor} */
   function sourceState(row, asset, name, selection) {
     const d = Math.max(.002, asset?.originalDuration ?? duration(row));
     return {
@@ -61,7 +61,7 @@ function __createF3569SampleDonorBridge(io) {
     const sampleId = sampleIdFromAsset(preset?.assetId);
     if (!sampleId) throw new Error('The donor is not a linked sample.');
     const row = await getSample(sampleId), asset = await materialize(row);
-    const result = sourceState(row, asset, preset.name, preset.selection);
+    const result = sourceState(row, asset, preset.name, /** @type {LoadedDonor['selection'] | undefined} */ (preset.selection));
     return __XenDataContractsV1.bindPCMState({ ...result, id:preset.id, source:{...result.source, ...preset.source, sourceAsset:asset,
       waveformPreview:asset.waveformPreview ?? null }, readMode:preset.readMode ?? 'hybrid',
       sourceAdapterId:preset.sourceAdapterId ?? 'local-file', name:preset.name }, asset,

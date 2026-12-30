@@ -1627,8 +1627,8 @@ function __f52BlendDrumRaw(buffer, grid, cycleSec, decodedById, drumLevel = 1, d
   if (!grid?.sampleSlots) return buffer;
   const tracks = __f52SampleLanes.filter(
     (lane) =>
-      grid.sampleSlots[lane]?.id &&
-      !grid.sampleSlots[lane]?.muted &&
+      /** @type {Record<string, import('../ts/live/drumMachine').DrumSampleSlot>} */ (grid.sampleSlots)[lane]?.id &&
+      !/** @type {Record<string, import('../ts/live/drumMachine').DrumSampleSlot>} */ (grid.sampleSlots)[lane]?.muted &&
       (grid.laneSteps?.[lane] || []).some((v) => v > 0)
   );
   if (!tracks.length) return buffer;

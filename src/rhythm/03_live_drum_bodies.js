@@ -568,7 +568,7 @@ async function __mlPreviewSharedDrums() {
         if (bridge.previewOwned && bridge.previewToken === token && Number.isFinite(ratio))
           bridge.setPreview(
             "playing",
-            __mlPreviewMarkerIndex(ratio, bars, seg, grid.segmentMarkers)
+            __mlPreviewMarkerIndex(/** @type {number} */ (ratio), bars, seg, grid.segmentMarkers)
           );
       }
     });
