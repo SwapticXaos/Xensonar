@@ -76,15 +76,7 @@ export interface EmiliaInstrument {
   engine: string;
   model: NodalInstrument;
   /** Sliders 0…1, `tone` −1…1. */
-  character: {
-    grit: number;
-    core: number;
-    width: number;
-    tone: number;
-    resonance: number;
-    motion: number;
-    space: number;
-  };
+  character: import('../nodal/emiliaWeave').EmiliaCharacter;
 }
 export interface FieldPlace {
   x: number;

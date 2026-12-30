@@ -12,7 +12,7 @@
    * The instrument of an existing note, edited here and put back. `sourcePreset` = the preset the note had when it was opened;
    * if it has another one by now, nothing is replaced.
    * @param {Xen.NodalInstrument} instrument
-   * @param {{ noteId: string, trackId: string, sourcePreset: string }} target
+   * @param {import('../ts/nodal/soundDesigner').MelodicEditTarget} target
    */
   function nodalUpdateMelodicInstrument(instrument, target) {
     if (!target || !target.noteId || !target.trackId || !target.sourcePreset)

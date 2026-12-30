@@ -5,6 +5,7 @@
    Only one thing sounds in this room. Every new preview therefore stops the others first (`Jd`), and every preview that
    needs time to be prepared looks afterwards whether it is still wanted. */
 
+import type { MelodicProject } from '../runtime/workspaceImport';
 import type { PatternLinksMap, PatternVariantsMap } from '../runtime/melodicWorkspaceArchive';
 import type { DrawnGainProfile, DrawnWarpProfile } from '../runtime/props';
 import type { Ref, SetState } from '../runtime/react';
@@ -115,21 +116,7 @@ export interface GrooveSettings {
 
 /* --- Projects --- */
 
-/** A saved project: the loop, its patterns A/B/C per track, and which of them follow A.
-    The same shape as `MelodicProject` of the workspace import. */
-export interface MelodicProject {
-  id: string;
-  name: string;
-  composer: LoopComposer;
-  patternVariants: PatternVariantsMap;
-  patternLinks: PatternLinksMap;
-  /** 'browserLocal' or 'importedPackage'. */
-  origin?: string;
-  sourcePackageId?: string | null;
-  syncState?: string;
-  contentHash?: string | null;
-  [detail: string]: any;
-}
+export type { MelodicProject } from '../runtime/workspaceImport';
 /** Entry of the list: a saved project or a built-in one. */
 export interface ProjectChoice {
   id: string;
