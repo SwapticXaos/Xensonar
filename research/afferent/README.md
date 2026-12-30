@@ -76,3 +76,31 @@ Danach http://127.0.0.1:3171/Afferent.html öffnen. Für den optionalen Browsert
 1. **Kognition.** Nach einer verblindeten Unterscheidungsprüfung getrennt fragen, ob Personen eine durchgehende Bewegung oder mehrere Stimmen hören. Tonhöhenabstände, Pegel und Ort unabhängig variieren. Die Hörer können räumliche Abfolge auch an Lautheitsmustern erkennen.
 2. **Systemdynamik.** Verteilungen von Laufzeiten und Auslöseraten über Reizorte, Eingangspegel und Kopplung bestimmen. Der Unterschied zwischen einem zentralen Sequencer und dem Netz benötigt eine Gegenprobe mit einem Sequencer, der denselben Verlauf zunächst exakt nachspielt und dann auf eine unerwartete Störung reagieren muss.
 3. **Instrumentenbau.** Die feste Verhältnisskala durch ein Live-Room-Raster ersetzen. Vor einer Integration die Rechenzeit auf Zielhardware und das Verhalten bei rückgekoppelten Mikrointervallen prüfen. Der derzeitige Exportweg führt über WAV. Kein Eingriff in Echtzeitpfade der Desktop-App.
+
+## Versuch 02 · Was geschieht nach einer Störung?
+
+**Prisma → Störung · fester Ablauf**. Zeit 2 s, Bahn 3, Ort 4, Stärke 1,75. Der Zusatzschlag trifft beide hörbaren Resonatoren unmittelbar nach den Auslöseentscheidungen des gerundeten Ticks. Für den festen Ablauf berechnet ein zweiter Körper ohne diesen Schlag die weiteren Entscheidungen. Diese parallele Rechnung liefert exakt die Sequenz, die ein vorab aufgezeichneter, ungestörter Ablauf hätte. Die Netzausgabe verwendet stattdessen ihren eigenen gestörten Zustand. Alle Parameter und äußeren Befehle bleiben gleich.
+
+Beide Versionen teilen dieselbe Verstärkung. Das erhält den gemeinsamen Anfang, kann aber später zu Lautheitsunterschieden führen. Die Differenztaste spielt (Netz − fester Ablauf)/2, einschließlich der gemeinsamen Stille. Der WAV-Export bleibt beim vollständigen Netzsignal, wenn gerade die Differenz läuft.
+
+Bei 44,1 kHz und der genannten Einstellung sind beide Stereosignale bis zur ersten abweichenden Auslösung bei 2,116 s samplegenau gleich. Beide zählen 793 Auslösungen. 92 binäre Ort-Zeit-Werte unterscheiden sich zwischen 2,116 und 4,187 s. Eine Verschiebung kann zwei solche Werte verändern. Der letzte Unterschied der Auslösungen ist kein Maß für das Ende des Nachhalls. Der Startfall wurde gezielt aus acht Bahnen gewählt. Sechs davon zeigten beim gleichen Schlag keine Änderung der Auslöseorte und -zeiten. Bahn 6 zeigte zwei abweichende Werte. Ohne Zusatzschlag oder mit abgeschalteter Rückmeldung muss das Differenzsignal stumm bleiben.
+
+## Versuch 03 · Nachbild
+
+**Nachbild → Ohne Assoziation**. Beim Abspielen lernt das Netz für acht Sekunden relative Beziehungen zwischen Eingaben. Drei vierschrittige Gesten beginnen auf unterschiedlichen Bahnen. Bei 4,56 und 6,08 Sekunden folgt jeweils nur der erste Kontakt. Bei 4,80 Sekunden erscheint die erste ergänzte Bewegung auf Bahn 7, Ort 8. Alle vorangegangenen Samples stimmen mit der Kontrollversion überein. Netz und Kontrolle erzeugen 263 bzw. 182 Auslösungen. Die zusätzlichen Wellen sind keine 81 voneinander unabhängigen Vorhersagen.
+
+Zum Selberspielen zwei oder drei Mal dieselben Orte in derselben Reihenfolge mit kurzen Abständen berühren, dann allein den Anfang an einem entsprechenden Ort einer anderen Bahn spielen. Kurze Pausen unter etwa 750 ms werden mitgelernt. Ausprobieren mit den Tasten 1, 3, 5 und danach 2, 4, 6 bei unverändertem Kontaktort. Die Bahnverschiebung bezieht sich auf den Index im Ring. Sie ist keine musikalische Transposition um ein konstantes Frequenzverhältnis.
+
+Das Modell in memory.ts ist eine kausale Übergangstabelle erster Ordnung. Nur einzelne externe Kontaktaufträge bilden Trainingspaare. Verschiedene gleichzeitige Kontakte unterbrechen das Lernen einer Reihenfolge. Der Schlüssel besteht aus Startposition, relativer Bahnverschiebung modulo acht und Zielposition. Pro neuer Beobachtung werden die bisherigen Gewichte derselben Startposition mit 0,88 multipliziert. Eine Wiederholung braucht ein Gewicht von mindestens 1,6 und 60 % Anteil. Ihr Abstand entspricht dem gerundeten gewichteten Mittel. Bei freiem Kontakt und ausreichendem Antrieb lösen vorhergesagte Kontakte weitere Vorhersagen mit Faktor 0,87 aus, ohne sich selbst zu trainieren. Ein externer Kontakt am Fälligkeitstermin hat Vorrang. Pro Ziel steht nur ein Termin zur Verfügung, der jüngste Auftrag ersetzt den alten. Die Anzeige zählt aktive Vorhersagetermine, auch wenn am selben Ort eine natürliche Front eintrifft. Der Vergleich mit deaktivierter Tabelle misst den Gesamteffekt. Jeder Durchgang beginnt ohne Gedächtnis. Die Tabelle ist eine technische Hypothese und keine Behauptung über Lernvorgänge eines bestimmten Tieres.
+
+## Verdeckte externe Auswertung
+
+Mit `node blind.cjs` entstehen unter build/01 ausschließlich neutrale Dateinamen mit Aufgabe, Eingaben, Ereignisdaten und acht WAV-Dateien. Nur diesen Ordner komprimiert einer frischen Sitzung ohne Repository, bisheriges Gespräch oder Dateipfade übergeben. Rangfolge und Vorhersage sichern. Erst dann build/02.md übergeben. Das Instrument selbst verrät über seine Hilfetexte und seinen Namen die Herkunft. Es gehört nicht zum Blindmaterial.
+
+Auflösung für die Versuchsleitung, vorab nicht mitgeben. 01 und 02 verwenden die Erholung 7 und 8. 03 nutzt den festen Ablauf, 04 das gestörte Netz. 05 lernt, 06 lernt nicht. 07 vertauscht die Positionen, 08 verwendet die ursprüngliche Zuordnung. Ohne externen Vergleich ist die Richtung einer Vertauschung nicht zwangsläufig identifizierbar. Der Aufbau prüft Assoziationen und Erklärungsqualität. Eine korrekte Vermutung zum biologischen Vorbild beweist weder dessen Einzigartigkeit noch die biologische Gültigkeit. Ein stärkerer Test variiert die Zahl der Bahnen und verwendet unabhängige Vergleichsarchitekturen.
+
+### Übergabe an die nächste Session
+
+- Claude kann prüfen, ob eine Bedingung zweiter Ordnung bei mehrdeutigen Gesten die richtige Fortsetzung findet. Kontrollfall mit identischen Einzelübergängen, aber verschiedenen Vorgängern bauen.
+- Gemini kann für dieselben Auslöseprotokolle andere Resonatormodelle erproben und deren Hörbarkeit gegen die räumlich permutierte Bedingung testen.
+- Codex kann die Gegenproben auf mehrere Reizzeiten und Parameterbereiche ausdehnen und die Ergebnisse als Verteilung statt als Einzelbeispiel darstellen.
