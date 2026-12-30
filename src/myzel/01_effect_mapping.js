@@ -330,8 +330,8 @@ const __XenPresetFamilies = (() => {
   });
   return Object.freeze({
     isOpen: (/** @type {string} */ label) => state[label] ?? label === "Latest",
-    set(/** @type {string} */ label, /** @type {boolean} */ open) {
-      state = { ...state, [label]: open };
+    set(/** @type {string[]} */ labels, /** @type {boolean} */ open) {
+      state = { ...state, ...Object.fromEntries(labels.map((label) => [label, open])) };
       try {
         localStorage.setItem(KEY, JSON.stringify(state));
       } catch {}
@@ -455,8 +455,39 @@ function __XenPresetPopover({
       nodes[nodes.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
     }
   };
+  /** One small button beside the search: closes or opens every family of this menu. */
+  const allButton = (/** @type {boolean} */ wanted, /** @type {string} */ name, /** @type {string} */ path) =>
+    u.jsx("button", {
+      type: "button",
+      className: "xen-preset-pop-all",
+      title: name,
+      "aria-label": name,
+      disabled: searching || groups.every((g) => __XenPresetFamilies.isOpen(g.label) === wanted),
+      onKeyDown: walk,
+      onClick: () => {
+        __XenPresetFamilies.set(
+          groups.map((g) => g.label),
+          wanted
+        );
+        redraw((n) => n + 1);
+        // The button has nothing left to do now and cannot keep the focus.
+        searchRef.current?.focus({ preventScroll: true });
+      },
+      children: u.jsx("svg", {
+        viewBox: "0 0 16 16",
+        width: 13,
+        height: 13,
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 1.7,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        "aria-hidden": true,
+        children: u.jsx("path", { d: path })
+      })
+    });
   const toggle = (/** @type {string} */ family, /** @type {boolean} */ wanted, /** @type {HTMLElement} */ title) => {
-    __XenPresetFamilies.set(family, wanted);
+    __XenPresetFamilies.set([family], wanted);
     redraw((n) => n + 1);
     if (!wanted) return;
     // Opened at the lower edge its sounds would be out of sight: bring the title up then.
@@ -507,20 +538,25 @@ function __XenPresetPopover({
             onPointerDown: (e) => e.stopPropagation(),
             onKeyDown: (e) => e.stopPropagation(),
             children: [
-              u.jsx("div", {
+              u.jsxs("div", {
                 className: "xen-preset-pop-search-row",
-                children: u.jsx("input", {
-                  ref: searchRef,
-                  type: "search",
-                  value: query,
-                  placeholder: "Search presets…",
-                  "aria-label": label + " search",
-                  autoComplete: "off",
-                  spellCheck: false,
-                  onChange: (e) => setQuery(e.currentTarget.value),
-                  onKeyDown: key,
-                  onKeyUp: (e) => e.stopPropagation()
-                })
+                children: [
+                  u.jsx("input", {
+                    ref: searchRef,
+                    type: "search",
+                    value: query,
+                    placeholder: "Search presets…",
+                    "aria-label": label + " search",
+                    autoComplete: "off",
+                    spellCheck: false,
+                    onChange: (e) => setQuery(e.currentTarget.value),
+                    onKeyDown: key,
+                    onKeyUp: (e) => e.stopPropagation()
+                  }),
+                  // arrows towards each other, and apart
+                  allButton(false, "Close all families", "M4.5 2.5 8 6l3.5-3.5M4.5 13.5 8 10l3.5 3.5"),
+                  allButton(true, "Open all families", "M4.5 6 8 2.5 11.5 6M4.5 10 8 13.5 11.5 10")
+                ]
               }),
               u.jsx("div", {
                 className: "xen-preset-pop-list",

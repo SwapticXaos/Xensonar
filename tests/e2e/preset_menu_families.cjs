@@ -31,6 +31,12 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
  // keys: down to a family, Enter opens it, down again reaches its first sound
  await title('Psy Lab').focus();await p.keyboard.press('Enter');assert.equal((await state())['Psy Lab'],true);await p.keyboard.press('ArrowDown');assert.equal(await p.evaluate(()=>document.activeElement.getAttribute('role')),'option');
  await close();
+ // both small buttons beside the search: everything open, everything closed (the list of recent sounds too), and nothing to do while searching
+ await open('Wave Starter');const all=n=>menu.getByRole('button',{name:n+' all families',exact:true}),values=async()=>Object.values(await state());
+ await all('Open').click();assert.ok((await values()).every(Boolean),'all open');assert.ok(await all('Open').isDisabled());await shot('families_all_open');
+ await all('Close').click();assert.ok(!(await values()).some(Boolean),'all closed');assert.ok(await all('Close').isDisabled());assert.equal(await menu.getByRole('option').count(),0);await shot('families_all_closed');
+ await p.getByLabel('Wave Starter sound search').fill('Barber');assert.ok(await all('Open').isDisabled()&&await all('Close').isDisabled());await p.getByLabel('Wave Starter sound search').fill('');
+ await title('Psy Lab').click();await close();
  // kept over a reload
  await start();await open('Particles');s=await state();assert.deepEqual(names.filter(n=>s[n]),['Psy Lab'],'the menu comes back as it was left: '+JSON.stringify(s));await close();
  // a menu that opens upwards hangs on its button whatever its height
