@@ -8,7 +8,7 @@ const __XenP36SamplePreviewOwner = (() => {
     const now = Math.max(0, ctx.currentTime),
       end = now + 0.008;
     try {
-      const control = previous.gain.gain;
+      const /** @type {AudioParam} */ control = previous.gain.gain;
       const level = Math.max(1e-5, control.value);
       control.cancelScheduledValues(now);
       control.setValueAtTime(level, now);
@@ -73,6 +73,7 @@ const __XenGranularClock06 = (() => {
       cache.set(key, hit);
       return hit.promise;
     }
+    /** @type {{ promise: Promise<AudioBuffer | null> | null; bytes: number; buffer: AudioBuffer | null }} */
     const entry = { promise: null, bytes: 0, buffer: null };
     entry.promise = (async () => {
       // LIVEPERF01: cold preparation must leave the live note's call stack first.
@@ -155,7 +156,7 @@ const __XenGranularClock06 = (() => {
   }
   return Object.freeze({ available, prepare, readyOrQueue, stats });
 })();
-async function dAe(e) {
+async function dAe(/** @type {import('../ts/live/waveStarterVoice').WaveSampleNote} */ e) {
   const lengthRevision = __xenLiveLengthRevision(e.ctx),
     voiceEpoch = __xenVoiceEpoch(e.ctx);
   const requested = Number.isFinite(e.requestedAtMs ?? NaN) ? Number(e.requestedAtMs) : MS();
@@ -196,7 +197,7 @@ async function dAe(e) {
   let source,
     liveTone = null,
     grainCancel = null;
-  const own = (node) => (nodes.push(node), node);
+  const own = /** @template {AudioNode} Node @param {Node} node */ (node) => (nodes.push(node), node);
   const lease = __xenCreateVoiceLease({
     context: ctx,
     renderer: "manual-pcm",
@@ -242,7 +243,7 @@ async function dAe(e) {
         ? null
         : __XenLiveSampleProfiles.active(e.sampleRole === "keyboard" ? "keyboard" : "waveStarter");
     const exactRate = liveProfile
-      ? baseFreq / (loaded.baseHz > 24 ? loaded.baseHz : 220)
+      ? baseFreq / ((loaded.baseHz ?? 0) > 24 ? /** @type {number} */ (loaded.baseHz) : 220)
       : playback.playbackRate;
     const liveTiming = liveProfile
       ? __xenLiveSampleDuration({
@@ -257,8 +258,8 @@ async function dAe(e) {
     // one-shot/loop policies and their shorter envelopes remain unchanged.
     const previewNaturalSec = loaded.buffer.duration / playback.playbackRate;
     const previewRequestedSec =
-      Number.isFinite(e.previewDurationSec) && e.previewDurationSec > 0
-        ? e.previewDurationSec
+      Number.isFinite(e.previewDurationSec) && /** @type {number} */ (e.previewDurationSec) > 0
+        ? /** @type {number} */ (e.previewDurationSec)
         : previewNaturalSec;
     const liveCap = __XenP36SessionSampleLength.cap(e.sampleRole ?? "wave", e.sampleId);
     const liveDuration = clampNumLo(playback.targetDurationSec, 0.18, 2);
@@ -345,7 +346,7 @@ async function dAe(e) {
     );
     master.gain.exponentialRampToValueAtTime(1e-4, start + duration);
     dry.gain.setValueAtTime(1, start);
-    const holdBus = fixedGranular ? own(ctx.createGain()) : null;
+    const holdBus = /** @type {GainNode} */ (fixedGranular ? own(ctx.createGain()) : null);
     if (holdBus) {
       const shape = Dwe(renderRate, duration),
         overlap = Math.max(1, shape.grainDurOut / shape.grainSpacing);
@@ -511,7 +512,7 @@ async function SAe(e) {
     transfer: o.map((l) => l.buffer)
   };
 }
-function u0(e) {
+function u0(/** @type {{ decision: string; detail: string; pilotReport?: import('../ts/runtime/waveStarterReport').WaveStarterReport | null }} */ e) {
   const t = e.pilotReport ?? xu();
   return {
     version: 1,
@@ -555,7 +556,7 @@ function vAe(e) {
     )
   );
 }
-function GI(e, t) {
+function GI(/** @type {import('../ts/live/waveStarterVoice').SampleVoiceSpec} */ e, /** @type {import('../ts/runtime/waveStarterReport').WaveStarterReport | null | undefined} */ t) {
   return (
     (KW = e),
     (Fp = null),
@@ -625,10 +626,10 @@ async function AAe(e) {
     );
   }
 }
-function $W(e) {
+function $W(/** @type {import('../ts/live/waveStarterVoice').SoundChoice} */ e) {
   return e.kind === "sample";
 }
-function XW(e) {
+function XW(/** @type {import('../ts/live/waveStarterVoice').WaveSampleNote} */ e) {
   return (
     !e.sampleClock04Token &&
       e.primeTokenShadow !== !1 &&
@@ -1118,7 +1119,7 @@ function eq({ baseFreq: e, runtimeVolume: t, isSector: n, preset: r, swellBlend:
     prominence: 0.44 + a * 0.18
   };
 }
-function tq({
+function tq(/** @type {import('../ts/live/waveStarterVoice').WaveRecipe} */ {
   preset: e,
   freq: t,
   volume: n,
@@ -1284,7 +1285,7 @@ const __XenHoldCompositeIntegrity = (() => {
   }
   return { enabled, observe, snapshot };
 })();
-function nq(e) {
+function nq(/** @type {import('../ts/live/waveStarterVoice').WaveComposite} */ e) {
   const t = tq(e),
     hs = e.holdSession;
   // ARP-HOLD-01: an overtone arpeggio no longer forces the main loop. At the first note of a held key its tones are played at once
@@ -1327,19 +1328,19 @@ function nq(e) {
   // first `cap` tones is complete for that plan, so the hold clock repeats the very note the main loop would play. Any other gap
   // (a tone inside the cap refused) stays incomplete and keeps the main loop as owner, as before.
   const cap =
-    Number.isInteger(e.voiceCap) && e.voiceCap > 0
-      ? Math.min(t.tones.length, e.voiceCap)
+    Number.isInteger(e.voiceCap) && /** @type {number} */ (e.voiceCap) > 0
+      ? Math.min(t.tones.length, /** @type {number} */ (e.voiceCap))
       : t.tones.length;
   const incomplete = n < cap || (firstMissing >= 0 && firstMissing < cap);
   // A resident replay built from a partially admitted attack would repeat an
   // incomplete instrument indefinitely. Leave the fallback as owner instead.
   const arpRun =
     arpHold && n > 0 && !incomplete
-      ? e.callbacks.playOvertoneArpNow(
-          t.overtoneArp.baseFreq,
-          t.overtoneArp.volume,
-          [...t.overtoneArp.activeMix],
-          t.overtoneArp.isSector,
+      ? /** @type {any} */ (e.callbacks).playOvertoneArpNow(
+          /** @type {any} */ (t.overtoneArp).baseFreq,
+          /** @type {any} */ (t.overtoneArp).volume,
+          [.../** @type {any} */ (t.overtoneArp).activeMix],
+          /** @type {any} */ (t.overtoneArp).isSector,
           hs
         )
       : "none";
@@ -1390,7 +1391,7 @@ const PAe = "__XENSONAR_WAVE_STARTER_VOICE_SPEC_FAILOVER_CONTRACT__",
 let Z2 = 0,
   ek = 0,
   DAe = 0;
-function OAe(e) {
+function OAe(/** @type {Xen.WaveAttackOptions | null | undefined} */ e) {
   return e?.synthWorkletFailoverCandidate || e?.sampleWorkletFailoverCandidate
     ? "failover"
     : e?.fromDeferredSlot && e.microOrchestrated
@@ -1399,7 +1400,8 @@ function OAe(e) {
         ? "deferred"
         : "direct";
 }
-function _Ae(e) {
+/** @returns {Xen.WaveVoiceSpec} */
+function _Ae(/** @type {any} */ e) {
   const t = e.createdAtMs ?? clockMs(),
     n = {
       version: 1,
@@ -1459,7 +1461,7 @@ function _Ae(e) {
         workletFailoverParity: "synth-parameter-spec-ready"
       };
 }
-function zAe(e) {
+function zAe(/** @type {{ spec: Xen.WaveVoiceSpec; workletSpecMirrorAcceptedCount?: number }} */ e) {
   e.spec.kind === "synth" ? (Z2 += 1) : (ek += 1);
   const t = Z2 > 0 && ek > 0,
     n = e.workletSpecMirrorAcceptedCount ?? 0,
@@ -1512,7 +1514,7 @@ let rq = 0,
 function HAe(e) {
   return e === "sine" || e === "square" || e === "sawtooth" || e === "triangle" ? e : "triangle";
 }
-function D1(e) {
+function D1(/** @type {import('../ts/live/waveStarterVoice').CoreTone} */ e) {
   return {
     frequencyHz: clampFinite(e.frequencyHz, 10, 24e3),
     delaySec: clampFinite(e.delaySec, 0, 0.2),
@@ -1521,11 +1523,11 @@ function D1(e) {
     gain: clampFinite(e.gain, 0, 1.4),
     resonance: clampFinite(e.resonance, 0.2, 8),
     cutoffHz: clampFinite(e.cutoffHz, 120, 12e3),
-    prominence: clampFinite(e.prominence, 0, 2),
+    prominence: clampFinite(/** @type {number} */ (e.prominence), 0, 2),
     source: e.source
   };
 }
-function oq(e) {
+function oq(/** @type {import('../ts/live/waveStarterVoice').SynthVoiceSpec} */ e) {
   const t = [];
   for (const o of gL(e.presetId, { isSector: e.isSector }))
     t.push(
@@ -1626,7 +1628,7 @@ function oq(e) {
     mainThreadBodyExciterNotDuplicated: !0
   };
 }
-function iq(e) {
+function iq(/** @type {{ decision: string; detail: string; pilotReport?: import('../ts/runtime/waveStarterReport').WaveStarterReport | null }} */ e) {
   const t = e.pilotReport ?? null;
   return {
     version: 1,
@@ -1656,7 +1658,7 @@ function iq(e) {
 function sq(e) {
   return (typeof window < "u" && (window[jAe] = e), e);
 }
-function lq(e, t) {
+function lq(/** @type {import('../ts/live/waveStarterVoice').SynthCandidate} */ e, /** @type {import('../ts/runtime/waveStarterReport').WaveStarterReport} */ t) {
   return (
     (rq += 1),
     (JA = e),
@@ -1671,7 +1673,7 @@ function lq(e, t) {
     )
   );
 }
-function HI(e, t) {
+function HI(/** @type {import('../ts/live/waveStarterVoice').SampleVoiceSpec} */ e, /** @type {import('../ts/runtime/waveStarterReport').WaveStarterReport | null | undefined} */ t) {
   return (
     (aq += 1),
     (bL = e),
@@ -1691,7 +1693,7 @@ let cq = 0,
   dq = 0,
   ZA = null,
   yL = null;
-function SL(e) {
+function SL(/** @type {{ decision: string; detail: string; pilotReport?: import('../ts/runtime/waveStarterReport').WaveStarterReport | null }} */ e) {
   const t = e.pilotReport;
   return {
     version: 1,
@@ -1729,7 +1731,7 @@ function SL(e) {
 function vL(e) {
   return (typeof window < "u" && (window[VAe] = e), e);
 }
-function mq(e) {
+function mq(/** @type {import('../ts/live/waveStarterVoice').SampleVoiceSpec} */ e) {
   return {
     version: 1,
     candidateKind: "wave-starter-sample-failover-candidate",
@@ -1769,7 +1771,7 @@ function mq(e) {
     legacyPathSuppressedBecauseLaneWouldDrop: !0
   };
 }
-function pq(e, t) {
+function pq(/** @type {import('../ts/live/waveStarterVoice').SampleCandidate} */ e, /** @type {import('../ts/runtime/waveStarterReport').WaveStarterReport} */ t) {
   return (
     (cq += 1),
     (ZA = e),
@@ -1783,7 +1785,7 @@ function pq(e, t) {
     )
   );
 }
-function WAe(e, t) {
+function WAe(/** @type {import('../ts/live/waveStarterVoice').SampleVoiceSpec} */ e, /** @type {import('../ts/runtime/waveStarterReport').WaveStarterReport | null | undefined} */ t) {
   return (
     (uq += 1),
     (yL = e),
@@ -1797,7 +1799,7 @@ function WAe(e, t) {
     )
   );
 }
-function VI(e, t) {
+function VI(/** @type {import('../ts/live/waveStarterVoice').SampleVoiceSpec} */ e, /** @type {import('../ts/runtime/waveStarterReport').WaveStarterReport | null | undefined} */ t) {
   return (
     (dq += 1),
     (yL = e),
@@ -1843,7 +1845,7 @@ function $Ae(e) {
                 ? (Xc.dropWorkletNotReady += 1)
                 : e === "drop-invalid-kind" && (Xc.dropInvalidKind += 1);
 }
-function YAe(e) {
+function YAe(/** @type {{ voiceSpec: Xen.WaveVoiceSpec; options: Xen.WaveAttackOptions | null | undefined; pilotSnapshot: import('../ts/runtime/waveStarterReport').WaveStarterReport | null; nowMs?: number; maxLateMs?: number }} */ e) {
   const t = e.voiceSpec,
     n = e.options,
     r = e.pilotSnapshot ?? null,
@@ -2110,13 +2112,13 @@ function YAe(e) {
           "Failover decision gate could not inspect a WaveStarter VoiceSpec; event is not eligible for Worklet failover."
       };
 }
-function JAe(e) {
+function JAe(/** @type {{ voiceSpec: Xen.WaveVoiceSpec; options: Xen.WaveAttackOptions | null | undefined; pilotSnapshot: import('../ts/runtime/waveStarterReport').WaveStarterReport | null; nowMs?: number; maxLateMs?: number }} */ e) {
   const t = YAe(e);
   $Ae(t.decision);
   const n = { ...t, generatedAtIso: new Date().toISOString(), counters: { ...Xc } };
   return (typeof window < "u" && (window[qAe] = n), n);
 }
-function AL(e) {
+function AL(/** @type {import('../ts/live/waveStarterVoice').WaveSendDevices} */ e) {
   if (e.essentialWaveOnly) return;
   const mask = e.activeMask ?? 63;
   if (mask & 1) e.ensureCollectiveMemoryFx(e.ctx);
@@ -2127,8 +2129,8 @@ function AL(e) {
   if (mask & 32) e.ensureMyzelPostFxRouter(e.ctx);
 }
 const is = (e) => (aw(e) ? e : null),
-  M8 = new WeakMap();
-function ZAe(e, t) {
+  M8 = /** @type {WeakMap<BaseAudioContext, any>} */ (new WeakMap());
+function ZAe(/** @type {import('../ts/live/waveStarterVoice').WaveSendRequest} */ e, /** @type {import('../ts/live/waveStarterVoice').WaveSendRequest} */ t) {
   return (
     e.essentialWaveOnly === t.essentialWaveOnly &&
     e.enterHoldPsyFxEnabled === t.enterHoldPsyFxEnabled &&
@@ -2141,7 +2143,7 @@ function ZAe(e, t) {
     e.myzelPostFxWaves === is(t.myzelPostFxWaves)
   );
 }
-function xL(e) {
+function xL(/** @type {import('../ts/live/waveStarterVoice').WaveSendRequest} */ e) {
   const t = M8.get(e.ctx);
   if (t && ZAe(t, e)) return t.catalog;
   const n = e.essentialWaveOnly

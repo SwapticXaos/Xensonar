@@ -415,7 +415,7 @@ test('audio-visual sync contracts are wired across WaveEditor, Forge Loop player
   // 2) Forge Loop player checks __specStateKey and listens for live spectral preview updates
   assert.match(forgeUiSrc, /const\s+sk\s*=\s*t\?\.__specStateKey\s*\|\|\s*['"]['"]/, '__xenRawLoopBuffer must read __specStateKey');
   assert.match(forgeUiSrc, /hit\.stateKey\s*===\s*sk/, '__xenRawLoopBuffer must key by stateKey');
-  assert.match(forgeUiSrc, /refreshLoopAssetLive\s*=\s*function/, 'Forge loop controller must implement refreshLoopAssetLive');
+  assert.match(forgeUiSrc, /class SeamlessLoopPlayer extends I6e[\s\S]*?\n  refreshLoopAssetLive\(/, 'Forge loop controller must implement refreshLoopAssetLive');
   assert.match(forgeUiSrc, /xensonar:spectral-preview-updated/, 'Forge loop controller must subscribe to spectral-preview-updated');
 
   // 3) Lab room playLoop / playOnceFrom / toggleLoop await __XenSpectralPaint.ensureRendered

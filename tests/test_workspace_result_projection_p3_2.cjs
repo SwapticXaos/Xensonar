@@ -33,9 +33,9 @@ assert.throws(()=>api.library('unknown',fixture),/unknown|phase|library/i);
 assert.throws(()=>api.library('material',{importedCount:1}),/importedIdMap|touchedIds|size/i);
 assert.equal(api.tail({settingsCount:0,summary:'0 imported',donor:null,forge:null,forgeApplied:false}),' · 0 imported');
 assert.equal(api.tail({settingsCount:2,summary:'done',donor:{donorCount:1,workspaceCount:2,audioImported:3},forge:{workspaceCount:4,audioImported:5,activeWorkspaceImported:true},forgeApplied:false}),
-  ' · Global sound and mix settings will be active after reload · done · 1 donors · 2 material recordings · 3 raw audio assets restored · 4 Forge-Experimentstände · 5 Forge-Audio-Assets · reopen Forge to activate');
+  ' · Global sound and mix settings will be active after reload · done · 1 donors · 2 material recordings · 3 raw audio assets restored · 4 Forge experiment states · 5 Forge audio assets · reopen Forge to activate');
 assert.equal(api.tail({settingsCount:0,summary:'x',donor:null,forge:{workspaceCount:0,audioImported:0,activeWorkspaceImported:true},forgeApplied:true}),
-  ' · x · 0 Forge-Experimentstände · 0 Forge-Audio-Assets · active Forge workspace restored');
+  ' · x · 0 Forge experiment states · 0 Forge audio assets · active Forge workspace restored');
 const segments={sample:'<s>',grid:'<g>',material:'<m>',bass:'<b>',drums:'<d>',forgeProjects:'<fp>',forgeStamps:'<fs>',forgeWorkspaces:'<fw>',nodal:'<n>',mirror:'<mir>',rootFollow:'<rf>'};
 const common='2 samples · 3 projects <s><g><m><b><d><fp><fs><fw><n><mir><rf>. · END';
 assert.equal(api.status({mode:'merge',sampleCount:2,projectCount:3,segments,tail:' · END'}),`Workspace Package added additively: 2 samples · 3 projects added <s><g><m><b><d><fp><fs><fw><n><mir><rf>. · END`);

@@ -75,7 +75,7 @@ function __createF341Recipe(catalog, normalizeSustainWindows) {
             } : {}
         };
     }
-    function sourceKey(source) {
+    function sourceKey(/** @type {Xen.SourceAsset} */ source) {
         if (!source) return null;
         const pcm = source.monoSamples ?? source.leftSamples ?? [], stride = Math.max(1, Math.floor(pcm.length / 128));
         let hash = 2166136261;

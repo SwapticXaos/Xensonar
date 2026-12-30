@@ -6,9 +6,9 @@ const MYZEL_G_ORGANS=Object.freeze({resonator:'resonator',formant_filter:'forman
   wavefolder:'wavefolder',sub_harmonic:'sub_harmonic',shimmer_delay:'shimmer_delay',comb_filter:'comb_filter',
   grain_blur:'grain_blur',drive:'drive',chorus:'chorus',bitcrusher:'bitcrusher'});
 // NODAL-GATE-01: the gate's sound. A sweep asked for before the engine exists waits (briefly) for its creation.
-let myzelGLive=null,myzelGGatePending=null;
-function myzelGGateApply(g,hold,ramp){
-  const f=g.gateLp.frequency,t=g.ctx.currentTime;
+let myzelGLive=/** @type {import('../ts/live/myzelSound').MyzelEngine | null} */ (null),myzelGGatePending=/** @type {{ hold: number; ramp: number; at: number } | null} */ (null);
+function myzelGGateApply(/** @type {import('../ts/live/myzelSound').MyzelEngine} */ g,hold,ramp){
+  const /** @type {AudioParam} */ f=g.gateLp.frequency,t=g.ctx.currentTime;
   f.cancelScheduledValues(t);f.setValueAtTime(180,t);if(hold>0)f.setValueAtTime(180,t+hold);
   f.exponentialRampToValueAtTime(g.ctx.sampleRate/2,t+hold+ramp);
 }
@@ -17,11 +17,11 @@ function myzelGGateApply(g,hold,ramp){
    from 2.7 s the level fades to zero, gone exactly when the centre closes (3.7 s). Starts slightly ahead of ctx.currentTime (it is behind the render position, a ramp "now" would jump). */
 function myzelGGateClose(total=3.8){
   const g=myzelGLive;if(!g||g.disposed)return false;
-  const k=total/3.8,f=g.gateLp.frequency,t=g.ctx.currentTime+.03,ny=g.ctx.sampleRate/2,v=Math.max(180,Math.min(ny,f.value));
+  const k=total/3.8,/** @type {AudioParam} */ f=g.gateLp.frequency,t=g.ctx.currentTime+.03,ny=g.ctx.sampleRate/2,v=Math.max(180,Math.min(ny,f.value));
   f.cancelScheduledValues(t);f.setValueAtTime(v,t);
   let last=v;
   for(const [at,hz] of [[.5,9000],[1.5,2600],[2.5,650],[3.2,230],[3.7,150]]){const target=Math.min(last,hz);f.exponentialRampToValueAtTime(Math.max(100,target),t+at*k);last=target;}
-  if(g.gateGain){const a=g.gateGain.gain;a.cancelScheduledValues(t);a.setValueAtTime(1,t+2.7*k);a.linearRampToValueAtTime(0,t+3.7*k);}
+  if(g.gateGain){const /** @type {AudioParam} */ a=g.gateGain.gain;a.cancelScheduledValues(t);a.setValueAtTime(1,t+2.7*k);a.linearRampToValueAtTime(0,t+3.7*k);}
   return true;
 }
 /* NODAL-GATE-03: closing again while the gate is still opening: the gate "goes mad". The low-pass jumps between muffled and bright, the level stutters (short gaps, 5 ms edges),
@@ -30,10 +30,10 @@ const __myzelGlitchLp=[[0,1800],[.12,9000],[.2,400],[.3,5200],[.42,260],[.5,7000
 const __myzelGlitchGaps=[[.2,.26],[.42,.5],[.9,1],[1.2,1.28],[1.55,1.7],[1.85,1.9]];
 function myzelGGateGlitch(total=2.4){
   const g=myzelGLive;if(!g||g.disposed)return false;
-  const k=total/2.4,f=g.gateLp.frequency,t=g.ctx.currentTime+.03,ny=g.ctx.sampleRate/2;
+  const k=total/2.4,/** @type {AudioParam} */ f=g.gateLp.frequency,t=g.ctx.currentTime+.03,ny=g.ctx.sampleRate/2;
   f.cancelScheduledValues(t);f.setValueAtTime(Math.max(180,Math.min(ny,f.value)),t);
   for(const [at,hz] of __myzelGlitchLp)f.setValueAtTime(Math.min(ny,hz),t+.01+at*k);
-  if(g.gateGain){const a=g.gateGain.gain;a.cancelScheduledValues(t);a.setValueAtTime(1,t);
+  if(g.gateGain){const /** @type {AudioParam} */ a=g.gateGain.gain;a.cancelScheduledValues(t);a.setValueAtTime(1,t);
     for(const [s,e] of __myzelGlitchGaps){a.setValueAtTime(1,t+s*k-.005);a.linearRampToValueAtTime(0,t+s*k);a.setValueAtTime(0,t+e*k-.005);a.linearRampToValueAtTime(1,t+e*k);}
     a.setValueAtTime(1,t+2*k);a.linearRampToValueAtTime(0,t+2.3*k);}
   return true;
@@ -42,11 +42,11 @@ function myzelGGateSweep(hold=0,ramp=3.4){
   if(myzelGLive&&!myzelGLive.disposed){myzelGGateApply(myzelGLive,hold,ramp);myzelGGatePending=null;return;}
   myzelGGatePending={hold,ramp,at:performance.now()};
 }
-function myzelGCreate(ctx,refs,destination){
+function myzelGCreate(/** @type {BaseAudioContext} */ ctx,/** @type {{ __myzelG?: import('../ts/live/myzelSound').MyzelEngine; [own: string]: any }} */ refs,/** @type {AudioNode} */ destination){
   if(refs.__myzelG?.ctx===ctx&&!refs.__myzelG.disposed)return refs;
   refs.__myzelG?.dispose();
-  const nodes=[],sources=[];
-  const own=n=>(nodes.push(n),n);
+  const nodes=/** @type {AudioNode[]} */ ([]),sources=/** @type {AudioScheduledSourceNode[]} */ ([]);
+  const own=/** @template {AudioNode} Node @param {Node} n */ n=>(nodes.push(n),n);
   const gain=v=>{let n=own(ctx.createGain());n.gain.value=v;return n;};
   const osc=(type)=>{let n=own(ctx.createOscillator());n.type=type;sources.push(n);return n;};
   const output=gain(0), hp=own(ctx.createBiquadFilter()), compressor=own(ctx.createDynamicsCompressor());
@@ -62,13 +62,14 @@ function myzelGCreate(ctx,refs,destination){
   const fallbackGain=gain(.54),fallFilter=own(ctx.createBiquadFilter());
   fallFilter.type='lowpass';fallFilter.frequency.value=1900;fallFilter.Q.value=.64;
   fallbackGain.connect(fallFilter);fallFilter.connect(output);
-  const voices=[['triangle',1,0],['triangle',1,0],['triangle',1,0],['sine',1,0]].map(([type,ratio,level])=>{
+  const voices=/** @type {import('../ts/live/myzelSound').FallbackVoice[]} */ ([['triangle',1,0],['triangle',1,0],['triangle',1,0],['sine',1,0]].map(([type,ratio,level])=>{
     const oscillator=osc(type),amp=gain(level);oscillator.connect(amp);amp.connect(fallbackGain);return {type,oscillator,amp,ratio};
-  });
+  }));
+  /** @type {import('../ts/live/myzelSound').MyzelEngine} */
   const engine={ctx,output,gateLp,gateGain,fallFilter,fallbackGain,voices,nodes,sources,disposed:false,
     history:[],candidate:null,candidateSince:0,lastUpdate:ctx.currentTime,lastMessage:-Infinity,
-    worklet:null,lastControls:null,error:null,active:false,
-    fallbackRunning:true,fallbackParkTimer:null,fallbackWake:null,workletFailed:false,
+    /** @type {any} */ worklet:null,lastControls:null,error:null,active:false,
+    fallbackRunning:true,fallbackParkTimer:/** @type {number | null} */ (null),fallbackWake:/** @type {(() => void) | null} */ (null),workletFailed:false,
     // Reuse fixed target arrays even while the fallback is parked: a processor
     // fault can rehydrate the correct current pitch and gain without a UI event.
     fallbackPitches:[0,0,0,0],fallbackLevels:[0,0,0,0],
@@ -88,7 +89,7 @@ function myzelGCreate(ctx,refs,destination){
         if(ctx.state!=='running'){
           this.fallbackWake=()=>{
             if(ctx.state!=='running')return;
-            ctx.removeEventListener?.('statechange',this.fallbackWake);this.fallbackWake=null;
+            ctx.removeEventListener?.('statechange',/** @type {() => void} */ (this.fallbackWake));this.fallbackWake=null;
             this.fallbackParkTimer=setTimeout(retire,Math.max(20,(retireAt-ctx.currentTime)*1000));
           };
           ctx.addEventListener?.('statechange',this.fallbackWake);
@@ -139,13 +140,13 @@ function myzelGCreate(ctx,refs,destination){
   refs.__myzelG=engine;myzelGLive=engine;
   if(myzelGGatePending&&performance.now()-myzelGGatePending.at<4000)myzelGGateApply(engine,myzelGGatePending.hold,myzelGGatePending.ramp);
   myzelGGatePending=null;
-  for(const v of voices)v.oscillator.start();
+  for(const v of voices)/** @type {OscillatorNode} */ (v.oscillator).start();
   engine.ready=myzelGPrepareWorklet(engine).catch(err=>{
     engine.error=String(err?.message??err);console.warn('[myzel-g2] AudioWorklet fallback:',engine.error);return false;
   });
   return refs;
 }
-function myzelGGesture(engine, s, now, dt, couplingEnabled, frame, decay=.72) {
+function myzelGGesture(/** @type {import('../ts/live/myzelSound').MyzelEngine} */ engine, /** @type {import('../ts/live/myzelSound').FieldSnapshot} */ s, now, dt, couplingEnabled, /** @type {import('../ts/live/myzelSound').SpatialFrame} */ frame, decay=.72) {
   const c=myzelGClamp, memoryScale=.3+c(decay)*1.2;
   frame=frame||myzelGSpatialFrame(s,220);
   const fallbackType=s.myzelNearestIsCustomResident?null:(s.myzelNearestModuleTypes||[]).find(t=>MYZEL_G_ORGANS[t]);
@@ -158,23 +159,23 @@ function myzelGGesture(engine, s, now, dt, couplingEnabled, frame, decay=.72) {
   const candidate=current&&best?.id!==current.id&&best.weight<current.weight*1.16?current:best;
   const contact=couplingEnabled?c(candidate?.weight??(hasSpatial?0:fallback.weight)):0;
   if(!couplingEnabled){engine.history.length=0;engine.candidate=null;return {stages:[],contact:0};}
-  if(candidate?.id&&MYZEL_G_ORGANS[candidate.type]&&contact>.12){
+  if(candidate?.id&&MYZEL_G_ORGANS[/** @type {string} */ (candidate.type)]&&contact>.12){
     if(newest?.key===candidate.id){Object.assign(newest,candidate,{key:candidate.id,touched:now,power:contact});engine.candidate=null;}
     else if(engine.candidate!==candidate.id){engine.candidate=candidate.id;engine.candidateSince=now;}
     else if(now-engine.candidateSince>=(engine.history.length?.105:0)){
       engine.history=engine.history.filter(n=>n.key!==candidate.id);
-      engine.history.push({...candidate,key:candidate.id,touched:now,power:contact});
+      engine.history.push(/** @type {import('../ts/live/myzelSound').OrganContact} */ ({...candidate,key:candidate.id,touched:now,power:contact}));
       engine.history=engine.history.slice(-3);engine.candidate=null;
     }
   }else engine.candidate=null;
   // Deleted or muted original organs leave the audible route by the same crossfade.
-  if(hasSpatial)engine.history=engine.history.filter(h=>{const node=s.myzelAudioNodes.find(n=>String(n.id)===h.key);return node&&!node.muted&&!node.isCustomResident;});
+  if(hasSpatial)engine.history=engine.history.filter(h=>{const node=/** @type {import('../ts/live/myzelSound').FieldNode[]} */ (s.myzelAudioNodes).find(n=>String(n.id)===h.key);return node&&!node.muted&&!node.isCustomResident;});
   // Old organs follow live node edits as well; drag does not recreate their DSP state.
   for(const h of engine.history){const node=(s.myzelAudioNodes||[]).find(n=>String(n.id)===h.key);
     if(node){h.type=node.config?.modules?.[0]?.type??h.type;h.frequency=node.frequency;h.x=c(node.x/(s.myzelAudioWidth||1000));h.y=c(node.y/(s.myzelAudioHeight||600));
       h.memory=.28+h.y*2.8;h.amount=c(node.config?.modules?.[0]?.intensity??h.amount);}}
   engine.history=engine.history.filter(n=>now-n.touched<Math.max(.9,(n.memory??1.7)*memoryScale*2.5)).slice(-3);
-  const stages=engine.history.map(n=>{
+  const stages=engine.history.map(/** @returns {import('../ts/live/myzelSound').MyzelStage} */ n=>{
     const age=Math.max(0,now-n.touched),tail=(n.memory??1.7)*memoryScale;
     const weight=Math.exp(-age/tail)*c(n.power);
     return {id:n.key,type:n.type,frequency:c(n.frequency,35,8000),strength:c(weight*(.45+c(n.amount)*.5)),
@@ -182,11 +183,11 @@ function myzelGGesture(engine, s, now, dt, couplingEnabled, frame, decay=.72) {
   });
   return {stages,contact};
 }
-function myzelGUpdate(ctx,refs,request){
+function myzelGUpdate(/** @type {BaseAudioContext} */ ctx,/** @type {{ __myzelG?: import('../ts/live/myzelSound').MyzelEngine; [own: string]: any }} */ refs,/** @type {import('../ts/live/myzelSound').MyzelRequest} */ request){
   const g=refs.__myzelG;if(!g||g.ctx!==ctx||g.disposed)return;
   const now=ctx.currentTime,c=myzelGClamp,dt=c(now-g.lastUpdate,0,.25);g.lastUpdate=now;
   const active=!!(request.enabled&&request.mode==='installation'&&request.audible!==false);
-  const set=(param,value,seconds=.08)=>param.setTargetAtTime(value,now,seconds);
+  const set=(/** @type {AudioParam} */ param,value,seconds=.08)=>param.setTargetAtTime(value,now,seconds);
   if(!active){
     if(g.active){g.active=false;set(g.output.gain,0,.06);g.history.length=0;g.candidate=null;g.gestureEnergy=0;
       g.ballToneState={};g.lastControls={active:0,rootLevel:0,ballLevel:0,nodeLevel:0,ballToneLevel:0,ballToneHz:0,ballToneGate:0,webLevel:0,stages:[]};g.worklet?.port.postMessage(g.lastControls);}
@@ -211,7 +212,7 @@ function myzelGUpdate(ctx,refs,request){
   const motion=c((s.myceliumBallSpeed??0)/13),delta=Math.max(0,contact-(g.previousContact??0));g.previousContact=contact;
   const step=Math.max(.03,now-(g.lastMessage>0?g.lastMessage:now-.03));
   const gestureGoal=c(motion*.85+delta*3.5);
-  g.gestureEnergy=gestureGoal+(g.gestureEnergy-gestureGoal)*Math.exp(-step/(.18+frame.retention*.8));
+  g.gestureEnergy=gestureGoal+(/** @type {number} */ (g.gestureEnergy)-gestureGoal)*Math.exp(-step/(.18+frame.retention*.8));
   const tone=frame.tone,neighbour=frame.neighbour;
   const hasSpatial=Array.isArray(s.myzelAudioNodes);
   const presence=request.couplingEnabled?c(tone?.weight??(hasSpatial?0:contact)):0;
@@ -238,7 +239,7 @@ function myzelGUpdate(ctx,refs,request){
   levels[2]=nodeLevel*presence*.08;levels[3]=nodeLevel*c(neighbour?.weight??0)*.04;
   if(g.fallbackRunning){
     set(g.fallFilter.frequency,c(frequency*(2+frame.openness*5),150,8500),.1);
-    g.voices.forEach((v,i)=>{set(v.oscillator.frequency,pitches[i],.065);set(v.amp.gain,levels[i],.065);});
+    g.voices.forEach((v,i)=>{set(/** @type {OscillatorNode} */ (v.oscillator).frequency,pitches[i],.065);set(/** @type {GainNode} */ (v.amp).gain,levels[i],.065);});
   }
   g.lastControls=controls;g.worklet?.port.postMessage(controls);g.lastMessage=now;
   refs.activeNodeLabel=s.nearestNodeLabel??null;refs.activeNodeKey=s.nearestNodeId??null;refs.activeNodeFreq=frequency;

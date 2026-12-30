@@ -27,7 +27,8 @@ function __mlCustomList() {
   if (text===__mlCustomStoredText) return __mlCustomStoredEntries;
   let entries;
   try{entries=JSON.parse(text);}catch{return [];}
-  if (!Array.isArray(entries)||entries.length>48) throw Error('Invalid custom instrument library');
+  // More than 48 are read all the same (an additive package import can bring them); only saving another one stops there.
+  if (!Array.isArray(entries)) throw Error('Invalid custom instrument library');
   const seen=new Set();
   const next=entries.map(entry=>{
     if (!__mlCustomId(entry?.id)||seen.has(entry.id)) throw Error('Invalid custom instrument identity');
@@ -37,13 +38,13 @@ function __mlCustomList() {
   __mlCustomStoredText=text;__mlCustomStoredEntries=next;
   return next;
 }
-function __mlCustomFind(id, composer) {
+function __mlCustomFind(id, /** @type {Xen.LoopComposer} */ composer) {
   if (!__mlCustomId(id)) return null;
   const embedded=composer?.customInstruments?.[id];
   if (embedded) return embedded;
   return __mlCustomList().find(entry=>entry.id===id)?.instrument??null;
 }
-function __mlCustomSourceFields(composer) {
+function __mlCustomSourceFields(/** @type {Xen.LoopComposer} */ composer) {
   if (!composer.customInstruments) return {};
   const entries=Object.entries(composer.customInstruments);
   if (entries.length>48) throw Error('Too many custom instrument snapshots');
@@ -76,7 +77,7 @@ function __mlCarrierSliceField(field,startRatio,durationRatio,id){
  if(!field)return null;
  const normalized=Zr(field);if(!normalized.enabled||normalized.bypassed)return normalized;
  const slots={};
- for(const target of ['dynamic-fade','pitch-elastic']){
+ for(const target of /** @type {const} */ (['dynamic-fade','pitch-elastic'])){
   const selected=$p(normalized,target),curve=gc(selected,512).resolved;
   const values=Array.from({length:512},(_,index)=>u6(selected,startRatio+durationRatio*index/511,curve));
   slots[target]={edgeHandles:{left:values[0],right:values[511]},deformation:{resolution:512,curve:values,interior:[...values],xOffsets:new Array(512).fill(0),smoothing:0}};
@@ -108,6 +109,7 @@ function __mlResolveCarrierRequest(request){
  });
  return {...request,composer:{...composer,notes},...(selectedField?{noteId:null,trackIds:[selected.trackId]}:{})};
 }
+/** Replaces custom instruments by what they are made of. @template {Xen.RenderRequest} Request @param {Request} request @returns {Request} */
 function __mlResolveCustomRequest(request) {
   request=__mlResolveCarrierRequest(request);
   const composer=request.composer;

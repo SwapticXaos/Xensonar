@@ -1,4 +1,4 @@
-function bge({
+function bge(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
   nParamsUI: e,
   getCurrentMaterialLoopId: t,
   getCurrentMaterialLoopActive: n,
@@ -66,7 +66,7 @@ function bge({
     [r]
   );
   const R = P.useCallback(
-    async (entryId = null, options = null) => {
+    async (entryId = null, /** @type {Record<string, any> | null} */ options = null) => {
       const requested = typeof entryId === "string" ? entryId : null,
         inherited = A.current;
       if (inherited) {
@@ -386,7 +386,7 @@ function __xenParallelMaterialRuntime(
   },
   secondaryIds
 ) {
-  const voices = P.useRef(new Map());
+  const voices = P.useRef(/** @type {Map<string, import('../ts/live/materialPlayer').MaterialLayer>} */ (new Map()));
   const list = secondaryIds.length
     ? __xenMaterialPolyPlan(bs().entries, primaryEntry?.id, secondaryIds)
     : [];
@@ -432,7 +432,7 @@ function __xenParallelMaterialRuntime(
         __xenLRF5MaterialCancelPending(record.refs);
         $fe({
           ctx,
-          entry: wanted.get(id).entry,
+          entry: /** @type {{ entry: any }} */ (wanted.get(id)).entry,
           quantizeBpm: bpm,
           timeMode,
           volume: headroom * __XenMaterialVoiceMix.get(id, voiceMix).volume,
@@ -463,7 +463,7 @@ function __xenParallelMaterialRuntime(
         __xenLRF5MaterialCancelPending(record.refs);
         $fe({
           ctx,
-          entry: wanted.get(id).entry,
+          entry: /** @type {{ entry: any }} */ (wanted.get(id)).entry,
           quantizeBpm: bpm,
           timeMode,
           volume: headroom * __XenMaterialVoiceMix.get(id, voiceMix).volume,
@@ -512,7 +512,7 @@ function __xenParallelMaterialRuntime(
       };
       preservedTimelines.delete(id);
       refs.__f35639MaterialVolume = headroom * __XenMaterialVoiceMix.get(id, voiceMix).volume;
-      const record = {
+      const /** @type {import('../ts/live/materialPlayer').MaterialLayer} */ record = {
         ctx,
         bpm,
         timeMode,
@@ -566,7 +566,7 @@ function __xenParallelMaterialRuntime(
     pitchRevision
   ]);
 }
-function Sge(e) {
+function Sge(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const editRevision = P.useSyncExternalStore(
     __XenRackLiveBarEdits.subscribe,
     __XenRackLiveBarEdits.revision,
@@ -597,7 +597,7 @@ function Sge(e) {
     : [];
   const headroom = 1 / Math.sqrt(1 + valid.length);
   __XenMaterialLivePhase.setHeadroom(headroom);
-  Jfe({ ...e, parallelHeadroom: headroom, primaryMuted: primaryOff, voiceMix });
+  Jfe(/** @type {any} */ ({ ...e, parallelHeadroom: headroom, primaryMuted: primaryOff, voiceMix }));
   __xenParallelMaterialRuntime(
     {
       audioCtx: e.audioCtx,
@@ -657,6 +657,7 @@ function Yi(e) {
 function Jge(e) {
   return Array.from(new Set(e.map((t) => (t ?? "").trim()).filter(Boolean)));
 }
+/** @returns {import('../ts/live/importReport').ImportReport} */
 function zV(e) {
   return {
     schemaVersion: 1,
@@ -688,12 +689,12 @@ function zV(e) {
 function jV(e) {
   if (!vt(e)) return null;
   const t = e.mode === "replace" || e.mode === "differential" ? e.mode : "merge",
-    n = zV({
+    n = /** @type {any} */ (zV({
       mode: t,
       packageId: typeof e.packageId == "string" ? e.packageId : "unknown-package",
       packageLabel: typeof e.packageLabel == "string" ? e.packageLabel : "Workspace Package",
       warnings: Array.isArray(e.warnings) ? e.warnings.filter((a) => typeof a == "string") : []
-    });
+    }));
   n.importedAt = typeof e.importedAt == "number" ? e.importedAt : Date.now();
   const r = (a, o) => {
     vt(o) &&
@@ -754,34 +755,34 @@ function Zge(e) {
   } catch {}
 }
 
-function Hs(e, t) {
+function Hs(e, /** @type {import('../ts/live/importReport').ImportCount} */ t) {
   if (!t.present) return `${e}: —`;
   const n = [`${e}: ${t.imported}/${t.incoming}`];
   return (
-    t.reused && n.push(`${t.reused} wiederverwendet`),
-    t.replaced && n.push(`${t.replaced} ersetzt`),
+    t.reused && n.push(`${t.reused} reused`),
+    t.replaced && n.push(`${t.replaced} replaced`),
     t.skipped && n.push(`${t.skipped} skipped`),
     t.deduped && n.push(`${t.deduped} duplicates removed`),
     n.join(" · ")
   );
 }
-function GV(e) {
+function GV(/** @type {import('../ts/live/importReport').ImportReport} */ e) {
   const t = [
     `Root Follow: ${e.rootFollow.importedBankEntries + e.rootFollow.reconstructedLegacyEntries}`
   ];
   (e.rootFollow.reconstructedLegacyEntries &&
-    t.push(`${e.rootFollow.reconstructedLegacyEntries} Legacy rekonstruiert`),
+    t.push(`${e.rootFollow.reconstructedLegacyEntries} legacy reconstructed`),
     e.rootFollow.unresolvedMaterialRefs.length &&
       t.push(`${e.rootFollow.unresolvedMaterialRefs.length} unresolved material references`));
   const n = [
     Hs("Samples", e.samples),
     Hs("Projects", e.projects),
-    Hs("Raster", e.grid),
+    Hs("Grid", e.grid),
     Hs("Material Track", e.material),
     Hs("Bass Patterns / Bass Lines", e.bassClips),
     Hs("Drum-Patterns", e.drumConfigs),
     Hs("SpectralForge Projects", e.spectralForgeProjects),
-    Hs("SpectralForge-Stempel", e.spectralForgeCustomStamps),
+    Hs("Spectral Forge Stamps", e.spectralForgeCustomStamps),
     Hs("saved SyntheticForge workspaces", e.syntheticForgeSavedWorkspaces),
     Hs("open SyntheticForge workspace", e.syntheticForgeCurrentWorkspace),
     Hs("Room III constellations", e.residentConstellations),
@@ -792,7 +793,7 @@ function GV(e) {
 
 /** The quiet compressor chain under the RFL bus that all main-thread and worklet material goes through. One per AudioContext. */
 class RflBed {
-  constructor(ctx, bus) {
+  constructor(/** @type {BaseAudioContext} */ ctx, bus) {
     this.ctx = ctx;
     this.level = null;
     this.input = ctx.createGain();
@@ -832,7 +833,7 @@ function rflBedFor(ctx, bus) {
   if (!bed) rflBeds.set(ctx, (bed = new RflBed(ctx, bus)));
   return bed;
 }
-function vg(e) {
+function vg(/** @type {{ loaded: import('../ts/live/particleVoice').LoadedSample; [own: string]: any }} */ e) {
   const t =
       e.loaded.baseHz && e.loaded.baseHz > 24
         ? e.loaded.baseHz
@@ -847,7 +848,7 @@ function vg(e) {
     r = e.loaded.tempoPitchLinked !== !1,
     a =
       !r && (e.loaded.playbackDurationSec ?? null) != null
-        ? Math.max(0.02, e.loaded.playbackDurationSec)
+        ? Math.max(0.02, /** @type {number} */ (e.loaded.playbackDurationSec))
         : (e.requestedDurationSec ?? e.loaded.buffer.duration / n),
     o = r ? e.loaded.buffer.duration / n : Math.max(0.02, a);
   return {
@@ -931,7 +932,7 @@ function bbe(e) {
   };
 }
 const NI = new WeakMap();
-function Sbe(e) {
+function Sbe(/** @type {Xen.SoundRequest} */ e) {
   const {
       ctx: t,
       destination: n,
@@ -1045,7 +1046,7 @@ function Sbe(e) {
     (ea("root-follow-sample-grain", "buffer-source-start", O),
     ea("root-follow-sample-grain", "gain-node-create", O));
 }
-function vbe(e) {
+function vbe(/** @type {Xen.SoundRequest} */ e) {
   const {
       ctx: t,
       destination: n,
@@ -1131,7 +1132,7 @@ function Abe() {
     activeSynthVoicesRef: o
   };
 } // F3.56.49 WORK: RFL owns its retiring graph; a new gate never reuses the old bus.
-function __f49HoldParam(param, time) {
+function __f49HoldParam(/** @type {AudioParam} */ param, time) {
   /* RFL-SOFT: cancelAndHoldAtTime(ctx.currentTime) used to be called here. currentTime is BEHIND the audio thread's render position, so a running ramp was rewound by that difference: an audible
     gain step, measured as the click that appears exactly when the Root-Follow gate closes (8-10 clicks in 16 exits; none with this value-based hold; PCM measurement in docs/RFL_MESSUNG_2026-11-13.md).
     Reading the current value and holding it from `time` has no rewind (and is what Firefox, without cancelAndHoldAtTime, always did). */
@@ -1179,8 +1180,8 @@ function __xenRflStopFadeSec() {
 function __xenRflFadeParallel() {
   return true;
 }
-function __f49FadeAndRelease(bus, seconds, release, lead = 0) {
-  const ctx = bus?.context;
+function __f49FadeAndRelease(/** @type {AudioNode & { gain: AudioParam } | null} */ bus, seconds, release, lead = 0) {
+  const ctx = /** @type {BaseAudioContext} */ (bus?.context);
   if (!bus || ctx.state !== "running") {
     release();
     return;
@@ -1218,7 +1219,7 @@ function __f49MaterialLevel(gain, ctx, value) {
   }
   __xenSmoothMixParam(gain.gain, target, ctx);
 }
-function __f49StopRFL(refs) {
+function __f49StopRFL(/** @type {import('../ts/live/rootFollowLoop').RootFollowRefs} */ refs) {
   // Invalidate async renders before detaching anything. Stop the clock now, fade audio next.
   refs.tokenRef.current += 1;
   if (refs.timerRef.current !== null) {
@@ -1277,8 +1278,8 @@ function __f49StopRFL(refs) {
   /* RFL-SOFT: the bed fades with the bus instead of being cut when the fade ends. */
   if (bed && __xenRflFadeParallel()) {
     try {
-      __f49HoldParam(bed.outputBus.gain, ctx.currentTime);
-      bed.outputBus.gain.linearRampToValueAtTime(0, ctx.currentTime + fadeSec);
+      __f49HoldParam(bed.outputBus.gain, /** @type {BaseAudioContext} */ (ctx).currentTime);
+      bed.outputBus.gain.linearRampToValueAtTime(0, /** @type {BaseAudioContext} */ (ctx).currentTime + fadeSec);
     } catch {}
   }
   __f49FadeAndRelease(bus, fadeSec, retire);

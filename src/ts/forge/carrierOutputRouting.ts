@@ -287,7 +287,7 @@ export function buildCarrierBodySourceItems(
     const info = describeMode(mode);
     return {
       mode,
-      label: CARRIER_BODY_SOURCE_LABELS[mode] ?? 'Archivquelle',
+      label: CARRIER_BODY_SOURCE_LABELS[mode] ?? 'Archive Source',
       summary: info.summary,
       guardrail: info.guardrail,
     };
@@ -414,7 +414,7 @@ export function buildMaterialPreviewCacheKey(
   helpers: {
     canonicalizeJson: (value: unknown) => string;
     hashText: (text: string) => string;
-    normalizeScalar: (value: number) => number;
+    normalizeScalar: (value: number) => number | string;
   }
 ): string {
   const payload = {

@@ -6,8 +6,12 @@
  */
 
 const __xenLive15Uninitialized = {};
+/** Like `useRef`, but the first value is made only once.
+ * @template Value
+ * @param {() => Value} create
+ * @returns {Xen.Ref<Value>} */
 function __xenLive15OwnedRef(create) {
-  const ref = P.useRef(__xenLive15Uninitialized);
+  const ref = /** @type {Xen.Ref<any>} */ (P.useRef(__xenLive15Uninitialized));
   if (ref.current === __xenLive15Uninitialized) ref.current = create();
   return ref;
 }
@@ -205,7 +209,7 @@ function Wpe() {
     installationSharedFieldFlags: it
   };
 }
-function qpe({
+function qpe(/** @type {Xen.Props<'updateNParams'>} */ {
   room3Topology: e,
   residentBaseHz: t,
   residentAddFrequencyHz: n,
@@ -426,7 +430,12 @@ function Kpe(e) {
       e.setMyzelTopologyMode(mode);
       e.setSystemState(
         mode === "sounddesign" ? "Nodal Sounddesign" : "Art Installation · Resident Constellations"
-      ); /* mode navigation preserves power, constellation and timbre */
+      ); /* mode navigation preserves constellation and timbre */
+      // Nodal Sound Design has no gate and no Mycelium switch, so the installation goes to sleep as on leaving the room.
+      if (mode === "sounddesign") {
+        e.setMyzelEnabled(false);
+        e.setInstallationSoundEnabled(false);
+      }
     },
     toggleMyzelEnabled: () => {
       if (!e.isInNodalRoom()) {
@@ -445,7 +454,7 @@ function Kpe(e) {
 
 /* P9-C2: resetting queue contents is not stopping the runtime. Only Whe/Hhe
    own flush-timer teardown; unchanged/coalesced React values may not rerun effects. */
-function _w(e) {
+function _w(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   ((e.quantizeAnchorRef.current = null),
     (e.nexusRefs.current.nextAbsoluteStep = null),
     (e.waveCollisionQueueRef.current = []),
@@ -467,7 +476,7 @@ function che(e) {
     (_w(e.refs), e.setQuantizeGrid(t));
   };
 }
-function uhe(e) {
+function uhe(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   return "refs" in e
     ? e.refs
     : {
@@ -489,7 +498,7 @@ function stopWaveArp(refs) {
   refs.waveOvertoneArpQueueRef.current = [];
 }
 /** Every 20 ms: plays the queued overtone notes that are due. A note more than 90 ms late is dropped. */
-function startWaveArp(e) {
+function startWaveArp(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const { refs } = e;
   const liveCtx = () => e.getAudioCtx?.() ?? e.audioCtx;
   if (!e.enabled || e.room !== "RESONANCE" || !liveCtx()) return () => {};
@@ -534,7 +543,7 @@ function startWaveArp(e) {
     if (refs.waveOvertoneArpTimerRef.current === timer) stopWaveArp(refs);
   };
 }
-function hhe({
+function hhe(/** @type {Xen.Props<'nexusRefs' | 'nexusParamsRef'>} */ {
   nexusRefs: e,
   nexusParamsRef: t,
   setGridTempoBpm: r,
@@ -612,7 +621,7 @@ const particleSound = (selectionId) => readParticleSound(selectionId, particleSo
 const particlePitch = (rootHz, ratio) =>
   __XenTs_particleSound.particlePitch(rootHz, ratio, __XenOctaves.factor("particle"));
 /** `held`: false, true for the interval of Backspace / right-click (UI-HOLD-INTERVAL-01), or a factor. */
-const waveToneHz = ({ lineHz, sector, held, lane = "wave", exact }) =>
+const waveToneHz = (/** @type {{ lineHz: any; sector?: any; held?: any; lane?: string; exact?: boolean }} */ { lineHz, sector, held, lane = "wave", exact }) =>
   __XenTs_particleSound.waveToneHz({
     lineHz,
     factor: (typeof held === "number" ? held : held ? __XenHoldInterval.factor() : 1) * __XenOctaves.factor(lane),
@@ -621,7 +630,7 @@ const waveToneHz = ({ lineHz, sector, held, lane = "wave", exact }) =>
   });
 // P4: shutdown is an explicit control command, never a new particle hit.
 // Invalidate only particle decode intent; shared context/beat leases stay live.
-function __xenRetireParticleTraffic(refs) {
+function __xenRetireParticleTraffic(/** @type {Xen.Props<'nexusRefs' | 'nexusParamsRef'>} */ refs) {
   const state = refs.nexusRefs.current,
     params = refs.nexusParamsRef?.current;
   state.__xenParticlePowerActive = false;
@@ -632,7 +641,7 @@ function __xenRetireParticleTraffic(refs) {
         writable: true,
         configurable: true
       });
-    params.__xenParticleSourceRevision++;
+    /** @type {{ __xenParticleSourceRevision: number }} */ (params).__xenParticleSourceRevision++;
   }
   for (const agent of state.agents ?? []) {
     agent.lastAudioIntentHit = 0;
@@ -641,22 +650,22 @@ function __xenRetireParticleTraffic(refs) {
     agent.lastAudioIntentX = agent.x;
     agent.lastAudioIntentY = agent.y;
   }
-  Hhe(refs);
+  Hhe(/** @type {any} */ (refs));
 }
-function HH(e) {
+function HH(/** @type {Xen.LiveAgent} */ e) {
   const t = e.lastAudioIntentHit ?? e.lastHit ?? 0;
   return Number.isFinite(t) ? t : 0;
 }
-function a3(e) {
+function a3(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   return (e.nexusRefs.current.agents ?? []).map((t) => HH(t));
 }
-function Hhe(e) {
+function Hhe(/** @type {import('../ts/live/tonePath').GridQueueRefs} */ e) {
   (Uce(e, "quantized-collision-runtime-stop-raf"),
     rM(e, "quantized-collision-runtime-stop-interval"),
     (e.waveCollisionQueueRef.current = []),
     (e.particleQuantizeSeenRef.current = []));
 }
-function Whe(e) {
+function Whe(/** @type {Xen.Props<'audioCtx'> & { refs: import('../ts/live/tonePath').GridQueueRefs }} */ e) {
   const { audioCtx: t, room: n, refs: r } = e;
   if (!t || n !== "RESONANCE") return () => {};
   const a = () => Hhe(r);
@@ -665,7 +674,7 @@ function Whe(e) {
     return a;
   }
   if (!__xenLiveGridParams(r.nexusParamsRef.current).quantizeOn) return (a(), a);
-  ((r.waveCollisionQueueRef.current = []), (r.particleQuantizeSeenRef.current = a3(r)));
+  ((r.waveCollisionQueueRef.current = /** @type {import('../ts/live/tonePath').WaitingHit[]} */ ([])), (r.particleQuantizeSeenRef.current = a3(r)));
   /* The grid follows a running tempo glide (LIVE-TEMPO-01); its latest point becomes the new anchor. */
   const readGrid = () => {
     const grid = readGridClock({
@@ -775,8 +784,8 @@ function Whe(e) {
         i = s;
         const c = s + 0.02;
         readGrid();
-        const p = r.waveCollisionQueueRef.current,
-          f = [];
+        const p = /** @type {import('../ts/live/tonePath').WaitingHit[]} */ (r.waveCollisionQueueRef.current),
+          f = /** @type {import('../ts/live/tonePath').WaitingHit[]} */ ([]);
         let b = 0;
         for (let v = 0; v < p.length; v += 1) {
           const w = p[v];
@@ -845,7 +854,7 @@ function Qhe() {
 function NS(e) {
   return globalThis.__XenIDB.open(e.dbName, e.version ?? 1, {
     idb: Qhe() ? indexedDB : null,
-    onUpgrade: (db) => {
+    onUpgrade: (/** @type {IDBDatabase} */ db) => {
       e.upgrade?.(db);
       if (!db.objectStoreNames.contains(e.storeName))
         db.createObjectStore(e.storeName, { keyPath: e.keyPath ?? "id" });

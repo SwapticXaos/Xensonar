@@ -7,14 +7,16 @@
 
 class LZ {
   memory = {
-    previousTime: null,
+    /** @type {number | null} */ previousTime: null,
     previousCount: 0,
-    previousCenter: null,
+    /** @type {{ x: number; y: number; } | null} */ previousCenter: null,
     previousEnergy: 0,
-    shortVector: null,
-    midVector: null,
-    history: []
+    /* Averages over a fraction of a second and over some seconds. */
+    /** @type {number[] | null} */ shortVector: null,
+    /** @type {number[] | null} */ midVector: null,
+    /** @type {{ time: number; vector: number[]; }[]} */ history: []
   };
+  /** @param {import('../../ts/live/swarmTimbre').SwarmFrame} t @param {import('../../ts/live/swarmTimbre').SwarmSettings} n @returns {import('../../ts/live/swarmTimbre').SwarmReading} */
   update(t, n) {
     const r = t.particles ?? [],
       a = t.bounds ?? RZ,
@@ -33,7 +35,7 @@ class LZ {
       b = 0,
       g = 0,
       y = 0;
-    const x = [];
+    const /** @type {number[]} */ x = [];
     r.forEach((Re) => {
       const se = T5(Re),
         xe = Rd(Re.vx, Re.vy);
@@ -108,7 +110,8 @@ class LZ {
       te = L5(J, this.memory.shortVector),
       X = L5(J, this.memory.midVector),
       Q = 1 - clampUnit(0.6 * te + 0.4 * X),
-      ne = clampUnit((1 - F) * 0.45 + T * 0.35 + clampUnit(s / 48) * 0.2),
+      /* How dense the swarm is taken to be. The Density control halves (0) to doubles (1) the measured value; 0.5 leaves it. */
+      ne = clampUnit(((1 - F) * 0.45 + T * 0.35 + clampUnit(s / 48) * 0.2) * 2 ** ((n.densityBias ?? 0.5) * 2 - 1)),
       ee = clampUnit(E * 0.36 + ne * 0.28 + H * 0.18 + (1 - clampUnit(_ / 16)) * 0.08 + Q * 0.1),
       ie = clampUnit(
         clampUnit(R / (260 * 260)) * 0.34 + (1 - E) * 0.22 + j * 0.18 + B * 0.14 + clampUnit(Y * 0.5 + 0.5) * 0.12
@@ -169,24 +172,13 @@ class LZ {
     );
   }
 }
-const BZ = (e) => {
-    const t = clampUnit(e);
-    return t * t * (3 - 2 * t);
-  },
-  DZ = (e, t = 2048) => {
-    const n = new Float32Array(t),
-      r = Math.max(0.01, e);
-    for (let a = 0; a < t; a += 1) {
-      const o = (a / (t - 1)) * 2 - 1;
-      n[a] = Math.tanh(o * r);
-    }
-    return n;
-  },
-  sa = (e, t, n, r = 0.03) => {
+const BZ = (/** @type {number} */ e) => __XenTs_fxCurvesAndAudioTaps.smoothstepUnit(e),
+  DZ = (/** @type {number} */ e, t = 2048) => __XenTs_fxCurvesAndAudioTaps.makeTanhDriveCurve(e, t),
+  sa = (/** @type {AudioParam} */ e, /** @type {number} */ t, /** @type {number} */ n, r = 0.03) => {
     Io(e, t, n, r, !0);
   };
 class NZ {
-  constructor(t) {
+  constructor(/** @type {BaseAudioContext} */ t) {
     ((this.ctx = t),
       (this.input = t.createGain()),
       (this.output = t.createGain()),
@@ -287,7 +279,9 @@ class NZ {
   makeup;
   harzIn;
   harzOut;
+  /** @type {BiquadFilterNode[]} */
   harzFilters;
+  /** @type {GainNode[]} */
   harzGains;
   rissIn;
   rissHighpass;
@@ -308,10 +302,11 @@ class NZ {
   underLowpass;
   underGain;
   inputParked = !1;
-  setInputParked(t) {
+  setInputParked(/** @type {boolean} */ t) {
     t !== this.inputParked &&
       (sa(this.input.gain, t ? 0 : 1, this.ctx.currentTime, 0.04), (this.inputParked = t));
   }
+  /** @param {import('../../ts/live/swarmTimbre').SwarmReading} t @param {import('../../ts/live/swarmTimbre').SwarmSettings} n */
   apply(t, n) {
     if (n.bypass) {
       this.setInputParked(!0);
@@ -421,14 +416,18 @@ class OZ {
   output;
   analyser = new LZ();
   engine;
+  /** @type {import('../../ts/live/swarmTimbre').SwarmSettings} */
   params;
+  /** @type {import('../../ts/live/swarmTimbre').SwarmReading | null} */
   lastState = null;
+  /** @param {BaseAudioContext} t @param {{ params?: Partial<import('../../ts/live/swarmTimbre').SwarmSettings> }} [n] */
   constructor(t, n = {}) {
     ((this.params = { ...MZ, ...(n.params ?? {}) }),
       (this.engine = new NZ(t)),
       (this.input = this.engine.input),
       (this.output = this.engine.output));
   }
+  /** @param {Partial<import('../../ts/live/swarmTimbre').SwarmSettings>} t */
   setParams(t) {
     if (((this.params = { ...this.params, ...t }), this.params.bypass)) {
       this.engine.setInputParked(!0);
@@ -440,13 +439,13 @@ class OZ {
   getParams() {
     return { ...this.params };
   }
-  connect(t) {
+  connect(/** @type {AudioNode} */ t) {
     return (this.output.connect(t), this);
   }
-  connectInput(t) {
+  connectInput(/** @type {AudioNode} */ t) {
     return (t.connect(this.input), this);
   }
-  update(t) {
+  update(/** @type {import('../../ts/live/swarmTimbre').SwarmFrame} */ t) {
     const n = this.analyser.update(t, this.params);
     return ((this.lastState = n), this.engine.apply(n, this.params), n);
   }
@@ -454,20 +453,22 @@ class OZ {
     this.engine.dispose();
   }
 }
-const Bx = new WeakMap(),
-  B5 = new Set(),
-  _d = new Map();
+/* Which nodes the app connected. A number per node; edges tried once; edges that stand. */
+const /** @type {WeakMap<AudioNode, number>} */ Bx = new WeakMap(),
+  /** @type {Set<string>} */ B5 = new Set(),
+  /** @type {Map<string, import('../../ts/live/masterBus').GraphEdge>} */ _d = new Map();
 let D5 = 1,
   _Z = 0;
 new Date().toISOString();
+/** Counters per label. @type {Map<string, import('../../ts/live/masterBus').EdgeCounters>} */
 const N5 = new Map();
-function O5(e) {
+function O5(/** @type {AudioNode} */ e) {
   const t = Bx.get(e);
   if (t) return t;
   const n = D5;
   return ((D5 += 1), Bx.set(e, n), n);
 }
-function xj(e) {
+function xj(/** @type {string} */ e) {
   const t = N5.get(e);
   if (t) return t;
   const n = {
@@ -481,9 +482,11 @@ function xj(e) {
   };
   return (N5.set(e, n), n);
 }
+/** @param {number} e source @param {number} t target @param {number | null} n output @param {number | null} r input */
 function zZ(e, t, n, r) {
   return `${e}->${t}:o${n ?? "default"}:i${r ?? "default"}`;
 }
+/** What the caller gets, to take the edge back later. @param {import('../../ts/live/masterBus').GraphEdge} e */
 function jZ(e) {
   return {
     key: e.key,
@@ -494,13 +497,15 @@ function jZ(e) {
     output: e.output,
     input: e.input,
     connectedAtPerfNowMs: e.connectedAtPerfNowMs,
-    markReleased: (t) => Mj(e.key, t),
+    markReleased: (/** @type {string} */ t) => Mj(e.key, t),
     isKnownActive: () => _d.has(e.key)
   };
 }
+/** @param {AudioNode} e @param {AudioNode} t @param {number | null} n output @param {number | null} r input */
 function GZ(e, t, n, r) {
   r !== null ? e.connect(t, n ?? 0, r) : n !== null ? e.connect(t, n) : e.connect(t);
 }
+/** Connects and keeps account. @param {AudioNode | null | undefined} e @param {AudioNode | null | undefined} t @param {import('../../ts/live/masterBus').EdgeLabel} n */
 function HZ(e, t, n) {
   if (!e || !t)
     return {
@@ -554,9 +559,11 @@ function HZ(e, t, n) {
     throw ((p.failed += 1), n.label, n.subsystem, _d.has(s), f instanceof Error && f.name, f);
   }
 }
+/** Connects two nodes under a name. @param {AudioNode | null | undefined} e @param {AudioNode | null | undefined} t @param {import('../../ts/live/masterBus').EdgeLabel} n */
 function La(e, t, n) {
   return HZ(e, t, n).handle;
 }
+/** @param {string | null} e @param {string} [t] */
 function Mj(e, t = "caller-released") {
   if (!e) return !1;
   const n = _d.get(e);
@@ -576,6 +583,7 @@ function Mj(e, t = "caller-released") {
     !0
   );
 }
+/** Clipper, limiter and trim at the end of an output. @param {BaseAudioContext} e @param {WaveShaperNode} t @param {DynamicsCompressorNode} n @param {GainNode} r */
 function Rj(e, t, n, r) {
   ((t.curve = WZ(1.45)),
     (t.oversample = globalThis.__xenOS?.(t, "4x") ?? "4x"),
@@ -586,22 +594,24 @@ function Rj(e, t, n, r) {
     n.release.setValueAtTime(0.16, e.currentTime),
     (r.gain.value = 0.92));
 }
-function VZ(e) {
+function VZ(/** @type {Pick<Xen.LiveParams, 'dronePreset' | 'droneJIOvertonesByPreset' | 'droneJIOvertones'>} */ e) {
   return e.droneJIOvertonesByPreset?.[e.dronePreset] ?? e.droneJIOvertones;
 }
-function WZ(e) {
+function WZ(/** @type {number} */ e) {
   return globalThis.__XenCurves.tanh(e, 2048, false);
 }
-const kA = new WeakMap(),
-  CP = new WeakMap();
-let l2 = null,
-  _5 = null;
+/* Guard per loudspeaker output, and guard per node that is connected to one. */
+const /** @type {WeakMap<AudioNode, ih>} */ kA = new WeakMap(),
+  /** @type {WeakMap<AudioNode, ih>} */ CP = new WeakMap();
+/* The browser's own connect and disconnect. */
+let /** @type {any} */ l2 = null,
+  /** @type {any} */ _5 = null;
 function qZ() {
   if (l2 || typeof AudioNode === "undefined") return;
   const proto = AudioNode.prototype;
   l2 = proto.connect;
   _5 = proto.disconnect;
-  proto.connect = function (...args) {
+  proto.connect = function (/** @type {any[]} */ ...args) {
     const destination = args[0],
       guard = destination ? kA.get(destination) : null;
     if (guard && !guard.admit(this, false)) return destination;
@@ -609,7 +619,7 @@ function qZ() {
     if (guard) guard.commit(this);
     return result;
   };
-  proto.disconnect = function (...args) {
+  proto.disconnect = function (/** @type {any[]} */ ...args) {
     const result = _5.apply(this, args),
       guard = CP.get(this);
     if (
@@ -623,39 +633,45 @@ function qZ() {
   };
 }
 class ih {
-  static for(t, n) {
+  static for(/** @type {AudioContext} */ t, /** @type {ih['mode'] | undefined} */ n) {
     const r = kA.get(t.destination);
     if (r) return (n !== void 0 && (r.mode = n), r);
     qZ();
     const a = new ih(t.destination, n ?? "enforce");
     return (kA.set(t.destination, a), a);
   }
-  static existing(t) {
+  static existing(/** @type {BaseAudioContext} */ t) {
     return kA.get(t.destination) ?? null;
   }
   destination;
+  /** "enforce" turns unknown nodes away, "audit" only notes them. @type {'enforce' | 'audit'} */
   mode;
   attempts = 0;
   blocked = 0;
+  /** The only node that may be heard. @type {AudioNode | null} */
   owner = null;
+  /** @type {string | null} */
   ownerLabel = null;
+  /** May connect while their gain is 0. @type {WeakMap<AudioNode, string>} */
   silent = new WeakMap();
+  /** @type {Map<AudioNode, import('../../ts/live/masterBus').GuardedEdge>} */
   live = new Map();
+  /** The last 24. @type {import('../../ts/live/masterBus').GuardEvent[]} */
   events = [];
-  constructor(t, n) {
+  constructor(/** @type {AudioDestinationNode} */ t, /** @type {ih['mode']} */ n) {
     ((this.destination = t), (this.mode = n));
   }
-  authorizeAudible(t, n) {
+  authorizeAudible(/** @type {AudioNode} */ t, /** @type {string} */ n) {
     if (this.owner && this.owner !== t)
       throw new Error(`xrg-guard: second audible owner "${n}" (owner: ${this.ownerLabel})`);
     ((this.owner = t), (this.ownerLabel = n));
   }
-  authorizeSilent(t, n) {
+  authorizeSilent(/** @type {AudioNode} */ t, /** @type {string} */ n) {
     this.silent.set(t, n);
   }
-  admit(t, commit = true) {
+  admit(/** @type {AudioNode} */ t, commit = true) {
     this.attempts++;
-    let n = "unauthorized",
+    let /** @type {import('../../ts/live/masterBus').EdgeKind} */ n = "unauthorized",
       r = t.constructor?.name ?? "AudioNode";
     return (
       t === this.owner
@@ -671,9 +687,10 @@ class ih {
         : (commit && this.commit(t, { label: r, kind: n }), !0)
     );
   }
+  /** @param {AudioNode} t @param {import('../../ts/live/masterBus').GuardedEdge} [entry] */
   commit(t, entry) {
     if (!entry) {
-      let kind =
+      let /** @type {import('../../ts/live/masterBus').EdgeKind} */ kind =
         t === this.owner
           ? "owner"
           : this.silent.has(t) && t instanceof GainNode && t.gain.value === 0
@@ -682,9 +699,9 @@ class ih {
       entry = {
         label:
           kind === "owner"
-            ? this.ownerLabel
+            ? /** @type {string} */ (this.ownerLabel)
             : kind === "silent"
-              ? this.silent.get(t)
+              ? /** @type {string} */ (this.silent.get(t))
               : (t.constructor?.name ?? "AudioNode"),
         kind
       };
@@ -693,7 +710,7 @@ class ih {
     CP.set(t, this);
     this.record({ t: performance.now(), label: entry.label, kind: entry.kind, action: "connect" });
   }
-  dropEdge(t) {
+  dropEdge(/** @type {AudioNode} */ t) {
     this.silent.delete(t);
     const n = this.live.get(t);
     n &&
@@ -701,7 +718,7 @@ class ih {
       CP.delete(t),
       this.record({ t: performance.now(), label: n.label, kind: n.kind, action: "disconnect" }));
   }
-  record(t) {
+  record(/** @type {import('../../ts/live/masterBus').GuardEvent} */ t) {
     (this.events.push(t), this.events.length > 24 && this.events.shift());
   }
   report() {
@@ -721,7 +738,7 @@ class ih {
     };
   }
 }
-function QZ(e) {
+function QZ(/** @type {AudioContext} */ e) {
   return ih.for(e);
 } /* LCR-1A-DIAGNOSTIC-BEGIN */
 // Master / recording observability only. No audio graph changes, no worklet,
@@ -729,21 +746,23 @@ function QZ(e) {
 const __XenLCR1A = (() => {
   const capacity = 256,
     periodMs = 200;
-  let refs = null,
-    ctx = null,
+  let /** @type {import('../../ts/live/masterBus').MasterBusRefs | null} */ refs = null,
+    /** @type {AudioContext | null} */ ctx = null,
     generation = 0,
     graphRevision = 0,
-    prevGraph = null;
+    /** @type {unknown[] | null} */ prevGraph = null;
   let on = false,
-    timer = null,
+    /** @type {ReturnType<typeof setInterval> | null} */ timer = null,
     sequence = 0,
     total = 0,
     failed = 0;
   const records = [];
-  const windows = Object.create(null);
-  const sharedTaps = Object.create(null);
+  const /** @type {Record<string, import('../../ts/live/masterGraph').ListeningProbe['timeData']>} */ windows = Object.create(null);
+  const /** @type {Record<string, import('../../ts/live/masterBus').SharedTapReading>} */ sharedTaps = Object.create(null);
+  /** @type {<K extends keyof import('../../ts/live/masterBus').MasterBusRefs>(name: K) => import('../../ts/live/masterBus').MasterBusRefs[K]['current'] | null} */
   const ref = (name) => refs?.[name]?.current ?? null;
-  const finite = (n) => (typeof n === "number" && Number.isFinite(n) ? n : null);
+  const finite = (/** @type {unknown} */ n) => (typeof n === "number" && Number.isFinite(n) ? n : null);
+  /** @param {import('../../ts/live/masterBus').MasterBusRefs | null} nextRefs @param {any} [nextCtx] */
   function bind(nextRefs, nextCtx) {
     if (nextRefs) refs = nextRefs;
     if (nextCtx && nextCtx !== ctx) {
@@ -756,6 +775,8 @@ const __XenLCR1A = (() => {
     if (on && ctx && refs) __xenEnsureTapAnalysers(ctx, refs);
     return true;
   }
+  /** The display shares what it measured, so that it is not measured twice.
+      @param {string} label @param {AudioNode | null} node @param {import('../../ts/runtime/fxCurvesAndAudioTaps').AudioTapSnapshot} measurement @param {number} atMs performance.now() */
   function publishTap(label, node, measurement, atMs) {
     if (!on || !node || !measurement || !Number.isFinite(atMs)) return false;
     const name =
@@ -774,7 +795,7 @@ const __XenLCR1A = (() => {
       !Number.isFinite(measurement.peak)
     )
       return false;
-    const cached = sharedTaps[name] || (sharedTaps[name] = {});
+    const cached = sharedTaps[name] || (sharedTaps[name] = /** @type {any} */ ({}));
     cached.node = node;
     cached.context = ctx;
     cached.atMs = atMs;
@@ -782,6 +803,7 @@ const __XenLCR1A = (() => {
     cached.peak = measurement.peak;
     return true;
   }
+  /** @param {'preFxTapAnalyserRef' | 'postFxTapAnalyserRef' | 'monitorTapAnalyserRef'} name @param {number} perfMs @returns {import('../../ts/live/masterBus').TapReading} */
   function meter(name, perfMs) {
     const node = ref(name);
     if (!node || typeof node.getByteTimeDomainData !== "function")
@@ -818,6 +840,7 @@ const __XenLCR1A = (() => {
       return { status: "meter_error", rms: null, peak: null, error: String(err).slice(0, 140) };
     }
   }
+  /** null = cannot be known. @param {AudioNode | null | undefined} source @param {AudioNode | null | undefined} target */
   function registeredEdge(source, target) {
     // HZ()/La() registry is control-thread bookkeeping, not a physical PCM probe.
     if (
@@ -858,8 +881,8 @@ const __XenLCR1A = (() => {
         : ownerConnected
           ? "OWNER_CONNECTED"
           : "OWNER_NOT_CONNECTED";
-    const extListed = !!external && !!extTargets?.has?.(recordingWith);
-    const extWithoutListed = !!external && !!extTargets?.has?.(recordingWithout);
+    const extListed = !!external && !!extTargets?.has?.(/** @type {AudioNode} */ (recordingWith));
+    const extWithoutListed = !!external && !!extTargets?.has?.(/** @type {AudioNode} */ (recordingWithout));
     const withDrumsEdge = registeredEdge(recordingWith?.__xenPcmTap, recordingWith);
     const withoutDrumsEdge = registeredEdge(recordingWithout?.__xenPcmTap, recordingWithout);
     const extWithEdge = registeredEdge(external, recordingWith);
@@ -908,7 +931,7 @@ const __XenLCR1A = (() => {
     else if (zeroGain)
       classification = extAttached ? "MASTER_GAIN_ZERO_RECORD_ROUTE_PRESENT" : "MASTER_GAIN_ZERO";
     else if (master.status !== "observed_browser_tap") classification = "MASTER_TAP_UNAVAILABLE";
-    else classification = master.peak > 0 ? "MASTER_TAP_ACTIVE" : "MASTER_TAP_SILENT_UNKNOWN_CAUSE";
+    else classification = /** @type {number} */ (master.peak) > 0 ? "MASTER_TAP_ACTIVE" : "MASTER_TAP_SILENT_UNKNOWN_CAUSE";
     const row = {
       seq: ++sequence,
       perfNowMs: perfMs,
@@ -1022,6 +1045,7 @@ const __XenLCR1A = (() => {
 /* WAVE-1: diagnostic master-bus tap analysers (pre_fx, post_fx, monitor) are attached
  * lazily on demand (when __XenLCR1A, a tap monitor subscriber, or burst recorder is active)
  * instead of running 3 extra FFT AnalyserNodes continuously on the live master bus. */
+/** @param {BaseAudioContext | null | undefined} e @param {import('../../ts/live/masterBus').MasterBusRefs | null | undefined} t */
 function __xenEnsureTapAnalysers(e, t) {
   if (!e || !t || !t.finalMixBusRef?.current || t.preFxTapAnalyserRef?.current) return;
   const i = e.createAnalyser(),
@@ -1050,11 +1074,12 @@ function __xenEnsureTapAnalysers(e, t) {
   t.monitorTapAnalyserRef.current = l;
 }
 
+/** The master bus; built on first use, and again for a new AudioContext. @param {AudioContext} e @param {import('../../ts/live/masterBus').MasterBusRefs} t @returns {GainNode} input of the role "main" */
 function sh(e, t) {
   const old = t.finalMixBusRef.current?.context;
   if (old && old !== e) {
     if (old.state !== "closed") throw Error("Main mix bus belongs to another active AudioContext.");
-    const names = [
+    const /** @type {Exclude<keyof import('../../ts/live/masterBus').MasterBusRefs, 'audioTapScratchRef' | 'externalGameRecordingBusConnectionTargetsRef'>[]} */ names = [
       "finalMixBusRef",
       "drumMixBusRef",
       "masterMixBusRef",
@@ -1074,7 +1099,7 @@ function sh(e, t) {
       "externalGameRecordingBusRef"
     ];
     for (const name of names) {
-      const ref = t[name];
+      const /** @type {Xen.Ref<any>} */ ref = t[name];
       if (!ref) continue;
       try {
         ref.current?.disconnect?.();
@@ -1112,25 +1137,29 @@ function sh(e, t) {
   __XenLCR1A.bind(t, e);
   return __XenLoopRec.mark(t.finalMixBusRef.current);
 }
+/** Where drums go in. @param {AudioContext} ctx @param {import('../../ts/live/masterBus').MasterBusRefs} refs */
 function Cj(ctx, refs) {
   sh(ctx, refs);
-  const rack = __f48GetDrumRack(ctx, refs.drumMixBusRef.current),
+  const rack = __f48GetDrumRack(ctx, /** @type {GainNode} */ (refs.drumMixBusRef.current)),
     input = __XenEQ.route(ctx, "drum", rack.input);
   input.__xenDrumMix = rack;
   return input;
 }
+/** Input of a role. @param {AudioContext} e @param {import('../../ts/live/masterBus').MasterBusRefs} t @param {import('../../ts/live/masterGraph').MasterRole} [n] @returns {GainNode} */
 function dw(e, t, n = "main") {
   const r = sh(e, t);
   return __XenLoopRec.mark(t.liveMasteringRef.current?.inputs[n] ?? r);
 }
+/** Where an effect goes in. @param {AudioContext} e @param {import('../../ts/live/masterBus').MasterBusRefs} t @param {string} n name of the effect */
 function UZ(e, t, n) {
   return dw(e, t, UY(n));
 }
+/** Leads the outside sound into every recording destination there is. @param {import('../../ts/live/masterBus').MasterBusRefs} e */
 function kP(e) {
   const t = e.externalGameRecordingBusRef.current;
   if (!t) return;
   const n = e.externalGameRecordingBusConnectionTargetsRef.current,
-    r = (a) => {
+    r = (/** @type {AudioNode | null} */ a) => {
       !a ||
         n.has(a) ||
         (La(t, a, {
@@ -1141,6 +1170,7 @@ function kP(e) {
     };
   (r(e.recordingDestinationWithDrumsRef.current), r(e.recordingDestinationWithoutDrumsRef.current));
 }
+/** @param {AudioContext} e @param {import('../../ts/live/masterBus').MasterBusRefs} t */
 function KZ(e, t) {
   if ((sh(e, t), !t.externalGameRecordingBusRef.current)) {
     const n = e.createGain();
@@ -1148,6 +1178,7 @@ function KZ(e, t) {
   }
   return (kP(t), t.externalGameRecordingBusRef.current);
 }
+/** @param {AudioContext} e @param {import('../../ts/live/masterBus').MasterBusRefs} t */
 function $Z(e, t) {
   if ((sh(e, t), !t.noDrumRecordOutputRef.current)) {
     const n = e.createWaveShaper(),
@@ -1166,10 +1197,11 @@ function $Z(e, t) {
   }
   return t.noDrumRecordOutputRef.current;
 }
+/** What a recorder listens to. @param {AudioContext} e @param {import('../../ts/live/masterBus').MasterBusRefs} t @param {import('../../ts/runtime/recorderState').TakeSource} n */
 function XZ(e, t, n) {
   if (n === "without_drums") {
     if (!t.recordingDestinationWithoutDrumsRef.current) {
-      const r = e.createMediaStreamDestination();
+      const /** @type {import('../../ts/live/masterBus').RecordingDestination} */ r = e.createMediaStreamDestination();
       r.__xenPcmTap = $Z(e, t);
       (La(r.__xenPcmTap, r, {
         label: "recording:no-drum-tap->media-destination",
@@ -1181,7 +1213,7 @@ function XZ(e, t, n) {
     return t.recordingDestinationWithoutDrumsRef.current;
   }
   if (!t.recordingDestinationWithDrumsRef.current) {
-    const r = e.createMediaStreamDestination();
+    const /** @type {import('../../ts/live/masterBus').RecordingDestination} */ r = e.createMediaStreamDestination();
     r.__xenPcmTap = t.finalOutputTrimRef.current ?? sh(e, t);
     (La(r.__xenPcmTap, r, {
       label: "recording:main-output->media-destination",
@@ -1193,12 +1225,14 @@ function XZ(e, t, n) {
   return t.recordingDestinationWithDrumsRef.current;
 } // P3: disconnected stable ports let a running source enable a later effect
 // without restarting its dry path. No filter, shaper or delay exists yet.
+/** @type {WeakMap<object, { ctx: BaseAudioContext; inputs: Record<import('../../ts/live/masterGraph').MyzelSource, GainNode> }>} */
 const __xenMyzelPostPortBanks = new WeakMap();
+/** @param {BaseAudioContext} ctx @param {import('../../ts/live/masterBus').EffectSends<import('../../ts/live/masterGraph').MyzelSource>} sends */
 function __xenPrepareMyzelPostPorts(ctx, sends) {
   let bank = __xenMyzelPostPortBanks.get(sends);
   if (bank?.ctx === ctx) return bank.inputs;
-  const inputs = {};
-  for (const key of ["particles", "drone", "waves", "myzel", "forge"]) {
+  const inputs = /** @type {Record<import('../../ts/live/masterGraph').MyzelSource, GainNode>} */ ({});
+  for (const key of /** @type {const} */ (["particles", "drone", "waves", "myzel", "forge"])) {
     const input = ctx.createGain();
     input.gain.value = 0;
     Xm(input, false);
@@ -1209,12 +1243,15 @@ function __xenPrepareMyzelPostPorts(ctx, sends) {
   __xenMyzelPostPortBanks.set(sends, bank);
   return inputs;
 }
+/** The optional effects of the Live Room: each is built when it is switched on and taken away when it is off.
+    @param {Xen.Props<'nexusRefs'> & import('../../ts/live/masterBus').MasterMeterRefs & import('../../ts/live/masterBus').LiveEffectRefs} e */
 function YZ(e) {
   const t = P.useRef(e);
   t.current = e;
   /* Cold-OFF: a live source lane is stable only within its AudioContext. Never connect
    an old-context GainNode to a newly allocated renderer. The optional renderer is
    disposable; the lane belongs to this rack and is reused only within ctx. */
+  /** @type {(ctx: BaseAudioContext, ports: Record<string, GainNode | null>, key: string, initial?: number) => GainNode} */
   const __xenLocalSend = (ctx, ports, key, initial = 0) => {
     let port = ports[key];
     if (port && port.context && port.context !== ctx) {
@@ -1230,16 +1267,16 @@ function YZ(e) {
     } else port.disconnect();
     return port;
   };
-  const __xenConnectLocal = (ctx, source, port) => {
+  const __xenConnectLocal = (/** @type {BaseAudioContext} */ ctx, /** @type {GainNode | null} */ source, /** @type {AudioNode | null} */ port) => {
     if (!source || (source.context && source.context !== ctx)) return;
     try {
-      source.disconnect(port);
+      source.disconnect(/** @type {AudioNode} */ (port));
     } catch {}
-    source.connect(port);
+    source.connect(/** @type {AudioNode} */ (port));
   };
   const n = () => {
     const M = t.current;
-    for (const v of ["drone", "particles", "waves", "myzel"])
+    for (const v of /** @type {const} */ (["drone", "particles", "waves", "myzel"]))
       (Xm(
         M.transientDriveSendsRef.current[v],
         Ap(!!M.nParamsUI.droneDriveOn, M.transientDriveUi[v])
@@ -1267,18 +1304,18 @@ function YZ(e) {
       ));
   };
   n();
-  const r = (M) => sh(M, e.liveMasterBusRuntimeRefs),
-    a = (M) => Cj(M, e.liveMasterBusRuntimeRefs),
-    o = (M, v = "main") => dw(M, e.liveMasterBusRuntimeRefs, v),
-    i = (M, v) => UZ(M, e.liveMasterBusRuntimeRefs, v);
+  const r = (/** @type {AudioContext} */ M) => sh(M, e.liveMasterBusRuntimeRefs),
+    a = (/** @type {AudioContext} */ M) => Cj(M, e.liveMasterBusRuntimeRefs),
+    o = (/** @type {AudioContext} */ M, /** @type {import('../../ts/live/masterGraph').MasterRole} */ v = "main") => dw(M, e.liveMasterBusRuntimeRefs, v),
+    i = (/** @type {AudioContext} */ M, /** @type {string} */ v) => UZ(M, e.liveMasterBusRuntimeRefs, v);
   return {
     ensureFinalMixBus: r,
     ensureDrumMixBus: a,
     getLiveMasterBus: o,
     getLiveMasterEffectBus: i,
-    ensureRecordingDestination: (M, v) => XZ(M, e.liveMasterBusRuntimeRefs, v),
-    ensureExternalGameRecordingCaptureBus: (M) => KZ(M, e.liveMasterBusRuntimeRefs),
-    recordAudioTapSnapshot: (M) => {
+    ensureRecordingDestination: (/** @type {AudioContext} */ M, /** @type {import('../../ts/runtime/recorderState').TakeSource} */ v) => XZ(M, e.liveMasterBusRuntimeRefs, v),
+    ensureExternalGameRecordingCaptureBus: (/** @type {AudioContext} */ M) => KZ(M, e.liveMasterBusRuntimeRefs),
+    recordAudioTapSnapshot: (/** @type {number} */ M) => {
       const v = t.current;
       const lcrOn = __XenLCR1A.enabled();
       if (
@@ -1301,7 +1338,7 @@ function YZ(e) {
           R;
       const shareTap = lcrOn ? __XenLCR1A.publishTap : null,
         shareTime = shareTap ? performance.now() : 0;
-      (["pre_fx", "post_fx", "monitor"].forEach((E) => {
+      (/** @type {const} */ (["pre_fx", "post_fx", "monitor"]).forEach((E) => {
         const F =
             E === "pre_fx"
               ? v.preFxTapAnalyserRef.current
@@ -1321,7 +1358,7 @@ function YZ(e) {
       v.setAudioTapMonitor(I);
     },
     beginTransientEvent: (M, v, w = 1) => e.transientRuntimeRef.current.beginEvent(M, v, w),
-    ensureCollectiveMemoryFx: (M) => {
+    ensureCollectiveMemoryFx: (/** @type {AudioContext} */ M) => {
       const v = t.current;
       if (!Od(v.collectiveMemoryEnabled, v.collectiveMemoryUi)) return v.collectiveFxRef.current;
       const w = i(M, "collectiveMemory");
@@ -1329,7 +1366,7 @@ function YZ(e) {
         v.finalMixAnalyserRef.current &&
         (v.finalMixProbeRef.current = Wz(M, v.finalMixAnalyserRef.current, 1024));
       const R = { drone: 0.72, particles: 0.66, waves: 0.58, myzel: 0.78 };
-      for (const k of ["drone", "particles", "waves", "myzel"]) {
+      for (const k of /** @type {const} */ (["drone", "particles", "waves", "myzel"])) {
         if (!Ap(!0, v.collectiveMemoryUi[k]) || v.collectiveFxRef.current[k]) continue;
         const I = VY(M, {
           name: `${k}_memory`,
@@ -1354,7 +1391,7 @@ function YZ(e) {
     releaseCollectiveMemoryFx: () => {
       const v = t.current;
       let released = false;
-      for (const k of ["drone", "particles", "waves", "myzel"]) {
+      for (const k of /** @type {const} */ (["drone", "particles", "waves", "myzel"])) {
         const fx = v.collectiveFxRef.current[k];
         if (!fx) continue;
         v.collectiveMemorySendsRef.current[k]?.disconnect();
@@ -1368,7 +1405,7 @@ function YZ(e) {
       }
       return released;
     },
-    ensurePsychedelicSpiralDevice: (M) => {
+    ensurePsychedelicSpiralDevice: (/** @type {AudioContext} */ M) => {
       const v = t.current;
       if (!Od(v.psychedelicSpiralEnabled, v.psychedelicSpiralUi))
         return v.psychedelicSpiralRef.current;
@@ -1410,7 +1447,7 @@ function YZ(e) {
       v.psychedelicSpiralRef.current = null;
       return true;
     },
-    ensureTransientDriveDevice: (M) => {
+    ensureTransientDriveDevice: (/** @type {AudioContext} */ M) => {
       const v = t.current;
       if (!Od(!!v.nParamsUI.droneDriveOn, v.transientDriveUi)) return v.transientDriveFxRef.current;
       if ((r(M), !v.transientDriveFxRef.current)) {
@@ -1429,7 +1466,7 @@ function YZ(e) {
       }
       return (n(), v.transientDriveFxRef.current);
     },
-    ensureEnterHoldPsyFxDevice: (M) => {
+    ensureEnterHoldPsyFxDevice: (/** @type {AudioContext} */ M) => {
       const v = t.current;
       if (!v.enterHoldPsyFxEnabled) return v.enterHoldPsyFxRef.current;
       if ((r(M), !v.enterHoldPsyFxRef.current)) {
@@ -1465,7 +1502,7 @@ function YZ(e) {
       v.enterHoldPsyFxRef.current = null;
       return true;
     },
-    ensureSchwarmdeuterDevice: (M) => {
+    ensureSchwarmdeuterDevice: (/** @type {AudioContext} */ M) => {
       const v = t.current;
       if (!Od(v.schwarmEnabled, v.schwarmUi)) return v.schwarmdeuterRef.current;
       if ((r(M), !v.schwarmdeuterRef.current)) {
@@ -1508,7 +1545,7 @@ function YZ(e) {
       v.schwarmdeuterRef.current = null;
       return true;
     },
-    ensureMyzelPostFxRouter: (M) => {
+    ensureMyzelPostFxRouter: (/** @type {AudioContext} */ M) => {
       const v = t.current;
       if (!v.myzelEnabled || !v.myzelPostFxEnabled || v.myzelPostFxParallel <= 0.002)
         return v.myzelPostFxRouterRef.current;
@@ -1539,7 +1576,7 @@ function YZ(e) {
       const M = performance.now(),
         v = [];
       return (
-        e.nexusRefs.current.agents.slice(0, 40).forEach((w, R) => {
+        e.nexusRefs.current.agents.slice(0, 40).forEach((/** @type {Xen.LiveAgent} */ w, R) => {
           const k = Number.isFinite(w.lastHit) ? Math.max(0, 1 - (M - w.lastHit) / 420) : 0;
           v.push({
             id: `agent-${R}`,
@@ -1553,19 +1590,6 @@ function YZ(e) {
             freq: 220 * Math.max(0.125, w.ratio),
             hue: (((w.ratio * 180) % 360) + 360) % 360,
             justSpawned: k > 0.75
-          });
-        }),
-        e.gameRefs.current.particles.slice(0, 24).forEach((w, R) => {
-          v.push({
-            id: `game-${R}`,
-            x: w.x,
-            y: w.y,
-            vx: w.vx,
-            vy: w.vy,
-            life: w.life,
-            energy: Math.max(0.08, w.life),
-            hue: w.hue,
-            justSpawned: w.life > 0.82
           });
         }),
         v
@@ -1632,7 +1656,7 @@ function ZZ() {
     return !1;
   }
 }
-function __xenIsVerifiedNativeLiveContext(e) {
+function __xenIsVerifiedNativeLiveContext(/** @type {BaseAudioContext} */ e) {
   return !!(
     e &&
     e.__xenNative === !0 &&
@@ -1651,6 +1675,7 @@ function v1(e, t) {
     errorMessage: null
   });
 }
+/** @param {AudioWorkletNode | null} e @param {AudioNode | null} t */
 function j5(e, t) {
   try {
     e?.port?.postMessage?.("stop");
@@ -1668,7 +1693,7 @@ function j5(e, t) {
     t?.disconnect?.();
   } catch {}
 }
-async function eee(e) {
+async function eee(/** @type {BaseAudioContext} */ e) {
   const t = clockMs();
   if (
     (IA({
@@ -1768,6 +1793,7 @@ const nee = [
     { freq: 440, offsetSec: 0.12, cutoffHz: 2400 }
   ],
   G5 = { outputGain: 0 };
+/** @param {BaseAudioContext} e @param {AudioNode} t @param {import('../../ts/live/masterBus').WarmupTone} n */
 function ree(e, t, n) {
   const r = e.currentTime + Math.max(0, n.offsetSec),
     a = e.createOscillator(),
@@ -1797,6 +1823,7 @@ function ree(e, t, n) {
     a.start(r),
     a.stop(r + 0.18));
 }
+/** Inaudible tones that let the browser prepare its audio code before the first real sound. @param {BaseAudioContext} e @param {AudioNode[]} t @param {import('../../ts/live/masterBus').WarmupTone[]} [n] */
 function aee(e, t, n = nee) {
   t.length !== 0 &&
     n.forEach((r, a) => {

@@ -6,9 +6,13 @@
  */
 /* ---------- room component ---------- */
 function XenMultitrackRoom(){
+ /** @typedef {Xen.MultitrackTrack} Track */
+ /** @typedef {Xen.MultitrackClip} Clip */
+ /** @typedef {Xen.MultitrackProject} Project */
+ /** @typedef {HTMLDivElement | null} Div */
  useStyle();
- const bridge=__xenMultitrackBridge.current;
- const [project,setProject]=P.useState(null),[sel,setSel]=P.useState(null),[trackSel,setTrackSel]=P.useState(null);
+ const bridge=/** @type {any} */ (__xenMultitrackBridge.current);
+ const [project,setProject]=P.useState(/** @type {Project | null} */ (null)),[sel,setSel]=P.useState(null),[trackSel,setTrackSel]=P.useState(null);
  const [libRev,setLibRev]=P.useState(0),[audioRev,setAudioRev]=P.useState(0),[pick,setPick]=P.useState(''),[cursor,setCursor]=P.useState(0),[playing,setPlaying]=P.useState(false);
  /* MT-FOLLOW-01: the view follows the playhead page by page (remembered per browser) */
  const [follow,setFollow]=P.useState(()=>{try{return localStorage.getItem('xensonar.multitrack.follow')!=='0'}catch{return true}}),followRef=P.useRef(true);followRef.current=follow;
@@ -25,10 +29,10 @@ function XenMultitrackRoom(){
  const toggleMetro=()=>{const v=!metro;setMetro(v);try{localStorage.setItem('xensonar.mt.metro',v?'1':'0')}catch{}announce(v?'Metronome on':'Metronome off')};
  const toggleCountIn=()=>{const v=!countIn;setCountIn(v);try{localStorage.setItem('xensonar.mt.countin',v?'1':'0')}catch{}announce(v?'Count-in on':'Count-in off')};
  const inGroup=id=>group.length>1&&group.includes(id);const selIds=()=>group.length>1?group.filter(id=>findClip(id)):(sel?[sel]:[]);
- const [exportFormat,setExportFormat]=P.useState(()=>{try{const v=localStorage.getItem('xensonar.mt.exportfmt');return ['pcm16','pcm24','float32'].includes(v)?v:'pcm16'}catch{return 'pcm16'}}),[exportFinish,setExportFinish]=P.useState(()=>{try{const v=localStorage.getItem('xensonar.mt.exportfinish');return ['','lufs-14','lufs-16','lufs-23'].includes(v)?v:''}catch{return ''}}),[busy,setBusy]=P.useState(false);
- const rootRef=P.useRef(null),keyRef=P.useRef(null),hist=P.useRef({past:[],future:[]}),saveTimer=P.useRef(null),phRef=P.useRef(null),meterRef=P.useRef(null),rafRef=P.useRef(0),meterCleanupRef=P.useRef(null),drag=P.useRef(null),projectRef=P.useRef(null),libRef=P.useRef(new Map());
- projectRef.current=project;
- const scrollRef=P.useRef(null),railRef=P.useRef(null),thumbRef=P.useRef(null),hrailRef=P.useRef(null),hthumbRef=P.useRef(null),rulerRef=P.useRef(null),totalRef=P.useRef(64),songEndRef=P.useRef(0),playFromRef=P.useRef(0),railDrag=P.useRef(null),pendingScroll=P.useRef(null),consumeRef=P.useRef(null),importRef=P.useRef(null),inboxWaiting=P.useRef(false);
+ const [exportFormat,setExportFormat]=P.useState(()=>{try{const v=/** @type {string} */ (localStorage.getItem('xensonar.mt.exportfmt'));return ['pcm16','pcm24','float32'].includes(v??'')?v:'pcm16'}catch{return 'pcm16'}}),[exportFinish,setExportFinish]=P.useState(()=>{try{const v=/** @type {string} */ (localStorage.getItem('xensonar.mt.exportfinish'));return ['','lufs-14','lufs-16','lufs-23'].includes(v??'')?v:''}catch{return ''}}),[busy,setBusy]=P.useState(false);
+ const rootRef=P.useRef(/** @type {Div} */ (null)),keyRef=P.useRef(/** @type {((e: Xen.KeyInput) => void) | null} */ (null)),hist=P.useRef(/** @type {{ past: Project[]; future: Project[] }} */ ({past:[],future:[]})),saveTimer=P.useRef(/** @type {number | null} */ (null)),phRef=P.useRef(/** @type {Div} */ (null)),meterRef=P.useRef(/** @type {(HTMLDivElement & { __w?: string }) | null} */ (null)),rafRef=P.useRef(0),meterCleanupRef=P.useRef(/** @type {(() => void) | null} */ (null)),drag=P.useRef(null),projectRef=P.useRef(/** The open arrangement: null only until the first load, code that can run earlier checks it. @type {Project} */ (/** @type {any} */ (null))),libRef=P.useRef(new Map());
+ projectRef.current=/** @type {Project} */ (project);
+ const scrollRef=P.useRef(/** @type {Div} */ (null)),railRef=P.useRef(/** @type {Div} */ (null)),thumbRef=P.useRef(/** @type {Div} */ (null)),hrailRef=P.useRef(/** @type {Div} */ (null)),hthumbRef=P.useRef(/** @type {Div} */ (null)),rulerRef=P.useRef(/** @type {Div} */ (null)),totalRef=P.useRef(64),songEndRef=P.useRef(0),playFromRef=P.useRef(0),railDrag=P.useRef(null),pendingScroll=P.useRef(/** @type {{ left?: number, top?: number } | null} */ (null)),consumeRef=P.useRef(/** @type {(() => Promise<void>) | null} */ (null)),importRef=P.useRef(null),inboxWaiting=P.useRef(false);
  /* One overview bar per axis (Melodic Loop model, shared __xenViewportRail math): the bar IS the scrollbar
     and the zoom. Native scrollbars are hidden; wheel and trackpad scrolling still work and move the bars. */
  const viewGeo=()=>{const el=scrollRef.current,rr=rulerRef.current?.offsetHeight??29;return {el,uh:Math.max(20,(el?.clientHeight??300)-rr),uw:Math.max(40,(el?.clientWidth??800)-240)}};
@@ -62,7 +66,7 @@ function XenMultitrackRoom(){
  const persist=next=>{clearTimeout(saveTimer.current);saveTimer.current=setTimeout(()=>saveProject(next).catch(()=>setStatus('Saving failed; keep this tab open and export a mixdown.')),600)};
  /* MT-PROJECTS: switching projects. The working project is put away first (unless it is untouched); if that fails nothing changes. */
  const [projRev,setProjRev]=P.useState(0);
- const projectActions=(()=>{const untouched=p=>!p.tracks.some(t=>t.clips.length)&&(p.name||'')==='Untitled Arrangement';
+ const projectActions=(()=>{const untouched=(/** @type {Project} */ p)=>!p.tracks.some(t=>t.clips.length)&&(p.name||'')==='Untitled Arrangement';
   const switchTo=async(next,label)=>{const cur=projectRef.current;clearTimeout(saveTimer.current);
    try{if(cur&&!untouched(cur))await archivePut(cur)}catch{setStatus('The current project could not be put away; nothing was changed.');return false}
    stopPlayback();hist.current={past:[],future:[]};setSel(null);setTrackSel(null);setCursor(0);pushEq(next);setProject(next);projectRef.current=next;
@@ -78,11 +82,11 @@ function XenMultitrackRoom(){
  const eqSeen=P.useRef(new Map());
  const eqFlatCurve=()=>({a:Array(360).fill(0),b:Array(360).fill(0),morph:0,enabled:true,manualCenters:[]});
  const pushEq=p=>{const seen=eqSeen.current;for(const t of p.tracks){const key=eqKey(t.id);if(t.eq){if(seen.get(key+'p')!==t.eq){__XenEQ.set(key,t.eq);seen.set(key+'p',t.eq);seen.set(key,__XenEQ.get(key))}}else if(seen.get(key+'p')){__XenEQ.set(key,eqFlatCurve());seen.delete(key+'p');seen.set(key,__XenEQ.get(key))}}};
- const keepEq=(target,cur)=>({...target,tracks:target.tracks.map(t=>{const c=cur.tracks.find(x=>x.id===t.id);if(!c)return t;const n={...t};if(c.eq)n.eq=c.eq;else delete n.eq;return n})});// EQ edits are not history steps: undoing something else must not roll them back
+ const keepEq=(/** @type {Project} */ target,cur)=>({...target,tracks:target.tracks.map(t=>{const c=cur.tracks.find(x=>x.id===t.id);if(!c)return t;const n={...t};if(c.eq)n.eq=c.eq;else delete n.eq;return n})});// EQ edits are not history steps: undoing something else must not roll them back
  const apply=(next,label)=>{pushEq(next);setProject(next);projectRef.current=next;if(engine.update(next,libRef.current)){const b=engine.restartBeat??engine.position()??cursor;engine.restartBeat=null;void play(b,next)}persist(next);if(label)announce(label)};
  const commit=(next,label)=>{const prev=projectRef.current;if(prev){hist.current.past.push(prev);if(hist.current.past.length>100)hist.current.past.shift();hist.current.future=[]}apply(next,label)};
- const undo=()=>{const h=hist.current;if(!h.past.length)return;h.future.push(projectRef.current);apply(keepEq(h.past.pop(),projectRef.current),'Undo')};
- const redo=()=>{const h=hist.current;if(!h.future.length)return;h.past.push(projectRef.current);apply(keepEq(h.future.pop(),projectRef.current),'Redo')};
+ const undo=()=>{const h=hist.current;if(!h.past.length)return;h.future.push(projectRef.current);apply(keepEq(/** @type {Project} */ (h.past.pop()),projectRef.current),'Undo')};
+ const redo=()=>{const h=hist.current;if(!h.future.length)return;h.past.push(projectRef.current);apply(keepEq(/** @type {Project} */ (h.future.pop()),projectRef.current),'Redo')};
  P.useEffect(()=>{let timer=null;const sync=()=>{timer=null;const p=projectRef.current;if(!p)return;let changed=false;const seen=eqSeen.current;
   const tracks=p.tracks.map(t=>{const key=eqKey(t.id),cfg=__XenEQ.get(key);if(cfg===seen.get(key))return t;seen.set(key,cfg);const e=eqFlat(cfg)?undefined:eqPick(cfg);if(!e&&!t.eq)return t;changed=true;seen.set(key+'p',e);const nt={...t};if(e)nt.eq=e;else delete nt.eq;return nt});
   if(changed){const next={...p,tracks};setProject(next);projectRef.current=next;persist(next)}};
@@ -99,7 +103,7 @@ function XenMultitrackRoom(){
    const inBeat=fit==='bpm'?Math.max(0,num(it.offsetSec,0)*it.sourceBpm/60):0;
    const clip={id:uid('clip'),materialId:e.id,startBeat:Math.max(0,num(it.startBeat,0)),inBeat,lenBeats:Math.max(1/16,cycle-inBeat),gain:1,fadeIn:0,fadeOut:0,muted:false,...base,...(it.synth?{synth:it.synth,warp:'synth'}:{}),...(sanitizeSongParts(it.songParts)?{songParts:sanitizeSongParts(it.songParts)}:{})};
    const label=String(it.name||e.name||'Audio').slice(0,60),t={...(reuse?last:blankTrack(p.tracks.length)),name:label,clips:[clip]};
-   p={...p,tracks:reuse?p.tracks.map(x=>x.id===last.id?t:x):[...p.tracks,t]};
+   p={...p,tracks:/** @type {Track[]} */ (reuse?p.tracks.map(x=>x.id===last.id?t:x):[...p.tracks,t])};
    names.push(label+(it.sourceBpm>0?' · '+it.sourceBpm+' BPM'+(it.tempoSource==='detected'?' (detected, beat-aligned)':''):' · original speed'))}
   /* Material not in the library yet: put it back quietly; the next library change retries (no event loop). */
   inboxWaiting.current=later.length>0;for(const it of later)await __XenMultitrackInbox.add(it,{quiet:true}).catch(()=>{});
@@ -114,7 +118,7 @@ function XenMultitrackRoom(){
    if(Math.abs(z-p.zoom)>1e-6*z){pendingScroll.current={left};applyView({...p,zoom:z})}else{el.scrollLeft=left;updateRail()}return}
   const n=Math.max(1,p.tracks.length),vis=clamp(v.visible,Math.min(1,n),n),h=uh/vis,top=v.start*h;
   if(Math.abs(h-p.trackHeight)>1e-6*h){pendingScroll.current={top};applyView({...p,trackHeight:h})}else{el.scrollTop=top;updateRail()}};
- const railDown=(e,axis,mode)=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();const r=(axis==='x'?hrailRef:railRef).current,rect=r.getBoundingClientRect(),c=axis==='x'?e.clientX:e.clientY;let view=axis==='x'?hView():vView();
+ const railDown=(/** @type {Xen.PointerInput} */ e,axis,mode)=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();const r=/** @type {HTMLElement} */ ((axis==='x'?hrailRef:railRef).current),rect=r.getBoundingClientRect(),c=axis==='x'?e.clientX:e.clientY;let view=axis==='x'?hView():vView();
   /* MT-NAV-SEEK: while the arrangement plays, a click in the timeline navigator also moves the play position there and keeps playing from that point (like the overview of the Wave Editor) */
   if(mode==='jump'&&axis==='x'&&engine.playing&&rect.width>0){const beat=snap(clamp((c-rect.left)/rect.width,0,1)*Math.max(1,totalRef.current));setCursor(beat);void play(beat)}
   /* MT-NAV-SEEK-02: a click WITHOUT dragging anywhere in the navigator (also inside the view window or on its edges) seeks while playing, as in the other rooms; a drag still only moves / zooms the view */
@@ -122,24 +126,24 @@ function XenMultitrackRoom(){
   if(mode==='jump'){const j=__xenViewportRail.jump(rect,c,view,axis);applyAxis(axis,j);view={...view,start:j.start};mode='move'}
   railDrag.current={axis,seek,st:__xenViewportRail.begin(rect,mode,c,view,axis),raf:0,pending:null};r.setPointerCapture?.(e.pointerId)};
  const flushRail=d=>{if(!d||d.pending==null)return;const pos=d.pending;d.pending=null;applyAxis(d.axis,__xenViewportRail.move(d.st,pos))};
- const railMove=e=>{const d=railDrag.current;if(!d)return;d.pending=d.axis==='x'?e.clientX:e.clientY;if(!d.raf)d.raf=requestAnimationFrame(()=>{d.raf=0;if(railDrag.current===d)flushRail(d)})};
- const railUp=e=>{const d=railDrag.current;if(!d)return;if(d.raf){cancelAnimationFrame(d.raf);d.raf=0}flushRail(d);railDrag.current=null;
+ const railMove=(/** @type {Xen.ClientPoint} */ e)=>{const d=railDrag.current;if(!d)return;d.pending=d.axis==='x'?e.clientX:e.clientY;if(!d.raf)d.raf=requestAnimationFrame(()=>{d.raf=0;if(railDrag.current===d)flushRail(d)})};
+ const railUp=(/** @type {Xen.MouseInput | null | undefined} */ e)=>{const d=railDrag.current;if(!d)return;if(d.raf){cancelAnimationFrame(d.raf);d.raf=0}flushRail(d);railDrag.current=null;
   if(d.seek&&e?.type==='pointerup'&&Math.abs(e.clientX-d.seek.x)<4&&engine.playing){const beat=snap(clamp((d.seek.x-d.seek.rect.left)/d.seek.rect.width,0,1)*Math.max(1,totalRef.current));setCursor(beat);void play(beat)}};
  const railFit=axis=>{const v=axis==='x'?hView():vView();applyAxis(axis,{start:0,visible:v.total});announce(axis==='x'?'Whole arrangement in view':'All tracks in view')};
  /* Keyboard for the bars (they replace the zoom slider): arrows scroll, Shift+arrows or +/- zoom, Home/End, Enter = show all. */
- const railKey=(e,axis)=>{const v=axis==='x'?hView():vView(),unit=axis==='x'?projectRef.current.beatsPerBar:1,k=e.key,back=axis==='x'?'ArrowLeft':'ArrowUp',fwd=axis==='x'?'ArrowRight':'ArrowDown';let nv=null;
+ const railKey=(/** @type {Xen.KeyInput} */ e,axis)=>{const v=axis==='x'?hView():vView(),unit=axis==='x'?projectRef.current.beatsPerBar:1,k=e.key,back=axis==='x'?'ArrowLeft':'ArrowUp',fwd=axis==='x'?'ArrowRight':'ArrowDown';let nv=null;
   if((k===back||k===fwd)&&!e.shiftKey)nv={start:clamp(v.start+(k===fwd?unit:-unit),0,Math.max(0,v.total-v.visible)),visible:v.visible};
   else if(k==='+'||k==='='||(e.shiftKey&&k===back)){const vis=Math.max(v.minVisible,v.visible/1.25);nv={start:v.start+(v.visible-vis)/2,visible:vis}}
   else if(k==='-'||k==='_'||(e.shiftKey&&k===fwd)){const vis=Math.min(v.total,v.visible*1.25);nv={start:clamp(v.start-(vis-v.visible)/2,0,Math.max(0,v.total-vis)),visible:vis}}
   else if(k==='Home')nv={start:0,visible:v.visible};else if(k==='End')nv={start:Math.max(0,v.total-v.visible),visible:v.visible};else if(k==='Enter'){e.preventDefault();e.stopPropagation();railFit(axis);return}
   if(!nv)return;e.preventDefault();e.stopPropagation();applyAxis(axis,nv)};
  /* Ctrl/Cmd + wheel over the timeline zooms horizontally around the pointer (non-passive listener, room open only). */
- P.useEffect(()=>{const el=scrollRef.current;if(!el)return;const wheel=e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();const v=hView(),{uw}=viewGeo(),r=el.getBoundingClientRect(),f=clamp((e.clientX-r.left-240)/uw,0,1),at=v.start+f*v.visible,vis=clamp(v.visible*Math.exp(e.deltaY*.0015),v.minVisible,v.total);
+ P.useEffect(()=>{const el=scrollRef.current;if(!el)return;const wheel=(/** @type {Xen.WheelInput} */ e)=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();const v=hView(),{uw}=viewGeo(),r=el.getBoundingClientRect(),f=clamp((e.clientX-r.left-240)/uw,0,1),at=v.start+f*v.visible,vis=clamp(v.visible*Math.exp(e.deltaY*.0015),v.minVisible,v.total);
   applyAxis('x',{start:clamp(at-f*vis,0,Math.max(0,v.total-vis)),visible:vis})};el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel)},[!!project]);
  if(!project)return u.jsx('div',{className:'xmt',children:'Loading arrangement …'});
  const bpb=project.beatsPerBar,ppb=project.zoom,step=1/project.grid.div;
  const snap=b=>project.grid.snap?Math.round(b/step)*step:Math.round(b*1000)/1000;
- const len=c=>clipLen(c,libMap,project.bpm);const cyc=c=>cycleBeats(libMap.get(c.materialId),c,project.bpm);
+ const len=(/** @type {Clip} */ c)=>clipLen(c,libMap,project.bpm);const cyc=(/** @type {Clip} */ c)=>cycleBeats(libMap.get(c.materialId),c,project.bpm);
  const mapClips=(p,fn)=>({...p,tracks:p.tracks.map(t=>({...t,clips:t.clips.map(c=>fn(c,t))}))});
  const updTrack=(id,patch,label)=>commit({...project,tracks:project.tracks.map(t=>t.id===id?{...t,...patch}:t)},label);
  const updClip=(cid,patch,label)=>commit(mapClips(project,c=>c.id===cid?{...c,...patch}:c),label);
@@ -158,7 +162,7 @@ function XenMultitrackRoom(){
  const setAutoPts=(p,tid,name,pts)=>({...p,tracks:p.tracks.map(t=>{if(t.id!==tid)return t;const n={...t},a={...(t.auto||{})};if(pts&&pts.length)a[name]=pts;else delete a[name];const clean=sanitizeAuto(a);if(clean)n.auto=clean;else delete n.auto;return n})});
  const autoGeo=(name,w,h)=>{const sp=AUTO[name],lo=sp.log?Math.log(sp.min):sp.min,hi=sp.log?Math.log(sp.max):sp.max,pad=9;
   return {yOf:v=>pad+(1-((sp.log?Math.log(clamp(v,sp.min,sp.max)):clamp(v,sp.min,sp.max))-lo)/(hi-lo))*(h-2*pad),vOf:y=>{const f=clamp(1-(y-pad)/(h-2*pad),0,1),x=lo+f*(hi-lo);return clamp(sp.log?Math.exp(x):x,sp.min,sp.max)}}};
- const autoPointerDown=(e,t,name)=>{if(e.button!==0)return;e.preventDefault();const svg=e.currentTarget,r=svg.getBoundingClientRect(),g=autoGeo(name,r.width,r.height),pts=[...(t.auto?.[name]||[])];
+ const autoPointerDown=(/** @type {Xen.PointerInput} */ e,/** @type {Track} */ t,name)=>{if(e.button!==0)return;e.preventDefault();const /** @type {HTMLElement} */ svg=e.currentTarget,r=svg.getBoundingClientRect(),g=autoGeo(name,r.width,r.height),pts=[...(t.auto?.[name]||[])];
   let idx=e.target.dataset?.i!==undefined?Number(e.target.dataset.i):-1;
   if(idx<0){const b=Math.max(0,snap((e.clientX-r.left)/ppb)),v=g.vOf(e.clientY-r.top);if(pts.some(q=>Math.abs(q.b-b)<1e-6)){idx=pts.findIndex(q=>Math.abs(q.b-b)<1e-6)}else{pts.push({b,v});pts.sort((x,y)=>x.b-y.b);idx=pts.findIndex(q=>q.b===b);const next=setAutoPts(projectRef.current,t.id,name,pts);setProject(next);projectRef.current=next}}
   svg.setPointerCapture(e.pointerId);autoDrag.current={tid:t.id,name,idx,rect:r,base:projectRef.current,start:{x:e.clientX,y:e.clientY},moved:idx>=0&&e.target.dataset?.i===undefined,g,raf:0,pending:null}};
@@ -167,11 +171,11 @@ function XenMultitrackRoom(){
   const lo=pts[d.idx-1]?pts[d.idx-1].b+.001:0,hi=pts[d.idx+1]?pts[d.idx+1].b-.001:Infinity,b=clamp(snap((ev.x-d.rect.left)/ppb),lo,hi),v=d.g.vOf(ev.y-d.rect.top);
   if(pts[d.idx].b===b&&pts[d.idx].v===v)return;
   pts[d.idx]={b,v};const next=setAutoPts(base,d.tid,d.name,pts);setProject(next);projectRef.current=next};
- const autoPointerMove=e=>{const d=autoDrag.current;if(!d)return;d.pending={x:e.clientX,y:e.clientY};if(!d.raf)d.raf=requestAnimationFrame(()=>{d.raf=0;if(autoDrag.current===d)flushAuto(d)})};
+ const autoPointerMove=(/** @type {Xen.ClientPoint} */ e)=>{const d=autoDrag.current;if(!d)return;d.pending={x:e.clientX,y:e.clientY};if(!d.raf)d.raf=requestAnimationFrame(()=>{d.raf=0;if(autoDrag.current===d)flushAuto(d)})};
  const autoPointerUp=()=>{const d=autoDrag.current;if(!d)return;if(d.raf){cancelAnimationFrame(d.raf);d.raf=0}flushAuto(d);autoDrag.current=null;const p=projectRef.current;if(p===d.base&&!d.moved)return;projectRef.current=d.base;commit(p,AUTO[d.name].label+' curve edited')};
  /* the pointer is captured by the lane while dragging, so double-click / right-click reach the lane, not the dot: find the nearest dot by distance */
- const autoNearest=(ev,t,name)=>{const r=ev.currentTarget.getBoundingClientRect(),g=autoGeo(name,r.width,r.height),x=ev.clientX-r.left,y=ev.clientY-r.top;let best=-1,bd=12;(t.auto?.[name]||[]).forEach((q,i)=>{const d=Math.hypot(q.b*ppb-x,g.yOf(q.v)-y);if(d<bd){bd=d;best=i}});return best};
- const autoDelete=(t,name,i)=>{const pts=[...(t.auto?.[name]||[])];pts.splice(i,1);commit(setAutoPts(project,t.id,name,pts),pts.length?'Point deleted':AUTO[name].label+' curve removed')};
+ const autoNearest=(/** @type {Xen.MouseInput} */ ev,/** @type {Track} */ t,name)=>{const r=ev.currentTarget.getBoundingClientRect(),g=autoGeo(name,r.width,r.height),x=ev.clientX-r.left,y=ev.clientY-r.top;let best=-1,bd=12;(t.auto?.[name]||[]).forEach((q,i)=>{const d=Math.hypot(q.b*ppb-x,g.yOf(q.v)-y);if(d<bd){bd=d;best=i}});return best};
+ const autoDelete=(/** @type {Track} */ t,name,i)=>{const pts=[...(t.auto?.[name]||[])];pts.splice(i,1);commit(setAutoPts(project,t.id,name,pts),pts.length?'Point deleted':AUTO[name].label+' curve removed')};
  const removeClips=ids=>{const set=new Set(ids);commit({...project,tracks:project.tracks.map(t=>({...t,clips:t.clips.filter(c=>!set.has(c.id))}))},ids.length+' clips removed');setSel(null);setGroup([]);rootRef.current?.focus({preventScroll:true})};
  const patchClips=(ids,fn,label)=>{const set=new Set(ids);commit(mapClips(project,c=>set.has(c.id)?{...c,...fn(c)}:c),label)};
  const groupBounds=ids=>{let a=Infinity,b=0;for(const id of ids){const f=findClip(id);if(!f)continue;a=Math.min(a,f.c.startBeat);b=Math.max(b,f.c.startBeat+len(f.c))}return {a:a===Infinity?0:a,b}};
@@ -192,13 +196,13 @@ function XenMultitrackRoom(){
    announce((kind==='drum'?'Drum pattern ':'Bass pattern ')+r.name+' added')}
   catch(e){setStatus('Could not add the '+(kind==='drum'?'drum':'bass')+' pattern: '+String(e?.message||e))}finally{setBusy(false)}};
  /* ROOM4-07 warp edits: one factor scales cycle, length and in-point together, so the clip keeps its content. */
- const warpPatch=(c,stretch)=>{const cur=c.stretch>0?c.stretch:1,next=clamp(stretch,.05,20),f=next/cur;return {stretch:Math.abs(next-1)<1e-9?undefined:next,lenBeats:Math.max(1/64,len(c)*f),inBeat:c.inBeat*f,repeats:undefined}};
- const setStretch=(c,stretch,label)=>updClip(c.id,warpPatch(c,stretch),label||('Stretch ×'+(Math.round(clamp(stretch,.05,20)*1000)/1000)));
- const resetWarp=c=>updClip(c.id,{...warpPatch(c,1),warp:c.synth?'synth':undefined,pitch:undefined,reverse:undefined},'Original speed, pitch and direction restored');
- const startBand=e=>{if(e.button!==0||e.target!==e.currentTarget)return;const x0=e.clientX,y0=e.clientY,additive=e.shiftKey||e.ctrlKey||e.metaKey,base=additive?(group.length>1?group:(sel?[sel]:[])):[];let moved=false,r=null,raf=0;
-  const rect=ev=>({l:Math.min(x0,ev.clientX),t:Math.min(y0,ev.clientY),r:Math.max(x0,ev.clientX),b:Math.max(y0,ev.clientY)});
+ const warpPatch=(/** @type {Clip} */ c,stretch)=>{const cur=/** @type {number} */ (c.stretch)>0?/** @type {number} */ (c.stretch):1,next=clamp(stretch,.05,20),f=next/cur;return {stretch:Math.abs(next-1)<1e-9?undefined:next,lenBeats:Math.max(1/64,len(c)*f),inBeat:c.inBeat*f,repeats:undefined}};
+ const setStretch=(/** @type {Clip} */ c,stretch,label)=>updClip(c.id,warpPatch(c,stretch),label||('Stretch ×'+(Math.round(clamp(stretch,.05,20)*1000)/1000)));
+ const resetWarp=(/** @type {Clip} */ c)=>updClip(c.id,{...warpPatch(c,1),warp:c.synth?'synth':undefined,pitch:undefined,reverse:undefined},'Original speed, pitch and direction restored');
+ const startBand=(/** @type {Xen.MouseInput} */ e)=>{if(e.button!==0||e.target!==e.currentTarget)return;const x0=e.clientX,y0=e.clientY,additive=e.shiftKey||e.ctrlKey||e.metaKey,base=additive?(group.length>1?group:(sel?[sel]:[])):[];let moved=false,r=null,raf=0;
+  const rect=(/** @type {Xen.ClientPoint} */ ev)=>({l:Math.min(x0,ev.clientX),t:Math.min(y0,ev.clientY),r:Math.max(x0,ev.clientX),b:Math.max(y0,ev.clientY)});
   const cleanup=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',cancel);window.removeEventListener('blur',cancel);document.removeEventListener('visibilitychange',onVis);if(raf){cancelAnimationFrame(raf);raf=0}setBand(null)};
-  const move=ev=>{if(!moved&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<4)return;moved=true;r=rect(ev);if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(r)setBand(r)})};
+  const move=(/** @type {Xen.ClientPoint} */ ev)=>{if(!moved&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<4)return;moved=true;r=rect(ev);if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(r)setBand(r)})};
   const cancel=()=>{r=null;cleanup()};
   const onVis=()=>{if(document.hidden)cancel()};
   const up=()=>{cleanup();
@@ -207,7 +211,7 @@ function XenMultitrackRoom(){
    setGroup(ids.length>1?ids:[]);setSel(ids[0]||null);announce(ids.length+(ids.length===1?' clip':' clips')+' selected')};
   window.addEventListener('pointermove',move);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',cancel);window.addEventListener('blur',cancel);document.addEventListener('visibilitychange',onVis)};
  const magnet=b=>{const s=snap(b),bar=Math.round(b/bpb)*bpb;return Math.abs(bar-b)*ppb<=8?Math.max(0,bar):s};
- const warpInfo=(c,t)=>{const e=libMap.get(c.materialId),a=e?audio.get(e.id):null;if(!a?.buffer)return '';const st=c.stretch>0?c.stretch:1,ct=pitchCentsOf(c,t),vs=voiceSource(c,t,e,a.buffer,project.bpm);
+ const warpInfo=(/** @type {Clip} */ c,/** @type {Track} */ t)=>{const e=libMap.get(c.materialId),a=e?audio.get(e.id):null;if(!a?.buffer)return '';const st=/** @type {number} */ (c.stretch)>0?/** @type {number} */ (c.stretch):1,ct=pitchCentsOf(c,t),vs=voiceSource(c,t,e,a.buffer,project.bpm);
   const parts=[];if(Math.abs(st-1)>1e-9)parts.push((st>1?'stretched':'compressed')+' ×'+(Math.round(st*1000)/1000));if(c.reverse)parts.push('reversed');if(c.warp==='grain')parts.push('pitch kept');if(Math.abs(ct)>=.5)parts.push((ct>0?'+':'')+Math.round(ct)+' ct');if(vs.state==='granular')parts.push('granular ready');else if(vs.state&&vs.state!=='')parts.push(vs.state);return parts.join(' · ')};
  const duplicateClip=cid=>{const f=findClip(cid);if(!f)return;const n={...fixedLen(f.c),id:uid('clip'),startBeat:f.c.startBeat+len(f.c)};insertClip(f.t.id,n,'Clip duplicated to '+fmtPos(n.startBeat,bpb))};
  const splitClip=cid=>{const f=findClip(cid);if(!f)return;const c=fixedLen(f.c),at=cursor;if(!(at>c.startBeat+1e-9&&at<c.startBeat+c.lenBeats-1e-9)){announce('Place the cursor inside the clip to split');return}
@@ -291,7 +295,7 @@ function XenMultitrackRoom(){
   {if(followRef.current&&sc&&z>0&&!railDrag.current){const x=b*z,uw=Math.max(40,(cachedClientW||sc.clientWidth)-240);if(x>cachedScrollL+uw-6||x<cachedScrollL){const nextL=Math.max(0,x-uw*.05);sc.scrollLeft=nextL;cachedScrollL=nextL;updateRail()}}}
   if((meterSkip++&1)===0){
    const lv=engine.level();if(meterRef.current)meterShow(meterRef.current,'#master',lv);
-   if(lv>peakHold.current+1e-9){peakHold.current=lv;const el=peakRef.current;if(el){el.textContent='peak '+(20*Math.log10(lv)).toFixed(1)+' dB';el.classList.toggle('clip',lv>=1)}}
+   if(lv>peakHold.current+1e-9){peakHold.current=lv;const /** @type {HTMLElement} */ el=peakRef.current;if(el){el.textContent='peak '+(20*Math.log10(lv)).toFixed(1)+' dB';el.classList.toggle('clip',lv>=1)}}
    for(const [id,el] of trackMeters.current)meterShow(el,id,engine.trackLevel(id));
    const rt=recRef.current?.h?.tap;if(rt&&inMeterRef.current){const v=engine.peakOf(rt);meterShow(inMeterRef.current,'#input',v);if(v>=.999&&inMeterRef.current.parentNode)inMeterRef.current.parentNode.classList.add('over')}
   }
@@ -320,19 +324,19 @@ function XenMultitrackRoom(){
    const done=await __XenMultitrackInbox.send({channels:ch,sampleRate:cap.sampleRate,name,origin:'multitrack-recording',bpm:pj.bpm,enqueue:false});requestAudio(done.entry);
    const cur=projectRef.current,beats=secs*cur.bpm/60,clip={id:uid('clip'),materialId:done.entry.id,startBeat:r.startBeat,inBeat:0,lenBeats:Math.max(1/16,beats),gain:1,fadeIn:0,fadeOut:0,muted:false,fit:'bpm',sourceBpm:cur.bpm};
    const nt={...blankTrack(cur.tracks.length),name:'Rec '+(cur.tracks.filter(t=>/^Rec \d+/.test(t.name)).length+1),clips:[clip]};
-   const at=cur.tracks.findIndex(t=>t.id===trackSel),tracks=[...cur.tracks];tracks.splice(at>=0?at+1:tracks.length,0,nt);
+   const at=cur.tracks.findIndex(t=>t.id===trackSel),tracks=[...cur.tracks];tracks.splice(at>=0?at+1:tracks.length,0,/** @type {any} */ (nt));
    commit({...cur,tracks},'Recorded '+secs.toFixed(1)+' s on '+nt.name+(peak<1e-4?' (the input was silent)':peak>=.999?' (the input clipped)':''));setTrackSel(nt.id);setSel(clip.id);setGroup([]);setStatus(peak<1e-4?'The input was silent: check the input device and its level.':'')}
   catch(e){if(!viaInbox)setStatus('Saving the recording failed: '+String(e?.message||e))}};
  recFinishRef.current=finishRec;
  const stop=()=>{if(recRef.current){void finishRec(false);return}stopPlayback()};
 
- const saveFile=(blob,name)=>{const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)};
+ const saveFile=(/** @type {Blob} */ blob,name)=>{const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)};
  const fileBase=()=>(project.name||'arrangement').replace(/[^\w\- .]+/g,'_');
  const exportRange=range=>{const [a,b]=range==='loop'?[project.loop.start,project.loop.end]:[0,songEnd];if(!(b>a))throw Error('Nothing to render.');return [a,b]};
  /* MTW-01: the status line reports what was delivered: length, programme loudness (BS.1770), true peak; with a loudness target also what was measured before */
  const exportMix=async(range)=>{setBusy(true);setStatus('Rendering mixdown …');try{const [a,b]=exportRange(range),fin=FINISH[exportFinish]||null;
    const r=await mixdown(project,libMap,a,b,exportFormat,{measure:true,finish:fin});saveFile(r.blob,fileBase()+(range==='loop'?'-loop':'')+(fin?' '+fin.label.replace(/\s+/g,''):'')+'.wav');
-   const m=r.report,af=m.after,clipped=af.truePeakDb>0&&exportFormat!=='float32';
+   const m=/** @type {any} */ (r.report),af=m.after,clipped=af.truePeakDb>0&&exportFormat!=='float32';
    setStatus('Mixdown ready: '+r.seconds.toFixed(1)+' s · '+fmtDb(af.integrated,'LUFS')+' · true peak '+fmtDb(af.truePeakDb,'dBTP')+(af.range>0?' · range '+af.range.toFixed(1)+' LU':'')
     +(fin&&Number.isFinite(m.before.integrated)?' · brought from '+fmtDb(m.before.integrated,'LUFS')+' to the target '+fin.label+(m.limited?' with the Wave Editor limiter (peaks held at −1 dBTP'+(Math.abs(af.integrated-fin.lufs)>.3?', so the result is '+fmtDb(af.integrated,'LUFS'):'')+')':' by gain only ('+(m.gainDb>=0?'+':'')+m.gainDb.toFixed(1)+' dB)'):'')
     +(clipped?' · CLIPPED in this format: lower Master, choose a loudness target or export 32-bit float':af.truePeakDb>-1&&!fin?' · less than 1 dB of headroom':''));announce('Mixdown exported')}
@@ -353,7 +357,7 @@ function XenMultitrackRoom(){
   setBusy(true);setStatus('Rendering the mixdown for the Wave Editor …');let left=false;
   try{const [a,b]=exportRange(range),p=projectRef.current,r=await mixdown(p,libMap,a,b,'float32');if(!(r.peak>1e-6))throw Error('the mixdown is silent');
    clearTimeout(saveTimer.current);await saveProject(p);engine.stop();setPlaying(false);
-   left=true;await __XenSendToWaveEditor.send(new File([r.blob],fileBase()+' · mixdown.wav',{type:'audio/wav'}))}
+   left=true;await __XenSendToWaveEditor.send(new File([/** @type {Blob} */ (r.blob)],fileBase()+' · mixdown.wav',{type:'audio/wav'}))}
   catch(e){if(left)window.dispatchEvent(new CustomEvent('xensonar:multitrack:roundtrip-navigate',{detail:{room:'MULTITRACK'}}));setStatus('Could not open the mixdown in the Wave Editor: '+(e?.message||e))}finally{setBusy(false)}};
  const exportMenu=e=>{const r=project.loop.on?'loop':'song',what=project.loop.on?' (loop range)':' (whole song)';openMenu(e,'Export',[
   {label:'Mixdown'+what,run:()=>exportMix(r),disabled:busy||!songEnd},
@@ -361,7 +365,7 @@ function XenMultitrackRoom(){
   {label:'Master in the Wave Editor'+what,icon:'wave-editor',run:()=>void masterInWave(r),disabled:busy||!songEnd}])};
   /* EDIT-RETURN-01: immutable clip render for the existing Wave Editor. Preserve
      arrangement placement, edit only the chosen clip, never mutate shared source. */
-  const openClipInWave=async (track,clip)=>{
+  const openClipInWave=async (track,/** @type {Clip} */ clip)=>{
    if(busy){setStatus('Finish the current import or export before opening the Wave Editor.');return}
    if(__XenMultitrackRoundTrip.status().active){setStatus('A clip is still open in the Wave Editor ('+(__XenMultitrackRoundTrip.status().label||'Multitrack clip')+'). Return to the Forge and Apply & Return, or close the Wave Editor, first.');return}
    setBusy(true);
@@ -397,22 +401,22 @@ function XenMultitrackRoom(){
     clearTimeout(saveTimer.current);await saveProject(projectNow);
     engine.stop();setPlaying(false);
     const songParts=liveClip.songParts?songPartsForRender(liveClip.songParts,liveClip.inBeat,clipLen(liveClip,libRef.current,projectNow.bpm),cycleBeats(entry,liveClip,projectNow.bpm),Math.max(0,num(entry.loopStartSec,0)),naturalSec(entry),!!liveClip.reverse,60/projectNow.bpm):null;
-    await __XenMultitrackRoundTrip.open(file,{materialRecipeJson,songParts,beatsPerBar:projectNow.beatsPerBar||4,clipId:liveClip.id,trackId:liveTrack.id,materialId:liveClip.materialId,identity:__XenMultitrackRoundTrip.clipIdentity(liveClip),startBeat:liveClip.startBeat,bpm:projectNow.bpm,name,label:'\u2702 Multitrack Clip \u00b7 Track '+(projectNow.tracks.indexOf(liveTrack)+1)+' \u00b7 Bar '+(Math.floor(liveClip.startBeat/Math.max(.5,projectNow.beatsPerBar||4))+1)});
+    await __XenMultitrackRoundTrip.open(file,{materialRecipeJson,songParts,beatsPerBar:projectNow.beatsPerBar||4,clipId:liveClip.id,trackId:/** @type {Track} */ (liveTrack).id,materialId:liveClip.materialId,identity:__XenMultitrackRoundTrip.clipIdentity(liveClip),startBeat:liveClip.startBeat,bpm:projectNow.bpm,name,label:'\u2702 Multitrack Clip \u00b7 Track '+(projectNow.tracks.indexOf(/** @type {Track} */ (liveTrack))+1)+' \u00b7 Bar '+(Math.floor(liveClip.startBeat/Math.max(.5,projectNow.beatsPerBar||4))+1)});
    }catch(error){setStatus('Wave Editor handoff failed: '+String(error?.message||error));}
    finally{setBusy(false)}
   };
  /* ---- context menus ---- */
- const openMenu=(e,label,items)=>{e.preventDefault();e.stopPropagation();const r=e.currentTarget?.getBoundingClientRect?.();setMenu({x:e.clientX||r?.left||40,y:e.clientY||r?.bottom||40,label,items})};
- const beatFromEvent=(e,el)=>{const r=el.getBoundingClientRect();return Math.max(0,(e.clientX-r.left)/ppb)};
- const setFit=(c,fit,sourceBpm=c.sourceBpm,label)=>{const nc={...c,fit,sourceBpm};updClip(c.id,{fit,sourceBpm,lenBeats:cycleBeats(libMap.get(c.materialId),nc,project.bpm),repeats:undefined},label)};
- const fitItems=c=>[
+ const openMenu=(/** @type {Xen.MouseInput} */ e,label,items)=>{e.preventDefault();e.stopPropagation();const r=e.currentTarget?.getBoundingClientRect?.();setMenu({x:e.clientX||r?.left||40,y:e.clientY||r?.bottom||40,label,items})};
+ const beatFromEvent=(e,/** @type {HTMLDivElement} */ el)=>{const r=el.getBoundingClientRect();return Math.max(0,(e.clientX-r.left)/ppb)};
+ const setFit=(/** @type {Clip} */ c,fit,sourceBpm=c.sourceBpm,label)=>{const nc={...c,fit,sourceBpm};updClip(c.id,{fit,sourceBpm,lenBeats:cycleBeats(libMap.get(c.materialId),nc,project.bpm),repeats:undefined},label)};
+ const fitItems=(/** @type {Clip} */ c)=>[
   {label:'Original speed (real audio length)'+(c.fit==='natural'?' ✓':''),run:()=>setFit(c,'natural',c.sourceBpm,'Original speed')},
   {label:'Fit bars × beats to tempo'+(c.fit==='tempo'?' ✓':''),run:()=>setFit(c,'tempo',c.sourceBpm,'Fitted to tempo')},
   c.sourceBpm?{label:'Fit source tempo '+c.sourceBpm+' BPM'+(c.fit==='bpm'?' ✓':''),run:()=>setFit(c,'bpm',c.sourceBpm,'Source tempo '+c.sourceBpm)}:null,
-  c.sourceBpm?{label:'Source tempo ×2 (octave)',run:()=>setFit(c,'bpm',Math.round(c.sourceBpm*200)/100,'Source tempo '+Math.round(c.sourceBpm*200)/100)}:null,
-  c.sourceBpm?{label:'Source tempo ÷2 (octave)',run:()=>setFit(c,'bpm',Math.round(c.sourceBpm*50)/100,'Source tempo '+Math.round(c.sourceBpm*50)/100)}:null,
+  c.sourceBpm?{label:'Source tempo ×2 (octave)',run:()=>setFit(c,'bpm',Math.round(/** @type {number} */ (c.sourceBpm)*200)/100,'Source tempo '+Math.round(/** @type {number} */ (c.sourceBpm)*200)/100)}:null,
+  c.sourceBpm?{label:'Source tempo ÷2 (octave)',run:()=>setFit(c,'bpm',Math.round(/** @type {number} */ (c.sourceBpm)*50)/100,'Source tempo '+Math.round(/** @type {number} */ (c.sourceBpm)*50)/100)}:null,
   {label:'Set source tempo …',run:()=>{const v=Number(window.prompt('Source tempo of this audio (BPM):',String(c.sourceBpm||project.bpm)));if(v>10&&v<999)setFit(c,'bpm',v,'Source tempo '+v)}}].filter(Boolean);
- const clipMenu=(e,t,c)=>{if(inGroup(c.id)){const ids=selIds();openMenu(e,ids.length+' clips',[{label:'Duplicate '+ids.length+' clips',key:'Ctrl+D',run:()=>duplicateClips(ids)},{label:'Copy '+ids.length+' clips',key:'Ctrl+C',run:()=>copyClips(ids)},{label:'Mute / unmute all',key:'M',run:()=>{const all=ids.every(id=>findClip(id)?.c.muted);patchClips(ids,()=>({muted:!all}),all?'Clips unmuted':'Clips muted')}},
+ const clipMenu=(e,/** @type {Track} */ t,/** @type {Clip} */ c)=>{if(inGroup(c.id)){const ids=selIds();openMenu(e,ids.length+' clips',[{label:'Duplicate '+ids.length+' clips',key:'Ctrl+D',run:()=>duplicateClips(ids)},{label:'Copy '+ids.length+' clips',key:'Ctrl+C',run:()=>copyClips(ids)},{label:'Mute / unmute all',key:'M',run:()=>{const all=ids.every(id=>findClip(id)?.c.muted);patchClips(ids,()=>({muted:!all}),all?'Clips unmuted':'Clips muted')}},
    {label:'Stretch all ×2',run:()=>patchClips(ids,c=>warpPatch(c,(c.stretch||1)*2),'Stretched ×2')},{label:'Compress all ×½',run:()=>patchClips(ids,c=>warpPatch(c,(c.stretch||1)/2),'Compressed ×½')},{label:'Reset warp on all',run:()=>patchClips(ids,c=>({...warpPatch(c,1),warp:c.synth?'synth':undefined,pitch:undefined,reverse:undefined}),'Warp reset')},{label:'Match loudness of all (clip gains to −18 LUFS)',run:()=>matchLoudness(ids)},'-',
    {label:'Set loop to the selection',run:()=>{const {a,b}=groupBounds(ids);setLoop({start:a,end:b,on:true})}},{label:'Select none',run:()=>setGroup([])},'-',{label:'Delete '+ids.length+' clips',key:'Del',run:()=>removeClips(ids)}]);return}
   setSel(c.id);setTrackSel(t.id);const others=project.tracks.filter(x=>x.id!==t.id);openMenu(e,'Clip',[
@@ -426,7 +430,7 @@ function XenMultitrackRoom(){
   {label:'Stretch ×2 (twice as long)',run:()=>setStretch(c,(c.stretch||1)*2)},{label:'Compress ×½ (half as long)',run:()=>setStretch(c,(c.stretch||1)/2)},
   {label:'Stretch to whole bars',run:()=>{const L=len(c),bars=Math.max(1,Math.round(L/bpb));setStretch(c,(c.stretch||1)*bars*bpb/L,'Stretched to '+bars+' bar'+(bars>1?'s':''))},disabled:Math.abs(len(c)/bpb-Math.round(len(c)/bpb))<1e-6},
   {label:c.warp==='grain'?'Warp: tape (pitch follows speed)':'Warp: granular (keep the pitch)',run:()=>updClip(c.id,{warp:c.warp==='grain'?undefined:'grain'},c.warp==='grain'?'Tape warp':'Granular warp: pitch kept')},
-  c.synth?{label:c.warp==='synth'?'Warp: tape (stretch the recorded audio)':'Warp: pattern (play it again at the new tempo)',run:()=>updClip(c.id,{warp:c.warp==='synth'?undefined:'synth'},c.warp==='synth'?'Tape warp':'Pattern warp: the '+(c.synth.kind==='drum'?'drums':'bass')+' engine renders it at the new tempo')}:null,
+  c.synth?{label:c.warp==='synth'?'Warp: tape (stretch the recorded audio)':'Warp: pattern (play it again at the new tempo)',run:()=>updClip(c.id,{warp:c.warp==='synth'?undefined:'synth'},c.warp==='synth'?'Tape warp':'Pattern warp: the '+(/** @type {any} */ (c.synth).kind==='drum'?'drums':'bass')+' engine renders it at the new tempo')}:null,
   {label:c.reverse?'Play forwards again':'Reverse (play backwards)',run:()=>updClip(c.id,{reverse:c.reverse?undefined:true},c.reverse?'Clip plays forwards':'Clip reversed')},
   {label:'Match loudness (clip gain to −18 LUFS)',run:()=>matchLoudness([c.id])},
   {label:'Normalize gain (peak to −1 dB)',run:()=>{const pk=audio.get(c.materialId)?.peaks;let m=0;if(pk)for(const v of pk)if(v>m)m=v;if(!(m>0)){setStatus('Nothing to normalize yet (audio still loading or silent).');return}const g=clamp(.891/m,0,2);updClip(c.id,{gain:g},'Clip gain '+g.toFixed(2)+(g>=2?' (limit reached)':''))}},
@@ -436,25 +440,25 @@ function XenMultitrackRoom(){
   {label:'Set loop to this clip',run:()=>setLoop({start:c.startBeat,end:c.startBeat+len(c),on:true})},'-',
   ...others.slice(0,8).map(o=>({label:'Move to '+o.name,run:()=>moveClipToTrack(c.id,o.id)})),others.length?'-':null,
   {label:'Delete clip',key:'Del',run:()=>removeClip(c.id)}].filter(Boolean))};
- const laneMenu=(e,t)=>{const beat=snap(beatFromEvent(e,e.currentTarget));setTrackSel(t.id);openMenu(e,'Track lane',[
+ const laneMenu=(/** @type {Xen.MouseInput} */ e,/** @type {Track} */ t)=>{const beat=snap(beatFromEvent(e,e.currentTarget));setTrackSel(t.id);openMenu(e,'Track lane',[
   {label:'Add "'+(libMap.get(pick)?.name||'material')+'" here',run:()=>addClipAt(t.id,beat),disabled:!libMap.get(pick)},{label:'Paste here',key:'Ctrl+V',run:()=>pasteAt(t.id,beat),disabled:!clipboard},
   {label:'Set cursor here',run:()=>{setCursor(beat);announce('Cursor '+fmtPos(beat,bpb))}},{label:'Play from here',run:()=>{setCursor(beat);void play(beat)}},'-',
   {label:'Loop start here',run:()=>setLoop({start:beat,end:Math.max(beat+step,project.loop.end)})},{label:'Loop end here',run:()=>setLoop({end:Math.max(project.loop.start+step,beat)})},'-',
   {label:'Add track below',run:()=>addTrack(t.id)}])};
- const trackMenu=(e,t)=>{setTrackSel(t.id);openMenu(e,'Track',[
+ const trackMenu=(e,/** @type {Track} */ t)=>{setTrackSel(t.id);openMenu(e,'Track',[
   {label:t.mute?'Unmute':'Mute',run:()=>updTrack(t.id,{mute:!t.mute},(t.mute?'Unmuted ':'Muted ')+t.name)},{label:t.solo?'Solo off':'Solo',run:()=>updTrack(t.id,{solo:!t.solo},(t.solo?'Solo off ':'Solo ')+t.name)},
   {label:'Reset volume and pan',run:()=>updTrack(t.id,{volume:.8,pan:0},'Mixer reset')},'-',
   isFrozen(project,t)||project.tracks.some(x=>isFrozen(project,x)&&x.frozenBy===t.id)?{label:'Unfreeze track (restore the original)',run:()=>unfreezeTrack(t.id)}:{label:'Freeze track (render it, put it to sleep)',run:()=>void bounceTrack(t.id,true),disabled:busy||!t.clips.length},
   {label:'Bounce to a new track (keep the original)',run:()=>void bounceTrack(t.id,false),disabled:busy||!t.clips.length||isFrozen(project,t)},'-',
   {label:'Duplicate track',run:()=>duplicateTrack(t.id)},{label:'Move up',run:()=>moveTrack(t.id,-1)},{label:'Move down',run:()=>moveTrack(t.id,1)},{label:'Add track below',run:()=>addTrack(t.id)},'-',
   {label:'Delete track',run:()=>removeTrack(t.id)}])};
- const rulerMenu=e=>{const beat=snap(beatFromEvent(e,e.currentTarget));openMenu(e,'Timeline',[
+ const rulerMenu=(/** @type {Xen.MouseInput} */ e)=>{const beat=snap(beatFromEvent(e,e.currentTarget));openMenu(e,'Timeline',[
   {label:'Set cursor here',run:()=>setCursor(beat)},{label:'Play from here',run:()=>{setCursor(beat);void play(beat)}},{label:'Add marker here',key:'B',run:()=>addMarker(beat)},'-',
   {label:'Loop start here',run:()=>setLoop({start:beat,end:Math.max(beat+step,project.loop.end)})},{label:'Loop end here',run:()=>setLoop({end:Math.max(project.loop.start+step,beat)})},
   {label:project.loop.on?'Loop off':'Loop on',key:'L',run:()=>setLoop({on:!project.loop.on})},'-',
   {label:'Export mixdown (song)',run:()=>exportMix('song'),disabled:busy||!songEnd},{label:'Export mixdown (loop)',run:()=>exportMix('loop'),disabled:busy},{label:'Export stems (loop range), zipped',run:()=>void exportStems('loop'),disabled:busy},{label:'Master the loop range in the Wave Editor',icon:'wave-editor',run:()=>void masterInWave('loop'),disabled:busy}])};
  /* ---- keyboard ---- */
- const onKey=e=>{if(e.target.closest?.('input,select,textarea,.xmt-menu'))return;const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
+ const onKey=(/** @type {Xen.KeyInput} */ e)=>{if(e.target.closest?.('input,select,textarea,.xmt-menu'))return;const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
   if(mod&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return}
   if(e.key===' '){e.preventDefault();if(e.repeat)return;playing?stop():void play();return}
   if(k==='l'&&!mod){setLoop({on:!project.loop.on});return}
@@ -487,8 +491,8 @@ function XenMultitrackRoom(){
   else if(e.key==='-'){const m=cyc(f.c);updClip(sel,{lenBeats:Math.max(step,len(f.c)-m),repeats:undefined},'Length '+Math.max(step,len(f.c)-m)+' beats')}};
  keyRef.current=onKey;
  /* ---- pointer: move (also across tracks), Alt = copy, edges = trim ---- */
- const trackAt=(x,y)=>{for(const el of document.elementsFromPoint(x,y)){const id=el.dataset?.lane;if(id)return id}return null};
- const pointerDown=(e,t,c)=>{if(e.button!==0)return;e.stopPropagation();setTrackSel(t.id);const edge=e.target.dataset?.edge||'move';
+ const trackAt=(x,y)=>{for(const el of /** @type {HTMLElement[]} */ (document.elementsFromPoint(x,y))){const id=el.dataset?.lane;if(id)return id}return null};
+ const pointerDown=(/** @type {Xen.PointerInput} */ e,/** @type {Track} */ t,/** @type {Clip} */ c)=>{if(e.button!==0)return;e.stopPropagation();setTrackSel(t.id);const edge=e.target.dataset?.edge||'move';
   if(e.shiftKey||e.ctrlKey||e.metaKey){/* toggle in the multi-selection */const cur=group.length>1?group:(sel?[sel]:[]),has=cur.includes(c.id),next=has?cur.filter(x=>x!==c.id):[...cur,c.id];setGroup(next);setSel(next.includes(c.id)?c.id:(next[0]||null));announce(next.length+' clips selected');return}
   if(!inGroup(c.id)){setGroup([]);setSel(c.id)}else setSel(c.id);
   e.currentTarget.setPointerCapture(e.pointerId);drag.current={id:c.id,from:t.id,mode:edge,x:e.clientX,start:c.startBeat,len:len(c),inBeat:c.inBeat,fi:Math.min(num(c.fadeIn,0),len(c)/2),fo:Math.min(num(c.fadeOut,0),len(c)/2),copy:e.altKey&&edge==='move',moved:false,base:projectRef.current,target:t.id,gids:inGroup(c.id)&&edge==='move'?selIds():null,raf:0,pending:null,lastKey:''}};
@@ -514,7 +518,7 @@ function XenMultitrackRoom(){
    const key='f:'+c.fadeIn+'|'+c.fadeOut;if(key===d.lastKey)return;d.lastKey=key;
    const next=mapClips(base,x=>x.id===d.id?{...x,fadeIn:c.fadeIn,fadeOut:c.fadeOut}:x);setProject(next);projectRef.current=next;return}
   if(d.mode==='sr'||d.mode==='sl'){// ROOM4-07: lower half of an edge stretches / compresses (snaps to the grid, bar lines attract)
-   const s0=f.c.stretch>0?f.c.stretch:1,end=d.start+d.len;let L=d.mode==='sr'?magnet(end+db)-d.start:end-clamp(magnet(d.start+db),0,end-step);
+   const s0=/** @type {number} */ (/** @type {number} */ (f.c.stretch)>0?f.c.stretch:1),end=d.start+d.len;let L=d.mode==='sr'?magnet(end+db)-d.start:end-clamp(magnet(d.start+db),0,end-step);
    L=Math.max(step,L);const st=clamp(s0*L/d.len,.05,20),fk=st/s0;L=d.len*fk;c.lenBeats=L;c.inBeat=d.inBeat*fk;c.stretch=Math.abs(st-1)<1e-9?undefined:st;if(d.mode==='sl')c.startBeat=Math.max(0,end-L);
    const key='s:'+c.startBeat+'|'+c.lenBeats+'|'+(c.stretch??1);if(key===d.lastKey)return;d.lastKey=key;
    const next=mapClips(base,x=>x.id===d.id?c:x);setProject(next);projectRef.current=next;return}
@@ -522,7 +526,7 @@ function XenMultitrackRoom(){
   else{const end=d.start+d.len,ns=clamp(snap(d.start+db),0,end-step);c.startBeat=ns;c.lenBeats=end-ns;c.inBeat=((d.inBeat+(ns-d.start))%mb+mb)%mb}
   const key='t:'+c.startBeat+'|'+c.lenBeats+'|'+c.inBeat;if(key===d.lastKey)return;d.lastKey=key;
   const next=mapClips(base,x=>x.id===d.id?c:x);setProject(next);projectRef.current=next};
- const pointerMove=e=>{const d=drag.current;if(!d)return;d.pending={x:e.clientX,y:e.clientY};if(!d.raf)d.raf=requestAnimationFrame(()=>{d.raf=0;if(drag.current===d)applyClipDrag(d)})};
+ const pointerMove=(/** @type {Xen.ClientPoint} */ e)=>{const d=drag.current;if(!d)return;d.pending={x:e.clientX,y:e.clientY};if(!d.raf)d.raf=requestAnimationFrame(()=>{d.raf=0;if(drag.current===d)applyClipDrag(d)})};
  const pointerUp=()=>{const d=drag.current;if(!d)return;if(d.raf){cancelAnimationFrame(d.raf);d.raf=0}applyClipDrag(d);drag.current=null;setDropTrack(null);if(!d.moved)return;const p=projectRef.current;projectRef.current=d.base;
   if(d.gids){commit(p,d.gids.length+' clips '+(d.copy?'copied ':'moved ')+((d.dd||0)>=0?'+':'')+(Math.round((d.dd||0)*1000)/1000)+' beats');if(d.copy&&d.cmap){const nid=d.gids.map(i=>d.cmap[i]);setGroup(nid);setSel(nid[0])}return}
   const f=findClip(d.copy?d.cid:d.id,p);if(d.mode==='fi'||d.mode==='fo'){commit(p,(d.mode==='fi'?'Fade in ':'Fade out ')+(f?(d.mode==='fi'?f.c.fadeIn:f.c.fadeOut):0)+' beats ('+FADE_NAME[(f&&(d.mode==='fi'?f.c.fadeInShape:f.c.fadeOutShape))||'']+')');return}
@@ -537,7 +541,7 @@ function XenMultitrackRoom(){
  const th=project.trackHeight,tier=th>=58?'':th>=34?' compact':' mini',nT=project.tracks.length;
  const parts=partBands(markers,totalBeats),partCols=partColors(markers);
  const laneWidth=totalBeats*ppb,selF=sel?findClip(sel):null,selT=project.tracks.find(t=>t.id===trackSel)||null;
- const clipView=(t,ti,c)=>{const e=libMap.get(c.materialId),a=e?audio.get(e.id):null,L=len(c),mb=cyc(c),w=Math.max(10,L*ppb);
+ const clipView=(/** @type {Track} */ t,ti,/** @type {Clip} */ c)=>{const e=libMap.get(c.materialId),a=e?audio.get(e.id):null,L=len(c),mb=cyc(c),w=Math.max(10,L*ppb);
   const bad=!e||a?.status==='error',state=!e?'source missing in library':a?.status==='error'?'cannot decode: '+a.error:a?.status==='ready'?'':'loading audio';
   const reps=[];for(let k=Math.ceil((c.inBeat+1e-9)/mb);(k*mb-c.inBeat)<L-1e-9&&reps.length<64;k++){const x=(k*mb-c.inBeat)*ppb;if(x>0)reps.push(u.jsx('span',{className:'rep',style:{left:x}},'r'+k))}
   const clipDurSec=L*60/project.bpm;
@@ -547,7 +551,7 @@ function XenMultitrackRoom(){
   const matBadge=matBadgeParts.length?' ◈'+matBadgeParts.join('+'):'';
   const matDescParts=[];if(matLink?.layerCount>0)matDescParts.push(matLink.layerCount+' Spectral Layer'+(matLink.layerCount===1?'':'s'));if(matLink?.fxCount>0)matDescParts.push(matLink.fxCount+' Post-FX');
   const matDesc=matDescParts.join(' + ');
-  const name=e?(e.name||'material'):'missing material',color=COLORS[ti%COLORS.length],wi=warpInfo(c,t),st=c.stretch>0?c.stretch:1,tag=matBadge+(Math.abs(st-1)>1e-9?' ⇔×'+(Math.round(st*100)/100):'')+(c.warp==='grain'?' ≈':'')+(c.warp==='synth'?' ♬':'')+(Math.abs(pitchCentsOf(c,t))>=.5?' ♪':'')+(c.reverse?' ◀':'');
+  const name=e?(e.name||'material'):'missing material',color=COLORS[ti%COLORS.length],wi=warpInfo(c,t),st=/** @type {number} */ (c.stretch)>0?/** @type {number} */ (c.stretch):1,tag=matBadge+(Math.abs(st-1)>1e-9?' ⇔×'+(Math.round(st*100)/100):'')+(c.warp==='grain'?' ≈':'')+(c.warp==='synth'?' ♬':'')+(Math.abs(pitchCentsOf(c,t))>=.5?' ♪':'')+(c.reverse?' ◀':'');
   return u.jsxs('button',{type:'button','data-clip':c.id,'data-xmt-material-layers':matLink?.layerCount>0?String(matLink.layerCount):undefined,'data-xmt-material-fx':matLink?.fxCount>0?String(matLink.fxCount):undefined,className:'clip'+(bad?' bad':'')+(c.muted?' muted':''),role:'option','aria-selected':group.length>1?group.includes(c.id):sel===c.id,style:{left:c.startBeat*ppb,width:w,'--c':color},
    title:name+(state?' — '+state:'')+(matDesc?'\nNon-destructive Material Graph linked: '+matDesc+' (right-click → Open in WAV Editor to edit non-destructively)':'')+(wi?'\n'+wi:'')+(c.songParts?'\nSong parts: '+c.songParts.parts.map(q=>(q.n||q.l)+(q.subs?' ('+q.subs.map(r=>r.n||r.l).join(' ')+')':'')).join(' · '):'')+'\nDrag: move (also to another track) · Alt+drag: copy · upper half of an edge: trim / loop · lower half of an edge: stretch / compress · round handles: fade in / out · X: crossfade an overlap · right-click: options','aria-label':name+', '+t.name+', starts at '+fmtPos(c.startBeat,bpb)+', '+L+' beats'+(matDesc?', '+matDesc+' linked':'')+(c.muted?', muted':'')+(state?', '+state:''),
    onPointerDown:ev=>pointerDown(ev,t,c),onPointerMove:pointerMove,onPointerUp:pointerUp,onPointerCancel:pointerUp,onLostPointerCapture:pointerUp,onContextMenu:ev=>clipMenu(ev,t,c),onFocus:()=>{setSel(c.id);setTrackSel(t.id)},
@@ -557,10 +561,10 @@ function XenMultitrackRoom(){
     /* MTW-02 fade handles: drag sideways to set the fade length (they sit at the end of the fade, never on the trim edge) */
     w>=44?u.jsx('span',{className:'fh','data-edge':'fi','data-xmt-fade':'in','aria-hidden':'true',style:{left:clamp(Math.min(c.fadeIn,L/2)*ppb,9,w/2-2)-5}}):null,
     w>=44?u.jsx('span',{className:'fh','data-edge':'fo','data-xmt-fade':'out','aria-hidden':'true',style:{right:clamp(Math.min(c.fadeOut,L/2)*ppb,9,w/2-2)-5}}):null]},c.id)};
- const tapeInfo=c=>{const e=libMap.get(c.materialId),a=e?audio.get(e.id):null;if(!a?.buffer)return a?.status==='error'?'Cannot decode: '+a.error:'';
+ const tapeInfo=(/** @type {Clip} */ c)=>{const e=libMap.get(c.materialId),a=e?audio.get(e.id):null;if(!a?.buffer)return a?.status==='error'?'Cannot decode: '+a.error:'';
   const r=regionOf(e,a.buffer),R=r.len/(cyc(c)*60/project.bpm),x='×'+R.toFixed(3),how=c.warp==='grain'?(Math.abs(R-1)>.001?'speed '+x+', pitch kept (granular)':'original speed'):(Math.abs(R-1)>.01?'tape '+x+' (pitch follows)':'original speed');
   if(c.fit==='natural')return 'Real length '+naturalSec(e).toFixed(2)+' s · '+how;if(c.fit==='bpm')return 'Tempo '+c.sourceBpm+' → '+project.bpm+' BPM · '+how+' · stored audio unchanged';
-  return 'Material '+(Number(e.bpm)||'?')+' BPM fitted to '+project.bpm+' BPM · '+how};
+  return 'Material '+(Number(/** @type {any} */ (e).bpm)||'?')+' BPM fitted to '+project.bpm+' BPM · '+how};
  return u.jsxs('div',{className:'xmt',ref:rootRef,tabIndex:-1,children:[
   u.jsx('div',{className:'sr','aria-live':'polite',role:'status',children:say}),
   band?u.jsx('div',{className:'band',style:{left:band.l,top:band.t,width:band.r-band.l,height:band.b-band.t}}):null,
@@ -574,7 +578,7 @@ function XenMultitrackRoom(){
    u.jsxs('div',{className:'trk rr',ref:rulerRef,children:[u.jsx('div',{className:'hdr',title:'Bars · click the ruler to set the cursor · right-click it for loop and export',children:u.jsx('span',{className:'muted',children:'Bars · right-click: loop, export'})}),
     u.jsxs('div',{className:'ruler',title:'Click: set the cursor · right-click: play from here, loop start/end, mixdown',style:{width:laneWidth},onClick:e=>{const b=snap(beatFromEvent(e,e.currentTarget));setCursor(b);announce('Cursor '+fmtPos(b,bpb))},onContextMenu:rulerMenu,children:[...parts.map(q=>u.jsx('div',{className:'part','data-xmt-part':q.id,style:{left:q.a*ppb,width:(q.b-q.a)*ppb,background:q.color+'38'}},'p'+q.id)),...ticks,...markers.map((m,mi)=>u.jsx('button',{type:'button',className:'mk',style:{left:m.beat*ppb,...(partCols[mi]?{borderLeftColor:partCols[mi],color:partCols[mi]}:null)},title:(m.name||'Marker')+' · '+fmtPos(m.beat,bpb)+'\nClick: cursor here · double-click: rename · right-click: options and part colour · keys [ and ] jump, B adds',onClick:ev=>{ev.stopPropagation();setCursor(m.beat);announce('Marker '+(m.name||fmtPos(m.beat,bpb)))},onDoubleClick:ev=>{ev.stopPropagation();renameMarker(m)},onContextMenu:ev=>{ev.stopPropagation();markerMenu(ev,m)},children:u.jsx('span',{children:m.name||''})},m.id)),
      u.jsx('div',{className:'loopr'+(project.loop.on?'':' off'),style:{left:project.loop.start*ppb,width:Math.max(2,(project.loop.end-project.loop.start)*ppb)},title:'Loop region'}),u.jsx('div',{className:'cur',style:{left:cursor*ppb}})]})]}),
-   ...project.tracks.flatMap((t,ti)=>[u.jsxs('div',{className:'trk'+tier+(isFrozen(project,t)?' frozen':''),style:{height:th},onClick:()=>setTrackSel(t.id),children:[
+   ...project.tracks.flatMap((/** @type {Track} */ t,ti)=>[u.jsxs('div',{className:'trk'+tier+(isFrozen(project,t)?' frozen':''),style:{height:th},onClick:()=>setTrackSel(t.id),children:[
     u.jsxs('div',{className:'hdr',onContextMenu:e=>trackMenu(e,t),style:{boxShadow:'inset 3px 0 0 '+(trackSel===t.id?'#fde68a':COLORS[ti%COLORS.length]+'55')},children:[u.jsx('span',{className:'tn',children:t.name+(t.eq?' · EQ':'')+(isFrozen(project,t)?' · ❄ frozen':'')}),
      u.jsx('span',{className:'tm','aria-hidden':'true','data-xmt-track-meter':t.id,children:u.jsx('i',{ref:el=>{if(el)trackMeters.current.set(t.id,el);else trackMeters.current.delete(t.id)}})}),
      u.jsxs('div',{className:'row',children:[u.jsx('input',{type:'text','aria-label':'Track name',title:'Track name',value:t.name,onChange:e=>updTrack(t.id,{name:e.target.value.slice(0,60)})}),
@@ -599,7 +603,7 @@ function XenMultitrackRoom(){
    u.jsxs('div',{className:'rail v',ref:railRef,role:'scrollbar',tabIndex:0,'aria-orientation':'vertical','aria-controls':'xmt-tracks','aria-valuemin':0,'aria-valuemax':nT,'aria-valuenow':Math.round((scrollRef.current?.scrollTop??0)/th),
     'aria-label':'Track overview: drag the window to scroll, drag its top or bottom edge to change how many tracks are in view, click to jump, double-click shows all tracks. Keys: arrows scroll, Shift+arrows or plus/minus zoom, Enter shows all.',
     title:'Tracks · drag = scroll · drag top/bottom edge = how many tracks are in view (all … one) · click = jump · double-click = all tracks',onPointerDown:e=>railDown(e,'y','jump'),onPointerMove:railMove,onPointerUp:railUp,onPointerCancel:railUp,onLostPointerCapture:railUp,onDoubleClick:()=>railFit('y'),onKeyDown:e=>railKey(e,'y'),children:[
-    ...project.tracks.map((t,i,a)=>u.jsx('i',{className:t.clips.length?'full':'',style:{top:(i/a.length*100)+'%',height:'calc('+(100/a.length)+'% - '+(a.length>40?0:2)+'px)',background:COLORS[i%COLORS.length]}},t.id)),
+    ...project.tracks.map((/** @type {Track} */ t,i,a)=>u.jsx('i',{className:t.clips.length?'full':'',style:{top:(i/a.length*100)+'%',height:'calc('+(100/a.length)+'% - '+(a.length>40?0:2)+'px)',background:COLORS[i%COLORS.length]}},t.id)),
     u.jsxs('div',{className:'thumb',ref:thumbRef,onPointerDown:e=>railDown(e,'y','move'),children:[u.jsx('b',{className:'t',onPointerDown:e=>railDown(e,'y','resize-start')}),u.jsx('b',{className:'e',onPointerDown:e=>railDown(e,'y','resize-end')})]})]}),
    u.jsxs('div',{className:'rail h',ref:hrailRef,role:'scrollbar',tabIndex:0,'aria-orientation':'horizontal','aria-controls':'xmt-tracks','aria-valuemin':0,'aria-valuemax':Math.round(totalBeats),'aria-valuenow':Math.round((scrollRef.current?.scrollLeft??0)/ppb),
     'aria-label':'Timeline overview: drag the window to scroll, drag its left or right edge to zoom, click to jump, double-click shows the whole arrangement. Keys: arrows scroll by a bar, Shift+arrows or plus/minus zoom, Enter shows all.',

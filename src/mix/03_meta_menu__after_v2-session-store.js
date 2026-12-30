@@ -3,42 +3,45 @@ const __XenMetaSessions=__createXenMetaSessionStore(localStorage,__XenQuick);
    the library mutation; do not replace native deletion with a JSON-only prune.
    Future session fields register schema-aware reference codecs here. */
 const __XenSessionLibraryDeleteGuard=Object.freeze({
- inspect:entry=>__XenMetaSessions.inspectLibraryReferences(entry),
- remove:(entry,performOwnerDelete,ask)=>__XenMetaSessions.deleteReferencedLibraryEntry(entry,performOwnerDelete,ask),
- registerReferenceCodec:(kind,codec)=>__XenMetaSessions.registerLibraryReferenceCodec(kind,codec)
+ inspect:(/** @type {Xen.SessionItem} */ entry)=>__XenMetaSessions.inspectLibraryReferences(entry),
+ remove:(/** @type {Xen.SessionItem} */ entry,/** @type {() => any} */ performOwnerDelete,/** @type {import('../ts/live/sessionStore').AskBeforeDeletion | undefined} */ ask)=>__XenMetaSessions.deleteReferencedLibraryEntry(entry,performOwnerDelete,ask),
+ registerReferenceCodec:(/** @type {string} */ kind,/** @type {import('../ts/live/sessionStore').LibraryReferenceCodec} */ codec)=>__XenMetaSessions.registerLibraryReferenceCodec(kind,codec)
 });
 
 /* LD2: Application-owned, accessible confirmation. The native browser confirm is
  * deliberately never invoked. The legacy string stays available to explicit
  * test/integration callbacks; the visible UI uses the structured impact report. */
 let __xenLibraryDeleteDialogOpen=false;
+/** @param {string} _legacyPrompt @param {Xen.SessionItem} entry @param {import('../ts/live/sessionStore').LibraryImpact} impact
+ * @param {{ trash?: boolean }} options trash = dropped on the bin, may be remembered
+ * @returns {Promise<boolean>} true = delete */
 function __xenConfirmLibraryDeletion(_legacyPrompt,entry,impact,options={}){
  if(__xenLibraryDeleteDialogOpen||typeof document==='undefined'||!document.body||typeof HTMLDialogElement==='undefined')return Promise.resolve(false);
  __xenLibraryDeleteDialogOpen=true;
  return new Promise(resolve=>{
-  const trigger=document.activeElement;
+  const trigger=/** @type {HTMLElement | null} */ (document.activeElement);
   const dialog=document.createElement('dialog');dialog.className='xen-library-delete-dialog';
   dialog.setAttribute('aria-labelledby','xen-library-delete-title');
   dialog.setAttribute('aria-describedby','xen-library-delete-details');
   const header=document.createElement('header');header.className='xen-library-delete-heading';
   const eyebrow=document.createElement('span');eyebrow.textContent='LIBRARY · DELETE';
-  const title=document.createElement('h2');title.id='xen-library-delete-title';title.textContent=String(entry?.name||entry?.id||'Bibliothekseintrag').slice(0,120);
+  const title=document.createElement('h2');title.id='xen-library-delete-title';title.textContent=String(entry?.name||entry?.id||'Library entry').slice(0,120);
   header.append(eyebrow,title);
   const body=document.createElement('div');body.className='xen-library-delete-body';body.id='xen-library-delete-details';
-  const question=document.createElement('strong');question.textContent='Aus der Bibliothek und allen Sessions löschen?';
+  const question=document.createElement('strong');question.textContent='Delete from the library and all sessions?';
   const makeParagraph=(content,className='')=>{const p=document.createElement('p');p.textContent=content;if(className)p.className=className;body.append(p)};
   body.append(question);
   const places=[];
-  if(impact?.savedProjectCount)places.push(impact.savedProjectCount+' gespeicherte'+(impact.savedProjectCount===1?'s Session-Projekt':' Session-Projekte'));
-  if(impact?.draftReferenceCount||impact?.liveReferenceCount||impact?.workingReferenceCount)places.push('aktuelle Session');
+  if(impact?.savedProjectCount)places.push(impact.savedProjectCount+' saved'+(impact.savedProjectCount===1?' session project':' session projects'));
+  if(impact?.draftReferenceCount||impact?.liveReferenceCount||impact?.workingReferenceCount)places.push('current session');
   if(impact?.quickReferenceCount)places.push('Quick Access');
   if(impact?.multitrackClipCount)places.push('Multitrack · '+impact.multitrackClipCount+(impact.multitrackClipCount===1?' Clip':' Clips'));
-  makeParagraph(places.length?'Verwendet in: '+places.join(' · ')+'.':'Dieser Eintrag wird dauerhaft aus der Bibliothek entfernt.');
-  if(impact?.multitrackClipCount)makeParagraph('Multitrack-Clips behalten ihren Platz, haben danach aber kein Audio mehr; der Mixdown meldet sie dann.');
-  makeParagraph('Zugehörige Session-Variationen werden ebenfalls entfernt. Andere, unabhängige Bibliothekseinträge bleiben erhalten.');
-  if(options.trash&&entry.kind==='drum')makeParagraph('Drum-Patterns werden aus der sichtbaren Bibliothek ausgeblendet; Factory-Klangdaten werden nicht physisch gelöscht.');
-  if(options.trash&&entry.kind==='rootFollow')makeParagraph('Root Follow wird aus der Bank entfernt; das zugrunde liegende Material bleibt erhalten.');
-  makeParagraph('Diese Löschung kann nicht mit Session-Undo rückgängig gemacht werden.','xen-library-delete-warning');
+  makeParagraph(places.length?'Used in: '+places.join(' · ')+'.':'This entry will be permanently removed from the library.');
+  if(impact?.multitrackClipCount)makeParagraph('Multitrack clips keep their place but have no audio afterwards; the mixdown then reports them.');
+  makeParagraph('Session variations that belong to it are removed too. Other, independent library entries are kept.');
+  if(options.trash&&entry.kind==='drum')makeParagraph('Drum patterns are hidden from the visible library; factory sound data is not physically deleted.');
+  if(options.trash&&entry.kind==='rootFollow')makeParagraph('Root Follow is removed from the bank; the underlying material is kept.');
+  makeParagraph('This deletion cannot be undone with Session Undo.','xen-library-delete-warning');
   const remember=options.trash?document.createElement('input'):null;
   if(remember){
    remember.type='checkbox';remember.id='xen-meta-trash-remember';
@@ -46,8 +49,8 @@ function __xenConfirmLibraryDeletion(_legacyPrompt,entry,impact,options={}){
    label.append(remember,document.createTextNode(" I know, don't ask me again"));body.append(label);
   }
   const actions=document.createElement('footer');actions.className='xen-library-delete-actions';
-  const cancel=document.createElement('button');cancel.type='button';cancel.className='xen-library-delete-cancel';cancel.textContent='Abbrechen';
-  const approve=document.createElement('button');approve.type='button';approve.className='xen-library-delete-approve';approve.textContent='Überall löschen';
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='xen-library-delete-cancel';cancel.textContent='Cancel';
+  const approve=document.createElement('button');approve.type='button';approve.className='xen-library-delete-approve';approve.textContent='Delete everywhere';
   actions.append(cancel,approve);dialog.append(header,body,actions);
   let settled=false;
   const finish=answer=>{if(settled)return;settled=true;
@@ -56,7 +59,7 @@ function __xenConfirmLibraryDeletion(_legacyPrompt,entry,impact,options={}){
    if(trigger?.isConnected&&typeof trigger.focus==='function')trigger.focus({preventScroll:true});
    resolve(answer);
   };
-  const intercept=event=>{if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();finish(false);return;}
+  const intercept=(/** @type {Xen.KeyInput} */ event)=>{if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();finish(false);return;}
    // Keyboard, Drum and other global playing shortcuts must not leak through a modal.
    event.stopImmediatePropagation();};
   cancel.addEventListener('click',()=>finish(false));approve.addEventListener('click',()=>{
@@ -70,6 +73,8 @@ function __xenConfirmLibraryDeletion(_legacyPrompt,entry,impact,options={}){
 }
 
 // Shared owner boundary: cancelled means no asset, cache, UI or selection changes.
+/** @param {Xen.SessionItem} entry @param {() => any} commit what deletes it; false = failed
+ * @param {import('../ts/live/sessionStore').AskBeforeDeletion} [ask] @returns {Promise<boolean>} false = cancelled */
 async function __xenDeleteLibraryEntry(entry,commit,ask){
  /* ROOM4-05: Room IV (Multitrack) clips reference Materials by id. Deleting such a Material needs an explicit, informed
     confirmation; the clips keep their place but lose their audio (the mixdown then reports them). Inspection failure never blocks. */
@@ -106,10 +111,10 @@ const __XenStarterQuickRepaired=(()=>{
   const next=old.map(item=>{
    const standard=reference.find(x=>x.kind==='grid'&&x.instanceId===item.instanceId&&x.id===item.id);
    if(!__xenStarterLegacyGridProfile(item,standard))return item;
-   const p=item.gridProfile;
+   const p=/** @type {import('../ts/live/quickRack').GridProfile} */ (item.gridProfile);
    changed=true;
-   return {...item,gridProfile:{...p,modeId:standard.gridProfile.modeId,
-     mainMutedDegrees:[...standard.gridProfile.mainMutedDegrees]}};
+   return {...item,gridProfile:{...p,modeId:/** @type {any} */ (standard).gridProfile.modeId,
+     mainMutedDegrees:[.../** @type {any} */ (standard).gridProfile.mainMutedDegrees]}};
   });
   if(changed)__XenQuick.replaceItems(next);
   return changed;
@@ -163,7 +168,7 @@ const __XenStarterInstalled=(()=>{
    if(!palette?.id||__xenStarterKnownRecord(palette)){
     const updated=before.map(item=>{const target=originals.get(item.instanceId);
      if(!__xenStarterBassGridUpgradeCandidate(item,target))return item;
-     modified=true;return {...item,gridProfile:JSON.parse(JSON.stringify(target.gridProfile))};
+     modified=true;return {...item,gridProfile:JSON.parse(JSON.stringify(/** @type {Xen.SessionItem} */ (target).gridProfile))};
     });
     if(modified)__XenQuick.replaceItems(updated);
    }
@@ -183,19 +188,19 @@ const __XenStarterInstalled=(()=>{
 /* P33 META-LIBRARY TRASH START */
 // One existing drag owner, one existing library-delete guard, no independent archive.
 const __xenMetaTrashKey='xensonar.meta-library-trash.skip-warning.v1';
-async function __xenMetaTrashAsk(prompt,entry,impact){
+async function __xenMetaTrashAsk(/** @type {string} */ prompt,/** @type {Xen.SessionItem} */ entry,/** @type {import('../ts/live/sessionStore').LibraryImpact} */ impact){
  try{if(localStorage.getItem(__xenMetaTrashKey)==='yes')return true}catch{}
  return __xenConfirmLibraryDeletion(prompt,entry,impact,{trash:true});
 }
 __xenMetaTrashAsk.alwaysConfirm=true;
-function __xenMetaTrashAt(event,session){
+function __xenMetaTrashAt(/** @type {Xen.ClientPoint} */ event,/** @type {import('../ts/live/metaMenu').DragSession | null | undefined} */ session){
  if(session?.modal?.dataset?.xenHeaderMenu!=='meta'||!session.source?.classList?.contains('xen-meta-library-row'))return null;
  const hit=document.elementFromPoint(event.clientX,event.clientY);
  const bin=hit?.closest('[data-xen-meta-library-trash]');
  if(!bin||!session.modal.contains(bin)||bin.dataset.xenMetaLibraryTrash!==session.entry.kind)return null;
  return bin;
 }
-async function __xenMetaTrashRemove(entry){
+async function __xenMetaTrashRemove(/** @type {Xen.SessionItem} */ entry){
  const kind=String(entry?.kind||''),id=String(entry?.id||'');
  if(!__XenSongKinds.includes(kind)||!id)throw Error('Unknown library source; nothing removed.');
  const row=__xenMetaLibraryEntries(kind).find(x=>x.id===id);
@@ -321,7 +326,7 @@ function __xenBassPresetCanonicalOrder(presets){
   return presets.map((row,i)=>({row,i})).sort((a,b)=>(rank.get('preset:'+a.row.value)??Infinity)-(rank.get('preset:'+b.row.value)??Infinity)||a.i-b.i).map(x=>x.row);
  }catch{return presets}
 }
-function __xenMetaEntryTooltip(entry,originalIndex){
+function __xenMetaEntryTooltip(/** @type {Xen.SessionItem} */ entry,/** @type {number} */ originalIndex){
  const slot=originalIndex+1;
  const activeKeys=__XenQuick.snapshot().hotkeys?.[entry.kind];
  const keyIndex=Array.isArray(activeKeys)?activeKeys.indexOf(entry.id):-1;
@@ -329,22 +334,23 @@ function __xenMetaEntryTooltip(entry,originalIndex){
  const fromAdapter=__XenQuick.adapters.get(entry.kind)?.entries?.find(e=>String(e.id)===entry.id);
  const bars=__xenTimedBarsFromRecord(fromAdapter)??__xenTimedBarsFromRecord(entry);
  const name=String(fromAdapter?.name??entry.name);
- const info=bars===null?'Takte: —':'Takte: '+bars;
+ const info=bars===null?'Bars: —':'Bars: '+bars;
  return 'Slot '+slot+' · Hotkey: '+hotkey+' · '+name+' · '+info;
 }
 /* META-ORD-02: saved Sessions share the identical swap/insert geometry.
    IDs and payloads are owned exclusively by the canonical Session V2 archive. */
-function __xenMetaSessionOrderTarget(event,session){
+/** @returns {import('../ts/live/metaMenu').OrderTarget | null} */
+function __xenMetaSessionOrderTarget(/** @type {Xen.ClientPoint} */ event,/** @type {import('../ts/live/metaMenu').DragSession | null | undefined} */ session){
  if(session?.modal?.dataset.xenHeaderMenu!=='meta'||session.entry?.kind!=='session'||!session.source?.matches('.xen-meta-session-row'))return null;
- const list=session.modal.querySelector('.xen-meta-session-list');if(!list)return null;
+ const /** @type {HTMLElement | null} */ list=session.modal.querySelector('.xen-meta-session-list');if(!list)return null;
  const bounds=list.getBoundingClientRect(),x=event.clientX,y=event.clientY;
  if(x<bounds.left||x>=bounds.right||y<bounds.top||y>=bounds.bottom)return null;
  const hit=document.elementFromPoint(x,y);
  if(!hit||!list.contains(hit)||hit.closest('button,input,textarea,select'))return null;
  const rows=[...list.querySelectorAll('.xen-meta-session-row[data-xen-meta-session-id]')];
  if(rows.length<2||!rows.some(row=>row.dataset.xenMetaSessionId===session.entry.id))return null;
- const geom=rows.map(row=>{const r=row.getBoundingClientRect();return {id:row.dataset.xenMetaSessionId,top:r.top,bottom:r.bottom,row}});
- const found=zoe({pointerY:y,rows:geom,insertBandRatio:.20});
+ const /** @type {import('../ts/live/metaMenu').RowGeometry[]} */ geom=/** @type {any[]} */ (rows).map((/** @type {any} */ row)=>{const r=row.getBoundingClientRect();return {id:row.dataset.xenMetaSessionId,top:r.top,bottom:r.bottom,row}});
+ const found=/** @type {{ operation: import('../ts/live/metaMenu').OrderOperation; entryId: string } | null} */ (zoe({pointerY:y,rows:geom,insertBandRatio:.20}));
  if(!found||found.operation==='swap'&&found.entryId===session.entry.id)return null;
  const index=geom.findIndex(row=>row.id===found.entryId);if(index<0)return null;
  const cut=found.operation==='insert-before'?index:index+1;
@@ -352,10 +358,10 @@ function __xenMetaSessionOrderTarget(event,session){
  const after=found.operation==='swap'?null:geom[cut]??null;
  return {draggedId:session.entry.id,targetId:found.entryId,operation:found.operation,
   visibleIds:geom.map(row=>row.id),list,swapRow:found.operation==='swap'?geom[index].row:null,
-  neighbors:[before?.row,after?.row].filter(Boolean),before,after,
+  neighbors:/** @type {HTMLElement[]} */ ([before?.row,after?.row].filter(Boolean)),before,after,
   yLine:found.operation==='swap'?null:before&&after?(before.bottom+after.top)/2:before?before.bottom+3:after?after.top-3:null};
 }
-function __xenMetaSessionOrderPaint(target){
+function __xenMetaSessionOrderPaint(/** @type {import('../ts/live/metaMenu').OrderTarget | null} */ target){
  for(const row of document.querySelectorAll('.xen-meta-session-row.is-library-swap-target,.xen-meta-session-row.is-library-insert-neighbor'))row.classList.remove('is-library-swap-target','is-library-insert-neighbor');
  let line=document.querySelector('#xen-meta-session-insertion-line');
  if(!target){line?.remove();return}
@@ -366,16 +372,17 @@ function __xenMetaSessionOrderPaint(target){
   const r=target.list.getBoundingClientRect();line.style.left=(r.left+11)+'px';line.style.width=Math.max(0,r.width-22)+'px';line.style.top=target.yLine+'px';
  }else line?.remove();
 }
-function __xenMetaSessionOrderHud(target){
+function __xenMetaSessionOrderHud(/** @type {import('../ts/live/metaMenu').OrderTarget | null} */ target){
  if(!target)return '';
- const name=row=>row?.querySelector('.xen-meta-session-details strong')?.textContent||'–';
- if(target.operation==='swap')return ' · TAUSCHEN 🔄 '+name(target.swapRow);
- return ' · REINSCHIEBEN '+name(target.before?.row)+' 🔽 '+name(target.after?.row);
+ const name=(/** @type {HTMLElement | null | undefined} */ row)=>row?.querySelector('.xen-meta-session-details strong')?.textContent||'–';
+ if(target.operation==='swap')return ' · SWAP 🔄 '+name(target.swapRow);
+ return ' · SHOVE IN '+name(target.before?.row)+' 🔽 '+name(target.after?.row);
 }
 
-function __xenMetaLibraryOrderTarget(event,session){
+/** @returns {import('../ts/live/metaMenu').LibraryOrderTarget | null} */
+function __xenMetaLibraryOrderTarget(/** @type {Xen.ClientPoint} */ event,/** @type {import('../ts/live/metaMenu').DragSession | null | undefined} */ session){
  if(session?.modal?.dataset.xenHeaderMenu!=='meta'||!session.source?.matches('.xen-meta-library-row')||!session.entry?.id)return null;
- const list=session.modal.querySelector('#xen-meta-library-list');
+ const /** @type {HTMLElement | null} */ list=session.modal.querySelector('#xen-meta-library-list');
  if(!list)return null;
  const rect=list.getBoundingClientRect(),x=event.clientX,y=event.clientY;
  if(x<rect.left||x>=rect.right||y<rect.top||y>=rect.bottom)return null;
@@ -384,8 +391,8 @@ function __xenMetaLibraryOrderTarget(event,session){
  const rows=[...list.querySelectorAll('.xen-meta-library-row[data-xen-quick-id]')];
  if(rows.length<2||!rows.some(row=>row.dataset.xenQuickId===session.entry.id&&row.dataset.xenQuickKind===session.entry.kind))return null;
  if(rows.some(row=>row.dataset.xenQuickKind!==session.entry.kind))return null;
- const geom=rows.map(row=>{const r=row.getBoundingClientRect();return {id:row.dataset.xenQuickId,top:r.top,bottom:r.bottom,row}});
- const found=zoe({pointerY:y,rows:geom,insertBandRatio:.20});
+ const /** @type {import('../ts/live/metaMenu').RowGeometry[]} */ geom=/** @type {any[]} */ (rows).map((/** @type {any} */ row)=>{const r=row.getBoundingClientRect();return {id:row.dataset.xenQuickId,top:r.top,bottom:r.bottom,row}});
+ const found=/** @type {{ operation: import('../ts/live/metaMenu').OrderOperation; entryId: string } | null} */ (zoe({pointerY:y,rows:geom,insertBandRatio:.20}));
  if(!found||found.operation==='swap'&&found.entryId===session.entry.id)return null;
  if(session.entry.kind==='bass'&&(session.entry.id.startsWith('preset:')!==found.entryId.startsWith('preset:')))return null;
  const idx=geom.findIndex(row=>row.id===found.entryId);
@@ -394,9 +401,9 @@ function __xenMetaLibraryOrderTarget(event,session){
  const before=found.operation==='swap'?null:geom[cut-1]??null;
  const after=found.operation==='swap'?null:geom[cut]??null;
  const yLine=found.operation==='swap'?null:before&&after?(before.bottom+after.top)/2:before?before.bottom+3:after?after.top-3:null;
- return {kind:session.entry.kind,draggedId:session.entry.id,targetId:found.entryId,operation:found.operation,rows,visibleIds:geom.map(row=>row.id),swapRow:found.operation==='swap'?geom[idx].row:null,neighbors:[before?.row,after?.row].filter(Boolean),before,after,yLine,list};
+ return {kind:session.entry.kind,draggedId:session.entry.id,targetId:found.entryId,operation:found.operation,rows,visibleIds:geom.map(row=>row.id),swapRow:found.operation==='swap'?geom[idx].row:null,neighbors:/** @type {HTMLElement[]} */ ([before?.row,after?.row].filter(Boolean)),before,after,yLine,list};
 }
-function __xenMetaLibraryOrderPaint(target){
+function __xenMetaLibraryOrderPaint(/** @type {import('../ts/live/metaMenu').OrderTarget | null} */ target){
  for(const row of document.querySelectorAll('.xen-meta-library-row.is-library-swap-target,.xen-meta-library-row.is-library-insert-neighbor'))row.classList.remove('is-library-swap-target','is-library-insert-neighbor');
  let line=document.querySelector('#xen-meta-library-insertion-line');
  if(!target){line?.remove();return}
@@ -407,19 +414,20 @@ function __xenMetaLibraryOrderPaint(target){
   const r=target.list.getBoundingClientRect();line.style.left=(r.left+11)+'px';line.style.width=Math.max(0,r.width-22)+'px';line.style.top=target.yLine+'px';
  }else line?.remove();
 }
-function __xenMetaLibraryOrderHud(target){
+function __xenMetaLibraryOrderHud(/** @type {import('../ts/live/metaMenu').OrderTarget | null} */ target){
  if(!target)return '';
- if(target.operation==='swap')return ' · TAUSCHEN 🔄 '+(target.swapRow?.querySelector('.xen-meta-source-name')?.textContent||target.targetId);
- const name=row=>row?.querySelector('.xen-meta-source-name')?.textContent||'–';
- return ' · REINSCHIEBEN '+name(target.before?.row)+' 🔽 '+name(target.after?.row);
+ if(target.operation==='swap')return ' · SWAP 🔄 '+(target.swapRow?.querySelector('.xen-meta-source-name')?.textContent||target.targetId);
+ const name=(/** @type {HTMLElement | null | undefined} */ row)=>row?.querySelector('.xen-meta-source-name')?.textContent||'–';
+ return ' · SHOVE IN '+name(target.before?.row)+' 🔽 '+name(target.after?.row);
 }
 
+/** @param {string} kind @returns {import('../ts/live/metaMenu').LibraryRow[]} */
 function __xenMetaLibraryEntries(kind){
  const registered=__XenQuick.adapters.get(kind);
  if(registered?.entries?.length)return registered.entries.map(e=>({kind,id:String(e.id),name:String(e.name??e.label??e.id),bars:__xenTimedBarsFromRecord(e)}));
  let items=[];
  try{
-  if(kind==='grid'&&typeof sj==='function')items=sj().map(e=>({id:e.value??e.id,name:e.label??e.name??e.id}));
+  if(kind==='grid'&&typeof sj==='function')items=sj().map((/** @type {any} */ e)=>({id:e.value??e.id,name:e.label??e.name??e.id}));
   if(kind==='bass'&&typeof ZG==='function')items=ZG().map(e=>({id:'clip:'+e.id,name:e.name??e.id}));
   if(kind==='drum'&&typeof nM==='function'&&typeof Yl==='function')items=nM({drumPatterns:[],exportedDrumConfigs:[],state:Yl()}).map(e=>({id:e.id,name:e.name}));
  }catch(error){console.warn('[meta-menu] library fallback unavailable:',kind,error)}
@@ -430,12 +438,12 @@ function __xenMetaLibraryEntries(kind){
    Native owner naming only. Session tile name is a reference label, never a second
    material/drum/root/bass identity or permission to rewrite the Session V2 archive.
    A failed native write must leave the previous owner state intact. */
-function __xenMetaCanRename(entry){
+function __xenMetaCanRename(/** @type {Xen.SessionItem | null | undefined} */ entry){
  return !!entry&&entry.kind==='grid'&&String(entry.id||'').startsWith('custom:')||
    !!entry&&['material','rootFollow','drum'].includes(entry.kind)||
    !!entry&&entry.kind==='bass'&&typeof entry.id==='string'&&entry.id.startsWith('clip:');
 }
-async function __xenMetaRenameSource(entry,input){
+async function __xenMetaRenameSource(/** @type {Xen.SessionItem} */ entry,/** @type {any} */ input){
  if(!__xenMetaCanRename(entry))throw Error('This source cannot be renamed here; edit or save a new source in its native workshop.');
  const kind=entry.kind,id=String(entry.id||''),name=String(input??'').trim();
  if(!id||!name||name.length>100)throw Error('Source name must contain 1–100 characters.');
@@ -488,17 +496,20 @@ async function __xenMetaRenameSource(entry,input){
 const __XenOriginInspector=(()=>{
  const kinds=new Set(['material','rootFollow']);
  const editors=new Set(['melodic-loop','spectral-forge']);
- const unavailable=reason=>({status:'unavailable',originKind:null,reason});
- const incompatible=(originKind,reason)=>({status:'incompatible',originKind,reason});
- const noProject=(entry)=>{
+ /** @returns {import('../ts/live/editRoute').OriginReport} */
+ const unavailable=(/** @type {string} */ reason)=>({status:'unavailable',originKind:null,reason});
+ /** @returns {import('../ts/live/editRoute').OriginReport} */
+ const incompatible=(/** @type {import('../ts/live/editRoute').ProjectEditor | null} */ originKind,/** @type {string} */ reason)=>({status:'incompatible',originKind,reason});
+ /** @returns {import('../ts/live/editRoute').OriginReport} */
+ const noProject=(/** @type {Xen.MaterialEntry} */ entry)=>{
   const field=entry.carrierIntegralField;
   const synthetic=field?.schemaVersion==='carrier-integral-field-v1'&&Array.isArray(field.voices)&&field.voices.length>0;
   return {status:synthetic?'synthetic-structure-only':'audio-only',originKind:null,
    reason:synthetic?'A playable synthetic structure exists, but no saved source project is linked.':'No verified source project is linked.'};
  };
- async function inspectWithOwners({targetKind,entryId}={},owners={}){
-  if(!kinds.has(targetKind)||typeof entryId!=='string'||!entryId.trim())return unavailable('Unsupported target or empty material ID.');
-  let entry;
+ async function inspectWithOwners(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ {targetKind,entryId}={},owners=/** @type {import('../ts/live/editRoute').OriginOwners} */ (/** @type {any} */ ({}))){
+  if(!kinds.has(targetKind??'')||typeof entryId!=='string'||!entryId.trim())return unavailable('Unsupported target or empty material ID.');
+  let /** @type {Xen.MaterialEntry | null | undefined} */ entry;
   try{entry=await owners.readMaterial(entryId);}catch{return unavailable('Material library could not be read.');}
   if(!entry||String(entry.id)!==entryId)return unavailable('Material source is no longer available.');
   const link=entry.originProjectRef;
@@ -517,16 +528,17 @@ const __XenOriginInspector=(()=>{
    if(typeof detail.carrierProjectId!=='string'||!detail.carrierProjectId.trim()||
       typeof detail.machineId!=='string'||!detail.machineId.trim())
     return incompatible('spectral-forge','Stored Audio Paint provenance has no valid Carrier project/machine identity.');
-   const legacyLink={schemaVersion:1,editor:'spectral-forge',projectId:detail.carrierProjectId};
+   const /** @type {import('../ts/live/editRoute').OriginLink} */ legacyLink={schemaVersion:1,editor:'spectral-forge',projectId:detail.carrierProjectId};
    return verifyLink(legacyLink,owners,true);
   }
   return verifyLink(link,owners,false);
  }
- async function verifyLink(link,owners,fromExistingAudioPaint){
+ /** @returns {Promise<import('../ts/live/editRoute').OriginReport>} */
+ async function verifyLink(/** @type {import('../ts/live/editRoute').OriginLink} */ link,/** @type {import('../ts/live/editRoute').OriginOwners} */ owners,/** @type {boolean} */ fromExistingAudioPaint){
   if(!link||typeof link!=='object'||Array.isArray(link)||link.schemaVersion!==1||
      !editors.has(link.editor)||typeof link.projectId!=='string'||!link.projectId.trim())
    return incompatible(null,'Origin project reference has an unsupported format or version.');
-  let project;
+  let /** @type {import('../ts/live/editRoute').SavedProject | null | undefined} */ project;
   try{project=await owners.readProject(link.editor,link.projectId);}catch{return unavailable('The referenced source project could not be read.');}
   if(!project)return unavailable('The referenced source project no longer exists.');
   if(project.id!==link.projectId)return incompatible(link.editor,'Source project identity does not match the recorded reference.');
@@ -547,7 +559,7 @@ const __XenOriginInspector=(()=>{
   return {status:'verified-project',originKind:link.editor,editor:link.editor,sourceId:link.projectId,
    reason:fromExistingAudioPaint?'Existing Audio Paint Carrier project resolved by exact ID.':'Saved source project resolved by exact ID.'};
  }
- async function inspectSource(query){
+ async function inspectSource(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ query){
   return inspectWithOwners(query,{
    readMaterial:async id=>{
     await __ensureMaterialLibraryHydrated();
@@ -564,31 +576,33 @@ window.__XenOriginInspector=__XenOriginInspector;
 /* XEN-META-EDIT-E1-BEGIN */
 /* M1 descendant: read-only, owner-based route discovery. No navigation, edits, or persistence. */
 const __XenMetaEditResolver=(()=>{
- const error=(status,diagnosticsCode,reason)=>({status,sourceKind:'unknown',sourceOwner:null,sourceId:null,canNavigate:false,requiresLoadPreflight:true,
+ /** @returns {import('../ts/live/editRoute').EditRoute} */
+ const error=(/** @type {'unsupported' | 'unavailable'} */ status,/** @type {string} */ diagnosticsCode,/** @type {string} */ reason)=>({status,sourceKind:'unknown',sourceOwner:null,sourceId:null,canNavigate:false,requiresLoadPreflight:true,
    editor:null,roundtrip:'none',capability:{editDiscreteNotes:false,editContinuousField:false,editRawAudio:false,preserveSourceSemantics:false},
    diagnosticsCode,reason});
- const route=({entryId,sourceOwner,sourceId=entryId,sourceKind,editor,roundtrip,reason,diagnosticsCode='XEN_EDIT_READY',continuous=false})=>({
+ /** @returns {import('../ts/live/editRoute').EditRoute} */
+ const route=(/** @type {import('../ts/live/editRoute').RouteFacts} */ {entryId,sourceOwner,sourceId=entryId,sourceKind,editor,roundtrip,reason,diagnosticsCode='XEN_EDIT_READY',continuous=false})=>({
    status:'ready',sourceKind,sourceOwner,sourceId,editor,roundtrip,reason,diagnosticsCode,
    canNavigate:false,requiresLoadPreflight:true,
    capability:{editDiscreteNotes:editor==='melodic-loop',editContinuousField:continuous,
     editRawAudio:editor==='audio-import',preserveSourceSemantics:roundtrip==='verified-native'||roundtrip==='audio-only'}
  });
- const canReadBlob=e=>!!e?.blob&&typeof e.blob.size==='number'&&Number.isFinite(e.blob.size)&&e.blob.size>0;
- const isPattern=p=>p&&typeof p==='object'&&Array.isArray(p.tracks)&&p.tracks.length>0&&
+ const canReadBlob=(/** @type {Xen.MaterialEntry} */ e)=>!!e?.blob&&typeof e.blob.size==='number'&&Number.isFinite(e.blob.size)&&e.blob.size>0;
+ const isPattern=(/** @type {any} */ p)=>p&&typeof p==='object'&&Array.isArray(p.tracks)&&p.tracks.length>0&&
    Array.isArray(p.notes)&&p.notes.length>0&&p.tracks.every(t=>t&&typeof t.id==='string'&&t.id.length>0)&&
    p.notes.every(n=>n&&typeof n.trackId==='string'&&p.tracks.some(t=>t.id===n.trackId));
- const isHybridComposer=c=>Array.isArray(c?.notes)&&c.notes.some(n=>
+ const isHybridComposer=(/** @type {any} */ c)=>Array.isArray(c?.notes)&&c.notes.some(n=>
    n&&typeof n.sourceMaterialId==='string'&&n.sourceMaterialId.length>0&&
    (n.renderSourceKind==='sample'||n.renderSourceKind==='raw-audio'||n.renderSourceKind==='material'||n.renderSourceKind==='sample-asset'));
- async function inspectWithOwners({sessionKind,entryId}={},owners={}){
+ async function inspectWithOwners(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ {sessionKind,entryId}={},owners=/** @type {import('../ts/live/editRoute').ResolverOwners} */ (/** @type {any} */ ({}))){
   if(sessionKind!=='material'&&sessionKind!=='rootFollow')return error('unsupported','XEN_EDIT_UNSUPPORTED_KIND','Only Material Track and Root Follow Loop expose this edit route.');
   if(typeof entryId!=='string'||!entryId.trim())return error('unavailable','XEN_EDIT_EMPTY_ID','No saved source ID was supplied.');
-  let entry;
+  let /** @type {Xen.MaterialEntry | null | undefined} */ entry;
   try{entry=await owners.readMaterial(entryId)}catch{return error('unavailable','XEN_EDIT_MATERIAL_READ_FAILED','The Material library could not be read. Nothing changed.');}
   if(!entry||entry.id!==entryId)return error('unavailable','XEN_EDIT_SOURCE_MISSING','This exact saved material is unavailable. Nothing changed.');
   const hasAudio=canReadBlob(entry);
   // The Root Follow bank owns the synthetic *usage recipe*, not the material archive.
-  let bank=null;
+  let /** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowBankState | null | undefined} */ bank=null;
   if(sessionKind==='rootFollow'){
    try{bank=await owners.readRootBank()}catch{return error('unavailable','XEN_EDIT_RFL_BANK_UNAVAILABLE','Root Follow configuration could not be checked. Nothing changed.');}
   }
@@ -597,7 +611,7 @@ const __XenMetaEditResolver=(()=>{
   // Edit Current: classify this specific saved RFL playback structure BEFORE historic provenance.
   // A compiled carrier's notes[] and grid offsets are transport data, not a discretization contract.
   if(storedSynth){
-   const continuous=config.pitchIdentity?.pitchConstraint==='continuous'||config.synthPattern.notes.some(n=>
+   const continuous=config.pitchIdentity?.pitchConstraint==='continuous'||/** @type {import('../ts/runtime/rflBankAndMaterialSelection').RflSynthPattern} */ (config.synthPattern).notes.some((/** @type {any} */ n)=>
     n&&((Array.isArray(n.compiledPitchSemitones)&&n.compiledPitchSemitones.length>0)||
      (Array.isArray(n.compiledGainCurve)&&n.compiledGainCurve.length>0)||n.localField||n.carrierIntegralField));
    return route({entryId,sourceOwner:'root-follow-bank',sourceKind:'synthetic-pattern',
@@ -618,13 +632,13 @@ const __XenMetaEditResolver=(()=>{
   }
   // Historic project provenance is only a fallback when no current structured use was found.
   // Project verification happens through the existing origin inspector, not a title guess.
-  let origin=null;
+  let /** @type {import('../ts/live/editRoute').OriginReport | null} */ origin=null;
   try{if(typeof owners.inspectOrigin==='function')origin=await owners.inspectOrigin({targetKind:sessionKind,entryId})}
-  catch{origin={status:'unavailable',reason:'The recorded origin project cannot be inspected.'}}
+  catch{origin=/** @type {any} */ ({status:'unavailable',reason:'The recorded origin project cannot be inspected.'})}
   const originWarning=origin?.status==='unavailable'||origin?.status==='incompatible'?String(origin.reason||'The original project is unavailable.') : null;
   if(origin?.status==='verified-project'&&typeof origin.sourceId==='string'&&origin.sourceId.trim()){
    if(origin.editor==='melodic-loop'){
-    let project;
+    let /** @type {import('../ts/live/editRoute').SavedProject | null | undefined} */ project;
     try{project=await owners.readProject('melodic-loop',origin.sourceId)}catch{}
     if(project?.id===origin.sourceId&&project.composer&&Array.isArray(project.composer.tracks)){
      return route({entryId,sourceId:origin.sourceId,sourceOwner:'melodic-project-library',
@@ -643,7 +657,7 @@ const __XenMetaEditResolver=(()=>{
    return error('unsupported','XEN_EDIT_FIELD_MALFORMED','This archived field has no usable continuous voices. Nothing changed.');
   return error('unavailable','XEN_EDIT_NO_EDITABLE_SOURCE',(originWarning?originWarning+' ':'')+'No playable audio, editable pattern, or verified native project is available.');
  }
- async function inspectSource(query){return inspectWithOwners(query,{
+ async function inspectSource(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ query){return inspectWithOwners(query,{
   readMaterial:async id=>{await __ensureMaterialLibraryHydrated();return bs().entries.find(e=>e.id===id)??null},
   readRootBank:async()=>Yp(),
   inspectOrigin:q=>__XenOriginInspector.inspectSource(q),
@@ -658,29 +672,31 @@ window.__XenMetaEditResolver=__XenMetaEditResolver;
 /* Native Raw Audio Edit handoff. Read-only until the user explicitly exports from Material Intake. */
 const __XenMetaEditE2=(()=>{
  let generation=0;
- const fail=(status,code,reason)=>({status,code,reason,canNavigate:false});
- const mediaType=(blob,name)=>{
+ /** @returns {import('../ts/live/editRoute').EditRefusal} */
+ const fail=(/** @type {import('../ts/live/editRoute').EditRefusal['status']} */ status,/** @type {string} */ code,/** @type {string} */ reason)=>({status,code,reason,canNavigate:false});
+ const mediaType=(/** @type {Blob} */ blob,/** @type {string} */ name)=>{
   const mime=String(blob.type||'').toLowerCase();
   if(mime.startsWith('audio/'))return mime;
   return /\.wav$/i.test(name)?'audio/wav':/\.flac$/i.test(name)?'audio/flac':/\.mp3$/i.test(name)?'audio/mpeg':
     /\.ogg$/i.test(name)?'audio/ogg':/\.m4a$/i.test(name)?'audio/mp4':'application/octet-stream';
  };
- const safeName=(entry,type)=>{
+ const safeName=(/** @type {Xen.MaterialEntry} */ entry,/** @type {string} */ type)=>{
   const clean=String(entry.fileName||entry.name||'Material').replace(/[\\/\u0000-\u001f]/g,'_').trim().slice(0,110)||'Material';
   if(/\.(wav|flac|mp3|ogg|m4a|aac)$/i.test(clean))return clean;
   return clean+({'audio/mpeg':'.mp3','audio/ogg':'.ogg','audio/mp4':'.m4a','audio/flac':'.flac'}[type]||'.wav');
  };
- async function openWithOwners({sessionKind,entryId}={},owners={}){
+ /** @returns {Promise<import('../ts/live/editRoute').EditOutcome>} */
+ async function openWithOwners(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ {sessionKind,entryId}={},owners=/** @type {Pick<import('../ts/live/editRoute').EditOwners, 'inspectSource' | 'readMaterial' | 'dispatch'>} */ (/** @type {any} */ ({}))){
   const ticket=++generation;
-  if(!['material','rootFollow'].includes(sessionKind)||typeof entryId!=='string'||!entryId.trim())
+  if(!['material','rootFollow'].includes(sessionKind??'')||typeof entryId!=='string'||!entryId.trim())
    return fail('unsupported','XEN_EDIT_INVALID_TARGET','No editable Material / Root Follow source was selected.');
-  let route;
+  let /** @type {import('../ts/live/editRoute').EditRoute | null | undefined} */ route;
   try{route=await owners.inspectSource({sessionKind,entryId})}catch{return fail('unavailable','XEN_EDIT_INSPECT_FAILED','Source could not be inspected. Nothing changed.');}
   if(ticket!==generation)return fail('superseded','XEN_EDIT_SUPERSEDED','A newer Edit selection is active.');
   if(route?.status!=='ready')return fail(route?.status==='unsupported'?'unsupported':'unavailable',route?.diagnosticsCode||'XEN_EDIT_NOT_READY',route?.reason||'The source is unavailable. Nothing changed.');
   if(route.editor!=='audio-import'||route.sourceKind!=='raw-audio')
    return fail('unsupported','XEN_EDIT_DIFFERENT_EDITOR',route.editor==='melodic-loop'?'This synthetic figure needs the Melodic Loop Edit adapter.':'The original source requires its native project editor.');
-  let entry;
+  let /** @type {Xen.MaterialEntry | null | undefined} */ entry;
   try{entry=await owners.readMaterial(entryId)}catch{return fail('unavailable','XEN_EDIT_ARCHIVE_READ_FAILED','Audio archive could not be read. Nothing changed.');}
   if(ticket!==generation)return fail('superseded','XEN_EDIT_SUPERSEDED','A newer Edit selection is active.');
   if(!entry||entry.id!==entryId||!(entry.blob instanceof Blob)||entry.blob.size<=0)
@@ -706,10 +722,10 @@ const __XenMetaEditE2=(()=>{
   return {status:'dispatched',code:'XEN_EDIT_AUDIO_SENT',sourceId:entryId,editor:'audio-import',canNavigate:true,
    reason:'The selected audio was sent to the native Audio Import decoder; no source material was overwritten.'};
  }
- async function openAudio(query){return openWithOwners(query,{
+ async function openAudio(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ query){return openWithOwners(query,{
   inspectSource:q=>__XenMetaEditResolver.inspectSource(q),
   readMaterial:async id=>{await __ensureMaterialLibraryHydrated();return bs().entries.find(x=>x.id===id)??await Uhe(QT,id,'Failed to read selected archived material')},
-  dispatch:(event,detail)=>{window.dispatchEvent(new CustomEvent(event,{detail}));return true}
+  dispatch:(/** @type {string} */ event,/** @type {Record<string, any>} */ detail)=>{window.dispatchEvent(new CustomEvent(event,{detail}));return true}
  });}
  return Object.freeze({openWithOwners,openAudio});
 })();
@@ -718,11 +734,13 @@ window.__XenMetaEditE2=__XenMetaEditE2;
 /* XEN-META-EDIT-E3A-BEGIN */
 /* Verified native Melodic project edit, by exact project ID. No inferred inverse of RFL compiled patterns. */
 const __XenMetaEditE3=(()=>{
- let nonce=0,pending=null;
- const fail=(status,code,reason)=>({status,code,reason});
- async function openWithOwners({sessionKind,entryId}={},owners={}){
+ let nonce=0,/** @type {import('../ts/live/editRoute').MelodicProjectIntent | null} */ pending=null;
+ /** @returns {import('../ts/live/editRoute').EditRefusal} */
+ const fail=(/** @type {import('../ts/live/editRoute').EditRefusal['status']} */ status,/** @type {string} */ code,/** @type {string} */ reason)=>({status,code,reason});
+ /** @returns {Promise<import('../ts/live/editRoute').EditOutcome>} */
+ async function openWithOwners(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ {sessionKind,entryId}={},owners=/** @type {Pick<import('../ts/live/editRoute').EditOwners, 'inspectSource' | 'readProject' | 'dispatch'>} */ (/** @type {any} */ ({}))){
   const token=++nonce;pending=null;
-  let route;
+  let /** @type {import('../ts/live/editRoute').EditRoute | null | undefined} */ route;
   try{route=await owners.inspectSource({sessionKind,entryId})}catch{return fail('unavailable','XEN_EDIT_PROJECT_INSPECTION_FAILED','The original Melodic project could not be inspected.');}
   if(token!==nonce)return fail('superseded','XEN_EDIT_SUPERSEDED','A newer Edit selection is active.');
   if(route?.status!=='ready'||route.editor!=='melodic-loop')return fail('unsupported','XEN_EDIT_NOT_MELODIC','This material does not have a verified Melodic project.');
@@ -730,12 +748,12 @@ const __XenMetaEditE3=(()=>{
    return fail('unsupported','XEN_EDIT_DERIVED_OR_HYBRID','This figure needs its own synthetic/field/hybrid adapter. Original project reconstruction is not assumed.');
   const projectId=route.sourceId;
   if(typeof projectId!=='string'||!projectId)return fail('unavailable','XEN_EDIT_PROJECT_ID_MISSING','The verified project has no identifier.');
-  let project;
+  let /** @type {import('../ts/live/editRoute').SavedProject | null | undefined} */ project;
   try{project=await owners.readProject(projectId)}catch{return fail('unavailable','XEN_EDIT_PROJECT_READ_FAILED','Melodic project storage could not be read.');}
   if(token!==nonce)return fail('superseded','XEN_EDIT_SUPERSEDED','A newer Edit selection is active.');
   if(!project||project.id!==projectId||!Array.isArray(project.composer?.tracks)||!Array.isArray(project.composer?.notes))
    return fail('unavailable','XEN_EDIT_PROJECT_GONE','The exact Melodic project is missing or incomplete.');
-  pending={token,projectId,sourceMaterialId:entryId,expiresAt:Date.now()+30000};
+  pending={token,projectId,sourceMaterialId:/** @type {string} */ (entryId),expiresAt:Date.now()+30000};
   try{if(owners.dispatch('xensonar:open-canonical-melodic-loop',{source:'meta-melodic-project',requestToken:token})!==true)throw Error('navigation not available');
       owners.dispatch('xensonar:meta-edit-melodic-ready',{token,projectId});}
   catch{pending=null;return fail('unavailable','XEN_EDIT_PROJECT_NAV_FAILED','The Melodic editor could not be opened. Nothing changed.');}
@@ -743,10 +761,10 @@ const __XenMetaEditE3=(()=>{
  }
  function consume(){const request=pending;pending=null;return request&&request.expiresAt>=Date.now()?request:null;}
  function cancel(){nonce++;pending=null;}
- async function openSource(query){return openWithOwners(query,{
+ async function openSource(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ query){return openWithOwners(query,{
   inspectSource:q=>__XenMetaEditResolver.inspectSource(q),
   readProject:async id=>j7().find(e=>e.id===id)??null,
-  dispatch:(event,detail)=>{window.dispatchEvent(new CustomEvent(event,{detail}));return true}
+  dispatch:(/** @type {string} */ event,/** @type {Record<string, any>} */ detail)=>{window.dispatchEvent(new CustomEvent(event,{detail}));return true}
  });}
  return Object.freeze({openWithOwners,openSource,consume,cancel});
 })();
@@ -756,11 +774,14 @@ window.__XenMetaEditE3=__XenMetaEditE3;
 /* Compiled, DISCRETE Root Follow -> native Melodic editable WORKING COPY.
    Do not reverse-engineer field curves; do not mutate bank/source or fabricate a native project ID. */
 const __XenMetaEditE3b=(()=>{
- let generation=0,pending=null;
- const fail=(status,code,reason)=>({status,code,reason});
- const finite=(n)=>typeof n==='number'&&Number.isFinite(n);
+ let generation=0,/** @type {import('../ts/live/editRoute').MelodicDraftIntent | null} */ pending=null;
+ /** @returns {import('../ts/live/editRoute').EditRefusal} */
+ const fail=(/** @type {import('../ts/live/editRoute').EditRefusal['status']} */ status,/** @type {string} */ code,/** @type {string} */ reason)=>({status,code,reason});
+ /** @returns {n is number} */
+ const finite=(/** @type {any} */ n)=>typeof n==='number'&&Number.isFinite(n);
  const supportedTracks=new Set(['bass','companion','aux','texture','instrument5','instrument6','instrument7','instrument8']);
- function convertPattern(config){
+ /** @returns {import('../ts/live/editRoute').MelodicConversion} */
+ function convertPattern(/** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowEntryConfig} */ config){
   if(!config||config.sourceKind!=='synth'||config.renderMode!=='direct'||!config.synthPattern)
    return fail('unsupported','XEN_EDIT_SYNTH_NOT_DIRECT','This material is not a direct synthetic Root Follow pattern.');
   const p=config.synthPattern;
@@ -775,24 +796,24 @@ const __XenMetaEditE3b=(()=>{
     return fail('unsupported','XEN_EDIT_SYNTH_TRACK','A source track is not a valid native Melodic Loop track.');
    trackIds.add(track.id);
   }
-  const scale=p.stepsPerBar/p.beatsPerBar,byChannel=new Map(),seenNotes=new Set(),notes=[];
+  const scale=p.stepsPerBar/p.beatsPerBar,byChannel=new Map(),seenNotes=new Set(),/** @type {import('../ts/live/editRoute').MelodicDraft['notes']} */ notes=[];
   const totalBeats=p.bars*p.beatsPerBar;
   for(const n of p.notes){
    if(!n||typeof n.id!=='string'||!n.id||seenNotes.has(n.id)||!trackIds.has(n.trackId)||
       !finite(n.startBeat)||n.startBeat<0||!finite(n.durationBeats)||n.durationBeats<=0||n.startBeat+n.durationBeats>totalBeats+1e-7||
       !Number.isInteger(n.channelIndex)||n.channelIndex<0||n.channelIndex>127||
-      !finite(n.lineHz)||n.lineHz<=0||n.lineHz>40000)
+      !finite(n.lineHz)||/** @type {number} */ (n.lineHz)<=0||/** @type {number} */ (n.lineHz)>40000)
     return fail('unsupported','XEN_EDIT_SYNTH_NOTE','One or more notes cannot be mapped to a precise Melodic pitch/time position.');
    // No invisible conversion of audio, curves, glide geometry, gate, panning or octave shifts.
    if((Array.isArray(n.compiledPitchSemitones)&&n.compiledPitchSemitones.length)||
-      (Array.isArray(n.compiledGainCurve)&&n.compiledGainCurve.length)||n.localField||n.carrierIntegralField||
+      (Array.isArray(n.compiledGainCurve)&&n.compiledGainCurve.length)||n.localField||/** @type {any} */ (n).carrierIntegralField||
       n.sourceMaterialId||n.noteClass&&n.noteClass!=='standard'||
       n.renderSourceKind&&n.renderSourceKind!=='synth-live'||
       n.gate!=null&&Math.abs(n.gate-1)>1e-8||n.panOverride!=null||
       n.octaveOffset!=null&&n.octaveOffset!==0)
     return fail('unsupported','XEN_EDIT_SYNTH_COMPLEX','Continuous curves, hybrid audio or specialized voice attributes require the dedicated Field/Hybrid editor. No conversion was performed.');
    const previous=byChannel.get(n.channelIndex);
-   if(previous!=null&&Math.abs(Math.log2(previous/n.lineHz))>1e-8)
+   if(previous!=null&&Math.abs(Math.log2(previous/ /** @type {number} */ (n.lineHz)))>1e-8)
     return fail('unsupported','XEN_EDIT_SYNTH_PITCH_COLLISION','Multiple frequencies occupy the same source pitch line. A precise inverse cannot be guaranteed.');
    byChannel.set(n.channelIndex,n.lineHz);seenNotes.add(n.id);
    // Preserve fields that are natively supported; the current input is never modified.
@@ -804,7 +825,7 @@ const __XenMetaEditE3b=(()=>{
   }
   const patches=new Map((config.synthPatch?.trackPatches||[]).filter(x=>x&&trackIds.has(x.id)).map(x=>[x.id,x]));
   const tracks=p.tracks.map(t=>({...t,...patches.get(t.id)}));
-  const draft={bars:p.bars,beatsPerBar:p.beatsPerBar,stepsPerBar:p.stepsPerBar,segmentCount:p.segmentCount||1,
+  const /** @type {import('../ts/live/editRoute').MelodicDraft} */ draft={bars:p.bars,beatsPerBar:p.beatsPerBar,stepsPerBar:p.stepsPerBar,segmentCount:p.segmentCount||1,
    baseHz:p.baseHz,tuning:p.tuning||'12edo',repetitionModel:p.repetitionModel||'octave',
    compositionPresetId:config.synthPatch?.compositionPresetId||'jazz',
    tracks,activeTrackIds:(p.activeTrackIds||[]).filter(x=>trackIds.has(x)),notes,
@@ -813,17 +834,18 @@ const __XenMetaEditE3b=(()=>{
    origin:'derived-root-follow-pattern',sourceAnchorGridStep:config.anchorGridStep??null};
   return {status:'ready',code:'XEN_EDIT_SYNTH_DRAFT_READY',draft};
  }
- async function openWithOwners({sessionKind,entryId}={},owners={}){
+ /** @returns {Promise<import('../ts/live/editRoute').EditOutcome>} */
+ async function openWithOwners(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ {sessionKind,entryId}={},owners=/** @type {Pick<import('../ts/live/editRoute').EditOwners, 'inspectSource' | 'readBank' | 'dispatch'>} */ (/** @type {any} */ ({}))){
   const token=++generation;pending=null;
   if(sessionKind!=='rootFollow'||typeof entryId!=='string'||!entryId.trim())
    return fail('unsupported','XEN_EDIT_SYNTH_KIND','This synthetic pattern is available only from a Root Follow source.');
-  let route;
+  let /** @type {import('../ts/live/editRoute').EditRoute | null | undefined} */ route;
   try{route=await owners.inspectSource({sessionKind,entryId})}
   catch{return fail('unavailable','XEN_EDIT_SYNTH_INSPECT_FAILED','The synthetic source could not be inspected. Nothing changed.');}
   if(token!==generation)return fail('superseded','XEN_EDIT_SUPERSEDED','A newer Edit selection is active.');
   if(route?.status!=='ready'||route.sourceKind!=='synthetic-pattern'||route.sourceOwner!=='root-follow-bank')
    return fail('unsupported','XEN_EDIT_SYNTH_WRONG_SOURCE','The selected entry is not a stored Root Follow synthetic pattern.');
-  let bank;
+  let /** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowBankState | null | undefined} */ bank;
   try{bank=await owners.readBank()}catch{return fail('unavailable','XEN_EDIT_SYNTH_BANK_FAILED','Root Follow Bank could not be read. Nothing changed.');}
   if(token!==generation)return fail('superseded','XEN_EDIT_SUPERSEDED','A newer Edit selection is active.');
   if(!bank?.memberIds?.includes(entryId)||!bank.entryConfigs?.[entryId])
@@ -840,9 +862,9 @@ const __XenMetaEditE3b=(()=>{
  }
  function consume(){const request=pending;pending=null;return request&&request.expiresAt>=Date.now()?request:null;}
  function cancel(){generation++;pending=null;}
- function openSource(query){return openWithOwners(query,{
+ function openSource(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ query){return openWithOwners(query,{
   inspectSource:q=>__XenMetaEditResolver.inspectSource(q),readBank:async()=>Yp(),
-  dispatch:(event,detail)=>{window.dispatchEvent(new CustomEvent(event,{detail}));return true}
+  dispatch:(/** @type {string} */ event,/** @type {Record<string, any>} */ detail)=>{window.dispatchEvent(new CustomEvent(event,{detail}));return true}
  });}
  return Object.freeze({convertPattern,openWithOwners,openSource,consume,cancel});
 })();
@@ -850,24 +872,27 @@ window.__XenMetaEditE3b=__XenMetaEditE3b;
 /* XEN-META-EDIT-E3B-END *//* XEN-META-EDIT-E4-BEGIN */
 /* RFL compiled continuous curves -> native Spectral Forge painted, derived working figure. */
 const __XenMetaEditE4=(()=>{
- let generation=0,pending=null;
- const fail=(status,code,reason)=>({status,code,reason}),finite=x=>typeof x==='number'&&Number.isFinite(x);
+ let generation=0,/** @type {import('../ts/live/editRoute').CarrierIntent | null} */ pending=null;
+ /** @returns {import('../ts/live/editRoute').EditRefusal} */
+ const fail=(/** @type {import('../ts/live/editRoute').EditRefusal['status']} */ status,/** @type {string} */ code,/** @type {string} */ reason)=>({status,code,reason}),finite=/** @returns {x is number} */ (/** @type {any} */ x)=>typeof x==='number'&&Number.isFinite(x);
+ /** Value of a curve at u = 0…1. @param {number[]} v @param {number} u @param {number} def */
  const sample=(v,u,def)=>{if(!v?.length)return def;const a=u*(v.length-1),i=Math.floor(a),j=Math.min(v.length-1,i+1);return v[i]+(v[j]-v[i])*(a-i)};
+ /** @param {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowEntryConfig | null | undefined} config @returns {import('../ts/live/editRoute').CarrierConversion} */
  function convertPattern(config,{name='Derived Fretless Field'}={}){
   if(config?.sourceKind!=='synth'||config.renderMode!=='direct'||!config.synthPattern)return fail('unsupported','XEN_EDIT_FIELD_NOT_DIRECT','Not a direct Root Follow synth field.');
   const p=config.synthPattern,total=p.bars*p.beatsPerBar;
   if(!Number.isInteger(p.bars)||p.bars<1||p.bars>__xenMaxPatternBars||!Number.isInteger(p.beatsPerBar)||p.beatsPerBar<1||p.beatsPerBar>16||!finite(p.baseHz)||p.baseHz<=0||!Array.isArray(p.tracks)||!p.tracks.length||!Array.isArray(p.notes)||!p.notes.length||p.notes.length>1024)
    return fail('unsupported','XEN_EDIT_FIELD_INVALID','Invalid Root Follow field score.');
-  const curveNotes=p.notes.filter(n=>n?.compiledPitchSemitones?.length>1||n?.compiledGainCurve?.length>1||n?.localField);
+  const curveNotes=p.notes.filter((/** @type {any} */ n)=>n?.compiledPitchSemitones?.length>1||n?.compiledGainCurve?.length>1||n?.localField);
   if(!curveNotes.length)return fail('not-applicable','XEN_EDIT_FIELD_NOT_APPLICABLE','Discrete figure; use Melodic Loop.');
   if(curveNotes.length!==p.notes.length)return fail('unsupported','XEN_EDIT_FIELD_MIXED_SCORE',
    'Continuous carrier voices and ordinary note tracks coexist. A targeted component editor is required; no voices or timbres were dropped.');
-  const tracks=new Map(),seen=new Set(),notes=[];
+  const tracks=new Map(),seen=new Set(),/** @type {import('../ts/forge/carrierField').CarrierLine[]} */ notes=[];
   for(const t of p.tracks){if(typeof t?.id!=='string'||!t.id||tracks.has(t.id))return fail('unsupported','XEN_EDIT_FIELD_TRACK','Invalid/duplicate track ID.');tracks.set(t.id,t)}
   for(const n of p.notes){
    if(typeof n?.id!=='string'||!n.id||seen.has(n.id)||!tracks.has(n.trackId)||!finite(n.startBeat)||n.startBeat<0||!finite(n.durationBeats)||n.durationBeats<=0||n.startBeat+n.durationBeats>total+1e-6||!finite(n.lineHz)||n.lineHz<20||n.lineHz>20000||!finite(n.velocity)||n.velocity<0||n.velocity>1)
     return fail('unsupported','XEN_EDIT_FIELD_VOICE','Invalid frequency, timing, identity or velocity in stored field.');
-   if(n.renderSourceKind!=='synth-live'||(n.noteClass&&!['standard','carrier-field','carrier-fragment'].includes(n.noteClass))||n.sampleOffsetSec!=null||n.samplePlaybackDurationSec!=null||n.carrierIntegralField||n.octaveOffset!=null&&n.octaveOffset!==0||n.gate!=null&&(!finite(n.gate)||n.gate<0||n.gate>1.5))
+   if(n.renderSourceKind!=='synth-live'||(n.noteClass&&!['standard','carrier-field','carrier-fragment'].includes(n.noteClass))||n.sampleOffsetSec!=null||n.samplePlaybackDurationSec!=null||/** @type {any} */ (n).carrierIntegralField||n.octaveOffset!=null&&n.octaveOffset!==0||n.gate!=null&&(!finite(n.gate)||n.gate<0||n.gate>1.5))
     return fail('unsupported','XEN_EDIT_FIELD_MIXED','Sample/hybrid or uncompiled voice needs its own adapter.');
    const pitch=n.compiledPitchSemitones??[],gain=n.compiledGainCurve??[];
    if(!Array.isArray(pitch)||!Array.isArray(gain)||pitch.length>512||gain.length>512||pitch.some(v=>!finite(v)||Math.abs(v)>48)||gain.some(v=>!finite(v)||v<0||v>4))return fail('unsupported','XEN_EDIT_FIELD_CURVES','Invalid stored pitch/gain samples.');
@@ -899,8 +924,9 @@ const __XenMetaEditE4=(()=>{
   return {status:'ready',code:'XEN_EDIT_FIELD_READY',transfer:{name:String(name).slice(0,100),bars:p.bars,beatsPerBar:p.beatsPerBar,bpm:120,guideSegments:4,guideMarkers:[.25,.5,.75],
    carrier:{version:'melodic-carrier-v1',durationBeats:total,tracks:p.tracks.map(t=>({id:t.id,label:t.label??t.id,enabled:t.enabled!==false})),notes,origin:'derived-root-follow-field'}}};
  }
+ /** @param {import('../ts/forge/carrierField').CarrierIntegralField | null | undefined} field @returns {import('../ts/live/editRoute').CarrierConversion} */
  function convertIntegralField(field,{name='Derived Carrier Field'}={}){
-  const bad=(code,reason)=>fail('unsupported',code,reason);
+  const bad=(/** @type {string} */ code,/** @type {string} */ reason)=>fail('unsupported',code,reason);
   if(field?.schemaVersion!=='carrier-integral-field-v1'||!Array.isArray(field.voices)||
      !field.voices.length||field.voices.length>1024)return bad('XEN_EDIT_INTEGRAL_SCHEMA','Invalid stored field voices.');
   const total=field.totalBeats,base=field.sourceBaseHz;
@@ -908,7 +934,7 @@ const __XenMetaEditE4=(()=>{
   const bars=field.sourceBars,beats=field.sourceBeatsPerBar;
   if(!Number.isInteger(bars)||bars<1||bars>__xenMaxPatternBars||!Number.isInteger(beats)||beats<1||beats>16||Math.abs(bars*beats-total)>1e-5)
    return bad('XEN_EDIT_INTEGRAL_BARS','Unsupported field bar or beat alignment.');
-  const ids=new Set(),trackIds=new Set(),notes=[];
+  const ids=new Set(),trackIds=new Set(),/** @type {import('../ts/forge/carrierField').CarrierLine[]} */ notes=[];
   for(const v of field.voices){
    if(typeof v?.id!=='string'||!v.id||ids.has(v.id)||typeof v.trackId!=='string'||!v.trackId||
       !finite(v.startRatio)||v.startRatio<0||v.startRatio>=1||!finite(v.durationRatio)||v.durationRatio<=0||
@@ -932,17 +958,18 @@ const __XenMetaEditE4=(()=>{
    carrier:{version:'melodic-carrier-v1',durationBeats:total,tracks:[...trackIds].map(id=>({id,label:id,enabled:true})),notes,
     origin:'derived-material-field'}}};
  }
- async function openWithOwners({sessionKind,entryId}={},owners={}){
+ /** @returns {Promise<import('../ts/live/editRoute').EditOutcome>} */
+ async function openWithOwners(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ {sessionKind,entryId}={},owners=/** @type {Pick<import('../ts/live/editRoute').EditOwners, 'inspectSource' | 'readBank' | 'readMaterial' | 'dispatch'>} */ (/** @type {any} */ ({}))){
   const token=++generation;pending=null;
-  if(!['rootFollow','material'].includes(sessionKind)||typeof entryId!=='string'||!entryId.trim())
+  if(!['rootFollow','material'].includes(sessionKind??'')||typeof entryId!=='string'||!entryId.trim())
    return fail('not-applicable','XEN_EDIT_FIELD_NOT_APPLICABLE','Not an editable field entry.');
-  let route;try{route=await owners.inspectSource({sessionKind,entryId})}catch{return fail('unavailable','XEN_EDIT_FIELD_INSPECT','Field cannot be inspected.');}
+  let /** @type {import('../ts/live/editRoute').EditRoute | null | undefined} */ route;try{route=await owners.inspectSource({sessionKind,entryId})}catch{return fail('unavailable','XEN_EDIT_FIELD_INSPECT','Field cannot be inspected.');}
   if(token!==generation)return fail('superseded','XEN_EDIT_SUPERSEDED','A newer Edit operation is active.');
   if(route?.status!=='ready'||route.editor!=='spectral-forge'||!route.capability?.editContinuousField)
    return fail('not-applicable','XEN_EDIT_FIELD_NOT_APPLICABLE','Not a compatible continuous field.');
-  let payload=null,built=null,owner=null;
+  let payload=null,built=null,/** @type {import('../ts/live/editRoute').EditSourceOwner | null} */ owner=null;
   if(sessionKind==='rootFollow'&&route.sourceOwner==='root-follow-bank'&&route.diagnosticsCode==='XEN_EDIT_DERIVED_FIELD'){
-   let bank;try{bank=await owners.readBank()}catch{return fail('unavailable','XEN_EDIT_FIELD_BANK','Bank unavailable.');}
+   let /** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowBankState | null | undefined} */ bank;try{bank=await owners.readBank()}catch{return fail('unavailable','XEN_EDIT_FIELD_BANK','Bank unavailable.');}
    if(token!==generation)return fail('superseded','XEN_EDIT_SUPERSEDED','A newer Edit operation is active.');
    payload=bank?.memberIds?.includes(entryId)?bank.entryConfigs?.[entryId]:null;
    if(!payload)return fail('unavailable','XEN_EDIT_FIELD_MISSING','Selected field no longer exists.');
@@ -950,7 +977,7 @@ const __XenMetaEditE4=(()=>{
    if(!originalName&&typeof owners.readMaterial==='function'){try{const material=await owners.readMaterial(entryId);if(material?.id===entryId)originalName=material.name;}catch{}}
    built=convertPattern(payload,{name:originalName||'Derived Carrier Field'});owner='root-follow-bank';
   }else if(sessionKind==='material'&&route.sourceOwner==='material-library'&&route.diagnosticsCode==='XEN_EDIT_MATERIAL_FIELD'){
-   let entry;try{entry=await owners.readMaterial(entryId)}catch{return fail('unavailable','XEN_EDIT_FIELD_MATERIAL','Material field could not be read.');}
+   let /** @type {Xen.MaterialEntry | null | undefined} */ entry;try{entry=await owners.readMaterial(entryId)}catch{return fail('unavailable','XEN_EDIT_FIELD_MATERIAL','Material field could not be read.');}
    if(token!==generation)return fail('superseded','XEN_EDIT_SUPERSEDED','A newer Edit operation is active.');
    if(!entry||entry.id!==entryId||entry.blob?.size>0)return fail('unavailable','XEN_EDIT_FIELD_MISSING','Material field changed or is ambiguous.');
    payload=entry.carrierIntegralField;
@@ -964,7 +991,8 @@ const __XenMetaEditE4=(()=>{
   catch{pending=null;return fail('unavailable','XEN_EDIT_FIELD_NAV','Could not open Spectral Forge. Nothing saved.');}
   return {status:'dispatched',code:'XEN_EDIT_FIELD_SENT',editor:'spectral-forge',entryId};
  }
- async function consumeValidated(owners={}){
+ /** @returns {Promise<import('../ts/live/editRoute').CollectedCarrier | null>} */
+ async function consumeValidated(owners=/** @type {import('../ts/live/editRoute').CarrierOwners} */ (/** @type {any} */ ({}))){
   const current=pending;if(!current)return null;pending=null;
   if(current.expiresAt<Date.now())return {status:'stale',reason:'Edit request expired.'};
   let payload=null;
@@ -980,15 +1008,16 @@ const __XenMetaEditE4=(()=>{
    return {status:'stale',reason:'Selected field changed during navigation.'};
   return {status:'ready',transfer:current.transfer,entryId:current.entryId};
  }
+ /** @param {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowBankState | null | undefined} bank @returns {import('../ts/live/editRoute').CollectedCarrier | null} */
  function consumeAgainstBank(bank){const current=pending;if(!current)return null;pending=null;
   if(current.owner!=='root-follow-bank'||current.token!==generation||current.expiresAt<Date.now()||
    !bank?.memberIds?.includes(current.entryId)||JSON.stringify(bank.entryConfigs?.[current.entryId])!==current.fingerprint)
    return {status:'stale',reason:'Selected field changed during navigation.'};
   return {status:'ready',transfer:current.transfer,entryId:current.entryId};}
  function cancel(){generation++;pending=null;}
- function openSource(query){return openWithOwners(query,{inspectSource:q=>__XenMetaEditResolver.inspectSource(q),
+ function openSource(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ query){return openWithOwners(query,{inspectSource:q=>__XenMetaEditResolver.inspectSource(q),
   readBank:async()=>Yp(),readMaterial:async id=>{await __ensureMaterialLibraryHydrated();return bs().entries.find(x=>x.id===id)??await Uhe(QT,id,'Failed to read field source')},
-  dispatch:(event,detail)=>{window.dispatchEvent(new CustomEvent(event,{detail}));return true}});}
+  dispatch:(/** @type {string} */ event,/** @type {Record<string, any>} */ detail)=>{window.dispatchEvent(new CustomEvent(event,{detail}));return true}});}
  return Object.freeze({convertPattern,convertIntegralField,openWithOwners,openSource,consumeValidated,consumeAgainstBank,cancel});
 })();
 window.__XenMetaEditE4=__XenMetaEditE4;
@@ -996,23 +1025,28 @@ window.__XenMetaEditE4=__XenMetaEditE4;
 /* XEN-META-EDIT-E4-NATIVE-PROJECT-BEGIN */
 /* Native Spectral Forge project re-entry; existing project storage and editor remain owners. */
 const __XenMetaEditE4Project=(()=>{
- let generation=0,pending=null;
- const fail=(status,code,reason)=>({status,code,reason});
- const compatible=route=>route?.status==='ready'&&route.editor==='spectral-forge'&&
+ let generation=0,/** @type {import('../ts/live/editRoute').ForgeProjectIntent | null} */ pending=null;
+ /** @returns {import('../ts/live/editRoute').EditRefusal} */
+ const fail=(/** @type {import('../ts/live/editRoute').EditRefusal['status']} */ status,/** @type {string} */ code,/** @type {string} */ reason)=>({status,code,reason});
+ /** @returns {route is import('../ts/live/editRoute').EditRoute & { sourceId: string }} */
+ const compatible=(/** @type {import('../ts/live/editRoute').EditRoute | null | undefined} */ route)=>route?.status==='ready'&&route.editor==='spectral-forge'&&
    route.sourceKind==='spectral-forge-project'&&route.sourceOwner==='spectral-forge-project-library'&&
    route.roundtrip==='verified-native'&&typeof route.sourceId==='string'&&!!route.sourceId;
- const valid=record=>record&&typeof record.id==='string'&&record.snapshot&&typeof record.snapshot==='object'&&
+ /** @returns {record is import('../ts/live/editRoute').SavedProject} */
+ const valid=(/** @type {import('../ts/live/editRoute').SavedProject | null | undefined} */ record)=>record&&typeof record.id==='string'&&record.snapshot&&typeof record.snapshot==='object'&&
    (record.snapshot.version==null||record.snapshot.version==='spectral-forge-project-v1')&&
    record.snapshot.materialExport&&typeof record.snapshot.materialExport==='object'&&
    record.snapshot.spectralSnapshot&&record.snapshot.spectralSnapshot.length>0;
- const same=(before,after)=>after?.id===before.id&&after.updatedAt===before.updatedAt&&
+ const same=(/** @type {import('../ts/live/editRoute').ForgeProjectIntent['revision']} */ before,/** @type {import('../ts/live/editRoute').SavedProject | null | undefined} */ after)=>after?.id===before.id&&after.updatedAt===before.updatedAt&&
    (before.contentHash==null||after.contentHash===before.contentHash);
- async function openWithOwners(query={},owners={}){
+ /** @returns {Promise<import('../ts/live/editRoute').EditOutcome>} */
+ /** @returns {Promise<import('../ts/live/editRoute').EditOutcome>} */
+ async function openWithOwners(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ query={},owners=/** @type {Pick<import('../ts/live/editRoute').EditOwners, 'inspectSource' | 'readProject' | 'dispatch'>} */ (/** @type {any} */ ({}))){
   const token=++generation;pending=null;
-  let route;try{route=await owners.inspectSource(query)}catch{return fail('unavailable','XEN_EDIT_FORGE_PROJECT_INSPECT','Could not inspect saved project.');}
+  let /** @type {import('../ts/live/editRoute').EditRoute | null | undefined} */ route;try{route=await owners.inspectSource(query)}catch{return fail('unavailable','XEN_EDIT_FORGE_PROJECT_INSPECT','Could not inspect saved project.');}
   if(token!==generation)return fail('superseded','XEN_EDIT_SUPERSEDED','A newer Edit selection superseded this one.');
   if(!compatible(route))return fail('not-applicable','XEN_EDIT_FORGE_PROJECT_NOT_APPLICABLE','Not a verified native Spectral Forge source.');
-  let record;try{record=await owners.readProject(route.sourceId)}catch{return fail('unavailable','XEN_EDIT_FORGE_PROJECT_READ','Source project could not be read. Nothing changed.');}
+  let /** @type {import('../ts/live/editRoute').SavedProject | null | undefined} */ record;try{record=await owners.readProject(route.sourceId)}catch{return fail('unavailable','XEN_EDIT_FORGE_PROJECT_READ','Source project could not be read. Nothing changed.');}
   if(token!==generation)return fail('superseded','XEN_EDIT_SUPERSEDED','A newer Edit selection superseded this one.');
   if(record?.id!==route.sourceId)return fail('unavailable','XEN_EDIT_FORGE_PROJECT_MISSING','Exact saved Figure Project is unavailable.');
   if(!valid(record))return fail('unsupported','XEN_EDIT_FORGE_PROJECT_INVALID','Saved Figure Project is not a compatible snapshot.');
@@ -1025,7 +1059,8 @@ const __XenMetaEditE4Project=(()=>{
   }catch{pending=null;return fail('unavailable','XEN_EDIT_FORGE_PROJECT_NAV','Spectral Forge navigation failed. Nothing saved.');}
   return {status:'dispatched',code:'XEN_EDIT_FORGE_PROJECT_SENT',editor:'spectral-forge',entryId:query.entryId};
  }
- async function consumeValidated(owners={}){
+ /** @returns {Promise<import('../ts/live/editRoute').CollectedForgeProject | null>} */
+ async function consumeValidated(owners=/** @type {Pick<import('../ts/live/editRoute').EditOwners, 'inspectSource' | 'readProject'>} */ (/** @type {any} */ ({}))){
   const current=pending;if(!current)return null;pending=null;
   if(current.token!==generation||current.expiresAt<Date.now())return {status:'stale',reason:'Project Edit request expired or was superseded.'};
   let route,record;
@@ -1039,8 +1074,8 @@ const __XenMetaEditE4Project=(()=>{
   return {status:'ready',projectId:current.projectId,snapshot:structuredClone(record.snapshot)};
  }
  function cancel(){generation++;pending=null;}
- function openSource(query){return openWithOwners(query,{inspectSource:q=>__XenMetaEditResolver.inspectSource(q),
-  readProject:id=>Y7(id),dispatch:(event,detail)=>{window.dispatchEvent(new CustomEvent(event,{detail}));return true}});}
+ function openSource(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ query){return openWithOwners(query,{inspectSource:q=>__XenMetaEditResolver.inspectSource(q),
+  readProject:id=>Y7(id),dispatch:(/** @type {string} */ event,/** @type {Record<string, any>} */ detail)=>{window.dispatchEvent(new CustomEvent(event,{detail}));return true}});}
  return Object.freeze({openWithOwners,openSource,consumeValidated,cancel});
 })();
 window.__XenMetaEditE4Project=__XenMetaEditE4Project;
@@ -1049,10 +1084,13 @@ window.__XenMetaEditE4Project=__XenMetaEditE4Project;
 /* XEN-META-EDIT-E4-UNIFIED-INGRESS-BEGIN */
 const __XenMetaForgeIntake=(()=>{
  let serial=0;
- const fail=(status,code,reason)=>({status,code,reason});
- async function openWithOwners(query,owners){
+ /** @returns {import('../ts/live/editRoute').EditRefusal} */
+ const fail=(/** @type {import('../ts/live/editRoute').EditRefusal['status']} */ status,/** @type {string} */ code,/** @type {string} */ reason)=>({status,code,reason});
+ /** @returns {Promise<import('../ts/live/editRoute').EditOutcome>} */
+ /** @returns {Promise<import('../ts/live/editRoute').EditOutcome>} */
+ async function openWithOwners(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ query,/** @type {import('../ts/live/editRoute').ForgeIntakeOwners} */ owners){
   const token=++serial;
-  let route;try{route=await owners.inspectSource(query)}catch{return fail('unavailable','XEN_EDIT_FORGE_INSPECT','Cannot inspect selected source. Nothing changed.');}
+  let /** @type {import('../ts/live/editRoute').EditRoute | null | undefined} */ route;try{route=await owners.inspectSource(query)}catch{return fail('unavailable','XEN_EDIT_FORGE_INSPECT','Cannot inspect selected source. Nothing changed.');}
   if(token!==serial)return fail('superseded','XEN_EDIT_SUPERSEDED','A newer Edit request is active.');
   if(route?.status!=='ready')return fail(route?.status||'unavailable',route?.diagnosticsCode||'XEN_EDIT_FORGE_NOT_READY',route?.reason||'No editable source.');
   if(route.editor==='audio-import'&&route.sourceKind==='raw-audio')return owners.openAudio(query);
@@ -1064,7 +1102,7 @@ const __XenMetaForgeIntake=(()=>{
    'This material has no compatible Spectral Forge geometry or raw audio editor.');
  }
  function cancel(){serial++;__XenMetaEditE4.cancel();__XenMetaEditE4Project.cancel();}
- function openSource(query){return openWithOwners(query,{
+ function openSource(/** @type {import('../ts/live/sessionStore').SessionEntryRef} */ query){return openWithOwners(query,{
   inspectSource:q=>__XenMetaEditResolver.inspectSource(q),
   openAudio:q=>__XenMetaEditE2.openAudio(q),openField:q=>__XenMetaEditE4.openSource(q),
    openProject:q=>__XenMetaEditE4Project.openSource(q)
@@ -1081,7 +1119,8 @@ window.__XenMetaForgeIntake=__XenMetaForgeIntake;
 
 
 
-function __xenMetaDropTarget(event,session){
+/** @returns {import('../ts/live/metaMenu').LaneDrop | null} */
+function __xenMetaDropTarget(/** @type {Xen.ClientPoint} */ event,/** @type {import('../ts/live/metaMenu').DragSession} */ session){
  const element=document.elementFromPoint(event.clientX,event.clientY),board=element?.closest('.xen-meta-board');
  const panel=board?.closest('[data-xen-header-menu="meta"]');if(!board||!panel)return null;
  const hoveredLane=element?.closest('[data-xen-meta-column]');
@@ -1112,10 +1151,10 @@ function __xenMetaDropTarget(event,session){
  return{column:lane,beforeId:next?.dataset.xenQuickId??null,kind:targetKind,
   invalidReason:!check.ok?check.reason:swapReason,blockedCrossLane:cross&&!sourceInSession,swapWith,copy};
 }
-function __xenMetaRenderDropMarker(target){
+function __xenMetaRenderDropMarker(/** @type {import('../ts/live/metaMenu').LaneDrop | null} */ target){
  let marker=document.querySelector('.xen-meta-insertion-line');
  if(!target||target.swapWith){marker?.remove();return}
- const list=target.column.querySelector('.xen-meta-lane-items');if(!list){marker?.remove();return}
+ const /** @type {HTMLElement | null} */ list=target.column.querySelector('.xen-meta-lane-items');if(!list){marker?.remove();return}
  if(!marker){marker=document.createElement('span');marker.className='xen-meta-insertion-line';marker.setAttribute('aria-hidden','true')}
  if(marker.parentElement!==list)list.append(marker);
  const listRect=list.getBoundingClientRect();
@@ -1127,7 +1166,7 @@ function __xenMetaRenderDropMarker(target){
  marker.style.background=target.invalidReason?'#e47379':'#74f2fb';
  marker.style.top=Math.max(1,Math.min(list.clientHeight-2,y))+'px';
 }
-function __xenMetaCommitDrop(session){
+function __xenMetaCommitDrop(/** @type {import('../ts/live/metaMenu').DragSession & { metaTarget: import('../ts/live/metaMenu').LaneDrop }} */ session){
  const target=session.metaTarget;
  const notify=message=>window.dispatchEvent(new CustomEvent('xensonar:meta-drag-note',{detail:{message}}));
  if(target?.invalidReason){notify('Cross-lane move blocked: '+target.invalidReason+' · Session unchanged.');return false;}
@@ -1135,7 +1174,7 @@ function __xenMetaCommitDrop(session){
   const entry=__XenMetaSessions.snapshot().items.find(e=>e.kind===session.entry.kind&&(e.instanceId||e.id)===session.source.dataset.xenQuickId);
   if(!entry){notify('Session entry changed during drag. No move was made.');return false;}
   if(target.swapWith){
-   const other=__XenMetaSessions.snapshot().items.find(e=>e.kind===target.swapWith.kind&&e.id===target.swapWith.id);
+   const other=__XenMetaSessions.snapshot().items.find(e=>e.kind===/** @type {any} */ (target.swapWith).kind&&e.id===/** @type {any} */ (target.swapWith).id);
    if(!other){notify('Cross-lane swap blocked: Destination changed.');return false;}
    const ok=__XenMetaSessions.exchangeLanes(entry,other);
    notify(ok?'Swapped '+entry.name+' and '+other.name+' between Material / Root Follow in this Session draft · native sources untouched.':
@@ -1162,7 +1201,7 @@ function __xenMetaCommitDrop(session){
 }
 /* META-M1: Meta session-board drag -> LIVE Quick Rack only; no Session draft writes.
    Capture only the native quick-palette fields, not whole session / material payloads. */
-function __xenMetaQuickRackPayload(session){
+function __xenMetaQuickRackPayload(/** @type {import('../ts/live/metaMenu').DragSession | null | undefined} */ session){
  const raw=session?.entry;if(!raw||!__XenQuick.icons[raw.kind]||typeof raw.id!=='string')return null;
  let owned=null;
  if(session.source?.hasAttribute?.('data-xen-meta-item')){
@@ -1175,7 +1214,7 @@ function __xenMetaQuickRackPayload(session){
   ...(source.kind==='grid'&&source.instanceId?{instanceId:source.instanceId}:{}),
   ...(source.kind==='grid'&&source.gridProfile?{gridProfile:JSON.parse(JSON.stringify(source.gridProfile))}:{})};
 }
-function __xenMetaQuickRackCommit(session){
+function __xenMetaQuickRackCommit(/** @type {import('../ts/live/metaMenu').DragSession} */ session){
  const notice=message=>window.dispatchEvent(new CustomEvent('xensonar:meta-drag-note',{detail:{message}}));
  const payload=__xenMetaQuickRackPayload(session);
  if(!payload){notice('Quick Rack: original session item unavailable; nothing changed.');return false;}
@@ -1197,7 +1236,7 @@ const __XenMetaOriginalTitles=Object.freeze({
  rootFollow:'Click: open Root Follow Loop manager',
  drum:'Click: open Drum Pattern manager', bass:'Click: open Bass Pattern manager'
 });
-function __xenOpenOriginalLibrary(kind){
+function __xenOpenOriginalLibrary(/** @type {keyof typeof __XenMetaOriginalTitles} */ kind){
  const prefix=__XenMetaOriginalTitles[kind];if(!prefix)return false;
  const button=[...document.querySelectorAll('[data-xensonar-performance-strip] button[title]')]
    .find(item=>item.title.startsWith(prefix));
@@ -1212,7 +1251,7 @@ if(typeof window!=='undefined'&&typeof window.addEventListener==='function'){
    Native click/hotkey preparation remains a fallback for direct performance. */
 async function __xenMetaPrimeStarterMaterials(){
  const snap=__XenMetaSessions.snapshot(),referenced=new Set();
- const inspect=items=>{for(const entry of Array.isArray(items)?items:[])
+ const inspect=(/** @type {Xen.SessionItem[] | undefined} */ items)=>{for(const entry of Array.isArray(items)?items:[])
   if(__XenStarterMaterial.requested(entry))referenced.add(entry.id)};
  inspect(snap.items);
  inspect(snap.activePalette?.items);
@@ -1243,7 +1282,7 @@ function __XenMetaRack(){
    Fx(base, ...) is NOT a scale generator: it clamps the keyboard's three-
    octave playing region BELOW base. Sampling it above base collapses the
    preview to root + period. Kp is the existing saved-tuning step owner. */
-function __xenMetaGridPreviewPitches(base,gridId,profile=null){
+function __xenMetaGridPreviewPitches(/** @type {number} */ base,/** @type {string} */ gridId,/** @type {import('../ts/live/quickRack').GridProfile | null} */ profile=null){
  if(!Number.isFinite(base)||base<=0||typeof Kp!=='function'||typeof AF!=='function')return [];
  const period=AF(gridId);
  if(!Number.isFinite(period)||period<=1)return [];
@@ -1253,7 +1292,7 @@ function __xenMetaGridPreviewPitches(base,gridId,profile=null){
  const mask=profile?Au(__xenGridCompatibleMode(gridId,profile.modeId),gridId):null;const muted=new Set(profile?.mainMutedDegrees||[]);
  const steps=cents.filter((c,i)=>Number.isFinite(c)&&c>=0&&c<periodCents-1e-5&&(!mask||mask[i]!==false)&&!muted.has(i))
    .sort((a,b)=>a-b);
- const pitches=[];
+ const /** @type {number[]} */ pitches=[];
  for(const cents of steps){
   const hz=base*Math.pow(2,cents/1200);
   if(!pitches.length||hz>pitches[pitches.length-1]*(1+1e-7))pitches.push(hz);
@@ -1262,26 +1301,26 @@ function __xenMetaGridPreviewPitches(base,gridId,profile=null){
  return pitches;
 }
 const __XenMetaAudition=(()=>{
- const providers=new Map(),listeners=new Set();
- let external=null,generation=0,status=Object.freeze({phase:'idle',key:null,error:null});
+ const /** @type {Map<string, import('../ts/live/metaMenu').AuditionProvider>} */ providers=new Map(),listeners=new Set();
+ let /** @type {import('../ts/live/metaMenu').AuditionSession | null} */ external=null,generation=0,/** @type {Readonly<import('../ts/live/metaMenu').AuditionStatus>} */ status=Object.freeze({phase:'idle',key:null,error:null});
  const materialOwner=()=>typeof __XenMaterialStandalonePreview!=='undefined'?__XenMaterialStandalonePreview:null;
  const emit=()=>{for(const listener of listeners)listener()};
- const key=e=>__xenGridKey(e);
- const phase=(value,selected=null,error=null)=>{status=Object.freeze({phase:value,key:selected,error});emit()};
+ const key=(/** @type {Xen.SessionItem} */ e)=>__xenGridKey(e);
+ const phase=(/** @type {string} */ value,/** @type {string | null} */ selected=null,/** @type {string | null} */ error=null)=>{status=Object.freeze({phase:value,key:selected,error});emit()};
  function stopExternal(){generation++;const former=external;external=null;if(former){former.controller.abort();try{former.stop?.()}catch(error){console.warn('[xensonar][meta-audition][stop]',error)}}phase('idle');}
  function stop(){stopExternal();materialOwner()?.stop();}
  function snapshot(){const id=materialOwner()?.activeId();return external?.key??(id!==null&&id!==undefined?'material\0'+id:null)}
- async function toggle(e){
+ async function toggle(/** @type {import('../ts/live/metaMenu').AuditionItem} */ e){
   const selected=key(e);
   if(snapshot()===selected){stop();return 'stopped'}
   stop();
   if(e.kind==='material')return materialOwner()?.toggleById(e.id)??'unavailable';
-  const ticket=++generation,controller=new AbortController(),session={key:selected,controller,stop:null};
+  const ticket=++generation,controller=new AbortController(),/** @type {import('../ts/live/metaMenu').AuditionSession} */ session={key:selected,controller,stop:null};
   external=session;phase('preparing',selected);
   const current=()=>external===session&&ticket===generation&&!controller.signal.aborted;
   const finished=()=>{if(!current())return;external=null;try{session.stop?.()}finally{phase('idle')}};
   const playing=()=>{if(current())phase('playing',selected)};
-  const failed=error=>{if(!current())return;external=null;controller.abort();try{session.stop?.()}finally{phase('failed',selected,error?.message||String(error))}};
+  const failed=(/** @type {any} */ error)=>{if(!current())return;external=null;controller.abort();try{session.stop?.()}finally{phase('failed',selected,error?.message||String(error))}};
   try{
    await __XenStarterMaterial.ensure(e);if(!current())return 'stopped';
    const owner=providers.get(e.kind);
@@ -1302,13 +1341,13 @@ const __XenMetaAudition=(()=>{
  }
  return Object.freeze({
   snapshot,status:()=>status,subscribe:fn=>{listeners.add(fn);const off=materialOwner()?.subscribe(emit);return()=>{listeners.delete(fn);off?.()}},
-  available:e=>e?.kind==='material'?!!materialOwner()?.canPreview(e.id):!!providers.get(e?.kind)&&(__XenStarterMaterial.requested(e)||providers.get(e.kind).available?.(e)!==false),
-  toggle,stop,stopExternal,register:(kind,provider)=>{providers.set(kind,provider);emit();return()=>{if(providers.get(kind)!==provider)return;if(external?.key.startsWith(kind+'\0'))stopExternal();providers.delete(kind);emit()}}
+  available:(/** @type {Xen.SessionItem} */ e)=>e?.kind==='material'?!!materialOwner()?.canPreview(e.id):!!providers.get(e?.kind)&&(__XenStarterMaterial.requested(e)||/** @type {import('../ts/live/metaMenu').AuditionProvider} */ (providers.get(e.kind)).available?.(e)!==false),
+  toggle,stop,stopExternal,register:(/** @type {string} */ kind,/** @type {import('../ts/live/metaMenu').AuditionProvider} */ provider)=>{providers.set(kind,provider);emit();return()=>{if(providers.get(kind)!==provider)return;if(external?.key.startsWith(kind+'\0'))stopExternal();providers.delete(kind);emit()}}
  });
 })();
-function __XenSessionBassDialog({entry,onClose,onConfirm}){
+function __XenSessionBassDialog(/** @type {{ entry: Xen.SessionItem; onClose: () => void; onConfirm: (config: import('../ts/live/bassSound').BassGridConfig) => void }} */ {entry,onClose,onConfirm}){
  const [draft,setDraft]=P.useState(()=>JSON.parse(JSON.stringify(entry.gridProfile?.bassConfig||__XenBassGrid.normalize(null))));
- const first=P.useRef(null);
+ const first=P.useRef(/** @type {HTMLButtonElement | null} */ (null));
  P.useEffect(()=>{first.current?.focus({preventScroll:true})},[]);
  return ao.createPortal(u.jsx('div',{className:'xen-grid-bass-modal',onPointerDown:e=>e.stopPropagation(),onMouseDown:e=>e.stopPropagation(),onClick:e=>{e.stopPropagation();if(e.target===e.currentTarget)onClose()},onKeyDown:e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();onClose()}},children:u.jsxs('section',{className:'xen-grid-bass-dialog',role:'dialog','aria-modal':true,'aria-label':'Edit Session Bass Grid',children:[
   u.jsxs('header',{children:[u.jsx('strong',{children:'Bass Grid · '+entry.name}),u.jsx('button',{type:'button',onClick:onClose,'aria-label':'Close Bass Grid editor',children:'×'})]}),
@@ -1319,10 +1358,12 @@ function __XenSessionBassDialog({entry,onClose,onConfirm}){
 /* Native Period Workbench visual semantics shared by Grid Workbench and Session Clone.
    Single source of truth: full horizontal line --> right-side left-facing triangle --> cents label.
    The triangle indicates a draggable pitch marker, never a playback command. */
+/** @param {{ editor: { periodFamily: string; periodCents: number; steps: number }; markers: import('../ts/live/metaMenu').PeriodMarker[]; selectedIndex: number;
+ * onSelect: (index: number) => void; onDrag: (index: number) => void; containerRef: any; classification?: { label?: string } | null }} props */
 function __XenNativePeriodMarkerRack({editor,markers,selectedIndex,onSelect,onDrag,containerRef,classification}){
  /* Keep every marker/line visible; when pitch degrees crowd each other, show only
     non-overlapping labels (selected marker wins). Each marker keeps its full tooltip. */
- const labelledIndexes=new Set(),labelPositions=[];
+ const labelledIndexes=new Set(),/** @type {number[]} */ labelPositions=[];
  const selected=markers.find(marker=>marker.index===selectedIndex);
  const priority=selected?[selected,...markers.filter(marker=>marker.index!==selectedIndex)]:markers;
  for(const marker of priority){if(labelPositions.every(y=>Math.abs(y-marker.y)>=15)){labelledIndexes.add(marker.index);labelPositions.push(marker.y)}}
@@ -1330,7 +1371,7 @@ function __XenNativePeriodMarkerRack({editor,markers,selectedIndex,onSelect,onDr
   u.jsxs('div',{className:'w-16 shrink-0 text-[10px] text-fuchsia-100/60',children:[
    u.jsx('div',{className:'mb-2 uppercase tracking-[0.25em]',children:'Y'}),
    u.jsx('div',{children:editor.periodFamily==='tritave'?'Tritave':'Octave'}),
-   u.jsxs('div',{children:[editor.steps,' Schritte']}),
+   u.jsxs('div',{children:[editor.steps,' steps']}),
    u.jsx('div',{children:classification?.label||''})
   ]}),
   u.jsxs('div',{className:'flex-1 min-w-0',children:[
@@ -1348,7 +1389,7 @@ function __XenNativePeriodMarkerRack({editor,markers,selectedIndex,onSelect,onDr
        u.jsxs('button',{type:'button',disabled:!movable,
         'aria-label':'Tune marker '+marker.index+' · '+(marker.ratio?marker.ratio+' · ':'')+Hoe(marker.cents),
         title:movable?'Drag to tune marker '+marker.index:'Marker 0 remains the anchor',
-        onPointerDown:event=>{if(movable){event.preventDefault();onSelect(marker.index);onDrag(marker.index)}},
+        onPointerDown:(/** @type {Xen.PointerInput} */ event)=>{if(movable){event.preventDefault();onSelect(marker.index);onDrag(marker.index)}},
         onClick:()=>onSelect(marker.index),
         className:`flex h-4 min-w-0 items-center gap-2 ${movable?'cursor-ns-resize':'cursor-default'}`,
         children:[
@@ -1363,9 +1404,11 @@ function __XenNativePeriodMarkerRack({editor,markers,selectedIndex,onSelect,onDr
  ]});
 }
 /* Reuses Woe from the native Grid Workbench: same editable period, markers, JI and validation. */
+/** @this {any} */
 function __XenSessionPeriodDialog({entry,onClose,onConfirm}){
  return __xenGetDeferredFn("__XenSessionPeriodDialog").apply(this, arguments);
 }
+/** @this {any} */
 function __XenMetaEditor({onClose}){
  return __xenGetDeferredFn("__XenMetaEditor").apply(this, arguments);
 }
@@ -1392,7 +1435,7 @@ function __xenM8SessionResults(saved,query,limit=48){
    The original session ID is always the selection key (not a duplicate name). */
 function __XenSessionPicker({saved,value='',onSelect,label='Saved sessions',placeholder='— Saved sessions —'}){
  const [open,setOpen]=P.useState(false),[query,setQuery]=P.useState(''),[active,setActive]=P.useState(0);
- const rootRef=P.useRef(null),buttonRef=P.useRef(null),inputRef=P.useRef(null);
+ const rootRef=P.useRef(/** @type {HTMLDivElement | null} */ (null)),buttonRef=P.useRef(/** @type {HTMLButtonElement | null} */ (null)),inputRef=P.useRef(/** @type {HTMLInputElement | null} */ (null));
  const id=P.useId();
  const listId='xen-sessions-list-'+id;
  const results=P.useMemo(()=>open?__xenM8SessionResults(saved,query,48):{entries:[],more:false},[saved,open,query]);
@@ -1410,7 +1453,7 @@ function __XenSessionPicker({saved,value='',onSelect,label='Saved sessions',plac
  /* Keep the highlighted option visible during arrow-key navigation, while
     keyboard focus remains in the filter input. */
  P.useEffect(()=>{if(open)rootRef.current?.querySelectorAll('.xen-session-picker-option')[active]?.scrollIntoView?.({block:'nearest'})},[open,active,query]);
- const keyDown=e=>{
+ const keyDown=(/** @type {Xen.KeyInput} */ e)=>{
   if(e.key==='Escape'){if(open){e.preventDefault();e.stopPropagation();close(true)}return}
   if(!open){if(['ArrowDown','ArrowUp','Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();show()}return}
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
@@ -1439,7 +1482,7 @@ function __XenQuickSaveDialog({onClose}){
  const [name,setName]=P.useState(state.name&&state.name!=='Untitled Session'&&state.name!=='Freie Session'?state.name:'New Session');
  const [message,setMessage]=P.useState('');
  const [includeMainRoomSettings,setIncludeMainRoomSettings]=P.useState(false);
- const nameRef=P.useRef(null);
+ const nameRef=P.useRef(/** @type {HTMLInputElement | null} */ (null));
  P.useEffect(()=>{nameRef.current?.focus({preventScroll:true})},[]);
  const selectedRow=state.saved.find(e=>e.id===selected);
  const submit=action=>{

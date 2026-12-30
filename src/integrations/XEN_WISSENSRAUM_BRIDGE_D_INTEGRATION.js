@@ -19,7 +19,7 @@
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   const widthCount=(conf.segments+1)*2*7;
   const mesh = new Float32Array(widthCount);
-  let canvas=null,gl=null,program=null,buffer=null,loc={},fallback=null;
+  let canvas=null,/** @type {WebGLRenderingContext | null} */ gl=null,/** @type {WebGLProgram | null} */ program=null,/** @type {WebGLBuffer | null} */ buffer=null,loc={},/** @type {CanvasRenderingContext2D | null} */ fallback=null;
   let hovered=false, focused=false, visible=false, scheduled=false, time=0,last=0;
   let frame=0, anchor=null;
   let bounds={left:0,top:0,w:0,h:0}, webglReady=false;
@@ -38,17 +38,17 @@
   `;
   document.head.append(style);
 
-  function isVisible(el){
+  function isVisible(/** @type {HTMLElement | null} */ el){
     if(!el || !el.isConnected || !el.getClientRects().length) return false;
     const s=getComputedStyle(el);const r=el.getBoundingClientRect();
     return s.visibility!=='hidden'&&s.display!=='none'&&r.width>1&&r.height>1 && r.bottom>0&&r.right>0&&r.left<innerWidth&&r.top<innerHeight;
   }
-  function rect(el){const r=el.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}}
+  function rect(/** @type {HTMLElement} */ el){const r=el.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}}
   function getAnchors(){
     const disk=document.querySelector('.xen-quick-save-trigger');
     const meta=document.querySelector('.xen-meta-rack');
-    if(!isVisible(disk)||!isVisible(meta)||meta.getAttribute('aria-expanded')==='true'||document.querySelector('.xen-quick-save-overlay'))return null;
-    return {meta:rect(meta),disk:rect(disk),metaElement:meta,diskElement:disk};
+    if(!isVisible(disk)||!meta||!isVisible(meta)||meta.getAttribute('aria-expanded')==='true'||document.querySelector('.xen-quick-save-overlay'))return null;
+    return {meta:rect(meta),disk:rect(/** @type {HTMLElement} */ (disk)),metaElement:meta,diskElement:disk};
   }
   function initRenderer(){
     if(canvas)return;
@@ -71,11 +71,12 @@
         float aa=u_alpha*gaussian*feather*shimmer*longitudinal;
         vec3 col=mix(u_a,u_b,smoothstep(0.0,1.0,v_t));col*=.91+.09*sin(v_t*9.0-u_time*.16);
         gl_FragColor=vec4(col,clamp(aa,0.0,.96));}`;
-      function compile(type,source){const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(shader));return shader}
-      program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,vs));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);
-      if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
+      const context=/** @type {WebGLRenderingContext} */ (gl);
+      function compile(type,source){const gl=context,shader=/** @type {WebGLShader} */ (gl.createShader(type));gl.shaderSource(shader,source);gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(shader)??'Shader');return shader}
+      program=/** @type {WebGLProgram} */ (gl.createProgram());gl.attachShader(program,compile(gl.VERTEX_SHADER,vs));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);
+      if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program)??'Program');
       gl.useProgram(program);buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.byteLength,gl.DYNAMIC_DRAW);
-      for(const [n,count,offset] of [['a_center',2,0],['a_normal',2,8],['a_half',1,16],['a_side',1,20],['a_t',1,24]]){
+      for(const [n,count,offset] of /** @type {[name: string, count: number, offset: number][]} */ ([['a_center',2,0],['a_normal',2,8],['a_half',1,16],['a_side',1,20],['a_t',1,24]])){
         const pos=gl.getAttribLocation(program,n);gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,count,gl.FLOAT,false,28,offset);
       }
       for(const n of ['u_resolution','u_spread','u_alpha','u_sigma','u_time','u_noise','u_a','u_b'])loc[n]=gl.getUniformLocation(program,n);
@@ -146,7 +147,8 @@
       gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(program);
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,mesh);
       gl.uniform2f(loc.u_resolution,bounds.w,bounds.h);gl.uniform1f(loc.u_time,theta);gl.uniform1f(loc.u_noise,conf.noise);
-      const pass=(spread,alpha,sigma,aColor,bColor)=>{
+      const context=gl,pass=(spread,alpha,sigma,aColor,bColor)=>{
+        const gl=context;
         gl.uniform1f(loc.u_spread,spread);gl.uniform1f(loc.u_alpha,alpha);gl.uniform1f(loc.u_sigma,sigma);
         gl.uniform3fv(loc.u_a,aColor);gl.uniform3fv(loc.u_b,bColor);gl.drawArrays(gl.TRIANGLE_STRIP,0,(conf.segments+1)*2);
       };
@@ -155,7 +157,7 @@
     }else if(fallback){
       fallback.clearRect(0,0,bounds.w,bounds.h);
       // Nested full-length contours approximate a smooth cross-section on WebGL-less devices.
-      const gradient=fallback.createLinearGradient(samples[0].x,samples[0].y,samples.at(-1).x,samples.at(-1).y);
+      const end=samples[samples.length-1],/** @type {CanvasGradient} */ gradient=fallback.createLinearGradient(samples[0].x,samples[0].y,end.x,end.y);
       gradient.addColorStop(0,'rgb(105,228,244)');gradient.addColorStop(1,'rgb(110,255,198)');fallback.fillStyle=gradient;
       let accumulated=0;
       for(let layer=0;layer<48;layer++){
@@ -190,8 +192,8 @@
   }
   const sync=()=>setActive(hovered||focused);
   function maybeDisk(event){const e=event.target;return e instanceof Element?e.closest('.xen-quick-save-trigger'):null}
-  document.addEventListener('pointerover',event=>{const b=maybeDisk(event);if(!b||b.contains(event.relatedTarget))return;hovered=true;sync()},true);
-  document.addEventListener('pointerout',event=>{const b=maybeDisk(event);if(!b||b.contains(event.relatedTarget))return;hovered=false;sync()},true);
+  document.addEventListener('pointerover',event=>{const b=maybeDisk(event);if(!b||b.contains(/** @type {Node | null} */ (event.relatedTarget)))return;hovered=true;sync()},true);
+  document.addEventListener('pointerout',event=>{const b=maybeDisk(event);if(!b||b.contains(/** @type {Node | null} */ (event.relatedTarget)))return;hovered=false;sync()},true);
   document.addEventListener('focusin',event=>{if(maybeDisk(event)){focused=true;sync()}},true);
   document.addEventListener('focusout',event=>{if(maybeDisk(event)){focused=false;sync()}},true);
   document.addEventListener('click',event=>{if(maybeDisk(event))setActive(false)},true);

@@ -67,7 +67,7 @@ const __Fractalia=(()=>{
    if(tracks[i]){tracks[i].startSec=start;tracks[i].endSec=end;tracks[i].eventId=n.id??String(i);tracks[i].guardAt=t=>Math.min(1,n.fadeInBeats>0?1:Math.max(0,(t-start)/.0005),n.fadeOutBeats>0?1:Math.max(0,(end-t)/.0005))}}
   return {tracks,boundaries};
  }
- async function atlasFor({grid,durationSec,instrument=recipe,onProgress,check=()=>{},signal,priority=1,captureResolution}){
+ async function atlasFor(/** @type {import('../../ts/runtime/job').FieldCompileRequest} */ {grid,durationSec,instrument=recipe,onProgress,check=()=>{},signal,priority=1,captureResolution}){
   const r=core.settings(instrument),key=r.material?soundKey(r):soundKey(r)+':'+__f333Signature(grid)+':'+JSON.stringify(__f333ReadCarrier(grid))+':'+(captureResolution||'standard');check();
   const data=r.material?{}:source(grid,durationSec);
   const atlas=await jobs.request(key,{...data,grid,durationSec,instrument:r,captureResolution},{check,onProgress,signal,priority});

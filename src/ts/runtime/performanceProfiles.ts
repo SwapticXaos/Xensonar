@@ -39,12 +39,12 @@ export type EngineOwnershipKind = 'legacy' | 'canonical' | 'external';
 
 export interface MaterialRoutingInput {
   readonly role: MaterialRoleKind;
-  readonly workspaceOrigin: WorkspaceOriginKind;
+  readonly workspaceOrigin: WorkspaceOriginKind | undefined;
 }
 
 export interface MaterialRoutingPlan {
   readonly preferredMyzelGroup: MyzelPostGroupId;
-  readonly workspaceOrigin: WorkspaceOriginKind;
+  readonly workspaceOrigin: WorkspaceOriginKind | undefined;
   readonly transitionGuard: 'guarded-handoff' | 'stabilize-contracts';
   readonly balanceCarrier: string;
   readonly routeSummary: string;
@@ -93,8 +93,8 @@ export const ROOM_ARCHITECTURE_PROFILES: Record<RoomArchitectureId, RoomArchitec
     summary:
       'SyntheticForge combines Drum Machine, Melodic Loop, and the related synth/loop work. Historical wave/material parts remain only as technical references.',
     exportsTo: 'Xensonar Material Package v1 + segment interpretation',
-    owns: ['raw source + loop selection', 'sound-oriented editing', 'microtonal pitch-time logic', 'Groove/Bass-Vorarbeit'],
-    avoids: ['global mastering decisions', 'versteckte Speziallogik im Monolithen'],
+    owns: ['raw source + loop selection', 'sound-oriented editing', 'microtonal pitch-time logic', 'groundwork for groove and bass'],
+    avoids: ['global mastering decisions', 'hidden special logic inside the monolith'],
   },
   myzelMastering: {
     id: 'myzelMastering',
@@ -104,18 +104,18 @@ export const ROOM_ARCHITECTURE_PROFILES: Record<RoomArchitectureId, RoomArchitec
     summary: 'Mycelium is gradually becoming the room for global or group-based shaping after Forge and before limiting/finalization.',
     exportsTo: 'bus coloration, group FX, global glue/air/body decisions',
     owns: ['Live-Mastering', 'global parallel FX stages', 'group-specific sends'],
-    avoids: ['primary loop generation', 'Drum/Bass-Segmentbau'],
+    avoids: ['primary loop generation', 'building drum and bass segments'],
   },
   forgeWorkshop: {
     id: 'forgeWorkshop',
     stageLabel: 'III.2c Experimental Workshop',
     title: 'Experimental Body Room',
-    shortLabel: 'Werkstatt',
+    shortLabel: 'Workshop',
     summary:
       'Separate experimental room for new mediation logic, without requiring every exploration to be promoted immediately into a visible product area.',
     exportsTo: 'for now only notes, hypotheses, and isolated prototypes',
-    owns: ['Leitplanken', 'Experiment-Notizen', 'isolated body hypotheses'],
-    avoids: ['stillschweigende Room-V-Lieferpflicht', 'regression of productive Forge paths'],
+    owns: ['guard rails', 'experiment notes', 'isolated body hypotheses'],
+    avoids: ['a silent duty to deliver to Room V', 'regression of productive Forge paths'],
   },
   externalSlot: {
     id: 'externalSlot',
@@ -142,7 +142,7 @@ export const MYZEL_POST_GROUPS: readonly MyzelPostGroupProfile[] = [
     label: 'Particles',
     summary: 'post-FX for particle clusters, shimmer, exciter traces and agentic fragments.',
     receivesFrom: 'particle events from the Performance Room.',
-    keepsStableBy: 'Formung nachgelagert halten; Partikelmaterial selbst bleibt Forge-/Performance-Sache.',
+    keepsStableBy: 'Keep the shaping downstream; the particle material itself stays with Forge and performance.',
   },
   {
     id: 'drone',
@@ -177,7 +177,7 @@ export function getMyzelPostGroup(id: string): MyzelPostGroupProfile {
 
 export function resolvePreferredMyzelGroup(
   role: MaterialRoleKind,
-  workspaceOrigin: WorkspaceOriginKind,
+  workspaceOrigin: WorkspaceOriginKind | undefined,
 ): MyzelPostGroupId {
   if (role === 'particleExciter') return 'particles';
   if (role === 'droneTexture') return 'drone';
@@ -257,12 +257,12 @@ export function describeArchitectureResponsibilityShift(): string {
 }
 
 export const RESIDENT_TIMBRE_OPTIONS: readonly ResidentTimbreOption[] = [
-  { value: 'glass_needle', label: 'Glasnadel', collision: { preset: 'fm_bell', ampMul: 0.84, freqMul: 1.02 } },
-  { value: 'wire_bow', label: 'Drahtbogen', collision: { preset: 'reed_tap', ampMul: 0.82, freqMul: 0.99 } },
-  { value: 'hollow_wood', label: 'Hohlholz', collision: { preset: 'woodblock', ampMul: 0.9, freqMul: 0.96 } },
-  { value: 'star_chime', label: 'Sternenglocke', collision: { preset: 'chime', ampMul: 0.8, freqMul: 1.12 } },
+  { value: 'glass_needle', label: 'Glass Needle', collision: { preset: 'fm_bell', ampMul: 0.84, freqMul: 1.02 } },
+  { value: 'wire_bow', label: 'Wire Bow', collision: { preset: 'reed_tap', ampMul: 0.82, freqMul: 0.99 } },
+  { value: 'hollow_wood', label: 'Hollow Wood', collision: { preset: 'woodblock', ampMul: 0.9, freqMul: 0.96 } },
+  { value: 'star_chime', label: 'Star Chime', collision: { preset: 'chime', ampMul: 0.8, freqMul: 1.12 } },
   { value: 'resonance_pipe', label: 'Resonance Tube', collision: { preset: 'gong', ampMul: 0.86, freqMul: 0.92 } },
-  { value: 'signal_splitter', label: 'Signalsplitter', collision: { preset: 'blip', ampMul: 0.72, freqMul: 1.18 } },
+  { value: 'signal_splitter', label: 'Signal Splitter', collision: { preset: 'blip', ampMul: 0.72, freqMul: 1.18 } },
 ];
 
 const RESIDENT_TIMBRE_BY_VALUE: Record<string, ResidentTimbreOption> = Object.fromEntries(

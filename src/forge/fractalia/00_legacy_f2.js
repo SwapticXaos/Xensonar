@@ -6,8 +6,8 @@
 function createFractaliaLegacyCore(){
  const ENGINE='fractalia-contour-resonance-f2',SIZE=1024,STATES=7,POINTS=128,LEVELS=[1,2,4,8,16,32,64,128,256],TAU=Math.PI*2;
  const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a)),wrap=v=>v-Math.floor(v);
- const read=(a,x,cyclic=true)=>{const p=(cyclic?wrap(x):clamp(x))*(cyclic?a.length:a.length-1),i=Math.floor(p),f=p-i;return a[i]+(a[cyclic?(i+1)%a.length:Math.min(i+1,a.length-1)]-a[i])*f};
- function fft(re,im,inverse=false){return globalThis.__XenFFT.fft(re,im,inverse);}
+ const read=(/** @type {Float64Array} */ a,x,cyclic=true)=>{const p=(cyclic?wrap(x):clamp(x))*(cyclic?a.length:a.length-1),i=Math.floor(p),f=p-i;return a[i]+(a[cyclic?(i+1)%a.length:Math.min(i+1,a.length-1)]-a[i])*f};
+ function fft(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im,inverse=false){return globalThis.__XenFFT.fft(re,im,inverse);}
  const freeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){for(const x of Object.values(v))freeze(x);Object.freeze(v)}return v};
  function material(input){
   if(!input||input.schema!=='xensonar.fractalia-material'||input.version!==2)throw Error('Unsupported Fractalia material');
@@ -24,7 +24,7 @@ function createFractaliaLegacyCore(){
    body:['prism','reed','hollow'].includes(p.body)?p.body:p.method==='surface'?'hollow':p.method==='classic'?'reed':'prism',
    depth:Math.round(n('depth',2,0,4)),fold:n('fold',.8,0,1.5),motion:n('motion',.45),brightness:n('brightness',.6)},material:input.material?material(input.material):null});
  }
- function capture({grid,tracks=[],durationSec=1}={}){
+ function capture(/** @type {import('../../ts/runtime/job').FieldCompileRequest} */ {grid,tracks=[],durationSec=1}={}){
   const energy=new Float64Array(POINTS),pitch=new Float64Array(POINTS),detail=new Float64Array(POINTS),vertical=new Float64Array(POINTS);let total=0,mean=0,density=0;
   if(grid?.width>0&&grid.height>1){
    const w=grid.width,h=grid.height;
@@ -55,7 +55,7 @@ function createFractaliaLegacyCore(){
   if(input?.schema==='xensonar.fractalia')return settings(input);
   throw Error('This file is not a Fractalia instrument');
  }
- async function compile({grid,tracks,durationSec,instrument={},onProgress,check=()=>{}}){
+ async function compile(/** @type {import('../../ts/runtime/job').FieldCompileRequest} */ {grid,tracks,durationSec,instrument={},onProgress,check=()=>{}}){
   const recipe=settings(instrument),m=recipe.material||capture({grid,tracks,durationSec}),p=recipe.params,states=[];let peak=0;
   for(let si=0;si<STATES;si++){check();const u=si/(STATES-1),shift=(u-.5)*.36*p.motion,wave=new Float64Array(SIZE);
    for(let i=0;i<SIZE;i++){
@@ -93,8 +93,8 @@ function createFractaliaLegacyCore(){
  }
  function inkMean(m){return m.energy.reduce((a,b)=>a+b,0)/POINTS}
  const sine=Float32Array.from({length:2048},(_,i)=>Math.sin(TAU*i/2048));
- function oscillator(table,phase){const pos=phase*table.length,i=Math.floor(pos),f=pos-i;return table[i]+(table[(i+1)%table.length]-table[i])*f}
- async function renderPCM({tracks=[],durationSec,instrument={},atlas=null,grid,sampleRate=48000,onProgress,check=()=>{}}){
+ function oscillator(/** @type {Float32Array} */ table,phase){const pos=phase*table.length,i=Math.floor(pos),f=pos-i;return table[i]+(table[(i+1)%table.length]-table[i])*f}
+ async function renderPCM({tracks=[],durationSec,instrument={},atlas=/** @type {any} */ (null),grid,sampleRate=48000,onProgress,check=()=>{}}){
   if(!Number.isFinite(durationSec)||durationSec<=0||durationSec>600||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid Fractalia render bounds');
   const frames=Math.ceil(durationSec*sampleRate);if(frames>24000000)throw Error('Fractalia figure is too long for this sample rate');
   atlas??=await compile({grid,tracks,durationSec,instrument,check});const left=new Float32Array(frames),p=atlas.recipe.params;

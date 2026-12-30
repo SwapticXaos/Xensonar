@@ -5,7 +5,7 @@ function __f347OriginalMaterialFactory(){
  const phase=p=>p-2*Math.PI*Math.round(p/(2*Math.PI));
  const check=o=>{if(o.isCancelled?.())throw new DOMException("Sound Material rendering cancelled.",'AbortError');};
  const tick=()=>new Promise(r=>setTimeout(r,0));
- function complexFFT(real, imag, inverse = false) { return globalThis.__XenFFT.fft(real, imag, inverse); }
+ function complexFFT(/** @type {Float64Array} */ real, /** @type {Float64Array} */ imag, inverse = false) { return globalThis.__XenFFT.fft(real, imag, inverse); }
  function allowedModel(input,cfg){
   const model=input.sourceGrains??input, count=model.samples?.length??0;
   if(count<128)throw Error("The donor selection contains too little sound material.");
@@ -49,7 +49,7 @@ function __f347OriginalMaterialFactory(){
     const speed=mode==='stretch'?(span-1)/Math.max(1,end-start-1):mode==='hold'?0:model.sampleRate/sr;
     runs.push({voice,firstCell:first,lastCell:i-1,startSample:start,endSample:end,windowId:selected.id,sourceStart,sourceEnd:sourceEnd-1,stateDistance:0,
      sourceSpeed:speed,sourceOffset:mode==='stretch'?0:clamp(cfg.params.position??0,0,1)*Math.max(0,span-1),timeMode:mode,
-     workbenchRead:{size:0,safeLo:sourceStart,safeHi:sourceEnd-1,firstSourceCenter:sourceStart,lastSourceCenter:sourceEnd-1},states:[]});
+     workbenchRead:{size:0,safeLo:sourceStart,safeHi:sourceEnd-1,firstSourceCenter:sourceStart,lastSourceCenter:sourceEnd-1},states:/** @type {any[]} */ ([])});
    }
   }
   return {version,sampleRate:sr,durationSec:duration,runs,workbench:cfg,sourceFallback:false,maximumLevelCorrection:1,

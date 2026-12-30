@@ -105,8 +105,12 @@ function Qse({
       __live,
       __setLive
     ] = P.useState(null),
-    __thr = P.useRef({ timer: 0, at: 0, next: null }),
-    __commit = (nx) => {
+    __thr = P.useRef({
+      timer: 0,
+      at: 0,
+      next: /** @type {import('../../ts/runtime/granularBridgeMath').GranularSettings | null} */ (null)
+    }),
+    __commit = (/** @type {import('../../ts/runtime/granularBridgeMath').GranularSettings} */ nx) => {
       __setLive(nx);
       const T0 = __thr.current;
       T0.next = nx;
@@ -193,7 +197,7 @@ function Qse({
         f(""));
     },
     L = Math.max(27.5, Math.min(3520, Number.isFinite(t?.rootHz ?? NaN) ? Number(t?.rootHz) : 220)),
-    B = (_) => {
+    B = (/** @type {Xen.MouseInput} */ _) => {
       if (!o || !i) return;
       const G = _.currentTarget.getBoundingClientRect(),
         N = (0.5 - Math.max(0, Math.min(1, (_.clientY - G.top) / Math.max(1, G.height)))) * 4,
@@ -214,14 +218,14 @@ function Qse({
           name: t.name,
           route: "direct-root-follow-audio"
         });
-        (r(P4(l, _.recommendedSettings, 0.72)), g("Raw-Audio-Fit eingemischt. " + _.summary));
+        (r(P4(l, _.recommendedSettings, 0.72)), g("Raw audio fit mixed in. " + _.summary));
       } catch {
         g("Analysis failed; current profile is preserved.");
       } finally {
         x(!1);
       }
     },
-    T = ({ label: _, value: G, min: j, max: N, step: W, unit: V, onValue: U }) =>
+    T = (/** @type {{ label: any; value: any; min: any; max: any; step: any; unit?: any; onValue(value: any): void }} */ { label: _, value: G, min: j, max: N, step: W, unit: V, onValue: U }) =>
       u.jsxs("label", {
         className: "block",
         children: [
@@ -332,7 +336,7 @@ function Qse({
                   children: [
                     u.jsx("div", {
                       className: "text-[10px] uppercase tracking-[0.25em] text-violet-200/70",
-                      children: "Klangcharakter"
+                      children: "Sound Character"
                     }),
                     u.jsx("div", {
                       className: "mt-2 grid grid-cols-3 gap-2 text-sm",
@@ -364,7 +368,7 @@ function Qse({
                   children: [
                     u.jsx("div", {
                       className: "text-[10px] uppercase tracking-[0.25em] text-violet-200/70",
-                      children: "Dichteprofil"
+                      children: "Density Profile"
                     }),
                     u.jsx("div", {
                       className: "mt-2 grid grid-cols-2 gap-2 text-xs",
@@ -396,7 +400,7 @@ function Qse({
                   children: [
                     u.jsx("div", {
                       className: "text-[10px] uppercase tracking-[0.25em] text-cyan-200/75",
-                      children: "Loopprofil"
+                      children: "Loop Profile"
                     }),
                     u.jsxs("div", {
                       className: "mt-2 grid grid-cols-2 gap-2 text-xs",
@@ -428,7 +432,7 @@ function Qse({
                           disabled: y || !t,
                           className:
                             "rounded border border-cyan-700/60 bg-cyan-950/30 px-2 py-2 text-cyan-50 hover:bg-cyan-950/45 disabled:cursor-not-allowed disabled:opacity-45",
-                          children: y ? "Analyzing …" : "Raw Audio fitten"
+                          children: y ? "Analyzing …" : "Fit Raw Audio"
                         }),
                         u.jsx("button", {
                           type: "button",
@@ -483,7 +487,7 @@ function Qse({
                   children: [
                     u.jsx("div", {
                       className: "text-[10px] uppercase tracking-[0.25em] text-violet-200/70",
-                      children: "Feinabstimmung"
+                      children: "Fine Tuning"
                     }),
                     u.jsx("div", {
                       className:
@@ -508,7 +512,7 @@ function Qse({
                           onValue: (_) => v("windowMs", _)
                         }),
                         T({
-                          label: "Abstand",
+                          label: "Spacing",
                           value: l.stepMs,
                           min: Un.stepMs.min,
                           max: Un.stepMs.max,
@@ -526,7 +530,7 @@ function Qse({
                           onValue: (_) => v("leadMs", _)
                         }),
                         T({
-                          label: "Startpuffer",
+                          label: "Start Buffer",
                           value: l.startLeadMs,
                           min: Un.startLeadMs.min,
                           max: Un.startLeadMs.max,
@@ -543,7 +547,7 @@ function Qse({
                           onValue: (_) => v("microDensity", _)
                         }),
                         T({
-                          label: "Quellfenster",
+                          label: "Source Window",
                           value: l.sourceSpread,
                           min: Un.sourceSpread.min,
                           max: Un.sourceSpread.max,
@@ -622,7 +626,7 @@ const {
   } = __XenTs_granularBridgeMath,
   Use =
     "Where the cursor enters the tuning grid sets the live loop anchor. At high grid steps, a sudden anchor change may cause clicks.",
-  Kse = "Flexibel (knistert manchmal)";
+  Kse = "Flexible (crackles sometimes)";
 function Zse({ entry: e, onSetAnchor: t, onStampCurrentAnchor: n }) {
   const r = $se(e?.rootHz ?? null),
     a = r.mode === eM.FIXED_HZ ? r.rootHz : null,
@@ -744,7 +748,7 @@ const nle = Vy.spectralForgeAudioCutUpload,
     ROOT_FOLLOW_MANAGER: "root-follow-manager",
     MASTER_RECORDING_RACK: "master-recording-rack"
   };
-const wG = (e, t, n = Date.now()) =>
+const wG = (/** @type {File} */ e, t, n = Date.now()) =>
   __XenTs_granularBridgeMath.createAudioCutUploadPayload(nle, e, t, n);
 function RG(e, t) {
   ri("spectralForgeAudioCutUpload", e.detail);
@@ -1041,7 +1045,7 @@ function T4({
   onAudioUploadAndCutFile: F,
   uploadTone: L = "material",
   sendToRootFollowDisabled: B = !1,
-  sendToRootFollowLabel: O = "an Root Follow Loop senden",
+  sendToRootFollowLabel: O = "send to Root Follow Loop",
   headerControl: T,
   detailControls: _,
   afterImportControls: G,
@@ -1050,8 +1054,8 @@ function T4({
   sideBySideLeft: W = !1
 }) {
   __useQuickActive(L === "root-follow" ? "rootFollow" : "material", n.id, n.name, true, f);
-  const V = P.useRef(null),
-    U = P.useRef(null),
+  const V = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
+    U = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
     [H, q] = P.useState(4),
     K = L === "root-follow" ? "Root-Follow-Loop Upload" : "Loop Upload",
     Y = L === "root-follow" ? $0.ROOT_FOLLOW_MANAGER : $0.MATERIAL_TRACK_MANAGER,
@@ -1070,11 +1074,11 @@ function T4({
       : "",
     de = new Set(Q && Q.operation !== "swap" ? Q.highlightedEntryIds : []),
     oe = Cw(),
-    ue = (re, showHud = true) => {
+    ue = (/** @type {Xen.ClientPoint} */ re, showHud = true) => {
       const le = oe.updatePreviewFromDragEvent(re);
       le && (showHud && Z({ x: re.clientX, y: re.clientY }), w(re, le.entryId, le.operation));
     },
-    fe = (re) => {
+    fe = (/** @type {Xen.FieldInput} */ re) => {
       const le = oe.getSession();
       if (!le) return;
       const Ae = oe.getDropTarget();
@@ -1160,7 +1164,7 @@ function T4({
     "data-xensonar-loop-manager-clicks-do-not-trigger-wavestarter": "true",
     className: `fixed inset-0 z-[140] flex items-start ${W ? K0.leftOverlayClass : "justify-center bg-black/65 px-4 pb-4 pt-4"} overflow-hidden`,
     onPointerDownCapture: (re) => re.stopPropagation(),
-    onMouseDownCapture: (re) => re.stopPropagation(),
+    onMouseDownCapture: (/** @type {Xen.FieldInput} */ re) => re.stopPropagation(),
     onKeyDownCapture: (re) => {
       (re.stopPropagation(), re.key === "Escape" && (re.preventDefault(), f()));
     },
@@ -1233,7 +1237,7 @@ function T4({
                     L === "material" ? u.jsx(__XenArchivedMaterialPanel, {}) : null,
                     u.jsx("div", {
                       className: "mb-2 text-[10px] uppercase tracking-[0.25em] text-fuchsia-200/70",
-                      children: "Playlist ordnen"
+                      children: "Arrange Playlist"
                     }),
                     u.jsx("div", {
                       className: "mb-2 text-[10px] leading-relaxed text-fuchsia-100/75",
@@ -1259,7 +1263,6 @@ function T4({
                             className: "relative",
                             children: u.jsxs("button", {
                               type: "button",
-                              draggable: !re.sessionTake,
                               onDragStart: (Re) => {
                                 if (re.sessionTake) {
                                   Re.preventDefault();
@@ -1507,7 +1510,7 @@ function L4({
     "data-xensonar-loop-manager-clicks-do-not-trigger-wavestarter": "true",
     className: `fixed inset-0 z-[140] flex ${s} bg-black/65 p-4`,
     onPointerDownCapture: (l) => l.stopPropagation(),
-    onMouseDownCapture: (l) => l.stopPropagation(),
+    onMouseDownCapture: (/** @type {Xen.FieldInput} */ l) => l.stopPropagation(),
     onKeyDownCapture: (l) => {
       (l.stopPropagation(), l.key === "Escape" && (l.preventDefault(), o()));
     },
@@ -1556,7 +1559,7 @@ function L4({
               children: [
                 u.jsx("div", {
                   className: "mb-2 text-[10px] uppercase tracking-[0.25em] text-fuchsia-200/70",
-                  children: "Playlist ordnen"
+                  children: "Arrange Playlist"
                 }),
                 u.jsxs("div", {
                   className:
@@ -1579,8 +1582,8 @@ function L4({
   });
 }
 function B4({ tone: e, onLoopUploadFile: t, onAudioUploadAndCutFile: n }) {
-  const r = P.useRef(null),
-    a = P.useRef(null),
+  const r = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
+    a = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
     [o, i] = P.useState(4),
     s =
       e === "root-follow"

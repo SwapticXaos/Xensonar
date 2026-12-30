@@ -1,14 +1,8 @@
-/* Extracted from src/post-oct/015d-xen-wave-spaint-w01.js:
- * Non-destructive Spectral Layers Dock, Material Recipe Library & Clip Auto-Draft Persistence.
+/*
+ * Spectral Paint — Layers Dock, Material Recipe Library & Clip Auto-Draft
+ * Sequential class-body slice of `class SpectralPaint` inside `js-015d2-xen-chunk-wave-spaint` (`source-manifest.json`).
+ * Helpers ($, clamp, P, LAY, MG, MS) come from 015d-xen-wave-spaint-w01.js.
  */
-(function(root){"use strict";
-const api=root.__XenSpectralPaint;
-const proto=api&&api._proto;
-if(!proto)return;
-const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const $=(tag,attrs={},text)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v!=null)e.setAttribute(k,v)}if(text!=null)e.textContent=text;return e};
-const P=()=>root.__XenSpectralPaintCore,LAY=()=>root.__XenSpectralLayers,MG=()=>root.__XenMaterialGraph,MS=()=>root.__XenMaterialStore,SPEC=()=>root.__XenWaveSpectral;
-class __XenSpectralPaintLayersUI{
  toggleLayersDock(force){
   this.layersOpen=typeof force==='boolean'?force:!this.layersOpen;
   this.savePrefs();
@@ -601,47 +595,47 @@ class __XenSpectralPaintLayersUI{
   const dock=$('section',{class:'xwe-layers-dock','data-xwe-layers-dock':'true','aria-label':'Non-destructive Spectral Layers',hidden:'hidden'});
   const head=$('div',{class:'xwe-layers-head'});
   const titleWrap=$('div',{class:'xwe-layers-title-wrap'});
-  this.layersTitleEl=$('span',{class:'xwe-layers-title'},'Spectral Layers');
-  this.layersMetaEl=$('span',{class:'xwe-layers-meta'},'Non-destructive');
+  /** @type {HTMLSpanElement} */ this.layersTitleEl=$('span',{class:'xwe-layers-title'},'Spectral Layers');
+  /** @type {HTMLSpanElement} */ this.layersMetaEl=$('span',{class:'xwe-layers-meta'},'Non-destructive');
   titleWrap.append(this.layersTitleEl,this.layersMetaEl);
   const headActs=$('div',{class:'xwe-layers-head-acts'});
-  this.layerAddBtn=$('button',{type:'button',class:'xwe-layers-act xwe-layers-add','data-xwe-layer-add':'true',title:'Add a new independent spectral edit layer',onclick:()=>this.addLayer()},'+ Layer');
-  this.layerDupBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-layer-dup':'true',title:'Duplicate the active spectral layer with all its strokes',onclick:()=>this.duplicateActiveLayer()},'Duplicate');
-  this.layerMergeBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-layer-merge':'true',title:'Merge active layer down into the layer below it',onclick:()=>this.mergeLayerDown()},'Merge Down');
-  this.layerFlatBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-layer-flat':'true',title:'Flatten all currently audible layers into one clean layer',onclick:()=>this.flattenLayers()},'Flatten');
-  this.layerColorBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-layer-colors':'true','aria-pressed':String(!!this.layerColorMode),title:'Color-code the spectrogram overlay by layer palette instead of tool color',onclick:()=>{this.layerColorMode=!this.layerColorMode;this.savePrefs();if(this.session)this.updateVis(0,this.session.lay.frames-1,0,P().ROWS-1);this.sync()}},'Layer Colors');
+  /** @type {HTMLButtonElement} */ this.layerAddBtn=$('button',{type:'button',class:'xwe-layers-act xwe-layers-add','data-xwe-layer-add':'true',title:'Add a new independent spectral edit layer',onclick:()=>this.addLayer()},'+ Layer');
+  /** @type {HTMLButtonElement} */ this.layerDupBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-layer-dup':'true',title:'Duplicate the active spectral layer with all its strokes',onclick:()=>this.duplicateActiveLayer()},'Duplicate');
+  /** @type {HTMLButtonElement} */ this.layerMergeBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-layer-merge':'true',title:'Merge active layer down into the layer below it',onclick:()=>this.mergeLayerDown()},'Merge Down');
+  /** @type {HTMLButtonElement} */ this.layerFlatBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-layer-flat':'true',title:'Flatten all currently audible layers into one clean layer',onclick:()=>this.flattenLayers()},'Flatten');
+  /** @type {HTMLButtonElement} */ this.layerColorBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-layer-colors':'true','aria-pressed':String(!!this.layerColorMode),title:'Color-code the spectrogram overlay by layer palette instead of tool color',onclick:()=>{this.layerColorMode=!this.layerColorMode;this.savePrefs();if(this.session)this.updateVis(0,this.session.lay.frames-1,0,P().ROWS-1);this.sync()}},'Layer Colors');
   const closeBtn=$('button',{type:'button',class:'xwe-layers-close','aria-label':'Close Spectral Layers panel',title:'Close Spectral Layers (Shift+L)',onclick:()=>this.toggleLayersDock(false)},'×');
   headActs.append(this.layerAddBtn,this.layerDupBtn,this.layerMergeBtn,this.layerFlatBtn,this.layerColorBtn,closeBtn);
   head.append(titleWrap,headActs);
-  this.layersListEl=$('div',{class:'xwe-layers-list',role:'list','aria-label':'Spectral layer stack'});
-  this.layersInspectorEl=$('div',{class:'xwe-layers-inspector','data-xwe-layers-inspector':'true'});
-  this.layersGraphEl=$('div',{class:'xwe-layers-graph','data-xwe-material-graph':'true'});
-  this.layersGraphTextEl=$('span',{class:'xwe-layers-graph-lineage'},'Source → Layers → Ready');
+  /** @type {HTMLDivElement} */ this.layersListEl=$('div',{class:'xwe-layers-list',role:'list','aria-label':'Spectral layer stack'});
+  /** @type {HTMLDivElement} */ this.layersInspectorEl=$('div',{class:'xwe-layers-inspector','data-xwe-layers-inspector':'true'});
+  /** @type {HTMLDivElement} */ this.layersGraphEl=$('div',{class:'xwe-layers-graph','data-xwe-material-graph':'true'});
+  /** @type {HTMLSpanElement} */ this.layersGraphTextEl=$('span',{class:'xwe-layers-graph-lineage'},'Source → Layers → Ready');
   const graphActs=$('div',{class:'xwe-layers-graph-acts'});
-  this.recipeFileInput=$('input',{type:'file',accept:'.json,.xensonar-recipe.json,application/json',hidden:'hidden',onchange:ev=>{
+  /** @type {HTMLInputElement} */ this.recipeFileInput=$('input',{type:'file',accept:'.json,.xensonar-recipe.json,application/json',hidden:'hidden',onchange:ev=>{
    const file=ev.target.files?.[0];ev.target.value='';if(!file)return;
    file.text().then(txt=>{try{this.importRecipeJson(txt)}catch(err){this.notice('Could not load recipe: '+(err?.message||err),3600)}});
   }});
-  this.recipeLibBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-recipe-lib-toggle':'true','aria-pressed':'false',title:'Open built-in Material Recipe Library for 1-click recall across clips',onclick:()=>this.toggleRecipeLibrary()},'Library');
-  this.recipeSaveBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-recipe-save':'true',title:'Export non-destructive Material Recipe (.xensonar-recipe.json)',onclick:()=>this.saveMaterialRecipe()},'Save Recipe');
-  this.recipeLoadBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-recipe-load':'true',title:'Import a saved Material Recipe onto this audio',onclick:()=>this.recipeFileInput?.click()},'Load Recipe');
+  /** @type {HTMLButtonElement} */ this.recipeLibBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-recipe-lib-toggle':'true','aria-pressed':'false',title:'Open built-in Material Recipe Library for 1-click recall across clips',onclick:()=>this.toggleRecipeLibrary()},'Library');
+  /** @type {HTMLButtonElement} */ this.recipeSaveBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-recipe-save':'true',title:'Export non-destructive Material Recipe (.xensonar-recipe.json)',onclick:()=>this.saveMaterialRecipe()},'Save Recipe');
+  /** @type {HTMLButtonElement} */ this.recipeLoadBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-recipe-load':'true',title:'Import a saved Material Recipe onto this audio',onclick:()=>this.recipeFileInput?.click()},'Load Recipe');
   graphActs.append(this.recipeLibBtn,this.recipeSaveBtn,this.recipeLoadBtn,this.recipeFileInput);
   this.layersGraphEl.append(this.layersGraphTextEl,graphActs);
-  this.recipeLibDrawer=$('div',{class:'xwe-recipe-lib-drawer','data-xwe-recipe-lib-drawer':'true',hidden:'hidden'});
+  /** @type {HTMLDivElement | null} */ this.recipeLibDrawer=$('div',{class:'xwe-recipe-lib-drawer','data-xwe-recipe-lib-drawer':'true',hidden:'hidden'});
   const saveBar=$('div',{class:'xwe-recipe-lib-savebar'});
   this.recipeNameInput=$('input',{
    type:'text',class:'xwe-recipe-lib-input','data-xwe-recipe-name':'true',maxlength:'72',
    placeholder:'Recipe name (e.g. Warm Air Lift)…',
    'aria-label':'Material Recipe name',
-   onkeydown:ev=>{
+   onkeydown:(/** @type {Xen.KeyInput} */ ev)=>{
     ev.stopPropagation();
     if(ev.key==='Enter'){ev.preventDefault();void this.saveRecipeToLibrary(this.recipeNameInput.value)}
    },
   });
-  this.recipeLibSaveBtn=$('button',{type:'button',class:'xwe-layers-act xwe-layers-add','data-xwe-recipe-lib-save':'true',title:'Store current Spectral Layers in the built-in Material Recipe Library',onclick:()=>void this.saveRecipeToLibrary(this.recipeNameInput?.value||'')},'Save to Library');
-  this.earlierDraftBtn=$('button',{type:'button',class:'xwe-layers-act',hidden:'hidden',title:'Export an earlier draft whose source audio cannot be verified automatically',onclick:()=>void this.exportEarlierDraft()},'Export Earlier Draft');
+  /** @type {HTMLButtonElement} */ this.recipeLibSaveBtn=$('button',{type:'button',class:'xwe-layers-act xwe-layers-add','data-xwe-recipe-lib-save':'true',title:'Store current Spectral Layers in the built-in Material Recipe Library',onclick:()=>void this.saveRecipeToLibrary(this.recipeNameInput?.value||'')},'Save to Library');
+  /** @type {HTMLButtonElement} */ this.earlierDraftBtn=$('button',{type:'button',class:'xwe-layers-act',hidden:'hidden',title:'Export an earlier draft whose source audio cannot be verified automatically',onclick:()=>void this.exportEarlierDraft()},'Export Earlier Draft');
   saveBar.append(this.recipeNameInput,this.recipeLibSaveBtn,this.earlierDraftBtn);
-  this.recipeLibListEl=$('div',{class:'xwe-recipe-lib-list','data-xwe-recipe-lib-list':'true'});
+  /** @type {HTMLDivElement | null} */ this.recipeLibListEl=$('div',{class:'xwe-recipe-lib-list','data-xwe-recipe-lib-list':'true'});
   this.recipeLibDrawer.append(saveBar,this.recipeLibListEl);
   dock.append(head,this.layersListEl,this.layersInspectorEl,this.layersGraphEl,this.recipeLibDrawer);
   return dock;
@@ -651,7 +645,7 @@ class __XenSpectralPaintLayersUI{
   const open=this.spectral()&&this.layersOpen;
   dock.hidden=!open;
   if(!open)return;
-  const s=this.session,layApi=LAY();
+  const s=/** @type {PaintSession} */ (this.session),layApi=LAY();
   const layers=s?.layers?.length?s.layers:[];
   const al=this.activeLayer(s);
   const anySolo=!!(layApi&&layApi.hasAnySolo(layers));
@@ -693,7 +687,7 @@ class __XenSpectralPaintLayersUI{
    return;
   }
   const defs=P().FIELD_DEFAULTS;
-  if(!this._layerSummaryCache)this._layerSummaryCache=new WeakMap();
+  if(!this._layerSummaryCache)/** @type {WeakMap<any, any>} */ this._layerSummaryCache=new WeakMap();
   const sVer=s?.version|0;
   /* Render top-to-bottom (highest index = top of stack); skip DOM teardown while dragging opacity slider */
   if(!draggingOpacity)for(let idx=layers.length-1;idx>=0;idx--){
@@ -721,7 +715,7 @@ class __XenSpectralPaintLayersUI{
     'data-locked':String(!!layer.locked),
    });
    row.addEventListener('click',e=>{
-    if(e.target.closest('button,input,select'))return;
+    if(/** @type {HTMLElement} */ (e.target).closest('button,input,select'))return;
     this.selectLayer(layer.id);
    });
    const swatch=$('span',{class:'xwe-layer-swatch','aria-hidden':'true'});
@@ -751,7 +745,7 @@ class __XenSpectralPaintLayersUI{
    if(this._renamingLayerId===layer.id){
     const inp=$('input',{
      type:'text',class:'xwe-layer-rename','aria-label':`Rename ${layer.name}`,value:layer.name,maxlength:'36',
-     onkeydown:ev=>{
+     onkeydown:(/** @type {Xen.KeyInput} */ ev)=>{
       ev.stopPropagation();
       if(ev.key==='Enter'){ev.preventDefault();this.renameLayer(layer.id,inp.value)}
       else if(ev.key==='Escape'){ev.preventDefault();this._renamingLayerId=null;this.sync()}
@@ -764,7 +758,7 @@ class __XenSpectralPaintLayersUI{
     const nameBtn=$('button',{
      type:'button',class:'xwe-layer-name',title:'Click to select · double-click to rename',
      onclick:()=>this.selectLayer(layer.id),
-     ondblclick:ev=>{ev.stopPropagation();this._renamingLayerId=layer.id;this.sync()},
+     ondblclick:(/** @type {Xen.FieldInput} */ ev)=>{ev.stopPropagation();this._renamingLayerId=layer.id;this.sync()},
     },layer.name);
     main.append(nameBtn);
    }
@@ -886,9 +880,3 @@ class __XenSpectralPaintLayersUI{
   if(this.recipeSaveBtn)this.recipeSaveBtn.disabled=!layers.length&&!hasPortableFx;
   this.syncRecipeLibraryUI();
  }
-}
-for(const name of Object.getOwnPropertyNames(__XenSpectralPaintLayersUI.prototype)){
- if(name==="constructor")continue;
- Object.defineProperty(proto,name,Object.getOwnPropertyDescriptor(__XenSpectralPaintLayersUI.prototype,name));
-}
-})(typeof window!=="undefined"?window:globalThis);

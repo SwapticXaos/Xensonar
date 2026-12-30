@@ -9,7 +9,7 @@
 const M2 = 400,
   w2 = 1760,
   A4 = 0.1;
-function nie({
+function nie(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
   nParamsUI: e,
   updateNParams: t,
   setParticleSystem: n,
@@ -488,7 +488,7 @@ function __XenTempoRampControl({ bpm, commit }) {
             "data-xen-tempo-ramp-stop": !0,
             className:
               "rounded border border-amber-700/70 px-2 py-0.5 text-amber-100 hover:bg-amber-950/30",
-            children: "Stop · " + (Number.isFinite(live) ? live.toFixed(1) : "…") + " → " + run.to
+            children: "Stop · " + (Number.isFinite(live) ? /** @type {number} */ (live).toFixed(1) : "…") + " → " + run.to
           })
         : u.jsx("button", {
             type: "button",
@@ -501,7 +501,7 @@ function __XenTempoRampControl({ bpm, commit }) {
     ]
   });
 }
-function iie({
+function iie(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
   nParamsUI: e,
   updateNParams: t,
   onLockCursorToGridChange: n,
@@ -890,7 +890,7 @@ function iie({
 const sie = 40,
   lie = 240,
   cie = [
-    { mode: "Off", label: "Aus", description: "Continuously Open" },
+    { mode: "Off", label: "Off", description: "Continuously Open" },
     { mode: "Puls 1/4", label: "Slow Pulse", description: "One Impulse per Beat" },
     { mode: "Puls 1/8", label: "Driving Pulse", description: "Two Pulses per Beat" },
     { mode: "Puls 1/16", label: "Stutter", description: "Four Pulses per Beat" },
@@ -924,7 +924,7 @@ function uie(e) {
       ? "1/8"
       : e === "Puls 1/16" || e === "Synkope" || e === "Custom"
         ? "1/16"
-        : "durchgehend";
+        : "continuous";
 }
 function mie(e, t, n, r) {
   if (e === "Off") return 1;
@@ -1251,12 +1251,13 @@ if (typeof document !== "undefined" && !window.__xenNativeContextMenuGuardV4) {
   document.addEventListener(
     "contextmenu",
     (event) => {
-      if (event.target.closest?.("#root,[data-xen-hold-pitch-popup]")) event.preventDefault();
+      if (event.target?.closest?.("#root,[data-xen-hold-pitch-popup]")) event.preventDefault();
     },
     true
   );
 }
 /* PITCH03: named reference marks, but the names are visible only while hovering a mark. */
+/** @type {readonly [ratio: string, value: number, name: string][]} */
 const __xenHoldPitchJIRatios = Object.freeze([
   ["16/15", 16 / 15, "Minor second"],
   ["9/8", 9 / 8, "Major second"],
@@ -1354,7 +1355,7 @@ function iT({
     l = o.length <= 4 ? "h-8" : o.length <= 8 ? "h-7" : "h-6";
   const [popup, setPopup] = P.useState(null);
   const [hoveredTick, setHoveredTick] = P.useState(null);
-  const dragPointer = P.useRef(null);
+  const dragPointer = P.useRef(/** @type {number | null} */ (null));
   const gridRef =
     P.useRef(
       null
@@ -1381,7 +1382,7 @@ function iT({
     };
     // PITCH04: while this ruler is open, any in-app right click resets this active slot.
     // Capture prevents other context-menu handlers from changing a different slot.
-    const resetOnContextMenu = (ev) => {
+    const resetOnContextMenu = (/** @type {Xen.FieldInput} */ ev) => {
       if (!ev.target.closest?.("#root,[data-xen-hold-pitch-popup]")) return;
       /* PITCH05: a right click on ANOTHER slot of this row opens that slot's ruler (its own handler) and leaves the tuning of this one alone;
       on the open slot itself, on its ruler or anywhere else it still resets this slot to 0 */
@@ -1422,7 +1423,7 @@ function iT({
     pitchesRef.current = next;
     W(next);
   };
-  const showPitch = (event, index) => {
+  const showPitch = (/** @type {Xen.FieldInput} */ event, index) => {
     if (!W) return;
     event.preventDefault();
     event.stopPropagation();
@@ -1448,7 +1449,7 @@ function iT({
     });
   };
   const current = popup ? __xenHoldPitchValue(Q, popup.index) : 0;
-  const move = (ev) =>
+  const move = (/** @type {Xen.MouseInput} */ ev) =>
     setCents(
       popup.index,
       __xenHoldPitchPointerCents(ev.currentTarget.getBoundingClientRect(), ev.clientY)

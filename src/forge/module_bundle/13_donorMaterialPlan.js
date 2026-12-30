@@ -22,7 +22,7 @@ startSample: Math.max(0, Math.ceil((first - .5) / d * (length - 1))),
 endSample: i === band.gainCurve.length ? length : Math.min(length, Math.ceil((i - .5) / d * (length - 1))),
 windowId: 0, sourceStart: 0, sourceEnd: 0, stateDistance: 0 });
 }
-const scores = [], parents = [];
+const /** @type {any[]} */ scores = [], /** @type {any[]} */ parents = [];
 for (let r = 0; r < local.length; r++) {
 scores[r] = [];
 parents[r] = [];

@@ -1,10 +1,15 @@
 const __NodalDraftKey = 'xensonar.nodal.sounddesigner.v1';
+// A NodalInstrument (PendingDesign in soundDesigner.d.ts); any, because src/rooms/nodal.js that takes it is not described yet.
+/** @type {any} */
 let __NodalPendingDesign = null;
+/** @type {import('../ts/nodal/soundDesigner').DesignerDraft | null} */
 let __NodalSessionDraft = null;
+/** @type {import('../ts/nodal/soundDesigner').PendingDesign['target']} */
 let __NodalPendingEditTarget = null;
+/** @type {import('../ts/nodal/soundDesigner').PendingDesign['libraryEntry']} */
 let __NodalPendingLibraryEntry = null;
 const __NodalOrgans = {sub: {label: 'Sub', color: '#eead79', glyph: '∿'}, resonator: {label: 'Resonator', color: '#78d9d0', glyph: '◎'}, formant: {label: 'Formant', color: '#d8b2e8', glyph: '◖'}, fold: {label: 'Fold', color: '#ff8e83', glyph: '⋀'}, drive: {label: 'Drive', color: '#e4bc6b', glyph: '◈'}, tilt: {label: 'Tilt', color: '#a4c7f0', glyph: '╱'}};
-function __xenNodalOrganSigil(h, role, color) {
+function __xenNodalOrganSigil(/** @type {import('../ts/runtime/react').ElementFactory} */ h, role, color) {
   switch (role) {
     case 'sub':
       return h('path', {d:'M-16 0 C-10 -15 -3 -15 0 0 S10 15 16 0', fill:'none', stroke:color, strokeWidth:3.4, strokeLinecap:'round'});
@@ -55,7 +60,7 @@ const __NodalOpenPresets = [
 ];
 function nodalOpenStarter(id='prism') {
   if(id==='troodle') return __XenNodalModel.normalize(window.__XenNodalBuiltinTroodle);
-  const p=__NodalOpenPresets.find(p=>p.id===id)??__NodalOpenPresets[0],legacy=nodalStarter('glass');
+  const p=/** @type {any} */ (__NodalOpenPresets.find(p=>p.id===id)??__NodalOpenPresets[0]),legacy=nodalStarter('glass');
   return __XenNodalModel.normalize({...__XenNodalModel.upgrade(legacy),name:p.name+' Network',excitation:{kind:p.kind,level:.78},coupling:.18,
     material:{...p,richness:.85},articulation:{...legacy.articulation,durationSec:1.6,attackSec:.006,releaseSec:.12},
     nodes:legacy.nodes.map((n,i)=>({...n,role:p.roles[i],label:__NodalOrgans[p.roles[i]].label,ratio:p.ratios[i],radius:.4,
@@ -65,6 +70,7 @@ function nodalOpenStarter(id='prism') {
 }
 /* NODAL-FACTORY-01: the built-in Nodal starter sounds (Prism, Ember, Hollow, Filament, Reed, Obsidian, troodle) as read-only factory sounds with a key and no revision,
    like nodal:factory:troodle: resolved by key, never stored in a song bank, available in the Melodic Loop sound menu and the library manager. */
+/** @type {Map<string, Xen.NodalInstrument>} */
 const __xenNodalFactoryCache = new Map();
 function __xenNodalFactoryInstrument(key) {
   const match = typeof key === 'string' && /^nodal:factory:([a-z0-9-]+)$/.exec(key);

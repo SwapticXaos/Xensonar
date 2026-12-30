@@ -10,9 +10,9 @@ function createMyzelGDSP(sampleRate) {
   const sine = new Float64Array(tableSize + 1);
   for (let i=0;i<=tableSize;i++) sine[i] = Math.sin(i/tableSize*TAU);
   function sin(phase) { const p = (phase-Math.floor(phase))*tableSize, i=Math.floor(p);return sine[i]+(sine[i+1]-sine[i])*(p-i); }
-  const channel = () => ({ring:new Float32Array(lag), low:0, env:0, held:0, hold:0, subphase:0,
+  const channel = /** @returns {import('../ts/live/myzelSound').OrganChannel} */ () => ({ring:new Float32Array(lag), low:0, env:0, held:0, hold:0, subphase:0,
     filter:new Float64Array(12), dcX:0, dcY:0, aa1:0, aa2:0, previous:0});
-  const organ = () => ({id:'',type:'',hz:220,targetHz:220,power:0,goal:0,x:.5,y:.5,targetX:.5,targetY:.5,memory:1.7,coupling:0,
+  const organ = /** @returns {import('../ts/live/myzelSound').MyzelOrgan} */ () => ({id:'',type:'',hz:220,targetHz:220,power:0,goal:0,x:.5,y:.5,targetX:.5,targetY:.5,memory:1.7,coupling:0,
     partnerA:0,partnerB:0,cursor:0,lastFrame:0,channels:[channel(),channel()],coeff:new Float64Array(24)});
   const nodes = Array.from({length:12},organ), retiring = Array.from({length:3},organ);
   const route = new Int8Array(3).fill(-1), wanted = new Int8Array(3).fill(-1);
@@ -78,7 +78,7 @@ function createMyzelGDSP(sampleRate) {
     for(let i=0;i<webInc.length;i++)webInc[i]=webIncGoal[i];
     bodyRingL.fill(0);bodyRingR.fill(0);bodyCursor=0;bodyLowL=0;bodyLowR=0;
   }
-  function webConfigure(p){
+  function webConfigure(/** @type {import('../ts/live/myzelSound').CosmosPayload} */ p){
     const count=Math.min(WEB,Array.isArray(p?.ids)?p.ids.length:0),num=(list,i,v)=>Number.isFinite(list?.[i])?list[i]:v;
     webSx=c(num([p?.sx],0,1),.1,20);webSy=c(num([p?.sy],0,1),.1,20);
     webTaken.fill(0);webSlot.fill(-1);webFresh.fill(0);
@@ -140,7 +140,7 @@ function createMyzelGDSP(sampleRate) {
     }
     webLive=count>0;
   }
-  function webBall(data){
+  function webBall(/** @type {import('../ts/live/myzelSound').MyzelControls} */ data){
     if(!webLive)return;
     const couple=c(data.webCouple??1),gesture=c(params.gesture),bx=c(data.ballU??.5)*webSx,by=c(data.ballV??.5)*webSy;
     // The ball plucks a node once per pass: when it comes close (touch above
@@ -196,7 +196,7 @@ function createMyzelGDSP(sampleRate) {
     if(webQueued>0&&!webAwakeCount)webAwakeCount=1;
     webTickIndex++;
   }
-  function clearNode(n) {
+  function clearNode(/** @type {import('../ts/live/myzelSound').MyzelOrgan} */ n) {
     n.preparedType=null;
     n.cursor=0;n.power=0;n.goal=0;n.hz=220;n.targetHz=220;n.x=.5;n.y=.5;n.targetX=.5;n.targetY=.5;n.memory=1.7;n.coupling=0;n.partnerA=0;n.partnerB=0;n.lastFrame=clock;
     for (const ch of n.channels) {ch.ring.fill(0);ch.filter.fill(0);ch.low=0;ch.env=0;ch.held=0;ch.hold=0;
@@ -210,7 +210,7 @@ function createMyzelGDSP(sampleRate) {
     clock=0;phases.fill(0);energies.fill(0);goals.fill(0);leftStates.fill(0);rightStates.fill(0);stereoClock=0;
     webClear();toneMetalUsed=false;cosmosPulsePhase=0;cosmosFlutterPhase=0;
   }
-  function copyNode(to,from) {
+  function copyNode(/** @type {import('../ts/live/myzelSound').MyzelOrgan & Record<string, any>} */ to,/** @type {import('../ts/live/myzelSound').MyzelOrgan & Record<string, any>} */ from) {
     to.preparedType=null;
     for(const key of ['id','type','hz','targetHz','power','goal','x','y','targetX','targetY','memory','coupling','partnerA','partnerB','cursor','lastFrame'])to[key]=from[key];
     to.coeff.set(from.coeff);
@@ -221,7 +221,7 @@ function createMyzelGDSP(sampleRate) {
     const g=Math.tan(Math.PI*c(freq,25,rate*.34)/rate),k=1/c(q,.7,20),a=1/(1+g*(g+k));
     out[offset]=a;out[offset+1]=g*a;out[offset+2]=g*g*a;out[offset+3]=k;
   }
-  function prepare(n) {
+  function prepare(/** @type {import('../ts/live/myzelSound').MyzelOrgan} */ n) {
     // Only these roles read the coefficient bank. Retiring nodes keep their
     // own role and run this same preparation throughout their original fade.
     if(n.type==='resonator'){
@@ -240,7 +240,7 @@ function createMyzelGDSP(sampleRate) {
       n.preparedType=n.type;n.preparedVowel=vowel;
     }
   }
-  function band(x,n,ch,index,offset) {
+  function band(x,/** @type {import('../ts/live/myzelSound').MyzelOrgan} */ n,/** @type {import('../ts/live/myzelSound').OrganChannel} */ ch,index,offset) {
     const a=n.coeff,k=index*2,v3=x-ch.filter[k+1],v1=a[offset]*ch.filter[k]+a[offset+1]*v3;
     const v2=ch.filter[k+1]+a[offset+1]*ch.filter[k]+a[offset+2]*v3;
     ch.filter[k]=2*v1-ch.filter[k];ch.filter[k+1]=2*v2-ch.filter[k+1];return v1*a[offset+3];
@@ -271,7 +271,7 @@ function createMyzelGDSP(sampleRate) {
       if(!existed)reclaim(index);}
     route.set(wanted);routeLength=wantedLength;fade=retiringLength?0:1;pending=false;
   }
-  function controls(data) {
+  function controls(/** @type {import('../ts/live/myzelSound').MyzelControls} */ data) {
     if(!data||typeof data!=='object')return;
     if(data.reset===true){reset();for(const key of keys){params[key]=defaults[key];smooth[key]=defaults[key];}}
     for(const key of keys)if(key in data)params[key]=key==='root'||key==='frequency'||key==='neighbourFrequency'?
@@ -317,11 +317,11 @@ function createMyzelGDSP(sampleRate) {
       bodyDelaySmoothR=c(rate/cosmosSmooth.bodyFreqB,12,bodySize-8);
     }
   }
-  function read(ch,n,delay) {
+  function read(/** @type {import('../ts/live/myzelSound').OrganChannel} */ ch,/** @type {import('../ts/live/myzelSound').MyzelOrgan} */ n,delay) {
     const at=(n.cursor-c(delay,1,lag-3)+lag)%lag,i=Math.floor(at),f=at-i;
     return ch.ring[i]*(1-f)+ch.ring[(i+1)%lag]*f;
   }
-  function effect(x,n,channel) {
+  function effect(x,/** @type {import('../ts/live/myzelSound').MyzelOrgan} */ n,channel) {
     const ch=n.channels[channel],amount=n.power,pos=n.cursor,t=smooth;let wet=x;
     if(amount<.00001){ch.ring[pos]=x;return x;}
     switch(n.type){

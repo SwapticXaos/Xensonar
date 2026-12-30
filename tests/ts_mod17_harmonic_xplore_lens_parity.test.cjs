@@ -101,12 +101,12 @@ function createLegacyBaseline() {
     { id: 'harmonic-xplore-scatter-body', label: 'Scatter', seriesType: 'numPrime', phase: 'phaseUp', count: 10, carrierReading: 'prime-skeleton' },
     { id: 'harmonic-xplore-metallic-inharmonic', label: 'Metallic', seriesType: 'inharmonic', phase: 'phaseUp', count: 12, carrierReading: 'fibonacci-shell' },
     { id: 'harmonic-xplore-fibonacci-shell', label: 'Fibonacci', seriesType: 'numFibo', phase: 'phaseUp', count: 8, carrierReading: 'fibonacci-shell' },
-    { id: 'harmonic-xplore-undertone-mirror', label: 'Unterton', seriesType: 'under', phase: 'phaseFull', count: 8, carrierReading: 'undertone-mirror' },
+    { id: 'harmonic-xplore-undertone-mirror', label: 'Undertone', seriesType: 'under', phase: 'phaseFull', count: 8, carrierReading: 'undertone-mirror' },
     { id: 'harmonic-xplore-gerade-halo', label: 'Straight', seriesType: 'numEven', phase: 'phaseUp', count: 9, carrierReading: 'overtone-ribbon' },
     { id: 'harmonic-xplore-oktave-turm', label: 'Octave', seriesType: 'octave', phase: 'phaseUp', count: 7, carrierReading: 'overtone-ribbon' },
     { id: 'harmonic-xplore-chorus-raum', label: 'Choir', seriesType: 'natural', phase: 'phaseUp', count: 10, carrierReading: 'overtone-ribbon' },
     { id: 'harmonic-xplore-upper-krone', label: 'Crown', seriesType: 'upper', phase: 'phaseUp', count: 9, carrierReading: 'prime-skeleton' },
-    { id: 'harmonic-xplore-tief-spiegel', label: 'Tief', seriesType: 'lower', phase: 'phaseUp', count: 6, carrierReading: 'undertone-mirror' },
+    { id: 'harmonic-xplore-tief-spiegel', label: 'Low', seriesType: 'lower', phase: 'phaseUp', count: 6, carrierReading: 'undertone-mirror' },
   ];
   const tDe = new Map(SB.map((e) => [e.id, e]));
   const rDe = new Set(SB.map((e) => e.id));

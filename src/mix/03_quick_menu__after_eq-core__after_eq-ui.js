@@ -1,4 +1,4 @@
-function __XenLaneControls({ params, update, primaryId, extras = [] } = {}) {
+function __XenLaneControls(/** @type {Record<string, any>} */ { params, update, primaryId, extras = [] } = {}) {
   const [tab, setTab] = P.useState("material");
   const [eqOpen, setEqOpen] = P.useState(null);
   const eqDock = (kind, id, owner, rowId) => {
@@ -103,7 +103,7 @@ function __XenLaneControls({ params, update, primaryId, extras = [] } = {}) {
     ...chronology.filter((id) => activeIds.includes(id)),
     ...activeIds.filter((id) => !chronology.includes(id))
   ].slice(0, maxMaterialVoices);
-  const controlsRef = P.useRef(null);
+  const controlsRef = P.useRef(/** @type {HTMLElement | null} */ (null));
   P.useLayoutEffect(() => {
     if (djExpanded) return;
     const el = controlsRef.current;
@@ -176,11 +176,11 @@ function __XenLaneControls({ params, update, primaryId, extras = [] } = {}) {
     step,
     onChange,
     disabled = false,
-    scopeKey = null
+    /** @type {string | null} */ scopeKey = null
   ) {
     const usingWindow = !disabled && scopeKey != null;
     const isLevelWindow = label === "Volume" || label === "Pan";
-    const vertical = windows[scopeKey] ?? (isLevelWindow ? 1 : 0);
+    const vertical = windows[/** @type {string} */ (scopeKey)] ?? (isLevelWindow ? 1 : 0);
     const bounds =
       usingWindow && isLevelWindow
         ? __XenLevelWindowBounds(min, max, value, vertical, windowCenters[scopeKey])
@@ -228,7 +228,7 @@ function __XenLaneControls({ params, update, primaryId, extras = [] } = {}) {
               step: inputStep,
               value,
               disabled,
-              onPointerDown: (e) => {
+              onPointerDown: (/** @type {Xen.PointerInput} */ e) => {
                 if (label !== "Nudge" || !scopeKey?.startsWith("att:") || disabled) return;
                 const rect = e.currentTarget.getBoundingClientRect(),
                   span = Math.max(1, rect.width - 10);
@@ -244,28 +244,28 @@ function __XenLaneControls({ params, update, primaryId, extras = [] } = {}) {
                 const g = nudgeGestures.current.get(scopeKey);
                 if (g && g.pointerId === e.pointerId) {
                   nudgeGestures.current.delete(scopeKey);
-                  __XenMaterialVoiceMix.endGesture(scopeKey.slice(4), g.kind);
+                  __XenMaterialVoiceMix.endGesture(/** @type {string} */ (scopeKey).slice(4), g.kind);
                 }
               },
               onPointerCancel: (e) => {
                 const g = nudgeGestures.current.get(scopeKey);
                 if (g && g.pointerId === e.pointerId) {
                   nudgeGestures.current.delete(scopeKey);
-                  __XenMaterialVoiceMix.endGesture(scopeKey.slice(4), g.kind);
+                  __XenMaterialVoiceMix.endGesture(/** @type {string} */ (scopeKey).slice(4), g.kind);
                 }
               },
               onLostPointerCapture: (e) => {
                 const g = nudgeGestures.current.get(scopeKey);
                 if (g && g.pointerId === e.pointerId) {
                   nudgeGestures.current.delete(scopeKey);
-                  __XenMaterialVoiceMix.endGesture(scopeKey.slice(4), g.kind);
+                  __XenMaterialVoiceMix.endGesture(/** @type {string} */ (scopeKey).slice(4), g.kind);
                 }
               },
               onBlur: () => {
                 const g = nudgeGestures.current.get(scopeKey);
                 if (g) {
                   nudgeGestures.current.delete(scopeKey);
-                  __XenMaterialVoiceMix.endGesture(scopeKey.slice(4), g.kind);
+                  __XenMaterialVoiceMix.endGesture(/** @type {string} */ (scopeKey).slice(4), g.kind);
                 }
               },
               onChange: (e) => {
@@ -284,8 +284,8 @@ function __XenLaneControls({ params, update, primaryId, extras = [] } = {}) {
                       priorCents: __XenRootFollowPitch.snapshot()
                     });
                   if (isLevelWindow) {
-                    setWindows((old) => ({ ...old, [scopeKey]: 1 }));
-                    setWindowCenters((old) => ({ ...old, [scopeKey]: label === "Volume" ? 1 : 0 }));
+                    setWindows((old) => ({ ...old, [/** @type {string} */ (scopeKey)]: 1 }));
+                    setWindowCenters((old) => ({ ...old, [/** @type {string} */ (scopeKey)]: label === "Volume" ? 1 : 0 }));
                   }
                   onChange(label === "Volume" ? 1 : 0, label === "Nudge" ? "click" : undefined);
                 }
@@ -912,7 +912,7 @@ const __XenRackLiveBarEdits = (() => {
       pending.set(spec.id, { ticket, promise });
     }
   }
-  function bufferFor(ctx, edit) {
+  function bufferFor(/** @type {BaseAudioContext} */ ctx, edit) {
     if (!ctx || ctx.state === "closed" || !edit?.pcm) return null;
     let byId = buffers.get(ctx);
     if (!byId) {
@@ -994,7 +994,7 @@ function __xenRackBarPlan(meta, front = 0, back = 0) {
 }
 /* XLRBE1 PURE END */
 /* LOOPREC-BARS-01: a compact picture of the loop region of the take (max of both channels), the same region the bar edit reads */
-function __xenLoopBarPeaks(buffer, source, n = 720) {
+function __xenLoopBarPeaks(/** @type {AudioBuffer} */ buffer, source, n = 720) {
   const rate = buffer.sampleRate,
     beats = Math.max(1, Math.round(Number(source.beatsPerBar) || 4)),
     start = Math.max(0, Math.round((Number(source.loopStartSec) || 0) * rate));
@@ -1030,7 +1030,7 @@ function __xenLoopBarPeaks(buffer, source, n = 720) {
    the wrap of the loop and every audio/silence seam would be a jump = a click. Raised-cosine fade (first / last sample exactly 0) over the copied audio, in place, once per edit (cold, not in the audio thread).
    Not for an unedited loop (front = back = 0: the original plays as recorded). */
 const __XEN_LOOP_SEAM_SEC = 0.005;
-function __xenRackSeamFade(left, right, from, length, rate) {
+function __xenRackSeamFade(/** @type {Float32Array} */ left, /** @type {Float32Array} */ right, from, length, rate) {
   const f = Math.min(Math.max(2, Math.round(__XEN_LOOP_SEAM_SEC * rate)), length >> 1);
   if (f < 2) return 0;
   for (let i = 0; i < f; i++) {
@@ -1045,12 +1045,12 @@ function __xenRackSeamFade(left, right, from, length, rate) {
   return f;
 }
 async function __xenRackRenderBarEdit(
-  buffer,
+  /** @type {AudioBuffer} */ buffer,
   source,
   front,
   back,
   cancelled = () => false,
-  onPcmReady = null,
+  /** @type {((prepared: any) => void) | null} */ onPcmReady = null,
   pcmOnly = false
 ) {
   const rate = buffer.sampleRate,
@@ -1151,7 +1151,7 @@ function __xenRackPhaseHandoff(old, edit, now) {
     retainsClock: true
   });
 }
-function __xenRackClickBar(ctx, bpm, beatsPerBar) {
+function __xenRackClickBar(/** @type {BaseAudioContext} */ ctx, bpm, beatsPerBar) {
   const rate = ctx.sampleRate,
     seconds = (beatsPerBar * 60) / bpm,
     frames = Math.max(64, Math.round(seconds * rate));
@@ -1169,7 +1169,7 @@ function __xenRackClickBar(ctx, bpm, beatsPerBar) {
   return buffer;
 }
 function __xenRackCreatePreviewTransport() {
-  let ctx = null,
+  let /** Set by start(). @type {AudioContext} */ ctx = /** @type {any} */ (null),
     output = null,
     current = null,
     pending = null,
@@ -1207,7 +1207,7 @@ function __xenRackCreatePreviewTransport() {
   const fadeOut = (part, at) => {
     if (!part) return;
     try {
-      const param = part.gain.gain;
+      const /** @type {AudioParam} */ param = part.gain.gain;
       param.cancelScheduledValues(at);
       param.setValueAtTime(1, at);
       param.linearRampToValueAtTime(0, at + 0.012);
@@ -1283,8 +1283,6 @@ function __xenRackCreatePreviewTransport() {
         ...settings,
         barSec,
         origin: startAt,
-        startAt,
-        offset: 0,
         ...makeSource(draft, startAt, 0)
       };
       if (metronome) tickOn();
@@ -1312,8 +1310,6 @@ function __xenRackCreatePreviewTransport() {
       ...settings,
       barSec: handoff.barSec,
       origin: current.origin,
-      startAt: at,
-      offset: handoff.offset,
       ...incoming
     };
     pending = { at, next };
@@ -1342,7 +1338,7 @@ function __xenRackCreatePreviewTransport() {
       pending = null;
     }
     fadeOut(current, now);
-    ctx = null;
+    ctx = /** @type {any} */ (null);
     output = null;
     current = null;
     clickGain = null;
@@ -1382,8 +1378,8 @@ function __xenRackCreatePreviewTransport() {
    The handles drive the SAME front / back edit as the − / + buttons (one owner: __XenRackLiveBarEdits), so live play and preview follow at the next bar.
    The view is frozen while a handle is held, so the grid does not move under the pointer. */
 function __XenLoopBarMap({ bars, beatsPerBar, front, back, peaks, disabled, onEdges }) {
-  const canvas = P.useRef(null),
-    box = P.useRef(null),
+  const canvas = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
+    box = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     drag = P.useRef(null),
     [frozen, setFrozen] = P.useState(null),
     [width, setWidth] = P.useState(480);
@@ -1414,7 +1410,7 @@ function __XenLoopBarMap({ bars, beatsPerBar, front, back, peaks, disabled, onEd
       H = 88;
     cv.width = Math.round(W * dpr);
     cv.height = Math.round(H * dpr);
-    const g = cv.getContext("2d");
+    const g = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d"));
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
     const X = (b) => ((b - view.lo) / span) * W,
@@ -1490,10 +1486,10 @@ function __XenLoopBarMap({ bars, beatsPerBar, front, back, peaks, disabled, onEd
     g.strokeRect(X(s) + 1, top + 1, X(e) - X(s) - 2, H - top - 2);
   }, [width, peaks, bars, beatsPerBar, s, e, view.lo, view.hi]);
   const toBar = (clientX) => {
-    const r = box.current.getBoundingClientRect();
+    const r = /** @type {HTMLElement} */ (box.current).getBoundingClientRect();
     return Math.round(view.lo + ((clientX - r.left) / Math.max(1, r.width)) * span);
   };
-  const down = (edge, ev) => {
+  const down = (edge, /** @type {Xen.PointerInput} */ ev) => {
     if (disabled) return;
     ev.preventDefault();
     ev.stopPropagation();
@@ -1513,7 +1509,7 @@ function __XenLoopBarMap({ bars, beatsPerBar, front, back, peaks, disabled, onEd
     drag.current = null;
     setFrozen(null);
   };
-  const key = (edge, ev) => {
+  const key = (edge, /** @type {Xen.KeyInput} */ ev) => {
     const d = ev.key === "ArrowLeft" ? -1 : ev.key === "ArrowRight" ? 1 : 0;
     if (!d || disabled) return;
     ev.preventDefault();
@@ -1588,7 +1584,7 @@ function __XenLoopRackBarEditor({ entry, onClose, onRemove, onDelete, onSaved, o
     [name, setName] = P.useState(""),
     [peaks, setPeaks] = P.useState(null);
   const engine = P.useRef(null),
-    decoded = P.useRef(null),
+    decoded = P.useRef(/** @type {AudioBuffer | null} */ (null)),
     job = P.useRef(0),
     closed = P.useRef(false),
     scopeAtOpen = P.useRef(__XenRackLiveBarEdits.scopeVersion());
@@ -1687,7 +1683,7 @@ function __XenLoopRackBarEditor({ entry, onClose, onRemove, onDelete, onSaved, o
             if (front === 0 && back === 0) __XenRackLiveBarEdits.clear(source.id);
             else __XenRackLiveBarEdits.publish(source.id, { plan }, front, back);
           }
-          let result = { plan, pcm: null, blob: null };
+          let result = /** @type {any} */ ({ plan, pcm: null, blob: null });
           if (!trim || engine.current)
             result = await __xenRackRenderBarEdit(
               decoded.current,

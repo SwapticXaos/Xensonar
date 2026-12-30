@@ -1,5 +1,5 @@
 /* XenSonar Wave Editor W01: deterministic offline DSP. No live-audio hooks. */
-(function installWaveDSP(global) {
+(function installWaveDSP(/** @type {any} */ global) {
   "use strict";
   function makeRegistry() {
     const p = (label, unit, min, max, value, neutral, log) => ({
@@ -15,12 +15,12 @@
       automateAllowed: true,
       smoothingMs: 5
     });
-    const frequency = () => p("Frequenz", "Hz", 20, 20000, 1000, null, true);
-    const q = () => p("Resonanz Q", "", 0.1, 30, 0.70710678118);
-    const wet = (value) => p("Effektanteil", "", 0, 1, value, 0);
-    const rate = () => p("LFO-Frequenz", "Hz", 0.01, 20, 0.5, null, true);
+    const frequency = () => p("Frequency", "Hz", 20, 20000, 1000, null, true);
+    const q = () => p("Resonance Q", "", 0.1, 30, 0.70710678118);
+    const wet = (value) => p("Wet Mix", "", 0, 1, value, 0);
+    const rate = () => p("LFO Rate", "Hz", 0.01, 20, 0.5, null, true);
     const slope = () =>
-      Object.assign(p("Flankensteilheit", "", 0, 3, 0, 0), {
+      Object.assign(p("Slope", "", 0, 3, 0, 0), {
         automateAllowed: false,
         step: 1,
         options: ["12 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct"]
@@ -35,135 +35,135 @@
     });
     return {
       gain: effect(
-        "Verstärkung",
-        "Lautstärke & Dynamik",
-        { gainDb: p("Verstärkung", "dB", -96, 36, 0, 0) },
-        "Pegelautomation in dB; 0 dB ist bitidentisch."
+        "Gain",
+        "Gain & Dynamics",
+        { gainDb: p("Gain", "dB", -96, 36, 0, 0) },
+        "Level automation in dB; 0 dB is bit-identical."
       ),
       fadeIn: effect(
-        "Einblenden",
-        "Lautstärke & Dynamik",
-        { curve: p("Kurvenexponent", "", 0.1, 8, 1) },
-        "Auswahl von null bis zum ursprünglichen Pegel."
+        "Fade In",
+        "Gain & Dynamics",
+        { curve: p("Curve Exponent", "", 0.1, 8, 1) },
+        "Selection from zero up to the original level."
       ),
       fadeOut: effect(
-        "Ausblenden",
-        "Lautstärke & Dynamik",
-        { curve: p("Kurvenexponent", "", 0.1, 8, 1) },
-        "Auswahl vom ursprünglichen Pegel bis null."
+        "Fade Out",
+        "Gain & Dynamics",
+        { curve: p("Curve Exponent", "", 0.1, 8, 1) },
+        "Selection from the original level down to zero."
       ),
       lowpass: effect(
-        "Tiefpass",
+        "Low-Pass Filter",
         "Filter & EQ",
         { frequency: frequency(), q: q(), slope: slope() },
-        "RBJ-Tiefpass mit wählbarer Flankensteilheit (12/24/36/48 dB/Okt., Butterworth-gestaffelt)."
+        "RBJ low-pass with selectable slope (12/24/36/48 dB/oct, Butterworth-cascaded)."
       ),
       highpass: effect(
-        "Hochpass",
+        "High-Pass Filter",
         "Filter & EQ",
         { frequency: frequency(), q: q(), slope: slope() },
-        "RBJ-Hochpass mit wählbarer Flankensteilheit (12/24/36/48 dB/Okt., Butterworth-gestaffelt)."
+        "RBJ high-pass with selectable slope (12/24/36/48 dB/oct, Butterworth-cascaded)."
       ),
       bandpass: effect(
-        "Bandpass",
+        "Band-Pass Filter",
         "Filter & EQ",
         { frequency: frequency(), q: q() },
-        "Bandpass mit konstantem Spitzenpegel."
+        "Band-pass with constant peak level."
       ),
       notch: effect(
-        "Kerbfilter",
+        "Notch Filter",
         "Filter & EQ",
         { frequency: frequency(), q: q() },
-        "Zweipolige Bandsperre."
+        "Two-pole band-stop."
       ),
       peaking: effect(
-        "Parametrischer EQ",
+        "Parametric EQ",
         "Filter & EQ",
-        { frequency: frequency(), q: q(), gainDb: p("Bandverstärkung", "dB", -36, 36, 0, 0) },
-        "Parametrisches Bell-Band; 0 dB ist bitidentisch."
+        { frequency: frequency(), q: q(), gainDb: p("Band Gain", "dB", -36, 36, 0, 0) },
+        "Parametric bell band; 0 dB is bit-identical."
       ),
       lowshelf: effect(
         "Low Shelf",
         "Filter & EQ",
-        { frequency: frequency(), q: q(), gainDb: p("Bandverstärkung", "dB", -36, 36, 0, 0) },
-        "Tiefen-Shelving; Q steuert den Übergang."
+        { frequency: frequency(), q: q(), gainDb: p("Band Gain", "dB", -36, 36, 0, 0) },
+        "Low shelf; Q controls the transition."
       ),
       highshelf: effect(
         "High Shelf",
         "Filter & EQ",
-        { frequency: frequency(), q: q(), gainDb: p("Bandverstärkung", "dB", -36, 36, 0, 0) },
-        "Höhen-Shelving; Q steuert den Übergang."
+        { frequency: frequency(), q: q(), gainDb: p("Band Gain", "dB", -36, 36, 0, 0) },
+        "High shelf; Q controls the transition."
       ),
       compressor: effect(
-        "Kompressor",
-        "Lautstärke & Dynamik",
+        "Compressor",
+        "Gain & Dynamics",
         {
-          thresholdDb: p("Schwelle", "dB", -72, 0, -18),
-          ratio: p("Verhältnis", ":1", 1, 30, 4, 1),
-          kneeDb: p("Knie", "dB", 0, 24, 6),
+          thresholdDb: p("Threshold", "dB", -72, 0, -18),
+          ratio: p("Ratio", ":1", 1, 30, 4, 1),
+          kneeDb: p("Knee", "dB", 0, 24, 6),
           attackMs: p("Attack", "ms", 0.1, 200, 10, null, true),
           releaseMs: p("Release", "ms", 5, 3000, 150, null, true),
-          makeupDb: p("Aufholverstärkung", "dB", -24, 24, 0, 0),
+          makeupDb: p("Makeup Gain", "dB", -24, 24, 0, 0),
           sidechainHpHz: Object.assign(p("Sidechain HPF", "Hz", 20, 500, 20, 20, true), {
             automateAllowed: false
           }),
           rmsBlend: p("Peak ↔ RMS", "", 0, 1, 0, 0),
           wet: wet(1)
         },
-        "Stereo-gekoppelter Peak/RMS-Kompressor mit weichem Knie, Sidechain-Hochpass und Parallel-Mix."
+        "Stereo-linked peak/RMS compressor with soft knee, sidechain high-pass and parallel mix."
       ),
       limiter: effect(
         "Lookahead-Limiter",
-        "Lautstärke & Dynamik",
+        "Gain & Dynamics",
         {
           ceilingDb: p("Ceiling", "dB", -24, 0, -1),
           releaseMs: p("Release", "ms", 5, 2000, 80, null, true),
-          lookaheadMs: Object.assign(p("Vorausschau", "ms", 0, 20, 3), { automateAllowed: false }),
+          lookaheadMs: Object.assign(p("Lookahead", "ms", 0, 20, 3), { automateAllowed: false }),
           truePeak: Object.assign(p("True Peak (4×)", "", 0, 1, 1), {
             automateAllowed: false,
             step: 1,
             options: ["Sample Peak", "True Peak (4×)"]
           })
         },
-        "Stereo-gekoppelter Lookahead-Limiter mit weicher Attack-Rampe und 4× True-Peak-Erkennung ohne Zeitverschiebung."
+        "Stereo-linked lookahead limiter with a soft attack ramp and 4× true-peak detection without time shift."
       ),
       gate: effect(
         "Gate / Expander",
-        "Lautstärke & Dynamik",
+        "Gain & Dynamics",
         {
-          thresholdDb: p("Schwelle", "dB", -96, -3, -45),
+          thresholdDb: p("Threshold", "dB", -96, -3, -45),
           hysteresisDb: p("Hysteresis", "dB", 0, 24, 4, 0),
           holdMs: p("Hold", "ms", 0, 1000, 25, 0),
           rangeDb: p("Range / Floor", "dB", -96, -6, -96),
-          ratio: p("Expansionsverhältnis", ":1", 1, 20, 4, 1),
+          ratio: p("Expansion Ratio", ":1", 1, 20, 4, 1),
           attackMs: p("Attack", "ms", 0.1, 200, 2, null, true),
           releaseMs: p("Release", "ms", 5, 3000, 120, null, true),
           sidechainHpHz: Object.assign(p("Sidechain HPF", "Hz", 20, 500, 20, 20, true), {
             automateAllowed: false
           })
         },
-        "Stereo-gekoppeltes Gate/Expander mit Hold, Hysterese, Range-Floor und Sidechain-Hochpass."
+        "Stereo-linked gate/expander with hold, hysteresis, range floor and sidechain high-pass."
       ),
       delay: effect(
         "Delay / Echo",
-        "Delay & Raum",
+        "Delay & Space",
         {
-          delayMs: p("Delayzeit", "ms", 1, 2000, 250, null, true),
-          feedback: p("Rückkopplung", "", -0.95, 0.95, 0.35),
+          delayMs: p("Delay Time", "ms", 1, 2000, 250, null, true),
+          feedback: p("Feedback", "", -0.95, 0.95, 0.35),
           pingPong: p("Ping-Pong", "", 0, 1, 0, 0),
           toneHz: p("Feedback High-Cut", "Hz", 500, 20000, 12000, null, true),
           lowCutHz: p("Feedback Low-Cut", "Hz", 20, 1000, 60, null, true),
           stereoSpread: p("Stereo Offset", "", -0.5, 0.5, 0, 0),
           wet: wet(0.3)
         },
-        "Kubisch interpoliertes Stereo-/Ping-Pong-Delay mit Feedback-Filter und expliziter Tail-Behandlung."
+        "Cubically interpolated stereo/ping-pong delay with feedback filter and explicit tail handling."
       ),
       reverb: effect(
-        "Algorithmischer Hall",
-        "Delay & Raum",
+        "Reverb",
+        "Delay & Space",
         {
-          roomSize: p("Raumgröße", "", 0, 1, 0.65),
-          damping: p("Höhendämpfung", "", 0, 0.95, 0.45),
+          roomSize: p("Room Size", "", 0, 1, 0.65),
+          damping: p("High-Frequency Damping", "", 0, 0.95, 0.45),
           preDelayMs: Object.assign(p("Pre-Delay", "ms", 0, 250, 12, 0), {
             automateAllowed: false
           }),
@@ -174,7 +174,7 @@
           width: p("Stereo Width", "", 0, 1.5, 1, 1),
           wet: wet(0.25)
         },
-        "8-liniger modulierter Hadamard-FDN-Hall mit Eingangs-Diffusion, Pre-Delay, Low-Cut und Stereobreite."
+        "8-line modulated Hadamard FDN reverb with input diffusion, pre-delay, low cut and stereo width."
       ),
       phaser: effect(
         "Phaser",
@@ -187,63 +187,63 @@
           }),
           centerHz: p("Center Freq", "Hz", 80, 4000, 700, null, true),
           rateHz: rate(),
-          depth: p("Modulationstiefe", "", 0, 1, 0.65),
-          feedback: p("Rückkopplung", "", -0.9, 0.9, 0.25),
+          depth: p("Modulation Depth", "", 0, 1, 0.65),
+          feedback: p("Feedback", "", -0.9, 0.9, 0.25),
           stereoPhase: p("Stereo Phase", "°", 0, 180, 90, 0),
           wet: wet(0.5)
         },
-        "Wählbare 2–12 Allpass-Stufen mit Mittenfrequenz, Stereo-Phasenversatz und sanfter Feedback-Sättigung."
+        "Selectable 2–12 all-pass stages with center frequency, stereo phase offset and gentle feedback saturation."
       ),
       flanger: effect(
         "Flanger",
         "Modulation",
         {
           rateHz: rate(),
-          depthMs: p("Modulationstiefe", "ms", 0, 8, 2),
-          delayMs: p("Basisdelay", "ms", 0.2, 15, 3),
-          feedback: p("Rückkopplung", "", -0.9, 0.9, 0.4),
+          depthMs: p("Modulation Depth", "ms", 0, 8, 2),
+          delayMs: p("Base Delay", "ms", 0.2, 15, 3),
+          feedback: p("Feedback", "", -0.9, 0.9, 0.4),
           wet: wet(0.5)
         },
-        "Kubisch interpoliertes moduliertes Delay mit Stereo-LFO-Offset und Feedback-Hochpass."
+        "Cubically interpolated modulated delay with stereo LFO offset and feedback high-pass."
       ),
       chorus: effect(
         "Chorus",
         "Modulation",
         {
           rateHz: rate(),
-          depthMs: p("Modulationstiefe", "ms", 0, 15, 5),
-          delayMs: p("Basisdelay", "ms", 5, 40, 18),
-          feedback: p("Rückkopplung", "", -0.7, 0.7, 0.1),
+          depthMs: p("Modulation Depth", "ms", 0, 15, 5),
+          delayMs: p("Base Delay", "ms", 5, 40, 18),
+          feedback: p("Feedback", "", -0.7, 0.7, 0.1),
           wet: wet(0.35)
         },
-        "Vier phasenversetzte, kubisch interpolierte Stimmen je Kanal mit weicher Stereo-Breite."
+        "Four phase-shifted, cubically interpolated voices per channel with soft stereo width."
       ),
       tremolo: effect(
         "Tremolo",
         "Modulation",
         {
           rateHz: rate(),
-          depth: p("Modulationstiefe", "", 0, 1, 0.5, 0),
+          depth: p("Modulation Depth", "", 0, 1, 0.5, 0),
           shape: p("LFO Shape (Sine ↔ Tri ↔ Chop)", "", 0, 1, 0, 0),
           stereoPhase: p("Stereo Phase", "°", 0, 180, 0, 0)
         },
-        "Amplitudenmodulation mit stufenloser LFO-Form (Sinus ↔ Dreieck ↔ Chop) und Stereo-Phasenversatz."
+        "Amplitude modulation with a continuous LFO shape (sine ↔ triangle ↔ chop) and stereo phase offset."
       ),
       pan: effect(
         "Stereo-Balance",
-        "Stereo & Kanäle",
+        "Stereo & Channels",
         { pan: p("Balance", "", -1, 1, 0, 0) },
-        "Mitte ist unverändert; Links/Rechts dämpft den gegenüberliegenden Kanal. Mono bleibt mono."
+        "The center is unchanged; left/right attenuates the opposite channel. Mono stays mono."
       ),
       width: effect(
-        "Stereobreite",
-        "Stereo & Kanäle",
-        { width: p("Stereobreite", "", 0, 3, 1, 1) },
-        "Mid bleibt konstant, Side wird skaliert; 1 ist bitidentisch. Mono bleibt mono."
+        "Stereo Width",
+        "Stereo & Channels",
+        { width: p("Stereo Width", "", 0, 3, 1, 1) },
+        "Mid stays constant, side is scaled; 1 is bit-identical. Mono stays mono."
       ),
       distortion: effect(
-        "Sättigung / Distortion",
-        "Lautstärke & Dynamik",
+        "Saturation / Distortion",
+        "Gain & Dynamics",
         {
           mode: Object.assign(p("Character", "", 0, 2, 0), {
             automateAllowed: false,
@@ -254,33 +254,33 @@
           tone: p("Tone", "", 0, 1, 0.8),
           wet: wet(0.5)
         },
-        "4× Windowed-Sinc-oversampelte Sättigung mit Soft-, Tape- und Tube-Charakter, Tone-Filter und DC-Blocker."
+        "4× windowed-sinc oversampled saturation with soft, tape and tube character, tone filter and DC blocker."
       ),
       overdrive: effect(
         "Overdrive · Soft Diode",
-        "Verzerrung & Amp",
+        "Distortion & Amp",
         {
           driveDb: p("Drive", "dB", 0, 40, 14, 0),
           tone: p("Tone", "", 0, 1, 0.5),
           outputDb: p("Output", "dB", -24, 12, 0, 0),
           wet: wet(1)
         },
-        "Frequenzgeformter asymmetrischer Softclip: warm, anschlagdynamisch, 4× Oversampling plus FIR-Rückfilterung."
+        "Frequency-shaped asymmetric soft clip: warm, touch-sensitive, 4× oversampling plus FIR filtering on the way back."
       ),
       hardDistortion: effect(
         "Distortion · Hard Clip",
-        "Verzerrung & Amp",
+        "Distortion & Amp",
         {
           driveDb: p("Drive", "dB", 0, 42, 19, 0),
           tone: p("Tone", "", 0, 1, 0.6),
           outputDb: p("Output", "dB", -24, 12, -3, 0),
           wet: wet(1)
         },
-        "Asymmetrische harte Begrenzung mit dichter Obertonstruktur, Pre-/Postfilter und 8×-Antialiasing."
+        "Asymmetric hard clipping with a dense overtone structure, pre/post filter and 8× anti-aliasing."
       ),
       fuzz: effect(
         "Fuzz · Dynamic Bias",
-        "Verzerrung & Amp",
+        "Distortion & Amp",
         {
           driveDb: p("Drive", "dB", 0, 42, 24, 0),
           tone: p("Tone", "", 0, 1, 0.65),
@@ -288,11 +288,11 @@
           outputDb: p("Output", "dB", -24, 12, -3, 0),
           wet: wet(1)
         },
-        "Dynamischer Arbeitspunkt, hochverstärkte Begrenzung und einstellbares Gate: rauer Transistor-Fuzz-Charakter."
+        "Dynamic operating point, high-gain clipping and an adjustable gate: rough transistor fuzz character."
       ),
       ampCrunch: effect(
         "Amp Crunch · Cascaded",
-        "Verzerrung & Amp",
+        "Distortion & Amp",
         {
           driveDb: p("Drive", "dB", 0, 42, 16, 0),
           tone: p("Tone", "", 0, 1, 0.5),
@@ -300,7 +300,7 @@
           outputDb: p("Output", "dB", -24, 12, -1, 0),
           wet: wet(1)
         },
-        "Kaskadierte asymmetrische Sättigungsstufen, Eingangshochpass und Ausgangstonfilter, mit 4×-Antialiasing."
+        "Cascaded asymmetric saturation stages, input high-pass and output tone filter, with 4× anti-aliasing."
       ),
       /* FX-PALETTE-01 (from the Live Room's Collective Memory and Schwarmdeuter, rebuilt as offline DSP; see docs/REVIEW_LIVE_FX_2026-11-25.md) */
       tuningResonator: effect(
@@ -369,7 +369,7 @@
           tone: p("Tone", "", 0, 1, 0.75),
           wet: wet(1)
         },
-        "4× Windowed-Sinc-oversampelter Wavefolder mit Post-Tone-Filter und DC-Blocker: statt Clipping faltet sich die Welle glockig-metallisch zurück."
+        "4× windowed-sinc oversampled wavefolder with post tone filter and DC blocker: instead of clipping, the wave folds back with a bell-like, metallic sound."
       ),
       /* WAVE-REPAIR-01: restoration, enhancement and character effects (DSP in 015c-xen-wave-repair-w01.js, same worker) */
       declick: effect(
@@ -585,7 +585,7 @@
       ),
       autoPan: effect(
         "Auto-Pan",
-        "Stereo & Kanäle",
+        "Stereo & Channels",
         {
           rateHz: rate(),
           depth: p("Depth", "", 0, 1, 0.7, 0),
@@ -595,7 +595,7 @@
       ),
       channelUtility: effect(
         "Channel Utility",
-        "Stereo & Kanäle",
+        "Stereo & Channels",
         {
           mode: Object.assign(p("Operation", "", 0, 8, 0), {
             automateAllowed: false,
@@ -706,19 +706,20 @@
     function selectedIndices(node, count) {
       if (node.channels === "L") return [0];
       if (node.channels === "R") {
-        if (count < 2) fail("Rechter Kanal ist in dieser Monoquelle nicht vorhanden.");
+        if (count < 2) fail("This mono source has no right channel.");
         return [1];
       }
       return Array.from({ length: count }, (_, i) => i);
     }
     function prepare(node) {
       const spec = registry[node.type];
-      if (!spec) fail("Unbekannter Effekt: " + node.type);
+      if (!spec) fail("Unknown effect: " + node.type);
       const params = {},
         automation = {};
       let rawParams = node.params || {},
         rawAuto = node.automation || {};
       if (node.type === "multibandCompressor") {
+        /** Old name and the three band values it stands for. @type {[legacy: string, targets: string[]][]} */
         const aliases = [
           ["ratio", ["lowRatio", "midRatio", "highRatio"]],
           ["attackMs", ["lowAttackMs", "midAttackMs", "highAttackMs"]],
@@ -745,10 +746,10 @@
         }
       }
       Object.keys(rawParams).forEach((k) => {
-        if (!spec.params[k]) fail("Unbekannter Parameter: " + node.type + "." + k);
+        if (!spec.params[k]) fail("Unknown parameter: " + node.type + "." + k);
       });
       Object.keys(rawAuto).forEach((k) => {
-        if (!spec.params[k]) fail("Unbekannte Automationsspur: " + node.type + "." + k);
+        if (!spec.params[k]) fail("Unknown automation lane: " + node.type + "." + k);
       });
       for (const key of Object.keys(spec.params)) {
         const desc = spec.params[key],
@@ -758,10 +759,10 @@
         const lane = rawAuto[key];
         if (!lane) continue;
         if (!desc.automateAllowed && lane.points && lane.points.length)
-          fail("Parameter ist pro Render fest: " + key);
-        if (!Array.isArray(lane.points)) fail("Automation benötigt points: " + key);
+          fail("Parameter is fixed for each render: " + key);
+        if (!Array.isArray(lane.points)) fail("Automation needs points: " + key);
         if (lane.interpolation && !["linear", "hold"].includes(lane.interpolation))
-          fail("Unbekannte Automationsinterpolation.");
+          fail("Unknown automation interpolation.");
         const sorted = lane.points
           .map((point) => {
             if (
@@ -769,7 +770,7 @@
               point.frame < 0 ||
               !Number.isFinite(point.value)
             )
-              fail("Ungültiger Automationspunkt: " + key);
+              fail("Invalid automation point: " + key);
             return { frame: point.frame, value: clamp(point.value, desc.min, desc.max) };
           })
           .sort((a, b) => a.frame - b.frame);
@@ -984,7 +985,7 @@
     }
     // State belongs to each processed channel; a warm-up pass may seed it
     // from untouched *preceding* audio. The warm-up audio is never committed.
-    function processFilter(data, node, ev, start, initialStates) {
+    function processFilter(/** @type {Float32Array[]} */ data, node, ev, start, initialStates) {
       const stages = filterStageCount(node);
       const states = initialStates || Array.from({ length: stages }, () => data.map(() => [0, 0]));
       const n = data[0].length;
@@ -1071,7 +1072,7 @@
     // The render buffer normally starts exactly at the purple range boundary.
     // Warm-up the seven stateful Biquads using a bounded preceding input window
     // (with absolute-frame automation) so they do not start at a false zero.
-    function processSelectionFilter(data, node, ev, start, indices, channels, serialContext) {
+    function processSelectionFilter(/** @type {Float32Array[]} */ data, node, ev, start, indices, channels, serialContext) {
       const length = data[0].length;
       const stages = filterStageCount(node);
       const minFreq = Math.max(20, Math.min(...bounds(node, "frequency")));
@@ -1132,7 +1133,7 @@
           blendAt(at, i / transition);
         }
     }
-    function dynamics(data, node, ev, start) {
+    function dynamics(/** @type {Float32Array[]} */ data, node, ev, start) {
       const n = data[0].length;
       if (node.type === "limiter") {
         const look = Math.max(0, Math.round((bounds(node, "lookaheadMs")[1] * sampleRate) / 1000));
@@ -1204,8 +1205,8 @@
         isGate = node.type === "gate";
       const scHz = isComp || isGate ? node.params.sidechainHpHz || 20 : 20;
       const useScHp = (isComp || isGate) && scHz > 20.5;
-      const scCoeff = useScHp ? biquad("highpass", scHz, Math.SQRT1_2, 0) : null;
-      const scState = useScHp ? data.map(() => [0, 0]) : null;
+      const scCoeff = /** @type {number[]} */ (useScHp ? biquad("highpass", scHz, Math.SQRT1_2, 0) : null);
+      const scState = /** @type {number[][]} */ (useScHp ? data.map(() => [0, 0]) : null);
       const rmsAlpha = 1 - Math.exp(-1 / (sampleRate * 0.015));
       let gain = 1,
         envelope = 0,
@@ -1301,7 +1302,7 @@
         }
       }
     }
-    function cubicRead(buffer, position) {
+    function cubicRead(/** @type {Float64Array} */ buffer, position) {
       const n = buffer.length;
       position = ((position % n) + n) % n;
       const i1 = Math.floor(position),
@@ -1318,7 +1319,7 @@
       const c3 = 1.5 * (y1 - y2) + 0.5 * (y3 - y0);
       return y1 + t * (c1 + t * (c2 + t * c3));
     }
-    function delay(data, node, ev, start) {
+    function delay(/** @type {Float32Array[]} */ data, node, ev, start) {
       const n = data[0].length,
         mod = node.type !== "delay",
         chorus = node.type === "chorus",
@@ -1436,7 +1437,7 @@
         }
       }
     }
-    function reverb(data, node, ev, start) {
+    function reverb(/** @type {Float32Array[]} */ data, node, ev, start) {
       // 8-line modulated Hadamard FDN Hall: pre-delay -> input low-cut -> 2x input allpass diffusion
       // -> 8 mutually-prime modulated delay lines mixed by orthogonal 8x8 Walsh-Hadamard matrix -> stereo tap & width.
       const n = data[0].length,
@@ -1608,7 +1609,7 @@
       }
     }
     const PHASER_STAGES = [2, 4, 6, 8, 12];
-    function phaser(data, node, ev, start) {
+    function phaser(/** @type {Float32Array[]} */ data, node, ev, start) {
       const stages = PHASER_STAGES[Math.round(clamp(node.params.stages ?? 2, 0, 4))] || 6;
       const spread = new Float64Array(stages);
       for (let st = 0; st < stages; st++) spread[st] = Math.pow(1.42, st - (stages - 1) * 0.5);
@@ -1690,6 +1691,7 @@
     const distortionFIR4 = distortionFIR(4),
       distortionFIR8 = distortionFIR(8);
     function buildSincPhases(factor) {
+      /** @type {any[]} */
       const phases = [null];
       for (let q = 1; q < factor; q++) {
         const weights = new Float64Array(25),
@@ -1712,7 +1714,7 @@
     }
     const sincPhases4 = buildSincPhases(4),
       sincPhases8 = buildSincPhases(8);
-    function processGuitarDistortion(data, node, ev, start) {
+    function processGuitarDistortion(/** @type {Float32Array[]} */ data, node, ev, start) {
       const factor = node.type === "hardDistortion" || node.type === "fuzz" ? 8 : 4;
       const taps = factor === 8 ? distortionFIR8 : distortionFIR4;
       const phases = factor === 8 ? sincPhases8 : sincPhases4;
@@ -1854,10 +1856,10 @@
     }
     /* FX-PALETTE-01 · Tuning Resonator / Harmonic Memory (from Collective Memory): resonators on a pitch set over a root that is found in the
        audio itself (harmonic-sum on an averaged spectrum) or typed. Offline: the "memory" is the whole selection, not a guess per second. */
-    function fftMag(re) {
+    function fftMag(/** @type {Float64Array} */ re) {
       return globalThis.__XenFFT.fftMag(re);
     }
-    function detectRootHz(data, length) {
+    function detectRootHz(/** @type {Float32Array[]} */ data, length) {
       const N = 8192;
       if (length < N / 2) return 110;
       const frames = Math.max(1, Math.min(48, Math.floor(length / N))),
@@ -1913,7 +1915,7 @@
           add(f);
         }
       } else {
-        for (let o = -8; o <= 10; o++) for (const r of lists[set]) add(root * r * Math.pow(2, o));
+        for (let o = -8; o <= 10; o++) for (const r of /** @type {number[]} */ (lists[set])) add(root * r * Math.pow(2, o));
       }
       out.sort((a, b) => a - b);
       const MAX = 96;
@@ -1935,7 +1937,7 @@
       for (let i = 0; i < MAX; i++) thin.push(out[Math.floor(i * step)]);
       return thin;
     }
-    function tuningResonator(data, node, ev, start, length) {
+    function tuningResonator(/** @type {Float32Array[]} */ data, node, ev, start, length) {
       const set = Math.round(clamp(node.params.set, 0, 5)),
         root = node.params.rootHz > 0 ? node.params.rootHz : detectRootHz(data, length),
         high = Math.max(node.params.lowHz * 1.01, node.params.highHz);
@@ -2020,7 +2022,7 @@
       { q: 6, spread: 1.1, shimmer: 0.74, bright: 0.78, fb: 0.22, stereo: 0.56, under: 0.18 },
       { q: 14, spread: 1.86, shimmer: 2.15, bright: 1.32, fb: 0.48, stereo: 1, under: 0.38 }
     ];
-    function materialResonator(data, node, ev, start, length) {
+    function materialResonator(/** @type {Float32Array[]} */ data, node, ev, start, length) {
       const M = MATERIALS[Math.round(clamp(node.params.material, 0, 5))],
         n = data[0].length,
         B = 128,
@@ -2065,7 +2067,7 @@
         fS = 0,
         cS = 1000,
         prevR = 0;
-      const run = (co, s, o, x) => {
+      const run = (co, /** @type {Float64Array} */ s, o, x) => {
         const y = co[0] * x + co[1] * s[o] + co[2] * s[o + 1] - co[3] * s[o + 2] - co[4] * s[o + 3];
         s[o + 1] = s[o];
         s[o] = x;
@@ -2157,7 +2159,7 @@
       return tri + (sq - tri) * t;
     }
     /* FX-PALETTE-01 · Wavefolder (4x polyphase windowed-sinc oversampling + 65-tap FIR decimation + post-tone + DC blocker) */
-    function wavefolder(data, node, ev, start) {
+    function wavefolder(/** @type {Float32Array[]} */ data, node, ev, start) {
       const factor = 4,
         taps = distortionFIR4,
         phases = sincPhases4,
@@ -2229,7 +2231,7 @@
       }
     }
     /* Upgraded Saturation (4x polyphase windowed-sinc oversampling + Soft / Tape / Tube character + post-tone + DC blocker) */
-    function processSaturation(data, node, ev, start) {
+    function processSaturation(/** @type {Float32Array[]} */ data, node, ev, start) {
       const mode = Math.round(clamp(node.params.mode ?? 0, 0, 2));
       const factor = 4,
         taps = distortionFIR4,
@@ -2313,7 +2315,7 @@
       }
     }
     function processSimple(
-      data,
+      /** @type {Float32Array[]} */ data,
       node,
       ev,
       start,
@@ -2386,7 +2388,7 @@
       "vibrato",
       "autoPan"
     ]);
-    function blendSelectionEdges(data, drySource, start, selectionLength, totalFrames, tail) {
+    function blendSelectionEdges(/** @type {Float32Array[]} */ data, drySource, start, selectionLength, totalFrames, tail) {
       if (selectionLength < 8) return;
       const leftSeam = start > 0,
         rightSeam = tail === 0 && start + selectionLength < totalFrames;
@@ -2423,7 +2425,7 @@
         for (let i = 0; i < channel.length; i++) {
           const value = channel[i];
           if (!Number.isFinite(value))
-            fail("DSP erzeugte nicht endliche Samples; Ergebnis wird verworfen.");
+            fail("The DSP produced non-finite samples; the result is discarded.");
           peak = Math.max(peak, Math.abs(value));
           sum += value * value;
           if (Math.abs(value) > 1) clippedCount++;
@@ -2499,7 +2501,7 @@
           start + size > 268435456
         )
           fail(
-            "Serielle Effektkette überschreitet das W01-Arbeitsspeicherlimit (512 MiB temporäre DSP-Daten). Bitte kleineren Bereich bearbeiten."
+            "The serial effect chain exceeds the W01 working memory limit (512 MiB of temporary DSP data). Please edit a smaller range."
           );
         const data = indices.map((c) => {
           const result = new Float32Array(size);
@@ -2653,7 +2655,7 @@
           size * indices.length * 4 + (node.type === "limiter" ? length * 20 : 0);
         if (scratchBytes > 512 * 1024 * 1024)
           fail(
-            "Effektauswahl überschreitet das W01-Arbeitsspeicherlimit (512 MiB temporäre DSP-Daten). Bitte kleineren Bereich bearbeiten."
+            "The effect selection exceeds the W01 working memory limit (512 MiB of temporary DSP data). Please edit a smaller range."
           );
         const data = indices.map((c) => {
           const result = new Float32Array(size);
@@ -2766,7 +2768,7 @@
   let workerURL = null,
     serial = 0;
   function abortError(message) {
-    const error = new Error(message || "Render abgebrochen.");
+    const error = new Error(message || "Render cancelled.");
     error.name = "AbortError";
     return error;
   }
@@ -2779,7 +2781,7 @@
       range.end < range.start ||
       range.end > frames
     )
-      throw new RangeError("Ungültiger Framebereich.");
+      throw new RangeError("Invalid frame range.");
   }
   /* FX-NET-01 · graph effects: devices of other rooms (Psy Lab worklet, Multitrack Web Audio buses) rendered offline on the main thread with the SAME
      selection / tail / write-back rules as the worker effects (selection replaced, tail overlaid or extending the document, 20 ms tail fade). */
@@ -2795,7 +2797,7 @@
     const Off = OfflineCtx();
     if (!Off) throw new Error("This browser has no OfflineAudioContext.");
     const n = chs[0].length,
-      ctx = new Off(2, n, sr),
+      /** @type {OfflineAudioContext} */ ctx = new Off(2, n, sr),
       buf = ctx.createBuffer(2, n, sr);
     buf.copyToChannel(chs[0], 0);
     buf.copyToChannel(chs[1] || chs[0], 1);
@@ -2803,7 +2805,7 @@
     src.buffer = buf;
     await build(ctx, src, ctx.destination);
     src.start(0);
-    const out = await ctx.startRendering();
+    const /** @type {AudioBuffer} */ out = await ctx.startRendering();
     return chs.map((_, c) => new Float32Array(out.getChannelData(chs.length === 1 ? 0 : c)));
   }
   const GRAPH = Object.freeze({
@@ -2837,7 +2839,7 @@
       run(chs, sr, v) {
         const m = lazyRoom("multitrack")?.NodeFx;
         if (!m) throw new Error("The Multitrack devices are not available.");
-        return renderNodeGraph(chs, sr, (ctx, src, dest) => {
+        return renderNodeGraph(chs, sr, (/** @type {BaseAudioContext} */ ctx, src, dest) => {
           const dry = ctx.createGain(),
             wet = ctx.createGain();
           dry.gain.value = 1 - v.wet;
@@ -3105,38 +3107,38 @@
     return new Promise((resolve, reject) => {
       let job;
       try {
-        if (!request || typeof request !== "object") throw new TypeError("Renderauftrag fehlt.");
+        if (!request || typeof request !== "object") throw new TypeError("Render job is missing.");
         if (
           !Number.isFinite(request.sampleRate) ||
           request.sampleRate < 8000 ||
           request.sampleRate > 384000
         )
-          throw new RangeError("Sample-Rate außerhalb 8000–384000 Hz.");
+          throw new RangeError("Sample rate outside 8000–384000 Hz.");
         if (
           !Array.isArray(request.channels) ||
           request.channels.length < 1 ||
           request.channels.length > 2
         )
-          throw new TypeError("W01 benötigt ein oder zwei PCM-Kanäle.");
+          throw new TypeError("W01 needs one or two PCM channels.");
         const frames = request.channels[0].length;
         request.channels.forEach((channel) => {
           if (!(channel instanceof Float32Array) || channel.length !== frames)
-            throw new TypeError("PCM-Kanäle müssen gleich lange Float32Arrays sein.");
+            throw new TypeError("PCM channels must be Float32Arrays of equal length.");
         });
         const maxPcmMiB = global.__XenDesktop?.isDesktop ? 1024 : 512;
         if (frames * request.channels.length * 4 > maxPcmMiB * 1024 * 1024)
           throw new RangeError(
-            "Projekt überschreitet das W01-Renderlimit von " + maxPcmMiB + " MiB PCM."
+            "The project exceeds the W01 render limit of " + maxPcmMiB + " MiB PCM."
           );
         validateRange(request.range, frames);
-        if (!Array.isArray(request.nodes)) throw new TypeError("Effektkette muss ein Array sein.");
+        if (!Array.isArray(request.nodes)) throw new TypeError("The effect chain must be an array.");
         if (!["truncate", "overlay", "extend"].includes(request.tailMode || "truncate"))
-          throw new TypeError("Unbekannter Tail-Modus.");
+          throw new TypeError("Unknown tail mode.");
         request.nodes.forEach((node) => {
-          if (!node || typeof node !== "object") throw new TypeError("Ungültiger Effektknoten.");
+          if (!node || typeof node !== "object") throw new TypeError("Invalid effect node.");
           if (node.targetRange) validateRange(node.targetRange, frames);
           if (node.channels !== undefined && !["all", "L", "R"].includes(node.channels))
-            throw new TypeError("Ungültige Kanalauswahl.");
+            throw new TypeError("Invalid channel selection.");
         });
         if (options.signal && options.signal.aborted) throw abortError();
         if (
@@ -3146,7 +3148,7 @@
           !global.URL.createObjectURL
         )
           throw new Error(
-            "Dieser Browser unterstützt keine lokalen Blob-Worker. DSP ist nicht im Audio-Hotpath verfügbar."
+            "This browser does not support local blob workers. The DSP is not available in the audio hot path."
           );
         job = {
           jobId: request.jobId === undefined ? "w01-" + ++serial : request.jobId,
@@ -3162,7 +3164,7 @@
         reject(error);
         return;
       }
-      if (jobs.has(job.jobId)) jobs.get(job.jobId).cancel("Gleichnamiger Renderauftrag ersetzt.");
+      if (jobs.has(job.jobId)) jobs.get(job.jobId).cancel("Replaced by a render job with the same name.");
       if (!workerURL) {
         const desktopPrelude = global.__XenDesktop?.isDesktop
           ? "globalThis.__xenDesktopHiRes=true;\n"
@@ -3240,7 +3242,7 @@
         } else if (message.kind === "result") finish(null, message.result);
       };
       worker.onerror = (event) =>
-        finish(new Error(event.message || "DSP-Worker konnte nicht ausgeführt werden."));
+        finish(new Error(event.message || "The DSP worker could not be run."));
       try {
         worker.postMessage(
           job,

@@ -126,7 +126,7 @@ b++;
 }
 events.push({ start: first * block, end: Math.min(length, b * block), energy });
 }
-const chosen = events.reduce((best, event) => !best || event.energy > best.energy ? event : best, null);
+const chosen = events.reduce((/** @type {any} */ best, event) => !best || event.energy > best.energy ? event : best, null);
 if (!chosen)
 throw new Error("The donor selection contains no continuous sound body.");
 return { start: start + chosen.start, length: chosen.end - chosen.start, count: events.length };
@@ -238,7 +238,7 @@ sum += w;
 cachedHannSize = windowSize;
 cachedHannSum = sum;
 }
-const windowValues = cachedHannValues;
+const windowValues = /** @type {Float64Array} */ (cachedHannValues);
 const windowSum = cachedHannSum;
 let mean = 0;
 for (let i = 0; i < windowSize; i++)

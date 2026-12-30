@@ -44,8 +44,8 @@ Layer 4 · Spectral Paint, Multi-Layer Morph & Material Graph
   ├─ src/post-oct/015d-xen-wave-spaint-donor-and-partials-w01.js -> Rhythm grid, Extract/Donor brush, Partials editor
   ├─ src/post-oct/015d-xen-wave-spaint-stamps-and-render-w01.js  -> Stamp library, Perspective Warp, Loupe, Render/Morph engine
   ├─ src/post-oct/015d-xen-wave-spaint-strokes-and-overlay-w01.js-> Strokes, Undo/Redo/Apply, Spectrogram overlay
-  ├─ src/post-oct/015d-xen-wave-spaint-cursor-and-layers-w01.js  -> Fast-sprite/Chaos-Star cursors, Layer bridge, __XenSpectralPaint
-  └─ src/post-oct/015d-xen-wave-spaint-layers-ui-w01.js  -> Layers Dock UI
+  ├─ src/post-oct/015d-xen-wave-spaint-layers-ui-w01.js  -> Layers dock, material recipe library, clip auto-draft
+  └─ src/post-oct/015d-xen-wave-spaint-cursor-and-layers-w01.js  -> Fast-sprite/Chaos-Star cursors, Layer bridge, __XenSpectralPaint
 ```
 
 ---

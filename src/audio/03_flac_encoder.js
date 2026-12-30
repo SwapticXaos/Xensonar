@@ -7,7 +7,7 @@ function f319FlacWorkerEntry() {
   let minFrame = Infinity, maxFrame = 0, nextSeek = 0, seekPoints = [], md5, rateCode = 10, rateExtra = [];
   const BLOCK = 4096;
   function crc8(b) { let c = 0; for (const v of b) { c ^= v; for(let j=0;j<8;j++) c = c & 128 ? ((c<<1)^7)&255 : (c<<1)&255; } return c; }
-  function crc16(b) {let c=0; for(const v of b){c ^= v<<8; for(let j=0;j<8;j++)c=c&32768?((c<<1)^0x8005)&65535:(c<<1)&65535;}return c;}
+  function crc16(/** @type {Uint8Array} */ b) {let c=0; for(const v of b){c ^= v<<8; for(let j=0;j<8;j++)c=c&32768?((c<<1)^0x8005)&65535:(c<<1)&65535;}return c;}
   function numberBytes(n) {
     if(n < 128)return [n];
     let len = 2;
@@ -24,7 +24,7 @@ function f319FlacWorkerEntry() {
     finish(){if(this.n){this.o.push(this.acc<<(8-this.n));this.acc=0;this.n=0;}return Uint8Array.from(this.o);}
   }
   const zig=v=>v<0 ? -2*v-1:2*v;
-  function residual(data,i,order){
+  function residual(/** @type {Int32Array} */ data,i,order){
     const a=data[i], b=data[i-1], c=data[i-2], d=data[i-3], e=data[i-4];
     if(order===0)return a;
     if(order===1)return a-b;
@@ -32,7 +32,7 @@ function f319FlacWorkerEntry() {
     if(order===3)return a-3*b+3*c-d;
     return a-4*b+6*c-4*d+e;
   }
-  function describe(data) {
+  function describe(/** @type {Int32Array} */ data) {
     const length=data.length, first=data[0];
     let constant=true;for(let i=1;i<length;i++){if(data[i]!==first){constant=false;break;}}
     if(constant)return {kind:'const',value:first};
@@ -53,7 +53,7 @@ function f319FlacWorkerEntry() {
     }
     return best;
   }
-  function subframe(writer,data) {
+  function subframe(writer,/** @type {Int32Array} */ data) {
     const best=describe(data),mask=bitsPerSample===24?0xffffff:0xffff;
     if(best.kind==='const'){
       writer.put(0,1);writer.put(0,6);writer.put(0,1);writer.put(best.value&mask,bitsPerSample);return;
@@ -78,7 +78,7 @@ function f319FlacWorkerEntry() {
   const md5Shifts=[[7,12,17,22],[5,9,14,20],[4,11,16,23],[6,10,15,21]];
   class PCMHash {
     constructor(){this.state=new Int32Array([0x67452301,0xefcdab89,0x98badcfe,0x10325476]);this.tail=new Uint8Array(64);this.word=new Int32Array(16);this.used=0;this.bytes=0;}
-    block(bytes){
+    block(/** @type {Uint8Array} */ bytes){
       const word=this.word;
       for(let i=0;i<16;i++){const j=i*4;word[i]=bytes[j]|(bytes[j+1]<<8)|(bytes[j+2]<<16)|(bytes[j+3]<<24);}
       let [a,b,c,d]=this.state;
@@ -114,7 +114,7 @@ function f319FlacWorkerEntry() {
     else if(value%10===0&&value/10<=65535){rateCode=14;rateExtra=[(value/10)>>8,(value/10)&255];}
     else throw Error("Sample rate not supported for compatible FLAC export.");
   }
-  function frame(left,right) {
+  function frame(/** @type {Int32Array} */ left,/** @type {Int32Array} */ right) {
     const len=left.length,blockCode=len===BLOCK?12:len<=256?6:7;
     const blockExtra=blockCode===12?[]:blockCode===6?[len-1]:[((len-1)>>8)&255,(len-1)&255];
     const head=[255,248,(blockCode<<4)|rateCode,bitsPerSample===24?0x1c:0x18,...numberBytes(frameIndex++),...blockExtra,...rateExtra];
@@ -149,7 +149,7 @@ function f319FlacWorkerEntry() {
   // One encoder output message per PCM request, not 16 frame messages.
   // This also enforces transport backpressure through the parent request/ACK.
   let encodedBatch=[],encodedBatchBytes=0;
-  function send(bytes){encodedBatch.push(bytes);encodedBatchBytes+=bytes.byteLength;}
+  function send(/** @type {Uint8Array} */ bytes){encodedBatch.push(bytes);encodedBatchBytes+=bytes.byteLength;}
   function flushOutput(){
     if(!encodedBatchBytes)return;
     const bytes=new Uint8Array(encodedBatchBytes);let at=0;
@@ -203,7 +203,7 @@ function f319FlacWorkerEntry() {
   };
 }
 
-async function __xenTryNativeFlacEncode(left, right, sampleRate, bitsPerSample, strictLevels, acousticPlan, onProgress) {
+async function __xenTryNativeFlacEncode(/** @type {Float32Array} */ left, /** @type {Float32Array} */ right, sampleRate, bitsPerSample, strictLevels, acousticPlan, onProgress) {
   if (!globalThis.__XenDesktop?.isDesktop || typeof globalThis.fetch !== 'function') return null;
   const tok = globalThis.__xenDesktopToken || globalThis.__XenDesktop?.token || '';
   const frames = left.length;
@@ -247,9 +247,9 @@ async function __xenTryNativeFlacEncode(left, right, sampleRate, bitsPerSample, 
   return new Blob([ab], { type: 'audio/flac' });
 }
 
-function f319RecorderFlacEncode(buffer, range, onProgress, acousticPlan=null, bitsPerSample=16, strictLevels=(bitsPerSample===24)) {
+function f319RecorderFlacEncode(/** @type {Pick<AudioBuffer, 'sampleRate' | 'numberOfChannels' | 'length' | 'duration'> & { getChannelData(channel: number): Float32Array }} */ buffer, range, onProgress, /** @type {Record<string, any> | null} */ acousticPlan=null, bitsPerSample=16, strictLevels=(bitsPerSample===24)) {
   if(!buffer) return Promise.reject(new Error('No recording available.'));
-  const {left,right}=typeof TW==='function'?TW(buffer,range):{left:buffer.getChannelData(0),right:buffer.numberOfChannels>1?buffer.getChannelData(1):buffer.getChannelData(0)};
+  const {left,right}=typeof TW==='function'?TW(/** @type {AudioBuffer} */ (buffer),range):{left:buffer.getChannelData(0),right:buffer.numberOfChannels>1?buffer.getChannelData(1):buffer.getChannelData(0)};
   if(left.length!==right.length||left.length<16) return Promise.reject(new Error("FLAC requires at least 16 samples."));
   const runJsWorker = () => {
     let worker, workerURL, disposeWorker=null;
@@ -272,12 +272,12 @@ function f319RecorderFlacEncode(buffer, range, onProgress, acousticPlan=null, bi
         if(disposeWorker)disposeWorker();else{worker.terminate();URL.revokeObjectURL(workerURL);}
         if(error)reject(error);else resolve(blob);
       }
-      worker.onerror=error=>finish(new Error(error.message||'FLAC-Worker fehlgeschlagen.'));
+      worker.onerror=error=>finish(new Error(error.message||'FLAC worker failed.'));
       worker.onmessage=event=>{
         if(closed)return;
         const m=event.data;
         try {
-          if(m.type==='encoded'){if(!(m.data instanceof ArrayBuffer)||!m.data.byteLength)throw Error('Leerer FLAC-Audioblock.');chunks.push(m.data);receivedBytes+=m.data.byteLength;}
+          if(m.type==='encoded'){if(!(m.data instanceof ArrayBuffer)||!m.data.byteLength)throw Error('Empty FLAC audio block.');chunks.push(m.data);receivedBytes+=m.data.byteLength;}
           else if(m.type==='need'){
             const a=new Float32Array(left.subarray(m.offset,m.offset+m.frames));
             const b=new Float32Array(right.subarray(m.offset,m.offset+m.frames));

@@ -18,12 +18,12 @@
       phase difference to it → the stereo image and mono compatibility survive.
    6. Pitch: stretch by time·pitch, then a Kaiser-windowed sinc resampler (anti-aliased) by the pitch ratio.
    At time = pitch = 1 the result is the input (< −100 dB). */
-(function(root){'use strict';
+(function(/** @type {any} */ root){'use strict';
 function makeXenStretch(){
  const TAU=Math.PI*2;
  /* ---------- FFT: delegates directly to canonical __XenFFT ---------- */
  /** forward (sign −) complex FFT in place; inverse = conj trick by the caller */
- function fft(re,im,n){
+ function fft(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im,n){
   const api=globalThis.__XenFFT;
   if(!api||typeof api.fft!=='function')throw new Error('FFT engine (__XenFFT) is not available.');
   if(re.length===n&&im.length===n){api.fft(re,im,false);return}
@@ -178,7 +178,7 @@ function makeXenStretch(){
   /* XS-STRETCH-02 (STN): prefix sum for O(K) per-bin tonality vs broadband-noise separation in mid/high bands (N <= 2048).
      Tonal peaks keep full Laroche-Dolson Identity Phase Locking; aperiodic/noise/reverb bins get smooth IPD-preserving stochastic
      phase decorrelation proportional to stretch deviance, eliminating metallic vocoder phasiness while keeping rate-1 bit-exact. */
-  const useStn=!!stn&&N<=2048,pref=useStn?new Float64Array(K+1):null;
+  const useStn=!!stn&&N<=2048,pref=/** @type {Float64Array} */ (useStn?new Float64Array(K+1):null);
   let first=true,onIdx=0;const onT=onsets.map(o=>o.t);
   const firstC=-N/2,frames=Math.ceil((outLen+N)/Hs)+1;
   for(let j=0;j<frames;j++){
@@ -272,7 +272,7 @@ function makeXenStretch(){
   }
   for(let r=0;r<R;r++){const kf=minHz*Math.exp(r/(R-1)*span)/binHz,k0=Math.floor(kf);rk0[r]=k0;rkf[r]=kf-k0}
   const raw=new Float64Array(R),tmp=new Float64Array(R),cs=new Float64Array(R+1),dq=new Int32Array(R);
-  const envOf=(mag,out)=>{
+  const envOf=(/** @type {Float64Array} */ mag,/** @type {Float64Array} */ out)=>{
    raw.fill(-1e9);
    for(let k=1;k<K-1;k++){if(k*binHz<minHz||k*binHz>maxHz)continue;const r=rowIdx[k],v=mag[k];if(v>raw[r])raw[r]=v}
    for(let r=0;r<R;r++){const k0=rk0[r];if(k0>=1&&k0<K-1){const v=mag[k0]*(1-rkf[r])+mag[k0+1]*rkf[r];if(v>raw[r])raw[r]=v}raw[r]=Math.log(raw[r]>1e-9?raw[r]:1e-9)}

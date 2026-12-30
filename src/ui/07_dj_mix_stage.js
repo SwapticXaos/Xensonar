@@ -46,6 +46,7 @@ const __XenDjStage = (() => {
     if (Number.isFinite(h) && h >= 100 && h <= 380) savedEqHeight = Math.round(h);
   } catch {}
 
+  /** @type {import('../ts/live/djStage').StageState} */
   let state = {
     expanded: false,
     showTracks: true,
@@ -109,7 +110,7 @@ const __XenDjStage = (() => {
     };
   }
   // The mix part of the state (also the song payload). allow: optional Set of material IDs that may appear.
-  function cleanDesk(raw, allow = null) {
+  function cleanDesk(raw, /** @type {Set<any> | null} */ allow = null) {
     if (!isObj(raw)) return null;
     const base = cleanScene(raw, allow);
     return {
@@ -120,11 +121,11 @@ const __XenDjStage = (() => {
       cues: Object.fromEntries(Object.entries(isObj(raw.cues) ? raw.cues : {})
         .filter(([id, row]) => typeof id === 'string' && id.length <= 300 && (!allow || allow.has(id)) && Array.isArray(row))
         .map(([id, row]) => [id, Array.from({ length: 4 }, (_, k) => (Number.isFinite(row[k]) && row[k] >= 0 && row[k] < 4096 ? row[k] : null))])
-        .filter(([, row]) => row.some(v => v !== null))),
+        .filter(([, row]) => /** @type {(number | null)[]} */ (row).some(v => v !== null))),
       scenes: Array.from({ length: 4 }, (_, i) => (Array.isArray(raw.scenes) ? cleanScene(raw.scenes[i], allow) : null))
     };
   }
-  function deskPayload(st = state, allow = null) {
+  function deskPayload(st = state, /** @type {Set<any> | null} */ allow = null) {
     const keep = o => Object.fromEntries(Object.entries(o || {}).filter(([id]) => !allow || allow.has(id)));
     return cleanDesk({
       crossfade: st.crossfade, curve: st.curve, buses: keep(st.buses), baseVolumes: keep(st.baseVolumes),
@@ -132,7 +133,7 @@ const __XenDjStage = (() => {
       linkEqMorph: st.linkEqMorph, cues: keep(st.cues), scenes: st.scenes
     }, allow);
   }
-  function applyDesk(desk, view = null) {
+  function applyDesk(desk, /** @type {Record<string, any> | null} */ view = null) {
     if (!desk) return;
     const { eqSnapshots, ...mix } = desk; // a desk's own state has no EQ snapshot (EQs belong to the EQ store)
     void eqSnapshots;
@@ -339,16 +340,16 @@ const __XenDjStage = (() => {
   }
 
   // [t0, t1] on the audio clock. quantize: t0 = next room bar line (4 beats). beats: musical length (follows a tempo glide).
-  function planMorphWindow(ctx, bpm, { quantize, beats, ms }) {
+  function planMorphWindow(ctx, bpm, /** @type {{ quantize: boolean; beats?: number; ms?: number }} */ { quantize, beats, ms }) {
     const clock = roomClock(bpm);
     const lead = 0.03; // scheduling headroom
     let t0 = ctx.currentTime + lead;
     if (quantize) t0 = clock.timeAt(Math.ceil(clock.beatAt(t0) / 4 - 1e-9) * 4);
-    const t1 = Number.isFinite(beats) && beats > 0 ? clock.timeAt(clock.beatAt(t0) + beats) : t0 + Math.max(0.12, (Number(ms) || 0) / 1000);
+    const t1 = Number.isFinite(/** @type {number} */ (beats)) && /** @type {number} */ (beats) > 0 ? clock.timeAt(clock.beatAt(t0) + /** @type {number} */ (beats)) : t0 + Math.max(0.12, (Number(ms) || 0) / 1000);
     return { t0, t1 };
   }
 
-  function holdParam(p, at) {
+  function holdParam(/** @type {AudioParam} */ p, at) {
     if (typeof p.cancelAndHoldAtTime === 'function') p.cancelAndHoldAtTime(at);
     else { const v = p.value; p.cancelScheduledValues(at); p.setValueAtTime(v, at); }
   }
@@ -382,7 +383,7 @@ const __XenDjStage = (() => {
       // stores get the end level now; the effects then find target === value and leave the ramp alone
       const finalV = writeDeckLevel(d.id, d.effAt(1), primaryId, params, update);
       if (handle && handle.ctx === ctx && !(d.id === primaryId && primaryOff)) {
-        const param = handle.gain.gain;
+        const /** @type {AudioParam} */ param = handle.gain.gain;
         try {
           holdParam(param, now);
           param.setValueAtTime(d.effAt(0) * h, t0);
@@ -518,6 +519,7 @@ const __XenDjStage = (() => {
   // Mix Scenes snapshot real painted 24-band __XenEQ curves (A, B, morph, enabled) + volumes + crossfade + buses
   function captureScene(slotIdx, deckIds, primaryId, params) {
     ensureBaseVolumes(deckIds, primaryId, params);
+    /** @type {Record<string, import('../ts/live/djStage').DeckEqSnapshot>} */
     const eqSnapshots = {};
     for (const id of deckIds) {
       const cfg = __XenEQ.get(__XenEQ.keyFor('material', id));
@@ -544,7 +546,8 @@ const __XenDjStage = (() => {
   }
 
   function recallScene(slotIdx, getCtx, bpm) {
-    const target = state.scenes[slotIdx];
+    /** @type {import('../ts/live/djStage').DeskScene | null} */
+    const target = /** @type {import('../ts/live/djStage').DeskScene} */ (state.scenes[slotIdx]);
     if (!target) return;
     stopAutoFade();
     stopSceneMorph();
@@ -868,7 +871,7 @@ const __XenDjStage = (() => {
 
   /* ── Custom Tactile Vertical Channel Fader ── */
   function VerticalFader({ value, effectiveValue, max = 1, ariaLabel, onChange, onReset }) {
-    const trackRef = P.useRef(null);
+    const trackRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
     const dragging = P.useRef(false);
 
     const updateFromClientY = (clientY) => {
@@ -940,7 +943,7 @@ const __XenDjStage = (() => {
 
   /* ── Custom Machined Hardware Crossfader Plate ── */
   function MachinedCrossfader({ value, gains, onChange, onDragStart, onDragEnd }) {
-    const plateRef = P.useRef(null);
+    const plateRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
     const dragging = P.useRef(false);
 
     const updateFromClientX = (clientX) => {
@@ -1104,11 +1107,11 @@ const __XenDjStage = (() => {
   // Pointer & keyboard handlers shared by the per-strip loop ruler and the "Takt & Phase" rails.
   function barSeekProps(id, metric, ownerName) {
     const eff = metric.effectiveBars;
-    const ratioOf = (e) => {
+    const ratioOf = (/** @type {Xen.MouseInput} */ e) => {
       const r = e.currentTarget.getBoundingClientRect();
       return r.width > 0 ? (e.clientX - r.left) / r.width : 0;
     };
-    const showGhost = (el, k) => {
+    const showGhost = (/** @type {HTMLElement} */ el, k) => {
       const g = el.querySelector('.xen-dj-bar-ghost');
       if (!g) return;
       if (k == null) { g.style.opacity = '0'; return; }
@@ -1120,14 +1123,14 @@ const __XenDjStage = (() => {
       tabIndex: 0,
       'data-xen-bar-seek': id,
       'aria-label': ownerName + ': spool to a bar (click a bar, ←/→ one bar)',
-      onPointerMove: (e) => showGhost(e.currentTarget, __XenDjMixMath.barAtRatio(ratioOf(e), eff)),
-      onPointerLeave: (e) => showGhost(e.currentTarget, null),
+      onPointerMove: (/** @type {Xen.MouseInput} */ e) => showGhost(e.currentTarget, __XenDjMixMath.barAtRatio(ratioOf(e), eff)),
+      onPointerLeave: (/** @type {Xen.FieldInput} */ e) => showGhost(e.currentTarget, null),
       onPointerDown: (e) => {
         if (e.button != null && e.button !== 0) return;
         e.preventDefault();
         jumpToBar(id, metric, __XenDjMixMath.barAtRatio(ratioOf(e), eff));
       },
-      onKeyDown: (e) => {
+      onKeyDown: (/** @type {Xen.KeyInput} */ e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         e.preventDefault();
         jumpToBar(id, metric, e.key === 'ArrowRight' ? 1 : -1, { relative: true });
@@ -1175,7 +1178,7 @@ const __XenDjStage = (() => {
     if (!Number.isFinite(cue)) return false;
     const { att, P, grid, playing } = audiblePosition(id, metric);
     const frac = playing ? P - Math.floor(P / grid.segBeats + 1e-9) * grid.segBeats : 0;
-    const delta = cue + frac - P;
+    const delta = /** @type {number} */ (cue) + frac - P;
     if (Math.abs(delta) > 1e-9) setPhase(id, __XenDjMixMath.wrapCyclic(att - delta, grid.L), 'jump');
     if (!playing) flashStatus('Track starts at cue ' + (slot + 1));
     return true;
@@ -1206,7 +1209,7 @@ const __XenDjStage = (() => {
     const { grid } = liveGrid(id, metric, 0);
     const held = P.useRef(null);
     P.useEffect(() => () => rollEnd(id), [id]); // a removed strip never leaves a roll running
-    const release = (e) => {
+    const release = (/** @type {Xen.PointerInput} */ e) => {
       if (held.current == null || (e.pointerId != null && held.current !== e.pointerId)) return;
       held.current = null;
       e.currentTarget.classList.remove('is-active');
@@ -1450,11 +1453,11 @@ const __XenDjStage = (() => {
     const dragRef = P.useRef(null);
     const { grid } = liveGrid(id, metric, 0);
     const FINE_SEGMENTS = 0.5; // a full throw of the jog = ± ½ segment
-    const moveKnob = (el, v) => {
+    const moveKnob = (/** @type {HTMLDivElement} */ el, v) => {
       const k = el && el.querySelector('b');
       if (k) k.style.left = (50 + v * 50).toFixed(1) + '%';
     };
-    const finish = (e) => {
+    const finish = (/** @type {Xen.PointerInput} */ e) => {
       const d = dragRef.current;
       if (!d || d.pointerId !== e.pointerId) return;
       dragRef.current = null;
@@ -1478,7 +1481,7 @@ const __XenDjStage = (() => {
           'data-xen-nudge-jog': id,
           'data-motion': 'rest',
           tabIndex: 0,
-          'aria-label': fullName + ' schubsen / bremsen',
+          'aria-label': fullName + ' nudge / brake',
           'aria-valuetext': 'Offset ' + offsetLabel,
           title: 'Φ ' + offsetLabel + ' = offset to the room grid (B bar, S segment)\nDrag: → push (ahead), ← brake (back) · springs back, the offset stays\n←/→: fine · double-click: back onto the grid',
           onDoubleClick: () => setPhase(id, 0, 'jump'),
@@ -1544,8 +1547,8 @@ const __XenDjStage = (() => {
   function LaneNudge({ lane, att, title }) {
     const dragRef = P.useRef(null);
     const set = v => __XenAttackLanes.set(lane, __XenDjMixMath.clamp(v, -2, 2));
-    const moveKnob = (el, v) => { const k = el && el.querySelector('b'); if (k) k.style.left = (50 + v * 50).toFixed(1) + '%'; };
-    const finish = (e) => {
+    const moveKnob = (/** @type {HTMLDivElement} */ el, v) => { const k = el && el.querySelector('b'); if (k) k.style.left = (50 + v * 50).toFixed(1) + '%'; };
+    const finish = (/** @type {Xen.PointerInput} */ e) => {
       const d = dragRef.current;
       if (!d || d.pointerId !== e.pointerId) return;
       dragRef.current = null;

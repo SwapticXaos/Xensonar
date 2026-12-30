@@ -44,7 +44,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
     let priorWindow = null,
       plannedBytes = 0;
     for (let id = 0; id < material.runs.length; id++) {
-      const run = material.runs[id],
+      const run = /** @type {any} */ (material.runs[id]),
         band = carrier.bands[run.voice],
         count = run.endSample - run.startSample;
       let meanGain = 0,
@@ -232,7 +232,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
       textureFrames = 0,
       resets = 0,
       lostBins = 0;
-    for (const run of material.runs) {
+    for (const run of /** @type {any[]} */ (material.runs)) {
       check(options);
       const count = run.endSample - run.startSample;
       const pitchNodes = (model.atlas?.nodes ?? [])

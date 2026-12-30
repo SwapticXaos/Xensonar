@@ -198,7 +198,7 @@ function I3e(e, t, n) {
  *   - Otherwise finds local maxima + plateau-sampled detail bins, refines frequency with
  *     parabolic sub-bin interpolation (`__forgePeakRow`), and enforces minimum log-Hz spacing.
  */
-function E3e(e) {
+function E3e(/** @type {Xen.Props<'spectralData'>} */ e) {
   if (e.exactCarrier) {
     const peaks = __f333CarrierColumn(
       e.exactCarrier,
@@ -273,14 +273,14 @@ function E3e(e) {
 }
 
 /** Wraps a mono Float32Array in a 1-channel Web Audio AudioBuffer. */
-function i_(e, t) {
+function i_(/** @type {Float32Array} */ e, t) {
   const n = new AudioBuffer({ numberOfChannels: 1, length: e.length, sampleRate: t });
   n.getChannelData(0).set(e);
   return n;
 }
 
 /** Builds the cache key for direct spectral reader renders (`vocal`, `fm`, `acid`, etc.). */
-function FE(e, t = LB(e.spectralData)) {
+function FE(/** @type {Xen.Props<'spectralData'>} */ e, t = LB(e.spectralData)) {
   const timbre = e.timbre ?? "acid";
   return da(
     [

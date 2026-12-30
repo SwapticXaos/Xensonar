@@ -14,7 +14,7 @@ function __xenIsColdRoom(room){return room==="L3LAB"||room==="MULTITRACK"||room=
    multitrack room). The live-zone sleep never suspends the context for them. */
 const __xenRoomsUsingLiveContext=new Set(["MULTITRACK","PSYLAB"]);/* ROOM5-01: Room V plays through the live context via the same shell bridge */
 /* ROOM4-01: services the lazy Multitrack room needs from the shell (set by REe). */
-const __xenMultitrackBridge={current:null};
+const __xenMultitrackBridge={current:/** @type {any} */ (null)};
 function __xenRoomUsesLiveContext(room){return __xenRoomsUsingLiveContext.has(room)}
 function __setForgeWorkspaceVisible(visible){
  if(visible===__forgeWorkspaceVisible)return;
@@ -23,5 +23,5 @@ function __setForgeWorkspaceVisible(visible){
     listeners (Backspace = octave hold in the Live Room); the focus never stays in the hidden box (also inert, see the keepalive wrapper). */
  globalThis.__XenWaveUIW01?.setAwake?.(visible);
  if(visible){if(typeof __F352Runtime!=='undefined'&&(!globalThis.__XenLazyLoader||globalThis.__XenLazyLoader.isLoaded('chunk','forge-engines')))__F352Runtime.attach()}
- else{__deactivateForgeWorkspace();const a=document.activeElement;if(a&&a!==document.body&&a.closest?.('[data-package-station-keepalive]'))a.blur?.()}
+ else{__deactivateForgeWorkspace();const a=/** @type {HTMLElement | null} */ (document.activeElement);if(a&&a!==document.body&&a.closest?.('[data-package-station-keepalive]'))a.blur?.()}
 }

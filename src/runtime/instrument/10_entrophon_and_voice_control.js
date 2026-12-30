@@ -45,10 +45,10 @@ const Gie = [
   iG = ["lowpass", "highpass", "bandpass", "notch"],
   sG = [
     { id: "default", label: "Raster-Standard" },
-    { id: "harmonic", label: "Harmonisch (2·3·4)" },
-    { id: "sub", label: "Sub (½·¼·Quinte)" },
-    { id: "bell", label: "Glocke (inharmonisch)" },
-    { id: "neutral", label: "Neutral (Terz·Septime)" }
+    { id: "harmonic", label: "Harmonic (2·3·4)" },
+    { id: "sub", label: "Sub (½·¼·fifth)" },
+    { id: "bell", label: "Bell (inharmonic)" },
+    { id: "neutral", label: "Neutral (third·seventh)" }
   ],
   Wie = {
     harmonic: { ratios: [2, 3, 4], gains: [0.2, 0.13, 0.08] },
@@ -336,6 +336,7 @@ function Kie(e) {
 } /* P2: Current Entrophon settings belong to the song, independently of saved
    sound definitions. Restore prepares configuration data only; no voice starts. */
 const __XenEntrophonSongConfig = Object.freeze({
+  /** @returns {NonNullable<Xen.SongSources['entrophon']>} */
   capture: () => ({ version: 1, configs: $x() }),
   defaults: () => ({ version: 1, configs: cT(ES) }),
   normalize(value) {
@@ -353,7 +354,7 @@ const __XenEntrophonSongConfig = Object.freeze({
   restore(value) {
     const next = __XenEntrophonSongConfig.normalize(value);
     Iw();
-    rc = next.configs;
+    rc = /** @type {any} */ (next.configs);
     for (const surface of ["wave", "particle", "spectral"])
       __entPreparedConfig(rc[surface], surface);
     cG();
@@ -443,6 +444,7 @@ function __xenForcedWaveConfig(config) {
   }
   return active;
 }
+/** @returns {import('../../ts/live/scheduledTone').EntrophonSound} */
 function dT(e, definitionConfig = null) {
   const t = e.surface,
     original = definitionConfig ?? uT(t),
@@ -533,7 +535,7 @@ function mG(e = 1) {
   }
   return (Fb.size >= 32 && Fb.delete(Fb.keys().next().value), Fb.set(t, a), a.slice());
 }
-function Xx({ activeScheduledTonesRef: e, transientRuntime: t, activeTone: n, disconnect: r }) {
+function Xx(/** @type {{ activeScheduledTonesRef: { current: Xen.ActiveTone[] }; transientRuntime: { releaseVoice(ticket: any): void }; activeTone: Xen.ActiveTone; disconnect(): void }} */ { activeScheduledTonesRef: e, transientRuntime: t, activeTone: n, disconnect: r }) {
   e.current.push(n);
   let a = !1;
   return () => {
@@ -550,9 +552,10 @@ function Xx({ activeScheduledTonesRef: e, transientRuntime: t, activeTone: n, di
   };
 }
 function mT() {
-  const e = [];
+  const e = /** @type {AudioNode[]} */ ([]);
   let t = !1;
   return {
+    /** @template {AudioNode} Node @param {Node} n */
     own(n) {
       if (t) throw new Error("Cannot add nodes to a released tone graph");
       return (e.push(n), n);
@@ -563,7 +566,7 @@ function mT() {
         for (const n of e) {
           if ("stop" in n)
             try {
-              n.stop();
+              /** @type {AudioScheduledSourceNode} */ (n).stop();
             } catch {}
           try {
             n.disconnect();
@@ -605,7 +608,7 @@ function __xenCutLiveScheduledTones(context, tones) {
         tone.release?.();
         continue;
       }
-      const gain = tone.gain?.gain;
+      const /** @type {AudioParam} */ gain = tone.gain?.gain;
       if (!gain || !tone.osc) continue;
       gain.cancelScheduledValues(now);
       gain.setValueAtTime(Math.max(1e-4, gain.value || 1e-4), now);
@@ -964,7 +967,7 @@ function Jf(e, t = 2) {
 }
 function lse({ gridBase: e, gridTuning: t, waveSoundPreset: n, surface: r = "wave" }) {
   const a = P.useRef(null),
-    __previewAbort = P.useRef(null),
+    __previewAbort = P.useRef(/** @type {AbortController | null} */ (null)),
     __previewSequence = P.useRef(0),
     [__previewError, __setPreviewError] = P.useState("");
   P.useEffect(
@@ -1022,7 +1025,7 @@ function lse({ gridBase: e, gridTuning: t, waveSoundPreset: n, surface: r = "wav
         children: [
           u.jsx("div", {
             className: "text-[10px] text-neutral-400 uppercase tracking-widest mb-1",
-            children: "Klangprofil"
+            children: "Sound Profile"
           }),
           u.jsx("div", {
             className: "flex flex-wrap gap-1.5",
@@ -1405,7 +1408,7 @@ const __XenWheelMelodicHandoff = (() => {
 const __XenWheel = (() => {
   const listeners = new Set(),
     modes = ["Session", "Melodic Loop", "Entrophon", "Nodal"];
-  let state = Object.freeze({
+  let /** @type {Readonly<Record<string, any>>} */ state = Object.freeze({
       mode: "Session",
       candidate: null,
       name: "Untitled",
@@ -1437,7 +1440,7 @@ const __XenWheel = (() => {
     if (state.mode === "Melodic Loop") hS();
   };
   function spin() {
-    return new Promise((resolve, reject) => {
+    return /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
       const random = Math.random,
         start = Math.floor(random() * 8),
         target = Math.floor(random() * 8);
@@ -1470,7 +1473,7 @@ const __XenWheel = (() => {
         timer = setTimeout(step, 44 + progress * progress * 310 + random() * 24);
       };
       step();
-    });
+    }));
   }
   function run(action) {
     if (state.busy || modeTransition) return Promise.resolve();
@@ -1688,7 +1691,7 @@ function __XenWheelMandala({ state }) {
     roll = () => {
       if (!state.busy) __XenWheel.roll();
     },
-    keyRoll = (event) => {
+    keyRoll = (/** @type {Xen.KeyInput} */ event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         roll();
@@ -2106,7 +2109,7 @@ function __xenChooseParticleSource(next, { setNParams, preview }) {
 function __xenWaveStarterMenuValue(preset) {
   return typeof preset === "string" && preset ? preset : __XenFactoryStartSounds.waveStarter;
 }
-function fse({
+function fse(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
   nParamsUI: e,
   updateNParams: t,
   setParticleSystem: __setParticleSystem,

@@ -7,7 +7,7 @@ const check = (o) => {
       throw new DOMException("Sound Material rendering cancelled.", "AbortError");
   };
 const tick = () => new Promise((r) => setTimeout(r, 0));
-function complexFFT(real, imag, inverse = false) { return globalThis.__XenFFT.fft(real, imag, inverse); }
+function complexFFT(/** @type {Float64Array} */ real, /** @type {Float64Array} */ imag, inverse = false) { return globalThis.__XenFFT.fft(real, imag, inverse); }
 function allowedModel(input, cfg) {
     const model = input.sourceGrains ?? input,
       count = model.samples?.length ?? 0;

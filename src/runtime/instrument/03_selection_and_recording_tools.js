@@ -29,7 +29,7 @@ const {
 } = __XenTs_localFieldCurves;
 const Zr = ai,
   $p = Yf;
-function A1(e, t, n) {
+function A1(/** @type {CanvasRenderingContext2D} */ e, t, n) {
   if (!(!t.length || !n.length)) {
     (e.beginPath(), e.moveTo(t[0] ?? 0, n[0] ?? 0));
     for (let r = 1; r < Math.min(t.length, n.length); r += 1) e.lineTo(t[r] ?? 0, n[r] ?? 0);
@@ -44,13 +44,13 @@ function pee(e) {
       volumeScale: __volumeScale = false,
       showGrid: __showGrid = true
     } = e,
-    o = t.getContext("2d");
+    /** @type {CanvasRenderingContext2D} */ o = t.getContext("2d");
   if (!o) return;
   const i = t.width,
     s = t.height,
     { padX: l, padY: c, usableW: d, usableH: p, midY: f } = PF(t);
   (o.clearRect(0, 0, i, s), (o.fillStyle = "#020617"), o.fillRect(0, 0, i, s));
-  const b = o.createLinearGradient(0, 0, 0, s);
+  const /** @type {CanvasGradient} */ b = o.createLinearGradient(0, 0, 0, s);
   (b.addColorStop(0, "rgba(217,70,239,0.08)"),
     b.addColorStop(1, "rgba(59,130,246,0.08)"),
     (o.fillStyle = b),
@@ -175,7 +175,7 @@ function gee() {
   Mf = globalThis.__XenIDB
     .open(hee, fee, {
       idb: window.indexedDB,
-      onUpgrade: (a, r, o) => {
+      onUpgrade: (/** @type {IDBDatabase} */ a, r, o) => {
         a.objectStoreNames.contains(by) || a.createObjectStore(by, { keyPath: "id" });
         if (o && r.oldVersion < 3) {
           const s = o.objectStore(by).openCursor();
@@ -235,7 +235,7 @@ async function EF(e) {
   __xenM6Invalidate();
   const store = await AS("readwrite"),
     tx = store.transaction;
-  await new Promise((resolve, reject) => {
+  await /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error ?? new Error("Failed to commit melodic sample"));
     tx.onerror = () => reject(tx.error ?? new Error("Failed to save melodic sample"));
@@ -245,10 +245,10 @@ async function EF(e) {
     } catch (error) {
       reject(error);
     }
-  });
+  }));
   __xenM6Invalidate(true);
 }
-async function Ij(e, t) {
+async function Ij(/** @type {Blob} */ e, t) {
   const n = await vee(e),
     r = t.createdAt ?? Date.now(),
     a = {
@@ -271,7 +271,7 @@ async function Ij(e, t) {
     };
   return (await EF(a), pw({ reason: "save", sampleId: a.id, name: a.name }), fw(a));
 }
-async function See(e) {
+async function See(/** @type {Blob & { name?: string }} */ e) {
   if (globalThis.__XenAudioDecode?.decode)
     return await globalThis.__XenAudioDecode.decode(e, {
       name: e?.name || "",
@@ -287,7 +287,7 @@ async function See(e) {
     n.close().catch(() => {});
   }
 }
-async function vee(e) {
+async function vee(/** @type {Blob} */ e) {
   const t = await See(e),
     n = kj(t),
     r = bee(n, t.sampleRate),
@@ -296,7 +296,7 @@ async function vee(e) {
 } /* P9/M6: non-authoritative metadata sidecar. Canonical sample database remains v3.
    The sidecar never stores PCM/Blobs and is not trusted across launches without
    re-reading canonical records, because older standalone HTMLs can still write v3. */
-const __xenM6Meta = { epoch: 0, cache: null, pending: null, saveTimer: 0, sidecarOpen: null };
+const __xenM6Meta = { epoch: 0, cache: /** @type {{ epoch: number; rows: any; } | null} */ (null), pending: null, saveTimer: 0, sidecarOpen: /** @type {Promise<any> | null} */ (null) };
 function __xenM6Clone(rows) {
   return typeof structuredClone === "function"
     ? structuredClone(rows)
@@ -338,7 +338,7 @@ function __xenM6OpenSidecar() {
   if (__xenM6Meta.sidecarOpen) return __xenM6Meta.sidecarOpen;
   const attempt = globalThis.__XenIDB.open("xensonar-melodic-metadata-m6", 1, {
     idb: typeof window !== "undefined" ? window.indexedDB : null,
-    onUpgrade: (db) => {
+    onUpgrade: (/** @type {IDBDatabase} */ db) => {
       if (!db.objectStoreNames.contains("entries"))
         db.createObjectStore("entries", { keyPath: "id" });
       if (!db.objectStoreNames.contains("control"))
@@ -358,7 +358,7 @@ function __xenM6OpenSidecar() {
   return __xenM6Meta.sidecarOpen;
 }
 function __xenM6SidecarTransaction(db, stores, apply) {
-  return new Promise((resolve, reject) => {
+  return /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
     let tx;
     try {
       tx = db.transaction(stores, "readwrite");
@@ -370,7 +370,7 @@ function __xenM6SidecarTransaction(db, stores, apply) {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("metadata-sidecar write failed"));
     tx.onabort = () => reject(tx.error ?? new Error("metadata-sidecar transaction aborted"));
-  });
+  }));
 }
 async function __xenM6PersistMetadata(rows, epoch) {
   if (epoch !== __xenM6Meta.epoch || (typeof document !== "undefined" && document.hidden)) return;
@@ -442,7 +442,7 @@ async function gs() {
   __xenM6EnsureListeners();
   const epoch = __xenM6Meta.epoch;
   if (__xenM6Meta.cache?.epoch === epoch) return __xenM6Clone(__xenM6Meta.cache.rows);
-  let pending = __xenM6Meta.pending;
+  let pending = /** @type {any} */ (__xenM6Meta.pending);
   if (!pending || pending.epoch !== epoch) {
     pending = { epoch, promise: __xenM6CanonicalList() };
     __xenM6Meta.pending = pending;
@@ -461,10 +461,10 @@ async function gs() {
   }
 }
 /* xen-lazy:canonical */
-async function xS(e, t) {
+async function xS(e, /** @type {Blob} */ t) {
   return Ij(t, { name: e });
 }
-async function xee(e, t) {
+async function xee(/** @type {Blob} */ e, t) {
   const n = {
     id: t.replaceSampleId ?? Pj(),
     name: t.name,
@@ -510,8 +510,9 @@ async function gw(e) {
 async function mg(e, t) {
   __xenM6Invalidate();
   const store = await AS("readwrite");
+  /** @type {any} */
   let updated;
-  await new Promise((resolve, reject) => {
+  await /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
     const tx = store.transaction;
     if (!tx) {
       reject(new Error("Sample update transaction unavailable"));
@@ -577,7 +578,7 @@ async function mg(e, t) {
       } catch {}
       reject(error);
     }
-  });
+  }));
   __xenM6Invalidate(true);
   pw({ reason: "update", sampleId: updated.id, name: updated.name });
   return fw(updated);
@@ -611,7 +612,7 @@ async function __xenP24SampleDeleteStrict(id) {
   if (!row) return false;
   // Promotion is durable before removing the last sample-owned audio copy.
   await __F3569SampleDonor.detachBeforeSampleDelete(id);
-  await new Promise((resolve, reject) => {
+  await /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
     let tx;
     try {
       tx = db.transaction(by, "readwrite");
@@ -622,7 +623,7 @@ async function __xenP24SampleDeleteStrict(id) {
     } catch (e) {
       reject(e);
     }
-  });
+  }));
   __xenM6Invalidate(true);
   BP.delete(id);
   pw({ reason: "delete", sampleId: id });
@@ -641,7 +642,7 @@ async function __xenSampleReadRecord(id) {
     return null;
   }
 }
-async function pg(id, ctx) {
+async function pg(id, /** @type {BaseAudioContext} */ ctx) {
   // The generation-aware outer cache is the single decoded-PCM owner.
   // Never consult or publish the legacy unbounded BP map.
   const record = await __xenSampleReadRecord(id);
@@ -683,7 +684,7 @@ function kee(e) {
   __xenDecodedSampleCache.invalidate(e);
 }
 typeof window < "u" &&
-  window.addEventListener(Kd, (e) => {
+  window.addEventListener(Kd, (/** @type {any} */ e) => {
     const t = e.detail;
     kee(t?.sampleId);
   });
@@ -731,7 +732,7 @@ function __f447UseAudioCommit(context) {
     });
   };
 }
-function Fee(e) {
+function Fee(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const t = async () => {
       // This ref is stable across React renders; a closure-local promise is not.
       const owner = e.audioCtxRef;

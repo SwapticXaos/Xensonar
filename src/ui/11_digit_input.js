@@ -175,7 +175,7 @@ function __XenDigitInput({
   digits,
   decimals = 0,
   commitOnBlurOrEnter = false,
-  onEnter = null,
+  onEnter = /** @type {((...args: any[]) => any) | null} */ (null),
   onChange,
   onStepBoundary,
   onSlashKey,
@@ -196,7 +196,7 @@ function __XenDigitInput({
   const [focused, setFocused] = P.useState(false);
   const [activeSlot, setActiveSlot] = P.useState(intCount - 1);
   const [draftText, setDraftText] = P.useState(null);
-  const boxRef = P.useRef(null);
+  const boxRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
 
   // Sync out stale draft whenever the committed value changes externally while unfocused.
   P.useEffect(() => {
@@ -227,7 +227,7 @@ function __XenDigitInput({
     }
   };
 
-  const applyDigitChar = (digitChar, overrideSlot = null, advance = true) => {
+  const applyDigitChar = (digitChar, /** @type {number | null} */ overrideSlot = null, advance = true) => {
     const slot = overrideSlot != null ? overrideSlot : activeSlot;
     const res = __XenDigitMath.replaceFixedSlot(displayText, slot, digitChar, min, max, decCount);
     if (commitOnBlurOrEnter) {
@@ -257,7 +257,7 @@ function __XenDigitInput({
     if (next !== committed) onChange?.(next);
   };
 
-  const handlePointerDown = ev => {
+  const handlePointerDown = (/** @type {Xen.MouseInput} */ ev) => {
     if (disabled || ev.button !== 0) return;
     ev.preventDefault();
     ev.stopPropagation();
@@ -284,7 +284,7 @@ function __XenDigitInput({
     commitDraft(false);
   };
 
-  const handleKeyDown = ev => {
+  const handleKeyDown = (/** @type {Xen.KeyInput} */ ev) => {
     if (disabled) return;
     const key = ev.key;
     if (/^[0-9]$/.test(key) && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
@@ -343,7 +343,7 @@ function __XenDigitInput({
     }
   };
 
-  const handleWheel = ev => {
+  const handleWheel = (/** @type {Xen.WheelInput} */ ev) => {
     if (disabled || !focused) return;
     ev.preventDefault();
     ev.stopPropagation();

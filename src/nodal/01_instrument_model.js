@@ -14,13 +14,19 @@ function createNodalInstrumentModel() {
   const MAX_NODES = 12;
   // Only this model's validated, deeply frozen values may use the fast path.
   // Foreign frozen objects and mutable import payloads must still be checked.
-  const normalizedValues = new WeakSet(),
-    keys = new WeakMap(),
-    plans = new WeakMap();
-  const finite = (v, fallback) => (Number.isFinite(v) ? v : fallback);
+  const /** @type {WeakSet<Xen.NodalInstrument>} */ normalizedValues = new WeakSet(),
+    /** @type {WeakMap<Xen.NodalInstrument, string>} */ keys = new WeakMap(),
+    // `resolver` is only there once the shared field curves have loaded; a plan made before that is made again.
+    /** @type {WeakMap<Xen.NodalInstrument, { resolver: unknown, plan: Xen.NodalPlan }>} */ plans = new WeakMap();
+  /** @type {(v: unknown, fallback: number) => number} */
+  const finite = (v, fallback) => (Number.isFinite(v) ? /** @type {number} */ (v) : fallback);
+  /** @type {(v: number, lo: number, hi: number) => number} */
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  /** @type {(v: unknown, fallback: number, lo: number, hi: number) => number} */
   const number = (v, fallback, lo, hi) => clamp(finite(v, fallback), lo, hi);
+  /** @type {<Value>(v: Value) => Value} */
   const copy = (v) => JSON.parse(JSON.stringify(v));
+  /** @type {<Value>(v: Value) => Value} */
   const freeze = (v) => {
     if (v && typeof v === "object" && !Object.isFrozen(v)) {
       Object.values(v).forEach(freeze);
@@ -28,10 +34,13 @@ function createNodalInstrumentModel() {
     }
     return v;
   };
-  function fail(message) {
+  /** @returns {never} */
+  function fail(/** @type {string} */ message) {
     throw new Error("[nodal] " + message);
   }
-  function normalize(input) {
+  /** Checks and completes raw data from outside (library, file, song); throws when it cannot be played.
+   * @returns {Xen.NodalInstrument} */
+  function normalize(/** @type {any} */ input) {
     if (input && normalizedValues.has(input)) return input;
     const modern = input?.schemaVersion === 2 && input?.kernelVersion === "coupled-modal-v2";
     if (
@@ -42,9 +51,9 @@ function createNodalInstrumentModel() {
       fail("Unsupported instrument version");
     if (!Array.isArray(input.nodes) || !input.nodes.length || input.nodes.length > MAX_NODES)
       fail("Instrument requires 1–12 nodes");
-    const ids = new Set();
+    const /** @type {Set<string>} */ ids = new Set();
     const nodes = input.nodes
-      .map((n) => {
+      .map((/** @type {any} */ n) => {
         if (!n || typeof n.id !== "string" || !n.id || n.id.length > 160 || ids.has(n.id))
           fail("Invalid or duplicate node ID");
         ids.add(n.id);
@@ -79,8 +88,8 @@ function createNodalInstrumentModel() {
             : {})
         };
       })
-      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    const blocked = [];
+      .sort((/** @type {Xen.NodalNode} */ a, /** @type {Xen.NodalNode} */ b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const /** @type {import('../ts/nodal/instrument').NodalEdge[]} */ blocked = [];
     if (input.blockedEdges != null && !Array.isArray(input.blockedEdges))
       fail("Invalid blocked edges");
     for (const pair of input.blockedEdges ?? []) {
@@ -93,14 +102,14 @@ function createNodalInstrumentModel() {
       )
         fail("Invalid blocked edge");
       const key = pair.slice().sort();
-      if (!blocked.some((p) => p[0] === key[0] && p[1] === key[1])) blocked.push(key);
+      if (!blocked.some((p) => p[0] === key[0] && p[1] === key[1])) blocked.push(/** @type {import('../ts/nodal/instrument').NodalEdge} */ (key));
     }
     if (blocked.length > (MAX_NODES * (MAX_NODES - 1)) / 2) fail("Too many edges");
     blocked.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b), "en"));
     const excitation = input.excitation ?? {};
     if (!["impulse", "tone", "breath"].includes(excitation.kind)) fail("Unsupported excitation");
     const articulation = input.articulation ?? {};
-    const result = freeze({
+    const result = freeze(/** @type {Xen.NodalInstrument} */ ({
       schema: SCHEMA,
       schemaVersion: modern ? 2 : VERSION,
       kernelVersion: modern ? "coupled-modal-v2" : KERNEL,
@@ -128,13 +137,14 @@ function createNodalInstrumentModel() {
         volumeEnvelope: field(articulation.volumeEnvelope),
         pitchEnvelope: field(articulation.pitchEnvelope)
       }
-    });
+    }));
     normalizedValues.add(result);
     return result;
   }
-  const waveCache = new Map(),
+  const /** @type {Map<string, import('../ts/nodal/nodalPlan').WaveBank>} */ waveCache = new Map(),
     waveNames = ["sine", "triangle", "saw", "hollow", "pulse"];
-  function normalizeMaterial(m = {}) {
+  /** @returns {import('../ts/nodal/instrument').NodalMaterial} */
+  function normalizeMaterial(/** @type {any} */ m = {}) {
     const tone = number(m.tone, 0, -1, 1);
     const resonance = number(m.resonance, 0, 0, 1);
     const envMod = number(m.envMod, 0, 0, 1);
@@ -160,10 +170,11 @@ function createNodalInstrumentModel() {
       ...(space !== 0 ? { space } : {})
     };
   }
-  function normalizePolarities(value, ids) {
+  /** @returns {import('../ts/nodal/instrument').NodalEdge[]} */
+  function normalizePolarities(/** @type {unknown} */ value, /** @type {Set<string>} */ ids) {
     if (value == null) return [];
     if (!Array.isArray(value) || value.length > 66) fail("Invalid coupling polarities");
-    const result = [];
+    const /** @type {import('../ts/nodal/instrument').NodalEdge[]} */ result = [];
     for (const pair of value) {
       if (
         !Array.isArray(pair) ||
@@ -174,11 +185,11 @@ function createNodalInstrumentModel() {
       )
         fail("Invalid signed edge");
       const sorted = pair.slice().sort();
-      if (!result.some((p) => p[0] === sorted[0] && p[1] === sorted[1])) result.push(sorted);
+      if (!result.some((p) => p[0] === sorted[0] && p[1] === sorted[1])) result.push(/** @type {import('../ts/nodal/instrument').NodalEdge} */ (sorted));
     }
     return result.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b), "en"));
   }
-  function upgrade(input) {
+  function upgrade(/** @type {Xen.NodalInstrument} */ input) {
     const old = normalize(input);
     if (old.schemaVersion === 2) return old;
     return normalize({
@@ -191,12 +202,13 @@ function createNodalInstrumentModel() {
   }
   // Fourier-limited banks are compiled on the editor thread, then transferred
   // with the immutable plan. No table creation or trigonometric build in Worklet.
-  function waveBank(wave, richness, role, strength) {
+  /** @returns {import('../ts/nodal/nodalPlan').WaveBank} */
+  function waveBank(/** @type {import('../ts/nodal/instrument').NodalWave} */ wave, /** @type {number} */ richness, /** @type {import('../ts/nodal/instrument').NodalRole} */ role, /** @type {number} */ strength) {
     const key = JSON.stringify([wave, richness, role, strength]);
-    if (waveCache.has(key)) return waveCache.get(key);
+    if (waveCache.has(key)) return /** @type {import('../ts/nodal/nodalPlan').WaveBank} */ (waveCache.get(key));
     const size = 1024,
       harmonics = 32,
-      coefficients = Array(harmonics).fill(0);
+      /** @type {number[]} */ coefficients = Array(harmonics).fill(0);
     for (let h = 1; h <= harmonics; h++) {
       let a =
         wave === "sine"
@@ -221,8 +233,9 @@ function createNodalInstrumentModel() {
       coefficients[h - 1] = a;
     }
     const norm = 0.8 / Math.max(1, Math.sqrt(coefficients.reduce((v, a) => v + a * a, 0)));
+    /** @type {number[][] & { harmonics?: number[] }} */
     const tables = [1, 2, 4, 8, 16, 32].map((limit) => {
-      const t = Array(size + 1).fill(0);
+      const /** @type {number[]} */ t = Array(size + 1).fill(0);
       for (let h = 1; h <= limit; h++)
         if (coefficients[h - 1]) {
           const a = coefficients[h - 1] * norm;
@@ -232,18 +245,19 @@ function createNodalInstrumentModel() {
       return t;
     });
     tables.harmonics = coefficients.map((v) => Math.abs(v * norm));
-    const bank = freeze(tables);
+    const bank = freeze(/** @type {import('../ts/nodal/nodalPlan').WaveBank} */ (tables));
     waveCache.set(key, bank);
-    if (waveCache.size > 32) waveCache.delete(waveCache.keys().next().value);
+    if (waveCache.size > 32) waveCache.delete(/** @type {string} */ (waveCache.keys().next().value));
     return bank;
   }
-  function compileOpen(instrument) {
+  /** @returns {Xen.NodalPlan} */
+  function compileOpen(/** @type {Xen.NodalInstrument} */ instrument) {
     // Canonical acoustic order is independent of technical IDs and insertion order.
     const nodes = instrument.nodes
         .filter((n) => !n.muted)
         .slice()
         .sort((a, b) => {
-          const acoustic = (n) =>
+          const acoustic = (/** @type {Xen.NodalNode} */ n) =>
             JSON.stringify([
               n.ratio,
               n.cents,
@@ -262,8 +276,8 @@ function createNodalInstrumentModel() {
         }),
       n = nodes.length,
       m = instrument.material,
-      edges = [],
-      degree = Array(n).fill(0);
+      /** @type {import('../ts/nodal/nodalPlan').NodalCoupling[]} */ edges = [],
+      /** @type {number[]} */ degree = Array(n).fill(0);
     for (let i = 0; i < n; i++)
       for (let j = i + 1; j < n; j++) {
         const pair = [nodes[i].id, nodes[j].id].sort();
@@ -298,14 +312,14 @@ function createNodalInstrumentModel() {
     ];
     const energy = Math.sqrt(weights.reduce((s, v) => s + v * v, 0));
     weights.forEach((v, i) => (weights[i] = v / energy));
-    const programs = nodes.map((node) => {
+    const programs = nodes.map((/** @type {Xen.NodalNode} */ node) => {
       const base =
         node.role === "sub" ? [0.5, 1, 2] : node.role === "formant" ? [1, 2.8, 4.3] : [1, 2, 4];
       const partials = base.map((v, b) =>
         b === 0 ? v : Math.max(0.6, v * Math.pow(2, m.stretch * (b === 1 ? 0.65 : 1.15)))
       );
       const bank = waveBank(
-        node.wave === "inherit" ? m.wave : node.wave,
+        /** @type {import('../ts/nodal/instrument').NodalWave} */ (node.wave === "inherit" ? m.wave : node.wave),
         m.richness,
         node.role,
         node.strength
@@ -317,9 +331,9 @@ function createNodalInstrumentModel() {
         const f = ratio / partials[0];
         let amplitude = 0,
           weight = 0;
-        for (let h = 1; h <= bank.harmonics.length; h++) {
+        for (let h = 1; h <= /** @type {number[]} */ (bank.harmonics).length; h++) {
           const w = Math.exp(-0.5 * Math.pow(Math.log2(h / f) / 0.33, 2));
-          amplitude += bank.harmonics[h - 1] * w;
+          amplitude += /** @type {number[]} */ (bank.harmonics)[h - 1] * w;
           weight += w;
         }
         return 0.025 + (1.6 * amplitude) / Math.max(0.001, weight);
@@ -344,7 +358,7 @@ function createNodalInstrumentModel() {
       };
     });
     const bands = [0, 1, 2].map((band) => {
-      const matrix = Array(n * n).fill(0);
+      const /** @type {number[]} */ matrix = Array(n * n).fill(0);
       for (let i = 0; i < n; i++)
         matrix[i * n + i] = programs[i].ratio * programs[i].partials[band];
       for (const e of edges) {
@@ -405,7 +419,7 @@ function createNodalInstrumentModel() {
       (instrument.articulation.volumeEnvelope || instrument.articulation.pitchEnvelope)
     )
       fail("Shared envelope resolver unavailable");
-    return freeze({
+    return freeze(/** @type {Xen.NodalPlan} */ ({
       schema: "xensonar.nodal-plan",
       schemaVersion: 2,
       kernelVersion: "coupled-modal-v2",
@@ -423,10 +437,11 @@ function createNodalInstrumentModel() {
       tailSec: m.natural * 1.8 + (m.space ? m.space * 0.48 : 0),
       cost: Math.max(1, Math.ceil(n / 3)),
       silent: n === 0
-    });
+    }));
   }
 
-  function field(value) {
+  /** A drawn curve from outside, checked for its size; null = nothing drawn. */
+  function field(/** @type {any} */ value) {
     if (value == null) return null;
     const text = JSON.stringify(value);
     if (
@@ -438,6 +453,10 @@ function createNodalInstrumentModel() {
       fail("Invalid instrument envelope");
     return JSON.parse(text);
   }
+  /**
+   * The residents of the Art Installation as an instrument.
+   * @param {{ nodes: import('../ts/nodal/installation').InstallationNode[], width: number, height: number, name?: string } & Partial<import('../ts/nodal/installation').InstallationOptions>} field
+   */
   function fromInstallation({
     nodes,
     width,
@@ -460,7 +479,7 @@ function createNodalInstrumentModel() {
     )
       fail("Invalid installation dimensions");
     const extent = Math.max(width, height),
-      diagnostics = [];
+      /** @type {import('../ts/nodal/installation').InstallationDiagnostic[]} */ diagnostics = [];
     const result = nodes.map((n, index) => {
       const design = n.nodalDesign ?? {};
       const original = design.role ?? n.myzelEffectModuleType ?? "resonator";
@@ -512,23 +531,30 @@ function createNodalInstrumentModel() {
       diagnostics
     };
   }
-  function semanticKey(instrument) {
+  /** The same for two instruments that sound the same: without names and labels. */
+  function semanticKey(/** @type {Xen.NodalInstrument} */ instrument) {
     instrument = normalize(instrument);
-    if (keys.has(instrument)) return keys.get(instrument);
-    const { name, referenceHz, ...body } = instrument;
-    body.nodes = body.nodes.map(({ label, ...node }) => node);
+    if (keys.has(instrument)) return /** @type {string} */ (keys.get(instrument));
+    const { name, referenceHz, ...body } = /** @type {any} */ (instrument);
+    body.nodes = body.nodes.map((/** @type {any} */ { label, ...node }) => node);
     if (instrument.schemaVersion === 2) {
       body.referenceHz = referenceHz;
       delete body.previewRatios;
-      body.nodes = body.nodes.map(({ ratioText, ...node }) => node);
+      body.nodes = body.nodes.map((/** @type {any} */ { ratioText, ...node }) => node);
     }
     const key = JSON.stringify(body);
     keys.set(instrument, key);
     return key;
   }
+  /**
+   * Modes of the coupled nodes (Jacobi): each `frequencies[j]` with its column of `vectors`, lowest first.
+   * @param {number[]} matrix symmetric, n × n
+   * @param {number} n
+   * @returns {import('../ts/nodal/nodalPlan').NodalBand}
+   */
   function eigen(matrix, n) {
     const a = matrix.slice(),
-      v = Array(n * n).fill(0);
+      /** @type {number[]} */ v = Array(n * n).fill(0);
     for (let i = 0; i < n; i++) v[i * n + i] = 1;
     for (let iteration = 0; iteration < Math.max(1, n * n * 40); iteration++) {
       let p = 0,
@@ -568,12 +594,14 @@ function createNodalInstrumentModel() {
     const order = Array.from({ length: n }, (_, i) => i).sort(
       (i, j) => a[i * n + i] - a[j * n + j] || i - j
     );
-    return {
+    // The rest is filled in by the caller, which knows the nodes.
+    return /** @type {import('../ts/nodal/nodalPlan').NodalBand} */ ({
       frequencies: order.map((i) => a[i * n + i]),
       vectors: v.map((_, k) => v[Math.floor(k / n) * n + order[k % n]])
-    };
+    });
   }
-  function compile(input) {
+  /** @returns {Xen.NodalPlan} */
+  function compile(/** @type {Xen.NodalInstrument} */ input) {
     const instrument = normalize(input);
     const resolver =
       typeof resolveNodalArticulationFields === "function" ? resolveNodalArticulationFields : null;
@@ -586,8 +614,8 @@ function createNodalInstrumentModel() {
     }
     const nodes = instrument.nodes.filter((n) => !n.muted),
       n = nodes.length;
-    const edges = [],
-      degree = Array(n).fill(0);
+    const /** @type {Omit<import('../ts/nodal/nodalPlan').NodalCoupling, 'polarity'>[]} */ edges = [],
+      /** @type {number[]} */ degree = Array(n).fill(0);
     for (let i = 0; i < n; i++)
       for (let j = i + 1; j < n; j++) {
         if (instrument.blockedEdges.some((p) => p[0] === nodes[i].id && p[1] === nodes[j].id))
@@ -626,7 +654,7 @@ function createNodalInstrumentModel() {
       };
     });
     const bands = [0, 1, 2].map((band) => {
-      const matrix = Array(n * n).fill(0);
+      const /** @type {number[]} */ matrix = Array(n * n).fill(0);
       for (let i = 0; i < n; i++)
         matrix[i * n + i] = programs[i].ratio * programs[i].partials[band];
       for (const e of edges) {
@@ -659,7 +687,8 @@ function createNodalInstrumentModel() {
       (instrument.articulation.volumeEnvelope || instrument.articulation.pitchEnvelope)
     )
       fail("Shared envelope resolver unavailable");
-    const plan = freeze({
+    // Version 1: without the fields that nodalPlan.d.ts marks as version 2.
+    const plan = freeze(/** @type {Xen.NodalPlan} */ ({
       schema: "xensonar.nodal-plan",
       schemaVersion: VERSION,
       kernelVersion: KERNEL,
@@ -681,14 +710,14 @@ function createNodalInstrumentModel() {
         )
       ),
       silent: n === 0
-    });
+    }));
     plans.set(instrument, { resolver, plan });
     return plan;
   }
-  function serialize(input) {
+  function serialize(/** @type {Xen.NodalInstrument} */ input) {
     return JSON.stringify(normalize(input));
   }
-  function deserialize(text) {
+  function deserialize(/** @type {unknown} */ text) {
     if (typeof text !== "string" || text.length > 250000) fail("Invalid instrument payload");
     return normalize(JSON.parse(text));
   }

@@ -5,7 +5,7 @@
  * component as the full and compact Drum Machine. No second EQ control state. */
 const __LanePan=(()=>{
  let closeCurrent=null;
- function open(event,lane){
+ function open(/** @type {Xen.MouseInput} */ event,lane){
   event.preventDefault();event.stopPropagation();closeCurrent?.();
   if(!Object.hasOwn(__f52DrumLaneNames,lane))return;
   const panel=document.createElement('div');panel.setAttribute('role','dialog');
@@ -39,7 +39,7 @@ const __LanePan=(()=>{
   const host=document.createElement('div');host.dataset.drumEqReactHost=lane;panel.append(host);
   document.body.append(panel);
   const root=iY.createRoot(host);root.render(u.jsx(__f52LaneEQControls,{lane}));
-  const outside=e=>{if(!panel.contains(e.target))close()},escape=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
+  const outside=e=>{if(!panel.contains(e.target))close()},escape=(/** @type {Xen.KeyInput} */ e)=>{if(e.key==='Escape'){e.stopPropagation();close()}};
   const close=()=>{root.unmount();panel.remove();document.removeEventListener('pointerdown',outside,true);
    document.removeEventListener('keydown',escape,true);window.removeEventListener('resize',close);closeCurrent=null};
   closeButton.onclick=close;closeCurrent=close;

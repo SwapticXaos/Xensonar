@@ -1,0 +1,143 @@
+Urteil	R20 P2	Heute	Ziel	Begründung
+Weiterentwickelt	src/core/browser/indexedDbRecordStore.ts	NS	src/audio/01_voice_and_rfl_ownership.js:845	An der erwarteten Stelle. 0,62 des alten Codes gefunden, Zufallsfenster 0,24.
+Weiterentwickelt	src/core/systemMemory/usePackageImportLauncher.ts	MUe	src/rooms/06_canonical_room_controller.js:138	An der erwarteten Stelle. 0,81 des alten Codes gefunden, Zufallsfenster 0,36.
+Weiterentwickelt	src/features/l3lab/canonicalForge/MelodicSampleLibraryPanel.tsx	lQe	src/rooms/02_canonical_import_and_compose_dialogs.js:1102	12 von 19 seltenen Begriffen im Ziel.
+Weiterentwickelt	src/features/l3lab/canonicalForge/MelodicWorkspaceHeader.tsx	mQe	src/rooms/02_canonical_import_and_compose_dialogs.js:1883	11 von 22 seltenen Begriffen, darunter Compose From Scratch.
+Weiterentwickelt	src/features/l3lab/canonicalForge/melodicProjectWorkspaceController.ts	Z9e	src/rooms/03b_canonical_preview_audition_and_export.js:1194	An der erwarteten Stelle. 0,71 des alten Codes gefunden, Zufallsfenster 0,14.
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalDrumWorkspaceRuntime.ts	zQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:388	An der erwarteten Stelle. 0,81 des alten Codes gefunden, Zufallsfenster 0,16.
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeHandoffEffects.ts	KQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:977	An der erwarteten Stelle. 0,61 des alten Codes gefunden, Zufallsfenster 0,18.
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeLibraryPatternProjectLifecycle.ts	VQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:846	An der erwarteten Stelle. 0,77 des alten Codes gefunden, Zufallsfenster 0,38.
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeMaterialImportRequestBridge.ts	xUe	src/rooms/06_canonical_room_controller.js:119	An der erwarteten Stelle. 0,78 des alten Codes gefunden, Zufallsfenster 0,31.
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeMelodicSampleLibraryLifecycle.ts	WQe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:875	An der erwarteten Stelle. 0,62 des alten Codes gefunden, Zufallsfenster 0,29.
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeMelodicWorkspaceState.ts	AUe	src/rooms/06_canonical_room_controller.js:24	An der erwarteten Stelle. 0,68 des alten Codes gefunden, Zufallsfenster 0,10.
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgePreviewRefs.ts	eUe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:1419	An der erwarteten Stelle. 0,82 des alten Codes gefunden, Zufallsfenster 0,14.
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeRenderEffects.ts	uUe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:2034	An der erwarteten Stelle. 0,92 des alten Codes gefunden, Zufallsfenster 0,24.
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCanonicalForgeSourceWorkspaceState.ts	mUe	src/rooms/05b_canonical_melodic_canvas_and_editor.js:2206	An der erwarteten Stelle. 0,69 des alten Codes gefunden, Zufallsfenster 0,08.
+Weiterentwickelt	src/features/l3lab/canonicalForge/useCarrierMelodicImportHandoffRuntime.ts	V7e	src/rooms/04b_canonical_pitch_and_fragment_panels.js:989	9 von 14 seltenen Begriffen. Texte übersetzt.
+Weiterentwickelt	src/features/l3lab/canonicalForge/useMelodicMaterialImportGateway.ts	K7e	src/rooms/04b_canonical_pitch_and_fragment_panels.js:1194	An der erwarteten Stelle. 0,77 des alten Codes gefunden, Zufallsfenster 0,29.
+Weiterentwickelt	src/features/l3lab/spectralForge/components/InlineSynthLabPanel.tsx	DHe	src/forge/ui/02c_hearing_workbench_dialog.js:346	An der erwarteten Stelle. 0,63 des alten Codes gefunden, Zufallsfenster 0,22.
+Weiterentwickelt	src/features/l3lab/spectralForge/components/SpectralForgeWorkbenchSidebar.tsx	tVe	src/rooms/02d3_lab_stamp_library_and_donor_selector.js:1577	Gelesen. Gleiche Eingaben plus Erweiterungen.
+Weiterentwickelt	src/features/l3lab/spectralForge/components/harmonizerPanel/spectralForgeBasisHearingModes.ts	LGe	src/forge/ui/02_donor_routing_and_hearing.js:1156	Gelesen. Gleiche Liste, Texte übersetzt.
+Weiterentwickelt	src/features/l3lab/spectralForge/components/previewSession/spectralForgeTransportPreviewStatus.ts	uA	src/forge/editor/07_composition_and_preview_ui.js:1027	Gelesen. Gleiche Phasen, Texte übersetzt.
+Weiterentwickelt	src/features/l3lab/spectralForge/components/spectralCanvas/spectralCanvasRenderer.ts	__F33NativeFrame	src/app/forge/07_preview_cache_and_controls.js:2139	8 von 8 seltenen Begriffen. Enthaltensein 0,77.
+Weiterentwickelt	src/features/l3lab/spectralForge/components/transportBar/TransportAudioImportDialog.tsx	M6e	src/forge/editor/07b_preview_controls_and_panels.js:9	An der erwarteten Stelle. 0,62 des alten Codes gefunden, Zufallsfenster 0,16.
+Weiterentwickelt	src/features/l3lab/spectralForge/components/transportBar/spectralForgeBasisHearingPreview.ts	OB	src/forge/editor/05_machine_and_carrier_projection.js:598	An der erwarteten Stelle. 0,53 des alten Codes gefunden, Zufallsfenster 0,09.
+Weiterentwickelt	src/features/l3lab/spectralForge/donorV2/donorHearingPlayback.ts	__f352LegacyExportDonor	src/app/forge/07_preview_cache_and_controls.js:1967	Als __f352Legacy… erhalten. Enthaltensein 0,73 bis 0,84.
+Weiterentwickelt	src/features/l3lab/spectralForge/donorV2/useSpectralForgeDonorWorkspace.ts	v5e	src/rooms/lab.js:672	Gelesen. 10 von 11 seltenen Begriffen vorhanden.
+Weiterentwickelt	src/features/l3lab/spectralForge/integral/carrierIntegralSyntheticRootFollowBuild.ts	DR	src/forge/editor/05_machine_and_carrier_projection.js:13	Gelesen. Gleicher Ablauf, neutraler Donor-Atlas wird heute wiederverwendet.
+Weiterentwickelt	src/features/l3lab/spectralForge/state/storeForge3MainPathActions.ts	CDe	src/app/forge/05_forge_state_and_analysis.js:34	An der erwarteten Stelle. 0,56 des alten Codes gefunden, Zufallsfenster 0,23.
+Weiterentwickelt	src/features/l3lab/spectralForge/state/storeForge3MainSnapshotActions.ts	LO	src/app/forge/05_forge_state_and_analysis.js:59	An der erwarteten Stelle. 0,88 des alten Codes gefunden, Zufallsfenster 0,14.
+Weiterentwickelt	src/features/l3lab/spectralForge/state/storeSourcePreviewCommitActions.ts	$De	src/app/forge/05_forge_state_and_analysis.js:176	An der erwarteten Stelle. 0,89 des alten Codes gefunden, Zufallsfenster 0,16.
+Weiterentwickelt	src/features/soundLibrary/waveStarterSamplePlayback.ts	dAe	src/audio/05ab_wave_starter_sample_preview_and_synth.js:158	An der erwarteten Stelle. 0,79 des alten Codes gefunden, Zufallsfenster 0,30.
+Weiterentwickelt	src/features/topology/myzelRoom3CanvasRenderer.ts	RRe	src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js:1663	An der erwarteten Stelle. 0,47 des alten Codes gefunden, Zufallsfenster 0,20.
+Weiterentwickelt	src/features/topology/useMyzelResidentWorkbenchUiState.ts	Roe	src/rooms/02_nodal_room_playfield_and_gate.js:1142	Alt und neu gelesen. Gleicher Ablauf, gleiche Fehlerkennung myzel-sample-list-refresh.
+Weiterentwickelt	src/features/xensonar/audio/liveGestureStartGate.ts	sY	src/runtime/01_instrument_state.js:8	Gelesen. Gleiches Zeitfenster-Gatter, heute mit Ablehnungsgrund.
+Weiterentwickelt	src/features/xensonar/audio/particleNexusToneOrchestrator.ts	qwe	src/audio/entrophon/02b_particle_fx_and_async_samples.js:1909	An der erwarteten Stelle. 0,94 des alten Codes gefunden, Zufallsfenster 0,11.
+Weiterentwickelt	src/features/xensonar/audio/useAppSharedAudioOutputBridgeRuntimeBoundary.ts	Tee	src/runtime/instrument/03_selection_and_recording_tools.js:930	Gelesen. Gleiche Schnittstelle, aber nur Aufräumen übrig. PCM-Aufnahme fremder Spiele fehlt.
+Weiterentwickelt	src/features/xensonar/audio/waveStarterEmitAttackBoundary.ts	Exe	src/audio/05b_wave_starter_attack_and_direct_synth.js:828	An der erwarteten Stelle. 0,57 des alten Codes gefunden, Zufallsfenster 0,16.
+Weiterentwickelt	src/features/xensonar/audio/waveStarterEmitState.ts	pL	src/audio/05_live_voice_runtime.js:1269	An der erwarteten Stelle. 0,70 des alten Codes gefunden, Zufallsfenster 0,12.
+Weiterentwickelt	src/features/xensonar/audio/waveStarterSamplePlaybackBoundary.ts	XW	src/audio/05ab_wave_starter_sample_preview_and_synth.js:631	An der erwarteten Stelle. 0,84 des alten Codes gefunden, Zufallsfenster 0,24.
+Weiterentwickelt	src/features/xensonar/bluefield/waveStarterImmediateOwnerBoundary.ts	RCe	src/audio/07_governor_and_drums.js:32	An der erwarteten Stelle. 0,59 des alten Codes gefunden, Zufallsfenster 0,10.
+Weiterentwickelt	src/features/xensonar/diagnostics/useTransientMonitorTicker.ts	Gke	src/rhythm/04_workspace_and_transport.js:869	An der erwarteten Stelle. 0,66 des alten Codes gefunden, Zufallsfenster 0,32.
+Weiterentwickelt	src/features/xensonar/drumPatternPlaylistHotkeys.ts	Eoe	src/myzel/01_effect_mapping.js:2163	An der erwarteten Stelle. 0,69 des alten Codes gefunden, Zufallsfenster 0,38.
+Weiterentwickelt	src/features/xensonar/family/refactor/useXensonarRecordingRuntime.ts	useXensonarRecordingRuntime	src/post-oct/035-xen-room-xenpolar.js:842	An der erwarteten Stelle. 0,77 des alten Codes gefunden, Zufallsfenster 0,34.
+Weiterentwickelt	src/features/xensonar/input/appPsyBassCacheHelperProbe.ts	nIe	src/rhythm/04b_drum_step_probability_and_scheduler.js:1478	An der erwarteten Stelle. 0,96 des alten Codes gefunden, Zufallsfenster 0,13.
+Weiterentwickelt	src/features/xensonar/input/appStableRhythmLaneBassNoteActionProbe.ts	OPe	src/rhythm/04b_drum_step_probability_and_scheduler.js:573	An der erwarteten Stelle. 0,64 des alten Codes gefunden, Zufallsfenster 0,23.
+Weiterentwickelt	src/features/xensonar/input/appStableRhythmLaneSchedulerLoopProbe.ts	AIe	src/rhythm/04b_drum_step_probability_and_scheduler.js:2229	An der erwarteten Stelle. 0,85 des alten Codes gefunden, Zufallsfenster 0,20.
+Weiterentwickelt	src/features/xensonar/input/resonanceKeyboardKeyUpRouter.ts	APe	src/rhythm/04_workspace_and_transport.js:1831	An der erwarteten Stelle. 0,69 des alten Codes gefunden, Zufallsfenster 0,20.
+Weiterentwickelt	src/features/xensonar/input/useAppResonanceKeyboardInputEffectBoundary.ts	MPe	src/rhythm/04_workspace_and_transport.js:1990	An der erwarteten Stelle. 0,94 des alten Codes gefunden, Zufallsfenster 0,11.
+Weiterentwickelt	src/features/xensonar/input/useAppStableRhythmLaneSchedulerEffectProbe.ts	xIe	src/rhythm/04b_drum_step_probability_and_scheduler.js:2334	An der erwarteten Stelle. 0,60 des alten Codes gefunden, Zufallsfenster 0,06.
+Weiterentwickelt	src/features/xensonar/input/useWaveStarterHoldGestureLoopBridge.ts	Jxe	src/audio/05b_wave_starter_attack_and_direct_synth.js:1437	An der erwarteten Stelle. 0,91 des alten Codes gefunden, Zufallsfenster 0,36.
+Weiterentwickelt	src/features/xensonar/layout/buildAppRecordingTakeAuxPanelBoundary.ts	ime	src/rhythm/02c_room_persistence_and_stage_shell.js:259	An der erwarteten Stelle. 0,77 des alten Codes gefunden, Zufallsfenster 0,28.
+Weiterentwickelt	src/features/xensonar/layout/useAppRoomShellBoundary.ts	Yde	src/rhythm/02c_room_persistence_and_stage_shell.js:48	An der erwarteten Stelle. 0,89 des alten Codes gefunden, Zufallsfenster 0,33.
+Weiterentwickelt	src/features/xensonar/material/useMaterialLoopLibraryState.ts	v0e	src/audio/01b_material_library_and_rfl_bank.js:478	An der erwarteten Stelle. 0,87 des alten Codes gefunden, Zufallsfenster 0,27.
+Weiterentwickelt	src/features/xensonar/material/useMaterialLoopPlayback.ts	Jfe	src/audio/01a_drum_eq_and_beat_library.js:1970	An der erwarteten Stelle. 0,90 des alten Codes gefunden, Zufallsfenster 0,46.
+Weiterentwickelt	src/features/xensonar/material/useResonanceMaterialLoopBridge.ts	bge	src/audio/01c_rfl_preview_and_parallel_runtime.js:1	An der erwarteten Stelle. 0,79 des alten Codes gefunden, Zufallsfenster 0,22.
+Weiterentwickelt	src/features/xensonar/recording/useRecordingRuntimeBoundary.ts	Dve	src/audio/03_recorder.js:969	An der erwarteten Stelle. 0,86 des alten Codes gefunden, Zufallsfenster 0,18.
+Weiterentwickelt	src/features/xensonar/rhythmSegmentPattern.ts	l0 · tG	src/runtime/instrument/09c_manual_patterns_and_presets.js:2184	Gelesen. Slot zählt heute ab 0 statt ab 1. Beim Übernehmen alter Tests beachten.
+Weiterentwickelt	src/features/xensonar/room3/room3TopologyActions.ts	Kpe	src/audio/01_voice_and_rfl_ownership.js:413	An der erwarteten Stelle. 0,44 des alten Codes gefunden, Zufallsfenster 0,10.
+Weiterentwickelt	src/features/xensonar/room3/useRoom3NodeDeviceAudioFrameRuntime.ts	Ape	src/rhythm/02c_room_persistence_and_stage_shell.js:806	Gelesen. Nur der Park-Zweig blieb, siehe docs/PATCH_DEAD-MYZEL-01.md.
+Weiterentwickelt	src/features/xensonar/rooms/Level3LabRoom.tsx	WWe	src/rooms/02f_lab_synthetic_forge_room.js:1664	An der erwarteten Stelle. 0,63 des alten Codes gefunden, Zufallsfenster 0,25.
+Weiterentwickelt	src/features/xensonar/rooms/RecordingTakePanel.tsx	Iie	src/runtime/instrument/09c_manual_patterns_and_presets.js:8	Gelesen. Gleiche Eingaben in gleicher Reihenfolge, Oberfläche ausgebaut.
+Weiterentwickelt	src/features/xensonar/rooms/ResonanceControlCorePanel.tsx	Rie	src/runtime/instrument/09a_drone_controls_and_master_recorder_rack.js:795	An der erwarteten Stelle. 0,67 des alten Codes gefunden, Zufallsfenster 0,17.
+Weiterentwickelt	src/features/xensonar/rooms/ResonanceGrooveBassPanel.tsx	Bce	src/rhythm/02a_session_power_and_room_shell.js:335	An der erwarteten Stelle. 0,91 des alten Codes gefunden, Zufallsfenster 0,18.
+Weiterentwickelt	src/features/xensonar/rooms/grooveBassPanel/grooveBassPanelWorkspaceIntent.ts	yce	src/rhythm/01_compact_drum_grid.js:2532	An der erwarteten Stelle. 0,79 des alten Codes gefunden, Zufallsfenster 0,41.
+Weiterentwickelt	src/features/xensonar/rooms/resonanceNexusBackgroundFrame.ts	C2e	src/rhythm/03_live_drum_bodies.js:1167	An der erwarteten Stelle. 0,86 des alten Codes gefunden, Zufallsfenster 0,35.
+Weiterentwickelt	src/features/xensonar/rooms/useResonanceActionHoldState.ts	Zke	src/rhythm/04_workspace_and_transport.js:1207	An der erwarteten Stelle. 0,71 des alten Codes gefunden, Zufallsfenster 0,41.
+Weiterentwickelt	src/features/xensonar/rooms/useResonanceMaterialFocusDefaults.ts	p2e	src/rhythm/03_live_drum_bodies.js:831	Gelesen. Gleiche Aufgabe, heute mit gespeicherten Drone-Werten.
+Weiterentwickelt	src/features/xensonar/rootFollow/rootFollowSynthWindowCoordinator.ts	renderRflSynth	src/audio/03b_rfl_pattern_and_sample_playback.js:236	An der erwarteten Stelle. 0,51 des alten Codes gefunden, Zufallsfenster 0,09.
+Ersetzt	src/features/l3lab/spectralForge/audio/wavEncoding.ts	gU · encodePcm16	src/app/forge/05_forge_state_and_analysis.js:1148	Gleiche Eingangsprüfung und Fehlermeldung, Kodierung im gemeinsamen __XenWav.
+Ersetzt	src/features/resonance/refactorTopologyLegacyAudioFrame.ts	myzelGUpdate	src/audio/08_myzel_g_live.js:185	Der alte Zustand wird leer an Myzel-G durchgereicht (02c_room_persistence_and_stage_shell.js:904). Klang neu gebaut, nicht verglichen.
+Ersetzt	src/features/resonance/refactorTopologyLegacyAudioGraph.ts	myzelGCreate	src/audio/08_myzel_g_live.js:45	Alle 20 seltenen Feldnamen vorhanden, aber nur als leerer Zustand. Der Aufbau ist ersetzt.
+Ersetzt	src/features/resonance/refactorTopologyNodeAura.ts	createMyzelGDSP	src/audio/09_myzel_g_dsp.js:4	Klangtabelle des alten Knotentons. Der Knotenton kommt heute aus Myzel-G. Die Tabelle selbst fehlt.
+Ersetzt	src/features/soundLibrary/particlePitchRouting.ts	particlePitch	src/ts/runtime/particleSound.ts:1	Als Original im Kopf des TS-Moduls genannt.
+Ersetzt	src/features/soundLibrary/particleSoundAdapter.ts	readParticleSound	src/ts/runtime/particleSound.ts:37	Gelesen. Gleiche Präfixe und Rückfallwerte in Tabellenform.
+Ersetzt	src/features/xensonar/audio/entrophonVoicePreview.ts	previewEntrophonSavedSound	src/runtime/instrument/05_timing_and_admission.js:427	Gleiche Aufgabe an neuer Stelle. Nur Aufrufe gelesen, Verhalten nicht verglichen.
+Ersetzt	src/features/xensonar/domain/audioCutUploadEntryRequest.ts	dispatch	src/mix/03_meta_menu__after_v2-session-store.js:703	Gleicher Ereignisname xensonar:spectral-forge-audio-cut-upload.
+Ersetzt	src/features/xensonar/rootFollow/rootFollowDirtyMaschine.ts	RflBed	src/audio/01c_rfl_preview_and_parallel_runtime.js:794	Gelesen. Gleiche Rolle (Bett mit Kompressor), neu und kürzer geschrieben. Klanggleichheit nicht geprüft.
+Ersetzt	src/features/xensonar/rootFollow/rootFollowMicroCutSafety.ts	firstGridTime · glideRootHz · nextWindowTime	src/ts/runtime/rootFollowMaterial.ts:72	Gelesen und als Original im Modulkopf genannt. Gleiche Konstanten 0,024 und 0,032.
+Dokumentiert entfernt	src/features/l3lab/spectralForge/integral/branchCCarrierLoopBodyCurveAccumulator.ts			Kopf von src/ts/forge/carrierNoteProjection.ts: CarrierLoopBody-Kurven nicht übernommen, niemand las sie.
+Dokumentiert entfernt	src/features/l3lab/spectralForge/integral/branchCCarrierLoopBodyResonanceMapping.ts			Kopf von src/ts/forge/carrierNoteProjection.ts: CarrierLoopBody-Kurven nicht übernommen, niemand las sie.
+Dokumentiert entfernt	src/features/xensonar/audio/postMasterPcmTransport.ts			docs/PATCH_NATIVE-OFF-01.md, Post-Master-Stream.
+Dokumentiert entfernt	src/features/xensonar/audio/usePostMasterPcmOutput.ts			docs/PATCH_NATIVE-OFF-01.md, Post-Master-Stream.
+Dokumentiert entfernt	src/features/xensonar/groove/prepareProtectedDrumProgram.ts			docs/PATCH_NATIVE-OFF-01.md, B5-Drum-Diagnose. Einziger Nutzer war useProtectedDrumB5Diagnostic.
+Dokumentiert entfernt	src/features/xensonar/implant/xnc/nativeRflAssetHandoff.ts			docs/PATCH_NATIVE-OFF-01.md, natives RFL-Material.
+Dokumentiert entfernt	src/features/xensonar/implant/xnc/useNativeFullOwnerAudition.ts			docs/PATCH_NATIVE-OFF-01.md, nativer Begleiter XNC. Fenstertreffer war Zufall.
+Dokumentiert entfernt	src/features/xensonar/implant/xrg/xrgPresets.ts			docs/PATCH_NATIVE-OFF-01.md, XRG-Governor.
+Dokumentiert entfernt	src/features/xensonar/performanceCrisis/ui/PerformanceCrisisPanelControls.tsx			Kopf von src/ts/runtime/particleTraffic.ts: Crisis-Panel existiert nicht mehr.
+Dokumentiert entfernt	src/features/xensonar/rootFollow/nativeRootFollowMaterialForgeAux.ts			docs/PATCH_NATIVE-OFF-01.md, natives RFL-Material.
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/PlatformerControlPanel.tsx			Erwartete Stelle leer (0,01, Zufall 0,04). Seltene Begriffe 1 von 5.
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/PlatformerLivePreview.tsx			Erwartete Stelle leer (0,00, Zufall 0,06). Seltene Begriffe 2 von 35.
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/PlatformerTransportPanel.tsx			Erwartete Stelle leer (0,03, Zufall 0,17). Seltene Begriffe 0 von 15.
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/PlatformerTunerPanel.tsx			Erwartete Stelle leer (0,00, Zufall 0,11). Seltene Begriffe 4 von 10.
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerArrangementTuning.ts			Erwartete Stelle leer (0,05, Zufall 0,28).
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerArrangementTypes.ts			Erwartete Stelle leer (0,25, Zufall 0,88).
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerHarmonicAdapter.ts			Erwartete Stelle leer (0,06, Zufall 0,25). Seltene Begriffe 0 von 1.
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerKeymap.ts			Erwartete Stelle leer (0,27, Zufall 0,42).
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerMotifHelpers.ts			Erwartete Stelle leer (0,22, Zufall 0,42).
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerRouteProfile.ts			Erwartete Stelle leer (0,07, Zufall 0,16). Seltene Begriffe 0 von 2.
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerSectionBias.ts			Erwartete Stelle leer (0,07, Zufall 0,19). Seltene Begriffe 0 von 2.
+Ohne Gegenstück	src/external/microto/game/jumpRunSoundtrack/platformerTickHelpers.ts			Erwartete Stelle leer (0,02, Zufall 0,22).
+Ohne Gegenstück	src/features/l3lab/external/externalLoopContract.ts			Erwartete Stelle leer (0,00, Zufall 0,55).
+Ohne Gegenstück	src/features/l3lab/external/externalLoopHost.ts			Erwartete Stelle leer (0,11, Zufall 0,12). Seltene Begriffe 2 von 4.
+Ohne Gegenstück	src/features/l3lab/spectralForge/integral/carrierStrangeAttractorSeededRandom.ts			Erwartete Stelle leer (0,54, Zufall 0,53). Seltene Begriffe 0 von 1.
+Ohne Gegenstück	src/features/topology/MyzelEnhancerControls.tsx			Erwartete Stelle leer (0,16, Zufall 0,13). Seltene Begriffe 1 von 12.
+Ohne Gegenstück	src/features/xensonar/audio/waveStarterSynthFailoverEnvelopeOvertoneRefine.ts			Erwartete Stelle leer (0,05, Zufall 0,10). Seltene Begriffe 5 von 23.
+Ohne Gegenstück	src/features/xensonar/bluefield/useAppRootFollowPerformanceBoundary.ts			Erwartete Stelle leer (0,03, Zufall 0,25). Seltene Begriffe 1 von 3.
+Ohne Gegenstück	src/features/xensonar/domain/metaPresets.ts			Erwartete Stelle leer (0,00, Zufall 0,01). Seltene Begriffe 19 von 81.
+Ohne Gegenstück	src/features/xensonar/family/assets/embeddedStandaloneApps.ts			Erwartete Stelle leer (0,20, Zufall 0,28). Seltene Begriffe 0 von 10.
+Ohne Gegenstück	src/features/xensonar/family/capture/standaloneIframeAudioCaptureBridge.ts			Erwartete Stelle leer (0,16, Zufall 0,29). Seltene Begriffe 7 von 25.
+Ohne Gegenstück	src/features/xensonar/material/workspacePackageActivationBoundary.ts			Erwartete Stelle leer (0,07, Zufall 0,09). Seltene Begriffe 0 von 2.
+Ohne Gegenstück	src/features/xensonar/meta/useAppMetaPresetActionBoundary.ts			Erwartete Stelle leer (0,05, Zufall 0,10). Seltene Begriffe 13 von 21.
+Ohne Gegenstück	src/features/xensonar/meta/useAppMetaPresetSessionBoundary.ts			Erwartete Stelle leer (0,16, Zufall 0,17).
+Ohne Gegenstück	src/features/xensonar/rooms/ExternalDeviceSlot.tsx			Erwartete Stelle leer (0,05, Zufall 0,13). Seltene Begriffe 2 von 33.
+Ohne Gegenstück	src/features/xensonar/rooms/MainRoom.tsx			Erwartete Stelle leer (0,04, Zufall 0,16). Seltene Begriffe 6 von 28.
+Ohne Gegenstück	src/features/xensonar/rooms/metaPresetRandomizer.ts			Erwartete Stelle leer (0,02, Zufall 0,02). Seltene Begriffe 0 von 4.
+Ohne Gegenstück	src/features/xensonar/rooms/metaPresetResolver.ts			Erwartete Stelle leer (0,01, Zufall 0,02).
+Ohne Gegenstück	src/features/xensonar/rooms/useMetaPresetRouletteState.ts			Erwartete Stelle leer (0,18, Zufall 0,17).
+Ohne Gegenstück	src/features/xensonar/rootFollow/rootFollowSession.ts			Nur der Rücksetzer. Felder wie quantizedRootHz fehlen heute.
+Ohne Gegenstück	src/features/xensonar/rootFollow/sampleResident/sampleResidentCore.ts			Zweiter Resident-Kern für Samples. RawResidentCore blieb in src/audio/rfl/01_resident_worklet.js.
+Nicht im Bündel	src/external/microto/features/harmonicWorldSpineGoals.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Nicht im Bündel	src/external/microto/features/resonance/config/sceneHelpers.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Nicht im Bündel	src/external/microto/shared/tuning/grid.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Nicht im Bündel	src/features/l3lab/canonicalForge/canonicalForgeWorkspaceSnapshotContract.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Nicht im Bündel	src/features/l3lab/spectralForge/carrierV2/carrierCoordinateSystem.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Nicht im Bündel	src/features/l3lab/spectralForge/integral/buildDonatelloFormantPlan.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Nicht im Bündel	src/features/l3lab/spectralForge/integral/carrierIntegralAuditionRouteClassification.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Nicht im Bündel	src/features/l3lab/spectralForge/integral/carrierIntegralDieterV2EmbodimentRuntime.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Nicht im Bündel	src/features/l3lab/spectralForge/integral/carrierLoopBodyPreviewBuffer.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Nicht im Bündel	src/features/l3lab/spectralForge/integral/donatelloContourTracer.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Nicht im Bündel	src/features/l3lab/spectralForge/integral/donatelloRootFollowPlan.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Nicht im Bündel	src/features/l3lab/spectralForge/integral/virtualBodyMediumHydrator.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Nicht im Bündel	src/features/soundLibrary/audioBurstRecorder.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Nicht im Bündel	src/features/xensonar/audio/waveStarterHoldRenderPlan.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Nicht im Bündel	src/features/xensonar/layout/appResonanceScreenStageSourceReadinessAudit.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Nicht im Bündel	src/features/xensonar/layout/appRoomSceneRuntimeSourceReadinessAudit.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Nicht im Bündel	src/features/xensonar/rooms/irrlichtArenaFrameRenderer.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Nicht im Bündel	src/features/xensonar/rooms/irrlichtArenaLevel3CommonsFrame.ts			Keine Funktion ab 25 Knoten übersteht das Bündeln von R20 P2 (Core).
+Prüfen	src/features/l3lab/canonicalForge/loopMicrotoDomain.ts			3 von 6 seltenen Begriffen. Import von Microto-Loops, vermutlich umgebaut.
+Prüfen	src/features/l3lab/spectralForge/body/mediatedAudioBodySelectors.ts			2 von 5 seltenen Begriffen. Die Maske wird in 01_display_and_canvas.js:97 noch erwartet.
+Prüfen	src/features/l3lab/spectralForge/components/previewSession/spectralForgeTransportPlaybackGate.ts			Nachbarlogik E_e ist da, die Wartetexte fehlen.
+Prüfen	src/features/xensonar/audio/useAppStationaryRhythmProbeBoundary.ts			Kleiner Verbinder. Der Probe-Controller ASe ist erhalten.
+Prüfen	src/features/xensonar/audioTraffic/sharedAudioTimeContract.ts			Von drei Rhythmus-Modulen genutzt. Nur schwache Spur.
+Prüfen	src/features/xensonar/groove/resolvedDrumRenderRecipe.ts			Wurde auch von resolvedDrumPcmBank genutzt. Nur schwache Spur.

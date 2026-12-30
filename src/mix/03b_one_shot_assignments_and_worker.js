@@ -17,7 +17,7 @@ const __XenOneShotAssignments = (() => {
     "instrumentSample",
     "instrumentRendered"
   ]);
-  let state = Object.freeze({}),
+  let /** @type {Readonly<Record<string, Xen.OneShotFills>>} */ state = Object.freeze({}),
     revision = 0;
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || "{}");
@@ -30,13 +30,15 @@ const __XenOneShotAssignments = (() => {
     revision++;
     for (const fn of listeners) fn();
   };
-  const sessionKey = (id) => (id ? "session:" + String(id) : "working");
+  const sessionKey = (/** @type {string | null | undefined} */ id) => (id ? "session:" + String(id) : "working");
 
-  const group = (kind) => (kind === "drum" ? "drum" : "melodic");
-  const read = (id) => {
+  /** @returns {import('../ts/live/oneShotFills').FillRole} */
+  const group = (/** @type {string} */ kind) => (kind === "drum" ? "drum" : "melodic");
+  /** @returns {Xen.OneShotFills} */
+  const read = (/** @type {string | null | undefined} */ id) => {
     if (id && typeof __XenMetaSessions !== "undefined") {
       const row = __XenMetaSessions.snapshot().saved.find((item) => item.id === id);
-      if (row && Object.hasOwn(row, "oneShotFills")) return row.oneShotFills;
+      if (row && Object.hasOwn(row, "oneShotFills")) return /** @type {Xen.OneShotFills} */ (row.oneShotFills);
     }
     if (!id && typeof __XenMetaSessions !== "undefined") {
       const canonical = __XenMetaSessions.workingOneShots();
@@ -45,7 +47,7 @@ const __XenOneShotAssignments = (() => {
     const data = state[sessionKey(id)];
     return data && typeof data === "object" ? data : { melodic: [], drum: [] };
   };
-  const mutate = (id, operation) => {
+  const mutate = (/** @type {string | null | undefined} */ id, /** @type {(draft: Xen.OneShotFills) => boolean | void} */ operation) => {
     const key = sessionKey(id),
       old = read(id),
       next = { melodic: [...(old.melodic || [])], drum: [...(old.drum || [])] };
@@ -63,7 +65,7 @@ const __XenOneShotAssignments = (() => {
     emit();
     return true;
   };
-  const assign = (id, entry) => {
+  const assign = (/** @type {string | null | undefined} */ id, /** @type {Partial<Xen.OneShotSlot> & { kind: string; id: string; name: string }} */ entry) => {
     if (
       !entry ||
       !VALID.has(entry.kind) ||
@@ -81,7 +83,7 @@ const __XenOneShotAssignments = (() => {
       // Do not claim that a sample asset exists merely because an ID was assigned.
       if (entry.kind === "instrumentSample" || entry.kind === "instrumentRendered") {
         if (role !== "melodic" || !__XenP36InstrumentFillTransfer.valid(entry)) return false;
-        draft[role].push({ ...entry });
+        draft[role].push(/** @type {Xen.OneShotSlot} */ ({ ...entry }));
       } else
         draft[role].push({
           kind: entry.kind,
@@ -97,7 +99,7 @@ const __XenOneShotAssignments = (() => {
   // P36-5G: pressing the source arrow again creates an independent Fill instance,
   // rather than silently rejecting the source's stable library identifier.
   // Source identity stays in sourceProvenance; instance identity owns edits/history.
-  const assignTransfer = (id, source) => {
+  const assignTransfer = (/** @type {string | null | undefined} */ id, /** @type {Xen.OneShotSlot} */ source) => {
     if (
       !id ||
       !["instrumentSample", "instrumentRendered"].includes(source?.kind) ||
@@ -151,7 +153,7 @@ const __XenOneShotAssignments = (() => {
       return { ok: false, reason: "The saved Fill could not be verified after commit." };
     return { ok: true, item: persisted, copy };
   };
-  const remove = (id, role, index) =>
+  const remove = (/** @type {string | null | undefined} */ id, /** @type {import('../ts/live/oneShotFills').FillRole} */ role, /** @type {number} */ index) =>
     mutate(id, (draft) => {
       if (
         !["melodic", "drum"].includes(role) ||
@@ -162,7 +164,7 @@ const __XenOneShotAssignments = (() => {
         return false;
       draft[role].splice(index, 1);
     });
-  const setParam = (id, role, index, param, value) =>
+  const setParam = (/** @type {string | null | undefined} */ id, /** @type {import('../ts/live/oneShotFills').FillRole} */ role, /** @type {number} */ index, /** @type {'volume' | 'pan' | 'pitch'} */ param, /** @type {any} */ value) =>
     mutate(id, (draft) => {
       if (
         !["melodic", "drum"].includes(role) ||
@@ -183,7 +185,7 @@ const __XenOneShotAssignments = (() => {
     });
   // P36-4: one atomic, session-owned editor commit. Do not rename the library
   // source: name is strictly a label on this one assigned Fill slot.
-  const setSettings = (id, role, index, expectedKind, expectedId, values) =>
+  const setSettings = (/** @type {string | null | undefined} */ id, /** @type {import('../ts/live/oneShotFills').FillRole} */ role, /** @type {number} */ index, /** @type {string} */ expectedKind, /** @type {string} */ expectedId, /** @type {Pick<Xen.OneShotSlot, 'name' | 'volume' | 'pan' | 'pitch' | 'samplePlaybackLengthSec'>} */ values) =>
     mutate(id, (draft) => {
       if (
         !["melodic", "drum"].includes(role) ||
@@ -217,8 +219,8 @@ const __XenOneShotAssignments = (() => {
         rawLength !== null &&
         (item.kind === "instrumentRendered" ||
           !Number.isFinite(rawLength) ||
-          rawLength < 0.05 ||
-          rawLength > 600)
+          /** @type {number} */ (rawLength) < 0.05 ||
+          /** @type {number} */ (rawLength) > 600)
       )
         return false;
       draft[role][index] = {
@@ -237,7 +239,7 @@ const __XenOneShotAssignments = (() => {
     });
   // Session-scoped Fill palette, not a mutation of the original resource library.
   // Reuse Meta's existing Frame / Background semantics with strict CSS hex validation.
-  const setColor = (id, role, index, channel, value) =>
+  const setColor = (/** @type {string | null | undefined} */ id, /** @type {import('../ts/live/oneShotFills').FillRole} */ role, /** @type {number} */ index, /** @type {'border' | 'background'} */ channel, /** @type {any} */ value) =>
     mutate(id, (draft) => {
       if (
         !["melodic", "drum"].includes(role) ||
@@ -255,7 +257,7 @@ const __XenOneShotAssignments = (() => {
       const prop = channel === "border" ? "fillFrame" : "fillPlate";
       draft[role][index] = { ...draft[role][index], [prop]: value.toLowerCase() };
     });
-  const resetColor = (id, role, index) =>
+  const resetColor = (/** @type {string | null | undefined} */ id, /** @type {import('../ts/live/oneShotFills').FillRole} */ role, /** @type {number} */ index) =>
     mutate(id, (draft) => {
       if (
         !["melodic", "drum"].includes(role) ||
@@ -299,14 +301,14 @@ const __XenOneShotAssignments = (() => {
 /* One-Shot output is a borrowed port of the mounted Live Room audio graph.
    The Live Room owns the context and master bus; this bridge owns neither. */
 const __XenOneShotLivePort = (() => {
-  let current = null,
+  let /** @type {{ ctx: AudioContext; getBus: (ctx: AudioContext) => AudioNode } | null} */ current = null,
     powerActive = false;
   return Object.freeze({
     setPower(active) {
       powerActive = active === true;
       if (!powerActive && typeof __XenOneShotAudio !== "undefined") __XenOneShotAudio.stopAll();
     },
-    attach(ctx, getBus) {
+    attach(/** @type {AudioContext} */ ctx, /** @type {(ctx: AudioContext) => AudioNode} */ getBus) {
       if (!ctx || typeof getBus !== "function") return () => {};
       const binding = { ctx, getBus };
       current = binding;
@@ -314,6 +316,7 @@ const __XenOneShotLivePort = (() => {
         if (current === binding) current = null;
       };
     },
+    /** @returns {import('../ts/live/oneShotFills').FillPort} */
     current() {
       const binding = current;
       if (!powerActive || !binding || binding.ctx.state !== "running")
@@ -332,16 +335,16 @@ const __XenOneShotLivePort = (() => {
    Material Track pitch variants (same worker, same budget). Set once below. */
 let __xenSharedOfflinePCMWorker = null;
 const __XenOneShotAudio = (() => {
-  const prepared = new Map(),
-    voices = new Set(),
+  const /** @type {Map<string, import('../ts/live/oneShotFills').FillPreparation>} */ prepared = new Map(),
+    /** @type {Set<import('../ts/live/oneShotFills').FillVoice>} */ voices = new Set(),
     decodedSources = new Map();
-  let drumOwner = null,
-    previewVoice = null,
+  let /** @type {(() => any) | null} */ drumOwner = null,
+    /** @type {import('../ts/live/oneShotFills').FillVoice | null} */ previewVoice = null,
     previewTicket = 0;
   // OSQR-PCMR-01: cold decoded source and hot rendered variants have distinct, bounded lifetimes.
   // Rendering is offline and never schedules Grains on the actual Live Room AudioContext.
   let sourceEpoch = 0;
-  const sourceGenerations = {
+  const /** @type {Record<string, number>} */ sourceGenerations = {
     drum: 0,
     material: 0,
     rootFollow: 0,
@@ -350,7 +353,9 @@ const __XenOneShotAudio = (() => {
   };
   const SOURCE_BUDGET = 24 * 1024 * 1024,
     VARIANT_BUDGET = 48 * 1024 * 1024;
-  const pcmBytes = (buffer) => (buffer ? buffer.length * buffer.numberOfChannels * 4 : 0);
+  const pcmBytes = (/** @type {AudioBuffer | null | undefined} */ buffer) => (buffer ? buffer.length * buffer.numberOfChannels * 4 : 0);
+  /** Drops the oldest until the store fits. @template {{ status: string }} Row @param {Map<string, Row>} map
+   * @param {number} budget bytes @param {(row: Row) => number} getSize @param {number} maxCount */
   const memoryBound = (map, budget, getSize, maxCount) => {
     let bytes = 0;
     for (const v of map.values()) bytes += getSize(v);
@@ -361,10 +366,12 @@ const __XenOneShotAudio = (() => {
       map.delete(key);
     }
   };
+  /** Makes it the newest. @template Row @param {Map<string, Row>} map @param {string} key @param {Row} row */
   const touch = (map, key, row) => {
     map.delete(key);
     map.set(key, row);
   };
+  /** @param {string} key @param {Blob} blob @returns {Promise<AudioBuffer>} */
   async function decodeSource(key, blob) {
     const cached = decodedSources.get(key);
     if (cached) {
@@ -372,6 +379,7 @@ const __XenOneShotAudio = (() => {
       return cached.promise;
     }
     const epoch = sourceEpoch;
+    /** @type {{ status: string; value: any; promise: Promise<any> | null }} */
     const entry = { status: "preparing", value: null, promise: null };
     decodedSources.set(key, entry);
     entry.promise = (async () => {
@@ -663,21 +671,21 @@ self.onmessage=e=>{
  }catch(error){self.postMessage({id:d.id,error:String(error?.message||error)});}
 };`;
   const __xenOSQRPCMWorker = (() => {
-    let worker = null,
+    let /** @type {Worker | null} */ worker = null,
       serial = 0,
-      active = null,
+      /** @type {import('../ts/live/oneShotFills').PcmJob | null} */ active = null,
       bytesReserved = 0;
-    const queued = [],
-      waiting = new Map();
+    const /** @type {import('../ts/live/oneShotFills').PcmJob[]} */ queued = [],
+      /** @type {Map<number, import('../ts/live/oneShotFills').PcmJob>} */ waiting = new Map();
     // Worker input snapshots + result arrays + AudioBuffer-copy allowance, not
     // merely the ready-variant LRU. At most one job runs, two await admission.
     const MAX_JOBS = 8,
       MAX_RESERVED = 96 * 1024 * 1024,
       MAX_PER_JOB = 48 * 1024 * 1024;
-    function release(row) {
+    function release(/** @type {import('../ts/live/oneShotFills').PcmJob} */ row) {
       bytesReserved = Math.max(0, bytesReserved - row.bytes);
     }
-    function failAll(error) {
+    function failAll(/** @type {any} */ error) {
       if (active) {
         const job = active;
         active = null;
@@ -686,7 +694,7 @@ self.onmessage=e=>{
         job.reject(error);
       }
       while (queued.length) {
-        const job = queued.shift();
+        const job = /** @type {import('../ts/live/oneShotFills').PcmJob} */ (queued.shift());
         waiting.delete(job.id);
         release(job);
         job.reject(error);
@@ -748,15 +756,15 @@ self.onmessage=e=>{
         failAll(error);
         return;
       }
-      active = queued.shift();
+      active = /** @type {import('../ts/live/oneShotFills').PcmJob} */ (queued.shift());
       try {
         w.postMessage(
           { type: "render", id: active.id, ...active.args },
-          active.args.channels.map((c) => c.buffer)
+          /** @type {import('../ts/live/oneShotFills').PcmRequest} */ (active.args).channels.map((c) => c.buffer)
         );
         active.args = null; // transferred arrays no longer hold useful data
       } catch (error) {
-        const row = active;
+        const row = /** @type {import('../ts/live/oneShotFills').PcmJob} */ (active);
         active = null;
         waiting.delete(row.id);
         release(row);
@@ -765,6 +773,7 @@ self.onmessage=e=>{
       }
     }
     return Object.freeze({
+      /** @param {import('../ts/live/oneShotFills').PcmRequest} args @returns {Promise<import('../ts/live/oneShotFills').PcmResult>} */
       render(args) {
         const sourceBytes = args.channels.reduce((n, c) => n + c.byteLength, 0);
         const framesBytes = args.frames * args.channels.length * 4;
@@ -803,8 +812,10 @@ self.onmessage=e=>{
   try {
     globalThis.__XenOfflinePCM = __xenOSQRPCMWorker;
   } catch {}
+  /** Stretches a part of a recording to one bar. @param {Xen.OneShotSlot} item @param {import('../ts/live/oneShotFills').FillClock} t @param {import('../ts/live/oneShotFills').FillRegion} data
+   * @returns {Promise<import('../ts/live/oneShotFills').PreparedFill>} */
   async function renderMaterialPCM(item, t, data) {
-    const source = data.buffer,
+    const /** @type {AudioBuffer} */ source = data.buffer,
       rate = source?.sampleRate;
     if (!source || !(data.sourceSeconds > 0.002) || !(t.seconds > 0.002) || !(rate >= 8000))
       throw Error("OneShot PCM source/clock is not renderable.");
@@ -897,7 +908,7 @@ self.onmessage=e=>{
     decodedSources.clear();
     rewarmSoon();
   });
-  const sourceKey = (item, clock) =>
+  const sourceKey = (/** @type {Xen.OneShotSlot} */ item, /** @type {import('../ts/live/oneShotFills').FillClock} */ clock) =>
     [
       item.kind,
       item.kind === "instrumentRendered" || item.kind === "instrumentSample"
@@ -920,6 +931,7 @@ self.onmessage=e=>{
     ].join("|");
   // Library namespace is a locator, not the Fill's playback role or audio format.
   // The source bank already stores independent sourceKind/renderMode metadata.
+  /** @param {Xen.OneShotSlot & { storageFormat?: string }} item @returns {import('../ts/live/oneShotFills').FillSource} */
   function resolveSource(item) {
     if (!item || typeof item.id !== "string" || !item.id)
       throw Error("Missing Fill resource identity.");
@@ -948,7 +960,9 @@ self.onmessage=e=>{
       (!requested && item.kind === "rootFollow" && hasSynth) ||
       (!requested && !hasRawAudio && hasSynth)
     ) {
-      const notes = config.synthPattern.notes;
+      /** hasSynth: there is a pattern. */
+      const pattern = /** @type {{ notes: any[]; tracks: any[] }} */ (config?.synthPattern),
+        notes = pattern.notes;
       const usesSamples =
         notes.some(
           (note) =>
@@ -959,7 +973,7 @@ self.onmessage=e=>{
             ["material-base", "material-fragment"].includes(note.noteClass) ||
             String(note.instrumentPresetOverride ?? "").startsWith("sample:")
         ) ||
-        config.synthPattern.tracks.some((track) =>
+        pattern.tracks.some((track) =>
           String(track.instrumentPreset ?? "").startsWith("sample:")
         );
       return {
@@ -994,6 +1008,7 @@ self.onmessage=e=>{
       "Original audio package has neither a Raw Audio buffer nor a structured synthetic representation."
     );
   }
+  /** @param {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowEntryConfig} config @param {import('../ts/live/oneShotFills').FillClock} clock */
   function synthFirstBarComposer(config, clock, pitchSemitones = 0) {
     const src = config?.synthPattern;
     if (!src?.notes?.length || !Array.isArray(src.tracks) || !src.tracks.length)
@@ -1071,6 +1086,7 @@ self.onmessage=e=>{
     };
   }
 
+  /** @returns {import('../ts/live/oneShotFills').FillClock} */
   function clock() {
     const raw = __XenMainRoomSessionBridge.liveClock();
     const bpm = Number(raw.bpm),
@@ -1078,7 +1094,7 @@ self.onmessage=e=>{
     const seconds = __XenOneShotAssignments.barSeconds(bpm, beatsPerBar);
     return { bpm, beatsPerBar, seconds };
   }
-  function attachDrumOwner(read) {
+  function attachDrumOwner(/** @type {() => any} */ read) {
     drumOwner = read;
     queueMicrotask(() => {
       if (drumOwner !== read) return;
@@ -1091,6 +1107,7 @@ self.onmessage=e=>{
       if (drumOwner === read) drumOwner = null;
     };
   }
+  /** @param {Xen.OneShotSlot} item @param {import('../ts/live/oneShotFills').FillClock} [providedClock] @returns {Promise<import('../ts/live/oneShotFills').PreparedFill>} */
   async function prepare(item, providedClock) {
     if (
       !item ||
@@ -1104,7 +1121,7 @@ self.onmessage=e=>{
     let row = prepared.get(key);
     if (row) {
       touch(prepared, key, row);
-      return row.promise;
+      return /** @type {Promise<import('../ts/live/oneShotFills').PreparedFill>} */ (row.promise);
     }
     if ([...prepared.values()].filter((value) => value.status === "preparing").length >= 8)
       throw Error("Too many pending OneShot preparations; retry after current render jobs finish.");
@@ -1114,7 +1131,7 @@ self.onmessage=e=>{
       if (item.kind === "instrumentRendered") {
         if (!__XenP36InstrumentFillTransfer.valid(item))
           throw Error("Invalid saved native-variant assignment.");
-        const preset = item.sourceProvenance.renderPresetId;
+        const preset = /** @type {string} */ (item.sourceProvenance.renderPresetId);
         if (
           __XenP36InstrumentFillTransfer.rendererPresetId(
             item.sourceProvenance.role,
@@ -1130,7 +1147,7 @@ self.onmessage=e=>{
           throw Error("Native PCM renderer is not available for this instrument.");
         const hz =
           (item.sourceProvenance.role === "particle" ? 330 : 220) * Math.pow(2, item.pitch / 12);
-        const composer = {
+        const /** A composer with only what the renderer reads. @type {any} */ composer = {
           bars: 1,
           beatsPerBar: t.beatsPerBar,
           stepsPerBar: 16,
@@ -1164,7 +1181,7 @@ self.onmessage=e=>{
           ],
           activeTrackIds: ["p36-native"]
         };
-        const buffer = await z$(
+        const /** @type {AudioBuffer} */ buffer = await z$(
           {
             composer,
             bpm: t.bpm,
@@ -1210,10 +1227,11 @@ self.onmessage=e=>{
         });
       }
       await __XenStarterMaterial.ensure({ kind: item.kind, id: item.id });
+      /** @type {any} */
       const source = resolveSource(item);
       if (source.playbackBackend === "structured-events") {
         if (source.unsupported) throw Error("Saved synthetic audio package is incomplete.");
-        const composer = synthFirstBarComposer(
+        const /** A composer with only what the renderer reads. @type {any} */ composer = synthFirstBarComposer(
           source.config,
           t,
           Math.max(-24, Math.min(24, Number(item.pitch ?? 0)))
@@ -1270,14 +1288,14 @@ self.onmessage=e=>{
       const first = wg(original, 1, original.segmentsPerBar, original.segmentMarkers);
       first.useCustom = true;
       const request = {
-        composer: {
+        composer: /** A composer with only what the renderer reads. @type {any} */ ({
           bars: 1,
           beatsPerBar: t.beatsPerBar,
           stepsPerBar: 16,
           notes: [],
           tracks: [],
           activeTrackIds: []
-        },
+        }),
         bars: 1,
         bpm: t.bpm,
         trackIds: [],
@@ -1312,7 +1330,7 @@ self.onmessage=e=>{
     );
     return row.promise;
   }
-  function clearVoice(owner) {
+  function clearVoice(/** @type {import('../ts/live/oneShotFills').FillVoice} */ owner) {
     if (owner.done) return;
     owner.done = true;
     voices.delete(owner);
@@ -1337,11 +1355,11 @@ self.onmessage=e=>{
   // a Fill needs its own short-lived nodes, not a second persistent mixer system.
   // P36-5: a native sampled sound must not inherit the Fill's legacy .72 attenuation.
   // This compensates one known level-domain discrepancy, NOT full timbre equivalence.
-  const volumeValue = (item) =>
+  const volumeValue = (/** @type {Xen.OneShotSlot} */ item) =>
     (["instrumentSample", "instrumentRendered"].includes(item.kind) ? 1 : 0.72) *
     Math.max(0, Math.min(2, Number(item.volume ?? 1)));
-  const panValue = (item) => Math.max(-1, Math.min(1, Number(item.pan ?? 0)));
-  function mix(ctx, destination, at, item, end) {
+  const panValue = (/** @type {Xen.OneShotSlot} */ item) => Math.max(-1, Math.min(1, Number(item.pan ?? 0)));
+  function mix(/** @type {BaseAudioContext} */ ctx, /** @type {AudioNode} */ destination, /** @type {number} */ at, /** @type {Xen.OneShotSlot} */ item, /** @type {number} */ end) {
     const gain = ctx.createGain(),
       pan = ctx.createStereoPanner(),
       volume = volumeValue(item);
@@ -1356,7 +1374,8 @@ self.onmessage=e=>{
 
   // PCMR-03: silent settings do not address active voices. The live EQ owner
   // retains its expressly live behavior; these three settings do not.
-  function firePrepared(item, t, data, sessionId = null, previewPort = null) {
+  /** @param {Xen.OneShotSlot} item @param {import('../ts/live/oneShotFills').FillClock} t @param {import('../ts/live/oneShotFills').PreparedFill} data */
+  function firePrepared(item, t, data, sessionId = /** @type {string | null} */ (null), /** @type {import('../ts/live/oneShotFills').FillPort | null} */ previewPort = null) {
     // Live trigger keeps its original guarded port. Only Meta preview supplies the
     // existing independent PCM audition AudioContext and destination.
     // PCMR-05: reject an unprepared voice *before* reserving its EQ route.
@@ -1377,9 +1396,9 @@ self.onmessage=e=>{
     // One shared EQ instance per assigned source and destination, not a DSP clone per triggered voice.
     const fillBus = previewPort
       ? destination
-      : __XenEQ.route(ctx, "oneShot", destination, item.kind + "|" + item.id);
+      : __XenEQ.route(ctx, "oneShot", /** @type {GainNode} */ (destination), item.kind + "|" + item.id);
     const output = mix(ctx, fillBus, at, item, audibleEnd),
-      owner = {
+      /** @type {import('../ts/live/oneShotFills').FillVoice} */ owner = {
         done: false,
         nodes: [output.gain, output.pan],
         sources: [],
@@ -1426,7 +1445,7 @@ self.onmessage=e=>{
         setTimeout(() => clearVoice(oldest), 40);
       }
     }
-    const connect = (source) => {
+    const connect = (/** @type {AudioBufferSourceNode} */ source) => {
       source.connect(output.gain);
       owner.sources.push(source);
       owner.nodes.push(source);
@@ -1454,7 +1473,7 @@ self.onmessage=e=>{
       } catch {}
     clearVoice(owner);
   }
-  async function preview(item) {
+  async function preview(/** @type {Xen.OneShotSlot} */ item) {
     if (previewVoice?.id === item?.id && previewVoice.kind === item.kind) {
       stopPreview();
       return { ok: true, message: "Fill preview stopped." };
@@ -1494,7 +1513,7 @@ self.onmessage=e=>{
     firePrepared(item, t, data, null, { ctx, destination: ctx.destination });
     return { ok: true, message: "▶ " + item.name + " · independent Fill preview" };
   }
-  async function trigger(item, sessionId = null) {
+  async function trigger(/** @type {Xen.OneShotSlot} */ item, sessionId = /** @type {string | null} */ (null)) {
     // Trigger is a pure ready-PCM lookup. A cold fill starts background preparation
     // but MUST NOT await a renderer in the time-critical input-handler path.
     const t = clock(),
@@ -1505,7 +1524,7 @@ self.onmessage=e=>{
         void prepare(item, t).catch((error) => console.warn("[xensonar][fill-prepare]", error));
       return { ok: false, message: "Preparing " + item.name + " in background · play when ready." };
     }
-    const data = row.value;
+    const data = /** @type {import('../ts/live/oneShotFills').PreparedFill} */ (row.value);
     // Render/read may take time. Do not fire a stale sound into another Session,
     // with an obsolete pitch, changed sample, or a changed musical clock.
     const current = __XenMetaSessions.snapshot();
@@ -1574,35 +1593,37 @@ self.onmessage=e=>{
 const __XenMaterialPitchVariants = (() => {
   const REST_MS = 350,
     JOB_LIMIT = 48 * 1024 * 1024;
-  const bySource = new WeakMap(),
-    sources = new Map(),
-    active = new Map(),
-    versions = new Map(),
-    timers = new Map(),
-    lastPitch = new Map(),
+  const /** @type {WeakMap<AudioBuffer, Map<string, import('../ts/live/materialPlayer').PitchVariant>>} */ bySource = new WeakMap(),
+    /** @type {Map<string, import('../ts/live/materialPlayer').PitchSource>} */ sources = new Map(),
+    /** @type {Map<string, { cents: number; row: import('../ts/live/materialPlayer').PitchVariant }>} */ active = new Map(),
+    /** @type {Map<string, number>} */ versions = new Map(),
+    /** @type {Map<string, any>} */ timers = new Map(),
+    /** @type {Map<string, number>} */ lastPitch = new Map(),
     listeners = new Set();
   let revision = 0;
   const emit = () => {
     for (const fn of listeners) fn();
   };
-  const bump = (id) => {
+  const bump = (/** @type {string} */ id) => {
     versions.set(id, (versions.get(id) ?? 0) + 1);
     revision++;
     emit();
   };
-  const regionOf = (buffer, entry) => {
+  /** Loop range in samples. */
+  const regionOf = (/** @type {AudioBuffer} */ buffer, /** @type {import('../ts/live/materialPlayer').PitchSource['entry']} */ entry) => {
     const sr = buffer.sampleRate,
       len = buffer.length;
     const a = Math.max(0, Math.min(len - 1, Math.round((Number(entry?.loopStartSec) || 0) * sr)));
-    const end = Number.isFinite(entry?.loopEndSec) ? entry.loopEndSec : buffer.duration;
+    const end = Number.isFinite(entry?.loopEndSec) ? /** @type {any} */ (entry).loopEndSec : buffer.duration;
     const b = Math.max(a + 1, Math.min(len, Math.round(end * sr)));
     return { a, b };
   };
-  const keyOf = (cents, r) => cents + "|" + r.a + "|" + r.b;
-  const isActive = (row) => {
+  const keyOf = (/** @type {number} */ cents, /** @type {{ a: number; b: number }} */ r) => cents + "|" + r.a + "|" + r.b;
+  const isActive = (/** @type {import('../ts/live/materialPlayer').PitchVariant} */ row) => {
     for (const v of active.values()) if (v.row === row) return true;
     return false;
   };
+  /** @param {AudioBuffer} buffer @param {string} key @param {boolean} create @returns {import('../ts/live/materialPlayer').PitchVariant | null} */
   function rowFor(buffer, key, create) {
     let map = bySource.get(buffer);
     if (!map) {
@@ -1617,7 +1638,7 @@ const __XenMaterialPitchVariants = (() => {
     }
     return row || null;
   }
-  function schedule(id, ms = REST_MS) {
+  function schedule(/** @type {string} */ id, ms = REST_MS) {
     clearTimeout(timers.get(id));
     timers.set(
       id,
@@ -1627,7 +1648,7 @@ const __XenMaterialPitchVariants = (() => {
       }, ms)
     );
   }
-  async function render(id) {
+  async function render(/** @type {string} */ id) {
     const src = sources.get(id),
       buffer = src?.buffer.deref(),
       ctx = src?.ctx.deref();
@@ -1638,7 +1659,7 @@ const __XenMaterialPitchVariants = (() => {
       if (Math.abs(current) >= 0.05) bump(id);
       return;
     }
-    const r = regionOf(buffer, src.entry),
+    const r = regionOf(buffer, /** @type {import('../ts/live/materialPlayer').PitchSource} */ (src).entry),
       len = r.b - r.a,
       count = Math.min(2, buffer.numberOfChannels);
     if (
@@ -1646,7 +1667,7 @@ const __XenMaterialPitchVariants = (() => {
       2 * (2 * len * count * 4) + 1048576 > JOB_LIMIT
     )
       return;
-    const row = rowFor(buffer, keyOf(cents, r), true);
+    const row = /** @type {import('../ts/live/materialPlayer').PitchVariant} */ (rowFor(buffer, keyOf(cents, r), true));
     if (row.status === "ready") {
       if (current !== cents) bump(id);
       return;
@@ -1654,7 +1675,7 @@ const __XenMaterialPitchVariants = (() => {
     if (row.status !== "idle") return;
     row.status = "pending";
     try {
-      const channels = [];
+      const /** @type {Float32Array[]} */ channels = [];
       for (let c = 0; c < count; c++) channels.push(buffer.getChannelData(c).slice(r.a, r.b));
       const result = await __xenSharedOfflinePCMWorker.render({
         loop: true,
@@ -1665,7 +1686,7 @@ const __XenMaterialPitchVariants = (() => {
         channels
       });
       try {
-        if (ctx.state === "closed") {
+        if (/** @type {string} */ (ctx.state) === "closed") {
           row.status = "idle";
           return;
         }
@@ -1707,6 +1728,7 @@ const __XenMaterialPitchVariants = (() => {
   });
   /* Called once per voice start by $fe. Returns the ready variant or null and
     asks for one when a pitch is set. Never blocks the start. */
+  /** @param {BaseAudioContext} ctx @param {AudioBuffer} buffer @param {import('../ts/live/materialPlayer').PitchSource['entry']} entry @param {string} id @param {number} cents */
   function resolve(ctx, buffer, entry, id, cents) {
     if (!id || !buffer || typeof WeakRef !== "function") return null;
     sources.set(id, { ctx: new WeakRef(ctx), buffer: new WeakRef(buffer), entry });
@@ -1753,13 +1775,13 @@ globalThis.__XenOneShotDebug = Object.freeze({
 });
 
 const __XenQuick = (() => {
-  const adapters = new Map(),
+  const /** @type {Map<string, import('../ts/live/quickRack').LibraryAdapter>} */ adapters = new Map(),
     listeners = new Set(),
-    icons = { grid: "🪜", material: "📀", rootFollow: "🎼", drum: "🥁", bass: "🎸" };
-  let active = null,
-    items = [],
+    /** @type {Record<string, string>} */ icons = { grid: "🪜", material: "📀", rootFollow: "🎼", drum: "🥁", bass: "🎸" };
+  let /** @type {Xen.SessionItem | null} */ active = null,
+    items = /** @type {Xen.SessionItem[]} */ ([]),
     pulse = 0,
-    closeActive = null,
+    /** @type {(() => void) | null} */ closeActive = null,
     storageError = "";
   try {
     const saved = JSON.parse(
@@ -1772,24 +1794,25 @@ const __XenQuick = (() => {
     storageError = "Quick Access: " + error.message;
   }
   let activationSerial = 0;
-  let selectedByKind = {},
-    hotkeys = { material: [], rootFollow: [] },
-    tilePulse = null,
+  let /** @type {Record<string, string | null>} */ selectedByKind = {},
+    /** @type {import('../ts/live/quickRack').QuickSnapshot['hotkeys']} */ hotkeys = { material: [], rootFollow: [] },
+    /** @type {import('../ts/live/quickRack').QuickSnapshot['tilePulse']} */ tilePulse = null,
     tileTimer = null,
     tileSerial = 0;
+  /** @type {import('../ts/live/quickRack').QuickSnapshot} */
   let snapshot = { items, active, pulse, hotkeys, tilePulse, storageError, selectedByKind };
   const emit = () => {
     snapshot = { items, active, pulse, hotkeys, tilePulse, storageError, selectedByKind };
     for (const fn of listeners) fn();
   };
-  function setSelected(kind, id) {
+  function setSelected(/** @type {string} */ kind, /** @type {string | null | undefined} */ id) {
     if (!icons[kind] || id === undefined || id === null) return;
     let key = String(id);
     if (kind === "grid") {
       // A tuning ID and a saved Grid tile instance ID are NOT interchangeable.
       // Preserve the activated tile across the asynchronous workbench callback.
       if (__XenBassGrid.liveOverride()?.tuningId === key) return;
-      const tileKey = (item) => item.instanceId || "legacy:" + item.id;
+      const tileKey = (/** @type {Xen.SessionItem} */ item) => item.instanceId || "legacy:" + item.id;
       const exact = items.find((item) => item.kind === "grid" && tileKey(item) === key);
       if (exact) key = tileKey(exact);
       else {
@@ -1805,14 +1828,14 @@ const __XenQuick = (() => {
     selectedByKind = { ...selectedByKind, [kind]: key };
     emit();
   }
-  function syncHotkeys(kind, entries) {
+  function syncHotkeys(/** @type {string} */ kind, /** @type {import('../ts/live/quickRack').LibraryAdapter['entries']} */ entries) {
     if (!Object.hasOwn(hotkeys, kind)) return;
     const ids = entries.slice(0, __XenLoopHotkeys.length).map((entry) => entry.id);
     if (ids.join("\0") === hotkeys[kind].join("\0")) return;
     hotkeys = { ...hotkeys, [kind]: ids };
     emit();
   }
-  function pulseEntry(kind, id) {
+  function pulseEntry(/** @type {string} */ kind, /** @type {string} */ id) {
     if (tileTimer) clearTimeout(tileTimer);
     const serial = ++tileSerial;
     tilePulse = { kind, id, serial };
@@ -1836,12 +1859,12 @@ const __XenQuick = (() => {
   }
   return {
     setSelected,
-    restoreSelection(value, override) {
+    restoreSelection(/** @type {Record<string, string | null>} */ value, /** @type {import('../ts/live/quickRack').GridOverride | null} */ override) {
       selectedByKind = { ...value };
       __XenBassGrid.setLiveOverride(override);
       emit();
     },
-    restoreGridSelection(value, override) {
+    restoreGridSelection(/** @type {string | null | undefined} */ value, /** @type {import('../ts/live/quickRack').GridOverride | null} */ override) {
       selectedByKind = { ...selectedByKind, grid: value ?? null };
       __XenBassGrid.setLiveOverride(override);
       emit();
@@ -1852,14 +1875,15 @@ const __XenQuick = (() => {
       emit();
     },
     refreshLibraries: emit,
+    /** @type {() => Xen.SessionItem[]} */
     getItems: () => items.map((e) => JSON.parse(JSON.stringify(e))),
-    replaceItemsTransient(value) {
+    replaceItemsTransient(/** @type {Xen.SessionItem[]} */ value) {
       activationSerial++;
       items = __xenValidateQuickItems(value);
       emit();
       return items.map((e) => JSON.parse(JSON.stringify(e)));
     },
-    replaceItems(value) {
+    replaceItems(/** @type {Xen.SessionItem[]} */ value) {
       activationSerial++;
       const next = __xenValidateQuickItems(value);
       try {
@@ -1880,7 +1904,7 @@ const __XenQuick = (() => {
     pulseEntry,
     snapshot: () => snapshot,
     subscribe: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
-    register(kind, adapter) {
+    register(/** @type {string} */ kind, /** @type {import('../ts/live/quickRack').LibraryAdapter} */ adapter) {
       adapters.set(kind, adapter);
       setSelected(kind, adapter.selected);
       syncHotkeys(kind, adapter.entries);
@@ -1897,7 +1921,7 @@ const __XenQuick = (() => {
       pulse++;
       emit();
     },
-    setActive(value, close) {
+    setActive(/** @type {Xen.SessionItem | null} */ value, /** @type {(() => void) | undefined} */ close) {
       if (value) closeActive = close ?? closeActive;
       else closeActive = null;
       if (active?.kind === value?.kind && active?.id === value?.id && active?.name === value?.name)
@@ -1905,7 +1929,7 @@ const __XenQuick = (() => {
       active = value;
       emit();
     },
-    add(entry) {
+    add(/** @type {Xen.SessionItem} */ entry) {
       if (!entry || !icons[entry.kind] || typeof entry.id !== "string") return;
       if (!items.some((e) => __xenGridKey(e) === __xenGridKey(entry))) {
         items = __xenValidateQuickItems([
@@ -1923,7 +1947,7 @@ const __XenQuick = (() => {
         save();
       }
     },
-    remove(entry) {
+    remove(/** @type {Xen.SessionItem} */ entry) {
       const next = items.filter((e) => __xenGridKey(e) !== __xenGridKey(entry));
       if (next.length === items.length) return false;
       // M4: A failed localStorage write MUST NOT remove the in-memory tile.
@@ -1936,6 +1960,8 @@ const __XenQuick = (() => {
       closeActive?.();
       return true;
     },
+    /** Runs `action` once a starter material is there; null = something else was chosen in the meantime.
+     * @template Result @param {Xen.SessionItem} entry @param {() => Result} action @returns {Promise<Result | null>} */
     performPrepared: async function (entry, action) {
       const ticket = ++activationSerial;
       try {
@@ -1949,13 +1975,13 @@ const __XenQuick = (() => {
       if (ticket !== activationSerial) return null;
       return action();
     },
-    activatePrepared(entry) {
+    activatePrepared(/** @type {Xen.SessionItem} */ entry) {
       return this.performPrepared(entry, () => this.activate(entry));
     },
     cancelActivation() {
       activationSerial++;
     },
-    activate(entry) {
+    activate(/** @type {Xen.SessionItem} */ entry) {
       activationSerial++;
       const adapter = adapters.get(entry.kind);
       if (!adapter) return false;
@@ -1975,10 +2001,10 @@ const __XenQuick = (() => {
       );
       return true;
     },
-    cycle(dir) {
+    cycle(/** @type {number} */ dir) {
       if (!active) return false;
       const order = ["grid", "material", "rootFollow", "drum", "bass", "meta"],
-        events = {
+        /** @type {Record<string, string>} */ events = {
           grid: "xensonar:open-grid-tuning-rack",
           material: "xensonar:open-material-loop-manager",
           rootFollow: "xensonar:open-root-follow-loop-manager",
@@ -2000,7 +2026,7 @@ const __XenQuick = (() => {
           return;
         }
         // Native buttons own the real modal-open state; the legacy event remains a fallback.
-        if (typeof __xenOpenOriginalLibrary !== "function" || !__xenOpenOriginalLibrary(next))
+        if (typeof __xenOpenOriginalLibrary !== "function" || !__xenOpenOriginalLibrary(/** @type {any} */ (next)))
           window.dispatchEvent(new CustomEvent(events[next]));
       }, 0);
       return true;
@@ -2015,7 +2041,8 @@ const __XenQuick = (() => {
 /* LRF1: canonical Material click semantics restored from LR8/L9.
    Audio assets and Session takes share this selector; the newer rolling
    algorithm is preserved. Prepare before touching the live arrangement. */
-async function __xenQuickTileAction(entry, { shift = false, params = {}, update = () => {} } = {}) {
+/** @param {Xen.SessionItem} entry @returns {Promise<string | null>} message for the player; empty = done, null = overtaken */
+async function __xenQuickTileAction(entry, { shift = false, params = /** @type {Record<string, any>} */ ({}), update = /** @type {(...args: any[]) => any} */ (() => {}) } = {}) {
   __XenQuick.cancelActivation();
   const material = entry.kind === "material";
   const adapter = material ? __XenQuick.adapters.get("material") : null;
@@ -2108,11 +2135,12 @@ async function __xenQuickTileAction(entry, { shift = false, params = {}, update 
   const result = await __XenQuick.activatePrepared(entry);
   return result === null ? null : result ? "" : unavailable();
 }
-const __XenQuickSelectableLanes = Object.freeze({
+const /** @type {Readonly<Record<string, 'rootFollowLoopActive' | 'drumActive' | 'bassActive'>>} */ __XenQuickSelectableLanes = Object.freeze({
   rootFollow: "rootFollowLoopActive",
   drum: "drumActive",
   bass: "bassActive"
 });
+/** @param {Partial<Xen.LiveParams>} params @param {string} kind */
 function __xenQuickSelectionView(params, kind) {
   const field = __XenQuickSelectableLanes[kind];
   if (!field) return { empty: false, busOn: false };
@@ -2121,6 +2149,8 @@ function __xenQuickSelectionView(params, kind) {
   const empty = saved?.empty === true && params[field] !== true;
   return { empty, busOn: empty ? saved.busOn === true : params[field] === true };
 }
+/** @param {Partial<Xen.LiveParams>} params @param {string} kind @param {{ empty: boolean; busOn: boolean }} state
+ * @returns {Partial<Xen.LiveParams>} */
 function __xenQuickSelectionPatch(params, kind, { empty, busOn }) {
   const field = __XenQuickSelectableLanes[kind];
   return {
@@ -2262,7 +2292,7 @@ const __XenQuickDragBindings = new WeakMap();
 /* COLOR-CODE-MENUS-01: the entries of the own menus (Material Track, Root Follow Loop, Drums, Bass, Fretboard) show the colour
    code their Quick Rack card has (session colour of the live session, else song-part colours): a band on the left in the
    border colour, a hint of the card colour behind. No colour code: untouched. Quick Rack / Meta tiles colour themselves. */
-function __xenApplyColorCode(node, kind, id, name) {
+function __xenApplyColorCode(/** @type {HTMLElement} */ node, kind, id, name) {
   if (!node || node.closest?.(".xen-quick-tile,.xen-meta-tile")) return;
   let c = {};
   try {
@@ -2311,6 +2341,7 @@ const __XenQuickHelpText = "Drag an item to Quick Access for faster access.";
 /* P7.37 H1: the four timed Quick Access kinds show their real library bar count.
    Reuse the owning adapter's metadata; do not store stale timing in session tiles.
    A missing count remains unknown rather than being guessed from the tuning or BPM. */
+/** @param {any} record @returns {number | null} */
 function __xenTimedBarsFromRecord(record) {
   if (!record || typeof record !== "object") return null;
   const values = [
@@ -2338,6 +2369,7 @@ function __xenTimedBarsFromRecord(record) {
   }
   return null;
 }
+/** @param {Xen.SessionItem | null | undefined} entry */
 function __xenQuickHasBassGrid(entry) {
   return (
     entry?.kind === "grid" &&
@@ -2345,11 +2377,13 @@ function __xenQuickHasBassGrid(entry) {
     entry.gridProfile?.bassConfig?.bassUsesGrid !== false
   );
 }
+/** @param {Xen.SessionItem | null | undefined} entry */
 function __xenQuickBassGridFlag(entry) {
   return __xenQuickHasBassGrid(entry)
     ? u.jsx("span", { className: "xen-bass-grid-flag", "aria-hidden": true })
     : null;
 }
+/** @param {Xen.SessionItem | null | undefined} entry */
 function __xenMaterialDisplayName(entry) {
   if (entry?.kind !== "material" || typeof entry.id !== "string") return String(entry?.name ?? "");
   try {
@@ -2362,23 +2396,27 @@ function __xenMaterialDisplayName(entry) {
    Track, Root Follow Loop or Pink Track sent from the Wave Editor): by default the part colours – card body (background) = main
    rubric (the kind's colour), border = sub rubric (section / repetition; one colour = twice the same). A session colour set in the
    Meta-Menu overrides per channel. The session colours live only in the sessions, never in the library entry. */
+/** @param {Xen.SessionItem | null | undefined} entry */
 function __xenPartCardColors(entry) {
   if (typeof __XenSongPartTint === "undefined" || !entry) return {};
   const name =
     entry.kind === "material" ? __xenMaterialDisplayName(entry) : String(entry.name ?? "");
   return __XenSongPartTint.cardColors(name);
 }
+/** @param {Xen.SessionItem | null | undefined} entry */
 function __xenQuickTint(entry) {
   const session =
-    typeof __XenMetaSessions !== "undefined" ? __XenMetaSessions.liveItemColor(entry) : {};
+    typeof __XenMetaSessions !== "undefined" ? __XenMetaSessions.liveItemColor(/** @type {Xen.SessionItem} */ (entry)) : {};
   return { ...__xenPartCardColors(entry), ...session };
 }
 /* the Meta-Menu editor: the draft session's colour over the part colours */
+/** @param {Xen.SessionItem | null | undefined} entry */
 function __xenMetaItemTint(entry) {
   const session =
     typeof __XenMetaSessions !== "undefined" && entry ? __XenMetaSessions.itemColor(entry) : {};
   return { ...__xenPartCardColors(entry), ...session };
 }
+/** @param {Xen.SessionItem} entry */
 function __xenQuickEntryTitle(entry) {
   if (entry.kind === "grid")
     return (
@@ -2405,11 +2443,11 @@ function __xenQuickEntryTitle(entry) {
    The longest single column in ANY saved session controls the common grid
    height, regardless of which session is open. Current unsaved quick tiles
    may extend the height temporarily without mutating any stored session. */
-function __xenQuickGlobalRows(savedSessions, liveItems) {
+function __xenQuickGlobalRows(/** @type {Xen.SessionPalette[] | null} */ savedSessions, /** @type {Xen.SessionItem[]} */ liveItems) {
   let maximum = 5;
-  const inspect = (items) => {
+  const inspect = (/** @type {Xen.SessionItem[]} */ items) => {
     if (!Array.isArray(items)) return;
-    const counts = { grid: 0, material: 0, rootFollow: 0, drum: 0, bass: 0 };
+    const /** @type {Record<string, number>} */ counts = { grid: 0, material: 0, rootFollow: 0, drum: 0, bass: 0 };
     for (const item of items)
       if (item && Object.prototype.hasOwnProperty.call(counts, item.kind)) counts[item.kind]++;
     for (const n of Object.values(counts)) maximum = Math.max(maximum, n);
@@ -2419,9 +2457,11 @@ function __xenQuickGlobalRows(savedSessions, liveItems) {
   return maximum;
 }
 /* Existing CSS: 34px tile minimum-height, 5px vertical inter-tile gap. */
+/** @param {number} rows */
 function __xenQuickRowsPx(rows) {
   return 34 * Math.max(5, rows) + 5 * (Math.max(5, rows) - 1);
 }
+/** @param {Pick<Xen.SessionState, 'saved' | 'activePalette'> | null | undefined} meta @param {number} step */
 function __xenMetaNeighbor(meta, step) {
   const rows = meta?.saved ?? [];
   if (rows.length < 2) return null;
@@ -2444,6 +2484,7 @@ function __xenQuickCollapseArrow(collapsed) {
    is connected, PCM and hybrid Root Follow Pitch are explicitly disabled.
    Never implement them by modifying AudioBufferSourceNode.playbackRate. */
 // Sample the audio-owned polynomial at the AudioContext clock, including while dragging.
+/** Where it is at `audioNow`. @param {import('../ts/live/materialPlayer').NudgeMotion} m @param {number} audioNow @returns {import('../ts/live/materialPlayer').NudgeMotion} */
 function __xenNudgeSample(m, audioNow) {
   const k = m.curve;
   if (!m.active || m.feel === "hard" || !k) return m;
@@ -2466,10 +2507,12 @@ function __xenNudgeSample(m, audioNow) {
 }
 /* DJ-SEEK-01: Mixing Desk bar / segment jumps leave whole room bars (4 beats) in a material's phase offset.
    The Quick Rack nudge (±2 beats) edits and shows only the fine part around that bar offset. */
+/** @param {number} att */
 function __xenNudgeCoarse(att) {
   const a = Number(att) || 0;
   return Math.sign(a) * 4 * Math.floor((Math.abs(a) + 2 - 1e-9) / 4);
 }
+/** @param {import('../ts/live/materialPlayer').NudgeMotion} m @param {number} scope */
 function __xenNudgeGeometry(m, scope) {
   const span = Math.max(0.001, Number(scope) || 0.25),
     x = (attack) => Math.max(0, Math.min(100, 50 + (50 * attack) / span));
@@ -2504,11 +2547,12 @@ function __xenNudgeGeometry(m, scope) {
       " 8.5"
   };
 }
+/** @param {{ id: string; scope: number }} props */
 function __XenNudgeMotion({ id, scope }) {
-  const root = P.useRef(null);
+  const root = P.useRef(/** @type {HTMLSpanElement | null} */ (null));
   P.useEffect(() => {
     let raf = 0,
-      clock = null,
+      /** @type {BaseAudioContext | null | undefined} */ clock = null,
       closed = false;
     function draw() {
       raf = 0;
@@ -2529,9 +2573,9 @@ function __XenNudgeMotion({ id, scope }) {
         visible = m.live && m.active;
       root.current.dataset.motion = visible ? (view.rate < 1 ? "brake" : "push") : "rest";
       root.current.dataset.feel = m.feel;
-      const dot = root.current.querySelector("i"),
-        svg = root.current.querySelector("svg"),
-        path = root.current.querySelector("path");
+      const dot = /** @type {HTMLElement} */ (root.current.querySelector("i")),
+        svg = /** @type {HTMLElement} */ (root.current.querySelector("svg")),
+        path = /** @type {HTMLElement} */ (root.current.querySelector("path"));
       dot.style.left = g.applied + "%";
       dot.style.top = g.top + "px";
       dot.style.opacity = visible ? "1" : "0";

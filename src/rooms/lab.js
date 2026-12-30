@@ -17,9 +17,9 @@
 /* P30 – upper-layer page navigation. Does not affect UP's Synth Lab target.
  * Scroll both the page and any actual scrollable Forge ancestor to the top;
  * never scroll the Stamp Library's independent thumbnail gallery. */
-function __forgeScrollCompletelyUp(target) {
+function __forgeScrollCompletelyUp(/** @type {HTMLButtonElement} */ target) {
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-  const options = { top: 0, behavior: reduce ? "auto" : "smooth" };
+  const options = /** @type {ScrollToOptions} */ ({ top: 0, behavior: reduce ? "auto" : "smooth" });
   let el = target?.parentElement;
   while (el && el !== document.documentElement) {
     const style = window.getComputedStyle?.(el);
@@ -31,7 +31,7 @@ function __forgeScrollCompletelyUp(target) {
   }
   window.scrollTo(options);
 }
-function __forgeIsVisibleTarget(el) {
+function __forgeIsVisibleTarget(/** @type {Element | null | undefined} */ el) {
   if (!el) return false;
   if (typeof el.getClientRects === "function" && el.getClientRects().length === 0) return false;
   const st =
@@ -39,7 +39,7 @@ function __forgeIsVisibleTarget(el) {
   if (st && (st.display === "none" || st.visibility === "hidden")) return false;
   return true;
 }
-function __forgeScrollUp(trigger) {
+function __forgeScrollUp(/** @type {HTMLButtonElement} */ trigger) {
   const gateway = trigger?.closest?.("[data-material-intake-gateway]") || document;
   const waveOpen = !!(
     globalThis.__XenWaveUIW01?.anyOpen?.() || gateway?.querySelector?.('[data-xwe-editor="open"]')
@@ -84,7 +84,7 @@ function __forgeScrollToForgeActionRack() {
 }
 /* Gold is the full-page return, cyan is the original rack shortcut.
    Scroll only the click target's containing scroll chains, not inner galleries. */
-function __forgeScrollCompletelyDown(target) {
+function __forgeScrollCompletelyDown(/** @type {HTMLButtonElement} */ target) {
   const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
     ? "auto"
     : "smooth";
@@ -104,7 +104,7 @@ function __forgeScrollCompletelyDown(target) {
 }
 /* Details stay semantic and native; only the expensive panel leaves the
    horizontal rack's clipped overflow. Geometry updates only when open. */
-function __forgePositionCarrierFilterPanel(details) {
+function __forgePositionCarrierFilterPanel(/** @type {HTMLDetailsElement | null | undefined} */ details) {
   if (!details?.open) return;
   const trigger = details.querySelector("summary"),
     panel = details.querySelector(".xen-carrier-filter-panel");
@@ -150,7 +150,7 @@ function __F347OnsetText(body) {
       : "Onset Undetermined") + " · no attack claimed"
   );
 }
-function __f35622LibraryPagination(items, filter, page) {
+function __f35622LibraryPagination(/** @type {import('../ts/forge/embodimentReport').SavedDonor[]} */ items, /** @type {string} */ filter, /** @type {number} */ page) {
   const matches = items.filter((x) =>
     (x.name + " " + x.sourceLabel + " " + (x.tags ?? []).join(" "))
       .toLocaleLowerCase()
@@ -162,6 +162,10 @@ function __f35622LibraryPagination(items, filter, page) {
     visible = matches.slice(safePage * pageSize, (safePage + 1) * pageSize);
   return { matches, pageCount, safePage, visible };
 }
+/**
+ * The Donor Library as it is drawn; what happens is decided in `__F347Library`.
+ * @param {{ runtime: any, route: any, items: import('../ts/forge/embodimentReport').SavedDonor[], loaded: boolean, filter: string, setFilter: (text: string) => void, name: string, setName: (text: string) => void, message: string, saving: boolean, busy: boolean, active: string | null | undefined, apply: (id: string) => Promise<void>, save: () => Promise<void>, favorite: (item: import('../ts/forge/embodimentReport').SavedDonor) => Promise<void>, matches: import('../ts/forge/embodimentReport').SavedDonor[], pageCount: number, safePage: number, visible: import('../ts/forge/embodimentReport').SavedDonor[], setPage: import('../ts/runtime/react').SetState<number> }} props
+ */
 function __f35622LibraryView({
   runtime,
   route,
@@ -291,14 +295,14 @@ function __f35622LibraryView({
       pageCount > 1
         ? u.jsxs("nav", {
             className: "f348-library-pages",
-            "aria-label": "Bibliotheksseiten",
+            "aria-label": "Library pages",
             children: [
               u.jsx("span", {
-                children: safePage + 1 + " / " + pageCount + " · " + matches.length + " Treffer"
+                children: safePage + 1 + " / " + pageCount + " · " + matches.length + " matches"
               }),
               u.jsx("button", {
                 type: "button",
-                "aria-label": "Vorherige Bibliotheksseite",
+                "aria-label": "Previous library page",
                 disabled: safePage === 0,
                 onClick: () => setPage((n) => Math.max(0, n - 1)),
                 children: "‹ Back"
@@ -308,7 +312,7 @@ function __f35622LibraryView({
                 "aria-label": "Next library page",
                 disabled: safePage >= pageCount - 1,
                 onClick: () => setPage((n) => Math.min(pageCount - 1, n + 1)),
-                children: "Weiter ›"
+                children: "Next ›"
               })
             ]
           })
@@ -374,7 +378,7 @@ function __f35622WorkbenchDock({ showLibrary, showRack, setShowLibrary, setShowR
                   u.jsxs("div", {
                     className: "f351-card-bar",
                     children: [
-                      u.jsx("span", { children: "02 / KLANGKOMBINATION" }),
+                      u.jsx("span", { children: "02 / SOUND COMBINATION" }),
                       action("Collapse", () => setShowRack(false), false, {
                         "aria-label": "Collapse Combination Rack"
                       })
@@ -395,7 +399,7 @@ function __F347Library() {
       __ForgeDonorRoutingF317.getSnapshot,
       __ForgeDonorRoutingF317.getSnapshot
     );
-  const [items, setItems] = P.useState([]),
+  const [items, setItems] = P.useState(/** @type {import('../ts/forge/embodimentReport').SavedDonor[]} */ ([])),
     [loaded, setLoaded] = P.useState(false),
     [filter, setFilter] = P.useState(""),
     [name, setName] = P.useState(""),
@@ -434,11 +438,12 @@ function __F347Library() {
   }, [runtime.source]);
   const busy = saving || route.phase !== "idle" || runtime.phase === "analyzing",
     active = __ForgeDonorRoutingF317.activeId();
-  const apply = async (id) => {
+  const apply = async (/** @type {string} */ id) => {
     setMessage("");
     __ForgeDonorRoutingF317.setDraft(id);
     try {
       await new Promise((resolve, reject) => {
+        /** Answered by the intake (02d); `handled` stays false when nobody listens. */
         const req = { id, resolve, reject, handled: false };
         window.dispatchEvent(
           new CustomEvent("xensonar:forge:apply-library-donor", { detail: req })
@@ -491,7 +496,7 @@ function __F347Library() {
       if (alive.current) setSaving(false);
     }
   };
-  const favorite = async (item) => {
+  const favorite = async (/** @type {import('../ts/forge/embodimentReport').SavedDonor} */ item) => {
     try {
       await __DonorLibraryF36.donorLibrary.favorite(item.id, !item.favorite);
       window.dispatchEvent(new Event("xensonar:donor-library-changed"));
@@ -524,7 +529,7 @@ function __F347Library() {
   });
 }
 function __F347Memory() {
-  const hostRef = P.useRef(null);
+  const hostRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   const [state, setState] = P.useState(() => __ForgeF33.experimentStatePersistenceStatus());
   P.useEffect(() => {
     const same = (a, b) =>
@@ -614,7 +619,8 @@ const {
   spectralForgeSourceAssetResourceId: Kge,
   registerSpectralForgeSourceAsset: g3
 } = __XenTs_lifecycleRegistries;
-function NFe(e) {
+/** Name of the nearest tempered note. */
+function NFe(/** @type {number} */ e) {
   const t = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"],
     n = 12 * Math.log2(e / 440) + 69,
     r = Math.round(n),
@@ -622,6 +628,11 @@ function NFe(e) {
     o = ((r % 12) + 12) % 12;
   return `${t[o]}${a}`;
 }
+/**
+ * Names what a build was made from; another key means it is out of date.
+ * @param {number} e revision of the drawing
+ * @param {number} t bars
+ */
 function rBe(e, t) {
   return { key: `carrier:${e}:${t}`, updatedAt: Date.now() };
 }
@@ -632,6 +643,10 @@ function aBe(e) {
     : "raw";
   return { key: `donor:${e.fileName}:${t}`, updatedAt: Date.now() };
 }
+/**
+ * Key of a proof render; the same key plays the same buffer again.
+ * @param {{ sourceRevision: number, renderMethod?: string, registerPolicy?: string, kind: string }} e
+ */
 function dNe(e) {
   return [
     xB,
@@ -643,6 +658,12 @@ function dNe(e) {
     e.kind
   ].join("|");
 }
+/**
+ * Plays the donor by itself, without the figure. Any newer action (`generation`) makes this one void.
+ * @param {string} e which proof
+ * @param {() => void} t when it ends
+ * @returns {Promise<boolean>}
+ */
 async function S5e(e, t) {
   Vt.stop();
   const n = Vt.getSnapshot();
@@ -677,7 +698,7 @@ function v5e() {
     ready = !!e.source && !!e.model,
     phase = ["analyzing", "rendering", "playing", "error"].includes(e.phase) ? e.phase : "idle",
     generation = P.useRef(0),
-    [active, setActive] = P.useState(null);
+    [active, setActive] = P.useState(/** @type {string | null} */ (null));
   const stop = () => {
     Vt.stop();
     setActive(null);
@@ -689,12 +710,12 @@ function v5e() {
     },
     []
   );
-  const input = P.useCallback((source, start, duration) => {
+  const input = P.useCallback((/** @type {Xen.SourceAsset | null} */ source, /** @type {number} */ start, /** @type {number} */ duration) => {
     const before = Vt.getSnapshot().generation;
     Vt.invalidateInput(source, start, duration);
     if (Vt.getSnapshot().generation !== before) generation.current++;
   }, []);
-  const hear = async (kind) => {
+  const hear = async (/** @type {string} */ kind) => {
     const before = Vt.getSnapshot();
     if (before.phase === "playing" || before.phase === "rendering") {
       Vt.stop();
@@ -720,7 +741,7 @@ function v5e() {
               Zp(s.materialExport.bars, s.materialExport.bpm, s.materialExport.beatsPerBar),
               {
                 loopPreview: s.materialExport.loopPreview,
-                onPosition: (position) => pe.getState().setPlayheadPosition(position),
+                onPosition: (/** @type {number} */ position) => pe.getState().setPlayheadPosition(position),
                 onEnd: () => {
                   setActive(null);
                   pe.getState().setPlayheadPosition(0);
@@ -757,25 +778,26 @@ function v5e() {
     donorRegisterAvailable:
       !!e.model &&
       (e.model.renderMethod === "hybrid" ? e.model.hybrid?.kind === "periodic" : wB(e.model)),
-    handleDonorRegisterPolicy: (policy) => {
+    handleDonorRegisterPolicy: (/** @type {string} */ policy) => {
       setActive(null);
       Vt.setRegisterPolicy(policy);
     },
     donorRenderMethod: "hybrid",
     donorHybridAvailable: !!e.model?.hybrid,
-    handleDonorRenderMethod: (method) => {
+    handleDonorRenderMethod: (/** @type {string} */ method) => {
       setActive(null);
       Vt.setRenderMethod(method);
     }
   };
 }
-function A5e(e, t = 0) {
+function A5e(/** @type {number} */ e, t = 0) {
   return Number.isFinite(e) ? e : t;
 }
-function Po(e) {
+function Po(/** @type {number} */ e) {
   return A5e(e).toFixed(2);
 }
-function BU(e) {
+/** @returns {import('../ts/forge/embodimentReport').AudioStats} */
+function BU(/** @type {AudioBuffer} */ e) {
   const t = e.getChannelData(0);
   let n = 0,
     r = 0,
@@ -810,6 +832,10 @@ function BU(e) {
     envelopePeak: i
   };
 }
+/**
+ * @param {{ donorUseMode: string, bars: number, bpm: number, durationSec: number }} e
+ * @returns {import('../ts/forge/embodimentReport').MaterialPassport}
+ */
 function DU(e) {
   const t = e.donorUseMode === "synthetic_pigment";
   return {
@@ -835,6 +861,10 @@ function DU(e) {
     }
   };
 }
+/**
+ * The report on a finished sound: checks for the reader, `metrics` for the machine, `warnings` in words.
+ * @param {import('../ts/forge/embodimentReport').ReportSources} e
+ */
 function NU(e) {
   const t = Math.abs(e.audioStats.durationSec - e.loopMetadata.durationSec),
     n = t <= 0.025,
@@ -853,21 +883,21 @@ function NU(e) {
       !s.usesSamplePresets &&
       s.lineCount > 0 &&
       (s.activeDurationRatio >= 0.55 || s.coveredDurationBeats >= Math.max(1, s.totalBeats * 0.55)),
-    c = [];
-  (n || c.push(`V2-Zeitvertrag abweichend: Δ ${t.toFixed(3)}s.`),
+    /** @type {string[]} */ c = [];
+  (n || c.push(`V2 time contract deviates: Δ ${t.toFixed(3)}s.`),
     o > 0.02 &&
       a < o * 0.45 &&
       c.push(`Skeleton only weakly covers the presence field: ${Po(a)} of ${Po(o)}.`),
     a > 0.02 &&
       r < a * 0.5 &&
-      c.push(`Binding verliert viele Skeleton-Zeitspalten: ${Po(r)} of ${Po(a)}.`),
-    i || c.push("V2-Render hat kaum messbare Energie."),
+      c.push(`Binding loses many Skeleton time columns: ${Po(r)} of ${Po(a)}.`),
+    i || c.push("The V2 render has hardly any measurable energy."),
     e.loopMetadata.rootFollowEligibility.mode === "synthetic" &&
       !l &&
       c.push(
         "The V2 Root Follow plan has not yet been prepared as a bar-length purely synthetic pattern."
       ));
-  const d = [
+  const /** @type {import('../ts/forge/embodimentReport').ReportCheck[]} */ d = [
       {
         id: "v2_time_master",
         label: "V2 follows bar and tempo time",
@@ -886,14 +916,14 @@ function NU(e) {
         id: "v2_skeleton_coverage",
         label: "Carrier skeleton reads the field sufficiently",
         passed: o <= 0.002 || a >= o * 0.45,
-        detail: `Presence ${Po(o)} → Skeleton ${Po(a)} · Verlust ${Po(e.fieldCoverageContract.presenceToSkeletonLossRatio)}.`,
+        detail: `Presence ${Po(o)} → Skeleton ${Po(a)} · loss ${Po(e.fieldCoverageContract.presenceToSkeletonLossRatio)}.`,
         severity: o <= 0.002 || a >= o * 0.45 ? "info" : "warn"
       },
       {
         id: "v2_binding_coverage",
         label: "Binding reaches the interpreted shape",
         passed: a <= 0.002 || r >= a * 0.5,
-        detail: `Skeleton ${Po(a)} → Binding ${Po(r)} · Verlust ${Po(e.fieldCoverageContract.skeletonToBindingLossRatio)}.`,
+        detail: `Skeleton ${Po(a)} → Binding ${Po(r)} · loss ${Po(e.fieldCoverageContract.skeletonToBindingLossRatio)}.`,
         severity: a <= 0.002 || r >= a * 0.5 ? "info" : "warn"
       },
       {
@@ -918,7 +948,7 @@ function NU(e) {
         label: "Root Follow receives a synthetic V2 multi-line plan",
         passed: l || e.loopMetadata.rootFollowEligibility.mode !== "synthetic",
         detail: s
-          ? `${s.mode} · Linien ${s.lineCount} · tracks ${s.trackCount} · coverage ${s.coveredDurationBeats.toFixed(2)}/${s.totalBeats.toFixed(2)} beats (${Po(s.activeDurationRatio)}) · AudioBuffer ${s.usesAudioBuffer ? "ja" : "no"} · granular ${s.usesGranularPlayback ? "ja" : "no"} · samples ${s.usesSamplePresets ? "ja" : "no"}.`
+          ? `${s.mode} · lines ${s.lineCount} · tracks ${s.trackCount} · coverage ${s.coveredDurationBeats.toFixed(2)}/${s.totalBeats.toFixed(2)} beats (${Po(s.activeDurationRatio)}) · AudioBuffer ${s.usesAudioBuffer ? "yes" : "no"} · granular ${s.usesGranularPlayback ? "yes" : "no"} · samples ${s.usesSamplePresets ? "yes" : "no"}.`
           : "No Root Follow plan in the V2 report.",
         severity: l || e.loopMetadata.rootFollowEligibility.mode !== "synthetic" ? "info" : "warn"
       }
@@ -953,7 +983,7 @@ function NU(e) {
     },
     f = s
       ? s.lineCount +
-        " Linien · " +
+        " lines · " +
         s.coveredDurationBeats.toFixed(1) +
         "/" +
         s.totalBeats.toFixed(1) +
@@ -985,16 +1015,21 @@ function NU(e) {
     summaryLine: b
   };
 }
+/** @param {import('../ts/forge/carrierReading').PaintedSkeleton} e */
 function x5e(e) {
   return e.anchorsByTime.flat();
 }
+/**
+ * @param {import('../ts/forge/carrierReading').PaintedSkeleton} e
+ * @returns {import('../ts/forge/embodimentReport').SkeletonSummary}
+ */
 function OU(e) {
   const t = x5e(e),
     n = t.length,
     r = e.anchorsByTime.reduce((l, c) => Math.max(l, c.length), 0),
     a = e.width > 0 ? n / e.width : 0,
     o = n > 0 ? t.reduce((l, c) => l + c.energy, 0) / n : 0,
-    i = t.reduce((l, c) => (!l || c.energy > l.energy ? c : l), null),
+    i = t.reduce((l, c) => (!l || c.energy > l.energy ? c : l), /** @type {import('../ts/forge/carrierReading').PaintedAnchor | null} */ (null)),
     s = { tonal: 0, cluster: 0, noise: 0, transient: 0 };
   for (const l of t) s[l.regime] += 1;
   return {
@@ -1006,6 +1041,7 @@ function OU(e) {
     regimeCounts: s
   };
 }
+/** @param {import('../ts/forge/embodimentReport').SkeletonLinks} e */
 function M5e(e) {
   const t = e.links.length,
     n = t > 0 ? e.links.reduce((o, i) => o + i.continuityScore, 0) / t : 0,
@@ -1013,19 +1049,24 @@ function M5e(e) {
     a = t > 0 ? e.links.reduce((o, i) => Math.max(o, i.continuityScore), 0) : 0;
   return { linkCount: t, meanContinuityScore: n, meanDeltaBins: r, strongestContinuityScore: a };
 }
-function $O(e, t) {
+function $O(/** @type {number} */ e, /** @type {number} */ t) {
   return t <= 1e-9 ? 0 : clampUnit(e / t);
 }
-function _U(e, t) {
+function _U(/** @type {number} */ e, /** @type {number} */ t) {
   return (e - t) / Math.max(1e-6, e + t);
 }
-function zU(e) {
-  let t = null,
-    n = null,
+function zU(/** @type {boolean[]} */ e) {
+  let /** @type {number | null} */ t = null,
+    /** @type {number | null} */ n = null,
     r = 0;
   for (let a = 0; a < e.length; a += 1) e[a] && ((r += 1), t === null && (t = a), (n = a));
   return { first: t, last: n, count: r };
 }
+/**
+ * Columns in which the skeleton has an anchor.
+ * @param {import('../ts/forge/carrierReading').PaintedSkeleton | null | undefined} e
+ * @returns {import('../ts/forge/embodimentReport').ColumnCoverage}
+ */
 function w5e(e) {
   const t = Math.max(0, e?.width ?? 0),
     n = Array.from({ length: t }, () => !1);
@@ -1042,13 +1083,19 @@ function w5e(e) {
   const i = zU(n);
   return { ...i, ratio: t > 0 ? i.count / t : 0, skew: i.count > 0 ? _U(r, a) : 0 };
 }
+/**
+ * Columns whose anchors were given a donor cell.
+ * @param {import('../ts/forge/carrierReading').PaintedSkeleton | null | undefined} e
+ * @param {readonly import('../ts/forge/embodimentReport').BoundAnchor[] | null | undefined} t
+ * @returns {import('../ts/forge/embodimentReport').ColumnCoverage}
+ */
 function R5e(e, t) {
   const n = Math.max(0, e?.width ?? 0),
     r = Array.from({ length: n }, () => !1);
   let a = 0,
     o = 0;
   const i = Math.max(1, Math.floor(n / 2)),
-    s = new Map();
+    s = /** @type {Map<string, import('../ts/forge/carrierReading').PaintedAnchor>} */ (new Map());
   if (e) for (const c of e.anchorsByTime) for (const d of c) s.set(d.id, d);
   for (const c of t ?? []) {
     const d = s.get(c.carrierAnchorId);
@@ -1062,6 +1109,12 @@ function R5e(e, t) {
   const l = zU(r);
   return { ...l, ratio: n > 0 ? l.count / n : 0, skew: l.count > 0 ? _U(a, o) : 0 };
 }
+/**
+ * @param {import('../ts/forge/embodimentReport').PresenceField} e
+ * @param {import('../ts/forge/carrierReading').PaintedSkeleton | null | undefined} t
+ * @param {readonly import('../ts/forge/embodimentReport').BoundAnchor[] | null | undefined} n
+ * @returns {import('../ts/forge/embodimentReport').FieldCoverage}
+ */
 function jU(e, t, n) {
   const r = Math.max(1, e.width || t?.width || 1),
     a = w5e(t),
@@ -1094,7 +1147,7 @@ function jU(e, t, n) {
     meanActiveColumnEnergy: e.stats.meanActiveColumnEnergy
   };
 }
-function GU(e, t) {
+function GU(/** @type {Xen.SpectralGrid} */ e, /** @type {number} */ t) {
   const n = e.data.slice(),
     r = new Float32Array(n.length);
   return {
@@ -1110,7 +1163,7 @@ function GU(e, t) {
     builtFromSignature: "carrier-donor-v2:donor-projection:carrier-view"
   };
 }
-function C5e(e) {
+function C5e(/** @type {Xen.Props<'spectralData'>} */ e) {
   const t = IR(e.spectralData, e.meter.intendedLoopDurationSec, {
       maxAnchorsPerFrame: 8,
       minPeakAmplitude: 0.025,
@@ -1186,10 +1239,10 @@ function C5e(e) {
     }
   );
 }
-function eA(e, t, n) {
+function eA(/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   return Number.isFinite(e) ? Math.max(t, Math.min(n, Math.round(e))) : t;
 }
-function VU(e) {
+function VU(/** @type {Xen.Props<'spectralData'>} */ e) {
   const t = Math.max(1, e.spectralData.width),
     n = Math.max(1, e.spectralData.height),
     r = eA(Math.min(e.x0, e.x1), 0, t - 1),
@@ -1200,7 +1253,7 @@ function VU(e) {
     ? null
     : { x0: r, x1: a, y0: o, y1: i, reason: e.reason || "spectral-forge-edit" };
 }
-function P5e(e) {
+function P5e(/** @type {Xen.Props<'spectralData'>} */ e) {
   const t = Math.max(1, Number.isFinite(e.radius) ? e.radius : 1);
   return VU({
     spectralData: e.spectralData,
@@ -1226,9 +1279,9 @@ const __forgeBoundedDisplayBrushes = new Set([
   "threshold",
   "sourceTrace"
 ]);
-function I5e(e) {
+function I5e(/** @type {Xen.Props<'spectralData'>} */ e) {
   (e.ports.invalidateAudioBuffer(), e.ports.setAudioBufferDirty(!0));
-  const t = e.dirty;
+  const t = /** @type {import('../ts/forge/embodimentReport').DrawnRegion | null | undefined} */ (e.dirty);
   if (t) {
     const n = t.reason ?? `spectral-forge-${e.activeTool}-edit`;
     typeof t.x == "number" && typeof t.y == "number"
@@ -1247,7 +1300,7 @@ function I5e(e) {
   }
   e.ports.triggerRender();
 }
-function E5e(e) {
+function E5e(/** @type {string} */ e) {
   switch (e) {
     case "workbench_plus_body":
       return "Workbench + Source";
@@ -1258,7 +1311,7 @@ function E5e(e) {
       return "Workbench";
   }
 }
-function F5e(e) {
+function F5e(/** @type {Xen.Props<'spectralData' | 'sourceAsset'>} */ e) {
   CB[e.activeTool];
   const {
       brushSize: t,
@@ -1327,10 +1380,11 @@ function F5e(e) {
       break;
   }
 }
-function WU(e, t) {
+/** Hz → row of the picture, `t` = its height. */
+function WU(/** @type {number} */ e, /** @type {number} */ t) {
   return (1 - Math.log(e / 20) / Math.log(1e3)) * t;
 }
-function T5e(e) {
+function T5e(/** @type {Pick<import('../ts/forge/carrierReading').PaintedAnchor, 'regime'>} */ e) {
   switch (e.regime) {
     case "transient":
       return "rgba(251, 191, 36, 0.95)";
@@ -1343,7 +1397,7 @@ function T5e(e) {
       return "rgba(167, 139, 250, 0.95)";
   }
 }
-function L5e(e) {
+function L5e(/** @type {{ continuityScore: number }} */ e) {
   return `rgba(192, 132, 252, ${Math.max(0.18, Math.min(0.82, e.continuityScore * 0.88)).toFixed(3)})`;
 }
 function B5e(e) {

@@ -49,9 +49,9 @@ const __XenForgePitchHeaderState = (() => {
 function __ForgeHeaderPitch() {
   const store = __XenForgePitchHeaderState;
   const init = store.getSnapshot();
-  const markerRef = P.useRef(null),
-    noteRef = P.useRef(null),
-    freqRef = P.useRef(null);
+  const markerRef = P.useRef(/** @type {HTMLSpanElement | null} */ (null)),
+    noteRef = P.useRef(/** @type {HTMLSpanElement | null} */ (null)),
+    freqRef = P.useRef(/** @type {HTMLSpanElement | null} */ (null));
   P.useEffect(() => {
     const apply = () => {
       const v = store.getSnapshot();
@@ -90,6 +90,7 @@ function __ForgeHeaderPitch() {
 }
 /* FP9: one projected Forge transport-status owner, not a second persisted status. */
 const __ForgeBottomStatusState = (() => {
+  /** @type {Readonly<{ message: string; error: boolean }>} */
   let current = Object.freeze({ message: "", error: false });
   const listeners = new Set();
   const subscribe = (fn) => {
@@ -166,7 +167,7 @@ function __ForgeF38History() {
   return u.jsxs("div", {
     className: "flex flex-wrap items-center gap-1.5",
     role: "group",
-    "aria-label": "Werkbankverlauf",
+    "aria-label": "Workbench history",
     "data-forge-draw-history": "true",
     children: [
       u.jsx(__ForgeSpectrumToggle, {}),
@@ -174,7 +175,7 @@ function __ForgeF38History() {
         type: "button",
         onClick: undo,
         disabled: uN === 0,
-        title: ctx === "forge3_main" ? "Undo: Hauptpfad (Ctrl+Z)" : "Undo: Werkbank (Ctrl+Z)",
+        title: ctx === "forge3_main" ? "Undo: Main Path (Ctrl+Z)" : "Undo: Workbench (Ctrl+Z)",
         className:
           "h-7 rounded bg-gray-800 px-2 text-gray-200 hover:bg-gray-700 disabled:opacity-30",
         children: "↶ Undo"
@@ -219,8 +220,8 @@ function BWe({
   onExternalAudioUploadConsumed: l,
   onEntryScrollIntentConsumed: c
 }) {
-  const d = P.useRef(null),
-    p = P.useRef(null),
+  const d = P.useRef(/** @type {HTMLElement | null} */ (null)),
+    p = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     [f, b] = P.useState(!0),
     [__forgeSidebarCollapsed, __setForgeSidebarCollapsed] = P.useState(!1),
     [__forgeWaveFirst, __setForgeWaveFirst] = P.useState(() => {
@@ -451,10 +452,10 @@ function BWe({
         setForge3AudioMode: x,
         renderVersion: pe.getState().renderVersion,
         spectralData: _,
-        materialExport: {
+        materialExport: /** @type {any} */ ({
           bars: B.bars,
           bpm: B.bpm
-        },
+        }),
         transferProfile: J.transferProfile,
         intendedLoopDuration: Ne
       }),
@@ -741,7 +742,7 @@ function BWe({
                                   disabled: J.busy !== "none",
                                   onChange: (Se) => {
                                     (xt.stop(),
-                                      pe.getState().setCarrierDonorV2DonorUseMode(Se.target.value),
+                                      pe.getState().setCarrierDonorV2DonorUseMode(/** @type {any} */ (Se.target.value)),
                                       M(null),
                                       E(null));
                                   },
@@ -795,7 +796,7 @@ function BWe({
                             disabled: J.busy !== "none",
                             onChange: (Se) => {
                               (xt.stop(),
-                                pe.getState().setCarrierDonorV2DonorUseMode(Se.target.value),
+                                pe.getState().setCarrierDonorV2DonorUseMode(/** @type {any} */ (Se.target.value)),
                                 M(null),
                                 E(null));
                             },
@@ -933,7 +934,7 @@ function BWe({
                                           (xt.stop(),
                                             pe
                                               .getState()
-                                              .setCarrierDonorV2DonorUseMode(Se.target.value),
+                                              .setCarrierDonorV2DonorUseMode(/** @type {any} */ (Se.target.value)),
                                             M(null),
                                             E(null));
                                         },
@@ -991,7 +992,7 @@ function BWe({
                                   disabled: J.busy !== "none",
                                   onChange: (Se) => {
                                     (xt.stop(),
-                                      pe.getState().setCarrierDonorV2DonorUseMode(Se.target.value),
+                                      pe.getState().setCarrierDonorV2DonorUseMode(/** @type {any} */ (Se.target.value)),
                                       M(null),
                                       E(null));
                                   },
@@ -1061,7 +1062,7 @@ function BWe({
     tabIndex: 0,
     onFocus: () => b(!0),
     onBlur: (Se) => {
-      d.current?.contains(Se.relatedTarget) || b(!1);
+      d.current?.contains(/** @type {Node | null} */ (Se.relatedTarget)) || b(!1);
     },
     onMouseDown: () => b(!0),
     "data-wheel-allow-scroll": "true",
@@ -1669,7 +1670,7 @@ function WWe({
   entryScrollIntent: a = null,
   onExternalAudioUploadConsumed: o,
   onEntryScrollIntentConsumed: i,
-  __xenFirstForgeIntent = null
+  __xenFirstForgeIntent = /** @type {any} */ (null)
 }) {
   const [s, l] = P.useState(() => VWe()),
     [c, d] = P.useState(() =>
@@ -1817,7 +1818,7 @@ function __f334CommitCarrier(
   const viewPort = {
     offsetX: 0,
     offsetY: 0,
-    zoomX: bounds?.width > 0 ? bounds.width / target.width : 1,
+    zoomX: /** @type {number} */ (bounds?.width) > 0 ? /** @type {DOMRect} */ (bounds).width / target.width : 1,
     zoomY: 1,
     autoFitY: true
   };
@@ -1882,7 +1883,7 @@ function __f334ReceiveCarrier() {
     __f334Notice(
       "Pitch figure transferred · " +
         carrier.notes.length +
-        " Noten · " +
+        " notes · " +
         transfer.bars +
         " bars · carrier without body lens"
     );
@@ -1908,7 +1909,7 @@ function __f340SeekFromNavigator(position) {
   if (state.isPlaying && xt.isPlaying && xt.__f340PreviewSession?.buffer) {
     void xt
       .seekNormalized(at)
-      .catch((error) => console.warn("Spectral Forge Navigator Seek fehlgeschlagen", error));
+      .catch((error) => console.warn("Spectral Forge Navigator seek failed", error));
   }
   return true;
 }

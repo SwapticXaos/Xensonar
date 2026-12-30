@@ -56,7 +56,7 @@ const __XenSongPartTint = (() => {
     const r = load(), cur = r[name], next = { tag: t.tag, main: t.main.toLowerCase(), sub: (HEX.test(t.sub || '') ? t.sub : t.main).toLowerCase() };
     if (cur && cur.tag === next.tag && cur.main === next.main && cur.sub === next.sub) return;
     delete r[name]; r[name] = next;
-    const keys = Object.keys(r); while (keys.length > MAX) delete r[keys.shift()];
+    const keys = Object.keys(r); while (keys.length > MAX) delete r[/** @type {string} */ (keys.shift())];
     try { localStorage.setItem(KEY, JSON.stringify(r)); } catch {}
   }
   /* {tag, main, sub} of a title, or null when it carries no part tag.

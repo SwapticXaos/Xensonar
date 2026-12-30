@@ -30,7 +30,7 @@ function WG({ label: e, value: t, onChange: n }) {
     ]
   });
 }
-function uce({
+function uce(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
   activeName: e,
   nParamsUI: t,
   updateNParams: n,
@@ -131,7 +131,7 @@ function uce({
     [F, L] = P.useState(""),
     [B, O] = P.useState(""),
     [T, _] = P.useState({}),
-    G = P.useRef(null),
+    G = P.useRef(/** @type {{ clipId: string; signature: string; } | null} */ (null)),
     j = I.events.find((ce) => ce.id === F) ?? I.events[0] ?? null,
     [N, W] = P.useState("frei"),
     V = Mw(
@@ -142,11 +142,11 @@ function uce({
     U = o.find((ce) => ce.id === i) ?? null,
     H = new Set(V && V.operation !== "swap" ? V.highlightedEntryIds : []),
     q = Cw(),
-    K = (ce, showHud = true) => {
+    K = (/** @type {Xen.ClientPoint} */ ce, showHud = true) => {
       const ge = q.updatePreviewFromDragEvent(ce);
       ge && (showHud && c({ x: ce.clientX, y: ce.clientY }), p(ce, ge.entryId, ge.operation));
     },
-    Y = (ce) => {
+    Y = (/** @type {Xen.FieldInput} */ ce) => {
       if (!q.getSession()) return;
       const Ce = q.getDropTarget();
       if ((c(null), !Ce)) {
@@ -364,7 +364,7 @@ function uce({
         previewClip: liveClip,
         name: liveClip.name || e
       });
-      const buf = rendered.buffer,
+      const /** @type {AudioBuffer} */ buf = rendered.buffer,
         ch = [];
       for (let c = 0; c < buf.numberOfChannels; c++)
         ch.push(new Float32Array(buf.getChannelData(c)));
@@ -663,7 +663,6 @@ function uce({
                         "button",
                         {
                           type: "button",
-                          draggable: true,
                           ...__quickProps("bass", "preset:" + ce.value, ce.label),
                           onClick: () => {
                             _({});
@@ -716,7 +715,7 @@ function uce({
                           const Ce = R?.id === ce.id,
                             Re = PS(s),
                             se =
-                              Re?.entryId === ce.id && Re.operation === "swap" && i && i !== ce.id,
+                              Re?.entryId === ce.id && Re?.operation === "swap" && i && i !== ce.id,
                             xe = H.has(ce.id) && i && i !== ce.id;
                           return u.jsx(
                             "div",
@@ -727,7 +726,6 @@ function uce({
                               className: "relative",
                               children: u.jsxs("button", {
                                 type: "button",
-                                draggable: !0,
                                 onDragStart: (Be) => {
                                   (q.beginDrag({
                                     draggedId: ce.id,
@@ -1642,7 +1640,7 @@ function qG(e, t, n) {
 function C0(e) {
   return e.overrides?.[e.laneId] ?? e.globalKit;
 }
-function mce({ nParamsUI: e, updateNParams: t, drumKits: n, drumLaneKitOverrides: r }) {
+function mce(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ { nParamsUI: e, updateNParams: t, drumKits: n, drumLaneKitOverrides: r }) {
   return u.jsxs("div", {
     className: "rounded border border-neutral-800 bg-neutral-950/60 p-3 space-y-3 text-neutral-300",
     children: [

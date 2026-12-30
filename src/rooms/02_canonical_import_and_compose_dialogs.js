@@ -9,9 +9,14 @@
 function yje(e) {
   return e === bje;
 }
-function Sje(e) {
+function Sje(/** @type {import('../ts/melodic/melodicRoom').ImportChoice | null} */ e) {
   return !!(e?.audioPaintDetail || e?.audioPaintRepairDetail);
 }
+/**
+ * Can this material be played in that way?
+ * @param {import('../ts/melodic/melodicRoom').ImportChoice | null} e
+ * @param {import('../ts/melodic/melodicRoom').ImportMode | string} t
+ */
 function qp(e, t) {
   if (yje(t)) {
     const r = !!e?.rawAudioReady;
@@ -27,7 +32,7 @@ function qp(e, t) {
   }
   const n = !!(e?.structuredCarrierModesReady && e?.audioPaintDetail),
     field = t === "last-hearing";
-  const ready = n && (!field || e.audioPaintDetail?.fieldAvailable !== false);
+  const ready = n && (!field || /** @type {import('../ts/melodic/melodicRoom').ImportChoice} */ (e).audioPaintDetail?.fieldAvailable !== false);
   return {
     mode: t,
     kind: "structured-carrier",
@@ -35,12 +40,12 @@ function qp(e, t) {
     reason: ready
       ? void 0
       : field && n
-        ? e.audioPaintDetail?.fieldReason || "No compatible Fretless Field machine is available."
+        ? /** @type {import('../ts/melodic/melodicRoom').ImportChoice} */ (e).audioPaintDetail?.fieldReason || "No compatible Fretless Field machine is available."
         : (e?.structuredCarrierModesReason ??
           "Scattered and monotone require a valid carrier-field contract with pattern voices.")
   };
 }
-function vje(e) {
+function vje(/** @type {import('../ts/melodic/melodicRoom').ImportChoice | null} */ e) {
   return Object.fromEntries(gje.map((t) => [t, qp(e, t)]));
 }
 const __XenImportSlotListing = (() => {
@@ -536,7 +541,7 @@ function Y7e({
       ? { left: p, top: vA(t - d, i, Math.max(i, l - d - i)) }
       : { left: p, top: vA(t - d / 2, i, Math.max(i, l - d - i)) };
 }
-function J7e({ menuRef: e, anchorX: t, anchorY: n, fallbackMenuWidth: r, repositionKeys: a = [] }) {
+function J7e({ menuRef: e, anchorX: t, anchorY: n, fallbackMenuWidth: r, repositionKeys: a = /** @type {any[]} */ ([]) }) {
   const [o, i] = P.useState(() => ({ left: t, top: n }));
   return (
     P.useLayoutEffect(() => {
@@ -546,7 +551,7 @@ function J7e({ menuRef: e, anchorX: t, anchorY: n, fallbackMenuWidth: r, reposit
       }
       let s = 0;
       const l = () => {
-        const c = e.current,
+        const /** @type {HTMLElement} */ c = e.current,
           d = c?.offsetWidth ?? r,
           p = c?.offsetHeight ?? 160;
         i(
@@ -611,14 +616,14 @@ function tQe(e) {
   return e.tempoPitchLinked ? "Pitch/tempo linked" : `Free tempo · ${dD(e).toFixed(2)} s`;
 }
 function nQe(e) {
-  const t = e.tempoPitchLinked ? "" : ` · Tempo frei ${dD(e).toFixed(2)} s`;
+  const t = e.tempoPitchLinked ? "" : ` · tempo free ${dD(e).toFixed(2)} s`;
   return `${Xp(e)} · ${e.durationSec.toFixed(2)} s${t}`;
 }
 function rQe(e) {
   return dD(e).toFixed(2);
 }
 function aQe({
-  sample: e,
+  /** @type {any} */ sample: e,
   menuRef: t,
   x: n,
   y: r,
@@ -961,7 +966,7 @@ function aQe({
     ]
   });
 }
-function oQe(e, t) {
+function oQe(/** @type {Xen.DragInput} */ e, t) {
   (e.dataTransfer.setData("application/xensonar-sample-id", t),
     e.dataTransfer.setData("text/x-xensonar-sample-id", t),
     e.dataTransfer.setData("text/plain", t),
@@ -1099,7 +1104,7 @@ const {
   bucket: __xenSampleBucket,
   browse: __xenSampleLibraryBrowse
 } = __DonorLibraryF36.sampleBrowse;
-function lQe({
+function lQe(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {
   samplePlaybackSettings: __mlPlaybackSettings,
   onMutateLoopComposer: __mlMutateComposer,
   open: te,
@@ -1604,7 +1609,7 @@ function uQe(e) {
 }
 /* xen-compose-patchbay-v1: one shared source, diagonal cross and two horizontal destinations. */
 function __XenComposeWiring() {
-  const svgRef = P.useRef(null);
+  const svgRef = P.useRef(/** @type {SVGSVGElement | null} */ (null));
   P.useEffect(() => {
     const svg = svgRef.current;
     const frame = svg?.parentElement;
@@ -1666,8 +1671,8 @@ function __XenComposeWiring() {
         [cx, cy]
       ].forEach(([x, y], i) => {
         if (sockets[i]) {
-          sockets[i].setAttribute("cx", x);
-          sockets[i].setAttribute("cy", y);
+          sockets[i].setAttribute("cx", /** @type {any} */ (x));
+          sockets[i].setAttribute("cy", /** @type {any} */ (y));
         }
       });
       svg.style.visibility = "visible";
@@ -1706,17 +1711,17 @@ function __XenMelodicProjectSaveDialog({ projects, selectedId, onSave, onClose }
   const current = projects.find((project) => project.id === selectedId),
     [name, setName] = P.useState(current?.name ?? H7(projects)),
     [message, setMessage] = P.useState("");
-  const nameRef = P.useRef(null),
-    dialogRef = P.useRef(null),
+  const nameRef = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
+    dialogRef = P.useRef(/** @type {HTMLElement | null} */ (null)),
     pendingRef = P.useRef(false);
   const [pending, setPending] = P.useState(false);
   P.useEffect(() => {
-    const prior = document.activeElement;
+    const prior = /** @type {HTMLElement | null} */ (document.activeElement);
     nameRef.current?.focus({ preventScroll: true });
     nameRef.current?.select();
     return () => prior?.focus?.({ preventScroll: true });
   }, []);
-  const close = (event) => {
+  const close = (/** @type {Xen.FieldInput | null | undefined} */ event) => {
     event?.stopPropagation();
     if (!pendingRef.current) onClose();
   };
@@ -1735,7 +1740,7 @@ function __XenMelodicProjectSaveDialog({ projects, selectedId, onSave, onClose }
       setPending(false);
     }
   };
-  const keydown = (event) => {
+  const keydown = (/** @type {Xen.KeyInput} */ event) => {
     event.stopPropagation();
     if (event.key === "Escape") {
       event.preventDefault();
@@ -1846,20 +1851,22 @@ function __XenMelodicProjectSaveDialog({ projects, selectedId, onSave, onClose }
 /* ML-GRID-01: named modes use the existing tuning-specific mute masks.
    The pitch lines remain the owner, so manual triangle edits and saved projects
    need no second mode state or migration. */
-function __mlGridModeOptions(composer) {
-  const seen = new Set();
+function __mlGridModeOptions(/** @type {Xen.LoopComposer} */ composer) {
+  const seen = new Set(),
+    known = !!hc(composer.tuning);
   return Ka(composer.tuning).filter((mode) => {
-    if (seen.has(mode.value)) return false;
+    // UNKNOWN-GRID-01: a mode mask needs the degrees of its grid; without them only "all" is true.
+    if (seen.has(mode.value) || (!known && mode.value !== "chromatic")) return false;
     seen.add(mode.value);
     return true;
   });
 }
-function __mlGridLineDegree(composer, line, index) {
+function __mlGridLineDegree(/** @type {Xen.LoopComposer} */ composer, /** @type {import('../ts/runtime/melodicLoopDomain').PitchLineLike} */ line, index) {
   const count = Math.max(1, Kp(composer.tuning).length),
     preset = Number.isFinite(line.presetIndex) ? line.presetIndex : index;
   return ((Math.round(preset) % count) + count) % count;
 }
-function __mlGridModeValue(composer) {
+function __mlGridModeValue(/** @type {Xen.LoopComposer} */ composer) {
   for (const mode of __mlGridModeOptions(composer)) {
     const muted = new Set(xF(mode.value, composer.tuning));
     if (
@@ -1871,7 +1878,7 @@ function __mlGridModeValue(composer) {
   }
   return "custom";
 }
-function __mlApplyGridMode(composer, modeId) {
+function __mlApplyGridMode(/** @type {Xen.LoopComposer} */ composer, modeId) {
   if (!__mlGridModeOptions(composer).some((mode) => mode.value === modeId)) return;
   const muted = new Set(xF(modeId, composer.tuning));
   composer.pitchLines = composer.pitchLines.map((line, index) => ({
@@ -1880,7 +1887,7 @@ function __mlApplyGridMode(composer, modeId) {
   }));
   composer.pitchSteps = WS(composer.pitchLines, composer.baseHz);
 }
-function mQe({
+function mQe(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
   selectedMelodicProjectId: e,
   melodicProjectChoices: t,
   canDeleteMelodicProject: n,
@@ -1902,9 +1909,9 @@ function mQe({
   onAddInstrument,
   onRemoveInstrument
 }) {
-  const uploadRef = P.useRef(null),
+  const uploadRef = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
     [projectSaveOpen, setProjectSaveOpen] = P.useState(false);
-  const melodicUpload = (event) => {
+  const melodicUpload = (/** @type {Xen.FieldInput} */ event) => {
     const files = Array.from(event.currentTarget.files ?? []);
     if (files.length) onUploadMelodicSamples(files);
     event.currentTarget.value = "";
@@ -1953,7 +1960,7 @@ function mQe({
                   u.jsx("select", {
                     value: d.tuning,
                     onChange: (x) =>
-                      p((A) => {
+                      p((/** @type {Xen.LoopComposer} */ A) => {
                         ((A.tuning = x.target.value), (A.repetitionModel = am(A.tuning)));
                         const M = th(A);
                         ((A.pitchLines = M.nextPitchLines),
@@ -1963,9 +1970,21 @@ function mQe({
                       }),
                     className:
                       "w-full border border-neutral-700 bg-neutral-900 px-2 py-2 text-neutral-100",
-                    children: y.map((x) =>
-                      u.jsx("option", { value: x.value, children: x.label }, x.value)
-                    )
+                    children: [
+                      y.some((x) => x.value === d.tuning)
+                        ? null
+                        : u.jsx(
+                            "option",
+                            {
+                              value: d.tuning,
+                              children: hc(d.tuning)?.label ?? "Grid not in library · pitches kept"
+                            },
+                            d.tuning
+                          ),
+                      ...y.map((x) =>
+                        u.jsx("option", { value: x.value, children: x.label }, x.value)
+                      )
+                    ]
                   })
                 ]
               }),
@@ -2009,11 +2028,15 @@ function mQe({
                 step: 0.1,
                 value: d.baseHz,
                 onChange: (x) =>
-                  p((A) => {
+                  p((/** @type {Xen.LoopComposer} */ A) => {
                     A.baseHz = Math.max(30, Math.min(1200, Number(x.target.value) || 220));
-                    const M = th(A);
-                    ((A.pitchLines = M.nextPitchLines),
-                      (A.pitchSteps = M.nextPitchSteps),
+                    const M = th(A),
+                      same = M.nextPitchLines.length === A.pitchLines.length;
+                    // Same grid, new base: the chosen mode lives in the muted lines and must survive.
+                    ((A.pitchLines = M.nextPitchLines.map((line, i) =>
+                      same ? { ...line, muted: !!A.pitchLines[i].muted } : line
+                    )),
+                      (A.pitchSteps = WS(A.pitchLines, A.baseHz)),
                       (A.notes = M.nextNotes),
                       (A.selectedNoteId = M.validSelectedNoteId));
                   }),

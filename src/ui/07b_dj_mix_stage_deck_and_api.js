@@ -1,4 +1,4 @@
-  function Stage({ params = {}, update = () => {}, bpm = 120 } = {}) {
+  function Stage({ params = /** @type {Record<string, any>} */ ({}), update = /** @type {(...args: any[]) => any} */ (() => {}), bpm = 120 } = {}) {
     const dj = P.useSyncExternalStore(
       fn => (listeners.add(fn), () => listeners.delete(fn)),
       () => state,
@@ -36,11 +36,11 @@
     const [libTick, setLibTick] = P.useState(0);
     const [busMetaTick, setBusMetaTick] = P.useState(0);
     const [crateDropActive, setCrateDropActive] = P.useState(false);
-    const rootRef = P.useRef(null);
-    const fileInputRef = P.useRef(null);
-    const eqDrawerRef = P.useRef(null);
-    const eqResizeRef = P.useRef(null);
-    const launchQueueRef = P.useRef(Promise.resolve());
+    const rootRef = P.useRef(/** @type {HTMLElement | null} */ (null));
+    const fileInputRef = P.useRef(/** @type {HTMLInputElement | null} */ (null));
+    const eqDrawerRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
+    const eqResizeRef = P.useRef(/** @type {{ startY: number; startHeight: number; lastHeight: number; } | null} */ (null));
+    const launchQueueRef = P.useRef(/** @type {Promise<any>} */ (Promise.resolve()));
 
     // Subscribe to Drum Machine & Bass clip library changes so bus bar counts stay live while desk is open
     P.useEffect(() => {
@@ -183,8 +183,8 @@
             ? (tS()?.entries?.find(e => e.id === params.drumConfigId) || null)
             : null);
         const src = liveGrid || exported || adapterRow;
-        const rawBars = (Number.isFinite(Number(liveGrid?.bars)) && Number(liveGrid.bars) > 0)
-          ? Number(liveGrid.bars)
+        const rawBars = (Number.isFinite(Number(liveGrid?.bars)) && Number(/** @type {NonNullable<typeof liveGrid>} */ (liveGrid).bars) > 0)
+          ? Number(/** @type {NonNullable<typeof liveGrid>} */ (liveGrid).bars)
           : (Number.isFinite(Number(exported?.bars)) && Number(exported.bars) > 0)
             ? Number(exported.bars)
             : (readBars(src) ?? 1);
@@ -209,7 +209,7 @@
 
     // Zero-React-re-render WebAudio phase loop: reads ONLY true WebAudio clocks!
     // Never moves when Live Room audio is OFF, AudioContext is suspended, or lane is inactive.
-    const phaseMetaRef = P.useRef({ deckIds: [], visibleBuses: [], busMetrics: {}, primaryId: null, primaryMuted: false, active: false, params: {}, bpm: 120 });
+    const phaseMetaRef = P.useRef(/** @type {import('../ts/live/djStage').DjPhaseMeta} */ ({ deckIds: [], visibleBuses: [], busMetrics: {}, primaryId: null, primaryMuted: false, active: false, params: {}, bpm: 120 }));
     phaseMetaRef.current = {
       deckIds: visibleDecks,
       visibleBuses,
@@ -229,7 +229,7 @@
        * while still missing, at most every 500 ms. Styles are written only when they change. */
       const domCache = new Map();
       const LOOKUP_RETRY_MS = 500;
-      const lookup = (root, domKey, now) => {
+      const lookup = (/** @type {HTMLElement} */ root, domKey, now) => {
         let entry = domCache.get(domKey);
         const stale = entry && (entry.root !== root
           || entry.els.some(el => el && !el.isConnected)
@@ -439,7 +439,7 @@
       flashStatus('Tracks alternate between bus A / B');
     };
 
-    const openAudioCutForFile = (file) => {
+    const openAudioCutForFile = (/** @type {File} */ file) => {
       if (!file) return;
       try {
         if (typeof wG === 'function' && typeof fG === 'function' && typeof RG === 'function') {
@@ -642,7 +642,7 @@
     };
 
     // Vertical bottom resize handle for the Paintable 24-Band Morph-EQ Drawer
-    const startEqDrawerResize = (e) => {
+    const startEqDrawerResize = (/** @type {Xen.PointerInput} */ e) => {
       e.preventDefault();
       e.currentTarget.setPointerCapture?.(e.pointerId);
       eqResizeRef.current = { startY: e.clientY, startHeight: dj.eqCanvasHeight, lastHeight: dj.eqCanvasHeight };
@@ -657,7 +657,7 @@
         eqDrawerRef.current.style.setProperty('--xen-eq-canvas-height', next + 'px');
       }
     };
-    const endEqDrawerResize = (e) => {
+    const endEqDrawerResize = (/** @type {Xen.PointerInput} */ e) => {
       const drag = eqResizeRef.current;
       if (!drag) return;
       eqResizeRef.current = null;
@@ -717,7 +717,7 @@
                 type: 'button',
                 className: 'xen-dj-eject-btn',
                 title: 'Remove the track from the live mix',
-                'aria-label': fullName + ' aus Mix entfernen',
+                'aria-label': fullName + ' remove from mix',
                 onClick: () => ejectDeck(id),
                 children: '×'
               })
@@ -732,7 +732,7 @@
           u.jsxs('div', {
             className: 'xen-dj-bus-switch',
             role: 'group',
-            'aria-label': fullName + ' Bus-Zuweisung',
+            'aria-label': fullName + ' bus assignment',
             children: [
               u.jsx('button', { type: 'button', className: 'is-a' + (bus === 'A' ? ' is-active' : ''), onClick: () => assignBus(id, 'A'), children: 'A' }),
               u.jsx('button', { type: 'button', className: 'is-thru' + (bus === 'THRU' ? ' is-active' : ''), title: 'Direct (independent of the crossfader)', onClick: () => assignBus(id, 'THRU'), children: 'THRU' }),
@@ -882,7 +882,7 @@
                           u.jsx('button', {
                             type: 'button',
                             className: data.nudgeMode === 'vinyl' ? 'is-vinyl' : '',
-                            'aria-label': fullName + ' Nudge Modus',
+                            'aria-label': fullName + ' nudge mode',
                             title: 'Nudge physics: granular (pitch-stable) / vinyl (turntable)',
                             onClick: () => __XenMaterialVoiceMix.setMode(id, data.nudgeMode === 'vinyl' ? 'granular' : 'vinyl'),
                             children: data.nudgeMode === 'vinyl' ? 'Vinyl' : 'Granular'
@@ -1065,7 +1065,7 @@
                     type: 'button',
                     className: 'xen-dj-bus-power-btn ' + meta.cls + (engineOn ? ' is-on' : ''),
                     'aria-pressed': engineOn,
-                    title: fullTitle + (engineOn ? ' aktiv (klicken zum Stummschalten)' : ' inaktiv (klicken zum Aktivieren)'),
+                    title: fullTitle + (engineOn ? ' active (click to mute)' : ' inactive (click to activate)'),
                     onClick: () => update({ [meta.activeKey]: !engineOn }),
                     children: [
                       u.jsx('i', { className: 'xen-dj-bus-power-led', style: engineOn ? { background: accent } : undefined, 'aria-hidden': true }),
@@ -1446,7 +1446,7 @@
                   children: [
                     u.jsx('i', { className: 'xen-dj-spectrum-dot', style: { background: item.color } }),
                     isMat
-                      ? u.jsxs('span', { children: [spv.tint ? u.jsx(__XenSongPartChip, { name: item.owner, small: true }) : null, spv.label.primary] })
+                      ? u.jsxs('span', { children: [spv?.tint ? u.jsx(__XenSongPartChip, { name: item.owner, small: true }) : null, spv?.label.primary] })
                       : u.jsx('span', { children: item.short })
                   ]
                 }, 'leg-' + item.domKey);
@@ -1465,7 +1465,7 @@
             }
           },
           onDragLeave: (e) => {
-            if (!e.currentTarget.contains(e.relatedTarget)) setCrateDropActive(false);
+            if (!e.currentTarget.contains(/** @type {Node | null} */ (e.relatedTarget))) setCrateDropActive(false);
           },
           onDrop: (e) => {
             const file = e.dataTransfer?.files?.[0];

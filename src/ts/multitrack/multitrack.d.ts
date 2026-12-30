@@ -31,6 +31,13 @@ export interface MultitrackClipSynthRef {
   readonly name: string;
 }
 
+/** Song parts carried by a clip that came from the Wave Editor: s…e = start and end in seconds, l = letter, n = name, c = colour, o = colour of the edge. */
+export interface MultitrackSongParts {
+  readonly v: 1;
+  readonly durationSec: number;
+  readonly parts: readonly { readonly s: number; readonly e: number; readonly l: string; readonly n?: string; readonly c: any; readonly o?: any; readonly subs?: any }[];
+}
+
 export interface MultitrackClip {
   readonly id: ClipId | string;
   readonly materialId: string;
@@ -51,6 +58,7 @@ export interface MultitrackClip {
   readonly pitch?: Cents | number;
   readonly reverse?: boolean;
   readonly synth?: MultitrackClipSynthRef;
+  readonly songParts?: MultitrackSongParts;
 }
 
 export interface MultitrackTrackFx {
@@ -215,7 +223,8 @@ export interface MultitrackRoundTripApi {
   takeReceipt(): Record<string, unknown> | null;
   takeError(): string;
   clipIdentity(clip: unknown): string;
-  incomingSongParts(): Record<string, unknown> | null;
+  /** The parts of the clip that is open in the Wave Editor, with its place on the time line. */
+  incomingSongParts(): import('../wave/songParts').IncomingParts | null;
 }
 
 export interface AudioCaptureHandle {
@@ -323,7 +332,9 @@ declare global {
     deliver?: (topic: string, payload: any, opts?: any) => Promise<boolean>;
   } | undefined;
   var __XenIDB: {
-    open: (name: string, version: number, opts?: any) => Promise<IDBDatabase>;
+    /** `version` undefined = open it as it is. */
+    open: (name: string, version: number | undefined, opts?: any) => Promise<IDBDatabase>;
+    tx: (db: IDBDatabase, store: string | string[], mode: IDBTransactionMode, run: (...args: any[]) => any, opts?: any) => Promise<any>;
   };
   var __xenMeterAnalysis: { analyze?: (asset: any, startSec: number, windowSec: number) => any } | undefined;
   var __xenLoadDeferred: ((name: string) => any) | undefined;

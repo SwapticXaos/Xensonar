@@ -1,4 +1,4 @@
-function __createF341WorkbenchStore({recipe: recipe, selection: selection, restoreSound: restoreSound, soundSettings: soundSettings, emitChange: emitChange, readPresets = null}) {
+function __createF341WorkbenchStore({recipe: recipe, selection: selection, restoreSound: restoreSound, soundSettings: soundSettings, emitChange: emitChange, readPresets = /** @type {any} */ (null)}) {
     const {clamp: clamp, defaults: defaults, limits: limits, presets: presets, make: make, portable: portable, sourceKey: sourceKey} = recipe;
     let bindings = null, revision = 0, config = make(), snapshot = {
         revision: revision,
@@ -50,7 +50,7 @@ function __createF341WorkbenchStore({recipe: recipe, selection: selection, resto
             }
         });
     }
-    function configForSource(value, source) {
+    function configForSource(value, /** @type {import('../../ts/forge/forgeState').ForgeSource} */ source) {
         const key = sourceKey(source);
         if (!value.sourceKey || value.sourceKey === key) return make({...value,sourceKey:key});
         const reusable = presets.some(p => p.id === value.preset) ||
@@ -76,7 +76,7 @@ function __createF341WorkbenchStore({recipe: recipe, selection: selection, resto
         if (variant && !draftConfig.sourceKey) throw Error("Donor variants require a loaded source.");
         const item = {
             id: "user-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
-            name: name.trim().slice(0, 80) + (variant ? " · Donor-Variante" : ""),
+            name: name.trim().slice(0, 80) + (variant ? " · Donor Variant" : ""),
             description: variant ? "Complete recipe for the same donor selection, including markings" : "Transfer, structure planning and optional Cecilia timbre · without source markings",
             values: portable(draftConfig.params),
             ...variant ? {
@@ -203,7 +203,7 @@ function __createF341WorkbenchStore({recipe: recipe, selection: selection, resto
         },
         sourceKey: sourceKey,
         configForSource,
-        sourceChanged: function(source) {
+        sourceChanged: function(/** @type {import('../../ts/forge/forgeState').ForgeSource} */ source) {
             const key = sourceKey(source);
             if (config.sourceKey && key !== config.sourceKey) {
                 past = [], future = [], compareA = null, compareB = null, compareSide = "B", set(configForSource(config, source), {

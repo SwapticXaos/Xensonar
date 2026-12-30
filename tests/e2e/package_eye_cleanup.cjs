@@ -18,11 +18,11 @@ const {chromium}=require('playwright');const path=require('path');const assert=r
   const ws=JSON.parse(localStorage.getItem('xensonar.working-session.v1')||'{}');ws.__eyeTestRef='sample:sample-used';localStorage.setItem('xensonar.working-session.v1',JSON.stringify(ws));
  });
  await p.getByRole('button',{name:'Open Package Station',exact:true}).click();await p.waitForTimeout(500);
- assert.equal(await p.getByRole('complementary',{name:'Paketinhalt'}).count(),0,'contents closed by default');
+ assert.equal(await p.getByRole('complementary',{name:'Package Contents'}).count(),0,'contents closed by default');
  const pop1=await p.locator('[data-xen-package-popup]').boundingBox();
  
  await p.getByRole('button',{name:'Choose package contents'}).click();await p.waitForTimeout(300);
- assert.equal(await p.getByRole('complementary',{name:'Paketinhalt'}).count(),1);
+ assert.equal(await p.getByRole('complementary',{name:'Package Contents'}).count(),1);
  const pop2=await p.locator('[data-xen-package-popup]').boundingBox();assert.deepEqual(pop1,pop2,'popup size unchanged');
  
  await p.getByRole('button',{name:'Choose package contents'}).click();

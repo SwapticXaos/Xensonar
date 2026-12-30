@@ -5,17 +5,25 @@
    supports Thunder Mode & Hold-Pattern-Plan (including rhythmic gate-chopping for sustained / MPE voices),
    and participates in unified warming, glissando, sustain, lane cleanup, and panic lifecycles. */
 const __XenSynthRegistry=(()=>{
+ /** @typedef {import('../ts/live/synthRegistry').SynthProvider} SynthProvider */
+ /** @typedef {import('../ts/live/synthRegistry').SynthProviderSpec} SynthProviderSpec */
+ /** @typedef {import('../ts/live/synthRegistry').SynthCursor} SynthCursor */
+ /** @typedef {import('../ts/live/synthRegistry').DirectTrigger} DirectTrigger */
  const ALL_LANES=Object.freeze(['wave','keyboard','particle']);
+ /** @type {Map<string, SynthProvider>} */
  const providers=new Map();
+ /** @type {Set<() => void>} */
  const listeners=new Set();
  let revision=0;
- let cursorApi=null;
+ let /** @type {SynthCursor | null} */ cursorApi=null;
 
  const notify=()=>{revision++;for(const fn of listeners){try{fn()}catch{}}};
+ /** @type {(value: any, lowest: number, highest: number) => number} not a number = the lowest */
  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(v)?v:lo));
 
  /* Exact Hz or PitchSpec -> MIDI note + 14-bit MPE pitch-bend conversion.
     Works for any tuning system (JI, 19/22/31-EDO, Bohlen-Pierce, custom ratios). */
+ /** @param {any} hz Hz, or a PitchSpec @param {number} [bendRangeSemitones] */
  function hzToMpe(hz,bendRangeSemitones=48){
   const contracts=typeof globalThis!=='undefined'?globalThis.__XenContracts:null;
   if(contracts&&typeof contracts.pitchToMpe==='function'){
@@ -38,6 +46,7 @@ const __XenSynthRegistry=(()=>{
  /* A02: Reversible Classic Direct Dispatch Pilot (default off).
     Allows shadow verification or single-lane direct dispatch through __XenSynthRegistry
     with strict single-voice-per-trigger ledger and idempotent stop/allOff/panic. */
+ /** @type {import('../ts/live/synthRegistry').ClassicPilot} */
  const classicDirectPilot={
   enabled:false,
   shadow:false,
@@ -46,9 +55,11 @@ const __XenSynthRegistry=(()=>{
   activeVoices:new Map(),
   stats:{directTriggers:0,shadowChecks:0,shadowMismatches:0,stops:0,allOffs:0,panics:0,doubleTriggerPrevented:0}
  };
+ /** @param {string} [lane] */
  function normalizeLane(lane){
   return lane==='klaviatur'?'keyboard':lane==='wellenstart'?'wave':(lane||'wave');
  }
+ /** @param {import('../ts/live/synthRegistry').ClassicPilotSettings} cfg */
  function setClassicDirectPilot(cfg){
   if(!cfg||typeof cfg!=='object')return getClassicDirectPilotStats();
   if(typeof cfg.enabled==='boolean')classicDirectPilot.enabled=cfg.enabled;
@@ -76,11 +87,12 @@ const __XenSynthRegistry=(()=>{
   });
  }
 
+ /** @param {SynthProviderSpec} spec @returns {SynthProvider} */
  function normalizeProvider(spec){
   if(!spec||typeof spec.id!=='string'||!spec.id.trim())throw new TypeError('Synth provider requires a non-empty string id');
   const id=spec.id.trim();
   const prefix=typeof spec.prefix==='string'&&spec.prefix.length?spec.prefix:null;
-  const caps=spec.capabilities&&typeof spec.capabilities==='object'?spec.capabilities:{};
+  const /** @type {NonNullable<SynthProviderSpec['capabilities']>} */ caps=spec.capabilities&&typeof spec.capabilities==='object'?spec.capabilities:{};
   const targets=Array.isArray(caps.targets)&&caps.targets.length
    ?Object.freeze(caps.targets.filter(t=>typeof t==='string'))
    :ALL_LANES;
@@ -90,7 +102,7 @@ const __XenSynthRegistry=(()=>{
   return Object.freeze({
    id,
    label:typeof spec.label==='string'&&spec.label.trim()?spec.label.trim():id,
-   order:Number.isFinite(spec.order)?spec.order:100,
+   order:Number.isFinite(spec.order)?/** @type {number} */ (spec.order):100,
    prefix,
    builtin:spec.builtin===true,
    directDispatch:spec.directDispatch===true||(typeof spec.trigger==='function'&&spec.builtin!==true),
@@ -102,7 +114,7 @@ const __XenSynthRegistry=(()=>{
     supportsHoldPattern:caps.supportsHoldPattern!==false,
     supportsGlide:caps.supportsGlide===true,
     supportsPan:caps.supportsPan,
-    maxParticleVoices:Number.isFinite(caps.maxParticleVoices)&&caps.maxParticleVoices>0?Math.floor(caps.maxParticleVoices):0
+    maxParticleVoices:Number.isFinite(caps.maxParticleVoices)&&/** @type {number} */ (caps.maxParticleVoices)>0?Math.floor(/** @type {number} */ (caps.maxParticleVoices)):0
    }),
    match,
    entries:typeof spec.entries==='function'?spec.entries:null,
@@ -123,6 +135,7 @@ const __XenSynthRegistry=(()=>{
   });
  }
 
+ /** @param {SynthProviderSpec} spec */
  function register(spec){
   const p=normalizeProvider(spec);
   providers.set(p.id,p);
@@ -131,6 +144,7 @@ const __XenSynthRegistry=(()=>{
   return ()=>unregister(p.id);
  }
 
+ /** @param {string} id */
  function unregister(id){
   const existing=providers.get(id);
   if(!existing)return false;
@@ -144,6 +158,8 @@ const __XenSynthRegistry=(()=>{
   return [...providers.values()].sort((a,b)=>a.order-b.order||a.label.localeCompare(b.label));
  }
 
+ /** Family that plays a sound. Classic if nobody claims it.
+  @param {any} soundId @param {any} [item] its entry in a list @returns {SynthProvider | null} */
  function resolve(soundId,item){
   const list=listProviders();
   let fallback=null;
@@ -154,17 +170,20 @@ const __XenSynthRegistry=(()=>{
   return fallback||providers.get('classic')||null;
  }
 
+ /** @param {any} soundId @param {any} [item] */
  function familyOf(soundId,item){
   if(item&&item.groupId==='samples')return providers.get('sample')?.label||'Samples';
   const p=resolve(soundId,item);
   return p?p.label:'Classic';
  }
 
+ /** @param {any} soundId @param {any} [item] */
  function getCapabilities(soundId,item){
   const p=resolve(soundId,item);
   return p?p.capabilities:null;
  }
 
+ /** @param {any} soundId */
  function canonicalId(soundId){
   if(typeof soundId!=='string'||!soundId)return soundId;
   const p=resolve(soundId);
@@ -172,6 +191,7 @@ const __XenSynthRegistry=(()=>{
   return soundId;
  }
 
+ /** @param {any} soundId @param {string} [lane] */
  function supportsTarget(soundId,lane){
   const p=resolve(soundId);
   if(!p)return true;
@@ -180,11 +200,14 @@ const __XenSynthRegistry=(()=>{
   return p.capabilities.targets.includes(norm);
  }
 
+ /** @param {any} soundId */
  function supportsHold(soundId){
   const p=resolve(soundId);
   return p?p.capabilities.supportsHoldPattern!==false:true;
  }
 
+ /** Does its family play this sound by itself?
+  @param {any} soundId @param {string} [lane] */
  function isDirectProvider(soundId,lane){
   const p=resolve(soundId);
   if(p&&p.directDispatch&&typeof p.trigger==='function')return true;
@@ -194,6 +217,7 @@ const __XenSynthRegistry=(()=>{
   return false;
  }
 
+ /** @param {string} lane @param {any} soundId */
  function canPan(lane,soundId){
   if(typeof soundId!=='string'||!soundId)return lane==='particle';
   const p=resolve(soundId);
@@ -204,9 +228,11 @@ const __XenSynthRegistry=(()=>{
   return lane==='particle';
  }
 
+ /** Families that can pan, as text for a tooltip.
+  @param {string} lane */
  function panHint(lane){
   const norm=lane==='klaviatur'?'keyboard':lane==='wellenstart'?'wave':(lane||'wave');
-  const names=[];
+  const /** @type {string[]} */ names=[];
   for(const p of listProviders()){
    if(!p.capabilities.targets.includes(norm))continue;
    const sp=p.capabilities.supportsPan;
@@ -216,9 +242,10 @@ const __XenSynthRegistry=(()=>{
   return names.length?names.join(' / '):(norm==='particle'?'Nodal / Samples / Classic':'Nodal / Samples');
  }
 
+ /** @param {string} lane */
  function entriesFor(lane){
   const norm=lane==='klaviatur'?'keyboard':lane==='wellenstart'?'wave':(lane||'wave');
-  const out=[];
+  const /** @type {import('../ts/live/synthRegistry').SynthEntry[]} */ out=[];
   for(const p of listProviders()){
    if(!p.entries)continue;
    if(!p.capabilities.targets.includes(norm))continue;
@@ -230,12 +257,15 @@ const __XenSynthRegistry=(()=>{
   return out;
  }
 
+ /** @param {string} lane @param {any} soundId */
  function warm(lane,soundId){
   const p=resolve(soundId);
   if(p&&p.warm){try{return p.warm(lane,soundId)}catch{}}
   return false;
  }
 
+ /** Every other family gives back what it holds for this lane.
+  @param {string} lane @param {string | null} [activeSoundId] */
  function dropExcept(lane,activeSoundId){
   const active=activeSoundId?resolve(activeSoundId):null;
   for(const p of providers.values()){
@@ -244,6 +274,7 @@ const __XenSynthRegistry=(()=>{
   }
  }
 
+ /** @param {DirectTrigger} req */
  function trigger(req){
   if(!req||typeof req.id!=='string')return false;
   const p=resolve(req.id);
@@ -280,20 +311,24 @@ const __XenSynthRegistry=(()=>{
   try{return !!p.trigger(req)}catch{return false}
  }
 
+ /** @param {string} lane @param {string} keyId @param {number} hz @param {string} [soundId] without it: all families */
  function bend(lane,keyId,hz,soundId){
   if(soundId){const p=resolve(soundId);if(p?.bend){try{p.bend(lane,keyId,hz)}catch{}}return}
   for(const p of providers.values()){if(p.bend){try{p.bend(lane,keyId,hz)}catch{}}}
  }
 
+ /** @param {string} lane @param {number} value @param {string} [soundId] without it: all families */
  function macro(lane,value,soundId){
   if(soundId){const p=resolve(soundId);if(p?.macro){try{p.macro(lane,value)}catch{}}return}
   for(const p of providers.values()){if(p.macro){try{p.macro(lane,value)}catch{}}}
  }
 
+ /** @param {any} on */
  function sustain(on){
   for(const p of providers.values()){if(p.sustain){try{p.sustain(!!on)}catch{}}}
  }
 
+ /** @param {string} lane @param {string} keyId @param {{ fast?: boolean }} [opts] */
  function stop(lane,keyId,opts){
   const norm=normalizeLane(lane||'wave');
   const voiceKey=norm+':'+String(keyId??'');
@@ -306,6 +341,7 @@ const __XenSynthRegistry=(()=>{
   for(const p of providers.values()){if(p.stop){try{p.stop(lane,keyId,opts)}catch{}}}
  }
 
+ /** @param {string} [lane] */
  function allOff(lane){
   const norm=lane?normalizeLane(lane):null;
   for(const [voiceKey,stopFn] of [...classicDirectPilot.activeVoices.entries()]){
@@ -326,6 +362,7 @@ const __XenSynthRegistry=(()=>{
   for(const p of providers.values()){if(p.panic){try{p.panic()}catch{}}}
  }
 
+ /** @param {SynthCursor | null} api */
  function bindCursor(api){
   cursorApi=api||null;
   for(const p of providers.values()){if(p.bindCursor){try{p.bindCursor(cursorApi)}catch{}}}
@@ -363,21 +400,33 @@ const __XenSynthRegistry=(()=>{
  const __XenVstProvider=(()=>{
   const PREFIX='vst:',SLOT_PREFIX='vst:slot:',PLUGIN_PREFIX='vst:plugin:';
   const MAX_PARTICLE_VOICES=8,DEFAULT_GATE_MS=420,DEFAULT_PARTICLE_GATE_MS=210,DEFAULT_PREVIEW_GATE_MS=520,DEFAULT_BEND_RANGE=48;
-  let rackSlots=[],knownInstruments=[],loaded=false,refreshing=false,unsubRack=null;
-  const pluginToSlot=new Map(),pendingLoad=new Map();
+  let /** @type {import('../ts/live/synthRegistry').RackSlot[]} */ rackSlots=[],/** @type {import('../ts/live/synthRegistry').KnownPlugin[]} */ knownInstruments=[],loaded=false,refreshing=false,/** @type {(() => void) | null} */ unsubRack=null;
+  /** Plug-in id → uid of its slot. @type {Map<string, number>} */
+  const pluginToSlot=new Map();
+  /** Plug-in id → its slot, as soon as it is loaded. @type {Map<string, Promise<number>>} */
+  const pendingLoad=new Map();
+  /** @type {Map<string, import('../ts/live/synthRegistry').PendingPluginNote>} */
   const pendingTriggers=new Map(); // lane+':'+keyId -> { token, lane, pointer, startedAt, cleanup }
+  /** @type {Map<string, import('../ts/live/synthRegistry').PluginVoice>} */
   const activeVoices=new Map(); // lane+':'+keyId -> { slotUid, voiceKey, timer, lane, startedAt }
+  /** @type {Map<string, import('../ts/live/synthRegistry').PluginFollower>} */
   const followers=new Map();    // lane+':'+keyId -> { slotUid, voiceKey, lane, base, oct0, mode, last, pos, macro, pressure }
+  /** @type {Map<string, () => void>} */
   const pointerCleanups=new Map(); // lane+':'+keyId -> detach fn
+  /** Keys released while the sustain pedal is down. @type {Set<string>} */
   const deferredSustain=new Set();
+  /** @type {Map<number, number>} */
   const lastSlotExpr=new Map(); // slotUid -> last sent CC11 expression
-  let sustaining=false,cursor=null,raf=0,wheel=1,prevHz=0,arrowAt=-1e9,lastTick=0,octPos=0,seq=0,pendingSeq=0;
+  let sustaining=false,/** @type {SynthCursor | null} */ cursor=null,raf=0,wheel=1,prevHz=0,arrowAt=-1e9,lastTick=0,octPos=0,seq=0,pendingSeq=0;
 
   const desktop=()=>typeof window!=='undefined'&&window.__XenDesktop&&window.__XenDesktop.isDesktop?window.__XenDesktop:null;
+  /** @param {any} d @returns {d is { mpe: NonNullable<import('../ts/live/synthRegistry').DesktopInstruments['mpe']> }} */
   const hasMpe=d=>!!(d&&d.mpe&&typeof d.mpe.noteOn==='function');
   const getHoldFactor=()=>typeof __xenHoldF==='function'?__xenHoldF():2;
-  const exprScale=()=>{const e=cursor?.expression?.();return Number.isFinite(e)?clamp(1+e*1.4,0.2,1.6):1};
+  const exprScale=()=>{const e=cursor?.expression?.();return Number.isFinite(e)?clamp(1+/** @type {number} */ (e)*1.4,0.2,1.6):1};
+  /** @type {(key: string) => void} */
   const clearPointerCleanup=k=>{const fn=pointerCleanups.get(k);if(fn){pointerCleanups.delete(k);try{fn()}catch{}}};
+  /** @type {(key: string) => void} */
   const cancelPendingTrigger=k=>{
    const pend=pendingTriggers.get(k);
    if(!pend)return;
@@ -385,6 +434,7 @@ const __XenSynthRegistry=(()=>{
    if(pend.cleanup){try{pend.cleanup()}catch{}}
   };
 
+  /** @param {any} id @returns {{ kind: 'slot', uid: number } | { kind: 'plugin', pluginId: string } | null} */
   function parseId(id){
    if(typeof id!=='string'||!id.startsWith(PREFIX))return null;
    if(id.startsWith(SLOT_PREFIX)){
@@ -398,6 +448,8 @@ const __XenSynthRegistry=(()=>{
    return null;
   }
 
+  /** Takes over what the desktop app reports; unchecked data, `null` = keep what is known.
+   @param {any} state @param {any} plugins */
   function applyRackState(state,plugins){
    const nextSlots=Array.isArray(state?.rack)
     ?state.rack.filter(s=>s&&s.kind==='instrument'&&Number.isFinite(Number(s.uid))).map(s=>({
@@ -459,6 +511,7 @@ const __XenSynthRegistry=(()=>{
    void refresh();
   }
 
+  /** 0 = not loaded. @param {string} soundId */
   function resolveSlotUid(soundId){
    const parsed=parseId(soundId);
    if(!parsed)return 0;
@@ -466,6 +519,7 @@ const __XenSynthRegistry=(()=>{
    return pluginToSlot.get(parsed.pluginId)||0;
   }
 
+  /** @param {string} soundId */
   function canonicalId(soundId){
    const parsed=parseId(soundId);
    if(!parsed||parsed.kind!=='plugin')return soundId;
@@ -473,10 +527,12 @@ const __XenSynthRegistry=(()=>{
    return uid?SLOT_PREFIX+uid:soundId;
   }
 
+  /** Loads a plug-in unless it is there already. 0 = that failed.
+   @param {string} pluginId @returns {Promise<number>} */
   async function ensurePluginSlot(pluginId){
    const existing=pluginToSlot.get(pluginId);
    if(existing&&rackSlots.some(s=>s.uid===existing))return existing;
-   if(pendingLoad.has(pluginId))return pendingLoad.get(pluginId);
+   if(pendingLoad.has(pluginId))return /** @type {Promise<number>} */ (pendingLoad.get(pluginId));
    const d=desktop();
    if(!d?.rack?.add)return 0;
    const before=new Set(rackSlots.map(s=>s.uid));
@@ -501,6 +557,7 @@ const __XenSynthRegistry=(()=>{
    return job;
   }
 
+  /** @param {string} soundId */
   async function openEditor(soundId){
    const d=desktop();
    if(!d?.rack?.editor)return false;
@@ -512,6 +569,7 @@ const __XenSynthRegistry=(()=>{
    return true;
   }
 
+  /** @param {number} slotUid @param {string} voiceKey @param {number} hz @param {number} velocity */
   function sendNoteOn(slotUid,voiceKey,hz,velocity){
    const d=desktop();
    if(!d||!slotUid)return false;
@@ -529,36 +587,42 @@ const __XenSynthRegistry=(()=>{
    return false;
   }
 
+  /** @param {number} slotUid @param {string} voiceKey @param {number} hz */
   function sendBend(slotUid,voiceKey,hz){
    const d=desktop();
    if(!d||!slotUid)return;
    if(hasMpe(d))d.mpe.bend(slotUid,voiceKey,hz);
   }
 
+  /** @param {number} slotUid @param {string} voiceKey @param {any} val01 */
   function sendTimbre(slotUid,voiceKey,val01){
    const d=desktop();
    if(!d||!slotUid||!Number.isFinite(val01))return;
    if(hasMpe(d)&&typeof d.mpe.timbre==='function')d.mpe.timbre(slotUid,voiceKey,clamp(val01,0,1));
   }
 
+  /** @param {number} slotUid @param {string} voiceKey @param {number} val01 */
   function sendPressure(slotUid,voiceKey,val01){
    const d=desktop();
    if(!d||!slotUid||!Number.isFinite(val01))return;
    if(hasMpe(d)&&typeof d.mpe.pressure==='function')d.mpe.pressure(slotUid,voiceKey,clamp(val01,0,1));
   }
 
+  /** @param {number} slotUid @param {number} val01 */
   function sendExpression(slotUid,val01){
    const d=desktop();
    if(!d||!slotUid||!Number.isFinite(val01))return;
    if(hasMpe(d)&&typeof d.mpe.expression==='function')d.mpe.expression(slotUid,clamp(val01,0,1));
   }
 
+  /** @param {number} slotUid @param {string} voiceKey */
   function sendNoteOff(slotUid,voiceKey){
    const d=desktop();
    if(!d||!slotUid)return;
    if(hasMpe(d))d.mpe.noteOff(slotUid,voiceKey);
   }
 
+  /** @param {string} k "lane:key" @param {boolean} [force] despite the sustain pedal */
   function stopVoiceKey(k,force=false){
    cancelPendingTrigger(k);
    clearPointerCleanup(k);
@@ -577,7 +641,7 @@ const __XenSynthRegistry=(()=>{
   }
 
   function enforceParticleCap(){
-   const pVoices=[];
+   const /** @type {[string, import('../ts/live/synthRegistry').PluginVoice][]} */ pVoices=[];
    for(const [k,v] of activeVoices.entries())if(v.lane==='particle')pVoices.push([k,v]);
    if(pVoices.length<MAX_PARTICLE_VOICES)return;
    pVoices.sort((a,b)=>a[1].startedAt-b[1].startedAt);
@@ -601,7 +665,7 @@ const __XenSynthRegistry=(()=>{
    octPos+=(oTarget-octPos)*(1-Math.exp(-dt/.04));
    if(Math.abs(oTarget-octPos)<.002)octPos=oTarget;
    const oct=Math.pow(2,octPos);
-   const exprRaw=cursor.expression?.();
+   const exprRaw=/** @type {number} */ (cursor.expression?.()); // `hasExpr` says whether it is one
    const hasExpr=Number.isFinite(exprRaw);
    const pressureTarget=hasExpr?clamp(0.5+exprRaw*0.5,0,1):null;
    const exprTarget=hasExpr?clamp(0.75+exprRaw*0.25,0.15,1):null;
@@ -643,6 +707,7 @@ const __XenSynthRegistry=(()=>{
    raf=requestAnimationFrame(tickGlide);
   }
 
+  /** @param {string} k @param {number} slotUid @param {string} voiceKey @param {string} lane @param {number} baseHz @param {'cursor' | 'wheel'} mode */
   function startGlide(k,slotUid,voiceKey,lane,baseHz,mode){
    if(!followers.size){
     octPos=cursor?.octave?.()===true?Math.log2(getHoldFactor()):0;
@@ -682,6 +747,7 @@ const __XenSynthRegistry=(()=>{
    return out;
   }
 
+  /** @param {string} lane @param {string} soundId */
   function warm(lane,soundId){
    attachDesktopEvents();
    const parsed=parseId(soundId);
@@ -693,6 +759,7 @@ const __XenSynthRegistry=(()=>{
    return true;
   }
 
+  /** @param {DirectTrigger} req @returns {boolean} */
   function trigger(req){
    const d=desktop();
    if(!d)return false;
@@ -710,7 +777,7 @@ const __XenSynthRegistry=(()=>{
      cancelPendingTrigger(k);
      const token=++pendingSeq;
      const isGated=req.isPreview===true||req.isHoldPulse===true||lane==='particle'||Number.isFinite(req.gateMs);
-     let cleanup=null;
+     let /** @type {(() => void) | null} */ cleanup=null;
      if(req.pointer&&typeof window!=='undefined'){
       const onEnd=()=>{cancelPendingTrigger(k)};
       cleanup=()=>{window.removeEventListener('mouseup',onEnd,true);window.removeEventListener('blur',onEnd)};
@@ -743,7 +810,7 @@ const __XenSynthRegistry=(()=>{
    if(!sendNoteOn(slotUid,voiceKey,playHz,vel))return false;
    if(Number.isFinite(req.macro))sendTimbre(slotUid,voiceKey,req.macro);
 
-   const rec={slotUid,voiceKey,lane,timer:0,startedAt:performance.now()};
+   const /** @type {import('../ts/live/synthRegistry').PluginVoice} */ rec={slotUid,voiceKey,lane,timer:0,startedAt:performance.now()};
    activeVoices.set(k,rec);
 
    // Gate policy:
@@ -786,15 +853,18 @@ const __XenSynthRegistry=(()=>{
    return true;
   }
 
+  /** @param {string} lane @param {string} keyId @param {number} hz */
   function bend(lane,keyId,hz){
    const rec=activeVoices.get(lane+':'+keyId);
    if(rec)sendBend(rec.slotUid,rec.voiceKey,hz);
   }
 
+  /** @param {string} lane @param {number} val */
   function macro(lane,val){
    for(const rec of activeVoices.values())if(rec.lane===lane)sendTimbre(rec.slotUid,rec.voiceKey,val);
   }
 
+  /** @param {boolean} on */
   function sustain(on){
    on=!!on;
    if(on===sustaining)return;
@@ -805,10 +875,12 @@ const __XenSynthRegistry=(()=>{
    }
   }
 
+  /** @param {string} lane @param {string} keyId @param {{ fast?: boolean }} [opts] */
   function stop(lane,keyId,opts){
    stopVoiceKey(lane+':'+keyId,opts?.fast===true);
   }
 
+  /** @param {string} [lane] */
   function allOff(lane){
    for(const k of [...pendingTriggers.keys()]){
     if(!lane||k.startsWith(lane+':'))cancelPendingTrigger(k);
@@ -818,6 +890,7 @@ const __XenSynthRegistry=(()=>{
    }
   }
 
+  /** @param {string} lane */
   function drop(lane){allOff(lane)}
 
   function panic(){
@@ -842,11 +915,13 @@ const __XenSynthRegistry=(()=>{
 
   return Object.freeze({
    id:'vst',label:'VST3 / Plugins',order:60,prefix:PREFIX,builtin:true,directDispatch:true,
-   capabilities:{envelope:'gated',pitchMode:'mpe',targets:ALL_LANES,supportsHoldPattern:true,supportsGlide:true,supportsPan:false,maxParticleVoices:MAX_PARTICLE_VOICES},
+   capabilities:{envelope:/** @type {'gated'} */ ('gated'),pitchMode:/** @type {'mpe'} */ ('mpe'),targets:ALL_LANES,supportsHoldPattern:true,supportsGlide:true,supportsPan:false,maxParticleVoices:MAX_PARTICLE_VOICES},
    entries,warm,trigger,bend,macro,sustain,stop,allOff,drop,panic,canonicalId,openEditor,
+   /** @param {SynthCursor | null} api */
    bindCursor(api){cursor=api||null},
    arrowKey(){arrowAt=performance.now()},
    refresh,
+   /** @param {any} st @param {any} pl */
    _setSnapshotForTest(st,pl){applyRackState(st,pl)}
   });
  })();
@@ -858,7 +933,7 @@ const __XenSynthRegistry=(()=>{
   hzToMpe,
   register,
   unregister,
-  get:id=>providers.get(id)||null,
+  get:(/** @type {string} */ id)=>providers.get(id)||null,
   listProviders,
   resolve,
   familyOf,
@@ -887,6 +962,6 @@ const __XenSynthRegistry=(()=>{
   /* a provider's list of sounds changed */
   changed:notify,
   snapshot:()=>revision,
-  subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn))
+  subscribe:(/** @type {() => void} */ fn)=>(listeners.add(fn),()=>listeners.delete(fn))
  });
 })();

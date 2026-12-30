@@ -240,7 +240,7 @@ export function setNodalDeviceTarget(
 export const NODAL_ROOM3_FOCUS_TABS: readonly NodalRoom3FocusTab[] = [
   { value: 'field', label: 'Field', hint: 'Arrangement' },
   { value: 'sound', label: 'Sound', hint: 'Read Heads' },
-  { value: 'routing', label: 'Routing', hint: 'Ziele' },
+  { value: 'routing', label: 'Routing', hint: 'Targets' },
   { value: 'export', label: 'Export', hint: 'Body' },
 ];
 

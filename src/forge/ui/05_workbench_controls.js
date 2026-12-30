@@ -1,5 +1,5 @@
 
-function kE(source,isCancelled=null){return __F353AnalysisCache.prepare(source,isCancelled);}
+function kE(source,/** @type {(() => boolean) | null} */ isCancelled=null){return __F353AnalysisCache.prepare(source,isCancelled);}
 
 
 

@@ -2,7 +2,7 @@
  * SpectralForge viewport projection, stamp boundary, main interactive canvas renderer (r4e), and overlays.
  * Sequential IIFE slice of js-019-xen-room-lab split from 02b_lab_spectral_canvas_and_tools.js.
  */
-function __forgeResizeViewportProjection(view, previous, size, spectralWidth, spectralHeight) {
+function __forgeResizeViewportProjection(/** @type {import('../ts/forge/forgeStateReducers').ForgeViewportState} */ view, previous, size, spectralWidth, spectralHeight) {
   if (!size || size.width <= 0 || size.height <= 0) return view;
   let next = { ...view };
   if (Number.isFinite(view.spanX) || view.autoFitX) {
@@ -38,11 +38,11 @@ function __forgeResizeViewportProjection(view, previous, size, spectralWidth, sp
     next.zoomY = size.height / spectralHeight;
   return __forgeClampHorizontalViewport(next, size.width, spectralWidth);
 }
-function __forgeClampHorizontalViewport(view, canvasWidth, spectralWidth) {
+function __forgeClampHorizontalViewport(/** @type {import('../ts/forge/forgeStateReducers').ForgeViewportState} */ view, canvasWidth, spectralWidth) {
   const width = Math.max(1, canvasWidth),
     spectral = Math.max(1, spectralWidth),
     span = Number.isFinite(view.spanX)
-      ? Math.max(0.005, Math.min(1, view.autoFitX ? 1 : view.spanX))
+      ? Math.max(0.005, Math.min(1, view.autoFitX ? 1 : /** @type {number} */ (view.spanX)))
       : null;
   const zoom = span
       ? width / (spectral * span)
@@ -69,7 +69,7 @@ function n4e({
 }) {
   const previous = P.useRef({ width: 0, height: 0 });
   const sync = P.useCallback(() => {
-    const area = containerRef.current,
+    const /** @type {HTMLElement} */ area = containerRef.current,
       canvas = mainCanvasRef.current,
       overlay = overlayCanvasRef.current;
     if (!area || !canvas || !overlay) return;
@@ -131,7 +131,7 @@ function n4e({
     return () => observer.disconnect();
   }, [containerRef, sync]);
 }
-function __f35616StampBoundary(clientX, clientY, canvas, toCell, width, height, farEdge) {
+function __f35616StampBoundary(clientX, clientY, /** @type {HTMLElement | null} */ canvas, toCell, width, height, farEdge) {
   const rect = canvas?.getBoundingClientRect?.();
   if (!rect) return { x: 0, y: 0 };
   const x = Math.max(
@@ -158,25 +158,25 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
     return () => __deactivateForgeWorkspace();
   }, [e]);
   const needsVisibility = e === "forge3" && t !== "hear",
-    r = P.useRef(null),
-    a = P.useRef(null),
-    staticOverlayRef = P.useRef(null),
-    o = P.useRef(null),
+    r = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
+    a = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
+    staticOverlayRef = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
+    o = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     i = P.useRef(!1),
     s = P.useRef(null),
     l = P.useRef(!1),
-    c = P.useRef(null),
-    d = P.useRef(null),
+    c = P.useRef(/** @type {{ x: number; y: number; ox: number; oy: number; } | null} */ (null)),
+    d = P.useRef(/** @type {{ sx: number; sy: number; } | null} */ (null)),
     p = P.useRef(!1),
-    f = P.useRef(null),
-    b = P.useRef(null),
-    spriteRef = P.useRef(null),
-    hitLayerRef = P.useRef(null),
+    f = P.useRef(/** @type {{ x: number; y: number; } | null} */ (null)),
+    b = P.useRef(/** @type {{ markerIndex: number; barIndex: number; } | null} */ (null)),
+    spriteRef = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
+    hitLayerRef = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     dragRafRef = P.useRef(0),
-    pendingDragRef = P.useRef(null),
+    pendingDragRef = P.useRef(/** @type {{ x: number; y: number; } | null} */ (null)),
     dragStepRef = P.useRef(null),
-    rectCacheRef = P.useRef({ rect: null, at: 0 }),
-    hoverBusRef = P.useRef({ current: null, listeners: new Set() }),
+    rectCacheRef = P.useRef({ rect: /** @type {DOMRect | null} */ (null), at: 0 }),
+    hoverBusRef = P.useRef(/** @type {import('../ts/forge/labState').HoverBus} */ ({ current: null, listeners: new Set() })),
     [x, A] = P.useState(null),
     M = pe((be) => be.spectralData),
     v = pe((be) => be.viewPort),
@@ -280,7 +280,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
     cursorSpecRef = P.useRef(cursorSpec);
   cursorSpecRef.current = cursorSpec;
   P.useLayoutEffect(
-    () => __xenForgeMountSprite(spriteRef.current, cursorSpec, d.current),
+    () => __xenForgeMountSprite(/** @type {HTMLCanvasElement} */ (spriteRef.current), cursorSpec, d.current),
     [cursorSpec]
   );
   const Qe =
@@ -546,7 +546,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
       [R, Qe, ee, Q, I, M, at, qe, e]
     ),
     It = P.useCallback(
-      (be) => {
+      (/** @type {Xen.ClientPoint} */ be) => {
         if (be.button === 0) {
           const Je = Ye(be.clientX, be.clientY);
           if (Je) {
@@ -649,7 +649,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
       [Ne, R, Qe, j, N, B, mt, I, M, qe, v, ce, ue, fe, he, re, le, Ae, xe, Re, ge, Ye, ee, at, e]
     ),
     Ct = P.useCallback(
-      (be) => {
+      (/** @type {Xen.ClientPoint} */ be) => {
         const Je = getCanvasRect();
         if (!Je) return;
         const sx = be.clientX - Je.left,
@@ -888,7 +888,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
       ]
     ),
     St = P.useCallback(
-      (be) => {
+      (/** @type {Xen.ClientPoint} */ be) => {
         if (dragRafRef.current) {
           cancelAnimationFrame(dragRafRef.current);
           dragRafRef.current = 0;
@@ -953,7 +953,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
       [R, se, M, I.eraseMode, B, qe, ge, Ce, Re, xe, Ne, ee, e]
     ),
     At = P.useCallback(
-      (be) => {
+      (/** @type {Xen.ClientPoint} */ be) => {
         if (i.current || l.current) return;
         if (e === "forge3") __XenForgePitchHeaderState.clear();
         else {
@@ -1000,7 +1000,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
   );
   P.useEffect(() => {
     if (!__forgeShown) return;
-    /* FORGE-SLEEP-01 */ const track = (event) => {
+    /* FORGE-SLEEP-01 */ const track = (/** @type {Xen.MouseInput} */ event) => {
         if (p.current && pe.getState().activeTool === "stamp") {
           const box = getCanvasRect();
           if (!box) return;
@@ -1017,7 +1017,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
           Ct(event);
         }
       },
-      finish = (event) => {
+      finish = (/** @type {Xen.ClientPoint} */ event) => {
         if (p.current && pe.getState().activeTool === "stamp") {
           St(event);
           return;
@@ -1067,7 +1067,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
         const st = Math.exp(-it * W5e);
         Ze.setStampScale(ZO(Ze.stampScaleX * st), ZO(Ze.stampScaleY * st));
       },
-      Xe = (it) => {
+      Xe = (/** @type {Xen.WheelInput} */ it) => {
         (it.preventDefault(), it.stopPropagation());
         const Ze = pe.getState();
         if (Ze.activeTool === "stamp" && Ze.stampPhase === "stamping") {
@@ -1083,14 +1083,14 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
     );
   }, []);
   const Et = P.useCallback(
-      (be) => {
+      (/** @type {Xen.ClientPoint} */ be) => {
         const ve = Ne(be.clientX, be.clientY);
         (pe.getState().setShowPlayheadMarker(!1), xt.previewColumn(M, ve.x, W, 300));
       },
       [Ne, M, W]
     ),
     Se = P.useCallback(
-      (be) => {
+      (/** @type {Xen.FieldInput} */ be) => {
         (be.preventDefault(),
           R === "stamp" && (Re("idle"), ge(null), xe(null), (f.current = null), (p.current = !1)),
           R === "line" && j && N(null));
@@ -1204,13 +1204,13 @@ function c4e(e) {
       : "bg-gray-800 hover:bg-gray-700 text-gray-400"
   ].join(" ");
 }
-function qU(e) {
+function qU(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset[]} */ e) {
   return Array.from(new Set(e.map((t) => t.category)));
 }
-function u4e(e, t) {
+function u4e(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset[]} */ e, t) {
   return qU(e).filter((n) => t === "all" || t === n);
 }
-function d4e(e, t) {
+function d4e(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset[]} */ e, t) {
   return e.filter((n) => n.category === t);
 }
 function t_(e, t) {
@@ -1220,21 +1220,21 @@ function t_(e, t) {
       ? "bg-amber-950/40 text-amber-300 hover:bg-amber-900/30"
       : "bg-gray-800 text-gray-400 hover:bg-gray-700";
 }
-function m4e(e) {
+function m4e(/** @type {import('../ts/runtime/spectralGridRaster').StampPresetCategory} */ e) {
   return e === "legacy" ? "legacy bank" : `core · ${e}`;
 }
-function p4e(e) {
+function p4e(/** @type {import('../ts/runtime/spectralGridRaster').StampPresetCategory} */ e) {
   return `text-[10px] uppercase tracking-wide px-1 ${e === "legacy" ? "text-amber-500" : "text-gray-500"}`;
 }
-function h4e(e) {
+function h4e(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset} */ e) {
   return e.legacy
     ? "bg-amber-950/30 hover:bg-amber-900/30 border border-amber-800/40"
     : "bg-gray-800 hover:bg-gray-700";
 }
-function f4e(e) {
+function f4e(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset} */ e) {
   return e.legacy ? "legacy" : e.category;
 }
-function g4e(e) {
+function g4e(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset} */ e) {
   return e.legacy ? "text-amber-400/90" : "text-cyan-400/80";
 }
 function b4e() {
@@ -1246,7 +1246,7 @@ function b4e() {
     o = pe((g) => g.setStampPhase),
     i = pe((g) => g.resetStampTransform),
     s = pe((g) => g.updateToolSettings),
-    l = P.useRef(null),
+    l = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     [c, d] = P.useState({ open: !1, x: 0, y: 0 }),
     [p, f] = P.useState("all"),
     [donorOpen, setDonorOpen] = P.useState(false);
@@ -1299,7 +1299,7 @@ function b4e() {
         title: s4e(n),
         onClick: r,
         className: c4e(n),
-        children: __XenForgeEraseIcon(n)
+        children: __XenForgeEraseIcon()
       }),
       u.jsxs("button", {
         type: "button",
@@ -1859,7 +1859,7 @@ function C4e() {
     ]
   });
 }
-function sK(e, t) {
+function sK(e, /** @type {import('../ts/forge/donorTimbreAtlas').AnchorBinding[]} */ t) {
   const n = t.length,
     r = n > 0 ? t.reduce((p, f) => p + f.confidence, 0) / n : 0,
     a = n > 0 ? t.reduce((p, f) => p + f.donorCellIds.length, 0) / n : 0,
@@ -1937,15 +1937,15 @@ function qOe(e, t) {
 function QOe(e) {
   return Number.isFinite(e) ? Math.max(0, Math.min(1, e)) : 0;
 }
-function UOe(e) {
-  const t = new Map();
+function UOe(/** @type {{ links: import('../ts/forge/carrierBinding').AnchorLink[] } | null | undefined} */ e) {
+  const /** @type {Map<string, number>} */ t = new Map();
   if (!e) return t;
   for (const n of e.links)
     (t.set(n.fromAnchorId, (t.get(n.fromAnchorId) ?? 0) + n.continuityScore),
       t.set(n.toAnchorId, (t.get(n.toAnchorId) ?? 0) + n.continuityScore));
   return t;
 }
-function KOe(e) {
+function KOe(/** @type {import('../ts/forge/carrierBinding').SlotAnchor} */ e) {
   return {
     id: e.id,
     timeIndex: e.timeIndex,
@@ -1957,7 +1957,7 @@ function KOe(e) {
     clusterId: e.clusterId
   };
 }
-function $Oe(e) {
+function $Oe(/** @type {import('../ts/forge/carrierBinding').SlotAnchor[]} */ e) {
   if (!e.length) return 0;
   const t = e.length,
     n = e.reduce((o, i) => o + Math.max(0, i.energy), 0),
@@ -1965,13 +1965,14 @@ function $Oe(e) {
     a = t * 0.45 + Math.min(2, n) * 0.35 + Math.min(6, r) * 0.2;
   return QOe(a / 3);
 }
-function XOe(e) {
+function XOe(/** @type {import('../ts/forge/carrierBinding').SlotAnchor[]} */ e) {
   return e.reduce((t, n) => t + Math.max(0, n.energy), 0);
 }
-function YOe(e, t) {
+function YOe(/** @type {import('../ts/forge/carrierBinding').SlotAnchor[]} */ e, /** @type {Map<string, number>} */ t) {
   return e.length ? e.reduce((r, a) => r + (t.get(a.id) ?? 0), 0) / e.length : 0;
 }
-function JOe(e, t) {
+/** @returns {import('../ts/forge/carrierBinding').AnchorSlots} */
+function JOe(/** @type {{ width: number; height: number; durationSec: number; anchorsByTime: import('../ts/forge/carrierBinding').SlotAnchor[][] }} */ e, /** @type {{ links: import('../ts/forge/carrierBinding').AnchorLink[] } | null | undefined} */ t) {
   const n = UOe(t),
     r = e.anchorsByTime.map((a, o) => {
       const i = a ?? [];
@@ -1985,7 +1986,7 @@ function JOe(e, t) {
     });
   return { width: e.width, height: e.height, durationSec: e.durationSec, slots: r };
 }
-function ZOe(e) {
+function ZOe(/** @type {import('../ts/forge/carrierBinding').AnchorSlots} */ e) {
   const t = e.slots.length;
   if (!t)
     return {
@@ -2012,16 +2013,16 @@ function ZOe(e) {
     denseSlotRatio: l
   };
 }
-function b_(e) {
+function b_(/** @type {number[]} */ e) {
   return e.length ? e.reduce((t, n) => t + n, 0) / e.length : 0;
 }
-function e_e(e) {
+function e_e(/** @type {import('../ts/forge/carrierBinding').AnchorSlot} */ e) {
   if (!e.anchors.length) return "noise";
   const t = { tonal: 0, cluster: 0, noise: 0, transient: 0 };
   for (const n of e.anchors) t[n.regime] += n.energy || 1;
   return Object.entries(t).sort((n, r) => r[1] - n[1])[0]?.[0] ?? "noise";
 }
-function t_e(e, t, n) {
+function t_e(e, /** @type {import('../ts/forge/carrierBinding').BindingCell} */ t, /** @type {import('../ts/runtime/carrierBodyProfiles').TransferProfileResult} */ n) {
   const r = n.detail.anchorFocus,
     a = n.detail.inharmonicFreedom;
   return e === t.regime
@@ -2032,7 +2033,7 @@ function t_e(e, t, n) {
         ? 0.65 + r * 0.2
         : 0.2 + a * 0.2;
 }
-function n_e(e, t, n) {
+function n_e(e, /** @type {import('../ts/forge/carrierBinding').BindingCell} */ t, /** @type {import('../ts/runtime/carrierBodyProfiles').TransferProfileResult} */ n) {
   switch (t.kind) {
     case "transient":
       return e < 0.3 + n.detail.bandwidthSpread * 0.3 ? 1 : 0.45 + n.detail.transientLoad * 0.2;
@@ -2049,7 +2050,7 @@ function n_e(e, t, n) {
       return 0.4 + n.detail.zoneCoupling * 0.2 + n.detail.inharmonicFreedom * 0.15;
   }
 }
-function MK(e, t) {
+function MK(/** @type {import('../ts/forge/carrierBinding').BindingCell} */ e, /** @type {import('../ts/runtime/carrierBodyProfiles').TransferProfileResult} */ t) {
   const n =
       e.sequenceRecoverability * (0.25 + t.detail.sequenceDecoupling * 0.55) +
       e.prosodicTrace * (0.2 + t.detail.prosodySuppression * 0.65) +
@@ -2059,7 +2060,7 @@ function MK(e, t) {
       (e.recommendedSuppression ?? 0) * (0.25 + t.detail.prosodySuppression * 0.35);
   return clampUnit((n / 1.75) * 0.45 + r * 0.55);
 }
-function r_e(e, t, n, r) {
+function r_e(/** @type {import('../ts/forge/carrierBinding').AnchorSlot} */ e, t, /** @type {import('../ts/forge/carrierBinding').BindingCell} */ n, /** @type {import('../ts/runtime/carrierBodyProfiles').TransferProfileResult} */ r) {
   const a = t_e(t, n, r),
     o = n_e(e.density, n, r),
     i = clampUnit(e.totalEnergy / Math.max(1, e.anchors.length)),
@@ -2073,12 +2074,13 @@ function r_e(e, t, n, r) {
       MK(n, r) * (0.18 + r.detail.orderednessPenalty * 0.32);
   return Math.max(0, l);
 }
-function a_e(e) {
+function a_e(/** @type {number[]} */ e) {
   const t = e.reduce((n, r) => n + r, 0);
   return t <= 0 ? new Float32Array(e.map(() => 0)) : new Float32Array(e.map((n) => n / t));
 }
-function wK(e, t, n = JS()) {
-  const r = [];
+/** @returns {import('../ts/forge/carrierBinding').CellAllocations} */
+function wK(/** @type {import('../ts/forge/carrierBinding').AnchorSlots} */ e, /** @type {import('../ts/forge/carrierBinding').BindingCells} */ t, n = JS()) {
+  const /** @type {import('../ts/forge/carrierBinding').CellAllocation[]} */ r = [];
   for (const a of e.slots) {
     if (!a.anchors.length || !t.cells.length) continue;
     const o = e_e(a),
@@ -2102,7 +2104,7 @@ function wK(e, t, n = JS()) {
   }
   return { allocations: r };
 }
-function RK(e) {
+function RK(/** @type {import('../ts/forge/carrierBinding').CellAllocations} */ e) {
   if (!e.allocations.length)
     return { allocationCount: 0, meanConfidence: 0, meanLeakRisk: 0, meanCellsPerAllocation: 0 };
   const t = e.allocations.length,
@@ -2114,7 +2116,8 @@ function RK(e) {
 function iA(e) {
   return e8e(e);
 }
-function i_e(e) {
+/** @returns {import('../ts/forge/carrierBinding').CellKind} */
+function i_e(/** @type {import('../ts/forge/donorTimbreAtlas').DonorTimbreCell} */ e) {
   const t = e.residualModel
       ? Math.max(
           0,
@@ -2150,12 +2153,12 @@ function i_e(e) {
           e.leakAuditModel.meanOverallLeakRisk * 0.85
         )
       : e.prosodicTrace * 0.45 + e.sequenceRecoverability * 0.35 + e.cellEntanglement * 0.2,
-    s = [
+    s = /** @type {[kind: import('../ts/forge/carrierBinding').CellKind, share: number][]} */ ([
       ["ordered", Math.max(0, a - o)],
       ["resonant", n],
       ["residual", t],
       ["transient", r]
-    ];
+    ]);
   s.sort((f, b) => b[1] - f[1]);
   const l = s[0];
   if (!l) return "mixed";
@@ -2163,7 +2166,8 @@ function i_e(e) {
     p = s[1]?.[1] ?? 0;
   return d <= 0.05 || Math.abs(d - p) < 0.05 ? "mixed" : c;
 }
-function s_e(e) {
+/** @returns {import('../ts/forge/carrierBinding').BindingCell} */
+function s_e(/** @type {import('../ts/forge/donorTimbreAtlas').DonorTimbreCell} */ e) {
   return {
     id: e.id,
     register: e.register,
@@ -2198,10 +2202,10 @@ function s_e(e) {
     recommendedSuppression: e.leakAuditModel?.meanRecommendedSuppression
   };
 }
-function l_e(e) {
+function l_e(/** @type {import('../ts/forge/donorTimbreAtlas').DonorTimbreAtlas} */ e) {
   return { cells: e.cells.map(s_e) };
 }
-function c_e(e) {
+function c_e(/** @type {import('../ts/forge/carrierBinding').BindingCells} */ e) {
   const t = { ordered: 0, resonant: 0, residual: 0, transient: 0, mixed: 0 };
   if (!e.cells.length)
     return {
@@ -2277,7 +2281,7 @@ function c_e(e) {
 function du(e) {
   return Number.isFinite(e) ? Math.max(0, Math.min(1, e)) : 0;
 }
-function sA(e, t, n, r, a, o, i) {
+function sA(/** @type {Float32Array} */ e, t, n, r, a, o, i) {
   const s = Math.max(0, Math.min(t - 1, Math.round(r))),
     l = Math.max(0, Math.min(n - 1, Math.round(a))),
     c = Math.max(0, Math.min(n, Math.round(o))),
@@ -2290,7 +2294,7 @@ function sA(e, t, n, r, a, o, i) {
       e[g] = du((e[g] ?? 0) + d * b);
     }
 }
-function $f(e) {
+function $f(/** @type {Float32Array} */ e) {
   let t = 0;
   for (let n = 0; n < e.length; n += 1) t = Math.max(t, e[n] ?? 0);
   if (t <= 1e-6) return e;
@@ -2341,7 +2345,7 @@ function d_e(e) {
       return { ordered: 0.25, body: 0.3, residual: 0.25, transient: 0.15 };
   }
 }
-function m_e(e) {
+function m_e(/** @type {Xen.Props<'spectralData'>} */ e) {
   const t = Math.max(1, e.skeleton.width || e.spectralData.width || 1),
     n = Math.max(1, e.skeleton.height || e.spectralData.height || 1),
     r = t * n,
@@ -2480,7 +2484,7 @@ const __forgeFeaturedStampIds = [
 ];
 /* One visible-content contract for atlas thumbnails and the stamp tool.
  * Cropping changes only preset-load geometry, never the stored atlas or arbitrary user stamps. */
-function __forgeStampContentRect(stamp) {
+function __forgeStampContentRect(/** @type {import('../ts/runtime/spectralGridRaster').SpectralRasterGrid} */ stamp) {
   const W = Math.max(1, Math.floor(stamp?.width || 1)),
     H = Math.max(1, Math.floor(stamp?.height || 1)),
     data = stamp?.data || [];
@@ -2507,7 +2511,7 @@ function __forgeStampContentRect(stamp) {
     y1: Math.min(H, Math.ceil(y1 + 1 + py))
   };
 }
-function __forgePresetStampForTool(stamp) {
+function __forgePresetStampForTool(/** @type {import('../ts/runtime/spectralGridRaster').SpectralRasterGrid} */ stamp) {
   const { x0, y0, x1, y1 } = __forgeStampContentRect(stamp),
     width = x1 - x0,
     height = y1 - y0,
@@ -2561,7 +2565,7 @@ function __ForgeStampPreviewCanvas({ preset }) {
   const ref = P.useRef(null);
   P.useEffect(() => {
     const canvas = ref.current,
-      ctx = canvas?.getContext?.("2d");
+      /** @type {CanvasRenderingContext2D} */ ctx = canvas?.getContext?.("2d");
     if (!ctx) return;
     const image = __forgeStampPreviewPixels(preset, canvas.width, canvas.height);
     ctx.putImageData(new ImageData(image.pixels, image.width, image.height), 0, 0);
@@ -2589,7 +2593,7 @@ function JHe(props) {
     [atlasError, setAtlasError] = P.useState("");
   const [audition, setAudition] = P.useState({ phase: "idle", text: "" });
   const player = P.useRef(null),
-    gallery = P.useRef(null);
+    gallery = P.useRef(/** @type {HTMLElement | null} */ (null));
   P.useEffect(() => {
     const owner = __XenStampFigureAudition.create({ onState: setAudition });
     player.current = owner;

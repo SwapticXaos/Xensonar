@@ -30,6 +30,7 @@ const __xenStoragePersistence=(()=>{
   return {status,ask};
 })();
 const __xenLongMasterPCM=(()=>{
+  /** @typedef {import('../ts/runtime/longRecording').LongTake} LongTake */
   const DB='xensonar-master-long-sessions-v1', STORE='pcm', TAKES='takes';
   const BATCH_BYTES=4194304, MAX_QUEUED_BYTES=33554432, SEGMENT_SECONDS=600;
   /** @type {Promise<IDBDatabase> | null} */
@@ -65,7 +66,7 @@ const __xenLongMasterPCM=(()=>{
   // MRU01: PCM + its manifest checkpoint are a single atomic IDB transaction.
   // A crash can leave the previous checkpoint, but cannot publish frames without
   // the corresponding PCM object or vice versa.
-  /** @param {string} id @param {number} part @param {Blob} data @param {any} meta @returns {Promise<void>} */
+  /** @param {string} id @param {number} part @param {Blob} data @param {LongTake} meta @returns {Promise<void>} */
   async function writeCheckpoint(id,part,data,meta){
     const db=await database();
     return new Promise((resolve,reject)=>{
@@ -81,7 +82,7 @@ const __xenLongMasterPCM=(()=>{
   function header(frames,rate){
     return globalThis.__XenWav.float32StereoHeader(frames,rate);
   }
-  /** @param {any} meta */
+  /** @param {any} meta from the database @returns {LongTake} */
   function validateMeta(meta){
     if(!meta||!Number.isSafeInteger(meta.frames)||!Number.isSafeInteger(meta.parts)||
         !Number.isInteger(meta.sampleRate)||meta.sampleRate<=0||meta.frames<=0||meta.parts<=0)
@@ -89,7 +90,7 @@ const __xenLongMasterPCM=(()=>{
     return meta;
   }
   /* extra: marks a different kind of archive (STEMS-01: {kind:'stem',stem}); such archives never appear in the master archive list (list()) */
-  /** @param {number} sampleRate @param {Record<string, any> | null} [extra] */
+  /** @param {number} sampleRate @param {{ kind: 'stem', stem: string } | null} [extra] @returns {Promise<import('../ts/runtime/longRecording').LongTakeWriter>} */
   async function create(sampleRate,extra=null){
     const db=await database();
     if(!Number.isInteger(sampleRate)||sampleRate<=0)throw Error('Invalid session sample rate.');
@@ -107,6 +108,7 @@ const __xenLongMasterPCM=(()=>{
     let pendingBytes=0,queuedBytes=0,parts=0,frames=0,committedFrames=0;
     /** @type {any} */ let writeError=null;
     let writing=Promise.resolve(),closed=false;
+    /** @type {LongTake} */
     const base={id,schemaVersion:2,format:'float32-le-interleaved',channels:2,sampleRate,createdAt:Date.now(),status:'recording',frames:0,committedFrames:0,parts:0,chunkBytes:BATCH_BYTES,updatedAt:Date.now(),...(extra&&typeof extra==='object'?extra:{})};
     await requestValue(TAKES,'put',base);
     openTakes.add(id);
@@ -123,7 +125,7 @@ const __xenLongMasterPCM=(()=>{
       pending=[];pendingBytes=0;
       writing=writing.then(async()=>{
         const nextFrames=committedFrames+data.size/8;
-        const checkpoint={...base,...(handle.metadata?.()||{}),frames:nextFrames,committedFrames:nextFrames,
+        const /** @type {LongTake} */ checkpoint={...base,...(handle.metadata?.()||{}),frames:nextFrames,committedFrames:nextFrames,
           parts:part+1,status:'partial',updatedAt:Date.now()};
         await writeCheckpoint(id,part,data,checkpoint);
         committedFrames=nextFrames;
@@ -131,7 +133,7 @@ const __xenLongMasterPCM=(()=>{
         .finally(()=>{queuedBytes-=data.size;});
       writing.catch(()=>{});
     }
-    /** @type {any} */
+    /** @type {import('../ts/runtime/longRecording').LongTakeWriter} */
     const handle={id,sampleRate,meta:null,
       getQueuedBytes(){return queuedBytes+pendingBytes;},
       async waitForQueueBelow(limitBytes=BATCH_BYTES*3){
@@ -163,7 +165,7 @@ const __xenLongMasterPCM=(()=>{
         if(!writeError)flush();
         await writing;
         if(writeError)throw writeError;
-        const meta={...base,...(this.metadata?.()||{}),frames:partial?committedFrames:frames,committedFrames,parts,updatedAt:Date.now(),status:partial?'partial':'ready'};
+        const /** @type {LongTake} */ meta={...base,...(this.metadata?.()||{}),frames:partial?committedFrames:frames,committedFrames,parts,updatedAt:Date.now(),status:partial?'partial':'ready'};
         if(frames>0){await requestValue(TAKES,'put',meta);this.meta=meta;}
         else await requestValue(TAKES,'delete',id);
         return meta;
@@ -191,10 +193,11 @@ const __xenLongMasterPCM=(()=>{
     }
     await requestValue(TAKES,'delete',id);
   }
+  /** Finished and interrupted takes, newest first, without the stems. @returns {Promise<LongTake[]>} */
   async function list(){
     const records=await requestValue(TAKES,'getAll');
-    return records.filter((/** @type {any} */ x)=>x.kind!=='stem'&&x.frames>0&&(x.status==='ready'||x.status==='partial'))
-      .sort((/** @type {any} */ a, /** @type {any} */ b)=>b.createdAt-a.createdAt);
+    return records.filter((/** @type {LongTake} */ x)=>x.kind!=='stem'&&x.frames>0&&(x.status==='ready'||x.status==='partial'))
+      .sort((/** @type {LongTake} */ a, /** @type {LongTake} */ b)=>b.createdAt-a.createdAt);
   }
   async function latest(){return (await list())[0]||null;}
   /* STEMS-01: remove stem archives (left over from a crash or a failed hand-over) older than maxAgeMs */
@@ -203,9 +206,9 @@ const __xenLongMasterPCM=(()=>{
     for(const r of records)if(r.kind==='stem'&&now-(r.createdAt||0)>=maxAgeMs){await remove(r.id,r.parts);removed++}
     return removed;
   }
-  /** @param {any} meta */
+  /** @param {LongTake} meta */
   function numberOfSegments(meta){return Math.ceil(validateMeta(meta).frames/(meta.sampleRate*SEGMENT_SECONDS));}
-  /** @param {any} meta @param {number} index */
+  /** @param {LongTake} meta @param {number} index */
   async function exportPart(meta,index){
     validateMeta(meta);
     const total=numberOfSegments(meta);
@@ -228,13 +231,13 @@ const __xenLongMasterPCM=(()=>{
   }
   // Canonical sample-based access for both short excerpts and arbitrarily long
   // sessions. Never constructs a complete AudioBuffer.
-  /** @param {any} meta @param {number} first @param {number} last */
+  /** @param {LongTake} meta @param {number} first @param {number} last */
   function validRange(meta,first,last){
     validateMeta(meta);
     if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first<0||last>meta.frames||last<=first)
       throw Error('Invalid PCM frame range.');
   }
-  /** @param {any} meta @param {number} [first] @param {number} [last] */
+  /** @param {LongTake} meta @param {number} [first] @param {number} [last] @returns {AsyncGenerator<Blob, void, void>} */
   async function* streamFrames(meta,first=0,last=meta.frames){
     validRange(meta,first,last);
     const beginByte=first*8,endByte=last*8;
@@ -249,7 +252,7 @@ const __xenLongMasterPCM=(()=>{
       yield data.slice(start,end);
     }
   }
-  /** @param {any} meta @param {number} first @param {number} last */
+  /** @param {LongTake} meta @param {number} first @param {number} last */
   async function readFrames(meta,first,last){
     validRange(meta,first,last);
     const frames=last-first;
@@ -263,7 +266,7 @@ const __xenLongMasterPCM=(()=>{
     if(at!==interleaved.length)throw Error('PCM range contains missing frames.');
     return interleaved;
   }
-  /** @param {any} meta @param {{ writer?: any, onProgress?: ((p: number) => void) | null, signal?: AbortSignal | null }} [opts] */
+  /** @param {LongTake} meta @param {{ writer?: import('../ts/runtime/longRecording').WavSink | null, onProgress?: ((p: number) => void) | null, signal?: AbortSignal | null }} [opts] */
   async function exportWhole(meta,{writer=null,onProgress=null,signal=null}={}){
     validateMeta(meta);
     const startHeader=header(meta.frames,meta.sampleRate);
@@ -281,7 +284,7 @@ const __xenLongMasterPCM=(()=>{
     return new Blob(/** @type {BlobPart[]} */ (parts),{type:'audio/wav'});
   }
   // A selected range remains one WAV file even when crossing PCM block edges.
-  /** @param {any} meta @param {number} first @param {number} last */
+  /** @param {LongTake} meta @param {number} first @param {number} last */
   async function exportRange(meta,first,last){
     validRange(meta,first,last);
     /** @type {BlobPart[]} */ const pieces=[header(last-first,meta.sampleRate)];let copied=0;
@@ -291,7 +294,7 @@ const __xenLongMasterPCM=(()=>{
   }
   // Initial level-of-detail view: bounded pixel count, not bounded source length.
   // A cache is attached to the existing manifest; no new raw-PCM owner.
-  /** @param {any} meta @param {number} [bins] */
+  /** @param {LongTake} meta @param {number} [bins] */
   async function getPeaks(meta,bins=1024){
     validateMeta(meta);
     if(!Number.isInteger(bins)||bins<16||bins>8192)throw Error('Invalid waveform resolution.');
@@ -318,7 +321,7 @@ const __xenLongMasterPCM=(()=>{
     }
     return values;
   }
-  /** @param {any} meta @param {number} [bins] */
+  /** @param {LongTake} meta @param {number} [bins] @returns {Promise<import('../ts/runtime/longRecording').StereoPeaks>} */
   async function getStereoPeaks(meta,bins=1024){
     validateMeta(meta);
     if(!Number.isInteger(bins)||bins<16||bins>8192)throw Error('Invalid waveform resolution.');

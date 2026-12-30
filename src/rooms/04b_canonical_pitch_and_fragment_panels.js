@@ -1,4 +1,4 @@
-function eF(e, t) {
+function eF(/** @type {Xen.LoopComposer} */ e, t) {
   const n = wa(e, t),
     r = e.pitchLines?.[n],
     a = e.pitchSteps[n] ?? e.pitchSteps[0],
@@ -9,7 +9,7 @@ function eF(e, t) {
     c = om();
   return Math.max(1, i * Math.pow(l, c) * Math.pow(2, s));
 }
-function F7e(e, t) {
+function F7e(/** @type {Xen.LoopComposer} */ e, t) {
   if (!fs(t)) return null;
   const n = eF(e, t),
     r = t.materialPitchMode === "source-fixed",
@@ -22,7 +22,7 @@ function F7e(e, t) {
     rawAnchorPosition: !r && t.pendingPitchAnchor !== !0 && i <= 6
   };
 }
-function T7e({
+function T7e(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
   transportProps: __mlTransportProps,
   quickAccessProps: __mlQuickAccessProps,
   loopComposer: e,
@@ -73,7 +73,7 @@ function T7e({
             children: [
               u.jsx("span", { className: "text-neutral-200", children: t?.label ?? "—" }),
               " · ",
-              e.repetitionModel === "tritave" ? "Tritavisch" : "Oktavisch",
+              e.repetitionModel === "tritave" ? "Tritave-based" : "Octave-based",
               " · ",
               e.tuning
             ]
@@ -86,7 +86,7 @@ function T7e({
             className: "block space-y-1",
             children: [
               u.jsxs("span", {
-                children: ["Abweichung ", t?.offsetCents.toFixed(0) ?? "0", " ct"]
+                children: ["Deviation ", t?.offsetCents.toFixed(0) ?? "0", " ct"]
               }),
               u.jsx("input", {
                 type: "range",
@@ -135,7 +135,7 @@ function T7e({
               u.jsxs("summary", {
                 className:
                   "cursor-pointer text-xs font-medium text-neutral-300 hover:text-neutral-100",
-                children: ["Ereignisdetails · ", i.length, " entries (optional)"]
+                children: ["Event Details · ", i.length, " entries (optional)"]
               }),
               u.jsxs("div", {
                 className: "space-y-2 text-xs text-neutral-400",
@@ -159,10 +159,10 @@ function T7e({
                           u.jsx("span", { className: "text-cyan-200", children: W }),
                           ` · duration ${yr(e, j).toFixed(2)} grid units`,
                           ps(j)
-                            ? ` · Sample ${uc(j)}${j.fragmentCount ? ` (Abschnitt ${j.fragmentIndex ?? 1}/${j.fragmentCount})` : ""}`
+                            ? ` · Sample ${uc(j)}${j.fragmentCount ? ` (section ${j.fragmentIndex ?? 1}/${j.fragmentCount})` : ""}`
                             : "",
                           U
-                            ? ` · ${U.effectiveHz.toFixed(1)} Hz${U.rawAnchorPosition ? " · Rohanker" : ""}`
+                            ? ` · ${U.effectiveHz.toFixed(1)} Hz${U.rawAnchorPosition ? " · raw anchor" : ""}`
                             : ""
                         ]
                       },
@@ -359,7 +359,7 @@ function L7e({
   onFragmentMaterialBaseSelection: s,
   edgeHardness = 50,
   edgeEditEnabled = false,
-  onEdgeHardnessChange = () => {}
+  onEdgeHardnessChange = /** @type {(hardness: number) => void} */ (() => {})
 }) {
   const l = n?.pendingPitchAnchor === !0,
     c = uc(n),
@@ -547,7 +547,7 @@ function D7e(e) {
       onCancel: s
     } = e,
     [l, c] = P.useState(() => Rz(r)),
-    d = P.useRef(null);
+    d = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   P.useEffect(() => {
     t && c(Rz(r));
   }, [r, t]);
@@ -639,7 +639,7 @@ function D7e(e) {
               })
             }),
             u.jsx("input", {
-              "aria-label": "Spektraler Farbton",
+              "aria-label": "Spectral Hue",
               type: "range",
               min: 0,
               max: 360,
@@ -817,7 +817,7 @@ function z7e(e, t) {
     focusTarget: "melodic-pink-send"
   });
 }
-async function j7e(e) {
+async function j7e(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ e) {
   const t = e.entry ?? null;
   if (!t)
     return {
@@ -854,7 +854,7 @@ async function j7e(e) {
           (i) => {
             nw(i, r, e.mode, e.anchorHz, e.lanePlacement);
           },
-          `Carrier-Feld eingesetzt · ${r?.prism ?? t.name}`
+          `Carrier field inserted · ${r?.prism ?? t.name}`
         ),
         {
           ok: !0,
@@ -876,13 +876,13 @@ async function j7e(e) {
     {
       ok: !0,
       kind: "raw-audio",
-      message: `Raw Audio eingesetzt · ${t.name}`,
+      message: `Raw audio inserted · ${t.name}`,
       shouldCloseDialog: !0,
       shouldClearPendingHandoff: !0
     }
   );
 }
-async function G7e(e) {
+async function G7e(/** @type {Xen.Props<'loopComposer'>} */ e) {
   if (!e.entry) return e.emitStatus("Select an import body first.");
   const n = qp(e.entry, e.variant).kind === "structured-carrier" ? "carrier-field" : "material";
   try {
@@ -921,7 +921,7 @@ async function G7e(e) {
     e.emitStatus(r instanceof Error ? r.message : "Carrier melodic import could not be completed.");
   }
 }
-async function H7e(e) {
+async function H7e(/** @type {Xen.Props<'loopComposer'>} */ e) {
   const t = e.materialEntries.find((n) => n.id === e.entryId) ?? null;
   if (!(!t || t.lane !== "audio-paint")) {
     (e.setBusy(!0), e.setActionMessage(`Calculating Fretless pink-track plan · ${t.name}`));
@@ -956,7 +956,7 @@ async function H7e(e) {
 }
 /* SFML-P8 receiver: distinct queue/verified-chooser/composer-submitted acknowledgements.
    A queued React state update is not a persisted composer commit or audible PCM. */
-function __xenSfmlAckP8(ticket, stage, reason = null) {
+function __xenSfmlAckP8(ticket, stage, /** @type {string | null} */ reason = null) {
   if (!ticket?.transferId || !ticket.entryId) return;
   const ack = {
     schemaVersion: 1,
@@ -1152,7 +1152,7 @@ function Q7e(e) {
         });
     }, [e.materialEntries, e.onReadyToImport, e.emitStatus, t]));
 }
-function U7e(e) {
+function U7e(/** @type {Xen.Props<'loopComposer'>} */ e) {
   const [t, n] = P.useState(null),
     [r, a] = P.useState("#22d3ee"),
     o = P.useCallback(
@@ -1191,7 +1191,7 @@ function U7e(e) {
     cancelColoredImport: s
   };
 }
-function K7e(e) {
+function K7e(/** @type {Xen.Props<'onMutateLoopComposer' | 'loopComposer'>} */ e) {
   const t = P.useRef(null),
     [n, r] = P.useState(!1),
     [a, o] = P.useState(""),
@@ -1596,11 +1596,11 @@ function hQe(e) {
 function fQe(e) {
   return Math.max(0, Math.min(1, e));
 }
-function U$(e, t) {
+function U$(/** @type {Xen.LoopComposer} */ e, t) {
   const n = Xa(e);
   return Math.max(0, Math.min(n, t));
 }
-function Ed(e, t, n) {
+function Ed(/** @type {Xen.LoopComposer} */ e, t, n) {
   const r = Xa(e),
     a = Li(e),
     i = ni({ ...e, segmentCount: e.timeGuideMarkers.length || e.beatsPerBar })
@@ -1615,10 +1615,10 @@ function Ed(e, t, n) {
   }
   return Math.max(0, Math.min(r, s));
 }
-function gQe(e, t, n) {
+function gQe(/** @type {Xen.LoopComposer} */ e, t, n) {
   return U$(e, Ed(e, t, n));
 }
-function mD(e, t) {
+function mD(/** @type {HTMLCanvasElement} */ e, /** @type {Xen.LoopComposer} */ t) {
   const n = Xa(t),
     r = Math.max(8, Math.min(n, Math.round(n / Math.max(1, t.zoom)))),
     a = Math.max(0, n - r),
@@ -1638,6 +1638,15 @@ function mD(e, t) {
     lineLayout: c
   };
 }
+/**
+ * What lies under the pointer; `t`, `n` are its place on the screen.
+ * @param {HTMLCanvasElement} e
+ * @param {number} t
+ * @param {number} n
+ * @param {Xen.LoopComposer} r
+ * @param {{ lockTrackEditing?: boolean, materialFragmentPrepActive?: boolean }} [a]
+ * @returns {import('../ts/melodic/composerGestures').GridPointer | null}
+ */
 function wx(e, t, n, r, a = {}) {
   const o = mD(e, r);
   if (!o) return null;

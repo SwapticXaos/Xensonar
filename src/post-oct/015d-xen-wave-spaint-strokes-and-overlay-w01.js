@@ -5,7 +5,7 @@
  */
  /* ---------- geometry ---------- */
  /** pointer → session coordinates in the visible frequency window; a stroke keeps the lane it started in */
- geometry(clientX,clientY,lockLane=null,cachedRect=null){
+ geometry(clientX,clientY,/** @type {PaintLane | null} */ lockLane=null,cachedRect=null){
   const ed=this.ed,doc=ed.doc,canvas=this.targetCanvas(),g0=this._ovGeo;
   const rect=cachedRect||(g0&&g0.canvas===canvas&&g0.rect?.width>0&&performance.now()-g0.at<15000?g0.rect:canvas.getBoundingClientRect());
   const view=this.activeViewport(),span=Math.max(1,view.end-view.start),f=this.fv();
@@ -14,7 +14,7 @@
   return {rect,laneH,lane,u,uRaw,laneLocked:lockLane!=null,frame,frameRaw,framesPerPx:span/rect.width,uPerPx:(f.hi-f.lo)/laneH,stereo};
  }
  /* ---------- strokes ---------- */
- pointerDown(event){
+ pointerDown(/** @type {Xen.PointerInput} */ event){
   const ed=this.ed;
   if(!this.painting()||event.button!==0||!ed.doc||ed.goldenMoveArmed)return false;
   if(this.applying){event.preventDefault();event.stopPropagation();return true}
@@ -43,8 +43,8 @@
    if(this.autoApply){
     /* the open window is being applied: keep the gesture, replay it in the new window as soon as that is ready */
     const id=event.pointerId,first={clientX:event.clientX,clientY:event.clientY,altKey:event.altKey,shiftKey:event.shiftKey,pointerId:id,button:0},buf=[];let released=false;
-    const keep=e=>{if(e.pointerId!==id)return;e.stopPropagation();buf.push({clientX:e.clientX,clientY:e.clientY,altKey:e.altKey,shiftKey:e.shiftKey,pointerId:id})};
-    const rel=e=>{if(e.pointerId!==id)return;e.stopPropagation();released=true};
+    const keep=(/** @type {Xen.PointerInput} */ e)=>{if(e.pointerId!==id)return;e.stopPropagation();buf.push({clientX:e.clientX,clientY:e.clientY,altKey:e.altKey,shiftKey:e.shiftKey,pointerId:id})};
+    const rel=(/** @type {Xen.PointerInput} */ e)=>{if(e.pointerId!==id)return;e.stopPropagation();released=true};
     root.addEventListener('pointermove',keep,true);root.addEventListener('pointerup',rel,true);root.addEventListener('pointercancel',rel,true);
     this.autoApply.then(ok=>{
      root.removeEventListener('pointermove',keep,true);root.removeEventListener('pointerup',rel,true);root.removeEventListener('pointercancel',rel,true);
@@ -69,16 +69,16 @@
   this.startStroke(event,s);return true;
  }
  /** CLONE-LASSO-01 · trace the clone source: a freehand lasso around the structure (frame / u per point, on the lane where it starts) */
- cloneLassoGesture(event){
+ cloneLassoGesture(/** @type {Xen.PointerInput} */ event){
   this._abortGesture?.();
   const g0=this.geometry(event.clientX,event.clientY,this.laneLock),id=event.pointerId;
   this.cloneTrace={lane:g0.lane,pts:[{x:event.clientX,y:event.clientY,frame:g0.frame,u:g0.u}]};
   const cleanup=()=>{root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);if(this._abortGesture===abort)this._abortGesture=null};
   const abort=()=>{cleanup();this.cloneTrace=null;this.requestDraw()};
-  const move=e=>{if(e.pointerId!==id||!this.cloneTrace)return;e.stopPropagation();const pts=this.cloneTrace.pts,last=pts[pts.length-1];
+  const move=(/** @type {Xen.PointerInput} */ e)=>{if(e.pointerId!==id||!this.cloneTrace)return;e.stopPropagation();const pts=this.cloneTrace.pts,last=pts[pts.length-1];
    if(Math.hypot(e.clientX-last.x,e.clientY-last.y)<3)return;const g=this.geometry(e.clientX,e.clientY,this.cloneTrace.lane);pts.push({x:e.clientX,y:e.clientY,frame:g.frame,u:g.u});
-   this.hover={...(this.hover||{}),x:e.clientX,y:e.clientY};this.requestDraw()};
-  const up=e=>{if(e.pointerId!==id)return;e.stopPropagation();cleanup();
+   this.hover={shift:false,alt:false,...(this.hover||{}),x:e.clientX,y:e.clientY};this.requestDraw()};
+  const up=(/** @type {Xen.PointerInput} */ e)=>{if(e.pointerId!==id)return;e.stopPropagation();cleanup();
    const tr=this.cloneTrace;this.cloneTrace=null;
    if(!tr||e.type!=='pointerup'){this.requestDraw();return}
    const pts=tr.pts;let area=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];area+=a.x*b.y-b.x*a.y}area=Math.abs(area)/2;
@@ -99,7 +99,7 @@
  /** the lasso as weights over session cells (inside = 1, a soft rim of (1 − Hardness) × 18 px inside the outline, outside = 0) × the
      background's gain there (an erased spot stays erased when it is copied) */
  cloneLassoMask(L,g,chans){
-  const s=this.session,core=P(),R=core.ROWS,HOP=core.HOP,M=s.lay.frames,F=s.fields;
+  const s=/** @type {PaintSession} */ (this.session),core=P(),R=core.ROWS,HOP=core.HOP,M=s.lay.frames,F=s.fields;
   const col=f=>(f-(s.lay.first+core.N/2))/HOP,pc=L.pts.map(q=>[col(q.frame),q.u*(R-1)]);
   let minC=Infinity,maxC=-Infinity,minR=Infinity,maxR=-Infinity;
   for(let i=0;i<pc.length;i++){const qc=pc[i][0],qr=pc[i][1];if(qc<minC)minC=qc;if(qc>maxC)maxC=qc;if(qr<minR)minR=qr;if(qr>maxR)maxR=qr}
@@ -119,7 +119,7 @@
  /** CLONE-LASSO-01 · place the lasso's content at the pointer (the lasso centre follows it; axis lock / ♪ / Replace / Layer as for the
      brush clone). Every move rewrites the copy from the state before the stroke, so the copy can be dragged into place. */
  cloneLassoDab(g){
-  const st=this.stroke,s=this.session,L=this.cloneLasso,Z=st.lasso;if(!s||!L||!Z)return;
+  const st=/** @type {PaintStroke} */ (this.stroke),s=this.session,L=this.cloneLasso,Z=st.lasso;if(!s||!L||!Z)return;
   const core=P(),R=core.ROWS,HOP=core.HOP,M=s.lay.frames,F=s.fields,I=this.intensity,layer=this.cloneMix==='layer',warp=this.cloneMix==='warp';
   const off=this.cloneOffset(g,'dab',false);if(!off)return;st.off=off;
   const key=off.frame.toFixed(1)+'|'+off.u.toFixed(6);if(key===Z.key)return;Z.key=key;
@@ -130,7 +130,7 @@
   const names=warp?['dx','dy']:['lx','ly','lg','lv'];
   if(P0)for(let c=P0.c0;c<=P0.c1;c++){const b=st.base.get(c);if(!b)continue;const o=c*R;for(const n of names){if(!b[n])continue;for(const ch of st.chans)for(let r=P0.r0;r<=P0.r1;r++)F[n][ch][o+r]=b[n][ch][r]}}
   const t0=Math.max(0,Math.floor(c0+dcol)-1),t1=Math.min(M-1,Math.ceil(c0+w-1+dcol)+1),q0=Math.max(0,Math.floor(r0+drow)-1),q1=Math.min(R-1,Math.ceil(r0+h-1+drow)+1);
-  const samp=(A,x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi;let v=0;for(const [ox,oy,k] of [[0,0,(1-fx)*(1-fy)],[1,0,fx*(1-fy)],[0,1,(1-fx)*fy],[1,1,fx*fy]]){const X=xi+ox,Y=yi+oy;if(k>0&&X>=0&&X<w&&Y>=0&&Y<h)v+=k*A[X*h+Y]}return v};
+  const samp=(/** @type {Float32Array} */ A,x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi;let v=0;for(const [ox,oy,k] of [[0,0,(1-fx)*(1-fy)],[1,0,fx*(1-fy)],[0,1,(1-fx)*fy],[1,1,fx*fy]]){const X=xi+ox,Y=yi+oy;if(k>0&&X>=0&&X<w&&Y>=0&&Y<h)v+=k*A[X*h+Y]}return v};
   if(t0<=t1&&q0<=q1)for(let c=t0;c<=t1;c++)for(let r=q0;r<=q1;r++)for(let k=0;k<st.chans.length;k++){
    const wv=samp(mask[k],c-dcol-c0,r-drow-r0);if(!(wv>1e-4))continue;
    if(!st.base.has(c))this.saveCol(c);const ch=st.chans[k],b=st.base.get(c),i=c*R+r;
@@ -157,7 +157,7 @@
   return {frame:fr,u:du};
  }
  /** begins a stroke at a pointer position (a real event or a replayed one) and follows the pointer until it is released */
- startStroke(event,s){
+ startStroke(/** @type {import('../ts/wave/spectralPaint').StrokePoint} */ event,s){
   if(this.bypassPreview){this.bypassPreview=false;this.notifySurfaceRedraw()}
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
   const al=this.activeLayer(s);
@@ -180,12 +180,12 @@
   else if(tool==='morph'&&this._spaceHeld&&this.morphMode!=='relax'){if(!this.liftBegin(g,event.altKey))this.stroke.liftAborted=true}
   if(tool!=='line'&&tool!=='gradient'&&!this.stroke.liftAborted)this.dab(g,0,0);
   const timed=tool==='morph'&&!this.stroke.pinPaint&&!this.stroke.liftAborted&&this.morphMode!=='push'&&!STAR_MODES.has(this.morphMode)||tool==='spray'||AIR_TOOLS.has(tool)&&this.flow<1;
-  if(timed){this.stroke.lastTick=performance.now();this.tick=root.setInterval(()=>{const st=this.stroke;if(!st)return;const now=performance.now();
+  if(timed){this.stroke.lastTick=performance.now();this.tick=root.setInterval(()=>{const st=/** @type {PaintStroke} */ (this.stroke);if(!st)return;const now=performance.now();
    /* airbrush / held tools build up with the time that really passed, not with the number of timer ticks (a busy page ticks less often) */
-   this.flowScale=Math.min(8,Math.max(.25,(now-st.lastTick)/TICK_MS));st.lastTick=now;const gg=this.geometry(st.last.x,st.last.y,st.lane,this._ovGeo?.rect||st.geo?.rect||null);this.dab(gg,0,0);this.flowScale=1;this.requestDraw()},TICK_MS)}
+   this.flowScale=Math.min(8,Math.max(.25,(now-/** @type {number} */ (st.lastTick))/TICK_MS));st.lastTick=now;const gg=this.geometry(st.last.x,st.last.y,st.lane,this._ovGeo?.rect||st.geo?.rect||null);this.dab(gg,0,0);this.flowScale=1;this.requestDraw()},TICK_MS)}
   /* Whole-patch drag modes (Space-Lift, Chaos-Stern, Clone-Lasso) recompute the full patch directly from st.base at the latest pointer position —
      coalesced intermediate samples would recompute the entire patch redundantly and stall the main thread. */
-  const move=e=>{
+  const move=(/** @type {Xen.PointerInput} */ e)=>{
    const st=this.stroke;if(!st||e.pointerId!==st.id)return;
    e.stopPropagation();st.alt=e.altKey;st.shift=e.shiftKey;
    const wholePatch=!!(st.lift||st.star||st.lasso||st.liftAborted);
@@ -195,13 +195,13 @@
    let budget=64;
    for(let i=0;i<list.length;i++){const ev=list[i],last=i===list.length-1;if(!last&&budget<=0)continue;this.penInput(ev);budget-=this.strokeTo(ev,!last,last?Math.max(1,budget):budget)}
   };
-  const up=e=>{if(e.pointerId!==this.stroke?.id)return;e.stopPropagation();finish()};
+  const up=(/** @type {Xen.PointerInput} */ e)=>{if(e.pointerId!==this.stroke?.id)return;e.stopPropagation();finish()};
   const finish=()=>{this.finishStroke=null;root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);if(this.tick){root.clearInterval(this.tick);this.tick=0}this.endStroke()};
   this.finishStroke=finish;
   root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',up,true);root.addEventListener('pointercancel',up,true);
   this.requestDraw();
  }
- strokeTo(e,deferVisual=false,maxSteps=64){
+ strokeTo(/** @type {{ clientX: number; clientY: number; shiftKey: boolean; altKey: boolean }} */ e,deferVisual=false,maxSteps=64){
   const st=this.stroke;if(!st)return 0;
   const geo=this._ovGeo||st.geo||this.cachedGeo();
   st.geo=geo;
@@ -229,11 +229,11 @@
   return used;
  }
  /** a pen: its pressure scales the strength of every imprint (0.15 … 1), its tilt turns a flat tip (tiltX/tiltY → angle) */
- penInput(e){const st=this.stroke;if(!st)return;if(e.pointerType==='pen'&&this.penPressure){st.pressure=clamp(Number(e.pressure)||0,.15,1);if((e.tiltX||e.tiltY)&&this.roundness<.98)st.tilt=Math.atan2(e.tiltY||0,e.tiltX||0)*180/Math.PI}else{st.pressure=1;st.tilt=null}}
+ penInput(/** @type {import('../ts/wave/spectralPaint').StrokePoint} */ e){const st=this.stroke;if(!st)return;if(e.pointerType==='pen'&&this.penPressure){st.pressure=clamp(Number(e.pressure)||0,.15,1);if((e.tiltX||e.tiltY)&&this.roundness<.98)st.tilt=Math.atan2(e.tiltY||0,e.tiltX||0)*180/Math.PI}else{st.pressure=1;st.tilt=null}}
  /** session column / row of a pointer position and the brush radii in columns / rows;
      when laneLocked (Space lock or active stroke), use unclamped uRaw & frameRaw so only the peeking crescent paints into the locked lane */
  brushAt(g){
-  const s=this.session,core=P(),R=core.ROWS,uPos=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,fPos=g.laneLocked&&Number.isFinite(g.frameRaw)?g.frameRaw:g.frame;
+  const s=/** @type {PaintSession} */ (this.session),core=P(),R=core.ROWS,uPos=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,fPos=g.laneLocked&&Number.isFinite(g.frameRaw)?g.frameRaw:g.frame;
   return {col:(fPos-(s.lay.first+core.N/2))/core.HOP,row:uPos*(R-1),rc:Math.max(.5,this.size*g.framesPerPx/core.HOP),rr:Math.max(.5,this.size*g.uPerPx*(R-1))};
  }
  /** Strength at distance d: full hard core, then the chosen profile. */
@@ -267,11 +267,11 @@
   };
  }
  tipFlow(tool){return AIR_TOOLS.has(tool)?Math.min(1,this.flow*(this.flowScale||1)):1}
- saveCol(c){const s=this.session,st=this.stroke,R=P().ROWS,o=c*R,v={};for(const n of Object.keys(s.fields))v[n]=s.fields[n].map(f=>f.slice(o,o+R));st.base.set(c,v);st.weight.set(c,new Float32Array(R))}
+ saveCol(c){const s=/** @type {PaintSession} */ (this.session),st=/** @type {PaintStroke} */ (this.stroke),R=P().ROWS,o=c*R,v={};for(const n of Object.keys(s.fields))v[n]=s.fields[n].map(f=>f.slice(o,o+R));st.base.set(c,v);st.weight.set(c,new Float32Array(R))}
  /** visits the cells of a box; weight(c, r) → 0…1. Paint tools keep the strongest weight the stroke has given a cell (overlapping dabs do
      not pile up, a stroke is like one coat of paint); apply(i, r, ch, base, w, c) writes the fields from the column's state before the stroke */
  cells(c0,c1,r0,r1,weight,apply,keepMax=true,flow=1){
-  const s=this.session,st=this.stroke,R=P().ROWS,M=s.lay.frames,f=this.fv();
+  const s=/** @type {PaintSession} */ (this.session),st=/** @type {PaintStroke} */ (this.stroke),R=P().ROWS,M=s.lay.frames,f=this.fv();
   const rLo=this._spaceHeld&&f.lo>1e-4?Math.floor(f.lo*(R-1)):0;
   const rHi=this._spaceHeld&&f.hi<1-1e-4?Math.ceil(f.hi*(R-1)):(R-1);
   c0=Math.max(0,Math.floor(c0));c1=Math.min(M-1,Math.ceil(c1));r0=Math.max(rLo,Math.floor(r0));r1=Math.min(rHi,Math.ceil(r1));if(c0>c1||r0>r1)return false;
@@ -310,7 +310,7 @@
  }
  /** writes for the paint tools: energy, cut, boost, the optional fields — all from the column's state before the stroke (base) */
  writer(tool,alt,grainOf){
-  const F=this.session.fields,I=this.intensity,amp=Math.pow(10,-24*(1-I)/20),sgn=alt?-1:1;
+  const F=/** @type {PaintSession} */ (this.session).fields,I=this.intensity,amp=Math.pow(10,-24*(1-I)/20),sgn=alt?-1:1;
   const cut=(i,r,ch,b,w)=>{const k=Math.max(0,1-I*w);F.gain[ch][i]=b.gain[ch][r]*k;if(F.add&&b.add)F.add[ch][i]=b.add[ch][r]*k};
   if((ADD_TOOLS.has(tool)||tool==='brush'&&this.brushMode==='paint')&&alt)return cut;
   if(ADD_TOOLS.has(tool)||tool==='brush'&&this.brushMode==='paint')return (i,r,ch,b,w,c)=>{
@@ -326,11 +326,11 @@
   if(tool==='phase'){const d=this.phaseMode==='robot'?-1:1;return alt?(i,r,ch,b,w)=>{F.phase[ch][i]=b.phase[ch][r]*Math.max(0,1-I*w)}:(i,r,ch,b,w)=>{F.phase[ch][i]=clamp(b.phase[ch][r]+d*I*w,-1,1)}}
   if(tool==='donor'){if(!this.donorSlot)return null;const n='dn:'+this.donorSlot+':'+this.donorMode;return alt?(i,r,ch,b,w)=>{F[n][ch][i]=(b[n]?.[ch]?.[r]||0)*Math.max(0,1-I*w)}:(i,r,ch,b,w)=>{F[n][ch][i]=clamp((b[n]?.[ch]?.[r]||0)+I*w,0,1)}}
   if(tool==='fx'){const n='fx:'+this.fxType;return alt?(i,r,ch,b,w)=>{F[n][ch][i]=(b[n]?.[ch]?.[r]||0)*Math.max(0,1-I*w)}:(i,r,ch,b,w)=>{F[n][ch][i]=clamp((b[n]?.[ch]?.[r]||0)+I*w,0,1)}}
-  if(tool==='clone'&&this.cloneMix==='warp'){const off=this.stroke?.off;if(!off)return null;const M=this.session.lay.frames,dx=clamp(off.frame/P().HOP,-Math.max(400,M),Math.max(400,M)),du=clamp(off.u,-.5,.5);
+  if(tool==='clone'&&this.cloneMix==='warp'){const off=this.stroke?.off;if(!off)return null;const M=/** @type {PaintSession} */ (this.session).lay.frames,dx=clamp(off.frame/P().HOP,-Math.max(400,M),Math.max(400,M)),du=clamp(off.u,-.5,.5);
    /* Warp (the original clone, unchanged): the warp reads the content at (m − dx, u − dy): the source, shifted by the offset. At a soft
       brush edge the offset is blended with what was there, so the reading point slides between brush and source — the copy bulges in. */
    return (i,r,ch,b,w)=>{F.dx[ch][i]=b.dx[ch][r]+(dx-b.dx[ch][r])*w;F.dy[ch][i]=b.dy[ch][r]+(du-b.dy[ch][r])*w}}
-  if(tool==='clone'){const off=this.stroke?.off;if(!off)return null;const M=this.session.lay.frames,dx=clamp(off.frame/P().HOP,-M,M),du=clamp(off.u,-1,1),layer=this.cloneMix==='layer';
+  if(tool==='clone'){const off=this.stroke?.off;if(!off)return null;const M=/** @type {PaintSession} */ (this.session).lay.frames,dx=clamp(off.frame/P().HOP,-M,M),du=clamp(off.u,-1,1),layer=this.cloneMix==='layer';
    /* CLONE-02 Replace / Layer: the copy is an ADDED layer (lx / ly = where it reads, lg = its weight). Replace fades the original out by
       the same weight (lv), so a soft brush edge crossfades source and original (no bulge, unlike Warp). Layer keeps the original
       (doubling). A stronger earlier copy in a cell stays. */
@@ -399,7 +399,7 @@
   this.cells(col-rc,col+rc,row-rr,row+rr,tip,put,true,flow);
  }
  morphDab(col,row,rc,rr,inner,dU,dF){
-  const st=this.stroke,F=this.session.fields,R=P().ROWS,HOP=P().HOP,I=this.intensity,alt=st.alt;
+  const st=/** @type {PaintStroke} */ (this.stroke),F=/** @type {PaintSession} */ (this.session).fields,R=P().ROWS,HOP=P().HOP,I=this.intensity,alt=st.alt;
   if(st.pinPaint){
    this.cells(col-rc,col+rc,row-rr,row+rr,this.tipFn(st.g,col,row),(i,r,ch,base,w)=>{
     const PF=F.pin[ch];
@@ -413,7 +413,7 @@
   let mode=this.morphMode;if(alt&&mode==='expand')mode='pinch';else if(alt&&mode==='pinch')mode='expand';
   const sgn=alt&&mode==='shear'?-1:1;
   const ax=st.shift?'vert':(this.morphAxis||'free'),allowY=ax!=='horiz',allowX=ax!=='vert';
-  this.cells(col-rc,col+rc,row-rr,row+rr,this.tipFn(this.stroke.g,col,row),(i,r,ch,base,w,c)=>{
+  this.cells(col-rc,col+rc,row-rr,row+rr,this.tipFn(st.g,col,row),(i,r,ch,base,w,c)=>{
    const DY=F.dy[ch],DX=F.dx[ch],y0=base.dy[ch][r],x0=base.dx[ch][r];
    /* the field is BACKWARD (content at u − dy appears at u): adding the pointer motion makes the content follow the pointer */
    /* follow like the Gemini gesture: 85 % of the drag in frequency, 65 % in time at full intensity */
@@ -434,7 +434,7 @@
  }
  /** Picks an unoccupied lift layer slot (0..3) over [c0..c1, r0..r1] so crossing Space-Lift strokes never overwrite each other. */
  pickLiftSlot(c0,c1,r0,r1,excludeIdx=-1){
-  const s=this.session,core=P(),R=core.ROWS,F=s.fields,slots=core.LIFT_SLOTS,chans=this.stroke?.chans||[0];
+  const s=/** @type {PaintSession} */ (this.session),core=P(),R=core.ROWS,F=s.fields,slots=core.LIFT_SLOTS,chans=this.stroke?.chans||[0];
   let bestIdx=-1,bestPeak=Infinity;
   for(let si=0;si<slots.length;si++){
    if(si===excludeIdx)continue;
@@ -493,8 +493,8 @@
   return true;
  }
  /** the warp of a star for its current drag: per column c (and row r) the displacement to ADD to the state before the stroke */
- starShape(S,dc,dr,R){
-  const I=this.intensity,M=this.session.lay.frames;
+ starShape(/** @type {import('../ts/wave/spectralPaint').StarStroke} */ S,dc,dr,R){
+  const I=this.intensity,M=/** @type {PaintSession} */ (this.session).lay.frames;
   if(S.mode==='radial'){
    /* spread factors above / below the pivot (log frequency): a drag of a quarter of the axis ≈ e-fold at full intensity */
    const a=clamp(4*I*dr/(R-1),-1.2,1.2),bal=clamp(dc/(2*S.rc),-.9,.9),aU=a*(1+bal),aL=a*(1-bal),up=S.row/(R-1);
@@ -511,7 +511,7 @@
    at:(c,r)=>{const wr=kern(Math.abs(r-S.row)/S.rr,S.inner);if(!wr)return 0;const d=c-S.col;if(Math.abs(d)>=W)return 0;return wr*(d-T(d))}};
  }
  starDab(col,row){
-  const st=this.stroke,S=st.star,s=this.session;if(!S||!s)return;
+  const st=/** @type {PaintStroke} */ (this.stroke),S=st.star,s=this.session;if(!S||!s)return;
   const R=P().ROWS,M=s.lay.frames,F=s.fields,dc=col-S.col,dr=row-S.row,I=this.intensity;
   if(S.space){
    /* Space-Hold Chaos-Stern: writes into independent crossing lift layer(s) */
@@ -581,7 +581,7 @@
      }
     }
    }
-   S.prev={c0,c1,r0,r1};
+   S.prev={c0,c1,r0,r1,field:''};
    this.liftDirty(c0,c1,r0,r1);
    return;
   }
@@ -620,7 +620,7 @@
   return true;
  }
  liftDirty(c0,c1,r0,r1){
-  const s=this.session,st=this.stroke,b=st.box;
+  const s=/** @type {PaintSession} */ (this.session),st=/** @type {PaintStroke} */ (this.stroke),b=st.box;
   b.c0=Math.min(b.c0,c0);b.c1=Math.max(b.c1,c1);b.r0=Math.min(b.r0,r0);b.r1=Math.max(b.r1,r1);
   if(s.liveDirty){s.liveDirty.c0=Math.min(s.liveDirty.c0,c0);s.liveDirty.c1=Math.max(s.liveDirty.c1,c1)}else s.liveDirty={c0,c1};
   this.markCompDirty(s,c0,c1);
@@ -628,7 +628,7 @@
   s.version++;this.requestDraw();
  }
  liftDab(col,row,rc,rr){
-  const st=this.stroke,L=st.lift,s=this.session;if(!L||!s)return;
+  const st=/** @type {PaintStroke} */ (this.stroke),L=st.lift,s=this.session;if(!L||!s)return;
   const core=P(),R=core.ROWS,M=s.lay.frames,F=s.fields,I=this.intensity,ax=st.shift?'vert':(this.morphAxis||'free'),mode=this.morphMode;
   const sl=L.slot||{lx:'lx',ly:'ly',lg:'lg'};
   const now=performance.now(),dt=Math.min(.25,Math.max(0,(now-L.t)/1000));L.t=now;
@@ -688,7 +688,7 @@
  /** Gradient: the chosen tool's effect rises from A to B (its curve = the tip profile read from the rim to the centre), in a corridor of
      ± Size around the drag (soft edges by Hardness). Geometry on SCREEN (like the tip), so the corridor looks and acts the same at any zoom. */
  gradientFill(){
-  const st=this.stroke,s=this.session,core=P(),R=core.ROWS;if(!st||!s)return;
+  const st=/** @type {PaintStroke} */ (this.stroke),s=this.session,core=P(),R=core.ROWS;if(!st||!s)return;
   const tool=this.gradTool,put=this.writer(tool,st.alt&&false);if(!put)return;
   let a={x:st.start.x,y:st.start.y},b={x:st.last.x,y:st.last.y};
   if(st.shift){if(Math.abs(b.x-a.x)>=Math.abs(b.y-a.y))b.y=a.y;else b.x=a.x}
@@ -728,26 +728,26 @@
  }
  /** Capture (R): a rectangle drawn over the spectrum becomes a stamp — taken from the sound you hear (the preview while strokes are open).
      Alt: the rectangle is cut out of the audio as well (one stroke). */
- captureGesture(event){
+ captureGesture(/** @type {Xen.PointerInput} */ event){
   this._abortGesture?.();
   const g0=this.geometry(event.clientX,event.clientY,this.laneLock),id=event.pointerId;
   this.capture={x0:event.clientX,y0:event.clientY,x1:event.clientX,y1:event.clientY,lane:g0.lane,alt:event.altKey};
   const cleanup=()=>{root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);if(this._abortGesture===abort)this._abortGesture=null};
   const abort=()=>{cleanup();this.capture=null;this.requestDraw()};
-  const move=e=>{if(e.pointerId!==id||!this.capture)return;e.stopPropagation();Object.assign(this.capture,{x1:e.clientX,y1:e.clientY,alt:e.altKey});this.requestDraw()};
-  const up=e=>{if(e.pointerId!==id)return;e.stopPropagation();cleanup();
+  const move=(/** @type {Xen.PointerInput} */ e)=>{if(e.pointerId!==id||!this.capture)return;e.stopPropagation();Object.assign(this.capture,{x1:e.clientX,y1:e.clientY,alt:e.altKey});this.requestDraw()};
+  const up=(/** @type {Xen.PointerInput} */ e)=>{if(e.pointerId!==id)return;e.stopPropagation();cleanup();
    const c=this.capture;this.capture=null;this.requestDraw();if(c&&e.type==='pointerup'){if(this.tool==='donor'||this.tool==='donorExtract')this.captureDonor(c);else this.captureRect(c)}};
   this._abortGesture=abort;
   root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',up,true);root.addEventListener('pointercancel',up,true);this.requestDraw();
  }
  /** Freehand Lasso gesture for DNA Extract: traces an arbitrary polygon over the time-frequency spectrum */
- extractLassoGesture(event){
+ extractLassoGesture(/** @type {Xen.PointerInput} */ event){
   this._abortGesture?.();
   const g0=this.geometry(event.clientX,event.clientY,this.laneLock),id=event.pointerId;
   this.extractLasso={lane:g0.lane,points:[{x:event.clientX,y:event.clientY,frame:g0.frame,u:g0.u}]};
   const cleanup=()=>{root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);if(this._abortGesture===abort)this._abortGesture=null};
   const abort=()=>{cleanup();this.extractLasso=null;this.requestDraw()};
-  const move=e=>{
+  const move=(/** @type {Xen.PointerInput} */ e)=>{
    if(e.pointerId!==id||!this.extractLasso)return;
    e.stopPropagation();
    const pts=this.extractLasso.points,last=pts[pts.length-1];
@@ -756,7 +756,7 @@
    pts.push({x:e.clientX,y:e.clientY,frame:g.frame,u:g.u});
    this.requestDraw();
   };
-  const up=e=>{
+  const up=(/** @type {Xen.PointerInput} */ e)=>{
    if(e.pointerId!==id)return;
    e.stopPropagation();
    cleanup();
@@ -795,7 +795,7 @@
   if(doCut){/* cut it out: gain 0 over the rectangle with matching soft edges as one undoable stroke */
    const mid=(f0+f1)/2,s=this.ensureSession(mid,Math.round((f1-f0)/2+sr*.5));
    if(s){const chans=this.paintChans(c.lane);
-    this.stroke={id:-1,tool:'eraser',chans,base:new Map(),weight:new Map(),box:{c0:Infinity,c1:-1,r0:Infinity,r1:-1},alt:false,shift:false};
+    this.stroke=/** @type {PaintStroke} */ ({id:-1,tool:'eraser',chans,base:new Map(),weight:new Map(),box:{c0:Infinity,c1:-1,r0:Infinity,r1:-1},alt:false,shift:false});
     const cA=(f0-(s.lay.first+core.N/2))/core.HOP,cB=(f1-(s.lay.first+core.N/2))/core.HOP,F=s.fields;
     const soft=clamp(this.stampSoft,0,1),edge=(x,lo,hi)=>clamp(Math.min(x-lo,hi-x)+1,0,1);
     const mask=(cc,r)=>soft>1e-4?this.stampEdge((cc-cA)/Math.max(1,cB-cA),(r-r0)/Math.max(1,r1-r0)):edge(cc,cA,cB)*edge(r,r0,r1);
@@ -805,7 +805,7 @@
   this.notice(this.tool==='timbre'?`${stamp.name} captured${doCut?' and cut out':''} · paint it along a stroke: its fundamental follows the pointer.`:`${stamp.name} captured${doCut?' and cut out':''} · click to place (Soft ${Math.round(this.stampSoft*100)} % · right-click: clear · Shift: original pitch).`,3500);
  }
  endStroke(){
-  const st=this.stroke;
+  const st=/** @type {PaintStroke} */ (this.stroke);
   if(st?.tool==='gradient'&&this.session){
    const lo=Math.min(st.start.frame,st.last.frame),hi=Math.max(st.start.frame,st.last.frame),sr=this.ed.doc.sampleRate;
    if(this.ensureSession(Math.round((lo+hi)/2),Math.round((hi-lo)/2+sr*.5))){this.ensureFields(this.fieldsFor('gradient'));this.gradientFill()}
@@ -849,7 +849,7 @@
   this.scheduleAutoSaveDraft?.();
  }
  writeEntry(entry,which){
-  const s=this.session,R=P().ROWS;
+  const s=/** @type {PaintSession} */ (this.session),R=P().ROWS;
   if(entry.kind==='layerOp'){
    const snap=entry[which];
    if(snap&&LAY()){
@@ -1015,7 +1015,7 @@
  async apply(){
   if(this.applying)return false;
   if(this.stroke)this.finishActiveStroke?.();
-  const s=this.session,ed=this.ed;if(!s||!this.dirty)return true;
+  const s=/** @type {PaintSession} */ (this.session),ed=this.ed;if(!s||!this.dirty)return true;
   this.bypassPreview=false;
   if(!sameAudioDoc(s.doc,ed.doc)){this.discard('The audio changed: the open spectral edits were discarded.');return false}
   s.doc=ed.doc;
@@ -1032,7 +1032,7 @@
   if(paramDirty){s.paramRev=(s.paramRev||0)+1;this.warp=null;s.renderCache?.clear();s.matGraph?.cache?.clear();s.version++}
   /* Guard against wiping layers when all edited layers are muted or at 0% opacity. */
   const defs=P().FIELD_DEFAULTS,compNow=this.compositeFields(s);
-  const untouchedIn=(F,c)=>{for(const n of Object.keys(F)){const a=F[n]?.[c],d=defs[n]||0;if(!a)continue;for(let i=0;i<a.length;i++)if(a[i]!==d)return false}return true};
+  const untouchedIn=(/** @type {import('../ts/wave/wave').SpectralPaintLayerFields} */ F,c)=>{for(const n of Object.keys(F)){const a=F[n]?.[c],d=defs[n]||0;if(!a)continue;for(let i=0;i<a.length;i++)if(a[i]!==d)return false}return true};
   let anyActiveEffect=false;
   for(let c=0;c<s.C;c++)if(!untouchedIn(compNow,c)){anyActiveEffect=true;break}
   if(!anyActiveEffect){
@@ -1052,8 +1052,8 @@
    }
    if(this.session!==s||!sameAudioDoc(s.doc,ed.doc)||!s.preview)return false;
    s.doc=ed.doc;
-   const core=root.__XenWaveCoreW01,doc=ed.doc,F=this.compositeFields(s);
-   const channels=doc.channels.map((orig,c)=>{if(c>=s.C||untouchedIn(F,c))return orig;const out=orig.slice();out.set(s.preview[c],s.a);return out});
+   const core=/** @type {import('../ts/wave/wave').WaveCoreApi} */ (root.__XenWaveCoreW01),doc=ed.doc,F=this.compositeFields(s);
+   const channels=doc.channels.map((orig,c)=>{if(c>=s.C||untouchedIn(F,c))return orig;const out=orig.slice();out.set(/** @type {Float32Array[]} */ (s.preview)[c],s.a);return out});
    /* the purple mask stays as it was: it decides what is heard and sent on, painting does not move it */
    const edited=core.commitRender(doc,{documentId:doc.id,revision:doc.revision,channels,sampleRate:s.sr,selection:{...doc.selection}},{label:'spectral paint'});
    /* SPECTRAL-LAYERS-01: archive a sparse column snapshot + pre-bake doc so the user can reopen all layers non-destructively after Apply */
@@ -1107,7 +1107,7 @@
    const eff=layApi.effectiveLayers(s.layers);
    for(let ch=0;ch<s.C;ch++){
     let v=s.vis[ch];if(!v){v=s.vis[ch]=document.createElement('canvas');v.width=M;v.height=R}
-    const g=v.getContext('2d');
+    const /** @type {CanvasRenderingContext2D} */ g=v.getContext('2d');
     if(!img)img=this._visScratch=g.createImageData(w,h);
     const px=img.data;px.fill(0);
     for(let li=0;li<eff.length;li++){
@@ -1162,12 +1162,12 @@
   const fxNames=names.filter(n=>n.startsWith('fx:')),dnNames=names.filter(n=>n.startsWith('dn:'));
   for(let ch=0;ch<s.C;ch++){
    let v=s.vis[ch];if(!v){v=s.vis[ch]=document.createElement('canvas');v.width=M;v.height=R}
-   const g=v.getContext('2d');
+   const /** @type {CanvasRenderingContext2D} */ g=v.getContext('2d');
    if(!img)img=this._visScratch=g.createImageData(w,h);
    const px=img.data,G=F.gain[ch],D=F.dy[ch],X=F.dx[ch];
    const FXS=fxNames.map(n=>F[n][ch]),DNS=dnNames.map(n=>F[n][ch]),AD=F.add?.[ch],BL=F.blur?.[ch],GT=F.gate?.[ch],SM=F.smear?.[ch],DG=F.dodge?.[ch],PH=F.phase?.[ch],WD=F.width?.[ch],FZ=F.freeze?.[ch],LVF=F.lv?.[ch],PINF=F.pin?.[ch];
    const LIFT_COLS=[[103,232,249],[244,114,182],[251,191,36],[52,211,153]];
-   const LGS=P().LIFT_SLOTS.map(([,,lgN],si)=>F[lgN]?.[ch]?[F[lgN][ch],LIFT_COLS[si]]:null).filter(Boolean);
+   const LGS=/** @type {[Float32Array, number[]][]} */ (P().LIFT_SLOTS.map(([,,lgN],si)=>F[lgN]?.[ch]?[F[lgN][ch],LIFT_COLS[si]]:null).filter(Boolean));
    for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++){
     const i=c*R+r,o=((r1-r)*w+(c-c0))*4,gain=G[i]*(LVF?1-LVF[i]:1),moved=Math.min(1,Math.abs(D[i])*R/20+Math.abs(X[i])/8);
     let lifted=0,lc=LIFT_COLS[0];for(let li=0;li<LGS.length;li++){const lv=LGS[li][0][i];if(lv>lifted){lifted=lv;lc=LGS[li][1]}}
@@ -1231,7 +1231,7 @@
   return {el,rect:g.rect,geo:g};
  }
  watchOverlayGeometry(canvas,parent){
-  if(this._ovWatch?.canvas===canvas&&this._ovWatch.parent===parent)return;
+  if(this._ovWatch?.canvas===canvas&&this._ovWatch?.parent===parent)return;
   this.unwatchOverlayGeometry();
   const inval=()=>{this._ovGeo=null;this._spriteClipKey='';this._mirrorClipKey='';this._laneLockKey='';this._spriteTf='';this._mirrorTf='';this._laneLockTf='';this.cancelPendingHz()},RO=root.ResizeObserver,ro=RO?new RO(inval):null;
   try{if(canvas&&(typeof Element==='undefined'||canvas instanceof Element))ro?.observe(canvas);if(parent&&(typeof Element==='undefined'||parent instanceof Element))ro?.observe(parent)}catch{}
@@ -1248,9 +1248,9 @@
   let bar=this.scroll;
   if(!bar||!bar.isConnected){
    bar=this.scroll=$('div',{class:'xwe-freq-scroll','data-xwe-freq-scroll':'true',role:'scrollbar','aria-orientation':'vertical','aria-label':'Frequency window',title:'Frequency window: drag to move it up or down · click above / below to page · wheel moves it'});
-   this.thumb=$('div',{class:'xwe-freq-thumb'});bar.append(this.thumb);parent.classList?.add('xwe-playhead-owner');parent.append(bar);
+   /** @type {HTMLDivElement} */ this.thumb=$('div',{class:'xwe-freq-thumb'});bar.append(this.thumb);parent.classList?.add('xwe-playhead-owner');parent.append(bar);
    bar.addEventListener('pointerdown',e=>this.scrollDown(e));
-   bar.addEventListener('wheel',e=>{e.preventDefault();e.stopPropagation();const v=this.fv(),step=(v.hi-v.lo)*.12*-Math.sign(e.deltaY||e.deltaX);this.setFreqView(v.lo+step,v.hi+step)},{passive:false});
+   bar.addEventListener('wheel',(/** @type {Xen.WheelInput} */ e)=>{e.preventDefault();e.stopPropagation();const v=this.fv(),step=(v.hi-v.lo)*.12*-Math.sign(e.deltaY||e.deltaX);this.setFreqView(v.lo+step,v.hi+step)},{passive:false});
    this._scrollKey='';
   }
   const c=rect||canvas.getBoundingClientRect();
@@ -1262,12 +1262,12 @@
   this.thumb.style.top=((1-f.hi)*100)+'%';this.thumb.style.height=Math.max(4,(f.hi-f.lo)*100)+'%';
   bar.setAttribute('aria-valuenow',String(Math.round((1-f.hi)*100)));
  }
- scrollDown(e){
+ scrollDown(/** @type {Xen.PointerInput} */ e){
   if(e.button!==0)return;e.preventDefault();e.stopPropagation();
-  const bar=this.scroll,r=bar.getBoundingClientRect(),f=this.fv(),span=f.hi-f.lo,y=(e.clientY-r.top)/r.height;
+  const bar=/** @type {HTMLElement} */ (this.scroll),r=bar.getBoundingClientRect(),f=this.fv(),span=f.hi-f.lo,y=(e.clientY-r.top)/r.height;
   if(e.target!==this.thumb){/* page towards the click */const top=1-f.hi;if(y<top)this.setFreqView(f.lo+span,f.hi+span);else if(y>top+span)this.setFreqView(f.lo-span,f.hi-span);return}
   const y0=e.clientY,lo0=f.lo,id=e.pointerId;try{bar.setPointerCapture(id)}catch{}
-  const move=ev=>{if(ev.pointerId!==id)return;const d=(ev.clientY-y0)/r.height;this.setFreqView(lo0-d,lo0-d+span)};
+  const move=(/** @type {Xen.PointerInput} */ ev)=>{if(ev.pointerId!==id)return;const d=(ev.clientY-y0)/r.height;this.setFreqView(lo0-d,lo0-d+span)};
   const up=ev=>{if(ev.pointerId!==id)return;bar.removeEventListener('pointermove',move);bar.removeEventListener('pointerup',up);bar.removeEventListener('pointercancel',up)};
   bar.addEventListener('pointermove',move);bar.addEventListener('pointerup',up);bar.addEventListener('pointercancel',up);
  }
@@ -1326,13 +1326,13 @@
   const x0=Math.max(0,Math.floor((s.a-v.start)/span*W)),x1=Math.min(W,Math.ceil((s.b-v.start)/span*W));if(x1<=x0)return null;
   const rw=x1-x0,rh=lanes*laneH;
   const freshBuf=!this.warpImg||this.warpImg.width!==rw||this.warpImg.height!==rh;
-  if(freshBuf){this.warpImg=new ImageData(rw,rh);this.warpPx=new Uint32Array(this.warpImg.data.buffer)}
-  const img=this.warpImg,px=this.warpPx,fw=f.hi-f.lo,invFw=1/Math.max(1e-9,fw),invSpanW=W/span,bg=lut[0];
+  if(freshBuf){this.warpImg=new ImageData(rw,rh);/** @type {Uint32Array | null} */ this.warpPx=new Uint32Array(this.warpImg.data.buffer)}
+  const img=this.warpImg,px=/** @type {Uint32Array} */ (this.warpPx),fw=f.hi-f.lo,invFw=1/Math.max(1e-9,fw),invSpanW=W/span,bg=lut[0];
   /* Incremental dirty-column strip during brush strokes: only recompute columns touched since last frame (<1 ms vs 35 ms full redraw). */
   const canIncr=!freshBuf&&this.warp?.sessionId===s.id&&this.warp?.baseKey===baseKey&&this.warp.x0===x0&&this.warp.x1===x1&&this.warp.H===rh&&!!s.liveDirty;
   let ux0=x0,ux1=x1;
   if(canIncr){
-   const d=s.liveDirty,fLo=lay.first+core.N/2+(d.c0-1)*HOP,fHi=lay.first+core.N/2+(d.c1+2)*HOP;
+   const d=/** @type {import('../ts/wave/spectralPaint').ColumnSpan} */ (s.liveDirty),fLo=lay.first+core.N/2+(d.c0-1)*HOP,fHi=lay.first+core.N/2+(d.c1+2)*HOP;
    ux0=Math.max(x0,Math.floor((fLo-v.start)/span*W)-2);
    ux1=Math.min(x1,Math.ceil((fHi-v.start)/span*W)+2);
   }
@@ -1416,7 +1416,7 @@
   const cv=this.warp?.canvas||document.createElement('canvas');
   const sizeChanged=cv.width!==rw||cv.height!==rh;
   if(sizeChanged){cv.width=rw;cv.height=rh;}
-  const wctx=cv.getContext('2d');
+  const /** @type {CanvasRenderingContext2D} */ wctx=cv.getContext('2d');
   if(wctx){
    if(sizeChanged)wctx.putImageData(img,0,0);
    else if(canIncr&&ux1>ux0)wctx.putImageData(img,0,0,ux0-x0,0,ux1-ux0,rh);
@@ -1438,7 +1438,7 @@
    return;
   }
   const o=this.ensureOverlay();if(!o)return;const {el,rect,geo}=o;if(el.style.display!=='block')el.style.display='block';
-  const ctx=el.getContext('2d'),W=el.width,H=el.height,k=W/Math.max(1,rect.width),ky=H/Math.max(1,rect.height),view=this.activeViewport(),span=Math.max(1,view.end-view.start),X=f=>(f-view.start)/span*W;
+  const ctx=/** @type {CanvasRenderingContext2D} */ (el.getContext('2d')),W=el.width,H=el.height,k=W/Math.max(1,rect.width),ky=H/Math.max(1,rect.height),view=this.activeViewport(),span=Math.max(1,view.end-view.start),X=f=>(f-view.start)/span*W;
   ctx.clearRect(0,0,W,H);
   this._edgeMask=0;
   const stereo=doc.channels.length===2,laneH=stereo?H/2:H;
@@ -1580,7 +1580,7 @@
    ctx.restore();
   }
   if(this.stroke?.tool==='gradient'){/* the gradient under construction: its corridor, brightening towards B, clipped truthfully to the active stereo lane */
-   const st=this.stroke;let ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*ky,bx=(st.last.x-rect.left)*k,by=(st.last.y-rect.top)*ky;
+   const st=/** @type {PaintStroke} */ (this.stroke);let ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*ky,bx=(st.last.x-rect.left)*k,by=(st.last.y-rect.top)*ky;
    if(st.shift){if(Math.abs(bx-ax)>=Math.abs(by-ay))by=ay;else bx=ax}
    const L=Math.hypot(bx-ax,by-ay);if(L>2){ctx.save();if(stereo){ctx.beginPath();ctx.rect(0,st.lane*laneH,W,laneH);ctx.clip()}ctx.translate(ax,ay);ctx.rotate(Math.atan2(by-ay,bx-ax));const h=this.size*ky,gr=ctx.createLinearGradient(0,0,L,0);
     for(let i=0;i<=10;i++){const t=i/10;gr.addColorStop(t,`rgba(250,204,21,${(.32*this.tipKern(1-(st.alt?1-t:t))).toFixed(3)})`)}
@@ -1588,7 +1588,7 @@
     ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#fde68a';ctx.textBaseline='bottom';ctx.fillText((st.alt?'falls':'rises')+' · '+(this.gradSelect?.selectedOptions?.[0]?.textContent||this.gradTool),0,-h-3*k);ctx.restore()}
   }
   if(this.stroke?.tool==='line'){/* the line under construction, clipped truthfully to the active stereo lane */
-   const st=this.stroke,ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*ky,bx=(st.last.x-rect.left)*k,by=st.shift?ay:(st.last.y-rect.top)*ky;
+   const st=/** @type {PaintStroke} */ (this.stroke),ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*ky,bx=(st.last.x-rect.left)*k,by=st.shift?ay:(st.last.y-rect.top)*ky;
    const col=st.alt?'rgba(244,63,94,.95)':'rgba(255,214,130,.95)';
    ctx.save();if(stereo){ctx.beginPath();ctx.rect(0,st.lane*laneH,W,laneH);ctx.clip()}
    ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);

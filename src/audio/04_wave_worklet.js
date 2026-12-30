@@ -1311,6 +1311,9 @@ const zW = "__XENSONAR_WAVE_STARTER_WORKLET_PILOT_REPORT__";
 function B1e() {
   return typeof window < "u" && window.location?.protocol === "file:";
 }
+/** The report from what is known so far.
+ * @param {import('../ts/runtime/waveStarterReport').WaveStarterFacts} e
+ * @returns {import('../ts/runtime/waveStarterReport').WaveStarterReport} */
 function Nn(e = {}) {
   const t = e.status ?? "unstarted",
     n = e.processorErrorCount ?? 0,
@@ -1561,6 +1564,7 @@ function Nn(e = {}) {
     }
   );
 }
+/** Publishes the report. @template Report @param {Report} e @returns {Report} */
 function On(e) {
   return (typeof window < "u" && (window[zW] = e), e);
 }

@@ -48,16 +48,16 @@ const __XenHwKeyboard=(()=>{
  /* one profile per device name (ids are not stable between browsers), so two keyboards keep their own first key, layout, velocity curve and controls */
  const cleanProfiles=p=>{const out={};if(p&&typeof p==='object')for(const k of Object.keys(p).slice(0,16)){const {deviceId,...rest}=clean(p[k]);out[k.slice(0,120)]=rest}return out};
  const load=()=>{try{const raw=typeof localStorage!=='undefined'?localStorage.getItem(KEY):null;if(!raw)return{cfg:clean(DEFAULTS),profiles:{}};const j=JSON.parse(raw);return{cfg:clean(j),profiles:cleanProfiles(j?.profiles)}}catch{return{cfg:clean(DEFAULTS),profiles:{}}}};
- let {cfg,profiles}=load(),enabled=false,status='off',access=null,learning=false,errorText='',lastErr=null,permState='',lastControl=null,sysexGranted=false;
+ let {cfg,profiles}=load(),enabled=false,status='off',access=null,/** @type {string | boolean} */ learning=false,errorText='',lastErr=null,permState='',lastControl=null,sysexGranted=false;
  const held=new Map(),attached=new Map(),listeners=new Set(),gains=new Map(),brights=new Map(),ctl=new Map(),lumaMap=new Map(),ledCache=new Map();
  // The displayed mapping changes only after a complete keyboard read.
  const blankBoard=()=>({notes:null,channels:null,types:null,red:null,green:null,blue:null});
- const blankLuma=()=>({detected:false,firmware:null,lastStatus:null,pingEcho:null,peripherals:null,lumaTouchLut:null,txCount:0,rxCount:0,busyRetries:0,boards:{1:blankBoard(),2:blankBoard(),3:blankBoard(),4:blankBoard(),5:blankBoard()}});
- let lumaState=blankLuma(),txQueue=[],txInflight=null,txTimer=0,ledSyncTimer=0;
+ const blankLuma=()=>({detected:false,firmware:/** @type {any} */ (null),lastStatus:null,pingEcho:null,peripherals:null,lumaTouchLut:null,txCount:0,rxCount:0,busyRetries:0,boards:{1:blankBoard(),2:blankBoard(),3:blankBoard(),4:blankBoard(),5:blankBoard()}});
+ let /** @type {Record<string, any>} */ lumaState=blankLuma(),txQueue=[],txInflight=null,txTimer=0,ledSyncTimer=0;
  let lumaInput=null,lumaOutput=null,unsubscribeGrid=null,lastLedFrame=null,writingLayout=false,readingLayout=false;
  let session=0,accessRequest=0,gridColours=null;
- const blank=()=>({messages:0,noteOn:0,noteOff:0,cc:{},bend:0,aftertouch:0,pc:0,other:0,sysex:0,velMin:null,velMax:null,below:0,above:0,filtered:0,controls:0,channels:{},errors:[],first:null});
- let stats=blank(),log=[],snap=null,timer=0;
+ const blank=()=>({messages:0,noteOn:0,noteOff:0,cc:{},bend:0,aftertouch:0,pc:0,other:0,sysex:0,velMin:null,velMax:null,below:0,above:0,filtered:0,controls:0,channels:{},errors:/** @type {string[]} */ ([]),first:null});
+ let /** @type {Record<string, any>} */ stats=blank(),log=[],snap=null,timer=0;
  const notify=()=>{snap=null;for(const fn of listeners)try{fn()}catch{}};
  const publish=(now)=>{if(now){if(timer){clearTimeout(timer);timer=0}notify();return}if(timer)return;timer=setTimeout(()=>{timer=0;notify()},120)};
  /* position of a hardware key in the Keyboard window (negative = below the first position: ignored, never played as another note) */
@@ -203,7 +203,7 @@ const __XenHwKeyboard=(()=>{
   return out;
  }
  function emit(type,code,pos,key,shift){
-  try{const ev=new KeyboardEvent(type,{code,key:key||'Unidentified',shiftKey:!!shift,bubbles:true,cancelable:true});if(type==='keydown'&&pos!==undefined)ev.__xenHwPos=pos;window.dispatchEvent(ev)}
+  try{const /** @type {any} */ ev=new KeyboardEvent(type,{code,key:key||'Unidentified',shiftKey:!!shift,bubbles:true,cancelable:true});if(type==='keydown'&&pos!==undefined)ev.__xenHwPos=pos;window.dispatchEvent(ev)}
   catch(e){if(stats.errors.length<5)stats.errors.push(String(e&&e.message||e).slice(0,120))}
  }
  const say=t=>{log.push(t);if(log.length>12)log.shift()};
@@ -298,7 +298,7 @@ const __XenHwKeyboard=(()=>{
   }
  }
  const equalBytes=(a,b)=>a?.length===b.length&&b.every((value,i)=>value===a[i]);
- function enqueueLumaSysex(bytes,{priority=false,coalesceKey=null,onAck=null,led=false}={}){
+ function enqueueLumaSysex(bytes,/** @type {{ priority?: boolean; coalesceKey?: string | null; onAck?: (() => void) | null; led?: boolean }} */ {priority=false,coalesceKey=null,onAck=null,led=false}={}){
   if(!bytes||!enabled||!cfg.luma.sysex||!sysexGranted||!lumaInput||!lumaOutput)return Promise.resolve(null);
   return new Promise(resolve=>{
    const item={bytes,board:bytes[4],cmd:bytes[5],retries:0,coalesceKey,onAck,led,priority,resolve};
@@ -463,7 +463,7 @@ const __XenHwKeyboard=(()=>{
   let count=0;
   const pending=new Set(txQueue.filter(item=>item.led).map(item=>item.coalesceKey));
   for(let pos=0;pos<280;pos++){
-   const {board,key}=boardKeyOf(pos);
+   const {board,key}=/** @type {{ board: number; key: number }} */ (boardKeyOf(pos));
    const [r,g,b]=keyColour(pos);
    if(ledCache.get(board+'_'+key)!==r+','+g+','+b||txInflight?.coalesceKey==='led_'+board+'_'+key||pending.has('led_'+board+'_'+key)){
     lumaSetKeyRgb(board,key,r,g,b);
@@ -576,7 +576,7 @@ const __XenHwKeyboard=(()=>{
   if(typeof navigator==='undefined'||typeof navigator.requestMIDIAccess!=='function'){status='unsupported';publish(true);return}
   const request=++accessRequest;
   enabled=true;status='asking';lastErr=null;errorText='';sysexGranted=false;publish(true);
-  try{navigator.permissions?.query({name:'midi',sysex:askSysex}).then(r=>{permState=r.state},()=>{})}catch{}
+  try{navigator.permissions?.query(/** @type {any} */ ({name:'midi',sysex:askSysex})).then(r=>{permState=r.state},()=>{})}catch{}
   let req;try{req=navigator.requestMIDIAccess({sysex:askSysex})}catch(e){req=Promise.reject(e)}
   Promise.resolve(req).then(a=>{if(!enabled||request!==accessRequest)return;access=a;sysexGranted=askSysex&&a?.sysexEnabled!==false;a.onstatechange=()=>{releaseAllIfGone();refresh()};try{window.addEventListener('blur',onBlur)}catch{}refresh()})
    .catch(e=>{
@@ -691,7 +691,7 @@ function __xenHwExplain(s){
 /* add a control in two steps: move it on the device, then say which XenSonar key it presses (from the list, or any key of the computer keyboard) */
 function __XenHwAddControl({s}){
  const HW=__XenHwKeyboard,S=__xenHwStyle;const [target,setTarget]=P.useState('swell'),[wait,setWait]=P.useState(false);
- P.useEffect(()=>{if(!wait)return;const key=e=>{if(e.key==='Escape'){setWait(false);return}if(String(e.code||'').startsWith('XenHw'))return;e.preventDefault();e.stopPropagation();
+ P.useEffect(()=>{if(!wait)return;const key=(/** @type {Xen.KeyInput} */ e)=>{if(e.key==='Escape'){setWait(false);return}if(String(e.code||'').startsWith('XenHw'))return;e.preventDefault();e.stopPropagation();
    if(s.lastControl)HW.addAssign(s.lastControl,{code:e.code,key:e.key,shift:e.shiftKey,label:'key '+(e.key&&e.key.length===1?e.key.toUpperCase():e.code)});setWait(false)};
   window.addEventListener('keydown',key,true);return()=>window.removeEventListener('keydown',key,true)},[wait,s.lastControl]);
  const add=()=>{if(!s.lastControl)return;if(target==='other'){setWait(true);return}const a=s.actions.find(x=>x.id===target);if(a)HW.addAssign(s.lastControl,{code:a.code,key:a.key,label:a.label})};
@@ -765,12 +765,12 @@ function __XenHwKeyboardSettings({onClose}){
 /* the slim row in the technical card row; "Set up…" opens the dialog (Escape or Close returns focus to the button) */
 function __XenHwKeyboardDock(){
  const s=P.useSyncExternalStore(__XenHwKeyboard.subscribe,__XenHwKeyboard.snapshot,__XenHwKeyboard.snapshot);
- const [open,setOpen]=P.useState(false);const opener=P.useRef(null),dlg=P.useRef(null),S=__xenHwStyle;
+ const [open,setOpen]=P.useState(false);const opener=P.useRef(/** @type {HTMLButtonElement | null} */ (null)),dlg=P.useRef(/** @type {HTMLDivElement | null} */ (null)),S=__xenHwStyle;
  const close=P.useCallback(()=>{setOpen(false);opener.current?.focus?.()},[]);
  P.useEffect(()=>{
   if(!open)return;
   dlg.current?.querySelector('[data-xen-hw-close]')?.focus?.();
-  const key=e=>{if(e.key==='Escape'&&!e.defaultPrevented){e.stopPropagation();e.preventDefault();close()}};
+  const key=(/** @type {Xen.KeyInput} */ e)=>{if(e.key==='Escape'&&!e.defaultPrevented){e.stopPropagation();e.preventDefault();close()}};
   window.addEventListener('keydown',key,true);return()=>window.removeEventListener('keydown',key,true);
  },[open,close]);
  return u.jsxs('div',{style:S.row,'data-xen-hw-keyboard':'true','aria-label':'Hardware keyboard',children:[

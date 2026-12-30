@@ -14,6 +14,7 @@ const __xenHeldKeys=(()=>{
  return {press:(code,hz)=>{if(code&&Number.isFinite(hz)&&hz>0)m.set(code,hz)},hz:()=>m.size?[...m.values()]:[],clear:()=>m.clear()};
 })();
 const __xenKeyboardFoundationDetach=(()=>{
+ /** @type {Readonly<{ held: boolean; pending: boolean; rootHz: number | null; cursorY: number | null }>} */
  let state=Object.freeze({held:false,pending:false,rootHz:null,cursorY:null});
  const listeners=new Set(),emit=()=>{for(const cb of listeners)cb()};
  const validHz=v=>Number.isFinite(v)&&v>0?v:null;
@@ -55,10 +56,10 @@ function __XenKeyboardDetachBadge(){
 /* XenSonar P1/P2: sparse, per-grid derived Bass Grid; no new grid library or scheduler. */
 /* Conventional JI reference points are orientation labels, not forced quantization. */
 function __XenBassGridInterval(cents){
- const names=[[0,'Root'],[111.731,'minor 2nd'],[203.91,'major 2nd'],
+ const names=/** @type {[cents: number, name: string][]} */ ([[0,'Root'],[111.731,'minor 2nd'],[203.91,'major 2nd'],
   [315.641,'minor 3rd'],[386.314,'major 3rd'],[498.045,'4th'],
   [701.955,'5th'],[813.686,'minor 6th'],[884.359,'major 6th'],
-  [996.09,'minor 7th'],[1088.269,'major 7th'],[1200,'Octave']];
+  [996.09,'minor 7th'],[1088.269,'major 7th'],[1200,'Octave']]);
  const octave=((cents%1200)+1200)%1200;
  const nearest=names.map(([at,name])=>({name,delta:Math.abs(octave-at)})).sort((a,b)=>a.delta-b.delta)[0];
  if(!nearest||nearest.delta>32)return {label:'',fifth:false};
@@ -67,14 +68,15 @@ function __XenBassGridInterval(cents){
 const __XenBassGrid=(()=>{
  const KEY='xensonar:grid-tuning-library:derived-v1';
  const listeners=new Set();
- let liveOverride=null,liveVisual=null; // Mutable only in memory; no localStorage writes from stage gestures.
+ let /** @type {import('../ts/live/quickRack').GridOverride | null} */ liveOverride=null,liveVisual=null; // Mutable only in memory; no localStorage writes from stage gestures.
 
  const cleanId=id=>typeof id==='string'&&id.length<160?id:'12edo';
  const num=(x,a,b,d=0)=>Number.isFinite(Number(x))?Math.max(a,Math.min(b,Number(x))):d;
+ /** @type {(raw: any) => import('../ts/live/bassSound').BassGridConfig} */
  const normalize=raw=>{
   const v=raw&&typeof raw==='object'?raw:{};
   const mutedDegrees=[...new Set((Array.isArray(v.mutedDegrees)?v.mutedDegrees:[]).filter(Number.isInteger).filter(x=>x>=0&&x<256))].sort((a,b)=>a-b);
-  const offsetsCents={};for(const [k,x] of Object.entries(v.offsetsCents&&typeof v.offsetsCents==='object'?v.offsetsCents:{})){
+  const /** @type {Record<string, number>} */ offsetsCents={};for(const [k,x] of Object.entries(v.offsetsCents&&typeof v.offsetsCents==='object'?v.offsetsCents:{})){
    const n=Number(k);if(!Number.isInteger(n)||n<0||n>=256)continue;
    const cents=num(x,-1200,1200,0);if(Math.abs(cents)>1e-5)offsetsCents[n]=cents;
   }
@@ -89,7 +91,7 @@ const __XenBassGrid=(()=>{
  try{const loaded=JSON.parse(localStorage.getItem(KEY)||'null');if(loaded&&typeof loaded==='object'){
   state.source=['bass','main-grid'].includes(loaded.source)?loaded.source:'main';for(const [id,value] of Object.entries(loaded.grids||{}))if(cleanId(id)===id)state.grids[id]=normalize(value);
  }}catch{}
- let snapshot={...state,serial:0};let table=null,mainTable=null,mainPeriodRatio=2,compiledPeriodRatio=2,visualRows=Object.freeze([]);let lastParams=null,missing=false,compiledKey='',libraryRevision=0,compileCount=0;
+ let snapshot={...state,serial:0};let table=null,mainTable=null,mainPeriodRatio=2,compiledPeriodRatio=2,/** @type {readonly any[]} */ visualRows=Object.freeze([]);let lastParams=null,missing=false,compiledKey='',libraryRevision=0,compileCount=0;
  // P7.39.26 — Read-only bass-note visual tap. No React updates, library writes or
  // work on the audio thread; bounded 48-slot ledger of notes already scheduled by Bass.
  const visualNotes=Array.from({length:48},()=>({token:0,hz:0,start:0,end:0}));
@@ -188,7 +190,7 @@ const __XenBassGrid=(()=>{
  function persist(){compiledKey='';try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}emit();if(lastParams)prepare(lastParams)}
  const read=id=>normalize(state.grids[cleanId(id)]);
  const effective=id=>liveOverride&&liveOverride.tuningId===id?normalize(liveOverride.profile.bassConfig):read(id);
- const visualIdentity=id=>JSON.stringify([id,liveOverride?.tuningId===id?liveOverride.instanceId:null,effective(id).sourceMode,effective(id).linkedTuningId]);
+ const visualIdentity=id=>JSON.stringify([id,liveOverride?.tuningId===id?/** @type {import('../ts/live/quickRack').GridOverride} */ (liveOverride).instanceId:null,effective(id).sourceMode,effective(id).linkedTuningId]);
  function visualFor(id){return liveVisual?.identity===visualIdentity(id)?liveVisual:null}
  function withVisual(id){const original=effective(id),visual=visualFor(id);
   if(!visual)return original;
@@ -216,12 +218,13 @@ const __XenBassGrid=(()=>{
  }
  function clearVisual(){if(liveVisual){liveVisual=null;emitVisual()}}
 
- const effectiveSource=()=>liveOverride?(liveOverride.profile.bassEnabled&&liveOverride.profile.bassConfig.bassUsesGrid!==false?'bass':'main'):state.source;
- function setLiveOverride(value){liveOverride=value?JSON.parse(JSON.stringify(value)):null;liveVisual=null;compiledKey='';emit();if(lastParams)prepare(lastParams)}
+ const effectiveSource=()=>liveOverride?(liveOverride.profile.bassEnabled&&/** @type {import('../ts/live/bassSound').BassGridConfig} */ (liveOverride.profile.bassConfig).bassUsesGrid!==false?'bass':'main'):state.source;
+ function setLiveOverride(/** @type {import('../ts/live/quickRack').GridOverride | null} */ value){liveOverride=value?JSON.parse(JSON.stringify(value)):null;liveVisual=null;compiledKey='';emit();if(lastParams)prepare(lastParams)}
  function clearLiveOverride(){if(liveOverride)setLiveOverride(null);else clearVisual()}
  function set(id,patch){id=cleanId(id);liveVisual=null;const next=normalize({...read(id),...patch});state={...state,grids:{...state.grids,[id]:next}};persist()}
  function setSource(source){if(!['main','main-grid','bass'].includes(source)||state.source===source)return;state={...state,source};persist()}
  // References preserve local degree edits, while the tuning definition stays in the Grid Library.
+ /** @returns {import('../ts/live/bassSound').BassTuning} */
  function captureTuning(params=lastParams,{includeSharedUsage=false}={}){
   const id=cleanId(params?.gridTuning||'12edo'),cfg=withVisual(id),source=effectiveSource();
   if(source!=='bass')return {version:1,source:source==='main-grid'?'main':'original'};
@@ -234,7 +237,7 @@ const __XenBassGrid=(()=>{
   const local={...cfg,stageMutedDegrees:[...stage]};
   const config=normalize({...local,sourceMode:'linked',linkedTuningId:tuningId,
    linkedMutedDegrees:cfg.sourceMode==='linked'?cfg.linkedMutedDegrees:cfg.mutedDegrees,offsetsCents:offsets});
-  if(!includeSharedUsage){delete config.droneEnabled;delete config.rflEnabled;}
+  if(!includeSharedUsage){const shared=/** @type {Partial<typeof config>} */ (config);delete shared.droneEnabled;delete shared.rflEnabled;}
   return {version:1,source:'nested',tuningId,config};
  }
  function applyTuning(value,params=lastParams,{restoreSharedUsage=false}={}){
@@ -365,9 +368,9 @@ const __XenBassGrid=(()=>{
   }
   return quantize(hz);
  }
- function droneUsesGrid(params){const id=cleanId(params?.gridTuning||lastParams?.gridTuning||'12edo');return !!(liveOverride&&liveOverride.tuningId===id?(liveOverride.profile.bassEnabled&&liveOverride.profile.bassConfig.droneEnabled):state.grids[id]?.droneEnabled)}
+ function droneUsesGrid(params){const id=cleanId(params?.gridTuning||lastParams?.gridTuning||'12edo');return !!(liveOverride&&liveOverride.tuningId===id?(liveOverride.profile.bassEnabled&&/** @type {import('../ts/live/bassSound').BassGridConfig} */ (liveOverride.profile.bassConfig).droneEnabled):state.grids[id]?.droneEnabled)}
  function quantizeDrone(hz){if(!droneUsesGrid(lastParams))return hz;const value=nearest(hz);return Number.isFinite(value)&&value>0?value:hz}
- function rflUsesGrid(params){const id=cleanId(params?.gridTuning||lastParams?.gridTuning||'12edo');return !!(liveOverride&&liveOverride.tuningId===id?(liveOverride.profile.bassEnabled&&liveOverride.profile.bassConfig.rflEnabled):state.grids[id]?.rflEnabled)}
+ function rflUsesGrid(params){const id=cleanId(params?.gridTuning||lastParams?.gridTuning||'12edo');return !!(liveOverride&&liveOverride.tuningId===id?(liveOverride.profile.bassEnabled&&/** @type {import('../ts/live/bassSound').BassGridConfig} */ (liveOverride.profile.bassConfig).rflEnabled):state.grids[id]?.rflEnabled)}
  function quantizeRFL(hz){if(!rflUsesGrid(lastParams))return hz;const v=nearest(hz);return Number.isFinite(v)&&v>0?v:hz}
  function descriptor(id){const cfg=read(id);const linked=cfg.sourceMode==='linked';const resolved=linked?cfg.linkedTuningId:id;
   const available=!linked||findLinkedTuning(resolved);return {cfg,linked,resolved,available,steps:available?Kp(resolved):[]};}
@@ -387,7 +390,7 @@ const __XenBassGrid=(()=>{
   if(!(hz>0))return;
   try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
    if(!previewCtx||previewCtx.state==='closed')previewCtx=new AC();if(previewCtx.state==='suspended')previewCtx.resume().catch(()=>{});
-   const ctx=previewCtx,t=ctx.currentTime,body=ctx.createOscillator(),upper=ctx.createOscillator(),filter=ctx.createBiquadFilter(),mix=ctx.createGain();
+   const /** @type {AudioContext} */ ctx=previewCtx,t=ctx.currentTime,body=ctx.createOscillator(),upper=ctx.createOscillator(),filter=ctx.createBiquadFilter(),mix=ctx.createGain();
    body.type='sine';body.frequency.value=hz;upper.type='triangle';upper.frequency.value=hz*1.5;filter.type='lowpass';filter.frequency.value=360;
    body.connect(filter);upper.connect(filter);filter.connect(mix);mix.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(ctx)||ctx.destination);
    mix.gain.setValueAtTime(.0001,t);mix.gain.exponentialRampToValueAtTime(.075,t+.014);mix.gain.exponentialRampToValueAtTime(.0001,t+.28);
@@ -411,7 +414,7 @@ const __XenBassGrid=(()=>{
  window.__xenBassGridDebug={compileCount:()=>compileCount,visualRows:()=>visualRows,visualOffset,editVisualDegree,hasVisualEdits,sessionConfig,read,source:()=>state.source,prepared:()=>!!table,status,availableTargets,refreshLibrary,quantize,resolveBassRoot,quantizeDrone,droneUsesGrid,quantizeRFL,rflUsesGrid,effectiveCents,frequencyForDegree,exportAll};
  return {read,set,setSource,captureTuning,applyTuning,syncTuningOwner,resolveTuningRoot,normalize,visualRows:()=>visualRows,recordPlayedBass,cancelPlayedBass,playedBass,activeGrid,projectPlayedRow,visualOffset,editVisualDegree,clearVisual,hasVisualEdits,sessionConfig,auditionFrequency,liveOverride:()=>liveOverride,setLiveOverride,clearLiveOverride,effectiveSource,snapshot:()=>snapshot,subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn)),prepare,refreshLibrary,availableTargets,descriptor,status,quantize,resolveBassRoot,quantizeDrone,droneUsesGrid,quantizeRFL,rflUsesGrid,effectiveCents,revision:()=>snapshot.serial,frequencyForDegree,auditionDegree,inheritedDegreeAllowed,exportAll,importExtensions};
 })();
-function __XenBassGridRuntime({params,update}){
+function __XenBassGridRuntime(/** @type {Xen.LiveControls} */ {params,update}){
  const version=P.useSyncExternalStore(__XenBassGrid.subscribe,__XenBassGrid.snapshot,__XenBassGrid.snapshot).serial;
  // Bass source is managed by shared derived-grid state; Bass Editor updates it directly.
  P.useEffect(()=>{__XenBassGrid.syncTuningOwner(params);__XenBassGrid.prepare(params)},[params?.gridTuning,params?.gridBase,params?.manualGridMutedSteps,params?.manualGridStepOffsets,params?.gridMode,version]);
@@ -432,15 +435,16 @@ function __XenBassGridDraftAPI(id,draft,onChange,profile){
    effectiveCents,inheritedDegreeAllowed:(tuning,idx)=>true,auditionDegree:(tuning,idx)=>{const hz=frequencyForDegree(tuning,idx);if(hz>0)__XenBassGrid.auditionFrequency(hz)},
    source:()=>draft.bassUsesGrid!==false};
 }
+/** @this {any} */
 function __XenBassGridEditor({tuningId,draft=null,onDraftChange=null,profile=null,forceOpen=false}){
  return __xenGetDeferredFn("__XenBassGridEditor").apply(this, arguments);
 }
-function __XenBassGridSource({params,update,clip=null,onTuningChange=null}){
+function __XenBassGridSource({params,update,clip=null,onTuningChange=/** @type {((...args: any[]) => any) | null} */ (null)}){
  P.useSyncExternalStore(__XenBassGrid.subscribe,__XenBassGrid.snapshot,__XenBassGrid.snapshot);
  const source=__XenBassGrid.effectiveSource(),cfg=__XenBassGrid.read(params.gridTuning||'12edo');
  const change=event=>{__XenBassGrid.clearLiveOverride();__XenBassGrid.setSource(event.target.value);
   update({bassPitchGridSource:event.target.value});
-  if(clip&&onTuningChange)onTuningChange({...clip,tuning:__XenBassGrid.captureTuning(params)});
+  if(clip&&onTuningChange)onTuningChange({.../** @type {any} */ (clip),tuning:__XenBassGrid.captureTuning(params)});
  };
  return u.jsxs('label',{className:'block rounded border border-cyan-900/50 bg-cyan-950/10 p-2 text-xs text-cyan-100',children:[u.jsx('span',{className:'mb-1 block font-semibold',children:'Tuning Source'}),u.jsxs('select',{'aria-label':'Bass Tuning Source',value:source,onChange:change,className:'w-full bg-neutral-950 border border-cyan-800 p-1 text-sm',children:[
   source==='main'?u.jsx('option',{value:'main',children:'Original pitch · legacy'}):null,

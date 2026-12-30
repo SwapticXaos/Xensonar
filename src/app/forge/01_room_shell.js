@@ -107,7 +107,7 @@ function REe() {
     X = P.useRef(kte()),
     Q = P.useRef(null),
     ne = P.useRef(null),
-    ee = P.useRef(() => {}),
+    ee = P.useRef(/** @type {(hz: number, sector: boolean, options?: any) => any} */ (() => {})),
     ue = QMe({ audioCtx: i, liveMasterBusRuntimeRefs: x, selectedForNormalDirect: !0 }),
     fe = JMe({
       audioCtx: i,
@@ -219,27 +219,7 @@ function REe() {
       focusCursorRef: Sn,
       focusCursorLastInputRef: na
     } = xke(),
-    {
-      gameCanvasRef: qt,
-      gameRefs: Kr,
-      gameActive: _i,
-      setGameActive: wu,
-      gameHud: Ru,
-      setGameHud: As,
-      xenpolarView: ho,
-      setXenpolarView: Cu,
-      arenaSeedStatus: xs,
-      setArenaSeedStatus: zi,
-      arenaInterpreterRef: sm,
-      getArenaInterpreterSnapshot: ku,
-      handleArenaSeedExport: fh,
-      resonanzwandererStatus: Pu,
-      resonanzwandererBusy: Iu,
-      resonanzwandererCanExport: gh,
-      handleResonanzwandererExportToXensonar: Pa,
-      handleResonanzwandererExportToSpectralForge: Ms,
-      handleResonanzwandererExportToSyntheticForge: Eu
-    } = PY(),
+    [ho, Cu] = P.useState("launcher"),
     { nexusCanvasRef: dl, nexusArrowRef: bh, waveLaunchAtRef: Fu, waveImpactDecayRef: Tu } = Mke(),
     [ml] = P.useState(!1),
     Lu = gke(),
@@ -305,12 +285,14 @@ function REe() {
     [Gr, xc] = P.useState(!1),
     __rflPreviewEnsureRef = P.useRef(null),
     { rootFollowPlayfieldInside: fm, setRootFollowPlayfieldInsideGate: gm } = hSe(),
+    /* SECOND-POINTER-01 */ secondPointerOn = P.useSyncExternalStore(
+      __XenSecondPointer.subscribe,
+      __XenSecondPointer.isActive
+    ),
     [ji, Du] = P.useState(0),
     [Mc, bm] = P.useState(!0),
     [ym, gl] = P.useState(0.22),
     {
-      keyRef: Ia,
-      gameInputActive: wc,
       resonanceInputActive: bl,
       resonanceInputIndicator: Th,
       resonanceActionBadges: Lh,
@@ -349,7 +331,7 @@ function REe() {
         hz = clampNum(Qa(y), 27.5, 3520);
       if (!Number.isFinite(hz) || hz <= 0) return false;
       Sc.current = hz;
-      Re.reconnectRef.current?.(hz);
+      if (!__XenSecondPointer.isActive()) /* SECOND-POINTER-01 */ Re.reconnectRef.current?.(hz);
       return true;
     },
     mi = (ct, _t = {}) => {
@@ -367,7 +349,9 @@ function REe() {
           // Instrument semantics: an accepted keyboard pitch step takes the direct,
           // click-safe path. Mouse gliss retains its original scheduled 26ms glide.
           // Arbitration and keyboard-repeat filtering above remain unchanged.
-          if (_t.keyboardFoundationGesture) Re.reconnectRef.current?.(wr, "keyboard");
+          /* SECOND-POINTER-01: a key must not pull the loop away from the second pointer */
+          if (_t.keyboardFoundationGesture && !__XenSecondPointer.isActive())
+            Re.reconnectRef.current?.(wr, "keyboard");
         }
       }
       if (_t.syncHud !== !1 && !FCe) Dh(Lt);
@@ -894,7 +878,7 @@ function REe() {
         // No prewarming on room load; first click activates the existing audio bus.
         Promise.resolve()
           .then(() => Bs())
-          .then(async (ctx) => {
+          .then(async (/** @type {BaseAudioContext} */ ctx) => {
             if (canceled) return;
             if (!ctx || ctx.state !== "running") {
               finished();
@@ -941,7 +925,7 @@ function REe() {
               return;
             }
             // Exactly ONE live source; no per-step JS wakeups or catch-up bursts.
-            const output = __XenPan.route(ctx, "keyboard", hi(ctx, "space"));
+            const output = __XenPan.route(ctx, "keyboard", hi(/** @type {AudioContext} */ (ctx), "space"));
             source = ctx.createBufferSource();
             source.buffer = rendered;
             source.connect(output);
@@ -1000,7 +984,7 @@ function REe() {
     [Mr]
   );
   // N6: shortcuts and full menus share selections and the same bounded history.
-  const __performanceLastSources = P.useRef(null);
+  const __performanceLastSources = P.useRef(/** @type {{ wave: string; particle: string; keyboard: string; } | null} */ (null));
   P.useEffect(() => {
     const remember = () => {
       const next = {
@@ -1125,9 +1109,7 @@ function REe() {
     };
   }, [Ou, Mc, ym, e]);
   const Gi = Yke({
-      gameInputActive: wc,
       resonanceInputActive: bl,
-      keyRef: Ia,
       nexusParamsRef: Tt,
       metronomePulse: Ae,
       scheduleStableRhythmMetronomePulse: ce,
@@ -1220,6 +1202,8 @@ function REe() {
       collectiveMemoryUi: aa,
       collectiveFxRef: Rs,
       collectiveMemorySendsRef: _memoryPortsRef,
+      collectiveMemoryFramesRef: Ih,
+      collectiveMemorySummaryRef: Eh,
       finalMixProbeRef: pm,
       psychedelicSpiralRef: Fh,
       psychedelicSpiralSendsRef: Cs,
@@ -1243,8 +1227,7 @@ function REe() {
       myzelPostFxParallel: at,
       myzelPostFxRouterRef: Dn,
       myzelPostFxSendsRef: er,
-      myzelPostFxConnectionsRef: tr,
-      gameRefs: Kr
+      myzelPostFxConnectionsRef: tr
     }),
     {
       ensureFinalMixBus: Hh,
@@ -1315,7 +1298,7 @@ function REe() {
         rootFollowLoopGranulationMode: et.rootFollowLoopGranulationMode,
         rootFollowGranularSettings: Jr(
           et.rootFollowGranularSettings,
-          et.rootFollowLoopGranulationMode
+          /** @type {any} */ (et.rootFollowLoopGranulationMode)
         ),
         rootFollowImpulsRasterEvery: et.rootFollowImpulsRasterEvery,
         rootFollowImpulsRasterCycleDiv: et.rootFollowImpulsRasterCycleDiv,
@@ -1687,7 +1670,7 @@ function REe() {
     }, [e, Gr]));
   P.useEffect(() => {
     /* KEY-OWNER-01: a room that is parked on a room change (aria-hidden keepalive) gives its focus back, so keys go to the room on screen */ const f =
-      document.activeElement;
+      /** @type {HTMLElement | null} */ (document.activeElement);
     f &&
       f !== document.body &&
       f.closest?.('[data-package-station-keepalive],[aria-hidden="true"]') &&
@@ -1725,7 +1708,7 @@ function REe() {
       rootFollowLoopGranulationMode: et.rootFollowLoopGranulationMode,
       rootFollowGranularSettings: Jr(
         et.rootFollowGranularSettings,
-        et.rootFollowLoopGranulationMode
+        /** @type {any} */ (et.rootFollowLoopGranulationMode)
       ),
       rootFollowImpulsRasterEvery: et.rootFollowImpulsRasterEvery,
       rootFollowImpulsRasterCycleDiv: et.rootFollowImpulsRasterCycleDiv,
@@ -1737,8 +1720,11 @@ function REe() {
       ensureMyzelPostFxRouter: Fc,
       getForgeSend: () => er.current.forge,
       rootFollowPreviewActive: Pl,
-      rootFollowPlayfieldInside: e === "RESONANCE" && fm,
-      getCurrentRootHz: Wh,
+      rootFollowPlayfieldInside: e === "RESONANCE" && (fm || secondPointerOn) /* SECOND-POINTER-01 */,
+      getCurrentRootHz: () => {
+        /* SECOND-POINTER-01 */ const second = __XenSecondPointer.position();
+        return second === null ? Wh() : clampNum(Qa(xm((1 - second) * ir)), 27.5, 3520);
+      },
       getAudioPressureBias: wEe
     }),
     mZ({
@@ -1820,7 +1806,7 @@ function REe() {
       noWaveStarterBassOrRootFollowHotPathMoved: !0,
       fullBrowserSanityRequiredAfterThisCut: !0
     }));
-  const __xenRouteSyncSigRef = P.useRef("");
+  const __xenRouteSyncSigRef = /** @type {Xen.Ref<string> & { ctx?: BaseAudioContext | null }} */ (P.useRef(""));
   P.useEffect(() => {
     const ctx = Lr.current ?? i;
     if (!ctx || ctx.state !== "running") return;
@@ -1986,11 +1972,11 @@ function REe() {
     if (et.keyboardHoldSoundPreset?.startsWith("sample:") && i?.state === "running")
       bw(et.keyboardHoldSoundPreset.slice(7), i).catch(() => {});
     /* MOD-SYNTH-01: warm active direct synths (Psy Lab, Desktop VST3/MPE, custom providers) on all three lanes and release unused engines */
-    for (const [__lane, __snd] of [
+    for (const [__lane, __snd] of /** @type {[lane: string, sound: any][]} */ ([
       ["wave", Ou],
       ["keyboard", et.keyboardHoldSoundPreset],
       ["particle", et.particlePreset]
-    ]) {
+    ])) {
       if (typeof __XenSynthRegistry !== "undefined") {
         if (__XenSynthRegistry.isDirectProvider(__snd)) {
           if (i?.state === "running") __XenSynthRegistry.warm(__lane, __snd);
@@ -2190,24 +2176,6 @@ function REe() {
       gameWidth: vr,
       gameHeight: ir
     }),
-    { enterArenaWorkspace: nf, startGameRun: Wm } = IY({
-      room: e,
-      setRoom: t,
-      gameCanvasRef: qt,
-      gameRefs: Kr,
-      gameActive: _i,
-      setGameActive: wu,
-      setGameHud: As,
-      keyRef: Ia,
-      arenaInterpreterRef: sm,
-      getArenaInterpreterSnapshot: ku,
-      setArenaSeedStatus: zi,
-      initAudio: async () => {
-        await Ls();
-      },
-      playScheduledTone: Hm,
-      clampValue: clampNum
-    }),
     {
       shouldEmitWellenstartHoldAudio: rf,
       shouldEmitKeyboardHoldWavePreview: Kg,
@@ -2308,9 +2276,9 @@ function REe() {
           }),
         shouldEmitKeyboardHoldWavePreview: Kg,
         resolveKeyboardWaveStarterSoundPreset: af,
-        resolveKeyboardHoldResidentSession: (event) =>
+        resolveKeyboardHoldResidentSession: (/** @type {Xen.KeyInput} */ event) =>
           __XenHoldResident.peek("klaviatur:" + (event.code || event.key)),
-        resolveKeyboardInitialNodalHoldOptions: (event) =>
+        resolveKeyboardInitialNodalHoldOptions: (/** @type {Xen.KeyInput} */ event) =>
           String(af() || "").startsWith("nodal:") ? mh("klaviatur", event.code || event.key) : {},
         releaseWaveStarterHoldGestureForKey: _s,
         updateNParams: Mr,
@@ -2710,7 +2678,7 @@ function REe() {
           nParamsUI: et,
           updateNParams: Mr,
           metronomePulse: Gi.metronomePulse,
-          enterArenaWorkspace: nf,
+          openForgeRoom: () => t("L3LAB"),
           exportedDrumConfigs: So,
           selectedExportedDrumConfig: wl,
           renameSelectedDrumConfig: Pm,
@@ -2893,20 +2861,6 @@ function REe() {
           installationSharedFieldController: Bc,
           xenpolarView: ho,
           setXenpolarView: Cu,
-          resonanzwandererStatus: Pu,
-          resonanzwandererBusy: Iu,
-          resonanzwandererCanExport: gh,
-          handleResonanzwandererExportToXensonar: Pa,
-          handleResonanzwandererExportToSpectralForge: Ms,
-          handleResonanzwandererExportToSyntheticForge: Eu
-        },
-        gameArenaScene: {
-          gameActive: _i,
-          gameHud: Ru,
-          gameCanvasRef: qt,
-          arenaSeedStatus: xs,
-          handleArenaSeedExport: fh,
-          startGameRun: Wm,
           returnToXensonarHauptraum: pv
         },
         spectralForgeEntryUploadState: a
@@ -3032,7 +2986,7 @@ function REe() {
       enterHoldPsyFxEnabled: Ao,
       enterHoldActive: _o.current
     });
-    __wave39WarmNoise(i, xn.current.noiseBuffer);
+    __wave39WarmNoise(i, /** @type {AudioBuffer} */ (xn.current.noiseBuffer));
   }, [
     i,
     Br,
@@ -3094,7 +3048,7 @@ function REe() {
     }
   }, [e]);
   const __xenLiveZonePrev = P.useRef(e),
-    __xenLiveZoneSleep = P.useRef({ timer: null, ctx: null });
+    __xenLiveZoneSleep = P.useRef({ timer: /** @type {any} */ (null), ctx: /** @type {AudioContext | null} */ (null) });
   P.useEffect(() => {
     const prev = __xenLiveZonePrev.current;
     __xenLiveZonePrev.current = e;

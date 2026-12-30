@@ -15,7 +15,7 @@ function nodalEditLibraryEntry(entry, eventTarget = window) {
   eventTarget.dispatchEvent(new CustomEvent('xensonar:nodal-open-designer', {detail}));
   return detail;
 }
-function NodalLibraryManager({composer, onMutateLoopComposer, compact = false}) {
+function NodalLibraryManager(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {composer, onMutateLoopComposer, compact = false}) {
   const h = P.createElement;
   const [open, setOpen] = P.useState(false);
   const [entries, setEntries] = P.useState(() => { try { return __XenNodalLibrary.list(); } catch { return []; } });
@@ -23,7 +23,7 @@ function NodalLibraryManager({composer, onMutateLoopComposer, compact = false}) 
   const [drafts, setDrafts] = P.useState({});
   const [message, setMessage] = P.useState('');
   const [previewId, setPreviewId] = P.useState(null);
-  const previewSeq = P.useRef(0), activePreview = P.useRef(null), previewTimer = P.useRef(null);
+  const previewSeq = P.useRef(0), activePreview = P.useRef(null), previewTimer = P.useRef(/** @type {number | null} */ (null));
   // Both Import Sounds managers form a single exclusive disclosure group.
   P.useEffect(() => {
     const onOtherOpen = event => {
@@ -88,7 +88,7 @@ function NodalLibraryManager({composer, onMutateLoopComposer, compact = false}) 
       const next = __XenNodalLibrary.rename(entry.id, entry.revision, drafts[entry.id]);
       const preset = 'nodal:' + entry.id + '@' + entry.revision;
       if (composer?.nodalInstruments?.[preset] && oldName !== next.instrument.name) {
-        onMutateLoopComposer(c => {
+        onMutateLoopComposer((/** @type {Xen.LoopComposer} */ c) => {
           if (c.nodalInstruments?.[preset]) c.nodalInstruments[preset] = {...c.nodalInstruments[preset], name: next.instrument.name};
           for (const track of c.tracks) if (track.instrumentPreset === preset && track.label === oldName) track.label = next.instrument.name;
         });
@@ -141,14 +141,14 @@ function entrophonLibraryEntryLabel(entry, entries = []) {
   if (entries.filter(item => item.instrument.name === name).length < 2) return name;
   return name + ' · ' + entry.instrument.surface + ' · ' + (entries.filter(item => item.instrument.name === name).findIndex(item => item.id === entry.id) + 1);
 }
-function EntrophonLibraryManager({composer, onMutateLoopComposer, compact = false}) {
+function EntrophonLibraryManager(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {composer, onMutateLoopComposer, compact = false}) {
   const h = P.createElement;
   const [open, setOpen] = P.useState(false);
   const [entries, setEntries] = P.useState(() => { try { return __XenEntrophonLibrary.list(); } catch { return []; } });
   P.useEffect(() => { try { __xenSeedBuiltinSounds(); } catch {} }, []); /* BUILTIN-SEED-01 */
   const [drafts, setDrafts] = P.useState({}), [message, setMessage] = P.useState('');
   const [previewId, setPreviewId] = P.useState(null);
-  const sequence = P.useRef(0), active = P.useRef(null), timer = P.useRef(null), preparation = P.useRef(null);
+  const sequence = P.useRef(0), active = P.useRef(null), timer = P.useRef(/** @type {number | null} */ (null)), preparation = P.useRef(/** @type {AbortController | null} */ (null));
   P.useEffect(() => {
     const onOtherOpen = event => {
       if (event.detail?.manager !== 'entrophon') {
@@ -236,7 +236,7 @@ function EntrophonLibraryManager({composer, onMutateLoopComposer, compact = fals
       message ? h('div', {className: 'nd-library-manager-message', role: 'status'}, message) : null
     ) : null);
 }
-function entrophonInstrumentMenu(composer){
+function entrophonInstrumentMenu(/** @type {Xen.LoopComposer | null | undefined} */ composer){
   const choices=new Map();let entries=[];try{entries=__XenEntrophonLibrary.list();}catch{}
   for(const entry of entries)choices.set('entrophon:'+entry.id+'@'+entry.revision,{instrument:entry.instrument,project:false});
   for(const [key,value] of Object.entries(composer?.entrophonInstruments??{}))choices.set(key,{instrument:choices.get(key)?.instrument??value,project:!choices.has(key)});

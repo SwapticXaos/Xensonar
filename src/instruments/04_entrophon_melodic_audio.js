@@ -32,7 +32,7 @@ function __entrophonMelodicRecord(instrument,options,sampleRate) {
 }
 function __entrophonRenderWorkerMain() {
   let module=null,holdInit=null;
-  onmessage=async({data})=>{let processor=null,result=null;try {
+  onmessage=async({data})=>{let processor=null,/** @type {any} */ result=null;try {
     if(data.type==='init'){holdInit=data.holdInit;module=await WebAssembly.compile(data.wasm);postMessage({ready:true});return;}
     if(data.type==='hold-program'){
       const rate=data.sampleRate,records=data.records,offsets=data.offsets;
@@ -80,7 +80,7 @@ function __entrophonRenderWorkerMain() {
   }}catch(error){result={error:error?.message??String(error)};}finally{if(processor?.bridge){try{processor.bridge.destroy();}catch(error){result={error:error?.message??String(error)};}processor.bridge=null;processor.ready=false;}}
     if(result)postMessage(result,result.tap?result.tap.ch.map(c=>c.buf.buffer):result.left?[result.left.buffer,result.right.buffer]:[]);};
 }
-function __entrophonCreateRenderWorker(signal) {
+function __entrophonCreateRenderWorker(/** @type {AbortSignal | null} */ signal) {
   if(typeof Worker==='undefined')throw Error('Entrophon rendering requires Worker support');
   const prelude='globalThis.__entFrame=0;globalThis.sampleRate=48000;globalThis.AudioWorkletProcessor=class{constructor(){this.port={postMessage(){},start(){}}}};globalThis.registerProcessor=(name,processor)=>{globalThis.__entProcessor=processor};\n';
   const code=prelude+'const __xenHoldClock='+xenHoldClockSource()+';\n'+T8.replace(/\bcurrentFrame\b/g,'globalThis.__entFrame')+'\n('+__entrophonRenderWorkerMain.toString()+')();';
@@ -105,7 +105,7 @@ async function renderEntrophonSound(instrument,options={},sampleRate=48000) {
   try {await worker.send({type:'init',wasm:GMe()});const pcm=await worker.send({...plan,sampleRate,volumeCurve:options.volumeCurve,pitchCurve:options.pitchCurve});return {...pcm,durationSec:plan.durationSec,sampleRate};}
   finally {worker.dispose();}
 }
-async function prepareEntrophonMelodicSources(request,sources,ctx) {
+async function prepareEntrophonMelodicSources(request,sources,/** @type {BaseAudioContext} */ ctx) {
   if(request.drumPreviewOnly)return sources;
   if(request.signal?.aborted)throw Object.assign(Error('Entrophon rendering cancelled'),{name:'AbortError'});
   const composer=request.composer,stepSec=lD(request)/iD(composer),notes=[],tracks=new Map(composer.tracks.map(track=>[track.id,track])),selectedTracks=new Set(request.trackIds);
@@ -175,7 +175,7 @@ async function previewEntrophonSavedSound(entry,options={}) {
   const assertActive=()=>{if(signal?.aborted)throw Object.assign(Error('Entrophon preview cancelled'),{name:'AbortError'});};
   assertActive();
   if(!runtime?.ensureAudio)throw Error('Audio runtime unavailable');
-  const ctx=await runtime.ensureAudio();let player=null,gain=null,ended=false,stopping=false,cleanupTimer=null;
+  const /** @type {AudioContext} */ ctx=await runtime.ensureAudio();let player=null,gain=null,ended=false,stopping=false,cleanupTimer=null;
   const cleanup=()=>{if(ended)return;ended=true;if(cleanupTimer!==null)clearTimeout(cleanupTimer);cleanupTimer=null;
     signal?.removeEventListener('abort',noteOff);if(player)player.onended=null;
     try{player?.disconnect();}catch{}try{gain?.disconnect();}catch{}

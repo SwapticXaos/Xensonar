@@ -9,19 +9,19 @@
 const __XEN_BUILTIN_COMPOSITIONS = [
   {
     id: "builtin-31edo-microtonal-jazz",
-    name: "31 EDO Mikrotonale Jazz-Komposition",
+    name: "31 EDO Microtonal Jazz Composition",
     presetId: "jazz31",
     bars: 8
   },
   { id: "builtin-12edo-jazz", name: "12 EDO Jazz-Komposition", presetId: "jazz12", bars: 8 },
   {
     id: "builtin-ji-baroque-fugue",
-    name: "Barocke Fuge (Just Intonation)",
+    name: "Baroque Fugue (Just Intonation)",
     presetId: "baroqueJi",
     bars: 8
   }
 ];
-function __xenFindLineIndexByCents(lines, targetCents) {
+function __xenFindLineIndexByCents(/** @type {import('../../ts/runtime/melodicLoopDomain').PitchLineLike[]} */ lines, targetCents) {
   if (!lines || !lines.length) return 0;
   let best = 0,
     bestDiff = Infinity;
@@ -37,7 +37,7 @@ function __xenFindLineIndexByCents(lines, targetCents) {
 function __xenHasBuiltinCompositionScore(presetId) {
   return presetId === "jazz31" || presetId === "jazz12" || presetId === "baroqueJi";
 }
-function __xenScoreEventsToNotes(composer, trackId, events, centsOf, cycleBars, fadeProfile) {
+function __xenScoreEventsToNotes(/** @type {Xen.LoopComposer} */ composer, trackId, events, centsOf, cycleBars, fadeProfile) {
   const totalUnits = Xa(composer),
     spb = Math.max(1, composer.stepsPerBar || 16),
     scale = spb / 16,
@@ -1395,7 +1395,7 @@ const __XEN_BAROQUE_JI_SCORES = (() => {
     texture: { patternA: sopA, patternB: sopB, patternC: sopC }
   };
 })();
-function __xenBuildBuiltinCompositionNotes(presetId, trackId, patternId, composer) {
+function __xenBuildBuiltinCompositionNotes(presetId, trackId, /** @type {import('../../ts/runtime/melodicWorkspaceArchive').PatternPresetId} */ patternId, /** @type {Xen.LoopComposer} */ composer) {
   const pat = patternId === "patternB" || patternId === "patternC" ? patternId : "patternA";
   if (presetId === "jazz31") {
     const evs = __XEN_JAZZ31_SCORES[trackId]?.[pat] ?? [];

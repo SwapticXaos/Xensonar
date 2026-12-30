@@ -26,6 +26,7 @@ const partKey=n=>String(n||'').trim().toLowerCase();
 function partColors(markers){const named=new Map();for(const m of markers)if(m.color&&partKey(m.name)&&!named.has(partKey(m.name)))named.set(partKey(m.name),m.color);return markers.map(m=>m.color||named.get(partKey(m.name))||null)}
 function partBands(markers,endBeat){const cols=partColors(markers),out=[];for(let i=0;i<markers.length;i++){if(!cols[i])continue;const a=markers[i].beat,b=i+1<markers.length?markers[i+1].beat:Math.max(a,endBeat);if(b>a)out.push({id:markers[i].id,a,b,color:cols[i],name:markers[i].name})}return out}
 function blankTrack(i){return {id:uid('track'),name:'Track '+(i+1),volume:.8,pan:0,mute:false,solo:false,pitch:0,clips:[]}}
+/** @returns {Xen.MultitrackProject} */
 function blankProject(liveBpm){return {format:FORMAT,version:VERSION,id:KEY,name:'Untitled Arrangement',bpm:clamp(num(liveBpm,108),20,400),beatsPerBar:4,
  grid:{div:4,snap:true},zoom:28,trackHeight:64,loop:{on:false,start:0,end:16},master:{volume:.9},tracks:[blankTrack(0)],updatedAt:Date.now()}}
 /* ROOM4-11 track EQ: the XenSonar EQ (A/B curves, morph, adaptive bands) is edited with the shared EQ panel under the key 'arrangement:<trackId>'.
@@ -38,44 +39,46 @@ function sanitizeEq(e){if(!e||typeof e!=='object'||!Array.isArray(e.a)||!Array.i
  return eqFlat(o)?undefined:o}
 const eqPick=c=>({a:Array.from(c.a),b:Array.from(c.b),morph:c.morph,bands:c.bands,mode:c.mode,low:c.low,high:c.high,enabled:c.enabled!==false,manualCenters:Array.from(c.manualCenters||[])});
 /* ROOM4-12 freeze: a frozen track is replaced by its bounce track (track.frozenBy = id of that track) and stays untouched but silent and free of DSP; unfreezing removes the bounce and wakes it up again. */
-const isFrozen=(project,t)=>!!t?.frozenBy&&project.tracks.some(x=>x.id===t.frozenBy);
+const isFrozen=(/** @type {Xen.MultitrackProject} */ project,/** @type {Xen.MultitrackTrack} */ t)=>!!t?.frozenBy&&project.tracks.some(x=>x.id===t.frozenBy);
 /* ROOM4-09 track effect data (the audio builder is further down) */
 const FX0=Object.freeze({lowCut:0,highCut:20000,drive:0,echoBeats:0,echoFb:.35,echoMix:.3,reverb:0,spiral:0,psy:0});
-const fxOf=t=>({...FX0,...(t?.fx||{})});
+const fxOf=(/** @type {Xen.MultitrackTrack} */ t)=>({...FX0,...(t?.fx||{})});
 /* project data of the master strip and the shared send buses (MT-MASTER-01, MT-SPIRAL-01, FX-NET-02/03): pure normalisers, next to the track effect data */
 const SPIRAL_DEF=Object.freeze({drive:.42,color:.55,motion:.58,feedback:.34});
-function spiralOf(raw){const m=raw||{};return {drive:clamp(num(m.drive,.42),0,1),color:clamp(num(m.color,.55),0,1),motion:clamp(num(m.motion,.58),0,1),feedback:clamp(num(m.feedback,.34),0,.9)}}
+function spiralOf(/** @type {import('../ts/multitrack/multitrack').MultitrackSpiralConfig | undefined} */ raw){const m=/** @type {Partial<import('../ts/multitrack/multitrack').MultitrackSpiralConfig>} */ (raw||{});return {drive:clamp(num(m.drive,.42),0,1),color:clamp(num(m.color,.55),0,1),motion:clamp(num(m.motion,.58),0,1),feedback:clamp(num(m.feedback,.34),0,.9)}}
 const PSY_DEF_PATCH='factory:Barber Spiral';
+/** @param {import('../ts/multitrack/multitrack').MultitrackPsySendConfig | undefined} raw
+ * @returns {import('../ts/multitrack/multitrack').MultitrackPsySendConfig} */
 function psyOf(raw){return {patch:typeof raw?.patch==='string'&&raw.patch?raw.patch:PSY_DEF_PATCH,res:raw?.res==='fixed'?'fixed':'grid'}}
 const MASTER_STRIP_DEF=Object.freeze({on:false,glue:.35,tape:0,air:0,ceil:-1});
-function masterStripOf(raw){const m=raw||{};return {on:m.on===true,glue:clamp(num(m.glue,.35),0,1),tape:clamp(num(m.tape,0),0,1),air:clamp(num(m.air,0),-6,9),ceil:clamp(num(m.ceil,-1),-12,-.1)}}
+function masterStripOf(/** @type {import('../ts/multitrack/multitrack').MultitrackMasterStrip} */ raw){const m=raw||{};return {on:m.on===true,glue:clamp(num(m.glue,.35),0,1),tape:clamp(num(m.tape,0),0,1),air:clamp(num(m.air,0),-6,9),ceil:clamp(num(m.ceil,-1),-12,-.1)}}
 const fxShape=f=>(f.lowCut>0?'h':'')+(f.highCut<20000?'l':'')+(f.drive>0?'d':'')+(f.echoBeats>0&&f.echoMix>0?'e':'')+(f.reverb>0?'r':'')+(f.spiral>0?'s':'')+(f.psy>0?'p':'');
-function sanitizeFx(f){if(!f||typeof f!=='object')return undefined;const o={lowCut:clamp(num(f.lowCut,0),0,8000),highCut:clamp(num(f.highCut,20000),200,20000),drive:clamp(num(f.drive,0),0,1),
+function sanitizeFx(/** @type {import('../ts/multitrack/multitrack').MultitrackTrackFx | undefined} */ f){if(!f||typeof f!=='object')return undefined;const o={lowCut:clamp(num(f.lowCut,0),0,8000),highCut:clamp(num(f.highCut,20000),200,20000),drive:clamp(num(f.drive,0),0,1),
  echoBeats:clamp(num(f.echoBeats,0),0,16),echoFb:clamp(num(f.echoFb,.35),0,.92),echoMix:clamp(num(f.echoMix,.3),0,1),reverb:clamp(num(f.reverb,0),0,1),spiral:clamp(num(f.spiral,0),0,1),psy:clamp(num(f.psy,0),0,1)};return fxShape(o)?o:undefined}
 /* ROOM4-13 automation: piecewise-linear curves over beats, per track and parameter. Volume is a MULTIPLIER on the track fader (1 = fader unchanged), the others
    take over their knob while a curve exists. Log parameters (filter frequencies) are interpolated geometrically. Points are plain {b,v}; no curve = no extra node. */
 const AUTO=Object.freeze({volume:{label:'Volume ×',min:0,max:2,def:1},pan:{label:'Pan',min:-1,max:1,def:0},reverb:{label:'Reverb send',min:0,max:1,def:0},echoMix:{label:'Echo mix',min:0,max:1,def:.3},
  lowCut:{label:'Low cut Hz',min:20,max:8000,def:20,log:true},highCut:{label:'High cut Hz',min:200,max:20000,def:20000,log:true}});
-function sanitizeAuto(a){if(!a||typeof a!=='object')return undefined;const out={};
+function sanitizeAuto(/** @type {Record<string, import('../ts/multitrack/multitrack').MultitrackAutoPoint[]> | undefined} */ a){if(!a||typeof a!=='object')return undefined;const out={};
  for(const name of Object.keys(AUTO)){const sp=AUTO[name],src=Array.isArray(a[name])?a[name]:null;if(!src)continue;
   const m=new Map();for(const q of src.slice(0,512)){if(!q||!Number.isFinite(Number(q.b))||!Number.isFinite(Number(q.v)))continue;m.set(Math.round(Math.max(0,Number(q.b))*1000)/1000,clamp(Number(q.v),sp.min,sp.max))}
   const pts=[...m].sort((x,y)=>x[0]-y[0]).map(([b,v])=>({b,v}));if(pts.length)out[name]=pts}
  return Object.keys(out).length?out:undefined}
-function autoValue(pts,sp,b){if(!pts.length)return sp.def;if(b<=pts[0].b)return pts[0].v;const n=pts.length;if(b>=pts[n-1].b)return pts[n-1].v;
+function autoValue(/** @type {import('../ts/multitrack/multitrack').MultitrackAutoPoint[]} */ pts,sp,b){if(!pts.length)return sp.def;if(b<=pts[0].b)return pts[0].v;const n=pts.length;if(b>=pts[n-1].b)return pts[n-1].v;
  let i=1;while(i<n&&pts[i].b<b)i++;const a=pts[i-1],c=pts[i],f=(b-a.b)/Math.max(1e-9,c.b-a.b);return sp.log?a.v*Math.pow(c.v/a.v,f):a.v+(c.v-a.v)*f}
 /* ramp targets after `from` up to and including `to` (log parameters are cut into short geometric steps) */
 function autoEvents(pts,sp,from,to){const marks=[from,...pts.map(q=>q.b).filter(x=>x>from+1e-9&&x<to-1e-9),to],out=[];
  for(let i=1;i<marks.length;i++){const x=marks[i-1],y=marks[i];if(!(y>x+1e-9))continue;const n=sp.log?clamp(Math.ceil((y-x)*4),1,32):1;for(let k=1;k<=n;k++){const bb=x+(y-x)*k/n;out.push({b:bb,v:autoValue(pts,sp,bb)})}}return out}
-const hasAuto=(t,name)=>!!t?.auto?.[name]?.length;
+const hasAuto=(/** @type {Xen.MultitrackTrack} */ t,name)=>!!t?.auto?.[name]?.length;
 const FADE=Object.freeze(Object.assign(Object.create(null),{eq:u=>Math.sin(u*Math.PI/2),s:u=>.5-.5*Math.cos(u*Math.PI)}));/* no prototype: only these two names exist */
 const FADE_NAME=Object.freeze({'':'linear',eq:'equal power',s:'S-curve'});
 /* MTW-02: the level of a clip at the clip-relative beat x (0 … 1): fade-in from the clip start, fade-out to the clip end, each at most half the clip */
-function fadeGeo(clip,Lc){const half=Lc*.5;return {FI:Math.min(Math.max(0,num(clip.fadeIn,0)),half),FO:Math.min(Math.max(0,num(clip.fadeOut,0)),half),fin:FADE[clip.fadeInShape]||null,fout:FADE[clip.fadeOutShape]||null}}
+function fadeGeo(/** @type {Pick<Xen.MultitrackClip, 'fadeIn' | 'fadeOut' | 'fadeInShape' | 'fadeOutShape'>} */ clip,Lc){const half=Lc*.5;return {FI:Math.min(Math.max(0,num(clip.fadeIn,0)),half),FO:Math.min(Math.max(0,num(clip.fadeOut,0)),half),fin:FADE[/** @type {string} */ (clip.fadeInShape)]||null,fout:FADE[/** @type {string} */ (clip.fadeOutShape)]||null}}
 function fadeLevel(g,Lc,x){let v=1;if(x<g.FI){const u=Math.max(0,x)/g.FI;v*=g.fin?g.fin(u):u}if(x>Lc-g.FO){const u=Math.max(0,Lc-x)/g.FO;v*=g.fout?g.fout(u):u}return v}
 /* The level of ONE voice = any portion [xa,xb) of a clip (play from the cursor, a loop pass, an export range). It gets the level that belongs to its place in the clip
    (so starting inside a fade plays the fade from there), drawn with short linear ramps only (the same automation primitive as always: no value curves, nothing mixed),
    plus a 4 / 6 ms guard against clicks where the voice does not begin or end in a fade. */
-function clipEnvelope(param,clip,lvl,tA,tB,spb,xa,xb,Lc){const g=fadeGeo(clip,Lc),dur=tB-tA,at=x=>tA+(x-xa)*spb;
+function clipEnvelope(/** @type {AudioParam} */ param,/** @type {Xen.MultitrackClip} */ clip,lvl,tA,tB,spb,xa,xb,Lc){const g=fadeGeo(clip,Lc),dur=tB-tA,at=x=>tA+(x-xa)*spb;
  const gA=xa<=1e-9&&g.FI*spb>=.004?0:Math.min(dur*.5,.004),gB=xb>=Lc-1e-9&&g.FO*spb>=.006?0:Math.min(dur*.5,.006),x0=xa+gA/spb,x1=xb-gB/spb,marks=[];
  const sub=(a,b,shaped)=>{if(shaped)for(let k=0;k<=12;k++)marks.push(a+(b-a)*k/12);else marks.push(a,b)};if(g.FI>0)sub(0,g.FI,!!g.fin);if(g.FO>0)sub(Lc-g.FO,Lc,!!g.fout);marks.sort((p,q)=>p-q);
  param.setValueAtTime(0,tA);if(gA>0)param.linearRampToValueAtTime(lvl*fadeLevel(g,Lc,x0),tA+gA);let last=x0;
@@ -98,9 +101,11 @@ function sanitizeClip(c){const out={id:String(c.id||uid('clip')),materialId:Stri
  {const sp=sanitizeSongParts(c.songParts);if(sp)out.songParts=sp}
  if(Number.isFinite(Number(c.lenBeats))&&Number(c.lenBeats)>0)out.lenBeats=clamp(Number(c.lenBeats),1/64,1e5);else out.repeats=clamp(Math.round(num(c.repeats,1)),1,256);
  return out}
+/** Any saved or imported project becomes a valid one; what is no project becomes a blank one.
+ * @returns {Xen.MultitrackProject} */
 function sanitize(raw,liveBpm){
  if(!raw||raw.format!==FORMAT||!Array.isArray(raw.tracks))return blankProject(liveBpm);
- const tracks=raw.tracks.slice(0,MAX_TRACKS).map((t,i)=>({id:String(t.id||uid('track')),name:String(t.name||('Track '+(i+1))).slice(0,60),volume:clamp(num(t.volume,.8),0,1.5),pan:clamp(num(t.pan,0),-1,1),
+ const tracks=raw.tracks.slice(0,MAX_TRACKS).map((/** @type {Xen.MultitrackTrack} */ t,i)=>({id:String(t.id||uid('track')),name:String(t.name||('Track '+(i+1))).slice(0,60),volume:clamp(num(t.volume,.8),0,1.5),pan:clamp(num(t.pan,0),-1,1),
   mute:!!t.mute,solo:!!t.solo,pitch:clamp(num(t.pitch,0),-2400,2400),...(t.frozenBy?{frozenBy:String(t.frozenBy)}:{}),...(t.bounceOf?{bounceOf:String(t.bounceOf)}:{}),...(sanitizeFx(t.fx)?{fx:sanitizeFx(t.fx)}:{}),...(sanitizeEq(t.eq)?{eq:sanitizeEq(t.eq)}:{}),...(sanitizeAuto(t.auto)?{auto:sanitizeAuto(t.auto)}:{}),clips:(Array.isArray(t.clips)?t.clips:[]).slice(0,MAX_CLIPS).map(sanitizeClip).filter(c=>c.materialId)}));
  for(const t of tracks){if(t.frozenBy&&!tracks.some(x=>x.id===t.frozenBy&&x.id!==t.id))delete t.frozenBy}/* a freeze whose bounce track is gone is no freeze */
  const loop=raw.loop||{};const ls=Math.max(0,num(loop.start,0)),le=Math.max(ls+1/64,num(loop.end,ls+16));
@@ -148,7 +153,9 @@ function matBeats(entry){const bars=num(entry?.bars,1),bpb=num(entry?.beatsPerBa
 function naturalSec(entry){const a=num(entry?.loopStartSec,0),b=num(entry?.loopEndSec,num(entry?.durationSec,0));return Math.max(.01,b-a>0?b-a:num(entry?.durationSec,1))}
 function baseCycleBeats(entry,clip,bpm){if(clip?.fit==='natural')return Math.max(1/64,naturalSec(entry)*bpm/60);if(clip?.fit==='bpm'&&clip.sourceBpm>0)return Math.max(1/64,naturalSec(entry)*clip.sourceBpm/60);return matBeats(entry)}
 function cycleBeats(entry,clip,bpm){return Math.max(1/64,baseCycleBeats(entry,clip,bpm)*(clip?.stretch>0?clip.stretch:1))}
-function clipLen(c,lib,bpm){return c.lenBeats>0?c.lenBeats:cycleBeats(lib.get(c.materialId),c,bpm)*(c.repeats||1)}
+/** Length in beats: set by hand, otherwise the repeats of its material.
+ * @returns {number} */
+function clipLen(/** @type {Xen.MultitrackClip} */ c,lib,bpm){return /** @type {number} */ (c.lenBeats)>0?/** @type {number} */ (c.lenBeats):cycleBeats(lib.get(c.materialId),c,bpm)*(c.repeats||1)}
 /* ROOM4-05: 'Original speed' clips keep their REAL length and in-point when the project tempo changes. Their stored length/in-point are in
    beats at the old tempo; without this a 4 s clip of 8 beats at 120 BPM became 8 s (looped twice) at 60 BPM. Other fits are beat-bound by design. */
 /* MT-TEMPO: the tempo box used to commit on EVERY keystroke (typing 120 passed through 20 and re-timed every clip each time). The field keeps a draft and commits once (Enter / leaving the field /
@@ -159,16 +166,16 @@ function XmtTempo({value,onCommit}){
  const toPos=b=>Math.log(clamp(b,20,400)/20)/Math.log(20),fromPos=x=>20*Math.pow(20,x);
  return u.jsxs('label',{title:'Project tempo in BPM (20-400). Type a value and press Enter, or drag the slider. Clips in tempo-fit or source-tempo mode follow it by playback rate only.','data-xmt-tempo':'true',style:{display:'inline-flex',gap:4,alignItems:'center'},children:['Tempo',
   u.jsx('input',{type:'range',min:0,max:1000,step:1,'aria-label':'Tempo slider',value:Math.round(toPos(num(shown,value))*1000),style:{width:110},
-   onChange:e=>setDraft(String(Math.round(fromPos(e.target.value/1000)*10)/10)),onPointerUp:()=>draft!==null&&done(shown),onKeyUp:()=>draft!==null&&done(shown),onBlur:()=>draft!==null&&done(shown)}),
+   onChange:e=>setDraft(String(Math.round(fromPos(/** @type {any} */ (e.target).value/1000)*10)/10)),onPointerUp:()=>draft!==null&&done(shown),onKeyUp:()=>draft!==null&&done(shown),onBlur:()=>draft!==null&&done(shown)}),
   u.jsx(globalThis.__XenDigitInput,{value:draft!==null?num(draft,value):value,min:20,max:400,digits:3,decimals:1,commitOnBlurOrEnter:!0,'aria-label':'Tempo BPM','data-xmt-tempo-digits':'true',style:{height:24,padding:'0 5px'},
    onChange:v=>{setDraft(null);const n=clamp(v,20,400);if(Math.abs(n-value)>1e-6)onCommit(Math.round(n*100)/100)}}),'BPM']});
 }
-function retempo(project,bpm){const f=project.bpm/bpm;if(!(f>0)||f===1)return {...project,bpm};const r=v=>Math.round(v*1e9)/1e9;
- return {...project,bpm,tracks:project.tracks.map(t=>t.clips.some(c=>c.fit==='natural')?{...t,clips:t.clips.map(c=>c.fit!=='natural'?c:{...c,...(c.lenBeats>0?{lenBeats:Math.max(1/64,r(c.lenBeats/f))}:{}),inBeat:r(c.inBeat/f)})}:t)}}
+function retempo(/** @type {Xen.MultitrackProject} */ project,bpm){const f=project.bpm/bpm;if(!(f>0)||f===1)return {...project,bpm};const r=v=>Math.round(v*1e9)/1e9;
+ return {...project,bpm,tracks:project.tracks.map(t=>t.clips.some(c=>c.fit==='natural')?{...t,clips:t.clips.map((/** @type {Xen.MultitrackClip} */ c)=>c.fit!=='natural'?c:{...c,...(/** @type {number} */ (c.lenBeats)>0?{lenBeats:Math.max(1/64,r(/** @type {number} */ (c.lenBeats)/f))}:{}),inBeat:r(c.inBeat/f)})}:t)}}
 /* ---------- decoded audio: once per material, context-independent ---------- */
 const audio=new Map();// materialId -> {status,buffer,peaks,error,size}
 const audioListeners=new Set();const audioNotify=()=>{for(const f of audioListeners)f()};
-function computePeaks(buffer){const frames=buffer.length,bins=Math.max(64,Math.min(8192,Math.floor(frames/128))),out=new Float32Array(bins);
+function computePeaks(/** @type {AudioBuffer} */ buffer){const frames=buffer.length,bins=Math.max(64,Math.min(8192,Math.floor(frames/128))),out=new Float32Array(bins);
  for(let ch=0;ch<Math.min(2,buffer.numberOfChannels);ch++){const d=buffer.getChannelData(ch);for(let b=0;b<bins;b++){const a=Math.floor(b*frames/bins),z=Math.floor((b+1)*frames/bins);let m=out[b];for(let i=a;i<z;i+=2){const v=d[i]<0?-d[i]:d[i];if(v>m)m=v}out[b]=m}}return out}
 function requestAudio(entry){if(!entry)return null;const size=entry.blob?.size??-1;let r=audio.get(entry.id);if(r&&(r.status!=='error'||r.size===size)&&(r.size===size||size<0))return r;
  r={status:'loading',buffer:null,peaks:null,error:'',size};audio.set(entry.id,r);
@@ -184,11 +191,11 @@ function requestAudio(entry){if(!entry)return null;const size=entry.blob?.size??
    r.peaks=computePeaks(r.buffer);r.status='ready';
   }catch(e){r.status='error';r.error=String(e?.message||e).slice(0,160)}finally{audioNotify()}})();return r}
 /* ROOM4-05: one quiet line of facts about the clip's source audio, e.g. "Stereo · 48 kHz · 00:12.8". */
-function sourceInfo(b){if(!b)return 'decoding source …';const s=b.duration,m=Math.floor(s/60),r=(s-m*60).toFixed(1).padStart(4,'0'),ch=b.numberOfChannels;
+function sourceInfo(/** @type {AudioBuffer} */ b){if(!b)return 'decoding source …';const s=b.duration,m=Math.floor(s/60),r=(s-m*60).toFixed(1).padStart(4,'0'),ch=b.numberOfChannels;
  const hz=b.sampleRate/1000;return (ch===1?'Mono':ch===2?'Stereo':ch+' channels')+' · '+(Number.isInteger(hz)?hz:hz.toFixed(1).replace('.',','))+' kHz · '+String(m).padStart(2,'0')+':'+r}
 /* ROOM4-05: decoded PCM is only needed while Room IV is open (cold-room contract); finished buffers are dropped on leaving, in-flight decodes are left alone. */
 function releaseDecoded(){for(const [id,r] of [...audio])if(r.status!=='loading')audio.delete(id);for(const [k,v] of [...variants])if(v.status!=='loading')variants.delete(k);for(const [k,v] of [...synthVars])if(v.status!=='loading')synthVars.delete(k)}
-function regionOf(entry,buffer){const d=buffer.duration,a=clamp(num(entry?.loopStartSec,0),0,Math.max(0,d-.01)),b=clamp(num(entry?.loopEndSec,d),a+.01,d);return {a,b,len:b-a}}
+function regionOf(entry,/** @type {AudioBuffer} */ buffer){const d=buffer.duration,a=clamp(num(entry?.loopStartSec,0),0,Math.max(0,d-.01)),b=clamp(num(entry?.loopEndSec,d),a+.01,d);return {a,b,len:b-a}}
 /* One voice: a portion [pa,pb) of a clip, in beats, starting at audio time tA. Shared by live play and mixdown. */
 /* ---------- ROOM4-07 · warp: stretch / compress, granular (pitch-keeping) fit and granular pitch ----------
    Nothing is stored: a variant is PCM derived from the untouched source and kept in RAM only (cold, rendered in the
@@ -206,8 +213,8 @@ function trimAudioCache(map,maxCount,maxBytes,keepRow){
  const old=[...map].filter(([,v])=>v.status!=='loading'&&v!==keepRow).sort((x,y)=>x[1].last-y[1].last);
  for(const [k,v] of old){if(map.size<=maxCount&&bytes<=maxBytes)break;map.delete(k);bytes-=rowBytes(v)}
 }
-const pitchCentsOf=(c,t)=>num(c?.pitch,0)+num(t?.pitch,0);
-function variantPlan(c,t,entry,buffer,bpm){
+const pitchCentsOf=(/** @type {Xen.MultitrackClip} */ c,/** @type {Xen.MultitrackTrack | null} */ t)=>num(c?.pitch,0)+num(t?.pitch,0);
+function variantPlan(/** @type {Xen.MultitrackClip} */ c,/** @type {Xen.MultitrackTrack | null} */ t,entry,/** @type {AudioBuffer} */ buffer,bpm){
  const cents=pitchCentsOf(c,t),grain=c.warp==='grain',rev=!!c.reverse;if(!grain&&Math.abs(cents)<.5&&!rev)return null;if(!entry||!buffer)return null;
  const r=regionOf(entry,buffer),spb=60/bpm,R=clamp(r.len/(cycleBeats(entry,c,bpm)*spb),.0625,16),p=Math.pow(2,cents/1200);
  const shift=grain?p/R:p,up=grain&&R<1?1/R:1;if(Math.abs(shift-1)<1e-4&&Math.abs(up-1)<1e-4&&!rev)return null;
@@ -217,7 +224,7 @@ function variantPlan(c,t,entry,buffer,bpm){
  if(2*(2*out*ch*4)+1048576>48*1024*1024)return {error:'too long for granular rendering (about '+Math.floor(23.5e6/(ch*4*2)/sr)+' s after stretching): playing tape-style'};
  return {key:entry.id+'|'+a+'|'+b+'|'+shift.toFixed(5)+'|'+up.toFixed(5)+(rev?'|rev':''),a,b,L,out,ch,sr,shift,up,rev};
 }
-function requestVariant(plan,buffer){
+function requestVariant(plan,/** @type {AudioBuffer} */ buffer){
  if(!plan||plan.error)return null;let row=variants.get(plan.key);if(row&&row.status!=='error'){row.last=Date.now();return row}
  row={status:'loading',buffer:null,error:'',last:Date.now()};variants.set(plan.key,row);
  row.promise=(async()=>{try{
@@ -244,7 +251,7 @@ function requestVariant(plan,buffer){
    the pattern is synthesised again by its own engine at the tempo the clip needs (project tempo divided by the stretch), so a snare stays a snare. One cycle is rendered
    (RAM only, like the granular variants) and then plays like any material at rate 1. Until it is ready, or when the engine cannot render it, the recorded audio plays (tape). */
 const synthVars=new Map();
-function synthPlan(c,bpm){if(c?.warp!=='synth'||!c.synth)return null;const st=c.stretch>0?c.stretch:1,bt=bpm/st;
+function synthPlan(/** @type {Xen.MultitrackClip | null | undefined} */ c,bpm){if(c?.warp!=='synth'||!c.synth)return null;const st=/** @type {number} */ (c.stretch)>0?/** @type {number} */ (c.stretch):1,bt=bpm/st;
  if(!(bt>=20&&bt<=400))return {error:'pattern tempo '+Math.round(bt)+' BPM is outside 20 to 400: playing the recorded audio'};
  return {key:'syn|'+c.synth.kind+'|'+c.synth.id+'|'+bt.toFixed(3),kind:c.synth.kind,id:c.synth.id,bpm:bt}}
 function requestSynth(plan){if(!plan||plan.error)return null;let row=synthVars.get(plan.key);if(row&&row.status!=='error'){row.last=Date.now();return row}
@@ -258,17 +265,17 @@ function requestSynth(plan){if(!plan||plan.error)return null;let row=synthVars.g
   }catch(e){row.status='error';row.error=String(e?.message||e).slice(0,160)}finally{audioNotify();for(const f of variantListeners)f()}})();
  return row}
 /* What a voice really plays: the ready variant (whole buffer = one material cycle) or the source region (tape). */
-function voiceSource(c,t,entry,buffer,bpm){const sp=synthPlan(c,bpm);let buf=buffer,ent=entry,pre='',note='',ready=false;
+function voiceSource(/** @type {Xen.MultitrackClip} */ c,/** @type {Xen.MultitrackTrack} */ t,entry,buffer,bpm){const sp=synthPlan(c,bpm);let buf=buffer,ent=entry,pre='',note='',ready=false;
  if(sp){if(sp.error){note=sp.error;pre='s!|'}else{const row=synthVars.get(sp.key);if(row?.status==='ready'){row.last=Date.now();buf=row.buffer;ent={...entry,loopStartSec:0,loopEndSec:row.buffer.duration};pre='s:'+sp.key+'|';ready=true}
   else{note=row?.status==='error'?'pattern render failed ('+row.error+'): playing the recorded audio':'rendering the pattern …';pre='s?'+(row?.status||'none')+'|'}}}
- const v=voiceSourceBase(c,t,ent,buf,bpm);return {...v,key:pre+v.key,state:v.state&&v.state!=='granular'?v.state:ready?'pattern '+Math.round(sp.bpm)+' BPM':(note||v.state)}}
-function voiceSourceBase(c,t,entry,buffer,bpm){const plan=variantPlan(c,t,entry,buffer,bpm);
+ const v=voiceSourceBase(c,t,ent,buf,bpm);return {...v,key:pre+v.key,state:v.state&&v.state!=='granular'?v.state:ready?'pattern '+Math.round(/** @type {any} */ (sp).bpm)+' BPM':(note||v.state)}}
+function voiceSourceBase(/** @type {Xen.MultitrackClip} */ c,t,entry,buffer,bpm){const plan=variantPlan(c,t,entry,buffer,bpm);
  if(!plan)return {buffer,region:regionOf(entry,buffer),state:'',key:''};
  if(plan.error)return {buffer,region:regionOf(entry,buffer),state:plan.error,key:'!'};
  const row=variants.get(plan.key);if(row?.status==='ready'){row.last=Date.now();return {buffer:row.buffer,region:{a:0,b:row.buffer.duration,len:row.buffer.duration},state:'granular',key:plan.key}}
  return {buffer,region:regionOf(entry,buffer),state:row?.status==='error'?'render failed ('+row.error+'): playing the plain source':'rendering …',key:plan.key+'?'+(row?.status||'none')}}
-function prepareVariants(project,lib,wait){const jobs=[];for(const t of project.tracks){if(isFrozen(project,t))continue;for(const c of t.clips){const sy=requestSynth(synthPlan(c,project.bpm));if(sy?.promise&&sy.status==='loading')jobs.push(sy.promise);const e=lib.get(c.materialId),au=e?audio.get(e.id):null;if(!au||au.status!=='ready')continue;const row=requestVariant(variantPlan(c,t,e,au.buffer,project.bpm),au.buffer);if(row?.promise&&row.status==='loading')jobs.push(row.promise)}}return wait?Promise.all(jobs):null}
-function planVoice(ctx,dest,clip,entry,sourceBuffer,pa,pb,tA,tB,spb,isStart,isEnd,track){
+function prepareVariants(/** @type {Xen.MultitrackProject} */ project,lib,wait){const jobs=[];for(const t of project.tracks){if(isFrozen(project,t))continue;for(const c of t.clips){const sy=requestSynth(synthPlan(c,project.bpm));if(sy?.promise&&sy.status==='loading')jobs.push(sy.promise);const e=lib.get(c.materialId),au=e?audio.get(e.id):null;if(!au||au.status!=='ready')continue;const row=requestVariant(variantPlan(c,t,e,au.buffer,project.bpm),au.buffer);if(row?.promise&&row.status==='loading')jobs.push(row.promise)}}return wait?Promise.all(jobs):null}
+function planVoice(/** @type {OfflineAudioContext} */ ctx,dest,/** @type {Xen.MultitrackClip} */ clip,entry,sourceBuffer,pa,pb,tA,tB,spb,isStart,isEnd,track){
  const vs=voiceSource(clip,track,entry,sourceBuffer,60/spb),buffer=vs.buffer;
  const mb=cycleBeats(entry,clip,60/spb),r=vs.region,rate=clamp(r.len/(mb*spb),.0625,16),off=pa-clip.startBeat+clip.inBeat;
  const frac=((off/mb)%1+1)%1,offset=r.a+frac*r.len,dur=Math.max(.004,tB-tA),lvl=clip.muted?0:clip.gain;
@@ -276,7 +283,7 @@ function planVoice(ctx,dest,clip,entry,sourceBuffer,pa,pb,tA,tB,spb,isStart,isEn
  const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=buffer;src.loop=true;src.loopStart=r.a;src.loopEnd=r.b;src.playbackRate.value=rate;
  /* MTW-02: clips without fades, and whole clips with linear fades, are scheduled exactly as before; everything else (a shape, or a voice that is only a part of a faded clip) gets the position-accurate level */
  if(!clip.fadeInShape&&!clip.fadeOutShape&&((isStart&&isEnd)||!(clip.fadeIn>0||clip.fadeOut>0))){g.gain.setValueAtTime(0,tA);g.gain.linearRampToValueAtTime(lvl,tA+fi);g.gain.setValueAtTime(lvl,tB-fo);g.gain.linearRampToValueAtTime(0,tB)}
- else clipEnvelope(g.gain,clip,lvl,tA,tB,spb,pa-clip.startBeat,pb-clip.startBeat,clip.lenBeats>0?clip.lenBeats:mb*(clip.repeats||1));
+ else clipEnvelope(g.gain,clip,lvl,tA,tB,spb,pa-clip.startBeat,pb-clip.startBeat,/** @type {number} */ (clip.lenBeats)>0?clip.lenBeats:mb*(clip.repeats||1));
  /* MTW-02 sample grid: a clip at its original speed starts ON a sample of the output. Off the grid the buffer source interpolates linearly between two samples for the whole clip,
     which dulls it (measured: white noise 2.6 dB quieter, the highs most). The shift is less than half a sample (about 10 µs). Tape-speed clips are interpolated anyway and stay as they were. */
  let tS=tA;if(Math.abs(rate-1)<1e-9&&buffer.sampleRate===ctx.sampleRate){const q=ctx.sampleRate;src.playbackRate.value=1;tS=Math.round(tA*q)/q;src.loopStart=Math.round(r.a*q)/q;src.loopEnd=Math.max(src.loopStart+1/q,Math.round(r.b*q)/q)}
@@ -285,8 +292,8 @@ function planVoice(ctx,dest,clip,entry,sourceBuffer,pa,pb,tA,tB,spb,isStart,isEn
    Chain after the track EQ: low cut -> high cut -> drive -> master, plus a tempo-synced echo and a send into one shared
    reverb. A track without effects gets NO extra node (the signal path, and so the exported PCM, is exactly as before). */
 /* effective effect settings: a parameter with a curve forces its stage to exist (its knob value is only the starting point) */
-function fxEff(t){const f=fxOf(t),a=t?.auto;if(a){if(a.lowCut&&f.lowCut<=0)f.lowCut=AUTO.lowCut.min;if(a.highCut&&f.highCut>=20000)f.highCut=19999;if(a.reverb&&f.reverb<=0)f.reverb=.0001;if(a.echoMix&&f.echoBeats>0&&f.echoMix<=0)f.echoMix=.0001}return f}
-const chainSig=t=>fxShape(fxEff(t))+(hasAuto(t,'volume')?'v':'');
+function fxEff(/** @type {Xen.MultitrackTrack} */ t){const f=fxOf(t),a=t?.auto;if(a){if(a.lowCut&&f.lowCut<=0)f.lowCut=AUTO.lowCut.min;if(a.highCut&&f.highCut>=20000)f.highCut=19999;if(a.reverb&&f.reverb<=0)f.reverb=.0001;if(a.echoMix&&f.echoBeats>0&&f.echoMix<=0)f.echoMix=.0001}return f}
+const chainSig=(/** @type {Xen.MultitrackTrack} */ t)=>fxShape(fxEff(t))+(hasAuto(t,'volume')?'v':'');
 function driveCurve(a){return globalThis.__XenCurves.tanh(1+a*8,1024,true)}
 const driveMakeup=a=>1/Math.pow(1+a*8,.7);
 /* Deterministic stereo impulse response (seeded noise, exponential decay, darker towards the end): the same tail live and in every export. */
@@ -299,7 +306,7 @@ const driveMakeup=a=>1/Math.pow(1+a*8,.7);
    Settings (project, master.spiral): drive (fold), color (tone / phaser range), motion (LFO speed and depth), feedback (crossed echo). */
 /* unit gain for small signals (slope 1 at 0): the fold only folds where the drive pushes it, a quiet send stays quiet */
 function foldCurve(drive){const n=4096,c=new Float32Array(n),k=1+drive*5,g=k*Math.PI/2;for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=Math.sin(x*g)/g*1.4}return c}
-function buildSpiralBus(ctx,raw,dest){const v0=spiralOf(raw),N=[],mk=n=>{N.push(n);return n},bq=(type,f,q)=>{const b=mk(ctx.createBiquadFilter());b.type=type;b.frequency.value=f;if(q!=null)b.Q.value=q;return b};
+function buildSpiralBus(/** @type {BaseAudioContext} */ ctx,raw,/** @type {GainNode} */ dest){const v0=spiralOf(raw),N=[],mk=n=>{N.push(n);return n},bq=(type,f,q)=>{const b=mk(ctx.createBiquadFilter());b.type=type;b.frequency.value=f;if(q!=null)b.Q.value=q;return b};
  const input=mk(ctx.createGain()),pre=bq('highpass',120,.6),tilt=bq('highshelf',2400),drv=mk(ctx.createGain()),fold=mk(ctx.createWaveShaper()),dc=bq('highpass',25,.7);fold.oversample='4x';
  input.connect(pre);pre.connect(tilt);tilt.connect(drv);drv.connect(fold);fold.connect(dc);
  const lfoS=mk(ctx.createOscillator()),lfoD=mk(ctx.createOscillator());lfoS.frequency.value=.11;lfoD.frequency.value=.037;lfoD.type='triangle';
@@ -311,7 +318,7 @@ function buildSpiralBus(ctx,raw,dest){const v0=spiralOf(raw),N=[],mk=n=>{N.push(
  sides[0].lpOut.connect(sides[0].fb);sides[0].fb.connect(sides[1].dl);sides[1].lpOut.connect(sides[1].fb);sides[1].fb.connect(sides[0].dl);
  const comp=mk(ctx.createDynamicsCompressor()),post=bq('lowpass',9000,.5),output=mk(ctx.createGain());comp.threshold.value=-18;comp.ratio.value=3;comp.attack.value=.01;comp.release.value=.2;
  merge.connect(comp);comp.connect(post);post.connect(output);output.gain.value=.45;/* the Web Audio compressor adds its own make-up gain */output.connect(dest);lfoS.start();lfoD.start();
- const set=(raw2,now=ctx.currentTime)=>{const v=spiralOf(raw2),at=(prm,x)=>prm.setTargetAtTime(x,now,.05);
+ const set=(raw2,now=ctx.currentTime)=>{const v=spiralOf(raw2),at=(/** @type {AudioParam} */ prm,x)=>prm.setTargetAtTime(x,now,.05);
   fold.curve=foldCurve(v.drive);at(drv.gain,.6+v.drive*2.4);at(tilt.gain,-6+v.color*12);at(post.frequency,3000+v.color*9000);
   at(lfoS.frequency,.03+v.motion*.6);at(lfoD.frequency,.01+v.motion*.12);for(const {d,base} of depths)at(d.gain,base*(.15+v.motion*.75));
   for(const sd of sides){at(sd.fb.gain,v.feedback);at(sd.dmod.gain,.002+v.motion*.012);at(sd.lp.frequency,1800+v.color*5200)}};
@@ -321,20 +328,20 @@ function buildSpiralBus(ctx,raw,dest){const v0=spiralOf(raw),N=[],mk=n=>{N.push(
 const psyRes=raw=>{const m=psyLab();return psyOf(raw).res==='grid'&&m?.gridRes?m.gridRes():[220]};
 const psyLab=()=>{try{return __xenLoadDeferred('psylab')}catch{return null}};
 function psyPatchOf(id){const m=psyLab(),list=m?.fxPatches?m.fxPatches():[];return list.find(p=>p.id===id)||list.find(p=>p.id===PSY_DEF_PATCH)||list[0]||null}
-function buildPsyBus(ctx,raw,dest){const m=psyLab(),pat=psyPatchOf(psyOf(raw).patch);if(!m?.fxBus||!pat){const g=ctx.createGain();return {input:g,ready:Promise.resolve(),set(){},dispose(){try{g.disconnect()}catch{}},sig:''}}
+function buildPsyBus(/** @type {BaseAudioContext} */ ctx,raw,/** @type {GainNode} */ dest){const m=psyLab(),pat=psyPatchOf(psyOf(raw).patch);if(!m?.fxBus||!pat){const g=ctx.createGain();return {input:g,ready:Promise.resolve(),set(){},dispose(){try{g.disconnect()}catch{}},sig:''}}
  const b=m.fxBus(ctx,{params:pat.params,res:psyRes(raw),dest});return {...b,sig:pat.id,resSig:psyOf(raw).res,setPatch(id){const q=psyPatchOf(id);if(q){this.sig=q.id;b.set(q.params)}},setRes(raw2){this.resSig=psyOf(raw2).res;b.set(null,psyRes(raw2))}}}
 function tapeCurve(amount){if(amount<=0){const c=new Float32Array(2048);for(let i=0;i<2048;i++)c[i]=i/2047*2-1;return c}return globalThis.__XenCurves.tanh(1+amount*7,2048,true)}
 /* Limit: soft limiter lim·tanh(x/lim) – below the ceiling almost linear, never above it. The shaper sees x/4 (range ±4) and stores y/4; the post gain ×4 restores the level. */
 function limitCurve(ceilDb){const n=4096,c=new Float32Array(n),lim=Math.pow(10,ceilDb/20);for(let i=0;i<n;i++){const x=(i/(n-1)*2-1)*4;c[i]=lim*Math.tanh(x/lim)/4}return c}
-function buildMasterStrip(ctx,st){const s=masterStripOf(st),input=ctx.createGain(),glue=ctx.createDynamicsCompressor(),tape=ctx.createWaveShaper(),air=ctx.createBiquadFilter(),pre=ctx.createGain(),clip=ctx.createWaveShaper(),post=ctx.createGain(),output=ctx.createGain();
+function buildMasterStrip(/** @type {BaseAudioContext} */ ctx,/** @type {import('../ts/multitrack/multitrack').MultitrackMasterStrip} */ st){const s=masterStripOf(st),input=ctx.createGain(),glue=ctx.createDynamicsCompressor(),tape=ctx.createWaveShaper(),air=ctx.createBiquadFilter(),pre=ctx.createGain(),clip=ctx.createWaveShaper(),post=ctx.createGain(),output=ctx.createGain();
  air.type='highshelf';air.frequency.value=9000;tape.oversample='4x';clip.oversample='4x';pre.gain.value=.25;post.gain.value=4;
  /* the Web Audio compressor adds its own make-up gain: Glue needs none; a compressor is NOT used as the limiter (its make-up made it louder, not safe) */
  input.connect(glue);glue.connect(tape);tape.connect(air);air.connect(pre);pre.connect(clip);clip.connect(post);post.connect(output);
- const set=(st2,now=ctx.currentTime)=>{const v=masterStripOf(st2),at=(prm,x)=>prm.setTargetAtTime(x,now,.03);
+ const set=(st2,now=ctx.currentTime)=>{const v=masterStripOf(st2),at=(/** @type {AudioParam} */ prm,x)=>prm.setTargetAtTime(x,now,.03);
   at(glue.threshold,-4-v.glue*22);at(glue.ratio,1+v.glue*3);at(glue.knee,12);glue.attack.value=.03;glue.release.value=.28;
   tape.curve=tapeCurve(v.tape);at(air.gain,v.air);clip.curve=limitCurve(v.ceil)};
  set(s);return {input,output,set,sig:()=>'on',dispose(){for(const n of [input,glue,tape,air,pre,clip,post,output])try{n.disconnect()}catch{}}}}
-function reverbIR(ctx,size){const sr=ctx.sampleRate,n=Math.max(64,Math.round(clamp(size,.2,8)*sr)),buf=ctx.createBuffer(2,n,sr);
+function reverbIR(/** @type {BaseAudioContext} */ ctx,size){const sr=ctx.sampleRate,n=Math.max(64,Math.round(clamp(size,.2,8)*sr)),buf=ctx.createBuffer(2,n,sr);
  for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);let seed=(0x9e3779b9^(ch*0x85ebca6b)^n)>>>0,lp=0,energy=0;const pre=Math.round(.012*sr);
   for(let i=pre;i<n;i++){seed=(seed+0x6d2b79f5)>>>0;let x=Math.imul(seed^(seed>>>15),1|seed);x=(x+Math.imul(x^(x>>>7),61|x))^x;const w=(((x^(x>>>14))>>>0)/4294967296)*2-1;
    const u=(i-pre)/(n-pre),k=.25+.7*u;lp+=(w-lp)*(1-k);const v=lp*Math.pow(1-u,2)*Math.exp(-3.2*u);d[i]=v;energy+=v*v}
@@ -342,14 +349,14 @@ function reverbIR(ctx,size){const sr=ctx.sampleRate,n=Math.max(64,Math.round(cla
  if(typeof globalThis.__xenSealAudioBuffer==='function')globalThis.__xenSealAudioBuffer(buf,1);
  return buf}
 const echoTime=(f,spb)=>clamp(f.echoBeats*spb,.005,4);
-function fxTailSec(project){let tail=0;const any=project.tracks.some(t=>t.solo),spb=60/project.bpm;
+function fxTailSec(/** @type {Xen.MultitrackProject} */ project){let tail=0;const any=project.tracks.some(t=>t.solo),spb=60/project.bpm;
  for(const t of project.tracks){if(t.mute||(any&&!t.solo)||!(t.volume>0)||isFrozen(project,t))continue;const f=fxEff(t),sh=fxShape(f);
   if(sh.includes('e')){const fb=clamp(f.echoFb,0,.92);tail=Math.max(tail,echoTime(f,spb)*(fb>0?Math.min(40,Math.ceil(Math.log(.001)/Math.log(fb))):1))}
   if(sh.includes('r'))tail=Math.max(tail,clamp(num(project.master.reverbSize,2.2),.2,8))
   if(sh.includes('p'))tail=Math.max(tail,6);/* Psy Lab spiral echo / space cloud */
   if(sh.includes('s')){const fb=spiralOf(project.master.spiral).feedback;tail=Math.max(tail,.31*(fb>0?Math.min(40,Math.ceil(Math.log(.001)/Math.log(fb))):1)+.5)}}
  return Math.min(12,tail)}
-function buildTrackFx(ctx,f,spb,out,master,getReverb,getSpiral,getPsy){
+function buildTrackFx(/** @type {BaseAudioContext} */ ctx,f,spb,/** @type {AudioNode} */ out,/** @type {GainNode} */ master,getReverb,getSpiral,getPsy){
  const shape=fxShape(f),nodes=[];let tail=out,hp=null,lp=null,ws=null,post=null,dl=null,fb=null,wet=null,send=null,ssend=null,psend=null;const add=n=>{tail.connect(n);nodes.push(n);tail=n;return n};
  if(shape.includes('h')){hp=add(ctx.createBiquadFilter());hp.type='highpass';hp.Q.value=.707;hp.frequency.value=f.lowCut}
  if(shape.includes('l')){lp=add(ctx.createBiquadFilter());lp.type='lowpass';lp.Q.value=.707;lp.frequency.value=f.highCut}
@@ -368,7 +375,7 @@ function buildTrackFx(ctx,f,spb,out,master,getReverb,getSpiral,getPsy){
    if(!skip.lowCut)hp?.frequency.setTargetAtTime(g.lowCut,now,.02);if(!skip.highCut)lp?.frequency.setTargetAtTime(g.highCut,now,.02);
    if(ws&&g.drive!==drive){drive=g.drive;ws.curve=driveCurve(drive);post.gain.setTargetAtTime(driveMakeup(drive),now,.02)}
    if(ssend)ssend.gain.setTargetAtTime(g.spiral,now,.02);if(psend)psend.gain.setTargetAtTime(g.psy,now,.02);
-   if(dl){dl.delayTime.setTargetAtTime(echoTime(g,spb2),now,.05);fb.gain.setTargetAtTime(clamp(g.echoFb,0,.92),now,.02);if(!skip.echoMix)wet.gain.setTargetAtTime(g.echoMix,now,.02)}
+   if(dl){dl.delayTime.setTargetAtTime(echoTime(g,spb2),now,.05);/** @type {GainNode} */ (fb).gain.setTargetAtTime(clamp(g.echoFb,0,.92),now,.02);if(!skip.echoMix)/** @type {GainNode} */ (wet).gain.setTargetAtTime(g.echoMix,now,.02)}
    if(!skip.reverb)send?.gain.setTargetAtTime(g.reverb,now,.02)},
   dispose(){try{tail.disconnect()}catch{}for(const n of nodes){try{n.disconnect()}catch{}}}}}
 /* ---------- ROOM4-14 · recording from an audio input (microphone / line in) straight onto a track ----------
@@ -391,17 +398,19 @@ function recSlice(cap,t0,latencyMs){const sr=cap.sampleRate,start=Math.round(t0*
  return cap.channels.map(c=>{if(start>=0)return c.slice(start);const o=new Float32Array(Math.max(0,n-start));o.set(c,-start);return o})}
 /* ---------- live engine (hot only while playing) ---------- */
 class Engine{
- constructor(){this.ctx=null;this.playing=false;this.voices=new Set();this.chains=new Map();this.timer=null;this.keys=new Set();this.segs=[];this.segSerial=0;this.project=null;this.lib=new Map();this.master=null;this.meter=null;this.sigs=new Map()}
+ constructor(){/** Set by start(), like `master`. @type {AudioContext} */ this.ctx=/** @type {any} */ (null);this.playing=false;this.voices=new Set();this.chains=new Map();this.timer=null;this.keys=new Set();this.segs=[];this.segSerial=0;/** Set by start(), before anything reads it. @type {Xen.MultitrackProject} */ this.project=/** @type {any} */ (null);this.lib=new Map();/** @type {GainNode} */ this.master=/** @type {any} */ (null);this.meter=null;this.sigs=new Map();this.metro=false;this.countIn=false;
+  /** How far each automation lane is already scheduled, per track and parameter. @type {Map<string, { seg: number; beat: number }>} */
+  this.autoPos=new Map()}
  spb(){return 60/this.project.bpm}
- gainFor(t){const any=this.project.tracks.some(x=>x.solo);return (t.mute||(any&&!t.solo))?0:t.volume}
- sigOf(t,c){return t.id+'|'+c.materialId+'|'+c.startBeat+'|'+c.inBeat+'|'+clipLen(c,this.lib,this.project.bpm)+'|'+c.gain+'|'+c.fadeIn+(c.fadeInShape||'')+'|'+c.fadeOut+(c.fadeOutShape||'')+'|'+c.muted+'|'+c.fit+'|'+(c.sourceBpm||0)+'|'+(c.stretch||1)+'|'+(c.warp||'')+'|'+pitchCentsOf(c,t)+'|'+this.vkey(t,c)+'|'+fxShape(fxOf(t))+(isFrozen(this.project,t)?'|z':'')}
- vkey(t,c){const e=this.lib.get(c.materialId),au=e?audio.get(e.id):null;return au?.status==='ready'?voiceSource(c,t,e,au.buffer,this.project.bpm).key:''}
- chainFor(t){let ch=this.chains.get(t.id);if(ch)return ch;const ctx=this.ctx,input=ctx.createGain(),gain=ctx.createGain();gain.gain.value=this.gainFor(t);
+ gainFor(/** @type {Xen.MultitrackTrack} */ t){const any=this.project.tracks.some(x=>x.solo);return (t.mute||(any&&!t.solo))?0:t.volume}
+ sigOf(/** @type {Xen.MultitrackTrack} */ t,/** @type {Xen.MultitrackClip} */ c){return t.id+'|'+c.materialId+'|'+c.startBeat+'|'+c.inBeat+'|'+clipLen(c,this.lib,this.project.bpm)+'|'+c.gain+'|'+c.fadeIn+(c.fadeInShape||'')+'|'+c.fadeOut+(c.fadeOutShape||'')+'|'+c.muted+'|'+c.fit+'|'+(c.sourceBpm||0)+'|'+(c.stretch||1)+'|'+(c.warp||'')+'|'+pitchCentsOf(c,t)+'|'+this.vkey(t,c)+'|'+fxShape(fxOf(t))+(isFrozen(this.project,t)?'|z':'')}
+ vkey(/** @type {Xen.MultitrackTrack} */ t,/** @type {Xen.MultitrackClip} */ c){const e=this.lib.get(c.materialId),au=e?audio.get(e.id):null;return au?.status==='ready'?voiceSource(c,t,e,au.buffer,this.project.bpm).key:''}
+ chainFor(/** @type {Xen.MultitrackTrack} */ t){let ch=this.chains.get(t.id);if(ch)return ch;const ctx=this.ctx,input=ctx.createGain(),gain=ctx.createGain();gain.gain.value=this.gainFor(t);
   let src=input,ag=null;if(hasAuto(t,'volume')){ag=ctx.createGain();ag.gain.value=1;input.connect(ag);src=ag}
   let fx=null;const chain=__xenMaterialLaneChain(ctx,{source:src,gain,panValue:t.pan,eqKey:__XenEQ.keyFor('arrangement',t.id),route:out=>{fx=buildTrackFx(ctx,fxEff(t),this.spb(),out,this.master,()=>this.reverbIn(),()=>this.spiralIn(),()=>this.psyIn())}});
   ch={input,ag,gain,pan:chain.pan,eq:chain.eq,output:chain.output,fx,tap:this.tap(chain.output),sig:chainSig(t),asig:JSON.stringify(t.auto||null)};this.chains.set(t.id,ch);return ch}
  /* MTW-02 meters: taps only (a fan-out after fader, pan and EQ; left and right apart, so a panned track reads right). They exist while playing, are not in the signal path and never in the export. */
- tap(node){const ctx=this.ctx;if(typeof ctx.createChannelSplitter!=='function'||typeof ctx.createAnalyser!=='function')return null;const sp=ctx.createChannelSplitter(2),a=ctx.createAnalyser(),b=ctx.createAnalyser();a.fftSize=b.fftSize=1024;node.connect(sp);sp.connect(a,0);sp.connect(b,1);return {sp,a,b,buf:new Float32Array(1024)}}
+ tap(/** @type {GainNode} */ node){const ctx=this.ctx;if(typeof ctx.createChannelSplitter!=='function'||typeof ctx.createAnalyser!=='function')return null;const sp=ctx.createChannelSplitter(2),a=ctx.createAnalyser(),b=ctx.createAnalyser();a.fftSize=b.fftSize=1024;node.connect(sp);sp.connect(a,0);sp.connect(b,1);return {sp,a,b,buf:new Float32Array(1024)}}
  untap(m){if(!m)return;for(const n of [m.sp,m.a,m.b]){try{n.disconnect()}catch{}}}
  peakOf(m){if(!m)return 0;let p=0;const d=m.buf;for(const an of [m.a,m.b]){an.getFloatTimeDomainData(d);for(let i=0;i<d.length;i++){const v=d[i]<0?-d[i]:d[i];if(v>p)p=v}}return p}
  trackLevel(id){return this.peakOf(this.chains.get(id)?.tap)}
@@ -409,7 +418,7 @@ class Engine{
  /* automation: exact linear ramps per scheduling window (no setTargetAtTime on automated parameters: they never mix, which Firefox does not like) */
  scheduleAuto(s,now,horizon,spb){const tOf=b=>s.t+(b-s.a)*spb,cur=Math.max(s.a,s.a+(now-s.t)/spb),end=Math.min(s.b,s.a+(horizon-s.t)/spb);
   for(const t of this.project.tracks){const au=t.auto;if(!au||isFrozen(this.project,t))continue;const ch=this.chains.get(t.id);if(!ch)continue;
-   for(const name of Object.keys(au)){const pts=au[name],sp=AUTO[name],prm=sp&&this.autoParam(ch,name);if(!prm||!pts.length)continue;const key='a|'+t.id+'|'+name,rec=this.autoPos.get(key),first=!rec||rec.seg!==s.i,from=first?cur:rec.beat;
+   for(const name of Object.keys(au)){const pts=au[name],sp=AUTO[name],/** @type {AudioParam} */ prm=sp&&this.autoParam(ch,name);if(!prm||!pts.length)continue;const key='a|'+t.id+'|'+name,rec=this.autoPos.get(key),first=!rec||rec.seg!==s.i,from=first?cur:rec.beat;
     if(!(end>from+1e-6))continue;if(first){prm.cancelScheduledValues(Math.max(now,tOf(from)));prm.setValueAtTime(autoValue(pts,sp,from),Math.max(now,tOf(from)))}
     for(const e of autoEvents(pts,sp,from,end))prm.linearRampToValueAtTime(e.v,tOf(e.b));this.autoPos.set(key,{seg:s.i,beat:end})}}}
 
@@ -418,9 +427,9 @@ class Engine{
  reverbIn(){if(this.rev)return this.rev.input;const ctx=this.ctx,input=ctx.createGain(),conv=ctx.createConvolver();conv.buffer=reverbIR(ctx,num(this.project.master.reverbSize,2.2));input.connect(conv);conv.connect(this.master);this.rev={input,conv,size:num(this.project.master.reverbSize,2.2)};return input}
  dropChain(id){const ch=this.chains.get(id);if(!ch)return;this.chains.delete(id);const now=this.ctx.currentTime;ch.gain.gain.setTargetAtTime(0,now,.01);
   setTimeout(()=>{try{ch.input.disconnect();ch.output.disconnect()}catch{}this.untap(ch.tap);try{ch.fx?.dispose()}catch{}try{ch.eq?.dispose?.()}catch{}},120)}
- async play(project,fromBeat,lib){this.stop();this.project=project;this.lib=lib;const bridge=__xenMultitrackBridge.current;
+ async play(/** @type {Xen.MultitrackProject} */ project,fromBeat,lib){this.stop();this.project=project;this.lib=lib;const bridge=/** @type {any} */ (__xenMultitrackBridge.current);
   if(!bridge)throw Error('Audio bridge is not ready yet; open the Live Room once and come back.');
-  const ctx=await bridge.ensureAudioReady();this.ctx=ctx;
+  const /** @type {AudioContext} */ ctx=await bridge.ensureAudioReady();this.ctx=ctx;
   const used=new Set();for(const t of project.tracks)for(const c of t.clips)used.add(c.materialId);
   await Promise.all([...used].map(id=>requestAudio(lib.get(id))?.promise));await prepareVariants(project,lib,true);
   this.master=ctx.createGain();this.master.gain.value=project.master.volume;
@@ -435,7 +444,7 @@ class Engine{
   this.autoPos=new Map();this.segs=[{i:++this.segSerial,a:from,b:L.on&&from<L.end?L.end:Infinity,t:t0}];this.playing=true;this.keys.clear();this.sigs=new Map();
   for(const t of project.tracks)for(const c of t.clips)this.sigs.set(c.id,this.sigOf(t,c));
   const tick=()=>{if(!this.playing)return;this.schedule();this.timer=setTimeout(tick,200)};tick()}
- click(t,accent){const ctx=this.ctx;if(!ctx||!this.metroGain||t<ctx.currentTime-.02)return;const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=accent?1600:1000;
+ click(t,accent){const /** @type {AudioContext} */ ctx=this.ctx;if(!ctx||!this.metroGain||t<ctx.currentTime-.02)return;const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=accent?1600:1000;
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(accent?.9:.6,t+.002);g.gain.exponentialRampToValueAtTime(.0008,t+.045);o.connect(g);g.connect(this.metroGain);o.start(t);o.stop(t+.06);o.onended=()=>{try{g.disconnect()}catch{}}}
  extendSegments(horizon){const L=this.project.loop,spb=this.spb();let last=this.segs[this.segs.length-1];
   while(L.on&&last&&Number.isFinite(last.b)&&last.t+(last.b-last.a)*spb<horizon){const next={i:++this.segSerial,a:L.start,b:L.end,t:last.t+(last.b-last.a)*spb};this.segs.push(next);last=next}
@@ -455,7 +464,7 @@ class Engine{
    this.scheduleAuto(s,now,horizon,spb);
    if(this.metro&&this.metroGain){const bpbN=this.project.beatsPerBar;for(let k=Math.ceil(s.a-1e-9);;k++){const tk=s.t+(k-s.a)*spb;if(k>=s.b-1e-9||tk>horizon)break;const key=s.i+'|m'+k;if(this.keys.has(key))continue;this.keys.add(key);if(tk>=now-.01)this.click(tk,Math.abs(k/bpbN-Math.round(k/bpbN))<1e-9)}}}}
  /* Edits while playing: mixer as AudioParam moves; changed/removed clips fade out and are re-planned from now. */
- update(project,lib){if(!this.playing){this.project=project;this.lib=lib;return false}const old=this.project,posBefore=this.position();/* ROOM4-04: read the beat position with the OLD tempo before swapping the project */this.project=project;this.lib=lib;const ctx=this.ctx,now=ctx.currentTime;
+ update(/** @type {Xen.MultitrackProject} */ project,lib){if(!this.playing){this.project=project;this.lib=lib;return false}const old=/** @type {Xen.MultitrackProject} */ (this.project),posBefore=this.position();/* ROOM4-04: read the beat position with the OLD tempo before swapping the project */this.project=project;this.lib=lib;const ctx=this.ctx,now=ctx.currentTime;
   if(old.bpm!==project.bpm||old.loop.on!==project.loop.on||old.loop.start!==project.loop.start||old.loop.end!==project.loop.end||!!old.master.strip?.on!==!!project.master.strip?.on){this.restartBeat=posBefore;return true}
   if(this.strip&&JSON.stringify(old.master.strip)!==JSON.stringify(project.master.strip))this.strip.set(project.master.strip,ctx.currentTime);// caller restarts at the current beat
   this.master.gain.setTargetAtTime(project.master.volume,now,.02);
@@ -466,7 +475,7 @@ class Engine{
   for(const t of project.tracks){const f=fxEff(t);let ch=this.chains.get(t.id);if(ch&&ch.sig!==chainSig(t)){this.dropChain(t.id);ch=null}// another set of effects or a new volume curve: rebuild this track (its clips re-plan through their signature)
    ch=ch||this.chainFor(t);const skip={};for(const k of Object.keys(t.auto||{}))skip[k]=true;
    const asig=JSON.stringify(t.auto||null);if(ch.asig!==asig){const old=ch.asig&&ch.asig!=='null'?Object.keys(JSON.parse(ch.asig)):[];ch.asig=asig;
-    for(const name of new Set([...old,...Object.keys(t.auto||{})])){const prm=this.autoParam(ch,name);if(prm){prm.cancelScheduledValues(now);if(!skip[name])prm.setValueAtTime(name==='volume'?1:name==='pan'?t.pan:name==='reverb'?f.reverb:name==='echoMix'?f.echoMix:name==='lowCut'?f.lowCut:f.highCut,now)}}
+    for(const name of new Set([...old,...Object.keys(t.auto||{})])){const /** @type {AudioParam} */ prm=this.autoParam(ch,name);if(prm){prm.cancelScheduledValues(now);if(!skip[name])prm.setValueAtTime(name==='volume'?1:name==='pan'?t.pan:name==='reverb'?f.reverb:name==='echoMix'?f.echoMix:name==='lowCut'?f.lowCut:f.highCut,now)}}
     for(const k of [...this.autoPos.keys()])if(k.startsWith('a|'+t.id+'|'))this.autoPos.delete(k)}
    ch.gain.gain.setTargetAtTime(this.gainFor(t),now,.02);if(!skip.pan)ch.pan?.pan.setTargetAtTime(t.pan,now,.02);ch.fx?.set(f,this.spb(),now,skip)}
   for(const id of [...this.chains.keys()])if(!project.tracks.some(t=>t.id===id))this.dropChain(id);
@@ -504,7 +513,7 @@ class Engine{
   return s?Math.max(s.a,s.a+(now-s.t)/spb):null;
  }
  level(){return this.peakOf(this.meter)}
- stop(){this.playing=false;this._vclk=null;this._vclkAnchor=0;this._vclkSeg=null;clearTimeout(this.timer);this.timer=null;const ctx=this.ctx;
+ stop(){this.playing=false;this._vclk=null;this._vclkAnchor=0;this._vclkSeg=null;clearTimeout(this.timer??undefined);this.timer=null;const ctx=this.ctx;
   if(ctx){const now=ctx.currentTime;for(const v of this.voices){try{v.g.gain.cancelScheduledValues(now);v.g.gain.setTargetAtTime(0,now,.008);v.src.stop(now+.06)}catch{}}}this.voices.clear();
   const chains=[...this.chains.values()],master=this.master,meter=this.meter,rev=this.rev,mg=this.metroGain,strip=this.strip,spi=this.spi,psyb=this.psyb;this.metroGain=null;this.strip=null;this.spi=null;this.psyb=null;this.chains.clear();this.master=null;this.meter=null;this.rev=null;
   setTimeout(()=>{for(const c of chains){try{c.input.disconnect();c.output.disconnect()}catch{}this.untap(c.tap);try{c.fx?.dispose()}catch{}try{c.eq?.dispose?.()}catch{}}try{mg?.disconnect()}catch{}try{rev?.input.disconnect();rev?.conv.disconnect()}catch{}try{master?.disconnect()}catch{}try{strip?.dispose()}catch{}try{spi?.dispose()}catch{}try{psyb?.dispose()}catch{}this.untap(meter)},120);this.keys.clear();this.segs=[]}
@@ -512,12 +521,13 @@ class Engine{
 const engine=new Engine();
 /* ---------- mixdown (cold, offline) ---------- */
 /* ROOM4-05: every audible clip inside the range must have decoded audio; otherwise the export would silently omit it. */
-function mixdownMissing(project,lib,fromBeat,toBeat){
+function mixdownMissing(/** @type {Xen.MultitrackProject} */ project,lib,fromBeat,toBeat){
  const out=[],any=project.tracks.some(t=>t.solo);
  for(const t of project.tracks){if(t.mute||(any&&!t.solo)||!(t.volume>0)||isFrozen(project,t))continue;
   for(const c of t.clips){if(c.muted||!(c.gain>0))continue;const e=lib.get(c.materialId),cs=c.startBeat,ce=cs+clipLen(c,lib,project.bpm);if(Math.min(ce,toBeat)<=Math.max(cs,fromBeat))continue;
    const au=e?audio.get(e.id):null;if(!e||!au||au.status!=='ready')out.push({name:String(e?.name||c.materialId).slice(0,40),track:t.name,reason:e?(au?.error||au?.status||''):'material not found in the library'})}}
  return out}
+/** @returns {Promise<any>} a WAV file (`blob`), or `channels` + `sampleRate` with opts.raw */
 async function mixdown(project0,lib,fromBeat,toBeat,format,opts={}){
  /* ROOM4-12: opts.only = render just that track, unity = at neutral volume/pan/master (what a bounce stores: the new track brings its own volume and pan), raw = PCM instead of a WAV file */
  const project=opts.only?{...project0,tracks:project0.tracks.filter(t=>t.id===opts.only)}:project0;
@@ -533,11 +543,13 @@ async function mixdown(project0,lib,fromBeat,toBeat,format,opts={}){
  /* MT-MASTER-01: the mixdown runs through the same master strip as listening; stems / unity renders stay raw */
  const mstrip=!opts.unity&&project.master.strip?.on?buildMasterStrip(ctx,project.master.strip):null;if(mstrip){master.connect(mstrip.input);mstrip.output.connect(ctx.destination)}else master.connect(ctx.destination);const any=!opts.unity&&project.tracks.some(t=>t.solo);
  /* ROOM4-05: same lane chain as live play (gain -> pan -> track EQ), so the export matches what is heard. */
- const lanes=[];let revIn=null,spiBus=null,psyBus=null;const getSpiral=()=>{if(!spiBus)spiBus=buildSpiralBus(ctx,project.master.spiral,master);return spiBus.input};const getPsy=()=>{if(!psyBus)psyBus=buildPsyBus(ctx,project.master.psy,master);return psyBus.input};const getReverb=()=>{if(revIn)return revIn;revIn=ctx.createGain();const conv=ctx.createConvolver();conv.buffer=reverbIR(ctx,num(project.master.reverbSize,2.2));revIn.connect(conv);conv.connect(master);return revIn};
+ const lanes=[];let revIn=null,spiBus=null,/** @type {any} */ psyBus=null;const getSpiral=()=>{if(!spiBus)spiBus=buildSpiralBus(ctx,project.master.spiral,master);return spiBus.input};const getPsy=()=>{if(!psyBus)psyBus=buildPsyBus(ctx,project.master.psy,master);return psyBus.input};const getReverb=()=>{if(revIn)return revIn;revIn=ctx.createGain();const conv=ctx.createConvolver();conv.buffer=reverbIR(ctx,num(project.master.reverbSize,2.2));revIn.connect(conv);conv.connect(master);return revIn};
  for(const t of project.tracks){if(isFrozen(project,t))continue;const g=ctx.createGain(),input=ctx.createGain();g.gain.value=opts.unity?1:(t.mute||(any&&!t.solo))?0:t.volume;
   let src=input,ag=null;if(hasAuto(t,'volume')){ag=ctx.createGain();ag.gain.value=1;input.connect(ag);src=ag}
+  /** @type {{ shape: string; params: { hp: any; lp: any; send: any; wet: any; }; set(g: any, spb2: any, now: any, skip: any): void; dispose(): void; } | null} */
   let fxo=null;const lane=__xenMaterialLaneChain(ctx,{source:src,gain:g,panValue:opts.unity?0:t.pan,eqKey:__XenEQ.keyFor('arrangement',t.id),route:out=>{fxo=buildTrackFx(ctx,fxEff(t),spb,out,master,getReverb,getSpiral,getPsy)}});lanes.push(lane);
-  for(const name of Object.keys(t.auto||{})){const pts=t.auto[name],sp=AUTO[name],prm=name==='volume'?ag?.gain:name==='pan'?lane.pan?.pan:name==='reverb'?fxo?.params.send:name==='echoMix'?fxo?.params.wet:name==='lowCut'?fxo?.params.hp:fxo?.params.lp;if(!prm||!pts.length||!sp)continue;
+  const fx=/** @type {ReturnType<typeof buildTrackFx> | null} */ (fxo);
+  for(const name of Object.keys(t.auto||{})){const pts=t.auto[name],sp=AUTO[name],/** @type {AudioParam} */ prm=name==='volume'?ag?.gain:name==='pan'?lane.pan?.pan:name==='reverb'?fx?.params.send:name==='echoMix'?fx?.params.wet:name==='lowCut'?fx?.params.hp:fx?.params.lp;if(!prm||!pts.length||!sp)continue;
    prm.setValueAtTime(autoValue(pts,sp,fromBeat),0);for(const e of autoEvents(pts,sp,fromBeat,toBeat))prm.linearRampToValueAtTime(e.v,(e.b-fromBeat)*spb)}
   for(const c of t.clips){const e=lib.get(c.materialId),au=e?audio.get(e.id):null;if(!au||au.status!=='ready')continue;const cs=c.startBeat,ce=cs+clipLen(c,lib,project.bpm);
    const pa=Math.max(cs,fromBeat),pb=Math.min(ce,toBeat);if(pb<=pa)continue;planVoice(ctx,input,c,e,au.buffer,pa,pb,(pa-fromBeat)*spb,(pb-fromBeat)*spb,spb,pa===cs,pb===ce,t)}}
@@ -554,16 +566,18 @@ async function mixdown(project0,lib,fromBeat,toBeat,format,opts={}){
    finish = {lufs:target} brings the mix to the loudness target with one gain; only when the true peak would pass the ceiling (-1 dBTP) the limiter takes the peaks,
    and a last trim keeps the true peak at the ceiling. The report says what was measured before and what was reached. finish = null only measures. */
 const FINISH=Object.freeze({'':null,'lufs-14':{lufs:-14,label:'-14 LUFS'},'lufs-16':{lufs:-16,label:'-16 LUFS'},'lufs-23':{lufs:-23,label:'-23 LUFS'}});
-async function finishMix(channels,sr,finish){const core=globalThis.__XenWaveCoreW01,before=core.loudness(channels,sr);
+async function finishMix(/** @type {Float32Array[]} */ channels,sr,finish){const core=/** @type {import('../ts/wave/wave').WaveCoreApi} */ (globalThis.__XenWaveCoreW01),before=core.loudness(channels,sr);
  if(!finish||!Number.isFinite(before.integrated))return {channels,before,after:before,gainDb:0,limited:false};
- const ceiling=-1,scale=(list,db)=>{const k=Math.pow(10,db/20);return list.map(c=>{const o=new Float32Array(c.length);for(let i=0;i<c.length;i++)o[i]=c[i]*k;return o})};
+ const ceiling=-1,scale=(/** @type {Float32Array[]} */ list,db)=>{const k=Math.pow(10,db/20);return list.map(c=>{const o=new Float32Array(c.length);for(let i=0;i<c.length;i++)o[i]=c[i]*k;return o})};
  const gainDb=finish.lufs-before.integrated;let work=scale(channels,gainDb),limited=false,after=null;
  if(before.truePeakDb+gainDb>ceiling){const dsp=globalThis.__XenWaveDSPW01,n=work[0].length;if(!dsp?.render)throw Error('The limiter of the Wave Editor is not available.');
   const r=await dsp.render({sampleRate:sr,channels:work,range:{start:0,end:n},tailMode:'truncate',nodes:[{id:'mt-limit',type:'limiter',enabled:true,version:1,channels:'all',targetRange:{start:0,end:n},automation:{},params:{ceilingDb:ceiling-.3,releaseMs:120,lookaheadMs:5}}]});
-  work=r.channels;limited=true;after=core.loudness(work,sr);if(after.truePeakDb>ceiling){work=scale(work,ceiling-after.truePeakDb);after=null}}
+  work=/** @type {Float32Array[]} */ (r.channels);limited=true;after=core.loudness(work,sr);if(after.truePeakDb>ceiling){work=scale(work,ceiling-after.truePeakDb);after=null}}
  after=after||core.loudness(work,sr);return {channels:work,before,after,gainDb,limited,target:finish.lufs}}
 const fmtDb=(v,unit)=>Number.isFinite(v)?v.toFixed(1)+' '+unit:'silent';
 /* MTW-01: all stems in ONE file: a store-only ZIP (WAV does not shrink, so no compression code is needed) */
+/** CRC table, built once. @type {Uint32Array | null} */
+zipStore.t=null;
 function zipStore(files){let crcT=zipStore.t;if(!crcT){crcT=zipStore.t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;crcT[i]=c>>>0}}
  const enc=new TextEncoder(),now=new Date(),dt=((now.getFullYear()-1980)<<9|(now.getMonth()+1)<<5|now.getDate()),tm=(now.getHours()<<11|now.getMinutes()<<5|now.getSeconds()>>1),parts=[],central=[];let at=0;
  for(const f of files){const name=enc.encode(f.name),data=f.bytes instanceof Uint8Array?f.bytes:new Uint8Array(f.bytes);let c=0xffffffff;for(let i=0;i<data.length;i++)c=crcT[(c^data[i])&255]^(c>>>8);c=(c^0xffffffff)>>>0;
@@ -659,7 +673,7 @@ const gainDb=v=>v>0?(v>=1?'+':'')+(20*Math.log10(v)).toFixed(1)+' dB':'−∞ dB
 const fmtPos=(beat,bpb)=>{const bar=Math.floor(beat/bpb+1e-9)+1,b=beat-(bar-1)*bpb;return bar+'.'+(Math.round(b*100)/100+1)};
 let clipboard=null;
 function ClipWave({peaks,inBeat,len,mb,ppb,color,rev,fi,fo,fis,fos}){const ref=P.useRef(null);
- P.useEffect(()=>{const cv=ref.current;if(!cv||!peaks)return;const w=Math.max(1,Math.min(4096,Math.round(len*ppb))),h=48;cv.width=w;cv.height=h;const g=cv.getContext('2d');g.clearRect(0,0,w,h);g.fillStyle=color;
+ P.useEffect(()=>{const cv=ref.current;if(!cv||!peaks)return;const w=Math.max(1,Math.min(4096,Math.round(len*ppb))),h=48;cv.width=w;cv.height=h;const /** @type {CanvasRenderingContext2D} */ g=cv.getContext('2d');g.clearRect(0,0,w,h);g.fillStyle=color;
   const fg=fi>0||fo>0?fadeGeo({fadeIn:fi,fadeOut:fo,fadeInShape:fis,fadeOutShape:fos},len):null;/* MTW-02: the picture follows the fades */
   const n=peaks.length;for(let x=0;x<w;x++){const beat=inBeat+(x/w)*len,f0=((beat/mb)%1+1)%1,f=rev?1-f0:f0,v=(peaks[Math.max(0,Math.min(n-1,Math.floor(f*n)))]||0)*(fg?fadeLevel(fg,len,(x+.5)/w*len):1),y=Math.max(1,v*h*.95);g.fillRect(x,(h-y)/2,1,y)}
   if(fg){g.strokeStyle='rgba(255,255,255,.75)';g.lineWidth=1.25;const line=(a,b)=>{g.beginPath();const x0=a/len*w,x1=b/len*w,steps=Math.max(2,Math.min(64,Math.round(x1-x0)));for(let k=0;k<=steps;k++){const xb=a+(b-a)*k/steps,X=xb/len*w,Y=h-1-fadeLevel(fg,len,xb)*(h-2);k?g.lineTo(X,Y):g.moveTo(X,Y)}g.stroke()};if(fg.FI>0)line(0,fg.FI);if(fg.FO>0)line(len-fg.FO,len)}},[peaks,inBeat,len,mb,ppb,color,rev,fi,fo,fis,fos]);
@@ -667,7 +681,7 @@ function ClipWave({peaks,inBeat,len,mb,ppb,color,rev,fi,fo,fis,fos}){const ref=P
 /* MT-SONGPARTS-01: three levels in one clip – the clip colour on top (name band), the song parts in the middle (letters), their sections
    at the bottom (C1, C2 … in their own shades). Clip beats -> seconds of the audio exactly as the waveform maps them (cycle, in-point, reverse). */
 /* clip beats of every part / section: [x0, x1) from the clip start, one entry per loop pass of the material */
-function songPartsInClip(sp,inBeat,len,mb,a,nat,rev){const out={parts:[],secs:[]};if(!sp?.parts?.length||!(len>0)||!(mb>0)||!(nat>0))return out;
+function songPartsInClip(sp,inBeat,len,mb,a,nat,rev){const out={parts:/** @type {{ key: string; x0: number; x1: number; l: any; n: any; c: any; k: any; }[]} */ ([]),secs:/** @type {any[]} */ ([])};if(!sp?.parts?.length||!(len>0)||!(mb>0)||!(nat>0))return out;
  const k0=Math.floor(inBeat/mb),k1=Math.ceil((inBeat+len)/mb);
  const place=(q,k)=>{let fs=(q.s-a)/nat,fe=(q.e-a)/nat;if(fe<=0||fs>=1)return null;fs=Math.max(0,fs);fe=Math.min(1,fe);if(rev){const x=1-fe;fe=1-fs;fs=x}
   const x0=Math.max(0,k*mb-inBeat+fs*mb),x1=Math.min(len,k*mb-inBeat+fe*mb);return x1-x0>Math.max(1e-6,mb*1e-3)?{x0,x1,l:q.l,n:q.n,c:q.c,k}:null};/* a rounding crumb of the next loop pass (< 0.1 %) is no part */
@@ -676,16 +690,16 @@ function songPartsInClip(sp,inBeat,len,mb,a,nat,rev){const out={parts:[],secs:[]
  out.parts.sort((x,y)=>x.x0-y.x0);return out}
 /* MT-SONGPARTS-02: the parts as the Wave Editor gets them on "Edit in Wave Editor": seconds of the rendered clip */
 function songPartsForRender(sp,inBeat,len,mb,a,nat,rev,spb){const m=songPartsInClip(sp,inBeat,len,mb,a,nat,rev);if(!m.parts.length)return null;const t=x=>Math.round(x*spb*1000)/1000;
- return {v:1,durationSec:t(len),parts:m.parts.map(p=>({s:t(p.x0),e:t(p.x1),l:p.l,...(p.n?{n:p.n}:{}),c:p.c,subs:(p.subs||[]).map(r=>({s:t(r.x0),e:t(r.x1),l:r.l,...(r.n?{n:r.n}:{}),c:r.c}))}))}}
+ return {v:1,durationSec:t(len),parts:m.parts.map((/** @type {any} */ p)=>({s:t(p.x0),e:t(p.x1),l:p.l,...(p.n?{n:p.n}:{}),c:p.c,subs:(p.subs||[]).map(r=>({s:t(r.x0),e:t(r.x1),l:r.l,...(r.n?{n:r.n}:{}),c:r.c}))}))}}
 function ClipParts({sp,inBeat,len,mb,ppb,a,nat,rev}){
  const m=P.useMemo(()=>songPartsInClip(sp,inBeat,len,mb,a,nat,rev),[sp,inBeat,len,mb,a,nat,rev]);if(!m.parts.length)return null;
  return u.jsxs('div',{className:'sp','aria-hidden':'true','data-xmt-songparts':sp.parts.map(q=>q.l).join(' '),children:[
   ...m.parts.map(b=>{const w=(b.x1-b.x0)*ppb;return u.jsx('span',{className:'spp','data-xmt-part':b.l,title:b.n||b.l,style:{left:b.x0*ppb,width:w,'--pc':b.c},children:w>=14?(b.n&&w>=8*b.n.length?b.n:b.l):null},b.key)}),
   ...m.secs.map(b=>{const w=(b.x1-b.x0)*ppb;return u.jsx('span',{className:'sps','data-xmt-sec':b.l,style:{left:b.x0*ppb,width:w,'--pc':b.c},children:w>=24?(b.n&&w>=7*b.n.length?b.n:b.l):null},b.key)})]})}
 function Menu({menu,close}){const ref=P.useRef(null);
- P.useEffect(()=>{if(!menu)return;const el=ref.current;el?.querySelector('button:not([disabled])')?.focus();
-  const away=e=>{if(!el?.contains(e.target))close()};const key=e=>{if(e.key==='Escape'){e.preventDefault();close()}
-   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const bs=[...el.querySelectorAll('button:not([disabled])')];const i=bs.indexOf(document.activeElement);bs[(i+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length]?.focus()}};
+ P.useEffect(()=>{if(!menu)return;const /** @type {HTMLElement} */ el=ref.current;el?.querySelector('button:not([disabled])')?.focus();
+  const away=e=>{if(!el?.contains(e.target))close()};const key=(/** @type {Xen.KeyInput} */ e)=>{if(e.key==='Escape'){e.preventDefault();close()}
+   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const bs=[...el.querySelectorAll('button:not([disabled])')];const i=bs.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement));bs[(i+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length]?.focus()}};
   setTimeout(()=>document.addEventListener('pointerdown',away,true),0);el?.addEventListener('keydown',key);return()=>{document.removeEventListener('pointerdown',away,true);el?.removeEventListener('keydown',key)}},[menu]);
  if(!menu)return null;const x=Math.min(menu.x,innerWidth-240),y=Math.min(menu.y,innerHeight-28*menu.items.length-16);
  return u.jsx('div',{className:'xmt-menu',role:'menu','aria-label':menu.label,ref,style:{left:Math.max(4,x),top:Math.max(4,y)},children:menu.items.map((it,i)=>it==='-'?u.jsx('hr',{},'s'+i):

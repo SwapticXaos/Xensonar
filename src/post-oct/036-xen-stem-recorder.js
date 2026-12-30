@@ -16,7 +16,9 @@ function __xenStemsWorkletModule(){
       super();
       const op=options.processorOptions||{};
       this.n=Math.max(1,op.stems|0);this.fpc=8192;this.max=op.maxFrames>0?op.maxFrames:Infinity;
-      this.pools=[];this.blocks=[];
+      this.pools=[];
+      /** One open block per stem; null until a buffer comes back. @type {(Float32Array | null | undefined)[]} */
+      this.blocks=[];
       for(let s=0;s<this.n;s++){const a=[];for(let k=0;k<8;k++)a.push(new Float32Array(this.fpc*2));this.blocks.push(a.pop());this.pools.push(a)}
       this.peaks=new Float32Array(this.n);
       this.pos=0;this.running=false;this.start=0;this.end=Infinity;this.captured=0;this.first=-1;this.expected=-1;this.gaps=0;this.missing=0;this.dead=false;
@@ -35,7 +37,7 @@ function __xenStemsWorkletModule(){
     }
     emit(){
       if(!this.pos)return true;
-      for(let s=0;s<this.n;s++){const d=this.blocks[s].buffer;this.port.postMessage({kind:'chunk',stem:s,frames:this.pos,data:d},[d]);this.blocks[s]=null}
+      for(let s=0;s<this.n;s++){const d=/** @type {Float32Array} */ (this.blocks[s]).buffer;this.port.postMessage({kind:'chunk',stem:s,frames:this.pos,data:d},[d]);this.blocks[s]=null}
       this.pos=0;
       return this.refill();
     }
@@ -59,7 +61,7 @@ function __xenStemsWorkletModule(){
           const inp=inputs[s],L=inp&&inp[0],R=inp&&(inp[1]||inp[0]);
           let l=L?L[i]:0,r=R?R[i]:0;
           if(l!==l)l=0;if(r!==r)r=0;
-          const blk=this.blocks[s];blk[at]=l;blk[at+1]=r;
+          const blk=/** @type {Float32Array} */ (this.blocks[s]);blk[at]=l;blk[at+1]=r;
           const al=l<0?-l:l,ar=r<0?-r:r,pk=al>ar?al:ar;if(pk>this.peaks[s])this.peaks[s]=pk;
         }
         this.pos++;this.captured++;
@@ -135,10 +137,13 @@ const __XenStemRecorder=(()=>{
     const refuse=message=>{emit({phase:'error',message});throw Error(message)};
     const src=source();
     if(!src?.ctx||!src.roleGains)refuse('Start the Live Room audio (Power) before recording stems.');
-    const ctx=src.ctx;if(ctx.state!=='running')refuse('The audio engine is not running.');
+    const /** @type {AudioContext} */ ctx=src.ctx;if(ctx.state!=='running')refuse('The audio engine is not running.');
     const extra=Array.isArray(options.extra)?options.extra:[];
     const mode=(options.mode||setup.mode)==='instruments'?'instruments':'roles';
-    let taps,chosen;
+    /** @type {import('../ts/live/recording').StemTap[]} */
+    let taps;
+    /** @type {any[]} */
+    let chosen;
     if(mode==='roles'){
       const want=Array.isArray(options.roles)?options.roles:setup.roles;chosen=ROLES.filter(r=>want.includes(r.id));
       if(!chosen.length)refuse('Select at least one stem to record.');
@@ -166,6 +171,7 @@ const __XenStemRecorder=(()=>{
       node=new AudioWorkletNode(ctx,'xensonar-stems-pcm-v1',{numberOfInputs:taps.length,numberOfOutputs:0,channelCount:2,channelCountMode:'explicit',channelInterpretation:'speakers',
         processorOptions:{stems:taps.length,maxFrames:Math.round(maxSec*ctx.sampleRate)}});
     }catch(error){for(const s of sinks)await s.discard().catch(()=>{});try{node?.disconnect()}catch{}emit({phase:'error',message:String(error?.message||error)});throw error}
+    /** @type {import('../ts/live/recording').StemRecording} */
     const s=session={ctx,node,taps,sinks,connected,peaks:null,done:null,startedAt:0,bpm:null,name:String(options.name||'').trim()||'xensonar-stems',silent:[],error:null,sent:[],finishing:null,keep:!!options.keep,forTake:!!options.forTake};
     try{const live=Number(__XenMainRoomSessionBridge.liveClock().bpm);s.bpm=live>0?live:null}catch{}
     let doneResolve;s.doneP=new Promise(r=>{doneResolve=r});
@@ -178,8 +184,8 @@ const __XenStemRecorder=(()=>{
       }else if(m.kind==='done'){s.done=m;doneResolve(m);if(state.phase==='recording')finish().catch(()=>{})}
       else if(m.kind==='error'){s.error=s.error||Error(m.message);doneResolve(null);if(state.phase==='recording')finish().catch(()=>{})}
     };
-    const link=(from,to,input)=>{from.connect(to,0,input);connected.push({from,to,input})};
-    if(mode==='roles')taps.forEach((t,i)=>link(t.node,node,i));
+    const link=(/** @type {AudioNode} */ from,/** @type {AudioWorkletNode} */ to,input)=>{from.connect(to,0,input);connected.push({from,to,input})};
+    if(mode==='roles')taps.forEach((t,i)=>link(/** @type {AudioNode} */ (t.node),node,i));
     else{
       const idx=id=>taps.findIndex(t=>t.id===id),kindIdx=new Map();
       for(const t of taps)if(t.part.kind)kindIdx.set(t.part.kind,idx(t.id));

@@ -91,7 +91,7 @@ const __Emilia = (() => {
     let id;do{id='emilia-added-'+(++serial)}while(r.model.nodes.some(n=>n.id===id));
     return modify(r,m=>({nodes:[...m.nodes,{id,label:__NodalOrgans[role].label,role,x:.35+(m.nodes.length%3)*.16,y:.3+(m.nodes.length%2)*.27,ratio:1,cents:0,radius:.32,strength:.8,excitation:.7,pickup:.8,muted:false}]}));
   }
-  const removeNode=(input,id)=>modify(input,m=>m.nodes.length<=1?{}:{nodes:m.nodes.filter(n=>n.id!==id),blockedEdges:m.blockedEdges.filter(e=>!e.includes(id))});
+  const removeNode=(input,id)=>modify(input,(/** @type {Xen.NodalInstrument} */ m)=>m.nodes.length<=1?{}:{nodes:m.nodes.filter(n=>n.id!==id),blockedEdges:m.blockedEdges.filter(e=>!e.includes(id))});
   const changeRole=(input,id,role)=>editNode(input,id,{role});
   const curve=(values,t,fallback=0)=>{if(!values?.length)return fallback;const p=clamp(t,0,1)*(values.length-1),a=Math.floor(p);return values[a]+(values[Math.min(a+1,values.length-1)]-values[a])*(p-a)};
   function carrierTracks(grid,durationSec,pitchRatio=1){
@@ -142,7 +142,7 @@ const __Emilia = (() => {
     trimCache.set(key,trim);if(trimCache.size>36)trimCache.delete(trimCache.keys().next().value);
     return trim;
   }
-  async function renderPCM({tracks,durationSec,instrument:input=snapshot(),sampleRate=48000,onProgress,signal,isCancelled}){
+  async function renderPCM(/** @type {import('../../ts/runtime/job').FieldCompileRequest & { tracks: any[]; durationSec: number }} */ {tracks,durationSec,instrument:input=snapshot(),sampleRate=48000,onProgress,signal,isCancelled}){
     if(!Number.isFinite(durationSec)||durationSec<=0||durationSec>600||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid Emilia render bounds');
     const frames=Math.ceil(durationSec*sampleRate);if(frames>24000000)throw Error('Emilia render is too large. Use a shorter figure or lower sample rate.');
     const recipe=normalized(input),plan=compileEmiliaNetworkColor(recipe.model,recipe.character);
@@ -194,7 +194,7 @@ const __Emilia = (() => {
   }
   let carrierWorker=null,lastTimings=null;
   const lastRenderTimings=()=>lastTimings?{...lastTimings}:null;
-  function snapshotGrid(grid){
+  function snapshotGrid(/** @type {Xen.SpectralGrid} */ grid){
     const width=grid.width,height=grid.height,len=width*height;
     let data;
     if(grid.data instanceof Float32Array&&grid.data.length>=len)data=grid.data.slice(0,len);
@@ -280,7 +280,7 @@ const __Emilia = (() => {
   async function refreshPreview(recipe,state,epoch){
     try{
       if(recipe.model.nodes.every(n=>n.muted))throw Error('Unmute at least one node to preview the sound.');
-      const ctx=state.ctx;
+      const /** @type {AudioContext} */ ctx=state.ctx;
       // Stable harmonic reference without an obligatory 1.8-second note-off.
       // The user may leave it playing while editing. Rendering is coalesced.
       // Only 0.25..1.25 s is used for the loop. Keep 64 post-copy samples
@@ -293,7 +293,7 @@ const __Emilia = (() => {
       }else result=await renderPCM({durationSec:secs,instrument:recipe,sampleRate:ctx.sampleRate,tracks:[track],isCancelled:()=>epoch!==previewEpoch});
       if(epoch!==previewEpoch||preview!==state)return;
       const start=Math.floor(ctx.sampleRate*.25),end=Math.floor(ctx.sampleRate*1.25),length=end-start;
-      const buffer=ctx.createBuffer(2,length,ctx.sampleRate);
+      const /** @type {AudioBuffer} */ buffer=ctx.createBuffer(2,length,ctx.sampleRate);
       const pcmL=buffer.getChannelData(0),pcmR=buffer.getChannelData(1);
       pcmL.set(result.left.subarray(start,end));
       pcmR.set((result.right||result.left).subarray(start,end));

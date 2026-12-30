@@ -3,12 +3,13 @@
 const __XenMetaLabels=Object.freeze({grid:'Fretboard',material:'Material Track',rootFollow:'Root Follow Loop',drum:'Drums',bass:'Bass'});
 function __xenMetaValidateItems(value){return __xenValidateQuickItems(value)}
 /* Visual annotation only: never insert styling into the original library reference. */
-const __xenMetaColorKey=e=>__xenGridKey(e);
+const __xenMetaColorKey=(/** @type {Xen.SessionItem} */ e)=>__xenGridKey(e);
 const __xenMetaHex=c=>typeof c==='string'&&/^#[0-9a-fA-F]{6}$/.test(c)?c.toLowerCase():null;
+/** @param {Xen.SessionItem[]} items @param {any} raw @returns {import('../ts/live/sessionStore').SessionColors} */
 function __xenMetaValidateColors(items,raw){
  if(raw===undefined)return {};
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Invalid session palette.');
- const allowed=new Set(items.map(__xenMetaColorKey)),out={};
+ const allowed=new Set(items.map(__xenMetaColorKey)),/** @type {import('../ts/live/sessionStore').SessionColors} */ out={};
  for(const [key,pair] of Object.entries(raw)){
   if(!allowed.has(key))continue; // A deleted entry cannot leave stray styling behind.
   if(!pair||typeof pair!=='object'||Array.isArray(pair)||Object.keys(pair).some(k=>k!=='border'&&k!=='background'))throw Error('Invalid entry palette.');
@@ -26,23 +27,24 @@ const __XenFactoryStartSounds=Object.freeze({
  waveStarter:'psylab:factory:Barber Spiral',
  keyboard:'nodal:factory:troodle'
 });
+/** @returns {Xen.SongPerformance} */
 function __xenFactorySongPerformance(){return {version:1,entries:[],sources:__xenStarterSourceSettings()};}
 const __XenMainRoomSessionBridge=(()=>{
- let owner=null,starterInitialized=false,starterFrame=null,pendingSongSources=null,defaultsReady=false,bootRestored=false;
+ let /** @type {import('../ts/live/mainRoomBridge').RoomOwner | null} */ owner=null,starterInitialized=false,starterFrame=null,/** @type {Xen.SongSources | null} */ pendingSongSources=null,defaultsReady=false,bootRestored=false;
  const restoreBoot=()=>{
   if(!owner||!defaultsReady||bootRestored)return;
   bootRestored=true;
   try{__XenMetaSessions.restoreBootSources();__XenMetaSessions.startWorkingCopy?.()}catch(error){console.warn('[xensonar][song] Startup instruments could not be restored:',error)}
  };
- const clone=data=>JSON.parse(JSON.stringify(data));
+ const clone=/** @template T @param {T} data @returns {T} */ data=>JSON.parse(JSON.stringify(data));
  // The owner exposes its synchronous parameter ref: Save immediately after a
  // slider change must not read the previous React render's props.
- const params=()=>owner?.getSongParams?.()??owner?.nParamsUI??{};
- const wave=()=>owner?.getSongWave?.()??{preset:owner?.waveSoundPreset??null,enabled:!!owner?.waveSoundEnabled,volume:Number(owner?.waveSoundVolume??0)};
+ const /** @type {() => Partial<Xen.LiveParams>} */ params=()=>owner?.getSongParams?.()??owner?.nParamsUI??{};
+ const /** @type {() => import('../ts/live/mainRoomBridge').RoomWave} */ wave=()=>owner?.getSongWave?.()??{preset:owner?.waveSoundPreset??null,enabled:!!owner?.waveSoundEnabled,volume:Number(owner?.waveSoundVolume??0)};
  const bounded=(v,lo,hi,f)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):f;
  const sourcePanKeys=['particle','wave','keyboard',...Array.from({length:32},(_,i)=>'particle:'+i)];
- const laneDefaults=()=>({bass:{volume:.1,pan:0,pitch:0,att:0},rootFollow:{volume:.22,pan:0,pitch:0,att:0},drum:{volume:.52,pan:0}});
- const safe=value=>{
+ const /** @type {() => import('../ts/live/songPerformance').SongMixer} */ laneDefaults=()=>({bass:{volume:.1,pan:0,pitch:0,att:0},rootFollow:{volume:.22,pan:0,pitch:0,att:0},drum:{volume:.52,pan:0}});
+ const /** @type {(value: any) => Xen.RoomSnapshot | null} */ safe=value=>{
   if(value==null)return null;
   value=__xenMetaUnpackRoomSettings(value);
   if(!value||value.version!==1||!value.nParamsUI||typeof value.nParamsUI!=='object'||Array.isArray(value.nParamsUI))throw Error('Invalid Main Room settings snapshot.');
@@ -50,7 +52,7 @@ const __XenMainRoomSessionBridge=(()=>{
   if(encoded.length>512000)throw Error('Main Room settings exceed the 512 KB session limit.');
   return clone(value);
  };
- return {safe,liveClock(){const p=params();return {bpm:Number(p.quantizeBpm??120),beatsPerBar:Number(p.beatsPerBar??p.timeSignatureNumerator??4)}},activeBassClipId(){const p=params();return p.bassPatternMode==='clip'?p.bassClipId:null},defaultsReady(){defaultsReady=true;restoreBoot()},patch(value){if(!owner)throw Error("Main Room unavailable.");owner.updateNParams(value)},applyGridProfile(entry){if(!owner||typeof owner.updateNParams!=='function'||entry?.kind!=='grid')return false;const p=__xenGridProfile(entry.gridProfile);owner.updateNParams({gridTuning:entry.id,gridMode:__xenGridCompatibleMode(entry.id,p.modeId),manualGridMutedSteps:p.mainMutedDegrees,manualGridStepOffsets:p.mainStepOffsets.length?p.mainStepOffsets:Array.from({length:Kp(entry.id).length},()=>0)});__XenBassGrid.setLiveOverride({instanceId:entry.instanceId||'legacy:'+entry.id,tuningId:entry.id,profile:p});return true;},initializeStarter(){
+ return {safe,liveClock(){const /** @type {any} */ p=params();return {bpm:Number(p.quantizeBpm??120),beatsPerBar:Number(p.beatsPerBar??p.timeSignatureNumerator??4)}},activeBassClipId(){const p=params();return p.bassPatternMode==='clip'?p.bassClipId:null},defaultsReady(){defaultsReady=true;restoreBoot()},patch(value){if(!owner)throw Error("Main Room unavailable.");owner.updateNParams(value)},applyGridProfile(entry){if(!owner||typeof owner.updateNParams!=='function'||entry?.kind!=='grid')return false;const p=__xenGridProfile(entry.gridProfile);owner.updateNParams({gridTuning:entry.id,gridMode:__xenGridCompatibleMode(entry.id,p.modeId),manualGridMutedSteps:p.mainMutedDegrees,manualGridStepOffsets:p.mainStepOffsets.length?p.mainStepOffsets:Array.from({length:Kp(entry.id).length},()=>0)});__XenBassGrid.setLiveOverride({instanceId:entry.instanceId||'legacy:'+entry.id,tuningId:entry.id,profile:p});return true;},initializeStarter(){
    if((typeof __XenMetaSessions!=='undefined'&&__XenMetaSessions.hasWorkingSession?.())||!__XenStarterInstalled||starterInitialized||starterFrame!==null||!owner||!__XenQuick.adapters.has('grid'))return;
    // Wait for the mounting owners' initial React effects to commit, once. The
    // frame reads the latest owner values; a user selection before it wins.
@@ -58,28 +60,30 @@ const __XenMainRoomSessionBridge=(()=>{
     const p=owner.nParamsUI??{};starterInitialized=true;
     if(p.gridTuning==='12edo'&&p.gridMode==='ionian'&&(p.manualGridMutedSteps??[]).join(',')===xF('ionian','12edo').join(',')&&!(p.manualGridStepOffsets??[]).some(x=>x!==0)&&!p.materialLoopActive&&!p.rootFollowLoopActive){
      const entry=__xenStarterPresetRecords().primary.items.find(item=>item.instanceId==='starter-grid-31-harmonic');
-     if(__XenMainRoomSessionBridge.applyGridProfile(entry))__XenQuick.setSelected('grid',entry.instanceId);
+     if(__XenMainRoomSessionBridge.applyGridProfile(entry))__XenQuick.setSelected('grid',/** @type {Xen.SessionItem} */ (entry).instanceId);
     }
    });
-  },attach(props){if(!props)return()=>{};owner=props;__XenMainRoomSessionBridge.initializeStarter();
+  },attach(/** @type {import('../ts/live/mainRoomBridge').RoomOwner} */ props){if(!props)return()=>{};owner=props;__XenMainRoomSessionBridge.initializeStarter();
    if(__xenRestoredWorkspace4?.main){bootRestored=true;const value=__xenRestoredWorkspace4.main;delete __xenRestoredWorkspace4.main;requestAnimationFrame(()=>{try{__XenMainRoomSessionBridge.apply(value);__XenMetaSessions.startWorkingCopy?.();void __xenPackageStation4().consumeRuntime('main').catch(console.error)}catch(error){console.error('[package-station][restore-main]',error)}})}
    if(pendingSongSources){const pending=pendingSongSources;pendingSongSources=null;try{__XenMainRoomSessionBridge.applySongSources(pending)}catch(error){console.warn('[xensonar][song] Pending sources could not be applied:',error);pendingSongSources=pending;}}
    restoreBoot();if(typeof __XenMetaSessions!=='undefined')__XenMetaSessions.scheduleWorkingCopy?.();
    return()=>{if(owner===props)owner=null}},available:()=>!!owner,bootDone:()=>bootRestored&&!!owner,clearPendingSongSources:()=>{pendingSongSources=null},
   startMuted(){if(!owner||typeof owner.updateNParams!=='function')return false;owner.updateNParams({materialLoopActive:false,rootFollowLoopActive:false});return true},
   enableMaterialTrack(){if(!owner||typeof owner.updateNParams!=='function')return false;owner.updateNParams({materialLoopActive:true});return true},
+  /** @returns {Xen.RoomSnapshot} */
   capture(){if(!owner)throw Error('Main Room controls are not currently available.');
    const p=owner;
-   return safe({version:1,nParamsUI:clone(params()),
+   return /** @type {Xen.RoomSnapshot} */ (safe({version:1,nParamsUI:clone(params()),
     wave:clone(wave()),
     eq:__XenEQ.capture(),
     pan:typeof __XenPan!=='undefined'?clone(__XenPan.snapshot()):null,
     octaves:typeof __XenOctaves!=='undefined'?clone(__XenOctaves.snapshot()):null,
-    bassGridSource:typeof __XenBassGrid!=='undefined'?__XenBassGrid.snapshot().source:null});
+    bassGridSource:typeof __XenBassGrid!=='undefined'?__XenBassGrid.snapshot().source:null}));
   },
+  /** @param {Xen.SessionItem[]} items @returns {import('../ts/live/songPerformance').SongMix} */
   captureSongMix(items){
    if(!owner||typeof owner.updateNParams!=='function')throw Error('Song mixer is not available.');
-   const p=params(),pan=__XenPan.snapshot(),attack=__XenAttackLanes.snapshot();
+   const p=/** @type {Xen.LiveParams} */ (params()),pan=__XenPan.snapshot(),attack=__XenAttackLanes.snapshot();
    const allowed=new Set(items.filter(e=>e.kind==='material').map(e=>e.id));
    const primaryId=allowed.has(p.materialLoopId)?p.materialLoopId:null;
    const secondaryIds=__XenMaterialLayers.snapshot().filter(id=>allowed.has(id)&&id!==primaryId).slice(0,Math.max(2,(__XenMaterialLayers.maxVoices?.()??3)-1));
@@ -96,18 +100,18 @@ const __XenMainRoomSessionBridge=(()=>{
      rootFollow:{volume:bounded(p.rootFollowLoopVolume,0,1,.22),pan:pan.rootFollow??0,pitch:__XenRootFollowPitch.snapshot(),att:attack.rootFollow},
      drum:{volume:bounded(p.drumVolume,0,1,.52),pan:bounded(p.drumPan,-1,1,0)}}};
   },
-  applySongMix(cfg,items,roomSettings=null,allowUnloaded=false){
+  applySongMix(/** @type {Xen.SongPerformance | null} */ cfg,/** @type {Xen.SessionItem[]} */ items,/** @type {Xen.RoomSnapshot | null} */ roomSettings=null,allowUnloaded=false){
    if(!owner||typeof owner.updateNParams!=='function')throw Error('Song mixer cannot be restored right now.');
    const legacy=cfg?.version!==2,room=roomSettings?.nParamsUI??{},savedPan=roomSettings?.pan??{};
    const allowed=items.filter(e=>e.kind==='material').map(e=>e.id);
    // Old optional room snapshots contain the true primary level/pan. Old
    // per-ID values cannot identify a primary voice, so never guess one active.
-   const primaryId=legacy?(allowed.includes(room.materialLoopId)?room.materialLoopId:null):cfg.materialPlacement.primaryId;
-   const placement=legacy?{primaryId,secondaryIds:[],primaryMuted:false,enabled:!!primaryId&&!!room.materialLoopActive}:cfg.materialPlacement;
+   const primaryId=legacy?(allowed.includes(/** @type {string} */ (room.materialLoopId))?/** @type {string} */ (room.materialLoopId):null):/** @type {import('../ts/live/songPerformance').FullSongPerformance} */ (cfg).materialPlacement.primaryId;
+   const /** @type {import('../ts/live/songPerformance').MaterialPlacement} */ placement=legacy?{primaryId,secondaryIds:[],primaryMuted:false,enabled:!!primaryId&&!!room.materialLoopActive}:/** @type {import('../ts/live/songPerformance').FullSongPerformance} */ (cfg).materialPlacement;
    const adapter=__XenQuick.adapters?.get('material');
    if(adapter&&!allowUnloaded){const missing=[primaryId,...placement.secondaryIds].filter(Boolean).find(id=>!adapter.entries.some(e=>e.id===id));
     if(missing)throw Error('Song material is unavailable: '+missing+'. Load its sample library and try again.');}
-   const mixer=legacy?laneDefaults():cfg.mixer;
+   const mixer=legacy?laneDefaults():/** @type {import('../ts/live/songPerformance').FullSongPerformance} */ (cfg).mixer;
    if(legacy){
     for(const [lane,key] of [['bass','bassVolume'],['rootFollow','rootFollowLoopVolume'],['drum','drumVolume']]){
      mixer[lane].volume=bounded(room[key],0,1,mixer[lane].volume);
@@ -136,11 +140,13 @@ const __XenMainRoomSessionBridge=(()=>{
   // A song's three performance input surfaces are independent of the optional
   // full Main Room snapshot. No live Wave Starter particles or voices are stored.
   readBassTimbre(){return __xenBassTimbreCapture(params())},
+  /** @returns {Xen.SongSources | null} */
   captureSongSources(){
    if(!owner)return null;
-   const p=params(),pick=re=>Object.fromEntries(Object.entries(p).filter(([k,v])=>re.test(k)&&
+   const p=/** @type {Xen.LiveParams} */ (params()),pick=(/** @type {RegExp} */ re)=>Object.fromEntries(Object.entries(p).filter(([k,v])=>re.test(k)&&
     (v===null||['boolean','number','string'].includes(typeof v)||Array.isArray(v)&&v.length<=64||
      v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length<=64&&Object.values(v).every(Number.isFinite))).map(([k,v])=>[k,clone(v)]));
+   /** @type {Xen.SongSources} */
    const result={samplePlaybackProfiles:__XenLiveSampleProfiles.capture(),particle:pick(/^(particle|agent|nexus.*(Gradient|Volume|Overtone))/i),
     waveStarter:{...pick(/^(wave|waveStarter|waveSound)/i),...wave()},
     keyboard:pick(/^(keyboard|keyHold|keyboardWindow)/i),
@@ -165,7 +171,7 @@ const __XenMainRoomSessionBridge=(()=>{
    if(JSON.stringify(result).length>512000)throw Error('Song input settings exceed 512 KB.');
    return result;
   },
-  applySongSources(value,pitchFallback=null){
+  applySongSources(/** @type {Xen.SongSources | null} */ value,/** @type {Partial<Xen.LiveParams> | null} */ pitchFallback=null){
    if(!value){__XenP36SessionSampleLength.activate(null);__XenLiveSampleProfiles.restore(null);return true;}
    const definitions=typeof __XenSongInstrumentDefinitions!=='undefined'?__XenSongInstrumentDefinitions.normalize(value.definitions):null;
    const entrophon=value.entrophon&&typeof __XenEntrophonSongConfig!=='undefined'?__XenEntrophonSongConfig.normalize(value.entrophon):null;
@@ -195,11 +201,11 @@ const __XenMainRoomSessionBridge=(()=>{
     for(const [key,v] of Object.entries(params))if(JSON.stringify(live[key])!==JSON.stringify(v))changed[key]=v;
     if(Object.keys(changed).length)owner.updateNParams(changed);
     if(value.drone&&Number.isFinite(value.drone.volume)&&typeof owner.setSongDroneVolume==='function'&&
-      value.drone.volume!==owner.getSongDroneVolume?.())owner.setSongDroneVolume(value.drone.volume);
+      value.drone.volume!==owner.getSongDroneVolume?.())owner.setSongDroneVolume(/** @type {number} */ (value.drone.volume));
     if(value.waveStarter){const wave=value.waveStarter;
     if(wave.preset&&typeof owner.setWaveSoundPreset==='function')owner.setWaveSoundPreset(wave.preset);
     if(typeof wave.enabled==='boolean'&&typeof owner.setWaveSoundEnabled==='function')owner.setWaveSoundEnabled(wave.enabled);
-    if(Number.isFinite(wave.volume)&&typeof owner.setWaveSoundVolume==='function')owner.setWaveSoundVolume(wave.volume);
+    if(Number.isFinite(wave.volume)&&typeof owner.setWaveSoundVolume==='function')owner.setWaveSoundVolume(/** @type {number} */ (wave.volume));
    }
    if(value.octaves&&typeof __XenOctaves!=='undefined')for(const lane of ['particle','wave','keyboard'])if(Number.isInteger(value.octaves[lane]))__XenOctaves.set(lane,value.octaves[lane]);
    if(value.pan&&typeof __XenPan!=='undefined')for(const lane of sourcePanKeys)if(Number.isFinite(value.pan[lane]))__XenPan.set(lane,value.pan[lane]);
@@ -221,7 +227,7 @@ const __XenMainRoomSessionBridge=(()=>{
    __XenEQ.restore(cfg.eq||{});
    if(cfg.pan&&typeof __XenPan!=='undefined')for(const [kind,v] of Object.entries(cfg.pan))if(Number.isFinite(v))__XenPan.set(kind,v);
    if(cfg.octaves&&typeof __XenOctaves!=='undefined')for(const lane of ['particle','wave','keyboard'])if(Number.isInteger(cfg.octaves[lane]))__XenOctaves.set(lane,cfg.octaves[lane]);
-   if(['main','bass'].includes(cfg.bassGridSource)&&typeof __XenBassGrid!=='undefined')__XenBassGrid.setSource(cfg.bassGridSource);
+   if(['main','bass'].includes(/** @type {string} */ (cfg.bassGridSource))&&typeof __XenBassGrid!=='undefined')__XenBassGrid.setSource(cfg.bassGridSource);
    return true;
   }
  };
@@ -239,9 +245,10 @@ const __XenStarterDemoIds=Object.freeze([
 ]);
 const __XenStarterDemoSpecs=Object.freeze([
  Object.freeze({id:__XenStarterDemoIds[0],name:'Random Demo · Pattern A',projectId:'builtin-random-demo-preset',pattern:'patternA'}),
- Object.freeze({id:__XenStarterDemoIds[1],name:'31 EDO Mikrotonale Jazz-Komposition',projectId:'builtin-31edo-microtonal-jazz',pattern:'patternA'}),
- Object.freeze({id:__XenStarterDemoIds[2],name:'Barocke Fuge (Just Intonation)',projectId:'builtin-ji-baroque-fugue',pattern:'patternA'})
+ Object.freeze({id:__XenStarterDemoIds[1],name:'31 EDO Microtonal Jazz Composition',projectId:'builtin-31edo-microtonal-jazz',pattern:'patternA'}),
+ Object.freeze({id:__XenStarterDemoIds[2],name:'Baroque Fugue (Just Intonation)',projectId:'builtin-ji-baroque-fugue',pattern:'patternA'})
 ]);
+/** @returns {Xen.SessionItem[]} */
 function __xenStarterDemoReferences(){
  return __XenStarterDemoSpecs.flatMap(({id,name})=>[
   {kind:'material',id,name},
@@ -251,13 +258,13 @@ const __XenStarterDemoLegacyMap=Object.freeze({
  'xensonar-starter-random-demo-b-v1':__XenStarterDemoSpecs[1],
  'xensonar-starter-random-demo-c-v1':__XenStarterDemoSpecs[2]
 });
-function __xenStarterDemoLegacySpec(id){
+function __xenStarterDemoLegacySpec(/** @type {string | null | undefined} */ id){
  return typeof id==='string'&&Object.prototype.hasOwnProperty.call(__XenStarterDemoLegacyMap,id)?__XenStarterDemoLegacyMap[id]:null;
 }
-function __xenStarterDemoIsLegacyItem(item){
+function __xenStarterDemoIsLegacyItem(/** @type {{ kind: string; id: string } | null | undefined} */ item){
  return (item?.kind==='material'||item?.kind==='rootFollow')&&!!__xenStarterDemoLegacySpec(item.id);
 }
-function __xenHasLegacyStarterDemos(row){
+function __xenHasLegacyStarterDemos(/** @type {Partial<import('../ts/live/sessionStore').ActiveSession> | null | undefined} */ row){
  if(!row||typeof row!=='object')return false;
  if(Array.isArray(row.items)&&row.items.some(__xenStarterDemoIsLegacyItem))return true;
  if(Array.isArray(row.songPerformance?.entries)&&row.songPerformance.entries.some(__xenStarterDemoIsLegacyItem))return true;
@@ -269,6 +276,8 @@ function __xenHasLegacyStarterDemos(row){
  }
  return false;
 }
+/** @param {Xen.SessionItem[] | undefined} items @param {import('../ts/live/sessionStore').SessionColors | null | undefined} colors
+ * @param {import('../ts/live/sessionStore').SessionColors | null} fallbackColors @returns {{ items: Xen.SessionItem[]; colors: import('../ts/live/sessionStore').SessionColors | null } | null} */
 function __xenRemapLegacyStarterDemoItems(items,colors,fallbackColors){
  if(!Array.isArray(items)||!items.some(__xenStarterDemoIsLegacyItem))return null;
  const nextColors=colors?{...colors}:null;
@@ -298,6 +307,8 @@ function __xenRemapLegacyStarterDemoItems(items,colors,fallbackColors){
  }
  return {items:nextItems,colors:nextColors};
 }
+/** @template {Partial<import('../ts/live/sessionStore').ActiveSession>} Row
+ * @param {Row} row @param {import('../ts/live/sessionStore').SessionColors | null} fallbackColors @returns {{ row: Row; changed: boolean }} */
 function __xenRemapLegacyStarterDemoRow(row,fallbackColors){
  if(!__xenHasLegacyStarterDemos(row))return {row,changed:false};
  const next=JSON.parse(JSON.stringify(row));
@@ -373,7 +384,7 @@ function __xenRemapLegacyStarterDemoRow(row,fallbackColors){
 /* One demand seam for starter PCM. Metadata installs independently; the late
    renderer attaches after module initialization and never runs on cold boot. */
 const __XenStarterMaterial=(()=>{
- let provider=null,ready=()=>false,task=null,retryValue='material',status=Object.freeze({phase:'idle',error:''});const listeners=new Set();
+ let provider=null,/** @type {(...args: any[]) => any} */ ready=()=>false,task=null,retryValue='material',/** @type {Readonly<{ phase: string; error: string }>} */ status=Object.freeze({phase:'idle',error:''});const listeners=new Set();
  const requested=value=>{const id=typeof value==='string'?value:value?.id;return __XenStarterDemoIds.includes(id)&&(!value?.kind||['material','rootFollow'].includes(value.kind))};
  const pending=()=>{try{return localStorage.getItem(__XenStarterPendingKey)==='pending'}catch{return false}};
  const publish=(phase,error='')=>{status=Object.freeze({phase,error});for(const fn of listeners)fn()};
@@ -401,6 +412,7 @@ const __XenKeyboardHoldStartupDemo=Object.freeze({
  segments:24,bars:1,steps:Object.freeze(Array(24).fill(1)),
  cents:Object.freeze(Array.from({length:4},()=>[0,386,702,1200,702,386]).flat())
 });
+/** @returns {import('../ts/live/songPerformance').StarterSources} */
 function __xenStarterSourceSettings(){
  return {particle:{particleSystem:'ji',churchMode:'ionian',particlePreset:__XenFactoryStartSounds.particle,particleSampleProfileMode:'current_db_v2',
    particleGradientX:'edge_spark',particleGradientY:'warm_center',particleVolume:.165,particleMute:false},
@@ -424,9 +436,10 @@ function __xenStarterGridNames(instanceId){
 function __xenStarterGridCanonicalName(instanceId,name){
  const names=__xenStarterGridNames(instanceId);return names&&name===names[1]?names[0]:name;
 }
-function __xenStarterGridNameMatches(item,standard){
+function __xenStarterGridNameMatches(/** @type {Xen.SessionItem | null | undefined} */ item,/** @type {Xen.SessionItem | undefined} */ standard){
  return item?.name===standard?.name||(item?.kind==='grid'&&item.instanceId===standard?.instanceId&&item.name===__xenStarterGridNames(item.instanceId)?.[1]);
 }
+/** @returns {Record<'primary' | 'secondary', import('../ts/live/sessionStore').StarterSession>} */
 function __xenStarterPresetRecords(){
  const modeMasks={
   '12edo|aeolian':[1,4,6,9,11],
@@ -436,7 +449,7 @@ function __xenStarterPresetRecords(){
   '31edo|harmonic_minor':[1,2,3,4,6,7,9,10,11,12,14,15,16,17,19,20,22,23,24,25,26,27,29,30],
   '31edo|dorian':[1,2,3,4,6,7,9,10,11,12,14,15,16,17,19,20,21,22,24,25,27,28,29,30]
  };
- const profile=(id,name,instanceId,modeId,bassDegrees=null)=>{
+ const profile=(id,name,instanceId,modeId,/** @type {number[] | null} */ bassDegrees=null)=>{
    // Both enabled starters have twelve degrees. Avoid Kp's later bundle TDZ during bootstrap.
    const tuningSteps=bassDegrees?Array.from({length:12},(_,idx)=>idx):[];
    const bassEnabled=Array.isArray(bassDegrees);
@@ -444,7 +457,7 @@ function __xenStarterPresetRecords(){
    const bassConfig=bassEnabled?{...__XenBassGrid.normalize(null),bassUsesGrid:true,
      // Both bass patterns use independent degree selections in the same tuning.
      inheritMainMutes:false,
-     mutedDegrees:tuningSteps.map((_,idx)=>idx).filter(idx=>!wanted.has(idx))}:null;
+     mutedDegrees:tuningSteps.map((_,idx)=>idx).filter(idx=>!wanted?.has(idx))}:null;
    return {kind:'grid',id,name,instanceId,
      gridProfile:{modeId,mainMutedDegrees:[...(modeMasks[id+'|'+modeId]??[])],mainStepOffsets:[],bassEnabled,
        ...(bassConfig?{bassConfig}:{} )}};
@@ -483,7 +496,7 @@ function __xenStarterPresetRecords(){
   ['#e8ab54','#4a1d68'],['#ffb4d5','#115c57'],
   ['#82dbf4','#643016'],['#e2a1ff','#25427b'],
   ['#ffcc70','#4a611f'],['#a6f0a0','#6d294c']];
- const record=(id,name,items,pairs,sounds=false)=>({id,name,items,
+ const record=/** @returns {import('../ts/live/sessionStore').StarterSession} */ (/** @type {string} */ id,/** @type {string} */ name,/** @type {Xen.SessionItem[]} */ items,/** @type {string[][]} */ pairs,sounds=false)=>({id,name,items,
   colors:Object.fromEntries(items.map((item,i)=>[__xenMetaColorKey(item),{border:pairs[i][0],background:pairs[i][1]}])),
   roomSettings:null});
  const primary=record(__XenStarterPrimaryId,'01 · Three Minor Worlds',initial,primaryPairs);
@@ -493,14 +506,14 @@ function __xenStarterPresetRecords(){
 }
 /* Repair only the known P7.38.11 defaults. Identity alone does not establish
    provenance: renamed tiles, copied instances and any authored offset stay put. */
-function __xenStarterLegacyGridProfile(item,standard){
+function __xenStarterLegacyGridProfile(/** @type {Xen.SessionItem | null | undefined} */ item,/** @type {Xen.SessionItem | undefined} */ standard){
  if(item?.kind!=='grid'||!standard||item.id!==standard.id||item.instanceId!==standard.instanceId||!__xenStarterGridNameMatches(item,standard)||!item.gridProfile)return false;
- const p=__xenGridProfile(item.gridProfile),legacyMode=item.instanceId==='starter-grid-ji-harmonic'?'chromatic':standard.gridProfile.modeId;
+ const p=__xenGridProfile(item.gridProfile),legacyMode=item.instanceId==='starter-grid-ji-harmonic'?'chromatic':/** @type {import('../ts/live/quickRack').GridProfile} */ (standard.gridProfile).modeId;
  const legacyMutes=item.instanceId==='starter-grid-ji-harmonic'?[3,5,8,9,10]:[];
  return p.modeId===legacyMode&&p.mainMutedDegrees.join(',')===legacyMutes.join(',')&&
   p.mainStepOffsets.every(offset=>offset===0)&&!p.bassEnabled;
 }
-function __xenStarterBassGridUpgradeCandidate(item,standard){
+function __xenStarterBassGridUpgradeCandidate(/** @type {Xen.SessionItem | null | undefined} */ item,/** @type {Xen.SessionItem | undefined} */ standard){
  if(item?.kind!=='grid'||!standard||!standard.gridProfile?.bassEnabled||item.id!==standard.id||
     item.instanceId!==standard.instanceId||!__xenStarterGridNameMatches(item,standard)||!item.gridProfile)return false;
  const p=__xenGridProfile(item.gridProfile);
@@ -510,7 +523,7 @@ function __xenStarterBassGridUpgradeCandidate(item,standard){
  const untouched=__XenBassGrid.normalize(null);
  return JSON.stringify(p.bassConfig)===JSON.stringify({...untouched,bassUsesGrid:true});
 }
-function __xenStarterKnownRecord(row){
+function __xenStarterKnownRecord(/** @type {{ id?: string | null; name?: string | null; legacyOrigin?: any } | null | undefined} */ row){
  if(!row||row.legacyOrigin)return false;
  return Object.values(__xenStarterPresetRecords()).some(standard=>row.id===standard.id&&
    (row.name===standard.name||row.id===__XenStarterPrimaryId&&row.name==='01 · Three Minor Worlds'));

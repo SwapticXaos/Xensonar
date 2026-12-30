@@ -17,7 +17,7 @@ const __FractaliaLiveTransfer=(()=>{
   const heard=await __f333RenderHearing(OB({projectName:request.entry.name,snapshot:request.snapshot,machineId,valueSource:request.valueSource,
    selection:request.selectionOverride??request.snapshot.carrierIntegralSelection,synthLab:context.executionPlan.activeSynthLab,harmonicXplore:request.harmonicXploreOverride??request.snapshot.carrierIntegralHarmonicXplore,
    previewBpm:request.previewBpm??request.snapshot.materialExport.bpm,previewPitchSemitones:request.previewPitchSemitones??0,previewGain:1,loopPreview:true,onRenderProgress:request.onRenderProgress}));valid();
-  const gain=context.executionPlan.previewGain;let buffer=heard.buffer;
+  const gain=context.executionPlan.previewGain;let /** @type {AudioBuffer} */ buffer=heard.buffer;
   if(gain!==1){buffer=xt.getContext().createBuffer(heard.buffer.numberOfChannels,heard.buffer.length,heard.buffer.sampleRate);for(let ch=0;ch<buffer.numberOfChannels;ch++){const src=heard.buffer.getChannelData(ch),dst=buffer.getChannelData(ch);for(let i=0;i<src.length;i++)dst[i]=src[i]*gain}}
   valid();return {buffer,audioIdentityKey:da(JSON.stringify([name.slug+'-rendered-live-'+name.revision,heard.cacheKey,gain])),audioIdentitySource:name.audioSource};
  }

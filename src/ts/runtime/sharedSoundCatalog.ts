@@ -74,7 +74,8 @@ export interface SharedSoundCatalogDeps {
   readonly particlePresets: readonly PresetDescriptor[];
   readonly dronePresets: readonly PresetDescriptor[];
   readonly residentOptions: readonly ResidentTimbreDescriptor[];
-  readonly formatSampleMeta: (sample: SampleDescriptor) => string;
+  /** Reads further fields of the stored sample that the catalog itself does not know. */
+  readonly formatSampleMeta: (sample: any) => string;
 }
 
 export interface SharedSoundCatalog {
@@ -106,7 +107,7 @@ export interface SharedSoundCatalog {
 
 export const SOUND_CATALOG_GROUPS: readonly SoundCatalogGroup[] = [
   { id: 'bass_body', label: 'Bass & Fundamental Body', description: 'low voices, supporting bodies, walking bass, and root work' },
-  { id: 'lead_voice', label: 'Lead & Melodiestimmen', description: 'singing lead voices, reeds, bows, call and response' },
+  { id: 'lead_voice', label: 'Lead & Melody Voices', description: 'singing lead voices, reeds, bows, call and response' },
   { id: 'plucks_hits', label: 'Impulse & Attack', description: 'plucks, bells, wood, metal, and percussive peaks' },
   { id: 'pads_halo', label: 'Surface & Halo', description: 'pads, sustains, strings, choir, and broad floating textures' },
   { id: 'texture_experiment', label: 'Texture & Experiment', description: 'dusty, spectral, or inharmonic special colors' },
@@ -149,10 +150,10 @@ export function buildSyntheticSurfaceSupport(groupId: SoundGroupId): SurfaceSupp
 export const SYNTHETIC_FORGE_SOUNDS: readonly SharedSoundEntry[] = [
   { id: 'subPulse', label: 'Sub Pulse', groupId: 'bass_body', family: 'bass', originLabel: 'SyntheticForge', hint: 'round, stable fundamental body', adapterPresetId: 'subPulse', waveStarterPresetId: null, sourceKind: 'synthetic', surfaceSupport: buildSyntheticSurfaceSupport('bass_body') },
   { id: 'acidSquare', label: 'Acid Square', groupId: 'bass_body', family: 'bass', originLabel: 'SyntheticForge', hint: 'angular driver with an acid edge', adapterPresetId: 'acidSquare', waveStarterPresetId: null, sourceKind: 'synthetic', surfaceSupport: buildSyntheticSurfaceSupport('bass_body') },
-  { id: 'reedTone', label: 'Reed Tone', groupId: 'lead_voice', family: 'lead', originLabel: 'SyntheticForge', hint: 'nasale Rohrblatt-Melodiestimme', adapterPresetId: 'reedTone', waveStarterPresetId: null, sourceKind: 'synthetic', surfaceSupport: buildSyntheticSurfaceSupport('lead_voice') },
+  { id: 'reedTone', label: 'Reed Tone', groupId: 'lead_voice', family: 'lead', originLabel: 'SyntheticForge', hint: 'nasal reed melody voice', adapterPresetId: 'reedTone', waveStarterPresetId: null, sourceKind: 'synthetic', surfaceSupport: buildSyntheticSurfaceSupport('lead_voice') },
   { id: 'glassPad', label: 'Glass Pad', groupId: 'pads_halo', family: 'pads', originLabel: 'SyntheticForge', hint: 'glassy, softly sustained surface', adapterPresetId: 'glassPad', waveStarterPresetId: null, sourceKind: 'synthetic', surfaceSupport: buildSyntheticSurfaceSupport('pads_halo') },
   { id: 'airPluck', label: 'Air Pluck', groupId: 'plucks_hits', family: 'plucks', originLabel: 'SyntheticForge', hint: 'airy short pluck', adapterPresetId: 'airPluck', waveStarterPresetId: null, sourceKind: 'synthetic', surfaceSupport: buildSyntheticSurfaceSupport('plucks_hits') },
-  { id: 'metalBloom', label: 'Metal Bloom', groupId: 'texture_experiment', family: 'texture', originLabel: 'SyntheticForge', hint: 'inharmonischer Metallschimmer', adapterPresetId: 'metalBloom', waveStarterPresetId: null, sourceKind: 'synthetic', surfaceSupport: buildSyntheticSurfaceSupport('texture_experiment') },
+  { id: 'metalBloom', label: 'Metal Bloom', groupId: 'texture_experiment', family: 'texture', originLabel: 'SyntheticForge', hint: 'inharmonic metal shimmer', adapterPresetId: 'metalBloom', waveStarterPresetId: null, sourceKind: 'synthetic', surfaceSupport: buildSyntheticSurfaceSupport('texture_experiment') },
   { id: 'fmBell', label: 'FM Bell', groupId: 'plucks_hits', family: 'plucks', originLabel: 'SyntheticForge', hint: 'glassy FM bell', adapterPresetId: 'fmBell', waveStarterPresetId: null, sourceKind: 'synthetic', surfaceSupport: buildSyntheticSurfaceSupport('plucks_hits') },
   { id: 'bowGlass', label: 'Bow Glass', groupId: 'lead_voice', family: 'lead', originLabel: 'SyntheticForge', hint: 'bowed glass', adapterPresetId: 'bowGlass', waveStarterPresetId: null, sourceKind: 'synthetic', surfaceSupport: buildSyntheticSurfaceSupport('lead_voice') },
   { id: 'amberPad', label: 'Amber Pad', groupId: 'pads_halo', family: 'pads', originLabel: 'SyntheticForge', hint: 'warm surface with a soft body', adapterPresetId: 'amberPad', waveStarterPresetId: null, sourceKind: 'synthetic', surfaceSupport: buildSyntheticSurfaceSupport('pads_halo') },
@@ -171,10 +172,10 @@ export const WAVE_STARTER_CATALOG_META: Readonly<Record<string, PresetCatalogMet
   clean_pluck: { groupId: 'plucks_hits', family: 'plucks', hint: 'clean short attack' },
   deep_sub: { groupId: 'bass_body', family: 'bass', hint: 'deep sub impulse' },
   vibrato_glass: { groupId: 'lead_voice', family: 'lead', hint: 'shimmering glass with vibrato' },
-  tape_halo: { groupId: 'pads_halo', family: 'pads', hint: 'bandwarmer Halo' },
+  tape_halo: { groupId: 'pads_halo', family: 'pads', hint: 'tape-warm halo' },
   membrane_thump: { groupId: 'bass_body', family: 'bass', hint: 'membrane-like impact' },
   reed_sigh: { groupId: 'lead_voice', family: 'lead', hint: 'breathy reed draw' },
-  spark_chime: { groupId: 'texture_experiment', family: 'texture', hint: 'funkender Chime-Abriss' },
+  spark_chime: { groupId: 'texture_experiment', family: 'texture', hint: 'sparking chime break-off' },
   bowed_glass: { groupId: 'lead_voice', family: 'lead', hint: 'bowed glass with sustain' },
   kalimba_tine: { groupId: 'plucks_hits', family: 'plucks', hint: 'lamella attack with kalimba color' },
   gong_wash: { groupId: 'texture_experiment', family: 'texture', hint: 'broad metallic gong arc' },
@@ -187,21 +188,21 @@ export const PARTICLE_CATALOG_META: Readonly<Record<string, PresetCatalogMeta>> 
   marimba: { groupId: 'plucks_hits', family: 'plucks', hint: 'woody marimba framework' },
   soft_pluck: { groupId: 'plucks_hits', family: 'plucks', hint: 'soft particle pluck' },
   fm_bell: { groupId: 'plucks_hits', family: 'plucks', hint: 'FM bell with overtones' },
-  pizzicato: { groupId: 'plucks_hits', family: 'plucks', hint: 'gezupfte Streicherkante' },
+  pizzicato: { groupId: 'plucks_hits', family: 'plucks', hint: 'plucked string edge' },
   steel_pan: { groupId: 'lead_voice', family: 'lead', hint: 'metallic singing pan tone' },
-  crystal_bowl: { groupId: 'pads_halo', family: 'pads', hint: 'kristalline Schalenresonanz' },
-  woodblock: { groupId: 'plucks_hits', family: 'plucks', hint: 'trockenes Hohlholz' },
-  velvet_bloom: { groupId: 'pads_halo', family: 'pads', hint: 'samtige Schwebestimme' },
+  crystal_bowl: { groupId: 'pads_halo', family: 'pads', hint: 'crystalline bowl resonance' },
+  woodblock: { groupId: 'plucks_hits', family: 'plucks', hint: 'dry hollow wood' },
+  velvet_bloom: { groupId: 'pads_halo', family: 'pads', hint: 'velvety floating voice' },
   shimmer_pad: { groupId: 'pads_halo', family: 'pads', hint: 'shimmering pad cloud' },
   dust_chime: { groupId: 'texture_experiment', family: 'texture', hint: 'dusty bell remnants' },
-  rubber_click: { groupId: 'plucks_hits', family: 'plucks', hint: 'gummierter Click' },
+  rubber_click: { groupId: 'plucks_hits', family: 'plucks', hint: 'rubbery click' },
   reed_pop: { groupId: 'lead_voice', family: 'lead', hint: 'short reed rip' },
   granular_spark: { groupId: 'texture_experiment', family: 'texture', hint: 'granular sparks' },
   kalimba: { groupId: 'plucks_hits', family: 'plucks', hint: 'lamellar attack' },
-  gong: { groupId: 'texture_experiment', family: 'texture', hint: 'gongartige Metallresonanz' },
+  gong: { groupId: 'texture_experiment', family: 'texture', hint: 'gong-like metal resonance' },
   chime: { groupId: 'plucks_hits', family: 'plucks', hint: 'clear chime color' },
   tine: { groupId: 'plucks_hits', family: 'plucks', hint: 'tine attack with bite' },
-  reed_tap: { groupId: 'lead_voice', family: 'lead', hint: 'tap-artige Rohrblattfarbe' },
+  reed_tap: { groupId: 'lead_voice', family: 'lead', hint: 'tap-like reed color' },
   blip: { groupId: 'texture_experiment', family: 'texture', hint: 'small electronic blip' },
   shimmer: { groupId: 'pads_halo', family: 'pads', hint: 'floating shimmer surface' },
   dust: { groupId: 'texture_experiment', family: 'texture', hint: 'dusty granulation' },
@@ -213,17 +214,17 @@ export const DRONE_CATALOG_META: Readonly<Record<string, PresetCatalogMeta>> = {
   string_swell: { groupId: 'pads_halo', family: 'pads', hint: 'bowed swelling surface' },
   dark_sub: { groupId: 'bass_body', family: 'bass', hint: 'dark low fundamental' },
   metallic: { groupId: 'texture_experiment', family: 'texture', hint: 'metallic overtones' },
-  vocal_choir: { groupId: 'pads_halo', family: 'pads', hint: 'chorische Schwebestimme' },
+  vocal_choir: { groupId: 'pads_halo', family: 'pads', hint: 'chorused floating voice' },
   ethereal_halo: { groupId: 'pads_halo', family: 'pads', hint: 'ethereal halo surface' },
   reed_drone: { groupId: 'lead_voice', family: 'lead', hint: 'reed-like accompaniment surface' },
-  pulse_matrix: { groupId: 'bass_body', family: 'bass', hint: 'pulsierender Motorboden' },
-  fjord_tape: { groupId: 'pads_halo', family: 'pads', hint: 'bandwarme Weite' },
+  pulse_matrix: { groupId: 'bass_body', family: 'bass', hint: 'pulsating engine floor' },
+  fjord_tape: { groupId: 'pads_halo', family: 'pads', hint: 'tape-warm expanse' },
   resonant_fifths: { groupId: 'pads_halo', family: 'pads', hint: 'resonant fifths surface' },
   cello: { groupId: 'bass_body', family: 'bass', hint: 'bowed cello body' },
-  saxophon: { groupId: 'lead_voice', family: 'lead', hint: 'saxophonartige Begleitstimme' },
+  saxophon: { groupId: 'lead_voice', family: 'lead', hint: 'saxophone-like accompanying voice' },
   glass_pipe: { groupId: 'lead_voice', family: 'lead', hint: 'glassy resonance tube' },
   membrane_bloom: { groupId: 'bass_body', family: 'bass', hint: 'membrane-like bloom body' },
-  bronze_reed: { groupId: 'lead_voice', family: 'lead', hint: 'bronzenes Rohrblatt' },
+  bronze_reed: { groupId: 'lead_voice', family: 'lead', hint: 'bronze reed' },
   dust_bow: { groupId: 'texture_experiment', family: 'texture', hint: 'dusty bowed sound' },
 };
 
@@ -388,7 +389,7 @@ export function createSharedSoundCatalog(deps: SharedSoundCatalogDeps): SharedSo
         value: `sample:${sample.id}`,
         label: sample.name,
         groupId: 'samples',
-        hint: `Samplespeicher · ${deps.formatSampleMeta(sample)}`,
+        hint: `Sample storage · ${deps.formatSampleMeta(sample)}`,
         originLabel: 'Samples',
       }))
       .sort((a, b) => a.label.localeCompare(b.label));
@@ -400,7 +401,7 @@ export function createSharedSoundCatalog(deps: SharedSoundCatalogDeps): SharedSo
     ...samples.map((sample): CatalogSelectOption => ({
       value: `sample:${sample.id}`,
       label: appendOriginLabel(sample.name, 'Samples'),
-      hint: `Samplespeicher · ${deps.formatSampleMeta(sample)}`,
+      hint: `Sample storage · ${deps.formatSampleMeta(sample)}`,
       originLabel: 'Samples',
     })),
   ].sort((a, b) => a.label.localeCompare(b.label));

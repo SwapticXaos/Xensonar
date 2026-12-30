@@ -34,7 +34,7 @@ peaks.push(i);
 const maximum = peaks.reduce((v, i) => Math.max(v, corr[i]), 0);
 if (maximum < 0.72)
 return { hz: 0, confidence: maximum };
-const peak = peaks.find(i => corr[i] >= Math.max(0.72, maximum * 0.96));
+const peak = /** @type {number} */ (peaks.find(i => corr[i] >= Math.max(0.72, maximum * 0.96)));
 const delta = Math.max(-0.5, Math.min(0.5, 0.5 * (corr[peak - 1] - corr[peak + 1]) / (corr[peak - 1] - 2 * corr[peak] + corr[peak + 1] || 1)));
 return { hz: rate / (peak + delta), confidence: corr[peak] };
 }

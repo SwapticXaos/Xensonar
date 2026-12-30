@@ -1,6 +1,6 @@
 /* A raster is not required to be a harmonic score. Independent painted contours
    remain playable when the harmonic support reader finds no stable bands. */
-function __paintedCarrierTracks(grid,durationSec,pitchRatio=1){
+function __paintedCarrierTracks(/** @type {Xen.SpectralGrid} */ grid,durationSec,pitchRatio=1){
  if(!grid||!Number.isInteger(grid.width)||!Number.isInteger(grid.height)||grid.width<1||grid.height<2)return [];
  const width=grid.width,height=grid.height,lanes=[],logBase=Math.log2(20),logRange=Math.log2(1000);
  for(let x=0;x<width;x++){

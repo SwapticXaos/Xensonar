@@ -75,10 +75,12 @@ const __f35635FeatureName={all:'Sound character',resonance:'Resonances',texture:
    ordinary Melodic Loop -> Root Follow send action (rather than a flowing PCM route).
    On re-entry, an already-rendered legacy starter needs only its RFL recipe updated;
    do not re-render its WAV. No startup renderer is added. */
+/** The loop of a demo project with one pattern on all tracks.
+ * @returns {Xen.LoopComposer} */
 function __xenStarterDemoComposer(project,pattern){
  const state=$n(project.composer);
  state.tracks=state.tracks.map(track=>({...track,patternPresetId:pattern}));
- return _7(state,project.patternVariants,project.patternLinks);
+ return /** @type {any} */ (_7(state,project.patternVariants,project.patternLinks));
 }
 function __xenStarterIsDirectSynth(id){
  const cfg=Yp().entryConfigs[id];
@@ -101,13 +103,13 @@ async function __xenStarterRenderDemo(){
   // Existing legacy audio remains available to Material Track. Migration only rebinds RFL.
   const stored=entry?await Uhe(QT,id,'Failed to verify starter material'):null;
   if(!stored?.blob||stored.blob.size<=44){
-   const rendered=await VR({loopComposer:loop,materialExport:{name,bpm:108}});
+   const rendered=await VR(/** @type {any} */ ({loopComposer:loop,materialExport:{name,bpm:108}}));
    const meta=I9e({material:{name,role:'loop',bpm:108},loopComposer:loop,rendered,handoff:{}});
    const pkg=$M('canonical-forge-bridge',Ly(meta,rendered.blob));
    entry=await __registerDurableMaterial({...pkg,id,rootFollowPreferred:true});
   }
-  ri('rootFollowBankMembership',{entryId:entry.id,enabled:true,activate:false,config});
-  outputs.push({id:entry.id,name});
+  ri('rootFollowBankMembership',{entryId:/** @type {import('./ts/live/materialLibrary').MaterialEntry} */ (entry).id,enabled:true,activate:false,config});
+  outputs.push({id:/** @type {import('./ts/live/materialLibrary').MaterialEntry} */ (entry).id,name});
   await new Promise(resolve=>setTimeout(resolve,0));
  }
  if(!__XenMetaSessions.completeStarterDemo(outputs))throw Error('Starter-demo references could not be saved.');

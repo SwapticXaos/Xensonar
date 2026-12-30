@@ -1,13 +1,15 @@
 
 /* F3.27: one canonical Drum Machine selection; Forge only chooses through this bridge. */
-function __f350CloneDrumEdit(value){
+/** An own copy of what is being edited; the undo steps keep such copies.
+ * @returns {import('../ts/live/drumMachine').DrumEdit | null} */
+function __f350CloneDrumEdit(/** @type {import('../ts/live/drumMachine').DrumEdit | null} */ value){
  if(!value)return null;
- return {...value,grid:value.grid?im(value.grid):null,
+ return {...value,grid:/** @type {any} */ (value.grid?im(value.grid):null),
   laneKitOverrides:JSON.parse(JSON.stringify(value.laneKitOverrides||{})),
   laneSettings:JSON.parse(JSON.stringify(value.laneSettings||{}))};
 }
-var __mlSharedDrumMachine={snapshot:null,signature:"",listeners:new Set(),editListeners:new Set(),cycle:null,choosePreset:null,liveEdit:null,
- historyPast:[],historyFuture:[],editGesture:null,
+var __mlSharedDrumMachine={snapshot:/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ (null),signature:"",listeners:new Set(),editListeners:new Set(),cycle:/** @type {any} */ (null),choosePreset:/** @type {((preset: any) => void) | null} */ (null),liveEdit:/** @type {import('../ts/live/drumMachine').DrumEdit | null} */ (null),
+ /** @type {(import('../ts/live/drumMachine').DrumEdit | null)[]} */ historyPast:[],historyFuture:/** @type {(import('../ts/live/drumMachine').DrumEdit | null)[]} */ ([]),editGesture:/** @type {import('../ts/live/drumMachine').DrumEditGesture | null} */ (null),
  canUndo(){return this.historyPast.length>0},canRedo(){return this.historyFuture.length>0},
  beginGesture(){if(!this.editGesture)this.editGesture={before:__f350CloneDrumEdit(this.liveEdit),recorded:false}},
  endGesture(){
@@ -19,7 +21,7 @@ var __mlSharedDrumMachine={snapshot:null,signature:"",listeners:new Set(),editLi
  undo(){if(!this.canUndo())return false;this.endGesture();const previous=this.historyPast.pop();this.historyFuture.push(__f350CloneDrumEdit(this.liveEdit));this.setLiveEdit(previous,true,false);return true},
  redo(){if(!this.canRedo())return false;this.endGesture();const next=this.historyFuture.pop();this.historyPast.push(__f350CloneDrumEdit(this.liveEdit));this.setLiveEdit(next,true,false);return true},
  resetHistory(){this.historyPast=[];this.historyFuture=[];this.editGesture=null;this.gestureDraftPending=false},
- preview:__mlPreviewSharedDrums,stop:__mlStopSharedDrums,previewContext:null,previewOwned:false,previewToken:null,
+ preview:__mlPreviewSharedDrums,stop:__mlStopSharedDrums,previewContext:/** @type {any} */ (null),previewOwned:false,previewToken:null,
  previewPhase:"idle",previewStep:-1,previewListeners:new Set(),
  // LIVE-GUARD-01: strictly read-only rAF clock witness; no scheduler callbacks.
  mainPowerOn:false,
@@ -94,7 +96,7 @@ var __mlSharedDrumMachine={snapshot:null,signature:"",listeners:new Set(),editLi
      this.liveEdit=null;this.resetHistory();
      if(!previous){
        const draft=__XenDrumSessionWorkspace.legacyBootDraft(next);
-       if(draft)this.liveEdit=draft;
+       if(draft)this.liveEdit=/** @type {any} */ (draft);
      }
      __f351SaveDraft('drum',this.liveEdit?{source:__f351DrumSource(next),edit:__f350CloneDrumEdit(this.liveEdit)}:null);
    }
@@ -102,7 +104,7 @@ var __mlSharedDrumMachine={snapshot:null,signature:"",listeners:new Set(),editLi
    if(this.previewOwned&&previous&&(previous.kit!==next.kit||JSON.stringify(previous.drumStyle)!==JSON.stringify(next.drumStyle)||JSON.stringify(previous.laneKitOverrides)!==JSON.stringify(next.laneKitOverrides))){const playing=b9e();if(playing?.drumRenderRequest)void __mlRefreshLiveDrumStem({...playing.drumRenderRequest,...__mlCanonicalDrumSpec(next,this.previewContext?.groove||{},this.previewContext?.computer||{})})}
  for(const fn of this.listeners)try{fn(next)}catch(e){console.error("[ml drum bridge]",e)}},
  subscribe(fn){this.listeners.add(fn);if(this.snapshot)fn(this.snapshot);return()=>this.listeners.delete(fn)} };
-function __f48BaseDrumSpec(snapshot,localGroove,localComputer){
+function __f48BaseDrumSpec(/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ snapshot,localGroove,localComputer){
  const edit=__mlSharedDrumMachine.liveEdit;
  if(edit?.grid){return {drumPattern:undefined,drumKit:edit.kit||snapshot?.kit||localGroove.drumKit,
   drumLevel:.9,customDrumPattern:edit.grid,drumLaneKitOverrides:edit.laneKitOverrides||{},
@@ -122,7 +124,7 @@ function __f48BaseDrumSpec(snapshot,localGroove,localComputer){
   drumKit:localGroove.drumKit,drumLevel:.9,customDrumPattern:localComputer.useCustom?localComputer:null,
   drumLaneKitOverrides:localGroove.drumLaneKitOverrides,drumLaneSettings:localGroove.drumLaneSettings};
 }
-function __mlCanonicalDrumSpec(snapshot,groove,computer){
+function __mlCanonicalDrumSpec(/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ snapshot,groove,computer){
  const spec=__f48BaseDrumSpec(snapshot,groove,computer);
  const cycleBars=spec.customDrumPattern?.bars||__mlSharedDrumMachine.liveEdit?.grid?.bars||(snapshot?__mlGridFromSelection(snapshot)?.bars:null)||computer?.bars||groove?.barsInterpretation||2;
  const liveStyle=__mlSharedDrumMachine.liveEdit?.drumStyle||snapshot?.drumStyle;

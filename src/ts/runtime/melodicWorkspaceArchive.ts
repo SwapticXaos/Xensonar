@@ -30,15 +30,15 @@ export type PatternLinksMap = Record<string, PatternLinksForTrack>;
 
 export interface MelodicNoteRecord {
   id?: string;
-  trackId: string;
+  trackId?: string;
   [key: string]: unknown;
 }
 
 export interface MelodicTrackRecord {
   id: string;
   enabled?: boolean;
-  patternPresetId?: PatternPresetId;
-  [key: string]: unknown;
+  patternPresetId?: PatternPresetId | null;
+  [key: string]: any;
 }
 
 export interface MelodicComposerLike {
@@ -47,7 +47,6 @@ export interface MelodicComposerLike {
   selectedTrackId?: string;
   selectedNoteId?: string | null;
   activeTrackIds?: string[];
-  [key: string]: unknown;
 }
 
 export type PatternVariantsForTrack = Record<PatternPresetId, MelodicNoteRecord[]>;
@@ -126,7 +125,7 @@ export function createLinkedToAPatternLinksMap(trackIds: readonly string[]): Pat
 export function buildPatternVariantsFromPresetBuilder<C extends MelodicComposerLike>(
   composer: C,
   buildPresetNotes: (trackId: string, presetId: PatternPresetId, composer: C) => MelodicNoteRecord[],
-  orderKey: (composer: C, note: MelodicNoteRecord) => number
+  orderKey: (composer: any, note: MelodicNoteRecord) => number
 ): PatternVariantsMap {
   return Object.fromEntries(
     composer.tracks.map((track) => [
@@ -144,7 +143,7 @@ export function buildPatternVariantsFromPresetBuilder<C extends MelodicComposerL
 /** Legacy `aB` */
 export function buildUniformPatternVariantsFromComposer<C extends MelodicComposerLike>(
   composer: C,
-  orderKey: (composer: C, note: MelodicNoteRecord) => number
+  orderKey: (composer: any, note: MelodicNoteRecord) => number
 ): PatternVariantsMap {
   return Object.fromEntries(
     composer.tracks.map((track) => {
@@ -191,7 +190,7 @@ export function applyPatternVariantsToComposer<C extends MelodicComposerLike>(
   variants: PatternVariantsMap,
   links: PatternLinksMap,
   cloneComposer: (c: C) => C,
-  orderKey: (composer: C, note: MelodicNoteRecord) => number
+  orderKey: (composer: any, note: MelodicNoteRecord) => number
 ): C {
   const next = cloneComposer(composer);
   const collected = next.tracks.flatMap((track) =>
@@ -210,7 +209,7 @@ export function applyPatternVariantsToComposer<C extends MelodicComposerLike>(
 export function serializeTrackNotes<C>(
   composer: C,
   notes: readonly MelodicNoteRecord[],
-  orderKey: (composer: C, note: MelodicNoteRecord) => number
+  orderKey: (composer: any, note: MelodicNoteRecord) => number
 ): string {
   return JSON.stringify(sortNotesByOrder(composer, notes, orderKey));
 }
@@ -223,7 +222,7 @@ export function syncEditedPatternVariants<C extends MelodicComposerLike>(
     variants: PatternVariantsMap;
     links: PatternLinksMap;
   },
-  orderKey: (composer: C, note: MelodicNoteRecord) => number
+  orderKey: (composer: any, note: MelodicNoteRecord) => number
 ): { variants: PatternVariantsMap; links: PatternLinksMap } {
   const { previousComposer, nextComposer, variants, links } = args;
   const nextVariants = clonePatternVariants(variants);
@@ -615,7 +614,7 @@ export function normalizeBassClipLibraryState<T extends BassClipRecordLike>(
 export function computeBassClipContentHash<T extends BassClipRecordLike>(
   clip: unknown,
   normalizeClip: (raw: unknown) => T,
-  cleanTimbre: (t: unknown) => unknown,
+  cleanTimbre: (t: any) => unknown,
   cleanTuning: (t: unknown) => unknown
 ): string {
   const c = normalizeClip(clip);
@@ -656,7 +655,7 @@ export function computeBassClipContentHash<T extends BassClipRecordLike>(
 export function computeBassClipMatchKey<T extends BassClipRecordLike>(
   clip: unknown,
   normalizeClip: (raw: unknown) => T,
-  cleanTimbre: (t: unknown) => unknown,
+  cleanTimbre: (t: any) => unknown,
   cleanTuning: (t: unknown) => unknown
 ): string {
   const c = normalizeClip(clip);
@@ -707,7 +706,7 @@ export function mergeBassClipLibraryImport<T extends BassClipRecordLike>(
   },
   deps: {
     normalizeClip: (raw: unknown) => T;
-    cleanTimbre: (t: unknown) => unknown;
+    cleanTimbre: (t: any) => unknown;
     cleanTuning: (t: unknown) => unknown;
     makeImportId?: (suffix: string) => string;
   }

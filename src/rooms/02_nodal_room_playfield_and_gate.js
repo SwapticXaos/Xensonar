@@ -117,6 +117,10 @@
       )
     );
   }
+  /**
+   * Room III: the Sound Designer or the Installation, under one header.
+   * @param {{ mode: string, onModeChange: (mode: string) => void, myzelEnabled: boolean, installationSoundEnabled: boolean, onToggleInstallationSound: () => void, [own: string]: any }} props
+   */
   function koe(props) {
     // A project saved with the historic Enhancer view opens its living installation instead.
     P.useEffect(() => {
@@ -212,7 +216,7 @@
               value: mode,
               onChange: (event) => onMix("ballToneMode", event.currentTarget.value)
             },
-            h("option", { value: "continuous" }, "Kontinuierlich"),
+            h("option", { value: "continuous" }, "Continuous"),
             h("option", { value: "grid" }, "Cross grid lines")
           )
         ),
@@ -300,7 +304,7 @@
                   type: "button",
                   onClick: () => t("enabled", !e.enabled),
                   className: `px-2.5 py-1 text-[10px] uppercase tracking-widest border transition-colors ${e.enabled ? "border-violet-400/70 text-violet-100 bg-violet-950/30 hover:bg-violet-900/40" : "border-neutral-700 text-neutral-300 hover:bg-neutral-900"}`,
-                  children: e.enabled ? "An" : "Aus"
+                  children: e.enabled ? "On" : "Off"
                 })
               ]
             }),
@@ -402,6 +406,10 @@
   function uoe(e) {
     return e ? "all_off" : "normal";
   }
+  /**
+   * The Installation: residents (standing nodes), their arrangement and what they listen to.
+   * @param {{ installationFieldConfig: import('../ts/live/playfield').InstallationFieldConfig, savedResidentConstellations: import('../ts/live/playfield').ResidentConstellation[], [own: string]: any }} e
+   */
   function Aoe(e) {
     const {
         installationFieldConfig: t,
@@ -921,7 +929,7 @@
                       children: [
                         u.jsx("div", {
                           className: "text-neutral-500",
-                          children: "Systemische Residents"
+                          children: "Systemic Residents"
                         }),
                         u.jsx("div", {
                           className: "mt-1 leading-relaxed",
@@ -1038,7 +1046,7 @@
               children: [
                 u.jsxs("span", {
                   className: "mb-1 block text-neutral-500",
-                  children: ["Ball-Lautheit ", (j.ballLevel * 100).toFixed(0), "%"]
+                  children: ["Ball Loudness ", (j.ballLevel * 100).toFixed(0), "%"]
                 }),
                 u.jsx("input", {
                   type: "range",
@@ -1056,7 +1064,7 @@
               children: [
                 u.jsxs("span", {
                   className: "mb-1 block text-neutral-500",
-                  children: ["Node-Nachklang ", (j.decay * 100).toFixed(0), "%"]
+                  children: ["Node Decay ", (j.decay * 100).toFixed(0), "%"]
                 }),
                 u.jsx("input", {
                   type: "range",
@@ -1123,7 +1131,7 @@
     return {
       value: `sample:${e.id}`,
       label: L6(e.name, "Samples"),
-      hint: `Samplespeicher · ${Xp(e)}`,
+      hint: `Sample storage · ${Xp(e)}`,
       originLabel: "Samples"
     };
   }
@@ -1133,7 +1141,7 @@
       e.length > 0 &&
         t.push({
           id: "samples",
-          label: "Samplespeicher",
+          label: "Sample storage",
           options: e.map(xoe).sort((n, r) => n.label.localeCompare(r.label))
         }),
       t
@@ -1267,7 +1275,7 @@
    (louder to muffled), and only at the end Mycelium is really switched off (audio released). The real switch-off waits for the end: that is what __nodalGateCtl.close(finish) does. */
   const NODAL_GATE_SEAL_MS = 3800,
     NODAL_GATE_GLITCH_MS = 2400;
-  const __nodalGateCtl = { close: null };
+  const __nodalGateCtl = { close: /** @type {((finish: any) => boolean) | null} */ (null) };
   const __nodalGateRunes = [
     "M0 -1a1 1 0 1 1-1 1a2 2 0 1 1 2 2a3 3 0 1 1-3-3M-0.9 5.5a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0",
     "M-4 -3Q0 -7 4 -3M-2.9 1a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0M1.1 1a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0M-0.9 4.5a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0",
@@ -1771,7 +1779,7 @@
                     children: [
                       u.jsxs("span", {
                         className: "mb-1 block text-neutral-500",
-                        children: ["Klangspannung ", (g.tension * 100).toFixed(0), "%"]
+                        children: ["Sound tension ", (g.tension * 100).toFixed(0), "%"]
                       }),
                       u.jsx("input", {
                         type: "range",

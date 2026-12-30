@@ -169,6 +169,7 @@ function adoptState(fromAsset,toAsset){
   if(dstMap.has(key))continue;
   const peFrames=pe.frames||pe.chans?.[0]?.length||0;
   if(nchOf(pe)!==nextChans.length||pe.sr!==sr||peFrames!==nextFrames)continue;
+  /** @type {Record<string, any>} */
   const clone={
    key:pe.key,asset:toAsset,chans:nextChans,nch:nextChans.length,off:0,frames:nextFrames,sr:pe.sr,
    width:pe.width,height:pe.height,laneH:pe.laneH,levels:pe.levels.slice(),exact:pe.exact.slice(),
@@ -603,7 +604,7 @@ function entryFor(asset,chans,range,width,height,fv){
  e.seen=tNow;
  return e;
 }
-function fillLane(levels,width,laneH,m,top,x,pw){
+function fillLane(levels,width,laneH,m,top,x,/** @type {Float32Array} */ pw){
  for(let y=0;y<laneH;y++){
   let p;
   if(m.mode[y]){p=0;const b0=m.lo[y],b1=m.hi[y];for(let b=b0;b<=b1;b++)p+=pw[b];p/=b1-b0+1}
@@ -756,7 +757,7 @@ function render(e,profile,gainDb){
  if(lutChanged){e.lut=buildLut(profile,gainDb,floor);e.lutKey=lutKey;e.lutFloor=floor}
  const lut=e.lut,bg=lut[0],lv=e.levels,w=e.width,h=e.height;
  if(!e.img){e.img=document.createElement('canvas');e.img.width=w;e.img.height=h;e.imgCtx=null;e.imgData=null;e.imgPx=null}
- const ctx=e.imgCtx||(e.imgCtx=e.img.getContext('2d'));
+ const /** @type {CanvasRenderingContext2D} */ ctx=e.imgCtx||(e.imgCtx=e.img.getContext('2d'));
  const freshBuf=!e.imgData||e.imgData.width!==w||e.imgData.height!==h;
  if(freshBuf){e.imgData=ctx.createImageData(w,h);e.imgPx=new Uint32Array(e.imgData.data.buffer)}
  const px=e.imgPx;
@@ -779,7 +780,7 @@ function render(e,profile,gainDb){
    musically in any tuning. Hairlines only; the numbers sit at the right edge. */
 const A_OCTAVES=[[55,'A1'],[110,'A2'],[220,'A3'],[440,'A4'],[880,'A5'],[1760,'A6'],[3520,'A7'],[7040,'A8'],[14080,'A9']];
 const hzText=hz=>hz>=1000?(hz/1000).toFixed(hz%1000?2:0).replace(/0$/,'')+'k':String(hz);
-function grid(ctx,e,width){
+function grid(/** @type {CanvasRenderingContext2D} */ ctx,e,width){
  const {laneH,map:m}=e,nch=nchOf(e),span=m.vhi-m.vlo,octPx=laneH*Math.LN2/(Math.log(m.ratio)*span),step=Math.max(1,Math.ceil(11/octPx));/* label only as many octaves as fit; always includes A4 */
  const yOf=(c,hz)=>{const u=Math.log(hz/MIN_HZ)/Math.log(m.ratio);return u<m.vlo||u>m.vhi?null:Math.round(c*laneH+(1-(u-m.vlo)/span)*laneH)+.5};
  /* SPEC-PERF-02: labels get a dark outline (strokeText) instead of a Gaussian shadowBlur: the grid is drawn on every refinement slice of the
@@ -803,7 +804,7 @@ function grid(ctx,e,width){
  ctx.restore();
 }
 /** draws the spectrogram of `chans` (Float32Array per channel) for `range` into ctx; false = nothing drawable */
-function draw(ctx,asset,chans,range,width,height,gain=1,{profile='turquoise',onProgress=null,freqView=null}={}){
+function draw(/** @type {CanvasRenderingContext2D} */ ctx,asset,chans,range,width,height,gain=1,{profile='turquoise',onProgress=null,freqView=null}={}){
  if(typeof document==='undefined'||!asset||!chans?.length||!chans[0]?.length||!(width>0)||!(height>0)||!(range?.durationSec>0))return false;
  const e=entryFor(asset,chans,range,Math.round(width),Math.round(height),viewOf(freqView));
  if(onProgress)registerOwner(e,onProgress);

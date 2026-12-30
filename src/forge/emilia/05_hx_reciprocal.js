@@ -1,7 +1,7 @@
 /* The SAME source configuration/compiler used by HarmonicXplorE Direct.
    HX is now the excitation engine inside Emilia, not a copied sine spectrum.
    Serialized operators run inside the per-note reciprocal synthesis voice. */
-function compileEmiliaHXSource(model,geometry,character){
+function compileEmiliaHXSource(/** @type {Xen.NodalInstrument} */ model,geometry,character){
   const {centerX:x,centerY:y,spread,anisotropy}=geometry;
   const grit=Math.max(0,Math.min(1,character?.grit??1));
   const core=Math.max(0,Math.min(1,character?.core??0));

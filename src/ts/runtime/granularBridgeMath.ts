@@ -277,8 +277,8 @@ export function buildMaterialProfile(input: MaterialProfileInput): MaterialAudio
       : fitKind === 'coherent-body'
         ? 'coherent body interpretation'
         : fitKind === 'transient-texture'
-          ? 'Transienten-Textur-Lesart'
-          : 'artikulierte Fragment-Lesart';
+          ? 'transient texture reading'
+          : 'articulated fragment reading';
 
   return {
     version: 1,
@@ -655,7 +655,7 @@ export function formatPowerModeLabel(mode: GranularPowerMode | string): string {
       : mode === 'rich'
         ? 'Body'
         : mode === 'edge'
-          ? 'Kante'
+          ? 'Edge'
           : 'Custom';
 }
 
@@ -675,7 +675,7 @@ export function computeGranularLoadIndex(settings: GranularSettings): number {
 
 export function formatGranularLoadLabel(settings: GranularSettings): string {
   const idx = computeGranularLoadIndex(settings);
-  return `${idx < 1.35 ? 'direkt' : idx < 2.4 ? 'live' : idx < 3.6 ? 'koerper' : 'kante'} · ${idx.toFixed(2)}`;
+  return `${idx < 1.35 ? 'direct' : idx < 2.4 ? 'live' : idx < 3.6 ? 'body' : 'edge'} · ${idx.toFixed(2)}`;
 }
 
 export function blendGranularSettings(
@@ -707,7 +707,7 @@ export function formatBridgeProfileSummary(payload?: MaterialBridgePayload | nul
   if (!payload) return '';
   const profile = payload.materialProfile;
   const reading = profile.carrierReading;
-  return `${payload.fitRoute === 'spectralforge-carrier-donor' ? 'Carrier/Donor' : 'Raw Audio'}: Glätte ${(profile.smoothness * 100).toFixed(0)}% · Artikulation ${(profile.articulation * 100).toFixed(0)}% · Trägerbindung ${(reading.carrierRespect * 100).toFixed(0)}% · Donorlast ${(reading.donorMaterialLoad * 100).toFixed(0)}%`;
+  return `${payload.fitRoute === 'spectralforge-carrier-donor' ? 'Carrier/Donor' : 'Raw Audio'}: smoothness ${(profile.smoothness * 100).toFixed(0)}% · articulation ${(profile.articulation * 100).toFixed(0)}% · carrier binding ${(reading.carrierRespect * 100).toFixed(0)}% · donor load ${(reading.donorMaterialLoad * 100).toFixed(0)}%`;
 }
 
 export function buildGranularWorkletTuning(settings: GranularSettings): GranularWorkletTuning {
@@ -902,7 +902,7 @@ export function wrapMaterialProfilePayload(profile: MaterialAudioProfile): Mater
 
 export function analyzeAudioBufferPayload(
   buffer: AudioBufferLike,
-  options: { route?: unknown; durationSec?: number; name?: string } = {}
+  options: { route?: unknown; durationSec?: number; name?: string; bars?: number } = {}
 ): MaterialBridgePayload {
   const route: MaterialFitRoute =
     options.route === 'spectralforge-carrier-donor'
@@ -966,7 +966,7 @@ export function formatTonalAnchorHz(raw: unknown): string {
 }
 
 export function formatTonalAnchorBadge(anchor: TonalAnchor): string {
-  return anchor.mode === TONAL_ANCHOR_MODE.FLEXIBLE ? 'flexibel' : formatTonalAnchorHz(anchor.rootHz);
+  return anchor.mode === TONAL_ANCHOR_MODE.FLEXIBLE ? 'flexible' : formatTonalAnchorHz(anchor.rootHz);
 }
 
 export function createAudioCutUploadPayload(

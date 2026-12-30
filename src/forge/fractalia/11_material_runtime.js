@@ -6,7 +6,7 @@ const __FractaliaMaterialRuntime=(()=>{
  onmessage=async e=>{const {kind,payload}=e.data;try{const options={onProgress:p=>postMessage({progress:p})};let result;if(kind==='analyze')result=await createFractaliaMaterialEngine().analyze(payload.model,options);else if(kind==='spectrum')result=await measureFractaliaSpectrum(payload,options);else result=await renderFractaliaMaterialJob({...payload,worker:true},options);postMessage({result},result.left?[result.left.buffer]:[])}catch(error){postMessage({error:String(error.message||error)})}};`;
   scriptURL=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   if(typeof window!=='undefined')window.addEventListener?.('pagehide',()=>{if(scriptURL){try{URL.revokeObjectURL(scriptURL)}catch{}scriptURL=null}},{once:true});}return scriptURL;}
- async function run(kind,payload,{check=()=>{},onProgress=()=>{},signal}={}){
+ async function run(kind,payload,/** @type {import('../../ts/runtime/job').JobControl} */ {check=()=>{},onProgress=/** @type {(...progress: any[]) => void} */ (()=>{}),signal}={}){
   check();if(typeof Worker==='undefined')return kind==='analyze'?createFractaliaMaterialEngine().analyze(payload.model,{check,onProgress}):kind==='spectrum'?measureFractaliaSpectrum(payload,{check,onProgress}):renderFractaliaMaterialJob(payload,{check,onProgress});
   return new Promise((resolve,reject)=>{
    let worker,timer,done=false;

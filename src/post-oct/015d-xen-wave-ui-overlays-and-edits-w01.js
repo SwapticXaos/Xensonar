@@ -3,6 +3,7 @@
  * Sequential class-body slice inside `js-015d-xen-chunk-wave-editor-ui` (`source-manifest.json`).
  * Zone: WARM (canvas hit-testing & overlay rendering) + COLD (document publish, edit jobs & menus).
  */
+    /** @param {HTMLElement} canvas */
     cachedCanvasRect(canvas) {
       if (!canvas) return null;
       if (typeof globalThis.__xenGetCachedRect === "function")
@@ -18,7 +19,7 @@
     }
     // The visible L/R letters painted by drawStereo are the sole channel controls.
     // Never create a duplicate toolbar control, square badge, or a second pointer overlay.
-    waveformChannelHit(event) {
+    waveformChannelHit(/** @type {Xen.MouseInput} */ event) {
       if (!this.overlay || this.doc.channels.length !== 2 || this.paint?._spaceHeld) return null;
       const canvas = event.currentTarget,
         rect = this.cachedCanvasRect(canvas);
@@ -87,7 +88,7 @@
       const canvas = this.options.detailCanvas;
       canvas.dataset.xweWorkspaceResize = "true";
       this.applySavedDetailHeight(false);
-      this.detailResizeMove = (e) => {
+      /** @type {(e: any) => void} */ this.detailResizeMove = (e) => {
         const g = this.paint?._ovGeo,
           now = performance.now();
         let r = g && g.canvas === canvas && g.rect?.width && now - g.at < 15000 ? g.rect : null;
@@ -109,7 +110,7 @@
           else this.paint?.requestDraw?.();
         }
       };
-      this.detailResizeDown = (e) => {
+      /** @type {(e: any) => void} */ this.detailResizeDown = (/** @type {Xen.PointerInput} */ e) => {
         if (e.button !== 0 || this.paint?._spaceHeld) return;
         const r = canvas.getBoundingClientRect();
         if (e.clientY < r.bottom - 11 || e.clientY > r.bottom + 3) return;
@@ -151,10 +152,10 @@
             if (other !== this) other.applySavedDetailHeight(true);
           }
         };
-        const move = (ev) => {
+        const move = (/** @type {Xen.PointerInput} */ ev) => {
           if (ev.pointerId === id) queueHeight(ev.clientY);
         };
-        const up = (ev) => {
+        const up = (/** @type {Xen.PointerInput} */ ev) => {
           if (ev.pointerId !== id) return;
           finish(ev.clientY);
           clean();
@@ -223,7 +224,7 @@
       this.applySavedOverviewHeight(false);
       const edgeZone = (r) => Math.min(10, Math.max(7, Math.round((r.height || 34) * 0.28)));
       const isNearEdge = (e, r) => e.clientY >= r.bottom - edgeZone(r) && e.clientY <= r.bottom + 3;
-      this.overviewResizeMove = (e) => {
+      /** @type {(e: any) => void} */ this.overviewResizeMove = (e) => {
         const now = performance.now();
         let r =
           this._overviewRectCache && now - this._overviewRectCache.at < 200
@@ -236,7 +237,7 @@
         const near = String(isNearEdge(e, r));
         if (canvas.dataset.xweOverviewEdge !== near) canvas.dataset.xweOverviewEdge = near;
       };
-      this.overviewResizeDown = (e) => {
+      /** @type {(e: any) => void} */ this.overviewResizeDown = (/** @type {Xen.PointerInput} */ e) => {
         if (e.button !== 0) return;
         const r = canvas.getBoundingClientRect();
         if (!isNearEdge(e, r)) return;
@@ -284,10 +285,10 @@
             if (other !== this) other.applySavedOverviewHeight(true);
           }
         };
-        const move = (ev) => {
+        const move = (/** @type {Xen.PointerInput} */ ev) => {
           if (ev.pointerId === id) queueHeight(ev.clientY);
         };
-        const up = (ev) => {
+        const up = (/** @type {Xen.PointerInput} */ ev) => {
           if (ev.pointerId !== id) return;
           finish(ev.clientY);
           clean();
@@ -310,7 +311,7 @@
         root.addEventListener("pointerup", up, true);
         root.addEventListener("pointercancel", cancel, true);
       };
-      this.overviewResizeDblClick = (e) => {
+      /** @type {(e: any) => void} */ this.overviewResizeDblClick = (/** @type {Xen.FieldInput} */ e) => {
         const r = canvas.getBoundingClientRect();
         if (!isNearEdge(e, r)) return;
         e.preventDefault();
@@ -328,7 +329,7 @@
       canvas.addEventListener("pointerdown", this.overviewResizeDown, true);
       canvas.addEventListener("dblclick", this.overviewResizeDblClick, true);
     }
-    onWavePointerMove(event) {
+    onWavePointerMove(/** @type {Xen.MouseInput} */ event) {
       const canvas = event.currentTarget;
       if (canvas === this.options.detailCanvas && this.paint?.painting?.()) {
         if ("xweHoverHit" in canvas.dataset) delete canvas.dataset.xweHoverHit;
@@ -361,7 +362,7 @@
         if (canvas.dataset.xweHoverHit !== region) canvas.dataset.xweHoverHit = region;
       } else if ("xweHoverHit" in canvas.dataset) delete canvas.dataset.xweHoverHit;
     }
-    onWavePointerLeave(event) {
+    onWavePointerLeave(/** @type {Xen.FieldInput} */ event) {
       const canvas = event.currentTarget;
       if ("xweHoverHit" in canvas.dataset) delete canvas.dataset.xweHoverHit;
       if (canvas === this.options.detailCanvas && canvas.dataset.xweWorkspaceEdge === "true") {
@@ -398,7 +399,7 @@
         next.addEventListener("dblclick", this.meterDoubleClick, true);
       }
     }
-    meterPointerRegion(event) {
+    meterPointerRegion(/** @type {Xen.PointerInput} */ event) {
       const canvas = this.meterCanvas;
       if (!canvas || !this.overlay || !this.doc || this.activeWorkspace !== "project") return null;
       const selection = this.doc.selection,
@@ -434,7 +435,7 @@
       if (this.meterCanvas) delete this.meterCanvas.dataset.xweHoverHit;
     }
     selectionPointerRegion(
-      event,
+      /** @type {Xen.ClientPoint} */ event,
       canvas = this.options.detailCanvas,
       doc = this.doc,
       mask = this.maskVertical,
@@ -466,7 +467,7 @@
       if (hostHit && y >= 0 && y <= rect.height) {
         const r = doc.sampleRate,
           vs = { startSec: view.start / r, durationSec: span / r },
-          hit = this.options.maskHit(
+          hit = /** @type {Required<import('../ts/wave/editorAndPaint').WaveEditorOptions>} */ (this.options).maskHit(
             (view.start + clamp(x / rect.width, 0, 1) * span) / r,
             { startSec: selection.start / r, durationSec: (selection.end - selection.start) / r },
             vs,
@@ -493,7 +494,7 @@
       // Loop Mask waveform's outer lower border (separate workflow).
       return "select";
     }
-    drawEditOverlay(ctx, view, w, h) {
+    drawEditOverlay(/** @type {CanvasRenderingContext2D} */ ctx, view, w, h) {
       const isDetail = ctx.canvas === this.options.detailCanvas;
       if (isDetail && view?.durationSec)
         this.lastDetailView = {
@@ -578,8 +579,8 @@
                 const sr = this.doc.sampleRate,
                   sw = snap.width,
                   sh = snap.height,
-                  sx = ((ghost.sourceStart / sr - sv.startSec) / sv.durationSec) * sw,
-                  sW = (frames / sr / sv.durationSec) * sw;
+                  sx = ((ghost.sourceStart / sr - /** @type {NonNullable<typeof sv>} */ (sv).startSec) / /** @type {NonNullable<typeof sv>} */ (sv).durationSec) * sw,
+                  sW = (frames / sr / /** @type {NonNullable<typeof sv>} */ (sv).durationSec) * sw;
                 const stereoSrc = ghost.channels.length === 2;
                 ctx.save();
                 ctx.globalAlpha = 0.9;
@@ -702,12 +703,12 @@
       let fresh = false;
       if (this.source?.sourceAsset !== options.source.sourceAsset) {
         if (this.committedAsset === options.source.sourceAsset) {
-          this.staleSourceAssets?.clear();
+          this.staleSourceAssets.clear();
           this.source = options.source;
-        } else if (this.staleSourceAssets?.has(options.source.sourceAsset)) {
+        } else if (this.staleSourceAssets.has(options.source.sourceAsset)) {
           /* Ignore stale pre-commit React render echoes before onCommit flushes so we never revert committed audio or wipe Undo history. */
         } else {
-          this.staleSourceAssets?.clear();
+          this.staleSourceAssets.clear();
           this.committedAsset = null;
           this.abort();
           this.stopAudio();
@@ -747,7 +748,7 @@
           this.paint?.docChanged();
         }
       } else if (this.committedAsset && this.committedAsset === options.source.sourceAsset) {
-        this.staleSourceAssets?.clear();
+        this.staleSourceAssets.clear();
       }
       let activeSelectionChanged = false;
       if (this.doc && options.selection) {
@@ -1140,6 +1141,7 @@
     }
     beginComputeFeedback(token) {
       this.clearComputeNotice();
+      /** @type {Record<string, any>} */
       const job = { token, startedAt: root.performance.now(), showTimer: null, longTimer: null };
       this.computeJob = job;
       if (this.computeStrip) {
@@ -1196,14 +1198,14 @@
       }
     }
     async publish(
-      next,
+      /** @type {Xen.WaveDocument} */ next,
       message,
       {
         consumeChain = false,
         preserveChain = false,
         adoptAsset = null,
-        dirtyRange = null,
-        materialized = null
+        dirtyRange = /** @type {{ start: number; end: number } | null} */ (null),
+        materialized = /** @type {any} */ (null)
       } = {}
     ) {
       if (!next) return false;
@@ -1283,6 +1285,7 @@
           next.channels.length === prevDoc.channels.length &&
           next.sampleRate === prevDoc.sampleRate
         ) {
+          /** @type {{ start: number; end: number } | null} */
           let dr = dirtyRange;
           if (!dr) {
             const last = next.history?.past?.[next.history.past.length - 1];
@@ -1295,7 +1298,10 @@
               Number.isFinite(last.insert) &&
               last.remove === last.insert
             )
-              dr = { start: last.start, end: last.start + last.insert };
+              dr = {
+                start: /** @type {number} */ (last.start),
+                end: /** @type {number} */ (last.start) + /** @type {number} */ (last.insert)
+              };
           }
           if (dr) spec.seedFrom?.(prevAsset, nextAsset, dr.start, dr.end);
         }
@@ -1315,7 +1321,6 @@
         this.pendingOutgoingRange = { ...result.selection.fineLoopRange };
       }
       if (this.source?.sourceAsset && this.source.sourceAsset !== result.source.sourceAsset) {
-        this.staleSourceAssets ||= new Set();
         this.staleSourceAssets.add(this.source.sourceAsset);
         if (this.staleSourceAssets.size > 16)
           this.staleSourceAssets.delete(this.staleSourceAssets.values().next().value);
@@ -1328,7 +1333,7 @@
         globalThis.__XenForgeRawGain?.resetEditorGain();
       }
       globalThis.__XenForgeRawGain?.rebindCommitted(result.source);
-      this.options.onCommit(result);
+      /** @type {Required<import('../ts/wave/editorAndPaint').WaveEditorOptions>} */ (this.options).onCommit(result);
       this.options.onViewChange?.();
       this.drawScratchpad();
       this.setStatus(
@@ -1442,7 +1447,7 @@
         }
       }
     }
-    async computeEdit(base, op, label) {
+    async computeEdit(base, /** @type {import('../ts/wave/waveEditor').WaveEditOperation} */ op, label) {
       const steps = core().editSteps?.(base, op);
       if (!steps || base.frames * base.channels.length < SLICE_MIN_SAMPLES)
         return { next: steps ? drain(steps) : core().edit(base, op) };
@@ -1522,6 +1527,7 @@
           return;
         }
         const selection = this.range();
+        /** @type {import('../ts/wave/waveEditor').WaveEditOperation} */
         const op = {
           type: type === "insert" && selection.start < selection.end ? "replace" : type,
           range: selection,
@@ -1630,9 +1636,9 @@
         }[type] || type
       );
     }
-    contextMenu(event) {
+    contextMenu(/** @type {Xen.MouseInput} */ event) {
       if (!this.doc) return;
-      const surface = event.currentTarget;
+      const /** @type {HTMLElement} */ surface = event.currentTarget;
       const scratch = surface === this.scratchCanvas;
       if (scratch) {
         if (this.activeWorkspace !== "scratch") this.changeWorkspace("scratch");
@@ -1682,7 +1688,7 @@
     }
 
     /* UNDO-STEPS-01: right-click on Undo / Redo: how many undo steps are kept. */
-    undoStepsMenu(event) {
+    undoStepsMenu(/** @type {Xen.MouseInput} */ event) {
       event.preventDefault();
       event.stopPropagation();
       this.closeMenu();
@@ -1696,7 +1702,7 @@
         "aria-label": "Undo steps",
         "data-xwe-undo-steps-menu": "true"
       });
-      this.menu = menu;
+      /** @type {HTMLDivElement | null} */ this.menu = menu;
       menu.append($("div", { class: "xwe-menu-title" }, "Undo steps"));
       if (h)
         menu.append(
@@ -1737,9 +1743,9 @@
       this.menuOutside = (e) => {
         if (!menu.contains(e.target)) this.closeMenu();
       };
-      this.menuKey = (e) => {
+      this.menuKey = (/** @type {Xen.KeyInput} */ e) => {
         const items = [...menu.querySelectorAll("button")],
-          index = items.indexOf(document.activeElement);
+          index = items.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement));
         if (e.key === "Escape") {
           e.preventDefault();
           this.closeMenu();
@@ -1889,9 +1895,9 @@
       this.menuOutside = (e) => {
         if (!menu.contains(e.target)) this.closeMenu();
       };
-      this.menuKey = (e) => {
+      this.menuKey = (/** @type {Xen.KeyInput} */ e) => {
         const items = [...menu.querySelectorAll("button")],
-          index = items.indexOf(document.activeElement);
+          index = items.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement));
         if (e.key === "Escape") {
           e.preventDefault();
           this.closeMenu();

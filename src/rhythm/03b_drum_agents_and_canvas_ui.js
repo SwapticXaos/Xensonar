@@ -1,4 +1,4 @@
-function k2e(e) {
+function k2e(/** @type {Xen.SoundFrame} */ e) {
   if (__xenDroneIsPilot(e.params.dronePreset)) return __xenRefucktorSync(e);
   __xenRefucktorSync(e);
   const {
@@ -115,7 +115,7 @@ function nO(e) {
     elasticPitch: !!e.elasticPitchEnabled
   });
 }
-function I2e(e) {
+function I2e(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const t = LRe({
       active: e.active,
       config: e.config,
@@ -205,7 +205,7 @@ function I2e(e) {
     { residentEventCount: n.length, queuedEventCount: 0, directEventCount: n.length, quantized: !1 }
   );
 }
-function D2e(e) {
+function D2e(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ e) {
   const { candidate: t, params: n, onParticleTone: r } = e,
     { agent: a, agentIndex: o, targetFreq: i, waveGain: s } = t;
   if (
@@ -243,13 +243,15 @@ const _9 = {
   attractorRadiusPx: 250,
   attractorStrength: 0.04
 };
+/** Ring where a particle has struck something.
+ * @param {{ state: Xen.LiveGraph; params: Xen.LiveParams; agentIndex: number; x: number; y: number }} e */
 function rO(e) {
   const t = bj(e.params.particleSystem, e.agentIndex, e.state.agents.length);
   e.state.impactRipples.push({ x: e.x, y: e.y, radius: 2, life: 1, hue: t });
   const n = e.state.impactRipples.length - _9.maxImpactRipples;
   n > 0 && e.state.impactRipples.splice(0, n);
 }
-function N2e(e) {
+function N2e(/** @type {Xen.LiveStep} */ e) {
   const {
       state: t,
       params: n,
@@ -375,7 +377,7 @@ function N2e(e) {
       I.y < b.edgeMarginPx && (I.vy += b.edgePush * w),
       I.y > d - b.edgeMarginPx && (I.vy -= b.edgePush * w));
     if (I.history.length >= b.historyLimit) {
-      const pt = I.history.shift();
+      const pt = /** @type {{ x: number; y: number }} */ (I.history.shift());
       pt.x = I.x;
       pt.y = I.y;
       I.history.push(pt);
@@ -384,7 +386,7 @@ function N2e(e) {
   const R = selectAudibleHits(y, n);
   for (const k of R) D2e({ candidate: k, params: n, onParticleTone: f });
 }
-const __xenAgentHueCache = { sig: "", hues: [] },
+const /** @type {{ sig: string; hues: any[] }} */ __xenAgentHueCache = { sig: "", hues: [] },
   __xenAgentLabelCache = new Map();
 function __xenAgentLabelSprite(label, key, fillStyle) {
   let entry = __xenAgentLabelCache.get(key);
@@ -414,7 +416,7 @@ let __xenAgentPx = new Float32Array(32),
   __xenAgentPy = new Float32Array(32),
   __xenAgentEn = new Uint8Array(32),
   __xenGridYs = new Float64Array(96);
-function O2e(e) {
+function O2e(/** @type {Xen.FieldFrame} */ e) {
   const { ctx: t, state: n, params: r, frameNowMs: a, t: o } = e;
   if (n.impactRipples.length) {
     t.lineWidth = 1.15;
@@ -589,6 +591,8 @@ const j2e = {
     softLagPx: 18,
     hardLagPx: 54
   };
+/** Radius a wave is drawn with: runs smoothly after the true one, at most 54 px behind.
+ * @param {{ rawFrameMs: number; displayRadius: number | undefined; previousTruthRadius: number; truthRadius: number; maxRadius: number; baseWaveSpeed: number }} e */
 function oO(e) {
   const t = j2e,
     n = clampNum(finiteOr(e.rawFrameMs, t.nominalFrameMs), 0, 96),
@@ -602,13 +606,14 @@ function oO(e) {
   let c = Math.min(a, Math.min(i, r + l));
   return (a - c > t.hardLagPx && (c = a - t.hardLagPx), clampNum(c, 0, e.maxRadius + 16));
 }
+/** @param {number | null | undefined} e @param {number} t @returns {number | null} */
 function iO(e, t) {
   if (!Number.isFinite(e ?? NaN)) return null;
-  const n = e,
+  const n = /** @type {number} */ (e),
     r = t - n;
   return r < 5.5 ? null : n + r * 0.52;
 }
-function G2e(e) {
+function G2e(/** @type {{ ctx: CanvasRenderingContext2D; state: Xen.LiveGraph; clockState: any; frameNowMs: number }} */ e) {
   const { ctx: t, state: n, clockState: r, frameNowMs: a } = e,
     o = advanceFieldClock(r, a);
   return {
@@ -718,7 +723,7 @@ function G2e(e) {
     }
   };
 }
-function H2e(e) {
+function H2e(/** @type {Xen.FieldFrame} */ e) {
   const {
       ctx: t,
       state: n,
@@ -850,7 +855,7 @@ function H2e(e) {
    width of a line, y of a frequency, frequency of a y. Returns false when the grid is switched off (V2e then skips the rest, as before). */
 /* ROOM5-06: the triangle under the cursor is always visible (also when muted): a short guide line, a larger triangle with a bright outline.
    Filled = sounding (a click mutes it), hollow = muted (a click unmutes it). Shared by the Live Room and Room V. */
-function __xenDrawGridHandleHover(t, y, muted) {
+function __xenDrawGridHandleHover(/** @type {CanvasRenderingContext2D} */ t, y, muted) {
   t.save();
   t.lineWidth = 1.5;
   t.strokeStyle = muted ? "rgba(255, 170, 170, 0.5)" : "rgba(190, 230, 255, 0.5)";
@@ -899,6 +904,10 @@ function __xenCursorGlowSprite() {
   __xenCursorGlowCv = cv;
   return cv;
 }
+/** Gradients of the grid per canvas; each with the key it was made for.
+ * @param {CanvasRenderingContext2D} ctx
+ * @returns {{ mainKey: string; mainGrad: CanvasGradient | null; bassKey: number; bassLine: CanvasGradient | null; bassMutedLine: CanvasGradient | null;
+ *   bassPlayedLine: CanvasGradient | null; snapKey: string; snapGrad: CanvasGradient | null; activeKey: number; activeGrad: CanvasGradient | null }} */
 function __xenGridGrads(ctx) {
   let c = __xenGridGradCache.get(ctx);
   if (!c) {
@@ -918,6 +927,7 @@ function __xenGridGrads(ctx) {
   }
   return c;
 }
+/** @param {CanvasRenderingContext2D} ctx @param {number} vr width @param {number} B place of the light, 0…1 @param {number} Y strength 0…1 @returns {CanvasGradient} */
 function __xenSnapLineGrad(ctx, vr, B, Y) {
   const gc = __xenGridGrads(ctx),
     bQ = Math.round(B * 64),
@@ -940,6 +950,7 @@ function __xenSnapLineGrad(ctx, vr, B, Y) {
   gc.snapGrad = te;
   return te;
 }
+/** @param {CanvasRenderingContext2D} g @param {{ len: number; yOf: (hz: number) => number }} geo @param {Iterable<number>} notesHz @param {number} markY */
 function __xenPaintActiveNotes(g, geo, notesHz, markY) {
   const len = geo.len;
   let on = false;
@@ -977,6 +988,8 @@ function __xenPaintActiveNotes(g, geo, notesHz, markY) {
   }
   if (on) g.restore();
 }
+/** Grid, ball and cursor. Also decides which line is the active one (the three refs).
+ * @param {Xen.FieldFrame} e @param {number} width @param {(freq: number) => number} yOfFreq @param {(y: number) => number} freqOfY */
 function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
   const vr = width,
     Zs = yOfFreq,
@@ -1006,7 +1019,7 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
   if (glow) {
     t.drawImage(glow, n.cursorX - 120, n.cursorY - 120);
   } else {
-    const x = t.createRadialGradient(n.cursorX, n.cursorY, 0, n.cursorX, n.cursorY, 120);
+    const /** @type {CanvasGradient} */ x = t.createRadialGradient(n.cursorX, n.cursorY, 0, n.cursorX, n.cursorY, 120);
     (x.addColorStop(0, "rgba(220, 180, 255, 0.15)"),
       x.addColorStop(1, "rgba(220, 180, 255, 0)"),
       (t.fillStyle = x),
@@ -1042,7 +1055,7 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
     d.current = 0;
     return false;
   }
-  const A = i(),
+  const /** @type {import('../ts/nodal/installation').GridRow[]} */ A = i(),
     M = performance.now(),
     handleHover =
       __XenGridHandles.drag.step !== null
@@ -1176,14 +1189,14 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
         sc.cv.width = pw;
         sc.cv.height = ph;
       }
-      const sctx = sc.ctx;
+      const /** @type {CanvasRenderingContext2D} */ sctx = sc.ctx;
       sctx.save();
       sctx.setTransform(sx, 0, 0, sy, 0, 0);
       sctx.clearRect(0, 0, vr, logicalH);
       sctx.lineWidth = 3;
       sctx.font = "10px monospace";
       sctx.textAlign = "left";
-      const ng = sctx.createLinearGradient(0, 0, vr, 0);
+      const /** @type {CanvasGradient} */ ng = sctx.createLinearGradient(0, 0, vr, 0);
       if (e.edgeLines) {
         (ng.addColorStop(0, "rgba(255,255,255,.14)"),
           ng.addColorStop(0.2, "rgba(255,255,255,.14)"),
@@ -1310,7 +1323,7 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
     const gc = __xenGridGrads(t),
       mKey = vr + "|" + (e.edgeLines ? 1 : 0);
     if (gc.mainKey !== mKey || !gc.mainGrad) {
-      const ng = t.createLinearGradient(0, 0, vr, 0);
+      const /** @type {CanvasGradient} */ ng = t.createLinearGradient(0, 0, vr, 0);
       if (e.edgeLines) {
         (ng.addColorStop(0, "rgba(255,255,255,.14)"),
           ng.addColorStop(0.2, "rgba(255,255,255,.14)"),
@@ -1411,7 +1424,7 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
   if (!e.edgeLines) __xenPaintActiveNotes(t, { len: vr, yOf: Zs }, __xenHeldKeys.hz(), n.cursorY);
   return true;
 }
-function V2e(e) {
+function V2e(/** @type {Xen.FieldFrame} */ e) {
   if (!__xenDrawMainGridLayer(e, vr, Zs, Qa)) return;
   const { ctx: t, state: n, params: r } = e;
   // Bass Grid runs in the opposite visual direction to Main: strongest at its
@@ -1438,14 +1451,14 @@ function V2e(e) {
     const playedRow = __XenBassGrid.projectPlayedRow(bassRows, playedBass, foundationHz);
     const gc = __xenGridGrads(t);
     if (gc.bassKey !== vr || !gc.bassLine) {
-      const bl = t.createLinearGradient(vr * 0.74, 0, vr, 0);
+      const /** @type {CanvasGradient} */ bl = t.createLinearGradient(vr * 0.74, 0, vr, 0);
       bl.addColorStop(0, "rgba(151,74,103,0)");
       bl.addColorStop(0.44, "rgba(151,74,103,.075)");
       bl.addColorStop(1, "rgba(151,74,103,.27)");
-      const bm = t.createLinearGradient(vr * 0.74, 0, vr, 0);
+      const /** @type {CanvasGradient} */ bm = t.createLinearGradient(vr * 0.74, 0, vr, 0);
       bm.addColorStop(0, "rgba(130,120,127,0)");
       bm.addColorStop(1, "rgba(130,120,127,.075)");
-      const bp = t.createLinearGradient(vr * 0.74, 0, vr, 0);
+      const /** @type {CanvasGradient} */ bp = t.createLinearGradient(vr * 0.74, 0, vr, 0);
       bp.addColorStop(0, "rgba(183,70,119,0)");
       bp.addColorStop(0.44, "rgba(183,70,119,.17)");
       bp.addColorStop(1, "rgba(183,70,119,.62)");
@@ -1455,8 +1468,8 @@ function V2e(e) {
       gc.bassPlayedLine = bp;
     }
     const bassLine = gc.bassLine,
-      bassMutedLine = gc.bassMutedLine,
-      bassPlayedLine = gc.bassPlayedLine;
+      bassMutedLine = /** @type {CanvasGradient} */ (gc.bassMutedLine),
+      bassPlayedLine = /** @type {CanvasGradient} */ (gc.bassPlayedLine);
     const canOff =
       typeof document !== "undefined" &&
       typeof document.createElement === "function" &&
@@ -1493,16 +1506,16 @@ function V2e(e) {
           bc.cv.width = pw;
           bc.cv.height = ph;
         }
-        const bctx = bc.ctx;
+        const /** @type {CanvasRenderingContext2D} */ bctx = bc.ctx;
         bctx.save();
         bctx.setTransform(pw / vr, 0, 0, ph / ir, 0, 0);
         bctx.clearRect(0, 0, vr, ir);
         bctx.lineWidth = 1.35;
-        const bl = bctx.createLinearGradient(vr * 0.74, 0, vr, 0);
+        const /** @type {CanvasGradient} */ bl = bctx.createLinearGradient(vr * 0.74, 0, vr, 0);
         bl.addColorStop(0, "rgba(151,74,103,0)");
         bl.addColorStop(0.44, "rgba(151,74,103,.075)");
         bl.addColorStop(1, "rgba(151,74,103,.27)");
-        const bm = bctx.createLinearGradient(vr * 0.74, 0, vr, 0);
+        const /** @type {CanvasGradient} */ bm = bctx.createLinearGradient(vr * 0.74, 0, vr, 0);
         bm.addColorStop(0, "rgba(130,120,127,0)");
         bm.addColorStop(1, "rgba(130,120,127,.075)");
         let hasNorm = false,
@@ -1652,7 +1665,7 @@ const __xenLiveCanvasFit = (() => {
     } catch {}
     return rec;
   }
-  function fit(c, ctx) {
+  function fit(c, /** @type {CanvasRenderingContext2D} */ ctx) {
     let rec = st.get(c);
     if (!rec) {
       rec = init(c);
@@ -1684,7 +1697,7 @@ const __xenLiveCanvasFit = (() => {
   }
   return { fit };
 })();
-function W2e(e) {
+function W2e(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   const {
     audioCtx: t,
     osc: n,
@@ -1834,7 +1847,7 @@ function W2e(e) {
   };
   return (Y(), { stop: () => cancelAnimationFrame(V) });
 }
-function q2e(e) {
+function q2e(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   const { room: t, nexusActive: n, audioCtx: r, getLiveMasterBus: a, nexusRefs: o } = e;
   P.useEffect(() => {
     if (t !== "RESONANCE" || !n || !r) return;

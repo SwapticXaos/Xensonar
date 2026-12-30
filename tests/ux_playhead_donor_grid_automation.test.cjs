@@ -207,7 +207,6 @@ function loadWaveHarness(windowOverrides = {}) {
     'src/post-oct/015d-xen-wave-spectral-w01.js',
     'src/post-oct/015d-xen-wave-spaint-core-w01.js',
     'src/post-oct/015d-xen-wave-spaint-w01.js',
-    'src/post-oct/015d-xen-wave-spaint-layers-ui-w01.js',
     'src/post-oct/015d-xen-wave-ui-w01.js',
   ]) {
     const source = file.endsWith('/015d-xen-wave-spaint-w01.js') ? readSpaintMain()

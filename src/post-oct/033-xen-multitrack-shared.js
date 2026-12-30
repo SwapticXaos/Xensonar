@@ -11,16 +11,26 @@
  * __xenViewportRail — neutral math for a draggable/resizable overview rail (the Melodic Loop's
  * interaction model: drag the window, drag its edges to zoom, click to jump), reusable by any room.
  */
+/** Asks the room shell to change rooms and passes on its answer: 'opened', 'stayed' (the person kept the current room),
+   'not-allowed' (this path does not lead to that room) or 'no-answer' (no room shell is listening).
+   @param {string} room @param {string} source @returns {'opened' | 'stayed' | 'not-allowed' | 'no-answer'} */
+const __xenNavigateRoom=(room,source)=>{
+ /** @type {{room: string, outcome: 'opened' | 'stayed' | 'not-allowed' | 'no-answer'}} */
+ const request={room,outcome:'no-answer'};
+ globalThis.__XenRoomBus?.publish?.('room:navigate',{room,source});
+ window.dispatchEvent(new CustomEvent('xensonar:multitrack:roundtrip-navigate',{detail:request}));
+ return request.outcome;
+};
 /* SEND-WAVE: ONE hand-off of an audio file to the Wave Editor of the Material Forge for rooms that are not the Forge (the Live Room recording rack).
    Opens the room, waits until the Forge has mounted its editor (it is lazy), lets the editor's own file receiver load the audio (same path as "Send to Editor"
    in the Forge and the Multitrack clip edit) and scrolls to the editor. Cold: nothing runs until used. */
 const __XenSendToWaveEditor=(()=>{
  /** @param {string} room */
- const navigate=room=>{globalThis.__XenRoomBus?.publish?.('room:navigate',{room,source:'send-to-wave-editor'});window.dispatchEvent(new CustomEvent('xensonar:multitrack:roundtrip-navigate',{detail:{room}}))};
+ const navigate=room=>__xenNavigateRoom(room,'send-to-wave-editor');
  /** @param {Blob} file @returns {Promise<boolean>} */
  async function send(file){
   if(!(file instanceof Blob)||!file.size)throw Error('No audio to send.');
-  navigate('L3LAB');
+  if(navigate('L3LAB')==='stayed')throw Error('Not sent: you stayed in this room because a recording is running.');
   /** @type {((v?: any) => void) | undefined} */
   let resolve;
   /** @type {((reason?: any) => void) | undefined} */
@@ -171,7 +181,7 @@ const __XenMultitrackRoundTrip=(()=>{
  const emit=()=>window.dispatchEvent(new CustomEvent('xensonar:multitrack:roundtrip-state',{detail:status()}));
  const status=()=>Object.freeze({active:!!active,phase:/** @type {'idle' | 'opening' | 'editing' | 'saving'} */ (active?.phase??'idle'),clipId:active?.clipId??null,trackId:active?.trackId??null,label:active?.label??'',error:lastError});
  /** @param {string} room */
- const navigate=room=>{globalThis.__XenRoomBus?.publish?.('room:navigate',{room,source:'multitrack-roundtrip'});window.dispatchEvent(new CustomEvent('xensonar:multitrack:roundtrip-navigate',{detail:{room}}))};
+ const navigate=room=>__xenNavigateRoom(room,'multitrack-roundtrip');
  /** @param {string} [reason] @param {string | null} [token] @returns {boolean} */
  const cancel=(reason='',token=null)=>{if(token&&active?.token!==token)return false;const prev=active;active=null;try{prev?.abortController?.abort()}catch{}if(reason)lastError=reason;emit();return true};
  /** @param {any} editor @returns {boolean} */

@@ -5,13 +5,13 @@
  * IndexedDB, audio allocation, scheduler, retries or changes to commit order.
  */
 const __XenWorkspaceResultProjectionP32=(()=>{
-  const names=Object.freeze(['material','bass','drums','forgeProjects','forgeStamps']);
-  /** @param {string} name @param {any} result */
+  const names=/** @type {readonly import('../ts/runtime/workspaceImport').LibraryPhase[]} */ (Object.freeze(['material','bass','drums','forgeProjects','forgeStamps']));
+  /** @param {import('../ts/runtime/workspaceImport').LibraryPhase} name @param {import('../ts/runtime/workspaceImport').LibraryImportResult | null | undefined} result @returns {import('../ts/runtime/workspaceImport').LibraryProjection | null} */
   function library(name,result){
     if(!names.includes(name))throw new TypeError('P3.2 unknown library phase: '+name);
     if(!result)return null; // matches legacy truthy test
     const {importedCount,skippedCount,replacedCount,dedupedCount}=result;
-    /** @type {Record<string, any>} */
+    /** @type {import('../ts/runtime/workspaceImport').LibraryProjection['ledger']} */
     const ledger={imported:importedCount,reused:skippedCount,skipped:skippedCount,
       replaced:replacedCount,deduped:dedupedCount};
     let suffix='';
@@ -43,7 +43,7 @@ const __XenWorkspaceResultProjectionP32=(()=>{
   }
   // P3.3: phase-local, read-only legacy message fragments. The importer owns
   // all commits and ledger mutations; this projection does not inspect storage.
-  /** @param {string} name @param {any} report */
+  /** @param {string} name @param {any} report One of StatusReports, by name. @returns {string} */
   function fragment(name,report){
     switch(name){
       case 'sample':{
@@ -67,7 +67,7 @@ const __XenWorkspaceResultProjectionP32=(()=>{
         switch(report.kind){
           case 'bank':return report.restored?` · ${report.restored} Root Follow loop(s) restored`:report.original?' · Root Follow bank without a valid Material Track':'';
           case 'legacy':return ` · ${report.restored} Root Follow loop(s) activated from older package marker`;
-          case 'cleared':return ' · Root-Follow-Bank geleert';
+          case 'cleared':return ' · Root Follow bank cleared';
           case 'none':return '';
           default:throw new TypeError('P3.3 unknown rootFollow kind: '+report.kind);
         }
@@ -75,11 +75,11 @@ const __XenWorkspaceResultProjectionP32=(()=>{
       default:throw new TypeError('P3.3 unknown fragment: '+name);
     }
   }
-  /** @param {{ settingsCount: number, summary: string, donor?: any, forge?: any, forgeApplied?: boolean }} opts */
+  /** @param {import('../ts/runtime/workspaceImport').StatusTail} opts */
   function tail({settingsCount,summary,donor,forge,forgeApplied}){
-    return `${settingsCount>0?' · Global sound and mix settings will be active after reload':''} · ${summary}${donor?` · ${donor.donorCount} donors · ${donor.workspaceCount} material recordings · ${donor.audioImported} raw audio assets restored`:''}${forge?` · ${forge.workspaceCount} Forge-Experimentstände · ${forge.audioImported} Forge-Audio-Assets${forge.activeWorkspaceImported?(forgeApplied?' · active Forge workspace restored':' · reopen Forge to activate'):''}`:''}`;
+    return `${settingsCount>0?' · Global sound and mix settings will be active after reload':''} · ${summary}${donor?` · ${donor.donorCount} donors · ${donor.workspaceCount} material recordings · ${donor.audioImported} raw audio assets restored`:''}${forge?` · ${forge.workspaceCount} Forge experiment states · ${forge.audioImported} Forge audio assets${forge.activeWorkspaceImported?(forgeApplied?' · active Forge workspace restored':' · reopen Forge to activate'):''}`:''}`;
   }
-  /** @param {{ mode: string, sampleCount: number, projectCount: number, segments: Record<string, any>, tail: string }} opts */
+  /** The whole sentence. @param {{ mode: import('../ts/runtime/packageStation').ImportMode, sampleCount: number, projectCount: number, segments: import('../ts/runtime/workspaceImport').StatusSegments, tail: string }} opts */
   function status({mode,sampleCount,projectCount,segments,tail:ending}){
     if(!['merge','replace','differential'].includes(mode))throw new TypeError('P3.2 unknown import mode: '+mode);
     const s=segments;
@@ -88,5 +88,7 @@ const __XenWorkspaceResultProjectionP32=(()=>{
     if(mode==='differential')return `Workspace Package combined differentially as a working copy: ${sampleCount} samples · ${projectCount} projects ${detail}`;
     return `Workspace Package loaded as a local working copy: ${sampleCount} samples · ${projectCount} projects ${detail}`;
   }
-  return Object.freeze({library,fragment,tail,status});
+  return Object.freeze({library,
+    fragment:/** @type {<Part extends keyof import('../ts/runtime/workspaceImport').StatusReports>(name: Part, report: import('../ts/runtime/workspaceImport').StatusReports[Part]) => string} */ (fragment),
+    tail,status});
 })();

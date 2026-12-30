@@ -104,7 +104,7 @@ export interface MelodicNoteLike {
   fadeOutSteps?: number;
   velocity?: number;
   noteClass?: string;
-  instrumentPresetOverride?: string;
+  instrumentPresetOverride?: string | null;
   renderSourceKind?: string | null;
   carrierGeometryVersion?: number;
   localField?: unknown;
@@ -567,7 +567,7 @@ export function resolveNoteFadeOutUnits(note: MelodicNoteLike): number {
 export function normalizeMelodicNote<T extends MelodicNoteLike>(
   state: MelodicLoopGridLike,
   note: T,
-  sanitizeLocalField?: (field: unknown) => unknown
+  sanitizeLocalField?: (field: any) => unknown
 ): T {
   const channelIndex = resolveNoteChannelIndex(state, note);
   const startUnit = resolveNoteStartUnit(state, note);

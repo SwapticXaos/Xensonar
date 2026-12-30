@@ -15,7 +15,7 @@ const __ForgeRichTransferRuntime=(()=>{
  }
  const local=()=>direct||(direct=globalThis.createRichTransferDSP());
 
- function run(job,{check=()=>{},onProgress=()=>{},signal=null}={}){
+ function run(job,{check=()=>{},onProgress=/** @type {(...progress: any[]) => void} */ (()=>{}),signal=/** @type {AbortSignal | null} */ (null)}={}){
   const abortErr=()=>new DOMException('Rich Transfer render cancelled','AbortError');
   if(signal?.aborted)return Promise.reject(abortErr());
   try{check()}catch(err){return Promise.reject(err)}
@@ -68,7 +68,7 @@ const __ForgeRichTransferRuntime=(()=>{
   return out;
  }
 
- function gridSnapshotOf(grid){
+ function gridSnapshotOf(/** @type {Xen.SpectralGrid} */ grid){
   const w=grid.width,h=grid.height,len=w*h;
   let data;
   if(grid.data instanceof Float32Array&&grid.data.length>=len){
@@ -181,7 +181,7 @@ function __ForgeTransferSourcePicker({input,mode}){
  },[]);
  const {spec,passage,error}=input;
  const value=spec.kind==='library'?'lib:'+spec.id:spec.kind;
- const choose=event=>{
+ const choose=(/** @type {Xen.FieldInput} */ event)=>{
   const id=event.currentTarget.value;
   __ForgePassageImplant.set({passageSource:id.startsWith('lib:')?
    {kind:'library',id:id.slice(4),label:donors.find(d=>d.id===id.slice(4))?.name}: {kind:id}});
@@ -236,7 +236,7 @@ function RichTransferForgeLab(){
  const transport=__useForgeTransferTransport();
  const renderVersion=pe(s=>s.renderVersion);
  const [liveGrid,setLiveGrid]=P.useState(()=>globalThis.__XenLiveGrid?.snapshot?.()||null);
- const canvasRef=P.useRef(null);
+ const canvasRef=P.useRef(/** @type {HTMLCanvasElement | null} */ (null));
 
  P.useEffect(()=>globalThis.__XenLiveGrid?.subscribe?.(()=>setLiveGrid(globalThis.__XenLiveGrid?.snapshot?.()||null)),[]);
  const activePassageInfo=input.passage;
@@ -324,6 +324,7 @@ function RichTransferForgeLab(){
  const commitParam=(k,v)=>__ForgePassageImplant.set({params:{[k]:v}});
  const pct=v=>Math.round(v*100)+'%';
 
+ /** @type {[key: string, label: string, min: number, max: number, step: number, format: (value: any) => string, hint: string][]} */
  const SLIDERS=[
   ['implant','Harmonic Tracking',0,1,0.01,pct,'Move from fixed resonances to matching donor and Carrier overtones by harmonic number'],
   ['rhythm','Passage ↔ Carrier',0,1,0.01,pct,'Follow the full passage dynamics or compress them to emphasize the figure’s dynamics'],

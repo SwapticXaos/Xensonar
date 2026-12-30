@@ -1,6 +1,7 @@
 // Manual Sample Hold is a scheduler client of the existing RFL grain planner
 // (i6/_ne) and native renderer (c6). It never owns the RFL transport or settings.
-const __XenSampleHolds = new WeakMap();
+const __XenSampleHolds = /** @type {WeakMap<BaseAudioContext, import('../ts/live/particleVoice').SampleHoldState>} */ (new WeakMap());
+/** @returns {import('../ts/live/particleVoice').SampleHoldState} */
 function __xenSampleHoldState(ctx) {
   let state = __XenSampleHolds.get(ctx);
   if (!state) {
@@ -19,7 +20,7 @@ function __xenSetSampleHold(ctx, held) {
     catch { voice.cut(); }
   }
 }
-function __xenSampleHoldTick(state) {
+function __xenSampleHoldTick(/** @type {import('../ts/live/particleVoice').SampleHoldState} */ state) {
   state.timer = null;
   if (!state.held || state.active.size === 0) return;
   if (state.ctx.state === 'closed') {
@@ -106,7 +107,7 @@ function __xenAttachSampleHold(options) {
       while (pending.length<budget) {
         const when=holdStart+nextIndex*hop;
         if (when>now+.12) break;
-        const grain={};
+        const grain=/** @type {import('../ts/runtime/grainSyncAndDiagnostics').StreamingGrainStep} */ ({});
         if (!_ne(plan,nextIndex++,grain,null)) break;
         // Align overlapping waveform phases around the moving source cursor.
         // Without alignment, even a fixed sine acquires grain-rate sidebands.
@@ -140,7 +141,7 @@ function __xenAttachSampleHold(options) {
       state.active.delete(tone);
       if (!state.active.size && state.timer !== null) {clearTimeout(state.timer);state.timer=null;}
       const now=ctx.currentTime,end=now+(request.keyUp===true?0.006:(options.tailFadeSec??.020));
-      const gain=master.gain;
+      const /** @type {AudioParam} */ gain=master.gain;
       const cur=Number.isFinite(gain.value)?gain.value:(extended?peak:__xenSampleEnvelope(tone,now));
       gain.cancelScheduledValues(now);gain.setValueAtTime(cur,now);
       gain.linearRampToValueAtTime(0,end);

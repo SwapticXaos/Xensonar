@@ -558,7 +558,7 @@ function __xenHPM03PreviewPatternEvents({
    routing, or the existing instrument-specific audition paths. One PeriodicWave per AudioContext. */
 const __xenHPM04WaveCache = new WeakMap();
 function __xenHPM04WarmVoice(
-  ctx,
+  /** @type {BaseAudioContext} */ ctx,
   hz,
   at,
   duration,
@@ -632,7 +632,7 @@ function __xenHPM04WarmVoice(
     }
   };
 }
-const __XenHPM03LivePreviewBridge = { current: null };
+const __XenHPM03LivePreviewBridge = { current: /** @type {{ getContext(): any; ensureReady(): Promise<any>; getDestination(ctx: any, lane: any): any; sourceForLane(lane: any): any } | null} */ (null) };
 function __XenHoldDetailEditor({
   lane,
   slots,
@@ -682,11 +682,12 @@ function __XenHoldDetailEditor({
   const [hzDraft, setHzDraft] = P.useState(""),
     [previewMessage, setPreviewMessage] = P.useState(""),
     [previewPlaying, setPreviewPlaying] = P.useState(false);
-  const drag = P.useRef(null),
-    panel = P.useRef(null),
+  const drag = P.useRef(/** @type {number | null} */ (null)),
+    panel = P.useRef(/** @type {HTMLElement | null} */ (null)),
     returnFocus = P.useRef(null),
-    hzInput = P.useRef(null);
-  const preview = P.useRef({ token: 0, nodes: [], timer: null, dragTone: null }),
+    hzInput = P.useRef(/** @type {HTMLInputElement | null} */ (null));
+  /** What sounds in the panel. A higher `token` makes everything started earlier void. */
+  const preview = P.useRef({ token: 0, nodes: /** @type {{ stop?(): void }[]} */ ([]), timer: /** @type {any} */ (null), dragTone: /** @type {any} */ (null) }),
     rootRef = P.useRef(rootHz);
   rootRef.current = rootHz;
   const n = Math.max(1, Math.min(256, Math.round(Number(slots) || 1))),
@@ -812,7 +813,7 @@ function __XenHoldDetailEditor({
   };
   P.useEffect(() => {
     returnFocus.current = document.activeElement;
-    const key = (ev) => {
+    const key = (/** @type {Xen.KeyInput} */ ev) => {
       if (ev.key === "Escape") {
         ev.preventDefault();
         ev.stopPropagation();
@@ -854,14 +855,14 @@ function __XenHoldDetailEditor({
       throw Error("Enable Live Room audio (Power) to hear the preview.");
     return ctx;
   };
-  const outputFor = (ctx) => {
+  const outputFor = (/** @type {BaseAudioContext} */ ctx) => {
     const out = previewRuntime?.getDestination?.(ctx, outLane);
     if (!out) throw Error("Live Room preview output is unavailable.");
     return out;
   };
   const scheduleOsc = (ctx, hz, at, duration, gain) =>
     __xenHPM04WarmVoice(ctx, hz, at, duration, gain, outputFor(ctx));
-  const scheduleSample = (ctx, loaded, hz, at, duration, gain) => {
+  const scheduleSample = (/** @type {BaseAudioContext} */ ctx, loaded, hz, at, duration, gain) => {
     const src = ctx.createBufferSource(),
       g = ctx.createGain();
     src.buffer = loaded.buffer;
@@ -975,7 +976,7 @@ function __XenHoldDetailEditor({
       }
     }
   };
-  const playPattern = async (other = null, otherRootHz = null) => {
+  const playPattern = async (/** @type {any} */ other = null, /** @type {number | null} */ otherRootHz = null) => {
     stopPreview(false);
     const token = preview.current.token;
     setPreviewPlaying(true);
@@ -993,7 +994,7 @@ function __XenHoldDetailEditor({
             microtiming: other.microtiming
           }
         : { slots: n, referenceBars, muteSteps, pitches, volumes, microtiming };
-      const root = otherRootHz > 0 ? otherRootHz : rootHz;
+      const root = /** @type {number} */ (/** @type {number} */ (otherRootHz) > 0 ? otherRootHz : rootHz);
       const clock = __XenMainRoomSessionBridge.liveClock(),
         events = __xenHPM03PreviewPatternEvents({
           ...pat,
@@ -1083,7 +1084,7 @@ function __XenHoldDetailEditor({
       }
     }
   };
-  const updateDrag = (ev) => {
+  const updateDrag = (/** @type {Xen.MouseInput} */ ev) => {
     const r = ev.currentTarget.getBoundingClientRect(),
       c = (1200 * (r.top + r.height / 2 - ev.clientY)) / (r.height / 2),
       v = Math.max(-1200, Math.min(1200, Math.round(c * 1000) / 1000));
@@ -1114,7 +1115,7 @@ function __XenHoldDetailEditor({
       setPreviewMessage("Tuning preview unavailable: " + (e?.message || e));
     }
   };
-  const finishDrag = (ev, canceled = false) => {
+  const finishDrag = (/** @type {Xen.PointerInput} */ ev, canceled = false) => {
     if (drag.current !== ev.pointerId) return;
     const value = canceled ? current : updateDrag(ev);
     drag.current = null;
@@ -1127,7 +1128,7 @@ function __XenHoldDetailEditor({
     setPreviewPlaying(false);
     if (!canceled) void playSingle(rootRef.current * Math.pow(2, value / 1200));
   };
-  const closeOnBackdrop = (ev) => {
+  const closeOnBackdrop = (/** @type {Xen.FieldInput} */ ev) => {
     if (ev.target === ev.currentTarget) onClose();
   };
   return ao.createPortal(
@@ -1764,11 +1765,11 @@ function R4({
     planSlots = planPat ? eu(planPat.slots) : 0;
   const planLabel = (k) => (__holdPlan?.labels?.[k] || "").trim() || String(k + 1);
   /* HOLD-PLAYHEAD: golden border on the slot card that is playing now (the figure shown = the figure that plays); direct class toggle, no React render per pulse */
-  const panelRef = P.useRef(null);
+  const panelRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   P.useEffect(() => {
     if (!i) return;
     let raf = 0,
-      lit = null,
+      /** @type {HTMLElement | null} */ lit = null,
       cards = null,
       cardsRoot = null;
     const laneName = t === "Keyboard" ? "klaviatur" : "wellenstart";
@@ -1811,7 +1812,7 @@ function R4({
         cards = root.querySelectorAll("[data-xensonar-shared-segment-pattern-grid] > button");
         cardsRoot = root;
       }
-      const want = ph.slots === cards.length ? cards[ph.slot] || null : null;
+      const /** @type {HTMLElement} */ want = ph.slots === cards.length ? cards[ph.slot] || null : null;
       if (want !== lit) {
         if (lit) lit.classList.remove("xen-hold-playing");
         if (want) want.classList.add("xen-hold-playing");
@@ -1860,7 +1861,7 @@ function R4({
     P.useEffect(() => {
       A(Math.max(0.125, Math.min(16, Number.isFinite(a) ? a : 1)));
     }, [a]));
-  const w = P.useMemo(() => M.reduce((B, O) => B + (O === 0 ? 0 : 1), 0), [M]),
+  const w = P.useMemo(() => M.reduce((/** @type {number} */ B, O) => B + (O === 0 ? 0 : 1), 0), [M]),
     k = eG(f) ? String(f) : "other",
     I = (B) => {
       const O = l0(B, f);
@@ -2009,14 +2010,14 @@ function R4({
                 onClick: () => I(zie(f)),
                 className:
                   "rounded border border-neutral-700 bg-neutral-950 px-2 py-2 text-xs text-neutral-300 hover:bg-neutral-900",
-                children: "Gallopp"
+                children: "Gallop"
               }),
               u.jsx("button", {
                 type: "button",
                 onClick: () => I(jie(f)),
                 className:
                   "rounded border border-neutral-700 bg-neutral-950 px-2 py-2 text-xs text-neutral-300 hover:bg-neutral-900",
-                children: "Nachschlag"
+                children: "Afterbeat"
               })
             ]
           }),
@@ -2234,7 +2235,7 @@ const __XenHoldPlanRuntime = (() => {
     seenOffs = null;
   const overrides = new WeakMap();
   const last = { position: -1, serial: 0 };
-  function gridTable(p) {
+  function gridTable(/** @type {Xen.LiveParams | null | undefined} */ p) {
     const id = String(p?.gridTuning || "12edo"),
       base = Number(p?.gridBase) || 0;
     const mutes = Array.isArray(p?.manualGridMutedSteps) ? p.manualGridMutedSteps : [],
@@ -2331,7 +2332,7 @@ const __XenHoldPlanRuntime = (() => {
     return o;
   }
   /* Returns the frozen override for this key frequency, or null = lane working pattern. */
-  function forHz(params, hz) {
+  function forHz(/** @type {Xen.LiveParams} */ params, hz) {
     const plan = params?.keyboardHoldPlan;
     if (!plan || plan.enabled === false || !Array.isArray(plan.entries) || !plan.entries.length)
       return null;
