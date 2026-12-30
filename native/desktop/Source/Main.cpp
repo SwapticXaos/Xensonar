@@ -6,6 +6,7 @@
 #include <iostream>
 #include <map>
 #include <mutex>
+#include <set>
 #include <thread>
 #include <vector>
 #if JUCE_WINDOWS
@@ -404,13 +405,13 @@ static juce::StringPairArray parseQuery (const juce::String& query)
    Runs AudioEngine (VST3/LV2/AU host, native MIDI, JACK/ALSA/CoreAudio/WASAPI), RackWindow (native plugin editor
    windows on demand), and LocalServer (C++20 multi-core DSP, libFLAC, /__xen_rpc, binary /__xen_pcm) without ever
    instantiating WebKitGTK. Pushes real-time rack/MIDI/plugin events to stdout as single-line JSON for Electron. */
-class EngineSidecarBridge : private juce::MidiInputCallback
+class EngineSidecarBridge : private juce::MidiInputCallback, private juce::Timer
 {
 public:
     EngineSidecarBridge (AudioEngine& e, RackWindow& r) : engine (e), rack (r)
     {
-        for (auto& input : juce::MidiInput::getAvailableDevices())
-            engine.getDeviceManager().addMidiInputDeviceCallback (input.identifier, this);
+        refreshMidiDevices (false);
+        startTimer (1500);
 
         engine.onRackChanged = [prev = engine.onRackChanged, this]
         {
@@ -425,11 +426,13 @@ public:
 
     ~EngineSidecarBridge() override
     {
+        stopTimer();
         stopParentWatch();
         engine.onRackChanged = nullptr;
         engine.onWavePluginChanged = nullptr;
-        for (auto& input : juce::MidiInput::getAvailableDevices())
-            engine.getDeviceManager().removeMidiInputDeviceCallback (input.identifier, this);
+        for (const auto& id : openMidiInputs)
+            engine.getDeviceManager().removeMidiInputDeviceCallback (id, this);
+        openMidiInputs.clear();
         midiOutputs.clear();
     }
 
@@ -655,56 +658,9 @@ public:
                   ? juce::URL (url).launchInDefaultBrowser() : false);
             return;
         }
-        if (name == "xenRackMidi")
-        {
-            if (a.size() >= 2)
-                engine.sendMidi (a[0].toString(), (int) a[1], a.size() > 2 ? (int) a[2] : 0, a.size() > 3 ? (int) a[3] : 0);
-            done (true);
-            return;
-        }
-        if (name == "xenRackMpe")
-        {
-            if (! a.isEmpty())
-            {
-                const auto action = a[0].toString();
-                const int slotUid = a.size() > 1 ? (int) a[1] : 0;
-                if (action == "noteOn" && a.size() >= 5)
-                    engine.mpeNoteOn (slotUid, a[2].toString(), (double) a[3], (float) (double) a[4], a.size() > 5 ? (int) a[5] : 48);
-                else if (action == "bend" && a.size() >= 4)
-                    engine.mpeNoteBend (slotUid, a[2].toString(), (double) a[3]);
-                else if (action == "timbre" && a.size() >= 4)
-                    engine.mpeNoteTimbre (slotUid, a[2].toString(), (float) (double) a[3]);
-                else if (action == "pressure" && a.size() >= 4)
-                    engine.mpeNotePressure (slotUid, a[2].toString(), (float) (double) a[3]);
-                else if (action == "expression" && a.size() >= 3)
-                    engine.mpeExpression (slotUid, (float) (double) a[2]);
-                else if (action == "noteOff" && a.size() >= 3)
-                    engine.mpeNoteOff (slotUid, a[2].toString());
-                else if (action == "allNotesOff")
-                    engine.mpeAllNotesOff (slotUid);
-                else if (action == "setBendRange" && a.size() >= 3)
-                    engine.mpeSetBendRange (slotUid, (int) a[2]);
-            }
-            done (true);
-            return;
-        }
         if (name == "xenMidiPorts")
         {
-            juce::Array<juce::var> ins, outs;
-            auto port = [] (const juce::String& id, const juce::String& label)
-            {
-                auto* o = new juce::DynamicObject();
-                o->setProperty ("id", id);
-                o->setProperty ("name", label);
-                return juce::var (o);
-            };
-            for (auto& d : juce::MidiInput::getAvailableDevices()) ins.add (port (d.identifier, d.name));
-            outs.add (port (nativeRackPortId, "XenSonar Native Rack"));
-            for (auto& d : juce::MidiOutput::getAvailableDevices()) outs.add (port (d.identifier, d.name));
-            auto* o = new juce::DynamicObject();
-            o->setProperty ("inputs", ins);
-            o->setProperty ("outputs", outs);
-            done (juce::var (o));
+            done (refreshMidiDevices (false));
             return;
         }
         if (name == "xenMidiSend")
@@ -806,12 +762,94 @@ private:
         emitEvent ("xenMidiIn", juce::var (o));
     }
 
+    void timerCallback() override
+    {
+        refreshMidiDevices (true);
+    }
+
+    juce::var refreshMidiDevices (bool notifyIfChanged)
+    {
+        static const juce::String nativeRackPortId = "xen-native-rack";
+        const auto availInputs = juce::MidiInput::getAvailableDevices();
+        const auto availOutputs = juce::MidiOutput::getAvailableDevices();
+
+        std::set<juce::String> currentInputIds;
+        juce::Array<juce::var> ins, outs;
+        juce::String sig;
+
+        auto port = [] (const juce::String& id, const juce::String& label)
+        {
+            auto* o = new juce::DynamicObject();
+            o->setProperty ("id", id);
+            o->setProperty ("name", label);
+            return juce::var (o);
+        };
+
+        for (const auto& d : availInputs)
+        {
+            currentInputIds.insert (d.identifier);
+            ins.add (port (d.identifier, d.name));
+            sig << "I:" << d.identifier << "|" << d.name << ";";
+            if (openMidiInputs.find (d.identifier) == openMidiInputs.end())
+            {
+                engine.getDeviceManager().addMidiInputDeviceCallback (d.identifier, this);
+                openMidiInputs.insert (d.identifier);
+            }
+        }
+        for (auto it = openMidiInputs.begin(); it != openMidiInputs.end();)
+        {
+            if (currentInputIds.find (*it) == currentInputIds.end())
+            {
+                engine.getDeviceManager().removeMidiInputDeviceCallback (*it, this);
+                it = openMidiInputs.erase (it);
+            }
+            else
+            {
+                ++it;
+            }
+        }
+
+        std::set<juce::String> currentOutputIds;
+        outs.add (port (nativeRackPortId, "XenSonar Native Rack"));
+        for (const auto& d : availOutputs)
+        {
+            currentOutputIds.insert (d.identifier);
+            outs.add (port (d.identifier, d.name));
+            sig << "O:" << d.identifier << "|" << d.name << ";";
+        }
+        for (auto it = midiOutputs.begin(); it != midiOutputs.end();)
+        {
+            if (currentOutputIds.find (it->first) == currentOutputIds.end())
+                it = midiOutputs.erase (it);
+            else
+                ++it;
+        }
+
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("inputs", ins);
+        o->setProperty ("outputs", outs);
+        juce::var payload (o);
+
+        if (sig != lastMidiPortSignature)
+        {
+            const bool hadBaseline = midiSignatureInitialized;
+            lastMidiPortSignature = sig;
+            midiSignatureInitialized = true;
+            if (notifyIfChanged && hadBaseline)
+                emitEvent ("xenMidiPortsChanged", payload);
+        }
+        return payload;
+    }
+
     AudioEngine& engine;
     RackWindow& rack;
     juce::String webBuildIdOverride;
     juce::String webAppVersionOverride;
     std::mutex stdoutMutex;
+    std::set<juce::String> openMidiInputs;
     std::map<juce::String, std::unique_ptr<juce::MidiOutput>> midiOutputs;
+    juce::String lastMidiPortSignature;
+    bool midiSignatureInitialized = false;
     std::atomic<bool> watchStop { false };
     std::thread watchThread;
 };
@@ -1177,7 +1215,11 @@ public:
                 }
                 const auto id = params.getValue ("id", "ctx1");
                 const double sr = params.getValue ("sr", "48000").getDoubleValue();
-                const int frames = (int) (req.body.getSize() / (2 * sizeof (float)));
+                const size_t bodyBytes = req.body.getSize();
+                constexpr size_t kFrameBytes = 2 * sizeof (float);
+                if ((bodyBytes % kFrameBytes) != 0)
+                    return { 400, "text/plain", "Unaligned stereo PCM payload" };
+                const int frames = (int) (bodyBytes / kFrameBytes);
                 if (frames > 0 && sr > 0.0 && std::isfinite (sr))
                 {
                     const std::lock_guard<std::mutex> lock (*pcmPushMutex);

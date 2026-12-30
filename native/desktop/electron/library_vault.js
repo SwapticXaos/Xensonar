@@ -190,9 +190,27 @@ function saveManifest(manifestPath, manifest) {
     updatedAt: Date.now(),
     items: manifest.items && typeof manifest.items === 'object' ? manifest.items : {}
   }, null, 2);
-  fs.writeFileSync(tmpPath, data, 'utf8');
-  fs.renameSync(tmpPath, manifestPath);
+  try {
+    fs.writeFileSync(tmpPath, data, 'utf8');
+    fs.renameSync(tmpPath, manifestPath);
+  } catch (err) {
+    try { fs.unlinkSync(tmpPath); } catch (_) {}
+    throw err;
+  }
   return true;
+}
+
+function resetManifestForFolderSwitch({ currentDir, nextDir, manifestPath, manifest }) {
+  const prevResolved = currentDir ? path.resolve(currentDir) : '';
+  const nextResolved = path.resolve(nextDir);
+  if (manifest && prevResolved && prevResolved === nextResolved) {
+    return manifest;
+  }
+  const fresh = emptyManifest(nextResolved);
+  if (manifestPath) {
+    saveManifest(manifestPath, fresh);
+  }
+  return fresh;
 }
 
 function canWriteDir(dirPath) {
@@ -355,8 +373,13 @@ function writeVaultItem({ libraryDir, manifest, item, payload }) {
   const buf = toBuffer(payload);
   fs.mkdirSync(path.dirname(fullPath), { recursive: true });
   const tmpPath = `${fullPath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpPath, buf);
-  fs.renameSync(tmpPath, fullPath);
+  try {
+    fs.writeFileSync(tmpPath, buf);
+    fs.renameSync(tmpPath, fullPath);
+  } catch (err) {
+    try { fs.unlinkSync(tmpPath); } catch (_) {}
+    throw err;
+  }
 
   if (prev && typeof prev.relPath === 'string' && prev.relPath !== relPath) {
     const oldPath = path.resolve(libraryDir, prev.relPath);
@@ -501,6 +524,7 @@ module.exports = {
   emptyManifest,
   loadManifest,
   saveManifest,
+  resetManifestForFolderSwitch,
   getLibraryStatus,
   detectExternalChanges,
   writeVaultItem,

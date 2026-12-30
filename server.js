@@ -58,9 +58,14 @@ app.get(['/', '/index.html'], (_req, res) => {
   res.sendFile(INDEX_PATH);
 });
 
+const STATIC_ASSET_EXT_RE = /\.(?:js|mjs|cjs|css|map|wasm|png|jpe?g|gif|svg|ico|webp|woff2?|ttf|otf|json|xml|txt|wav|flac|ogg|mp3)$/i;
+
 app.use((req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     return next();
+  }
+  if (STATIC_ASSET_EXT_RE.test(req.path || '')) {
+    return res.status(404).end();
   }
   res.sendFile(INDEX_PATH);
 });

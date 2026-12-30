@@ -62,7 +62,8 @@ if [ -z "${XEN_DESKTOP_SELFTEST:-}" ]; then
 fi
 
 # Beginner-friendly preflight: detect missing system shared libraries before launch
-if [ -z "${XEN_DESKTOP_SELFTEST:-}" ] && command -v ldd >/dev/null 2>&1; then
+# (skipped inside immutable Snap confinement where core24/gnome content snaps supply all libs)
+if [ -z "${XEN_DESKTOP_SELFTEST:-}" ] && [ -z "${SNAP:-}" ] && command -v ldd >/dev/null 2>&1; then
   MISSING_LIBS=""
   for bin_check in "${RUNTIME_DIR}/electron" "${ENGINE_BIN}"; do
     if [ -x "${bin_check}" ]; then
@@ -115,15 +116,40 @@ try_shell_rollback_pending_update() {
       "const u=require(process.argv[1]); const r=u.rollbackUpdateTransaction({resDir:process.argv[2],rootDir:process.argv[3]}); process.exit(r && r.rolledBack ? 0 : 1);" \
       "${backup_core}" "${res_dir}" "${SCRIPT_DIR}" >/dev/null 2>&1 && return 0
   fi
+  local restored=0
   if [ -d "${backup}/res/app" ]; then
     rm -rf "${res_dir}/app.broken.$$" 2>/dev/null || true
     [ -d "${res_dir}/app" ] && mv -f "${res_dir}/app" "${res_dir}/app.broken.$$" 2>/dev/null || true
-    mv -f "${backup}/res/app" "${res_dir}/app" 2>/dev/null || true
+    mv -f "${backup}/res/app" "${res_dir}/app" 2>/dev/null && restored=1 || true
     rm -rf "${res_dir}/app.broken.$$" 2>/dev/null || true
+  fi
+  if [ -d "${backup}/res/web" ]; then
+    rm -rf "${res_dir}/web.broken.$$" 2>/dev/null || true
+    [ -d "${res_dir}/web" ] && mv -f "${res_dir}/web" "${res_dir}/web.broken.$$" 2>/dev/null || true
+    mv -f "${backup}/res/web" "${res_dir}/web" 2>/dev/null && restored=1 || true
+    rm -rf "${res_dir}/web.broken.$$" 2>/dev/null || true
+  fi
+  if [ -f "${backup}/res/engine/XenSonar-Engine" ]; then
+    mkdir -p "${res_dir}/engine" 2>/dev/null || true
+    mv -f "${backup}/res/engine/XenSonar-Engine" "${res_dir}/engine/XenSonar-Engine" 2>/dev/null && restored=1 || true
+    chmod +x "${res_dir}/engine/XenSonar-Engine" 2>/dev/null || true
+  fi
+  for meta_file in VERSION.txt version.txt build.txt; do
+    if [ -f "${backup}/root/${meta_file}" ]; then
+      cp -f "${backup}/root/${meta_file}" "${SCRIPT_DIR}/${meta_file}" 2>/dev/null || true
+    fi
+  done
+  if [ "${restored}" = "1" ]; then
     rm -f "${pending}" 2>/dev/null || true
     return 0
   fi
   return 1
+}
+
+is_crash_exit() {
+  local code="${1:-0}"
+  # 0 = clean exit, 130 = SIGINT, 143 = SIGTERM (never trigger GPU fallback or rollback on intentional termination)
+  [ "${code}" -ne 0 ] && [ "${code}" -ne 130 ] && [ "${code}" -ne 143 ]
 }
 
 # Match Electron's Wayland app_id and X11 WM_CLASS separately for Snap vs Desktop so both can stay open side-by-side with distinct dock icons
@@ -149,7 +175,7 @@ if [ "${XEN_DISABLE_GPU:-0}" = "1" ]; then
   EXIT_CODE=$?
   set -e
   ELAPSED="$(( $(date +%s) - START_TS ))"
-  if [ "${EXIT_CODE}" -ne 0 ] && [ "${ELAPSED}" -lt 5 ] && try_shell_rollback_pending_update; then
+  if is_crash_exit "${EXIT_CODE}" && [ "${ELAPSED}" -lt 5 ] && try_shell_rollback_pending_update; then
     export XEN_UPDATE_ROLLBACK_ATTEMPTED=1
     exec "${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" "--class=${XEN_WM_CLASS}" "${APP_PATH}" "$@"
   fi
@@ -162,7 +188,7 @@ set +e
 EXIT_CODE=$?
 set -e
 ELAPSED="$(( $(date +%s) - START_TS ))"
-if [ "${EXIT_CODE}" -ne 0 ] && [ "${ELAPSED}" -lt 3 ]; then
+if is_crash_exit "${EXIT_CODE}" && [ "${ELAPSED}" -lt 3 ]; then
   echo "XenSonar GPU startup exited early (code=${EXIT_CODE}); retrying with software GPU fallback..." >&2
   export XEN_DISABLE_GPU=1
   RETRY_TS="$(date +%s)"
@@ -171,7 +197,7 @@ if [ "${EXIT_CODE}" -ne 0 ] && [ "${ELAPSED}" -lt 3 ]; then
   EXIT_CODE=$?
   set -e
   RETRY_ELAPSED="$(( $(date +%s) - RETRY_TS ))"
-  if [ "${EXIT_CODE}" -ne 0 ] && [ "${RETRY_ELAPSED}" -lt 5 ] && try_shell_rollback_pending_update; then
+  if is_crash_exit "${EXIT_CODE}" && [ "${RETRY_ELAPSED}" -lt 5 ] && try_shell_rollback_pending_update; then
     export XEN_UPDATE_ROLLBACK_ATTEMPTED=1
     exec "${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" "--class=${XEN_WM_CLASS}" "${APP_PATH}" "$@"
   fi

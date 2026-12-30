@@ -266,5 +266,36 @@
       "status": "reproduced",
       "detail": "Confirmed step2_skippedExistingItems=['db:s:1','db:s:2'], step4_reloadedLibraryDirMatchesDirB=true, step4_bootPlan.externallyDeleted=['db:s:1','db:s:2']"
     }
-  ]
+  ],
+  "phase6b_implemented_on_main": {
+    "date": "2026-12-29",
+    "rebuilt_index_html_sha256": "51783b103889879806c9819018e761c21345f96061187b1624e1e1f8256297af",
+    "resolved_bugs": [
+      "bug.ds.library_manifest_stale_cache",
+      "bug.ds.no_usb_midi_hotplug",
+      "bug.ds.rpc_queue_head_of_line_blocking",
+      "bug.ds.wildcard_permission_auto_grant",
+      "bug.ds.engine_embeds_gstreamer_binary",
+      "bug.ds.pcm_route_buffer_leak_and_unaligned_push",
+      "bug.ds.linux_packaging_postinst_and_launcher_races",
+      "bug.ds.active_forge_preview_test_drift"
+    ],
+    "partially_implemented_optimizations": [
+      "opt.ds.lean_cmake_and_zero_gstreamer_engine",
+      "opt.ds.dual_lane_rpc_and_midi_hotplug",
+      "opt.ds.declarative_snap_pruning_and_post_prime_audit",
+      "opt.ds.snap_direct_launcher_and_native_wayland",
+      "opt.ds.clean_state_layout_and_streaming_updater"
+    ],
+    "deferred_for_live_gui_or_ci_validation": [
+      "bug.ds.renderer_no_isolation_eval",
+      "opt.ds.context_isolation_preload_bridge",
+      "opt.ds.canonical_linux_staging_and_direct_snap",
+      "opt.ds.event_driven_snap_ci_no_polling"
+    ],
+    "regression_tests_added": [
+      "tests/desktop_library_vault.test.cjs (resetManifestForFolderSwitch)",
+      "tests/desktop_phase6_hardening.test.cjs"
+    ]
+  }
 }

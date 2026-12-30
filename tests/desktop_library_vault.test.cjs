@@ -186,6 +186,52 @@ test('detectExternalChanges protects against missing/moved root and detects dele
   });
 });
 
+test('resetManifestForFolderSwitch clears stale tracked items on folder change so reboot never deletes IndexedDB assets', () => {
+  withTempDir((dir) => {
+    const dirA = path.join(dir, 'VaultA');
+    const dirB = path.join(dir, 'VaultB');
+    const manifestPath = path.join(dir, 'library-manifest.json');
+    vault.ensureLibraryLayout(dirA);
+    vault.ensureLibraryLayout(dirB);
+
+    const manifestA = vault.loadManifest(manifestPath, dirA);
+    const item1 = { itemKey: 'db:s:1', category: 'samples', name: 'Kick', ext: 'wav', fingerprint: 'fp1', managed: true, owner: { db: 'x', store: 's', key: '1' } };
+    const item2 = { itemKey: 'db:s:2', category: 'samples', name: 'Snare', ext: 'wav', fingerprint: 'fp2', managed: true, owner: { db: 'x', store: 's', key: '2' } };
+    vault.writeVaultItem({ libraryDir: dirA, manifest: manifestA, item: item1, payload: Buffer.from('KICK') });
+    vault.writeVaultItem({ libraryDir: dirA, manifest: manifestA, item: item2, payload: Buffer.from('SNARE') });
+    vault.saveManifest(manifestPath, manifestA);
+
+    // Same-folder reselection preserves tracked items
+    const same = vault.resetManifestForFolderSwitch({ currentDir: dirA, nextDir: dirA, manifestPath, manifest: manifestA });
+    assert.equal(same, manifestA);
+    assert.equal(Object.keys(same.items).length, 2);
+
+    // Switching to dirB resets manifest root and clears stale items
+    const switched = vault.resetManifestForFolderSwitch({ currentDir: dirA, nextDir: dirB, manifestPath, manifest: manifestA });
+    assert.notEqual(switched, manifestA);
+    assert.equal(switched.libraryDir, path.resolve(dirB));
+    assert.deepEqual(Object.keys(switched.items), []);
+
+    // All existing items now need mirroring into dirB (none skipped as stale)
+    for (const item of [item1, item2]) {
+      assert.equal(switched.items[item.itemKey], undefined);
+      vault.writeVaultItem({ libraryDir: dirB, manifest: switched, item, payload: Buffer.from(item.name) });
+    }
+    vault.saveManifest(manifestPath, switched);
+
+    // Reloading after restart sees dirB with zero spurious external deletions
+    const reloaded = vault.loadManifest(manifestPath, dirB);
+    const bootPlan = vault.detectExternalChanges({ libraryDir: dirB, manifest: reloaded });
+    assert.equal(bootPlan.rootMissing, false);
+    assert.deepEqual(bootPlan.externallyDeleted, []);
+    assert.deepEqual(bootPlan.needRestore, []);
+
+    // No orphan .tmp files left behind
+    const filesInDir = fs.readdirSync(dir);
+    assert.equal(filesInDir.some((f) => f.endsWith('.tmp')), false);
+  });
+});
+
 test('Desktop Library Vault is wired across main, preload, bridge, workflow, Auge, and Native menu without breaking browser cold boot', () => {
   const mainSrc = fs.readFileSync(path.join(ROOT, 'native/desktop/electron/main.js'), 'utf8');
   const preloadSrc = fs.readFileSync(path.join(ROOT, 'native/desktop/electron/preload.js'), 'utf8');

@@ -23,20 +23,37 @@ elif [ -n "${PKEXEC_UID:-}" ] && [ "$PKEXEC_UID" != "0" ]; then
 fi
 if [ -n "$TARGET_USER" ]; then
   TARGET_HOME="$(getent passwd "$TARGET_USER" 2>/dev/null | cut -d: -f6 || true)"
-  if [ -n "$TARGET_HOME" ] && [ -d "$TARGET_HOME" ]; then
+  if [ -n "$TARGET_HOME" ] && [ -d "$TARGET_HOME" ] && [ ! -L "$TARGET_HOME" ]; then
     LOCAL_ENTRY="$TARGET_HOME/.local/share/applications/xensonar.desktop"
     LOCAL_APP="$TARGET_HOME/.local/share/XenSonar/app"
-    if [ -f "$LOCAL_ENTRY" ] && grep -q "XenSonar/app/XenSonar" "$LOCAL_ENTRY" 2>/dev/null; then
-      OLD_VER="$(cat "$LOCAL_APP/version.txt" 2>/dev/null || true)"
-      OLD_BLD="$(cat "$LOCAL_APP/build.txt" 2>/dev/null || true)"
+    if [ -f "$LOCAL_ENTRY" ] && [ ! -L "$LOCAL_ENTRY" ] && grep -q "XenSonar/app/XenSonar" "$LOCAL_ENTRY" 2>/dev/null; then
+      OLD_VER=""
+      OLD_BLD=""
+      if [ -d "$LOCAL_APP" ] && [ ! -L "$LOCAL_APP" ]; then
+        [ -f "$LOCAL_APP/version.txt" ] && [ ! -L "$LOCAL_APP/version.txt" ] && OLD_VER="$(cat "$LOCAL_APP/version.txt" 2>/dev/null || true)"
+        [ -f "$LOCAL_APP/build.txt" ] && [ ! -L "$LOCAL_APP/build.txt" ] && OLD_BLD="$(cat "$LOCAL_APP/build.txt" 2>/dev/null || true)"
+      fi
       rm -f "$LOCAL_ENTRY"
-      rm -rf "$LOCAL_APP"
+      if [ -d "$LOCAL_APP" ] && [ ! -L "$LOCAL_APP" ]; then
+        LOCK_FILE="$LOCAL_APP/runtime/resources/.update.lock"
+        if [ -f "$LOCK_FILE" ] && [ ! -L "$LOCK_FILE" ] && command -v flock >/dev/null 2>&1; then
+          flock -w 5 "$LOCK_FILE" rm -rf "$LOCAL_APP" 2>/dev/null || rm -rf "$LOCAL_APP"
+        else
+          rm -rf "$LOCAL_APP"
+        fi
+      fi
       if command -v update-desktop-database >/dev/null 2>&1; then
         update-desktop-database -q "$TARGET_HOME/.local/share/applications" || true
       fi
-      mkdir -p "$TARGET_HOME/.config/XenSonar"
-      printf '%s|%s\n' "$OLD_VER" "$OLD_BLD" > "$TARGET_HOME/.config/XenSonar/upgraded-from-portable.txt"
-      chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.config/XenSonar" 2>/dev/null || true
+      CFG_DIR="$TARGET_HOME/.config/XenSonar"
+      if [ ! -L "$TARGET_HOME/.config" ] && [ ! -L "$CFG_DIR" ]; then
+        mkdir -p "$CFG_DIR"
+        MARKER="$CFG_DIR/upgraded-from-portable.txt"
+        if [ ! -L "$MARKER" ]; then
+          printf '%s|%s\n' "$OLD_VER" "$OLD_BLD" > "$MARKER"
+        fi
+        chown -R "$TARGET_USER:" "$CFG_DIR" 2>/dev/null || true
+      fi
     fi
   fi
 fi

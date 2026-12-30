@@ -75,13 +75,13 @@ ipcRenderer.on('xen-engine-event', (_ev, msg) => {
 const baseUrl = rootUrl ? rootUrl.replace(/\/+$/, '') : '';
 const rpcSingleEndpoint = baseUrl + '/__xen_rpc';
 const rpcBatchEndpoint = baseUrl + '/__xen_rpc_batch';
+const REALTIME_RPC_NAMES = new Set(['xenRackMidi', 'xenRackMpe']);
 const MPE_COALESCE_ACTIONS = new Set(['bend', 'timbre', 'pressure', 'expression', 'aftertouch', 'cc']);
-const rpcStats = { batches: 0, singleCalls: 0, batchedCalls: 0, coalesced: 0 };
+const rpcStats = { batches: 0, realtimeBatches: 0, singleCalls: 0, batchedCalls: 0, coalesced: 0 };
 window.__xenElectronRpcStats = rpcStats;
 
 let batchSupported = true;
-let pendingRpcQueue = [];
-let rpcFlushScheduled = false;
+const MAX_RPC_BATCH_SIZE = 1024;
 
 function getCoalesceKey(name, params) {
   if (name !== 'xenRackMpe' || !Array.isArray(params) || params.length < 2) return '';
@@ -123,10 +123,7 @@ async function invokeSingleRpc(name, params) {
   return data && data.ok ? data.result : undefined;
 }
 
-let rpcFlushInFlight = false;
-const MAX_RPC_BATCH_SIZE = 1024;
-
-async function sendRpcSlice(active) {
+async function sendRpcSlice(active, isRealtime) {
   if (!active.length) return;
   if (active.length === 1 || !batchSupported) {
     for (let i = 0; i < active.length; i++) {
@@ -142,6 +139,7 @@ async function sendRpcSlice(active) {
   }
 
   rpcStats.batches++;
+  if (isRealtime) rpcStats.realtimeBatches++;
   rpcStats.batchedCalls += active.length;
   try {
     const resp = await fetch(rpcBatchEndpoint, {
@@ -182,70 +180,93 @@ async function sendRpcSlice(active) {
   }
 }
 
-async function flushPendingRpcs() {
-  rpcFlushScheduled = false;
-  if (rpcFlushInFlight) return;
-  rpcFlushInFlight = true;
-  try {
-    while (pendingRpcQueue.length > 0) {
-      const rawBatch = pendingRpcQueue;
-      pendingRpcQueue = [];
-
-      // Coalesce continuous MPE modulation updates (bend/timbre/pressure/cc) per (slot, action, voice)
-      // within a contiguous segment, clearing the coalescing map at any discrete note/state barrier
-      // so expression/bend updates never reorder across noteOn/noteOff/allNotesOff/setBendRange.
-      const latestByKey = new Map();
-      const compacted = [];
-      for (let i = 0; i < rawBatch.length; i++) {
-        const item = rawBatch[i];
-        if (item.coalesceKey) {
-          const prevIdx = latestByKey.get(item.coalesceKey);
-          if (prevIdx !== undefined) {
-            const prev = compacted[prevIdx];
-            if (prev) {
-              rpcStats.coalesced++;
-              prev.resolve({ ok: true, coalesced: true });
-              compacted[prevIdx] = null;
-            }
-          }
-          latestByKey.set(item.coalesceKey, compacted.length);
-        } else {
-          latestByKey.clear();
+function compactRpcBatch(rawBatch) {
+  // Coalesce continuous MPE modulation updates (bend/timbre/pressure/cc) per (slot, action, voice)
+  // within a contiguous segment, clearing the coalescing map at any discrete note/state barrier
+  // so expression/bend updates never reorder across noteOn/noteOff/allNotesOff/setBendRange.
+  const latestByKey = new Map();
+  const compacted = [];
+  for (let i = 0; i < rawBatch.length; i++) {
+    const item = rawBatch[i];
+    if (item.coalesceKey) {
+      const prevIdx = latestByKey.get(item.coalesceKey);
+      if (prevIdx !== undefined) {
+        const prev = compacted[prevIdx];
+        if (prev) {
+          rpcStats.coalesced++;
+          prev.resolve({ ok: true, coalesced: true });
+          compacted[prevIdx] = null;
         }
-        compacted.push(item);
       }
-      const active = [];
-      for (let i = 0; i < compacted.length; i++) {
-        if (compacted[i]) active.push(compacted[i]);
-      }
-      if (!active.length) continue;
-
-      for (let off = 0; off < active.length; off += MAX_RPC_BATCH_SIZE) {
-        const slice = active.length > MAX_RPC_BATCH_SIZE
-          ? active.slice(off, off + MAX_RPC_BATCH_SIZE)
-          : active;
-        await sendRpcSlice(slice);
-      }
+      latestByKey.set(item.coalesceKey, compacted.length);
+    } else {
+      latestByKey.clear();
     }
-  } finally {
-    rpcFlushInFlight = false;
-    if (pendingRpcQueue.length > 0 && !rpcFlushScheduled) {
-      rpcFlushScheduled = true;
-      queueMicrotask(flushPendingRpcs);
+    compacted.push(item);
+  }
+  const active = [];
+  for (let i = 0; i < compacted.length; i++) {
+    if (compacted[i]) active.push(compacted[i]);
+  }
+  return active;
+}
+
+function createRpcLane(isRealtime) {
+  const lane = {
+    queue: [],
+    scheduled: false,
+    inFlight: false
+  };
+  async function flush() {
+    lane.scheduled = false;
+    if (lane.inFlight) return;
+    lane.inFlight = true;
+    try {
+      while (lane.queue.length > 0) {
+        const rawBatch = lane.queue;
+        lane.queue = [];
+        const active = isRealtime ? compactRpcBatch(rawBatch) : rawBatch;
+        if (!active.length) continue;
+        for (let off = 0; off < active.length; off += MAX_RPC_BATCH_SIZE) {
+          const slice = active.length > MAX_RPC_BATCH_SIZE
+            ? active.slice(off, off + MAX_RPC_BATCH_SIZE)
+            : active;
+          await sendRpcSlice(slice, isRealtime);
+        }
+      }
+    } finally {
+      lane.inFlight = false;
+      if (lane.queue.length > 0 && !lane.scheduled) {
+        lane.scheduled = true;
+        queueMicrotask(flush);
+      }
     }
   }
+  return {
+    enqueue(name, params, coalesceKey) {
+      return new Promise((resolve) => {
+        lane.queue.push({ name, params, coalesceKey, resolve });
+        if (!lane.scheduled && !lane.inFlight) {
+          lane.scheduled = true;
+          queueMicrotask(flush);
+        }
+      });
+    }
+  };
 }
+
+// Separate realtime MIDI/MPE lane from control/plugin RPCs so slow operations (xenPluginScan,
+// xenRackAdd, xenWavePluginOpen) never head-of-line block live notes or mix into /__xen_rpc_batch
+// and demote allRealtime packets off the C++ lock-free audio queue fast path.
+const realtimeRpcLane = createRpcLane(true);
+const controlRpcLane = createRpcLane(false);
 
 function invokeEngineRpc(name, params) {
   const safeParams = Array.isArray(params) ? params : [];
-  const coalesceKey = getCoalesceKey(name, safeParams);
-  return new Promise((resolve) => {
-    pendingRpcQueue.push({ name, params: safeParams, coalesceKey, resolve });
-    if (!rpcFlushScheduled && !rpcFlushInFlight) {
-      rpcFlushScheduled = true;
-      queueMicrotask(flushPendingRpcs);
-    }
-  });
+  if (REALTIME_RPC_NAMES.has(name)) {
+    return realtimeRpcLane.enqueue(name, safeParams, getCoalesceKey(name, safeParams));
+  }
+  return controlRpcLane.enqueue(name, safeParams, '');
 }
 
 window.__xenElectronSaveFile = (name, bytes, headers) =>
