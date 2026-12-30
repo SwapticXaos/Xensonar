@@ -507,7 +507,7 @@ const __XenArchiveOwnerActions = Object.freeze({
         : perform();
     }
     const library = row.owner === "nodal" ? __XenNodalLibrary : __XenEntrophonLibrary;
-    const removed = library.remove(row.itemId, row.revision);
+    const removed = library.remove(/** @type {string} */ (row.itemId), /** @type {number} */ (row.revision));
     if (
       removed &&
       row.owner === "entrophon" &&

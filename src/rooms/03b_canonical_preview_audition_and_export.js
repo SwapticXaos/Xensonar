@@ -1412,7 +1412,7 @@ function Z9e(/** @type {Xen.Props<'loopComposer' | 'setStatus'> & import('../ts/
     });
     return (e.setStatus(`${p.statusMessage} Save link is ready.`), p);
   }
-  async function s(/** @type {File} */ l, /** @type {string} */ c) {
+  async function s(/** @type {File} */ l, /** @type {import('../ts/runtime/packageStation').ImportMode} */ c) {
     try {
       await __XenProjectCommitP37.runExclusive(async () => {
         if (__mlSavedProjectsStorageStatus().protected)
