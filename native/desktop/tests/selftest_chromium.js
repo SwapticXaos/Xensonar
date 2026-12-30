@@ -49,6 +49,29 @@ try {
   const rendered = await off.startRendering();
   r.workletPeak = Number(Math.max(...rendered.getChannelData(0).subarray(0, 256)).toFixed(4));
 
+  // The packaged page carries the current Live Room synth: load its chunk and play a factory sound through its worklet.
+  // The pause lets the messages reach the audio thread, an offline context would otherwise render past them.
+  stage('schwebwerk');
+  const playSchwebwerk = async (name) => {
+    const { sounds, host } = window.__XenLazyLoader.loadChunk('schwebwerk');
+    const sound = sounds.FACTORY.find((s) => s.name === name);
+    const ctx = new OfflineAudioContext(2, 24000, 48000);
+    const url = URL.createObjectURL(new Blob([host.workletCode()], { type: 'text/javascript' }));
+    try { await ctx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+    const node = new AudioWorkletNode(ctx, 'xen-schwebwerk-v1', { numberOfInputs: 2, channelCount: 1, channelCountMode: 'explicit', numberOfOutputs: 3, outputChannelCount: [2, 2, 2] });
+    node.connect(ctx.destination, 1);
+    const paused = ctx.suspend(4800 / 48000).then(async () => {
+      node.port.postMessage({ t: 'set', hand: 1, params: sounds.toEngine(sound.params, 440) });
+      node.port.postMessage({ t: 'on', id: 1, hz: 220, vel: 0.8, hand: 1, gate: 0 });
+      await new Promise((done) => setTimeout(done, 250));
+      await ctx.resume();
+    });
+    const pcm = (await ctx.startRendering()).getChannelData(0);
+    await paused;
+    return Number(pcm.reduce((m, x) => Math.max(m, Math.abs(x)), 0).toFixed(4));
+  };
+  r.schwebwerkPeak = await playSchwebwerk('Afterimage');
+
   // Verify C++20 multi-core DSP (native-cpp stretch + native libFLAC) on the --engine-only sidecar
   stage('cpp-dsp-and-flac');
   const mono = Float32Array.from({ length: 4096 }, (_, i) => 0.35 * Math.sin(2 * Math.PI * 440 * i / 48000));
@@ -126,6 +149,7 @@ try {
     && r.pluginCount >= 0
     && r.midiOutputs.includes('XenSonar Native Rack')
     && r.workletPeak > 0.2
+    && r.schwebwerkPeak > 0.01
     && r.dspEngine === 'native-cpp' && r.dspFrames === 6144
     && r.flacOk
     && r.batchRpcOk

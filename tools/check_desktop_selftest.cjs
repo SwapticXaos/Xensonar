@@ -19,6 +19,9 @@ try {
 
 if (status === '0' && report?.pass === true) {
   console.log(`Desktop self-test ${label} passed`);
+  if (report.schwebwerkPeak !== undefined || report.schwebwerkWarning) {
+    console.log(`Schwebwerk in this package: ${report.schwebwerkWarning ? 'not verified, ' + report.schwebwerkWarning : 'peak ' + report.schwebwerkPeak}`);
+  }
 } else {
   let shellProgress;
   if (logPath && fs.existsSync(logPath)) {
@@ -64,6 +67,7 @@ if (status === '0' && report?.pass === true) {
     outputPeak: report?.outputPeak,
     analyserPeak: report?.analyserPeak,
     workletPeak: report?.workletPeak,
+    schwebwerkPeak: report?.schwebwerkPeak,
     signalWindow,
     appMounted: report?.appMounted,
     errors: report?.errors,

@@ -47,6 +47,10 @@ node research/schwebwerk/afterimage.cjs /tmp/schwebwerk-ab
 
 Das zweite Kommando schreibt sechs Fassungen derselben Phrase, im RMS abgeglichen: *dry*, *carve*, *carve, long trace*, *+ displace*, *+ ripple*, *+ afterimage*. Einmal hintereinander (je 9 s) und einmal als `blind_1` bis `blind_6` in gemischter Reihenfolge mit getrenntem Schlüssel. Die Fassung mit langem *Trace* ist die eigentliche Gegenprobe: Wer sie nicht vom Nachbild unterscheiden kann, braucht den Regler nicht. Gleicher RMS bedeutet nicht gleiche empfundene Lautheit.
 
+## Desktop und Snap
+
+Alle Pakete enthalten dieselbe `index.html`. Linux-Desktop und Snap spielen über Chromiums Web Audio, Windows und macOS ab Werk über die Web-Ansicht des Systems. Der Selbsttest der Pakete lädt deshalb den Klang *Afterimage* aus der eingebauten Oberfläche und spielt ihn. Unter Linux und im Snap ist das Bedingung für die Veröffentlichung, unter Windows und macOS steht der Pegel im Bericht des Laufs. Die optionale native Klang-Engine hat kein eigenes C++-Gegenstück für Schwebwerk und führt es, wo JavaScriptCore vorhanden ist, als Skript aus. Das ist nicht gemessen.
+
 ## Grenzen
 
 - *Displace* ist der schwächste der neuen Regler. Fällt er im Blindvergleich durch, sollte er wieder verschwinden.
