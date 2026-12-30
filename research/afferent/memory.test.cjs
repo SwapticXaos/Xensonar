@@ -120,3 +120,44 @@ test('anticipation precedes the expected strike without altering the input or re
   const full = render({ ...fork, p: { ...p, flux: 1, sense: 0 }, mode: 'network', sr });
   assert.deepEqual(truncated.l.subarray(0, 170 * a.hop), full.l.subarray(0, 170 * a.hop));
 });
+
+test('resonance alone changes PCM without extra strikes or an altered gesture', () => {
+  const [a, b] = compare({
+    ...fork,
+    p: { ...p, flux: 1, sense: 0, resonanceOnly: true },
+    sr,
+    mode: 'still',
+  });
+  assert.equal(a.replies, 0);
+  assert.deepEqual(a.answers, []);
+  assert.deepEqual(a.trace, b.trace);
+  assert.deepEqual(a.contacts, b.contacts);
+  assert.deepEqual(
+    a.routes.map(({ tick, end }) => [tick, end]),
+    [
+      [139, 144],
+      [178, 191],
+    ],
+  );
+  assert.deepEqual(b.routes, []);
+  assert.notDeepEqual(a.r, b.r);
+});
+
+test('a same-tick prediction cannot consume the next arrival before its own recall', () => {
+  const { Memory, Field } = require('./lab.cjs');
+  const mem = new Memory(sites, cells, 20);
+  const field = new Field();
+  for (const i of [1, 2]) {
+    mem.due[i] = 4;
+    mem.strength[i] = 1;
+    mem.order[i] = 1;
+    mem.table.observe(i, i + 1, 3, 0);
+    mem.table.observe(i, i + 1, 3, 0);
+  }
+  mem.prepare(4, field);
+  field.advance(p, 'network', new Float64Array(cells));
+  mem.finish(4, field, 1);
+  assert.equal(mem.replies, 2);
+  assert.equal(mem.due[2], 7);
+  assert.equal(mem.due[3], 7);
+});

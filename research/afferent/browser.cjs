@@ -60,6 +60,11 @@ const { chromium } = require('playwright'),
     console.log(await p.locator('#source').textContent());
     await p.locator('#presets').getByText('Gabelung').click();
     await p.waitForFunction(() => document.querySelector('#response').textContent.includes('2 aus Paaren'));
+    await click('#swell');
+    await p.waitForFunction(() => document.querySelector('#response').textContent === '2 Übertragungen');
+    assert.match(await p.locator('#log').innerText(), /0 aktive Vorhersagen/);
+    await click('#swell');
+    await p.waitForFunction(() => document.querySelector('#response').textContent.includes('2 aus Paaren'));
     await click('#pin');
     await p.waitForFunction(() => document.querySelector('#capacity').textContent.includes('Fixiert'));
     const snapshot = p.waitForEvent('download');

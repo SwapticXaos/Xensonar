@@ -28,6 +28,7 @@ export type Params = {
   memory: number;
   follow: number;
   flux: number;
+  resonanceOnly: boolean;
 };
 export const initial: Params = {
   hz: 98,
@@ -40,6 +41,7 @@ export const initial: Params = {
   memory: 0,
   follow: 0,
   flux: 0,
+  resonanceOnly: false,
 };
 export type Touch = { time: number; cell: number; force: number; goal?: number };
 export const ratios = [1, 3 / 2, 9 / 8, 7 / 4, 4 / 3, 2, 5 / 4, 9 / 4];
@@ -214,7 +216,7 @@ export class Instrument {
       }
       this.contact(cell, e.force);
     });
-    this.memory?.prepare(this.tick, this.field);
+    this.memory?.prepare(this.tick, this.field, this.p.resonanceOnly);
     this.field.advance(this.p, this.mode, this.body.load);
     for (let i = 0; i < cells; i++) {
       const v = this.field.fire[i];

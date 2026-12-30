@@ -90,6 +90,8 @@ function labels() {
   const t = takes[selected];
   const imprint = seed ?? takes[0]?.imprint;
   get('recall').hidden = blind;
+  btn('swell').disabled = !!live;
+  btn('swell').setAttribute('aria-pressed', String(params.resonanceOnly));
   btn('pin').disabled = !!live || (!seed && !imprint?.edges.length);
   btn('write').disabled = !!live || !imprint?.edges.length;
   btn('read').disabled = !!live;
@@ -100,17 +102,21 @@ function labels() {
     ' · ' +
     (imprint?.edges.length ?? 0) +
     ' Übergänge';
-  get('guide').textContent = seed
-    ? 'Fixierte Übergänge gelten auch für neue Aufnahmen. Teste die Gabelung am mittleren Ort mit 2 → 4 oder 6 → 4.'
-    : preset === 5
-      ? 'Vier Beispiele, dann fehlen die Enden. 2 → 4 ruft Bahn 7, 6 → 4 ruft Bahn 1. Halte die Prägung und spiele die beiden Anfänge selbst.'
-      : params.memory
-        ? 'Wiederhole eine Bewegung mindestens zweimal. Halte die Prägung, um das Gelernte auf neue Eingaben zu übertragen.'
-        : 'Wähle Gabelung oder erhöhe Assoziation, um Übergänge aus der aktuellen Geste zu lernen.';
+  get('guide').textContent = params.resonanceOnly
+    ? 'Die Erwartung bewegt den Nachklang ohne zusätzliche Anschläge. Vergleiche Netz und Gegenprobe mit Kopfhörern. Erneut klicken, um Anschläge wieder zuzulassen.'
+    : seed
+      ? 'Fixierte Übergänge gelten auch für neue Aufnahmen. Teste die Gabelung am mittleren Ort mit 2 → 4 oder 6 → 4.'
+      : preset === 5
+        ? 'Vier Beispiele, dann fehlen die Enden. 2 → 4 ruft Bahn 7, 6 → 4 ruft Bahn 1. Halte die Prägung und spiele die beiden Anfänge selbst.'
+        : params.memory
+          ? 'Wiederhole eine Bewegung mindestens zweimal. Halte die Prägung, um das Gelernte auf neue Eingaben zu übertragen.'
+          : 'Wähle Gabelung oder erhöhe Assoziation, um Übergänge aus der aktuellen Geste zu lernen.';
   get('legend').style.visibility = blind ? 'hidden' : 'visible';
   get('response').textContent =
     t && !live && t.answers.length ? t.answers.length + ' Antworten · ' + t.contextual + ' aus Paaren' : '';
 
+  if (t && !live && t.routes.length)
+    get('response').textContent += (t.answers.length ? ' · ' : '') + t.routes.length + ' Übertragungen';
   get('log').textContent = blind
     ? 'A, B und X anhören, dann zuordnen.'
     : result ||
@@ -294,6 +300,16 @@ for (const [i, id] of ['sameA', 'sameB'].entries())
     }
     labels();
   };
+btn('swell').onclick = () => {
+  params.resonanceOnly = !params.resonanceOnly;
+  if (params.resonanceOnly) {
+    if (!params.flux) params.flux = 1;
+    if (params.memory < 0.5) params.memory = 1;
+    control.value = 'still';
+    controls();
+  }
+  compute();
+};
 btn('pin').onclick = () => {
   seed = seed ? undefined : takes[0]?.imprint;
   compute();
@@ -483,7 +499,7 @@ file.onchange = async () => {
     note('Audio konnte nicht gelesen werden');
   }
 };
-const specs: [keyof Params, string, number, number, number, string][] = [
+const specs: [Exclude<keyof Params, 'resonanceOnly'>, string, number, number, number, string][] = [
   ['hz', 'Grundton', 42, 320, 1, ' Hz'],
   ['step', 'Wanderschritt', 16, 115, 1, ' ms'],
   ['hold', 'Erholung', 1, 18, 1, ' Ticks'],
@@ -693,6 +709,15 @@ function drawPaths(t: number, take?: Take) {
   if (live) {
     for (const point of livePoints) dot(point.time, point.cell, point.order);
   } else if (take) {
+    c.strokeStyle = '#ffbd78';
+    c.lineWidth = 1.5;
+    for (const route of take.routes) {
+      const dx = (w * take.hop) / (seconds * take.sr);
+      c.beginPath();
+      c.moveTo(route.tick * dx, y(route.from));
+      c.lineTo(route.end * dx, y(route.to));
+      c.stroke();
+    }
     for (const point of take.contacts) dot((point.tick * take.hop) / take.sr, point.cell, 0);
     for (const point of take.answers) dot((point.tick * take.hop) / take.sr, point.cell, point.order);
   }

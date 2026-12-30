@@ -94,6 +94,7 @@ export function render({ events, p, mode, sr, probe, seed }: Request) {
   const l = new Float32Array(n),
     r = new Float32Array(n);
   const answers: { tick: number; cell: number; order: number }[] = [];
+  const routes: { tick: number; from: number; to: number; end: number }[] = [];
   const engine = new Instrument(p, sr, mode, events, seed);
   const contacts: { tick: number; cell: number }[] = [];
   engine.observeContact = (tick, cell) => contacts.push({ tick, cell });
@@ -104,6 +105,16 @@ export function render({ events, p, mode, sr, probe, seed }: Request) {
     // decisions. Replay's score comes from an undisturbed shadow instrument.
     if (probe && engine.tick - 1 === Math.round((probe.time * sr) / hop))
       engine.output.strike(probe.cell, probe.force, false);
+    const memory = engine.memory;
+    if (memory && memory.proposal >= 0 && p.flux && mode !== 'still') {
+      const to = memory.proposal,
+        from = memory.from[to],
+        tick = engine.tick - 1;
+      const previous = routes[routes.length - 1];
+      if (previous && previous.end > tick) previous.end = tick;
+      if (Math.floor(from / sites) !== Math.floor(to / sites))
+        routes.push({ tick, from, to, end: memory.due[to] });
+    }
     const base = (engine.tick - 1) * cells;
     if (engine.memory)
       for (let i = 0; i < cells; i++) {
@@ -133,6 +144,7 @@ export function render({ events, p, mode, sr, probe, seed }: Request) {
     trace,
     total: engine.field.total,
     answers,
+    routes,
     contacts,
     replies: engine.memory?.replies ?? 0,
     contextual: engine.memory?.contextual ?? 0,

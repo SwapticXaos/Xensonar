@@ -389,6 +389,7 @@
           <span id="capacity" class="small"></span>
         </div>
         <div class="row">
+          <button id="swell" aria-pressed="false" title="Erwartungen verformen den Klang ohne zusätzliche Anschläge">Nur Vorresonanz</button>
           <button id="pin" title="Aktuelle Übergänge für neue Eingaben beibehalten">Prägung halten</button>
           <button id="write">↓ Prägung</button><button id="read">↑ Laden</button>
           <input id="fileIn" type="file" accept=".json,application/json" />
@@ -447,7 +448,9 @@
       <p>
         Bei „Gabelung“ enden zwei Anfänge auf derselben Taste. Nach vier Beispielen entscheidet die Richtung
         des letzten Schritts über die Antwort. Tempofolge passt deren Abstand an. Bei „Vorresonanz“ beginnt
-        schon vorher ein Teil der Schwingung auf das erwartete Ziel überzugehen.
+        schon vorher ein Teil der Schwingung auf das erwartete Ziel überzugehen. Die goldenen Linien
+        zeigen die Zeitfenster dieser Bewegung in der berechneten Fassung. „Nur Vorresonanz“ unterdrückt
+        alle vorhergesagten Anschläge und wählt die Gegenprobe ohne Übertragung.
       </p>
       <p>
         „Prägung halten“ friert die gelernten Übergänge ein. Spiele auf dem Feld, nimm eine neue Geste auf

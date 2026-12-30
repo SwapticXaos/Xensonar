@@ -131,6 +131,10 @@ export class Memory {
   from: Int32Array;
   sent: Int32Array;
   order: Uint8Array;
+  // Snapshot simultaneous arrivals before writing any new deadlines.
+  arrivalFrom: Int32Array;
+  arrivalSent: Int32Array;
+  arrivalStrength: Float64Array;
   incoming = -1;
   replies = 0;
   calls = 0;
@@ -147,6 +151,9 @@ export class Memory {
     readonly seed?: Imprint,
   ) {
     this.mark = new Uint8Array(cells);
+    this.arrivalFrom = new Int32Array(cells);
+    this.arrivalSent = new Int32Array(cells);
+    this.arrivalStrength = new Float64Array(cells);
     this.table = new Transitions(sites, cells, seed);
     this.due = new Int32Array(cells).fill(-1);
     this.strength = new Float64Array(cells);
@@ -163,7 +170,7 @@ export class Memory {
   history(prev: number, current: number) {
     return this.sites + (current % this.sites) + this.sites * this.relative(current, prev);
   }
-  prepare(t: number, field: Field) {
+  prepare(t: number, field: Field, resonanceOnly = false) {
     const i = this.incoming;
     if (i === -2) {
       this.previous = -1;
@@ -185,7 +192,7 @@ export class Memory {
     }
     for (let k = 0; k < this.cells; k++)
       if (this.due[k] === t) {
-        if (i === -1) field.touch(k, this.strength[k]);
+        if (i === -1 && !resonanceOnly) field.touch(k, this.strength[k]);
         else this.due[k] = -1;
       }
   }
@@ -193,26 +200,33 @@ export class Memory {
     this.proposal = -1;
     this.mark.fill(0);
     for (let i = 0; i < this.cells; i++)
-      if (this.due[i] === t && field.fire[i]) this.mark[i] = this.order[i];
+      if (this.due[i] === t && field.fire[i]) {
+        this.mark[i] = this.order[i];
+        this.arrivalFrom[i] = this.from[i];
+        this.arrivalSent[i] = this.sent[i];
+        this.arrivalStrength[i] = this.strength[i];
+      }
     for (let i = 0; i < this.cells; i++) {
-      const echo = this.due[i] === t;
+      const echo = this.mark[i] !== 0;
       if (!field.fire[i] || (!echo && this.incoming !== i)) continue;
       if (echo) {
         this.replies++;
-        if (this.order[i] === 2) this.contextual++;
+        if (this.mark[i] === 2) this.contextual++;
       }
       const x = i % this.sites;
-      const key = echo ? this.history(this.from[i], i) : this.context;
+      const key = echo ? this.history(this.arrivalFrom[i], i) : this.context;
       const pair = this.pairs && key >= 0 && this.table.choose(key);
       if (!pair && !this.table.choose(x)) continue;
       const j = this.table.winner;
       const dest = (i - x + (j % this.cells)) % this.cells;
-      const amp = (echo ? this.strength[i] * 0.87 : depth) * this.table.share;
+      const amp = (echo ? this.arrivalStrength[i] * 0.87 : depth) * this.table.share;
       if (amp < 0.5) continue;
       // A predicted contact can recall a suffix but can never strengthen a transition.
-      const dt = echo ? t - this.sent[i] : this.interval;
+      const dt = echo ? t - this.arrivalSent[i] : this.interval;
       const rate = pair ? Math.max(0.5, Math.min(2, dt / this.table.pace[j])) : 1;
       const delay = this.table.delay[j] * (1 + this.follow * (rate - 1));
+      // Resolve simultaneous proposals for one destination by strength.
+      if (this.sent[dest] === t && this.due[dest] > t && this.strength[dest] >= amp) continue;
       this.calls++;
       this.from[dest] = i;
       this.sent[dest] = t;
