@@ -58,7 +58,7 @@ Der Bericht schlug elektrische Fische als Vorbild für eine *Efferenzkopie* vor,
 | B | Entscheidet das Spektrum statt einer Regel? | Gespielt 1240 Cent: harmonisch → 1200,00, gestreckt → 1284,47 (= 2,1:1). |
 | C | Gabelverzweigung? | Bis 0,2 Hz Ruhe, ab 0,5 Hz zwei Lagen. Von welcher Seite man kommt, entscheidet über zu tief oder zu hoch. |
 | D | Hängen die Schwebungen eines Akkords zusammen? | Ja, exakt: 2·b₅₆ = 5·b₄₆ − 3·b₄₅ nahe 4:5:6. Derselbe Akkord mit demselben Wunsch (1 und 1 Hz) gibt für das dritte Paar 1 Hz, wenn die Terz von unten eintritt, und 4 Hz, wenn sie von oben eintritt. |
-| E | Landen die Schweller auf dem Puls? | Mit Phasenkopplung höchstens 3,2 ms daneben, ohne im Mittel 167 ms (Zufall: 144 ms). |
+| E | Landen die Schweller auf dem Puls? | Mit Phasenkopplung höchstens 3,2 ms daneben, ohne im Mittel 165 ms (Zufall: 144 ms). |
 | F | Unbekannte Glocke | Sechs von sechs Stimmen unter 0,01 Hz Restschwebung. Eine Verhältnistabelle auf dem stärksten Teilton lässt in vier Fällen 3 bis 15 Hz übrig. |
 | F | Bewegtes Ziel mit Rauschen (±25 Cent in 4 s) | 4,1 Cent mittlere Abweichung statt 17,7. |
 | H | Abtastrate 44,1 / 48 / 96 kHz | Unterschied höchstens 0,002 Cent. |
