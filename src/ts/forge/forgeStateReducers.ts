@@ -364,6 +364,9 @@ export function createWaveformMixPatch(
   };
 }
 
+const hasOwnProp = (obj: object, key: PropertyKey): boolean =>
+  Object.prototype.hasOwnProperty.call(obj, key);
+
 /** Pure viewport zoom/offset -> spanX/startX/autoFitX calculation matching `YDe`. */
 export function computeForgeViewportPatch(
   currentViewPort: ForgeViewportState,
@@ -371,14 +374,14 @@ export function computeForgeViewportPatch(
   rawPatch: Partial<ForgeViewportState> & { canvasWidth?: number },
   resolvedCanvasWidth: number
 ): { viewPort: ForgeViewportState } {
-  const patch: Partial<ForgeViewportState> = Object.hasOwn(rawPatch, 'canvasWidth')
+  const patch: Partial<ForgeViewportState> = hasOwnProp(rawPatch, 'canvasWidth')
     ? (({ canvasWidth: _cw, ...rest }) => rest)(rawPatch)
     : rawPatch;
   const next: ForgeViewportState = { ...currentViewPort, ...patch };
   if (
-    (Object.hasOwn(patch, 'zoomX') || Object.hasOwn(patch, 'offsetX')) &&
-    !Object.hasOwn(patch, 'spanX') &&
-    !Object.hasOwn(patch, 'autoFitX')
+    (hasOwnProp(patch, 'zoomX') || hasOwnProp(patch, 'offsetX')) &&
+    !hasOwnProp(patch, 'spanX') &&
+    !hasOwnProp(patch, 'autoFitX')
   ) {
     const width =
       resolvedCanvasWidth || spectralWidth * currentViewPort.zoomX * (currentViewPort.spanX || 1);
