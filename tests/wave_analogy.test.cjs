@@ -67,3 +67,12 @@ test('search excludes A, ranks level-invariant relatives and rejects flat eviden
     );
   assert.equal(find(a, Array(100).fill([-120, 0, 0, -120]), null, false).length, 0);
 });
+test('a single peak cannot turn down a later quiet phrase', () => {
+  const x = sine(540, 0.07);
+  x[1000] = 0.95;
+  const q = profile([a.map((v) => v * 2)], sr);
+  const out = render([x], sr, p, q, opts).channels[0];
+  assert.ok(Math.abs(out[1000]) <= 1);
+  assert.ok(Math.abs(out[12005] - 2 * x[12005]) < 0.00001);
+  assert.equal(out.at(-1), x.at(-1));
+});

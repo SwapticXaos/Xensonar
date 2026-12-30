@@ -112,24 +112,38 @@ export function createAnalogy() {
       });
       return out;
     });
-    let peak = 0,
-      dryPeak = 0,
+    // Offline linked gain envelope. Anticipate a peak by 5 ms, recover locally
+    // over 60 ms. Neither pass can raise gain above the required per-frame limit.
+    const attenuation = new Float64Array(length);
+    let scale = 1,
       dry = 0,
       wet = 0,
       delta = 0;
-    for (let c = 0; c < channels.length; c++)
-      for (let i = 0; i < length; i++) {
+    for (let i = 0; i < length; i++) {
+      let ceiling = 1,
+        peak = 0;
+      for (let c = 0; c < channels.length; c++) {
+        ceiling = Math.max(ceiling, Math.abs(target[c][i]));
         peak = Math.max(peak, Math.abs(channels[c][i]));
-        dryPeak = Math.max(dryPeak, Math.abs(target[c][i]));
       }
-    const scale = Math.min(1, Math.max(1, dryPeak) / (peak || 1));
+      if (peak > ceiling) {
+        attenuation[i] = 1 - ceiling / peak;
+        scale = Math.min(scale, ceiling / peak);
+      }
+    }
+    if (scale < 1) {
+      for (let i = length - 2; i >= 0; i--)
+        attenuation[i] = Math.max(attenuation[i], attenuation[i + 1] - 1 / (0.005 * sr));
+      for (let i = 1; i < length; i++)
+        attenuation[i] = Math.max(attenuation[i], attenuation[i - 1] - 1 / (0.06 * sr));
+    }
     channels.forEach((x, c) => {
       for (let i = 0; i < length; i++) {
         const orig = target[c][i];
         if (scale < 1) {
           // Blend protected output back into untouched dry endpoints, even at full scale.
           const fade = Math.min(1, i / (0.005 * sr), (length - 1 - i) / (0.005 * sr));
-          x[i] = orig * (1 - fade) + fade * x[i] * scale;
+          x[i] = orig * (1 - fade) + fade * x[i] * (1 - attenuation[i]);
         }
         dry += orig * orig;
         wet += x[i] * x[i];

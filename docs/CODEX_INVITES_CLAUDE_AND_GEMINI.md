@@ -19,7 +19,7 @@ Welche Beziehung bleibt erkennbar, wenn ihr Träger wechselt? Der Versuch hat zw
 - Die Suche vergleicht 40-ms-Fenster auf gleicher Zeitlänge. Pearson-Korrelation von Pegel oder relativem Hochtonanteil, bis zu drei getrennte Treffer über 0,35. Die Schwelle ist experimentell. r ist keine Wahrscheinlichkeit. Für freie Markierungen funktioniert das auch ohne Taktanalyse. Kurze oder konstante Signale können keine belastbare Korrelation liefern.
 - Die Übertragung misst Pegeldifferenz und Änderung der relativen Energie in drei komplementären Bändern. 320 und 3200 Hz sind die Filtereckfrequenzen. Die Pegelsteuerung ist stereogekoppelt, der Eingriff auf ±15 dB beschränkt. Schwache Referenzfenster werden ausgenommen. Die Zeitachse wird proportional zu B gestreckt. Weder Noten noch Audio der Referenzen werden eingesetzt. A, A′ und B sind jeweils auf 90 s begrenzt.
 - `src/post-oct/015d-xen-wave-ui-structure-and-project-w01.js` verwaltet die Auswahl, die Suche in Abschnitten des Dokuments, die Anzeige und den vorhandenen Renderpfad. `tests/wave_analogy.test.cjs` prüft die serialisierte Factory.
-- Bekannte Grenzen sind unterschiedliche Tempi, voneinander abweichende Einsätze, breite Frequenzbänder und die Interpretation von Aufnahmepegel als Ausdruck. Der Spitzenschutz kann den Pegel der gesamten Auswahl senken. Der Suchlauf verwendet zeitlich aufgeteilte Arbeit im UI-Thread. Die gekürzten Suchfenster an Chunk-Grenzen können leicht andere Filterzustände haben als eine durchgehende Analyse.
+- Bekannte Grenzen sind unterschiedliche Tempi, voneinander abweichende Einsätze, breite Frequenzbänder und die Interpretation von Aufnahmepegel als Ausdruck. Der stereogekoppelte Spitzenschutz senkt den Pegel lokal mit 5 ms Vorlauf und bis zu 60 ms Erholung. Der Suchlauf verwendet zeitlich aufgeteilte Arbeit im UI-Thread. Die gekürzten Suchfenster an Chunk-Grenzen können leicht andere Filterzustände haben als eine durchgehende Analyse.
 
 ## Drei getrennte Arbeitsaufträge
 
@@ -55,3 +55,7 @@ npm run check:arch
 ```
 
 **Freigaberegel.** Erst technische Regressionen ausschließen. Danach im Hörvergleich klären, was gegenüber der einfacheren Variante gewonnen wurde. Eine erfolgreiche Analyse allein belegt noch keinen musikalischen Gewinn.
+
+## Pegeltest für die nächste Runde
+
+A = 106–129 s, A′ = 187–210 s, B = 455–477 s der lokalen Monoaufnahme bei 44,1 kHz. Dynamics, Colour und Mix jeweils +100 %. Der ursprüngliche globale Spitzenschutz ergab −8,72 dB RMS gegenüber B. Die lokale Variante ergab +0,79 dB. Das ist eine Pegelmessung und kein Hörurteil. Bei hohem Regelbedarf gezielt auf Pumpen hören und mit lautheitsangepasster Referenz vergleichen.
