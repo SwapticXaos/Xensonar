@@ -89,4 +89,11 @@ declare namespace Xen {
   type MultitrackProject = import('./multitrack/multitrack').MultitrackProject;
   type MultitrackTrack = import('./multitrack/multitrack').MultitrackTrack;
   type MultitrackClip = import('./multitrack/multitrack').MultitrackClip;
+
+  /* The Melodic Loop as a room, and the hand on its grid */
+  type MelodicProject = import('./melodic/melodicRoom').MelodicProject;
+  type PlaybackControls = import('./melodic/melodicRoom').PlaybackControls;
+  type GridPointer = import('./melodic/composerGestures').GridPointer;
+  type ComposerDrag = import('./melodic/composerGestures').ComposerDrag;
+  type NoteStamp = import('./melodic/composerGestures').NoteStamp;
 }

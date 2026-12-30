@@ -1,8 +1,13 @@
 // Split from src/rooms/03_canonical_melodic_samples_and_export.js: loop/source preview audition lifecycle, WAV/stem export, and persistence helpers.
+/** @param {{ audioPreviewRef: Xen.Ref<HTMLAudioElement | null> }} e */
 function t9e(e) {
   e.audioPreviewRef.current &&
     (e.audioPreviewRef.current.pause(), (e.audioPreviewRef.current = null));
 }
+/**
+ * Ends the source audition and makes one that is still being prepared void (the epoch).
+ * @param {{ refs: import('../ts/melodic/melodicRoom').SourceAuditionRefs, setPlayheadPosition: (position: number) => void, resetPlayhead?: boolean }} e
+ */
 function n9e(e) {
   const { refs: t, setPlayheadPosition: n, resetPlayhead: r = !0 } = e;
   t.sourceAuditionSourceRef.__xenPreviewEpoch =
@@ -29,6 +34,10 @@ function n9e(e) {
   }
   ((t.sourceAuditionModeRef.current = null), r && n(0));
 }
+/**
+ * The same for the loop preview.
+ * @param {{ refs: import('../ts/melodic/melodicRoom').LoopPreviewRefs } & import('../ts/melodic/melodicRoom').LoopPreviewDisplay} e
+ */
 function JE(e) {
   const { refs: t, setSelectionLoopPreviewPlaying: n, setSelectionLoopPreviewPlayheadSec: r } = e;
   t.selectionLoopPreviewSourceRef.__xenPreviewEpoch =
@@ -55,9 +64,15 @@ function JE(e) {
   }
   (n(!1), r(null));
 }
+/**
+ * One context per kind of preview, at the rate of the recording, so that nothing has to be resampled.
+ * @param {Xen.Ref<AudioContext | null>} ctxRef
+ * @param {number | null | undefined} targetSampleRate
+ * @returns {AudioContext}
+ */
 function __xenAcquirePreviewAudioContext(ctxRef, targetSampleRate) {
   const wantedRate =
-    Number.isFinite(targetSampleRate) && targetSampleRate > 0 ? targetSampleRate : null;
+    Number.isFinite(targetSampleRate) && /** @type {number} */ (targetSampleRate) > 0 ? targetSampleRate : null;
   let ctx = ctxRef.current;
   if (ctx && (ctx.state === "closed" || (wantedRate && ctx.sampleRate !== wantedRate))) {
     try {
@@ -76,7 +91,7 @@ function __xenAcquirePreviewAudioContext(ctxRef, targetSampleRate) {
   }
   return ctx;
 }
-/** @param {Xen.Props<'rawSourceAsset' | 'waveformMix' | 'destructiveAudioProfile' | 'warpAudioProfile' | 'setStatus'>} e */
+/** Plays the selected part of the source as a loop. @param {Xen.Props<'rawSourceAsset' | 'waveformMix' | 'destructiveAudioProfile' | 'warpAudioProfile' | 'setStatus'> & import('../ts/melodic/melodicRoom').LoopPreviewRequest & { refs: import('../ts/melodic/melodicRoom').LoopPreviewRefs }} e */
 async function r9e(e) {
   const {
     rawSourceAsset: t,
@@ -194,7 +209,7 @@ async function a9e(/** @type {Xen.Props<'setStatus'>} */ e) {
   }
   await r();
 }
-/** @param {Xen.Props<'rawSourceAsset' | 'waveformMix' | 'destructiveAudioProfile' | 'warpAudioProfile'>} e */
+/** Plays the source once, from `fromPosition` (0…1). @param {Xen.Props<'rawSourceAsset' | 'waveformMix' | 'destructiveAudioProfile' | 'warpAudioProfile'> & import('../ts/melodic/melodicRoom').SourceAuditionRequest & Pick<import('../ts/melodic/melodicRoom').PlaybackControls, 'stopPreviewAudio' | 'stopSelectionLoopPreview'> & { refs: import('../ts/melodic/melodicRoom').SourceAuditionRefs, previewMode: import('../ts/melodic/melodicRoom').SourceAuditionMode, stopSourceAuditionPreview: (resetPlayhead?: boolean) => void }} e */
 async function o9e(e) {
   const {
     previewMode: t,
@@ -280,6 +295,10 @@ async function o9e(e) {
     !0
   );
 }
+/**
+ * The previews of the source as actions without arguments, bound to the state of this drawing.
+ * @param {Xen.Props<'rawSourceAsset' | 'waveformMix' | 'setStatus'> & import('../ts/melodic/melodicRoom').PreviewSetup} e
+ */
 function i9e(e) {
   const t = () => t9e({ audioPreviewRef: e.previewAudioRef }),
     n = (s = !0) =>
@@ -350,7 +369,7 @@ function i9e(e) {
         setStatus: e.setStatus
       });
     },
-    startSourceAuditionPreview: async (s, l = 0) =>
+    startSourceAuditionPreview: async (/** @type {string} */ s, l = 0) =>
       o9e({
         previewMode: s,
         fromPosition: l,
@@ -428,7 +447,7 @@ function __mlTrackFaderValue(playing, trackId) {
   const level = Number.isFinite(raw) ? raw : 0.8;
   return Math.max(0, Math.min(1, level)) / 0.8;
 }
-function __mlApplyLiveSolo(id, enabledIds = /** @type {string[] | null} */ (null)) {
+function __mlApplyLiveSolo(/** @type {string | null} */ id, enabledIds = /** @type {string[] | null} */ (null)) {
   const playing = b9e();
   if (!playing?.stemGains) return false;
   const enabled = enabledIds ? new Set(enabledIds) : playing.liveEnabledIds;
@@ -456,7 +475,7 @@ function __mlApplyLiveSolo(id, enabledIds = /** @type {string[] | null} */ (null
   }
   return true;
 }
-function __mlSetLiveTrackVolume(trackId, value) {
+function __mlSetLiveTrackVolume(/** @type {string} */ trackId, /** @type {number} */ value) {
   const playing = b9e();
   if (!playing?.stemGains?.has(trackId)) return false;
   if (!(typeof value === "number" && Number.isFinite(value))) return false;
@@ -643,6 +662,10 @@ async function N9e(/** @type {Xen.Props<'setStatus' | 'materialExport'>} */ e) {
     e.setActiveWorkspace("wave-material"),
     e.setStatus("Melodic Loop is now ready in SyntheticForge."));
 }
+/**
+ * Silence before the next preview: everything stops, the playheads go back.
+ * @param {{ actions: import('../ts/melodic/melodicRoom').PlaybackControls, statusMessage?: string }} e
+ */
 function Jd(e) {
   const { actions: t, statusMessage: n = "Preview stopped." } = e;
   (xt.stop(),
@@ -655,7 +678,7 @@ function Jd(e) {
     t.setClipPreviewStep(null),
     t.setStatus(n));
 }
-/** @param {Xen.Props<'spectralData' | 'materialExport' | 'loopComposer'>} e */
+/** The picture of the Forge together with drums and tracks. @param {Xen.Props<'spectralData' | 'materialExport' | 'loopComposer' | 'drumComputer'> & { actions: import('../ts/melodic/melodicRoom').PlaybackControls, grooveMachine: import('../ts/melodic/melodicRoom').GrooveSettings, withDrums: boolean, trackMode?: import('../ts/melodic/melodicRoom').TracksAlong, loopDurationSec: number }} e */
 async function O9e(e) {
   const {
     withDrums: t,
@@ -725,7 +748,7 @@ async function O9e(e) {
       }));
   }
 }
-async function _9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e) {
+async function _9e(/** @type {Xen.Props<'loopComposer' | 'materialExport' | 'drumComputer'> & { actions: import('../ts/melodic/melodicRoom').PlaybackControls, grooveMachine: import('../ts/melodic/melodicRoom').GrooveSettings, withTracks?: import('../ts/melodic/melodicRoom').TracksAlong }} */ e) {
   const {
     withTracks: t = "none",
     loopComposer: n,
@@ -734,7 +757,7 @@ async function _9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e
     drumComputer: o,
     actions: i
   } = e;
-  let token = null;
+  let /** @type {number | null} */ token = null;
   try {
     Jd({ actions: i, statusMessage: "Starting drum preview ..." });
     const s =
@@ -779,9 +802,9 @@ async function _9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e
       i.setStatus(`Drum preview failed: ${s instanceof Error ? s.message : String(s)}`));
   }
 }
-async function z9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e) {
+async function z9e(/** @type {Xen.Props<'loopComposer' | 'materialExport' | 'drumComputer'> & { actions: import('../ts/melodic/melodicRoom').PlaybackControls, grooveMachine: import('../ts/melodic/melodicRoom').GrooveSettings, startStep?: number }} */ e) {
   const { loopComposer: t, materialExport: n, actions: r } = e;
-  let a = null;
+  let /** @type {number | null} */ a = null;
   try {
     Jd({ actions: r, statusMessage: "Starting loop preview of active instruments ..." });
     const o = t.tracks.filter((i) => i.enabled).map((i) => i.id),
@@ -812,7 +835,7 @@ async function z9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e
       }).catch((err) => console.error("[ml drum ready reconciliation]", err)),
       r.setStatus(
         Number.isFinite(e.startStep)
-          ? `Playing from step ${e.startStep.toFixed(2)}.`
+          ? `Playing from step ${/** @type {number} */ (e.startStep).toFixed(2)}.`
           : "Active instruments are running in the preview loop."
       ));
   } catch (o) {
@@ -826,7 +849,7 @@ async function z9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e
     console.error("[xensonar][forge2][enabled-track-preview]", o);
   }
 }
-async function j9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e) {
+async function j9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'> & { actions: import('../ts/melodic/melodicRoom').PlaybackControls, trackId: string, presetId: string }} */ e) {
   const { trackId: t, presetId: n, loopComposer: r, materialExport: a, actions: o } = e;
   try {
     Jd({ actions: o, statusMessage: "Previewing instrument selection ..." });
@@ -885,7 +908,7 @@ async function j9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e
       o.setStatus(`Instrument preview failed: ${i instanceof Error ? i.message : String(i)}`));
   }
 }
-async function G9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e) {
+async function G9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'> & { actions: import('../ts/melodic/melodicRoom').PlaybackControls, trackId: string }} */ e) {
   const { trackId: t, loopComposer: n, materialExport: r, actions: a } = e;
   try {
     (Jd({ actions: a, statusMessage: "Starting track preview ..." }),
@@ -906,7 +929,7 @@ async function G9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e
       a.setStatus(`Track preview failed: ${o instanceof Error ? o.message : String(o)}`));
   }
 }
-function H9e(e, t = "Preview stopped.") {
+function H9e(/** @type {import('../ts/melodic/melodicRoom').PlaybackControls} */ e, t = "Preview stopped.") {
   Jd({ actions: e, statusMessage: t });
 }
 async function V9e(e) {
@@ -1057,6 +1080,10 @@ async function Y9e(/** @type {Xen.Props<'loopComposer' | 'materialExport'>} */ e
   }
 }
 /** @param {Xen.Props<'loopComposer' | 'materialExport' | 'spectralData'>} e */
+/**
+ * All playing and sending of the loop as actions of the room.
+ * @param {Xen.Props<'spectralData' | 'waveformMix' | 'loopComposer' | 'materialExport' | 'drumComputer' | 'setStatus'> & { forge2PreviewActions: import('../ts/melodic/melodicRoom').PlaybackControls, grooveMachine: import('../ts/melodic/melodicRoom').GrooveSettings }} e
+ */
 function J9e(e) {
   const t = (f = "Preview stopped.") => H9e(e.forge2PreviewActions, f),
     audioHandoff = (destination = "canonical") =>
@@ -1083,7 +1110,7 @@ function J9e(e) {
       });
   return {
     stopAllForge2Preview: t,
-    startMaterialGroovePreview: async (f, b = "visible") =>
+    startMaterialGroovePreview: async (/** @type {boolean} */ f, /** @type {import('../ts/melodic/melodicRoom').TracksAlong} */ b = "visible") =>
       V9e({
         withDrums: f,
         trackMode: b,
@@ -1097,7 +1124,7 @@ function J9e(e) {
         drumComputer: e.drumComputer,
         actions: e.forge2PreviewActions
       }),
-    startDrumPreview: async (f = "none") =>
+    startDrumPreview: async (/** @type {import('../ts/melodic/melodicRoom').TracksAlong} */ f = "none") =>
       W9e({
         withTracks: f,
         loopComposer: e.loopComposer,
@@ -1106,14 +1133,14 @@ function J9e(e) {
         drumComputer: e.drumComputer,
         actions: e.forge2PreviewActions
       }),
-    startSpecificTrackPreview: async (f) =>
+    startSpecificTrackPreview: async (/** @type {string} */ f) =>
       q9e({
         trackId: f,
         loopComposer: e.loopComposer,
         materialExport: e.materialExport,
         actions: e.forge2PreviewActions
       }),
-    previewTrackInstrumentSelection: async (f, b) =>
+    previewTrackInstrumentSelection: async (/** @type {string} */ f, /** @type {string} */ b) =>
       Q9e({
         trackId: f,
         presetId: b,
@@ -1121,7 +1148,7 @@ function J9e(e) {
         materialExport: e.materialExport,
         actions: e.forge2PreviewActions
       }),
-    startEnabledTracksPreview: async (opts) =>
+    startEnabledTracksPreview: async (/** @type {{ startStep?: number } | undefined} */ opts) =>
       U9e({
         loopComposer: e.loopComposer,
         materialExport: e.materialExport,
@@ -1172,6 +1199,13 @@ function J9e(e) {
   };
 }
 /* ML-SAVE-01: project titles belong to project records, independently of material/composition names. */
+/**
+ * Names are unique, whatever their case. Nothing is saved here.
+ * @param {import('../ts/melodic/melodicRoom').ProjectSaveWish | null | undefined} request
+ * @param {import('../ts/melodic/melodicRoom').MelodicProject[]} projects
+ * @param {string} selectedId
+ * @returns {import('../ts/melodic/melodicRoom').ProjectSaveChoice}
+ */
 function __mlProjectSaveRequest(request, projects, selectedId) {
   if (request?.mode !== "new" && request?.mode !== "update")
     return { ok: false, reason: "Choose how to save this project." };
@@ -1195,8 +1229,8 @@ function __mlProjectSaveRequest(request, projects, selectedId) {
     };
   return { ok: true, name, current };
 }
-function Z9e(/** @type {Xen.Props<'loopComposer'>} */ e) {
-  function t(l) {
+function Z9e(/** @type {Xen.Props<'loopComposer' | 'setStatus'> & import('../ts/melodic/melodicRoom').ProjectDesk} */ e) {
+  function t(/** @type {string} */ l) {
     if (!l) {
       e.setSelectedMelodicProjectId("");
       return;
@@ -1257,7 +1291,7 @@ function Z9e(/** @type {Xen.Props<'loopComposer'>} */ e) {
         "Melodic Forge cleared. Patterns A, B, and C now start from the same state and diverge only when edited."
       ));
   }
-  async function r(request) {
+  async function r(/** @type {import('../ts/melodic/melodicRoom').ProjectSaveWish} */ request) {
     if (__mlSavedProjectsStorageStatus().protected) {
       const reason =
         "Melodic save blocked: unreadable library preserved. Export your workspace to protect it before recovery.";
@@ -1359,7 +1393,7 @@ function Z9e(/** @type {Xen.Props<'loopComposer'>} */ e) {
       });
     e.setStatus(d);
   }
-  async function i(l) {
+  async function i(/** @type {{ packageLabel?: string } | undefined} */ l) {
     const c = e.syncVisiblePatternStores(),
       d =
         e.melodicProjectChoices.find((f) => f.id === e.selectedMelodicProjectId)?.name ??
@@ -1376,7 +1410,7 @@ function Z9e(/** @type {Xen.Props<'loopComposer'>} */ e) {
     });
     return (e.setStatus(`${p.statusMessage} Save link is ready.`), p);
   }
-  async function s(l, c) {
+  async function s(/** @type {File} */ l, /** @type {string} */ c) {
     try {
       await __XenProjectCommitP37.runExclusive(async () => {
         if (__mlSavedProjectsStorageStatus().protected)
@@ -1399,6 +1433,7 @@ function Z9e(/** @type {Xen.Props<'loopComposer'>} */ e) {
         });
         // P3.7: commit and read back project data BEFORE announcing success or
         // requesting React to apply it. The later useEffect may persist it again.
+        /** The library as it was read back after writing. @type {{ projects: any[] }} */
         const __p37Commit = __xmem02c?.active()
           ? await (async () => {
               const next = __XenProjectCommitP37.plan({
@@ -1464,14 +1499,20 @@ function Z9e(/** @type {Xen.Props<'loopComposer'>} */ e) {
     importMelodicWorkspaceArchive: s
   };
 }
-async function cg(e) {
+async function cg(/** @type {(rows: import('../ts/melodic/melodicRoom').MelodicSample[]) => void} */ e) {
   const t = await gs();
   return (e(t), t);
 }
+/**
+ * Changes one sample of the list on screen, before the database has it.
+ * @param {import('../ts/runtime/react').SetState<import('../ts/melodic/melodicRoom').MelodicSample[]>} e
+ * @param {string} t
+ * @param {(sample: import('../ts/melodic/melodicRoom').MelodicSample) => import('../ts/melodic/melodicRoom').MelodicSample} n
+ */
 function ZE(e, t, n) {
   e((r) => r.map((a) => (a.id === t ? n(a) : a)));
 }
-function e7e(/** @type {Xen.Props<'setStatus'>} */ e) {
+function e7e(/** @type {Xen.Props<'setStatus'> & Pick<import('../ts/melodic/melodicRoom').SampleDesk, 'setMelodicSampleEntries'> & { files: File[] }} */ e) {
   Aee(e.files)
     .then(async () => {
       (await cg(e.setMelodicSampleEntries),
@@ -1521,7 +1562,7 @@ function t7e(e) {
       e.setStatus("Transfer from SpectralForge failed."));
   });
 }
-function n7e(/** @type {Xen.Props<'setStatus'>} */ e) {
+function n7e(/** @type {Xen.Props<'setStatus'> & import('../ts/melodic/melodicRoom').SampleDesk & { sampleId: string }} */ e) {
   const sample = e.melodicSampleEntries.find((row) => row.id === e.sampleId);
   DP(e.sampleId)
     .then(async (removed) => {
@@ -1542,7 +1583,7 @@ function n7e(/** @type {Xen.Props<'setStatus'>} */ e) {
     });
 }
 /* No optimistic rename; persistence and strict IDB readback precede success. */
-function r7e(/** @type {Xen.Props<'setStatus'>} */ e) {
+function r7e(/** @type {Xen.Props<'setStatus'> & import('../ts/melodic/melodicRoom').SampleDesk & { sampleId: string, name: string }} */ e) {
   const title = e.name.trim();
   if (!title) {
     e.setStatus("Sample name unchanged: the new title is empty.");
@@ -1568,7 +1609,7 @@ function r7e(/** @type {Xen.Props<'setStatus'>} */ e) {
       );
     });
 }
-function a7e(/** @type {Xen.Props<'setStatus'>} */ e) {
+function a7e(/** @type {Xen.Props<'setStatus'> & import('../ts/melodic/melodicRoom').SampleDesk & { sampleId: string, baseHz: number }} */ e) {
   const t = e.melodicSampleEntries.find((n) => n.id === e.sampleId);
   mg(e.sampleId, { baseHz: e.baseHz })
     .then(async (result) => {
@@ -1590,7 +1631,7 @@ function a7e(/** @type {Xen.Props<'setStatus'>} */ e) {
         ));
     });
 }
-function o7e(/** @type {Xen.Props<'setStatus'>} */ e) {
+function o7e(/** @type {Xen.Props<'setStatus'> & import('../ts/melodic/melodicRoom').SampleDesk & { sampleId: string, target: 'pitchEnvelope' | 'volumeEnvelope', field: any }} */ e) {
   const t = e.melodicSampleEntries.find((s) => s.id === e.sampleId),
     n = e.target === "pitchEnvelope" ? "Pitch Envelope" : "Volume Envelope",
     r = e.field
@@ -1641,7 +1682,7 @@ async function i7e(e) {
     e.setStatus("AudioContext unavailable for sample preview.");
     return;
   }
-  let r,
+  let /** @type {AudioContext | undefined} */ r,
     scheduledClose = !1;
   try {
     r = new n();
@@ -1688,7 +1729,7 @@ async function i7e(e) {
       ),
       window.setTimeout(
         () => {
-          r.close().catch(() => {});
+          /** @type {AudioContext} */ (r).close().catch(() => {});
         },
         Math.ceil((l + 0.3) * 1e3)
       ));
@@ -1700,7 +1741,7 @@ async function i7e(e) {
     if (r && !scheduledClose) await r.close().catch(() => {});
   }
 }
-function s7e(/** @type {Xen.Props<'setStatus'>} */ e) {
+function s7e(/** @type {Xen.Props<'setStatus'> & import('../ts/melodic/melodicRoom').SampleDesk & { sampleId: string, options: any }} */ e) {
   const t = e.melodicSampleEntries.find((n) => n.id === e.sampleId);
   mg(e.sampleId, e.options)
     .then(async () => {
@@ -1724,7 +1765,7 @@ async function l7e(e) {
     e.setStatus("AudioContext unavailable for sample preview.");
     return;
   }
-  let r,
+  let /** @type {AudioContext | undefined} */ r,
     scheduledClose = !1;
   try {
     r = new n();
@@ -1739,8 +1780,8 @@ async function l7e(e) {
     let l = r.currentTime + 0.02;
     const dest = globalThis.__XenAudioSafety?.getSafeDestination?.(r) || r.destination;
     (s.forEach((c) => {
-      const d = r.createBufferSource(),
-        p = r.createGain(),
+      const d = /** @type {AudioContext} */ (r).createBufferSource(),
+        p = /** @type {AudioContext} */ (r).createGain(),
         f = Math.max(0.125, Math.min(8, c / o));
       ((d.buffer = a.buffer),
         d.playbackRate.setValueAtTime(f, l),
@@ -1760,7 +1801,7 @@ async function l7e(e) {
       ),
       window.setTimeout(
         () => {
-          r.close().catch(() => {});
+          /** @type {AudioContext} */ (r).close().catch(() => {});
         },
         Math.ceil((l - r.currentTime + 0.2) * 1e3)
       ));
@@ -1772,7 +1813,7 @@ async function l7e(e) {
     if (r && !scheduledClose) await r.close().catch(() => {});
   }
 }
-async function c7e(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) {
+async function c7e(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'> & { materialEntries: Xen.MaterialEntry[], materialId: string, anchorHz: number }} */ e) {
   const t = e.materialEntries.find((b) => b.id === e.materialId);
   if (!t) {
     e.setStatus("Material Track entry not found.");
@@ -1787,7 +1828,7 @@ async function c7e(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} 
     i = o && Number.isFinite(e.anchorHz) && e.anchorHz > 0 ? e.anchorHz : r,
     s = GK(t, e.loopComposer.beatsPerBar || 4),
     l = Zze(t, s, e.loopComposer.beatsPerBar || 4),
-    c = `${t.name} [${Math.round(s)} BPM] [${Math.max(1, t.bars)} bars]`,
+    c = `${t.name} [${Math.round(s)} BPM] [${Math.max(1, /** @type {number} */ (t.bars))} bars]`,
     d = await xS(c, t.blob);
   await mg(d.id, { baseHz: i });
   const p = await gs();
@@ -1795,8 +1836,8 @@ async function c7e(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} 
     e.setMaterialExport((b) => ({ ...b, bpm: s })),
     e.setMaterialFragmentGuideSnapshot(null));
   const f = o
-    ? `Raw/Carrier material "${t.name}" inserted as separate import track · source reference ${i.toFixed(2)} Hz · starting position ${a} · first drag/click selects the raw anchor grip step; regular dragging remains active afterwards · ${Math.max(1, t.bars)} bars · reference ${Math.round(s)} BPM.`
-    : `Material Track "${t.name}" inserted as separate import track · starting position ${a} (${r.toFixed(2)} Hz) · first drag/click selects the raw anchor grip step; regular dragging remains active afterwards · ${Math.max(1, t.bars)} bars · reference ${Math.round(s)} BPM.`;
+    ? `Raw/Carrier material "${t.name}" inserted as separate import track · source reference ${i.toFixed(2)} Hz · starting position ${a} · first drag/click selects the raw anchor grip step; regular dragging remains active afterwards · ${Math.max(1, /** @type {number} */ (t.bars))} bars · reference ${Math.round(s)} BPM.`
+    : `Material Track "${t.name}" inserted as separate import track · starting position ${a} (${r.toFixed(2)} Hz) · first drag/click selects the raw anchor grip step; regular dragging remains active afterwards · ${Math.max(1, /** @type {number} */ (t.bars))} bars · reference ${Math.round(s)} BPM.`;
   e.mutateLoopComposer((b) => {
     eje(b, {
       sampleId: d.id,
@@ -1884,7 +1925,7 @@ async function d7e(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} 
 }
 /** @param {Xen.Props<'loopComposer' | 'mutateLoopComposer' | 'materialExport' | 'spectralData'>} e */
 function m7e(e) {
-  async function t(g, y, x) {
+  async function t(/** @type {Blob} */ g, /** @type {string} */ y, /** @type {import('../ts/melodic/melodicRoom').SampleArrival | undefined} */ x) {
     return d7e({
       blob: g,
       name: y,
