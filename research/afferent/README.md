@@ -1,8 +1,43 @@
-# Afferent · Xensonar Research 01
+# Afferent · Xensonar Research 02
 
 **Kann ein Klangkörper die zeitliche Gestalt seiner eigenen Anregung mitbestimmen?** Afferent ist ein spielbarer TypeScript-Versuch auf dem Kollaborationsbranch. Er läuft separat vom Wave Editor. Das frühere A→A′-Experiment stellte die Frage nach der Übertragbarkeit einer Beziehung. Hier wird die Beziehung zwischen Bewegung, Kontaktort und Klang in einem geschlossenen Kreis erzeugt. Die Signalkette ist neu.
 
-## Sofort ausprobieren
+## Versuch 04 · Gabelung und Vorresonanz
+
+**Gabelung** wählen und abspielen. Die ersten vier Gesten enden vollständig. Bei den letzten beiden spielst du gedanklich die fehlende dritte Taste mit. Das Netz hört auf die Bewegungsrichtung. Unter **Nur letzter Kontakt** kennt die Gegenprobe allein die aktuelle Position. Punkte zeigen externe Kontakte, Rauten eingetretene Antworten. Die Zahlen beziehen sich auf die Bahnen von 1 bis 8. Alle Kontakte liegen am mittleren Ort.
+
+| Gelernte Bewegung | Neuer Anfang | Erwartetes Ziel | Abstand der Eingaben | Wartezeit bis zur Antwort |
+| --- | --- | --- | --- | --- |
+| 1 → 3 → 6 | 2 → 4 | 7 | 120 ms | 200 ms |
+| 5 → 3 → 8 | 6 → 4 | 1 | 320 ms | 520 ms |
+
+1. **Prägung halten** wählen. Dann **Einspielen**, mit den Zifferntasten 2 und 4 in kurzem Abstand spielen. Nach einer Sekunde 6 und 4 etwas langsamer spielen. Die gleiche letzte Taste lässt zwei verschiedene Bahnen antworten. Mit **Tempofolge** auf null bleibt die Wartezeit in beiden Fällen bei 320 ms.
+2. **Nur Vorresonanz** aktivieren. Jetzt kann der Nachklang der zweiten Taste schon während der Wartezeit in die erwartete Bahn fließen. Die goldenen Linien in der berechneten Fassung zeigen die vorgesehenen Übertragungen. Diese können bei einer ruhenden Mode stumm bleiben. Vergleiche **Netz** und **Gegenprobe**. Ein erneuter Klick auf **Nur Vorresonanz** erlaubt zusätzliche Anschläge wieder. Die eingestellte Vorresonanz bleibt erhalten.
+3. **↓ Prägung** speichert Übergänge als JSON. **↑ Laden** setzt sie für neue Gesten fest. Die Datei enthält weder Rohklang noch Einstellungen des Instruments. Die Zeitwerte sind in Ticks gespeichert. Eine andere Schrittdauer dehnt oder staucht sie. Presetwahl und Reset lösen die Prägung. Für die mitgelieferte Gabelung.json erst Gabelung wählen und dann laden.
+
+### Was die vier Aufnahmen trennen
+
+`node context-bench.cjs build` erzeugt zwei Stereodateien aus den letzten drei Sekunden desselben Versuchs. Die Ausschnitte starten jeweils bei 0, 3,5 und gegebenenfalls 7 Sekunden. Alle vier Bedingungen verwenden denselben Verstärkungsfaktor und deaktivierte Rückmeldung. Für die Messwerte zählt der vollständige Achtsekundenlauf.
+
+| Datei | Abschnitt | Bedingung | Auslösungen | Gelernte Anschläge | Übertragungen |
+| --- | --- | --- | ---: | ---: | ---: |
+| Gabelung-ABC.wav | A | Nur letzter Kontakt | 208 | 0 | 0 |
+| | B | Kontaktpaar | 234 | 2 | 0 |
+| | C | Kontaktpaar mit Vorresonanz | 234 | 2 | 2 |
+| Nachklang-AD.wav | A | wie oben | 208 | 0 | 0 |
+| | D | Nur Vorresonanz | 208 | 0 | 2 |
+
+B unterscheidet sich ab 5,76 s von A. C unterscheidet sich schon ab 5,56 s von B. Das entspricht 0,76 und 0,56 s innerhalb der jeweiligen Ausschnitte. A und D sowie B und C haben paarweise dieselbe Auslösefolge. Mit aktiver Rückmeldung darf ein veränderter Klang später auch die Auslöser verändern. Ein messbarer Signalunterschied belegt noch keine hörbare Präferenz.
+
+### Mechanismus und Grenzen
+
+- **Gedächtnis.** Die zweite Tabelle in `memory.ts` ergänzt den aktuellen Ort um die vorherige Position und deren relative Bahn. Bei zu wenig Evidenz greift die einfachere Tabelle aus Versuch 03. Beide verwenden dieselben Schwellen. Die Probe „Nur letzter Kontakt“ schaltet ausschließlich den Zugriff auf Paare ab. Beim Lernen zählen externe Kontakte. Erwartete Kontakte dürfen weitere Antworten auslösen, trainieren die Tabellen aber nie. Bei mehreren gleichzeitigen Antworten werden alle Ankünfte vor der nächsten Terminvergabe gesichert.
+- **Zeit.** Bei Paaren skaliert das Verhältnis des aktuellen zum gewichteten mittleren Eingangsabstand die gelernte Wartezeit. Das Verhältnis ist auf 0,5 bis 2 begrenzt. Tempofolge interpoliert zwischen fester und skalierter Dauer. Gerundet wird am Ende auf ganze Ticks. Bei 40 ms Schrittdauer wird aus dem gelernten Verhältnis 8/5 für drei Eingangsticks eine Antwort nach fünf Ticks.
+- **Resonanz.** `exchange.ts` koppelt die komplexen Zustände entsprechender Eigenmoden mit einer Rotation. Die Phase folgt pro Sample der Frequenzdifferenz. Der gesamte Drehwinkel beträgt π/2 mal Vorresonanz, Vorhersagestärke und dem Produkt der beiden Modenformen an den Kontaktorten. Der Austausch allein erhält die Summe der quadrierten Zustandsbeträge bis auf Rundungsfehler. Dämpfung und externe Schläge verändern sie weiterhin. Das ist keine Aussage über die akustische Energie am Ausgang. Pro Tick gewinnt der stärkste Vorschlag. Ein neuer Vorschlag ersetzt den laufenden Austausch. Innerhalb derselben Bahn findet kein Austausch statt.
+- **Validierung.** Die mitgelieferte JSON-Datei lernt nur aus den ersten vier vollständigen Gesten. Mit dieser eingefrorenen Tabelle prüft `memory.test.cjs` acht Drehungen × zwei Richtungen × drei Zeitabstände. Alle 48 Fälle erreichen den erwarteten Ort und Tick. Die einfachere Tabelle schweigt in allen 48 Fällen. Darunter sind auch die beiden trainierten Kombinationen. Vertauschte Enden ändern die Antwort. Eine unbekannte Ankunftsrichtung bleibt in diesem Versuch offen. Der Test prüft die programmierte Regel unter kontrollierten Bedingungen. Freies Spiel mit Positionsfehlern, unregelmäßigem Tempo oder überlappenden Gesten ist damit nicht bewertet.
+- **Versuchsdisziplin.** Der Knopf „Prägung halten“ verwendet die gesamte aktuelle Berechnung. Ein erneuter Lauf mit derselben Geste kennt deshalb bereits ihre späteren Übergänge. Für einen unabhängigen Test zuerst ausschließlich Trainingsgesten einspielen, dann festhalten und neue Gesten spielen. Die biologische Inspiration betrifft die Architektur. Weder die Übergangstabelle noch die modale Rotation sind als biologische Mechanismen nachgewiesen.
+
+## Weitere Spielversuche
 
 Die erzeugte **Afferent.html** enthält den Synthesizer, den Worker und die Oberfläche. Mit einem aktuellen Browser öffnen. Wenn der Browser lokale Worklets blockiert, die Datei auf localhost bereitstellen. Keine externe Bibliothek wird beim Spielen geladen. Beginne mit geringer Abhörlautstärke.
 
@@ -63,7 +98,8 @@ Vom Repository-Stamm mit Node und den vorhandenen Entwicklungsabhängigkeiten au
 npm ci --prefix tools/slim
 cd research/afferent
 ../../tools/slim/node_modules/.bin/tsc -p .
-node --test experiment.test.cjs
+node --test *.test.cjs
+node context-bench.cjs build
 node bench.cjs build
 node build.cjs
 python3 -m http.server 3171 --directory build --bind 127.0.0.1
@@ -91,16 +127,16 @@ Bei 44,1 kHz und der genannten Einstellung sind beide Stereosignale bis zur erst
 
 Zum Selberspielen zwei oder drei Mal dieselben Orte in derselben Reihenfolge mit kurzen Abständen berühren, dann allein den Anfang an einem entsprechenden Ort einer anderen Bahn spielen. Kurze Pausen unter etwa 750 ms werden mitgelernt. Ausprobieren mit den Tasten 1, 3, 5 und danach 2, 4, 6 bei unverändertem Kontaktort. Die Bahnverschiebung bezieht sich auf den Index im Ring. Sie ist keine musikalische Transposition um ein konstantes Frequenzverhältnis.
 
-Das Modell in memory.ts ist eine kausale Übergangstabelle erster Ordnung. Nur einzelne externe Kontaktaufträge bilden Trainingspaare. Verschiedene gleichzeitige Kontakte unterbrechen das Lernen einer Reihenfolge. Der Schlüssel besteht aus Startposition, relativer Bahnverschiebung modulo acht und Zielposition. Pro neuer Beobachtung werden die bisherigen Gewichte derselben Startposition mit 0,88 multipliziert. Eine Wiederholung braucht ein Gewicht von mindestens 1,6 und 60 % Anteil. Ihr Abstand entspricht dem gerundeten gewichteten Mittel. Bei freiem Kontakt und ausreichendem Antrieb lösen vorhergesagte Kontakte weitere Vorhersagen mit Faktor 0,87 aus, ohne sich selbst zu trainieren. Ein externer Kontakt am Fälligkeitstermin hat Vorrang. Pro Ziel steht nur ein Termin zur Verfügung, der jüngste Auftrag ersetzt den alten. Die Anzeige zählt aktive Vorhersagetermine, auch wenn am selben Ort eine natürliche Front eintrifft. Der Vergleich mit deaktivierter Tabelle misst den Gesamteffekt. Jeder Durchgang beginnt ohne Gedächtnis. Die Tabelle ist eine technische Hypothese und keine Behauptung über Lernvorgänge eines bestimmten Tieres.
+Die Basis in memory.ts ist eine kausale Übergangstabelle erster Ordnung. Versuch 04 erweitert sie um Kontaktpaare. Nur einzelne externe Kontaktaufträge bilden Trainingspaare. Verschiedene gleichzeitige Kontakte unterbrechen das Lernen einer Reihenfolge. Der Schlüssel besteht aus Startposition, relativer Bahnverschiebung modulo acht und Zielposition. Pro neuer Beobachtung werden die bisherigen Gewichte derselben Startposition mit 0,88 multipliziert. Eine Wiederholung braucht ein Gewicht von mindestens 1,6 und 60 % Anteil. Ihr Abstand entspricht dem gerundeten gewichteten Mittel. Bei freiem Kontakt und ausreichendem Antrieb lösen vorhergesagte Kontakte weitere Vorhersagen mit Faktor 0,87 aus, ohne sich selbst zu trainieren. Ein externer Kontakt am Fälligkeitstermin hat Vorrang. Pro Ziel steht nur ein Termin zur Verfügung, der jüngste Auftrag ersetzt den alten. Die Anzeige zählt aktive Vorhersagetermine, auch wenn am selben Ort eine natürliche Front eintrifft. Der Vergleich mit deaktivierter Tabelle misst den Gesamteffekt. Ohne fixierte Prägung beginnt jeder Durchgang mit leeren Tabellen. Die Tabelle ist eine technische Hypothese und keine Behauptung über Lernvorgänge eines bestimmten Tieres.
 
 ## Verdeckte externe Auswertung
 
-Mit `node blind.cjs` entstehen unter build/01 ausschließlich neutrale Dateinamen mit Aufgabe, Eingaben, Ereignisdaten und acht WAV-Dateien. Nur diesen Ordner komprimiert einer frischen Sitzung ohne Repository, bisheriges Gespräch oder Dateipfade übergeben. Rangfolge und Vorhersage sichern. Erst dann build/02.md übergeben. Das Instrument selbst verrät über seine Hilfetexte und seinen Namen die Herkunft. Es gehört nicht zum Blindmaterial.
+Mit `node blind.cjs` entstehen unter build/01 ausschließlich neutrale Dateinamen mit Aufgabe, Eingaben, Ereignisdaten und zwölf WAV-Dateien. Nur diesen Ordner komprimiert einer frischen Sitzung ohne Repository, bisheriges Gespräch oder Dateipfade übergeben. Rangfolge und Vorhersage sichern. Erst dann build/02.md übergeben. Die Prognose nach Abschluss mit build/03.json abgleichen. Diese Datei bleibt bei der Versuchsleitung. Das Instrument selbst verrät über seine Hilfetexte und seinen Namen die Herkunft. Es gehört nicht zum Blindmaterial.
 
-Auflösung für die Versuchsleitung, vorab nicht mitgeben. 01 und 02 verwenden die Erholung 7 und 8. 03 nutzt den festen Ablauf, 04 das gestörte Netz. 05 lernt, 06 lernt nicht. 07 vertauscht die Positionen, 08 verwendet die ursprüngliche Zuordnung. Ohne externen Vergleich ist die Richtung einer Vertauschung nicht zwangsläufig identifizierbar. Der Aufbau prüft Assoziationen und Erklärungsqualität. Eine korrekte Vermutung zum biologischen Vorbild beweist weder dessen Einzigartigkeit noch die biologische Gültigkeit. Ein stärkerer Test variiert die Zahl der Bahnen und verwendet unabhängige Vergleichsarchitekturen.
+Auflösung für die Versuchsleitung, vorab nicht mitgeben. 01 und 02 verwenden die Erholung 7 und 8. 03 nutzt den festen Ablauf, 04 das gestörte Netz. 05 lernt, 06 lernt nicht. 07 vertauscht die Positionen, 08 verwendet die ursprüngliche Zuordnung. 09 kennt den letzten Kontakt, 10 zusätzlich den Vorgänger. Bei 11 ist nur die Vorresonanz aktiv, bei 12 ist auch sie aus. Die CSV-Dateien 11 und 12 sind identisch. Ohne externen Vergleich ist die Richtung einer Vertauschung nicht zwangsläufig identifizierbar. Der Aufbau prüft Assoziationen und Erklärungsqualität. Eine korrekte Vermutung zum biologischen Vorbild beweist weder dessen Einzigartigkeit noch die biologische Gültigkeit. Ein stärkerer Test variiert die Zahl der Bahnen und verwendet unabhängige Vergleichsarchitekturen.
 
 ### Übergabe an die nächste Session
 
-- Claude kann prüfen, ob eine Bedingung zweiter Ordnung bei mehrdeutigen Gesten die richtige Fortsetzung findet. Kontrollfall mit identischen Einzelübergängen, aber verschiedenen Vorgängern bauen.
-- Gemini kann für dieselben Auslöseprotokolle andere Resonatormodelle erproben und deren Hörbarkeit gegen die räumlich permutierte Bedingung testen.
-- Codex kann die Gegenproben auf mehrere Reizzeiten und Parameterbereiche ausdehnen und die Ergebnisse als Verteilung statt als Einzelbeispiel darstellen.
+- Claude kann die Trennschärfe bei abweichenden Kontaktorten, ungleichen Häufigkeiten beider Enden und kurzen Pausen prüfen. Vorab Fehlerraten für falsche Antworten und unterlassene Antworten getrennt definieren. Dieselben Eingaben mit und ohne Paargedächtnis verwenden.
+- Gemini kann für Versuch 04 die Wahrnehmbarkeit der Vorresonanz mit einer gleich starken räumlichen Überblendung vergleichen. Gleiche Ereignisse und eine unabhängige Pegelkontrolle beibehalten. Auch Fälle mit bereits schwingender Zielbahn testen.
+- Codex kann die Treue zwischen Live-Spiel und gerasterter Nachberechnung bei 44,1 und 48 kHz messen. Danach alternative Stimmungen aus dem Live Room als optionale Frequenzverhältnisse testen. Die Desktop-Audiowege bleiben bis zur gesonderten Integration unberührt.
