@@ -62,7 +62,7 @@ const { chromium } = require('playwright'),
     await p.waitForFunction(() => document.querySelector('#response').textContent.includes('2 aus Paaren'));
     await click('#swell');
     await p.waitForFunction(() => document.querySelector('#response').textContent === '2 Übertragungen');
-    assert.match(await p.locator('#log').innerText(), /0 aktive Vorhersagen/);
+    assert.match(await p.locator('#log').innerText(), /ohne Zusatzanschläge/);
     await click('#swell');
     await p.waitForFunction(() => document.querySelector('#response').textContent.includes('2 aus Paaren'));
     await click('#pin');

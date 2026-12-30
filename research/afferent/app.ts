@@ -101,22 +101,30 @@ function labels() {
     (seed ? 'Fixiert' : !params.memory ? 'Aus' : 'Lernt pro Durchgang') +
     ' · ' +
     (imprint?.edges.length ?? 0) +
-    ' Übergänge';
+    (imprint?.edges.length === 1 ? ' Übergang' : ' Übergänge');
   get('guide').textContent = params.resonanceOnly
     ? 'Die Erwartung bewegt den Nachklang ohne zusätzliche Anschläge. Vergleiche Netz und Gegenprobe mit Kopfhörern. Erneut klicken, um Anschläge wieder zuzulassen.'
     : seed
       ? 'Fixierte Übergänge gelten auch für neue Aufnahmen. Teste die Gabelung am mittleren Ort mit 2 → 4 oder 6 → 4.'
-      : preset === 5
+      : events === patches[5].events
         ? 'Vier Beispiele, dann fehlen die Enden. 2 → 4 ruft Bahn 7, 6 → 4 ruft Bahn 1. Halte die Prägung und spiele die beiden Anfänge selbst.'
         : params.memory
           ? 'Wiederhole eine Bewegung mindestens zweimal. Halte die Prägung, um das Gelernte auf neue Eingaben zu übertragen.'
           : 'Wähle Gabelung oder erhöhe Assoziation, um Übergänge aus der aktuellen Geste zu lernen.';
   get('legend').style.visibility = blind ? 'hidden' : 'visible';
   get('response').textContent =
-    t && !live && t.answers.length ? t.answers.length + ' Antworten · ' + t.contextual + ' aus Paaren' : '';
+    t && !blind && !live && t.answers.length
+      ? t.answers.length +
+        (t.answers.length === 1 ? ' Antwort · ' : ' Antworten · ') +
+        t.contextual +
+        ' aus Paaren'
+      : '';
 
-  if (t && !live && t.routes.length)
-    get('response').textContent += (t.answers.length ? ' · ' : '') + t.routes.length + ' Übertragungen';
+  if (t && !blind && !live && t.routes.length)
+    get('response').textContent +=
+      (t.answers.length ? ' · ' : '') +
+      t.routes.length +
+      (t.routes.length === 1 ? ' Übertragung' : ' Übertragungen');
   get('log').textContent = blind
     ? 'A, B und X anhören, dann zuordnen.'
     : result ||
@@ -136,7 +144,9 @@ function labels() {
     (!!takes.length && takes[0].l.every((v, i) => v === takes[1].l[i] && takes[0].r[i] === takes[1].r[i]));
   if (btn('blind').disabled && t && !live) get('log').textContent += ' · Signale identisch';
   if (t && !blind && !live && params.memory)
-    get('log').textContent += ' · ' + t.replies + ' aktive Vorhersagen';
+    get('log').textContent += params.resonanceOnly
+      ? ' · ohne Zusatzanschläge'
+      : ' · ' + t.replies + (t.replies === 1 ? ' aktive Vorhersage' : ' aktive Vorhersagen');
   get('probe').style.display = control.value === 'replay' && !blind ? 'flex' : 'none';
   btn('difference').disabled = btn('blind').disabled;
   if (control.value === 'replay' && t && !blind && !live) {
