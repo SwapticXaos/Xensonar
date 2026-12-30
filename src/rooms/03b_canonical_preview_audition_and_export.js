@@ -423,9 +423,9 @@ function s9e(/** @type {Xen.Props<'setStatus'>} */ e) {
       e.eraseMode || e.stampLoadedModeRef.current === "erase" ? 1 : 0.25
   };
 }
-function __mlTrackFaderValue(playing, trackId) {
+function __mlTrackFaderValue(/** @type {Xen.LoopPlayback | null} */ playing, /** @type {string} */ trackId) {
   const raw = playing?.liveTrackVolumes?.get(trackId);
-  const level = Number.isFinite(raw) ? raw : 0.8;
+  const level = Number.isFinite(raw) ? /** @type {number} */ (raw) : 0.8;
   return Math.max(0, Math.min(1, level)) / 0.8;
 }
 function __mlApplyLiveSolo(id, enabledIds = /** @type {string[] | null} */ (null)) {
@@ -456,11 +456,12 @@ function __mlApplyLiveSolo(id, enabledIds = /** @type {string[] | null} */ (null
   }
   return true;
 }
-function __mlSetLiveTrackVolume(trackId, value) {
+function __mlSetLiveTrackVolume(/** @type {string} */ trackId, /** @type {number} */ value) {
   const playing = b9e();
   if (!playing?.stemGains?.has(trackId)) return false;
   if (!(typeof value === "number" && Number.isFinite(value))) return false;
-  playing.liveTrackVolumes.set(trackId, Math.max(0, Math.min(1, value)));
+  // Not there while a single Nodal note is auditioned (src/nodal/08_melodic_live_transport.js).
+  /** @type {Map<string, number>} */ (playing.liveTrackVolumes).set(trackId, Math.max(0, Math.min(1, value)));
   // Include the current solo state; avoid recalculating any stem buffer.
   return __mlApplyLiveSolo(__mlSoloTrackId);
 }
@@ -498,6 +499,7 @@ function L$(/** @type {BaseAudioContext} */ e, t, n, r) {
 function S9e() {
   return iv !== null;
 }
+/** Jumps to a unit of the sounding loop. @param {number} e */
 function v9e(e) {
   const t = iv;
   if (!t) return !1;

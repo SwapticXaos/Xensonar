@@ -95,4 +95,10 @@ declare namespace Xen {
   type NodalPlayer = import('./nodal/player').NodalPlayer;
   type NodalNoteRequest = import('./nodal/player').NoteRequest;
   type NodalNoteHandle = import('./nodal/player').NoteHandle;
+
+  /* From the composer to audio, and back from storage */
+  type RenderRequest = import('./melodic/melodicRender').RenderRequest;
+  type PlayRequest = import('./melodic/melodicRender').PlayRequest;
+  type LoopPlayback = import('./melodic/melodicRender').LoopPlayback;
+  type InstrumentBank = import('./melodic/melodicRender').InstrumentBank;
 }

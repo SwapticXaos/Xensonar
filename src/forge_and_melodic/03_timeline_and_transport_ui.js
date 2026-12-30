@@ -628,32 +628,40 @@ const lP = ["#22d3ee", "#a3e635", "#f59e0b", "#8b5cf6", "#14b8a6", "#ef4444"];
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
+/** Length of the composition in units. @param {Xen.LoopComposer} e */
 function iD(e) {
   return Math.max(1, e.stepsPerBar * Math.max(1, e.bars));
 }
+/** Units in a beat. @param {Xen.LoopComposer} e */
 function I$(e) {
   return Math.max(0.25, Math.max(1, e.stepsPerBar) / Math.max(1, e.beatsPerBar || 4));
 }
 function l9e(e) {
   return e === "tritave" ? 3 : 2;
 }
+/** Seconds in a bar. @param {Pick<Xen.RenderRequest, 'composer' | 'bpm'>} e */
 function sD(e) {
   return (Math.max(1, e.composer.beatsPerBar || 4) * 60) / Math.max(40, e.bpm);
 }
+/** Length of the melody in seconds. @param {Pick<Xen.RenderRequest, 'composer' | 'bpm'>} e */
 function lD(e) {
   return Math.max(0.25, Math.max(1, e.composer.bars || 1) * sD(e));
 }
+/** Has it drums? @param {Xen.RenderRequest} e */
 function c9e(e) {
   return !!(e.customDrumPattern?.useCustom || (e.drumPattern && e.drumKit));
 }
+/** Bars of the drum loop. @param {Xen.RenderRequest} e */
 function u9e(e) {
   return e.customDrumPattern?.bars
     ? Math.max(1, e.customDrumPattern.bars)
     : Math.max(1, e.drumCycleBars || e.bars || e.composer.bars || 1);
 }
+/** Length of the drum loop in seconds; 0 = no drums. @param {Xen.RenderRequest} e */
 function cD(e) {
   return c9e(e) ? Math.max(0.25, u9e(e) * sD(e)) : 0;
 }
+/** Length of the whole in seconds, without release. @param {Xen.RenderRequest} e */
 function E$(e) {
   const t = e.noteId || e.trackIds.length ? lD(e) : 0,
     n = cD(e),
@@ -672,6 +680,7 @@ function uD(/** @type {Xen.LoopComposer} */ e, /** @type {Xen.ComposerNote} */ t
     i = o ? Number(o[1]) : 0;
   return Math.max(0, Math.min((e.pitchLines?.length || e.pitchSteps.length) - 1, i));
 }
+/** Start of a note in units. @param {Xen.LoopComposer} e @param {Xen.ComposerNote} t */
 function Ax(e, t) {
   const n = t.startBeat;
   return (
@@ -679,6 +688,7 @@ function Ax(e, t) {
     (Number.isFinite(t.startUnit) ? Math.max(0, t.startUnit) : Math.max(0, t.startStep ?? 0))
   );
 }
+/** Length of a note in units. @param {Xen.LoopComposer} e @param {Xen.ComposerNote} t */
 function F$(e, t) {
   const n = t.startBeat,
     r = t.endBeat,
@@ -702,7 +712,8 @@ function T$(e) {
     ? Math.max(0, e.fadeOutUnits)
     : Math.max(0, e.fadeOutSteps ?? 0);
 }
-function m9e(/** @type {Xen.LoopComposer} */ e, t, n) {
+/** Pitch of a note in Hz. @param {Xen.LoopComposer} e @param {Xen.ComposerNote} t @param {import('../ts/melodic/melodicRender').LoadedInstrument} n */
+function m9e(e, t, n) {
   const r = uD(e, t),
     a = e.pitchLines?.[r],
     o = e.pitchSteps[r] ?? e.pitchSteps[0],
@@ -716,12 +727,12 @@ function m9e(/** @type {Xen.LoopComposer} */ e, t, n) {
     Math.pow(l9e(e.repetitionModel), d) *
     Math.pow(
       2,
-      l + (Number.isFinite(t.carrierRelativeSemitones) ? t.carrierRelativeSemitones / 12 : 0)
+      l + (Number.isFinite(t.carrierRelativeSemitones) ? /** @type {number} */ (t.carrierRelativeSemitones) / 12 : 0)
     )
   );
 }
 // F3.24 Melodic Loop: transport is not an audio modification. Persistent within this browser session.
-let __mlSampleEpoch = 0,
-  __mlPrepared = null,
-  __mlCacheEntries = [],
-  __mlInFlight = null;
+let /** Counts changes of the sample library; part of every key. */ __mlSampleEpoch = 0,
+  /** The newest mix. @type {import('../ts/melodic/melodicRender').PreparedMix | null} */ __mlPrepared = null,
+  /** @type {import('../ts/melodic/melodicRender').PreparedMix[]} */ __mlCacheEntries = [],
+  /** The mix that is being rendered. @type {{ key: string, promise: Promise<AudioBuffer> } | null} */ __mlInFlight = null;

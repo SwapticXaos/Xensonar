@@ -108,10 +108,19 @@ export interface PlannedNote {
 }
 
 export interface SynthNotePreset {
-  oscillators: { type: OscillatorType; gain: number; freqMul: number; detune: number }[];
-  filterType: BiquadFilterType;
-  filterFrequency: number;
-  filterQ: number;
+  oscillators: {
+    type: OscillatorType;
+    gain: number;
+    freqMul?: number;
+    /** Cents */
+    detune?: number;
+    startOffsetSec?: number;
+    durationMul?: number;
+  }[];
+  filterType?: BiquadFilterType;
+  filterFrequency?: number;
+  filterQ?: number;
+  octaveBias?: number;
   /** Part of the note length. */
   attackScale?: number;
   releaseScale?: number;

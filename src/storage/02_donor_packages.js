@@ -4,15 +4,21 @@
  * (or the package serializer's deliberately truncated typed-array previews).
  * The record store is shared with the existing Material Intake persistence.
  */
-/** @param {any} storage */
+/**
+ * Three steps, so that a broken package leaves the library as it is:
+ *   payload (unchecked) → prepareLibrary → PreparedDonorImport (checked, decoded) → commitPrepared (one transaction)
+ * @param {import('../ts/runtime/recordStore').RecordStore} storage @returns {Readonly<import('../ts/runtime/recordStore').DonorPackageBridge>}
+ */
 function __createF3568DonorPackageBridge(storage) {
+  /** @typedef {import('../ts/runtime/recordStore').PackedRow} PackedRow */
   const PRESET = 'donor-library:preset:';
   const WORKSPACE = 'workspace:';
   const ASSET = 'asset:';
   const SAMPLE = __F35614AudioRef.samplePrefix;
-  /** @param {any} id */
+  /** The donor belongs to a sample of the sample library. @param {any} id @returns {id is string} */
   const linked = id => goodId(id, SAMPLE);
-  /** @type {Record<string, any>} */
+  /** @typedef {{ new (buffer: ArrayBuffer): ArrayBufferView, BYTES_PER_ELEMENT: number }} ArrayType */
+  /** @type {Record<string, ArrayType>} */
   const TYPE = {
     Float32Array, Float64Array, Uint8Array, Uint16Array, Int8Array, Int16Array,
     Int32Array, Uint32Array, Uint8ClampedArray
@@ -54,7 +60,7 @@ function __createF3568DonorPackageBridge(storage) {
     if (offset !== expectedSize) fail('Audio data is incomplete.');
     return bytes.buffer;
   }
-  /** @param {any} value @param {WeakSet<object>} [seen] @returns {any} */
+  /** Typed arrays and buffers become PortableBytes. @param {any} value @param {WeakSet<object>} [seen] @returns {any} */
   function pack(value, seen = new WeakSet()) {
     if (value == null || typeof value === 'string' || typeof value === 'boolean' ||
         (typeof value === 'number' && Number.isFinite(value))) return value;
@@ -96,7 +102,7 @@ function __createF3568DonorPackageBridge(storage) {
       const encoded=base64Encode(bytes);
       if(typeof __XenPackageExportTraceP315!=='undefined')
         __XenPackageExportTraceP315.step('audio-blob-encoded',{bytes:bytes.byteLength});
-      /** @type {Record<string, any>} */
+      /** @type {import('../ts/runtime/recordStore').PortableBlob} */
       const record = {__xensonarPortableBlob:1,byteLength:bytes.byteLength,
         mimeType:value.type,base64:encoded};
       if (isFile) {
@@ -131,7 +137,7 @@ function __createF3568DonorPackageBridge(storage) {
       return result;
     } finally { seen.delete(value); }
   }
-  /** @param {any} value @returns {any} */
+  /** Checks lengths and types of everything it decodes; what the values mean is not checked here. @param {any} value @returns {any} */
   function unpack(value) {
     if (value == null || typeof value !== 'object') return value;
     if (value.__xensonarPortableBlob === 1) {
@@ -163,7 +169,7 @@ function __createF3568DonorPackageBridge(storage) {
     }
     return result;
   }
-  /** @param {any} row */
+  /** Asset of a saved material workspace. @param {import('../ts/runtime/recordStore').StoredRow} row */
   function refFromWorkspace(row) {
     return __F35614AudioRef.fromSource(row?.value?.source);
   }
@@ -172,7 +178,8 @@ function __createF3568DonorPackageBridge(storage) {
     if (!value || (!value.monoSamples?.length && !value.leftSamples?.length))
       fail('Raw audio is missing for ' + id + '.');
   }
-  /** @param {Set<string>} [validSamples] */
+  /** @param {Set<string>} [validSamples] Samples that are in the same package; a donor linked to another one stops the export.
+   * @returns {Promise<import('../ts/runtime/recordStore').DonorArchive>} */
   async function exportLibrary(validSamples = new Set()) {
     // Debounced Material Intake saves must be flushed before this call by the caller.
     const [presetRows, workspaceRows] = await Promise.all([
@@ -191,7 +198,7 @@ function __createF3568DonorPackageBridge(storage) {
       if (id) { if (!goodId(id, ASSET)) fail('Invalid audio reference for the material recording.'); assetIds.add(id); }
     }
     const assets = await __F35613Archive.exportAssets(storage, assetIds, packAsync, assertAsset,
-      (/** @type {string} */ id) => fail('Audio asset is missing: ' + id));
+      (id) => fail('Audio asset is missing: ' + id));
     return {
       schemaVersion: 1,
       presets: await __F35613Archive.packRowsAsync(presetRows, packAsync),
@@ -199,7 +206,9 @@ function __createF3568DonorPackageBridge(storage) {
       assets
     };
   }
-  /** @param {any} payload @param {string} mode @param {Map<string, any>} [sampleIdMap] */
+  /** @param {any} payload Unchecked; null = a package from before this section existed.
+   * @param {import('../ts/runtime/packageStation').ImportMode} mode @param {Map<string, string>} [sampleIdMap] Sample ids of the package → ids they got here.
+   * @returns {import('../ts/runtime/recordStore').PreparedDonorImport | null} */
   function prepareLibrary(payload, mode, sampleIdMap = new Map()) {
     // Older Tüftelpakete have no donor section: they must NEVER erase local donors.
     if (payload == null) return null;
@@ -209,8 +218,9 @@ function __createF3568DonorPackageBridge(storage) {
     __F35613Archive.assertMode(mode, () => fail('Unbekannter Importmodus.'));
     const unique = __F35613Archive.validateRows(
       [[payload.presets, PRESET], [payload.workspaces, WORKSPACE], [payload.assets, ASSET]],
-      goodId, (/** @type {any} */ row) => fail('Duplicate or invalid entry: ' + (row?.id ?? '?')));
-    const assetsById = new Map(payload.assets.map((/** @type {any} */ row) => [row.id, row]));
+      goodId, (row) => fail('Duplicate or invalid entry: ' + (row?.id ?? '?')));
+    const assetsById = new Map(payload.assets.map((/** @type {PackedRow} */ row) => [row.id, row]));
+    /** @type {import('../ts/runtime/recordStore').StoredRow[]} */
     const planned = [];
     for (const record of payload.presets) {
       const value = unpack(record.value);
@@ -219,7 +229,7 @@ function __createF3568DonorPackageBridge(storage) {
           (goodId(value.assetId, ASSET) && !assetsById.has(value.assetId)) ||
           (linked(value.assetId) && !sampleIdMap.has(value.assetId.slice(SAMPLE.length))))
         fail('Donor metadata or audio reference is missing.');
-      if (linked(value.assetId)) { const mapped = __F35614AudioRef.sampleId(sampleIdMap.get(value.assetId.slice(SAMPLE.length)));
+      if (linked(value.assetId)) { const mapped = __F35614AudioRef.sampleId(/** @type {string} */ (sampleIdMap.get(value.assetId.slice(SAMPLE.length))));
         value.assetId = mapped;
         value.source = {...(value.source ?? {}), sourceAsset:__F35614AudioRef.marker(mapped)};
       }
@@ -235,7 +245,7 @@ function __createF3568DonorPackageBridge(storage) {
     const preparedAssets=__XenPackageTransactionsV1.prepareAssets(payload.assets,unpack,assertAsset);
     return {preparedAssets,planned,mode,unique,payload};
   }
-  /** @param {any} prepared */
+  /** @param {import('../ts/runtime/recordStore').PreparedDonorImport | null} prepared @returns {Promise<import('../ts/runtime/recordStore').DonorImportResult | null>} */
   async function commitPrepared(prepared) {
     if (prepared==null) return null;
     const {preparedAssets,planned,mode,unique,payload}=prepared;
@@ -244,13 +254,13 @@ function __createF3568DonorPackageBridge(storage) {
       metadataPrefixes:[PRESET,WORKSPACE],archiveIds:unique
     });
     const {audioImported,audioReused}=transaction;
-    const count=transaction.metadataWrittenIds.filter((/** @type {string} */ id)=>id.startsWith(PRESET)).length;
-    const restoredWorkspaces=transaction.metadataWrittenIds.filter((/** @type {string} */ id)=>id.startsWith(WORKSPACE)).length;
+    const count=transaction.metadataWrittenIds.filter((id)=>id.startsWith(PRESET)).length;
+    const restoredWorkspaces=transaction.metadataWrittenIds.filter((id)=>id.startsWith(WORKSPACE)).length;
     return { donorCount: count, workspaceCount: restoredWorkspaces,
       donorTotal: payload.presets.length, workspaceTotal: payload.workspaces.length,
       audioImported, audioReused, skipped: planned.length - transaction.metadataCount };
   }
-  /** @param {any} payload @param {string} mode @param {Map<string, any>} [sampleIdMap] */
+  /** @param {any} payload @param {import('../ts/runtime/packageStation').ImportMode} mode @param {Map<string, string>} [sampleIdMap] */
   async function importLibrary(payload,mode,sampleIdMap=new Map()) {
     return commitPrepared(prepareLibrary(payload,mode,sampleIdMap));
   }

@@ -41,7 +41,8 @@ function CDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.For
   };
   return { clearCanvas: () => clear(false), resetForgeMainPath: () => clear(true) };
 }
-function Dk(/** @type {Xen.ForgeWorkspace} */ e, previous) {
+/** One undo step of the figure as it is now. @returns {import('../../ts/forge/projectSnapshot').HistoryStep} */
+function Dk(/** @type {Xen.ForgeWorkspace} */ e, /** @type {import('../../ts/forge/projectSnapshot').HistoryStep | undefined} */ previous) {
   return {
     carrierDetune: __forgeDetuneAmount(e.spectralData.carrierDetune),
     historyData: __ForgeHistorySnapshots.capture(e.spectralData, ys(), previous?.historyData),
@@ -56,13 +57,14 @@ function Dk(/** @type {Xen.ForgeWorkspace} */ e, previous) {
     forge3EditTarget: e.forge3EditTarget
   };
 }
-function LO(e, /** @type {Xen.ForgeWorkspace} */ t) {
+/** Puts an undo step back into the canvas and answers with the rest of the store. */
+function LO(/** @type {import('../../ts/forge/projectSnapshot').HistoryStep} */ e, /** @type {Xen.ForgeWorkspace} */ t) {
   ++__f333RestoreBarrier;
   __f333Stop();
   if (e.historyData) __ForgeHistorySnapshots.restore(e.historyData, t.spectralData, ys());
   else {
     t.spectralData.restoreData(e.spectralSnapshot);
-    ys().restoreSnapshot(e.bodySnapshot);
+    ys().restoreSnapshot(/** @type {import('../../ts/forge/projectSnapshot').BodySnapshot} */ (e.bodySnapshot));
   }
   t.spectralData.melodicCarrier = e.melodicCarrier ?? null;
   t.spectralData.carrierDetune = __forgeDetuneAmount(e.carrierDetune);
@@ -82,11 +84,11 @@ function LO(e, /** @type {Xen.ForgeWorkspace} */ t) {
   };
 }
 function PDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ set, /** @type {() => Xen.ForgeWorkspace} */ get) {
-  const move = (from, to) => {
+  const move = (/** @type {'undoStack' | 'redoStack'} */ from, /** @type {'undoStack' | 'redoStack'} */ to) => {
     const state = get();
     if (!state[from].length) return;
     const source = [...state[from]],
-      target = source.pop(),
+      target = /** @type {import('../../ts/forge/projectSnapshot').HistoryStep} */ (source.pop()),
       current = Dk(state, target);
     const stacks = {
       undoStack: state.undoStack,

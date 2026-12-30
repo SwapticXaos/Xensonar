@@ -5,18 +5,24 @@
  * Decoding is deliberately lazy and only occurs on Load / Preview / Use as Donor,
  * or when deleting a sample which is still being used as a Donor.
  */
-/** @param {any} io */
+/** @param {import('../ts/runtime/recordStore').SampleDonorPorts} io @returns {Readonly<import('../ts/runtime/recordStore').SampleDonorBridge>} */
 function __createF3569SampleDonorBridge(io) {
+  /**
+   * @typedef {import('../ts/runtime/recordStore').SampleRecord} SampleRecord
+   * @typedef {import('../ts/runtime/recordStore').DonorPreset} DonorPreset
+   * @typedef {import('../ts/runtime/recordStore').SampleSound} SampleSound
+   * @typedef {import('../ts/runtime/recordStore').LoadedDonor} LoadedDonor
+   */
   const PRESET = 'donor-library:preset:';
   const isLinked = __F35614AudioRef.isLinkedSample;
   const sampleIdFromAsset = __F35614AudioRef.sampleIdFromAsset;
   const sampleAssetId = __F35614AudioRef.sampleId;
   const makeId = () => typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-  /** @param {any} x */
+  /** @param {{ durationSec?: number } | null | undefined} x */
   const duration = x => Math.max(.002, Number(x?.durationSec) || .1);
-  /** @param {any} x */
+  /** @param {unknown} x */
   const clean = x => String(x ?? '').trim().slice(0, 100);
-  /** @param {string} id */
+  /** Throws when the sample or its sound is gone. @param {string} id */
   async function getSample(id) {
     const row = await io.getSample(id);
     if (!row?.blob || !(row.blob.size > 0)) throw new Error('Sample audio is missing: ' + id + '. Please check the sample library.');
@@ -24,16 +30,16 @@ function __createF3569SampleDonorBridge(io) {
   }
   async function listSamples() {
     const rows = await io.listSamples();
-    return rows.filter((/** @type {any} */ x) => typeof x?.id === 'string' && x.id.length && x.name).sort((/** @type {any} */ a, /** @type {any} */ b) => a.name.localeCompare(b.name));
+    return rows.filter((x) => typeof x?.id === 'string' && x.id.length && x.name).sort((a, b) => a.name.localeCompare(b.name));
   }
-  /** @param {any} row */
+  /** @param {SampleRecord} row @returns {Promise<SampleSound>} */
   async function materialize(row) {
     const pcm = await io.decodeAudio(row);
     if (!pcm?.monoSamples?.length && !pcm?.leftSamples?.length) throw new Error('The sample cannot be decoded as a donor.');
     const title=String(row.name || pcm.fileName || 'Sample');
     return { ...pcm, fileName: /\.[a-z0-9]{2,5}$/i.test(title) ? title : title + '.wav', __melodicSampleId:row.id };
   }
-  /** @param {any} row @param {any} asset @param {string} [name] @param {any} [selection] */
+  /** @param {SampleRecord} row @param {SampleSound} asset @param {string} [name] @param {DonorPreset['selection']} [selection] @returns {LoadedDonor} */
   function sourceState(row, asset, name, selection) {
     const d = Math.max(.002, asset?.originalDuration ?? duration(row));
     return {
@@ -50,7 +56,7 @@ function __createF3569SampleDonorBridge(io) {
     return __XenDataContractsV1.bindPCMState(sourceState(row, pcm), pcm,
       {producer:'melodic-sample',assetId:sampleAssetId(row.id)});
   }
-  /** @param {any} preset */
+  /** @type {import('../ts/runtime/recordStore').SampleDonorBridge['loadLinkedPreset']} */
   async function loadLinkedPreset(preset) {
     const sampleId = sampleIdFromAsset(preset?.assetId);
     if (!sampleId) throw new Error('The donor is not a linked sample.');
@@ -61,15 +67,17 @@ function __createF3569SampleDonorBridge(io) {
       sourceAdapterId:preset.sourceAdapterId ?? 'local-file', name:preset.name }, asset,
       {producer:'melodic-sample',assetId:sampleAssetId(row.id)});
   }
+  /** @returns {Promise<DonorPreset[]>} */
   async function donorValues() { return (await io.listDonors()).map((/** @type {any} */ x) => x?.value?.version === 'donor-library-v1' ? x.value : x); }
-  /** @param {any} sample @param {{ name?: string }} [options] */
+  /** @param {Pick<SampleRecord, 'id'>} sample @param {{ name?: string }} [options] */
   async function addToDonors(sample, options = {}) {
     const row = await getSample(sample.id);
     const assetId = sampleAssetId(row.id);
-    const existing = (await donorValues()).find((/** @type {any} */ x) => x.assetId === assetId);
+    const existing = (await donorValues()).find((x) => x.assetId === assetId);
     if (existing) return existing;
     const name = clean(options.name || row.name) || 'Sample Donor';
     const d=duration(row), now=Date.now(), id=makeId();
+    /** @type {DonorPreset} */
     const preset = { version:'donor-library-v1', id, assetId, name, tags:[], favorite:false,
       createdAt:now, updatedAt:now, source:{id:'melodic-donor-'+row.id, kind:'audio',label:row.name,
         durationSec:d,sourceAsset:__F35614AudioRef.marker(assetId)},
@@ -81,7 +89,7 @@ function __createF3569SampleDonorBridge(io) {
   }
   /** @param {string} id */
   async function detachBeforeSampleDelete(id) {
-    const matching = (await donorValues()).filter((/** @type {any} */ x) => x.assetId === sampleAssetId(id));
+    const matching = (await donorValues()).filter((x) => x.assetId === sampleAssetId(id));
     if (!matching.length) return 0;
     const row = await getSample(id);
     const asset = await materialize(row);
@@ -91,7 +99,7 @@ function __createF3569SampleDonorBridge(io) {
     await io.promote(matching, asset);
     return matching.length;
   }
-  /** @param {any} archive */
+  /** @param {any} archive JSON package, its sections not checked yet */
   function validatePackageSampleRefs(archive) {
     if (!archive?.donorLibrary?.presets) return;
     const names = new Set((archive.samples || []).map((/** @type {any} */ r) => r.archivedId));
@@ -100,15 +108,15 @@ function __createF3569SampleDonorBridge(io) {
       if (id && !names.has(id)) throw new Error('Sample is missing from the experiment package: '+id+' for a linked donor.');
     }
   }
-  /** @param {string[]} ids @param {Map<string, any>} idMap */
+  /** @param {string[]} ids Donors @param {Map<string, string>} idMap Samples of a package → samples here */
   async function rebindImportedLinks(ids, idMap) {
     let changed=0;
     for (const id of ids) {
       const key=PRESET+id;
-      const row = await io.getDonor(key);
+      const row = /** @type {import('../ts/runtime/recordStore').DonorRow} */ (await io.getDonor(key));
       const from=sampleIdFromAsset(row?.value?.assetId);
       if (!from || !idMap.has(from)) continue;
-      const to=sampleAssetId(idMap.get(from)), now=Date.now();
+      const to=sampleAssetId(/** @type {string} */ (idMap.get(from))), now=Date.now();
       if (to===row.value.assetId) continue;
       await io.putDonor({...row,updatedAt:now,value:{...row.value,assetId:to,
         source:{...row.value.source,sourceAsset:__F35614AudioRef.marker(to)},updatedAt:now}});
@@ -130,7 +138,7 @@ const __F3569SampleDonor = __createF3569SampleDonorBridge({
       request.onerror=()=>reject(request.error);
     });
   },
-  /** @param {any} row */
+  /** @param {import('../ts/runtime/recordStore').SampleRecord} row */
   decodeAudio: async(row)=>{
     const blob=row.blob;
     const name=String(row.name||'Sample');
@@ -142,13 +150,14 @@ const __F3569SampleDonor = __createF3569SampleDonorBridge({
   listDonors:()=>__DonorLibraryF36.donorLibrary.list(),
   /** @param {string} id */
   async getDonor(id){return __PaketDonorF3568.getRecord(id);},
-  /** @param {any} row */
+  /** @param {import('../ts/runtime/recordStore').DonorRow} row */
   async putDonor(row){await __PaketDonorF3568.putRecords([row],[]);window.dispatchEvent(new Event('xensonar:donor-library-changed'));},
-  /** @param {any[]} presets @param {any} pcm */
+  /** @param {import('../ts/runtime/recordStore').DonorPreset[]} presets @param {import('../ts/runtime/recordStore').SampleSound} pcm */
   async promote(presets,pcm){
     const {__melodicSampleId: _sampleLink, ...standalone} = pcm;
     const rawId=__DonorLibraryF36.materialAssetId(standalone),now=Date.now();
     const existing=await __PaketDonorF3568.getRecord(rawId);
+    /** @type {import('../ts/runtime/recordStore').StoredRow[]} */
     const rows=[];
     if(!existing?.value?.monoSamples?.length&&!existing?.value?.leftSamples?.length)rows.push({id:rawId,value:typeof __XenCompactPcmV1!=='undefined'?__XenCompactPcmV1.compactForStorage(standalone,{stripWaveMeta:true}):standalone,updatedAt:now});
     for(const p of presets){

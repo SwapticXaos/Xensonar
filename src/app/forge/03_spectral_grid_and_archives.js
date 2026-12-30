@@ -479,9 +479,12 @@ function SLe(e) {
     warnings: e.warnings ?? []
   };
 }
-function vLe(e) {
+/** Reads a JSON package. The frame is checked, the rows inside are not. @returns {import('../../ts/runtime/workspaceImport').WorkspaceArchive} */
+function vLe(/** @type {string} */ e) {
   return yLe({ buildWorkspaceArchivePackageId: MQ, cloneArchiveProject: AE }, e);
 }
+/** A project of the package as a project of this browser: the samples of its tracks get their new ids.
+ * @param {import('../../ts/runtime/workspaceImport').MelodicProject} e @param {import('../../ts/runtime/workspaceImport').SampleIdMap} t @param {Partial<import('../../ts/runtime/workspaceImport').MelodicProject>} [n] @returns {import('../../ts/runtime/workspaceImport').MelodicProject} */
 function wO(e, t, n) {
   const r = $n(e.composer);
   return (
@@ -741,7 +744,7 @@ function mB() {
   const restored = __xenRestoredWorkspace4?.melodic;
   if (restored) {
     PQ = restored;
-    delete __xenRestoredWorkspace4.melodic;
+    delete /** @type {import('../../ts/runtime/packageStation').WorkspaceRuntime} */ (__xenRestoredWorkspace4).melodic;
     if (PQ.sourceAsset?.analysisCache && !PQ.bundle) {
       const target = PQ;
       Object.defineProperty(target, "bundle", {
@@ -1036,7 +1039,9 @@ function __xenP31LibraryPorts() {
     forgeStamps: ({ payload, mode }) => DFe({ payload, mode })
   };
 }
-/** @param {Xen.Props<'loopComposer'>} e */
+/** Imports a JSON package; the steps are described in src/ts/runtime/workspaceImport.d.ts.
+ * @param {{ file: Blob, mode: import('../../ts/runtime/packageStation').ImportMode, loopComposer: Xen.LoopComposer | null, savedMelodicProjects: import('../../ts/runtime/workspaceImport').MelodicProject[] }} e
+ * @returns {Promise<import('../../ts/runtime/workspaceImport').WorkspaceImportResult>} */
 async function _Q(e) {
   const __archiveText = await e.file.text(),
     t = vLe(__archiveText),
@@ -1449,7 +1454,7 @@ async function _Q(e) {
     reconstructLegacy: GLe
   });
   if (__rootP34Plan.kind !== "none") {
-    const __rootP34Resolution = /** @type {any} */ (__XenRootFollowImportP34.resolve({
+    const __rootP34Resolution = /** @type {Exclude<import('../../ts/runtime/workspaceImport').ResolvedRootFollow, { kind: 'none' }>} */ (__XenRootFollowImportP34.resolve({
       prepared: __rootP34Plan,
       mode: e.mode,
       currentBank: __rootP34Plan.kind === "cleared" ? undefined : Yp(),

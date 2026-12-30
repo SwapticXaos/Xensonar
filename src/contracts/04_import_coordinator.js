@@ -5,6 +5,10 @@
  * A local repository phase is replay-safe ONLY if its operation is idempotent.
  */
 const __XenImportCoordinatorV1 = (() => {
+  /**
+   * @typedef {import('../ts/runtime/workspaceImport').ImportJournal} ImportJournal
+   * @typedef {import('../ts/runtime/workspaceImport').JournalStorage} JournalStorage
+   */
   const key='xensonar.package-import.journal.v1',schemaVersion=1;
   /** @param {string} text */
   function fingerprint(text) {
@@ -19,19 +23,19 @@ const __XenImportCoordinatorV1 = (() => {
     }
     return 'fnv2:'+text.length+':'+a.toString(16)+':'+b.toString(16);
   }
-  /** @param {Map<any, any>} mapping */
+  /** @param {import('../ts/runtime/workspaceImport').SampleIdMap} mapping */
   function mappingFingerprint(mapping) {
     if (!(mapping instanceof Map)) throw new TypeError('Expected Sample ID map');
     return fingerprint(JSON.stringify([...mapping.entries()].sort(([a],[b])=>String(a).localeCompare(String(b)))));
   }
-  /** @param {any} [provided] */
+  /** @param {JournalStorage} [provided] @returns {JournalStorage} */
   function journalStorage(provided) {
     try { const store=provided===undefined?globalThis.localStorage:provided;
       if (!store || typeof store.getItem!=='function' || typeof store.setItem!=='function' || typeof store.removeItem!=='function') throw Error('not available');
       store.getItem(key);return store;
     }catch{throw new Error('XenSonar import journal unavailable; import stopped before Donor/Forge changes.');}
   }
-  /** @param {string | null} raw */
+  /** Throws for a journal it does not understand, so that nothing overwrites it. @param {string | null} raw @returns {ImportJournal | null} */
   function decode(raw) {
     if (raw==null) return null;
     let doc;try{doc=JSON.parse(raw);}catch{throw new Error('Invalid import journal; preserve it for recovery.');}
@@ -39,9 +43,9 @@ const __XenImportCoordinatorV1 = (() => {
       throw new Error('Unknown import journal version; import stopped for recovery.');
     return doc;
   }
-  /** @param {any} [provided] */
+  /** @param {JournalStorage} [provided] */
   function inspect(provided) {return decode(journalStorage(provided).getItem(key));}
-  /** @param {string} expectedFingerprint @param {string} confirmation @param {any} [provided] */
+  /** @param {string} expectedFingerprint @param {string} confirmation @param {JournalStorage} [provided] */
   function abandon(expectedFingerprint,confirmation,provided) {
     if(confirmation!=='KEEP_PARTIAL_IMPORT_DATA')throw new Error('Explicit recovery acknowledgement required');
     const storage=journalStorage(provided),record=decode(storage.getItem(key));
@@ -49,7 +53,7 @@ const __XenImportCoordinatorV1 = (() => {
     try{storage.removeItem(key);}catch{throw new Error('Import recovery journal could not be cleared');}
     return {abandoned:true,partialDataMayRemain:true,phases:record.phases};
   }
-  /** @param {{ fingerprint: string, mode: string, phases: string[] }} plan @param {any} [provided] */
+  /** Another import is unfinished? Then only the same file in the same mode may go on. @param {import('../ts/runtime/workspaceImport').ImportPlan} plan @param {JournalStorage} [provided] */
   function assertCompatible({fingerprint:identity,mode,phases},provided) {
     const record=inspect(provided);
     if(record && (record.fingerprint!==identity || record.mode!==mode ||
@@ -57,7 +61,8 @@ const __XenImportCoordinatorV1 = (() => {
       throw new Error('Unfinished/unterbrochen XenSonar import: select the original archive and mode before changing workspace data.');
     return record;
   }
-  /** @param {{ fingerprint: string, mode: string, sampleMapSignature: string, phases: string[] }} plan @param {any} [provided] */
+  /** Starts an import or continues the interrupted one.
+   * @param {import('../ts/runtime/workspaceImport').ImportPlan & Pick<ImportJournal, 'sampleMapSignature'>} plan @param {JournalStorage} [provided] @returns {Readonly<import('../ts/runtime/workspaceImport').ImportRun>} */
   function open({fingerprint:identity,mode,sampleMapSignature,phases},provided) {
     if(!identity || typeof identity!=='string' || !['merge','replace','differential'].includes(mode) ||
        typeof sampleMapSignature!=='string' || !Array.isArray(phases) || !phases.length ||
@@ -71,7 +76,7 @@ const __XenImportCoordinatorV1 = (() => {
         throw new Error('Interrupted import: Sample mapping/Zuordnung changed; resume stopped to protect Donor references.');
       throw new Error('An unfinished/unterbrochen XenSonar import belongs to another archive or mode. Reselect the original package before another import.');
     }
-    /** @type {any} */
+    /** @type {ImportJournal} */
     const record=current || {schemaVersion,fingerprint:identity,mode,sampleMapSignature,order:phases.slice(),
       phases:Object.fromEntries(phases.map(p=>[p,{state:'pending',result:null}]))};
     function persist() {try{storage.setItem(key,JSON.stringify(record));}catch{throw new Error('XenSonar import journal unavailable; import stopped to avoid untracked partial changes.');}}
@@ -79,11 +84,11 @@ const __XenImportCoordinatorV1 = (() => {
     if(!current)persist();
     let busy=false,closed=false;
     return Object.freeze({
-      /** @param {string} phase @param {() => any} apply */
+      /** @template Result @param {string} phase @param {() => Promise<Result> | Result} apply @returns {Promise<Result>} */
       async execute(phase,apply) {
         if(closed||busy||typeof apply!=='function')throw new Error('Import phase busy/closed or invalid');
         const index=record.order.indexOf(phase);if(index<0)throw new Error('Unknown import phase: '+phase);
-        if(record.order.slice(0,index).some((/** @type {string} */ p)=>record.phases[p]?.state!=='committed'))throw new Error('Import phases must commit in order');
+        if(record.order.slice(0,index).some((p)=>record.phases[p]?.state!=='committed'))throw new Error('Import phases must commit in order');
         const slot=record.phases[phase];
         if(slot.state==='committed')return slot.result;
         busy=true;
@@ -107,7 +112,7 @@ const __XenImportCoordinatorV1 = (() => {
         return signature;
       },
       finish() {
-        if(closed||busy||record.order.some((/** @type {string} */ p)=>record.phases[p]?.state!=='committed'))throw new Error('Import journal has unfinished phases');
+        if(closed||busy||record.order.some((p)=>record.phases[p]?.state!=='committed'))throw new Error('Import journal has unfinished phases');
         try{storage.removeItem(key);}catch{throw new Error('XenSonar import journal could not be cleared');}
         closed=true;
       }

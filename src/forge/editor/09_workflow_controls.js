@@ -356,7 +356,7 @@ async function __f333PreviewNavigatorSample(){
   if(!await idle.ready(ctx,()=>ticket===__f333NavigatorPreviewTicket))return;
   const render=await __f333RenderCurrent(state,{flacBuffer:true});
   if(ticket!==__f333NavigatorPreviewTicket||__ForgeNavigatorSample.current()!==selected||pe.getState().renderVersion!==revision||__f333Route(pe.getState())!==route||__F3564Master.getSnapshot().revision!==masterRevision)return;
-  const /** @type {AudioBuffer} */ buffer=render.buffer;
+  const buffer=/** @type {AudioBuffer} */ (render.buffer);
   if(!buffer||!buffer.sampleRate||!buffer.length)throw Error('No playable audio for this navigator selection.');
   const first=Math.max(0,Math.min(buffer.length-1,Math.floor(selected.start*buffer.length)));
   // Navigator Play auditions the whole purple selection. Save as Sample is

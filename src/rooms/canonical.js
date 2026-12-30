@@ -14,7 +14,7 @@
 function __mlSetLiveTrackPan(trackId, value) {
   const playing = b9e(), node = playing?.trackPanners?.get(trackId);
   if (!node) return false;
-  __xenSmoothMixParam(node.pan,__mlPan(value),playing.ctx);
+  __xenSmoothMixParam(node.pan,__mlPan(value),/** @type {Xen.LoopPlayback} */ (playing).ctx);
   return true;
 }
 function __MelodicTrackMix({track, index, mutate, field}) {

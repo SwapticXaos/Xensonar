@@ -84,7 +84,7 @@ function __useSessionRhythmAuditions(value){
     const bars=grid?.bars??__mlGridFromSelection({pattern:selected.value}).bars;
     const bpm=Number(/** @type {any} */ (opts)?.bpm>0?/** @type {any} */ (opts).bpm:(saved?.bpm??params.quantizeBpm));/* ROOM4-15: Room IV re-renders the pattern at another tempo (the synthetic plan) */
     if(!(bpm>0))throw Error('Drum tempo is unavailable.');
-    const request={composer:{bars,beatsPerBar:4,stepsPerBar:16,notes:[],tracks:[],activeTrackIds:[]},
+    const request={composer:/** A composer with only what the renderer reads. @type {any} */ ({bars,beatsPerBar:4,stepsPerBar:16,notes:[],tracks:[],activeTrackIds:[]}),
      bars,bpm,trackIds:[],drumCycleBars:bars,customDrumPattern:grid,
      drumPattern:grid?undefined:selected.value,drumKit:saved?.drumKit??params.drumKit,
      drumLevel:params.drumVolume??.9,drumStyle:saved?.drumStyle??Q9(params),

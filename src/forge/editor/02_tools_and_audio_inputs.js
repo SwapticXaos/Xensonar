@@ -630,6 +630,7 @@ function W4e(e) {
     t
   );
 }
+/** @param {import('../../ts/forge/hearing').HearingRequest} e @returns {import('../../ts/forge/hearing').HearingContext} */
 function IB(e) {
   const t = mo(e.machineId),
     n = G4e(e),
@@ -664,7 +665,7 @@ function IB(e) {
     p = Math.pow(2, (e.previewPitchSemitones ?? 0) / 12),
     f = !!e.loopPreview,
     b = Number.isFinite(e.renderDurationSec)
-      ? Math.max(0.25, Math.min(32, e.renderDurationSec))
+      ? Math.max(0.25, Math.min(32, /** @type {number} */ (e.renderDurationSec)))
       : j4e({
           bars: e.snapshot.materialExport.bars,
           beatsPerBar: e.snapshot.materialExport.beatsPerBar,

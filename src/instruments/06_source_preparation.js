@@ -85,7 +85,8 @@ async function prepareMelodicInstrumentSources(request, /** @type {AudioContext}
     return sources;
   } catch (error) { releasePreparedInstrumentSources(sources); throw error; }
 }
-async function loadMelodicInstrumentSources(request, /** @type {AudioContext} */ ctx) {
+/** @param {Xen.RenderRequest} request @param {AudioContext} ctx @returns {Promise<Xen.InstrumentBank>} */
+async function loadMelodicInstrumentSources(request, ctx) {
   assertInstrumentPreparationActive(request.signal);
   const scoped = instrumentPreparationSelection(request), presets = new Set();
   const tracks = new Map(scoped.composer.tracks.map(track => [track.id, track]));

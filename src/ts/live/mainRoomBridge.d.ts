@@ -20,6 +20,19 @@ export interface RoomSnapshot {
   bassGridSource?: 'main' | 'main-grid' | 'bass' | null;
 }
 
+/** The same snapshot compressed (LZW, 12 bit). Written only when the browser storage is full, and only if it gets shorter;
+    src/storage/08_room_snapshot_packing.js. */
+export interface PackedRoomSnapshot {
+  __xenPackedRoom: 1;
+  version: 3;
+  codec: 'lzw12-utf8-v1';
+  /** Bytes of the JSON text, and their FNV checksum. */
+  length: number;
+  checksum: number;
+  /** Base64. */
+  data: string;
+}
+
 /** Sound of the wave starter; lives beside `LiveParams`. */
 export interface RoomWave {
   preset: string | null;

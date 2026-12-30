@@ -595,6 +595,7 @@ function A_e(/** @type {Xen.Props<'synthLab' | 'harmonicXplore'>} */ e) {
       }
     : { valueSource: e.valueSource };
 }
+/** @returns {import('../../ts/forge/hearing').HearingRequest} */
 function OB(/** @type {Xen.Props<'synthLab' | 'harmonicXplore'>} */ e) {
   return {
     projectName: e.projectName,

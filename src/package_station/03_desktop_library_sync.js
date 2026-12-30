@@ -4,8 +4,13 @@
  * Completely inert no-op in browser builds (zero storage, listener, or timer activity at boot).
  */
 const __XenDesktopLibrarySync = (() => {
-  const libApi = () => (typeof globalThis !== 'undefined' ? globalThis.__XenDesktop?.library : null);
-  const isAvailable = () => Boolean(libApi() && typeof libApi().planSync === 'function');
+  /** @typedef {import('../ts/runtime/packageStation').CatalogueRow} CatalogueRow */
+  /** @typedef {import('../ts/runtime/desktopLibrary').DesktopLibraryApi} DesktopLibraryApi */
+  /** @typedef {import('../ts/runtime/desktopLibrary').LibraryItemMeta} LibraryItemMeta */
+  /** @typedef {import('../ts/runtime/desktopLibrary').LibrarySyncState} LibrarySyncState */
+
+  const /** @type {() => DesktopLibraryApi | null | undefined} */ libApi = () => (typeof globalThis !== 'undefined' ? globalThis.__XenDesktop?.library : null);
+  const isAvailable = () => Boolean(libApi() && typeof /** @type {DesktopLibraryApi} */ (libApi()).planSync === 'function');
 
   const inert = Object.freeze({
     available: false,
@@ -35,18 +40,18 @@ const __XenDesktopLibrarySync = (() => {
     'xensonar:library-sync-requested'
   ];
 
-  const listeners = new Set();
-  let state = {
+  const /** @type {Set<(state: LibrarySyncState) => void>} */ listeners = new Set();
+  let /** @type {LibrarySyncState} */ state = {
     available: true,
     syncing: false,
-    /** @type {any} */ info: null,
-    /** @type {Record<string, any> | null} */ lastResult: null,
-    /** @type {string | null} */ error: null,
-    /** @type {Record<string, any>} */ itemPaths: {}
+    info: null,
+    lastResult: null,
+    error: null,
+    itemPaths: {}
   };
-  let inflight = null;
+  let /** @type {Promise<import('../ts/runtime/desktopLibrary').LibrarySyncSummary | null> | null} */ inflight = null;
   let queuedSync = false;
-  let debounceTimer = null;
+  let /** @type {ReturnType<typeof setTimeout> | null} */ debounceTimer = null;
 
   function emit() {
     const snap = snapshot();
@@ -55,6 +60,7 @@ const __XenDesktopLibrarySync = (() => {
     }
   }
 
+  /** @returns {LibrarySyncState} */
   function snapshot() {
     return {
       available: true,
@@ -66,12 +72,14 @@ const __XenDesktopLibrarySync = (() => {
     };
   }
 
+  /** @param {(state: LibrarySyncState) => void} fn @returns {() => void} */
   function subscribe(fn) {
     if (typeof fn !== 'function') return () => {};
     listeners.add(fn);
     return () => { listeners.delete(fn); };
   }
 
+  /** Name of a line of the inventory in the folder; null for what is never written. @param {CatalogueRow | null | undefined} row @returns {string | null} */
   function rowItemKey(row) {
     if (!row) return null;
     if (row.source === 'database') {
@@ -83,11 +91,13 @@ const __XenDesktopLibrarySync = (() => {
     return null;
   }
 
+  /** @param {CatalogueRow} row */
   function relPathForRow(row) {
     const k = rowItemKey(row);
     return k && state.itemPaths && typeof state.itemPaths[k] === 'string' ? state.itemPaths[k] : null;
   }
 
+  /** @param {CatalogueRow | null | undefined} row */
   function isSyncableRow(row) {
     if (!row || row.source === 'runtime' || row.source === 'session') return false;
     if (INTERNAL_CATS.has(row.category)) return false;
@@ -96,6 +106,7 @@ const __XenDesktopLibrarySync = (() => {
     return Boolean(rowItemKey(row));
   }
 
+  /** What is compared to find out whether an entry has to be written again; the content itself is not read. @param {CatalogueRow} row */
   function fingerprintOf(row) {
     return [
       String(row.category || ''),
@@ -111,6 +122,7 @@ const __XenDesktopLibrarySync = (() => {
     return new Promise(resolve => setTimeout(resolve, 0));
   }
 
+  /** Sounds inside the value become a note about their size. @param {unknown} value */
   function safeJsonStringify(value) {
     return JSON.stringify(value, (_k, v) => {
       if (v instanceof Blob) return { __binaryRef: true, kind: 'blob', type: v.type || '', bytes: v.size };
@@ -120,6 +132,7 @@ const __XenDesktopLibrarySync = (() => {
     }, 2);
   }
 
+  /** @param {string | undefined} mime @param {string | undefined} name @param {string} fallback */
   function extFromNameOrMime(mime, name, fallback) {
     const m = String(mime || '').toLowerCase().split(';')[0].trim();
     if (m === 'audio/wav' || m === 'audio/wave' || m === 'audio/x-wav') return 'wav';
@@ -140,6 +153,7 @@ const __XenDesktopLibrarySync = (() => {
     return fallback;
   }
 
+  /** @param {string} dbName @param {string} storeName @param {IDBValidKey} key @returns {Promise<any>} undefined = not there any more */
   async function readDatabaseValue(dbName, storeName, key) {
     if (typeof indexedDB === 'undefined') return undefined;
     const db = await globalThis.__XenIDB.open(dbName, undefined, {
@@ -158,6 +172,7 @@ const __XenDesktopLibrarySync = (() => {
     }
   }
 
+  /** The item a line stands for, taken out of its library. @param {import('../ts/runtime/packageStation').KeyCatalogueRow} row @returns {any} */
   function readLocalValue(row) {
     try {
       const raw = globalThis.localStorage?.getItem(row.key);
@@ -185,6 +200,7 @@ const __XenDesktopLibrarySync = (() => {
     }
   }
 
+  /** Writes a long recording as a WAV file, block by block. @param {DesktopLibraryApi} api @param {import('../ts/runtime/packageStation').DatabaseCatalogueRow} row @param {LibraryItemMeta} meta */
   async function streamMasterRecording(api, row, meta) {
     const metaRec = await readDatabaseValue(LONG_MASTER_DB, 'takes', row.itemId || row.key);
     const frames = Number(metaRec?.frames) || 0;
@@ -300,7 +316,7 @@ const __XenDesktopLibrarySync = (() => {
       const keysToRemove = new Set();
 
       if (reconcileExternal && !plan.rootMissing && Array.isArray(plan.externallyDeleted) && plan.externallyDeleted.length) {
-        const byKey = new Map(liveRows.map(r => [rowItemKey(r), r]));
+        const /** @type {Map<string | null, CatalogueRow>} */ byKey = new Map(liveRows.map(r => [rowItemKey(r), r]));
         const ownerActions = globalThis.__XenArchiveOwnerActions;
         const removedKeys = new Set();
         for (const itemKey of plan.externallyDeleted) {
@@ -409,6 +425,7 @@ const __XenDesktopLibrarySync = (() => {
     }
   }
 
+  /** @param {{ reason?: string, reconcileExternal?: boolean }} [opts] `reconcileExternal`: deleted files may delete entries of the app. */
   function syncNow(opts) {
     if (inflight) {
       queuedSync = true;

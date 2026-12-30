@@ -883,7 +883,8 @@ function yW(/** @type {Xen.ComposerTrack} */ e, /** @type {Xen.ComposerNote} */ 
     typeof t?.instrumentPresetOverride == "string" ? String(t.instrumentPresetOverride) : null;
   return n && n.trim() ? n : e.instrumentPreset;
 }
-async function SW(e, /** @type {AudioContext} */ t) {
+/** Loads every instrument the request needs. @param {Xen.RenderRequest} e @param {AudioContext} t @returns {Promise<Map<string, any>>} A Xen.InstrumentBank */
+async function SW(e, t) {
   return loadMelodicInstrumentSources(e, t);
 }
 const Vye = {
@@ -1508,6 +1509,7 @@ function Uye(e) {
           ? Qye(e.slice(9))
           : null;
 }
+/** The instrument of a preset; what is not in the bank is a plain synthesizer. @param {string} e @param {Xen.InstrumentBank} t @returns {import('../ts/melodic/melodicRender').LoadedInstrument} */
 function dL(e, t) {
   const n = e ? t.get(e) : void 0;
   if (n) return n;
