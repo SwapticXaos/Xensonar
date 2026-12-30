@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="de">
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>XenSonar · Residual</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #090e14;
+      color: #e8f4f4;
+      font:
+        15px/1.48 system-ui,
+        sans-serif;
+      color-scheme: dark;
+    }
+    main {
+      width: min(1060px, 94%);
+      margin: 26px auto 55px;
+    }
+    header,
+    .row,
+    .bar,
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 11px;
+      flex-wrap: wrap;
+    }
+    header {
+      border-bottom: 1px solid #293943;
+      padding-bottom: 15px;
+    }
+    header b,
+    small,
+    output,
+    legend,
+    .tag,
+    #state {
+      font:
+        12px/1.6 ui-monospace,
+        monospace;
+      letter-spacing: 1px;
+      color: #a6bbc9;
+    }
+    header b {
+      font-size: 15px;
+      color: #8ce5cd;
+      letter-spacing: 3px;
+    }
+    h1 {
+      font-size: clamp(34px, 6vw, 58px);
+      letter-spacing: -0.05em;
+      line-height: 1;
+      margin: 24px 0 8px;
+    }
+    h2 {
+      font-size: 19px;
+      margin: 0;
+    }
+    p {
+      color: #b4c6cf;
+      margin: 6px 0 15px;
+    }
+    button,
+    select {
+      cursor: pointer;
+      border: 1px solid #415361;
+      background: #1a2934;
+      color: #edfaff;
+      font: inherit;
+      border-radius: 6px;
+      padding: 9px 13px;
+    }
+    button:hover,
+    select:hover {
+      border-color: #b3f6e1;
+    }
+    button[aria-pressed='true'],
+    button.on {
+      border-color: #88f5cf;
+      background: #1e403d;
+      color: #99ffe1;
+    }
+    button.accent {
+      background: #96f4d8;
+      color: #112220;
+      font-weight: 650;
+    }
+    button:disabled {
+      opacity: 0.42;
+      cursor: default;
+    }
+    section,
+    aside {
+      background: #101b25;
+      border: 1px solid #2a404e;
+      border-radius: 11px;
+      padding: 18px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 290px;
+      gap: 15px;
+      margin-top: 17px;
+    }
+    article {
+      min-width: 0;
+    }
+    figure {
+      margin: 0 auto 15px;
+      border-radius: 11px;
+      background: #0c161e;
+      border: 1px solid #2a404e;
+      overflow: hidden;
+    }
+    figcaption {
+      padding: 10px 16px;
+    }
+    .bar {
+      padding: 10px 16px;
+      background: #14222c;
+    }
+    #read,
+    #state {
+      color: #ffcb88;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 174px;
+    }
+    #pads {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 11px 0;
+    }
+    #pads button {
+      padding: 11px 9px;
+      text-align: left;
+      line-height: 1.45;
+      font-size: 14px;
+    }
+    #pads button:first-child,
+    #pads button:nth-child(2) {
+      grid-column: span 2;
+    }
+    #pads b {
+      color: #99ecd3;
+      font: 14px monospace;
+      display: block;
+      margin-bottom: 6px;
+    }
+    #pads span {
+      display: block;
+      color: #a9bcc7;
+      font-size: 12px;
+    }
+    #pads button:nth-child(3) {
+      grid-column: span 2;
+    }
+    #pads button:nth-child(n + 6) {
+      grid-column: span 2;
+    }
+    #hint {
+      font-size: 14px;
+      min-height: 43px;
+      margin-bottom: 0;
+    }
+    aside .row {
+      margin-top: 11px;
+    }
+    aside button {
+      flex: 1;
+    }
+    aside p {
+      font-size: 13px;
+      margin: 12px 0;
+    }
+    aside select {
+      width: 100%;
+      margin: 7px 0;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid #2a404e;
+      margin: 16px 0;
+    }
+    input {
+      width: 100%;
+      accent-color: #96f4d8;
+      margin: 8px 0;
+    }
+    section {
+      margin-top: 15px;
+    }
+    #test {
+      max-width: 730px;
+      margin: 24px auto;
+    }
+    #test button {
+      min-width: 80px;
+    }
+    #test p {
+      margin: 18px 0;
+    }
+    #test select {
+      max-width: 100%;
+    }
+    details {
+      margin-top: 20px;
+      color: #acc3d0;
+    }
+    summary {
+      cursor: pointer;
+    }
+    a {
+      color: #94f9da;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 780px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      #pads {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      #pads button:nth-child(n) {
+        grid-column: span 1;
+      }
+      #pads button:last-child {
+        grid-column: span 2;
+      }
+      button,
+      select {
+        font-size: 14px;
+        padding: 8px;
+      }
+      canvas {
+        height: 146px;
+      }
+      .bar {
+        gap: 4px;
+      }
+      small,
+      output {
+        font-size: 11px;
+      }
+      nav {
+        gap: 6px;
+      }
+    }
+  </style>
+  <main>
+    <header><b>✣ XENSONAR</b><small>RESEARCH &nbsp; / &nbsp; SIGNAL &amp; GESTE</small></header>
+    <div id="lab">
+      <div class="row">
+        <h1>Residual</h1>
+        <nav>
+          <button class="accent" id="demo">▶ Hörbeispiel</button><button id="stop">■ Stopp</button
+          ><button id="save">↓ WAV</button>
+        </nav>
+      </div>
+      <p>Was bleibt, wenn das Instrument die Folgen der eigenen Bewegung abzieht?</p>
+      <div class="grid">
+        <article>
+          <figure>
+            <div class="bar"><small id="hit"></small><output id="read"></output></div>
+            <canvas id="wave" aria-label="Wellenformen von Eingang und gewähltem Ausgang"></canvas>
+            <figcaption class="row">
+              <small style="color: #8ce5cd">● Eingang</small><small style="color: #ffcb88" id="out"></small>
+            </figcaption>
+          </figure>
+          <div class="row">
+            <h2>Spielkontakte</h2>
+            <small>Tasten 1 – 7</small>
+          </div>
+          <div id="pads"></div>
+          <p id="hint" role="status"></p>
+        </article>
+        <aside>
+          <div class="row">
+            <h2>Prägung</h2>
+            <span id="state"></span>
+          </div>
+          <div class="row"><button id="learn">Lernen</button><button id="hold">Halten</button></div>
+          <div class="row">
+            <button id="teach">A + B einprägen</button><button id="clear">Leeren</button>
+          </div>
+          <p>Starte mit A. Vergleiche dann 4 und 5. Alle drei haben exakt dasselbe Eingangssignal.</p>
+          <hr />
+          <label for="monitor">Abhören</label>
+          <select id="monitor">
+            <option value="adaptive">Rest · mit Spielbefehl</option>
+            <option value="input">Eingang</option>
+            <option value="average">Kontrolle · ohne Gestenwissen</option>
+            <option value="highpass">Kontrolle · Hochpass</option>
+          </select>
+          <div class="row"><label for="depth">Abzug</label><output id="amount"></output></div>
+          <input id="depth" type="range" min="0" max="100" value="100" />
+          <div class="row"><label for="lag">Versatz</label><output id="ms"></output></div>
+          <input id="lag" type="range" min="0" max="5" step="0.1" value="0" />
+          <button id="align" aria-pressed="false">Versatz schätzen</button>
+          <p>Nur bei gehaltenem Modell. Schätzt aus den ersten 17 ms, wie spät der Anschlag kam.</p>
+          <p>
+            Der Versatz verschiebt den Sensorklang gegenüber der eingeprägten Antwort. Das Hörbeispiel und
+            der Blindtest verwenden eigene feste Einstellungen.
+          </p>
+        </aside>
+      </div>
+      <section class="row">
+        <div>
+          <h2>Blindvergleich</h2>
+          <small>8 Zuordnungen · danach den Höreindruck beschreiben</small>
+        </div>
+        <button id="start">ABX starten</button>
+      </section>
+      <details>
+        <summary>Was genau höre ich?</summary>
+        <p>
+          Das Hörbeispiel startet mit sechs Wiederholungen von A. Danach kommen A mit einer leisen zweiten
+          Resonanz, derselbe Klang ohne Spielbefehl und ein Befehl ohne Klang. Bei letzterem wird die
+          Gegenwelle allein hörbar. WAV speichert das zuletzt angespielte Beispiel.
+        </p>
+        <p>
+          Jeder Tastendruck ist ein eigener, 560 ms langer Versuch. Das Modell erhält zwei Stellwerte und
+          den gemischten Monoklang. Aus früheren Versuchen schätzt es die Folgen der Bewegung. Lernen
+          aktualisiert das Modell erst nach der Vorhersage. Es kennt keine getrennten Audiospuren. Im Modus
+          Halten ändert sich die Prägung nicht. Beim Start sind je sechs Beispiele A und B eingeprägt.
+        </p>
+        <p>
+          Die Anzeige vergleicht den Effektivwert des Ausgangs mit dem Eingang. Ein positiver Wert bedeutet
+          mehr Signal. Zugehörigkeit zu einer Quelle kann das Verfahren nur aus dem Zusammenhang mit einem
+          Spielbefehl lernen. Regelmäßig zeitgleich auftretende Fremdklänge lernt es ebenfalls. Die Klänge
+          sind synthetische, zeitlich ausgerichtete Testsignale. Kein Mikrofon, keine Netzwerkverbindung.
+        </p>
+      </details>
+    </div>
+    <section id="test" hidden>
+      <div class="row">
+        <h2>Blindvergleich</h2>
+        <small id="progress"></small><button id="close">Zurück</button>
+      </div>
+      <div id="round">
+        <p>Welche Fassung ist X? Höre jede Folge einmal vollständig. Wiederholen ist möglich.</p>
+        <div class="row">
+          <button id="listen0">▶ A</button><button id="listen1">▶ B</button
+          ><button id="listen2">▶ X</button>
+        </div>
+        <hr />
+        <div class="row"><button id="vote0">X ist A</button><button id="vote1">X ist B</button></div>
+      </div>
+      <div id="category" hidden>
+        <p>
+          Welcher Eindruck unterscheidet die beiden Fassungen am stärksten? Du kannst das letzte Paar noch
+          einmal hören.
+        </p>
+        <div class="row"><button id="again0">▶ A</button><button id="again1">▶ B</button></div>
+        <hr />
+        <select aria-label="Höreindruck" id="impression">
+          <option value="">Bitte auswählen</option>
+          <option>Keine klare Unterscheidung</option>
+          <option>Lautstärke</option>
+          <option>Klangfarbe</option>
+          <option>Andere Tonhöhe</option>
+          <option>Mehrere Stimmen</option>
+          <option>Rhythmus oder Pausen</option>
+          <option>Eigenständige Antwort</option>
+          <option>Sonstiges</option>
+        </select>
+        <button id="finish" disabled>Auswerten</button>
+      </div>
+      <p id="score" role="status"></p>
+      <button id="json" hidden>↓ Versuchsprotokoll</button>
+    </section>
+  </main>
+  <!--script-->
+</html>

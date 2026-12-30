@@ -31,3 +31,14 @@ fs.writeFileSync(
       () => '<script>' + projection.replace(/<\/script/gi, '<\\/script') + '</script>',
     ),
 );
+
+const residual = bundle('residual-ui');
+fs.writeFileSync(
+  path.join(path.dirname(file), 'Residual.html'),
+  fs
+    .readFileSync(path.join(__dirname, 'residual.html'), 'utf8')
+    .replace(
+      '<!--script-->',
+      () => '<script>' + residual.replace(/<\/script/gi, '<\\/script') + '</script>',
+    ),
+);

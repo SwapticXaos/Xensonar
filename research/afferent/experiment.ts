@@ -203,7 +203,7 @@ export function listen(channels: Float32Array[], sr: number) {
   });
   return events;
 }
-export function wav(take: Take) {
+export function wav(take: Pick<Take, 'l' | 'r' | 'sr'>) {
   const bytes = new Uint8Array(44 + 4 * take.l.length),
     v = new DataView(bytes.buffer);
   const text = (i: number, s: string) => bytes.set(new TextEncoder().encode(s), i);
