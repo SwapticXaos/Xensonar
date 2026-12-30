@@ -572,8 +572,8 @@ async function eHe(/** @type {Xen.Props<'spectralData' | 'waveformMix'>} */ e) {
       destructiveProfile: e.destructiveProfile ?? null,
       warpProfile: e.warpProfile ?? null
     }),
-    a = (t.exportTitle?.trim() || t.source.label.replace(/\.[^.]+$/, "") || "roh-sample").trim(),
-    o = `${ZGe(Wp(a), "roh-sample")}.wav`;
+    a = (t.exportTitle?.trim() || t.source.label.replace(/\.[^.]+$/, "") || "raw-sample").trim(),
+    o = `${ZGe(Wp(a), "raw-sample")}.wav`;
   return xS(o, r.blob);
 }
 function GHe(e) {

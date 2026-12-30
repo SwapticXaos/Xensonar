@@ -128,7 +128,7 @@ function OGe({
                           u.jsx("span", {
                             className: "w-3 h-3 rounded-full bg-cyan-400 inline-block"
                           }),
-                          u.jsx("span", { children: "Lang = Tonal/Smooth" })
+                          u.jsx("span", { children: "Long = Tonal/Smooth" })
                         ]
                       })
                     ]

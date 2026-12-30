@@ -197,7 +197,7 @@ function __createForgeMicCapture({
           if (!chunks.length) throw Error("The recording contains no audio. Please record again.");
           const extension = type.includes("ogg") ? "ogg" : type.includes("mp4") ? "m4a" : "webm";
           const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-          let file = new File(chunks, "Mikrofon_" + stamp + "." + extension, { type });
+          let file = new File(chunks, "Microphone_" + stamp + "." + extension, { type });
           // Only a genuinely mono input track may require decoding a wrongly
           // stereo-tagged MediaRecorder container back into mono for the editor.
           // Never silently downmix a genuinely stereo microphone.

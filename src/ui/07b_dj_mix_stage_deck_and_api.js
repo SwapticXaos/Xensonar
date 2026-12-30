@@ -732,7 +732,7 @@
           u.jsxs('div', {
             className: 'xen-dj-bus-switch',
             role: 'group',
-            'aria-label': fullName + ' Bus-Zuweisung',
+            'aria-label': fullName + ' bus assignment',
             children: [
               u.jsx('button', { type: 'button', className: 'is-a' + (bus === 'A' ? ' is-active' : ''), onClick: () => assignBus(id, 'A'), children: 'A' }),
               u.jsx('button', { type: 'button', className: 'is-thru' + (bus === 'THRU' ? ' is-active' : ''), title: 'Direct (independent of the crossfader)', onClick: () => assignBus(id, 'THRU'), children: 'THRU' }),

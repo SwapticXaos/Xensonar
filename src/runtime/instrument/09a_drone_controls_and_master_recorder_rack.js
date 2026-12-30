@@ -566,7 +566,7 @@ function vie(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
       u.jsx(__XenDroneAnchorControls, { params: e, update: a }),
       slider("Volume", t, n),
       slider("Filter coloration", e.droneTimbre, r),
-      slider("Refucktor-Schweben · 0,11 Hz", e.droneVibrato, (v) => a({ droneVibrato: v })),
+      slider("Refucktor Hover · 0.11 Hz", e.droneVibrato, (v) => a({ droneVibrato: v })),
       u.jsxs("div", {
         className: "grid grid-cols-2 gap-3",
         children: [

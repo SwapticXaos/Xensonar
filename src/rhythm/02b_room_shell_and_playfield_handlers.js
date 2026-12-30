@@ -1411,8 +1411,8 @@ const kT = ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
     { value: "hybrid", label: "Hybrid" }
   ],
   Wue = [
-    { value: "up", label: "Auf" },
-    { value: "down", label: "Ab" },
+    { value: "up", label: "Up" },
+    { value: "down", label: "Down" },
     { value: "updown", label: "Up/Down" },
     { value: "random", label: "Random" }
   ],

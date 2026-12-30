@@ -341,7 +341,7 @@ export const HARMONIC_XPLORE_PROFILES: HarmonicXploreProfile[] = [
   },
   {
     id: 'harmonic-xplore-tief-spiegel',
-    label: 'Tief',
+    label: 'Low',
     seriesType: 'lower',
     phase: 'phaseUp',
     count: 6,

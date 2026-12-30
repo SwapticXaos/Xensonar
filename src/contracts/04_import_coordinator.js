@@ -68,7 +68,7 @@ const __XenImportCoordinatorV1 = (() => {
     if(current && (current.fingerprint!==identity || current.mode!==mode ||
       current.sampleMapSignature!==sampleMapSignature || current.order.join('|')!==order)) {
       if(current.fingerprint===identity && current.mode===mode && current.sampleMapSignature!==sampleMapSignature)
-        throw new Error('Interrupted import: Sample mapping/Zuordnung changed; resume stopped to protect Donor references.');
+        throw new Error('Interrupted import: the sample mapping changed; resume stopped to protect Donor references.');
       throw new Error('An unfinished/unterbrochen XenSonar import belongs to another archive or mode. Reselect the original package before another import.');
     }
     /** @type {any} */

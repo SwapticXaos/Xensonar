@@ -1038,7 +1038,7 @@
               children: [
                 u.jsxs("span", {
                   className: "mb-1 block text-neutral-500",
-                  children: ["Ball-Lautheit ", (j.ballLevel * 100).toFixed(0), "%"]
+                  children: ["Ball Loudness ", (j.ballLevel * 100).toFixed(0), "%"]
                 }),
                 u.jsx("input", {
                   type: "range",
@@ -1056,7 +1056,7 @@
               children: [
                 u.jsxs("span", {
                   className: "mb-1 block text-neutral-500",
-                  children: ["Node-Nachklang ", (j.decay * 100).toFixed(0), "%"]
+                  children: ["Node Decay ", (j.decay * 100).toFixed(0), "%"]
                 }),
                 u.jsx("input", {
                   type: "range",

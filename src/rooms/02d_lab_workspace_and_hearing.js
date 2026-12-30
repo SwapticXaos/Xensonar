@@ -1956,7 +1956,7 @@ function __F33BaseProof({
   ];
   return u.jsxs("div", {
     className: "mt-2 rounded border border-violet-900/60 bg-black/25 p-2",
-    "aria-label": "Donor-Vergleichsstrecke",
+    "aria-label": "Donor comparison passage",
     children: [
       u.jsxs("div", {
         className: "flex items-center justify-between gap-2 text-[10px] text-neutral-400",
