@@ -12,6 +12,7 @@ type Message =
   | { t: 'motion'; hand: number; x: number }
   | { t: 'alloff'; hand: number; fast: boolean }
   | { t: 'watch'; on: boolean }
+  | { t: 'ground'; lines: number[] }
   | { t: 'dispose' };
 
 interface Cursor {
@@ -46,6 +47,7 @@ function shell(M: ReturnType<typeof engineModule>) {
       else if (m.t === 'motion') e.hands[m.hand].motion = m.x;
       else if (m.t === 'set') e.set(m.params, m.hand);
       else if (m.t === 'alloff') e.allOff(m.hand, m.fast);
+      else if (m.t === 'ground') e.setGround(m.lines);
       else if (m.t === 'watch') this.watch = m.on;
       else this.alive = false;
     }
@@ -78,6 +80,16 @@ function setMessage(hand: number): Message | null {
   const id = chosen[hand], s = id && sounds.current(id);
   return s ? { t: 'set', hand, params: sounds.toEngine(s.params, anchor()) } : null;
 }
+/** The lines of the grid are the relief every voice finds, even before anything was played. The grid hands out the same array until it changes. */
+let sentLines: unknown = null;
+function sendGround() {
+  try {
+    const lines = __NodalBallGrid.lines();
+    if (!node || lines === sentLines) return;
+    sentLines = lines;
+    send({ t: 'ground', lines: lines.map((l) => l.freq) });
+  } catch { /* no grid yet */ }
+}
 function send(m: Message) {
   if (node) node.port.postMessage(m);
   else { queue.push(m); if (queue.length > 64) queue.shift(); void ensure().catch(() => {}); }
@@ -103,6 +115,7 @@ async function ensure() {
     n.port.onmessage = (e: MessageEvent<VoiceView[]>) => watcher?.(e.data);
     node = n; ctx = c;
     for (let h = 0; h < 3; h++) { const m = setMessage(h); if (m) n.port.postMessage(m); if (motion[h]) n.port.postMessage({ t: 'motion', hand: h, x: motion[h] }); }
+    sentLines = null; sendGround();
     if (watcher) n.port.postMessage({ t: 'watch', on: true });
     for (const m of queue) n.port.postMessage(m);
     queue = [];
@@ -195,6 +208,7 @@ export function trigger(q: Request) {
   // The reference pitch of the grid can move at any time; only sounds that follow the grid care.
   const at = anchor();
   if (at !== sentAnchor) { sentAnchor = at; for (let i = 0; i < 3; i++) { const m = setMessage(i); if (m && node) send(m); } }
+  sendGround();
   const ms = q.gateMs ?? NaN;
   const gate = preview ? (ms || 520) / 1000 : lane === 'particle' ? (ms || 220) / 1000
     : q.isHoldPulse || Number.isFinite(ms) ? (ms || Math.max(40, Math.min((q.holdIntervalMs || 240) * 0.72, 420))) / 1000
@@ -204,9 +218,11 @@ export function trigger(q: Request) {
   if (played && !raf) { octave = octaveWanted(); wheel = 1; before = cursor?.hz() ?? 0; arrowAt = -1e9; }
   if (typeof q.macro === 'number') setMotion(h, Math.max(0, Math.min(1, q.macro)));
   // A repeated gated note (Hold pattern, a particle, a preview) strikes its own voice again.
-  const n = gate && q.keyId ? repeated.get(k) ?? ++serial : ++serial, first = played ? hz * 2 ** octave : hz;
-  send({ t: 'on', id: n, hz: first, vel: Math.max(0.03, Math.min(1.2, q.velocity ?? 0.8)), hand: h, gate });
-  if (gate && q.keyId) repeated.set(k, n); else repeated.delete(k);
+  // A Hold pattern plays several pitches on one key: each is its own voice and rings out.
+  const first = played ? hz * 2 ** octave : hz, again = `${k}@${Math.round(48 * Math.log2(first))}`, n = gate && q.keyId ? repeated.get(again) ?? ++serial : ++serial;
+  // The notes of a Hold pattern ring into each other: a little less of each.
+  send({ t: 'on', id: n, hz: first, vel: Math.max(0.03, Math.min(1.2, q.velocity ?? 0.8)) * (q.isHoldPulse ? 0.75 : 1), hand: h, gate });
+  if (gate && q.keyId) { if (repeated.size > 400) repeated.clear(); repeated.set(again, n); }
   if (gate) return true; // closes by itself on the audio clock
   const v: Note = { n, hand: h, follow: q.pointer ? 'cursor' : 'wheel', base: hz, oct0: cursor?.laneOct?.(lane) ?? 1, last: first, at: Math.log2(hz) };
   notes.set(k, v);
@@ -252,6 +268,8 @@ export const arrowKey = () => { arrowAt = performance.now(); };
 export const status = () => ({ node: !!node, chosen: [...chosen], held: [...notes.keys()], latched: latched.size, motion: [...motion], gain: [...gain] });
 /** Which lanes play this sound now. */
 export const lanesOf = (id: string) => LANES.filter((_, h) => chosen[h] === id);
+/** The open lines of the grid in Hz. */
+export const lines = (): number[] => { try { return __NodalBallGrid.lines().map((l) => l.freq); } catch { return []; } };
 /** Smallest distance between two open lines of the grid, in cents. */
 export function smallestStep() {
   try {

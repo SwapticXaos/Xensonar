@@ -1,5 +1,5 @@
 /** Sounds of Schwebwerk: what the editor changes, what is saved, and how it becomes engine parameters. */
-import { PARTIALS, type Listen, type Params } from './engine';
+import { TONES, type Listen, type Params } from './engine';
 
 export const PREFIX = 'schwebwerk:';
 export const STORE_KEY = 'xensonar.schwebwerk.sounds.v1';
@@ -14,6 +14,7 @@ export interface SoundParams {
   bright: number; attack: number; decay: number; release: number; width: number;
   beat: number; pull: number; reach: number; glow: number; hears: Hears; motion: number;
   company: number; companyLevel: number; follow: number; level: number;
+  terrain: number; orbit: number; past: number; folds: number; lean: number; drift: number; ground: number;
 }
 export type NumberKey = Exclude<keyof SoundParams, 'series' | 'hears'>;
 export interface Control { key: NumberKey; label: string; min: number; max: number; curve?: 'exp' | 'square'; show: (x: number) => string; hint: string }
@@ -28,6 +29,14 @@ export const SECTIONS: Section[] = [
   { title: 'Material', controls: ['series',
     { key: 'stretch', label: 'Stretch', min: 1.7, max: 2.5, show: (x) => `${x.toFixed(3)} : 1`, hint: 'Spreads or squeezes the overtones. 2 : 1 is an ordinary string; anything else moves the place where an octave sounds calm.' },
     { key: 'bright', label: 'Brightness', min: 0, max: 1, show: percent, hint: 'Level of the upper overtones. Bright sounds give the voices more to hear.' }] },
+  { title: 'Terrain', controls: [
+    { key: 'terrain', label: 'Terrain', min: 0, max: 1, show: (x) => (x < 0.005 ? 'off' : percent(x)), hint: 'How much of the colour comes from the surroundings. Everything you play leaves a trace; each voice circles its own place among these traces, and what it crosses becomes its waveform.' },
+    { key: 'orbit', label: 'Orbit', min: 0.25, max: 24, curve: 'square', show: (x) => `${x.toFixed(x < 10 ? 1 : 0)} semitones`, hint: 'How far up and down the orbit goes. Wide orbits cross more traces and sound richer.' },
+    { key: 'past', label: 'Looks back', min: 0.01, max: 3, curve: 'exp', show: (x) => seconds(2 * x), hint: 'How far the orbit reaches into what was just played. Long: melodies keep colouring the notes that follow.' },
+    { key: 'folds', label: 'Folds', min: 1, max: 7, show: (x) => `${Math.round(x)}`, hint: 'How often the orbit swings up and down in one revolution. More folds favour higher overtones.' },
+    { key: 'lean', label: 'Leans', min: -1.5, max: 1.5, show: (x) => (Math.abs(x) < 0.05 ? 'centred' : `${percent(Math.abs(x))} ${x > 0 ? 'down' : 'up'}`), hint: 'Whether the voice looks at what lies below or above it.' },
+    { key: 'drift', label: 'Drift', min: 0, max: 1, show: percent, hint: 'Slow turning of the orbit. The colour of a held note keeps moving.' },
+    { key: 'ground', label: 'Tuning relief', min: 0, max: 1, show: percent, hint: 'How strongly the open lines of the grid stand in the landscape. Another tuning gives another colour.' }] },
   { title: 'Hearing', controls: [
     { key: 'beat', label: 'Beating', min: 0, max: 12, curve: 'square', show: hertz, hint: 'How often per second the voices should beat against each other. Still = they search for complete rest.' },
     { key: 'motion', label: 'Mouse X adds', min: 0, max: 12, curve: 'square', show: (x) => (x < 0.05 ? 'nothing' : `up to ${x.toFixed(1)} / s`), hint: 'Extra beating for notes played with the mouse, more towards one side of the playfield. Works while the Timbre Gradient of the Live Room is on.' },
@@ -62,11 +71,16 @@ export function fromUnit(c: Control, u: number) {
 const PLAIN: SoundParams = {
   series: 'string', stretch: 2, bright: 0.55, attack: 0.02, decay: 0, release: 1, width: 0.6,
   beat: 0, pull: 0.6, reach: 35, glow: 0.3, hears: 'all', motion: 0, company: 0, companyLevel: 0, follow: 0, level: 1,
+  terrain: 0, orbit: 5, past: 0.3, folds: 1, lean: 0.8, drift: 0.25, ground: 0.3,
 };
 export interface Sound { id: string; name: string; params: SoundParams }
 const factory = (name: string, p: Partial<SoundParams>): Sound => ({ id: `factory:${name}`, name, params: { ...PLAIN, ...p } });
 export const FACTORY: readonly Sound[] = [
   factory('Stretched World', { stretch: 2.1, bright: 0.56, decay: 6, release: 2.4, reach: 90, company: 1235, companyLevel: 0.6, motion: 5 }),
+  factory('Gahjer World', { stretch: 2.1, bright: 0.6, attack: 0.03, decay: 9, release: 2.4, reach: 90, company: 1235, companyLevel: 0.5, motion: 5, terrain: 0.85, orbit: 7, past: 0.6, lean: 0.8, drift: 0.35, ground: 0.35, width: 0.8 }),
+  factory('Gahjer Canyon', { stretch: 2.1, bright: 0.65, attack: 0.06, release: 2.8, reach: 60, beat: 0.6, company: 1235, companyLevel: 0.6, motion: 5, terrain: 1, orbit: 12, past: 1.4, folds: 2, lean: 0.35, drift: 0.5, ground: 0.5, width: 0.9, level: 0.75 }),
+  factory('Gahjer Needle', { bright: 0.8, attack: 0.004, decay: 2.5, release: 0.7, reach: 35, motion: 4, terrain: 0.9, orbit: 5, past: 0.15, folds: 3, lean: 1, drift: 0.15, ground: 0.4, width: 0.6, level: 1.4 }),
+  factory('Gahjer Fold', { stretch: 1.96, bright: 0.85, attack: 0.012, decay: 6, release: 1.4, reach: 50, glow: 0.5, company: -1180, companyLevel: 0.5, motion: 6, terrain: 1, orbit: 19, past: 0.5, folds: 5, lean: -0.6, drift: 0.6, ground: 0.8, width: 0.8 }),
   factory('Stretched Grid', { stretch: 2.1, bright: 0.56, decay: 6, release: 2.4, reach: 35, follow: 1, company: 1200, companyLevel: 0.45, motion: 5 }),
   factory('Stretched Tide', { stretch: 2.1, bright: 0.7, attack: 0.25, release: 3, reach: 60, beat: 1.5, motion: 6, glow: 0.7, company: 1235, companyLevel: 0.8, width: 1, level: 0.75 }),
   factory('Narrow World', { stretch: 1.9, bright: 0.6, decay: 5, release: 2.2, reach: 60, company: 1160, companyLevel: 0.6, motion: 5 }),
@@ -85,8 +99,8 @@ export function clean(raw: unknown): SoundParams {
 }
 
 const RATIOS: Record<Series, readonly number[]> = {
-  string: Array.from({ length: PARTIALS }, (_, i) => i + 1),
-  odd: Array.from({ length: PARTIALS }, (_, i) => 2 * i + 1),
+  string: Array.from({ length: TONES }, (_, i) => i + 1),
+  odd: Array.from({ length: TONES }, (_, i) => 2 * i + 1),
   // Transverse modes of a uniform free bar.
   bar: [1, 2.7565, 5.4039, 8.933, 13.344, 18.638],
 };
@@ -98,6 +112,7 @@ export function toEngine(p: SoundParams, anchor: number): Partial<Params> {
     attack: p.attack, decay: p.decay < 0.1 ? 0 : p.decay, release: p.release, width: p.width, level: p.level,
     beat: p.beat, motion: p.motion, pull: p.pull, reach: p.reach, leash: p.reach + 10, focus: p.glow, listen: p.hears,
     company: p.company, companyLevel: p.companyLevel, spacing: 1 + p.follow * (s - 1), anchor,
+    even: 1, terrain: p.terrain, orbit: p.orbit, past: p.past, folds: p.folds, lean: p.lean, drift: p.drift, ground: p.ground,
   };
 }
 

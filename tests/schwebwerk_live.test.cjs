@@ -76,7 +76,45 @@ test('a repeated strike keeps the place the voice has found, and gates close by 
 });
 test('particles stay within their share of voices and give way to the hands',()=>{
  const e=new E.Engine(48000);for(let i=0;i<30;i++)e.noteOn(100+i,300+40*i,.5,2,.2);assert.equal(e.view().filter(v=>v.hand===2).length,6);
- for(let i=0;i<16;i++)e.noteOn(i+1,100+30*i,.5,1);assert.equal(e.view().filter(v=>v.hand===1).length,16);
+ for(let i=0;i<20;i++)e.noteOn(i+1,100+30*i,.5,1);play(e,.05);assert.equal(e.view().filter(v=>v.hand===1).length,20);
+});
+// Third difference against its own surroundings: finds steps in the waveform, not bright sounds.
+const clicks=x=>{const d=i=>Math.abs(x[i]-3*x[i-1]+3*x[i-2]-x[i-3]);let n=0;for(let i=1440;i<x.length;i++){if(d(i)<6e-4)continue;let m=0,before=0;for(let j=i-480;j<i-40;j+=3){m=Math.max(m,d(j));before=Math.max(before,Math.abs(x[j-480]))}
+ if(before>1e-3&&d(i)>5*m+6e-4){n++;i+=480}}return n}; // a note that rises out of silence is not a step
+const tape=(e,seconds,events)=>{const o=Array.from({length:6},()=>new Float32Array(seconds*48000));let k=0;for(let i=0;i<o[0].length;i+=128){while(k<events.length&&events[k][0]*48000<=i)events[k++][1](e);e.renderHands(o,i,i+128)}return o};
+test('no clicks: lower notes joining and leaving, more notes than voices, Hold patterns, particles, pointer steps, sound changes',()=>{
+ const R=room(),on=(t,id,hz,h=1,g=0)=>[t,e=>e.noteOn(id,hz,.8,h,g)],off=(t,id)=>[t,e=>e.noteOff(id)],row=(n,f)=>Array.from({length:n},(_,i)=>f(i)).flat().sort((a,b)=>a[0]-b[0]);
+ const cases={lower:[on(.1,1,330),on(1,2,147),off(1.8,2)],
+  stealing:row(26,i=>[on(.1+i*.12,i+1,150*2**(i/9)),off(.2+i*.12,i+1)]),
+  hold:row(20,i=>[on(.1+i*.14,1,[110,147,110,82,123][i%5],1,.1)]),
+  particles:row(24,i=>[on(.1+i*.12,i+1,200*2**((i*5%12)/6),2,.22)]),
+  pointer:[on(.1,1,220,0),...row(60,i=>[[.6+i/60,e=>e.bend(1,220*2**(i/60))]])],
+  editor:[on(.1,1,220),on(.1,2,277),[1,e=>e.set(world(R,'Gahjer Fold'),1)],[2,e=>e.set({level:.3,width:0},1)]]};
+ for(const sound of ['Stretched World','Gahjer World'])for(const name of Object.keys(cases)){
+  const e=new E.Engine(48000);for(let h=0;h<3;h++)e.set(world(R,sound),h);e.setGround([110,147,196,262,330,440]);
+  for(const x of tape(e,4,[...cases[name]]))assert.equal(clicks(x),0,sound+': '+name)}
+});
+test('the limiter holds the peak without bending the waveform, and one hand does not push another down',()=>{
+ const R=room(),loud=n=>{const e=new E.Engine(48000);for(let h=0;h<3;h++)e.set({...world(R,'Still Water'),level:1.5,ears:false,focus:0},h);
+  e.noteOn(99,300,.5,2);for(let i=0;i<n;i++)e.noteOn(i+1,150*2**(i/7),1.2,1);return tape(e,3,[])};
+ const a=loud(0),b=loud(12);let peak=0,diff=0;for(let i=0;i<a[4].length;i++){peak=Math.max(peak,Math.abs(b[2][i]));if(i>96000)diff=Math.max(diff,Math.abs(Math.abs(a[4][i])-Math.abs(b[4][i])))}
+ assert.ok(peak>.8&&peak<=.891,'peak '+peak);assert.equal(clicks(b[2]),0);
+ let p0=0,p1=0;for(let i=48000;i<a[4].length;i++){p0+=a[4][i]**2+a[5][i]**2;p1+=b[4][i]**2+b[5][i]**2}near(10*Math.log10(p1/p0),0,.5,'particles keep their level, dB');
+});
+test('low and high notes are heard about equally loud',()=>{
+ const R=room(),ear=f=>{const q=f*f;return 1.2589*148693636*q*q/((q+424.36)*Math.sqrt((q+11599.29)*(q+544496.41))*(q+148693636))};
+ for(const name of ['Stretched World','Gahjer World']){const L=[74,110,165,247,370].map(hz=>{const e=new E.Engine(48000);e.set({...world(R,name),company:0},1);e.setGround([110,147,196,262,330,440]);e.noteOn(1,hz,.8,1);play(e,.3);
+   const v=e.voices.find(v=>!v.quiet);let s=0;v.fp.forEach((f,k)=>{if(f)s+=(v.amp[k]*ear(f))**2});return 10*Math.log10(s)});
+  assert.ok(Math.max(...L)-Math.min(...L)<6,name+': '+L.map(x=>x.toFixed(1)))}
+});
+test('Gahjer: the colour of a note comes from the tuning and from what was played before',()=>{
+ const R=room(),shape=(ground,melody)=>{const e=new E.Engine(48000);e.set(world(R,'Gahjer World'),1);e.setGround(ground);
+  if(melody)for(let i=0;i<8;i++){e.noteOn(50+i,147*2**([0,4,7,2,9,5,11,3][i]/12),.7,1,.15);play(e,.2)}
+  e.noteOn(1,196,.7,1);play(e,.8);const v=e.voices.find(v=>v.id===1&&!v.company),n=Math.hypot(...v.mid0);return {c:Array.from(v.mid0,x=>x/n),cents:v.cents}};
+ const apart=(a,b)=>Math.hypot(...a.c.map((x,i)=>x-b.c[i])),edo=n=>Array.from({length:4*n},(_,i)=>55*2**(i/n)),plain=shape([],false);
+ assert.ok(apart(plain,shape([],false))<1e-9,'same situation, same colour');
+ assert.ok(apart(plain,shape(edo(5),false))>.15,'tuning');assert.ok(apart(shape(edo(5),false),shape(edo(12),false))>.15,'another tuning');assert.ok(apart(plain,shape([],true))>.15,'melody');
+ for(const hz of [90,196,350]){const e=new E.Engine(48000);e.set(world(R,'Gahjer World'),1);e.setGround(edo(12));e.noteOn(1,hz,.7,1);play(e,3);const c=e.view().find(v=>v.company);near(1200*Math.log2(c.home/hz)+c.cents,1284.5,3,'the second voice still finds its place')}
 });
 test('random play on all hands stays finite and below full scale',()=>{
  const R=room(),names=R.sw.FACTORY_NAMES;let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647,e=new E.Engine(48000);

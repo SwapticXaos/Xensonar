@@ -19,6 +19,7 @@ const CSS = `
 .xsw-pick select{grid-column:1/-1}.xsw-pick input{grid-column:1/-3;min-width:0;width:100%}
 .xsw-pick p{margin:0;color:#a895c6}.xsw-pick .wide{grid-column:1/-1}
 .xsw canvas{display:block;width:100%;height:118px;background:#08060f;border-block:1px solid #382a55}
+.xsw canvas+canvas{height:104px;border-top:0}.xsw canvas[hidden]{display:none}
 .xsw-body{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#57417f transparent;padding:2px 12px 12px}
 .xsw h3{margin:11px 0 4px;font-size:11px;font-weight:600;color:#c9a6ff}
 .xsw-row{display:grid;grid-template-columns:78px 1fr 74px;align-items:center;gap:8px;min-height:24px}
@@ -38,6 +39,8 @@ export interface Hooks { listChanged(): void }
 let hooks: Hooks = { listChanged() {} };
 export const connect = (h: Hooks) => { hooks = h; };
 
+/** What sounded in the last seconds: the landscape the voices circle in. */
+const trail: { t: number; f: number; level: number; hand: number }[] = [];
 let root: HTMLElement | null = null, open: Opened | null = null, frame = 0, views: VoiceView[] = [], asking = false, place: { x: number; y: number } | null = null;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { aria?: Record<string, string> } = {}, ...kids: (Node | string)[]) {
@@ -62,14 +65,14 @@ export function toggle(lane: host.Lane, id: string, choose: (id: string) => void
     });
     document.body.append(root);
     if (place) moveTo(place.x, place.y);
-    host.watch((v) => { views = v; frame ||= requestAnimationFrame(draw); });
+    host.watch((v) => { views = v; remember(v); frame ||= requestAnimationFrame(draw); });
   }
   asking = false;
   build();
 }
 export function close() {
   host.watch(null);
-  root?.remove(); root = null; open = null; views = [];
+  root?.remove(); root = null; open = null; views = []; trail.length = 0;
 }
 /** A lane chose another sound: an open editor of that lane goes along, or closes when the lane left this synth. */
 export function laneChanged(lane: host.Lane, id: string | null) {
@@ -180,21 +183,67 @@ function build() {
       }
     }
   }
-  const canvas = r.querySelector('canvas') ?? el('canvas', { aria: { role: 'img', 'aria-label': 'Where each voice was played and where it settled' } });
-  r.replaceChildren(head, pick, canvas, body);
+  const land = r.querySelector<HTMLCanvasElement>('canvas.land') ?? el('canvas', { className: 'land', title: 'The landscape: what was played, and the lines of the tuning. Each voice circles its own place in it; what it crosses becomes its colour.', aria: { role: 'img', 'aria-label': 'Landscape of what was played, with the orbits of the sounding voices' } });
+  notes.push(() => { land.hidden = params.terrain < 0.005; });
+  const canvas = r.querySelector<HTMLCanvasElement>('canvas:not(.land)') ?? el('canvas', { aria: { role: 'img', 'aria-label': 'Where each voice was played and where it settled' } });
+  r.replaceChildren(head, pick, canvas, land, body);
   body.scrollTop = scroll;
   update(); draw();
+}
+
+function paper(which: string) {
+  const canvas = root?.querySelector<HTMLCanvasElement>(which), g = canvas?.getContext('2d');
+  if (!canvas || !g || canvas.hidden) return null;
+  const ratio = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) { canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio); }
+  g.setTransform(ratio, 0, 0, ratio, 0, 0);
+  g.clearRect(0, 0, w, h);
+  return { g, w, h };
+}
+const sounding = (v: VoiceView) => v.home * 2 ** (v.cents / 1200);
+function remember(list: VoiceView[]) {
+  const t = performance.now() / 1000;
+  for (const v of list) if (v.level > 0.02) trail.push({ t, f: sounding(v), level: v.level, hand: v.hand });
+  let old = 0;
+  while (old < trail.length && trail[old].t < t - 7) old++;
+  if (old) trail.splice(0, old);
+}
+/** Now is on the right. Traces fade in brightness with their level; the curves are the paths the loudest voices read. */
+function drawLand() {
+  const p = paper('canvas.land'), q = open && sounds.current(open.id)?.params;
+  if (!p || !q) return;
+  const { g, w, h } = p, now = performance.now() / 1000, seconds = Math.max(1.5, 2.2 * q.past), octave = Math.log2;
+  const voices = views.filter((v) => v.level > 0.05).sort((a, b) => Number(a.company) - Number(b.company) || b.level - a.level).slice(0, 4);
+  let low = octave(82), high = octave(660);
+  for (const v of voices) { const c = octave(sounding(v)) - (q.lean * q.orbit) / 12; low = Math.min(low, c - q.orbit / 12); high = Math.max(high, c + q.orbit / 12); }
+  low = Math.max(low, octave(20)); high = Math.min(high, octave(5000));
+  const X = (age: number) => w - 6 - (age / seconds) * (w - 12), Y = (o: number) => h - 5 - ((o - low) / (high - low)) * (h - 10);
+  g.fillStyle = `rgba(150,125,205,${0.1 + 0.45 * q.ground})`;
+  for (const f of host.lines()) g.fillRect(6, Y(octave(f)), w - 12, 0.75);
+  for (const s of trail) {
+    const age = now - s.t;
+    if (age > seconds) continue;
+    g.globalAlpha = 0.15 + 0.75 * Math.min(1, s.level); g.fillStyle = COLORS[s.hand];
+    const x = X(age);
+    g.fillRect(x, Y(octave(s.f)) - 1.25, Math.min(w - 6 - x, (0.034 / seconds) * w), 2.5);
+  }
+  g.globalAlpha = 0.85; g.lineWidth = 1.2; g.strokeStyle = '#f0e8ff';
+  for (const v of voices) {
+    const c = octave(sounding(v)) - (q.lean * q.orbit) / 12, turn = 2 * Math.PI * q.drift * 0.35 * v.age;
+    g.beginPath();
+    for (let i = 0; i <= 160; i++) { const a = (2 * Math.PI * i) / 160; g.lineTo(X(q.past * (1 - Math.cos(a))), Y(c + (q.orbit / 12) * Math.sin(Math.round(q.folds) * a + turn))); }
+    g.stroke(); g.globalAlpha = 0.4;
+  }
+  g.globalAlpha = 1;
 }
 
 /** One line per voice: the centre is the pitch that was played, the dot is where the voice went. The dot swells with the beat it hears. */
 function draw() {
   frame = 0;
-  const canvas = root?.querySelector('canvas'), g = canvas?.getContext('2d');
-  if (!canvas || !g || !open) return;
-  const ratio = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
-  if (canvas.width !== Math.round(w * ratio)) { canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio); }
-  g.setTransform(ratio, 0, 0, ratio, 0, 0);
-  g.clearRect(0, 0, w, h);
+  drawLand();
+  const p = paper('canvas:not(.land)');
+  if (!p || !open) return;
+  const { g, w, h } = p;
   g.font = '10px system-ui, sans-serif'; g.textBaseline = 'middle';
   const list = views.filter((v) => v.level > 0.01).sort((a, b) => b.home - a.home).slice(0, 8);
   if (!list.length) {

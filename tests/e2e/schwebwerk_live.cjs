@@ -8,7 +8,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
  p.setDefaultTimeout(8000);p.on('pageerror',e=>errors.push(e.message));
  await p.addInitScript(()=>{const S=window.__sw={msgs:[],views:[],taps:[]},O=window.AudioWorkletNode,connect=AudioNode.prototype.connect;
   window.AudioWorkletNode=class extends O{constructor(c,n,o){super(c,n,o);if(n!=='xen-schwebwerk-v1')return;S.node=this;S.taps=[0,1,2].map(h=>{const a=c.createAnalyser();a.fftSize=8192;connect.call(this,a,h);return a});
-   const post=this.port.postMessage.bind(this.port);this.port.postMessage=m=>{S.msgs.push(m);post(m)};this.port.addEventListener('message',e=>S.views=e.data)}};
+   const post=this.port.postMessage.bind(this.port);this.port.postMessage=m=>{S.msgs.push(m);if(m.t==='ground')S.ground=m.lines.length;post(m)};this.port.addEventListener('message',e=>S.views=e.data)}};
   S.level=()=>S.taps.map(a=>{const x=new Float32Array(a.fftSize);a.getFloatTimeDomainData(x);return Math.max(...x.map(Math.abs))})});
  const E=code=>p.evaluate(c=>window.__xenProbe.draw.evalInBundle(c),code),status=()=>E('JSON.stringify(__XenSchwebwerk.loaded()?.host.status()??null)').then(JSON.parse);
  const chunk=()=>p.evaluate(()=>window.__XenLazyLoader.status().chunks.schwebwerk),msgs=t=>p.evaluate(t=>window.__sw.msgs.filter(m=>m.t===t),t),clear=()=>p.evaluate(()=>{window.__sw.msgs.length=0});
@@ -52,6 +52,16 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
  await clear();const sl=await p.getByLabel('Stretch',{exact:true}).boundingBox();await p.mouse.move(sl.x+sl.width*.5,sl.y+sl.height/2);await p.mouse.down();await p.mouse.move(sl.x+sl.width*.75,sl.y+sl.height/2,{steps:8});await p.mouse.up();
  await p.waitForTimeout(150);const set=(await until('set',async()=>(await msgs('set')).at(-1)));assert.ok(set.params.spectrum[1]>2.1);assert.ok(!(await msgs('off')).some(x=>x.id===on.id),'the held key goes on while the slider moves');
  await p.keyboard.up('KeyA');await until('key off',async()=>(await msgs('off')).some(x=>x.id===on.id));
+ // Gahjer: the landscape knows the grid, its picture appears, playing with several voices works
+ assert.ok((await p.evaluate(()=>window.__sw.ground))>5,'the lines of the grid reached the audio thread');
+ assert.equal(await panel.locator('canvas.land').isVisible(),false,'no landscape for a sound without terrain');
+ await panel.getByLabel('Sound',{exact:true}).selectOption({label:'Gahjer World'});await panel.locator('canvas.land').waitFor();
+ for(const k of ['KeyA','KeyD','KeyG','KeyF']){await p.keyboard.down(k);await p.waitForTimeout(260);await p.keyboard.up(k)}
+ await p.keyboard.down('KeyS');await p.mouse.move(...at(.35,.35));await p.mouse.down();for(let i=1;i<=10;i++){await p.mouse.move(...at(.35+.01*i,.35-.012*i));await p.waitForTimeout(40)}await p.waitForTimeout(300);
+ assert.ok(await p.evaluate(()=>{const c=document.querySelector('.xsw canvas.land'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>120)n++;return n>300}),'the landscape shows traces and orbits');
+ level=await p.evaluate(()=>window.__sw.level());assert.ok(level[0]>.01&&level[1]>.01,'both hands sound with Gahjer: '+level);
+ if(shots)await p.screenshot({path:path.join(shots,'editor_gahjer.png')});
+ await p.mouse.up();await p.keyboard.up('KeyS');
  // letters typed into the name do not play
  await panel.getByRole('button',{name:'Save as…'}).click();await clear();await p.getByLabel('Name of the new sound').fill('');await p.keyboard.type('asdf');
  assert.equal((await msgs('on')).length,0,'typing a name plays nothing');await p.keyboard.press('Enter');await p.waitForTimeout(300);
@@ -60,7 +70,8 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
  await panel.getByLabel('Reach').focus();await p.keyboard.press('Escape');await until('editor closed',async()=>!(await panel.count()));
  // Hold pattern: pulses strike the same voice
  await E(`__xenProbe.bridge.patch({thunderKeyboardEnabled:true})`);await p.waitForTimeout(200);await clear();await p.keyboard.down('KeyD');await p.waitForTimeout(1500);await p.keyboard.up('KeyD');
- const pulses=(await msgs('on')).filter(x=>x.hand===1);assert.ok(pulses.length>=3&&new Set(pulses.map(x=>x.id)).size===1&&pulses[0].gate>0,'Hold pulses strike one voice again: '+JSON.stringify(pulses.map(x=>[x.id,x.gate])));
+ const pulses=(await msgs('on')).filter(x=>x.hand===1);const ids=new Map();for(const x of pulses){const k=x.hz.toFixed(2);ids.set(k,(ids.get(k)||new Set()).add(x.id))}
+ assert.ok(pulses.length>=3&&pulses[0].gate>0&&[...ids.values()].every(x=>x.size===1)&&new Set([...ids.values()].map(x=>[...x][0])).size===ids.size,'Hold: every pitch of the pattern has its own voice and strikes it again: '+JSON.stringify(pulses.map(x=>[x.id,x.gate])));
  // power off, reload
  await p.keyboard.down('KeyF');await p.waitForTimeout(200);await p.getByRole('button',{name:'Power'}).first().click();await p.waitForTimeout(400);assert.equal((await status()).node,false,'power off removes the node');await p.keyboard.up('KeyF');
  await p.waitForTimeout(1200);await p.reload();await p.waitForTimeout(2500);assert.equal(await chunk(),false,'after a reload nothing is loaded until audio runs');await power();

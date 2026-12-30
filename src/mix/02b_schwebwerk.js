@@ -4,7 +4,7 @@
    FACTORY_NAMES must equal the chunk's factory sounds; tests/schwebwerk_live.test.cjs checks that. */
 const __XenSchwebwerk=(()=>{
  const PREFIX='schwebwerk:',KEY='xensonar.schwebwerk.sounds.v1';
- const FACTORY_NAMES=['Stretched World','Stretched Grid','Stretched Tide','Narrow World','Breathing Bars','Hollow Drift','Still Water'];
+ const FACTORY_NAMES=['Stretched World','Gahjer World','Gahjer Canyon','Gahjer Needle','Gahjer Fold','Stretched Grid','Stretched Tide','Narrow World','Breathing Bars','Hollow Drift','Still Water'];
  let chunk=null,bound=null,raw=null,cache=[],readAt=0;
  function load(){if(chunk)return chunk;chunk=__xenLoadChunk('schwebwerk');chunk.host.bindCursor(bound);chunk.editor.connect({listChanged(){cache=[];__XenSynthRegistry.changed()}});return chunk}
  const entry=(id,name,kind)=>({value:PREFIX+id,label:name,hint:'Schwebwerk · '+kind+' · the voices tune by listening',originLabel:'Schwebwerk'});
