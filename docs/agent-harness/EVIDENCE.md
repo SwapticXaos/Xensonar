@@ -156,5 +156,32 @@ Phase IV audited the entire Spectral Forge subsystem (`139` files, `49,949` line
 - **18/18** core Forge/Donor/Worker/TS-Parity Node suites PASSED (`100%`), including `dual_donor_aligned.test.cjs` (`10/10`, `26.2 s`), `forge_emilia_carrier_worker.test.cjs` (`3/3`, `37.6 s`), and `forge_pink_transfer.test.cjs` (`8/8`, `505 ms` — currently missing from `GREEN_NODE_TESTS.txt`).
 - **Key Structural Discoveries:** Inverted Dual Donor dependency (`__F35636DualDSP` in `forge-engines` requires registration from `js-019-xen-room-lab`), 23-file hand-split CommonJS `module_bundle/` with `.toString()` micro-loader, retained `original/` DSP serialized alongside `revised/` in `__F352WorkerScript()`, 5 separate Blob Worker spawners, and the already-existing lazy global `__SpectralForgeF35` super-facade.
 
+---
 
+## 9. Phase V Addendum — Narrative Architecture Transfer (*Operation: Improvement* → XenSonar)
+
+Phase V analyzed the attached 63-page German manuscript *Operation: Improvement* (`public/assets/aistudio/Operation_Improvement_edit_2025__HS_GP___slk_39261adb.pdf`, Episodes 1–47) for transferable systems philosophies, architectural heuristics, and explicit analogy boundaries relative to XenSonar, strictly inside `docs/agent-harness/` with zero runtime mutations:
+
+1. **`docs/agent-harness/NARRATIVE_ARCHITECTURE_TRANSFER.md`** — Standalone Erkenntnispapier extracting **10** textually cited structural patterns (`pattern.oi.01_second_layer_decoder` .. `pattern.oi.10_diegetic_spiral_and_eiter_to_honig`), mapping 9 novel archetypes to XenSonar engineering roles, proposing **3** bounded design heuristics (`exp.oi01`–`exp.oi03`, `[PROPOSED — NOT IMPLEMENTED]`), and applying Episode 34's own anti-circularity fact-check rule (*Footnote 1*) to define explicit analogy limits and non-transferable anti-patterns.
+2. **`docs/agent-harness/narrative_transfer.json`** — Machine-readable companion linking all 10 narrative patterns (`sourceEpisodes`, `pdfPages`, verbatim `sourceQuote`, `analogyLimit`) exclusively to verified binding and experiment IDs across `bindings.json`, `native_audit.json`, and `forge_audit.json`.
+3. **`docs/agent-harness/narrative-ts/`** — Standalone, strictly typed (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `erasableSyntaxOnly`) executable TypeScript refactoring of the novel's narrative cosmos (`tsconfig.json`, `units.ts`, `zones.ts`, `identities.ts`, `protocols.ts`, `bookGraph.ts`, `index.ts`, `narrative_world.test.ts`), verified via `tsc --noEmit` and `node --test`.
+
+### Phase V Epistemic & Cross-Reference Validation
+- **Source Grounding:** 10/10 patterns cite exact Episode numbers, PDF pages (`1..63`), and verbatim excerpts from the attached manuscript.
+- **Codebase Cross-Linking:** 100% of `linkedBindings` and `linkedExperiments` resolve against verified IDs in Phases II–IV (`bindings.json`, `native_audit.json`, `forge_audit.json`) plus Phase V's `proposedDesignExperiments` (all flagged `implemented: false`).
+- **Strict Conflict-Free Isolation:** Zero edits outside `docs/agent-harness/`; `index.html` SHA-256 unchanged and `node tools/build.cjs --check` exit code `0`.
+
+---
+
+## 10. Phase VI Addendum — Desktop Edition, Ubuntu App Center Snap & Hidden Bugs Deep Audit
+
+Phase VI audited the XenSonar Desktop stack (Electron `45.8.2` shell, `preload.js`, `library_vault.js`, `updater_core.js`, `launcher.sh`, `desktop_bridge.js`, C++20 JUCE Studio Engine `Main.cpp`/`AudioEngine.cpp`/`LocalServer.cpp`/`LinuxIntegration.cpp`/`WebStreamProcessor.cpp`, `CMakeLists.txt`, Linux `.deb` `postinst`/`install.sh`, Windows `xensonar.iss`, `server.js`), the Ubuntu App Center Snap stack (`snap/snapcraft.yaml`, `native/desktop/packaging/snap/*`, `tools/snap/*`, `.github/workflows/ubuntu-snap*.yml`, `.github/workflows/desktop.yml`), and their web-side consumers (`src/package_station/03_desktop_library_sync.js`, `src/forge/editor/07b_preview_controls_and_panels.js`), strictly inside `docs/agent-harness/` with zero runtime mutations:
+
+1. **`docs/agent-harness/DESKTOP_SNAP_DEEP_AUDIT.md`** — Standalone empirical Erkenntnispapier documenting **12** verified hidden bugs (`bug.ds.*`, led by 1 critical empirically reproduced folder-switch data-loss bug and 4 high-severity MIDI/IPC/security bugs) and **8** structural build-and-packaging elegance proposals (`opt.ds.*`, `[PROPOSED — NOT IMPLEMENTED]`) for Desktop and Snap.
+2. **`docs/agent-harness/desktop_snap_audit.json`** — Machine-readable inventory of all 12 verified bugs, 8 build/packaging optimizations (`implemented: false`), exact `file:line:symbol` evidence pointers, and live check outputs.
+
+### Phase VI Live Verification & Reproduction Record (2026-12-29)
+- **Empirical Reproduction (`bug.ds.library_manifest_stale_cache`):** Isolated `os.tmpdir()` Node probe against real `native/desktop/electron/library_vault.js` confirmed that switching `dirA -> dirB` skips 100% of existing items (`rootMissing: true`, `step2_skippedExistingItems: ['db:s:1', 'db:s:2']`), writing one new item overwrites `manifest.libraryDir` to `dirB`, and next-boot `detectExternalChanges` returns `rootMissing: false`, `externallyDeleted: ['db:s:1', 'db:s:2']` — triggering automatic deletion in `03_desktop_library_sync.js:315`.
+- **Live Test Suites:** `108/112` tests passed across 16 Desktop/Snap suites (`64/67` core + `44/45` extended); **1** active repo regression confirmed on `main` (`tests/desktop_updater_playhead_audio_hardening.test.cjs:63` vs `07b_preview_controls_and_panels.js:1870-1882`); **3** failures isolated as sandbox-only environment artifacts (`jq` absent for `snap_source_provenance.test.cjs:23`; `+x` stripped on `postinst` and `install.sh`).
+- **Strict Conflict-Free Isolation:** Zero edits outside `docs/agent-harness/`; `index.html` SHA-256 unchanged (`a6e3abf0afe23f4dbb3774ad1b50b099efffe405f2b21159a2ae6a8cd1bcca09`) and `node tools/build.cjs --check` exit code `0`.
 

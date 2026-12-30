@@ -1,0 +1,270 @@
+{
+  "schema_version": "1.0.0",
+  "phase": "VI",
+  "generated_at": "2026-12-29T17:48:00-08:00",
+  "scope": "Read-only empirical audit of XenSonar Desktop (Electron 45.8.2 + C++20 JUCE Studio Engine), Ubuntu App Center Snap packaging, CI release pipelines, and Library Vault / Bridge runtime contracts.",
+  "index_html_sha256": "a6e3abf0afe23f4dbb3774ad1b50b099efffe405f2b21159a2ae6a8cd1bcca09",
+  "verified_bugs": [
+    {
+      "id": "bug.ds.library_manifest_stale_cache",
+      "severity": "critical",
+      "category": "data-loss",
+      "status": "verified_and_reproduced",
+      "title": "Stale cachedLibraryManifest across xenLibraryChooseDir causes silent skipping and subsequent reboot mass-deletion of managed IndexedDB items",
+      "evidence": [
+        { "file": "native/desktop/electron/main.js", "lines": "1343-1366", "symbol": "xenLibraryChooseDir" },
+        { "file": "native/desktop/electron/main.js", "lines": "1469-1486", "symbol": "cachedLibraryManifest / getLibraryManifest" },
+        { "file": "native/desktop/electron/library_vault.js", "lines": "281-321", "symbol": "detectExternalChanges" },
+        { "file": "native/desktop/electron/library_vault.js", "lines": "368", "symbol": "writeVaultItem" },
+        { "file": "native/desktop/electron/library_vault.js", "lines": "441", "symbol": "commitStreamItem" },
+        { "file": "src/package_station/03_desktop_library_sync.js", "lines": "246-255", "symbol": "chooseFolder" },
+        { "file": "src/package_station/03_desktop_library_sync.js", "lines": "299-347", "symbol": "runSync" },
+        { "file": "src/package_station/03_desktop_library_sync.js", "lines": "450-457", "symbol": "startInitial (boot reconcileExternal)" }
+      ],
+      "reproduction_summary": "Live Node probe against library_vault.js confirmed: after switching dirA -> dirB, detectExternalChanges returns rootMissing=true and 100% of existing items are skipped (step2_skippedExistingItems=['db:s:1','db:s:2']); writing one new item rewrites manifest.libraryDir to dirB; next boot returns rootMissing=false and externallyDeleted=['db:s:1','db:s:2'], triggering unprompted ownerActions.remove() in 03_desktop_library_sync.js:315."
+    },
+    {
+      "id": "bug.ds.no_usb_midi_hotplug",
+      "severity": "high",
+      "category": "musician-workflow",
+      "status": "verified",
+      "title": "USB MIDI devices connected after app launch are never detected on Desktop or Snap",
+      "evidence": [
+        { "file": "native/desktop/Source/Main.cpp", "lines": "412-435", "symbol": "EngineSidecarBridge::EngineSidecarBridge" },
+        { "file": "native/desktop/Resources/desktop_bridge.js", "lines": "697-739", "symbol": "navigator.requestMIDIAccess" }
+      ],
+      "reproduction_summary": "Main.cpp:412 enumerates juce::MidiInput::getAvailableDevices() only once in the constructor and desktop_bridge.js:728-729 never dispatches MIDIAccess.onstatechange."
+    },
+    {
+      "id": "bug.ds.rpc_queue_head_of_line_blocking",
+      "severity": "high",
+      "category": "realtime-audio-midi",
+      "status": "verified",
+      "title": "Single-flight RPC queue and all-or-nothing realtime batching cause HOL blocking, MessageManager demotion, and silent undefined failures",
+      "evidence": [
+        { "file": "native/desktop/electron/preload.js", "lines": "78-249", "symbol": "pendingRpcQueue / rpcFlushInFlight / flushPendingRpcs / sendRpcSlice" },
+        { "file": "native/desktop/Source/Main.cpp", "lines": "588", "symbol": "tryDispatchRealtimeRpc" },
+        { "file": "native/desktop/Source/Main.cpp", "lines": "658-690", "symbol": "duplicate xenRackMidi/xenRackMpe branches" },
+        { "file": "native/desktop/Source/Main.cpp", "lines": "1057-1155", "symbol": "/__xen_rpc_batch" }
+      ],
+      "reproduction_summary": "One slow RPC blocks live xenRackMpe packets behind rpcFlushInFlight; any non-realtime RPC in a 2ms slice clears allRealtime on the C++ side and demotes MIDI notes to the GTK Message Thread; network/truncation errors resolve to undefined."
+    },
+    {
+      "id": "bug.ds.wildcard_permission_auto_grant",
+      "severity": "high",
+      "category": "security-hardening",
+      "status": "verified",
+      "title": "configurePersistentStoragePermission unconditionally grants every Chromium permission via fallthrough",
+      "evidence": [
+        { "file": "native/desktop/electron/main.js", "lines": "1488-1505", "symbol": "configurePersistentStoragePermission" }
+      ],
+      "reproduction_summary": "Both setPermissionRequestHandler (line 1496) and setPermissionCheckHandler (line 1501) fall through to true for all permissions instead of denying non-allowlisted requests."
+    },
+    {
+      "id": "bug.ds.renderer_no_isolation_eval",
+      "severity": "high",
+      "category": "security-hardening",
+      "status": "verified",
+      "title": "Electron BrowserWindow disables contextIsolation/sandbox, evaluates bridge via eval(), and exposes raw filesystem/engine IPC globals",
+      "evidence": [
+        { "file": "native/desktop/electron/main.js", "lines": "1015-1022", "symbol": "createWindow" },
+        { "file": "native/desktop/electron/preload.js", "lines": "289-294", "symbol": "(0, eval)(bootstrap.bridgeSource)" },
+        { "file": "native/desktop/Resources/desktop_bridge.js", "lines": "746", "symbol": "window.__xenDesktopToken" }
+      ],
+      "reproduction_summary": "Renderer shares main JS context with raw ipcRenderer.invoke vault/updater/external-URL wrappers and the engine auth token."
+    },
+    {
+      "id": "bug.ds.engine_embeds_gstreamer_binary",
+      "severity": "medium-high",
+      "category": "build-hygiene",
+      "status": "verified",
+      "title": "Headless XenSonar-Engine links XenSonarWeb and accidentally embeds unused libgstxensonarsink.so into DEB, tarball, and Snap",
+      "evidence": [
+        { "file": "native/desktop/CMakeLists.txt", "lines": "112-144", "symbol": "XenSonarWeb / XEN_EXTRA_BINARY_DATA" },
+        { "file": "native/desktop/CMakeLists.txt", "lines": "182-234", "symbol": "XenSonarEngine" }
+      ],
+      "reproduction_summary": "XenSonarEngine compiles with XEN_HAVE_GST_SINK=0 yet links XenSonarWeb (line 224) which packs libgstxensonarsink.so on Linux."
+    },
+    {
+      "id": "bug.ds.snap_audio_confinement_and_wayland_contradiction",
+      "severity": "medium-high",
+      "category": "snap-packaging",
+      "status": "verified",
+      "title": "Snap double-wrapper runs redundant per-launch ldd scans, forces XWayland despite Wayland drag support, stages libjack without JACK/ALSA plugs, and omits native engine audio tests",
+      "evidence": [
+        { "file": "snap/snapcraft.yaml", "lines": "28-35", "symbol": "apps.xensonar.plugs" },
+        { "file": "snap/snapcraft.yaml", "lines": "52", "symbol": "libjack-jackd2-0" },
+        { "file": "snap/snapcraft.yaml", "lines": "92-100", "symbol": "parts.cleanup" },
+        { "file": "native/desktop/packaging/snap/launch.sh", "lines": "8-30", "symbol": "launch.sh" },
+        { "file": "native/desktop/packaging/snap/stage-deb.sh", "lines": "60-62", "symbol": "chrome-sandbox strip" },
+        { "file": "native/desktop/electron/launcher.sh", "lines": "65-90", "symbol": "ldd preflight" },
+        { "file": "native/desktop/electron/launcher.sh", "lines": "145-178", "symbol": "ELAPSED < 3 GPU relaunch" },
+        { "file": "native/desktop/electron/main.js", "lines": "77-82", "symbol": "ozone-platform vs WaylandWindowDecorations" },
+        { "file": "tools/snap/snap-playback.js", "lines": "1-61", "symbol": "Chromium-only Web Audio playback check" }
+      ],
+      "reproduction_summary": "Snap invokes launch.sh -> launcher.sh (running ldd on electron and XenSonar-Engine every boot), forces X11 while passing WaylandWindowDecorations, omits alsa/jack1 plugs while staging libjack, and never verifies XenSonar-Engine audio output in CI."
+    },
+    {
+      "id": "bug.ds.config_dir_collision_and_partial_rollback",
+      "severity": "medium",
+      "category": "state-hygiene",
+      "status": "verified",
+      "title": "Chromium profile collides with shell prefs and JUCE XML in ~/.config/XenSonar; launcher fallback rollback leaves web/engine/VERSION skewed",
+      "evidence": [
+        { "file": "native/desktop/electron/main.js", "lines": "56", "symbol": "app.setName" },
+        { "file": "native/desktop/electron/main.js", "lines": "85", "symbol": "configDir" },
+        { "file": "native/desktop/electron/main.js", "lines": "118-127", "symbol": "saveBufferFrames" },
+        { "file": "native/desktop/electron/main.js", "lines": "440-509", "symbol": "httpsGetBuffer" },
+        { "file": "native/desktop/Source/AudioEngine.cpp", "lines": "86", "symbol": "userApplicationDataDirectory/XenSonar" },
+        { "file": "native/desktop/electron/launcher.sh", "lines": "118-125", "symbol": "app.prev-only rollback" },
+        { "file": "native/desktop/electron/library_vault.js", "lines": "186-195", "symbol": "saveManifest tmp cleanup" },
+        { "file": "native/desktop/electron/library_vault.js", "lines": "357-359", "symbol": "writeVaultItem tmp cleanup" }
+      ],
+      "reproduction_summary": "Electron userData, shell JSON state, and JUCE XML all write to ~/.config/XenSonar; launcher.sh rollback only restores res/app; httpsGetBuffer buffers up to 64 MB in RAM."
+    },
+    {
+      "id": "bug.ds.linux_postinst_root_chown_and_no_flock",
+      "severity": "medium",
+      "category": "linux-packaging",
+      "status": "verified",
+      "title": "DEB postinst runs as root assuming group==username, omits symlink guards, and skips shared .update.lock flock",
+      "evidence": [
+        { "file": "native/desktop/packaging/linux/postinst", "lines": "24-41", "symbol": "postinst" }
+      ],
+      "reproduction_summary": "chown -R $TARGET_USER:$TARGET_USER fails when primary group differs from username; deletes/chowns user-home paths as root without -L checks or flock coordination."
+    },
+    {
+      "id": "bug.ds.desktop_bridge_css_zoom_and_pcm_pool_leak",
+      "severity": "medium",
+      "category": "bridge-runtime",
+      "status": "verified",
+      "title": "CSS style.zoom distorts 2D canvas pointer coordinates; applyRoute leaks AudioWorklet Float32Array ring buffers",
+      "evidence": [
+        { "file": "native/desktop/Resources/desktop_bridge.js", "lines": "179", "symbol": "document.documentElement.style.zoom" },
+        { "file": "native/desktop/Resources/desktop_bridge.js", "lines": "407-416", "symbol": "blobUrlRegistry" },
+        { "file": "native/desktop/Resources/desktop_bridge.js", "lines": "657", "symbol": "applyRoute" },
+        { "file": "native/desktop/Source/Main.cpp", "lines": "1180-1184", "symbol": "/__xen_pcm_push" },
+        { "file": "native/desktop/Source/WebStreamProcessor.cpp", "lines": "22", "symbol": "WebStreamProcessor::streamFor" }
+      ],
+      "reproduction_summary": "CSS zoom skews getBoundingClientRect vs canvas pointer coordinates; applyRoute resets pcmPending.length=0 without calling recycle(ch); /__xen_pcm_push does not assert getSize() % 8 == 0."
+    },
+    {
+      "id": "bug.ds.audio_engine_input_blip_and_cpack_drift",
+      "severity": "low-medium",
+      "category": "engine-and-build",
+      "status": "verified",
+      "title": "Deferred audio wake opens 2 inputs only to close them immediately; CMake CPack still packages obsolete WebKitGTK binary; server.js returns 200 HTML for missing assets",
+      "evidence": [
+        { "file": "native/desktop/Source/AudioEngine.cpp", "lines": "159-180", "symbol": "AudioEngine::ensureAudioDevice" },
+        { "file": "native/desktop/CMakeLists.txt", "lines": "237-261", "symbol": "CPack DEB rules" },
+        { "file": "server.js", "lines": "61-66", "symbol": "SPA catch-all" }
+      ],
+      "reproduction_summary": "initialise(2, 2, ...) opens input channels before lines 172-180 immediately close them; CPack depends on libwebkit2gtk-4.1-0; server.js returns 200 index.html for missing .js/.css/.wasm paths."
+    },
+    {
+      "id": "bug.ds.live_test_drift_forge_preview_ctx",
+      "severity": "low-medium",
+      "category": "test-regression",
+      "status": "verified_failing_live",
+      "title": "Active failing test in desktop_updater_playhead_audio_hardening.test.cjs due to Forge preview AudioContext fallback drift",
+      "evidence": [
+        { "file": "src/forge/editor/07b_preview_controls_and_panels.js", "lines": "1870-1882", "symbol": "ensureCtx fallback" },
+        { "file": "src/app/forge/07_preview_cache_and_controls.js", "lines": "836-852", "symbol": "__xenCreateForgePreviewAudioContext" },
+        { "file": "tests/desktop_updater_playhead_audio_hardening.test.cjs", "lines": "63", "symbol": "Bug 1 assertion" }
+      ],
+      "reproduction_summary": "Live node --test run failed at desktop_updater_playhead_audio_hardening.test.cjs:63 because 07b_preview_controls_and_panels.js:1876 hardcodes latencyHint: 0.15 in its fallback branch."
+    }
+  ],
+  "packaging_and_build_optimizations": [
+    {
+      "id": "opt.ds.cmake_core_obj_and_split_assets",
+      "priority": "P2",
+      "implemented": false,
+      "title": "Extract XenSonarCoreObj, split XenSonarGstSink from XenSonarWeb, default -DXEN_BUILD_WEBKIT_SHELL=OFF",
+      "targets": ["native/desktop/CMakeLists.txt", ".github/workflows/desktop.yml"],
+      "expected_impact": "Eliminates 2x C++ compilation of 6 shared files, removes dead libgstxensonarsink.so from XenSonar-Engine, and stops running 6 WebKitGTK test suites on Electron Linux builds."
+    },
+    {
+      "id": "opt.ds.single_canonical_linux_staging_artifact",
+      "priority": "P2",
+      "implemented": false,
+      "title": "Produce one canonical Linux payload staging archive and stamp DEB, tarball, and Snap in parallel",
+      "targets": [".github/workflows/desktop.yml", "native/desktop/packaging/snap/stage-deb.sh", "snap/snapcraft.yaml"],
+      "expected_impact": "Eliminates .deb unpacking in Snap builds, ~300 MB unversioned duplicate release artifacts, and duplicated ENGINE_ABI_HASH scripts (desktop.yml:140 vs 201)."
+    },
+    {
+      "id": "opt.ds.snap_direct_launcher_and_native_wayland",
+      "priority": "P2",
+      "implemented": false,
+      "title": "Replace Snap double-wrapper with direct bin/xensonar launcher, enable --ozone-platform-hint=auto, and add native XenSonar-Engine audio smoke test",
+      "targets": ["native/desktop/packaging/snap/launch.sh", "snap/snapcraft.yaml", "native/desktop/electron/main.js", "tools/snap/snap-playback.js", ".github/workflows/ubuntu-snap-playback.yml"],
+      "expected_impact": "Removes per-launch ldd overhead on ~200 MB binaries, unlocks crisp Wayland scaling on Ubuntu 24.04, resolves JACK/ALSA confinement ambiguity, and verifies real JUCE audio in Snap CI."
+    },
+    {
+      "id": "opt.ds.event_driven_snap_ci_no_polling",
+      "priority": "P2",
+      "implemented": false,
+      "title": "Replace 55-minute CI busy-polling loop with reusable workflow_call and remove stale bootstrap run ID",
+      "targets": [".github/workflows/desktop.yml", ".github/workflows/ubuntu-snap.yml", "native/desktop/packaging/snap/verify-desktop-source.sh"],
+      "expected_impact": "Eliminates wasted GitHub Actions runner minutes (up to 55 min polling), stale DESKTOP_RUN='50944751843', and jq dependency in verify-desktop-source.sh."
+    },
+    {
+      "id": "opt.ds.dual_lane_rpc_and_midi_hotplug",
+      "priority": "P1",
+      "implemented": false,
+      "title": "Separate unqueued realtime MIDI/MPE RPC lane from control RPC queue and add USB MIDI hot-plug polling",
+      "targets": ["native/desktop/electron/preload.js", "native/desktop/Source/Main.cpp", "native/desktop/Resources/desktop_bridge.js"],
+      "expected_impact": "Guarantees lock-free <5us MIDI dispatch even during plugin scans and detects USB MIDI keyboards plugged in after launch."
+    },
+    {
+      "id": "opt.ds.context_isolation_preload_bridge",
+      "priority": "P1",
+      "implemented": false,
+      "title": "Migrate Electron renderer to contextIsolation:true + sandbox:true, allowlist permissions, and use webFrame.setZoomFactor",
+      "targets": ["native/desktop/electron/main.js", "native/desktop/electron/preload.js", "native/desktop/Resources/desktop_bridge.js"],
+      "expected_impact": "Isolates filesystem/engine IPC from page scripts, closes wildcard Chromium permission auto-grant, and fixes 2D Canvas zoom pointer geometry."
+    },
+    {
+      "id": "opt.ds.clean_state_layout_and_streaming_updater",
+      "priority": "P0-P3",
+      "implemented": false,
+      "title": "Reset/migrate Library Vault manifest on folder switch, isolate chromium-profile from config/JUCE XML, stream delta updates, and pin WebView2 setup hash",
+      "targets": ["native/desktop/electron/main.js", "native/desktop/electron/library_vault.js", "src/package_station/03_desktop_library_sync.js", ".github/workflows/desktop.yml"],
+      "expected_impact": "Eliminates critical folder-switch data-loss bug, cuts updater RAM spikes (64 MB -> streaming), protects user configs from cache wipes, and hardens Windows installer supply chain."
+    },
+    {
+      "id": "opt.ds.declarative_snap_pruning_and_post_prime_audit",
+      "priority": "P2",
+      "implemented": false,
+      "title": "Add post-prime ldd and broken-symlink integrity gate after snapcraft cleanup",
+      "targets": ["snap/snapcraft.yaml", "tools/snap/audit-snap-size.sh"],
+      "expected_impact": "Catches missing shared libraries or broken symlinks at build time whenever gnome-46-2404 or mesa-2404 content snaps change sonames."
+    }
+  ],
+  "live_checks": [
+    {
+      "command": "node tools/build.cjs --check",
+      "status": "pass",
+      "detail": "OK 11025972 bytes sha256 a6e3abf0afe23f4dbb3774ad1b50b099efffe405f2b21159a2ae6a8cd1bcca09"
+    },
+    {
+      "command": "node --test (10 desktop & snap test files)",
+      "status": "partial_fail",
+      "passed": 64,
+      "failed": 3,
+      "detail": "1 real repo failure (desktop_updater_playhead_audio_hardening.test.cjs:63); 2 sandbox environment artifacts (jq absent for snap_source_provenance.test.cjs:23; +x stripped on postinst for desktop_live_latency.test.cjs:479)"
+    },
+    {
+      "command": "node --test (6 extended desktop test files)",
+      "status": "partial_fail",
+      "passed": 44,
+      "failed": 1,
+      "detail": "1 sandbox environment artifact (+x stripped on install.sh for desktop_linux_parity.test.cjs:446)"
+    },
+    {
+      "command": "node -e library_vault folder-switch reproduction probe (isolated os.tmpdir())",
+      "status": "reproduced",
+      "detail": "Confirmed step2_skippedExistingItems=['db:s:1','db:s:2'], step4_reloadedLibraryDirMatchesDirB=true, step4_bootPlan.externallyDeleted=['db:s:1','db:s:2']"
+    }
+  ]
+}
