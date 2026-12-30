@@ -8,7 +8,7 @@ const FORMAT = 'xensonar.schwebwerk';
 export type Series = 'string' | 'odd' | 'bar';
 export type Hears = Exclude<Listen, 'outside'>;
 export interface SoundParams {
-  series: Series;
+  series: Series; output: 'audio' | 'bow'; imprint: number; trace: number; keys: number; particles: number;
   /** Frequency ratio at which this sound's own octave rests: 2 = ordinary harmonic partials. */
   stretch: number;
   bright: number; attack: number; decay: number; release: number; width: number;
@@ -16,9 +16,9 @@ export interface SoundParams {
   company: number; companyLevel: number; follow: number; level: number;
   terrain: number; orbit: number; past: number; folds: number; lean: number; drift: number; ground: number;
 }
-export type NumberKey = Exclude<keyof SoundParams, 'series' | 'hears'>;
+export type NumberKey = Exclude<keyof SoundParams, 'series' | 'hears' | 'output'>;
 export interface Control { key: NumberKey; label: string; min: number; max: number; curve?: 'exp' | 'square'; show: (x: number) => string; hint: string }
-export interface Section { title: string; controls: (Control | 'series' | 'hears')[] }
+export interface Section { title: string; controls: (Control | 'series' | 'hears' | 'output')[] }
 
 const seconds = (x: number) => (x < 0.095 ? `${Math.round(x * 1000)} ms` : `${x.toFixed(x < 1 ? 2 : 1)} s`);
 const percent = (x: number) => `${Math.round(x * 100)} %`;
@@ -26,6 +26,12 @@ const hertz = (x: number) => (x < 0.05 ? 'still' : `${x.toFixed(1)} / s`);
 export const cents = (ratio: number) => 1200 * Math.log2(ratio);
 
 export const SECTIONS: Section[] = [
+  { title: 'Wechsellicht', controls: ['output', 'hears',
+    { key: 'imprint', label: 'Imprint', min: -1, max: 1, show: (x) => Math.abs(x) < 0.001 ? 'off' : (x > 0 ? 'Bloom ' : 'Carve ') + percent(Math.abs(x)), hint: 'Move right to bring out shared partials, left to leave gaps where another note sounds. Centre disables the effect.' },
+    { key: 'trace', label: 'Trace', min: 0.025, max: 3, curve: 'exp', show: seconds, hint: 'Time for the imprint on a held note to fall to 37 % after contact ends. Repeated contact gives a softer accent.' }] },
+  { title: 'Wave Starter · Live Room', controls: [
+    { key: 'keys', label: 'Keyboard', min: 0, max: 1, show: percent, hint: 'Hear the Keyboard audio of other synths after instrument EQ. No added voices.' },
+    { key: 'particles', label: 'Particles', min: 0, max: 1, show: percent, hint: 'Hear other particle synths and shape the imprint with the positions of active particles. Height selects partials, horizontal position narrows the band.' }] },
   { title: 'Material', controls: ['series',
     { key: 'stretch', label: 'Stretch', min: 1.7, max: 2.5, show: (x) => `${x.toFixed(3)} : 1`, hint: 'Spreads or squeezes the overtones. 2 : 1 is an ordinary string; anything else moves the place where an octave sounds calm.' },
     { key: 'bright', label: 'Brightness', min: 0, max: 1, show: percent, hint: 'Level of the upper overtones. Bright sounds give the voices more to hear.' }] },
@@ -40,9 +46,9 @@ export const SECTIONS: Section[] = [
   { title: 'Hearing', controls: [
     { key: 'beat', label: 'Beating', min: 0, max: 12, curve: 'square', show: hertz, hint: 'How often per second the voices should beat against each other. Still = they search for complete rest.' },
     { key: 'motion', label: 'Mouse X adds', min: 0, max: 12, curve: 'square', show: (x) => (x < 0.05 ? 'nothing' : `up to ${x.toFixed(1)} / s`), hint: 'Extra beating for notes played with the mouse, more towards one side of the playfield. Works while the Timbre Gradient of the Live Room is on.' },
-    { key: 'pull', label: 'Speed', min: 0, max: 1, show: percent, hint: 'How fast a voice follows its ear. 0 % = ears closed, plain played pitches.' },
+    { key: 'pull', label: 'Speed', min: 0, max: 1, show: percent, hint: 'How fast a voice follows its ear. 0 % keeps the played pitch. Imprint and Glow can still change its colour.' },
     { key: 'reach', label: 'Reach', min: 0, max: 150, show: (x) => `${Math.round(x)} ct`, hint: 'How far from the played pitch a voice searches. Notes closer together than this may fall into unison.' },
-    { key: 'glow', label: 'Glow', min: 0, max: 1, show: percent, hint: 'Raises exactly the overtones that are beating at the moment.' }, 'hears'] },
+    { key: 'glow', label: 'Glow', min: 0, max: 1, show: percent, hint: 'Raises exactly the overtones that are beating at the moment.' }] },
   { title: 'Company', controls: [
     { key: 'companyLevel', label: 'Second voice', min: 0, max: 1, show: (x) => (x < 0.005 ? 'off' : percent(x)), hint: 'Every note of Wave Starter and Keyboard brings a second voice that looks for its own place. Particles play without it.' },
     { key: 'company', label: 'Starts at', min: -2400, max: 2400, show: (x) => `${x > 0 ? '+' : ''}${Math.round(x)} ct`, hint: 'Where the second voice starts, seen from the played note. From there it finds its place by ear.' },
@@ -56,7 +62,7 @@ export const SECTIONS: Section[] = [
 ];
 export const CONTROLS = SECTIONS.flatMap((s) => s.controls).filter((c): c is Control => typeof c !== 'string');
 export const SERIES: [Series, string][] = [['string', 'String'], ['odd', 'Hollow'], ['bar', 'Bar']];
-export const HEARS: [Hears, string][] = [['all', 'All hands'], ['own', 'Own hand'], ['lowest', 'Lowest note']];
+export const HEARS: [Hears, string][] = [['all', 'All'], ['own', 'Own'], ['other', 'Others'], ['lowest', 'Lowest']];
 
 export function toUnit(c: Control, x: number) {
   if (c.curve === 'exp') return Math.log(x / c.min) / Math.log(c.max / c.min);
@@ -69,7 +75,7 @@ export function fromUnit(c: Control, u: number) {
 }
 
 const PLAIN: SoundParams = {
-  series: 'string', stretch: 2, bright: 0.55, attack: 0.02, decay: 0, release: 1, width: 0.6,
+  output: 'audio', keys: 0, particles: 0, imprint: 0, trace: 0.32, series: 'string', stretch: 2, bright: 0.55, attack: 0.02, decay: 0, release: 1, width: 0.6,
   beat: 0, pull: 0.6, reach: 35, glow: 0.3, hears: 'all', motion: 0, company: 0, companyLevel: 0, follow: 0, level: 1,
   terrain: 0, orbit: 5, past: 0.3, folds: 1, lean: 0.8, drift: 0.25, ground: 0.3,
 };
@@ -87,12 +93,15 @@ export const FACTORY: readonly Sound[] = [
   factory('Breathing Bars', { series: 'bar', bright: 0.7, attack: 0.004, decay: 5, release: 3, beat: 5, pull: 0.65, reach: 35, glow: 0.2, company: 8, companyLevel: 0.9, motion: 5, level: 0.8 }),
   factory('Hollow Drift', { series: 'odd', stretch: 2.1, bright: 0.5, attack: 0.12, release: 2.6, pull: 0.45, reach: 60, glow: 0.5, company: 1990, companyLevel: 0.6, motion: 4 }),
   factory('Still Water', { bright: 0.72, attack: 0.08, release: 1.6, motion: 4 }),
+  factory('Wechsellicht', { keys: 0.9, particles: 0.85, bright: 0.73, attack: 0.055, release: 0.85, pull: 0, glow: 0, reach: 105, imprint: 0.94, trace: 0.31, width: 0.85, level: 0.78 }),
+  factory('Silent Bow', { output: 'bow', bright: 0.43, attack: 0.008, release: 0.06, pull: 0, glow: 0 }),
 ];
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 export function clean(raw: unknown): SoundParams {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, out = { ...PLAIN };
   for (const c of CONTROLS) { const x = r[c.key]; if (typeof x === 'number' && Number.isFinite(x)) out[c.key] = clamp(x, c.min, c.max); }
+  if (r.output === 'bow') out.output = 'bow';
   if (SERIES.some(([k]) => k === r.series)) out.series = r.series as Series;
   if (HEARS.some(([k]) => k === r.hears)) out.hears = r.hears as Hears;
   return out;
@@ -108,6 +117,7 @@ const RATIOS: Record<Series, readonly number[]> = {
 export function toEngine(p: SoundParams, anchor: number): Partial<Params> {
   const s = Math.log2(p.stretch);
   return {
+    keys: p.keys, particles: p.particles, bow: p.output === 'bow', imprint: p.imprint, trace: p.trace,
     spectrum: RATIOS[p.series].map((r) => r ** s), tilt: 2 - 1.6 * p.bright,
     attack: p.attack, decay: p.decay < 0.1 ? 0 : p.decay, release: p.release, width: p.width, level: p.level,
     beat: p.beat, motion: p.motion, pull: p.pull, reach: p.reach, leash: p.reach + 10, focus: p.glow, listen: p.hears,

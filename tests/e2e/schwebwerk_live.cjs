@@ -4,18 +4,22 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
 const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=process.argv[3];
 (async()=>{
- const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']}),p=await(await b.newContext({viewport:{width:1440,height:900},deviceScaleFactor:shots?2:1})).newPage(),errors=[];
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--autoplay-policy=no-user-gesture-required']}),p=await(await b.newContext({viewport:{width:1440,height:900},deviceScaleFactor:shots?2:1})).newPage(),errors=[];
  p.setDefaultTimeout(8000);p.on('pageerror',e=>errors.push(e.message));
  await p.addInitScript(()=>{const S=window.__sw={msgs:[],views:[],taps:[]},O=window.AudioWorkletNode,connect=AudioNode.prototype.connect;
   window.AudioWorkletNode=class extends O{constructor(c,n,o){super(c,n,o);if(n!=='xen-schwebwerk-v1')return;S.node=this;S.taps=[0,1,2].map(h=>{const a=c.createAnalyser();a.fftSize=8192;connect.call(this,a,h);return a});
-   const post=this.port.postMessage.bind(this.port);this.port.postMessage=m=>{S.msgs.push(m);if(m.t==='ground')S.ground=m.lines.length;post(m)};this.port.addEventListener('message',e=>S.views=e.data)}};
+   const post=this.port.postMessage.bind(this.port);this.port.postMessage=m=>{S.msgs.push(m);if(m.t==='ground')S.ground=m.lines.length;post(m)};this.port.addEventListener('message',e=>{if(Array.isArray(e.data))S.views=e.data})}};
   S.level=()=>S.taps.map(a=>{const x=new Float32Array(a.fftSize);a.getFloatTimeDomainData(x);return Math.max(...x.map(Math.abs))})});
  const E=code=>p.evaluate(c=>window.__xenProbe.draw.evalInBundle(c),code),status=()=>E('JSON.stringify(__XenSchwebwerk.loaded()?.host.status()??null)').then(JSON.parse);
  const chunk=()=>p.evaluate(()=>window.__XenLazyLoader.status().chunks.schwebwerk),msgs=t=>p.evaluate(t=>window.__sw.msgs.filter(m=>m.t===t),t),clear=()=>p.evaluate(()=>{window.__sw.msgs.length=0});
  const until=async(what,f,ms=6000)=>{const end=Date.now()+ms;for(;;){const x=await f();if(x)return x;if(Date.now()>end)assert.fail('timeout: '+what);await p.waitForTimeout(50)}};
  const power=async()=>{await p.getByRole('button',{name:'Power'}).first().click();await p.waitForTimeout(1200)};
  const pick=async(lane,sound)=>{await p.getByRole('button',{name:lane+' sound',exact:true}).first().click();await p.getByLabel(lane+' sound search').fill(sound);await p.locator('.xen-preset-popover').getByRole('option',{name:sound,exact:true}).first().click();await p.waitForTimeout(150)};
- await p.goto('file://'+html);await p.waitForTimeout(2500);await power();
+ if(process.env.CHROMIUM){
+  await p.route('http://localhost/study',r=>r.fulfill({contentType:'text/html',path:html}));
+  await p.goto('http://localhost/study');
+ }else await p.goto('file://'+html);
+ await p.waitForTimeout(2500);await power();
  assert.equal(await chunk(),false,'nothing is loaded before one of the sounds is chosen');
  assert.equal(await p.getByRole('button',{name:'Keyboard sound editor'}).count(),0,'no editor button for other synths');
  for(const lane of ['Particles','Wave Starter','Keyboard'])await pick(lane,'Stretched World');
@@ -49,7 +53,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
  await p.mouse.move(...at(.1,.5));await p.mouse.down();await p.waitForTimeout(200);await p.mouse.move(...at(.8,.5),{steps:6});await p.waitForTimeout(200);await p.mouse.up();
  const xs=(await msgs('motion')).filter(x=>x.hand===0).map(x=>x.x);assert.ok(Math.min(...xs)<.2&&Math.max(...xs)>.7,'X moves the beating: '+xs);
  // a slider changes the sounding note
- await clear();const sl=await p.getByLabel('Stretch',{exact:true}).boundingBox();await p.mouse.move(sl.x+sl.width*.5,sl.y+sl.height/2);await p.mouse.down();await p.mouse.move(sl.x+sl.width*.75,sl.y+sl.height/2,{steps:8});await p.mouse.up();
+ await clear();await p.getByLabel('Stretch',{exact:true}).scrollIntoViewIfNeeded();const sl=await p.getByLabel('Stretch',{exact:true}).boundingBox();await p.mouse.move(sl.x+sl.width*.5,sl.y+sl.height/2);await p.mouse.down();await p.mouse.move(sl.x+sl.width*.75,sl.y+sl.height/2,{steps:8});await p.mouse.up();
  await p.waitForTimeout(150);const set=(await until('set',async()=>(await msgs('set')).at(-1)));assert.ok(set.params.spectrum[1]>2.1);assert.ok(!(await msgs('off')).some(x=>x.id===on.id),'the held key goes on while the slider moves');
  await p.keyboard.up('KeyA');await until('key off',async()=>(await msgs('off')).some(x=>x.id===on.id));
  // Gahjer: the landscape knows the grid, its picture appears, playing with several voices works
@@ -76,6 +80,44 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
  await p.keyboard.down('KeyF');await p.waitForTimeout(200);await p.getByRole('button',{name:'Power'}).first().click();await p.waitForTimeout(400);assert.equal((await status()).node,false,'power off removes the node');await p.keyboard.up('KeyF');
  await p.waitForTimeout(1200);await p.reload();await p.waitForTimeout(2500);assert.equal(await chunk(),false,'after a reload nothing is loaded until audio runs');await power();
  await until('restored',async()=>(await status())?.chosen?.[1]===own);
+ // A silent hand can play a held note's harmonics on the same live worklet.
+ await E(`__xenProbe.bridge.patch({thunderModeEnabled:false,thunderKeyboardEnabled:false})`);
+ await pick('Wave Starter','Silent Bow');await pick('Keyboard','Wechsellicht');
+ await p.getByRole('button',{name:'Keyboard sound editor'}).click();await panel.waitFor();
+ await panel.getByRole('button',{name:'Others',exact:true}).click();
+ await panel.locator('#xsw-imprint').fill('0');
+ await until('Carve',async()=>(await msgs('set')).some(m=>m.hand===1&&m.params.imprint===-1&&m.params.listen==='other'));
+ await panel.locator('#xsw-imprint').fill('1000');
+ await p.keyboard.down('KeyA');
+ const held=await until('held note',async()=>p.evaluate(()=>window.__sw.views.find(v=>v.hand===1&&v.contacts)));
+ await clear();await p.mouse.move(...at(.3,.45));await p.mouse.down();
+ const bow=await until('silent bow',async()=>(await msgs('on')).find(x=>x.hand===0));
+ await p.evaluate(({id,hz})=>window.__sw.node.port.postMessage({t:'bend',id,hz}),{id:bow.id,hz:held.home*3});
+ await until('third partial',async()=>p.evaluate(()=>window.__sw.views.some(v=>v.hand===1&&v.contacts?.[2]>.2&&v.cents===0)));
+ level=await p.evaluate(()=>window.__sw.level());
+ assert.ok(level[1]>.01&&level[0]===0,'bow sends control only: '+level);
+ if(shots)await panel.screenshot({path:path.join(shots,'wechsellicht.png')});
+ await p.mouse.up();await p.keyboard.up('KeyA');
+ await panel.getByLabel('Reach').focus();await p.keyboard.press('Escape');
+ // Both external instruments stay in their own lanes. The worklet sees the actual samples.
+ await pick('Wave Starter','Wechsellicht');await pick('Keyboard','Liquid Bell');await pick('Particles','Liquid Bell');
+ await p.getByRole('button',{name:'Wave Starter sound editor'}).click();await panel.waitFor();
+ await E(`__xenProbe.bridge.patch({waveTimbreGradientEnabled:true,waveTimbreGradientX:'psy_rise'})`);
+ const enable=p.getByRole('checkbox',{name:'Particles enabled'});
+ if(!await enable.isChecked())await enable.click();
+ await clear();await p.mouse.move(...at(.15,.55));await p.mouse.down();
+ const room=()=>p.evaluate(()=>window.__sw.views.find(v=>v.room)?.room);
+ await until('Wave Starter listens',async()=> (await room())?.imprint>.4);
+ await p.keyboard.down('KeyA');
+ await until('other keyboard audio',async()=> (await room())?.keys>.0001);
+ await p.keyboard.up('KeyA');
+ await until('spatial mask',async()=>p.evaluate(()=>window.__sw.msgs.some(m=>m.t==='field'&&m.weights.some(x=>x>0))));
+ await until('other particle audio',async()=> (await room())?.particles>.00001,12000);
+ await p.mouse.move(...at(.82,.55),{steps:8});
+ await until('gradient reverses imprint',async()=> (await room())?.imprint<-.4);
+ if(shots)await panel.screenshot({path:path.join(shots,'wave-room.png')});
+ await p.mouse.up();
+ await panel.getByLabel('Reach').focus();await p.keyboard.press('Escape');
  // leaving the synth on every hand gives the node back
  for(const lane of ['Particles','Wave Starter','Keyboard'])await pick(lane,'Liquid Bell');
  await until('node gone',async()=>!(await status()).node);

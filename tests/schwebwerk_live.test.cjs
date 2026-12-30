@@ -148,3 +148,42 @@ test('notes: a key ends with its key, sustain holds it, power off clears, leavin
  R.reg.trigger({lane:'keyboard',keyId:'KeyA',id,hz:220});await R.settle();assert.equal(R.sw.loaded().host.status().node,true,'plays again after power on');
  R.reg.drop?.('x');R.reg.dropExcept('keyboard','classic');R.reg.dropExcept('wave','classic');assert.equal(R.sw.loaded().host.status().node,false);
 });
+test('cold start discards cancelled pointer notes and pulses on a lane which has left the instrument',async()=>{
+ const R=room(),id='schwebwerk:factory:Wechsellicht',bow='schwebwerk:factory:Silent Bow';
+ const h=R.sw.load().host;
+ h.trigger({lane:'keyboard',keyId:'KeyA',id,hz:220});
+ h.trigger({lane:'wave',id:bow,hz:440,pointer:true});
+ for(const up of R.listeners.mouseup)up();
+ assert.equal(R.listeners.mouseup.length,0);
+ h.trigger({lane:'particle',id,hz:330,gateMs:200});
+ h.drop('particle');
+ await R.settle();
+ assert.deepEqual(R.posted.filter(m=>m.t==='on').map(m=>m.hand),[1]);
+});
+test('a failed worklet start cannot replay its notes on retry',async()=>{
+ const R=room(),id='schwebwerk:factory:Wechsellicht',h=R.sw.load().host;
+ const ready=R.box.__xenAddWorkletModule;
+ R.box.__xenAddWorkletModule=async()=>{throw Error('offline')};
+ h.trigger({lane:'keyboard',keyId:'KeyA',id,hz:220});await R.settle();
+ R.box.__xenAddWorkletModule=ready;
+ h.trigger({lane:'keyboard',keyId:'KeyB',id,hz:330});await R.settle();
+ assert.deepEqual(R.posted.filter(m=>m.t==='on').map(m=>m.hz),[330]);
+});
+test('room taps follow new sources, skip this worklet and detach without disconnecting the live lane',async()=>{
+ const R=room(),host=R.sw.load().host;
+ let watch=null;
+ const calls=[],removed=[];
+ const tap=(kind,family)=>({kind,family,node:{connect(n,o,i){calls.push([kind,family,o,i])},disconnect(n){assert.ok(n.port);removed.push(kind)}}});
+ const first=tap('keyboard','');
+ R.box.__XenLoopRec={
+  kindTaps:()=>[first,tap('wave',''),tap('keyboard','schwebwerk'),tap('rootFollow','')],
+  watchKindTaps:(ctx,f)=>{watch=f;return ()=>{watch=null}}
+ };
+ host.prepare('wave','schwebwerk:factory:Wechsellicht');await R.settle();
+ assert.equal(R.box.nodeOptions.numberOfInputs,2);
+ watch(first);watch(tap('particle','psy'));watch(tap('particle','schwebwerk'));
+ assert.deepEqual(calls,[['keyboard','',0,0],['particle','psy',0,1]]);
+ host.prepare('keyboard','schwebwerk:factory:Still Water');
+ host.drop('wave');assert.equal(watch,null);assert.deepEqual(removed,['keyboard','particle']);
+ assert.equal(host.status().node,true);
+});

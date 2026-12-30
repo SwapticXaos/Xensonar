@@ -2041,6 +2041,13 @@ function REe() {
       hz: () => Qa(dO(xn).cursorY),
       arrows: () => bh.current,
       /* PSY-X: the pointer's X now, with the timbre-gradient setting (a held note follows it) */
+      particles: () => ({
+        agents: xn.current.agents,
+        enabled: Tt.current.agentEnabled,
+        muted: Tt.current.particleMute,
+        width: vr,
+        height: ir
+      }),
       grad: () => ({
         x: Number.isFinite(Sn.current?.x) ? Sn.current.x : dO(xn).cursorX,
         width: vr,

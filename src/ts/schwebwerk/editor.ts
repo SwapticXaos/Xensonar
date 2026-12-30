@@ -23,7 +23,7 @@ const CSS = `
 .xsw-body{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#57417f transparent;padding:2px 12px 12px}
 .xsw h3{margin:11px 0 4px;font-size:11px;font-weight:600;color:#c9a6ff}
 .xsw-row{display:grid;grid-template-columns:78px 1fr 74px;align-items:center;gap:8px;min-height:24px}
-.xsw-row output{text-align:right;font-variant-numeric:tabular-nums;color:#f0e8ff;white-space:nowrap}
+.xsw-row[hidden]{display:none}.xsw-row output{text-align:right;font-variant-numeric:tabular-nums;color:#f0e8ff;white-space:nowrap}
 .xsw-row input[type=range]{width:100%;margin:0;accent-color:#b78cff}
 .xsw-row [role=group]{grid-column:2/-1;display:flex}
 .xsw-row [role=group] button{flex:1;padding:2px 4px;border-radius:0;margin-left:-1px;white-space:nowrap}
@@ -153,11 +153,33 @@ function build() {
     paint();
     return el('div', { className: 'xsw-row', title }, el('span', { textContent: label }), group);
   };
+  const guide = el('p', { className: 'xsw-note' });
+  notes.push(() => {
+    guide.classList.toggle('warn', params.output === 'bow');
+    guide.textContent = params.output === 'bow' ? 'Silent control only. Hold Wechsellicht on another hand. The Wave Starter timbre gradient narrows the bow to one partial.'
+      : !params.imprint ? 'Imprint off. Move left to carve gaps or right to bring out shared partials.'
+      : params.hears === 'own' ? 'Play a chord on this hand. Only its own notes interact.'
+      : params.hears === 'lowest' ? 'Higher voices follow the lowest sounding note.'
+      : o.lane === 'wave' ? 'X brightens the wave and reverses Imprint with Timbre Gradient on. Particle height selects partials, X narrows the band.'
+      : 'Hold a note. Play Silent Bow on another hand to shape its harmonics. ' + (params.imprint > 0 ? 'Shared partials bloom.' : 'Shared partials recede.');
+  });
+  const hideRoom = () => o.lane !== 'wave' || params.output === 'bow' || !['all', 'other'].includes(params.hears);
   for (const section of sounds.SECTIONS) {
-    body.append(el('h3', { textContent: section.title }));
+    const room = section.title === 'Wave Starter · Live Room';
+    const title = el('h3', { textContent: section.title });
+    notes.push(() => {
+      title.hidden = room ? hideRoom() : section.title === 'Hearing' && params.output === 'bow';
+      title.textContent = section.title === 'Company' && params.output === 'bow' ? 'Grid' : section.title;
+    });
+    body.append(title);
     for (const c of section.controls) {
       if (c === 'series') body.append(choice('Overtones', 'String = all overtones, Hollow = only the odd ones, Bar = those of a struck metal bar.', sounds.SERIES, () => params.series, (x) => { params.series = x; }));
-      else if (c === 'hears') body.append(choice('Listens to', 'All hands: Keyboard, Wave Starter and Particles tune to each other. Own hand: only to notes of the same hand.', sounds.HEARS, () => params.hears, (x) => { params.hears = x; }));
+      else if (c === 'output') body.append(choice<sounds.SoundParams['output']>('Output', 'Silent Bow controls other hands with Imprint enabled. It sends no audio.', [['audio', 'Sound'], ['bow', 'Silent Bow']], () => params.output, (x) => { params.output = x; }), guide);
+      else if (c === 'hears') {
+        const row = choice('Listens to', 'All hands, this hand only, other hands only, or the lowest sounding note.', sounds.HEARS, () => params.hears, (x) => { params.hears = x; });
+        notes.push(() => { row.hidden = params.output === 'bow'; });
+        body.append(row);
+      }
       else {
         const out = el('output', { textContent: c.show(params[c.key]) }), id = `xsw-${c.key}`;
         const input = el('input', { type: 'range', id, min: '0', max: '1000', step: '1', value: String(Math.round(sounds.toUnit(c, params[c.key]) * 1000)) });
@@ -165,7 +187,12 @@ function build() {
         input.setAttribute('aria-valuetext', c.show(params[c.key]));
         input.oninput = () => set(sounds.fromUnit(c, Number(input.value) / 1000));
         input.ondblclick = () => { const x = sounds.saved(o.id)?.params[c.key]; if (x !== undefined) { input.value = String(Math.round(sounds.toUnit(c, x) * 1000)); set(x); } };
-        body.append(el('div', { className: 'xsw-row', title: `${c.hint} Double-click: saved value.` }, el('label', { htmlFor: id, textContent: c.label }), input, out));
+        const row = el('div', { className: 'xsw-row', title: `${c.hint} Double-click: saved value.` }, el('label', { htmlFor: id, textContent: c.label }), input, out);
+        if (room) notes.push(() => { row.hidden = hideRoom(); });
+        if (['imprint', 'trace', 'width', 'level', 'glow', 'pull', 'beat', 'motion', 'reach', 'company', 'companyLevel'].includes(c.key)) {
+          notes.push(() => { row.hidden = params.output === 'bow'; });
+        }
+        body.append(row);
         if (c.key === 'stretch') {
           const note = el('p', { className: 'xsw-note' });
           notes.push(() => { note.textContent = params.series === 'odd' ? `Resting twelfth: ${Math.round(sounds.cents(3 ** Math.log2(params.stretch)))} ct (ordinary: 1902)` : params.series === 'bar' ? 'A bar has no resting octave of its own.' : `Resting octave: ${Math.round(sounds.cents(params.stretch))} ct (ordinary: 1200)`; });
@@ -175,12 +202,17 @@ function build() {
           const note = el('p', { className: 'xsw-note' });
           notes.push(() => {
             const step = host.smallestStep() * (1 + params.follow * (Math.log2(params.stretch) - 1)), close = step < params.reach && params.pull > 0;
-            note.hidden = !Number.isFinite(step); note.classList.toggle('warn', close);
+            note.hidden = params.output === 'bow' || !Number.isFinite(step); note.classList.toggle('warn', close);
             note.textContent = `Smallest open step of the grid: ${step.toFixed(0)} ct.${close ? ' Neighbouring notes may merge.' : ''}`;
           });
           body.append(note);
         }
       }
+    }
+    if (room) {
+      const meter = el('p', { className: 'xsw-note xsw-meter', textContent: 'Play Wave Starter to monitor inputs.' });
+      notes.push(() => { meter.hidden = hideRoom(); });
+      body.append(meter);
     }
   }
   const land = r.querySelector<HTMLCanvasElement>('canvas.land') ?? el('canvas', { className: 'land', title: 'The landscape: what was played, and the lines of the tuning. Each voice circles its own place in it; what it crosses becomes its colour.', aria: { role: 'img', 'aria-label': 'Landscape of what was played, with the orbits of the sounding voices' } });
@@ -203,7 +235,7 @@ function paper(which: string) {
 const sounding = (v: VoiceView) => v.home * 2 ** (v.cents / 1200);
 function remember(list: VoiceView[]) {
   const t = performance.now() / 1000;
-  for (const v of list) if (v.level > 0.02) trail.push({ t, f: sounding(v), level: v.level, hand: v.hand });
+  for (const v of list) if (!v.bow && v.level > 0.02) trail.push({ t, f: sounding(v), level: v.level, hand: v.hand });
   let old = 0;
   while (old < trail.length && trail[old].t < t - 7) old++;
   if (old) trail.splice(0, old);
@@ -245,6 +277,13 @@ function draw() {
   if (!p || !open) return;
   const { g, w, h } = p;
   g.font = '10px system-ui, sans-serif'; g.textBaseline = 'middle';
+  const meter = root?.querySelector('.xsw-meter');
+  if (meter && !meter.hasAttribute('hidden')) {
+    const mix = views.find(v => v.room)?.room;
+    const db = (x: number) => x < 0.0001 ? '–' : Math.round(20 * Math.log10(x)) + ' dB';
+    const value = mix ? `Keys ${db(mix.keys)} · Particles ${db(mix.particles)} · ${mix.imprint < 0 ? 'Carve' : 'Bloom'} ${Math.round(100 * Math.abs(mix.imprint))}%` : 'Play Wave Starter to monitor inputs.';
+    if (meter.textContent !== value) meter.textContent = value;
+  }
   const list = views.filter((v) => v.level > 0.01).sort((a, b) => b.home - a.home).slice(0, 8);
   if (!list.length) {
     g.fillStyle = '#a895c6'; g.textAlign = 'center';
@@ -266,7 +305,16 @@ function draw() {
     g.textAlign = 'left'; g.fillStyle = '#ddd3f0';
     const beat = Math.abs(v.heard);
     g.fillText(v.fixed ? 'stays' : `${v.cents >= 0 ? '+' : '−'}${Math.abs(v.cents).toFixed(0)} ct`, w - right + 8, y);
-    if (!v.fixed) g.fillText(v.attending < 0 ? 'alone' : beat < 0.15 ? 'at rest' : `${beat.toFixed(1)} / s`, w - right + 52, y);
+    if (v.bow) g.fillText('bow', w - right + 52, y);
+    else if (v.contacts) {
+      // Same order as the material, including stretched and non-harmonic sounds.
+      for (let k = 0; k < v.contacts.length; k++) {
+        const size = 1 + 10 * v.contacts[k];
+        g.fillStyle = v.contacts[k] > 0.02 ? c : '#57417f';
+        g.fillRect(w - right + 50 + k * 4, y + 5 - size, 3, size);
+      }
+    }
+    else if (!v.fixed) g.fillText(v.attending < 0 ? 'alone' : beat < 0.15 ? 'at rest' : `${beat.toFixed(1)} / s`, w - right + 52, y);
   });
   g.globalAlpha = 1;
 }

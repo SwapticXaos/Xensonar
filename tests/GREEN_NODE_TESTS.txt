@@ -337,3 +337,4 @@ ts_mod46_spectral_stamp_library_parity.test.cjs
 ts_mod47_forge_state_reducers_parity.test.cjs
 ts_mod48_carrier_output_routing_parity.test.cjs
 schwebwerk_live.test.cjs
+schwebwerk_wechsellicht.test.cjs
