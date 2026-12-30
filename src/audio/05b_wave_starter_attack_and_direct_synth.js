@@ -1349,6 +1349,7 @@ function __xenDirectSynthNote(keyboard, hz, sound, volume, /** @type {{ x: numbe
     shape && !isPreview && typeof __XenPsyLab !== "undefined"
       ? __XenPsyLab.law(shape.tOn, shape.tMode, shape.x / Math.max(1, shape.width))
       : null;
+  const tint = shape && !isPreview ? oZ(shape.x, shape.tOn, shape.tMode) : null;
   const slotGain = /** @type {number} */ (Number.isFinite(opts?.holdSlotGain) ? /** @type {any} */ (opts).holdSlotGain : 1);
   const touchGain = Number.isFinite(opts?.touchGain)
     ? /** @type {any} */ (opts).touchGain
@@ -1398,6 +1399,7 @@ function __xenDirectSynthNote(keyboard, hz, sound, volume, /** @type {{ x: numbe
       hz,
       velocity: vel,
       macro,
+      tint,
       pointer: !keyboard && !isPreview && !isHoldPulse && __xenDirectSynthKeyCtx.pointer,
       isPreview,
       isHoldPulse,

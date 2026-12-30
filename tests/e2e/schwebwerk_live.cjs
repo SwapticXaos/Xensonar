@@ -52,6 +52,16 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
  await E(`__xenProbe.bridge.patch({waveTimbreGradientEnabled:true,waveTimbreGradientX:'psy_rise'})`);await p.waitForTimeout(300);await clear();
  await p.mouse.move(...at(.1,.5));await p.mouse.down();await p.waitForTimeout(200);await p.mouse.move(...at(.8,.5),{steps:6});await p.waitForTimeout(200);await p.mouse.up();
  const xs=(await msgs('motion')).filter(x=>x.hand===0).map(x=>x.x);assert.ok(Math.min(...xs)<.2&&Math.max(...xs)>.7,'X moves the beating: '+xs);
+ // Timbre Gradient: the two ends reach the audio thread as two colours, for the mouse and for a held key, and they sound different
+ await E(`__xenProbe.bridge.patch({waveTimbreGradientEnabled:true,waveTimbreGradientX:'wire_to_psy'})`);await p.waitForTimeout(200);await clear();
+ await p.mouse.move(...at(.04,.5));await p.mouse.down();await p.waitForTimeout(250);let tint=(await msgs('tint')).filter(x=>x.hand===0).at(-1);assert.ok(tint.wire>.9&&tint.shine<.1,'left is wire: '+JSON.stringify(tint));
+ const spectrum=h=>p.evaluate(h=>{const a=window.__sw.taps[h],x=new Float32Array(a.frequencyBinCount);a.getFloatFrequencyData(x);return [...x]},h);
+ const far=(a,b)=>{const top=Math.max(...a),near=a.map((v,i)=>v>top-40?Math.abs(v-b[i]):0).filter(Boolean);return near.reduce((s,v)=>s+v,0)/near.length};
+ await clear();await p.mouse.move(...at(.96,.5),{steps:8});await p.waitForTimeout(250);tint=(await msgs('tint')).filter(x=>x.hand===0).at(-1);assert.ok(tint.shine>.9&&tint.wire<.1,'the held mouse note arrives at shine: '+JSON.stringify(tint));await p.mouse.up();
+ const keyTints=(await msgs('tint')).filter(x=>x.hand===1);assert.ok(keyTints.length>4&&keyTints.at(-1).shine>.9,'the held key follows the pointer too: '+keyTints.length);
+ await p.waitForTimeout(1500);const right=await spectrum(1);await p.mouse.move(...at(.04,.5));await p.waitForTimeout(700);const left=await spectrum(1);assert.ok(far(left,right)>4,'the key sounds different at both ends: '+far(left,right).toFixed(1)+' dB');
+ await E(`__xenProbe.bridge.patch({waveTimbreGradientEnabled:false})`);await p.waitForTimeout(200);tint=(await msgs('tint')).filter(x=>x.hand===1).at(-1);assert.ok(tint.wire===0&&tint.shine===0,'switched off, the held key gets its own colour back');
+ await E(`__xenProbe.bridge.patch({waveTimbreGradientEnabled:true,waveTimbreGradientX:'psy_rise'})`);
  // a slider changes the sounding note
  await clear();await p.getByLabel('Stretch',{exact:true}).scrollIntoViewIfNeeded();const sl=await p.getByLabel('Stretch',{exact:true}).boundingBox();await p.mouse.move(sl.x+sl.width*.5,sl.y+sl.height/2);await p.mouse.down();await p.mouse.move(sl.x+sl.width*.75,sl.y+sl.height/2,{steps:8});await p.mouse.up();
  await p.waitForTimeout(150);const set=(await until('set',async()=>(await msgs('set')).at(-1)));assert.ok(set.params.spectrum[1]>2.1);assert.ok(!(await msgs('off')).some(x=>x.id===on.id),'the held key goes on while the slider moves');

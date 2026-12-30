@@ -49,6 +49,8 @@ export interface DirectTrigger {
   velocity?: number;
   /** Position between the two sounds of a gradient, 0…1. */
   macro?: number;
+  /** The two colours the Timbre Gradient mixes at this position, each 0…1. */
+  tint?: { wire: number; shine: number } | null;
   /** Ends after this time. Otherwise a key sounds until it is released. */
   gateMs?: number;
   isPreview?: boolean;
@@ -129,6 +131,8 @@ export interface SynthCursor {
   expression?(): number | null | undefined;
   /** Where the pointer is, and how that chooses between the two sounds of a gradient. */
   grad?(): { x: number; width: number; tOn: any; tMode: any };
+  /** The same position as the two colours the gradient mixes, each 0…1. */
+  tint?(): { wire: number; shine: number };
 }
 
 /** Trial, switched off by default: Classic through this door too. */

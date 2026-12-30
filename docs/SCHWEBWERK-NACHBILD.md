@@ -41,11 +41,20 @@ Zum Nachbild gibt es ein bekanntes Gegenstück im Hören: Nach Rauschen mit eine
 ## Prüfen
 
 ```sh
-node --test tests/schwebwerk_afterimage.test.cjs
+node --test tests/schwebwerk_afterimage.test.cjs tests/schwebwerk_gradient.test.cjs
 node research/schwebwerk/afterimage.cjs /tmp/schwebwerk-ab
 ```
 
 Das zweite Kommando schreibt sechs Fassungen derselben Phrase, im RMS abgeglichen: *dry*, *carve*, *carve, long trace*, *+ displace*, *+ ripple*, *+ afterimage*. Einmal hintereinander (je 9 s) und einmal als `blind_1` bis `blind_6` in gemischter Reihenfolge mit getrenntem Schlüssel. Die Fassung mit langem *Trace* ist die eigentliche Gegenprobe: Wer sie nicht vom Nachbild unterscheiden kann, braucht den Regler nicht. Gleicher RMS bedeutet nicht gleiche empfundene Lautheit.
+
+## Timbre Gradient
+
+Der Timbre Gradient des Live-Raums griff bei Schwebwerk nicht: Das Keyboard bekam den X-Wert gar nicht, und beim Wave Starter änderte er nur Schwebungstempo und Relief, nicht die Klangfarbe. Jetzt nutzt Schwebwerk dieselben zwei Pole wie die übrigen Stimmen, mit allen Formen des Menüs:
+
+- **Sitar (wire)**: flacher Obertonabfall mit einem Gipfel, der nach dem Anschlag durch die Obertöne nach unten läuft.
+- **Psy (shine)**: zwei Vokalresonanzen auf festen Tonhöhen, die sich nach dem Anschlag öffnen. Bei tiefen Tönen rücken sie so weit herunter, dass sie noch auf Teiltöne treffen.
+
+Er gilt für Wave Starter und Keyboard und wirkt je Stimme: Offene Töne folgen dem Zeiger, losgelassene behalten ihre Farbe. Die gehörte Stärke (A-bewertet) bleibt über das ganze Feld die des Tons ohne Gradient, gemessen auf 1,5 dB genau bei 110, 330 und 880 Hz. Ausgeschaltet ist die Ausgabe aller 16 Werksklänge **bitgleich** mit vorher. Partikel haben im Live-Raum keinen Timbre Gradient, und *Silent Bow* hat keine eigene Farbe, dort steuert X weiter die Breite. Beurteilt nach Messung, nicht nach Gehör.
 
 ## Desktop und Snap
 

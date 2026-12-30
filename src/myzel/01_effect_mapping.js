@@ -310,6 +310,34 @@ function __xenPrefixFilterGroups(groups, query) {
     })
     .filter((group) => group.entries.length);
 }
+/* Which families stand open in the sound menus: shared by all of them and kept over a reload.
+   Until something was changed only the short list of recent sounds is open. */
+const __XenPresetFamilies = (() => {
+  const KEY = "xensonar-preset-families-open-v1";
+  /** @type {Record<string, boolean>} */
+  let state = {};
+  const read = () => {
+    state = {};
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+      for (const label of Object.keys(saved || {}))
+        if (typeof saved[label] === "boolean") state[label] = saved[label];
+    } catch {}
+  };
+  read();
+  window.addEventListener("storage", (event) => {
+    if (event.key === KEY || event.key === null) read();
+  });
+  return Object.freeze({
+    isOpen: (/** @type {string} */ label) => state[label] ?? label === "Latest",
+    set(/** @type {string} */ label, /** @type {boolean} */ open) {
+      state = { ...state, [label]: open };
+      try {
+        localStorage.setItem(KEY, JSON.stringify(state));
+      } catch {}
+    }
+  });
+})();
 /* Single grouped preset selector: one closed row, search only inside the portaled overlay.
    Both Live-Room Instruments and Meta-Menu Session instruments use the same groups,
    prefix predicate, focus and option rendering. Popup never affects rack layout. */
@@ -323,19 +351,28 @@ function __XenPresetPopover({
   theme = "live"
 }) {
   const [open, setOpen] = P.useState(false),
-    [query, setQuery] = P.useState("");
+    [query, setQuery] = P.useState(""),
+    [, redraw] = P.useState(0);
   const anchorRef = P.useRef(/** @type {HTMLButtonElement | null} */ (null)),
     popoverRef = P.useRef(/** @type {HTMLElement | null} */ (null)),
     searchRef = P.useRef(/** @type {HTMLInputElement | null} */ (null));
-  const [pos, setPos] = P.useState({ left: 8, top: 8, width: 220, maxHeight: 360 });
+  const [pos, setPos] = P.useState(
+    /** @type {{ left: number; top?: number; bottom?: number; width: number; maxHeight: number }} */ ({
+      left: 8,
+      top: 8,
+      width: 220,
+      maxHeight: 360
+    })
+  );
+  const searching = query.trim() !== "";
   const rows = __xenPrefixFilterGroups(groups, query);
   const canonicalValue =
     typeof __XenSynthRegistry !== "undefined" && __XenSynthRegistry.canonicalId
       ? __XenSynthRegistry.canonicalId(value)
       : value;
-  const selection = groups
-    .flatMap((g) => g.entries)
-    .find((e) => e.value === value || e.value === canonicalValue);
+  const isChosen = (/** @type {{ value: string }} */ item) =>
+    item.value === value || item.value === canonicalValue;
+  const selection = groups.flatMap((g) => g.entries).find(isChosen);
   const close = () => {
     setOpen(false);
     setQuery("");
@@ -354,7 +391,8 @@ function __XenPresetPopover({
     const maxHeight = Math.max(100, Math.min(420, (goUp ? above : below) - 5));
     setPos({
       left,
-      top: goUp ? Math.max(8, rect.top - maxHeight - 4) : rect.bottom + 4,
+      // Opened upwards it hangs on the button by its lower edge: its height changes with the open families.
+      ...(goUp ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
       width,
       maxHeight
     });
@@ -396,8 +434,40 @@ function __XenPresetPopover({
       }
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      popoverRef.current?.querySelector('[role="option"]')?.focus({ preventScroll: true });
+      /** @type {HTMLElement | null | undefined} */ (
+        popoverRef.current?.querySelector(".xen-preset-pop-list button")
+      )?.focus({ preventScroll: true });
     }
+  };
+  /** Up and down walk over families and sounds alike. */
+  const walk = (/** @type {Xen.KeyInput} */ e) => {
+    e.stopPropagation();
+    if (e.key === "Escape") {
+      close();
+      anchorRef.current?.focus({ preventScroll: true });
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const nodes = [
+        .../** @type {NodeListOf<HTMLElement>} */ (
+          /** @type {HTMLElement} */ (popoverRef.current).querySelectorAll(".xen-preset-pop-list button")
+        )
+      ];
+      nodes[nodes.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
+    }
+  };
+  const toggle = (/** @type {string} */ family, /** @type {boolean} */ wanted, /** @type {HTMLElement} */ title) => {
+    __XenPresetFamilies.set(family, wanted);
+    redraw((n) => n + 1);
+    if (!wanted) return;
+    // Opened at the lower edge its sounds would be out of sight: bring the title up then.
+    requestAnimationFrame(() => {
+      const list = title.closest(".xen-preset-pop-list"),
+        group = title.parentElement;
+      if (!list || !group) return;
+      const below = list.getBoundingClientRect().bottom - title.getBoundingClientRect().bottom;
+      if (below < Math.min(100, group.offsetHeight - title.offsetHeight))
+        list.scrollTop += group.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    });
   };
   return u.jsxs(P.Fragment, {
     children: [
@@ -432,7 +502,7 @@ function __XenPresetPopover({
             "data-xen-preset-overlay": theme,
             role: "dialog",
             "aria-label": label + " choices",
-            style: { left: pos.left, top: pos.top, width: pos.width, maxHeight: pos.maxHeight },
+            style: pos,
             onClick: (e) => e.stopPropagation(),
             onPointerDown: (e) => e.stopPropagation(),
             onKeyDown: (e) => e.stopPropagation(),
@@ -457,42 +527,48 @@ function __XenPresetPopover({
                 role: "listbox",
                 "aria-label": label + " presets",
                 children: rows.length
-                  ? rows.map((group) =>
-                      u.jsxs(
+                  ? rows.map((group) => {
+                      const shown = searching || __XenPresetFamilies.isOpen(group.label);
+                      const chosen = group.entries.find(isChosen);
+                      return u.jsxs(
                         "div",
                         {
                           className: "xen-preset-pop-group",
+                          role: "group",
+                          "aria-label": group.label,
                           children: [
-                            u.jsx("div", {
-                              className: "xen-preset-pop-group-title",
-                              children: group.label
-                            }),
-                            ...group.entries.map((item) =>
+                            searching
+                              ? u.jsx("div", {
+                                  className: "xen-preset-pop-group-title",
+                                  children: group.label
+                                })
+                              : u.jsxs("button", {
+                                  type: "button",
+                                  className: "xen-preset-pop-group-title",
+                                  "aria-expanded": shown,
+                                  "data-family": group.label,
+                                  title: (shown ? "Close " : "Open ") + group.label,
+                                  onClick: (e) => toggle(group.label, !shown, e.currentTarget),
+                                  onKeyDown: walk,
+                                  children: [
+                                    u.jsx("span", { "aria-hidden": true, children: shown ? "▾" : "▸" }),
+                                    u.jsx("span", { children: group.label }),
+                                    u.jsx("small", {
+                                      children: !shown && chosen ? chosen.label : group.entries.length
+                                    })
+                                  ]
+                                }),
+                            ...(shown ? group.entries : []).map((item) =>
                               u.jsx(
                                 "button",
                                 {
                                   type: "button",
                                   role: "option",
                                   className: "xen-preset-pop-option",
-                                  "aria-selected":
-                                    item.value === value || item.value === canonicalValue,
+                                  "aria-selected": isChosen(item),
                                   title: item.label,
                                   onClick: () => pick(item),
-                                  onKeyDown: (e) => {
-                                    e.stopPropagation();
-                                    if (e.key === "Escape") {
-                                      close();
-                                      anchorRef.current?.focus({ preventScroll: true });
-                                    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                                      e.preventDefault();
-                                      const nodes = [
-                                        .../** @type {HTMLElement} */ (popoverRef.current).querySelectorAll('[role="option"]')
-                                      ];
-                                      const i = nodes.indexOf(e.currentTarget),
-                                        n = nodes[i + (e.key === "ArrowDown" ? 1 : -1)];
-                                      n?.focus({ preventScroll: true });
-                                    }
-                                  },
+                                  onKeyDown: walk,
                                   children: item.label
                                 },
                                 item.value
@@ -501,8 +577,8 @@ function __XenPresetPopover({
                           ]
                         },
                         group.label
-                      )
-                    )
+                      );
+                    })
                   : u.jsx("div", { className: "xen-preset-pop-no-match", children: "No matches" })
               })
             ]

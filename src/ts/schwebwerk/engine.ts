@@ -140,6 +140,8 @@ export function engineModule() {
   /** Long memory of the landscape: seconds of sounding until a pitch is learned, and until it is forgotten. */
   const LEARN = 5, FORGET = 150;
   const wrap = (x: number) => x - Math.round(x);
+  /** One resonance on the pitch axis: 1 at its centre, `wide` in octaves. */
+  const bump = (octaves: number, wide: number) => Math.exp(-0.5 * (octaves / wide) ** 2);
   /** Where a voice wants its beat to be, given where the beat is now. The tiny offset
       stops two exactly equal voices from balancing forever on the unstable middle. */
   const wish = (heard: number, rate: number) => rate * Math.tanh((heard + 0.02) / SPLIT_HZ);
@@ -158,6 +160,8 @@ export function engineModule() {
     rise = 0;            // first stage of the envelope: rounds its corner at the start
     level = 0;           // attack/release envelope
     at = 0;              // Hz, `home` without steps
+    wire = 0;            // Timbre Gradient: share of the plucked, buzzing colour ...
+    shine = 0;           // ... and of the vowel colour, both 0..1
     gain = 1;            // evens out how loud different registers and colours are heard
     turn0 = 0;           // stereo angle now
     cut = 0;             // blocks left of the fade that makes room for `next`
@@ -224,6 +228,9 @@ export function engineModule() {
     /** Beat clock in cycles of the requested beat. */
     pulse = 0;
     motion = 0;
+    /** Where the Timbre Gradient of the Live Room stands now. Open notes follow, released ones keep their colour. */
+    wire = 0;
+    shine = 0;
     aperture = PARTIALS;
     brightness = 0;
     /** Level of the output at the start and the end of the block. */
@@ -288,6 +295,7 @@ export function engineModule() {
     private readonly heardPower = new Float64Array(PARTIALS);
     private readonly open = new Float64Array(PARTIALS);
     private readonly given = new Float64Array(PARTIALS);
+    private readonly weigh = new Float64Array(TONES);
     private readonly passed = new Float64Array(PARTIALS);
     private readonly re = new Float64Array(ORBIT);
     private readonly im = new Float64Array(ORBIT);
@@ -489,18 +497,48 @@ export function engineModule() {
           mid1[k] = ((l + r) / 2) * g; side1[k] = ((l - r) / 2) * g;
         }
       } else { mid1.fill(0); side1.fill(0); }
-      let loud = 0;
+      if (first) { v.wire = hand.wire; v.shine = hand.shine; }
+      else if (v.gate) { v.wire += 0.35 * (hand.wire - v.wire); v.shine += 0.35 * (hand.shine - v.shine); }
+      const tinted = !q.bow && v.wire + v.shine > 1e-4, { weigh } = this;
+      if (tinted) this.tint(v, hand);
+      let loud = 0, plain = 0, tint = 0;
       // Low strings of an instrument carry relatively more overtones; without them they are felt rather than heard.
       const rich = q.even * Math.max(0, Math.min(0.6, 0.3 * Math.log2(330 / v.hz)));
       for (let k = 0; k < TONES; k++) {
         const more = rich > 0 ? (k + 1) ** rich : 1;
         mid1[k] = (mid1[k] + (1 - mix) * hand.tilt[k]) * more; side1[k] *= more;
-        const f = v.hz * hand.spec[k] * hand.there[k], e = f > 0 ? ear(f) : 0; loud += (mid1[k] * e) ** 2; if (k < PARTIALS) v.ear2[k] = e * e;
+        const f = v.hz * hand.spec[k] * hand.there[k], e = f > 0 ? ear(f) : 0;
+        if (tinted) {
+          // Heard strength as the note rings now, without and with the gradient.
+          const now = (mid1[k] * e * v.ring[Math.min(k, PARTIALS - 1)]) ** 2;
+          plain += now; tint += now * weigh[k] * weigh[k];
+        }
+        loud += (mid1[k] * e) ** 2; if (k < PARTIALS) v.ear2[k] = e * e;
       }
+      // The gradient changes the colour, not how loud the note is, wherever X stands.
+      if (tinted) { const same = tint > 0 ? Math.min(4, Math.sqrt(plain / tint)) : 1; for (let k = 0; k < TONES; k++) { mid1[k] *= weigh[k] * same; side1[k] *= weigh[k] * same; } }
       // Low notes are heard much more softly at the same level: most of that is given back.
       const want = q.even <= 0 ? 1 : Math.max(0.25, Math.min(3.4, (EVEN / (Math.sqrt(loud) + 1e-6)) ** (0.85 * q.even)));
       v.gain += (first ? 1 : 0.2) * (want - v.gain);
       if (first) { v.mid0.set(mid1); v.side0.set(side1); }
+    }
+    /** The two poles of the Live Room's Timbre Gradient, as levels of the partials. Wire: a flat bridge, whose crest runs
+        down the overtones while the string sounds. Shine: two vowel resonances at fixed pitches that open after the attack. */
+    private tint(v: Voice, hand: Hand) {
+      const { wire, shine } = v, { weigh } = this, open = 1 - Math.exp(-v.age / 0.18);
+      const crest = Math.min(Math.log2(3.2 + 13 * Math.exp(-v.age / 0.7) + 0.8 * Math.sin(1.9 * v.age)), Math.max(1, Math.log2(4200 / v.hz)));
+      let last = 1;
+      for (let k = 1; k < TONES; k++) if (hand.there[k] > 0.5) last = hand.spec[k];
+      // A low note has no overtones where the vowel would be: there the resonances move down into its range.
+      const top = Math.log2(v.hz * last), f1 = Math.min(Math.log2((560 + 420 * shine) * (1 + 0.7 * open)), top - 1.6), f2 = Math.min(Math.log2((1600 + 1300 * shine) * (1 + 0.8 * open)), top - 0.4);
+      for (let k = 0; k < TONES; k++) {
+        const r = hand.spec[k];
+        if (!(r > 0)) { weigh[k] = 1; continue; }
+        const at = Math.log2(r), f = Math.log2(v.hz) + at;
+        const string = (2 ** (0.6 * at) * (k ? 0.8 + 2.4 * bump(at - crest, 0.38) : 0.55)) / (1 + 2 ** (3 * (f - 12.4)));
+        const vowel = 0.13 + 2.6 * bump(f - f1, 0.24) + 2 ** (0.5 * at) * 1.9 * bump(f - f2, 0.26);
+        weigh[k] = string ** wire * vowel ** shine;
+      }
     }
     private slotFor(id: number, hand: number, company: boolean): Voice | null {
       // Evaluate reservations too. A burst of note-ons may arrive during the same cut.

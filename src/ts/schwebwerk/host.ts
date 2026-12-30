@@ -11,6 +11,7 @@ type Message =
   | { t: 'off'; id: number; fast: boolean }
   | { t: 'bend'; id: number; hz: number }
   | { t: 'motion'; hand: number; x: number }
+  | { t: 'tint'; hand: number; wire: number; shine: number }
   | { t: 'alloff'; hand: number; fast: boolean }
   | { t: 'watch'; on: boolean }
   | { t: 'ground'; lines: number[] }
@@ -22,9 +23,12 @@ interface Cursor {
   hz(): number; focusHz?(): number; snap?(): boolean; octave?(): boolean; laneOct?(lane: Lane): number; expression?(): number;
   arrows?(): { up?: boolean; down?: boolean } | null;
   grad?(): { x: number; width: number; tOn: boolean; tMode: string };
+  tint?(): Tint;
 }
+/** The two poles of the Live Room's Timbre Gradient at one X position, each 0..1. Both 0 = off. */
+interface Tint { wire: number; shine: number }
 interface Request {
-  lane?: Lane; keyId?: string; id: string; hz: number; velocity?: number; macro?: number | null;
+  lane?: Lane; keyId?: string; id: string; hz: number; velocity?: number; macro?: number | null; tint?: Tint | null;
   pointer?: boolean; isPreview?: boolean; isHoldPulse?: boolean; holdIntervalMs?: number; gateMs?: number;
 }
 declare const __xenMultitrackBridge: { current: { ensureAudioReady(): Promise<AudioContext>; getMasterInput(c: AudioContext): AudioNode } | null };
@@ -54,6 +58,7 @@ function shell(M: ReturnType<typeof engineModule>) {
       else if (m.t === 'off') e.noteOff(m.id, m.fast);
       else if (m.t === 'bend') e.bend(m.id, m.hz);
       else if (m.t === 'motion') e.hands[m.hand].motion = m.x;
+      else if (m.t === 'tint') { e.hands[m.hand].wire = m.wire; e.hands[m.hand].shine = m.shine; }
       else if (m.t === 'set') e.set(m.params, m.hand);
       else if (m.t === 'alloff') e.allOff(m.hand, m.fast);
       else if (m.t === 'field') e.setField(m.weights);
@@ -103,7 +108,7 @@ let node: AudioWorkletNode | null = null, gains: GainNode[] = [], ctx: AudioCont
 let epoch = 0, queue: Extract<Message, { t: 'on' }>[] = [], watcher: ((v: VoiceView[]) => void) | null = null;
 /** Long memory of the landscape as the audio thread last reported it, while the editor is open. */
 export let worn: Float32Array | null = null;
-const chosen: (string | null)[] = [null, null, null], motion = [0, 0, 0], gain = [1, 1, 1];
+const chosen: (string | null)[] = [null, null, null], motion = [0, 0, 0], tints: Tint[] = LANES.map(() => ({ wire: 0, shine: 0 })), gain = [1, 1, 1];
 
 const anchor = () => { try { const x = Number(__NodalBallGrid.params()?.gridBase); return x > 0 ? x : 440; } catch { return 440; } };
 function setMessage(hand: number): Message | null {
@@ -198,7 +203,7 @@ async function ensure() {
       else watcher?.(e.data);
     };
     node = n; ctx = c;
-    for (let h = 0; h < 3; h++) { const m = setMessage(h); if (m) send(m); if (motion[h]) n.port.postMessage({ t: 'motion', hand: h, x: motion[h] }); }
+    for (let h = 0; h < 3; h++) { const m = setMessage(h); if (m) send(m); if (motion[h]) n.port.postMessage({ t: 'motion', hand: h, x: motion[h] }); n.port.postMessage({ t: 'tint', hand: h, ...tints[h] }); }
     sentLines = null; sendGround();
     if (watcher) n.port.postMessage({ t: 'watch', on: true });
     for (const m of queue) n.port.postMessage(m);
@@ -240,6 +245,13 @@ function setGain(h: number, x: number) {
 }
 /** The X position belongs to the pointer: held keys must be able to come to rest wherever the pointer was left. */
 function setMotion(h: number, x: number) { if (h === 0 && Math.abs(motion[h] - x) > 0.004) { motion[h] = x; if (node) send({ t: 'motion', hand: h, x }); } }
+/** The colour under the pointer belongs to Wave Starter and Keyboard alike, as in every other synth of the Live Room. */
+function setTint(h: number, x: Tint | null | undefined) {
+  const now = tints[h];
+  if (!x || h > 1 || Math.max(Math.abs(now.wire - x.wire), Math.abs(now.shine - x.shine)) < (x.wire + x.shine ? 0.004 : 1e-9)) return;
+  tints[h] = { wire: x.wire, shine: x.shine };
+  if (node) send({ t: 'tint', hand: h, ...tints[h] });
+}
 
 window.addEventListener('blur', () => sustain(false));
 /** While a note is held it follows the pointer or the arrow keys, Backspace (octave hold) and the X position. No loop runs otherwise. */
@@ -256,9 +268,10 @@ function tick() {
   octave += (goal - octave) * (1 - Math.exp(-dt / 0.04));
   if (Math.abs(goal - octave) < 0.002) octave = goal;
   setGain(1, expression());
-  const g = cursor.grad?.(), x = g ? __XenPsyLab.law(g.tOn, g.tMode, g.x / Math.max(1, g.width)) : 0, focus = cursor.focusHz?.() || 0;
+  const g = cursor.grad?.(), x = g ? __XenPsyLab.law(g.tOn, g.tMode, g.x / Math.max(1, g.width)) : 0, focus = cursor.focusHz?.() || 0, colour = cursor.tint?.();
   for (const v of held) {
     setMotion(v.hand, x);
+    setTint(v.hand, colour);
     let to: number;
     if (v.follow === 'cursor') {
       if (!(focus > 0)) continue;
@@ -304,6 +317,7 @@ export function trigger(q: Request) {
   if (played && lane === 'keyboard') setGain(1, expression());
   if (played && !raf) { octave = octaveWanted(); wheel = 1; before = cursor?.hz() ?? 0; arrowAt = -1e9; }
   if (typeof q.macro === 'number') setMotion(h, Math.max(0, Math.min(1, q.macro)));
+  setTint(h, q.tint);
   // A repeated gated note (Hold pattern, a particle, a preview) strikes its own voice again.
   // A Hold pattern plays several pitches on one key: each is its own voice and rings out.
   const first = played ? hz * 2 ** octave : hz, again = `${k}@${Math.round(48 * Math.log2(first))}`, n = gate && q.keyId ? repeated.get(again) ?? ++serial : ++serial;
@@ -357,7 +371,7 @@ export const bend = (lane: Lane, id: string, hz: number) => { const v = notes.ge
 export const macro = (lane: Lane, x: number) => { if (Number.isFinite(x)) setMotion(LANES.indexOf(lane), Math.max(0, Math.min(1, x))); };
 export const bindCursor = (c: Cursor | null) => { cursor = c; };
 export const arrowKey = () => { arrowAt = performance.now(); };
-export const status = () => ({ node: !!node, chosen: [...chosen], held: [...notes.keys()], latched: latched.size, motion: [...motion], gain: [...gain] });
+export const status = () => ({ node: !!node, chosen: [...chosen], held: [...notes.keys()], latched: latched.size, motion: [...motion], tints: tints.map((x) => ({ ...x })), gain: [...gain] });
 /** Which lanes play this sound now. */
 export const lanesOf = (id: string) => LANES.filter((_, h) => chosen[h] === id);
 /** The open lines of the grid in Hz. */

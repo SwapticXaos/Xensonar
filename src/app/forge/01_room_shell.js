@@ -2040,6 +2040,13 @@ function REe() {
         tOn: Tt.current.waveTimbreGradientEnabled,
         tMode: Tt.current.waveTimbreGradientX
       }),
+      /* the same position as the two colours the gradient mixes */
+      tint: () =>
+        oZ(
+          Number.isFinite(Sn.current?.x) ? Sn.current.x : dO(xn).cursorX,
+          Tt.current.waveTimbreGradientEnabled,
+          Tt.current.waveTimbreGradientX
+        ),
       /* the pointer's pitch right now: the focus cursor (no smoothing lag). PSY-GRID-01: with Snap on, the SAME snap as the Wave Starter's
     attack (xm → lZ): nearest open Grid line, muted steps of the scale are skipped (before: nearest of all lines incl. muted ones) */
       focusHz: () => {

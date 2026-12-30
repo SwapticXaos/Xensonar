@@ -14,11 +14,12 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
  const E=c=>p.evaluate(x=>window.__xenProbe.draw.evalInBundle(x),c);
  const lanePrm=lane=>lane==='Keyboard'?'keyboardHoldSoundPreset':'waveStarterHoldSoundPreset';
  /* the rubrics of the sound menu and the first sound of each (read from the real menu; "Latest" is a list of recent sounds, not a family) */
- const rubrics=async lane=>{await p.getByRole('button',{name:lane+' sound'}).first().click();await p.waitForTimeout(400);
-  const r=await p.evaluate(()=>{const box=document.querySelector('[role=listbox]');const out=[];for(const g of box?.children||[]){const label=(g.firstElementChild?.textContent||'').trim(),o=g.querySelector('[role=option]');if(o)out.push({label,option:o.textContent.trim()})}return out});
+ const unfold=async()=>{for(let i=0;i<20;i++){const t=p.locator('.xen-preset-pop-group-title[aria-expanded=false]').first();if(!await t.count())break;await t.click()}};
+ const rubrics=async lane=>{await p.getByRole('button',{name:lane+' sound'}).first().click();await p.waitForTimeout(400);await unfold();
+  const r=await p.evaluate(()=>{const box=document.querySelector('[role=listbox]');const out=[];for(const g of box?.children||[]){const label=g.getAttribute('aria-label'),o=g.querySelector('[role=option]');if(o)out.push({label,option:o.textContent.trim()})}return out});
   await p.getByRole('button',{name:lane+' sound'}).first().click();await p.waitForTimeout(300);return r.filter(x=>!/^Latest/i.test(x.label))};
  const choose=async(lane,rubric)=>{await p.getByRole('button',{name:lane+' sound'}).first().click();await p.waitForTimeout(300);
-  await p.evaluate(label=>{const g=[...document.querySelector('[role=listbox]').children].find(x=>(x.firstElementChild?.textContent||'').trim()===label);g.querySelector('[role=option]').click()},rubric);
+  await p.evaluate(label=>{const g=[...document.querySelector('[role=listbox]').children].find(x=>x.getAttribute('aria-label')===label);g.querySelector('[role=option]').click()},rubric);
   await p.waitForTimeout(1200);await p.evaluate(()=>document.activeElement?.blur?.());return E(`__NodalBallGrid.params().${lanePrm(lane)}`)};
  const phase=()=>E('__XenLoopRec.snapshot().phase');
  const takes=()=>E('JSON.stringify(bs().entries.filter(e=>e.sessionTake).map(e=>e.id))').then(JSON.parse);
