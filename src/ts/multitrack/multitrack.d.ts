@@ -31,11 +31,11 @@ export interface MultitrackClipSynthRef {
   readonly name: string;
 }
 
-/** Song parts carried by a clip that came from the Wave Editor: s…e = start and end in seconds, l = letter, n = name, c = colour. */
+/** Song parts carried by a clip that came from the Wave Editor: s…e = start and end in seconds, l = letter, n = name, c = colour, o = colour of the edge. */
 export interface MultitrackSongParts {
   readonly v: 1;
   readonly durationSec: number;
-  readonly parts: readonly { readonly s: number; readonly e: number; readonly l: string; readonly n?: string; readonly c: any; readonly subs?: any }[];
+  readonly parts: readonly { readonly s: number; readonly e: number; readonly l: string; readonly n?: string; readonly c: any; readonly o?: any; readonly subs?: any }[];
 }
 
 export interface MultitrackClip {
@@ -223,7 +223,8 @@ export interface MultitrackRoundTripApi {
   takeReceipt(): Record<string, unknown> | null;
   takeError(): string;
   clipIdentity(clip: unknown): string;
-  incomingSongParts(): Record<string, unknown> | null;
+  /** The parts of the clip that is open in the Wave Editor, with its place on the time line. */
+  incomingSongParts(): import('../wave/songParts').IncomingParts | null;
 }
 
 export interface AudioCaptureHandle {

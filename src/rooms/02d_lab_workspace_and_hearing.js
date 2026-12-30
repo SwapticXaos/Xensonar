@@ -6,6 +6,36 @@
  *   - __F341BaseHearing & YGe (carrier hearing controls, pitch/meter & donor routing)
  *   - __DonorSelectorF315, ZHe & tVe (inline donor audition, merged Synth Lab picker & sidebar)
  */
+/**
+ * The workspace of Import Audio (`lGe` owns the state, `RGe` the waveforms). In the Forge it also answers requests from other
+ * parts of the page: apply a donor, resolve the last donor, open a file in the Wave Editor.
+ * @param {object} props
+ * @param {import('../ts/forge/materialIntake').SourceAdapter[]} props.sourceAdapters
+ * @param {import('../ts/forge/materialIntake').IntakeTarget} props.targetAdapter
+ * @param {import('../ts/forge/materialIntake').IntakeTarget | null} [props.rawTargetAdapter]
+ * @param {import('../ts/forge/materialIntake').IntakeTarget | null} [props.rawRootFollowTargetAdapter]
+ * @param {import('../ts/forge/materialIntake').IntakeTarget | null} [props.rawMelodicPinkLaneTargetAdapter]
+ * @param {import('../ts/forge/materialIntake').IntakeTarget | null} [props.rawMelodicSampleTargetAdapter]
+ * @param {(patch: Partial<Xen.MaterialExport>) => void} [props.onMetaPatch]
+ * @param {Xen.MaterialExport | null} [props.exportMeta]
+ * @param {Xen.MaterialExport | null} [props.meter]
+ * @param {string} props.persistenceKey 'spectral-forge3' = the Forge itself
+ * @param {File | null} [props.externalLoadFile]
+ * @param {(...args: any[]) => void} [props.onExternalLoadConsumed]
+ * @param {string | null} [props.externalLoadOrigin]
+ * @param {import('../ts/forge/labState').EntryScrollIntent | null} [props.entryScrollIntent]
+ * @param {(token: string) => void} [props.onEntryScrollIntentConsumed]
+ * @param {string} [props.loadButtonLabel]
+ * @param {(shipment: import('../ts/forge/materialIntake').IntakeShipment) => any} [props.onExtractTimbre]
+ * @param {(shipment: import('../ts/forge/materialIntake').IntakeShipment) => any} [props.onApplyTimbre]
+ * @param {(asset: Xen.SourceAsset | null, startSec: number, durationSec: number) => void} [props.onDonorInputChange]
+ * @param {(shipment: import('../ts/forge/materialIntake').IntakeShipment) => any} [props.onEmbodyTimbre] makes the mask the donor of the painted figure
+ * @param {string} [props.timbreStatusLabel]
+ * @param {string} [props.embodimentStatusLabel]
+ * @param {Element | null} [props.controlsPortalTarget]
+ * @param {Element | null} [props.donorLibraryPortalTarget]
+ * @param {boolean} [props.waveFirst]
+ */
 function __CGeHydrated({
   sourceAdapters: e,
   targetAdapter: t,
@@ -115,8 +145,8 @@ function __CGeHydrated({
   }, [c]);
   P.useEffect(() => {
     if (c !== "spectral-forge3") return;
-    const onApply = (event) => {
-      const req = event.detail;
+    const onApply = (/** @type {any} */ event) => {
+      const /** @type {import('../ts/forge/labState').RoomRequest & { id: string }} */ req = event.detail;
       if (!req?.id || req.handled) return;
       req.handled = true;
       if (__ForgeDonorRoutingF317.activeId() === req.id && Vt.getSnapshot().model) {
@@ -141,8 +171,8 @@ function __CGeHydrated({
           }
         );
     };
-    const onPrepared = (event) => {
-      const req = event.detail;
+    const onPrepared = (/** @type {any} */ event) => {
+      const /** @type {import('../ts/forge/labState').RoomRequest & { entry: import('../ts/forge/materialIntake').IntakeLibraryEntry }} */ req = event.detail;
       if (!req?.entry || req.handled) return;
       req.handled = true;
       Promise.resolve()
@@ -161,8 +191,8 @@ function __CGeHydrated({
   }, [c, __loadLibraryEntry]);
   P.useEffect(() => {
     if (c !== "spectral-forge3") return;
-    const resolve = (event) => {
-      const request = event.detail;
+    const resolve = (/** @type {any} */ event) => {
+      const /** @type {import('../ts/forge/labState').RoomRequest} */ request = event.detail;
       if (!request || request.handled) return;
       request.handled = true;
       Promise.resolve()
@@ -210,7 +240,7 @@ function __CGeHydrated({
             }
             const ticket = __ForgeDonorRoutingF317.beginRead("analyzing");
             try {
-              const success = await v({
+              const success = await /** @type {NonNullable<typeof v>} */ (v)({
                 source: E,
                 selection:
                   mask === F?.fineLoopRange
@@ -319,12 +349,13 @@ function __CGeHydrated({
    Use its canonical file decoder and its already attached Wave Editor instance. */
   P.useEffect(() => {
     if (c !== "spectral-forge3") return;
-    const handleRequest = (request) => {
+    const handleRequest = (/** @type {import('../ts/forge/labState').EditorFileRequest} */ request) => {
       if (!request?.file || request.claimed) return false;
       request.claimed = true;
       (async () => {
         const wave = globalThis.__XenWaveUIW01;
         if (!wave?.getEditor) throw Error("Stereo Wave Editor is unavailable.");
+        /** @type {() => any[]} import('../ts/wave/editorAndPaint').RoomWaveEditor of every canvas of this room */
         const editors = () =>
           [...(I.current?.querySelectorAll("canvas") || [])]
             .map((node) => wave.getEditor(node))
@@ -436,7 +467,7 @@ function __CGeHydrated({
       })().catch((error) => request.reject?.(error));
       return true;
     };
-    const receive = (event) => {
+    const receive = (/** @type {any} */ event) => {
       handleRequest(event.detail);
     };
     window.addEventListener("xensonar:forge:send-to-editor-file", receive);
@@ -446,7 +477,7 @@ function __CGeHydrated({
       offBus?.();
     };
   }, [c, U]);
-  const __forgeInputSeenF323 = P.useRef(null);
+  const __forgeInputSeenF323 = P.useRef(/** @type {{ source: Xen.SourceAsset | null; start: number; duration: number } | null} */ (null));
   P.useEffect(() => {
     const next = {
       source: E?.sourceAsset ?? null,
@@ -483,7 +514,7 @@ function __CGeHydrated({
   }, []);
   const [__waveOpen, __setWaveOpen] = P.useState(() => !!globalThis.__XenWaveUIW01?.anyOpen?.());
   P.useEffect(() => {
-    const onVis = (e) =>
+    const onVis = (/** @type {any} */ e) =>
       __setWaveOpen(
         typeof e?.detail?.open === "boolean"
           ? e.detail.open
@@ -503,22 +534,22 @@ function __CGeHydrated({
     disabled: !E || T || __micBusy,
     onBusyChange: __setCarrierBusy
   });
-  const __sendBridgeStateRef = P.useRef(null),
-    __sendBridgeSubsRef = P.useRef(null);
+  const __sendBridgeStateRef = P.useRef(/** @type {Omit<import('../ts/wave/editorAndPaint').SendBridge, 'subscribe'> | null} */ (null)),
+    __sendBridgeSubsRef = P.useRef(/** @type {Set<() => void>} */ (/** @type {unknown} */ (null)));
   if (!__sendBridgeSubsRef.current) __sendBridgeSubsRef.current = new Set();
   const Ve = F?.fineLoopRange.durationSec ?? 0,
     tt = Ve > 0 && Ve <= 5,
     /* SEND-MT-01: the Send menu sends either the purple mask (default) or the Full Track — one scope for every target */
     __fullSec = Math.max(0, Number(E?.durationSec) || 0),
-    __scopeSel = (scope) =>
+    __scopeSel = (/** @type {import('../ts/wave/editorAndPaint').SendScope} */ scope) =>
       scope === "full" && E && __fullSec > 0
         ? {
             detailViewport: { startSec: 0, durationSec: __fullSec },
             fineLoopRange: { startSec: 0, durationSec: __fullSec }
           }
         : null,
-    __scopeMeter = (scope) => (__scopeSel(scope) && Ve > 0 ? __fullSec / Ve : void 0),
-    dt = async (scope) =>
+    __scopeMeter = (/** @type {import('../ts/wave/editorAndPaint').SendScope} */ scope) => (__scopeSel(scope) && Ve > 0 ? __fullSec / Ve : void 0),
+    dt = async (/** @type {import('../ts/wave/editorAndPaint').SendScope} */ scope) =>
       !r || !E || !F
         ? !1
         : ie(
@@ -530,7 +561,7 @@ function __CGeHydrated({
             fe,
             { selection: __scopeSel(scope), meterScale: __scopeMeter(scope) }
           ),
-    gt = async (fromUser = false, scope) =>
+    gt = async (fromUser = false, /** @type {import('../ts/wave/editorAndPaint').SendScope} */ scope) =>
       !a || !E || !F
         ? !1
         : ie(
@@ -547,7 +578,7 @@ function __CGeHydrated({
               meterScale: __scopeMeter(scope)
             }
           ),
-    Ge = async (scope) => {
+    Ge = async (/** @type {import('../ts/wave/editorAndPaint').SendScope} */ scope) => {
       const sel = __scopeSel(scope),
         len = sel ? __fullSec : Ve;
       return !o || !E || !F || !(len > 0 && len <= 5)
@@ -613,7 +644,7 @@ function __CGeHydrated({
     updateCarrierSettings: (patch) => __carrierCtrl.updateSettings(patch)
   };
   const __sendBridge = P.useMemo(
-    () => ({
+    /** @type {() => import('../ts/wave/editorAndPaint').SendBridge} */ () => ({
       getState: () => __sendBridgeStateRef.current?.getState?.() || null,
       getTitle: () => __sendBridgeStateRef.current?.getTitle?.() ?? "",
       setTitle: (val) => __sendBridgeStateRef.current?.setTitle?.(val),
@@ -737,7 +768,7 @@ function __CGeHydrated({
     compact: !!__rackMicTarget,
     disabled: T || __carrierBusy || !N?.canImportFile,
     onBusyChange: __setMicBusy,
-    onFile: (file) => le("load", () => U(file))
+    onFile: (/** @type {File} */ file) => le("load", () => U(file))
   });
   const __micNode = __rackMicTarget
     ? ao.createPortal(__micController, __rackMicTarget)
@@ -752,7 +783,7 @@ function __CGeHydrated({
           u.jsx("select", {
             value: j,
             disabled: __micBusy || __carrierBusy,
-            onChange: (qe) => W(qe.target.value),
+            onChange: (/** @type {Xen.FieldInput} */ qe) => W(qe.target.value),
             className:
               "rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100",
             children: e.map((qe) => u.jsx("option", { value: qe.id, children: qe.label }, qe.id))
@@ -767,7 +798,7 @@ function __CGeHydrated({
           }),
           u.jsxs("select", {
             value: G,
-            onChange: (qe) => V(qe.target.value),
+            onChange: (/** @type {Xen.FieldInput} */ qe) => V(qe.target.value),
             className:
               "rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100",
             title: "Defines how the committed loop is projected into the spectral workbench.",
@@ -1181,6 +1212,7 @@ function __CGeHydrated({
       })
     ]
   });
+  /** @type {(request: import('../ts/wave/songParts').ReorderRequest) => import('../ts/wave/songParts').PartAudioAnswer} parts AND audio change places; Undo brings back both */
   const __songPartsReorder = ({ draggedIndex, targetIndex, operation, order, parts, result }) => {
     const core = globalThis.__XenWaveCoreW01,
       ed = globalThis.__XenWaveUIW01?.getEditor?.(ge.current),
@@ -1217,7 +1249,7 @@ function __CGeHydrated({
     const srcName = Edit.displayName(parts[draggedIndex]),
       tgtName = Edit.displayName(parts[targetIndex]);
     const label = operation === "swap" ? `swap ${srcName} ↔ ${tgtName}` : `move ${srcName}`;
-    let nextDoc;
+    let /** @type {import('../ts/wave/wave').WaveDocument} */ nextDoc;
     try {
       nextDoc = core.commitRender(
         doc,
@@ -1236,7 +1268,7 @@ function __CGeHydrated({
       return { error: errMsg };
     }
     __xenSongPartsSaveRevSnap(doc.id, oldDepth, { result, parts, kinds: oldKinds }, doc.revision);
-    const newResult = {
+    const /** @type {any} import('../ts/wave/songParts').SongAnalysis of the changed song */ newResult = {
       ...(result || { ok: true, rhythmic: true }),
       durationSec: totalSec,
       grid: plan.grid ?? result?.grid ?? null,
@@ -1296,6 +1328,7 @@ function __CGeHydrated({
     }
     return msg;
   };
+  /** @type {(request: import('../ts/wave/songParts').PartAudioRequest) => import('../ts/wave/songParts').PartAudioAnswer} */
   const __songPartsDuplicate = ({ index, parts, result }) => {
     const core = globalThis.__XenWaveCoreW01,
       ed = globalThis.__XenWaveUIW01?.getEditor?.(ge.current),
@@ -1340,7 +1373,7 @@ function __CGeHydrated({
     const srcName = Edit.displayName(parts[index]);
     const dupPart = planParts[plan.insertedIndex] || planParts[index];
     const dupName = Edit.displayName(dupPart);
-    let nextDoc;
+    let /** @type {import('../ts/wave/wave').WaveDocument} */ nextDoc;
     try {
       nextDoc = core.commitRender(
         doc,
@@ -1359,7 +1392,7 @@ function __CGeHydrated({
       return { error: errMsg };
     }
     __xenSongPartsSaveRevSnap(doc.id, oldDepth, { result, parts, kinds: oldKinds }, doc.revision);
-    const newResult = {
+    const /** @type {any} import('../ts/wave/songParts').SongAnalysis of the changed song */ newResult = {
       ...(result || { ok: true, rhythmic: true }),
       durationSec: nextTotalSec,
       grid: plan.grid ?? result?.grid ?? null,
@@ -1392,6 +1425,7 @@ function __CGeHydrated({
     }
     return msg;
   };
+  /** @type {(request: import('../ts/wave/songParts').PartAudioRequest) => import('../ts/wave/songParts').PartAudioAnswer} */
   const __songPartsDelete = ({ index, parts, result }) => {
     const core = globalThis.__XenWaveCoreW01,
       ed = globalThis.__XenWaveUIW01?.getEditor?.(ge.current),
@@ -1444,7 +1478,7 @@ function __CGeHydrated({
           Math.min(delAudio.frames, Math.round(focusPart.endSec * doc.sampleRate))
         )
       : delAudio.frames;
-    let nextDoc;
+    let /** @type {import('../ts/wave/wave').WaveDocument} */ nextDoc;
     try {
       nextDoc = core.commitRender(
         doc,
@@ -1463,7 +1497,7 @@ function __CGeHydrated({
       return { error: errMsg };
     }
     __xenSongPartsSaveRevSnap(doc.id, oldDepth, { result, parts, kinds: oldKinds }, doc.revision);
-    const newResult = {
+    const /** @type {any} import('../ts/wave/songParts').SongAnalysis of the changed song */ newResult = {
       ...(result || { ok: true, rhythmic: true }),
       durationSec: nextTotalSec,
       grid: plan.grid ?? result?.grid ?? null,
@@ -1506,7 +1540,7 @@ function __CGeHydrated({
     }
     const meta = E?.sourceAsset?.__waveEditorW01;
     if (meta?.history?.past?.length) {
-      const curDoc = core.create(E);
+      const curDoc = core.create(/** @type {import('../ts/forge/materialIntake').IntakeSource} */ (E));
       if (curDoc?.history?.past?.length) {
         const prevDoc = core.undo(curDoc);
         const mat = core.materialize(prevDoc, E);
@@ -1545,7 +1579,7 @@ function __CGeHydrated({
         accept: "audio/*,audio/mpeg,.wav,.mp3,.ogg,.m4a,.aac,.flac",
         disabled: T || __micBusy || __carrierBusy || !N?.canImportFile,
         className: "hidden",
-        onChange: (qe) => {
+        onChange: (/** @type {Xen.FieldInput} */ qe) => {
           const mt = qe.target.files?.[0];
           (mt && le("load", () => U(mt)), (qe.currentTarget.value = ""));
         }
@@ -1568,7 +1602,7 @@ function __CGeHydrated({
             onLoad: __loadLibraryEntry,
             onActivate:
               c === "spectral-forge3"
-                ? (id) =>
+                ? (/** @type {string} */ id) =>
                     new Promise((resolve, reject) => {
                       const req = { id, resolve, reject, handled: false };
                       window.dispatchEvent(
@@ -1579,7 +1613,7 @@ function __CGeHydrated({
                 : undefined,
             onPreviewSelection:
               c === "spectral-forge3"
-                ? async (id) => {
+                ? async (/** @type {string} */ id) => {
                     const ticket = __ForgeDonorRoutingF317.beginRead("preview-loading");
                     try {
                       const value = await __DonorLibraryF36.donorLibrary.load(id);
@@ -1600,7 +1634,7 @@ function __CGeHydrated({
                 : undefined,
             onLoadSelection:
               c === "spectral-forge3"
-                ? async (id) => {
+                ? async (/** @type {string} */ id) => {
                     const ticket = __ForgeDonorRoutingF317.beginRead("source-loading");
                     try {
                       const value = await __DonorLibraryF36.donorLibrary.load(id);
@@ -1615,7 +1649,7 @@ function __CGeHydrated({
                     }
                   }
                 : undefined,
-            onPreview: async (J) => {
+            onPreview: async (/** @type {import('../ts/forge/materialIntake').IntakeLibraryEntry} */ J) => {
               if (!J?.source?.sourceAsset || !J?.selection?.fineLoopRange)
                 throw Error("Fehlende Donor-Maske");
               Id.stop();
@@ -1661,7 +1695,7 @@ function __CGeHydrated({
                 onSelectPart: __selectSongPart,
                 onPatch: (__p) => {
                   __pushMaskUndoH();
-                  i(__p);
+                  /** @type {NonNullable<typeof i>} */ (i)(__p);
                 },
                 onReorderParts: __songPartsReorder,
                 onDuplicatePart: __songPartsDuplicate,
@@ -1768,17 +1802,20 @@ function __CGeHydrated({
                 meta: s,
                 onPatch: (__p) => {
                   __pushMaskUndoH();
-                  i(__p);
+                  /** @type {NonNullable<typeof i>} */ (i)(__p);
                 },
                 disabled: !E,
                 source: E,
                 selection: F,
                 onApplyRange: __applyMeterRange,
-                onSeek: (fraction) => {
+                onSeek: (/** @type {number} */ fraction) => {
                   const vp = F?.detailViewport;
                   if (!vp) return false;
                   const sec = vp.startSec + fraction * vp.durationSec,
-                    ed = globalThis.__XenWaveUIW01?.getEditor(ge.current);
+                    /* Missing while the Wave Editor is closed; from `edOpen` on it is there. */
+                    ed = /** @type {import('../ts/wave/editorAndPaint').RoomWaveEditor} */ (
+                      globalThis.__XenWaveUIW01?.getEditor(ge.current)
+                    );
                   if (ed?.goldenMoveArmed) return false;
                   const projDoc = ed?.overlay
                     ? ed.activeWorkspace === "scratch"
@@ -1850,6 +1887,10 @@ function __CGeHydrated({
     ]
   });
 }
+/**
+ * The button "listen to the donor in the painted figure".
+ * @param {{ ready: boolean, selected?: boolean, phase: string, error: string | null | undefined, progress?: number, prepared?: boolean, onPreview?: () => void }} props
+ */
 function kGe({
   ready: e,
   selected: t = !1,

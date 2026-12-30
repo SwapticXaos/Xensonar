@@ -101,7 +101,7 @@ export interface SongPartRecord {
   readonly repeats?: number;
   readonly colorIndex?: number;
   readonly color?: string;
-  readonly occColor?: string;
+  readonly occColor?: string | null;
   readonly startSec: number;
   readonly endSec: number;
   readonly loopStartSec?: number;
@@ -113,7 +113,7 @@ export interface SongPartRecord {
   readonly bpm?: number | null;
   readonly ownMeter?: boolean;
   readonly edited?: boolean;
-  readonly dupGroup?: number;
+  readonly dupGroup?: number | string;
   readonly cuts?: readonly number[] | null;
   readonly subParts?: readonly SongSubPart[] | null;
 }
@@ -221,7 +221,7 @@ export interface SongPartReturnRelation {
   readonly identitySource: PartIdentitySource;
   readonly isReturn: boolean;
   readonly isExactDuplicate: boolean;
-  readonly dupGroup: number | null;
+  readonly dupGroup: number | string | null;
   readonly returnsFromId: string | null;
   readonly returnsFromIndex: number | null;
   readonly returnsFromTag: string | null;

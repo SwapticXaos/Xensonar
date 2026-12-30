@@ -8,6 +8,12 @@
 
 (() => {
   "use strict";
+  /**
+   * The instrument of an existing note, edited here and put back. `sourcePreset` = the preset the note had when it was opened;
+   * if it has another one by now, nothing is replaced.
+   * @param {Xen.NodalInstrument} instrument
+   * @param {{ noteId: string, trackId: string, sourcePreset: string }} target
+   */
   function nodalUpdateMelodicInstrument(instrument, target) {
     if (!target || !target.noteId || !target.trackId || !target.sourcePreset)
       throw new Error("No Melodic note block selected for updating.");
@@ -55,6 +61,11 @@
     window.dispatchEvent(new CustomEvent("xensonar:nodal-melodic-changed", { detail: composer }));
     return { updated: true, entry, preset, trackId: target.trackId, noteId: target.noteId };
   }
+  /**
+   * A new track of the Melodic Loop with this instrument; it is saved to the library first.
+   * @param {Xen.NodalInstrument} instrument
+   * @param {boolean} [withReference] one note at the base pitch, so that there is something to hear
+   */
   function nodalSendToMelodic(instrument, withReference = true) {
     const entry = __XenNodalLibrary.save(instrument),
       preset = "nodal:" + entry.id + "@" + entry.revision;
@@ -111,7 +122,8 @@
     window.dispatchEvent(new CustomEvent("xensonar:nodal-melodic-changed", { detail: composer }));
     return { entry, preset, trackId };
   }
-  function nodalRatioText(node) {
+  /** The ratio as the player typed it, else as a fraction, else as a number. */
+  function nodalRatioText(/** @type {Xen.NodalNode} */ node) {
     if (node.ratioText) {
       const a = node.ratioText.split("/").map(Number),
         v = a.length === 2 ? a[0] / a[1] : a[0];
@@ -123,7 +135,7 @@
     }
     return Number(node.ratio.toPrecision(7)).toString();
   }
-  function nodalPresetGlyphSvg(/** @type {import('../ts/runtime/react').ElementFactory} */ h, id) {
+  function nodalPresetGlyphSvg(/** @type {import('../ts/runtime/react').ElementFactory} */ h, /** @type {string} */ id) {
     const common = {
       className: "nd-preset-glyph-svg",
       viewBox: "0 0 28 28",
@@ -273,13 +285,17 @@
     }
   }
   /* NODAL-FACTORY-01: nodalOpenStarter moved to src/nodal/07_sound_designer.js (global), the Melodic Loop menu needs it too */
+  /**
+   * Two settings of the material on one pad: across = stretch −1…1, up = balance 0…1. A drag is one step of the undo history.
+   * @param {{ material: import('../ts/nodal/instrument').NodalMaterial, onChange: (patch: Partial<import('../ts/nodal/instrument').NodalMaterial>) => void, onGestureStart?: () => void, onGestureEnd?: () => void }} props
+   */
   function NodalModalMap({ material, onChange, onGestureStart, onGestureEnd }) {
     const h = P.createElement,
-      ref = P.useRef(null),
+      ref = P.useRef(/** @type {SVGSVGElement | null} */ (null)),
       active = P.useRef(false);
     function move(/** @type {Xen.ClientPoint} */ e) {
       if (!active.current) return;
-      const r = ref.current.getBoundingClientRect();
+      const r = /** @type {SVGSVGElement} */ (ref.current).getBoundingClientRect();
       onChange({
         stretch: Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1)),
         balance: Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height))
@@ -501,17 +517,21 @@
       )
     );
   }
+  /**
+   * Lines = the resonances the plan has; area = what the preview really sounds like, afterwards its peaks; brown = the preview before.
+   * @param {{ analyser: AnalyserNode | null, plan: Xen.NodalPlan | null, instrument: Xen.NodalInstrument }} props
+   */
   function NodalAuditionSpectrum({ analyser, plan, instrument }) {
     const h = P.createElement,
       canvas = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
-      last = P.useRef(null),
+      last = P.useRef(/** @type {Float32Array | null} */ (null)),
       held = P.useRef(/** @type {Float32Array | null} */ (null)),
-      reference = P.useRef(null);
+      reference = P.useRef(/** @type {Float32Array | null} */ (null));
     P.useEffect(() => {
       let frame = 0,
         sizeW = 0,
         sizeH = 0,
-        cachedGrad = null,
+        /** @type {CanvasGradient | null} */ cachedGrad = null,
         gradH = 0;
       const buffer = /** @type {Float32Array} */ (analyser ? new Float32Array(analyser.frequencyBinCount) : null);
       const binA = analyser ? new Int32Array(64) : null,
@@ -533,7 +553,7 @@
         held.current = null;
       } else if (held.current) last.current = held.current.slice();
       const liveScratch = /** @type {Float32Array} */ (analyser ? new Float32Array(64) : null);
-      const freqToX = (f, w) =>
+      const freqToX = (/** @type {number} */ f, /** @type {number} */ w) =>
         Math.max(
           0,
           Math.min(w, (Math.log(Math.max(minHz, Math.min(maxHz, f)) / minHz) / logSpan) * w)
@@ -761,10 +781,15 @@
       )
     );
   }
+  /**
+   * The Nodal Sound Designer. `current` is the instrument, `commit` the only way to change it: checked, recorded for undo,
+   * saved as a draft, shown, and previewed if wanted.
+   * @param {{ onModeChange?: (mode: string) => void, [own: string]: any }} props
+   */
   function NodalSoundDesigner({ onModeChange }) {
     const h = P.createElement,
       backend = __XenNodalInstallation.current,
-      source = P.useRef(null);
+      source = P.useRef(/** @type {any} */ (null));
     if (!source.current) {
       try {
         source.current = backend.capture();
@@ -773,12 +798,12 @@
       }
     }
     const [initial] = P.useState(() => {
-      let restored = null;
+      let /** @type {any} */ restored = null;
       try {
         const raw = localStorage.getItem(__NodalDraftKey);
         if (raw && raw.length < 250000) restored = JSON.parse(raw);
       } catch {}
-      let instrument = __NodalPendingDesign;
+      let /** @type {any} */ instrument = __NodalPendingDesign;
       __NodalPendingDesign = null;
       restored = __NodalSessionDraft ?? restored;
       if (!instrument && restored?.instrument)
@@ -800,27 +825,33 @@
         tab: restored?.tab === "pitch" ? "pitch" : "volume"
       };
     });
-    const [dragView, setDragView] = P.useState(null);
-    const [instrument, setInstrument] = P.useState(initial.instrument),
+    const [dragView, setDragView] = P.useState(/** @type {{ id: string, x: number, y: number } | null} */ (null));
+    const [instrument, setInstrument] = P.useState(/** @type {Xen.NodalInstrument} */ (initial.instrument)),
       [selectedId, setSelectedId] = P.useState(
         initial.selectedId ?? initial.instrument.nodes[0].id
       );
     const [tab, setTab] = P.useState(initial.tab),
-      [phase, setPhase] = P.useState("idle"),
+      [phase, setPhase] = P.useState(/** @type {'idle' | 'preparing' | 'playing'} */ ("idle")),
       [progress, setProgress] = P.useState(0);
     const [autoPreview, setAutoPreview] = P.useState(false); // Per editor opening: opt in explicitly.
     const [message, setMessage] = P.useState("Move nodes, adjust sound settings, or preview."),
-      [saved, setSaved] = P.useState([]),
+      [saved, setSaved] = P.useState(/** @type {any[]} entries of the Nodal library */ ([])),
       [ratioDraft, setRatioDraft] = P.useState("1");
     const [soundTab, setSoundTab] = P.useState("material"),
-      [analyser, setAnalyser] = P.useState(null);
+      [analyser, setAnalyser] = P.useState(/** @type {AnalyserNode | null} */ (null));
     const [withReference, setWithReference] = P.useState(true),
       [exported, setExported] = P.useState(null);
     const [editTarget, setEditTarget] = P.useState(initial.editTarget ?? null);
     const libraryEdit = initial.libraryEntry && !initial.editTarget;
     const current = P.useRef(instrument),
-      history = P.useRef(null),
-      drag = P.useRef(null),
+      history = P.useRef(/** @type {any} */ (null)),
+      /* A node under the pointer; it is committed when it is let go. dx, dy = distance to the pointer. */
+      drag = P.useRef(
+        /** @type {{ id: string, dx: number, dy: number, x: number, y: number, inv: DOMMatrix | undefined, raf: number, pending: { id: string, x: number, y: number } | null } | null} */ (
+          null
+        )
+      ),
+      /* Counts up with every stop: a preview that is ready later is no longer wanted. */
       generation = P.useRef(0),
       timer = P.useRef(/** @type {number | null} */ (null)),
       phaseRef = P.useRef("idle");
@@ -830,19 +861,19 @@
       playStarted = P.useRef(0);
     const fileInput = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
       libraryIdentity = P.useRef(initial.libraryEntry ?? null);
-    const nodeFunctionMemory = P.useRef(new Map());
+    const nodeFunctionMemory = P.useRef(/** @type {Map<string, { excitation: number, pickup: number }>} levels a node had before it became only exciter or only listener */ (new Map()));
     const [, refreshHistory] = P.useState(0);
     if (!history.current) history.current = __XenNodalEditing.createHistory();
-    const [contextNode, setContextNode] = P.useState(null),
+    const [contextNode, setContextNode] = P.useState(/** @type {{ id: string, x: number, y: number } | null} */ (null)),
       menu = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
       stage = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
       inspector = P.useRef(/** @type {HTMLDivElement | null} */ (null));
-    const draft = P.useRef(null);
+    const draft = P.useRef(/** @type {any} */ (null));
     if (!draft.current)
       draft.current = __XenNodalEditing.createDraftStore(
-        { setItem: (key, value) => localStorage.setItem(key, value) },
+        { setItem: (/** @type {string} */ key, /** @type {string} */ value) => localStorage.setItem(key, value) },
         __NodalDraftKey,
-        (error) => setMessage("Could not save work: " + error.message)
+        (/** @type {Error} */ error) => setMessage("Could not save work: " + error.message)
       );
     function beginGesture() {
       history.current.begin(current.current);
@@ -863,7 +894,7 @@
       __NodalSessionDraft = payload;
       draft.current.update(payload);
     }
-    function applyHistory(direction) {
+    function applyHistory(/** @type {'undo' | 'redo'} */ direction) {
       setContextNode(null);
       const next = history.current[direction](current.current);
       refreshHistory((v) => v + 1);
@@ -879,7 +910,7 @@
       nodeFunctionMemory.current.delete(id);
       setContextNode(null);
     }
-    function duplicateNode(id) {
+    function duplicateNode(/** @type {string} */ id) {
       const before = current.current,
         node = before.nodes.find((n) => n.id === id);
       if (!node || before.nodes.length >= 7) return;
@@ -901,7 +932,7 @@
       } while (current.current.nodes.some((n) => n.id === id));
       return id;
     }
-    function openNodeMenu(/** @type {Xen.AnyInput} */ event, node) {
+    function openNodeMenu(/** @type {Xen.AnyInput} */ event, /** @type {Xen.NodalNode} */ node) {
       event.preventDefault();
       event.stopPropagation();
       endGesture();
@@ -923,8 +954,8 @@
     }, [contextNode]);
     P.useEffect(() => {
       if (!contextNode) return;
-      const close = (e) => {
-        if (!menu.current?.contains(e.target)) setContextNode(null);
+      const close = (/** @type {PointerEvent} */ e) => {
+        if (!menu.current?.contains(/** @type {Node} */ (e.target))) setContextNode(null);
       };
       const resize = () => setContextNode(null);
       document.addEventListener("pointerdown", close);
@@ -934,7 +965,7 @@
         window.removeEventListener("resize", resize);
       };
     }, [contextNode]);
-    function setNodeFunction(kind, id = selectedId) {
+    function setNodeFunction(/** @type {'Exciter' | 'Listener' | 'Both' | string} */ kind, id = selectedId) {
       const n = current.current.nodes.find((n) => n.id === id);
       if (!n) return;
       if (n.excitation > 0 && n.pickup > 0)
@@ -1004,7 +1035,7 @@
         document.removeEventListener("visibilitychange", hidden);
       };
     }, []);
-    function commit(next, record = true) {
+    function commit(/** @type {Xen.NodalInstrument} */ next, record = true) {
       const normalized = __XenNodalModel.normalize(next);
       if (__XenNodalEditing.same(normalized, current.current)) return;
       if (record) history.current.record(current.current, normalized);
@@ -1023,7 +1054,7 @@
           if (autoPreviewEnabled.current) audition();
         }, 180);
     }
-    function editNode(patch, record = true) {
+    function editNode(/** @type {Partial<Xen.NodalNode>} */ patch, record = true) {
       commit(
         {
           ...current.current,
@@ -1032,7 +1063,7 @@
         record
       );
     }
-    function editArticulation(patch) {
+    function editArticulation(/** @type {Partial<import('../ts/nodal/instrument').NodalArticulation>} */ patch) {
       commit({ ...current.current, articulation: { ...current.current.articulation, ...patch } });
     }
     async function audition(ratio = 1) {
@@ -1071,13 +1102,13 @@
         }
       }
     }
-    function position(/** @type {Xen.ClientPoint} */ event, inv) {
+    function position(/** @type {Xen.ClientPoint} */ event, /** @type {DOMMatrix | undefined} */ inv) {
       const m = inv || svg.current?.getScreenCTM()?.inverse();
       if (!m) return null;
       const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(m);
       return { x: Math.max(0.04, Math.min(0.96, point.x / 1000)), y: Math.max(0.04, Math.min(0.96, point.y / 1000)) };
     }
-    function startDrag(/** @type {Xen.PointerInput} */ event, node) {
+    function startDrag(/** @type {Xen.PointerInput} */ event, /** @type {Xen.NodalNode} */ node) {
       if (event.button !== 0) return;
       event.preventDefault();
       setContextNode(null);
@@ -1087,7 +1118,7 @@
       drag.current = { id: node.id, dx: node.x - point.x, dy: node.y - point.y, x: node.x, y: node.y, inv, raf: 0, pending: null };
       /** @type {SVGSVGElement} */ (svg.current).setPointerCapture(event.pointerId);
     }
-    function moveDrag(event) {
+    function moveDrag(/** @type {Xen.PointerInput} */ event) {
       const moving = drag.current, point = moving && position(event, moving.inv);
       if (!moving || !point) return;
       moving.pending = { id: moving.id, x: Math.max(0.04, Math.min(0.96, point.x + moving.dx)), y: Math.max(0.04, Math.min(0.96, point.y + moving.dy)) };
@@ -1108,10 +1139,11 @@
       drag.current = null;
       setDragView(null);
     }
-    function toggleEdge(a, b) {
+    /** Coupled → coupled with the opposite sign → apart → coupled. Version 1 knows only coupled and apart. */
+    function toggleEdge(/** @type {string} */ a, /** @type {string} */ b) {
       if (current.current.schemaVersion === 2) {
-        const pair = [a, b].sort(),
-          matches = (p) => p[0] === pair[0] && p[1] === pair[1],
+        const pair = /** @type {import('../ts/nodal/instrument').NodalEdge} */ ([a, b].sort()),
+          matches = (/** @type {import('../ts/nodal/instrument').NodalEdge} */ p) => p[0] === pair[0] && p[1] === pair[1],
           negative = current.current.edgePolarities.some(matches),
           blocked = current.current.blockedEdges.some(matches);
         commit({
@@ -1126,7 +1158,7 @@
         });
         return;
       }
-      const pair = [a, b].sort(),
+      const pair = /** @type {import('../ts/nodal/instrument').NodalEdge} */ ([a, b].sort()),
         blocked = current.current.blockedEdges;
       const exists = blocked.some((p) => p[0] === pair[0] && p[1] === pair[1]);
       commit({
@@ -1136,10 +1168,10 @@
           : [...blocked, pair]
       });
     }
-    function addNode(role) {
+    function addNode(/** @type {import('../ts/nodal/instrument').NodalRole} */ role) {
       if (instrument.nodes.length >= 7) return;
       const id = freshNodeId(),
-        node = {
+        /** @type {Xen.NodalNode} */ node = {
           id,
           label: __NodalOrgans[role].label,
           role,
@@ -1205,7 +1237,7 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setMessage("Instrument file exported.");
     }
-    async function importFile(event) {
+    async function importFile(/** @type {Xen.FieldInput} */ event) {
       const file = event.target.files?.[0];
       event.target.value = "";
       if (!file) return;
@@ -1273,7 +1305,8 @@
         el.style.setProperty("--nd-energy", "0");
       };
     }, [analyser]);
-    function range(label, value, min, max, step, callback, display = value.toFixed(2), resetValue) {
+    /** A slider; the whole drag is one step of the undo history. A double click sets `resetValue`. */
+    function range(/** @type {string} */ label, /** @type {number} */ value, /** @type {number} */ min, /** @type {number} */ max, /** @type {number} */ step, /** @type {(value: number) => void} */ callback, display = value.toFixed(2), /** @type {number=} */ resetValue) {
       return h(
         "label",
         { className: "nd-slider" },
@@ -1308,11 +1341,11 @@
         (m.drive ?? 0) > 0 ||
         (m.motion ?? 0) > 0 ||
         (m.space ?? 0) > 0);
-    function editMaterial(patch, record = true) {
+    function editMaterial(/** @type {Partial<import('../ts/nodal/instrument').NodalMaterial>} */ patch, record = true) {
       const base = __XenNodalModel.upgrade(current.current);
       commit({ ...base, material: { ...base.material, ...patch } }, record);
     }
-    function loadPreset(id) {
+    function loadPreset(/** @type {string} */ id) {
       nodeFunctionMemory.current.clear();
       const next = nodalOpenStarter(id);
       libraryIdentity.current = null;
@@ -1349,7 +1382,7 @@
             value: selected.role,
             "aria-label": "Node role",
             onChange: (e) =>
-              editNode({ role: e.target.value, label: __NodalOrgans[e.target.value].label })
+              editNode({ role: /** @type {import('../ts/nodal/instrument').NodalRole} */ (e.target.value), label: __NodalOrgans[e.target.value].label })
           },
           ...Object.entries(__NodalOrgans).map(([role, o]) =>
             h("option", { key: role, value: role }, o.label)
@@ -1401,7 +1434,7 @@
                 {
                   "aria-label": "Node excitation",
                   value: selected.excitationKind,
-                  onChange: (e) => editNode({ excitationKind: e.target.value })
+                  onChange: (e) => editNode({ excitationKind: /** @type {Xen.NodalNode['excitationKind']} */ (e.target.value) })
                 },
                 ...["inherit", "tone", "impulse", "breath"].map((kind) =>
                   h(
@@ -1416,7 +1449,7 @@
                 {
                   "aria-label": "Node material",
                   value: selected.wave,
-                  onChange: (e) => editNode({ wave: e.target.value })
+                  onChange: (e) => editNode({ wave: /** @type {Xen.NodalNode['wave']} */ (e.target.value) })
                 },
                 ...["inherit", "sine", "triangle", "saw", "hollow", "pulse"].map((w) =>
                   h("option", { key: w, value: w }, w === "inherit" ? "Global wave" : w)
@@ -1604,7 +1637,7 @@
               onChange: (e) =>
                 commit({
                   ...instrument,
-                  excitation: { ...instrument.excitation, kind: e.target.value }
+                  excitation: { ...instrument.excitation, kind: /** @type {import('../ts/nodal/instrument').NodalExcitationKind} */ (e.target.value) }
                 })
             },
             ...["tone", "impulse", "breath"].map((k) =>
@@ -1833,8 +1866,8 @@
                 })
               ),
               ...plan.edges.map((edge) => {
-                const a = activeNodes.find((v) => v.id === plan.nodes[edge.a].id),
-                  b = activeNodes.find((v) => v.id === plan.nodes[edge.b].id),
+                const a = /** @type {Xen.NodalNode} */ (activeNodes.find((v) => v.id === plan.nodes[edge.a].id)),
+                  b = /** @type {Xen.NodalNode} */ (activeNodes.find((v) => v.id === plan.nodes[edge.b].id)),
                   negative = edge.polarity === -1;
                 return h(
                   "g",
@@ -1915,8 +1948,8 @@
                 );
               }),
               ...instrument.blockedEdges.map(([aid, bid]) => {
-                const a = instrument.nodes.find((n) => n.id === aid),
-                  b = instrument.nodes.find((n) => n.id === bid);
+                const a = /** @type {Xen.NodalNode} */ (instrument.nodes.find((n) => n.id === aid)),
+                  b = /** @type {Xen.NodalNode} */ (instrument.nodes.find((n) => n.id === bid));
                 return h(
                   "g",
                   { key: aid + bid, className: "nd-contact", onClick: () => toggleEdge(aid, bid) },
@@ -2109,7 +2142,7 @@
                     {
                       role: "menuitem",
                       onClick: () => {
-                        const n = current.current.nodes.find((n) => n.id === contextNode.id);
+                        const n = /** @type {Xen.NodalNode} */ (current.current.nodes.find((n) => n.id === contextNode.id));
                         commit({
                           ...current.current,
                           nodes: current.current.nodes.map((v) =>
@@ -2162,7 +2195,7 @@
                 defaultValue: "",
                 disabled: instrument.nodes.length >= 7,
                 onChange: (e) => {
-                  if (e.target.value) addNode(e.target.value);
+                  if (e.target.value) addNode(/** @type {import('../ts/nodal/instrument').NodalRole} */ (e.target.value));
                   e.target.value = "";
                 }
               },
@@ -2255,7 +2288,7 @@
                             {
                               key: w,
                               "aria-pressed": m.wave === w,
-                              onClick: () => editMaterial({ wave: w }, true),
+                              onClick: () => editMaterial({ wave: /** @type {import('../ts/nodal/instrument').NodalWave} */ (w) }, true),
                               title: w
                             },
                             h(
@@ -2386,8 +2419,8 @@
                             (m.tone ?? 0) === 0
                               ? "Open"
                               : (m.tone ?? 0) < 0
-                                ? "LP " + Math.round(Math.abs(m.tone) * 100) + "%"
-                                : "BP/HP " + Math.round(m.tone * 100) + "%",
+                                ? "LP " + Math.round(Math.abs(/** @type {number} */ (m.tone)) * 100) + "%"
+                                : "BP/HP " + Math.round(/** @type {number} */ (m.tone) * 100) + "%",
                             0
                           ),
                           range(
@@ -2729,6 +2762,7 @@
   /* MYZEL-COSMOS-01: names the sound world of the current constellation (computed by
    myzelGConstellation while the hum runs). Reads a plain global twice a second. */
   function MyzelCosmosReadout({ revision }) {
+    /** @returns {string | null} null = nothing sounds */
     const read = () => {
       const view = typeof __myzelCosmosView !== "undefined" ? __myzelCosmosView : null;
       return view && Date.now() - (view.wall ?? 0) < 1500 ? view.cosmos.summary : null;

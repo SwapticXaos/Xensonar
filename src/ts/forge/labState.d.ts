@@ -1,11 +1,14 @@
 /* Local states of the Forge rooms (src/rooms/02*.js, 04*.js). Zero runtime bytes. */
 
+import type { SongAnalysis } from '../wave/songParts';
+import type { SourceAsset } from './forgeWorkspace';
+
 /** Song parts of one recording: 'ready' waits for a click, 'done' shows `result`. */
 export interface SongPartsState {
   /** The recording `result` belongs to; another one on screen means the result is out of date. */
-  asset: any;
-  status: string;
-  result: any;
+  asset: SourceAsset | null;
+  status: 'idle' | 'ready' | 'running' | 'done' | 'error';
+  result: SongAnalysis | null;
   error: string;
   /** The result came from storage, not from an analysis now. */
   stored?: boolean;
@@ -16,6 +19,38 @@ export interface RestorationState {
   key: string | null;
   status: 'loading' | string;
   error: any;
+}
+
+/** Asks another part of the page for something: whoever takes it sets `handled`, then calls one of the two. */
+export interface RoomRequest {
+  handled?: boolean;
+  resolve?(value?: any): void;
+  reject?(error?: any): void;
+}
+
+/** Audio for the Wave Editor of the Forge, from the Multitrack or a library. */
+export interface EditorFileRequest extends RoomRequest {
+  file: File;
+  claimed?: boolean;
+  /** Ask before unsaved work is replaced. */
+  confirmUnsaved?: boolean;
+  scrollToEditor?: boolean;
+  /** Set = a clip of the Multitrack that wants to go back. */
+  roundTripToken?: string;
+  /** Layers and effects the clip was made with. */
+  materialRecipeJson?: string | Record<string, any>;
+}
+
+/** Another room sent the player here: scroll to `target`, once per `token`. */
+export interface EntryScrollIntent {
+  token: string;
+  reason: string;
+  target: string;
+}
+/** What scrolls: an element of the page, or null = the window. */
+export interface Scroller {
+  element: HTMLElement | null;
+  kind: 'spectral-root' | 'scrollable-parent' | 'window';
 }
 
 /** Progress of one way of listening while it is prepared. */
