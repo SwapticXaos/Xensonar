@@ -13,7 +13,7 @@ class Live extends AudioWorkletProcessor {
       if (!data) {
         this.instrument = undefined;
         this.closed = true;
-      } else if ('cell' in data) this.instrument?.field.touch(data.cell, data.force);
+      } else if ('cell' in data) this.instrument?.contact(data.cell, data.force);
       else this.instrument = new Instrument(data, sampleRate, 'network', []);
     };
   }

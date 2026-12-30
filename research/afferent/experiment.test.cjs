@@ -156,3 +156,41 @@ test('matched intervention changes timing at fixed event count, only after conta
     assert.deepEqual(x.r, y.r);
   }
 });
+test('a continuation learned from successive relative displacements travels to an untrained starting lane', () => {
+  const { compare, divergence } = require('./lab.cjs');
+  const [a, b] = compare({ ...patches[4], sr: 44100, mode: 'forget' });
+  assert.equal(divergence(a, b).first, 4.8);
+  assert.deepEqual(a.l.subarray(0, 44100 * 4.8), b.l.subarray(0, 44100 * 4.8));
+  const k = 120 * cells + 6 * sites + 7;
+  assert.equal(a.trace[k], 255);
+  assert.notEqual(b.trace[k], 255);
+  assert.ok(a.replies > 0);
+  assert.equal(b.replies, 0);
+});
+test('one exposure, inconsistent successors, or an expired gap cannot complete a phrase', () => {
+  const p = { ...initial, memory: 1, step: 40, sense: 0, link: 0 };
+  for (const list of [
+    [
+      [0, 1],
+      [0.2, 15],
+      [2, 27],
+    ],
+    [
+      [0, 1],
+      [0.2, 15],
+      [2, 1],
+      [2.2, 36],
+      [4, 27],
+    ],
+    [
+      [0, 1],
+      [1, 15],
+      [2, 1],
+      [3, 15],
+      [4, 27],
+    ],
+  ]) {
+    const events = list.map(([time, cell]) => ({ cell, time, force: 1 }));
+    assert.equal(render({ events, p, sr: 22050, mode: 'network' }).replies, 0);
+  }
+});

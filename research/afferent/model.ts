@@ -1,10 +1,19 @@
+import { Memory } from './memory';
 // Afferent — the two clocks are independent. Graph state changes only at ticks.
 // The instrument equations and all constants are design choices, not animal data.
 export const lanes = 8,
   sites = 13,
   cells = lanes * sites,
   modes = 9;
-export type Condition = 'network' | 'isolate' | 'direct' | 'shuffle' | 'open' | 'fixed' | 'replay';
+export type Condition =
+  | 'network'
+  | 'isolate'
+  | 'direct'
+  | 'shuffle'
+  | 'open'
+  | 'fixed'
+  | 'replay'
+  | 'forget';
 export type Params = {
   hz: number;
   step: number;
@@ -13,6 +22,7 @@ export type Params = {
   decay: number;
   stiffness: number;
   sense: number;
+  memory: number;
 };
 export const initial: Params = {
   hz: 98,
@@ -22,6 +32,7 @@ export const initial: Params = {
   decay: 1.75,
   stiffness: 0.0016,
   sense: 0.48,
+  memory: 0,
 };
 export type Touch = { time: number; cell: number; force: number; goal?: number };
 export const ratios = [1, 3 / 2, 9 / 8, 7 / 4, 4 / 3, 2, 5 / 4, 9 / 4];
@@ -140,6 +151,11 @@ export class Body {
 // separate readout replays precisely those strikes with permuted positions.
 export class Instrument {
   field = new Field();
+  memory?: Memory;
+  contact(cell: number, v: number) {
+    this.memory?.contact(cell);
+    this.field.touch(cell, v);
+  }
   body: Body;
   output: Body;
   hop: number;
@@ -150,6 +166,7 @@ export class Instrument {
   mode: Condition;
   constructor(p: Params, sr: number, mode: Condition, events: Touch[]) {
     this.p = p;
+    if (p.memory && mode !== 'forget') this.memory = new Memory(sites, cells, Math.round(750 / p.step));
     this.mode = mode;
     this.hop = duration(p, sr);
     this.body = new Body(p, sr);
@@ -178,8 +195,9 @@ export class Instrument {
           }
         }
       }
-      this.field.touch(cell, e.force);
+      this.contact(cell, e.force);
     });
+    this.memory?.prepare(this.tick, this.field);
     this.field.advance(this.p, this.mode, this.body.load);
     for (let i = 0; i < cells; i++) {
       const v = this.field.fire[i];
@@ -187,6 +205,7 @@ export class Instrument {
       this.body.strike(i, v, false);
       if (this.output !== this.body) this.output.strike(i, v, this.mode === 'shuffle');
     }
+    this.memory?.finish(this.tick, this.field, this.p.memory);
     this.tick++;
   }
   run(l: Float32Array, r: Float32Array, onTick?: () => void) {

@@ -42,6 +42,8 @@ let version = 0,
   timer = 0;
 const state = new Uint8Array(cells);
 const prompts: Record<string, string> = {
+  forget:
+    'Nachbild · drei vollständige Gesten, danach nur der Beginn auf einer anderen Bahn. Ergänzt das Instrument die fehlenden Kontakte? Beide Varianten teilen eine Verstärkung.',
   replay:
     'Beide Versionen bekommen denselben Zusatzschlag. Nur im Netz darf er spätere Auslösungen verändern. Gemeinsame Verstärkung erhält den identischen Anfang. Differenz spielt Netz minus festen Ablauf mit halbem Pegel.',
   shuffle:
@@ -95,6 +97,8 @@ function labels() {
     btn('blind').disabled ||
     (!!takes.length && takes[0].l.every((v, i) => v === takes[1].l[i] && takes[0].r[i] === takes[1].r[i]));
   if (btn('blind').disabled && t && !live) get('log').textContent += ' · Signale identisch';
+  if (t && !blind && !live && params.memory)
+    get('log').textContent += ' · ' + t.replies + ' aktive Vorhersagen';
   get('probe').style.display = control.value === 'replay' && !blind ? 'flex' : 'none';
   btn('difference').disabled = btn('blind').disabled;
   if (control.value === 'replay' && t && !blind && !live) {
@@ -409,6 +413,7 @@ const specs: [keyof Params, string, number, number, number, string][] = [
   ['step', 'Wanderschritt', 16, 115, 1, ' ms'],
   ['hold', 'Erholung', 1, 18, 1, ' Ticks'],
   ['link', 'Kopplung', 0, 1, 0.01, '%'],
+  ['memory', 'Assoziation', 0, 1, 0.01, '%'],
   ['sense', 'Rückmeldung', 0, 1, 0.01, '%'],
   ['decay', 'Nachklang', 0.3, 5, 0.05, ' s'],
   ['stiffness', 'Steifigkeit', 0, 0.032, 0.0002, '‰'],
@@ -451,6 +456,8 @@ function unselect() {
 function choose(i: number) {
   const item = patches[i];
   preset = i;
+  if (i === 4) control.value = 'forget';
+  else if (control.value === 'forget') control.value = 'shuffle';
   params = { ...item.p };
   events = item.events;
   unselect();
@@ -460,7 +467,7 @@ function choose(i: number) {
   controls();
   compute();
 }
-['Prisma', 'Kollision', 'Glas', 'Ein Impuls'].forEach((name, i) => {
+['Prisma', 'Kollision', 'Glas', 'Ein Impuls', 'Nachbild'].forEach((name, i) => {
   const b = document.createElement('button');
   b.textContent = name;
   b.onclick = () => choose(i);

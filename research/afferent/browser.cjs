@@ -34,6 +34,11 @@ const { chromium } = require('playwright'),
     }
     // This exercises the response logic with constant guesses. It is not a listening result.
     assert.match(await p.locator('#log').textContent(), /8 richtig/);
+    await p.locator('#control').selectOption('replay');
+    await p.waitForFunction(() => document.querySelector('#log').innerText.includes('92 abweichende'));
+    await click('#difference');
+    await p.getByText('Nachbild', { exact: true }).first().click();
+    await p.waitForFunction(() => document.querySelector('#log').innerText.includes('8 aktive'));
     await click('#capture');
     await p.waitForTimeout(300);
     console.log(await status(), errors);
