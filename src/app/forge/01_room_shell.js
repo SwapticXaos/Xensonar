@@ -2295,7 +2295,9 @@ function REe() {
                 sector,
                 {
                   ...opts,
-                  holdSlotGain: __xenHoldSlotGain(Tt.current.waveStarterHoldSlotVolumes, 0),
+                  holdSlotGain: __xenThunderLane(Tt.current, "wellenstart")
+                    ? __xenHoldSlotGain(Tt.current.waveStarterHoldSlotVolumes, 0)
+                    : 1,
                   holdSession: __XenHoldResident.peek("wellenstart:Enter"),
                   waveStarterPresetOverride: Tt.current.waveStarterHoldSoundPreset || Ou,
                   ...((Tt.current.waveStarterHoldSoundPreset || Ou)?.startsWith?.("nodal:")

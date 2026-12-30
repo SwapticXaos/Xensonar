@@ -1760,7 +1760,8 @@ function bPe(e) {
   v || d("keyboard-input-hold-repeat-coalesced");
   const w = M && v && !t.repeat,
     preset = b?.(),
-    hpp = w && __xenThunderLane(a, "klaviatur") ? __XenHoldPlanRuntime.forHz(a, A.targetHz) : null;
+    thunder = w && __xenThunderLane(a, "klaviatur"),
+    hpp = thunder ? __XenHoldPlanRuntime.forHz(a, A.targetHz) : null;
   return (
     w || d("keyboard-input-wave-preview-suppressed"),
     p(A.targetY, {
@@ -1775,13 +1776,13 @@ function bPe(e) {
           return Number.isFinite(_ts) && Math.abs(_n - _ts) <= 20 ? _ts : _n;
         })(),
         keyboardGestureSource: "keyboard-direct",
-        holdSlotGain: __xenHoldSlotGain(hpp ? hpp.volumes : a.keyboardHoldSlotVolumes, 0),
+        holdSlotGain: thunder ? __xenHoldSlotGain(hpp ? hpp.volumes : a.keyboardHoldSlotVolumes, 0) : 1,
         touchGain: __XenHwKeyboard.gainFor(
           t.code
         ) /* HWKB-02: touch of a hardware key (1 for computer keys) */,
         touchBright: __XenHwKeyboard.brightFor?.(t.code) ?? 1 /* TOUCH-01 */,
         keyboardExactPitchHz:
-          __xenThunderLane(a, "klaviatur") && !String(preset || "").startsWith("nodal:")
+          thunder && !String(preset || "").startsWith("nodal:")
             ? hpp
               ? __xenHoldPitchStateHz(A.targetHz, hpp.pitchState, 0)
               : __xenHoldPitchHz(A.targetHz, a.keyboardHoldPitchCents, 0)
