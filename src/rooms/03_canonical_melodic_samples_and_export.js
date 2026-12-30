@@ -509,6 +509,7 @@ function Ije(e) {
  * A material as the import list of the Melodic Loop shows it: which way it can come in, and why not.
  * @param {Xen.MaterialEntry} e
  * @param {number} t bpm if it has none
+ * @returns {import('../ts/melodic/melodicRoom').ImportChoice}
  */
 function Eje(e, t) {
   const n = Pje(e),

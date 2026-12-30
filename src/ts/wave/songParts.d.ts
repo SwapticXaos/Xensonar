@@ -319,6 +319,23 @@ export interface PitchLinesUnclear extends PitchLinesOf {
 }
 export type PitchLines = PitchLinesFound | PitchLinesUnclear;
 
+/** What the analysis (src/post-oct/015b, on another thread) answers about the pitches of a stretch. */
+export interface TonalAnswer {
+  /** `none`: pitches were found, but no grid fits them. The likeliest tuning comes first. */
+  tonal?: {
+    none?: boolean;
+    root: PartTonalRoot;
+    tuning: PartTonalTuning[];
+    concertA: number | null;
+    scale?: { name: string; confidence: number; alternatives?: Array<{ name: string; rootHz: number }> } | null;
+    degrees: any;
+    degreeCount: number | null;
+  } | null;
+  /** Why there are none. */
+  tonalNote?: string;
+  bpm?: { bpm: number } | null;
+}
+
 /* --- Moving, copying and deleting parts together with their audio --- */
 
 export type ReorderOperation = 'swap' | 'insert-before' | 'insert-after';

@@ -117,6 +117,10 @@
       )
     );
   }
+  /**
+   * Room III: the Sound Designer or the Installation, under one header.
+   * @param {{ mode: string, onModeChange: (mode: string) => void, myzelEnabled: boolean, installationSoundEnabled: boolean, onToggleInstallationSound: () => void, [own: string]: any }} props
+   */
   function koe(props) {
     // A project saved with the historic Enhancer view opens its living installation instead.
     P.useEffect(() => {
@@ -402,6 +406,10 @@
   function uoe(e) {
     return e ? "all_off" : "normal";
   }
+  /**
+   * The Installation: residents (standing nodes), their arrangement and what they listen to.
+   * @param {{ installationFieldConfig: import('../ts/live/playfield').InstallationFieldConfig, savedResidentConstellations: import('../ts/live/playfield').ResidentConstellation[], [own: string]: any }} e
+   */
   function Aoe(e) {
     const {
         installationFieldConfig: t,

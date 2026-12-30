@@ -12,6 +12,7 @@ import type { SampleMetadataProjection } from '../runtime/melodicSampleMath';
 import type { SpectralFeatureBundle } from '../runtime/spectralGridRaster';
 import type { SecondsRange } from '../wave/editorAndPaint';
 import type { MaterialExport, SourceAsset, SpectralGrid } from '../forge/forgeWorkspace';
+import type { CarrierProjectionModeId } from '../forge/carrierOutputRouting';
 import type { IntakeShipment } from '../forge/materialIntake';
 import type { MaterialPackage } from '../live/materialLibrary';
 import type { LoopComposer } from './composer';
@@ -345,6 +346,43 @@ export interface SampleReply {
   sampleId?: string;
   name?: string;
   error?: string;
+}
+
+/* --- A material becomes a track --- */
+
+export type ImportMode = CarrierProjectionModeId;
+/** Can a material be played in that way? 'grained' needs its audio, the others the voices of its figure. */
+export interface ImportModeStatus {
+  mode: ImportMode;
+  kind: 'raw-audio' | 'structured-carrier';
+  ready: boolean;
+  /** Why not. */
+  reason?: string;
+}
+/** A material in the import list (`Eje`). It can come in as audio, as a figure, both, or not at all. */
+export interface ImportChoice {
+  id: string;
+  name: string;
+  bars: number;
+  bpm: number;
+  role?: string;
+  renderMode?: string;
+  /** Column of the list; 'audio-paint' = comes from a figure of the Forge. */
+  lane: 'audio-paint' | string;
+  laneLabel: string;
+  /** At least one of the two ways is open. */
+  transferReady: boolean;
+  rawAudioReady: boolean;
+  rawAudioReason?: string;
+  structuredCarrierModesReady: boolean;
+  structuredCarrierModesReason?: string;
+  /** The checked import report of its figure; the unchecked one is kept so that it can be repaired. */
+  audioPaintDetail: any;
+  audioPaintRepairDetail: any;
+  audioPaintValidation: any;
+  canRebuildAudioPaint: boolean;
+  canEditAudioPaint: boolean;
+  disabledReason?: string;
 }
 
 /* --- State of the room --- */
