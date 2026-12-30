@@ -288,7 +288,7 @@ function DonorLibraryPanel({ React: P, jsx, source, selection, readMode, sourceA
             ]}),
             open && !sampleMode && jsx.jsxs('div', { style: { marginTop: 8 }, children: [
                     jsx.jsxs('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }, children: [
-                            jsx.jsx('input', { 'aria-label': 'Donor-Name', placeholder: 'Donor name', value: name, onChange: (/** @type {any} */ e) => setName(e.target.value), maxLength: 100, style: { minWidth: 175, flex: 1, background: '#06161a', border: '1px solid #3b6663', borderRadius: 4, color: '#e1f7f4', padding: '5px' } }),
+                            jsx.jsx('input', { 'aria-label': 'Donor name', placeholder: 'Donor name', value: name, onChange: (/** @type {any} */ e) => setName(e.target.value), maxLength: 100, style: { minWidth: 175, flex: 1, background: '#06161a', border: '1px solid #3b6663', borderRadius: 4, color: '#e1f7f4', padding: '5px' } }),
                             jsx.jsx('input', { 'aria-label': 'Donor tags', placeholder: 'Tags (comma-separated)', value: tags, onChange: (/** @type {any} */ e) => setTags(e.target.value), style: { minWidth: 140, flex: 1, background: '#06161a', border: '1px solid #3b6663', borderRadius: 4, color: '#e1f7f4', padding: '5px' } }),
                             button("Save Current Selection", () => run(async () => { await exports.donorLibrary.save(name, tags, { source, selection, readMode, sourceAdapterId }); setMessage('Donor selection saved.'); }), !source?.sourceAsset || !selection),
                             button("Stop preview", () => { stopPreviewNow(); setMessage('Preview stopped.'); }),
