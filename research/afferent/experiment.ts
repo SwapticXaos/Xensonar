@@ -1,3 +1,4 @@
+import type { Imprint } from './memory';
 import {
   Instrument,
   sites,
@@ -46,22 +47,53 @@ export const patches = [
     title: 'Afterimage',
     p: { ...initial, hz: 120, step: 40, hold: 9, link: 0.28, decay: 1.55, stiffness: 0.005, memory: 1 },
     events: [0, 1.52, 3.04, 4.56, 6.08].flatMap((t, i) =>
-      [0, 0.24, 0.64, 0.84]
-        .slice(0, i < 3 ? 4 : 1)
-        .map((dt, k) => ({
-          time: t + dt,
-          cell: ((i + [0, 3, 1, 5][k]) % 8) * sites + [2, 7, 10, 5][k],
-          force: 1,
-        })),
+      [0, 0.24, 0.64, 0.84].slice(0, i < 3 ? 4 : 1).map((dt, k) => ({
+        time: t + dt,
+        cell: ((i + [0, 3, 1, 5][k]) % 8) * sites + [2, 7, 10, 5][k],
+        force: 1,
+      })),
     ),
   },
+  {
+    title: 'Fork',
+    p: {
+      ...initial,
+      hz: 112,
+      step: 40,
+      hold: 8,
+      link: 0.18,
+      sense: 0.28,
+      decay: 1.75,
+      stiffness: 0.003,
+      memory: 1,
+      follow: 1,
+    },
+    // Identical middle contact. Two approach directions predict different exits.
+    events: [0, 1.36, 2.72, 4.08, 5.44, 6.8].flatMap((t, i) => {
+      const lane = i < 4 ? 2 : 3,
+        sign = i % 2 ? -1 : 1;
+      const wait = i === 4 ? 0.12 : i === 5 ? 0.32 : 0.2;
+      return [t, t + wait, t + 0.52].slice(0, i < 4 ? 3 : 2).map((time, k) => ({
+        time,
+        cell: ((lane + sign * [-2, 0, 3][k] + 8) % 8) * sites + 6,
+        force: 1,
+      }));
+    }),
+  },
 ];
-export type Request = { events: Touch[]; p: Params; mode: Condition; sr: number; probe?: Touch };
-export function render({ events, p, mode, sr, probe }: Request) {
+export type Request = {
+  events: Touch[];
+  p: Params;
+  mode: Condition;
+  sr: number;
+  seed?: Imprint;
+  probe?: Touch;
+};
+export function render({ events, p, mode, sr, probe, seed }: Request) {
   const n = sr * seconds;
   const l = new Float32Array(n),
     r = new Float32Array(n);
-  const engine = new Instrument(p, sr, mode, events);
+  const engine = new Instrument(p, sr, mode, events, seed);
   const hop = duration(p, sr),
     trace = new Uint8Array(cells * Math.ceil(n / hop));
   engine.run(l, r, () => {
@@ -93,6 +125,8 @@ export function render({ events, p, mode, sr, probe }: Request) {
     trace,
     total: engine.field.total,
     replies: engine.memory?.replies ?? 0,
+    contextual: engine.memory?.contextual ?? 0,
+    imprint: engine.memory?.table.export(),
     lanes: lanes.toString(2).split('1').length - 1,
     peak,
     rms: Math.sqrt(power / (2 * n)),
@@ -172,7 +206,7 @@ export function wav(take: Take) {
 export function compare(request: Request) {
   const a = render({ ...request, mode: 'network' }),
     b = render(request);
-  if (request.mode === 'replay' || request.mode === 'forget') {
+  if (request.mode === 'replay' || request.mode === 'forget' || request.mode === 'single') {
     // One common gain preserves the identical prefix, including the intervention.
     const g = Math.min(0.85 / Math.max(a.peak, b.peak), 0.085 / Math.max(a.rms, b.rms));
     if (Number.isFinite(g))

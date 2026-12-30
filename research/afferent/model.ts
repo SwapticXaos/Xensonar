@@ -1,4 +1,4 @@
-import { Memory } from './memory';
+import { Memory, type Imprint } from './memory';
 // Afferent — the two clocks are independent. Graph state changes only at ticks.
 // The instrument equations and all constants are design choices, not animal data.
 export const lanes = 8,
@@ -13,6 +13,7 @@ export type Condition =
   | 'open'
   | 'fixed'
   | 'replay'
+  | 'single'
   | 'forget';
 export type Params = {
   hz: number;
@@ -23,6 +24,7 @@ export type Params = {
   stiffness: number;
   sense: number;
   memory: number;
+  follow: number;
 };
 export const initial: Params = {
   hz: 98,
@@ -33,6 +35,7 @@ export const initial: Params = {
   stiffness: 0.0016,
   sense: 0.48,
   memory: 0,
+  follow: 0,
 };
 export type Touch = { time: number; cell: number; force: number; goal?: number };
 export const ratios = [1, 3 / 2, 9 / 8, 7 / 4, 4 / 3, 2, 5 / 4, 9 / 4];
@@ -164,9 +167,10 @@ export class Instrument {
   plan = new Map<number, Touch[]>();
   p: Params;
   mode: Condition;
-  constructor(p: Params, sr: number, mode: Condition, events: Touch[]) {
+  constructor(p: Params, sr: number, mode: Condition, events: Touch[], seed?: Imprint) {
     this.p = p;
-    if (p.memory && mode !== 'forget') this.memory = new Memory(sites, cells, Math.round(750 / p.step));
+    if (p.memory && mode !== 'forget')
+      this.memory = new Memory(sites, cells, Math.round(750 / p.step), mode !== 'single', p.follow, seed);
     this.mode = mode;
     this.hop = duration(p, sr);
     this.body = new Body(p, sr);

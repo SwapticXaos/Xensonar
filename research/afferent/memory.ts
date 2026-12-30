@@ -1,45 +1,181 @@
-// Online first-order prediction. Learn only from unambiguous external contacts.
-// Relative displacement lets a learned gesture recur in a previously unused register.
 import type { Field } from './model';
+
+// [relative history, relative destination, support, mean outgoing ticks, mean incoming ticks]
+type Edge = [number, number, number, number, number];
+export type Imprint = { version: 1; sites: number; cells: number; edges: Edge[] };
+
+// Only transitions are portable. Pending impulses, sensor state and audio never cross takes.
+export function readImprint(value: unknown, sites: number, cells: number): Imprint {
+  const data = value as Imprint;
+  const invalid = () => new Error('Ungültige Prägung');
+  if (
+    data?.version !== 1 ||
+    data.cells !== cells ||
+    data.sites !== sites ||
+    !Array.isArray(data.edges) ||
+    !data.edges.length ||
+    data.edges.length > 1024
+  )
+    throw invalid();
+  const seen = new Set<number>();
+  for (const e of data.edges) {
+    if (!Array.isArray(e) || e.length !== 5 || !e.every(Number.isFinite)) throw invalid();
+    const [key, dest, count, delay, pace] = e;
+    if (
+      !Number.isInteger(key) ||
+      key < 0 ||
+      key >= sites * (cells + 1) ||
+      !Number.isInteger(dest) ||
+      dest < 0 ||
+      dest >= cells ||
+      count <= 0 ||
+      count > 9 ||
+      delay < 1 ||
+      delay > 48 ||
+      pace < 0 ||
+      pace > 48 ||
+      (key >= sites && pace < 1) ||
+      seen.has(key * cells + dest)
+    )
+      throw invalid();
+    seen.add(key * cells + dest);
+  }
+  return data;
+}
+
+// Index first by current position, then optionally by the previous contact
+// relative to the current lane. Storage is bounded for the 8 s worklet window.
+class Transitions {
+  offsets: Int32Array;
+  keys: Uint16Array;
+  weight: Float64Array;
+  delay: Float64Array;
+  pace: Float64Array;
+  size = 0;
+  winner = -1;
+  share = 0;
+  constructor(
+    readonly sites: number,
+    readonly cells: number,
+    seed?: Imprint,
+  ) {
+    this.offsets = new Int32Array(sites * (cells + 1)).fill(-1);
+    // One first-order row per site and at most one new pair per external tick.
+    const capacity = seed ? seed.edges.length : sites + 512;
+    this.keys = new Uint16Array(capacity);
+    this.weight = new Float64Array(cells * capacity);
+    this.delay = new Float64Array(cells * capacity);
+    this.pace = new Float64Array(cells * capacity);
+    if (seed)
+      for (const [key, dest, w, d, p] of seed.edges) {
+        const j = this.reserve(key) + dest;
+        this.weight[j] = w;
+        this.delay[j] = d;
+        this.pace[j] = p;
+      }
+  }
+  reserve(key: number) {
+    if (this.offsets[key] >= 0) return this.offsets[key];
+    if (this.size >= this.keys.length) return -1;
+    this.keys[this.size] = key;
+    return (this.offsets[key] = this.size++ * this.cells);
+  }
+  observe(key: number, dest: number, delay: number, pace: number) {
+    const offset = this.reserve(key);
+    if (offset < 0) return;
+    for (let k = 0; k < this.cells; k++) this.weight[offset + k] *= 0.88;
+    const j = offset + dest,
+      w = this.weight[j];
+    this.delay[j] += (delay - this.delay[j]) / (1 + w);
+    this.pace[j] += (pace - this.pace[j]) / (1 + w);
+    this.weight[j]++;
+  }
+  choose(key: number) {
+    const offset = this.offsets[key];
+    if (offset < 0) return false;
+    let best = offset,
+      sum = 0;
+    for (let j = offset; j < offset + this.cells; j++) {
+      sum += this.weight[j];
+      if (this.weight[j] > this.weight[best]) best = j;
+    }
+    if (this.weight[best] < 1.6 || this.weight[best] < 0.6 * sum) return false;
+    this.winner = best;
+    this.share = this.weight[best] / sum;
+    return true;
+  }
+  export(): Imprint {
+    const edges: Edge[] = [];
+    for (let j = 0; j < this.size * this.cells; j++)
+      if (this.weight[j] > 0) {
+        edges.push([
+          this.keys[Math.floor(j / this.cells)],
+          j % this.cells,
+          this.weight[j],
+          this.delay[j],
+          this.pace[j],
+        ]);
+      }
+    return { version: 1, sites: this.sites, cells: this.cells, edges };
+  }
+}
+
 export class Memory {
   previous = -1;
   last = -1;
-  width: number;
-  count: Float64Array;
-  delay: Float64Array;
+  context = -1;
+  interval = 0;
+  table: Transitions;
   due: Int32Array;
   strength: Float64Array;
+  from: Int32Array;
+  sent: Int32Array;
+  order: Uint8Array;
   incoming = -1;
   replies = 0;
   calls = 0;
+  contextual = 0;
   constructor(
     readonly sites: number,
     readonly cells: number,
     readonly window: number,
+    readonly pairs = true,
+    readonly follow = 0,
+    readonly seed?: Imprint,
   ) {
-    this.width = sites * cells;
-    this.count = new Float64Array(this.width);
-    this.delay = new Float64Array(this.width);
+    this.table = new Transitions(sites, cells, seed);
     this.due = new Int32Array(cells).fill(-1);
     this.strength = new Float64Array(cells);
+    this.from = new Int32Array(cells);
+    this.sent = new Int32Array(cells);
+    this.order = new Uint8Array(cells);
   }
   contact(i: number) {
     if (this.incoming !== i) this.incoming = this.incoming === -1 ? i : -2;
   }
+  relative(origin: number, dest: number) {
+    return (dest - origin + (origin % this.sites) + this.cells) % this.cells;
+  }
+  history(prev: number, current: number) {
+    return this.sites + (current % this.sites) + this.sites * this.relative(current, prev);
+  }
   prepare(t: number, field: Field) {
     const i = this.incoming;
-    if (i === -2) this.previous = -1;
+    if (i === -2) {
+      this.previous = -1;
+      this.context = -1;
+    }
     if (i >= 0) {
       const dt = t - this.last;
       if (this.previous >= 0 && dt > 0 && dt <= this.window) {
-        const x = this.previous % this.sites,
-          offset = x * this.cells;
-        const key = (i - this.previous + x + this.cells) % this.cells;
-        for (let k = 0; k < this.cells; k++) this.count[offset + k] *= 0.88;
-        const j = offset + key;
-        this.delay[j] = (this.count[j] * this.delay[j] + dt) / (this.count[j] + 1);
-        this.count[j]++;
-      }
+        if (!this.seed) {
+          const dest = this.relative(this.previous, i);
+          this.table.observe(this.previous % this.sites, dest, dt, 0);
+          if (this.context >= 0) this.table.observe(this.context, dest, dt, this.interval);
+        }
+        this.context = this.history(this.previous, i);
+        this.interval = dt;
+      } else this.context = -1;
       this.previous = i;
       this.last = t;
     }
@@ -53,22 +189,27 @@ export class Memory {
     for (let i = 0; i < this.cells; i++) {
       const echo = this.due[i] === t;
       if (!field.fire[i] || (!echo && this.incoming !== i)) continue;
-      if (echo) this.replies++;
-      const x = i % this.sites,
-        offset = x * this.cells;
-      let sum = 0,
-        best = offset;
-      for (let j = offset; j < offset + this.cells; j++) {
-        sum += this.count[j];
-        if (this.count[j] > this.count[best]) best = j;
+      if (echo) {
+        this.replies++;
+        if (this.order[i] === 2) this.contextual++;
       }
-      const weight = this.count[best];
-      if (weight < 1.6 || weight < 0.6 * sum) continue;
-      const dest = (i - x + best - offset) % this.cells;
-      const amp = ((echo ? this.strength[i] * 0.87 : depth) * weight) / sum;
+      const x = i % this.sites;
+      const key = echo ? this.history(this.from[i], i) : this.context;
+      const pair = this.pairs && key >= 0 && this.table.choose(key);
+      if (!pair && !this.table.choose(x)) continue;
+      const j = this.table.winner;
+      const dest = (i - x + (j % this.cells)) % this.cells;
+      const amp = (echo ? this.strength[i] * 0.87 : depth) * this.table.share;
       if (amp < 0.5) continue;
+      // A predicted contact can recall a suffix but can never strengthen a transition.
+      const dt = echo ? t - this.sent[i] : this.interval;
+      const rate = pair ? Math.max(0.5, Math.min(2, dt / this.table.pace[j])) : 1;
+      const delay = this.table.delay[j] * (1 + this.follow * (rate - 1));
       this.calls++;
-      this.due[dest] = t + Math.round(this.delay[best]);
+      this.from[dest] = i;
+      this.sent[dest] = t;
+      this.order[dest] = pair ? 2 : 1;
+      this.due[dest] = t + Math.max(1, Math.round(delay));
       this.strength[dest] = amp;
     }
     this.incoming = -1;
