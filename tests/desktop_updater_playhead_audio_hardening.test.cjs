@@ -63,7 +63,7 @@ test('Bug 1: Linux desktop decouples Live Room (512 frames / interactive) from c
   assert.match(compUi, /isElectron\s*\?\s*new AudioContext\(\{\s*latencyHint:\s*hint\s*\}\)\s*:\s*new AudioContext\(\{\s*latencyHint:\s*["']playback["'],\s*sampleRate:\s*44100\s*\}\)/);
   assert.match(compUi, /if\s*\(\s*isElectron\s*\)\s*this\.ctx\.__xenSkipDesktopTap\s*=\s*(?:!0|true)/);
   assert.match(previewUi, /isElectron\s*\?\s*new AudioContext\(\{\s*latencyHint:\s*hint\s*\}\)\s*:\s*new AudioContext\(\{\s*latencyHint:\s*["']playback["'],\s*sampleRate:\s*44100\s*\}\)/);
-  assert.match(previewUi, /if\s*\(\s*isElectron\s*\)\s*this\.ctx\.__xenSkipDesktopTap\s*=\s*(?:!0|true)/);
+  assert.match(previewUi, /if\s*\(\s*isElectron\s*\)\s*(?:this\.)?ctx\.__xenSkipDesktopTap\s*=\s*(?:!0|true)/);
   assert.match(stemsJs, /function p9e\(\)\s*\{[\s\S]*?latencyHint:\s*0?\.15[\s\S]*?cP\.__xenSkipDesktopTap\s*=\s*true/,
     'Melodic audition p9e() must use native sample rate + 150ms latencyHint and skip desktop tap on Electron');
   assert.doesNotMatch(stemsJs, /function p9e\(\)\s*\{[\s\S]*?new AudioContext\(\{\s*sampleRate:\s*44100\s*\}\)/,

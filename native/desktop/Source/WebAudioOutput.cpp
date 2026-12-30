@@ -3,7 +3,7 @@
 
 #if JUCE_LINUX
  #if XEN_HAVE_GST_SINK
-  #include "BinaryData.h"
+  #include "GstSinkBinaryData.h"
  #endif
  #include <spawn.h>
  #include <unistd.h>
@@ -68,7 +68,7 @@ void WebAudioOutput::prepare()
     startedAt = juce::Time::currentTimeMillis() / 1000;
     dir.getChildFile ("in-use.txt").deleteFile();
     const auto lib = dir.getChildFile ("libgstxensonarsink.so");
-    const juce::MemoryBlock want (BinaryData::libgstxensonarsink_so, (size_t) BinaryData::libgstxensonarsink_soSize);
+    const juce::MemoryBlock want (XenGstData::libgstxensonarsink_so, (size_t) XenGstData::libgstxensonarsink_soSize);
     juce::MemoryBlock have;
     if (! (lib.loadFileAsData (have) && have == want))
     {

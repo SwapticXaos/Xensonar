@@ -105,9 +105,8 @@ if(APPLE)
 endif()
 
 # Linux (DESKTOP-LAT-02): a small GStreamer plugin gives WebKitGTK's Web Audio a low-latency sink. It is compiled into
-# the binary and written to the user's cache at start (WebAudioOutput.cpp). Needs libgstreamer1.0-dev to build;
-# without it the shell builds as before and the web view keeps the system sink.
-set(XEN_EXTRA_BINARY_DATA "")
+# XenSonarDesktop only (via XenSonarGstSink) and written to the user's cache at start (WebAudioOutput.cpp). Needs
+# libgstreamer1.0-dev to build; without it the shell builds as before and the web view keeps the system sink.
 set(XEN_HAVE_GST_SINK 0)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   find_package(PkgConfig REQUIRED)
@@ -120,7 +119,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_options(xensonarsink PRIVATE -s)
     set(XEN_GST_SINK_FILE "${CMAKE_BINARY_DIR}/gst/libgstxensonarsink.so")
     set_source_files_properties(${XEN_GST_SINK_FILE} PROPERTIES GENERATED TRUE)
-    set(XEN_EXTRA_BINARY_DATA ${XEN_GST_SINK_FILE})
+    juce_add_binary_data(XenSonarGstSink
+      HEADER_NAME GstSinkBinaryData.h
+      NAMESPACE XenGstData
+      SOURCES ${XEN_GST_SINK_FILE})
+    add_dependencies(XenSonarGstSink xensonarsink)
     set(XEN_HAVE_GST_SINK 1)
   else()
     message(WARNING "gstreamer-1.0 development files not found: building without the low-latency web audio sink")
@@ -128,6 +131,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 # The web instrument and the desktop bridge script are compiled into the binary.
+# Kept strictly free of GStreamer/WebKitGTK artifacts so XenSonarEngine never embeds or builds xensonarsink.
 juce_add_binary_data(XenSonarWeb SOURCES
   ${XEN_ROOT}/index.html
   ${XEN_ROOT}/favicon.ico
@@ -137,11 +141,7 @@ juce_add_binary_data(XenSonarWeb SOURCES
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/native_audio_transport.js
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/desktop_selftest_runner.js
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon.png
-  ${CMAKE_CURRENT_SOURCE_DIR}/tests/selftest_basic.js
-  ${XEN_EXTRA_BINARY_DATA})
-if(XEN_HAVE_GST_SINK)
-  add_dependencies(XenSonarWeb xensonarsink)
-endif()
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/selftest_basic.js)
 
 target_compile_definitions(XenSonarDesktop PRIVATE
   JUCE_WEB_BROWSER=1
@@ -178,6 +178,9 @@ target_link_libraries(XenSonarDesktop PRIVATE
   juce::juce_recommended_config_flags
   juce::juce_recommended_lto_flags
   juce::juce_recommended_warning_flags)
+if(XEN_HAVE_GST_SINK)
+  target_link_libraries(XenSonarDesktop PRIVATE XenSonarGstSink)
+endif()
 
 # Headless Linux studio engine sidecar for the Chromium/Electron shell (and Snap).
 # Compiled with JUCE_WEB_BROWSER=0 so it never links WebKit2GTK / JavaScriptCore / GStreamer.

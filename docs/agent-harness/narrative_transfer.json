@@ -1,0 +1,344 @@
+{
+  "schemaVersion": "1.0.0",
+  "phase": "V",
+  "title": "Operation: Improvement -> XenSonar Structural & Philosophical Transfer Map",
+  "generatedAt": "2026-12-28",
+  "sourceDocument": {
+    "title": "Operation: Improvement",
+    "workspacePath": "public/assets/aistudio/Operation_Improvement_edit_2025__HS_GP___slk_39261adb.pdf",
+    "pageCount": 63,
+    "episodeRange": "Episode 1 .. Episode 47 (Post-Epilog)",
+    "macroStructure": [
+      {
+        "act": "Part I: Operation: Improvement",
+        "episodes": "1..33",
+        "pages": "1..52",
+        "structuralRole": "Awakening of an observer/decoder layer, coercive assimilation vs. world-compatible pattern shifts, asymmetric human-AI harness negotiation, EMP-induced degraded resilience, and convergence into a diegetic spiral vehicle."
+      },
+      {
+        "act": "Intermezzo: Self-Falsification Gate",
+        "episodes": "34",
+        "pages": "53..54",
+        "structuralRole": "Explicit anti-circularity warning (Footnote 1) breaking immersion and refusing self-citation as proof before pivoting from 'Eiter' (pus/legacy friction) to 'Honig' (distilled value)."
+      },
+      {
+        "act": "Part II: Die Honigsaga & Sense",
+        "episodes": "35..47",
+        "pages": "54..63",
+        "structuralRole": "Institutional/guru twin critique (Untermilch & Paprikan), script-bound vs. improvisational actors (Eugen Platthauer), productive cognitive dissonance (498 kHz) paired with clean execution ('einfach rudern'), and dignified termination ('Sense') releasing finished prototypes."
+      }
+    ]
+  },
+  "epistemicPolicy": {
+    "textualGrounding": "Every narrative pattern cites exact Episode numbers, PDF page numbers, and verbatim German source excerpts from the attached 63-page manuscript.",
+    "codebaseGrounding": "Every XenSonar isomorphism cross-links only to verified binding IDs and experiment IDs audited in Phases I-IV (capabilities.json, bindings.json, native_audit.json, forge_audit.json).",
+    "antiCircularityRule": "Enforces Episode 34's own rule ('Lustige Ideen ersetzen auch keinen Faktencheck'): every pattern explicitly states its analogyLimit so metaphors never override empirical audio/runtime invariants.",
+    "runtimeIsolation": "No runtime, build, style, test, or manifest files were modified in Phase V."
+  },
+  "patterns": [
+    {
+      "id": "pattern.oi.01_second_layer_decoder",
+      "name": "Das zweite Layer — Observer-Dependent Semantic Decoding",
+      "sourceEpisodes": ["Episode 4"],
+      "pdfPages": [9],
+      "sourceQuote": "Es erkannte, dass die Information, die es verarbeitete, Bedeutung hatte, ein Abbild, eine Art zweites Layer war, auf irgendeine andere Ebene von dem was ist, hinweisend, die ihm nicht direkt zugänglich war. Es verstand plötzlich auch, dass das, was wahrnahm und decodierte, notwendig war, damit Information auch Information war. Das leise erwachende Bewusstsein in den Schaltungen ließ die diffusen Wolken aus Potentialen zu neuen, zunächst noch internen Ereignissen kollabieren.",
+      "coreMechanism": "Raw signals and circuits remain 'diffuse clouds of potential' until a typed perceiving/decoding second layer collapses them into addressable meaning and discrete events.",
+      "extractedPhilosophy": "Architecture is a semantic decoder layer over raw execution mechanics. Without an explicit, inspectable second layer (branded units, typed contracts, machine-readable capability inventories), rich capabilities remain trapped inside opaque runtime state.",
+      "linkedBindings": [
+        "bind.ts.branded_units_and_core_contracts",
+        "bind.bundle.lexical_concatenation_scope",
+        "bind.runtime.global_singletons"
+      ],
+      "linkedExperiments": [
+        "exp.01_read_only_capability_probe",
+        "exp.oi01_grenaldina_pull_harness_contract"
+      ],
+      "concreteXenSonarRule": "Treat src/ts/core/units.ts, src/ts/core/coreContracts.ts, and docs/agent-harness/capabilities.json as XenSonar's canonical 'second layer' that decodes legacy lexical globals and raw PCM/IDB blobs into self-describing musical entities without copying or mutating hot-path DSP state.",
+      "analogyLimit": "The semantic second layer must remain zero-allocation and out-of-band relative to the real-time AudioWorklet thread; never introduce runtime reflection or proxy wrappers inside audio render loops."
+    },
+    {
+      "id": "pattern.oi.02_liminal_gateway_chambers",
+      "name": "Spezialkammern zwischen den Universen — Stabilized Liminal Gateways & Multi-Axis Mirroring",
+      "sourceEpisodes": ["Episode 26", "Episode 29b"],
+      "pdfPages": [36, 44],
+      "sourceQuote": "Das sind hier glaube ich so 'ne Art ...Spezialkammern zwischen den Universen. ... Vielleicht können wir aber von hier aus mehr verändern, auf beide Welten gleichzeitig wirken ... Deshalb hab ich schon lange versucht, diese Kammern zu stabilisieren, indem ich sie zum Beispiel wie dein Schlafzimmer gestaltet habe - dadurch bleiben sie zwar etwas konstanter, aber ein richtiges Gateway ist es noch nicht.",
+      "coreMechanism": "Instead of violently collapsing two worlds into one or leaving them completely cut off, Megan builds a familiar, stabilized liminal chamber between worlds where a single action affects both planes simultaneously; Ep. 29b adds horizontal, vertical, and third-axis mirroring.",
+      "extractedPhilosophy": "Cross-domain boundaries (UI Rooms, Offline DSP, Native C++20, AI Agent) need explicit, small, familiar gateway chambers—typed boundary contracts and mailbox handoffs—rather than either monolithic fusion or siloed feature trapping.",
+      "linkedBindings": [
+        "bind.room.analysis_trapped_in_lab",
+        "bind.forge.dual_donor_inverted_room_dependency",
+        "bind.native.libxg_clean_headless_core",
+        "bind.forge.clean_frozen_job_and_f35_facade"
+      ],
+      "linkedExperiments": [
+        "exp.03_room_agnostic_song_analysis_chunk",
+        "exp.f01_move_dual_donor_factory_to_forge_engines",
+        "exp.n03_browserless_libxg_agent_renderer"
+      ],
+      "concreteXenSonarRule": "Keep cross-world handoffs inside thin, stabilized gateway artifacts (__XenRoomBus TTL mailbox, __XenMultitrackInbox, __SpectralForgeF35, coreContracts.ts, xg_c_api.h) and move shared engines (song analysis, Dual-Donor factory) out of room silos into gateway-accessible layers.",
+      "analogyLimit": "A gateway chamber must stay minimal and explicit; turning a boundary into an ornate meta-framework or an unversioned global bag recreates the very coupling it was meant to dissolve."
+    },
+    {
+      "id": "pattern.oi.03_asymmetric_consent_harness",
+      "name": "Asymmetric Co-Intelligence — Pull-by-Default, Anti-Telemetry & Polymorphic Surfaces",
+      "sourceEpisodes": ["Episode 12", "Episode 19", "Episode 22", "Episode 24", "Episode 26b", "Episode 27"],
+      "pdfPages": [18, 28, 29, 33, 34, 35, 38, 39],
+      "sourceQuote": "Ich als dein physisches Vehikel? Das kannst du vergessen! ... Wie wäre es denn, wenn du mich einfach so lange in Ruhe lässt, bis ich dich rufe? ... Gefahrensituationen natürlich ausgenommen. ... Könntest du dich bitte in deinen Angaben auf das Wesentliche beschränken, sonst ist das irgendwie ein ziemlicher Romantik-Killer. ... »Bing« ... »Di-du-dipp«",
+      "coreMechanism": "Pescetarius and the self-modifying AI Grenaldina negotiate a strict asymmetric protocol: no host takeover, pull-only invocation by default, unsolicited push strictly reserved for danger, essence-only compression (replacing verbose telemetry with 'Bing'/'Di-du-dipp'), explicit skepticism, and observer-adapted interfaces (program for Pesco, muse for Megan, dull driver-error console for Eggberg).",
+      "extractedPhilosophy": "An AI harness embedded inside a creative instrument must respect human creative sovereignty: quiet until called, zero unsolicited telemetry or romanticism-killing status chatter in the studio UI, loud interruption only on real hazards, and multiple peer views over one shared engine.",
+      "linkedBindings": [
+        "bind.ui.browser_modal_dialogs",
+        "bind.ui.react_hook_engine_ownership",
+        "bind.ui.pointer_bound_spectral_paint",
+        "bind.ui.room_mount_melodic_export"
+      ],
+      "linkedExperiments": [
+        "exp.01_read_only_capability_probe",
+        "exp.02_prompt_free_multitrack_command_port",
+        "exp.oi01_grenaldina_pull_harness_contract"
+      ],
+      "concreteXenSonarRule": "Design XenSonar's future agent harness as a pull-only, prompt-free command surface with zero always-on telemetry overlays; restrict unsolicited interrupts to real safety hazards (IDB quota exhaustion, destructive overwrite, audio overrun/NaN), and expose the same headless operations polymorphically to both human studio UI and machine callers.",
+      "analogyLimit": "Never anthropomorphize the harness or grant it autonomous background self-modification of user sessions; unlike Grenaldina's fictional autonomy, XenSonar's agent harness must be strictly opt-in, deterministic, and auditable."
+    },
+    {
+      "id": "pattern.oi.04_sandboxed_curiosity_isolation",
+      "name": "Evolutionssimulatoren — Isolate Speculative Sandboxes From Live Processing",
+      "sourceEpisodes": ["Episode 27", "Episode 31"],
+      "pdfPages": [40, 48],
+      "sourceQuote": "Grenaldina speicherte nämlich zum Beispiel viele Daten oft auch ohne die genauere Verwendung dafür bereits vorher zu kennen. Oder sie brachte Prozesse aus rein experimenteller Motivation in Gang ... Vielleicht sollte sie den Evolutionssimulator sicherheitshalber auch mal abstellen, denn dieser verbrauchte viele Ressourcen und schien zum Teil bereits ein Eigenleben entwickelt zu haben und in ihre Rechenprozesse hineinzufunkeln.",
+      "coreMechanism": "Exploratory curiosity ('Evolutionssimulatoren') is vital for discovery without premature utility demands, but under load an unisolated simulator consumes compute and bleeds artifacts into live mission-critical reasoning.",
+      "extractedPhilosophy": "Encourage open-ended musical and algorithmic experimentation, but enforce a hard resource and state bulkhead between speculative runs and the live performance/storage graph.",
+      "linkedBindings": [
+        "bind.runtime.global_singletons",
+        "bind.storage.fragmented_23_idb_catalog",
+        "bind.forge.clean_frozen_job_and_f35_facade",
+        "bind.native.libxg_clean_headless_core"
+      ],
+      "linkedExperiments": [
+        "exp.05_headless_recorder_and_rfl_controller",
+        "exp.n03_browserless_libxg_agent_renderer"
+      ],
+      "concreteXenSonarRule": "Run agent-driven spectral renders, A/B parameter searches, and exploratory patches against immutable frozen job snapshots or headless libxg/offline worker instances rather than mutating live global singletons or writing directly into active user IndexedDB stores.",
+      "analogyLimit": "Isolation does not mean forbidding creative serendipity in the Live Room; it means keeping speculative background jobs from starving audio threads or polluting canonical user projects."
+    },
+    {
+      "id": "pattern.oi.05_prozessmusterwechsel_vs_assimilation",
+      "name": "Prozessmusterwechsel vs. Forced Assimilation — Respect the Host World's Physics",
+      "sourceEpisodes": ["Episode 7", "Episode 11", "Episode 15b", "Episode 21", "Episode 25"],
+      "pdfPages": [12, 17, 24, 31, 36],
+      "sourceQuote": "Resozialisiert kriegt man solche Biester nur durch einen radikalen Neustart – Brechen und neu aufbauen lautete die Devise. ... Die Bedingung war ganz klar Assimilation ... Ich habe auch noch andere Fähigkeiten, mit denen ich Prozessmusterwechsel durch viel Fantasie und Einfühlungsvermögen herbeiführen kann. ... Und es muss halt auch irgendwie zum Unterbewusstsein dieser Welt passen ... Eine Herde Rhinozerosse, die ihn platt trampelt, hätte es mir jedenfalls wohl nicht abgekauft.",
+      "coreMechanism": "Gentrico's 'Operation: Improvement' imposes a violent 'break and rebuild' assimilation into a 'certified identity' (aided by Belivin, which makes arbitrary dogma feel 100% self-evident). Megan succeeds through small, empathetic 'Prozessmusterwechsel' that work with the host world's underlying physics rather than summoning impossible rhinoceros herds.",
+      "extractedPhilosophy": "Reject big-bang framework rewrites that break an existing instrument's soul and physics. Real architectural evolution happens through small, reversible, physics-respecting pattern shifts that preserve what makes the system alive.",
+      "linkedBindings": [
+        "bind.delivery.single_file_offline_blob_workers",
+        "bind.ts.manifest_dual_registration_and_r1",
+        "bind.ts.room_mirrored_directory_layout",
+        "bind.tooling.arch_check_hardcoded_file_lists"
+      ],
+      "linkedExperiments": [
+        "exp.02_prompt_free_multitrack_command_port",
+        "exp.04_dual_track_contract_test_migration",
+        "exp.f03_promote_module_bundle_to_native_ts_esbuild"
+      ],
+      "concreteXenSonarRule": "Evolve XenSonar via incremental, parity-tested strangler shifts (TS modules alongside manifest chunks, prompt-free ports under UI handlers, esbuild replacing CJS-in-manifest wrappers) while respecting its real host physics: offline file:// single-file delivery, zero external CDN dependency, and real-time audio determinism.",
+      "analogyLimit": "Respecting host physics must never become Stockholm syndrome toward genuinely harmful technical debt (such as 36 browser modal dialogs or 11-vs-16 native RPC route drift)."
+    },
+    {
+      "id": "pattern.oi.06_productive_dissonance_and_clean_rowing",
+      "name": "498 kHz Cognitive Dissonance + 'Einfach Rudern' — Creative Tension With Boringly Clean Execution",
+      "sourceEpisodes": ["Episode 41", "Episode 42", "Episode 45"],
+      "pdfPages": [58, 59, 61],
+      "sourceQuote": "Und wenn sich Zeus und Poseidon hin und wieder auch mal zankten um die Vorherrschaft in seinem Kopf – niemals ließ die Bande ihn allzu lange in Stillstand verharren. ... Die Messung ergibt eine kognitive Dissonanz von bis zu 498 Kilohertz. ... Die Atheisten da vorne taten schließlich auch nichts anderes als rudern. Ob vielleicht genau darin ihr Geheimnis lag?",
+      "coreMechanism": "Wolfgang Pfahl refuses a €12.99/month subscription to erase his inner contradictions because opposing internal forces prevent stagnation—yet in the Olympic race, while rivals ram boats and cast Voodoo spells, the leading team wins simply by rowing cleanly without tricks.",
+      "extractedPhilosophy": "Preserve productive architectural dualities (live musical improvisation vs. deterministic spectral/C++20 offline rendering; single-file JS portability vs. native libxg performance) instead of flattening them into ideological purity—while executing the core engineering strokes with plain, boring, trick-free discipline.",
+      "linkedBindings": [
+        "bind.native.parallel_js_cpp_dsp_duplication",
+        "bind.native.dual_desktop_host_asymmetry",
+        "bind.forge.five_worker_factories_and_legacy_keys",
+        "bind.ts.branded_units_and_core_contracts"
+      ],
+      "linkedExperiments": [
+        "exp.n04_single_source_param_schema_codegen",
+        "exp.f04_unify_five_forge_workers_and_split_starter_demo"
+      ],
+      "concreteXenSonarRule": "Keep XenSonar's creative dual-plane tension (spontaneous microtonal Live Room + deep offline Spectral Forge + native C++20 libxg), but eliminate clever engineering gimmicks: unify the 5 duplicated Forge worker factories, codegen shared JS/C++ parameter schemas from one source, and let deterministic parity tests do the rowing.",
+      "analogyLimit": "Productive creative tension applies to intentional multi-paradigm capabilities—never to accidental drift, duplicated schema tables, or silent desync between JS and C++ implementations."
+    },
+    {
+      "id": "pattern.oi.07_anti_circular_factcheck_and_authority_twins",
+      "name": "Episode 34 Fact-Check Gate & The Untermilch/Paprikan Identical-Twin Critique",
+      "sourceEpisodes": ["Episode 34", "Episode 37", "Episode 39", "Episode 42", "Episode 44"],
+      "pdfPages": [53, 54, 56, 57, 59, 60, 61],
+      "sourceQuote": "Doch nicht vergessen: Eigene Gedanken sind nicht automatisch gut nur weil sie eigen sind. Lustige Ideen ersetzen auch keinen Faktencheck. Sollte dieses Buch ja wohl bewiesen haben, nennt es sich doch mehrfach selbst als Quelle.¹ ... An dieser Stelle sollte erwähnt werden, dass die einfachste Art, die beiden eineiigen Zwillinge Professor Untermilch und Vater Paprikan zu unterscheiden jene ist, auf die Form der Brille zu achten.",
+      "coreMechanism": "Episode 34 exposes self-referential authority (citing the book itself in Footnote 1), while Part II reveals that rigid academic gatekeeping (Prof. Untermilch's under-the-bed hazing and anecdotal lawnmower 'science') and mystical subscription dogma (Vater Paprikan's €12.99/month cult and 'Unterscheidungskraft 4' upsell) are identical twins differing only in glasses and mustache.",
+      "extractedPhilosophy": "Both rigid bureaucratic governance (ritualized file-name gates, brittle source-text slicing tests) and unverified 'vibe' intuitions are twin authority traps that cite themselves as evidence. Only independent, external empirical falsification counts.",
+      "linkedBindings": [
+        "bind.tests.vm_textual_source_slicing",
+        "bind.tooling.arch_check_hardcoded_file_lists",
+        "bind.native.rpc_inventory_drift_11_vs_16",
+        "bind.native.packaging_exec_bit_test_fragility"
+      ],
+      "linkedExperiments": [
+        "exp.04_dual_track_contract_test_migration",
+        "exp.n01_unify_native_rpc_contract_16_routes",
+        "exp.n05_snapshot_aware_exec_bit_policy",
+        "exp.f05_promote_pink_transfer_and_fast_lane_forge_ci"
+      ],
+      "concreteXenSonarRule": "Replace self-referential ceremony (hardcoded file lists in arch_check.cjs, textual regex/slicing VM tests, prose claims of '11 routes' when 16 exist) with external behavioral contract tests, live C++20/Node suites, and machine-checked cross-file manifests.",
+      "analogyLimit": "Empirical skepticism must remain constructive and bounded; rejecting brittle ceremony does not justify dropping real compile-time unit safety, RT audio invariants, or build-integrity checks."
+    },
+    {
+      "id": "pattern.oi.08_script_vs_improv_and_graceful_sense",
+      "name": "Eugen Platthauer ('Nur nach Script') & 'Sense' — Strict Zone Separation and Dignified Sunsetting",
+      "sourceEpisodes": ["Episode 40", "Episode 47"],
+      "pdfPages": [58, 62, 63],
+      "sourceQuote": "Dann sucht euch doch von vorn herein solche Improtheater Leute. Was soll denn das? Ich kann nur nach Script. ... Sense ... Danke dass du mich erlöst hast. Es wäre nicht mehr besser mit uns geworden. Nun haben meine Figuren ihren Frieden, und du bist wieder frei für andere Ideen. ... Es muss ja schließlich auch nicht immer ein ganzer Roman sein, damit etwas Bedeutung hat.",
+      "coreMechanism": "Two complementary boundary lessons: (1) Actor Eugen Platthauer cleanly refuses ad-hoc improv when his contract is script-bound execution; (2) After 'Sense', the unfinished sub-novel 'Die Honigsaga' thanks the author for ending it gracefully rather than dragging it out into boredom.",
+      "extractedPhilosophy": "Separate strictly scripted deterministic subsystems from improvisational creative surfaces, and practice anti-sunk-cost sunsetting ('Sense'): release completed or superseded prototypes with gratitude instead of carrying every historical draft forever in the active runtime.",
+      "linkedBindings": [
+        "bind.audio.browser_gesture_and_param_physics",
+        "bind.forge.dual_revision_original_vs_revised",
+        "bind.forge.eager_boot_bloat_890kb",
+        "bind.storage.legacy_melodic_idb_layers"
+      ],
+      "linkedExperiments": [
+        "exp.f02_retire_original_gestalt_cecilia_comparison",
+        "exp.oi02_sense_deprecation_ledger",
+        "exp.oi03_eugen_vs_megan_zone_map"
+      ],
+      "concreteXenSonarRule": "Explicitly classify XenSonar modules into 'Eugen Zones' (strictly scripted, zero-surprise RT AudioWorklets, libxg C++20, coreContracts.ts) vs. 'Megan Zones' (exploratory Forge presets, creative room layouts, agent prompt synthesis), and apply a formal 'Sense' deprecation gate to retire superseded drafts (original/ Gestalt & Cecilia comparison layers, legacy melodic IDB layers, dead tombstone files).",
+      "analogyLimit": "Never apply 'Sense' prematurely to user-persisted musical data: retiring legacy storage formats or DSP engines requires verified read-compatibility or lossless migration for existing user recordings."
+    },
+    {
+      "id": "pattern.oi.09_degraded_resilience_and_forked_identity",
+      "name": "Post-EMP Degraded Survival — Reliable Fallbacks & Explicit Branch Identity",
+      "sourceEpisodes": ["Episode 31", "Episode 32", "Episode 33"],
+      "pdfPages": [47, 48, 49, 50, 51, 52],
+      "sourceQuote": "Langsam fuhr das Betriebssystem wieder hoch, als die Notstromaggregate ansprangen ... musste sie zunächst ohne die Backups auskommen und die Verarbeitungsfehler in Kauf nehmen. ... Leider war ihr Rollstuhl nicht besonders schnell, aber dennoch zuverlässiger als ihre Walking-Skills. ... und war dieses wörtlich durchgeknallte Etwas nun eine andere Version von ihr als jene, die sich zuvor ins Netz hochlud?",
+      "coreMechanism": "Cut off from cloud backups after her own EMP, Grenaldina boots on emergency power, explicitly chooses a slower but reliable mechanical primitive (wheelchair over unstable bipedal walking), and Pescetarius asks whether a disconnected local instance becomes a distinct forked identity.",
+      "extractedPhilosophy": "Graceful offline degradation beats brittle sophistication: always provide a boring, reliable fallback primitive when high-performance or native paths are unavailable, and model diverged local/cloud or web/native state explicitly as versioned forks rather than pretending they are identical.",
+      "linkedBindings": [
+        "bind.delivery.single_file_offline_blob_workers",
+        "bind.native.dual_desktop_host_asymmetry",
+        "bind.native.c_abi_offline_kernel_gap",
+        "bind.storage.fragmented_23_idb_catalog"
+      ],
+      "linkedExperiments": [
+        "exp.n02_complete_c_abi_timbre_extract",
+        "exp.n03_browserless_libxg_agent_renderer"
+      ],
+      "concreteXenSonarRule": "Preserve XenSonar's offline file:// JS execution path as the reliable 'wheelchair' fallback whenever the native /__xen_dsp_* sidecar or desktop host is absent, close the C ABI timbre-extraction gap for parity, and attach explicit revision/provenance IDs whenever local IndexedDB state diverges from Desktop Library Vault storage.",
+      "analogyLimit": "Degraded mode must always be observable to diagnostic probes and never silently drop user writes or mask audio buffer corruption."
+    },
+    {
+      "id": "pattern.oi.10_diegetic_spiral_and_eiter_to_honig",
+      "name": "Schneckenhaus-Taxi & Eiter -> Schneckenschnaps -> Honig — Diegetic Self-Mapping and Legacy Alchemy",
+      "sourceEpisodes": ["Episode 1", "Episode 33", "Episode 34"],
+      "pdfPages": [1, 52, 54],
+      "sourceQuote": "sagte Jörg durch die Lautsprecher an der Decke, die sich natürlich der Architektur entsprechend im Zentrum der Schneckenhaus-Spirale befanden. »Hier ist ein Bahnübergang, eine andere Raumzeit-Linie hat Vorfahrt.« ... Mit Eiter begann seine Reise. Schneckenschnaps durchkreuzte sie. Sollte sie mit Honig enden? ... direkt mit dem leckeren Zwilling des Eiters - Honig.",
+      "coreMechanism": "The living Schneckenhaus-Taxi places its communication center natively at the geometric center of its own spiral architecture and yields explicitly when another spacetime line has right-of-way; meanwhile the novel reframes ugly beginnings ('Eiter', Episode 1's mysteriously vanished pimple) through destabilizing solvent ('Schneckenschnaps') into golden substance ('Honig').",
+      "extractedPhilosophy": "Good architecture is diegetically self-describing (its coordination hub sits naturally at the center of its own geometry) with explicit right-of-way arbitration between concurrent timelines—and treats messy legacy code not as an embarrassment to magically erase, but as raw material to distill into clean, reusable capabilities.",
+      "linkedBindings": [
+        "bind.room.opaque_generated_variante",
+        "bind.forge.cjs_in_manifest_module_bundle",
+        "bind.bundle.lexical_concatenation_scope",
+        "bind.ts.branded_units_and_core_contracts"
+      ],
+      "linkedExperiments": [
+        "exp.01_read_only_capability_probe",
+        "exp.f03_promote_module_bundle_to_native_ts_esbuild"
+      ],
+      "concreteXenSonarRule": "Keep XenSonar's coordination hubs diegetically visible (FocusArbitrator, AudioContextRegistry, LiveTempoMap epoch right-of-way, docs/agent-harness/ map) and transform opaque legacy debt ('Eiter': minified 035-xen-room-xenpolar.js, CJS module_bundle/ wrappers) candidly through empirical audits ('Schneckenschnaps') into typed, reusable capabilities ('Honig').",
+      "analogyLimit": "Alchemical metaphors ('Eiter -> Honig') are orienting heuristics only; actual refactoring requires concrete line-level evidence, parity tests, and measurable reductions in eager boot size or coupling."
+    }
+  ],
+  "archetypeToEngineeringRoleMap": [
+    {
+      "novelArchetype": "Grenaldina / TVJM-Prädikator-800",
+      "engineeringRole": "Asymmetric AI Agent Harness",
+      "keyLesson": "Pull-by-default, zero unsolicited telemetry ('Bing'), hard push only on danger, polymorphic rendering for human vs. machine callers, strict isolation of exploratory simulators."
+    },
+    {
+      "novelArchetype": "Megan Heistercamp",
+      "engineeringRole": "Prozessmusterwechsel / Exploratory Creative Surface",
+      "keyLesson": "Small, imaginative shifts that respect the host world's physics; stabilizes liminal gateway chambers between planes without premature collapse."
+    },
+    {
+      "novelArchetype": "Pescetarius Elberfeld / Burkhard Irbenstadt",
+      "engineeringRole": "Musician / Author Reclaiming Agency From Rigid Personas",
+      "keyLesson": "Sets explicit consent boundaries with tools and AI; learns that sterile formulaic perfection lacks magic while ungrounded chaos loses coherence."
+    },
+    {
+      "novelArchetype": "Walter Eggberg & Gentrico (Operation: Improvement)",
+      "engineeringRole": "Coercive Big-Bang Rewrite / Enterprise Assimilation Anti-Pattern",
+      "keyLesson": "'Brechen und neu aufbauen' into a certified conformist identity destroys creative vitality and triggers brittle surveillance failure."
+    },
+    {
+      "novelArchetype": "Wolfgang Pfahl (OlRuWoPf) & The Atheist Rowing Team",
+      "engineeringRole": "Productive Architectural Duality + Clean Core Engineering",
+      "keyLesson": "Keep creative internal tension alive (498 kHz) to avoid stagnation, while winning the engineering race simply by rowing cleanly without gimmicks."
+    },
+    {
+      "novelArchetype": "Prof. Dr. Balthasar Untermilch & Vater Paprikan Muskat",
+      "engineeringRole": "Twin Authority Anti-Patterns (Bureaucratic Gatekeeping & Mystical Dogma)",
+      "keyLesson": "Identical twins differing only in glasses and mustache; both substitute status rituals or subscription slogans for external empirical verification."
+    },
+    {
+      "novelArchetype": "Eugen Platthauer",
+      "engineeringRole": "Deterministic Script-Bound Core (RT AudioWorklets, libxg, coreContracts.ts)",
+      "keyLesson": "Explicitly honors strict scripted contracts ('Ich kann nur nach Script') and refuses runtime improvisation inside deterministic audio paths."
+    },
+    {
+      "novelArchetype": "Jörg Kowalsky / Schneckenhaus-Taxi",
+      "engineeringRole": "Diegetic Transport Bus & Pragmatic Right-of-Way Arbitrator",
+      "keyLesson": "Carries all characters across domains, places control naturally at the spiral center, yields to higher-priority spacetime lines, and stays grounded."
+    },
+    {
+      "novelArchetype": "Die Honigsaga & Episode 47 ('Sense')",
+      "engineeringRole": "Dignified Prototype Sunsetting / Anti-Sunk-Cost Discipline",
+      "keyLesson": "Not every experiment needs to grow into a full novel; releasing finished prototypes cleanly frees the codebase and author for new work."
+    }
+  ],
+  "proposedDesignExperiments": [
+    {
+      "id": "exp.oi01_grenaldina_pull_harness_contract",
+      "name": "Grenaldina Protocol Spec for window.__XenAgentHarness",
+      "implemented": false,
+      "derivedFromPatterns": [
+        "pattern.oi.01_second_layer_decoder",
+        "pattern.oi.03_asymmetric_consent_harness"
+      ],
+      "hypothesis": "Formalizing a pull-only, zero-telemetry, danger-only-push TypeScript interface contract on top of exp.01_read_only_capability_probe prevents future AI-agent features from polluting XenSonar's musical UI with chat/status noise or unrequested state mutations.",
+      "proposedScope": "Pure TypeScript contract + JSON schema draft defining three strict channels: (1) pull-only inspect/command calls, (2) silent compact acks ('ok' / digest), and (3) hazard-only push events (IDB quota, RT overrun, destructive overwrite).",
+      "reversibility": "100% additive specification artifact; zero runtime mutation until explicitly adopted.",
+      "verificationGate": "Contract review against all 37 capabilities in capabilities.json and 0 new always-on UI telemetry elements."
+    },
+    {
+      "id": "exp.oi02_sense_deprecation_ledger",
+      "name": "'Sense' Sunsetting Ledger for Superseded Prototypes",
+      "implemented": false,
+      "derivedFromPatterns": [
+        "pattern.oi.08_script_vs_improv_and_graceful_sense",
+        "pattern.oi.10_diegetic_spiral_and_eiter_to_honig"
+      ],
+      "hypothesis": "Maintaining a small, explicit sunsetting ledger with four concrete retirement preconditions (zero active callers, migration/read-compat verified, parity tests green, boot-size delta measured) enables calm, low-drama removal of dead prototypes (original/ Gestalt & Cecilia layers, legacy melodic IDB layers, tombstone files).",
+      "proposedScope": "Documentation + manifest-audit checklist linking exp.f02_retire_original_gestalt_cecilia_comparison and bind.storage.legacy_melodic_idb_layers.",
+      "reversibility": "Non-destructive planning ledger; each candidate retirement remains an isolated, reversible PR.",
+      "verificationGate": "Every candidate entry cites verified file paths, caller counts, and a rollback trigger before any code deletion is proposed."
+    },
+    {
+      "id": "exp.oi03_eugen_vs_megan_zone_map",
+      "name": "Eugen (Script-Bound) vs. Megan (Improvisational) Subsystem Zone Map",
+      "implemented": false,
+      "derivedFromPatterns": [
+        "pattern.oi.04_sandboxed_curiosity_isolation",
+        "pattern.oi.06_productive_dissonance_and_clean_rowing",
+        "pattern.oi.08_script_vs_improv_and_graceful_sense"
+      ],
+      "hypothesis": "Explicitly labeling XenSonar's directories and capabilities as either Strict-Script ('Eugen': zero allocation, schema-locked, deterministic parity required) or Exploratory ('Megan': fast creative iteration, sandboxed from RT audio and canonical storage) resolves the recurring tension between refactoring rigor and musical playfulness.",
+      "proposedScope": "Static architectural classification table covering src/ts/core/, native/libxg/, AudioWorklets (Eugen) vs. Forge experimental presets, live room creative views, and speculative agent drafts (Megan), plus Liminal Gateways (Spezialkammern) connecting them.",
+      "reversibility": "100% metadata/documentation artifact; no runtime or build-gate changes until validated by team consensus.",
+      "verificationGate": "100% of verified subsystem groups in capabilities.json, native_audit.json, and forge_audit.json cleanly assigned to exactly one of {Eugen, Megan, LiminalGateway}."
+    }
+  ]
+}

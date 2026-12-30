@@ -1871,9 +1871,11 @@ class I6e {
         this.ctx = globalThis.__xenCreateForgePreviewAudioContext();
       } else {
         const isElectron = globalThis.__xenDesktopRuntime === "electron";
+        const cfgSec = Number(globalThis.__XenDesktop?.audioBuffer?.playbackLatencySec);
+        const hint = Math.max(0.15, Math.min(0.25, Number.isFinite(cfgSec) && cfgSec > 0 ? cfgSec : 0.15));
         try {
           this.ctx = isElectron
-            ? new AudioContext({ latencyHint: 0.15 })
+            ? new AudioContext({ latencyHint: hint })
             : new AudioContext({ latencyHint: "playback", sampleRate: 44100 });
         } catch {
           this.ctx = new AudioContext();

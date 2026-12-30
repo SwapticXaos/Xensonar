@@ -341,7 +341,8 @@ const __XenDesktopLibrarySync = (() => {
         liveKeySet.add(itemKey);
         const fingerprint = fingerprintOf(row);
         const prev = manifestItems[itemKey];
-        if (prev && prev.fingerprint === fingerprint && !forceRewrite.has(itemKey)) {
+        const staleFolderSwitch = reason === 'folder-changed' && Boolean(plan.rootMissing);
+        if (!staleFolderSwitch && prev && prev.fingerprint === fingerprint && !forceRewrite.has(itemKey)) {
           summary.skipped++;
           continue;
         }

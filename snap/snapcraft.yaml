@@ -97,3 +97,12 @@ parts:
       for snap in "core24" "gnome-46-2404" "mesa-2404" "gtk-common-themes"; do
         cd "/snap/$snap/current" && find . -type f,l -exec rm -f "$CRAFT_PRIME/{}" \;
       done
+      find "$CRAFT_PRIME" -type d -empty -delete || true
+      if [ -d "$CRAFT_PRIME/opt/xensonar" ]; then
+        broken="$(find "$CRAFT_PRIME/opt/xensonar" -xtype l -print)"
+        if [ -n "$broken" ]; then
+          echo "Broken symlinks detected in Snap prime:" >&2
+          printf '%s\n' "$broken" >&2
+          exit 1
+        fi
+      fi

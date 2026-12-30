@@ -234,6 +234,7 @@
     if (!b) return false;
     b.addEventListener('__juce__complete', p => { const r = pending.get(p.promiseId); if (r) { pending.delete(p.promiseId); r(p.result); } });
     b.addEventListener('xenMidiIn', p => { for (const fn of listeners.get('midi') || []) fn(p); });
+    b.addEventListener('xenMidiPortsChanged', p => { for (const fn of listeners.get('midiPortsChanged') || []) fn(p); });
     b.addEventListener('xenRack', p => { for (const fn of listeners.get('rack') || []) fn(p); });
     b.addEventListener('xenWindowState', p => { for (const fn of listeners.get('windowState') || []) fn(p); });
     b.addEventListener('xenWavePluginChanged', p => { for (const fn of listeners.get('wavePlugin') || []) fn(p); });
@@ -535,6 +536,7 @@
     allTaps.delete(t);
     if (t.pcmPending) t.pcmPending.length = 0;
     t.pcmScratch = null;
+    t.recycle = null;
     if (t.onStateChange && typeof ctx.removeEventListener === 'function') {
       try { ctx.removeEventListener('statechange', t.onStateChange); } catch (_) {}
       t.onStateChange = null;
@@ -563,6 +565,7 @@
         if (t.closed || !t.node || !(f32 instanceof Float32Array) || !f32.buffer.byteLength) return;
         try { node.port.postMessage({ recycle: f32 }, [f32.buffer]); } catch (_) {}
       };
+      t.recycle = recycle;
       const pcmUrl = '/__xen_pcm?id=' + encodeURIComponent(t.id) + '&sr=' + encodeURIComponent(String(t.ctx.sampleRate));
       const flushElectronPcm = () => {
         if (t.closed || t.ctx?.state === 'closed' || !routeOn || !t.pcmPending.length) return;
@@ -640,7 +643,7 @@
     if (typeof ctx.addEventListener === 'function') {
       try { ctx.addEventListener('statechange', onStateChange); } catch (_) {}
     }
-    t = { ctx, input, pass, node: null, loading: false, closed: false, inFlight: 0, pcmPending: [], pcmScratch: null, pcmHeaders: null, onStateChange, id: 'ctx' + (++streamSeq) };
+    t = { ctx, input, pass, node: null, loading: false, closed: false, inFlight: 0, pcmPending: [], pcmScratch: null, pcmHeaders: null, recycle: null, onStateChange, id: 'ctx' + (++streamSeq) };
     taps.set(ctx, t); allTaps.add(t);
     if (routeOn) ensureTapWorklet(t);
     return t;
@@ -654,7 +657,12 @@
     const live = routeOn && !!t.node;
     const g = t.pass.gain, now = t.ctx.currentTime;   // a short ramp: switching does not click
     g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(live ? 0 : 1, now + 0.02);
-    if (!live && t.pcmPending && t.pcmPending.length) t.pcmPending.length = 0;
+    if (!live && t.pcmPending && t.pcmPending.length) {
+      const queued = t.pcmPending.splice(0);
+      if (typeof t.recycle === 'function') {
+        for (let i = 0; i < queued.length; i++) t.recycle(queued[i]);
+      }
+    }
     if (t.node) t.node.port.postMessage({ on: live });
   }
   const wrapContextClose = (Ctor) => {
@@ -706,6 +714,44 @@
       ? new FinalizationRegistry(ref => { midiClients.delete(ref); })
       : null;
     let midiSubscribed = false;
+    const dispatchMidiStateChange = (entry, port) => {
+      const portEv = new Event('statechange');
+      portEv.port = port;
+      if (typeof port.onstatechange === 'function') port.onstatechange(portEv);
+      port.dispatchEvent(portEv);
+      const access = entry.accessRef && (typeof entry.accessRef.deref === 'function' ? entry.accessRef.deref() : entry.accessRef);
+      if (access) {
+        const accessEv = new Event('statechange');
+        accessEv.port = port;
+        if (typeof access.onstatechange === 'function') access.onstatechange(accessEv);
+        access.dispatchEvent(accessEv);
+      }
+    };
+    const syncMidiPortMap = (entry, map, nextList, Ctor, type) => {
+      const nextById = new Map();
+      for (const info of (Array.isArray(nextList) ? nextList : [])) {
+        if (info && info.id) nextById.set(info.id, info);
+      }
+      for (const [id, port] of [...map.entries()]) {
+        if (!nextById.has(id)) {
+          map.delete(id);
+          port.state = 'disconnected';
+          port.connection = 'closed';
+          dispatchMidiStateChange(entry, port);
+        }
+      }
+      for (const [id, info] of nextById.entries()) {
+        const existing = map.get(id);
+        if (!existing) {
+          const port = new Ctor(info, type);
+          if (type === 'input') port.__xenMidiRecord = entry;
+          map.set(id, port);
+          dispatchMidiStateChange(entry, port);
+        } else if (info.name && existing.name !== info.name) {
+          existing.name = info.name;
+        }
+      }
+    };
     const ensureMidiSubscription = () => {
       if (midiSubscribed) return;
       midiSubscribed = true;
@@ -721,6 +767,16 @@
           port.dispatchEvent(ev);
         }
       });
+      on('midiPortsChanged', list => {
+        const nextInputs = list && Array.isArray(list.inputs) ? list.inputs : [];
+        const nextOutputs = list && Array.isArray(list.outputs) ? list.outputs : [];
+        for (const ref of [...midiClients]) {
+          const entry = typeof ref.deref === 'function' ? ref.deref() : ref;
+          if (!entry) { midiClients.delete(ref); continue; }
+          syncMidiPortMap(entry, entry.inputs, nextInputs, Input, 'input');
+          syncMidiPortMap(entry, entry.outputs, nextOutputs, Output, 'output');
+        }
+      });
     };
     navigator.requestMIDIAccess = async function () {
       ensureMidiSubscription();
@@ -728,7 +784,8 @@
       const inputs = new Map(list.inputs.map(p => [p.id, new Input(p, 'input')]));
       const outputs = new Map(list.outputs.map(p => [p.id, new Output(p, 'output')]));
       const access = new EventTarget();
-      const record = { inputs };
+      const accessRef = typeof WeakRef === 'function' ? new WeakRef(access) : access;
+      const record = { inputs, outputs, accessRef };
       for (const port of inputs.values()) port.__xenMidiRecord = record;
       access.__xenMidiRecord = record;
       const ref = typeof WeakRef === 'function' ? new WeakRef(record) : record;

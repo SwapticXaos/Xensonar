@@ -119,7 +119,14 @@ function saveBufferFrames(frames) {
   const norm = normalizeBufferFrames(frames);
   try {
     fs.mkdirSync(configDir, { recursive: true });
-    fs.writeFileSync(audioBufferFile, `${norm}\n`);
+    const tmp = `${audioBufferFile}.${process.pid}.tmp`;
+    try {
+      fs.writeFileSync(tmp, `${norm}\n`);
+      fs.renameSync(tmp, audioBufferFile);
+    } catch (err) {
+      try { fs.unlinkSync(tmp); } catch (_) {}
+      throw err;
+    }
   } catch (_) {}
   const prefs = readJsonSafe(settingsPath, {});
   prefs.webAudioBufferFrames = norm;
@@ -1355,12 +1362,22 @@ ipcMain.handle('xen-shell-call', async (_event, { name, params }) => {
     prefs.libraryDir = chosen;
     writeJsonSafe(settingsPath, prefs);
     try { libraryVault.ensureLibraryLayout(chosen); } catch (_) {}
-    const m = getLibraryManifest(chosen);
+    const prevManifest = getLibraryManifest(currentDir);
+    try {
+      cachedLibraryManifest = libraryVault.resetManifestForFolderSwitch({
+        currentDir,
+        nextDir: chosen,
+        manifestPath: libraryManifestPath,
+        manifest: prevManifest
+      });
+    } catch (_) {
+      cachedLibraryManifest = libraryVault.emptyManifest(chosen);
+    }
     return libraryVault.getLibraryStatus({
       libraryDir: chosen,
       defaultLibraryDir: getDefaultLibraryDir(),
       manifestPath: libraryManifestPath,
-      manifest: m,
+      manifest: cachedLibraryManifest,
       isSnap: IS_SNAP
     });
   }
@@ -1485,20 +1502,40 @@ function getLibraryManifest(libraryDir) {
   return cachedLibraryManifest;
 }
 
+const ALLOWED_RENDERER_PERMISSIONS = new Set([
+  'persistent-storage',
+  'audioCapture',
+  'clipboard-sanitized-write',
+  'midi',
+  'midiSysex',
+  'fullscreen',
+  'pointerLock'
+]);
+
+function isAllowedRendererPermission(permission, details) {
+  if (ALLOWED_RENDERER_PERMISSIONS.has(permission)) return true;
+  if (permission === 'media') {
+    const types = details && Array.isArray(details.mediaTypes) ? details.mediaTypes : null;
+    if (!types || !types.length) return true;
+    return types.every((t) => t === 'audio');
+  }
+  return false;
+}
+
 function configurePersistentStoragePermission() {
   if (!session || !session.defaultSession) return;
   try {
-    session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+    session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
       if (permission === 'persistent-storage') {
         callback(true);
         return;
       }
-      callback(true);
+      callback(isAllowedRendererPermission(permission, details));
     });
     if (typeof session.defaultSession.setPermissionCheckHandler === 'function') {
-      session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
+      session.defaultSession.setPermissionCheckHandler((_webContents, permission, _requestingOrigin, details) => {
         if (permission === 'persistent-storage') return true;
-        return true;
+        return isAllowedRendererPermission(permission, details);
       });
     }
   } catch (_) {}
