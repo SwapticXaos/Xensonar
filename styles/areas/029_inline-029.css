@@ -5,6 +5,7 @@
 .xen-performance button:focus-visible,.xen-performance select:focus-visible,.xen-performance input:focus-visible{outline:2px solid #e879f9;outline-offset:3px}
 .xen-performance-lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:3px}
 .xen-performance-lane{min-width:0;display:grid;align-content:start;gap:4px}
+.xen-sound-pick{display:flex;gap:4px;min-width:0}.xen-sound-pick>:first-child{flex:1 1 0;min-width:0}.xen-sound-pick>button:last-child:not(:first-child){flex:0 0 auto;padding:0 7px;border:1px solid #6d4f9e;border-radius:3px;background:#1d1530;color:#e4d6ff;font-size:10px;cursor:pointer}.xen-sound-pick>button:last-child:not(:first-child):hover{background:#2c2048;border-color:#b78cff}
 .xen-performance-title{font-size:11px;font-weight:600}
 .xen-performance select{background:#0a0a0a;border:1px solid #525252;border-radius:3px;width:100%;min-width:0;padding:5px;font-size:11px;color:#e5e5e5;height:30px}
 .xen-performance-level,.xen-performance-pan{display:block;min-width:0;font-size:10px;color:#a3a3a3}

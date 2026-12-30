@@ -12,7 +12,7 @@ test('B: tempered intervals settle on beatless ones; the spectrum decides which'
   near(out.B_spectrum_decides_octave[0].reached, 1200, 0.1); near(out.B_spectrum_decides_octave[1].reached, 1200 * Math.log2(2.1), 0.1);
 });
 test('no ratio or scale table is hidden in the engine', () => {
-  const src = fs.readFileSync(path.join(__dirname, 'engine.ts'), 'utf8').split('/* ---------- material')[0];
+  const src = fs.readFileSync(path.join(__dirname, '../../src/ts/schwebwerk/engine.ts'), 'utf8');
   assert.doesNotMatch(src, /\b\d+\s*\/\s*\d+\b(?!\s*\))|just|ratioTable/i);
 });
 test('C: rest splits into two equilibria, and the past chooses the side', () => {

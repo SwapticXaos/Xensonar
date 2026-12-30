@@ -1,0 +1,223 @@
+/** The sound editor: a small window over the Live Room, so the sound changes while it is played. */
+import { type VoiceView } from './engine';
+import * as sounds from './sounds';
+import * as host from './host';
+
+const CSS = `
+.xsw{position:fixed;z-index:90;right:12px;top:196px;width:318px;max-height:calc(100vh - 272px);display:flex;flex-direction:column;box-sizing:border-box;background:#0e0a18f7;color:#ddd3f0;border:1px solid #6d4f9e;border-radius:8px;box-shadow:0 12px 40px #000c;font:11px/1.35 var(--font-sans,system-ui,sans-serif)}
+.xsw *{box-sizing:border-box}
+.xsw header{display:flex;align-items:center;gap:8px;padding:9px 8px 7px 12px;cursor:grab;touch-action:none;user-select:none}
+.xsw header:active{cursor:grabbing}
+.xsw header strong{font-weight:600;font-size:13px;color:#f0e8ff}
+.xsw header span{flex:1;color:#a895c6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xsw button,.xsw select,.xsw input[type=text]{font:inherit;color:#ebe2fb;background:#1d1530;border:1px solid #57417f;border-radius:4px;min-height:24px;padding:2px 8px}
+.xsw button{cursor:pointer}.xsw button:hover:not(:disabled){background:#2c2048;border-color:#8d6cc7}
+.xsw button:disabled{opacity:.4;cursor:default}
+.xsw :focus-visible{outline:2px solid #d3b2ff;outline-offset:1px}
+.xsw header button{min-width:24px;padding:0;font-size:15px;line-height:1}
+.xsw-pick{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:5px;padding:0 12px 8px}
+.xsw-pick select{grid-column:1/-1}.xsw-pick input{grid-column:1/-3;min-width:0;width:100%}
+.xsw-pick p{margin:0;color:#a895c6}.xsw-pick .wide{grid-column:1/-1}
+.xsw canvas{display:block;width:100%;height:118px;background:#08060f;border-block:1px solid #382a55}
+.xsw-body{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#57417f transparent;padding:2px 12px 12px}
+.xsw h3{margin:11px 0 4px;font-size:11px;font-weight:600;color:#c9a6ff}
+.xsw-row{display:grid;grid-template-columns:78px 1fr 74px;align-items:center;gap:8px;min-height:24px}
+.xsw-row output{text-align:right;font-variant-numeric:tabular-nums;color:#f0e8ff;white-space:nowrap}
+.xsw-row input[type=range]{width:100%;margin:0;accent-color:#b78cff}
+.xsw-row [role=group]{grid-column:2/-1;display:flex}
+.xsw-row [role=group] button{flex:1;padding:2px 4px;border-radius:0;margin-left:-1px;white-space:nowrap}
+.xsw-row [role=group] button:first-child{border-radius:4px 0 0 4px;margin:0}.xsw-row [role=group] button:last-child{border-radius:0 4px 4px 0}
+.xsw-row button[aria-pressed=true]{background:#5b3f94;border-color:#b78cff;color:#fff;z-index:1}
+.xsw-note{margin:2px 0 4px;color:#a895c6}.xsw-note.warn{color:#ffc98a}
+`;
+const COLORS = ['#ffb86b', '#7fe3d0', '#c9a6ff'];
+const NAMES: Record<host.Lane, string> = { wave: 'Wave Starter', keyboard: 'Keyboard', particle: 'Particles' };
+
+interface Opened { lane: host.Lane; id: string; choose: (id: string) => void }
+export interface Hooks { listChanged(): void }
+let hooks: Hooks = { listChanged() {} };
+export const connect = (h: Hooks) => { hooks = h; };
+
+let root: HTMLElement | null = null, open: Opened | null = null, frame = 0, views: VoiceView[] = [], asking = false, place: { x: number; y: number } | null = null;
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { aria?: Record<string, string> } = {}, ...kids: (Node | string)[]) {
+  const { aria, ...rest } = props, e = document.createElement(tag);
+  Object.assign(e, rest);
+  if (aria) for (const k of Object.keys(aria)) e.setAttribute(k, aria[k]);
+  e.append(...kids);
+  return e;
+}
+
+export function toggle(lane: host.Lane, id: string, choose: (id: string) => void) {
+  if (root && open?.lane === lane && open.id === id) { close(); return; }
+  open = { lane, id, choose };
+  if (!root) {
+    if (!document.getElementById('xen-schwebwerk-style')) document.head.append(el('style', { id: 'xen-schwebwerk-style', textContent: CSS }));
+    root = el('section', { className: 'xsw', aria: { 'aria-label': 'Schwebwerk sound editor' } });
+    // Escape and typing stay in here; note keys go through to the Live Room.
+    root.addEventListener('keydown', (e) => {
+      const typing = e.target instanceof HTMLInputElement && e.target.type === 'text';
+      if (e.key === 'Escape') { e.stopPropagation(); if (typing) { asking = false; build(); } else close(); }
+      else if (typing) e.stopPropagation();
+    });
+    document.body.append(root);
+    if (place) moveTo(place.x, place.y);
+    host.watch((v) => { views = v; frame ||= requestAnimationFrame(draw); });
+  }
+  asking = false;
+  build();
+}
+export function close() {
+  host.watch(null);
+  root?.remove(); root = null; open = null; views = [];
+}
+/** A lane chose another sound: an open editor of that lane goes along, or closes when the lane left this synth. */
+export function laneChanged(lane: host.Lane, id: string | null) {
+  if (!open || open.lane !== lane || open.id === id) return;
+  if (!id) { close(); return; }
+  open.id = id; asking = false; build();
+}
+function moveTo(x: number, y: number) {
+  if (!root) return;
+  place = { x: Math.max(0, Math.min(innerWidth - root.offsetWidth, x)), y: Math.max(0, Math.min(innerHeight - 60, y)) };
+  Object.assign(root.style, { left: `${place.x}px`, top: `${place.y}px`, right: 'auto', maxHeight: `calc(100vh - ${place.y + 12}px)` });
+}
+
+function build() {
+  const r = root, o = open, sound = o && sounds.current(o.id);
+  if (!r || !o || !sound) { close(); return; }
+  const scroll = r.querySelector('.xsw-body')?.scrollTop ?? 0;
+  const params = { ...sound.params };
+  const reset = el('button', { type: 'button', textContent: 'Reset', title: 'Back to the saved sound', onclick: () => { sounds.reset(o.id); host.refresh(); build(); } });
+  const save = el('button', { type: 'button', textContent: 'Save', title: 'Save the changes in this sound', onclick: () => { sounds.commit(o.id); build(); } });
+  const state = el('p', { aria: { role: 'status' } });
+  const notes: (() => void)[] = [];
+  const update = () => {
+    const edited = sounds.isEdited(o.id), fixed = sounds.isFactory(o.id);
+    reset.disabled = !edited; save.disabled = !edited || fixed;
+    state.textContent = edited ? 'Changed' : fixed ? 'Factory sound' : 'Saved';
+    for (const f of notes) f();
+  };
+  const changed = () => { if (!sounds.edit(o.id, { ...params })) state.textContent = 'The browser refused to store this change.'; host.refresh(); update(); };
+
+  /* header */
+  const head = el('header', { title: 'Drag to move' }, el('strong', { textContent: 'Schwebwerk' }), el('span', { textContent: host.lanesOf(o.id).map((l) => NAMES[l]).join(' · ') || NAMES[o.lane] }),
+    el('button', { type: 'button', textContent: '×', title: 'Close', aria: { 'aria-label': 'Close the sound editor' }, onclick: close }));
+  head.onpointerdown = (e) => {
+    if (e.target instanceof HTMLButtonElement) return;
+    const b = r.getBoundingClientRect(), dx = e.clientX - b.left, dy = e.clientY - b.top;
+    head.setPointerCapture(e.pointerId);
+    head.onpointermove = (m) => moveTo(m.clientX - dx, m.clientY - dy);
+    head.onpointerup = head.onpointercancel = () => { head.onpointermove = null; };
+  };
+
+  /* sound choice */
+  const pick = el('div', { className: 'xsw-pick' });
+  if (asking) {
+    const name = el('input', { type: 'text', maxLength: 60, value: sounds.isFactory(o.id) ? `My ${sound.name}` : `${sound.name} 2`, aria: { 'aria-label': 'Name of the new sound' } });
+    const done = () => {
+      const id = sounds.saveAs(o.id, name.value);
+      if (!id) { state.textContent = 'The browser refused to store this sound.'; return; }
+      asking = false; hooks.listChanged(); o.choose(id); o.id = id; host.refresh(); build();
+    };
+    name.onkeydown = (e) => { if (e.key === 'Enter') done(); };
+    pick.append(name, el('button', { type: 'button', textContent: 'Save', onclick: done }), el('button', { type: 'button', textContent: 'Cancel', onclick: () => { asking = false; build(); } }), state);
+    state.className = 'wide';
+    queueMicrotask(() => { name.focus({ preventScroll: true }); name.select(); });
+  } else {
+    const list = el('select', { aria: { 'aria-label': 'Sound' } });
+    for (const s of sounds.all()) list.append(el('option', { value: sounds.PREFIX + s.id, textContent: s.name, selected: s.id === sound.id }));
+    list.onchange = () => { const id = list.value; o.id = id; o.choose(id); build(); list.blur(); };
+    pick.append(list, state, reset, save, el('button', { type: 'button', textContent: 'Save as…', onclick: () => { asking = true; build(); } }));
+    if (!sounds.isFactory(o.id)) {
+      const del = el('button', { type: 'button', textContent: 'Delete', title: 'Delete this sound. Press twice.' });
+      del.onclick = () => {
+        if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'Sure?'; setTimeout(() => { delete del.dataset.sure; del.textContent = 'Delete'; }, 3000); return; }
+        const next = sounds.PREFIX + sounds.FACTORY[0].id, using = host.lanesOf(o.id).filter((l) => l !== o.lane);
+        if (using.length) { state.textContent = `Still used by ${using.map((l) => NAMES[l]).join(' and ')}.`; return; }
+        sounds.remove(o.id); hooks.listChanged(); o.choose(next); o.id = next; build();
+      };
+      pick.style.gridTemplateColumns = '1fr auto auto auto auto'; pick.append(del);
+    }
+  }
+
+  /* controls */
+  const body = el('div', { className: 'xsw-body' });
+  const choice = <T extends string>(label: string, title: string, options: [T, string][], get: () => T, set: (x: T) => void) => {
+    const group = el('div', { aria: { role: 'group', 'aria-label': label } });
+    const paint = () => { Array.from(group.children).forEach((b, i) => b.setAttribute('aria-pressed', String(options[i][0] === get()))); };
+    for (const [value, text] of options) group.append(el('button', { type: 'button', textContent: text, onclick: () => { set(value); paint(); changed(); } }));
+    paint();
+    return el('div', { className: 'xsw-row', title }, el('span', { textContent: label }), group);
+  };
+  for (const section of sounds.SECTIONS) {
+    body.append(el('h3', { textContent: section.title }));
+    for (const c of section.controls) {
+      if (c === 'series') body.append(choice('Overtones', 'String = all overtones, Hollow = only the odd ones, Bar = those of a struck metal bar.', sounds.SERIES, () => params.series, (x) => { params.series = x; }));
+      else if (c === 'hears') body.append(choice('Listens to', 'All hands: Keyboard, Wave Starter and Particles tune to each other. Own hand: only to notes of the same hand.', sounds.HEARS, () => params.hears, (x) => { params.hears = x; }));
+      else {
+        const out = el('output', { textContent: c.show(params[c.key]) }), id = `xsw-${c.key}`;
+        const input = el('input', { type: 'range', id, min: '0', max: '1000', step: '1', value: String(Math.round(sounds.toUnit(c, params[c.key]) * 1000)) });
+        const set = (x: number) => { params[c.key] = x; out.textContent = c.show(x); input.setAttribute('aria-valuetext', c.show(x)); changed(); };
+        input.setAttribute('aria-valuetext', c.show(params[c.key]));
+        input.oninput = () => set(sounds.fromUnit(c, Number(input.value) / 1000));
+        input.ondblclick = () => { const x = sounds.saved(o.id)?.params[c.key]; if (x !== undefined) { input.value = String(Math.round(sounds.toUnit(c, x) * 1000)); set(x); } };
+        body.append(el('div', { className: 'xsw-row', title: `${c.hint} Double-click: saved value.` }, el('label', { htmlFor: id, textContent: c.label }), input, out));
+        if (c.key === 'stretch') {
+          const note = el('p', { className: 'xsw-note' });
+          notes.push(() => { note.textContent = params.series === 'odd' ? `Resting twelfth: ${Math.round(sounds.cents(3 ** Math.log2(params.stretch)))} ct (ordinary: 1902)` : params.series === 'bar' ? 'A bar has no resting octave of its own.' : `Resting octave: ${Math.round(sounds.cents(params.stretch))} ct (ordinary: 1200)`; });
+          body.append(note);
+        }
+        if (c.key === 'reach') {
+          const note = el('p', { className: 'xsw-note' });
+          notes.push(() => {
+            const step = host.smallestStep() * (1 + params.follow * (Math.log2(params.stretch) - 1)), close = step < params.reach && params.pull > 0;
+            note.hidden = !Number.isFinite(step); note.classList.toggle('warn', close);
+            note.textContent = `Smallest open step of the grid: ${step.toFixed(0)} ct.${close ? ' Neighbouring notes may merge.' : ''}`;
+          });
+          body.append(note);
+        }
+      }
+    }
+  }
+  const canvas = r.querySelector('canvas') ?? el('canvas', { aria: { role: 'img', 'aria-label': 'Where each voice was played and where it settled' } });
+  r.replaceChildren(head, pick, canvas, body);
+  body.scrollTop = scroll;
+  update(); draw();
+}
+
+/** One line per voice: the centre is the pitch that was played, the dot is where the voice went. The dot swells with the beat it hears. */
+function draw() {
+  frame = 0;
+  const canvas = root?.querySelector('canvas'), g = canvas?.getContext('2d');
+  if (!canvas || !g || !open) return;
+  const ratio = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * ratio)) { canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio); }
+  g.setTransform(ratio, 0, 0, ratio, 0, 0);
+  g.clearRect(0, 0, w, h);
+  g.font = '10px system-ui, sans-serif'; g.textBaseline = 'middle';
+  const list = views.filter((v) => v.level > 0.01).sort((a, b) => b.home - a.home).slice(0, 8);
+  if (!list.length) {
+    g.fillStyle = '#a895c6'; g.textAlign = 'center';
+    g.fillText('Play a note. You see where each voice was played', w / 2, h / 2 - 8);
+    g.fillText('and where it settles.', w / 2, h / 2 + 8);
+    return;
+  }
+  const span = Math.max(30, ...list.map((v) => Math.abs(v.cents) + 8), ...[(sounds.current(open.id)?.params.reach ?? 0)]);
+  const left = 62, right = 104, mid = left + (w - left - right) / 2, scale = (w - left - right) / 2 / span, row = Math.min(18, (h - 8) / list.length), top = (h - row * list.length) / 2;
+  g.fillStyle = '#382a55'; g.fillRect(mid - 0.5, 4, 1, h - 8);
+  list.forEach((v, i) => {
+    const y = top + row * (i + 0.5), x = mid + v.cents * scale, c = COLORS[v.hand], near = v.attending >= 0 ? v.depth * (0.5 + 0.5 * Math.cos(2 * Math.PI * v.angle)) : 0;
+    g.globalAlpha = 0.35 + 0.65 * Math.min(1, v.level);
+    g.strokeStyle = '#2a2042'; g.lineWidth = 1; g.beginPath(); g.moveTo(left, y); g.lineTo(w - right, y); g.stroke();
+    g.strokeStyle = g.fillStyle = c;
+    g.lineWidth = 2; g.beginPath(); g.moveTo(mid, y); g.lineTo(x, y); g.stroke();
+    g.beginPath(); g.arc(x, y, 2.8 + 3.2 * near, 0, 2 * Math.PI); if (v.company) { g.lineWidth = 1.5; g.fillStyle = '#08060f'; g.fill(); g.stroke(); g.fillStyle = c; } else g.fill();
+    g.textAlign = 'right'; g.fillText(`${(v.home).toFixed(v.home < 100 ? 1 : 0)} Hz`, left - 8, y);
+    g.textAlign = 'left'; g.fillStyle = '#ddd3f0';
+    const beat = Math.abs(v.heard);
+    g.fillText(v.fixed ? 'stays' : `${v.cents >= 0 ? '+' : '−'}${Math.abs(v.cents).toFixed(0)} ct`, w - right + 8, y);
+    if (!v.fixed) g.fillText(v.attending < 0 ? 'alone' : beat < 0.15 ? 'at rest' : `${beat.toFixed(1)} / s`, w - right + 52, y);
+  });
+  g.globalAlpha = 1;
+}

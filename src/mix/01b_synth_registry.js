@@ -117,6 +117,8 @@ const __XenSynthRegistry=(()=>{
    panic:typeof spec.panic==='function'?spec.panic:null,
    bindCursor:typeof spec.bindCursor==='function'?spec.bindCursor:null,
    arrowKey:typeof spec.arrowKey==='function'?spec.arrowKey:null,
+   /* opens the synth's own sound editor over the Live Room: edit(lane, soundId, choose) */
+   edit:typeof spec.edit==='function'?spec.edit:null,
    canonicalId:typeof spec.canonicalId==='function'?spec.canonicalId:null
   });
  }
@@ -882,6 +884,8 @@ const __XenSynthRegistry=(()=>{
   setClassicDirectPilot,
   getClassicDirectPilotStats,
   vst:__XenVstProvider,
+  /* a provider's list of sounds changed */
+  changed:notify,
   snapshot:()=>revision,
   subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn))
  });

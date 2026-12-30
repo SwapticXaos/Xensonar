@@ -80,6 +80,8 @@ Nicht gefunden habe ich ein Instrument, das (a) die Intonation über die *gehör
 
 ## Weg nach XenSonar
 
+> **Stand:** *Stretched World* ist im Live Room eingebaut, siehe `docs/PATCH_SCHWEBWERK-LIVE-01.md`. Der folgende Absatz ist der ursprüngliche Vorschlag.
+
 Kein neuer Raum. **„Ears“ wäre eine Eigenschaft gehaltener Stimmen im Live Room:** ein Regler *Beating*, ein Schalter *Ears*. Die gewählte Stimmung bleibt, was gespielt wird, die Leine begrenzt die Abweichung, der tiefste Ton bewegt sich nie. Zwei Anknüpfungen lohnen sich besonders:
 
 - **Root Follow Loop und eigene Aufnahmen als Gegenüber.** Hier leistet das Hören etwas, das keine Tabelle kann.

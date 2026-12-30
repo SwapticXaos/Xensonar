@@ -89,6 +89,7 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
       - `src/post-oct/032-xen-room-multitrack-dsp.js` — Offline mixdown, fade envelopes, LUFS finish pass, ZIP exporter, embedded CSS, and clip subcomponents.
       - `src/post-oct/032b-xen-room-multitrack-ui-panels.js` — Stateless presentation panels (`XmtHeader`, `XmtTransportBar`, `XmtMaterialMasterBar`, `XmtListView`, `XmtSelectionBar`, `XmtTrackFxBar`) and tooltips.
       - `src/post-oct/032-xen-room-multitrack.js` — `XenMultitrackRoom` timeline workspace, transport state, inspector, and room registration.
+  - **Schwebwerk (`js-040-xen-chunk-schwebwerk`, `src/ts/schwebwerk/`, `src/mix/02b_schwebwerk.js`):** Live Room synth whose voices tune by listening; one AudioWorklet with one output per lane, sound editor over the Live Room. See `docs/PATCH_SCHWEBWERK-LIVE-01.md`.
   - **Psy Lab Room (`js-020c-xen-room-psylab`, `src/ts/psylab/`):**
     - Full subsystem map, ownership matrix, and semantic unit invariants: `docs/PSYLAB_ARCHITECTURE.md`.
     - Semantic TypeScript contracts (`src/ts/psylab/psylabContracts.ts` + `src/ts/psylab/psylab.d.ts`, verified via `npm run typecheck:psylab` / `tsconfig.psylab.json`) enforce branded units (`FrequencyHz`, `Cents`, `AudioSeconds`, `Milliseconds`, `NormalizedUnit`, `MidiVelocity`, `TempoBpm`, `PsyParamIndex`, `PsyPatchId`) and patch/metronome/voice-trigger/bounce validation (`__XenPsyLabContracts`).

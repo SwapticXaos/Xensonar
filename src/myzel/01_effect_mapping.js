@@ -563,6 +563,8 @@ function __PerformanceSoundLane({
     !!window.__XenDesktop?.isDesktop &&
     typeof selection === "string" &&
     selection.startsWith("vst:");
+  const soundEditor =
+    typeof __XenSynthRegistry !== "undefined" ? __XenSynthRegistry.resolve(selection)?.edit : null;
   return u.jsxs("section", {
     className: "xen-performance-lane",
     "data-xen-lane-id": "instrument:" + lane,
@@ -600,12 +602,25 @@ function __PerformanceSoundLane({
           u.jsx(__SourceOctave, { lane, title })
         ]
       }),
-      u.jsx(__XenPresetPopover, {
-        id,
-        label: title + " sound",
-        groups,
-        value: selection,
-        onChange: choose
+      u.jsxs("div", {
+        className: "xen-sound-pick",
+        children: [
+          u.jsx(__XenPresetPopover, {
+            id,
+            label: title + " sound",
+            groups,
+            value: selection,
+            onChange: choose
+          }),
+          soundEditor &&
+            u.jsx("button", {
+              type: "button",
+              title: "Change this sound while you play it",
+              "aria-label": title + " sound editor",
+              onClick: () => soundEditor(lane, selection, choose),
+              children: "Edit"
+            })
+        ]
       }),
       u.jsxs("label", {
         className: "xen-performance-level",
