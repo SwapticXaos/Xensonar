@@ -1,3 +1,4 @@
+import { createAnalogy } from "./analogy";
 /* WAVE-TS-01: Semantic unit types, runtime validators, and explicit subsystem
    contracts for the XenSonar Wave Editor (W01 + Spectral Paint).
    Compiled by tools/ts_module.cjs into __XenTs_waveContracts (also published as
@@ -384,6 +385,7 @@ export function createWaveTransferEnvelope(input: WaveTransferEnvelopeInput): Wa
 export const WAVE_CONTRACTS_VERSION = 'wave-contracts-v1';
 
 const api = Object.freeze({
+  createAnalogy,
   version: WAVE_CONTRACTS_VERSION,
   asAudioSeconds,
   asMilliseconds,

@@ -38,6 +38,7 @@
    channels:snap.channels,
    sampleRate:snap.sampleRate||sr,
    frames:snap.frames,
+   sourceId:this.doc.id,
    rangeSec:[sel.start/sr,sel.end/sr],
    source:'capture',
    ref:snap,
@@ -465,10 +466,103 @@
   palette.append(voice,order);
   expression.append(caption,palette,lane,$('div',{class:'xwe-small'},'Negative values duck Volume or invert Bends, Brightness and Pan. Original order bypasses the selected transformation.'));
   expression.addEventListener('input',updateExpression);
-  rootEl.append(topRow,deckRow,expression,stage,fineDrawer);
+  // Extract Transformation · A is the ordinary Blueprint. A′ stores descriptors only.
+  const analogy=$('div',{'data-xwe-analogy':'true'});
+  const toggle=$('button',{type:'button','aria-pressed':'false',title:'Extract Transformation · transfer the change from A to A′ onto B'},'A → A′');
+  routeSeg.append(toggle);
+  const info=$('div',{class:'xwe-small',role:'status'});
+  const choices=$('div',{class:'xwe-str-row'}),line=$('div',{class:'xwe-str-row'});
+  const graph=$('canvas',{width:960,height:58,role:'img','aria-label':'Change over time, low to high bands in amber, blue and violet'});
+  graph.style.cssText='display:block;width:100%;height:46px;background:#0d1523;border-radius:6px';
+  const lens=$('select',{class:'xwe-paint-select','aria-label':'Constellation search'});
+  lens.append($('option',{value:'level'},'Dynamics'),$('option',{value:'tone'},'Brightness'));
+  const dyn=makeMacro('changeLevel','Dynamics','Transfer relative gain changes. Negative reverses the movement.');
+  const tone=makeMacro('changeTone','Colour','Transfer low, mid and high balance changes.');
+  for(const f of [dyn,tone]){f.input.min=-100;f.input.value=100}
+  let source=null,profile=null,variant=null,version=0,scan=0;
+  const state={active:false,
+   read:()=>state.active?{version,dynamics:Number(dyn.input.value)/100,colour:Number(tone.input.value)/100}:null,
+   pair:()=>variant&&[profile,variant],
+   sync:bp=>{
+    const ref=bp?.ref||bp;
+    if(ref!==source){
+     source=ref;profile=variant=null;version++;scan++;choices.replaceChildren();
+     info.textContent='Capture A, then select A′ or find a related passage.';
+    }
+    const on=state.active;
+    toggle.setAttribute('aria-pressed',String(on));
+    for(const node of [expression,deckRow,swapBtn,fineBtn,mapCanvas])node.style.display=on?'none':'';
+    if(on){fineDrawer.hidden=true;fineBtn.setAttribute('aria-expanded','false')}
+    const mixParent=on?line:macroZone;
+    if(m3.wrap.parentElement!==mixParent)mixParent.append(m3.wrap);
+    analogy.hidden=!on;
+    if(on)stageReadout.textContent=variant?'Select B · Preview → Before / Apply':'A → A′ · choose two reference passages';
+    for(const f of [dyn,tone])f.val.textContent=f.input.value+'%';
+    graph.style.display=on&&variant?'block':'none';
+    if(on&&variant){
+     const rows=engine().changes(profile,variant,state.read()),ctx=graph.getContext('2d');
+     ctx.clearRect(0,0,960,58);ctx.fillStyle='#496079';ctx.fillRect(0,29,960,1);
+     ['#ffbb54','#40c9ff','#cd93ff'].forEach((colour,b)=>{
+      ctx.strokeStyle=colour;ctx.lineWidth=2;ctx.beginPath();
+      rows.forEach((v,i)=>ctx.lineTo(960*i/Math.max(1,rows.length-1),29-v[b]*1.8));
+      ctx.stroke();
+     });
+    }
+   }
+  };
+  const update=()=>{
+   this.stopStructureTransfer();this.structureCache=null;this.syncStructureRibbon(true);
+  };
+  toggle.onclick=()=>{state.active=!state.active;update()};
+  for(const b of routeBtns)b.addEventListener('click',()=>{if(state.active){state.active=false;update()}});
+  const engine=()=>root.__XenWaveContracts.createAnalogy();
+  const prepare=()=>{
+   const bp=this.getActiveStructureBlueprint();
+   if(!bp||bp.frames/bp.sampleRate>90){info.textContent='Capture A first (up to 90 s).';return}
+   profile??=engine().profile(bp.channels,bp.sampleRate);
+   return bp;
+  };
+  const pin=()=>{
+   if(!prepare())return;
+   const d=this.doc,{start,end}=d.selection,sr=d.sampleRate;
+   if(end-start<.05*sr||end-start>90*sr){info.textContent='Select 50 ms to 90 s for A′.';return}
+   variant=engine().profile(d.channels.map(x=>x.subarray(start,end)),sr);version++;
+   info.textContent='A′ pinned · '+fmt(start/sr,2)+'–'+fmt(end/sr,2)+' s · Select B to transfer the change.';
+   update();
+  };
+  lens.addEventListener('change',()=>{scan++;choices.replaceChildren();info.textContent='Find relatives using the new search criterion.'});
+  const find=async()=>{
+   const bp=prepare();if(!bp)return;
+   const d=this.doc,sr=d.sampleRate,hop=Math.round(sr*.04),id=++scan;
+   const length=Math.round(bp.frames*sr/bp.sampleRate),song=[],api=engine();
+   const valid=()=>id===scan&&this.doc?.channels===d.channels&&this.structureRibbonUI?.analogy===state;
+   choices.replaceChildren();
+   info.textContent='Scanning for related passages…';
+   for(let i=0;i<d.frames;i+=hop*250){
+    await new Promise(resolve=>root.setTimeout(resolve,0));
+    if(!valid())return;
+    song.push(...api.profile(d.channels.map(x=>x.subarray(i,i+hop*250)),sr));
+   }
+   const avoid=bp.sourceId===d.id&&bp.rangeSec?bp.rangeSec[0]*sr/hop:null;
+   const hits=api.find(profile,song,avoid,lens.value==='tone');
+   for(const hit of hits){
+    const start=Math.min(hit.start*hop,d.frames-length);
+    if(start<0)continue;
+    choices.append(button(fmt(start/sr,2)+' s · r '+hit.score.toFixed(2),()=>{
+     if(!valid()){info.textContent='Audio changed. Find again.';return}
+     this.doc=core().setSelection(this.doc,start,start+length);this.applySelection();this.refresh(false);pin();
+    },{class:'xwe-str-btn'}));
+   }
+   info.textContent=choices.childElementCount?'Choose a match to select and pin A′ (r = correlation).':'No clear match. Select A′ manually.';
+  };
+  line.append(button('Pin selection as A′',pin,{class:'xwe-str-btn'}),lens,button('Find relatives',find,{class:'xwe-str-btn'}),dyn.wrap,tone.wrap);
+  analogy.append(line,choices,info,graph,$('div',{class:'xwe-small'},'Extract Transformation · low / mid / high changes in amber / blue / violet · ±15 dB before Mix · B keeps its timing'));
+  analogy.addEventListener('input',update);
+  rootEl.append(topRow,deckRow,expression,analogy,stage,fineDrawer);
+
 
   this.structureRibbonUI={
-   root:rootEl,readExpression,original,fields,dnaZone,capBtn,capsule,spark,dnaMeta,clipBtn,clearBtn,swapBtn,
+   root:rootEl,analogy:state,readExpression,original,fields,dnaZone,capBtn,capsule,spark,dnaMeta,clipBtn,clearBtn,swapBtn,
    routeBtns,patternWrap,patternTag,patternSeg,patternBtns,diceBtn,deckDiv,modeWrap,modeTag,modeSeg,modeBtns,gridBtn,
    m1,m2,m3,previewBtn,beforeBtn,applyBtn,fineBtn,fineDrawer,
    stage,mapCanvas,stageReadout,resetBarsBtn,
@@ -528,7 +622,7 @@
  }
  computeStructureLivePlan(){
   const r=this.structureRibbonUI,ui=this.structureUI;
-  if(!r||!ui||this.paint?.tool!=='structure')return;
+  if(!r||!ui||r.analogy?.active||this.paint?.tool!=='structure')return;
   const bp=this.getActiveStructureBlueprint();
   const doc=this.doc;
   if(!bp||!doc?.frames){
@@ -760,6 +854,7 @@
   const r=this.structureRibbonUI,ui=this.structureUI;
   if(!r||!ui)return;
   const bp=this.getActiveStructureBlueprint();
+  r.analogy?.sync(bp);
   const ready=!!bp;
   r.dnaZone.dataset.ready=String(ready);
   r.capBtn.textContent=ready?'Recapture':'1 · Capture';
@@ -781,7 +876,7 @@
   this.drawStructureSparkline(bp?.profile||null,ready);
 
   const route=ui.route.value;
-  for(const b of r.routeBtns)b.setAttribute('aria-pressed',String(!r.original.checked&&b.dataset.xweStrRoute===route));
+  for(const b of r.routeBtns)b.setAttribute('aria-pressed',String(!r.analogy.active&&!r.original.checked&&b.dataset.xweStrRoute===route));
   const direct=r.original.checked;
   r.m1.wrap.hidden=r.m2.wrap.hidden=direct;
   r.fields.pan.input.disabled=!(bp?.channels?.length===2&&this.doc?.channels?.length===2&&this.channel==='all');
@@ -1066,6 +1161,15 @@
  renderStructureTransfer(payload,signal,progress){
   const api=root.__XenWaveStructureDSP;
   if(!api)return Promise.reject(new Error('Structure Transfer DSP module is not loaded.'));
+  if(payload.opts.analogy){
+   const factory=root.__XenWaveContracts.createAnalogy;
+   const render=(api,d)=>api.render(d.target,d.sr,...d.pair,{...d.opts.analogy,mix:d.opts.mix});
+   const body=`const api=(${factory.toString()})();self.onmessage=e=>{
+    try{const r=(${render.toString()})(api,e.data);self.postMessage(r,r.channels.map(x=>x.buffer))}
+    catch(error){self.postMessage({error:error.message})}
+   };`;
+   return this.runCoreWorkerJob(body,payload,payload.target.map(x=>x.buffer),signal,progress,()=>render(factory(),payload),'Transformation failed.');
+  }
   const body=api.workerSource()+`
    self.onmessage=e=>{
     try{
@@ -1101,7 +1205,11 @@
   const {start:a,end:b}=doc.selection,sr=doc.sampleRate,clip=activeBp.ref||activeBp;
   if(b-a<Math.round(0.05*sr)){show('Select at least 50 ms as the Target passage.');return}
   const maxFrames=Math.round(90*sr);
-  const expression=this.structureRibbonUI?.readExpression?.();
+  r?.analogy?.sync(activeBp);
+  const analogy=r?.analogy?.read();
+  if(analogy&&!r.analogy.pair()){show('Pin A′ before selecting B.');return}
+  if(analogy&&b-a>maxFrames){show('Select up to 90 s for B.');return}
+  const expression=analogy?{original:true}:r?.readExpression?.();
   if(!expression?.original&&ui.route.value!=='arrange'&&(b-a>maxFrames||activeBp.frames/(activeBp.sampleRate||sr)>90)){
    show('Select passages up to 90 s for Structure Transfer.');return;
   }
@@ -1111,7 +1219,7 @@
 
   const gridSnap=gridLock?root.__XenLiveGrid?.snapshot?.()||null:null;
   const opts={
-   route:ui.route.value,expression,
+   route:ui.route.value,expression,analogy,
    arrangement:ui.route.value==='spectral'?null:{
     mode:ui.pattern.value,timingMap,cells:timingMap.edges.length-1,seed:Number(ui.seed.value),
     flow:Number(ui.controls.flow.value)/100,timing:Number(ui.controls.timing.value)/100,dynamics:Number(ui.controls.dynamics.value)/100,
@@ -1145,7 +1253,8 @@
     show('Extracting blueprint structure…');
     result=await this.renderStructureTransfer({
      target:before.map(ch=>ch.slice()),
-     blueprint:activeBp.channels.map(ch=>ch.slice()),
+     pair:analogy?r.analogy.pair():null,
+     blueprint:analogy?[]:activeBp.channels.map(ch=>ch.slice()),
      sr,
      opts
     },controller.signal,p=>show('Cross-breeding structure '+Math.round(p*100)+'%'));
@@ -1176,14 +1285,14 @@
    }
    const detail=opts.mix===0?'Mix 0%':expression?.original?'Original order':st.plan?st.hits+' hits · '+st.used+' target slices · same colour = same slice'+(st.plan.some(x=>x.mode==='contour')?' · pitched '+st.voiced+' → '+st.targetVoiced:''):
     st.slicesB+'→'+st.slicesA+' slices · '+st.peakCount+' avg peaks';
-   const summary=(st.deltaDb==null?'Unchanged':expression?.original?'Expression':opts.route==='arrange'?'Arrange':opts.mode)+' · '+detail+((expression?.melody||expression?.bends)&&st.expression?' · '+st.voicedPercent+'% voiced':'')+gridNote+(st.swapped?' · A↔B swapped':'')+(st.deltaDb==null?' · unchanged':' · Δ '+st.deltaDb.toFixed(1)+' dB');
+   const summary=analogy?'A → A′ on B · '+(st.deltaDb==null?'unchanged':'Δ '+st.deltaDb.toFixed(1)+' dB')+(st.scale<1?' · peak protected':''):(st.deltaDb==null?'Unchanged':expression?.original?'Expression':opts.route==='arrange'?'Arrange':opts.mode)+' · '+detail+((expression?.melody||expression?.bends)&&st.expression?' · '+st.voicedPercent+'% voiced':'')+gridNote+(st.swapped?' · A↔B swapped':'')+(st.deltaDb==null?' · unchanged':' · Δ '+st.deltaDb.toFixed(1)+' dB');
    if(action==='apply'){
     const channels=doc.channels.slice();
     picked.forEach((c,j)=>{channels[c]=channels[c].slice();channels[c].set(result.channels[j],a)});
     const edited=core().commitRender(doc,{documentId:doc.id,revision:doc.revision,channels,sampleRate:sr,selection:{start:a,end:b}},{label:'Structure Transfer'});
     this.structureCache=null;
     if(edited===doc){show('No changes detected.');return}
-    await this.publish(edited,'Structure Transfer ('+opts.mode+')',{preserveChain:true,dirtyRange:{start:a,end:b}});
+    await this.publish(edited,analogy?'Extract Transformation':'Structure Transfer ('+opts.mode+')',{preserveChain:true,dirtyRange:{start:a,end:b}});
     show(summary+' · Applied. Undo restores the previous audio.');return;
    }
    let audio=action==='diff'?result.channels.map((ch,c)=>ch.map((v,i)=>v-before[c][i])):result.channels;

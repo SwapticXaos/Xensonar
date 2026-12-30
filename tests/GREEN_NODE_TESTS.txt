@@ -189,6 +189,7 @@ ux_playhead_donor_grid_automation.test.cjs
 wave_repair.test.cjs
 wave_structure_transfer.test.cjs
 wave_structure.test.cjs
+wave_analogy.test.cjs
 wave_history_one_side.test.cjs
 wave_sliced_edit.test.cjs
 spectral_morph_lift.test.cjs
