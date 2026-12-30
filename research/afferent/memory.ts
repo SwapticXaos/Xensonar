@@ -135,6 +135,9 @@ export class Memory {
   replies = 0;
   calls = 0;
   contextual = 0;
+  // At most one modal exchange at a time. Strongest proposal wins a tie by scan order.
+  proposal = -1;
+  mark: Uint8Array;
   constructor(
     readonly sites: number,
     readonly cells: number,
@@ -143,6 +146,7 @@ export class Memory {
     readonly follow = 0,
     readonly seed?: Imprint,
   ) {
+    this.mark = new Uint8Array(cells);
     this.table = new Transitions(sites, cells, seed);
     this.due = new Int32Array(cells).fill(-1);
     this.strength = new Float64Array(cells);
@@ -186,6 +190,10 @@ export class Memory {
       }
   }
   finish(t: number, field: Field, depth: number) {
+    this.proposal = -1;
+    this.mark.fill(0);
+    for (let i = 0; i < this.cells; i++)
+      if (this.due[i] === t && field.fire[i]) this.mark[i] = this.order[i];
     for (let i = 0; i < this.cells; i++) {
       const echo = this.due[i] === t;
       if (!field.fire[i] || (!echo && this.incoming !== i)) continue;
@@ -211,6 +219,7 @@ export class Memory {
       this.order[dest] = pair ? 2 : 1;
       this.due[dest] = t + Math.max(1, Math.round(delay));
       this.strength[dest] = amp;
+      if (this.proposal < 0 || amp > this.strength[this.proposal]) this.proposal = dest;
     }
     this.incoming = -1;
   }

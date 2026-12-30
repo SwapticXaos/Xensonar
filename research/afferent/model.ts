@@ -1,3 +1,4 @@
+import { Exchange } from './exchange';
 import { Memory, type Imprint } from './memory';
 // Afferent — the two clocks are independent. Graph state changes only at ticks.
 // The instrument equations and all constants are design choices, not animal data.
@@ -13,6 +14,7 @@ export type Condition =
   | 'open'
   | 'fixed'
   | 'replay'
+  | 'still'
   | 'single'
   | 'forget';
 export type Params = {
@@ -25,6 +27,7 @@ export type Params = {
   sense: number;
   memory: number;
   follow: number;
+  flux: number;
 };
 export const initial: Params = {
   hz: 98,
@@ -36,6 +39,7 @@ export const initial: Params = {
   sense: 0.48,
   memory: 0,
   follow: 0,
+  flux: 0,
 };
 export type Touch = { time: number; cell: number; force: number; goal?: number };
 export const ratios = [1, 3 / 2, 9 / 8, 7 / 4, 4 / 3, 2, 5 / 4, 9 / 4];
@@ -80,6 +84,11 @@ export class Field {
 }
 
 export class Body {
+  exchange = new Exchange(modes);
+  phase = new Float64Array(lanes * modes);
+  anticipate(from: number, to: number, samples: number, depth: number) {
+    this.exchange.start(from, to, sites, samples, depth, this.phase, this.phi, this.gain);
+  }
   re = new Float64Array(lanes * modes);
   im = new Float64Array(lanes * modes);
   cos = new Float64Array(lanes * modes);
@@ -102,6 +111,7 @@ export class Body {
         const w = (2 * Math.PI * f) / sr,
           k = a * modes + m - 1;
         const r = Math.exp((-Math.log(1000) * (1 + 0.083 * m * m)) / (p.decay * sr));
+        this.phase[k] = w;
         this.cos[k] = r * Math.cos(w);
         this.sin[k] = r * Math.sin(w);
         this.gain[k] = Math.max(0, Math.min(1, (0.45 - f / sr) / 0.06)) / Math.sqrt(m);
@@ -129,6 +139,7 @@ export class Body {
   }
   run(l: Float32Array, r: Float32Array, from: number, to: number) {
     for (let n = from; n < to; n++) {
+      if (this.exchange.remaining) this.exchange.advance(this.re, this.im);
       let left = 0,
         right = 0;
       for (let a = 0; a < lanes; a++) {
@@ -155,7 +166,9 @@ export class Body {
 export class Instrument {
   field = new Field();
   memory?: Memory;
+  observeContact?: (tick: number, cell: number) => void;
   contact(cell: number, v: number) {
+    this.observeContact?.(this.tick, cell);
     this.memory?.contact(cell);
     this.field.touch(cell, v);
   }
@@ -210,6 +223,15 @@ export class Instrument {
       if (this.output !== this.body) this.output.strike(i, v, this.mode === 'shuffle');
     }
     this.memory?.finish(this.tick, this.field, this.p.memory);
+    const mem = this.memory;
+    if (mem && mem.proposal >= 0 && this.p.flux && this.mode !== 'still') {
+      const to = mem.proposal,
+        from = mem.from[to],
+        samples = (mem.due[to] - this.tick) * this.hop;
+      const depth = this.p.flux * mem.strength[to];
+      this.body.anticipate(from, to, samples, depth);
+      if (this.body !== this.output) this.output.anticipate(from, to, samples, depth);
+    }
     this.tick++;
   }
   run(l: Float32Array, r: Float32Array, onTick?: () => void) {

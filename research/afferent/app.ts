@@ -1,3 +1,4 @@
+import { readImprint, type Imprint } from './memory';
 import { cells, sites, initial, ratios, type Params, type Touch, type Condition } from './model';
 import { divergence, listen, seconds, wav, patches, type Take } from './experiment';
 declare const WORKER: string, WORKLET: string;
@@ -11,6 +12,10 @@ const control = get('control') as HTMLSelectElement;
 const surface = get('surface') as HTMLCanvasElement;
 const meter = get('meter') as HTMLCanvasElement;
 const sr = 44100;
+let seed: Imprint | undefined;
+const marks = new Uint8Array(cells);
+const paths = get('paths') as HTMLCanvasElement;
+let livePoints: { time: number; cell: number; order: number }[] = [];
 let params = { ...initial },
   events: Touch[] = [],
   preset = 0,
@@ -42,6 +47,10 @@ let version = 0,
   timer = 0;
 const state = new Uint8Array(cells);
 const prompts: Record<string, string> = {
+  single:
+    'Wie endet dieselbe Bewegung aus zwei Richtungen? Die Gegenprobe kennt nur den letzten Kontakt. Beide Varianten haben dieselbe Verstärkung.',
+  still:
+    'Dieselben Vorhersagen steuern im Netz bereits vor dem nächsten Kontakt eine Übertragung der Schwingung. Teste Gabelung mit 100 % Vorresonanz. Die Verstärkung ist gleich.',
   forget:
     'Nachbild · drei vollständige Gesten, danach nur der Beginn auf einer anderen Bahn. Ergänzt das Instrument die fehlenden Kontakte? Beide Varianten teilen eine Verstärkung.',
   replay:
@@ -79,6 +88,29 @@ function labels() {
   get('play').style.visibility = blind ? 'hidden' : 'visible';
   get('why').textContent = prompts[control.value];
   const t = takes[selected];
+  const imprint = seed ?? takes[0]?.imprint;
+  get('recall').hidden = blind;
+  btn('pin').disabled = !!live || (!seed && !imprint?.edges.length);
+  btn('write').disabled = !!live || !imprint?.edges.length;
+  btn('read').disabled = !!live;
+  get('pin').textContent = seed ? 'Prägung lösen' : 'Prägung halten';
+  get('pin').setAttribute('aria-pressed', String(!!seed));
+  get('capacity').textContent =
+    (seed ? 'Fixiert' : !params.memory ? 'Aus' : 'Lernt pro Durchgang') +
+    ' · ' +
+    (imprint?.edges.length ?? 0) +
+    ' Übergänge';
+  get('guide').textContent = seed
+    ? 'Fixierte Übergänge gelten auch für neue Aufnahmen. Teste die Gabelung am mittleren Ort mit 2 → 4 oder 6 → 4.'
+    : preset === 5
+      ? 'Vier Beispiele, dann fehlen die Enden. 2 → 4 ruft Bahn 7, 6 → 4 ruft Bahn 1. Halte die Prägung und spiele die beiden Anfänge selbst.'
+      : params.memory
+        ? 'Wiederhole eine Bewegung mindestens zweimal. Halte die Prägung, um das Gelernte auf neue Eingaben zu übertragen.'
+        : 'Wähle Gabelung oder erhöhe Assoziation, um Übergänge aus der aktuellen Geste zu lernen.';
+  get('legend').style.visibility = blind ? 'hidden' : 'visible';
+  get('response').textContent =
+    t && !live && t.answers.length ? t.answers.length + ' Antworten · ' + t.contextual + ' aus Paaren' : '';
+
   get('log').textContent = blind
     ? 'A, B und X anhören, dann zuordnen.'
     : result ||
@@ -145,6 +177,7 @@ function stop() {
   active = false;
   capture = false;
   state.fill(0);
+  marks.fill(0);
   labels();
   note('Bereit');
 }
@@ -170,6 +203,7 @@ function compute() {
     };
     w.onerror = () => note('Berechnung fehlgeschlagen');
     w.postMessage({
+      seed,
       probe: control.value === 'replay' ? probe() : undefined,
       events,
       p: params,
@@ -260,6 +294,39 @@ for (const [i, id] of ['sameA', 'sameB'].entries())
     }
     labels();
   };
+btn('pin').onclick = () => {
+  seed = seed ? undefined : takes[0]?.imprint;
+  compute();
+};
+btn('write').onclick = () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(
+    new Blob([JSON.stringify(seed ?? takes[0].imprint)], { type: 'application/json' }),
+  );
+  link.download = 'Praegung.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 3000);
+};
+const imprintFile = get('fileIn') as HTMLInputElement;
+btn('read').onclick = () => imprintFile.click();
+imprintFile.onchange = async () => {
+  const file = imprintFile.files?.[0];
+  imprintFile.value = '';
+  if (!file) return;
+  stop();
+  const token = version;
+  try {
+    if (file.size > 256 * 1024) throw Error();
+    const next = readImprint(JSON.parse(await file.text()), sites, cells);
+    if (version !== token) return;
+    seed = next;
+    if (params.memory < 0.5) params.memory = 1;
+    controls();
+    compute();
+  } catch {
+    if (token === version) note('Datei ist keine gültige Prägung');
+  }
+};
 btn('save').onclick = () => {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([wav(takes[selected])], { type: 'audio/wav' }));
@@ -298,10 +365,17 @@ async function begin(record: boolean, first?: Touch) {
       outputChannelCount: [2],
     });
     connect(live);
-    live.port.postMessage(params);
+    livePoints = [];
+    live.port.postMessage({ p: params, seed });
     live.port.onmessage = (e) => {
       if (token !== version) return;
       const d = e.data;
+      marks.fill(0);
+      if (d.mark) {
+        marks.set(d.mark);
+        for (let cell = 0; cell < cells; cell++)
+          if (marks[cell]) livePoints.push({ time: ctx.currentTime - start, cell, order: marks[cell] });
+      }
       for (let i = 0; i < cells; i++)
         state[i] = d.fire[i] ? 255 : Math.round((128 * d.left[i]) / params.hold);
     };
@@ -333,6 +407,7 @@ function strike(cell: number, force: number) {
   const time = ctx.currentTime - start;
   if (time >= seconds) return;
   const t = { time, cell, force };
+  livePoints.push({ ...t, order: 0 });
   live.port.postMessage(t);
   if (capture) recording.push(t);
 }
@@ -414,6 +489,8 @@ const specs: [keyof Params, string, number, number, number, string][] = [
   ['hold', 'Erholung', 1, 18, 1, ' Ticks'],
   ['link', 'Kopplung', 0, 1, 0.01, '%'],
   ['memory', 'Assoziation', 0, 1, 0.01, '%'],
+  ['follow', 'Tempofolge', 0, 1, 0.01, '%'],
+  ['flux', 'Vorresonanz', 0, 1, 0.01, '%'],
   ['sense', 'Rückmeldung', 0, 1, 0.01, '%'],
   ['decay', 'Nachklang', 0.3, 5, 0.05, ' s'],
   ['stiffness', 'Steifigkeit', 0, 0.032, 0.0002, '‰'],
@@ -456,8 +533,11 @@ function unselect() {
 function choose(i: number) {
   const item = patches[i];
   preset = i;
-  if (i === 4) control.value = 'forget';
-  else if (control.value === 'forget') control.value = 'shuffle';
+  seed = undefined;
+  seat = 6;
+  if (i === 5) control.value = 'single';
+  else if (i === 4) control.value = 'forget';
+  else if (['single', 'still', 'forget'].includes(control.value)) control.value = 'shuffle';
   params = { ...item.p };
   events = item.events;
   unselect();
@@ -467,13 +547,14 @@ function choose(i: number) {
   controls();
   compute();
 }
-['Prisma', 'Kollision', 'Glas', 'Ein Impuls', 'Nachbild'].forEach((name, i) => {
+['Prisma', 'Kollision', 'Glas', 'Ein Impuls', 'Nachbild', 'Gabelung'].forEach((name, i) => {
   const b = document.createElement('button');
   b.textContent = name;
   b.onclick = () => choose(i);
   get('presets').append(b);
 });
 btn('reset').onclick = () => {
+  seed = undefined;
   params = { ...patches[preset].p };
   controls();
   compute();
@@ -501,6 +582,8 @@ function draw(now: number) {
   if (node && take) {
     const k = Math.floor((t * sr) / take.hop) * cells;
     state.set(take.trace.subarray(k, k + cells));
+    marks.fill(0);
+    for (const answer of take.answers) if (answer.tick * cells === k) marks[answer.cell] = answer.order;
   }
   if (active) note((capture ? 'REC  ' : live ? 'LIVE  ' : '') + Math.min(seconds, t).toFixed(1) + ' / 8 s');
   const { c, w, h } = size(surface),
@@ -544,10 +627,20 @@ function draw(now: number) {
       c.stroke();
       c.beginPath();
       c.arc(x, b, 2.4 + 4 * v, 0, Math.PI * 2);
-      c.fillStyle = v > 0.95 ? '#ffbd78' : v ? '#8df2d0' : j === seat ? '#ffbd78' : '#93b7c3';
+      c.fillStyle =
+        !blind && marks[a * sites + j]
+          ? '#ffbd78'
+          : v > 0.95
+            ? '#d2fff5'
+            : v
+              ? '#8df2d0'
+              : j === seat
+                ? '#ffbd78'
+                : '#93b7c3';
       c.fill();
     }
   }
+  drawPaths(t, take);
   const m = size(meter);
   if (take && !live && !blind) {
     for (let i = 0; i < m.w; i += 3) {
@@ -563,6 +656,49 @@ function draw(now: number) {
   if (active) {
     m.c.fillStyle = '#ffba72';
     m.c.fillRect((m.w * t) / seconds, 0, 2, m.h);
+  }
+}
+function drawPaths(t: number, take?: Take) {
+  const { c, w, h } = size(paths);
+  if (blind) return;
+  const dy = (h - 14) / 8,
+    y = (cell: number) => 7 + dy * (Math.floor(cell / sites) + 0.5);
+  c.strokeStyle = '#354951';
+  c.lineWidth = 0.6;
+  for (let a = 0; a < 8; a++) {
+    c.beginPath();
+    c.moveTo(0, y(a * sites));
+    c.lineTo(w, y(a * sites));
+    c.stroke();
+  }
+  for (let i = 1; i < seconds; i++) {
+    c.beginPath();
+    c.moveTo((i * w) / seconds, 0);
+    c.lineTo((i * w) / seconds, h);
+    c.stroke();
+  }
+  function dot(time: number, cell: number, order: number) {
+    const x = (time * w) / seconds;
+    c.fillStyle = order ? '#ffbd78' : '#8df2d0';
+    c.beginPath();
+    if (order) {
+      c.moveTo(x, y(cell) - 5);
+      c.lineTo(x + 5, y(cell));
+      c.lineTo(x, y(cell) + 5);
+      c.lineTo(x - 5, y(cell));
+      c.closePath();
+    } else c.arc(Math.max(3, x), y(cell), 3, 0, Math.PI * 2);
+    c.fill();
+  }
+  if (live) {
+    for (const point of livePoints) dot(point.time, point.cell, point.order);
+  } else if (take) {
+    for (const point of take.contacts) dot((point.tick * take.hop) / take.sr, point.cell, 0);
+    for (const point of take.answers) dot((point.tick * take.hop) / take.sr, point.cell, point.order);
+  }
+  if (active) {
+    c.fillStyle = '#ffbd78';
+    c.fillRect((t * w) / seconds, 0, 2, h);
   }
 }
 choose(0);

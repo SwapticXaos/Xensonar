@@ -287,13 +287,63 @@
         height: 290px;
       }
     }
+
+    #paths {
+      height: 74px;
+      width: 100%;
+      display: block;
+      background: #101b22;
+    }
+    #recall {
+      padding: 16px 19px;
+      margin-top: 16px;
+    }
+    #recall p {
+      font-size: 14px;
+      margin-top: 6px;
+      max-width: 95ch;
+    }
+    #recall .small {
+      color: var(--glow);
+    }
+    #fileIn {
+      display: none;
+    }
+    #legend {
+      padding: 6px 16px;
+      font-size: 12px;
+      color: var(--sub);
+      background: #101b22;
+    }
+    #legend b {
+      color: var(--amber);
+      font-weight: 500;
+    }
+    #legend em {
+      color: var(--glow);
+      font-style: normal;
+    }
+    #response {
+      color: var(--amber);
+    }
+    .layout > section {
+      display: flex;
+      flex-direction: column;
+    }
+    #surface {
+      flex: 1 0 auto;
+      min-height: 286px;
+    }
+    #controls {
+      gap: 10px;
+    }
   </style>
   <main>
-    <nav><b>⊹ XENSONAR</b><span>RESEARCH &nbsp; / &nbsp; 01 &nbsp; · &nbsp; DISTRIBUTED CONTROL</span></nav>
+    <nav><b>⊹ XENSONAR</b><span>RESEARCH &nbsp; / &nbsp; 02 &nbsp; · &nbsp; CONTEXT</span></nav>
     <header>
       <div>
         <h1>Afferent</h1>
-        <p>Ein Instrument aus wandernden Impulsen und schwingenden Körpern</p>
+        <p>Gesten lernen, fortsetzen und in Resonanz übertragen</p>
       </div>
       <div class="row" id="presets" aria-label="Versuche"></div>
     </header>
@@ -314,6 +364,10 @@
           tabindex="0"
           aria-label="Spielfeld, acht Saiten mit je dreizehn Orten. Anschlagen per Klick oder mit Tasten 1 bis 8."
         ></canvas>
+        <canvas id="paths" aria-label="Zeitachse der Kontaktbahnen, Eingaben und Antworten"></canvas>
+        <div id="legend" class="between">
+          <span><em>● Eingabe</em> &nbsp; <b>◆ Antwort</b> &nbsp; 0 – 8 s</span><span id="response"></span>
+        </div>
         <canvas id="meter" aria-label="Stereo-Pegelverlauf und Abspielposition"></canvas>
         <div class="foot between">
           <span>Klicken oder streichen · Tasten <b>1–8</b> · <b>↑ ↓</b> Kontaktort</span
@@ -328,12 +382,28 @@
         <div id="controls"></div>
       </aside>
     </div>
+    <section id="recall">
+      <div class="between">
+        <div>
+          <h2>Gedächtnis</h2>
+          <span id="capacity" class="small"></span>
+        </div>
+        <div class="row">
+          <button id="pin" title="Aktuelle Übergänge für neue Eingaben beibehalten">Prägung halten</button>
+          <button id="write">↓ Prägung</button><button id="read">↑ Laden</button>
+          <input id="fileIn" type="file" accept=".json,application/json" />
+        </div>
+      </div>
+      <p id="guide"></p>
+    </section>
     <section id="compare">
       <div class="between">
         <div>
           <h2>Hörversuch</h2>
           <div class="row">
             <select id="control" aria-label="Gegenprobe">
+              <option value="single">Nur letzter Kontakt</option>
+              <option value="still">Ohne Vorresonanz</option>
               <option value="replay">Störung · fester Ablauf</option>
               <option value="forget">Ohne Assoziation</option>
               <option value="shuffle" selected>Kontaktorte vertauscht</option>
@@ -375,6 +445,18 @@
     <details>
       <summary>Prinzip, Spielweise und Grenzen</summary>
       <p>
+        Bei „Gabelung“ enden zwei Anfänge auf derselben Taste. Nach vier Beispielen entscheidet die Richtung
+        des letzten Schritts über die Antwort. Tempofolge passt deren Abstand an. Bei „Vorresonanz“ beginnt
+        schon vorher ein Teil der Schwingung auf das erwartete Ziel überzugehen.
+      </p>
+      <p>
+        „Prägung halten“ friert die gelernten Übergänge ein. Spiele auf dem Feld, nimm eine neue Geste auf
+        oder lade Audio. „Lösen“ aktiviert das Lernen aus der aktuellen Geste wieder. Presetwechsel und
+        Reset lösen die Prägung ebenfalls. Eine gespeicherte Prägung enthält relative Orte und Zeiten in
+        Schritten, keine Audiodaten. Die Zuordnung zu den Tasten 1–8 folgt der Reihenfolge der Bahnen, nicht
+        einer Tonleiter.
+      </p>
+      <p>
         Eine Berührung kann eine ganze Bahn aktivieren. Der helle Punkt zeigt eine Auslösung, die dunkleren
         Ringe die Erholung. Die Kurven verbinden diskrete Orte. Ihre Höhe zeigt Aktivität, keine gemessene
         Auslenkung. Der Ort bestimmt über die Modenform, welche Teiltöne einer Saite anspringen. Die lokale
@@ -391,8 +473,9 @@
         „ABX starten“ ordnet die Versionen verdeckt A und B zu. In jedem der acht Versuche entspricht X per
         Zufall einer der beiden Versionen. Höre A, B und X an und entscheide dann. Änderungen am Versuch
         oder Live-Spiel beenden die Serie. Die Reihenfolge und Trefferzahl werden erst am Schluss gezeigt.
-        Außer beim Stör- und Assoziationsversuch sind die Wiedergaben auf gleichen Stereo-RMS abgeglichen.
-        Der Live-Modus hat einen eigenen Pegelschutz. Eine einzelne Hörprobe belegt keine Präferenz.
+        Beim Störversuch und den Vergleichen zu Gedächtnis und Vorresonanz bleibt die Verstärkung für beide
+        Versionen gleich. Sonst sind die Wiedergaben auf gleichen Stereo-RMS abgeglichen. Der Live-Modus hat
+        einen eigenen Pegelschutz. Eine einzelne Hörprobe belegt keine Präferenz.
       </p>
       <p>
         Vorbild sind lokale Bewegungsprogramme beim Oktopus (Sumbre et al., 2001). Die Erregungsregeln sind

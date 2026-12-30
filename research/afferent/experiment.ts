@@ -93,7 +93,10 @@ export function render({ events, p, mode, sr, probe, seed }: Request) {
   const n = sr * seconds;
   const l = new Float32Array(n),
     r = new Float32Array(n);
+  const answers: { tick: number; cell: number; order: number }[] = [];
   const engine = new Instrument(p, sr, mode, events, seed);
+  const contacts: { tick: number; cell: number }[] = [];
+  engine.observeContact = (tick, cell) => contacts.push({ tick, cell });
   const hop = duration(p, sr),
     trace = new Uint8Array(cells * Math.ceil(n / hop));
   engine.run(l, r, () => {
@@ -102,6 +105,11 @@ export function render({ events, p, mode, sr, probe, seed }: Request) {
     if (probe && engine.tick - 1 === Math.round((probe.time * sr) / hop))
       engine.output.strike(probe.cell, probe.force, false);
     const base = (engine.tick - 1) * cells;
+    if (engine.memory)
+      for (let i = 0; i < cells; i++) {
+        const order = engine.memory.mark[i];
+        if (order) answers.push({ tick: engine.tick - 1, cell: i, order });
+      }
     for (let i = 0; i < cells; i++)
       trace[base + i] = engine.field.fire[i] ? 255 : Math.round((128 * engine.field.left[i]) / p.hold);
   });
@@ -124,6 +132,8 @@ export function render({ events, p, mode, sr, probe, seed }: Request) {
     hop,
     trace,
     total: engine.field.total,
+    answers,
+    contacts,
     replies: engine.memory?.replies ?? 0,
     contextual: engine.memory?.contextual ?? 0,
     imprint: engine.memory?.table.export(),
@@ -206,7 +216,12 @@ export function wav(take: Take) {
 export function compare(request: Request) {
   const a = render({ ...request, mode: 'network' }),
     b = render(request);
-  if (request.mode === 'replay' || request.mode === 'forget' || request.mode === 'single') {
+  if (
+    request.mode === 'replay' ||
+    request.mode === 'forget' ||
+    request.mode === 'single' ||
+    request.mode === 'still'
+  ) {
     // One common gain preserves the identical prefix, including the intervention.
     const g = Math.min(0.85 / Math.max(a.peak, b.peak), 0.085 / Math.max(a.rms, b.rms));
     if (Number.isFinite(g))
