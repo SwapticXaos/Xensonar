@@ -334,6 +334,7 @@
           <h2>Hörversuch</h2>
           <div class="row">
             <select id="control" aria-label="Gegenprobe">
+              <option value="replay">Störung · fester Ablauf</option>
               <option value="shuffle">Kontaktorte vertauscht</option>
               <option value="isolate">Verbindung getrennt</option>
               <option value="direct">Nur direkte Reize</option>
@@ -350,6 +351,22 @@
       <div class="row" id="trial" style="display: none; margin-top: 12px">
         <button id="x">▶ X</button><button id="sameA">X = A</button><button id="sameB">X = B</button
         ><span id="score" class="small"></span>
+      </div>
+      <div id="probe" class="row" style="display: none; margin: 14px 0">
+        <label
+          >Zeit <output id="sec"></output><input id="when" type="range" min="0" max="7" value="2" step=".1"
+        /></label>
+        <label
+          >Bahn <output id="branch"></output><input id="lane" type="range" min="1" max="8" value="3"
+        /></label>
+        <label
+          >Ort <output id="spot"></output><input id="position" type="range" min="1" max="13" value="4"
+        /></label>
+        <label
+          >Stärke <output id="strength"></output
+          ><input id="force" type="range" min="0" max="3" value="1.75" step=".05"
+        /></label>
+        <button id="difference">▶ Differenz</button>
       </div>
       <p id="why"></p>
       <div id="log" class="small"></div>
@@ -373,8 +390,8 @@
         „ABX starten“ ordnet die Versionen verdeckt A und B zu. In jedem der acht Versuche entspricht X per
         Zufall einer der beiden Versionen. Höre A, B und X an und entscheide dann. Änderungen am Versuch
         oder Live-Spiel beenden die Serie. Die Reihenfolge und Trefferzahl werden erst am Schluss gezeigt.
-        Die Wiedergaben sind auf gleichen Stereo-RMS abgeglichen. Der Live-Modus hat einen eigenen
-        Pegelschutz. Eine einzelne Hörprobe belegt keine Präferenz.
+        Außer beim Störversuch sind die Wiedergaben auf gleichen Stereo-RMS abgeglichen. Der Live-Modus hat
+        einen eigenen Pegelschutz. Eine einzelne Hörprobe belegt keine Präferenz.
       </p>
       <p>
         Vorbild sind lokale Bewegungsprogramme beim Oktopus (Sumbre et al., 2001). Die Erregungsregeln sind

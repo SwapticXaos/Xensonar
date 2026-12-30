@@ -136,3 +136,23 @@ test('stiffness changes the score only when mechanical sensing is enabled', () =
   assert.ok(first.l.some((v, i) => Math.abs(v - second.l[i]) > 0.01));
   assert.notEqual(run('network', 0).total, run('network', 0.02).total);
 });
+test('matched intervention changes timing at fixed event count, only after contact', () => {
+  const { compare, divergence } = require('./lab.cjs');
+  const spec = { ...patches[0], sr: 44100, mode: 'replay', probe: { cell: 29, time: 2, force: 1.75 } };
+  const [a, b] = compare(spec);
+  const d = divergence(a, b);
+  assert.equal(a.total, b.total);
+  assert.equal(d.changed, 92);
+  assert.ok(d.first > 2);
+  const end = Math.round(d.first * a.sr);
+  for (const ch of ['l', 'r']) assert.deepEqual(a[ch].subarray(0, end), b[ch].subarray(0, end));
+  assert.ok(a.l.some((x, i) => Math.abs(x - b.l[i]) > 0.01));
+  for (const req of [
+    { ...spec, probe: undefined },
+    { ...spec, p: { ...initial, sense: 0 } },
+  ]) {
+    const [x, y] = compare(req);
+    assert.deepEqual(x.l, y.l);
+    assert.deepEqual(x.r, y.r);
+  }
+});

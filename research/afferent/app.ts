@@ -1,5 +1,5 @@
 import { cells, sites, initial, ratios, type Params, type Touch, type Condition } from './model';
-import { listen, seconds, wav, patches, type Take } from './experiment';
+import { divergence, listen, seconds, wav, patches, type Take } from './experiment';
 declare const WORKER: string, WORKLET: string;
 const get = (id: string) => document.getElementById(id)!;
 const btn = (id: string) => get(id) as HTMLButtonElement;
@@ -42,6 +42,8 @@ let version = 0,
   timer = 0;
 const state = new Uint8Array(cells);
 const prompts: Record<string, string> = {
+  replay:
+    'Beide Versionen bekommen denselben Zusatzschlag. Nur im Netz darf er spätere Auslösungen verändern. Gemeinsame Verstärkung erhält den identischen Anfang. Differenz spielt Netz minus festen Ablauf mit halbem Pegel.',
   shuffle:
     'Gleiche Impulse, gleiche Zeitpunkte. Ändert sich der Klangverlauf, wenn die Orte auf jeder Saite vertauscht sind?',
   isolate: 'Jede Bahn kann lokal weiterlaufen. Was fällt weg, wenn keine Impulse zur Nachbarbahn gelangen?',
@@ -51,6 +53,18 @@ const prompts: Record<string, string> = {
   fixed:
     'Zielreize wählen immer die nächstgelegene Bahn, auch wenn sie noch gesperrt ist. Direkte Berührungen bleiben gleich. Teste Prisma oder eine Audiodatei.',
 };
+function probe() {
+  const read = (id: string) => Number((get(id) as HTMLInputElement).value);
+  const lane = read('lane'),
+    position = read('position'),
+    time = read('when'),
+    force = read('force');
+  get('sec').textContent = time + ' s';
+  get('branch').textContent = String(lane);
+  get('spot').textContent = String(position);
+  get('strength').textContent = String(force);
+  return { cell: (lane - 1) * sites + position - 1, time, force };
+}
 function labels() {
   get('a').textContent = blind ? 'A' : 'Netz';
   get('b').textContent = blind ? 'B' : 'Gegenprobe';
@@ -81,6 +95,16 @@ function labels() {
     btn('blind').disabled ||
     (!!takes.length && takes[0].l.every((v, i) => v === takes[1].l[i] && takes[0].r[i] === takes[1].r[i]));
   if (btn('blind').disabled && t && !live) get('log').textContent += ' · Signale identisch';
+  get('probe').style.display = control.value === 'replay' && !blind ? 'flex' : 'none';
+  btn('difference').disabled = btn('blind').disabled;
+  if (control.value === 'replay' && t && !blind && !live) {
+    const d = divergence(takes[0], takes[1]);
+    get('log').textContent +=
+      ' · ' +
+      d.changed +
+      ' abweichende Ort-Zeit-Punkte' +
+      (d.first === null ? '' : ' · ' + d.first.toFixed(3) + '–' + d.last!.toFixed(3) + ' s');
+  }
   btn('save').disabled = btn('save').disabled || blind;
   get('play').textContent = node ? '↺ Neustart' : '▶ Abspielen';
   get('capture').textContent = capture ? '■ Abschließen' : '● Einspielen';
@@ -141,7 +165,13 @@ function compute() {
       if (!active) note('8 s · bereit');
     };
     w.onerror = () => note('Berechnung fehlgeschlagen');
-    w.postMessage({ events, p: params, sr, mode: control.value as Condition });
+    w.postMessage({
+      probe: control.value === 'replay' ? probe() : undefined,
+      events,
+      p: params,
+      sr,
+      mode: control.value as Condition,
+    });
   }, 95);
 }
 async function audio() {
@@ -160,6 +190,12 @@ async function play(i: number, bit = 0) {
   const b = c.createBuffer(2, take.l.length, sr);
   b.copyToChannel(take.l, 0);
   b.copyToChannel(take.r, 1);
+  if (bit === -1) {
+    for (const [c, x] of [takes[1].l, takes[1].r].entries()) {
+      const out = b.getChannelData(c);
+      for (let j = 0; j < x.length; j++) out[j] = (out[j] - x[j]) * 0.5;
+    }
+  }
   node = c.createBufferSource();
   node.buffer = b;
   connect(node);
@@ -185,6 +221,8 @@ btn('stop').onclick = () => {
   else stop();
 };
 control.onchange = compute;
+get('probe').oninput = compute;
+btn('difference').onclick = () => play(0, -1);
 btn('blind').onclick = () => {
   stop();
   blind = !blind;

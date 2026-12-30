@@ -4,7 +4,7 @@ export const lanes = 8,
   sites = 13,
   cells = lanes * sites,
   modes = 9;
-export type Condition = 'network' | 'isolate' | 'direct' | 'shuffle' | 'open' | 'fixed';
+export type Condition = 'network' | 'isolate' | 'direct' | 'shuffle' | 'open' | 'fixed' | 'replay';
 export type Params = {
   hz: number;
   step: number;
@@ -153,7 +153,7 @@ export class Instrument {
     this.mode = mode;
     this.hop = duration(p, sr);
     this.body = new Body(p, sr);
-    this.output = mode === 'shuffle' ? new Body(p, sr) : this.body;
+    this.output = mode === 'shuffle' || mode === 'replay' ? new Body(p, sr) : this.body;
     for (const event of events) {
       const n = Math.round((event.time * sr) / this.hop);
       if (!this.plan.has(n)) this.plan.set(n, []);
@@ -185,7 +185,7 @@ export class Instrument {
       const v = this.field.fire[i];
       if (!v) continue;
       this.body.strike(i, v, false);
-      if (this.output !== this.body) this.output.strike(i, v, true);
+      if (this.output !== this.body) this.output.strike(i, v, this.mode === 'shuffle');
     }
     this.tick++;
   }

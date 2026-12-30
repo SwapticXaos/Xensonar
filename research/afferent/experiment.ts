@@ -43,8 +43,8 @@ export const patches = [
     events: [{ time: 0, cell: 0, force: 1 }],
   },
 ];
-export type Request = { events: Touch[]; p: Params; mode: Condition; sr: number };
-export function render({ events, p, mode, sr }: Request) {
+export type Request = { events: Touch[]; p: Params; mode: Condition; sr: number; probe?: Touch };
+export function render({ events, p, mode, sr, probe }: Request) {
   const n = sr * seconds;
   const l = new Float32Array(n),
     r = new Float32Array(n);
@@ -52,6 +52,10 @@ export function render({ events, p, mode, sr }: Request) {
   const hop = duration(p, sr),
     trace = new Uint8Array(cells * Math.ceil(n / hop));
   engine.run(l, r, () => {
+    // A physical strike affects the audible body on both sides, after this tick's
+    // decisions. Replay's score comes from an undisturbed shadow instrument.
+    if (probe && engine.tick - 1 === Math.round((probe.time * sr) / hop))
+      engine.output.strike(probe.cell, probe.force, false);
     const base = (engine.tick - 1) * cells;
     for (let i = 0; i < cells; i++)
       trace[base + i] = engine.field.fire[i] ? 255 : Math.round((128 * engine.field.left[i]) / p.hold);
@@ -149,4 +153,33 @@ export function wav(take: Take) {
     v.setInt16(46 + 4 * i, Math.round(32767 * take.r[i]), true);
   }
   return bytes;
+}
+
+export function compare(request: Request) {
+  const a = render({ ...request, mode: 'network' }),
+    b = render(request);
+  if (request.mode === 'replay') {
+    // One common gain preserves the identical prefix, including the intervention.
+    const g = Math.min(0.85 / Math.max(a.peak, b.peak), 0.085 / Math.max(a.rms, b.rms));
+    if (Number.isFinite(g))
+      for (const t of [a, b]) {
+        for (const x of [t.l, t.r]) for (let i = 0; i < x.length; i++) x[i] *= g;
+        t.rms *= g;
+        t.peak *= g;
+      }
+  } else match(a, b);
+  return [a, b];
+}
+export function divergence(a: Take, b: Take) {
+  let first = -1,
+    last = -1,
+    changed = 0;
+  for (let i = 0; i < a.trace.length; i++) {
+    if ((a.trace[i] === 255) === (b.trace[i] === 255)) continue;
+    if (first < 0) first = i;
+    last = i;
+    changed++;
+  }
+  const time = (i: number) => (i < 0 ? null : (Math.floor(i / cells) * a.hop) / a.sr);
+  return { first: time(first), last: time(last), changed };
 }
