@@ -9,6 +9,8 @@
 
 import type { FrequencyHz } from '../core/units';
 import type { Ref } from '../runtime/react';
+import type { BassRecipe } from './bassSound';
+import type { DroneWorkbenchState } from './droneWorkbench';
 import type { GranularSettings } from '../runtime/granularBridgeMath';
 
 /** Overtone ratio ("3/2") → level 0…1. */
@@ -189,18 +191,20 @@ export interface LiveBassParams {
   bassVolume: number;
   bassTone: number;
   bassGrit: number;
-  /** 'auto' follows the drone, 'manual' uses `bassRootHz`. */
-  bassRootMode: 'auto' | 'manual' | string;
+  /** 'auto' follows the drone, 'fixed' uses `bassRootHz`. */
+  bassRootMode: 'auto' | 'fixed' | string;
   bassRootHz: FrequencyHz | number;
   bassVoice: string;
-  bassVoiceRecipe: any;
+  /** Only with bassVoice 'custom'. */
+  bassVoiceRecipe: BassRecipe | null;
   bassVoiceUserId: string;
   bassVoiceUserName: string;
   bassResonance: number;
   bassEnvelope: number;
   bassDecay: number;
   bassSub: number;
-  psyBassPitchMode: string;
+  /** How the built-in PsyBass lines read their semitones: as they are, or as the nearest pitch of the grid. */
+  psyBassPitchMode: 'classic-semitone' | 'follow-grid' | string;
 }
 
 /** The two loop players: material (own tempo) and root follow (granular, bends with the drone). */
@@ -248,7 +252,7 @@ export interface LiveAgent {
   ratio: number;
   label: string;
   phase: number;
-  /** Seconds of the drawing clock; Infinity = switched off. */
+  /** Milliseconds of the drawing clock (`frameNowMs`); Infinity = switched off. */
   lastHit: number;
   /** Seconds of the audio clock. */
   lastHitAudioTimeSec: number | undefined;
@@ -419,7 +423,7 @@ export type PannerStage = BalancePanner | (StereoPannerNode & {
       __xenMaterialPanOff?: (() => void) | null;
     });
 
-export interface LiveGraph extends LiveCursor, LiveDroneNodes, LiveMyzelNodes, LiveBodyNodes {
+export interface LiveGraph extends LiveCursor, LiveDroneNodes, LiveMyzelNodes, LiveBodyNodes, DroneWorkbenchState {
   agents: LiveAgent[];
   ripples: LiveWave[];
   sectorPulses: LiveWave[];

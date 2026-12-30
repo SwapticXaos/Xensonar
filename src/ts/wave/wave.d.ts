@@ -163,7 +163,8 @@ export interface WaveCoreApi {
   limitHistory(doc: WaveDocument, steps: number): WaveDocument;
   setSelection(doc: WaveDocument, start: number | WaveSelection, end?: number): WaveDocument;
   setViewport(doc: WaveDocument, start: number | WaveSelection, end?: number): WaveDocument;
-  materialize(doc: WaveDocument, priorSource?: unknown): { readonly source: any; readonly [field: string]: any };
+  /** The document as a recording of Import Audio again; the mask is put where it lies now. */
+  materialize(doc: WaveDocument, priorSource?: unknown): import('../forge/materialIntake').EditedSource & { readonly [field: string]: any };
   encodeWav(source: WavePcmSource, options?: WaveWavOptions): ArrayBuffer;
   exportWav(source: WavePcmSource, options?: WaveWavOptions): Blob;
   commitRender(doc: WaveDocument, result: WaveRenderResult, options?: Record<string, any>): WaveDocument;

@@ -108,8 +108,8 @@ async function __xenStarterRenderDemo(){
    const pkg=$M('canonical-forge-bridge',Ly(meta,rendered.blob));
    entry=await __registerDurableMaterial({...pkg,id,rootFollowPreferred:true});
   }
-  ri('rootFollowBankMembership',{entryId:entry.id,enabled:true,activate:false,config});
-  outputs.push({id:entry.id,name});
+  ri('rootFollowBankMembership',{entryId:/** @type {import('./ts/live/materialLibrary').MaterialEntry} */ (entry).id,enabled:true,activate:false,config});
+  outputs.push({id:/** @type {import('./ts/live/materialLibrary').MaterialEntry} */ (entry).id,name});
   await new Promise(resolve=>setTimeout(resolve,0));
  }
  if(!__XenMetaSessions.completeStarterDemo(outputs))throw Error('Starter-demo references could not be saved.');

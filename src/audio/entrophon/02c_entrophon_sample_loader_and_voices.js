@@ -78,7 +78,7 @@ function Uwe(/** @type {Xen.Props<'nexusRefs'>} */ e) {
       (r.__xenLegacyDroneGate ||
         ((r.__xenLegacyDroneGate = n.createGain()),
         (r.__xenLegacyDroneGate.gain.value = 0),
-        r.__xenLegacyDroneGate.connect(r.droneGroupBus)),
+        r.__xenLegacyDroneGate.connect(/** @type {GainNode} */ (r.droneGroupBus))),
         jb(r.gain, r.__xenLegacyDroneGate),
         jb(r.gainB, r.__xenLegacyDroneGate),
         jb(r.overtoneMaster, r.__xenLegacyDroneGate),

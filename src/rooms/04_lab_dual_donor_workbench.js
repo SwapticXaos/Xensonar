@@ -11,20 +11,29 @@
 // ============================================================================
 // 1. Dual Donor Session Schema, Storage & Draft Autosave
 // ============================================================================
+/**
+ * The one way in for a blueprint from storage or a file: keeps what is valid, drops links without their regions.
+ * @param {any} data
+ * @returns {import('../ts/forge/dualDonor').DualDonorPlan}
+ */
 function __f35634Clean(data) {
-  const base = __F35634Default();
+  const base = /** @type {import('../ts/forge/dualDonor').DualDonorPlan} */ (__F35634Default());
   if (!data || !["xensonar-dual-donor-ui-v1", base.schema].includes(data.schema)) return base;
-  const cleanSource = (s) => s && ["active", "library", "file"].includes(s.kind) ? { kind: s.kind, id: typeof s.id === "string" ? s.id : null, label: String(s.label || "Donor").slice(0, 140), revision: typeof s.revision === "string" ? s.revision.slice(0, 110) : null } : null;
-  const regions = (Array.isArray(data.regions) ? data.regions : []).slice(0, 48).filter((r) => r && ["A", "B"].includes(r.slot) && typeof r.id === "string").map((r) => ({ id: r.id.slice(0, 64), slot: r.slot, x0: __F341Workbench.clamp(Number(r.x0), 0, 1), x1: __F341Workbench.clamp(Number(r.x1), 0, 1), y0: __F341Workbench.clamp(Number(r.y0), 0, 1), y1: __F341Workbench.clamp(Number(r.y1), 0, 1), feature: ["all", "resonance", "texture", "motion"].includes(r.feature) ? r.feature : "all" })).filter((r) => r.x1 > r.x0 && r.y1 > r.y0);
+  const cleanSource = (/** @type {any} */ s) => s && ["active", "library", "file"].includes(s.kind) ? { kind: s.kind, id: typeof s.id === "string" ? s.id : null, label: String(s.label || "Donor").slice(0, 140), revision: typeof s.revision === "string" ? s.revision.slice(0, 110) : null } : null;
+  const regions = (Array.isArray(data.regions) ? data.regions : []).slice(0, 48).filter((/** @type {any} */ r) => r && ["A", "B"].includes(r.slot) && typeof r.id === "string").map((/** @type {any} */ r) => ({ id: r.id.slice(0, 64), slot: r.slot, x0: __F341Workbench.clamp(Number(r.x0), 0, 1), x1: __F341Workbench.clamp(Number(r.x1), 0, 1), y0: __F341Workbench.clamp(Number(r.y0), 0, 1), y1: __F341Workbench.clamp(Number(r.y1), 0, 1), feature: ["all", "resonance", "texture", "motion"].includes(r.feature) ? r.feature : "all" })).filter((r) => r.x1 > r.x0 && r.y1 > r.y0);
   const ids = new Set(regions.map((r) => r.id));
   const links = (Array.isArray(data.links) ? data.links : []).slice(0, 48).filter((l) => l && ids.has(l.a) && ids.has(l.b) && regions.some((r) => r.id === l.a && r.slot === "A") && regions.some((r) => r.id === l.b && r.slot === "B")).map((l) => ({ id: String(l.id || "link").slice(0, 64), a: l.a, b: l.b, mode: ["cross", "imprint", "interlock"].includes(l.mode) ? l.mode : "cross", direction: ["A_to_B", "B_to_A"].includes(l.direction) ? l.direction : null }));
   return { revision: "aligned", schema: base.schema, name: String(data.name || base.name).slice(0, 100), sources: { A: cleanSource(data.sources?.A), B: cleanSource(data.sources?.B) }, regions, links, operation: ["cross", "imprint", "interlock"].includes(data.operation) ? data.operation : "cross", imprintDirection: ["A_to_B", "B_to_A"].includes(data.imprintDirection) ? data.imprintDirection : "A_to_B", remainder: ["undecided", "linked_only", "keep_A", "keep_B"].includes(data.remainder) ? data.remainder : "undecided", updatedAt: Number(data.updatedAt) || 0 };
 }
+/**
+ * The blueprint of the last visit.
+ * @returns {import('../ts/forge/dualDonor').DualDonorPlan}
+ */
 function __f35634Load() {
   try {
     return __f35634Clean(JSON.parse(localStorage.getItem(__F35634Key) || localStorage.getItem(__F35634LegacyKey) || "null"));
   } catch {
-    return __F35634Default();
+    return /** @type {import('../ts/forge/dualDonor').DualDonorPlan} */ (__F35634Default());
   }
 }
 async function __f35635Digest(/** @type {any} */ bufferLike) {
@@ -40,6 +49,10 @@ async function __f35635Digest(/** @type {any} */ bufferLike) {
   }
   return "fnv32:" + bytes.length + ":" + (h >>> 0).toString(16);
 }
+/**
+ * Fingerprint of a recording: content, rate, length.
+ * @param {import('../ts/forge/dualDonor').DonorRecording} pcm
+ */
 async function __f35635PCMRevision(pcm) {
   const raw = new Uint8Array(pcm.samples.buffer, pcm.samples.byteOffset, pcm.samples.byteLength);
   return await __f35635Digest(raw) + ":" + pcm.sampleRate + ":" + pcm.samples.length;
@@ -47,9 +60,16 @@ async function __f35635PCMRevision(pcm) {
 function __f35646CarrierStamp(/** @type {Xen.ForgeWorkspace} */ s) {
   return [s.renderVersion, s.spectralData, s.materialExport, s.viewPort, s.activeTool, s.toolProfiles, s.synthMode, s.waveformMix, s.colorMapName, s.showGrainLayer, s.logScale, s.stampScaleX, s.stampScaleY, s.stampRotation, s.stampFlipX, s.stampFlipY, s.carrierIntegralSelection, s.carrierIntegralSynthLab, s.carrierIntegralHarmonicXplore];
 }
-function __f35646DraftSaver(capture, write, /** @type {(...args: any[]) => any} */ onState = () => {
+/**
+ * Saves `delay` ms after the last change, one save after the other. `capture()` = null: nothing worth saving.
+ * @param {() => import('../ts/forge/dualDonor').DualDonorSession | null} capture
+ * @param {(session: import('../ts/forge/dualDonor').DualDonorSession) => Promise<any>} write
+ * @param {(saved: boolean, error?: any) => void} [onState]
+ * @param {number} [delay]
+ */
+function __f35646DraftSaver(capture, write, onState = () => {
 }, delay = 300) {
-  let timer = null, pending = false, closed = false, queue = Promise.resolve();
+  let /** @type {ReturnType<typeof setTimeout> | null} */ timer = null, pending = false, closed = false, /** @type {Promise<any>} */ queue = Promise.resolve();
   function flush() {
     clearTimeout(timer);
     timer = null;
@@ -81,13 +101,19 @@ function __f35646DraftSaver(capture, write, /** @type {(...args: any[]) => any} 
 // ============================================================================
 // 2. Automatic Recipe Planning & Source PCM / Frequency Helpers
 // ============================================================================
+/**
+ * Without links the whole of A meets the whole of B.
+ * @param {import('../ts/forge/dualDonor').DualDonorPlan} plan
+ * @param {import('../ts/forge/labState').DonorPair<import('../ts/forge/dualDonor').DonorRecording | null>} sources
+ * @returns {import('../ts/forge/dualDonor').DualDonorPlan}
+ */
 function __f35637AutomaticRecipe(plan, sources) {
   if (!sources?.A?.revision || !sources?.B?.revision) throw Error("Load both original recordings first.");
   if (plan.links?.length) return __f35634Clean(plan);
   const mode = ["cross", "imprint", "interlock"].includes(plan.operation) ? plan.operation : "cross";
   const direction = mode === "imprint" ? plan.imprintDirection === "B_to_A" ? "B_to_A" : "A_to_B" : null;
-  const regions = [...plan.regions ?? []], ids = {};
-  for (const slot of ["A", "B"]) {
+  const regions = [...plan.regions ?? []], ids = /** @type {any} DonorPair<string>, filled below */ ({});
+  for (const slot of /** @type {import('../ts/forge/dualDonor').DonorSlot[]} */ (["A", "B"])) {
     const id = "auto-" + slot;
     ids[slot] = id;
     if (!regions.some((r) => r.id === id) && regions.filter((r) => r.slot === slot).length >= 24) throw Error("Donor " + slot + " already has 24 marks. Connect your existing regions or remove a mark before automatic creation.");
@@ -105,7 +131,8 @@ function __f35637AutomaticRecipe(plan, sources) {
   };
   return __f35634Clean(recipe);
 }
-function __f35634PCM(/** @type {Xen.SourceAsset | null | undefined} */ asset, start = 0, duration = null) {
+/** The chosen stretch of a recording as mono sound. The samples are a view, not a copy. */
+function __f35634PCM(/** @type {Xen.SourceAsset | null | undefined} */ asset, start = 0, /** @type {number | null} */ duration = null) {
   const pcm = asset?.monoSamples?.length ? asset.monoSamples : asset?.leftSamples?.length ? asset.leftSamples : null;
   const sampleRate = Number(asset?.sampleRate) || 0;
   if (!pcm || !sampleRate || sampleRate < 8e3) throw new Error("This source has no readable PCM.");
@@ -114,25 +141,41 @@ function __f35634PCM(/** @type {Xen.SourceAsset | null | undefined} */ asset, st
   if (count < 256) throw new Error("The saved selection contains too little audio.");
   return { samples: pcm.subarray(first, first + count), sampleRate, duration: count / sampleRate, originalDuration: pcm.length / sampleRate, truncated: Number(duration) > 60 || pcm.length - first > count + 1 };
 }
-function __f35634CurrentPCM(source) {
+function __f35634CurrentPCM(/** @type {Xen.SourceAsset | null | undefined} */ source) {
   if (!source) return null;
   return __f35634PCM(source, source.importStartSec ?? 0, source.importDurationSec ?? 60);
 }
-function __f35634Freq(yy, sampleRate) {
+function __f35634Freq(/** @type {number} */ yy, /** @type {number} */ sampleRate) {
   return 35 * Math.pow(sampleRate * 0.46 / 35, 1 - yy);
 }
-function __f35634RegionText(r, src) {
+/** "0.10–0.45s · 140Hz–1.6k" */
+function __f35634RegionText(/** @type {import('../ts/forge/dualDonor').DonorRegion} */ r, /** @type {import('../ts/forge/dualDonor').DonorRecording | null} */ src) {
   if (!src) return "Source unavailable";
   const t0 = r.x0 * src.duration, t1 = r.x1 * src.duration;
   const high = __f35634Freq(r.y0, src.sampleRate), low = __f35634Freq(r.y1, src.sampleRate);
-  const hz = (f) => f >= 1e3 ? (f / 1e3).toFixed(1) + "k" : Math.round(f) + "Hz";
+  const hz = (/** @type {number} */ f) => f >= 1e3 ? (f / 1e3).toFixed(1) + "k" : Math.round(f) + "Hz";
   return t0.toFixed(2) + "\u2013" + t1.toFixed(2) + "s \xB7 " + hz(low) + "\u2013" + hz(high);
 }
 // ============================================================================
 // 3. Interactive Dual Spectrum Canvas & Numeric Region Marker
 // ============================================================================
+/**
+ * Spectrogram of one donor with its regions. Drag = new region, click = choose.
+ * @param {object} props
+ * @param {import('../ts/forge/dualDonor').DonorSlot} props.slot
+ * @param {import('../ts/forge/dualDonor').DonorRecording | null} props.source
+ * @param {import('../ts/forge/dualDonor').DonorRegion[]} props.regions
+ * @param {string | null} [props.selected]
+ * @param {(id: string) => void} props.onPick
+ * @param {(box: import('../ts/forge/dualDonor').SpectrumBox) => void} props.onAdd
+ * @param {import('../ts/forge/dualDonor').RegionMeaning} props.feature meaning of the next region
+ * @param {import('../ts/forge/dualDonor').DonorLink[]} props.links
+ * @param {string | null} [props.activeLink]
+ * @param {boolean} [props.editable] false = the finished hybrid
+ * @param {number | null} [props.scanProgress] 0…1 while a hybrid is built
+ */
 function __F35634Spectrum({ slot, source, regions, selected, onPick, onAdd, feature, links, activeLink, editable = true, scanProgress = null }) {
-  const canvas = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)), draw = P.useRef(/** @type {{ left: number; top: number; width: number; height: number; } | null} */ (null)), paintRef = P.useRef(/** @type {(() => void) | null} */ (null)), [heat, setHeat] = P.useState(null), [draft, setDraft] = P.useState(null), drag = P.useRef(/** @type {{ x: number; y: number; } | null} */ (null)), [analysisState, setAnalysisState] = P.useState("");
+  const canvas = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)), draw = P.useRef(/** @type {{ left: number; top: number; width: number; height: number; } | null} */ (null)), paintRef = P.useRef(/** @type {(() => void) | null} */ (null)), [heat, setHeat] = P.useState(/** @type {import('../ts/forge/dualDonor').SpectrumHeat | null} */ (null)), [draft, setDraft] = P.useState(/** @type {import('../ts/forge/dualDonor').SpectrumBox | null} */ (null)), drag = P.useRef(/** @type {{ x: number; y: number; } | null} */ (null)), [analysisState, setAnalysisState] = P.useState("");
   P.useEffect(() => {
     let disposed = false;
     setHeat(null);
@@ -199,7 +242,7 @@ function __F35634Spectrum({ slot, source, regions, selected, onPick, onAdd, feat
       ctx.fillText(source ? (source.duration * i / 4).toFixed(1) + "s" : i * 25 + "%", x, h - 12);
     }
     const fill = slot === "A" ? "rgba(62,220,195,.23)" : "rgba(249,165,104,.22)", stroke = slot === "A" ? "#61ead5" : "#ffbb83";
-    const box = (r, active = false, provisional = false) => {
+    const box = (/** @type {import('../ts/forge/dualDonor').SpectrumBox & { id?: string }} */ r, active = false, provisional = false) => {
       const x = g.left + r.x0 * g.width, y = g.top + r.y0 * g.height, bw = (r.x1 - r.x0) * g.width, bh = (r.y1 - r.y0) * g.height;
       const involved = links.some((l) => (slot === "A" ? l.a : l.b) === r.id && l.id === activeLink);
       ctx.fillStyle = fill;
@@ -259,7 +302,7 @@ function __F35634Spectrum({ slot, source, regions, selected, onPick, onAdd, feat
     e.currentTarget.setPointerCapture(e.pointerId);
     setDraft(null);
   };
-  const move = (e) => {
+  const move = (/** @type {Xen.PointerInput} */ e) => {
     if (!drag.current) return;
     const p = point(e);
     if (!p) return;
@@ -286,6 +329,10 @@ function __F35634Spectrum({ slot, source, regions, selected, onPick, onAdd, feat
     setDraft(null);
   }, style: { touchAction: "none" }, tabIndex: 0 }), u.jsxs("div", { className: "f35634-spectrum-caption", children: [u.jsx("span", { children: "VERTICAL: HIGH \u2191 / LOW \u2193 \xB7 HORIZONTAL: TIME \u2192" }), u.jsx("span", { role: "status", children: analysisState })] })] });
 }
+/**
+ * The same region by keyboard: seconds and Hz.
+ * @param {{ slot: import('../ts/forge/dualDonor').DonorSlot, source: import('../ts/forge/dualDonor').DonorRecording | null, feature: import('../ts/forge/dualDonor').RegionMeaning, onAdd: (box: import('../ts/forge/dualDonor').SpectrumBox) => void, disabled: boolean }} props
+ */
 function __F35635NumericMark({ slot, source, feature, onAdd, disabled }) {
   const [t0, setT0] = P.useState("0"), [t1, setT1] = P.useState("0.4"), [f0, setF0] = P.useState("140"), [f1, setF1] = P.useState("1600"), [err, setErr] = P.useState("");
   const create = () => {
@@ -295,36 +342,41 @@ function __F35635NumericMark({ slot, source, feature, onAdd, disabled }) {
       setErr("Time or frequency is outside the selected audio.");
       return;
     }
-    const y = (f) => 1 - Math.log(f / 35) / Math.log(nyquist / 35);
+    const y = (/** @type {number} */ f) => 1 - Math.log(f / 35) / Math.log(nyquist / 35);
     setErr("");
     onAdd({ x0: first / source.duration, x1: last / source.duration, y0: y(high), y1: y(low), feature });
   };
-  return u.jsxs("details", { className: "f35635-numeric", children: [u.jsx("summary", { children: "Mark by numbers / keyboard" }), u.jsxs("div", { className: "f35635-numeric-fields", children: [u.jsx("label", { children: ["From (s)", u.jsx("input", { type: "number", min: 0, step: ".01", value: t0, onChange: (e) => setT0(e.currentTarget.value) })] }), u.jsx("label", { children: ["To (s)", u.jsx("input", { type: "number", min: 0, step: ".01", value: t1, onChange: (e) => setT1(e.currentTarget.value) })] }), u.jsx("label", { children: ["Low (Hz)", u.jsx("input", { type: "number", min: 35, step: 1, value: f0, onChange: (e) => setF0(e.currentTarget.value) })] }), u.jsx("label", { children: ["High (Hz)", u.jsx("input", { type: "number", min: 35, step: 1, value: f1, onChange: (e) => setF1(e.currentTarget.value) })] }), u.jsx("button", { type: "button", disabled: !source || disabled, onClick: create, children: "Add region" })] }), err ? u.jsx("p", { role: "alert", children: err }) : null] });
+  return u.jsxs("details", { className: "f35635-numeric", children: [u.jsx("summary", { children: "Mark by numbers / keyboard" }), u.jsxs("div", { className: "f35635-numeric-fields", children: [u.jsx("label", { children: ["From (s)", u.jsx("input", { type: "number", min: 0, step: ".01", value: t0, onChange: (/** @type {Xen.FieldInput} */ e) => setT0(e.currentTarget.value) })] }), u.jsx("label", { children: ["To (s)", u.jsx("input", { type: "number", min: 0, step: ".01", value: t1, onChange: (/** @type {Xen.FieldInput} */ e) => setT1(e.currentTarget.value) })] }), u.jsx("label", { children: ["Low (Hz)", u.jsx("input", { type: "number", min: 35, step: 1, value: f0, onChange: (/** @type {Xen.FieldInput} */ e) => setF0(e.currentTarget.value) })] }), u.jsx("label", { children: ["High (Hz)", u.jsx("input", { type: "number", min: 35, step: 1, value: f1, onChange: (/** @type {Xen.FieldInput} */ e) => setF1(e.currentTarget.value) })] }), u.jsx("button", { type: "button", disabled: !source || disabled, onClick: create, children: "Add region" })] }), err ? u.jsx("p", { role: "alert", children: err }) : null] });
 }
 // ============================================================================
 // 4. Dual Donor A + B Assembly Workbench Component
 // ============================================================================
+/**
+ * The Dual Donor screen. Kept mounted while hidden, so that nothing is lost.
+ * Three counters make late answers void: `tokens` (loading of one slot), `intentEpoch` (which session or blueprint), `bodyEpoch` (which build).
+ * @param {{ activeSource: Xen.SourceAsset | null | undefined, visible?: boolean }} props
+ */
 function __F35634DualWorkbench({ activeSource, visible = true }) {
-  const [plan, setPlan] = P.useState(__f35634Load), [library, setLibrary] = P.useState([]), [fetchError, setFetchError] = P.useState(""), [notice, setNotice] = P.useState(""), [sources, setSources] = P.useState(/** @type {import('../ts/forge/labState').DonorPair<any>} */ ({ A: null, B: null })), [loading, setLoading] = P.useState({ A: false, B: false }), [feature, setFeature] = P.useState({ A: "all", B: "all" }), [selected, setSelected] = P.useState(/** @type {import('../ts/forge/labState').DonorPair<any>} */ ({ A: null, B: null }));
-  const [refreshLibrary, setRefreshLibrary] = P.useState(0), [saved, setSaved] = P.useState(true), [activeLink, setActiveLink] = P.useState(null), [audition, setAudition] = P.useState(null);
-  const fileA = P.useRef(null), fileB = P.useRef(null), importRef = P.useRef(/** @type {HTMLInputElement | null} */ (null)), tokens = P.useRef({ A: 0, B: 0 }), intentEpoch = P.useRef(0), active = P.useRef(true), resolved = P.useRef({ A: null, B: null }), sessionAudio = P.useRef(/* @__PURE__ */ new Map()), preview = P.useRef(/** @type {import('../ts/forge/labState').DonorPreview} */ ({ ctx: null, node: null, gain: null, token: 0 })), buffers = P.useRef(/* @__PURE__ */ new WeakMap());
-  const [body, setBody] = P.useState(null), [bodySettings, setBodySettings] = P.useState({ duration: 2, strength: 0.8, balance: 0.5, balanceEnd: 0.5, alignment: "events" }), [bodyJob, setBodyJob] = P.useState({ busy: false, progress: 0, label: "" }), [audioSaved, setAudioSaved] = P.useState(""), [savedFigure, setSavedFigure] = P.useState(null), [savedWorkbench, setSavedWorkbench] = P.useState(null), [savedCombination, setSavedCombination] = P.useState(null);
-  const [hydrated, setHydrated] = P.useState(false), [renderContext, setRenderContext] = P.useState(null);
-  const [transferredKey, setTransferredKey] = P.useState(null), [actionFeedback, setActionFeedback] = P.useState(null), [carrierPreviewBusy, setCarrierPreviewBusy] = P.useState(false);
-  const latest = P.useRef(null), persist = P.useRef(null), pendingCarrier = P.useRef(null), restoreEpoch = P.useRef(0);
+  const [plan, setPlan] = P.useState(__f35634Load), [library, setLibrary] = P.useState(/** @type {any[]} rows of the Donor Library */ ([])), [fetchError, setFetchError] = P.useState(""), [notice, setNotice] = P.useState(""), [sources, setSources] = P.useState(/** @type {import('../ts/forge/labState').DonorPair<import('../ts/forge/dualDonor').DonorRecording | null>} */ ({ A: null, B: null })), [loading, setLoading] = P.useState({ A: false, B: false }), [feature, setFeature] = P.useState(/** @type {import('../ts/forge/labState').DonorPair<import('../ts/forge/dualDonor').RegionMeaning>} */ ({ A: "all", B: "all" })), [selected, setSelected] = P.useState(/** @type {import('../ts/forge/labState').DonorPair<string | null>} */ ({ A: null, B: null }));
+  const [refreshLibrary, setRefreshLibrary] = P.useState(0), [saved, setSaved] = P.useState(true), [activeLink, setActiveLink] = P.useState(/** @type {string | null} */ (null)), [audition, setAudition] = P.useState(/** @type {import('../ts/forge/dualDonor').BenchAudition | null} */ (null));
+  const fileA = P.useRef(/** @type {HTMLInputElement | null} */ (null)), fileB = P.useRef(/** @type {HTMLInputElement | null} */ (null)), importRef = P.useRef(/** @type {HTMLInputElement | null} */ (null)), tokens = P.useRef({ A: 0, B: 0 }), intentEpoch = P.useRef(0), active = P.useRef(true), resolved = P.useRef(/** @type {import('../ts/forge/labState').DonorPair<{ key: string, source: Xen.SourceAsset | null | undefined } | null>} */ ({ A: null, B: null })), sessionAudio = P.useRef(/** @type {Map<string | null | undefined, import('../ts/forge/dualDonor').DonorRecording>} by DonorChoice.id */ (/* @__PURE__ */ new Map())), preview = P.useRef(/** @type {import('../ts/forge/labState').DonorPreview} */ ({ ctx: null, node: null, gain: null, token: 0 })), buffers = P.useRef(/** @type {WeakMap<object, AudioBuffer>} */ (/* @__PURE__ */ new WeakMap()));
+  const [body, setBody] = P.useState(/** @type {import('../ts/forge/dualDonor').HybridBody | null} */ (null)), [bodySettings, setBodySettings] = P.useState(/** @type {Required<import('../ts/forge/dualDonor').DualDonorSettings>} */ ({ duration: 2, strength: 0.8, balance: 0.5, balanceEnd: 0.5, alignment: "events" })), [bodyJob, setBodyJob] = P.useState({ busy: false, progress: 0, label: "" }), [audioSaved, setAudioSaved] = P.useState(""), [savedFigure, setSavedFigure] = P.useState(/** @type {any} DualDonorSession.carrier */ (null)), [savedWorkbench, setSavedWorkbench] = P.useState(/** @type {import('../ts/forge/dualDonor').WorkshopRecipe | null} */ (null)), [savedCombination, setSavedCombination] = P.useState(/** @type {Record<string, any> | null} */ (null));
+  const [hydrated, setHydrated] = P.useState(false), [renderContext, setRenderContext] = P.useState(/** @type {import('../ts/forge/dualDonor').DualDonorSession['renderContext']} */ (null));
+  const [transferredKey, setTransferredKey] = P.useState(/** @type {string | null} */ (null)), [actionFeedback, setActionFeedback] = P.useState(/** @type {import('../ts/forge/dualDonor').HandoverFeedback | null} */ (null)), [carrierPreviewBusy, setCarrierPreviewBusy] = P.useState(false);
+  const latest = P.useRef(/** @type {{ plan: import('../ts/forge/dualDonor').DualDonorPlan, sources: import('../ts/forge/labState').DonorPair<import('../ts/forge/dualDonor').DonorRecording | null>, body: import('../ts/forge/dualDonor').HybridBody | null, bodySettings: import('../ts/forge/dualDonor').DualDonorSettings, renderContext: any }} what is on screen, for code that runs later */ (/** @type {unknown} */ (null))), persist = P.useRef(/** @type {ReturnType<typeof __f35646DraftSaver> | null} */ (null)), pendingCarrier = P.useRef(/** @type {any} the saved figure, as long as nobody painted since */ (null)), restoreEpoch = P.useRef(0);
   latest.current = { plan, sources, body, bodySettings, renderContext };
-  const autoHearKey = P.useRef(null), bodyEpoch = P.useRef(0), bodyCapture = P.useRef(null), sessionImport = P.useRef(/** @type {HTMLInputElement | null} */ (null)), bodyRestore = P.useRef(false), bodySession = P.useRef(null);
+  const autoHearKey = P.useRef(/** @type {string | null} the build that plays by itself when it is ready */ (null)), bodyEpoch = P.useRef(0), bodyCapture = P.useRef(/** @type {{ key: string, ticket: number, recipe: import('../ts/forge/dualDonor').DualDonorPlan } | null} the running build */ (null)), sessionImport = P.useRef(/** @type {HTMLInputElement | null} */ (null)), bodyRestore = P.useRef(false), bodySession = P.useRef(null);
   let bodyKey = "", bodyProblem = "";
   try {
     bodyKey = __F35636DualDSP.key(plan, sources, bodySettings);
   } catch (e) {
     bodyProblem = e.message;
   }
-  const bodyCurrent = !!body && body.manifest.key === bodyKey, bodyRef = P.useRef(null);
+  const bodyCurrent = !!body && body.manifest.key === bodyKey, bodyRef = P.useRef(/** @type {import('../ts/forge/dualDonor').HybridBody | null} */ (null));
   bodyRef.current = body;
   const transferReady = bodyCurrent && transferredKey === bodyKey;
   const feedback = actionFeedback?.key === bodyKey ? actionFeedback : null;
-  const reportAction = (kind, text) => {
+  const reportAction = (/** @type {string} */ kind, /** @type {string} */ text) => {
     setActionFeedback({ key: bodyKey, kind, text });
     setNotice(text);
   };
@@ -347,15 +399,15 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
     const ticket = ++restoreEpoch.current, initial = latest.current, initialPlan = initial.plan, initialCarrier = __f35646CarrierStamp(pe.getState());
     const initialWorkbench = __F341Workbench.getSnapshot(), initialCombination = __F352Session.getSnapshot();
     bodyRestore.current = false;
-    __F35636DualStore.read().then((value) => {
+    __F35636DualStore.read().then((/** @type {import('../ts/forge/dualDonor').DualDonorSession | null | undefined} */ value) => {
       if (!live || ticket !== restoreEpoch.current || !value || latest.current.plan !== initialPlan) return;
       const clean = __f35634Clean(value.plan), same = ["A", "B"].every((slot) => clean.sources[slot]?.revision === initialPlan.sources[slot]?.revision && clean.sources[slot]?.id === initialPlan.sources[slot]?.id);
       if (!same) return;
-      for (const slot of ["A", "B"]) if (clean.sources[slot]?.kind === "file" && value.sources?.[slot]) {
+      for (const slot of /** @type {import('../ts/forge/dualDonor').DonorSlot[]} */ (["A", "B"])) if (clean.sources[slot]?.kind === "file" && value.sources?.[slot]) {
         sessionAudio.current.set(clean.sources[slot].id, value.sources[slot]);
         setSources((s) => ({ ...s, [slot]: value.sources[slot] }));
       }
-      if (value.settings && latest.current.bodySettings === initial.bodySettings) setBodySettings(value.settings);
+      if (value.settings && latest.current.bodySettings === initial.bodySettings) setBodySettings(/** @type {Required<import('../ts/forge/dualDonor').DualDonorSettings>} */ (value.settings));
       if (value.result && latest.current.body === initial.body) setBody(value.result);
       if (value.carrier) {
         setSavedFigure(value.carrier);
@@ -387,7 +439,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
     const s = pe.getState(), snapshot = s.createProjectSnapshot();
     return { ...snapshot, spectralSnapshot: snapshot.spectralSnapshot.slice(), donorWorkbench: null };
   };
-  const captureDraft = () => {
+  const captureDraft = /** @type {() => import('../ts/forge/dualDonor').DualDonorSession | null} */ () => {
     const v = latest.current;
     if (!["A", "B"].some((slot) => v.sources[slot]) || ["A", "B"].some((slot) => v.sources[slot] ? v.plan.sources[slot]?.revision !== v.sources[slot].revision : !!v.plan.sources[slot]?.revision)) return null;
     return {
@@ -407,7 +459,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
   P.useEffect(() => {
     if (!hydrated) return;
     let live = true;
-    const saver = __f35646DraftSaver(captureDraft, __F35636DualStore.write, (ok) => {
+    const saver = __f35646DraftSaver(captureDraft, __F35636DualStore.write, (/** @type {boolean} */ ok) => {
       if (live) setAudioSaved(ok ? "Original recordings and current experiment saved in this browser." : "Audio storage unavailable \xB7 export a complete session.");
     });
     persist.current = saver;
@@ -463,7 +515,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
     setBodyJob({ busy: true, progress: 0, label: "Building shared sound body\u2026" });
     setNotice("");
     try {
-      const next = await __F35636DualWorker.render(recipe, sources, settings, { isCancelled: () => !active.current || ticket !== bodyEpoch.current, onProgress: (p) => {
+      const next = await __F35636DualWorker.render(recipe, sources, settings, { isCancelled: () => !active.current || ticket !== bodyEpoch.current, onProgress: (/** @type {number} */ p) => {
         if (active.current && ticket === bodyEpoch.current) setBodyJob({ busy: true, progress: p, label: "Building shared sound body\u2026" });
       } });
       next.revision = await __f35635PCMRevision(next);
@@ -514,11 +566,11 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
     setBodyJob({ busy: true, progress: 0, label: "Preparing donor for Forge\u2026" });
     reportAction("info", "Transferring hybrid to Forge\u2026");
     try {
-      for (const slot of ["A", "B"]) {
+      for (const slot of /** @type {import('../ts/forge/dualDonor').DonorSlot[]} */ (["A", "B"])) {
         if (plan.sources[slot]?.kind === "active" && sources[slot]) {
           const id = "file:captured:" + sources[slot].revision;
           sessionAudio.current.set(id, sources[slot]);
-          change((p) => ({ ...p, sources: { ...p.sources, [slot]: { kind: "file", id, label: p.sources[slot].label + " (frozen)", revision: sources[slot].revision } } }));
+          change((p) => ({ ...p, sources: { ...p.sources, [slot]: { kind: "file", id, label: /** @type {import('../ts/forge/dualDonor').DonorChoice} */ (p.sources[slot]).label + " (frozen)", revision: /** @type {import('../ts/forge/dualDonor').DonorRecording} */ (sources[slot]).revision } } }));
           resolved.current[slot] = null;
         }
       }
@@ -591,7 +643,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
     }
     try {
       const value = experiment();
-      __f35636Download(await __f35636SessionFile(value), plan.name + ".xds");
+      __f35636Download(await __f35636SessionFile(/** @type {any} null when a recording changed and its marks were not confirmed yet */ (value)), plan.name + ".xds");
       setNotice("Complete session exported with both recordings, recipe and carrier figure.");
     } catch (e) {
       setNotice("Session export: " + e.message);
@@ -608,7 +660,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
     try {
       const value = await __f35636ReadSession(file);
       if (!active.current || epoch !== bodyEpoch.current || intent !== intentEpoch.current) return;
-      for (const slot of ["A", "B"]) sessionAudio.current.set(value.plan.sources[slot].id, value.sources[slot]);
+      for (const slot of /** @type {import('../ts/forge/dualDonor').DonorSlot[]} */ (["A", "B"])) sessionAudio.current.set(/** @type {import('../ts/forge/dualDonor').DonorChoice} */ (value.plan.sources[slot]).id, value.sources[slot]);
       resolved.current = { A: null, B: null };
       tokens.current.A++;
       tokens.current.B++;
@@ -618,7 +670,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
       if (value.combination) __F352Session.restore(value.combination);
       setPlan(value.plan);
       setSources(value.sources);
-      setBodySettings(value.settings ?? { duration: 2, strength: 0.8, balance: 0.5, balanceEnd: 0.5, alignment: "events" });
+      setBodySettings(/** @type {Required<import('../ts/forge/dualDonor').DualDonorSettings> | undefined} */ (value.settings) ?? { duration: 2, strength: 0.8, balance: 0.5, balanceEnd: 0.5, alignment: "events" });
       setBody(value.result);
       setSavedFigure(value.carrier ?? null);
       setSavedWorkbench(value.workbench ?? null);
@@ -678,7 +730,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
     preview.current.node = null;
     setAudition(null);
   };
-  const listen = async (slot, selectedOnly = false, provided = null) => {
+  const listen = async (/** @type {import('../ts/forge/dualDonor').BenchAudition['slot']} */ slot, selectedOnly = false, /** @type {import('../ts/forge/dualDonor').HybridBody | null} */ provided = null) => {
     if (!provided && audition?.slot === slot && audition?.selection === selectedOnly) {
       stopPreview();
       return;
@@ -771,7 +823,8 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
     setActiveLink(recipe.links[0].id);
     void synthesize(recipe, bodySettings, true);
   };
-  const change = (fn) => {
+  /** Every edit of the blueprint goes through here and is checked again. */
+  const change = (/** @type {(plan: import('../ts/forge/dualDonor').DualDonorPlan) => any} */ fn) => {
     intentEpoch.current++;
     setPlan((current) => {
       const next = __f35634Clean({ ...fn(current), updatedAt: Date.now() });
@@ -805,7 +858,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
     };
   }, []);
   P.useEffect(() => {
-    for (const slot of ["A", "B"]) {
+    for (const slot of /** @type {import('../ts/forge/dualDonor').DonorSlot[]} */ (["A", "B"])) {
       const descriptor = plan.sources[slot], key = descriptor ? descriptor.kind + ":" + descriptor.id + (descriptor.kind === "library" ? ":" + refreshLibrary : "") : "empty";
       if (resolved.current[slot]?.key === key && (descriptor?.kind !== "active" || resolved.current[slot]?.source === activeSource)) continue;
       resolved.current[slot] = { key, source: activeSource };
@@ -827,7 +880,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
           let pcm;
           if (descriptor.kind === "active") pcm = __f35634CurrentPCM(activeSource);
           else {
-            const entry = await __DonorLibraryF36.donorLibrary.load(descriptor.id);
+            const entry = await __DonorLibraryF36.donorLibrary.load(/** @type {string} */ (descriptor.id));
             const a = entry.source?.sourceAsset;
             const region = entry.selection?.fineLoopRange;
             pcm = __f35634PCM(a, region?.startSec ?? 0, region?.durationSec ?? 60);
@@ -848,7 +901,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
       })();
     }
   }, [plan.sources.A?.kind, plan.sources.A?.id, plan.sources.B?.kind, plan.sources.B?.id, activeSource, refreshLibrary]);
-  const choose = (slot, kind, id, label) => {
+  const choose = (/** @type {import('../ts/forge/dualDonor').DonorSlot} */ slot, /** @type {import('../ts/forge/dualDonor').DonorChoice['kind'] | null} */ kind, /** @type {string | null} */ id, /** @type {string} */ label) => {
     stopPreview();
     tokens.current[slot]++;
     resolved.current[slot] = null;
@@ -861,7 +914,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
       return { ...p, sources: { ...p.sources, [slot]: kind ? { kind, id, label, revision: null } : null }, regions: p.regions.filter((r) => r.slot !== slot), links: p.links.filter((l) => !removed.has(l.a) && !removed.has(l.b)) };
     });
   };
-  const localFile = async (slot, /** @type {File | undefined} */ file) => {
+  const localFile = async (/** @type {import('../ts/forge/dualDonor').DonorSlot} */ slot, /** @type {File | undefined} */ file) => {
     if (!file) return;
     intentEpoch.current++;
     const token = ++tokens.current[slot];
@@ -895,17 +948,17 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
       if (active.current && tokens.current[slot] === token) setLoading((s) => ({ ...s, [slot]: false }));
     }
   };
-  const mismatched = (slot) => Boolean(sources[slot] && plan.regions.some((r) => r.slot === slot) && plan.sources[slot]?.revision !== sources[slot]?.revision);
-  const bindRevision = (slot, keep) => {
+  const mismatched = (/** @type {import('../ts/forge/dualDonor').DonorSlot} */ slot) => Boolean(sources[slot] && plan.regions.some((r) => r.slot === slot) && plan.sources[slot]?.revision !== sources[slot]?.revision);
+  const bindRevision = (/** @type {import('../ts/forge/dualDonor').DonorSlot} */ slot, /** @type {boolean} */ keep) => {
     if (!sources[slot]) return;
     stopPreview();
     change((p) => {
       const removed = new Set(keep ? [] : p.regions.filter((r) => r.slot === slot).map((r) => r.id));
-      return { ...p, sources: { ...p.sources, [slot]: { ...p.sources[slot], revision: sources[slot].revision } }, regions: p.regions.filter((r) => !removed.has(r.id)), links: p.links.filter((l) => !removed.has(l.a) && !removed.has(l.b)) };
+      return { ...p, sources: { ...p.sources, [slot]: { ...p.sources[slot], revision: /** @type {import('../ts/forge/dualDonor').DonorRecording} */ (sources[slot]).revision } }, regions: p.regions.filter((r) => !removed.has(r.id)), links: p.links.filter((l) => !removed.has(l.a) && !removed.has(l.b)) };
     });
     setNotice(keep ? "Marks deliberately reinterpreted against the current audio." : "Old marks cleared for the new audio.");
   };
-  const add = (slot, box) => {
+  const add = (/** @type {import('../ts/forge/dualDonor').DonorSlot} */ slot, /** @type {import('../ts/forge/dualDonor').SpectrumBox} */ box) => {
     if (mismatched(slot)) {
       setNotice("Confirm the new source revision before editing marks.");
       return;
@@ -926,7 +979,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
     change((p) => ({ ...p, regions: [...p.regions, { id, slot, ...box }] }));
     setSelected((a) => ({ ...a, [slot]: id }));
   };
-  const remove = (id) => {
+  const remove = (/** @type {string} */ id) => {
     change((p) => ({ ...p, regions: p.regions.filter((r) => r.id !== id), links: p.links.filter((l) => l.a !== id && l.b !== id) }));
     setSelected((s) => ({ A: s.A === id ? null : s.A, B: s.B === id ? null : s.B }));
   };
@@ -969,11 +1022,11 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
       if (active.current && intent === intentEpoch.current) setNotice("Import failed: " + (e.message || e));
     }
   };
-  const sourceCard = (slot) => {
+  const sourceCard = (/** @type {import('../ts/forge/dualDonor').DonorSlot} */ slot) => {
     const descriptor = plan.sources[slot], selectedRows = plan.regions.filter((r) => r.slot === slot), ready = !!sources[slot], stale = mismatched(slot), color = slot === "A" ? "teal" : "amber";
     return u.jsxs("article", { className: "f35634-source-card " + color, children: [
       u.jsxs("div", { className: "f35634-card-title", children: [u.jsxs("div", { children: [u.jsx("span", { className: "f35634-overline", children: "01 \xB7 SOURCE " + slot }), u.jsx("h3", { children: "Sound " + slot })] }), u.jsx("span", { className: "f35634-state " + (ready ? "ready" : ""), children: loading[slot] ? "Loading\u2026" : ready ? stale ? "Source changed \xB7 marks need confirmation" : "Spectrum ready" : descriptor?.kind === "file" ? "Reconnect audio" : "Awaiting source" })] }),
-      u.jsxs("div", { className: "f35634-source-picker", children: [u.jsx("select", { "aria-label": "Choose donor " + slot, value: descriptor?.kind === "library" ? "lib:" + descriptor.id : descriptor?.kind === "active" ? "active" : descriptor?.kind === "file" ? "file" : "", onChange: (e) => {
+      u.jsxs("div", { className: "f35634-source-picker", children: [u.jsx("select", { "aria-label": "Choose donor " + slot, value: descriptor?.kind === "library" ? "lib:" + descriptor.id : descriptor?.kind === "active" ? "active" : descriptor?.kind === "file" ? "file" : "", onChange: (/** @type {Xen.FieldInput} */ e) => {
         const value = e.currentTarget.value;
         if (value === "active") choose(slot, "active", null, "Current Forge donor");
         else if (value.startsWith("lib:")) {
@@ -981,25 +1034,25 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
           choose(slot, "library", id, row?.name || "Saved donor");
         } else if (value === "file") slot === "A" ? fileA.current?.click() : fileB.current?.click();
         else choose(slot, null, null, "");
-      }, children: [u.jsx("option", { value: "", children: "Select sound source\u2026" }), u.jsx("option", { value: "active", children: "Current Forge donor" }), descriptor?.kind === "file" ? u.jsx("option", { value: "file", children: "Local file \xB7 " + descriptor.label }) : null, ...library.map((row) => u.jsx("option", { value: "lib:" + row.id, children: row.name + " \xB7 " + row.sourceLabel }, row.id))] }), u.jsx("button", { type: "button", onClick: () => slot === "A" ? fileA.current?.click() : fileB.current?.click(), children: "Import audio\u2026" }), u.jsx("input", { ref: slot === "A" ? fileA : fileB, type: "file", accept: "audio/*,.wav,.mp3,.ogg,.flac", hidden: true, onChange: (e) => {
+      }, children: [u.jsx("option", { value: "", children: "Select sound source\u2026" }), u.jsx("option", { value: "active", children: "Current Forge donor" }), descriptor?.kind === "file" ? u.jsx("option", { value: "file", children: "Local file \xB7 " + descriptor.label }) : null, ...library.map((row) => u.jsx("option", { value: "lib:" + row.id, children: row.name + " \xB7 " + row.sourceLabel }, row.id))] }), u.jsx("button", { type: "button", onClick: () => slot === "A" ? fileA.current?.click() : fileB.current?.click(), children: "Import audio\u2026" }), u.jsx("input", { ref: slot === "A" ? fileA : fileB, type: "file", accept: "audio/*,.wav,.mp3,.ogg,.flac", hidden: true, onChange: (/** @type {Xen.FieldInput} */ e) => {
         const f = e.currentTarget.files?.[0];
         e.currentTarget.value = "";
         void localFile(slot, f);
       } })] }),
-      u.jsxs("div", { className: "f35634-source-caption", children: [u.jsx("strong", { children: descriptor?.label || "No donor selected" }), u.jsx("span", { children: ready ? `${sources[slot].duration.toFixed(2)} s \xB7 ${sources[slot].sampleRate} Hz` : "Choose or import a sound" })] }),
+      u.jsxs("div", { className: "f35634-source-caption", children: [u.jsx("strong", { children: descriptor?.label || "No donor selected" }), u.jsx("span", { children: ready ? `${/** @type {import('../ts/forge/dualDonor').DonorRecording} */ (sources[slot]).duration.toFixed(2)} s \xB7 ${/** @type {import('../ts/forge/dualDonor').DonorRecording} */ (sources[slot]).sampleRate} Hz` : "Choose or import a sound" })] }),
       u.jsxs("div", { className: "f35635-audition", children: [u.jsx("button", { type: "button", disabled: !ready, onClick: () => void listen(slot, false), children: audition?.slot === slot && !audition.selection ? "\u25A0 Stop" : "\u25B6 Hear source" }), u.jsx("button", { type: "button", disabled: !ready || !selected[slot], onClick: () => void listen(slot, true), children: audition?.slot === slot && audition.selection ? "\u25A0 Stop" : "\u25B6 Hear marked time" }), u.jsx("small", { children: "Dry \xB7 time crop only" })] }),
       stale ? u.jsxs("div", { className: "f35635-stale", role: "alert", children: [u.jsx("strong", { children: "Source audio changed. Old marks need explicit confirmation." }), u.jsx("button", { type: "button", onClick: () => bindRevision(slot, true), children: "Reinterpret old marks" }), u.jsx("button", { type: "button", onClick: () => bindRevision(slot, false), children: "Clear old marks" })] }) : null,
-      u.jsxs("div", { className: "f35634-mark-controls", children: [u.jsx("span", { children: "Draw a region as" }), u.jsx("select", { "aria-label": "Feature of new " + slot + " area", value: feature[slot], onChange: (e) => {
+      u.jsxs("div", { className: "f35634-mark-controls", children: [u.jsx("span", { children: "Draw a region as" }), u.jsx("select", { "aria-label": "Feature of new " + slot + " area", value: feature[slot], onChange: (/** @type {Xen.FieldInput} */ e) => {
         const value = e.currentTarget.value;
         setFeature((s) => ({ ...s, [slot]: value }));
       }, children: [["all", "Full sound character"], ["resonance", "Resonance / tonal body"], ["texture", "Texture / noise"], ["motion", "Temporal movement"]].map(([v, label]) => u.jsx("option", { value: v, children: label }, v)) }), u.jsx("small", { title: "These labels express artistic intent. They do not claim automatic extraction of a sound feature.", children: "Drag over the spectrum \xB7 meaning is your intent" })] }),
-      u.jsx(__F35634Spectrum, { slot, source: sources[slot], regions: selectedRows, selected: selected[slot], feature: feature[slot], links: plan.links, activeLink, editable: true, scanProgress: bodyJob.busy ? bodyJob.progress : null, onPick: (id) => {
+      u.jsx(__F35634Spectrum, { slot, source: sources[slot], regions: selectedRows, selected: selected[slot], feature: feature[slot], links: plan.links, activeLink, editable: true, scanProgress: bodyJob.busy ? bodyJob.progress : null, onPick: (/** @type {string} */ id) => {
         setActiveLink(null);
         setSelected((s) => ({ ...s, [slot]: id }));
-      }, onAdd: (box) => add(slot, box) }),
-      u.jsx(__F35635NumericMark, { slot, source: sources[slot], feature: feature[slot], onAdd: (box) => add(slot, box), disabled: stale }),
+      }, onAdd: (/** @type {import('../ts/forge/dualDonor').SpectrumBox} */ box) => add(slot, box) }),
+      u.jsx(__F35635NumericMark, { slot, source: sources[slot], feature: feature[slot], onAdd: (/** @type {import('../ts/forge/dualDonor').SpectrumBox} */ box) => add(slot, box), disabled: stale }),
       u.jsxs("div", { className: "f35634-region-heading", children: [u.jsx("strong", { children: "Regions" }), u.jsx("span", { children: selectedRows.length + " / 24" })] }),
-      selectedRows.length ? u.jsx("div", { className: "f35634-region-list", children: selectedRows.map((r, i) => u.jsxs("div", { className: "f35634-region-row" + (selected[slot] === r.id ? " chosen" : ""), children: [u.jsx("button", { type: "button", "aria-pressed": selected[slot] === r.id, onClick: () => setSelected((s) => ({ ...s, [slot]: r.id })), children: i + 1 + ". " + __f35634RegionText(r, sources[slot]) + (plan.links.some((l) => (slot === "A" ? l.a : l.b) === r.id) ? "  \u2197 " + plan.links.map((l, j) => (slot === "A" ? l.a : l.b) === r.id ? String(j + 1).padStart(2, "0") : "").filter(Boolean).join(", ") : "") }), u.jsx("select", { "aria-label": "Region " + (i + 1) + " characteristic donor " + slot, value: r.feature, onChange: (e) => {
+      selectedRows.length ? u.jsx("div", { className: "f35634-region-list", children: selectedRows.map((r, i) => u.jsxs("div", { className: "f35634-region-row" + (selected[slot] === r.id ? " chosen" : ""), children: [u.jsx("button", { type: "button", "aria-pressed": selected[slot] === r.id, onClick: () => setSelected((s) => ({ ...s, [slot]: r.id })), children: i + 1 + ". " + __f35634RegionText(r, sources[slot]) + (plan.links.some((l) => (slot === "A" ? l.a : l.b) === r.id) ? "  \u2197 " + plan.links.map((l, j) => (slot === "A" ? l.a : l.b) === r.id ? String(j + 1).padStart(2, "0") : "").filter(Boolean).join(", ") : "") }), u.jsx("select", { "aria-label": "Region " + (i + 1) + " characteristic donor " + slot, value: r.feature, onChange: (/** @type {Xen.FieldInput} */ e) => {
         const value = e.currentTarget.value;
         change((p) => ({ ...p, regions: p.regions.map((x) => x.id === r.id ? { ...x, feature: value } : x) }));
       }, children: [["all", "Full"], ["resonance", "Resonance"], ["texture", "Texture"], ["motion", "Motion"]].map(([id, name]) => u.jsx("option", { value: id, children: name }, id)) }), u.jsx("button", { type: "button", "aria-label": "Remove region " + (i + 1) + " on donor " + slot, onClick: () => remove(r.id), children: "\xD7" })] }, r.id)) }) : u.jsx("p", { className: "f35634-empty-regions", children: "No regions yet. Drag a rectangle over the spectrum to define material." })
@@ -1014,7 +1067,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
     u.jsxs("header", { className: "xdd-head", children: [
       u.jsxs("div", { className: "xdd-title", children: [u.jsx("h2", { children: "Dual Donor" }), u.jsx("p", { children: "Two sounds become one new donor. Mark what matters, say how they meet, build, hear." })] }),
       u.jsx("ol", { className: "xdd-steps", "aria-label": "Progress", children: steps.map(([name, state, detail], i) => u.jsxs("li", { className: state, "aria-current": state === "active" ? "step" : void 0, children: [u.jsx("b", { children: state === "done" ? "\u2713" : i + 1 }), u.jsxs("span", { children: [u.jsx("strong", { children: name }), u.jsx("small", { children: detail })] })] }, name)) }),
-      u.jsxs("div", { className: "xdd-namebar", children: [u.jsxs("label", { children: [u.jsx("span", { children: "Name" }), u.jsx("input", { "aria-label": "Name hybrid donor", value: plan.name, maxLength: 100, onChange: (e) => {
+      u.jsxs("div", { className: "xdd-namebar", children: [u.jsxs("label", { children: [u.jsx("span", { children: "Name" }), u.jsx("input", { "aria-label": "Name hybrid donor", value: plan.name, maxLength: 100, onChange: (/** @type {Xen.FieldInput} */ e) => {
         const value = e.currentTarget.value;
         change((p) => ({ ...p, name: value }));
       } })] }), u.jsx("span", { className: "xdd-autosave" + (saved ? "" : " off"), role: "status", title: saved ? "Blueprint autosaved in this browser" : "Browser storage unavailable \xB7 export the blueprint to keep your work", children: saved ? "\u25CF autosaved" : "\u25CF not saved" })] })
@@ -1024,8 +1077,8 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
     u.jsxs("div", { className: "xdd-sources", children: [sourceCard("A"), sourceCard("B")] }),
     u.jsxs("section", { className: "xdd-panel xdd-relation", "aria-label": "Relationship editor", children: [
       u.jsx("div", { className: "xdd-panel-head", children: u.jsxs("div", { children: [u.jsx("span", { className: "xdd-over", children: "02 \xB7 RELATIONSHIP" }), u.jsx("h3", { children: "How should A and B meet?" })] }) }),
-      u.jsx(__F35657Segmented, { label: "Synthesis method for Donor A and B", className: "xdd-methods", value: plan.operation, onChange: (operation) => change((p) => ({ ...p, operation })), options: methods }),
-      plan.operation === "imprint" ? u.jsxs("div", { className: "xdd-direction", children: [u.jsx("span", { children: "Direction" }), u.jsx(__F35657Segmented, { label: "Imprint direction", value: plan.imprintDirection, onChange: (imprintDirection) => change((p) => ({ ...p, imprintDirection })), options: [["A_to_B", "A shapes B"], ["B_to_A", "B shapes A"]] })] }) : null,
+      u.jsx(__F35657Segmented, { label: "Synthesis method for Donor A and B", className: "xdd-methods", value: plan.operation, onChange: (/** @type {import('../ts/forge/dualDonor').MeetingMode} */ operation) => change((p) => ({ ...p, operation })), options: methods }),
+      plan.operation === "imprint" ? u.jsxs("div", { className: "xdd-direction", children: [u.jsx("span", { children: "Direction" }), u.jsx(__F35657Segmented, { label: "Imprint direction", value: plan.imprintDirection, onChange: (/** @type {import('../ts/forge/dualDonor').ImprintDirection} */ imprintDirection) => change((p) => ({ ...p, imprintDirection })), options: [["A_to_B", "A shapes B"], ["B_to_A", "B shapes A"]] })] }) : null,
       u.jsxs("div", { className: "xdd-marking", children: [
         u.jsxs("div", { className: "xdd-marking-text", children: [u.jsx("strong", { children: "Optional: connect specific regions" }), u.jsx("p", { className: "f35642-bridge-guide", role: "status", children: !selected.A ? "Draw or choose a region in Donor A\u2019s spectrum. Without regions, the whole sounds are used." : !selected.B ? "A is chosen. Now choose or draw a region in Donor B." : "Both regions are chosen. Connect them with " + methodName + "." })] }),
         u.jsxs("div", { className: "xdd-pair", children: [u.jsx("span", { className: "a" + (pairA ? " on" : ""), children: "A \xB7 " + (pairA || "\u2014") }), u.jsx("i", { children: "\u2194" }), u.jsx("span", { className: "b" + (pairB ? " on" : ""), children: "B \xB7 " + (pairB || "\u2014") })] }),
@@ -1037,10 +1090,10 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
           setActiveLink(l.id);
           setSelected({ A: l.a, B: l.b });
           change((p) => ({ ...p, operation: l.mode, imprintDirection: l.direction || p.imprintDirection }));
-        }, children: [u.jsx("b", { children: String(i + 1).padStart(2, "0") }), u.jsx("span", { children: "A " + (__f35635FeatureName[a?.feature] || "?") + (l.mode === "imprint" ? l.direction === "A_to_B" ? " \u2192 " : l.direction === "B_to_A" ? " \u2190 " : " ? " : " \u2194 ") + "B " + (__f35635FeatureName[b?.feature] || "?") })] }), u.jsxs("select", { "aria-label": "Connection " + (i + 1) + " synthesis rule", value: l.mode, onChange: (e) => {
+        }, children: [u.jsx("b", { children: String(i + 1).padStart(2, "0") }), u.jsx("span", { children: "A " + (__f35635FeatureName[a?.feature] || "?") + (l.mode === "imprint" ? l.direction === "A_to_B" ? " \u2192 " : l.direction === "B_to_A" ? " \u2190 " : " ? " : " \u2194 ") + "B " + (__f35635FeatureName[b?.feature] || "?") })] }), u.jsxs("select", { "aria-label": "Connection " + (i + 1) + " synthesis rule", value: l.mode, onChange: (/** @type {Xen.FieldInput} */ e) => {
           const value = e.currentTarget.value;
           change((p) => ({ ...p, links: p.links.map((x) => x.id === l.id ? { ...x, mode: value, direction: value === "imprint" ? x.direction || "A_to_B" : null } : x) }));
-        }, children: [u.jsx("option", { value: "cross", children: "Cross" }), u.jsx("option", { value: "imprint", children: "Imprint" }), u.jsx("option", { value: "interlock", children: "Interlock" })] }), l.mode === "imprint" ? u.jsxs("select", { "aria-label": "Connection " + (i + 1) + " imprint direction", value: l.direction || "", onChange: (e) => {
+        }, children: [u.jsx("option", { value: "cross", children: "Cross" }), u.jsx("option", { value: "imprint", children: "Imprint" }), u.jsx("option", { value: "interlock", children: "Interlock" })] }), l.mode === "imprint" ? u.jsxs("select", { "aria-label": "Connection " + (i + 1) + " imprint direction", value: l.direction || "", onChange: (/** @type {Xen.FieldInput} */ e) => {
           const value = e.currentTarget.value;
           change((p) => ({ ...p, links: p.links.map((x) => x.id === l.id ? { ...x, direction: value } : x) }));
         }, children: [u.jsx("option", { value: "", children: "Set direction!" }), u.jsx("option", { value: "A_to_B", children: "A \u2192 B" }), u.jsx("option", { value: "B_to_A", children: "B \u2192 A" })] }) : null, u.jsx("button", { type: "button", className: "xdd-x", "aria-label": "Remove connection " + (i + 1), onClick: () => {
@@ -1048,7 +1101,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
           change((p) => ({ ...p, links: p.links.filter((x) => x.id !== l.id) }));
         }, children: "\xD7" })] }, l.id);
       }) : u.jsx("p", { className: "xdd-none", children: "No connections: the build uses the whole of A and B with " + methodName + "." }) }),
-      u.jsxs("label", { className: "xdd-remainder f35635-remainder", children: [u.jsx("span", { children: "Unlinked sound material" }), u.jsxs("select", { "aria-label": "Treatment of unlinked material", value: plan.remainder, onChange: (e) => {
+      u.jsxs("label", { className: "xdd-remainder f35635-remainder", children: [u.jsx("span", { children: "Unlinked sound material" }), u.jsxs("select", { "aria-label": "Treatment of unlinked material", value: plan.remainder, onChange: (/** @type {Xen.FieldInput} */ e) => {
         const value = e.currentTarget.value;
         change((p) => ({ ...p, remainder: value }));
       }, children: [u.jsx("option", { value: "undecided", children: "Undecided" }), u.jsx("option", { value: "linked_only", children: "Use only linked properties" }), u.jsx("option", { value: "keep_A", children: "Keep the rest of A" }), u.jsx("option", { value: "keep_B", children: "Keep the rest of B" })] }), u.jsx("small", { children: "Unlinked frequency bands stay from A or B at the same moment as the first connection, blended seamlessly at band edges." })] })
@@ -1063,12 +1116,12 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
         u.jsx("button", { type: "button", disabled: !savedFigure, onClick: restoreFigure, children: "Restore saved figure" }),
         u.jsx("button", { type: "button", onClick: exportPlan, children: "Export blueprint \u2193" }),
         u.jsx("button", { type: "button", onClick: () => importRef.current?.click(), children: "Import blueprint \u2191" }),
-        u.jsx("input", { ref: sessionImport, type: "file", accept: ".xds", hidden: true, onChange: (e) => {
+        u.jsx("input", { ref: sessionImport, type: "file", accept: ".xds", hidden: true, onChange: (/** @type {Xen.FieldInput} */ e) => {
           const file = e.currentTarget.files?.[0];
           e.currentTarget.value = "";
           void importSession(file);
         } }),
-        u.jsx("input", { ref: importRef, type: "file", accept: ".json,application/json", hidden: true, onChange: (e) => {
+        u.jsx("input", { ref: importRef, type: "file", accept: ".json,application/json", hidden: true, onChange: (/** @type {Xen.FieldInput} */ e) => {
           const f = e.currentTarget.files?.[0];
           e.currentTarget.value = "";
           void importPlan(f);

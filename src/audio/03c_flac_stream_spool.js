@@ -97,7 +97,7 @@ async function __xenMRUFlacOutput(key,prefixBytes,{forceIdb=false}={}){
 }
 
 /**
- * @param {any} meta
+ * @param {import('../ts/runtime/longRecording').LongTake} meta
  * @param {number} [bitsPerSample]
  * @param {(progress: number) => void} [onProgress]
  * @param {{ first?: number, last?: number } | null} [rangeFrames]

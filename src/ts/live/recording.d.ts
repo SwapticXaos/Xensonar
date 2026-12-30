@@ -1,5 +1,7 @@
 /* Structures of the recorders (src/audio/03*, src/post-oct/036-xen-stem-recorder.js). Zero runtime bytes. */
 
+import type { LongTakeWriter } from '../runtime/longRecording';
+
 /** Loop-Rec tells the player what it does. */
 export interface RecorderPhase {
   readonly phase: string;
@@ -59,9 +61,9 @@ export interface LaneTap {
 /** Long recordings leave memory once they pass the threshold. */
 export interface PcmSpilloverOptions {
   thresholdFrames: number;
-  createSink(sampleRate: number): Promise<any>;
+  createSink(sampleRate: number): Promise<LongTakeWriter>;
   onSpilloverStart?(): void;
-  onSpilloverComplete?(sink?: any): void;
+  onSpilloverComplete?(sink: LongTakeWriter): void;
   onSpilloverError?(error: any): void;
 }
 
@@ -81,7 +83,7 @@ export interface StemRecording {
   ctx: BaseAudioContext;
   node: AudioWorkletNode;
   taps: StemTap[];
-  sinks: any[];
+  sinks: LongTakeWriter[];
   connected: { from: AudioNode; to: AudioNode; input: number }[];
   peaks: Float32Array | null;
   /** Last message of the worklet: frames and peaks per stem. */

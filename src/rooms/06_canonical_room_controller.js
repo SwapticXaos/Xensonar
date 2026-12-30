@@ -21,24 +21,25 @@ function vUe(e) {
     )
   );
 }
-function AUe(/** @type {Xen.Props<'loopComposer'>} */ e) {
+/** The loop, its projects and samples as React state, filled from the session once. */
+function AUe(/** @type {import('../ts/melodic/melodicRoom').RoomSession} */ e) {
   const [t, n] = P.useState(() => e.loopComposer),
     [r, a] = P.useState(() => e.loopPatternVariants),
     [o, i] = P.useState(() => e.loopPatternLinks),
-    [s, l] = P.useState(() => j7()),
+    [s, l] = P.useState(() => /** @type {import('../ts/melodic/melodicRoom').MelodicProject[]} */ (j7())),
     [c, d] = P.useState(() => e.selectedMelodicProjectId),
-    [p, f] = P.useState([]),
+    [p, f] = P.useState(/** @type {import('../ts/melodic/melodicRoom').MelodicSample[]} */ ([])),
     [b, g] = P.useState(() => e.autoZoomOnDenseOverlap),
     [y, x] = P.useState(() => e.lockTrackEditing),
     [A, M] = P.useState(() => e.chordVoicing),
     [v, w] = P.useState(() => e.chordStrumSteps),
     [R, k] = P.useState(() => e.chordVelocitySlope),
-    [I, E] = P.useState(null),
-    [F, L] = P.useState(null),
+    [I, E] = P.useState(/** @type {import('../ts/melodic/melodicRoom').PendingImage | null} */ (null)),
+    [F, L] = P.useState(/** @type {import('../ts/runtime/melodicLoopDomain').TimeGuideMarker[] | null} */ (null)),
     [T, _] = P.useState(!1),
-    __phBusRef = P.useRef(null);
+    /** @type {Xen.Ref<import('../ts/melodic/melodicRoom').PlayheadBus>} */ __phBusRef = P.useRef(null);
   if (!__phBusRef.current) {
-    const subs = new Set();
+    const /** @type {Set<(unit: number | null) => void>} */ subs = new Set();
     __phBusRef.current = {
       step: null,
       set(val) {
@@ -54,9 +55,9 @@ function AUe(/** @type {Xen.Props<'loopComposer'>} */ e) {
     };
   }
   const B = __phBusRef.current.step,
-    O = P.useCallback((val) => __phBusRef.current.set(val), []),
+    O = P.useCallback((/** @type {number | null} */ val) => __phBusRef.current.set(val), []),
     __selPhRef = P.useRef(null),
-    G = P.useCallback((val) => {
+    G = P.useCallback((/** @type {number | null} */ val) => {
       __selPhRef.current = val;
     }, []);
   P.useEffect(() => {
@@ -252,7 +253,7 @@ function RUe({ initialProxyBaselineSnapshot: e, spectralWidth: t }) {
     }
   };
 }
-function CUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, n, r) {
+function CUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, /** @type {string} */ n, /** @type {number} */ r) {
   if (!e) return null;
   const a = e.getBoundingClientRect(),
     o = tD(t);
@@ -267,7 +268,7 @@ function CUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, n,
     rectWidth: Math.max(1, a.width)
   };
 }
-function kUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, n) {
+function kUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, /** @type {number} */ n) {
   if (!e) return null;
   const r = e.getBoundingClientRect(),
     a = tD(t),
@@ -285,7 +286,7 @@ function kUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, n)
     rectWidth: Math.max(1, r.width)
   };
 }
-function PUe(/** @type {Xen.LoopComposer} */ e, t, n) {
+function PUe(/** @type {Xen.LoopComposer} */ e, /** @type {import('../ts/melodic/composerGestures').TimeWindowDrag} */ t, /** @type {number} */ n) {
   const a = ((n - t.pointerStartX) / Math.max(1, t.rectWidth)) * t.totalUnits;
   if (t.mode === "move") {
     vx(e, t.startUnit + a, t.visibleUnits);
@@ -299,7 +300,7 @@ function PUe(/** @type {Xen.LoopComposer} */ e, t, n) {
   const o = Math.max(t.startUnit + 8, Math.min(t.totalUnits, t.endUnit + a));
   vx(e, t.startUnit, o - t.startUnit);
 }
-function IUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, n, r) {
+function IUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, /** @type {string} */ n, /** @type {number} */ r) {
   if (!e) return null;
   const a = e.getBoundingClientRect(),
     o = rD(t);
@@ -314,7 +315,7 @@ function IUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, n,
     rectHeight: Math.max(1, a.height)
   };
 }
-function EUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, n) {
+function EUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, /** @type {number} */ n) {
   if (!e) return null;
   const r = e.getBoundingClientRect(),
     a = rD(t),
@@ -333,7 +334,7 @@ function EUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, n)
     rectHeight: Math.max(1, r.height)
   };
 }
-function FUe(/** @type {Xen.LoopComposer} */ e, t, n) {
+function FUe(/** @type {Xen.LoopComposer} */ e, /** @type {import('../ts/melodic/composerGestures').PitchWindowDrag} */ t, /** @type {number} */ n) {
   const a = ((n - t.pointerStartY) / Math.max(1, t.rectHeight)) * t.totalLines;
   if (t.mode === "move") {
     By(e, t.startLine - a, t.visibleLines);
@@ -482,7 +483,7 @@ function BUe(/** @type {Xen.LoopComposer} */ e, t, n) {
 /* XEN-SCATTERED-TIME-01 BEGIN */
 // The Scattered projection is a coherent figure while its pitch anchor is pending.
 // Capture original positions once; preserve sub-grid timings and all note identities.
-function __xenScatteredPendingTimeFigure(/** @type {Xen.LoopComposer} */ composer, /** @type {Xen.ComposerNote} */ selected, pointerClientX, pixelPerUnit) {
+function __xenScatteredPendingTimeFigure(/** @type {Xen.LoopComposer} */ composer, /** @type {Xen.ComposerNote} */ selected, /** @type {number} */ pointerClientX, /** @type {number} */ pixelPerUnit) {
   if (
     selected?.pendingPitchAnchor &&
     selected.pendingGroup &&
@@ -551,8 +552,8 @@ function __xenScatteredPendingTimeFigure(/** @type {Xen.LoopComposer} */ compose
   }
   return { pointerClientX, pixelPerUnit, starts, minStart, maxEnd, trackId: selected.trackId };
 }
-function __xenScatteredApplyPendingTimeShift(/** @type {Xen.LoopComposer} */ composer, drag, clientX) {
-  const figure = drag?.pitchTimeFigure ?? drag;
+function __xenScatteredApplyPendingTimeShift(/** @type {Xen.LoopComposer} */ composer, /** @type {import('../ts/melodic/composerGestures').NoteDrag | import('../ts/melodic/composerGestures').PendingFigure | null} */ drag, /** @type {number} */ clientX) {
+  const figure = /** @type {import('../ts/melodic/composerGestures').PendingFigure | null} */ (/** @type {import('../ts/melodic/composerGestures').NoteDrag | null} */ (drag)?.pitchTimeFigure ?? drag);
   if (
     !figure ||
     !Number.isFinite(clientX) ||
@@ -596,10 +597,11 @@ function __xenScatteredApplyPendingTimeShift(/** @type {Xen.LoopComposer} */ com
   return { shift: offset, changed, bars: composer.bars };
 }
 /* XEN-SCATTERED-TIME-01 END */
-function DUe(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) {
+/** Pointer and wheel on the note grid. A press starts one ComposerDrag; it ends with the release anywhere, or when the page is left. */
+function DUe(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'> & { composerDragRef: Xen.Ref<import('../ts/melodic/composerGestures').ComposerDrag | null>, clipComposerRef: Xen.Ref<HTMLCanvasElement | null>, composerViewportDragRef: Xen.Ref<import('../ts/melodic/composerGestures').TimeWindowDrag | null>, composerVerticalViewportDragRef: Xen.Ref<import('../ts/melodic/composerGestures').PitchWindowDrag | null>, setSelectedLoopNoteIds: import('../ts/runtime/react').SetState<string[]>, selectedLoopNoteIds: string[], previewComposerGesture: (tone: import('../ts/melodic/composerGestures').NoteAudition) => any }} */ e) {
   __mlNoteClip.bind(e);
   const __mlLastRightClickAtRef = P.useRef(0),
-    __mlPlayFromPoint = (rawUnit) => {
+    __mlPlayFromPoint = (/** @type {number} */ rawUnit) => {
       const totalSteps = Math.max(1, Xa(e.loopComposer)),
         targetStep = Math.max(
           0,
@@ -609,7 +611,7 @@ function DUe(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) 
         (v9e(targetStep), e.setStatus(`Playhead set to ${targetStep.toFixed(2)}.`));
       } else void e.startEnabledTracksPreview?.({ startStep: targetStep });
     },
-    t = (g) => {
+    t = (/** @type {import('../ts/melodic/composerGestures').NoteDrag} */ g) => {
       if (!g.noteId) return;
       const x =
         (e.clipComposerRef.current ? mD(e.clipComposerRef.current, e.loopComposer) : null)?.cellW ??
@@ -658,7 +660,7 @@ function DUe(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) 
         );
       }
     },
-    n = (g, y, x) => {
+    n = (/** @type {number} */ g, /** @type {number} */ y, /** @type {string} */ x) => {
       let A = "";
       (e.mutateLoopComposer(
         (/** @type {Xen.LoopComposer} */ M) => {
@@ -1022,7 +1024,7 @@ function DUe(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) 
           velocitySlope: e.chordVelocitySlope
         });
         k.length > 0 &&
-          (e.setSelectedLoopNoteIds(k.map((I) => I.id)),
+          (e.setSelectedLoopNoteIds(k.map((I) => /** @type {string} */ (I.id))),
           e.mutateLoopComposer((/** @type {Xen.LoopComposer} */ I) => {
             (I.notes.push(...k.map((E) => pr(I, { ...E }))),
               (I.selectedTrackId = R.id),
@@ -1104,7 +1106,7 @@ function DUe(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) 
               )
             : e.previewComposerGesture({
                 trackId: R.trackId,
-                channelIndex: R.channelIndex,
+                channelIndex: /** @type {number} */ (R.channelIndex),
                 note: R,
                 statusLabel: "Block tone previewed."
               }));

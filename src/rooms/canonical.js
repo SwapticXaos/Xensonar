@@ -14,7 +14,7 @@
 function __mlSetLiveTrackPan(trackId, value) {
   const playing = b9e(), node = playing?.trackPanners?.get(trackId);
   if (!node) return false;
-  __xenSmoothMixParam(node.pan,__mlPan(value),playing.ctx);
+  __xenSmoothMixParam(node.pan,__mlPan(value),/** @type {Xen.LoopPlayback} */ (playing).ctx);
   return true;
 }
 function __MelodicTrackMix({track, index, mutate, field}) {
@@ -42,28 +42,28 @@ function __MelodicTrackVolume(props) { return u.jsx(__MelodicTrackMix, {...props
    figure in time and pitch and the existing release anchors it. Nothing here touches audio or storage. */
 const __mlGK=(/** @type {Xen.ComposerNote} */ n)=>n.pendingGroup||n.trackId;
 const __mlNoteClip=(()=>{
- let mode='off',clip=null,ghost=null,host=null,markIds=[],markedCount=0,snap={mode:'off',count:0,marked:0,ghost:null};const subs=new Set();
+ let /** @type {import('../ts/melodic/composerGestures').NoteClipMode} */ mode='off',/** @type {import('../ts/melodic/composerGestures').NoteStamp | null} */ clip=null,/** @type {import('../ts/melodic/composerGestures').StampPlace | null} */ ghost=null,/** @type {import('../ts/melodic/composerGestures').NoteClipHost | null} */ host=null,/** @type {string[]} */ markIds=[],markedCount=0,/** @type {import('../ts/melodic/composerGestures').NoteClipSnapshot} */ snap={mode:'off',count:0,marked:0,ghost:null};const /** @type {Set<() => void>} */ subs=new Set();
  const markedNotes=(/** @type {Xen.LoopComposer} */ comp)=>{const ids=new Set(markIds);return comp.notes.filter(n=>ids.has(n.id))};
  const say=m=>{try{host&&host.setStatus&&host.setStatus(m)}catch{}};
  const refresh=()=>{snap={mode,count:clip?clip.notes.length:0,marked:markedCount,ghost};for(const f of subs)try{f()}catch{}};
  /* Snapped target position of the figure for a pointer hit (same rule for the blinking preview and for placing). */
- const pos=(/** @type {Xen.LoopComposer} */ comp,y)=>{const total=Xa(comp),maxCh=Ra(comp)-1;
-  return {start:Math.max(0,Math.min(Math.max(0,total-clip.span),Ed(comp,y.rawUnit,y.geometry.cellW))),base:Math.max(0,Math.min(Math.max(0,maxCh-clip.maxRel),y.channelIndex))}};
+ const pos=(/** @type {Xen.LoopComposer} */ comp,/** @type {import('../ts/melodic/composerGestures').GridPointer} */ y)=>{const total=Xa(comp),maxCh=Ra(comp)-1;
+  return {start:Math.max(0,Math.min(Math.max(0,total-/** @type {Xen.NoteStamp} */ (clip).span),Ed(comp,y.rawUnit,y.geometry.cellW))),base:Math.max(0,Math.min(Math.max(0,maxCh-/** @type {Xen.NoteStamp} */ (clip).maxRel),y.channelIndex))}};
 
  /* the same stretch for the loaded stamp (Paste) */
- let clipV=null,markV=null;/* the original pitches and the accumulated factor of the running vertical stretch: every press projects from the ORIGINAL, so stretching and compressing again gives the first figure back (no rounding drift) */
- const scaleStamp=(axis,dir)=>{
-  if(axis==='h'){const f=dir>0?1.1:1/1.1;if(f<1&&clip.notes.some(c=>c.dur*f<.125)){say('Too short: the shortest note cannot get any shorter.');return {count:0}}
-   clip={...clip,notes:clip.notes.map(c=>({...c,dStart:c.dStart*f,dur:c.dur*f,note:{...c.note,fadeInUnits:(c.note.fadeInUnits||0)*f,fadeOutUnits:(c.note.fadeOutUnits||0)*f}}))};
+ let /** @type {import('../ts/melodic/composerGestures').StampStretch | null} */ clipV=null,/** @type {import('../ts/melodic/composerGestures').MarkStretch | null} */ markV=null;/* the original pitches and the accumulated factor of the running vertical stretch: every press projects from the ORIGINAL, so stretching and compressing again gives the first figure back (no rounding drift) */
+ const scaleStamp=(/** @type {import('../ts/melodic/composerGestures').StampAxis} */ axis,/** @type {number} */ dir)=>{
+  if(axis==='h'){const f=dir>0?1.1:1/1.1;if(f<1&&/** @type {Xen.NoteStamp} */ (clip).notes.some(c=>c.dur*f<.125)){say('Too short: the shortest note cannot get any shorter.');return {count:0}}
+   clip={.../** @type {Xen.NoteStamp} */ (clip),notes:/** @type {Xen.NoteStamp} */ (clip).notes.map(c=>({...c,dStart:c.dStart*f,dur:c.dur*f,note:{...c.note,fadeInUnits:(c.note.fadeInUnits||0)*f,fadeOutUnits:(c.note.fadeOutUnits||0)*f}}))};
    clip.span=Math.max(...clip.notes.map(c=>c.dStart+c.dur));}
-  else{if(!clip.maxRel){say('The loaded figure sits on one pitch line.');return {count:0}}
-   const cur=clip.notes.map(c=>c.dChan);
+  else{if(!/** @type {Xen.NoteStamp} */ (clip).maxRel){say('The loaded figure sits on one pitch line.');return {count:0}}
+   const cur=/** @type {Xen.NoteStamp} */ (clip).notes.map(c=>c.dChan);
    if(!clipV||clipV.res.length!==cur.length||clipV.res.some((v,i)=>v!==cur[i]))clipV={d:cur.slice(),mid:Math.max(...cur)/2,factor:1,res:cur.slice()};
-   const proj=f=>{const r=clipV.d.map(v=>Math.round(clipV.mid+(v-clipV.mid)*f)),low=Math.min(...r);return r.map(v=>v-low)};
+   const proj=f=>{const r=/** @type {import('../ts/melodic/composerGestures').StampStretch} */ (clipV).d.map(v=>Math.round(/** @type {import('../ts/melodic/composerGestures').StampStretch} */ (clipV).mid+(v-/** @type {import('../ts/melodic/composerGestures').StampStretch} */ (clipV).mid)*f)),low=Math.min(...r);return r.map(v=>v-low)};
    let f=clipV.factor,r=cur;
    for(let k=0;k<80&&r.every((v,i)=>v===cur[i]);k++){f=dir>0?f*1.04:f/1.04;if(f<.02){say('Cannot compress any further.');return {count:0}}r=proj(f)}
    if(r.every((v,i)=>v===cur[i]))return {count:0};
-   clipV.factor=f;clipV.res=r;clip={...clip,notes:clip.notes.map((c,i)=>({...c,dChan:r[i]}))};clip.maxRel=Math.max(...r);}
+   clipV.factor=f;clipV.res=r;clip={.../** @type {Xen.NoteStamp} */ (clip),notes:/** @type {Xen.NoteStamp} */ (clip).notes.map((c,i)=>({...c,dChan:r[i]}))};clip.maxRel=Math.max(...r);}
   refresh();return {count:clip.notes.length};
  };
  /* Put these notes on the clipboard (import body excluded) and switch to Paste. */
@@ -76,7 +76,7 @@ const __mlNoteClip=(()=>{
   ghost=null;mode='paste';refresh();return {count:notes.length,skipped};
  };
  /* Delete these notes in one undo step (import body excluded). */
- const wipe=(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e,/** @type {Xen.ComposerNote[]} */ hit)=>{
+ const wipe=(/** @type {import('../ts/melodic/composerGestures').NoteClipHost} */ e,/** @type {Xen.ComposerNote[]} */ hit)=>{
   const comp=e.loopComposer,gone=hit.filter(n=>!fs(n)),skipped=hit.length-gone.length;
   if(!gone.length)return {count:0,skipped};
   const ids=new Set(gone.map(n=>n.id));
@@ -87,27 +87,27 @@ const __mlNoteClip=(()=>{
  return {
   subscribe:f=>(subs.add(f),()=>subs.delete(f)),snapshot:()=>snap,mode:()=>mode,
   /* The pointer handlers bind the live composer API on every render; the toolbar buttons act through it. */
-  bind(e){host=e;const sel=e&&e.selectedLoopNoteIds||[];
+  bind(/** @type {import('../ts/melodic/composerGestures').NoteClipHost} */ e){host=e;const sel=e&&e.selectedLoopNoteIds||[];
    /* A marking is deliberate (Mark rectangle); clicking elsewhere changes the selection and drops it, so a single clicked note never hijacks Copy/Erase. */
    if(markIds.length&&!markIds.every(id=>sel.includes(id)))markIds=[];
    if(markIds.length!==markedCount){markedCount=markIds.length;queueMicrotask(refresh)}},
   /* While a Mark/Copy/Erase rectangle is dragged only the highlight follows. refreshSelectionFromBox also rewrites the composer's selected note/track on every pointer move, which re-rendered the panels and made the whole page scroll jump up and down. */
-  liveMark(/** @type {Xen.Props<'loopComposer'>} */ e,box){const ids=e.loopComposer.notes.filter(n=>T7(e.loopComposer,n,box)).map(n=>n.id);
+  liveMark(/** @type {import('../ts/melodic/composerGestures').NoteClipHost} */ e,/** @type {import('../ts/melodic/composerGestures').NoteRectangle} */ box){const ids=e.loopComposer.notes.filter(n=>T7(e.loopComposer,n,box)).map(n=>n.id);
    e.setSelectedLoopNoteIds(prev=>prev.length===ids.length&&prev.every((v,i)=>v===ids[i])?prev:ids)},
   /* read-only: start, length and pitch line of the marked notes (tests, diagnosis) */
   inspectMarked(){if(!host)return [];const c=host.loopComposer;return markedNotes(c).map(n=>({s:cn(c,n),d:yr(c,n),c:wa(c,n),p:1200*Math.log2(Su(c.pitchLines[wa(c,n)]))}))},
-  setMarked(ids){markIds=ids.slice();markedCount=markIds.length;refresh()},
-  setMode(next){if(next==='paste'&&!clip)next='off';if(mode===next)return;mode=next;if(mode!=='paste')ghost=null;refresh()},
+  setMarked(/** @type {string[]} */ ids){markIds=ids.slice();markedCount=markIds.length;refresh()},
+  setMode(/** @type {import('../ts/melodic/composerGestures').NoteClipMode} */ next){if(next==='paste'&&!clip)next='off';if(mode===next)return;mode=next;if(mode!=='paste')ghost=null;refresh()},
   clear(){clip=null;ghost=null;if(mode==='paste')mode='off';refresh()},
   /* Mirror the loaded figure: time reversed (fades swap) or pitch inverted around its own range. */
-  flip(axis){
+  flip(/** @type {import('../ts/melodic/composerGestures').StampAxis} */ axis){
    if(!clip)return;
    clip={...clip,notes:clip.notes.map(c=>{
-    if(axis==='h'){const n=c.note,fi=n.fadeInUnits;return {...c,note:{...n,fadeInUnits:n.fadeOutUnits,fadeOutUnits:fi},dStart:clip.span-(c.dStart+c.dur)}}
-    return {...c,dChan:clip.maxRel-c.dChan}})};
+    if(axis==='h'){const n=c.note,fi=n.fadeInUnits;return {...c,note:{...n,fadeInUnits:n.fadeOutUnits,fadeOutUnits:fi},dStart:/** @type {Xen.NoteStamp} */ (clip).span-(c.dStart+c.dur)}}
+    return {...c,dChan:/** @type {Xen.NoteStamp} */ (clip).maxRel-c.dChan}})};
    refresh();
   },
-  capture(/** @type {Xen.LoopComposer} */ comp,box){
+  capture(/** @type {Xen.LoopComposer} */ comp,/** @type {import('../ts/melodic/composerGestures').NoteRectangle | null | undefined} */ box){
    if(!box)return {count:0,skipped:0};
    return load(comp,comp.notes.filter(n=>T7(comp,n,box)));
   },
@@ -129,7 +129,7 @@ const __mlNoteClip=(()=>{
    return r;
   },
   /* Mirror the marked notes in place around the middle of the marking: axis 'h' = reverse in time (fades swap), 'v' = invert the pitch order. One undo step. */
-  flipMarked(axis){
+  flipMarked(/** @type {import('../ts/melodic/composerGestures').StampAxis} */ axis){
    if(!host)return {count:0};
    const comp=host.loopComposer,marked=markedNotes(comp),picked=marked.filter(n=>!fs(n));
    if(!picked.length){say(marked.length?'Only material import notes are marked; the import body is not mirrored.':'Nothing marked.');return {count:0}}
@@ -144,7 +144,7 @@ const __mlNoteClip=(()=>{
   },
   /* ML-MARK-02: stretch / compress the marked notes (or the loaded stamp in Paste), like the arrow keys of the Spectral Forge stamp. axis 'h' = time (positions and lengths, fades with them) around the start of the marking,
      axis 'v' = a real stretch of the pitches (in cents) around the middle of the marking, projected onto the nearest pitch lines from the ORIGINAL pitches: the intervals keep their proportions as far as the grid allows; each press goes on until at least one note lands on another line. dir +1 stretch, -1 compress. One undo step. */
-  scale(axis,dir){
+  scale(/** @type {import('../ts/melodic/composerGestures').StampAxis} */ axis,/** @type {number} */ dir){
    const stamp=mode==='paste'&&clip;if(stamp)return scaleStamp(axis,dir);
    if(!host)return {count:0};
    const comp=host.loopComposer,marked=markedNotes(comp),picked=marked.filter(n=>!fs(n));
@@ -159,25 +159,25 @@ const __mlNoteClip=(()=>{
     say(picked.length+' marked notes '+(dir>0?'stretched':'compressed')+' in time.');return {count:picked.length};
    }
    const P=comp.pitchLines.map(l=>1200*Math.log2(Su(l))),cur={};for(const n of picked)cur[n.id]=wa(comp,n);
-   const same=markV&&markV.ids.length===picked.length&&picked.every(n=>markV.res[n.id]===cur[n.id]);
+   const same=markV&&markV.ids.length===picked.length&&picked.every(n=>/** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).res[n.id]===cur[n.id]);
    if(!same){const ps=picked.map(n=>P[cur[n.id]]),lo=Math.min(...ps),hi=Math.max(...ps);
     if(hi-lo<1e-6){say(dir>0?'All marked notes sit on one pitch: nothing to stretch.':'All marked notes already sit on one pitch.');return {count:0}}
     markV={ids:picked.map(n=>n.id),p:Object.fromEntries(picked.map(n=>[n.id,P[cur[n.id]]])),mid:(lo+hi)/2,factor:1,res:{...cur}}}
    const near=p=>{let b=0,d=Infinity;for(let i=0;i<P.length;i++){const e=Math.abs(P[i]-p);if(e<d){d=e;b=i}}return b};
    const top=Math.max(...P),bot=Math.min(...P),gapT=top-Math.max(...P.filter(v=>v<top),bot),gapB=Math.min(...P.filter(v=>v>bot),top)-bot;
-   const proj=f=>{const r={};for(const id of markV.ids){const p=markV.mid+(markV.p[id]-markV.mid)*f;if(p>top+gapT/2||p<bot-gapB/2)return null;r[id]=near(p)}return r};
-   const sameRes=r=>markV.ids.every(id=>r[id]===cur[id]);
-   let f=markV.factor,/** @type {any} */ r=cur;
+   const proj=f=>{const r={};for(const id of /** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).ids){const p=/** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).mid+(/** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).p[id]-/** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).mid)*f;if(p>top+gapT/2||p<bot-gapB/2)return null;r[id]=near(p)}return r};
+   const sameRes=r=>/** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).ids.every(id=>r[id]===cur[id]);
+   let f=/** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).factor,/** @type {any} */ r=cur;
    for(let k=0;k<120&&sameRes(r);k++){f=dir>0?f*1.04:f/1.04;if(f<.02){say('Cannot compress any further.');return {count:0}}r=proj(f);if(!r){say('No room: the marked notes would leave the pitch lines.');return {count:0}}}
    if(sameRes(r)){say('Nothing changes any more.');return {count:0}}
-   markV.factor=f;markV.res=r;
+   /** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).factor=f;/** @type {import('../ts/melodic/composerGestures').MarkStretch} */ (markV).res=r;
    host.mutateLoopComposer((/** @type {Xen.LoopComposer} */ A)=>{for(const n of A.notes){const c=r[n.id];if(c==null)continue;n.channelIndex=c;n.lineId=A.pitchLines[c]?.id??n.lineId;pr(A,n)}},dir>0?'Marked notes stretched in pitch.':'Marked notes compressed in pitch.');
    say(picked.length+' marked notes '+(dir>0?'stretched':'compressed')+' in pitch (projected from the original pitches).');return {count:picked.length};
   },
   /* ML-MARK-03: grab one marked note and drag all marked notes together (time and pitch), like the Scattered figure. Returns true when the press started such a drag. */
-  grab(/** @type {Xen.Props<'loopComposer'>} */ e,y){
+  grab(/** @type {Xen.Props<'loopComposer'>} */ e,/** @type {import('../ts/melodic/composerGestures').GridPointer} */ y){
    if(!y.note||!markIds.includes(y.note.id)||fs(y.note))return false;
-   const comp=e.loopComposer,ids=markedNotes(comp).filter(n=>!fs(n)),starts={};
+   const comp=e.loopComposer,ids=markedNotes(comp).filter(n=>!fs(n)),/** @type {Record<string, { s: number, c: number }>} */ starts={};
    let minS=Infinity,maxE=-Infinity,minC=Infinity,maxC=-Infinity;
    for(const n of ids){const s0=cn(comp,n),c0=wa(comp,n);starts[n.id]={s:s0,c:c0};minS=Math.min(minS,s0);maxE=Math.max(maxE,s0+yr(comp,n));minC=Math.min(minC,c0);maxC=Math.max(maxC,c0)}
    e.composerDragRef.current={type:'group-move',noteId:y.note.id,lead:y.note.id,starts,minS,maxE,minC,maxC,raw:y.rawUnit,ch:y.channelIndex,dU:0,dC:0,moved:false};
@@ -185,7 +185,7 @@ const __mlNoteClip=(()=>{
    e.setComposerCursor('grabbing');say(ids.length+' marked notes: drag to move them together in time and pitch.');
    return true;
   },
-  dragMove(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e,x,y){
+  dragMove(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e,/** @type {import('../ts/melodic/composerGestures').GroupDrag} */ x,/** @type {import('../ts/melodic/composerGestures').GridPointer} */ y){
    const comp=e.loopComposer,lead=x.starts[x.lead];if(!lead)return;
    const snapped=Ed(comp,lead.s+(y.rawUnit-x.raw),y.geometry.cellW);
    const dU=Math.max(-x.minS,Math.min(Xa(comp)-x.maxE,snapped-lead.s)),dC=Math.max(-x.minC,Math.min(Ra(comp)-1-x.maxC,y.channelIndex-x.ch));
@@ -196,12 +196,12 @@ const __mlNoteClip=(()=>{
    if(ln&&dC!==x.lastPreviewC){x.lastPreviewC=dC;e.previewComposerGesture({trackId:ln.trackId,channelIndex:lead.c+dC,note:{...ln,channelIndex:lead.c+dC},onlyOnChange:true,statusLabel:'Marked notes moved.'})}
   },
   /* ML-ERASE-01: Erase shares the Copy rectangle; release deletes the notes inside (one undo step). The material import body stays, as in Copy. */
-  erase(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e,box){
+  erase(/** @type {import('../ts/melodic/composerGestures').NoteClipHost} */ e,/** @type {import('../ts/melodic/composerGestures').NoteRectangle | null | undefined} */ box){
    if(!box)return {count:0,skipped:0};
    return wipe(e,e.loopComposer.notes.filter(n=>T7(e.loopComposer,n,box)));
   },
   /* Pointer over the grid in paste mode: the figure follows on the grid and blinks where it would land. */
-  hover(/** @type {Xen.LoopComposer} */ comp,y){
+  hover(/** @type {Xen.LoopComposer} */ comp,/** @type {import('../ts/melodic/composerGestures').GridPointer | null} */ y){
    const next=clip&&mode==='paste'&&y&&y.inGrid?pos(comp,y):null;
    if(!next&&!ghost)return;if(next&&ghost&&next.start===ghost.start&&next.base===ghost.base)return;
    ghost=next;refresh();
@@ -209,17 +209,17 @@ const __mlNoteClip=(()=>{
   /* Blinking preview = the existing pending-note look; never stored in the composer. */
   ghostNotes(/** @type {Xen.LoopComposer} */ comp){
    if(!clip||!ghost)return [];
-   return clip.notes.map((c,i)=>{const n=structuredClone(c.note),ch=Math.max(0,Math.min(comp.pitchLines.length-1,ghost.base+c.dChan));
-    n.id='ml-clip-ghost-'+i;n.startUnit=ghost.start+c.dStart;n.channelIndex=ch;n.lineId=comp.pitchLines[ch]?.id??n.lineId;n.pendingPitchAnchor=true;return pr(comp,n)});
+   return clip.notes.map((c,i)=>{const n=structuredClone(c.note),ch=Math.max(0,Math.min(comp.pitchLines.length-1,/** @type {import('../ts/melodic/composerGestures').StampPlace} */ (ghost).base+c.dChan));
+    n.id='ml-clip-ghost-'+i;n.startUnit=/** @type {import('../ts/melodic/composerGestures').StampPlace} */ (ghost).start+c.dStart;n.channelIndex=ch;n.lineId=comp.pitchLines[ch]?.id??n.lineId;n.pendingPitchAnchor=true;return pr(comp,n)});
   },
   /* One click lays the figure down exactly where the preview blinks. One undo step. */
-  place(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e,y){
+  place(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e,/** @type {import('../ts/melodic/composerGestures').GridPointer} */ y){
    if(!clip||!clip.notes.length)return false;
    const comp=e.loopComposer,{start,base}=pos(comp,y),ids=[];
    e.mutateLoopComposer((/** @type {Xen.LoopComposer} */ A)=>{
-    for(const c of clip.notes){const n=structuredClone(c.note),ch=Math.max(0,Math.min(A.pitchLines.length-1,base+c.dChan));
+    for(const c of /** @type {Xen.NoteStamp} */ (clip).notes){const n=structuredClone(c.note),ch=Math.max(0,Math.min(A.pitchLines.length-1,base+c.dChan));
      n.id=crypto.randomUUID();n.startUnit=start+c.dStart;n.channelIndex=ch;n.lineId=A.pitchLines[ch]?.id??n.lineId;delete n.pendingPitchAnchor;delete n.pendingGroup;ids.push(n.id);A.notes.push(pr(A,n))}
-    A.selectedNoteId=ids[0];A.selectedTrackId=clip.notes[0].note.trackId;
+    A.selectedNoteId=ids[0];A.selectedTrackId=/** @type {Xen.NoteStamp} */ (clip).notes[0].note.trackId;
    },'Notes pasted ('+ids.length+').');
    e.setSelectedLoopNoteIds(ids);e.setComposerSelectionBox(null);
    return true;
@@ -258,7 +258,7 @@ function __MelodicNoteClipButtons(){
   u.jsx('div',{className:'ml-noteclip-grid',children:[
   u.jsx('button',{type:'button','data-ml-noteclip':'flip-h',disabled:!flipOn,onClick:()=>flip('h'),title:flipTitle('horizontally (reverse in time)'),'aria-label':'Mirror horizontally',className:key+(flipOn?'':' opacity-40'),children:'⇆'}),
   u.jsx('button',{type:'button','data-ml-noteclip':'flip-v',disabled:!flipOn,onClick:()=>flip('v'),title:flipTitle('vertically (invert the pitch order)'),'aria-label':'Mirror vertically',className:key+(flipOn?'':' opacity-40'),children:'⇅'}),
-  .../** @type {[id: string, axis: string, direction: number, label: any, verb: string, what: string][]} */ ([['sh-p','h',1,0,'Stretch','in time'],['sh-m','h',-1,0,'Compress','in time'],['sv-p','v',1,0,'Stretch','in pitch'],['sv-m','v',-1,0,'Compress','in pitch']]).map(([k,ax,d,lab,verb,what])=>
+  .../** @type {[id: string, axis: 'h' | 'v', direction: number, label: any, verb: string, what: string][]} */ ([['sh-p','h',1,0,'Stretch','in time'],['sh-m','h',-1,0,'Compress','in time'],['sv-p','v',1,0,'Stretch','in pitch'],['sv-m','v',-1,0,'Compress','in pitch']]).map(([k,ax,d,lab,verb,what])=>
    u.jsx('button',{key:k,type:'button','data-ml-noteclip':k,disabled:!scaleOn,onClick:()=>__mlNoteClip.scale(ax,d),title:scaleOn?verb+' '+(stamp?'the loaded figure ':'the marked notes ')+what+' (arrow keys: '+(ax==='h'?(d>0?'→':'←'):(d>0?'↑':'↓'))+')':'Mark notes first (or load a figure with Copy)','aria-label':verb+' '+what,className:key+(scaleOn?'':' opacity-40'),children:P.createElement('svg',{width:22,height:14,viewBox:'0 0 30 18','aria-hidden':'true',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round',style:{display:'block',transform:ax==='v'?'rotate(90deg)':undefined}},d>0?P.createElement('path',{d:'M14 9H3M7 5L3 9L7 13M16 9H27M23 5L27 9L23 13'}):P.createElement('path',{d:'M3 9H12M8 5L12 9L8 13M27 9H18M22 5L18 9L22 13'}))}))]})]});
 }
 function __MelodicTransportControls({phase, drums, pattern, onPlay, onStop, onDrums, onNext, placement='editor'}) {
@@ -505,4 +505,9 @@ function tLe(e,t,n,r=2.2){const a=Math.max(.15,Math.min(n,t*r)),o=e+t*.5;return 
 async function FLe(){if(typeof indexedDB>"u")return;const e=await em(BM,"Failed to load SyntheticForge workspace projects");CQ(e.map(RQ))}
 function TLe(){RO||(RO=!0,FLe().catch(e=>{console.warn("[xensonar][synthetic-forge-workspace-library][hydrate]",e)}))}
 function LLe(e){TLe();const t=e??(n=>n);return P.useSyncExternalStore(n=>(ME.add(n),()=>ME.delete(n)),()=>t(xE),()=>t(xE))}
-function WLe(e){const t=e.loopEndSec;return{schemaVersion:qT,id:`external-${e.name.trim().toLowerCase().replace(/[^a-z0-9-_]+/g,"-")||"material"}-${Math.random().toString(36).slice(2,8)}`,name:e.name,role:"loop",audio:{kind:"wav",blob:e.blob,mimeType:e.blob.type||"audio/wav",durationSec:t},timing:{bpm:Number.isFinite(e.bpm)&&(e.bpm??0)>0?e.bpm:108,bars:Math.max(1,Math.round(e.bars)),beatsPerBar:Math.max(1,Math.round(e.beatsPerBar||4)),loopStartSec:Math.max(0,e.loopStartSec??0),loopEndSec:Math.max(0,e.loopEndSec),intendedLoopDurationSec:Math.max(0,e.intendedLoopDurationSec??e.loopEndSec)},guide:{segmentsPerBar:e.segmentsPerBar,markers16:e.markers16},pitch:{rootHz:e.rootHz??null},renderInfo:{sourceDevice:e.sourceDevice??"ExternalForgeExample",sourceVersion:e.sourceVersion??"0.1.0",renderMode:e.renderMode??"unknown",notes:e.notes,preferredMyzelGroup:e.preferredMyzelGroup,workspaceOrigin:e.workspaceOrigin,transitionGuard:e.transitionGuard,balanceCarrier:e.balanceCarrier,routeSummary:e.routeSummary,stabilizeBy:e.stabilizeBy},provenance:{createdAt:new Date().toISOString()}}}
+/**
+ * A finished sound becomes a material as any other program could send it.
+ * @param {import('../ts/melodic/melodicRoom').ExternalSound} e
+ * @returns {import('../ts/live/materialLibrary').MaterialPackage}
+ */
+function WLe(e){const t=e.loopEndSec;return{schemaVersion:qT,id:`external-${e.name.trim().toLowerCase().replace(/[^a-z0-9-_]+/g,"-")||"material"}-${Math.random().toString(36).slice(2,8)}`,name:e.name,role:"loop",audio:{kind:"wav",blob:e.blob,mimeType:e.blob.type||"audio/wav",durationSec:t},timing:{bpm:Number.isFinite(e.bpm)&&(e.bpm??0)>0?/** @type {number} */ (e.bpm):108,bars:Math.max(1,Math.round(e.bars)),beatsPerBar:Math.max(1,Math.round(e.beatsPerBar||4)),loopStartSec:Math.max(0,e.loopStartSec??0),loopEndSec:Math.max(0,e.loopEndSec),intendedLoopDurationSec:Math.max(0,e.intendedLoopDurationSec??e.loopEndSec)},guide:{segmentsPerBar:e.segmentsPerBar,markers16:e.markers16},pitch:{rootHz:e.rootHz??null},renderInfo:{sourceDevice:e.sourceDevice??"ExternalForgeExample",sourceVersion:e.sourceVersion??"0.1.0",renderMode:e.renderMode??"unknown",notes:e.notes,preferredMyzelGroup:e.preferredMyzelGroup,workspaceOrigin:e.workspaceOrigin,transitionGuard:e.transitionGuard,balanceCarrier:e.balanceCarrier,routeSummary:e.routeSummary,stabilizeBy:e.stabilizeBy},provenance:{createdAt:new Date().toISOString()}}}

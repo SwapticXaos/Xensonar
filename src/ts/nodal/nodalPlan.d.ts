@@ -5,6 +5,7 @@
    NodalVoice        one sounding note: `process()` fills a block until `ended`.
    The instrument a plan comes from: instrument.d.ts. The voice slots of the worklet: nodalVoice.d.ts. */
 
+import type { EmiliaWeave } from './emiliaWeave';
 import type { NodalArticulation, NodalExcitationKind, NodalMaterial, NodalRole, NodalWave } from './instrument';
 
 /** One node, ready to sound. Order = order of the matrices. */
@@ -30,8 +31,15 @@ export interface NodalProgram {
   excitationSeed: number;
   /** How strongly its wave drives each mode. */
   modeColor: number[];
-  bank: any;
+  bank: WaveBank;
 }
+
+/** A wave in six bandwidths (1, 2, 4 … 32 harmonics), 1025 samples each. Lists of numbers as the compiler makes them,
+    Float32Arrays in a plan that has gone through the worker. */
+export type WaveBank = (number[] | Float32Array)[] & {
+  /** Level of the 32 harmonics; only the compiler has it. */
+  harmonics?: number[];
+};
 
 /** A coupling between the nodes `a` and `b` (places in `nodes`). */
 export interface NodalCoupling {
@@ -80,8 +88,9 @@ export interface NodalPlan {
   bandWeights: number[];
   tailSec: number;
 
-  /* Added by Emilia (src/forge/emilia/03_network_color.js). */
-  emiliaWeave?: any;
+  /** Emilia instruments (src/forge/emilia/03_network_color.js): their own voice, see emiliaWeave.d.ts. */
+  emiliaWeave?: EmiliaWeave;
+  /* Earlier versions of Emilia. The kernel still reads these five, but nothing in the app writes them any more. */
   emiliaMaterial?: any;
   emiliaExcitation?: any;
   emiliaModeDrive?: any;
@@ -113,6 +122,23 @@ export interface NodalVoiceOptions {
   holdPitchRatio?: number;
 }
 
+/** Settings of the last stage of a voice: filter, drive, motion, space. All zero = the stage is left out. */
+export interface SculptSettings {
+  /** −1…1: dark … bright. */
+  tone?: number;
+  resonance?: number;
+  /** How far the attack opens the filter. */
+  envMod?: number;
+  drive?: number;
+  motion?: number;
+  space?: number;
+  /** Shortens the attack that `envMod` follows, and dulls the space. */
+  damping?: number;
+  /** How much the nodes themselves fold and drive. */
+  organFold?: number;
+  organDrive?: number;
+}
+
 /** One sounding note. */
 export interface NodalVoice {
   /** Fills `count` samples from `start`; false = the note has ended. */
@@ -125,7 +151,7 @@ export interface NodalVoice {
   readonly dryEnded?: boolean;
   readonly tailPeak?: number;
   /** Only voices that can be reused. */
-  reset?(options?: NodalVoiceOptions): void;
+  reset?(options?: NodalVoiceOptions): void | boolean;
   snapshot?(): any;
   [detail: string]: any;
 }

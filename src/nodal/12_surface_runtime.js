@@ -1,11 +1,19 @@
 // Read-only arrival estimates in nominal simulation frames. Geometry is only
 // a preparation hint; actual collision detection, sound timing and motion stay
 // with the field. Linear prediction may be overtaken by drift or another hit.
+/**
+ * @param {Xen.LiveAgent[]} agents
+ * @param {import('../ts/nodal/surface').FieldPrediction | null | undefined} prediction
+ * @param {number} baseSpeed field pixels per frame
+ * @param {(direction: any) => number} sectorAngle
+ * @returns {Xen.LiveAgent[]} those struck first come first
+ */
 function nodalImpactPreparationOrder(agents,prediction,baseSpeed,sectorAngle){
   if(!prediction?.state||!Number.isFinite(baseSpeed)||baseSpeed<=0)return agents;
   const field=prediction.state,now=prediction.frameNowMs,enabled=prediction.params?.agentEnabled;
   const rows=agents.slice(0,32).map((agent,index)=>({agent,index,arrival:Infinity}));
-  function arrival(agent,wave){
+  /** Frames until the wave strikes the particle. */
+  function arrival(/** @type {Xen.LiveAgent} */ agent,/** @type {import('../ts/live/liveState').LiveWave} */ wave){
     const x=agent.x-wave.x,y=agent.y-wave.y,r=wave.radius;
     if(![x,y,r,wave.maxRadius].every(Number.isFinite)||wave.life<=0||r>wave.maxRadius+8)return Infinity;
     const vx=Number.isFinite(agent.vx)?agent.vx:0,vy=Number.isFinite(agent.vy)?agent.vy:0;
@@ -26,12 +34,12 @@ function nodalImpactPreparationOrder(agents,prediction,baseSpeed,sectorAngle){
   for(const row of rows){
     const {agent,index}=row;
     if(enabled?.[index]===false||agent.lastHit===Infinity)continue;
-    for(const [waves,sector]of [[field.ripples??[],false],[field.sectorPulses??[],true]]){
+    for(const [waves,sector]of /** @type {[import('../ts/live/liveState').LiveWave[], boolean][]} */ ([[field.ripples??[],false],[field.sectorPulses??[],true]])){
       // Bound speculative geometry, never the number of actual sounding hits.
       for(let j=Math.max(0,waves.length-16);j<waves.length;j++){
         const wave=waves[j];if(sector&&wave.hitAgents?.includes(index))continue;
         const t=arrival(agent,wave);if(!Number.isFinite(t)||t>=row.arrival)continue;
-        if(!sector&&Number.isFinite(now)&&Number.isFinite(agent.lastHit)&&now+t*(1000/60)-agent.lastHit<=400)continue;
+        if(!sector&&Number.isFinite(now)&&Number.isFinite(agent.lastHit)&&/** @type {number} */ (now)+t*(1000/60)-agent.lastHit<=400)continue;
         if(sector){
           if(typeof sectorAngle!=='function')continue;
           const angle=Math.atan2(agent.y-wave.y+(agent.vy??0)*t,agent.x-wave.x+(agent.vx??0)*t),direction=sectorAngle(wave.direction);
@@ -54,11 +62,15 @@ function nodalImpactPreparationOrder(agents,prediction,baseSpeed,sectorAngle){
 function xenNodalHoldProcessorFactory(){
   class XenNodalHoldPCMProcessor extends AudioWorkletProcessor{
     constructor(){
-      super();this.templates=new Map();this.voices=new Map();this.queue=[];this.totalBytes=0;
+      super();
+      /** @type {Map<string, import('../ts/nodal/holdPcmTrial').HoldTemplate>} */ this.templates=new Map();
+      /** @type {Map<string, import('../ts/nodal/holdPcmTrial').HoldReaderVoice>} */ this.voices=new Map();
+      /** @type {import('../ts/nodal/holdPcmTrial').HoldReaderEvent[]} */ this.queue=[];
+      this.totalBytes=0;
       this.counts={triggers:0,retired:0,missed:0,missing:0,peakReaders:0,mutedSampleFrames:0,late:0,expired:0,released:0};
       this.port.onmessage=ev=>this.message(ev.data);
     }
-    message(d){
+    message(/** @type {import('../ts/nodal/holdPcmTrial').ToHoldReader} */ d){
       if(!d||typeof d.type!=='string')return;
       if(d.type==='template'){
         if(typeof d.id!=='string'||d.id.length>256||!Number.isFinite(d.frames)||d.frames<=0||d.frames>sampleRate*16||!(d.left instanceof Float32Array)||d.left.length!==d.frames||!(d.right instanceof Float32Array)||d.right.length!==d.frames)return;
@@ -68,7 +80,7 @@ function xenNodalHoldProcessorFactory(){
         // LRU eviction only impacts future triggers, never a currently playing reader.
         while(this.totalBytes+bytes>16*1024*1024||this.templates.size>=8){
           const id=this.templates.keys().next().value;if(id===undefined)break;
-          this.totalBytes-=this.templates.get(id).bytes;this.templates.delete(id);this.port.postMessage({type:'template-evicted',id});
+          this.totalBytes-=/** @type {import('../ts/nodal/holdPcmTrial').HoldTemplate} */ (this.templates.get(id)).bytes;this.templates.delete(id);this.port.postMessage({type:'template-evicted',id});
         }
         this.templates.set(d.id,{left:d.left,right:d.right,bytes,frames:d.frames});this.totalBytes+=bytes;
         this.port.postMessage({type:'template-ready',id:d.id});return;
@@ -98,9 +110,10 @@ function xenNodalHoldProcessorFactory(){
       }
       if(d.type==='stats')this.port.postMessage({type:'stats',counts:{...this.counts},voices:this.voices.size,templates:this.templates.size,bytes:this.totalBytes});
     }
-    advance(frame){
+    /** Everything that is due at this frame. */
+    advance(/** @type {number} */ frame){
       while(this.queue.length&&this.queue[0].frame<=frame){
-        const ev=this.queue.shift();
+        const ev=/** @type {import('../ts/nodal/holdPcmTrial').HoldReaderEvent} */ (this.queue.shift());
         if(ev.type==='release'){
           const v=this.voices.get(ev.key);if(v&&v.releaseFrame===Infinity){
             // Anchor key-up to its original AudioContext frame even when the
@@ -129,7 +142,7 @@ function xenNodalHoldProcessorFactory(){
         this.counts.peakReaders=Math.max(this.counts.peakReaders,this.voices.size);
       }
     }
-    process(inputs,outputs){
+    process(/** @type {Float32Array[][]} */ inputs,/** @type {Float32Array[][]} */ outputs){
       const keyboard=outputs[0],wave=outputs[1],left=keyboard?.[0],right=keyboard?.[1];if(!left)return true;
       const wLeft=wave?.[0],wRight=wave?.[1];const n=left.length;
       // Use the AudioWorklet's authoritative frame clock, never an invented bar clock.
@@ -170,24 +183,26 @@ function xenNodalHoldProcessorFactory(){
  * Release waveform is approximated with the instrument's release duration, not exact arbitrary-keyup physical resonator state.
  */
 const __XenNodalHoldPCM=(()=>{
- const active=new WeakMap(),devices=new Set();const ENABLED=(()=>{try{return new URLSearchParams(location.search).get('xenNodalHoldPCM')==='1'}catch{return false}})();
+ const /** @type {WeakMap<BaseAudioContext, import('../ts/nodal/holdPcmTrial').HoldDevice>} */ active=new WeakMap(),/** @type {Set<import('../ts/nodal/holdPcmTrial').HoldDevice>} */ devices=new Set();const ENABLED=(()=>{try{return new URLSearchParams(location.search).get('xenNodalHoldPCM')==='1'}catch{return false}})();
  // Optional rhythm-first comparison: NO new shared FX energy from prepared PCM.
  // Default preserves the full historic sends. Not applicable to cold legacy fallback.
  const DRY_PATTERN=ENABLED&&(()=>{try{return new URLSearchParams(location.search).get('xenNodalHoldDry')==='1'}catch{return false}})();
  const stats={prepared:0,pending:0,triggers:0,fallback:0,failed:0,releases:0,routeChanges:0,queueSuperseded:0,staleSuppressed:0};
- const frame=(ctx,s)=>Math.round(s*ctx.sampleRate);
- const sec=(ctx,atMs)=>ctx.currentTime+(atMs-performance.now())/1000;
+ const frame=(/** @type {BaseAudioContext} */ ctx,/** @type {number} */ s)=>Math.round(s*ctx.sampleRate);
+ const sec=(/** @type {BaseAudioContext} */ ctx,/** @type {number} */ atMs)=>ctx.currentTime+(atMs-performance.now())/1000;
  const valid=(/** @type {BaseAudioContext} */ ctx)=>ctx&&ctx.state==='running'&&ctx.audioWorklet&&typeof Worker==='function';
- function device(ctx){let d=active.get(ctx);if(d)return d;
+ /** @returns {import('../ts/nodal/holdPcmTrial').HoldDevice} */
+ function device(/** @type {BaseAudioContext} */ ctx){let d=/** @type {import('../ts/nodal/holdPcmTrial').HoldDevice} */ (active.get(ctx));if(d)return d;
    d={ctx,node:null,promise:null,moduleLoaded:false,worker:null,workerURL:null,moduleURL:null,entries:new Map(),renders:new Map(),queue:new Map(),inflight:null,routes:{keyboard:[],wave:[]},heldKeys:new Map(),seenEpochs:new Map(),releasedEpochs:new Map(),generation:0,disposed:false};active.set(ctx,d);devices.add(d);
    const close=()=>{if(ctx.state!=='closed')return;d.disposed=true;d.generation++;try{d.worker?.terminate()}catch{}try{d.node?.disconnect()}catch{}
       if(d.workerURL)URL.revokeObjectURL(d.workerURL);if(d.moduleURL)URL.revokeObjectURL(d.moduleURL);d.entries.clear();d.queue.clear();d.heldKeys.clear();d.seenEpochs.clear();d.releasedEpochs.clear();devices.delete(d);ctx.removeEventListener('statechange',close);};
    ctx.addEventListener?.('statechange',close);return d;
  }
- function drain(d){
+ /** Gives the worker its next job. */
+ function drain(/** @type {import('../ts/nodal/holdPcmTrial').HoldDevice} */ d){
    if(!d.worker||d.inflight||d.disposed)return;
    while(d.queue.size){
-     const [key,job]=d.queue.entries().next().value;d.queue.delete(key);
+     const [key,job]=/** @type {[string, import('../ts/nodal/holdPcmTrial').HoldRenderJob]} */ (d.queue.entries().next().value);d.queue.delete(key);
      if(d.entries.get(job.id)!==job.item||job.generation!==d.generation)continue;
      d.inflight=job.id;
      try{d.worker.postMessage({id:job.id,instrument:job.instrument,options:job.options,sampleRate:d.ctx.sampleRate});}
@@ -195,7 +210,8 @@ const __XenNodalHoldPCM=(()=>{
      return;
    }
  }
- async function ensure(d){if(d.promise)return d.promise;const gen=d.generation;
+ /** Creates node and worker with the first sound. */
+ async function ensure(/** @type {import('../ts/nodal/holdPcmTrial').HoldDevice} */ d){if(d.promise)return d.promise;const gen=d.generation;
    d.promise=(async()=>{
      if(!d.moduleLoaded){
        const code='('+xenNodalHoldProcessorFactory.toString()+')()';
@@ -206,10 +222,10 @@ const __XenNodalHoldPCM=(()=>{
      if(d.disposed)return false;
      if(gen!==d.generation){d.promise=null;if(d.queue.size)queueMicrotask(()=>{if(!d.disposed)void ensure(d)});return false;}
      d.node=new AudioWorkletNode(d.ctx,'xen-nodal-hold-pcm-nh01',{numberOfInputs:0,numberOfOutputs:2,outputChannelCount:[2,2]});
-     d.node.port.onmessage=ev=>{const msg=ev.data;if(msg?.type==='template-ready'){const item=d.entries.get(msg.id);if(item)item.ready=true;}if(msg?.type==='template-evicted')d.entries.delete(msg.id);};
-     const holdWorkerEntry=function(modelFn,kernelFn){
+     d.node.port.onmessage=ev=>{const /** @type {import('../ts/nodal/holdPcmTrial').FromHoldReader} */ msg=ev.data;if(msg?.type==='template-ready'){const item=d.entries.get(msg.id);if(item)item.ready=true;}if(msg?.type==='template-evicted')d.entries.delete(msg.id);};
+     const holdWorkerEntry=function(/** @type {typeof createNodalInstrumentModel} */ modelFn,/** @type {typeof createNodalSynthesisKernel} */ kernelFn){
        const model=modelFn(),dsp=kernelFn();
-       self.onmessage=ev=>{const m=ev.data;try{const plan=model.compile(m.instrument);
+       self.onmessage=ev=>{const /** @type {import('../ts/nodal/holdPcmTrial').ToHoldRenderer} */ m=ev.data;try{const plan=model.compile(m.instrument);
          const pcm=dsp.render(plan,m.options,m.sampleRate);const left=pcm.left??pcm.pcm,right=pcm.right??pcm.pcm;
          self.postMessage({id:m.id,left,right,releaseSec:plan.articulation.releaseSec},[left.buffer,...(left===right?[]:[right.buffer])]);
        }catch(error){self.postMessage({id:m.id,error:String(error)})}};
@@ -221,42 +237,51 @@ const __XenNodalHoldPCM=(()=>{
        const worker='('+holdWorkerEntry.toString()+')('+createNodalInstrumentModel.toString()+','+createNodalSynthesisKernel.toString()+');';
        d.workerURL=URL.createObjectURL(new Blob([worker],{type:'application/javascript'}));d.worker=new Worker(d.workerURL);
      }
-     d.worker.onmessage=ev=>{const m=ev.data,item=d.entries.get(m?.id);d.inflight=null;drain(d);if(!item||item.generation!==d.generation)return;
+     /** @type {Worker} */ (d.worker).onmessage=ev=>{const /** @type {import('../ts/nodal/holdPcmTrial').FromHoldRenderer} */ m=ev.data,item=d.entries.get(m?.id);d.inflight=null;drain(d);if(!item||item.generation!==d.generation)return;
        if(m.error){d.entries.delete(m.id);stats.failed++;return;}
        const bytes=m.left.length*4+m.right.length*4;
        if(bytes>16*1024*1024){d.entries.delete(m.id);stats.failed++;return;}
        item.releaseSec=m.releaseSec;item.bytes=bytes;item.phase='transferring';
        // Transfer once into the AudioWorklet. PCM is not copied every step.
-       d.node.port.postMessage({type:'template',id:m.id,left:m.left,right:m.right,frames:m.left.length},
+       /** @type {AudioWorkletNode} */ (d.node).port.postMessage({type:'template',id:m.id,left:m.left,right:m.right,frames:m.left.length},
          m.left.buffer===m.right.buffer?[m.left.buffer]:[m.left.buffer,m.right.buffer]);
        stats.prepared++;
      };
-     d.worker.onerror=()=>{const failedId=d.inflight;d.inflight=null;if(failedId!==null&&failedId!==undefined){const item=d.entries.get(failedId);if(item&&item.generation===d.generation)d.entries.delete(failedId);}stats.failed++;drain(d);};drain(d);return true;
+     /** @type {Worker} */ (d.worker).onerror=()=>{const failedId=d.inflight;d.inflight=null;if(failedId!==null&&failedId!==undefined){const item=d.entries.get(failedId);if(item&&item.generation===d.generation)d.entries.delete(failedId);}stats.failed++;drain(d);};drain(d);return true;
    })().catch(error=>{stats.failed++;d.promise=null;if(gen===d.generation&&!d.disposed){for(const job of d.queue.values())if(job.generation===gen&&d.entries.get(job.id)===job.item)d.entries.delete(job.id);d.queue.clear();}return false});return d.promise;
  }
- function route(d,lane,main,aux){
+ function route(/** @type {import('../ts/nodal/holdPcmTrial').HoldDevice} */ d,/** @type {string} */ lane,/** @type {AudioNode | undefined} */ main,/** @type {readonly (AudioNode | null | undefined)[] | undefined} */ aux){
    // Two stereo outputs on ONE reader Worklet; no shared-route rewire when
    // keyboard and Wellenstarter use different main/FX destinations.
    const index=lane==='wave'?1:0;
-   const targets=[main,...(Array.isArray(aux)?aux:[])].filter((x,i,a)=>!!x&&a.indexOf(x)===i);
+   const targets=/** @type {AudioNode[]} */ ([main,...(Array.isArray(aux)?aux:[])].filter((x,i,a)=>!!x&&a.indexOf(x)===i));
    const prior=d.routes[lane];
    if(targets.length===prior.length&&targets.every((x,i)=>x===prior[i]))return;
-   try{d.node.disconnect(index)}catch{}
-   for(const target of targets)try{d.node.connect(target,index)}catch{}
+   try{/** @type {AudioWorkletNode} */ (d.node).disconnect(index)}catch{}
+   for(const target of targets)try{/** @type {AudioWorkletNode} */ (d.node).connect(target,index)}catch{}
    d.routes[lane]=targets;stats.routeChanges++;
  }
- function play(lane,id,/** @type {Xen.NodalInstrument} */ instrument,opt,ctx){
+ /**
+  * One step of a held key; false = not from memory, play it the normal way.
+  * @param {string} lane
+  * @param {string} id
+  * @param {Xen.NodalInstrument} instrument
+  * @param {import('../ts/nodal/surface').SurfaceNote} opt
+  * @param {BaseAudioContext} ctx
+  * @returns {import('../ts/nodal/holdPcmTrial').NodalHoldPcmHandle | false}
+  */
+ function play(lane,id,instrument,opt,ctx){
    if(!ENABLED||!valid(ctx)||!instrument||!Number.isFinite(opt.nodalHoldIntervalMs)||!opt.nodalHoldKeyId||!['keyboard','wave'].includes(lane))return false;
-   const hz=opt.frequency,interval=opt.nodalHoldIntervalMs;
+   const hz=/** @type {number} */ (opt.frequency),interval=/** @type {number} */ (opt.nodalHoldIntervalMs);
    if(!Number.isFinite(hz)||hz<5||hz>12000||interval<4||interval>16000)return false;
    const d=device(ctx),key=lane+':'+opt.nodalHoldKeyId;
-   const epoch=Number.isFinite(opt.nodalHoldGestureEpochMs)?opt.nodalHoldGestureEpochMs:0;
+   const epoch=Number.isFinite(opt.nodalHoldGestureEpochMs)?/** @type {number} */ (opt.nodalHoldGestureEpochMs):0;
    const seen=d.seenEpochs.get(key);if(seen===undefined||epoch>seen)d.seenEpochs.set(key,epoch);
-   if(d.releasedEpochs.has(key)&&epoch<=d.releasedEpochs.get(key)){stats.staleSuppressed++;return {id:'nh01-stale:'+key,isHoldPCM:true,isSuppressed:true,noteOff:()=>{}};}
+   if(d.releasedEpochs.has(key)&&epoch<=/** @type {number} */ (d.releasedEpochs.get(key))){stats.staleSuppressed++;return {id:'nh01-stale:'+key,isHoldPCM:true,isSuppressed:true,noteOff:()=>{}};}
    // Distinct gain/Hz/revision/sample rate/duration are distinct authentic Nodal render contracts.
    const duration=Math.max(.15,Math.min(12,interval/1000+Math.max(.1,instrument.articulation?.releaseSec||.2)));
    const cacheId=[id,hz,opt.gain??.5,ctx.sampleRate,duration,Number(instrument.seed)||0,instrument.articulation?.attackSec??0,instrument.articulation?.releaseSec??0].join('|');
-   let item=d.entries.get(cacheId);
+   let item=/** @type {import('../ts/nodal/holdPcmTrial').HoldSound} */ (d.entries.get(cacheId));
    if(!item){
      // One newest unstarted render request per held key. Stale glissandi cannot
      // produce an unbounded background backlog or a stream of obsolete PCM.
@@ -279,19 +304,20 @@ const __XenNodalHoldPCM=(()=>{
    if(d.entries.size>8){for(const [k,v]of d.entries){if(k===cacheId)continue;d.entries.delete(k);if(d.entries.size<=8)break;}}
    route(d,lane,opt.output,DRY_PATTERN?[]:opt.auxTargets);
    // Use the already validated Nodal AudioContext startSec, not a fresh DOM timestamp.
-   const target=Number.isFinite(opt.startSec)?opt.startSec:(Number.isFinite(opt.nodalHoldStartAtMs)?sec(ctx,opt.nodalHoldStartAtMs):ctx.currentTime+.008);
+   const target=Number.isFinite(opt.startSec)?/** @type {number} */ (opt.startSec):(Number.isFinite(opt.nodalHoldStartAtMs)?sec(ctx,/** @type {number} */ (opt.nodalHoldStartAtMs)):ctx.currentTime+.008);
    const start=Math.max(ctx.currentTime,target);
    d.heldKeys.set(key,{epoch,releaseSec:Math.max(.001,Math.min(3,instrument.articulation?.releaseSec??.18))});
    d.node.port.postMessage({type:'trigger',key,id:cacheId,frame:frame(ctx,start),interval:Math.round(ctx.sampleRate*interval/1000)});
    stats.triggers++;
    return {id:'nh01:'+key,isHoldPCM:true,noteOff:()=>release(lane,opt.nodalHoldKeyId)};
  }
- function release(lane,keyId){if(!ENABLED)return;
+ /** Key up; without a key: all of them. */
+ function release(/** @type {string} */ lane,/** @type {string | null | undefined} */ keyId){if(!ENABLED)return;
    for(const d of devices){if(d.disposed)continue;
      if(!keyId){for(const [key,epoch] of d.seenEpochs)d.releasedEpochs.set(key,epoch);d.heldKeys.clear();if(d.node)d.node.port.postMessage({type:'release-all',frame:frame(d.ctx,d.ctx.currentTime),releaseFrames:Math.round(d.ctx.sampleRate*.18)});continue;}
      const key=lane+':'+keyId,held=d.heldKeys.get(key),releaseSec=held?.releaseSec??.18;d.heldKeys.delete(key);
-     if(d.seenEpochs.has(key))d.releasedEpochs.set(key,d.seenEpochs.get(key));
-     if(d.releasedEpochs.size>64)d.releasedEpochs.delete(d.releasedEpochs.keys().next().value);
+     if(d.seenEpochs.has(key))d.releasedEpochs.set(key,/** @type {number} */ (d.seenEpochs.get(key)));
+     if(d.releasedEpochs.size>64)d.releasedEpochs.delete(/** @type {string} */ (d.releasedEpochs.keys().next().value));
      if(d.node)d.node.port.postMessage({type:'release',key,frame:frame(d.ctx,d.ctx.currentTime),releaseFrames:Math.round(d.ctx.sampleRate*releaseSec)});
    }stats.releases++;
  }
@@ -300,22 +326,34 @@ const __XenNodalHoldPCM=(()=>{
  return Object.freeze({enabled:ENABLED,play,release,stopAll,status:()=>({...stats})});
 })();
 
+/** @param {import('../ts/nodal/surface').SurfaceParts} parts */
 function createNodalSurfaceRuntime({library,live,model}) {
-  const lanes=new Map(),heldVoices=new Map(),liveVoices=new Map(), routeOwners=new Map(),fallbackHoldVoices=new Map(),holdClockControls=new Map(),holdReady=new Map();
+  const /** @type {Map<string, import('../ts/nodal/surface').LaneSlot>} */ lanes=new Map(),/** @type {Map<string, { lane: string, voice: import('../ts/nodal/surface').SurfaceVoice }>} */ /* by voice id */ heldVoices=new Map(),/** @type {Map<string, import('../ts/nodal/surface').SurfaceVoice>} */ /* by voice id */ liveVoices=new Map(), /** @type {Map<string, import('../ts/nodal/surface').PublishedRoute>} */ routeOwners=new Map(),
+    // Held keys that the player's own clock repeats, by '<lane>:<key>'.
+    /** @type {Map<string, import('../ts/nodal/surface').SurfaceVoice>} */ fallbackHoldVoices=new Map(),/** @type {Map<string, import('../ts/nodal/surface').HoldClockControl>} */ holdClockControls=new Map(),/** @type {Map<string, import('../ts/nodal/surface').HoldReady>} */ /* by lane */ holdReady=new Map();
   // Explicitly opt-in, bounded main-thread note-dispatch witness; no per-sample work.
   let noteTraceEnabled=false;
-  const noteTraceEvents=[];
+  const /** @type {import('../ts/nodal/surface').NoteTraceEvent[]} */ noteTraceEvents=[];
+  /**
+   * @param {string} lane
+   * @param {string} id
+   * @param {import('../ts/nodal/surface').SurfaceNote} opt
+   * @param {import('../ts/nodal/surface').SelectedInstrument | import('../ts/nodal/surface').HoldReady | null | undefined} ready
+   * @param {import('../ts/nodal/surface').SurfaceVoice | null} voice
+   * @param {string} path
+   * @param {string} [reason]
+   */
   function traceNodalNote(lane,id,opt,ready,voice,path,reason){
     if(!noteTraceEnabled)return;
     const sound=ready?.instrument??null;
-    let identity=null;
+    let /** @type {import('../ts/nodal/surface').NoteTraceEvent['identity']} */ identity=null;
     try{if(sound){const n=model.normalize(sound);identity={name:n.name,kernelVersion:n.kernelVersion,
       material:{stretch:n.material?.stretch??null,balance:n.material?.balance??null},
       semanticKey:model.semanticKey(n),nodes:n.nodes.length};}}catch(e){identity={error:String(e?.message??e)}}
     const slot=lanes.get(lane);
-    const event={timestampMs:performance.now(),lane,playType:opt?.nodalHoldClock?'thunder-clock':opt?.nodalHoldKeyId?'hold-direct':'single-note',
+    const /** @type {import('../ts/nodal/surface').NoteTraceEvent} */ event={timestampMs:performance.now(),lane,playType:opt?.nodalHoldClock?'thunder-clock':opt?.nodalHoldKeyId?'hold-direct':'single-note',
       requestedId:id,selectedId:slot?.id??null,selectedReadyId:slot?.ready?.id??null,
-      preparedId:ready?.id??null,programKey:ready?.programKey==null?null:String(ready.programKey),
+      preparedId:ready?.id??null,programKey:/** @type {any} */ (ready)?.programKey==null?null:String(/** @type {any} */ (ready).programKey),
       identity,path,voiceId:voice?.id??null,backend:voice?.runtimeBackend?.()??voice?.backend??null,
       holdClock:!!opt?.nodalHoldClock,pcmReader:voice?.isHoldPCM===true,
       frequency:opt?.frequency??null,durationSec:opt?.durationSec??null,intervalMs:opt?.nodalHoldIntervalMs??null,
@@ -324,29 +362,34 @@ function createNodalSurfaceRuntime({library,live,model}) {
     if(noteTraceEvents.length>96)noteTraceEvents.splice(0,noteTraceEvents.length-96);
   }
   function traceSnapshot(){return {enabled:noteTraceEnabled,events:noteTraceEvents.slice()};}
-  function traceControl(command){if(command==='start'){noteTraceEvents.length=0;noteTraceEnabled=true;return true;}
+  function traceControl(/** @type {string} */ command){if(command==='start'){noteTraceEvents.length=0;noteTraceEnabled=true;return true;}
     if(command==='stop'){noteTraceEnabled=false;return true;}
     if(command==='clear'){noteTraceEvents.length=0;return true;}return false;}
 
-  function retireFallbackHold(key){const voice=fallbackHoldVoices.get(key);if(!voice)return false;fallbackHoldVoices.delete(key);holdClockControls.delete(key);liveVoices.delete(voice.id);__xenCutOwnedVoice(voice);return true;}
-   function muteFallbackHold(lane,keyId){if(keyId&&!fallbackHoldVoices.get(lane+':'+keyId)?.isHoldClock)retireFallbackHold(lane+':'+keyId);}
-   function endFallbackHoldGesture(lane,keyId,epoch){
+  /** Cuts a held key at once. */
+  function retireFallbackHold(/** @type {string} */ key){const voice=fallbackHoldVoices.get(key);if(!voice)return false;fallbackHoldVoices.delete(key);holdClockControls.delete(key);liveVoices.delete(voice.id);__xenCutOwnedVoice(voice);return true;}
+   function muteFallbackHold(/** @type {string} */ lane,/** @type {string} */ keyId){if(keyId&&!fallbackHoldVoices.get(lane+':'+keyId)?.isHoldClock)retireFallbackHold(lane+':'+keyId);}
+   function endFallbackHoldGesture(/** @type {string} */ lane,/** @type {string} */ keyId,/** @type {number} */ epoch){
      if(!disposed&&keyId&&Number.isFinite(epoch))owner?.player?.endHoldGesture?.(routeLane(lane),keyId,epoch);
    }
-   function releaseFallbackHold(lane,keyId){const prefix=lane+':';for(const [key,voice]of fallbackHoldVoices)if(key.startsWith(prefix)&&(!keyId||key===prefix+keyId)){fallbackHoldVoices.delete(key);holdClockControls.delete(key);liveVoices.delete(voice.id);voice.noteOff();}}
+   /** Key up: held keys of the lane, or this one, ring out. */
+   function releaseFallbackHold(/** @type {string} */ lane,/** @type {string | undefined} */ keyId){const prefix=lane+':';for(const [key,voice]of fallbackHoldVoices)if(key.startsWith(prefix)&&(!keyId||key===prefix+keyId)){fallbackHoldVoices.delete(key);holdClockControls.delete(key);liveVoices.delete(voice.id);voice.noteOff();}}
   // Keyboard owns a selection, while rendering through the existing Wave bus.
-  const audioLane=slot=>slot==='keyboard'?'wave':slot;
+  const audioLane=(/** @type {string} */ slot)=>slot==='keyboard'?'wave':slot;
   // Physical routing is independent from admission: Keyboard shares Wave
   // headroom, never the destination of an already sounding Wave voice.
-  const routeLane=slot=>slot;
-  let config=null,disposed=false,owner=null,preparedGrid=null,preparedParticleGrid=null,placementState={};
-  const isNodal=id=>typeof id==='string'&&id.startsWith('nodal:');
+  const routeLane=(/** @type {string} */ slot)=>slot;
+  // The Live Room configures the surface before the first note; until then `config` is null and most functions do nothing.
+  let config=/** @type {import('../ts/nodal/surface').SurfaceConfig} */ (/** @type {unknown} */ (null)),disposed=false,/** @type {import('../ts/nodal/surface').PlayerOwner | null} */ owner=null,/** @type {import('../ts/nodal/surface').WaveGridPitches | null} */ preparedGrid=null,/** @type {import('../ts/nodal/surface').ParticleGridPitches | null} */ preparedParticleGrid=null,/** @type {Readonly<Record<string, number>>} */ placementState={};
+  /** @type {(id: unknown) => id is string} */
+  const isNodal=(/** @type {unknown} */ id)=>/** @type {boolean} */ (typeof id==='string'&&id.startsWith('nodal:'));
   // DSP units and global voice occupancy have different owners. One actual
   // voice consumes one global ticket; this processor accounts its real DSP class.
   // N20 uses the common measured N7 full-voice price. Natural tails retain
   // their ORIGINAL N5 price; neither running DSP nor physical tickets change.
-  function surfaceCost(plan,rate=48000){return nodalLivePlanCosts(plan,rate).attack;}
-  function find(id){
+  function surfaceCost(/** @type {Xen.NodalPlan} */ plan,rate=48000){return nodalLivePlanCosts(plan,rate).attack;}
+  /** @returns {Xen.NodalInstrument | null} */
+  function find(/** @type {string | null | undefined} */ id){
     if(!isNodal(id))return null;
     if(id===__XenNodalFactoryTroodleKey)return __XenNodalBuiltinTroodle;
     {const factory=typeof __xenNodalFactoryInstrument==='function'?__xenNodalFactoryInstrument(id):null;if(factory)return factory}
@@ -354,10 +397,11 @@ function createNodalSurfaceRuntime({library,live,model}) {
     try{return library.list().find(entry=>'nodal:'+entry.id+'@'+entry.revision===id)?.instrument??null;}
     catch{return null;}
   }
-  function options(existing=[]){
+  /** Entries for a sound menu. */
+  function options(/** @type {any[]} */ existing=[]){
     // Do not compile every library instrument on React render. The compiler
     // belongs to P2B's asynchronous preparation, not the dropdown.
-    let entries=[];try{entries=library.list();}catch{}
+    let /** @type {import('../ts/nodal/library').LibraryEntry[]} */ entries=[];try{entries=library.list();}catch{}
     const owned=typeof __XenSongInstrumentDefinitions!=='undefined'?__XenSongInstrumentDefinitions.options('nodal'):[];
     const factoryChoice = {value:__XenNodalFactoryTroodleKey,label:'troodle · Nodal + EQ (Factory)',hint:'7-node coupled-modal sound with original factory EQ · built in',originLabel:'Nodal'};
     return [...existing,...owned,factoryChoice,...entries.filter(entry=>!owned.some(option=>option.value==='nodal:'+entry.id+'@'+entry.revision)&&entry.instrument?.nodes?.some(n=>!n.muted))
@@ -366,7 +410,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
   }
   // P3C: route/FX graph ownership is staged on the control side. Repeated
   // live notes may compare intent, but must not reconnect an unchanged graph.
-  function sameRoute(route,main,aux,context){
+  function sameRoute(/** @type {import('../ts/nodal/surface').PublishedRoute | undefined} */ route,/** @type {AudioNode} */ main,/** @type {AudioNode[]} */ aux,/** @type {AudioContext} */ context){
     if(!route||route.context!==context||route.main!==main||route.aux.length!==aux.length)return false;
     for(let i=0;i<aux.length;i++)if(route.aux[i]!==aux[i])return false;
     return true;
@@ -374,11 +418,11 @@ function createNodalSurfaceRuntime({library,live,model}) {
   // Compare event destinations without normalization/allocations per attack.
   // Publication owns deduplication; the stable route is already prepared.
   const /** @type {readonly any[]} */ emptyAux=Object.freeze([]);
-  function sameEventRoute(route,main,aux,context){
+  function sameEventRoute(/** @type {import('../ts/nodal/surface').PublishedRoute | undefined} */ route,/** @type {AudioNode} */ main,/** @type {readonly (AudioNode | null | undefined)[]} */ aux,/** @type {AudioContext} */ context){
     if(!route||route.context!==context)return false;
     // Compare the same destination that the player actually connects.
     const requestedMain=main;
-    main=typeof __XenLoopRec!=='undefined'?__XenLoopRec.route(context,routeLane(route.lane),main):main;
+    main=typeof __XenLoopRec!=='undefined'?__XenLoopRec.route(context,routeLane(route.lane),/** @type {GainNode} */ (main)):main;
     if(route.main!==main)return false;
     let count=0;
     for(let i=0;i<aux.length;i++){
@@ -389,18 +433,25 @@ function createNodalSurfaceRuntime({library,live,model}) {
     }
     return count===route.aux.length;
   }
+  /**
+   * Connects a lane to its output and effects; false = not possible now.
+   * @param {string} lane
+   * @param {AudioNode} main
+   * @param {readonly (AudioNode | null | undefined)[]} [aux]
+   * @param {AudioContext | null} [context]
+   */
   function publishRoute(lane,main,aux=[],context=config?.getContext()){
     const key=routeLane(lane);
     if(disposed||!['wave','particle','keyboard'].includes(key)||!context||!main||!Array.isArray(aux))return false;
     // The control owner supplies a bus; note dispatch may already supply its
     // LoopRec/EQ input. Normalize before comparison, as player.route does.
     const requestedMain=main;
-    main=typeof __XenLoopRec!=='undefined'?__XenLoopRec.route(context,key,main):main;
-    const targets=[];for(const target of aux)if(target&&target!==main&&target!==requestedMain&&!targets.includes(target))targets.push(target);
+    main=typeof __XenLoopRec!=='undefined'?__XenLoopRec.route(context,key,/** @type {GainNode} */ (main)):main;
+    const /** @type {AudioNode[]} */ targets=[];for(const target of aux)if(target&&target!==main&&target!==requestedMain&&!targets.includes(target))targets.push(target);
     const previous=routeOwners.get(key);
     const same=sameRoute(previous,main,targets,context);
     if(!same){routeOwners.set(key,{lane:key,main,aux:targets,context});if(typeof __XenSoundTrace!=='undefined')__XenSoundTrace.mark('fx-route-republished',key,{auxCount:targets.length,mainChanged:previous?.main!==main,contextChanged:previous?.context!==context},context);}
-    const route=routeOwners.get(key),player=owner?.context===context?owner.player:null;
+    const route=/** @type {import('../ts/nodal/surface').PublishedRoute} */ (routeOwners.get(key)),player=owner?.context===context?owner.player:null;
     if(player&&(!same||previous?.player!==player)){
       player.route?.(key,route.main,route.aux);
       route.player=player;
@@ -416,14 +467,18 @@ function createNodalSurfaceRuntime({library,live,model}) {
     if(!observingDefinitions&&typeof window!=='undefined'){window.addEventListener('xensonar:song-instrument-definitions-changed',definitionsChanged);observingDefinitions=true;}
   }
   observeDefinitions();
-  function configure(next){config=next;disposed=false;preparedGrid=null;preparedParticleGrid=null;observeDefinitions();}
+  function configure(/** @type {import('../ts/nodal/surface').SurfaceConfig} */ next){config=next;disposed=false;preparedGrid=null;preparedParticleGrid=null;observeDefinitions();}
 
-  function playerFor(context){
-    if(owner?.context===context&&!owner.player?.snapshot?.().disposed)return owner.promise;
+  /**
+   * The player of this AudioContext; a new one if there is none, or the context has changed.
+   * @returns {Promise<Xen.NodalPlayer | null>}
+   */
+  function playerFor(/** @type {AudioContext} */ context){
+    if(owner?.context===context&&!owner.player?.snapshot?.().disposed)return /** @type {Promise<Xen.NodalPlayer | null>} */ (owner.promise);
     // One player generation owns its voice handles. Retire its handles before
     // creating another player (whose local voice IDs may start at voice-1).
     if(owner){clearHoldPreparations();releaseLive();owner.player?.dispose();}
-    const current={context,player:null,promise:null};owner=current;
+    const /** @type {import('../ts/nodal/surface').PlayerOwner} */ current={context,player:null,promise:null};owner=current;
     current.promise=live.createPlayer(context,config.getOutput(context),{
       acquire:(cost,lane)=>!disposed&&owner===current&&(lane==='wave'||lane==='particle')?config.acquire(lane,1,context):null,
       onError:error=>{if(owner===current&&!disposed)config?.onError?.(error);},onEnded:id=>{if(owner===current){heldVoices.delete(id);liveVoices.delete(id);}}
@@ -433,7 +488,9 @@ function createNodalSurfaceRuntime({library,live,model}) {
     }).catch(error=>{if(owner===current)owner=null;throw error;});
     return current.promise;
   }
-  async function prepareHold(lane,id){
+  /** The sound of held keys, if the lane itself has another one.
+   * @returns {Promise<import('../ts/nodal/surface').HoldReady | null>} */
+  async function prepareHold(/** @type {string} */ lane,/** @type {string} */ id){
     if(!['wave','keyboard'].includes(lane)||!isNodal(id)||disposed||!config)return null;
     const instrument=find(id),ctx=config.getContext();
     if(!instrument||!ctx||ctx.state!=='running')return null;
@@ -441,8 +498,8 @@ function createNodalSurfaceRuntime({library,live,model}) {
     if(previous?.id===id&&previous.instrument===instrument&&previous.context===ctx&&(previous.player===owner?.player||previous.promise&&!previous.player))
       return previous.promise??previous;
     const stamp=(previous?.stamp??0)+1;
-    if(previous?.pinned)previous.player.unpin?.(previous.instrument);
-    /** @type {Record<string, any>} */
+    if(previous?.pinned)/** @type {Xen.NodalPlayer} */ (previous.player).unpin?.(previous.instrument);
+    /** @type {import('../ts/nodal/surface').HoldReady} */
     const entry={id,instrument,context:ctx,stamp,player:null,pinned:false,promise:null};
     holdReady.set(lane,entry);
     entry.promise=(async()=>{
@@ -458,19 +515,27 @@ function createNodalSurfaceRuntime({library,live,model}) {
     })();
     return entry.promise;
   }
-  function clearHoldPreparations(){for(const entry of holdReady.values())if(entry.pinned)entry.player.unpin?.(entry.instrument);holdReady.clear();}
-  function releaseSelection(slot){
+  function clearHoldPreparations(){for(const entry of holdReady.values())if(entry.pinned)/** @type {Xen.NodalPlayer} */ (entry.player).unpin?.(entry.instrument);holdReady.clear();}
+  /** The lane gives up its instrument; sounding notes ring on. */
+  function releaseSelection(/** @type {import('../ts/nodal/surface').LaneSlot} */ slot){
     const previous=slot?.ready;
     if(previous){previous.player.unpin?.(previous.instrument);slot.ready=null;}
     if(slot){slot.context=null;slot.family=null;slot.gridPrepared=null;}
     if(previous&&!disposed)warmWaveField(previous.context);
   }
-  function selectionStatus(lane){
+  /** @returns {import('../ts/nodal/surface').SelectionStatus} */
+  function selectionStatus(/** @type {string} */ lane){
     const slot=lanes.get(lane);
     return slot?{desired:slot.id,active:slot.ready?.id??null,phase:slot.phase??'idle',error:slot.error??null,
       contextReady:!!slot.ready&&slot.context===config?.getContext()&&owner?.player===slot.ready.player}
       :{desired:null,active:null,phase:'idle',error:null,contextReady:false};
   }
+  /**
+   * Chooses the sound of a lane. The old one plays on until the new one is ready.
+   * @param {string} lane
+   * @param {string} id not a Nodal instrument = the lane is not ours any more
+   * @returns {Promise<import('../ts/nodal/surface').SelectedInstrument | null>} null = replaced by a later choice, or failed (`selectionStatus`)
+   */
   async function select(lane,id){
     if(!['wave','particle','keyboard'].includes(lane))return null;
     let slot=lanes.get(lane);
@@ -518,6 +583,13 @@ function createNodalSurfaceRuntime({library,live,model}) {
     slot.pending=work;
     try{return await work;}finally{if(slot.pending===work){slot.pending=null;slot.pendingInstrument=null;slot.pendingContext=null;}}
   }
+  /**
+   * Plays any instrument once, without selecting it.
+   * @param {string} lane
+   * @param {string} id
+   * @param {import('../ts/nodal/surface').SurfacePreview} [options]
+   * @param {AudioContext} [context]
+   */
   async function preview(lane,id,options={},context){
     if(disposed||!config||!['wave','particle','keyboard'].includes(lane)||!isNodal(id)||!context||context.state!=='running'||config.getContext()!==context)return null;
     const instrument=find(id);if(!instrument)return null;
@@ -526,28 +598,35 @@ function createNodalSurfaceRuntime({library,live,model}) {
     const player=await playerFor(context);if(!player||disposed||owner?.player!==player)return null;
     await player.prepare(instrument);
     if(disposed||owner?.player!==player||config.getContext()!==context||typeof options.isCurrent==='function'&&!options.isCurrent())return null;
-    const hz=options.frequency;
+    const hz=/** @type {number} */ (options.frequency);
     if(!Number.isFinite(hz)||hz<5||hz>12000){if(typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled)__XenAudioProbe.record('nodal-surface',lane,'invalid-frequency');return null;}
     const route=routeOwners.get(routeLane(lane))??config.prepareRoute?.(routeLane(lane),context);
     publishRoute(lane,route?.main??config.getOutput(context),route?.aux??[],context);
     return player.noteOn(instrument,{frequency:hz,velocity:.8,gain:Math.max(0,Math.min(1,options.gain??.18)),admissionLane:audioLane(lane),routeLane:routeLane(lane),mixLane:options.placementLane??lane,agentIndex:options.agentIndex,held:false,
       durationSec:Math.max(.02,Math.min(2,options.durationSec??.25)),seed:instrument.seed},context.currentTime+(context?.__xenNative ? 0.003 : 0.008));
   }
+  /**
+   * @param {string} lane
+   * @param {string} id
+   * @param {import('../ts/nodal/surface').SurfaceNote} options
+   * @param {AudioContext} context
+   * @returns {import('../ts/nodal/surface').SurfaceVoice | null}
+   */
   function note(lane,id,options={},context){
     const slot=lanes.get(lane),hold=(options.nodalHoldKeyId||options.nodalExpressiveHoldOneShot===true)?holdReady.get(lane):null;
     const preparedHold=hold?.id===id&&hold.context===context&&hold.pinned?hold:null;
     const ready=slot?.ready?.id===id?slot.ready:preparedHold;
-    if(disposed||!isNodal(id)||!ready||ready.id!==id||(!preparedHold&&(slot.id!==id||slot.phase!=='ready'))||ready.context!==context||context?.state!=='running'||owner?.player!==ready.player){
+    if(disposed||!isNodal(id)||!ready||ready.id!==id||(!preparedHold&&(/** @type {import('../ts/nodal/surface').LaneSlot} */ (slot).id!==id||/** @type {import('../ts/nodal/surface').LaneSlot} */ (slot).phase!=='ready'))||ready.context!==context||context?.state!=='running'||owner?.player!==ready.player){
       if((options.nodalHoldKeyId||options.nodalExpressiveHoldOneShot===true)&&isNodal(id)&&!disposed)void prepareHold(lane,id);
       traceNodalNote(lane,id,options,ready,null,'pre-dispatch-rejected',!ready?'not-ready':'selection-context');if(typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled)__XenAudioProbe.record('nodal-surface',lane,!ready?'not-ready':'selection-context',options.startSec,options.traceId);return null;
     }
     const now=context.currentTime;
-    /* KEY-ATTACK-01: the first hit of a key is only dropped after a real freeze (250 ms); later Hold pulses keep 24 ms */const firstHit=!(Number.isFinite(options.nodalHoldStartAtMs)&&Number.isFinite(options.nodalHoldGestureEpochMs)&&options.nodalHoldStartAtMs>options.nodalHoldGestureEpochMs+.5);
-    if(Number.isFinite(options.requestedAtMs)&&typeof performance!=='undefined'&&performance.now()-options.requestedAtMs>(firstHit?250:24)){if(typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled)__XenAudioProbe.record('nodal-surface',lane,'late-request',options.startSec,options.traceId);return null;}
+    /* KEY-ATTACK-01: the first hit of a key is only dropped after a real freeze (250 ms); later Hold pulses keep 24 ms */const firstHit=!(Number.isFinite(options.nodalHoldStartAtMs)&&Number.isFinite(options.nodalHoldGestureEpochMs)&&/** @type {number} */ (options.nodalHoldStartAtMs)>/** @type {number} */ (options.nodalHoldGestureEpochMs)+.5);
+    if(Number.isFinite(options.requestedAtMs)&&typeof performance!=='undefined'&&performance.now()-/** @type {number} */ (options.requestedAtMs)>(firstHit?250:24)){if(typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled)__XenAudioProbe.record('nodal-surface',lane,'late-request',options.startSec,options.traceId);return null;}
     let clock=options.nodalHoldClock;
     const liveLead=context?.__xenNative ? 0.003 : 0.008;
     const hitLead=context?.__xenNative ? 0.0027 : 0.004;
-    let start=Number.isFinite(options.startSec)?options.startSec:now+liveLead;
+    let start=Number.isFinite(options.startSec)?/** @type {number} */ (options.startSec):now+liveLead;
     if(clock&&Number.isFinite(clock.startSec)&&clock.intervalMs>=4){
       const period=clock.intervalMs/1000;
       const lag=now+hitLead-clock.startSec;
@@ -562,8 +641,8 @@ function createNodalSurfaceRuntime({library,live,model}) {
       }
     }
     if(!Number.isFinite(start)||start<now-.008||start>now+2){if(typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled)__XenAudioProbe.record('nodal-surface',lane,'invalid-start',start,options.traceId);return null;}
-    const hz=options.frequency;if(!Number.isFinite(hz)||hz<5||hz>12000){if(typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled)__XenAudioProbe.record('nodal-surface',lane,'invalid-frequency',start,options.traceId);return null;}
-    const gain=Math.max(0,Math.min(1,Number.isFinite(options.gain)?options.gain:.5));
+    const hz=/** @type {number} */ (options.frequency);if(!Number.isFinite(hz)||hz<5||hz>12000){if(typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled)__XenAudioProbe.record('nodal-surface',lane,'invalid-frequency',start,options.traceId);return null;}
+    const gain=Math.max(0,Math.min(1,Number.isFinite(options.gain)?/** @type {number} */ (options.gain):.5));
     // The control owner normally published this route during FX/selection changes.
     // Preserve rare event-specific destinations without touching the common graph.
     if(options.output){
@@ -574,12 +653,12 @@ function createNodalSurfaceRuntime({library,live,model}) {
     if(typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled)__XenAudioProbe.record('nodal-surface',lane,'bound',start,options.traceId,{desired:id,active:ready.id});
     const holdKey=options.nodalHoldKeyId&&(lane==='keyboard'||lane==='wave')?lane+':'+options.nodalHoldKeyId:null;
     if(holdKey&&clock)holdClockControls.set(holdKey,{id,options:{...options,gain},signature:[id,options.nodalHoldGestureEpochMs,clock.intervalMs,clock.pattern.join(''),hz].join('|')+(clock.pitchSignature?'|'+clock.pitchSignature:'')+'|v:'+JSON.stringify(clock.slotVolumes??null)+'|m:'+JSON.stringify(clock.slotMicrotiming??null)});
-    const resident=__XenNodalHoldPCM.play(lane,String(ready.programKey),ready.instrument,{...options,startSec:start,frequency:hz,gain},context);
+    const resident=__XenNodalHoldPCM.play(lane,String(/** @type {import('../ts/nodal/surface').SelectedInstrument} */ (ready).programKey),ready.instrument,{...options,startSec:start,frequency:hz,gain},context);
     if(resident){traceNodalNote(lane,id,options,ready,resident,'nh01-resident');if(holdKey)retireFallbackHold(holdKey);return resident;}
     // Nodal PCM integration, limited to actually selected native Wave Starter presets.
     // No shadow instruments: source identity and revisions are owned by the existing library.
     // Keyboard Hold, particles, pitch/expression gestures and other dynamic voices stay DSP.
-    const fixedDuration=Number.isFinite(options.durationSec)?Math.max(.02,Math.min(30,options.durationSec)):ready.instrument.articulation.durationSec;
+    const fixedDuration=Number.isFinite(options.durationSec)?Math.max(.02,Math.min(30,/** @type {number} */ (options.durationSec))):ready.instrument.articulation.durationSec;
     const pcmEligible=lane==='wave'&&options.held!==true&&!options.nodalHoldKeyId&&!options.nodalExpressiveHoldOneShot&&
       !options.pitchCurve&&!options.volumeCurve&&!options.forceLiveDSP&&
       Number.isFinite(fixedDuration)&&fixedDuration>=.02&&fixedDuration<=1.5&&
@@ -590,10 +669,10 @@ function createNodalSurfaceRuntime({library,live,model}) {
     // initiate exact-pitch preparation. Never tie readiness to an ACK.
     if(holdKey&&lane==='keyboard'){
       const playable=config.readKeyboardGridFrequencies?.();
-      if(Array.isArray(playable)&&playable.length)ready.player.warmHoldPitches?.(
+      if(Array.isArray(playable)&&playable.length)/** @type {Xen.NodalPlayer} */ (ready.player).warmHoldPitches?.(
         ready.instrument,playable,{anchor:hz,velocity:.8,gain,seed:ready.instrument.seed});
     }
-    const voice=ready.player.noteOn(ready.instrument,{frequency:hz,velocity:.8,gain,admissionLane:audioLane(lane),routeLane:routeLane(lane),mixLane:options.placementLane??lane,agentIndex:options.agentIndex,traceId:options.traceId,held:options.held===true||!!options.nodalHoldKeyId,firstHit,
+    const voice=/** @type {Xen.NodalPlayer} */ (ready.player).noteOn(ready.instrument,{frequency:hz,velocity:.8,gain,admissionLane:audioLane(lane),routeLane:routeLane(lane),mixLane:options.placementLane??lane,agentIndex:options.agentIndex,traceId:options.traceId,held:options.held===true||!!options.nodalHoldKeyId,firstHit,
       durationSec:fixedDuration,seed:ready.instrument.seed,
       pcmG2:pcmEligible,pcmG2Mode:'auto',pcmG3Capture:pcmEligible,
       nodalHoldKeyId:options.nodalHoldKeyId,nodalHoldGestureEpochMs:options.nodalHoldGestureEpochMs,nodalHoldIntervalMs:options.nodalHoldIntervalMs,nodalHoldClock:clock,
@@ -602,7 +681,8 @@ function createNodalSurfaceRuntime({library,live,model}) {
   }
   // NODAL-X01: Each active keyboard/Enter Hold retains its own gesture/epoch.
   // No polyphony restart, no plan rebuild and no audio routing change.
-  function setHoldX(name,u){
+  /** Phaser colour of all held keys of a lane; returns how many there are. */
+  function setHoldX(/** @type {string} */ name,/** @type {number} */ u){
     if(!Number.isFinite(u))return 0;
     const lane=name==='klaviatur'?'keyboard':name==='wellenstart'?'wave':null;
     if(!lane)return 0;
@@ -611,6 +691,18 @@ function createNodalSurfaceRuntime({library,live,model}) {
     return count;
   }
   function stopHoldClocks(){for(const [key,voice]of fallbackHoldVoices)if(voice.isHoldClock){voice.noteOff();fallbackHoldVoices.delete(key);holdClockControls.delete(key);liveVoices.delete(voice.id);}}
+  /**
+   * Hands a changed rhythm to the clock of a held key. Called on every frame while the key is down.
+   * @param {string} lane
+   * @param {Xen.HoldGesture} gesture
+   * @param {number[]} pattern
+   * @param {string} id
+   * @param {BaseAudioContext} ctx
+   * @param {number} hz before octave and sector; not used, the clock keeps the pitch of its note
+   * @param {import('../ts/live/holdGesture').HoldPitch | null} pitchState
+   * @param {number[]} slotVolumes
+   * @param {number[]} slotMicrotiming
+   */
   function syncHoldClock(lane,gesture,pattern,id,ctx,hz,pitchState,slotVolumes,slotMicrotiming){
     const key=lane+':'+gesture.keyId,voice=fallbackHoldVoices.get(key);
     if(!voice?.isHoldClock)return;
@@ -629,12 +721,21 @@ function createNodalSurfaceRuntime({library,live,model}) {
     note(lane,id,{...control.options,requestedAtMs:undefined,traceId:undefined,nodalHoldKeyId:gesture.keyId,nodalHoldGestureEpochMs:gesture.startedAtMs,
       nodalHoldIntervalMs:gesture.intervalMs,held:true,
       nodalHoldClock:{warp,startSec:ctx.currentTime+(gesture.startedAtMs-performance.now())/1000+.008,
-        intervalMs:gesture.intervalMs,pattern,slotVolumes,slotMicrotiming,...(pitchState?{pitchRatios:pitchState.ratios,pitchSignature:pitchState.signature}: {})}},ctx);
+        intervalMs:gesture.intervalMs,pattern,slotVolumes,slotMicrotiming,...(pitchState?{pitchRatios:pitchState.ratios,pitchSignature:pitchState.signature}: {})}},/** @type {AudioContext} */ (ctx));
   }
+  /**
+   * Prepares the pitches of the particles at the present cursor pitch; false = nothing prepared.
+   * @param {Xen.LiveAgent[]} agents
+   * @param {number} root
+   * @param {AudioContext} context
+   * @param {import('../ts/nodal/surface').FieldPrediction | null | undefined} prediction
+   * @param {number} baseSpeed
+   * @param {(direction: any) => number} sectorAngle
+   */
   function warmParticleField(agents,root,context,prediction,baseSpeed,sectorAngle){
     const slot=lanes.get('particle'),ready=slot?.ready;
     if(disposed||!ready||ready.context!==context||owner?.player!==ready.player||!Array.isArray(agents)||!config.resolveParticleFrequency)return false;
-    const count=Math.min(32,agents.length),previous=slot.family;
+    const count=Math.min(32,agents.length),previous=/** @type {import('../ts/nodal/surface').ParticleFamily} */ (slot.family);
     let same=previous?.ready===ready&&previous.root===root&&previous.ratios.length===count;
     if(same)for(let i=0;i<count;i++)if(previous.ratios[i]!==agents[i].ratio){same=false;break;}
     const newestRipple=prediction?.state?.ripples?.at(-1),newestSector=prediction?.state?.sectorPulses?.at(-1);
@@ -646,19 +747,20 @@ function createNodalSurfaceRuntime({library,live,model}) {
       if(!same&&now-previous.at<.04)return false;
       if(same&&newestRipple===previous.newestRipple&&newestSector===previous.newestSector&&now-previous.at<.12)return true;
     }
-    const ratios=[],frequencies=[],resolved=same?previous.resolved:[],byAgent=new Map();
+    const /** @type {number[]} */ ratios=[],/** @type {number[]} */ frequencies=[],/** @type {number[]} */ resolved=same?previous.resolved:[],/** @type {Map<Xen.LiveAgent, number>} */ byAgent=new Map();
     for(let i=0;i<count;i++){
       ratios.push(agents[i].ratio);
       if(!same)resolved[i]=config.resolveParticleFrequency(root,agents[i].ratio);
       byAgent.set(agents[i],resolved[i]);
     }
     const ordered=nodalImpactPreparationOrder(agents,prediction,baseSpeed,sectorAngle);
-    for(let i=0;i<count;i++){const hz=byAgent.get(ordered[i]);if(Number.isFinite(hz)&&hz>=5&&hz<=12000)frequencies.push(hz);}
+    for(let i=0;i<count;i++){const hz=/** @type {number} */ (byAgent.get(ordered[i]));if(Number.isFinite(hz)&&hz>=5&&hz<=12000)frequencies.push(hz);}
     if(!ready.player.prepareFrequencies?.(ready.instrument,frequencies,'particle'))return false;
     slot.family={ready,root,ratios,resolved,frequencies,newestRipple,newestSector,at:now};
     return true;
   }
-  function warmWaveField(context){
+  /** Grid first, then the pitches at the cursor. Called on every frame. */
+  function warmWaveField(/** @type {AudioContext} */ context){
     warmGridField(context);
     const slot=lanes.get('wave'),ready=slot?.ready;
     if(disposed||!ready||ready.context!==context||owner?.player!==ready.player||!config.readWaveBaseFrequency||!config.resolveWaveFrequency)return false;
@@ -672,7 +774,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
     const now=context.currentTime;if(previous?.ready===ready&&now-previous.at<.04)return false;
     // The cursor pitch has four known launch variants: normal/sector, each
     // with/without octave hold. Preparation emits no note or global ticket.
-    const frequencies=[];
+    const /** @type {number[]} */ frequencies=[];
     for(const octaveHeld of (typeof __XenHoldInterval!=='undefined'?[false,...__XenHoldInterval.variants()]:[false,true]))for(const isSector of [false,true]){
       const hz=config.resolveWaveFrequency(root,isSector,octaveHeld);
       if(Number.isFinite(hz)&&hz>=5&&hz<=12000)frequencies.push(hz);
@@ -680,9 +782,11 @@ function createNodalSurfaceRuntime({library,live,model}) {
     if(!ready.player.prepareFrequencies?.(ready.instrument,frequencies,'wave'))return false;
     slot.family={ready,root,at:now};return true;
   }
-  function acceptsGrid(slot,context){return slot?.ready&&slot.ready.context===context&&owner?.player===slot.ready.player&&typeof slot.ready.player.prepareGridFrequencies==='function';}
-  function sameGridProgram(slot,ready,context){return acceptsGrid(slot,context)&&slot.ready.programKey===ready.programKey;}
-  function submitGrid(slot,context){
+  /** @returns {slot is import('../ts/nodal/surface').LaneSlot & { ready: import('../ts/nodal/surface').SelectedInstrument }} */
+  function acceptsGrid(/** @type {import('../ts/nodal/surface').LaneSlot | undefined} */ slot,/** @type {AudioContext | undefined} */ context){return /** @type {boolean} */ (slot?.ready&&slot.ready.context===context&&owner?.player===slot.ready.player&&typeof slot.ready.player.prepareGridFrequencies==='function');}
+  /** @returns {slot is import('../ts/nodal/surface').LaneSlot & { ready: import('../ts/nodal/surface').SelectedInstrument }} */
+  function sameGridProgram(/** @type {import('../ts/nodal/surface').LaneSlot | undefined} */ slot,/** @type {import('../ts/nodal/surface').SelectedInstrument} */ ready,/** @type {AudioContext} */ context){return acceptsGrid(slot,context)&&slot.ready.programKey===ready.programKey;}
+  function submitGrid(/** @type {import('../ts/nodal/surface').LaneSlot | undefined} */ slot,/** @type {AudioContext} */ context){
     if(!acceptsGrid(slot,context))return;
     const ready=slot.ready,wave=lanes.get('wave'),keys=lanes.get('keyboard'),particle=lanes.get('particle');
     const waveGrid=sameGridProgram(wave,ready,context)||sameGridProgram(keys,ready,context)?preparedGrid:null;
@@ -690,7 +794,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
     if(slot.gridPrepared?.wave===waveGrid&&slot.gridPrepared?.particle===particleGrid)return;
     // One desired set per actual program, even if several slots or differently
     // named identical recipes share it. Wave gets its existing coverage first.
-    const unique=new Set(waveGrid?.frequencies??[]);
+    const /** @type {Set<number>} */ unique=new Set(waveGrid?.frequencies??[]);
     if(particleGrid)for(const hz of particleGrid.frequencies)unique.add(hz);
     const frequencies=[...unique].slice(0,2048);
     if(!ready.player.prepareGridFrequencies(ready.instrument,frequencies))return;
@@ -699,20 +803,20 @@ function createNodalSurfaceRuntime({library,live,model}) {
     if(sameGridProgram(keys,ready,context))keys.gridPrepared=revision;
     if(sameGridProgram(particle,ready,context))particle.gridPrepared=revision;
   }
-  function warmParticleGrid(context){
+  function warmParticleGrid(/** @type {AudioContext} */ context){
     const slot=lanes.get('particle');
     if(!acceptsGrid(slot,context)||!config.readParticleGridAgents||!config.resolveParticleFrequency){preparedParticleGrid=null;return;}
     const agents=config.readParticleGridAgents();
     if(!Array.isArray(agents)){preparedParticleGrid=null;return;}
-    const count=Math.min(32,agents.length),previous=preparedParticleGrid;
+    const count=Math.min(32,agents.length),previous=/** @type {import('../ts/nodal/surface').ParticleGridPitches} */ (preparedParticleGrid);
     let sameRatios=previous?.ratios.length===count;
     if(sameRatios)for(let i=0;i<count;i++)if(!Object.is(previous.ratios[i],agents[i].ratio)){sameRatios=false;break;}
     if(sameRatios&&previous.grid===preparedGrid)return;
-    const ratios=[],unique=new Set(),projections=new Map();
+    const /** @type {number[]} */ ratios=[],/** @type {Set<number>} */ unique=new Set(),/** @type {Map<number, Float64Array>} */ projections=new Map();
     for(let i=0;i<count;i++)ratios.push(agents[i].ratio);
     // Use actual live agent ratios and the actual particle resolver. Particle
     // roots are cursor Hz, NOT the Wave launch's octave/sector playback Hz.
-    for(const root of preparedGrid.roots){
+    for(const root of /** @type {import('../ts/nodal/surface').WaveGridPitches} */ (preparedGrid).roots){
       const old=previous?.projections?.get(root);
       const values=sameRatios&&old?old:new Float64Array(ratios.length);
       for(let i=0;i<ratios.length;i++){
@@ -725,14 +829,14 @@ function createNodalSurfaceRuntime({library,live,model}) {
       }
       projections.set(root,values);
     }
-    preparedParticleGrid={grid:preparedGrid,ratios,ratioIndex:new Map(ratios.map((ratio,i)=>[ratio,i])),projections,frequencies:[...unique]};
+    preparedParticleGrid={grid:/** @type {import('../ts/nodal/surface').WaveGridPitches} */ (preparedGrid),ratios,ratioIndex:new Map(ratios.map((ratio,i)=>[ratio,i])),projections,frequencies:[...unique]};
   }
-  function submitGridPrograms(context){
+  function submitGridPrograms(/** @type {AudioContext} */ context){
     warmParticleGrid(context);
     submitGrid(lanes.get('wave'),context);submitGrid(lanes.get('keyboard'),context);submitGrid(lanes.get('particle'),context);
   }
-  let octaveState=null;
-  function warmGridField(context){
+  let /** @type {{ particle: number, wave: number, keyboard: number } | null} */ octaveState=null;
+  function warmGridField(/** @type {AudioContext} */ context){
     const nextOctaves=config?.readSourceOctaves?.()??null;
     if(octaveState!==nextOctaves){octaveState=nextOctaves;preparedGrid=null;preparedParticleGrid=null;for(const slot of lanes.values()){slot.family=null;slot.gridPrepared=null;}}
     if(disposed||!config?.readWaveGridLines||!config.gridFrequencyToWaveBase||!config.resolveWaveFrequency)return false;
@@ -746,7 +850,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
     const lines=config.readWaveGridLines(),snap=config.readWaveGridFrequencies?.()??null,keyboard=config.readKeyboardGridFrequencies?.()??null;
     if(!Array.isArray(lines))return false;
     if(!preparedGrid||preparedGrid.lines!==lines||preparedGrid.snap!==snap||preparedGrid.keyboard!==keyboard||preparedGrid.top!==top){
-      const unique=new Set(),roots=new Set(),projections=new Map();
+      const /** @type {Set<number>} */ unique=new Set(),/** @type {Set<number>} */ roots=new Set(),/** @type {Map<number, import('../ts/nodal/surface').GridProjection>} */ projections=new Map();
       const previous=preparedGrid&&preparedGrid.top===top?preparedGrid.projections:null;
       // Keyboard's canonical list uses its own rounding and anchor rules.
       // Union both owners' actual values instead of approximating one list.
@@ -757,7 +861,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
         if(!Number.isFinite(frequency))continue;
         let projection=previous?.get(frequency);
         if(!projection){
-          const base=config.gridFrequencyToWaveBase(frequency),variants=[];
+          const base=config.gridFrequencyToWaveBase(frequency),/** @type {number[]} */ variants=[];
           for(const sourceLane of (nextOctaves&&nextOctaves.keyboard!==nextOctaves.wave?['wave','keyboard']:['wave']))for(const octaveHeld of (typeof __XenHoldInterval!=='undefined'?[false,...__XenHoldInterval.variants()]:[false,true]))for(const isSector of [false,true]){
             const hz=config.resolveWaveFrequency(base,isSector,octaveHeld,sourceLane);
             if(Number.isFinite(hz)&&hz>=5&&hz<=12000)variants.push(hz);
@@ -794,11 +898,11 @@ function createNodalSurfaceRuntime({library,live,model}) {
     try{for(const voice of liveVoices.values())__xenCutOwnedVoice(voice);}
     finally{liveVoices.clear();heldVoices.clear();}
   }
-  return Object.freeze({prepareHold,setHoldX,refreshPitch:()=>{const ctx=config?.getContext?.();if(ctx)warmWaveField(ctx)},placement:(/** @type {Readonly<Record<string, number>>} */ state)=>{placementState=state??{};owner?.player?.placement?.(placementState)},configure,publishRoute,select,note,preview,selectionStatus,traceControl,traceSnapshot,recipeForLane:lane=>{const slot=lanes.get(lane);if(!slot||!isNodal(slot.id))return null;const instrument=slot.ready?.instrument??find(slot.id);return instrument?{id:slot.id,instrument:model.normalize(instrument)}:null;},debugRecipeFlow:lane=>{
+  return Object.freeze({prepareHold,setHoldX,refreshPitch:()=>{const ctx=config?.getContext?.();if(ctx)warmWaveField(ctx)},placement:(/** @type {Readonly<Record<string, number>>} */ state)=>{placementState=state??{};owner?.player?.placement?.(placementState)},configure,publishRoute,select,note,preview,selectionStatus,traceControl,traceSnapshot,recipeForLane:(/** @type {string} */ lane)=>{const slot=lanes.get(lane);if(!slot||!isNodal(slot.id))return null;const instrument=slot.ready?.instrument??find(slot.id);return instrument?{id:slot.id,instrument:model.normalize(instrument)}:null;},debugRecipeFlow:(/** @type {string} */ lane)=>{
     // Read-only, on-demand source-of-truth inspection. No PCM render, timer,
     // acoustic processing or mutation of the instrument library.
     const slot=lanes.get(lane),hold=holdReady.get(lane),selected=slot?.id?find(slot.id):null;
-    const describe=(id,instrument,programKey)=>{
+    const describe=(/** @type {string | null | undefined} */ id,/** @type {Xen.NodalInstrument | null | undefined} */ instrument,/** @type {unknown} */ programKey)=>{
       if(!instrument)return null;
       const n=model.normalize(instrument);
       return {id:id??null,name:n.name,schemaVersion:n.schemaVersion,kernelVersion:n.kernelVersion,
@@ -817,7 +921,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
       fallbackHeldVoices:[...fallbackHoldVoices.keys()].filter(key=>key.startsWith(lane+':')).length};
   },pcmDiagnostics:()=>({cache:owner?.player?.pcmG2Status?.()??null,capture:owner?.player?.pcmG3Status?.()??null}),options,warmParticleField,warmWaveField,releaseHeld,releaseParticles,releaseLive,releaseFallbackHold,muteFallbackHold,syncHoldClock,stopHoldClocks,endFallbackHoldGesture,dispose,snapshot:()=>{
     const status=owner?.player?.snapshot();if(!status)return null;
-    const programs=new Set();for(const slot of lanes.values())if(acceptsGrid(slot,owner?.context)&&slot.gridPrepared)programs.add(slot.gridPrepared);
+    const /** @type {Set<import('../ts/nodal/surface').GridSubmission>} */ programs=new Set();for(const slot of lanes.values())if(acceptsGrid(slot,owner?.context)&&slot.gridPrepared)programs.add(slot.gridPrepared);
     return {...status,gridCoverage:preparedGrid?{total:preparedGrid.total,requested:Math.min(2048,preparedGrid.total),limited:preparedGrid.total>2048}:null,
       particleGridCoverage:preparedParticleGrid?{roots:preparedParticleGrid.grid.roots.length,ratios:preparedParticleGrid.ratios.length,total:preparedParticleGrid.frequencies.length}:null,
       gridPrograms:[...programs].map(p=>({wave:!!p.wave,particle:!!p.particle,total:p.total,requested:p.requested,limited:p.total>p.requested}))};

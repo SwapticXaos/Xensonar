@@ -4,7 +4,7 @@
  * Never remove a previous sample until all replacements exist and are verified.
  */
 const __XenSampleImportP24 = (() => {
-  /** @param {any[]} samples @param {string} mode */
+  /** @param {any[]} samples Not checked before. @param {string} mode */
   function preflight(samples,mode){
     if(mode!=='replace' && mode!=='differential')throw new TypeError('P2.4 guard requires replace or differential mode');
     const scan=__XenSampleImportP23.preflight(samples);
@@ -18,7 +18,7 @@ const __XenSampleImportP24 = (() => {
   }
   /** @param {string} fingerprint @param {string} archivedId */
   const targetId=(fingerprint,archivedId)=>__XenSampleImportP23.deterministicId(fingerprint,archivedId);
-  /** @param {{ samples: any[], existing: any[], fingerprint: string, packageId?: any, identityOf: Function, makeBlob: Function, readBlob: Function, write: Function }} opts */
+  /** Writes all new samples next to the old ones. @param {import('../ts/runtime/workspaceImport').SampleImportPorts} opts @returns {Promise<import('../ts/runtime/workspaceImport').SampleImportResult>} */
   async function stageReplace({samples,existing,fingerprint,packageId,identityOf,makeBlob,readBlob,write}){
     preflight(samples,'replace');
     if(!Array.isArray(existing))throw new TypeError('Missing canonical Sample inventory');
@@ -26,7 +26,7 @@ const __XenSampleImportP24 = (() => {
     // Only re-use our own deterministic targets; never dedupe to old rows scheduled for deletion.
     const owned=existing.filter(x=>reserved.has(x.id));
     // Preserve one target per archived ID, even if two samples have the same content hash.
-    const mapping=/** @type {Array<[string, string]>} */ ([]);let imported=0,reused=0;
+    const mapping=/** @type {import('../ts/runtime/workspaceImport').SampleImportResult['mapping']} */ ([]);let imported=0,reused=0;
     for(const sample of samples){
       const target=targetId(fingerprint,sample.archivedId);
       const result=await __XenSampleImportP23.importMerge({samples:[sample],
@@ -35,7 +35,9 @@ const __XenSampleImportP24 = (() => {
     }
     return {mapping,imported,reused};
   }
-  /** @param {{ original: any[], mapping: Map<string, string>, deleteOld: (id: string) => any, verifiedEmpty?: boolean }} opts */
+  /** Then deletes the old ones that nothing maps to.
+   * @param {{ original: import('../ts/runtime/workspaceImport').SampleImportPorts['existing'], mapping: import('../ts/runtime/workspaceImport').SampleIdMap, deleteOld: (id: string) => Promise<boolean> | boolean, verifiedEmpty?: boolean }} opts
+   *   `verifiedEmpty`: the package really contains no samples. */
   async function pruneOld({original,mapping,deleteOld,verifiedEmpty=false}){
     if(!Array.isArray(original)||!(mapping instanceof Map)||typeof deleteOld!=='function')
       throw new TypeError('Invalid replacement cleanup ports');

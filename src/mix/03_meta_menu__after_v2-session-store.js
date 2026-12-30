@@ -427,7 +427,7 @@ function __xenMetaLibraryEntries(kind){
  if(registered?.entries?.length)return registered.entries.map(e=>({kind,id:String(e.id),name:String(e.name??e.label??e.id),bars:__xenTimedBarsFromRecord(e)}));
  let items=[];
  try{
-  if(kind==='grid'&&typeof sj==='function')items=sj().map(e=>({id:e.value??e.id,name:e.label??e.name??e.id}));
+  if(kind==='grid'&&typeof sj==='function')items=sj().map((/** @type {any} */ e)=>({id:e.value??e.id,name:e.label??e.name??e.id}));
   if(kind==='bass'&&typeof ZG==='function')items=ZG().map(e=>({id:'clip:'+e.id,name:e.name??e.id}));
   if(kind==='drum'&&typeof nM==='function'&&typeof Yl==='function')items=nM({drumPatterns:[],exportedDrumConfigs:[],state:Yl()}).map(e=>({id:e.id,name:e.name}));
  }catch(error){console.warn('[meta-menu] library fallback unavailable:',kind,error)}

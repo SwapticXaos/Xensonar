@@ -571,7 +571,7 @@ const fk = (/** @type {GainNode} */ e, t, n, r, a) => {
 };
 
 /** Normalizes and clamps a drum style modifier object against defaults (`Kn`). */
-const tO = (e) => ({
+const tO = /** @param {Partial<import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle> | null | undefined} e @returns {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */ (e) => ({
   edge: clampNum(e?.edge ?? Kn.edge, 0, 1),
   softness: clampNum(e?.softness ?? Kn.softness, 0, 1),
   air: clampNum(e?.air ?? Kn.air, 0, 1),

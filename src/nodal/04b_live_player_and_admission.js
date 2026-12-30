@@ -1,7 +1,19 @@
+/**
+ * First check of a new note: the limits of this player, then the tickets of `acquire`.
+ * @param {{ maxVoices: number, maxCost: number, acquire(cost: number, lane?: string): import('../ts/nodal/player').VoiceTicket | null }} limits
+ */
 function createNodalAdmissionGate({maxVoices,maxCost,acquire}) {
-  let reason=null;
+  let /** @type {'dsp-budget' | 'global-ticket' | null} */ reason=null;
   return {
     get reason(){return reason;},
+    /**
+     * null = refused, `reason` says why.
+     * @param {number} activeVoices
+     * @param {number} activeCost
+     * @param {number} cost
+     * @param {string} [lane]
+     * @returns {import('../ts/nodal/nodal').NodalAdmissionTicket | null}
+     */
     tryAcquire(activeVoices,activeCost,cost,lane){
       reason=null;
       const budgetRejected=!Number.isFinite(cost)||cost<=0||!Number.isFinite(activeVoices)||activeVoices<0||!Number.isFinite(activeCost)||activeCost<0||activeVoices>=maxVoices||activeCost+cost>maxCost+1e-9;
@@ -14,14 +26,14 @@ function createNodalAdmissionGate({maxVoices,maxCost,acquire}) {
       const ticket=acquire(cost,lane);
       if(!ticket){reason='global-ticket';return null;}
       let released=false;
-      return {reduce:next=>!released&&ticket.reduce?.(next),release(){if(!released){released=true;ticket.release();}}};
+      return {reduce:(/** @type {number} */ next)=>!released&&ticket.reduce?.(next),release(){if(!released){released=true;ticket.release();}}};
     }
   };
 }
 
 // Cold diagnostics only: describe the prepared renderer, never estimate CPU %
 // or change admission from an abstract operation count.
-function nodalPreparedWorkload(/** @type {Xen.NodalPlan} */ plan,sampleRate){
+function nodalPreparedWorkload(/** @type {Xen.NodalPlan} */ plan,/** @type {number} */ sampleRate){
   const weave=plan.emiliaWeave,hx=weave?.hxSource,v2=plan.kernelVersion==='coupled-modal-v2';
   const nonlinear=plan.nonlinearNodes?.length??0,nodes=plan.nodes.length;
   return {kernel:weave?(hx?'emilia-hx-weave':'emilia-weave'):plan.emiliaMaterial?'emilia-material':plan.kernelVersion,
@@ -31,9 +43,15 @@ function nodalPreparedWorkload(/** @type {Xen.NodalPlan} */ plan,sampleRate){
     physicalVoicesPerNote:1,sampleRate,attackCost:plan.cost,tailCost:plan.tailCost??plan.cost,
     costUnit:'admission units, not CPU time'};
 }
+/**
+ * @param {{ model: typeof __XenNodalModel, kernelFactory: typeof createNodalSynthesisKernel }} parts
+ * @returns {import('../ts/nodal/player').NodalLive}
+ */
 function createNodalLiveRuntime({model, kernelFactory}) {
-  const modules = new WeakMap(), capacities=new WeakMap(), readers=new Set();let playerSequence=0;
-  async function createPlayer(/** @type {BaseAudioContext} */ context, destination, admission, policy = {}) {
+  /** Per AudioContext: the loaded module, and the ledger its players share. */
+  const /** @type {WeakMap<BaseAudioContext, Promise<unknown>>} */ modules = new WeakMap(), /** @type {WeakMap<BaseAudioContext, import('../ts/nodal/player').CapacityLedger>} */ capacities=new WeakMap(), /** @type {Set<() => Promise<any>>} */ readers=new Set();let playerSequence=0;
+  /** @type {import('../ts/nodal/player').NodalLive['createPlayer']} */
+  async function createPlayer(context, destination, admission, policy = {}) {
     if (!context || context.state === 'closed' || !context.audioWorklet || !destination || typeof admission?.acquire !== 'function') throw new Error('Nodal audio adapter unavailable');
     let load = modules.get(context);
     if (!load) {
@@ -46,11 +64,11 @@ function createNodalLiveRuntime({model, kernelFactory}) {
     const outputCount=policy.separateLanes?(policy.separateKeyboard?3:2):1;
     const node = new AudioWorkletNode(context, 'xensonar-nodal-instrument-v1', {numberOfInputs: 0, numberOfOutputs:outputCount, outputChannelCount:Array(outputCount).fill(2),processorOptions:{maxCost:policy.maxCost??8,maxVoices:policy.maxVoices??8,tailCostScale:policy.tailCostScale??1,separateLanes:!!policy.separateLanes,separateKeyboard:!!policy.separateKeyboard}});
     globalThis.__XenC20C?.attachNodal(context,node); // TEST-ONLY observer
-    const laneRoutes=policy.separateLanes?Array.from({length:outputCount},()=>new Set()):null;
+    const laneRoutes=policy.separateLanes?Array.from({length:outputCount},()=>/** @type {Set<AudioNode>} */ (new Set())):null;
     if(!laneRoutes)node.connect(destination);
     const control=policy.prepareOnControl?kernelFactory():null;
     const maxCost=policy.maxCost??8,maxVoices=policy.maxVoices??8;
-    let capacity=null,capacityOwner=null,capacityRejected=false;
+    let /** @type {import('../ts/nodal/player').CapacityLedger | null | undefined} */ capacity=null,/** @type {import('../ts/nodal/player').CapacityOwner | null} */ capacityOwner=null,capacityRejected=false;
     if(policy.sharedCapacity){capacity=capacities.get(context);if(!capacity){capacity=createNodalCapacityLedger();capacities.set(context,capacity);}capacityOwner=capacity.register(policy.priority);}
     const admissionGate=createNodalAdmissionGate({maxVoices,maxCost,acquire:(cost,lane)=>{
       capacityRejected=false;
@@ -59,26 +77,39 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       if(!ticket){local?.release();return null;}
       return {reduce:next=>local?.reduce(next),release(){local?.release();ticket.release();}};
     }});
-    const plans = new Map(), pending = new Map(), active = new Map(), preparedReferences = new WeakMap(), pendingStarts = new Map(), pins = new Map(), preparing = new Map(); let sequence = 0, disposed = false, activeCost = 0;
+    const /** @type {Map<string, import('../ts/nodal/player').PreparedPlan>} */ /* by plan.key */ plans = new Map(), /** @type {Map<string, import('../ts/nodal/player').PendingPlan>} */ /* by plan id */ pending = new Map(), /** @type {Map<string, import('../ts/nodal/player').ActiveNote>} */ /* by voice id */ active = new Map(),
+      /** @type {WeakMap<Xen.NodalInstrument, import('../ts/nodal/player').PreparedPlan>} */ preparedReferences = new WeakMap(), /** @type {Map<string, import('../ts/nodal/player').PendingStart>} */ pendingStarts = new Map(), /** @type {Map<import('../ts/nodal/player').PreparedPlan, number>} */ pins = new Map(), /** @type {Map<string, Promise<import('../ts/nodal/player').PreparedPlan>>} */ /* by plan.key */ preparing = new Map(); let sequence = 0, disposed = false, activeCost = 0;
     const pocEnabled=true; // G1 UI test page, no URL flag or console required
-    let pcmPoc=null,pocSequence=0,pocPending=null,pocWorker=null;
-    const holdPcmEntries=new Map(),holdPcmQueue=[],holdPcmWaiting=new Set(),
-      holdPcmHints=[],holdPcmHintWaiting=new Set();
-    let holdPcmHintPlanId=null;
-    let holdPcmBytes=0,holdPcmSerial=0,holdPcmWorker=null,holdPcmWorkerUrl=null,holdPcmBusy=null;
+    let /** @type {{ id: number, planId: string, spec: string, frames: number, rate: number } | null} */ pcmPoc=null,pocSequence=0,/** @type {import('../ts/nodal/player').PendingInstall | null} */ pocPending=null,/** @type {Worker | null} */ pocWorker=null;
+    // Attacks of held keys. Two queues, each with the keys of its jobs: played tones first, then neighbours (hints).
+    const /** @type {Map<string, import('../ts/nodal/player').HoldPcmEntry>} */ holdPcmEntries=new Map(),/** @type {import('../ts/nodal/player').HoldPcmJob[]} */ holdPcmQueue=[],/** @type {Set<string>} */ holdPcmWaiting=new Set(),
+      /** @type {import('../ts/nodal/player').HoldPcmJob[]} */ holdPcmHints=[],/** @type {Set<string>} */ holdPcmHintWaiting=new Set();
+    let /** @type {string | null} */ holdPcmHintPlanId=null;
+    let holdPcmBytes=0,holdPcmSerial=0,/** @type {Worker | null} */ holdPcmWorker=null,/** @type {string | null} */ holdPcmWorkerUrl=null,/** @type {import('../ts/nodal/player').HoldPcmBusy | null} */ holdPcmBusy=null;
     const holdPcmStats={requests:0,prepared:0,errors:0,evicted:0,hits:0,clockUpdatesSent:0,clockUpdatesSuppressed:0};
+    /**
+     * The attack this held note could be played with; null = this note must be computed live.
+     * @param {import('../ts/nodal/player').PreparedPlan} prepared
+     * @param {Xen.NodalInstrument} instrument
+     * @param {import('../ts/nodal/player').NoteRequest} options
+     * @param {number} frequency
+     * @param {number} velocity
+     * @param {number} gain
+     * @returns {import('../ts/nodal/player').HoldPcmJob | null}
+     */
     function holdPcmCandidate(prepared,instrument,options,frequency,velocity,gain){
       if(!options.nodalHoldKeyId||options.held!==true||!['coupled-modal-v1','coupled-modal-v2'].includes(prepared.plan.kernelVersion)||
         options.volumeCurve||options.pitchCurve||options.attackSec!=null||options.releaseSec!=null||
         options.forceLiveDSP||!Number.isSafeInteger(options.seed??instrument.seed)||
-        !Number.isFinite(options.nodalHoldIntervalMs)||options.nodalHoldIntervalMs<15||
-        options.nodalHoldIntervalMs>1200)return null;
+        !Number.isFinite(options.nodalHoldIntervalMs)||/** @type {number} */ (options.nodalHoldIntervalMs)<15||
+        /** @type {number} */ (options.nodalHoldIntervalMs)>1200)return null;
       const seed=options.seed??instrument.seed,durationSec=options.durationSec??instrument.articulation.durationSec;
       if(!Number.isFinite(durationSec)||durationSec<.02||durationSec>30)return null;
       return {key:JSON.stringify([prepared.id,context.sampleRate,frequency,velocity,gain,seed,durationSec,'held-attack-v1']),
         planId:prepared.id,planKey:prepared.plan.key,plan:prepared.plan,frequency,velocity,gain,seed,durationSec};
     }
-    function holdPcmMakeRoom(bytes){
+    /** Throws out unused attacks, the longest unused first; false = all are playing. */
+    function holdPcmMakeRoom(/** @type {number} */ bytes){
       while(holdPcmEntries.size>=24||holdPcmBytes+bytes>12000000){
         const victim=[...holdPcmEntries.values()].filter(e=>e.uses===0).sort((a,b)=>a.touched-b.touched)[0];
         if(!victim)return false;
@@ -86,7 +117,8 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         node.port.postMessage({type:'pcm-hold-remove',pcmId:victim.id});
       }return true;
     }
-    function spawnPreviewWorker(name){
+    /** @returns {import('../ts/nodal/player').SpawnedWorker} */
+    function spawnPreviewWorker(/** @type {string} */ name){
       if(typeof globalThis.__XenWorker?.spawnNodalKernel==='function'){
         return globalThis.__XenWorker.spawnNodalKernel(nodalPreviewWorkerEntry,[kernelFactory],{name});
       }
@@ -112,7 +144,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         }
         const worker=holdPcmWorker;
         let completed=false;
-        const done=(error,data)=>{
+        const done=(/** @type {Error | null} */ error,/** @type {import('../ts/nodal/preparation').RenderedByWorker} */ data)=>{
           if(completed||job.abandoned)return;completed=true;clearTimeout(timer);holdPcmBusy=null;
           if(error){holdPcmStats.errors++;
             if(holdPcmWorker){holdPcmWorker.terminate();holdPcmWorker=null;}
@@ -148,18 +180,18 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         };
         const timer=setTimeout(()=>done(new Error('PCM render timeout')),18000);
         holdPcmBusy={job,renderTimer:timer};
-        worker.onmessage=({data})=>data?.type==='rendered'?done(null,data):done(new Error(data?.message||'PCM render error'));
+        worker.onmessage=(/** @type {MessageEvent<import('../ts/nodal/preparation').RenderAnswer>} */ {data})=>data?.type==='rendered'?done(null,data):done(new Error(data?.message||'PCM render error'));
         worker.onerror=(/** @type {Xen.FieldInput} */ event)=>{event.preventDefault?.();done(new Error('PCM worker error'));};
         worker.postMessage({plan:job.plan,options:{frequency:job.frequency,velocity:job.velocity,gain:job.gain,
           seed:job.seed,durationSec:job.durationSec,held:true},holdAttackFrames:Math.ceil(context.sampleRate*1.25),sampleRate:context.sampleRate});
       }catch{holdPcmBusy=null;holdPcmStats.errors++;setTimeout(holdPcmNext,0);}
     }
-    function holdPcmRequest(job,priority='live'){
+    function holdPcmRequest(/** @type {import('../ts/nodal/player').HoldPcmJob | null} */ job,/** @type {'live' | 'hint'} */ priority='live'){
       if(!job||disposed||holdPcmEntries.has(job.key)||holdPcmBusy?.job?.key===job.key)return;
       if(priority==='hint'){
         job.priority='hint';
         if(holdPcmWaiting.has(job.key)||holdPcmHintWaiting.has(job.key))return;
-        if(holdPcmHints.length>=16){const stale=holdPcmHints.shift();holdPcmHintWaiting.delete(stale.key);}
+        if(holdPcmHints.length>=16){const stale=/** @type {import('../ts/nodal/player').HoldPcmJob} */ (holdPcmHints.shift());holdPcmHintWaiting.delete(stale.key);}
         holdPcmHints.push(job);holdPcmHintWaiting.add(job.key);
       }else{
         if(holdPcmWaiting.has(job.key))return;
@@ -169,7 +201,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
           holdPcmHintWaiting.delete(job.key);
           const i=holdPcmHints.findIndex(x=>x.key===job.key);if(i>=0)holdPcmHints.splice(i,1);
         }
-        if(holdPcmQueue.length>=10){const stale=holdPcmQueue.shift();holdPcmWaiting.delete(stale.key);}
+        if(holdPcmQueue.length>=10){const stale=/** @type {import('../ts/nodal/player').HoldPcmJob} */ (holdPcmQueue.shift());holdPcmWaiting.delete(stale.key);}
         holdPcmQueue.push(job);holdPcmWaiting.add(job.key);
       }
       holdPcmStats.requests++;setTimeout(holdPcmNext,0);
@@ -177,7 +209,8 @@ function createNodalLiveRuntime({model, kernelFactory}) {
     // C2-2A: Prepare *exact* note frequencies from the already authoritative
     // keyboard tuning/grid, never invent 12-EDO semitones or transpose PCM.
     // No additional scheduler, synthesizer or AudioWorklet owner is introduced.
-    function prioritizeHoldAttack(candidate){
+    /** A key was pressed: interrupts the rendering of a hint, unless it is exactly this tone. */
+    function prioritizeHoldAttack(/** @type {import('../ts/nodal/player').HoldPcmJob | null} */ candidate){
       const state=holdPcmBusy,job=state?.job;
       if(!job||job.priority!=='hint')return;
       if(candidate?.key===job.key){job.priority='live';return;}
@@ -190,11 +223,16 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       // Requeue only the descriptor, never old partial PCM or an audible note.
       holdPcmRequest({...job,abandoned:false},'hint');
     }
-    function warmHoldPitches(instrument,frequencies,/** @type {{ anchor?: any; velocity?: number; gain?: number; seed?: any }} */ {anchor,velocity=.8,gain=.5,seed=instrument?.seed}={}){
+    /**
+     * @param {Xen.NodalInstrument} instrument
+     * @param {number[]} frequencies
+     * @param {{ anchor?: number, velocity?: number, gain?: number, seed?: number }} [tone] `anchor` = pitch the player is at
+     */
+    function warmHoldPitches(instrument,frequencies,{anchor,velocity=.8,gain=.5,seed=instrument?.seed}={}){
       const record=preparedReferences.get(instrument);
       if(disposed||!record?.ready||plans.get(record.plan.key)!==record||
          !Array.isArray(frequencies)||frequencies.length>2048||
-         !Number.isFinite(anchor)||anchor<5||anchor>12000||
+         !Number.isFinite(anchor)||/** @type {number} */ (anchor)<5||/** @type {number} */ (anchor)>12000||
          !Number.isFinite(gain)||gain<0||gain>1||
          !Number.isFinite(velocity)||velocity<0||velocity>1||
          !Number.isSafeInteger(seed)||seed<0||seed>4294967295)return 0;
@@ -218,7 +256,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         }
       }
       const unique=[...new Set(frequencies.filter(hz=>Number.isFinite(hz)&&hz>=5&&hz<=12000))];
-      unique.sort((a,b)=>Math.abs(Math.log2(a/anchor))-Math.abs(Math.log2(b/anchor)));
+      unique.sort((a,b)=>Math.abs(Math.log2(a/ /** @type {number} */ (anchor)))-Math.abs(Math.log2(b/ /** @type {number} */ (anchor))));
       const nearest=unique.slice(0,16);let eligible=0;
       // Worklet-ready exact frequency first; queue pops from the end.
       for(let i=nearest.length-1;i>=0;i--){
@@ -228,18 +266,20 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       }
       return eligible;
     }
-    const g2Entries=new Map(),g2CacheMaxBytes=2097152,g2MaxEntries=6;
-    let g2CacheBytes=0,g2Sequence=0,g2Pending=null,g2Worker=null,g2WorkerUrl=null,g2Delay=null,g2Generation=0,g2Cancel=null,g2Cancelled=0;
+    // Whole short notes.
+    const /** @type {Map<string, import('../ts/nodal/player').StoredNote>} */ g2Entries=new Map(),g2CacheMaxBytes=2097152,g2MaxEntries=6;
+    let g2CacheBytes=0,g2Sequence=0,/** @type {import('../ts/nodal/player').PendingInstall | null} */ g2Pending=null,/** @type {Worker | null} */ g2Worker=null,/** @type {string | null} */ g2WorkerUrl=null,/** @type {ReturnType<typeof setTimeout> | null} */ g2Delay=null,g2Generation=0,/** @type {(() => void) | null} */ g2Cancel=null,g2Cancelled=0;
     let g2Hits=0,g2Misses=0,g2Fallbacks=0,g2Bypasses=0,g2Renders=0,g2Failures=0,g2Evictions=0;
-    const g2Problems=[];
-    let g3Serial=0,g3Pending=null,g3Captured=0,g3Failures=0,g3LastFrames=0,g3LastSampleRate=null;
-    const g3Problems=[];
+    const /** @type {string[]} */ g2Problems=[];
+    let g3Serial=0,/** @type {import('../ts/nodal/player').PendingCapture | null} */ g3Pending=null,g3Captured=0,g3Failures=0,g3LastFrames=0,/** @type {number | null} */ g3LastSampleRate=null;
+    const /** @type {string[]} */ g3Problems=[];
     function pcmG3Status(){return {captured:g3Captured,pending:!!g3Pending,failures:g3Failures,
       lastFrames:g3LastFrames,lastSampleRate:g3LastSampleRate,source:'live-nodal-worklet-pre-pan-pre-fx'};}
-    function g3RecordError(reason){g3Failures++;g3Problems.push(String(reason));if(g3Problems.length>8)g3Problems.shift();}
+    function g3RecordError(/** @type {unknown} */ reason){g3Failures++;g3Problems.push(String(reason));if(g3Problems.length>8)g3Problems.shift();}
     function g3CancelPending(){if(!g3Pending)return;const p=g3Pending;g3Pending=null;
       clearTimeout(p.timer);try{node.port.postMessage({type:'pcm-g3-disarm',token:p.token});}catch{}}
-    function g3InstallCaptured(data){
+    /** The processor has recorded a note: store it for the next one that is the same. */
+    function g3InstallCaptured(/** @type {import('../ts/nodal/playerMessages').CapturedNote} */ data){
       const capture=g3Pending;
       if(!capture||capture.token!==data.token)return;
       g3CancelPending();
@@ -262,7 +302,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       const bytes=left.byteLength+right.byteLength;
       if(bytes>g2CacheMaxBytes||!g2MakeRoom(bytes)){g3RecordError('No PCM budget; DSP unaffected');return;}
       const id=++g2Sequence,generation=g2Generation;
-      let resolve,/** @type {any} */ reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});
+      let /** @type {any} */ resolve,/** @type {any} */ reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});
       const timer=setTimeout(()=>{if(g2Pending?.id===id){g2Pending=null;reject(new Error('G3 install ACK timeout'));}},2000);
       g2Pending={id,timer,resolve,reject};
       try{node.port.postMessage({type:'pcm-g2-install',pcmId:id,planId:capture.planId,left,right},[left.buffer,right.buffer]);}
@@ -276,26 +316,28 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         g2CacheBytes+=bytes;g3Captured++;g3LastFrames=n;g3LastSampleRate=data.sampleRate;
       }).catch(e=>g3RecordError(e?.message||e));
     }
-    function pocSpec(instrument,options={}){
+    /** Everything that decides how a note sounds, as one string: two notes with the same one may share a recording. */
+    function pocSpec(/** @type {Xen.NodalInstrument} */ instrument,/** @type {import('../ts/nodal/player').NoteRequest} */ options={}){
       return JSON.stringify([options.frequency??instrument.referenceHz,options.velocity??.7,
         options.gain??.7,options.durationSec??instrument.articulation.durationSec,
         options.seed??instrument.seed,options.attackSec??null,options.releaseSec??null]);
     }
-    function pocExactFixed(options){return options.held!==true&&!options.volumeCurve&&!options.pitchCurve&&
+    /** A note of fixed length that nothing changes while it plays. */
+    function pocExactFixed(/** @type {import('../ts/nodal/player').NoteRequest} */ options){return options.held!==true&&!options.volumeCurve&&!options.pitchCurve&&
       options.attackSec==null&&options.releaseSec==null;}
-    function g2Eligible(options){
+    function g2Eligible(/** @type {import('../ts/nodal/player').NoteRequest} */ options){
       return pocExactFixed(options)&&options.pcmG2===true&&
-        Number.isFinite(options.frequency)&&options.frequency>=5&&options.frequency<=12000&&
-        Number.isFinite(options.velocity)&&options.velocity>=0&&options.velocity<=1&&
-        Number.isFinite(options.gain)&&options.gain>=0&&options.gain<=1&&
-        Number.isFinite(options.durationSec)&&options.durationSec>=.02&&options.durationSec<=1.5&&
-        Number.isSafeInteger(options.seed)&&options.seed>=0&&options.seed<=2147483647&&
+        Number.isFinite(options.frequency)&&/** @type {number} */ (options.frequency)>=5&&/** @type {number} */ (options.frequency)<=12000&&
+        Number.isFinite(options.velocity)&&/** @type {number} */ (options.velocity)>=0&&/** @type {number} */ (options.velocity)<=1&&
+        Number.isFinite(options.gain)&&/** @type {number} */ (options.gain)>=0&&/** @type {number} */ (options.gain)<=1&&
+        Number.isFinite(options.durationSec)&&/** @type {number} */ (options.durationSec)>=.02&&/** @type {number} */ (options.durationSec)<=1.5&&
+        Number.isSafeInteger(options.seed)&&/** @type {number} */ (options.seed)>=0&&/** @type {number} */ (options.seed)<=2147483647&&
         ['auto','dsp','pcm',undefined].includes(options.pcmG2Mode);
     }
-    function g2CacheKey(prepared,instrument,options){
+    function g2CacheKey(/** @type {import('../ts/nodal/player').PreparedPlan} */ prepared,/** @type {Xen.NodalInstrument} */ instrument,/** @type {import('../ts/nodal/player').NoteRequest} */ options){
       return JSON.stringify([prepared.plan.key,prepared.id,context.sampleRate,pocSpec(instrument,options)]);
     }
-    function pcmG2Available(instrument,options){
+    function pcmG2Available(/** @type {Xen.NodalInstrument} */ instrument,/** @type {import('../ts/nodal/player').NoteRequest} */ options){
       if(disposed||!g2Eligible(options))return false;
       const prepared=preparedReferences.get(instrument);
       if(!prepared?.ready||plans.get(prepared.plan.key)!==prepared)return false;
@@ -308,14 +350,14 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         failures:g2Failures,cancelled:g2Cancelled,evictions:g2Evictions,
         items:[...g2Entries.values()].map(e=>({id:e.id,frequency:e.frequency,frames:e.frames,bytes:e.bytes,active:e.uses}))};
     }
-    function g2RemoveEntry(entry){
+    function g2RemoveEntry(/** @type {import('../ts/nodal/player').StoredNote} */ entry){
       if(entry.uses>0)return false; // Never evict a currently sounding reader.
       if(!g2Entries.delete(entry.key))return false;
       g2CacheBytes-=entry.bytes;g2Evictions++;
       node.port.postMessage({type:'pcm-g2-remove',pcmId:entry.id});
       return true;
     }
-    function g2MakeRoom(bytes){
+    function g2MakeRoom(/** @type {number} */ bytes){
       while(g2Entries.size>=g2MaxEntries||g2CacheBytes+bytes>g2CacheMaxBytes){
         const victim=[...g2Entries.values()].filter(e=>e.uses===0).sort((a,b)=>a.touched-b.touched)[0];
         if(!victim)return false;
@@ -330,23 +372,24 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       g2Entries.clear();g2CacheBytes=0;g2Generation++;
       node.port.postMessage({type:'pcm-g2-clear'});return true;
     }
-    function startG2Render(candidate){
+    /** Renders a note in the worker and stores it, while nothing plays. */
+    function startG2Render(/** @type {import('../ts/nodal/player').StoredNoteJob} */ candidate){
       if(disposed||context.state!=='running'||active.size>0||g2Worker||pocWorker||
          !candidate||plans.get(candidate.planKey)?.id!==candidate.planId||g2Entries.has(candidate.key))return;
       if(typeof Worker!=='function'||typeof Blob!=='function'||typeof URL?.createObjectURL!=='function')return;
       const generation=g2Generation;
-      let worker,url;
+      let /** @type {Worker | undefined} */ worker,/** @type {string | undefined} */ url;
       try{
         const spawned=spawnPreviewWorker('xensonar-nodal-g2-pcm-cache');
         url=spawned.url;
         worker=spawned.worker;
         g2Worker=worker;g2WorkerUrl=url;
         let done=false;
-        const finish=(error,result)=>{
+        const finish=(/** @type {Error | 'cancelled' | null} */ error,/** @type {import('../ts/nodal/preparation').RenderedByWorker} */ result)=>{
           if(done)return;done=true;clearTimeout(timer);
           if(g2Worker===worker)g2Worker=null;
           if(g2Cancel===cancelThis)g2Cancel=null;
-          worker.terminate();URL.revokeObjectURL(url);if(g2WorkerUrl===url)g2WorkerUrl=null;
+          /** @type {Worker} */ (worker).terminate();URL.revokeObjectURL(/** @type {string} */ (url));if(g2WorkerUrl===url)g2WorkerUrl=null;
           if(error==='cancelled'){g2Cancelled++;return;}
           if(error){g2Failures++;g2Problems.push(String(error.message||error));if(g2Problems.length>10)g2Problems.shift();return;}
           if(disposed||generation!==g2Generation||context.state!=='running'||
@@ -364,7 +407,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
             g2Failures++;g2Problems.push('PCM budget in use; keeping Live DSP');return;
           }
           const id=++g2Sequence;
-          let resolve,/** @type {any} */ reject;
+          let /** @type {any} */ resolve,/** @type {any} */ reject;
           const promise=new Promise((r,j)=>{resolve=r;reject=j});
           const ackTimer=setTimeout(()=>{
             if(g2Pending?.id===id){g2Pending=null;reject(new Error('G2 Worklet ACK timeout'));}
@@ -377,7 +420,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
             if(disposed||generation!==g2Generation||plans.get(candidate.planKey)?.id!==candidate.planId){
               node.port.postMessage({type:'pcm-g2-remove',pcmId:id});return;
             }
-            const entry={id,key:candidate.key,planId:candidate.planId,
+            const /** @type {import('../ts/nodal/player').StoredNote} */ entry={id,key:candidate.key,planId:candidate.planId,
               frequency:candidate.frequency,frames,bytes,uses:0,touched:Date.now()};
             g2Entries.set(candidate.key,entry);g2CacheBytes+=bytes;g2Renders++;
           }).catch(e=>{g2Failures++;g2Problems.push(String(e.message||e));});
@@ -385,7 +428,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         const timer=setTimeout(()=>finish(new Error('G2 worker timeout')),14000);
         const cancelThis=()=>finish('cancelled');g2Cancel=cancelThis;
         worker.onerror=(/** @type {Xen.FieldInput} */ e)=>{e.preventDefault?.();finish(new Error('G2 worker failed'));};
-        worker.onmessage=({data})=>data?.type==='rendered'?finish(null,data):finish(new Error(data?.message||'G2 render failed'));
+        worker.onmessage=(/** @type {MessageEvent<import('../ts/nodal/preparation').RenderAnswer>} */ {data})=>data?.type==='rendered'?finish(null,data):finish(new Error(data?.message||'G2 render failed'));
         worker.postMessage({plan:candidate.plan,options:candidate.options,sampleRate:context.sampleRate});
       }catch(e){
         if(worker){worker.terminate();if(g2Worker===worker)g2Worker=null;g2Cancel=null;}
@@ -393,28 +436,28 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         g2Failures++;g2Problems.push(String(e.message||e));
       }
     }
-    function scheduleG2(candidate){
+    function scheduleG2(/** @type {import('../ts/nodal/player').StoredNoteJob} */ candidate){
       if(disposed||!candidate||g2Worker||g2Pending||g2Entries.has(candidate.key)||g2Delay!==null)return;
       // G2: prepare a note AFTER its live voice ends. Never synthesize twice
       // while the note sounds. Global idle-prewarm remains a separate G4 gate.
       g2Delay=setTimeout(()=>{g2Delay=null;startG2Render(candidate);},100);
     }
 
-    let diagnosticSequence=0,diagnosticPending=null;
-    const counters={submitted:0,accepted:0,ended:0,rejected:0},rejectReasons=Object.create(null);
+    let diagnosticSequence=0,/** @type {{ promise: Promise<any>, resolve(answer: unknown): void, timer: ReturnType<typeof setTimeout> } | null} */ diagnosticPending=null;
+    const counters={submitted:0,accepted:0,ended:0,rejected:0},/** @type {Record<string, number>} */ rejectReasons=Object.create(null);
     // NODAL-ROUTE-WITNESS02: diagnostic only, on main thread. Retain weak
     // identity of actual WebAudio destinations; no Worklet/PCM/clock changes.
     const routeWitness={requests:0,noops:0,changes:0,disconnects:0,connects:0,
-      disconnectErrors:0,mainChanges:0,auxOnlyChanges:0,byLane:{}};
+      disconnectErrors:0,mainChanges:0,auxOnlyChanges:0,byLane:/** @type {Record<string, { changes: number, connects: number, disconnects: number }>} */ ({})};
     const routeWitnessIds=new WeakMap();let routeWitnessNextId=0;
-    function routeWitnessId(target){if(!target)return null;let id=routeWitnessIds.get(target);
+    function routeWitnessId(/** @type {AudioNode} */ target){if(!target)return null;let id=routeWitnessIds.get(target);
       if(!id){id=++routeWitnessNextId;routeWitnessIds.set(target,id);}return id;}
 
     const diagnosticId='nodal-'+(++playerSequence);
     function requestDiagnostics(){
       if(disposed)return Promise.resolve({status:'disposed'});
       if(diagnosticPending)return diagnosticPending.promise;
-      let /** @type {any} */ resolve;const promise=new Promise(r=>resolve=r),requestId=++diagnosticSequence;
+      let /** @type {any} */ resolve;const /** @type {Promise<any>} */ promise=new Promise(r=>resolve=r),requestId=++diagnosticSequence;
       const timer=setTimeout(()=>{diagnosticPending=null;resolve({status:'timeout',host:snapshot()});},750);
       diagnosticPending={promise,resolve,timer};
       try{node.port.postMessage({type:'diagnostic',requestId});}catch{clearTimeout(timer);diagnosticPending=null;resolve({status:'unavailable',host:snapshot()});}
@@ -428,23 +471,28 @@ function createNodalLiveRuntime({model, kernelFactory}) {
     const background = policy.prepareOnControl && typeof Worker === 'function' && typeof createNodalPreparationCoordinator === 'function'
       ? createNodalPreparationCoordinator({modelFactory:createNodalInstrumentModel,kernelFactory}) : null;
     // One scheduled installation step across all pending banks per host tick.
-    const stageQueue=[],staged=new Set();let stageTimer=null;
+    const /** @type {string[]} */ stageQueue=[],/** @type {Set<string>} */ staged=new Set();let /** @type {ReturnType<typeof setTimeout> | null} */ stageTimer=null;
     function flushStage(){
       stageTimer=null;if(disposed)return;
       const id=stageQueue.shift();if(id!=null){staged.delete(id);if(pending.has(id))node.port.postMessage({type:'stage',id});}
       if(stageQueue.length)stageTimer=setTimeout(flushStage,12);
     }
-    function requestStage(id){
+    function requestStage(/** @type {string} */ id){
       if(disposed||!pending.has(id)||staged.has(id))return;
       staged.add(id);stageQueue.push(id);
       if(stageTimer===null)stageTimer=setTimeout(flushStage,12);
     }
+    /**
+     * @param {string} id
+     * @param {unknown} [error] missing = the note was accepted
+     */
     function confirmStart(id, error) {
       const entry = pendingStarts.get(id); if (!entry) return;
       pendingStarts.delete(id); clearTimeout(entry.timer);
       if (error) entry.reject(error); else entry.resolve();
     }
-    function release(id) { const record = active.get(id); if (!record) return;
+    /** The voice is over: gives back its tickets. */
+    function release(/** @type {string} */ id) { const record = active.get(id); if (!record) return;
       if(record.holdPcmEntry){record.holdPcmEntry.uses=Math.max(0,record.holdPcmEntry.uses-1);record.holdPcmEntry=null;}
       for(const [key,v]of holdHandles)if(v.id===id)holdHandles.delete(key); active.delete(id); activeCost = active.size ? Math.max(0,activeCost-record.cost) : 0;if(!disposed&&active.size===0&&holdPcmHints.length)setTimeout(holdPcmNext,0); record.ticket.release();admission.onEnded?.(id); }
     function failAll() {
@@ -453,13 +501,14 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       for (const entry of pending.values()) { clearTimeout(entry.timer); entry.reject(new Error('Nodal processor unavailable')); } pending.clear();
     }
     node.onprocessorerror = () => { dispose(); admission.onError?.(new Error('Nodal audio processor failed. Please restart playback.')); };
+    /** @param {MessageEvent<import('../ts/nodal/playerMessages').FromProcessor>} message */
     node.port.onmessage = ({data}) => {
       if(data.type==='pcm-hold-ready'||data.type==='pcm-hold-error'){
         const p=holdPcmBusy;
         if(p?.installId===data.pcmId){clearTimeout(p.timer);holdPcmBusy=null;
           if(data.type==='pcm-hold-ready'&&!disposed&&plans.get(p.job.planKey)?.id===p.job.planId){
-            holdPcmEntries.set(p.job.key,{id:data.pcmId,...p.job,bytes:p.bytes,uses:0,touched:Date.now()});
-            holdPcmBytes+=p.bytes;holdPcmStats.prepared++;
+            holdPcmEntries.set(p.job.key,{id:data.pcmId,...p.job,bytes:/** @type {number} */ (p.bytes),uses:0,touched:Date.now()});
+            holdPcmBytes+=/** @type {number} */ (p.bytes);holdPcmStats.prepared++;
           }else{holdPcmStats.errors++;if(data.type==='pcm-hold-ready')node.port.postMessage({type:'pcm-hold-remove',pcmId:data.pcmId});}
           setTimeout(holdPcmNext,0);
         }return;
@@ -495,33 +544,33 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         const completed=record?.g2Candidate??null;
         if(record?.g2Entry)record.g2Entry.uses=Math.max(0,record.g2Entry.uses-1);
         release(data.id);
-        if(completed&&!record.cutRequested)scheduleG2(completed);
+        if(completed&&!/** @type {import('../ts/nodal/player').ActiveNote} */ (record).cutRequested)scheduleG2(completed);
       }
       else if (data.type === 'rejected' || data.type === 'error') {
         if(data.type==='rejected'){counters.rejected++;const reason='worklet:'+(data.reason??'unknown');rejectReasons[reason]=(rejectReasons[reason]??0)+1;}
-        const record=active.get(data.id);
+        const record=active.get(/** @type {string} */ (data.id));
         if(record&&globalThis.__XenNodalPcmCostLab?.stats)globalThis.__XenNodalPcmCostLab.stats.workletRejected++;
         if(record?.traceId&&typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled)__XenAudioProbe.record('worklet',record.lane,data.type+':'+(data.reason??data.message??'unknown'),record.startSec,record.traceId,{voiceId:data.id,programId:record.planId});
         const error = new Error('Nodal: ' + (data.message ?? data.reason ?? 'Worklet rejected note'));
-        error.reason = data.reason; confirmStart(data.id, error);
+        error.reason = data.reason; confirmStart(/** @type {string} */ (data.id), error);
         if(record?.g2Entry)record.g2Entry.uses=Math.max(0,record.g2Entry.uses-1);
-        if (data.type === 'error' && !pending.has(data.id)) admission.onError?.(error);
-        release(data.id);
-        const entry = pending.get(data.id); if (entry) { clearTimeout(entry.timer); pending.delete(data.id); plans.delete(entry.key); entry.reject(new Error(data.message ?? data.reason ?? 'Nodal plan rejected')); }
+        if (data.type === 'error' && !pending.has(/** @type {string} */ (data.id))) admission.onError?.(error);
+        release(/** @type {string} */ (data.id));
+        const entry = pending.get(/** @type {string} */ (data.id)); if (entry) { clearTimeout(entry.timer); pending.delete(/** @type {string} */ (data.id)); plans.delete(entry.key); entry.reject(new Error(data.message ?? data.reason ?? 'Nodal plan rejected')); }
       }
     };
-    async function prepare(instrument) {
+    async function prepare(/** @type {Xen.NodalInstrument} */ instrument) {
       if (disposed) throw new Error('Nodal player disposed');
       if (!Object.isFrozen(instrument)) throw new Error('Prepare a normalized immutable Nodal instrument');
       const key = model.semanticKey(instrument);
-      if (plans.has(key)) {preparedReferences.set(instrument,plans.get(key));return plans.get(key).promise;}
+      if (plans.has(key)) {preparedReferences.set(instrument,/** @type {import('../ts/nodal/player').PreparedPlan} */ (plans.get(key)));return /** @type {import('../ts/nodal/player').PreparedPlan} */ (plans.get(key)).promise;}
       // The same timbre can be selected by Wave and Particle concurrently.
       // A single background job owns its compile and later Worklet install.
       if (preparing.has(key)) {
-        const record=await preparing.get(key);preparedReferences.set(instrument,record);return record;
+        const record=/** @type {import('../ts/nodal/player').PreparedPlan} */ (await preparing.get(key));preparedReferences.set(instrument,record);return record;
       }
       const work=(async()=>{
-        let compiled,prepared,workerPlanId;
+        let /** @type {Xen.NodalPlan} */ compiled,/** @type {import('../ts/nodal/preparation').PitchPacket | null | undefined} */ prepared,/** @type {number | undefined} */ workerPlanId;
         if(background){
           // Shared envelope interpretation is currently owned by the Melodic
           // editor. The bounded curve resolution stays on the host; acoustic
@@ -550,7 +599,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         const tailCost=typeof policy.tailCostForPlan==='function'?policy.tailCostForPlan(compiled,context.sampleRate):undefined;
         if(tailCost!=null&&(!Number.isFinite(tailCost)||tailCost<=0||tailCost>cost))throw new Error('Invalid Nodal tail cost');
         capacityOwner?.require(cost);
-        const plan=cost===compiled.cost&&tailCost==null?compiled:{...compiled,cost,...(tailCost==null?{}:{tailCost})},id='plan-'+(++sequence),record={id,plan,ready:false,workerPlanId,dynamicInstalled:new Map((prepared?.pitches??[]).map(item=>[item.hz,true]))};
+        const plan=cost===compiled.cost&&tailCost==null?compiled:{...compiled,cost,...(tailCost==null?{}:{tailCost})},id='plan-'+(++sequence),/** @type {import('../ts/nodal/player').PreparedPlan} */ record=/** @type {any} */ ({id,plan,ready:false,workerPlanId,dynamicInstalled:new Map((prepared?.pitches??[]).map(item=>[item.hz,true]))});
         record.promise=new Promise((resolve,reject)=>{
           const timer=setTimeout(()=>{
             pending.delete(id);plans.delete(key);
@@ -569,12 +618,12 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       try{const record=await work;preparedReferences.set(instrument,record);return record;}
       finally{if(preparing.get(key)===work)preparing.delete(key);}
     }
-    function pin(instrument) {
+    function pin(/** @type {Xen.NodalInstrument} */ instrument) {
       const record=instrument&&preparedReferences.get(instrument);
       if(disposed||!record?.ready||plans.get(record.plan.key)!==record)return false;
       pins.set(record,(pins.get(record)??0)+1);return true;
     }
-    function unpin(instrument) {
+    function unpin(/** @type {Xen.NodalInstrument} */ instrument) {
       const record=instrument&&preparedReferences.get(instrument);if(!record)return false;
       const count=pins.get(record)??0;
       if(count<=1){
@@ -586,7 +635,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       }else pins.set(record,count-1);
       return count>0;
     }
-    async function preparePcmPoc(instrument,options={}){
+    async function preparePcmPoc(/** @type {Xen.NodalInstrument} */ instrument,/** @type {import('../ts/nodal/player').NoteRequest} */ options={}){
       if(!pocEnabled||disposed)throw new Error('Nodal PCM PoC is disabled');
       if(pocPending||pocWorker)throw new Error('Nodal PCM PoC already preparing');
       const record=instrument&&preparedReferences.get(instrument);
@@ -603,16 +652,16 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       if(typeof Worker!=='function'||typeof Blob!=='function'||typeof URL?.createObjectURL!=='function')
         throw new Error('G1 requires an offline worker (no main-thread rendering)');
       const plan=record.plan,id=++pocSequence,spec=pocSpec(instrument,options),planId=record.id;
-      let worker,url;
+      let /** @type {Worker | undefined} */ worker,/** @type {string | undefined} */ url;
       try {
         const spawned=spawnPreviewWorker('xensonar-nodal-pcm-poc');
         url=spawned.url;
         worker=spawned.worker;pocWorker=worker;
-        const result=await new Promise((resolve,reject)=>{
+        const /** @type {import('../ts/nodal/preparation').RenderedByWorker} */ result=await new Promise((resolve,reject)=>{
           const timer=setTimeout(()=>reject(new Error('Nodal PCM PoC render timed out')),15000);
-          worker.onmessage=({data})=>{clearTimeout(timer);data.type==='rendered'?resolve(data):reject(new Error(data.message||'PCM render failed'));};
-          worker.onerror=(/** @type {Xen.FieldInput} */ event)=>{event.preventDefault?.();clearTimeout(timer);reject(new Error('PCM worker failed'));};
-          worker.postMessage({plan,options:{frequency,velocity,gain,durationSec,seed},sampleRate:context.sampleRate});
+          /** @type {Worker} */ (worker).onmessage=(/** @type {MessageEvent<import('../ts/nodal/preparation').RenderAnswer>} */ {data})=>{clearTimeout(timer);data.type==='rendered'?resolve(data):reject(new Error(data.message||'PCM render failed'));};
+          /** @type {Worker} */ (worker).onerror=(/** @type {Xen.FieldInput} */ event)=>{event.preventDefault?.();clearTimeout(timer);reject(new Error('PCM worker failed'));};
+          /** @type {Worker} */ (worker).postMessage({plan,options:{frequency,velocity,gain,durationSec,seed},sampleRate:context.sampleRate});
         });
         if(disposed||plans.get(record.plan.key)!==record||pocSequence!==id)throw new Error('PCM PoC state changed during render');
         const left=result.left??result.pcm,right=result.right??null;
@@ -638,11 +687,11 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         if(pocWorker===worker)pocWorker=null;
       }
     }
-    const holdHandles=new Map();
+    const /** @type {Map<string, import('../ts/nodal/player').HeldVoice>} */ holdHandles=new Map();
     // Remember terminated gestures independently of live voice allocation. Bounded
     // by keyboard/lane identities; a Mute CUT never marks a gesture as released.
-    const terminalHoldEpochs=new Map(), terminalHoldEpochLimit=128;
-    function endHoldGesture(lane,keyId,epoch){
+    const /** @type {Map<string, number>} */ terminalHoldEpochs=new Map(), terminalHoldEpochLimit=128;
+    function endHoldGesture(/** @type {string} */ lane,/** @type {string} */ keyId,/** @type {number} */ epoch){
       if(disposed||typeof keyId!=='string'||!keyId||!Number.isFinite(epoch)||!lane)return false;
       const key=String(lane)+':'+keyId;
       const current=holdHandles.get(key);
@@ -650,26 +699,50 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       const previous=terminalHoldEpochs.get(key);
       if(previous!==undefined&&epoch<=previous)return true;
       terminalHoldEpochs.delete(key);terminalHoldEpochs.set(key,epoch);
-      if(terminalHoldEpochs.size>terminalHoldEpochLimit)terminalHoldEpochs.delete(terminalHoldEpochs.keys().next().value);
+      if(terminalHoldEpochs.size>terminalHoldEpochLimit)terminalHoldEpochs.delete(/** @type {string} */ (terminalHoldEpochs.keys().next().value));
       return true;
     }
+    /**
+     * Would this update tell the clock in the processor anything new?
+     * @param {import('../ts/nodal/player').SentClock | undefined} c
+     * @param {import('../ts/live/holdGesture').HoldClock} clock
+     * @param {import('../ts/nodal/player').NoteRequest} options
+     * @param {number} frequency
+     * @param {number} velocity
+     * @param {number} gain
+     * @param {number} duration
+     * @param {number} seed
+     * @param {number | null} pcmId
+     */
     function sameClockControl(c,clock,options,frequency,velocity,gain,duration,seed,pcmId){
       if(!c||c.interval!==clock.intervalMs||(c.warpV??0)!==(clock.warp?.v??0)/* LIVE-TEMPO-01: a new tempo map is a clock update */||c.frequency!==frequency||c.velocity!==velocity||c.gain!==gain||
         c.duration!==duration||c.seed!==seed||c.pcmId!==pcmId||c.volumeCurve!==options.volumeCurve||
         c.pitchCurve!==options.pitchCurve||c.attackSec!==options.attackSec||c.releaseSec!==options.releaseSec||
         !Array.isArray(clock.pattern)||c.pattern.length!==clock.pattern.length||
         (!!c.pitchRatios)!==(!!clock.pitchRatios)||
-        (clock.pitchRatios&&(c.pitchRatios.length!==clock.pitchRatios.length||c.pitchRatios.some((r,i)=>r!==clock.pitchRatios[i])))||
+        (clock.pitchRatios&&(/** @type {number[]} */ (c.pitchRatios).length!==clock.pitchRatios.length||/** @type {number[]} */ (c.pitchRatios).some((r,i)=>r!==/** @type {number[]} */ (clock.pitchRatios)[i])))||
         JSON.stringify(c.slotVolumes??null)!==JSON.stringify(clock.slotVolumes??null)||
         JSON.stringify(c.slotMicrotiming??null)!==JSON.stringify(clock.slotMicrotiming??null))return false;
       for(let i=0;i<c.pattern.length;i++)if(c.pattern[i]!==clock.pattern[i])return false;
       return true;
     }
+    /**
+     * @param {import('../ts/live/holdGesture').HoldClock} clock
+     * @param {import('../ts/nodal/player').NoteRequest} options
+     * @param {number} frequency
+     * @param {number} velocity
+     * @param {number} gain
+     * @param {number} duration
+     * @param {number} seed
+     * @param {number | null} pcmId
+     * @returns {import('../ts/nodal/player').SentClock}
+     */
     function rememberClockControl(clock,options,frequency,velocity,gain,duration,seed,pcmId){
       return {interval:clock.intervalMs,warpV:clock.warp?.v??0,pattern:clock.pattern.slice(),pitchRatios:clock.pitchRatios?.slice()??null,slotVolumes:clock.slotVolumes?.slice()??null,slotMicrotiming:clock.slotMicrotiming?.slice()??null,frequency,velocity,gain,duration,seed,pcmId,
         volumeCurve:options.volumeCurve,pitchCurve:options.pitchCurve,attackSec:options.attackSec,releaseSec:options.releaseSec};
     }
-    function noteOn(instrument, options = {}, startSec = context.currentTime) {
+    /** @returns {import('../ts/nodal/player').NoteHandle | null} */
+    function noteOn(/** @type {Xen.NodalInstrument} */ instrument, /** @type {import('../ts/nodal/player').NoteRequest} */ options = {}, startSec = context.currentTime) {
       const traceId=options.traceId??(typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled?__XenAudioProbe.begin(options.admissionLane??'nodal',startSec,'renderer-direct'):null);
       if (disposed || context.state !== 'running') { if(typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled)__XenAudioProbe.record('nodal-player',options.admissionLane??'nodal','context',startSec,traceId);return null; }
       const prepared = instrument && preparedReferences.get(instrument);
@@ -678,13 +751,13 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       if (!Number.isFinite(frequency) || frequency < 5 || frequency > 12000 || !Number.isFinite(velocity) || velocity < 0 || velocity > 1) return null;
       const gain=options.gain??.7,duration=options.durationSec??instrument.articulation.durationSec;
       if(!Number.isFinite(gain)||gain<0||gain>1||!Number.isFinite(duration)||duration<.02||duration>30)return null;
-      for(const key of ['attackSec','releaseSec'])if(options[key]!=null&&(!Number.isFinite(options[key])||options[key]<0||options[key]>3))return null;
+      for(const key of /** @type {('attackSec' | 'releaseSec')[]} */ (['attackSec','releaseSec']))if(options[key]!=null&&(!Number.isFinite(options[key])||options[key]<0||options[key]>3))return null;
       if (plans.get(prepared.plan.key) !== prepared) {if(typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled)__XenAudioProbe.record('nodal-player',options.admissionLane??'nodal','plan-evicted',startSec,traceId);return null;}
       // G5: a repeated Hold pulse owns the SAME admitted physical voice/ticket.
       // Dynamic Hold is deliberately DSP; it is not the fixed-note PCM cache.
       const holdKey=typeof options.nodalHoldKeyId==='string'&&options.nodalHoldKeyId
         ?String(options.routeLane??options.admissionLane)+':'+options.nodalHoldKeyId:null;
-      const holdEpoch=Number.isFinite(options.nodalHoldGestureEpochMs)?options.nodalHoldGestureEpochMs:0;
+      const holdEpoch=Number.isFinite(options.nodalHoldGestureEpochMs)?/** @type {number} */ (options.nodalHoldGestureEpochMs):0;
       const holdCandidate=holdKey?holdPcmCandidate(prepared,instrument,options,frequency,velocity,gain):null;
       prioritizeHoldAttack(holdCandidate);
       const holdTemplate=holdCandidate?holdPcmEntries.get(holdCandidate.key):null;
@@ -692,7 +765,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       const oldHold=holdKey?holdHandles.get(holdKey):null;
       if(holdKey&&(terminalHoldEpochs.get(holdKey)??-Infinity)>=holdEpoch)return null;
       if(oldHold&&oldHold.epoch===holdEpoch&&oldHold.planId===prepared.id&&active.has(oldHold.id)){
-        const record=active.get(oldHold.id);
+        const record=/** @type {import('../ts/nodal/player').ActiveNote} */ (active.get(oldHold.id));
         if(record.holdPcmEntry&&!holdTemplate&&record.holdPcmEntry.frequency!==frequency){
           // Never reuse the wrong PCM pitch. Retire first, then pass through
           // normal DSP admission; this is an intentionally bounded cold miss.
@@ -751,7 +824,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         }
       }
       const ticket = admissionGate.tryAcquire(active.size,activeCost,admissionCost,options.admissionLane);
-      if (!ticket) {const reason=admissionGate.reason==='global-ticket'&&capacityRejected?'context-dsp-budget':admissionGate.reason;
+      if (!ticket) {const reason=/** @type {string} */ (admissionGate.reason==='global-ticket'&&capacityRejected?'context-dsp-budget':admissionGate.reason);
         if(globalThis.__XenNodalPcmCostLab?.stats){const stats=globalThis.__XenNodalPcmCostLab.stats;
           if(pcmCostMode==='pcm-aware')stats.pcmAwareRejected++;else if(useG2)stats.pcmLegacyRejected++;else stats.dspRejected++;}
         if(admissionGate.reason==='dsp-budget')try{node.port.postMessage({type:'reclaim-pressure',cost:admissionCost});}catch{}
@@ -759,7 +832,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       const id = 'voice-' + (++sequence); active.set(id, {ticket, lane:options.admissionLane??'nodal', traceId:traceId??null,startSec,planId: prepared.id, cost: admissionCost, natural:prepared.plan.kernelVersion==='coupled-modal-v2'&&prepared.plan.tailSec>0, gateEnd:options.held===true?Infinity:startSec+(options.durationSec??instrument.articulation.durationSec), releasing:false}); activeCost += admissionCost;
       // Count final Worklet-confirmed admissions, not merely submitted host tickets.
       // A lease is tied to the same existing voice ticket, never a parallel owner.
-      const activeRecord=active.get(id);
+      const activeRecord=/** @type {import('../ts/nodal/player').ActiveNote} */ (active.get(id));
       activeRecord.pcmCostMode=pcmCostMode;activeRecord.pcmAdmissionSavings=prepared.plan.cost-admissionCost;
       if(holdTemplate){activeRecord.holdPcmEntry=holdTemplate;holdTemplate.uses++;holdTemplate.touched=Date.now();holdPcmStats.hits++;}
       activeRecord.g2Chosen=useG2;
@@ -768,7 +841,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         else if(g2Mode==='dsp')activeRecord.g2Bypassed=true;
         else{
           activeRecord.g2Missed=true;
-          if(g2Mode==='auto'&&!wantsG3)activeRecord.g2Candidate={key:g2Key,planKey:prepared.plan.key,planId:prepared.id,
+          if(g2Mode==='auto'&&!wantsG3)activeRecord.g2Candidate={key:/** @type {string} */ (g2Key),planKey:prepared.plan.key,planId:prepared.id,
             plan:prepared.plan,frequency,options:{frequency,velocity,gain,durationSec:duration,seed:options.seed}};
         }
       }
@@ -782,7 +855,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
           const timer=setTimeout(()=>{
             if(g3Pending?.token===token){g3CancelPending();g3RecordError('Capture timeout');}
           },6000);
-          g3Pending={token,timer,planId:prepared.id,planKey:prepared.plan.key,key:g2Key,frequency};
+          g3Pending={token,timer,planId:prepared.id,planKey:prepared.plan.key,key:/** @type {string} */ (g2Key),frequency};
           try{
             const left=new Float32Array(frames),right=new Float32Array(frames);
             node.port.postMessage({type:'pcm-g3-arm',token,planId:prepared.id,left,right},[left.buffer,right.buffer]);
@@ -790,7 +863,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
           }catch(e){g3CancelPending();g3RecordError(e?.message||e);}
         }
       }
-      let started = null;
+      let /** @type {Promise<void> | null} */ started = null;
       if (options.confirmStart === true) {
         started = new Promise((resolve, reject) => {
           const timer = setTimeout(() => { confirmStart(id, new Error('Nodal: audio worklet did not confirm note start')); dispose(); }, 1200);
@@ -799,19 +872,19 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         // Other callers may release the note before awaiting acknowledgement.
         started.catch(() => {});
       }
-      try { node.port.postMessage({type: 'note', id, planId: prepared.id, startSec, firstHit: options.firstHit === true, pcmPocId:usePcm?pcmPoc.id:null,pcmG2Id:useG2?g2Entry.id:null,pcmHoldId:holdTemplate?.id??null,pcmAdmissionPolicy:pcmCostMode,pcmG2Candidate:g2Requested&&!useG2,pcmG3CaptureToken:g3Token,lane:options.admissionLane,routeLane:options.routeLane,mixLane:options.mixLane,agentIndex:options.agentIndex, holdEpoch:holdKey?holdEpoch:null,holdClock:options.nodalHoldClock,options: {frequency, velocity, gain,
+      try { node.port.postMessage({type: 'note', id, planId: prepared.id, startSec, firstHit: options.firstHit === true, pcmPocId:usePcm?/** @type {{ id: number }} */ (pcmPoc).id:null,pcmG2Id:useG2?g2Entry.id:null,pcmHoldId:holdTemplate?.id??null,pcmAdmissionPolicy:pcmCostMode,pcmG2Candidate:g2Requested&&!useG2,pcmG3CaptureToken:g3Token,lane:options.admissionLane,routeLane:options.routeLane,mixLane:options.mixLane,agentIndex:options.agentIndex, holdEpoch:holdKey?holdEpoch:null,holdClock:options.nodalHoldClock,options: {frequency, velocity, gain,
         durationSec:duration, held: options.held === true, seed: options.seed ?? instrument.seed,
         nodalHoldIntervalMs: options.nodalHoldIntervalMs,
         volumeCurve: options.volumeCurve, pitchCurve: options.pitchCurve, attackSec: options.attackSec, releaseSec: options.releaseSec,
         nodalTimbreEnabled:options.nodalTimbreEnabled===true&&!!holdKey,
-        nodalTimbreX:Number.isFinite(options.nodalTimbreX)?Math.max(0,Math.min(1,options.nodalTimbreX)):.5}}); }
+        nodalTimbreX:Number.isFinite(options.nodalTimbreX)?Math.max(0,Math.min(1,/** @type {number} */ (options.nodalTimbreX))):.5}}); }
       catch (error) { if(typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled)__XenAudioProbe.record('nodal-player',options.admissionLane??'nodal','submit-error',startSec,traceId,{voiceId:id,programId:prepared.id});confirmStart(id, error);if(g3Token)g3CancelPending();if(activeRecord.g2Entry)activeRecord.g2Entry.uses=Math.max(0,activeRecord.g2Entry.uses-1);
         release(id); throw error; }
       if(options.nodalHoldClock)activeRecord.lastClockControl=rememberClockControl(options.nodalHoldClock,options,
         frequency,velocity,gain,duration,options.seed??instrument.seed,holdTemplate?.id??null);
       counters.submitted++;
       if(typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled)__XenAudioProbe.record('nodal-player',options.admissionLane??'nodal','submitted',startSec,traceId,{voiceId:id,programId:prepared.id});
-      const holdVoice=Object.freeze({id,isHoldClock:!!options.nodalHoldClock, backend:usePcm||useG2||holdTemplate?'pcm':'dsp', runtimeBackend:()=>{const r=active.get(id);return r?(r.holdPcmEntry?'hold-pcm':r.g2Entry?'g2-pcm':usePcm?'poc-pcm':'live-dsp'):null;}, started, noteOff: () => { const record=active.get(id);if(record&&!record.cutRequested){if(record.holdPcmEntry||(!usePcm&&!useG2)){record.releasing=true;node.port.postMessage({type: 'release', id});}if(holdKey&&holdHandles.get(holdKey)?.id===id){endHoldGesture(options.routeLane??options.admissionLane,options.nodalHoldKeyId,holdEpoch);holdHandles.delete(holdKey);}} },
+      const holdVoice=Object.freeze({id,isHoldClock:!!options.nodalHoldClock, backend:usePcm||useG2||holdTemplate?'pcm':'dsp', runtimeBackend:()=>{const r=active.get(id);return r?(r.holdPcmEntry?'hold-pcm':r.g2Entry?'g2-pcm':usePcm?'poc-pcm':'live-dsp'):null;}, started, noteOff: () => { const record=active.get(id);if(record&&!record.cutRequested){if(record.holdPcmEntry||(!usePcm&&!useG2)){record.releasing=true;node.port.postMessage({type: 'release', id});}if(holdKey&&holdHandles.get(holdKey)?.id===id){endHoldGesture(/** @type {string} */ (options.routeLane??options.admissionLane),/** @type {string} */ (options.nodalHoldKeyId),holdEpoch);holdHandles.delete(holdKey);}} },
         cut:()=>{const record=active.get(id);if(!record||record.cutRequested)return false;record.cutRequested=true;if(holdKey&&holdHandles.get(holdKey)?.id===id)holdHandles.delete(holdKey);node.port.postMessage({type:'cut',id});return true;},
         setFrequency: hz => { if (usePcm||useG2||!!active.get(id)?.holdPcmEntry||!active.has(id) || !Number.isFinite(hz) || hz < 5 || hz > 12000) return false; node.port.postMessage({type: 'frequency', id, frequency: hz}); return true; },
         setTimbreX:x=>{if(!holdKey||!active.has(id)||!Number.isFinite(x)||options.nodalTimbreEnabled!==true)return false;
@@ -822,16 +895,16 @@ function createNodalLiveRuntime({model, kernelFactory}) {
     // At most one frequency job per preset is in flight. When moving roots
     // change faster than worker throughput, keep only the latest snapshot;
     // no stale coefficients or catch-up stream may reach the AudioWorklet.
-    function dispatchFrequencyJob(record){
-      const state=record.frequencyState;
+    function dispatchFrequencyJob(/** @type {import('../ts/nodal/player').PreparedPlan} */ record){
+      const state=/** @type {import('../ts/nodal/player').FrequencyState} */ (record.frequencyState);
       if(disposed||state.inflight||state.timer!==null||!state.latest||state.failedGeneration===state.generation||plans.get(record.plan.key)!==record)return;
       const current=state.latest.filter(hz=>!state.installed.has(hz)).slice(0,8),generation=state.generation;
       if(!current.length)return;
       state.inflight=true;
-      /** @type {NonNullable<typeof background>} */ (background).prepareFrequencies(record.workerPlanId,current,context.sampleRate).then(prepared=>{
+      /** @type {NonNullable<typeof background>} */ (background).prepareFrequencies(/** @type {number} */ (record.workerPlanId),current,context.sampleRate).then(prepared=>{
         if(!disposed&&state.generation===generation&&plans.get(record.plan.key)===record){
           node.port.postMessage({type:'pitches',id:record.id,prepared});
-          for(const hz of current){state.installed.delete(hz);state.installed.set(hz,true);if(state.installed.size>64)state.installed.delete(state.installed.keys().next().value);}
+          for(const hz of current){state.installed.delete(hz);state.installed.set(hz,true);if(state.installed.size>64)state.installed.delete(/** @type {number} */ (state.installed.keys().next().value));}
         }
       }).catch(()=>{
         // Do not run a synchronous main-thread fallback on worker failure.
@@ -845,12 +918,12 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         }
       });
     }
-    function prepareFrequencies(instrument,frequencies,family='particle'){
+    function prepareFrequencies(/** @type {Xen.NodalInstrument} */ instrument,/** @type {number[]} */ frequencies,family='particle'){
       const record=preparedReferences.get(instrument);
       if(disposed||!record?.ready||plans.get(record.plan.key)!==record||!Array.isArray(frequencies)||frequencies.length>32||!['wave','particle'].includes(family))return false;
       // Preserve both current families when they share a timbre.
       const families=record.frequencyFamilies??(record.frequencyFamilies=new Map());families.set(family,frequencies.slice());
-      const combined=new Set();for(const values of families.values())for(const hz of values)combined.add(hz);
+      const /** @type {Set<number>} */ combined=new Set();for(const values of families.values())for(const hz of values)combined.add(hz);
       // Promote imminent exact Hz within the existing grid job. No second
       // coefficient calculation/packet is needed for frequencies it covers.
       record.gridPreparation?.prioritize?.([...combined]);
@@ -874,7 +947,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       }
       return true;
     }
-    function prepareGridFrequencies(instrument,frequencies){
+    function prepareGridFrequencies(/** @type {Xen.NodalInstrument} */ instrument,/** @type {number[]} */ frequencies){
       const record=preparedReferences.get(instrument);
       if(disposed||!record?.ready||plans.get(record.plan.key)!==record||!Array.isArray(frequencies)||frequencies.length>2048||frequencies.some(hz=>!Number.isFinite(hz)||hz<5||hz>12000)||!control)return false;
       if(!record.gridPreparation)record.gridPreparation=createInstrumentPitchPreparation({
@@ -884,7 +957,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         prepare:batch=>{
           if(background){
             if(typeof background.prepareGridFrequencies!=='function')throw new Error('Nodal grid worker adapter unavailable');
-            return background.prepareGridFrequencies(record.workerPlanId,batch,context.sampleRate);
+            return background.prepareGridFrequencies(/** @type {number} */ (record.workerPlanId),batch,context.sampleRate);
           }
           return control.preparePacket(record.plan,batch,context.sampleRate,false,'grid');
         },
@@ -893,21 +966,21 @@ function createNodalLiveRuntime({model, kernelFactory}) {
           node.port.postMessage({type:'pitches',id:record.id,prepared});return true;
         }
       });
-      return record.gridPreparation.update(frequencies);
+      return /** @type {import('../ts/nodal/preparation').PitchPreparation} */ (record.gridPreparation).update(frequencies);
     }
-    function route(lane,main,aux=[]){
-      if(disposed||!laneRoutes||!main)return false;main=typeof __XenLoopRec!=='undefined'?__XenLoopRec.route(context,lane,main):main;const index=lane==='particle'?1:lane==='keyboard'&&laneRoutes.length>2?2:0,owned=laneRoutes[index];
+    function route(/** @type {string} */ lane,/** @type {AudioNode} */ main,/** @type {(AudioNode | null | undefined)[]} */ aux=[]){
+      if(disposed||!laneRoutes||!main)return false;main=typeof __XenLoopRec!=='undefined'?__XenLoopRec.route(context,lane,/** @type {GainNode} */ (main)):main;const index=lane==='particle'?1:lane==='keyboard'&&laneRoutes.length>2?2:0,owned=laneRoutes[index];
       // NODAL-ROUTE-WITNESS02: record requests separately from real graph edits.
       const audit=typeof routeWitness!=='undefined'?routeWitness:null;
       if(audit)audit.requests++;
       let same=owned.has(main);for(const target of aux)if(target&&!owned.has(target))same=false;for(const target of owned)if(target!==main&&!aux.includes(target))same=false;
       if(same){if(audit)audit.noops++;return true;}
-      const next=new Set([main,...aux].filter(Boolean));
+      const next=new Set(/** @type {AudioNode[]} */ ([main,...aux].filter(Boolean)));
       const before=audit?[...owned].map(routeWitnessId):[],after=audit?[...next].map(routeWitnessId):[];
       const physicalMainChanged=owned.size>0&&!owned.has(main);
       if(audit){audit.changes++;if(physicalMainChanged)audit.mainChanges++;
         else if(owned.size>0)audit.auxOnlyChanges++;}
-      const laneStats=audit?(audit.byLane[lane]??(audit.byLane[lane]={changes:0,connects:0,disconnects:0})):null;
+      const laneStats=/** @type {{ changes: number, connects: number, disconnects: number }} */ (audit?(audit.byLane[lane]??(audit.byLane[lane]={changes:0,connects:0,disconnects:0})):null);
       if(laneStats)laneStats.changes++;
       // Original connection algorithm retained byte-for-byte in its DSP effects.
       for(const target of owned)try{node.disconnect(target,index,0);if(audit){audit.disconnects++;laneStats.disconnects++;}}catch{if(audit)audit.disconnectErrors++;}
@@ -919,7 +992,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
     }
     // Reuse the existing admitted-voice ledger; no second per-note registry.
     // Physical tickets remain held until the consumer confirms each cut.
-    function stopLane(lane){
+    function stopLane(/** @type {string} */ lane){
       if(disposed||!['particle','wave'].includes(lane))return 0;
       let count=0;for(const [id,record]of active){if(record.lane!==lane||record.cutRequested)continue;
         record.cutRequested=true;node.port.postMessage({type:'cut',id});count++;}
@@ -943,15 +1016,16 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       pcmPoc=null;pocSequence++;if(pocWorker)pocWorker.terminate();pocWorker=null;if(pocPending){const p=pocPending;pocPending=null;clearTimeout(p.timer);p.reject(new Error('PCM PoC disposed'));}readers.delete(requestDiagnostics);unregisterDiagnostic?.();if(diagnosticPending){clearTimeout(diagnosticPending.timer);diagnosticPending.resolve({status:'disposed'});diagnosticPending=null;}for(const record of plans.values()){record.gridPreparation?.dispose();if(record.frequencyState?.timer!=null)clearTimeout(record.frequencyState.timer);} background?.dispose();preparing.clear(); if(stageTimer!==null)clearTimeout(stageTimer);stageTimer=null;stageQueue.length=0;staged.clear();pins.clear();failAll();capacityOwner?.dispose(); node.port.postMessage({type: 'dispose'}); node.disconnect(); node.port.close(); context.removeEventListener('statechange', onState); }
     function onState() { if (context.state === 'closed') dispose(); }
     context.addEventListener('statechange', onState);
-    async function warmFrequencies(instrument,frequencies){
+    async function warmFrequencies(/** @type {Xen.NodalInstrument} */ instrument,/** @type {number[]} */ frequencies){
       if(!prepareGridFrequencies(instrument,frequencies))throw new Error('Invalid Nodal pitch preparation request');
-      const record=preparedReferences.get(instrument);await record.gridPreparation.whenReady();
+      const record=/** @type {import('../ts/nodal/player').PreparedPlan} */ (preparedReferences.get(instrument));await /** @type {import('../ts/nodal/preparation').PitchPreparation} */ (record.gridPreparation).whenReady();
       if(disposed||plans.get(record.plan.key)!==record)throw new Error('Nodal pitch preparation cancelled');
     }
+    /** @returns {import('../ts/nodal/player').PlayerSnapshot} */
     function snapshot(){return {outputLanes:laneRoutes?.length??1,preparedWorkloads:[...plans.values()].map(record=>({planId:record.id,...nodalPreparedWorkload(record.plan,context.sampleRate)})),readyPlans: plans.size, activeVoices: active.size, activeCost, maxCost,maxVoices,disposed,controlPrepared:!!control,separateLanes:!!laneRoutes,
       ...counters,rejectReasons:{...rejectReasons},routeWitness:{...routeWitness,
         byLane:Object.fromEntries(Object.entries(routeWitness.byLane).map(([lane,v])=>[lane,{...v}]))},sharedCapacity:capacity?.snapshot()??null,
-      gridPreparation:[...plans.values()].filter(record=>record.gridPreparation).map(record=>({planId:record.id,...record.gridPreparation.snapshot()}))};}
+      gridPreparation:[...plans.values()].filter(record=>record.gridPreparation).map(record=>({planId:record.id,.../** @type {import('../ts/nodal/preparation').PitchPreparation} */ (record.gridPreparation).snapshot()}))};}
     return Object.freeze({holdPcmStatus:()=>({...holdPcmStats,entries:holdPcmEntries.size,bytes:holdPcmBytes,
       queued:holdPcmQueue.length,hintQueued:holdPcmHints.length,busy:!!holdPcmBusy}),warmHoldPitches,preparePcmPoc,pcmPocStatus:()=>({enabled:pocEnabled,ready:!!pcmPoc,...(pcmPoc??{})}),
       pcmG2Status,pcmG2Available,pcmG2Clear,pcmG2Problems:()=>g2Problems.slice(),

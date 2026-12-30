@@ -1618,7 +1618,7 @@ function Ed(/** @type {Xen.LoopComposer} */ e, t, n) {
 function gQe(/** @type {Xen.LoopComposer} */ e, t, n) {
   return U$(e, Ed(e, t, n));
 }
-function mD(e, /** @type {Xen.LoopComposer} */ t) {
+function mD(/** @type {HTMLCanvasElement} */ e, /** @type {Xen.LoopComposer} */ t) {
   const n = Xa(t),
     r = Math.max(8, Math.min(n, Math.round(n / Math.max(1, t.zoom)))),
     a = Math.max(0, n - r),
@@ -1638,7 +1638,16 @@ function mD(e, /** @type {Xen.LoopComposer} */ t) {
     lineLayout: c
   };
 }
-function wx(e, t, n, /** @type {Xen.LoopComposer} */ r, a = {}) {
+/**
+ * What lies under the pointer; `t`, `n` are its place on the screen.
+ * @param {HTMLCanvasElement} e
+ * @param {number} t
+ * @param {number} n
+ * @param {Xen.LoopComposer} r
+ * @param {{ lockTrackEditing?: boolean, materialFragmentPrepActive?: boolean }} [a]
+ * @returns {import('../ts/melodic/composerGestures').GridPointer | null}
+ */
+function wx(e, t, n, r, a = {}) {
   const o = mD(e, r);
   if (!o) return null;
   const i = !!a.lockTrackEditing,

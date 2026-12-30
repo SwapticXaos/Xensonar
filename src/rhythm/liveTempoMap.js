@@ -6,7 +6,7 @@
 /**
  * @typedef {{ t0: number, b0: number, f: number, k: number, t1: number, b1: number, to: number, commit?: (bpm: number) => void }} TempoRampSegment
  * @typedef {{ to: number, beats: number, commit?: (bpm: number) => void }} PendingTempoRamp
- * @typedef {{ v: number, key: number | null, base: number | null, rate: number, segs: Array<Omit<TempoRampSegment, 'commit'>> }} TempoClockWarp
+ * @typedef {import('../ts/live/holdGesture').TempoWarp} TempoClockWarp
  */
 const __XenLiveTempo = (() => {
   /** @type {AudioContext | null} */
@@ -248,7 +248,7 @@ const __XenLiveTempo = (() => {
     if (!segments.length || !audioContext) return null;
     if (cachedClockWarp && cachedClockWarp.rate === rate) return cachedClockWarp;
     cachedClockWarp = {
-      v: version, key: followerBpm, base: baseBpm, rate,
+      v: version, key: /** @type {number} */ (followerBpm), base: /** @type {number} */ (baseBpm), rate,
       segs: segments.map(({ t0, b0, f, k, t1, b1, to }) => ({ t0, b0, f, k, t1, b1, to }))
     };
     return cachedClockWarp;

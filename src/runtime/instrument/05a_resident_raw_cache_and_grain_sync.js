@@ -5,6 +5,7 @@
 const Xj = 32 * 1024 * 1024;
 let LA = 0;
 const RS = () => ({ bytes: LA, limit: Xj });
+/** Takes memory from the budget; null = not enough left. @param {number} e bytes @returns {import('../../ts/live/residentVoices').MemoryLease | null} */
 function Yj(e) {
   if (!Number.isSafeInteger(e) || e < 1 || LA + e > Xj) return null;
   LA += e;
@@ -17,10 +18,10 @@ function Yj(e) {
 }
 const xne = "xensonar-raw-resident-v1",
   Jj = 4194304,
-  h2 = new WeakMap(),
-  su = new WeakMap(),
-  WP = new Set(),
-  Mne = [
+  /** @type {WeakMap<BaseAudioContext, Promise<any>>} */ h2 = new WeakMap(),
+  /** The worklet voice of each player. @type {WeakMap<object, a6>} */ su = new WeakMap(),
+  /** @type {Set<a6>} */ WP = new Set(),
+  /** @type {Exclude<keyof import('../../ts/live/residentVoices').LoopGrainProgram, 'tuning' | 'warp'>[]} */ Mne = [
     "mode",
     "transportAnchorSec",
     "desiredLoopDurationSec",
@@ -33,7 +34,7 @@ const xne = "xensonar-raw-resident-v1",
     "sessionAnchorHz",
     "smoothedRootHz"
   ],
-  wne = [
+  /** @type {(keyof import('../../ts/live/residentVoices').LoopGrainProgram['tuning'])[]} */ wne = [
     "grainWindowScale",
     "grainSpacingScale",
     "jitterScale",
@@ -47,29 +48,33 @@ const xne = "xensonar-raw-resident-v1",
   ];
 let Rne = 0,
   Cne = 0;
-const o4 = new WeakMap();
+const /** @type {WeakMap<AudioBuffer, number>} */ o4 = new WeakMap();
+/** The one that has a worker running. @type {a6 | null} */
 let M0 = null;
 const kne = () => ({ ...RS(), preparing: M0 !== null });
-function WF(/** @type {AudioBuffer} */ e, t) {
+/** Bytes it needs in the worklet. @param {AudioBuffer} e @param {boolean} t with LoopSampleMap */
+function WF(e, t) {
   return t ? pne(e.length, e.numberOfChannels, e.sampleRate) : e.length * e.numberOfChannels * 4;
 }
-/** @type {{ state: string; reason: string | null; session: number; asset: any; token: any }} */
+/** @type {import('../../ts/live/residentVoices').LoopResidentStatus} */
 let w0 = { state: "stopped", reason: null, session: 0, asset: null, token: null };
 const Pne = () => !0,
   Ine = 64,
-  BA = [];
+  /** @type {(import('../../ts/live/residentVoices').LoopResidentEvent & { seq: number; perfMs: number })[]} */ BA = [];
+/* The last attempt: reason, entry, mode, run. */
 let Ene = 0,
-  qP = null,
-  QP = null,
-  UP = null,
-  KP = null,
+  /** @type {string | null} */ qP = null,
+  /** @type {string | null} */ QP = null,
+  /** @type {import('../../ts/live/residentVoices').LoopGrainProgram['mode'] | null} */ UP = null,
+  /** @type {number | null} */ KP = null,
   Zj = 0,
   e6 = 0,
   t6 = 0,
   n6 = 0;
-function r6(e) {
+function r6(/** @type {import('../../ts/live/residentVoices').LoopResidentEvent} */ e) {
   (BA.push({ seq: ++Ene, perfMs: clockMs(), ...e }), BA.length > Ine && BA.shift());
 }
+/** @param {Pick<import('../../ts/live/residentVoices').LoopPreload, 'refs' | 'entryId' | 'mode' | 'buffer' | 'ctx'>} e @param {string} t reason */
 function kp(e, t) {
   const n = e.refs.tokenRef.current,
     r = t !== qP || e.entryId !== QP || e.mode !== UP || n !== KP;
@@ -110,11 +115,12 @@ const Tne = () => ({
   bankBudget: kne(),
   events: BA.map((e) => ({ ...e }))
 });
-function Lne(e) {
+function Lne(/** @type {AudioContext} */ e) {
   let t = h2.get(e);
   return (t || ((t = jF(e, fne, "Raw Resident")), h2.set(e, t), t.catch(() => h2.delete(e))), t);
 }
 class a6 {
+  /** @param {AudioContext} t @param {import('../../ts/live/residentVoices').LoopPreload['refs']} n @param {AudioBuffer} r @param {string} a id of the material @param {boolean} [o] with LoopSampleMap */
   constructor(t, n, r, a, o = !1) {
     if (
       ((this.ctx = t),
@@ -135,6 +141,7 @@ class a6 {
   session = ++Rne;
   token;
   asset;
+  /** @type {import('../../ts/live/residentVoices').LoopResidentState} */
   state = "preparing";
   /** @type {AudioWorkletNode | null} */
   node = null;
@@ -149,13 +156,16 @@ class a6 {
   sequence = 0;
   /** @type {number | null} */
   timeout = null;
-  /** @type {((value?: any) => void) | null} */
+  /** @type {((value: import('../../ts/live/residentVoices').LoopHandback | null) => void) | null} */
   drainResolve = null;
-  /** @type {any} */
+  /** @type {import('../../ts/live/residentVoices').LoopGrainProgram | null} */
   lastProgram = null;
   firstWindowSec = 0;
+  /** @type {string | null} */
   reason = null;
+  /** @type {AudioNode | null} */
   destination = null;
+  /** @param {import('../../ts/live/residentVoices').LoopResidentState} t @param {string | null} [n] reason */
   status(t, n = null) {
     ((this.state = t),
       (this.reason = n),
@@ -182,10 +192,11 @@ class a6 {
   clearTimeout() {
     (this.timeout !== null && clearTimeout(this.timeout), (this.timeout = null));
   }
+  /** Gives up when no answer comes. @param {string} t reason @param {number} [n] ms */
   watchdog(t, n = 1500) {
     (this.clearTimeout(), (this.timeout = setTimeout(() => this.fail(t), n)));
   }
-  send(t) {
+  send(/** @type {object} */ t) {
     this.node?.port.postMessage({
       ...t,
       session: this.session,
@@ -361,14 +372,15 @@ class a6 {
         : this.dispose();
     }
   }
-  validChannels(t) {
+  validChannels(/** @type {unknown} */ t) {
     return (
       Array.isArray(t) &&
       t.length === this.buffer.numberOfChannels &&
       t.every((n) => n instanceof Float32Array && n.length === this.buffer.length && TA(n))
     );
   }
-  submitBank(/** @type {Float32Array[]} */ t, n) {
+  /** @param {Float32Array[]} t @param {import('../../ts/live/residentVoices').LoopSampleMap | null} n */
+  submitBank(t, n) {
     const r = t.map((a) => a.buffer);
     (n &&
       r.push(
@@ -430,7 +442,7 @@ class a6 {
         this.send({ type: "arm", program: t, firstWindowSec: n, sequence: ++this.sequence }),
         !0);
   }
-  update(t) {
+  update(/** @type {import('../../ts/live/residentVoices').LoopGrainProgram} */ t) {
     if ((this.state !== "owned" && this.state !== "arming") || !this.current()) return;
     const n = this.lastProgram;
     (n &&
@@ -439,17 +451,18 @@ class a6 {
       __xenLiveTempoWarpSame(n.warp, t.warp)) ||
       ((this.lastProgram = t), this.send({ type: "state", program: t, sequence: ++this.sequence }));
   }
+  /** @returns {Promise<import('../../ts/live/residentVoices').LoopHandback | null>} */
   drain() {
     return this.state !== "owned" && this.state !== "arming"
       ? (this.dispose(), Promise.resolve(null))
       : (this.status("draining"),
-        new Promise((t) => {
+        new Promise((/** @type {(value: import('../../ts/live/residentVoices').LoopHandback | null) => void} */ t) => {
           ((this.drainResolve = t),
             this.watchdog("missing-drain-receipt"),
             this.send({ type: "drain" }));
         }));
   }
-  fail(t) {
+  fail(/** @type {string} */ t) {
     this.state === "stopped" || this.state === "fault" || (this.dispose(), this.status("fault", t));
   }
   dispose() {
@@ -484,6 +497,7 @@ class a6 {
     this.finishRelease();
   }
 }
+/** "supported" or the reason why not. @param {Pick<import('../../ts/live/residentVoices').LoopPreload, 'mode' | 'eligible' | 'ctx' | 'buffer'>} e */
 function o6(e) {
   const t = e.mode === "fragment";
   return e.eligible
@@ -504,7 +518,7 @@ function o6(e) {
       : "audio-worklet-unavailable"
     : "not-eligible";
 }
-function Bne(e) {
+function Bne(/** @type {import('../../ts/live/residentVoices').LoopPreload} */ e) {
   let t = su.get(e.refs);
   t && t.token !== e.refs.tokenRef.current && (su.delete(e.refs), t.dispose(), (t = void 0));
   const n = e.mode === "fragment",
@@ -525,9 +539,12 @@ function Bne(e) {
         ? (kp({ ...e, mode: e.mode }, "bank-budget-exceeded"), !1)
         : ((t = new a6(e.ctx, e.refs, e.buffer, e.entryId, n)), su.set(e.refs, t), !0);
 } /* LIVE-TEMPO-01: the RFL program carries the tempo-map warp; it is re-sent only when the map really changed (not every tick) */
+/** @param {import('../../ts/runtime/grainSyncAndDiagnostics').LiveTempoWarpLike | null | undefined} a @param {import('../../ts/runtime/grainSyncAndDiagnostics').LiveTempoWarpLike | null | undefined} b */
 function __xenLiveTempoWarpSame(a, b) {
   return __XenTs_grainSyncAndDiagnostics.isLiveTempoWarpSame(a, b);
 }
+/** Lets the worklet play the loop. `handled` = it does; otherwise the caller goes on at `resume`.
+    @param {import('../../ts/live/residentVoices').LoopWindowRequest} e @returns {Promise<{ handled: boolean; resume: import('../../ts/live/residentVoices').LoopHandback | null }>} */
 async function Nne(e) {
   let t = su.get(e.refs);
   t && t.token !== e.refs.tokenRef.current && (su.delete(e.refs), t.dispose(), (t = void 0));
@@ -572,6 +589,7 @@ async function Nne(e) {
 } // Optional waveform alignment for clients that continuously stretch source time.
 // The native RFL grain renderer remains shared; ordinary RFL plans are unchanged.
 /* TS-MOD-39: Grain alignment, streaming grain solver, rate policy, micro-cut safety & granular planner delegated to src/ts/runtime/grainSyncAndDiagnostics.ts */
+/** @param {AudioBuffer} buffer @param {number} desiredSec @param {number} referenceSec @param {number} maxStartSec @param {number} sourceSpanSec */
 function __xenAlignGrainSource(buffer, desiredSec, referenceSec, maxStartSec, sourceSpanSec) {
   return __XenTs_grainSyncAndDiagnostics.alignGrainSourcePosition(
     buffer,
@@ -582,14 +600,15 @@ function __xenAlignGrainSource(buffer, desiredSec, referenceSec, maxStartSec, so
   );
 }
 const $P = __XenTs_grainSyncAndDiagnostics.GRAIN_HANN_WINDOW_160;
-function One(e) {
+function One(/** @type {Parameters<typeof __XenTs_grainSyncAndDiagnostics.computeStreamingGrainGeometry>[0]} */ e) {
   return __XenTs_grainSyncAndDiagnostics.computeStreamingGrainGeometry(e);
 }
-function i6(e) {
+function i6(/** @type {import('../../ts/runtime/grainSyncAndDiagnostics').StreamingGrainPlanInput} */ e) {
   return __XenTs_grainSyncAndDiagnostics.createStreamingGrainPlan(e);
 }
-function _ne(/** @type {import('../../ts/runtime/grainSyncAndDiagnostics').StreamingGrainPlan} */ e, t, n, r) {
-  return __XenTs_grainSyncAndDiagnostics.solveStreamingGrainStep(e, t, n, r);
+/** @param {import('../../ts/runtime/grainSyncAndDiagnostics').StreamingGrainPlan} e @param {number} t number of the grain @param {import('../../ts/runtime/grainSyncAndDiagnostics').StreamingGrainStep} n is filled in @param {Parameters<typeof __XenTs_grainSyncAndDiagnostics.solveStreamingGrainStep>[3] | null} r finds a cut without a click */
+function _ne(e, t, n, r) {
+  return __XenTs_grainSyncAndDiagnostics.solveStreamingGrainStep(e, t, n, /** @type {Parameters<typeof __XenTs_grainSyncAndDiagnostics.solveStreamingGrainStep>[3]} */ (r));
 }
 function zne(e, t, /** @type {import('../../ts/runtime/grainSyncAndDiagnostics').StreamingGrainPlan} */ n, r, a, o, i) {
   return __XenTs_grainSyncAndDiagnostics.fillStreamingGrainEnvelope(e, t, n, r, a, o, i);
@@ -599,16 +618,18 @@ const s6 = __XenTs_grainSyncAndDiagnostics.GRAIN_HANN_WINDOW_160,
   QF = __XenTs_grainSyncAndDiagnostics.BOUNDED_MAX_RATE,
   jne = __XenTs_grainSyncAndDiagnostics.OPEN_MUSICAL_MIN_RATE,
   Gne = __XenTs_grainSyncAndDiagnostics.OPEN_MUSICAL_MAX_RATE;
+/** @param {number} e @param {import('../../ts/runtime/grainSyncAndDiagnostics').PlaybackRatePolicy} t */
 function jx(e, t) {
   return __XenTs_grainSyncAndDiagnostics.clampPlaybackRateByPolicy(e, t);
 }
-function UF(e) {
+function UF(/** @type {import('../../ts/runtime/grainSyncAndDiagnostics').ElasticPitchRateInput} */ e) {
   return __XenTs_grainSyncAndDiagnostics.resolveElasticPitchRate(e);
 }
+/** @param {AudioBuffer} e @param {number} t sample */
 function M1(e, t) {
   return __XenTs_grainSyncAndDiagnostics.sampleBufferMonoAt(e, t);
 }
-function Hne(e) {
+function Hne(/** @type {AudioBuffer} */ e) {
   return __XenTs_grainSyncAndDiagnostics.analyzeBufferMicroCutEnvelope(e);
 }
 function zd(e, t) {
@@ -620,21 +641,22 @@ function Vne(e, t, n, r) {
 function Wne(e, t, n, r) {
   return __XenTs_grainSyncAndDiagnostics.scoreMicroCutFineSample(e, t, n, r);
 }
-function KF(e) {
+function KF(/** @type {Parameters<typeof __XenTs_grainSyncAndDiagnostics.findSafeMicroCutSec>[0]} */ e) {
   return __XenTs_grainSyncAndDiagnostics.findSafeMicroCutSec(e);
 }
-function qne(e) {
+function qne(/** @type {Parameters<typeof __XenTs_grainSyncAndDiagnostics.applySourceStartGuardSec>[0]} */ e) {
   return __XenTs_grainSyncAndDiagnostics.applySourceStartGuardSec(e);
 }
 function l6(e, t, n, r, a = "bounded") {
   return __XenTs_grainSyncAndDiagnostics.computeGranularGeometry(e, t, n, r, a);
 }
-function XP(e) {
+function XP(/** @type {import('../../ts/runtime/grainSyncAndDiagnostics').GranularSequencePlanInput} */ e) {
   return __XenTs_grainSyncAndDiagnostics.planGranularSequence(e);
 } /* P9-C3: a fallback plan can outlive its lead while awaiting a native owner.
    Drop past grains at the final audio boundary; never fold them onto now.
    Equality remains valid for offline rendering and immediate zero-time attacks. */
-function c6(/** @type {Xen.SoundRequest} */ e) {
+/** Starts the grains of a plan as nodes. @param {Xen.SoundRequest & { buffer: AudioBuffer; plan: Pick<import('../../ts/runtime/grainSyncAndDiagnostics').GranularSequencePlan, 'safeRate' | 'grains'> & { lateSkippedGrains?: number }; noteEnd: number }} e */
+function c6(e) {
   const { ctx: t, destination: n, buffer: r, plan: a, noteEnd: o } = e;
   if (t.state === "closed") return;
   let i = 0,
@@ -669,6 +691,7 @@ function c6(/** @type {Xen.SoundRequest} */ e) {
       (a.lateSkippedGrains ?? 0) + late > 0 &&
       ea(e.pressureSource, "late-grain-dropped", (a.lateSkippedGrains ?? 0) + late));
 }
+/** Plans and starts them. @param {Omit<import('../../ts/runtime/grainSyncAndDiagnostics').GranularSequencePlanInput, 'currentTime'> & Xen.SoundRequest & { buffer: AudioBuffer }} e */
 function Qne(e) {
   const t = XP({
     buffer: e.buffer,
@@ -694,10 +717,12 @@ function Qne(e) {
     pressureSource: e.pressureSource
   });
 }
+/** @param {ArrayLike<number>} e @param {number} t 0…1 */
 function Une(e, t) {
   return __XenTs_grainSyncAndDiagnostics.sampleCurveLinear(e, t);
 }
-function u6(/** @type {import('../../ts/runtime/localFieldCurves').LocalFieldState} */ e, t, n) {
+/** @param {import('../../ts/runtime/localFieldCurves').LocalFieldState} e @param {number} t 0…1 @param {ArrayLike<number>} n */
+function u6(e, t, n) {
   return __XenTs_grainSyncAndDiagnostics.sampleLocalFieldCurveClamped(e, t, n);
 }
 function Kne(/** @type {Xen.SoundRequest} */ e) {
@@ -749,10 +774,11 @@ function Kne(/** @type {Xen.SoundRequest} */ e) {
     (G.start(E, _, W), G.stop(Math.min(o + 0.03, E + N + 0.02)), f?.(G), f?.(j));
   }
 }
-function $F(/** @type {GainNode} */ e, t, n, r, a) {
-  const o = t
+/** Writes the drawn fades into the gain. @param {GainNode} e @param {any[]} t fields as stored @param {number} n start @param {number} r duration @param {number} a end */
+function $F(e, t, n, r, a) {
+  const o = /** @type {import('../../ts/runtime/localFieldCurves').LocalFieldState[]} */ (t
     .map((f) => (f ? $p(Zr(f), "dynamic-fade") : null))
-    .filter((f) => !!f && f.enabled && !f.bypassed);
+    .filter((f) => !!f && f.enabled && !f.bypassed));
   if (!o.length) return;
   const i = Math.max(0.01, r),
     s = 128,
@@ -773,18 +799,21 @@ function $F(/** @type {GainNode} */ e, t, n, r, a) {
     e.gain.setValueAtTime(p, n + r),
     e.gain.setValueAtTime(p, a));
 }
+/** @param {ArrayLike<number>} e @param {number} t 0…1 */
 function d6(e, t) {
   return __XenTs_grainSyncAndDiagnostics.sampleCurveUnitLinear(e, t);
 }
-function m6(/** @type {import('../../ts/runtime/localFieldCurves').LocalFieldState} */ e, t, n) {
+/** @param {import('../../ts/runtime/localFieldCurves').LocalFieldState} e @param {ArrayLike<number>} t @param {number} n 0…1 */
+function m6(e, t, n) {
   return __XenTs_grainSyncAndDiagnostics.sampleLocalFieldCurveMasked(e, t, n);
 }
+/** null = off or not there. @param {any} e field as stored @param {import('../../ts/runtime/localFieldCurves').LocalFieldInterpreterKind} t */
 function Aw(e, t) {
   if (!e) return null;
   const n = $p(Zr(e), t);
   return n.enabled && !n.bypassed ? n : null;
 }
-function XF(e, t = 96) {
+function XF(/** @type {any} */ e, t = 96) {
   const n = Aw(e, "pitch-elastic");
   if (!n) return null;
   const r = gc(n, Math.max(32, t)).resolved,
@@ -795,7 +824,8 @@ function XF(e, t = 96) {
   }
   return a;
 }
-function $ne(/** @type {AudioParam} */ e, t, n, r) {
+/** Writes the drawn pitch into a detune. @param {AudioParam} e @param {any} t field as stored @param {number} n start @param {number} r duration */
+function $ne(e, t, n, r) {
   if (!e || r <= 0.01) return;
   const a = XF(t, 96);
   if (!a || a.length < 2) return;
@@ -809,11 +839,12 @@ function $ne(/** @type {AudioParam} */ e, t, n, r) {
     e.setValueAtTime(o[0] ?? 0, n);
   }
 }
+/** @param {any} e @param {import('../../ts/runtime/localFieldCurves').LocalFieldInterpreterKind} t */
 function Xne(e, t) {
   const n = Aw(e, t);
   return n ? [n] : [];
 }
-function Yne(e) {
+function Yne(/** @type {any[]} */ e) {
   return e
     .map((t) => Aw(t, "dynamic-fade"))
     .filter((t) => !!t)
@@ -823,6 +854,7 @@ function Yne(e) {
       curve: gc(t, 96).resolved
     }));
 }
+/** Gain of all fades at one position. @param {{ start: number; end: number; curve: ArrayLike<number> }[]} e @param {number} t 0…1 */
 function Jne(e, t) {
   const n = clampNum(t, 0, 1);
   let r = 1;
@@ -835,6 +867,7 @@ function Jne(e, t) {
   }
   return r;
 }
+/** Drawn value by position. @param {any} e @param {import('../../ts/runtime/localFieldCurves').LocalFieldInterpreterKind} t @returns {(position: number) => number} */
 function w1(e, t) {
   const n = Aw(e, t);
   if (!n) return (a) => 0;
@@ -899,7 +932,8 @@ const ore = `var B=Object.defineProperty;var w=(t,s,n)=>s in t?B(t,s,{enumerable
     sentFrame: 18,
     coefficients: 20
   };
-function mre(/** @type {Float64Array} */ e, t, n, r) {
+/** Coefficients of a filter. @param {Float64Array} e @param {number} t offset @param {import('../../ts/live/residentVoices').VoiceFilter} n @param {number} r sample rate */
+function mre(e, t, n, r) {
   const a = Math.min(r * 0.5, Math.max(0, n.frequency));
   if (a === 0 || a === r * 0.5) {
     const d = n.type === "lowpass" ? a > 0 : n.type === "highpass" ? a === 0 : !1;
@@ -918,6 +952,7 @@ function mre(/** @type {Float64Array} */ e, t, n, r) {
     (e[t + 3] = (-2 * i) / l),
     (e[t + 4] = (1 - s) / l));
 }
+/** Which wave table; -1 = none. @param {OscillatorType} e @param {number} t Hz @param {number} n sample rate */
 function pre(e, t, n) {
   if (e === "sine") return 0;
   const r = e === "square" ? 0 : e === "sawtooth" ? 1 : e === "triangle" ? 2 : -1;
@@ -925,7 +960,8 @@ function pre(e, t, n) {
   const a = Math.min(YP, Math.max(1, Math.floor((n * 0.5) / t)));
   return Gx * (1 + r * YP + a - 1);
 }
-function hre(/** @type {Float64Array} */ e, t, n, r, a, o) {
+/** Writes a voice into the record the worklet reads. @param {Float64Array} e @param {number} t id @param {number} n routes @param {import('../../ts/live/residentVoices').ParticleVoice} r @param {number} a sample rate @param {number} o now */
+function hre(e, t, n, r, a, o) {
   e.fill(0);
   const i = r.envelope;
   ((e[Nt.version] = 1),
@@ -988,10 +1024,10 @@ function gre(/** @type {Float64Array} */ e) {
     e[Nt.cost] === e[Nt.filters]
   );
 }
-const Mp = new WeakMap(),
-  g2 = new WeakMap(),
-  JP = new Set(),
-  NA = [];
+const /** @type {WeakMap<BaseAudioContext, Are>} */ Mp = new WeakMap(),
+  /** @type {WeakMap<BaseAudioContext, Promise<any>>} */ g2 = new WeakMap(),
+  /** @type {Set<Are>} */ JP = new Set(),
+  /** What became of the last ones, for diagnosis. @type {object[]} */ NA = [];
 let bre = 0;
 const yre = () => !0,
   Sre = () => ({
@@ -1025,7 +1061,8 @@ function vre(/** @type {BaseAudioContext} */ e) {
   );
 }
 class Are {
-  constructor(/** @type {BaseAudioContext} */ t, n) {
+  /** @param {BaseAudioContext} t @param {import('../../ts/live/residentVoices').MemoryLease} n */
+  constructor(t, n) {
     ((this.ctx = t),
       (this.credit = n),
       JP.add(this),
@@ -1033,6 +1070,7 @@ class Are {
       this.prepare());
   }
   session = ++bre;
+  /** @type {'preparing' | 'ready' | 'stopped' | 'fault'} */
   state = "preparing";
   /** @type {string | null} */
   reason = null;
@@ -1041,10 +1079,11 @@ class Are {
   lastError = null;
   workerTransport = "blob-classic";
   workerStage = "not-started";
-  /** @type {{ kind: any; message: string | null; filename: any; line: number | null; column: number | null; } | null} */
+  /** @type {import('../../ts/live/residentVoices').WorkerFailure | null} */
   workerError = null;
   /** @type {AudioWorkletNode | null} */
   node = null;
+  /** @type {Map<number, import('../../ts/live/residentVoices').VoiceClaim>} */
   claims = new Map();
   /** @type {({ destination: AudioNode; refs: number } | null)[]} */
   routes = Array.from({ length: DA }, () => null);
@@ -1057,12 +1096,14 @@ class Are {
   command = 0;
   /** @type {Worker | null} */
   worker = null;
+  /** @type {string | null} */
   workerUrl = null;
   /** @type {number | null} */
   timer = null;
   bankSubmitted = !1;
   releasing = !1;
   released = !1;
+  /** Records on their way to the worklet, and until when they must be read (Date.now()). @type {Map<number, number>} */
   pendingBuffers = new Map();
   onContextState = () => {
     this.ctx.state === "closed" && (this.dispose(), this.finishRelease());
@@ -1070,13 +1111,13 @@ class Are {
   clearTimer() {
     (this.timer !== null && clearTimeout(this.timer), (this.timer = null));
   }
-  watch(t, n = 1e4) {
+  watch(/** @type {string} */ t, n = 1e4) {
     (this.clearTimer(), (this.timer = setTimeout(() => this.fail(t), n)));
   }
-  send(t, n = []) {
+  send(/** @type {object} */ t, /** @type {Transferable[]} */ n = []) {
     /** @type {AudioWorkletNode} */ (this.node).port.postMessage({ ...t, session: this.session }, n);
   }
-  finishClaim(t) {
+  finishClaim(/** @type {number} */ t) {
     const n = this.claims.get(t);
     if (n) {
       (this.claims.delete(t), (this.cost -= n.cost));
@@ -1108,7 +1149,7 @@ class Are {
         n || r ? this.fail("missing-voice-receipt") : this.watchClaims();
       }, t));
   }
-  receive(t) {
+  receive(/** @type {any} */ t) {
     if (!(!t || t.session !== this.session)) {
       if (t.type === "released" && this.releasing) {
         ((this.bankSubmitted = !1), this.finishRelease());
@@ -1181,6 +1222,7 @@ class Are {
         this.fail(`particle-${this.preparePhase}-error`));
     }
   }
+  /** @param {string} t @param {string} n @param {ErrorEvent} [r] */
   recordWorkerError(t, n, r) {
     ((this.lastError = n.slice(0, 600)),
       (this.workerError = {
@@ -1200,6 +1242,7 @@ class Are {
       (this.worker = null)),
       this.workerUrl !== null && (URL.revokeObjectURL(this.workerUrl), (this.workerUrl = null)));
   }
+  /** @param {number} t number of filters @returns {import('../../ts/live/residentVoices').VoiceTicket | null} */
   reserve(t) {
     if (this.state !== "ready" || this.ctx.state === "closed") return null;
     if (!Number.isInteger(t) || t < 1 || t > 3) return (this.rejected++, null);
@@ -1221,17 +1264,17 @@ class Are {
       { id: r, bridge: this, buffer: n, cost: t }
     );
   }
-  cancel(t) {
+  cancel(/** @type {import('../../ts/live/residentVoices').VoiceTicket} */ t) {
     this.claims.has(t.id) &&
       (this.finishClaim(t.id),
       t.buffer.byteLength === f2 && this.buffers.push(t.buffer),
       this.watchClaims());
   }
-  cut(t) {
+  cut(/** @type {number} */ t) {
     if (this.state === "ready" && Number.isSafeInteger(t) && t > 0 && this.claims.has(t))
       this.send({ type: "cut", id: t });
   }
-  routeMask(t) {
+  routeMask(/** @type {AudioNode[]} */ t) {
     let n = 0;
     for (const r of t) {
       let a = this.routes.findIndex((i) => i?.destination === r);
@@ -1250,6 +1293,7 @@ class Are {
     }
     return n;
   }
+  /** @param {import('../../ts/live/residentVoices').VoiceTicket} t @param {import('../../ts/live/residentVoices').ParticleVoice} n @param {AudioNode[]} r @param {() => void} a called when the voice has ended @returns {boolean} */
   submit(t, n, r, a) {
     const o = this.claims.get(t.id);
     if (!o || this.state !== "ready") return (this.cancel(t), a(), !1);
@@ -1306,7 +1350,7 @@ class Are {
       NA.length > 8 && NA.shift(),
       this.node && ((this.node.port.onmessage = null), this.node.port.close(), (this.node = null)));
   }
-  fail(t) {
+  fail(/** @type {string} */ t) {
     this.state === "fault" ||
       this.state === "stopped" ||
       ((this.reason = t), (this.state = "fault"), this.dispose(!0));
@@ -1339,21 +1383,23 @@ function f6(/** @type {BaseAudioContext} */ e) {
     e.sampleRate > 192e3
   )
     return !1;
-  if (Mp.has(e) && Mp.get(e).state !== "stopped")
-    return Mp.get(e).state === "preparing" || Mp.get(e).state === "ready";
+  if (Mp.has(e) && /** @type {Are} */ (Mp.get(e)).state !== "stopped")
+    return /** @type {Are} */ (Mp.get(e)).state === "preparing" || /** @type {Are} */ (Mp.get(e)).state === "ready";
   const t = Yj(p6 + dre);
   if (!t) return !1;
   const n = new Are(e, t);
   return (Mp.set(e, n), !0);
 }
+/** A place for a particle tone in the worklet. @param {BaseAudioContext} e @param {OscillatorType} t @param {number} n Hz @param {number} r number of filters */
 function g6(e, t, n, r) {
   if (t === "custom" || !Number.isFinite(n) || n <= 0 || n >= e.sampleRate * 0.5) return;
   f6(e);
   const a = Mp.get(e);
   if (!(!a || a.state !== "ready")) return a.reserve(r);
 }
-const xre = (e) => Mp.get(e)?.dispose(),
-  OA = new Map();
+const xre = (/** @type {BaseAudioContext} */ e) => Mp.get(e)?.dispose(),
+  /** @type {Map<string, () => unknown>} */ OA = new Map();
+/** Adds a part of the diagnosis file; the result takes it out again. @param {string} e @param {() => unknown} t */
 function b6(e, t) {
   return (
     OA.set(e, t),
@@ -1407,12 +1453,13 @@ const ki = {
   startedIso: new Date().toISOString(),
   /** @type {Record<string, any>[]} */ events: []
 };
-function nc(e, t = 0) {
+function nc(/** @type {unknown} */ e, t = 0) {
   return __XenTs_grainSyncAndDiagnostics.sanitizeDiagnosticValue(e, t);
 }
 function v6() {
   typeof window > "u" || (window.__XENSONAR_BROWSER_IMPLANT_DIAGNOSTICS__ = ki);
 }
+/** Notes something for the diagnosis file. @param {string} e area @param {string} t event @param {unknown} [n] */
 function bn(e, t, n) {
   const r = {
     seq: ++wre,
@@ -1462,7 +1509,7 @@ function kre() {
     }),
     bn("runtime", "diagnostic-hooks-installed", xw()));
 }
-function xw(/** @type {AudioContext} */ e) {
+function xw(/** @type {AudioContext | null | undefined} */ e) {
   const t = typeof navigator < "u" ? navigator : null,
     n = typeof window < "u" ? window.location : null;
   return {
@@ -1497,7 +1544,7 @@ function xw(/** @type {AudioContext} */ e) {
   };
 }
 /* TS-MOD-39: CRC32, stored ZIP archive writer & diagnostic log formatter delegated to src/ts/runtime/grainSyncAndDiagnostics.ts */
-function Pre(e) {
+function Pre(/** @type {Uint8Array} */ e) {
   return __XenTs_grainSyncAndDiagnostics.crc32Uint8(e);
 }
 function _r(e, t, n) {
@@ -1506,13 +1553,13 @@ function _r(e, t, n) {
 function Si(e, t, n) {
   return __XenTs_grainSyncAndDiagnostics.writeUint32LE(e, t, n);
 }
-function u4(e) {
+function u4(/** @type {Uint8Array[]} */ e) {
   return __XenTs_grainSyncAndDiagnostics.concatUint8Arrays(e);
 }
 function Ire(e = new Date()) {
   return __XenTs_grainSyncAndDiagnostics.encodeDosDateTime(e);
 }
-function Ere(e) {
+function Ere(/** @type {import('../../ts/runtime/grainSyncAndDiagnostics').StoredZipFileEntry[]} */ e) {
   return __XenTs_grainSyncAndDiagnostics.buildStoredZipArchive(e);
 }
 function Fre(/** @type {any[]} */ e) {

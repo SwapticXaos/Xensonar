@@ -125,6 +125,7 @@ declare const process: any;
 
 /** Chunks publish these on the global object; other chunks read them by their bare name. */
 declare var __XenForgeRawGain: any;
+declare var __XenWaveUIW01: import('../../src/ts/wave/editorAndPaint').WaveUiApi;
 declare var __audioCarrierAnalysisFactory: any;
 interface MediaStreamAudioDestinationNode {
   /** Where the PCM recorder taps the same signal. */

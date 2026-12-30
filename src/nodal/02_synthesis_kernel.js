@@ -2,27 +2,27 @@
 function createNodalSynthesisKernel() {
 // Immutable timbre + rate owns one bounded pitch-coefficient family. Builders
 // never render audio; warmed values are copied into independent live states.
-const pitchFamilies=new WeakMap();
+const /** @type {WeakMap<Xen.NodalPlan, Map<number, import('../ts/nodal/preparation').PitchFamily>>} */ pitchFamilies=new WeakMap();
 // Exact age/rate attack laws shared by pooled V1 voices. Construction belongs
 // to voice setup; reset and live sample callbacks only read immutable values.
-const v1AttackRates=new Map();
-function v1AttackLaws(sr){
+const /** @type {Map<number, { tone: Float64Array, impulse: Float64Array }>} */ v1AttackRates=new Map();
+function v1AttackLaws(/** @type {number} */ sr){
   let laws=v1AttackRates.get(sr);if(laws)return laws;
   const tone=new Float64Array(Math.ceil(sr*.002)),impulse=new Float64Array(Math.ceil(sr*.004));
   for(let age=0;age<tone.length;age++)tone[age]=Math.exp(-age/(sr*.0006));
   for(let age=0;age<impulse.length;age++)impulse[age]=Math.exp(-age/(sr*.001));
-  laws={tone,impulse};if(v1AttackRates.size>=8)v1AttackRates.delete(v1AttackRates.keys().next().value);v1AttackRates.set(sr,laws);return laws;
+  laws={tone,impulse};if(v1AttackRates.size>=8)v1AttackRates.delete(/** @type {number} */ (v1AttackRates.keys().next().value));v1AttackRates.set(sr,laws);return laws;
 }
 // Fixed scratch belongs to this synchronous renderer, shared serially by all V2 voices.
-const modalBlock={};
+const /** @type {Record<string, Float64Array>} */ modalBlock={};
 for(const key of ["body","side","dry","drySide","bodyEnvelope","dryEnvelope","impulse","dryImpulse"])modalBlock[key]=new Float64Array(128);
 modalBlock.dryNoise=new Float64Array(12*128);
 const modalZero=new Float64Array(128); // Read-only zero source for fully released dry paths.
 // The audible excitation onset is universal for a sample rate, independent of
 // timbre, played pitch, gain and seed. Build once in the preparation Worker;
 // all installed plans and all pooled voices retain one shared rate table.
-const rateExcitations=new Map();
-function excitationLaws(rate,prepared){
+const /** @type {Map<number, import('../ts/nodal/preparation').ExcitationLaws>} */ rateExcitations=new Map();
+function excitationLaws(/** @type {number} */ rate,/** @type {import('../ts/nodal/preparation').ExcitationLaws | undefined} */ prepared){
   const impulseLength=Math.ceil(rate*.004),dryLength=Math.ceil(rate*.020);
   if(prepared&&(prepared.rate!==rate||!(prepared.impulse instanceof Float64Array)||prepared.impulse.length!==impulseLength||!(prepared.dry instanceof Float64Array)||prepared.dry.length!==dryLength))throw Error('Invalid Nodal excitation preparation');
   let laws=rateExcitations.get(rate);if(laws)return laws;
@@ -36,24 +36,30 @@ function excitationLaws(rate,prepared){
   }
   rateExcitations.set(rate,laws);return laws;
 }
-function pitchFamily(/** @type {Xen.NodalPlan} */ plan,rate){
+function pitchFamily(/** @type {Xen.NodalPlan} */ plan,/** @type {number} */ rate){
   let rates=pitchFamilies.get(plan);if(!rates){rates=new Map();pitchFamilies.set(plan,rates);}
   let family=rates.get(rate);if(!family){family={entries:new Map(),builder:null,template:null};rates.set(rate,family);}return family;
 }
-function pitchEntries(family,bank){return bank==='grid'?(family.gridEntries??(family.gridEntries=new Map())):family.entries;}
+function pitchEntries(/** @type {import('../ts/nodal/preparation').PitchFamily} */ family,/** @type {import('../ts/nodal/preparation').PitchBank | undefined} */ bank){return bank==='grid'?(family.gridEntries??(family.gridEntries=new Map())):family.entries;}
+/**
+ * @param {import('../ts/nodal/preparation').PitchFamily} family
+ * @param {number} hz
+ * @param {(Float64Array | Int8Array)[]} arrays
+ * @param {import('../ts/nodal/preparation').PitchBank} [bank]
+ */
 function rememberPitch(family,hz,arrays,bank='dynamic'){
   const entries=pitchEntries(family,bank);entries.set(hz,arrays.map(a=>a.slice()));
-  if(entries.size>(bank==='grid'?2048:64))entries.delete(entries.keys().next().value);
+  if(entries.size>(bank==='grid'?2048:64))entries.delete(/** @type {number} */ (entries.keys().next().value));
 }
-function preparePitches(/** @type {Xen.NodalPlan} */ plan,frequencies,rate=48000,bank='dynamic'){
+function preparePitches(/** @type {Xen.NodalPlan} */ plan,/** @type {number[]} */ frequencies,rate=48000,/** @type {import('../ts/nodal/preparation').PitchBank} */ bank='dynamic'){
   if(!Array.isArray(frequencies)||frequencies.length>64)return false;
   if(bank!=='dynamic'&&bank!=='grid')throw Error('Invalid Nodal pitch bank');
   if(plan.kernelVersion!=='coupled-modal-v2'&&(plan.emiliaMaterial||plan.emiliaWeave))return false;
   const family=pitchFamily(plan,rate),entries=pitchEntries(family,bank);
-  if(!family.builder)family.builder=voice(plan,{},rate);
+  if(!family.builder)family.builder=/** @type {import('../ts/nodal/preparation').KernelVoice} */ (voice(plan,{},rate));
   for(const hz of frequencies){
     if(!Number.isFinite(hz)||hz<5||hz>12000)continue;
-    if(entries.has(hz)){const value=entries.get(hz);entries.delete(hz);entries.set(hz,value);continue;}
+    if(entries.has(hz)){const value=/** @type {(Float64Array | Int8Array)[]} */ (entries.get(hz));entries.delete(hz);entries.set(hz,value);continue;}
     family.builder.reset({frequency:hz});family.builder.rememberPitch(bank);
   }
   return true;
@@ -61,12 +67,13 @@ function preparePitches(/** @type {Xen.NodalPlan} */ plan,frequencies,rate=48000
 
 // Two independent coefficient banks: small moving families and a bounded grid.
 // Each port packet remains small. An unprepared exact Hz always uses normal DSP.
-function preparePacket(/** @type {Xen.NodalPlan} */ plan,frequencies,rate=48000,includeTemplate=false,bank='dynamic'){
+/** @returns {import('../ts/nodal/preparation').PitchPacket | null} */
+function preparePacket(/** @type {Xen.NodalPlan} */ plan,/** @type {number[]} */ frequencies,rate=48000,includeTemplate=false,/** @type {import('../ts/nodal/preparation').PitchBank} */ bank='dynamic'){
   if(!preparePitches(plan,frequencies,rate,bank))return null;
   const family=pitchFamily(plan,rate),entries=pitchEntries(family,bank);
-  return {...(bank==='grid'?{bank:'grid'}:{}),template:includeTemplate?family.builder.getTemplate():null,pitches:frequencies.filter(hz=>entries.has(hz)).map(hz=>({hz,arrays:entries.get(hz)}))};
+  return {...(bank==='grid'?{bank:'grid'}:{}),template:includeTemplate?/** @type {import('../ts/nodal/preparation').KernelVoice} */ (family.builder).getTemplate():null,pitches:frequencies.filter(hz=>entries.has(hz)).map(hz=>({hz,arrays:/** @type {(Float64Array | Int8Array)[]} */ (entries.get(hz))}))};
 }
-function installPrepared(/** @type {Xen.NodalPlan} */ plan,packet,rate=48000){
+function installPrepared(/** @type {Xen.NodalPlan} */ plan,/** @type {import('../ts/nodal/preparation').PitchPacket} */ packet,rate=48000){
   if(!packet||!Array.isArray(packet.pitches)||packet.pitches.length>64)throw Error('Invalid prepared Nodal packet');
   if(packet.bank!==undefined&&packet.bank!=='grid')throw Error('Invalid prepared Nodal bank');
   const family=pitchFamily(plan,rate),entries=pitchEntries(family,packet.bank);
@@ -82,30 +89,40 @@ function installPrepared(/** @type {Xen.NodalPlan} */ plan,packet,rate=48000){
   for(const item of packet.pitches){
     if(!Number.isFinite(item.hz)||item.hz<5||item.hz>12000||!Array.isArray(item.arrays)||item.arrays.length>7||!item.arrays.every((/** @type {any} */ a)=>ArrayBuffer.isView(a)&&/** @type {any} */ (a).length<=plan.nodes.length*6))throw Error('Invalid prepared pitch coefficients');
     entries.delete(item.hz);entries.set(item.hz,item.arrays);
-    if(entries.size>(packet.bank==='grid'?2048:64))entries.delete(entries.keys().next().value);
+    if(entries.size>(packet.bank==='grid'?2048:64))entries.delete(/** @type {number} */ (entries.keys().next().value));
   }
   return true;
 }
 
-const emiliaWeaveTableCache=new WeakMap();
+const /** @type {WeakMap<Xen.NodalPlan, import('../ts/nodal/emiliaWeave').WeaveTables[]>} */ emiliaWeaveTableCache=new WeakMap();
 // Incremental computation across immutable plans. Cache ONLY spectral source
 // inputs, never the time-dependent reciprocal loop, resonant eigenmodes or PCM.
 // Full-precision keys intentionally include every input that shapes each table.
-const emiliaWeaveBankCache=new Map();
-const emiliaWeavePhaseCache=new Map();
+const /** @type {Map<string, import('../ts/nodal/emiliaWeave').WeaveTables>} */ emiliaWeaveBankCache=new Map();
+const /** @type {Map<number, Float64Array>} */ emiliaWeavePhaseCache=new Map();
 const emiliaWeaveBankLimit=72,emiliaWeavePhaseLimit=12;
+/**
+ * Looks up or computes; the entry used longest ago goes first.
+ * @template Key, Item
+ * @param {Map<Key, Item>} cache
+ * @param {Key} key
+ * @param {() => Item} create
+ * @param {number} limit
+ * @returns {Item}
+ */
 function emiliaMemo(cache,key,create,limit){
   if(cache.has(key)){
-    const item=cache.get(key);cache.delete(key);cache.set(key,item);return item;
+    const item=/** @type {Item} */ (cache.get(key));cache.delete(key);cache.set(key,item);return item;
   }
   const item=create();cache.set(key,item);
-  if(cache.size>limit)cache.delete(cache.keys().next().value);
+  if(cache.size>limit)cache.delete(/** @type {Key} */ (cache.keys().next().value));
   return item;
 }
-const emiliaHXWaveCache=new Map();
-let emiliaHXHarmonics=null; // 32 x 2048 exact Math.sin values, shared across HX source shapes.
-function emiliaHXWaves(type){
-  if(emiliaHXWaveCache.has(type))return emiliaHXWaveCache.get(type);
+const /** @type {Map<string, Float32Array[]>} */ emiliaHXWaveCache=new Map();
+let /** @type {Float64Array | null} */ emiliaHXHarmonics=null; // 32 x 2048 exact Math.sin values, shared across HX source shapes.
+/** One wave shape in six bandwidths. */
+function emiliaHXWaves(/** @type {string} */ type){
+  if(emiliaHXWaveCache.has(type))return /** @type {Float32Array[]} */ (emiliaHXWaveCache.get(type));
   const levels=[1,2,4,8,16,32],size=2048;
   if(!emiliaHXHarmonics){
     const harmonics=new Float64Array(32*size);
@@ -117,7 +134,7 @@ function emiliaHXWaves(type){
     for(let i=0;i<size;i++){let value=0;for(let h=1;h<=limit;h++){
       const amplitude=type==='sine'?(h===1?1:0):type==='sawtooth'?1/h:
         type==='square'?(h%2?1/h:0):(h%2?((h%4===1?1:-1)/(h*h)):0);
-      value+=amplitude*emiliaHXHarmonics[(h-1)*size+i];
+      value+=amplitude*/** @type {Float64Array} */ (emiliaHXHarmonics)[(h-1)*size+i];
     }table[i]=value;}
     table[size]=table[0];return table;
   });
@@ -129,14 +146,15 @@ function emiliaHXWaves(type){
 // not to an individual NoteOn. No oscillator, modal state or PCM is shared.
 // Plan objects from the compiler are immutable. WeakMap permits whole-plan GC;
 // the bounded per-plan rate map prevents retaining arbitrary sample rates.
-const emiliaWeaveFixedCache=new WeakMap();
-function emiliaFixedFor(/** @type {Xen.NodalPlan} */ plan,sampleRate){
+const /** @type {WeakMap<Xen.NodalPlan, Map<number, import('../ts/nodal/emiliaWeave').WeaveCoefficients>>} */ emiliaWeaveFixedCache=new WeakMap();
+/** @returns {import('../ts/nodal/emiliaWeave').WeaveCoefficients} */
+function emiliaFixedFor(/** @type {Xen.NodalPlan} */ plan,/** @type {number} */ sampleRate){
   let rates=emiliaWeaveFixedCache.get(plan);
   if(!rates){rates=new Map();emiliaWeaveFixedCache.set(plan,rates);}
-  if(rates.has(sampleRate))return rates.get(sampleRate);
-  const recipe=plan.emiliaWeave,hx=recipe.hxSource,n=plan.nodes.length;
+  if(rates.has(sampleRate))return /** @type {import('../ts/nodal/emiliaWeave').WeaveCoefficients} */ (rates.get(sampleRate));
+  const recipe=/** @type {import('../ts/nodal/emiliaWeave').EmiliaWeave} */ (plan.emiliaWeave),hx=recipe.hxSource,n=plan.nodes.length;
   const sr=sampleRate*(hx?4:2),TAU=Math.PI*2;
-  const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+  const clamp=(/** @type {number} */ x,a=0,b=1)=>Math.max(a,Math.min(b,x));
   const coeff=new Float64Array(n*12),combDamping=new Float64Array(n),
         combWetAmount=new Float64Array(n),linkTotal=new Float64Array(n),
         transientStep=new Float64Array(n),metalStartR=new Float64Array(n*8),
@@ -160,7 +178,7 @@ function emiliaFixedFor(/** @type {Xen.NodalPlan} */ plan,sampleRate){
     }
   }
   const fixed={coeff,combDamping,combWetAmount,linkTotal,transientStep,metalStartR,metalStartI,metalDecay};
-  if(rates.size>=4)rates.delete(rates.keys().next().value);
+  if(rates.size>=4)rates.delete(/** @type {number} */ (rates.keys().next().value));
   rates.set(sampleRate,fixed);return fixed;
 }
 function prepareEmiliaFixed(/** @type {Xen.NodalPlan} */ plan,sampleRate=48000){
@@ -172,11 +190,11 @@ function prepareEmiliaFixed(/** @type {Xen.NodalPlan} */ plan,sampleRate=48000){
    transient envelope, dynamic drive/fold, organic stereo micro-motion, and
    2-stage stereo allpass body space. Shared by Nodal Sound Design (coupled-modal-v2)
    and Spectral Forge Emilia (emilia-hx-reciprocal-v4); returns null when neutral. */
-function createNodalSculptStage(cfg, sr){
+function createNodalSculptStage(/** @type {import('../ts/nodal/nodalPlan').SculptSettings} */ cfg, /** @type {number} */ sr){
   const mTone=cfg.tone??0,mRes=cfg.resonance??0,mEnvMod=cfg.envMod??0,mDrive=cfg.drive??0,mMotion=cfg.motion??0,mSpace=cfg.space??0;
   const hasFilter=mTone!==0||mRes>0||mEnvMod>0,hasDrive=mDrive>0,hasMotion=mMotion>0,hasSpace=mSpace>0;
   if(!hasFilter&&!hasDrive&&!hasMotion&&!hasSpace)return null;
-  const limit=(v,a,b)=>Math.max(a,Math.min(b,v)),tau=Math.PI*2;
+  const limit=(/** @type {number} */ v,/** @type {number} */ a,/** @type {number} */ b)=>Math.max(a,Math.min(b,v)),tau=Math.PI*2;
   const damping=limit(cfg.damping??.45,0,1),organFold=cfg.organFold??0,organDrive=cfg.organDrive??0;
   const envDecay=Math.exp(-1/(sr*(.018+(1-damping)*.14)));
   let envState=1,svfL1=0,svfL2=0,svfR1=0,svfR2=0;
@@ -198,7 +216,7 @@ function createNodalSculptStage(cfg, sr){
     if(hasMotion){motionBufL.fill(0);motionBufR.fill(0);motionW=0;motionPhL=((seed&1023)/1024)*tau;motionPhR=(((seed>>>10)&1023)/1024)*tau+1.57;}
     if(hasSpace){spL1.fill(0);spL2.fill(0);spR1.fill(0);spR2.fill(0);spIL1=spIL2=spIR1=spIR2=0;spFbL=spFbR=0;}
   }
-  function processSample(l,r,rootHz,velocity,/** @type {Float64Array} */ out){
+  function processSample(/** @type {number} */ l,/** @type {number} */ r,/** @type {number} */ rootHz,/** @type {number} */ velocity,/** @type {Float64Array} */ out){
     envState*=envDecay;
     const dynEnv=envState*(.55+.45*velocity);
     if(hasDrive){
@@ -271,16 +289,17 @@ function createNodalSculptStage(cfg, sr){
 }
 /* Self-contained opt-in voice, embedded in the Nodal factory. Source banks are
    shared by voices of this recipe; each voice owns all oscillator/filter states. */
+/** @returns {Xen.NodalVoice & { snapshot(): any }} */
 function createEmiliaWeaveVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.NodalVoiceOptions} */ options={},sampleRate=48000){
-  const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),TAU=Math.PI*2;
+  const clamp=(/** @type {number} */ x,a=0,b=1)=>Math.max(a,Math.min(b,x)),TAU=Math.PI*2;
   const frequency=options.frequency??220,velocity=options.velocity??.7,gain=options.gain??.7,duration=options.durationSec??plan.articulation.durationSec;
   if(!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid sample rate');
   if(!Number.isFinite(frequency)||frequency<5||frequency>12000)throw Error('Invalid note frequency');
   if(!Number.isFinite(velocity)||velocity<0||velocity>1||!Number.isFinite(gain)||gain<0||gain>1)throw Error('Invalid note level');
   if(!Number.isFinite(duration)||duration<.02||duration>30)throw Error('Invalid note duration');
-  for(const key of ['attackSec','releaseSec'])if(options[key]!=null&&(!Number.isFinite(options[key])||options[key]<0||options[key]>3))throw Error('Invalid note fade');
+  for(const key of /** @type {('attackSec' | 'releaseSec')[]} */ (['attackSec','releaseSec']))if(options[key]!=null&&(!Number.isFinite(options[key])||options[key]<0||options[key]>3))throw Error('Invalid note fade');
   for(const curve of [options.volumeCurve,options.pitchCurve])if(curve&&(!Array.isArray(curve)||curve.length>512||!curve.every(Number.isFinite)))throw Error('Invalid note contour');
-  const recipe=plan.emiliaWeave,hx=recipe.hxSource,char=recipe.character??null,oversampling=hx?4:2,n=plan.nodes.length,sr=sampleRate*oversampling,tableSize=2048,levels=[1,2,4,8,16,32];
+  const recipe=/** @type {import('../ts/nodal/emiliaWeave').EmiliaWeave} */ (plan.emiliaWeave),hx=recipe.hxSource,char=recipe.character??null,oversampling=hx?4:2,n=plan.nodes.length,sr=sampleRate*oversampling,tableSize=2048,levels=[1,2,4,8,16,32];
   const stereoWidth=clamp(char?.width??0,0,1),organGrit=clamp(char?.grit??1,0,1);
   const sculpt=char?createNodalSculptStage({tone:char.tone??0,resonance:char.resonance??0,envMod:0,drive:0,motion:char.motion??0,space:char.space??0,damping:.45},sampleRate):null;
   const sculptOut=sculpt?new Float64Array(2):null;
@@ -291,12 +310,12 @@ function createEmiliaWeaveVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen
   const hxNorm=hx?.operators.length?.65/Math.max(.02,Math.sqrt(hx.operators.reduce((s,op)=>s+op.gain*op.gain,0))):1;
   let hxReturn=0,returnPole=0,rootNotch1=0,rootNotch2=0,rootA1=0,rootA2=0,rootA3=0;
   const rootK=1/7;
-  let banks=emiliaWeaveTableCache.get(plan);
+  let banks=/** @type {import('../ts/nodal/emiliaWeave').WeaveTables[]} */ (emiliaWeaveTableCache.get(plan));
   if(!banks){
     // The relative-node phase basis depends on dx, not on global spectral
     // weights. Preserve it across constellation edits for unchanged dx values.
     // Float64 is necessary: rounding the basis to Float32 changes the sound.
-    const phaseBasis=dx=>emiliaMemo(emiliaWeavePhaseCache,dx,()=>{
+    const phaseBasis=(/** @type {number} */ dx)=>emiliaMemo(emiliaWeavePhaseCache,dx,()=>{
       const terms=new Float64Array(32*tableSize);
       const offsets=new Float64Array(32);
       for(let h=1;h<=32;h++)offsets[h-1]=dx*.08*Math.sin(h);
@@ -306,7 +325,7 @@ function createEmiliaWeaveVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen
       }
       return terms;
     },emiliaWeavePhaseLimit);
-    const build=p=>{
+    const build=(/** @type {import('../ts/nodal/emiliaWeave').WeaveSource} */ p)=>{
       const attack=levels.map(()=>new Float32Array(tableSize+1)),settled=levels.map(()=>new Float32Array(tableSize+1));
       const settledGains=new Float64Array(32);
       for(let h=1;h<=32;h++)settledGains[h-1]=p.partials[h-1]*Math.pow(h,-p.spectralDecay);
@@ -354,7 +373,7 @@ function createEmiliaWeaveVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen
   const slew=1-Math.exp(-1/(sr*.006)),memoryStep=1-Math.exp(-1/(sr*.01)),noiseStep=1-Math.exp(-TAU*4200/sr),airStep=1-Math.exp(-TAU*500/sr);
   const lp=1-Math.exp(-TAU*sampleRate*(hx?.45:.33)/sr),dcPole=Math.exp(-TAU*8/sr);
   let pickupNorm=0;for(const p of recipe.sources)pickupNorm+=p.pickup;pickupNorm=Math.max(.2,pickupNorm);
-  function curveAt(curve,pos,fallback){if(!curve?.length)return fallback;const p=clamp(pos)*(curve.length-1),a=Math.floor(p);return curve[a]+(curve[Math.min(a+1,curve.length-1)]-curve[a])*(p-a);}
+  function curveAt(/** @type {number[] | null | undefined} */ curve,/** @type {number} */ pos,/** @type {number} */ fallback){if(!curve?.length)return fallback;const p=clamp(pos)*(curve.length-1),a=Math.floor(p);return curve[a]+(curve[Math.min(a+1,curve.length-1)]-curve[a])*(p-a);}
   // The note retains independent, mutable phase/metal/filter/ring state.
   // Only the immutable formants, damping, linking and decay data are shared.
   metalR.set(fixed.metalStartR);metalI.set(fixed.metalStartI);metalEnv.fill(1);
@@ -390,14 +409,14 @@ function createEmiliaWeaveVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen
     }
   }
   coefficients();
-  function lookup(table,p){const x=(p-Math.floor(p))*tableSize,a=Math.floor(x);return table[a]+(table[a+1]-table[a])*(x-a);}
-  function band(input,i,k){
+  function lookup(/** @type {Float32Array} */ table,/** @type {number} */ p){const x=(p-Math.floor(p))*tableSize,a=Math.floor(x);return table[a]+(table[a+1]-table[a])*(x-a);}
+  function band(/** @type {number} */ input,/** @type {number} */ i,/** @type {number} */ k){
     const state=i*6+k*2,index=i*12+k*4,v3=input-filters[state+1],v1=coeff[index]*filters[state]+coeff[index+1]*v3;
     const v2=filters[state+1]+coeff[index+1]*filters[state]+coeff[index+2]*v3;filters[state]=2*v1-filters[state];filters[state+1]=2*v2-filters[state+1];return v1*coeff[index+3];
   }
   function noteOff(){if(!released){released=true;releaseAge=0;releaseLevel=envelope;}}
-  function setFrequency(hz){if(!Number.isFinite(hz)||hz<5||hz>12000)return false;target=hz;return true;}
-  function setExcitation(value){if(!Number.isFinite(value)||value<0||value>1)return false;expressionTarget=value;return true;}
+  function setFrequency(/** @type {number} */ hz){if(!Number.isFinite(hz)||hz<5||hz>12000)return false;target=hz;return true;}
+  function setExcitation(/** @type {number} */ value){if(!Number.isFinite(value)||value<0||value>1)return false;expressionTarget=value;return true;}
   function sample(){
     if(ended){lastMid=0;lastSide=0;return 0;}
     if(!released&&(age>=watchdog||(!held&&age>=gateFrames)))noteOff();
@@ -492,8 +511,8 @@ function createEmiliaWeaveVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen
     }else lastSide=0;
     return lastMid;
   }
-  const softKnee=v=>Math.abs(v)<=.9?v:Math.sign(v)*(.9+.08*Math.tanh((Math.abs(v)-.9)/.08));
-  function process(left,right,start=0,frames=left.length-start,accumulate=false){
+  const softKnee=(/** @type {number} */ v)=>Math.abs(v)<=.9?v:Math.sign(v)*(.9+.08*Math.tanh((Math.abs(v)-.9)/.08));
+  function process(/** @type {Float32Array} */ left,/** @type {Float32Array | undefined} */ right,start=0,frames=left.length-start,accumulate=false){
     const stereo=right&&right!==left;
     for(let i=start;i<start+frames;i++){
       for(let k=0;k<oversampling;k++)sample();
@@ -510,15 +529,19 @@ function createEmiliaWeaveVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen
 
 /* Embedded in the serializable Nodal factory at build time. Emilia owns this
    opt-in kernel; the original Nodal V1 branch remains byte-for-byte unchanged. */
+/**
+ * No instrument asks for this voice any more: nothing writes `emiliaMaterial`.
+ * @returns {Xen.NodalVoice & { snapshot(): any }}
+ */
 function createEmiliaMaterialVoice(/** @type {Xen.NodalPlan} */ plan, /** @type {Xen.NodalVoiceOptions} */ options = {}, sampleRate = 48000) {
-  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), PI2=Math.PI*2;
+  const clamp=(/** @type {number} */ x,/** @type {number} */ a,/** @type {number} */ b)=>Math.max(a,Math.min(b,x)), PI2=Math.PI*2;
   const frequency=options.frequency??220, velocity=options.velocity??.7, gain=options.gain??.7;
   if(!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid sample rate');
   if(!Number.isFinite(frequency)||frequency<5||frequency>12000)throw Error('Invalid note frequency');
   if(!Number.isFinite(velocity)||velocity<0||velocity>1||!Number.isFinite(gain)||gain<0||gain>1)throw Error('Invalid note level');
   const duration=options.durationSec??plan.articulation.durationSec;
   if(!Number.isFinite(duration)||duration<.02||duration>30)throw Error('Invalid note duration');
-  for(const k of ['attackSec','releaseSec'])if(options[k]!=null&&(!Number.isFinite(options[k])||options[k]<0||options[k]>3))throw Error('Invalid note fade');
+  for(const k of /** @type {('attackSec' | 'releaseSec')[]} */ (['attackSec','releaseSec']))if(options[k]!=null&&(!Number.isFinite(options[k])||options[k]<0||options[k]>3))throw Error('Invalid note fade');
   for(const c of [options.volumeCurve,options.pitchCurve])if(c&&(!Array.isArray(c)||c.length>512||!c.every(Number.isFinite)))throw Error('Invalid note contour');
   const n=plan.nodes.length, bands=plan.bands.length, modes=n*bands, sr=sampleRate*2, partials=12;
   const real=new Float64Array(modes),imag=new Float64Array(modes),cos=new Float64Array(modes),sin=new Float64Array(modes),damp=new Float64Array(modes),mask=new Float64Array(modes);
@@ -537,7 +560,7 @@ function createEmiliaMaterialVoice(/** @type {Xen.NodalPlan} */ plan, /** @type 
   let expression=clamp(options.expression??velocity,0,1),expressionTarget=expression,dcX=0,dcY=0,lp1=0,lp2=0,peakState=0;
   const smooth=1-Math.exp(-1/(sr*.006)),memorySmooth=1-Math.exp(-16/(sr*.012));
   const lp=1-Math.exp(-PI2*sampleRate*.30/sr),dcPole=Math.exp(-PI2*8/sr),slowStep=1-Math.exp(-PI2*75/sr);
-  function curveAt(c,pos,fallback){if(!c?.length)return fallback;const p=clamp(pos,0,1)*(c.length-1),a=Math.floor(p);return c[a]+(c[Math.min(a+1,c.length-1)]-c[a])*(p-a);}
+  function curveAt(/** @type {number[] | null | undefined} */ c,/** @type {number} */ pos,/** @type {number} */ fallback){if(!c?.length)return fallback;const p=clamp(pos,0,1)*(c.length-1),a=Math.floor(p);return c[a]+(c[Math.min(a+1,c.length-1)]-c[a])*(p-a);}
   for(let i=0;i<n;i++){
     let h=(options.seed??plan.seed)>>>0;
     for(let j=0;j<plan.nodes[i].id.length;j++){h^=plan.nodes[i].id.charCodeAt(j);h=Math.imul(h,16777619);}
@@ -561,9 +584,9 @@ function createEmiliaMaterialVoice(/** @type {Xen.NodalPlan} */ plan, /** @type 
   }
   coefficients();
   function noteOff(){if(!released){released=true;releaseAge=0;releaseLevel=envelope;}}
-  function setFrequency(hz){if(!Number.isFinite(hz)||hz<5||hz>12000)return false;target=hz;return true;}
-  function setExcitation(value){if(!Number.isFinite(value)||value<0||value>1)return false;expressionTarget=value;return true;}
-  const bounded=x=>x/(1+Math.abs(x));
+  function setFrequency(/** @type {number} */ hz){if(!Number.isFinite(hz)||hz<5||hz>12000)return false;target=hz;return true;}
+  function setExcitation(/** @type {number} */ value){if(!Number.isFinite(value)||value<0||value>1)return false;expressionTarget=value;return true;}
+  const bounded=(/** @type {number} */ x)=>x/(1+Math.abs(x));
   function sample(){
     if(ended)return 0;
     if(!released&&(age>=watchdog||(!held&&age>=gateFrames)))noteOff();
@@ -648,7 +671,7 @@ function createEmiliaMaterialVoice(/** @type {Xen.NodalPlan} */ plan, /** @type 
     // bounded knee is dormant at the calibrated operating level.
     return Math.abs(lp2)<=.9?lp2:Math.sign(lp2)*(.9+.08*Math.tanh((Math.abs(lp2)-.9)/.08));
   }
-  function process(left,right,start=0,frames=left.length-start,accumulate=false){
+  function process(/** @type {Float32Array} */ left,/** @type {Float32Array | undefined} */ right,start=0,frames=left.length-start,accumulate=false){
     for(let i=start;i<start+frames;i++){sample();const value=sample();if(accumulate){left[i]+=value;if(right&&right!==left)right[i]+=value;}else{left[i]=value;if(right&&right!==left)right[i]=value;}}
     return !ended;
   }
@@ -657,9 +680,11 @@ function createEmiliaMaterialVoice(/** @type {Xen.NodalPlan} */ plan, /** @type 
 
 // Open modal body: the source, resonant lifetime and two pickup perspectives
 // share one immutable graph. Only oscillator/filter state is owned per voice.
+/** @returns {import('../ts/nodal/preparation').KernelVoice} */
 function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.NodalVoiceOptions} */ options={},sampleRate=48000) {
-  const limit=(v,a,b)=>Math.max(a,Math.min(b,v)),tau=Math.PI*2;
-  let hz,velocity,gain,duration,volume,pitch,attack,release,gate,held,plainAmplitude,gateDenominator;
+  const limit=(/** @type {number} */ v,/** @type {number} */ a,/** @type {number} */ b)=>Math.max(a,Math.min(b,v)),tau=Math.PI*2;
+  // All set by reset(), which also runs once below.
+  let /** @type {number} */ hz,/** @type {number} */ velocity,/** @type {number} */ gain,/** @type {number} */ duration,/** @type {number[] | null} */ volume,/** @type {number[] | null} */ pitch,/** @type {number} */ attack,/** @type {number} */ release,/** @type {number} */ gate,/** @type {boolean} */ held,/** @type {number} */ plainAmplitude,/** @type {number} */ gateDenominator;
   if(!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid sample rate');
   const n=plan.nodes.length,size=n*3,sr=sampleRate,m=plan.material,family=pitchFamily(plan,sampleRate),template=family.template;
   const rateLaws=excitationLaws(sr,template?.rateLaws);
@@ -673,8 +698,8 @@ function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.N
     const p=plan.nodes[i];dryKind[i]=p.kind==='tone'?0:p.kind==='breath'?1:2;
     dryExcitation[i]=p.excitation;dryPickup[i]=p.pickup;dryPosition[i]=p.x-.5;dryNoiseStep[i]=.03+p.brightness*.2;
   }
-  const dryTableA=Array(n),dryTableB=Array(n);
-  function selectDryTables(){for(let i=0;i<n;i++)if(dryKind[i]===0){const banks=plan.nodes[i].bank,index=mips[i];dryTableA[i]=banks[index];dryTableB[i]=banks[Math.min(5,index+1)];}}
+  const /** @type {Float32Array[]} */ dryTableA=Array(n),/** @type {Float32Array[]} */ dryTableB=Array(n);
+  function selectDryTables(){for(let i=0;i<n;i++)if(dryKind[i]===0){const banks=/** @type {Float32Array[]} */ (plan.nodes[i].bank),index=mips[i];dryTableA[i]=banks[index];dryTableB[i]=banks[Math.min(5,index+1)];}}
   const levels=[1,2,4,8,16,32],tableSize=1024;
   const hasDryImpulse=template?.hasDryImpulse??plan.nodes.some(node=>node.kind==='impulse');
   // Packed immutable modal coefficients: no band/node object traversal inside
@@ -687,7 +712,7 @@ function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.N
   const initialNoise=template?.initialNoise??new Uint32Array(size),initialR=template?.initialR??new Float64Array(size),initialI=template?.initialI??new Float64Array(size),initialPhase=template?.initialPhase??new Float64Array(n);
   if(!template)for(let k=0;k<size;k++){damp[k]=Math.exp(-plan.bands[Math.floor(k/n)].decayRates[k%n]/sr);oneMinusDamp[k]=1-damp[k];}
   if(!template)for(let i=0;i<n;i++)initialPhase[i]=(plan.nodes[i].excitationSeed%4096)/4096;
-  function seedState(seed,/** @type {Uint32Array} */ outNoise,/** @type {Float64Array} */ outR,/** @type {Float64Array} */ outI){
+  function seedState(/** @type {number} */ seed,/** @type {Uint32Array} */ outNoise,/** @type {Float64Array} */ outR,/** @type {Float64Array} */ outI){
     for(let k=0;k<size;k++){
       outNoise[k]=(Math.imul((plan.nodes[k%n]?.excitationSeed??913)^seed^(k+1),2654435761)>>>0)||1;
       const a=(outNoise[k]%65536)/65536*tau;outR[k]=Math.cos(a);outI[k]=Math.sin(a);
@@ -713,7 +738,7 @@ function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.N
     const k=b*n+j;
     anchoredLog[k]=Math.log(plan.referenceHz*plan.bands[b].frequencies[j])*(1-m.follow);
   }
-  function curve(c,t,fallback){if(!c?.length)return fallback;const x=limit(t,0,1)*(c.length-1),i=Math.floor(x);return c[i]+(c[Math.min(i+1,c.length-1)]-c[i])*(x-i);}
+  function curve(/** @type {number[] | null | undefined} */ c,/** @type {number} */ t,/** @type {number} */ fallback){if(!c?.length)return fallback;const x=limit(t,0,1)*(c.length-1),i=Math.floor(x);return c[i]+(c[Math.min(i+1,c.length-1)]-c[i])*(x-i);}
   let lastPreparedRoot=NaN;
   function coefficients(){
     const fundamental=pitch?.length?root*Math.pow(2,curve(pitch,age/Math.max(1,gate),0)/12):root;
@@ -733,10 +758,10 @@ function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.N
     }
     selectDryTables();
   }
-  function reset(next={}) {
+  function reset(/** @type {Xen.NodalVoiceOptions} */ next={}) {
     const f=next.frequency??plan.referenceHz,v=next.velocity??.7,g=next.gain??.7,d=next.durationSec??plan.articulation.durationSec;
     if(!Number.isFinite(f)||f<5||f>12000||!Number.isFinite(v)||v<0||v>1||!Number.isFinite(g)||g<0||g>1||!Number.isFinite(d)||d<.02||d>30)throw Error('Invalid Nodal note');
-    for(const k of ['attackSec','releaseSec'])if(next[k]!=null&&(!Number.isFinite(next[k])||next[k]<0||next[k]>3))throw Error('Invalid note fade');
+    for(const k of /** @type {('attackSec' | 'releaseSec')[]} */ (['attackSec','releaseSec']))if(next[k]!=null&&(!Number.isFinite(next[k])||next[k]<0||next[k]>3))throw Error('Invalid note fade');
     const vol=next.volumeCurve??plan.articulation.volumeCurve,pit=next.pitchCurve??plan.articulation.pitchCurve;
     for(const c of [vol,pit])if(c&&(!Array.isArray(c)||c.length>512||!c.every(Number.isFinite)))throw Error('Invalid note contour');
     hz=f;velocity=v;gain=g;duration=d;volume=vol;pitch=pit;
@@ -757,12 +782,12 @@ function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.N
   }
   reset(options);
   function noteOff(){if(!released){released=true;releaseAge=0;releaseLevel=lastEnvelope;}}
-  function setFrequency(f){if(!Number.isFinite(f)||f<5||f>12000)return false;target=f;return true;}
-  function random(k){let z=noise[k];z^=z<<13;z^=z>>>17;z^=z<<5;noise[k]=z>>>0;return noise[k]/2147483648-1;}
+  function setFrequency(/** @type {number} */ f){if(!Number.isFinite(f)||f<5||f>12000)return false;target=f;return true;}
+  function random(/** @type {number} */ k){let z=noise[k];z^=z<<13;z^=z>>>17;z^=z<<5;noise[k]=z>>>0;return noise[k]/2147483648-1;}
   // N7: diagonal modal states are independent. Advance one mode through a
   // bounded segment, holding its coefficients/state in local scalar values.
   // Ordered sums and every recurrence operation match the sample reference.
-  function process(/** @type {Float32Array} */ left,right,start=0,frames=left.length-start,accumulate=false){
+  function process(/** @type {Float32Array} */ left,/** @type {Float32Array | undefined} */ right,start=0,frames=left.length-start,accumulate=false){
     const stereo=right&&right!==left,end=start+frames;
     let output=start,blockTailPeak=0,allTailOnly=frames>0;
     while(output<end){
@@ -894,21 +919,23 @@ function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.N
     quietTailPeak=allTailOnly?blockTailPeak:Infinity;
     return !ended;
   }
-  return {process,reset,get tailPeak(){return quietTailPeak;},getTemplate:()=>({rateLaws,pickupNorm,glideStep,registerGain,anchoredLog,hasDryImpulse,dryKind,dryExcitation,dryPickup,dryPosition,dryNoiseStep,toneDrive,impulseDrive,breathDrive,pickup,sidePickup,bandWeight,oneMinusDamp,damp,initialNoise,initialR,initialI,initialPhase,lp}),rememberPitch:(bank)=>rememberPitch(family,hz,[cs,sn,mask,sourceStep,dryMask,mips,mipMix],bank),noteOff,setFrequency,get ended(){return ended;},get released(){return released;},get dryEnded(){return released&&releaseAge>=release;},snapshot:()=>({ageFrames:age,frequency:root,targetFrequency:target,released,ended,faults,peakInternal,engine:'coupled-modal-v2'})};
+  return {process,reset,get tailPeak(){return quietTailPeak;},getTemplate:()=>({rateLaws,pickupNorm,glideStep,registerGain,anchoredLog,hasDryImpulse,dryKind,dryExcitation,dryPickup,dryPosition,dryNoiseStep,toneDrive,impulseDrive,breathDrive,pickup,sidePickup,bandWeight,oneMinusDamp,damp,initialNoise,initialR,initialI,initialPhase,lp}),rememberPitch:(/** @type {import('../ts/nodal/preparation').PitchBank} */ bank)=>rememberPitch(family,hz,[cs,sn,mask,sourceStep,dryMask,mips,mipMix],bank),noteOff,setFrequency,get ended(){return ended;},get released(){return released;},get dryEnded(){return released&&releaseAge>=release;},snapshot:()=>({ageFrames:age,frequency:root,targetFrequency:target,released,ended,faults,peakInternal,engine:'coupled-modal-v2'})};
 }
 
   const TWO_PI = Math.PI * 2;
-  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-  function hash(text, seed) { let h = seed >>> 0; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0 || 1; }
+  const clamp = (/** @type {number} */ v,/** @type {number} */ lo,/** @type {number} */ hi) => Math.min(hi, Math.max(lo, v));
+  function hash(/** @type {string} */ text, /** @type {number} */ seed) { let h = seed >>> 0; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0 || 1; }
   // Original coupled-modal synthesis from Emilia 1/2; a bounded offline lease
   // is the only opt-in extension needed by the Carrier renderer.
+  /** @returns {Xen.NodalVoice & { snapshot(): any }} */
   function voice(/** @type {Xen.NodalPlan} */ plan, /** @type {Xen.NodalVoiceOptions} */ options = {}, sampleRate = 48000) {
     if (plan?.kernelVersion === 'coupled-modal-v2') return createOpenNodalVoice(plan, options, sampleRate);
-    if ([2,3,4].includes(plan?.emiliaWeave?.version)) return createEmiliaWeaveVoice(plan, options, sampleRate);
+    if ([2,3,4].includes(/** @type {number} */ (plan?.emiliaWeave?.version))) return createEmiliaWeaveVoice(plan, options, sampleRate);
     if (plan?.emiliaMaterial?.version === 1) return createEmiliaMaterialVoice(plan, options, sampleRate);
     if (plan?.schema !== 'xensonar.nodal-plan' || plan.kernelVersion !== 'coupled-modal-v1') throw new Error('Invalid Nodal plan');
     if (!Number.isFinite(sampleRate) || sampleRate < 8000 || sampleRate > 192000) throw new Error('Invalid sample rate');
-    let frequency,velocity,held,duration,gain,attack,volumeCurve,pitchCurve,release,gateFrames,gateDenominator,watchdogFrames;
+    // All set by reset(), which also runs once below.
+    let /** @type {number} */ frequency,/** @type {number} */ velocity,/** @type {boolean} */ held,/** @type {number} */ duration,/** @type {number} */ gain,/** @type {number} */ attack,/** @type {number[] | null} */ volumeCurve,/** @type {number[] | null} */ pitchCurve,/** @type {number} */ release,/** @type {number} */ gateFrames,/** @type {number} */ gateDenominator,/** @type {number} */ watchdogFrames;
     const n = plan.nodes.length, size = n * 3, oversampling = plan.nonlinearNodes.length ? 2 : 1, sr = sampleRate * oversampling,family=pitchFamily(plan,sampleRate),template=family.template;
     const real = new Float64Array(size), imag = new Float64Array(size), deltas = new Float64Array(n), sources = new Float64Array(n);
     const cos = new Float64Array(size), sin = new Float64Array(size), mask = new Float64Array(size), damping = template?.damping??new Float64Array(size);
@@ -953,18 +980,18 @@ function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.N
         }
       }
     }
-    function curveAt(curve, position, fallback) {
+    function curveAt(/** @type {number[] | null | undefined} */ curve, /** @type {number} */ position, /** @type {number} */ fallback) {
       if (!curve?.length) return fallback;
       const point = clamp(position, 0, 1) * (curve.length - 1), index = Math.floor(point), next = Math.min(index + 1, curve.length - 1);
       return curve[index] + (curve[next] - curve[index]) * (point - index);
     }
-    function reset(next={}) {
+    function reset(/** @type {Xen.NodalVoiceOptions} */ next={}) {
       const f=next.frequency??220,v=next.velocity??.7;
       if(!Number.isFinite(f)||f<5||f>12000)throw new Error('Invalid note frequency');
       if(!Number.isFinite(v)||v<0||v>1)throw new Error('Invalid velocity');
       if(next.durationSec!=null&&(!Number.isFinite(next.durationSec)||next.durationSec<.02||next.durationSec>30))throw new Error('Invalid note duration');
       if(next.gain!=null&&(!Number.isFinite(next.gain)||next.gain<0||next.gain>1))throw new Error('Invalid note gain');
-      for(const key of ['attackSec','releaseSec'])if(next[key]!=null&&(!Number.isFinite(next[key])||next[key]<0||next[key]>3))throw new Error('Invalid note fade');
+      for(const key of /** @type {('attackSec' | 'releaseSec')[]} */ (['attackSec','releaseSec']))if(next[key]!=null&&(!Number.isFinite(next[key])||next[key]<0||next[key]>3))throw new Error('Invalid note fade');
       const vol=next.volumeCurve??plan.articulation.volumeCurve,pit=next.pitchCurve??plan.articulation.pitchCurve;
       for(const c of [vol,pit])if(c&&(!Array.isArray(c)||c.length>512||!c.every(Number.isFinite)))throw new Error('Invalid note contour');
       frequency=f;velocity=v;held=next.held===true;duration=clamp(next.durationSec??plan.articulation.durationSec,.02,30);
@@ -990,7 +1017,7 @@ function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.N
     }
     reset(options);
     function noteOff() { if (!released) { released = true; releaseAge = 0; releaseLevel = lastEnvelope; } }
-    function setFrequency(hz) { if (!Number.isFinite(hz) || hz < 5 || hz > 12000) return false; targetRoot = hz; return true; }
+    function setFrequency(/** @type {number} */ hz) { if (!Number.isFinite(hz) || hz < 5 || hz > 12000) return false; targetRoot = hz; return true; }
     function sample() {
       if (ended) return 0;
       if (!released && (age >= watchdogFrames || (!held && age >= gateFrames))) noteOff();
@@ -1079,7 +1106,7 @@ function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.N
       age++;
       return volumeCurve && contourGain === 0 ? 0 : lp2;
     }
-    function process(left, right, start = 0, frames = left.length - start, accumulate = false) {
+    function process(/** @type {Float32Array} */ left, /** @type {Float32Array | undefined} */ right, start = 0, frames = left.length - start, accumulate = false) {
       for (let i = start; i < start + frames; i++) {
         let value = sample(); if (oversampling === 2) value = sample();
         if (accumulate) { left[i] += value; if (right && right !== left) right[i] += value; }
@@ -1087,8 +1114,9 @@ function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.N
       }
       return !ended;
     }
-    return {process, reset,getTemplate:()=>({damping,timbreStep,initialNoise,initialPhase,initialR,initialI,initialModeR,initialModeI,lp,nonlinearDrive,sourceNoiseStep}), rememberPitch:(bank)=>rememberPitch(family,frequency,[cos,sin,mask,phaseCos,phaseSin,harmonicMasks],bank), noteOff, setFrequency, get ended() { return ended; }, snapshot: () => ({ageFrames: Math.floor(age / oversampling), frequency: root, targetFrequency: targetRoot, released, ended, faults})};
+    return {process, reset,getTemplate:()=>({damping,timbreStep,initialNoise,initialPhase,initialR,initialI,initialModeR,initialModeI,lp,nonlinearDrive,sourceNoiseStep}), rememberPitch:(/** @type {import('../ts/nodal/preparation').PitchBank} */ bank)=>rememberPitch(family,frequency,[cos,sin,mask,phaseCos,phaseSin,harmonicMasks],bank), noteOff, setFrequency, get ended() { return ended; }, snapshot: () => ({ageFrames: Math.floor(age / oversampling), frequency: root, targetFrequency: targetRoot, released, ended, faults})};
   }
+  /** @returns {import('../ts/nodal/preparation').RenderedNote} */
   function render(/** @type {Xen.NodalPlan} */ plan, /** @type {Xen.NodalVoiceOptions} */ options = {}, sampleRate = 48000) {
     const duration = options.durationSec ?? plan.articulation.durationSec;
     if (!Number.isFinite(duration) || duration < .02 || duration > 30 || !Number.isFinite(sampleRate) || sampleRate < 8000 || sampleRate > 192000) throw new Error('Invalid Nodal render bounds');

@@ -89,4 +89,23 @@ declare namespace Xen {
   type MultitrackProject = import('./multitrack/multitrack').MultitrackProject;
   type MultitrackTrack = import('./multitrack/multitrack').MultitrackTrack;
   type MultitrackClip = import('./multitrack/multitrack').MultitrackClip;
+
+  /* Live sound engines: Nodal player */
+  type NodalVoice = import('./nodal/nodalPlan').NodalVoice;
+  type NodalPlayer = import('./nodal/player').NodalPlayer;
+  type NodalNoteRequest = import('./nodal/player').NoteRequest;
+  type NodalNoteHandle = import('./nodal/player').NoteHandle;
+
+  /* From the composer to audio, and back from storage */
+  type RenderRequest = import('./melodic/melodicRender').RenderRequest;
+  type PlayRequest = import('./melodic/melodicRender').PlayRequest;
+  type LoopPlayback = import('./melodic/melodicRender').LoopPlayback;
+  type InstrumentBank = import('./melodic/melodicRender').InstrumentBank;
+
+  /* The Melodic Loop as a room, and the hand on its grid */
+  type MelodicProject = import('./melodic/melodicRoom').MelodicProject;
+  type PlaybackControls = import('./melodic/melodicRoom').PlaybackControls;
+  type GridPointer = import('./melodic/composerGestures').GridPointer;
+  type ComposerDrag = import('./melodic/composerGestures').ComposerDrag;
+  type NoteStamp = import('./melodic/composerGestures').NoteStamp;
 }

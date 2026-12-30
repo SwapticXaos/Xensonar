@@ -1,6 +1,6 @@
-async function nodalPlayMelodic(request) {
-  let token = null;
-  const fail = error => {
+async function nodalPlayMelodic(/** @type {Xen.PlayRequest} */ request) {
+  let /** @type {number | null} */ token = null;
+  const fail = (/** @type {any} */ error) => {
     if (token !== null && !uP(token)) return;
     hS();
     const message = 'Melodic Loop: ' + String(error?.message ?? error);
@@ -12,6 +12,11 @@ async function nodalPlayMelodic(request) {
     return await nodalStartMelodic({...request, onToken: value => { token = value; request.onToken?.(value); }, onPlaybackError: fail});
   } catch (error) { fail(error); throw error; }
 }
+/**
+ * The music plays when the promise settles; false = a newer playback has replaced this one.
+ * @param {Xen.PlayRequest} request
+ * @returns {Promise<boolean>}
+ */
 async function nodalStartMelodic(request) {
   hS(); request = {...request, signal: beginEntrophonMelodicPreparation()}; const token = g9e(); request.onToken?.(token); request.onPhase?.('preparing'); __mlSetPhase('preparing');
   const bridge = __XenNodalInstallation.current; if (!bridge) throw new Error('Nodal audio owner unavailable');
@@ -26,9 +31,10 @@ async function nodalStartMelodic(request) {
   if (__mlSoloTrackId !== null && !composer.tracks.every(track => track.enabled === (track.id === __mlSoloTrackId))) __mlSoloTrackId = null;
   const selected = request.noteId ? composer.notes.filter(n => n.id === request.noteId) : composer.notes.filter(n => request.trackIds.includes(n.trackId));
   const master = ctx.createGain(); master.gain.value = .82; master.__f49PreviewMaster = true;
-  const gains = new Map(), trackPanners = new Map(), players = new Map(), stems = new Map(), events = [];
+  // All maps by track; the drums are the track '__drums__'.
+  const /** @type {Map<string, GainNode>} */ gains = new Map(), /** @type {Map<string, StereoPannerNode>} */ trackPanners = new Map(), /** @type {Map<string, Xen.NodalPlayer>} */ players = new Map(), /** @type {Map<string, AudioBuffer>} */ stems = new Map(), /** @type {import('../ts/nodal/melodicNotes').TransportEvent[]} */ events = [];
   const vc = globalThis.__XenVisualClock;
-  let timer = null, playheadRaf = 0, vclk = null, stopped = false, halted = false, cycle = 0, cursor = 0, startTime = ctx.currentTime + .12, loopOffset = 0;
+  let /** @type {ReturnType<typeof setTimeout> | null} */ timer = null, playheadRaf = 0, vclk = null, stopped = false, halted = false, cycle = 0, cursor = 0, startTime = ctx.currentTime + .12, loopOffset = 0;
   const cancelPlayheadRaf = () => { if (playheadRaf) { try { cancelAnimationFrame(playheadRaf); } catch {} playheadRaf = 0; } };
   /* ML-DRAG-CLICK-01: halt = no more scheduling, the voices keep sounding until the master fade is done (hS); stop = release the voices (after the fade). */
   const halt = () => { halted = true; if (timer !== null) { clearTimeout(timer); timer = null; } cancelPlayheadRaf();
@@ -55,7 +61,7 @@ async function nodalStartMelodic(request) {
         });
         if (!uP(token)) { player.dispose(); dispose(); return false; }
         players.set(track.id, player);
-        const pitchSets=new Map();
+        const /** @type {Map<Xen.NodalInstrument, Set<number>>} */ pitchSets=new Map();
         for (const note of nodalNotes) {
           const source = sources.get(yW(track, note)); await player.prepare(source.instrument);
           if(!uP(token)){dispose();return false;}
@@ -73,7 +79,7 @@ async function nodalStartMelodic(request) {
       const legacy = selected.filter(n => n.trackId === track.id && !yW(track, n)?.startsWith('nodal:'));
       if (legacy.length) {
         if (request.loop) {
-          const legacyRequest = {...request, composer: {...composer, notes: composer.notes.filter(n => !yW(composer.tracks.find(t => t.id === n.trackId), n)?.startsWith('nodal:'))}};
+          const legacyRequest = {...request, composer: {...composer, notes: composer.notes.filter(n => !yW(/** @type {Xen.ComposerTrack} */ (composer.tracks.find(t => t.id === n.trackId)), n)?.startsWith('nodal:'))}};
           stems.set(track.id, await __mlGetStem(legacyRequest, track.id));
         }
       }
@@ -89,7 +95,7 @@ async function nodalStartMelodic(request) {
     if (request.noteId) { const t0 = ctx.currentTime; master.gain.cancelScheduledValues(t0); master.gain.setValueAtTime(0, t0); master.gain.setValueAtTime(0, startTime - .004); master.gain.linearRampToValueAtTime(.82, startTime + .008); }
     const tailsEnd = events.reduce((end, event) => { const note = nodalMelodicNoteOptions(composer, event.note, event.track, event.source, stepSec); return Math.max(end, event.at + note.durationSec + Math.max(note.releaseSec, event.source.plan.tailSec ?? 0) + .01); }, 0);
     const total = Math.max(tailsEnd, request.noteId && selected[0] ? F$(composer, selected[0]) * stepSec + .2 : E$(request));
-    const emitPlayhead = (elapsedSec) => {
+    const emitPlayhead = (/** @type {number} */ elapsedSec) => {
       const safeElapsed = Math.max(0, Number.isFinite(elapsedSec) ? elapsedSec : 0);
       const position = request.loop ? (loopOffset + safeElapsed) % duration : Math.min(total, safeElapsed);
       session.playheadCallback?.(position / stepSec + (request.noteId ? noteOrigin / stepSec : 0));
@@ -100,7 +106,7 @@ async function nodalStartMelodic(request) {
       liveEnabledIds: new Set(composer.tracks.filter(t => t.enabled).map(t => t.id)), drumRenderRequest: JSON.parse(JSON.stringify(request)),
       drumMonitorExplicit: request.drumMonitorEnabled === true,
       playheadCallback: request.onComposerPlayhead ?? request.onPlayhead, globalPlayheadCallback: request.onGlobalPlayheadRatio,
-      nodalTransport: {stop, halt, seek(unit) {
+      nodalTransport: {stop, halt, seek(/** @type {number} */ unit) {
         for (const player of players.values()) player.stop();
         for (const source of session.stemSources) { try { source.stop(); source.disconnect(); } catch {} }
         loopOffset = ((unit % steps + steps) % steps) * stepSec; session.loopOffsetSec = loopOffset;
@@ -118,8 +124,9 @@ async function nodalStartMelodic(request) {
       N$(ctx, master, composer, note, track, startTime - noteOrigin, stepSec, sources, Mx);
     }
     if (!request.loop && !request.noteId) _$(ctx, master, request, startTime, cD(request));
-    const firstStarts = [];
+    const /** @type {Promise<void>[]} */ firstStarts = [];
     let initialAttempts = 0, initialAccepted = 0;
+    /** @param {number} rafTs */
     function tickVisualPlayhead(rafTs) {
       playheadRaf = 0;
       if (stopped || halted || !uP(token)) return;
@@ -152,7 +159,7 @@ async function nodalStartMelodic(request) {
         if (!voice && request.noteId) throw new Error('Could not start Nodal note: audio context or voice budget blocked playback.');
         if (voice?.started) {
           if (timer === null) firstStarts.push(voice.started);
-          voice.started.catch(error => {
+          voice.started.catch((/** @type {any} */ error) => {
             if (stopped || !uP(token)) return;
             // A late secondary attack or temporary capacity rejection is dropped,
             // never queued. Structural DSP/processor failures stop the transport.
@@ -169,7 +176,7 @@ async function nodalStartMelodic(request) {
     tick();
     emitPlayhead(0);
     if (typeof requestAnimationFrame === 'function') playheadRaf = requestAnimationFrame(tickVisualPlayhead);
-    if (initialAttempts && !initialAccepted && !stems.size && selected.every(note => yW(composer.tracks.find(t => t.id === note.trackId), note)?.startsWith('nodal:'))) throw new Error('No Nodal voice available: audio budget exhausted. Stop other voices and try again.');
+    if (initialAttempts && !initialAccepted && !stems.size && selected.every(note => yW(/** @type {Xen.ComposerTrack} */ (composer.tracks.find(t => t.id === note.trackId)), note)?.startsWith('nodal:'))) throw new Error('No Nodal voice available: audio budget exhausted. Stop other voices and try again.');
     await Promise.all(firstStarts);
     if (stopped || !uP(token)) return false;
     request.onPhase?.('playing'); __mlSetPhase('playing'); return true;

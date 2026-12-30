@@ -14,8 +14,10 @@ import type {
   SampleRateHz,
 } from './nodalContracts';
 
+/** Permission for one voice, as the gate of the player gives it. Releasing it twice does nothing. */
 export interface NodalAdmissionTicket {
-  reduce(nextCost: number): boolean;
+  /** The voice has become cheaper; undefined = the giver keeps no account of costs. */
+  reduce(nextCost: number): boolean | undefined;
   release(): void;
 }
 

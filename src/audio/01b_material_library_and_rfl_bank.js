@@ -10,14 +10,16 @@ const FI = {
   reordered: "xensonar:material-reordered",
   deleted: "xensonar:material-deleted"
 };
+/** @param {import('../ts/live/materialLibrary').MaterialEventKind} e @param {import('../ts/live/materialLibrary').MaterialEvent} t */
 function Vw(e, t) {
   return typeof window > "u" || typeof window.dispatchEvent != "function"
     ? !1
     : (window.dispatchEvent(new CustomEvent(FI[e], { detail: t })), !0);
 }
+/** @param {import('../ts/live/materialLibrary').MaterialEventKind} e @param {(detail: import('../ts/live/materialLibrary').MaterialEvent, event: any) => void} t @returns {() => void} */
 function l3(e, t) {
   if (typeof window > "u") return () => {};
-  const n = (r) => {
+  const n = (/** @type {any} */ r) => {
     const a = r;
     t(a.detail, a);
   };
@@ -27,10 +29,12 @@ const qT =
   "xensonar-material-v1"; /* FMB01: audio-material span only. Never change the globally integral Da() pattern counter. */
 /* LONG-BARS-01: ONE ceiling for the bar count of drum patterns, Melodic Loops and loop metadata (was 16 in many separate places) */
 const __xenMaxPatternBars = 64;
+/** Fractions of a bar are allowed, down to 1/64. @param {any} value */
 function __xenAudioMaterialBars(value, max = __xenMaxPatternBars) {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.min(max, Math.max(1 / 64, n)) : 1;
 }
+/** "3/4" or a number. @param {any} value */
 function __xenParseAudioMaterialBars(value, max = __xenMaxPatternBars) {
   const source = String(value ?? "").trim();
   const fraction = /^(\d+)\s*\/\s*(\d+)$/.exec(source);
@@ -50,6 +54,7 @@ function __xenParseAudioMaterialBars(value, max = __xenMaxPatternBars) {
   return { ok: true, bars: raw };
 }
 /* FMB05: inverse fractional bar stepping, independent from structural pattern bars. */
+/** @param {any} value @param {number} direction */
 function __xenStepAudioMaterialBars(value, direction, max = __xenMaxPatternBars) {
   const n = __xenAudioMaterialBars(value, max);
   if (direction > 0) {
@@ -65,6 +70,7 @@ function __xenStepAudioMaterialBars(value, direction, max = __xenMaxPatternBars)
   }
   return n;
 }
+/** @param {any} raw */
 function __xenFormatAudioMaterialBars(raw) {
   const n = __xenAudioMaterialBars(raw);
   if (Number.isInteger(n)) return String(n);
@@ -87,27 +93,32 @@ const o0e = "xensonar-material-library",
   i0e = "materials",
   s0e = 48,
   u3 = 108,
+  /** @type {import('../ts/live/materialLibrary').MaterialDatabase} */
   QT = { dbName: o0e, storeName: i0e, openErrorMessage: "Failed to open IndexedDB" };
-/** @type {import('../ts/live/materialLibrary').MaterialLibrary} */
-/** @type {{ entries: any[] }} */
+/** What the app works with: the newest entries, and every one that is still needed. @type {{ entries: import('../ts/live/materialLibrary').MaterialEntry[] }} */
 let Ei = { entries: [] };
+/** @type {Set<() => void>} */
 const TI = new Set();
 let d3 = !1;
+/** Deleted in this session: an answer that arrives late must not bring them back. @type {Set<string>} */
 const Ww = new Set();
 function l0e() {
   TI.forEach((e) => e());
 }
+/** Entries the Root Follow bank refers to. @returns {Set<string>} */
 function __materialBankReferenceIds() {
   try {
     const bank = JSON.parse(localStorage.getItem(HS) ?? "null");
     return new Set(
-      Array.isArray(bank?.memberIds) ? bank.memberIds.filter((id) => typeof id === "string") : []
+      Array.isArray(bank?.memberIds) ? bank.memberIds.filter((/** @type {any} */ id) => typeof id === "string") : []
     );
   } catch {
     return new Set();
   }
 }
+/** @type {Set<string>} */
 const __xenArchiveMaterialPins = new Set();
+/** @param {import('../ts/live/materialLibrary').MaterialEntry[]} entries */
 function c0e(entries) {
   const sorted = [...entries].sort((a, b) => b.createdAt - a.createdAt),
     referenced = __materialBankReferenceIds();
@@ -121,6 +132,7 @@ function c0e(entries) {
       __xenArchiveMaterialPins.has(entry.id)
   );
 }
+/** Publishes a new list and gives back the addresses nobody uses any more. @param {import('../ts/live/materialLibrary').MaterialEntry[]} e */
 function GS(e) {
   const t = c0e(e),
     keptUrls = new Set();
@@ -159,6 +171,7 @@ async function u0e() {
   );
   GS(kept);
 }
+/** @type {Promise<void> | null} */
 let __materialHydrationTask = null;
 function uh() {
   if (d3) return;
@@ -178,14 +191,16 @@ function __ensureMaterialLibraryHydrated() {
   return (__materialHydrationTask ?? Promise.resolve()).then(() => true);
 } /* Serialize mutations of the same material so a delete cannot finish before
    an already-started export writes the record back into the database. */
-const __materialWriteQueues = new Map(),
-  __materialWriteVersions = new Map();
+const /** @type {Map<string, Promise<unknown>>} */ __materialWriteQueues = new Map(),
+  /** @type {Map<string, number>} */ __materialWriteVersions = new Map();
 let __xenMaterialImportBusy = false;
+/** @param {string} id */
 function __materialNextWrite(id) {
   const version = (__materialWriteVersions.get(id) ?? 0) + 1;
   __materialWriteVersions.set(id, version);
   return version;
 }
+/** @param {string} id @param {() => Promise<unknown>} operation */
 function __materialQueueWrite(id, operation) {
   if (__xenMaterialImportBusy) return Promise.reject(new Error("Material import in progress"));
   const previous = __materialWriteQueues.get(id) ?? Promise.resolve();
@@ -198,12 +213,14 @@ function __materialQueueWrite(id, operation) {
     .catch(() => {});
   return task;
 }
+/** Stores an entry. @param {import('../ts/live/materialLibrary').MaterialEntry} e */
 async function KT(e) {
   const record = { ...e, blobUrl: undefined, bpm: e.bpm, blob: e.blob, createdAt: e.createdAt };
   await __materialQueueWrite(e.id, () => bg(QT, record, "Failed to persist material"));
 }
+/** @param {any} error @param {string} stage @param {any} entry @returns {any} */
 function __materialPersistenceError(error, stage, entry) {
-  const failure =
+  const /** @type {any} */ failure =
     error instanceof Error || (typeof DOMException === "function" && error instanceof DOMException)
       ? error
       : new Error(String(error));
@@ -224,10 +241,11 @@ function __materialPersistenceError(error, stage, entry) {
     );
   return failure;
 }
+/** @param {import('../ts/live/materialLibrary').MaterialEntry | null | undefined} entry @returns {Blob} throws where the sound is missing */
 function __materialAudioBlob(entry, stage = "audio-decode") {
   if (entry?.blob && typeof entry.blob.arrayBuffer === "function" && entry.blob.size > 0)
     return entry.blob;
-  const error = new Error(
+  const /** @type {any} */ error = new Error(
     'Saved audio is missing for "' +
       (entry?.name ?? "material") +
       '" (' +
@@ -240,6 +258,8 @@ function __materialAudioBlob(entry, stage = "audio-decode") {
 }
 /* Immutable artifact publication has an explicit durable contract. Existing
    synchronous/best-effort bu callers retain their established API. */
+/** Stores, reads back, and only then shows the entry.
+ * @type {(packageEntry: import('../ts/live/materialLibrary').MaterialPackage, options?: { sessionTake?: boolean; loopRecIntent?: any; selectOnRegister?: boolean }) => Promise<import('../ts/live/materialLibrary').MaterialEntry>} */
 async function __registerDurableMaterial(packageEntry) {
   if (__xenMaterialImportBusy) throw new Error("Material import in progress");
   uh();
@@ -296,14 +316,16 @@ async function __registerDurableMaterial(packageEntry) {
     return entry;
   } catch (error) {
     try {
-      URL.revokeObjectURL(entry.blobUrl);
+      URL.revokeObjectURL(/** @type {string} */ (entry.blobUrl));
     } catch {}
     throw __materialPersistenceError(error, stage, entry);
   }
 }
+/** @param {string} e */
 async function d0e(e) {
   await __materialQueueWrite(e, () => OS(QT, e, "Failed to delete material"));
 }
+/** @param {import('../ts/live/materialLibrary').MaterialImportPlan} plan */
 async function __xenMaterialImportBatchP39(plan) {
   // One local IndexedDB transaction: no partial replace/differential writes.
   const deleteIds = new Set(plan.deletions ?? []);
@@ -314,7 +336,7 @@ async function __xenMaterialImportBatchP39(plan) {
   await __xenIDBTransaction(
     QT,
     "readwrite",
-    (store) => {
+    (/** @type {IDBObjectStore} */ store) => {
       if (plan.mode === "replace") store.clear();
       else for (const id of deleteIds) store.delete(id);
       for (const entry of upserts) store.put({ ...entry, blobUrl: undefined });
@@ -347,10 +369,13 @@ async function __xenMaterialImportBatchP39(plan) {
   for (const entry of upserts)
     Vw("registered", { id: entry.id, role: entry.role, name: entry.name });
 }
+/** @param {import('../ts/live/materialLibrary').MaterialRender} e @param {Blob} t */
 function $T(e, t) {
   const n = Yd(e, t);
   return bu(n);
 }
+/** Changes name, role, pitch or bank of an entry.
+ * @param {string} e @param {Partial<Pick<import('../ts/live/materialLibrary').MaterialEntry, 'name' | 'role' | 'rootFollowPreferred' | 'rootHz'>>} t @returns {Promise<import('../ts/live/materialLibrary').MaterialEntry>} */
 async function QA(e, t) {
   if (__xenMaterialImportBusy) throw new Error("Material import in progress");
   await __ensureMaterialLibraryHydrated();
@@ -392,11 +417,12 @@ async function QA(e, t) {
   Vw("updated", { id: updated.id, role: updated.role, name: updated.name });
   return updated;
 }
+/** Gives the entries the times of creation in this order. @param {string[]} e */
 async function dV(e) {
   if (__xenMaterialImportBusy) throw new Error("Material import in progress");
   uh();
   const t = e.filter((o, i, s) => o && s.indexOf(o) === i),
-    n = t.map((o) => Ei.entries.find((i) => i.id === o) ?? null).filter((o) => !!o);
+    n = /** @type {import('../ts/live/materialLibrary').MaterialEntry[]} */ (t.map((o) => Ei.entries.find((i) => i.id === o) ?? null).filter((o) => !!o));
   if (n.length !== t.length || n.length < 2) {
     const o = n[0] ?? null;
     if (!o && t[0]) throw new Error("Material not found");
@@ -414,6 +440,7 @@ async function dV(e) {
     Ei.entries.find((o) => o.id === t[0]) ?? null
   );
 }
+/** @param {string} e @param {import('../ts/live/sessionStore').AskBeforeDeletion} [ask] */
 async function LI(e, ask) {
   if (__xenMaterialImportBusy) throw new Error("Material import in progress");
   uh();
@@ -442,41 +469,52 @@ async function LI(e, ask) {
 function bs() {
   return (uh(), Ei);
 }
+/** @param {() => void} e */
 function mV(e) {
   return (uh(), TI.add(e), () => TI.delete(e));
 }
 /* xen-lazy:canonical */
 /* TS-MOD-41: Material origin & selection helpers delegated to src/ts/runtime/rflBankAndMaterialSelection.ts */
+/** @param {any} e */
 function p0e(e) {
   return __XenTs_rflBankAndMaterialSelection.isValidMaterialWorkspaceOrigin(e);
 }
+/** @param {any} e */
 function h0e(e) {
   return __XenTs_rflBankAndMaterialSelection.inferMaterialWorkspaceOrigin(e);
 }
+/** @param {import('../ts/live/materialLibrary').MaterialEntry | null} e */
 function f0e(e) {
   return e ? Nx({ role: e.role, workspaceOrigin: h0e(e) }) : null;
 }
-function g0e(e, /** @type {import('../ts/runtime/performanceProfiles').MaterialRoutingPlan | null} */ t, n) {
+function g0e(/** @type {any} */ e, /** @type {import('../ts/runtime/performanceProfiles').MaterialRoutingPlan | null} */ t, /** @type {any} */ n) {
   return __XenTs_rflBankAndMaterialSelection.resolveMaterialPreferredMyzelGroup(e, t, n);
 }
+/** @param {import('../ts/live/materialLibrary').MaterialEntry[]} e @param {string} t */
 function b0e(e, t) {
   return __XenTs_rflBankAndMaterialSelection.findMaterialEntryIndex(e, t);
 }
+/** @param {any} e */
 function y0e(e) {
   return __XenTs_rflBankAndMaterialSelection.resolveInitialMaterialManageId(e);
 }
+/** @param {import('../ts/live/materialLibrary').MaterialEntry[]} e @param {number} t */
 function S0e(e, t) {
   return __XenTs_rflBankAndMaterialSelection.selectFallbackMaterialEntry(e, t);
 }
+/** @param {any} e */
 function pV(e) {
   return __XenTs_rflBankAndMaterialSelection.computeUmlautBrowseIndex(e);
 }
+/** @param {any} e */
 function hV(e) {
   return __XenTs_rflBankAndMaterialSelection.isRootFollowDedicatedMaterial(e);
 }
+/** Belongs in the list of the Material Track. @param {any} e */
 function eg(e) {
   return __XenTs_rflBankAndMaterialSelection.isMaterialTrackLoopEntry(e);
 }
+/** @param {{ materialLoopId: string; manageId: string; hotkeyCount: number; validGroups: any }} e */
 function v0e(e) {
   const { materialLoopId: t, manageId: n, hotkeyCount: r, validGroups: a } = e,
     [o, i] = P.useState(() => bs());
@@ -526,28 +564,35 @@ function v0e(e) {
     effectiveLoopMyzelGroup: g
   };
 }
+/** @param {string} e */
 function A0e(e) {
   return __XenTs_rflBankAndMaterialSelection.formatMaterialSourceLabel(e);
 }
+/** @param {string} e @param {any} t @param {string} n */
 function x0e(e, t, n) {
   return __XenTs_rflBankAndMaterialSelection.formatMaterialActiveStatus(e, t, n);
 }
+/** @param {boolean} e */
 function M0e(e) {
   return __XenTs_rflBankAndMaterialSelection.formatMaterialHotkeyToggleStatus(e);
 }
+/** @param {string} e @param {number} t @param {number} n */
 function fV(e, t, n) {
   return __XenTs_rflBankAndMaterialSelection.formatMaterialManageStatus(e, t, n);
 }
+/** @param {string} e */
 function w0e(e) {
   return __XenTs_rflBankAndMaterialSelection.formatMaterialDeletedStatus(e);
 }
+/** @param {string} e */
 function R0e(e) {
   return __XenTs_rflBankAndMaterialSelection.formatMaterialRenamedStatus(e);
 }
+/** @param {string} e @param {number} t @param {number} n */
 function gV(e, t, n) {
   return __XenTs_rflBankAndMaterialSelection.formatMaterialPlaylistMovedStatus(e, t, n);
 }
-function C0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
+function C0e(/** @type {Xen.Props<'updateNParams'> & { entries: import('../ts/live/materialLibrary').MaterialEntry[]; entryId: string; source?: string }} */ e) {
   const {
       entries: t,
       entryId: n,
@@ -570,7 +615,7 @@ function k0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const o = !t;
   return (n({ materialLoopActive: o }), r(M0e(o)), o);
 }
-function P0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
+function P0e(/** @type {Xen.Props<'updateNParams'> & { entries: import('../ts/live/materialLibrary').MaterialEntry[]; currentId: string }} */ e) {
   const {
       entries: t,
       currentId: n,
@@ -598,16 +643,19 @@ function P0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
 function bV(e, t) {
   return __XenTs_rflBankAndMaterialSelection.findMaterialEntryWithIndex(e, t);
 }
-/** @returns {{ entry: { id: string; name: string; [detail: string]: any }; index: number } | null} */
+/** @param {any} e @returns {{ entry: { id: string; name: string; [detail: string]: any }; index: number } | null} */
 function I0e(e) {
   return __XenTs_rflBankAndMaterialSelection.stepMaterialManageCursor(e);
 }
+/** Closes the manager. @param {Omit<import('../ts/live/materialLibrary').LibraryManagerSetters, 'setStatus'>} e */
 function yV(e) {
   (e.setManageId(""), e.setRenameDraft(""), e.setDragId(""), e.setDropId(""));
 } /* MM-01: a session-owned Loop-Rec take may be the live material ID,
    but the legacy Material Track bank lists GLOBAL entries only.
    Never silently leave the menu closed when its requested ID is outside the bank.
    Keep bank ownership unchanged; Session-Take editing is a separate feature. */
+/** Opens the manager at an entry, or at the one that plays.
+ * @param {Pick<import('../ts/live/materialLibrary').LibraryManagerAction<'setManageId' | 'setRenameDraft'>, 'entries' | 'setters'> & { requestedId?: string; activeId?: string }} e */
 function E0e(e) {
   const t = y0e({ entries: e.entries, requestedId: e.requestedId, activeId: e.activeId }),
     n =
@@ -616,6 +664,7 @@ function E0e(e) {
       (e.entries.length ? { entry: e.entries[0], index: 0 } : null);
   return n ? (e.setters.setManageId(n.entry.id), e.setters.setRenameDraft(n.entry.name), !0) : !1;
 }
+/** @param {import('../ts/live/materialLibrary').LibraryManagerAction} e */
 function F0e(e) {
   const t = bV(e.entries, e.entryId);
   return t
@@ -626,12 +675,15 @@ function F0e(e) {
       !0)
     : !1;
 }
+/** @param {{ managedLoopMaterial: import('../ts/live/materialLibrary').MaterialEntry | null; renameDraft: string; setters: Pick<import('../ts/live/materialLibrary').LibraryManagerSetters, 'setRenameDraft' | 'setStatus'> }} e */
 async function T0e(e) {
   if (!e.managedLoopMaterial) return null;
   const t = e.renameDraft.trim() || e.managedLoopMaterial.name,
     n = await QA(e.managedLoopMaterial.id, { name: t });
   return (e.setters.setRenameDraft(n.name), e.setters.setStatus(R0e(n.name)), n);
 }
+/** Shows the entry before or after, and plays it.
+ * @param {Omit<import('../ts/live/materialLibrary').LibraryManagerAction, 'entryId'> & { managedIndex: number; activeId: string; direction: number }} e */
 function L0e(e) {
   const t = I0e({
     entries: e.entries,
@@ -647,6 +699,8 @@ function L0e(e) {
       !0)
     : !1;
 }
+/** Exchanges the entry with its neighbour.
+ * @param {Pick<import('../ts/live/materialLibrary').LibraryManagerAction, 'setters' | 'onSelect'> & { managedLoopMaterial: import('../ts/live/materialLibrary').MaterialEntry | null; direction: number }} e */
 async function B0e(e) {
   if (!e.managedLoopMaterial || e.managedLoopMaterial.sessionTake) return null;
   const n = bs()
@@ -667,11 +721,13 @@ async function B0e(e) {
   const c = s.findIndex((d) => d.id === l.id) + 1;
   return (e.setters.setStatus(gV(l.name, c, s.length)), l);
 }
+/** Moves an entry within the list as it is shown (`visibleOrderIds`).
+ * @param {Pick<import('../ts/live/materialLibrary').LibraryManagerAction, 'entryId' | 'setters' | 'onSelect'> & { targetIndex: number; operation: import('../ts/live/metaMenu').OrderOperation; visibleOrderIds?: string[]; clampIndex(value: number, lowest: number, highest: number): number }} e */
 async function D0e(e) {
   if (
     bs().entries.some((f) => f.id === e.entryId && f.sessionTake) ||
     (e.visibleOrderIds?.length &&
-      bs().entries.some((f) => f.id === e.visibleOrderIds[e.targetIndex] && f.sessionTake))
+      bs().entries.some((f) => f.id === /** @type {string[]} */ (e.visibleOrderIds)[e.targetIndex] && f.sessionTake))
   )
     return null;
   const n = bs()
@@ -696,6 +752,8 @@ async function D0e(e) {
   const p = c.findIndex((f) => f.id === d.id) + 1;
   return (e.setters.setStatus(gV(d.name, p, c.length)), d);
 }
+/** Deletes an entry and shows its neighbour.
+ * @param {import('../ts/live/materialLibrary').LibraryManagerAction<keyof import('../ts/live/materialLibrary').LibraryManagerSetters>} e */
 async function N0e(e) {
   const t = e.entries.find((o) => o.id === e.entryId);
   if (!t) return null;
@@ -711,6 +769,7 @@ async function N0e(e) {
     t
   );
 }
+/** @param {{ event: Xen.DragInput; entryId: string } & Pick<import('../ts/live/materialLibrary').LibraryManagerSetters, 'setDragId' | 'setDropId'>} e */
 function O0e(e) {
   ((e.event.dataTransfer.effectAllowed = "move"),
     e.event.dataTransfer.setData("text/plain", e.entryId),
@@ -718,26 +777,29 @@ function O0e(e) {
     e.setDragId(e.entryId),
     e.setDropId(e.entryId));
 }
+/** @param {{ event: Xen.DragInput; entryId: string; operation: import('../ts/live/metaMenu').OrderOperation; dropId: string; setDropId(id: string): void }} e */
 function _0e(e) {
   e.event.preventDefault();
   const t = Hy(e.operation, e.entryId);
   e.dropId !== t && e.setDropId(t);
 }
+/** @param {{ event: Xen.DragInput; targetId: string; operation: import('../ts/live/metaMenu').OrderOperation; dragId: string; sessionDraggedId?: string; visibleOrderIds?: string[]; onMoveToIndex(id: string, index: number, operation: import('../ts/live/metaMenu').OrderOperation, order: string[]): Promise<unknown> } & Pick<import('../ts/live/materialLibrary').LibraryManagerSetters, 'setDragId' | 'setDropId'>} e */
 async function z0e(e) {
   e.event.preventDefault();
   const t = e.sessionDraggedId || e.event.dataTransfer.getData("text/plain") || e.dragId;
   if ((e.setDragId(""), e.setDropId(""), !t || t === e.targetId || !e.visibleOrderIds?.length))
     return !1;
-  const n = e.visibleOrderIds.filter((a, o, i) => a && i.indexOf(a) === o);
+  const n = /** @type {string[]} */ (e.visibleOrderIds).filter((a, o, i) => a && i.indexOf(a) === o);
   if (!n.includes(t)) return !1;
   const r = n.findIndex((a) => a === e.targetId);
   return r < 0 ? !1 : (await e.onMoveToIndex(t, r, e.operation, n), !0);
 }
+/** @param {Pick<import('../ts/live/materialLibrary').LibraryManagerSetters, 'setDragId' | 'setDropId'>} e */
 function j0e(e) {
   (e.setDragId(""), e.setDropId(""));
 }
 function G0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
-  return (t) => {
+  return (/** @type {{ detail: import('../ts/live/materialLibrary').MaterialEvent }} */ t) => {
     const n = t.detail;
     if (n?.role === "loop" && n.id) {
       if (n.selectOnRegister === false) return;
@@ -760,7 +822,7 @@ function G0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
   };
 }
 function H0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
-  return (t) => {
+  return (/** @type {{ detail: import('../ts/live/materialLibrary').MaterialEvent }} */ t) => {
     const n = t.detail;
     if (
       n?.id &&
@@ -776,21 +838,27 @@ function H0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
     }
   };
 }
+/** @param {import('../ts/live/materialLibrary').MaterialEntry | null | undefined} e */
 function m3(e) {
   return __XenTs_rflBankAndMaterialSelection.getMaterialEntryName(e);
 }
+/** @param {any} e */
 function V0e(e) {
   return __XenTs_rflBankAndMaterialSelection.resolveMaterialMyzelHandoffTarget(e);
 }
+/** @param {string} e */
 function W0e(e) {
   return __XenTs_rflBankAndMaterialSelection.stripAudioFileExtensionForTitle(e);
 }
+/** @param {any} e */
 function q0e(e) {
   return __xenAudioMaterialBars(e, 64);
 }
+/** @param {number} e */
 function Q0e(e) {
   return __XenTs_rflBankAndMaterialSelection.clampLoopUploadMultiplier(e);
 }
+/** Length in seconds. @param {File} e */
 async function U0e(e) {
   if (globalThis.__XenAudioDecode?.decode) {
     const a = await globalThis.__XenAudioDecode.decode(e, {
@@ -812,6 +880,7 @@ async function U0e(e) {
     } catch {}
   }
 }
+/** @param {import('../ts/live/materialLibrary').LoopUpload} e */
 async function SV(e) {
   const t = q0e(e.bars),
     n = await U0e(e.file),
@@ -846,11 +915,13 @@ async function SV(e) {
 } // User intent owns delayed native activation; the shared Starter preparation keeps its own lifetime.
 const __xenStarterNativeEpoch = { material: 0, rootFollow: 0 },
   __xenStarterNativeWaiting = { material: false, rootFollow: false };
+/** @param {'material' | 'rootFollow'} scope */
 function __xenStarterNativeCancel(scope) {
   if (typeof __XenQuick !== "undefined") __XenQuick.cancelActivation?.();
   __xenStarterNativeEpoch[scope]++;
   __xenStarterNativeWaiting[scope] = false;
 }
+/** Is this list, or this entry, still being prepared? @param {any} value */
 function __xenStarterNativePending(value = "material") {
   if (typeof __XenStarterMaterial === "undefined") return false;
   const ready = __XenStarterMaterial.snapshot().phase === "ready";
@@ -864,6 +935,7 @@ function __xenStarterNativePending(value = "material") {
   }
   return !ready && ["material", "rootFollow"].includes(value) && __XenStarterMaterial.pending();
 }
+/** @param {'material' | 'rootFollow'} scope @param {any[]} values */
 function __xenStarterNativeWatch(scope, values) {
   const previous = P.useRef(values);
   P.useEffect(() => {
@@ -873,6 +945,7 @@ function __xenStarterNativeWatch(scope, values) {
   }, values);
   P.useEffect(() => () => __xenStarterNativeCancel(scope), []);
 }
+/** @param {'material' | 'rootFollow'} scope @returns {import('../ts/live/materialLibrary').MaterialEntry[]} */
 function __xenStarterNativeEntries(scope) {
   const rows = bs().entries.filter((entry) => entry.role === "loop" && !entry.sessionTake);
   if (scope === "material")
@@ -893,12 +966,14 @@ function __xenStarterNativeEntries(scope) {
     ordered = [...bank.orderedIds, ...members];
   return [...new Set(ordered)]
     .filter((id) => members.has(id))
-    .map((id) => rows.find((entry) => entry.id === id))
+    .map((id) => /** @type {import('../ts/live/materialLibrary').MaterialEntry} */ (rows.find((entry) => entry.id === id)))
     .filter(Boolean)
     .map((entry) =>
       bank.aliases[entry.id]?.trim() ? { ...entry, name: bank.aliases[entry.id].trim() } : entry
     );
 }
+/** Waits for the saved loops, then does what the player asked for, unless he has decided otherwise meanwhile.
+ * @param {'material' | 'rootFollow'} scope @param {(entries: import('../ts/live/materialLibrary').MaterialEntry[]) => void} action @param {((text: string) => void) | null} [status] @param {string} [request] */
 function __xenStarterNativeRun(scope, action, status, request = scope, activation = true) {
   const epoch = ++__xenStarterNativeEpoch[scope];
   __xenStarterNativeWaiting[scope] = activation;
@@ -911,7 +986,7 @@ function __xenStarterNativeRun(scope, action, status, request = scope, activatio
       __xenStarterNativeWaiting[scope] = false;
       status?.("Saved loops ready.");
       action(__xenStarterNativeEntries(scope));
-    } catch (error) {
+    } catch (/** @type {any} */ error) {
       if (epoch === __xenStarterNativeEpoch[scope]) {
         __xenStarterNativeWaiting[scope] = false;
         status?.(String(error?.message ?? error));
@@ -948,7 +1023,7 @@ function K0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
       selectedLoopHandoffProfile: B,
       effectiveLoopMyzelGroup: O
     } = v0e({ materialLoopId: t, manageId: p, hotkeyCount: s, validGroups: l }),
-    T = (Q, ne = "ui") => {
+    T = (/** @type {string} */ Q, ne = "ui") => {
       const sessionEntry = bs().entries.find(
         (x) =>
           x.id === Q && x.sessionTake && __XenMetaSessions.activeSessionTakeIds().includes(x.id)
@@ -976,7 +1051,7 @@ function K0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
               p
             ) {
               const selected = entries.find((entry) => entry.id === Q);
-              f(selected.id);
+              f(/** @type {import('../ts/live/materialLibrary').MaterialEntry} */ (selected).id);
               g(m3(selected));
             }
           },
@@ -1038,7 +1113,7 @@ function K0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
       __xenStarterNativeCancel("material");
       yV({ setManageId: f, setRenameDraft: g, setDragId: x, setDropId: M });
     },
-    j = (Q) => {
+    j = (/** @type {string} */ Q) => {
       if (__xenStarterNativePending()) {
         __xenStarterNativeRun(
           "material",
@@ -1063,7 +1138,7 @@ function K0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
         setters: { setManageId: f, setRenameDraft: g }
       });
     },
-    N = (Q) => {
+    N = (/** @type {string} */ Q) => {
       if (__xenStarterNativePending(Q)) {
         __xenStarterNativeRun(
           "material",
@@ -1072,7 +1147,7 @@ function K0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
               entries,
               entryId: Q,
               setters: { setManageId: f, setRenameDraft: g, setStatus: d },
-              onSelect: (ne) => T(ne, "browser")
+              onSelect: (/** @type {string} */ ne) => T(ne, "browser")
             }),
           d,
           Q
@@ -1084,7 +1159,7 @@ function K0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
         entries: k,
         entryId: Q,
         setters: { setManageId: f, setRenameDraft: g, setStatus: d },
-        onSelect: (ne) => T(ne, "browser")
+        onSelect: (/** @type {string} */ ne) => T(ne, "browser")
       });
     },
     W = async () => {
@@ -1094,25 +1169,25 @@ function K0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
         setters: { setRenameDraft: g, setStatus: d }
       });
     },
-    V = (Q) => {
+    V = (/** @type {number} */ Q) => {
       L0e({
         entries: k,
         managedIndex: L,
         activeId: r(),
         direction: Q,
         setters: { setManageId: f, setRenameDraft: g, setStatus: d },
-        onSelect: (ne) => T(ne, "browser")
+        onSelect: (/** @type {string} */ ne) => T(ne, "browser")
       });
     },
-    U = async (Q) => {
+    U = async (/** @type {number} */ Q) => {
       await B0e({
         managedLoopMaterial: F,
         direction: Q,
         setters: { setManageId: f, setRenameDraft: g, setStatus: d },
-        onSelect: (ne) => T(ne, "browser")
+        onSelect: (/** @type {string} */ ne) => T(ne, "browser")
       });
     },
-    H = async (Q, ne, ee = "insert-before", ie) => {
+    H = async (/** @type {string} */ Q, /** @type {number} */ ne, /** @type {import('../ts/live/metaMenu').OrderOperation} */ ee = "insert-before", /** @type {string[] | undefined} */ ie) => {
       await D0e({
         entryId: Q,
         targetIndex: ne,
@@ -1123,21 +1198,21 @@ function K0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
         onSelect: (de) => T(de, "browser")
       });
     },
-    q = async (Q) => {
+    q = async (/** @type {string} */ Q) => {
       await N0e({
         entries: k,
         entryId: Q,
         setters: { setManageId: f, setRenameDraft: g, setDragId: x, setDropId: M, setStatus: d },
-        onSelect: (ne) => T(ne, "browser")
+        onSelect: (/** @type {string} */ ne) => T(ne, "browser")
       });
     },
-    K = (Q, ne) => {
+    K = (/** @type {Xen.DragInput} */ Q, /** @type {string} */ ne) => {
       O0e({ event: Q, entryId: ne, setDragId: x, setDropId: M });
     },
-    Y = (Q, ne, ee = "swap") => {
+    Y = (/** @type {Xen.DragInput} */ Q, /** @type {string} */ ne, /** @type {import('../ts/live/metaMenu').OrderOperation} */ ee = "swap") => {
       _0e({ event: Q, entryId: ne, operation: ee, dropId: A, setDropId: M });
     },
-    J = async (Q, ne, ee = "swap", ie, de) => {
+    J = async (/** @type {Xen.DragInput} */ Q, /** @type {string} */ ne, /** @type {import('../ts/live/metaMenu').OrderOperation} */ ee = "swap", /** @type {string[] | undefined} */ ie, /** @type {string | undefined} */ de) => {
       await z0e({
         event: Q,
         targetId: ne,
@@ -1153,7 +1228,7 @@ function K0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
     Z = () => {
       j0e({ setDragId: x, setDropId: M });
     },
-    te = async (Q, ne) => {
+    te = async (/** @type {File} */ Q, /** @type {number} */ ne) => {
       try {
         d("Loop upload is reading audio file …");
         const ee = await SV({ file: Q, bars: ne, target: "material" });
@@ -1166,7 +1241,7 @@ function K0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
           d(ee instanceof Error ? ee.message : "Loop upload failed."));
       }
     },
-    X = (Q) => {
+    X = (/** @type {string} */ Q) => {
       if (__xenStarterNativePending()) {
         __xenStarterNativeRun(
           "material",
@@ -1267,9 +1342,11 @@ function K0e(/** @type {Xen.Props<'updateNParams'>} */ e) {
 }
 /* TS-MOD-41: RFL synth pattern, carrier integral timbre & formant window plan delegated to src/ts/runtime/rflBankAndMaterialSelection.ts */
 const $0e = __XenTs_rflBankAndMaterialSelection.RENDER_SOURCE_KINDS;
+/** @param {any} e */
 function X0e(e) {
   return __XenTs_rflBankAndMaterialSelection.normalizeRenderSourceKind(e);
 }
+/** @param {any} e */
 function XT(e) {
   return __XenTs_rflBankAndMaterialSelection.inferNoteRenderSourceKind(e);
 }
@@ -1278,22 +1355,28 @@ function vV(/** @type {import('../ts/runtime/rflBankAndMaterialSelection').Rende
 }
 const Y0e = __XenTs_rflBankAndMaterialSelection.RFL_BANK_SCHEMA_VERSION,
   Zf = __XenTs_rflBankAndMaterialSelection.DEFAULT_RFL_ENTRY_CONFIG;
+/** @param {any} e @param {number} t */
 function Wt(e, t, n = -1 / 0, r = 1 / 0) {
   return __XenTs_rflBankAndMaterialSelection.clampFiniteBounded(e, t, n, r);
 }
+/** @param {unknown} e */
 function J0e(e) {
   return __XenTs_rflBankAndMaterialSelection.filterStringArray(e);
 }
+/** @param {any} e */
 function Z0e(e) {
   return __XenTs_rflBankAndMaterialSelection.normalizeRflSynthTrack(e);
 }
+/** @param {any} e @param {any} t */
 function ege(e, t = null) {
   return __XenTs_rflBankAndMaterialSelection.normalizeRflSynthNote(e, t);
 }
+/** @param {any} e */
 function tge(e) {
   return __XenTs_rflBankAndMaterialSelection.normalizeRflSynthPattern(e);
 }
 /* RFL-ML-DIRECT-01: Nodal/Entrophon instruments travel with the Root Follow entry (at most 48, plain JSON); normalized when played. */
+/** @param {unknown} bank */
 function __xenRflEntBankClean(bank) {
   return __XenTs_rflBankAndMaterialSelection.sanitizeRflPrefixedInstrumentBank(
     bank,
@@ -1301,6 +1384,7 @@ function __xenRflEntBankClean(bank) {
     "entrophonInstruments"
   );
 }
+/** @param {unknown} bank */
 function __xenRflNodalBankClean(bank) {
   return __XenTs_rflBankAndMaterialSelection.sanitizeRflPrefixedInstrumentBank(
     bank,
@@ -1308,21 +1392,27 @@ function __xenRflNodalBankClean(bank) {
     "nodalInstruments"
   );
 }
+/** @param {any} e */
 function nge(e) {
   return __XenTs_rflBankAndMaterialSelection.normalizeRflTrackPatch(e);
 }
+/** @param {any} e */
 function AV(e) {
   return __XenTs_rflBankAndMaterialSelection.normalizeCarrierIntegralTimbre(e);
 }
+/** @param {any} e */
 function rge(e) {
   return __XenTs_rflBankAndMaterialSelection.normalizeRflSynthPatch(e);
 }
+/** @param {any} e */
 function Nd(e, t = 64, n = -1 / 0, r = 1 / 0) {
   return __XenTs_rflBankAndMaterialSelection.normalizeFormantCurve(e, t, n, r);
 }
+/** @param {any} e @param {any} t */
 function age(e, t) {
   return __XenTs_rflBankAndMaterialSelection.normalizeFormantWindowBand(e, t);
 }
+/** @param {any} e */
 function oge(e) {
   return __XenTs_rflBankAndMaterialSelection.normalizeFormantWindowPlan(e);
 }
@@ -1365,10 +1455,11 @@ function __xenRflPitchLabel(/** @type {import('../ts/runtime/rflBankAndMaterialS
         : "")
   );
 }
+/** @param {any} e @returns {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowEntryConfig} */
 function tg(e) {
   return __XenTs_rflBankAndMaterialSelection.normalizeRootFollowEntryConfig(e);
 }
-function BI(e, /** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowEntryConfig} */ t) {
+function BI(/** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowEntryConfig} */ e, /** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowEntryConfig} */ t) {
   return __XenTs_rflBankAndMaterialSelection.areRootFollowEntryConfigsEqual(e, t);
 }
 function YT() {
@@ -1377,12 +1468,15 @@ function YT() {
 const HS = __XenTs_rflBankAndMaterialSelection.RFL_BANK_STORAGE_KEY;
 Vy.rootFollowBankSync;
 const z2 = YT();
+/** @param {unknown} e */
 function p3(e) {
   return __XenTs_rflBankAndMaterialSelection.filterStringArray(e);
 }
+/** @param {unknown} e */
 function Gp(e) {
   return __XenTs_rflBankAndMaterialSelection.normalizeRootFollowBank(e);
 }
+/** @param {any} e */
 function xV(e) {
   return __XenTs_rflBankAndMaterialSelection.mergeRootFollowBankWithDefaults(e);
 } /* XMEM-MR03A opt-in Root IDB authority. Flag must be set by disposable test harness BEFORE module boot. */
@@ -1398,6 +1492,7 @@ function Yp() {
     return z2;
   }
 }
+/** Stores the Root Follow bank and tells the others. @param {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowBankState} e */
 function UA(e) {
   if (__XMEM_MR03_ROOT_PILOT) {
     const owner = window.__XenRFLDirect01;
@@ -1427,12 +1522,14 @@ if (__XMEM_MR03_ROOT_PILOT)
         );
     })
     .catch((error) => console.error("[XMEM-MR03A] Root hydration blocked", error));
+/** @param {any} e */
 function sge(e) {
   return __XenTs_rflBankAndMaterialSelection.remapRootFollowBankIds(e);
 }
-function lge(e, /** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowBankState} */ t) {
+function lge(/** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowBankState} */ e, /** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowBankState} */ t) {
   return __XenTs_rflBankAndMaterialSelection.areRootFollowBanksEqual(e, t);
 }
+/** @param {string[]} e @param {string} t @param {string} n @param {import('../ts/live/metaMenu').OrderOperation} r */
 function h3(e, t, n, r) {
   return ww({ ids: e, draggedId: t, targetId: n, operation: r });
 } /* Legacy rescue: older saved Root Follow banks can still contain a synth-event recipe
@@ -1447,7 +1544,7 @@ function __mlRflLegacyNodalFallback(entry, /** @type {import('../ts/runtime/rflB
     __xenRflEntInstrument
   );
 }
-function cge(/** @type {Xen.Props<'updateNParams'>} */ {
+function cge(/** @type {Xen.Props<'updateNParams'> & { exportedLoopMaterials: import('../ts/live/materialLibrary').MaterialEntry[]; rootFollowLoopId: string; hotkeyCount: number }} */ {
   exportedLoopMaterials: e,
   rootFollowLoopId: t,
   updateNParams: n,
@@ -1510,7 +1607,7 @@ function cge(/** @type {Xen.Props<'updateNParams'>} */ {
       UA(i);
     }, [i]),
     P.useEffect(() => {
-      const off = Xd("rootFollowBankSync", (Z) => {
+      const off = Xd("rootFollowBankSync", (/** @type {import('../ts/runtime/rflBankAndMaterialSelection').RootFollowBankState | undefined} */ Z) => {
         const te = Z || Yp();
         s((X) => (lge(X, te) ? X : te));
       });
@@ -1522,7 +1619,7 @@ function cge(/** @type {Xen.Props<'updateNParams'>} */ {
     }, []),
     P.useEffect(
       () =>
-        Xd("rootFollowBankMembership", (te) => {
+        Xd("rootFollowBankMembership", (/** @type {{ entryId: string; enabled?: boolean; activate?: boolean; config?: Partial<import('../ts/runtime/rflBankAndMaterialSelection').RootFollowEntryConfig> | null } | undefined} */ te) => {
           const X = te?.entryId,
             Q = te?.enabled !== !1,
             ne = te?.config ?? null;
@@ -1606,7 +1703,7 @@ function cge(/** @type {Xen.Props<'updateNParams'>} */ {
       __xenStarterNativeCancel("rootFollow");
       (p(""), b(""), y(""), A(""));
     },
-    L = (Z) => {
+    L = (/** @type {string} */ Z) => {
       if (__xenStarterNativePending()) {
         __xenStarterNativeRun(
           "rootFollow",
@@ -1634,7 +1731,7 @@ function cge(/** @type {Xen.Props<'updateNParams'>} */ {
       }
       (p(te.id), b(te.name));
     },
-    B = (Z) => {
+    B = (/** @type {string} */ Z) => {
       if (__xenStarterNativePending(Z)) {
         __xenStarterNativeRun(
           "rootFollow",
@@ -1671,7 +1768,7 @@ function cge(/** @type {Xen.Props<'updateNParams'>} */ {
       const Q = Z || X;
       (b(Q), c(`Root Follow Loop renamed: ${Q}`));
     },
-    T = (Z) => {
+    T = (/** @type {number} */ Z) => {
       if (!v.length) return;
       const te =
           E >= 0
@@ -1688,7 +1785,7 @@ function cge(/** @type {Xen.Props<'updateNParams'>} */ {
         b(Q.name),
         c(`Root Follow Loop loaded: ${Q.name}`));
     },
-    _ = (Z) => {
+    _ = (/** @type {number} */ Z) => {
       if (!I) return;
       const te = E + Z;
       te < 0 ||
@@ -1704,11 +1801,11 @@ function cge(/** @type {Xen.Props<'updateNParams'>} */ {
         })),
         c(`Root Follow order changed: ${I.name}`));
     },
-    G = async (Z) => {
+    G = async (/** @type {string} */ Z) => {
       try {
         if (
           !(await __xenDeleteLibraryEntry(
-            { kind: "rootFollow", id: Z, name: v.find((x) => x.id === Z)?.name },
+            { kind: "rootFollow", id: Z, name: /** @type {string} */ (v.find((x) => x.id === Z)?.name) },
             async () => {
               await QA(Z, { rootFollowPreferred: !1 });
               return true;
@@ -1734,24 +1831,24 @@ function cge(/** @type {Xen.Props<'updateNParams'>} */ {
         c(error.message);
       }
     },
-    j = (/** @type {Xen.DragInput} */ Z, te) => {
+    j = (/** @type {Xen.DragInput} */ Z, /** @type {string} */ te) => {
       ((Z.dataTransfer.effectAllowed = "move"),
         Z.dataTransfer.setData("text/plain", te),
         Q0(Z.dataTransfer),
         y(te),
         A(te));
     },
-    N = (/** @type {Xen.FieldInput} */ Z, te, X = "swap") => {
+    N = (/** @type {Xen.FieldInput} */ Z, /** @type {string} */ te, /** @type {import('../ts/live/metaMenu').OrderOperation} */ X = "swap") => {
       Z.preventDefault();
       const Q = Hy(X, te);
       x !== Q && A(Q);
     },
-    W = (/** @type {Xen.DragInput} */ Z, te, X = "swap", Q, ne) => {
+    W = (/** @type {Xen.DragInput} */ Z, /** @type {string} */ te, /** @type {import('../ts/live/metaMenu').OrderOperation} */ X = "swap", /** @type {string[] | undefined} */ Q, /** @type {string | undefined} */ ne) => {
       Z.preventDefault();
       const ee = ne || Z.dataTransfer.getData("text/plain") || g;
       if ((y(""), A(""), !ee || ee === te || !Q?.length)) return;
       const ie = new Set(v.map((fe) => fe.id)),
-        de = Q.filter((fe, he, re) => fe && re.indexOf(fe) === he && ie.has(fe));
+        de = /** @type {string[]} */ (Q).filter((fe, he, re) => fe && re.indexOf(fe) === he && ie.has(fe));
       if (de.indexOf(te) < 0 || !de.includes(ee)) return;
       s((fe) => ({
         ...fe,
@@ -1768,7 +1865,7 @@ function cge(/** @type {Xen.Props<'updateNParams'>} */ {
       (y(""), A(""));
     },
     U = () => Math.max(1, o()),
-    H = (Z) => {
+    H = (/** @type {string} */ Z) => {
       const te = M.get(Z);
       if (!Z || !te) return;
       let X = !1;
@@ -1792,7 +1889,7 @@ function cge(/** @type {Xen.Props<'updateNParams'>} */ {
         }).catch((ee) => hr("root-follow", "mark-root-follow-preferred", ee, { entryId: Z })),
         c(X ? `Loop sent to Root Follow: ${Q}` : `Loop already in Root Follow: ${Q}`));
     },
-    q = (Z, te) => {
+    q = (/** @type {string} */ Z, /** @type {number | null} */ te) => {
       if (!(M.get(Z) ?? v.find((ne) => ne.id === Z) ?? null)) return;
       const Q = Tw(te);
       QA(Z, { rootHz: Q })
@@ -1832,7 +1929,7 @@ function cge(/** @type {Xen.Props<'updateNParams'>} */ {
     handleRootFollowLoopDrop: W,
     handleRootFollowLoopDragEnd: V,
     addToRootFollowLoopBank: H,
-    uploadRootFollowLoopFile: async (Z, te) => {
+    uploadRootFollowLoopFile: async (/** @type {File} */ Z, /** @type {number} */ te) => {
       try {
         c("Root Follow Loop upload is reading audio file …");
         const X = U(),
@@ -1853,11 +1950,11 @@ function cge(/** @type {Xen.Props<'updateNParams'>} */ {
       }
     },
     setRootFollowLoopAnchor: q,
-    stampCurrentRootFollowLoopAnchor: (Z) => {
+    stampCurrentRootFollowLoopAnchor: (/** @type {string} */ Z) => {
       const te = Math.max(1, a());
       q(Z, te);
     },
-    isEntryInRootFollowLoopBank: (Z) => i.memberIds.includes(Z)
+    isEntryInRootFollowLoopBank: (/** @type {string} */ Z) => i.memberIds.includes(Z)
   };
 }
 function uge(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ e) {

@@ -7,6 +7,8 @@
    The two classes live in separate script blocks and know each other only through the handles below.
    A handle lists what the OTHER side uses; everything else is private to its class. */
 
+import type { CarrierController } from '../forge/materialIntake';
+import type { MaskGesture, SnapMode, SongGrid } from './songParts';
 import type { WaveDocument, WaveSelection } from './wave';
 import type {
   CanvasGeometry,
@@ -40,8 +42,8 @@ export interface SendBridgeState {
   busy: boolean;
   micBusy: boolean;
   carrierBusy: boolean;
-  carrierStatus: any;
-  carrierSettings: any;
+  carrierStatus: CarrierController['status'];
+  carrierSettings: CarrierController['settings'];
   title: string;
   placeholder: string;
   maskBars: number;
@@ -49,18 +51,21 @@ export interface SendBridgeState {
   capabilities: Record<'stableLoop' | 'pinkTrack' | 'rootFollow' | 'saveSample' | 'donorLibrary' | 'carrier', boolean>;
 }
 
+/** 'full' = the whole recording, anything else = the mask. */
+export type SendScope = 'full' | 'mask' | undefined;
+
 export interface SendBridge {
   getState(): SendBridgeState | null;
   getTitle(): string;
   setTitle(title: any): void;
-  sendStableLoop(scope: any): any;
-  sendPinkTrack(scope: any): any;
-  sendRootFollow(scope: any): any;
-  saveAsSample(scope: any): any;
-  addToDonorLibrary(scope: any): any;
-  transformToCarrier(scope: any): any;
+  sendStableLoop(scope?: SendScope): any;
+  sendPinkTrack(scope?: SendScope): any;
+  sendRootFollow(scope?: SendScope): any;
+  saveAsSample(scope?: SendScope): any;
+  addToDonorLibrary(scope?: SendScope): any;
+  transformToCarrier(scope?: SendScope): any;
   cancelCarrier(): void;
-  updateCarrierSettings(patch: Record<string, any>): void;
+  updateCarrierSettings(patch: Partial<CarrierController['settings']>): void;
   subscribe(listener: () => void): () => void;
 }
 
@@ -69,6 +74,11 @@ export interface PreviewCue {
   set(sec: number): void;
   clear(): void;
   inside(sec: number, range: SecondsRange): boolean;
+  /** Seconds from the start of the mask; null = the cue lies elsewhere. */
+  offsetIn(range: SecondsRange | null | undefined): number | null;
+  /** The same for the next Play, which uses the cue up. */
+  take(range: SecondsRange | null | undefined): number | undefined;
+  subscribe(listener: () => void): () => void;
 }
 
 export interface WaveEditorOptions {
@@ -79,22 +89,24 @@ export interface WaveEditorOptions {
   overviewCanvas?: HTMLCanvasElement | null;
   meterCanvas?: HTMLCanvasElement | null;
   sendBridge?: SendBridge;
-  previewCue?: PreviewCue;
+  previewCue?: Pick<PreviewCue, 'get' | 'set' | 'clear' | 'inside'>;
   onCommit?(...result: any[]): any;
   onSelection?(...selection: any[]): any;
   onViewChange?(): void;
-  onLoopPlay?(range: any): any;
+  onLoopPlay?(range: SecondsRange | null): any;
   stopSourcePreview?(...reason: any[]): any;
   /* Mask gestures run the room's own code, so both views behave the same. */
   onMaskGestureStart?(): void;
   onMaskGestureEnd?(mode: any): void;
-  snapMask?(range: any, drag: any): any;
+  /** `drag`: a MaskGesture, built up in steps by the editor. */
+  snapMask?(range: SecondsRange, drag: any): SecondsRange;
   snapMaskCancel?(drag: any): void;
-  maskHit?(sec: number, mask: any, view: any, secPerPx: number): any;
-  maskRange?(sec: number, drag: any): any;
+  maskHit?(sec: number, mask: SecondsRange, view: SecondsRange, secPerPx: number): MaskGesture['mode'];
+  /** `drag`: a WindowGesture. */
+  maskRange?(sec: number, drag: any): SecondsRange;
   /** Meter of the Taktometer, for rhythmic brushes. */
   meterInfo?(): any;
-  structureGrid?(): { snap: any; grid: any };
+  structureGrid?(): { snap: SnapMode; grid: SongGrid | null };
 }
 
 // ---------------------------------------------------------------------------
@@ -225,6 +237,75 @@ export interface WaveEditorHandle {
   ensureScratchSelection(): boolean;
   restoreSavedAudioScratchpad(): boolean;
   syncScratchStampUI(): void;
+}
+
+/** Fade curve or equalizer of the editor, shown by a component of the room in `host`. */
+export interface FadeCurveBinding {
+  key: string;
+  title: string;
+  host: Element;
+  read(points: number): number[];
+  capture(...args: any[]): any;
+  undo(...args: any[]): any;
+  canUndo: any;
+  expand?: any;
+  commit(curve: number[], message?: string): any;
+}
+export interface OfflineEqBinding {
+  key: string;
+  host: Element;
+  close(): void;
+}
+
+/** The Wave Editor as the room sees it that opened it: `getEditor(canvas)`, one editor per lower waveform. */
+export interface RoomWaveEditor extends WaveEditorHandle {
+  paint: (SpectralPaintHandle & {
+    importRecipeJson?(recipe: any, options?: Record<string, any>): any;
+    tryAutoRestoreClipDraft?(): any;
+  }) | null;
+  /** Set while the editor itself plays. */
+  audioNode: AudioBufferSourceNode | null;
+  open(): void;
+  /** New properties from the room; same object as for `attach`. */
+  update(options: WaveEditorOptions): void;
+  hasUnsavedWork(): boolean;
+  /** Says that effects have to be applied first. */
+  warnUnappliedFx?(what: string): void;
+  playFromSec(seconds: number): boolean;
+  seekToSec(seconds: number): boolean;
+  /** From / to in frames. */
+  preview(what: string, stretch?: { from?: number; to?: number }): Promise<any>;
+  /* The room's own loop playback, shown by the editor's button and clock. */
+  setLoopPlaying?(playing: boolean): void;
+  setLoopClock?(seconds: number | null): void;
+  nativeMorphBinding?(): FadeCurveBinding | null;
+  offlineEqBinding?(): OfflineEqBinding | null;
+}
+
+/** `__XenWaveUIW01`: all open editors. */
+export interface WaveUiApi {
+  attach(options: WaveEditorOptions): () => void;
+  getEditor(canvas: HTMLCanvasElement | null | undefined): RoomWaveEditor | undefined;
+  open(canvas: HTMLCanvasElement): void;
+  /** Is the editor of this canvas open? Then it draws, not the room. */
+  enabled(canvas: HTMLCanvasElement | null | undefined): boolean;
+  anyOpen(): boolean;
+  anyPlaying(): boolean;
+  /** An edit is being computed in slices: autosaves wait. */
+  anyEditing(): boolean;
+  stopAllAudio(): void;
+  setAwake(awake: boolean): void;
+  /** false = nothing drawn, the caller draws the mono picture. */
+  drawStereo(context: CanvasRenderingContext2D, asset: any, view: SecondsRange, width: number, height: number, gain?: number): boolean;
+  drawEditSelection(context: CanvasRenderingContext2D, canvas: HTMLCanvasElement | null, view: SecondsRange, width: number, height: number): void;
+  peaks(...args: any[]): any;
+  /** "2:33.4" */
+  clockLabel(seconds: number | null): string;
+  parseInterval(...args: any[]): any;
+  viewMode(): string;
+  spectralProfile(): any;
+  editorOpenPref(): boolean;
+  version: string;
 }
 
 /** Spectral Paint as the Wave Editor sees it. */

@@ -7,30 +7,33 @@ function __F33CurrentKey(){const s=Vt.getSnapshot(),v=pe.getState(),m=s.model;
 /* xen-lazy:forge-engines (__ForgeF33.attachDonorDiagnostics moved to src/forge/99_forge_engines_init.js) */
 // F3.33: the drawing owns synthesis; PCM is an explicit reference.
 // These functions run only in the offline Forge workspace, never in the live engine.
+/** Counts every Stop; what was begun before is void. */
 let __f333Epoch = 0;
 let __f333RestoreBarrier = 0;
+/** Saves the experiment between two visits; set as soon as the engines of the Forge are loaded (src/forge/99_forge_engines_init.js). @type {any} */
 let __f333Persistence = null;
+/** Finished sounds, the longest unused first. @type {Map<string, AudioBuffer>} */
 const __f333HearingCache = new Map();
 const __f433HearingBudgetBytes=192*1024*1024,__f433HearingMaxEntries=16;
-const __f447HearingJobs=new Map();
+const /** @type {Map<string, import('../ts/forge/hearing').HearingJob>} */ __f447HearingJobs=new Map();
 // The transport indicator reads the same completed PCM cache as Play; its old
 // prewarm token alone cannot describe cached A/B listening variants.
 let __f333CacheReadyRevision = 0;
-const __f333CacheReadyListeners = new Set();
-let __f333ReadyMemo=null;
-function __f333CacheReadySubscribe(listener){__f333CacheReadyListeners.add(listener);return()=>__f333CacheReadyListeners.delete(listener)}
+const /** @type {Set<() => void>} */ __f333CacheReadyListeners = new Set();
+let /** @type {import('../ts/forge/hearing').ReadyMemo | null} */ __f333ReadyMemo=null;
+function __f333CacheReadySubscribe(/** @type {() => void} */ listener){__f333CacheReadyListeners.add(listener);return()=>__f333CacheReadyListeners.delete(listener)}
 function __f333CacheReadySnapshot(){return __f333CacheReadyRevision}
 function __f333CacheReadyNotify(){__f333ReadyMemo=null;++__f333CacheReadyRevision;for(const listener of __f333CacheReadyListeners)listener()}
 
 // Cached AudioBuffers are RAM-only. Retain useful A/B variants without unbounded allocation.
 
 function __f433CacheBytes(/** @type {AudioBuffer | null | undefined} */ buffer){return Math.max(0,(buffer?.length||0)*(buffer?.numberOfChannels||1)*4)}
-function __f433RememberHearing(key,buffer){
+function __f433RememberHearing(/** @type {string} */ key,/** @type {AudioBuffer} */ buffer){
  const wasCached=__f333HearingCache.has(key);
  __f333HearingCache.delete(key);__f333HearingCache.set(key,buffer);
  let total=0;for(const value of __f333HearingCache.values())total+=__f433CacheBytes(value);
  while(__f333HearingCache.size>1&&(__f333HearingCache.size>__f433HearingMaxEntries||total>__f433HearingBudgetBytes)){
-  const oldest=__f333HearingCache.keys().next().value,removed=__f333HearingCache.get(oldest);
+  const oldest=/** @type {string} */ (__f333HearingCache.keys().next().value),removed=__f333HearingCache.get(oldest);
   total-=__f433CacheBytes(removed);__f333HearingCache.delete(oldest);
  }
  if(!wasCached)__f333CacheReadyNotify();
@@ -40,7 +43,7 @@ function __f433RememberHearing(key,buffer){
 // Fractalia/Carrier render can produce an AudioBuffer containing only zeros.
 // Check at control rate and memoize by buffer identity, never on the audio thread.
 const __f333AudibleBuffers=new WeakMap();
-function __f333AudiblePCM(/** @type {AudioBuffer} */ buffer){
+function __f333AudiblePCM(/** @type {AudioBuffer | null | undefined} */ buffer){
  if(!buffer||typeof buffer.getChannelData!=='function'||!Number.isFinite(buffer.length)||buffer.length<1)return false;
  if(__f333AudibleBuffers.has(buffer))return __f333AudibleBuffers.get(buffer);
  let audible=false;
@@ -72,8 +75,8 @@ function __f449ReleaseForgeDerivedCaches(){
 }
 // The cache key is shared by the renderer and the readiness indicator.
 // Reading it never causes audio rendering or changes the LRU order.
-function __f333HearingCacheKey(request,/** @type {Xen.Props<'synthLab' | 'harmonicXplore'>} */ context){
- const soundSettings=settings=>{const {updatedAt,...sound}=settings??{};return sound};
+function __f333HearingCacheKey(/** @type {import('../ts/forge/hearing').HearingRequest} */ request,/** @type {import('../ts/forge/hearing').HearingContext} */ context){
+ const soundSettings=(/** @type {any} */ settings)=>{const {updatedAt,...sound}=settings??{};return sound};
  return Ti({version:'forge-hearing-f333',carrierDetune:request.snapshot.carrierDetune??0,spectral:ER(request.snapshot),carrier:request.snapshot.melodicCarrier,
     dimensions:[request.snapshot.spectralWidth??null,request.snapshot.spectralHeight??null],machine:request.machineId,selection:soundSettings(context.auditionSelection),lab:soundSettings(context.synthLab),hx:soundSettings(context.harmonicXplore),
     // The raw renderer is controlled by these *project* fields, not by Synth Lab.
@@ -116,8 +119,8 @@ function __f333CachedPreviewReady(/** @type {Xen.ForgeWorkspace} */ state){
   __f333ReadyMemo={inputs,key,buffer,ready};return ready;
  }catch{return false}
 }
-const __f333StopListeners=new Set();
-function __f333OnStop(fn){
+const /** @type {Set<() => void>} */ __f333StopListeners=new Set();
+function __f333OnStop(/** @type {() => void} */ fn){
   if(typeof fn!=='function')return()=>{};
   __f333StopListeners.add(fn);
   return()=>{__f333StopListeners.delete(fn)};
@@ -170,12 +173,14 @@ function __f333Signature(/** @type {Xen.SpectralGrid} */ grid) {
   for(let i=0;i<words.length;i++) hash=Math.imul(hash^words[i],16777619);
   return `${grid.width}:${grid.height}:${hash>>>0}`;
 }
+/** Value of a curve at t (0…1). @param {ArrayLike<number> | null | undefined} curve @param {number} t @param {number} fallback */
 function __f333Curve(curve,t,fallback) {
   if(!curve?.length) return fallback;
   const at=Math.max(0,Math.min(curve.length-1,t*(curve.length-1))),a=Math.floor(at),b=Math.min(curve.length-1,a+1);
   return curve[a]+(curve[b]-curve[a])*(at-a);
 }
-function __f333BuildCarrier(/** @type {Xen.LoopComposer} */ composer,trackIds) {
+/** The notes of a composer as lines for the Forge. @param {Xen.LoopComposer} composer @param {string[]} trackIds @returns {import('../ts/forge/carrierField').CarrierDocument} */
+function __f333BuildCarrier(composer,trackIds) {
   const normalized=$n(composer),score=L9e({loopComposer:normalized}).synthPattern;
   const chosen=new Set(trackIds),tracks=new Map(score.tracks.map(t=>[t.id,t]));
   const audible=new Set(normalized.notes.filter(n=>{
@@ -198,8 +203,9 @@ function __f333BuildCarrier(/** @type {Xen.LoopComposer} */ composer,trackIds) {
   return {version:'melodic-carrier-v1',durationBeats:score.bars*score.beatsPerBar,notes,
     tracks:score.tracks.filter(t=>chosen.has(t.id)),origin:'melodic-loop'};
 }
+/** What sounds in one column of the grid. @param {import('../ts/forge/carrierField').CarrierDocument} document @param {number} x @param {number} width @param {number} height */
 function __f333CarrierColumn(document,x,width,height) {
-  const beat=(x+.5)/width*document.durationBeats,peaks=[];
+  const beat=(x+.5)/width*document.durationBeats,/** @type {import('../ts/forge/hearing').CarrierPeak[]} */ peaks=[];
   for(const note of document.notes) {
     if(beat<note.startBeat||beat>=note.startBeat+note.durationBeats) continue;
     const at=(beat-note.startBeat)/note.durationBeats,hz=__f333Curve(note.pitchHz,at,220);
@@ -212,6 +218,7 @@ function __f333CarrierColumn(document,x,width,height) {
   }
   return peaks;
 }
+/** Draws the lines into the grid and attaches them to it. @param {import('../ts/forge/carrierField').CarrierDocument} document @param {Xen.SpectralGrid} grid @returns {import('../ts/forge/carrierField').CarrierDocument} */
 function __f333MaterializeCarrier(document,grid) {
   if(document?.version!=='melodic-carrier-v1'||!Array.isArray(document.notes)) throw new Error("Invalid Melodic carrier data.");
   grid.clear();
@@ -227,11 +234,12 @@ function __f333MaterializeCarrier(document,grid) {
   grid.melodicCarrier=result;
   return result;
 }
-function __f333ReadCarrier(/** @type {Xen.SpectralGrid} */ grid) {
+/** The lines of the grid; null as soon as something was painted over them. @param {Xen.SpectralGrid} grid @returns {import('../ts/forge/carrierField').CarrierDocument | null} */
+function __f333ReadCarrier(grid) {
   const doc=grid.melodicCarrier;
   return doc?.version==='melodic-carrier-v1'&&doc.rasterSignature===__f333Signature(grid)?doc:null;
 }
-function __f333CarrierSkeleton(document,/** @type {Xen.SpectralGrid} */ grid,durationSec) {
+function __f333CarrierSkeleton(/** @type {import('../ts/forge/carrierField').CarrierDocument} */ document,/** @type {Xen.SpectralGrid} */ grid,/** @type {number} */ durationSec) {
   return {width:grid.width,height:grid.height,durationSec,anchorsByTime:Array.from({length:grid.width},(_,x)=>
     __f333CarrierColumn(document,x,grid.width,grid.height).map(p=>({id:`${p.id}:${x}`,voiceId:p.voiceId,trackId:p.trackId,
       timeIndex:x,centerBin:p.bin,centerHz:p.hz,bandwidthBins:1,bandwidthHz:p.hz*.008,
@@ -239,7 +247,8 @@ function __f333CarrierSkeleton(document,/** @type {Xen.SpectralGrid} */ grid,dur
 }
 // Readiness, prewarm, Play and export build their raw PCM request here.
 // The editable project snapshot remains a private copy owned by this request.
-function __f333HearingRequest(/** @type {Xen.ForgeWorkspace} */ state,progress,route='hearing',machineOverride) {
+/** @param {Xen.ForgeWorkspace} state @param {import('../ts/forge/hearing').ProgressListener | undefined} progress @param {import('../ts/forge/hearing').HearingRoute} [route] @param {string} [machineOverride] @returns {import('../ts/forge/hearing').HearingRequest} */
+function __f333HearingRequest(state,progress,route='hearing',machineOverride) {
   const snapshot=state.createProjectSnapshot();
   const machineId=machineOverride??(route==='carrier'?'raw-darkpsy-oscillator':state.carrierIntegralSelection.machineId);
   const selection=machineOverride?{...state.carrierIntegralSelection,machineId}:state.carrierIntegralSelection;
@@ -250,7 +259,8 @@ function __f333HearingRequest(/** @type {Xen.ForgeWorkspace} */ state,progress,r
 }
 // One DSP dispatch for full Figure Projects and stamp miniatures. The caller
 // owns cancellation/cache/playback; synthesis never installs a drawing in pe.
-async function __f333SynthesizeHearing(request,/** @type {Xen.Props<'synthLab' | 'harmonicXplore'>} */ context,/** @type {import('../ts/runtime/job').JobControl & { preparedDonorKey?: any; rawRenderer?: any; transient?: boolean }} */ {check=()=>{},signal,preparedDonorKey,rawRenderer=__PureDieter,transient=false}={}){
+/** @returns {Promise<AudioBuffer>} */
+async function __f333SynthesizeHearing(/** @type {import('../ts/forge/hearing').HearingRequest} */ request,/** @type {import('../ts/forge/hearing').HearingContext} */ context,/** @type {import('../ts/forge/hearing').SynthesisControl} */ {check=()=>{},signal,preparedDonorKey,rawRenderer=__PureDieter,transient=false}={}){
  check();const duration=context.durationSec,grid=TR(request.snapshot);
   let buffer;
   const branch=xK(String(request.machineId));
@@ -280,10 +290,11 @@ async function __f333SynthesizeHearing(request,/** @type {Xen.Props<'synthLab' |
   } else throw new Error("This listening mode is unavailable for the active figure.");
  check();return buffer;
 }
+/** @param {import('../ts/forge/hearing').HearingRequest} request @returns {Promise<import('../ts/forge/hearing').RenderedHearing>} */
 async function __f333RenderHearing(request) {
   // Progress is observation, not synthesis. A failed UI consumer must not abort
   // another listener's shared render or remove its in-flight registry entry.
-  const publish=(listener,value,job)=>{
+  const publish=(/** @type {import('../ts/forge/hearing').ProgressListener} */ listener,/** @type {number} */ value,/** @type {import('../ts/forge/hearing').HearingJob | undefined} */ job)=>{
     try{
       listener(value);
     }catch(error){
@@ -331,7 +342,7 @@ async function __f333RenderHearing(request) {
   // Play, automatic preview and export may join the same PCM calculation.
   // Subscribe each consumer, replay completed work, and detach when it settles.
   const listener=request.onRenderProgress;
-  const listen=async job=>{
+  const listen=async (/** @type {import('../ts/forge/hearing').HearingJob} */ job)=>{
     try{
       if(listener){job.listeners.add(listener);publish(listener,job.progress,job);}
       return {...await job.promise,context};
@@ -341,9 +352,9 @@ async function __f333RenderHearing(request) {
   if(existing?.epoch===epoch)return listen(existing);
   const abortController=typeof AbortController==='function'?new AbortController():null;
   const unsubStop=abortController?__f333OnStop(()=>{try{abortController.abort()}catch{}}):null;
-  /** @type {Record<string, any>} */
-  const job={epoch,progress:0,listeners:new Set(),promise:null,abortController};
-  const report=value=>{
+  /** @type {import('../ts/forge/hearing').HearingJob} */
+  const job={epoch,progress:0,listeners:new Set(),promise:/** @type {any} */ (null),abortController};
+  const report=(/** @type {number} */ value)=>{
     if(epoch!==(typeof __f333Epoch==='number'?__f333Epoch:0)||!Number.isFinite(value))return;
     const next=Math.max(job.progress,Math.min(.99,Math.max(0,value)));
     if(next===job.progress)return;
@@ -370,10 +381,10 @@ function __f3565PitchSemis(){return __F3564Master.getSnapshot().tuning;}
 function __f3565PitchRatio(){return 2**(__f3565PitchSemis()/12);}
 // Legacy pixel-frequency renderers have no root-pitch parameter. Re-bin only the
 // private OFFLINE render copy; the editable figure and persisted JSON stay untouched.
-function __f3565PitchGrid(/** @type {Xen.SpectralGrid} */ grid,ratio){
+function __f3565PitchGrid(/** @type {Xen.SpectralGrid} */ grid,/** @type {number} */ ratio){
  if(!grid||!Number.isFinite(ratio)||Math.abs(ratio-1)<1e-10)return grid;
  const width=grid.width,height=grid.height,shift=height*Math.log(ratio)/Math.log(1000);
- /** @type {any} */
+ /** @type {Xen.SpectralGrid} */
  const output=new ph(width,height); output.melodicCarrier=grid.melodicCarrier??null;
  for(let y=0;y<height;y++){
   const pos=y+shift,lo=Math.floor(pos),t=pos-lo;
@@ -391,18 +402,18 @@ function __f3565PitchGrid(/** @type {Xen.SpectralGrid} */ grid,ratio){
 }
 // Shift only the voice reference of the frozen carrier support. No extra
 // transpose in the donor material config, so Cecilia and donor never double-tune.
-function __f3565PitchSupport(support,semitones){
+function __f3565PitchSupport(/** @type {any} */ support,/** @type {number} */ semitones){
  if(!support||!semitones)return support;
  const plan=support.plan,root=plan.rootReferenceHz*2**(semitones/12);
  return Object.freeze({...support,plan:Object.freeze({...plan,rootReferenceHz:root})});
 }
 // F3.56.4: transport-level controls; not part of saved Donor recipes or source PCM.
 const __F3564Master=(()=>{
- const listeners=new Set();
- /** @type {Readonly<{ tuning: number; volume: number; revision: number }>} */
+ const /** @type {Set<() => void>} */ listeners=new Set();
+ /** @type {import('../ts/forge/hearing').ForgeMaster} */
  let state=Object.freeze({tuning:0,volume:100,revision:0});
- const subscribe=fn=>(listeners.add(fn),()=>listeners.delete(fn));
- return Object.freeze({subscribe,getSnapshot:()=>state,set(name,value){
+ const subscribe=(/** @type {() => void} */ fn)=>(listeners.add(fn),()=>listeners.delete(fn));
+ return Object.freeze({subscribe,getSnapshot:()=>state,set(/** @type {'tuning' | 'volume'} */ name,/** @type {number} */ value){
   if(!['tuning','volume'].includes(name)||!Number.isFinite(value))return;
   const bound=name==='tuning'?Math.max(-12,Math.min(12,value)):Math.max(0,Math.min(400,value));
   if(state[name]===bound)return;
@@ -413,10 +424,10 @@ const __F3564Master=(()=>{
 })();
 // Live Forge-Donor listening controls the EXISTING audio-engine gain node;
 // exports instead apply the equivalent transform to an independent PCM copy.
-let __f3564Live=null;
-const __f3564PeakMemo=new WeakMap();
+let /** Sound that plays now, and its volume. @type {{ buffer: AudioBuffer, node: GainNode } | null} */ __f3564Live=null;
+const /** @type {WeakMap<AudioBuffer, number>} */ __f3564PeakMemo=new WeakMap();
 function __f3564BufferPeak(/** @type {AudioBuffer} */ buffer){
- if(__f3564PeakMemo.has(buffer))return __f3564PeakMemo.get(buffer);
+ if(__f3564PeakMemo.has(buffer))return /** @type {number} */ (__f3564PeakMemo.get(buffer));
  let peak=0;
  for(let c=0;c<buffer.numberOfChannels;c++){
   const samples=buffer.getChannelData(c);
@@ -425,12 +436,12 @@ function __f3564BufferPeak(/** @type {AudioBuffer} */ buffer){
  __f3564PeakMemo.set(buffer,peak);
  return peak;
 }
-function __f3564SafeGain(/** @type {AudioBuffer} */ buffer,volume){
+function __f3564SafeGain(/** @type {AudioBuffer} */ buffer,/** @type {number} */ volume){
  if(volume===100)return 1;
  const gain=volume/100,peak=__f3564BufferPeak(buffer);
  return peak>0?Math.min(gain,.985/peak):gain;
 }
-function __f3564ActivateLiveGain(buffer){
+function __f3564ActivateLiveGain(/** @type {AudioBuffer} */ buffer){
  const node=xt.__f340OutputGain;
  if(!node||!xt.isPlaying)return;
  __f3564Live={buffer,node};
@@ -470,7 +481,8 @@ function __f333PhraseListening(/** @type {Xen.ForgeWorkspace} */ state){
   (__F35611DonorIntent||(!__forgeSelfMachine(state.carrierIntegralSelection?.machineId)&&Vt.getSnapshot().selected))&&
   __forgeRichActive(__F341Workbench.getConfig().params);
 }
-function __f333Route(/** @type {Xen.ForgeWorkspace} */ state) {
+/** The way of listening that counts now. @param {Xen.ForgeWorkspace} state @returns {import('../ts/forge/hearing').HearingRoute} */
+function __f333Route(state) {
   if(__f333PhraseListening(state))return 'hybrid';
   // F3.5: the EXPLICIT selected Donor hearing mode always beats a stale Emilia/Fractalia machine.
   // Never silently play the previous carrier when the donor is not prepared.
@@ -487,6 +499,7 @@ function __f333Route(/** @type {Xen.ForgeWorkspace} */ state) {
   if(__f333WorkingSource(state)) return 'body';
   return 'carrier';
 }
+/** @param {Xen.ForgeWorkspace} state @param {import('../ts/forge/hearing').HearingOptions} [options] @returns {Promise<import('../ts/forge/hearing').CurrentSound>} */
 async function __f333RenderCurrentRaw(state,options={}) {
   // A prepared/cache donor wins over a newly painted purple mask. When no mask
   // is committed, Play/Save prepares the current mask automatically via the
@@ -507,7 +520,7 @@ async function __f333RenderCurrentRaw(state,options={}) {
   if(route==='hybrid'){const artifact=await __F352Runtime.render(state);return {buffer:artifact.buffer,duration:artifact.durationSec,route,artifact};}
   if(route==='donor') return options.flacBuffer?{buffer:await KO(state.spectralData,duration,true),duration,route}:{blob:await KO(state.spectralData,duration),duration,route};
   if(route==='reference') {
-    const source=state.sourceAsset,full=state.sourcePreviewMode==='sourceFull',start=full?0:source.importStartSec;
+    const source=/** @type {Xen.SourceAsset} */ (state.sourceAsset),full=state.sourcePreviewMode==='sourceFull',start=full?0:source.importStartSec;
     const frames=Math.min(source.monoSamples.length-Math.round(start*source.sampleRate),
       Math.round((full?source.originalDuration:source.importDurationSec)*source.sampleRate));
     const buffer=xt.getContext().createBuffer(1,Math.max(1,frames),source.sampleRate);
@@ -523,7 +536,8 @@ async function __f333RenderCurrentRaw(state,options={}) {
   }
   throw new Error('Unsupported Forge listening route: '+route);
 }
-async function __f333RenderCurrent(/** @type {Xen.ForgeWorkspace} */ state,options={}) {
+/** … with the transport volume. @param {Xen.ForgeWorkspace} state @param {import('../ts/forge/hearing').HearingOptions} [options] @returns {Promise<import('../ts/forge/hearing').CurrentSound>} */
+async function __f333RenderCurrent(state,options={}) {
  const needsGain=__F3564Master.getSnapshot().volume!==100;
  const result=await __f333RenderCurrentRaw(state,needsGain?{...options,flacBuffer:true}:options);
  if(!needsGain||!result.buffer)return result;
@@ -531,10 +545,11 @@ async function __f333RenderCurrent(/** @type {Xen.ForgeWorkspace} */ state,optio
 }
 // Audition both transfer methods with the same transport, including an explicit
 // Workshop preview whose method differs from the committed Forge listening mode.
+/** @param {'phrase' | 'original' | 'spectral' | string} mode @param {import('../ts/forge/hearing').HearingOptions} options */
 async function __f333PlayRichTransfer(mode,options){
  const state=options.state??pe.getState();
  if(mode==='phrase')return __F352Runtime.play(state,options);
- const current=options.isCurrent;
+ const current=/** @type {() => boolean} */ (options.isCurrent);
  let buffer,duration;
  if(mode==='original'){
   const passage=await __ForgePassageImplant.resolvePassage();
@@ -557,6 +572,7 @@ async function __f333PlayRichTransfer(mode,options){
   ...(mode==='spectral'?{beatGuide:{...state.materialExport,loopDurationSec:duration}}:{})
  });
 }
+/** @param {Xen.ForgeWorkspace} state @param {import('../ts/forge/hearing').HearingOptions} [options] */
 async function __f333PlayCurrent(state,options={}) {
   // Transport Play and "Listen to Figure with Donor" share the exact same lazy
   // mask resolution. Never require the user to press "Extract Timbre" first.
@@ -581,7 +597,7 @@ async function __f333PlayCurrent(state,options={}) {
   if(!current())return false;
   if(!__f333AudiblePCM(rendered.signalBuffer??rendered.buffer))
    throw Error('The selected listening mode has no audible signal. Check the carrier figure and sound source.');
-  const played=await xt.playBufferInternal(rendered.buffer,rendered.buffer.duration,options.fromPosition??0,
+  const played=await xt.playBufferInternal(/** @type {AudioBuffer} */ (rendered.buffer),/** @type {AudioBuffer} */ (rendered.buffer).duration,options.fromPosition??0,
     p=>{if(current())options.onPosition?.(p)},()=>{if(current())options.onEnd?.()},
     {isCurrent:current,playbackRate:1,loopPreview:route!=='reference'&&!!state.materialExport.loopPreview,lifecycleMode:`forge-f333-${route}`,
       beatGuide:{...state.materialExport,loopDurationSec:rendered.duration}});
@@ -611,7 +627,7 @@ async function __f333RenderNavigatorClip(/** @type {import('../ts/forge/forgeSta
     __F3564Master.getSnapshot().revision!==masterRevision||
     (hybridIdentity&&__F352Runtime.identity()!==hybridIdentity))
    throw Error('Figure or listening mode changed during navigator export.');
- const /** @type {AudioBuffer} */ buffer=result.buffer;
+ const buffer=/** @type {AudioBuffer} */ (result.buffer);
  if(!buffer?.length||!buffer.sampleRate)throw Error('No playable PCM available for this listening mode.');
  const start=Math.min(buffer.length-1,Math.floor(selected.start*buffer.length));
  const requestedEnd=Math.min(buffer.length,Math.max(start+1,Math.ceil(selected.end*buffer.length)));
@@ -672,7 +688,7 @@ async function __f333SendToEditor(target='editor'){
    blob=clip.blob;
   }else{
    const rendered=await __f333RenderCurrent(state,{flacBuffer:true});
-   const /** @type {AudioBuffer} */ buffer=rendered.buffer;
+   const buffer=/** @type {AudioBuffer} */ (rendered.buffer);
    if(!buffer?.length||!buffer.sampleRate||!__f333AudiblePCM(rendered.signalBuffer??buffer))
     throw Error('The selected listening mode has no audible audio to edit.');
    const channels=Array.from({length:Math.min(2,buffer.numberOfChannels||1)},(_,ch)=>buffer.getChannelData(ch));
@@ -816,9 +832,9 @@ async function __f333SaveNavigatorSample(){
  }catch(error){__ForgeNavigatorSample.update({message:error?.message||'Sample could not be saved.'});return false;}
  finally{__ForgeNavigatorSample.update({busy:false});}
 }
-async function __f333ExportCurrent(/** @type {Xen.ForgeWorkspace} */ state,options={}) {
+async function __f333ExportCurrent(/** @type {Xen.ForgeWorkspace} */ state,/** @type {import('../ts/forge/hearing').HearingOptions} */ options={}) {
   const epoch=__f333Epoch,revision=state.renderVersion,masterRevision=__F3564Master.getSnapshot().revision,hybridIdentity=__f333Route(state)==='hybrid'?__F352Runtime.identity(state):null;
-  const result=await __f333RenderCurrent(state,options);
+  const /** @type {any} */ result=await __f333RenderCurrent(state,options);// either `blob` or `buffer`
   if(epoch!==__f333Epoch||pe.getState().renderVersion!==revision||__F3564Master.getSnapshot().revision!==masterRevision||(hybridIdentity&&__F352Runtime.identity()!==hybridIdentity))throw new DOMException("The figure changed during export.",'AbortError');
   // Gahjer, Holgriot and Ingor are stereo instruments: their file keeps both channels.
   if(!result.blob&&__f333StereoVoice(state,result.buffer))return gU([result.buffer.getChannelData(0),result.buffer.getChannelData(1)],result.buffer.sampleRate);
@@ -829,7 +845,7 @@ function __f333StereoVoice(/** @type {Xen.ForgeWorkspace} */ state,/** @type {Au
 // F3_45: download-format adapter. Preserve the original PCM-16 WAV source channel;
 // F3.19.1 recorder FLAC worker writes an identical first channel and duplicates mono to stereo.
 // It does not change the Forge hearing, re-render for format conversion, or attach a new DSP path.
-async function __f345ExportFlacCurrent(/** @type {Xen.ForgeWorkspace} */ state,options={}) {
+async function __f345ExportFlacCurrent(/** @type {Xen.ForgeWorkspace} */ state,/** @type {import('../ts/forge/hearing').HearingOptions} */ options={}) {
   const epoch=__f333Epoch,revision=state.renderVersion,source=state.sourceAsset,route=__f333Route(state),masterRevision=__F3564Master.getSnapshot().revision,hybridIdentity=route==='hybrid'&&!__f333PhraseListening(state)?__F352Runtime.identity(state):null;
   const valid=()=>epoch===__f333Epoch&&pe.getState().renderVersion===revision&&
     pe.getState().sourceAsset===source&&__f333Route(pe.getState())===route&&__F3564Master.getSnapshot().revision===masterRevision&&(!hybridIdentity||__F352Runtime.identity()===hybridIdentity);

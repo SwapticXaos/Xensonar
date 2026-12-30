@@ -1147,7 +1147,7 @@ self.onmessage=e=>{
           throw Error("Native PCM renderer is not available for this instrument.");
         const hz =
           (item.sourceProvenance.role === "particle" ? 330 : 220) * Math.pow(2, item.pitch / 12);
-        const composer = {
+        const /** A composer with only what the renderer reads. @type {any} */ composer = {
           bars: 1,
           beatsPerBar: t.beatsPerBar,
           stepsPerBar: 16,
@@ -1231,7 +1231,7 @@ self.onmessage=e=>{
       const source = resolveSource(item);
       if (source.playbackBackend === "structured-events") {
         if (source.unsupported) throw Error("Saved synthetic audio package is incomplete.");
-        const composer = synthFirstBarComposer(
+        const /** A composer with only what the renderer reads. @type {any} */ composer = synthFirstBarComposer(
           source.config,
           t,
           Math.max(-24, Math.min(24, Number(item.pitch ?? 0)))
@@ -1288,14 +1288,14 @@ self.onmessage=e=>{
       const first = wg(original, 1, original.segmentsPerBar, original.segmentMarkers);
       first.useCustom = true;
       const request = {
-        composer: {
+        composer: /** A composer with only what the renderer reads. @type {any} */ ({
           bars: 1,
           beatsPerBar: t.beatsPerBar,
           stepsPerBar: 16,
           notes: [],
           tracks: [],
           activeTrackIds: []
-        },
+        }),
         bars: 1,
         bpm: t.bpm,
         trackIds: [],

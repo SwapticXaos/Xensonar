@@ -1100,6 +1100,7 @@ function Mle(e, t, n) {
         (e[a].accent = clampUnit(e[a].accent + 0.08)));
     }
 }
+/** One bar of PsyBass. @returns {import('../../ts/live/rhythmScheduler').PsyBassPattern} */
 function OG(e) {
   const t = ble(e.seed ^ (e.barIndex * 2246822519)),
     n = yle(e.descriptors, e.styleMorph, t),
@@ -1256,6 +1257,7 @@ const Cle = (e, t) => {
       i
     );
   };
+/** One bar of the Rhythm Forge, drums and bass. @param {import('../../ts/live/rhythmScheduler').ForgePatternRequest} e @returns {import('../../ts/live/rhythmScheduler').ForgeRhythmPattern} */
 function gT(e) {
   const { barIndex: t, descriptors: n, flavor: r } = e,
     a = wle(e.seed ^ (t * 2654435761)),

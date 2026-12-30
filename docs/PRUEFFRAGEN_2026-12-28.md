@@ -48,7 +48,7 @@ Zum Körperklang: Er braucht ein aktives Myzel außerhalb von Art Installation. 
 - **Frage 6:** 62 Stellen ergänzen eine fehlende Taktangabe mit 4. Nicht einzeln geprüft, viele sind vermutlich harmlos.
 - **Frage 4:** Fünf Mischwerte des Myzels ohne Regler: geprüft, siehe nächster Abschnitt. Beide Funde sind behoben.
 - **Frage 5:** 36 Variablen werden aus einer fremden Datei beschrieben, siehe Bindungs-Audit.
-- **Import-Bericht:** Die Zusammenfassung mischt deutsche Wörter („wiederverwendet“, „ersetzt“, „Legacy rekonstruiert“) in die englische Oberfläche (`Hs` und `GV` in `src/audio/01c_rfl_preview_and_parallel_runtime.js`).
+- **Import-Bericht:** Die Zusammenfassung mischte deutsche Wörter in die englische Oberfläche. Behoben am 29.12.2026, `tests/ui_text_english.cjs` prüft es.
 
 ## Myzel-Werte, geprüft am 28.12.2026
 
@@ -63,6 +63,26 @@ Gemessen an der laufenden App, vor den Korrekturen unten. Die frühere Aussage �
 - **Der Zielton war ein Ersatzwert (Frage 1), behoben.** Gedacht war der stärkste Knoten im Feld. Die Knoten verlieren aber mit der Vorgabe `slimLayers` 0,8 schneller Energie, als der Ball sie auflädt (Grenze laut Formel etwa 0,36). Deshalb blieb das Ziel in allen Messungen auf der festen Vorgabe von 220 Hz, auch nach acht Ringwellen. Mit „Layer-Slimness“ auf 20 % übernahmen die Knoten: Das Ziel wechselte zwischen 248 und 413 Hz. Seit dem 29.12.2026 gibt es ohne aktiven Knoten keinen Zug mehr: Der Grundton folgt dem Ball. Ein aktiver Knoten zieht wie bisher. Test: `tests/myzel_node_pull.test.cjs`.
 - **Klang ohne Schalter (Frage 4), behoben.** Wer in Art Installation das Tor öffnete und zu Nodal Sound Design wechselte, hörte das Brummen weiter. Mit Power kamen die alte Myzel-Stimme und der Resonanzkörper dazu, und einen Schalter gab es dort nicht. Jetzt schläft das Myzel beim Wechsel ein, und das Tor ist bei der Rückkehr geschlossen. Test: `tests/e2e/nodal_sounddesign_silent.cjs`.
 - **Ergänzung zu `PATCH_DEAD-MYZEL-01.md`:** Dort entfernt wurde nur die Farbstimme `vpe`. Die ältere Stimme, die der Rhythmus-Takt steuert (`applyMyzelLayerStep`), war auf dem genannten Weg erreichbar. Seit der Korrektur ist kein Weg zu ihr mehr bekannt, damit wirken `weaveBlend`, `constellationBlend` und `driveAmount` nirgends hörbar. Entfernt ist sie nicht.
+
+## Funde beim Typisieren, 30.12.2026
+
+Beim Beschreiben der Datenstrukturen aufgefallen, alle schon vorher vorhanden, **noch keiner behoben**. „Code“ heißt: am Quelltext nachgelesen, an der App nicht ausprobiert. „Simuliert“ heißt: mit dem echten Quelltext außerhalb der App ausgeführt.
+
+| Fund | Was man merkt | Ort | Beleg |
+|---|---|---|---|
+| Additiver Paket-Import überschreitet die Grenze von 48 Nodal-Instrumenten | Die ganze Bibliothek gilt als ungültig: Instrumente sind nicht mehr sichtbar, Speichern und Löschen scheitern | `package_station/01` `mergeCollectionJson`, `nodal/03_library.js` `validate` | simuliert |
+| Donor-Werkstatt ohne Donor, aber mit alten Markierungen | Notfall-Seite „XenSonar needs recovery“ | `rooms/05_lab_donor_workshop_dialog.js` `analysisSection` | Code |
+| Aufnahme im Desktop-Ordner bei voller Platte | Abgeschnittene Datei gilt als vollständig | `package_station/03` `streamMasterRecording` | Code |
+| Import von JSON-Paketen vergisst eingefrorene Noten | Stumme Noten ohne Hinweis; `.xenpack` ist nicht betroffen | `app/forge/03` `wO` | Code |
+| PsyBass „Follow tuning“ | Live spielt weiter Halbtöne, Editor und Vorhören folgen der Stimmung | `rhythm/04b` `bIe` | simuliert |
+| Schwarmdeuter „Density“ | Der Regler hat keine Wirkung | `runtime/instrument/09c`, `densityBias` | Code |
+| Klick in die Melodic-Zeitleiste, während nur die Drum-Vorschau läuft | Die Drums springen, die Melodie startet nicht | `rooms/05`, `rooms/06`, `drumPreviewOnly` | Code |
+| Sitzungs-Export der Zwei-Donor-Werkbank bei unbestätigten Markierungen | Technische Fehlermeldung statt Hinweis, keine Datei | `rooms/04_lab_dual_donor_workbench.js` `exportSession` | Code |
+| Inventar, „Details“ bei Einträgen der laufenden Sitzung | Immer „Unknown entry source.“ | `package_station/01` | Code |
+| Gehaltene Nodal-Taste | Rechnet die Note bei jedem Bild neu, nicht hörbar | `nodal/12_surface_runtime.js`, `signature` ohne Tempo-Version | simuliert |
+| Gescheiterte Vorbereitung eines Nodal-Haltetons | Halteton bleibt stumm, bis das Instrument neu gewählt wird; selten | `nodal/12_surface_runtime.js` `prepareHold` | simuliert |
+| Collective Memory ausschalten | Fehler in der Konsole; drei Aufräumschritte können ausfallen | `runtime/instrument/02`, `collectiveMemoryFramesRef` | Code |
+| Lautstärke ziehen, während eine einzelne Nodal-Note vorgehört wird | Die Bewegung geht verloren; schmales Zeitfenster | `rooms/03b`, `liveTrackVolumes` | Code |
 
 ## Wohin die Konsolidierung zeigt (Arbeitshypothese)
 

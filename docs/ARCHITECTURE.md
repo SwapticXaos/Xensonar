@@ -129,12 +129,20 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
   | React | `runtime/react.d.ts`, `runtime/props.d.ts` | elements, hooks, input events; shared state a component is given |
   | Live Room | `live/liveState.d.ts`, `live/entrophonLane.d.ts` | parameters (what is set) → graph (what sounds now): drones, mycelium, bodies, agents, waves; Entrophon lane |
   | Live Room, per frame | `live/liveFrame.d.ts` | what a function gets for one drawn frame, one sound, one settings panel |
+  | Live Room, playing | `live/playfield.d.ts`, `live/gridTuning.d.ts` | finger → grid line or resident → voice, the Installation field; tunings and modes of the grid |
+  | Live Room, output | `live/masterBus.d.ts`, `live/masterGraph.d.ts` | path to the loudspeaker, recording taps, output guard; Collective Memory, mastering, Myzel Post-FX |
+  | Schwarmdeuter | `live/swarmTimbre.d.ts` | analysis of the swarm → settings of the sound |
   | Wave Starter worklet | `runtime/waveStarterReport.d.ts` | the report: loading, accepted and rendered voices, held gestures |
   | Melodic Loop | `melodic/composer.d.ts` | composer → tracks → notes |
+  |  | `melodic/melodicRender.d.ts` | request → render cache and stems → sounding loop |
+  |  | `melodic/melodicRoom.d.ts`, `melodic/composerGestures.d.ts` | life of a preview, projects, export, session; pointer and drags on the note grid |
   | Spectral Paint | `wave/spectralPaint.d.ts` | analysis → layout → session (layers, render) → stroke; harmony voices |
   | Wave Editor ↔ Spectral Paint | `wave/editorAndPaint.d.ts` | what the room gives the editor, what editor and paint use of each other, effect chain, stamps, the spectral core |
   | Wave Editor | `wave/waveEditor.d.ts`, `wave/waveStructure.d.ts`, `wave/wave.d.ts` | edit operation, rhythm steps (detected → grouped), band levels (measured → corrected), core and DSP API |
+  | Wave Editor, meter and song | `wave/meterReading.d.ts`, `wave/songParts.d.ts` | how bars and tempo are found and what the Taktometer takes over; song parts, swap and shove in with their audio |
   | Drums | `live/drumMachine.d.ts` | grid (the same in Live Room and Melodic Loop), selection, live edit |
+  | Clock of drums and bass | `live/rhythmScheduler.d.ts` | pressure → window → step → frame → sound; bass note |
+  | Drum sound | `live/drumBodies.d.ts`, `live/drumRack.d.ts` | recipe → rendered hit → drum machine; effects of the drum bus |
   | Drum and bass voices | `live/voiceHost.d.ts` | hit or note → message → voice in the worklet; parameter curves, wave tables |
   | Library | `live/materialLibrary.d.ts`, `live/importReport.d.ts` | sound and beat entries, exported package; result of an import |
   | Wave Starter | `live/waveStarterVoice.d.ts`, `live/scheduledTone.d.ts`, `live/soundCore.d.ts` | attack → recipe → tones or sample; one scheduled tone and its Entrophon note; reservation in the C11 core |
@@ -142,8 +150,10 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
   | Material Track | `live/materialPlayer.d.ts` | plan for the tempo → loop that sounds → next loop, prepared until its bar; way of a Nudge |
   | Root Follow Loop | `live/rootFollowLoop.d.ts`, `live/rootFollowVoices.d.ts` | window → planned notes → voices; Entrophon notes rendered in a worker |
   | Particles, residents | `live/particleVoice.d.ts` | hit → tones, sample or grains, plus the body; held samples |
+  |  | `live/residentVoices.d.ts` | loops and particle tones inside the audio worklet |
   | Myzel sound | `live/myzelSound.d.ts` | field → spatial frame → constellation → controls → organs in the worklet |
   | Drone, grid queue, grid keyboard | `live/tonePath.d.ts` | nodes of the drone; hits that wait for their grid point; speed of playing |
+  | Drone workbench | `live/droneWorkbench.d.ts` | the two standalone drones and their effects |
   | Sessions | `live/sessionStore.d.ts` | open work → saved palette → archive; active session (what sounds now); undo, deleting, rescue |
   | | `live/songPerformance.d.ts`, `live/mainRoomBridge.d.ts` | what a session contains: mix, layers, instruments and bass; settings of the room |
   | | `live/drumWorkspace.d.ts`, `live/bassSound.d.ts`, `live/equalizer.d.ts` | drum choice and EQ per kit; bass voice, grid and tuning; EQ curve |
@@ -153,13 +163,26 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
   | DJ Mix Stage | `live/djStage.d.ts` | stage state, stored mixes, deck EQ |
   | Lane output | `live/laneChain.d.ts` | source → pitch → gain → pan → EQ → bus |
   | Recorders | `live/recording.d.ts`, `runtime/recorderState.d.ts` | phase, spill-over to disk, stem taps; what the recorder shows |
+  | Long recordings | `runtime/longRecording.d.ts` | parts on disk → WAV writer |
+  | Instruments | `live/synthRegistry.d.ts` | registry of instruments and plug-ins |
   | Spectral Forge | `forge/forgeWorkspace.d.ts` | the whole store: picture, tools, stamps, carrier, what came in and what leaves |
   | | `forge/forgeState.d.ts`, `forge/previewMachine.d.ts`, `forge/labState.d.ts` | source → figure → preview, Navigator selection; preview phases; Lab panels |
   | Donor → carrier | `forge/donorTimbreAtlas.ts`, `forge/carrierBinding.d.ts` | donor anchors → measured atoms → cells; carrier slots; cells chosen per slot |
+  | Import Audio | `forge/materialIntake.d.ts` | source → mask → target → shipment; microphone |
+  | Donor workshop | `forge/dualDonor.d.ts`, `forge/embodimentReport.d.ts` | two donors, regions, blend, session; what each step of the sound loses |
+  | Hearing, labs | `forge/hearing.d.ts`, `forge/synthLabs.d.ts` | hearing modes of a figure; Fractalia and Emilia labs, forge voices |
+  | Forge projects | `forge/projectSnapshot.d.ts` | saved projects and undo snapshots |
   | Nodal | `nodal/instrument.d.ts`, `nodal/nodalVoice.d.ts` | instrument → nodes, edges, material, articulation; sounding voice, hold capture |
   | Nodal kernel | `nodal/nodalPlan.d.ts` | compiled instrument (programs, couplings, bands) → voice options → voice |
+  | Nodal player | `nodal/player.d.ts`, `nodal/playerMessages.d.ts` | note → three permissions → handle of the sounding note; messages to and from the audio thread |
+  |  | `nodal/preparation.d.ts`, `nodal/holdPcmTrial.d.ts` | pitches and envelopes computed ahead; held notes from prepared audio |
+  | Nodal surface | `nodal/surface.d.ts`, `nodal/installation.d.ts` | lanes, chosen instrument, held notes, routes; residents of the Installation as an instrument |
+  | Nodal instruments | `nodal/library.d.ts`, `nodal/soundDesigner.d.ts`, `nodal/emiliaWeave.d.ts` | library entry and file; draft in the Sound Designer; voice data of Emilia Weave |
+  | Nodal in the Melodic Loop | `nodal/melodicNotes.d.ts` | sources and notes of a playback |
   | Multitrack | `multitrack/multitrack.d.ts` | project → tracks → clips |
-  | Package Station | `runtime/packageStation.d.ts` | archive scope, plan, visitor, undo |
+  | Package Station | `runtime/packageFormat.d.ts`, `runtime/packageStation.d.ts`, `runtime/desktopLibrary.d.ts` | .xenpack file; export plan, import, rollback, inventory; desktop folder and its sync |
+  | Import of JSON packages | `runtime/workspaceImport.d.ts`, `runtime/assetContract.d.ts` | journal, import plan; references to audio |
+  | Storage | `runtime/recordStore.d.ts` | donors, samples and workspaces in the browser databases |
   | Jobs | `runtime/job.d.ts` | signal, check, progress; worker job; field compile request |
 
   Extra fields the app puts on browser objects (`AudioBufferSourceNode.__fade` …) are listed in `tools/app_types/globals.d.ts`.

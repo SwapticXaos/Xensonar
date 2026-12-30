@@ -1188,14 +1188,17 @@ function JSe(e = Date.now(), t = Math.random().toString(36).slice(2, 7)) {
 function ZSe(e, t = Date.now(), n = Math.random().toString(36).slice(2, 7)) {
   return `side-pulse-${e}-${t}-${n}`;
 }
+/** @param {number} e start of the recording @param {number} t number of marks so far @returns {import('../ts/runtime/recorderState').RecordingMarker} */
 function eve(e, t, n = performance.now()) {
   const r = clampNum(Math.round(n - e), 0, Oy);
   return { id: `marker-${r}-${t + 1}`, timeMs: r, perfMs: n, epochMs: Date.now(), usedInCrop: !1 };
 }
+/** @param {number} e @param {number} t @param {string} n */
 function tve(e, t, n) {
   const r = n === "logo" ? " · Logo" : n === "side" ? " · Rand" : "";
   return `Marker M${e} @ ${My(t)}${r}`;
 }
+/** @param {any} e */
 function nve(e) {
   const t = JSe();
   (e((n) => [...n, { id: t }]),
@@ -1203,6 +1206,7 @@ function nve(e) {
       e((n) => n.filter((r) => r.id !== t));
     }, 1200));
 }
+/** @param {string} e side @param {any} t */
 function e8(e, t) {
   const n = ZSe(e);
   (t((r) => [...r, { id: n, side: e }]),
@@ -1210,7 +1214,7 @@ function e8(e, t) {
       t((r) => r.filter((a) => a.id !== n));
     }, 1200));
 }
-function rve(/** @type {Xen.Props<'setRecordingState'>} */ e) {
+function rve(/** @type {Xen.Props<'setRecordingState' | 'recordingStartAtRef' | 'recordingMarkersRef' | 'setRecordingMarkers'>} */ e) {
   const {
       source: t = "key",
       side: h = null,
@@ -1276,6 +1280,8 @@ const ave = (/** @type {AudioBuffer} */ e, t = 1400) => {
       durationMs: clampNum(Math.round(((l - i) / e.sampleRate) * 1e3), 0, r)
     };
   };
+/** Clears everything about the previous take.
+ * @param {Xen.Props<'recordedBufferRef' | 'recordingStartAtRef' | 'recordingMarkersRef' | 'setRecordingMarkers' | 'setRecordingCrop' | 'setRecordingCropDraft'>} e */
 function ive(e) {
   const {
     recordedBufferRef: t,
@@ -1300,9 +1306,11 @@ function ive(e) {
     c(0),
     d(null));
 }
+/** @param {string} e */
 function PW(e) {
   return e === "without_drums" ? "without drums" : "with drums";
 }
+/** @param {string} e */
 function sve(e) {
   return {
     isRecording: !0,
@@ -1335,6 +1343,7 @@ function uve() {
     exportMessage: "Take could not be decoded."
   };
 }
+/** @param {{ mode: string; decoded: AudioBuffer; markerCount: number }} e */
 function dve(e) {
   const { mode: t, decoded: n, markerCount: r } = e,
     a = PW(t);
@@ -1346,10 +1355,11 @@ function dve(e) {
     exportMessage: r > 0 ? `Take ready (${a}, ${r} markers).` : `Take ready (${a}).`
   };
 }
+/** @param {number} e */
 function mve(e, t = performance.now()) {
   return clampNum(Math.round(t - e), 0, Oy);
 }
-function pve(/** @type {Xen.Props<'setRecordingState'>} */ e) {
+function pve(/** @type {Xen.Props<'setRecordingState' | 'recordedBufferRef' | 'recordingMarkersRef' | 'lastRecordingSourceModeRef'> & { longSinkRef: Xen.Ref<{ id: string; meta: import('../ts/runtime/longRecording').LongTake } | null> }} */ e) {
   const {
     ctx: t,
     recorder: n,
@@ -1433,7 +1443,7 @@ function pve(/** @type {Xen.Props<'setRecordingState'>} */ e) {
     }
   };
 }
-function hve(/** @type {Xen.Props<'setRecordingState'>} */ e) {
+function hve(/** @type {Xen.Props<'setRecordingState' | 'recordingStopTimerRef'>} */ e) {
   const { recordingStopTimerRef: t, mediaRecorderRef: n, setRecordingState: r } = e;
   t.current !== null &&
     (window.clearTimeout(t.current), TV("recording-stop-cleared-timeout"), (t.current = null));
@@ -1447,7 +1457,7 @@ function hve(/** @type {Xen.Props<'setRecordingState'>} */ e) {
         : {})
     })));
 }
-async function fve(/** @type {Xen.Props<'setRecordingState'>} */ e) {
+async function fve(/** @type {Xen.Props<'setRecordingState' | 'lastRecordingSourceModeRef' | 'recordedBufferRef' | 'recordingStartAtRef' | 'recordingMarkersRef' | 'setRecordingMarkers' | 'setRecordingCrop' | 'setRecordingCropDraft' | 'recordingStopTimerRef'> & { recordingSourceMode: import('../ts/runtime/recorderState').TakeSource; longSinkRef: Xen.Ref<{ id: string; meta: import('../ts/runtime/longRecording').LongTake } | null> }} */ e) {
   const {
     ensureAudioReady: t,
     recordingSourceMode: n,
@@ -1512,7 +1522,7 @@ async function fve(/** @type {Xen.Props<'setRecordingState'>} */ e) {
     let /** @type {any} */ F,
       E = "audio/wav",
       longSink = null;
-    const createDiskSink = async (sampleRate) => {
+    const createDiskSink = async (/** @type {number} */ sampleRate) => {
       const sink = await __xenLongMasterPCM.create(sampleRate);
       sink.metadata = () => ({
         markers: l.current.slice(),
@@ -1550,7 +1560,7 @@ async function fve(/** @type {Xen.Props<'setRecordingState'>} */ e) {
                 : st
             );
           },
-          onSpilloverError: (err) => {
+          onSpilloverError: (/** @type {any} */ err) => {
             A((st) => ({
               ...st,
               exportStatus: "error",
@@ -1636,7 +1646,7 @@ async function fve(/** @type {Xen.Props<'setRecordingState'>} */ e) {
     }));
   }
 }
-function t8(/** @type {Xen.Props<'setRecordingState'>} */ e) {
+function t8(/** @type {Xen.Props<'setRecordingState' | 'recordingStartAtRef' | 'recordingMarkersRef' | 'setRecordingMarkers'>} */ e) {
   const {
     source: t = "key",
     side: h = null,
@@ -1660,23 +1670,27 @@ function t8(/** @type {Xen.Props<'setRecordingState'>} */ e) {
     onMarker: m
   });
 }
+/** @param {number} e 0…1 @param {number} t 0…1 @param {number} n length in ms @returns {import('../ts/runtime/recorderState').TakeRange} */
 function U2(e, t, n) {
   return { startMs: Math.round(Math.min(e, t) * n), endMs: Math.round(Math.max(e, t) * n) };
 }
+/** @param {import('../ts/runtime/recorderState').TakeRange} e */
 function gve(e) {
   return Math.abs(e.endMs - e.startMs);
 }
 function bve(e, t, n) {
   return n(Math.round(e * t), 0, t);
 }
+/** Length of the take in ms. @param {AudioBuffer | null | undefined} e @param {number} t if it is not in memory */
 function IW(e, t) {
   return e ? Math.round(e.duration * 1e3) : t;
 }
-function K2(/** @type {HTMLElement} */ e, t) {
+function K2(/** @type {HTMLElement | null} */ e, /** @type {number} */ t) {
   if (!e) return 0;
   const n = e.getBoundingClientRect();
   return n.width ? clampNum((t - n.left) / n.width, 0, 1) : 0;
 }
+/** Marks the ones inside a section that was exported. @param {import('../ts/runtime/recorderState').RecordingMarker[]} e @param {import('../ts/runtime/recorderState').TakeRange} t */
 function EW(e, t) {
   return e.map((n) =>
     n.timeMs >= t.startMs && n.timeMs <= t.endMs ? { ...n, usedInCrop: !0 } : n

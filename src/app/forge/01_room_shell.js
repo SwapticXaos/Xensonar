@@ -1970,11 +1970,11 @@ function REe() {
     if (et.keyboardHoldSoundPreset?.startsWith("sample:") && i?.state === "running")
       bw(et.keyboardHoldSoundPreset.slice(7), i).catch(() => {});
     /* MOD-SYNTH-01: warm active direct synths (Psy Lab, Desktop VST3/MPE, custom providers) on all three lanes and release unused engines */
-    for (const [__lane, __snd] of [
+    for (const [__lane, __snd] of /** @type {[lane: string, sound: any][]} */ ([
       ["wave", Ou],
       ["keyboard", et.keyboardHoldSoundPreset],
       ["particle", et.particlePreset]
-    ]) {
+    ])) {
       if (typeof __XenSynthRegistry !== "undefined") {
         if (__XenSynthRegistry.isDirectProvider(__snd)) {
           if (i?.state === "running") __XenSynthRegistry.warm(__lane, __snd);

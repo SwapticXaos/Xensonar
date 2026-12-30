@@ -9,9 +9,14 @@
 function yje(e) {
   return e === bje;
 }
-function Sje(e) {
+function Sje(/** @type {import('../ts/melodic/melodicRoom').ImportChoice | null} */ e) {
   return !!(e?.audioPaintDetail || e?.audioPaintRepairDetail);
 }
+/**
+ * Can this material be played in that way?
+ * @param {import('../ts/melodic/melodicRoom').ImportChoice | null} e
+ * @param {import('../ts/melodic/melodicRoom').ImportMode | string} t
+ */
 function qp(e, t) {
   if (yje(t)) {
     const r = !!e?.rawAudioReady;
@@ -27,7 +32,7 @@ function qp(e, t) {
   }
   const n = !!(e?.structuredCarrierModesReady && e?.audioPaintDetail),
     field = t === "last-hearing";
-  const ready = n && (!field || e.audioPaintDetail?.fieldAvailable !== false);
+  const ready = n && (!field || /** @type {import('../ts/melodic/melodicRoom').ImportChoice} */ (e).audioPaintDetail?.fieldAvailable !== false);
   return {
     mode: t,
     kind: "structured-carrier",
@@ -35,12 +40,12 @@ function qp(e, t) {
     reason: ready
       ? void 0
       : field && n
-        ? e.audioPaintDetail?.fieldReason || "No compatible Fretless Field machine is available."
+        ? /** @type {import('../ts/melodic/melodicRoom').ImportChoice} */ (e).audioPaintDetail?.fieldReason || "No compatible Fretless Field machine is available."
         : (e?.structuredCarrierModesReason ??
           "Scattered and monotone require a valid carrier-field contract with pattern voices.")
   };
 }
-function vje(e) {
+function vje(/** @type {import('../ts/melodic/melodicRoom').ImportChoice | null} */ e) {
   return Object.fromEntries(gje.map((t) => [t, qp(e, t)]));
 }
 const __XenImportSlotListing = (() => {

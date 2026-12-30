@@ -108,6 +108,7 @@ function __mlResolveCarrierRequest(request){
  });
  return {...request,composer:{...composer,notes},...(selectedField?{noteId:null,trackIds:[selected.trackId]}:{})};
 }
+/** Replaces custom instruments by what they are made of. @template {Xen.RenderRequest} Request @param {Request} request @returns {Request} */
 function __mlResolveCustomRequest(request) {
   request=__mlResolveCarrierRequest(request);
   const composer=request.composer;

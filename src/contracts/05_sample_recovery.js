@@ -4,7 +4,12 @@
  * Deterministic IDs make the window between DB commit and journal checkpoint replayable.
  */
 const __XenSampleImportP23 = (() => {
-  /** @param {any[]} samples */
+  /**
+   * @typedef {import('../ts/runtime/workspaceImport').ArchivedSample} ArchivedSample
+   * @typedef {import('../ts/runtime/workspaceImport').SampleImportPorts} SampleImportPorts
+   * @typedef {import('../ts/runtime/workspaceImport').SampleImportResult} SampleImportResult
+   */
+  /** Rows of a package, not checked before. @param {any[]} samples @returns {Readonly<import('../ts/runtime/workspaceImport').SamplePreflight>} */
   function preflight(samples) {
     if(!Array.isArray(samples))throw new TypeError('Sample package must contain an array');
     const seen=new Set();let approxDecodedBytes=0;
@@ -29,7 +34,7 @@ const __XenSampleImportP23 = (() => {
     const part=s=>__XenImportCoordinatorV1.fingerprint(s).replace(/[^a-zA-Z0-9]/g,'-');
     return 'xen-p23-'+part(packageFingerprint)+'-'+part(archivedId);
   }
-  /** @param {any} a @param {any} b */
+  /** @param {Blob | null | undefined} a @param {Blob | null | undefined} b */
   async function sameBlob(a,b){
     if(!a||!b||a.size!==b.size)return false;
     // Bound peak verification memory: compare 256 KiB slices rather than loading
@@ -44,7 +49,7 @@ const __XenSampleImportP23 = (() => {
     }
     return true;
   }
-  /** @param {{ samples: any[], existing: any[], fingerprint: string, packageId?: any, write: Function, makeBlob: Function, readBlob: Function, identityOf: Function }} opts */
+  /** Adds what is missing; a sample with the same identity is reused. @param {SampleImportPorts} opts @returns {Promise<SampleImportResult>} */
   async function importMerge({samples,existing,fingerprint,packageId,write,makeBlob,readBlob,identityOf}){
     preflight(samples);
     if(!Array.isArray(existing)||typeof write!=='function'||typeof makeBlob!=='function'||
@@ -52,7 +57,7 @@ const __XenSampleImportP23 = (() => {
     const byId=new Map(existing.map(row=>[row.id,row]));
     const byIdentity=new Map();
     for(const row of existing){const id=identityOf(row);if(!byIdentity.has(id))byIdentity.set(id,row);}
-    const mapping=/** @type {Array<[string, string]>} */ ([]);let imported=0,reused=0;
+    const mapping=/** @type {SampleImportResult['mapping']} */ ([]);let imported=0,reused=0;
     for(const row of samples){
       const target=deterministicId(fingerprint,row.archivedId);
       const id=identityOf(row);
@@ -71,7 +76,10 @@ const __XenSampleImportP23 = (() => {
     }
     return {mapping,imported,reused};
   }
-  /** @param {any} result @param {any[]} samples @param {any[]} existing @param {Function} identityOf @param {any} [readBlob] @param {any} [makeBlob] @param {string} [fingerprint] */
+  /** Reads the library again: only a target that is really there gets into the map.
+   * @param {SampleImportResult} result Fresh, or from the journal. @param {ArchivedSample[]} samples @param {SampleImportPorts['existing']} existing
+   * @param {SampleImportPorts['identityOf']} identityOf @param {SampleImportPorts['readBlob']} [readBlob] @param {SampleImportPorts['makeBlob']} [makeBlob]
+   * @param {string} [fingerprint] @returns {Promise<import('../ts/runtime/workspaceImport').SampleIdMap>} */
   async function verifyMapping(result,samples,existing,identityOf,readBlob,makeBlob,fingerprint){
     preflight(samples);
     if(!result||!Array.isArray(result.mapping)||result.mapping.length!==samples.length)
@@ -79,14 +87,14 @@ const __XenSampleImportP23 = (() => {
     const map=new Map(result.mapping),rows=new Map(existing.map(row=>[row.id,row]));
     if(map.size!==samples.length)throw new Error('Sample recovery mapping has duplicate source entries');
     for(const sample of samples){
-      const id=map.get(sample.archivedId),stored=rows.get(id);
+      const id=map.get(sample.archivedId),stored=rows.get(/** @type {string} */ (id));
       if(typeof id!=='string'||!stored||identityOf(sample)!==identityOf(stored))
         throw new Error('Sample recovery mapping missing or modified: '+sample.archivedId);
       if(readBlob){
         const blob=await readBlob(id);
         if(!blob)throw new Error('Sample recovery mapping missing audio: '+sample.archivedId);
         if(fingerprint && id===deterministicId(fingerprint,sample.archivedId) &&
-           !(await sameBlob(blob,makeBlob(sample))))
+           !(await sameBlob(blob,/** @type {SampleImportPorts['makeBlob']} */ (makeBlob)(sample))))
           throw new Error('Sample recovery mapping audio collision: '+sample.archivedId);
       }
     }

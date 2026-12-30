@@ -17,7 +17,7 @@ const {
 } = __xenLoadChunk('forge-engines');
 
 // Hearing UI components, donor routing, paired transfer methods & PCM measurement
-const {
+const /** @type {import('../ts/forge/materialIntake').HearingUiChunk} */ {
   KK, $je, $K, Xk, Yk, C6e, xi, Id, ZK,
   __ForgeDonorRoutingF317,
   n$, Q6e, U6e, H_, J6e, Z6e, cGe, dGe, qE, q_, mGe, bx, vGe, AGe,

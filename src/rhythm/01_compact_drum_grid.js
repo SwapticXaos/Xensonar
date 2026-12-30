@@ -6,6 +6,8 @@
  */
 
 /* F3.56.18 -- same canonical sequencer grid, surfaced directly in the main-room drum rack. */
+/** The grid of the beat that is chosen: the saved beat, or the built-in pattern as a grid.
+ * @param {Partial<import('../ts/live/drumMachine').DrumSelection> | null | undefined} snapshot @returns {import('../ts/live/drumMachine').DrumGrid} */
 function __mlGridFromSelection(snapshot) {
   const selected = snapshot?.exported;
   if (selected)
@@ -24,11 +26,13 @@ function __mlGridFromSelection(snapshot) {
   return WR(snapshot?.pattern || "broken_lilt", 2, 16, _S(16));
 }
 /* F3.56.19: identical velocity cycle in the large and compact Drum Machines. */
+/** @param {number} value @param {number} button of the mouse */
 function __mlNextDrumVelocity(value, button) {
   return button === 2 ? 0 : A7(value);
 }
 /* A shifted segment boundary is an actual musical timing boundary, not a cosmetic swing slider. */
 const __mlDrumLabelWidth = 88; // Shared width for grid labels (+Solo/Mute), Shuffle marker strip, and minimum scroll content.
+/** @param {import('../ts/live/drumMachine').DrumGrid} grid */
 function __mlDrumGridColumns(grid) {
   const bars = Math.max(1, grid.bars || 1),
     seg = Math.max(1, grid.segmentsPerBar || 16),
@@ -41,6 +45,8 @@ function __mlDrumGridColumns(grid) {
     ).join(" ")
   );
 }
+/** Step that sounds at a moment of the pattern. −1 = none.
+ * @param {number} ratio 0…1 of the pattern @param {number} bars @param {number} segmentsPerBar @param {number[]} segmentMarkers */
 function __mlPreviewMarkerIndex(ratio, bars, segmentsPerBar, segmentMarkers) {
   const count = Math.max(1, Math.round(bars || 1)),
     segments = Math.max(1, Math.round(segmentsPerBar || 16));
@@ -59,7 +65,7 @@ function __mlPreviewMarkerIndex(ratio, bars, segmentsPerBar, segmentMarkers) {
 /* DRUM-SLOTS-06: Six native raw-audio lanes. The sample database owns the original Blob; the beat owns only its reference. */
 const __f52SampleLanes = ["sample1", "sample2", "sample3", "sample4", "sample5", "sample6"];
 /* The same lane semantics are used by the full canvas and the compact live editor. */
-const __f52DrumLaneNames = {
+const /** @type {Record<string, string>} */ __f52DrumLaneNames = {
   kick: "Kick",
   snare: "Snare",
   hatClosed: "Hi-hat",
@@ -73,7 +79,7 @@ const __f52DrumLaneNames = {
   sample5: "Sample E",
   sample6: "Sample F"
 };
-const __f52DrumLaneColors = {
+const /** @type {Record<string, string>} */ __f52DrumLaneColors = {
   sample1: "#2dd4bf",
   sample2: "#14b8a6",
   sample3: "#0d9488",
@@ -82,6 +88,7 @@ const __f52DrumLaneColors = {
   sample6: "#a78bfa"
 };
 
+/** @param {any} input @returns {Record<string, import('../ts/live/drumMachine').DrumSampleSlot>} */
 function __f52NormalizeSampleSlots(input) {
   const source = input && typeof input === "object" ? input : {};
   return Object.fromEntries(
@@ -126,8 +133,10 @@ async function __f52ImportDrumSample(/** @type {File} */ file) {
   pw({ reason: "save", sampleId: record.id, name: record.name });
   return fw(record);
 }
+/** A copy in which all six lanes for recordings are there.
+ * @param {import('../ts/live/drumMachine').DrumGrid} base @returns {import('../ts/live/drumMachine').EditableGrid} */
 function __f52EnsureDrumGrid(base) {
-  const grid = im(base);
+  const grid = /** @type {import('../ts/live/drumMachine').EditableGrid} */ (im(base));
   grid.sampleSlots = __f52NormalizeSampleSlots(grid.sampleSlots);
   for (const lane of __f52SampleLanes) {
     if (!grid.laneOrder.includes(lane)) grid.laneOrder.push(lane);
@@ -224,26 +233,27 @@ const __xenDrumVolumeCommit = (() => {
     getDiagnostics: () => ({ depth, dirty, timerPending: timer !== null })
   };
 })();
+/** @param {string} lane @param {Partial<Pick<import('../ts/live/drumMachine').DrumSampleSlot, 'volume' | 'pan' | 'muted'>>} delta */
 function __f52MixerSet(lane, delta) {
   if (!Object.hasOwn(__f52DrumLaneNames, lane)) return;
   const m = __mlSharedDrumMachine,
     s = m.snapshot,
     e = m.liveEdit;
-  const bounded = {};
-  if (Number.isFinite(delta.volume)) bounded.volume = Math.max(0, Math.min(2, delta.volume));
-  if (Number.isFinite(delta.pan)) bounded.pan = Math.max(-1, Math.min(1, delta.pan));
+  const /** @type {typeof delta} */ bounded = {};
+  if (Number.isFinite(delta.volume)) bounded.volume = Math.max(0, Math.min(2, /** @type {number} */ (delta.volume)));
+  if (Number.isFinite(delta.pan)) bounded.pan = Math.max(-1, Math.min(1, /** @type {number} */ (delta.pan)));
   if (typeof delta.muted === "boolean") bounded.muted = delta.muted;
   const prior = __f52MixerRead(lane);
-  const volumeTouched = "volume" in bounded && Math.abs(prior.volume - bounded.volume) > 1e-6;
+  const volumeTouched = "volume" in bounded && Math.abs(prior.volume - /** @type {number} */ (bounded.volume)) > 1e-6;
   const muteTouched = "muted" in bounded && bounded.muted !== prior.muted;
   if (Object.keys(bounded).length === 1 && "volume" in bounded && !volumeTouched) return;
   if (Object.keys(bounded).length === 1 && "muted" in bounded && !muteTouched) return;
   if (__f52SampleLanes.includes(lane)) {
     const grid = __f52EnsureDrumGrid(e?.grid || __mlGridFromSelection(s));
     const slot = { ...grid.sampleSlots[lane] };
-    if ("volume" in bounded) slot.volume = bounded.volume;
-    if ("pan" in bounded) slot.pan = bounded.pan;
-    if ("muted" in bounded) slot.muted = bounded.muted;
+    if ("volume" in bounded) slot.volume = /** @type {number} */ (bounded.volume);
+    if ("pan" in bounded) slot.pan = /** @type {number} */ (bounded.pan);
+    if ("muted" in bounded) slot.muted = /** @type {boolean} */ (bounded.muted);
     grid.sampleSlots[lane] = slot;
     __f52CommitSharedDrumGrid(grid);
     if (muteTouched) __xenRequestDrumMuteRefresh();
@@ -252,8 +262,8 @@ function __f52MixerSet(lane, delta) {
   }
   const settings = { ...(e?.laneSettings || s?.exported?.laneSettings || s?.laneSettings || {}) };
   const row = { ...Z0[lane], ...(settings[lane] || {}) };
-  if ("volume" in bounded) row.level = bounded.volume;
-  if ("pan" in bounded) row.pan = bounded.pan;
+  if ("volume" in bounded) row.level = /** @type {number} */ (bounded.volume);
+  if ("pan" in bounded) row.pan = /** @type {number} */ (bounded.pan);
   if ("muted" in bounded) row.muted = bounded.muted;
   settings[lane] = row;
   const liveGrid = __f52EnsureDrumGrid(e?.grid || __mlGridFromSelection(s));
@@ -517,6 +527,7 @@ function __f52LaneEQControls({ lane }) {
 /* One stored StepProgram drives both audio onset and the compact hit position.
  * Velocity affects the small filled meter; global shuffle markers retain their
  * independent, pattern-wide segment-marker owner. */
+/** @param {import('../ts/live/drumMachine').DrumGrid | null | undefined} grid @param {string} lane @param {number} index */
 function __f52HitVisualOffset(grid, lane, index) {
   const value = grid?.laneSteps?.[lane]?.[index] || 0;
   if (value <= 0) return 0;
@@ -529,6 +540,8 @@ function __f52HitVisualOffset(grid, lane, index) {
   );
 }
 /* A single per-hit mutation contract for both full-room and compact editors. */
+/** Writes into `next`, which must be a copy of its own. false = unknown field.
+ * @param {import('../ts/live/drumMachine').DrumGrid} next @param {string} lane @param {number} index @param {import('../ts/live/drumMachine').HitField | string} field @param {number} value */
 function __f52ApplyHitField(next, lane, index, field, value) {
   const base = next.laneSteps[lane]?.[index] || 0;
   const p = WH(next.stepPrograms?.[lane]?.[index], lane, index, base);
@@ -552,6 +565,7 @@ function __f52ApplyHitField(next, lane, index, field, value) {
   next.stepPrograms[lane] = { ...(next.stepPrograms[lane] || {}), [index]: p };
   return true;
 }
+/** @param {string} lane @param {number} index @param {import('../ts/live/drumMachine').HitField | string} field @param {number} value */
 function __f52PatchDrumHit(lane, index, field, value) {
   const latest = __f52EnsureDrumGrid(
     __mlSharedDrumMachine.liveEdit?.grid || __mlGridFromSelection(__mlSharedDrumMachine.snapshot)
@@ -561,6 +575,7 @@ function __f52PatchDrumHit(lane, index, field, value) {
   if (__f52ApplyHitField(next, lane, index, field, value)) __f52CommitSharedDrumGrid(next);
 }
 /* HIT-LANE-01: "Whole lane" in Last Drum Hit – the same value for every hit of that drum (all kicks …), one commit. */
+/** @param {string} lane @param {import('../ts/live/drumMachine').HitField | string} field @param {number} value @returns {number} how many hits were changed */
 function __f52PatchDrumLane(lane, field, value) {
   const latest = __f52EnsureDrumGrid(
     __mlSharedDrumMachine.liveEdit?.grid || __mlGridFromSelection(__mlSharedDrumMachine.snapshot)
@@ -593,6 +608,7 @@ const __f52HitScope = (() => {
     subscribe: (f) => (ls.add(f), () => ls.delete(f))
   };
 })();
+/** @param {string} lane @param {number} index @param {any} field a HitField; the lab reads it from its table of sliders @param {number} value */
 function __f52PatchDrumScoped(lane, index, field, value) {
   return __f52HitScope.get() === "lane"
     ? __f52PatchDrumLane(lane, field, value)
@@ -745,9 +761,9 @@ function __mlCompactDrumGrid() {
   const [detailOpen, setDetailOpen] = P.useState(false);
   const [sampleRows, setSampleRows] = P.useState([]),
     [sampleNotice, setSampleNotice] = P.useState("");
-  const [samplePicker, setSamplePicker] = P.useState(null);
+  const [samplePicker, setSamplePicker] = P.useState(/** @type {import('../ts/live/drumMachine').LanePopup | null} */ (null));
   const samplePickerRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
-  const [laneMixer, setLaneMixer] = P.useState(null),
+  const [laneMixer, setLaneMixer] = P.useState(/** @type {import('../ts/live/drumMachine').LanePopup | null} */ (null)),
     laneMixerRef = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     laneDrag = P.useRef(null);
   const [soloLanes, setSoloLanes] = P.useState(() => new Set()),

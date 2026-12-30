@@ -3,10 +3,16 @@
    ROOM5-02: rows (all lines incl. muted, for the triangles), toggleMute, setOffset, windowOffset, resetWindow added for Room V. */
 /* GRID-VISIBLE-01: drawing the grid lines in Art Installation is optional (default off); the grid itself always sounds. */
 let __nodalGridLinesVisible=false;
-const __nodalGridVisibleListeners=new Set();
+const /** @type {Set<() => void>} */ __nodalGridVisibleListeners=new Set();
 let __nodalPaintTrailOn=true;
+/**
+ * @param {string} label
+ * @param {string} attr
+ * @param {() => boolean} get
+ * @param {(on: boolean) => void} set
+ */
 function __XenCanvasToggle(label,attr,get,set){
- const on=P.useSyncExternalStore(f=>(__nodalGridVisibleListeners.add(f),()=>__nodalGridVisibleListeners.delete(f)),get,()=>false);
+ const on=P.useSyncExternalStore((/** @type {() => void} */ f)=>(__nodalGridVisibleListeners.add(f),()=>__nodalGridVisibleListeners.delete(f)),get,()=>false);
  return P.createElement('label',{style:{display:'inline-flex',alignItems:'center',gap:6,cursor:'pointer'}},
   P.createElement('input',{type:'checkbox',[attr]:true,checked:on,onChange:e=>{set(e.currentTarget.checked);__nodalGridVisibleListeners.forEach(f=>f());}}),label);
 }
@@ -17,23 +23,34 @@ function __XenGridVisibleToggle(){
 }
 
 const __NodalBallGrid=(()=>{
- let binding=null,revision=0,cache=null;const listeners=new Set(),/** @type {readonly any[]} */ empty=Object.freeze([]);
- const params=()=>binding?.paramsRef.current;
+ let /** @type {import('../ts/nodal/installation').GridBinding | null} */ binding=null,revision=0,/** @type {{ source: import('../ts/nodal/installation').GridRow[], min: number, max: number, log: unknown, lines: readonly import('../ts/nodal/installation').BallLine[] } | null} */ cache=null;const /** @type {Set<() => void>} */ listeners=new Set(),/** @type {readonly any[]} */ empty=Object.freeze([]);
+ // Nothing until the Live Room has been drawn once; every other room opens after it.
+ const params=()=>/** @type {Xen.LiveParams} */ (binding?.paramsRef.current);
+ /** The lines that sound, from top to bottom; the same list as long as nothing changes.
+  * @returns {readonly import('../ts/nodal/installation').BallLine[]} */
  function lines(){
   const p=params();if(!p||__xenGridMuted(p))return empty;
-  const source=pEe(p),range=gj();
+  const /** @type {import('../ts/nodal/installation').GridRow[]} */ source=pEe(p),range=gj();
   const log=__xenGridSpacingMode();if(cache?.source===source&&cache.min===range.min&&cache.max===range.max&&cache.log===log)return cache.lines;
   const rows=source.filter(row=>!row.manualMuted&&!row.modeMuted&&Number.isFinite(row.freq)&&row.freq>=range.min&&row.freq<=range.max)
    .map(row=>Object.freeze({id:row.id,freq:row.freq,y:Zs(row.freq)/ir})).sort((a,b)=>a.y-b.y);
   cache={source,min:range.min,max:range.max,log,lines:Object.freeze(rows)};return cache.lines;
  }
- function reset(state,y,time,grid,frequency=0){Object.assign(state,{previousY:y,time,grid,lastHit:-Infinity,lastLine:null,frequency});}
+ function reset(/** @type {import('../ts/nodal/installation').BallToneState} */ state,/** @type {number} */ y,/** @type {number} */ time,/** @type {readonly import('../ts/nodal/installation').BallLine[] | null} */ grid,frequency=0){Object.assign(state,{previousY:y,time,grid,lastHit:-Infinity,lastLine:null,frequency});}
+ /**
+  * What the ball sounds like now: hz 0 = the mode is not 'grid'; gate 0…1 = how much of the stroke is left (0.14 s).
+  * @param {{ cursorNormalizedY?: number }} snapshot
+  * @param {import('../ts/nodal/installation').BallMix} mix
+  * @param {import('../ts/nodal/installation').BallToneState} state
+  * @param {number} time
+  * @returns {{ hz: number, gate: number }}
+  */
  function control(snapshot,mix,state,time){
   const y=myzelGClamp(snapshot.cursorNormalizedY??.5);
   if(mix.ballToneMode!=='grid'){reset(state,y,time,null);return {hz:0,gate:1};}
   const grid=lines();
-  if(state.grid!==grid||!Number.isFinite(state.time)||time-state.time>.25||time<state.time){const hz=state.frequency||0;reset(state,y,time,grid,hz);return {hz,gate:0};}
-  const previous=state.previousY;let crossed=null;
+  if(state.grid!==grid||!Number.isFinite(state.time)||time-/** @type {number} */ (state.time)>.25||time</** @type {number} */ (state.time)){const hz=state.frequency||0;reset(state,y,time,grid,hz);return {hz,gate:0};}
+  const previous=/** @type {number} */ (state.previousY);let /** @type {import('../ts/nodal/installation').BallLine | null} */ crossed=null;
   if(y>previous){for(const line of grid)if(line.y>previous&&line.y<=y)crossed=line;}
   else if(y<previous){for(let i=grid.length-1;i>=0;i--)if(grid[i].y<previous&&grid[i].y>=y)crossed=grid[i];}
   // One fresh crossing per control frame; never replay a dense-grid backlog.
@@ -42,10 +59,10 @@ const __NodalBallGrid=(()=>{
    state.frequency=crossed.freq;state.lastHit=time;state.lastLine=crossed;
   }
   state.previousY=y;state.time=time;if((mix.rootLevel??.62)<=0||(mix.ballToneLevel??1)<=0){state.lastHit=-Infinity;state.lastLine=null;}
-  const age=time-state.lastHit,gate=age>=0&&age<.14?(1-age/.14)**2:0;
-  return {hz:state.frequency,gate:(mix.rootLevel??.62)>0&&(mix.ballToneLevel??1)>0?gate:0};
+  const age=time-/** @type {number} */ (state.lastHit),gate=age>=0&&age<.14?(1-age/.14)**2:0;
+  return {hz:/** @type {number} */ (state.frequency),gate:(mix.rootLevel??.62)>0&&(mix.ballToneLevel??1)>0?gate:0};
  }
- function draw(/** @type {CanvasRenderingContext2D} */ ctx,width,height){
+ function draw(/** @type {CanvasRenderingContext2D} */ ctx,/** @type {number} */ width,/** @type {number} */ height){
   if(!__nodalGridLinesVisible||binding?.modeRef.current!=='installation'||binding?.mixRef.current?.ballToneMode!=='grid')return;
   const rows=lines();if(!rows.length)return;
   ctx.save();ctx.strokeStyle='rgba(80,215,230,.25)';ctx.fillStyle='rgba(140,235,245,.72)';ctx.lineWidth=.75;ctx.font='10px sans-serif';
@@ -54,11 +71,11 @@ const __NodalBallGrid=(()=>{
    if(y-lastLabel>25&&y>10&&y<height-5){ctx.fillText(row.freq.toFixed(1)+' Hz',6,y-3);lastLabel=y;}}
   ctx.stroke();ctx.restore();
  }
- return Object.freeze({bind:value=>{binding=value},params,lines,control,draw,
-  subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn)),snapshot:()=>revision,
+ return Object.freeze({bind:(/** @type {import('../ts/nodal/installation').GridBinding} */ value)=>{binding=value},params,lines,control,draw,
+  subscribe:(/** @type {() => void} */ fn)=>(listeners.add(fn),()=>listeners.delete(fn)),snapshot:()=>revision,
   publish(){revision++;for(const fn of listeners)fn()},
-  changeTuning:id=>binding?.changeTuning(id),changeMode:id=>binding?.changeMode(id),mix:()=>binding?.mixRef.current,shift:cents=>binding?.shiftGridOffsets(cents),update:patch=>binding?.updateParams(patch),
-  rows:()=>binding?binding.rows():empty,toggleMute:step=>binding?.toggleMute(step),setOffset:(step,value)=>binding?.setOffset(step,value),windowOffset:()=>binding?.windowOffsetRef.current??0,keyboardMirrored:()=>!!binding?.keyboardMirrorRef?.current,resetWindow:()=>binding?.resetWindow(),shiftWindow:direction=>binding?.shiftWindow(direction),bound:()=>binding!==null});
+  changeTuning:(/** @type {string} */ id)=>binding?.changeTuning(id),changeMode:(/** @type {string} */ id)=>binding?.changeMode(id),mix:()=>binding?.mixRef.current,shift:(/** @type {number} */ cents)=>binding?.shiftGridOffsets(cents),update:(/** @type {Partial<Xen.LiveParams>} */ patch)=>binding?.updateParams(patch),
+  rows:()=>binding?binding.rows():empty,toggleMute:(/** @type {number} */ step)=>binding?.toggleMute(step),setOffset:(/** @type {number} */ step,/** @type {number} */ value)=>binding?.setOffset(step,value),windowOffset:()=>binding?.windowOffsetRef.current??0,keyboardMirrored:()=>!!binding?.keyboardMirrorRef?.current,resetWindow:()=>binding?.resetWindow(),shiftWindow:(/** @type {number} */ direction)=>binding?.shiftWindow(direction),bound:()=>binding!==null});
 })();
 
 /* BALL-PAINT-01: the ball paints its path as a multi-layered bioluminescent calligraphy ribbon
@@ -66,11 +83,11 @@ const __NodalBallGrid=(()=>{
    An offscreen layer collects the trail and fades slowly so an intricate light painting builds up.
    WARM zone: canvas only, no audio, no state, no storage. */
 const __NodalBallPaint=(()=>{
- let off=null,/** Made with `off`, before the first stroke. @type {CanvasRenderingContext2D} */ octx=/** @type {any} */ (null),sc=1,w=0,h=0,lx=NaN,ly=NaN,mx=NaN,my=NaN,lvx=0,lvy=0,lt=0,fadeAt=0,hue=215,helixPhase=0,sporeClock=0;
+ let /** @type {HTMLCanvasElement} */ /* made at the first stroke */ off=/** @type {any} */ (null),/** Made with `off`, before the first stroke. @type {CanvasRenderingContext2D} */ octx=/** @type {any} */ (null),sc=1,w=0,h=0,lx=NaN,ly=NaN,mx=NaN,my=NaN,lvx=0,lvy=0,lt=0,fadeAt=0,hue=215,helixPhase=0,sporeClock=0;
  const STEP=260;
  // Converts HSL to rgba while keeping R >= min(G,B) - 14 so additive lighter blending
  // never collides with the pure-cyan grid line detector in grid_visible.cjs.
- function trailRgba(hDeg,sPct,lPct,alpha){
+ function trailRgba(/** @type {number} */ hDeg,/** @type {number} */ sPct,/** @type {number} */ lPct,/** @type {number} */ alpha){
   const H=((hDeg%360)+360)%360/60,S=Math.max(0,Math.min(1,sPct/100)),L=Math.max(0,Math.min(1,lPct/100));
   const C=(1-Math.abs(2*L-1))*S,X=C*(1-Math.abs(H%2-1)),m=L-C/2;
   let r1=0,g1=0,b1=0;
@@ -80,13 +97,20 @@ const __NodalBallPaint=(()=>{
   const floorR=Math.min(G,B)-12;if(R<floorR)R=floorR;
   return `rgba(${R},${G},${B},${Math.max(0,Math.min(1,alpha)).toFixed(3)})`;
  }
- function fade(now){
+ function fade(/** @type {number} */ now){
   if(now-fadeAt<STEP)return;fadeAt=now;if(!octx)return;
   const img=octx.getImageData(0,0,off.width,off.height),d=img.data;
   for(let i=3;i<d.length;i+=4){const a=d[i];if(a)d[i]=a-Math.max(1,(a*.0048)|0);}
   octx.putImageData(img,0,0);
  }
- function draw(/** @type {CanvasRenderingContext2D} */ ctx,ball,width,height,probe){
+ /**
+  * @param {CanvasRenderingContext2D} ctx
+  * @param {{ x: number, y: number } | null | undefined} ball
+  * @param {number} width
+  * @param {number} height
+  * @param {import('../ts/runtime/room3TopologyEngine').SpatialFieldProbe | null | undefined} probe colours the trail
+  */
+ function draw(ctx,ball,width,height,probe){
   if(!__nodalPaintTrailOn||!(width>0&&height>0)||!ball||!Number.isFinite(ball.x)||!Number.isFinite(ball.y))return;
   const now=typeof performance!=='undefined'?performance.now():Date.now();
   if(!off||w!==width||h!==height){
@@ -184,7 +208,7 @@ function __XenGridControls({extra}){
  const [base,setBase]=P.useState(()=>String(params?.gridBase??440));
  P.useEffect(()=>setBase(String(params?.gridBase??440)),[params?.gridBase]);
  if(!params)return h('div',{className:'xen-gridctl-note'},'The Main Room grid is not ready yet: open the Live Room once.');
- const label=(text,child)=>h('label',{className:'xen-gridctl-field',style:{display:'flex',flexDirection:'column',gap:4,minWidth:120}},h('span',null,text),child);
+ const label=(/** @type {string} */ text,/** @type {unknown} */ child)=>h('label',{className:'xen-gridctl-field',style:{display:'flex',flexDirection:'column',gap:4,minWidth:120}},h('span',null,text),child);
  const commitBase=()=>{const value=Number(base.replace(',','.'));if(Number.isFinite(value)&&value>=400&&value<=1760)__NodalBallGrid.update({gridBase:Math.round(value*10)/10});else setBase(String(params?.gridBase??440));};
  return h('div',{className:'xen-gridctl','data-xen-grid-controls':true,style:{display:'flex',flexWrap:'wrap',alignItems:'end',gap:12}},
   label('Main Room grid',h('select',{'aria-label':'Grid tuning',value:params.gridTuning,onChange:event=>__NodalBallGrid.changeTuning(event.currentTarget.value)},...rack.libraryOptions.map(item=>h('option',{key:item.value,value:item.value},item.label)))),

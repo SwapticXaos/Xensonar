@@ -4,6 +4,8 @@
 
    Zero runtime bytes. */
 
+import type { NodalInstrument } from '../nodal/instrument';
+import type { NodalPlayer, NoteHandle } from '../nodal/player';
 import type { RflSynthNote, RflSynthTrack, RootFollowEntryConfig } from '../runtime/rflBankAndMaterialSelection';
 import type { GranularPresetName } from '../runtime/granularBridgeMath';
 import type { MaterialEntry } from './materialLibrary';
@@ -106,10 +108,19 @@ export interface PlannedNote {
 }
 
 export interface SynthNotePreset {
-  oscillators: { type: OscillatorType; gain: number; freqMul: number; detune: number }[];
-  filterType: BiquadFilterType;
-  filterFrequency: number;
-  filterQ: number;
+  oscillators: {
+    type: OscillatorType;
+    gain: number;
+    freqMul?: number;
+    /** Cents */
+    detune?: number;
+    startOffsetSec?: number;
+    durationMul?: number;
+  }[];
+  filterType?: BiquadFilterType;
+  filterFrequency?: number;
+  filterQ?: number;
+  octaveBias?: number;
   /** Part of the note length. */
   attackScale?: number;
   releaseScale?: number;
@@ -134,12 +145,12 @@ export interface PitchedVoice {
 /** Nodal player of one pan position. */
 export interface NodalPanPlayer {
   /** null until `ready`. */
-  player: any;
+  player: NodalPlayer | null;
   pan: StereoPannerNode;
   failed: boolean;
-  ready: Promise<any>;
+  ready: Promise<NodalPlayer | null>;
   /** Instruments whose preparation has begun. */
-  preparing?: Set<any>;
+  preparing?: Set<NodalInstrument>;
 }
 
 /** One per running Root Follow Loop. */
@@ -149,5 +160,5 @@ export interface NodalNoteSession {
   /** By pan position in percent. */
   players: Map<number, NodalPanPlayer>;
   disposed: boolean;
-  voices?: { voice: any; base: number; ratio: number; end: number }[];
+  voices?: { voice: NoteHandle; base: number; ratio: number; end: number }[];
 }

@@ -282,7 +282,10 @@ const Tx = (e = 0.35) => __XenTs_fxCurvesAndAudioTaps.makeHarmonicWavefolderCurv
  * Each task cleanly zeroes sends when disabled (`gd`), wakes active sends (`Ym`), and
  * throttles React HUD monitor snapshots to ~3 Hz (320–360 ms).
  */
-function dZ(/** @type {Xen.Ref<any>} */ eRef) {
+/** The effects of the Live Room, retuned a few times per second.
+    @param {Xen.Ref<Xen.Props<'nParamsUI'> & import('../../ts/live/masterBus').RunningEffectRefs & import('../../ts/live/masterBus').CollectiveMemoryRefs>} eRef
+    @returns {{ id: string; intervalMs: number; run(clock: { audioNow: number; perfNow: number }): void }[]} */
+function dZ(eRef) {
   let t = 0; // collective-memory HUD throttle timestamp
   let n = 0; // psychedelic-spiral HUD throttle timestamp
   let r = 0; // schwarmdeuter HUD throttle timestamp
@@ -643,8 +646,9 @@ function dZ(/** @type {Xen.Ref<any>} */ eRef) {
   ];
 }
 
-/** React hook wiring FX subgraphs, idle release timers (400 ms), and the control scheduler. */
-function mZ(/** @type {Xen.Props<'nParamsUI'>} */ e) {
+/** React hook wiring FX subgraphs, idle release timers (400 ms), and the control scheduler.
+    @param {Xen.Props<'nParamsUI'> & import('../../ts/live/masterBus').RunningEffectRefs & import('../../ts/live/masterBus').CollectiveMemoryRefs} e */
+function mZ(e) {
   const liveE = P.useRef(e);
   liveE.current = e;
   const masterRoute = P.useRef(e.getLiveMasterBus);
@@ -1186,14 +1190,14 @@ class vZ {
   }
 }
 
-const AZ = (e, t = {}) => new vZ(e, t);
+const AZ = (/** @type {BaseAudioContext} */ e, /** @type {Partial<import('../../ts/live/masterGraph').SpiralSettings>} */ t = {}) => new vZ(e, t);
 
 /**
  * EnterHoldPsyFx Dual-Lane Tempo-Synced Phaser + AM Tremolo:
  *   - Wave lane: HPF(180 Hz) -> BPF -> 3-stage feedback all-pass phaser -> AM gain
  *   - Bass lane: LPF(980 Hz) -> tanh drive -> BPF -> 2-stage feedback all-pass phaser -> AM gain
  */
-const xZ = (/** @type {BaseAudioContext} */ e, t) => {
+const xZ = (/** @type {BaseAudioContext} */ e, /** @type {import('../../ts/live/masterGraph').HoldPhaserSettings & { destination: AudioNode }} */ t) => {
   const n = e.createGain(); // waveInput
   const r = e.createGain(); // bassInput
   const a = e.createGain(); // output
@@ -1303,7 +1307,7 @@ const xZ = (/** @type {BaseAudioContext} */ e, t) => {
   v.start();
   F.start();
 
-  const T = (_, G = e.currentTime) => {
+  const T = (/** @type {import('../../ts/live/masterGraph').HoldPhaserSettings} */ _, G = e.currentTime) => {
     const j = !!_.enabled;
     const N = clampNumLo(_.bpm, 60, 220);
     const W = clampNumLo(_.depth, 0, 1);
@@ -1365,6 +1369,7 @@ const xZ = (/** @type {BaseAudioContext} */ e, t) => {
  * 6. Schwarmdeuter Particle-Swarm Psychoacoustic Analyzers
  * ========================================================================== */
 
+/** @type {import('../../ts/live/swarmTimbre').SwarmSettings} */
 const MZ = {
   amount: 0.62,
   interpretiveBias: 0.72,
@@ -1377,6 +1382,7 @@ const MZ = {
   bypass: !1,
 };
 
+/** @type {Record<import('../../ts/live/swarmTimbre').SwarmMaterialId, import('../../ts/live/swarmTimbre').SwarmMaterial>} */
 const wZ = {
   glass: { resonanceQ: 16, resonanceSpread: 1.45, shimmerDrive: 1.55, brightness: 1.18, feedback: 0.34, stereoSpread: 0.92, undercurrent: 0.24 },
   metal: { resonanceQ: 12, resonanceSpread: 1.7, shimmerDrive: 1.85, brightness: 1.08, feedback: 0.42, stereoSpread: 0.84, undercurrent: 0.28 },
@@ -1391,17 +1397,17 @@ const RZ = { width: 1, height: 1 };
 /** 12 Just-Intonation consonance reference ratios within one octave [1..2]. */
 const CZ = [1, 16 / 15, 10 / 9, 9 / 8, 6 / 5, 5 / 4, 4 / 3, 3 / 2, 8 / 5, 5 / 3, 15 / 8, 2];
 
-const kZ = (e) => e * e * (3 - 2 * e);
-const F5 = (e, t) => 1 - Math.exp(-e / Math.max(Xs, t));
-const Rd = (e, t) => Math.hypot(e, t);
-const T5 = (e) => (e.energy !== void 0 ? Math.max(0, e.energy) : e.life !== void 0 ? Math.max(0.1, e.life) : 1);
-const PZ = (e) => (e.freq && e.freq > 0 ? e.freq : e.ratio && e.ratio > 0 ? 220 * e.ratio : null);
+const kZ = (/** @type {number} */ e) => e * e * (3 - 2 * e);
+const F5 = (/** @type {number} */ e, /** @type {number} */ t) => 1 - Math.exp(-e / Math.max(Xs, t));
+const Rd = (/** @type {number} */ e, /** @type {number} */ t) => Math.hypot(e, t);
+const T5 = (/** @type {import('../../ts/live/swarmTimbre').SwarmParticle} */ e) => (e.energy !== void 0 ? Math.max(0, e.energy) : e.life !== void 0 ? Math.max(0.1, e.life) : 1);
+const PZ = (/** @type {import('../../ts/live/swarmTimbre').SwarmParticle} */ e) => (e.freq && e.freq > 0 ? e.freq : e.ratio && e.ratio > 0 ? 220 * e.ratio : null);
 
 /* F4.3.10: octave-periodic interval-diversity. No 12-EDO pitch-class bins;
    no allocations; cap to 48 particle pitches, avoiding quadratic growth. */
 const __swarmPitchPhases = new Float64Array(48);
 
-const __swarmContinuousPitchDiversity = (frequencies) => {
+const __swarmContinuousPitchDiversity = (/** @type {number[]} */ frequencies) => {
   const n = Math.min(48, frequencies.length);
   let count = 0;
   let pairs = 0;
@@ -1428,7 +1434,7 @@ const __swarmContinuousPitchDiversity = (frequencies) => {
 };
 
 /** Pitch-class Shannon entropy (normalized 12-EDO or continuous microtonal interval diversity). */
-const IZ = (e, mode = "chromatic12") => {
+const IZ = (/** @type {number[]} */ e, mode = "chromatic12") => {
   if (mode === "microtonal") return __swarmContinuousPitchDiversity(e);
   if (e.length < 2) return 0;
   const t = new Array(12).fill(0);
@@ -1448,7 +1454,7 @@ const IZ = (e, mode = "chromatic12") => {
 };
 
 /** Pairwise Just-Intonation consonance score across up to 18 active particle frequencies. */
-const EZ = (e) => {
+const EZ = (/** @type {number[]} */ e) => {
   if (e.length < 2) return 0;
   const t = e.slice(0, 18);
   let n = 0;
@@ -1472,7 +1478,7 @@ const EZ = (e) => {
 };
 
 /** Estimates 2D swarm clustering on a 6×6 grid and close-pair radius (9% of viewport diagonal). */
-const FZ = (e, t) => {
+const FZ = (/** @type {import('../../ts/live/swarmTimbre').SwarmParticle[]} */ e, /** @type {{ width: number; height: number }} */ t) => {
   if (e.length < 2) return { closePairs: 0, densityPeak: 0, clusterCount: e.length };
   const n = e.slice(0, 72);
   const a = Math.max(1, Math.hypot(t.width, t.height)) * 0.09;
@@ -1500,7 +1506,7 @@ const FZ = (e, t) => {
 };
 
 /** Peak cosine similarity between current swarm feature vector `t` and 0.7–8 s memory history `e`. */
-const TZ = (e, t, n) => {
+const TZ = (/** @type {{ time: number; vector: number[] }[]} */ e, /** @type {number[]} */ t, /** @type {number} */ n) => {
   if (e.length < 3) return 0;
   let r = 0;
   for (const a of e) {
@@ -1521,7 +1527,7 @@ const TZ = (e, t, n) => {
 };
 
 /** Mean L1 distance between two equal-length feature vectors. */
-const L5 = (e, t) => {
+const L5 = (/** @type {number[]} */ e, /** @type {number[] | null} */ t) => {
   if (!t || e.length !== t.length) return 0;
   let n = 0;
   for (let r = 0; r < e.length; r += 1) n += Math.abs(e[r] - t[r]);
