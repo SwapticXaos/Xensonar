@@ -714,6 +714,12 @@ function __xenForgeResolveCursor(spec) {
 }
 // A zoomed brush can be much larger than the clipped editor. Never allocate its
 // entire DPR-scaled square. Keep the hotspot and the ellipse in CSS pixels.
+/**
+ * @param {import('../ts/forge/labState').BrushCursor} spec
+ * @param {number} width visible part of the editor
+ * @param {number} height
+ * @param {number} dpr pixels of the screen per CSS pixel
+ */
 function __xenForgeSpriteRaster(spec, width, height, dpr) {
   const safeW = width > 0 ? width : Math.min(spec.size, 1024),
     safeH = height > 0 ? height : Math.min(spec.size, 1024);
@@ -729,6 +735,12 @@ function __xenForgeSpriteRaster(spec, width, height, dpr) {
     bh: Math.max(1, Math.round(h * scale))
   };
 }
+/**
+ * Draws the cursor into its canvas, or hides it when the system draws it. Returns the end of the observation.
+ * @param {HTMLCanvasElement} sp
+ * @param {import('../ts/forge/labState').BrushCursor} spec
+ * @param {{ sx: number, sy: number } | null | undefined} position centre, in CSS pixels of the editor
+ */
 function __xenForgeMountSprite(sp, spec, position) {
   if (!sp) return;
   if (spec.mode !== "sprite") {
@@ -762,7 +774,7 @@ function __xenForgeMountSprite(sp, spec, position) {
       left: left + "px",
       top: top + "px"
     });
-    const /** @type {CanvasRenderingContext2D} */ ctx = sp.getContext("2d");
+    const ctx = sp.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(bw / w, 0, 0, bh / h, 0, 0);
     ctx.clearRect(0, 0, w, h);

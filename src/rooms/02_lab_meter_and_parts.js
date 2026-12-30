@@ -198,12 +198,12 @@ function __xenParseBarsNumber(v){const t=String(v??'').trim().replace(',','.'),f
  const a=part.startSec+Math.max(0,(L-max)/2),b=Math.min(part.endSec,a+max);
  if(b-a<4)return Promise.resolve({startSec:part.startSec,endSec:part.endSec,fromSec:a,toSec:b,ok:false,note:'shorter than 4 s'});
  const mono=asset.monoSamples.slice(Math.floor(a*sr),Math.min(asset.monoSamples.length,Math.ceil(b*sr)));
- return wa.run(mono,sr,{signal,onProgress}).then(res=>{const t=res?.tonal,ok=!!(t&&!t.none&&t.tuning?.length),r2=(/** @type {number} */ v)=>Math.round(v*100)/100;
+ return /** @type {Promise<import('../ts/wave/songParts').PitchLines>} */ (/** @type {Promise<import('../ts/wave/songParts').TonalAnswer>} */ (wa.run(mono,sr,{signal,onProgress})).then(res=>{const t=res?.tonal,ok=!!(t&&!t.none&&t.tuning?.length),r2=(/** @type {number} */ v)=>Math.round(v*100)/100;
   return {startSec:part.startSec,endSec:part.endSec,fromSec:a,toSec:b,analyzedAt:Date.now(),ok,note:ok?null:(t?.none?'no pitch grid fits clearly':res?.tonalNote||'no stable pitches'),
    root:ok?{hz:t.root.hz,name:t.root.name,approx:!!t.root.approx,cents:t.root.cents,confidence:t.root.confidence}:null,
    tuning:ok?{id:t.tuning[0].id,label:t.tuning[0].label,confidence:t.tuning[0].confidence}:null,concertA:ok?t.concertA:null,
    scale:ok&&t.scale?{name:t.scale.name,confidence:t.scale.confidence,alternatives:(t.scale.alternatives||[]).map((/** @type {{ name: string; rootHz: number }} */ x)=>x.name+' on '+x.rootHz+' Hz')}:null,
-   degrees:ok?t.degrees:null,degreeCount:ok?t.degreeCount:null,bpm:res?.bpm?r2(res.bpm.bpm):null}});
+   degrees:ok?t.degrees:null,degreeCount:ok?t.degreeCount:null,bpm:res?.bpm?r2(res.bpm.bpm):null}}));
 }
 /* chroma key (KEY-01) and pitch-line result (KEY-02) side by side: same root / root inside the key / different */
 /**

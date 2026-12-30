@@ -85,3 +85,21 @@ export interface DonorPair<Value> {
   A: Value;
   B: Value;
 }
+
+/** Cursor of the brush: the ellipse it paints with. Up to a certain size the system draws it (`hw`, an image in `css`),
+    larger ones are drawn into a canvas that follows the pointer (`sprite`). CSS pixels. */
+export interface BrushCursor {
+  mode: 'hw' | 'sprite' | string;
+  css: string;
+  /** Side of the square around it, and its middle. */
+  size: number;
+  half: number;
+  /** Equal keys look alike. */
+  key: string;
+  rx: number;
+  ry: number;
+  eraseMode: boolean;
+  hideEllipse: boolean;
+  showGrain: boolean;
+  grainSize: number;
+}

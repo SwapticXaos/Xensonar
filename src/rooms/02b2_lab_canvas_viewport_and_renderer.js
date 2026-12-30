@@ -280,7 +280,7 @@ function r4e({ variant: e = "legacy", forge3Lens: t = "hear", showTraceLayer: n 
     cursorSpecRef = P.useRef(cursorSpec);
   cursorSpecRef.current = cursorSpec;
   P.useLayoutEffect(
-    () => __xenForgeMountSprite(spriteRef.current, cursorSpec, d.current),
+    () => __xenForgeMountSprite(/** @type {HTMLCanvasElement} */ (spriteRef.current), cursorSpec, d.current),
     [cursorSpec]
   );
   const Qe =

@@ -201,24 +201,28 @@ function Yze(/** @type {BaseAudioContext} */ e, /** @type {Xen.SourceAsset} */ t
     b
   );
 }
+/**
+ * Tempo at which the material fills its bars; its own bpm only when the length is unknown.
+ * @param {Xen.MaterialEntry} e
+ */
 function GK(e, t = 4) {
-  const n = Number.isFinite(e.bpm) && e.bpm > 0 ? Number(e.bpm) : null,
+  const n = Number.isFinite(e.bpm) && /** @type {number} */ (e.bpm) > 0 ? Number(e.bpm) : null,
     r =
       Number.isFinite(e.intendedLoopDurationSec) && (e.intendedLoopDurationSec ?? 0) > 0
         ? Number(e.intendedLoopDurationSec)
         : Number.isFinite(e.durationSec) && (e.durationSec ?? 0) > 0
           ? Number(e.durationSec)
           : null;
-  if (r && r > 0 && Number.isFinite(e.bars) && e.bars > 0) {
-    const a = (Math.max(1, e.bars) * Math.max(1, t) * 60) / r;
+  if (r && r > 0 && Number.isFinite(e.bars) && /** @type {number} */ (e.bars) > 0) {
+    const a = (Math.max(1, /** @type {number} */ (e.bars)) * Math.max(1, t) * 60) / r;
     if (Number.isFinite(a) && a > 0) return a;
   }
   return n ?? 108;
 }
-function Zze(e, t, n = 4) {
+function Zze(/** @type {Xen.MaterialEntry} */ e, /** @type {number} */ t, n = 4) {
   return Number.isFinite(e.intendedLoopDurationSec) && (e.intendedLoopDurationSec ?? 0) > 0
     ? Math.max(0.01, Number(e.intendedLoopDurationSec))
-    : Math.max(0.01, (Math.max(1, e.bars) * Math.max(1, n) * 60) / Math.max(40, t));
+    : Math.max(0.01, (Math.max(1, /** @type {number} */ (e.bars)) * Math.max(1, n) * 60) / Math.max(40, t));
 }
 function eje(/** @type {Xen.LoopComposer} */ e, t) {
   const {
@@ -501,6 +505,12 @@ function Pje(e) {
 function Ije(e) {
   return e ? jR(e) || kje(e) : !1;
 }
+/**
+ * A material as the import list of the Melodic Loop shows it: which way it can come in, and why not.
+ * @param {Xen.MaterialEntry} e
+ * @param {number} t bpm if it has none
+ * @returns {import('../ts/melodic/melodicRoom').ImportChoice}
+ */
 function Eje(e, t) {
   const n = Pje(e),
     r = GE(e) || WM(e),
@@ -592,6 +602,10 @@ function KWe(e) {
 function $We() {
   return (ov(), P.useSyncExternalStore(KWe, dz, dz));
 }
+/**
+ * A finished material once more, as if another program had sent it: the test of the way in.
+ * @param {{ meta: any, blob: Blob, producer: any }} e
+ */
 function XWe(e) {
   return WLe({
     name: `${e.meta.name}-external`,
@@ -730,12 +744,24 @@ function Sz(e) {
     stableId: s
   };
 }
+/**
+ * @param {{ patternVariantsRef: import('../ts/melodic/melodicRoom').PatternStoreRefs['loopPatternVariantsRef'], patternLinksRef: import('../ts/melodic/melodicRoom').PatternStoreRefs['loopPatternLinksRef'] }} e
+ * @returns {import('../ts/melodic/melodicRoom').PatternStores}
+ */
 function XM(e) {
   return { variants: e.patternVariantsRef.current, links: e.patternLinksRef.current };
 }
+/**
+ * @param {import('../ts/melodic/melodicRoom').PatternStores} e
+ * @returns {import('../ts/melodic/melodicRoom').PatternStores}
+ */
 function pqe(e) {
   return { variants: Bi(e.variants), links: Di(e.links) };
 }
+/**
+ * Publishes the patterns to both owners: the refs at once, React with the next drawing.
+ * @param {{ stores: import('../ts/melodic/melodicRoom').PatternStores, patternVariantsRef: import('../ts/melodic/melodicRoom').PatternStoreRefs['loopPatternVariantsRef'], patternLinksRef: import('../ts/melodic/melodicRoom').PatternStoreRefs['loopPatternLinksRef'] } & Pick<import('../ts/melodic/melodicRoom').PatternStoreRefs, 'setLoopPatternVariants' | 'setLoopPatternLinks'>} e
+ */
 function hu(e) {
   return (
     (e.patternVariantsRef.current = e.stores.variants),
@@ -745,6 +771,10 @@ function hu(e) {
     e.stores
   );
 }
+/**
+ * @param {import('../ts/melodic/melodicRoom').ComposerUndoStep} e
+ * @returns {import('../ts/melodic/melodicRoom').ComposerUndoStep}
+ */
 function w$(e) {
   return {
     composer: $n(e.composer),
@@ -1082,8 +1112,12 @@ function k$(/** @type {HTMLCanvasElement} */ e, /** @type {Xen.ClientPoint} */ t
   const y = Math.max(0, Math.min(s.rows - 1, Math.floor((c - s.headerH) / Math.max(1, s.rowH))));
   return { kind: "step", laneId: n.laneOrder[y], step: Jhe(f, d, p, n.segmentMarkers) };
 }
+/**
+ * Renders the room and gives the sound to the material library of the Live Room.
+ * @param {import('../ts/melodic/melodicRoom').MaterialSender} e
+ */
 function _qe(e) {
-  async function t(o) {
+  async function t(/** @type {import('../ts/melodic/melodicRoom').TransferMode | undefined} */ o) {
     return (
       e.invalidateAudioBuffer(),
       cS({
@@ -1101,7 +1135,7 @@ function _qe(e) {
       })
     );
   }
-  async function n(o) {
+  async function n(/** @type {import('../ts/melodic/melodicRoom').TransferMode | undefined} */ o) {
     const i = o ?? e.materialExport.transferMode;
     (e.setBusy(!0),
       e.setStatus(
@@ -1158,7 +1192,7 @@ function _qe(e) {
       e.setBusy(!1);
     }
   }
-  async function a(o, i) {
+  async function a(/** @type {string} */ o, /** @type {string} */ i) {
     const s =
         e.rawSourceAsset && bR(e.rawSourceAsset) ? "source-direct" : e.materialExport.transferMode,
       l = await t(s),
@@ -1696,8 +1730,12 @@ function Zqe(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) 
     }
   };
 }
+/**
+ * From a recording or an image to the picture of the room, and back to the views of it.
+ * @param {import('../ts/melodic/melodicRoom').SourceDesk} e
+ */
 function e9e(e) {
-  const t = (l) => {
+  const t = (/** @type {import('../ts/melodic/melodicRoom').SourceView} */ l) => {
       if (!e.bundle) return;
       e.pushUndo();
       const c = iS(e.bundle, l, e.secondaryView, e.viewBlend);
@@ -1713,14 +1751,14 @@ function e9e(e) {
         `Workspace rebuilt from ${e.sourceViews.find((p) => p.id === l)?.label ?? l}${d}.`
       );
     },
-    n = (l, c) => {
+    n = (/** @type {number} */ l, /** @type {number} */ c) => {
       if (!e.bundle) return 0;
       const d = AO(e.bundle, e.sourceView, l, c);
       if (!e.secondaryView || e.secondaryView === "none" || e.viewBlend <= 0) return d;
       const p = AO(e.bundle, e.secondaryView, l, c);
       return Math.max(0, Math.min(1, d * (1 - e.viewBlend) + p * e.viewBlend));
     },
-    r = async (l, c, d, p = "manual", f = {}) => {
+    r = async (/** @type {Xen.SourceAsset} */ l, /** @type {number} */ c, /** @type {number} */ d, p = "manual", /** @type {import('../ts/melodic/melodicRoom').SelectionOptions} */ f = {}) => {
       (e.setBusy(!0),
         e.setStatus(
           p === "autocorrect"
@@ -1760,7 +1798,7 @@ function e9e(e) {
         e.setBusy(!1);
       }
     },
-    a = async (l, c, d = !0) => {
+    a = async (/** @type {import('../ts/melodic/melodicRoom').LoopSuggestion} */ l, /** @type {number | null | undefined} */ c, d = !0) => {
       if (!e.rawSourceAsset) return;
       const p = Da(c ?? l.bars),
         b = l.candidates.find((g) => g.bars === p)?.durationSec ?? l.durationSec;
@@ -1798,7 +1836,7 @@ function e9e(e) {
           `Loop selection corrected: ${l.bars} bars · analysis ${l.bpm} BPM (Forge-internal only) · confidence ${(l.confidence * 100).toFixed(0)}%. If it fits, apply it.`
         ));
     },
-    handleImport: async (l) => {
+    handleImport: async (/** @type {File} */ l) => {
       if (l.type.startsWith("image/")) {
         (e.setBusy(!0), e.setStatus(`Loading image ${l.name} ...`));
         try {
