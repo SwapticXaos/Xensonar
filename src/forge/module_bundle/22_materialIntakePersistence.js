@@ -55,7 +55,7 @@ async function drainAssetQueue() {
     }
   } finally { assetReaderBusy = false; }
 }
-function joinWorkspaceRead(request, signal) {
+function joinWorkspaceRead(request, /** @type {AbortSignal | undefined} */ signal) {
   if (!signal) return request;
   if (signal.aborted) return Promise.reject(new DOMException('Workspace restoration cancelled.', 'AbortError'));
   return new Promise((resolve,reject) => {
@@ -64,7 +64,7 @@ function joinWorkspaceRead(request, signal) {
     request.then(resolve,reject).finally(() => signal.removeEventListener('abort',abort));
   });
 }
-function ensureMaterialIntakeState(key, {signal} = {}) {
+function ensureMaterialIntakeState(key, /** @type {import('../../ts/runtime/job').JobControl} */ {signal} = {}) {
   if (!key) return joinWorkspaceRead(Promise.resolve(null),signal);
   if (preloadCache.has(key)) {
     const hit = preloadCache.get(key);
@@ -317,6 +317,7 @@ saveLightweight(key, state);
 const prior = pending.get(key);
 if (prior?.timer)
 clearTimeout(prior.timer);
+/** @type {{ state: any; timer: ReturnType<typeof setTimeout> | null }} */
 const entry = { state: snap, timer: null };
 let wasPlaying = false;
 const fireWrite = () => {

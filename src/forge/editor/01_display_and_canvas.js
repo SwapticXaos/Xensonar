@@ -1,3 +1,5 @@
+/** Repairs the visible part of the width of a saved view.
+ * @param {any} view As it was saved. @returns {import('../../ts/forge/forgeStateReducers').ForgeViewportState} */
 function __forgeRestoreViewport(view={}){const valid=Number.isFinite(view.spanX)&&view.spanX>0&&view.spanX<=1;return {...view,autoFitX:valid?view.spanX>=.999999:true,spanX:valid?view.spanX:1,startX:valid?Math.max(0,Math.min(1-view.spanX,view.startX||0)):0}}
 
 // Display-only, data-resolution raster cache. Audio/Carrier fields are never resampled in place.
@@ -14,7 +16,7 @@ function __forgeDisplayCanvas(width,height){
 // (undo, project changes, unbounded tools) force consumers to rebuild.
 const __forgeBrushDisplayRegions = new WeakMap();
 const __forgeDisplayHistoryLength = 64;
-function __forgeRememberBrushDisplayRegion(grid, version, dirty){
+function __forgeRememberBrushDisplayRegion(/** @type {Xen.SpectralGrid} */ grid, version, dirty){
   let history=__forgeBrushDisplayRegions.get(grid);
   if(!history){
     history=new Map();
@@ -28,7 +30,7 @@ function __forgeRememberBrushDisplayRegion(grid, version, dirty){
     history.set(version,{left:Math.floor(x0),top:Math.floor(y0),right:Math.ceil(x1)+1,bottom:Math.ceil(y1)+1});
   }
 }
-function __forgeBrushDisplayRegion(grid, from, to){
+function __forgeBrushDisplayRegion(/** @type {Xen.SpectralGrid} */ grid, from, to){
   if(!Number.isInteger(from)||!Number.isInteger(to)||to<=from||to-from>__forgeDisplayHistoryLength)return null;
   const history=__forgeBrushDisplayRegions.get(grid);
   if(!history)return null;
@@ -42,7 +44,7 @@ function __forgeBrushDisplayRegion(grid, from, to){
   const cap=(value,limit)=>Math.max(0,Math.min(limit,value));
   return {left:cap(left,grid.width),top:cap(top,grid.height),right:cap(right,grid.width),bottom:cap(bottom,grid.height)};
 }
-function __forgeOverviewRaster(ctx,cache,grid,version,lut,grains,width,height){
+function __forgeOverviewRaster(ctx,cache,/** @type {Xen.SpectralGrid} */ grid,version,lut,grains,width,height){
   const sameInputs=cache&&cache.grid===grid&&cache.lut===lut&&cache.grains===grains&&cache.width===width&&cache.height===height;
   if(sameInputs&&cache.version===version)return cache;
   const region=sameInputs?__forgeBrushDisplayRegion(grid,cache.version,version):null;
@@ -79,7 +81,7 @@ function __forgeOverviewRaster(ctx,cache,grid,version,lut,grains,width,height){
   const canvas=cache?.canvas??__forgeDisplayCanvas(width,height);
   if(canvas.width!==width)canvas.width=width;
   if(canvas.height!==height)canvas.height=height;
-  const raster=canvas.getContext('2d');
+  const /** @type {CanvasRenderingContext2D} */ raster=canvas.getContext('2d');
   if(region)raster?.putImageData(image,0,0,left,top,right-left,bottom-top);
   else raster?.putImageData(image,0,0);
   return {grid,version,lut,grains,width,height,pixels:image,canvas:raster?canvas:null};
@@ -122,7 +124,7 @@ function __forgeDisplayLayers(args){
   }
   return layer;
 }
-function __forgeDisplayDraw(ctx,raster,args){
+function __forgeDisplayDraw(/** @type {CanvasRenderingContext2D} */ ctx,raster,args){
   const {offsetX,offsetY,zoomX,zoomY}=args.viewPort;
   if(!(zoomX>0&&zoomY>0))return;
   const unit=zoomX===1&&zoomY===1&&Number.isInteger(offsetX)&&Number.isInteger(offsetY);
@@ -182,7 +184,7 @@ function __forgeDisplayCarrierLayers(args){
     return layer;
   }
   const reuse=!!(layer.protection&&layer.protectionImage&&layer.columnMask&&layer.columnImage&&layer.activeCounts&&layer.activeCells&&layer.protection.width===width&&layer.protection.height===height);
-  const protection=reuse?layer.protection:__forgeDisplayCanvas(width,height),ctx=protection.getContext('2d');
+  const protection=reuse?layer.protection:__forgeDisplayCanvas(width,height),/** @type {CanvasRenderingContext2D} */ ctx=protection.getContext('2d');
   const image=reuse?layer.protectionImage:ctx.createImageData(width,height),pixels=image.data;
   const counts=reuse?layer.activeCounts:new Uint16Array(width),cells=reuse?layer.activeCells:new Uint8Array(width*height),rawData=data.data;
   if(reuse){pixels.fill(0);counts.fill(0);cells.fill(0);}
@@ -204,7 +206,7 @@ function __forgeDisplayCarrierLayers(args){
     }
   }
   ctx.putImageData(image,0,0);
-  const columnMask=reuse?layer.columnMask:__forgeDisplayCanvas(width,1),mc=columnMask.getContext('2d'),mi=reuse?layer.columnImage:mc.createImageData(width,1);
+  const columnMask=reuse?layer.columnMask:__forgeDisplayCanvas(width,1),/** @type {CanvasRenderingContext2D} */ mc=columnMask.getContext('2d'),mi=reuse?layer.columnImage:mc.createImageData(width,1);
   for(let x=0;x<width;x++){mi.data[x*4]=255;mi.data[x*4+1]=255;mi.data[x*4+2]=255;mi.data[x*4+3]=counts[x]>0?255:0;}mc.putImageData(mi,0,0);
   layer.protection=protection;layer.protectionImage=image;layer.columnMask=columnMask;layer.columnImage=mi;
   layer.activeCounts=counts;layer.activeCells=cells;layer.protectionDirty=null;layer.protectionFullRebuild=false;return layer;
@@ -237,7 +239,7 @@ let __forgeDonorDisplayCache=new WeakMap();
 /* Navigator one-shot selection lives outside the undoable musical project.
    Selection is a draft, never a second playback or sample library owner. */
 const __ForgeNavigatorSample=(()=>{
- const listeners=new Set();let state=Object.freeze({selection:null,busy:false,message:''});
+ const listeners=new Set();let /** @type {Readonly<import('../../ts/forge/forgeState').NavigatorSampleState>} */ state=Object.freeze({selection:null,busy:false,message:''});
  const snapshot=()=>state,subscribe=fn=>(listeners.add(fn),()=>listeners.delete(fn));
  function update(patch){state=Object.freeze({...state,...patch});for(const fn of listeners)fn()}
  function select(a,b){__f333StopNavigatorPreview();const source=pe.getState(),start=Math.max(0,Math.min(1,Math.min(a,b))),end=Math.max(0,Math.min(1,Math.max(a,b)));
@@ -250,7 +252,7 @@ const __ForgeNavigatorSample=(()=>{
 })();
 /* Navigator selection metadata belongs to the selection draft, never to the Carrier.
    An untouched suggestion is marked uncertain; users can override it explicitly. */
-function __f333NavigatorEstimateBars(selection,sourceBars){
+function __f333NavigatorEstimateBars(/** @type {import('../../ts/forge/forgeState').NavigatorSelection} */ selection,sourceBars){
  if(!selection)return null;
  const source=__xenAudioMaterialBars(sourceBars);
  return __xenAudioMaterialBars((selection.end-selection.start)*source);

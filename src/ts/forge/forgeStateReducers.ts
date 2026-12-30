@@ -9,6 +9,7 @@
  * Zero DOM/window globals; compiled into `__XenCore` (`__XenTs_forgeStateReducers`).
  */
 
+import type { BrushToolProfile } from '../runtime/carrierBodyProfiles';
 import { clampNumLo } from '../core/numeric';
 
 export const FORGE_STATE_REDUCERS_VERSION = 'forge-state-reducers-ts-mod-47' as const;
@@ -45,12 +46,8 @@ export interface StampDataPatch<TStamp = unknown> extends StampTransformState {
   stampData: TStamp;
 }
 
-export interface ForgeToolSettings {
-  brushSize?: number;
-  hardness?: number;
-  eraseMode?: boolean;
-  [key: string]: unknown;
-}
+/** Settings of one tool; every tool has all of them. */
+export type ForgeToolSettings = BrushToolProfile;
 
 export interface ForgeToolSliceState {
   activeTool: string;
@@ -60,7 +57,7 @@ export interface ForgeToolSliceState {
 
 export type ToolProfileNormalizer = (
   toolId: string,
-  profile: ForgeToolSettings | undefined
+  profile: any
 ) => ForgeToolSettings;
 
 export interface ForgeSourceAssetSliceState {
@@ -82,9 +79,16 @@ export interface ForgeViewportState {
   offsetY: number;
   zoomX: number;
   zoomY: number;
-  autoFitX: boolean;
-  spanX: number;
-  startX: number;
+  /** Missing = the picture is not fitted to the height. */
+  autoFitY?: boolean;
+  /* The visible part of the width. All three are missing until the drawing surface has measured
+     itself (`__forgeResizeViewportProjection`); before that only zoom and offset count. */
+  /** Shown share of the width, 0.005…1. */
+  spanX?: number;
+  /** Where the shown share begins, 0…1 − spanX. */
+  startX?: number;
+  /** The whole width is shown. */
+  autoFitX?: boolean;
 }
 
 export interface ForgeWaveformMix {
@@ -114,11 +118,11 @@ export interface ForgeInitialViewState {
 // ============================================================================
 
 /** Legacy `IDe`: normalizes bars, beatsPerBar, guide segments, guide markers, and beat guide volume. */
-export function updateMaterialExportState(
-  current: MaterialExportState,
-  patch: Partial<MaterialExportState>,
+export function updateMaterialExportState<Export extends MaterialExportState>(
+  current: Export,
+  patch: Partial<Export>,
   normalizers: MaterialExportNormalizers
-): MaterialExportState {
+): Export {
   const bars = patch.bars !== undefined ? normalizers.normalizeBars(patch.bars) : current.bars;
   const guideSegments =
     patch.guideSegments !== undefined
@@ -155,12 +159,12 @@ export function updateMaterialExportState(
 }
 
 /** Legacy `EDe`: updates one guide marker position and re-sanitizes the marker array. */
-export function setMaterialGuideMarkerAt(
-  current: MaterialExportState,
+export function setMaterialGuideMarkerAt<Export extends MaterialExportState>(
+  current: Export,
   index: number,
   value: number,
   sanitizeMarkers: (markers: number[], segments: number) => number[]
-): MaterialExportState {
+): Export {
   const nextMarkers = current.guideMarkers.slice();
   nextMarkers[index] = value;
   return {

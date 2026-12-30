@@ -1,10 +1,16 @@
 const __XenNodalSurfaces=createNodalSurfaceRuntime({library:__XenNodalLibrary,live:__XenNodalLive,model:__XenNodalModel});
 /* XEN_SOUND_RECIPE_BRIDGE_START */
+/**
+ * An instrument the player may export: selected, edited or saved.
+ * @typedef {{ key: string, kind: 'nodal' | 'entrophon', label: string, origin: string, info: string, name: string }} RecipeItem
+ */
 /* Instrument-only diagnostic extraction: explicit user action, read-only.
    No tempo, tuning, hold, pan, playback route, performance or session state. */
 if(typeof window!=='undefined')window.__XenSoundRecipeDiagnostics=Object.freeze((()=>{
  function collect(){
-  const items=[],payloads=new Map(),warnings=[];
+  // payloads: recipe text by `key` of the item.
+  const /** @type {RecipeItem[]} */ items=[],/** @type {Map<string, string>} */ payloads=new Map(),/** @type {string[]} */ warnings=[];
+  /** @type {(kind: RecipeItem['kind'], key: string, label: string, origin: string, instrument: any) => void} */
   const add=(kind,key,label,origin,instrument)=>{
    if(!instrument)return;
    try{
@@ -40,7 +46,7 @@ if(typeof window!=='undefined')window.__XenSoundRecipeDiagnostics=Object.freeze(
   return {items,payloads,warnings};
  }
  function soundPath(){
-   const lanes={};
+   const /** @type {Record<string, ReturnType<typeof __XenNodalSurfaces.debugRecipeFlow>>} */ lanes={};
    for(const lane of ['keyboard','wave'])lanes[lane]=__XenNodalSurfaces.debugRecipeFlow(lane);
    const noteTrace=__XenNodalSurfaces.traceSnapshot();
    const saved=__XenNodalLibrary.list().map(e=>{
@@ -76,11 +82,11 @@ if(typeof window!=='undefined')window.__XenSoundRecipeDiagnostics=Object.freeze(
    const {items,payloads,warnings}=collect();
    return {schema:'xensonar-runtime-instrument-recipes-v1',
      note:'Canonical instrument recipes. A selected instrument, draft and saved revision may differ. No EQ, BPM, Hold, or performance snapshots are merged into sound recipes.',
-     items:items.map(item=>({...item,recipe:JSON.parse(payloads.get(item.key))})),warnings};
+     items:items.map(item=>({...item,recipe:JSON.parse(/** @type {string} */ (payloads.get(item.key)))})),warnings};
   },
   soundPath,
-  traceControl:command=>__XenNodalSurfaces.traceControl(command),
-  read:key=>{const {payloads}=collect();const json=payloads.get(key);
+  traceControl:(/** @type {string} */ command)=>__XenNodalSurfaces.traceControl(command),
+  read:(/** @type {string} */ key)=>{const {payloads}=collect();const json=payloads.get(key);
     if(!json)throw Error('Instrument not found or changed. Refresh the list.');return json;}
  });
 })());

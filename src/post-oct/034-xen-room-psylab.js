@@ -404,7 +404,7 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
 /*PSY-WORKLET-END*/
 const moduleCode=()=>'('+psyLabWorkletModule.toString()+')('+JSON.stringify(RANGES.lo)+','+JSON.stringify(RANGES.hi)+','+JSON.stringify(RANGES.def)+');';
 const moduleReady=new WeakMap();
-function loadModule(ctx){let job=moduleReady.get(ctx);if(job)return job;
+function loadModule(/** @type {BaseAudioContext} */ ctx){let job=moduleReady.get(ctx);if(job)return job;
  job=(async()=>{const code=moduleCode();
   try{
    if(typeof __xenAddWorkletModule==='function')await __xenAddWorkletModule(ctx,code);
@@ -414,10 +414,14 @@ function loadModule(ctx){let job=moduleReady.get(ctx);if(job)return job;
 
 /* Live engine: created on the first note, removed when the room closes. Slider moves are coalesced to one message per frame. */
 class PsyEngine{
- constructor(options){this.visual=!options||options.visual!==false;this.ctx=null;this.node=null;this.out=null;this.anL=null;this.anR=null;this.split=null;this.starting=null;this.pending=new Map();this.raf=0;this.queue=[];this.params=defaultParams();this.res=[220];this.closed=false}
+ constructor(options){this.visual=!options||options.visual!==false;this.ctx=null;this.node=null;this.out=null;this.anL=null;this.anR=null;this.split=null;this.starting=null;this.pending=new Map();this.raf=0;this.queue=[];this.params=defaultParams();this.res=[220];this.closed=false;
+  /** Lane of the Live Room this engine plays for; none in Room V. @type {string | undefined} */
+  this.lane=undefined;
+  /** @type {number | undefined} */
+  this.laneGain=undefined}
  async ensure(){if(this.node)return this.node;if(this.starting)return this.starting;
-  this.starting=(async()=>{const bridge=__xenMultitrackBridge.current;if(!bridge)throw Error('The audio bridge is not ready: open the Live Room once.');
-   const ctx=await bridge.ensureAudioReady();await loadModule(ctx);if(this.closed)throw Error('Room closed.');
+  this.starting=(async()=>{const bridge=/** @type {any} */ (__xenMultitrackBridge.current);if(!bridge)throw Error('The audio bridge is not ready: open the Live Room once.');
+   const /** @type {AudioContext} */ ctx=await bridge.ensureAudioReady();await loadModule(ctx);if(this.closed)throw Error('Room closed.');
    const node=new AudioWorkletNode(ctx,'xen-psylab-v1',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{params:this.params.slice(),res:this.res.slice()}});
    const out=ctx.createGain();out.gain.value=this.laneGain??1;node.connect(out);
    /* PSY-EQ-01 / LIVE-LANE-01: a Live Room lane (Wave Starter / Keyboard) enters through the lane input of the Live Room like every other synth: the SAME instrument EQ
@@ -447,7 +451,7 @@ class PsyEngine{
  }
  bend(id,hz){if(this.node)this.node.port.postMessage({t:'bend',id,hz})}
  allOff(){this.queue.length=0;if(this.node)this.node.port.postMessage({t:'alloff'})}
- dispose(){this.closed=true;if(this.raf){cancelAnimationFrame(this.raf);this.raf=0}const{node,out,split,anL,anR,ctx}=this;this.node=null;this.queue.length=0;if(!node)return;
+ dispose(){this.closed=true;if(this.raf){cancelAnimationFrame(this.raf);this.raf=0}const{node,out,split,anL,anR,ctx}=/** @type {{ [Part in 'node' | 'out' | 'split' | 'anL' | 'anR' | 'ctx']: any }} */ (this);this.node=null;this.queue.length=0;if(!node)return;
   try{node.port.postMessage({t:'alloff'});out.gain.setTargetAtTime(0,ctx.currentTime,.04)}catch{}
   this.laneIn=null;setTimeout(()=>{try{node.port.postMessage({t:'dispose'});node.disconnect();out.disconnect();split?.disconnect();anL?.disconnect();anR?.disconnect()}catch{}},400)}/* the lane input belongs to the Live Room and stays (the next Psy Lab engine of this lane reuses it) */
  setLaneGain(g,now){this.laneGain=g;const o=this.out,c=this.ctx;if(!o||!c)return;try{if(now&&c.state!=='running'){o.gain.cancelScheduledValues(c.currentTime);o.gain.setValueAtTime(g,c.currentTime)}else o.gain.setTargetAtTime(g,c.currentTime,now?.003:.02)}catch{}}
@@ -473,7 +477,7 @@ async function fxRender({channels,sampleRate,params,res,mix=1}){
  const out=await ctx.startRendering();return channels.map((_,c)=>new Float32Array(out.getChannelData(channels.length===1?0:c)))}
 /* FX-NET-02: a Psy Lab patch chain as a live (or offline) BUS for other hosts: a stable input gain; the worklet attaches once the module is loaded
    (`ready`); set() moves params / resonator pitches without rebuilding; dispose() ends the processor. */
-function fxBus(ctx,{params,res,dest}){const input=ctx.createGain();let node=null,dead=false;const cur={params:params.slice(),res:(res&&res.length?res:[220]).slice()};
+function fxBus(/** @type {BaseAudioContext} */ ctx,{params,res,dest}){const input=ctx.createGain();let node=null,dead=false;const cur={params:params.slice(),res:(res&&res.length?res:[220]).slice()};
  const ready=loadModule(ctx).then(()=>{if(dead)return;node=new AudioWorkletNode(ctx,'xen-psylab-v1',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:{params:cur.params.slice(),res:cur.res.slice(),fxIn:true}});input.connect(node);node.connect(dest)});
  return {input,ready,set(p2,r2){if(p2)cur.params=p2.slice();if(r2&&r2.length)cur.res=r2.slice();if(node){if(p2)node.port.postMessage({t:'all',v:cur.params});if(r2&&r2.length)node.port.postMessage({t:'res',hz:cur.res})}},
   dispose(){dead=true;try{input.disconnect()}catch{}try{node?.port.postMessage({t:'dispose'});node?.disconnect()}catch{}}}}
@@ -578,7 +582,7 @@ class Metronome{
   try{
    const bridge=__xenMultitrackBridge.current;
    if(!bridge)throw Error('The audio bridge is not ready: open the Live Room once.');
-   const ctx=await bridge.ensureAudioReady();
+   const /** @type {AudioContext} */ ctx=await bridge.ensureAudioReady();
    if(this.runId!==id)return;
    this.ctx=ctx;this.out=ctx.createGain();this.out.gain.value=this.vol;
    this.out.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(ctx)||ctx.destination);
@@ -606,7 +610,7 @@ class Metronome{
  tick(){if(!this.running||!this.ctx)return;const ctx=this.ctx,spb=60/this.bpm,id=this.runId,audibleNow=globalThis.__XenVisualClock?.audibleNow?.(ctx)??ctx.currentTime;
   while(this.next<ctx.currentTime+.12){const t=this.next,hi=this.accent(this.k);this.click(t,hi);if(this.onBeat){const wait=Math.max(0,(t-audibleNow)*1000);const cb=this.onBeat;setTimeout(()=>{if(this.running&&this.runId===id&&this.onBeat===cb)cb(hi)},wait)}this.k++;this.next+=spb}
   this.timer=setTimeout(()=>{if(this.runId===id)this.tick()},25)}
- click(t,hi){const ctx=this.ctx,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=hi?1600:1000;
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(hi?.9:.6,t+.002);g.gain.exponentialRampToValueAtTime(.0008,t+.045);o.connect(g);g.connect(this.out);o.start(t);o.stop(t+.06);o.onended=()=>{try{g.disconnect()}catch{}}}
+ click(t,hi){const ctx=/** @type {AudioContext} */ (this.ctx),o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=hi?1600:1000;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(hi?.9:.6,t+.002);g.gain.exponentialRampToValueAtTime(.0008,t+.045);o.connect(g);g.connect(/** @type {GainNode} */ (this.out));o.start(t);o.stop(t+.06);o.onended=()=>{try{g.disconnect()}catch{}}}
 }
 

@@ -2,7 +2,8 @@
 /* XPERF-12 MQUOTA: lossless, opt-in-on-quota room snapshot packing.
    The canonical V2 JSON remains authoritative; packed room values are explicitly
    versioned and validated before session hydration. No deletion or sidecar I/O. */
-/** @param {any} room */
+/** @param {import('../ts/live/mainRoomBridge').RoomSnapshot | null | undefined} room
+ * @returns {import('../ts/live/mainRoomBridge').RoomSnapshot | import('../ts/live/mainRoomBridge').PackedRoomSnapshot | null} */
 function __xenMetaPackRoomSettings(room){
  if(room==null)return null;
  const raw=JSON.stringify(room),data=new TextEncoder().encode(raw);
@@ -25,10 +26,12 @@ function __xenMetaPackRoomSettings(room){
  if(bits)bytes.push(buffer&255);
  let str='';for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.slice(i,i+8192));
  const checksum=data.reduce((h,v)=>Math.imul(h^v,16777619)>>>0,2166136261);
+ /** @type {import('../ts/live/mainRoomBridge').PackedRoomSnapshot} */
  const packed={__xenPackedRoom:1,version:3,codec:'lzw12-utf8-v1',length:data.length,checksum,data:btoa(str)};
  return JSON.stringify(packed).length<raw.length?packed:room;
 }
-/** @param {any} value */
+/** Checks what is packed. A snapshot that is not packed passes through unchecked: the session store looks at it afterwards.
+ * @param {any} value @returns {any} */
 function __xenMetaUnpackRoomSettings(value){
  if(!value||value.__xenPackedRoom!==1)return value;
  if(value.version!==3||value.codec!=='lzw12-utf8-v1'||!Number.isInteger(value.length)||value.length<2||value.length>2200000||

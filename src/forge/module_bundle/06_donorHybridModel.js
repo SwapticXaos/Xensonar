@@ -8,7 +8,7 @@ const realSpectrum_1 = require("../audio/realSpectrum");
 const donorSourceWindows_1 = require("./donorSourceWindows");
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const isDesktopHiRes = () => !!(typeof globalThis !== 'undefined' && globalThis.__XenDesktop?.isDesktop);
-function measureSpectralLocation(samples, sampleRate, start, end) {
+function measureSpectralLocation(/** @type {Float32Array} */ samples, sampleRate, start, end) {
 const hiRes = isDesktopHiRes(), maxFft = hiRes ? 8192 : 4096, maxPos = hiRes ? 15 : 7;
 const span = Math.max(1, end - start), frameSize = Math.min(maxFft, Math.max(512, 2 ** Math.floor(Math.log2(Math.min(span, maxFft)))));
 const energy = [];

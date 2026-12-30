@@ -8,9 +8,7 @@ const german=/[äöüÄÖÜß]|\b(und|oder|nicht|für|wird|Klicken|Linksklick|Re
 // "Taktometer" is a coined product name and stays in the English UI. Never translate it (see CLAUDE.md).
 const translatedName=/\bbar meters?\b/i;
 const frag=/(title|aria-label)['"]?\s*:\s*[^,\n]{0,80}?\+\s*(['"`])((?:(?!\2)[^\n\\]|\\.)*)\2/g;
-// Known German surface (whole area, not single tooltips): the Package Station category picker (labels 'Projekte & Arbeitsstände' …).
-const KNOWN_GERMAN=/05_timing_and_admission\.js$/;
 const bad=[];
-for(const f of files){const s=fs.readFileSync(f,'utf8');let m;while((m=attr.exec(s))){if(german.test(m[3])||translatedName.test(m[3]))bad.push(f+': '+m[3].slice(0,90))}while((m=frag.exec(s))){if((german.test(m[3])||translatedName.test(m[3]))&&!KNOWN_GERMAN.test(f))bad.push(f+': … '+m[3].slice(0,90))}}
+for(const f of files){const s=fs.readFileSync(f,'utf8');let m;while((m=attr.exec(s))){if(german.test(m[3])||translatedName.test(m[3]))bad.push(f+': '+m[3].slice(0,90))}while((m=frag.exec(s))){if(german.test(m[3])||translatedName.test(m[3]))bad.push(f+': … '+m[3].slice(0,90))}}
 assert.deepEqual(bad,[],'German tooltip / aria-label / placeholder texts:\n'+bad.join('\n'));
 console.log('PASS tooltips, aria-labels and placeholders are English ('+files.length+' source files scanned)');

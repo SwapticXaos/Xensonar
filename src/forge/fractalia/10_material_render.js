@@ -1,6 +1,6 @@
 /* Source-only phase transport, with continuous per-event material time.
    Phase state belongs to an event, never to a gain run or a shared atlas. */
-async function renderFractaliaMaterialJob(job,{check=()=>{},onProgress=()=>{}}={}) {
+async function renderFractaliaMaterialJob(job,{check=()=>{},onProgress=/** @type {(...progress: any[]) => void} */ (()=>{})}={}) {
  const {complexFFT:fft,phase,resample,sourceAt}=__forgeMaterialToolsFactory();
  const engine=createFractaliaMaterialEngine(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const {model,mapping,recipe,sampleRate:sr,durationSec,events}=job;
@@ -15,7 +15,7 @@ async function renderFractaliaMaterialJob(job,{check=()=>{},onProgress=()=>{}}={
  const anchor=recipe.donor.pitchReference==='neutral'?220:mapping.donor.referenceHz;
  if(!(anchor>0))throw Error('No material pitch anchor is available.');
  const gain=.22/Math.max(.04,mapping.donor.rms),analysisWindow=Float64Array.from({length:size},(_,j)=>Math.sin(Math.PI*(j+.5)/size));
- const report={revision:recipe.donor.revision>=3?2:1,events:[],recombinedFrames:0,spectralFrames:0,axis:mapping.axis,anchorHz:anchor,richness:mapping.donor.richness,coverage:mapping.coverage,worker:job.worker===true,limitedBins:0};
+ const report={revision:recipe.donor.revision>=3?2:1,events:/** @type {{ id: any; startSec: any; endSec: any; phaseStarts: number; frames: number; sourceWindow: any; ageEndSec: number; }[]} */ ([]),recombinedFrames:0,spectralFrames:0,axis:mapping.axis,anchorHz:anchor,richness:mapping.donor.richness,coverage:mapping.coverage,worker:job.worker===true,limitedBins:0};
  // Only the final PCM grows with the piece. Overlap-add uses a fixed ring,
  // independent of note duration and event count; all events keep their phases.
  const eventBounds=e=>({start:Math.max(0,Math.ceil(e.startSec*sr)),end:Math.min(length,Math.ceil(e.endSec*sr))});

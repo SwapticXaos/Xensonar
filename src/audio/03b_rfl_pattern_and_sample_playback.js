@@ -23,7 +23,7 @@ function fM(e) {
       return 4;
   }
 }
-function $ye(e, t) {
+function $ye(/** @type {import('../ts/live/rootFollowLoop').NoteTraffic | null} */ e, t) {
   if (!e) return { startOffsetSec: 0, peakScale: 1, minAttackSec: 0.003, minReleaseSec: 0.02 };
   const n = Math.max(1, e.onsetCount),
     r = Math.max(1, e.activeEventCount / 72),
@@ -42,7 +42,7 @@ function $ye(e, t) {
 function Xye(e) {
   return e === "tritave" ? 3 : 2;
 }
-function Yye(e) {
+function Yye(/** @type {import('../ts/live/rootFollowLoop').PlannedNote[]} */ e) {
   if (!e.length) return;
   const t = new Map();
   for (const n of e) {
@@ -65,7 +65,7 @@ function Yye(e) {
         };
       }));
 }
-function Jye(e) {
+function Jye(/** @type {{ pattern: import('../ts/runtime/rflBankAndMaterialSelection').RflSynthPattern; [own: string]: any }} */ e) {
   const {
       entryConfig: t,
       pattern: n,
@@ -83,7 +83,7 @@ function Jye(e) {
     b = Math.max(0, Math.floor((i - o) / a)),
     g = Math.max(b, Math.floor((s - o) / a) + 1),
     y = Kye(t),
-    x = [];
+    x = /** @type {import('../ts/live/rootFollowLoop').PlannedNote[]} */ ([]);
   for (let A = b; A <= g; A += 1) {
     const M = o + A * a;
     for (const v of n.notes) {
@@ -136,7 +136,7 @@ function Jye(e) {
     { events: x, spectralForgeV2SupernoteTraffic: y }
   );
 }
-function Zye(e, t) {
+function Zye(/** @type {import('../ts/live/rootFollowLoop').SynthNotePreset} */ e, /** @type {import('../ts/runtime/rflBankAndMaterialSelection').CarrierIntegralTimbre | null | undefined} */ t) {
   if (!t || !t.oscillators.length) return e;
   const n = 1 + clampNum(t.drive, 0, 1) * 0.28;
   return {
@@ -170,7 +170,7 @@ function tSe(e) {
   }
   return r && n?.startsWith("sample:") ? null : dL(n ?? void 0, new Map());
 }
-function nSe(e) {
+function nSe(/** @type {{ ctx: AudioContext; [own: string]: any }} */ e) {
   const {
       ctx: t,
       noteId: n,
@@ -220,7 +220,7 @@ function nSe(e) {
 
 /* LIVE-TEMPO-01: the RFL synth pattern plans notes in its own constant-tempo time; during/after a Live Room tempo ramp the window is
    handed over in follower time and the notes come back in audio time (start, end, length follow the gliding beat). No ramp: unchanged. */
-function __xenLiveTempoWarpEvents(F, anchor, bpm) {
+function __xenLiveTempoWarpEvents(/** @type {{ events: import('../ts/live/rootFollowLoop').PlannedNote[]; [own: string]: any }} */ F, anchor, bpm) {
   const L = __XenLiveTempo;
   if (!L.mappedFor(bpm)) return F;
   for (const ev of F.events) {
@@ -233,7 +233,8 @@ function __xenLiveTempoWarpEvents(F, anchor, bpm) {
   }
   return F;
 }
-async function renderRflSynth(t) {
+/** @returns {Promise<import('../ts/live/rootFollowLoop').RootFollowWindowResult>} */
+async function renderRflSynth(/** @type {import('../ts/live/rootFollowLoop').RootFollowWindow} */ t) {
   const {
       ctx: r,
       entry: a,
@@ -276,8 +277,8 @@ async function renderRflSynth(t) {
         beatDurationSec: p,
         loopDurationSec: f,
         transportAnchor: c,
-        nextSliceStart: __XenLiveTempo.toFollower(x, c, i),
-        horizon: __XenLiveTempo.toFollower(E, c, i),
+        nextSliceStart: __XenLiveTempo.toFollower(x, c, /** @type {number} */ (i)),
+        horizon: __XenLiveTempo.toFollower(E, c, /** @type {number} */ (i)),
         sessionAnchorHz: M,
         ratio: v
       }),
@@ -335,7 +336,7 @@ async function renderRflSynth(t) {
     });
   return { nextSliceStart: E, sessionAnchorHz: M, delayMs: 24 };
 }
-function cSe(e) {
+function cSe(/** @type {Xen.SoundRequest} */ e) {
   if (__xenRflNodalNote(e) || __xenRflEntNote(e)) return;
   /* RFL-ML-DIRECT-01: Nodal notes are synthesized, not granulated */ const {
       ctx: t,
@@ -424,8 +425,8 @@ function cSe(e) {
       baseFrequency: s,
       targetFrequency: l,
       peak: L.peak,
-      attack: Math.max(L.attack, Math.min(i * 0.8, e.fadeInSec ?? 0)),
-      release: Math.max(L.release, Math.min(i * 0.8, e.fadeOutSec ?? 0)),
+      attack: Math.max(/** @type {number} */ (L.attack), Math.min(i * 0.8, e.fadeInSec ?? 0)),
+      release: Math.max(/** @type {number} */ (L.release), Math.min(i * 0.8, e.fadeOutSec ?? 0)),
       trackPan: p,
       localField: M
     });
@@ -447,7 +448,7 @@ function notifyRflLoop(event) {
     }
 }
 
-async function loadRflBuffer(ctx, refs, entry, isCurrent) {
+async function loadRflBuffer(/** @type {AudioContext} */ ctx, /** @type {import('../ts/live/rootFollowLoop').RootFollowRefs} */ refs, /** @type {Xen.MaterialEntry} */ entry, /** @type {() => boolean} */ isCurrent) {
   const cache = refs.cacheRef.current;
   const cached = cache.get(entry.id);
   if (cached) {
@@ -458,22 +459,22 @@ async function loadRflBuffer(ctx, refs, entry, isCurrent) {
   }
   const blob = __materialAudioBlob(entry, "root-follow-decode");
   if (!isCurrent() || ctx.state === "closed") return null;
-  const buffer = await globalThis.__XenAudioDecode.decode(blob, {
+  const buffer = await /** @type {any} */ (globalThis.__XenAudioDecode).decode(blob, {
     ctx,
     name: entry.name || "",
     type: blob.type || ""
   });
-  if (!isCurrent() || ctx.state === "closed") return null;
+  if (!isCurrent() || /** @type {string} */ (ctx.state) === "closed") return null;
   __xenBoundAudioBufferCache(cache, entry.id, buffer);
   return buffer;
 }
 
 /** The bus of one run. `deferFade`: silent until the first window is planned (__f49ArmRFLBoundaryAttack), then a short fade. */
 function openRflBus(
-  ctx,
+  /** @type {BaseAudioContext} */ ctx,
   { volume, deferFade, getRhythmBus, ensureMyzelPostFxRouter, getForgeSend }
 ) {
-  const bus = ctx.createGain();
+  const bus = /** @type {import('../ts/live/rootFollowLoop').RootFollowBus} */ (ctx.createGain());
   const target = Math.max(0, volume);
   if (deferFade) {
     bus.gain.setValueAtTime(0, ctx.currentTime);
@@ -528,7 +529,7 @@ function useRootFollowLoop({
   const bpm = __XenLiveTempo.followKey(quantizeBpm);
   const gateOpen = previewActive || playfieldInside;
   // Read by the running loop; a change here does not restart it.
-  const live = P.useRef(null);
+  const live = P.useRef(/** @type {import('../ts/live/rootFollowLoop').RootFollowLive} */ (/** @type {any} */ (null)));
   live.current ??= {
     volumeRef: { current: volume },
     getCurrentRootHzRef: { current: getCurrentRootHz },
@@ -556,7 +557,7 @@ function useRootFollowLoop({
   P.useEffect(() => {
     if (!ctx || !nexusActive || !rootFollowLoopActive || !gateOpen || !entry) return;
     // One object per run: the resident worklet and the settings cache keep their state under it.
-    const refs = {
+    const /** @type {import('../ts/live/rootFollowLoop').RootFollowRefs} */ refs = {
       cacheRef: sharedRefs.cacheRef,
       gainRef: sharedRefs.gainRef,
       tokenRef: sharedRefs.tokenRef,
@@ -575,7 +576,9 @@ function useRootFollowLoop({
     );
     const continuous = rflRaster.isContinuous(raster);
     const pressureHold = { holdUntilSec: 0, heldPressure: 0 };
+    /** @type {{ value: any, lastAcceptedTimeSec: any }} */
     const rootHold = { value: null, lastAcceptedTimeSec: null };
+    /** @type {{ transportAnchor: any, nextSliceStart: any }} set by phaseRfl before the first window */
     const timeline = { transportAnchor: null, nextSliceStart: null };
     let sessionAnchorHz = null,
       materialSmoothedRootHz = null,
@@ -671,7 +674,7 @@ function useRootFollowLoop({
         liveHz: __XenBassGrid.quantizeRFL(live.current.getCurrentRootHzRef.current()),
         nowSec: ctx.currentTime,
         anchorSec,
-        bpm,
+        bpm: bpm || 108,
         pressureBias: audioPressureBias,
         state: rootHold
       }).value;
@@ -771,7 +774,7 @@ function hSe() {
 function gSe(e) {
   return null;
 }
-function bSe(e, t) {
+function bSe(/** @type {Xen.LiveParams} */ e, t) {
   const n = `${e.drumActive ? 1 : 0}|${e.drumPattern}|${e.drumVolume}|${e.bassActive ? 1 : 0}|${e.bassPatternMode}|${e.bassPattern}|${e.bassClipId ?? "-"}|${e.bassVolume}|${e.bassRootMode}|${e.bassRootHz}|${t}`;
   return {
     input: P.useMemo(
@@ -884,24 +887,18 @@ function wW(e) {
       : "generic";
 }
 function MSe(e) {
-  const t = e;
+  const /** @type {HTMLElement} */ t = e;
   return !t || typeof t.closest != "function"
     ? !1
     : !!t.closest(
         '[data-wheel-allow-scroll="true"], [data-xensonar-scroll-island], [data-spectralforge-scroll-root="true"], .overflow-y-auto, .overflow-auto, .overflow-y-scroll, .overflow-scroll'
       );
 }
-function wSe(e, t, n) {
-  const r = e.key.toLowerCase();
-  ((e.key === "ArrowLeft" || r === "a") && (n.left = t),
-    (e.key === "ArrowRight" || r === "d") && (n.right = t),
-    e.code === "Space" && ((n.shoot = t), t && e.preventDefault()));
-}
 function RSe(e) {
   const t = e.toLowerCase();
   return kT.includes(t) || t === "#" || t === "'" || t === "ö" || t === "ä" || t === "ü";
 }
-function CSe(e, t) {
+function CSe(/** @type {Xen.KeyInput} */ e, t) {
   return (
     e.code === "Space" ||
     e.code === "Backspace" ||
@@ -922,10 +919,7 @@ function kSe(e) {
 function PSe(e) {
   return MSe(e);
 }
-function Y3(e, t, n) {
-  wSe(e, t, n);
-}
-function ISe(e, t) {
+function ISe(/** @type {Xen.KeyInput} */ e, t) {
   return CSe(e, t);
 }
 const ESe = [
@@ -1046,7 +1040,7 @@ function CW(e, t) {
   const n = Zd(e);
   return ((t % n) + n) % n;
 }
-function qSe(e, t) {
+function qSe(/** @type {Pick<Xen.LiveParams, 'gridTuning' | 'gridBase' | 'gridMode' | 'rememberGrid' | 'gridStates' | 'manualGridMutedSteps' | 'manualGridStepOffsets'>} */ e, t) {
   const n = { ...e.gridStates };
   n[e.gridTuning] = { mutes: [...e.manualGridMutedSteps], offsets: [...e.manualGridStepOffsets] };
   const r = Ka(t),
@@ -1064,7 +1058,7 @@ function qSe(e, t) {
 }
 const QSe = 48,
   Ep = new Map(),
-  USe = (e) => {
+  USe = (/** @type {Pick<Xen.LiveParams, 'gridTuning' | 'gridBase' | 'manualGridMutedSteps' | 'manualGridStepOffsets'>} */ e) => {
     const t = (e.manualGridMutedSteps ?? []).join(","),
       n = (e.manualGridStepOffsets ?? [])
         .map((r, a) => (r ? `${a}:${r}` : ""))
@@ -1083,7 +1077,7 @@ const QSe = 48,
     }
     return t;
   };
-function $Se(e) {
+function $Se(/** @type {Pick<Xen.LiveParams, 'gridTuning' | 'gridBase' | 'manualGridMutedSteps' | 'manualGridStepOffsets'>} */ e) {
   const t = USe(e),
     n = KSe(t);
   if (n) return n;
@@ -1123,7 +1117,7 @@ function $Se(e) {
           ? "Pelog"
           : e.gridTuning === "maqam"
             ? "Maqam"
-            : (c?.family.toUpperCase() ?? "Raster"),
+            : (c?.family.toUpperCase() ?? "Grid"),
     b = [],
     __sr = c?.stepRatios;
   for (let g = d; g <= p; g += 1) {
@@ -1194,14 +1188,17 @@ function JSe(e = Date.now(), t = Math.random().toString(36).slice(2, 7)) {
 function ZSe(e, t = Date.now(), n = Math.random().toString(36).slice(2, 7)) {
   return `side-pulse-${e}-${t}-${n}`;
 }
+/** @param {number} e start of the recording @param {number} t number of marks so far @returns {import('../ts/runtime/recorderState').RecordingMarker} */
 function eve(e, t, n = performance.now()) {
   const r = clampNum(Math.round(n - e), 0, Oy);
   return { id: `marker-${r}-${t + 1}`, timeMs: r, perfMs: n, epochMs: Date.now(), usedInCrop: !1 };
 }
+/** @param {number} e @param {number} t @param {string} n */
 function tve(e, t, n) {
   const r = n === "logo" ? " · Logo" : n === "side" ? " · Rand" : "";
   return `Marker M${e} @ ${My(t)}${r}`;
 }
+/** @param {any} e */
 function nve(e) {
   const t = JSe();
   (e((n) => [...n, { id: t }]),
@@ -1209,6 +1206,7 @@ function nve(e) {
       e((n) => n.filter((r) => r.id !== t));
     }, 1200));
 }
+/** @param {string} e side @param {any} t */
 function e8(e, t) {
   const n = ZSe(e);
   (t((r) => [...r, { id: n, side: e }]),
@@ -1216,7 +1214,7 @@ function e8(e, t) {
       t((r) => r.filter((a) => a.id !== n));
     }, 1200));
 }
-function rve(e) {
+function rve(/** @type {Xen.Props<'setRecordingState' | 'recordingStartAtRef' | 'recordingMarkersRef' | 'setRecordingMarkers'>} */ e) {
   const {
       source: t = "key",
       side: h = null,
@@ -1245,7 +1243,7 @@ function rve(e) {
   m?.({ marker: p.nextMarker, source: t, side: h, recordingActive: !0 });
   return !0;
 }
-const ave = (e, t = 1400) => {
+const ave = (/** @type {AudioBuffer} */ e, t = 1400) => {
     const n = Math.max(1, e.numberOfChannels),
       r = e.length;
     if (!r) return [];
@@ -1267,7 +1265,7 @@ const ave = (e, t = 1400) => {
     }
     return i;
   },
-  ove = (e, t, n) => {
+  ove = (/** @type {AudioBuffer} */ e, t, n) => {
     const r = Math.round(e.duration * 1e3),
       a = clampNum(Math.floor((t / 1e3) * e.sampleRate), 0, e.length),
       o = clampNum(Math.ceil((n / 1e3) * e.sampleRate), 0, e.length),
@@ -1282,6 +1280,8 @@ const ave = (e, t = 1400) => {
       durationMs: clampNum(Math.round(((l - i) / e.sampleRate) * 1e3), 0, r)
     };
   };
+/** Clears everything about the previous take.
+ * @param {Xen.Props<'recordedBufferRef' | 'recordingStartAtRef' | 'recordingMarkersRef' | 'setRecordingMarkers' | 'setRecordingCrop' | 'setRecordingCropDraft'>} e */
 function ive(e) {
   const {
     recordedBufferRef: t,
@@ -1306,9 +1306,11 @@ function ive(e) {
     c(0),
     d(null));
 }
+/** @param {string} e */
 function PW(e) {
   return e === "without_drums" ? "without drums" : "with drums";
 }
+/** @param {string} e */
 function sve(e) {
   return {
     isRecording: !0,
@@ -1341,6 +1343,7 @@ function uve() {
     exportMessage: "Take could not be decoded."
   };
 }
+/** @param {{ mode: string; decoded: AudioBuffer; markerCount: number }} e */
 function dve(e) {
   const { mode: t, decoded: n, markerCount: r } = e,
     a = PW(t);
@@ -1352,10 +1355,11 @@ function dve(e) {
     exportMessage: r > 0 ? `Take ready (${a}, ${r} markers).` : `Take ready (${a}).`
   };
 }
+/** @param {number} e */
 function mve(e, t = performance.now()) {
   return clampNum(Math.round(t - e), 0, Oy);
 }
-function pve(e) {
+function pve(/** @type {Xen.Props<'setRecordingState' | 'recordedBufferRef' | 'recordingMarkersRef' | 'lastRecordingSourceModeRef'> & { longSinkRef: Xen.Ref<{ id: string; meta: import('../ts/runtime/longRecording').LongTake } | null> }} */ e) {
   const {
     ctx: t,
     recorder: n,
@@ -1439,7 +1443,7 @@ function pve(e) {
     }
   };
 }
-function hve(e) {
+function hve(/** @type {Xen.Props<'setRecordingState' | 'recordingStopTimerRef'>} */ e) {
   const { recordingStopTimerRef: t, mediaRecorderRef: n, setRecordingState: r } = e;
   t.current !== null &&
     (window.clearTimeout(t.current), TV("recording-stop-cleared-timeout"), (t.current = null));
@@ -1453,7 +1457,7 @@ function hve(e) {
         : {})
     })));
 }
-async function fve(e) {
+async function fve(/** @type {Xen.Props<'setRecordingState' | 'lastRecordingSourceModeRef' | 'recordedBufferRef' | 'recordingStartAtRef' | 'recordingMarkersRef' | 'setRecordingMarkers' | 'setRecordingCrop' | 'setRecordingCropDraft' | 'recordingStopTimerRef'> & { recordingSourceMode: import('../ts/runtime/recorderState').TakeSource; longSinkRef: Xen.Ref<{ id: string; meta: import('../ts/runtime/longRecording').LongTake } | null> }} */ e) {
   const {
     ensureAudioReady: t,
     recordingSourceMode: n,
@@ -1489,6 +1493,7 @@ async function fve(e) {
     }
   };
   x.current = pendingCapture;
+  /** @type {any} */
   let captureCandidate = null;
   let capturedBpm = null;
   try {
@@ -1514,10 +1519,10 @@ async function fve(e) {
       setRecordingPlayheadMs: b,
       updateRecordingPreviewUrl: g
     });
-    let F,
+    let /** @type {any} */ F,
       E = "audio/wav",
       longSink = null;
-    const createDiskSink = async (sampleRate) => {
+    const createDiskSink = async (/** @type {number} */ sampleRate) => {
       const sink = await __xenLongMasterPCM.create(sampleRate);
       sink.metadata = () => ({
         markers: l.current.slice(),
@@ -1555,7 +1560,7 @@ async function fve(e) {
                 : st
             );
           },
-          onSpilloverError: (err) => {
+          onSpilloverError: (/** @type {any} */ err) => {
             A((st) => ({
               ...st,
               exportStatus: "error",
@@ -1592,7 +1597,7 @@ async function fve(e) {
       (F.ondataavailable = (B) => {
         B.data.size > 0 && i.current.push(B.data);
       }),
-      (F.onerror = (event) => {
+      (F.onerror = (/** @type {any} */ event) => {
         f3("recording-media-recorder-error-event");
         const B = lve();
         const reason = event?.error?.message;
@@ -1641,7 +1646,7 @@ async function fve(e) {
     }));
   }
 }
-function t8(e) {
+function t8(/** @type {Xen.Props<'setRecordingState' | 'recordingStartAtRef' | 'recordingMarkersRef' | 'setRecordingMarkers'>} */ e) {
   const {
     source: t = "key",
     side: h = null,
@@ -1665,23 +1670,27 @@ function t8(e) {
     onMarker: m
   });
 }
+/** @param {number} e 0…1 @param {number} t 0…1 @param {number} n length in ms @returns {import('../ts/runtime/recorderState').TakeRange} */
 function U2(e, t, n) {
   return { startMs: Math.round(Math.min(e, t) * n), endMs: Math.round(Math.max(e, t) * n) };
 }
+/** @param {import('../ts/runtime/recorderState').TakeRange} e */
 function gve(e) {
   return Math.abs(e.endMs - e.startMs);
 }
 function bve(e, t, n) {
   return n(Math.round(e * t), 0, t);
 }
+/** Length of the take in ms. @param {AudioBuffer | null | undefined} e @param {number} t if it is not in memory */
 function IW(e, t) {
   return e ? Math.round(e.duration * 1e3) : t;
 }
-function K2(e, t) {
+function K2(/** @type {HTMLElement | null} */ e, /** @type {number} */ t) {
   if (!e) return 0;
   const n = e.getBoundingClientRect();
   return n.width ? clampNum((t - n.left) / n.width, 0, 1) : 0;
 }
+/** Marks the ones inside a section that was exported. @param {import('../ts/runtime/recorderState').RecordingMarker[]} e @param {import('../ts/runtime/recorderState').TakeRange} t */
 function EW(e, t) {
   return e.map((n) =>
     n.timeMs >= t.startMs && n.timeMs <= t.endMs ? { ...n, usedInCrop: !0 } : n

@@ -148,7 +148,7 @@ export function formatMaterialSourceLabel(source: string): string {
   return source === 'hotkey'
     ? 'Hotkey'
     : source === 'browser'
-      ? 'Materialspur-Browser'
+      ? 'Material Track browser'
       : 'Material Track';
 }
 
@@ -161,12 +161,12 @@ export function formatMaterialActiveStatus(name: string, bars: number, source: s
 export function formatMaterialHotkeyToggleStatus(active: boolean): string {
   return active
     ? 'Material Track activated by hotkey.'
-    : 'Materialspur per Hotkey deaktiviert.';
+    : 'Material Track deactivated by hotkey.';
 }
 
 /** Legacy `fV` */
 export function formatMaterialManageStatus(name: string, index: number, total: number): string {
-  return `Verwalten: ${name} · position ${index + 1} of ${total}.`;
+  return `Manage: ${name} · position ${index + 1} of ${total}.`;
 }
 
 /** Legacy `w0e` */
@@ -176,7 +176,7 @@ export function formatMaterialDeletedStatus(name: string): string {
 
 /** Legacy `R0e` */
 export function formatMaterialRenamedStatus(name: string): string {
-  return `Materialspur umbenannt: ${name}`;
+  return `Material Track renamed: ${name}`;
 }
 
 /** Legacy `gV` */
@@ -185,7 +185,7 @@ export function formatMaterialPlaylistMovedStatus(
   position: number,
   total: number
 ): string {
-  return `Playlist verschoben: ${name} · position ${position} of ${total}.`;
+  return `Moved in the playlist: ${name} · position ${position} of ${total}.`;
 }
 
 /** Legacy `bV` */

@@ -10,7 +10,7 @@ const ROOT = path.resolve(__dirname, '..');
 function loadPreviewEngine() {
   const src = fs.readFileSync(path.join(ROOT, 'src/forge/editor/07b_preview_controls_and_panels.js'), 'utf8');
   const startMatch = src.match(/const\s+Jk\s*=\s*0?\.05\s*,\s*Yb\s*=\s*0?\.001/);
-  const endMatch = src.match(/const\s+Id\s*=\s*new\s+I6e(?:\(\))?\s*,\s*ZK\s*=\s*new\s+Map/);
+  const endMatch = src.match(/const\s+Id\s*=\s*new\s+SeamlessLoopPlayer(?:\(\))?\s*,\s*ZK\s*=\s*new\s+Map/);
   const start = startMatch ? startMatch.index : -1;
   const end = endMatch ? endMatch.index : -1;
   assert.ok(start > 0 && end > start, 'preview engine snippet found');
@@ -107,10 +107,10 @@ function loadPreviewEngine() {
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(snippet + '\nthis.__exports = { I6e };', sandbox);
+  vm.runInContext(snippet + '\nthis.__exports = { SeamlessLoopPlayer };', sandbox);
 
   return {
-    I6e: sandbox.__exports.I6e,
+    SeamlessLoopPlayer: sandbox.__exports.SeamlessLoopPlayer,
     timers,
     events,
     getSeamCalls: () => seamCalls,
@@ -131,7 +131,7 @@ function makeAsset(sec = 4, sr = 44100) {
 
 test('Taktometer seek hits __xenSeamRegionCache and starts directly on repaired buffer with zero 120ms swap', async () => {
   const env = loadPreviewEngine();
-  const player = new env.I6e();
+  const player = new env.SeamlessLoopPlayer();
   const asset = makeAsset(4, 44100);
   const mask = { startSec: 0.5, durationSec: 1.5 };
 
@@ -154,9 +154,9 @@ test('Taktometer seek hits __xenSeamRegionCache and starts directly on repaired 
   assert.equal(env.getSeamCalls(), 1, 'seam detector not rerun on cache hit');
 });
 
-test('I6e.stop() during active seam crossfade never jumps __seamOldStopFade gain back to 1.0', async () => {
+test('SeamlessLoopPlayer.stop() during active seam crossfade never jumps __seamOldStopFade gain back to 1.0', async () => {
   const env = loadPreviewEngine();
-  const player = new env.I6e();
+  const player = new env.SeamlessLoopPlayer();
   const asset = makeAsset(4, 44100);
   const mask = { startSec: 0.5, durationSec: 1.5 };
 
@@ -174,7 +174,7 @@ test('I6e.stop() during active seam crossfade never jumps __seamOldStopFade gain
 
 test('__seamSwapTo never hard-stops an in-flight fading-out __seamOldNode and never crossfades in 30ms blend zone', async () => {
   const env = loadPreviewEngine();
-  const player = new env.I6e();
+  const player = new env.SeamlessLoopPlayer();
   const asset = makeAsset(4, 44100);
   const mask = { startSec: 0.5, durationSec: 1.0 };
 
@@ -194,7 +194,7 @@ test('__seamSwapTo never hard-stops an in-flight fading-out __seamOldNode and ne
 
 test('updateLoopRangeLive uses exact audio clock (not visual smoother) and preserves future scheduled start T', async () => {
   const env = loadPreviewEngine();
-  const player = new env.I6e();
+  const player = new env.SeamlessLoopPlayer();
   const asset = makeAsset(4, 44100);
   await player.playLoop(asset, { startSec: 0.5, durationSec: 1.5 }, 0.3);
   // Advance audio clock while freezing perfNow (simulating 40ms visual smoother deadband lag)

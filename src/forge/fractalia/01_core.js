@@ -36,7 +36,7 @@ function createFractaliaCore({resolution='standard'}={}){
   let mean=0;for(let y=0;y<ROWS;y++)mean+=y*profile[y];mean/=Math.max(total,1e-20);let variance=0;for(let y=0;y<ROWS;y++)variance+=(y-mean)**2*profile[y];
   const maxLevel=Math.max(1e-20,...levels);return {profile,levels:levels.map(v=>v/maxLevel),centers,first:Math.min(first,COLUMNS-1),last,base,total,roughness:clamp(roughness/Math.max(1,pairs)*10),width:Math.sqrt(variance/Math.max(total,1e-20))/ROWS};
  }
- function capture({grid,tracks=[],durationSec=1,resolution:requested=resolution}={}){
+ function capture(/** @type {import('../../ts/runtime/job').FieldCompileRequest} */ {grid,tracks=[],durationSec=1,resolution:requested=resolution}={}){
   if(requested!==resolution)return createFractaliaCore({resolution:requested}).capture({grid,tracks,durationSec});
   const field=new Float64Array(COLUMNS*ROWS);
   if(grid?.width>0&&grid.height>1){
@@ -86,7 +86,7 @@ function createFractaliaCore({resolution='standard'}={}){
   while(groups.length>8){let index=0,distance=Infinity;for(let i=0;i<groups.length-1;i++){const d=groups[i+1].moment/groups[i+1].mass-groups[i].moment/groups[i].mass;if(d<distance){distance=d;index=i}}const a=groups[index],b=groups[index+1];groups.splice(index,2,{from:a.from,to:b.to,mass:a.mass+b.mass,moment:a.moment+b.moment})}
   return groups;
  }
- async function compile({grid,tracks,durationSec,instrument={},onProgress,check=()=>{}}){
+ async function compile(/** @type {import('../../ts/runtime/job').FieldCompileRequest} */ {grid,tracks,durationSec,instrument={},onProgress,check=()=>{}}){
   const recipe=settings(instrument);if(recipe.version===2)return legacy.compile({grid,tracks,durationSec,instrument:recipe,onProgress,check});
   if(recipe.material&&recipe.material.rows!==ROWS)return createFractaliaCore({resolution:recipe.material.rows===256?'fine':'standard'}).compile({grid,tracks,durationSec,instrument:recipe,onProgress,check});
   const m=recipe.material||capture({grid,tracks,durationSec}),d=describe(m),p=recipe.params,states=[],stateProfiles=[],levels=[],groups=groupsFor(d.profile);let peak=0;
@@ -136,7 +136,7 @@ function createFractaliaCore({resolution='standard'}={}){
    evolutionSec:.12+(1-p.motion)*1.4+d.roughness*.25,releaseSec:.008+d.width*.12+(p.body==='prism'?.04:p.body==='hollow'?.025:.008),roughness:d.roughness,
    key:JSON.stringify({engine:ENGINE,params:p,material:m}),bytes:STATES*LEVELS.length*SIZE*4};
  }
- async function renderPCM({tracks=[],durationSec,instrument={},atlas=null,grid,sampleRate=48000,onProgress,check=()=>{}}){
+ async function renderPCM({tracks=[],durationSec,instrument={},atlas=/** @type {any} */ (null),grid,sampleRate=48000,onProgress,check=()=>{}}){
   if(atlas?.recipe.version===2||!atlas&&settings(instrument).version===2)return legacy.renderPCM({tracks,durationSec,instrument,atlas,grid,sampleRate,onProgress,check});
   if(!Number.isFinite(durationSec)||durationSec<=0||durationSec>600||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid Fractalia render bounds');
   const frames=Math.ceil(durationSec*sampleRate);if(frames>24000000)throw Error('Fractalia figure is too long for this sample rate');

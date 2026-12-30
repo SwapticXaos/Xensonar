@@ -25,11 +25,17 @@ export type PartRelation = {
 
 export type Verdict = {
   kind: 'same' | 'variant';
+  /** Equal best shifts. Zero in transpose means no unique shift can be reported. */
+  ambiguousTranspose?: true;
   transpose: number;
   changed: ('timbre' | 'harmony')[];
   confidence: 'clear' | 'likely' | 'open';
 };
 
+// A return can be identifiable even when its transposition is not. For
+// example, a sequence of diminished seventh chords repeats every three
+// semitones. Keep the family link and expose the tie to the editor.
+// This comparison sees 12 chroma bins, not the original performance tuning.
 export function createPartRelations() {
   const round = (n: number) => Math.round(n * 1000) / 1000;
 
@@ -187,13 +193,17 @@ export function createPartRelations() {
   function judge(distance: number, r: PartRelation): Verdict | null {
     const h = r.harmony;
     // First, or a lifted refrain with an unchanged sound would read as "other chords".
-    if (h?.transpose && h.movement > 0.1 && h.distance < 0.11 && h.direct - h.distance > 0.2 && r.timbre < 2)
+    if (h?.transpose && h.movement > 0.1 && h.distance < 0.11 && h.direct - h.distance > 0.2 && r.timbre < 2) {
+      // Both distances are already rounded to the precision of the evidence.
+      const tied = h.runnerUp === h.distance;
       return {
+        ...(tied ? { ambiguousTranspose: true as const } : {}),
         kind: 'variant',
-        transpose: h.transpose,
+        transpose: tied ? 0 : h.transpose,
         changed: r.timbre > 1.2 ? ['timbre'] : [],
-        confidence: r.timbre > 1.2 ? 'open' : 'likely',
+        confidence: tied || r.timbre > 1.2 ? 'open' : 'likely',
       };
+    }
     if (distance < SAME && !clash(r)) {
       // Similar sound over other chords was heard as related in 3 of 5 cases.
       const other = h !== null && h.direct > 0.45;

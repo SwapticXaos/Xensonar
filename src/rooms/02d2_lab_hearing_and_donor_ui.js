@@ -128,7 +128,7 @@ function OGe({
                           u.jsx("span", {
                             className: "w-3 h-3 rounded-full bg-cyan-400 inline-block"
                           }),
-                          u.jsx("span", { children: "Lang = Tonal/Smooth" })
+                          u.jsx("span", { children: "Long = Tonal/Smooth" })
                         ]
                       })
                     ]
@@ -143,7 +143,7 @@ function OGe({
 function Y_(e) {
   return { cacheKey: e.cacheKey, rendered: e.rendered, machineId: e.machineId };
 }
-function _Ge(e) {
+function _Ge(/** @type {Xen.Props<'synthLab' | 'harmonicXplore'>} */ e) {
   return Ti({
     version: "basis-hearing-stable-request-v1",
     optionId: e.option.id,
@@ -232,7 +232,7 @@ function VGe() {
     f = pe((T) => T.setPlayheadPosition),
     b = pe((T) => T.setShowPlayheadMarker),
     [g, y] = P.useState(null),
-    [x, A] = P.useState({ optionId: null, phase: "idle", progress: 0, cacheHit: null }),
+    [x, A] = P.useState(/** @type {import('../ts/forge/labState').HearingPreparation} */ ({ optionId: null, phase: "idle", progress: 0, cacheHit: null })),
     M = $K(),
     {
       beginGeneration: v,
@@ -248,7 +248,7 @@ function VGe() {
         Vt.selectCarrier();
         const _ = v(),
           G = T.harmonicXploreProfileId
-            ? { profileId: T.harmonicXploreProfileId, source: "user" }
+            ? { profileId: T.harmonicXploreProfileId, source: /** @type {const} */ ("user") }
             : null,
           j = G ? tU(r, G) : r,
           N = $Q(e, { machineId: T.machineId, source: "user" }),
@@ -570,7 +570,7 @@ function __F341BaseHearing({
   onDonorRenderMethod: M,
   layout: __layout = "rail",
   selectedPicker: __selectedPicker = null,
-  onPickerChange: __onPickerChange = null
+  onPickerChange: __onPickerChange = /** @type {any} */ (null)
 }) {
   const __route = P.useSyncExternalStore(
       __ForgeDonorRoutingF317.subscribe,

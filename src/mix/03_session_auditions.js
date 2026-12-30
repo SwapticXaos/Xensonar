@@ -2,21 +2,22 @@
  * and temporarily owns that existing engine. Drums/Bass use their authentic
  * render owners and send finished PCM to a separate, disposable preview bus. */
 /* ROOM4-08: owner seam for 'drum pattern / bass pattern -> PCM' (set by the rhythm audition hook, read by Room IV). */
-const __XenRhythmSources={current:null};
+const __XenRhythmSources={current:/** @type {import('../ts/live/metaMenu').RhythmSources | null} */ (null)};
 const __XenSessionPCM=(()=>{
- let context=null;
- const check=task=>{if(!task.isCurrent())throw new DOMException('Preview cancelled','AbortError')};
+ let /** @type {AudioContext | null} */ context=null;
+ const check=(/** @type {Pick<import('../ts/live/metaMenu').AuditionTask, 'isCurrent'>} */ task)=>{if(!task.isCurrent())throw new DOMException('Preview cancelled','AbortError')};
  function getContext(){
   const AC=window.AudioContext||window.webkitAudioContext;
   if(!AC)throw Error('AudioContext unavailable.');
   if(!context||context.state==='closed')context=new AC();
   return context;
  }
- async function play(buffer,finished,task,options={}){
-  check(task);const ctx=getContext();
+ /** @returns {Promise<import('../ts/live/metaMenu').StopAudition>} */
+ async function play(/** @type {AudioBuffer} */ buffer,/** @type {() => void} */ finished,/** @type {import('../ts/live/metaMenu').AuditionTask} */ task,/** @type {{ drumRack?: any; offset?: number; duration?: number }} */ options={}){
+  check(task);const /** @type {AudioContext} */ ctx=getContext();
   if(ctx.state==='suspended')await ctx.resume();check(task);
   const source=ctx.createBufferSource(),gain=ctx.createGain();
-  let rack=null,released=false;
+  let /** @type {any} */ rack=null,released=false;
   const stop=()=>{if(released)return;released=true;source.onended=null;try{source.stop()}catch{}try{source.disconnect()}catch{}try{gain.disconnect()}catch{}rack?.dispose();task.signal.removeEventListener('abort',stop)};
   try{
    source.buffer=buffer;gain.gain.value=.72;
@@ -37,28 +38,28 @@ function __useSessionRFLAudition(value){
  const current=P.useRef(value);current.current=value;
  P.useEffect(()=>__XenMetaAudition.register('rootFollow',{
   managesPhase:true,
-  available:entry=>current.current.entries.some(source=>source.id===entry.id),
-  start(entry,finished,task){
+  available:(/** @type {Xen.SessionItem} */ entry)=>current.current.entries.some(source=>source.id===entry.id),
+  start(/** @type {Xen.SessionItem} */ entry,/** @type {() => void} */ finished,/** @type {import('../ts/live/metaMenu').AuditionTask} */ task){
    const owner={},native=current.current;
-   let disposed=false,settled=false,resolve,reject,phaseTimer=null,context=null,prepareTimeout=null;
-   const prepared=new Promise((yes,no)=>{resolve=yes;reject=no});
+   let disposed=false,settled=false,/** @type {(stop: import('../ts/live/metaMenu').StopAudition) => void} */ resolve,/** @type {(error: any) => void} */ reject,/** @type {any} */ phaseTimer=null,/** @type {AudioContext | null} */ context=null,/** @type {any} */ prepareTimeout=null;
+   const /** @type {Promise<import('../ts/live/metaMenu').StopAudition>} */ prepared=new Promise((yes,no)=>{resolve=yes;reject=no});
    const clear=()=>{clearTimeout(phaseTimer);phaseTimer=null;clearTimeout(prepareTimeout);prepareTimeout=null;rflLoopListeners.delete(observe);task.signal.removeEventListener('abort',stop)};
    const stop=()=>{if(disposed)return;disposed=true;clear();native.stop(owner);if(!settled){settled=true;resolve(()=>{})}};
    const observe=event=>{
     if(disposed||event.loopId!==entry.id)return;
     if(event.stage==='started'){
      const launch=event.startSec;
-     const ready=()=>{if(disposed||!task.isCurrent())return;if(context?.state==='closed'){fail(Error('Root Follow audio context closed.'));return}if(context?.state==='suspended'||(Number.isFinite(context?.currentTime)&&context.currentTime<launch)){phaseTimer=setTimeout(ready,35);return}clearTimeout(prepareTimeout);prepareTimeout=null;task.playing()};
+     const ready=()=>{if(disposed||!task.isCurrent())return;if(context?.state==='closed'){fail(Error('Root Follow audio context closed.'));return}if(context?.state==='suspended'||(Number.isFinite(context?.currentTime)&&/** @type {AudioContext} */ (context).currentTime<launch)){phaseTimer=setTimeout(ready,35);return}clearTimeout(prepareTimeout);prepareTimeout=null;task.playing()};
      phaseTimer=setTimeout(ready,Math.max(0,(launch-event.audioNowSec)*1000));
      if(!settled){settled=true;resolve(stop)}
     }else if(event.stage==='failed'){
      fail(Error(event.message||'Root Follow preview failed.'));
     }
    };
-   const fail=error=>{if(disposed)return;disposed=true;clear();native.stop(owner);if(!settled){settled=true;reject(error)}else task.failed(error)};
+   const fail=(/** @type {any} */ error)=>{if(disposed)return;disposed=true;clear();native.stop(owner);if(!settled){settled=true;reject(error)}else task.failed(error)};
    prepareTimeout=setTimeout(()=>fail(Error('Root Follow preview did not become ready.')),20000);
    rflLoopListeners.add(observe);task.signal.addEventListener('abort',stop,{once:true});
-   Promise.resolve(native.toggle(entry.id,{owner,signal:task.signal,onReady:value=>{context=value},onStop:()=>{if(disposed)return;disposed=true;clear();if(!settled){settled=true;resolve(()=>{})}finished()}})).then(started=>{
+   Promise.resolve(native.toggle(entry.id,{owner,signal:task.signal,onReady:(/** @type {AudioContext} */ value)=>{context=value},onStop:()=>{if(disposed)return;disposed=true;clear();if(!settled){settled=true;resolve(()=>{})}finished()}})).then(started=>{
     if(!started&&!disposed){clear();disposed=true;if(!settled){settled=true;reject(Error('Root Follow preview could not start.'))}}
    }).catch(error=>{clear();disposed=true;if(!settled){settled=true;reject(error)}});
    return prepared;
@@ -71,6 +72,7 @@ function __useSessionRhythmAuditions(value){
   const detachFill=__XenOneShotAudio.attachDrumOwner(()=>current.current);
   /* ROOM4-08: the render halves of both auditions are shared with other rooms (__XenRhythmSources), so a drum
      pattern or bass pattern becomes PCM through its authentic owner without being recorded first. */
+  /** @type {(entry: { id: string }, task: Pick<import('../ts/live/metaMenu').AuditionTask, 'signal' | 'isCurrent'>, opts?: { bpm?: number }) => Promise<import('../ts/live/metaMenu').RenderedRhythm>} */
   const renderDrum=async(entry,task,opts)=>{
     const input=current.current,params=JSON.parse(JSON.stringify(input.params));
     const selected=input.drumEntries.find(source=>source.id===entry.id);
@@ -80,9 +82,9 @@ function __useSessionRhythmAuditions(value){
     const grid=saved?im({...JSON.parse(JSON.stringify(saved)),useCustom:true}):null;
     // Presets use precisely their library owner's two-bar marked grid.
     const bars=grid?.bars??__mlGridFromSelection({pattern:selected.value}).bars;
-    const bpm=Number(opts?.bpm>0?opts.bpm:(saved?.bpm??params.quantizeBpm));/* ROOM4-15: Room IV re-renders the pattern at another tempo (the synthetic plan) */
+    const bpm=Number(/** @type {any} */ (opts)?.bpm>0?/** @type {any} */ (opts).bpm:(saved?.bpm??params.quantizeBpm));/* ROOM4-15: Room IV re-renders the pattern at another tempo (the synthetic plan) */
     if(!(bpm>0))throw Error('Drum tempo is unavailable.');
-    const request={composer:{bars,beatsPerBar:4,stepsPerBar:16,notes:[],tracks:[],activeTrackIds:[]},
+    const request={composer:/** A composer with only what the renderer reads. @type {any} */ ({bars,beatsPerBar:4,stepsPerBar:16,notes:[],tracks:[],activeTrackIds:[]}),
      bars,bpm,trackIds:[],drumCycleBars:bars,customDrumPattern:grid,
      drumPattern:grid?undefined:selected.value,drumKit:saved?.drumKit??params.drumKit,
      drumLevel:params.drumVolume??.9,drumStyle:saved?.drumStyle??Q9(params),
@@ -94,12 +96,13 @@ function __useSessionRhythmAuditions(value){
     const buffer=await z$(request,{drumOnly:true,tailSec:.18});__XenSessionPCM.check(task);
     return {buffer,bpm,bars,beatsPerBar:4,name:String(selected.name||saved?.name||selected.value||'Drums'),params};
   };
-  const drum={managesPhase:true,
+  const /** @type {import('../ts/live/metaMenu').AuditionProvider} */ drum={managesPhase:true,
    available:entry=>current.current.drumEntries.some(source=>source.id===entry.id),
    async start(entry,finished,task){
     const r=await renderDrum(entry,task);
     return __XenSessionPCM.play(r.buffer,finished,task,{drumRack:__f48CleanRack(r.params)});
    }};
+  /** @type {(entry: { id: string; name?: string; previewClip?: any }, task: Pick<import('../ts/live/metaMenu').AuditionTask, 'signal' | 'isCurrent'>, opts?: { bpm?: number }) => Promise<import('../ts/live/metaMenu').RenderedRhythm>} */
   const renderBass=async(entry,task,opts)=>{
     const input=current.current,params=JSON.parse(JSON.stringify(input.params));
     let clip;
@@ -108,9 +111,9 @@ function __useSessionRhythmAuditions(value){
     else {const pattern=entry.id.slice(7);if(!input.bassPatterns.some(source=>source.value===pattern))throw Error('Bass preset is missing.');clip=Gle({pattern,rootHz:params.bassRootHz,swing:params.grooveSwing,bassGrit:params.bassGrit,seed:input.bassContext?.seed,barIndex:input.bassContext?.barIndex,descriptors:input.bassContext?.descriptors,pitchMode:params.psyBassPitchMode,tuningId:params.gridTuning})}
     // A library audition owns a local sound snapshot, never the live workbench.
     Object.assign(params,__xenBassTimbrePatch(clip.timbre)??{});
-    const bpm=Number(opts?.bpm>0?opts.bpm:(clip.generatorMeta?.bpm??params.quantizeBpm));
+    const bpm=Number(/** @type {any} */ (opts)?.bpm>0?/** @type {any} */ (opts).bpm:(clip.generatorMeta?.bpm??params.quantizeBpm));
     if(!(bpm>0))throw Error('Bass tempo is unavailable.');
-    const stepSec=60/Math.max(40,bpm)/4,steps=clip.bars*16,notes=[];
+    const stepSec=60/Math.max(40,bpm)/4,steps=clip.bars*16,/** @type {{ time: number; hz: number; level: number; duration: number; accent: any; options: any }[]} */ notes=[];
     const free=clip.generatorMeta?.rootBinding==='free';
     const requestedRoot=free?(clip.generatorMeta.rootHz??params.bassRootHz):params.bassRootHz;
     // Snap ONLY the root at click time. A free clip's explicit pitch must remain free.
@@ -118,7 +121,7 @@ function __useSessionRhythmAuditions(value){
     const root=free?requestedRoot:clip.tuning&&__XenBassGrid.resolveTuningRoot?__XenBassGrid.resolveTuningRoot(clip.tuning,'fixed',requestedRoot,requestedRoot,params):__XenBassGrid.resolveBassRoot('fixed',requestedRoot,requestedRoot);
     if(!(root>0)||!Number.isFinite(root))throw Error('The saved Bass tuning is unavailable or all root degrees are muted.');
     for(let step=0;step<steps;step++)lce({clip,normalized:true,step,time:step*stepSec,rootHz:root,bassLevel:params.bassVolume??.8,quantizeBpm:bpm,
-     playBassNote:(time,hz,level,duration,accent,options)=>{if(Number.isFinite(hz)&&hz>0)notes.push({time,hz,level,duration,accent,options})}});
+     playBassNote:(/** @type {number} */ time,/** @type {number} */ hz,/** @type {number} */ level,/** @type {number} */ duration,/** @type {any} */ accent,/** @type {any} */ options)=>{if(Number.isFinite(hz)&&hz>0)notes.push({time,hz,level,duration,accent,options})}});
     const duration=Math.max(steps*stepSec,...notes.map(note=>note.time+Math.min(8,note.duration*(params.bassDecay??1))))+.12;
     const rate=44100,offline=new OfflineAudioContext(2,Math.ceil(duration*rate),rate),pan=offline.createStereoPanner();
     pan.pan.value=__XenPan.snapshot().bass||0;pan.connect(offline.destination);
@@ -127,7 +130,7 @@ function __useSessionRhythmAuditions(value){
     const buffer=await offline.startRendering();__XenSessionPCM.check(task);
     return {buffer,bpm,bars:clip.bars,beatsPerBar:4,name:String(clip.name||entry.name||entry.id.replace(/^(clip|preset):/,'')||'Bass')};
   };
-  const bass={managesPhase:true,
+  const /** @type {import('../ts/live/metaMenu').AuditionProvider} */ bass={managesPhase:true,
    available:entry=>!!entry?.previewClip||(entry.id.startsWith('clip:')?!!eH(entry.id.slice(5)):entry.id.startsWith('preset:')&&current.current.bassPatterns.some(source=>source.value===entry.id.slice(7))),
    async start(entry,finished,task){
     const r=await renderBass(entry,task);
@@ -135,7 +138,7 @@ function __useSessionRhythmAuditions(value){
     const ph={perfStartMs:performance.now(),loopSec:(r.bars||1)*16*stepSec,bars:r.bars||1,bpm:r.bpm||120,source:'preview'};
     if(typeof __xenSetBassPlayhead==='function')__xenSetBassPlayhead(ph);
     const clearPh=()=>{if(typeof __xenClearBassPlayhead==='function')__xenClearBassPlayhead(ph)};
-    const stopPlay=__XenSessionPCM.play(r.buffer,()=>{clearPh();finished()},task);
+    const stopPlay=/** @type {any} */ (__XenSessionPCM.play(r.buffer,()=>{clearPh();finished()},task));
     return()=>{clearPh();if(typeof stopPlay==='function')stopPlay()};
    }};
   /* Stays registered after this component sleeps: it only reads the last parameter snapshot and the libraries. */

@@ -56,7 +56,7 @@ function WRe({
     M = P.useMemo(() => {
       if (!p) return "no audible dropout marked yet";
       const w =
-        typeof p.audioNowSec == "number" ? `${p.audioNowSec.toFixed(3)} s Audio` : "Audiozeit —";
+        typeof p.audioNowSec == "number" ? `${p.audioNowSec.toFixed(3)} s Audio` : "Audio time —";
       return `${p.source === "f8" ? "F8" : "Panel"} · perf ${p.perfNowMs.toFixed(1)} ms · ${w}`;
     }, [p]),
     v = {
@@ -98,7 +98,7 @@ function WRe({
                 type: "button",
                 onClick: () => d(!1),
                 style: { fontSize: 11 },
-                children: "einklappen ◂"
+                children: "collapse ◂"
               })
             ]
           }),
@@ -164,7 +164,7 @@ function WRe({
                 children: [
                   t.state,
                   " · ",
-                  t.ownsRenderClass ? "C11/WASM normal · Hold Legacy" : "Legacy bis C11 READY"
+                  t.ownsRenderClass ? "C11/WASM normal · Hold Legacy" : "Legacy until C11 READY"
                 ]
               })
             ]
@@ -188,7 +188,7 @@ function WRe({
                     onClick: i,
                     disabled: e.state !== "ready",
                     style: { fontWeight: 700 },
-                    children: "C11 Testton"
+                    children: "C11 Test Tone"
                   }),
                   u.jsx("button", {
                     type: "button",
@@ -215,7 +215,7 @@ function WRe({
                   }),
                   u.jsx("div", {
                     style: { opacity: 0.8, fontSize: 10 },
-                    children: `Quellenereignisse: ${__XenSoundTrace.stats().events} · Randmarker: ${__XenSoundTrace.stats().markerCount} · Admission: ${__XenAudioProbe.stats().events} · ${__XenAudioProbe.enabled ? "MEASUREMENT RUNNING" : "DETAILED MEASUREMENT STOPPED – restart for complete data"}`
+                    children: `Source events: ${__XenSoundTrace.stats().events} · Edge markers: ${__XenSoundTrace.stats().markerCount} · Admission: ${__XenAudioProbe.stats().events} · ${__XenAudioProbe.enabled ? "MEASUREMENT RUNNING" : "DETAILED MEASUREMENT STOPPED – restart for complete data"}`
                   }),
                   u.jsx("button", {
                     type: "button",
@@ -227,8 +227,8 @@ function WRe({
                     title:
                       "RFL Pitch input/output signal-step metrics; OFF reduces observer overhead",
                     children: __XenRFLPitchReentryProbe.isEnabled()
-                      ? "● RFL Pitch-Analyse AN"
-                      : "○ RFL Pitch-Analyse AUS"
+                      ? "● RFL Pitch Analysis ON"
+                      : "○ RFL Pitch Analysis OFF"
                   }),
                   u.jsxs("label", {
                     style: {
@@ -247,7 +247,7 @@ function WRe({
                           __setD3Enabled(!!enabled);
                         }
                       }),
-                      " D3 Power-Trace im Runtime-ZIP (aus = keine Erfassung)"
+                      " D3 power trace in the runtime ZIP (off = nothing is recorded)"
                     ]
                   }),
                   u.jsxs("div", {

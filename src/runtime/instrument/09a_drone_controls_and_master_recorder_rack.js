@@ -27,14 +27,14 @@ function __DroneVoiceChoice({ preset, onChange }) {
             u.jsx("option", { value: item.value, children: item.label }, item.value)
           ),
           !pilot
-            ? u.jsx("option", { value: preset, children: "Bestehendes Projekt · " + preset })
+            ? u.jsx("option", { value: preset, children: "Existing Project · " + preset })
             : null
         ]
       })
     ]
   });
 }
-function __XenDroneAnchorControls({ params, update }) {
+function __XenDroneAnchorControls(/** @type {Xen.LiveControls} */ { params, update }) {
   const hz = Math.max(
     27.5,
     Math.min(110, Number.isFinite(params.droneFixedHz) ? params.droneFixedHz : 55)
@@ -49,7 +49,7 @@ function __XenDroneAnchorControls({ params, update }) {
         children: [
           u.jsx("span", {
             className: "text-xs font-semibold text-violet-200",
-            children: "Grundfrequenz · 2 Bassoktaven"
+            children: "Root frequency · 2 bass octaves"
           }),
           u.jsxs("output", {
             "aria-label": "Drone active frequency",
@@ -64,7 +64,7 @@ function __XenDroneAnchorControls({ params, update }) {
         max: 1,
         step: 0.001,
         value: position,
-        "aria-label": "Drone-Grundfrequenz",
+        "aria-label": "Drone root frequency",
         onChange: (event) =>
           update({ droneFixedHz: 27.5 * Math.pow(4, Number(event.target.value)) }),
         className: "w-full cursor-pointer",
@@ -144,7 +144,7 @@ function __XenDroneStepWobbleEditor({ steps, update }) {
   });
 }
 
-function __XenLegacyDroneControls({
+function __XenLegacyDroneControls(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
   onDronePresetChange: __chooseDrone,
   nParamsUI: e,
   droneVolume: t,
@@ -273,7 +273,7 @@ function __XenLegacyDroneControls({
                   }),
                   u.jsx("span", {
                     className: "text-xs text-neutral-400",
-                    children: e.droneDriveOn ? "An" : "Aus"
+                    children: e.droneDriveOn ? "On" : "Off"
                   })
                 ]
               })
@@ -475,7 +475,7 @@ function __XenLegacyDroneControls({
   });
 }
 
-function vie({
+function vie(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ {
   onDronePresetChange: __chooseDrone,
   nParamsUI: e,
   droneVolume: t,
@@ -546,7 +546,7 @@ function vie({
           }),
           u.jsx("p", {
             className: "mt-1 text-[10px] text-neutral-500",
-            children: "Original Refucktor · freie Grundfrequenz · Cursor optional · Drone Workbench"
+            children: "Original Refucktor · free root frequency · Cursor optional · Drone Workbench"
           })
         ]
       }),
@@ -566,7 +566,7 @@ function vie({
       u.jsx(__XenDroneAnchorControls, { params: e, update: a }),
       slider("Volume", t, n),
       slider("Filter coloration", e.droneTimbre, r),
-      slider("Refucktor-Schweben · 0,11 Hz", e.droneVibrato, (v) => a({ droneVibrato: v })),
+      slider("Refucktor Hover · 0.11 Hz", e.droneVibrato, (v) => a({ droneVibrato: v })),
       u.jsxs("div", {
         className: "grid grid-cols-2 gap-3",
         children: [
@@ -622,7 +622,7 @@ function vie({
             u.jsx("div", {
               className:
                 "border-t border-violet-950 pt-2 text-[11px] font-semibold text-violet-200",
-              children: "Dub / Wobble · filterbewegte Bassmodulation"
+              children: "Dub / Wobble · filter-driven bass modulation"
             }),
             u.jsxs("div", {
               className: "grid grid-cols-2 gap-2",
@@ -630,7 +630,7 @@ function vie({
                 u.jsxs("label", {
                   className: "text-xs text-neutral-300",
                   children: [
-                    u.jsx("span", { children: "Wobble-Kurve" }),
+                    u.jsx("span", { children: "Wobble Curve" }),
                     u.jsx("select", {
                       "aria-label": "Drone Wobble Curve",
                       value: e.droneWobbleShape || "Sine",
@@ -677,7 +677,7 @@ function vie({
       u.jsx("p", {
         className: "text-[10px] text-neutral-600",
         children:
-          "Original-Refucktor-Klangerzeugung → optionale Dub-Workbench → Refucktor-Echo → Kompressor → Drone-Bus. Legacy-Drone bleibt isoliert."
+          "Original Refucktor sound generation → optional Dub Workbench → Refucktor echo → compressor → Drone bus. The legacy Drone stays isolated."
       })
     ]
   });
@@ -729,7 +729,7 @@ const Y6 = () => {
   },
   xie = 400,
   Mie = 1760;
-function wie(e) {
+function wie(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const { gridBase: t, gridTuning: n, updateNParams: r } = e,
     [a, o] = P.useState(() => t.toFixed(1)),
     [l, c] = P.useState(!1),
@@ -762,7 +762,7 @@ function wie(e) {
     handleResetActiveRack: () => b()
   };
 }
-function __XenGridWorkbenchHost(e) {
+function __XenGridWorkbenchHost(/** @type {Xen.Props<'nParamsUI'>} */ e) {
   const { nParamsUI: t, changeGridTuning: r } = e,
     [open, setOpen] = P.useState(!1),
     { activeGridRack: d, setStoredActiveGridRack: f, resetStoredActiveGridRack: b } = Y6();
@@ -792,7 +792,7 @@ function __XenGridWorkbenchHost(e) {
     onResetRack: () => b()
   });
 }
-function Rie(e) {
+function Rie(/** @type {Xen.Props<'nParamsUI' | 'updateNParams'>} */ e) {
   const { nParamsUI: t, updateNParams: n, changeGridTuning: r } = e,
     a = wie({ gridBase: t.gridBase, gridTuning: t.gridTuning, updateNParams: n });
   __useQuickAdapter(
@@ -838,12 +838,12 @@ function Rie(e) {
 }
 const J6 = "data-xensonar-master-recording-rack",
   Cie = `[${J6}="true"]`;
-function kie(e = "smooth") {
+function kie(/** @type {ScrollBehavior} */ e = "smooth") {
   if (typeof document > "u") return !1;
   const t = document.querySelector(Cie);
   return t ? (t.scrollIntoView({ behavior: e, block: "start", inline: "nearest" }), !0) : !1;
 }
-function Pie(e = "smooth") {
+function Pie(/** @type {ScrollBehavior} */ e = "smooth") {
   if (typeof window > "u") return;
   const t = () => kie(e);
   (window.requestAnimationFrame(() => {
@@ -887,11 +887,11 @@ function __XenMasterTakeTimeline({
   const [cursorStyle, setCursorStyle] = P.useState("crosshair");
   const [hoverEdge, setHoverEdge] = P.useState(null);
   const [canvasTick, setCanvasTick] = P.useState(0);
-  const overviewRef = P.useRef(null);
-  const detailRef = P.useRef(null);
+  const overviewRef = P.useRef(/** @type {HTMLCanvasElement | null} */ (null));
+  const detailRef = P.useRef(/** @type {HTMLCanvasElement | null} */ (null));
   const dragRef = P.useRef(null);
-  const ovDragRef = P.useRef(null);
-  const draftRef = P.useRef(null);
+  const ovDragRef = P.useRef(/** @type {number | null} */ (null));
+  const draftRef = P.useRef(/** @type {{ startMs: number; endMs: number; } | null} */ (null));
   const viewRef = P.useRef(view);
   viewRef.current = view;
 
@@ -1020,7 +1020,7 @@ function __XenMasterTakeTimeline({
   };
 
   // Helper: draw a stereo L/R waveform into a canvas rectangle
-  const drawStereoWave = (ctx, w, h, vStart, vEnd, buf, stPeaks, monoPeaks, isOverview) => {
+  const drawStereoWave = (/** @type {CanvasRenderingContext2D} */ ctx, w, h, vStart, vEnd, /** @type {AudioBuffer} */ buf, stPeaks, monoPeaks, isOverview) => {
     const laneH = h / 2,
       midL = laneH * 0.5,
       midR = laneH * 1.5,
@@ -1162,8 +1162,8 @@ function __XenMasterTakeTimeline({
     mono: null
   });
   const blitStereoWave = (
-    cacheRef,
-    ctx,
+    /** @type {Xen.Ref<any>} */ cacheRef,
+    /** @type {CanvasRenderingContext2D} */ ctx,
     w,
     h,
     dpr,
@@ -1193,7 +1193,7 @@ function __XenMasterTakeTimeline({
         cache.cv.width = pw;
         cache.cv.height = ph;
       }
-      const cctx = cache.ctx;
+      const /** @type {CanvasRenderingContext2D} */ cctx = cache.ctx;
       if (cctx) {
         cctx.save();
         cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1567,7 +1567,7 @@ function __XenMasterTakeTimeline({
 
   // Escape-to-cancel active mask drag
   P.useEffect(() => {
-    const onKey = (ev) => {
+    const onKey = (/** @type {Xen.KeyInput} */ ev) => {
       if (ev.key === "Escape" && dragRef.current) {
         ev.preventDefault();
         dragRef.current = null;
@@ -1579,7 +1579,7 @@ function __XenMasterTakeTimeline({
     return () => window.removeEventListener("keydown", onKey);
   }, [setCropDraft]);
 
-  const clientXToSec = (clientX, el, vStart, vEnd) => {
+  const clientXToSec = (clientX, /** @type {HTMLElement} */ el, vStart, vEnd) => {
     const rect = el.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
     return {
@@ -1589,7 +1589,7 @@ function __XenMasterTakeTimeline({
     };
   };
 
-  const onDetailPointerDown = (ev) => {
+  const onDetailPointerDown = (/** @type {Xen.PointerInput} */ ev) => {
     if (ev.button !== 0) return;
     const el = detailRef.current;
     if (!el) return;
@@ -1618,7 +1618,7 @@ function __XenMasterTakeTimeline({
     } catch {}
   };
 
-  const onDetailPointerMove = (ev) => {
+  const onDetailPointerMove = (/** @type {Xen.ClientPoint} */ ev) => {
     const el = detailRef.current;
     if (!el) return;
     const v = viewRef.current;
@@ -1689,7 +1689,7 @@ function __XenMasterTakeTimeline({
     }
   };
 
-  const onDetailWheel = (ev) => {
+  const onDetailWheel = (/** @type {Xen.WheelInput} */ ev) => {
     if (Math.abs(ev.deltaY) < 1) return;
     ev.preventDefault();
     const el = detailRef.current;
@@ -1714,7 +1714,7 @@ function __XenMasterTakeTimeline({
     setView(clampView(center - span / 2, center + span / 2));
   };
 
-  const onOverviewPointerDown = (ev) => {
+  const onOverviewPointerDown = (/** @type {Xen.PointerInput} */ ev) => {
     if (ev.button !== 0) return;
     ovDragRef.current = ev.pointerId;
     try {

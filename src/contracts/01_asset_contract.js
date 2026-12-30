@@ -7,6 +7,12 @@
  * bytes, adapters own conversions, recipients own musical interpretation.
  */
 const __XenDataContractsV1 = (() => {
+  /**
+   * @typedef {import('../ts/runtime/assetContract').AssetDescriptor} AssetDescriptor
+   * @typedef {import('../ts/runtime/assetContract').PcmDescriptor} PcmDescriptor
+   * @typedef {import('../ts/runtime/assetContract').WavDescriptor} WavDescriptor
+   * @typedef {import('../ts/runtime/assetContract').DescribeOptions} DescribeOptions
+   */
   const format = 'xensonar.asset', schemaVersion = 1;
   const kinds = new Set(['audio/pcm', 'audio/wav']);
   /** @param {string} message @returns {never} */
@@ -19,16 +25,16 @@ const __XenDataContractsV1 = (() => {
       !/[\u0000-\u001f\u007f]/.test(id)) ||
      (/^(?:melodic-sample|sample|idb|session):[A-Za-z0-9_.:/-]{1,480}$/.test(id) &&
       !id.split('/').includes('..'))));
-  /** @param {any} source */
+  /** @param {unknown} source @returns {source is string} */
   const producer = source => typeof source === 'string' &&
     /^[a-z][a-z0-9-]{0,79}$/.test(source);
-  /** @param {string} kind @param {string} source @param {Record<string, any>} audio @param {Record<string, any>} payload */
+  /** @param {AssetDescriptor['kind']} kind @param {string} source @param {AssetDescriptor['audio']} audio @param {AssetDescriptor['payload']} payload */
   function freezeDescriptor(kind, source, audio, payload) {
     return Object.freeze({format,schemaVersion,kind,
       source:Object.freeze({producer:source}),
       audio:Object.freeze(audio),payload:Object.freeze(payload)});
   }
-  /** @param {any} d @param {{ kind?: string }} [opts] */
+  /** Checks a description from anywhere; afterwards it can be trusted. @param {any} d @param {{ kind?: AssetDescriptor['kind'] }} [opts] @returns {AssetDescriptor} */
   function validate(d, {kind} = {}) {
     if (!plain(d) || d.format !== format) fail('unknown asset format');
     if (d.schemaVersion !== schemaVersion) fail('unsupported schema version');
@@ -50,7 +56,7 @@ const __XenDataContractsV1 = (() => {
     }
     return d;
   }
-  /** @param {any} asset @param {{ producer?: any, assetId?: string | null }} [opts] */
+  /** @param {any} asset @param {DescribeOptions} [opts] @returns {PcmDescriptor} */
   function describeLegacyPCM(asset, {producer:origin,assetId=null} = {}) {
     if (!producer(origin)) fail('invalid producer');
     if (!ref(assetId)) fail('invalid asset reference');
@@ -62,36 +68,37 @@ const __XenDataContractsV1 = (() => {
     const frames = channels[0].length;
     if (channels.some(p => p.length !== frames)) fail('PCM channel length mismatch');
     const stereo = asset?.channelCount >= 2 && asset?.rightSamples instanceof Float32Array && asset.rightSamples.length === frames;
-    return validate(freezeDescriptor('audio/pcm',origin,
+    return /** @type {PcmDescriptor} */ (validate(freezeDescriptor('audio/pcm',origin,
       {sampleRate,frames,channelCount:stereo?2:1,encoding:'f32-planar'},
-      {storage:'borrowed-pcm',assetRef:assetId}));
+      {storage:'borrowed-pcm',assetRef:assetId})));
   }
-  /** @param {any} blob @param {{ producer?: any, assetId?: string | null }} [opts] */
+  /** @param {any} blob @param {DescribeOptions} [opts] @returns {WavDescriptor} */
   function describeWavBlob(blob, {producer:origin,assetId=null} = {}) {
     if (!producer(origin)) fail('invalid producer');
     if (!ref(assetId)) fail('invalid asset reference');
     if (!blob || !Number.isSafeInteger(blob.size) || blob.size <= 44 ||
         (blob.type && !['audio/wav','audio/x-wav','audio/wave'].includes(blob.type))) fail('invalid or empty WAV blob');
-    return validate(freezeDescriptor('audio/wav',origin,{},
-      {storage:'borrowed-blob',assetRef:assetId,mime:'audio/wav',byteLength:blob.size}));
+    return /** @type {WavDescriptor} */ (validate(freezeDescriptor('audio/wav',origin,{},
+      {storage:'borrowed-blob',assetRef:assetId,mime:'audio/wav',byteLength:blob.size})));
   }
-  /** @param {any} target @param {any} description */
+  /** @template {object} Target @template {AssetDescriptor} Descriptor @param {Target} target @param {Descriptor} description
+   * @returns {import('../ts/runtime/assetContract').Described<Target, Descriptor>} */
   function attach(target, description) {
     if (!plain(target)) fail('invalid transfer/state object');
     // The adapter is intentionally invisible to legacy JSON persistence and
     // Object.assign/spreads. New transport adapters opt in via `.xenData`.
     Object.defineProperty(target,'xenData',{value:description,configurable:true,enumerable:false});
-    return target;
+    return /** @type {any} */ (target);
   }
-  /** @param {any} transfer @param {{ producer?: any, assetId?: string | null }} [options] */
+  /** @template {{ blob: Blob }} Transfer @param {Transfer} transfer @param {DescribeOptions} [options] */
   function bindWavTransfer(transfer, options) {
     return attach(transfer,describeWavBlob(transfer?.blob,options));
   }
-  /** @param {any} state @param {any} pcm @param {{ producer?: any, assetId?: string | null }} [options] */
+  /** @template {object} State @param {State} state @param {any} pcm @param {DescribeOptions} [options] */
   function bindPCMState(state, pcm, options) {
     return attach(state,describeLegacyPCM(pcm,options));
   }
-  /** @param {any} transfer */
+  /** The WAV of a transfer, once its description fits. @param {any} transfer @returns {Blob} */
   function forwardWav(transfer) {
     const description = transfer?.xenData;
     if (!description) fail('missing WAV transfer contract at gateway');

@@ -29,12 +29,12 @@ function materialBoundarySeconds(value, fallback) {
 
 // Keep the rendered duration, selected loop range and intended span independent.
 // Fractional audio bars are valid even when a pattern editor uses whole bars.
-/** @param {any} meta @param {Blob} blob */
+/** @param {import('../ts/live/materialLibrary').MaterialRender} meta @param {Blob} blob @returns {import('../ts/live/materialLibrary').MaterialPackage} */
 function createMaterialPackageFromExport(meta, blob) {
   const bpm = materialExportBpm(meta);
   const bars = __xenAudioMaterialBars(meta.bars);
   const createdAt = new Date().toISOString();
-  const durationSec = Number.isFinite(meta.durationSec) ? Math.max(0, meta.durationSec) : undefined;
+  const durationSec = Number.isFinite(meta.durationSec) ? Math.max(0, /** @type {number} */ (meta.durationSec)) : undefined;
   const loopEndSec = materialBoundarySeconds(meta.loopEndSec, durationSec ?? 0);
   const intendedLoopDurationSec = materialBoundarySeconds(meta.intendedLoopDurationSec, loopEndSec);
 
@@ -51,7 +51,7 @@ function createMaterialPackageFromExport(meta, blob) {
       loopEndSec, intendedLoopDurationSec
     },
     guide: {
-      segmentsPerBar: Number.isFinite(meta.guideSegments) ? Math.max(1, Math.round(meta.guideSegments)) : undefined,
+      segmentsPerBar: Number.isFinite(meta.guideSegments) ? Math.max(1, Math.round(/** @type {number} */ (meta.guideSegments))) : undefined,
       markers16: Array.isArray(meta.guideMarkers) ? meta.guideMarkers.slice() : undefined
     },
     pitch: { rootHz: meta.rootHz ?? null },
@@ -96,7 +96,7 @@ function validateMaterialPackage(pkg) {
 }
 
 // File exports reference a sibling WAV by name. Never serialize the Blob into JSON.
-/** @param {any} pkg @param {string} fileName */
+/** @param {import('../ts/live/materialLibrary').MaterialPackage} pkg @param {string} fileName */
 function createMaterialManifest(pkg, fileName) {
   return {
     ...pkg,
@@ -112,7 +112,7 @@ function createMaterialManifest(pkg, fileName) {
 }
 
 // Only the live entry owns a browser object URL. The package carries the Blob.
-/** @param {any} pkg */
+/** @param {import('../ts/live/materialLibrary').MaterialPackage} pkg @returns {import('../ts/live/materialLibrary').MaterialEntry} */
 function packageToMaterialEntry(pkg) {
   return {
     id: pkg.id,
@@ -166,7 +166,7 @@ function normalizeMaterialMetadata(meta) {
   return { ...meta, bpm };
 }
 
-/** @param {any} entry */
+/** @param {import('../ts/live/materialLibrary').MaterialEntry} entry @returns {import('../ts/live/materialLibrary').MaterialEntry} */
 function normalizeMaterialEntry(entry) {
   return {
     ...normalizeMaterialMetadata(entry),
@@ -179,7 +179,7 @@ function normalizeMaterialEntry(entry) {
 
 // Publish synchronously. Snapshot callers can await this exact IndexedDB write.
 // A "registered" event on its own does not confirm durable storage.
-/** @param {any} pkg @param {((write: Promise<any>) => void) | null} [onPersistence] */
+/** @param {import('../ts/live/materialLibrary').MaterialPackage} pkg @param {((write: Promise<any>) => void) | null} [onPersistence] */
 function registerExternalMaterialPackage(pkg, onPersistence = null) {
   if (__xenMaterialImportBusy) throw new Error("Material import in progress");
   uh();
@@ -189,7 +189,7 @@ function registerExternalMaterialPackage(pkg, onPersistence = null) {
   const entry = normalizeMaterialEntry(packageToMaterialEntry(pkg));
   __materialNextWrite(entry.id);
   Ww.delete(entry.id);
-  GS([entry, ...Ei.entries.filter((/** @type {any} */ previous) => previous.id !== entry.id)]);
+  GS([entry, ...Ei.entries.filter((/** @type {import('../ts/live/materialLibrary').MaterialEntry} */ previous) => previous.id !== entry.id)]);
 
   const write = KT(entry);
   if (typeof onPersistence === "function") onPersistence(write);

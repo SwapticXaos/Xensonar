@@ -19,6 +19,7 @@ const __xenGridCompatibleMode = (tuningId, mode) =>
 const __xenGridModeName = (id) =>
   (typeof yF !== "undefined" ? yF : []).find((m) => m.value === id)?.label ||
   String(id || "Chromatic");
+/** @param {any} raw @returns {import('../ts/live/quickRack').GridProfile & { bassConfig: import('../ts/live/bassSound').BassGridConfig }} */
 function __xenGridProfile(raw) {
   const v = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const degrees = (a) =>
@@ -41,6 +42,8 @@ function __xenGridProfile(raw) {
     bassConfig: { ...bc, bassUsesGrid: v.bassConfig?.bassUsesGrid !== false }
   };
 }
+/** Tiles from storage or from another part, checked and without doubles. Throws on anything unknown.
+ * @param {any} value @returns {Xen.SessionItem[]} */
 function __xenValidateQuickItems(value) {
   if (!Array.isArray(value)) throw Error("Invalid quick-access references.");
   // LR8: session inventory is independent of the pinned-library allowance.
@@ -50,7 +53,7 @@ function __xenValidateQuickItems(value) {
   if (value.length - takes > 240 || takes > 2000)
     throw Error("A constellation supports 240 pinned references and 2000 Session Takes.");
   const seen = new Set(),
-    out = [];
+    out = /** @type {Xen.SessionItem[]} */ ([]);
   for (const entry of value) {
     if (
       !entry ||
@@ -265,9 +268,9 @@ function __SourceOctave({ lane, title }) {
    primary selection. Each audio source owns its own timing metadata and node.
    All streams share a bar reference but never share a loop duration/phase. */
 const __XenMaterialLayers = (() => {
-  let ids = Object.freeze([]),
-    order = Object.freeze([]),
-    observedPrimary = null,
+  let /** @type {readonly string[]} */ ids = Object.freeze([]),
+    /** @type {readonly string[]} */ order = Object.freeze([]),
+    /** @type {string | null} */ observedPrimary = null,
     listeners = new Set();
   let maxVoices = 3;
   try {
@@ -489,7 +492,7 @@ const __XenRFLPitchReentryProbe = (() => {
     iso: new Date().toISOString(),
     audioSec: ctx?.currentTime ?? null
   });
-  function event(type, detail = {}, ctx = null) {
+  function event(type, detail = {}, ctx = /** @type {BaseAudioContext | null} */ (null)) {
     const row = { seq: ++seq, type, ...stamp(ctx), detail };
     if (events.length === max) {
       events.shift();
@@ -497,7 +500,7 @@ const __XenRFLPitchReentryProbe = (() => {
     }
     events.push(row);
   }
-  function attach(ctx, node) {
+  function attach(/** @type {BaseAudioContext} */ ctx, /** @type {AudioWorkletNode} */ node) {
     if (!node?.port) return () => {};
     const link = { ctx, node };
     connections.add(link);
@@ -545,7 +548,7 @@ const __XenRFLPitchReentryProbe = (() => {
   }
   // Distinguish physical canvas boundary crossings from the semantic RFL playfield gate.
   if (typeof document !== "undefined") {
-    const boundary = (name, e) => {
+    const boundary = (name, /** @type {Xen.PointerInput} */ e) => {
       if (!enabled) return;
       const canvas = e.target?.closest?.("[data-xen-play-area]");
       if (!canvas || canvas.contains(e.relatedTarget)) return;
@@ -673,16 +676,17 @@ class XenLaneShift extends AudioWorkletProcessor {
   const contexts = new WeakMap();
   // Reuse C11's proven scheme order for standalone file:// builds: data: first,
   // blob: fallback. A rejected attempt must never poison this AudioContext forever.
+  /** @type {Record<string, any>} */
   const diagnostics = {
     version: 1,
     loader: "xen-lane-time-pitch-v1",
     state: "idle",
     via: null,
-    attempts: [],
+    /** @type {{ scheme: string; result: string }[]} */ attempts: [],
     material: {}
   };
   if (typeof globalThis !== "undefined") globalThis.__XEN_LANE_PITCH_DIAGNOSTICS__ = diagnostics;
-  function ensure(ctx) {
+  function ensure(/** @type {BaseAudioContext | null | undefined} */ ctx) {
     if (!ctx?.audioWorklet || typeof AudioWorkletNode === "undefined") {
       diagnostics.state = "unavailable";
       diagnostics.reason = "audioWorklet/AudioWorkletNode missing";
@@ -739,7 +743,7 @@ class XenLaneShift extends AudioWorkletProcessor {
     );
     return task;
   }
-  function create(ctx, cents = 0, materialWarmup = true, startAtSec = 0) {
+  function create(/** @type {BaseAudioContext} */ ctx, cents = 0, materialWarmup = true, startAtSec = 0) {
     try {
       try {
         globalThis.__XenRenderMonitor?.mark("pitch-node-create", { material: materialWarmup }, ctx);
@@ -763,7 +767,7 @@ class XenLaneShift extends AudioWorkletProcessor {
       return null;
     }
   }
-  const tune = (node, cents) => {
+  const tune = (/** @type {AudioWorkletNode} */ node, cents) => {
     if (!node || !Number.isFinite(cents)) return;
     const target = Math.max(-1200, Math.min(1200, cents));
     if (node.__xenPitchCents === target) return;
@@ -796,7 +800,7 @@ const __XenRootFollowPitch = (() => {
     for (const item of devices) __XenTimeStablePitch.tune(item.node, cents);
     for (const cb of listeners) cb();
   }
-  function register(ctx, node) {
+  function register(/** @type {BaseAudioContext} */ ctx, /** @type {AudioWorkletNode} */ node) {
     const device = { ctx, node };
     devices.add(device);
     const offProbe = __XenRFLPitchReentryProbe.attach(ctx, node);
@@ -888,7 +892,7 @@ function __xenCreateControlPersistence(commit, keys) {
     if (latest) commit(latest);
   };
   if (typeof window !== "undefined") window.addEventListener?.("pagehide", flush);
-  return (state) => {
+  return (/** @type {Xen.LiveParams} */ state) => {
     // Preview state must never become a delayed write after preview ends.
     if (typeof __f351PreviewActive !== "undefined" && __f351PreviewActive) {
       cancel();
@@ -1167,7 +1171,7 @@ const __XenMaterialPhase = (() => {
    * Keys are scoped to AudioContext; an obsolete Context never shares PCM. */
   const sourceKeys = new WeakMap();
   let nextSourceKey = 0;
-  function bankKey(ctx, buffer) {
+  function bankKey(ctx, /** @type {AudioBuffer} */ buffer) {
     let byCtx = sourceKeys.get(buffer);
     if (!byCtx) {
       byCtx = new WeakMap();
@@ -1190,8 +1194,8 @@ const __XenMaterialPhase = (() => {
   };
   if (typeof globalThis !== "undefined")
     globalThis.__XEN_MATERIAL_PHASE_DIAGNOSTICS__ = diagnostics;
-  async function ensure(ctx) {
-    if (failed.has(ctx) || !ctx?.audioWorklet || typeof AudioWorkletNode !== "function")
+  async function ensure(/** @type {BaseAudioContext | null | undefined} */ ctx) {
+    if (failed.has(/** @type {BaseAudioContext} */ (ctx)) || !ctx?.audioWorklet || typeof AudioWorkletNode !== "function")
       return false;
     let task = contexts.get(ctx);
     if (task) return task;
@@ -1245,10 +1249,10 @@ const __XenMaterialPhase = (() => {
    * not monopolize the main thread that schedules the Drum/Bass transport.
    * This is preparation, NEVER a second audio clock; audio output remains worklet-owned.
    * A superseded selection releases its incomplete bank before a new PCM post. */
-  async function copyChannelsCooperatively(buffer, stillCurrent) {
+  async function copyChannelsCooperatively(/** @type {AudioBuffer} */ buffer, stillCurrent) {
     const channels = [];
     let prepYieldSequence = 0,
-      channel = null,
+      channel = /** @type {MessageChannel | null} */ (null),
       receive = null;
     const postMessageYield = () => {
       if (typeof MessageChannel !== "function") return null;
@@ -1262,7 +1266,7 @@ const __XenMaterialPhase = (() => {
       }
       return new Promise((resolve) => {
         receive = resolve;
-        channel.port2.postMessage(0);
+        /** @type {MessageChannel} */ (channel).port2.postMessage(0);
       });
     };
     try {
@@ -1289,7 +1293,7 @@ const __XenMaterialPhase = (() => {
       }
     }
   }
-  async function create(ctx, buffer, stillCurrent = () => true) {
+  async function create(ctx, /** @type {AudioBuffer} */ buffer, stillCurrent = () => true) {
     const __xm0 = performance.now();
     if (
       !stillCurrent() ||
@@ -1328,7 +1332,7 @@ const __XenMaterialPhase = (() => {
       });
       const player = {
         node,
-        onFault: null,
+        /** @type {(() => void) | null} */ onFault: null,
         ended: false,
         start(plan, offset, attack, mode, id, feel = "soft") {
           try {
@@ -1337,7 +1341,7 @@ const __XenMaterialPhase = (() => {
           voiceId = id;
           selectedMode = mode;
           granularFeel = feel === "hard" ? "hard" : "soft";
-          __XenNudgeFeedback.begin(id, player, attack, ctx, granularFeel);
+          __XenNudgeFeedback.begin(id, player, attack, ctx, /** @type {any} */ (granularFeel));
           diagnostics.materials[id] = { state: "phase-transport", mode, attack };
           node.port.postMessage({
             type: "tempo-warp",
@@ -1549,7 +1553,7 @@ const __XenMaterialPhase = (() => {
     } catch (error) {
       clearTimeout(timer);
       clearTimeout(probeTimer);
-      resolveProbe?.(false);
+      /** @type {any} */ (resolveProbe)?.(false);
       try {
         node?.disconnect();
       } catch {}
@@ -1566,7 +1570,7 @@ const __XenMaterialPhase = (() => {
 
 /* P9-N3: audio-owned, per-material display feedback. No display timer drives DSP. */
 const __XenNudgeFeedback = (() => {
-  const idle = Object.freeze({
+  const /** @type {Readonly<import('../ts/live/materialPlayer').NudgeMotion>} */ idle = Object.freeze({
     live: false,
     active: false,
     phase: 0,
@@ -1577,14 +1581,16 @@ const __XenNudgeFeedback = (() => {
     audioTime: 0,
     curve: null
   });
-  const owners = new Map(),
-    contexts = new Map(),
-    states = new Map(),
-    listeners = new Map(),
-    previews = new Map();
-  function emit(id) {
+  const /** @type {Map<string, any>} */ owners = new Map(),
+    /** @type {Map<string, BaseAudioContext>} */ contexts = new Map(),
+    /** @type {Map<string, Readonly<import('../ts/live/materialPlayer').NudgeMotion>>} */ states = new Map(),
+    /** @type {Map<string, Set<() => void>>} */ listeners = new Map(),
+    /** @type {Map<string, { phase: number; released: boolean }>} */ previews = new Map();
+  function emit(/** @type {string} */ id) {
     for (const fn of listeners.get(id) ?? []) fn();
   }
+  /** @param {string} id @param {any} owner the voice; only it may push and release @param {number} attack beats @param {BaseAudioContext} ctx
+   * @param {import('../ts/live/materialPlayer').NudgeMotion['feel']} [feel] */
   function begin(id, owner, attack, ctx, feel = "soft") {
     previews.delete(id);
     owners.set(id, owner);
@@ -1592,7 +1598,7 @@ const __XenNudgeFeedback = (() => {
     states.set(id, Object.freeze({ ...idle, live: true, phase: -attack, target: -attack, feel }));
     emit(id);
   }
-  function push(id, owner, m) {
+  function push(/** @type {string} */ id, /** @type {any} */ owner, /** @type {import('../ts/live/materialPlayer').NudgeMotion} */ m) {
     if (
       owners.get(id) !== owner ||
       ![m.phase, m.target, m.rate, m.acceleration].every(Number.isFinite)
@@ -1626,7 +1632,7 @@ const __XenNudgeFeedback = (() => {
     );
     emit(id);
   }
-  function release(id, owner) {
+  function release(/** @type {string} */ id, /** @type {any} */ owner) {
     if (owners.get(id) !== owner) return;
     previews.delete(id);
     owners.delete(id);
@@ -1634,18 +1640,19 @@ const __XenNudgeFeedback = (() => {
     states.delete(id);
     emit(id);
   }
-  function preview(id, attack) {
+  function preview(/** @type {string} */ id, /** @type {number} */ attack) {
     if (!owners.has(id)) return;
     previews.set(id, { phase: -attack, released: false });
     emit(id);
   }
-  function endPreview(id, force = false) {
+  function endPreview(/** @type {string} */ id, force = false) {
     const p = previews.get(id);
     if (!p) return;
     if (force) previews.delete(id);
     else previews.set(id, { ...p, released: true });
     emit(id);
   }
+  /** @param {string} id @returns {Readonly<import('../ts/live/materialPlayer').NudgeMotion>} */
   function get(id) {
     const state = states.get(id) ?? idle,
       p = previews.get(id);
@@ -1661,7 +1668,7 @@ const __XenNudgeFeedback = (() => {
           feel: "hard"
         };
   }
-  function subscribe(id, fn) {
+  function subscribe(/** @type {string} */ id, /** @type {() => void} */ fn) {
     let set = listeners.get(id);
     if (!set) {
       set = new Set();
@@ -1681,6 +1688,6 @@ const __XenNudgeFeedback = (() => {
     endPreview,
     get,
     subscribe,
-    context: (id) => contexts.get(id)
+    context: (/** @type {string} */ id) => contexts.get(id)
   });
 })();

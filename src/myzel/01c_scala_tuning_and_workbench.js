@@ -204,7 +204,7 @@ function Cw(e = {}) {
       (p) => {
         const g = (n.current?.originVisibleIds ?? Array.from(t.current.keys()))
           .map((y) => {
-            const x = t.current.get(y);
+            const /** @type {HTMLElement} */ x = t.current.get(y);
             if (!x) return null;
             const A = x.getBoundingClientRect();
             return { id: y, top: A.top, bottom: A.bottom };
@@ -307,16 +307,16 @@ function eie(e) {
         const oe = ne === "insert-before" ? Q : Q + 1;
         (ie.splice(Math.max(0, Math.min(ie.length, oe)), 0, ee.tuning), ie.splice(wA));
       } else ie[Q] = ee.tuning;
-      (T(ie), l(`${ti(F, ee.tuning)} loaded into slot ${Q + 1} geladen.`));
+      (T(ie), l(`${ti(F, ee.tuning)} loaded into slot ${Q + 1}.`));
     },
-    G = (Q, showHud = true) => {
+    G = (/** @type {Xen.MouseInput} */ Q, showHud = true) => {
       const ne = E.updatePreviewFromDragEvent(Q);
       ne &&
         (Q.preventDefault(),
         showHud && M({ x: Q.clientX, y: Q.clientY }),
         x(Hy(ne.operation, ne.entryId)));
     },
-    j = (Q) => {
+    j = (/** @type {Xen.FieldInput} */ Q) => {
       const ne = E.getSession();
       if (!ne) return;
       const ee = E.getDropTarget();
@@ -330,7 +330,7 @@ function eie(e) {
     N = () => {
       (E.clearDrag(), g(null), x(""), M(null));
     },
-    W = (Q, ne, ee) => {
+    W = (/** @type {Xen.DragInput} */ Q, ne, ee) => {
       Q0(Q.dataTransfer);
       const ie = { source: "rack", tuning: ne, fromIndex: ee };
       (E.beginDrag({
@@ -340,7 +340,7 @@ function eie(e) {
       }),
         g(ie));
     },
-    V = (Q, ne) => {
+    V = (/** @type {Xen.DragInput} */ Q, ne) => {
       Q0(Q.dataTransfer);
       const ee = { source: "library", tuning: ne };
       (E.beginDrag({
@@ -423,7 +423,7 @@ function eie(e) {
       const ne = Q.target.files?.[0];
       if (((Q.target.value = ""), !!ne))
         try {
-          const ee = await Zoe({ file: ne, mode: I.current, fallbackCurrentTuning: n });
+          const ee = /** @type {any} */ (await Zoe({ file: ne, mode: I.current, fallbackCurrentTuning: n }));
           (w((ie) => ie + 1),
             ee.mode === "replace"
               ? (i(ee.nextRack),
@@ -538,7 +538,7 @@ function U6({
     P.useEffect(() => {
       if (!e) return;
       const se = document.body.style.overflow,
-        xe = (Be) => {
+        xe = (/** @type {Xen.KeyInput} */ Be) => {
           Be.key !== "Escape" &&
             [
               "ArrowUp",
@@ -626,8 +626,8 @@ function U6({
         ? ` (${__liveSnap.allowed.length}/${__liveSnap.steps.length})`
         : "",
     __actRootHz =
-      Number.isFinite(__liveSnap?.rootHz) && __liveSnap.rootHz > 0
-        ? __liveSnap.rootHz
+      Number.isFinite(__liveSnap?.rootHz) && /** @type {NonNullable<typeof __liveSnap>} */ (__liveSnap).rootHz > 0
+        ? /** @type {NonNullable<typeof __liveSnap>} */ (__liveSnap).rootHz
         : Number.isFinite(_cr) && _cr > 0
           ? _cr
           : null,
@@ -641,7 +641,7 @@ function U6({
       "fixed inset-0 z-[160] flex items-start justify-center overflow-hidden bg-black/70 px-4 pb-4 pt-4 sm:pt-6",
     style: { zIndex: 2000 },
     onClick: r,
-    onKeyDownCapture: (se) => {
+    onKeyDownCapture: (/** @type {Xen.KeyInput} */ se) => {
       if ((se.stopPropagation(), se.key === "Escape")) {
         (se.preventDefault(), r());
         return;
@@ -785,7 +785,7 @@ function U6({
                 children: [
                   u.jsx("div", {
                     className: "min-h-0 space-y-3 overflow-y-auto pr-1",
-                    onWheelCapture: (se) => se.stopPropagation(),
+                    onWheelCapture: (/** @type {Xen.FieldInput} */ se) => se.stopPropagation(),
                     children: u.jsxs("div", {
                       className: "rounded border border-fuchsia-900/50 bg-fuchsia-950/20 p-3",
                       children: [
@@ -998,7 +998,7 @@ function U6({
                         }),
                         u.jsx("div", {
                           className: "min-h-0 flex-1 space-y-2 overflow-y-auto pr-1",
-                          onWheelCapture: (se) => se.stopPropagation(),
+                          onWheelCapture: (/** @type {Xen.FieldInput} */ se) => se.stopPropagation(),
                           children: U.map((se) => {
                             const xe = hc(se.value),
                               Be = G === se.value,
@@ -1018,7 +1018,6 @@ function U6({
                                   children: [
                                     u.jsxs("button", {
                                       type: "button",
-                                      draggable: true,
                                       ...__quickProps("grid", se.value, se.label, {
                                         zone: "grid",
                                         start: (Qe) => ne(Qe, se.value),
@@ -1042,8 +1041,8 @@ function U6({
                                         u.jsx("div", {
                                           className: "text-[10px] text-neutral-500",
                                           children: xe
-                                            ? `${xe.family.toUpperCase()} · ${xe.periodFamily === "tritave" ? "Tritave" : "Octave"} · ${xe.steps} Schritte`
-                                            : "Raster"
+                                            ? `${xe.family.toUpperCase()} · ${xe.periodFamily === "tritave" ? "Tritave" : "Octave"} · ${xe.steps} steps`
+                                            : "Grid"
                                         })
                                       ]
                                     }),
@@ -1071,7 +1070,7 @@ function U6({
                   }),
                   u.jsxs("div", {
                     className: "min-h-0 space-y-3 overflow-y-auto pr-1",
-                    onWheelCapture: (se) => se.stopPropagation(),
+                    onWheelCapture: (/** @type {Xen.FieldInput} */ se) => se.stopPropagation(),
                     children: [
                       u.jsxs("div", {
                         className: "rounded border border-fuchsia-900/50 bg-fuchsia-950/20 p-3",
@@ -1101,7 +1100,7 @@ function U6({
                                 },
                                 className:
                                   "rounded border border-fuchsia-800/70 px-3 py-2 text-[10px] uppercase tracking-[0.2em] text-fuchsia-100 hover:bg-fuchsia-950/40",
-                                children: "Neu"
+                                children: "New"
                               })
                             ]
                           }),
@@ -1398,7 +1397,7 @@ function U6({
                                 children: [
                                   u.jsx("span", {
                                     className: "uppercase tracking-[0.18em] text-fuchsia-200/70",
-                                    children: "Speichertitel"
+                                    children: "Title for Saving"
                                   }),
                                   u.jsx("input", {
                                     type: "text",

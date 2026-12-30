@@ -497,8 +497,8 @@ test('Linux GPU ALWAYS policy, persistent visible WebKitGTK scrollbars, Room 3 G
   assert.match(metaBefore, /'xensonar-starter-random-demo-a-v1'/);
   assert.match(metaBefore, /'xensonar-starter-31edo-jazz-v1'/);
   assert.match(metaBefore, /'xensonar-starter-ji-baroque-v1'/);
-  assert.match(metaBefore, /31 EDO Mikrotonale Jazz-Komposition/);
-  assert.match(metaBefore, /Barocke Fuge \(Just Intonation\)/);
+  assert.match(metaBefore, /31 EDO Microtonal Jazz Composition/);
+  assert.match(metaBefore, /Baroque Fugue \(Just Intonation\)/);
   assert.match(dualDonor, /spec\.projectId/);
   assert.match(v2Store, /function __xenUpgradeStarterDemosV2\(\)/);
   assert.match(v2Store, /xensonar\.starter-demos\.v2/);

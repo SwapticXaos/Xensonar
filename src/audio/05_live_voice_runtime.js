@@ -4,9 +4,9 @@
  * Part 1 of the live voice runtime (split with 05b_wave_starter_attack_and_direct_synth.js).
  * Owns sample auditioning, granular scheduling clocks, Hold composite admission, and Wave Starter buffer shadows.
  */
-function O1e(e, t) {
+function O1e(/** @type {AudioWorkletNode} */ e, /** @type {{ snapshot: import('../ts/runtime/waveStarterReport').WaveStarterReport }} */ t) {
   e.port.onmessage = (n) => {
-    const r = n.data || {},
+    const r = /** @type {import('../ts/live/soundCore').CoreReply} */ (n.data || {}),
       a = clockMs();
     if (r.type === "wave-starter-shadow-ready") {
       t.snapshot = On(
@@ -725,7 +725,7 @@ function O1e(e, t) {
 }
 const _1e = mL;
 let Y2 = null,
-  Rn = null,
+  /** The pilot of the current AudioContext. @type {Awaited<ReturnType<typeof j1e>> | null} */ Rn = null,
   xg = 0;
 function z1e(e, t) {
   return {
@@ -745,7 +745,7 @@ function z1e(e, t) {
     )
   };
 }
-async function j1e(e) {
+async function j1e(/** @type {BaseAudioContext} */ e) {
   const t = clockMs();
   On(Nn({ status: "loading", requestedAtMs: t, detail: "wave-starter-shadow-pilot-requested" }));
   const n = aW(e);
@@ -828,7 +828,7 @@ function xu() {
 }
 async function Mg(e) {
   if (!e) return On(Nn({ status: "unsupported", detail: "missing-audio-context" }));
-  if (Rn?.ctx === e) return On(Nn(Rn.snapshot));
+  if (Rn?.ctx === e) return On(Nn(/** @type {NonNullable<typeof Rn>} */ (Rn).snapshot));
   Y2 || (Y2 = j1e(e).then((n) => ((Rn = n), n)));
   const t = await Y2;
   return On(Nn(t.snapshot));
@@ -888,7 +888,7 @@ function H1e(e, t) {
       xu())
     : On(Nn({ status: "unsupported", detail: "missing-audio-context" }));
 }
-function V1e(e, t) {
+function V1e(e, /** @type {import('../ts/live/waveStarterVoice').SampleCandidate} */ t) {
   return e
     ? (Mg(e).then((n) => {
         if (!Rn?.node || n.status !== "loaded") return;
@@ -919,7 +919,7 @@ function V1e(e, t) {
       xu())
     : On(Nn({ status: "unsupported", detail: "missing-audio-context" }));
 }
-function W1e(e, t) {
+function W1e(e, /** @type {import('../ts/live/waveStarterVoice').SynthCandidate} */ t) {
   return e
     ? (Mg(e).then((n) => {
         if (!Rn?.node || n.status !== "loaded") return;
@@ -944,7 +944,7 @@ function W1e(e, t) {
       xu())
     : On(Nn({ status: "unsupported", detail: "missing-audio-context" }));
 }
-function jW(e) {
+function jW(/** @type {{ ctx: AudioContext; messageType: string; candidate: import('../ts/live/waveStarterVoice').SynthCandidate | import('../ts/live/waveStarterVoice').SampleCandidate; ownership: import('../ts/live/waveStarterVoice').VoiceOwnership }} */ e) {
   return e.ctx
     ? (Mg(e.ctx).then((t) => {
         if (!Rn?.node || t.status !== "loaded") return;
@@ -997,7 +997,7 @@ function jW(e) {
       xu())
     : On(Nn({ status: "unsupported", detail: "missing-audio-context" }));
 }
-function q1e(e, t, n) {
+function q1e(e, /** @type {import('../ts/live/waveStarterVoice').SynthCandidate} */ t, /** @type {import('../ts/live/waveStarterVoice').VoiceOwnership} */ n) {
   return jW({
     ctx: e,
     messageType: "wave-starter-synth-processor-runtime-voice",
@@ -1005,7 +1005,7 @@ function q1e(e, t, n) {
     ownership: n
   });
 }
-function Q1e(e, t, n) {
+function Q1e(e, /** @type {import('../ts/live/waveStarterVoice').SampleCandidate} */ t, /** @type {import('../ts/live/waveStarterVoice').VoiceOwnership} */ n) {
   return jW({
     ctx: e,
     messageType: "wave-starter-sample-processor-runtime-voice",
@@ -1022,7 +1022,7 @@ function np(e, t) {
   const n = jI(t);
   return n === null || !Number.isFinite(e) ? null : Math.max(0, Math.round(e - n));
 }
-function X1e(e) {
+function X1e(/** @type {import('../ts/live/waveStarterVoice').AttackSlotState} */ e) {
   const t = np(e.nowMs, e.pendingRequestedAtMs),
     n = np(e.nowMs, e.lastRequestAtMs),
     r = np(e.nowMs, e.lastDeferredAtMs),
@@ -1088,7 +1088,7 @@ function X1e(e) {
     }
   );
 }
-function Y1e(e) {
+function Y1e(/** @type {import('../ts/live/waveStarterVoice').AttackSlotState} */ e) {
   const t = X1e(e);
   return (typeof window < "u" && (window[K1e] = t), t);
 }
@@ -1213,12 +1213,13 @@ const eAe = ({ runtimeRef: e, ...t }) => (e.current || (e.current = Z1e(t)), e.c
   tAe = (e, t, n = !1, r) => {
     eAe(e).request(t, n, r);
   },
-  nAe = (e) => {
+  nAe = (/** @type {Xen.Ref<any>} */ e) => {
     (e.current?.dispose(), (e.current = null));
   },
   S8 = "tape_halo",
   rAe = new Set(bS.map((e) => e.value));
-function $w(e) {
+/** @returns {import('../ts/live/waveStarterVoice').SoundChoice} */
+function $w(/** @type {string | null | undefined} */ e) {
   if (typeof e === "string" && e.startsWith("entrophon:"))
     return {
       kind: "preset",
@@ -1266,10 +1267,15 @@ function aAe(e) {
       return 1;
   }
 }
-function pL(e) {
-  const launchX = Number.isFinite(e.options?.waveLaunchX) ? e.options.waveLaunchX : e.cursorX;
+/** Where on the timbre axis an attack sits, in pixels of the stage: the place it was launched from, else the pointer. */
+function waveTimbreX(/** @type {Xen.WaveAttackOptions | null | undefined} */ options, /** @type {number} */ cursorX) {
+  const launchX = /** @type {number} */ (Number.isFinite(options?.waveLaunchX) ? options?.waveLaunchX : cursorX);
+  return { launchX, timbreX: __XenAvalanche.timbreX(options, launchX) };
+}
+function pL(/** @type {{ baseFreq: number; isSector: boolean; cursorX: number; octaveHeld: boolean; swell: number; runtimeVolume: number; waveTimbreGradientEnabled: boolean; waveTimbreGradientX: any; waveVolumeGradientEnabled: boolean; waveVolumeGradientX: any; options?: Xen.WaveAttackOptions | null | undefined }} */ e) {
+  const { launchX, timbreX } = waveTimbreX(e.options, e.cursorX);
   let t = oZ(
-    __XenAvalanche.timbreX(e.options, launchX),
+    timbreX,
     e.waveTimbreGradientEnabled,
     e.waveTimbreGradientX
   );
@@ -1290,7 +1296,7 @@ function pL(e) {
       held: e.octaveHeld,
       lane: uxe(e.options) === "klaviatur" ? "keyboard" : "wave",
       exact:
-        Number.isFinite(e.options?.keyboardExactPitchHz) && e.options.keyboardExactPitchHz > 0
+        Number.isFinite(e.options?.keyboardExactPitchHz) && /** @type {any} */ (e.options).keyboardExactPitchHz > 0
     }),
     r = Math.max(0.12, Math.min(3.35, 1 + e.swell * 2.35)),
     a = iZ(launchX, e.waveVolumeGradientEnabled, e.waveVolumeGradientX),
@@ -1324,7 +1330,7 @@ function v8(e) {
   const n = aZ(e);
   return (B1.length >= oAe && B1.shift(), B1.push({ amount: e, curve: n }), n);
 }
-function iAe(e) {
+function iAe(/** @type {{ ctx: AudioContext; toneFreq: number; waveform: any; shapedCutoff: number; shapedResonance: number; waveGradient: any; renderPlan: any; mainOutput: AudioNode; auxTargets: readonly (AudioNode | null | undefined)[] }} */ e) {
   const {
       ctx: t,
       toneFreq: n,
@@ -1446,7 +1452,7 @@ function iAe(e) {
     }
   );
 }
-function sAe(e) {
+function sAe(/** @type {ReturnType<typeof iAe>} */ e) {
   e.nodesToDisconnect.forEach((t) => {
     try {
       t.disconnect();
@@ -1467,7 +1473,7 @@ function cAe() {
 function uAe(e) {
   return __XenTs_waveStarterGradientShape.resolveWaveStarterToneAudioStart(e);
 }
-function VW(e) {
+function VW(/** @type {import('../ts/live/waveStarterVoice').WaveToneNote} */ e) {
   const t = e.silentHotPath ? () => {} : ea,
     n = HW({
       waveGradient: e.waveGradient,
@@ -1519,7 +1525,7 @@ function VW(e) {
   let f = null,
     b = 1,
     g = 1,
-    y = e.waveTargets;
+    y = /** @type {readonly (AudioNode | null | undefined)[]} */ (e.waveTargets);
   if (e.wavePlan) {
     if (((f = e.transientRuntime.admitVoice(e.wavePlan, e.prominence)), !f))
       return (t("scheduled-tone-oscillator", "voice-rejected", 1), !1);

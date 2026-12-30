@@ -262,7 +262,7 @@ function fje(e, t, n, r) {
     })),
       (M = `${t.prism ?? "Carrier"} applied as scattered experimental grid projection`));
   else {
-    const v = hje({
+    const v = /** @type {any} */ (hje({
       draft: e,
       channelIndex: g,
       totalBeats: b,
@@ -272,7 +272,7 @@ function fje(e, t, n, r) {
       velocity: Math.max(0.18, Math.min(1, y)),
       trackId: d,
       pendingPitchAnchor: r?.pendingPitchAnchor === !0
-    });
+    }));
     ((v.carrierIntegralTimbre = i === "last-hearing" ? (t.fieldTimbre ?? null) : null),
       (v.anchorHz = s.roundedAnchorHz),
       (v.carrierGeometryVersion = t.geometry?.version === 1 ? 1 : null),
@@ -771,10 +771,10 @@ async function __xenS1cCommitRootBank(entryId, rootConfig) {
     entryId,
     stage: "root-bank-verified",
     sourceKind: saved.sourceKind,
-    continuous: saved.synthPattern.notes.some(
-      (n) => n.localField || n.compiledPitchSemitones?.length > 1 || n.compiledGainCurve?.length > 1
+    continuous: /** @type {NonNullable<typeof saved.synthPattern>} */ (saved.synthPattern).notes.some(
+      (n) => n.localField || /** @type {number} */ (n.compiledPitchSemitones?.length) > 1 || /** @type {number} */ (n.compiledGainCurve?.length) > 1
     ),
-    noteCount: saved.synthPattern.notes.length
+    noteCount: /** @type {NonNullable<typeof saved.synthPattern>} */ (saved.synthPattern).notes.length
   };
 }
 function Gje() {
@@ -913,7 +913,7 @@ function Qje() {
     (window.__xensonarReadCarrierGestureSampleSaveProbe = () =>
       window.__xensonarCarrierGestureSampleSaveProbeReport ?? null);
 }
-function KK(e) {
+function KK(/** @type {Xen.Props<'waveformMix'>} */ e) {
   return Ti({
     version: "spectral-forge-transport-preview-request-v2",
     route: e.routeKind,
@@ -956,6 +956,7 @@ function $je(e) {
     detailMode: t?.detailMode ?? null
   };
 }
+/** @param {Xen.Props<'materialExport' | 'carrierIntegralSelection' | 'waveformMix' | 'carrierIntegralSynthLab'>} e */
 function Xje(e) {
   const t = Zp(e.materialExport.bars, e.materialExport.bpm, e.materialExport.beatsPerBar),
     n = Ar / Math.max(0.05, t),
@@ -1010,6 +1011,7 @@ function Xje(e) {
     currentPreviewRequest: c
   };
 }
+/** @param {Xen.Props<'spectralData' | 'waveformMix' | 'carrierIntegralSelection' | 'carrierIntegralSynthLab'>} e */
 function Yje(e) {
   return {
     spectralData: e.spectralData,
@@ -1056,7 +1058,7 @@ function uA(e) {
   }
 }
 const t6e = (e) => Math.max(0, Math.min(1, Number.isFinite(e) ? e : 0));
-function dA(e) {
+function dA(/** @type {import('../../ts/forge/previewMachine').PreviewMachineState} */ e) {
   switch (e.kind) {
     case "scheduled":
     case "prewarming":
@@ -1073,7 +1075,9 @@ function dA(e) {
       return null;
   }
 }
-function n6e(e, t) {
+/** Next state of the preview for an action.
+ * @returns {import('../../ts/forge/previewMachine').PreviewMachineState} */
+function n6e(/** @type {import('../../ts/forge/previewMachine').PreviewMachineState} */ e, t) {
   switch (t.type) {
     case "markDirty":
       return { kind: "dirty", reason: t.reason, routeKind: t.routeKind };
@@ -1213,7 +1217,7 @@ function o6e(e, t) {
 }
 function $K(e = {}) {
   const t = e.maxPreparedEntries ?? a6e,
-    n = P.useRef({ kind: "idle" }),
+    n = P.useRef(/** @type {import('../../ts/forge/previewMachine').PreviewMachineState} */ ({ kind: "idle" })),
     r = P.useRef(null),
     {
       transportPrewarmState: a,
@@ -1473,12 +1477,12 @@ function s6e(visible = true) {
       state.pointers.add(event.pointerId);
       mark();
     };
-    const pointerUp = (event) => {
+    const pointerUp = (/** @type {Xen.PointerInput} */ event) => {
       state.pointers.delete(event.pointerId);
       if (event.pointerType === "mouse") state.mouseDown = false;
       mark();
     };
-    const pointerMove = (event) => {
+    const pointerMove = (/** @type {Xen.PointerInput} */ event) => {
       if (event.buttons === 0 && state.pointers.has(event.pointerId)) pointerUp(event);
       else mark();
     };
@@ -1491,7 +1495,7 @@ function s6e(visible = true) {
       state.mouseDown = false;
       mark();
     };
-    const listeners = {
+    const listeners = /** @type {Record<string, (event: any) => void>} */ ({
       pointerdown: pointerDown,
       pointermove: pointerMove,
       pointerup: pointerUp,
@@ -1501,7 +1505,7 @@ function s6e(visible = true) {
       mouseup: mouse,
       wheel: mark,
       blur: reset
-    };
+    });
     for (const [name, listener] of Object.entries(listeners))
       window.addEventListener(name, listener, { capture: true, passive: true });
     let revision = pe.getState().renderVersion;
@@ -1535,7 +1539,7 @@ function s6e(visible = true) {
     }, [])
   };
 }
-async function l6e(e) {
+async function l6e(/** @type {HTMLCanvasElement} */ e) {
   const t = await new Promise((r) => e.toBlob(r, "image/png"));
   if (!t) throw new Error("Could not prepare image after downscaling");
   const n = URL.createObjectURL(t);
@@ -1611,7 +1615,7 @@ function u6e(e, t, n, r, a) {
     d = (r - l) * 0.5;
   return { dx: c, dy: d, drawWidth: s, drawHeight: l };
 }
-function YK(e, t, n, r, a, o, i) {
+function YK(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, o, i) {
   (e.save(),
     (e.fillStyle = "#ffffff"),
     e.fillRect(0, 0, o, i),
@@ -1620,7 +1624,7 @@ function YK(e, t, n, r, a, o, i) {
   const { dx: s, dy: l, drawWidth: c, drawHeight: d } = u6e(n, r, o, i, a);
   (e.drawImage(t, s, l, c, d), e.restore());
 }
-function d6e(e, t, n, r, a) {
+function d6e(/** @type {Float32Array} */ e, t, n, r, a) {
   const o = (l, c) => {
       const d = Math.max(0, Math.min(t - 1, l)),
         p = Math.max(0, Math.min(n - 1, c));
@@ -1642,7 +1646,7 @@ function d6e(e, t, n, r, a) {
       o(r + 1, a + 1);
   return Math.sqrt(i * i + s * s) * 0.25;
 }
-function m6e(e, t, n, r, a) {
+function m6e(/** @type {Float32Array} */ e, t, n, r, a) {
   let o = 0,
     i = 0;
   for (let s = -1; s <= 1; s++)
@@ -1722,6 +1726,7 @@ async function JK(e, t, n, r) {
   );
 }
 const HE = 0.86;
+/** @param {Xen.Props<'setWorkflowProgress' | 'setWorkflowBusy' | 'setStatusMessage' | 'spectralData'>} e */
 function p6e(e) {
   const [t, n] = P.useState(null),
     [r, a] = P.useState(null),
@@ -1770,7 +1775,7 @@ function p6e(e) {
       async (M) => {
         (e.setWorkflowBusy(!0),
           e.setWorkflowProgress(0.05),
-          e.setStatusMessage(`Dekodiere Audio ${M.name}...`));
+          e.setStatusMessage(`Decoding audio ${M.name}...`));
         try {
           const v = await Cg(M, (w) => e.setWorkflowProgress(w));
           (a({ file: M, source: v, startSec: 0, readMode: "legacy" }),
@@ -1855,7 +1860,7 @@ function p6e(e) {
       if (M) {
         (e.setWorkflowBusy(!0),
           e.setWorkflowProgress(0),
-          e.setStatusMessage(`Importiere Audio ${M.file.name}...`));
+          e.setStatusMessage(`Importing audio ${M.file.name}...`));
         try {
           (e.isPlaying && (xt.stop(), e.setIsPlaying(!1)), e.pushUndo());
           const v = sg(M.source, { startSec: M.startSec }),
@@ -1936,7 +1941,7 @@ function p6e(e) {
             e.setPlayheadPosition(0),
             e.setShowPlayheadMarker(!1),
             e.setStatusMessage(
-              `Image imported: ${v.imageWidth}×${v.imageHeight} → ${M.readMode === "legacy" ? "Legacy" : M.readMode === "contour" ? "Contour" : "Hybrid"} · ${M.fitMode === "crop" ? "Crop" : M.fitMode === "stretch" ? "Stretch" : M.fitMode === "containLeft" ? "align left" : "align right"} · ${M.hardContrast ? "hard contrast" : `Kontrast ${M.contrast.toFixed(2)}`}`
+              `Image imported: ${v.imageWidth}×${v.imageHeight} → ${M.readMode === "legacy" ? "Legacy" : M.readMode === "contour" ? "Contour" : "Hybrid"} · ${M.fitMode === "crop" ? "Crop" : M.fitMode === "stretch" ? "Stretch" : M.fitMode === "containLeft" ? "align left" : "align right"} · ${M.hardContrast ? "hard contrast" : `contrast ${M.contrast.toFixed(2)}`}`
             ),
             window.setTimeout(() => e.setStatusMessage(""), 2600),
             c());
@@ -1994,7 +1999,7 @@ function Xk(e) {
       .replace(/^-+|-+$/g, "") || "spectral-material"
   );
 }
-function Yk(e, t, n) {
+function Yk(/** @type {Blob} */ e, t, n) {
   const r = URL.createObjectURL(e);
   DV(r, e, t, n);
   const a = document.createElement("a");
@@ -2123,7 +2128,7 @@ function A6e(e) {
  * If the current machine happens to supply a Fretless timbre it rides along as an
  * optional extra; otherwise the notes carry none and the receiving track's
  * instrument plays them (same as Scattered). */
-function __xenSfmlFieldChoice(state, snapshot, options = {}) {
+function __xenSfmlFieldChoice(/** @type {Xen.ForgeWorkspace} */ state, snapshot, options = {}) {
   const machineId = state.carrierIntegralSelection?.machineId ?? null;
   let timbre = null;
   if (machineId)
@@ -2152,7 +2157,7 @@ function __xenSfmlFieldChoice(state, snapshot, options = {}) {
     }
   return { machineId: timbre ? machineId : null, timbre, fallback: false, reason: null };
 }
-function __xenForgePinkPlan(state, selection, options = {}) {
+function __xenForgePinkPlan(/** @type {Xen.ForgeWorkspace} */ state, /** @type {import('../../ts/forge/forgeState').NavigatorSelection | null} */ selection, options = {}) {
   if (selection)
     return {
       detail: null,
@@ -2160,13 +2165,13 @@ function __xenForgePinkPlan(state, selection, options = {}) {
         "Navigator selection contains only a rendered audio window; Scattered requires the complete carrier figure."
     };
   const snapshot = state.createProjectSnapshot();
-  const geometry = __xenCompileCarrierGeometry(TR(snapshot), {
+  const geometry = /** @type {any} */ (__xenCompileCarrierGeometry(TR(snapshot), {
     bars: state.materialExport.bars,
     beatsPerBar: state.materialExport.beatsPerBar,
     bpm: state.materialExport.bpm,
     baseHz: state.materialExport.rootHz,
     pitchRatio: Math.pow(2, (options.pitchSemis ?? __f3565PitchSemis()) / 12)
-  });
+  }));
   if (!geometry.config) return { detail: null, reason: geometry.summary.reason };
   const field = __xenSfmlFieldChoice(state, snapshot, options),
     label = options.sourceName ?? __f333CurrentLabel(state);
@@ -2175,7 +2180,7 @@ function __xenForgePinkPlan(state, selection, options = {}) {
   return {
     request: null,
     detail: {
-      carrierProjectId: state.selectedProjectId ?? null,
+      carrierProjectId: /** @type {any} */ (state).selectedProjectId ?? null,
       carrierRevision: state.renderVersion ?? null,
       machineId: field.machineId ?? "carrier-geometry",
       sourcePrism: label,
@@ -2242,7 +2247,7 @@ function __xenSfmlPreflightContract(e) {
           : "Audio Paint variant is unavailable."
       };
 }
-function __xenSfmlDirectAvailability(state, selection) {
+function __xenSfmlDirectAvailability(/** @type {Xen.ForgeWorkspace} */ state, /** @type {import('../../ts/forge/forgeState').NavigatorSelection | null} */ selection) {
   const off = (reason) => ({ ready: false, reason }),
     on = () => ({ ready: true, reason: null });
   let plan = null,
@@ -2286,7 +2291,7 @@ function __xenSfmlDirectAvailability(state, selection) {
     grained: raw
   });
 }
-async function __xenForgePinkRender(state, plan, options = {}) {
+async function __xenForgePinkRender(/** @type {Xen.ForgeWorkspace} */ state, plan, options = {}) {
   // The currently active hearing is captured by __f333ExportCurrent at Send time.
   // Rendering may prepare Donor, but must not silently become Basic Synth.
   return {
@@ -2305,7 +2310,7 @@ async function __xenSfmlPrepareRawListeningBeforeGuard(requestedRoute) {
     __ForgeDonorRoutingF317.getSnapshot().phase === "idle" &&
     Vt.getSnapshot().phase !== "analyzing";
   if (!ready())
-    await new Promise((resolve, reject) => {
+    await /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
       let settled = false,
         timer = null,
         unsubscribeRouting = () => {},
@@ -2329,7 +2334,7 @@ async function __xenSfmlPrepareRawListeningBeforeGuard(requestedRoute) {
         30000
       );
       check();
-    });
+    }));
   const route = __f333Route(pe.getState());
   if (route !== "donor" && route !== "hybrid")
     throw Error(
@@ -2339,7 +2344,7 @@ async function __xenSfmlPrepareRawListeningBeforeGuard(requestedRoute) {
 function __xenSfmlNoRawPlaceholder() {
   // The durable Material API requires a WAV body. Mark it explicitly unavailable
   // to the Raw importer; it is NEVER played or advertised as actual audio.
-  return globalThis.__XenWaveCoreW01.exportWav(
+  return /** @type {NonNullable<typeof globalThis.__XenWaveCoreW01>} */ (globalThis.__XenWaveCoreW01).exportWav(
     { channels: [new Float32Array(1)], sampleRate: 44100, frames: 1 },
     { format: "pcm16", dither: false }
   );
@@ -2361,16 +2366,16 @@ const __XenSFMLP8 = (() => {
     "stampFlipX",
     "stampFlipY"
   ];
-  const capture = (state, selection) => ({
+  const capture = (/** @type {Xen.ForgeWorkspace} */ state, /** @type {import('../../ts/forge/forgeState').NavigatorSelection | null} */ selection) => ({
     values: fields.map((key) => state?.[key]),
     selection,
     pitchSemis: __f3565PitchSemis()
   });
-  const matches = (snapshot, state, selection) =>
+  const matches = (snapshot, /** @type {Xen.ForgeWorkspace} */ state, /** @type {import('../../ts/forge/forgeState').NavigatorSelection | null} */ selection) =>
     snapshot.selection === selection &&
     snapshot.pitchSemis === __f3565PitchSemis() &&
     fields.every((key, index) => snapshot.values[index] === state?.[key]);
-  const make = (entryId, detail, state) => ({
+  const make = (entryId, detail, /** @type {Xen.ForgeWorkspace} */ state) => ({
     schemaVersion: 1,
     transferId: crypto.randomUUID(),
     entryId,
@@ -2410,6 +2415,7 @@ const __XenSFMLP8 = (() => {
   };
   return Object.freeze({ capture, matches, make, store, finalize, clear });
 })();
+/** @param {Xen.Props<'setStatusMessage' | 'setWorkflowProgress' | 'setWorkflowBusy' | 'materialExport' | 'sourceAsset' | 'spectralData' | 'waveformMix'>} e */
 function x6e(e) {
   const __f345BusyRef = P.useRef(false),
     __f345Transfer = P.useRef(null),
@@ -2491,12 +2497,12 @@ function x6e(e) {
             `${name}.${flac ? "flac" : "wav"}`,
             "spectralForge/TransportBar.handleDownloadCurrentPreview"
           );
-          __f345Status(`${n()} als ${flac ? "FLAC" : "WAV"} heruntergeladen`);
+          __f345Status(`${n()} downloaded as ${flac ? "FLAC" : "WAV"}`);
           void 0;
         } catch (error) {
           console.error("Current hearing download error:", error);
           __f345Status(
-            `${n()}-${flac ? "FLAC" : "WAV"}-Download fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`
+            `${n()}-${flac ? "FLAC" : "WAV"} download failed: ${error instanceof Error ? error.message : String(error)}`
           );
           void 0;
         } finally {
@@ -2529,10 +2535,10 @@ function x6e(e) {
         const destinationLabel = root
           ? "Root Follow Loop"
           : pink
-            ? "pinke Spur im Melodic Loop"
+            ? "pink track in the Melodic Loop"
             : "Material Track";
         e.setWorkflowBusy(!0);
-        __f345Status(`${n()} an ${destinationLabel} senden …`);
+        __f345Status(`${n()} → ${destinationLabel} · sending …`);
         try {
           const selected = __ForgeNavigatorSample.current(),
             requestedName = __f333NavigatorTypedName();
@@ -2542,7 +2548,7 @@ function x6e(e) {
           // SEND-FIG-01: Scattered / Fretless Field / Monotone send the abstract Carrier
           // figure only. They neither prepare nor render the current hearing.
           const figureOnly =
-            pink && ["scattered", "last-hearing", "monotone"].includes(selectedPinkMode);
+            pink && ["scattered", "last-hearing", "monotone"].includes(/** @type {any} */ (selectedPinkMode));
           const requestedRawRoute = pink ? __f333Route(pe.getState()) : null;
           let rawPreflightError = null;
           if (pink && !figureOnly) {
@@ -2555,11 +2561,11 @@ function x6e(e) {
           const state = pe.getState(),
             originalHearing = requestedRawRoute,
             sourceSnapshot = pink ? __XenSFMLP8.capture(state, selected) : null,
-            pinkPlan = pink
+            pinkPlan = /** @type {any} */ (pink
               ? __xenForgePinkPlan(state, selected, { strictMachine: !!selectedPinkMode })
-              : null;
+              : null);
           if (pink && selectedPinkMode) {
-            const capability = __xenSfmlDirectAvailability(state, selected)[selectedPinkMode];
+            const capability = /** @type {Record<string, any>} */ (__xenSfmlDirectAvailability(state, selected))[selectedPinkMode];
             if (!capability?.ready)
               throw Error(
                 capability?.reason || "Requested interpretation is unavailable for this figure."
@@ -2659,8 +2665,8 @@ function x6e(e) {
             ...(clip
               ? {
                   sourceVersion: "xensonar-forge-navigator-selection-v1",
-                  navigatorSourceStart: selected.start,
-                  navigatorSourceEnd: selected.end
+                  navigatorSourceStart: /** @type {NonNullable<typeof selected>} */ (selected).start,
+                  navigatorSourceEnd: /** @type {NonNullable<typeof selected>} */ (selected).end
                 }
               : {}),
             durationSec,
@@ -2686,12 +2692,12 @@ function x6e(e) {
               materialName: exportMeta.name,
               durationSec,
               projectionMode: ["scattered", "last-hearing", "monotone", "grained"].includes(
-                selectedPinkMode
+                selectedPinkMode ?? ""
               )
                 ? selectedPinkMode
                 : pinkPlan.detail.projectionMode,
               directMode: ["scattered", "last-hearing", "monotone", "grained"].includes(
-                selectedPinkMode
+                selectedPinkMode ?? ""
               )
                 ? selectedPinkMode
                 : null
@@ -2839,7 +2845,7 @@ function x6e(e) {
                 "Melodic room switch could not be dispatched; pending Carrier remains saved."
               );
           }
-          if (!pink) __f345Status(`${n()} an ${destinationLabel} übergeben · ${entry.name}`);
+          if (!pink) __f345Status(`${n()} → ${destinationLabel} · handed over · ${entry.name}`);
           return {
             ok: true,
             stage: pink ? "receiver-pending" : "bank-notified",
@@ -2874,7 +2880,7 @@ function x6e(e) {
       ]
     ),
     o = P.useCallback(async () => {
-      (e.setWorkflowBusy(!0), __f345Status("Exportiere Material (WAV + JSON)..."));
+      (e.setWorkflowBusy(!0), __f345Status("Exporting material (WAV + JSON)..."));
       try {
         const i = Xk(e.materialExport.name),
           s = Vt.getSnapshot().selected,

@@ -216,8 +216,7 @@ describe('MATERIAL-GRAPH-02: Material Store, Auto-Persistence, Cross-Room Links 
     const allMain = JSON.stringify(manifest);
     assert.ok(allMain.includes('015d-xen-wave-material-store-w01.js'), 'Material Store must be registered in source-manifest.json');
 
-    const spaintSrc = require('./helpers/load_section.cjs').readSpaintMain() + '\n' +
-      fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-spaint-layers-ui-w01.js'), 'utf8');
+    const spaintSrc = require('./helpers/load_section.cjs').readSpaintMain();
     assert.ok(spaintSrc.includes('scheduleAutoSaveDraft('), 'SpectralPaint must auto-save clip drafts');
     assert.ok(spaintSrc.includes('tryAutoRestoreClipDraft('), 'SpectralPaint must auto-restore clip drafts');
     assert.ok(spaintSrc.includes('data-xwe-recipe-lib-drawer'), 'SpectralPaint must render the built-in Recipe Library drawer');

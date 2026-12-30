@@ -19,5 +19,5 @@ assert(panel.includes('data-forge-diagnostic-timbre-source'), 'Timbre origin lab
 assert(panel.includes('u.jsx(__ForgeMaterialMetadata'), 'raw metadata component must remain available');
 assert(!panel.slice(nameStart,nameStart+1200).includes('Timbre: '), 'Timbre status must not remain below NAME');
 assert(s.includes('Additional Sound Paths & Diagnostics'),'do not invent new accordion');
-assert(panel.includes('Alternative Taktdeutungen'),'keep advanced alternatives');
+assert(panel.includes('Alternative Meter Readings'),'keep advanced alternatives');
 console.log('P29 PASS: cache/library/purple-mask provenance and diagnostics portal wiring');

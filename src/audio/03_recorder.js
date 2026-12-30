@@ -5,9 +5,11 @@
  * computes waveform peaks, applies non-destructive crop ranges, and encodes WAVs.
  */
 
+/** @param {any} e a section was cut out @param {number} t bytes */
 function xve(e, t) {
   return `${e ? "Crop" : "WAV"} download started (${(t / 1024 / 1024).toFixed(2)} MB).`;
 }
+/** Take or section as a WAV file. @param {import('../ts/runtime/recorderState').TakeExport} e */
 async function Mve(e) {
   const { buffer: t, range: n = null, filenameBase: r, sourceMode: a, markers: o } = e;
   if (!t) throw new Error("No recording available.");
@@ -25,6 +27,7 @@ async function Mve(e) {
     }
   );
 }
+/** The same as a file that another room takes. @param {import('../ts/runtime/recorderState').TakeExport} e */
 async function wve(e) {
   const { buffer: t, range: n = null, filenameBase: r, sourceMode: a } = e,
     { left: o, right: i, effectiveDurationMs: s } = TW(t, n),
@@ -38,6 +41,7 @@ async function wve(e) {
     isCrop: !!n
   };
 }
+/** Sends a take or section to another room. @param {import('../ts/runtime/recorderState').TakeSend} e */
 async function Rve(e) {
   const {
     buffer: t,
@@ -75,7 +79,7 @@ async function Rve(e) {
     exportMessage = stemRun.message;
   } else if (toMaterial) {
     const durSec = Math.max(0.05, i.effectiveDurationMs / 1000);
-    let bpm = Number(mm?.bpm) > 0 ? Number(mm.bpm) : null;
+    let bpm = Number(mm?.bpm) > 0 ? Number(/** @type {NonNullable<typeof mm>} */ (mm).bpm) : null;
     if (!bpm) {
       try {
         const live = Number(__XenMainRoomSessionBridge.liveClock().bpm);
@@ -115,7 +119,7 @@ async function Rve(e) {
   } else if (toMultitrack) {
     const inbox = globalThis.__XenMultitrackInbox;
     if (!inbox) throw new Error("Multitrack is not available in this build.");
-    let bpm = Number(mm?.bpm) > 0 ? Number(mm.bpm) : null;
+    let bpm = Number(mm?.bpm) > 0 ? Number(/** @type {NonNullable<typeof mm>} */ (mm).bpm) : null;
     if (!bpm) {
       try {
         const live = Number(__XenMainRoomSessionBridge.liveClock().bpm);
@@ -149,12 +153,13 @@ async function Rve(e) {
       : `materialforge-send full duration=${i.effectiveDurationMs} filename=${i.filename} target=${e.target || "editor"}`
   };
 }
+/** @param {{ blob: Blob | null; setRecordingPreviewUrl: import('../ts/runtime/react').SetState<string | null> } & Xen.Props<'recordingPreviewUrlRef'>} e */
 function Cve(e) {
   const { blob: t, recordingPreviewUrlRef: n, setRecordingPreviewUrl: r } = e,
     a = vve(n.current, t);
   ((n.current = a), r(a));
 }
-async function kve(e) {
+async function kve(/** @type {Xen.Props<'setRecordingState' | 'recordedBufferRef' | 'lastRecordingSourceModeRef' | 'recordingMarkersRef' | 'setRecordingMarkers'> & { range?: import('../ts/runtime/recorderState').TakeRange | null; filenameBase: string }} */ e) {
   const {
       range: t = null,
       recordedBufferRef: n,
@@ -200,7 +205,7 @@ async function kve(e) {
     s((f) => ({ ...f, exportStatus: "error", exportMessage: `WAV export failed: ${p}` }));
   }
 }
-async function Pve(e) {
+async function Pve(/** @type {Xen.Props<'setRecordingState' | 'recordedBufferRef' | 'lastRecordingSourceModeRef' | 'recordingMarkersRef' | 'setRecordingMarkers'> & Pick<import('../ts/runtime/recorderState').TakeSend, 'range' | 'filenameBase' | 'target' | 'meterMeta' | 'labelOverride' | 'skipNavigate'>} */ e) {
   const {
       range: t = null,
       recordedBufferRef: n,
@@ -255,16 +260,17 @@ async function Pve(e) {
     s((f) => ({ ...f, exportStatus: "error", exportMessage: `Send to ${__where} failed: ${p}` }));
   }
 }
+/** @param {any} e */
 function Ive(e) {
   Sve(e);
 }
 const __XenLiveRecClock =
-  globalThis.__XenLiveRecClock ||
+  /** @type {any} */ (globalThis).__XenLiveRecClock ||
   (globalThis.__XenLiveRecClock = (() => {
     let active = !1,
       ms = 0,
       label = "";
-    const subs = new Set();
+    const /** @type {Set<(active: boolean, ms: number, label: string) => void>} */ subs = new Set();
     return {
       get active() {
         return active;
@@ -275,6 +281,7 @@ const __XenLiveRecClock =
       get label() {
         return label;
       },
+      /** @param {boolean} nextActive @param {number} nextMs @param {string} nextLabel */
       publish(nextActive, nextMs, nextLabel) {
         if (active === nextActive && ms === nextMs && label === nextLabel) return;
         active = nextActive;
@@ -285,6 +292,7 @@ const __XenLiveRecClock =
             fn(active, ms, label);
           } catch {}
       },
+      /** @param {(active: boolean, ms: number, label: string) => void} fn */
       subscribe(fn) {
         subs.add(fn);
         return () => {
@@ -293,13 +301,15 @@ const __XenLiveRecClock =
       }
     };
   })());
+/** The clock in the header while recording.
+ * @param {Xen.Props<'recordingStartAtRef'> & { isRecording: boolean; resolveRecordingDurationMs(startedAt: number): number }} e */
 function Eve(e) {
   const { isRecording: t, recordingStartAtRef: n, resolveRecordingDurationMs: a } = e;
   if (!t) {
     __XenLiveRecClock.publish(!1, 0, "");
     return () => {};
   }
-  let o = null;
+  let /** @type {number | null} */ o = null;
   const i = kge(),
     s = () => {
       const l = n.current ?? performance.now(),
@@ -317,15 +327,19 @@ function Eve(e) {
     }
   );
 }
+/** @param {{ addRecordingMarker(source: string): unknown; isEditableTarget(target: any): boolean; isForgeHotkeyTarget(target: any): boolean }} e */
 function Fve(e) {
   const { addRecordingMarker: t, isEditableTarget: n, isForgeHotkeyTarget: r } = e;
-  return (a) => {
+  return (/** @type {Xen.KeyInput} */ a) => {
     n(a.target) ||
       r(a.target) ||
       !(a.code === "F9" || a.key === "F9") ||
       (a.preventDefault(), t("key"));
   };
 }
+/** Keeps the playhead on the player of a take in memory.
+ * @param {Xen.Props<'recordingPreviewAudioRef' | 'recordedBufferRef'> & { recordingPreviewUrl: string | null; fallbackDurationMs: number;
+ *   setRecordingPlayheadMs(ms: number): void; clampValue(value: number, lowest: number, highest: number): number; previewOffsetRef?: Xen.Ref<number> }} e */
 function Tve(e) {
   const {
     recordingPreviewUrl: t,
@@ -338,7 +352,7 @@ function Tve(e) {
   } = e;
   if (!t) return (o(0), () => {});
   let s = 0,
-    el = null,
+    /** @type {HTMLAudioElement | null} */ el = null,
     lastMs = -1;
   const l = Pge(!0);
   const sync = () => {
@@ -404,6 +418,7 @@ function Tve(e) {
     l.markReleased("recording-preview-playhead-raf-cancelled");
   };
 }
+/** @param {Xen.Props<'recordingStopTimerRef' | 'recordingPreviewUrlRef'>} e */
 function Lve(e) {
   const {
     recordingStopTimerRef: t,
@@ -417,7 +432,7 @@ function Lve(e) {
     eL("recording-cleanup-media-recorder-stopped-or-inactive"),
     r.current && (a(r.current), (r.current = null)));
 }
-function Bve(e) {
+function Bve(/** @type {Xen.Props<'setRecordingState' | 'recordingState' | 'recordingMarkers' | 'recordingMarkersRef' | 'recordingPreviewUrlRef' | 'recordingPreviewAudioRef' | 'recordingStartAtRef' | 'recordingStopTimerRef' | 'recordedBufferRef'>} */ e) {
   const {
     recordingMarkers: t,
     recordingMarkersRef: n,
@@ -491,6 +506,7 @@ function Bve(e) {
       []
     ));
 }
+/** @param {import('../ts/runtime/recorderState').TakePlayerOptions} options */
 function createLongPcmStreamPlayer({
   getAudioContext,
   readFrames,
@@ -501,7 +517,7 @@ function createLongPcmStreamPlayer({
   lookaheadSec = 8,
   maxQueuedSources = 6
 }) {
-  let meta = null,
+  let /** @type {import('../ts/runtime/longRecording').LongTake | null} */ meta = null,
     epoch = 0,
     playing = false,
     buffering = false,
@@ -511,11 +527,11 @@ function createLongPcmStreamPlayer({
     rangeStartFrame = 0,
     rangeEndFrame = 0,
     looping = false,
-    loopRangeMs = null;
-  let ctx = null,
-    masterGain = null,
-    sessionGain = null;
-  let activeSources = new Set();
+    /** @type {import('../ts/runtime/recorderState').TakeRange | null} */ loopRangeMs = null;
+  let /** @type {AudioContext | null} */ ctx = null,
+    /** @type {GainNode | null} */ masterGain = null,
+    /** Of one start; faded out when the player jumps. @type {GainNode | null} */ sessionGain = null;
+  let /** @type {Set<AudioBufferSourceNode>} */ activeSources = new Set();
   let nextFrameToRead = 0,
     nextCtxTime = 0,
     anchorCtxTime = 0,
@@ -525,10 +541,10 @@ function createLongPcmStreamPlayer({
     reachedEnd = false,
     firstChunkScheduled = false;
   let rafId = 0,
-    pumpTimer = 0,
-    vclk = null,
+    /** @type {any} */ pumpTimer = 0,
+    /** @type {any} */ vclk = null,
     lastEmittedMs = -1;
-  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const clamp = (/** @type {number} */ v, /** @type {number} */ lo, /** @type {number} */ hi) => Math.min(hi, Math.max(lo, v));
   const getDurationMs = () =>
     meta && meta.sampleRate > 0 ? Math.round((meta.frames / meta.sampleRate) * 1000) : 0;
   const getPositionMs = () =>
@@ -553,6 +569,7 @@ function createLongPcmStreamPlayer({
       loopRange: loopRangeMs
     });
   };
+  /** Frame that is heard now, or will be when the picture appears (`rafTs`). @type {(rafTs?: any) => number} */
   const computeCurrentFrame = (rafTs) => {
     if (!meta || !ctx || !playing) return positionFrame;
     const sr = meta.sampleRate;
@@ -643,11 +660,11 @@ function createLongPcmStreamPlayer({
     emitPlayhead(true);
     emitState();
   };
-  const startTickers = (myEpoch) => {
+  const startTickers = (/** @type {number} */ myEpoch) => {
     stopLoops();
     const vc = globalThis.__XenVisualClock;
     vclk = vc && ctx ? vc.create(ctx, anchorCtxTime) : null;
-    const tick = (rafTs) => {
+    const tick = (/** @type {number} */ rafTs) => {
       if (myEpoch !== epoch || !playing) return;
       positionFrame = computeCurrentFrame(rafTs);
       emitPlayhead(false);
@@ -662,6 +679,7 @@ function createLongPcmStreamPlayer({
       void pump(myEpoch);
     }, 250);
   };
+  /** Reads and lines up pieces until enough lie ahead. @type {(myEpoch: number) => Promise<void>} */
   const pump = async (myEpoch) => {
     if (myEpoch !== epoch || !playing || !meta || !ctx) return;
     if (feeding) {
@@ -692,7 +710,7 @@ function createLongPcmStreamPlayer({
         }
         const interleaved = await readFrames(meta, chunkStart, chunkEnd);
         if (myEpoch !== epoch || !playing || !ctx || !sessionGain) break;
-        const buf = ctx.createBuffer(2, frames, sr);
+        const /** @type {AudioBuffer} */ buf = ctx.createBuffer(2, frames, sr);
         const chL = buf.getChannelData(0),
           chR = buf.getChannelData(1);
         for (let idx = 0; idx < frames; idx++) {
@@ -760,11 +778,12 @@ function createLongPcmStreamPlayer({
       }
     }
   };
+  /** @type {(request?: import('../ts/runtime/recorderState').TakePlayRequest) => Promise<void>} */
   const startPlayback = async ({
     meta: nextMeta = null,
-    startMs = null,
-    rangeStartMs = null,
-    endMs = null,
+    startMs = /** @type {any} */ (null),
+    rangeStartMs = /** @type {any} */ (null),
+    endMs = /** @type {any} */ (null),
     loop = false
   } = {}) => {
     if (nextMeta) meta = nextMeta;
@@ -811,16 +830,16 @@ function createLongPcmStreamPlayer({
           masterGain?.disconnect();
         } catch {}
         ctx = nextCtx;
-        masterGain = ctx.createGain();
+        masterGain = /** @type {AudioContext} */ (ctx).createGain();
         masterGain.gain.value = muted ? 0 : volume;
         masterGain.connect(
-          globalThis.__XenAudioSafety?.getSafeDestination?.(ctx) || ctx.destination
+          globalThis.__XenAudioSafety?.getSafeDestination?.(ctx) || /** @type {AudioContext} */ (ctx).destination
         );
       }
-      sessionGain = ctx.createGain();
+      sessionGain = /** @type {AudioContext} */ (ctx).createGain();
       sessionGain.connect(masterGain);
-      const startAt = ctx.currentTime + 0.035;
-      sessionGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      const startAt = /** @type {AudioContext} */ (ctx).currentTime + 0.035;
+      sessionGain.gain.setValueAtTime(0.0001, /** @type {AudioContext} */ (ctx).currentTime);
       nextCtxTime = startAt;
       anchorCtxTime = startAt;
       anchorFrame = startFrame;
@@ -860,7 +879,7 @@ function createLongPcmStreamPlayer({
     onPlayheadMs?.(0);
     emitState();
   };
-  const loadMeta = (nextMeta) => {
+  const loadMeta = (/** @type {import('../ts/runtime/longRecording').LongTake | null} */ nextMeta) => {
     epoch++;
     stopSources(4);
     meta = nextMeta || null;
@@ -874,7 +893,7 @@ function createLongPcmStreamPlayer({
     onPlayheadMs?.(0);
     emitState();
   };
-  const seek = (ms) => {
+  const seek = (/** @type {number} */ ms) => {
     if (!meta || !(meta.sampleRate > 0)) return;
     const dur = getDurationMs();
     const clamped = clamp(Math.round(Number(ms) || 0), 0, dur);
@@ -890,8 +909,8 @@ function createLongPcmStreamPlayer({
       void startPlayback({
         meta,
         startMs: clamped,
-        rangeStartMs: keepLoop ? loopRangeMs.startMs : null,
-        endMs: keepLoop ? loopRangeMs.endMs : null,
+        rangeStartMs: keepLoop ? /** @type {import('../ts/runtime/recorderState').TakeRange} */ (loopRangeMs).startMs : null,
+        endMs: keepLoop ? /** @type {import('../ts/runtime/recorderState').TakeRange} */ (loopRangeMs).endMs : null,
         loop: keepLoop
       });
     } else {
@@ -906,7 +925,7 @@ function createLongPcmStreamPlayer({
     }
     void startPlayback({ meta, startMs: getPositionMs(), endMs: null, loop: false });
   };
-  const setVolume = (nextVol) => {
+  const setVolume = (/** @type {number} */ nextVol) => {
     volume = clamp(Number(nextVol), 0, 1);
     if (volume > 0 && muted) muted = false;
     if (masterGain && ctx) {
@@ -966,6 +985,9 @@ function createLongPcmStreamPlayer({
 if (typeof globalThis !== "undefined")
   globalThis.__xenCreateLongPcmStreamPlayer = createLongPcmStreamPlayer;
 
+/** The master recorder as the Live Room uses it.
+ * @param {{ ensureAudioReady(): Promise<AudioContext>; ensureRecordingDestination(ctx: AudioContext, source: import('../ts/runtime/recorderState').TakeSource): any;
+ *   isEditableTarget(target: any): boolean; isForgeHotkeyTarget(target: any): boolean }} e */
 function Dve(e) {
   const {
       ensureAudioReady: t,
@@ -975,18 +997,18 @@ function Dve(e) {
     } = e,
     discardedRecordersRef = P.useRef(new WeakSet()),
     o = P.useRef(null),
-    i = P.useRef([]),
-    s = P.useRef(null),
-    l = P.useRef(null),
-    c = P.useRef(null),
-    d = P.useRef(null),
-    p = P.useRef(null),
-    f = P.useRef([]),
-    b = P.useRef(null),
-    g = P.useRef("with_drums"),
+    i = P.useRef(/** @type {Blob[]} */ ([])),
+    s = P.useRef(/** @type {number | null} */ (null)),
+    l = P.useRef(/** @type {number | null} */ (null)),
+    c = P.useRef(/** @type {AudioBuffer | null} */ (null)),
+    d = P.useRef(/** @type {HTMLAudioElement | null} */ (null)),
+    p = P.useRef(/** @type {string | null} */ (null)),
+    f = P.useRef(/** @type {import('../ts/runtime/recorderState').RecordingMarker[]} */ ([])),
+    b = P.useRef(/** @type {HTMLElement | null} */ (null)),
+    g = P.useRef(/** @type {import('../ts/runtime/recorderState').TakeSource} */ ("with_drums")),
     flacBusyRef = P.useRef(!1),
     [flacBusy, setFlacBusy] = P.useState(!1),
-    [y, x] = P.useState({
+    [y, x] = P.useState(/** @type {import('../ts/runtime/recorderState').RecorderState} */ ({
       isRecording: !1,
       durationMs: 0,
       hasTake: !1,
@@ -995,21 +1017,21 @@ function Dve(e) {
       exportStatus: "idle",
       exportMessage: "",
       liveBpm: null
-    }),
-    [A, M] = P.useState([]),
-    [v, w] = P.useState([]),
-    [recordingStereoPeaks, setRecordingStereoPeaks] = P.useState(null),
-    [R, k] = P.useState(null),
+    })),
+    [A, M] = P.useState(/** @type {import('../ts/runtime/recorderState').RecordingMarker[]} */ ([])),
+    [v, w] = P.useState(/** @type {number[]} */ ([])),
+    [recordingStereoPeaks, setRecordingStereoPeaks] = P.useState(/** @type {import('../ts/runtime/longRecording').StereoPeaks | null} */ (null)),
+    [R, k] = P.useState(/** @type {string | null} */ (null)),
     [I, E] = P.useState(0),
-    [F, L] = P.useState(null),
-    [B, O] = P.useState(null),
+    [F, L] = P.useState(/** @type {import('../ts/runtime/recorderState').TakeRange | null} */ (null)),
+    [B, O] = P.useState(/** @type {import('../ts/runtime/recorderState').TakeRange | null} */ (null)),
     [T, _] = P.useState("with_drums"),
     [longSessionMode, setLongSessionMode] = P.useState(false),
-    longSinkRef = P.useRef(null),
+    longSinkRef = P.useRef(/** @type {{ id: string; meta: import('../ts/runtime/longRecording').LongTake } | null} */ (null)),
     previewOffsetRef = P.useRef(0),
     previewEpochRef = P.useRef(0),
-    [longArchiveList, setLongArchiveList] = P.useState([]),
-    [longStreamState, setLongStreamState] = P.useState({
+    [longArchiveList, setLongArchiveList] = P.useState(/** @type {import('../ts/runtime/longRecording').LongTake[]} */ ([])),
+    [longStreamState, setLongStreamState] = P.useState(/** @type {import('../ts/runtime/recorderState').TakePlayerState} */ ({
       playing: false,
       buffering: false,
       muted: false,
@@ -1018,11 +1040,11 @@ function Dve(e) {
       positionMs: 0,
       looping: false,
       loopRange: null
-    }),
-    longStreamRef = P.useRef(null),
-    [G, j] = P.useState([]),
-    [N, W] = P.useState([]),
-    [savedCrops, setSavedCrops] = P.useState([]),
+    })),
+    longStreamRef = P.useRef(/** @type {ReturnType<typeof createLongPcmStreamPlayer> | null} */ (null)),
+    [G, j] = P.useState(/** @type {{ id: string }[]} */ ([])),
+    [N, W] = P.useState(/** @type {{ id: string; side: 'left' | 'right' }[]} */ ([])),
+    [savedCrops, setSavedCrops] = P.useState(/** @type {import('../ts/runtime/recorderState').SavedCrop[]} */ ([])),
     [gridBpm, setGridBpm] = P.useState(() => {
       try {
         const b0 = Number(__XenMainRoomSessionBridge.liveClock().bpm);
@@ -1033,8 +1055,8 @@ function Dve(e) {
     }),
     [countsPerBar, setCountsPerBar] = P.useState(4),
     [gridOriginSec, setGridOriginSec] = P.useState(0),
-    [takeAnalysis, setTakeAnalysis] = P.useState(null),
-    [snapMode, setSnapModeState] = P.useState("off"),
+    [takeAnalysis, setTakeAnalysis] = P.useState(/** @type {import('../ts/runtime/recorderState').TakeAnalysis | null} */ (null)),
+    [snapMode, setSnapModeState] = P.useState(/** @type {import('../ts/runtime/recorderState').TakeSnap} */ ("off")),
     [analyzingGrid, setAnalyzingGrid] = P.useState(false),
     [cropLooping, setCropLooping] = P.useState(false);
   const getLongStreamPlayer = () => {
@@ -1068,7 +1090,7 @@ function Dve(e) {
     },
     []
   );
-  const setSnapMode = (m) => {
+  const setSnapMode = (/** @type {import('../ts/runtime/recorderState').TakeSnap} */ m) => {
     const allowed = !!(takeAnalysis?.analyzed && takeAnalysis?.rhythmic);
     if (!allowed) {
       setSnapModeState("off");
@@ -1081,8 +1103,8 @@ function Dve(e) {
     if (!takeAnalysis?.analyzed && Number(y.liveBpm) > 0)
       setGridBpm(Math.round(Number(y.liveBpm) * 100) / 100);
   }, [y.liveBpm, takeAnalysis?.analyzed]);
-  const V = (Q) => Cve({ blob: Q, recordingPreviewUrlRef: p, setRecordingPreviewUrl: k }),
-    U = (Q = null, nameOverride = null) =>
+  const V = (/** @type {Blob | null} */ Q) => Cve({ blob: Q, recordingPreviewUrlRef: p, setRecordingPreviewUrl: k }),
+    U = (/** @type {import('../ts/runtime/recorderState').TakeRange | null} */ Q = null, /** @type {string | null} */ nameOverride = null) =>
       kve({
         range: Q,
         recordedBufferRef: c,
@@ -1092,7 +1114,7 @@ function Dve(e) {
         setRecordingMarkers: M,
         setRecordingState: x
       }),
-    H = (Q) => {
+    H = (/** @type {Xen.PointerInput} */ Q) => {
       Ive({
         event: Q,
         hasTake: y.hasTake,
@@ -1194,7 +1216,7 @@ function Dve(e) {
         discardedRecordersRef
       });
     };
-  const addSavedCrop = (range = F, customLabel = null) => {
+  const addSavedCrop = (range = F, /** @type {string | null} */ customLabel = null) => {
     if (!range || !(range.endMs > range.startMs)) return null;
     const startMs = Math.round(range.startMs),
       endMs = Math.round(range.endMs);
@@ -1222,9 +1244,9 @@ function Dve(e) {
         const p = parts[idx];
         const startMs = Math.max(
           0,
-          Math.round((Number.isFinite(p.loopStartSec) ? p.loopStartSec : p.startSec) * 1000)
+          Math.round(/** @type {number} */ (Number.isFinite(p.loopStartSec) ? p.loopStartSec : p.startSec) * 1000)
         );
-        const endMs = Math.round((Number.isFinite(p.loopEndSec) ? p.loopEndSec : p.endSec) * 1000);
+        const endMs = Math.round(/** @type {number} */ (Number.isFinite(p.loopEndSec) ? p.loopEndSec : p.endSec) * 1000);
         if (!(endMs - startMs >= 50)) continue;
         if (
           next.some(
@@ -1259,19 +1281,19 @@ function Dve(e) {
       }));
     return added;
   };
-  const toggleSavedCrop = (id) =>
+  const toggleSavedCrop = (/** @type {string} */ id) =>
     setSavedCrops((prev) =>
       prev.map((item) => (item.id === id ? { ...item, checked: !item.checked } : item))
     );
-  const renameSavedCrop = (id, label) =>
+  const renameSavedCrop = (/** @type {string} */ id, /** @type {string} */ label) =>
     setSavedCrops((prev) =>
       prev.map((item) =>
         item.id === id ? { ...item, label: String(label || "").slice(0, 48) } : item
       )
     );
-  const removeSavedCrop = (id) => setSavedCrops((prev) => prev.filter((item) => item.id !== id));
+  const removeSavedCrop = (/** @type {string} */ id) => setSavedCrops((prev) => prev.filter((item) => item.id !== id));
   const clearSavedCrops = () => setSavedCrops([]);
-  const seekTake = (ms) => {
+  const seekTake = (/** @type {number} */ ms) => {
     const dur = IW(c.current, y.durationMs);
     const clamped = clampNum(Math.round(ms), 0, dur);
     if (y.longSessionTake) {
@@ -1283,7 +1305,7 @@ function Dve(e) {
       E(clamped);
     }
   };
-  const auditionRange = async (range, loop = false) => {
+  const auditionRange = async (/** @type {import('../ts/runtime/recorderState').TakeRange | null} */ range, loop = false) => {
     if (!range || !(range.endMs > range.startMs)) return;
     if (y.longSessionTake) {
       const meta = longSinkRef.current?.meta;
@@ -1338,7 +1360,8 @@ function Dve(e) {
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [cropLooping, y.longSessionTake, F?.startMs, F?.endMs]);
-  const extractMonoWindow = async (startSec, spanSec) => {
+  /** Up to two minutes of the take, left and right mixed, for the analysis. */
+  const extractMonoWindow = async (/** @type {number} */ startSec, /** @type {number} */ spanSec) => {
     if (y.longSessionTake) {
       const meta = longSinkRef.current?.meta;
       if (!meta) throw Error("No archived take loaded.");
@@ -1380,7 +1403,7 @@ function Dve(e) {
       originOffsetSec: first / sr
     };
   };
-  const analyzeTakeGrid = async (range = null) => {
+  const analyzeTakeGrid = async (/** @type {{ startMs: number; endMs: number } | null} */ range = null) => {
     if (analyzingGrid || !y.hasTake) return;
     setAnalyzingGrid(true);
     x((st) => ({
@@ -1429,15 +1452,15 @@ function Dve(e) {
       } catch (eMeter) {
         console.warn("[xensonar][recorder] meter analysis fallback", eMeter);
       }
-      const shiftTime = (t) => Math.max(0, Math.min(totalSec, originOffsetSec + t));
-      const shiftPart = (p) => ({
+      const shiftTime = (/** @type {number} */ t) => Math.max(0, Math.min(totalSec, originOffsetSec + t));
+      const shiftPart = (/** @type {any} */ p) => ({
         ...p,
         startSec: shiftTime(p.startSec),
         endSec: shiftTime(p.endSec),
         loopStartSec: shiftTime(Number.isFinite(p.loopStartSec) ? p.loopStartSec : p.startSec),
         loopEndSec: shiftTime(Number.isFinite(p.loopEndSec) ? p.loopEndSec : p.endSec),
         subParts: Array.isArray(p.subParts)
-          ? p.subParts.map((sp) => ({
+          ? p.subParts.map((/** @type {any} */ sp) => ({
               ...sp,
               startSec: shiftTime(sp.startSec),
               endSec: shiftTime(sp.endSec),
@@ -1634,14 +1657,15 @@ function Dve(e) {
       }));
     }
   };
-  const Y = (customRange = null, nameOverride = null) =>
+  const Y = (/** @type {import('../ts/runtime/recorderState').TakeRange | null} */ customRange = null, /** @type {string | null} */ nameOverride = null) =>
       y.longSessionTake
         ? downloadLongSessionPart(customRange, nameOverride)
         : U(customRange, nameOverride),
-    J = (customRange = null, nameOverride = null) => {
+    J = (/** @type {import('../ts/runtime/recorderState').TakeRange | null} */ customRange = null, /** @type {string | null} */ nameOverride = null) => {
       const targetRange = customRange || F;
       return targetRange ? Y(targetRange, nameOverride) : Promise.resolve();
     },
+    /** @type {(what?: string, options?: { syncTones?: boolean; bitDepth?: number; rangeOverride?: import('../ts/runtime/recorderState').TakeRange | null; nameOverride?: string | null }) => Promise<void>} */
     downloadFlac = async (
       Q = "full",
       { syncTones = false, bitDepth = 16, rangeOverride = null, nameOverride = null } = {}
@@ -1681,10 +1705,10 @@ function Dve(e) {
                 last: Math.min(meta.frames, Math.round((range.endMs / 1e3) * meta.sampleRate))
               }
             : null;
-          const exported = await __xenLongSessionEncodeFlac(
+          const exported = /** @type {{ file: Blob; release(): Promise<any>; storage: string }} */ (await __xenLongSessionEncodeFlac(
             meta,
             bitDepth,
-            (progress) => {
+            (/** @type {number} */ progress) => {
               const percent = Math.round(progress * 100);
               x((st) =>
                 st.exportMessage === `Encoding FLAC ${bitDepth}: ${percent}%`
@@ -1697,7 +1721,7 @@ function Dve(e) {
               );
             },
             frameRange
-          );
+          ));
           if (longSinkRef.current?.meta?.id !== meta.id) {
             await exported.release().catch(() => {});
             return;
@@ -1743,7 +1767,7 @@ function Dve(e) {
         const blob = await f319RecorderFlacEncode(
           recorded,
           range,
-          (progress) => {
+          (/** @type {number} */ progress) => {
             const percent = Math.max(0, Math.min(100, Math.round(progress * 100)));
             x((state) =>
               state.exportMessage === `Encoding FLAC: ${percent}%`
@@ -1784,8 +1808,8 @@ function Dve(e) {
     },
     Z = async (
       Q = "full",
-      __target = "editor",
-      { rangeOverride = null, labelOverride = null, skipNavigate = false } = {}
+      __target = /** @type {import('../ts/runtime/recorderState').TakeTarget} */ ("editor"),
+      { rangeOverride = /** @type {import('../ts/runtime/recorderState').TakeRange | null} */ (null), labelOverride = /** @type {string | null} */ (null), skipNavigate = false } = {}
     ) => {
       const __where =
         __target === "multitrack"
@@ -1826,8 +1850,8 @@ function Dve(e) {
         try {
           const interleaved = await __xenLongMasterPCM.readFrames(meta, first, last);
           if (longSinkRef.current?.meta?.id !== meta.id) return;
-          const ctx = await t();
-          const buf = ctx.createBuffer(2, last - first, meta.sampleRate),
+          const /** @type {AudioContext} */ ctx = await t();
+          const /** @type {AudioBuffer} */ buf = ctx.createBuffer(2, last - first, meta.sampleRate),
             left = buf.getChannelData(0),
             right = buf.getChannelData(1);
           for (let idx = 0; idx < last - first; idx++) {
@@ -1871,9 +1895,9 @@ function Dve(e) {
         skipNavigate
       });
     },
-    te = (Q = "key", side = null) => {
+    te = (Q = "key", /** @type {'left' | 'right' | null} */ side = null) => {
       if (Q === "side") {
-        const mark = (marker, active) => {
+        const mark = (/** @type {import('../ts/runtime/recorderState').RecordingMarker | null} */ marker, /** @type {boolean} */ active) => {
           if (typeof __XenSoundTrace !== "undefined")
             __XenSoundTrace.sideMarker(side, marker, active);
         };
@@ -1886,7 +1910,7 @@ function Dve(e) {
           setRecordingMarkers: M,
           setRecordingState: x,
           setLogoMarkerPulses: j,
-          onMarker: ({ marker }) => {
+          onMarker: (/** @type {{ marker: import('../ts/runtime/recorderState').RecordingMarker }} */ { marker }) => {
             mark(marker, !0);
             __XenAcousticSync.record(marker, Q);
           }
@@ -1905,7 +1929,7 @@ function Dve(e) {
           setRecordingMarkers: M,
           setRecordingState: x,
           setLogoMarkerPulses: j,
-          onMarker: ({ marker }) => __XenAcousticSync.record(marker, Q)
+          onMarker: (/** @type {{ marker: import('../ts/runtime/recorderState').RecordingMarker }} */ { marker }) => __XenAcousticSync.record(marker, Q)
         }) === !0
       );
     };
@@ -1989,6 +2013,7 @@ function Dve(e) {
     previewOffsetRef
   });
   function onLongPreviewEnded() {}
+  /** @param {import('../ts/runtime/longRecording').LongTake} meta */
   async function hydrateLongWave(meta) {
     const epoch = ++previewEpochRef.current;
     previewOffsetRef.current = 0;
@@ -2021,6 +2046,7 @@ function Dve(e) {
       console.warn("[xensonar] Archive list unavailable", error);
     }
   }
+  /** @param {string} id */
   function selectLongArchive(id) {
     const meta = longArchiveList.find((x) => x.id === id);
     if (!meta || y.isRecording) return;
@@ -2067,7 +2093,7 @@ function Dve(e) {
       exportMessage: `Archived ${meta.status} session selected. Full-length streaming playback & continuous WAV/FLAC export ready.`
     }));
   }
-  async function downloadLongSessionPart(range = null, nameOverride = null) {
+  async function downloadLongSessionPart(/** @type {import('../ts/runtime/recorderState').TakeRange | null} */ range = null, /** @type {string | null} */ nameOverride = null) {
     const meta = longSinkRef.current?.meta;
     if (!meta) {
       x((st) => ({
@@ -2087,10 +2113,10 @@ function Dve(e) {
       const last = range
         ? Math.min(meta.frames, Math.round((range.endMs / 1000) * meta.sampleRate))
         : meta.frames;
-      const wav = range
+      const wav = /** @type {any} */ (range
         ? await __xenLongMasterPCM.exportRange(meta, first, last)
         : await __xenLongMasterPCM.exportWhole(meta, {
-            onProgress: (p) => {
+            onProgress: (/** @type {number} */ p) => {
               const percent = Math.round(p * 100);
               x((st) => ({
                 ...st,
@@ -2098,7 +2124,7 @@ function Dve(e) {
                 exportMessage: `Preparing one continuous WAV: ${percent}%`
               }));
             }
-          });
+          }));
       if (longSinkRef.current?.meta?.id !== meta.id) return;
       const base =
         String(nameOverride || y.filenameBase || "xensonar-take")
@@ -2143,7 +2169,7 @@ function Dve(e) {
   }
   /* EYE-03: a take deleted in the Package Station inventory leaves this list and, if it is the loaded take, the recorder. */
   P.useEffect(() => {
-    const changed = (event) => {
+    const changed = (/** @type {any} */ event) => {
       const id = event.detail?.id;
       void refreshLongArchives();
       if (!id || longSinkRef.current?.meta?.id !== id) return;
@@ -2223,11 +2249,11 @@ function Dve(e) {
     ...longStreamState,
     togglePlay: () => getLongStreamPlayer().togglePlay(),
     pause: () => longStreamRef.current?.pause(),
-    seek: (ms) => getLongStreamPlayer().seek(ms),
-    setVolume: (vol) => getLongStreamPlayer().setVolume(vol),
+    seek: (/** @type {number} */ ms) => getLongStreamPlayer().seek(ms),
+    setVolume: (/** @type {number} */ vol) => getLongStreamPlayer().setVolume(vol),
     toggleMute: () => getLongStreamPlayer().toggleMute()
   };
-  const X = (Q) => {
+  const X = (/** @type {'left' | 'right'} */ Q) => {
     e8(Q, W);
   };
   /* STEMS-05: the Rec / Enough! button also drives the stem recorder when "Rec also records stems" is on */ P.useEffect(() => {
@@ -2305,7 +2331,7 @@ function Dve(e) {
     }
   };
 }
-function Nve({ nexusParamsRef: e }) {
+function Nve(/** @type {Xen.Props<'nexusParamsRef'>} */ { nexusParamsRef: e }) {
   return () =>
     VZ({
       dronePreset: e.current.dronePreset,
@@ -2313,7 +2339,7 @@ function Nve({ nexusParamsRef: e }) {
       droneJIOvertones: e.current.droneJIOvertones
     });
 }
-function Ove(e) {
+function Ove(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   return {
     droneGraphRouting: {
       nexusRefs: e.nexusRefs,
@@ -2348,7 +2374,7 @@ function Ove(e) {
     portMapOnlyNoAudioNodeFactoryMoved: !0
   };
 }
-function _ve(e) {
+function _ve(/** @type {BaseAudioContext} */ e) {
   const t = e.createOscillator(),
     n = e.createOscillator(),
     r = e.createGain(),
@@ -2401,7 +2427,7 @@ function _ve(e) {
     constellationGains: I
   };
 }
-function zve(e, t) {
+function zve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e, /** @type {any} */ t) {
   (Yve(e, t),
     e.formantFilters.forEach((n, r) => {
       Jve(r, n, e.formantGains[r]);
@@ -2414,7 +2440,7 @@ function zve(e, t) {
       t1e(r, n, e.constellationGains[r]);
     }));
 }
-function jve(e) {
+function jve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e) {
   (e.carrierOsc.connect(e.carrierGain),
     e.subOsc.connect(e.subGain),
     e.carrierGain.connect(e.lowpass),
@@ -2422,39 +2448,39 @@ function jve(e) {
     e.lowpass.connect(e.bodyGain),
     e.bodyGain.connect(e.pan));
 }
-function Gve(e) {
+function Gve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e) {
   e.formantFilters.forEach((t, n) => {
     const r = e.formantGains[n];
     (e.lowpass.connect(t), t.connect(r), r.connect(e.pan));
   });
 }
-function Hve(e) {
+function Hve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e) {
   e.overtoneOscs.forEach((t, n) => {
     const r = e.overtoneGains[n];
     (t.connect(r), r.connect(e.pan));
   });
 }
-function Vve(e) {
+function Vve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e) {
   e.overtoneOscs.forEach((t) => t.start());
 }
-function Wve(e) {
+function Wve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e) {
   (e.constellationOscs.forEach((t, n) => {
     const r = e.constellationGains[n];
     (t.connect(r), r.connect(e.constellationFilter));
   }),
     e.constellationFilter.connect(e.pan));
 }
-function qve(e) {
+function qve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e) {
   e.constellationOscs.forEach((t) => t.start());
 }
-function Qve(e, t) {
+function Qve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e, /** @type {AudioNode} */ t) {
   (e.pan.connect(e.driveGain),
     e.driveGain.connect(e.driveShaper),
     e.driveShaper.connect(e.colorPostGain),
     e.colorPostGain.connect(e.master),
     e.master.connect(t));
 }
-function Uve(e, t) {
+function Uve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e, /** @type {AudioNode} */ t) {
   (e.colorPostGain.connect(e.airSend),
     e.airSend.connect(e.airHighpass),
     e.airHighpass.connect(e.airDelay),
@@ -2463,7 +2489,7 @@ function Uve(e, t) {
     e.airDelay.connect(e.airWetGain),
     e.airWetGain.connect(t));
 }
-function Kve(e, t, n) {
+function Kve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e, /** @type {any} */ t, /** @type {BaseAudioContext} */ n) {
   const r = t.ensureCollectiveMemoryFx(n),
     a = t.ensurePsychedelicSpiralDevice(n);
   (r.myzel &&
@@ -2475,16 +2501,16 @@ function Kve(e, t, n) {
     t.schwarmdeuterSendsRef.current.myzel &&
       e.master.connect(t.schwarmdeuterSendsRef.current.myzel));
 }
-function $ve(e) {
+function $ve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e) {
   (e.carrierOsc.start(), e.subOsc.start());
 }
-function Xve(e, t) {
+function Xve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e, t) {
   t.myzelPostFxSendsRef.current.myzel &&
     !t.myzelPostFxConnectionsRef.current.myzel &&
     (e.master.connect(t.myzelPostFxSendsRef.current.myzel),
     (t.myzelPostFxConnectionsRef.current.myzel = !0));
 }
-function Yve(e, t) {
+function Yve(/** @type {import('../ts/live/tonePath').DroneNodes} */ e, t) {
   ((e.carrierOsc.type = "sawtooth"),
     (e.subOsc.type = "triangle"),
     (e.carrierGain.gain.value = 1e-4),
@@ -2507,22 +2533,26 @@ function Yve(e, t) {
     (e.airHighpass.frequency.value = 1450),
     (e.master.gain.value = 1e-4));
 }
+/** @param {number} e @param {BiquadFilterNode} t @param {GainNode} n */
 function Jve(e, t, n) {
   ((t.type = "bandpass"),
     (t.frequency.value = 420 + e * 320),
     (t.Q.value = 4),
     (n.gain.value = 1e-4));
 }
+/** @param {number} e @param {OscillatorNode} t @param {GainNode} n */
 function Zve(e, t, n) {
   ((t.type = e === 0 ? "triangle" : "sine"), (n.gain.value = 1e-4));
 }
+/** @param {BiquadFilterNode} e */
 function e1e(e) {
   ((e.type = "bandpass"), (e.frequency.value = 1100), (e.Q.value = 2.2));
 }
+/** @param {number} e @param {OscillatorNode} t @param {GainNode} n */
 function t1e(e, t, n) {
   ((t.type = e === 0 ? "triangle" : e === 1 ? "sine" : "sawtooth"), (n.gain.value = 1e-4));
 }
-function n1e(e, t) {
+function n1e(/** @type {Xen.LiveGraph} */ e, /** @type {import('../ts/live/tonePath').DroneNodes} */ t) {
   ((e.myzelCarrierOsc = t.carrierOsc),
     (e.myzelSubOsc = t.subOsc),
     (e.myzelCarrierGain = t.carrierGain),
@@ -2574,6 +2604,7 @@ function r1e({
   );
   return (r((i) => i + 1), o !== null && a(Zs(o), q ? {} : { previewWave: !0 }), o);
 }
+/** @returns {import('../ts/live/tonePath').RootFollowControl} */
 function a1e() {
   return {
     lastAppliedAtMs: -1 / 0,
@@ -2587,6 +2618,7 @@ function a1e() {
     recoupleCount: 0
   };
 }
+/** @returns {import('../ts/live/tonePath').KeyRun} */
 function o1e() {
   return {
     lastAtMs: -1 / 0,
@@ -2601,7 +2633,7 @@ function o1e() {
     rootFollowControl: a1e()
   };
 }
-function i1e({
+function i1e(/** @type {{ state: import('../ts/live/tonePath').KeyRun; params: Xen.LiveParams; [own: string]: any }} */ {
   state: e,
   params: t,
   pitchIdx: n,
@@ -2694,10 +2726,12 @@ function s1e() {
   };
 }
 class $2 {
+  /** @param {string[]} t */
   constructor(t) {
     ((this.names = t), (this.values = new Float64Array(t.length)));
   }
   values;
+  /** @param {number} t position in `names` @param {number} [n] */
   add(t, n = 1) {
     this.values[t] += n;
   }
@@ -2706,6 +2740,7 @@ class $2 {
   }
 }
 class XA {
+  /** Counts values by size. @param {number[]} t upper edges of the bins */
   constructor(t) {
     ((this.upperInclusive = t), (this.values = new Float64Array(t.length + 1)));
   }
@@ -2714,6 +2749,7 @@ class XA {
   min = 1 / 0;
   max = -1 / 0;
   invalid = 0;
+  /** @param {number} t */
   observe(t) {
     if (!Number.isFinite(t)) {
       this.invalid++;
@@ -2737,7 +2773,7 @@ class XA {
 }
 const LW = [-0.001, 2, 5, 10, 20, 50, 100],
   n8 = [-1024, -256, -128, -1, 0, 128, 256, 512, 1024];
-var Us = ((e) => (
+var Us = ((/** @type {any} */ e) => (
   (e[(e.Inactive = 0)] = "Inactive"),
   (e[(e.InvalidTarget = 1)] = "InvalidTarget"),
   (e[(e.TargetPast = 2)] = "TargetPast"),
@@ -2762,7 +2798,7 @@ const l1e = [
   "voices",
   "reservationCapacity"
 ];
-var $c = ((e) => (
+var $c = ((/** @type {any} */ e) => (
   (e[(e.MissingReservation = 0)] = "MissingReservation"),
   (e[(e.Inactive = 1)] = "Inactive"),
   (e[(e.Epoch = 2)] = "Epoch"),
@@ -2783,7 +2819,7 @@ const c1e = [
   "transportCapacity",
   "transportException"
 ];
-var sy = ((e) => (
+var sy = ((/** @type {any} */ e) => (
   (e[(e.End = 0)] = "End"),
   (e[(e.Rejection = 1)] = "Rejection"),
   (e[(e.Fence = 2)] = "Fence"),
@@ -2793,6 +2829,7 @@ var sy = ((e) => (
 const u1e = ["normalEnd", "rejection", "sessionFence", "producerCancel"],
   d1e = 65536,
   BW = 20;
+/** @param {number} e @param {number} t frames per second @param {number} n age in ms */
 function m1e(e, t, n, r = BW) {
   return e + Math.floor(((r - Math.max(0, n)) * t) / 1e3);
 }
@@ -2800,6 +2837,7 @@ function m1e(e, t, n, r = BW) {
 // This only changes the deadline lead, not DSP cost, voice limits or drop policy.
 // Mono remains as direct as P3B3; multitone programs have bounded headroom to
 // encode/submit a larger plan without forcing a 20ms lead on cheap presets.
+/** Milliseconds between the key and the sound. @param {boolean} keyboardDirect @param {number} toneCount @param {number} inputAgeMs */
 function __c11LeadForDemand(keyboardDirect, toneCount, inputAgeMs) {
   const fastDesktop = Boolean(
     globalThis.__XenDesktop?.nativeEngineActive?.() ||

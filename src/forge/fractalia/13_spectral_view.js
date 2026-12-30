@@ -1,6 +1,6 @@
 /* This is a measurement of the rendered PCM, not a predicted harmonic drawing.
    Output and neutral reference share time/frequency bins and one display scale. */
-async function measureFractaliaSpectrum({samples,sampleRate},{check=()=>{},onProgress=()=>{}}={}) {
+async function measureFractaliaSpectrum({samples,sampleRate},{check=()=>{},onProgress=/** @type {(...progress: any[]) => void} */ (()=>{})}={}) {
  const width=Math.max(48,Math.min(512,Math.ceil(samples.length/sampleRate*45))),height=256,size=8192;
  const values=new Float32Array(width*height),{complexFFT:fft}=__forgeMaterialToolsFactory(),re=new Float64Array(size),im=new Float64Array(size);
  const window=Float64Array.from({length:size},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/(size-1))),scale=2/window.reduce((s,v)=>s+v,0);

@@ -32,7 +32,7 @@ monoLen,
 hash,
 ].join('|');
 }
-function stripDerivedAudioAsset(asset) {
+function stripDerivedAudioAsset(/** @type {Xen.SourceAsset} */ asset) {
 const base = {
 kind: 'audio',
 fileName: asset.fileName,
@@ -120,6 +120,7 @@ const debounceMs = Math.max(100, args.debounceMs ?? 900);
 const maxLatencyMs = Math.max(debounceMs, args.maxLatencyMs ?? 4000);
 let idleTimer = null;
 let hardTimer = null;
+/** @type {Promise<any>} */
 let writeChain = Promise.resolve();
 // A controller owns one subscription lifetime and at most one restore operation.
 let startPromise = null;
@@ -191,6 +192,7 @@ const donorSource = donor.model?donor.source:(state.spectralEmbodimentSourceAsse
 const projectSnapshot = state.createProjectSnapshot();
 if(projectSnapshot.donorWorkbench)projectSnapshot.donorWorkbench={...projectSnapshot.donorWorkbench,source:null};
 const v2 = state.carrierDonorV2;
+/** @type {Record<string, any>} */
 const workspace = {
 version: 'spectral-forge-experiment-v1',
 savedAt: Date.now(),

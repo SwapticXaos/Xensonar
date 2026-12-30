@@ -38,8 +38,8 @@ function __forgeGestaltToolsFactory(TAU,TUNING,clamp){function assertMaterialCon
         throw Error("Klanggestalt material contract: source window lies outside donor PCM.");
     return model;
   }
-function fft(re, im, inverse = false) { return globalThis.__XenFFT.fft(re, im, inverse); }
-function curve(values, x, fallback = 0) {
+function fft(/** @type {Float64Array} */ re, /** @type {Float64Array} */ im, inverse = false) { return globalThis.__XenFFT.fft(re, im, inverse); }
+function curve(/** @type {Float64Array} */ values, x, fallback = 0) {
     if (!values?.length) return fallback;
     const pos = clamp(x, 0, values.length - 1),
       a = Math.floor(pos),
@@ -133,7 +133,7 @@ function resample(model, run, position, kernel) {
     }
     return value;
   }
-function envelope(mag, f0, confidence, sr, re, im, output) {
+function envelope(/** @type {Float64Array} */ mag, f0, confidence, sr, /** @type {Float64Array} */ re, /** @type {Float64Array} */ im, /** @type {Float64Array} */ output) {
     const size = re.length,
       bins = mag.length;
     re.fill(0);

@@ -53,6 +53,16 @@ Lazy room chunks such as `js-019-xen-room-lab` and `js-018-xen-room-canonical` c
 
 - Files listed **before** `src/rooms/lab.js` (e.g. `02_lab_meter_and_parts.js`, `02_rich_transfer_ui.js`) execute **outside** the IIFE. They must **never** reference variables declared only inside `lab.js`'s IIFE (doing so causes runtime `ReferenceError` and esbuild `*2` shadowing renames).
 - Files listed **after** `src/rooms/lab.js` (`03_lab_donor_workshop_panels.js`, `04_lab_dual_donor_workbench.js`, `05_lab_donor_workshop_dialog.js`) live **inside** the same IIFE body, sharing lexical scope with `lab.js` and closing with `return Object.freeze({...})()`.
+- After adding a TypeScript module, run `node tools/typecheck_app.cjs --write-bridge`. `npm run typecheck:app` checks every call from JavaScript into TypeScript.
+- Give data that crosses a function boundary a name: an interface in the `.d.ts` file of its area (map: `docs/ARCHITECTURE.md`, TS-APP-02), used as `/** @type {import('../ts/<area>/<file>').Name} */`. Structures that several parts of the app hand to each other also have a short name in `src/ts/xen.d.ts`: write `/** @type {Xen.LoopComposer} */`.
+- A function that reads only a few fields of a large structure names them: `Pick<Xen.LiveParams, 'gridTuning' | 'gridBase'>`. A component names the shared state it needs: `Xen.Props<'loopComposer' | 'nexusRefs'>`; a caller that forgets one of them fails the check.
+- Annotate structures, not plain numbers and text. Files listed in a `tsconfig.*.json` do not know the `Xen` names; use the path there.
+  - Put the comment on the line above a declaration or directly before the name: `let /** @type {T | null} */ x = null;`. Before a `let` in the middle of a line, or inside `for (const … of …)`, TypeScript ignores it; there, cast the list: `of /** @type {T[]} */ (list)`.
+  - A cast `/** @type {T} */ (value)` says that the caller guarantees it. Do not cast a possible `null` away without looking whether it can happen.
+  - A field that a class fills outside its constructor (`build()`, `open()`): `/** @type {HTMLButtonElement} */ this.playButton = …` where it is made. The named type means it is there when it is read; write `| null` if readers must check.
+  - If a test looks a function up by its text, put the types in `@param` lines above it instead of inside the brackets.
+  - `node tools/typecheck_app.cjs --list <text>` names every finding. The baseline is empty: fix a new finding or type it, do not add it to the baseline.
+- Every text a user can see is English; coined names such as "Taktometer" stay as they are. `tests/ui_text_english.cjs` reads all strings in `src/` and reports German ones. Some code recognises an error by its wording (package backup retries), so change message and check together.
 - Always register any new file in `source-manifest.json` and run:
   ```bash
   node --test tests/room_scope_integrity.test.cjs

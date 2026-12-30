@@ -6,19 +6,21 @@
  */
 const __XenMelodicProjectRestoreP35=(()=>{
   const modes=new Set(['merge','replace','differential']);
+  /** @typedef {import('../ts/runtime/workspaceImport').MelodicProject} MelodicProject */
   /**
+   * Gives every project of the package its id and name here. Only `differential` replaces a project with the same name.
    * @param {{
-   *   incoming: Array<Record<string, any>>,
-   *   existing: Array<Record<string, any>>,
-   *   mapping: Map<string, string>,
+   *   incoming: MelodicProject[],
+   *   existing: MelodicProject[],
+   *   mapping: import('../ts/runtime/workspaceImport').SampleIdMap,
    *   mode: string,
    *   packageId: string,
-   *   convert: (archived: any, mapping: Map<string, string>, meta: Record<string, any>) => Record<string, any>,
-   *   contentHash: (project: Record<string, any>) => string,
-   *   normalizeName: (project: Record<string, any>) => string,
+   *   convert: (archived: MelodicProject, mapping: import('../ts/runtime/workspaceImport').SampleIdMap, meta: { origin: string, sourcePackageId: string, syncState: string }) => MelodicProject,
+   *   contentHash: (project: MelodicProject) => string,
+   *   normalizeName: (project: MelodicProject) => string,
    *   allocateId: () => string,
    *   uniqueName: (name: string, used: Set<string>) => string,
-   *   reservations?: Array<{ id: string, name: string }> | null
+   *   reservations?: ReadonlyArray<import('../ts/runtime/workspaceImport').ProjectAssignment> | null
    * }} args
    */
   function prepare({incoming,existing,mapping,mode,packageId,convert,contentHash,
@@ -51,14 +53,15 @@ const __XenMelodicProjectRestoreP35=(()=>{
     return {projects,replacedCount};
   }
   /**
+   * The open loop of the package.
    * @param {{
-   *   archived: any,
-   *   mapping: Map<string, string>,
+   *   archived: MelodicProject,
+   *   mapping: import('../ts/runtime/workspaceImport').SampleIdMap,
    *   packageId: string,
-   *   convert: (archived: any, mapping: Map<string, string>, meta: Record<string, any>) => Record<string, any>,
-   *   cloneComposer: (c: any) => any,
-   *   cloneVariants: (v: any) => any,
-   *   cloneLinks: (l: any) => any
+   *   convert: (archived: MelodicProject, mapping: import('../ts/runtime/workspaceImport').SampleIdMap, meta: { origin: string, sourcePackageId: string, syncState: string }) => MelodicProject,
+   *   cloneComposer: (composer: MelodicProject['composer']) => MelodicProject['composer'],
+   *   cloneVariants: (variants: MelodicProject['patternVariants']) => MelodicProject['patternVariants'],
+   *   cloneLinks: (links: MelodicProject['patternLinks']) => MelodicProject['patternLinks']
    * }} args
    */
   function workspace({archived,mapping,packageId,convert,cloneComposer,cloneVariants,cloneLinks}){

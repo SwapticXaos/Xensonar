@@ -2,16 +2,23 @@
 /* Portable Forge snapshots. Decode and validate before touching the live workspace.
    The workspace archive's generic JSON replacer intentionally drops raw binary;
    this codec protects project arrays explicitly instead of weakening that policy. */
+/** @type {Readonly<import('../ts/forge/projectSnapshot').SnapshotCodec>} */
 const __ForgeProjectSnapshot = (() => {
+  /**
+   * @typedef {import('../ts/forge/projectSnapshot').BodyLayer} BodyLayer
+   * @typedef {import('../ts/forge/projectSnapshot').BodySnapshot} BodySnapshot
+   * @typedef {Float32Array | Float64Array | Uint8Array | Uint16Array | Uint32Array | Int8Array | Int16Array | Int32Array} ProjectArray
+   * @typedef {{ new (buffer: ArrayBuffer): ProjectArray, from(values: ArrayLike<number>): ProjectArray, BYTES_PER_ELEMENT: number }} ProjectArrayType
+   */
   const tag = 'xensonar-project-array-v1', maxBytes = 256 * 1024 * 1024;
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, ProjectArrayType>} */
   const types = Object.assign(Object.create(null), {Float32Array, Float64Array, Uint8Array, Uint16Array, Uint32Array, Int8Array, Int16Array, Int32Array});
-  const bodyFields = ['bodyMass','sourceTime','sourceBand','sourceWeight','bodyBias','airBias','impactBias','traceBias'];
+  const bodyFields = /** @type {BodyLayer[]} */ (['bodyMass','sourceTime','sourceBand','sourceWeight','bodyBias','airBias','impactBias','traceBias']);
   /** @param {string} message @returns {never} */
   function fail(message) { throw new Error('Forge project: ' + message); }
-  /** @param {any} value @param {boolean} encode @returns {any} */
+  /** Walks the whole value: arrays become EncodedArray / EncodedList, or back. @param {any} value @param {boolean} encode @returns {any} */
   function codec(value, encode) {
-    const ancestors = new Set(); let bytes = 0;
+    const /** @type {Set<object>} */ ancestors = new Set(); let bytes = 0;
     /** @param {number} count */
     const charge = count => { bytes += count; if (bytes > maxBytes) fail('snapshot exceeds the 256 MiB data budget.'); };
     /** @param {any} v @param {number} [depth] @returns {any} */
@@ -76,7 +83,7 @@ const __ForgeProjectSnapshot = (() => {
     }
     return visit(value);
   }
-  /** @param {any} value @param {number} length @param {string} label */
+  /** @param {unknown} value @param {number} length @param {string} label @returns {Float32Array} */
   function finiteArray(value, length, label) {
     if (!(value instanceof Float32Array) && !Array.isArray(value)) fail(label+' is not an array.');
     if (value.length !== length) fail(label+' has the wrong length.');
@@ -85,7 +92,7 @@ const __ForgeProjectSnapshot = (() => {
     if(normalized!==value)for(const sample of normalized)if(!Number.isFinite(sample))fail(label+' exceeds Float32 range.');
     return normalized;
   }
-  /** @param {any} value @param {{width:number,height:number}} grid @param {boolean} [stamp] @returns {any} */
+  /** @param {any} value Unchecked. @param {{width:number,height:number}} grid @param {boolean} [stamp] A piece may be smaller than the picture. @returns {BodySnapshot} */
   function bodySnapshot(value, grid, stamp = false) {
     if (!value || !Number.isSafeInteger(value.width) || !Number.isSafeInteger(value.height) || value.width<0 || value.height<0) fail('invalid body dimensions.');
     const cells=value.width*value.height;
@@ -95,7 +102,7 @@ const __ForgeProjectSnapshot = (() => {
     if(!stamp) body.stampMeta=value.stampMeta ? bodySnapshot(value.stampMeta,grid,true) : null;
     return body;
   }
-  /** @param {any} input @param {any} state */
+  /** @type {import('../ts/forge/projectSnapshot').SnapshotCodec['prepare']} */
   function prepare(input, state) {
     const snapshot=codec(input,false),grid=state.spectralData;
     if (!snapshot || (snapshot.version != null && snapshot.version!=='spectral-forge-project-v1')) fail('unsupported snapshot version.');

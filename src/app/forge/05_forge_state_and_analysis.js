@@ -9,7 +9,7 @@ const MDe = new xDe();
 function ys() {
   return MDe;
 }
-function wDe(e, keepStamp) {
+function wDe(/** @type {Xen.ForgeWorkspace} */ e, keepStamp) {
   e.spectralData.clear();
   e.spectralData.melodicCarrier = null;
   ys().clear();
@@ -28,10 +28,10 @@ function wDe(e, keepStamp) {
     audioBufferDirty: true
   };
 }
-function RDe(e) {
+function RDe(/** @type {Xen.ForgeWorkspace} */ e) {
   return { ...wDe(e), sourceAsset: null, sourceAssetContext: "none" };
 }
-function CDe(e, t) {
+function CDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ e, /** @type {() => Xen.ForgeWorkspace} */ t) {
   const clear = (reset) => {
     t().pushUndo();
     ++__f333RestoreBarrier;
@@ -41,7 +41,8 @@ function CDe(e, t) {
   };
   return { clearCanvas: () => clear(false), resetForgeMainPath: () => clear(true) };
 }
-function Dk(e, previous) {
+/** One undo step of the figure as it is now. @returns {import('../../ts/forge/projectSnapshot').HistoryStep} */
+function Dk(/** @type {Xen.ForgeWorkspace} */ e, /** @type {import('../../ts/forge/projectSnapshot').HistoryStep | undefined} */ previous) {
   return {
     carrierDetune: __forgeDetuneAmount(e.spectralData.carrierDetune),
     historyData: __ForgeHistorySnapshots.capture(e.spectralData, ys(), previous?.historyData),
@@ -56,13 +57,14 @@ function Dk(e, previous) {
     forge3EditTarget: e.forge3EditTarget
   };
 }
-function LO(e, t) {
+/** Puts an undo step back into the canvas and answers with the rest of the store. */
+function LO(/** @type {import('../../ts/forge/projectSnapshot').HistoryStep} */ e, /** @type {Xen.ForgeWorkspace} */ t) {
   ++__f333RestoreBarrier;
   __f333Stop();
   if (e.historyData) __ForgeHistorySnapshots.restore(e.historyData, t.spectralData, ys());
   else {
     t.spectralData.restoreData(e.spectralSnapshot);
-    ys().restoreSnapshot(e.bodySnapshot);
+    ys().restoreSnapshot(/** @type {import('../../ts/forge/projectSnapshot').BodySnapshot} */ (e.bodySnapshot));
   }
   t.spectralData.melodicCarrier = e.melodicCarrier ?? null;
   t.spectralData.carrierDetune = __forgeDetuneAmount(e.carrierDetune);
@@ -81,12 +83,12 @@ function LO(e, t) {
     audioBufferDirty: true
   };
 }
-function PDe(set, get) {
-  const move = (from, to) => {
+function PDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ set, /** @type {() => Xen.ForgeWorkspace} */ get) {
+  const move = (/** @type {'undoStack' | 'redoStack'} */ from, /** @type {'undoStack' | 'redoStack'} */ to) => {
     const state = get();
     if (!state[from].length) return;
     const source = [...state[from]],
-      target = source.pop(),
+      target = /** @type {import('../../ts/forge/projectSnapshot').HistoryStep} */ (source.pop()),
       current = Dk(state, target);
     const stacks = {
       undoStack: state.undoStack,
@@ -126,14 +128,15 @@ const __forgeMaterialExportNormalizers = {
   createDefaultMarkers: (segments) => yu(segments),
   sanitizeMarkers: (markers, segments) => nR(markers, segments)
 };
-function IDe(current, patch) {
+/** @returns {Xen.MaterialExport} */
+function IDe(/** @type {Xen.MaterialExport} */ current, /** @type {Partial<Xen.MaterialExport>} */ patch) {
   return __XenTs_forgeStateReducers.updateMaterialExportState(
     current,
     patch,
     __forgeMaterialExportNormalizers
   );
 }
-function FDe(set) {
+function FDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ set) {
   return {
     updateMaterialExport: (patch) => set((state) => ({ materialExport: IDe(state.materialExport, patch) })),
     setGuideMarker: (index, value) =>
@@ -162,7 +165,7 @@ function jDe(set) {
     setStampSelStart: (stampSelStart) => set({ stampSelStart })
   };
 }
-function VDe(set) {
+function VDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ set) {
   const R = __XenTs_forgeStateReducers;
   return {
     setActiveTool: (toolId) => set((state) => R.selectForgeToolPatch(state, toolId, qr)),
@@ -173,7 +176,7 @@ function VDe(set) {
 function WDe() {
   return __XenTs_forgeStateReducers.createInitialSourceAssetState();
 }
-function $De(set) {
+function $De(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ set) {
   return {
     setSourceAsset: (sourceAsset, context) =>
       set(() => {
@@ -242,12 +245,12 @@ function __xenReadForgeCanvasWidth(explicitWidth) {
     if (__xenForgeCanvasWidth > 0) return __xenForgeCanvasWidth;
   } else if (__xenForgeCanvasWidth > 0) return __xenForgeCanvasWidth;
   if (typeof document !== "undefined" && typeof document.querySelector === "function") {
-    const c = document.querySelector("[data-forge-carrier-canvas]");
+    const c = /** @type {HTMLCanvasElement} */ (document.querySelector("[data-forge-carrier-canvas]"));
     if (c && Number.isFinite(c.width) && c.width > 0) return c.width;
   }
   return 0;
 }
-function YDe(e, t) {
+function YDe(/** @type {Xen.ForgeWorkspace} */ e, t) {
   const explicitWidth = Object.hasOwn(t, "canvasWidth") ? t.canvasWidth : undefined;
   const patch = explicitWidth !== undefined ? (({ canvasWidth: _cw, ...rest }) => rest)(t) : t;
   const next = { ...e.viewPort, ...patch };
@@ -269,10 +272,10 @@ function YDe(e, t) {
   }
   return { viewPort: next };
 }
-function JDe(state, patch) {
+function JDe(/** @type {Xen.ForgeWorkspace} */ state, patch) {
   return __XenTs_forgeStateReducers.createWaveformMixPatch(state, patch);
 }
-function nNe(state) {
+function nNe(/** @type {Xen.ForgeWorkspace} */ state) {
   ++__f333RestoreBarrier;
   __f333Stop();
   if (
@@ -291,7 +294,7 @@ function nNe(state) {
     audioBufferDirty: true
   };
 }
-function rNe(set) {
+function rNe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ set) {
   return {
     setViewPort: (patch) => set((state) => YDe(state, patch)),
     setIsPlaying: (isPlaying) => set({ isPlaying }),
@@ -332,6 +335,8 @@ function rNe(set) {
 const ns = 2048,
   sS = 512,
   Ar = 10;
+/** The Forge when it opens: an empty picture, nothing selected.
+ * @returns {import('../../ts/forge/forgeWorkspace').ForgeWorkspaceState} */
 function aNe() {
   return {
     spectralData: new ph(ns, sS),
@@ -385,6 +390,7 @@ function aNe() {
     stampSelStart: null
   };
 }
+/** @type {Xen.ForgeStore} */
 const pe = KLe((e, t) => ({
   ...aNe(),
   ...hDe(e),
@@ -408,6 +414,7 @@ const pe = KLe((e, t) => ({
     }))
 }));
 function oNe() {
+  /** @type {import('../../ts/forge/forgeState').ForgeStoreState} */
   let e = {
     phase: "missing",
     source: null,
@@ -439,7 +446,7 @@ function oNe() {
       e = { ...e, ...l };
       for (const c of [...t]) c();
     },
-    s = (l, c = l?.importStartSec, d = l?.importDurationSec) =>
+    s = (/** @type {Xen.SourceAsset | null | undefined} */ l, c = l?.importStartSec, d = l?.importDurationSec) =>
       !!l &&
       !!e.source &&
       l.monoSamples === e.source.monoSamples &&
@@ -624,7 +631,7 @@ function oNe() {
     beginRender(kind = "carrier", hasExplicitPassage = false) {
       if (!hasExplicitPassage && (!e.model || !e.source))
         throw new Error("Please extract timbre first.");
-      if (!hasExplicitPassage && !e.model.hybrid)
+      if (!hasExplicitPassage && !/** @type {NonNullable<typeof e.model>} */ (e.model).hybrid)
         throw new Error("Please reanalyze a donor sound body of up to 8 seconds.");
       return (
         o(),
@@ -785,7 +792,7 @@ function lNe(e, t, n) {
   }
   return i;
 }
-function uU(e, t, n) {
+function uU(/** @type {AudioBuffer} */ e, t, n) {
   const r = Math.max(0, Math.min(e.length, Math.floor(t))),
     a = Math.max(r, Math.min(e.length, Math.ceil(n)));
   if (a <= r) return 0;
@@ -837,7 +844,7 @@ function uNe(e) {
 }
 function kR(e) {
   if (e.plan.mode !== "partial") return e.replacement;
-  const t = e.previous,
+  const /** @type {AudioBuffer} */ t = e.previous,
     n = t.sampleRate,
     r = new AudioBuffer({ numberOfChannels: t.numberOfChannels, length: t.length, sampleRate: n });
   for (let c = 0; c < t.numberOfChannels; c += 1) r.copyToChannel(t.getChannelData(c), c);
@@ -873,7 +880,7 @@ function kR(e) {
   }
   return r;
 }
-function PR(e) {
+function PR(/** @type {Xen.Props<'spectralData'>} */ e) {
   const t =
       e.currentSnapshot &&
       e.currentSnapshot.width === e.spectralData.width &&
@@ -1102,7 +1109,7 @@ function L0(e, t) {
     a
   );
 }
-function pNe(e, t, n, r, a, o, i, s, l) {
+function pNe(/** @type {BaseAudioContext} */ e, t, n, r, a, o, i, s, l) {
   const c = [],
     d = Da(r),
     p = cc(a),
@@ -1142,7 +1149,7 @@ function pNe(e, t, n, r, a, o, i, s, l) {
     }
   return c;
 }
-function hNe(e, t) {
+function hNe(/** @type {Float32Array} */ e, t) {
   return gU([e], t);
 }
 function gU(e, t) {
@@ -1150,7 +1157,7 @@ function gU(e, t) {
     throw new Error("Invalid audio channels or sample rate");
   return globalThis.__XenWav.encodePcm16Blob(e, t);
 }
-function e0(e, t = 0.9) {
+function e0(/** @type {AudioBuffer} */ e, t = 0.9) {
   const n = e.getChannelData(0);
   let r = 0;
   for (let a = 0; a < n.length; a += 1) r = Math.max(r, Math.abs(n[a]));
@@ -1160,7 +1167,7 @@ function e0(e, t = 0.9) {
   }
   return e;
 }
-function fNe(e, t, n) {
+function fNe(/** @type {AudioContext} */ e, /** @type {AudioBuffer} */ t, n) {
   const r = Math.max(1, n);
   if (t.length === r) return t;
   const a = e.createBuffer(1, r, t.sampleRate),
@@ -1178,7 +1185,7 @@ function fNe(e, t, n) {
   }
   return a;
 }
-function gNe(e, t, n = 0.92) {
+function gNe(/** @type {BaseAudioContext} */ e, t, n = 0.92) {
   const r = t.filter((l) => l.gain > 0 && l.buffer.length > 0);
   if (!r.length) return e.createBuffer(1, 1, e.sampleRate);
   const a = r[0].buffer.sampleRate,
@@ -1201,7 +1208,7 @@ const bNe = {
   verticalSmoothingRadius: 2,
   minPeakDistanceBins: 4
 };
-function yNe(e, t) {
+function yNe(/** @type {Float32Array} */ e, t) {
   if (t <= 0) return e.slice();
   const n = new Float32Array(e.length);
   for (let r = 0; r < e.length; r++) {
@@ -1217,7 +1224,7 @@ function yNe(e, t) {
   }
   return n;
 }
-function SNe(e, t, n) {
+function SNe(/** @type {Float32Array} */ e, t, n) {
   const r = Math.max(n * 0.45, 0.025);
   let a = t;
   for (; a > 0 && e[a - 1] >= r;) a--;
@@ -1225,7 +1232,7 @@ function SNe(e, t, n) {
   for (; o < e.length - 1 && e[o + 1] >= r;) o++;
   return Math.max(1, o - a + 1);
 }
-function vNe(e, t, n) {
+function vNe(/** @type {Float32Array} */ e, t, n) {
   let r = 0,
     a = 0;
   for (let i = -4; i <= 4; i++) {
@@ -1236,11 +1243,12 @@ function vNe(e, t, n) {
   const o = a > 0 ? r / a : 0;
   return Math.max(0, n - o);
 }
-function ANe(e, t, n, r) {
+function ANe(/** @type {Float32Array | null} */ e, /** @type {Float32Array | null} */ t, n, r) {
   const a = e ? (e[n] ?? 0) : 0,
     o = t ? (t[n] ?? 0) : 0;
   return Math.max(0, r - Math.max(a, o));
 }
+/** @returns {import('../../ts/forge/donorTimbreAtlas').AnchorRegime} */
 function xNe(e, t, n, r) {
   return r > 0.16 && e > 0.18
     ? "transient"
@@ -1250,7 +1258,7 @@ function xNe(e, t, n, r) {
         ? "noise"
         : "tonal";
 }
-function MNe(e, t, n) {
+function MNe(/** @type {Float32Array} */ e, /** @type {Float32Array} */ t, n) {
   const r = [];
   for (let o = 0; o < e.length;) {
     const i = o,
@@ -1278,7 +1286,7 @@ function MNe(e, t, n) {
       break;
   return a.sort((o, i) => o - i);
 }
-function IR(e, t = Ar, n) {
+function IR(/** @type {Xen.SpectralGrid} */ e, t = Ar, n) {
   const document = __f333ReadCarrier(e);
   if (document) return __f333CarrierSkeleton(document, e, t);
   const r = { ...bNe, ...(n ?? {}) },
@@ -1286,6 +1294,7 @@ function IR(e, t = Ar, n) {
     o = e.height,
     i = [];
   for (let c = 0; c < a; c++) i.push(yNe(e.getColumn(c), r.verticalSmoothingRadius));
+  /** @type {any[][]} */
   const s = Array.from({ length: a }, () => []);
   let l = [];
   for (let c = 0; c < a; c++) {
@@ -1327,10 +1336,10 @@ function IR(e, t = Ar, n) {
   }
   return { width: a, height: o, durationSec: t, anchorsByTime: s };
 }
-function ah(e) {
+function ah(/** @type {Float32Array} */ e) {
   return globalThis.__XenFFT.fftMagnitudesReal(e);
 }
-function cx(e, t) {
+function cx(/** @type {Float32Array} */ e, t) {
   const n = Math.max(1, Math.floor(t / 12e3)),
     r = Math.floor(e.length / n),
     a = new Float64Array(r);
@@ -1355,7 +1364,7 @@ function cx(e, t) {
   for (let g = s; g <= l; g++) c[g] > c[g - 1] && c[g] >= c[g + 1] && d.push(g);
   const p = d.reduce((g, y) => Math.max(g, c[y]), 0);
   if (p < 0.72) return { hz: 0, confidence: p };
-  const f = d.find((g) => c[g] >= Math.max(0.72, p * 0.96)),
+  const f = /** @type {number} */ (d.find((g) => c[g] >= Math.max(0.72, p * 0.96))),
     b = Math.max(
       -0.5,
       Math.min(0.5, (0.5 * (c[f - 1] - c[f + 1])) / (c[f - 1] - 2 * c[f] + c[f + 1] || 1))
@@ -1364,7 +1373,7 @@ function cx(e, t) {
 }
 const __xenDeskTimbre = () => !!(typeof globalThis < "u" && globalThis.__XenDesktop?.isDesktop);
 let __xenNativeTimbreUnavailable = false;
-async function __xenTryNativeTimbre(e, t, n, r, hiRes) {
+async function __xenTryNativeTimbre(/** @type {Float32Array[]} */ e, t, n, r, hiRes) {
   if (
     !hiRes ||
     typeof globalThis > "u" ||
@@ -1435,7 +1444,7 @@ async function __xenTryNativeTimbre(e, t, n, r, hiRes) {
     return null;
   }
 }
-function RNe(e, t) {
+function RNe(/** @type {Float32Array} */ e, t) {
   const hi = __xenDeskTimbre();
   let n = 1;
   for (; n < e.length;) n *= 2;
@@ -1534,7 +1543,7 @@ function MB(e) {
   const t = (n) => (n ?? []).map((r) => uu(r).toFixed(6)).join(",");
   return `${t(e.partials)}|${t(e.attackPartials)}|${t(e.spectralEnvelope)}|${uu(e.noiseAmount).toFixed(6)}|${uu(e.modalAmount ?? 0).toFixed(6)}`;
 }
-function INe(e, t, n, r) {
+function INe(/** @type {Float32Array} */ e, t, n, r) {
   const a = Math.max(32, Math.round(t * 0.01)),
     o = Math.max(1, Math.ceil(r / a)),
     i = new Float64Array(o);
@@ -1571,7 +1580,7 @@ function INe(e, t, n, r) {
     for (; p < o && l[p];) ((b += i[p] * i[p] * Math.min(a, r - p * a)), p++);
     c.push({ start: f * a, end: Math.min(r, p * a), energy: b });
   }
-  const d = c.reduce((p, f) => (!p || f.energy > p.energy ? f : p), null);
+  const d = c.reduce((/** @type {any} */ p, f) => (!p || f.energy > p.energy ? f : p), null);
   if (!d) throw new Error("The donor selection contains no continuous sound body.");
   return { start: n + d.start, length: d.end - d.start, count: c.length };
 }
@@ -1606,6 +1615,7 @@ function FNe(e) {
   }
   return r && t > 1e-20 ? Math.exp(n / r) / (t / r) : 1;
 }
+/** @param {Float32Array[]} e */
 async function TNe(e, t, n, r, isCancelled = () => false) {
   if (isCancelled()) throw new DOMException("Donor analysis cancelled.", "AbortError");
   const hi = __xenDeskTimbre(),
@@ -1680,7 +1690,7 @@ async function TNe(e, t, n, r, isCancelled = () => false) {
       }
       ((__hannSize = Z), (__hannSum = __s));
     }
-    const Q = __hannVals,
+    const Q = /** @type {Float64Array} */ (__hannVals),
       ne = __hannSum;
     let ee = 0;
     for (let Ge = 0; Ge < Z; Ge++) ee += uu(i[te + Ge]);

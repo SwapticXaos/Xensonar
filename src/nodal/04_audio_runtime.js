@@ -3,7 +3,7 @@
 // Spend 15% for 3 nodes, 20% for 7/12 nodes; only these measured complexity
 // classes opt in. Other/V1 plans keep their old price. Tails retain the N5 price
 // against the ORIGINAL cost, so the two discounts can never compound.
-function nodalLivePlanCosts(plan, sampleRate=48000) {
+function nodalLivePlanCosts(/** @type {Xen.NodalPlan} */ plan, sampleRate=48000) {
   const modal=['coupled-modal-v1','coupled-modal-v2'].includes(plan.kernelVersion);
   const nodes=plan.nodes?.length??0, scale=Math.max(1,sampleRate/48000);
   const baseline=(modal?Math.max(plan.cost,Math.ceil(nodes/2)):plan.cost)*scale;
@@ -16,14 +16,16 @@ function nodalLivePlanCosts(plan, sampleRate=48000) {
 // One cost ledger per AudioContext across explicitly participating Nodal
 // players. Physical voice tickets remain owned by the established governor.
 // Registration reserves room for the primary transport, never steals tails.
+/** @returns {import('../ts/nodal/player').CapacityLedger} */
 function createNodalCapacityLedger({maxCost=16,maxVoices=32,primaryReserve=2}={}) {
   let cost=0,voices=0,primaryOwners=0,rejected=0;
-  const owners=new Set(), epsilon=1e-9;
+  const /** @type {Set<import('../ts/nodal/player').CapacityOwner>} */ owners=new Set(), epsilon=1e-9;
   function reserve(){let units=primaryOwners?primaryReserve:0;for(const owner of owners)if(owner.primary)units=Math.max(units,owner.demand);return units;}
+  /** @returns {import('../ts/nodal/player').CapacityOwner} */
   function register(priority='secondary') {
-    const tickets=new Set();let disposed=false;
+    const /** @type {Set<import('../ts/nodal/player').VoiceTicket>} */ tickets=new Set();let disposed=false;
     const primary=priority==='primary';if(primary)primaryOwners++;
-    const owner={
+    const /** @type {import('../ts/nodal/player').CapacityOwner} */ owner={
       primary,demand:0,
       require(units){if(!disposed&&primary&&Number.isFinite(units)&&units>0)this.demand=Math.min(maxCost,Math.max(this.demand,units));},
       acquire(units){
@@ -46,6 +48,10 @@ function createNodalCapacityLedger({maxCost=16,maxVoices=32,primaryReserve=2}={}
 // the C11 worklet (Entrophon, classic sounds) both run exactly these three functions (their source is put into both worklets),
 // so a held key keeps the same grid whatever synth plays it. check: the clock description is valid (gives slot volumes and
 // microtiming); time: grid start / interval, a tempo edit keeps the next step number; step: audio frame of step i.
+/**
+ * @param {import('../ts/live/holdGesture').HoldClock | null | undefined} config
+ * @returns {ReturnType<import('../ts/nodal/nodalVoice').HoldClockRules['check']>}
+ */
 function xenHoldClockCheck(config){
   if(!config||!Number.isFinite(config.startSec)||!Number.isFinite(config.intervalMs)||
     config.intervalMs<4||config.intervalMs>16000||!Array.isArray(config.pattern)||
@@ -57,6 +63,14 @@ function xenHoldClockCheck(config){
   if((gains&&gains.some(x=>!Number.isFinite(x)||x<0||x>64))||(micros&&micros.some(x=>!Number.isFinite(x)||x<-.45||x>.45)))return null;
   return {gains,micros};
 }
+/**
+ * @param {import('../ts/nodal/nodalVoice').HoldTimeline | null} old
+ * @param {import('../ts/live/holdGesture').HoldClock} config
+ * @param {number} rate
+ * @param {number} now
+ * @param {number} first
+ * @returns {import('../ts/nodal/nodalVoice').HoldTimeline}
+ */
 function xenHoldClockTime(old,config,rate,now,first){
   const interval=config.intervalMs*rate/1000;
   if(old){
@@ -75,18 +89,32 @@ function xenHoldClockTime(old,config,rate,now,first){
 // LIVE-TEMPO-01: with 'warp' (the Live Room tempo map during/after a glide) step i sits on the gliding beat: the beat of the
 // clock's start plus i steps (a step is a fixed share of a beat at the follower tempo), turned back into an audio frame through
 // the map. No warp: the linear grid as before. No allocation (the start beat is cached on the warp object per start frame).
+/**
+ * @param {import('../ts/nodal/nodalVoice').HoldStepGrid} c
+ * @param {number} i
+ */
 function xenHoldStepFrame(c,i){const m=Math.max(i===0?0:-.45,c.slotMicrotiming?.[i%c.pattern.length]??0),w=c.warp;
   if(!w)return Math.round(c.start+(i+m)*c.interval);
   const S=w.segs,r=w.rate;let j,s;
   if(w.s0!==c.start){const t=c.start/r;let b=t*w.base/60;for(j=S.length-1;j>=0;j--){s=S[j];if(t>=s.t0){b=t<s.t1?(s.k===0?s.b0+(t-s.t0)*s.f/60:s.b0+s.f/s.k*(Math.exp(s.k*(t-s.t0)/60)-1)):s.b1+(t-s.t1)*s.to/60;break}}w.s0=c.start;w.sb=b}
-  const beat=w.sb+(i+m)*c.interval/r*w.key/60;let t=beat*60/w.base;
+  const beat=/** @type {number} */ (w.sb)+(i+m)*c.interval/r*w.key/60;let t=beat*60/w.base;
   for(j=S.length-1;j>=0;j--){s=S[j];if(beat>=s.b0){t=beat<s.b1?(s.k===0?s.t0+(beat-s.b0)*60/s.f:s.t0+60/s.k*Math.log((s.f+s.k*(beat-s.b0))/s.f)):s.t1+(beat-s.b1)*60/s.to;break}}
   return Math.round(t*r)}
 const xenHoldClockSource=()=>'{check:'+xenHoldClockCheck+',time:'+xenHoldClockTime+',step:'+xenHoldStepFrame+'}';
+/**
+ * Runs in the audio thread: its text is the module that is loaded there (createPlayer).
+ * @param {typeof createNodalSynthesisKernel} createKernel
+ * @param {typeof registerProcessor} register
+ * @param {typeof AudioWorkletProcessor} Base
+ * @param {number} rate
+ * @param {() => number} frameNow
+ * @param {import('../ts/nodal/nodalVoice').HoldClockRules} holdClock
+ */
 function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameNow, holdClock) {
   const dsp = createKernel();
   // G1: one explicitly prepared PCM template, no adaptive cache and no new mixer.
-  function pcmPocVoice(template) {
+  /** @returns {Xen.NodalVoice} */
+  function pcmPocVoice(/** @type {Pick<import('../ts/nodal/nodalVoice').StoredPcm, 'left' | 'right'>} */ template) {
     let frame=0,ended=false;
     return {
       process(left,right,start=0,count=left.length-start,add=false){
@@ -107,14 +135,15 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
   }
   // C1: prepared, original-kernel PCM. It is a renderer behind the same Nodal
   // Worklet owner (never another scheduler, AudioNode, route or admission gate).
-  function pcmHoldVoice(template,initial={}){
+  /** @returns {import('../ts/nodal/preparation').ReusableVoice} */
+  function pcmHoldVoice(/** @type {import('../ts/nodal/nodalVoice').HoldPcm} */ template,/** @type {Xen.NodalVoiceOptions} */ initial={}){
     const l=template.left,r=template.right??l;
     let pos=0,ended=false,released=false,releasePos=0,releaseSamples=1,releaseFromSilentGap=false,playbackRatio=1,slotGain=1;
     const handoverFrames=initial.nodalPcmHandoverFrames===128?128:0;
-    const stepFrames=Number.isFinite(initial.nodalHoldIntervalMs)&&initial.nodalHoldIntervalMs>=15&&initial.nodalHoldIntervalMs<=5000
-      ?Math.round(rate*initial.nodalHoldIntervalMs/1000):Infinity;
+    const stepFrames=Number.isFinite(initial.nodalHoldIntervalMs)&&/** @type {number} */ (initial.nodalHoldIntervalMs)>=15&&/** @type {number} */ (initial.nodalHoldIntervalMs)<=5000
+      ?Math.round(rate*/** @type {number} */ (initial.nodalHoldIntervalMs)/1000):Infinity;
     const gateFrames=Number.isFinite(stepFrames)?Math.min(Math.round(rate*.006),Math.floor(stepFrames*.35)):0;
-    function reset(options){const sourceGain=Number.isFinite(initial.gain)?initial.gain:template.renderIdentity?.gain;slotGain=Number.isFinite(sourceGain)&&sourceGain>0?Math.max(0,Math.min(4,(options?.gain??sourceGain)/sourceGain)):1;playbackRatio=Number.isFinite(options?.holdPitchRatio)?options.holdPitchRatio:1;pos=0;ended=false;released=false;releasePos=0;releaseFromSilentGap=false;}
+    function reset(/** @type {Xen.NodalVoiceOptions | undefined} */ options){const sourceGain=/** @type {number} */ (Number.isFinite(initial.gain)?initial.gain:template.renderIdentity?.gain);slotGain=Number.isFinite(sourceGain)&&sourceGain>0?Math.max(0,Math.min(4,(options?.gain??sourceGain)/sourceGain)):1;playbackRatio=Number.isFinite(options?.holdPitchRatio)?/** @type {number} */ (/** @type {Xen.NodalVoiceOptions} */ (options).holdPitchRatio):1;pos=0;ended=false;released=false;releasePos=0;releaseFromSilentGap=false;}
     function noteOff(){if(!released){released=true;releasePos=0;releaseFromSilentGap=Number.isFinite(stepFrames)&&pos>=stepFrames;
       releaseSamples=Math.max(64,Math.min(Math.round(rate*3),Math.round(rate*(initial.releaseSec??.18))));}}
     return {reset,noteOff,setFrequency(){return false;},get released(){return released;},
@@ -133,8 +162,8 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
             }
             if(handoverFrames&&pos<handoverFrames){const t=pos/(handoverFrames-1);vl*=t;vr*=t;}
             if(slotGain!==1){vl*=slotGain;vr*=slotGain;}
-            if(add){left[i]+=vl;if(right!==left)right[i]+=vr;}
-            else{left[i]=vl;if(right!==left)right[i]=vr;}
+            if(add){left[i]+=vl;if(right!==left)/** @type {Float32Array} */ (right)[i]+=vr;}
+            else{left[i]=vl;if(right!==left)/** @type {Float32Array} */ (right)[i]=vr;}
             pos+=playbackRatio;
             if(pos>=l.length||(released&&releasePos>=releaseSamples))ended=true;
           }
@@ -154,8 +183,8 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
           }
           if(handoverFrames&&pos<handoverFrames){const t=pos/(handoverFrames-1);vl*=t;vr*=t;}
           if(slotGain!==1){vl*=slotGain;vr*=slotGain;}
-            if(add){left[i]+=vl;if(right!==left)right[i]+=vr;}
-          else{left[i]=vl;if(right!==left)right[i]=vr;}
+            if(add){left[i]+=vl;if(right!==left)/** @type {Float32Array} */ (right)[i]+=vr;}
+          else{left[i]=vl;if(right!==left)/** @type {Float32Array} */ (right)[i]=vr;}
           pos++;
           if(pos>=l.length||(released&&releasePos>=releaseSamples))ended=true;
         }
@@ -164,7 +193,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
   }
   // C2-1C: a prepared PCM's acoustic identity is verified at its Worklet
   // consumer, not merely implied by a Host cache key or a successful ACK.
-  function pcmHoldMatches(template,options){
+  function pcmHoldMatches(/** @type {import('../ts/nodal/nodalVoice').HoldPcm | null | undefined} */ template,/** @type {Xen.NodalVoiceOptions | null | undefined} */ options){
     const a=template?.renderIdentity;
     return !!a&&!!options&&a.frequency===options.frequency&&
       a.velocity===options.velocity&&a.gain===options.gain&&a.seed===options.seed&&
@@ -172,14 +201,14 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
       (a.held==null||a.held===options.held);
   }
   class NodalProcessor extends Base {
-    constructor(options={}) {
+    constructor(/** @type {{ processorOptions?: import('../ts/nodal/nodalVoice').ProcessorPolicy }} */ options={}) {
       super();const policy=options.processorOptions??{};
       this.maxCost=policy.maxCost??8;this.maxVoices=policy.maxVoices??8;this.tailScale=policy.tailCostScale??1;this.separateLanes=!!policy.separateLanes;this.separateKeyboard=!!policy.separateKeyboard;
-      this.pcmPoc=null;this.pcmPocPlayed=0;this.dspPocPlayed=0;
-      this.pcmHoldBank=new Map();this.pcmHoldBytes=0;this.pcmHoldPlayed=0;this.pcmHoldRetriggers=0;
-      this.pcmG2=new Map();this.g2CacheBytes=0;this.g2PcmPlayed=0;this.g2DspPlayed=0;this.pcmAwareStarts=0;this.pcmAdmissionSavedUnits=0;
+      /** @type {Omit<import('../ts/nodal/nodalVoice').StoredPcm, 'bytes'> | null} */ this.pcmPoc=null;this.pcmPocPlayed=0;this.dspPocPlayed=0;
+      /** @type {Map<number, import('../ts/nodal/nodalVoice').HoldPcm>} */ this.pcmHoldBank=new Map();this.pcmHoldBytes=0;this.pcmHoldPlayed=0;this.pcmHoldRetriggers=0;
+      /** @type {Map<number, import('../ts/nodal/nodalVoice').StoredPcm>} */ this.pcmG2=new Map();this.g2CacheBytes=0;this.g2PcmPlayed=0;this.g2DspPlayed=0;this.pcmAwareStarts=0;this.pcmAdmissionSavedUnits=0;
       // G3: at most one pre-armed passive capture. Buffers originate on main thread.
-      this.g3Arm=null;this.g3Captures=0;this.g3Aborts=0;this.holdRetriggers=0;this.holdRestartDrops=0;
+      /** @type {import('../ts/nodal/nodalVoice').NodalHoldCapture | null} */ this.g3Arm=null;this.g3Captures=0;this.g3Aborts=0;this.holdRetriggers=0;this.holdRestartDrops=0;
       // NODAL-PHASER01: four 1-pole allpass stages per channel, coefficient
       // table prepared once per processor (not per step / not in the hot path).
       // Dry/Wet interference produces moving phase notches, NOT a second EQ.
@@ -199,19 +228,23 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
           this.nodalPhaseCoefficients[j*4+k]=(t-1)/(t+1);
         }
       }
-      this.plans = new Map(); this.slots = Array(this.maxVoices).fill(null); this.slotEnd=0;this.hasRetired=false;this.cost = 0; this.running = true;this.reclaimNeed=0;this.reclaimUntil=0;this.quietTailMinimumBlocks=Math.max(8,Math.ceil(rate*.020/128));
+      /** @type {Map<string, import('../ts/nodal/nodalVoice').PlanBank>} */ this.plans = new Map();
+      /** @type {(import('../ts/nodal/nodalVoice').VoiceSlot | null)[]} */ this.slots = Array(this.maxVoices).fill(null);
+      /** Slots from here on are free. */ this.slotEnd=0;this.hasRetired=false;this.cost = 0; this.running = true;this.reclaimNeed=0;this.reclaimUntil=0;this.quietTailMinimumBlocks=Math.max(8,Math.ceil(rate*.020/128));
       // Two quantum-sized buffers per slot are allocated at startup, never during
       // an audio callback. The second quantum is needed only for off-grid holds.
-      this.records = Array.from({length:this.maxVoices},()=>({id:null,voice:null,plan:null,start:0,pooled:null,cost:0,
+      /** @type {import('../ts/nodal/nodalVoice').NodalVoiceRecord[]} */
+      this.records = Array.from({length:this.maxVoices},()=>/** @type {import('../ts/nodal/nodalVoice').NodalVoiceRecord} */ (/** @type {any} */ ({id:null,voice:null,plan:null,start:0,pooled:null,cost:0,
         holdOldL:new Float32Array(256),holdOldR:new Float32Array(256),holdFadeActive:false,holdFadeOrigin:0,holdFadeAt:0,holdFadeFrames:0,
         // Four stages x two channels x previous-in/out; one-time slot memory.
-        nodalPhaseState:new Float32Array(16),nodalPhaseClean:true}));
+        nodalPhaseState:new Float32Array(16),nodalPhaseClean:true})));
       this.metrics={accepted:0,renderStarted:0,ended:0,rejected:0,processBlocks:0,activeBlocks:0,renderedVoiceFrames:0,peakVoices:0,holdDirectFrames:0,holdGatedFrames:0,holdReaderSwaps:0};
-      this.rejectReasons=Object.create(null);
+      /** @type {Record<string, number>} */ this.rejectReasons=Object.create(null);
       this.retireL = new Float32Array(128); this.retireR = new Float32Array(128); this.fadeL = new Float32Array(128); this.fadeR = new Float32Array(128);
-      this.placementState={};this.panL=new Float32Array(128);this.panR=new Float32Array(128);
+      /** @type {import('../ts/nodal/playerMessages').LanePlacement} */ this.placementState={};this.panL=new Float32Array(128);this.panR=new Float32Array(128);
       this.particleRetireL=new Float32Array(128);this.particleRetireR=new Float32Array(128);this.hasParticleRetired=false;
       this.keyboardRetireL=new Float32Array(128);this.keyboardRetireR=new Float32Array(128);this.hasKeyboardRetired=false;
+      /** @param {MessageEvent<import('../ts/nodal/playerMessages').ToProcessor>} message */
       this.port.onmessage = ({data}) => {
         try {
           /* C2-0C TEST-ONLY control: never changes Nodal note admission. */
@@ -242,7 +275,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
           } else if (data.type === 'pcm-poc-install') {
             // Control-message only; never allocate/validate large buffers in process().
             const a=data.left,b=data.right;
-            if(!this.plans.has(data.planId)||this.plans.get(data.planId).building||
+            if(!this.plans.has(data.planId)||/** @type {import('../ts/nodal/nodalVoice').PlanBank} */ (this.plans.get(data.planId)).building||
                !(a instanceof Float32Array)||a.length<1||a.length>rate*6||
                (b!=null&&(!(b instanceof Float32Array)||b.length!==a.length))||
                !Number.isSafeInteger(data.pcmId)||data.pcmId<1)
@@ -252,7 +285,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
           } else if(data.type==='pcm-g3-arm'){
             const a=data.left,b=data.right;
             if(this.g3Arm||!Number.isSafeInteger(data.token)||data.token<1||
-               !this.plans.has(data.planId)||this.plans.get(data.planId).building||
+               !this.plans.has(data.planId)||/** @type {import('../ts/nodal/nodalVoice').PlanBank} */ (this.plans.get(data.planId)).building||
                !(a instanceof Float32Array)||!(b instanceof Float32Array)||
                a.length!==b.length||a.length<128||a.length>rate*2||
                a.byteLength+b.byteLength>2097152) {
@@ -270,7 +303,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
               !Number.isFinite(identity.gain)||identity.gain<0||identity.gain>1||
               !Number.isSafeInteger(identity.seed)||identity.seed<0||identity.seed>4294967295||
               !Number.isSafeInteger(id)||id<1||!this.plans.has(data.planId)||
-              this.plans.get(data.planId).building||!(a instanceof Float32Array)||
+              /** @type {import('../ts/nodal/nodalVoice').PlanBank} */ (this.plans.get(data.planId)).building||!(a instanceof Float32Array)||
               a.length<128||a.length>Math.ceil(rate*1.65)||
               (b!=null&&(!(b instanceof Float32Array)||b.length!==a.length))||
               bytes>12000000||this.pcmHoldBank.has(id)||this.pcmHoldBank.size>=24||
@@ -291,7 +324,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
             const a=data.left,b=data.right,id=data.pcmId;
             const bytes=a?.byteLength+(b?.byteLength||0);
             if(!Number.isSafeInteger(id)||id<1||!this.plans.has(data.planId)||
-              this.plans.get(data.planId).building||!(a instanceof Float32Array)||
+              /** @type {import('../ts/nodal/nodalVoice').PlanBank} */ (this.plans.get(data.planId)).building||!(a instanceof Float32Array)||
               !a.length||a.length>rate*6||(b!=null&&(!(b instanceof Float32Array)||b.length!==a.length))||
               bytes>2097152||this.pcmG2.has(id)||this.pcmG2.size>=6||
               this.g2CacheBytes+bytes>2097152){
@@ -309,7 +342,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
             this.pcmPoc=null;
           } else if (data.type === 'plan') {
             if (this.plans.size >= 16 && !this.plans.has(data.id)) throw new Error('Nodal plan bank full');
-            const plan=data.plan,pool=[];
+            const plan=data.plan,/** @type {import('../ts/nodal/nodalVoice').PooledVoice[]} */ pool=[];
             if(data.prepared)dsp.installPrepared(plan,data.prepared,rate);
             if(plan.emiliaWeave)dsp.prepareEmiliaFixed(plan,rate);
             const reusable=plan.kernelVersion==='coupled-modal-v2'||(!plan.emiliaWeave&&!plan.emiliaMaterial);
@@ -325,7 +358,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
               this.port.postMessage({type:'stage-needed',id:data.id});
             }else{
               for(let i=0;i<target;i++){
-                const voice=dsp.voice(plan,{},rate);
+                const voice=/** @type {import('../ts/nodal/preparation').ReusableVoice} */ (dsp.voice(plan,{},rate));
                 if(typeof voice.reset!=='function')throw new Error('Nodal reusable voice unavailable');
                 pool.push({voice,busy:false});
               }
@@ -338,7 +371,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
             if(!bank?.building)return;
             // One state construction per port message; later requests are paced
             // by the host and never scheduled from the audio render callback.
-            const voice=dsp.voice(bank.plan,{},rate);
+            const voice=/** @type {import('../ts/nodal/preparation').ReusableVoice} */ (dsp.voice(bank.plan,{},rate));
             if(typeof voice.reset!=='function')throw new Error('Nodal reusable voice unavailable');
             bank.pool.push({voice,busy:false});
             if(bank.pool.length<bank.target)this.port.postMessage({type:'stage-needed',id:data.id});
@@ -346,7 +379,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
               bank.building=false;
               this.port.postMessage({type:'ready',id:data.id});
             }
-          } else if(data.type==='pitches'){const bank=this.plans.get(data.id);if(bank&&bank.reusable){if(data.prepared)dsp.installPrepared(bank.plan,data.prepared,rate);else dsp.preparePitches?.(bank.plan,data.frequencies,rate);}
+          } else if(data.type==='pitches'){const bank=this.plans.get(data.id);if(bank&&bank.reusable){if(data.prepared)dsp.installPrepared(bank.plan,data.prepared,rate);else dsp.preparePitches?.(bank.plan,/** @type {number[]} */ (data.frequencies),rate);}
           } else if (data.type === 'reclaim-pressure') {
             if(Number.isFinite(data.cost)&&data.cost>0&&data.cost<=this.maxCost){
               this.reclaimNeed=Math.max(this.reclaimNeed,data.cost);this.reclaimUntil=frameNow()+Math.round(rate*.5);
@@ -355,25 +388,26 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
             for(const [id,entry] of this.pcmG2)if(entry.planId===data.id){this.g2CacheBytes-=entry.bytes;this.pcmG2.delete(id);}
             for(const [id,entry] of this.pcmHoldBank)if(entry.planId===data.id){this.pcmHoldBytes-=entry.bytes;this.pcmHoldBank.delete(id);} }
           else if (data.type === 'note') {
-            const bank=this.plans.get(data.planId),plan=bank?.building?null:bank?.plan,slot=this.slots.indexOf(null);
+            // Without a bank there is no plan either, and the note is rejected below before the bank is used.
+            const bank=/** @type {import('../ts/nodal/nodalVoice').PlanBank} */ (this.plans.get(data.planId)),plan=bank?.building?null:bank?.plan,slot=this.slots.indexOf(null);
             const now = frameNow(), start = Math.round(data.startSec * rate);
             const lateGrace = Math.round(rate * (data.firstHit === true ? .35 : .008));
             if (!plan || slot < 0 || !Number.isFinite(start) || start < now - lateGrace || start > now + rate * 2) {
               const reason = !plan ? 'plan missing' : slot < 0 ? 'voice capacity' : !Number.isFinite(start) ? 'invalid start' : start < now - lateGrace ? 'late' : 'too far ahead';
               this.reject(data.id,reason); return;
             }
-            const holdPcm=Number.isSafeInteger(data.pcmHoldId)&&data.pcmHoldId>0;
-            const holdTemplate=holdPcm?this.pcmHoldBank.get(data.pcmHoldId):null;
+            const holdPcm=Number.isSafeInteger(data.pcmHoldId)&&/** @type {number} */ (data.pcmHoldId)>0;
+            const holdTemplate=holdPcm?this.pcmHoldBank.get(/** @type {number} */ (data.pcmHoldId)):null;
             if(holdPcm&&(!holdTemplate||holdTemplate.planId!==data.planId||
               !Number.isFinite(data.holdEpoch)||data.options?.held!==true||!pcmHoldMatches(holdTemplate,data.options))){
               this.reject(data.id,'pcm-hold-missing');return;
             }
-            const g2Pcm=Number.isSafeInteger(data.pcmG2Id)&&data.pcmG2Id>0;
-            const g2Template=g2Pcm?this.pcmG2.get(data.pcmG2Id):null;
+            const g2Pcm=Number.isSafeInteger(data.pcmG2Id)&&/** @type {number} */ (data.pcmG2Id)>0;
+            const g2Template=g2Pcm?this.pcmG2.get(/** @type {number} */ (data.pcmG2Id)):null;
             if(g2Pcm&&(!g2Template||g2Template.planId!==data.planId)){
               this.reject(data.id,'pcm-g2-missing');return;
             }
-            const usePcm=g2Pcm||(Number.isSafeInteger(data.pcmPocId)&&data.pcmPocId>0);
+            const usePcm=g2Pcm||(Number.isSafeInteger(data.pcmPocId)&&/** @type {number} */ (data.pcmPocId)>0);
             if(usePcm&&!g2Pcm&&(!this.pcmPoc||this.pcmPoc.pcmId!==data.pcmPocId||this.pcmPoc.planId!==data.planId)){
               this.reject(data.id,'pcm-poc-missing');return;
             }
@@ -383,30 +417,30 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
               ?Math.min(plan.cost,1):g2Pcm&&g2Template?.planId===data.planId&&data.pcmAdmissionPolicy==='pcm-aware'
               ?Math.min(plan.cost,1):plan.cost;
             if(this.cost+admissionCost>this.maxCost+1e-9){this.reject(data.id,'voice capacity');return;}
-            let pooled=null,voice;
-            if(holdPcm){voice=pcmHoldVoice(holdTemplate,{...data.options,nodalHoldIntervalMs:data.holdClock?undefined:data.options?.nodalHoldIntervalMs,releaseSec:data.options?.releaseSec??plan.articulation?.releaseSec});this.pcmHoldPlayed++;}
-            else if(usePcm){voice=pcmPocVoice(g2Pcm?g2Template:this.pcmPoc);
+            let /** @type {import('../ts/nodal/nodalVoice').PooledVoice | null} */ pooled=null,/** @type {Xen.NodalVoice} */ voice;
+            if(holdPcm){voice=pcmHoldVoice(/** @type {import('../ts/nodal/nodalVoice').HoldPcm} */ (holdTemplate),{...data.options,nodalHoldIntervalMs:data.holdClock?undefined:data.options?.nodalHoldIntervalMs,releaseSec:data.options?.releaseSec??plan.articulation?.releaseSec});this.pcmHoldPlayed++;}
+            else if(usePcm){voice=pcmPocVoice(/** @type {Omit<import('../ts/nodal/nodalVoice').StoredPcm, 'bytes'>} */ (g2Pcm?g2Template:this.pcmPoc));
               if(g2Pcm)this.g2PcmPlayed++;else this.pcmPocPlayed++;}
             else if(bank.reusable){
               for(let i=0;i<bank.pool.length;i++)if(!bank.pool[i].busy){pooled=bank.pool[i];break;}
               if(!pooled){this.reject(data.id,'voice capacity');return;}
-              voice=pooled.voice;voice.reset(data.options);pooled.busy=true;
+              voice=pooled.voice;/** @type {import('../ts/nodal/preparation').ReusableVoice} */ (voice).reset(data.options);pooled.busy=true;
             }else voice=dsp.voice(plan,data.options,rate);
             if(!usePcm&&!holdPcm){this.dspPocPlayed++;if(data.pcmG2Candidate===true)this.g2DspPlayed++;}
-            const record=this.records[slot];
+            const record=/** @type {import('../ts/nodal/nodalVoice').VoiceSlot} */ (this.records[slot]);
             const capture=this.g3Arm?.token===data.pcmG3CaptureToken&&
               this.g3Arm?.planId===data.planId&&!usePcm?this.g3Arm:null;
             if(capture)this.g3Arm=null;
-            record.holdClock=null;record.holdPCMId=holdTemplate?.pcmId??null;record.g3=capture;record.holdEpoch=Number.isFinite(data.holdEpoch)?data.holdEpoch:null;record.holdRetrigger=null;record.holdFadeActive=false;record.releaseAtFrame=null;
+            record.holdClock=null;record.holdPCMId=holdTemplate?.pcmId??null;record.g3=capture;record.holdEpoch=Number.isFinite(data.holdEpoch)?/** @type {number} */ (data.holdEpoch):null;record.holdRetrigger=null;record.holdFadeActive=false;record.releaseAtFrame=null;
             record.id=data.id;record.voice=voice;record.plan=plan;record.planId=data.planId;
             // Inactive means exact DSP/PCM bypass: no extra sample operations.
             record.nodalColorEnabled=data.options?.nodalTimbreEnabled===true&&data.options?.held===true;
-            record.nodalColorTarget=record.nodalColorEnabled&&Number.isFinite(data.options.nodalTimbreX)?Math.max(0,Math.min(1,data.options.nodalTimbreX)):.5;
+            record.nodalColorTarget=record.nodalColorEnabled&&Number.isFinite(data.options.nodalTimbreX)?Math.max(0,Math.min(1,/** @type {number} */ (data.options.nodalTimbreX))):.5;
             // Start dry and ramp into the chosen X colour; no attack latency.
             record.nodalColorCurrent=.5;
-            record.nodalPhaseState.fill(0);record.nodalPhaseClean=true;record.start=Math.max(now,start);record.rendered=false;record.pooled=pooled;record.cost=admissionCost;record.quietTailBlocks=0;record.pcmPoc=usePcm||holdPcm;record.holdPCM=holdPcm;record.holdPCMFrequency=holdPcm?data.options?.frequency:null;record.lane=data.lane==='particle'?1:this.separateKeyboard&&data.routeLane==='keyboard'?2:0;record.mixLane=['particle','wave','keyboard','resident'].includes(data.mixLane)?data.mixLane:data.lane;record.agentIndex=Number.isInteger(data.agentIndex)&&data.agentIndex>=0&&data.agentIndex<32?data.agentIndex:null;this.place(record,true);
+            record.nodalPhaseState.fill(0);record.nodalPhaseClean=true;record.start=Math.max(now,start);record.rendered=false;record.pooled=pooled;record.cost=admissionCost;record.quietTailBlocks=0;record.pcmPoc=usePcm||holdPcm;record.holdPCM=holdPcm;record.holdPCMFrequency=holdPcm?data.options?.frequency:null;record.lane=data.lane==='particle'?1:this.separateKeyboard&&data.routeLane==='keyboard'?2:0;record.mixLane=['particle','wave','keyboard','resident'].includes(/** @type {string} */ (data.mixLane))?data.mixLane:data.lane;record.agentIndex=Number.isInteger(data.agentIndex)&&/** @type {number} */ (data.agentIndex)>=0&&/** @type {number} */ (data.agentIndex)<32?data.agentIndex:null;this.place(record,true);
             if(data.holdClock&&data.options?.held===true&&['coupled-modal-v1','coupled-modal-v2'].includes(plan.kernelVersion))
-              this.setHoldClock(record,data.holdClock,data.options,holdTemplate?.pcmId??null,true,data.firstHit===true);
+              this.setHoldClock(record,data.holdClock,/** @type {import('../ts/nodal/playerMessages').KeyTone} */ (data.options),holdTemplate?.pcmId??null,true,data.firstHit===true);
             this.slots[slot]=record;this.slotEnd=Math.max(this.slotEnd,slot+1);this.cost+=admissionCost;
             if(g2Pcm&&admissionCost<plan.cost){this.pcmAwareStarts++;this.pcmAdmissionSavedUnits+=plan.cost-admissionCost;}
             this.metrics.accepted++;this.metrics.peakVoices=Math.max(this.metrics.peakVoices,this.slots.reduce((n,s)=>n+Number(!!s),0));
@@ -416,10 +450,10 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
             const t=data.pcmHoldId!=null?this.pcmHoldBank.get(data.pcmHoldId):null;
             if(!s||!s.holdClock||s.voice.released||s.holdEpoch!==data.holdEpoch||
               (data.pcmHoldId!=null&&(!t||t.planId!==s.planId||!pcmHoldMatches(t,data.options))))return;
-            this.setHoldClock(s,data.holdClock,data.options,data.pcmHoldId??null);
+            this.setHoldClock(s,data.holdClock,/** @type {import('../ts/nodal/playerMessages').KeyTone} */ (data.options),data.pcmHoldId??null);
           } else if(data.type==='hold-retrigger'){
             const s=this.slots.find(v=>v&&v.id===data.id&&v.plan&&(v.plan.kernelVersion==='coupled-modal-v1'||v.plan.kernelVersion==='coupled-modal-v2')&&(!v.pcmPoc||v.holdPCM)&&v.voice&&typeof v.voice.reset==='function');
-            const template=Number.isSafeInteger(data.pcmHoldId)?this.pcmHoldBank.get(data.pcmHoldId):null;
+            const template=Number.isSafeInteger(data.pcmHoldId)?this.pcmHoldBank.get(/** @type {number} */ (data.pcmHoldId)):null;
             if(data.pcmHoldId!=null&&(!template||template.planId!==s?.planId)){
               this.holdRestartDrops++;this.port.postMessage({type:'hold-retrigger-rejected',id:data.id,reason:'stale-pcm'});return;
             }
@@ -459,7 +493,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
             }
           } else if(data.type==='cut'){
             const index=this.slots.findIndex(s=>s&&s.id===data.id);
-            if(index>=0){if(this.slots[index].rendered)this.retire(index);else this.finish(index);}
+            if(index>=0){if(/** @type {import('../ts/nodal/nodalVoice').VoiceSlot} */ (this.slots[index]).rendered)this.retire(index);else this.finish(index);}
           } else if (data.type === 'stop') { for(let i=0;i<this.slots.length;i++){const s=this.slots[i];if(!s)continue;
             // A scheduled note which has never rendered owns no audible tail.
             // Rendering a retire fade here would create a phantom early attack.
@@ -469,16 +503,23 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
         } catch (error) {
           // A failed partial pool must not reserve one of the 16 plan slots.
           if(data.type==='plan'||data.type==='stage')this.plans.delete(data.id);
-          this.port.postMessage({type: 'error', id: data.id, message: String(error.message)});
+          this.port.postMessage({type: 'error', id: /** @type {{ id?: string }} */ (data).id, message: String(error.message)});
         }
       };
     }
     // PRECISION02: only the audio frame counter clocks a native Nodal roll.
+    /**
+     * Starts or changes the clock of a held key; false = the clock is not valid and nothing has changed.
+     * @param {import('../ts/nodal/nodalVoice').VoiceSlot} s
+     * @param {import('../ts/live/holdGesture').HoldClock} config
+     * @param {import('../ts/nodal/playerMessages').KeyTone} options tone of the key; steps are relative to it
+     * @param {number | null} pcmId prepared attack for `options`
+     */
     setHoldClock(s, config, options, pcmId, initial=false, firstHit=false){
       const valid=holdClock.check(config);if(!valid)return false;
       const pitched=config.pitchRatios?.some(r=>r!==1)??false,gains=valid.gains,micros=valid.micros;
       const stepOptions=(pitched||gains?.some(x=>x!==1))?config.pattern.map((_,i)=>({ ...options,
-        ...(pitched?{frequency:options.frequency*config.pitchRatios[i],holdPitchRatio:config.pitchRatios[i]}:{}),
+        ...(pitched?{frequency:options.frequency*/** @type {number[]} */ (config.pitchRatios)[i],holdPitchRatio:/** @type {number[]} */ (config.pitchRatios)[i]}:{}),
         ...(gains?{gain:Math.max(0,Math.min(1,options.gain*gains[i]))}:{})})):null;
       const interval=config.intervalMs*rate/1000;
       if(interval<128)return false;
@@ -507,9 +548,17 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
       }
       return true;
     }
+    /**
+     * Adds one block of a held key and starts every step that falls into it.
+     * @param {import('../ts/nodal/nodalVoice').ClockedSlot} s
+     * @param {Float32Array} left
+     * @param {Float32Array} right the same array as `left` for mono
+     * @param {number} now frame at which the block begins
+     * @param {number} frames
+     */
     renderHoldClock(s,left,right,now,frames){
       const c=s.holdClock;let cursor=0;
-      const stepFrame=i=>holdClock.step(c,i);
+      const stepFrame=(/** @type {number} */ i)=>holdClock.step(c,i);
       while(cursor<frames){
         const absolute=now+cursor;
         let next=stepFrame(c.index);
@@ -573,6 +622,10 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
         if(now+cursor>=c.endFrame)c.sounding=false;
       }
     }
+    /**
+     * @param {Float32Array[][]} inputs
+     * @param {Float32Array[][]} outputs per lane, then per channel
+     */
     process(inputs, outputs) {
       this.metrics.processBlocks++;
       const output = outputs[0]; if (!output?.[0]) return this.running;
@@ -584,7 +637,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
       // extra voices/tickets or timer-based repeats in this worklet.
       const holdNow=frameNow();
       for(let holdIndex=0;holdIndex<this.slotEnd;holdIndex++){
-        const v=this.slots[holdIndex],r=v?.holdRetrigger;
+        const v=/** @type {import('../ts/nodal/nodalVoice').HeldSlot | null} */ (this.slots[holdIndex]),r=v?.holdRetrigger;
         if(!r||r.at>=holdNow+left.length)continue;
         v.holdRetrigger=null;
         try{
@@ -660,7 +713,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
         const offset = Math.max(0, s.start - now),laneOutput=s.lane>0&&outputs[s.lane]?.[0]?outputs[s.lane]:output;
         try {
           if(s.holdClock){
-            this.renderHoldClock(s,laneOutput[0],laneOutput[1]??laneOutput[0],now,left.length);
+            this.renderHoldClock(/** @type {import('../ts/nodal/nodalVoice').ClockedSlot} */ (s),laneOutput[0],laneOutput[1]??laneOutput[0],now,left.length);
             continue; // a muted/ended reader still owns its one admitted Hold slot
           }
           if(s.holdFadeActive){
@@ -702,7 +755,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
         // Worklet finish emits 'ended'; host ticket is released only on receipt.
         if(!s.pcmPoc&&s.plan.kernelVersion==='coupled-modal-v2' && s.plan.tailSec>0 &&
            s.voice.released && s.voice.dryEnded && Number.isFinite(s.voice.tailPeak) &&
-           s.voice.tailPeak <= 0.0000316227766016838) {
+           /** @type {number} */ (s.voice.tailPeak) <= 0.0000316227766016838) {
           s.quietTailBlocks=(s.quietTailBlocks||0)+1;
         } else s.quietTailBlocks=0;
         if(s.quietTailBlocks>=this.quietTailMinimumBlocks && (this.cost>=this.maxCost-1e-9 || this.slots.every(Boolean) ||
@@ -712,10 +765,15 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
       }
       return this.running;
     }
+    /**
+     * Sets the pan of a slot from the lane it follows; a playing voice glides there within 128 frames.
+     * @param {import('../ts/nodal/nodalVoice').VoiceSlot} s
+     * @param {boolean} initial jump, the voice has not sounded yet
+     */
     place(s,initial){
-      const clean=x=>Number.isFinite(x)?Math.max(-1,Math.min(1,x)):0;
+      const clean=(/** @type {number} */ x)=>Number.isFinite(x)?Math.max(-1,Math.min(1,x)):0;
       const state=this.placementState;
-      const pan=clean(clean(state[s.mixLane])+((s.mixLane==='particle'&&s.agentIndex!==null)?clean(state['particle:'+s.agentIndex]):0));
+      const pan=clean(clean(state[/** @type {string} */ (s.mixLane)])+((s.mixLane==='particle'&&s.agentIndex!==null)?clean(state['particle:'+s.agentIndex]):0));
       // WebAudio stereo-to-stereo equal-power law. Centre is an exact bypass.
       const angle=(pan<=0?pan+1:pan)*Math.PI*.5;
       const a=pan===0?1:pan<=0?1:Math.cos(angle),b=pan===0?0:pan<=0?Math.cos(angle):0;
@@ -723,7 +781,8 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
       s.panA=a;s.panB=b;s.panC=c;s.panD=d;
       if(initial){s.curA=a;s.curB=b;s.curC=c;s.curD=d;s.panRamp=0}else s.panRamp=128;
     }
-    renderPlaced(s,left,right,offset=0,count=128,add=false){
+    /** One stretch of a voice: phaser, recording, pan; in this order. */
+    renderPlaced(/** @type {import('../ts/nodal/nodalVoice').VoiceSlot} */ s,/** @type {Float32Array} */ left,/** @type {Float32Array} */ right,offset=0,count=128,add=false){
       const centered=!s.panRamp&&s.panA===1&&s.panB===0&&s.panC===0&&s.panD===1;
       if(!s.g3&&centered&&(!s.nodalColorEnabled||
           (Math.abs(s.nodalColorTarget-.5)<1e-5&&Math.abs(s.nodalColorCurrent-.5)<1e-5))){
@@ -805,13 +864,15 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
       }
       if(ramping){s.curA=curA;s.curB=curB;s.curC=curC;s.curD=curD;s.panRamp=panRamp;}
     }
-    retire(index) {
+    /** Ends a voice with a fade of 128 frames, which plays after its slot is free. */
+    retire(/** @type {number} */ index) {
       const s=this.slots[index];if(!s)return;if(s.g3)s.g3.invalid=true;this.fadeL.fill(0);this.fadeR.fill(0);this.renderPlaced(s,this.fadeL,this.fadeR,0,128,false);
       const particle=this.separateLanes&&s.lane===1,keyboard=this.separateKeyboard&&s.lane===2,l=particle?this.particleRetireL:keyboard?this.keyboardRetireL:this.retireL,r=particle?this.particleRetireR:keyboard?this.keyboardRetireR:this.retireR;
       for(let i=0;i<128;i++){const gain=(1-i/127);l[i]+=this.fadeL[i]*gain;r[i]+=this.fadeR[i]*gain;}if(particle)this.hasParticleRetired=true;else if(keyboard)this.hasKeyboardRetired=true;else this.hasRetired=true;this.finish(index);
     }
-    reject(id,reason){this.metrics.rejected++;this.rejectReasons[reason]=(this.rejectReasons[reason]??0)+1;this.port.postMessage({type:'rejected',id,reason});}
-    finish(index) { const s = this.slots[index]; if (!s) return;
+    reject(/** @type {string} */ id,/** @type {string} */ reason){this.metrics.rejected++;this.rejectReasons[reason]=(this.rejectReasons[reason]??0)+1;this.port.postMessage({type:'rejected',id,reason});}
+    /** Frees a slot and tells the player. */
+    finish(/** @type {number} */ index) { const s = /** @type {import('../ts/nodal/nodalVoice').NodalVoiceRecord | null} */ (this.slots[index]); if (!s) return;
       // Final bounded transfer, never a copy or allocation per audio quantum.
       if(s.g3){const c=s.g3;s.g3=null;
         if(!c.invalid&&c.frames>=128){
@@ -825,8 +886,8 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
   /* C2-0C TEST-ONLY: raw post-render keyboard lane PCM, per audio frame. */
   const __c20cNativeProcess=NodalProcessor.prototype.process;
   NodalProcessor.prototype.process=function(inputs,outputs,parameters){
-    const alive=__c20cNativeProcess.call(this,inputs,outputs,parameters);
-    const c=this.__c20c;
+    const alive=/** @type {any} */ (__c20cNativeProcess).call(this,inputs,outputs,parameters);
+    const c=/** @type {import('../ts/nodal/nodalVoice').TestRecorder | null | undefined} */ (this.__c20c);
     if(!c?.enabled||!outputs?.length)return alive;
     const lane=outputs[2]??outputs[0],left=lane?.[0],right=lane?.[1]??left;
     if(!left)return alive;

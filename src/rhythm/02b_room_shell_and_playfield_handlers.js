@@ -102,6 +102,10 @@ class __XenRoomErrorBoundary extends P.Component {
     });
   }
 }
+/**
+ * The page: shared header, and the open room behind a boundary that catches its errors.
+ * @param {{ appHeaderProps: any, mainContentProps: any }} e
+ */
 function rue(e) {
   return u.jsxs("div", {
     className: "min-h-screen bg-neutral-950 text-neutral-300 font-mono flex flex-col",
@@ -116,6 +120,10 @@ function rue(e) {
     ]
   });
 }
+/**
+ * From here on many functions only hand state on: from the hooks of the app (src/app/forge/01_room_shell.js) to the panels,
+ * renamed for the reader on the other side. They decide nothing; every name keeps its meaning.
+ */
 function aue(e) {
   return {
     appHeaderProps: e.appHeaderProps,
@@ -125,7 +133,6 @@ function aue(e) {
       mainRoomProps: e.mainRoomProps,
       topologyPanelProps: e.topologyPanelProps,
       xenpolarRoomProps: e.xenpolarRoomProps,
-      irrlichtArenaPanelProps: e.irrlichtArenaPanelProps,
       resonanceStatusStripProps: e.resonanceStatusStripProps,
       recordingMarkerSideRailsProps: e.recordingMarkerSideRailsProps,
       resonanceStagePanelProps: e.resonanceStagePanelProps,
@@ -223,6 +230,10 @@ function sH() {
       ? "microto"
       : "host";
 }
+/**
+ * Remembers which Forge was open, for this tab and for the next visit.
+ * @param {string} e
+ */
 function CT(e) {
   typeof window > "u" ||
     (window.localStorage.setItem(wT, e),
@@ -230,9 +241,11 @@ function CT(e) {
     (e === "canonical" || e === "experimental") &&
       (window.localStorage.setItem(aM, e), window.sessionStorage.setItem(aM, e)));
 }
+/** @param {'host' | 'microto'} e */
 function lH(e) {
   typeof window > "u" || window.localStorage.setItem(oH, e);
 }
+/** @param {(room: string) => void} e */
 function cH(e) {
   const t = sH(),
     n = iue();
@@ -245,7 +258,7 @@ function Jy(e) {
   (e.setFamilyRequestedActive?.(null), e.setRoom("RESONANCE"));
 }
 function lue(e, t) {
-  return e === "XENPOLAR" || e === "GAME" || e === "MAIN" || t;
+  return e === "XENPOLAR" || e === "MAIN" || t;
 }
 function cue(e) {
   return {
@@ -283,10 +296,14 @@ function uue(e) {
     recordingMarkerSideRailsProps: $ce(e.recordingMarkerSideRails)
   };
 }
+/**
+ * Place of an element on screen without asking the browser each time (see CachedRect).
+ * @type {(element: HTMLElement) => import('../ts/live/playfield').ScreenRect}
+ */
 const __xenLiveRectCache = (() => {
-  const map = new WeakMap();
+  const map = /** @type {WeakMap<Element, import('../ts/live/playfield').CachedRect>} */ (new WeakMap());
   let epoch = 1;
-  let sharedRo = null;
+  let /** @type {ResizeObserver | null} */ sharedRo = null;
   const ensureObserver = () => {
     if (sharedRo || typeof ResizeObserver !== "function") return sharedRo;
     try {
@@ -295,7 +312,7 @@ const __xenLiveRectCache = (() => {
           const target = entry.target;
           if (!target || target.isConnected === false) {
             try {
-              sharedRo.unobserve(target);
+              /** @type {ResizeObserver} */ (sharedRo).unobserve(target);
             } catch {}
             if (target) map.delete(target);
             continue;
@@ -325,7 +342,7 @@ const __xenLiveRectCache = (() => {
       { passive: !0, capture: !0 }
     );
   } catch {}
-  return function (el) {
+  return function (/** @type {HTMLElement} */ el) {
     if (!el || typeof el.getBoundingClientRect !== "function")
       return { left: 0, top: 0, width: 1, height: 1 };
     if (typeof ResizeObserver === "undefined") return el.getBoundingClientRect();
@@ -359,16 +376,17 @@ const __xenLiveRectCache = (() => {
     return rect;
   };
 })();
-function __xenGetCachedRect(el) {
+function __xenGetCachedRect(/** @type {HTMLElement} */ el) {
   return __xenLiveRectCache(el);
 }
-function j4(e, t, n) {
+/** Pointer → pixels of the field, `t` × `n` = its own width and height. */
+function j4(/** @type {Pick<Xen.MouseInput, 'currentTarget' | 'clientX' | 'clientY'>} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   const r = __xenGetCachedRect(e.currentTarget),
     a = t / r.width,
     o = n / r.height;
   return { x: (e.clientX - r.left) * a, y: (e.clientY - r.top) * o };
 }
-function __xenMainRootFromGridLine(line) {
+function __xenMainRootFromGridLine(/** @type {{ freq?: number } | null | undefined} */ line) {
   const frequency = Number(line?.freq);
   return Number.isFinite(frequency) && frequency >= 10 && frequency <= 10000 ? frequency * 2 : null;
 }
@@ -379,39 +397,39 @@ const __XenGridHandles = Object.freeze({
   zone: 30,
   reach: 12,
   perPixel: 25,
-  drag: { step: null },
-  hit(rows, yOf, x, y) {
+  drag: { step: /** @type {number | null} */ (null) },
+  hit(/** @type {readonly import('../ts/live/playfield').GrabbableLine[]} */ rows, /** @type {(hz: number) => number} */ yOf, /** @type {number} */ x, /** @type {number} */ y) {
     if (x < 0 || x >= 30) return null;
-    let best = null,
+    let best = /** @type {{ freq: number, stepIndex: number } | null} */ (null),
       bd = 12;
     for (const row of rows) {
       if (row.stepIndex === undefined) continue;
       const d = Math.abs(yOf(row.freq) - y);
       if (d < bd) {
         bd = d;
-        best = row;
+        best = /** @type {{ freq: number, stepIndex: number }} */ (row);
       }
     }
     return best;
   },
-  near(rows, yOf, x, y) {
+  near(/** @type {readonly import('../ts/live/playfield').GrabbableLine[]} */ rows, /** @type {(hz: number) => number} */ yOf, /** @type {number} */ x, /** @type {number} */ y) {
     return (
       x >= 0 &&
       x < 30 &&
       rows.some((row) => row.stepIndex !== undefined && Math.abs(yOf(row.freq) - y) < 12)
     );
   },
-  dragOffset(baseOffset, startY, y) {
+  dragOffset(/** @type {number} */ baseOffset, /** @type {number} */ startY, /** @type {number} */ y) {
     return baseOffset + -(y - startY) / 25;
   }
 });
-function __xenMainRootHit(e, event) {
+function __xenMainRootHit(/** @type {import('../ts/live/playfield').PlayfieldStage} */ e, /** @type {Xen.MouseInput} */ event) {
   const { x, y } = j4(event, e.gameWidth, e.gameHeight);
   return __XenGridHandles.hit(e.getVisibleGridLines(), e.yFromFreq, x, y);
 }
 /* RFL-SOFT: leaving the playfield only closes the Root-Follow gate after a grace time; coming back inside before it ends cancels it (no stop, no restart of the loop). The grace is a function so that probe builds can override it. */
 let __xenRflLeaveTimer = 0;
-function __xenRflPlayfieldLeave(set) {
+function __xenRflPlayfieldLeave(/** @type {(inside: boolean) => void} */ set) {
   if (__xenRflLeaveTimer) {
     clearTimeout(__xenRflLeaveTimer);
     __xenRflLeaveTimer = 0;
@@ -426,16 +444,20 @@ function __xenRflPlayfieldLeave(set) {
     set(!1);
   }, g);
 }
-function __xenRflPlayfieldEnter(set) {
+function __xenRflPlayfieldEnter(/** @type {(inside: boolean) => void} */ set) {
   if (__xenRflLeaveTimer) {
     clearTimeout(__xenRflLeaveTimer);
     __xenRflLeaveTimer = 0;
   }
   set(!0);
 }
+/**
+ * What the pointer does on the playfield: the path from a press to a sounding voice is described in src/ts/live/playfield.d.ts.
+ * @param {import('../ts/live/playfield').PlayfieldStage} e
+ */
 function due(e) {
   const pointer = __resonancePointerMotionFor(e);
-  const syncBall = (target, lx, ly) => {
+  const syncBall = (/** @type {any} */ target, /** @type {number} */ lx, /** @type {number} */ ly) => {
     const fn = target?.__xenSyncGpuBall;
     if (!fn) return;
     const sy =
@@ -459,7 +481,7 @@ function due(e) {
         hr("audio", "nexus-power-start", error);
       });
     },
-    onCanvasContextMenu: (t) => {
+    onCanvasContextMenu: (/** @type {Xen.MouseInput} */ t) => {
       t.preventDefault();
       /* UI-HOLD-INTERVAL-01 */ const rcAct = __xenRightClickAction(e.nexusParamsRef.current);
       if (rcAct === "interval") {
@@ -488,7 +510,7 @@ function due(e) {
       if (reference !== null && Math.abs(reference - e.nexusParamsRef.current.gridBase) > 1e-7)
         e.updateNParams({ gridBase: reference });
     },
-    onCanvasMouseMove: (t) => {
+    onCanvasMouseMove: (/** @type {Xen.MouseInput} */ t) => {
       (__xenRflPlayfieldEnter(e.setPlayfieldCursorInside),
         e.audioCtx && e.audioCtx.state !== "running" && e.audioCtx.resume());
       const { x: n, y: r } = j4(t, e.gameWidth, e.gameHeight);
@@ -532,7 +554,7 @@ function due(e) {
       syncBall(t.currentTarget, n, r);
       pointer.move(n, r);
     },
-    onCanvasMouseDown: (t) => {
+    onCanvasMouseDown: (/** @type {Xen.MouseInput} */ t) => {
       if ((__xenRflPlayfieldEnter(e.setPlayfieldCursorInside), t.button !== 0)) return;
       t.preventDefault();
       const { x: n, y: r } = j4(t, e.gameWidth, e.gameHeight);
@@ -558,7 +580,7 @@ function due(e) {
         pointer.cancel();
       }
       if (__XenBassGridPointer.begin(n, r, e.gameWidth, e.yFromFreq)) {
-        document.activeElement?.blur();
+        /** @type {HTMLElement | null} */ (document.activeElement)?.blur();
         return;
       }
       e.updateFocusCursor(n, r, "mouse");
@@ -584,7 +606,7 @@ function due(e) {
               },
               { once: !0 }
             ));
-          document.activeElement?.blur();
+          /** @type {HTMLElement | null} */ (document.activeElement)?.blur();
           return;
         }
       }
@@ -612,7 +634,7 @@ function due(e) {
         e.gameWidth,
         e.gameHeight
       );
-      document.activeElement?.blur();
+      /** @type {HTMLElement | null} */ (document.activeElement)?.blur();
     },
     onCanvasMouseUp: () => {
       if (__XenAvalanche.dragging()) {
@@ -627,7 +649,7 @@ function due(e) {
         (__XenGridHandles.drag.step = null),
         (e.activeGridDragStartYRef.current = null));
     },
-    onCanvasMouseLeave: (t) => {
+    onCanvasMouseLeave: (/** @type {Xen.FieldInput} */ t) => {
       t.currentTarget.style.cursor = "";
       if (__XenAvalanche.dragging()) {
         pointer.cancel();
@@ -656,6 +678,7 @@ function pue(e) {
     n = mue(e.resonancePanels);
   return { ...t, ...n };
 }
+/** The Forge as a room: what the Live Room hands over to it (a recording, where to scroll), and the way back. */
 function hue(e) {
   return {
     commonsRoomProps: { onBack: e.onBackToHauptraum },
@@ -678,11 +701,7 @@ function fue(e) {
     sharedFieldController: e.installationSharedFieldController
   };
 }
-function gue(e, t, n) {
-  if (e === "arena") {
-    (n("launcher"), t("GAME"));
-    return;
-  }
+function gue(/** @type {string} */ e, /** @type {(room: string) => void} */ t, /** @type {(view: string) => void} */ n) {
   (e === "xenpolar3" && lH("microto"), t("XENPOLAR"), n(e));
 }
 function bue(e) {
@@ -695,34 +714,7 @@ function bue(e) {
     onFamilyRequestConsumed: () => e.setFamilyRequestedActive(null),
     onEnterResonance: () =>
       Jy({ setRoom: e.setRoom, setFamilyRequestedActive: e.setFamilyRequestedActive }),
-    onOpenMaterialschmiede: () => cH(e.setRoom),
-    resonanzwandererStatus: e.resonanzwandererStatus,
-    resonanzwandererBusy: e.resonanzwandererBusy,
-    resonanzwandererCanExport: e.resonanzwandererCanExport,
-    onResonanzwandererExportToXensonar: () => {
-      e.onResonanzwandererExportToXensonar();
-    },
-    onResonanzwandererExportToSpectralForge: () => {
-      e.onResonanzwandererExportToSpectralForge();
-    },
-    onResonanzwandererExportToSyntheticForge: () => {
-      e.onResonanzwandererExportToSyntheticForge();
-    }
-  };
-}
-function yue(e) {
-  return {
-    gameActive: e.gameActive,
-    gameHud: e.gameHud,
-    gameCanvasRef: e.gameCanvasRef,
-    arenaSeedStatus: e.arenaSeedStatus,
-    onBackToLauncher: () => {
-      (e.setXenpolarView("launcher"), e.setRoom("XENPOLAR"));
-    },
-    onArenaSeedExport: e.handleArenaSeedExport,
-    onStartRun: e.startGameRun,
-    gameWidth: e.gameWidth,
-    gameHeight: e.gameHeight
+    onOpenMaterialschmiede: () => cH(e.setRoom)
   };
 }
 function Sue(e) {
@@ -851,10 +843,13 @@ function vue(e) {
   return {
     mainRoomProps: fue(e.mainRoom),
     xenpolarRoomProps: bue(e.xenpolarRoom),
-    irrlichtArenaPanelProps: yue(e.irrlichtArenaPanel),
     auxiliaryRoomProps: hue(e.auxiliaryRooms)
   };
 }
+/**
+ * Status line of the installation.
+ * @param {{ snapshot: any, room3BodyEnabled: boolean, materialLabel: string, primedY: number | null, primedSource: string | null, freqFromY: (y: number) => number }} e
+ */
 function Aue(e) {
   const {
     snapshot: t,
@@ -1048,27 +1043,9 @@ function kue(e) {
         xenpolarView: e.xenpolarView,
         setRoom: e.setRoom,
         setXenpolarView: e.setXenpolarView,
-        resonanzwandererStatus: e.resonanzwandererStatus,
-        resonanzwandererBusy: e.resonanzwandererBusy,
-        resonanzwandererCanExport: e.resonanzwandererCanExport,
-        onResonanzwandererExportToXensonar: e.handleResonanzwandererExportToXensonar,
-        onResonanzwandererExportToSpectralForge: e.handleResonanzwandererExportToSpectralForge,
-        onResonanzwandererExportToSyntheticForge: e.handleResonanzwandererExportToSyntheticForge,
         familyRequestedActive: e.familyRequestedActive,
         installationSharedFieldController: e.installationSharedFieldController,
         setFamilyRequestedActive: e.setFamilyRequestedActive
-      },
-      irrlichtArenaPanel: {
-        gameActive: e.gameActive,
-        gameHud: e.gameHud,
-        gameCanvasRef: e.gameCanvasRef,
-        arenaSeedStatus: e.arenaSeedStatus,
-        handleArenaSeedExport: e.handleArenaSeedExport,
-        startGameRun: e.startGameRun,
-        setRoom: e.setRoom,
-        setXenpolarView: e.setXenpolarView,
-        gameWidth: vr,
-        gameHeight: ir
       },
       auxiliaryRooms: {
         onBackToHauptraum: e.returnToXensonarHauptraum,
@@ -1183,18 +1160,6 @@ function Pue(e) {
     installationSharedFieldController: e.installationSharedFieldController,
     xenpolarView: e.xenpolarView,
     setXenpolarView: e.setXenpolarView,
-    resonanzwandererStatus: e.resonanzwandererStatus,
-    resonanzwandererBusy: e.resonanzwandererBusy,
-    resonanzwandererCanExport: e.resonanzwandererCanExport,
-    handleResonanzwandererExportToXensonar: e.handleResonanzwandererExportToXensonar,
-    handleResonanzwandererExportToSpectralForge: e.handleResonanzwandererExportToSpectralForge,
-    handleResonanzwandererExportToSyntheticForge: e.handleResonanzwandererExportToSyntheticForge,
-    gameActive: e.gameActive,
-    gameHud: e.gameHud,
-    gameCanvasRef: e.gameCanvasRef,
-    arenaSeedStatus: e.arenaSeedStatus,
-    handleArenaSeedExport: e.handleArenaSeedExport,
-    startGameRun: e.startGameRun,
     returnToXensonarHauptraum: e.returnToXensonarHauptraum,
     externalAudioUploadFile: e.externalAudioUploadFile ?? null,
     externalAudioUploadOrigin: e.externalAudioUploadOrigin ?? null,
@@ -1203,6 +1168,7 @@ function Pue(e) {
     onEntryScrollIntentConsumed: e.onEntryScrollIntentConsumed
   };
 }
+/** @param {Xen.Props<'updateNParams' | 'nexusParamsRef' | 'nexusRefs' | 'nParamsUI'>} e */
 function Iue(e) {
   return {
     stage: {
@@ -1362,7 +1328,7 @@ function Iue(e) {
       nParamsUI: e.nParamsUI,
       updateNParams: e.updateNParams,
       metronomePulse: e.metronomePulse,
-      enterArenaWorkspace: e.enterArenaWorkspace,
+      openForgeRoom: e.openForgeRoom,
       exportedDrumConfigs: e.exportedDrumConfigs,
       selectedExportedDrumConfig: e.selectedExportedDrumConfig,
       renameSelectedDrumConfig: e.renameSelectedDrumConfig,
@@ -1443,15 +1409,17 @@ function Eue(e) {
 function Fue(e) {
   return Cue(kue(Pue(e)));
 }
-function Lue(e, t, n) {
+/** Part of the grid that lies under the computer keyboard. */
+function Lue(/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   const r = Math.max(0, t),
     a = Math.max(0, Math.min(Math.round(e), Math.max(0, r - 1))),
     o = Math.max(a, Math.min(r - 1, a + n - 1));
   return { start: a, end: o };
 }
-function Bue(e, t, n) {
+function Bue(/** @type {number[]} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   return { firstHz: e[t] ?? null, lastHz: e[n] ?? null };
 }
+/** @param {Pick<Xen.LiveParams, 'gridBase' | 'gridTuning' | 'manualGridMutedSteps' | 'manualGridStepOffsets'> & { keyboardWindowOffset: number, windowSize: number }} e */
 function Due(e) {
   const t = uw(e.gridBase, e.gridTuning, e.manualGridMutedSteps, e.manualGridStepOffsets),
     { start: n, end: r } = Lue(e.keyboardWindowOffset, t.length, e.windowSize),
@@ -1472,8 +1440,8 @@ const kT = ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
     { value: "hybrid", label: "Hybrid" }
   ],
   Wue = [
-    { value: "up", label: "Auf" },
-    { value: "down", label: "Ab" },
+    { value: "up", label: "Up" },
+    { value: "down", label: "Down" },
     { value: "updown", label: "Up/Down" },
     { value: "random", label: "Random" }
   ],
@@ -1514,7 +1482,7 @@ const kT = ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
     },
     {
       value: "dissonant_flares",
-      label: "Schillernd",
+      label: "Iridescent",
       globalLevel: 0.94,
       mix: Tb([
         ["7/6", 0.52],
@@ -1535,7 +1503,7 @@ const kT = ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
       ])
     }
   ];
-function Kue(e) {
+function Kue(/** @type {Xen.LiveParams & { activeParticleNodeCount: number }} */ e) {
   const t =
       e.particleSystem === "ji"
         ? "Just Intonation"
@@ -1622,10 +1590,17 @@ function ede(e) {
 function tde(e) {
   return Fue(ede(e));
 }
-const nde = (e) => Math.min(1, Math.max(0, e));
+const nde = (/** @type {number} */ e) => Math.min(1, Math.max(0, e));
+/**
+ * @param {import('../ts/live/playfield').Resident[]} e
+ * @param {import('../ts/runtime/room3TopologyEngine').TopologyCursor} t the ball
+ * @param {import('../ts/live/playfield').FieldScale} n
+ * @returns {import('../ts/live/playfield').ResidentFieldView}
+ */
 function rde(e, t, n) {
   const r = n.targetWidth / Math.max(1, n.sourceWidth),
     a = n.targetHeight / Math.max(1, n.sourceHeight),
+    /** @type {import('../ts/live/playfield').ResidentFieldView['entities']} */
     o = e.map((s) => ({
       id: s.residentId ?? s.label,
       label: s.label,
@@ -1635,6 +1610,7 @@ function rde(e, t, n) {
       ratio: s.ratio,
       muted: !!s.residentMuted
     })),
+    /** @type {import('../ts/live/playfield').ResidentFieldView['entities'][number]} */
     i = {
       id: "oscillator-ball",
       kind: "oscillator-ball",
@@ -1643,6 +1619,16 @@ function rde(e, t, n) {
     };
   return (o.push(i), { width: n.targetWidth, height: n.targetHeight, entities: o });
 }
+/**
+ * Grabs the topmost resident under the pointer. `n` × `r` = field, `a`, `o` = pointer on screen.
+ * @param {Xen.Ref<import('../ts/live/playfield').ResidentField>} e
+ * @param {Xen.Ref<import('../ts/live/playfield').ResidentDrag>} t
+ * @param {number} n
+ * @param {number} r
+ * @param {number} a
+ * @param {number} o
+ * @param {import('../ts/live/playfield').ScreenRect} i
+ */
 function ade(e, t, n, r, a, o, i) {
   const s = n / i.width,
     l = r / i.height,
@@ -1662,6 +1648,17 @@ function ade(e, t, n, r, a, o, i) {
   const b = p[f];
   t.current = { nodeIndex: f, offsetX: c - b.x, offsetY: d - b.y };
 }
+/**
+ * Grabs the resident with the id `a`.
+ * @param {Xen.Ref<import('../ts/live/playfield').ResidentField>} e
+ * @param {Xen.Ref<import('../ts/live/playfield').ResidentDrag>} t
+ * @param {number} n
+ * @param {number} r
+ * @param {string} a
+ * @param {number} o
+ * @param {number} i
+ * @param {import('../ts/live/playfield').ScreenRect} s
+ */
 function ode(e, t, n, r, a, o, i, s) {
   const l = n / s.width,
     c = r / s.height,
@@ -1673,6 +1670,16 @@ function ode(e, t, n, r, a, o, i, s) {
   const g = f[b];
   t.current = { nodeIndex: b, offsetX: d - g.x, offsetY: p - g.y };
 }
+/**
+ * Moves the grabbed resident with the pointer.
+ * @param {Xen.Ref<import('../ts/live/playfield').ResidentField>} e
+ * @param {Xen.Ref<import('../ts/live/playfield').ResidentDrag>} t
+ * @param {number} n
+ * @param {number} r
+ * @param {number} a
+ * @param {number} o
+ * @param {import('../ts/live/playfield').ScreenRect} i
+ */
 function hH(e, t, n, r, a, o, i) {
   const s = t.current;
   if (s.nodeIndex === null) return;
@@ -1683,9 +1690,13 @@ function hH(e, t, n, r, a, o, i) {
     f = e.current.nodes[s.nodeIndex];
   f && ((f.x = clampNum(d - s.offsetX, 16, n - 16)), (f.y = clampNum(p - s.offsetY, 16, r - 16)));
 }
-function fH(e) {
+function fH(/** @type {Xen.Ref<import('../ts/live/playfield').ResidentDrag>} */ e) {
   e.current = { nodeIndex: null, offsetX: 0, offsetY: 0 };
 }
+/**
+ * The installation field for the Live Room: a view in its pixels, and hands to move the residents.
+ * @param {import('../ts/live/playfield').FieldScale & { topologyRefs: Xen.Ref<import('../ts/live/playfield').ResidentField>, topologyDragRef: Xen.Ref<import('../ts/live/playfield').ResidentDrag>, active: boolean, interactive?: boolean, attractCursor?: boolean, attractOscillatorBall?: boolean, residentWaveExcitationEnabled?: boolean, residentBallCouplingEnabled?: boolean, particleSoundsMuted?: boolean }} field
+ */
 function ide({
   topologyRefs: e,
   topologyDragRef: t,
@@ -1716,10 +1727,10 @@ function ide({
         targetWidth: b,
         targetHeight: g
       }),
-    onNodeDragStart: (b, g, y, x) => {
+    onNodeDragStart: (/** @type {string} */ b, /** @type {number} */ g, /** @type {number} */ y, /** @type {import('../ts/live/playfield').ScreenRect} */ x) => {
       ode(e, t, n, r, b, g, y, x);
     },
-    onNodeDragMove: (b, g, y, x) => {
+    onNodeDragMove: (/** @type {string} */ b, /** @type {number} */ g, /** @type {number} */ y, /** @type {import('../ts/live/playfield').ScreenRect} */ x) => {
       hH(e, t, n, r, g, y, x);
     },
     onNodeDragEnd: () => {
@@ -1727,13 +1738,13 @@ function ide({
     }
   };
 }
-function sde(e, t, n, r, a) {
+function sde(/** @type {Xen.MouseInput} */ e, /** @type {Xen.Ref<import('../ts/live/playfield').ResidentField>} */ t, /** @type {Xen.Ref<import('../ts/live/playfield').ResidentDrag>} */ n, /** @type {number} */ r, /** @type {number} */ a) {
   ade(t, n, r, a, e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
 }
-function lde(e, t, n, r, a) {
+function lde(/** @type {Xen.MouseInput} */ e, /** @type {Xen.Ref<import('../ts/live/playfield').ResidentField>} */ t, /** @type {Xen.Ref<import('../ts/live/playfield').ResidentDrag>} */ n, /** @type {number} */ r, /** @type {number} */ a) {
   hH(t, n, r, a, e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
 }
-function cde(e) {
+function cde(/** @type {Xen.Ref<import('../ts/live/playfield').ResidentDrag>} */ e) {
   fH(e);
 }
 function ude(e) {
@@ -1803,6 +1814,7 @@ function hde(e) {
 function fde(e) {
   return { ...e.refs, ...e.installState, ...e.particleState };
 }
+/** @type {import('../ts/live/playfield').InstallationFieldConfig} */
 const VA = {
     residentsEnabled: !0,
     residentVolume: fte,
@@ -1814,27 +1826,27 @@ const VA = {
     residentSound: "glass_needle",
     residentElasticPitch: !1
   },
-  gde = (e, t) => ({ ...e, nomadAttractors: { ...e.nomadAttractors, [t]: !e.nomadAttractors[t] } }),
-  bde = (e) => ({ ...e, residentsEnabled: !e.residentsEnabled }),
-  yde = (e, t) => ({ ...e, residentVolume: Math.min(1, Math.max(0, t)) }),
-  Sde = (e, t) => {
+  gde = (/** @type {import('../ts/live/playfield').InstallationFieldConfig} */ e, /** @type {'cursor' | 'oscillatorBall'} */ t) => ({ ...e, nomadAttractors: { ...e.nomadAttractors, [t]: !e.nomadAttractors[t] } }),
+  bde = (/** @type {import('../ts/live/playfield').InstallationFieldConfig} */ e) => ({ ...e, residentsEnabled: !e.residentsEnabled }),
+  yde = (/** @type {import('../ts/live/playfield').InstallationFieldConfig} */ e, /** @type {number} */ t) => ({ ...e, residentVolume: Math.min(1, Math.max(0, t)) }),
+  Sde = (/** @type {import('../ts/live/playfield').InstallationFieldConfig} */ e, /** @type {string} */ t) => {
     const n = Ka(t).some((r) => r.value === e.residentMode)
       ? e.residentMode
       : (Ka(t)[0]?.value ?? "chromatic");
     return { ...e, residentSystem: t, residentMode: n };
   },
-  vde = (e, t) => ({ ...e, residentMode: t }),
-  Ade = (e, t) => ({
+  vde = (/** @type {import('../ts/live/playfield').InstallationFieldConfig} */ e, /** @type {string} */ t) => ({ ...e, residentMode: t }),
+  Ade = (/** @type {import('../ts/live/playfield').InstallationFieldConfig} */ e, /** @type {'sonarWaves'} */ t) => ({
     ...e,
     residentWaveExcitation: { ...e.residentWaveExcitation, [t]: !e.residentWaveExcitation[t] }
   }),
-  xde = (e, t) => ({
+  xde = (/** @type {import('../ts/live/playfield').InstallationFieldConfig} */ e, /** @type {'oscillatorBall'} */ t) => ({
     ...e,
     residentBallCoupling: { ...e.residentBallCoupling, [t]: !e.residentBallCoupling[t] }
   }),
-  Mde = (e, t) => ({ ...e, residentSound: t }),
-  wde = (e, t) => ({ ...e, residentElasticPitch: !!t });
-function Rde(e) {
+  Mde = (/** @type {import('../ts/live/playfield').InstallationFieldConfig} */ e, /** @type {string} */ t) => ({ ...e, residentSound: t }),
+  wde = (/** @type {import('../ts/live/playfield').InstallationFieldConfig} */ e, /** @type {boolean} */ t) => ({ ...e, residentElasticPitch: !!t });
+function Rde(/** @type {Xen.Props<'updateNParams'>} */ e) {
   return {
     toggleInstallNomadAttractor: (t) => {
       e.setInstallationFieldConfig((n) => gde(n, t));
@@ -1879,6 +1891,12 @@ function Rde(e) {
     }
   };
 }
+/**
+ * Id of the resident at x, y; null = none, or one that has no id and cannot be removed.
+ * @param {import('../ts/live/playfield').Resident[]} e
+ * @param {number} t
+ * @param {number} n
+ */
 function Cde(e, t, n) {
   for (let r = e.length - 1; r >= 0; r -= 1) {
     const a = e[r],
@@ -1887,6 +1905,11 @@ function Cde(e, t, n) {
   }
   return null;
 }
+/**
+ * @param {import('../ts/live/playfield').Resident[]} e
+ * @param {number} t
+ * @param {number} n
+ */
 function kde(e, t, n) {
   for (let r = e.length - 1; r >= 0; r -= 1) {
     const a = e[r],
@@ -1895,16 +1918,20 @@ function kde(e, t, n) {
   }
   return null;
 }
+/**
+ * Pointer on the installation field: press selects and grabs, right click removes.
+ * @param {{ topologyRefs: Xen.Ref<import('../ts/live/playfield').ResidentField>, topologyDragRef: Xen.Ref<import('../ts/live/playfield').ResidentDrag>, topologyWidth: number, topologyHeight: number, setSelectedResidentId: import('../ts/runtime/react').SetState<string | null>, setSystemState: (text: string) => void }} e
+ */
 function Pde(e) {
   return {
-    handleTopologyCanvasMouseDown: (t) => {
+    handleTopologyCanvasMouseDown: (/** @type {Xen.MouseInput} */ t) => {
       if (t.button !== 0) return;
       const { x: n, y: r } = j4(t, e.topologyWidth, e.topologyHeight),
         a = kde(e.topologyRefs.current.nodes, n, r);
       (e.setSelectedResidentId(a),
         sde(t, e.topologyRefs, e.topologyDragRef, e.topologyWidth, e.topologyHeight));
     },
-    handleTopologyCanvasContextMenu: (t) => {
+    handleTopologyCanvasContextMenu: (/** @type {Xen.MouseInput} */ t) => {
       t.preventDefault();
       const { x: n, y: r } = j4(t, e.topologyWidth, e.topologyHeight),
         a = Cde(e.topologyRefs.current.nodes, n, r);
@@ -1918,7 +1945,7 @@ function Pde(e) {
           ),
           e.setSystemState("Resident removed")));
     },
-    handleTopologyCanvasMouseMove: (t) => {
+    handleTopologyCanvasMouseMove: (/** @type {Xen.MouseInput} */ t) => {
       lde(t, e.topologyRefs, e.topologyDragRef, e.topologyWidth, e.topologyHeight);
     },
     handleTopologyCanvasMouseUp: () => {
@@ -1928,7 +1955,7 @@ function Pde(e) {
 }
 const PT = "xensonar.resident.constellations.v1",
   gH = 12,
-  Ide = (e) =>
+  Ide = (/** @type {import('../ts/live/playfield').Resident[]} */ e) =>
     e.map((t) => ({
       x: t.x,
       y: t.y,
@@ -1947,13 +1974,18 @@ const PT = "xensonar.resident.constellations.v1",
       customResidentElasticPitch: !!t.customResidentElasticPitch,
       ...nodalPersistedNodeFields(t)
     }));
-function Zm(e, t = 0) {
+function Zm(/** @type {unknown} */ e, t = 0) {
   const n = Number(e);
   return Number.isFinite(n) ? n : t;
 }
-function jl(e) {
+function jl(/** @type {unknown} */ e) {
   return typeof e == "string" && e.trim() ? e : void 0;
 }
+/**
+ * Constellation from storage or a file; null = not usable.
+ * @param {any} e
+ * @returns {import('../ts/live/playfield').ResidentConstellation | null}
+ */
 function Ede(e) {
   if (!vt(e)) return null;
   const t =
@@ -2001,9 +2033,13 @@ function Ede(e) {
     nodes: a
   };
 }
+/**
+ * @param {unknown} e
+ * @returns {import('../ts/live/playfield').ResidentConstellation[]}
+ */
 function Nw(e) {
   if (!Array.isArray(e)) return [];
-  const t = [],
+  const /** @type {import('../ts/live/playfield').ResidentConstellation[]} */ t = [],
     n = new Set();
   for (const r of e) {
     const a = Ede(r);
@@ -2011,6 +2047,10 @@ function Nw(e) {
   }
   return t;
 }
+/**
+ * Two constellations with the same text here are the same, whatever their id.
+ * @param {import('../ts/live/playfield').ResidentConstellation} e
+ */
 function W4(e) {
   return JSON.stringify({
     name: e.name.trim().toLocaleLowerCase(),
@@ -2033,6 +2073,10 @@ function W4(e) {
     }))
   });
 }
+/**
+ * @param {{ name: string, nodes: import('../ts/live/playfield').Resident[], config: import('../ts/live/playfield').InstallationFieldConfig }} e
+ * @returns {import('../ts/live/playfield').ResidentConstellation}
+ */
 function Fde(e) {
   const { name: t, nodes: n, config: r } = e;
   return {
@@ -2052,6 +2096,10 @@ function Fde(e) {
     nodes: Ide(n)
   };
 }
+/**
+ * @param {import('../ts/live/playfield').ResidentConstellation} e
+ * @returns {import('../ts/live/playfield').Resident[]}
+ */
 function Tde(e) {
   return e.nodes.map((t) => ({
     x: t.x,
@@ -2081,7 +2129,7 @@ function Ow() {
     return [];
   }
 }
-function bH(e) {
+function bH(/** @type {unknown} */ e) {
   if (!(typeof window > "u" || typeof localStorage > "u"))
     try {
       localStorage.setItem(PT, JSON.stringify(Nw(e)));
@@ -2090,9 +2138,14 @@ function bH(e) {
 function yH() {
   return { schemaVersion: 1, entries: Ow() };
 }
-function SH(e) {
+function SH(/** @type {any} */ e) {
   return vt(e) ? { schemaVersion: 1, entries: Nw(e.entries) } : null;
 }
+/**
+ * Constellations from a backup. `merge` keeps what is there and skips equal ones.
+ * @param {{ payload: unknown, mode: 'merge' | 'replace' | string }} e
+ * @returns {import('../ts/live/playfield').ConstellationImport}
+ */
 function Lde(e) {
   const t = SH(e.payload),
     n = { present: !!t, importedCount: 0, skippedCount: 0, replacedCount: 0 };
@@ -2115,10 +2168,14 @@ function Lde(e) {
   }
   return (bH(s.slice(0, gH)), n);
 }
+/**
+ * Residents one by one, and whole constellations.
+ * @param {{ topologyRefs: Xen.Ref<import('../ts/live/playfield').ResidentField>, installationFieldConfigRef: Xen.Ref<import('../ts/live/playfield').InstallationFieldConfig>, savedResidentConstellations: import('../ts/live/playfield').ResidentConstellation[], setSavedResidentConstellations: import('../ts/runtime/react').SetState<import('../ts/live/playfield').ResidentConstellation[]>, setInstallationFieldConfig: import('../ts/runtime/react').SetState<import('../ts/live/playfield').InstallationFieldConfig>, setSelectedResidentId: import('../ts/runtime/react').SetState<string | null>, setSystemState: (text: string) => void, residentConstellationName: string, setResidentConstellationName: (name: string) => void, residentBaseHz: number, residentAddFrequencyHz: number, topologyWidth: number, topologyHeight: number, customResidentSoundPreset: string, customResidentElasticPitch: boolean }} e
+ */
 function Bde(e) {
   return {
     addInstallationResident: () => {
-      const t = voe({
+      const t = /** @type {any} */ (voe({
         nodes: e.topologyRefs.current.nodes,
         baseFreq: e.residentBaseHz,
         width: e.topologyWidth,
@@ -2126,7 +2183,7 @@ function Bde(e) {
         system: e.installationFieldConfigRef.current.residentSystem,
         mode: e.installationFieldConfigRef.current.residentMode,
         frequencyHz: e.residentAddFrequencyHz
-      });
+      }));
       ((t.customResidentSound = e.customResidentSoundPreset),
         (t.customResidentElasticPitch = !!e.customResidentElasticPitch),
         e.setSelectedResidentId(t.residentId ?? null),
@@ -2141,11 +2198,11 @@ function Bde(e) {
       __XenNodalInstallation.checkpoint(e.topologyRefs, t);
       e.setSavedResidentConstellations((n) => [t, ...n.filter((r) => r.id !== t.id)].slice(0, 12));
     },
-    loadResidentConstellation: (t) => {
+    loadResidentConstellation: (/** @type {string} */ t) => {
       const n = e.savedResidentConstellations.find((r) => r.id === t);
       n &&
         ((e.topologyRefs.current.nodes = Tde(n)),
-        __XenNodalInstallation.restore(e.topologyRefs, n),
+        __XenNodalInstallation.restore(e.topologyRefs, /** @type {any} */ (n)),
         kS(
           e.topologyRefs.current.nodes,
           e.residentBaseHz,
@@ -2165,7 +2222,7 @@ function Bde(e) {
         e.setResidentConstellationName(n.name),
         e.setSystemState(`Resident constellation loaded: ${n.name}`));
     },
-    deleteResidentConstellation: (t) => {
+    deleteResidentConstellation: (/** @type {string} */ t) => {
       e.setSavedResidentConstellations((n) => n.filter((r) => r.id !== t));
     }
   };
@@ -2177,7 +2234,7 @@ function Dde(e) {
     ...Rde(e.installationFieldActions)
   };
 }
-function Nde(e) {
+function Nde(/** @type {Xen.Props<'updateNParams'>} */ e) {
   return Dde({
     canvasHandlers: {
       topologyRefs: e.topologyRefs,
@@ -2217,7 +2274,7 @@ function Nde(e) {
 function Ode(e) {
   return { topologyNodes: e.topologyNodes, residentBaseHz: e.residentBaseHz };
 }
-function _de(e) {
+function _de(/** @type {Xen.Props<'updateNParams'>} */ e) {
   return {
     topologyRefs: e.topologyRefs,
     topologyDragRef: e.topologyDragRef,
@@ -2253,13 +2310,13 @@ function zde(e) {
     particleSoundsMuted: e.particleSoundsMuted
   };
 }
-function jde(e) {
+function jde(/** @type {{ topologyNodes: import('../ts/live/playfield').Resident[], residentBaseHz: number }} */ e) {
   return {
-    retuneResidentsForConfig(t) {
+    retuneResidentsForConfig(/** @type {import('../ts/live/playfield').InstallationFieldConfig} */ t) {
       const n = aI(t.residentSystem, t.residentMode);
       boe(e.topologyNodes, e.residentBaseHz, t.residentSystem, n);
     },
-    applyResidentModeForConfig(t) {
+    applyResidentModeForConfig(/** @type {import('../ts/live/playfield').InstallationFieldConfig} */ t) {
       const n = aI(t.residentSystem, t.residentMode);
       kS(e.topologyNodes, e.residentBaseHz, t.residentSystem, n);
     }
@@ -2377,12 +2434,13 @@ function $de({ display: e, header: t, status: n, sideRails: r, grooveStatus: a }
     );
   return { ...o, appResonanceChromeRuntimeArgs: c };
 }
+/** What waits for the Forge while its room is not open yet: a recording, where it comes from, and where to scroll. */
 function Xde() {
-  const [e, t] = P.useState(null),
-    [n, r] = P.useState(null),
-    [a, o] = P.useState(null),
+  const [e, t] = P.useState(/** @type {File | null} */ (null)),
+    [n, r] = P.useState(/** @type {any} */ (null)),
+    [a, o] = P.useState(/** @type {any} */ (null)),
     i = P.useRef(0),
-    s = P.useRef([]);
+    s = P.useRef(/** @type {number[]} */ ([]));
   return {
     spectralForgeExternalAudioFile: e,
     setSpectralForgeExternalAudioFile: t,

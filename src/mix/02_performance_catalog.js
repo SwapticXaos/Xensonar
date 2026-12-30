@@ -148,7 +148,7 @@ const __XenPerformanceCatalog=(()=>{
  const key='xensonar-performance-recent-sounds-v1',lanes=['particle','wave','keyboard'],listeners=new Set();
  const valid=id=>typeof id==='string'&&id.length>0&&id.length<240;
  function read(){let saved;try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch{}return Object.freeze(Object.fromEntries(lanes.map(lane=>[lane,Object.freeze([...new Set(Array.isArray(saved?.[lane])?saved[lane].filter(valid):[])].slice(0,7))])))}
- let state=read(),regRev=0;
+ let /** @type {Readonly<Record<string, any>>} */ state=read(),regRev=0;
  function notifyAll(){for(const fn of listeners)try{fn()}catch{}}
  function publish(next){if(lanes.every(lane=>next[lane].join('\0')===state[lane].join('\0')))return;state=next;notifyAll()}
  function remember(lane,id){if(!lanes.includes(lane)||!valid(id)||state[lane][0]===id)return;publish(Object.freeze({...state,[lane]:Object.freeze([id,...state[lane].filter(x=>x!==id)].slice(0,7))}));try{localStorage.setItem(key,JSON.stringify(state))}catch{}}
@@ -156,7 +156,7 @@ const __XenPerformanceCatalog=(()=>{
  if(typeof __XenSynthRegistry!=='undefined'){
   __XenSynthRegistry.subscribe(()=>{regRev++;state=Object.freeze({...state,__regRev:regRev});notifyAll()});
  }
- function groups(entries=[],includeCurrent=false,latest=[],lane=null){
+ function groups(entries=[],includeCurrent=false,/** @type {any[]} */ latest=[],/** @type {any} */ lane=null){
   const effectiveLane=lane||(includeCurrent?'wave':'particle');
   const catalog=new Map();for(const item of entries)if(valid(item?.value)&&!catalog.has(item.value))catalog.set(item.value,item);
   if(includeCurrent&&!catalog.has('entrophon'))catalog.set('entrophon',{value:'entrophon',label:'Current Sound'});

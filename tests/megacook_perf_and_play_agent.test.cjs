@@ -9,7 +9,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 test('Upgrade A: Live Room O2e uses cached agent label sprites, disabled batching, and cached snap/active gradients', () => {
   const src = require('./helpers/load_section.cjs').readLiveDrumBodies();
-  assert.match(src, /const\s+__xenAgentHueCache\s*=\s*\{\s*sig:\s*["']["']\s*,\s*hues:\s*\[\]\s*\}\s*,\s*__xenAgentLabelCache\s*=\s*new\s+Map\(\);/);
+  assert.match(src, /const\s+(?:\/\*\*.*?\*\/\s+)?__xenAgentHueCache\s*=\s*\{\s*sig:\s*["']["']\s*,\s*hues:\s*\[\]\s*\}\s*,\s*__xenAgentLabelCache\s*=\s*new\s+Map\(\);/);
   assert.match(src, /function\s+__xenAgentLabelSprite\(\s*label\s*,\s*key\s*,\s*fillStyle\s*\)/);
   assert.match(src, /__xenAgentLabelCache\.size\s*>\s*512\s*\)\s*__xenAgentLabelCache\.clear\(\)/);
   assert.match(src, /function\s+__xenSnapLineGrad\(\s*ctx\s*,\s*vr\s*,\s*B\s*,\s*Y\s*\)/);
@@ -17,7 +17,7 @@ test('Upgrade A: Live Room O2e uses cached agent label sprites, disabled batchin
   assert.match(src, /if\s*\(\s*gc\.activeKey\s*!==\s*len\s*\|\|\s*!gc\.activeGrad\s*\)/);
 
   // Ensure O2e draws cached sprite via drawImage when document is available (0 hot-path fillText)
-  const fnMatch = src.match(/const\s+__xenAgentHueCache\s*=/);
+  const fnMatch = src.match(/const\s+(?:\/\*\*.*?\*\/\s+)?__xenAgentHueCache\s*=/);
   const fnStart = fnMatch ? fnMatch.index : -1;
   const fnEnd = src.indexOf('function _2e(e)');
   assert.ok(fnStart > 0 && fnEnd > fnStart);

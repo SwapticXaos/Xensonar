@@ -4,15 +4,18 @@
  * Part 1 of the instrument timing runtime (split with 05b_recipe_zip_and_export_runtime.js).
  * Owns voice admission limits, tempo-warp alignment, particle bank templates, and grain source synchronization.
  */
-function vw(e) {
+/** Name of the package, or the default. */
+function vw(/** @type {unknown} */ e) {
   return (typeof e == "string" ? e.trim() : "") || GP;
 }
-const Bd = [],
-  x0 = [];
-let HP = null;
+/* Who can import the older JSON package, and a file that waits until somebody can. */
+const /** @type {{ importWorkspacePackageFile(file: File, mode: import('../../ts/runtime/packageStation').ImportMode): void }[]} */ Bd = [],
+  /** @type {any[]} */ x0 = [];
+let /** @type {{ file: File; mode: import('../../ts/runtime/packageStation').ImportMode } | null} */ HP = null;
 function V0() {
   return Bd.length ? Bd[Bd.length - 1] : null;
 }
+/** @param {{ packageLabel?: string; selection?: import('../../ts/runtime/packageStation').ArchiveSelection }} e */
 async function Ute(e) {
   const station = __xenPackageStation4();
   station.configure({
@@ -22,6 +25,7 @@ async function Ute(e) {
   });
   return station.prepare({ packageLabel: vw(e?.packageLabel), selection: e?.selection });
 }
+/** false: nobody can import it yet, it waits. @param {File} e @param {import('../../ts/runtime/packageStation').ImportMode} t */
 function Kte(e, t) {
   const n = V0();
   return n ? (n.importWorkspacePackageFile(e, t), !0) : ((HP = { file: e, mode: t }), !1);
@@ -144,7 +148,8 @@ function Yte() {
     ]
   });
 }
-function Jte(e) {
+/** Bytes in words. */
+function Jte(/** @type {any} */ e) {
   return !Number.isFinite(e) || e <= 0
     ? "0 B"
     : e < 1024
@@ -157,11 +162,11 @@ function Jte(e) {
 } /* ARCHIVE-01: the Package Station inventory uses the same category scope as export. */
 /* Archive actions always call the library owner. Embedded composition copies
    are neither rewritten nor pruned when their library origin is removed. */
-function __xenConfirmArchiveOwnerRemoval(row) {
+function __xenConfirmArchiveOwnerRemoval(/** @type {import('../../ts/runtime/packageStation').CatalogueRow} */ row) {
   if (typeof document === "undefined" || typeof HTMLDialogElement === "undefined")
     return Promise.resolve(false);
   return new Promise((resolve) => {
-    const trigger = document.activeElement,
+    const trigger = /** @type {HTMLElement | null} */ (document.activeElement),
       dialog = document.createElement("dialog");
     dialog.className = "xen-library-delete-dialog";
     const heading = document.createElement("h2");
@@ -211,11 +216,12 @@ function __xenConfirmArchiveOwnerRemoval(row) {
   });
 }
 /* EYE-03: one confirmation for a selection in the inventory (names, total size, what happens). */
+/** @param {import('../../ts/runtime/packageStation').CatalogueRow[]} rows @param {number} bytes */
 function __xenConfirmArchiveBatchRemoval(rows, bytes) {
   if (typeof document === "undefined" || typeof HTMLDialogElement === "undefined")
     return Promise.resolve(false);
   return new Promise((resolve) => {
-    const trigger = document.activeElement,
+    const trigger = /** @type {HTMLElement | null} */ (document.activeElement),
       dialog = document.createElement("dialog");
     dialog.className = "xen-library-delete-dialog xen-eye-confirm";
     const heading = document.createElement("h2");
@@ -282,7 +288,7 @@ function __xenConfirmArchiveBatchRemoval(rows, bytes) {
 /* EYE02: only orphaned saved resources may be removed here.
  * This is a conservative, read-only preflight. Session deletion stays in Meta.
  * The source owner still controls the actual deletion and its own reference rules. */
-function __xenEye02AssertOrphan(row, storage = globalThis.localStorage) {
+function __xenEye02AssertOrphan(/** @type {import('../../ts/runtime/packageStation').CatalogueRow} */ row, storage = globalThis.localStorage) {
   if (!storage || typeof storage.getItem !== "function")
     throw Error("Cannot verify session references; no deletion.");
   const ids = [row?.itemId, row?.materialId].filter((id) => typeof id === "string" && id.trim());
@@ -364,7 +370,7 @@ function __xenEye02AssertOrphan(row, storage = globalThis.localStorage) {
   return true;
 }
 const __XenArchiveOwnerActions = Object.freeze({
-  available(row) {
+  available(/** @type {import('../../ts/runtime/packageStation').CatalogueRow} */ row) {
     if (row.owner === "nodal")
       return (
         typeof nodalPreviewLibraryEntry === "function" && !!__XenNodalInstallation.current?.preview
@@ -378,7 +384,7 @@ const __XenArchiveOwnerActions = Object.freeze({
       return typeof hh === "function" && typeof hS === "function" && typeof uP === "function";
     return false;
   },
-  async preview(row, signal) {
+  async preview(/** @type {import('../../ts/runtime/packageStation').CatalogueRow} */ row, /** @type {AbortSignal} */ signal) {
     const current = () => {
       if (signal?.aborted) throw Object.assign(Error("Preview cancelled"), { name: "AbortError" });
     };
@@ -386,7 +392,7 @@ const __XenArchiveOwnerActions = Object.freeze({
     if (row.owner === "melodicProject") {
       const project = j7().find((item) => item.id === row.itemId);
       if (!project) throw Error("Saved project is no longer available. Refresh the archive.");
-      const composer = $n(project.composer);
+      const composer = /** @type {any} */ ($n(project.composer));
       let token = null;
       const stop = () => {
         if (token !== null && uP(token)) hS();
@@ -443,6 +449,7 @@ const __XenArchiveOwnerActions = Object.freeze({
             1000
     };
   },
+  /** @param {import('../../ts/runtime/packageStation').CatalogueRow} row @param {(row: import('../../ts/runtime/packageStation').CatalogueRow) => Promise<any>} [ask] @returns {Promise<any>} false = not deleted */
   async remove(row, ask = __xenConfirmArchiveOwnerRemoval) {
     /* EYE-03: master recordings are owned by the recorder store (the same remove() its own Delete button uses);
      samples by the Sample Database (the same strict delete Melodic Loop uses, after the shared reference check). */
@@ -468,7 +475,7 @@ const __XenArchiveOwnerActions = Object.freeze({
     }
     if (row.owner === "bass") return Fce(row.itemId);
     if (row.materialId) return LI(row.materialId);
-    if (!["nodal", "entrophon", "melodicProject"].includes(row.owner))
+    if (!["nodal", "entrophon", "melodicProject"].includes(/** @type {string} */ (row.owner)))
       throw Error("Manage this entry in its source library.");
     if (!(await ask(row))) return false;
     __xenEye02AssertOrphan(row); // Confirmations may take time; recheck the current session state.
@@ -496,11 +503,11 @@ const __XenArchiveOwnerActions = Object.freeze({
         return true;
       };
       return typeof __XenProjectCommitP37 !== "undefined"
-        ? __XenProjectCommitP37.runExclusive(perform, window.navigator?.locks)
+        ? __XenProjectCommitP37.runExclusive(perform, /** @type {any} */ (window.navigator?.locks))
         : perform();
     }
     const library = row.owner === "nodal" ? __XenNodalLibrary : __XenEntrophonLibrary;
-    const removed = library.remove(row.itemId, row.revision);
+    const removed = library.remove(/** @type {string} */ (row.itemId), /** @type {number} */ (row.revision));
     if (
       removed &&
       row.owner === "entrophon" &&
@@ -512,8 +519,9 @@ const __XenArchiveOwnerActions = Object.freeze({
   }
 });
 /* STORAGE-PERSIST-01: one line in the inventory header, tells whether the browser may delete this data on its own */
+/** @param {{ safety: Awaited<ReturnType<typeof __xenStoragePersistence.ask>> | null; retry(): void; desktopLib: import('../../ts/runtime/desktopLibrary').LibrarySyncState | null }} p */
 function __XenStorageSafetyLine({ safety, retry, desktopLib }) {
-  const mb = (n) =>
+  const mb = (/** @type {number | null | undefined} */ n) =>
     n == null
       ? null
       : n < 1024 * 1024 * 1024
@@ -574,29 +582,31 @@ function __XenStorageSafetyLine({ safety, retry, desktopLib }) {
     ]
   });
 }
+/** The inventory: everything that is stored, one line each. @param {{ open: boolean; onClose(): void; selection: import('../../ts/runtime/packageStation').ArchiveSelection }} p */
 function __XenArchiveInventory({ open, onClose, selection }) {
   const ref = P.useRef(null),
     player = P.useRef(null),
-    url = P.useRef(null),
+    url = P.useRef(/** @type {string | null} */ (null)),
     generation = P.useRef(0),
     ownerPreview = P.useRef(null),
-    ownerAbort = P.useRef(null),
-    ownerTimer = P.useRef(null),
-    nativeOwner = P.useRef(null);
+    ownerAbort = P.useRef(/** @type {AbortController | null} */ (null)),
+    ownerTimer = P.useRef(/** @type {number | null} */ (null)),
+    nativeOwner = P.useRef(/** @type {string | null} */ (null));
   const libSync = globalThis.__XenDesktopLibrarySync?.available
     ? globalThis.__XenDesktopLibrarySync
     : null;
   const [deskLib, setDeskLib] = P.useState(() => (libSync ? libSync.snapshot() : null));
-  const [rows, setRows] = P.useState([]),
+  const [rows, setRows] = P.useState(/** @type {import('../../ts/runtime/packageStation').CatalogueRow[]} */ ([])),
     [loading, setLoading] = P.useState(false),
-    [error, setError] = P.useState(null),
-    [notice, setNotice] = P.useState(null),
-    [selected, setSelected] = P.useState([]),
+    [error, setError] = P.useState(/** @type {string | null} */ (null)),
+    [notice, setNotice] = P.useState(/** @type {string | null} */ (null)),
+    [selected, setSelected] = P.useState(/** @type {string[]} */ ([])),
     [query, setQuery] = P.useState(""),
     [sortBySize, setSortBySize] = P.useState(true),
-    [playing, setPlaying] = P.useState(null),
-    [details, setDetails] = P.useState(null),
-    [safety, setSafety] = P.useState(null),
+    /* The line that plays, and the line whose details are open. */
+    [playing, setPlaying] = P.useState(/** @type {string | null} */ (null)),
+    [details, setDetails] = P.useState(/** @type {{ id: string; pending?: boolean; error?: string; data?: any } | null} */ (null)),
+    [safety, setSafety] = P.useState(/** @type {Awaited<ReturnType<typeof __xenStoragePersistence.ask>> | null} */ (null)),
     inspectGeneration = P.useRef(0);
   P.useEffect(() => {
     if (!libSync) return;
@@ -731,7 +741,7 @@ function __XenArchiveInventory({ open, onClose, selection }) {
       ref.current?.close();
     };
   }, [open]);
-  const inspect = async (row) => {
+  const inspect = async (/** @type {import('../../ts/runtime/packageStation').CatalogueRow} */ row) => {
     if (details?.id === row.id) {
       inspectGeneration.current++;
       setDetails(null);
@@ -747,7 +757,7 @@ function __XenArchiveInventory({ open, onClose, selection }) {
         setDetails({ id: row.id, error: reason?.message ?? String(reason) });
     }
   };
-  const preview = async (row) => {
+  const preview = async (/** @type {import('../../ts/runtime/packageStation').CatalogueRow} */ row) => {
     if (playing === row.id) {
       stop();
       return;
@@ -803,8 +813,8 @@ function __XenArchiveInventory({ open, onClose, selection }) {
   /* EYE-03: one confirmation for the whole selection, then every row through its owner; one refused row does not stop the others. */
   const [area, setArea] = P.useState("all"),
     [folded, setFolded] = P.useState(() => ({ preferences: true, internal: true }));
-  const removable = (row) =>
-    !!row.managed && !(row.owner === "recording" && __xenLongMasterPCM.isRecording(row.itemId));
+  const removable = (/** @type {import('../../ts/runtime/packageStation').CatalogueRow} */ row) =>
+    !!row.managed && !(row.owner === "recording" && __xenLongMasterPCM.isRecording(/** @type {string} */ (row.itemId)));
   const remove = async () => {
     const chosen = rows.filter((item) => selected.includes(item.id) && removable(item));
     if (!chosen.length) return;
@@ -814,7 +824,7 @@ function __XenArchiveInventory({ open, onClose, selection }) {
     setLoading(true);
     setError(null);
     setNotice(null);
-    const failed = [];
+    const /** @type {string[]} */ failed = [];
     let done = 0,
       freed = 0;
     try {
@@ -850,7 +860,7 @@ function __XenArchiveInventory({ open, onClose, selection }) {
       setLoading(false);
     }
   };
-  const choose = (row, checked) => {
+  const choose = (/** @type {import('../../ts/runtime/packageStation').CatalogueRow} */ row, /** @type {boolean} */ checked) => {
     if (!checked) {
       setSelected((ids) => ids.filter((id) => id !== row.id));
       return;
@@ -876,10 +886,11 @@ function __XenArchiveInventory({ open, onClose, selection }) {
     preferences: "Settings",
     internal: "Backups & internals"
   };
-  const size = (list) => list.reduce((sum, r) => sum + (r.bytes || 0), 0);
+  const size = (/** @type {import('../../ts/runtime/packageStation').CatalogueRow[]} */ list) => list.reduce((sum, r) => sum + (r.bytes || 0), 0);
   const totalBytes = size(rows),
     selectedBytes = rows.reduce((sum, r) => sum + (r.inPackage ? r.bytes || 0 : 0), 0);
-  const why = (row) =>
+  /** Why it cannot be deleted here: badge and explanation. */
+  const why = (/** @type {import('../../ts/runtime/packageStation').CatalogueRow} */ row) =>
     row.source === "runtime"
       ? ["Live", "The current working state of an open room; it is saved with the room."]
       : row.recording?.stem
@@ -903,7 +914,7 @@ function __XenArchiveInventory({ open, onClose, selection }) {
         .toLowerCase()
         .includes(term)
   );
-  const order = (list) =>
+  const order = (/** @type {import('../../ts/runtime/packageStation').CatalogueRow[]} */ list) =>
     sortBySize ? [...list].sort((a, b) => (b.bytes || 0) - (a.bytes || 0)) : list;
   const sections = groups
     .map((group) => ({
@@ -915,7 +926,7 @@ function __XenArchiveInventory({ open, onClose, selection }) {
   const shown = area === "all" ? sections : sections.filter((s) => s.group.id === area);
   const chosen = rows.filter((row) => selected.includes(row.id)),
     chosenBytes = size(chosen);
-  const where = (row) =>
+  const where = (/** @type {import('../../ts/runtime/packageStation').CatalogueRow} */ row) =>
     row.source === "database"
       ? "IndexedDB · " + row.db
       : row.source === "local"
@@ -923,7 +934,7 @@ function __XenArchiveInventory({ open, onClose, selection }) {
         : row.source === "session"
           ? "sessionStorage"
           : "Live state";
-  const rowView = (row) => {
+  const rowView = (/** @type {import('../../ts/runtime/packageStation').CatalogueRow} */ row) => {
     const can = removable(row),
       [tag, tip] = can ? [null, null] : why(row);
     const playable =
@@ -1006,7 +1017,7 @@ function __XenArchiveInventory({ open, onClose, selection }) {
                                   u.jsx("button", {
                                     type: "button",
                                     className: "xen-eye-btn",
-                                    onClick: () => void libSync.openFolder(relPath),
+                                    onClick: () => void /** @type {NonNullable<typeof libSync>} */ (libSync).openFolder(relPath),
                                     children: "Reveal in Folder"
                                   })
                                 ]
@@ -1062,7 +1073,7 @@ function __XenArchiveInventory({ open, onClose, selection }) {
   return u.jsxs("dialog", {
     ref,
     className: "xen-archive-inventory",
-    onCancel: (event) => {
+    onCancel: (/** @type {Xen.FieldInput} */ event) => {
       event.preventDefault();
       stop();
       onClose();
@@ -1333,12 +1344,12 @@ function __XenArchiveInventory({ open, onClose, selection }) {
   });
 }
 function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
-  const fileRef = P.useRef(null),
-    modeRef = P.useRef(n4),
-    popupRef = P.useRef(null),
-    triggerRef = P.useRef(null);
+  const fileRef = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
+    modeRef = P.useRef(/** @type {import('../../ts/runtime/packageStation').ImportMode} */ (n4)),
+    popupRef = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
+    triggerRef = P.useRef(/** @type {HTMLButtonElement | null} */ (null));
   const [chooseMode, setChooseMode] = P.useState(false),
-    [download, setDownload] = P.useState(null),
+    [download, setDownload] = P.useState(/** @type {any} */ (null)),
     [alias, setAlias] = P.useState(GP),
     [busy, setBusy] = P.useState(false),
     [error, setError] = P.useState(null);
@@ -1400,7 +1411,7 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
   const requestImport = () => {
     setChooseMode(true);
   };
-  const importFile = async (event) => {
+  const importFile = async (/** @type {any} */ event) => {
     const files = Array.from(event.target.files ?? []);
     event.target.value = "";
     if (!files.length) return;
@@ -1445,7 +1456,7 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
       setBusy(false);
     }
   };
-  const downloadName = (item) =>
+  const downloadName = (/** @type {any} */ item) =>
     item.extension === ".xenpack"
       ? vw(alias).replace(/[^\p{L}\p{N}._-]+/gu, "_") + ".xenpack"
       : Ote(item, vw(alias));
@@ -1463,7 +1474,7 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
     open && !chooseMode && contentsOpen
       ? u.jsxs("aside", {
           id: "xen-package-contents",
-          "aria-label": "Paketinhalt",
+          "aria-label": "Package Contents",
           "data-xen-package-selection": true,
           className:
             "xen-package-selection-panel rounded-2xl border border-cyan-800/70 bg-neutral-950/95 p-2 shadow-2xl shadow-black/60 backdrop-blur",
@@ -1471,16 +1482,16 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
             u.jsxs("div", {
               className: "xen-package-selection-heading",
               children: [
-                u.jsx("strong", { children: "Paketinhalt" }),
+                u.jsx("strong", { children: "Package Contents" }),
                 u.jsx("span", { children: selectedCount + " / " + catalogue.ids.length })
               ]
             }),
             u.jsxs("div", {
               className: "xen-package-selection-tools",
               children: [
-                shortcut("Alle", "Alle Rubriken auswählen", () => change(catalogue.all())),
-                shortcut("Keine", "Alle Rubriken abwählen", () => change(catalogue.none())),
-                shortcut("Invertieren", "Gesamte Auswahl invertieren", () =>
+                shortcut("All", "Select all categories", () => change(catalogue.all())),
+                shortcut("None", "Deselect all categories", () => change(catalogue.none())),
+                shortcut("Invert", "Invert the whole selection", () =>
                   change((previous) =>
                     Object.fromEntries(catalogue.ids.map((id) => [id, !previous[id]]))
                   )
@@ -1508,7 +1519,7 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
                                 if (el) el.indeterminate = count > 0 && count < ids.length;
                               },
                               disabled: busy,
-                              "aria-label": group.label + " auswählen",
+                              "aria-label": "Select " + group.label,
                               onChange: (event) => {
                                 const checked = event.target.checked;
                                 change((previous) => ({
@@ -1520,8 +1531,8 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
                             u.jsx("span", { children: group.label })
                           ]
                         }),
-                        shortcut("Nur", "Nur " + group.label, () => only(ids)),
-                        shortcut("Außer", "Alles außer " + group.label, () => except(ids))
+                        shortcut("Only", "Only " + group.label, () => only(ids)),
+                        shortcut("Except", "Everything except " + group.label, () => except(ids))
                       ]
                     }),
                     ...group.items.map(([id, label]) =>
@@ -1545,8 +1556,8 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
                                 u.jsx("span", { children: label })
                               ]
                             }),
-                            shortcut("Nur", "Nur " + label, () => only([id])),
-                            shortcut("Außer", "Alles außer " + label, () => except([id]))
+                            shortcut("Only", "Only " + label, () => only([id])),
+                            shortcut("Except", "Everything except " + label, () => except([id]))
                           ]
                         },
                         id
@@ -1559,12 +1570,12 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
             }),
             u.jsx("div", {
               className: "xen-package-selection-note",
-              children: "Nur ausdrücklich verknüpfte Audiodaten und Instrumente kommen mit."
+              children: "Only explicitly linked audio data and instruments are included."
             }),
             selection.unusedAssets
               ? u.jsx("div", {
                   className: "xen-package-selection-note",
-                  children: "Unbenutzte Forge-Audios können das Paket stark vergrößern."
+                  children: "Unused Forge audio can make the package much larger."
                 })
               : null
           ]
@@ -1738,8 +1749,8 @@ function Zte({ open, onToggleOpen, onOpenMaterialschmiede }) {
                               ? u.jsx("div", {
                                   className: "mt-0.5 text-[10px] text-emerald-100/60",
                                   children:
-                                    `${download.summary.records} ${download.summary.records === 1 ? "Datensatz" : "Datensätze"}` +
-                                    (download.summary.complete ? " · Vollständig" : " · Auswahl")
+                                    `${download.summary.records} ${download.summary.records === 1 ? "record" : "records"}` +
+                                    (download.summary.complete ? " · Complete" : " · Selection")
                                 })
                               : null,
                             u.jsxs("label", {
@@ -1875,7 +1886,7 @@ function $j(e) {
     typeof CustomEvent > "u" ||
     window.dispatchEvent(new CustomEvent(_x, { detail: e }));
 }
-async function jF(e, t, n, r = () => {}) {
+async function jF(/** @type {BaseAudioContext} */ e, t, n, /** @type {(...args: any[]) => any} */ r = () => {}) {
   if (!e.audioWorklet || typeof e.audioWorklet.addModule != "function")
     throw (r("audio-worklet-unavailable", {}), new Error(`${n}: AudioWorklet unavailable`));
   const a = typeof window > "u" ? "" : (window.location?.protocol ?? ""),
@@ -1922,15 +1933,18 @@ async function jF(e, t, n, r = () => {}) {
 const mne = 1,
   GF = 1048576,
   HF = 32 * 1024 * 1024;
+/** Bytes of samples and LoopSampleMap. @param {number} e samples @param {number} t channels @param {number} n sample rate */
 function pne(e, t, n) {
   const r = Math.max(24, Math.min(128, Math.round(n * 0.0012)));
   return e * (t * 4 + 9) + 16 * Math.ceil(e / r);
 }
-function TA(e) {
+/** Does it own its memory, so that it can be handed over? */
+function TA(/** @type {Float32Array | Float64Array | Uint8Array} */ e) {
   return (
     e.buffer instanceof ArrayBuffer && e.byteOffset === 0 && e.byteLength === e.buffer.byteLength
   );
 }
+/** Is the map from the worker the right one? @param {import('../../ts/live/residentVoices').LoopSampleMap | null | undefined} e @param {number} t sample rate @param {number} n samples @param {number} r sourceId @param {boolean} [a] look at every value */
 function hne(e, t, n, r, a = !1) {
   if (
     !e ||
@@ -1981,6 +1995,7 @@ function Sne(e) {
   return __XenTs_grainSyncAndDiagnostics.applyGrainTimeDither(e);
 }
 const vne = __XenTs_grainSyncAndDiagnostics.GRAIN_HANN_WINDOW_160;
+/** Can the worklet play it? @param {import('../../ts/live/residentVoices').LoopGrainProgram | null | undefined} e */
 function Ane(e) {
   if (!e || !e.tuning) return !1;
   const t = e.tuning;

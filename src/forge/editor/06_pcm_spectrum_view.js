@@ -5,6 +5,7 @@
 function observeForgePreviewPCM(engine,receive) {
  const original=engine.playBufferInternal;
  let open=true;
+ /** @this {any} */
  function observed(...args) {
   const result=Reflect.apply(original,this,args);
   // Return the very same value/promise. A broken display must never fail playback.
@@ -20,7 +21,7 @@ function observeForgePreviewPCM(engine,receive) {
 // Self-contained worker program. Both the STFT and RGBA conversion stay here.
 function forgePCMMeasurementWorker() {
  let audio=null,sr=0,count=0,speed=1;
- function fft(real,imag) { return globalThis.__XenFFT.fft(real,imag,false); }
+ function fft(/** @type {Float64Array} */ real,/** @type {Float64Array} */ imag) { return globalThis.__XenFFT.fft(real,imag,false); }
  function measure() {
   const durationSec=count/(sr*speed),width=Math.max(48,Math.min(512,Math.ceil(durationSec*45))),height=256,size=8192;
   const pixels=new Uint8ClampedArray(width*height*4),values=new Float32Array(width*height),window=new Float64Array(size),real=new Float64Array(size),imag=new Float64Array(size),power=new Float64Array(size/2);

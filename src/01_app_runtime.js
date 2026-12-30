@@ -148,13 +148,13 @@ const __XenCompactPcmV1 = (() => {
     }
     return true;
   }
-  const drain = gen => { for (;;) { const s = gen.next(); if (s.done) return s.value; } };
-  const sliceYield = () => new Promise(resolve => {
+  const drain = (/** @type {Generator<undefined, any, any>} */ gen) => { for (;;) { const s = gen.next(); if (s.done) return s.value; } };
+  const sliceYield = () => /** @type {Promise<void>} */ (new Promise(resolve => {
     if (typeof MessageChannel === 'undefined') { setTimeout(resolve, 0); return; }
     const ch = new MessageChannel(); ch.port1.onmessage = () => { ch.port1.close(); resolve(); }; ch.port2.postMessage(0);
-  });
+  }));
   const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
-  async function drainSliced(gen) {
+  async function drainSliced(/** @type {Generator<undefined, any, any>} */ gen) {
     let t = now();
     for (;;) { const s = gen.next(); if (s.done) return s.value; if (now() - t > 8) { await sliceYield(); t = now(); } }
   }
@@ -332,6 +332,7 @@ const __XenCompactPcmV1 = (() => {
       .replace(/\s*\[W01 [^\]]*\]$/, '')
       .slice(0, 140) || 'donor';
     const fileName = `${rawName} [${startSec.toFixed(2)}-${(startSec + durationSec).toFixed(2)}s].wav`;
+    /** @type {any} */
     let trimmed;
     if (ch.stereo) {
       const left = ch.left.slice(startFrame, endFrame);
@@ -469,7 +470,7 @@ function __f35612RecordStore(dbName, errors = {}) {
   function open() {
     return globalThis.__XenIDB.open(dbName, 1, {
       idb: typeof indexedDB !== 'undefined' ? indexedDB : null,
-      onUpgrade: db => {
+      onUpgrade: (/** @type {IDBDatabase} */ db) => {
         if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName, { keyPath: 'id' });
       },
       unavailableMessage: errors.unavailable || 'IndexedDB unavailable.',
@@ -646,11 +647,12 @@ function __f35612RecordStore(dbName, errors = {}) {
     put: row => write([row], []), delete: id => write([], [id], true),
     // PERSIST-OFFTHREAD-01: same record, written by the put worker; old main-thread put when the worker cannot run.
     putLarge: async row => {
+      /** @type {{ row: any; transfer: any[]; } | null} */
       let packed=null;try{packed=await __f35612DetachedCopy(row)}catch(_){packed=null}
       const worker=packed&&__f35612PutWorkerGet();
       if(!worker)return write([row], []);
       const seq=++__f35612PutSeq;
-      const reply=await new Promise(resolve=>{__f35612PutWaits.set(seq,resolve);try{worker.postMessage({seq,dbName,row:packed.row},packed.transfer)}catch(error){__f35612PutWaits.delete(seq);resolve({infra:String(error)})}});
+      const reply=await new Promise(resolve=>{__f35612PutWaits.set(seq,resolve);try{worker.postMessage({seq,dbName,row:/** @type {NonNullable<typeof packed>} */ (packed).row},/** @type {NonNullable<typeof packed>} */ (packed).transfer)}catch(error){__f35612PutWaits.delete(seq);resolve({infra:String(error)})}});
       if(reply.ok)return;
       if(reply.infra)return write([row], []);
       const error=typeof DOMException!=='undefined'?new DOMException(reply.error?.message||'put failed',reply.error?.name||'Error'):new Error(reply.error?.message);
@@ -663,9 +665,10 @@ function __f35612RecordStore(dbName, errors = {}) {
 // F3_39 control-side Wave renderer. Fixed records and existing C11 host only.
 // All cold preparation is coalesced per AudioContext, outside an attack.
 const __wave39Banks = new WeakMap();
+/** @type {readonly any[]} */
 const __wave39Empty = Object.freeze([]);
 const __wave39GradientCache = [];
-function __wave39Bank(ctx) {
+function __wave39Bank(/** @type {BaseAudioContext} */ ctx) {
   const existing = __wave39Banks.get(ctx);
   if (existing) return existing;
   const pending = new Promise((resolve, reject) => {
@@ -690,7 +693,7 @@ function __wave39Bank(ctx) {
   });
   __wave39Banks.set(ctx,pending);pending.catch(()=>__wave39Banks.delete(ctx));return pending;
 }
-function __wave39Owned(ctx) {
+function __wave39Owned(/** @type {BaseAudioContext} */ ctx) {
   const route=rg.get(ctx);
   return !!(route?.owned && route.waveEnabled!==false && route.host?.waveReady);
 }
@@ -717,8 +720,9 @@ function __wave39CompoundLease(runtime,count,intensity) {
   if(!tickets.length)return null;
   return {release,cancel,admitted:tickets.length};
 }
-function __wave39Reserve(ctx, start, units, holdSession) {
-  const route=__XenAvalanche.hostState(ctx,holdSession);if(!__wave39Owned(ctx))return null;
+/** null = the core is not there, false = no place. @returns {import('./ts/live/soundCore').CoreReservation | false | null} */
+function __wave39Reserve(/** @type {AudioContext} */ ctx, start, units, /** @type {Xen.HoldSession | null | undefined} */ holdSession) {
+  const route=/** @type {Xen.CoreRoute & { host: Xen.CoreHost }} */ (__XenAvalanche.hostState(ctx,holdSession));if(!__wave39Owned(ctx))return null;
   if(!route.ready || !route.host.canSubmit)return false;
   const host=route.host,token=route.token++>>>0||(route.token=1),frame=Math.max(host.currentContextFrame(),Math.round(start*ctx.sampleRate));
   host.observeInputAge((ctx.currentTime-start)*1000);
@@ -728,7 +732,7 @@ function __wave39Reserve(ctx, start, units, holdSession) {
 class __wave39Encoder {
   u32=new Uint32Array(64);
   f32=new Float32Array(this.u32.buffer);
-  begin(reservation, model, waveform, held, stopFrames, mask=0, immediate=false) {
+  begin(/** @type {Pick<import('./ts/live/soundCore').CoreReservation, 'token' | 'epoch' | 'frame'>} */ reservation, model, waveform, held, stopFrames, mask=0, immediate=false) {
     this.u32.fill(0);this.u32[0]=259|(immediate?65536:0);this.u32[1]=reservation.token;this.u32[2]=reservation.epoch;
     this.u32[3]=reservation.frame>>>0;this.u32[4]=Math.floor(reservation.frame/4294967296);
     this.u32[5]=model;this.u32[7]=waveform|(held?65536:0);this.u32[26]=stopFrames;this.u32[44]=mask;
@@ -736,18 +740,18 @@ class __wave39Encoder {
   }
   set(slot,value){if(!Number.isFinite(value))throw new RangeError('Wave field '+slot);this.f32[slot]=value;return this;}
 }
-function __wave39Submit(reservation, onEnded, held, ctx, activeScheduledTonesRef, ticket, holdSession, rebuild) {
+function __wave39Submit(/** @type {import('./ts/live/soundCore').CoreReservation} */ reservation, /** @type {() => void} */ onEnded, held, /** @type {AudioContext} */ ctx, /** @type {any} */ activeScheduledTonesRef, ticket, /** @type {Xen.HoldSession | null | undefined} */ holdSession, /** @type {((x: number) => Uint32Array) | null | undefined} */ rebuild) {
   const {route,host,token,epoch}=reservation;
-  let cleanup=null,handle=null,finished=false;
+  let cleanup=null,/** @type {any} */ handle=null,finished=false;
   const end=()=>{if(finished)return;finished=true;handle?.end();if(cleanup)cleanup();else onEnded()};
   host.onFinished(token,end);
   if(!host.trySubmitRecord(route.waveEncoder.u32)){end();return false;}
   __XenHoldResident.capture(holdSession,host,route.waveEncoder.u32,rebuild);route.submitted++;I0(ctx,route);
   if(!finished){handle=__ent29HeldHandle(ctx,token,epoch,host);handle.backend='wave-c11-held';handle.holdOwner=held?'wave-sustain':undefined;handle.liveLengthOwner='wave';handle.ticket=ticket;
-    cleanup=Xx({activeScheduledTonesRef,transientRuntime:{releaseVoice:onEnded},activeTone:handle,disconnect:()=>handle.end()});}
+    if(activeScheduledTonesRef)cleanup=Xx({activeScheduledTonesRef,transientRuntime:{releaseVoice:onEnded},activeTone:handle,disconnect:()=>handle.end()});}
   return true;
 }
-function __wave39FillTone(encoder,reservation,e,shape,start,intended,gainScale,softening,activeCount){
+function __wave39FillTone(encoder,reservation,e,/** @type {import('./ts/runtime/waveStarterGradientShape').WaveStarterGradientToneShape} */ shape,start,intended,gainScale,softening,activeCount){
  const ctx=e.ctx,sr=ctx.sampleRate,gradient=typeof __XenClassicSynth!=='undefined'?__XenClassicSynth.shouldUseGradientModel(shape,e.partialIndex,e.prominence):(!shape.useScheduledTonePath&&(e.partialIndex===undefined||e.partialIndex<=0||e.prominence>=0.75)),type={sine:0,triangle:1,sawtooth:2,square:3}[e.waveform],mask=reservation.mask,immediate=reservation.immediate===true;
     if(gradient){
       const g=e.waveGradient,p=lAe({waveGradient:g,toneFreq:e.toneFreq,now:start,gradientDuration:shape.gradientDuration,shapedVolume:shape.shapedVolume,activeCount,heldLong:e.heldLong,gainScale,overloadSoftening:softening,attackSoftening:e.attackSoftening??1});
@@ -774,7 +778,7 @@ function __wave39FillTone(encoder,reservation,e,shape,start,intended,gainScale,s
         .set(14,duration*sr).set(15,(actualPeak-start)*sr).set(42,duration*sr).set(43,release*sr);
     }
 }
-function __wave39PlayTone(e, shape, intended) {
+function __wave39PlayTone(/** @type {Xen.Props<'transientRuntime'>} */ e, shape, intended) {
   if(!__wave39Owned(e.ctx))return null;
   const ctx=e.ctx,sr=ctx.sampleRate;
   const gradient=typeof __XenClassicSynth!=='undefined'?__XenClassicSynth.shouldUseGradientModel(shape,e.partialIndex,e.prominence):(!shape.useScheduledTonePath&&(e.partialIndex===undefined||e.partialIndex<=0||e.prominence>=0.75));
@@ -810,13 +814,13 @@ function __wave39PlayTone(e, shape, intended) {
     let rebuild=null;
     if(e.holdSession&&Number.isFinite(e.duration)){
      const snapshot={...e},enabled=e.holdSession.gradientEnabled,mode=e.holdSession.gradientMode,activeCount=e.activeScheduledTonesRef.current.length;
-     rebuild=x=>{const input={...snapshot,waveGradient:oZ(x,enabled,mode)},shaped=HW({waveGradient:input.waveGradient,duration:input.duration,gain:input.gain,resonance:input.resonance,cutoffHz:input.cutoffHz}),out=new __wave39Encoder();
+     rebuild=x=>{const /** @type {any} */ input={...snapshot,waveGradient:oZ(x,enabled,mode)},shaped=HW({waveGradient:input.waveGradient,duration:input.duration,gain:input.gain,resonance:input.resonance,cutoffHz:input.cutoffHz}),out=new __wave39Encoder();
       __wave39FillTone(out,{...reservation,frame:0,mask,immediate:false},input,shaped,start,intended,gainScale,softening,activeCount);return new Uint32Array(out.u32);};
     }
     return __wave39Submit(reservation,release,e.heldLong,ctx,e.activeScheduledTonesRef,ticket,e.holdSession,rebuild);
   }catch(error){reservation.host.cancelUnsubmitted(reservation.token);if(ticket)cancel();return false;}
 }
-function __wave39Scheduled(e,t) {
+function __wave39Scheduled(/** @type {Xen.ToneRuntime} */ e,/** @type {Xen.ToneRequest} */ t) {
   const held=t.options?.c11Arp!==true&&(t.options?.heldLong===true||e.heldLong===true);// ARP-HOLD-01: arpeggio tones keep their own length, like on the timer
   const plan=t.options?.plan??e.transientRuntime.beginEvent('wave',1,t.volume);
   return __wave39PlayTone({ctx:e.ctx,toneFreq:t.freq,delay:t.offset??0,waveform:t.type,wavePlan:plan,prominence:t.options?.prominence??1,c11Arp:t.options?.c11Arp===true,
@@ -826,7 +830,7 @@ function __wave39Scheduled(e,t) {
 }
 function __wave39Body(e, profile, frequency, gain, options) {
   if(!__wave39Owned(e.audioCtx))return null;
-  const ctx=e.audioCtx,route=__XenAvalanche.hostState(ctx,options?.holdSession),sr=ctx.sampleRate;
+  const ctx=e.audioCtx,route=/** @type {Xen.CoreRoute & { host: Xen.CoreHost }} */ (__XenAvalanche.hostState(ctx,options?.holdSession)),sr=ctx.sampleRate;
   e={...e,destination:__XenAvalanche.route(ctx,__XenAvalanche.lane(options),e.destination)};
   const modal=e.modal.modes[1]?.freq??e.modal.modes[0]?.freq??frequency;
   const coupling=.28+e.controls.coupling*.72;
@@ -862,7 +866,7 @@ function __wave39Body(e, profile, frequency, gain, options) {
   if(profile.noiseGain>0&&e.noiseBuffer)emit(4,modal*1.4,scaled*coupling*profile.bodyGain*profile.noiseGain,0,.04);
   return true; // Owned, including rejection. Never rebuild a legacy graph.
 }
-function __wave39WarmNoise(ctx,buffer) {
+function __wave39WarmNoise(ctx,/** @type {AudioBuffer} */ buffer) {
   const route=rg.get(ctx),host=route?.host;
   if(!buffer||!host?.waveReady||host.waveNoiseBuffer===buffer||buffer.length>192000)return;
   const data=buffer.getChannelData(0).slice();host.waveNoiseBuffer=buffer;
@@ -870,7 +874,8 @@ function __wave39WarmNoise(ctx,buffer) {
 }
 
 // F3.29: use existing color voices/body filter; no extra per-note WebAudio graph.
-function __ent29Gradient(spec, gradient) {
+/** @returns {import('./ts/live/scheduledTone').EntrophonSound} */
+function __ent29Gradient(/** @type {import('./ts/live/scheduledTone').EntrophonSound} */ spec, gradient) {
   if (!gradient || !Number.isFinite(gradient.amount) || gradient.amount <= 0) return spec;
   const wire=clampNumLo(Number.isFinite(gradient.wire)?gradient.wire:0,0,1);
   const shine=clampNumLo(Number.isFinite(gradient.shine)?gradient.shine:0,0,1);
@@ -894,7 +899,7 @@ function __ent29Gradient(spec, gradient) {
   return spec;
 }
 
-function __ent29HeldHandle(ctx, token, epoch, owningHost) {
+function __ent29HeldHandle(/** @type {AudioContext} */ ctx, token, epoch, /** @type {Xen.CoreHost | null | undefined} */ owningHost) {
   let released=false, ended=false,cut=false;
   const send=(op,changes={})=>{
     const route=rg.get(ctx),host=owningHost??route?.host;
@@ -928,7 +933,7 @@ const __entResults = Object.freeze({
   pressure: Object.freeze({handled:true, admitted:false, reason:"voice-budget"}),
   failed: Object.freeze({handled:true, admitted:false, reason:"owned-rejected"})
 });
-function __entResult(t, key, legacyHandled = false) {
+function __entResult(/** @type {Xen.ToneRequest} */ t, key, legacyHandled = false) {
   const result = __entResults[key];
   return t.options?.admissionResult === true ? result : result.admitted || legacyHandled;
 }
@@ -940,14 +945,14 @@ function __entLeadFrames(ctx) {
   const tight = !!(ctx?.__xenNative || (globalThis.__XenDesktop?.isDesktop && globalThis.crossOriginIsolated === true && typeof SharedArrayBuffer === 'function'));
   return Math.max(1, Math.round(ctx.sampleRate * ((tight ? 192 : 256) / 48000)));
 }
-function __entTargetFrame(ctx, intendedStart) {
+function __entTargetFrame(/** @type {BaseAudioContext} */ ctx, intendedStart) {
   return Math.round(intendedStart * ctx.sampleRate) + __entLeadFrames(ctx);
 }
-function __entTargetIsCurrent(ctx, intendedStart) {
+function __entTargetIsCurrent(/** @type {BaseAudioContext} */ ctx, intendedStart) {
   const target = __entTargetFrame(ctx, intendedStart);
   return Number.isSafeInteger(target) && target >= Math.round(ctx.currentTime * ctx.sampleRate);
 }
-function __entCanPrepare(ctx, held, explicitEntrophon = false) {
+function __entCanPrepare(/** @type {AudioContext} */ ctx, held, explicitEntrophon = false) {
   if (!explicitEntrophon) return true;
   const route = rg.get(ctx);
   if (!route?.owned) return true;
@@ -980,6 +985,7 @@ function __entPreparedConfig(config,surface='wave') {
 
 // F3_41 visual donor workbench. Analysis is immutable; manual annotations are independent.
 // F3-47: selection edges are not evidence of an attack.
+/** @param {Float32Array} samples */
 function __F347OnsetEvidence(samples,sampleRate,start,length){
  const block=Math.max(32,Math.round(sampleRate*.005)),end=Math.min(samples.length,start+length),levels=[];
  const rms=(a,b)=>{let sum=0;for(let i=Math.max(0,a);i<Math.min(samples.length,b);i++){const x=samples[i];if(Number.isFinite(x))sum+=x*x;}return Math.sqrt(sum/Math.max(1,Math.min(samples.length,b)-Math.max(0,a)));};
@@ -1049,10 +1055,10 @@ var __F350Donor=(()=>{
  const VERSION='donor-state-analysis-f3.55';
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,Number.isFinite(x)?x:a));
  const yieldTask=()=>new Promise(r=>setTimeout(r,0));
- const check=o=>{if(o?.isCancelled?.())throw new DOMException('Donor-Berechnung abgebrochen.','AbortError');};
+ const check=o=>{if(o?.isCancelled?.())throw new DOMException('Donor calculation cancelled.','AbortError');};
  const cache=new WeakMap();
- const fft=(re,im,inverse=false)=>globalThis.__XenFFT.fft(re,im,inverse);
- function pitch(samples,sr,center,hiRes=false){
+ const fft=(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im,inverse=false)=>globalThis.__XenFFT.fft(re,im,inverse);
+ function pitch(/** @type {Float32Array} */ samples,sr,center,hiRes=false){
   // A low-pass decimated autocorrelation, with the first strong local maximum
   // preferred over its octave/subharmonic. A noisy source can stay unpitched.
   const stride=Math.max(1,Math.floor(sr/(hiRes?20000:10000))),rate=sr/stride,n=Math.round(rate*.055),a=new Float64Array(n);
@@ -1068,7 +1074,7 @@ var __F350Donor=(()=>{
   const delta=clamp(.5*(corr[best-1]-corr[best+1])/(corr[best-1]-2*corr[best]+corr[best+1]||1),-.5,.5);
   return {hz:rate/(best+delta),confidence:clamp(corr[best],0,1)};
  }
- async function prepare(samples,sr,options={}){
+ async function prepare(/** @type {Float32Array} */ samples,sr,options={}){
   check(options);
   const hiRes=!!(typeof globalThis!=='undefined'&&globalThis.__XenDesktop?.isDesktop);
   const maxDur=hiRes?30.01:8.01;
@@ -1097,7 +1103,7 @@ var __F350Donor=(()=>{
   const low=logs[Math.floor((logs.length-1)*.06)],high=logs[Math.floor((logs.length-1)*.94)];
   const attacks=[];let lastAttack=-sr;
   for(let i=0;i<nodes.length;i++){
-   const n=nodes[i];n.relativeLevel=n.rms/maxRms;n.level=high-low>.08?clamp((Math.log(Math.max(1e-9,n.rms))-low)/(high-low),0,1):.5;
+   const n=/** @type {any} */ (nodes[i]);n.relativeLevel=n.rms/maxRms;n.level=high-low>.08?clamp((Math.log(Math.max(1e-9,n.rms))-low)/(high-low),0,1):.5;
    const prev=nodes[Math.max(0,i-1)],before=nodes[Math.max(0,i-2)];
    // A sounding selection boundary is never invented as an attack.
    if(i>=2&&n.center-lastAttack>sr*.12&&n.rms>maxRms*.12&&n.rms>Math.max(maxRms*.025,before.rms)*2.2&&n.rms>prev.rms*1.12){
@@ -1108,7 +1114,7 @@ var __F350Donor=(()=>{
     if(transition){attacks.push({...transition,confidence:clamp((n.rms-before.rms)/n.rms,0,1)});lastAttack=n.center;}
    }
   }
-  for(const n of nodes){const attack=attacks.find(a=>n.center>=a.start&&n.center<=a.end);if(attack){n.role='attack';n.attackStart=attack.start;n.attackEnd=attack.end;}else if(n.relativeLevel<.10)n.role='quiet';else if(n.id>1&&n.rms<nodes[n.id-2].rms*.72)n.role='release';}
+  for(const n of /** @type {any[]} */ (nodes)){const attack=attacks.find(a=>n.center>=a.start&&n.center<=a.end);if(attack){n.role='attack';n.attackStart=attack.start;n.attackEnd=attack.end;}else if(n.relativeLevel<.10)n.role='quiet';else if(n.id>1&&n.rms<nodes[n.id-2].rms*.72)n.role='release';}
   // Local marks follow local fundamental, including vibrato. No mark clock is
   // invented in unvoiced regions, and source marks never cross an excluded span.
   const filtered=new Float32Array(pcm.length);let lp=0,lp2=0;
@@ -1140,6 +1146,7 @@ var __F354SustainScout=(()=>{
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,Number.isFinite(Number(x))?Number(x):a));
  const defaults=Object.freeze({mode:'auto',minMs:8,maxMs:170,targetMs:35,hopRatio:.5,preRollMs:0,microDensity:1,jitter:0,maxSourceMs:1400});
  const normalize=(v={})=>{
+  /** @type {Record<string, any>} */
   const p={...defaults,...v};p.mode=['auto','bounded','fixed'].includes(p.mode)?p.mode:'auto';
   p.minMs=clamp(p.minMs,8,170);p.maxMs=clamp(p.maxMs,p.minMs,170);p.targetMs=clamp(p.targetMs,8,170);p.hopRatio=clamp(p.hopRatio,.1,1);p.preRollMs=clamp(p.preRollMs,0,250);p.microDensity=clamp(p.microDensity,.5,3);p.jitter=clamp(p.jitter,0,1);p.maxSourceMs=clamp(p.maxSourceMs,250,1800);
   return p;

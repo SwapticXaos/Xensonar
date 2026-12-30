@@ -30,7 +30,7 @@ async function xHe(e) {
   return {
     buffer: await xt.renderToBuffer(t.spectralSelection, n.synthMode, n.waveformMix),
     renderMachineId: "spectral-raw-fallback",
-    renderMachineLabel: "Spectral Forge Rohbuffer",
+    renderMachineLabel: "Spectral Forge Raw Buffer",
     renderPath: "spectral-raw-fallback",
     sampleName: t.sampleName
   };
@@ -90,10 +90,10 @@ function RHe(e) {
   return (p.splice(d, 0, r), p);
 }
 function CHe(e) {
-  return e instanceof Error ? e.message : "Bibliotheksaktion fehlgeschlagen";
+  return e instanceof Error ? e.message : "Library action failed";
 }
 function kHe(e) {
-  return { selectedProjectId: e.id, projectName: e.name, libraryMessage: `gesichert · ${e.name}` };
+  return { selectedProjectId: e.id, projectName: e.name, libraryMessage: `saved · ${e.name}` };
 }
 function PHe(e, t) {
   return e.filter((n) => n !== t);
@@ -129,14 +129,14 @@ function THe(e) {
   }, [e.materialExportName, a]);
   const M = P.useMemo(() => MHe(t, i, g), [t, i, g]),
     v = P.useMemo(() => M.find((T) => T.id === a) ?? null, [a, M]),
-    w = (T, _) => {
+    w = (T, /** @type {Xen.DragInput} */ _) => {
       ((_.dataTransfer.effectAllowed = "move"),
         _.dataTransfer.setData("text/plain", T),
         g.length === 0 && y(wHe(M)),
         s("manual"),
         A({ dragId: T, overId: null, operation: null }));
     },
-    R = (T, _) => {
+    R = (T, /** @type {Xen.DragInput} */ _) => {
       if (!x) return;
       _.preventDefault();
       const G = tz(_);
@@ -145,7 +145,7 @@ function THe(e) {
           j ? { ...j, overId: T, operation: G } : { dragId: x.dragId, overId: T, operation: G }
         ));
     },
-    k = (T, _) => {
+    k = (T, /** @type {Xen.DragInput} */ _) => {
       _.preventDefault();
       const G = x?.dragId ?? _.dataTransfer.getData("text/plain");
       if (!G || G === T) {
@@ -235,7 +235,7 @@ function THe(e) {
     }
   };
 }
-function LHe(e) {
+function LHe(/** @type {Xen.Props<'harmonicXplore'> & { synthLab: import('../../ts/runtime/carrierBodyProfiles').SynthLabState }} */ e) {
   const [t, n] = P.useState(null),
     [r, a] = P.useState(null),
     [o, i] = P.useState(0),
@@ -346,7 +346,7 @@ const BHe = [
 function DHe({
   onClose: e,
   onOpenInSpectralForge: t,
-  initialFocusIntent: n = null,
+  initialFocusIntent: n = /** @type {any} */ (null),
   onInitialFocusConsumed: r
 }) {
   const a = P.useMemo(() => TK(), []),
@@ -378,7 +378,7 @@ function DHe({
     [V, U] = P.useState(null),
     [H, q] = P.useState({ start: 0.12, end: 0.38 }),
     [K, Y] = P.useState(!1),
-    J = P.useRef(null),
+    J = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     Z = P.useRef(null),
     te = P.useRef(null);
   P.useEffect(() => {
@@ -1157,19 +1157,19 @@ const __XenSFPNG01 = (() => {
     return x >>> 0;
   });
   const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
-  const u32 = (b, o) => (b[o] * 16777216 + (b[o + 1] << 16) + (b[o + 2] << 8) + b[o + 3]) >>> 0;
-  const put32 = (b, o, n) => {
+  const u32 = (/** @type {Uint8Array} */ b, o) => (b[o] * 16777216 + (b[o + 1] << 16) + (b[o + 2] << 8) + b[o + 3]) >>> 0;
+  const put32 = (/** @type {Uint8Array} */ b, o, n) => {
     b[o] = (n >>> 24) & 255;
     b[o + 1] = (n >>> 16) & 255;
     b[o + 2] = (n >>> 8) & 255;
     b[o + 3] = n & 255;
   };
-  const crc = (bytes) => {
+  const crc = (/** @type {Uint8Array} */ bytes) => {
     let x = 0xffffffff;
     for (const b of bytes) x = table[(x ^ b) & 255] ^ (x >>> 8);
     return (x ^ 0xffffffff) >>> 0;
   };
-  function chunk(kind, data) {
+  function chunk(/** @type {Uint8Array} */ kind, /** @type {Uint8Array} */ data) {
     const bytes = new Uint8Array(12 + data.length);
     put32(bytes, 0, data.length);
     bytes.set(kind, 4);
@@ -1177,7 +1177,7 @@ const __XenSFPNG01 = (() => {
     put32(bytes, bytes.length - 4, crc(bytes.subarray(4, bytes.length - 4)));
     return bytes;
   }
-  function findEnd(bytes) {
+  function findEnd(/** @type {Uint8Array} */ bytes) {
     if (bytes.length < 20 || !same([...bytes.subarray(0, 8)], [...signature]))
       throw Error("Not a PNG file.");
     let cursor = 8,
@@ -1205,7 +1205,7 @@ const __XenSFPNG01 = (() => {
     if (last === null) throw Error("PNG has no IEND chunk.");
     return { last, found };
   }
-  async function gzip(bytes) {
+  async function gzip(/** @type {Uint8Array} */ bytes) {
     if (typeof CompressionStream !== "function")
       throw Error("This browser does not support lossless PNG project compression.");
     return new Uint8Array(
@@ -1214,7 +1214,7 @@ const __XenSFPNG01 = (() => {
       ).arrayBuffer()
     );
   }
-  async function gunzip(bytes, expected) {
+  async function gunzip(/** @type {Uint8Array} */ bytes, expected) {
     if (typeof DecompressionStream !== "function")
       throw Error("This browser does not support lossless PNG project decompression.");
     const reader = new Blob([bytes])
@@ -1673,7 +1673,7 @@ function jHe({ onOpenInSpectralForge: e, compact = false }) {
   const [open, setOpen] = P.useState(false),
     [intent, setIntent] = P.useState(null),
     [externalEditor, setExternalEditor] = P.useState(false),
-    wrapper = P.useRef(null);
+    wrapper = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   P.useEffect(() => {
     const receive = (event) => {
       const request = XB(event) ?? QE();

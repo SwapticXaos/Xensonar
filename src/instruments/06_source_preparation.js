@@ -60,7 +60,7 @@ function releasePreparedInstrumentSources(sources) {
   for (const source of sources.values()) if (source.kind === 'entrophon') source.noteBuffers.clear();
   sources.clear();
 }
-async function prepareMelodicInstrumentSources(request, ctx, initialSources = new Map()) {
+async function prepareMelodicInstrumentSources(request, /** @type {AudioContext} */ ctx, initialSources = new Map()) {
   assertInstrumentPreparationActive(request.signal);
   if (!Number.isFinite(ctx?.sampleRate) || ctx.sampleRate < 8000 || ctx.sampleRate > 192000) throw new Error('Invalid instrument preparation sample rate');
   const scoped = instrumentPreparationSelection(request);
@@ -85,6 +85,7 @@ async function prepareMelodicInstrumentSources(request, ctx, initialSources = ne
     return sources;
   } catch (error) { releasePreparedInstrumentSources(sources); throw error; }
 }
+/** @param {Xen.RenderRequest} request @param {AudioContext} ctx @returns {Promise<Xen.InstrumentBank>} */
 async function loadMelodicInstrumentSources(request, ctx) {
   assertInstrumentPreparationActive(request.signal);
   const scoped = instrumentPreparationSelection(request), presets = new Set();
@@ -103,5 +104,5 @@ async function loadMelodicInstrumentSources(request, ctx) {
       pitchEnvelope: item.pitchEnvelope ? Zr(item.pitchEnvelope) : null, buffer: item.buffer}] : null;
   }));
   assertInstrumentPreparationActive(request.signal);
-  return prepareMelodicInstrumentSources(scoped, ctx, new Map(samples.filter(Boolean)));
+  return prepareMelodicInstrumentSources(scoped, ctx, new Map(/** @type {[any, any][]} */ (samples.filter(Boolean))));
 }

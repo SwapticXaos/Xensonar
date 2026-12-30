@@ -20,10 +20,22 @@
      Felder je Kanal (Frames × 512 log-Zeilen): gain / dy / dx immer, add · grain · blur · gate · smear · dodge erst, wenn ein Werkzeug sie braucht.
    - Eine Undo-Kette (offene Striche zuerst), offene Sitzung sperrt andere Audio-Änderungen, Host-Loop / Play / B · Project hören die Vorschau,
      Apply = ein Undo-Schritt im Wave-Dokument. */
-(function (root) {
+(function (/** @type {Window & typeof globalThis} */ root) {
   "use strict";
   if (root.__XenSpectralPaint) return;
+  /** @typedef {import('../ts/wave/spectralPaint').PaintSession} PaintSession */
+  /** @typedef {import('../ts/wave/spectralPaint').PaintStroke} PaintStroke */
+  /** @typedef {import('../ts/wave/spectralPaint').PaintLane} PaintLane */
+  /** @typedef {import('../ts/wave/spectralPaint').PaintRenderReport} PaintRenderReport */
+  /** @typedef {import('../ts/wave/spectralPaint').CanvasGeometry} CanvasGeometry */
+  /** @typedef {import('../ts/wave/spectralPaint').SpaceClickGuard} SpaceClickGuard */
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  /** Makes an element; `on…` attributes become listeners.
+   * @template {keyof HTMLElementTagNameMap} Tag
+   * @param {Tag} tag
+   * @param {Record<string, any>} [attrs]
+   * @param {any} [text]
+   * @returns {HTMLElementTagNameMap[Tag]} */
   const $ = (tag, attrs = {}, text) => {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
@@ -34,10 +46,10 @@
     if (text != null) e.textContent = text;
     return e;
   };
-  const P = () => root.__XenSpectralPaintCore,
-    LAY = () => root.__XenSpectralLayers,
+  const P = () => /** @type {import('../ts/wave/editorAndPaint').SpectralCoreApi} */ (root.__XenSpectralPaintCore),
+    LAY = () => /** @type {import('../ts/wave/wave').SpectralLayersApi} */ (root.__XenSpectralLayers),
     MG = () => root.__XenMaterialGraph,
-    MS = () => root.__XenMaterialStore,
+    MS = () => /** @type {import('../ts/wave/wave').MaterialStoreApi} */ (root.__XenMaterialStore),
     SPEC = () => root.__XenWaveSpectral;
   const RENDER_CACHE_BYTES = 48 * 1024 * 1024;
   const MAX_UNDO_BYTES = 96 * 1024 * 1024,
@@ -144,6 +156,8 @@
     } /* own gradient / filter ids next to the Forge's */
     return ICONS[id];
   }
+  /** @type {any[][]} */
+  /** @type {any[]} */
   const TOOLS = [
     [
       "select",
@@ -276,6 +290,8 @@
     width: "width",
     freeze: "freeze"
   };
+  /** @type {any[][]} */
+  /** @type {any[]} */
   const ENGINES = [
     [
       "phase-warp",
@@ -545,7 +561,7 @@
     "gradient"
   ]);
   /** true when two immutable Wave Editor document wrappers share the exact same underlying PCM audio (selection/viewport edits create a new wrapper without changing PCM) */
-  function sameAudioDoc(a, b) {
+  function sameAudioDoc(/** @type {Xen.WaveDocument} */ a, b) {
     if (a === b) return true;
     if (!a || !b) return false;
     if (
@@ -691,7 +707,7 @@
     }
     return { peaks: peaks.map((p) => ({ y: p.y, a: p.a / max })), noiseProf };
   }
-  function buildCleanTimbreProfile(rawProf, H, uRow, sr, core, grainHint = null, resolved = null) {
+  function buildCleanTimbreProfile(/** @type {Float32Array} */ rawProf, H, uRow, sr, core, /** @type {number | null} */ grainHint = null, /** @type {{ peaks: { y: number; a: number }[]; noiseProf: Float32Array } | null} */ resolved = null) {
     if (!rawProf || !(H >= 4) || !core) return null;
     let mx = 0;
     for (let y = 0; y < H; y++) if (rawProf[y] > mx) mx = rawProf[y];
@@ -1550,7 +1566,7 @@
 
   let _spInstSeq = 0;
   class SpectralPaint {
-    constructor(editor) {
+    constructor(/** @type {import('../ts/wave/editorAndPaint').WaveEditorHandle} */ editor) {
       this._instId = ++_spInstSeq;
       const saved = loadSpaintPrefs();
       this.ed = editor;
@@ -1688,6 +1704,8 @@
       this.stampLib = [];
       this.stampAtlas = null;
       this.captures = [];
+      /** The chosen stamp.
+       * @type {import('../ts/wave/editorAndPaint').SpectralStamp | null} */
       this.stamp = null;
       this.stampXf = { sx: 1, sy: 1, rot: 0, fx: 1, fy: 1 };
       this.stampPhase = "stamping";
@@ -1731,22 +1749,33 @@
       this._restoringDraft = false;
       this._draftLookup = null;
       this._draftIdentity = null;
+      /** @type {Promise<any>} */
       this._draftWrites = Promise.resolve();
       this.recipeLibOpen = false;
       this._recipeLibUnsub = null;
       this.arrowHold = {};
+      /** @type {PaintLane | null} */
       this.laneLock = null;
       this._spaceHeld = false;
       this._spaceDownAt = 0;
       this._spaceUsed = false;
       this._lastPtr = null;
+      /** @type {PaintSession | null} */
       this.session = null;
       this.undoStack = [];
       this.redoStack = [];
       this._strokeIdSeq = 0;
       this._workRevSeq = 0;
+      /** @type {PaintStroke | null} */
       this.stroke = null;
+      /** @type {import('../ts/wave/spectralPaint').HoverPoint | null} */
       this.hover = null;
+      /** Until when the overlay shows the notice, on the clock of performance.now(). */
+      this.noticeUntil = 0;
+      /** How long the last preview render took. */
+      this._lastRenderMs = 0;
+      /** Column of the last donor stroke. @type {number | null} */
+      this.lastDonorCol = null;
       this.frame = 0;
       this._curFrame = 0;
       this._lensFrame = 0;
@@ -1790,8 +1819,9 @@
       this._queuedResolvers = [];
       this.job = 0;
       this.renderTimer = 0;
+      /** @type {Record<string, any> | null} */
       this.pending = null;
-      const isSpaceEvent = (e) => e && (e.code === "Space" || e.key === " ");
+      const isSpaceEvent = (/** @type {Xen.KeyInput} */ e) => e && (e.code === "Space" || e.key === " ");
       /* SPACE-SCROLL-01: only fields that TAKE text (and selects) keep Space. A slider, checkbox or button with the focus (after setting
      Size / Hard / Round …) is not one: there Space belongs to the editor (hold = Lock / Lift) and must never scroll the page. */
       const isEditableTarget = (t) =>
@@ -1803,7 +1833,7 @@
                 t.type || ""
               )) ||
             !!t.isContentEditable;
-      const isPopoverTarget = (t) =>
+      const isPopoverTarget = (/** @type {HTMLElement} */ t) =>
         !!(
           t?.closest?.(
             '.xwe-donor-popover,.xwe-stamp-persp-pop,.xwe-loupe-pop,.xwe-send-popover,.xwe-menu,.xwe-mix-popover,.xwe-meter-popup,[role="menu"],[role="dialog"],[role="listbox"]'
@@ -1816,7 +1846,7 @@
         if (!this._spaceClickGuard) return;
         const g = this._spaceClickGuard;
         this._spaceClickGuard = null;
-        root.removeEventListener?.("click", g.fn, true);
+        root.removeEventListener?.("click", /** @type {EventListener} */ (g.fn), true);
         if (g.upFn) {
           root.removeEventListener?.("pointerup", g.upFn, true);
           root.removeEventListener?.("pointercancel", g.upFn, true);
@@ -1824,7 +1854,7 @@
         if (g.tid) root.clearTimeout?.(g.tid);
       };
       this._clearSpaceClickGuard = clearSpaceClickGuard;
-      this.onWinPtrMove = (e) => {
+      this.onWinPtrMove = (/** @type {Xen.MouseInput} */ e) => {
         this._lastPtr = { x: e.clientX, y: e.clientY, shift: e.shiftKey, alt: e.altKey };
         if (
           this._spaceHeld &&
@@ -1867,7 +1897,7 @@
           }
         }
       };
-      this.onWinPtrDown = (e) => {
+      this.onWinPtrDown = (/** @type {Xen.PointerInput} */ e) => {
         if (
           !this._spaceHeld ||
           e.button !== 0 ||
@@ -1891,6 +1921,7 @@
         this.hover = { x: e.clientX, y: e.clientY, shift: e.shiftKey, alt: e.altKey };
         /* Suppress the browser's synthetic click after overhang pointerup (including long held airbrush/morph strokes) */
         clearSpaceClickGuard();
+        /** @type {SpaceClickGuard} */
         const guard = { fn: null, upFn: null, tid: 0 };
         guard.fn = (ev) => {
           ev.preventDefault();
@@ -1900,8 +1931,8 @@
         };
         guard.upFn = () => {
           if (this._spaceClickGuard !== guard) return;
-          root.removeEventListener?.("pointerup", guard.upFn, true);
-          root.removeEventListener?.("pointercancel", guard.upFn, true);
+          root.removeEventListener?.("pointerup", /** @type {EventListener} */ (guard.upFn), true);
+          root.removeEventListener?.("pointercancel", /** @type {EventListener} */ (guard.upFn), true);
           guard.upFn = null;
           guard.tid =
             root.setTimeout?.(() => {
@@ -1914,7 +1945,7 @@
         root.addEventListener?.("pointercancel", guard.upFn, true);
         this.pointerDown(e);
       };
-      this.onHover = (e) => {
+      this.onHover = (/** @type {Xen.MouseInput} */ e) => {
         const tc = this.targetCanvas();
         if (e.currentTarget && tc && e.currentTarget !== tc) return;
         this._lastPtr = { x: e.clientX, y: e.clientY, shift: e.shiftKey, alt: e.altKey };
@@ -1979,7 +2010,7 @@
         this.updateCursorImmediate(geo);
         if (needOverlay) this.requestDraw();
       };
-      this.onLeave = (e) => {
+      this.onLeave = (/** @type {Xen.FieldInput | null | undefined} */ e) => {
         const tc = this.targetCanvas();
         if (e?.currentTarget && tc && e.currentTarget !== tc) return;
         this.loupeStop();
@@ -1995,12 +2026,12 @@
           if (hadPartial || hadEdge) this.requestDraw();
         }
       };
-      this.onWheel = (e) => {
+      this.onWheel = (/** @type {Xen.WheelInput} */ e) => {
         const tc = this.targetCanvas();
         if (e.currentTarget && tc && e.currentTarget !== tc) return;
         this.wheel(e);
       };
-      this.onKeyUp = (e) => {
+      this.onKeyUp = (/** @type {Xen.KeyInput} */ e) => {
         delete this.arrowHold[e.key];
         if (isSpaceEvent(e)) {
           if (this._spaceHeld) {
@@ -2055,7 +2086,7 @@
           if (this.stroke) this.requestDraw();
         }
       };
-      this.onKeyDown = (e) => {
+      this.onKeyDown = (/** @type {Xen.KeyInput} */ e) => {
         let modChanged = false;
         if (e.key === "Shift" && this.hover && !this.hover.shift) {
           this.hover.shift = true;
@@ -2163,7 +2194,7 @@
         delete document.documentElement.dataset.xweSpaceLock;
     }
     /** Monotonic per-instance layer revision generator — prevents MaterialGraph cache collisions across Undo/Clear/Merge/Grow. */
-    nextLayerRev(layer) {
+    nextLayerRev(/** @type {import('../ts/wave/wave').SpectralPaintLayer} */ layer) {
       this._layerRevSeq = Math.max(this._layerRevSeq || 1, layer?.rev || 1) + 1;
       if (layer) layer.rev = this._layerRevSeq;
       return this._layerRevSeq;
@@ -2286,7 +2317,7 @@
     /** Hold Space over a spectrum (Stereo L/R or Mono) with any paint/stamp tool to lock the active channel lane and allow
      peeking-crescent / partial-stamp editing symmetrically across ALL boundaries (top of L, horizon, bottom of R, Mono top/bottom, left/right).
      Space NEVER triggers playback — Enter handles Play / Loop. */
-    handleSpaceDown(e) {
+    handleSpaceDown(/** @type {Xen.KeyInput} */ e) {
       if (this._spaceHeld) {
         e.preventDefault();
         return true;
@@ -2357,13 +2388,13 @@
       if (this.keysOn === on) return;
       this.keysOn = on;
       const m = on ? "addEventListener" : "removeEventListener";
-      root[m]?.("keyup", this.onKeyUp, true);
-      root[m]?.("keydown", this.onKeyDown, true);
+      root[m]?.("keyup", /** @type {any} */ (this.onKeyUp), true);
+      root[m]?.("keydown", /** @type {any} */ (this.onKeyDown), true);
       root[m]?.("blur", this.onWindowBlur);
       if (typeof document !== "undefined")
         document[m]?.("visibilitychange", this.onVisibilityChange);
-      root[m]?.("pointermove", this.onWinPtrMove, true);
-      root[m]?.("pointerdown", this.onWinPtrDown, true);
+      root[m]?.("pointermove", /** @type {any} */ (this.onWinPtrMove), true);
+      root[m]?.("pointerdown", /** @type {any} */ (this.onWinPtrDown), true);
       if (!on) {
         this.resetInteractionState({ finishStroke: true, clearHover: true });
         this.loupeStop();
@@ -2499,7 +2530,7 @@
     }
     /** renders the open strokes of s synchronously (main thread) into its preview — used when a workspace is parked mid-render.
      Donor strokes and FX strokes whose processed window is not ready yet stay with the last finished render. */
-    renderParkedSync(s) {
+    renderParkedSync(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s) {
       const core = P();
       if (!core || !s) return false;
       const comp = this.compositeFields(s);
@@ -2525,7 +2556,7 @@
               );
         const defs = core.FIELD_DEFAULTS,
           fields = {};
-        const neutral = (arr, d) =>
+        const neutral = (/** @type {Float32Array[]} */ arr, d) =>
           arr.every((f) => {
             for (let i = 0; i < f.length; i++) if (f[i] !== d) return false;
             return true;
@@ -2561,7 +2592,7 @@
       this._ovGeo = null;
       if (snap && snap.session && sameAudioDoc(snap.session.doc, this.ed.doc)) {
         this.session = snap.session;
-        this.session.doc = this.ed.doc;
+        /** @type {PaintSession} */ (this.session).doc = this.ed.doc;
         this.undoStack = snap.undoStack || [];
         this.redoStack = snap.redoStack || [];
         this.bypassPreview = !!snap.bypassPreview;
@@ -2574,7 +2605,7 @@
         this.pDonor = snap.pDonor || 0;
         this.ensureSessionLayers(this.session);
         this.refreshLayersDirtyFlag(this.session);
-        this.initRunner(this.session);
+        this.initRunner(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ (this.session));
         if (this.dirty && this.needsRender()) this.scheduleRender(0);
       } else {
         this.session = null;
@@ -2774,6 +2805,8 @@
       this.notifyAudioChanged();
       return next;
     }
+    /** The shown band.
+     * @returns {import('../ts/wave/editorAndPaint').FrequencyView} */
     fv() {
       return this.isScratch() ? { lo: 0, hi: 1 } : this.ed.freqView || { lo: 0, hi: 1 };
     }

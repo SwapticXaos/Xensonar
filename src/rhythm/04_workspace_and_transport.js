@@ -43,7 +43,7 @@ function __f351SaveDraft(which, value) {
     if (raw.length <= 524288) window.localStorage.setItem(__f351DraftStorageKey, raw);
   } catch {}
 }
-function __f351DrumSource(snapshot) {
+function __f351DrumSource(/** @type {import('../ts/live/drumMachine').DrumSelection | null} */ snapshot) {
   if (!snapshot) return "";
   return JSON.stringify([
     snapshot.mode || "preset",
@@ -138,7 +138,7 @@ function __xenBassParamsNotify() {
     Math.max(0, 150 - (performance.now() - __xenBassParamsAt))
   );
 }
-function __f351CommitBass(clip, params, update, gesture = false) {
+function __f351CommitBass(clip, /** @type {Xen.LiveParams | null | undefined} */ params, update, gesture = false) {
   if (!clip || typeof clip !== "object") return null;
   const source =
     __f351BassDraft?.source ||
@@ -150,7 +150,7 @@ function __f351CommitBass(clip, params, update, gesture = false) {
     next = Pr({
       ...clip,
       id: __f351BassScratchId,
-      name: clip.name || "Bass Entwurf",
+      name: clip.name || "Bass Draft",
       generatorMeta: { ...(clip.generatorMeta || {}), kind: "manual" }
     });
   } catch {
@@ -333,10 +333,11 @@ const tR = "xensonar-root-follow-loop-ui-v1",
     },
     ["rootFollowLoopVolume"]
   ),
+  /** Owner of the live parameters: the ref for the audio code, the state for React, and the one way to change both. */
   $2e = () => {
-    const e = P.useRef(null);
+    const e = P.useRef(/** @type {Record<string, import('../ts/live/liveState').OvertoneMix>} */ (/** @type {any} */ (null)));
     if (e.current === null) e.current = pj(QJ);
-    const t = P.useRef(null);
+    const t = P.useRef(/** @type {Xen.LiveParams} */ (/** @type {any} */ (null)));
     if (t.current === null)
       t.current = __f350RestoreRhythm({ ...u2e(e.current), ...__xenDronePersist.load() });
     const [n, r] = P.useState(t.current);
@@ -369,7 +370,7 @@ const tR = "xensonar-root-follow-loop-ui-v1",
         n.rootFollowImpulsRasterClockMode,
         n.rootFollowImpulsRasterPattern
       ]));
-    const a = P.useCallback((o) => {
+    const a = P.useCallback((/** @type {Partial<Xen.LiveParams>} */ o) => {
       // Ω1-D: source selection revision belongs to the stable mutable runtime ref,
       // not to serialized/UI rhythm state. Increment at mutation, never at note-on.
       if (Object.hasOwn(o, "particlePreset") && o.particlePreset !== t.current.particlePreset) {
@@ -379,7 +380,7 @@ const tR = "xensonar-root-follow-loop-ui-v1",
             writable: true,
             configurable: true
           });
-        t.current.__xenParticleSourceRevision += 1;
+        /** @type {{ __xenParticleSourceRevision: number }} */ (t.current).__xenParticleSourceRevision += 1;
       }
       (Object.assign(t.current, d2e(t.current, o)),
         Object.keys(o).some((key) => Object.hasOwn(__f48RackDefaults, key)) &&
@@ -397,7 +398,7 @@ const tR = "xensonar-root-follow-loop-ui-v1",
   },
   ax = { ripples: 32, sectorPulses: 18 },
   j9 = ({ waveRadius: e, baseWaveMaxRadius: t, clampValue: n }) => t * n(e ?? 1, 0.35, 2.2),
-  H9 = ({
+  H9 = (/** @type {{ refs: Xen.LiveGraph; [detail: string]: any }} */ {
     refs: e,
     waveRadius: t,
     waveDecay: n,
@@ -427,7 +428,7 @@ const tR = "xensonar-root-follow-loop-ui-v1",
       };
     return (e.ripples.push(s), { cursorX: x, cursorY: y, isSector: !1, direction: o });
   },
-  X2e = ({
+  X2e = (/** @type {{ refs: Xen.LiveGraph; [detail: string]: any }} */ {
     refs: e,
     waveRadius: t,
     waveDecay: n,
@@ -825,7 +826,7 @@ function Cke() {
 function kke() {
   const e = wke(),
     t = Cke();
-  return Object.defineProperties(e, Object.getOwnPropertyDescriptors(t));
+  return /** @type {typeof e & typeof t} */ (Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)));
 }
 
 const yk = () => ({ drone: null, particles: null, waves: null, myzel: null }),
@@ -896,7 +897,7 @@ function Gke({ transientRuntimeRef: e, setTransientRuntimeMonitor: t, intervalMs
         ? new MutationObserver(sync)
         : null;
     if (observer)
-      observer.observe(button, { attributes: true, attributeFilter: ["aria-expanded"] });
+      observer.observe(/** @type {Node} */ (button), { attributes: true, attributeFilter: ["aria-expanded"] });
     document.addEventListener("visibilitychange", sync);
     sync();
     return () => {
@@ -916,7 +917,7 @@ function Vke({ room: t, audioCtx: n }) {
   const a = P.useRef(null);
   ((a.current = { room: t, audioCtx: n }),
     P.useEffect(() => {
-      const o = (i) => {
+      const o = (/** @type {Xen.KeyInput} */ i) => {
         if (i.code !== "F8" || i.repeat || Hke(i.target)) return;
         const s = performance.now(),
           l = Number(i.timeStamp),
@@ -937,16 +938,14 @@ function Vke({ room: t, audioCtx: n }) {
       );
     }, []));
 }
-function Wke(e) {
+function Wke(/** @type {Xen.Props<'nexusParamsRef'>} */ e) {
   return {
     resonanceKeyCaptureGate: {
       resonanceInputActive: e.resonanceInputActive,
       nexusParamsRef: e.nexusParamsRef
     },
     globalBrowserInput: {
-      gameInputActive: e.gameInputActive,
-      resonanceInputActive: e.resonanceInputActive,
-      keyRef: e.keyRef
+      resonanceInputActive: e.resonanceInputActive
     },
     stableMetronomeVisualPulse: {
       metronomePulse: e.metronomePulse,
@@ -962,28 +961,11 @@ function Wke(e) {
     schedulingOwned: !1
   };
 }
-function qke({ gameInputActive: e, keyRef: t }) {
-  P.useEffect(() => {
-    const n = (a) => {
-        !e || Qp(a.target) || ng(a.target) || Y3(a, !0, t.current);
-      },
-      r = (a) => {
-        !e || Qp(a.target) || ng(a.target) || Y3(a, !1, t.current);
-      };
-    return (
-      window.addEventListener("keydown", n),
-      window.addEventListener("keyup", r),
-      () => {
-        (window.removeEventListener("keydown", n), window.removeEventListener("keyup", r));
-      }
-    );
-  }, [e, t]);
-}
 const Qke = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
-function Uke({ gameInputActive: e, resonanceInputActive: t }) {
+function Uke({ resonanceInputActive: t }) {
   P.useEffect(() => {
-    const n = (r) => {
-      Qp(r.target) || (Qke.has(r.key) && (ng(r.target) || e || t) && r.preventDefault());
+    const n = (/** @type {Xen.KeyInput} */ r) => {
+      Qp(r.target) || (Qke.has(r.key) && (ng(r.target) || t) && r.preventDefault());
     };
     return (
       window.addEventListener("keydown", n, { capture: !0 }),
@@ -991,7 +973,7 @@ function Uke({ gameInputActive: e, resonanceInputActive: t }) {
         window.removeEventListener("keydown", n, !0);
       }
     );
-  }, [e, t]);
+  }, [t]);
 }
 function Kke() {
   P.useEffect(() => {
@@ -1010,14 +992,12 @@ function Kke() {
     );
   }, []);
 }
-function $ke({ gameInputActive: e, resonanceInputActive: t, keyRef: n }) {
-  (Kke(),
-    Uke({ gameInputActive: e, resonanceInputActive: t }),
-    qke({ gameInputActive: e, keyRef: n }));
+function $ke({ resonanceInputActive: t }) {
+  (Kke(), Uke({ resonanceInputActive: t }));
 }
-function Xke({ resonanceInputActive: e, nexusParamsRef: t }) {
+function Xke(/** @type {Xen.Props<'nexusParamsRef'>} */ { resonanceInputActive: e, nexusParamsRef: t }) {
   P.useEffect(() => {
-    const n = (r) => {
+    const n = (/** @type {Xen.KeyInput} */ r) => {
       !e || Qp(r.target) || ng(r.target) || (ISe(r, t.current.quantizeOn) && r.preventDefault());
     };
     return (
@@ -1070,7 +1050,7 @@ const __xenKeyHeal = (() => {
       window.dispatchEvent(new KeyboardEvent("keyup", { key: MOD[code], code, bubbles: true }));
     } catch {}
   };
-  const check = (ev) => {
+  const check = (/** @type {Xen.AnyInput} */ ev) => {
     if (!ev.isTrusted || typeof ev.getModifierState !== "function" || !down.size) return;
     for (const [code, key] of down) {
       if (ev.type === "keydown" && ev.code === code) continue;
@@ -1118,7 +1098,7 @@ const __xenKeyHeal = (() => {
     log.push({ mod, how, key: code, at: Math.round(performance.now()) });
     if (log.length > 20) log.shift();
   };
-  const scan = (ev) => {
+  const scan = (/** @type {KeyboardEvent} */ ev) => {
     if (!ev.isTrusted || typeof ev.getModifierState !== "function") return;
     const modName = MOD[ev.code];
     if (modName) {
@@ -1394,14 +1374,10 @@ function ePe(e) {
   );
 }
 function tPe({ room: e, nexusActive: t }) {
-  const n = P.useRef({ left: !1, right: !1, shoot: !1 }),
-    r = e === "RESONANCE" && t,
-    a = e === "GAME",
+  const r = e === "RESONANCE" && t,
     o = ePe(r),
     i = Zke(r);
   return {
-    keyRef: n,
-    gameInputActive: a,
     resonanceInputActive: r,
     resonanceInputIndicator: o,
     ...i
@@ -1419,7 +1395,7 @@ const nPe = (e) => ({
     schedulingOwned: !1,
     ...e
   }),
-  rPe = (e) =>
+  rPe = (/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs'>} */ e) =>
     nPe({
       effectGate: { resonanceInputActive: e.resonanceInputActive, sourceOwnerStillApp: !0 },
       closureDependencies: {
@@ -1472,9 +1448,9 @@ const nPe = (e) => ({
         }),
       s && e.actions.commitCursorY(r.current.cursorY, { syncHud: !0, primeSource: "resonance" }));
   },
-  oPe = (e) => {
+  oPe = (/** @type {Xen.Props<'audioCtx'>} */ e) => {
     P.useEffect(() => {
-      const t = rPe(e);
+      const t = rPe(/** @type {any} */ (e));
       if (!t.effectGate.resonanceInputActive) return;
       let n = 0;
       const r = () => {
@@ -1483,7 +1459,7 @@ const nPe = (e) => ({
       return ((n = requestAnimationFrame(r)), () => cancelAnimationFrame(n));
     }, [e.resonanceInputActive, e.myzelEnabled, e.bassRootMode, e.audioCtx, e.nexusActive]);
   };
-function iPe(e) {
+function iPe(/** @type {Xen.KeyInput} */ e) {
   return e.code === "Backquote" && !e.ctrlKey && !e.metaKey && !e.altKey;
 }
 function sPe(e) {
@@ -1508,7 +1484,7 @@ function sPe(e) {
 function lPe(e) {
   return e.resonanceHotkeyMode;
 }
-function cPe(e) {
+function cPe(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const { event: t, currentMode: n, updateNParams: r, preventDefault: a } = e;
   return iPe(t)
     ? (__xenStarterNativeCancel("material"),
@@ -1589,7 +1565,7 @@ function dPe(e) {
   }
   return !1;
 }
-function mPe(e) {
+function mPe(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const {
       event: t,
       key: n,
@@ -1619,7 +1595,7 @@ function mPe(e) {
       !0)
     : !1;
 }
-function pPe(e) {
+function pPe(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ e) {
   const {
     event: t,
     params: n,
@@ -1666,7 +1642,7 @@ function hPe(e, t, n) {
   const o = (a + n + r.length) % r.length;
   return r[o]?.value ?? null;
 }
-function fPe(e) {
+function fPe(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ e) {
   const { event: t, params: n, setChurchMode: r, cycleParticleSystem: a, preventDefault: o } = e,
     i = t.key;
   if (i === "m" || i === "n") {
@@ -1682,7 +1658,7 @@ function gPe({ params: e, pitchIdx: t, keyboardWindowOffset: n }) {
     ? { kind: "muted-keyboard-wsb-position", pitchIdx: t }
     : { kind: "keyboard-wsb-position", pitchIdx: t, targetHz: r, targetY: Zs(r) };
 }
-function bPe(e) {
+function bPe(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ e) {
   const {
       event: t,
       keyboardMirrorActive: n,
@@ -1820,7 +1796,7 @@ function yPe({
   }
   return (XI(n, e.key, !0), !0);
 }
-function SPe(e, t, n) {
+function SPe(/** @type {Xen.KeyInput} */ e, t, n) {
   return Yw(e) && e.repeat
     ? (e.preventDefault(), n?.("keyboard-input-hold-repeat-coalesced"), !0)
     : Xxe(e, t);
@@ -1987,7 +1963,7 @@ function APe({ runtime: e, actions: t }) {
     ? { handled: !0, route: "keyboard-pitch-command" }
     : { handled: !1, route: "unhandled" };
 }
-function MPe(e) {
+function MPe(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   // Physical key ownership outlives audio-context listener reattachment. The
   // dedicated lifecycle below owns terminal boundaries, not the routing effect.
   const ownership = P.useRef({ keys: new Map(), serial: 0, enabled: e.resonanceInputActive });
@@ -2016,7 +1992,7 @@ function MPe(e) {
       releaseHeldScheduledTones: e.actions.releaseHeldScheduledTones
     };
   };
-  const releaseOwned = (event) => {
+  const releaseOwned = (/** @type {{ key: string; code: string; target?: any; preventDefault?(): void }} */ event) => {
     const owner = ownership.current,
       id = event.code || event.key,
       entry = owner.keys.get(id);
@@ -2079,7 +2055,7 @@ function MPe(e) {
     };
     /* KEY-PANIC-01: Escape lets go of every key this room holds (notes and the Backspace / Alt / B / Sustain holds), as it does in Psy Lab. It does nothing when no key is held
      and is never consumed, so menus and dialogs still close with it. The way out of a key whose release never arrived (the same key pressed again also works). */
-    const panicKey = (ev) => {
+    const panicKey = (/** @type {Xen.KeyInput} */ ev) => {
       if (
         ev.code === "Escape" &&
         !ev.repeat &&
@@ -2147,7 +2123,7 @@ function MPe(e) {
     };
     let n = null,
       r = null;
-    const a = (i) => {
+    const a = (/** @type {Xen.KeyInput} */ i) => {
         const owner = ownership.current,
           id = i.code || i.key,
           previous = owner.keys.get(id);

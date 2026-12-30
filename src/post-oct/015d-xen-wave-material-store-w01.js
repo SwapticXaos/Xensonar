@@ -5,7 +5,7 @@
  *   2. Cross-room Material Graph Links (`links`: materialId -> original sourceBlob + non-destructive recipeJson)
  *   3. Built-in reusable Material Recipe Library (`recipes`)
  * Pure logic with pluggable storage adapter (IndexedDB in browser, memory adapter in Node unit tests). */
-(function(root){'use strict';
+(function(/** @type {any} */ root){'use strict';
 
 const DB_NAME='xensonar-material-graph-v1';
 const DB_VERSION=1;
@@ -58,7 +58,7 @@ const pcmDigests=new WeakMap();
 const PCM_CHUNK_BYTES=1024*1024;
 const littleEndian=new Uint8Array(new Uint16Array([1]).buffer)[0]===1;
 
-async function sha256(bytes){
+async function sha256(/** @type {Uint8Array} */ bytes){
  const subtle=root.crypto?.subtle;
  if(!subtle)throw new Error('Secure audio fingerprint unavailable.');
  const hash=await subtle.digest('SHA-256',bytes);
@@ -91,8 +91,8 @@ function channelDigest(channel){
  return task;
 }
 
-async function computeClipKey({scope=null,sourceAssetId='',docName='Audio',sampleRate,frames,channels}={}){
- if(!Number.isInteger(sampleRate)||sampleRate<=0||!Number.isInteger(frames)||frames<=0||
+async function computeClipKey(/** @type {{ scope?: any; sourceAssetId?: string; docName?: string; sampleRate?: number; frames?: number; channels?: any }} */ {scope=null,sourceAssetId='',docName='Audio',sampleRate,frames,channels}={}){
+ if(!Number.isInteger(sampleRate)||/** @type {number} */ (sampleRate)<=0||!Number.isInteger(frames)||/** @type {number} */ (frames)<=0||
     !Array.isArray(channels)||channels.length<1||channels.some(ch=>!(ch instanceof Float32Array)||ch.length!==frames))return '';
  if(!root.crypto?.subtle)return '';
  const clipScope=scope??
@@ -135,7 +135,7 @@ function createIdbAdapter(){
   if(openTask)return openTask;
   openTask=Promise.resolve().then(()=>idbApi().open(DB_NAME,DB_VERSION,{
    idb:typeof indexedDB!=='undefined'?indexedDB:null,
-   onUpgrade:d=>{
+   onUpgrade:(/** @type {IDBDatabase} */ d)=>{
     for(const name of STORES){
      if(!d.objectStoreNames.contains(name))d.createObjectStore(name);
     }
@@ -252,7 +252,7 @@ function createStore(options={}){
   }
  }
 
- async function enforceLimit(store,bucketObj,maxCount,keyField,include=null){
+ async function enforceLimit(store,bucketObj,maxCount,keyField,/** @type {((key: any) => boolean) | null} */ include=null){
   const entries=Object.entries(bucketObj).filter(([key])=>!include||include(key));
   if(entries.length<=maxCount)return;
   entries.sort((a,b)=>(Number(a[1]?.updatedAt)||0)-(Number(b[1]?.updatedAt)||0));

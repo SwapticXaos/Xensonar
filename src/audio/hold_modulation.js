@@ -2,12 +2,12 @@
 // Latest-value preparation uses the existing original-kernel Worker factory.
 // No clock or note-on admission lives here. Existing taps own audio until swap.
 const __XenHoldMod=(()=>{
- const workers=new WeakMap(),pending=new Map();let serial=0;
+ const workers=/** @type {WeakMap<BaseAudioContext, import('../ts/live/holdGesture').HoldTimbreWorker>} */ (new WeakMap()),pending=/** @type {Map<string, import('../ts/live/holdGesture').HoldTimbreRequest>} */ (new Map());let serial=0;
  const now=()=>performance.now();
  /** @param {BaseAudioContext} ctx @param {any} init */
  async function prepare(ctx,init){
   if(typeof Worker==='undefined')return;
-  /** @type {any} */ let state;
+  /** @type {import('../ts/live/holdGesture').HoldTimbreWorker | undefined} */ let state;
   try{
    const abort=new AbortController();state={worker:null,busy:false,ready:false,abort,timer:null,nextAt:0};workers.set(ctx,state);
    state.worker=__entrophonCreateRenderWorker(abort.signal);
@@ -18,7 +18,7 @@ const __XenHoldMod=(()=>{
  }
  /** @param {BaseAudioContext} ctx */
  function ready(ctx){const st=workers.get(ctx);return !!(st?.worker&&!st.abort.signal.aborted&&ctx.state!=='closed')&&st.ready&&!st.busy;}
- /** @param {any} session @param {any[]} records @param {number[]} offsets @param {number} xNorm */
+ /** @param {import('../ts/live/holdGesture').HoldSession} session @param {Uint32Array[]} records @param {number[]} offsets @param {number | null} xNorm */
  function request(session,records,offsets,xNorm){
   if(!__XenHoldResident.isCurrent(session)||records.length>24||!records.length)return;
   if(records.some((r,i)=>offsets[i]+r[26]>session.ctx.sampleRate*12))return;
@@ -27,7 +27,7 @@ const __XenHoldMod=(()=>{
   pending.set(session.key,{session,records,offsets,revision:++serial,host:hosts[0],xNorm});
   session.desiredModRevision=serial;if(state?.ready)drain(session.ctx,state);
  }
- /** @param {BaseAudioContext} ctx @param {any} state */
+ /** @param {BaseAudioContext} ctx @param {import('../ts/live/holdGesture').HoldTimbreWorker} state */
  async function drain(ctx,state){
   if(state.busy||!state.ready||state.abort.signal.aborted)return;
   const entry=[...pending.entries()].find(([,v])=>v.session.ctx===ctx);if(!entry)return;
@@ -43,7 +43,7 @@ const __XenHoldMod=(()=>{
    // discarded every completed result while X kept moving; that starved the
    // initial live pair. At most one stale-but-forward tap per 96 ms is allowed.
    // Newer or already-committed revisions remain fenced by session epoch.
-   const stale=s.desiredModRevision>p.revision;
+   const stale=/** @type {number} */ (s.desiredModRevision)>p.revision;
    if(stale&&(!__XenAvalanche.dragging()||(s.lastAcceptedModAt!==undefined&&now()-s.lastAcceptedModAt<96)))return;
    s.lastAcceptedModAt=now();
    const tap=result.tap;tap.id=s.id;tap.epoch=p.host.epoch;
@@ -63,7 +63,7 @@ const __XenHoldMod=(()=>{
   __XenHoldResident.modulate(name,u*width,u);
   __XenNodalSurfaces.setHoldX?.(name,u);
  });
- /** @param {any} s */
+ /** @param {import('../ts/live/holdGesture').HoldSession} s */
  function activate(s){const p=s.pendingTimbre;if(!p||!s.armed||!__XenHoldResident.isCurrent(s)||p.tap.epoch!==p.host.epoch)return;delete s.pendingTimbre;p.host.node.port.postMessage({type:'HOLD_TIMBRE',id:s.id,epoch:p.host.epoch,revision:p.revision,tap:p.tap,xNorm:p.xNorm},p.tap.ch.map((/** @type {any} */ c)=>c.buf.buffer));}
  /** @param {BaseAudioContext} ctx */
  function dispose(ctx){const s=workers.get(ctx);if(s?.timer!==null)clearTimeout(s?.timer);s?.abort.abort();workers.delete(ctx);for(const [key,p] of pending)if(p.session.ctx===ctx)pending.delete(key);}

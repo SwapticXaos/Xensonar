@@ -117,7 +117,7 @@ function M6e({
                       children: [
                         u.jsx("div", {
                           className: "text-[11px] uppercase tracking-[0.2em] text-neutral-500",
-                          children: "Zukunft"
+                          children: "Future"
                         }),
                         u.jsx("div", {
                           className: "mt-2 text-neutral-100",
@@ -159,7 +159,7 @@ function M6e({
                     u.jsxs("div", {
                       className: "flex justify-between text-[11px] text-neutral-500",
                       children: [
-                        u.jsx("span", { children: "Anfang" }),
+                        u.jsx("span", { children: "Start" }),
                         u.jsxs("span", { children: [e.startSec.toFixed(2), "s"] }),
                         u.jsx("span", { children: "End" })
                       ]
@@ -507,7 +507,7 @@ function w6e({
                       children: [
                         u.jsx("span", { children: "soft / more gray values" }),
                         u.jsx("span", {
-                          children: e.hardContrast ? `Hart ${HE.toFixed(2)}` : e.contrast.toFixed(2)
+                          children: e.hardContrast ? `Hard ${HE.toFixed(2)}` : e.contrast.toFixed(2)
                         }),
                         u.jsx("span", { children: "hard / more silence" })
                       ]
@@ -622,7 +622,7 @@ function __F3564TransportTrim({ isPlaying, restartPreview }) {
           max,
           step,
           value: st[name],
-          onChange: (e) => __F3564Master.set(name, Number(e.currentTarget.value)),
+          onChange: (/** @type {Xen.FieldInput} */ e) => __F3564Master.set(name, Number(e.currentTarget.value)),
           onPointerUp: () => {
             if (name === "tuning" && isPlaying) restartPreview?.(true);
           },
@@ -667,7 +667,7 @@ function __F3564TransportTrim({ isPlaying, restartPreview }) {
     ]
   });
 }
-function R6e(e) {
+function R6e(/** @type {Xen.Props<'updateMaterialExport'>} */ e) {
   if (e.variant === "forge3") return __ForgeTransportRack(e);
   return u.jsxs(u.Fragment, {
     children: [
@@ -1247,7 +1247,7 @@ const C6e = P.forwardRef(function (
     St = P.useRef(Ct);
   St.current = Ct;
   const { getQuietWindowState: At } = s6e(__forgeVisible);
-  const retryPrewarm = P.useRef(null);
+  const retryPrewarm = P.useRef(/** @type {(() => void) | null} */ (null));
   P.useEffect(() => {
     if (t === "forge3" && !__forgeVisible) __f449DropPrepared();
   }, [t, __forgeVisible, __f449DropPrepared]);
@@ -1307,7 +1307,7 @@ const C6e = P.forwardRef(function (
                   phase: "start"
                 })
               ),
-              await new Promise((Yt) => window.requestAnimationFrame(() => Yt())),
+              await /** @type {Promise<void>} */ (new Promise((Yt) => window.requestAnimationFrame(() => Yt()))),
               await new Promise((Yt) => window.setTimeout(Yt, 0)));
             // A gesture or edit can arrive while the progress indicator is painting.
             if (!retryPrewarm.current || !an() || !Ce.isCurrentRequest(pt)) return;
@@ -1844,7 +1844,7 @@ function xi({
 const Jk = 0.05,
   Yb = 0.001,
   r0 = (e, t, n) => Math.max(t, Math.min(n, e)),
-  P6e = (e) => (e.sampleRate <= 0 ? 0 : e.monoSamples.length / e.sampleRate),
+  P6e = (/** @type {Xen.SourceAsset} */ e) => (e.sampleRate <= 0 ? 0 : e.monoSamples.length / e.sampleRate),
   O_ = (e, t) => {
     const n = Math.max(Jk, Math.min(Math.max(Jk, t), e.durationSec)),
       r = r0(e.startSec, 0, Math.max(0, t - n));
@@ -1852,9 +1852,13 @@ const Jk = 0.05,
   },
   __ = (e) => e.startSec + e.durationSec;
 class I6e {
+  /** @type {AudioContext | null} */
   ctx = null;
+  /** @type {AudioBufferSourceNode | null} */
   sourceNode = null;
+  /** @type {GainNode | null} */
   gainNode = null;
+  /** @type {any} */
   rawPreviewAsset = null;
   playing = !1;
   oneShot = !1;
@@ -1864,6 +1868,7 @@ class I6e {
   playbackInitialAbsoluteSec = 0;
   assetDurationSec = 0;
   _clkSmoothElapsed = 0;
+  /** @type {any} */
   _vclk = null;
   getContext() {
     if (!this.ctx || this.ctx.state === "closed") {
@@ -1911,21 +1916,21 @@ class I6e {
       this._clkSmoothElapsed = v;
       return v;
     }
-    const ctxNow = ctx.currentTime,
+    const ctxNow = /** @type {NonNullable<typeof ctx>} */ (ctx).currentTime,
       ctxElapsed = Math.max(0, ctxNow - this.playbackStartedAtCtxSec),
       perfNow = (Number.isFinite(rafMs) ? rafMs : performance.now()) * 0.001;
-    if (ctx.state !== "running") {
+    if (/** @type {NonNullable<typeof ctx>} */ (ctx).state !== "running") {
       this._clkLastPerf = perfNow;
       this._clkSmoothElapsed = ctxElapsed;
       this._clkRate = 1;
       return ctxElapsed;
     }
-    if (perfNow < this._clkStartPerf) {
+    if (perfNow < /** @type {number} */ (this._clkStartPerf)) {
       this._clkLastPerf = perfNow;
       this._clkSmoothElapsed = 0;
       return 0;
     }
-    const prev = Math.max(this._clkStartPerf, this._clkLastPerf),
+    const prev = Math.max(/** @type {number} */ (this._clkStartPerf), /** @type {number} */ (this._clkLastPerf)),
       dt = Math.max(0, Math.min(0.1, perfNow - prev));
     this._clkLastPerf = perfNow;
     let next = this._clkSmoothElapsed + dt * this._clkRate;
@@ -2192,11 +2197,11 @@ class I6e {
       sr = buf?.sampleRate || 0,
       lsSec =
         sr > 0
-          ? Math.max(0, Math.min(Math.max(0, buf.length - 1), Math.round(r.startSec * sr))) / sr
+          ? Math.max(0, Math.min(Math.max(0, /** @type {AudioBuffer} */ (buf).length - 1), Math.round(r.startSec * sr))) / sr
           : r.startSec,
       leSec =
         sr > 0
-          ? Math.max(Math.round(lsSec * sr) + 1, Math.min(buf.length, Math.round(a * sr))) / sr
+          ? Math.max(Math.round(lsSec * sr) + 1, Math.min(/** @type {AudioBuffer} */ (buf).length, Math.round(a * sr))) / sr
           : a,
       ldSec = Math.max(Yb, leSec - lsSec);
     ((this.sourceNode.loopStart = lsSec), (this.sourceNode.loopEnd = leSec));
@@ -2215,7 +2220,7 @@ class I6e {
     this.previewGeneration = (this.previewGeneration ?? 0) + 1;
     this.rawPreviewAsset = null;
     const __ctx = this.ctx,
-      __fadeStop = (nd, fd, sfd, gn) => {
+      __fadeStop = (nd, /** @type {GainNode | undefined} */ fd, /** @type {GainNode | undefined} */ sfd, /** @type {GainNode | null} */ gn) => {
         if (!nd || nd.__stopping) return;
         nd.__stopping = !0;
         try {
@@ -2307,7 +2312,7 @@ class I6e {
 } /* SEEK-JANK-01: every click into the Taktometer while looping restarts the raw loop (playLoop). It copied the WHOLE recording into a new AudioBuffer each time (hundreds of ms on a long
    file = the page stutters). The buffer of an asset is built once per audio context and reused; the samples of an asset object never change (an edit makes a new asset). */
 const __xenRawLoopBuffers = new WeakMap();
-function __xenRawLoopBuffer(ctx, t) {
+function __xenRawLoopBuffer(/** @type {BaseAudioContext} */ ctx, /** @type {Xen.SourceAsset} */ t) {
   const sk = t?.__specStateKey || "";
   const hit = __xenRawLoopBuffers.get(t);
   if (hit && hit.ctx === ctx && hit.len === t.monoSamples.length && hit.stateKey === sk)
@@ -2318,8 +2323,8 @@ function __xenRawLoopBuffer(ctx, t) {
     t.sampleRate
   );
   if (d.numberOfChannels === 2) {
-    d.copyToChannel(t.leftSamples, 0, 0);
-    d.copyToChannel(t.rightSamples, 1, 0);
+    d.copyToChannel(/** @type {Float32Array} */ (t.leftSamples), 0, 0);
+    d.copyToChannel(/** @type {Float32Array} */ (t.rightSamples), 1, 0);
   } else
     d.copyToChannel(
       t.monoSamples instanceof Float32Array ? t.monoSamples : Float32Array.from(t.monoSamples),
@@ -2332,12 +2337,12 @@ function __xenRawLoopBuffer(ctx, t) {
 /* LOOP-SEAM-04: cache repaired seam buffers (and clean-seam verdicts) per AudioBuffer + exact sample bounds [a, b] so repeat Taktometer seeks
    inside the same mask start directly on the clean loop buffer without a 120 ms post-start mid-playback swap. */
 const __xenSeamRegionCache = new WeakMap();
-function __xenSeamRegionGet(full, a, b) {
+function __xenSeamRegionGet(/** @type {AudioBuffer} */ full, a, b) {
   if (!full) return null;
   const m = __xenSeamRegionCache.get(full);
   return m ? m.get(a + ":" + b) || null : null;
 }
-function __xenSeamRegionSet(full, a, b, entry) {
+function __xenSeamRegionSet(/** @type {AudioBuffer} */ full, a, b, entry) {
   if (!full) return;
   let m = __xenSeamRegionCache.get(full);
   if (!m) {
@@ -2353,13 +2358,23 @@ function __xenSeamRegionSet(full, a, b, entry) {
    clicks is handed over, while it plays, to a repaired copy of just that loop (LOOP-SEAM-02: continuation blend, no fade); the hand-over is a
    25 ms crossfade of identical audio at the same position, inaudible. A mask change returns to the recording (live update as before), then the
    new loop is tested again. The recording itself is never changed. */
-(() => {
-  const P0 = I6e.prototype,
-    origPlay = P0.playLoop,
-    origLive = P0.updateLoopRangeLive,
-    origStop = P0.stop;
-  P0.playLoop = async function (t, n, r = 0) {
-    const ok = await origPlay.call(this, t, n, r);
+class SeamlessLoopPlayer extends I6e {
+  /** @type {AudioBuffer | null} the recording as it is */
+  __seamFull = null;
+  /** @type {any} */
+  __seamAsset = null;
+  /** @type {any} result of the last click test */
+  seamTest = null;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  __seamTimer = undefined;
+  /** @type {AudioBufferSourceNode | null} fading out after a hand-over */
+  __seamOldNode = null;
+  /** @type {GainNode | null} */
+  __seamOldFade = null;
+  /** @type {GainNode | null} */
+  __seamOldStopFade = null;
+  async playLoop(t, n, r = 0) {
+    const ok = await super.playLoop(t, n, r);
     if (ok !== false && this.playing && this.sourceNode) {
       this.__seamFull = this.__seamFull || this.sourceNode.buffer;
       this.__seamAsset = t;
@@ -2367,24 +2382,24 @@ function __xenSeamRegionSet(full, a, b, entry) {
         this.__seamSchedule(120);
     }
     return ok;
-  };
-  P0.updateLoopRangeLive = function (t) {
+  }
+  updateLoopRangeLive(t) {
     if (this.sourceNode?.__seamRegion) {
       const done = this.__seamSwapTo(null, t);
       if (done) this.__seamSchedule(260);
       return done;
     }
-    const ok = origLive.call(this, t);
+    const ok = super.updateLoopRangeLive(t);
     if (ok) this.__seamSchedule(260);
     return ok;
-  };
-  P0.stop = function () {
+  }
+  stop() {
     clearTimeout(this.__seamTimer);
     this.__seamFull = null;
     this.__seamAsset = null;
-    return origStop.call(this);
-  };
-  P0.__seamSchedule = function (ms) {
+    return super.stop();
+  }
+  __seamSchedule(ms) {
     clearTimeout(this.__seamTimer);
     this.__seamTimer = setTimeout(() => {
       try {
@@ -2393,8 +2408,8 @@ function __xenSeamRegionSet(full, a, b, entry) {
         console.warn("[xensonar][loop-seam]", e);
       }
     }, ms);
-  };
-  P0.__seamApply = function () {
+  }
+  __seamApply() {
     if (
       !this.playing ||
       !this.__seamFull ||
@@ -2442,8 +2457,8 @@ function __xenSeamRegionSet(full, a, b, entry) {
       window.dispatchEvent(
         new CustomEvent("xensonar:forge:loop-seam", { detail: { ...r.test, repaired: true } })
       );
-  };
-  P0.__seamSwapTo = function (region, range) {
+  }
+  __seamSwapTo(/** @type {AudioBuffer | null} */ region, range) {
     const ctx = this.ctx,
       old = this.sourceNode,
       full = this.__seamFull;
@@ -2473,7 +2488,7 @@ function __xenSeamRegionSet(full, a, b, entry) {
     let ls = this.playbackLoopStartSec,
       ld = this.playbackLoopDurationSec;
     if (!(ld > 0)) return false;
-    const regionLs = region && Number.isFinite(region.__seamStartSec) ? region.__seamStartSec : ls;
+    const regionLs = /** @type {number} */ (region && Number.isFinite(region.__seamStartSec) ? region.__seamStartSec : ls);
     const rate = old.playbackRate?.value || 1;
     const calcPos = (t) => {
       const el = Math.max(0, (t - this.playbackStartedAtCtxSec) * rate),
@@ -2573,8 +2588,8 @@ function __xenSeamRegionSet(full, a, b, entry) {
     this.playbackLoopDurationSec = ld;
     this.playbackInitialAbsoluteSec = pos;
     return true;
-  };
-  P0.refreshLoopAssetLive = function (newAsset, baseAsset) {
+  }
+  refreshLoopAssetLive(newAsset, /** @type {Xen.SourceAsset} */ baseAsset) {
     if (!this.playing || this.oneShot || !this.ctx || !this.sourceNode || !newAsset) return false;
     const cur = this.rawPreviewAsset;
     const sameOwner =
@@ -2592,10 +2607,10 @@ function __xenSeamRegionSet(full, a, b, entry) {
     const swapped = this.__seamSwapTo(null, null);
     if (swapped) this.__seamSchedule(180);
     return swapped;
-  };
-})();
+  }
+}
 if (typeof window !== "undefined") {
-  window.addEventListener("xensonar:spectral-preview-updated", (e) => {
+  window.addEventListener("xensonar:spectral-preview-updated", (/** @type {any} */ e) => {
     const d = e?.detail;
     if (d?.asset && typeof Id !== "undefined" && Id?.isPlaying?.())
       try {
@@ -2603,7 +2618,7 @@ if (typeof window !== "undefined") {
       } catch {}
   });
 }
-const Id = new I6e(),
+const Id = new SeamlessLoopPlayer(),
   ZK = new Map();
 globalThis.__XenRawPreviewPlaying = () =>
   Id.isPlaying(); /* Presets and database stamps are accessible from the same visible library. */

@@ -11,7 +11,7 @@ function p7e({ navigatorRef: e, hitRatios: t, viewport: n, onStartDrag: r, onRes
   return u.jsxs("div", {
     ref: e,
     className: "relative h-12 rounded border border-neutral-800 bg-neutral-950/90 select-none",
-    onMouseDown: (o) => {
+    onMouseDown: (/** @type {Xen.MouseInput} */ o) => {
       const i = o.target;
       (i.dataset.dragMode === "start" ||
         i.dataset.dragMode === "end" ||
@@ -61,17 +61,17 @@ function p7e({ navigatorRef: e, hitRatios: t, viewport: n, onStartDrag: r, onRes
     ]
   });
 }
-function h7e({ overviewRef: e, loopComposer: t, onJump: n, onStartDrag: r, onPlayAtStep: onPlay }) {
+function h7e(/** @type {Xen.Props<'loopComposer'>} */ { overviewRef: e, loopComposer: t, onJump: n, onStartDrag: r, onPlayAtStep: onPlay }) {
   const a = Math.max(1, Xa(t)),
     o = Math.max(1, Ra(t) - 1 || 1),
     i = Li(t),
     s = tD(t),
     clickRef = P.useRef(null),
     lastRightRef = P.useRef(0),
-    canvasRef = P.useRef(null),
+    canvasRef = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
     [canvasTick, setCanvasTick] = P.useState(0),
     playAtClientX = (clientX) => {
-      const el = e?.current;
+      const /** @type {HTMLElement} */ el = e?.current;
       if (!el || typeof onPlay !== "function") return;
       const rect = el.getBoundingClientRect(),
         ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
@@ -233,7 +233,7 @@ function h7e({ overviewRef: e, loopComposer: t, onJump: n, onStartDrag: r, onPla
     ]
   });
 }
-function f7e({
+function f7e(/** @type {Xen.Props<'loopComposer'>} */ {
   overviewRef: e,
   loopComposer: t,
   activeLoopPitchIndex: n,
@@ -805,10 +805,10 @@ function b7e({
     })
   });
 }
-function H$({
+function H$(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {
   selectedNote: e,
   onMutateLoopComposer: t,
-  title: n = "Lokaler Editor",
+  title: n = "Local Editor",
   description:
     r = "Pitch and volume have separate curves in this block. In the editor you switch only the view, not the stored line itself.",
   statusDescription:
@@ -848,7 +848,7 @@ function Dy(e, t = 0.05) {
       ? { startRatio: Math.max(0, 1 - n), endRatio: 1 }
       : { startRatio: o - i, endRatio: o + i };
 }
-function mP(e, t) {
+function mP(/** @type {HTMLElement} */ e, t) {
   if (!e) return 0;
   const n = e.getBoundingClientRect();
   return zp((t - n.left) / Math.max(1, n.width));
@@ -872,16 +872,16 @@ function M7e({
   onHandleDragStart: n,
   onMiddlePointerDown: r,
   minSpanRatio: a = 0.05,
-  statusLabel: o = "Wirkbereich",
+  statusLabel: o = "Range of Effect",
   className: i = "",
   children: s
 }) {
-  const l = P.useRef(null),
+  const l = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     c = Dy(e, a),
     d = Math.max(0, c.endRatio - c.startRatio) * 100,
-    p = P.useCallback((g) => `${o}: ${g === "start" ? "Anfang" : "End"} verschoben.`, [o]),
+    p = P.useCallback((g) => `${o}: ${g === "start" ? "Start" : "End"} moved.`, [o]),
     f = P.useCallback(
-      (g) => {
+      (/** @type {Xen.MouseInput} */ g) => {
         if (
           !r ||
           g.button !== 0 ||
@@ -896,7 +896,7 @@ function M7e({
       [r]
     ),
     b = P.useCallback(
-      (g) => (y) => {
+      (g) => (/** @type {Xen.MouseInput} */ y) => {
         if (y.button !== 0) return;
         const x = l.current;
         if (!x) return;
@@ -957,7 +957,7 @@ function M7e({
     ]
   });
 }
-function w7e(e, t) {
+function w7e(/** @type {Float32Array} */ e, t) {
   if (e.length === 0 || t <= 0) return new Float32Array(t);
   const n = new Float32Array(t);
   for (let r = 0; r < t; r += 1) {
@@ -1018,11 +1018,11 @@ async function C7e(e, t, n) {
   };
 }
 function k7e(e, t, n, r) {
-  const a = e.getContext("2d");
+  const /** @type {CanvasRenderingContext2D} */ a = e.getContext("2d");
   if (!a) return;
   const { width: o, height: i } = e;
   (a.clearRect(0, 0, o, i), (a.fillStyle = "#020617"), a.fillRect(0, 0, o, i));
-  const s = a.createLinearGradient(0, 0, o, 0);
+  const /** @type {CanvasGradient} */ s = a.createLinearGradient(0, 0, o, 0);
   (s.addColorStop(0, "rgba(34,211,238,0.24)"),
     s.addColorStop(1, "rgba(248,250,252,0.18)"),
     (a.fillStyle = s),
@@ -1066,12 +1066,12 @@ function k7e(e, t, n, r) {
     a.strokeRect(c + 0.5, 1.5, Math.max(1, p - 1), i - 3),
     (a.fillStyle = "rgba(233,213,255,0.9)"),
     (a.font = "11px sans-serif"),
-    a.fillText("Wirkbereich", Math.min(o - 80, c + 8), 14));
+    a.fillText("Range of Effect", Math.min(o - 80, c + 8), 14));
 }
 function P7e(e) {
   return Number.isFinite(e) ? Math.max(0, Math.min(1, e)) : 0;
 }
-function I7e({
+function I7e(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {
   transportProps: __mlTransportProps,
   composer: __mlComposer,
   sample: e,
@@ -1083,13 +1083,13 @@ function I7e({
   onMutateLoopComposer: i,
   onScrollToWorkspace: s
 }) {
-  const l = P.useRef(null),
+  const l = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
     [c, d] = P.useState(null),
     p = P.useMemo(() => Zr(t.localField), [t.localField]),
     [f, b] = P.useState(p.range),
     g = P.useRef(p.range),
     y = P.useRef(0),
-    x = P.useRef(null);
+    x = P.useRef(/** @type {number | null} */ (null));
   (P.useEffect(
     () => () => {
       (x.current != null && typeof cancelAnimationFrame < "u" && cancelAnimationFrame(x.current),
@@ -1233,7 +1233,7 @@ function I7e({
             (k("Mask preview discards the previous play snapshot ..."), R());
           },
           onMiddlePointerDown: (L) => I(L),
-          statusLabel: "Wirkbereich",
+          statusLabel: "Range of Effect",
           className: "rounded border border-fuchsia-900/30 bg-black",
           children: u.jsx("canvas", {
             ref: l,
@@ -1249,7 +1249,7 @@ function I7e({
           "mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] uppercase tracking-[0.14em] text-fuchsia-100/60",
         children: [
           u.jsxs("span", {
-            children: ["Wirkbereich ", (A * 100).toFixed(0), "–", (M * 100).toFixed(0), "%"]
+            children: ["Range of Effect ", (A * 100).toFixed(0), "–", (M * 100).toFixed(0), "%"]
           }),
           u.jsxs("span", { children: [v.toFixed(2), " s"] })
         ]
@@ -1301,7 +1301,7 @@ function I7e({
     ]
   });
 }
-function E7e({
+function E7e(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
   transportProps: __mlTransportProps,
   loopComposer: e,
   selectedLoopNote: t,
@@ -1320,7 +1320,7 @@ function E7e({
       !!t &&
       !!nodalFindInstrument(
         yW(
-          e.tracks.find((track) => track.id === t.trackId),
+            /** @type {Xen.ComposerTrack} */ (e.tracks.find((track) => track.id === t.trackId)),
           t
         ),
         e
@@ -1473,10 +1473,10 @@ function E7e({
                   children: [
                     u.jsx("div", {
                       className: "text-[11px] text-cyan-100",
-                      children: "Schnittkanten · Anti-Knack (pro Block)"
+                      children: "Cut edges · Anti-click (per block)"
                     }),
                     ...[
-                      ["Anfang", "edgeFadeInMs"],
+                      ["Start", "edgeFadeInMs"],
                       ["End", "edgeFadeOutMs"]
                     ].map(([label, key]) =>
                       u.jsxs(
@@ -1497,10 +1497,10 @@ function E7e({
                                       else note[key] = Number(val);
                                     }
                                   },
-                                  "Schnittkante " +
+                                  "Cut edge " +
                                     label +
                                     ": " +
-                                    (val === "auto" ? "Automatisch" : val + " ms")
+                                    (val === "auto" ? "Automatic" : val + " ms")
                                 );
                               },
                               className:

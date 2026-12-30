@@ -229,7 +229,7 @@ function __xenIdleGrads(ctx, h) {
     }
     return c;
 }
-function drawTrack(p) {
+function drawTrack(/** @type {{ ctx: CanvasRenderingContext2D; [own: string]: any }} */ p) {
     const { ctx, width: w, height: h, dpr, colors } = p;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -284,7 +284,7 @@ function drawTrack(p) {
 /* ------------------------------------------------------------------ */
 /*  BASELINE — a subtle horizontal right-to-left sweep (first 15s)     */
 /* ------------------------------------------------------------------ */
-function drawBaseline(p, mid, gc) {
+function drawBaseline(/** @type {{ ctx: CanvasRenderingContext2D; [own: string]: any }} */ p, mid, gc) {
     const { ctx, width: w, time, colors } = p;
     const sweep = 1 - ((Math.max(0, time) % 3.8) / 3.8);
     const x = sweep * w;
@@ -309,7 +309,7 @@ function drawBaseline(p, mid, gc) {
 /* ------------------------------------------------------------------ */
 /*  IDLE — the letters grow out of the flat line                       */
 /* ------------------------------------------------------------------ */
-function drawIdle(p, mid, halfH, gain, gc) {
+function drawIdle(/** @type {{ ctx: CanvasRenderingContext2D; [own: string]: any }} */ p, mid, halfH, gain, gc) {
     const { ctx, width: w, mask, colors, seed, time, cycleT, head } = p;
     const collapseStart = IDLE.sweep + IDLE.hold;
     const cp = clamp((cycleT - collapseStart) / IDLE.collapse);
@@ -419,7 +419,7 @@ function drawIdle(p, mid, halfH, gain, gc) {
 /* ------------------------------------------------------------------ */
 /*  AUDIO — real peaks                                                 */
 /* ------------------------------------------------------------------ */
-function drawAudio(p, mid, halfH, gain, gc) {
+function drawAudio(/** @type {{ ctx: CanvasRenderingContext2D; [own: string]: any }} */ p, mid, halfH, gain, gc) {
     const { ctx, width: w, peaks, colors } = p;
     if (!peaks)
         return;

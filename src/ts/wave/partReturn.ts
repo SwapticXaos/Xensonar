@@ -101,7 +101,7 @@ export interface SongPartRecord {
   readonly repeats?: number;
   readonly colorIndex?: number;
   readonly color?: string;
-  readonly occColor?: string;
+  readonly occColor?: string | null;
   readonly startSec: number;
   readonly endSec: number;
   readonly loopStartSec?: number;
@@ -113,7 +113,7 @@ export interface SongPartRecord {
   readonly bpm?: number | null;
   readonly ownMeter?: boolean;
   readonly edited?: boolean;
-  readonly dupGroup?: number;
+  readonly dupGroup?: number | string;
   readonly cuts?: readonly number[] | null;
   readonly subParts?: readonly SongSubPart[] | null;
 }
@@ -160,6 +160,7 @@ export type PartRelationAmbiguity =
   | 'missing-chroma'
   | 'missing-tonal'
   | 'borderline-similarity'
+  | 'ambiguous-transposition'
   | 'indirect-grouping'
   | 'non-12-edo-tonal-unmapped';
 
@@ -220,7 +221,7 @@ export interface SongPartReturnRelation {
   readonly identitySource: PartIdentitySource;
   readonly isReturn: boolean;
   readonly isExactDuplicate: boolean;
-  readonly dupGroup: number | null;
+  readonly dupGroup: number | string | null;
   readonly returnsFromId: string | null;
   readonly returnsFromIndex: number | null;
   readonly returnsFromTag: string | null;
@@ -357,7 +358,8 @@ export function describePartReturn(
   }
 
   if (link && reference && reference.id === link.to) {
-    if (link.confidence === 'open') ambiguities.push('indirect-grouping');
+    if (link.ambiguousTranspose) ambiguities.push('ambiguous-transposition');
+    else if (link.confidence === 'open') ambiguities.push('indirect-grouping');
     if (link.kind === 'variant') {
       if (link.transpose) changes.push('transposed');
       else if (link.changed.includes('timbre')) changes.push('sound');

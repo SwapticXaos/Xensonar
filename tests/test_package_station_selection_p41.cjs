@@ -6,21 +6,21 @@ const out=path.join(__dirname,'../test-results-p41');fs.mkdirSync(out,{recursive
 (async()=>{
  const browser=await pw.chromium.launch({executablePath:executable,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});try{
  const a=await go(browser),page=a.page;const pageErrors=[];page.on('pageerror',e=>pageErrors.push(e.message));
- await page.getByRole('button',{name:'Open Package Station',exact:true}).click();const panel=page.getByRole('complementary',{name:'Paketinhalt'});
+ await page.getByRole('button',{name:'Open Package Station',exact:true}).click();const panel=page.getByRole('complementary',{name:'Package Contents'});
  // EYE-03: the picker stays closed until its satellite on the download button is clicked
  await page.waitForTimeout(200);assert.equal(await panel.count(),0,'contents are hidden when the station opens');
  const satellite=page.getByRole('button',{name:'Choose package contents',exact:true});await satellite.click();await panel.waitFor();assert.equal(await satellite.getAttribute('aria-expanded'),'true');
  assert.equal(await panel.locator('[data-xen-package-category] input:checked').count(),28);const keyboardBox=panel.getByRole('checkbox',{name:'Samples & Uploads',exact:true});await keyboardBox.focus();await keyboardBox.press('Space');assert(!(await keyboardBox.isChecked()));await keyboardBox.press('Space');assert(await keyboardBox.isChecked());
- for(const group of ['Projekte & Arbeitsstände','Audio & Material','Instrumente & Vorlagen','Einstellungen & Sammlungen','Interne Sicherungen & Altbestände'])assert(await panel.getByRole('checkbox',{name:group+' auswählen',exact:true}).isChecked());
+ for(const group of ['Projects & Working States','Audio & Material','Instruments & Templates','Settings & Collections','Internal Backups & Older Data'])assert(await panel.getByRole('checkbox',{name:'Select '+group,exact:true}).isChecked());
  const positions=[];
  for(const width of [1440,720,390]){
   await page.setViewportSize({width,height:920});await page.waitForTimeout(150);const r=await panel.boundingBox();assert(r.x>=0&&r.x+r.width<=width+1,'panel stays within viewport at '+width);assert(r.y>=0&&r.y+r.height<=920);const button=await page.getByRole('button',{name:'Prepare Workspace Package',exact:true}).boundingBox();assert(r.x>=button.x+button.width||r.y>=button.y+button.height,'selection must not cover download at '+width);positions.push({viewportWidth:width,...r});await page.screenshot({path:path.join(out,'selection-'+width+'.png')});
  }
  await page.setViewportSize({width:1440,height:1000});
- await panel.getByRole('button',{name:'Alle Rubriken abwählen',exact:true}).click();assert.equal(await panel.locator('[data-xen-package-category] input:checked').count(),0);assert(await page.getByRole('button',{name:'Prepare Workspace Package',exact:true}).isDisabled());
- await panel.getByRole('button',{name:'Nur Audio & Material',exact:true}).click();assert.equal(await panel.locator('[data-xen-package-category] input:checked').count(),3);
- await panel.getByRole('button',{name:'Alles außer Samples & Uploads',exact:true}).click();assert.equal(await panel.locator('[data-xen-package-category] input:checked').count(),27);assert(!(await panel.getByRole('checkbox',{name:'Samples & Uploads',exact:true}).isChecked()));assert(await panel.getByRole('checkbox',{name:'Audio & Material auswählen',exact:true}).evaluate(el=>el.indeterminate));
- await panel.getByRole('button',{name:'Gesamte Auswahl invertieren',exact:true}).click();assert.equal(await panel.locator('[data-xen-package-category] input:checked').count(),1);assert(await panel.getByRole('checkbox',{name:'Samples & Uploads',exact:true}).isChecked());
+ await panel.getByRole('button',{name:'Deselect all categories',exact:true}).click();assert.equal(await panel.locator('[data-xen-package-category] input:checked').count(),0);assert(await page.getByRole('button',{name:'Prepare Workspace Package',exact:true}).isDisabled());
+ await panel.getByRole('button',{name:'Only Audio & Material',exact:true}).click();assert.equal(await panel.locator('[data-xen-package-category] input:checked').count(),3);
+ await panel.getByRole('button',{name:'Everything except Samples & Uploads',exact:true}).click();assert.equal(await panel.locator('[data-xen-package-category] input:checked').count(),27);assert(!(await panel.getByRole('checkbox',{name:'Samples & Uploads',exact:true}).isChecked()));assert(await panel.getByRole('checkbox',{name:'Select Audio & Material',exact:true}).evaluate(el=>el.indeterminate));
+ await panel.getByRole('button',{name:'Invert the whole selection',exact:true}).click();assert.equal(await panel.locator('[data-xen-package-category] input:checked').count(),1);assert(await panel.getByRole('checkbox',{name:'Samples & Uploads',exact:true}).isChecked());
  await page.getByRole('button',{name:'Open Package Station',exact:true}).click();assert.equal(await panel.count(),0);await page.getByRole('button',{name:'Open Package Station',exact:true}).click();assert.equal(await panel.count(),0,'reopened station starts with the picker closed');await satellite.click();assert.equal(await panel.locator('[data-xen-package-category] input:checked').count(),1);
  // Populate actual namespaces; an orphan and an unrelated sample must not be read.
  await page.evaluate(async()=>{
@@ -39,7 +39,7 @@ const out=path.join(__dirname,'../test-results-p41');fs.mkdirSync(out,{recursive
   localStorage.setItem('xensonar.p41.unselected-setting','source-setting');
   const original=IDBObjectStore.prototype.get;IDBObjectStore.prototype.get=function(key){if(key==='asset:orphan'||key==='sample-unused'||(key==='asset:used'&&this.transaction.db.name==='xensonar-spectral-forge-experiment-state'))throw Error('Unselected audio was read');return original.call(this,key)};
  });
- await panel.getByRole('button',{name:'Nur Donor-Bibliothek',exact:true}).click();
+ await panel.getByRole('button',{name:'Only Donor Library',exact:true}).click();
  await page.getByRole('button',{name:'Prepare Workspace Package',exact:true}).click();const save=page.getByRole('link',{name:'Save Now',exact:true});await save.waitFor({timeout:90000});const [dl]=await Promise.all([page.waitForEvent('download'),save.click()]);const file=path.join(out,'donors-only.xenpack');await dl.saveAs(file);assert(fs.statSync(file).size<100000,'unselected large audio is excluded');
  // Native selected-category restore: preserve unrelated target rows and settings.
  const b=await go(browser);await b.page.evaluate(async()=>{

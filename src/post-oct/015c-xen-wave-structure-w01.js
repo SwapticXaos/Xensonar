@@ -40,7 +40,7 @@
       return f;
     }
 
-    function fftInPlace(re, im, N, inverse) {
+    function fftInPlace(/** @type {Float64Array} */ re, /** @type {Float64Array} */ im, N, inverse) {
       const api = fftApi();
       if (re.length === N && im.length === N) {
         api.fft(re, im, !!inverse, true);
@@ -59,7 +59,7 @@
       return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
     }
 
-    function resampleChannel(ch, fromSr, toSr) {
+    function resampleChannel(/** @type {Float32Array} */ ch, fromSr, toSr) {
       if (!fromSr || !toSr || Math.abs(fromSr - toSr) < 0.5) return ch;
       const ratio = fromSr / toSr;
       const outLen = Math.max(1, Math.round(ch.length / ratio));
@@ -83,7 +83,7 @@
       return out;
     }
 
-    function normalizeChannels(channels, srcSr, targetSr) {
+    function normalizeChannels(/** @type {Float32Array[]} */ channels, srcSr, targetSr) {
       const list = Array.isArray(channels) ? channels.filter(Boolean) : [];
       if (!list.length) return [new Float32Array(0)];
       return list.slice(0, 2).map((ch) => {
@@ -117,7 +117,7 @@
       return Float64Array.from(dedup);
     }
 
-    function nearestFreq(hz, sortedHz) {
+    function nearestFreq(hz, /** @type {Float64Array} */ sortedHz) {
       if (!sortedHz || !sortedHz.length) return hz;
       let lo = 0;
       let hi = sortedHz.length - 1;
@@ -135,7 +135,7 @@
     }
 
     /* ---------- Fast small-array median ---------- */
-    function medianOf(buf, len) {
+    function medianOf(/** @type {Float64Array} */ buf, len) {
       // Insertion sort on tiny scratch buffer (len <= 11)
       for (let i = 1; i < len; i++) {
         const v = buf[i];
@@ -159,6 +159,7 @@
       const maxHz = Math.min(16000, sr * 0.46);
       const span = Math.log(maxHz / minHz);
       const binToBand = new Float32Array(K);
+      /** @type {number[][]} */
       const bandBins = Array.from({ length: NUM_FORMANT }, () => []);
       for (let k = 1; k < K; k++) {
         const hz = k * binHz;
@@ -178,7 +179,7 @@
       return { binToBand, bandBins, minHz, maxHz, span };
     }
 
-    function analyseSTFT(channels, sr, N, H) {
+    function analyseSTFT(/** @type {Float32Array[]} */ channels, sr, N, H) {
       const C = channels.length;
       const len = channels[0].length;
       const K = (N >> 1) + 1;
@@ -229,8 +230,8 @@
             const rr = 0.5 * (zi + vi);
             const ri = -0.5 * (zr - vr);
             const mr = Math.hypot(rr, ri);
-            mR[k] = mr;
-            pR[k] = Math.atan2(ri, rr);
+            /** @type {Float32Array} */ (mR)[k] = mr;
+            /** @type {Float32Array} */ (pR)[k] = Math.atan2(ri, rr);
             rM[k] = Math.sqrt(0.5 * (ml * ml + mr * mr));
           } else {
             rM[k] = ml;
@@ -239,8 +240,8 @@
         magL[m] = mL;
         phL[m] = pL;
         if (x1) {
-          magR[m] = mR;
-          phR[m] = pR;
+          /** @type {any[]} */ (magR)[m] = mR;
+          /** @type {any[]} */ (phR)[m] = pR;
         }
         refMag[m] = rM;
       }
@@ -556,7 +557,7 @@
     }
 
     /* ---------- Mode 1 Pre-Stage: Groove & Slice Re-Choreograph ---------- */
-    function reChoreographSlices(targetChs, structA, structB, sr, fit, structureAmt, harmonyAmt, gridHz) {
+    function reChoreographSlices(/** @type {Float32Array[]} */ targetChs, structA, structB, sr, fit, structureAmt, harmonyAmt, /** @type {Float64Array | null} */ gridHz) {
       const C = targetChs.length;
       const lenA = targetChs[0].length;
       const lenB = structB.len;
@@ -761,14 +762,14 @@
 
     // All coordinates are fractions of the exact mask, including partial
     // bars. Keep line positions separate from the per-bar edit indices.
-    function structureTiming({start,end,meta,grid,snap,choice='auto',steps='auto',shortest=end-start}){
+    function structureTiming({start,end,meta,grid,snap,choice='auto',/** @type {number | string} */ steps='auto',shortest=end-start}){
       const duration=end-start;
       const tracked=choice==='auto'&&(snap==='beat'||(snap==='bar'&&grid?.mixed))&&grid?.segments?.length>=2;
       const manual=Number(choice)>0;
       const free=choice==='free'||choice==='auto'&&(!tracked&&(snap==='off'||!(meta?.bars>0)));
       const counts=Math.max(1,Math.round(Number(tracked?grid.segmentsPerBar:meta?.guideSegments||meta?.beatsPerBar)||1));
       const autoSteps=steps==='auto';
-      if(autoSteps)steps=manual?16:counts*(counts<=4?4:counts<=8?2:1);
+      if(autoSteps)steps=/** @type {any} */ (manual?16:counts*(counts<=4?4:counts<=8?2:1));
       const bars=[0],ticks=[0],labels=[],edges=[0],starts=[];
       const epsilon=Math.max(1e-6,1/(8000*shortest));
       const inside=x=>x>epsilon&&x<1-epsilon;
@@ -816,7 +817,7 @@
         const partial=Math.abs(fraction-1)>.0001;
         const amount=Math.round(fraction*width*100)/100;
         labels.push(free?'Free':partial?amount+' ct':'B'+(i+1));
-        const count=free?Math.max(1,Math.round(duration/.12)):Math.max(1,Math.round(density*fraction));
+        const count=free?Math.max(1,Math.round(duration/.12)):Math.max(1,Math.round(/** @type {number} */ (density)*fraction));
         const parts=Math.min(count,Math.max(1,Math.floor(limit*(b-a))),Math.max(1,Math.min(Math.round(b*budget)-(edges.length-1),budget-(edges.length-1)-(bars.length-i-2))));
         const firstBeat=tracked?beatAt(a):0;
         for(let j=1;j<parts;j++){
@@ -826,7 +827,7 @@
             const k=Math.max(0,Math.min(times.length-2,Math.floor(p)));
             x=(lerp(times[k],times[k+1],p-k)-start)/duration;
           }
-          if(x-edges.at(-1)>=.022/shortest&&b-x>=.022/shortest)edges.push(x);
+          if(x-/** @type {number} */ (edges.at(-1))>=.022/shortest&&b-x>=.022/shortest)edges.push(x);
         }
         edges.push(b);
       }
@@ -936,6 +937,7 @@
        cuts.push(Math.round(pos));
       }
       cuts.push(n);
+      /** @type {import('../ts/wave/waveStructure').RhythmStep[]} */
       const steps=[];
       let maximum=0;
       for(let i=0;i<cells;i++){
@@ -952,7 +954,7 @@
        steps.push({a,b,level,note,bright,attack:front/(power+1e-14)});
        maximum=Math.max(maximum,level);
       }
-      const active=steps.filter(s=>s.level>maximum*.018);
+      const active=/** @type {import('../ts/wave/waveStructure').GroupedStep[]} */ (steps.filter(s=>s.level>maximum*.018));
       if(!active.length)throw Error('Could not find active steps.');
       for(const key of ['note','bright']){
        const list=active.filter(s=>key!=='note'||s.note);
@@ -970,7 +972,7 @@
       // An analysis subdivision need not be a new musical event.
       // Preserve breaths, fresh attacks, and sustained changes of pitch.
       for(let i=0;i<steps.length;i++){
-       const s=steps[i],prev=steps[i-1];
+       const s=/** @type {import('../ts/wave/waveStructure').RhythmStep} */ (steps[i]),prev=steps[i-1];
        s.index=i;s.stop=s.b;
        const j=Math.round(s.a/hop);
        const onset=Math.max(rise[j-1]||0,rise[j]||0,rise[j+1]||0,rise[j+2]||0);
@@ -990,7 +992,7 @@
      for(let i=0;i<cells;i++){
       if(starts&&i===starts[group+1])group++;
       const mode=barModes[starts?group:Math.floor(i*barModes.length/cells)]||defaultMode;
-      const s=from.steps[i],a=at(i),b=i===cells-1?length:at(i+1);
+      const s=/** @type {import('../ts/wave/waveStructure').GroupedStep} */ (from.steps[i]),a=at(i),b=i===cells-1?length:at(i+1);
       const entry={a,b,guideStart:s.a,guideEnd:s.b,mode,level:s.level,index:-1,repeats:1,reverse:false};
       plan.push(entry);
       if(s.rest)continue;
@@ -1006,10 +1008,10 @@
       }
       // A repeated source gesture recalls the same target slice, even in a
       // different bar. Relative pitch keeps the target's own tuning vocabulary.
-      const distance=t=>Math.abs(s.level-t.level)*.65+Math.abs(s.attack-t.attack)*.65+
+      const distance=(/** @type {import('../ts/wave/waveStructure').GroupedStep} */ t)=>Math.abs(s.level-t.level)*.65+Math.abs(s.attack-t.attack)*.65+
        Math.abs(s.brightRank-t.brightRank)*.8+Math.abs(s.noteRank-t.noteRank)*1.3+
        (Boolean(s.note)!==Boolean(t.note) ? .35 : 0);
-      const motif=mode==='mosaic'&&motifs.find(m=>distance(m.s)<.14);
+      const motif=/** @type {any} */ (mode==='mosaic'&&motifs.find(m=>distance(m.s)<.14));
       let pick=motif?.pick;
       if(!pick){
        let best=Infinity;
@@ -1175,13 +1177,13 @@
 
     // Track performance independently of the bar grid. Power is linked
     // across channels, pitch is measured on the louder channel per frame.
-    function performanceFrames(channels,sr,trackPitch){
+    function performanceFrames(/** @type {Float32Array[]} */ channels,sr,trackPitch){
       const n=channels[0].length,hop=Math.round(.01*sr),frames=[];
       const stride=Math.max(1,Math.floor(sr/6000)),rate=sr/stride;
       const span=Math.round(.05*rate),buf=new Float64Array(span);
       const corr=new Float64Array(Math.ceil(rate/52)+2);
       let total=0;
-      function fundamental(x,mid){
+      function fundamental(/** @type {Float32Array} */ x,mid){
         const start=clamp(mid-Math.floor(span/2)*stride,0,n-span*stride);
         if(n<span*stride)return 0;
         let mean=0;
@@ -1243,17 +1245,17 @@
       const n=target[0].length,C=target.length;
       const copy=normalizeChannels(blueprint,opts.blueprintSampleRate||sr,sr);
       const guide=opts.swap?target:copy;
-      const base=ex.original?{channels:opts.swap?target.map((_,c)=>{
+      const base=/** @type {{ channels: Float32Array[]; stats: { plan?: any; [figure: string]: any } }} */ (ex.original?{channels:opts.swap?target.map((_,c)=>{
         const x=copy[Math.min(c,copy.length-1)];
         const y=new Float32Array(n);
         for(let i=0;i<n;i++)y[i]=x[i%x.length];
         return y;
-      }):target,stats:{}}:renderBase(target,copy,sr,{...opts,blueprintSampleRate:sr,mix:1,edgeBlend:false},p=>progress?.(.64*p));
+      }):target,stats:{}}:renderBase(target,copy,sr,{...opts,blueprintSampleRate:sr,mix:1,edgeBlend:false},p=>progress?.(.64*p)));
       const x=base.channels,output=x.map(()=>new Float32Array(n));
       const g=performanceFrames(guide,sr,melody||bends),t=performanceFrames(x,sr,melody||bends);
       // A robust local pitch centre separates vibrato and small scoops
       // from the notes themselves. Discard neighbours beyond a semitone.
-      if(bends)g.frames.forEach((f,i)=>{
+      if(bends)g.frames.forEach((/** @type {any} */ f,i)=>{
         if(!f.hz)return;
         const near=[];
         for(let j=Math.max(0,i-12);j<=Math.min(i+12,g.frames.length-1);j++){
@@ -1279,7 +1281,7 @@
           at=lerp(s.guideStart,s.guideEnd,rev?1-p+k:p-k);
         }else if(!opts.swap&&(!opts.fit||opts.fit==='stretch'))at*=guide[0].length/n;
         if(opts.fit==='tile')at%=guide[0].length;
-        const b=g.frames[Math.min(g.frames.length-1,Math.max(0,Math.round(at/g.hop)))];
+        const b=/** @type {any} */ (g.frames[Math.min(g.frames.length-1,Math.max(0,Math.round(at/g.hop)))]);
         const active=at<guide[0].length&&g.rms>1e-7;
         const contour=active?b.level/g.rms:0;
         // Transfer relative dynamics without matching recording gain.
@@ -1341,7 +1343,7 @@
 
     // One arrangement, one spectral pass, one final mix against the untouched
     // selection. The spectral layer can enter and leave at individual bars.
-    function renderBase(targetChannels, blueprintChannels, sr, opts = {}, onProgress = null) {
+    function renderBase(targetChannels, /** @type {Float32Array[]} */ blueprintChannels, sr, opts = {}, /** @type {((progress: any) => void) | null} */ onProgress = null) {
       const route = opts.route || 'spectral';
       if (!['arrange','spectral','hybrid'].includes(route)) throw Error('Unknown processing path.');
       const mix = clamp(opts.mix ?? 1, 0, 1);
@@ -1400,7 +1402,7 @@
       }};
     }
 
-    function renderSpectral(targetChannels, blueprintChannels, sr, opts = {}, onProgress = null) {
+    function renderSpectral(targetChannels, /** @type {Float32Array[]} */ blueprintChannels, sr, opts = {}, /** @type {((...progress: any[]) => void) | null} */ onProgress = null) {
       const mode = ['groove', 'skeleton', 'cross', 'alchemist', 'shatter', 'mirror'].includes(opts.mode)
         ? opts.mode
         : 'groove';
@@ -1572,13 +1574,13 @@
 
         const mAL = stftA.magL[m];
         const pAL = stftA.phL[m];
-        const mAR = C > 1 ? stftA.magR[m] : mAL;
-        const pAR = C > 1 ? stftA.phR[m] : pAL;
+        const mAR = C > 1 ? /** @type {NonNullable<typeof stftA.magR>} */ (stftA.magR)[m] : mAL;
+        const pAR = C > 1 ? /** @type {NonNullable<typeof stftA.phR>} */ (stftA.phR)[m] : pAL;
         const tonA = structA.tonal[m];
 
         const mBL = stftB.magL[bm0];
         const pBL = stftB.phL[bm0];
-        const mBR = stftB.C > 1 ? stftB.magR[bm0] : mBL;
+        const mBR = stftB.C > 1 ? /** @type {NonNullable<typeof stftB.magR>} */ (stftB.magR)[bm0] : mBL;
         const tonB = structB.tonal[bm0];
         const refB = stftB.refMag[bm0];
 
@@ -2108,7 +2110,7 @@
   }
 
   const api = createWaveStructure();
-  global.__XenWaveStructureDSP = Object.freeze({
+  /** @type {any} */ (global).__XenWaveStructureDSP = Object.freeze({
     ...api,
     factory: createWaveStructure,
     workerSource() {

@@ -1,6 +1,13 @@
 // @ts-check
 /* Shared AudioWorklet module registration and one-shot abortable Blob Worker runner.
    Pure lifecycle infrastructure: never alters DSP code, audio graphs, or presets. */
+const __xenRuntimeTelemetry = {
+ workletLoadFailures: 0,
+ /** @type {string|null} */ lastWorkletError: null,
+ workerLoadFailures: 0,
+ /** @type {string|null} */ lastWorkerError: null,
+};
+
 /** @param {BaseAudioContext} ctx @param {string} code @param {{preferDataOnFile?:boolean}} [opts] */
 async function __xenAddWorkletModule(ctx,code,{preferDataOnFile=true}={}){
  let error=null;
@@ -14,6 +21,8 @@ async function __xenAddWorkletModule(ctx,code,{preferDataOnFile=true}={}){
   }catch(cause){error=cause}
   finally{if(mode==='blob'&&url)URL.revokeObjectURL(url)}
  }
+ __xenRuntimeTelemetry.workletLoadFailures+=1;
+ __xenRuntimeTelemetry.lastWorkletError=error instanceof Error?error.message:String(error??'AudioWorklet module could not be loaded.');
  throw error??Error('AudioWorklet module could not be loaded.');
 }
 
@@ -21,7 +30,7 @@ async function __xenAddWorkletModule(ctx,code,{preferDataOnFile=true}={}){
 function __xenRunBlobWorker({code,payload,transfer=[],signal,timeoutMs=240000,timeoutMessage='Background job timed out.',errorMessage='Background worker failed.',onProgress,name}){
  return new Promise((resolve,reject)=>{
   if(signal?.aborted){reject(new DOMException('Aborted','AbortError'));return}
-  /** @type {Worker|null} */ let worker=null;
+  let /** @type {Worker | null} */ worker=null;
   /** @type {string|null} */ let url=null;
   /** @type {(()=>void)|null} */ let disposeWorker=null;
   /** @type {ReturnType<typeof setTimeout>|null} */ let timer=null;
@@ -49,17 +58,26 @@ function __xenRunBlobWorker({code,payload,transfer=[],signal,timeoutMs=240000,ti
     url=URL.createObjectURL(new Blob([fullCode],{type:'text/javascript'}));
     worker=name?new Worker(url,{name}):new Worker(url);
    }
-   worker.onmessage=({data})=>{
+   /** @type {Worker} */ (worker).onmessage=({data})=>{
     if(!data)return;
     if(data.error)done(Error(data.error));
     else if(data.result!==undefined)done(null,data.result);
     else if(Number.isFinite(data.progress)&&typeof onProgress==='function')onProgress(data.progress);
    };
-   worker.onerror=event=>done(Error(event?.message||errorMessage));
+   /** @type {Worker} */ (worker).onerror=event=>{
+    const msg=event?.message||errorMessage;
+    __xenRuntimeTelemetry.workerLoadFailures+=1;
+    __xenRuntimeTelemetry.lastWorkerError=String(msg);
+    done(Error(msg));
+   };
    signal?.addEventListener('abort',abort,{once:true});
    if(Number.isFinite(timeoutMs)&&timeoutMs>0)timer=setTimeout(()=>done(Error(timeoutMessage)),timeoutMs);
-   worker.postMessage(payload,transfer);
-  }catch(error){done(error)}
+   /** @type {Worker} */ (worker).postMessage(payload,transfer);
+  }catch(error){
+   __xenRuntimeTelemetry.workerLoadFailures+=1;
+   __xenRuntimeTelemetry.lastWorkerError=error instanceof Error?error.message:String(error);
+   done(error);
+  }
  });
 }
 
@@ -664,6 +682,20 @@ globalThis.__xenSafeWriteStorage=__xenSafeWriteStorage;
 if(__xenCoreContracts)globalThis.__XenContracts=__xenCoreContracts;
 /* The main bundle is a module, so its top-level names are not globals. The room boundaries read the shadow ledger here. */
 if(typeof __XenTs_units!=='undefined')/** @type {any} */ (globalThis).__XenTs_units=__XenTs_units;
+/** @type {any} */
+let __xenDefaultCapabilities = null;
+function __xenGetCapabilities() {
+  if (__xenDefaultCapabilities) return __xenDefaultCapabilities;
+  const capMod = typeof __XenTs_capabilityRegistry !== 'undefined' ? __XenTs_capabilityRegistry : null;
+  if (capMod && typeof capMod.createDefaultCapabilityRegistry === 'function') {
+    __xenDefaultCapabilities = capMod.createDefaultCapabilityRegistry({
+      readRuntimeProbe: () => capMod.collectAmbientRuntimeProbe(__xenRuntimeTelemetry),
+      getRoomBus: () => __xenRoomBus,
+    });
+  }
+  return __xenDefaultCapabilities;
+}
+
 globalThis.__XenRuntimeHygiene = Object.freeze({
   addWorkletModule: __xenAddWorkletModule,
   runBlobWorker: __xenRunBlobWorker,
@@ -679,6 +711,14 @@ globalThis.__XenRuntimeHygiene = Object.freeze({
   audioSafety: __xenAudioSafety,
   contracts: __xenCoreContracts,
   boundaryShadow: () => globalThis.__XenTs_units?.snapshotBoundaryShadow() ?? null,
+  capabilities: __xenGetCapabilities,
+  environmentReport: () => {
+    const reg = __xenGetCapabilities();
+    if (!reg) return null;
+    const res = reg.invoke('runtime.probeEnvironment');
+    return res && res.ok ? res.value : null;
+  },
+  runtimeTelemetry: () => Object.freeze({ ...__xenRuntimeTelemetry }),
   focusArbitrator: __xenFocusArbitrator,
   audioContextRegistry: __xenAudioContextRegistry,
 });

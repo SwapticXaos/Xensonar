@@ -1,6 +1,7 @@
 /* WAVE-TS-02: Compile-time contract registry for all Wave Editor (W01) and
    Spectral Paint global subsystem boundaries. Zero runtime bytes in index.html.
-   Every interface mirrors the live runtime exports in src/post-oct/015*.js. */
+   Every interface mirrors the live runtime exports in src/post-oct/015*.js.
+   `node tools/typecheck_app.cjs` compares them with every call; positions and frames may be plain numbers there. */
 
 import type {
   AudioSeconds,
@@ -27,54 +28,156 @@ import type {
 // Layer 1: Core PCM & Document Engine (__XenWaveCoreW01)
 // ============================================================================
 
+/** Samples of the document, `end` not included. */
 export interface WaveSelection {
-  readonly start: SampleIndex;
-  readonly end: SampleIndex;
+  start: number;
+  end: number;
 }
 
-export interface WaveViewport {
-  readonly start: SampleIndex;
-  readonly end: SampleIndex;
+export type WaveViewport = WaveSelection;
+
+/** State of a document next to its audio, kept on both sides of an undo step. */
+export interface WaveHistoryMark {
+  frames: number;
+  selection: WaveSelection;
+  viewport: WaveViewport;
+  markers: number[];
+  channelCount: number;
 }
 
-export interface WaveDocument extends WaveDocumentSummary {
-  readonly revision: number;
-  readonly selection: WaveSelection;
-  readonly viewport: WaveViewport;
-  readonly history?: { readonly undo: readonly unknown[]; readonly redo: readonly unknown[] };
+/** Audio one step replaced in one channel. `segments` when it is only parts of the channel. */
+export interface WavePatch {
+  channel: number;
+  before?: Float32Array | null;
+  after?: Float32Array | null;
+  segments?: any[];
 }
 
+/** One undo step. It keeps ONE side of the audio (`stored`); the other one is in the document at that moment. */
+export interface WaveHistoryEntry {
+  label: string;
+  before: WaveHistoryMark;
+  after: WaveHistoryMark;
+  patches: WavePatch[];
+  start?: number;
+  remove?: number;
+  insert?: number;
+  stored?: 'before' | 'after';
+  sparse?: boolean;
+  permutation?: boolean;
+  gain?: any;
+  beforeStateId?: string;
+  afterStateId?: string;
+  [detail: string]: any;
+}
+
+export interface WaveHistory {
+  past: WaveHistoryEntry[];
+  future: WaveHistoryEntry[];
+  bytes: number;
+  maxBytes: number;
+  maxSteps: number;
+  /** Steps lost to the limits. */
+  dropped: number;
+  lastWarning?: string | null;
+}
+
+/** The open audio. Every edit returns a NEW document with `revision` + 1; the samples in `channels` are read-only by contract. */
+export interface WaveDocument {
+  id: string;
+  label: string;
+  /** Name of a saved project, when there is one. */
+  name?: string;
+  sampleRate: number;
+  /** One or two arrays of `frames` samples. */
+  channels: Float32Array[];
+  frames: number;
+  revision: number;
+  /** Changes with the audio only, comes back with undo. */
+  audioStateId?: string;
+  original: { channels: Float32Array[]; sampleRate: number };
+  selection: WaveSelection;
+  viewport: WaveViewport;
+  markers: number[];
+  history: WaveHistory;
+  lastOperation: string | null;
+  restoreWarning?: string;
+}
+
+/** Audio cut out of a document. */
+export interface WaveClipboard {
+  version?: string;
+  channels: Float32Array[];
+  sampleRate: number;
+  frames: number;
+  sourceDocumentId?: string;
+}
+
+/** Result of `loudness`. Values are -Infinity for silence; `shortTermMax` is null below 3 s. */
 export interface WaveLoudnessReport {
-  readonly integratedLufs: Decibels;
-  readonly truePeakDbtp: Decibels;
-  readonly samplePeakDb: Decibels;
-  readonly rmsDb: Decibels;
+  readonly frames: number;
+  readonly duration: number;
+  readonly integrated: number;
+  readonly momentaryMax: number;
+  readonly shortTermMax: number | null;
+  readonly range: number;
+  readonly samplePeak: number;
+  readonly samplePeakDb: number;
+  readonly truePeak: number;
+  readonly truePeakDb: number;
+  readonly correlation: number | null;
+  readonly gated: boolean;
+}
+
+/** What WAV export reads. A full document fits as well. */
+export interface WavePcmSource {
+  readonly channels: readonly Float32Array[];
+  readonly sampleRate: number;
+  readonly frames: number;
+  readonly selection?: { readonly start: number; readonly end: number };
+}
+
+export interface WaveWavOptions {
+  readonly format?: 'pcm16' | 'pcm24' | 'float32';
+  readonly dither?: boolean;
+  readonly range?: { readonly start: number; readonly end: number };
+}
+
+/** A finished render. It is refused when id or revision no longer match the document. */
+export interface WaveRenderResult {
+  readonly documentId: string;
+  readonly revision: number;
+  readonly channels: readonly Float32Array[];
+  readonly [field: string]: any;
 }
 
 export interface WaveCoreApi {
   readonly version: string;
   readonly operationTypes: readonly string[];
-  create(source: Record<string, unknown>): WaveDocument;
-  createDocument(source: Record<string, unknown>): WaveDocument;
-  edit(doc: WaveDocument, operation: Record<string, unknown>): WaveDocument;
-  applyEdit(doc: WaveDocument, operation: Record<string, unknown>): WaveDocument;
+  create(source: Record<string, any>, options?: Record<string, any>): WaveDocument;
+  createDocument(source: Record<string, any>, options?: Record<string, any>): WaveDocument;
+  edit(doc: WaveDocument, operation: Record<string, any>): WaveDocument;
+  applyEdit(doc: WaveDocument, operation: Record<string, any>): WaveDocument;
   undo(doc: WaveDocument): WaveDocument;
   redo(doc: WaveDocument): WaveDocument;
-  setSelection(doc: WaveDocument, start: SampleIndex, end: SampleIndex): WaveDocument;
-  setViewport(doc: WaveDocument, start: SampleIndex, end: SampleIndex): WaveDocument;
-  materialize(doc: WaveDocument, priorSource?: unknown): { readonly source: Record<string, unknown> };
-  encodeWav(channels: readonly Float32Array[], sampleRate: SampleRateHz, options?: Record<string, unknown>): ArrayBuffer;
-  exportWav(doc: WaveDocument, options?: Record<string, unknown>): Blob;
-  commitRender(
-    doc: WaveDocument,
-    channels: readonly Float32Array[],
-    range: WaveSelection,
-    options?: Record<string, unknown>
-  ): WaveDocument;
-  loudness(channels: readonly Float32Array[], sampleRate: SampleRateHz): WaveLoudnessReport;
-  zeroCrossing(channel: Float32Array, index: SampleIndex, radius?: SampleCount): SampleIndex;
+  limitHistory(doc: WaveDocument, steps: number): WaveDocument;
+  setSelection(doc: WaveDocument, start: number | WaveSelection, end?: number): WaveDocument;
+  setViewport(doc: WaveDocument, start: number | WaveSelection, end?: number): WaveDocument;
+  /** The document as a recording of Import Audio again; the mask is put where it lies now. */
+  materialize(doc: WaveDocument, priorSource?: unknown): import('../forge/materialIntake').EditedSource & { readonly [field: string]: any };
+  encodeWav(source: WavePcmSource, options?: WaveWavOptions): ArrayBuffer;
+  exportWav(source: WavePcmSource, options?: WaveWavOptions): Blob;
+  commitRender(doc: WaveDocument, result: WaveRenderResult, options?: Record<string, any>): WaveDocument;
+  loudness(
+    channels: Float32Array | readonly Float32Array[],
+    sampleRate: SampleRateHz | number,
+    range?: { readonly start: number; readonly end: number } | null
+  ): WaveLoudnessReport;
+  zeroCrossing(channels: Float32Array | readonly Float32Array[], at: SampleIndex | number, radius?: SampleCount | number): number;
   encodeProject(doc: WaveDocument): ArrayBuffer;
-  decodeProject(buffer: ArrayBuffer): WaveDocument;
+  decodeProject(input: ArrayBuffer): WaveDocument;
+  /** Further exports that have no contract yet. */
+  readonly [name: string]: any;
 }
 
 // ============================================================================
@@ -174,8 +277,14 @@ export interface WaveDspCapabilities {
 export interface WaveDspApi {
   readonly version: string;
   readonly capabilities: WaveDspCapabilities;
-  getRegistry(): Record<string, unknown>;
-  render(request: Record<string, unknown>): Promise<Record<string, unknown>>;
+  getRegistry(): Record<string, any>;
+  readonly registry?: Record<string, any>;
+  /** Choices of a node parameter that depend on the other parameters. */
+  graphOptions(type: string, key: string): any;
+  render(
+    request: Record<string, any>,
+    options?: { signal?: AbortSignal; onProgress?: (progress: any) => void; [option: string]: any }
+  ): Promise<WaveRenderResult>;
   cancel(jobId: string): void;
   cancelDocument(docId: string): void;
   dispose(): void;
@@ -192,46 +301,65 @@ export interface WaveStretchResult {
 // Layer 3 & 4: Spectrogram, Spectral Paint, Layers, Graph & Material Store
 // ============================================================================
 
+/** One array per channel for every field: `gain`, `dy`, `dx` always, others when a tool first needs them. */
 export interface SpectralPaintLayerFields {
-  readonly gain: Float32Array;
-  readonly morphX: Float32Array;
-  readonly morphY: Float32Array;
-  readonly [fieldName: string]: Float32Array | undefined;
+  gain: Float32Array[];
+  dy: Float32Array[];
+  dx: Float32Array[];
+  [fieldName: string]: Float32Array[];
 }
 
 export interface SpectralPaintLayer {
-  readonly id: string;
-  readonly name: string;
-  readonly visible: boolean;
-  readonly solo: boolean;
-  readonly muted?: boolean;
-  readonly opacity: NormalizedUnit | number;
-  readonly blendMode: string;
-  readonly color: string;
-  readonly offsetCols?: GridColumnIndex | number;
-  readonly offsetRows?: GridRowIndex | number;
-  readonly fields: SpectralPaintLayerFields;
+  id: string;
+  name: string;
+  color: string;
+  visible: boolean;
+  solo: boolean;
+  locked: boolean;
+  opacity: NormalizedUnit | number;
+  blendMode: string;
+  offsetCols: GridColumnIndex | number;
+  offsetRows: GridRowIndex | number;
+  fields: SpectralPaintLayerFields;
+  rev: number;
+  strokeCount: number;
+}
+
+export interface SpectralPaintLayerSpec extends Partial<Omit<SpectralPaintLayer, 'fields' | 'rev'>> {
+  colorIndex?: number;
+  frames?: number;
+  C?: number;
+  fields?: SpectralPaintLayerFields | null;
+  rows?: number;
 }
 
 export interface SpectralLayersApi {
   readonly ROWS: number;
-  readonly BLEND_MODES: readonly string[];
-  createEmptyFields(cols: number): SpectralPaintLayerFields;
-  createLayer(cols: number, opts?: Record<string, unknown>): SpectralPaintLayer;
-  duplicateLayer(layer: SpectralPaintLayer): SpectralPaintLayer;
+  readonly BLEND_MODES: readonly (readonly string[])[];
+  createEmptyFields(frames: number, channelCount: number, rows?: number): SpectralPaintLayerFields;
+  createLayer(spec: SpectralPaintLayerSpec): SpectralPaintLayer;
+  duplicateLayer(
+    layer: SpectralPaintLayer,
+    options?: { id?: string; name?: string; color?: string; colorIndex?: number }
+  ): SpectralPaintLayer;
   effectiveLayers(layers: readonly SpectralPaintLayer[]): SpectralPaintLayer[];
   compositeLayers(
     layers: readonly SpectralPaintLayer[],
-    cols: number,
-    out?: SpectralPaintLayerFields
+    frames: number,
+    channelCount: number,
+    defaults?: Readonly<Record<string, any>>,
+    options?: { rows?: number }
   ): SpectralPaintLayerFields;
+  /** Refreshes only the columns c0..c1 of `dst`. */
   compositeLayersColumns(
     layers: readonly SpectralPaintLayer[],
-    cols: number,
-    colStart: GridColumnIndex | number,
-    colEnd: GridColumnIndex | number,
-    out?: SpectralPaintLayerFields
-  ): SpectralPaintLayerFields;
+    frames: number,
+    channelCount: number,
+    defaults: Readonly<Record<string, any>> | undefined,
+    options: { rows?: number; c0: number; c1: number; dst: SpectralPaintLayerFields }
+  ): any;
+  /** Further exports that have no contract yet. */
+  readonly [name: string]: any;
 }
 
 export interface MaterialGraphDirtySpan {
@@ -239,19 +367,37 @@ export interface MaterialGraphDirtySpan {
   readonly endCol: GridColumnIndex | number;
 }
 
+export interface MaterialClipDraft {
+  clipKey: string;
+  recipeJson: string;
+  [field: string]: any;
+}
+
 export interface MaterialStoreApi {
-  computeClipKey(clip: unknown): string;
-  quickAudioFingerprint(channels: readonly Float32Array[], sampleRate: SampleRateHz | number): string;
-  saveClipDraft(key: string, payload: unknown): Promise<void>;
-  loadClipDraft(key: string): Promise<unknown>;
-  loadVerifiedClipDraft(key: string, expectedFingerprint: string): Promise<unknown>;
-  deleteClipDraft(key: string): Promise<void>;
-  hasClipDraftSync(key: string): boolean;
-  saveRecipe(recipe: Record<string, unknown>): Promise<unknown>;
-  loadRecipe(id: string): Promise<unknown>;
-  deleteRecipe(id: string): Promise<void>;
-  listRecipes(): Promise<unknown[]>;
-  subscribe(listener: () => void): () => void;
+  /** Digest of the audio itself: `clip:v2:<sha-256>`. */
+  computeClipKey(clip: {
+    scope?: unknown;
+    sourceAssetId?: string;
+    docName?: string;
+    sampleRate?: number;
+    frames?: number;
+    channels?: readonly Float32Array[];
+  }): Promise<any>;
+  quickAudioFingerprint(channels: readonly Float32Array[]): string;
+  /** Null when key or recipe are missing. */
+  saveClipDraft(entry: MaterialClipDraft): Promise<MaterialClipDraft | null>;
+  loadClipDraft(clipKey: string): Promise<MaterialClipDraft | null>;
+  /** Null for keys that are not a digest of the audio. */
+  loadVerifiedClipDraft(clipKey: string): Promise<MaterialClipDraft | null>;
+  deleteClipDraft(clipKey: string): Promise<boolean>;
+  hasClipDraftSync(clipKey: string): boolean;
+  saveRecipe(recipe: Record<string, any>): Promise<any>;
+  loadRecipe(id: string): Promise<any>;
+  deleteRecipe(id: string): Promise<boolean>;
+  listRecipes(): Promise<any[]>;
+  subscribe(listener: (...event: any[]) => void): () => void;
+  /** Further exports that have no contract yet. */
+  readonly [name: string]: any;
 }
 
 export interface WaveContractsRuntimeApi {

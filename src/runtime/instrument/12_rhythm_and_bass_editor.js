@@ -56,7 +56,7 @@ function mle({
   const v = rasterPreview(f, A),
     w = l > 1 && c > 1 && l !== c,
     R = rasterClockModeLabel(r),
-    k = b ? "Durchgehend — Sync" : g ? `${l}:${c} · muted` : `${l}:${c} · ${p}/${c} active`,
+    k = b ? "Continuous — Sync" : g ? `${l}:${c} · muted` : `${l}:${c} · ${p}/${c} active`,
     I = `${describeRaster(f)} · Mute pattern: the figure runs across the full Root Follow cycle while the segment pattern silences parts. Compressed: the figure is condensed into each active segment.`,
     E = (N) => {
       const W = readStepCount(N);
@@ -389,7 +389,7 @@ function ple(e) {
     ]
   });
 }
-function hle(e) {
+function hle(/** @type {Xen.Props<'rootFollowGranularSettings'>} */ e) {
   const t = pT(e.rootFollowGranularSettings);
   return u.jsxs("div", {
     className: "space-y-3",
@@ -426,7 +426,26 @@ function hle(e) {
     ]
   });
 }
-function fle(e) {
+/* SECOND-POINTER-01 (experiment): the artificial curve that stands in for a second player or a sensor */
+function SecondPointerSwitch() {
+  const mode = P.useSyncExternalStore(__XenSecondPointer.subscribe, __XenSecondPointer.mode);
+  return u.jsxs("label", {
+    className: "flex items-center gap-2 cursor-pointer text-xs text-violet-200",
+    title:
+      "The loop follows a slow curve instead of the mouse and keeps playing when the mouse leaves the playing field. Mouse and keys stay free for you.",
+    children: [
+      u.jsx("input", {
+        type: "checkbox",
+        "aria-label": "Second pointer",
+        checked: mode !== "off",
+        onChange: (event) =>
+          event.target.checked ? __XenSecondPointer.drift(true) : __XenSecondPointer.release()
+      }),
+      "Second pointer · slow drift (experiment)"
+    ]
+  });
+}
+function fle(/** @type {Xen.Props<'rootFollowGranularSettings'>} */ e) {
   const t = BG(e.rootFollowLoopTimeMode),
     n = pT(e.rootFollowGranularSettings),
     r = `${Jx(e.rootFollowGranularSettings)} · ${Zx(e.rootFollowGranularSettings.powerMode)} · ${e.rootFollowGranularSettings.windowMs}/${e.rootFollowGranularSettings.stepMs} ms`,
@@ -471,6 +490,7 @@ function fle(e) {
           "Root Follow Loop Active"
         ]
       }),
+      /* SECOND-POINTER-01 */ u.jsx(SecondPointerSwitch, {}),
       u.jsxs("div", {
         className: "grid gap-2",
         children: [
@@ -630,11 +650,11 @@ function gle({
     [Xe, it] = P.useState(!1),
     [Ze, st] = P.useState(!1),
     ht = Jr(d, c),
-    ft = P.useRef(null),
+    ft = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
     Ot = P.useRef(null),
     un = P.useRef(null),
     Xt = P.useRef(!1),
-    hn = P.useRef(null);
+    hn = P.useRef(/** @type {{ x: number; y: number; } | null} */ (null));
   (P.useEffect(() => {
     if (!!(k || E || Xe || Ze || Je)) {
       (Xt.current || (hn.current = { x: window.scrollX, y: window.scrollY }),
@@ -646,7 +666,7 @@ function gle({
     }
     if (!Xt.current) return;
     ((Xt.current = !1),
-      document.activeElement?.blur?.(),
+      /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.(),
       window.requestAnimationFrame(() => {
         const Mt = bse(),
           Fe = hn.current;
@@ -873,7 +893,7 @@ function gle({
             onAudioUploadAndCutFile: se,
             uploadTone: "material",
             sendToRootFollowDisabled: L,
-            sendToRootFollowLabel: L ? "Already in Root Follow Loop" : "an Root Follow Loop senden",
+            sendToRootFollowLabel: L ? "Already in Root Follow Loop" : "send to Root Follow Loop",
             onDeleteEntry: Ye,
             onDragStart: Ve,
             onDragOver: tt,
@@ -1046,7 +1066,7 @@ function vle(e, t, n) {
   );
 }
 function Ale(e, t, n) {
-  const r = fT(e, t, n);
+  const r = /** @type {any} */ (fT(e, t, n));
   return (
     (e === 32 ? [5, 13, 21, 29] : [5, 13]).forEach((i) => {
       gu(r, i, 0, 0.34 + t * 0.15, 0.16, { ghost: !0 });
@@ -1080,6 +1100,7 @@ function Mle(e, t, n) {
         (e[a].accent = clampUnit(e[a].accent + 0.08)));
     }
 }
+/** One bar of PsyBass. @returns {import('../../ts/live/rhythmScheduler').PsyBassPattern} */
 function OG(e) {
   const t = ble(e.seed ^ (e.barIndex * 2246822519)),
     n = yle(e.descriptors, e.styleMorph, t),
@@ -1198,7 +1219,7 @@ const Cle = (e, t) => {
           (1 - e.recurrence) * 0.18 +
           (n === "fractured" ? 0.18 : 0)
       ),
-      i = new Array(Qy).fill(null).map(() => ({ active: !1, ratio: 1, octave: -1, accent: 0.6 }));
+      /** @type {any[]} */ i = new Array(Qy).fill(null).map(() => ({ active: !1, ratio: 1, octave: -1, accent: 0.6 }));
     (n === "braided" ? [0, 2, 4, 6, 8, 10, 12, 14] : [0, 3, 6, 8, 10, 12, 14]).forEach((l, c) => {
       const d = c === 0 ? 1 : a - (l % 4 === 2 ? 0.08 : 0);
       if (t() <= d) {
@@ -1236,6 +1257,7 @@ const Cle = (e, t) => {
       i
     );
   };
+/** One bar of the Rhythm Forge, drums and bass. @param {import('../../ts/live/rhythmScheduler').ForgePatternRequest} e @returns {import('../../ts/live/rhythmScheduler').ForgeRhythmPattern} */
 function gT(e) {
   const { barIndex: t, descriptors: n, flavor: r } = e,
     a = wle(e.seed ^ (t * 2654435761)),
@@ -1760,7 +1782,7 @@ function Kle(e, t, n = Date.now()) {
   return Pr({
     ...e,
     id: Do("bass-clip", "workcopy", r),
-    name: `${e.name} Arbeitskopie`,
+    name: `${e.name} working copy`,
     events: e.events.map((a, o) => ({
       ...a,
       id: Do("workcopy", r, o),
@@ -1943,7 +1965,7 @@ function nce(e, t = {}) {
   return Pr({
     ...n,
     id: Do("bass-clip", "workcopy", "random", r.toString(36)),
-    name: `${n.name.replace(/ · Zufall \d+$/, "")} · Zufall ${String(r >>> 0).slice(-4)}`,
+    name: `${n.name.replace(/ · (?:Random|Zufall) \d+$/, "")} · Random ${String(r >>> 0).slice(-4)}`,
     events: g,
     generatorMeta: { ...n.generatorMeta, kind: "manual", seed: r, style: o, presetId: "randomized" }
   });
@@ -2073,9 +2095,9 @@ function cce({
   onRedo
 }) {
   const c = Ule(e),
-    d = P.useRef(null),
-    playheadRef = P.useRef(null),
-    liveDotRef = P.useRef(null),
+    d = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
+    playheadRef = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
+    liveDotRef = P.useRef(/** @type {HTMLSpanElement | null} */ (null)),
     dragRef = P.useRef(null),
     latestRef = P.useRef(null);
   const [laneMode, setLaneMode] = P.useState("velocity");
@@ -2083,12 +2105,13 @@ function cce({
   const [qStrength, setQStrength] = P.useState(1);
   const [marquee, setMarquee] = P.useState(null);
   const selectedSet = P.useMemo(() => {
+    /** @type {Set<string>} */
     const out = new Set(selIds || []);
     if (n && !out.size) out.add(n);
     return out;
   }, [selIds, n]);
   const widthRef = P.useRef(0),
-    domListsRef = P.useRef({ blocks: [], bars: [] });
+    domListsRef = P.useRef({ blocks: /** @type {any[]} */ ([]), bars: /** @type {any[]} */ ([]) });
   const refreshBassPlayheadDom = P.useCallback(() => {
     const cv = d.current;
     if (!cv) {
@@ -2282,7 +2305,7 @@ function cce({
     I = [0.25, 0.5, 1, 16 / 15, 9 / 8, 6 / 5, 5 / 4, 4 / 3, 3 / 2, 7 / 4, 2, 3, 4].filter(
       (_) => _ >= M * 0.74 && _ <= v * 1.34
     ),
-    __labC = [null],
+    /** @type {any[]} */ __labC = [null],
     __lab = () =>
       (__labC[0] ??= (() => {
         const keep = [];
@@ -2399,7 +2422,7 @@ function cce({
     } catch {}
   };
   P.useEffect(() => {
-    const endDrag = (ev) => {
+    const endDrag = (/** @type {Xen.AnyInput} */ ev) => {
       const drag = dragRef.current;
       if (!drag) return;
       if (
@@ -2422,7 +2445,7 @@ function cce({
         cur?.setSelIds?.(new Set([drag.id]));
       }
     };
-    const onMove = (ev) => {
+    const onMove = (/** @type {Xen.PointerInput} */ ev) => {
       const drag = dragRef.current;
       if (!drag) return;
       if (drag.pointerId !== void 0 && ev.pointerId !== void 0 && ev.pointerId !== drag.pointerId)

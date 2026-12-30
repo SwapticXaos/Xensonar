@@ -5,18 +5,18 @@
  */
  buildStampGroup(){
   const g=$('div',{class:'xwe-paint-seg xwe-paint-stamp',role:'group','aria-label':'Stamp','data-xwe-stamp-group':'true'});
-  this.stampSelect=$('select',{class:'xwe-paint-select','aria-label':'Stamp','data-xwe-stamp-select':'true',title:'Stamp from the Spectral Forge library, the Atlas 2026 or your own captures'});
+  /** @type {HTMLSelectElement} */ this.stampSelect=$('select',{class:'xwe-paint-select','aria-label':'Stamp','data-xwe-stamp-select':'true',title:'Stamp from the Spectral Forge library, the Atlas 2026 or your own captures'});
   this.stampSelect.addEventListener('change',()=>{this.selectStamp(this.stampSelect.value);this.stampSelect.blur()});
   const btn=(text,title,fn,attr)=>$('button',{type:'button',title,class:'xwe-stamp-xf-ctl',[attr||'data-xwe-stamp-act']:attr?'true':text,onclick:fn},text);
-  this.captureBtn=$('button',{type:'button',title:'Capture (or right-click canvas to clear) — drag a rectangle over the spectrum: it becomes the stamp (Alt: cut it out as well)','aria-pressed':'false','data-xwe-stamp-capture':'true',onclick:()=>{if(this.stampPhase==='selecting'&&!this.stampCut){this.setStampPhase('stamping')}else{this.stampCut=false;this.setStampPhase('selecting')}}},'Capture');
-  this.cutBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl',title:'Cut out — drag a rectangle to capture AND cut it out of the audio with Soft edges, ready to stamp elsewhere (same as Alt + Capture)','aria-pressed':'false','data-xwe-stamp-cut':'true',onclick:()=>{if(this.stampPhase==='selecting'&&this.stampCut){this.stampCut=false;this.setStampPhase('stamping')}else{this.stampCut=true;this.setStampPhase('selecting')}}},'Cut');
-  this.stampPerspBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl xwe-stamp-persp-btn','data-xwe-stamp-perspective':'true','aria-haspopup':'dialog','aria-expanded':'false',title:'Perspective & Curvature Warp — drag A/B/C/D corners, mirror shape, bend AB/CD & AC/BD arches, curve skew and attractor',onclick:()=>this.toggleStampPerspective()});
+  /** @type {HTMLButtonElement} */ this.captureBtn=$('button',{type:'button',title:'Capture (or right-click canvas to clear) — drag a rectangle over the spectrum: it becomes the stamp (Alt: cut it out as well)','aria-pressed':'false','data-xwe-stamp-capture':'true',onclick:()=>{if(this.stampPhase==='selecting'&&!this.stampCut){this.setStampPhase('stamping')}else{this.stampCut=false;this.setStampPhase('selecting')}}},'Capture');
+  /** @type {HTMLButtonElement} */ this.cutBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl',title:'Cut out — drag a rectangle to capture AND cut it out of the audio with Soft edges, ready to stamp elsewhere (same as Alt + Capture)','aria-pressed':'false','data-xwe-stamp-cut':'true',onclick:()=>{if(this.stampPhase==='selecting'&&this.stampCut){this.stampCut=false;this.setStampPhase('stamping')}else{this.stampCut=true;this.setStampPhase('selecting')}}},'Cut');
+  /** @type {HTMLButtonElement} */ this.stampPerspBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl xwe-stamp-persp-btn','data-xwe-stamp-perspective':'true','aria-haspopup':'dialog','aria-expanded':'false',title:'Perspective & Curvature Warp — drag A/B/C/D corners, mirror shape, bend AB/CD & AC/BD arches, curve skew and attractor',onclick:()=>this.toggleStampPerspective()});
   this.stampPerspBtn.innerHTML='<svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><path d="M4.2 3.2 L13.8 4.4 L16 14.8 L2 13.6 Z" fill="rgba(56,189,248,.16)" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M3.1 8.4 Q9 6.7 14.9 9.6 M9 3.8 Q10.4 9 9 14.2" fill="none" stroke="currentColor" stroke-width="1" opacity=".78"/><circle cx="4.2" cy="3.2" r="1.4" fill="#67e8f9"/><circle cx="13.8" cy="4.4" r="1.4" fill="#67e8f9"/><circle cx="2" cy="13.6" r="1.4" fill="#c084fc"/><circle cx="16" cy="14.8" r="1.4" fill="#c084fc"/></svg><span>Perspective</span>';
-  this.stampScratchBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl xwe-stamp-scratch-btn','data-xwe-stamp-to-scratch':'true',title:'Edit unwarped stamp motif in the Audio Scratchpad — soft-erase edges, morph, paint, or apply FX, then bring it back as a stamp (keeps Perspective warp separate)',onclick:()=>this.sendStampToScratchpad()});
+  /** @type {HTMLButtonElement} */ this.stampScratchBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl xwe-stamp-scratch-btn','data-xwe-stamp-to-scratch':'true',title:'Edit unwarped stamp motif in the Audio Scratchpad — soft-erase edges, morph, paint, or apply FX, then bring it back as a stamp (keeps Perspective warp separate)',onclick:()=>this.sendStampToScratchpad()});
   this.stampScratchBtn.innerHTML='<svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><rect x="2.2" y="3" width="13.6" height="12" rx="2.2" fill="rgba(192,132,252,.14)" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 11.2 L7.2 7.5 L10 10.2 L12.2 6.8 L13.8 9" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="13.4" cy="12.2" r="1.6" fill="#67e8f9"/></svg><span>Scratchpad</span>';
-  this.timbreDnaBtn=$('button',{type:'button',class:'xwe-timbre-only-ctl','data-xwe-timbre-dna':'true','aria-pressed':'false',title:'Use the active Donor (from Extract Timbre or Donor Library) as the overtone source for Timbre Pen',onclick:()=>{if(!this.donors.get(this.donorSlot)){this.notice('No Donor loaded yet — extract one with Extract Timbre (Shift+U) or pick one in Donor Brush (U).',3400);return}this.timbreUseDonor=!this.isTimbreUsingDonor();this.syncStamp()}},'From Donor');
-  this.timbreSourceReadout=$('span',{class:'xwe-paint-value xwe-paint-stamp-xf xwe-timbre-only-ctl','data-xwe-timbre-src':'true'});
-  this.stampReadout=$('span',{class:'xwe-paint-value xwe-paint-stamp-xf xwe-stamp-xf-ctl','data-xwe-stamp-xf':'true'});
+  /** @type {HTMLButtonElement} */ this.timbreDnaBtn=$('button',{type:'button',class:'xwe-timbre-only-ctl','data-xwe-timbre-dna':'true','aria-pressed':'false',title:'Use the active Donor (from Extract Timbre or Donor Library) as the overtone source for Timbre Pen',onclick:()=>{if(!this.donors.get(this.donorSlot)){this.notice('No Donor loaded yet — extract one with Extract Timbre (Shift+U) or pick one in Donor Brush (U).',3400);return}this.timbreUseDonor=!this.isTimbreUsingDonor();this.syncStamp()}},'From Donor');
+  /** @type {HTMLSpanElement} */ this.timbreSourceReadout=$('span',{class:'xwe-paint-value xwe-paint-stamp-xf xwe-timbre-only-ctl','data-xwe-timbre-src':'true'});
+  /** @type {HTMLSpanElement} */ this.stampReadout=$('span',{class:'xwe-paint-value xwe-paint-stamp-xf xwe-stamp-xf-ctl','data-xwe-stamp-xf':'true'});
   g.append(this.timbreDnaBtn,this.stampSelect,this.captureBtn,this.cutBtn,
    btn('⇋','Mirror stamp motif horizontally (time · keeps Perspective shape)',()=>{this.stampXf.fx*=-1;this.syncStamp()}),btn('⇵','Mirror stamp motif vertically (frequency · keeps Perspective shape)',()=>{this.stampXf.fy*=-1;this.syncStamp()}),
    btn('↺','Rotate left · Q',()=>this.rotateStamp(-1)),btn('↻','Rotate right · E',()=>this.rotateStamp(1)),
@@ -166,7 +166,7 @@
 
   const stage=$('div',{class:'xwe-persp-stage'});
   const cv=$('canvas',{class:'xwe-persp-canvas',width:256,height:208,'data-xwe-persp-canvas':'true','aria-label':'Interactive Perspective quad A B C D and Attractor'});
-  this._perspCanvas=cv;
+  /** @type {HTMLCanvasElement | null} */ this._perspCanvas=cv;
   this._perspHover=null;
   const caption=$('div',{class:'xwe-persp-caption'},'Drag A–D corners (Shift: symmetric) · Drag ◎ attractor · Double-click handle to reset');
   stage.append(cv,caption);
@@ -174,7 +174,7 @@
   const PAD=34;
   const toCanvas=(x,y,W,H)=>[PAD+x*(W-PAD*2),PAD+y*(H-PAD*2)];
   const fromCanvas=(px,py,W,H)=>[(px-PAD)/Math.max(1,W-PAD*2),(py-PAD)/Math.max(1,H-PAD*2)];
-  const hitTarget=(e)=>{
+  const hitTarget=(/** @type {Xen.ClientPoint} */ e)=>{
    const rect=cv.getBoundingClientRect();
    const W=rect.width||256,H=rect.height||208;
    const mx=e.clientX-rect.left,my=e.clientY-rect.top;
@@ -204,7 +204,7 @@
    if(hit==='attr'){this.setStampWarp({attrX:.5,attrY:.5,attrPull:0});return}
    if(WARP_CORNERS.includes(hit))this.setStampWarp({[hit]:{...def[hit]}});
   });
-  cv.addEventListener('pointerdown',e=>{
+  cv.addEventListener('pointerdown',(/** @type {Xen.PointerInput} */ e)=>{
    if(e.button!==0)return;
    const {hit}=hitTarget(e);
    if(!hit)return;
@@ -221,7 +221,7 @@
    const symPair={A:'B',B:'A',C:'D',D:'C'};
    let dragRaf=0,pendingPatch=null;
    const flush=()=>{dragRaf=0;if(pendingPatch){const p=pendingPatch;pendingPatch=null;this.setStampWarp(p,{save:false})}};
-   const move=ev=>{
+   const move=(/** @type {Xen.PointerInput} */ ev)=>{
     if(ev.pointerId!==pid)return;
     const [nx,ny]=fromCanvas(ev.clientX-dragRect.left,ev.clientY-dragRect.top,W,H);
     if(hit==='attr'){
@@ -276,7 +276,7 @@
    inp.addEventListener('change',()=>this.savePrefs());
    inp.addEventListener('dblclick',()=>this.setStampWarp({[key]:0}));
    top.append(lbl,val);row.append(top,inp);slidersBox.append(row);
-   this._perspSliders[key]={inp,val};
+   /** @type {NonNullable<typeof this._perspSliders>} */ (this._perspSliders)[key]={inp,val};
   };
   makeSlider('bendH','AB ↔ CD Arch','Bends the top (A–B) and bottom (C–D) edges vertically (pitch arch over time)');
   makeSlider('bendV','AC ↔ BD Bow','Bends the left (A–C) and right (B–D) edges horizontally (time bow across pitch)');
@@ -297,7 +297,7 @@
    if(this._perspDragging)return;
    if(!pop.contains(e.target)&&!this.stampPerspBtn?.contains(e.target))this.closeStampPerspective();
   };
-  this._perspPopKey=e=>{
+  this._perspPopKey=(/** @type {Xen.KeyInput} */ e)=>{
    if(e.key==='Escape'){e.preventDefault();this.closeStampPerspective();this.stampPerspBtn?.focus?.()}
   };
   document.addEventListener('pointerdown',this._perspPopOutside,true);
@@ -424,7 +424,7 @@
   if(!this.stampAtlas&&lib?.atlas){this.stampAtlas=[];Promise.resolve().then(()=>lib.atlas()).then(list=>{this.stampAtlas=(list||[]).map(p=>this.wrapStamp(p,'atlas'));this.fillStampSelect()}).catch(e=>{console.warn('[Spectral Paint] Atlas 2026 unavailable:',e)})}
   this.fillStampSelect();
  }
- wrapStamp(p,kind){const s=p.stamp;return {id:(kind==='atlas'?'atlas:':'')+p.id,name:p.name,category:kind==='atlas'?'Atlas 2026':p.category,color:p.previewColor||'#70d8e3',width:s.width,height:s.height,data:s.data,grainData:s.grainData,ref:1,uPerRow:null,natU:null,kind}}
+ wrapStamp(/** @type {import('../ts/runtime/spectralStampLibrary').BuiltinSpectralStampPreset} */ p,kind){const s=p.stamp;return {id:(kind==='atlas'?'atlas:':'')+p.id,name:p.name,category:kind==='atlas'?'Atlas 2026':p.category,color:p.previewColor||'#70d8e3',width:s.width,height:s.height,data:s.data,grainData:s.grainData,ref:1,uPerRow:null,natU:null,kind}}
  allStamps(){return [...this.captures,...this.stampLib,...(this.stampAtlas||[])]}
  fillStampSelect(){
   const sel=this.stampSelect;if(!sel)return;
@@ -437,7 +437,7 @@
  selectStamp(id){const s=this.allStamps().find(x=>x.id===id);if(!s)return;this.stamp=s;this.timbreUseDonor=false;this.stampPhase='stamping';this.ed.setStatus(`Stamp “${s.name}” · click to place · right-click: clear & capture · Soft: edge feather · ←→ width · ↑↓ height · Q/E rotate · wheel size · Shift: original pitch · Alt carves`);this.syncStamp()}
  setStampPhase(phase){const has=this.tool==='donor'?!!this.donorSlot:!!this.stamp;this.stampPhase=phase==='selecting'||!has?'selecting':'stamping';if(this.tool==='donor'){this.ed.setStatus(this.stampPhase==='selecting'?'Donor capture: drag a rectangle over the part of this song whose timbre you want (its time span and band). Esc cancels.':'Donor: paint where its timbre should go.');this.syncDonor();this.requestDraw();return}this.ed.setStatus(this.stampPhase==='selecting'?(this.stampCut?'Cut out: drag a rectangle over the spectrum — it is cut out (with Soft edges) and loaded into the stamp. Esc cancels.':'Capture: drag a rectangle over the spectrum — it becomes the stamp (Cut or Alt: cut it out as well). Esc cancels.'):'Stamp: click to place it (right-click clears the stamp for a new capture).');this.syncStamp()}
  /** right-click on the spectrum clears the active stamp and switches to capture mode (like the Spectral Forge), suppressing the Wave Editor context menu */
- contextMenu(event){
+ contextMenu(/** @type {Xen.FieldInput} */ event){
   if(!this.painting())return false;
   if(this.capture||this.extractLasso){event.preventDefault();event.stopPropagation();this.capture=null;this.extractLasso=null;this.requestDraw();return true}
   if(this.tool==='donorExtract'&&this.lastExtractShape){event.preventDefault();event.stopPropagation();this.lastExtractShape=null;this.requestDraw();return true}
@@ -458,7 +458,7 @@
  rotateStamp(dir){this.stampXf.rot=((this.stampXf.rot+dir*ROT_STEP)%TAU+TAU)%TAU;if(this.stampXf.rot>Math.PI)this.stampXf.rot-=TAU;this.syncStamp()}
  scaleStamp(kx,ky){const x=this.stampXf;x.sx=clamp(x.sx*kx,STAMP_MIN,STAMP_MAX);x.sy=clamp(x.sy*ky,STAMP_MIN,STAMP_MAX);this.syncStamp()}
  /** arrow keys like the Forge: a tap is fine (0.004), holding accelerates (after 2 / 4 / 6 s: 0.015 / 0.03 / 0.06) */
- arrowDelta(e){const now=performance.now();if(!e.repeat||!(e.key in this.arrowHold)){this.arrowHold[e.key]=now;return .004}const held=now-this.arrowHold[e.key];return held>=6000?.06:held>=4000?.03:held>=2000?.015:.004}
+ arrowDelta(/** @type {Xen.KeyInput} */ e){const now=performance.now();if(!e.repeat||!(e.key in this.arrowHold)){this.arrowHold[e.key]=now;return .004}const held=now-this.arrowHold[e.key];return held>=6000?.06:held>=4000?.03:held>=2000?.015:.004}
  syncStamp(){
   const x=this.stampXf,warped=!isStampWarpIdentity(this.stampWarp);
   if(this.stampReadout)this.stampReadout.textContent=`W ${x.sx.toFixed(2)} · H ${x.sy.toFixed(2)} · ${Math.round(x.rot*180/Math.PI)}°${x.fx<0?' ⇋':''}${x.fy<0?' ⇵':''}${warped?' · Warp':''}`;
@@ -484,7 +484,7 @@
  }
  /** geometry of a stamp placed at g: centre (column / row of the session grid), rows per stamp row, the rotated + warped half extents */
  stampPlace(g,shift){
-  const st=this.stamp,s=this.session,core=P(),R=core.ROWS,sr=s?.sr||this.ed.doc.sampleRate,L=Math.log(core.maxHz(sr)/core.MIN_HZ);
+  const st=/** @type {import('../ts/wave/editorAndPaint').SpectralStamp} */ (this.stamp),s=this.session,core=P(),R=core.ROWS,sr=s?.sr||this.ed.doc.sampleRate,L=Math.log(core.maxHz(sr)/core.MIN_HZ);
   const uRow=st.uPerRow??Math.log(1000)/(st.height*L);/* Forge stamps: the height spans 20 Hz … 20 kHz at scale 1 */
   const natU=st.natU??core.hzToU(Math.sqrt(20*20000),sr),uEff=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,u=shift?natU:uEff,x=this.stampXf,cos=Math.cos(x.rot),sin=Math.sin(x.rot);
   const cw=this.compiledStampWarp();
@@ -514,7 +514,7 @@
  /** stamp value (0…1) and grain at an offset from its centre, in stamp pixels (x = frames, y = stamp rows downwards).
      Perspective warp defines the shape (and its own mirrored orientation); stampXf.fx / fy mirror ONLY the motif inside that shape. */
  stampSample(ox,oy,pl,out){
-  const st=this.stamp,x=this.stampXf,cw=pl?.cw||this.compiledStampWarp();
+  const st=/** @type {import('../ts/wave/editorAndPaint').SpectralStamp} */ (this.stamp),x=this.stampXf,cw=pl?.cw||this.compiledStampWarp();
   const lx=(pl.cos*ox+pl.sin*oy)/x.sx,ly=(-pl.sin*ox+pl.cos*oy)/x.sy;
   let u,v,mask=1;
   if(cw.identity){
@@ -542,13 +542,13 @@
   const hex=String(st.color||'#70d8e3').replace('#',''),col=hex.length===6?[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)):[112,216,227];
   const cv=document.createElement('canvas');
   if(cw.identity){
-   cv.width=st.width;cv.height=st.height;const g=cv.getContext('2d'),img=g.createImageData(st.width,st.height),px=img.data;
+   cv.width=st.width;cv.height=st.height;const g=/** @type {CanvasRenderingContext2D} */ (cv.getContext('2d')),img=g.createImageData(st.width,st.height),px=img.data;
    for(let y=0;y<st.height;y++){const sy=fy<0?st.height-1-y:y,uy=(sy+.5)/st.height;for(let x=0;x<st.width;x++){const sx=fx<0?st.width-1-x:x,i=y*st.width+x,v=st.data[sy*st.width+sx]*this.stampEdge((sx+.5)/st.width,uy),a=v>1e-4?clamp(1+20*Math.log10(v)/42,0,1):0;px[i*4]=col[0];px[i*4+1]=col[1];px[i*4+2]=col[2];px[i*4+3]=a*235}}
    g.putImageData(img,0,0);
   }else{
    const spanX=cw.maxX-cw.minX,spanY=cw.maxY-cw.minY;
    const gw=clamp(Math.round(st.width*spanX),24,256),gh=clamp(Math.round(st.height*spanY),24,256);
-   cv.width=gw;cv.height=gh;const g=cv.getContext('2d'),img=g.createImageData(gw,gh),px=img.data,uv={u:0,v:0},W=st.width,H=st.height;
+   cv.width=gw;cv.height=gh;const g=/** @type {CanvasRenderingContext2D} */ (cv.getContext('2d')),img=g.createImageData(gw,gh),px=img.data,uv={u:0,v:0},W=st.width,H=st.height;
    for(let y=0;y<gh;y++){
     const ny=cw.minY+(y+.5)/gh*spanY;
     for(let x=0;x<gw;x++){
@@ -636,7 +636,7 @@
   for(const [k,el] of Object.entries(this.sliders)){
    const off=!!dis[k];
    el.dataset.disabled=String(off);
-   const inp=el.querySelector('input');if(inp)inp.disabled=off;
+   const inp=/** @type {HTMLInputElement | null} */ (el.querySelector('input'));if(inp)inp.disabled=off;
   }
  }
  sync(){
@@ -695,12 +695,12 @@
    this.phaseModes.hidden = !is("phase");
    this.stampGroup.hidden = t !== "stamp" && t !== "timbre";
    this.stampGroup.dataset.mode = t;
-   const tipT=TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient';this.tipGroup.hidden=!tipT;this.curveCanvas.hidden=!tipT||this.profile!=='custom';if(!this.curveCanvas.hidden)this.drawCurve();
+   const tipT=TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient';this.tipGroup.hidden=!tipT;/** @type {HTMLCanvasElement} */ (this.curveCanvas).hidden=!tipT||this.profile!=='custom';if(!/** @type {HTMLCanvasElement} */ (this.curveCanvas).hidden)this.drawCurve();
    this.tipGroup.querySelectorAll('[data-xwe-tip]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweTip===this.profile)));
    const show={size:!['stamp','select','line','partial','livegrid','donorExtract','structure'].includes(t),intensity:!['select','partial','livegrid','donorExtract','structure'].includes(t),soft:t==='stamp',hardness:TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient',tone:t==='brush'||t==='line',partials:t==='harmonic',rolloff:t==='harmonic',density:t==='spray',roundness:TIP_TOOLS.has(t),angle:TIP_TOOLS.has(t),flow:AIR_TOOLS.has(t)};
-   for(const [k,el] of Object.entries(this.sliders))el.hidden=!show[k];
+   for(const [k,el] of Object.entries(this.sliders??{}))el.hidden=!show[k];
    this.syncSliderStates();
-   for(const [seg,key,attr] of [[this.cloneModes,'cloneMode','xweCloneMode'],[this.cloneShapeSeg,'cloneShape','xweCloneShape'],[this.cloneAlignSeg,'cloneAlign','xweCloneAlign'],[this.cloneAxisSeg,'cloneAxis','xweCloneAxis'],[this.cloneBlendSeg,'cloneMix','xweCloneBlend'],[this.phaseModes,'phaseMode','xwePhaseMode'],[this.brushModes,'brushMode','xweBrushMode'],[this.eraserModes,'eraserMode','xweEraserMode'],[this.morphModes,'morphMode','xweMorphMode'],[this.morphAxes,'morphAxis','xweMorphAxis'],[this.morphCrossSeg,'morphCrossMode','xweMorphCross'],[this.starSpaceSeg,'starSpaceMode','xweStarSpace'],[this.vowelSeg,'vowel','xweVowel']])
+   for(const [seg,key,attr] of /** @type {[buttons: HTMLElement | undefined, setting: keyof this, attribute: string][]} */ ([[this.cloneModes,'cloneMode','xweCloneMode'],[this.cloneShapeSeg,'cloneShape','xweCloneShape'],[this.cloneAlignSeg,'cloneAlign','xweCloneAlign'],[this.cloneAxisSeg,'cloneAxis','xweCloneAxis'],[this.cloneBlendSeg,'cloneMix','xweCloneBlend'],[this.phaseModes,'phaseMode','xwePhaseMode'],[this.brushModes,'brushMode','xweBrushMode'],[this.eraserModes,'eraserMode','xweEraserMode'],[this.morphModes,'morphMode','xweMorphMode'],[this.morphAxes,'morphAxis','xweMorphAxis'],[this.morphCrossSeg,'morphCrossMode','xweMorphCross'],[this.starSpaceSeg,'starSpaceMode','xweStarSpace'],[this.vowelSeg,'vowel','xweVowel']]))
     seg?.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===this[key])));
    const cm=MORPH_CURSOR_MODES.find(m=>m[0]===this.morphCursor)||MORPH_CURSOR_MODES[0];
    const morphToolBtn=this.toolsEl?.querySelector('[data-xwe-paint-tool="morph"]');
@@ -793,9 +793,9 @@
   const span=clamp(hi-lo,1/48,1);let a=lo,b=lo+span;if(a<0){b-=a;a=0}if(b>1){a-=b-1;b=1}
   this.ed.freqView={lo:clamp(a,0,1),hi:clamp(b,0,1)};this.ed.options.onViewChange?.();this.sync();this.syncScroll(null);
  }
- zoomFreq(factor,atU=null){const f=this.fv(),c=atU??(f.lo+f.hi)/2,lo=c-(c-f.lo)*factor,hi=c+(f.hi-c)*factor;this.setFreqView(lo,hi)}
+ zoomFreq(factor,/** @type {number | null} */ atU=null){const f=this.fv(),c=atU??(f.lo+f.hi)/2,lo=c-(c-f.lo)*factor,hi=c+(f.hi-c)*factor;this.setFreqView(lo,hi)}
  /** Alt + wheel: zoom around the pointer's frequency; Alt + Shift + wheel: move the frequency window; Stamp tool: the wheel sizes the stamp */
- wheel(e){
+ wheel(/** @type {Xen.WheelInput} */ e){
   if(!this.spectral()||!this.ed.overlay)return false;
   if(!e.altKey){
    if(this.tool!=='stamp'||!this.stamp||this.stampPhase!=='stamping'||!this.painting())return false;
@@ -806,12 +806,12 @@
   return true;
  }
  /* ---------- keys (only while the Spectrum view is shown) ---------- */
- handleKey(e){
+ handleKey(/** @type {Xen.KeyInput} */ e){
   if(!this.spectral()||!this.ed.overlay)return false;
   const altGr=!!(e.getModifierState?.('AltGraph')||(e.ctrlKey&&e.altKey&&!e.metaKey));
   const noMod=!e.ctrlKey&&!e.metaKey&&!e.altKey;
   if(e.key==='\\'&&this.dirty&&(noMod||altGr)){e.preventDefault();this.toggleBypass();return true}
-  if((e.key==='['||e.key===']')&&(noMod||altGr)){e.preventDefault();this.size=clamp(Math.round(this.size*(e.key===']'?1.2:1/1.2)),4,160);const inp=this.bar?.querySelector('[data-xwe-paint-param="size"]');if(inp){inp.value=String(this.size);inp.dispatchEvent(new Event('input'))}return true}
+  if((e.key==='['||e.key===']')&&(noMod||altGr)){e.preventDefault();this.size=clamp(Math.round(this.size*(e.key===']'?1.2:1/1.2)),4,160);const inp=/** @type {HTMLInputElement | null | undefined} */ (this.bar?.querySelector('[data-xwe-paint-param="size"]'));if(inp){inp.value=String(this.size);inp.dispatchEvent(new Event('input'))}return true}
   if(!noMod)return false;
   if((e.code==='Space'||e.key===' ')&&this.handleSpaceDown(e))return true;
   const k=String(e.key).toLowerCase();
@@ -827,11 +827,11 @@
   if(k==='u'&&e.shiftKey){e.preventDefault();this.setTool('donorExtract');return true}
   const tool=k?TOOLS.find(t=>t[1]&&t[1]===k):null;
   if(tool&&!e.shiftKey){e.preventDefault();this.setTool(tool[0]);return true}
-  if(e.key==='-'||e.key==='+'||e.key==='='){e.preventDefault();this.size=clamp(Math.round(this.size*(e.key==='-'?1/1.2:1.2)),4,160);const inp=this.bar?.querySelector('[data-xwe-paint-param="size"]');if(inp){inp.value=String(this.size);inp.dispatchEvent(new Event('input'))}return true}
+  if(e.key==='-'||e.key==='+'||e.key==='='){e.preventDefault();this.size=clamp(Math.round(this.size*(e.key==='-'?1/1.2:1.2)),4,160);const inp=/** @type {HTMLInputElement | null | undefined} */ (this.bar?.querySelector('[data-xwe-paint-param="size"]'));if(inp){inp.value=String(this.size);inp.dispatchEvent(new Event('input'))}return true}
   return false;
  }
  /** the stamp's transform keys (as in the Forge; they come first, so E rotates here instead of choosing the eraser) */
- stampKey(e){
+ stampKey(/** @type {Xen.KeyInput} */ e){
   if(e.ctrlKey||e.metaKey||e.altKey)return false;
   const k=String(e.key).toLowerCase();
   if(this.tool==='donor'){if(k==='r'){e.preventDefault();this.setTool('donorExtract');return true}return false}
@@ -845,9 +845,9 @@
  }
  /** the stamp keys also work while the focus is still on a button (e.g. the stamp icon just clicked): whenever the pointer is over the
      spectrum — never in text fields, menus or other rooms (elsewhere the letters belong to the instrument) */
- stampKeyScope(e){
+ stampKeyScope(/** @type {Xen.KeyInput} */ e){
   if(this.tool!=='stamp'&&this.tool!=='timbre'&&this.tool!=='donor'||!this.painting())return;
-  const t=e.target;if(/INPUT|SELECT|TEXTAREA/.test(t?.tagName)||t?.isContentEditable||t?.closest?.('[role=menu],[role=listbox],[role=dialog]')&&!this.ed.dialog?.contains(t))return;
+  const /** @type {HTMLElement} */ t=e.target;if(/INPUT|SELECT|TEXTAREA/.test(t?.tagName)||t?.isContentEditable||t?.closest?.('[role=menu],[role=listbox],[role=dialog]')&&!this.ed.dialog?.contains(t))return;
   if(!this.hover)return;/* only while the pointer is over the spectrum: elsewhere the letters belong to the instrument */
   if(this.stampKey(e))e.stopImmediatePropagation();
  }
@@ -884,9 +884,9 @@
   c.octSlider.value=String(Math.round(clamp(octNorm,0,100)));
   c.octVal.textContent=full?'Full':this.loupeOct.toFixed(2)+' oct';
  }
- setLoupeSize({ms,oct}={}){
+ setLoupeSize(/** @type {{ ms?: number; oct?: number }} */ {ms,oct}={}){
   let changedMs=false,changedOct=false;
-  if(Number.isFinite(ms)){const next=clamp(Math.round(ms),LOUPE_MS_MIN,LOUPE_MS_MAX);if(next!==this.loupeMs){this.loupeMs=next;changedMs=true}}
+  if(Number.isFinite(ms)){const next=clamp(Math.round(/** @type {number} */ (ms)),LOUPE_MS_MIN,LOUPE_MS_MAX);if(next!==this.loupeMs){this.loupeMs=next;changedMs=true}}
   if(Number.isFinite(oct)){const next=clamp(oct,LOUPE_OCT_MIN,LOUPE_OCT_MAX);if(Math.abs(next-this.loupeOct)>1e-4){this.loupeOct=next;changedOct=true}}
   if(!changedMs&&!changedOct)return;
   this.syncLoupePopover();
@@ -947,7 +947,7 @@
    if(pop.contains(e.target)||this.loupeBtn?.contains(e.target))return;
    this.closeLoupePopover();
   };
-  this._loupePopKey=e=>{
+  this._loupePopKey=(/** @type {Xen.KeyInput} */ e)=>{
    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();this.closeLoupePopover()}
   };
   document.addEventListener('pointerdown',this._loupePopDown,true);
@@ -961,7 +961,7 @@
   this.sync();
  }
  /** Persistent critically-damped 4th-order Butterworth HPF+LPF flat-top band window (zero high-Q resonance or startup pops). */
- ensureLoupeBus(ctx,hz,oct,sr){
+ ensureLoupeBus(/** @type {BaseAudioContext} */ ctx,hz,oct,sr){
   if(this._loupeBus&&this._loupeBus.ctx===ctx)return this._loupeBus;
   if(this._loupeBus){
    const old=this._loupeBus;this._loupeBus=null;
@@ -989,7 +989,7 @@
   const r4=Math.pow(r,-4),passMag=full?1:1/((1+r4)*(1+r4));
   const targetGain=clamp(.76/Math.max(.34,passMag),.68,1.55);
   const now=bus.ctx.currentTime||0,tau=.028;
-  const setParam=(param,val)=>{if(!param)return;if(immediate||typeof param.setTargetAtTime!=='function')param.value=val;else param.setTargetAtTime(val,now,tau)};
+  const setParam=(/** @type {AudioParam} */ param,val)=>{if(!param)return;if(immediate||typeof param.setTargetAtTime!=='function')param.value=val;else param.setTargetAtTime(val,now,tau)};
   setParam(bus.center.frequency,hz);
   setParam(bus.hp1.frequency,fLo);setParam(bus.hp2.frequency,fLo);
   setParam(bus.lp1.frequency,fHi);setParam(bus.lp2.frequency,fHi);
@@ -1005,9 +1005,9 @@
   const g=this.geometry(x,y),core=P(),sr=doc.sampleRate,hz=clamp(core.uToHz(g.u,sr),30,sr*.45);
   const oct=clamp(this.loupeOct||LOUPE_OCT_DEF,LOUPE_OCT_MIN,LOUPE_OCT_MAX);
   const half=Math.max(Math.round(sr*(LOUPE_MS_MIN/2000)),Math.round(sr*(this.loupeMs/2000))),t=Math.round(g.frame);
-  const ctx=ed.ensureAudioContext?.()||(ed.audioContext||=(()=>{try{return new AC({latencyHint:'playback'})}catch{return new AC()}})());
+  const /** @type {AudioContext} */ ctx=ed.ensureAudioContext?.()||(ed.audioContext||=(()=>{try{return new AC({latencyHint:'playback'})}catch{return new AC()}})());
   if(!ctx)return;
-  const lp=this.loupe,key=doc.id+'|'+doc.revision+'|'+(this.dirty&&!this.bypassPreview?this.session.renderedVersion:-1);
+  const lp=this.loupe,key=doc.id+'|'+doc.revision+'|'+(this.dirty&&!this.bypassPreview?/** @type {PaintSession} */ (this.session).renderedVersion:-1);
   if(lp&&!opts.forceSwap&&Math.abs(t-lp.t)<half*.5&&lp.half===half&&lp.key===key){
    ctx.resume?.();
    this.applyLoupeFilter(hz,oct,sr,false);
@@ -1044,7 +1044,7 @@
   if(this._loupeSwapTimer){root.clearTimeout(this._loupeSwapTimer);this._loupeSwapTimer=0}
   const lp=this.loupe;if(!lp)return;this.loupe=null;
   try{
-   const ctx=lp.gain.context,now=ctx.currentTime||0,gp=lp.gain.gain;
+   const ctx=lp.gain.context,now=ctx.currentTime||0,/** @type {AudioParam} */ gp=lp.gain.gain;
    if(typeof gp.cancelAndHoldAtTime==='function')gp.cancelAndHoldAtTime(now);
    else{gp.cancelScheduledValues(now);gp.setValueAtTime(gp.value,now)}
    gp.linearRampToValueAtTime(0,now+fade);
@@ -1083,7 +1083,7 @@
  /** Painting works anywhere in the file (the purple mask only decides what is heard and sent on). The session is a window of at most
      20 s around where the stroke starts; a stroke outside an open session GROWS it (whole hops, the strokes keep their place); beyond
      20 s the open window is applied (one undo step) and a new one opens there. */
- ensureSession(atFrame=null,margin=0,brushSpan=0){
+ ensureSession(/** @type {number | null} */ atFrame=null,margin=0,brushSpan=0){
   const doc=this.ed.doc,core=P();if(!doc||!core)return null;
   if(this.session){
    if(sameAudioDoc(this.session.doc,doc))this.session.doc=doc;
@@ -1133,11 +1133,12 @@
   const lay=core.layout(a,b),C=Math.min(2,doc.channels.length);
   const layApi=LAY();
   const firstLayer=layApi?layApi.createLayer({id:'ly_'+(++this._layerSeq),name:'Layer 1',colorIndex:0,frames:lay.frames,C}):null;
-  const fields=firstLayer?firstLayer.fields:(()=>{const n=lay.frames*core.ROWS,f={gain:[],dy:[],dx:[]};for(let c=0;c<C;c++){const g=new Float32Array(n);g.fill(1);f.gain.push(g);f.dy.push(new Float32Array(n));f.dx.push(new Float32Array(n))}return f})();
+  const fields=firstLayer?firstLayer.fields:(()=>{const n=lay.frames*core.ROWS,f={gain:/** @type {Float32Array[]} */ ([]),dy:/** @type {Float32Array[]} */ ([]),dx:/** @type {Float32Array[]} */ ([])};for(let c=0;c<C;c++){const g=new Float32Array(n);g.fill(1);f.gain.push(g);f.dy.push(new Float32Array(n));f.dx.push(new Float32Array(n))}return f})();
   const e0=Math.max(0,a-core.N),e1=Math.min(doc.frames,b+core.N);
   const baseAsset=this.isScratch()?(this.ed.scratchPeakAsset?.asset||{channelCount:C,leftSamples:doc.channels[0],rightSamples:doc.channels[1],monoSamples:doc.channels[0],sampleRate:sr}):(this.ed.source?.sourceAsset||this.ed.committedAsset||null);
-  this.session={id:++this.job,doc,sr,a,b,lay,C,fields,layers:firstLayer?[firstLayer]:[],activeLayerId:firstLayer?firstLayer.id:null,compKey:'',compStructKey:'',compFields:null,compDirty:null,baseAsset,excerpt:{start:e0,channels:doc.channels.slice(0,C).map(ch=>ch.slice(e0,e1))},
-   preview:null,work:null,asset:null,vis:[],visDirty:null,version:0,renderedVersion:-1,renderCache:new Map()};
+
+  this.session=/** @type {PaintSession} */ ({id:++this.job,doc,sr,a,b,lay,C,fields,layers:firstLayer?[firstLayer]:[],activeLayerId:firstLayer?firstLayer.id:null,compKey:'',compStructKey:'',compFields:null,compDirty:null,baseAsset,excerpt:{start:e0,channels:doc.channels.slice(0,C).map(ch=>ch.slice(e0,e1))},
+   preview:null,work:null,asset:null,vis:[],visDirty:null,version:0,renderedVersion:-1,renderCache:new Map()});
   this.undoStack=[];this.redoStack=[];this._layersHaveContent=false;
   this.initRunner(this.session);
   if(B-A>max)this.notice(`Painting in a ${MAX_SEC} s compute window (${(a/sr).toFixed(1)}–${(b/sr).toFixed(1)} s); it widens or commits automatically as you paint.`);
@@ -1145,7 +1146,7 @@
  }
  /** the optional fields a tool writes are created the first time it is used in a session (defaults = no change) */
  ensureFields(names){
-  const s=this.session,core=P(),n=s.lay.frames*core.ROWS;
+  const s=/** @type {PaintSession} */ (this.session),core=P(),n=s.lay.frames*core.ROWS;
   const al=this.activeLayer(s);
   if(al&&s.fields!==al.fields)s.fields=al.fields;
   for(const name of names)if(!s.fields[name]){const d=core.FIELD_DEFAULTS[name]||0;s.fields[name]=Array.from({length:s.C},()=>{const f=new Float32Array(n);if(d)f.fill(d);return f})}
@@ -1167,8 +1168,8 @@
  }
  /** widen the open session to [a2, b2) (a2 lies whole hops before a): fields, undo steps and tint move by whole columns */
  growSession(a2,b2){
-  const s=this.session,core=P(),R=core.ROWS,off=Math.round((s.a-a2)/core.HOP),lay=core.layout(a2,b2),n=lay.frames*R,doc=s.doc;
-  const move=(arr,def)=>arr.map(old=>{const f=new Float32Array(n);if(def)f.fill(def);f.set(old.subarray(0,Math.min(old.length,n-off*R)),off*R);return f});
+  const s=/** @type {PaintSession} */ (this.session),core=P(),R=core.ROWS,off=Math.round((s.a-a2)/core.HOP),lay=core.layout(a2,b2),n=lay.frames*R,doc=s.doc;
+  const move=(/** @type {Float32Array[]} */ arr,def)=>arr.map(old=>{const f=new Float32Array(n);if(def)f.fill(def);f.set(old.subarray(0,Math.min(old.length,n-off*R)),off*R);return f});
   if(s.layers?.length&&LAY()){
    LAY().growLayers(s.layers,lay.frames,off,s.C,core.FIELD_DEFAULTS,R);
    for(const l of s.layers)this.nextLayerRev?.(l);
@@ -1274,7 +1275,7 @@
   }catch(error){console.warn('[Spectral Paint] no worker, computing on the main thread:',error);this.workerFailed=true;return false}
  }
  dropWorker(){this.abortNativeMorph?.();try{this._workerHandle?.dispose?.()}catch{}this._workerHandle=null;this.worker=null;this.workerBusy=false;if(this.pending){this.pending.resolve(false);this.pending=null}this.cancelQueuedRenders()}
- initRunner(s){
+ initRunner(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s){
   /* STAMP-PAD-01: an 'init' clears EVERYTHING the worker held (the worker keeps one session). A session re-initialised after a workspace
      switch Project ⇄ Scratchpad (or after the worker fell back to the main thread) still believed its FX wets and donors were there:
      the next render silently left those strokes out, so painted FX / donor areas jumped back to the unedited sound. Send them again. */
@@ -1285,14 +1286,15 @@
    for(const [t,wa] of wets)this.worker.postMessage({kind:'wet',id:s.id,slot:t,excerpt:{start:Math.round(wa.__specOffset||0),channels:chansOf(wa).slice(0,s.C)},sampleRate:s.sr,a:s.a,b:s.b});
   }else{
    s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);
-   for(const [t,wa] of wets){s.analysis.wets=s.analysis.wets||{};s.analysis.wets[t]=P().analyze({start:Math.round(wa.__specOffset||0),channels:chansOf(wa).slice(0,s.C)},s.sr,s.a,s.b)}
+   for(const [t,wa] of wets){/** @type {any} */ (s.analysis).wets=/** @type {any} */ (s.analysis).wets||{};/** @type {any} */ (s.analysis).wets[t]=P().analyze({start:Math.round(wa.__specOffset||0),channels:chansOf(wa).slice(0,s.C)},s.sr,s.a,s.b)}
   }
  }
  /** SPAINT-MEM-01: the full-length preview PCM (the song with the session window replaced by the rendered preview) lives in TWO pooled
      buffer sets per session (double buffering): the shown state keeps its set, the next result is written into the other one. Only the
      window is rewritten. Before, every render and every cached Undo/Redo allocated a fresh full-song copy (≈ 80 MB per stroke on a 4-minute
      stereo song), and the spectrogram cache kept them alive: GBs within minutes of painting. A recycled set is first retired from the
-     spectrogram cache, so no unfinished picture ever reads overwritten PCM. */
+     spectrogram cache, so no unfinished picture ever reads overwritten PCM.
+  * @param {import('../ts/wave/spectralPaint').PaintSession} s */
  previewWork(s,preview){
   const src=s.doc.channels,len=preview?.[0]?.length||0;
   const srcBytes=src.reduce((sum,ch)=>sum+(ch?.byteLength||0),0);
@@ -1393,7 +1395,7 @@
   const rs=this._queuedResolvers;this._queuedResolvers=[];
   this.renderNow().then(ok=>{for(const r of rs)try{r(ok)}catch{}});
  }
- canUseNativeMorph(s,fields,engine,donorCfg){
+ canUseNativeMorph(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,fields,engine,donorCfg){
   const desk=root.__XenDesktop;
   if(!desk?.isDesktop||this._nativeMorphFailed||typeof root.fetch!=='function')return false;
   const tok=String(desk.token||root.__xenDesktopToken||'');
@@ -1404,7 +1406,7 @@
   for(const k of Object.keys(fields))if(!(k in NATIVE_IDS))return false;
   return true;
  }
- encodeNativeMorphPayload(s,fields,opts){
+ encodeNativeMorphPayload(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,fields,opts){
   const NATIVE_IDS={gain:0,dy:1,dx:2,lx:3,ly:4,lg:5,lx1:6,ly1:7,lg1:8,lx2:9,ly2:10,lg2:11,lx3:12,ly3:13,lg3:14,lv:15,pin:16};
   const defs=P().FIELD_DEFAULTS;
   const active=[];
@@ -1464,7 +1466,7 @@
   const job=++this.job,liveFields={},ipdLock=s.C===2,version=s.version,engine=this.engine,stn=this.morphStn,formantLock=this.morphFormant,crossMode=this.morphCrossMode==='fuse'?'fuse':'penetrate',highBand=engine!=='painterly';
   /* optional fields that are back at their default everywhere (undone, restored) are not sent: less copying, less worker memory */
   const comp=this.compositeFields(s);
-  const defs=P().FIELD_DEFAULTS,neutral=(arr,d)=>arr.every(f=>{for(let i=0;i<f.length;i++)if(f[i]!==d)return false;return true});
+  const defs=P().FIELD_DEFAULTS,neutral=(/** @type {Float32Array[]} */ arr,d)=>arr.every(f=>{for(let i=0;i<f.length;i++)if(f[i]!==d)return false;return true});
   for(const [name,arr] of Object.entries(comp)){if(name!=='gain'&&name!=='dy'&&name!=='dx'&&neutral(arr,defs[name]||0))continue;liveFields[name]=arr}
   this.sendDonors(s);const donorCfg=this.donorCfg(s);
   const hasWets=!!Object.keys(s.wetAssets||{}).some(k=>s.wetKey?.[k]!=null);
@@ -1527,7 +1529,7 @@
    const cloned={};
    for(const [name,arr] of Object.entries(liveFields))cloned[name]=arr.map(f=>f.slice());
    if(this.worker){this.workerBusy=true;this.worker.postMessage({kind:'render',id:s.id,job,fields:cloned,ipdLock,engine,stn,formantLock,crossMode,highBand,donorCfg},Object.values(cloned).flat().map(f=>f.buffer))}
-   else root.setTimeout(()=>{try{if(!s.analysis)s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);const dn={};for(const [k,c] of Object.entries(donorCfg))if(s.analysis.donors?.[k])dn[k]={...c,data:s.analysis.donors[k]};const out=P().render(s.analysis,cloned,{ipdLock,engine,stn,formantLock,crossMode,highBand,wets:s.analysis.wets||{},donors:dn});this.onWorker({kind:'result',id:s.id,job,channels:out.channels,peak:out.peak,nonFinite:out.nonFinite})}catch(error){this.onWorker({kind:'error',id:s.id,job,message:String(error?.message||error)})}},0);
+   else root.setTimeout(()=>{try{if(!s.analysis)s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);const dn={};for(const [k,c] of Object.entries(donorCfg))if(/** @type {NonNullable<typeof s.analysis>} */ (s.analysis).donors?.[k])dn[k]={...c,data:/** @type {NonNullable<typeof s.analysis>} */ (s.analysis).donors[k]};const out=P().render(s.analysis,cloned,{ipdLock,engine,stn,formantLock,crossMode,highBand,wets:/** @type {NonNullable<typeof s.analysis>} */ (s.analysis).wets||{},donors:dn});this.onWorker({kind:'result',id:s.id,job,channels:out.channels,peak:out.peak,nonFinite:out.nonFinite})}catch(error){this.onWorker({kind:'error',id:s.id,job,message:String(error?.message||error)})}},0);
   };
   if(useNative){
    this.workerBusy=true;
@@ -1537,7 +1539,7 @@
    if(payload){
     this.abortNativeMorph?.();
     const ctrl=typeof AbortController==='function'?new AbortController():null;
-    this._nativeMorphAbort=ctrl;
+    /** @type {AbortController | null} */ this._nativeMorphAbort=ctrl;
     const fetchOpts={method:'POST',headers:{'Content-Type':'application/octet-stream','x-xen-token':tok},body:payload};
     if(ctrl)fetchOpts.signal=ctrl.signal;
     root.fetch('/__xen_dsp_morph',fetchOpts).then(async resp=>{
@@ -1590,7 +1592,7 @@
   }
   this.pending=null;
   const s=this.session;
-  if(d.kind==='error'||s!==p.session||d.id!==s?.id||p.version!==s.version){
+  if(d.kind==='error'||s!==p.session||d.id!==s?.id||p.version!==/** @type {PaintSession} */ (s).version){
    if(d.kind==='error'){console.warn('[Spectral Paint] render failed:',d.message);this.ed.setStatus('Spectral render failed: '+d.message)}
    p.resolve(false);this.sync();
    if(this.renderQueued&&this.session&&!this.stroke)this.flushQueuedRender();
@@ -1609,13 +1611,13 @@
   }
   const elapsedMs=Math.max(0,performance.now()-(p.tStart||performance.now()));
   this._lastRenderMs=elapsedMs;
-  this.commitRender(s,finalChannels,p.sig,p.version,{plan:p.plan,peak:finalPeak,nonFinite:finalNonFinite,elapsedMs});
+  this.commitRender(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ (s),finalChannels,p.sig,p.version,{plan:p.plan,peak:finalPeak,nonFinite:finalNonFinite,elapsedMs});
   if(finalPeak>1)this.ed.setStatus(`Spectral preview peaks at ${(20*Math.log10(finalPeak)).toFixed(1)} dBFS: lower the intensity or apply gain later.`);
   this.notifySurfaceRedraw();this.sync();this.notifyAudioChanged();p.resolve(true);
   if(this.renderQueued&&this.session&&!this.stroke)this.flushQueuedRender();
  }
  /** takes a finished render of session s (worker, main thread or the parked-workspace finish) as the shown preview */
- commitRender(s,channels,sig,version,meta=null){
+ commitRender(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,channels,sig,version,/** @type {PaintRenderReport | null} */ meta=null){
   const stateKey=`sp:${this._instId}:${s.id}:${sig||version}`,prevAsset=s.asset;
   s.preview=channels;
   const work=this.previewWork(s,channels);
@@ -1627,7 +1629,7 @@
    s.renderCache.set(sig,{preview:channels,stateKey,bytes:channels.reduce((n,c)=>n+c.byteLength,0)});
    /* instant Undo/Redo for the last steps: at most 12 states and RENDER_CACHE_BYTES of preview PCM (a 20 s stereo window ≈ 7 MB each) */
    let bytes=0;for(const v of s.renderCache.values())bytes+=v.bytes;
-   while(s.renderCache.size>2&&(s.renderCache.size>12||bytes>RENDER_CACHE_BYTES)){const k=s.renderCache.keys().next().value;bytes-=s.renderCache.get(k).bytes;s.renderCache.delete(k)}
+   while(s.renderCache.size>2&&(s.renderCache.size>12||bytes>RENDER_CACHE_BYTES)){const k=/** @type {string} */ (s.renderCache.keys().next().value);bytes-=s.renderCache.get(k).bytes;s.renderCache.delete(k)}
   }
   const mg=MG(),g=mg&&s.layers?.length?this.ensureMaterialGraph(s):null;
   if(g){
@@ -1648,7 +1650,7 @@
  /** STAMP-PAD-01: a new preview state starts its spectrogram from the state shown JUST BEFORE (all earlier strokes included), not from the
      unedited original. Seeded from the original, every render made the whole window (in the Scratchpad: the whole motif) flash back to the
      un-erased picture until the recompute had caught up — on every surface without the live overlay (overview, parked Scratchpad). */
- seedSpectrum(s,prevAsset){
+ seedSpectrum(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,prevAsset){
   const api=SPEC();if(!api||!s.asset||api.hasState?.(s.asset))return;
   if(prevAsset&&prevAsset!==s.asset&&api.hasState?.(prevAsset)&&api.seedFrom?.(prevAsset,s.asset,s.a,s.b))return;
   if(s.baseAsset)api.seedFrom?.(s.baseAsset,s.asset,s.a,s.b);
@@ -1673,4 +1675,4 @@
   const hasImported=!!(!st?.length&&ps?.session?.asset&&ps.session.layers?.some(l=>l&&l.visible!==false&&(l.rev>1||l.strokeCount>0||LAY()?.isLayerDirty?.(l,P().FIELD_DEFAULTS))));
   return ps?.session&&!ps.bypassPreview&&(hasUndo||hasImported)?ps:null;
  }
- previewChannels(){return this.hasPreview()?this.session.work:null}
+ previewChannels(){return this.hasPreview()?/** @type {PaintSession} */ (this.session).work:null}

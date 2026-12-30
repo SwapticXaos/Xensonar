@@ -57,14 +57,16 @@ function __xenClearBassPlayhead(match) {
 }
 // Steps already handed to Web Audio are replaced only while their whole step is still ahead.
 // Playing notes keep their natural release; the common drum clock never restarts.
+/** @param {BaseAudioContext} ctx @param {import('../ts/live/rhythmScheduler').PlayBassNote} playBassNote
+ * @param {(id: string) => import('../ts/bass/bassDawTools').BassClipLike | null | undefined} readClip @param {() => Xen.LiveParams} [readParams] */
 function __f48BassClipPlayer(ctx, playBassNote, readClip, readParams) {
-  const pending = new Map();
+  const /** Prepared steps by step and time. @type {Map<string, import('../ts/live/rhythmScheduler').ClipStepJob>} */ pending = new Map();
   let disposed = false,
     replacements = 0;
   const prune = () => {
     for (const [key, job] of pending) if (job.time < ctx.currentTime - 0.08) pending.delete(key);
   };
-  const render = (job) => {
+  const render = (/** @type {import('../ts/live/rhythmScheduler').ClipStepJob} */ job) => {
     const params = readParams?.(),
       clip = readClip(params?.bassPatternMode === "clip" ? params.bassClipId : job.clip.id);
     if (
@@ -91,10 +93,10 @@ function __f48BassClipPlayer(ctx, playBassNote, readClip, readParams) {
     });
     job.voices = lce({ ...job, clip, rootHz: root, playBassNote, normalized: true });
   };
-  const cancel = (job) => {
+  const cancel = (/** @type {import('../ts/live/rhythmScheduler').ClipStepJob} */ job) => {
     for (const voice of job.voices || []) voice?.cancel?.();
   };
-  const refresh = (event) => {
+  const refresh = (/** @type {Event} */ event) => {
     if (disposed || ctx.state === "closed") return;
     prune();
     // A change to a generator follows the common lookahead. Keep prepared clip notes
@@ -115,7 +117,7 @@ function __f48BassClipPlayer(ctx, playBassNote, readClip, readParams) {
     window.addEventListener(__f48BassParamsEvent, refresh);
   }
   return {
-    schedule(args) {
+    schedule(/** @type {import('../ts/live/rhythmScheduler').ClipStepRequest} */ args) {
       if (disposed) return;
       prune();
       const key = args.step + ":" + args.time;
@@ -126,8 +128,8 @@ function __f48BassClipPlayer(ctx, playBassNote, readClip, readParams) {
       render(job);
       // A protected scheduling window is finite, including at the fastest supported tempo.
       if (pending.size > 128) {
-        const first = pending.keys().next().value;
-        cancel(pending.get(first));
+        const first = /** @type {string} */ (pending.keys().next().value);
+        cancel(/** @type {import('../ts/live/rhythmScheduler').ClipStepJob} */ (pending.get(first)));
         pending.delete(first);
       }
     },
@@ -177,7 +179,8 @@ const __xenDrumEchoLaneOrder = [
   "sample6"
 ];
 const __xenDrumEchoLaneAll = (1 << __xenDrumEchoLaneOrder.length) - 1;
-const __xenDrumEchoLaneAlias = { hat_closed: "hatClosed", hat_open: "hatOpen" };
+const /** @type {Record<string, string>} */ __xenDrumEchoLaneAlias = { hat_closed: "hatClosed", hat_open: "hatOpen" };
+/** @param {string} lane */
 function __xenDrumEchoLaneBit(lane) {
   const i = __xenDrumEchoLaneOrder.indexOf(__xenDrumEchoLaneAlias[lane] || lane);
   return i < 0 ? 0 : 1 << i;
@@ -202,6 +205,7 @@ const __xenDrumEchoLegacy = [
   [1, 2]
 ];
 const __xenDrumEchoMaxSec = 3.9;
+/** Seconds of a sixteenth; null = the scheduler has not run yet. @type {number | null} */
 let __xenDrumEchoStepSec = null;
 function __xenDrumEchoStep() {
   return __xenDrumEchoStepSec ?? 0.125;
@@ -209,6 +213,7 @@ function __xenDrumEchoStep() {
 function __xenDrumEchoBpm() {
   return Math.round((15 / __xenDrumEchoStep()) * 10) / 10;
 }
+/** @param {number} a @param {number} b */
 function __xenDrumEchoGcd(a, b) {
   a = Math.abs(a);
   b = Math.abs(b);
@@ -223,7 +228,9 @@ const __xenDrumEchoEvenGrid = {
   cuts: Array.from({ length: 17 }, (_, i) => i / 16),
   shifted: false
 };
+/** `key` is the grid or the selection itself: an edit makes a new one. @type {{ key: object | null; grid: import('../ts/live/drumRack').EchoGrid }} */
 let __xenDrumEchoGridCache = { key: null, grid: __xenDrumEchoEvenGrid };
+/** @returns {import('../ts/live/drumRack').EchoGrid} */
 function __xenDrumEchoGrid() {
   try {
     const m = typeof __mlSharedDrumMachine !== "undefined" ? __mlSharedDrumMachine : null;
@@ -240,6 +247,7 @@ function __xenDrumEchoGrid() {
   } catch {}
   return __xenDrumEchoEvenGrid;
 }
+/** Marker k as a part of the bar; past the last one it goes on in the next bar. @param {number} k @param {import('../ts/live/drumRack').EchoGrid} [grid] */
 function __xenDrumEchoMarkerRatio(k, grid = __xenDrumEchoGrid()) {
   const kk = Math.max(1, Math.min(grid.seg * 2, Math.round(k || 1)));
   return Math.floor(kk / grid.seg) + grid.cuts[kk % grid.seg];
@@ -257,8 +265,9 @@ function __xenDrumEchoWatchGrid() {
     __mlSharedDrumMachine.subscribeEdits?.(retime);
   } catch {}
 }
+/** @param {Partial<import('../ts/live/drumRack').RackParams> | null | undefined} params @returns {import('../ts/live/drumRack').EchoTimes} */
 function __xenDrumEchoTimes(params) {
-  const p = params || {},
+  const /** @type {Partial<import('../ts/live/drumRack').RackParams>} */ p = params || {},
     bar = __xenDrumEchoStep() * 16,
     mode = p.drumEchoMode ?? 0;
   const num = p.drumEchoNum ?? 3,
@@ -290,6 +299,7 @@ function __xenDrumEchoTimes(params) {
   };
 }
 /* nearest boundary of the active beat, for reading Free mode against the markers */
+/** @param {number} sec */
 function __xenDrumEchoNearestMarker(sec) {
   const grid = __xenDrumEchoGrid(),
     x = sec / (__xenDrumEchoStep() * 16);
@@ -305,6 +315,7 @@ function __xenDrumEchoNearestMarker(sec) {
   return { k: best, seg: grid.seg, error: err / Math.max(1e-6, x) };
 }
 /* nearest small fraction of a whole note, for reading Free mode against the grid */
+/** @param {number} sec @param {number} [maxDen] */
 function __xenDrumEchoNearest(sec, maxDen = 32) {
   const x = sec / (__xenDrumEchoStep() * 16);
   let best = [1, 16],
@@ -320,9 +331,10 @@ function __xenDrumEchoNearest(sec, maxDen = 32) {
   const g = __xenDrumEchoGcd(best[0], best[1]);
   return { num: best[0] / g, den: best[1] / g, error: err };
 }
+/** @param {number} num @param {number} den */
 function __xenDrumEchoTupletName(num, den) {
   if (den <= 0) return "";
-  const pow2 = (n) => n > 0 && (n & (n - 1)) === 0,
+  const pow2 = (/** @type {number} */ n) => n > 0 && (n & (n - 1)) === 0,
     g = __xenDrumEchoGcd(num, den),
     n = num / g,
     d = den / g;
@@ -334,17 +346,18 @@ function __xenDrumEchoTupletName(num, den) {
         : n === 7
           ? "double-dotted"
           : "odd " + n + "/" + d;
-  for (const [k, name] of [
+  for (const [k, name] of /** @type {[divisor: number, name: string][]} */ ([
     [3, "triplet"],
     [5, "quintuplet"],
     [7, "septuplet"],
     [9, "nonuplet"],
     [11, "11-tuplet"],
     [13, "13-tuplet"]
-  ])
+  ]))
     if (d % k === 0 && pow2(d / k)) return name + (n > 1 ? " ×" + n : "");
   return "free ratio";
 }
+/** @param {number} stepSec */
 function __xenDrumEchoTempo(stepSec) {
   if (!Number.isFinite(stepSec) || stepSec <= 0) return;
   if (
@@ -356,6 +369,7 @@ function __xenDrumEchoTempo(stepSec) {
   for (const device of __f48RackDevices) device.retimeEcho?.();
   if (typeof window !== "undefined") window.dispatchEvent(new Event("xensonar:drum-echo-tempo"));
 }
+/** @param {import('../ts/live/drumRack').EchoGesture} mode */
 function __xenDrumEchoThrow(mode) {
   for (const device of __f48RackDevices)
     if (!(typeof OfflineAudioContext !== "undefined" && device.ctx instanceof OfflineAudioContext))
@@ -367,9 +381,10 @@ function __xenDrumEchoCurve() {
 /* HOT-PATH GUARD: while a slider moves, only AudioParams are touched (coalesced to
  * one write per animation frame). App state, React tree and storage are committed
  * once the gesture rests, so the drum scheduler never competes with a fader. */
-let __xenDrumEchoOverlay = null,
-  __xenDrumEchoPending = null,
+let /** Values of a slider that is being moved; lies over the saved ones. @type {Partial<import('../ts/live/drumRack').RackParams> | null} */ __xenDrumEchoOverlay = null,
+  /** What the next picture still has to write. @type {Partial<import('../ts/live/drumRack').RackParams> | null} */ __xenDrumEchoPending = null,
   __xenDrumEchoFrame = 0;
+/** @param {Partial<import('../ts/live/drumRack').RackParams>} patch */
 function __xenDrumEchoPreview(patch) {
   __xenDrumEchoOverlay = { ...__xenDrumEchoOverlay, ...patch };
   __xenDrumEchoPending = { ...__xenDrumEchoPending, ...patch };
@@ -390,6 +405,7 @@ function __xenDrumEchoPreview(patch) {
       ? requestAnimationFrame(flush)
       : setTimeout(flush, 16);
 }
+/** @param {(keyof import('../ts/live/drumRack').RackParams)[]} keys */
 function __xenDrumEchoReleaseOverlay(keys) {
   if (!__xenDrumEchoOverlay) return;
   for (const key of keys) delete __xenDrumEchoOverlay[key];
@@ -398,7 +414,7 @@ function __xenDrumEchoReleaseOverlay(keys) {
 const __f48RackKey = "xensonar-rhythm-rack-v1";
 // Keep the established default drum excitation; the live mixer scales its output.
 const __XenDrumMixReference = 0.52;
-const __f48RackDefaults = {
+const /** @type {import('../ts/live/drumRack').RackParams} */ __f48RackDefaults = {
   bassVoice: "classic",
   bassResonance: 0,
   bassEnvelope: 1,
@@ -433,9 +449,11 @@ const __f48RackDefaults = {
   drumEchoTone: 0.45,
   drumEchoSpread: 0.6
 };
+/** Settings from the store or from a session, every value within its bounds.
+ * @param {any} value @returns {import('../ts/live/drumRack').RackParams} */
 function __f48CleanRack(value) {
   const v = value || {},
-    out = {};
+    out = /** @type {any} */ ({});
   for (const [key, fallback] of Object.entries(__f48RackDefaults)) {
     if (key === "bassVoice") {
       out[key] =
@@ -458,7 +476,7 @@ function __f48CleanRack(value) {
       continue;
     }
     if (Object.hasOwn(__xenDrumEchoIntLimits, key)) {
-      const [lo, hi] = __xenDrumEchoIntLimits[key];
+      const [lo, hi] = /** @type {Record<string, number[]>} */ (__xenDrumEchoIntLimits)[key];
       let raw = v[key];
       if (
         !Number.isFinite(raw) &&
@@ -500,14 +518,15 @@ function __f48CleanRack(value) {
 }
 function __f48ReadRack() {
   try {
-    return __f48CleanRack(JSON.parse(window.localStorage.getItem(__f48RackKey)));
+    return __f48CleanRack(JSON.parse(window.localStorage.getItem(__f48RackKey) || "null"));
   } catch {
     return { ...__f48RackDefaults };
   }
 }
 let __f48RackParams = __f48ReadRack();
-const __f48RackDevices = new Set(),
-  __f48DrumRacks = new WeakMap();
+const /** @type {Set<import('../ts/live/drumRack').DrumRack>} */ __f48RackDevices = new Set(),
+  /** @type {WeakMap<BaseAudioContext, WeakMap<GainNode, import('../ts/live/drumRack').DrumRack>>} */ __f48DrumRacks = new WeakMap();
+/** @type {ReturnType<typeof setTimeout> | null} */
 let __f48RackSaveTimer = null;
 function __f48PersistRack() {
   __f48RackSaveTimer = null;
@@ -522,6 +541,7 @@ if (typeof window !== "undefined")
       __f48PersistRack();
     }
   });
+/** New settings for every rack; saved after a short rest. @param {any} params */
 function __f48PatchRack(params) {
   __f48RackParams = __f48CleanRack(params);
   for (const device of __f48RackDevices)
@@ -533,6 +553,7 @@ function __f48PatchRack(params) {
     if (typeof __xenDrumEchoCompanionSync === "function") __xenDrumEchoCompanionSync();
   } catch {}
 }
+/** @type {Float32Array | null} */
 let __xenDrumBusDriveCurveCache = null;
 function __xenDrumBusDriveCurve() {
   if (__xenDrumBusDriveCurveCache) return __xenDrumBusDriveCurveCache;
@@ -545,8 +566,8 @@ function __xenDrumBusDriveCurve() {
 }
 /* DRUM-HALL-01: one long hall (~7 s generated stereo impulse, 35 ms pre-delay, 180 Hz–7.2 kHz) – the live rack's hall and,
    for native/offline drum hits (stem renders), a hall per (context, bus). */
-const __xenDrumHallIRs = new WeakMap();
-function __xenDrumHallIR(ctx) {
+const /** @type {WeakMap<BaseAudioContext, AudioBuffer>} */ __xenDrumHallIRs = new WeakMap();
+function __xenDrumHallIR(/** @type {BaseAudioContext} */ ctx) {
   let ir = __xenDrumHallIRs.get(ctx);
   if (ir) return ir;
   const sr = ctx.sampleRate,
@@ -565,6 +586,7 @@ function __xenDrumHallIR(ctx) {
   __xenDrumHallIRs.set(ctx, ir);
   return ir;
 }
+/** @param {BaseAudioContext} ctx @param {AudioNode} dest @returns {import('../ts/live/drumRack').HallBranch} */
 function __xenDrumHallChain(ctx, dest) {
   const input = ctx.createGain(),
     pre = ctx.createDelay(0.2),
@@ -588,7 +610,8 @@ function __xenDrumHallChain(ctx, dest) {
   wet.connect(dest);
   return { input, nodes: [input, pre, hp, conv, lp, wet] };
 }
-const __xenDrumHallBuses = new WeakMap();
+const /** @type {WeakMap<BaseAudioContext, WeakMap<AudioNode, import('../ts/live/drumRack').HallBranch>>} */ __xenDrumHallBuses = new WeakMap();
+/** Hall of a bus without a rack. null = this context cannot fold. @param {BaseAudioContext} ctx @param {AudioNode} bus */
 function __xenDrumHallFor(ctx, bus) {
   if (!ctx || !bus || typeof ctx.createConvolver !== "function") return null;
   let byBus = __xenDrumHallBuses.get(ctx);
@@ -603,6 +626,7 @@ function __xenDrumHallFor(ctx, bus) {
   }
   return h.input;
 }
+/** @param {BaseAudioContext} ctx @param {GainNode} destination @returns {import('../ts/live/drumRack').DrumRack} */
 function __f48GetDrumRack(ctx, destination) {
   let buses = __f48DrumRacks.get(ctx);
   if (!buses) {
@@ -617,10 +641,11 @@ function __f48GetDrumRack(ctx, destination) {
     busBypass = ctx.createGain(),
     postBus = ctx.createGain(),
     bypass = ctx.createGain(),
-    pan =
+    pan = /** @type {Xen.PannerStage} */ (
       typeof __xenCreateBalancePanner === "function"
         ? __xenCreateBalancePanner(ctx, 0)
-        : ctx.createStereoPanner(),
+        : ctx.createStereoPanner()
+    ),
     panIn = pan.input ?? pan,
     panOut = pan.output ?? pan,
     level = ctx.createGain();
@@ -634,17 +659,17 @@ function __f48GetDrumRack(ctx, destination) {
   level.connect(destination);
   let volumeOwned = false,
     outputLevel = 1;
-  let phaser = null,
-    punch = null,
-    room = null,
-    echo = null,
-    echoMode = null,
+  let /** @type {import('../ts/live/drumRack').PhaserBranch | null} */ phaser = null,
+    /** @type {import('../ts/live/drumRack').PunchBranch | null} */ punch = null,
+    /** @type {import('../ts/live/drumRack').RoomBranch | null} */ room = null,
+    /** @type {import('../ts/live/drumRack').EchoBranch | null} */ echo = null,
+    /** @type {import('../ts/live/drumRack').EchoGesture} */ echoMode = null,
     disposed = false,
-    disableTimer = null,
-    echoRetireTimer = null,
+    /** @type {ReturnType<typeof setTimeout> | null} */ disableTimer = null,
+    /** @type {ReturnType<typeof setTimeout> | null} */ echoRetireTimer = null,
     lastParams = __f48RackParams;
-  const ramp = (param, value) => __xenSmoothMixParam(param, value, ctx);
-  const release = (branch) => {
+  const ramp = (/** @type {AudioParam} */ param, /** @type {number} */ value) => __xenSmoothMixParam(param, value, ctx);
+  const release = (/** @type {import('../ts/live/drumRack').RackBranch | null} */ branch) => {
     if (!branch) return;
     try {
       branch.lfo?.stop();
@@ -902,7 +927,7 @@ function __f48GetDrumRack(ctx, destination) {
     };
   };
   /* DRUM-HALL-01: a long hall for single hits (shared builder); built on first use */
-  let hall = null;
+  let /** @type {import('../ts/live/drumRack').HallBranch | null} */ hall = null;
   const makeHall = () => __xenDrumHallChain(ctx, panIn);
   const releaseEcho = () => {
     if (!echo) return;
@@ -927,17 +952,18 @@ function __f48GetDrumRack(ctx, destination) {
       }, 2400);
     }
   };
+  /** @param {import('../ts/live/drumRack').RackParams} params @param {boolean} glide false = set at once, the branch is new */
   const applyEcho = (params, glide) => {
     if (!echo) return;
     const now = ctx.currentTime,
       times = __xenDrumEchoTimes(params);
-    const lines = [
+    const /** @type {[line: DelayNode, seconds: number][]} */ lines = [
       [echo.firstL, times.firstLeft],
       [echo.firstR, times.firstRight],
       [echo.delayL, times.left],
       [echo.delayR, times.right]
     ];
-    const hold = (param) => {
+    const hold = (/** @type {AudioParam} */ param) => {
       if (typeof param.cancelAndHoldAtTime === "function") param.cancelAndHoldAtTime(now);
       else {
         const v = param.value;
@@ -950,7 +976,7 @@ function __f48GetDrumRack(ctx, destination) {
     const jump =
       glide &&
       lines.some(([d, time]) => {
-        const target = echo.targets.get(d) ?? d.delayTime.value;
+        const target = /** @type {import('../ts/live/drumRack').EchoBranch} */ (echo).targets.get(d) ?? d.delayTime.value;
         return Math.abs(Math.log(Math.max(0.005, time) / Math.max(0.005, target))) > Math.log(1.12);
       });
     if (jump) {
@@ -1011,7 +1037,7 @@ function __f48GetDrumRack(ctx, destination) {
   const onContextState = () => {
     if (ctx.state === "closed") device.dispose();
   };
-  const device = {
+  const /** @type {import('../ts/live/drumRack').DrumRack} */ device = {
     ctx,
     input,
     retimeEcho() {
@@ -1271,7 +1297,7 @@ function __xenBassAuditionCreate(onState) {
     }
     lastRequested = null;
     try {
-      const context = ensure();
+      const /** @type {AudioContext} */ context = ensure();
       if (context.state === "suspended") await context.resume();
       if (disposed || token !== revision || context.state !== "running") return;
       if (active) fade(active);
@@ -1362,7 +1388,7 @@ function __xenBassAuditionCreate(onState) {
   return { play, request, stop, dispose, ready: () => !!ctx && ctx.state === "running" };
 }
 /* BVE-01: this is the existing Bass Workshop sound panel, not a second instrument UI. */
-function __f48BassSound({ params, update }) {
+function __f48BassSound(/** @type {Xen.LiveControls} */ { params, update }) {
   const [expanded, setExpanded] = P.useState(false),
     [newName, setNewName] = P.useState(""),
     [notice, setNotice] = P.useState(""),
@@ -1724,7 +1750,7 @@ function __f48BassSound({ params, update }) {
                     })
                   ]
                 }),
-                ...[
+                .../** @type {[label: string, key: string, min: number, max: number, step: number, def: number][]} */ ([
                   ["Attack (s)", "att", 0, 0.08, 0.001, 0],
                   ["Amp Sustain", "sus", 0.05, 1, 0.01, 1],
                   ["Amp Release (s)", "rel", 0.005, 0.5, 0.005, 0.035],
@@ -1739,7 +1765,7 @@ function __f48BassSound({ params, update }) {
                   ["Unison Spread", "spread", 0, 0.02, 0.0005, 0],
                   ["Drive", "drive", 0, 1, 0.01, 0],
                   ["Glide Time (s)", "glide", 0, 0.3, 0.005, 0.08]
-                ].map(([label, key, min, max, step, def]) =>
+                ]).map(([label, key, min, max, step, def]) =>
                   u.jsx(
                     __f48Range,
                     {
@@ -1835,8 +1861,8 @@ function __xenBassDuckPanel() {
     __XenBassDuck.snapshot,
     __XenBassDuck.snapshot
   );
-  const labelRef = P.useRef(null),
-    barRef = P.useRef(null);
+  const labelRef = P.useRef(/** @type {HTMLSpanElement | null} */ (null)),
+    barRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   P.useEffect(() => {
     const on = duck.depth > 1e-4;
     if (!on) {
@@ -1909,7 +1935,7 @@ function __xenBassDuckPanel() {
   });
 }
 function __f48TransformBeat(grid, kind) {
-  const next = im(grid),
+  const next = /** @type {any} */ (im(grid)),
     steps = next.stepCount,
     seg = next.segmentsPerBar || 16;
   if (kind === "double") {
@@ -2129,7 +2155,7 @@ function __f48DrumGlobalEQ() {
 }
 function __xenDrumEchoStepper({ label, value, min, max, onChange, title }) {
   const [draft, setDraft] = P.useState(null),
-    field = P.useRef(null),
+    field = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
     latest = P.useRef(null);
   const set = (n) => {
     if (Number.isFinite(n)) onChange(Math.max(min, Math.min(max, Math.round(n))));
@@ -2144,15 +2170,15 @@ function __xenDrumEchoStepper({ label, value, min, max, onChange, title }) {
   // The instrument's keyboard guard stops key events at window level before they reach
   // inputs, so Enter/Escape are read there too, but only while this field has focus.
   P.useEffect(() => {
-    const onKey = (event) => {
+    const onKey = (/** @type {Xen.KeyInput} */ event) => {
       if (event.target !== field.current) return;
       if (event.key === "Enter") {
         event.preventDefault();
         latest.current.commit();
-        field.current.blur();
+        /** @type {HTMLElement} */ (field.current).blur();
       } else if (event.key === "Escape") {
         latest.current.cancel();
-        field.current.blur();
+        /** @type {HTMLElement} */ (field.current).blur();
       }
     };
     window.addEventListener("keydown", onKey, true);
@@ -2202,6 +2228,7 @@ function __xenDrumEchoStepper({ label, value, min, max, onChange, title }) {
     ]
   });
 }
+/** Echo times as fractions of a bar, in groups. @type {[group: string, fractions: [num: number, den: number][]][]} */
 const __xenDrumEchoChips = [
   [
     "Straight",
@@ -2294,8 +2321,8 @@ const __xenDrumEchoPolyChips = [
  * (React tree, session, storage) only when the hand rests or lets go. */
 function __xenDrumEchoLiveRange({ label, aria, value, min, max, step = 0.01, patchFor, update }) {
   const [local, setLocal] = P.useState(null),
-    timer = P.useRef(null),
-    last = P.useRef(null),
+    timer = P.useRef(/** @type {number | null} */ (null)),
+    last = P.useRef(/** @type {number | null} */ (null)),
     live = P.useRef({ patchFor, update });
   live.current = { patchFor, update };
   const commit = P.useCallback(() => {
@@ -2305,7 +2332,7 @@ function __xenDrumEchoLiveRange({ label, aria, value, min, max, step = 0.01, pat
     if (v === null) return;
     last.current = null;
     const patch = live.current.patchFor(v);
-    __xenDrumEchoReleaseOverlay(Object.keys(patch));
+    __xenDrumEchoReleaseOverlay(/** @type {(keyof import('../ts/live/drumRack').RackParams)[]} */ (Object.keys(patch)));
     live.current.update(patch);
     setLocal(null);
   }, []);
@@ -2417,7 +2444,7 @@ function __xenDrumEchoNinM({ onSet }) {
     ]
   });
 }
-function __xenDrumEchoPanel({ params, update }) {
+function __xenDrumEchoPanel(/** @type {Xen.LiveControls} */ { params, update }) {
   const [, refresh] = P.useReducer((x) => x + 1, 0),
     [held, setHeld] = P.useState(null);
   const [open, setOpen] = P.useState(false),
@@ -2463,7 +2490,7 @@ function __xenDrumEchoPanel({ params, update }) {
     reduced = g > 1 ? " (= " + num / g + "/" + den / g + ")" : "";
   const feelMs = ms(times.feel);
   const hold = (m) => ({
-    onPointerDown: (event) => {
+    onPointerDown: (/** @type {Xen.PointerInput} */ event) => {
       event.preventDefault();
       event.currentTarget.setPointerCapture?.(event.pointerId);
       setHeld(m);
@@ -2477,7 +2504,7 @@ function __xenDrumEchoPanel({ params, update }) {
       setHeld(null);
       __xenDrumEchoThrow(null);
     },
-    onKeyDown: (event) => {
+    onKeyDown: (/** @type {Xen.KeyInput} */ event) => {
       if ((event.key === " " || event.key === "Enter") && !event.repeat) {
         event.preventDefault();
         setHeld(m);
@@ -2575,7 +2602,7 @@ function __xenDrumEchoPanel({ params, update }) {
       }
     ],
     [
-      "Quint 5:4",
+      "Fifth 5:4",
       {
         ...base,
         drumEcho: 0.3,
@@ -2591,7 +2618,7 @@ function __xenDrumEchoPanel({ params, update }) {
       }
     ],
     [
-      "Septole 7:6",
+      "Septuplet 7:6",
       {
         ...base,
         drumEcho: 0.26,
@@ -2777,7 +2804,7 @@ function __xenDrumEchoPanel({ params, update }) {
                 className: "xen-rack-actions xen-echo-scenes",
                 children: [
                   u.jsx("span", { children: "Echo scenes" }),
-                  ...presets.map(([label, patch]) =>
+                  ...presets.map((/** @type {any[]} */ [label, patch]) =>
                     u.jsx(
                       "button",
                       { type: "button", onClick: () => update(patch), children: label },
@@ -2845,7 +2872,7 @@ function __xenDrumEchoPanel({ params, update }) {
                               ? { drumEchoMode: 1, drumEchoMs: ms(times.left) }
                               : id === 2 && mode !== 2
                                 ? { drumEchoMode: 2, drumEchoMarker: nearMarker.k }
-                                : { drumEchoMode: id }
+                                : { drumEchoMode: /** @type {Xen.LiveParams['drumEchoMode']} */ (id) }
                           ),
                         children: label
                       },
@@ -3088,7 +3115,7 @@ function __xenDrumEchoPanel({ params, update }) {
                                       );
                                     }
                                   }),
-                                  ...[
+                                  .../** @type {[warp: number, label: string][]} */ ([
                                     [0.5, "½"],
                                     [2 / 3, "⅔"],
                                     [0.75, "¾"],
@@ -3096,7 +3123,7 @@ function __xenDrumEchoPanel({ params, update }) {
                                     [4 / 3, "4/3"],
                                     [1.5, "3/2"],
                                     [2, "2"]
-                                  ].map(([w, label]) =>
+                                  ]).map(([w, label]) =>
                                     u.jsx(
                                       "button",
                                       {
@@ -3216,7 +3243,7 @@ function __xenDrumEchoPanel({ params, update }) {
     ]
   });
 }
-function __f48DrumRack({ params, update }) {
+function __f48DrumRack(/** @type {Xen.LiveControls} */ { params, update }) {
   const [, refresh] = P.useReducer((x) => x + 1, 0);
   const [phaserOpen, setPhaserOpen] = P.useState(false);
   const lastPhaserRef = P.useRef(0.35);
@@ -3379,7 +3406,7 @@ function __f48DrumRack({ params, update }) {
             ["Velvet Room", "velvet_breaks", 0.3, 0.8, 0.35, 0.4, 0, 0.65, 0.25, 0.15, 0.15],
             ["Metal Sweep", "glass_metal", 0.65, 0.3, 0.8, 0.55, 0.5, 0.2, 0.3, 0.18, 0],
             ["Tape Drift", "dusty_tape", 0.4, 0.7, 0.4, 0.35, 0.32, 0.35, 0.32, 0.42, 0.25]
-          ].map(([label, kit, edge, softness, air, snap, phaser, distance, glue, drive, boom]) =>
+          ].map((/** @type {any[]} */ [label, kit, edge, softness, air, snap, phaser, distance, glue, drive, boom]) =>
             u.jsx(
               "button",
               {

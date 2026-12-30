@@ -140,8 +140,9 @@ export function createMeterMap() {
 
 // Derive runs from the same time arrays used by snap, including after edits.
 type Grid = { bars: number[]; segments: number[]; mixed?: boolean };
-type Run = Loop & { startSec: number; endSec: number; segments: number; bpm: number };
-export function meterRuns(grid?: Grid): Run[] {
+/** One stretch with the same metre, as the meter panel lists it. */
+export type Run = Loop & { startSec: number; endSec: number; segments: number; bpm: number };
+export function meterRuns(grid?: Grid | null): Run[] {
   if (!grid?.mixed) return [];
   const out: Run[] = [];
   let tick = 0;

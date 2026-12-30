@@ -14,8 +14,12 @@ const DM = new Map();
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
+/** A small store: one state object, replaced by patches, that components can subscribe to.
+ * @template State
+ * @param {(set: import('../../ts/forge/forgeWorkspace').StoreSet<State>, get: () => State) => State} e
+ * @returns {import('../../ts/forge/forgeWorkspace').Store<State>} */
 function KLe(e) {
-  let t;
+  let /** @type {any} */ t;
   const n = new Set(),
     r = () => t,
     a = (s, l = !1) => {
@@ -144,7 +148,7 @@ function VQ() {
     freshness: nBe()
   };
 }
-function OBe(e) {
+function OBe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ e) {
   const t = (n) => {
     e((r) => ({ carrierDonorV2: n(r.carrierDonorV2) }));
   };
@@ -187,7 +191,7 @@ function wE() {
 function RE(e = "No timbre extracted for the Embodiment Room yet.") {
   return { stage: "donor_missing", freshness: "clean", message: e, lastUpdatedAt: null };
 }
-function zBe(e) {
+function zBe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ e) {
   return {
     setActiveMediatedBody: (t) => e({ activeMediatedBody: t }),
     setSpectralEmbodimentSourceAsset: (t) => e({ spectralEmbodimentSourceAsset: t }),
@@ -259,6 +263,7 @@ const {
   formatFixed4: IO,
   withDefaultMachineParams: pp
 } = __XenTs_carrierBodyProfiles;
+/** @type {any[]} */
 const WQ = [
     {
       id: "legacy-supernote-5.69",
@@ -654,8 +659,10 @@ function HBe() {
     sourceBranches: [...e.sourceBranches]
   }));
 }
+/** Carrier body machine by id; an unknown id gives the interval body.
+ * @param {string} e @returns {NonNullable<ReturnType<typeof EO.get>>} */
 function mo(e) {
-  return EO.get(e) ?? EO.get("branch-c-interval-body");
+  return /** @type {any} */ (EO.get(e) ?? EO.get("branch-c-interval-body"));
 }
 function qQ(e, t) {
   const n = mo(e);
@@ -735,7 +742,7 @@ function F0(e, t) {
     source: e?.source ?? n.source
   };
 }
-function $Q(e, t) {
+function $Q(/** @type {import('../../ts/forge/forgeWorkspace').CarrierIntegralSelection} */ e, t) {
   const n = t.machineId ?? e.machineId,
     r = n !== e.machineId,
     a = mo(n),
@@ -807,7 +814,7 @@ function oU() {
 function iU() {
   return wR();
 }
-function hDe(e) {
+function hDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ e) {
   return {
     setCarrierIntegralSelection: (t) => {
       __f333Stop();
@@ -851,7 +858,8 @@ const {
   } = __XenTs_carrierBodyProfiles,
   CR = __XenTs_carrierBodyProfiles.normalizeBrushProfiles,
   gDe = CR;
-function bDe(e) {
+/** @returns {import('../../ts/forge/projectSnapshot').ProjectSnapshot} */
+function bDe(/** @type {Xen.ForgeWorkspace} */ e) {
   return {
     carrierDetune: __forgeDetuneAmount(e.spectralData.carrierDetune),
     fractaliaInstrument:
@@ -899,6 +907,7 @@ function bDe(e) {
     carrierIntegralHarmonicXplore: oi(e.carrierIntegralHarmonicXplore)
   };
 }
+/** @param {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} set @param {() => Xen.ForgeWorkspace} get @param {unknown} input */
 function yDe(set, get, input) {
   const prepared = __ForgeProjectSnapshot.prepare(input, get()),
     n = prepared.snapshot;
@@ -944,10 +953,10 @@ function yDe(set, get, input) {
   }));
   if (!__F341Workbench.isProjectRestore()) void __f342RestoreProject(n.donorWorkbench);
 }
-function SDe(e, t) {
+function SDe(/** @type {import('../../ts/forge/forgeWorkspace').StoreSet<Xen.ForgeWorkspace>} */ e, /** @type {() => Xen.ForgeWorkspace} */ t) {
   return { createProjectSnapshot: () => bDe(t()), loadProjectSnapshot: (n) => yDe(e, t, n) };
 }
-function vDe(e, t, n = {}) {
+function vDe(/** @type {Xen.SpectralGrid} */ e, t, n = {}) {
   const r = e.height,
     a = e.width;
   switch (t) {
@@ -1079,6 +1088,7 @@ class xDe {
   traceBias = new Float32Array(0);
   initialized = !1;
   sourceSignature = "none";
+  /** @type {import('../../ts/forge/projectSnapshot').BodyPiece | null} */
   stampMeta = null;
   resize(t, n) {
     (this.width === t && this.height === n && this.bodyMass.length === t * n) ||
@@ -1111,7 +1121,7 @@ class xDe {
   getIndex(t, n) {
     return n * this.width + t;
   }
-  sampleBilinear(t, n, r, a, o, i = 0) {
+  sampleBilinear(/** @type {Float32Array} */ t, n, r, a, o, i = 0) {
     if (a < 0 || a >= n || o < 0 || o >= r) return i;
     const s = Math.floor(a),
       l = Math.floor(o),
@@ -1125,7 +1135,7 @@ class xDe {
       x = t[d * n + c] ?? i;
     return b * (1 - p) * (1 - f) + g * p * (1 - f) + y * (1 - p) * f + x * p * f;
   }
-  buildSignature(t, n) {
+  buildSignature(/** @type {Xen.SourceAsset | null} */ t, /** @type {Xen.SpectralGrid} */ n) {
     return t
       ? `${t.fileName}:${t.originalDuration}:${t.importStartSec}:${t.importDurationSec}:${n.width}x${n.height}`
       : `none:${n.width}x${n.height}`;
@@ -1144,7 +1154,7 @@ class xDe {
       traceBias: r > 0.01 ? 0.06 : 0
     };
   }
-  reseedCellFromSpectralData(t, n, r, a = "reseed") {
+  reseedCellFromSpectralData(/** @type {Xen.SpectralGrid} */ t, n, r, a = "reseed") {
     const o = this.getIndex(n, r),
       i = t.get(n, r),
       s = this.computeDefaultCellState(n, r, i);
@@ -1175,7 +1185,7 @@ class xDe {
       (this.impactBias[o] = s.impactBias),
       (this.traceBias[o] = s.traceBias));
   }
-  ensureInitialized(t, n) {
+  ensureInitialized(/** @type {Xen.SpectralGrid} */ t, /** @type {Xen.SourceAsset | null} */ n) {
     const r = this.buildSignature(n, t);
     (!this.initialized ||
       this.width !== t.width ||
@@ -1183,7 +1193,7 @@ class xDe {
       r !== this.sourceSignature) &&
       this.seedFromSpectralData(t, n);
   }
-  seedFromSpectralData(t, n) {
+  seedFromSpectralData(/** @type {Xen.SpectralGrid} */ t, /** @type {Xen.SourceAsset | null} */ n) {
     this.resize(t.width, t.height);
     const r = n?.analysisCache?.transientEnvelope;
     for (let a = 0; a < this.height; a++)
@@ -1205,7 +1215,7 @@ class xDe {
       }
     ((this.initialized = !0), (this.sourceSignature = this.buildSignature(n, t)));
   }
-  syncRegionFromSpectralData(t, n, r, a, o = "reseed") {
+  syncRegionFromSpectralData(/** @type {Xen.SpectralGrid} */ t, n, r, a, o = "reseed") {
     if (!this.initialized) return;
     const i = Math.max(1, Math.ceil(a + 2)),
       s = Math.max(0, n - i),
@@ -1215,7 +1225,7 @@ class xDe {
     for (let p = c; p <= d; p++)
       for (let f = s; f <= l; f++) this.reseedCellFromSpectralData(t, f, p, o);
   }
-  scrubSilentRegionFromSpectralData(t, n, r, a) {
+  scrubSilentRegionFromSpectralData(/** @type {Xen.SpectralGrid} */ t, n, r, a) {
     this.syncRegionFromSpectralData(t, n, r, a, "preserve");
   }
   captureStampMeta(t, n, r, a) {
@@ -1273,7 +1283,7 @@ class xDe {
             (this.traceBias[c] = Math.min(1, this.traceBias[c] + 0.25)));
         }
   }
-  pasteCapturedStampMetadata(t, n, r, a, o, i, s = {}) {
+  pasteCapturedStampMetadata(/** @type {Xen.SpectralGrid} */ t, n, r, a, o, i, s = {}) {
     if (!this.stampMeta) {
       this.syncRegionFromSpectralData(t, r, a, Math.max(n.width, n.height) * 0.6);
       return;
@@ -1359,7 +1369,7 @@ class xDe {
             (this.traceBias[te] = Math.max(this.traceBias[te], fe * X)));
       }
   }
-  applySteinmetz(t, n, r, a, o, i, s) {
+  applySteinmetz(/** @type {Xen.SpectralGrid} */ t, n, r, a, o, i, s) {
     if (!this.initialized) return;
     const l = Math.max(1, Math.ceil(a));
     for (let c = -l; c <= l; c++)
@@ -1391,7 +1401,7 @@ class xDe {
         }
       }
   }
-  applyMorph(t, n, r, a, o, i, s, l) {
+  applyMorph(/** @type {Xen.SpectralGrid} */ t, n, r, a, o, i, s, l) {
     if (!this.initialized) return;
     const c = Math.max(2, Math.ceil(a)),
       d = Math.max(0, n - c - 2),
@@ -1526,7 +1536,7 @@ class xDe {
     }
     this.scrubSilentRegionFromSpectralData(t, n, r, a + 2);
   }
-  applySourceTraceMetadata(t, n, r, a, o, i, s, l) {
+  applySourceTraceMetadata(/** @type {Xen.SpectralGrid} */ t, /** @type {Xen.SourceAsset} */ n, r, a, o, i, s, l) {
     if (!this.initialized) return;
     const c = n.analysisCache;
     if (!c) return;
@@ -1579,8 +1589,9 @@ class xDe {
             (this.bodyMass[T] = Math.max(this.bodyMass[T], t.get(B, O))));
       }
   }
+  /** @returns {import('../../ts/forge/projectSnapshot').BodySnapshot} */
   captureSnapshot() {
-    const t = (n) =>
+    const t = (/** @type {import('../../ts/forge/projectSnapshot').BodyPiece | null} */ n) =>
       n
         ? {
             width: n.width,
@@ -1611,7 +1622,7 @@ class xDe {
       stampMeta: t(this.stampMeta)
     };
   }
-  restoreSnapshot(t) {
+  restoreSnapshot(/** @type {import('../../ts/forge/projectSnapshot').BodySnapshot} */ t) {
     ((this.width = t.width),
       (this.height = t.height),
       (this.bodyMass = t.bodyMass.slice()),

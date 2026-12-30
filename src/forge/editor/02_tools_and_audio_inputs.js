@@ -135,19 +135,19 @@ const y4e = new Set([
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
-const PE = (e) => {
+const PE = (/** @type {Xen.FieldInput} */ e) => {
     e.currentTarget.blur();
   },
-  tA = { tabIndex: -1, onPointerUp: PE, onMouseUp: (e) => e.currentTarget.blur() };
+  tA = { tabIndex: -1, onPointerUp: PE, onMouseUp: (/** @type {Xen.FieldInput} */ e) => e.currentTarget.blur() };
 /* xen-lazy:lab */
-function n_(e, t) {
+function n_(/** @type {AudioBuffer} */ e, t) {
   const { length: n, numberOfChannels: r } = e,
     a = new Float32Array(n);
   if (r <= 0) return a;
   const o = e.getChannelData(Math.max(0, Math.min(r - 1, t)));
   return (a.set(o), a);
 }
-function k4e(e) {
+function k4e(/** @type {AudioBuffer} */ e) {
   const { numberOfChannels: t, length: n } = e,
     r = new Float32Array(n);
   for (let a = 0; a < t; a++) {
@@ -156,7 +156,7 @@ function k4e(e) {
   }
   return r;
 }
-function P4e(e, t) {
+function P4e(/** @type {Float32Array} */ e, /** @type {Float32Array} */ t) {
   const n = Math.min(e.length, t.length),
     r = new Float32Array(n),
     a = new Float32Array(n);
@@ -172,7 +172,7 @@ function I4e(e) {
   for (let n = 0; n < e; n++) t[n] = 0.5 * (1 - Math.cos((2 * Math.PI * n) / Math.max(1, e - 1)));
   return t;
 }
-function E4e(e, t = 1024) {
+function E4e(/** @type {Float32Array} */ e, t = 1024) {
   const n = new Float32Array(t);
   if (e.length === 0) return n;
   for (let r = 0; r < t; r++) {
@@ -187,7 +187,7 @@ function E4e(e, t = 1024) {
   }
   return n;
 }
-function F4e(e, t, n = 1024) {
+function F4e(/** @type {Float32Array} */ e, /** @type {Float32Array} */ t, n = 1024) {
   const r = new Float32Array(n);
   if (e.length === 0 || t.length === 0) return r;
   for (let a = 0; a < n; a++) {
@@ -209,7 +209,7 @@ function F4e(e, t, n = 1024) {
   }
   return r;
 }
-function QU(e, t = -160) {
+function QU(/** @type {Float32Array} */ e, t = -160) {
   let n = -160;
   for (let o = 0; o < e.length; o++) e[o] > n && (n = e[o]);
   const r = n > -159 ? n - 85 : t,
@@ -220,7 +220,7 @@ function QU(e, t = -160) {
   }
   return a;
 }
-async function UU(e, t, n, r) {
+async function UU(/** @type {Xen.SourceAsset} */ e, t, n, r) {
   const a = e.monoSamples,
     o = e.sampleRate,
     i = Math.max(0.05, e.importDurationSec),
@@ -263,7 +263,7 @@ async function UU(e, t, n, r) {
   }
   return (r?.(1), f);
 }
-function KU(e, t) {
+function KU(/** @type {Xen.SourceAsset} */ e, t) {
   const n = new Float32Array(t),
     r = e.sampleRate,
     a = Math.max(0.05, e.importDurationSec),
@@ -308,7 +308,7 @@ async function av(e, t) {
   const n = await T4e(e, t);
   return { ...e, analysisCache: n };
 } // F3.5.1: replace legacy FLAC/audio preload without changing the exported audio-source contract.
-async function Cg(file, onProgress) {
+async function Cg(/** @type {File} */ file, onProgress) {
   const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextCtor) throw new Error("AudioContext unavailable.");
   // A compressed file's byte length is not its decoded PCM footprint.
@@ -441,7 +441,7 @@ function sg(e, t) {
     i = Math.max(0.05, Math.min(n, o));
   return { ...e, importStartSec: a, importDurationSec: i, analysisCache: void 0 };
 }
-function L4e(e, t, n, r, a = "window") {
+function L4e(/** @type {CanvasRenderingContext2D} */ e, /** @type {Xen.SourceAsset} */ t, n, r, a = "window") {
   (e.clearRect(0, 0, n, r), (e.fillStyle = "#060913"), e.fillRect(0, 0, n, r));
   const o = t?.waveformPreview?.length
       ? t.waveformPreview
@@ -544,13 +544,13 @@ function N4e(e) {
       ? new Float32Array(e.map((t) => Number(t) || 0))
       : new Float32Array(zM * _M * 2);
 }
-function O4e(e, t = _M) {
+function O4e(/** @type {Float32Array} */ e, t = _M) {
   const n = Math.max(1, Math.round(Number.isFinite(t) ? t : _M)),
     r = e.length >= zM * n * 2 ? e.length / 2 : e.length,
     a = r > 0 && r % n === 0 ? r / n : zM;
   return Math.max(8, Math.round(a));
 }
-function _4e(e, t = {}) {
+function _4e(/** @type {Float32Array} */ e, t = {}) {
   const n = Math.max(1, Math.round(Number.isFinite(t.height ?? NaN) ? Number(t.height) : _M)),
     r = t.widthMode ?? "inferred-width",
     a = Math.max(8, Math.round(Number.isFinite(t.fixedWidth ?? NaN) ? Number(t.fixedWidth) : zM));
@@ -569,7 +569,7 @@ function TR(e, t = {}) {
     h <= 2048 &&
     n.length === w * h * 2;
   const r = explicit ? { width: w, height: h } : _4e(n, t),
-    a = new ph(r.width, r.height);
+    a = /** @type {any} */ (new ph(r.width, r.height));
   a.restoreData(n);
   a.melodicCarrier = e.melodicCarrier ?? null;
   return __forgeDetuneRenderGrid(a, e.carrierDetune);
@@ -630,6 +630,7 @@ function W4e(e) {
     t
   );
 }
+/** @param {import('../../ts/forge/hearing').HearingRequest} e @returns {import('../../ts/forge/hearing').HearingContext} */
 function IB(e) {
   const t = mo(e.machineId),
     n = G4e(e),
@@ -664,7 +665,7 @@ function IB(e) {
     p = Math.pow(2, (e.previewPitchSemitones ?? 0) / 12),
     f = !!e.loopPreview,
     b = Number.isFinite(e.renderDurationSec)
-      ? Math.max(0.25, Math.min(32, e.renderDurationSec))
+      ? Math.max(0.25, Math.min(32, /** @type {number} */ (e.renderDurationSec)))
       : j4e({
           bars: e.snapshot.materialExport.bars,
           beatsPerBar: e.snapshot.materialExport.beatsPerBar,
@@ -984,7 +985,7 @@ function p3e(e, t, n) {
   const a = (1 - $l(e, 0, Math.max(1, t) - 1) / Math.max(1, t - 1) - 0.5) * d3e;
   return Math.log2($l(n, 16, 2e4)) + a;
 }
-function JU(e, t = 1) {
+function JU(/** @type {Xen.SpectralGrid} */ e, t = 1) {
   if (!e || e.width < 1 || e.height < 1) return 110 * $l(t, 0.0625, 16);
   const n = Math.max(1, Math.floor(e.width / 32)),
     r = Math.max(1, Math.floor(e.height / 96));
@@ -1011,7 +1012,7 @@ function Ey(e) {
 function Qb(e, t) {
   return e <= 0 ? 1 : 1 - Math.exp(-1 / (t * (e / 1e3)));
 }
-function ZU(e, t) {
+function ZU(/** @type {import('../../ts/runtime/harmonicXploreLens').HarmonicXploreOscillatorType} */ e, t) {
   const n = (((t / (Math.PI * 2)) % 1) + 1) % 1;
   switch (e) {
     case "square":
@@ -1088,7 +1089,7 @@ function b3e(e, t, n = 2) {
   const i = globalThis.AudioContext || globalThis.webkitAudioContext;
   return new i({ sampleRate: a }).createBuffer(n, r, a);
 }
-function y3e(e) {
+function y3e(/** @type {Xen.SpectralGrid} */ e) {
   if (!!!(e && e.width > 0 && e.height > 0))
     return {
       gestaltKey: da("harmonic-xplore-direct/no-spectral-gestalt"),
@@ -1189,7 +1190,7 @@ function TB(e) {
 function LR(e) {
   return TB(e);
 }
-function eK(e, t) {
+function eK(e, /** @type {import('../../ts/runtime/harmonicXploreLens').HarmonicXploreSelection} */ t) {
   const n = TB(e),
     r = oi(t ?? wR()),
     a = yB(n),
@@ -1233,6 +1234,7 @@ function S3e(e) {
     ((e.outL[o] = Math.tanh(Math.tanh(d * f) * c)), (e.outR[o] = Math.tanh(Math.tanh(p * f) * c)));
   }
 }
+/** @param {Xen.Props<'synthLab' | 'harmonicXplore' | 'spectralData'>} e */
 async function BR(e) {
   const t = Math.max(8e3, Math.round(e.sampleRate ?? 44100)),
     n = Math.max(

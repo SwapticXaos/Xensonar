@@ -70,7 +70,7 @@ function __xenRecipeAndEqZipEntries() {
   files.push({ name: "eq_presets_snapshot.json", text: JSON.stringify(eq, null, 2) + "\n" });
   return files;
 }
-async function Bre(e) {
+async function Bre(/** @type {Xen.Props<'audioCtx'>} */ e) {
   if (typeof document > "u" || typeof URL > "u") return !1;
   try {
     const t = await y6(),
@@ -502,7 +502,7 @@ function __XenDesktopDownloadButton() {
     [os, setOs] = P.useState(__xenDetectOs),
     [more, setMore] = P.useState(!1),
     [at, setAt] = P.useState(null);
-  const btnRef = P.useRef(null),
+  const btnRef = P.useRef(/** @type {HTMLButtonElement | null} */ (null)),
     fetchedAtRef = P.useRef(0);
   if (typeof window !== "undefined" && window.__XenDesktop?.isDesktop)
     return u.jsx(__XenDesktopMenu, {});
@@ -933,7 +933,7 @@ function __XenDesktopDownloadButton() {
      the buttons keep their pointer). A press only becomes a drag after 5 px of movement, so the
      header's buttons (which act on release) keep working; the click that ends a drag is swallowed. */
 const __xenIsDesktop = () => typeof window !== "undefined" && !!window.__XenDesktop?.isDesktop;
-function __xenHeaderDrag(el) {
+function __xenHeaderDrag(/** @type {HTMLElement | null} */ el) {
   const D = __xenIsDesktop() ? window.__XenDesktop : null;
   if (!el || !D?.window) return () => {};
   let st = null,
@@ -941,11 +941,11 @@ function __xenHeaderDrag(el) {
     raf = 0,
     swallow = !1,
     prevUserSelect = "";
-  const skip = (t) =>
+  const skip = (/** @type {HTMLElement} */ t) =>
     t?.closest?.(
       "input,select,textarea,[contenteditable=true],[data-xen-no-drag],[role=dialog],[role=menu]"
     );
-  const skipDbl = (t) =>
+  const skipDbl = (/** @type {HTMLElement} */ t) =>
     t?.closest?.(
       "button,a,input,select,textarea,label,[role=button],[contenteditable=true],[data-xen-no-drag],[role=dialog],[role=menu]"
     );
@@ -966,11 +966,11 @@ function __xenHeaderDrag(el) {
       swallow = !1;
     }, 0);
   };
-  const down = (ev) => {
+  const down = (/** @type {Xen.PointerInput} */ ev) => {
     if (ev.button !== 0 || skip(ev.target)) return;
     st = { x: ev.screenX, y: ev.screenY, id: ev.pointerId, moving: !1, nativeMove: !1 };
   };
-  const move = (ev) => {
+  const move = (/** @type {Xen.PointerInput} */ ev) => {
     if (!st || ev.pointerId !== st.id) return;
     if (st.nativeMove) return;
     const dx = Math.round(ev.screenX - st.x),
@@ -1023,7 +1023,7 @@ function __xenHeaderDrag(el) {
   const lost = () => {
     if (st && st.moving) finish();
   };
-  const click = (ev) => {
+  const click = (/** @type {Xen.FieldInput} */ ev) => {
     if (swallow) {
       ev.stopPropagation();
       ev.preventDefault();
@@ -1066,7 +1066,7 @@ function __XenWindowControls() {
   P.useEffect(() => {
     act("state");
     const off = D.onWindowState?.(apply);
-    const key = (ev) => {
+    const key = (/** @type {Xen.KeyInput} */ ev) => {
       if (ev.key === "F11" && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
         ev.preventDefault();
         act("fullscreen");
@@ -1144,8 +1144,8 @@ function __XenDesktopMenu() {
       return bo && bo.rolledBack ? bo : null;
     }),
     [updChecking, setUpdChecking] = P.useState(!1);
-  const btnRef = P.useRef(null),
-    panelRef = P.useRef(null);
+  const btnRef = P.useRef(/** @type {HTMLButtonElement | null} */ (null)),
+    panelRef = P.useRef(/** @type {HTMLDivElement | null} */ (null));
   P.useEffect(() => {
     Promise.resolve(D.info?.())
       .then((v) => v && setDi(v))
@@ -2378,7 +2378,7 @@ function Nre({
   onOpenPsylab: __xenOpenPsylab
 }) {
   const [f, b] = P.useState(!1);
-  const __xenHdr = P.useRef(null);
+  const __xenHdr = P.useRef(/** @type {HTMLElement | null} */ (null));
   P.useEffect(() => __xenHeaderDrag(__xenHdr.current), []);
   return u.jsxs("header", {
     ref: __xenHdr,
@@ -2399,7 +2399,7 @@ function Nre({
             onClick: i,
             className:
               "relative shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70",
-            "aria-label": t ? "Marker setzen" : "Xensonar Logo",
+            "aria-label": t ? "Set marker" : "Xensonar Logo",
             title: t ? "Set Marker (Logo/F9)" : "Xensonar Logo",
             children: [
               n.map((g, y) =>
@@ -2624,7 +2624,7 @@ function _re(e, t, n, r) {
       const i = (b, g, y) => {
           o.current?.onInputEvent?.({ room: t, type: b, key: g, pointer: y });
         },
-        s = (b) => {
+        s = (/** @type {Xen.KeyInput} */ b) => {
           const y = b.target?.tagName?.toLowerCase();
           y === "input" ||
             y === "textarea" ||
@@ -2634,13 +2634,13 @@ function _re(e, t, n, r) {
         l = (b) => {
           (i("keyup", b.key), a.current.onKeyUp?.(b));
         },
-        c = (b) => {
+        c = (/** @type {Xen.ClientPoint} */ b) => {
           (i("pointerdown", void 0, { x: b.clientX, y: b.clientY }), a.current.onPointerDown?.(b));
         },
-        d = (b) => {
+        d = (/** @type {Xen.ClientPoint} */ b) => {
           (i("pointermove", void 0, { x: b.clientX, y: b.clientY }), a.current.onPointerMove?.(b));
         },
-        p = (b) => {
+        p = (/** @type {Xen.ClientPoint} */ b) => {
           (i("pointerup", void 0, { x: b.clientX, y: b.clientY }), a.current.onPointerUp?.(b));
         },
         f = [];
@@ -2804,7 +2804,7 @@ function Xre(e, t, n, r) {
         );
     }, [n, t, e]));
 }
-function Yre({
+function Yre(/** @type {Record<string, any>} */ {
   room: e,
   roomId: t,
   canvasRef: n,

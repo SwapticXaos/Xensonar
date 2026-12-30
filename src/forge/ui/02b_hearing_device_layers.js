@@ -182,7 +182,7 @@ function d$({
                               u.jsx("div", {
                                 className:
                                   "text-[10px] uppercase tracking-[0.22em] text-neutral-500",
-                                children: "Wertekombination"
+                                children: "Value Combination"
                               }),
                               u.jsx("div", {
                                 className: "flex flex-wrap gap-1.5",
@@ -223,7 +223,7 @@ function d$({
                                 "data-xensonar-carrier-integral-lesart-lab": "true",
                                 children: [
                                   Hn({
-                                    label: "Stimmenlimit",
+                                    label: "Voice Limit",
                                     value: l.maxVoices,
                                     min: 1,
                                     max: 512,
@@ -232,7 +232,7 @@ function d$({
                                     onChange: (T) => c("maxVoices", T)
                                   }),
                                   Hn({
-                                    label: "Linienlimit",
+                                    label: "Line Limit",
                                     value: l.maxLines,
                                     min: 1,
                                     max: 512,
@@ -241,7 +241,7 @@ function d$({
                                     onChange: (T) => c("maxLines", T)
                                   }),
                                   Hn({
-                                    label: "Fensterlimit",
+                                    label: "Window Limit",
                                     value: l.maxWindows,
                                     min: 1,
                                     max: 256,
@@ -281,7 +281,7 @@ function d$({
                                     onChange: (T) => c("clusterMergeStrength", T)
                                   }),
                                   Hn({
-                                    label: "Mikroversatz",
+                                    label: "Micro Offset",
                                     value: l.microOffsetStrength,
                                     min: 0,
                                     max: 1,
@@ -482,7 +482,7 @@ function d$({
                                         onChange: (T) => F({ rolloff: T })
                                       }),
                                       Hn({
-                                        label: "Detaildichte",
+                                        label: "Detail Density",
                                         value: w.detailDensity,
                                         min: 0.2,
                                         max: 1,
@@ -524,7 +524,7 @@ function d$({
                                       u.jsx("span", {
                                         className:
                                           "mr-1 text-[10px] uppercase tracking-[0.14em] text-lime-100/55",
-                                        children: "Detailmodus"
+                                        children: "Detail Mode"
                                       }),
                                       [
                                         [

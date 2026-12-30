@@ -1,7 +1,7 @@
 
 
 /* The only bridge between the pure renderer and the historical application. */
-function __f352Clone(value){if(value==null||typeof value!=='object')return value;if(ArrayBuffer.isView(value))return new value.constructor(value);if(Array.isArray(value))return value.map(__f352Clone);return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,__f352Clone(v)]));}
+function __f352Clone(value){if(value==null||typeof value!=='object')return value;if(ArrayBuffer.isView(value))return new /** @type {any} */ (value.constructor)(value);if(Array.isArray(value))return value.map(__f352Clone);return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,__f352Clone(v)]));}
 function __f352Freeze(value){if(!value||typeof value!=='object'||ArrayBuffer.isView(value))return value;for(const v of Object.values(value))__f352Freeze(v);return Object.freeze(value);}
 /* F3.56.1: non-audio metadata bridge for the optional Cecilia layer.
  * F3.56's independent PCM material renderer has no grain-state schedule.

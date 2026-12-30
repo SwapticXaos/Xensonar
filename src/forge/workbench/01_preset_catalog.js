@@ -128,7 +128,7 @@ const __F341PresetCatalog = Object.freeze({
     }, {
         id: "gestalt-articulation",
         name: "Sound Form · Articulation · 2",
-        description: "Ü · observed onset, typical body and decay follow carrier-owned time.",
+        description: "Variant 2 · observed onset, typical body and decay follow carrier-owned time.",
         values: {
             engine: "spectral",
             materialPilot: !0,
@@ -164,7 +164,7 @@ const __F341PresetCatalog = Object.freeze({
     }, {
         id: "gestalt-imprint",
         name: "Sound Form · Resonant Imprint · 2",
-        description: "Ü · coherent phrase transport with a stable absolute resonance envelope.",
+        description: "Variant 2 · coherent phrase transport with a stable absolute resonance envelope.",
         values: {
             engine: "spectral",
             materialPilot: !0,
@@ -199,7 +199,7 @@ const __F341PresetCatalog = Object.freeze({
     }, {
         id: "gestalt-motion",
         name: "Sound Form · Timbre Motion · 2",
-        description: "Ü · signed pitch movement and changing stroke shape drive a reversible source journey.",
+        description: "Variant 2 · signed pitch movement and changing stroke shape drive a reversible source journey.",
         values: {
             engine: "spectral",
             materialPilot: !0,
@@ -234,7 +234,7 @@ const __F341PresetCatalog = Object.freeze({
     }, {
         id: "gestalt-weave",
         name: "Sound Form · Material States · 2",
-        description: "Ü · observed recurring donor states and transitions guide phrase selection.",
+        description: "Variant 2 · observed recurring donor states and transitions guide phrase selection.",
         values: {
             engine: "spectral",
             materialPilot: !0,
@@ -268,7 +268,7 @@ const __F341PresetCatalog = Object.freeze({
     }, {
         id: "material-flow",
         name: "Sound Material · Motion · 2",
-        description: "Ü · full-spectrum transport with faster peak tracking and explicit source-time ownership.",
+        description: "Variant 2 · full-spectrum transport with faster peak tracking and explicit source-time ownership.",
         values: {
             engine: "spectral",
             materialPilot: !0,
@@ -302,7 +302,7 @@ const __F341PresetCatalog = Object.freeze({
     }, {
         id: "signature-pilot",
         name: "Donor Signature · Experiment · 2",
-        description: "Ü · original spectral deviations and donor motion retain a more direct source character.",
+        description: "Variant 2 · original spectral deviations and donor motion retain a more direct source character.",
         values: {
             engine: "spectral",
             signaturePilot: !1,
@@ -355,7 +355,7 @@ const __F341PresetCatalog = Object.freeze({
     }, {
         id: "film",
         name: "Spectral Film · 2",
-        description: "Ü · painted width sculpts spectral bandwidth around each carrier voice.",
+        description: "Variant 2 · painted width sculpts spectral bandwidth around each carrier voice.",
         values: {
             engine: "spectral",
             mapping: .9,
@@ -386,7 +386,7 @@ const __F341PresetCatalog = Object.freeze({
     }, {
         id: "air",
         name: "Breath & Friction · 2",
-        description: "Ü · source-derived spectral texture and irregular components; no generated noise layer.",
+        description: "Variant 2 · source-derived spectral texture and irregular components; no generated noise layer.",
         values: {
             engine: "spectral",
             noise: 1.8,
@@ -417,7 +417,7 @@ const __F341PresetCatalog = Object.freeze({
     }, {
         id: "freeze",
         name: "Still Image · 2",
-        description: "Ü · hold one interior donor frame with continuous phase and carrier pitch.",
+        description: "Variant 2 · hold one interior donor frame with continuous phase and carrier pitch.",
         values: {
             engine: "spectral",
             motion: 0,
@@ -448,7 +448,7 @@ const __F341PresetCatalog = Object.freeze({
     }, {
         id: "wander",
         name: "Wandering · 2",
-        description: "Ü · visit allowed source regions phrase by phrase and reflect smoothly inside them.",
+        description: "Variant 2 · visit allowed source regions phrase by phrase and reflect smoothly inside them.",
         values: {
             engine: "spectral",
             motion: 2.2,

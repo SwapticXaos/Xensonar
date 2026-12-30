@@ -124,8 +124,7 @@ function Poe({
   room: e,
   mainRoomProps: t,
   topologyPanelProps: n,
-  xenpolarRoomProps: r,
-  irrlichtArenaPanelProps: a
+  xenpolarRoomProps: r
 }) {
   return u.jsxs(u.Fragment, {
     children: [
@@ -154,7 +153,6 @@ function Poe({
           }),
           children: u.jsx(__XenXenpolarLazyRoom, { ...r })
         }),
-      e === "GAME" && u.jsx(S2, { title: "Irrlicht" }),
       e === "MULTITRACK" &&
         u.jsx(P.Suspense, {
           fallback: u.jsx("div", {
@@ -306,7 +304,7 @@ function __xenPrefixFilterGroups(groups, query) {
         entries: group.entries.filter((item) => {
           const label = String(item.label || "").toLowerCase();
           const category = label.split(" · ").at(-1);
-          return groupMatch || label.startsWith(prefix) || category.startsWith(prefix);
+          return groupMatch || label.startsWith(prefix) || category?.startsWith(prefix);
         })
       };
     })
@@ -326,9 +324,9 @@ function __XenPresetPopover({
 }) {
   const [open, setOpen] = P.useState(false),
     [query, setQuery] = P.useState("");
-  const anchorRef = P.useRef(null),
-    popoverRef = P.useRef(null),
-    searchRef = P.useRef(null);
+  const anchorRef = P.useRef(/** @type {HTMLButtonElement | null} */ (null)),
+    popoverRef = P.useRef(/** @type {HTMLElement | null} */ (null)),
+    searchRef = P.useRef(/** @type {HTMLInputElement | null} */ (null));
   const [pos, setPos] = P.useState({ left: 8, top: 8, width: 220, maxHeight: 360 });
   const rows = __xenPrefixFilterGroups(groups, query);
   const canonicalValue =
@@ -387,7 +385,7 @@ function __XenPresetPopover({
     close();
     anchorRef.current?.focus({ preventScroll: true });
   };
-  const key = (e) => {
+  const key = (/** @type {Xen.KeyInput} */ e) => {
     e.stopPropagation();
     if (e.key === "Escape") {
       e.preventDefault();
@@ -488,7 +486,7 @@ function __XenPresetPopover({
                                     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                                       e.preventDefault();
                                       const nodes = [
-                                        ...popoverRef.current.querySelectorAll('[role="option"]')
+                                        .../** @type {HTMLElement} */ (popoverRef.current).querySelectorAll('[role="option"]')
                                       ];
                                       const i = nodes.indexOf(e.currentTarget),
                                         n = nodes[i + (e.key === "ArrowDown" ? 1 : -1)];
@@ -650,6 +648,7 @@ function __PerformanceSoundLane({
 /* SAMPLE-LIVE-02: independent role-scoped playback policy, no global sample asset writes. */
 const __XenLiveSampleProfiles = (() => {
   const roles = ["particle", "waveStarter", "keyboard"];
+  /** @type {(value: any) => import('../ts/live/songPerformance').SamplePlaybackProfile} */
   const clean = (value) => {
     const o = value && typeof value === "object" && !Array.isArray(value) ? value : {};
     return {
@@ -679,7 +678,9 @@ const __XenLiveSampleProfiles = (() => {
         cb();
       } catch {}
   };
-  const capture = () => Object.fromEntries(roles.map((role) => [role, { ...state[role] }]));
+  /** @type {() => NonNullable<Xen.SongSources['samplePlaybackProfiles']>} */
+  const capture = () =>
+    /** @type {any} */ (Object.fromEntries(roles.map((role) => [role, { ...state[role] }])));
   return Object.freeze({
     get: (role) => ({ ...state[roles.includes(role) ? role : "waveStarter"] }),
     active: (role) => {
@@ -777,9 +778,9 @@ const __XenP36SessionSampleLength = (() => {
    The sample-backed adapter below is deliberately fail-closed for other engines. */
 const __XenP36InstrumentFillTransfer = (() => {
   const roles = new Set(["particle", "wave", "keyboard"]);
-  const rendererPresetId = (role, preset) => {
+  const rendererPresetId = (/** @type {string} */ role, /** @type {string} */ preset) => {
     if (!roles.has(role) || typeof preset !== "string") return null;
-    const parsed = role === "particle" ? particleSound(preset) : $w(preset);
+    const parsed = /** @type {any} */ (role === "particle" ? particleSound(preset) : $w(preset));
     if (parsed?.kind === "nodal") return preset;
     if (parsed?.entrophonPreset) return parsed.entrophonPreset;
     if (parsed?.kind === "preset") {
@@ -789,9 +790,11 @@ const __XenP36InstrumentFillTransfer = (() => {
     return null;
   };
   const hex = /^[0-9a-f]{64}$/;
-  const valid = (item) =>
+  /** @returns {item is import('../ts/live/oneShotFills').InstrumentFill} */
+  const valid = (/** @type {any} */ item) =>
     item?.kind === "instrumentRendered" ? __xenP36InstrumentRenderedValid(item) : sampleValid(item);
-  const sampleValid = (item) => {
+  /** @returns {item is import('../ts/live/oneShotFills').SampledFill} */
+  const sampleValid = (/** @type {any} */ item) => {
     const p = item?.sourceProvenance;
     return (
       item?.kind === "instrumentSample" &&
@@ -825,7 +828,7 @@ const __XenP36InstrumentFillTransfer = (() => {
           item.samplePlaybackLengthSec <= 600))
     );
   };
-  async function digest(blob) {
+  async function digest(/** @type {Blob} */ blob) {
     if (!blob?.size || !globalThis.crypto?.subtle)
       throw Error("SHA-256 for native sample verification requires a secure browser context.");
     const bytes = await blob.arrayBuffer();
@@ -938,7 +941,7 @@ const __XenSessionInstrumentView = (() => {
   }
   const empty = (reason = "Not saved in this Session") =>
     Object.freeze({ id: null, name: "—", reason });
-  function nameFrom(id, entries, includeCurrent = false, lane = null) {
+  function nameFrom(id, entries, includeCurrent = false, /** @type {string | null} */ lane = null) {
     if (!id) return "—";
     const rows = __XenPerformanceCatalog.groups(entries, includeCurrent, [], lane);
     const match = rows.flatMap((row) => row.entries).find((row) => row.value === id);
@@ -1232,13 +1235,13 @@ const __XenOSQRSilentEdit = (() => {
 
 function __XenFillSafeSlider({ sessionId, role, index, item, field, label, min, max, step }) {
   const initial = Number(item[field] ?? (field === "volume" ? 1 : 0));
-  const range = P.useRef(null),
-    display = P.useRef(null),
+  const range = P.useRef(/** @type {HTMLInputElement | null} */ (null)),
+    display = P.useRef(/** @type {HTMLOutputElement | null} */ (null)),
     draft = P.useRef(initial);
   const committed = P.useRef(initial),
     dragging = P.useRef(false),
     pending = P.useRef(false),
-    lastSubmitted = P.useRef(null);
+    lastSubmitted = P.useRef(/** @type {number | null} */ (null));
   const show = (value, suffix = "") => {
     if (range.current) range.current.value = String(value);
     if (display.current)
@@ -1246,7 +1249,7 @@ function __XenFillSafeSlider({ sessionId, role, index, item, field, label, min, 
   };
   // While dragging: pure DOM data, no Session transaction, Worklet message,
   // PCM renderer, AudioNode or active voice modification.
-  const change = (event) => {
+  const change = (/** @type {Xen.FieldInput} */ event) => {
     const value = Number(event.currentTarget.value);
     if (!Number.isFinite(value)) return;
     draft.current = value;
@@ -1375,8 +1378,8 @@ function __XenFillDock() {
   // OSQR-RESIZE-01: purely visual, instance-local dock geometry. No Session, audio,
   // pattern, trigger, or Quick Rack ownership changes. Resize is imperative so
   // pointermove never competes with the real-time One-Shot trigger via React renders.
-  const fillDockRef = P.useRef(null),
-    resizeHandleRef = P.useRef(null),
+  const fillDockRef = P.useRef(/** @type {HTMLElement | null} */ (null)),
+    resizeHandleRef = P.useRef(/** @type {HTMLButtonElement | null} */ (null)),
     resizeGesture = P.useRef(null);
   const fillDrag = __xenUseDraggableDock({
     dockRef: fillDockRef,
@@ -1412,7 +1415,7 @@ function __XenFillDock() {
     knob.setAttribute("aria-valuenow", String(height));
     return height;
   };
-  const resizeDown = (event) => {
+  const resizeDown = (/** @type {Xen.PointerInput} */ event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
@@ -1425,14 +1428,14 @@ function __XenFillDock() {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {}
   };
-  const resizeMove = (event) => {
+  const resizeMove = (/** @type {Xen.PointerInput} */ event) => {
     const drag = resizeGesture.current;
     if (!drag || event.pointerId !== drag.id) return;
     event.preventDefault();
     event.stopPropagation();
     setResizeHeight(drag.height + event.clientY - drag.y);
   };
-  const resizeStop = (event) => {
+  const resizeStop = (/** @type {Xen.PointerInput} */ event) => {
     const drag = resizeGesture.current;
     if (!drag || drag.id !== event.pointerId) return;
     event.stopPropagation();
@@ -1441,7 +1444,7 @@ function __XenFillDock() {
     knob?.removeAttribute("data-osqr-dragging");
     if (knob?.hasPointerCapture(event.pointerId)) knob.releasePointerCapture(event.pointerId);
   };
-  const resizeKeys = (event) => {
+  const resizeKeys = (/** @type {Xen.KeyInput} */ event) => {
     const step = { ArrowUp: -20, ArrowDown: 20, PageUp: -80, PageDown: 80 }[event.key];
     if (step === undefined && event.key !== "Home" && event.key !== "End") return;
     event.preventDefault();
@@ -1488,7 +1491,7 @@ function __XenFillDock() {
       localStorage.setItem("xensonar.one-shot-fills.collapsed.v1", next ? "1" : "0");
     } catch {}
   };
-  const menuRef = P.useRef(null);
+  const menuRef = P.useRef(/** @type {HTMLElement | null} */ (null));
   const key = id === null ? "working" : String(id);
   P.useEffect(() => {
     setMenu(null);
@@ -2022,7 +2025,7 @@ function Ioe({
       return false;
     }
   });
-  const handle = P.useRef(null),
+  const handle = P.useRef(/** @type {HTMLButtonElement | null} */ (null)),
     panelId = P.useId();
   const toggle = () => {
     const next = !collapsed;
@@ -2160,7 +2163,7 @@ function Ioe({
 const __XenSpaceDecouplingHelp =
   "Hold Space: Decoupling Mode — freeze RFL, Bass and Drone Loop on a grid step while Keyboard, Wave Starter and Particles stay flexible.";
 const B6 = "Numpad × forward · Numpad ÷ backward";
-function Eoe(e) {
+function Eoe(/** @type {Xen.KeyInput} */ e) {
   return e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey
     ? null
     : e.code === "NumpadMultiply"

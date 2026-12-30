@@ -20,6 +20,9 @@ const __f35645PairedMethods = Object.freeze([
 
 /* xen-lazy:lab */
 
+/** The preparation that is running; everybody who asks meanwhile gets the same one.
+ * @type {Promise<any> | null} */
+__f3562EnsureDonor.inFlight = null;
 function __f3562EnsureDonor() {
   // The currently committed purple mask (or the last library donor) owns Donor preparation.
   // Deduplicate competing Play requests and allow cached exact-mask reuse in its resolver.
@@ -83,7 +86,7 @@ function eVe({ compact = false } = {}) {
     try {
       const entry = await X7({ name, snapshot: createSnapshot() });
       setName(entry.name);
-      setSuccess("Gesichert · " + entry.name);
+      setSuccess("Saved · " + entry.name);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Project could not be saved");
     } finally {
@@ -280,7 +283,7 @@ const rVe = {
     }
   }; /* SEND-MT-01: the meter (bars / Taktometer guides) belongs to the purple mask. A Full Track send keeps the mask's TEMPO: its bar count
    is scaled to the track length (fractional bars, like a raw import), the mask-relative guides are left out. Before, 4 mask bars on a 3-minute track meant 5 BPM. */
-function __xenScopedMeter(l, e, d) {
+function __xenScopedMeter(/** @type {Xen.MaterialExport} */ l, e, d) {
   if (!e?.fullTrack || !l) return l;
   const bpb = l.beatsPerBar || 4,
     bars =
@@ -306,9 +309,7 @@ function m$(e) {
       Math.min(r.monoSamples.length - a, Math.floor(Math.max(0.05, n.durationSec) * r.sampleRate))
     ),
     i = __XenForgeRawGain.apply(
-      globalThis.__xenSeamRegion
-        ? __xenSeamRegion(r.monoSamples, a, a + o, r.sampleRate).data
-        : Float32Array.from(r.monoSamples.subarray(a, a + o)),
+      __xenSeamRegion(r.monoSamples, a, a + o, r.sampleRate).data,
       e.source
     ),
     s = (() => {
@@ -342,7 +343,7 @@ function m$(e) {
         guideMarkers: l.guideMarkers,
         loopStartSec: 0,
         loopEndSec: d,
-        rootHz: __forgeMaterialRootHz(l.rootHz),
+        rootHz: __forgeMaterialRootHz(/** @type {any} */ (l).rootHz),
         sourceVersion: "xensonar-material-intake-v1",
         renderMode: "raw-loop-selection",
         durationSec: d,
@@ -382,9 +383,7 @@ const iVe = {
         ),
         i = r.channelCount > 1 ? [r.leftSamples, r.rightSamples] : [r.monoSamples],
         s = gU(
-          globalThis.__xenSeamChannels
-            ? __xenSeamChannels(i, r.monoSamples, a, a + o, r.sampleRate).channels
-            : i.map((b) => b.subarray(a, a + o)),
+          __xenSeamChannels(i, r.monoSamples, a, a + o, r.sampleRate).channels,
           r.sampleRate
         ),
         l = __xenScopedMeter(t.materialExport, e, o / Math.max(1, r.sampleRate)),
@@ -406,7 +405,7 @@ const iVe = {
             guideMarkers: l.guideMarkers,
             loopStartSec: 0,
             loopEndSec: d,
-            rootHz: __forgeMaterialRootHz(l.rootHz),
+            rootHz: __forgeMaterialRootHz(/** @type {any} */ (l).rootHz),
             sourceVersion: "xensonar-material-intake-v1",
             renderMode: "raw-root-follow-loop-selection",
             durationSec: d,

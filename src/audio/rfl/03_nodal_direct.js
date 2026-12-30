@@ -8,7 +8,7 @@
    Owner of the instruments: the Root Follow entry (synthPattern.nodalInstruments, embedded at send time); the library is only a
    fallback for entries saved before. One player per RFL session and pan position; it is registered in refs.activeNodesRef, so the
    RFL stop/fade (__f49StopRFL) disposes it together with every other node of the session. */
-const __xenRflNodalSessions=new WeakMap();   // refs -> {bus, ctx, players: Map(panKey -> {player|null, ready: Promise})}
+const __xenRflNodalSessions=/** @type {WeakMap<any, import('../../ts/live/rootFollowLoop').NodalNoteSession>} */ (new WeakMap());   // refs -> {bus, ctx, players: Map(panKey -> {player|null, ready: Promise})}
 const __xenRflNodalBanks=new WeakMap();      // nodalInstruments object (from the entry) -> Map(presetId -> normalized instrument)
 const __xenRflNodalStats={notes:0,played:0,dropped:0,unprepared:0,missing:0,errors:0,retuned:0};
 /** @type {any} */ let __xenRflNodalLastPlayer=null; // diagnostics only (stats().player)
@@ -25,23 +25,23 @@ function __xenRflNodalInstrument(presetId,bank){
  if(instrument||embedded)cache.set(presetId,instrument);
  return instrument;
 }
-/** @param {any} ctx @param {any} refs @param {any} bus */
+/** @param {BaseAudioContext} ctx @param {import('../../ts/live/rootFollowLoop').RootFollowRefs} refs @param {AudioNode} bus @returns {import('../../ts/live/rootFollowLoop').NodalNoteSession} */
 function __xenRflNodalSession(ctx,refs,bus){
- let s=__xenRflNodalSessions.get(refs);
+ let s=/** @type {import('../../ts/live/rootFollowLoop').NodalNoteSession | null | undefined} */ (__xenRflNodalSessions.get(refs));
  if(s&&(s.bus!==bus||s.ctx!==ctx||s.disposed)){__xenRflNodalSessions.delete(refs);s=null}
  if(!s){
   s={bus,ctx,players:new Map(),disposed:false};
-  const handle={stop(){s.disposed=true;for(const p of s.players.values()){try{p.player?.dispose()}catch{}try{p.pan?.disconnect()}catch{}}s.players.clear()},disconnect(){}};
+  const handle={stop(){/** @type {import('../../ts/live/rootFollowLoop').NodalNoteSession} */ (s).disposed=true;for(const p of /** @type {import('../../ts/live/rootFollowLoop').NodalNoteSession} */ (s).players.values()){try{p.player?.dispose()}catch{}try{p.pan?.disconnect()}catch{}}/** @type {import('../../ts/live/rootFollowLoop').NodalNoteSession} */ (s).players.clear()},disconnect(){}};
   refs.activeNodesRef.current.add(handle);__xenRflNodalSessions.set(refs,s);
  }
  return s;
 }
-/** @param {any} ctx @param {any} refs @param {any} bus @param {number} pan */
+/** @param {BaseAudioContext} ctx @param {import('../../ts/live/rootFollowLoop').RootFollowRefs} refs @param {AudioNode} bus @param {number} pan @returns {import('../../ts/live/rootFollowLoop').NodalPanPlayer} */
 function __xenRflNodalPlayer(ctx,refs,bus,pan){
  const s=__xenRflNodalSession(ctx,refs,bus),key=Math.round(pan*100);
  let p=s.players.get(key);if(p)return p;
  const panner=ctx.createStereoPanner();panner.channelCount=1;panner.channelCountMode='explicit';panner.pan.value=key/100;panner.connect(bus);
- p={player:null,pan:panner,failed:false,ready:null};s.players.set(key,p);
+ p=/** @type {import('../../ts/live/rootFollowLoop').NodalPanPlayer} */ ({player:null,pan:panner,failed:false,ready:/** @type {any} */ (null)});s.players.set(key,p);
  // The voice budget is shared with the Melodic Loop, the Live Room and the Art Installation (one ledger per context).
  const bridge=typeof __XenNodalInstallation!=='undefined'?__XenNodalInstallation.current:null;
  // One physical voice, one global ticket (as in the Melodic Loop); the DSP cost is accounted by the shared capacity ledger below.
@@ -54,7 +54,7 @@ function __xenRflNodalPlayer(ctx,refs,bus,pan){
 }
 /* Called once per scheduler tick from the direct synth path, before its notes are scheduled: prepares every Nodal instrument of the
    pattern on every pan position it is used with. Idempotent; the first tick of a loop may still find them unprepared (dropped, counted). */
-/** @param {any} ctx @param {any} refs @param {any} pattern */
+/** @param {BaseAudioContext} ctx @param {import('../../ts/live/rootFollowLoop').RootFollowRefs} refs @param {any} pattern */
 function __xenRflNodalPrepare(ctx,refs,pattern){
  const bus=refs?.gainRef?.current;if(!bus||!pattern?.tracks||!pattern?.notes)return false;
  const tracks=new Map(pattern.tracks.map(/** @param {any} t */ t=>[t.id,t]));let any=false;
@@ -101,10 +101,10 @@ function __xenRflNodalNote(e){
 }
 /* The root moves while a Nodal note sounds: retune it like the synth voices (Dye), at most once per scheduler tick, from 1 cent on.
    PCM-cached voices refuse (setFrequency -> false) and keep their pitch; they are short attack templates. */
-/** @param {any} refs @param {number} now @param {number} ratio */
+/** @param {import('../../ts/live/rootFollowLoop').RootFollowRefs} refs @param {number} now @param {number} ratio */
 function __xenRflNodalRetune(refs,now,ratio){
  const sess=__xenRflNodalSessions.get(refs);if(!sess?.voices?.length||!Number.isFinite(ratio)||ratio<=0)return 0;
- let n=0;sess.voices=sess.voices.filter(/** @param {any} v */ v=>v.end>now);
+ let n=0;sess.voices=sess.voices.filter(v=>v.end>now);
  for(const v of sess.voices){if(Math.abs(1200*Math.log2(ratio/v.ratio))<1)continue;
   const hz=Math.max(5,Math.min(12000,v.base*ratio));let ok=false;try{ok=v.voice.setFrequency(hz)}catch{}
   if(ok){v.ratio=ratio;n++;__xenRflNodalStats.retuned++}}

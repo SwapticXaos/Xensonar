@@ -13,7 +13,8 @@ function warnRflCycleTooShort(refs, detail) {
   console.warn("[xensonar][fractional-root-follow] Cannot play cycle below 25ms:", detail);
 }
 
-async function renderRflMaterial(e) {
+/** @returns {Promise<import('../ts/live/rootFollowLoop').RootFollowWindowResult>} */
+async function renderRflMaterial(/** @type {import('../ts/live/rootFollowLoop').MaterialWindow} */ e) {
   const { ctx, entry, quantizeBpm, refs, dynamicRefs } = e;
   const { nextWindowTime, planMaterialRun, clampRootHz } = __XenTs_rootFollowMaterial;
   const { MIN_CYCLE_SEC, requestedCycleSec, resolveMaterialClock } = __XenTs_rootFollowMaterial;
@@ -25,9 +26,9 @@ async function renderRflMaterial(e) {
 
   // A material of less than one bar keeps its short cycle; whole bars never go below a quarter second.
   const barSec = (60 / Math.max(40, quantizeBpm || 108)) * 4;
-  const fractionalBars = Number.isFinite(entry.bars) && entry.bars > 0 && entry.bars < 1;
+  const fractionalBars = Number.isFinite(entry.bars) && /** @type {number} */ (entry.bars) > 0 && /** @type {number} */ (entry.bars) < 1;
   const cycleSec = fractionalBars
-    ? barSec * entry.bars * tV(e.rootFollowLoopTimeMode)
+    ? barSec * /** @type {number} */ (entry.bars) * tV(e.rootFollowLoopTimeMode)
     : Math.max(0.25, barSec * Hw(entry, e.rootFollowLoopTimeMode));
   const slot = e.impulseRasterWindow && !e.impulseRasterWindow.bypass ? e.impulseRasterWindow : null;
   if (fractionalBars && !(Math.min(cycleSec, requestedCycleSec(cycleSec, slot)) >= MIN_CYCLE_SEC)) {
@@ -73,7 +74,7 @@ async function renderRflMaterial(e) {
     eligible: (settings.qualityMode === "base" || settings.qualityMode === "fragment") && !slot && !shortCycle,
     firstWindowSec,
     program: {
-      warp: __XenLiveTempo.warpSpec(clock.anchorSec, quantizeBpm),
+      warp: __XenLiveTempo.warpSpec(clock.anchorSec, /** @type {number} */ (quantizeBpm)),
       mode: settings.qualityMode,
       transportAnchorSec: clock.anchorSec,
       desiredLoopDurationSec: clock.cycleSec,
@@ -102,9 +103,9 @@ async function renderRflMaterial(e) {
     clock,
     tempo: {
       gliding: __XenLiveTempo.mappedFor(quantizeBpm),
-      elapsed: (timeSec) => __XenLiveTempo.warpElapsed(timeSec, clock.anchorSec, quantizeBpm),
+      elapsed: (timeSec) => __XenLiveTempo.warpElapsed(timeSec, clock.anchorSec, /** @type {number} */ (quantizeBpm)),
       timeAt: (elapsedSec) =>
-        __XenLiveTempo.fromFollower(clock.anchorSec + elapsedSec, clock.anchorSec, quantizeBpm)
+        __XenLiveTempo.fromFollower(clock.anchorSec + elapsedSec, clock.anchorSec, /** @type {number} */ (quantizeBpm))
     },
     loopStartSec,
     loopEndSec,
@@ -161,7 +162,7 @@ function Jp(e, t, n) {
     a = Math.max(0, finiteOr(n, 0));
   return e.currentTime <= r + a;
 }
-function fW(e) {
+function fW(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const { audioCtx: t } = e,
     n = finiteOr(e.intendedStartTime, t.currentTime),
     r = Math.max(0.001, finiteOr(e.minLeadSec ?? K3, K3)),
@@ -176,7 +177,7 @@ function fW(e) {
     latenessSec: i
   };
 }
-function sL(e) {
+function sL(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const { param: t, audioCtx: n, intendedStartTime: r, peakValue: a } = e,
     o = hM(e.baseValue ?? pM),
     i = Math.max(0.001, finiteOr(e.attackDurationSec, q2)),
@@ -194,7 +195,7 @@ function sL(e) {
     { ...l, actualPeakTime: p, attackDurationSec: i, usedCatchUpRamp: d }
   );
 }
-function lL(e) {
+function lL(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const { param: t, audioCtx: n } = e,
     r = hM(e.baseValue ?? pM),
     a = hM(e.startValue ?? r),
@@ -208,11 +209,11 @@ function lL(e) {
 }
 const Tye = 1.5,
   Lye = 0.002;
-function Bye(e) {
+function Bye(/** @type {{ now: number; activeSynthVoices: Map<string, import('../ts/live/rootFollowLoop').PitchedVoice> }} */ e) {
   const { now: t, activeSynthVoices: n } = e;
   for (const [r, a] of n.entries()) a.endTime < t - 0.08 && n.delete(r);
 }
-function Dye(e) {
+function Dye(/** @type {{ now: number; ratio: number; activeSynthVoices: Map<string, import('../ts/live/rootFollowLoop').PitchedVoice>; timeConstantSec?: number }} */ e) {
   const { now: t, ratio: n, activeSynthVoices: r, timeConstantSec: __p7389RampTime = 0.026 } = e;
   r.forEach((a) => {
     if (
@@ -225,7 +226,7 @@ function Dye(e) {
       return;
     a.lastAppliedRatio = n;
     const i = Math.max(1e-4, a.baseTargetValue * n);
-    a.frequencyTargets.forEach((s) => {
+    a.frequencyTargets.forEach((/** @type {AudioParam} */ s) => {
       try {
         const l = s;
         (typeof l.cancelAndHoldAtTime == "function"
@@ -259,7 +260,7 @@ function __xenP7389FastReconnectSynth({ ctx, refs, targetHz, anchorHz, timeConst
   Dye({ now: ctx.currentTime, ratio, activeSynthVoices: voices, timeConstantSec });
   return true;
 }
-function Nye(e) {
+function Nye(/** @type {Omit<import('../ts/live/rootFollowLoop').PitchedVoice, 'lastAppliedRatio'> & { activeSynthVoices: Map<string, import('../ts/live/rootFollowLoop').PitchedVoice>; lastAppliedRatio?: number | null }} */ e) {
   const {
     activeSynthVoices: t,
     id: n,
@@ -282,7 +283,7 @@ function Nye(e) {
     lastAppliedRatio: c
   });
 }
-function Oye(e) {
+function Oye(/** @type {Xen.SoundRequest} */ e) {
   const {
       ctx: t,
       destination: n,
@@ -877,11 +878,12 @@ const Hye = {
     }
   ]
 };
-function yW(e, t) {
+function yW(/** @type {Xen.ComposerTrack} */ e, /** @type {Xen.ComposerNote} */ t) {
   const n =
     typeof t?.instrumentPresetOverride == "string" ? String(t.instrumentPresetOverride) : null;
   return n && n.trim() ? n : e.instrumentPreset;
 }
+/** Loads every instrument the request needs. @param {Xen.RenderRequest} e @param {AudioContext} t @returns {Promise<Map<string, any>>} A Xen.InstrumentBank */
 async function SW(e, t) {
   return loadMelodicInstrumentSources(e, t);
 }
@@ -1507,6 +1509,7 @@ function Uye(e) {
           ? Qye(e.slice(9))
           : null;
 }
+/** The instrument of a preset; what is not in the bank is a plain synthesizer. @param {string} e @param {Xen.InstrumentBank} t @returns {import('../ts/melodic/melodicRender').LoadedInstrument} */
 function dL(e, t) {
   const n = e ? t.get(e) : void 0;
   if (n) return n;

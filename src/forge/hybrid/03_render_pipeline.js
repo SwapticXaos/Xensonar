@@ -3,6 +3,7 @@
 /* Pure orchestration: adapters consume a frozen job; no store or engine reads inside a render. */
 function __f352CreatePipeline(adapters,{maxBytes=96*1024*1024}={}){
  const cache=new Map(),artifacts=new Map(),listeners=new Set();let bytes=0,artifactBytes=0,epoch=0,active=null,result=null,disposed=false;
+ /** @type {Readonly<{ phase: string; stage: string; progress: number; error: string; result: any }>} */
  let status=Object.freeze({phase:'idle',stage:'',progress:0,error:'',result:null});
  const stats={donorRenders:0,syntheticRenders:0,combinations:0,cacheHits:0};
  function publish(fields){status=Object.freeze({...status,...fields,result});for(const f of listeners)f();}
@@ -28,7 +29,7 @@ function __f352CreatePipeline(adapters,{maxBytes=96*1024*1024}={}){
   let synthetic=null,combined=donor;
   if(job.recipe.amount>0){
    synthetic=await stage('s:'+job.syntheticKey,"Cecilia Sound Body",async o=>{stats.syntheticRenders++;return adapters.synthetic(job,donor,o);},t,.44,.77);
-   combined=await stage('m:'+job.key,'Klangkombination',async o=>{stats.combinations++;return adapters.combine(job,donor,synthetic,o);},t,.77,.95);
+   combined=await stage('m:'+job.key,'Sound Combination',async o=>{stats.combinations++;return adapters.combine(job,donor,synthetic,o);},t,.77,.95);
   }
   check(t);const artifact={key:job.key,pcm:combined.pcm,sampleRate:job.sampleRate,durationSec:combined.pcm.length/job.sampleRate,
    material:donor.material,recipe:job.recipe,manifest:job.manifest,metrics:combined.metrics??{},stems:{donor:donor.pcm,synthetic:synthetic?.pcm??null},buffer:null,spectrum:null};

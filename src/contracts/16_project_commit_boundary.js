@@ -3,7 +3,7 @@
  * Cold import only. This verifies localStorage acceptance/readback, NOT an
  * fsync guarantee or an atomic commit spanning React and IndexedDB.
  */
-/** @typedef {{ id: string, name: string, [key: string]: any }} ProjectCommitEntryLike */
+/** @typedef {import('../ts/runtime/workspaceImport').MelodicProject} ProjectCommitEntryLike */
 const __XenProjectCommitP37=(()=>{
   /** @param {ProjectCommitEntryLike[]} projects */
   function validate(projects){
@@ -16,7 +16,7 @@ const __XenProjectCommitP37=(()=>{
     }
     return projects;
   }
-  /** @param {string | null} raw @param {ProjectCommitEntryLike[]} existing */
+  /** Refuses when the stored projects differ from those on screen. @param {string | null} raw localStorage text. @param {ProjectCommitEntryLike[]} existing */
   function assertBaseline(raw,existing){
     validate(existing);
     let saved;

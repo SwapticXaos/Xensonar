@@ -440,6 +440,7 @@ const J9 = 1,
       percDecay: 0.072
     })
   });
+/** @param {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} e @returns {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */
 function RIe(e) {
   return {
     edge: clampNum(e.edge, 0, 1),
@@ -459,8 +460,8 @@ function RIe(e) {
     "hat choke is cross-event runtime state and intentionally excluded from pcmBodyKey",
     "level remains in pcmBodyKey because current nonlinear voices can change timbre with input level"
   ]);
-const _f = (e) => Number(e.toFixed(12)),
-  CIe = (e, t, n, r) =>
+const _f = (/** @type {number} */ e) => Number(e.toFixed(12)),
+  CIe = (/** @type {string} */ e, /** @type {string} */ t, /** @type {number} */ n, /** @type {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */ r) =>
     JSON.stringify([
       J9,
       e,
@@ -472,14 +473,14 @@ const _f = (e) => Number(e.toFixed(12)),
       _f(r.snap),
       _f(r.decayScale)
     ]),
-  vk = (e, t, n) => ({
+  vk = /** @returns {import('../ts/live/drumBodies').DrumEnvelope} */ (/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n) => ({
     initialGain: 1e-4,
     peakGain: Math.max(2e-4, e),
     attackSec: Math.max(0.0012, t),
     targetGain: 1e-4,
     targetTimeConstantSec: Math.max(0.004, n)
   }),
-  kIe = (e, t, n, r) => {
+  kIe = /** @returns {import('../ts/live/drumBodies').DrumRecipeBase} */ (/** @type {string} */ e, /** @type {string} */ t, /** @type {number} */ n, /** @type {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */ r) => {
     const a = e !== "perc",
       o =
         r.chokeGroup !== "hat"
@@ -510,11 +511,13 @@ const _f = (e) => Number(e.toFixed(12)),
       notes: __XEN_DRUM_BODY_NOTES
     };
   };
+/** From voice, kit and style to the numbers of the synthesis. null = too quiet to be heard.
+ * @param {import('../ts/live/drumBodies').DrumRecipeRequest} e @returns {import('../ts/live/drumBodies').DrumRecipe | null} */
 function PIe(e) {
   const t = RIe(e.style),
     n = clampNum(e.level, 0, 1.5);
   if (n <= 1e-4) return null;
-  const r = wIe[e.kit],
+  const /** @type {import('../ts/live/drumBodies').DrumKitCharacter} */ r = /** @type {Record<string, import('../ts/live/drumBodies').DrumKitCharacter>} */ (wIe)[e.kit],
     a = kIe(e.voice, e.kit, n, t);
   const xen = __xenExtraRecipe(e.kit, e.voice, t, n);
   if (xen) return { ...a, kind: "extended", xenSpec: xen };
@@ -651,6 +654,7 @@ function PIe(e) {
     }
   };
 }
+/** Seconds until the last source of a recipe stops. @param {import('../ts/live/drumBodies').DrumRecipe} e @returns {number} */
 function Z9(e) {
   switch (e.kind) {
     case "kick":
@@ -669,7 +673,7 @@ function Z9(e) {
 }
 const LL = 1,
   DIe = 0.5,
-  Ak = (e) => {
+  Ak = (/** @type {number} */ e) => {
     const t = clampNum(e, 0.5, 8),
       n = 1024,
       r = new Float32Array(n);
@@ -679,13 +683,13 @@ const LL = 1,
     }
     return r;
   },
-  xk = (e, t, n) => {
+  xk = (/** @type {GainNode} */ e, /** @type {number} */ t, /** @type {import('../ts/live/drumBodies').DrumEnvelope} */ n) => {
     (e.gain.cancelScheduledValues(t),
       e.gain.setValueAtTime(n.initialGain, t),
       e.gain.linearRampToValueAtTime(n.peakGain, t + n.attackSec),
       e.gain.setTargetAtTime(n.targetGain, t + n.attackSec, n.targetTimeConstantSec));
   },
-  OIe = (e, t, n, r) => {
+  OIe = (/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {import('../ts/live/drumBodies').OfflineContextFactory | undefined} */ r) => {
     if (r) return r(e, t, n);
     const a = globalThis.OfflineAudioContext;
     if (typeof a != "function")
@@ -694,12 +698,14 @@ const LL = 1,
       );
     return new a(e, t, n);
   },
-  _Ie = (e, t) => {
+  _Ie = (/** @type {BaseAudioContext} */ e, /** @type {Float32Array} */ t) => {
     const n = e.createBuffer(1, t.length, e.sampleRate),
       r = new Float32Array(t.length);
     return (r.set(t), n.copyToChannel(r, 0, 0), n);
   },
-  Gn = (e, t) => (e.connect(t), t);
+  Gn = /** @template {AudioNode} N @param {AudioNode} e @param {N} t @returns {N} */ (e, t) => (e.connect(t), t);
+/** Builds the synth of a recipe, starting at second 0.
+ * @param {BaseAudioContext} e @param {AudioNode} t @param {import('../ts/live/drumBodies').DrumRecipe} n @param {Float32Array | null} r noise of the machine */
 function zIe(e, t, n, r) {
   if (n.kind === "extended") {
     __xenRenderExtended(e, t, 0, n.xenSpec);
@@ -867,23 +873,26 @@ function zIe(e, t, n, r) {
     o.start(0),
     o.stop(n.oscillator.stopSec));
 }
-const jIe = (e) => {
+const jIe = (/** @type {Float32Array} */ e) => {
   let t = 2166136261;
   const n = new Uint8Array(e.buffer, e.byteOffset, e.byteLength);
   for (let r = 0; r < n.length; r += 1) ((t ^= n[r]), (t = Math.imul(t, 16777619)));
   return (t >>> 0).toString(16).padStart(8, "0");
 };
+/** @param {Float32Array | null | undefined} e */
 function BL(e) {
   return e ? `fnv1a32:${jIe(e)}:${e.length}` : "none";
 }
+/** @param {import('../ts/live/drumBodies').DrumRecipe} e @param {number} t sample rate @param {Float32Array | undefined} n */
 function DL(e, t, n) {
   const r = e.exactPcmCacheRequiresNoiseTableIdentity ? BL(n) : "not-required";
   return `drum-pcm-v${LL}:${t}:${r}:${e.pcmBodyKey}`;
 }
+/** @param {import('../ts/live/drumBodies').DrumRecipe} e @param {number} [t] */
 function GIe(e, t = DIe) {
   return Z9(e) + Math.max(0.1, t);
 }
-const HIe = (e, t) => {
+const HIe = (/** @type {Float32Array} */ e, /** @type {number} */ t) => {
   let n = 0,
     r = 0,
     a = 0;
@@ -893,6 +902,8 @@ const HIe = (e, t) => {
   }
   return { peak: n, rms: Math.sqrt(r / Math.max(1, e.length)), tailPeak: a };
 };
+/** Renders the body of a recipe.
+ * @param {import('../ts/live/drumBodies').DrumRecipe} e @param {import('../ts/live/drumBodies').BodyRenderOptions} t @returns {Promise<import('../ts/live/drumBodies').CompiledBody>} */
 async function VIe(e, t) {
   const n = Math.max(8e3, Math.round(t.sampleRate)),
     r = e.exactPcmCacheRequiresNoiseTableIdentity,
@@ -905,7 +916,7 @@ async function VIe(e, t) {
     i = Math.max(1, Math.ceil(o * n)),
     s = OIe(1, i, n, t.offlineContextFactory);
   zIe(s, s.destination, e, a);
-  const l = await s.startRendering(),
+  const /** @type {AudioBuffer} */ l = await s.startRendering(),
     c = new Float32Array(l.getChannelData(0)),
     d = Math.min(c.length, Math.ceil(Z9(e) * n)),
     p = HIe(c, d),
@@ -970,7 +981,9 @@ function nEe(e) {
     t
   );
 }
-const rEe = ({ gameWidth: e, gameHeight: t }) => ({
+const /** The live graph before anything sounds.
+   * @type {(field: { gameWidth: number; gameHeight: number }) => Xen.LiveGraph} */
+  rEe = ({ gameWidth: e, gameHeight: t }) => ({
     cursorX: e / 2,
     cursorY: t / 2,
     wobble: 0,
@@ -1048,21 +1061,23 @@ const rEe = ({ gameWidth: e, gameHeight: t }) => ({
     _semanticDevice: null,
     _topologicalResonator: null
   }),
+  /** Place of the cursor for the drawing.
+   * @type {(graph: Xen.Ref<Xen.LiveGraph>) => import('../ts/live/liveState').LiveCursor} */
   dO = (e) => ({
     cursorX: e.current.cursorX,
     cursorY: e.current.cursorY,
     wobble: e.current.wobble,
     wobblePhase: e.current.wobblePhase
   }),
-  aEe = (e, t) => ((e.current.cursorY = t), t),
-  oEe = (e) => {
+  aEe = (/** @type {Xen.Ref<Xen.LiveGraph>} */ e, t) => ((e.current.cursorY = t), t),
+  oEe = (/** @type {Xen.Ref<Xen.LiveGraph>} */ e) => {
     ((e.current.ripples = []),
       (e.current.sectorPulses = []),
       (e.current.directedPulses = []),
       (e.current.impactRipples = []),
       (e.current.nextAbsoluteStep = null));
   };
-function iEe({ nexusParamsRef: e, updateNParams: t }) {
+function iEe(/** @type {Xen.Props<'nexusParamsRef' | 'updateNParams'>} */ { nexusParamsRef: e, updateNParams: t }) {
   return {
     setDronePreset: (i) => {
       const l = e.current.droneJIOvertonesByPreset[i] ?? Ud();
@@ -1120,14 +1135,14 @@ function lEe(e, t, n, r) {
 function cEe(e, t, n) {
   n({ manualGridMutedSteps: WSe(e, t) });
 }
-function uEe(e) {
+function uEe(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const { params: t, step: n, updateNParams: r, commitResonanceCursorY: a, currentCursorY: o } = e,
     i = CW(t.gridTuning, n),
     s = t.manualGridMutedSteps ?? [],
     l = sEe(i, s);
   (cEe(t.gridTuning, l, r), t.lockCursorToGrid && a(o, { syncHud: !1 }));
 }
-function dEe(e) {
+function dEe(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const {
       params: t,
       step: n,
@@ -1141,7 +1156,7 @@ function dEe(e) {
     c = lEe(s, t.manualGridStepOffsets, l, r);
   (a({ manualGridStepOffsets: c }), t.lockCursorToGrid && o(i, { syncHud: !1 }));
 }
-function mEe(e) {
+function mEe(/** @type {Xen.Props<'updateNParams'>} */ e) {
   const {
       params: t,
       nextTuning: n,
@@ -1178,7 +1193,7 @@ function mEe(e) {
     (a.current = 0),
     t.lockCursorToGrid ? o(s, { syncHud: !1, refreshKeyboardWindow: !0 }) : i((f) => f + 1));
 }
-function pEe(e) {
+function pEe(/** @type {Pick<Xen.LiveParams, 'gridTuning' | 'gridBase' | 'manualGridMutedSteps' | 'manualGridStepOffsets'>} */ e) {
   return $Se({
     gridTuning: e.gridTuning,
     gridBase: e.gridBase,
@@ -1186,7 +1201,7 @@ function pEe(e) {
     manualGridStepOffsets: e.manualGridStepOffsets ?? []
   });
 }
-function hEe({
+function hEe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs' | 'updateNParams'>} */ {
   nexusParamsRef: e,
   nexusRefs: t,
   updateNParams: n,
@@ -1243,7 +1258,7 @@ function hEe({
           })
   };
 }
-function fEe({
+function fEe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs' | 'updateNParams'>} */ {
   particleSystem: e,
   audioCtx: t,
   audioCtxRef: n,
@@ -1285,7 +1300,7 @@ function fEe({
     },
     setAllNexusAgents: (enabled) => {
       const next = r.current.agentEnabled.map(() => !!enabled);
-      a.current.agents.forEach((agent, index) => {
+      a.current.agents.forEach((/** @type {Xen.LiveAgent} */ agent, index) => {
         if (index >= next.length) return;
         agent.lastHit = next[index] ? 0 : Number.POSITIVE_INFINITY;
         agent.lastHitAudioTimeSec = void 0;
@@ -1298,7 +1313,7 @@ function fEe({
     }
   };
 }
-function gEe({ nexusParamsRef: e, nexusRefs: t, updateNParams: n, commitResonanceCursorY: r }) {
+function gEe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs' | 'updateNParams'>} */ { nexusParamsRef: e, nexusRefs: t, updateNParams: n, commitResonanceCursorY: r }) {
   const a = (l) => {
     const { nodes: c, nexusPatch: d } = ike(l, e.current.churchMode),
       p = vr * 0.5,
@@ -1331,7 +1346,7 @@ function gEe({ nexusParamsRef: e, nexusRefs: t, updateNParams: n, commitResonanc
     },
     setChurchMode: (l) => {
       const { nextEnabled: c, nexusPatch: d } = ske(e.current.particleSystem, l);
-      (t.current.agents.forEach((p, f) => {
+      (t.current.agents.forEach((/** @type {Xen.LiveAgent} */ p, f) => {
         f >= c.length ||
           ((p.lastHit = c[f] ? 0 : Number.POSITIVE_INFINITY), (p.lastHitAudioTimeSec = void 0));
       }),
@@ -1345,7 +1360,7 @@ function gEe({ nexusParamsRef: e, nexusRefs: t, updateNParams: n, commitResonanc
 }
 const bEe = new WeakMap(),
   yEe = new WeakMap();
-function o7(e, t) {
+function o7(e, /** @type {Xen.Ref<Xen.LiveParams>} */ t) {
   const n = (e.get(t) ?? 0) + 1;
   return (e.set(t, n), { generation: n, isCurrent: () => e.get(t) === n });
 }
@@ -1390,7 +1405,7 @@ async function SEe(e) {
     waveStarterPreviewDurationSec: e.previewDurationSec
   });
 }
-async function vEe(e) {
+async function vEe(/** @type {Xen.Props<'nexusParamsRef'>} */ e) {
   const token = o7(yEe, e.nexusParamsRef),
     context = await e.initAudio();
   if (!context || !token.isCurrent()) return;
@@ -1434,7 +1449,7 @@ async function vEe(e) {
     { previewDurationSec: e.previewDurationSec }
   );
 }
-function AEe({
+function AEe(/** @type {Xen.Props<'nexusParamsRef'>} */ {
   initAudio: e,
   waveSoundRuntimeRef: t,
   nexusParamsRef: n,
@@ -1530,8 +1545,8 @@ function __f351BeginPreview() {
           : null
       );
       const params = __XenMainRoomSessionBridge.capture().nParamsUI;
-      __f350PersistRhythm(params);
-      K2e(params);
+      __f350PersistRhythm(/** @type {Xen.LiveParams} */ (params));
+      K2e(/** @type {Xen.LiveParams} */ (params));
     }
   };
 }

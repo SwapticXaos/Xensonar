@@ -3,8 +3,8 @@
 function __f347OriginalCeciliaDSPFactory(){
  const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
  const yieldTask=()=>new Promise(r=>setTimeout(r,0));
- const check=o=>{if(o?.isCancelled?.())throw new DOMException('Klangberechnung abgebrochen.','AbortError');};
- function fft(re,im,inverse=false){return globalThis.__XenFFT.fft(re,im,inverse);}
+ const check=o=>{if(o?.isCancelled?.())throw new DOMException('Sound calculation cancelled.','AbortError');};
+ function fft(/** @type {Float64Array} */ re,/** @type {Float64Array} */ im,inverse=false){return globalThis.__XenFFT.fft(re,im,inverse);}
  async function complement(donor,synth,sr,strength,options){if(strength===0)return synth;const n=2048,hop=512,bands=24,window=Float64Array.from({length:n},(_,i)=>Math.sin(Math.PI*(i+.5)/n));
   const out=new Float32Array(synth.length),weights=new Float32Array(synth.length),dr=new Float64Array(n),di=new Float64Array(n),re=new Float64Array(n),im=new Float64Array(n),smooth=new Float64Array(bands).fill(1),bins=Int16Array.from({length:n/2+1},(_,k)=>clamp(Math.floor(Math.log(Math.max(40,k*sr/n)/40)/Math.log(sr*.5/40)*bands),0,bands-1));
   let frames=0;for(let start=-n+hop;start<synth.length;start+=hop){check(options);dr.fill(0);di.fill(0);re.fill(0);im.fill(0);for(let j=0;j<n;j++){const at=start+j;if(at>=0&&at<synth.length){dr[j]=donor[at]*window[j];re[j]=synth[at]*window[j];}}fft(dr,di);fft(re,im);
@@ -43,7 +43,7 @@ async function __f352RenderCeciliaOriginal(job,donor,options={}){
  let done=0;const total=material.runs.reduce((sum,r)=>sum+r.endSample-r.startSample,0);
  for(const run of material.runs){const band=plan.bands[run.voice],count=band.gainCurve.length-1;let low=0,noiseLow=0,noiseSlow=0,seed=(0x9e3779b9^((run.voice+1)*1234567)^run.startSample)>>>0,stage=0,tilt=0,breath=parameters.breath;
   for(let at=run.startSample;at<run.endSample;at++){
-   if(at%4096===0){if(options.isCancelled?.())throw new DOMException('Cecilia-Berechnung abgebrochen.','AbortError');options.onProgress?.(done/Math.max(1,total));await new Promise(r=>setTimeout(r,0));}
+   if(at%4096===0){if(options.isCancelled?.())throw new DOMException('Cecilia calculation cancelled.','AbortError');options.onProgress?.(done/Math.max(1,total));await new Promise(r=>setTimeout(r,0));}
    const x=at/Math.max(1,length-1)*count,a=Math.floor(x),b=Math.min(count,a+1),fraction=x-a,cell=Math.round(x);
    if(!(band.gainCurve[cell]>0)){done++;continue;}
    const connected=band.gainCurve[a]>0&&band.gainCurve[b]>0;

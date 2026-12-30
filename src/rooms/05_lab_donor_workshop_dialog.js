@@ -14,21 +14,26 @@
 // ============================================================================
 // 1. Unified 4-Mode Donor Workshop Dialog
 // ============================================================================
+/**
+ * The Donor Workshop with its four ways to use a donor. Works directly on the recipe of the Forge; "Apply" makes the donor sound in the figure.
+ * @param {{ onClose: () => void, initialMode?: string | null }} props
+ */
 function __F341WorkbenchDialog({ onClose, initialMode = null }) {
   const hybridState = P.useSyncExternalStore(__F352Runtime.subscribe, __F352Runtime.getSnapshot, __F352Runtime.getSnapshot);
   const session = P.useSyncExternalStore(__F352Session.subscribe, __F352Session.getSnapshot, __F352Session.getSnapshot);
   const runtime = cU();
   const wb = P.useSyncExternalStore(__F341Workbench.subscribe, __F341Workbench.getSnapshot, __F341Workbench.getSnapshot);
   const listeningMode = __useForgeListeningMode();
-  const config = wb.config;
+  const /** @type {import('../ts/forge/dualDonor').WorkshopRecipe} */ config = wb.config;
   const model = runtime.model;
   const materialMode = config.params.materialPilot;
   const hybrid = materialMode ? model?.hybrid?.sourceGrains ?? model?.hybrid : model?.hybrid;
   const source = runtime.source;
   const body = materialMode ? hybrid?.workbenchAnalysis ?? model?.bodyV3 : model?.bodyV3;
 
+  /** @returns {"timbre" | "phrase" | "spectral" | "dual"} */
   const resolveInitialMode = () => {
-    if (initialMode && ["timbre", "phrase", "spectral", "dual"].includes(initialMode)) return initialMode;
+    if (initialMode && ["timbre", "phrase", "spectral", "dual"].includes(initialMode)) return /** @type {"timbre" | "phrase" | "spectral" | "dual"} */ (initialMode);
     if (listeningMode.value === "rich-transfer") return "spectral";
     if (__forgeRichActive(config.params)) return "phrase";
     return "timbre";
@@ -43,11 +48,11 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
         ? config.preset
         : "material-flow-original"
   );
-  const [layer, setLayer] = P.useState("dynamics");
-  const [range, setRange] = P.useState(null);
-  const [point, setPoint] = P.useState(null);
+  const [layer, setLayer] = P.useState(/** @type {import('../ts/forge/dualDonor').AnalysisLayer} */ ("dynamics"));
+  const [range, setRange] = P.useState(/** @type {[number, number] | null} */ (null));
+  const [point, setPoint] = P.useState(/** @type {number | null} */ (null));
   const [viewport, setViewport] = P.useState([0, 1]);
-  const [heat, setHeat] = P.useState(null);
+  const [heat, setHeat] = P.useState(/** @type {import('../ts/forge/dualDonor').SpectrumHeat | null} */ (null));
   const [busy, setBusy] = P.useState(false);
   const [error, setError] = P.useState("");
   const [showOutput, setShowOutput] = P.useState(false);
@@ -57,15 +62,15 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
     () => typeof window === "undefined" || typeof window.matchMedia !== "function" || window.matchMedia("(min-width:1280px)").matches
   );
   const [showRack, setShowRack] = P.useState(false);
-  const canvas = P.useRef(null);
-  const outputCanvas = P.useRef(null);
-  const drag = P.useRef(null);
-  const dialog = P.useRef(null);
-  const [selectedRun, setSelectedRun] = P.useState(null);
+  const canvas = P.useRef(/** @type {HTMLCanvasElement | null} */ (null));
+  const outputCanvas = P.useRef(/** @type {HTMLCanvasElement | null} */ (null));
+  const drag = P.useRef(/** @type {{ start: number, x: number } | null} */ (null));
+  const dialog = P.useRef(/** @type {HTMLElement | null} */ (null));
+  const [selectedRun, setSelectedRun] = P.useState(/** @type {number | null} */ (null));
   const [linkMode, setLinkMode] = P.useState("carrier");
   const operation = P.useRef(0);
-  const keyboardAnchor = P.useRef(null);
-  const activity = P.useRef(null);
+  const keyboardAnchor = P.useRef(/** @type {number | null} */ (null));
+  const activity = P.useRef(/** @type {import('../ts/forge/dualDonor').WorkshopActivity | null} */ (null));
   const activityDisposed = P.useRef(false);
 
   const dualMode = workshopMode === "dual";
@@ -103,9 +108,9 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
   }, []);
 
   const carrierState = P.useSyncExternalStore(pe.subscribe, pe.getState, pe.getState);
-  const selection = P.useMemo(() => (source && hybrid ? __f341Selection(source, model) : null), [source, model, false, materialMode]);
+  const selection = P.useMemo(() => (source && hybrid ? __f341Selection(/** @type {any} */ (source), /** @type {any} */ (model)) : null), [source, model, false, materialMode]);
   const analysed = selection && point != null ? point * selection.duration - selection.eventStart : null;
-  const frame = analysed != null && analysed >= 0 && analysed <= selection.eventDuration
+  const frame = analysed != null && analysed >= 0 && analysed <= /** @type {NonNullable<typeof selection>} */ (selection).eventDuration
     ? body.frames[Math.max(0, Math.min(body.frames.length - 1, Math.round(analysed / Math.max(1e-9, body.frameHopSec))))]
     : null;
   const metrics = __F341Workbench.metrics(frame);
@@ -140,14 +145,14 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
   const effectiveModel = validation.model;
   const duration = Zp(carrierState.materialExport.bars, carrierState.materialExport.bpm, carrierState.materialExport.beatsPerBar);
   const planRate = outputCurrent ? output.buffer.sampleRate : 48000;
-  const planned = __F341UseMaterialPlan({ sourceMode: false, effectiveModel, carrierState, duration, planRate, config });
+  const planned = __F341UseMaterialPlan({ effectiveModel, carrierState, duration, planRate, config });
   const materialError = validation.error || planned.error;
   const runs = outputCurrent && output.material?.runs ? output.material.runs : planned.runs;
   const rawIndex = hybrid?.sourceIndex;
   const choiceIndex = effectiveModel?.sourceIndex ?? rawIndex;
   const frameIndex = frame ? body.frames.indexOf(frame) : -1;
   P.useEffect(() => {
-    const prior = document.activeElement, overflow = document.body.style.overflow;
+    const prior = /** @type {HTMLElement | null} */ (document.activeElement), overflow = document.body.style.overflow;
     return document.body.style.overflow = "hidden", dialog.current?.focus(), () => {
       document.body.style.overflow = overflow, prior?.focus?.();
     };
@@ -161,7 +166,7 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
   const workbenchActivity = __f35624WorkbenchActivity({ operation, activity, disposed: activityDisposed, setBusy, setPreviewPending, setError });
   P.useEffect(() => (activityDisposed.current = false, () => workbenchActivity.dispose()), []);
   __F341UseWorkshopVisuals({ selection, source, setHeat, setError, body, canvas, effectiveModel, hybrid, heat, config, layer, range, point, viewport, materialError, linkMode, runs, selectedRun, showOutput, outputCanvas, output, workshopMode });
-  const { down, move, up } = __f35623WorkbenchCanvasInteractions({ drag, keyboardAnchor, setLayer, setLinkMode, setPoint, setRange, selection, hybrid, runs, setSelectedRun });
+  const { down, move, up } = __f35623WorkbenchCanvasInteractions({ drag, keyboardAnchor, setLayer, setLinkMode, setPoint, setRange, selection: /** @type {import('../ts/forge/dualDonor').WorkshopSelection} */ (selection), hybrid, runs, setSelectedRun });
   const activate = () => {
     if (materialError) throw Error(materialError);
     if (!hybrid) throw Error("Please extract donor material first.");
@@ -189,7 +194,7 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
       workbenchActivity.finish(id);
     }
   };
-  const switchMode = (next) => {
+  const switchMode = (/** @type {string} */ next) => {
     stopPreview();
     setError("");
     if (next === "dual") {
@@ -237,7 +242,7 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
       setError(e.message);
     }
   };
-  const action = (text, click, disabled = false, extra = {}) => u.jsx("button", { type: "button", onClick: click, disabled, ...extra, children: text }), roleNames = { include: "Include", exclude: "Exclude", texture: "Emphasize Noise", tonal: "Emphasize tonal" }, availableRoles = materialMode || phraseMode ? { include: roleNames.include, exclude: roleNames.exclude } : roleNames, keydown = __f35623WorkbenchKeyboard({ canvas, selection, point, viewport, setPoint, setLinkMode, keyboardAnchor, setRange, close, dialog, runtime, preview, stopPreview, previewPending }), controls = __f35631WorkbenchControlDescriptors({ hybrid, sourceMode: false }), analysisText = { material: "Turquoise shows allowed source windows. Green: similar within the chosen tolerance. Blue: allowed in varying motion. Pink: similarity criterion not met. Manual Include regions replace window selection.", noise: "Pink shows analyzed aperiodicity for each time window. Markings are your interpretation.", pitch: "Green shows pitch-estimation confidence. The line in the spectrogram is the measured fundamental frequency.", resonance: "Yellow shows measured spectral peaks.", dynamics: "Blue shows relative analysis level. Level compensation controls local balancing during transfer.", attack: "Violet: brief observed level increase, possible attack. Gold: gradual onset. " + __F347OnsetText(body) };
+  const action = /** @type {import('../ts/forge/dualDonor').WorkshopButton} */ (text, click, disabled = false, extra = {}) => u.jsx("button", { type: "button", onClick: click, disabled, ...extra, children: text }), roleNames = { include: "Include", exclude: "Exclude", texture: "Emphasize Noise", tonal: "Emphasize tonal" }, availableRoles = materialMode || phraseMode ? { include: roleNames.include, exclude: roleNames.exclude } : roleNames, keydown = __f35623WorkbenchKeyboard({ canvas, selection, point, viewport, setPoint, setLinkMode, keyboardAnchor, setRange, close, dialog, runtime, preview, stopPreview, previewPending }), controls = __f35631WorkbenchControlDescriptors({ hybrid, sourceMode: false }), analysisText = { material: "Turquoise shows allowed source windows. Green: similar within the chosen tolerance. Blue: allowed in varying motion. Pink: similarity criterion not met. Manual Include regions replace window selection.", noise: "Pink shows analyzed aperiodicity for each time window. Markings are your interpretation.", pitch: "Green shows pitch-estimation confidence. The line in the spectrogram is the measured fundamental frequency.", resonance: "Yellow shows measured spectral peaks.", dynamics: "Blue shows relative analysis level. Level compensation controls local balancing during transfer.", attack: "Violet: brief observed level increase, possible attack. Gold: gradual onset. " + __F347OnsetText(body) };
   const reanalyse = async () => {
     if (!range || !source || !selection) return;
     const id = workbenchActivity.begin("reanalyse");
@@ -247,11 +252,11 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
       Vt.stop(), xt.stop();
       const start = range[0] * selection.duration, dur = (range[1] - range[0]) * selection.duration;
       if (dur < 0.025 || dur > 8) throw Error("Please mark a region between 25 ms and 8 seconds.");
-      const next = { ...source, importStartSec: source.importStartSec + start, importDurationSec: dur };
+      const next = { ...source, importStartSec: /** @type {number} */ (source.importStartSec) + start, importDurationSec: dur };
       ticket = Vt.beginReplacement(next);
       const prepared = await kE(next, () => !workbenchActivity.isCurrent(id) || Vt.getSnapshot().generation !== ticket);
       if (!workbenchActivity.isCurrent(id) || Vt.getSnapshot().generation !== ticket) return;
-      Vt.commitExtraction(ticket, next, prepared) ? (committed = true, pe.getState().setSpectralEmbodimentSourceAsset(next)) : workbenchActivity.error(id, new Error("Reanalysis discarded. The previous donor is preserved."));
+      Vt.commitExtraction(ticket, next, prepared) ? (committed = true, pe.getState().setSpectralEmbodimentSourceAsset(/** @type {any} */ (next))) : workbenchActivity.error(id, new Error("Reanalysis discarded. The previous donor is preserved."));
     } catch (e) {
       !committed && workbenchActivity.isCurrent(id) && null != ticket && Vt.getSnapshot().generation === ticket && Vt.failExtraction(ticket, e);
       workbenchActivity.error(id, e);
@@ -259,7 +264,7 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
       workbenchActivity.finish(id);
     }
   };
-  const markRegion = (role) => {
+  const markRegion = (/** @type {string} */ role) => {
     if (range) try {
       __F341Workbench.addRegion(...range, role), setError("");
     } catch (e) {
@@ -273,7 +278,7 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
     { id: "dual", label: "Dual Donor", sub: "Combine A + B", controls: "f35634-dual-panel", dataAttr: "data-f35634-open" }
   ];
   const roomTitle = dualMode ? "Dual Donor Assembly" : spectralMode ? "Rich Transfer \xB7 Spectral Implant" : phraseMode ? "Rich Transfer \xB7 Phrase Transfer" : materialMode ? "Timbre & Sound Material" : "Timbre & Sound Form";
-  const sourceSubtitle = dualMode ? "Blend and cross-link two donor recordings into a single hybrid source" : spectralMode ? "Shapes painted Carrier voices from stereo audio passage harmonics & accents" : source ? source.fileName + " \xB7 " + source.importStartSec.toFixed(2) + "\u2013" + (source.importStartSec + source.importDurationSec).toFixed(2) + " s" : "Load audio in Sound Material or pick a saved donor from the Library";
+  const sourceSubtitle = dualMode ? "Blend and cross-link two donor recordings into a single hybrid source" : spectralMode ? "Shapes painted Carrier voices from stereo audio passage harmonics & accents" : source ? source.fileName + " \xB7 " + /** @type {number} */ (source.importStartSec).toFixed(2) + "\u2013" + (/** @type {number} */ (source.importStartSec) + /** @type {number} */ (source.importDurationSec)).toFixed(2) + " s" : "Load audio in Sound Material or pick a saved donor from the Library";
   const applyDisabled = spectralMode ? false : dualMode ? false : !hybrid || busy || !!materialError;
   const applyLabel = spectralMode ? "Activate Spectral & Return" : phraseMode ? "Activate Phrase & Return" : dualMode ? "Return to Forge" : "Apply & Return to Forge";
   const transportBar = u.jsxs("div", { className: "dw-transport-bar", children: [
@@ -294,7 +299,7 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
       }, busy, { className: "dw-btn-secondary" }),
       timbreMode && u.jsxs("label", { className: "dw-recipe-picker", children: [
         u.jsx("span", { className: "dw-field-label", children: "Recipe" }),
-        u.jsx("select", { "aria-label": "Donor Workshop Preset", className: "dw-select", value: config.preset, onChange: (e) => {
+        u.jsx("select", { "aria-label": "Donor Workshop Preset", className: "dw-select", value: config.preset, onChange: (/** @type {Xen.FieldInput} */ e) => {
           const v = e.currentTarget.value;
           if ("__save_recipe__" === v) {
             document.querySelector("[aria-label='Name your custom recipe']")?.focus();
@@ -316,10 +321,11 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
       }, busy, { title: "Reset recipe and clear donor markings", className: "dw-btn-ghost" })
     ] })
   ] });
-  const analysisSection = u.jsxs(u.Fragment, { children: [
+  // Without a selection (the mask was moved) there is nothing to show, even while markings remain.
+  const analysisSection = selection ? u.jsxs(u.Fragment, { children: [
     __f35623WorkbenchAnalysisView({ action, analysisText, availableRoles, body, busy, canvas, choiceIndex, config, down, drag, frame, frameIndex, hybrid, layer, mark: markRegion, materialMode: materialMode || phraseMode, metrics, move, point, range, reanalyse, selection, setLayer, setViewport, source, sourceMode: false, up }),
     config.regions.length ? u.jsxs("div", { className: "f341-regions", children: [u.jsx("strong", { children: "Active Markings" }), ...config.regions.map((r) => u.jsxs("span", { className: "f341-region", children: [roleNames[r.role] + " \xB7 " + (r.start * selection.duration).toFixed(2) + "\u2013" + (r.end * selection.duration).toFixed(2) + " s", action("\xD7", () => __F341Workbench.removeRegion(r.id), false, { "aria-label": "Remove marking" })] }, r.id))] }) : null
-  ] });
+  ] }) : null;
   return u.jsx("div", { className: "f341-backdrop", onPointerDown: (e) => e.stopPropagation(), children: u.jsxs("section", { ref: dialog, tabIndex: -1, role: "dialog", "aria-modal": "true", "aria-label": "Donor Workshop", className: "f341-dialog f349-dialog f350-dialog f351-dialog dw-dialog " + (showLibrary || showRack ? "f349-docked" : "f349-expanded") + (dualMode ? " f35634-dual-mode" : ""), onKeyDown: keydown, onKeyUp: (e) => {
     "Shift" === e.key && (keyboardAnchor.current = null);
   }, children: [

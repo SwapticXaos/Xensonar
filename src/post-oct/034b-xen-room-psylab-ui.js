@@ -128,8 +128,8 @@ const TAU=Math.PI*2;
 const MANDALA_LEVELS=[{arms:4,step:16,petals:24,every:2},{arms:6,step:8,petals:48,every:1},{arms:6,step:4,petals:72,every:1},{arms:12,step:4,petals:96,every:1}];
 const BANDS=3;
 let fadeFrames=0;/* frames of fading after the last sound: about 70 frames leave nothing visible */
-function faded(sg){if(++fadeFrames<70)return false;fadeFrames=0;sg.setTransform(1,0,0,1,0,0);sg.globalCompositeOperation='source-over';sg.clearRect(0,0,sg.canvas.width,sg.canvas.height);return true}
-function paintMandala(sg,st,bufL,bufR,spec,peak,pitchHue){
+function faded(/** @type {CanvasRenderingContext2D} */ sg){if(++fadeFrames<70)return false;fadeFrames=0;sg.setTransform(1,0,0,1,0,0);sg.globalCompositeOperation='source-over';sg.clearRect(0,0,sg.canvas.width,sg.canvas.height);return true}
+function paintMandala(/** @type {CanvasRenderingContext2D} */ sg,st,bufL,bufR,spec,peak,pitchHue){
  const W=sg.canvas.width,H=sg.canvas.height,lv=MANDALA_LEVELS[st.level];
  st.tick=(st.tick+1)%lv.every;if(st.tick!==0)return peak>.001; // skipped frame: keep what is on the canvas
  sg.setTransform(1,0,0,1,0,0);sg.globalCompositeOperation='destination-out';sg.fillStyle='rgba(0,0,0,'+((peak>.001?.2:.09)*lv.every)+')';sg.fillRect(0,0,W,H);
@@ -169,6 +169,7 @@ function watchMandala(st,dtMs,now){
 const PAD_W=1100,PAD_H=580,SCOPE_W=1100,SCOPE_H=580;
 /* orient: 'live' = pitch runs up the page, 'piano' = along the page. flip turns the direction of the pitch axis round (live: low on top, piano: high on the left).
    The view and the direction only change the picture and the pointer: the keys never depend on them. */
+/** Pad geometry of the last canvas size. @type {{ key: string; geo: any }} */
 const __xenPsyPadGeoCache={key:'',geo:null};
 function padGeometry(orient,flip,log){const{min,max}=gj(),key=orient+'|'+(flip?1:0)+'|'+(log?1:0)+'|'+min+'|'+max;
  if(__xenPsyPadGeoCache.key===key&&__xenPsyPadGeoCache.geo)return __xenPsyPadGeoCache.geo;
@@ -180,7 +181,7 @@ function padGeometry(orient,flip,log){const{min,max}=gj(),key=orient+'|'+(flip?1
   freqOf:y=>{const c=y<0?0:y>ext?ext:y,t=flip?c/ext:1-c/ext;return log?min*Math.pow(max/min,t):min+t*span}};
  __xenPsyPadGeoCache.key=key;__xenPsyPadGeoCache.geo=geo;return geo}
 /* pointer (client) to the layer's own coordinates */
-function padLocal(canvas,e,geo,rect){const r=rect||canvas.getBoundingClientRect(),sx=(e.clientX-r.left)/Math.max(1,r.width)*PAD_W,sy=(e.clientY-r.top)/Math.max(1,r.height)*PAD_H;
+function padLocal(/** @type {HTMLElement} */ canvas,/** @type {Xen.ClientPoint} */ e,geo,rect){const r=rect||canvas.getBoundingClientRect(),sx=(e.clientX-r.left)/Math.max(1,r.width)*PAD_W,sy=(e.clientY-r.top)/Math.max(1,r.height)*PAD_H;
  return geo.piano?{x:sy,y:PAD_W-sx}:{x:sx,y:sy}}
 /* ball target: the nearest un-muted grid line when "Snap" (lockCursorToGrid) is on, else the free pitch */
 function padTarget(p,geo,rows,y){if(p&&p.lockCursorToGrid&&rows.length){let best=null,bd=Infinity;for(const row of rows){if(!Number.isFinite(row.freq)||(p.cursorSnapAll!==true&&(row.manualMuted||row.modeMuted)))continue;const d=Math.abs(geo.yOf(row.freq)-y);if(d<bd){bd=d;best=row}}if(best)return{y:geo.yOf(best.freq),freq:best.freq}}
@@ -202,6 +203,7 @@ function keyLabelLines(p,geo,windowOffset,mirror){
  out.sort((a,b)=>a.y-b.y);const kept=[];let lastY=-99;for(const e of out){if(e.y-lastY<9.5)continue;kept.push(e);lastY=e.y}
  return kept}
 const __xenPsyKeyStripCache=new WeakMap();
+/** @param {CanvasRenderingContext2D} g */
 function paintKeyLabels(g,geo,lines,sig,scale){
  if(!lines.length)return;
  if(typeof document!=='undefined'&&typeof document.createElement==='function'&&sig){
@@ -212,7 +214,7 @@ function paintKeyLabels(g,geo,lines,sig,scale){
   if(cache.ctx){
    if(cache.key!==key){
     if(cache.cv.width!==pw||cache.cv.height!==ph){cache.cv.width=pw;cache.cv.height=ph}
-    const c=cache.ctx;c.setTransform(sc,0,0,sc,0,0);c.clearRect(0,0,stripW,stripH);
+    const /** @type {CanvasRenderingContext2D} */ c=cache.ctx;c.setTransform(sc,0,0,sc,0,0);c.clearRect(0,0,stripW,stripH);
     c.font='9px monospace';c.textAlign='right';c.fillStyle='rgba(215,195,255,.62)';
     for(const e of lines)c.fillText(e.cap,stripW-5,e.y-3);
     cache.key=key;
@@ -240,15 +242,15 @@ function XenPsyLabRoom(){
  const[morphOpen,setMorphOpen]=P.useState(false),[morphA,setMorphA]=P.useState(FACTORY[0].id),[morphB,setMorphB]=P.useState(FACTORY[8]?.id||FACTORY[1].id),[morphAmt,setMorphAmt]=P.useState(0);
  const[dialog,setDialog]=P.useState(null);
  const modalOpenRef=P.useRef(false);modalOpenRef.current=!!dialog;
- const modalInputRef=P.useRef(null);
+ const modalInputRef=P.useRef(/** @type {HTMLInputElement | null} */ (null));
  P.useEffect(()=>{if(!dialog)return;
   if(dialog.kind==='save'||dialog.kind==='param'){const el=modalInputRef.current;if(el){el.focus();el.select()}}
-  const onKey=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setDialog(null)}};
+  const onKey=(/** @type {Xen.KeyInput} */ e)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setDialog(null)}};
   window.addEventListener('keydown',onKey,true);return()=>window.removeEventListener('keydown',onKey,true)},[dialog?.kind,dialog?.openedAt]);
  const undoRef=P.useRef([]),[undoCount,setUndoCount]=P.useState(0),morphSnapshotRef=P.useRef(null);
  const live=P.useRef({hold,user,bounceSec,orient,flip,mirror,large,log:logAxis,edges,oct,metro:metroCfg,collapsed});live.current={hold,user,bounceSec,orient,flip,mirror,large,log:logAxis,edges,oct,metro:metroCfg,collapsed};
- const padRef=P.useRef(null),canvasRef=P.useRef(null),scopeRef=P.useRef(null),readoutRef=P.useRef(null),rootRef=P.useRef(null),beatRef=P.useRef(null);
- const held=P.useRef(new Map()),latched=P.useRef(new Map()),notesHz=P.useRef(new Map()),arrow=P.useRef({up:false,down:false,left:false,right:false,id:null}),intensity=P.useRef(.5),keyLines=P.useRef({sig:'',lines:[]}),saveTimer=P.useRef(0),noteSeq=P.useRef(100),tapTimes=P.useRef([]);
+ const padRef=P.useRef(/** @type {HTMLDivElement | null} */ (null)),canvasRef=P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),scopeRef=P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),readoutRef=P.useRef(/** @type {HTMLDivElement | null} */ (null)),rootRef=P.useRef(/** @type {HTMLDivElement | null} */ (null)),beatRef=P.useRef(/** @type {HTMLSpanElement | null} */ (null));
+ const held=P.useRef(new Map()),latched=P.useRef(new Map()),notesHz=P.useRef(new Map()),arrow=P.useRef({up:false,down:false,left:false,right:false,id:null}),intensity=P.useRef(.5),keyLines=P.useRef(/** @type {{ sig: string; lines: { y: number; hz: number; cap: string }[] }} */ ({sig:'',lines:[]})),saveTimer=P.useRef(0),noteSeq=P.useRef(100),tapTimes=P.useRef([]);
  const focus=P.useRef({x:PAD_W*.5,y:PAD_H*.5,inside:false}),ball=P.useRef({cursorX:PAD_W*.5,cursorY:PAD_H*.5,freq:0});
  const gridRef=P.useRef(null);gridRef.current=gridParams;
 
@@ -263,7 +265,7 @@ function XenPsyLabRoom(){
 
  /* metronome: its own clock, its own output, never recorded */
  P.useEffect(()=>{metro.bpm=metroCfg.bpm;metro.beats=metroCfg.beats;metro.setVolume(metroCfg.vol)},[metroCfg,metro]);
- P.useEffect(()=>{metro.onBeat=hi=>{const el=beatRef.current;if(!el)return;el.className='xpl-beat '+(hi?'hi':'on');clearTimeout(el.__off);el.__off=setTimeout(()=>{if(el)el.className='xpl-beat'},90)};
+ P.useEffect(()=>{metro.onBeat=hi=>{const el=/** @type {HTMLElement & { __off?: number }} */ (beatRef.current);if(!el)return;el.className='xpl-beat '+(hi?'hi':'on');clearTimeout(el.__off);el.__off=setTimeout(()=>{if(el)el.className='xpl-beat'},90)};
   if(metroOn)void metro.start().catch(e=>{setMetroOn(false);setStatus('Metronome: '+String(e?.message||e))});else metro.stop();return()=>{metro.onBeat=null}},[metroOn,metro]);
  const setMetro=patch=>setMetroCfg(c=>sanitizeMetro({...c,...patch}));
  const tapTempo=()=>{const now=performance.now(),t=tapTimes.current;if(t.length&&now-t[t.length-1]>2000)t.length=0;t.push(now);if(t.length>6)t.shift();
@@ -291,7 +293,7 @@ function XenPsyLabRoom(){
   const ro=typeof ResizeObserver==='function'?new ResizeObserver(clearRect):null;if(canvas instanceof Element)ro?.observe(canvas);
   window.addEventListener('resize',clearRect);window.addEventListener('scroll',clearRect,{capture:true,passive:true});
   const show=(hz,label)=>{if(readoutRef.current)readoutRef.current.textContent=fmtReadout(hz,label||'')};
-  const down=e=>{if(e.button!==0)return;e.preventDefault();document.activeElement?.blur?.();try{canvas.setPointerCapture(e.pointerId)}catch{};const p=liveGridParams();if(!p)return;
+  const down=(/** @type {Xen.PointerInput} */ e)=>{if(e.button!==0)return;e.preventDefault();/** @type {HTMLElement | null} */ (document.activeElement)?.blur?.();try{canvas.setPointerCapture(e.pointerId)}catch{};const p=liveGridParams();if(!p)return;
    cachedRect=canvas.getBoundingClientRect();
    const geo=padGeometry(live.current.orient,live.current.flip,live.current.log),pt=padLocal(canvas,e,geo,cachedRect),rows=__NodalBallGrid.rows(),hit=__XenGridHandles.hit(rows,geo.yOf,pt.x,pt.y);
    focus.current={x:pt.x,y:pt.y,inside:true};
@@ -305,7 +307,7 @@ function XenPsyLabRoom(){
    const tg=padTarget(p,geo,rows,pt.y),hz=tg.freq*Math.pow(2,live.current.oct);engine.bend(id,hz);notesHz.current.set(id,tg.freq);intensity.current=padIntensity(geo,pt.x);setMacro(intensity.current);show(hz)};
   const up=e=>{const h=handle.current;if(h&&h.pointer===e.pointerId){handle.current=null;__XenGridHandles.drag.step=null;if(!h.moved)__NodalBallGrid.toggleMute(h.step)}stop('pad:'+e.pointerId)};
   const leave=()=>{focus.current.inside=false};
-  const menu=e=>{e.preventDefault();const geo=padGeometry(live.current.orient,live.current.flip,live.current.log),pt=padLocal(canvas,e,geo,getRect()),hit=__XenGridHandles.hit(__NodalBallGrid.rows(),geo.yOf,pt.x,pt.y);
+  const menu=(/** @type {Xen.MouseInput} */ e)=>{e.preventDefault();const geo=padGeometry(live.current.orient,live.current.flip,live.current.log),pt=padLocal(canvas,e,geo,getRect()),hit=__XenGridHandles.hit(__NodalBallGrid.rows(),geo.yOf,pt.x,pt.y);
    if(hit){const ref=__xenMainRootFromGridLine(hit),p=liveGridParams();if(ref!==null&&p&&Math.abs(ref-p.gridBase)>1e-7){__NodalBallGrid.update({gridBase:ref});setStatus('Grid base set to '+ref.toFixed(2)+' Hz.')}}};
   canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);canvas.addEventListener('pointerleave',leave);canvas.addEventListener('contextmenu',menu);
   return()=>{ro?.disconnect();window.removeEventListener('resize',clearRect);window.removeEventListener('scroll',clearRect,true);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('lostpointercapture',up);canvas.removeEventListener('pointerleave',leave);canvas.removeEventListener('contextmenu',menu)}},[engine,setMacro,start,stop]);
@@ -321,14 +323,14 @@ function XenPsyLabRoom(){
    for(const[source,id]of held.current)if(source.startsWith('pad:')){engine.bend(id,newHz*Math.pow(2,live.current.oct));notesHz.current.set(id,newHz);bent=true}
    if(!bent)start('key:'+code,newHz*Math.pow(2,live.current.oct),.8);
    if(readoutRef.current)readoutRef.current.textContent=fmtReadout(newHz*Math.pow(2,live.current.oct))};
-  const arrowDown=e=>{const p=liveGridParams(),ar=arrow.current;if(!p)return;
+  const arrowDown=(/** @type {Xen.KeyInput} */ e)=>{const p=liveGridParams(),ar=arrow.current;if(!p)return;
    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ar[e.key==='ArrowLeft'?'left':'right']=true;return}
    const dir=e.key==='ArrowUp'?1:-1,geo=padGeometry(live.current.orient,live.current.flip,live.current.log);
    if(p.lockCursorToGrid){ // Snap: one grid step per press (the Live Room's own uZ), skipping muted steps
     if(e.repeat)return;const from=ball.current.freq||geo.freqOf(focus.current.y),to=stepGridHz(p,from,dir);if(to>0&&Number.isFinite(to))goTo(p,geo,to,e.code);return}
    // no Snap: the cursor glides while the key is held (moved in the draw loop)
    if(e.repeat)return;ar[dir>0?'up':'down']=true;start('key:'+e.code,geo.freqOf(focus.current.y)*Math.pow(2,live.current.oct),.8)};
-  const down=e=>{if(modalOpenRef.current||Qp(e.target)||!inside(e.target))return;
+  const down=(/** @type {Xen.KeyInput} */ e)=>{if(modalOpenRef.current||Qp(e.target)||!inside(e.target))return;
    // Arrow keys belong to the cursor, not to the page scroll (sliders and drop-downs that have the focus keep theirs)
    if(e.key.startsWith('Arrow')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target?.matches?.('input[type=range],select'))){e.preventDefault();e.stopPropagation();arrowDown(e);return}
    const p=liveGridParams(),third=__xenThirdKeyboardRowIndex(e);
@@ -343,7 +345,7 @@ function XenPsyLabRoom(){
    const hz0=wF(p.gridBase,p.gridTuning,__NodalBallGrid.windowOffset(),idx,p.manualGridMutedSteps,p.manualGridStepOffsets);
    if(hz0===null||!Number.isFinite(hz0)||hz0<=0){if(readoutRef.current)readoutRef.current.textContent='muted step';return}
    const hz=hz0*Math.pow(2,live.current.oct);focus.current.y=padGeometry(live.current.orient,live.current.flip,live.current.log).yOf(hz0);start('key:'+e.code,hz,e.shiftKey?1:.8);if(readoutRef.current)readoutRef.current.textContent=fmtReadout(hz)};
-  const up=e=>{if(e.key.startsWith('Arrow')){const ar=arrow.current;ar[e.key==='ArrowUp'?'up':e.key==='ArrowDown'?'down':e.key==='ArrowLeft'?'left':'right']=false}stop('key:'+e.code)};
+  const up=(/** @type {Xen.KeyInput} */ e)=>{if(e.key.startsWith('Arrow')){const ar=arrow.current;ar[e.key==='ArrowUp'?'up':e.key==='ArrowDown'?'down':e.key==='ArrowLeft'?'left':'right']=false}stop('key:'+e.code)};
   const blur=()=>{for(const source of[...held.current.keys()])stop(source)};
   const hide=()=>{if(document.hidden)blur()};
   document.addEventListener('keydown',down,true);document.addEventListener('keyup',up,true);window.addEventListener('blur',blur);document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',blur);
@@ -351,7 +353,7 @@ function XenPsyLabRoom(){
 
  /* drawing: the Live Room's grid layer (lines, green snapped line, blue triangles, cursor, ball) plus a scope figure behind it.
     Runs only while this room is mounted and the tab is visible. */
- P.useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;const g=canvas.getContext('2d');let raf=0,bufL=null,bufR=null,spec=null,last=performance.now(),sg=scopeRef.current?scopeRef.current.getContext('2d'):null,scopeBlank=true,scale=1,cachedW=canvas.clientWidth||PAD_W,lastReadout='';const ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{const cw=canvas.clientWidth;if(cw>0)cachedW=cw}):null;if(canvas instanceof Element)ro?.observe(canvas);const mandala={el:scopeRef.current,petal:new Float32Array(128),loud:.3,hue:0,level:MANDALA_LEVELS.length-2,tick:0,dt:16.7,changed:0,upAt:0,holdUp:0};
+ P.useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;const g=/** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));let raf=0,bufL=null,bufR=null,spec=null,last=performance.now(),sg=scopeRef.current?scopeRef.current.getContext('2d'):null,scopeBlank=true,scale=1,cachedW=canvas.clientWidth||PAD_W,lastReadout='';const ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{const cw=canvas.clientWidth;if(cw>0)cachedW=cw}):null;if(canvas instanceof Element)ro?.observe(canvas);const mandala={el:scopeRef.current,petal:new Float32Array(128),loud:.3,hue:0,level:MANDALA_LEVELS.length-2,tick:0,dt:16.7,changed:0,upAt:0,holdUp:0};
   const trk={s:{current:null},l:{current:0},c:{current:null},d:{current:0}},winRef={current:0},layer={ctx:g,state:ball.current,params:null,t:0,focusCursorRef:focus,getVisibleGridLines:()=>__NodalBallGrid.rows(),
    activeGridLineFreqRef:trk.s,activeGridLineSinceRef:trk.l,previousGridLineFreqRef:trk.c,previousGridLineAtRef:trk.d,keyboardWindowOffsetRef:winRef};
   const draw=now=>{raf=requestAnimationFrame(draw);if(document.hidden)return;const dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
@@ -361,7 +363,7 @@ function XenPsyLabRoom(){
    if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;if(scopeRef.current){scopeRef.current.width=bw;scopeRef.current.height=bh;scopeBlank=true}scale=want}
    g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.clearRect(0,0,bw,bh);
    // mandala: its own canvas BEHIND the pad, full resolution, redrawn every frame while something sounds (fading trails), then left alone
-   const an=engine.anL;
+   const /** @type {AnalyserNode} */ an=engine.anL;
    if(sg&&an){if(!bufL||bufL.length!==an.fftSize){bufL=new Float32Array(an.fftSize);bufR=new Float32Array(an.fftSize);spec=new Uint8Array(an.frequencyBinCount)}
     an.getFloatTimeDomainData(bufL);engine.anR.getFloatTimeDomainData(bufR);let peak=0;for(let i=0;i<bufL.length;i+=8){const a=Math.abs(bufL[i]),b=Math.abs(bufR[i]),m=a>b?a:b;if(m>peak)peak=m}
     // the colour follows the pitch of the ball: one turn per octave
@@ -375,7 +377,7 @@ function XenPsyLabRoom(){
    const rows=__NodalBallGrid.rows(),f=focus.current,tg=padTarget(p,geo,rows,f.y),k=1-Math.pow(.65,dt*60),b=ball.current;b.cursorX+=(f.x-b.cursorX)*k;b.cursorY+=(tg.y-b.cursorY)*k;b.freq=tg.freq;
    winRef.current=__NodalBallGrid.windowOffset();layer.params=keyWindowView(p);layer.edgeLines=live.current.edges;layer.t=now/1000;
    g.save();if(geo.piano)g.setTransform(0,scale,-scale,0,PAD_W*scale,0);else g.setTransform(scale,0,0,scale,0,0);
-   __xenDrawMainGridLayer(layer,geo.len,geo.yOf,geo.freqOf);
+   __xenDrawMainGridLayer(/** @type {any} */ (layer),geo.len,geo.yOf,geo.freqOf);
    if(p.gridOn!==false){const lc=live.current,sig=p.gridTuning+'|'+p.gridBase+'|'+(p.manualGridMutedSteps||[]).join()+'|'+(p.manualGridStepOffsets||[]).join()+'|'+winRef.current+'|'+lc.mirror+'|'+lc.orient+'|'+lc.flip+'|'+lc.log+'|'+__XenKeyboardLayout.getSnapshot();
     if(keyLines.current.sig!==sig)keyLines.current={sig,lines:keyLabelLines(p,geo,winRef.current,lc.mirror)};paintKeyLabels(g,geo,keyLines.current.lines,sig,scale)}
    __xenPaintActiveNotes(g,geo,notesHz.current.values(),b.cursorY);
@@ -438,7 +440,7 @@ function XenPsyLabRoom(){
  const panels=GROUPS.map(([id,title,text])=>{
   const groupParams=PARAMS.filter(p=>p[8]===id);
   const isClosed=!!collapsed[id],isLocked=!!locked[id];
-  const isActive=isClosed&&groupParams.some(p=>Math.abs(patchRef.current.params[p[0]]-p[5])>1e-3);
+  const isActive=isClosed&&groupParams.some(p=>Math.abs(patchRef.current.params[p[0]]-/** @type {number} */ (p[5]))>1e-3);
   return u.jsxs('section',{className:'xpl-panel'+(isClosed?' is-collapsed':'')+(isLocked?' is-locked':''),'aria-label':title,'data-psy-panel':id,children:[
    u.jsxs('div',{className:'xpl-panel-head',children:[
     u.jsxs('button',{type:'button',className:'xpl-panel-toggle','data-psy-panel-toggle':id,'aria-expanded':!isClosed,

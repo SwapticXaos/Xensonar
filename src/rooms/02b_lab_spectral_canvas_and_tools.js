@@ -93,10 +93,10 @@ function __ForgeSpectrumToggle() {
   });
 }
 function ForgePCMSpectrumOwner({ frame }) {
-  const output = P.useRef(null),
-    redOutput = P.useRef(null),
+  const output = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
+    redOutput = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
     latest = P.useRef(frame),
-    image = P.useRef(null),
+    image = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
     drawRaf = P.useRef(0),
     animating = P.useRef(false);
   const [status, setStatus] = P.useState("Play to measure"),
@@ -147,7 +147,7 @@ function ForgePCMSpectrumOwner({ frame }) {
         red.width = target.width;
         red.height = target.height;
       }
-      const tint = red.getContext("2d");
+      const tint = /** @type {CanvasRenderingContext2D} */ (red.getContext("2d"));
       tint.globalCompositeOperation = "source-over";
       tint.clearRect(0, 0, red.width, red.height);
       tint.drawImage(target, 0, 0);
@@ -189,7 +189,7 @@ function ForgePCMSpectrumOwner({ frame }) {
       url = null,
       scheduled = null,
       sequence = 0,
-      buffer = null,
+      /** @type {AudioBuffer | null} */ buffer = null,
       animation = null,
       swapTimer = null;
     const removers = [];
@@ -289,7 +289,7 @@ function ForgePCMSpectrumOwner({ frame }) {
           ? requestIdleCallback(run, { timeout: 100 })
           : setTimeout(run, 0);
     }
-    function receive(pcm, options) {
+    function receive(/** @type {AudioBuffer | null | undefined} */ pcm, options) {
       if (!alive || !pcm?.getChannelData) return;
       if (!/^(forge-f333-|forge-f352-hybrid$|donor-projection$)/.test(options.lifecycleMode || ""))
         return;
@@ -413,10 +413,10 @@ function ForgePCMSpectrumOwner({ frame }) {
       __F352Session
     ])
       removers.push(store.subscribe(invalidate));
-    for (const [chunkId, getStore] of [
+    for (const [chunkId, getStore] of /** @type {[chunkId: string, getStore: () => any][]} */ ([
       ["forge-fractalia", () => __Fractalia],
       ["forge-emilia", () => __Emilia]
-    ]) {
+    ])) {
       let unsub = null;
       const off = __xenLazyRuntime.onLoad("chunk", chunkId, () => {
         if (alive) unsub = getStore().subscribe(invalidate);
@@ -461,7 +461,7 @@ function ForgePCMSpectrumOwner({ frame }) {
   });
 }
 function __F33BaseFrame(args) {
-  const ctx = args.canvas.getContext("2d");
+  const /** @type {CanvasRenderingContext2D} */ ctx = args.canvas.getContext("2d");
   if (!ctx) return;
   const layer = __forgeDisplayLayers(args),
     lut = args.colorLut;
@@ -476,7 +476,7 @@ function __F33BaseFrame(args) {
   __forgeDisplayDraw(ctx, layer.raster, args);
   ctx.restore();
 }
-function __forgeDisplayVisibility(data, field) {
+function __forgeDisplayVisibility(/** @type {Xen.SpectralGrid} */ data, field) {
   const count = data.width * data.height,
     active = new Float32Array(count),
     trace = new Float32Array(count);
@@ -513,7 +513,7 @@ function __ForgeVisualKey({ colorMapName, showGrain, onGrain }) {
         style: { height: 5, borderRadius: 3, background: gradient, marginBottom: 3 },
         "aria-hidden": true
       }),
-      u.jsx("div", { children: "Figur: Energie · schwach → stark" }),
+      u.jsx("div", { children: "Figure: energy · weak → strong" }),
       u.jsxs("label", {
         style: { display: "flex", alignItems: "center", gap: 5, marginTop: 5, cursor: "pointer" },
         title:
@@ -573,7 +573,7 @@ function __xenForgeLinePreviewCells(x0, y0, x1, y1, brushSize, visit) {
 const __xenForgeHwCursorCache = new Map();
 let __xenForgeStampCache = null;
 function __xenForgeDrawCursorShape(
-  ctx,
+  /** @type {CanvasRenderingContext2D} */ ctx,
   cx,
   cy,
   rx,
@@ -714,6 +714,12 @@ function __xenForgeResolveCursor(spec) {
 }
 // A zoomed brush can be much larger than the clipped editor. Never allocate its
 // entire DPR-scaled square. Keep the hotspot and the ellipse in CSS pixels.
+/**
+ * @param {import('../ts/forge/labState').BrushCursor} spec
+ * @param {number} width visible part of the editor
+ * @param {number} height
+ * @param {number} dpr pixels of the screen per CSS pixel
+ */
 function __xenForgeSpriteRaster(spec, width, height, dpr) {
   const safeW = width > 0 ? width : Math.min(spec.size, 1024),
     safeH = height > 0 ? height : Math.min(spec.size, 1024);
@@ -729,6 +735,12 @@ function __xenForgeSpriteRaster(spec, width, height, dpr) {
     bh: Math.max(1, Math.round(h * scale))
   };
 }
+/**
+ * Draws the cursor into its canvas, or hides it when the system draws it. Returns the end of the observation.
+ * @param {HTMLCanvasElement} sp
+ * @param {import('../ts/forge/labState').BrushCursor} spec
+ * @param {{ sx: number, sy: number } | null | undefined} position centre, in CSS pixels of the editor
+ */
 function __xenForgeMountSprite(sp, spec, position) {
   if (!sp) return;
   if (spec.mode !== "sprite") {
@@ -796,7 +808,7 @@ function __xenForgeMountSprite(sp, spec, position) {
     return () => ro.disconnect();
   }
 }
-function __xenForgeGetStampCanvas(n, c, d, p, f, b, g, M, ne, ee, ie, de) {
+function __xenForgeGetStampCanvas(/** @type {Xen.SpectralGrid} */ n, c, d, p, f, b, g, M, ne, ee, ie, de) {
   if (
     __xenForgeStampCache &&
     __xenForgeStampCache.stamp === c &&
@@ -890,7 +902,7 @@ function __xenForgeDrawStaticOverlay({
     return;
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
-  const ctx = canvas.getContext("2d");
+  const /** @type {CanvasRenderingContext2D} */ ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.clearRect(0, 0, width, height);
 
@@ -1018,7 +1030,7 @@ function __xenForgeDrawStaticOverlay({
   __xenForgeStaticOverlayKeys.set(canvas, keys);
 }
 
-function N5e({
+function N5e(/** @type {Xen.Props<'spectralData'>} */ {
   canvas: e,
   staticCanvas,
   viewPort: t,
@@ -1082,7 +1094,7 @@ function N5e({
     (r === "stamp" && ((i === "selecting" && s && l) || (i === "stamping" && c && y))) ||
     (y && !SC);
   if (!hasPreview && !__xenForgeActivePreviews.has(e)) return;
-  const N = e.getContext("2d");
+  const /** @type {CanvasRenderingContext2D} */ N = e.getContext("2d");
   if (!N) return;
   N.clearRect(0, 0, W, V);
   if (!hasPreview) {
@@ -1099,7 +1111,7 @@ function N5e({
     if (ee >= 0 && ne <= W) {
       const ie = Math.max(0, ne),
         de = Math.min(W, ee),
-        oe = N.createLinearGradient(ie, 0, de, 0);
+        /** @type {CanvasGradient} */ oe = N.createLinearGradient(ie, 0, de, 0);
       (oe.addColorStop(0, "rgba(0, 255, 136, 0.00)"),
         oe.addColorStop(0.12, "rgba(0, 255, 136, 0.18)"),
         oe.addColorStop(0.5, "rgba(90, 255, 180, 0.40)"),
@@ -1226,8 +1238,8 @@ function N5e({
   }
 }
 function O5e({ hoverInfo: e, forge3Hover: t, eraseMode: n, hoverBus: hb }) {
-  const boxRef = P.useRef(null),
-    txtRef = P.useRef(null);
+  const boxRef = P.useRef(/** @type {HTMLDivElement | null} */ (null)),
+    txtRef = P.useRef(/** @type {HTMLSpanElement | null} */ (null));
   P.useEffect(() => {
     if (!hb) return;
     const apply = (info) => {
@@ -1380,7 +1392,7 @@ function j5e({ spectralHeight: e, viewPort: t, canvasHeight: n }) {
     ]
   });
 }
-function __f333NavigatorSampleEdgeHit(x, width, selected, zone = 9) {
+function __f333NavigatorSampleEdgeHit(x, width, /** @type {import('../ts/forge/forgeState').NavigatorSelection | null} */ selected, zone = 9) {
   if (
     !selected ||
     !Number.isFinite(x) ||
@@ -1434,7 +1446,7 @@ function __f375ForgeMainSelectionHandles({ mainCanvasRef, spectralWidth, viewPor
     __ForgeNavigatorSample.snapshot
   );
   const selected = __ForgeNavigatorSample.current(),
-    dragCleanup = P.useRef(null);
+    dragCleanup = P.useRef(/** @type {(() => void) | null} */ (null));
   P.useEffect(
     () => () => {
       dragCleanup.current?.();
@@ -1443,7 +1455,7 @@ function __f375ForgeMainSelectionHandles({ mainCanvasRef, spectralWidth, viewPor
     []
   );
   if (!selected || !Number.isFinite(spectralWidth) || spectralWidth <= 0) return null;
-  const canvas = mainCanvasRef.current,
+  const /** @type {HTMLCanvasElement} */ canvas = mainCanvasRef.current,
     rect = canvas?.getBoundingClientRect?.();
   if (!canvas || !rect || rect.width <= 0) return null;
   const geom = {
@@ -1466,7 +1478,7 @@ function __f375ForgeMainSelectionHandles({ mainCanvasRef, spectralWidth, viewPor
       if (!initial) return;
       const fixed = edge === "selection-left" ? initial.end : initial.start;
       const onMove = (pointer) => {
-        const c = mainCanvasRef.current,
+        const /** @type {HTMLCanvasElement} */ c = mainCanvasRef.current,
           box = c?.getBoundingClientRect?.();
         if (!c || !box || box.width <= 0) return;
         const x = Math.max(0, Math.min(box.width, pointer.clientX - box.left));
@@ -1598,7 +1610,7 @@ function G5e({ overviewWrapRef: e, overviewCanvasRef: t, viewPort: n, onNavigato
         "data-forge-navigator": "full-drawing",
         style: { width: "100%" },
         onMouseDown: r,
-        onMouseMove: (event) => {
+        onMouseMove: (/** @type {Xen.MouseInput} */ event) => {
           const box = event.currentTarget.getBoundingClientRect(),
             geometry = t.current?.__navigatorViewport;
           const pointer = Math.max(0, Math.min(box.width, event.clientX - box.left));
@@ -1636,7 +1648,7 @@ function G5e({ overviewWrapRef: e, overviewCanvasRef: t, viewPort: n, onNavigato
               children:
                 state.previewing &&
                 Number.isFinite(state.previewDurationSec) &&
-                state.previewDurationSec > 0
+                /** @type {number} */ (state.previewDurationSec) > 0
                   ? u.jsx("span", {
                       "data-forge-navigator-region-playhead": true,
                       "aria-hidden": true,
@@ -1654,7 +1666,7 @@ function G5e({ overviewWrapRef: e, overviewCanvasRef: t, viewPort: n, onNavigato
 function ZO(e) {
   return Number.isFinite(e) ? Math.max(H5e, Math.min(V5e, e)) : 1;
 }
-function X5e(e) {
+function X5e(/** @type {Xen.WheelInput} */ e) {
   const t = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 160 : e.deltaY;
   return Number.isFinite(t) ? Math.max(-YO, Math.min(YO, t)) : 0;
 }
@@ -1696,7 +1708,7 @@ function Z5e(e, t, n = U5e) {
       ? "resize-right"
       : "move";
 }
-function e4e({
+function e4e(/** @type {Xen.Props<'spectralData'>} */ {
   mainCanvasRef: e,
   colorLUTRef: t,
   spectralData: n,
@@ -1717,7 +1729,7 @@ function e4e({
     g = P.useCallback(() => {
       const A = f.current;
       if (!A) return;
-      const M = A.getContext("2d");
+      const /** @type {CanvasRenderingContext2D} */ M = A.getContext("2d");
       if (!M) return;
       let v = sizeRef.current.w,
         w = sizeRef.current.h;
@@ -1765,7 +1777,7 @@ function e4e({
       ((M.fillStyle = "rgba(0, 0, 0, 0.28)"),
         M.fillRect(0, 0, T, w),
         M.fillRect(T + O, 0, v - (T + O), w));
-      const _ = M.createLinearGradient(T, 0, T + O, 0);
+      const /** @type {CanvasGradient} */ _ = M.createLinearGradient(T, 0, T + O, 0);
       if (
         (_.addColorStop(0, "rgba(34, 211, 238, 0.18)"),
         _.addColorStop(0.5, "rgba(34, 211, 238, 0.08)"),
@@ -1791,7 +1803,7 @@ function e4e({
     }, [t, c, e, i, d, n, s, r, o]),
     y = P.useCallback(
       (A, M) => {
-        const v = p.current,
+        const /** @type {HTMLElement} */ v = p.current,
           w = e.current;
         if (!v || !w) return;
         const R = v.getBoundingClientRect(),
@@ -1852,9 +1864,9 @@ function e4e({
     };
   }, []);
   const x = P.useCallback(
-    (A) => {
+    (/** @type {Xen.ClientPoint} */ A) => {
       if (A.button !== 0) return;
-      const M = p.current,
+      const /** @type {HTMLElement} */ M = p.current,
         v = e.current;
       if (!M || !v) return;
       const w = M.getBoundingClientRect(),
@@ -1875,8 +1887,8 @@ function e4e({
         selectionResize,
         fixedRatio: selectionResize
           ? selectionResize === "selection-left"
-            ? selection.end
-            : selection.start
+            ? /** @type {NonNullable<typeof selection>} */ (selection).end
+            : /** @type {NonNullable<typeof selection>} */ (selection).start
           : 0,
         select: !A.altKey && !selectionResize && E === "move",
         startRatio: w.width ? R / w.width : 0,
@@ -1963,11 +1975,11 @@ function t4e({
   shouldRedrawOnMove: sm
 }) {
   const __forgeVisible = P.useContext(__ForgeWorkspaceVisibility),
-    c = P.useRef(null),
+    c = P.useRef(/** @type {number | null} */ (null)),
     d = P.useRef(() => {}),
     sRef = P.useRef(s),
     ovRef = P.useRef(null),
-    kickRef = P.useRef(null),
+    kickRef = P.useRef(/** @type {(() => void) | null} */ (null)),
     followRef = P.useRef({ t, r }),
     movePredRef = P.useRef(sm);
   sRef.current = s;

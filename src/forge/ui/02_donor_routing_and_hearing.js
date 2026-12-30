@@ -192,7 +192,7 @@ function __createDonorRoutingF317(runtime, rawPlayer, engine) {
   };
 }
 
-function __donorSampleBufferF317(context, source, isCancelled = () => false) {
+function __donorSampleBufferF317(/** @type {AudioContext} */ context, /** @type {Xen.SourceAsset} */ source, isCancelled = () => false) {
   if (isCancelled()) throw new DOMException("Donor preview cancelled.", "AbortError");
   const sr = source.sampleRate,
     start = Math.floor(source.importStartSec * sr),
@@ -203,10 +203,10 @@ function __donorSampleBufferF317(context, source, isCancelled = () => false) {
     source.leftSamples && source.rightSamples && source.leftSamples !== source.rightSamples;
   const buffer = context.createBuffer(stereo ? 2 : 1, length, sr);
   buffer.copyToChannel(
-    (stereo ? source.leftSamples : source.monoSamples).subarray(start, start + length),
+    /** @type {Float32Array} */ (stereo ? source.leftSamples : source.monoSamples).subarray(start, start + length),
     0
   );
-  if (stereo) buffer.copyToChannel(source.rightSamples.subarray(start, start + length), 1);
+  if (stereo) buffer.copyToChannel(/** @type {Float32Array} */ (source.rightSamples).subarray(start, start + length), 1);
   return buffer;
 }
 const __ForgeDonorRoutingF317 = __createDonorRoutingF317(Vt, Id, xt);
@@ -386,7 +386,7 @@ xt.renderDonorProofToBuffer = async (source, model, kind, isCancelled, progress)
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
-function T6e(e, t) {
+function T6e(/** @type {Float64Array} */ e, /** @type {Float64Array} */ t) {
   const fft = globalThis.__XenFFT;
   if (!fft || typeof fft.fft !== "function") {
     throw new Error("Canonical __XenFFT primitive is not available.");
@@ -406,7 +406,7 @@ function B6e(e) {
   for (let n = 0; n < e; n++) t[n] = 0.5 * (1 - Math.cos((2 * Math.PI * n) / (e - 1)));
   return t;
 }
-function D6e(e, t, n = 2048, r = 512) {
+function D6e(/** @type {Float32Array} */ e, t, n = 2048, r = 512) {
   const a = L6e(n),
     o = Math.floor((e.length - n) / r) + 1,
     i = B6e(n),
@@ -508,7 +508,7 @@ function O6e(e, t = !0) {
     { times: M, strengths: v } = _6e(x, A, 0.06);
   return { onsetTimes: M, onsetStrengths: v, odf: x, odfRate: A };
 }
-function _6e(e, t, n = 0.06) {
+function _6e(/** @type {Float64Array} */ e, t, n = 0.06) {
   const r = [],
     a = [],
     o = Math.max(4, Math.round(t * 0.12)),
@@ -574,7 +574,7 @@ function z6e(e, t, n, r) {
   const f = p > 0 ? Math.min(1, (l - p) / (l + 0.001)) : 0;
   return { bpm: d, score: f };
 }
-function e$(e, t, n, r) {
+function e$(/** @type {Float64Array} */ e, t, n, r) {
   if (e.length < 32) return { bpm: 120, score: 0 };
   const a = Math.floor((60 / r) * t),
     o = Math.ceil((60 / n) * t),
@@ -620,7 +620,7 @@ function e$(e, t, n, r) {
   const y = g > 0 ? Math.min(1, (c[p] - g) / (c[p] + 0.001)) : 0;
   return { bpm: b, score: y };
 }
-function j6e(e, t, n, r) {
+function j6e(/** @type {Float64Array} */ e, t, n, r) {
   if (e.length < 32) return { bpm: 120, score: 0 };
   const a = 0.5,
     o = Math.floor((r - n) / a) + 1,
@@ -652,7 +652,7 @@ function j6e(e, t, n, r) {
   const p = d > 0 ? Math.min(1, (s - d) / (s + 0.001)) : 0;
   return { bpm: Math.max(n, Math.min(r, c)), score: p };
 }
-function G6e(e, t, n, r) {
+function G6e(/** @type {Float32Array} */ e, t, n, r) {
   const a = Math.round(t * 0.02),
     o = Math.round(t * 0.04),
     i = Math.floor((e.length - o) / a);
@@ -675,7 +675,7 @@ function G6e(e, t, n, r) {
     b = e$(p, f, n, r);
   return { bpm: b.bpm, score: b.score * 0.85 };
 }
-function t$(e, t, n) {
+function t$(/** @type {Float64Array} */ e, t, n) {
   if (t <= 0 || t >= e.length - 1) return t * n;
   const r = e[t - 1],
     a = e[t],
@@ -711,7 +711,7 @@ function H6e(e, t, n, r = 80, a = 160) {
   }
   return o;
 }
-function V6e(e, t, n, r, a) {
+function V6e(/** @type {Float64Array} */ e, t, n, r, a) {
   const o = (60 / n) * t,
     i = o * 4;
   if (i <= 0 || e.length < i) return 0;
@@ -759,7 +759,7 @@ function W6e(e, t) {
   const a = r.reduce((o, i) => o + i, 0) / r.length;
   return Math.max(0, Math.min(1, 1 - a * 5));
 }
-function n$(e, t = 0, n, r = 55, a = 210) {
+function n$(/** @type {AudioBuffer} */ e, t = 0, n, r = 55, a = 210) {
   const o = e.sampleRate,
     i = Math.floor(t * o),
     l = (n ? Math.min(Math.floor(n * o), e.length) : e.length) - i,
@@ -834,7 +834,7 @@ function n$(e, t = 0, n, r = 55, a = 210) {
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
-function Q6e(e) {
+function Q6e(/** @type {Xen.SourceAsset} */ e) {
   return {
     sampleRate: e.sampleRate,
     length: e.monoSamples.length,
@@ -990,13 +990,13 @@ function IGe(e) {
     case "spektral_synthese":
       return "Spectral Synthesis";
     case "neutral_pigment":
-      return "Neutral-Pigment";
+      return "Neutral Pigment";
     case "audio_donor":
       return "Audio-Donor";
     case "legacy_direct":
       return "5.69 Legacy";
     default:
-      return "Archivquelle";
+      return "Archive Source";
   }
 }
 const EGe = {
@@ -1220,10 +1220,10 @@ const LGe = [
   BGe =
     "Direct renderer as a quick reference: immediate spectrogram preview/WAV without listening-mode orchestration. Intentionally retained, but not the same Play interpretation as the modes above.",
   DGe = [
-    { id: "additive", label: "Additive", desc: "Sinus direkt" },
-    { id: "ifft", label: "IFFT", desc: "Spektrum direkt" },
+    { id: "additive", label: "Additive", desc: "Sine direct" },
+    { id: "ifft", label: "IFFT", desc: "Spectrum direct" },
     { id: "granular", label: "Granular", desc: "Direct Granularity" },
-    { id: "glyph", label: "Glyph", desc: "Ereignis direkt" }
+    { id: "glyph", label: "Glyph", desc: "Event direct" }
   ];
 /* xen-lazy:lab */
 
@@ -1242,17 +1242,17 @@ const LGe = [
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
-const WGe = (e) => {
+const WGe = (/** @type {Xen.FieldInput} */ e) => {
     e.currentTarget.blur();
   },
-  gA = { onPointerUp: WGe, onMouseUp: (e) => e.currentTarget.blur() },
+  gA = { onPointerUp: WGe, onMouseUp: (/** @type {Xen.FieldInput} */ e) => e.currentTarget.blur() },
   qGe = [
-    { label: "∿ Sinus", mix: { sine: 1, sawtooth: 0, square: 0, triangle: 0 } },
+    { label: "∿ Sine", mix: { sine: 1, sawtooth: 0, square: 0, triangle: 0 } },
     { label: "⩘ Sawtooth", mix: { sine: 0, sawtooth: 1, square: 0, triangle: 0 } },
     { label: "⊓ Rectangle", mix: { sine: 0, sawtooth: 0, square: 1, triangle: 0 } },
     { label: "△ Triangle", mix: { sine: 0, sawtooth: 0, square: 0, triangle: 1 } },
     { label: "🎛️ Warm", mix: { sine: 0.6, sawtooth: 0.3, square: 0, triangle: 0.1 } },
-    { label: "🔔 Voll", mix: { sine: 0.25, sawtooth: 0.25, square: 0.25, triangle: 0.25 } }
+    { label: "🔔 Full", mix: { sine: 0.25, sawtooth: 0.25, square: 0.25, triangle: 0.25 } }
   ];
 /* xen-lazy:lab */
 
@@ -1321,7 +1321,7 @@ function UM(e) {
 }
 function tHe(e, t) {
   ((e.width = 640), (e.height = 112));
-  const a = e.getContext("2d");
+  const /** @type {CanvasRenderingContext2D} */ a = e.getContext("2d");
   if (!a) return;
   const o = a.createImageData(640, 112);
   for (let i = 0; i < 112; i += 1) {
@@ -1351,7 +1351,7 @@ function nHe(e, t) {
   return r;
 }
 function rHe(e) {
-  const t = P.useRef(null),
+  const t = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
     [n, r] = P.useState(null),
     a = UM(e.selection);
   (P.useEffect(() => {
@@ -1370,7 +1370,7 @@ function rHe(e) {
         }
       );
     }, [n]));
-  const o = (s) => {
+  const o = (/** @type {Xen.MouseInput} */ s) => {
       const l = s.currentTarget.getBoundingClientRect();
       return QM((s.clientX - l.left) / Math.max(1, l.width));
     },
@@ -1427,12 +1427,12 @@ function rHe(e) {
 }
 function ez(e) {
   return e === "swap"
-    ? "Tauschen"
+    ? "Swap"
     : e === "insert-before" || e === "insert-after"
-      ? "Reinschieben"
+      ? "Shove in"
       : "";
 }
-function tz(e) {
+function tz(/** @type {Xen.MouseInput} */ e) {
   const t = e.currentTarget.getBoundingClientRect(),
     n = e.clientY - t.top;
   return n < t.height * 0.28 ? "insert-before" : n > t.height * 0.72 ? "insert-after" : "swap";
@@ -1547,7 +1547,7 @@ function sHe({
         children: [
           u.jsx("span", {
             className: "text-[10px] uppercase tracking-[0.2em] text-neutral-500",
-            children: "Sortierung"
+            children: "Sort Order"
           }),
           u.jsxs("select", {
             value: a,
@@ -1669,11 +1669,11 @@ function Hn(e) {
         max: e.max,
         step: e.step,
         value: e.value,
-        onChange: (t) => e.onChange(Number(t.currentTarget.value)),
+        onChange: (/** @type {Xen.FieldInput} */ t) => e.onChange(Number(t.currentTarget.value)),
         className: "mt-1 w-full accent-cyan-400"
       }),
       e.warning
-        ? u.jsx("div", { className: "mt-1 text-[9px] text-amber-200/80", children: "Grenzbereich" })
+        ? u.jsx("div", { className: "mt-1 text-[9px] text-amber-200/80", children: "Borderline Range" })
         : null
     ]
   });

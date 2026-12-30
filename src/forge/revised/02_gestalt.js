@@ -119,7 +119,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
     if (path === "reply") sections.reverse();
     let span = 0;
     const beats = [];
-    for (const section of sections) {
+    for (const section of /** @type {any[]} */ (sections)) {
       const w = section.window;
       section.base = span;
       if (path === "reply") beats.push(span);
@@ -140,7 +140,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
           continue;
         }
         const last = knots.at(-1);
-        if (x > last.x && y > last.y) knots.push({x,y});
+        if (x > /** @type {NonNullable<typeof last>} */ (last).x && y > /** @type {NonNullable<typeof last>} */ (last).y) knots.push({x,y});
       }
     }
     knots.push({x:length, y:span});
@@ -156,7 +156,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
       return a[to] + (value - a[from]) / (b[from] - a[from]) * (b[to] - a[to]);
     }
     const events = [];
-    for (const section of sections) {
+    for (const section of /** @type {any[]} */ (sections)) {
       const {window:w, base} = section;
       section.start = Math.round(map(base, "y", "x"));
       section.end = Math.round(map(base + w.endSample + 1 - w.startSample, "y", "x"));
@@ -171,7 +171,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
     const runs = [];
     let bytes = 0;
     for (const run of material.runs) {
-      for (const section of sections) {
+      for (const section of /** @type {any[]} */ (sections)) {
         if (section.start >= run.endSample) break;
         const start = Math.max(section.start, run.startSample);
         const end = Math.min(section.end, run.endSample);
@@ -187,7 +187,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
           positions[k] = clamp(w.startSample + map(at, "x", "y") - section.base, w.startSample, w.endSample);
           widths[k] = control(carrier, run.voice, at, length)?.width ?? 0;
         }
-        const from = positions[0], extent = positions.at(-1) - from;
+        const from = positions[0], extent = /** @type {number} */ (positions.at(-1)) - from;
         runs.push({...run, startSample:start, endSample:end, states:[],
           windowId:w.id, sourceStart:w.startSample, sourceEnd:w.endSample,
           sourceOffset:from - w.startSample, sourceSpeed:extent / Math.max(1, end - start - 1),
@@ -208,7 +208,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
 
   // Restore a single attack per chord at original speed. A short high-pass
   // favours consonants and stick noise. Carrier rests gate this layer too.
-  function restoreAttacks(out, carrier, model, events, sr, kernel, gain, amount) {
+  function restoreAttacks(/** @type {Float32Array} */ out, carrier, model, events, sr, kernel, gain, amount) {
     if (!amount) return;
     const step = model.sampleRate / sr;
     const pole = Math.exp(-2 * Math.PI * 1100 / sr);
@@ -246,7 +246,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
     let priorWindow = null,
       plannedBytes = 0;
     for (let id = 0; id < material.runs.length; id++) {
-      const run = material.runs[id],
+      const run = /** @type {any} */ (material.runs[id]),
         band = carrier.bands[run.voice],
         count = run.endSample - run.startSample;
       let meanGain = 0,

@@ -40,7 +40,7 @@ export interface WorkspaceJsonDownload {
   readonly prefix: string;
 }
 
-export const WORKSPACE_PACKAGE_DEFAULT_TITLE = 'Xensonar Tüftelpaket';
+export const WORKSPACE_PACKAGE_DEFAULT_TITLE = 'Xensonar Tinker Pack';
 
 export function isRecordObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;

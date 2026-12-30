@@ -1,17 +1,27 @@
+/**
+ * @template {{ name: string }} Instrument
+ * @param {import('../ts/nodal/library').LibraryModel<Instrument>} model
+ * @param {() => Storage | null} [getStorage]
+ * @param {import('../ts/nodal/library').LibraryOptions} [options]
+ */
 function createNodalInstrumentLibrary(model, getStorage = () => typeof localStorage === 'undefined' ? null : localStorage, options = {}) {
   const KEY = options.key ?? 'xensonar.nodal.instruments.v1', MAX_ENTRIES = 48;
   const schema = options.schema ?? 'xensonar.nodal-library', eventName = options.event ?? 'xensonar:nodal-library-changed';
   const idPrefix = options.idPrefix ?? 'nodal-', label = options.label ?? 'Nodal';
-  let cachedText = null, cachedEntries = [];
-  function validate(payload) {
-    if (!payload || payload.schema !== schema || payload.schemaVersion !== 1 || !Array.isArray(payload.entries) || payload.entries.length > MAX_ENTRIES) throw new Error('Invalid ' + label + ' library');
+  let /** @type {string | null} */ cachedText = null, /** @type {import('../ts/nodal/library').LibraryEntry<Instrument>[]} */ cachedEntries = [];
+  /** Raw text from outside → entries; throws at the first thing that is wrong. A library that holds too many is read all the same:
+   * an additive package import can fill it past MAX_ENTRIES, and nothing in it may get lost. Only adding stops at the limit.
+   * @returns {import('../ts/nodal/library').LibraryEntry<Instrument>[]} */
+  function validate(/** @type {any} */ payload) {
+    if (!payload || payload.schema !== schema || payload.schemaVersion !== 1 || !Array.isArray(payload.entries)) throw new Error('Invalid ' + label + ' library');
     const ids = new Set();
-    return payload.entries.map(entry => {
+    return payload.entries.map((/** @type {any} */ entry) => {
       if (!entry || typeof entry.id !== 'string' || !entry.id || entry.id.length > 180 || ids.has(entry.id) || !Number.isInteger(entry.revision) || entry.revision < 1) throw new Error('Invalid ' + label + ' library entry');
       ids.add(entry.id);
       return {id: entry.id, revision: entry.revision, instrument: model.normalize(entry.instrument)};
     });
   }
+  /** @returns {import('../ts/nodal/library').LibraryEntry<Instrument>[]} */
   function list() {
     const storage = getStorage(); if (!storage) return [];
     const text = storage.getItem(KEY);
@@ -24,7 +34,7 @@ function createNodalInstrumentLibrary(model, getStorage = () => typeof localStor
     // The immutable instruments may be shared; entry wrappers remain caller-owned.
     return cachedEntries.map(entry => ({...entry}));
   }
-  function write(entries) {
+  function write(/** @type {import('../ts/nodal/library').LibraryEntry<Instrument>[]} */ entries) {
     const payload = {schema, schemaVersion: 1, entries};
     const validated = validate(payload), text = JSON.stringify(payload);
     if (text.length > 5000000) throw new Error(label + ' library exceeds size limit');
@@ -34,7 +44,7 @@ function createNodalInstrumentLibrary(model, getStorage = () => typeof localStor
     cachedText = text; cachedEntries = validated;
     if (typeof window !== 'undefined' && typeof Event === 'function') window.dispatchEvent(new Event(eventName));
   }
-  function save(instrument, options = {}) {
+  function save(/** @type {unknown} */ instrument, /** @type {import('../ts/nodal/library').LibrarySave} */ options = {}) {
     const normalized = model.normalize(instrument), entries = list();
     if (!options.id && !options.asVariant) {
       const serialized = model.serialize(normalized);
@@ -52,7 +62,7 @@ function createNodalInstrumentLibrary(model, getStorage = () => typeof localStor
     write(entries); return entry;
   }
   // Renaming is a metadata change: preserve the sound identity/revision and any existing musical references.
-  function rename(id, expectedRevision, nextLabel) {
+  function rename(/** @type {string} */ id, /** @type {number} */ expectedRevision, /** @type {string} */ nextLabel) {
     const name = typeof nextLabel === 'string' ? nextLabel.trim() : '';
     if (!name || name.length > 100) throw new Error('Instrument name must contain 1–100 characters.');
     const entries = list(), index = entries.findIndex(e => e.id === id);
@@ -65,14 +75,14 @@ function createNodalInstrumentLibrary(model, getStorage = () => typeof localStor
     write(entries);
     return updated;
   }
-  function remove(id, expectedRevision) {
+  function remove(/** @type {string} */ id, /** @type {number} */ expectedRevision) {
     const entries = list(), entry = entries.find(e => e.id === id);
     if (!entry) return false;
     if (entry.revision !== expectedRevision) throw new Error(label + ' revision conflict');
     write(entries.filter(e => e.id !== id)); return true;
   }
   function exportPackage() { return JSON.stringify({schema, schemaVersion: 1, entries: list()}); }
-  function importPackage(text) {
+  function importPackage(/** @type {string} */ text) {
     if (typeof text !== 'string' || text.length > 5000000) throw new Error('Invalid ' + label + ' library payload');
     const imported = validate(JSON.parse(text)), entries = list(); let added = 0, skipped = 0;
     for (const entry of imported) {

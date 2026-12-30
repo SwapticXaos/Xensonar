@@ -24,7 +24,7 @@ function __xenAnalysisToolsFactory(){
 /* Offline pitch extraction (harmonic-pitch-skeleton-v1), moved here unchanged from the Forge room. The Forge's "Transform to Carrier" keeps calling it by name. */
 function __audioCarrierAnalysisFactory(tools) {
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-  function analyze({samples,sampleRate,options={}},progress=()=>{}) {
+  function analyze({samples,sampleRate,options=/** @type {Record<string, any>} */ ({})},/** @type {(...progress: any[]) => void} */ progress=()=>{}) {
     if(!(samples instanceof Float32Array)||!samples.length||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid audio source.');
     const duration=samples.length/sampleRate;
     if(duration<.12||duration>60.01)throw Error('Please select an audio region between 0.12 and 60 seconds.');
@@ -83,12 +83,12 @@ function __audioCarrierAnalysisFactory(tools) {
       }
       return chosen;
     }
-    const active=[],finished=[];let serial=0,lastProgress=0;
+    const /** @type {{ id: string; last: number; matched: boolean; points: { time: number; hz: number; }[]; }[]} */ active=[],finished=[];let serial=0,lastProgress=0;
     function close(track){if(track.points.length*hop/rate>=minimum){if(finished.length>=4096)throw Error("Too many pitch lines. Please select a shorter region or stricter filters.");finished.push(track);}}
     for(let center=Math.floor(hop/2);center<pcm.length;center+=hop){
       const time=center/rate,pitches=detect(center),used=new Set();
       for(const track of active)track.matched=false;
-      const pairs=[];for(let t=0;t<active.length;t++)for(let p=0;p<pitches.length;p++){const distance=Math.abs(1200*Math.log2(active[t].points.at(-1).hz/pitches[p].hz));if(distance<85)pairs.push({t,p,distance});}
+      const pairs=[];for(let t=0;t<active.length;t++)for(let p=0;p<pitches.length;p++){const distance=Math.abs(1200*Math.log2(/** @type {{ hz: number }} */ (active[t].points.at(-1)).hz/pitches[p].hz));if(distance<85)pairs.push({t,p,distance});}
       pairs.sort((a,b)=>a.distance-b.distance);
       for(const pair of pairs){const track=active[pair.t];if(track.matched||used.has(pair.p))continue;track.points.push({time,hz:pitches[pair.p].hz});track.last=time;track.matched=true;used.add(pair.p);}
       for(let i=active.length-1;i>=0;i--)if(time-active[i].last>.041){close(active[i]);active.splice(i,1);}
@@ -109,7 +109,7 @@ function __audioAnalysisFactory(tools,carrier) {
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),BP=1901.955,NOTE=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],mod=(x,m)=>((x%m)+m)%m;
   const JI5=[0,111.73,203.91,315.64,386.31,498.04,590.22,701.96,813.69,884.36,1017.6,1088.27];
   const JI7=JI5.concat([231.17,266.87,582.51,617.49,933.13,968.83]).sort((a,b)=>a-b);
-  const SYSTEMS=[5,7,12,14,17,19,22,24,31,41,53].map(n=>({id:n+'-EDO',label:n+'-EDO',n,period:1200,grid:Array.from({length:n},(_,i)=>1200*i/n)}))
+  const SYSTEMS=/** @type {{ id: string; label: string; n: number; period: number; grid: number[]; just?: boolean }[]} */ ([5,7,12,14,17,19,22,24,31,41,53].map(n=>({id:n+'-EDO',label:n+'-EDO',n,period:1200,grid:Array.from({length:n},(_,i)=>1200*i/n)})))
     .concat([{id:'13ED3',label:'Bohlen–Pierce (13 per 3:1)',n:13,period:BP,grid:Array.from({length:13},(_,i)=>BP*i/13)},
       {id:'JI5',label:'Just intonation (5-limit)',n:12,period:1200,grid:JI5,just:true},{id:'JI7',label:'Just intonation (7-limit)',n:18,period:1200,grid:JI7,just:true}]);
   const SCALES=[['Major (Ionian)','0 2 4 5 7 9 11'],['Natural minor (Aeolian)','0 2 3 5 7 8 10'],['Dorian','0 2 3 5 7 9 10'],['Phrygian','0 1 3 5 7 8 10'],['Lydian','0 2 4 6 7 9 11'],['Mixolydian','0 2 4 5 7 9 10'],['Locrian','0 1 3 5 6 8 10'],['Harmonic minor','0 2 3 5 7 8 11'],['Melodic minor','0 2 3 5 7 9 11'],['Phrygian dominant','0 1 4 5 7 8 10'],['Double harmonic','0 1 4 5 7 8 11'],['Hungarian minor','0 2 3 6 7 8 11'],['Whole tone','0 2 4 6 8 10'],['Octatonic (dim.)','0 2 3 5 6 8 9 11'],['Pentatonic major','0 2 4 7 9'],['Pentatonic minor','0 3 5 7 10'],['Blues','0 3 5 6 7 10']].map(([name,set])=>({name,semis:set.split(' ').map(Number)}));
@@ -154,10 +154,10 @@ function __audioAnalysisFactory(tools,carrier) {
   /* ---------- tuning / root / scale ---------- */
   const tolOf=sys=>sys.just?9:Math.min(14,sys.period/sys.n*.25);
   function fold(obs,period){const L=Math.ceil(period),H=new Float64Array(L);for(const o of obs)H[Math.round(mod(o.c,period))%L]+=o.w;return H;}
-  function smooth(H,tol){const L=H.length,t=Math.max(1,Math.floor(tol)),K=new Float64Array(L);for(let i=0;i<L;i++){let s=0;for(let d=-t;d<=t;d++)s+=H[(i+d+L)%L]*(1-Math.abs(d)/(t+1));K[i]=s;}return K;}
+  function smooth(/** @type {Float64Array} */ H,tol){const L=H.length,t=Math.max(1,Math.floor(tol)),K=new Float64Array(L);for(let i=0;i<L;i++){let s=0;for(let d=-t;d<=t;d++)s+=H[(i+d+L)%L]*(1-Math.abs(d)/(t+1));K[i]=s;}return K;}
   function fitSystems(obs,total){
     const folded=new Map(),kernels=new Map(),out=[];
-    for(const sys of SYSTEMS){
+    for(const sys of /** @type {any[]} */ (SYSTEMS)){
       const tol=tolOf(sys),t=Math.max(1,Math.floor(tol));let H=folded.get(sys.period);if(!H){H=fold(obs,sys.period);folded.set(sys.period,H);}
       const key=sys.period+':'+t;let K=kernels.get(key);if(!K){K=smooth(H,tol);kernels.set(key,K);}
       const L=K.length,maxOff=sys.just?L:Math.ceil(sys.period/sys.n),g=sys.grid.map(Math.round);let bf=-1,bo=0;
@@ -185,7 +185,7 @@ function __audioAnalysisFactory(tools,carrier) {
     for(let k=0;k<tpl.n;k++){D[k]/=d||1;B[k]/=b||1;}
     return {D,B,bass:b};
   }
-  function pickScale(D,B,tpl){
+  function pickScale(/** @type {Float64Array} */ D,/** @type {Float64Array} */ B,tpl){
     const n=tpl.n,five=Math.round(n*7/12),mix=Float64Array.from(D,(d,k)=>d+.5*B[k]),mx=Math.max(...mix)||1,res=[];
     for(const T of tpl.list)for(let r=0;r<n;r++){
       let inside=0,cov=0;for(const k of T.set){const d=(k+r)%n;inside+=D[d];if(D[d]>=.03)cov++;}
@@ -202,8 +202,8 @@ function __audioAnalysisFactory(tools,carrier) {
     if(obs.length<40)return null;
     let total=0;for(const o of obs)total+=o.w;
     const fits=fitSystems(obs,total),best=fits[0];if(best.score<.3)return {tuning:[],none:true,observations:obs.length};
-    const sys=best.sys,offset=refine(obs,sys,best.offset),second=fits.find(f=>f!==best&&!sameFamily(f.sys,sys));
-    const gap=best.score-(second?second.score:0),tuning=[{id:sys.id,label:sys.label,fit:r2(clamp(best.score,0,1)),confidence:r2(clamp(best.score,0,1)*(.55+.45*clamp(gap/.35,0,1)))}];
+    const sys=/** @type {any} */ (best.sys),offset=refine(obs,sys,best.offset),second=fits.find(f=>f!==best&&!sameFamily(f.sys,sys));
+    const gap=best.score-(second?second.score:0),/** @type {any[]} */ tuning=[{id:sys.id,label:sys.label,fit:r2(clamp(best.score,0,1)),confidence:r2(clamp(best.score,0,1)*(.55+.45*clamp(gap/.35,0,1)))}];
     for(const f of fits.slice(1)){if(tuning.length>=3||f.score<Math.max(.3,best.score-.25))break;if(!sameFamily(f.sys,sys))tuning.push({id:f.sys.id,label:f.sys.label,fit:r2(clamp(f.score,0,1))});}
     const tpl=templates(sys),{D,B}=hist(obs,sys,offset,tpl),ranked=tpl.list.length?pickScale(D,B,tpl):[],top=ranked[0],named=top&&top.inside>=.8;
     const mix=Array.from(D,(d,k)=>d+.5*B[k]),rootDegree=named?top.root:mix.indexOf(Math.max(...mix));
@@ -226,7 +226,7 @@ function __audioAnalysisFactory(tools,carrier) {
        edges where they part clearly become section borders, every section is then analysed on its own. */
     const B=5,nb=Math.ceil(duration/B),V=Array.from({length:nb},()=>new Float64Array(1200));
     for(const o of obs){const b=Math.min(nb-1,Math.floor(o.t/B));V[b][Math.round(mod(o.c,1200))%1200]+=o.w;}
-    const sm=V.map(h=>smooth(h,7)),pair=(a,b)=>{let dot=0,x=0,y=0;for(let i=0;i<1200;i++){dot+=a[i]*b[i];x+=a[i]*a[i];y+=b[i]*b[i];}return x&&y?dot/Math.sqrt(x*y):null;};
+    const sm=V.map(h=>smooth(h,7)),pair=(/** @type {Float64Array} */ a,/** @type {Float64Array} */ b)=>{let dot=0,x=0,y=0;for(let i=0;i<1200;i++){dot+=a[i]*b[i];x+=a[i]*a[i];y+=b[i]*b[i];}return x&&y?dot/Math.sqrt(x*y):null;};
     const sum=(from,to)=>{const h=new Float64Array(1200);for(let b=from;b<to;b++)for(let i=0;i<1200;i++)h[i]+=sm[b][i];return h;};
     const cand=[];for(let j=2;j<=nb-2;j++){const c=pair(sum(j-2,j),sum(j,j+2));if(c!==null&&1-c>.3)cand.push({j,d:1-c});}
     cand.sort((a,b)=>b.d-a.d);const cuts=[];for(const c of cand)if(cuts.every(x=>Math.abs(x-c.j)>=3))cuts.push(c.j);
@@ -234,11 +234,13 @@ function __audioAnalysisFactory(tools,carrier) {
     for(let i=0;i<edges.length-1;i++){const a=edges[i],b=edges[i+1],r=infer(obs.filter(o=>o.t>=a&&o.t<b));if(r&&!r.none&&r.tuning.length)parts.push({startSec:a,endSec:b,tuning:r.tuning[0],root:r.root,scale:r.scale});}
     return parts.length>1?parts:[];
   }
-  function analyze({samples,sampleRate},progress=()=>{}){
+  function analyze({samples,sampleRate},/** @type {(...progress: any[]) => void} */ progress=()=>{}){
     if(!(samples instanceof Float32Array)||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid audio source.');
     const duration=samples.length/sampleRate;if(duration<4)throw Error('Please select at least 4 seconds of audio for the analysis.');
     let peak=0;for(let i=0;i<samples.length;i++){const v=samples[i];if(!Number.isFinite(v))throw Error('The source contains invalid audio data.');if(v>peak)peak=v;else if(-v>peak)peak=-v;}
     if(peak>1e-5&&peak<.3){const gain=.5/peak;samples=samples.map(v=>v*gain);} // the noise gate of the pitch lines is absolute: a quiet recording must not read as silence
+    /** @type {{ durationSec: number; bpm: any; tonal: any; sections: any[] }} */
+    /** @type {Record<string, any>} */
     const result={durationSec:duration,bpm:null,tonal:null,sections:[]};
     result.bpm=tempo(samples,sampleRate,p=>progress(p));progress(.2);
     const CH=Math.round(55*sampleRate),obs=[];let hop=.02,failure=null;
@@ -285,7 +287,7 @@ function __xenAnalysisWorkerMain(){
 const __XEN_AUDIO_ANALYSIS_MAX_SEC=120;
 const __XEN_AUDIO_ANALYSIS_DESKTOP_MAX_SEC=1800;
 const __xenAudioAnalysisMaxSec=()=>globalThis.__XenDesktop?.isDesktop?__XEN_AUDIO_ANALYSIS_DESKTOP_MAX_SEC:__XEN_AUDIO_ANALYSIS_MAX_SEC;
-function __xenAudioAnalysisRun(samples,sampleRate,{signal,onProgress=()=>{}}={}){
+function __xenAudioAnalysisRun(samples,sampleRate,/** @type {import('../ts/runtime/job').JobControl} */ {signal,onProgress=()=>{}}={}){
   const code=[__xenAnalysisToolsFactory.toString(),__audioCarrierAnalysisFactory.toString(),__audioAnalysisFactory.toString(),'('+__xenAnalysisWorkerMain.toString()+')();'].join('\n');
   return __xenRunBlobWorker({code,payload:{samples,sampleRate},transfer:[samples.buffer],signal,onProgress,timeoutMs:240000,timeoutMessage:'The analysis is taking too long. Please select a shorter range.',errorMessage:'Audio analysis failed.'});
 }

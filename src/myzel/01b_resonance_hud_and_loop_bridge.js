@@ -265,7 +265,7 @@ function Noe({
     G = () => {
       (y?.(), Pb(uI));
     },
-    j = Doe({ material: s, rootFollow: l, drum: c, bass: d });
+    j = /** @type {any} */ (Doe({ material: s, rootFollow: l, drum: c, bass: d }));
   return u.jsx("div", {
     "data-xensonar-performance-strip": true,
     className: "mb-2 border border-neutral-800 bg-neutral-950/70 px-3 py-1.5 text-[10px]",
@@ -450,7 +450,7 @@ function Mw(e, t, n) {
     return c
       ? {
           operation: "swap",
-          label: "TAUSCHEN",
+          label: "SWAP",
           targetLine: `🔄 ${c.title}`,
           highlightedEntryIds: [c.id]
         }
@@ -464,7 +464,7 @@ function Mw(e, t, n) {
     l = [i?.id, s?.id].filter((c) => !!c);
   return {
     operation: r.operation,
-    label: "REINSCHIEBEN",
+    label: "SHOVE IN",
     targetLine: _oe(i, s),
     highlightedEntryIds: l
   };
@@ -513,7 +513,7 @@ function ww(e) {
 function nT(e, t) {
   return e.length === t.length && e.every((n, r) => n === t[r]);
 }
-function Q0(e) {
+function Q0(/** @type {DataTransfer} */ e) {
   !e ||
     typeof document > "u" ||
     (Ib || ((Ib = document.createElement("canvas")), (Ib.width = 1), (Ib.height = 1)),
@@ -761,7 +761,7 @@ function Woe(e) {
     P.useEffect(() => {
       if (l === null) return;
       const I = (F) => {
-          const L = g.current;
+          const /** @type {HTMLElement} */ L = g.current;
           if (!L) return;
           const B = L.getBoundingClientRect(),
             O = Math.max(1, B.height - Eb - A2),
@@ -1159,6 +1159,7 @@ async function Joe(e) {
     }
   );
 }
+/** @returns {import('../ts/runtime/workspaceImport').GridImportResult} */
 function Q6(e) {
   const t = IS(),
     r = [...(e.mode === "replace" ? [] : t.customTunings)],

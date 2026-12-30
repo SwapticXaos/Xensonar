@@ -7,7 +7,7 @@
  */
 
 /* W01 UI: native DOM overlay; source owner remains lGe, PCM authority remains Core. */
-(function (root) {
+(function (/** @type {Window & typeof globalThis} */ root) {
   "use strict";
   /* STAB-02: sliced whole-file edits. Above this many samples (all channels) a range edit runs in slices with a yield between them. */
   const SLICE_MIN_SAMPLES = 1 << 20;
@@ -74,7 +74,7 @@
   }
 
   function wavePreviewSource(editor, cs, sr, previewRev, mode) {
-    const ctx = editor.audioContext;
+    const /** @type {AudioContext} */ ctx = editor.audioContext;
     const c0 = cs[0],
       c1 = cs[1] || null;
     const state = editor.doc?.audioStateId,
@@ -137,6 +137,12 @@
     serial = 0,
     clipboard = null,
     laneClipboard = null;
+  /** Makes an element; `on…` attributes become listeners.
+   * @template {keyof HTMLElementTagNameMap} Tag
+   * @param {Tag} tag
+   * @param {Record<string, any>} [attrs]
+   * @param {any} [text]
+   * @returns {HTMLElementTagNameMap[Tag]} */
   const $ = (tag, attrs = {}, text) => {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
@@ -335,8 +341,8 @@
     el.replaceChildren(...(iconAfter ? [text, icon] : [icon, text]));
   };
 
-  const core = () => root.__XenWaveCoreW01,
-    dsp = () => root.__XenWaveDSPW01;
+  const core = /** @type {() => import('../ts/wave/wave').WaveCoreApi} */ (() => root.__XenWaveCoreW01),
+    dsp = /** @type {() => import('../ts/wave/wave').WaveDspApi} */ (() => root.__XenWaveDSPW01);
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
     fmt = (v, n = 3) => Number(v || 0).toFixed(n);
   function channels(asset) {
@@ -389,7 +395,7 @@
     }
     return mips;
   }
-  function queryExactPeak(samples, mip, a, b, out, idx) {
+  function queryExactPeak(samples, mip, a, b, /** @type {Float32Array} */ out, idx) {
     let lo = Infinity,
       hi = -Infinity;
     const span = b - a;
@@ -478,6 +484,7 @@
   /* WAVE-SPEC-01: view (Wave | Spectrum) and colour profiles, shared by every Wave Editor, remembered per browser */
   const VIEW_KEY = "xensonar.waveEditor.view.v1";
   const viewPrefs = (() => {
+    /** @type {Record<string, any>} */
     const d = {
       mode: "wave",
       wave: "classic",
@@ -536,7 +543,7 @@
   function waveProfile() {
     return spectralApi()?.WAVE_PROFILES?.[viewPrefs.wave] || CLASSIC_WAVE;
   }
-  function drawStereo(ctx, asset, range, width, height, gain = 1, owner = null) {
+  function drawStereo(/** @type {CanvasRenderingContext2D} */ ctx, asset, range, width, height, gain = 1, /** @type {any} */ owner = null) {
     if (!asset) return false;
     const editor = canvasOwners.get(ctx.canvas);
     asset =
@@ -670,44 +677,6 @@
           typeof value === "object" ? value : { default: value }
         ]);
   }
-  const ENGLISH_EFFECT_TEXT = Object.freeze({
-    Effekte: "Effects",
-    "Lautstärke & Dynamik": "Gain & Dynamics",
-    "Delay & Raum": "Delay & Space",
-    "Verzerrung & Amp": "Distortion & Amp",
-    "Stereo & Kanäle": "Stereo & Channels",
-    Verstärkung: "Gain",
-    Einblenden: "Fade In",
-    Ausblenden: "Fade Out",
-    Tiefpass: "Low-Pass Filter",
-    Hochpass: "High-Pass Filter",
-    Bandpass: "Band-Pass Filter",
-    Kerbfilter: "Notch Filter",
-    "Parametrischer EQ": "Parametric EQ",
-    Kompressor: "Compressor",
-    "Algorithmischer Hall": "Reverb",
-    "Sättigung / Distortion": "Saturation / Distortion",
-    Stereobreite: "Stereo Width",
-    Frequenz: "Frequency",
-    "Resonanz Q": "Resonance Q",
-    Effektanteil: "Wet Mix",
-    "LFO-Frequenz": "LFO Rate",
-    Bandverstärkung: "Band Gain",
-    Schwelle: "Threshold",
-    Verhältnis: "Ratio",
-    Knie: "Knee",
-    Aufholverstärkung: "Makeup Gain",
-    Vorausschau: "Lookahead",
-    Expansionsverhältnis: "Expansion Ratio",
-    Delayzeit: "Delay Time",
-    Rückkopplung: "Feedback",
-    Raumgröße: "Room Size",
-    Höhendämpfung: "High-Frequency Damping",
-    Modulationstiefe: "Modulation Depth",
-    Basisdelay: "Base Delay",
-    Balance: "Balance",
-    Kurvenexponent: "Curve Exponent"
-  });
   /* MTW-03: an interval typed the XenSonar way: a frequency ratio (3/2, 7:4, 1.5x) or cents (50, -1200, "386.3 ct"). A plain number is cents for pitch and a factor for length. */
   function parseInterval(text, kind) {
     const t = String(text ?? "")
@@ -732,14 +701,11 @@
     if (kind === "time" && !m[2]) return v > 0 ? v : NaN;
     return Math.pow(2, v / 1200);
   }
-  function displayText(t) {
-    return ENGLISH_EFFECT_TEXT[t] || t;
-  }
   function displayEffect(effect) {
-    return displayText(effect?.label || effect?.type || "Effect");
+    return effect?.label || effect?.type || "Effect";
   }
   function category(effect) {
-    return displayText(effect.category || "Effects");
+    return effect.category || "Effects";
   }
 
   function attach(options) {
@@ -765,8 +731,14 @@
     };
   }
   class Editor {
-    constructor(options) {
+    constructor(/** @type {import('../ts/wave/editorAndPaint').WaveEditorOptions} */ options) {
       this.options = options;
+      /** Assets this editor has replaced: the host may still hand one of them back.
+       * @type {Set<any>} */
+      this.staleSourceAssets = new Set();
+      /** Revision last handed over to the Multitrack; nothing to save while the document still has it.
+       * @type {number | undefined} */
+      this.cleanRevision = undefined;
       /* UNDO-MASK-01: mask / Taktometer steps of the host join this editor's Undo; each remembers how many audio edits existed then, so one Undo walks back in the order of the actions */ this.maskUndo =
         [];
       this.onMaskUndoPush = () => {
@@ -810,8 +782,12 @@
       this.goldenGesture = null;
       this.goldenInsertEdgeEl = null;
       this.goldenMoveGroup = null;
-      this.doc = null;
+      /** The open document. Only `open()` and later code reads it.
+       * @type {Xen.WaveDocument} */
+      this.doc = /** @type {any} */ (null);
       this.source = null;
+      /** The effect chain of the active workspace.
+       * @type {import('../ts/wave/editorAndPaint').WaveEffectNode[]} */
       this.nodes = [];
       this.activeNode = null;
       this.eqVisible = false;
@@ -862,8 +838,8 @@
       this.attachOverviewResize();
       this.meterCanvas = null;
       this.meterPointerMove = (e) => this.onMeterPointerMove(e);
-      this.meterPointerLeave = (e) => this.onMeterPointerLeave(e);
-      this.meterPointerDown = (e) => {
+      this.meterPointerLeave = () => this.onMeterPointerLeave();
+      this.meterPointerDown = (/** @type {Xen.PointerInput} */ e) => {
         if (e.button !== 0) return;
         if (this.meterCanvas) this.meterCanvas.dataset.xweDownX = String(e.clientX);
         const region = this.meterPointerRegion(e);
@@ -938,7 +914,7 @@
       });
       if (root.__XenDesktop?.wavePlugin) void this.refreshVstPlugins(false);
     }
-    handleKey(e) {
+    handleKey(/** @type {Xen.KeyInput} */ e) {
       /* WAVE-KEYS-01: a mouse click on the waveform or the Taktometer leaves the focus on the focusable Forge panel that hosts the canvases (not on the canvas), so Delete/Backspace/Space/arrows were ignored until a button was clicked; that host counts as the editor's own focus */ const host =
         this.options.detailCanvas?.closest?.("[tabindex]");
       /* WAVE-KEYS-03 room separation: FORGE-SLEEP-01 removes this listener while the Forge is parked */ if (
@@ -1337,7 +1313,6 @@
       if (which === "project") this.syncFxTargetsToSelection();
       this.dialog?.setAttribute("data-xwe-active-workspace", which);
       this.scratchRoot?.setAttribute("data-active", String(which === "scratch"));
-      this.projectSwitch?.setAttribute("aria-pressed", String(which === "project"));
       if (this.previewTargetButton)
         this.previewTargetButton.textContent =
           which === "scratch" ? "B · Scratchpad" : "B · Project";
@@ -1526,7 +1501,7 @@
       if (this.activeWorkspace !== "scratch" && !this.changeWorkspace("scratch")) return false;
       if (isSubRange && this.doc.channels.length === 1 && clipboard.channels.length === 2) {
         await this.runEdit("toStereo");
-        if (this.doc.channels.length !== 2) return false;
+        if (/** @type {number} */ (this.doc.channels.length) !== 2) return false;
       }
       await this.runEdit("replace");
       return true;
@@ -1564,7 +1539,7 @@
       const canvas = this.scratchCanvas;
       if (!canvas) return;
       const resized = this.syncScratchCanvasSize();
-      const ctx = canvas.getContext("2d"),
+      const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")),
         w = canvas.width,
         h = canvas.height;
       ctx.fillStyle = "#050a14";
@@ -1641,7 +1616,7 @@
       }
       drawStereo(
         ctx,
-        this.scratchPeakAsset.asset,
+        /** @type {NonNullable<typeof this.scratchPeakAsset>} */ (this.scratchPeakAsset).asset,
         { startSec: 0, durationSec: d.frames / Math.max(1, d.sampleRate) },
         w,
         h,
@@ -1690,7 +1665,7 @@
             ? "ew-resize"
             : "crosshair";
     }
-    beginScratchPointer(event) {
+    beginScratchPointer(/** @type {Xen.PointerInput} */ event) {
       if (event.button !== 0 || (!this.scratchContext && this.activeWorkspace !== "scratch"))
         return;
       if (!this.changeWorkspace("scratch")) return;
@@ -1702,7 +1677,7 @@
         rect = canvas.getBoundingClientRect();
       if (!rect.width) return;
       const full = { start: 0, end: this.doc.frames },
-        at = (e) => Math.round(clamp((e.clientX - rect.left) / rect.width, 0, 1) * this.doc.frames);
+        at = (/** @type {Xen.PointerInput} */ e) => Math.round(clamp((e.clientX - rect.left) / rect.width, 0, 1) * this.doc.frames);
       const mode = this.selectionPointerRegion(event, canvas, this.doc, this.maskVertical, full);
       if (mode === "select" && this.doc.channels.length === 2) {
         const y = event.clientY - rect.top,
@@ -1721,7 +1696,7 @@
         frame = null;
         this.refresh(false);
       };
-      const move = (e) => {
+      const move = (/** @type {Xen.PointerInput} */ e) => {
         if (e.pointerId !== id) return;
         e.stopPropagation();
         if (mode === "move") {
@@ -2082,7 +2057,7 @@
         return false;
       }
     }
-    beginEditPointer(event, forcedMode = null, surfaceCanvas = null) {
+    beginEditPointer(/** @type {Xen.PointerInput} */ event, /** @type {string | null} */ forcedMode = null, /** @type {any} */ surfaceCanvas = null) {
       if (!this.overlay || event.button !== 0 || !this.doc) return;
       const wasScratch = this.activeWorkspace === "scratch" || !!this._justLeftScratch;
       this._justLeftScratch = false;
@@ -2096,7 +2071,7 @@
         if (this.paint?.pointerDown(event))
           return; /* SPECTRAL-PAINT-01: a paint tool owns the Loop-Mask surface (the mask handles stay with the mask) */
       }
-      const target = surfaceCanvas || this.options.detailCanvas,
+      const /** @type {HTMLElement} */ target = surfaceCanvas || this.options.detailCanvas,
         rect = target?.getBoundingClientRect();
       if (!rect?.width) return;
       const verticalRect = this.options.detailCanvas?.getBoundingClientRect() || rect;
@@ -2109,7 +2084,7 @@
       root.__XenWaveGoldenFx?.stop();
       const rate = this.doc.sampleRate,
         view = this.doc.viewport;
-      const at = (e) =>
+      const at = (/** @type {Xen.PointerInput} */ e) =>
         clamp(
           Math.round(
             view.start + clamp((e.clientX - rect.left) / rect.width, 0, 1) * (view.end - view.start)
@@ -2225,7 +2200,7 @@
       const hostSel = (frame) => {
         let r = null;
         try {
-          r = rangeHook(frame / rate, snapDrag);
+          r = /** @type {NonNullable<typeof rangeHook>} */ (rangeHook)(frame / rate, snapDrag);
         } catch (error) {
           console.warn("[Wave Editor W01] mask range failed:", error);
         }
@@ -2258,7 +2233,7 @@
         if (golden) this.options.onViewChange?.();
         else this.applySelection();
       };
-      const move = (e) => {
+      const move = (/** @type {Xen.PointerInput} */ e) => {
         if (e.pointerId !== gesture.pointerId) return;
         e.stopPropagation();
         if (
@@ -2285,7 +2260,8 @@
               (gesture.priorChannel === "L" ? 0.25 : 0.75) +
               (e.clientY - gesture.clientY) / Math.max(1, verticalRect.height);
             const dest = centre < 0.375 ? "L" : centre > 0.625 ? "R" : "all";
-            this.goldenGesture.dest = dest;
+            // An edit that finishes meanwhile, or the toggle, ends the Golden Move under the pointer.
+            if (this.goldenGesture) this.goldenGesture.dest = dest;
             this.maskVertical =
               dest === "L"
                 ? { top: 0, bottom: 0.5 }
@@ -2329,7 +2305,7 @@
         this.selectionGestureActive = false;
         root.__XenRuntimeHygiene?.focusArbitrator?.releasePointer?.("wave-editor-edit");
       };
-      const up = (e) => {
+      const up = (/** @type {Xen.PointerInput} */ e) => {
         if (e.pointerId !== gesture.pointerId) return;
         e.stopPropagation();
         const redrawPending = liveFrame !== null;

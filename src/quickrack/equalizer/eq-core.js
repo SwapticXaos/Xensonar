@@ -158,6 +158,7 @@ const __XenEQ = (() => {
     routes = new WeakMap(),
     deviceKeys = new WeakMap();
   const clamp = (v, lo, hi, f = 0) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : f));
+  /** @returns {Required<Xen.EqDefinition>} */
   const neutral = () => ({
     a: Array(360).fill(0),
     b: Array(360).fill(0),
@@ -180,6 +181,7 @@ const __XenEQ = (() => {
           .map((v) => (typeof v === "number" && Number.isFinite(v) ? clamp(v, 20, 20000) : null))
       : [];
   }
+  /** @param {Partial<Xen.EqDefinition>} v @returns {Required<Xen.EqDefinition>} */
   function clean(v = {}) {
     return {
       a: cleanCurve(v.a),
@@ -193,7 +195,7 @@ const __XenEQ = (() => {
       manualCenters: cleanCenters(v.manualCenters)
     };
   }
-  let state = Object.freeze({}),
+  let /** @type {Readonly<Record<string, any>>} */ state = Object.freeze({}),
     timer = null,
     pending = null,
     version = 0;
@@ -228,6 +230,7 @@ const __XenEQ = (() => {
     }
     const ms = kind === "paint" ? 240 : kind === "settle" ? 160 : 0;
     if (ms) {
+      /** @type {{ kind: any; timer: ReturnType<typeof setTimeout> | null }} */
       const hold = { kind, timer: null };
       hold.timer = setTimeout(() => {
         if (audioHolds.get(key) !== hold) return;
@@ -326,7 +329,7 @@ const __XenEQ = (() => {
   const get = (key) => runtimeState.get(key) || state[key] || empty;
   function runtime(key, value) {
     if (!/^avalanche:/.test(key)) throw Error("Invalid runtime EQ owner");
-    const cfg = clean(value);
+    const cfg = /** @type {Xen.EqDefinition & { holdDepth?: number }} */ (clean(value));
     cfg.holdDepth = clamp(value?.holdDepth, 0, 1, 1);
     if (morphGestures.has(key)) audioKinds.set(cfg, "morph");
     runtimeState.set(key, cfg);
@@ -514,6 +517,7 @@ const __XenEQ = (() => {
 
   function restore(data) {
     if (!data || typeof data !== "object") return;
+    /** @type {Record<string, any>} */
     const next = { ...state };
     for (const key of Object.keys(next)) if (key.startsWith("oneShot:")) delete next[key];
     for (const [key, v] of Object.entries(data))
@@ -548,7 +552,7 @@ const __XenEQ = (() => {
       out[fillKey] = asPresentation(fillKey, get(fillKey));
     }
     const b = bindings();
-    if (Object.keys(b).length) out.__avalancheBindings = b;
+    if (Object.keys(b ?? {}).length) out.__avalancheBindings = b;
     return out;
   }
   function signalLibrary() {
@@ -890,7 +894,7 @@ const __XenEQ = (() => {
         if (++scanned % 12 === 0) yield; // Let newly drawn curves preempt the dictionary search.
       }
       if (!leaders.length) break;
-      let best = null;
+      let best = /** @type {{ candidate: any; gain: number; gainResponse: Float64Array; improvement: number } | null} */ (null);
       for (const { candidate, gain } of leaders) {
         const gainResponse = bandResponse(candidate.frequency, candidate.q, gain, bank);
         let improvement = 0;
@@ -899,7 +903,7 @@ const __XenEQ = (() => {
         if (!best || improvement > best.improvement)
           best = { candidate, gain, gainResponse, improvement };
       }
-      if (best.improvement < 0.12) break;
+      if (!best || best.improvement < 0.12) break;
       chosen.push({
         frequency: best.candidate.frequency,
         x: best.candidate.x,
@@ -987,7 +991,7 @@ const __XenEQ = (() => {
       }
       return result;
     };
-    function objective(r) {
+    function objective(/** @type {Float64Array} */ r) {
       let loss = 0;
       for (let j = 0; j < FIT_POINTS; j++) {
         const actual = goals[j] - r[j],
@@ -1104,7 +1108,7 @@ const __XenEQ = (() => {
     flatTargets.set(cfg, flat);
     return flat;
   }
-  let fitWorker = null,
+  let /** @type {any} */ fitWorker = null,
     fitWorkerFailed = false,
     fitRunning = null,
     fitSequence = 0;
@@ -1181,7 +1185,7 @@ const __XenEQ = (() => {
     (2 ms per 14 ms, as in the Worker) instead of leaving the provisional plan (one bell per equal slice = the rigid raster) in place for good. */
   function localFitWorker() {
     let work = null;
-    const w = { onmessage: null, onerror: null };
+    const w = { onmessage: /** @type {((event: any) => void) | null} */ (null), onerror: null };
     const say = (d) => {
       if (w.onmessage) w.onmessage({ data: d });
     };
@@ -1610,7 +1614,7 @@ const __XenEQ = (() => {
     deviceKeys.set(d, key);
     if (previous !== undefined) releaseUnownedKey(previous);
   }
-  function smooth(param, value, ctx, initial) {
+  function smooth(/** @type {AudioParam} */ param, value, /** @type {BaseAudioContext} */ ctx, initial) {
     if (initial) {
       param.value = value;
       return;
@@ -1623,7 +1627,7 @@ const __XenEQ = (() => {
     }
     param.setTargetAtTime(value, now, 0.012);
   }
-  function create(ctx, key) {
+  function create(/** @type {BaseAudioContext} */ ctx, key) {
     const input = ctx.createGain(),
       output = ctx.createGain(),
       dry = ctx.createGain();
@@ -1694,7 +1698,7 @@ const __XenEQ = (() => {
       input,
       output,
       last: null,
-      appliedPlan: null,
+      /** @type {any} */ appliedPlan: null,
       apply(cfg, initial = false, resolvedPlan = null, intent = "standard") {
         if (disposed) return;
         const sourceKey = typeof key === "function" ? key() : key;
@@ -1826,7 +1830,7 @@ const __XenEQ = (() => {
     if (
       typeof __XenEqLive !== "undefined" &&
       ctx.audioWorklet &&
-      typeof ctx.startRendering !== "function"
+      typeof (/** @type {any} */ (ctx).startRendering) !== "function"
     ) {
       backendState = "preparing";
       __XenEqLive
@@ -1897,7 +1901,7 @@ const __XenEQ = (() => {
     }
     return d;
   }
-  function route(ctx, kind, destination, id = null) {
+  function route(ctx, kind, /** @type {GainNode} */ destination, /** @type {string | null} */ id = null) {
     let targets = routes.get(ctx);
     if (!targets) {
       targets = new WeakMap();
@@ -1931,14 +1935,14 @@ const __XenEQ = (() => {
   }
   /* PAN-BAL-02: read-only access to the post-EQ output of an existing route, so a second
    * listener (RFL forge send) can tap the one shared RFL chain instead of building a duplicate. */
-  function routeOutput(ctx, kind, destination, id = null) {
+  function routeOutput(/** @type {BaseAudioContext} */ ctx, kind, destination, id = null) {
     const d = routes
       .get(ctx)
       ?.get(destination)
       ?.get(kind + ":" + (id || "selected"));
     return d?.output ?? null;
   }
-  function releaseRoute(ctx, kind, destination, id = null) {
+  function releaseRoute(/** @type {AudioContext} */ ctx, /** @type {string} */ kind, /** @type {AudioNode} */ destination, id = /** @type {string | null} */ (null)) {
     const channels = routes.get(ctx)?.get(destination),
       routeKey = kind + ":" + (id || "selected"),
       d = channels?.get(routeKey);

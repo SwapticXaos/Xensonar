@@ -1,4 +1,4 @@
-async function __xenApplyWheelMelodicHandoff(intent, api) {
+async function __xenApplyWheelMelodicHandoff(intent, /** @type {Xen.Props<'materialExport' | 'setStatus'>} */ api) {
   if (!intent || !["edit", "spectral"].includes(intent.route) || !intent.candidate?.composer)
     return false;
   const candidate = intent.candidate;
@@ -75,7 +75,7 @@ function eKe({
   const [__mlDraggedNoteIds, __mlSetDraggedNoteIds] = P.useState(null),
     __mlStartPreviewRef = P.useRef(null);
   const [__mlDrumRevision, __mlSetDrumRevision] = P.useState(0),
-    __mlLastSharedPattern = P.useRef(null);
+    __mlLastSharedPattern = P.useRef(/** @type {string | null} */ (null));
   const [__mlNodalLibraryRevision, __mlSetNodalLibraryRevision] = P.useState(0);
   P.useEffect(() => {
     const listener = () => __mlSetNodalLibraryRevision((v2) => v2 + 1);
@@ -245,7 +245,7 @@ function eKe({
       setComposerCursor: wu
     } = jQe(o),
     Ru = ZUe,
-    As = P.useRef(null),
+    As = P.useRef(/** @type {HTMLElement | null} */ (null)),
     ho = P.useRef(false),
     Cu = P.useRef(null),
     xs = P.useRef(null),
@@ -1274,7 +1274,7 @@ function eKe({
       }
       const draft = intent.draft;
       const seed = cR(draft.bars);
-      const pitchLines = [...sR(draft.tuning, draft.baseHz)];
+      const /** @type {(import('../ts/runtime/melodicLoopDomain').PitchLineLike & { id: string })[]} */ pitchLines = [...sR(draft.tuning, draft.baseHz)];
       const maxLine = Math.max(...draft.pitchLines.map((row) => row.index));
       while (pitchLines.length <= maxLine) {
         const idx = pitchLines.length;
@@ -1310,11 +1310,11 @@ function eKe({
         pitchLines,
         pitchSteps: WS(pitchLines, draft.baseHz),
         timeGuideMarkers: ll(draft.bars, draft.beatsPerBar, draft.segmentCount),
-        tracks: draft.tracks,
+        tracks: /** @type {any[]} */ (draft.tracks),
         activeTrackIds: draft.activeTrackIds.length
           ? draft.activeTrackIds
           : draft.tracks.filter((t2) => t2.enabled !== false).map((t2) => t2.id),
-        notes: draft.notes,
+        notes: /** @type {any[]} */ (draft.notes),
         selectedTrackId: draft.selectedTrackId,
         selectedNoteId: draft.selectedNoteId
       });
@@ -1383,7 +1383,7 @@ function eKe({
     ]
   });
 }
-function __f334CreateTransfer(composer, material) {
+function __f334CreateTransfer(/** @type {Xen.LoopComposer} */ composer, /** @type {Xen.MaterialExport} */ material) {
   const normalized = $n(composer);
   const active = normalized.activeTrackIds.filter((id) => Bo(normalized, id)?.enabled);
   const tracks = active.length

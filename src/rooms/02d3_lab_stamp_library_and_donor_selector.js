@@ -51,7 +51,7 @@ function YGe({
   embodimentStatus: t,
   embodimentMessage: n,
   embodimentLayersVisibility: r,
-  v2ValidationReport: a = null,
+  v2ValidationReport: a = /** @type {Record<string, any> | null} */ (null),
   fieldMode: o = "legacy",
   previewAvailable: i,
   previewPhase: s = "idle",
@@ -66,7 +66,7 @@ function YGe({
   materialspurSendBusy: x = !1,
   materialspurEntryLabel: A = null
 }) {
-  const M = P.useRef(null),
+  const M = P.useRef(/** @type {HTMLCanvasElement | null} */ (null)),
     v = o === "carrier_donor_v2",
     w = v && !!(i ?? e),
     R = s === "rendering" || s === "playing",
@@ -353,7 +353,7 @@ function YGe({
                                 u.jsxs("div", {
                                   className: "mt-1",
                                   children: [
-                                    "Modus ",
+                                    "Mode ",
                                     a.loopMetadata.donorUseMode,
                                     " · Material Track",
                                     " ",
@@ -448,7 +448,7 @@ function JGe({
           u.jsx("span", { className: "font-semibold text-neutral-100", children: "SpectralForge" }),
           __showStations
             ? u.jsx("nav", {
-                "aria-label": "Spectral Forge Stationen",
+                "aria-label": "Spectral Forge Stations",
                 children: u.jsx("ol", {
                   className: "flex flex-wrap items-center gap-1 text-[11px]",
                   children: [
@@ -553,7 +553,7 @@ function ZGe(e, t) {
       .toLowerCase() || t
   );
 }
-async function eHe(e) {
+async function eHe(/** @type {Xen.Props<'spectralData' | 'waveformMix'>} */ e) {
   const { payload: t } = e,
     n = t.selection.fineLoopRange.durationSec;
   if (!(n > 0)) throw new Error("There is no valid raw excerpt yet.");
@@ -572,8 +572,8 @@ async function eHe(e) {
       destructiveProfile: e.destructiveProfile ?? null,
       warpProfile: e.warpProfile ?? null
     }),
-    a = (t.exportTitle?.trim() || t.source.label.replace(/\.[^.]+$/, "") || "roh-sample").trim(),
-    o = `${ZGe(Wp(a), "roh-sample")}.wav`;
+    a = (t.exportTitle?.trim() || t.source.label.replace(/\.[^.]+$/, "") || "raw-sample").trim(),
+    o = `${ZGe(Wp(a), "raw-sample")}.wav`;
   return xS(o, r.blob);
 }
 function GHe(e) {
@@ -1440,7 +1440,7 @@ function __DonorSelectorF315({ onAudition }) {
     ]
   });
 }
-function ZHe({ hearingPanel: __hearingPanel = null, donorSelected: __donorSelected = !1 }) {
+function ZHe({ hearingPanel: __hearingPanel = /** @type {any} */ (null), donorSelected: __donorSelected = !1 }) {
   const e = P.useMemo(() => TK(), []),
     t = pe((F) => F.carrierIntegralSelection),
     n = pe((F) => F.carrierIntegralSynthLab),

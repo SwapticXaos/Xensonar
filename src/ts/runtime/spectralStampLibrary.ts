@@ -264,7 +264,7 @@ export const BUILTIN_SPECTRAL_STAMP_RECIPES: readonly SpectralStampRecipe[] = [
   {
     id: 'shepard-ramp',
     name: 'Shepard Ramp',
-    description: 'Illusionsartige gestapelte Aufwaertsbewegung.',
+    description: 'Illusion-like stacked upward motion.',
     category: 'harmonic',
     width: 260,
     initialGrain: 0.74,
@@ -813,7 +813,7 @@ export const BUILTIN_SPECTRAL_STAMP_RECIPES: readonly SpectralStampRecipe[] = [
   {
     id: 'legacy-aurora-stack',
     name: 'Aurora Stack (Legacy)',
-    description: 'Aeltere breit gestapelte Flaechenstruktur.',
+    description: 'Older, broadly stacked surface structure.',
     category: 'legacy',
     legacy: true,
     width: 260,

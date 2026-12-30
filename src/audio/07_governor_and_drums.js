@@ -29,7 +29,7 @@
  * Evaluates whether a note attack should be claimed by the browser C11 AudioWorklet.
  * Returns `"owned"` if C11 triggers the attack, or `"fallthrough"` for the legacy path.
  */
-function RCe(e) {
+function RCe(/** @type {Xen.Props<'transientRuntime'>} */ e) {
   const { options: t } = e;
   if (t?.legacy9061DirectGate !== !0) return "fallthrough";
 
@@ -174,7 +174,7 @@ function UCe(e, t, n, r) {
     : a;
 }
 
-function KCe(e, t, n, r, a = "auto") {
+function KCe(e, /** @type {Xen.Ref<any>} */ t, /** @type {Xen.Ref<string>} */ n, r, a = "auto") {
   if (Number.isFinite(e)) {
     t.current = clampNum(e, 0, r);
     n.current = a;
@@ -199,13 +199,13 @@ function $Ce(e) {
   }
 }
 
-function XCe(e, t, n, r, a, o, i = "mouse") {
+function XCe(e, t, /** @type {Xen.Ref<any>} */ n, /** @type {Xen.Ref<string>} */ r, a, o, i = "mouse") {
   n.current = qCe(e, t, a, o);
   r.current = i;
   return n.current;
 }
 
-function YCe(e, t, n, r) {
+function YCe(e, /** @type {Xen.LiveParams} */ t, n, r) {
   return UCe(e, n, t, r);
 }
 
@@ -550,7 +550,7 @@ function hk(e) {
 }
 
 /** Synthesizes a 1-second amplitude-modulated white-noise buffer shared across drum voices. */
-function r2e(e) {
+function r2e(/** @type {BaseAudioContext} */ e) {
   const t = e.sampleRate;
   const n = e.createBuffer(1, t, e.sampleRate);
   const r = n.getChannelData(0);
@@ -562,7 +562,7 @@ function r2e(e) {
 }
 
 /** Fast linear-attack / exponential-decay-target gain envelope for metallic and clap bursts. */
-const fk = (e, t, n, r, a) => {
+const fk = (/** @type {GainNode} */ e, t, n, r, a) => {
   const o = Math.max(2e-4, n);
   e.gain.cancelScheduledValues(t);
   e.gain.setValueAtTime(1e-4, t);
@@ -571,7 +571,7 @@ const fk = (e, t, n, r, a) => {
 };
 
 /** Normalizes and clamps a drum style modifier object against defaults (`Kn`). */
-const tO = (e) => ({
+const tO = /** @param {Partial<import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle> | null | undefined} e @returns {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */ (e) => ({
   edge: clampNum(e?.edge ?? Kn.edge, 0, 1),
   softness: clampNum(e?.softness ?? Kn.softness, 0, 1),
   air: clampNum(e?.air ?? Kn.air, 0, 1),
@@ -681,13 +681,13 @@ const __xenFmStepCurves = new ML(32, (steps) => {
  *   - `modal`: inharmonic sine-partial bank weighted by `1 / (1 + i)^0.9` with progressive high-partial damping
  *   - `fm`: 2-operator sine FM with exponentially decaying modulation index and optional staircase bit-quantizer
  */
-function __xenRenderExtended(ctx, out, when, spec) {
+function __xenRenderExtended(/** @type {BaseAudioContext} */ ctx, /** @type {AudioNode} */ out, when, spec) {
   // All oscillators are finite; no timer, long-lived node or live DSP loop.
   const d = spec.durationSec;
   const lv = spec.level;
   const b = spec.brightness;
 
-  const amp = (gain, max, end) => {
+  const amp = (/** @type {GainNode} */ gain, max, end) => {
     const a = Math.max(1e-5, max);
     gain.gain.setValueAtTime(1e-5, when);
     gain.gain.linearRampToValueAtTime(a, when + spec.attackSec);
@@ -791,9 +791,9 @@ function __xenRenderExtended(ctx, out, when, spec) {
  * Supports all 6 lanes (kick, snare, hat_closed, hat_open, clap, perc), hi-hat choke groups,
  * per-lane EQ routing, Hall/Echo auxiliary sends, and swing-scheduled pattern steps.
  */
-function __drumLegacySynth(e, t, sharedNoise, primeFilters = false, eqContext = e) {
+function __drumLegacySynth(/** @type {BaseAudioContext} */ e, t, sharedNoise, primeFilters = false, eqContext = e) {
   const n = sharedNoise ?? r2e(e);
-  const initFilter = (param, value, time) => {
+  const initFilter = (/** @type {AudioParam} */ param, value, time) => {
     if (primeFilters) param.value = value;
     param.setValueAtTime(value, time);
   };

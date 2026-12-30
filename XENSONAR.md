@@ -18,6 +18,7 @@ XenSonar ist ein offlinefähiges, mikrotonales und rhythmisch freies Musikinstru
 - **`src/post-oct/015d-xen-wave-spaint-w01.js`** & **`src/post-oct/015d-xen-wave-ui-w01.js`** — Interaktive Spektral-Werkzeuge, Donor-Library-Brücke, Offline-FX-Pinsel und Live-Room-Grid-Anbindung.
 - **`src/forge/**`** — Spectral Forge, Sound Material · Motion 1/2, Klanggestalt, Dual Donor Assembly und Donor-Library-Anbindung.
 - **`src/post-oct/038-xen-grid-modes.js`** — Live-Room-Raster (`__XenLiveGrid`: Tuning, Modus, Mute-Pattern, manuelle Step-Offsets).
+- **`src/post-oct/040-xen-second-pointer.js`** — Versuch (standardmäßig aus): zweiter Zeiger für den Root Follow Loop (`__XenSecondPointer`), damit Maus und Tasten frei bleiben.
 - **`src/post-oct/015b-xen-wave-analysis.js`** — Offline-Audioanalyse (BPM, Grundton in Hz, Stimmungssystem, Skala, Abschnitte) sowie Carrier-Extraktion.
 
 ## Tests

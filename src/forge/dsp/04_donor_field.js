@@ -13,6 +13,7 @@ function __f347DonorFieldFactory(){
   const featureWeights=Object.freeze([1.5,1,1,.8,.8,.8,.35]);
   const distance=(a,b)=>a.reduce((s,v,i)=>s+(v-b[i])**2*featureWeights[i],0);
   function membersByAssignment(entries,assignments,count){
+    /** @type {any[][]} */
     const groups=Array.from({length:count},()=>[]);
     for(let i=0;i<entries.length;i++)groups[assignments[i]].push(entries[i]);
     return groups;
@@ -51,14 +52,14 @@ function __f347DonorFieldFactory(){
   }
   function summary(field){return {version:field.version,evidence:field.evidence,states:field.states,transitions:field.transitions,analyzedFrames:field.entries.length};}
   function plan(material,carrier,model,sr,duration,p){
-    const mode=p.gestaltMode, field=mode==='weave'?build(model):null, prior=new Map();
+    const mode=p.gestaltMode, field=/** @type {ReturnType<typeof build>} */ (mode==='weave'?build(model):null), prior=new Map();
     const windows=model.sourceIndex.windows;
-    const stateById=field?new Map(field.states.map(state=>[state.id,state])):null;
+    const stateById=/** @type {Map<any, any>} */ (field?new Map(field.states.map(state=>[state.id,state])):null);
     const members=field?membersByAssignment(field.entries,field.entries.map(entry=>entry.state),field.transitions.length):null;
     for(let id=0;id<material.runs.length;id++){
       const run=material.runs[id],band=carrier.bands[run.voice],curve=run.gestalt.sourceCurve,count=run.endSample-run.startSample;
       const durationSec=count/sr,prev=prior.get(run.voice), gesture=clamp(p.gestaltGesture??.6,0,1),motion=clamp(p.gestaltMotion??.6,0,1);
-      let chosen=windows.find(w=>w.id===run.windowId)??windows[0],focus=null,stateId=null;
+      let chosen=windows.find(w=>w.id===run.windowId)??windows[0],focus=null,/** @type {number | null} */ stateId=null;
       if(mode==='weave'&&field.states.length){
         const target=[run.gestalt.meanWidth,.2+.65*run.gestalt.meanWidth,run.gestalt.meanGain];let best=Infinity;
         for(const s of field.states){const total=prev!=null?field.transitions[prev]?.reduce((a,b)=>a+b,0)??0:0;
@@ -66,7 +67,7 @@ function __f347DonorFieldFactory(){
           const score=(s.aperiodicity-target[0])**2*.8+(s.brightness-target[1])**2*.4+(s.level-target[2])**2+transition;
           if(score<best){best=score;stateId=s.id;}}
         const selected=stateById.get(stateId);let d=Infinity;
-        for(const e of members[stateId]??[]){const score=Math.abs(e.node.center/model.samples.length-(p.position??0))*.15+distance(e.features,selected.features);
+        for(const e of members?.[/** @type {any} */ (stateId)]??[]){const score=Math.abs(e.node.center/model.samples.length-(p.position??0))*.15+distance(e.features,selected.features);
           if(score<d){d=score;focus=e.node;chosen=windows.find(w=>w.id===e.window);}}
       }
       if(mode==='wander')chosen=windows[(id+Math.floor((p.position??0)*windows.length))%windows.length];

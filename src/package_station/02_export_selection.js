@@ -3,17 +3,17 @@
  * reference closure and selected-category restore. No storage access at boot. */
 const __XenPackageSelection41=(()=>{
  const groups=[
-  {id:'projects',label:'Projekte & Arbeitsstände',items:[
-   ['sessions','Sessions & Quick Rack'],['melodicProjects','Melodic-Projekte'],['figureProjects','Figure-Projekte'],
-   ['currentEditor','Aktueller Forge- / Melodic-Stand'],['multitrack','Multitrack-Arrangement'],['currentMain','Aktueller Hauptraum'],['dualDonor','Dual-Donor-Arbeitsstand'],['fractaliaExperiments','Fractalia-Materialexperimente']]},
-  {id:'audio',label:'Audio & Material',items:[['samples','Samples & Uploads'],['materials','Materialspuren & Root Follow'],['donors','Donor-Bibliothek']]},
-  {id:'music',label:'Instrumente & Vorlagen',items:[['drums','Drum-Patterns & Playlists'],['bass','Bass-Patterns'],['grids','Raster & Stimmungen'],['instruments','Nodal- & Entrophon-Instrumente'],['holdPatterns','Thunder Hold-Patterns & Pläne'],['stamps','Stempel & eigene Vorlagen'],['emilia','Emilia-Konfigurationen'],['fractalia','Fractalia-Instrumente & Einstellungen'],['customMelodic','Eigene Melodic-Instrumente']]},
-  {id:'preferences',label:'Einstellungen & Sammlungen',items:[['mixer','EQ, Pan & Klangregler'],['settings','Bedienung, Ansichten & Hörweisen'],['favorites','Favoriten, Notizen & Wheel']]},
-  {id:'internal',label:'Interne Sicherungen & Altbestände',items:[['recovery','Letzte Sicherungsstände & History'],['unusedAssets','Forge-Assets (Verwendung prüfen)'],['sampleMirror','Sample-Metadaten-Spiegel'],['sessionMirror','Session-Spiegel'],['otherDatabases','Weitere XenSonar-Datenbanken']]}
+  {id:'projects',label:'Projects & Working States',items:[
+   ['sessions','Sessions & Quick Rack'],['melodicProjects','Melodic Projects'],['figureProjects','Figure Projects'],
+   ['currentEditor','Current Forge / Melodic State'],['multitrack','Multitrack Arrangement'],['currentMain','Current Main Room'],['dualDonor','Dual Donor Working State'],['fractaliaExperiments','Fractalia Material Experiments']]},
+  {id:'audio',label:'Audio & Material',items:[['samples','Samples & Uploads'],['materials','Material Tracks & Root Follow'],['donors','Donor Library']]},
+  {id:'music',label:'Instruments & Templates',items:[['drums','Drum Patterns & Playlists'],['bass','Bass Patterns'],['grids','Grids & Tunings'],['instruments','Nodal & Entrophon Instruments'],['holdPatterns','Thunder Hold Patterns & Plans'],['stamps','Stamps & Own Templates'],['emilia','Emilia Configurations'],['fractalia','Fractalia Instruments & Settings'],['customMelodic','Own Melodic Instruments']]},
+  {id:'preferences',label:'Settings & Collections',items:[['mixer','EQ, Pan & Sound Controls'],['settings','Controls, Views & Listening Modes'],['favorites','Favorites, Notes & Wheel']]},
+  {id:'internal',label:'Internal Backups & Older Data',items:[['recovery','Latest Backups & History'],['unusedAssets','Forge Assets (check use)'],['sampleMirror','Sample Metadata Mirror'],['sessionMirror','Session Mirror'],['otherDatabases','Other XenSonar Databases']]}
  ];
  const ids=groups.flatMap(g=>g.items.map(x=>x[0])),allowed=new Set(ids);
  /** @param {Record<string, any>} value @returns {Record<string, boolean>} */
- function normalize(value){if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Paketstation: Ungültige Inhaltsauswahl.');for(const key of Object.keys(value))if(!allowed.has(key))throw Error('Paketstation: Unbekannte Inhaltsrubrik.');return Object.fromEntries(ids.map(id=>[id,value[id]===true]))}
+ function normalize(value){if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Package Station: invalid content selection.');for(const key of Object.keys(value))if(!allowed.has(key))throw Error('Package Station: unknown content category.');return Object.fromEntries(ids.map(id=>[id,value[id]===true]))}
  /** @param {string} key */
  function keyCategory(key){
   if(key==='xensonar.working-session.v1')return'currentMain';
@@ -38,7 +38,7 @@ const __XenPackageSelection41=(()=>{
   return'settings';
  }
  /** @param {string} db @param {string} store @param {any} key */
- function recordCategory(db,store,key){
+ function recordCategory(/** @type {string | undefined} */ db,store,key){
   if(db==='xensonar-melodic-compact-v1'){
    if(store==='projects')return 'melodicProjects';
    if(store==='working')return 'currentEditor';

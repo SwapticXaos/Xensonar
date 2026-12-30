@@ -258,7 +258,7 @@ function buildLegacyRef(lfMod) {
   function Xp(e) {
     if (e.baseHz == null) return 'estimated pitch base not yet determined';
     return e.baseHzSource === 'manual'
-      ? `gesetzter Pitchanker ${e.baseHz.toFixed(1)} Hz`
+      ? `set pitch anchor ${e.baseHz.toFixed(1)} Hz`
       : `estimated pitch base ${e.baseHz.toFixed(1)} Hz`;
   }
 

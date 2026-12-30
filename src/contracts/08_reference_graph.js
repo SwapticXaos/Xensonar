@@ -5,6 +5,11 @@
  * Adapter schemas are limited to fields confirmed in their actual importers.
  */
 const __XenReferenceGraphP26 = (() => {
+  /**
+   * @typedef {import('../ts/runtime/workspaceImport').ReferenceEdge} ReferenceEdge
+   * @typedef {import('../ts/runtime/workspaceImport').ReferenceGraph} ReferenceGraph
+   * @typedef {import('../ts/runtime/workspaceImport').MelodicProject} MelodicProject
+   */
   const modes=new Set(['merge','replace','differential']);
   const adapters=Object.freeze([
     'melodic.composer.instrumentPreset',
@@ -12,14 +17,15 @@ const __XenReferenceGraphP26 = (() => {
     'donor.material-workspace.sourceAsset',
     'forge.workspace.sources'
   ]);
-  /** @param {any[]} rows */
+  /** @param {ReferenceEdge[]} rows */
   const frozenRows=rows=>Object.freeze(rows);
-  /** @param {string} kind @param {string} source @param {string} targetScope @param {string} targetId @param {string} path @param {string} [origin] */
+  /** @param {string} kind @param {string} source @param {ReferenceEdge['targetScope']} targetScope @param {string} targetId @param {string} path @param {ReferenceEdge['origin']} [origin] @returns {ReferenceEdge} */
   const edge=(kind,source,targetScope,targetId,path,origin='import')=>
     Object.freeze({kind,source,targetScope,targetId,path,origin});
   const samplePreset=__XenReferenceIntegrityP25.collectComposerReferences;
   if(typeof samplePreset!=='function')throw new Error('P2.6 needs P2.5 composer adapter');
-  /** @param {{ archive: any, mode: string, existingSamples: any[], localProjects?: any[], activeComposer?: any, sampleImpact?: any }} opts */
+  /** @param {{ archive: import('../ts/runtime/workspaceImport').WorkspaceArchive, mode: import('../ts/runtime/packageStation').ImportMode, existingSamples: import('../ts/runtime/recordStore').SampleInfo[], localProjects?: MelodicProject[], activeComposer?: MelodicProject['composer'] | null, sampleImpact?: import('../ts/runtime/workspaceImport').SampleReferenceReport | null }} opts
+   *   `sampleImpact`: result of 07_reference_integrity.js, so that the tracks are not read twice. @returns {ReferenceGraph} */
   function inspect({archive,mode,existingSamples,localProjects=[],activeComposer=null,sampleImpact=null}){
     if(!modes.has(mode))throw new TypeError('Invalid import mode for reference graph');
     if(!archive||!Array.isArray(archive.samples)||!Array.isArray(archive.projects)||
@@ -31,12 +37,12 @@ const __XenReferenceGraphP26 = (() => {
     const forge=archive.forgeExperiment;
     if(forge!=null&&(!Array.isArray(forge.workspaces)||!Array.isArray(forge.assets)))
       throw new TypeError('Invalid Forge reference payload');
-    const incoming=new Set(archive.samples.map((/** @type {any} */ s)=>s?.archivedId).filter((/** @type {any} */ s)=>typeof s==='string'));
+    const incoming=new Set(archive.samples.map((s)=>s?.archivedId).filter((s)=>typeof s==='string'));
     const existing=new Set(existingSamples.map(s=>s?.id).filter(s=>typeof s==='string'));
-    const donorAssets=new Set(donor?.assets.map((/** @type {any} */ s)=>s?.id)??[]);
-    const forgeAssets=new Set(forge?.assets.map((/** @type {any} */ s)=>s?.id)??[]);
-    const edges=/** @type {any[]} */ ([]),localEdges=/** @type {any[]} */ ([]),missing=/** @type {any[]} */ ([]);
-    /** @param {any} next */
+    const donorAssets=new Set(donor?.assets.map((s)=>s?.id)??[]);
+    const forgeAssets=new Set(forge?.assets.map((s)=>s?.id)??[]);
+    const edges=/** @type {ReferenceEdge[]} */ ([]),localEdges=/** @type {ReferenceEdge[]} */ ([]),missing=/** @type {ReferenceEdge[]} */ ([]);
+    /** Counts a reference of the package and looks for its target. @param {ReferenceEdge} next */
     function record(next){edges.push(next);
       const ok=next.targetScope==='sample-db'?
         (next.kind==='donor.sample' || mode==='replace'? incoming.has(next.targetId):
@@ -45,7 +51,7 @@ const __XenReferenceGraphP26 = (() => {
         forgeAssets.has(next.targetId);
       if(!ok)missing.push(next);
     }
-    /** @param {any} composer @param {string} source @param {string} [origin] */
+    /** @param {MelodicProject['composer'] | null | undefined} composer @param {string} source @param {ReferenceEdge['origin']} [origin] */
     function addComposer(composer,source,origin='import'){
       for(const r of samplePreset(composer,source)){
         const next=edge('composer.sample',source,'sample-db',r.sampleId,
@@ -60,7 +66,7 @@ const __XenReferenceGraphP26 = (() => {
          !Array.isArray(sampleImpact.incomingReferences)||!Array.isArray(sampleImpact.localReferences)||
          !Object.isFrozen(sampleImpact.incomingReferences)||!Object.isFrozen(sampleImpact.localReferences))
         throw new TypeError('Invalid or incompatible P2.5 composer reference snapshot');
-      /** @param {any} ref @param {string} origin */
+      /** @param {import('../ts/runtime/workspaceImport').SampleReference} ref @param {ReferenceEdge['origin']} origin */
       const addObserved=(ref,origin)=>{
         if(!ref||typeof ref.sampleId!=='string'||typeof ref.source!=='string'||
            !Number.isInteger(ref.trackIndex)||ref.trackIndex<0)
@@ -69,17 +75,17 @@ const __XenReferenceGraphP26 = (() => {
           'composer.tracks['+ref.trackIndex+'].instrumentPreset',origin);
         if(origin==='local')localEdges.push(next);else record(next);
       };
-      sampleImpact.incomingReferences.forEach((/** @type {any} */ r)=>addObserved(r,'import'));
-      sampleImpact.localReferences.forEach((/** @type {any} */ r)=>addObserved(r,'local'));
+      sampleImpact.incomingReferences.forEach((r)=>addObserved(r,'import'));
+      sampleImpact.localReferences.forEach((r)=>addObserved(r,'local'));
     }else{
       addComposer(archive.workspace?.composer,'Workspace');
-      archive.projects.forEach((/** @type {any} */ p,/** @type {number} */ i)=>addComposer(p?.composer,
+      archive.projects.forEach((p,i)=>addComposer(p?.composer,
         'Project '+String(p?.name??p?.id??i).slice(0,100)));
       addComposer(activeComposer,'Active composer','local');
       localProjects.forEach((p,i)=>addComposer(p?.composer,
         'Existing project '+String(p?.name??p?.id??i).slice(0,100),'local'));
     }
-    donor?.presets.forEach((/** @type {any} */ preset,/** @type {number} */ i)=>{
+    donor?.presets.forEach((preset,i)=>{
       const id=preset?.value?.assetId;
       const source='Donor preset '+String(preset?.id??i).slice(0,120);
       if(typeof id!=='string')return; // structural validation remains owned by donor importer
@@ -88,13 +94,13 @@ const __XenReferenceGraphP26 = (() => {
       else if(id.startsWith('asset:'))
         record(edge('donor.asset',source,'donor-db',id,'value.assetId'));
     });
-    donor?.workspaces.forEach((/** @type {any} */ ws,/** @type {number} */ i)=>{
+    donor?.workspaces.forEach((ws,i)=>{
       const id=ws?.value?.source?.sourceAsset?.__materialIntakeAssetRef;
       if(typeof id==='string')record(edge('material-workspace.asset',
         'Material workspace '+String(ws?.id??i).slice(0,120),'donor-db',id,
         'value.source.sourceAsset.__materialIntakeAssetRef'));
     });
-    forge?.workspaces.forEach((/** @type {any} */ ws,/** @type {number} */ i)=>{
+    forge?.workspaces.forEach((ws,i)=>{
       const value=ws?.value;
       const source='Forge workspace '+String(ws?.id??i).slice(0,120);
       for(const field of ['mainSource','donorSource']){
@@ -110,7 +116,7 @@ const __XenReferenceGraphP26 = (() => {
       localAtRisk:frozenRows(localAtRisk),counts,
       coverage:'composer/sample, donor sample+asset, material-intake asset, forge source asset; no other schema asserted'});
   }
-  /** @param {any} report */
+  /** Stops the import while nothing is written. @param {ReferenceGraph} report */
   function assertSafe(report){
     if(!report||report.schemaVersion!==1||!Array.isArray(report.missing))
       throw new TypeError('Invalid reference graph preflight');

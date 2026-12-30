@@ -98,9 +98,9 @@ export const NODAL_MOD_SOURCE_LABELS: Record<NodalModSourceId, string> = {
   semanticSymbiosis: 'Symbiosis',
   rawReality: 'Raw Body',
   topologicalSparkle: 'Sparkle',
-  topologicalInterference: 'Interferenz',
+  topologicalInterference: 'Interference',
   linearity: 'Linearity',
-  asymmetry: 'Asymmetrie',
+  asymmetry: 'Asymmetry',
 };
 
 export const NODAL_MOD_TARGET_LABELS: Record<NodalModTargetId, string> = {
@@ -114,7 +114,7 @@ export const NODAL_MOD_TARGET_LABELS: Record<NodalModTargetId, string> = {
   'topologicalResonator.feedback': 'Resonator · Body',
   'airDelay.send': 'Air · Send',
   'clusterGlue.amount': 'Glue · Cluster',
-  'memoryFenster.size': 'Memory · window',
+  'memoryFenster.size': 'Memory · Window',
 };
 
 export const DEFAULT_NODAL_MOD_ROUTES: readonly NodalModRoute[] = [

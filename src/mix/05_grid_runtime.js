@@ -1,12 +1,13 @@
 /* One master bypass for the live tuning/impulse grid. The historical stored
    key is retained so existing sessions and the RFL switch share one owner. */
+/** @type {readonly any[]} */
 const __xenEmptyGrid = Object.freeze([]);
 const __xenMutedGridViews = new WeakMap();
 const __xenMutedGridProperties = Object.fromEntries(Object.entries({
   gridOn:false,lockCursorToGrid:false,quantizeOn:false,gridTuning:'12edo',gridMode:'chromatic',
   manualGridMutedSteps:__xenEmptyGrid,manualGridStepOffsets:__xenEmptyGrid
 }).map(([key,value])=>[key,{value,enumerable:true}]));
-function __xenGridMuted(params) {
+function __xenGridMuted(/** @type {Xen.LiveParams} */ params) {
   return params?.rootFollowImpulsRasterMuted === true;
 }
 /* PSY-SNAP-02: the lead voice (mouse, Wave Starter, Psy Lab note, arrows) has three levels: Scale (Snap on = open Grid tones, the muted
@@ -18,17 +19,17 @@ function __xenSnapMutedSteps(params) {
 function __xenCursorSnapMode(params) {
   return params?.lockCursorToGrid !== true ? 'free' : params.cursorSnapAll === true ? 'grid' : 'scale';
 }
-function __xenRightClickGridRootMode(params) {
+function __xenRightClickGridRootMode(/** @type {Xen.LiveParams} */ params) {
   const mode = params?.rightClickGridRootMode;
   return mode === 'all' || mode === 'free' ? mode : 'active';
 }
-function __xenRightClickSnapParams(params) {
+function __xenRightClickSnapParams(/** @type {Xen.LiveParams} */ params) {
   const mode = __xenRightClickGridRootMode(params);
   if (mode === 'free') return { ...params, lockCursorToGrid: false, cursorSnapAll: false };
   if (mode === 'all') return { ...params, lockCursorToGrid: true, cursorSnapAll: true };
   return { ...params, lockCursorToGrid: true, cursorSnapAll: false };
 }
-function __xenLiveGridParams(params) {
+function __xenLiveGridParams(/** @type {Xen.LiveParams} */ params) {
   if (!__xenGridMuted(params)) return params;
   let view = __xenMutedGridViews.get(params);
   if (!view) {

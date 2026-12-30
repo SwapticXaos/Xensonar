@@ -39,7 +39,7 @@ const detail={entryId:'current-material',carrierProjectId:'project-42',carrierRe
  config:{synthPattern:{baseHz:110,bars:1,beatsPerBar:4,tracks:[{id:'voice',instrumentPreset:'glass_ping',volume:.8}],notes:[{id:'a',trackId:'voice',lineHz:110,startBeat:0,durationBeats:1,velocity:.7},{id:'b',trackId:'voice',lineHz:165,startBeat:2,durationBeats:1,velocity:.8}]}}};
 test('existing interpretations retain distinct musical structures, source identity and chosen track color',()=>{
  for(const mode of ['scattered','last-hearing','monotone']){
-  const c=fixture(),draft={bars:1,beatsPerBar:4,stepsPerBar:16,pitchLines:[{id:'line-0',hz:110}],pitchSteps:[{id:'step-0'}],tracks:[],notes:[],activeTrackIds:[]};
+  const c=fixture(),draft={bars:1,beatsPerBar:4,stepsPerBar:16,tuning:'12edo',pitchLines:[{id:'line-0',hz:110}],pitchSteps:[{id:'step-0'}],tracks:[],notes:[],activeTrackIds:[]};
   const result=c.fje(draft,{...structuredClone(detail),projectionMode:mode},110,{trackId:'import-blue',color:'#22d3ee'});
   assert.equal(result.applied,true);assert.equal(draft.tracks[0].color,'#22d3ee');
   assert.equal(draft.notes.length,mode==='scattered'?2:1);
@@ -54,7 +54,7 @@ test('canonical carrier dots retain sub-step gaps through actual Fi/QS/yr and Fr
  raster.set(0,50,.8);raster.set(16,50,.8);
  const geometry=source.__xenCompileCarrierGeometry(raster,{bars:1,beatsPerBar:4,bpm:120,baseHz:110}),c=fixture();
  for(const mode of ['scattered','last-hearing']){
-  const draft={bars:1,beatsPerBar:4,stepsPerBar:16,pitchLines:[{id:'line-0',hz:110}],pitchSteps:[{id:'step-0'}],tracks:[],notes:[],activeTrackIds:[]};
+  const draft={bars:1,beatsPerBar:4,stepsPerBar:16,tuning:'12edo',pitchLines:[{id:'line-0',hz:110}],pitchSteps:[{id:'step-0'}],tracks:[],notes:[],activeTrackIds:[]};
   c.fje(draft,{...structuredClone(detail),config:geometry.config,projectionMode:mode,geometry:geometry.summary},110);
   if(mode==='scattered')for(const note of c.$n(draft).notes)assert.ok(Math.abs(note.durationUnits-16/2048)<1e-9);
   else for(const voice of draft.notes[0].carrierIntegralField.voices)assert.ok(Math.abs(voice.durationRatio*4-4/2048)<1e-9);
@@ -82,7 +82,7 @@ test('Scattered projects each moving voice independently onto the real target pi
  for(let x=0;x<raster.width;x++){raster.set(x,38+Math.floor(x/4),.8);raster.set(x,70-Math.floor(x/4),.6)}
  const geometry=source.__xenCompileCarrierGeometry(raster,{bars:1,beatsPerBar:4,bpm:120,baseHz:110}),c=fixture();
  const lines=Array.from({length:48},(_,i)=>({id:'line-'+i,hz:source.hs(95-i*2,96),label:'Pitch '+i}));
- const draft={bars:1,beatsPerBar:4,stepsPerBar:16,pitchLines:lines,pitchSteps:lines.map((_,i)=>({id:'step-'+i})),tracks:[],notes:[],activeTrackIds:[]};
+ const draft={bars:1,beatsPerBar:4,stepsPerBar:16,tuning:'12edo',pitchLines:lines,pitchSteps:lines.map((_,i)=>({id:'step-'+i})),tracks:[],notes:[],activeTrackIds:[]};
  c.fje(draft,{...structuredClone(detail),config:geometry.config,projectionMode:'scattered',geometry:geometry.summary},110,{trackId:'pink',color:'#f472b6'});
  for(let cell=0;cell<16;cell++){
   const sounding=draft.notes.filter(n=>n.startUnit<=cell+.5&&n.startUnit+n.durationUnits>cell+.5);
@@ -92,13 +92,13 @@ test('Scattered projects each moving voice independently onto the real target pi
  assert.ok(new Set(draft.notes.map(n=>n.channelIndex)).size>2,'glissandi must become changing grid pitches, not one average per contour');
 });
 test('Fretless splits more than 192 events into existing field clips without silently losing the remainder',()=>{
- const c=fixture(),draft={bars:1,beatsPerBar:4,stepsPerBar:16,pitchLines:[{id:'line-0',hz:110}],pitchSteps:[{id:'step-0'}],tracks:[],notes:[],activeTrackIds:[]};
+ const c=fixture(),draft={bars:1,beatsPerBar:4,stepsPerBar:16,tuning:'12edo',pitchLines:[{id:'line-0',hz:110}],pitchSteps:[{id:'step-0'}],tracks:[],notes:[],activeTrackIds:[]};
  const config=structuredClone(detail.config);config.synthPattern.notes=Array.from({length:193},(_,i)=>({...detail.config.synthPattern.notes[0],id:'v-'+i,startBeat:0}));
  c.fje(draft,{...structuredClone(detail),config,projectionMode:'last-hearing'},110);
  assert.equal(draft.notes.length,2);assert.equal(draft.notes.reduce((n,note)=>n+note.carrierIntegralField.voices.length,0),193);
 });
 test('Raw Audio stays on its existing material path, and first structured import uses Pink',()=>{
- const c=fixture(),draft={bars:1,beatsPerBar:4,stepsPerBar:16,pitchLines:[{id:'line-0',hz:110}],pitchSteps:[{id:'step-0'}],tracks:[],notes:[],activeTrackIds:[]};
+ const c=fixture(),draft={bars:1,beatsPerBar:4,stepsPerBar:16,tuning:'12edo',pitchLines:[{id:'line-0',hz:110}],pitchSteps:[{id:'step-0'}],tracks:[],notes:[],activeTrackIds:[]};
  assert.equal(c.fje(draft,{...structuredClone(detail),projectionMode:'grained'},110).applied,false);
  assert.equal(draft.notes.length,0);
  c.fje(draft,{...structuredClone(detail),projectionMode:'last-hearing'},110);

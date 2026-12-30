@@ -2,10 +2,14 @@
  * Forge/Melodic workspace pattern builders, bass utilities, and atomic project/stamp persistence.
  * Sequential slice of js-010-main-bundle split from 02_boot_and_workspace_tools.js.
  */
-function $n(e) {
+/** A clean, independent copy of a composer; fills what older saves do not have.
+ * @returns {Xen.LoopComposer} */
+function $n(/** @type {Xen.LoopComposer} */ e) {
   const t = Number.isFinite(e.baseHz) ? e.baseHz : 220,
     n = e.beatsPerBar ?? 4,
-    r = e.pitchLines?.length ? e.pitchLines.map((s) => ({ ...s })) : sR(e.tuning ?? "ji", t),
+    /* UNKNOWN-GRID-01: one answer for lines AND name. Without both, the default of a new composer (cR) applies. */
+    tuning = e.tuning ?? (e.pitchLines?.length ? __mlTuningOfLines(e.pitchLines, t) : "ji"),
+    r = e.pitchLines?.length ? e.pitchLines.map((s) => ({ ...s })) : sR(tuning, t),
     a = e.pitchSteps?.length ? e.pitchSteps.map((s) => ({ ...s })) : WS(r, t),
     o = qS(e),
     i = { pitchSteps: a, pitchLines: r, stepsPerBar: e.stepsPerBar, beatsPerBar: n, bars: e.bars };
@@ -20,8 +24,8 @@ function $n(e) {
     selectedTrackId: e.selectedTrackId,
     selectedNoteId: e.selectedNoteId,
     compositionPresetId: e.compositionPresetId ?? "jazz",
-    tuning: e.tuning ?? "12edo",
-    repetitionModel: e.repetitionModel ?? am(e.tuning ?? "12edo"),
+    tuning,
+    repetitionModel: e.repetitionModel ?? am(tuning),
     baseHz: t,
     beatsPerBar: n,
     stepsPerBar: e.stepsPerBar,
@@ -39,7 +43,7 @@ function $n(e) {
 function Bo(e, t) {
   return e.tracks.find((n) => n.id === t) ?? e.tracks[0];
 }
-function XL(e, t, n, r, a) {
+function XL(/** @type {Xen.LoopComposer} */ e, t, n, r, a) {
   return e.notes
     .filter((o) => wa(e, o) === t && n >= cn(e, o) && n < cn(e, o) + yr(e, o))
     .sort((o, i) => {
@@ -56,7 +60,7 @@ function XL(e, t, n, r, a) {
       return yr(e, o) !== yr(e, i) ? yr(e, o) - yr(e, i) : cn(e, o) - cn(e, i);
     });
 }
-function uE(e, t, n) {
+function uE(/** @type {Xen.LoopComposer} */ e, t, n) {
   return XL(e, t, n).length;
 }
 function dE(e) {
@@ -67,13 +71,13 @@ function dE(e) {
     endChannelIndex: Math.max(e.anchorChannelIndex, e.headChannelIndex)
   };
 }
-function T7(e, t, n) {
+function T7(/** @type {Xen.LoopComposer} */ e, /** @type {Xen.ComposerNote} */ t, n) {
   const r = wa(e, t);
   if (r < n.startChannelIndex || r > n.endChannelIndex) return !1;
   const a = cn(e, t);
   return a + yr(e, t) >= n.startUnit && a <= n.endUnit;
 }
-function L7(e, t, n = e.bars) {
+function L7(/** @type {Xen.LoopComposer} */ e, t, n = e.bars) {
   const r = x7(t),
     a = $n({ ...e, bars: Da(n) });
   return (
@@ -105,7 +109,7 @@ function L7(e, t, n = e.bars) {
     $n(a)
   );
 }
-function YL(e, t, n) {
+function YL(/** @type {Xen.LoopComposer} */ e, t, n) {
   e.compositionPresetId || (e.compositionPresetId = "jazz");
   const r = e.tracks.find((a) => a.id === t);
   (r && ((r.patternPresetId = n), (r.enabled = !0)),
@@ -149,19 +153,19 @@ function tB(e) {
 function nB(e) {
   return __XenTs_melodicWorkspaceArchive.createLinkedToAPatternLinksMap(e);
 }
-function rB(e) {
+function rB(/** @type {Xen.LoopComposer} */ e) {
   return __XenTs_melodicWorkspaceArchive.buildPatternVariantsFromPresetBuilder(e, lR, cn);
 }
-function aB(e) {
+function aB(/** @type {Xen.LoopComposer} */ e) {
   return __XenTs_melodicWorkspaceArchive.buildUniformPatternVariantsFromComposer(e, cn);
 }
 function O7(e, t, n) {
   return __XenTs_melodicWorkspaceArchive.resolveEffectivePatternPresetId(e, t, n);
 }
-function KS(e, t, n, r) {
+function KS(e, t, n, /** @type {import('../../ts/runtime/melodicWorkspaceArchive').PatternPresetId} */ r) {
   return __XenTs_melodicWorkspaceArchive.resolveTrackPatternNotes(e, t, n, r);
 }
-function _7(e, t, n) {
+function _7(/** @type {Xen.LoopComposer} */ e, t, n) {
   return __XenTs_melodicWorkspaceArchive.applyPatternVariantsToComposer(e, t, n, $n, cn);
 }
 function hO(e, t) {
@@ -187,7 +191,7 @@ function z7(e) {
     ...__xenBuildBuiltinCompositionChoices()
   ];
 }
-function iB(e) {
+function iB(/** @type {Xen.LoopComposer} */ e) {
   const t = $n(e);
   return (
     (t.notes = []),
@@ -235,7 +239,7 @@ function __XMEM02CNormalizeProjects(entries) {
     const composer = $n(entry.composer);
     loaded.push({
       id: entry.id,
-      name: String(entry.name || "Projekt"),
+      name: String(entry.name || "Project"),
       composer,
       patternVariants: Bi(entry.patternVariants ?? aB(composer)),
       patternLinks: Di(entry.patternLinks ?? nB(composer.tracks.map((track) => track.id))),
@@ -322,7 +326,7 @@ function j7() {
       const patternLinks = Di(entry.patternLinks ?? nB(composer.tracks.map((track) => track.id)));
       loaded.push({
         id: entry.id,
-        name: String(entry.name || "Projekt"),
+        name: String(entry.name || "Project"),
         composer,
         patternVariants,
         patternLinks,
@@ -376,8 +380,8 @@ function G7(projects) {
 function H7(e) {
   let t = 1;
   const n = new Set(e.map((r) => r.name));
-  for (; n.has(`Projekt ${t}`);) t += 1;
-  return `Projekt ${t}`;
+  for (; n.has(`Project ${t}`);) t += 1;
+  return `Project ${t}`;
 }
 /* TS-MOD-38: Workspace Archive Manifest & section aliases delegated to src/ts/runtime/melodicWorkspaceArchive.ts */
 const V7 = __XenTs_melodicWorkspaceArchive.MELODIC_WORKSPACE_ARCHIVE_FORMAT,
@@ -402,17 +406,17 @@ const sB = [
   { key: __f350RhythmStorageKey, label: "Last Drum/Bass Setup" },
   { key: "xensonar:donor-workbench:presets:v1", label: "Donor Workshop recipes" },
   { key: "xensonar:forge:hybrid-session:v2", label: "Forge Hybrid Session" },
-  { key: "xensonar:forge:combination-rack:v1", label: "Forge Kombination" },
+  { key: "xensonar:forge:combination-rack:v1", label: "Forge Combination" },
   { key: "xensonar:forge:active-library-donor:v1", label: "Selected donor" },
   { key: dF, label: "Custom Grid Presets" },
   { key: mF, label: "Custom Grid Rack" },
   { key: MT, label: "Bass Patterns / Bass Lines" },
-  { key: HS, label: "Root-Follow Bank" },
+  { key: HS, label: "Root Follow Bank" },
   { key: tR, label: "Root-Follow UI State" },
   { key: "xensonar-drum-pattern-playlist-v1", label: "Drum Pattern Playlist" },
   { key: EL, label: "Particle Sample Profiles" },
   { key: PT, label: "Room III Resident Constellations" },
-  { key: "xensonar.entrophonUnifiedSoundConfig.v116", label: "Entrophon Klangkonfiguration" },
+  { key: "xensonar.entrophonUnifiedSoundConfig.v116", label: "Entrophon Sound Configuration" },
   { key: "xensonar.rootFollow.granular.customSlot.v1", label: "Root-Follow Granular Custom Slot" },
   {
     key: "xensonar:grid-tuning-library:derived-v1",
@@ -682,6 +686,7 @@ const lFe = "xensonar-spectral-forge-projects",
   cFe = "forgeProjects",
   pR = 64,
   mh = { dbName: lFe, storeName: cFe, openErrorMessage: "Failed to open forge project DB" };
+/** @type {{ entries: any[] }} */
 let oS = { entries: [] };
 const mE = new Set();
 let bO = !1;
@@ -847,8 +852,7 @@ function vFe(e, t) {
   if (Array.isArray(e))
     return new Float32Array(e.filter((n) => typeof n == "number" && Number.isFinite(n)));
   if (vt(e)) {
-    const n = Object.entries(e)
-      .map(([r, a]) => [Number(r), a])
+    const n = /** @type {[index: number, value: number][]} */ (Object.entries(e).map(([r, a]) => [Number(r), a]))
       .filter(
         ([r, a]) => Number.isInteger(r) && r >= 0 && typeof a == "number" && Number.isFinite(a)
       )
@@ -875,7 +879,7 @@ function J7(e) {
 }
 function AFe(e) {
   if (!vt(e) || !vt(e.snapshot)) return null;
-  const t = J7(e.snapshot);
+  const t = /** @type {any} */ (J7(e.snapshot));
   if (!t) return null;
   const n = Date.now(),
     r = typeof e.id == "string" && e.id ? e.id : hFe(),
@@ -1024,6 +1028,7 @@ const wFe = "xensonar-spectral-forge-custom-stamps",
   RFe = "customStamps",
   tQ = 96,
   uB = { dbName: wFe, storeName: RFe, openErrorMessage: "Failed to open custom stamp DB" };
+/** @type {{ entries: any[] }} */
 let nh = { entries: [] };
 const hE = new Set();
 let SO = !1;
@@ -1320,7 +1325,7 @@ class ph {
       (this.grainData = new Float32Array(t * n)),
       this.grainData.fill(0.5));
   }
-  sampleBilinear(t, n, r, a, o, i = 0) {
+  sampleBilinear(/** @type {Float32Array} */ t, n, r, a, o, i = 0) {
     if (a < 0 || a >= n || o < 0 || o >= r) return i;
     const s = Math.floor(a),
       l = Math.floor(o),

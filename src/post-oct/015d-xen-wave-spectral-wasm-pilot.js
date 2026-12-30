@@ -129,7 +129,7 @@
     return { lo, hi, frac, mode };
   }
 
-  function fillLaneColumn(levels, width, laneH, rmap, topRow, x, pw){
+  function fillLaneColumn(/** @type {Uint8Array} */ levels, width, laneH, rmap, topRow, x, /** @type {Float32Array} */ pw){
     const { lo, hi, frac, mode } = rmap;
     for (let y = 0; y < laneH; y++){
       let p = 0;
@@ -270,7 +270,7 @@
       };
     }
 
-    const req = parsed.request;
+    const req = /** @type {any} */ (parsed.request);
     const N = req.fftSize;
     const half = N >> 1;
     const W = req.width;
@@ -293,7 +293,7 @@
     const re = new Float64Array(N);
     const im = new Float64Array(N);
     const pwL = new Float32Array(half + 1);
-    const pwR = stereo ? new Float32Array(half + 1) : null;
+    const pwR = /** @type {Float32Array} */ (stereo ? new Float32Array(half + 1) : null);
     const fftRun = eng.fft;
 
     for (let x = 0; x < W; x++){

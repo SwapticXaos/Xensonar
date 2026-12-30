@@ -11,7 +11,13 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
-const same = (a, b, msg) => assert.deepEqual(JSON.parse(JSON.stringify(b)), JSON.parse(JSON.stringify(a)), msg);
+// The one intended difference: the old list missed this action although the sample player counted it (test at the end).
+const ADDED = 'rfl-sample-late-grain-dropped';
+const withoutAdded = (value) => {
+  const plain = JSON.parse(JSON.stringify(value, (key, v) => (key === ADDED && v === 0 ? undefined : v)));
+  return Array.isArray(plain) ? plain.filter((v) => v !== ADDED) : plain;
+};
+const same = (a, b, msg) => assert.deepEqual(withoutAdded(b), JSON.parse(JSON.stringify(a)), msg);
 
 function makeEnv() {
   let fakeNow = 1000;
@@ -140,4 +146,16 @@ test('TS-MOD-11: pressure buckets, snapshots, bias calibration, live750 cache & 
   same(L.gY(), M.readAudioPressureHighWaterMarks(), 'reset high water marks');
   same(L.bY(), M.readAudioPressureAdaptiveActions(), 'reset adaptive actions');
   same(L.Gd(750), M.readAudioPressureSnapshot(750), 'reset snapshot 750');
+});
+
+test('a dropped sample grain is forgotten when its time slot is used again', () => {
+  const env = makeEnv();
+  vm.runInContext(tsCode, vm.createContext(env.globals));
+  const M = env.globals.M;
+  const drops = () => M.readAudioPressureTimeline(60000).points.reduce((sum, p) => sum + (p.actions[ADDED] ?? 0), 0);
+  M.recordAudioPressureAdaptiveAction(ADDED, 3);
+  assert.equal(drops(), 3);
+  env.setNow(1000 + M.PRESSURE_TIMELINE_WINDOW_MS + M.PRESSURE_BUCKET_MS * M.PRESSURE_LIVE_BUCKETS);
+  M.recordAudioPressureAdaptiveAction(ADDED, 1);
+  assert.equal(drops(), 1);
 });

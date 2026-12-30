@@ -4,7 +4,7 @@
  * Zone: WARM (cursor sprite & lens rendering) + COLD (layer compositing hooks & module exports).
  */
  usesFastSprite(tool=this.tool){return FAST_SPRITE_TOOLS.has(tool)}
- clearHwCursor(extraCanvas=null){
+ clearHwCursor(/** @type {HTMLCanvasElement | null} */ extraCanvas=null){
   const clearEl=el=>{
    const st=el&&el.style;if(!st)return;
    if(typeof st.removeProperty==='function')st.removeProperty('cursor');
@@ -29,7 +29,7 @@
   if(!(cssSize>=8&&cssSize<=124))return '';
   const isStar=tool==='morph'&&info.cm&&info.cm!=='off';
   const cacheKey=`${this._spriteKey}|${isStar?1:0}`;
-  if(!this._hwCursorCache)this._hwCursorCache=new Map();
+  if(!this._hwCursorCache)/** @type {Map<any, any> | null} */ this._hwCursorCache=new Map();
   if(this._hwCursorCache.has(cacheKey))return this._hwCursorCache.get(cacheKey);
   try{
    let cv=this._hwCursorCanvas;
@@ -94,10 +94,10 @@
   this.hideCursorOverlay();
   this.hideLaneLock();
  }
- ensureSpriteLayers(parent){
+ ensureSpriteLayers(/** @type {HTMLElement} */ parent){
   if(!this.spriteClip){
-   this.spriteClip=$('div',{class:'xwe-paint-cursor-clip','aria-hidden':'true','data-xwe-paint-cursor-clip':'true'});
-   this.spriteEl=$('canvas',{class:'xwe-paint-cursor-sprite','aria-hidden':'true','data-xwe-paint-cursor-sprite':'true'});
+   /** @type {HTMLDivElement} */ this.spriteClip=$('div',{class:'xwe-paint-cursor-clip','aria-hidden':'true','data-xwe-paint-cursor-clip':'true'});
+   /** @type {HTMLCanvasElement} */ this.spriteEl=$('canvas',{class:'xwe-paint-cursor-sprite','aria-hidden':'true','data-xwe-paint-cursor-sprite':'true'});
    this.spriteClip.append(this.spriteEl);
   }
   if(!this.spriteClip.isConnected||this.spriteClip.parentElement!==parent){
@@ -105,13 +105,13 @@
    parent.append(this.spriteClip);
    this._spriteClipKey='';
   }
-  if(!this.hzBadgeEl)this.hzBadgeEl=$('div',{class:'xwe-paint-cursor-hz','aria-hidden':'true','data-xwe-paint-cursor-hz':'true'});
+  if(!this.hzBadgeEl)/** @type {HTMLDivElement} */ this.hzBadgeEl=$('div',{class:'xwe-paint-cursor-hz','aria-hidden':'true','data-xwe-paint-cursor-hz':'true'});
   if(!this.hzBadgeEl.isConnected||this.hzBadgeEl.parentElement!==parent)parent.append(this.hzBadgeEl);
  }
- ensureMirrorLayers(parent){
+ ensureMirrorLayers(/** @type {HTMLElement} */ parent){
   if(!this.mirrorClip){
-   this.mirrorClip=$('div',{class:'xwe-paint-cursor-clip','aria-hidden':'true','data-xwe-paint-mirror-clip':'true'});
-   this.mirrorSpriteEl=$('canvas',{class:'xwe-paint-cursor-sprite','aria-hidden':'true','data-xwe-paint-mirror-sprite':'true'});
+   /** @type {HTMLDivElement} */ this.mirrorClip=$('div',{class:'xwe-paint-cursor-clip','aria-hidden':'true','data-xwe-paint-mirror-clip':'true'});
+   /** @type {HTMLCanvasElement} */ this.mirrorSpriteEl=$('canvas',{class:'xwe-paint-cursor-sprite','aria-hidden':'true','data-xwe-paint-mirror-sprite':'true'});
    this.mirrorClip.append(this.mirrorSpriteEl);
   }
   if(!this.mirrorClip.isConnected||this.mirrorClip.parentElement!==parent){
@@ -121,7 +121,7 @@
   }
  }
  ensureCursorOverlay(geo){
-  const canvas=geo.canvas,parent=geo.parent;if(!parent)return null;
+  const canvas=geo.canvas,/** @type {HTMLElement} */ parent=geo.parent;if(!parent)return null;
   let el=this.cursorOverlay;
   if(!el||!el.isConnected||el.parentElement!==parent){
    if(!el)el=this.cursorOverlay=$('canvas',{class:'xwe-paint-cursor-overlay','aria-hidden':'true','data-xwe-paint-cursor-overlay':'true'});
@@ -136,7 +136,7 @@
   if(el.style.height!==h)el.style.height=h;
   return el;
  }
- traceChaosStar(ctx,hx,hy,srx,sry){
+ traceChaosStar(/** @type {CanvasRenderingContext2D} */ ctx,hx,hy,srx,sry){
   const starRay=(ang,tip,neck,bR,bW,sw,base,tcR,tcW)=>{
    const c=Math.cos(ang),s=Math.sin(ang),ucR=neck+(tip-neck)*.08,ucW=sw*1.4;
    const X=(x,y)=>hx+(x*c-y*s)*srx,Y=(x,y)=>hy+(x*s+y*c)*sry;
@@ -159,7 +159,7 @@
     blits only the tiny star-sized patch from the spectrogram (+ live warp overlay when active)
     and applies W3C canvas blend modes ('difference' + 'luminosity') directly on GPU —
     ZERO getImageData() stalls, ZERO shadowBlur, ZERO stacking-context mix-blend-mode breakage. */
- drawChaosStarLens(ctx,hx,hy,srx,sry,cm,lensSrc){
+ drawChaosStarLens(/** @type {CanvasRenderingContext2D} */ ctx,hx,hy,srx,sry,cm,lensSrc){
   const srcCanvas=lensSrc?.canvas,rect=lensSrc?.rect;
   if(!srcCanvas||!rect||!(srcCanvas.width>0&&srcCanvas.height>0&&rect.width>0&&rect.height>0))return false;
   const lw=Math.max(4,Math.ceil(srx*2)),lh=Math.max(4,Math.ceil(sry*2));
@@ -232,7 +232,7 @@
   ctx.restore();
   return true;
  }
- drawChaosStarTo(ctx,hx,hy,srx,sry,k,cm,prof,lensSrc=null){
+ drawChaosStarTo(/** @type {CanvasRenderingContext2D} */ ctx,hx,hy,srx,sry,k,cm,prof,/** @type {Record<string, any> | null} */ lensSrc=null){
   const [pr,pg,pb]=spectralStopRgb(prof,.72),[hr,hg,hb]=spectralStopRgb(prof,.88);
   const [cr,cg,cb]=compRgb(pr,pg,pb);
   const lw=Math.min(1.15*k,Math.max(.75*k,srx*.045));
@@ -376,13 +376,13 @@
   ctx.save();ctx.globalAlpha=.38;ctx.setLineDash([4*dpr,3*dpr]);ctx.strokeStyle='rgba(255,255,255,.90)';ctx.lineWidth=1.2*dpr;ctx.stroke();ctx.restore();
   return pad;
  }
- updateLaneLockGuide(geo,doc,cx,cy){
+ updateLaneLockGuide(geo,/** @type {Xen.WaveDocument} */ doc,cx,cy){
   if(!this._spaceHeld||this.laneLock==null){this.hideLaneLock();return}
-  const parent=geo.parent,rect=geo.rect,stereo=doc.channels.length===2,laneH=stereo?rect.height/2:rect.height;
+  const /** @type {HTMLElement} */ parent=geo.parent,rect=geo.rect,stereo=doc.channels.length===2,laneH=stereo?rect.height/2:rect.height;
   const ln=stereo?clamp(this.laneLock,0,1):0,topY=ln*laneH,botY=topY+laneH;
   if(!this.laneLockEl){
-   this.laneLockEl=$('div',{class:'xwe-paint-lane-lock','aria-hidden':'true','data-xwe-paint-lane-lock':'true'});
-   this.laneLockBadgeEl=$('span',{class:'xwe-paint-lane-lock-badge'});
+   /** @type {HTMLDivElement} */ this.laneLockEl=$('div',{class:'xwe-paint-lane-lock','aria-hidden':'true','data-xwe-paint-lane-lock':'true'});
+   /** @type {HTMLSpanElement} */ this.laneLockBadgeEl=$('span',{class:'xwe-paint-lane-lock-badge'});
    this.laneLockEl.append(this.laneLockBadgeEl);
   }
   if(!this.laneLockEl.isConnected||this.laneLockEl.parentElement!==parent){
@@ -410,7 +410,7 @@
   if(this._curFrame)return;
   this._curFrame=root.requestAnimationFrame(()=>{this._curFrame=0;this.drawCursorOverlay()});
  }
- drawCursorOverlay(geoHint=null){
+ drawCursorOverlay(/** @type {CanvasGeometry | null} */ geoHint=null){
   const ed=this.ed,doc=ed.doc,canvas=this.targetCanvas();
   const onResizeEdge=!this.isScratch()&&ed.options.detailCanvas?.dataset?.xweWorkspaceEdge==='true'&&!this.stroke;
   if(!this.hover||!this.painting()||onResizeEdge||!this.spectral()||!ed.overlay||!doc||!canvas){this.hideCursorOverlay();return}
@@ -427,14 +427,14 @@
  /* SPAINT-CURSOR-02: synchronous GPU-composited cursor move on pointermove.
     Fast sprite tools (Morph Chaos Star, Brush, Eraser, Dodge, Blur, FX, Donor, ...) move via a single translate3d() —
     ZERO overlay redraws, ZERO getImageData GPU stalls, ZERO shadowBlur, ZERO layout reflows! */
- updateCursorImmediate(geoHint=null,forceLens=false){
+ updateCursorImmediate(/** @type {CanvasGeometry | null} */ geoHint=null,forceLens=false){
   const ed=this.ed,doc=ed.doc,canvas=this.targetCanvas();
   const onResizeEdge=!this.isScratch()&&ed.options.detailCanvas?.dataset?.xweWorkspaceEdge==='true'&&!this.stroke;
   const show=!!(this.hover&&this.painting()&&!onResizeEdge&&this.spectral()&&ed.overlay&&doc&&canvas);
   if(!show){this.hideCursorLayer();return}
   const geo=geoHint&&geoHint.canvas===canvas&&geoHint.rect?.width>0?geoHint:this.cachedGeo();
   if(!geo||!geo.parent||!(geo.rect?.width>0&&geo.rect?.height>0)){this.hideCursorLayer();return}
-  const rect=geo.rect,parent=geo.parent,cx=this.hover.x-rect.left,cy=this.hover.y-rect.top;
+  const rect=geo.rect,parent=geo.parent,{x:hoverX,y:hoverY}=/** @type {import('../ts/wave/spectralPaint').HoverPoint} */ (this.hover),cx=hoverX-rect.left,cy=hoverY-rect.top;
   const ext=this.toolExtentPx(rect),exW=Math.max(this.size,ext.rx),exH=Math.max(this.size,ext.ry);
   if(cx<-exW||cx>rect.width+exW||cy<-exH||cy>rect.height+exH){this.hideCursorLayer();return}
   this.updateLaneLockGuide(geo,doc,cx,cy);
@@ -542,10 +542,10 @@
    }
   }
  }
- drawCursor(ctx,rect,k,ky,W,H,skipLaneLock=false){
-  const doc=this.ed.doc,hx=(this.hover.x-rect.left)*k,hy=(this.hover.y-rect.top)*ky,r=this.size*k,ry=this.size*ky,tool=this.tool,core=P();
+ drawCursor(/** @type {CanvasRenderingContext2D} */ ctx,rect,k,ky,W,H,skipLaneLock=false){
+  const hover=/** @type {import('../ts/wave/spectralPaint').HoverPoint} */ (this.hover),doc=this.ed.doc,hx=(hover.x-rect.left)*k,hy=(hover.y-rect.top)*ky,r=this.size*k,ry=this.size*ky,tool=this.tool,core=P();
   const activeLane=this.stroke?this.stroke.lane:this.laneLock;
-  const g=this.geometry(this.hover.x,this.hover.y,activeLane,rect),R=core.ROWS;
+  const g=this.geometry(hover.x,hover.y,activeLane,rect),R=core.ROWS;
   const ext=this.toolExtentPx(rect),exW=Math.max(r,ext.rx*k),exH=Math.max(ry,ext.ry*ky);
   if(hx<-exW||hx>W+exW||hy<-exH||hy>H+exH)return;
   ctx.save();ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineWidth=1.3*k;
@@ -575,7 +575,7 @@
     ctx.setLineDash([]);ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle=this.stampCut?'#fecdd3':'#e0f7ff';ctx.textBaseline='bottom';ctx.fillText(this.stampCut?'drag to capture + cut out':'drag to capture (Cut / Alt: + cut out)',clamp(hx+8*k,6*k,W-180*k),clamp(hy-6*k,14*ky,H-4*ky));drawLaneLockGuide();ctx.restore();return;
    }
    /* the stamp's ghost: exactly the transform the sound gets (persistent warp + non-persistent scale/rotate/mirror), clipped truthfully to the active stereo lane */
-   const pl=this.stampPlace(g,this.hover.shift),st=this.stamp,x=this.stampXf,img=this.ghostImage(),soft=clamp(this.stampSoft,0,1),cw=pl.cw;
+   const pl=this.stampPlace(g,hover.shift),st=this.stamp,x=this.stampXf,img=this.ghostImage(),soft=clamp(this.stampSoft,0,1),cw=pl.cw;
    const kx=core.HOP/g.framesPerPx*k,ksy=pl.uRow/g.uPerPx*ky,cy=yOfU(pl.u);
    const traceStampOutline=()=>{
     ctx.beginPath();
@@ -590,7 +590,7 @@
     }
    };
    ctx.save();clipToLane(g.lane);
-   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx,x.sy);ctx.globalAlpha=this.hover.alt?.55:.8;
+   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx,x.sy);ctx.globalAlpha=hover.alt?.55:.8;
    if(img){
     if(cw.identity)ctx.drawImage(img,-st.width/2,-st.height/2);
     else ctx.drawImage(img,cw.minX*st.width,cw.minY*st.height,(cw.maxX-cw.minX)*st.width,(cw.maxY-cw.minY)*st.height);
@@ -599,7 +599,7 @@
    ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx,x.sy);
    traceStampOutline();
    ctx.restore();
-   ctx.strokeStyle=this.hover.alt?'rgba(244,63,94,.95)':(cw.identity?'rgba(255,255,255,.85)':'rgba(103,232,249,.92)');ctx.setLineDash([5*k,3*k]);ctx.stroke();
+   ctx.strokeStyle=hover.alt?'rgba(244,63,94,.95)':(cw.identity?'rgba(255,255,255,.85)':'rgba(103,232,249,.92)');ctx.setLineDash([5*k,3*k]);ctx.stroke();
    if(soft>.01&&soft<.99){
     ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx,x.sy);ctx.beginPath();
     if(cw.identity){
@@ -622,15 +622,15 @@
     const mirLane=1-g.lane,mirCy=(mirLane*g.laneH+(cy/ky-g.lane*g.laneH))*ky;
     ctx.save();clipToLane(mirLane);ctx.globalAlpha=.38;ctx.setLineDash([4*k,3*k]);
     ctx.save();ctx.translate(hx,mirCy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx,x.sy);traceStampOutline();ctx.restore();
-    ctx.strokeStyle=this.hover.alt?'rgba(244,63,94,.85)':'rgba(255,255,255,.85)';ctx.stroke();ctx.restore();
+    ctx.strokeStyle=hover.alt?'rgba(244,63,94,.85)':'rgba(255,255,255,.85)';ctx.stroke();ctx.restore();
    }
    ctx.setLineDash([]);
-   ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#f8fafc';ctx.textBaseline='bottom';ctx.fillText((this.hover.alt?'carve · ':'')+st.name+(cw.identity?'':' · warped')+(this.hover.shift?' · original pitch':'')+(soft>.01?' · soft '+Math.round(soft*100)+' %':''),clamp(hx+8*k,6*k,Math.max(6*k,W-150*k)),clamp(cy-6*k,14*ky,H-4*ky));
+   ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#f8fafc';ctx.textBaseline='bottom';ctx.fillText((hover.alt?'carve · ':'')+st.name+(cw.identity?'':' · warped')+(hover.shift?' · original pitch':'')+(soft>.01?' · soft '+Math.round(soft*100)+' %':''),clamp(hx+8*k,6*k,Math.max(6*k,W-150*k)),clamp(cy-6*k,14*ky,H-4*ky));
    drawLaneLockGuide();ctx.restore();return;
   }
   if(tool==='clone'){const sr=doc.sampleRate,v=this.activeViewport(),span=Math.max(1,v.end-v.start),f=this.fv();let off=this.stroke?.off||this.cloneOff;
    const uEff=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,fEff=g.laneLocked&&Number.isFinite(g.frameRaw)?g.frameRaw:g.frame;
-   if(!this.stroke)off=this.cloneOffset(g,'hover',!!this.hover.alt);
+   if(!this.stroke)off=this.cloneOffset(g,'hover',!!hover.alt);
    ctx.save();clipToLane(g.lane);
    if(this.cloneMode==='clone'&&this.cloneShape==='lasso'){/* CLONE-LASSO-01: the traced shape at the source (dashed) and where it lands (solid) */
     const X=fr=>(fr-v.start)/span*W,path=(pts,df,du)=>{ctx.beginPath();pts.forEach((q,i)=>{const x=X(q.frame+df),y=yOfU(q.u+du);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});ctx.closePath()};
@@ -703,7 +703,7 @@
    ctx.beginPath();ctx.arc(hx,hy,4*k,0,TAU);ctx.stroke();
    if(this.session?.skelPending){
     drawBadge('Analyzing partials…',hx,hy,'#94a3b8','rgba(148,163,184,.45)');
-   }else if(this.hover.alt){
+   }else if(hover.alt){
     drawBadge('Alt · aim at a partial line for Harmonic Family',hx,hy,'#c4b5fd','rgba(167,139,250,.55)');
    }else if(this.pSel.size){
     drawBadge(`${this.pSel.size} grabbed · aim at gold line to drag (Esc to release)`,hx,hy,'#cbd5e1','rgba(148,163,184,.45)');
@@ -746,7 +746,7 @@
    if(this.stampPhase==='selecting'||!src){ctx.restore();ctx.setLineDash([4*k,3*k]);ctx.beginPath();ctx.moveTo(hx-12*k,hy);ctx.lineTo(hx+12*k,hy);ctx.moveTo(hx,hy-12*ky);ctx.lineTo(hx,hy+12*ky);ctx.stroke();
     ctx.setLineDash([]);ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#e0f7ff';ctx.textBaseline='bottom';ctx.fillText('drag to capture a timbre (Alt: + cut out)',hx+8*k,clamp(hy-6*k,14*ky,H-4*ky));drawLaneLockGuide();ctx.restore();return}
    /* the source's partials + breath/air halo relative to the pointer (fundamental sits at the pointer) */
-   const f=this.fv(),uEff=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,uStart=this.stroke?(g.laneLocked&&Number.isFinite(this.stroke.start.uRaw)?this.stroke.start.uRaw:this.stroke.start.u):uEff,u0=this.hover.shift&&this.stroke?uStart:uEff;
+   const f=this.fv(),uEff=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,uStart=this.stroke?(g.laneLocked&&Number.isFinite(this.stroke.start.uRaw)?this.stroke.start.uRaw:this.stroke.start.u):uEff,u0=hover.shift&&this.stroke?uStart:uEff;
    if(src.breathProf){
     const bp=src.breathProf,bh=bp.length,step=Math.max(1,Math.floor(bh/40));
     ctx.save();ctx.strokeStyle='rgba(103,232,249,.65)';
@@ -778,13 +778,13 @@
    ctx.lineWidth=1.3*k;ctx.strokeStyle='rgba(255,255,255,.9)';
   }
   if(tool==='morph'){
-   const a=r*.5,ay=ry*.5,t=4*k,m=this.morphMode,inward=m==='pinch',ax=this.hover.shift?'vert':(this.morphAxis||'free'),arrow=(x1,y1,x2,y2)=>{ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);const ang=Math.atan2(y2-y1,x2-x1);ctx.lineTo(x2-t*Math.cos(ang-.5),y2-t*Math.sin(ang-.5));ctx.moveTo(x2,y2);ctx.lineTo(x2-t*Math.cos(ang+.5),y2-t*Math.sin(ang+.5))};
+   const a=r*.5,ay=ry*.5,t=4*k,m=this.morphMode,inward=m==='pinch',ax=hover.shift?'vert':(this.morphAxis||'free'),arrow=(x1,y1,x2,y2)=>{ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);const ang=Math.atan2(y2-y1,x2-x1);ctx.lineTo(x2-t*Math.cos(ang-.5),y2-t*Math.sin(ang-.5));ctx.moveTo(x2,y2);ctx.lineTo(x2-t*Math.cos(ang+.5),y2-t*Math.sin(ang+.5))};
    if(m==='push'&&ax==='free'){
     const cm=this.morphCursor||'complement';
     if(cm!=='off'){
      const srx=Math.min(r*.74,Math.max(r*.52,36*k)),sry=srx*(ry/Math.max(1e-6,r));
      const prof=root.__XenWaveUIW01?.spectralProfile?.()||'turquoise';
-     this.drawChaosStarTo(ctx,hx,hy,srx,sry,k,cm,prof,{canvas:this.targetCanvas(),overlay:this.overlay,cx:this.hover.x-rect.left,cy:this.hover.y-rect.top,rect,dprX:k,dprY:ky});
+     this.drawChaosStarTo(ctx,hx,hy,srx,sry,k,cm,prof,{canvas:this.targetCanvas(),overlay:this.overlay,cx:hover.x-rect.left,cy:hover.y-rect.top,rect,dprX:k,dprY:ky});
     }
    }else{
     ctx.beginPath();
@@ -819,7 +819,7 @@
   ctx.restore();
  }
  /* ---------- SPECTRAL-LAYERS-01: Non-Destructive Multi-Layer Stack Controller & Dock UI ---------- */
- ensureSessionLayers(s){
+ ensureSessionLayers(/** @type {import('../ts/wave/spectralPaint').PaintSession | null} */ s){
   if(!s)return;
   const layApi=LAY();if(!layApi)return;
   if(!Array.isArray(s.layers)||!s.layers.length){
@@ -841,7 +841,7 @@
   for(const l of s.layers)if(l?.fields)for(const k of Object.keys(l.fields))set.add(k);
   return [...set];
  }
- markCompDirty(s,c0,c1){
+ markCompDirty(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,c0,c1){
   if(!s)return;
   if(!s.compFields){s.compKey='';s.compStructKey='';s.compDirty=null;return}
   const al=this.activeLayer(s),off=al?(al.offsetCols|0):0,M=s.lay.frames;
@@ -851,6 +851,17 @@
   if(s.compDirty){s.compDirty.c0=Math.min(s.compDirty.c0,a);s.compDirty.c1=Math.max(s.compDirty.c1,b)}
   else s.compDirty={c0:a,c1:b};
  }
+ /**
+  * @overload
+  * @param {PaintSession} s
+  * @returns {import('../ts/wave/wave').SpectralPaintLayerFields}
+  */
+ /**
+  * @overload
+  * @param {PaintSession | null} [s]
+  * @returns {import('../ts/wave/wave').SpectralPaintLayerFields | null}
+  */
+ /** @param {PaintSession | null} [s] */
  compositeFields(s=this.session){
   if(!s)return null;
   const layApi=LAY();
@@ -879,7 +890,7 @@
   this._layersHaveContent=any;
   return any;
  }
- snapshotLayerStack(s){
+ snapshotLayerStack(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s){
   const layApi=LAY();
   if(!s?.layers?.length||!layApi)return null;
   return {
@@ -887,7 +898,7 @@
    layers:s.layers.map(l=>({...l,fields:layApi.cloneFields(l.fields)})),
   };
  }
- pushLayerOpUndo(s,label,beforeSnap){
+ pushLayerOpUndo(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,label,beforeSnap){
   const afterSnap=this.snapshotLayerStack(s);
   if(!beforeSnap||!afterSnap)return;
   const R=P().ROWS,M=s.lay.frames;
@@ -899,7 +910,7 @@
   let uBytes=this.undoBytes();
   while(this.undoStack.length>6&&uBytes>MAX_UNDO_BYTES){const drop=this.undoStack.shift();uBytes-=drop?.bytes||0}
  }
- invalidateLayerComposite(s,{immediate=true,status=''}={}){
+ invalidateLayerComposite(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s,{immediate=true,status=''}={}){
   if(!s)return;
   s.compKey='';s.compStructKey='';s.compFields=null;s.compDirty=null;
   this.warp=null;s.liveDirty=null;s.visDirty=null;
@@ -1021,7 +1032,7 @@
      }
      this.gridCache = null;
      this.donorPreviewCache.clear();
-     if (this._appliedLayerArchives) this._appliedLayerArchives.length = 0;
+     this._appliedLayerArchives.clear();
      if (this.donors?.clear) this.donors.clear();
      if (this.captures) this.captures.length = 0;
      this.warp = null;
@@ -1049,8 +1060,8 @@
      this.cursorOverlay?.remove();
      this.cursorOverlay = null;
      this.spriteClip?.remove();
-     this.spriteClip = null;
-     this.spriteEl = null;
+     this.spriteClip = /** @type {any} */ (null);
+     this.spriteEl = /** @type {any} */ (null);
      this._spriteBaseEl = null;
      this._starLensCanvas = null;
      this._starPatchCanvas = null;
@@ -1061,13 +1072,13 @@
      this._lensState = null;
      this._lensDrawnKey = "";
      this.mirrorClip?.remove();
-     this.mirrorClip = null;
-     this.mirrorSpriteEl = null;
+     this.mirrorClip = /** @type {any} */ (null);
+     this.mirrorSpriteEl = /** @type {any} */ (null);
      this.hzBadgeEl?.remove();
-     this.hzBadgeEl = null;
+     this.hzBadgeEl = /** @type {any} */ (null);
      this.laneLockEl?.remove();
-     this.laneLockEl = null;
-     this.laneLockBadgeEl = null;
+     this.laneLockEl = /** @type {any} */ (null);
+     this.laneLockBadgeEl = /** @type {any} */ (null);
      this.scroll?.remove();
      this.scroll = null;
      this.dropWorker();
@@ -1080,5 +1091,5 @@ function findForAsset(asset){if(!asset)return null;for(const p of live){const ed
 function previewAsset(asset){for(const p of live){const a=p.displayAsset(asset);if(a!==asset)return a}return null}
 function needsRender(asset){const p=findForAsset(asset);return !!(p&&p.needsRender())}
 async function ensureRendered(asset){const p=findForAsset(asset);if(!p||!p.needsRender())return true;return p.ensureRendered()}
-root.__XenSpectralPaint=Object.freeze({create:editor=>new SpectralPaint(editor),_proto:SpectralPaint.prototype,previewAsset,needsRender,ensureRendered,compileStampWarp,defaultStampWarp,mirrorStampWarpData,isStampWarpIdentity,buildLoupeLoopSamples,buildCleanTimbreProfile,stampToPcm,pcmToStamp,ICONS:Object.freeze({...ICONS}),MAX_SEC,TOOLS:Object.freeze(TOOLS.map(t=>t[0]))});
-})(typeof window!=='undefined'?window:globalThis);
+root.__XenSpectralPaint=Object.freeze({create:editor=>new SpectralPaint(editor),previewAsset,needsRender,ensureRendered,compileStampWarp,defaultStampWarp,mirrorStampWarpData,isStampWarpIdentity,buildLoupeLoopSamples,buildCleanTimbreProfile,stampToPcm,pcmToStamp,ICONS:Object.freeze({...ICONS}),MAX_SEC,TOOLS:Object.freeze(TOOLS.map(t=>t[0]))});
+})(/** @type {Window & typeof globalThis} */ (typeof window!=='undefined'?window:globalThis));

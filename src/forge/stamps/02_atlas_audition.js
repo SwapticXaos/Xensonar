@@ -4,7 +4,7 @@
 const __XenStampFigureAudition=(()=>{
  const owners=new Set(),modelIds=new WeakMap(),WIDTH=128,HEIGHT=128,MAX_SECONDS=2.15;
  let nextModelId=0;
- const modelKey=model=>{if(!model)return 'missing';if(!modelIds.has(model))modelIds.set(model,++nextModelId);return modelIds.get(model);};
+ const modelKey=(/** @type {import('../../ts/forge/forgeState').ForgeFigure | null} */ model)=>{if(!model)return 'missing';if(!modelIds.has(model))modelIds.set(model,++nextModelId);return modelIds.get(model);};
  const abort=()=>new DOMException('Stamp audition superseded','AbortError');
  // Area energy pooling retains narrow transients/ridges and their grain. No
  // crop/normalization of the frequency axis: +X=time, +Y=lower log frequency.
@@ -28,7 +28,7 @@ const __XenStampFigureAudition=(()=>{
   }
   return grid;
  }
- function requestFor(preset,state){
+ function requestFor(preset,/** @type {Xen.ForgeWorkspace} */ state){
   const grid=miniature(preset.stamp),duration=Math.max(.25,Math.min(MAX_SECONDS,Zp(1,state.materialExport.bpm,state.materialExport.beatsPerBar)));
   const snapshot={version:'spectral-forge-project-v1',routingContractVersion:1,
    spectralWidth:grid.width,spectralHeight:grid.height,spectralSnapshot:grid.cloneData(),melodicCarrier:null,carrierDetune:0,
@@ -37,19 +37,19 @@ const __XenStampFigureAudition=(()=>{
    carrierIntegralSelection:state.carrierIntegralSelection,carrierIntegralSynthLab:state.carrierIntegralSynthLab,
    carrierIntegralHarmonicXplore:state.carrierIntegralHarmonicXplore,
    emiliaInstrument:__Emilia.snapshot(),fractaliaInstrument:__Fractalia.snapshot(),forgeVoices:__ForgeVoices.snapshot()};
-  const request=OB({projectName:preset.name,snapshot,machineId:state.carrierIntegralSelection.machineId,
+  const request=/** @type {any} */ (OB({projectName:preset.name,snapshot,machineId:state.carrierIntegralSelection.machineId,
    valueSource:'right-override',selection:state.carrierIntegralSelection,synthLab:state.carrierIntegralSynthLab,
    harmonicXplore:state.carrierIntegralHarmonicXplore,previewBpm:state.materialExport.bpm,
-   previewGain:1,previewPitchSemitones:__f3565PitchSemis(),loopPreview:false});
+   previewGain:1,previewPitchSemitones:__f3565PitchSemis(),loopPreview:false}));
   request.renderDurationSec=duration;
   return {grid,request};
  }
- function controls(state){return [state.carrierIntegralSelection,state.carrierIntegralSynthLab,state.carrierIntegralHarmonicXplore,
+ function controls(/** @type {Xen.ForgeWorkspace} */ state){return [state.carrierIntegralSelection,state.carrierIntegralSynthLab,state.carrierIntegralHarmonicXplore,
   state.synthMode,state.waveformMix,state.materialExport.bpm,state.materialExport.beatsPerBar,__f3565PitchSemis(),
   __f333Route(state),__Emilia.snapshot(),__Fractalia.snapshot()];}
  const equal=(a,b)=>a.length===b.length&&a.every((value,i)=>Object.is(value,b[i]));
- function create({onState=()=>{}}={}){
-  let disposed=false,controller=null,source=null,gain=null,tail=Promise.resolve(),epoch=0;
+ function create({onState=/** @type {(...args: any[]) => any} */ (()=>{})}={}){
+  let disposed=false,controller=null,source=null,gain=null,/** @type {Promise<any>} */ tail=Promise.resolve(),epoch=0;
   let inputs=null,capturedDonor=null,cacheBytes=0;
   const cache=new Map(),rawRenderer=__PureDieter.create();
   const notify=(phase,text='')=>{if(!disposed)onState({phase,text});};
@@ -69,13 +69,13 @@ const __XenStampFigureAudition=(()=>{
    __F341Workbench.fingerprint(__F341Workbench.getConfig()),Ti(__F352Session.export())];
   const donorChanged=()=>{if(capturedDonor&&!equal(capturedDonor,donorInputs()))stop();};
   release.push(Vt.subscribe(donorChanged),__F341Workbench.subscribe(donorChanged),__F352Session.subscribe(donorChanged));
-  function remember(key,buffer){
+  function remember(key,/** @type {AudioBuffer} */ buffer){
    const bytes=buffer.length*buffer.numberOfChannels*4;if(bytes>4*1024*1024)return;
    if(cache.has(key))cacheBytes-=cache.get(key).length*cache.get(key).numberOfChannels*4;
    cache.delete(key);cache.set(key,buffer);cacheBytes+=bytes;
    while(cache.size>6||cacheBytes>4*1024*1024){const first=cache.keys().next().value,b=cache.get(first);cacheBytes-=b.length*b.numberOfChannels*4;cache.delete(first);}
   }
-  async function renderDonor(state,grid,request,route,check){
+  async function renderDonor(/** @type {Xen.ForgeWorkspace} */ state,grid,request,route,check){
    const duration=request.renderDurationSec;
    if(route==='donor'){
     const donor=Vt.getSnapshot();
@@ -122,7 +122,7 @@ const __XenStampFigureAudition=(()=>{
     }
     // A ready donor identity is included. Preparation can change its model, so
     // donor cache insertion uses the identity AFTER acquisition as well.
-    const key=()=>__f333HearingCacheKey(request,context)+'|stamp|'+(donorRoute?Ti({route,source:__F353SourceIdentity.key(Vt.getSnapshot().source),revision:Vt.getSnapshot().sourceRevision,model:modelKey(Vt.getSnapshot().model),
+    const key=()=>__f333HearingCacheKey(request,context)+'|stamp|'+(donorRoute?Ti({route,source:__F353SourceIdentity.key(/** @type {any} */ (Vt.getSnapshot().source)),revision:Vt.getSnapshot().sourceRevision,model:modelKey(Vt.getSnapshot().model),
      workbench:__F341Workbench.fingerprint(__F341Workbench.getConfig()),hybrid:__F352Session.export()}):'machine');
     let cacheKey=key(),buffer=cache.get(cacheKey);
     if(!buffer){buffer=donorRoute?await renderDonor(state,grid,request,route,check):

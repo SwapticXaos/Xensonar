@@ -24,7 +24,7 @@
  * 1. Shared Math & Spectral Vector Primitives (Deduplicated)
  * ========================================================================== */
 
-function cVe(e) {
+function cVe(/** @type {Xen.Props<'spectralData' | 'waveformMix'>} */ e) {
   return {
     id: "melodic-loop-raw-sample-send",
     label: "Save as Sample",
@@ -57,19 +57,19 @@ function UE(e) {
 }
 
 /** Sums all numeric entries of a typed/plain array. */
-function p$(e) {
+function p$(/** @type {Float32Array} */ e) {
   let t = 0;
   for (let n = 0; n < e.length; n += 1) t += e[n] ?? 0;
   return t;
 }
 
 /** Arithmetic mean of a numeric array. */
-function AVe(e) {
+function AVe(/** @type {Float32Array} */ e) {
   return e.length ? p$(e) / e.length : 0;
 }
 
 /** L1-normalizes a non-negative vector so its elements sum to 1. */
-function xVe(e) {
+function xVe(/** @type {Float32Array} */ e) {
   const t = p$(e);
   if (t <= 1e-9) return new Float32Array(e.length);
   const n = new Float32Array(e.length);
@@ -85,7 +85,7 @@ function mVe(e, t, n, r) {
 }
 
 /** Triangular 1D smoothing filter with half-width `t` bins. */
-function pVe(e, t) {
+function pVe(/** @type {Float32Array} */ e, t) {
   if (t <= 0) return e.slice();
   const n = new Float32Array(e.length);
   for (let r = 0; r < e.length; r += 1) {
@@ -119,7 +119,7 @@ function MVe(e, t) {
 }
 
 /** Computes the normalized energy-weighted centroid [0..1] of vector `e`. */
-function FVe(e) {
+function FVe(/** @type {Float32Array} */ e) {
   const t = p$(e);
   if (t <= 1e-9) return 0.5;
   let n = 0;
@@ -131,7 +131,7 @@ function FVe(e) {
 }
 
 /** Median of numeric vector `e`. */
-function TVe(e) {
+function TVe(/** @type {Float32Array} */ e) {
   if (!e.length) return 0;
   const t = Array.from(e).sort((r, a) => r - a);
   const n = Math.floor(t.length / 2);
@@ -139,7 +139,7 @@ function TVe(e) {
 }
 
 /** Peak-normalizes vector `e` in place to max = 1. */
-function eD(e) {
+function eD(/** @type {Float32Array} */ e) {
   let t = 0;
   for (let n = 0; n < e.length; n += 1) t = Math.max(t, e[n] ?? 0);
   if (t <= 1e-6) return e;
@@ -157,7 +157,7 @@ function dVe(e) {
 }
 
 /** Measures peak bandwidth in bins at 42% of peak height (min floor 0.025). */
-function hVe(e, t, n) {
+function hVe(/** @type {Float32Array} */ e, t, n) {
   const r = Math.max(n * 0.42, 0.025);
   let a = t;
   while (a > 0 && e[a - 1] >= r) a -= 1;
@@ -167,7 +167,7 @@ function hVe(e, t, n) {
 }
 
 /** Finds up to `t.maxAnchorsPerFrame` local spectral maxima separated by >= `minPeakDistanceBins`. */
-function fVe(e, t) {
+function fVe(/** @type {Float32Array} */ e, t) {
   const n = [];
   for (let a = 1; a < e.length - 1; a += 1) {
     const o = e[a] ?? 0;
@@ -187,7 +187,7 @@ function fVe(e, t) {
 }
 
 /** Computes peak prominence above the 8-neighbor local floor (±4 bins). */
-function gVe(e, t, n) {
+function gVe(/** @type {Float32Array} */ e, t, n) {
   let r = 0;
   let a = 0;
   for (let i = -4; i <= 4; i += 1) {
@@ -201,6 +201,7 @@ function gVe(e, t, n) {
   return Math.max(0, n - o);
 }
 
+/** @returns {import('../ts/forge/donorTimbreAtlas').AnchorRegime} */
 function bVe(e, t, n, r) {
   if (r > 0.2 && e > 0.12) return "transient";
   if (n >= 12 || (n >= 7 && e > 0.16)) return "cluster";
@@ -208,6 +209,7 @@ function bVe(e, t, n, r) {
   return "tonal";
 }
 
+/** @returns {import('../ts/forge/donorTimbreAtlas').DonorPhase} */
 function yVe(e, t) {
   const n = e[t] ?? 0;
   const r = t > 0 ? (e[t - 1] ?? 0) : n;
@@ -217,11 +219,13 @@ function yVe(e, t) {
   return "sustain";
 }
 
+/** @returns {import('../ts/forge/donorTimbreAtlas').DonorRegister} */
 function SVe(e) {
   return e < 220 ? "low" : e < 1760 ? "mid" : "high";
 }
 
 /** Extracts all time-frequency donor anchors from an analyzed donor asset. */
+/** @returns {import('../ts/forge/carrierBinding').DonorAnchor[]} */
 function vVe(e, t) {
   const n = { ...uVe };
   const r = dVe(e);
@@ -231,7 +235,7 @@ function vVe(e, t) {
     l.push(pVe(mVe(i, a, o, d), n.verticalSmoothingRadius));
   }
 
-  const c = [];
+  const /** @type {import('../ts/forge/carrierBinding').DonorAnchor[]} */ c = [];
   for (let d = 0; d < a; d += 1) {
     const p = l[d];
     const f = fVe(p, n);
@@ -267,7 +271,7 @@ function vVe(e, t) {
  * ========================================================================== */
 
 /** Linear regression slope of log-amplitude across partial index (spectral rolloff). */
-function wVe(e) {
+function wVe(/** @type {Float32Array} */ e) {
   if (e.length < 2) return 0;
   let t = 0;
   let n = 0;
@@ -288,7 +292,7 @@ function wVe(e) {
 }
 
 /** Normalized contrast between odd-indexed and even-indexed partial energies [-1..1]. */
-function RVe(e) {
+function RVe(/** @type {Float32Array} */ e) {
   let t = 0;
   let n = 0;
   for (let a = 0; a < e.length; a += 1) {
@@ -300,7 +304,7 @@ function RVe(e) {
 }
 
 /** Measures harmonic peak concentration vs. bin-to-bin jitter (`orderedness`). */
-function CVe(e) {
+function CVe(/** @type {Float32Array} */ e) {
   if (!e.length) return 0;
   const t = AVe(e);
   let n = 0;
@@ -318,7 +322,7 @@ function CVe(e) {
 }
 
 /** Mean second-difference curvature of partial envelope (`inharmonicSpread`). */
-function kVe(e) {
+function kVe(/** @type {Float32Array} */ e) {
   if (e.length < 3) return 0;
   let t = 0;
   for (let n = 1; n < e.length - 1; n += 1) {
@@ -330,7 +334,7 @@ function kVe(e) {
   return UE(t / (e.length - 2));
 }
 
-function PVe(e) {
+function PVe(/** @type {import('../ts/forge/carrierBinding').MeasuredAtom} */ e) {
   const t = xVe(MVe(e.relativeSpectralEnvelope, nP));
   const n = new Float32Array(nP);
   for (let r = 0; r < nP; r += 1) n[r] = r + 1;
@@ -349,12 +353,12 @@ function PVe(e) {
   };
 }
 
-function IVe(e) {
+function IVe(/** @type {import('../ts/forge/carrierBinding').AtomMeasurements} */ e) {
   return e.atoms.map(PVe);
 }
 
 /** Extracts top `fy` formant resonance peaks above the envelope median. */
-function LVe(e) {
+function LVe(/** @type {Float32Array} */ e) {
   const t = TVe(e);
   const n = [];
   for (let r = 0; r < e.length; r += 1) {
@@ -374,7 +378,7 @@ function LVe(e) {
   return n.slice(0, fy);
 }
 
-function BVe(e, t) {
+function BVe(/** @type {Float32Array} */ e, t) {
   if (!e.length || !t.length) return 0;
   const n = t.reduce((a, o) => a + o.prominence, 0);
   const r = p$(e);
@@ -408,7 +412,7 @@ function NVe(e) {
   return { centers: t, weights: xVe(n), widths: r };
 }
 
-function OVe(e) {
+function OVe(/** @type {import('../ts/forge/carrierBinding').MeasuredAtom} */ e) {
   const t = xVe(MVe(e.formantEnvelope.length ? e.formantEnvelope : e.relativeSpectralEnvelope, KE));
   const n = LVe(t);
   const r = NVe(n);
@@ -428,12 +432,12 @@ function OVe(e) {
   };
 }
 
-function _Ve(e) {
+function _Ve(/** @type {import('../ts/forge/carrierBinding').AtomMeasurements} */ e) {
   return e.atoms.map(OVe);
 }
 
 /** Spectral flatness (geometric mean / arithmetic mean) of residual noise bands. */
-function GVe(e) {
+function GVe(/** @type {Float32Array} */ e) {
   if (!e.length) return 0;
   let t = 0;
   let n = 0;
@@ -447,7 +451,7 @@ function GVe(e) {
   return n <= 1e-9 ? 0 : UE(t / n);
 }
 
-function VVe(e, t) {
+function VVe(/** @type {Float32Array} */ e, t) {
   if (!e.length) return 0;
   const n = TVe(e);
   let r = 0;
@@ -458,7 +462,7 @@ function VVe(e, t) {
   return UE(t * 0.62 + a * 0.38);
 }
 
-function WVe(e) {
+function WVe(/** @type {import('../ts/forge/carrierBinding').MeasuredAtom} */ e) {
   const t = xVe(e.residualBands);
   const n = GVe(t);
   return {
@@ -474,11 +478,11 @@ function WVe(e) {
   };
 }
 
-function qVe(e) {
+function qVe(/** @type {import('../ts/forge/carrierBinding').AtomMeasurements} */ e) {
   return e.atoms.map(WVe);
 }
 
-function KVe(e) {
+function KVe(/** @type {import('../ts/forge/donorTimbreAtlas').DonorPhase} */ e) {
   switch (e) {
     case "attack":
       return 1;
@@ -490,7 +494,7 @@ function KVe(e) {
   }
 }
 
-function $Ve(e) {
+function $Ve(/** @type {import('../ts/forge/carrierBinding').MeasuredAtom} */ e) {
   const t = e.modulationProfile[0] ?? e.transientValue ?? 0;
   const n = e.modulationProfile[1] ?? 0;
   const r = e.modulationProfile[2] ?? e.quality ?? 0;
@@ -498,34 +502,34 @@ function $Ve(e) {
   return xVe(new Float32Array([Math.max(0, t), Math.max(0, 1 - a), Math.max(0, n), Math.max(0, r)]));
 }
 
-function XVe(e, t) {
+function XVe(/** @type {import('../ts/forge/carrierBinding').MeasuredAtom} */ e, /** @type {Float32Array} */ t) {
   const n = e.modulationProfile[0] ?? e.transientValue ?? 0;
   const r = t[1] ?? 0;
   const a = t[3] ?? 0;
   return UE(n * 0.54 + KVe(e.phase) * 0.24 + r * 0.12 + a * 0.1);
 }
 
-function YVe(e, t) {
+function YVe(/** @type {import('../ts/forge/carrierBinding').MeasuredAtom} */ e, /** @type {Float32Array} */ t) {
   const n = e.modulationProfile[0] ?? e.transientValue ?? 0;
   const r = t[1] ?? 0;
   const a = e.phase === "attack" ? 1 : e.phase === "sustain" ? 0.55 : 0.25;
   return UE(n * 0.58 + r * 0.24 + a * 0.18);
 }
 
-function JVe(e, t) {
+function JVe(/** @type {import('../ts/forge/carrierBinding').MeasuredAtom} */ e, /** @type {Float32Array} */ t) {
   const n = t[2] ?? 0;
   const r = e.modulationProfile[0] ?? e.transientValue ?? 0;
   return UE(n * (0.7 + r * 0.3));
 }
 
-function ZVe(e, t) {
+function ZVe(/** @type {import('../ts/forge/carrierBinding').MeasuredAtom} */ e, /** @type {Float32Array} */ t) {
   const n = t[3] ?? 0;
   const r = t[1] ?? 0;
   const a = e.phase === "release" ? 0.42 : e.phase === "sustain" ? 0.68 : 0.84;
   return UE(a * (0.48 + n * 0.34 + r * 0.18));
 }
 
-function eWe(e) {
+function eWe(/** @type {import('../ts/forge/carrierBinding').MeasuredAtom} */ e) {
   const t = $Ve(e);
   return {
     atomId: e.id,
@@ -541,34 +545,35 @@ function eWe(e) {
   };
 }
 
-function tWe(e) {
+function tWe(/** @type {import('../ts/forge/carrierBinding').AtomMeasurements} */ e) {
   return e.atoms.map(eWe);
 }
 
+/** Finds a frame by its atom. @template {{ atomId: string }} Frame @param {readonly Frame[] | undefined} e */
 function bA(e) {
-  const t = new Map();
+  const /** @type {Map<string, Frame>} */ t = new Map();
   for (const n of e ?? []) t.set(n.atomId, n);
   return t;
 }
 
-function nWe(e, t) {
+function nWe(/** @type {import('../ts/forge/donorTimbreAtlas').OrderedFrame | undefined} */ e, /** @type {import('../ts/forge/donorTimbreAtlas').ResonanceFrame | undefined} */ t) {
   const n = e ? e.orderedness * (0.68 + (1 - e.inharmonicSpread) * 0.32) : 0;
   const r = t ? t.resonanceStrength * (0.3 + t.resonanceSharpness * 0.35) : 0;
   return UE(n * 0.74 + r * 0.26);
 }
 
-function rWe(e, t, n) {
+function rWe(/** @type {import('../ts/forge/donorTimbreAtlas').TransientFrame | undefined} */ e, /** @type {import('../ts/forge/donorTimbreAtlas').OrderedFrame | undefined} */ t, /** @type {import('../ts/forge/donorTimbreAtlas').ResidualFrame | undefined} */ n) {
   const r = e ? e.transientStrength * (0.36 + e.onsetSharpness * 0.34 + (1 - e.onsetSpread) * 0.3) : 0;
   const a = t ? t.orderedness * 0.32 : 0;
   const o = n ? n.residualFlatness * 0.18 : 0;
   return UE(r * 0.62 + a * 0.38 - o * 0.22);
 }
 
-function aWe(e) {
+function aWe(/** @type {import('../ts/forge/donorTimbreAtlas').ResonanceFrame | undefined} */ e) {
   return e ? UE(e.resonanceStrength * (0.45 + e.resonanceSharpness * 0.55)) : 0;
 }
 
-function oWe(e, t) {
+function oWe(/** @type {import('../ts/forge/donorTimbreAtlas').TransientFrame | undefined} */ e, /** @type {import('../ts/forge/donorTimbreAtlas').ResidualFrame | undefined} */ t) {
   const n = e ? e.transientStrength * (0.42 + e.onsetSharpness * 0.28 + e.decayTightness * 0.3) : 0;
   const r = t ? t.residualStrength * (0.18 + (1 - t.residualFlatness) * 0.24) : 0;
   return UE(n * 0.78 + r * 0.22);
@@ -582,7 +587,7 @@ function sWe(e, t, n) {
   return UE(n * 0.55 + t * 0.3 + e * 0.15);
 }
 
-function lWe(e) {
+function lWe(/** @type {import('../ts/forge/carrierBinding').AtomMeasurements} */ e) {
   const t = bA(e.orderedFrames);
   const n = bA(e.resonanceFrames);
   const r = bA(e.residualFrames);
@@ -614,7 +619,7 @@ function lWe(e) {
   });
 }
 
-function cWe(e) {
+function cWe(/** @type {import('../ts/forge/donorTimbreAtlas').LeakAuditFrame[]} */ e) {
   if (!e.length) {
     return {
       frameCount: 0,
@@ -638,7 +643,7 @@ function cWe(e) {
   };
 }
 
-function uWe(e, t) {
+function uWe(/** @type {import('../ts/forge/donorTimbreAtlas').OrderedFrame[]} */ e, /** @type {any[]} */ t) {
   if (!e.length && !t.length) {
     return { frameCount: 0, cellCount: 0, meanOrderedness: 0, strongOrderedRatio: 0, meanInharmonicSpread: 0 };
   }
@@ -655,7 +660,7 @@ function uWe(e, t) {
   };
 }
 
-function dWe(e, t) {
+function dWe(/** @type {import('../ts/forge/donorTimbreAtlas').ResonanceFrame[]} */ e, /** @type {any[]} */ t) {
   if (!e.length && !t.length) {
     return {
       frameCount: 0,
@@ -678,7 +683,7 @@ function dWe(e, t) {
   };
 }
 
-function mWe(e, t) {
+function mWe(/** @type {import('../ts/forge/donorTimbreAtlas').ResidualFrame[]} */ e, /** @type {any[]} */ t) {
   if (!e.length && !t.length) {
     return {
       frameCount: 0,
@@ -711,7 +716,7 @@ function mWe(e, t) {
   };
 }
 
-function pWe(e, t) {
+function pWe(/** @type {import('../ts/forge/donorTimbreAtlas').TransientFrame[]} */ e, /** @type {any[]} */ t) {
   if (!e.length && !t.length) {
     return {
       frameCount: 0,
@@ -758,7 +763,7 @@ function fWe(e) {
 }
 
 /** Extracts `r` coarse spectral residual bands excluding the anchor peak ±`n` bins. */
-function yWe(e, t, n, r) {
+function yWe(/** @type {Float32Array} */ e, t, n, r) {
   const a = new Float32Array(r);
   const o = Math.max(1, Math.floor(e.length / r));
   for (let i = 0; i < r; i += 1) {
@@ -777,7 +782,7 @@ function yWe(e, t, n, r) {
 }
 
 /** Slices a peak-centered relative spectral window of radius `n` bins (`2n + 1` samples). */
-function SWe(e, t, n) {
+function SWe(/** @type {Float32Array} */ e, t, n) {
   const r = n * 2 + 1;
   const a = new Float32Array(r);
   for (let o = 0; o < r; o += 1) {
@@ -788,7 +793,7 @@ function SWe(e, t, n) {
   return eD(a);
 }
 
-function vWe(e, t, n, r) {
+function vWe(e, /** @type {Float32Array} */ t, n, /** @type {Float32Array} */ r) {
   let a = 0;
   for (let s = 0; s < t.length; s += 1) a += t[s] ?? 0;
   a /= Math.max(1, t.length);
@@ -799,7 +804,7 @@ function vWe(e, t, n, r) {
 }
 
 /** Builds the complete donor timbre tensor and runs all 5 descriptor & leak-audit passes. */
-function AWe(e, t, n) {
+function AWe(e, /** @type {import('../ts/forge/carrierBinding').DonorAnchor[]} */ t, n) {
   const r = { ...hWe };
   const a = fWe(e);
   const { width: o, height: i, data: s, transientEnvelope: l } = a;
@@ -871,7 +876,7 @@ function AWe(e, t, n) {
   };
 }
 
-function xWe(e, t) {
+function xWe(/** @type {import('../ts/forge/carrierBinding').DonorAnchor[]} */ e, /** @type {ReturnType<typeof AWe>} */ t) {
   const n = e.length;
   const r = t.atoms.length;
   const a = new Map();
@@ -925,7 +930,7 @@ function xWe(e, t) {
   };
 }
 
-function MWe(e) {
+function MWe(/** @type {import('../ts/forge/donorTimbreAtlas').DonorTimbreAtlas} */ e) {
   const t = e.cells.length;
   const n = { low: 0, mid: 0, high: 0 };
   const r = { attack: 0, sustain: 0, release: 0 };
@@ -1071,6 +1076,7 @@ function CWe(e) {
   return { bindingPreview: t, bindingSummary: sK(e.skeleton, t) };
 }
 
+/** @param {Xen.Props<'spectralData' | 'carrierIntegralSelection' | 'carrierIntegralSynthLab'>} e */
 function kWe(e) {
   const t = wWe(e.current);
   const n = DU({
@@ -1212,7 +1218,7 @@ function PWe(e) {
  * Orchestrates the asynchronous Carrier/Donor V2 embodiment build pipeline with
  * generation fencing (`extractionGeneration.current`) to cancel superseded runs cleanly.
  */
-async function IWe(e) {
+async function IWe(/** @type {Xen.Props<'spectralData' | 'materialExport'>} */ e) {
   const t = ++e.extractionGeneration.current;
   e.stopDonorAudition();
   e.clearLocalValidationState();
@@ -1389,6 +1395,7 @@ function az(e, t) {
 
 /* rP hoisted to src/rooms/01_lab_sub_labs.js for shared scope */
 
+/** @param {Xen.Props<'sourceAsset' | 'materialExport' | 'spectralData' | 'waveformMix' | 'carrierIntegralSelection' | 'carrierIntegralSynthLab'>} e */
 function EWe(e) {
   const t = () =>
     e.donorReady || (e.embodimentField?.builtFromSignature?.startsWith("carrier-donor-v2:") ?? !1);
@@ -1572,15 +1579,15 @@ function EWe(e) {
  * 6. Forge Canvas Keyboard Shortcut Binding (`FWe`) & Buffer Clone (`LWe`)
  * ========================================================================== */
 
-function FWe(e, t, n = "legacy", r = "classic") {
+function FWe(e, /** @type {Xen.MaterialExport} */ t, n = "legacy", r = "classic") {
   const __forgeShown = P.useContext(__ForgeWorkspaceVisibility);
   P.useEffect(() => {
     /* FORGE-SLEEP-01: parked Spectral Forge owns no key (letters, Space = play, Ctrl+Z/Y). */
     if (!e || !__forgeShown) return;
 
-    const key = (event) => {
+    const key = (/** @type {Xen.KeyInput} */ event) => {
       const state = pe.getState();
-      const target = event.target;
+      const /** @type {HTMLElement} */ target = event.target;
       const inTextOrDialog = !!(
         target?.isContentEditable ||
         ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName) ||

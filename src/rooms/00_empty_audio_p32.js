@@ -3,7 +3,7 @@
  * A single existing Import Audio input handles both the rack button and mirrored cue.
  */
 function __XenForgeNoAudioP32({onImport,disabled=false,controls,controlsPortalTarget=null,waveFirst=false}){
- const h=P.createElement,mirror=P.useRef(null),[connect,setConnect]=P.useState(null);
+ const h=P.createElement,mirror=P.useRef(/** @type {SVGSVGElement | null} */ (null)),[connect,setConnect]=P.useState(null);
  P.useEffect(()=>{
   let active=true,frame=0;
   const update=()=>{
@@ -13,7 +13,7 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls,controlsPortalTa
    const down=mirror.current;
    if(!up||!down){setConnect(null);return;}
    const a=up.getBoundingClientRect(),b=down.getBoundingClientRect();
-   const inView=r=>r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight;
+   const inView=(/** @type {DOMRect} */ r)=>r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight;
    if(!inView(a)||!inView(b)||a.top>b.bottom){setConnect(null);return;}
    // Source has a downward triangle; destination an upward mirror triangle.
    const source=[[a.left+a.width*.045,a.top+a.height*.087],
@@ -43,7 +43,7 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls,controlsPortalTa
  // P34: turn the A of the original animated NO SIGNAL into the import cue.
  // Use the actual existing donor text-mask runs to place the glyph substitute;
  // no font guesswork or secondary waveform renderer.
- const substituteA=(mask,canvas)=>{
+ const substituteA=(mask,/** @type {HTMLElement} */ canvas)=>{
   const groups=[];let start=-1;
   for(let x=0;x<mask.width;x++){
    if(mask.ink[x]&&start<0)start=x;
@@ -89,12 +89,12 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls,controlsPortalTa
    {peak:'#5fe3f7',core:'#d7fbff',body:'rgba(34,211,238,.24)',bodyEdge:'rgba(34,211,238,.08)',noise:'rgba(94,215,240,.42)'},
    {peak:'#bda6ff',core:'#efe9ff',body:'rgba(167,139,250,.24)',bodyEdge:'rgba(167,139,250,.08)',noise:'rgba(181,160,255,.4)'}
   ];
-  const cache=[null,null],surfaces=[null,null];
+  const /** @type {any[]} */ cache=[null,null],/** @type {any[]} */ surfaces=[null,null];
   let visible=true,dirty=true;
   const measure=()=>{
    dirty=false;
    for(let i=0;i<2;i++){
-    const el=visualCanvas[i].current;if(!el)continue;
+    const /** @type {HTMLCanvasElement} */ el=visualCanvas[i].current;if(!el)continue;
     const box=el.getBoundingClientRect();
     if(box.width<2||box.height<2){
      surfaces[i]=null;sizes[i]='';cache[i]=null;
@@ -149,7 +149,7 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls,controlsPortalTa
  // Inert disables keyboard/pointer focus and prevents any first-contact side effects.
  /* NOAUDIO-NAV-01: the rack is no longer inert as a whole: UP and UPPER only scroll and work without audio. Every OTHER control is made inert one by one (no focus, no click, no first-contact side effect),
     also when the owner re-renders it, and keeps its normal look (see 040 css) instead of looking disabled. */
- const inactiveRef=P.useRef(null);
+ const inactiveRef=P.useRef(/** @type {HTMLDivElement | null} */ (null));
  P.useEffect(()=>{
   const root=inactiveRef.current;if(!root)return;
   const keep='.xen-forge-upper-triangle,.xen-forge-up-triangle';
