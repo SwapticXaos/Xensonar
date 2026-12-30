@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="de">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>XenSonar · Welche Beziehung bleibt?</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #eee8f5;
+      background: #07080c;
+      font:
+        15px/1.53 system-ui,
+        sans-serif;
+      color-scheme: dark;
+    }
+    main {
+      width: min(1040px, 94%);
+      margin: 4vh auto 60px;
+    }
+    header,
+    .row,
+    .foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      border-bottom: 1px solid #392e43;
+      padding-bottom: 15px;
+    }
+    strong {
+      font: bold 22px Georgia;
+      letter-spacing: 4px;
+      color: #edcfff;
+    }
+    small,
+    legend,
+    output,
+    header span,
+    .foot {
+      font:
+        12px/1.6 ui-monospace,
+        monospace;
+      letter-spacing: 1px;
+      color: #c5b4ce;
+    }
+    h1 {
+      font:
+        normal clamp(27px, 4vw, 43px) Georgia,
+        serif;
+      margin: 26px 0 6px;
+    }
+    p {
+      margin: 8px 0 18px;
+      color: #ccc3d4;
+    }
+    b {
+      color: #fff;
+      font-weight: 600;
+    }
+    section {
+      display: grid;
+      grid-template-columns: 245px 1fr;
+      border: 1px solid #463656;
+      background: #0d0b12;
+      border-radius: 9px;
+      overflow: hidden;
+    }
+    aside {
+      padding: 18px 15px;
+      border-right: 1px solid #392d46;
+      background: #111018;
+    }
+    article {
+      min-width: 0;
+    }
+    fieldset {
+      border: 0;
+      margin: 0 0 18px;
+      padding: 0;
+      min-width: 0;
+    }
+    legend {
+      padding: 0 0 6px;
+      color: #8ddad4;
+      text-transform: uppercase;
+    }
+    button,
+    select {
+      cursor: pointer;
+      background: #18151e;
+      color: #efeaf3;
+      border: 1px solid #514660;
+      padding: 10px;
+      border-radius: 5px;
+      font: inherit;
+      font-size: 14px;
+    }
+    button:hover,
+    select:hover {
+      border-color: #d6a8f3;
+    }
+    button[aria-pressed='true'],
+    button.on {
+      color: #f2dfff;
+      background: #372546;
+      border-color: #cf91ed;
+    }
+    select,
+    input {
+      width: 100%;
+      accent-color: #e1b4f7;
+    }
+    aside div:not(.row) {
+      display: flex;
+    }
+    aside button {
+      flex: 1;
+    }
+    #plot {
+      width: 100%;
+      display: block;
+      background: radial-gradient(ellipse at center, #20192d, #0c0a10);
+    }
+    #detail {
+      padding: 12px 19px;
+      border-top: 1px solid #392d46;
+      font-size: 14px;
+      min-height: 74px;
+      color: #decdea;
+    }
+    #detail span {
+      color: #ffcb86;
+    }
+    .foot {
+      padding: 13px 18px;
+      border-bottom: 1px solid #392d46;
+    }
+    #status {
+      color: #ffc884;
+    }
+    .listen {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 17px 0 14px;
+    }
+    .listen button {
+      padding: 16px;
+      text-align: left;
+      line-height: 1.55;
+    }
+    .listen b {
+      display: block;
+      color: #a6e9e1;
+      font:
+        16px ui-monospace,
+        monospace;
+      margin-bottom: 8px;
+    }
+    #all {
+      background: #e5c4ff;
+      color: #24172a;
+      font-weight: 600;
+    }
+    summary {
+      cursor: pointer;
+      color: #bbb0c5;
+    }
+    details {
+      margin-top: 22px;
+      border-top: 1px solid #372941;
+      padding-top: 16px;
+      font-size: 14px;
+    }
+    @media (max-width: 740px) {
+      section {
+        display: flex;
+        flex-direction: column;
+      }
+      aside {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 13px;
+        padding: 12px;
+      }
+      fieldset {
+        margin: 0;
+      }
+      .listen {
+        grid-template-columns: 1fr;
+      }
+      .listen button {
+        padding: 10px;
+      }
+      .listen b {
+        display: inline;
+        margin-right: 8px;
+      }
+      button,
+      select,
+      legend {
+        font-size: 12px;
+        padding: 6px;
+      }
+      .foot {
+        font-size: 10px;
+      }
+      #detail {
+        font-size: 13px;
+      }
+    }
+  </style>
+  <main>
+    <header><strong>XENSONAR</strong><span>RAUM I &nbsp;/&nbsp; HÖRSTUDIE &nbsp; 03</span></header>
+    <h1>Was bleibt von einer Geste?</h1>
+    <p>
+      Zwei Töne, drei Arten des Ausschwingens. Der gestrichelte Weg zeigt, wohin die Geste führen könnte.
+      <b>Der dritte Anschlag bleibt aus.</b>
+    </p>
+    <section>
+      <aside>
+        <fieldset>
+          <legend>Stimmung</legend>
+          <select aria-label="Stimmung" id="scale"></select>
+        </fieldset>
+        <fieldset>
+          <legend>Annäherung</legend>
+          <div><button id="up">Aufwärts</button><button id="down">Abwärts</button></div>
+        </fieldset>
+        <fieldset>
+          <legend>Erhalten</legend>
+          <div><button id="steps">Stufen</button><button id="ratio">Verhältnis</button></div>
+        </fieldset>
+        <fieldset>
+          <legend>Letzter Ton</legend>
+          <select aria-label="Letzter Ton" id="anchor">
+            <option value="-1">Unter der Root</option>
+            <option value="0">Auf der Root</option>
+            <option value="1">Über der Root</option>
+          </select>
+        </fieldset>
+        <div class="row">
+          <label for="depth">Tiefe</label><output id="pct"></output
+          ><input type="range" min="0" max="100" value="85" id="depth" />
+        </div>
+      </aside>
+      <article>
+        <div class="foot">
+          <span>KEYBOARD &nbsp; / &nbsp; RESONANCE</span><span id="status" role="status">Bereit</span>
+        </div>
+        <svg
+          id="plot"
+          viewBox="0 0 680 270"
+          role="img"
+          aria-label="Gespielte Tonhöhen und erwartetes Ziel"
+        ></svg>
+        <div id="detail"></div>
+      </article>
+    </section>
+    <div class="listen">
+      <button id="dry"><b>▶ A · Original</b>Beide Töne klingen frei aus.</button>
+      <button id="shade">
+        <b>▶ B · Farbe</b>Teiltöne, die zum Ziel passen, bleiben länger hörbar als die übrigen.
+      </button>
+      <button id="move">
+        <b>▶ C · Mitschwingen</b>Ein Teil der Schwingung geht in den Zielresonator über.
+      </button>
+    </div>
+    <div class="row">
+      <div><button id="all">A · B · C hören</button> <button id="stop">■ Stopp</button></div>
+      <small>Gemeinsame Verstärkung · 2,4 s je Beispiel</small>
+    </div>
+    <details>
+      <summary>Woher kommt das Ziel und was prüft dieser Versuch?</summary>
+      <p>
+        Eine vorgegebene Figur bewegt sich zwei offene Stufen zur Mitte und dann drei in derselben Richtung
+        weiter. Das Referenzraster ist 31 EDO Harmonic Minor mit der Mitte auf 220 Hz. Im Versuch
+        verschiebst du die Figur. „Stufen“ zählt im neuen Raster vom letzten gespielten Ton aus weiter.
+        „Verhältnis“ behält das Frequenzverhältnis des letzten Schritts der Referenz bei. Dadurch kann das
+        Ziel zwischen den Linien liegen. Bei „Auf der Root“ und der Referenzstimmung fallen beide Varianten
+        zusammen.
+      </p>
+      <p>
+        Die Grafik zeigt sieben Stufen aus einem fortlaufenden Raster. Die türkisfarbene Linie ist der
+        letzte gespielte Ton. Die goldene Raute ist eine Hypothese. Bei B entsteht keine neue Grundfrequenz.
+        Bei C kann sie hörbar werden. Vergleiche bei gleicher Tiefe auch die Gegenrichtung. Unterschiedliche
+        Lautheit kann den Eindruck beeinflussen.
+      </p>
+      <p>
+        Eigenständiger Entwurf für Room I mit dem Resonatormodell aus Afferent. Die Beispiele sind fest
+        vorgegeben. Hier wird weder gelernt noch die aktive Session ausgelesen. Das Raster ist eine lokale
+        Auswahl, keine Verbindung zur Desktop-App.
+      </p>
+    </details>
+  </main>
+  <!--script-->
+</html>

@@ -101,7 +101,7 @@ export class Body {
   panL = new Float64Array(lanes);
   panR = new Float64Array(lanes);
   load = new Float64Array(cells);
-  constructor(p: Params, sr: number) {
+  constructor(p: Params, sr: number, frequencies?: readonly number[]) {
     for (let j = 0; j < sites; j++)
       for (let m = 1; m <= modes; m++) this.phi[j * modes + m - 1] = shape(j, m);
     for (let a = 0; a < lanes; a++) {
@@ -109,7 +109,10 @@ export class Body {
       this.panL[a] = Math.sqrt(1 - pan);
       this.panR[a] = Math.sqrt(pan);
       for (let m = 1; m <= modes; m++) {
-        const f = p.hz * ratios[a] * m * Math.sqrt((1 + p.stiffness * m * m) / (1 + p.stiffness));
+        const f =
+          (frequencies?.[a] ?? p.hz * ratios[a]) *
+          m *
+          Math.sqrt((1 + p.stiffness * m * m) / (1 + p.stiffness));
         const w = (2 * Math.PI * f) / sr,
           k = a * modes + m - 1;
         const r = Math.exp((-Math.log(1000) * (1 + 0.083 * m * m)) / (p.decay * sr));

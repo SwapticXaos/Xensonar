@@ -20,3 +20,14 @@ const html = fs
 const file = process.argv[2] || path.join(__dirname, 'build', 'Afferent.html');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, html);
+
+const projection = bundle('projection-ui');
+fs.writeFileSync(
+  path.join(path.dirname(file), 'Afferent-Projection.html'),
+  fs
+    .readFileSync(path.join(__dirname, 'projection.html'), 'utf8')
+    .replace(
+      '<!--script-->',
+      () => '<script>' + projection.replace(/<\/script/gi, '<\\/script') + '</script>',
+    ),
+);

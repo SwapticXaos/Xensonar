@@ -3,7 +3,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const code = esbuild.buildSync({
   stdin: {
-    contents: "export * from './model'; export * from './memory'; export * from './experiment'",
+    contents:
+      "export * from './model'; export * from './memory'; export * from './experiment'; export * from './projection'",
     resolveDir: __dirname,
   },
   platform: 'node',

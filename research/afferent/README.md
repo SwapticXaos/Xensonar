@@ -1,5 +1,7 @@
 # Afferent · Xensonar Research 02
 
+[Einbindung in den Live Room und interaktive Hörstudie](LIVE_ROOM.md) · Entwurf für Room I und Nodal Center.
+
 **Kann ein Klangkörper die zeitliche Gestalt seiner eigenen Anregung mitbestimmen?** Afferent ist ein spielbarer TypeScript-Versuch auf dem Kollaborationsbranch. Er läuft separat vom Wave Editor. Das frühere A→A′-Experiment stellte die Frage nach der Übertragbarkeit einer Beziehung. Hier wird die Beziehung zwischen Bewegung, Kontaktort und Klang in einem geschlossenen Kreis erzeugt. Die Signalkette ist neu.
 
 ## Versuch 04 · Gabelung und Vorresonanz
