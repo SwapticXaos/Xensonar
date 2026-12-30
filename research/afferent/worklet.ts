@@ -1,0 +1,30 @@
+import { Instrument, type Params, type Touch } from './model';
+declare const sampleRate: number;
+declare class AudioWorkletProcessor {
+  port: MessagePort;
+}
+declare function registerProcessor(name: string, c: typeof AudioWorkletProcessor): void;
+class Live extends AudioWorkletProcessor {
+  instrument?: Instrument;
+  closed = false;
+  constructor() {
+    super();
+    this.port.onmessage = ({ data }: { data: Params | Touch | null }) => {
+      if (!data) {
+        this.instrument = undefined;
+        this.closed = true;
+      } else if ('cell' in data) this.instrument?.field.touch(data.cell, data.force);
+      else this.instrument = new Instrument(data, sampleRate, 'network', []);
+    };
+  }
+  process(_: unknown, out: Float32Array[][]) {
+    const inst = this.instrument;
+    if (!inst) return !this.closed;
+    inst.run(out[0][0], out[0][1], () =>
+      this.port.postMessage({ left: inst.field.left, fire: inst.field.fire, total: inst.field.total }),
+    );
+    for (const x of out[0]) for (let i = 0; i < x.length; i++) x[i] = 0.64 * Math.tanh(x[i]);
+    return true;
+  }
+}
+registerProcessor('afferent', Live);

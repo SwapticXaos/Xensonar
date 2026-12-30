@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="de">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>Afferent · Xensonar Forschung</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      color-scheme: dark;
+      --base: #10161c;
+      --panel: #172129;
+      --edge: #32414a;
+      --sub: #a7bac3;
+      --glow: #8df2d0;
+      --amber: #ffbd78;
+    }
+    body {
+      margin: 0;
+      color: #e8f4f4;
+      background: radial-gradient(ellipse at 30% 2%, #20323b75, transparent 58%), var(--base);
+      font:
+        15px/1.45 system-ui,
+        sans-serif;
+    }
+    main {
+      width: min(1240px, 94%);
+      margin: 0 auto 40px;
+    }
+    nav,
+    header,
+    .row,
+    .between,
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .between,
+    nav,
+    header {
+      justify-content: space-between;
+    }
+    nav {
+      padding: 21px 0;
+      border-bottom: 1px solid var(--edge);
+      color: var(--sub);
+    }
+    nav b {
+      color: var(--glow);
+      font-size: 15px;
+      letter-spacing: 0.18em;
+    }
+    code,
+    nav,
+    .kicker,
+    output,
+    .small {
+      font:
+        12px/1.5 ui-monospace,
+        monospace;
+      letter-spacing: 0.025em;
+    }
+    .kicker {
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--sub);
+    }
+    header {
+      padding: 22px 0;
+    }
+    h1 {
+      font-size: clamp(34px, 4vw, 55px);
+      letter-spacing: -0.06em;
+      line-height: 1.12;
+      margin: 0 0 5px;
+      font-weight: 580;
+    }
+    h2 {
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      margin: 0;
+    }
+    p {
+      margin: 0;
+      color: var(--sub);
+    }
+    button,
+    select,
+    .file {
+      border: 1px solid #435561;
+      border-radius: 7px;
+      cursor: pointer;
+      background: #202e38;
+      color: inherit;
+      padding: 9px 13px;
+      font: 500 14px/1.25 system-ui;
+      transition: background 0.15s;
+    }
+    button:hover,
+    select:hover,
+    .file:hover {
+      background: #334653;
+    }
+    button:disabled {
+      opacity: 0.42;
+      cursor: default;
+    }
+    button[aria-pressed='true'],
+    .on {
+      color: var(--glow);
+      border-color: #67b9a2;
+      background: #203e3b;
+    }
+    #play {
+      background: var(--glow);
+      color: #132723;
+      font-weight: 700;
+      border-color: transparent;
+      min-width: 118px;
+    }
+    button:focus-visible,
+    canvas:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 3px;
+    }
+    #presets {
+      gap: 6px;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 309px;
+      gap: 16px;
+    }
+    section,
+    aside,
+    details {
+      border: 1px solid var(--edge);
+      background: var(--panel);
+      border-radius: 14px;
+      min-width: 0;
+    }
+    section {
+      overflow: hidden;
+    }
+    .bar,
+    .foot {
+      padding: 16px 19px;
+    }
+    #surface {
+      display: block;
+      width: 100%;
+      height: clamp(306px, 38vh, 450px);
+      touch-action: none;
+      cursor: crosshair;
+      background: #0d1921;
+    }
+    .foot {
+      border-top: 1px solid var(--edge);
+      font-size: 13px;
+      color: var(--sub);
+    }
+    .foot b {
+      color: var(--glow);
+      font-weight: 500;
+    }
+    aside {
+      padding: 17px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    input[type='range'] {
+      accent-color: var(--glow);
+      width: 100%;
+      height: 13px;
+      display: block;
+      margin: 6px 0 0;
+      cursor: pointer;
+    }
+    output {
+      color: var(--glow);
+      font-size: 13px;
+    }
+    label {
+      font-size: 14px;
+    }
+    #compare {
+      margin-top: 16px;
+      padding: 18px 20px;
+    }
+    #compare p {
+      font-size: 14px;
+      margin-top: 11px;
+      max-width: 84ch;
+    }
+    #compare h2 {
+      margin-bottom: 8px;
+    }
+    #meter {
+      width: 100%;
+      height: 42px;
+      display: block;
+    }
+    #status {
+      color: var(--amber);
+    }
+    #log {
+      color: var(--glow);
+    }
+    #source {
+      max-width: 280px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    details {
+      margin-top: 16px;
+      padding: 15px 20px;
+      background: none;
+      color: var(--sub);
+    }
+    details p {
+      margin: 10px 0;
+      max-width: 91ch;
+    }
+    summary {
+      cursor: pointer;
+      color: #dce7ea;
+    }
+    #upload {
+      display: none;
+    }
+    #controls {
+      flex: 1;
+      display: grid;
+      align-content: space-around;
+      gap: 14px;
+    }
+    @media (max-width: 910px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      #controls {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 24px;
+      }
+      #surface {
+        height: 310px;
+      }
+      #compare .actions {
+        margin-top: 10px;
+      }
+    }
+    @media (max-width: 580px) {
+      main {
+        width: 96%;
+      }
+      nav {
+        font-size: 10px;
+      }
+      .bar,
+      .foot,
+      #compare,
+      aside {
+        padding: 12px;
+      }
+      button,
+      select,
+      .file {
+        font-size: 13px;
+        padding: 9px;
+      }
+      #controls {
+        column-gap: 16px;
+      }
+      label,
+      output {
+        font-size: 12px;
+      }
+      #surface {
+        height: 290px;
+      }
+    }
+  </style>
+  <main>
+    <nav><b>⊹ XENSONAR</b><span>RESEARCH &nbsp; / &nbsp; 01 &nbsp; · &nbsp; DISTRIBUTED CONTROL</span></nav>
+    <header>
+      <div>
+        <h1>Afferent</h1>
+        <p>Ein Instrument aus wandernden Impulsen und schwingenden Körpern</p>
+      </div>
+      <div class="row" id="presets" aria-label="Versuche"></div>
+    </header>
+    <div class="layout">
+      <section>
+        <div class="bar between">
+          <div class="row">
+            <button id="play">▶ Abspielen</button><button id="stop" aria-label="Stopp">■</button
+            ><button id="capture">● Einspielen</button>
+          </div>
+          <div class="row">
+            <span id="source" class="small"></span><button id="load">↑ Audio</button
+            ><input id="upload" type="file" accept="audio/*" />
+          </div>
+        </div>
+        <canvas
+          id="surface"
+          tabindex="0"
+          aria-label="Spielfeld, acht Saiten mit je dreizehn Orten. Anschlagen per Klick oder mit Tasten 1 bis 8."
+        ></canvas>
+        <canvas id="meter" aria-label="Stereo-Pegelverlauf und Abspielposition"></canvas>
+        <div class="foot between">
+          <span>Klicken oder streichen · Tasten <b>1–8</b> · <b>↑ ↓</b> Kontaktort</span
+          ><span class="small" id="status" role="status">Bereit</span>
+        </div>
+      </section>
+      <aside>
+        <div class="between">
+          <h2>Instrument</h2>
+          <button id="reset">Reset</button>
+        </div>
+        <div id="controls"></div>
+      </aside>
+    </div>
+    <section id="compare">
+      <div class="between">
+        <div>
+          <h2>Hörversuch</h2>
+          <div class="row">
+            <select id="control" aria-label="Gegenprobe">
+              <option value="shuffle">Kontaktorte vertauscht</option>
+              <option value="isolate">Verbindung getrennt</option>
+              <option value="direct">Nur direkte Reize</option>
+              <option value="open">Ohne Rückmeldung</option>
+              <option value="fixed">Feste Zuordnung</option></select
+            ><button id="blind">ABX starten</button>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="a" aria-pressed="true">Netz</button><button id="b">Gegenprobe</button
+          ><button id="save">↓ WAV</button>
+        </div>
+      </div>
+      <div class="row" id="trial" style="display: none; margin-top: 12px">
+        <button id="x">▶ X</button><button id="sameA">X = A</button><button id="sameB">X = B</button
+        ><span id="score" class="small"></span>
+      </div>
+      <p id="why"></p>
+      <div id="log" class="small"></div>
+    </section>
+    <details>
+      <summary>Prinzip, Spielweise und Grenzen</summary>
+      <p>
+        Eine Berührung kann eine ganze Bahn aktivieren. Der helle Punkt zeigt eine Auslösung, die dunkleren
+        Ringe die Erholung. Die Kurven verbinden diskrete Orte. Ihre Höhe zeigt Aktivität, keine gemessene
+        Auslenkung. Der Ort bestimmt über die Modenform, welche Teiltöne einer Saite anspringen. Die lokale
+        Schwingungsenergie kann weitere Auslösungen hemmen.
+      </p>
+      <p>
+        Versuch mit „Ein Impuls“ und 7 Schritten Erholung. Eine Welle kann die Runde schließen. Mit 8
+        Schritten erlischt sie. Bei nur einem Schritt kann jeder Kontakt den vorigen sofort wieder anregen.
+        Verringere die Kopplung oder erhöhe die Rückmeldung, um das Verhalten zu ändern. „Einspielen“
+        speichert acht Sekunden Berührungen. Die Regler gelten für den gesamten Durchgang. „Audio“ liest den
+        Anfang einer lokalen Datei als Steuerung. Es wird keine Tonspur beigemischt.
+      </p>
+      <p>
+        „ABX starten“ ordnet die Versionen verdeckt A und B zu. In jedem der acht Versuche entspricht X per
+        Zufall einer der beiden Versionen. Höre A, B und X an und entscheide dann. Änderungen am Versuch
+        oder Live-Spiel beenden die Serie. Die Reihenfolge und Trefferzahl werden erst am Schluss gezeigt.
+        Die Wiedergaben sind auf gleichen Stereo-RMS abgeglichen. Der Live-Modus hat einen eigenen
+        Pegelschutz. Eine einzelne Hörprobe belegt keine Präferenz.
+      </p>
+      <p>
+        Vorbild sind lokale Bewegungsprogramme beim Oktopus (Sumbre et al., 2001). Die Erregungsregeln sind
+        von Greenberg und Hastings (1978) angeregt. Geometrie, Schwellen, Schwingungsmodell und Zeitmaßstab
+        sind Entwurfsentscheidungen. Die Schaltung ist kein anatomisches Modell. Literaturangaben in diesem
+        Prototyp sind noch nicht am Original geprüft.
+      </p>
+    </details>
+  </main>
+  <!--app-->
+</html>

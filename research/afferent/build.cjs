@@ -1,0 +1,22 @@
+const fs = require('node:fs'),
+  path = require('node:path');
+const esbuild = require('../../tools/slim/node_modules/esbuild');
+const bundle = (file, define = {}) =>
+  esbuild.buildSync({
+    entryPoints: [path.join(__dirname, file + '.ts')],
+    bundle: true,
+    format: 'iife',
+    target: 'es2020',
+    write: false,
+    define,
+  }).outputFiles[0].text;
+const script = bundle('app', {
+  WORKLET: JSON.stringify(bundle('worklet')),
+  WORKER: JSON.stringify(bundle('worker')),
+});
+const html = fs
+  .readFileSync(path.join(__dirname, 'instrument.html'), 'utf8')
+  .replace('<!--app-->', () => '<script>' + script.replace(/<\/script/gi, '<\\/script') + '</script>');
+const file = process.argv[2] || path.join(__dirname, 'build', 'Afferent.html');
+fs.mkdirSync(path.dirname(file), { recursive: true });
+fs.writeFileSync(file, html);
