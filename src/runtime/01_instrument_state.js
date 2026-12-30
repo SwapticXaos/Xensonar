@@ -173,6 +173,7 @@ const EY = (/** @type {Record<string, any>} */ { getAudioNow: e, shouldRun: t, t
   DY = () => {
     ((rl.issued = 0), (rl.skipped = 0), (rl.refreshed = 0));
   };
+/** Was the same asked of it a moment ago? @param {import('../ts/live/masterGraph').ParamRequest | undefined} e @param {string} t @param {number} n @param {number} r @param {number} a */
 function uF(e, t, n, r, a) {
   return TY() || !e || e.kind !== t || e.value !== n || e.timeConstant !== r || !(a >= e.at)
     ? false
@@ -180,7 +181,8 @@ function uF(e, t, n, r, a) {
       ? true
       : ((rl.refreshed += 1), false);
 }
-function Io(/** @type {AudioParam} */ e, t, n, r, a = false) {
+/** @param {AudioParam} e @param {number} t target @param {number} n time @param {number} r time constant @param {boolean} [a] */
+function Io(e, t, n, r, a = false) {
   const o = a ? "target-cancel" : "target";
   return uF(_0.get(e), o, t, r, n)
     ? ((rl.skipped += 1), false)
@@ -190,7 +192,8 @@ function Io(/** @type {AudioParam} */ e, t, n, r, a = false) {
       (rl.issued += 1),
       true);
 }
-function wo(/** @type {AudioParam} */ e, t, n) {
+/** @param {AudioParam} e @param {number} t @param {number} n time */
+function wo(e, t, n) {
   const r = "assign";
   return uF(_0.get(e), r, t, 0, n)
     ? ((rl.skipped += 1), false)
@@ -215,21 +218,23 @@ const NY = ["drone", "particles", "waves", "myzel"],
   Vz = /* @__PURE__ */ new WeakMap(),
   Ap = (e, t) => !!e && !!t?.enabled && (t.send ?? 0) > 2e-3,
   Od = (e, t) => !!e && NY.some((n) => Ap(true, t[n])),
-  Xm = (/** @type {GainNode} */ e, t) => {
+  Xm = (/** @type {GainNode | null | undefined} */ e, /** @type {boolean} */ t) => {
     e && Vz.set(e, t);
   },
-  aw = (e) => !!e && Vz.get(e) !== false,
+  aw = (/** @type {AudioNode | null | undefined} */ e) => !!e && Vz.get(e) !== false,
   bP = /* @__PURE__ */ new WeakSet();
+/** Does it once until `Ym` is called. @param {object} e @param {() => void} t */
 function gd(e, t) {
   bP.has(e) || (t(), bP.add(e));
 }
-const Ym = (e) => {
+const Ym = (/** @type {object} */ e) => {
   bP.delete(e);
 };
+/** Closes all lanes. @param {Record<string, GainNode | null>} e @param {number} t */
 function g1(e, t) {
   for (const n of Object.values(e)) n && Io(n.gain, 0, t, 0.08);
 }
-function wb(e, t, n) {
+function wb(/** @type {GainNode} */ e, /** @type {number} */ t, /** @type {number} */ n) {
   Io(e.gain, t, n, 0.08);
 }
 const jn = (e) => clampNum(e, 0, 1),
@@ -300,7 +305,7 @@ const jn = (e) => clampNum(e, 0, 1),
     };
   },
   jY = (e = 1.6, t = 2048) => globalThis.__XenCurves.tanh(e, t, false),
-  Wz = (/** @type {BaseAudioContext} */ e, t, n = 2048) => {
+  Wz = (/** @type {BaseAudioContext} */ e, /** @type {AnalyserNode | null | undefined} */ t, n = 2048) => {
     const r = t ?? e.createAnalyser();
     return (
       (r.fftSize = n),
@@ -313,6 +318,7 @@ const jn = (e) => clampNum(e, 0, 1),
       }
     );
   },
+  /** @type {(e: import('../ts/live/masterGraph').ListeningProbe, t: number) => import('../ts/live/masterGraph').ListeningFrame} */
   qz = (e, t) => {
     (e.analyser.getByteFrequencyData(e.freqData), e.analyser.getByteTimeDomainData(e.timeData));
     let n = 0,
@@ -335,7 +341,7 @@ const jn = (e) => clampNum(e, 0, 1),
       d = 0,
       p = 0,
       f = 0;
-    const b = [],
+    const /** @type {import('../ts/live/masterGraph').SpectralPeak[]} */ b = [],
       g = e.analyser.context.sampleRate,
       y = e.analyser.fftSize;
     for (let I = 0; I < e.freqData.length; I += 1) {
@@ -383,6 +389,7 @@ const jn = (e) => clampNum(e, 0, 1),
       rootSpread: k.spread
     };
   },
+  /** @type {(e: import('../ts/live/masterGraph').ListeningFrame[], t: import('../ts/live/masterGraph').ListeningFrame, n: number) => import('../ts/live/masterGraph').ListeningFrame[]} */
   GY = (e, t, n) => {
     e.push(t);
     const r = t.time - n;
@@ -390,6 +397,7 @@ const jn = (e) => clampNum(e, 0, 1),
     for (; a < e.length - 1 && e[a].time < r;) a++;
     return (a && e.splice(0, a), e);
   },
+  /** @type {(e: import('../ts/live/masterGraph').ListeningFrame[], t: number) => import('../ts/live/masterGraph').ListeningMemory} */
   HY = (e, t) => {
     if (!e.length)
       return {
@@ -474,7 +482,7 @@ const jn = (e) => clampNum(e, 0, 1),
       windowSeconds: t
     };
   },
-  VY = (/** @type {BaseAudioContext} */ e, t) => {
+  VY = (/** @type {BaseAudioContext} */ e, /** @type {import('../ts/live/masterGraph').MemoryEchoOptions} */ t) => {
     const n = e.createGain(),
       r = e.createGain(),
       a = e.createGain(),
@@ -588,16 +596,16 @@ const jn = (e) => clampNum(e, 0, 1),
         input: n,
         output: r,
         probe: W,
-        setSendLevel(V) {
+        setSendLevel(/** @type {number} */ V) {
           n.gain.setTargetAtTime(clampNum(V, 0, 1.5), e.currentTime, 0.08);
         },
-        setWet(V) {
+        setWet(/** @type {number} */ V) {
           const U = clampNum(V, 0, 1);
           (g.gain.setTargetAtTime(U * 0.52, e.currentTime, 0.08),
             M.gain.setTargetAtTime(U * 0.38, e.currentTime, 0.08),
             k.gain.setTargetAtTime(U * 0.18, e.currentTime, 0.08));
         },
-        updateFromMemory(V, U = e.currentTime) {
+        updateFromMemory(/** @type {import('../ts/live/masterGraph').ListeningMemory} */ V, U = e.currentTime) {
           const H = clampNum(U - T, 0.05, 0.5);
           T = U;
           const q = qz(W, U),
@@ -764,6 +772,7 @@ const jn = (e) => clampNum(e, 0, 1),
       }
     );
   },
+  /** @type {import('../ts/live/masterGraph').MasterRole[]} */
   Qz = ["main", "drone", "rhythm", "space"],
   WY = {
     main: { low: 180, mid: 1400, high: 4800, midFreq: 1400 },
@@ -771,10 +780,11 @@ const jn = (e) => clampNum(e, 0, 1),
     rhythm: { low: 90, mid: 1900, high: 6200, midFreq: 1900 },
     space: { low: 260, mid: 2400, high: 5600, midFreq: 2400 }
   };
+/** @param {import('../ts/live/masterGraph').MasterRole} e */
 function qY(e) {
   return e !== "rhythm";
 }
-const QY = {
+const /** @type {Record<string, import('../ts/live/masterGraph').MasterRole>} */ QY = {
   collectiveMemory: "main",
   psychedelicSpiral: "space",
   transientDrive: "main",
@@ -782,10 +792,11 @@ const QY = {
   schwarmdeuter: "space",
   myzelPostFx: "space"
 };
+/** Bus an effect belongs to. @param {string} e */
 function UY(e) {
   return QY[e];
 }
-const KY = (/** @type {AnalyserNode} */ e, t) => {
+const KY = (/** @type {AnalyserNode} */ e, /** @type {import('../ts/live/masterGraph').MasterBuses['scratch']['main']} */ t) => {
     e.getFloatTimeDomainData(t);
     let n = 0,
       r = 0;
@@ -800,7 +811,7 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
       n = e.createGain(),
       r = e.createDynamicsCompressor();
     ((t.gain.value = 1), (n.gain.value = 1), n.connect(r));
-    const a = {
+    const a = /** @type {import('../ts/live/masterGraph').MasterBuses} */ (/** @type {any} */ ({
       eqParked: { main: true, drone: true, rhythm: true, space: true },
       eqParkTimer: 0,
       inputs: { main: null, drone: null, rhythm: null, space: null },
@@ -815,7 +826,7 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
       premaster: n,
       telemetry: { main: 0, drone: 0, rhythm: 0, space: 0, density: 0, trim: 0.92 },
       scratch: { main: null, drone: null, rhythm: null, space: null }
-    };
+    }));
     for (const o of Qz) {
       const i = e.createGain(),
         s = e.createGain(),
@@ -865,6 +876,7 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
       a
     );
   },
+  /** @type {(e: import('../ts/live/masterGraph').MasterBuses, park: boolean) => void} */
   __xenMasterEqPark = (e, park) => {
     /* LIVE-GF-05: the 3 EQ biquads per bus are identity at 0 dB. While Live Mastering is off the analyser feeds the
      role gain directly and the chain is cut at both ends (RBJ shelf/peak at 0 dB equals the input to float rounding), so the 12 biquads are not rendered. */
@@ -910,6 +922,7 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
     };
     e.eqParkTimer = setTimeout(attempt, 900);
   },
+  /** Mastering off. @type {(e: import('../ts/live/masterGraph').MasterBuses, t: number) => import('../ts/live/masterGraph').MasterBalance} */
   XY = (e, t) => {
     __xenMasterEqPark(e, true);
     for (const n of Qz)
@@ -928,9 +941,10 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
       e.telemetry
     );
   },
+  /** Mastering on: measures the roles and corrects them. @type {(e: import('../ts/live/masterGraph').MasterBuses, t: import('../ts/live/masterGraph').MasteringSettings, n: number) => import('../ts/live/masterGraph').MasterBalance} */
   YY = (e, t, n) => {
     __xenMasterEqPark(e, false);
-    const r = (G) => {
+    const r = (/** @type {import('../ts/live/masterGraph').MasterRole} */ G) => {
         const j = e.analyzers[G],
           N = e.scratch[G];
         return !j || !N ? 0 : KY(j, N).rms;
@@ -1006,7 +1020,9 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
       e.telemetry
     );
   },
+  /** @type {import('../ts/live/masterGraph').MyzelSource[]} */
   z0 = ["particles", "drone", "waves", "myzel", "forge"],
+  /** How much of each source goes to the effect. @type {Record<import('../ts/live/masterGraph').MyzelFocus, Record<import('../ts/live/masterGraph').MyzelSource, number>>} */
   M5 = {
     master: { particles: 0.78, drone: 0.78, waves: 0.72, myzel: 0.84, forge: 0.7 },
     particles: { particles: 1, drone: 0.18, waves: 0.34, myzel: 0.12, forge: 0.14 },
@@ -1021,6 +1037,7 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
     waves: "Wave Starter",
     forge: "Forge Material"
   },
+  /** @type {Record<import('../ts/live/masterGraph').MyzelSource, 'particlesSend' | 'droneSend' | 'wavesSend' | 'myzelSend' | 'forgeSend'>} */
   JY = {
     particles: "particlesSend",
     drone: "droneSend",
@@ -1028,6 +1045,7 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
     myzel: "myzelSend",
     forge: "forgeSend"
   },
+  /** @type {(e: import('../ts/live/masterGraph').MyzelFxSettings) => import('../ts/live/masterGraph').MyzelFxPlan} */
   ZY = (e) => {
     const t = e.enabled,
       n = clampNum(e.depth, 0, 1),
@@ -1129,9 +1147,11 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
       c
     );
   },
+  /** @type {WeakMap<import('../ts/live/masterGraph').MyzelFxNodes, BaseAudioContext>} */
   Kz = /* @__PURE__ */ new WeakMap(),
   $z = (e = 0.5) => globalThis.__XenCurves.tanh(1 + e * 10, 2048, true),
-  eJ = (/** @type {BaseAudioContext} */ e, t, preparedInputs = null) => {
+  /** @type {(e: BaseAudioContext, t: AudioNode, preparedInputs?: Record<import('../ts/live/masterGraph').MyzelSource, GainNode> | null) => import('../ts/live/masterGraph').MyzelFxNodes} */
+  eJ = (e, t, preparedInputs = null) => {
     const n = e.createGain(),
       r = e.createBiquadFilter(),
       a = e.createBiquadFilter(),
@@ -1171,7 +1191,7 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
       parked: false,
       inputs:
         preparedInputs ??
-        z0.reduce((b, g) => {
+        z0.reduce((/** @type {any} */ b, g) => {
           const y = e.createGain();
           return ((y.gain.value = 0), y.connect(n), (b[g] = y), b);
         }, {}),
@@ -1195,6 +1215,7 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
     if (preparedInputs) for (const input of Object.values(preparedInputs)) input.connect(n);
     return (Kz.set(f, e), f);
   },
+  /** Sends first. @type {Exclude<keyof import('../ts/live/masterGraph').MyzelFxPlan, 'curveAmount' | 'telemetry'>[]} */
   i2 = [
     "particlesSend",
     "droneSend",
@@ -1210,7 +1231,9 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
     "wetGain",
     "outputGain"
   ],
+  /** @type {WeakMap<import('../ts/live/masterGraph').MyzelFxNodes, import('../ts/live/masterGraph').MyzelFxWrites>} */
   yP = /* @__PURE__ */ new WeakMap(),
+  /** @type {(e: import('../ts/live/masterGraph').MyzelFxNodes, t: import('../ts/live/masterGraph').MyzelFxPlan, n: number) => import('../ts/live/masterGraph').MyzelFxTelemetry} */
   tJ = (e, t, n) => {
     let r = yP.get(e);
     (r ||
@@ -1249,7 +1272,9 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
     }
     return ((e.telemetry = t.telemetry), t.telemetry);
   },
+  /** @type {WeakSet<import('../ts/live/masterGraph').MyzelFxNodes>} */
   SP = /* @__PURE__ */ new WeakSet(),
+  /** Myzel Post-FX off. @type {(e: import('../ts/live/masterGraph').MyzelFxNodes, t: number) => import('../ts/live/masterGraph').MyzelFxTelemetry} */
   nJ = (e, t) => {
     __xenParkMyzelPostFx(e, t);
     if (SP.has(e)) return e.telemetry;
@@ -1269,6 +1294,7 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
       e.telemetry
     );
   },
+  /** @type {(e: import('../ts/live/masterGraph').MyzelFxNodes, t: import('../ts/live/masterGraph').MyzelFxSettings, n: number) => import('../ts/live/masterGraph').MyzelFxTelemetry} */
   rJ = (e, t, n) => (__xenWakeMyzelPostFx(e), SP.delete(e), tJ(e, ZY(t), n)),
   ow = (e = 2.4, t = 0.12) => {
     const r = new Float32Array(8192),
@@ -1439,7 +1465,8 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
         ((e.driveShaper.curve = ow(f, b)), (e.curveAmount = f), (e.curveAsymmetry = b)));
     cache.ready = true;
   },
-  iJ = (/** @type {BaseAudioContext} */ e, t) => {
+  /** @type {(e: BaseAudioContext, t: AudioNode) => import('../ts/live/masterGraph').TransientDriveNodes} */
+  iJ = (e, t) => {
     const n = e.createGain(),
       r = e.createGain(),
       a = e.createBiquadFilter(),
@@ -1492,9 +1519,11 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
     );
   },
   vP = /* @__PURE__ */ new WeakSet(),
+  /** @type {(e: import('../ts/live/masterGraph').TransientDriveNodes, t: number) => void} */
   Xz = (e, t) => {
     vP.has(e) || (Io(e.outputGain.gain, 0, t, 0.04), vP.add(e));
   },
+  /** @type {(e: import('../ts/live/masterGraph').TransientDriveNodes, t: number, n: import('../ts/live/masterGraph').DriveSettings) => void} */
   sJ = (e, t, n) => {
     if (!n.enabled) {
       Xz(e, t);
@@ -1560,16 +1589,16 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
     }
     return false;
   },
-  Yz = (e) => {
+  Yz = (/** @type {string} */ e) => {
     const t = e.toLowerCase();
     return t === "y" || t === "x" || t === "c" || t === "v";
   },
-  uJ = (e) => {
+  uJ = (/** @type {string} */ e) => {
     const t = e.toLowerCase();
     return t === "y" ? "left" : t === "x" ? "right" : t === "c" ? "up" : t === "v" ? "down" : null;
   },
-  dJ = (e) => e === Cx.down || e === Cx.up,
-  mJ = (e) => (e === Cx.down ? 1 : e === Cx.up ? -1 : null),
+  dJ = (/** @type {string} */ e) => e === Cx.down || e === Cx.up,
+  mJ = (/** @type {string | undefined} */ e) => (e === Cx.down ? 1 : e === Cx.up ? -1 : null),
   __xenWindowShiftDir = (/** @type {Xen.KeyInput | null | undefined} */ e) => {
     const d = mJ(e?.code);
     if (d !== null) return d;
@@ -1582,21 +1611,22 @@ const KY = (/** @type {AnalyserNode} */ e, t) => {
         ? -1
         : null;
   },
-  pJ = (e) => lJ.includes(e),
-  hJ = (e) => cJ.includes(e),
+  pJ = (/** @type {string} */ e) => lJ.includes(e),
+  hJ = (/** @type {string} */ e) => cJ.includes(e),
   fJ = (/** @type {Xen.KeyInput} */ e) => e.key === "AltGraph" || e.code === "ControlRight",
-  gJ = (e) => (e.code === "ControlRight" ? -1 : 1),
-  Jz = (e) => e.toLowerCase(),
-  bJ = (e) => new Map(e.map((t, n) => [Jz(t), n])),
-  yJ = (e, t) => (e < 0 || t <= 0 ? e : t - 1 - e),
-  SJ = (e, t) => t.get(Jz(e)) ?? -1,
-  vJ = (e) => new Map(e.map((t, n) => [t, n])),
-  AJ = (/** @type {Xen.KeyInput} */ e, t, n) => n.get(e.code) ?? SJ(e.key, t),
+  gJ = (/** @type {{ code?: string }} */ e) => (e.code === "ControlRight" ? -1 : 1),
+  Jz = (/** @type {string} */ e) => e.toLowerCase(),
+  bJ = (/** @type {string[]} */ e) => new Map(e.map((t, n) => [Jz(t), n])),
+  yJ = (/** @type {number} */ e, /** @type {number} */ t) => (e < 0 || t <= 0 ? e : t - 1 - e),
+  SJ = (/** @type {string} */ e, /** @type {Map<string, number>} */ t) => t.get(Jz(e)) ?? -1,
+  vJ = (/** @type {string[]} */ e) => new Map(e.map((t, n) => [t, n])),
+  AJ = (/** @type {Xen.KeyInput} */ e, /** @type {Map<string, number>} */ t, /** @type {Map<string, number>} */ n) => n.get(e.code) ?? SJ(e.key, t),
   dF = "xensonar:grid-tuning-library:v2",
   AP = "xensonar:grid-tuning-library-updated",
   mF = "xensonar:grid-tuning-active-rack:v1",
   xP = "xensonar:grid-tuning-rack-updated";
-let wd = null;
+let /** @type {import('../ts/live/gridTuning').GridTuning[] | null} */ wd = null;
+/** The player's own tunings. @param {{ sanitize(raw: unknown): import('../ts/live/gridTuning').GridTuning | null }} e @returns {import('../ts/live/gridTuning').GridTuning[]} */
 function xJ(e) {
   if (wd) return wd;
   if (typeof window > "u") return [];
@@ -1604,12 +1634,13 @@ function xJ(e) {
     const t = window.localStorage.getItem(dF);
     if (!t) return ((wd = []), wd);
     const n = JSON.parse(t),
-      r = Array.isArray(n) ? n.map(e.sanitize).filter((a) => !!a) : [];
+      r = /** @type {import('../ts/live/gridTuning').GridTuning[]} */ (Array.isArray(n) ? n.map(e.sanitize).filter((a) => !!a) : []);
     return ((wd = r), r);
   } catch {
     return ((wd = []), wd);
   }
 }
+/** @param {import('../ts/live/gridTuning').GridTuning[]} e */
 function pF(e) {
   if (typeof window !== "undefined") window.localStorage.setItem(dF, JSON.stringify(e));
   wd = [...e];
@@ -1618,6 +1649,7 @@ function pF(e) {
   } catch {}
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(AP, { detail: e }));
 }
+/** Tunings that the hotkeys step through. @param {{ defaultRack: string[]; sanitizeRack(raw: unknown): string[] }} e */
 function MJ(e) {
   if (typeof window > "u") return [...e.defaultRack];
   try {
@@ -1627,12 +1659,14 @@ function MJ(e) {
     return [...e.defaultRack];
   }
 }
+/** @param {{ rack: string[]; sanitizeRack(raw: unknown): string[] }} e */
 function Zz(e) {
   if (typeof window > "u") return;
   const t = e.sanitizeRack(e.rack);
   (window.localStorage.setItem(mF, JSON.stringify(t)),
     window.dispatchEvent(new CustomEvent(xP, { detail: t })));
 }
+/** @param {{ defaultRack: string[]; sanitizeRack(raw: unknown): string[] }} e */
 function wJ(e) {
   Zz({ rack: [...e.defaultRack], sanitizeRack: e.sanitizeRack });
 }
@@ -1704,16 +1738,18 @@ function __xenThirdKeyboardRowIndex(/** @type {Xen.KeyInput} */ event) {
     .findIndex((key) => key.toLowerCase() === String(event.key ?? "").toLowerCase());
 }
 
-const __xenMainKeyboardWindowSize = (mode) =>
+const __xenMainKeyboardWindowSize = (/** @type {string} */ mode) =>
   mode === "keyboard-extension" ? iw.length + __XenKeyboardLayout.keycaps().length : iw.length;
 /* GRID-CJI-01: exact JI ratios of grid steps. A custom grid keeps them next to stepCents as stepRatios {"407.8":"81/64"} (key = step in cents, 0.1 c, as the library stores it).
    A ratio is only kept while it still matches its step (±0.15 c); dragging a marker away drops it. */
+/** "3/2" → cents; NaN if it is not a ratio. @param {string} r */
 function __xenRatioCents(r) {
   const m = /^([1-9]\d*)\/([1-9]\d*)$/.exec(String(r));
   return m ? 1200 * (Math.log2(+m[1]) - Math.log2(+m[2])) : NaN;
 }
+/** @param {number[]} steps @param {Record<string, unknown> | null | undefined} tracked ratios by name @returns {Record<string, string>} */
 function __xenStepRatios(steps, tracked) {
-  const out = {};
+  const /** @type {Record<string, string>} */ out = {};
   if (!tracked || !Array.isArray(steps)) return out;
   const labels = Object.keys(tracked).filter((l) => /^[1-9]\d{0,14}\/[1-9]\d{0,14}$/.test(l));
   if (!labels.length) return out;
@@ -1732,8 +1768,9 @@ function __xenStepRatios(steps, tracked) {
   }
   return out;
 }
+/** Keeps the ratios that still match their step. @param {any} map @param {number[]} steps @returns {{ stepRatios?: Record<string, string> }} */
 function __xenRatioMap(map, steps) {
-  const out = {};
+  const /** @type {Record<string, string>} */ out = {};
   if (map && typeof map === "object" && Array.isArray(steps))
     for (const c of steps) {
       if (!(c > 0)) continue;
@@ -1748,8 +1785,9 @@ function __xenRatioMap(map, steps) {
     }
   return Object.keys(out).length ? { stepRatios: out } : {};
 }
+/** Ratio → cents. @param {{ stepRatios?: unknown } | null | undefined} def */
 function __xenStoredRatios(def) {
-  const o = {};
+  const /** @type {Record<string, number>} */ o = {};
   if (def && def.stepRatios && typeof def.stepRatios === "object")
     for (const [k, r] of Object.entries(def.stepRatios))
       if (typeof r === "string") o[r] = Number(k);
@@ -1987,8 +2025,9 @@ const mu = 1100,
     }
   ],
   j0 = gF.filter((e) => e.hotkeyCycleEligible).map((e) => ({ value: e.id, label: e.label })),
-  IJ = (e) => (e === "tritave" ? 1200 * Math.log2(3) : 1200),
-  EJ = (e) => [...e].sort((t, n) => t - n),
+  IJ = (/** @type {string} */ e) => (e === "tritave" ? 1200 * Math.log2(3) : 1200),
+  EJ = (/** @type {number[]} */ e) => [...e].sort((t, n) => t - n),
+  /** Checks a stored tuning; null = not usable. @type {(e: any) => import('../ts/live/gridTuning').GridTuning | null} */
   bF = (e) => {
     if (!e || typeof e != "object") return null;
     const t = e;
@@ -2004,9 +2043,9 @@ const mu = 1100,
       return null;
     const n = Number(t.periodCents);
     if (!Number.isFinite(n) || n <= 0) return null;
-    const r = Array.isArray(t.stepCents) ? t.stepCents : [],
+    const /** @type {unknown[]} */ r = Array.isArray(t.stepCents) ? t.stepCents : [],
       a = EJ(r.map((l) => Number(l)).filter((l) => Number.isFinite(l) && l >= 0 && l < n)),
-      o = [];
+      /** @type {number[]} */ o = [];
     for (const l of a)
       (o.length === 0 || Math.abs(o[o.length - 1] - l) > 0.05) && o.push(Math.round(l * 10) / 10);
     const i = o.length > 0 && o[0] === 0 ? o : [0, ...o],
@@ -2030,14 +2069,15 @@ const mu = 1100,
   },
   fS = () => xJ({ sanitize: bF }),
   FJ = () => [...fS()],
+  /** @type {(e: unknown[]) => import('../ts/live/gridTuning').GridTuning[]} */
   TJ = (e) => {
-    const t = e
+    const t = /** @type {import('../ts/live/gridTuning').GridTuning[]} */ (e
       .map(bF)
-      .filter((n) => !!n)
+      .filter((n) => !!n))
       .sort((n, r) => n.label.localeCompare(r.label));
     return (pF(t), t);
   },
-  LJ = (e) => {
+  LJ = (/** @type {unknown} */ e) => {
     const t = bF(e);
     if (!t) return null;
     const n = fS().filter((r) => r.id !== t.id);
@@ -2047,24 +2087,25 @@ const mu = 1100,
       t.id
     );
   },
-  BJ = (e) => {
+  BJ = (/** @type {string} */ e) => {
     if (!String(e).startsWith("custom:")) return;
     const t = fS().filter((n) => n.id !== e);
     pF(t);
   },
-  DJ = (e) => fS().find((t) => t.id === e) ?? null,
+  DJ = (/** @type {string} */ e) => fS().find((t) => t.id === e) ?? null,
+  /** @type {() => import('../ts/live/gridTuning').GridTuning[]} */
   sj = () => __xenGridCanonicalOrder([...gF, ...fS()]),
   wA = 11,
   Px = j0.map((e) => e.value).slice(0, 9),
-  NJ = (e) => sj().some((t) => t.id === e),
-  oh = (e) => {
+  NJ = (/** @type {string} */ e) => sj().some((t) => t.id === e),
+  oh = (/** @type {unknown} */ e) => {
     if (!Array.isArray(e)) return [...Px];
-    const t = [];
+    const /** @type {string[]} */ t = [];
     for (const n of e) if (NJ(n) && !t.includes(n) && (t.push(n), t.length >= wA)) break;
     return t.length > 0 ? t : [...Px];
   },
   xp = () => MJ({ defaultRack: Px, sanitizeRack: oh }),
-  lj = (e) => {
+  lj = (/** @type {string[]} */ e) => {
     Zz({ rack: e, sanitizeRack: oh });
   },
   OJ = () => wJ({ defaultRack: Px, sanitizeRack: oh }),
@@ -2478,14 +2519,17 @@ const mu = 1100,
   ],
   _J = yF.filter((e) => !e.value.startsWith("bp_")),
   zJ = yF.filter((e) => e.value === "chromatic" || e.value.startsWith("bp_")),
+  /** @type {(e: string) => import('../ts/live/gridTuning').GridTuning | undefined} */
   hc = (e) => DJ(e) ?? gF.find((t) => t.id === e),
-  SF = (e) => hc(e)?.defaultModePolicy ?? "church_projection",
+  SF = (/** @type {string} */ e) => hc(e)?.defaultModePolicy ?? "church_projection",
+  /** Period in cents. @type {(e: string) => number} */
   vF = (e) => {
     if (e === "ji" || e === "gamelan" || e === "maqam") return 1200;
     const t = hc(e);
     return t ? (t.periodCents ?? IJ(t.periodFamily)) : 1200;
   },
-  AF = (e) => Math.pow(2, vF(e) / 1200),
+  AF = (/** @type {string} */ e) => Math.pow(2, vF(e) / 1200),
+  /** Cents of the steps in one period. @type {(e: string) => number[]} */
   Kp = (e) => {
     if (e === "ji") return fc.map((r) => r.cents);
     if (e === "gamelan") return [...nj];
@@ -2496,13 +2540,14 @@ const mu = 1100,
     const n = vF(e);
     return Array.from({ length: t.steps }, (r, a) => (a / Math.max(1, t.steps)) * n);
   },
+  /** Modes that fit a tuning. @type {(e: string) => import('../ts/live/gridTuning').GridMode[]} */
   Ka = (e) =>
     SF(e) === "bp_native"
       ? zJ
       : typeof __xenModeStore !== "undefined"
         ? [..._J, ...__xenModeStore.userModes()]
         : _J,
-  R5 = (e, t = "12edo") => {
+  R5 = (/** @type {string} */ e, t = "12edo") => {
     const n = Ka(t),
       r = yF,
       a = n.find((s) => s.value === e) ?? r.find((s) => s.value === e),
@@ -2510,6 +2555,7 @@ const mu = 1100,
       i = new Set(a?.steps ?? []);
     return Array.from({ length: o }, (s, l) => i.has(l));
   },
+  /** Which steps of the tuning a mode uses. @type {(e: string, t: string) => boolean[]} */
   Au = (e, t) => {
     const n = Kp(t),
       r = n.length;
@@ -2535,26 +2581,27 @@ const mu = 1100,
     }
     return s;
   },
+  /** Steps the mode leaves out. @type {(e: string, t: string) => number[]} */
   xF = (e, t) => {
     const n = Au(e, t),
       r = [];
     for (let a = 0; a < n.length; a += 1) n[a] || r.push(a);
     return r;
   },
-  ti = (e, t) => e.find((n) => n.value === t)?.label ?? hc(String(t))?.label ?? String(t),
-  GJ = (e, t) => {
+  ti = (/** @type {{ value: string; label: string }[]} */ e, /** @type {any} */ t) => e.find((n) => n.value === t)?.label ?? hc(String(t))?.label ?? String(t),
+  GJ = (/** @type {any[]} */ e, /** @type {any[]} */ t) => {
     if (e.length !== t.length) return false;
     for (let n = 0; n < e.length; n += 1) if (!!e[n] != !!t[n]) return false;
     return true;
   },
-  wP = (e, t = 1) => `${e.toFixed(t)}Hz`,
-  C5 = (e, t) => {
+  wP = (/** @type {number} */ e, t = 1) => `${e.toFixed(t)}Hz`,
+  C5 = (/** @type {string} */ e, /** @type {number} */ t) => {
     const n = typeof window < "u" ? xp() : j0.map((a) => a.value);
     if (n.length === 0) return e;
     const r = n.indexOf(e);
     return r === -1 ? (n[0] ?? e) : n[(r + t + n.length) % n.length];
   },
-  Zd = (e) => hc(e)?.steps ?? 12,
+  Zd = (/** @type {string} */ e) => hc(e)?.steps ?? 12,
   fc = [
     { ratio: 1 / 1, cents: 0, label: "Root" },
     { ratio: 9 / 8, cents: 203.9, label: "9/8" },
@@ -2572,6 +2619,7 @@ const mu = 1100,
   oc = fc.filter((e) => e.label !== "Root"),
   HJ = bJ(iw),
   VJ = vJ(CJ),
+  /** @type {Record<string, Record<string, number>>} */
   WJ = {
     warm_pad: { "5/4": 0.55, "3/2": 0.72, "4/3": 0.48, "6/5": 0.24, "15/8": 0.2 },
     string_swell: { "3/2": 0.68, "5/3": 0.46, "5/4": 0.42, "8/5": 0.3, "15/8": 0.28 },
@@ -2592,7 +2640,7 @@ const mu = 1100,
   },
   Ud = () => Object.fromEntries(oc.map((e) => [e.label, 0])),
   qJ = () => {
-    const e = {};
+    const /** @type {Record<string, import('../ts/live/liveState').OvertoneMix>} */ e = {};
     for (const t of dg) {
       const n = Ud(),
         r = WJ[t.value] ?? {};
@@ -2609,7 +2657,7 @@ const mu = 1100,
     return t;
   },
   QJ = qJ(),
-  lw = (e) =>
+  lw = (/** @type {string} */ e) =>
     e === "12edo"
       ? Array.from({ length: 12 }, (t, n) => ({
           ratio: Math.pow(2, n / 12),
@@ -2618,15 +2666,15 @@ const mu = 1100,
       : e === "bp"
         ? Array.from({ length: 13 }, (t, n) => ({ ratio: tj[n], label: n === 0 ? "Root" : `${n}` }))
         : fc.map((t) => ({ ratio: t.ratio, label: t.label })),
-  MF = (e, t) => Au(t, e),
+  MF = (/** @type {string} */ e, /** @type {string} */ t) => Au(t, e),
   UJ = 168,
   ny = 2.5,
   Oy = 7200 * 1e3,
-  hj = (e) => e.startsWith("forge_"),
-  $J = (e) => e.startsWith("psy_"),
-  XJ = (e) =>
+  hj = (/** @type {string} */ e) => e.startsWith("forge_"),
+  $J = (/** @type {string} */ e) => e.startsWith("psy_"),
+  XJ = (/** @type {string} */ e) =>
     e === "forge_braided" ? "braided" : e === "forge_fractured" ? "fractured" : "rooted",
-  YJ = (e) => {
+  YJ = (/** @type {string} */ e) => {
     switch (e) {
       case "psy_rolling":
         return "rolling";

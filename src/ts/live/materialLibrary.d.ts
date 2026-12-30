@@ -8,17 +8,29 @@ import type { OriginLink } from './editRoute';
 export interface MaterialEntry {
   id: string;
   name: string;
-  role?: string;
+  role: string;
   category?: string;
   kind?: string;
   blob: Blob;
-  bpm?: number;
-  bars?: number;
+  /** Address of `blob` for a player. Only in memory; revoked when the entry leaves the list. */
+  blobUrl?: string | null;
+  /** Decides the order: newest first. Moving an entry exchanges these times. */
+  createdAt: number;
+  /** Loops count as 108 BPM, except where the maker's tempo has to be kept (`normalizeMaterialMetadata`). */
+  bpm: number;
+  bars: number;
   beatsPerBar?: number;
   durationSec?: number;
   loopStartSec?: number;
   loopEndSec?: number;
   fileName?: string;
+  /** Pitch at which it sounds unchanged; null = none. */
+  rootHz?: number | null;
+  /** Belongs to the Root Follow bank rather than the Material Track. */
+  rootFollowPreferred?: boolean;
+  /** Room and way it was made. */
+  workspaceOrigin?: string;
+  renderMode?: string;
   sourceProvenance?: any;
   /** Figure of continuous lines the sound was made from. */
   carrierIntegralField?: CarrierIntegralField | null;
@@ -102,4 +114,61 @@ export interface MaterialPackage {
     [detail: string]: any;
   };
   provenance?: { createdAt: string };
+}
+
+/** The library tells the window what happened to an entry ("xensonar:material-…"). */
+export type MaterialEventKind = 'registered' | 'updated' | 'reordered' | 'deleted';
+export interface MaterialEvent {
+  id: string;
+  role?: string;
+  name?: string;
+  /** `false`: the Material Track keeps playing what it plays. */
+  selectOnRegister?: boolean;
+  /** Only for `reordered`. */
+  orderedIds?: string[];
+}
+
+/** Everything an import changes, in one transaction. */
+export interface MaterialImportPlan {
+  /** `replace` empties the library first. */
+  mode: 'replace' | string;
+  /** The last one with an id counts. */
+  upserts?: MaterialEntry[];
+  deletions?: Iterable<string>;
+}
+
+export interface MaterialDatabase {
+  dbName: string;
+  storeName: string;
+  openErrorMessage: string;
+}
+
+/* --- The two managers: Material Track and Root Follow --- */
+
+/** Setters of the manager's window. */
+export interface LibraryManagerSetters {
+  /** Entry the window shows; empty = closed. */
+  setManageId(id: string): void;
+  setRenameDraft(name: string): void;
+  setDragId(id: string): void;
+  setDropId(id: string): void;
+  setStatus(text: string): void;
+}
+/** One action in the manager. */
+export interface LibraryManagerAction<Setter extends keyof LibraryManagerSetters = 'setManageId' | 'setRenameDraft' | 'setStatus'> {
+  entries: MaterialEntry[];
+  entryId: string;
+  setters: Pick<LibraryManagerSetters, Setter>;
+  /** Also plays it. */
+  onSelect(id: string): void;
+}
+/** One step along the list. */
+export type ListDirection = -1 | 1;
+
+/** A file the player loads into one of the two lists. */
+export interface LoopUpload {
+  file: File;
+  bars: number;
+  target: 'material' | 'root-follow';
+  rootHz?: number | null;
 }

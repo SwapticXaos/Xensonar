@@ -107,7 +107,7 @@ function __xenAttachSampleHold(options) {
       while (pending.length<budget) {
         const when=holdStart+nextIndex*hop;
         if (when>now+.12) break;
-        const grain={};
+        const grain=/** @type {import('../ts/runtime/grainSyncAndDiagnostics').StreamingGrainStep} */ ({});
         if (!_ne(plan,nextIndex++,grain,null)) break;
         // Align overlapping waveform phases around the moving source cursor.
         // Without alignment, even a fixed sine acquires grain-rate sidebands.
