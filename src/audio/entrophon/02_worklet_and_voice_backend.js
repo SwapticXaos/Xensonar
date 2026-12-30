@@ -956,7 +956,7 @@ function ewe(/** @type {Xen.ToneRuntime} */ e, /** @type {Xen.ToneRequest} */ t)
                 floorAt: G + A + 0.08
               }
             },
-            [j, ...b.filter((W) => !!W && W !== j)],
+            [j, .../** @type {AudioNode[]} */ (b.filter((W) => !!W && W !== j))],
             N
           )),
           s && a("scheduled-tone-oscillator", "voice-admitted", 1),
