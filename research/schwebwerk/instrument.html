@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schwebwerk instrument</title>
+<meta name="claude:search" content="A playable microtonal synthesizer in the browser. Each voice listens to the others and bends its own pitch until the beating it hears has the requested speed. A dark plum score shows every voice as a line around its played pitch, with a disc at each swell. Example phrases, on-screen pitch strip, computer keyboard, tunings, spectra and audio file loading.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#160a15);--ink:light-dark(#2a1027,#f7e9f1);--soft:light-dark(#6d5269,#c3a5b9);--line:light-dark(#dccfd9,#4a2f46);--field:light-dark(#f6eff4,#26142a);--stage:#321330;--hot:light-dark(#d3264f,#ff6d8a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+header,main{padding-inline:max(16px,calc((100% - 1200px)/2))}
+header{padding-block:18px 14px;display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:600;letter-spacing:-.02em}
+header p{margin:0;color:var(--soft)}
+#stage{background:var(--stage);position:relative}
+#score{display:block;width:100%;height:clamp(270px,42vh,440px)}
+#strip{display:block;width:100%;height:92px;background:#4d1f47;touch-action:none;cursor:pointer}
+#strip:focus-visible{outline:3px solid var(--hot);outline-offset:-3px}
+main{padding-block:18px 40px;display:grid;gap:22px}
+button,select{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);background:var(--field);border-radius:8px;padding:8px 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#hint{margin:8px 0 12px;max-width:68ch;color:var(--soft);min-height:3em}
+#ears{font-weight:600;border-color:var(--hot)}
+.main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px 40px}
+label,.name{display:block;font-weight:500}
+output{float:right;font-weight:400;color:var(--soft);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);cursor:pointer}
+#beatbox label{font-size:22px}
+.scale{display:flex;justify-content:space-between;color:var(--soft);font-size:14px;margin-top:-6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px 28px;padding-top:14px}
+select{width:100%}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
+summary::before{content:"+";width:1.2em}details[open] summary::before{content:"–"}
+#say{color:var(--soft);font-size:15px;margin:0}
+input[type=file]{font:inherit;max-width:100%;padding-block:8px}
+@media(max-width:700px){.main{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header><h1>Schwebwerk</h1><p>You set how fast the chord beats. The voices find the pitches.</p></header>
+<div id="stage">
+<canvas id="score" role="img" aria-label="Score: one lane per voice, showing its distance from the played pitch and a disc at every swell"></canvas>
+<canvas id="strip" tabindex="0" role="application" aria-label="Pitch strip. Tap to play, tap again to release while Hold is on. Computer keys Z to M, A to L and Q to P also play."></canvas>
+</div>
+<main>
+<section>
+<div class="row" id="scenes" role="group" aria-label="Examples"></div>
+<p id="hint">Choose an example, or play on the strip above. Sound starts with your first tap.</p>
+<div class="row"><button id="ears" aria-pressed="true">Ears open</button><button id="hold" aria-pressed="true">Hold notes</button><button id="stop">Stop</button><span id="say" role="status">Space closes and opens the ears.</span></div>
+</section>
+<section class="main">
+<div id="beatbox">
+<label for="beat">Beating<output id="beatOut"></output></label>
+<input id="beat" type="range" min="0" max="12" step="0.1" value="0">
+<div class="scale"><span>Still</span><span>Slow waves</span><span>Shimmer</span></div>
+</div>
+<div>
+<span class="name" id="patternName">Speeds of the upper voices</span>
+<div class="row" id="patterns" role="group" aria-labelledby="patternName"></div>
+</div>
+<div>
+<span class="name" id="listenName">Who the voices listen to</span>
+<div class="row" id="listens" role="group" aria-labelledby="listenName"></div>
+</div>
+<div class="row"><button id="sync" aria-pressed="false">Swells on a common pulse</button></div>
+</section>
+<details open><summary>Sound and tuning</summary>
+<div class="grid">
+<div><label for="tuning">Played tuning</label><select id="tuning"></select></div>
+<div><label for="spectrum">Partials</label><select id="spectrum"></select></div>
+<div><label for="decay">Decay<output></output></label><input id="decay" type="range" min="0" max="8" step="0.1"></div>
+<div><label for="tilt">Brightness<output></output></label><input id="tilt" type="range" min="0.4" max="2" step="0.05"></div>
+<div><label for="focus">Bring out the beating partials<output></output></label><input id="focus" type="range" min="0" max="1" step="0.01"></div>
+<div><label for="width">Stereo rotation<output></output></label><input id="width" type="range" min="0" max="1" step="0.01"></div>
+</div>
+</details>
+<details><summary>How far and how fast a voice may move</summary>
+<div class="grid">
+<div><label for="pull">Follow speed<output></output></label><input id="pull" type="range" min="0.05" max="1" step="0.01"></div>
+<div><label for="leash">Farthest from the played pitch<output></output></label><input id="leash" type="range" min="0" max="120" step="1"></div>
+<div><label for="reach">Hearing range around a partial<output></output></label><input id="reach" type="range" min="5" max="100" step="1"></div>
+<div><span class="name">Vote of the partials</span><button id="attend" aria-pressed="false">Average all instead of strongest</button></div>
+</div>
+</details>
+<details><summary>A sound from outside</summary>
+<div class="grid">
+<div><span class="name">Built-in bell</span><button id="bell" aria-pressed="false">Loop the bell</button></div>
+<div><label for="file">Your recording (stays in this browser)</label><input id="file" type="file" accept="audio/*"></div>
+<div><label for="outside">Level of the recording<output></output></label><input id="outside" type="range" min="0" max="1.5" step="0.01"></div>
+</div>
+</details>
+</main>
+<!--app-->
+</body>
+</html>
