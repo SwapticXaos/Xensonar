@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XenSonar · Wechselspiel</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e8eff4;background:#0b0e13;font:15px/1.48 system-ui,sans-serif;color-scheme:dark;--a:#ffa582;--b:#76e3c9;--c:#c5afff}
+main{width:min(1130px,95%);margin:23px auto 50px}
+header,nav,.line,.group,.transport,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #29313e;padding-bottom:14px}
+header b,small,.tag,output,.count{font:12px/1.55 ui-monospace,monospace;letter-spacing:.55px;color:#a6b3c5}
+header b{font-size:15px;color:#f2effe;letter-spacing:3px}header b i{font-style:normal;color:var(--b);font-size:20px}
+h1{font-size:clamp(34px,5vw,56px);letter-spacing:-.052em;line-height:1.04;margin:22px 0 7px;font-weight:630}
+p{margin:5px 0 15px;color:#afbdc9}b{font-weight:620}a{color:var(--b)}
+button,input,select{font:inherit;font-size:14px;color:#eaeef7}
+button,select{cursor:pointer;background:#202733;border:1px solid #394355;border-radius:6px;padding:8px 13px}
+button:hover,select:hover{border-color:#96aea9}button[aria-pressed=true]{color:var(--b);border-color:#73c9b9;background:#183331}
+button:disabled,fieldset:disabled{opacity:.5;cursor:default}
+.primary{background:var(--b);color:#0a2521;border-color:transparent;font-weight:650;min-width:122px}
+#choose{background:transparent}
+.group{justify-content:flex-start;gap:7px}
+section,details{border:1px solid #303948;background:#121721;border-radius:10px}
+nav{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:9px 0 14px}
+nav button{text-align:left;padding:11px 12px;font-weight:580;white-space:nowrap}
+nav small{display:block;color:#9daab9;font-size:11px;margin-bottom:3px;text-transform:uppercase}
+nav button:nth-child(4) small,.a{color:var(--a)}nav button:nth-child(5) small,.b{color:var(--b)}.c{color:var(--c)}
+.transport{padding:14px 17px;border-bottom:1px solid #303948}
+#time{font-size:14px;color:#e9e9ee}
+#timeline{width:100%;height:43px;display:block;cursor:pointer;background:#111720;touch-action:none}
+.track{display:grid;grid-template-columns:154px minmax(0,1fr);border-top:1px solid #2a3241}
+.track div{padding:13px 15px;background:#151c27;display:flex;flex-direction:column;justify-content:center;align-items:start}
+.track div b{font-size:15px}.track button{font-size:12px;margin-top:8px;padding:4px 10px;background:transparent}
+.track canvas{width:100%;height:112px;display:block;cursor:crosshair;touch-action:none;background:#0e131b}
+#axis{background:#111720}
+#axis div{justify-content:center;background:#111720}
+#axis div small{color:#c6cfd9}
+footer{padding:13px 16px;border-top:1px solid #303948}
+#tip{font-size:14px;margin:0;max-width:680px}input[type=checkbox]{accent-color:var(--b)}
+#source{max-width:450px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#status{color:var(--b)}
+details{padding:12px 16px;margin-top:13px}summary{cursor:pointer;color:#c2cadd}
+details p{max-width:85ch;font-size:14px}details b{color:#eaf1fa}
+#files{margin:15px 0;padding:16px}label{font-size:13px;color:#b9c9d4}
+input[type=number]{background:#080f16;border-radius:4px;padding:7px;width:89px;border:1px solid #344250}
+input[type=file]{max-width:240px}
+#files .line{margin:12px 0;justify-content:flex-start}
+#files [role=alert]{color:var(--a)}
+#files[hidden]{display:none}
+#align{display:flex;align-items:center;gap:6px}
+@media(max-width:890px){nav{grid-template-columns:repeat(4,1fr)}nav button{padding:9px 7px}.track{grid-template-columns:116px minmax(0,1fr)}.track div{padding:10px}.track canvas{height:105px}h1{margin-top:17px}}
+@media(max-width:600px){main{margin-top:10px}header small{font-size:10px}header b{font-size:12px}
+nav{grid-template-columns:repeat(3,minmax(0,1fr))}nav button{font-size:12px}nav button:last-child{grid-column:span 3}nav small{font-size:10px}p{font-size:14px}.transport,footer{padding:10px}.track{grid-template-columns:85px minmax(0,1fr)}
+.track div{padding:7px}.track div b,.track div small{font-size:11px}.track button{padding:4px 6px}#source{max-width:300px}button{padding:8px}#time{font-size:12px}.primary{min-width:102px}}
+</style>
+<main>
+<header><b><i>⌁</i> XENSONAR</b><small>MATERIAL FORGE &nbsp; / &nbsp; STUDIE</small></header>
+<div class="line"><h1>Wechselspiel</h1><div class="group"><button id="choose" aria-expanded="false">Eigene Aufnahmen</button><button id="demo">Demo</button></div></div>
+<p>Zwei Fassungen einer Phrase. Was fehlt in der zweiten? Was antwortet? Zeichne aus beidem eine dritte Fassung.</p>
+<section id="files" hidden>
+<b>Verwandte Ausschnitte wählen</b>
+<p>Nimm zwei Durchgänge desselben Stücks. Für zwei Stellen aus derselben Datei lässt du B leer. Setze beide Starts möglichst auf dieselbe musikalische Zählzeit.</p>
+<div class="line"><label class="a">A &nbsp;<input id="fileA" type="file" accept="audio/*"></label><label>Start in s &nbsp;<input id="startA" type="number" step=".01" min="0" value="0"></label></div>
+<div class="line"><label class="b">B &nbsp;<input id="fileB" type="file" accept="audio/*"></label><label>Start in s &nbsp;<input id="startB" type="number" step=".01" min="0" value="12"></label></div>
+<div class="line"><label>Länge in s &nbsp;<input id="seconds" type="number" step=".01" min="1" max="24" value="12"></label><button id="load">Ausschnitte analysieren</button><small>1 – 24 s · bis 64 MB je Datei · lokal</small></div>
+<span id="error" role="alert"></span></section>
+<div class="line"><small id="source">DEMO &nbsp; / &nbsp; 31 EDO · 5/4 · 6 Takte</small><output id="status" role="status">Berechne …</output></div>
+<nav id="modes" aria-label="Abhören"></nav>
+<section>
+<div class="transport">
+<div class="group"><button id="play" class="primary" disabled>Abspielen</button><button id="rewind" aria-label="Zum Anfang">0 s</button><output id="time">0.00 s</output></div>
+<div class="group"><label><input id="level" type="checkbox" checked> Pegelausgleich</label><label><input id="loop" type="checkbox" checked> Loop</label><button id="save" disabled>↓ WAV</button></div>
+</div>
+<div class="track" id="axis"><div><small>Position</small></div><canvas id="timeline" aria-label="Abspielposition, zum Springen klicken"></canvas></div>
+<div class="track"><div><b class="a">Auslassung</b><small>aus A</small><button id="soloA">Solo</button></div><canvas id="a" aria-label="Pegelkurve Auslassung"></canvas></div>
+<div class="track"><div><b class="b">Antwort</b><small>aus B</small><button id="soloB">Solo</button></div><canvas id="b" aria-label="Pegelkurve Antwort"></canvas></div>
+<div class="track"><div><b class="c">Bett</b><small>Rest von B</small><button id="soloBase">Solo</button></div><canvas id="floor" aria-label="Pegelkurve Bett"></canvas></div>
+<footer><p id="tip">Ziehe über eine Spur, um ihren Pegelverlauf zu zeichnen. Beim Loslassen hörst du den neuen Mix.</p>
+<div class="group"><button id="undo" disabled>Zurück</button><select id="shape" aria-label="Kurvenvorlage"><option value="arc">Bogen</option><option value="duet">Ohne Bett</option><option value="solo">Nur A</option></select></div>
+</footer></section>
+<div class="line" style="margin-top:12px"><label id="align"><input type="checkbox" checked id="follow"> Lokales Timing verfolgen</label><small id="timing"></small></div>
+<details><summary>Was ist hier echt, was geschätzt?</summary>
+<p><b>Fassungen A und B</b> sind zwei vollständige Stereoaufnahmen. Die Demo spielt eine Figur mit leicht verändertem Timing und anderen Anschlägen. In B fehlt die hohe gezupfte Linie aus A und eine zweite Stimme setzt ein. Die Analyse bekommt nur beide fertigen Mischungen.</p>
+<p><b>A − B</b> ist eine einfache Differenz mit halbem Pegel vor dem Ausgleich. Die beiden farbigen Spuren schätzen stattdessen für jeden Zeitpunkt, welche Teile des Spektrums in der jeweils anderen Fassung schwächer sind. Die Zeitzuordnung dient nur dem Vergleich. Das Audio bleibt in der jeweils gespielten Zeit. Gemeinsame Obertöne lassen sich nicht eindeutig trennen.</p>
+<p><b>Bett</b> ergibt sich aus B abzüglich Antwort. Beide ergänzen sich vor Pegelanpassung wieder zu B. Die Höhe der Wellenformen ist pro Spur skaliert. Alle Regiekurven reichen von stumm bis zum Originalpegel des Anteils. Die Kurven wirken nur in „Regie“. Der Pegelausgleich strebt denselben Effektivwert an, begrenzt auf fünffache Verstärkung mit Spitzenschutz. WAV exportiert den gewählten Modus mit dieser Einstellung.</p>
+<p><b>Bedienung</b> · Leertaste für Start und Pause, Ziffern 1 bis 7 zum Vergleichen an derselben Stelle. Klicke ins Zeitlineal zum Springen. Neue Aufnahmen und Demo setzen die Regiekurven zurück. Alle Berechnungen laufen lokal.</p>
+</details>
+</main>
+<!--script-->
+</html>

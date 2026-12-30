@@ -42,3 +42,7 @@ fs.writeFileSync(
       () => '<script>' + residual.replace(/<\/script/gi, '<\\/script') + '</script>',
     ),
 );
+
+const fft = require('../../src/audio/00_dsp_primitives.js').__XenFFT;
+const dialogue=bundle('dialogue/ui',{ANALYSIS:JSON.stringify(fft.workerSource()+'\n'+bundle('dialogue/worker'))});
+fs.writeFileSync(path.join(path.dirname(file),'Wechselspiel.html'),fs.readFileSync(path.join(__dirname,'dialogue/index.html'),'utf8').replace('<!--script-->',()=>'<script>'+dialogue.replace(/<\/script/gi,'<\\/script')+'</script>'));
