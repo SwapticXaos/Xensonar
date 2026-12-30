@@ -31,7 +31,7 @@ Layer 3 · Wave Editor UI Shell & Transfer (DOM + Canvas)
   ├─ src/post-oct/015d-xen-wave-ui-w01.js                -> Editor core, shortcuts, workspace/scratchpad, pointer entry
   ├─ src/post-oct/015d-xen-wave-ui-overlays-and-edits-w01.js -> Canvas geometry, overlays, edit pipeline, context menus
   ├─ src/post-oct/015d-xen-wave-ui-fx-and-transport-w01.js   -> Dialog shell, viewport, FX chain UI, VSync playheads
-  ├─ src/post-oct/015d-xen-wave-ui-transfer-and-analysis-w01.js -> Send/export popover, preview, WAV/FLAC, Pitch/Time, Detail Repair
+  ├─ src/post-oct/015d-xen-wave-ui-transfer-and-analysis-w01.js -> Send/export popover, preview, WAV/FLAC, Pitch/Time, Detail Repair and Structure Blueprint capture/import.
   ├─ src/post-oct/015d-xen-wave-ui-structure-and-project-w01.js -> Structure Transfer studio, Analysis dialog, .xenwave Project I/O, __XenWaveUIW01
   └─ src/post-oct/015d-xen-wave-golden-fx-w01.js         -> __XenWaveGoldenFx
 

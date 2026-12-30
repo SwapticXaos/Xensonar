@@ -74,7 +74,7 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
     - `src/post-oct/015d-xen-wave-ui-w01.js` — Canvas helpers, `Editor` core, keyboard shortcuts, workspace/scratchpad, golden move, and pointer edit entry.
     - `src/post-oct/015d-xen-wave-ui-overlays-and-edits-w01.js` — Canvas geometry, meter/selection overlays, lifecycle update/dispose, document publish, edit pipeline, and context menus.
     - `src/post-oct/015d-xen-wave-ui-fx-and-transport-w01.js` — Dialog shell, viewport/range controls, Offline FX chain & Parameter Mod, and VSync playheads.
-    - `src/post-oct/015d-xen-wave-ui-transfer-and-analysis-w01.js` — Send popover, audio preview, WAV/FLAC/Multitrack export, Pitch/Time stretch, and Detail Repair.
+    - `src/post-oct/015d-xen-wave-ui-transfer-and-analysis-w01.js` — Send popover, audio preview, WAV/FLAC/Multitrack export, Pitch/Time stretch, Detail Repair, and Structure Blueprint capture/import.
     - `src/post-oct/015d-xen-wave-ui-structure-and-project-w01.js` — Structure Transfer studio, Audio Analysis dialog, `.xenwave` Project I/O, and `__XenWaveUIW01` export.
   - Spectral Paint (`js-015d2-xen-chunk-wave-spaint`) is organized into five sequential domain slices plus the Layers Dock UI:
     - `src/post-oct/015d-xen-wave-spaint-w01.js` — Constants, icons, stamp-warp/PCM helpers, `SpectralPaint` lifecycle, toolbar/params, FX brush, and Live Harmony Grid.

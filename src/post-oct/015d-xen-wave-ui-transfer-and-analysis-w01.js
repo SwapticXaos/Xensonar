@@ -842,3 +842,90 @@
   }catch(e){if(token===this.detailToken)show('Repair failed: '+e.message)}
   finally{if(this.detailJob===controller){this.detailJob=null;if(!this.detailNode)ui.preview.textContent='Preview'}}
  }
+ /* WAVE-STRUCTURE-01/03 · Extract Structure & Cross-Breed (Dedicated Blueprint DNA Slot + Playable Top Ribbon + Live Interactive Map) */
+ getActiveStructureBlueprint(){
+  const api=root.__XenWaveStructureDSP;
+  if(this.structureBlueprint?.frames>0&&this.structureBlueprint.channels?.length){
+   if(!this.structureBlueprint.profile&&api?.extractBlueprintProfile){
+    this.structureBlueprint.profile=api.extractBlueprintProfile(this.structureBlueprint.channels,this.structureBlueprint.sampleRate||this.doc?.sampleRate||48000,48);
+   }
+   return this.structureBlueprint;
+  }
+  if(clipboard?.frames>0&&clipboard.channels?.length){
+   if(!clipboard._structureProfile&&api?.extractBlueprintProfile){
+    try{Object.defineProperty(clipboard,'_structureProfile',{value:api.extractBlueprintProfile(clipboard.channels,clipboard.sampleRate||this.doc?.sampleRate||48000,48),configurable:true,writable:true})}catch{}
+   }
+   return {
+    channels:clipboard.channels,
+    sampleRate:clipboard.sampleRate||this.doc?.sampleRate||48000,
+    frames:clipboard.frames,
+    source:'clipboard',
+    ref:clipboard,
+    profile:clipboard._structureProfile||api?.extractBlueprintProfile?.(clipboard.channels,clipboard.sampleRate||this.doc?.sampleRate||48000,48)||null
+   };
+  }
+  return null;
+ }
+ captureStructureBlueprint(){
+  if(!this.doc?.frames)return null;
+  const sel=this.range(),sr=this.doc.sampleRate;
+  if(sel.end-sel.start<Math.round(0.05*sr)){
+   this.setStatus('Select at least 50 ms on the wave before capturing a Blueprint.');
+   if(this.structureUI?.info)this.structureUI.info.textContent='Select at least 50 ms on the wave, then click Capture.';
+   return null;
+  }
+  const snap=core().copy(this.doc,sel,this.target());
+  const api=root.__XenWaveStructureDSP;
+  const profile=api?.extractBlueprintProfile?.(snap.channels,snap.sampleRate||sr,48)||null;
+  this.structureBlueprint={
+   channels:snap.channels,
+   sampleRate:snap.sampleRate||sr,
+   frames:snap.frames,
+   sourceId:this.doc.id,
+   rangeSec:[sel.start/sr,sel.end/sr],
+   source:'capture',
+   ref:snap,
+   profile
+  };
+  this.stopStructureTransfer();
+  this.structureCache=null;
+  this.syncStructureClipboard();
+  this.syncStructureRibbon(true);
+  const sec=snap.frames/(snap.sampleRate||sr);
+  const msg=`Blueprint captured (${fmt(sec,2)} s · ${profile?.hits||0} accents). Now drag-select a target passage on the wave.`;
+  this.setStatus(msg);
+  if(this.structureUI?.info)this.structureUI.info.textContent=msg;
+  return this.structureBlueprint;
+ }
+ importClipboardAsBlueprint(){
+  if(!clipboard?.frames||!clipboard.channels?.length){
+   this.setStatus('Clipboard is empty — copy a passage (Ctrl+C) or click Capture on a selection.');
+   return null;
+  }
+  const sr=clipboard.sampleRate||this.doc?.sampleRate||48000;
+  const api=root.__XenWaveStructureDSP;
+  const channels=clipboard.channels.map(ch=>ch.slice());
+  this.structureBlueprint={
+   channels,
+   sampleRate:sr,
+   frames:clipboard.frames,
+   rangeSec:null,
+   source:'clipboard-locked',
+   ref:clipboard,
+   profile:api?.extractBlueprintProfile?.(channels,sr,48)||null
+  };
+  this.stopStructureTransfer();
+  this.structureCache=null;
+  this.syncStructureClipboard();
+  this.syncStructureRibbon(true);
+  this.setStatus(`Blueprint loaded from clipboard (${fmt(clipboard.frames/sr,2)} s).`);
+  return this.structureBlueprint;
+ }
+ clearStructureBlueprint(){
+  this._strPlanSource=null;this.structureBlueprint=null;
+  this.stopStructureTransfer();
+  this.structureCache=null;
+  this.structureLivePlan=null;
+  this.syncStructureClipboard();
+  this.syncStructureRibbon(true);
+ }
