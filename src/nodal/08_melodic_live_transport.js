@@ -101,10 +101,12 @@ async function nodalStartMelodic(request) {
       session.playheadCallback?.(position / stepSec + (request.noteId ? noteOrigin / stepSec : 0));
       session.globalPlayheadCallback?.(Math.max(0, Math.min(1, position / Math.max(1e-4, duration))));
     };
+    /* The voices already carry the volume of their track (nodalMelodicNoteOptions), so the fader only adds what changes from here. */
+    const trackVolumes = () => new Map(composer.tracks.map(t => [t.id, Number.isFinite(t.volume) ? t.volume : .8]));
     const session = {token, ctx, master, stemBuffers: stems, stemGains: gains, trackPanners, stemSources: /** @type {AudioBufferSourceNode[]} */ ([]),
       totalDurationSec: request.loop ? duration : total, totalSteps: steps, stepDurationSec: stepSec, startTime, loopOffsetSec: 0,
       liveEnabledIds: new Set(composer.tracks.filter(t => t.enabled).map(t => t.id)), drumRenderRequest: JSON.parse(JSON.stringify(request)),
-      drumMonitorExplicit: request.drumMonitorEnabled === true,
+      drumMonitorExplicit: request.drumMonitorEnabled === true, liveTrackVolumes: trackVolumes(), voicedTrackVolumes: trackVolumes(),
       playheadCallback: request.onComposerPlayhead ?? request.onPlayhead, globalPlayheadCallback: request.onGlobalPlayheadRatio,
       nodalTransport: {stop, halt, seek(/** @type {number} */ unit) {
         for (const player of players.values()) player.stop();

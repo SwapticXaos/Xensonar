@@ -321,10 +321,11 @@ function __F341WorkbenchDialog({ onClose, initialMode = null }) {
       }, busy, { title: "Reset recipe and clear donor markings", className: "dw-btn-ghost" })
     ] })
   ] });
-  const analysisSection = u.jsxs(u.Fragment, { children: [
-    __f35623WorkbenchAnalysisView({ action, analysisText, availableRoles, body, busy, canvas, choiceIndex, config, down, drag, frame, frameIndex, hybrid, layer, mark: markRegion, materialMode: materialMode || phraseMode, metrics, move, point, range, reanalyse, selection: /** @type {import('../ts/forge/dualDonor').WorkshopSelection} */ (selection), setLayer, setViewport, source, sourceMode: false, up }),
-    config.regions.length ? u.jsxs("div", { className: "f341-regions", children: [u.jsx("strong", { children: "Active Markings" }), ...config.regions.map((r) => u.jsxs("span", { className: "f341-region", children: [roleNames[r.role] + " \xB7 " + (r.start * /** @type {any} null after the mask was moved while markings remain: this line then throws */ (selection).duration).toFixed(2) + "\u2013" + (r.end * /** @type {any} */ (selection).duration).toFixed(2) + " s", action("\xD7", () => __F341Workbench.removeRegion(r.id), false, { "aria-label": "Remove marking" })] }, r.id))] }) : null
-  ] });
+  // Without a selection (the mask was moved) there is nothing to show, even while markings remain.
+  const analysisSection = selection ? u.jsxs(u.Fragment, { children: [
+    __f35623WorkbenchAnalysisView({ action, analysisText, availableRoles, body, busy, canvas, choiceIndex, config, down, drag, frame, frameIndex, hybrid, layer, mark: markRegion, materialMode: materialMode || phraseMode, metrics, move, point, range, reanalyse, selection, setLayer, setViewport, source, sourceMode: false, up }),
+    config.regions.length ? u.jsxs("div", { className: "f341-regions", children: [u.jsx("strong", { children: "Active Markings" }), ...config.regions.map((r) => u.jsxs("span", { className: "f341-region", children: [roleNames[r.role] + " \xB7 " + (r.start * selection.duration).toFixed(2) + "\u2013" + (r.end * selection.duration).toFixed(2) + " s", action("\xD7", () => __F341Workbench.removeRegion(r.id), false, { "aria-label": "Remove marking" })] }, r.id))] }) : null
+  ] }) : null;
   return u.jsx("div", { className: "f341-backdrop", onPointerDown: (e) => e.stopPropagation(), children: u.jsxs("section", { ref: dialog, tabIndex: -1, role: "dialog", "aria-modal": "true", "aria-label": "Donor Workshop", className: "f341-dialog f349-dialog f350-dialog f351-dialog dw-dialog " + (showLibrary || showRack ? "f349-docked" : "f349-expanded") + (dualMode ? " f35634-dual-mode" : ""), onKeyDown: keydown, onKeyUp: (e) => {
     "Shift" === e.key && (keyboardAnchor.current = null);
   }, children: [

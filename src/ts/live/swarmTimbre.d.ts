@@ -101,7 +101,8 @@ export interface SwarmSettings {
   sensitivity: number;
   memorySeconds: number;
   material: SwarmMaterialId;
-  /** Stored and shown, but no part of the sound reads it. */
+  /** How dense the swarm is taken to be: 0 = half the measured density, 0.5 = as measured, 1 = double. A dense swarm holds together,
+      crystallises and presses: more resonance, drive and undercurrent. */
   densityBias: number;
   weave: number;
   /** Pitch order by twelve semitones, or without a grid. */

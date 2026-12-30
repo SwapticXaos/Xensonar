@@ -200,7 +200,8 @@ const __XenDesktopLibrarySync = (() => {
     }
   }
 
-  /** Writes a long recording as a WAV file, block by block. @param {DesktopLibraryApi} api @param {import('../ts/runtime/packageStation').DatabaseCatalogueRow} row @param {LibraryItemMeta} meta */
+  /** Writes a long recording as a WAV file, block by block. All or nothing: a refused block or a missing part throws, and the file
+   * that was there before stays. @param {DesktopLibraryApi} api @param {import('../ts/runtime/packageStation').DatabaseCatalogueRow} row @param {LibraryItemMeta} meta */
   async function streamMasterRecording(api, row, meta) {
     const metaRec = await readDatabaseValue(LONG_MASTER_DB, 'takes', row.itemId || row.key);
     const frames = Number(metaRec?.frames) || 0;
@@ -214,18 +215,21 @@ const __XenDesktopLibrarySync = (() => {
     const begin = await api.writeChunk('begin', { item: { ...meta, ext: 'wav' } });
     if (!begin?.ok || !begin.streamId) return null;
     const streamId = begin.streamId;
+    const append = async (/** @type {Uint8Array} */ chunk) => {
+      const answer = await api.writeChunk('chunk', { streamId, chunk });
+      if (!answer?.ok) throw Error('Cannot write the recording: ' + (answer?.error || 'no answer from the desktop app'));
+    };
     try {
-      await api.writeChunk('chunk', { streamId, chunk: hdrBytes });
+      await append(hdrBytes);
       for (let i = 0; i < parts; i++) {
         const partKey = String(row.itemId || row.key) + '-' + String(i).padStart(7, '0');
         const chunkVal = await readDatabaseValue(LONG_MASTER_DB, 'pcm', partKey);
-        if (chunkVal == null) continue;
         let bytes;
         if (chunkVal instanceof Blob) bytes = new Uint8Array(await chunkVal.arrayBuffer());
         else if (chunkVal instanceof ArrayBuffer) bytes = new Uint8Array(chunkVal);
         else if (ArrayBuffer.isView(chunkVal)) bytes = new Uint8Array(chunkVal.buffer, chunkVal.byteOffset, chunkVal.byteLength);
-        else continue;
-        await api.writeChunk('chunk', { streamId, chunk: bytes });
+        else throw Error('Long-session recording is incomplete or corrupt.');
+        await append(bytes);
         await yieldTick();
       }
       const committed = await api.writeChunk('commit', { streamId });

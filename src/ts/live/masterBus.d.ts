@@ -140,8 +140,7 @@ export interface WarmupTone {
   cutoffHz: number;
 }
 
-/** What Collective Memory remembers. Belongs to the timer that listens; the shell does not hand it to the builder of the
-    effects (src/app/forge/01_room_shell.js), although `releaseCollectiveMemoryFx` asks for it. */
+/** What Collective Memory remembers. Filled by the timer that listens; emptied when the effect is switched off. */
 export interface CollectiveMemoryRefs {
   collectiveMemoryFramesRef: Ref<ListeningFrame[]>;
   /** Seconds */

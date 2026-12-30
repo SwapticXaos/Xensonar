@@ -2,6 +2,7 @@
 // Melodic Loop:
 //  1. Right-click on empty grid starts loop playback from that exact step position.
 //  2. Right-click on empty grid while already playing seeks immediately to that step.
+//     While only the drums are previewed it starts the melody there (2b).
 //  3. Right-click on a note deletes the note and does NOT trigger playback.
 //  4. Dragging a note block lights up all other visible note blocks at the same pitch (unison)
 //     or any octave multiple, and clears cleanly on release.
@@ -143,6 +144,19 @@ const shotPath = process.env.ML_SHOT_PATH || '';
  await E('hS(); 1');
  await page.waitForTimeout(200);
  assert.equal(await E('b9e() !== null'), false, 'stopped cleanly');
+
+ // ── 2b. While only the drums are previewed, a right-click starts the melody at that step ──
+ await E(`(() => { const c = EQ().loopComposer;
+  void hh({ composer: { ...c, notes: [], tracks: [], activeTrackIds: [] }, bpm: 108, bars: c.bars, trackIds: [], drumPattern: 'four_on_floor',
+   drumKit: 'dusty_tape', drumLevel: .5, drumMonitorEnabled: true, drumPreviewOnly: true, loop: true }); return 1; })()`);
+ await page.waitForFunction(() => window.__xenProbe.draw.evalInBundle('b9e()?.drumPreviewOnly === true'), { timeout: 12000 });
+ await page.mouse.click(pt1.clientX, pt1.clientY, { button: 'right' });
+ await page.waitForFunction(() => window.__xenProbe.draw.evalInBundle('!!b9e() && b9e().drumPreviewOnly === false'), { timeout: 12000 });
+ const playState2b = await E(`(() => { const s = b9e(); return { step: s.loopOffsetSec / Math.max(1e-6, s.stepDurationSec), stems: [...s.stemBuffers.keys()] }; })()`);
+ assert(playState2b.stems.some(id => id !== '__drums__'), 'the melody sounds');
+ assert(Math.abs(playState2b.step - pt1.step) < 0.6, `melody started at the clicked step, got ${playState2b.step.toFixed(2)}`);
+ await E('hS(); 1');
+ await page.waitForTimeout(200);
 
  // ── 3. Right-click on an existing note deletes it and does NOT start playback ──
  const delTarget = layout1.visNotes[layout1.visNotes.length - 1];

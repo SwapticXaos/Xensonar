@@ -108,6 +108,8 @@ export interface HoldReady {
   player: NodalPlayer | null;
   pinned: boolean;
   promise: Promise<HoldReady | null> | null;
+  /** performance.now() when the preparation failed; missing while it runs and once it is ready. */
+  failedAtMs?: number;
 }
 
 /** The player of the current AudioContext. */

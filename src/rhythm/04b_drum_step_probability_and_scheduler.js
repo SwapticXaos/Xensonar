@@ -2197,7 +2197,9 @@ const eIe = (
       bassLevel: e.bassLevel,
       bassGrit: e.bassGrit ?? 0.18,
       rootHz: e.rootHz,
-      stepDurationSec: e.stepDurationSec
+      stepDurationSec: e.stepDurationSec,
+      psyBassPitchMode: e.psyBassPitchMode,
+      gridTuning: e.gridTuning
     },
     schedulingStillBoundaryOwned: !0,
     audioOwned: !1,
@@ -2246,7 +2248,9 @@ const eIe = (
         bassLevel: t.bassVolume,
         bassGrit: t.bassGrit,
         rootHz: i,
-        stepDurationSec: e.stepDurationSec
+        stepDurationSec: e.stepDurationSec,
+        psyBassPitchMode: t.psyBassPitchMode,
+        gridTuning: t.gridTuning
       }).values;
     return {
       probeKind: "app-stable-rhythm-lane-step-execution-frame-builder-probe",

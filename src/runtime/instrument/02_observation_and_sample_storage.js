@@ -110,7 +110,8 @@ class LZ {
       te = L5(J, this.memory.shortVector),
       X = L5(J, this.memory.midVector),
       Q = 1 - clampUnit(0.6 * te + 0.4 * X),
-      ne = clampUnit((1 - F) * 0.45 + T * 0.35 + clampUnit(s / 48) * 0.2),
+      /* How dense the swarm is taken to be. The Density control halves (0) to doubles (1) the measured value; 0.5 leaves it. */
+      ne = clampUnit(((1 - F) * 0.45 + T * 0.35 + clampUnit(s / 48) * 0.2) * 2 ** ((n.densityBias ?? 0.5) * 2 - 1)),
       ee = clampUnit(E * 0.36 + ne * 0.28 + H * 0.18 + (1 - clampUnit(_ / 16)) * 0.08 + Q * 0.1),
       ie = clampUnit(
         clampUnit(R / (260 * 260)) * 0.34 + (1 - E) * 0.22 + j * 0.18 + B * 0.14 + clampUnit(Y * 0.5 + 0.5) * 0.12

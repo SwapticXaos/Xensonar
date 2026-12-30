@@ -643,7 +643,12 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
     }
     try {
       const value = experiment();
-      __f35636Download(await __f35636SessionFile(/** @type {any} null when a recording changed and its marks were not confirmed yet */ (value)), plan.name + ".xds");
+      // null: a recording changed, and the marks in the plan still belong to the old one.
+      if (!value) {
+        setNotice("A recording has changed. Confirm its marks before exporting a complete session.");
+        return;
+      }
+      __f35636Download(await __f35636SessionFile(value), plan.name + ".xds");
       setNotice("Complete session exported with both recordings, recipe and carrier figure.");
     } catch (e) {
       setNotice("Session export: " + e.message);

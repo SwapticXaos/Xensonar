@@ -1717,7 +1717,7 @@ function __createXenPackageStation4(env=globalThis) {
  async function catalogueInspect(row){
   check(row&&typeof row.id==='string','Unknown inventory entry.');
   let value,location='',owner='';
-  if(row.source==='local'){
+  if(row.source==='local'||row.source==='session'){
    const storage=row.id.startsWith('local:')?env.localStorage:row.id.startsWith('session:')?env.sessionStorage:null;
    check(storage,'Unknown browser storage.');
    const raw=/** @type {Storage} */ (storage).getItem(row.key);check(raw!==null,'Entry no longer exists; refresh the inventory.');

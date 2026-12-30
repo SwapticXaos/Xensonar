@@ -2008,6 +2008,7 @@ async function __mlPlayWithPreparation(e) {
       trackPanners,
       drumDescriptorKey: c9e(e) ? __mlStemDescriptor(e, "__drums__").key : null,
       drumMonitorExplicit: e.drumMonitorEnabled === true,
+      drumPreviewOnly: e.drumPreviewOnly === true,
       stemSources: [],
       liveEnabledIds: new Set(
         e.composer.tracks.filter((track) => track.enabled).map((track) => track.id)

@@ -1202,6 +1202,8 @@ function REe() {
       collectiveMemoryUi: aa,
       collectiveFxRef: Rs,
       collectiveMemorySendsRef: _memoryPortsRef,
+      collectiveMemoryFramesRef: Ih,
+      collectiveMemorySummaryRef: Eh,
       finalMixProbeRef: pm,
       psychedelicSpiralRef: Fh,
       psychedelicSpiralSendsRef: Cs,

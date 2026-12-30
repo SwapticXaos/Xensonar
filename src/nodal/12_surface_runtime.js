@@ -495,7 +495,9 @@ function createNodalSurfaceRuntime({library,live,model}) {
     const instrument=find(id),ctx=config.getContext();
     if(!instrument||!ctx||ctx.state!=='running')return null;
     const previous=holdReady.get(lane);
-    if(previous?.id===id&&previous.instrument===instrument&&previous.context===ctx&&(previous.player===owner?.player||previous.promise&&!previous.player))
+    // Every pulse of a held key asks again: a failed preparation is repeated, but at most once a second.
+    if(previous?.id===id&&previous.instrument===instrument&&previous.context===ctx&&previous.failedAtMs!=null&&performance.now()-previous.failedAtMs<1000)return null;
+    if(previous?.id===id&&previous.instrument===instrument&&previous.context===ctx&&previous.failedAtMs==null&&(previous.player===owner?.player||previous.promise&&!previous.player))
       return previous.promise??previous;
     const stamp=(previous?.stamp??0)+1;
     if(previous?.pinned)/** @type {Xen.NodalPlayer} */ (previous.player).unpin?.(previous.instrument);
@@ -512,6 +514,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
         publishRoute(lane,route?.main??config.getOutput(ctx),route?.aux??[],ctx);
         return entry;
       }catch{return null;}
+      finally{if(!entry.pinned){entry.promise=null;entry.failedAtMs=performance.now();}}
     })();
     return entry.promise;
   }
@@ -652,7 +655,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
     }
     if(typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled)__XenAudioProbe.record('nodal-surface',lane,'bound',start,options.traceId,{desired:id,active:ready.id});
     const holdKey=options.nodalHoldKeyId&&(lane==='keyboard'||lane==='wave')?lane+':'+options.nodalHoldKeyId:null;
-    if(holdKey&&clock)holdClockControls.set(holdKey,{id,options:{...options,gain},signature:[id,options.nodalHoldGestureEpochMs,clock.intervalMs,clock.pattern.join(''),hz].join('|')+(clock.pitchSignature?'|'+clock.pitchSignature:'')+'|v:'+JSON.stringify(clock.slotVolumes??null)+'|m:'+JSON.stringify(clock.slotMicrotiming??null)});
+    if(holdKey&&clock)holdClockControls.set(holdKey,{id,options:{...options,gain},signature:holdClockSignature(id,/** @type {number} */ (options.nodalHoldGestureEpochMs),clock,hz)});
     const resident=__XenNodalHoldPCM.play(lane,String(/** @type {import('../ts/nodal/surface').SelectedInstrument} */ (ready).programKey),ready.instrument,{...options,startSec:start,frequency:hz,gain},context);
     if(resident){traceNodalNote(lane,id,options,ready,resident,'nh01-resident');if(holdKey)retireFallbackHold(holdKey);return resident;}
     // Nodal PCM integration, limited to actually selected native Wave Starter presets.
@@ -690,6 +693,16 @@ function createNodalSurfaceRuntime({library,live,model}) {
     for(const [key,voice] of fallbackHoldVoices)if(key.startsWith(lane+':')&&voice?.setTimbreX?.(x))count++;
     return count;
   }
+  /**
+   * All a hold clock depends on. `note` keeps it with the clock, `syncHoldClock` compares it on every frame.
+   * @param {string} id
+   * @param {number} startedAtMs
+   * @param {Pick<import('../ts/live/holdGesture').HoldClock, 'intervalMs' | 'pattern' | 'warp' | 'pitchSignature' | 'slotVolumes' | 'slotMicrotiming'>} clock
+   * @param {number | undefined} hz
+   */
+  function holdClockSignature(id,startedAtMs,clock,hz){
+    return JSON.stringify([id,startedAtMs,clock.intervalMs,clock.pattern.join(''),hz,clock.warp?.v??0,clock.pitchSignature??'',clock.slotVolumes??null,clock.slotMicrotiming??null]);
+  }
   function stopHoldClocks(){for(const [key,voice]of fallbackHoldVoices)if(voice.isHoldClock){voice.noteOff();fallbackHoldVoices.delete(key);holdClockControls.delete(key);liveVoices.delete(voice.id);}}
   /**
    * Hands a changed rhythm to the clock of a held key. Called on every frame while the key is down.
@@ -716,7 +729,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
     // the normal note path owns resolved playback Hz (and live retargeting).
     // A rhythm update preserves that exact Hz, gain, lane and render identity.
     const warp=__XenLiveTempo.clockWarp(ctx.sampleRate);/* LIVE-TEMPO-01 */
-    const signature=[id,gesture.startedAtMs,gesture.intervalMs,pattern.join(''),control.options.frequency,warp?.v??0].join('|')+(pitchState?'|'+pitchState.signature:'')+'|v:'+JSON.stringify(slotVolumes??null)+'|m:'+JSON.stringify(slotMicrotiming??null);
+    const signature=holdClockSignature(id,gesture.startedAtMs,{intervalMs:gesture.intervalMs,pattern,warp,pitchSignature:pitchState?.signature,slotVolumes,slotMicrotiming},control.options.frequency);
     if(control.signature===signature)return;
     note(lane,id,{...control.options,requestedAtMs:undefined,traceId:undefined,nodalHoldKeyId:gesture.keyId,nodalHoldGestureEpochMs:gesture.startedAtMs,
       nodalHoldIntervalMs:gesture.intervalMs,held:true,

@@ -66,23 +66,25 @@ Gemessen an der laufenden App, vor den Korrekturen unten. Die frühere Aussage �
 
 ## Funde beim Typisieren, 30.12.2026
 
-Beim Beschreiben der Datenstrukturen aufgefallen, alle schon vorher vorhanden, **noch keiner behoben**. „Code“ heißt: am Quelltext nachgelesen, an der App nicht ausprobiert. „Simuliert“ heißt: mit dem echten Quelltext außerhalb der App ausgeführt.
+Beim Beschreiben der Datenstrukturen aufgefallen, alle schon vorher vorhanden. **Alle 13 sind seit dem 30.12.2026 behoben**, Test: `tests/typing_findings_fixes.test.cjs`.
 
-| Fund | Was man merkt | Ort | Beleg |
+| Fund | Was man merkte | Jetzt | Ort |
 |---|---|---|---|
-| Additiver Paket-Import überschreitet die Grenze von 48 Nodal-Instrumenten | Die ganze Bibliothek gilt als ungültig: Instrumente sind nicht mehr sichtbar, Speichern und Löschen scheitern | `package_station/01` `mergeCollectionJson`, `nodal/03_library.js` `validate` | simuliert |
-| Donor-Werkstatt ohne Donor, aber mit alten Markierungen | Notfall-Seite „XenSonar needs recovery“ | `rooms/05_lab_donor_workshop_dialog.js` `analysisSection` | Code |
-| Aufnahme im Desktop-Ordner bei voller Platte | Abgeschnittene Datei gilt als vollständig | `package_station/03` `streamMasterRecording` | Code |
-| Import von JSON-Paketen vergisst eingefrorene Noten | Stumme Noten ohne Hinweis; `.xenpack` ist nicht betroffen | `app/forge/03` `wO` | Code |
-| PsyBass „Follow tuning“ | Live spielt weiter Halbtöne, Editor und Vorhören folgen der Stimmung | `rhythm/04b` `bIe` | simuliert |
-| Schwarmdeuter „Density“ | Der Regler hat keine Wirkung | `runtime/instrument/09c`, `densityBias` | Code |
-| Klick in die Melodic-Zeitleiste, während nur die Drum-Vorschau läuft | Die Drums springen, die Melodie startet nicht | `rooms/05`, `rooms/06`, `drumPreviewOnly` | Code |
-| Sitzungs-Export der Zwei-Donor-Werkbank bei unbestätigten Markierungen | Technische Fehlermeldung statt Hinweis, keine Datei | `rooms/04_lab_dual_donor_workbench.js` `exportSession` | Code |
-| Inventar, „Details“ bei Einträgen der laufenden Sitzung | Immer „Unknown entry source.“ | `package_station/01` | Code |
-| Gehaltene Nodal-Taste | Rechnet die Note bei jedem Bild neu, nicht hörbar | `nodal/12_surface_runtime.js`, `signature` ohne Tempo-Version | simuliert |
-| Gescheiterte Vorbereitung eines Nodal-Haltetons | Halteton bleibt stumm, bis das Instrument neu gewählt wird; selten | `nodal/12_surface_runtime.js` `prepareHold` | simuliert |
-| Collective Memory ausschalten | Fehler in der Konsole; drei Aufräumschritte können ausfallen | `runtime/instrument/02`, `collectiveMemoryFramesRef` | Code |
-| Lautstärke ziehen, während eine einzelne Nodal-Note vorgehört wird | Die Bewegung geht verloren; schmales Zeitfenster | `rooms/03b`, `liveTrackVolumes` | Code |
+| Additiver Paket-Import überschritt die Grenze von 48 Nodal-Instrumenten | Die ganze Bibliothek galt als ungültig: Instrumente waren nicht mehr sichtbar, Speichern und Löschen scheiterten | Eine zu volle Bibliothek bleibt lesbar, umbenennen und löschen gehen. Nur neue Instrumente warten, bis wieder Platz ist. Schon gesperrte Bibliotheken öffnen sich wieder. Gilt auch für Entrophon und eigene Instrumente | `nodal/03_library.js`, `mix/06_custom_instruments.js` |
+| Donor-Werkstatt ohne Donor, aber mit alten Markierungen | Notfall-Seite „XenSonar needs recovery“ | Ohne Donor kommt der Hinweis „No Donor Extracted Yet“ | `rooms/05_lab_donor_workshop_dialog.js` |
+| Aufnahme im Desktop-Ordner bei voller Platte | Abgeschnittene Datei galt als vollständig | Ganz oder gar nicht: Ein abgelehnter Block oder ein fehlendes Stück bricht ab und zählt als Fehler, eine frühere Datei bleibt | `package_station/03` `streamMasterRecording` |
+| Import von JSON-Paketen vergaß eingefrorene Noten | Stumme Noten ohne Hinweis; `.xenpack` war nicht betroffen | Noten und Pattern-Varianten bekommen die neuen Sample-Nummern wie die Spuren | `app/forge/03` `wO` |
+| PsyBass „Follow tuning“ | Live spielte weiter Halbtöne, Editor und Vorhören folgten der Stimmung | Live folgt der Stimmung. Die Vorgabe „Classic“ klingt wie bisher | `rhythm/04b` `bIe` |
+| Schwarmdeuter „Density“ | Der Regler hatte keine Wirkung | Siehe unten | `runtime/instrument/02`, `densityBias` |
+| Klick in die Melodic-Zeitleiste, während nur die Drum-Vorschau lief | Die Drums sprangen, die Melodie startete nicht | Die Melodie startet an der Stelle | `forge_and_melodic/04`, `drumPreviewOnly` |
+| Sitzungs-Export der Zwei-Donor-Werkbank bei unbestätigten Markierungen | Technische Fehlermeldung, keine Datei | Hinweis, dass die Markierungen zuerst zu bestätigen sind | `rooms/04_lab_dual_donor_workbench.js` |
+| Inventar, „Details“ bei Einträgen der laufenden Sitzung | Immer „Unknown entry source.“ | Zeigt die Angaben | `package_station/01` `catalogueInspect` |
+| Gehaltene Nodal-Taste | Rechnete die Note bei jedem Bild neu, nicht hörbar | Nur noch, wenn sich Rhythmus, Tempo oder Tonhöhe ändern | `nodal/12_surface_runtime.js` `holdClockSignature` |
+| Gescheiterte Vorbereitung eines Nodal-Haltetons | Halteton blieb stumm, bis das Instrument neu gewählt wurde; selten | Neuer Versuch beim nächsten Anschlag, höchstens einmal pro Sekunde | `nodal/12_surface_runtime.js` `prepareHold` |
+| Collective Memory ausschalten | Fehler in der Konsole; drei Aufräumschritte konnten ausfallen | Räumt vollständig auf | `app/forge/01_room_shell.js` |
+| Lautstärke ziehen, während eine einzelne Nodal-Note vorgehört wird | Die Bewegung ging verloren; schmales Zeitfenster | Wirkt sofort | `nodal/08`, `rooms/03b`, `voicedTrackVolumes` |
+
+**„Density“ ist eine Festlegung, kein Fund.** Was der Regler tun sollte, stand nirgends. Er sagt jetzt, wie dicht der Schwarm aufgefasst wird: 50 % (Vorgabe) wie gemessen, 0 % halb so dicht, 100 % doppelt so dicht. Ein dichter Schwarm hält zusammen und drückt, also mehr Resonanz, Verzerrung und Unterstrom. Die Messung selbst bleibt unverändert, deshalb löst das Drehen keinen „Riss“ aus.
 
 ## Wohin die Konsolidierung zeigt (Arbeitshypothese)
 

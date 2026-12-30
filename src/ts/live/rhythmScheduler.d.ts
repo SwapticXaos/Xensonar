@@ -427,9 +427,9 @@ export interface BassStepValues {
   bassGrit: number;
   rootHz: number;
   stepDurationSec: number;
-  /** Never there: `bIe` does not fill them. The PsyBass branch asks for them and so always plays the original semitones. */
-  psyBassPitchMode?: undefined;
-  gridTuning?: undefined;
+  /** Only PsyBass reads these two: its original semitones, or the nearest pitches of the tuning. */
+  psyBassPitchMode?: string;
+  gridTuning?: string;
 }
 
 export interface StepFrame extends RhythmPorts {

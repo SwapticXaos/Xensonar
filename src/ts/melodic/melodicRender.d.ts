@@ -131,14 +131,16 @@ export interface LoopPlayback {
   drumRenderRequest: PlayRequest;
   drumDescriptorKey?: string | null;
   drumMonitorExplicit: boolean;
-  /** Asked for when the player clicks into the timeline, but never set; it is `drumRenderRequest.drumPreviewOnly` that has it. */
+  /** Only the drums sound. A click into the timeline then starts the melody there instead of moving the drums. */
   drumPreviewOnly?: boolean;
   /** Until then the last exchange is still fading. */
   drumSwapUntilSec?: number;
 
   liveEnabledIds: Set<string>;
-  /** Missing while a single Nodal note is auditioned. */
-  liveTrackVolumes?: Map<string, number>;
+  /** Where the volume faders stand now. */
+  liveTrackVolumes: Map<string, number>;
+  /** Only live Nodal voices: the volumes they already carry in their own level (stems are rendered at 0.8). */
+  voicedTrackVolumes?: Map<string, number>;
 
   /** Cycle of the melody; the drums wrap on their own. */
   melodicDurationSec?: number;

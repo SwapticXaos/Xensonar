@@ -347,3 +347,4 @@ ts_mod49_capability_registry_and_binding_audit.test.cjs
 forge_voices_dsp.test.cjs
 forge_voices_owner.test.cjs
 typecheck_app.test.cjs
+typing_findings_fixes.test.cjs

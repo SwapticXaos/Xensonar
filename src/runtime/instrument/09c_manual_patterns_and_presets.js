@@ -1800,6 +1800,8 @@ function Lie({
                             max: "1",
                             step: "0.01",
                             value: k.densityBias,
+                            title:
+                              "How dense the swarm sounds: 50% = as measured, lower = sparse and thin, higher = dense, resonant and driven",
                             onChange: (q) =>
                               I((K) => ({ ...K, densityBias: parseFloat(q.target.value) })),
                             className: "w-full cursor-pointer"

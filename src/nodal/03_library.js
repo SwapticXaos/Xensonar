@@ -9,10 +9,11 @@ function createNodalInstrumentLibrary(model, getStorage = () => typeof localStor
   const schema = options.schema ?? 'xensonar.nodal-library', eventName = options.event ?? 'xensonar:nodal-library-changed';
   const idPrefix = options.idPrefix ?? 'nodal-', label = options.label ?? 'Nodal';
   let /** @type {string | null} */ cachedText = null, /** @type {import('../ts/nodal/library').LibraryEntry<Instrument>[]} */ cachedEntries = [];
-  /** Raw text from outside → entries; throws at the first thing that is wrong.
+  /** Raw text from outside → entries; throws at the first thing that is wrong. A library that holds too many is read all the same:
+   * an additive package import can fill it past MAX_ENTRIES, and nothing in it may get lost. Only adding stops at the limit.
    * @returns {import('../ts/nodal/library').LibraryEntry<Instrument>[]} */
   function validate(/** @type {any} */ payload) {
-    if (!payload || payload.schema !== schema || payload.schemaVersion !== 1 || !Array.isArray(payload.entries) || payload.entries.length > MAX_ENTRIES) throw new Error('Invalid ' + label + ' library');
+    if (!payload || payload.schema !== schema || payload.schemaVersion !== 1 || !Array.isArray(payload.entries)) throw new Error('Invalid ' + label + ' library');
     const ids = new Set();
     return payload.entries.map((/** @type {any} */ entry) => {
       if (!entry || typeof entry.id !== 'string' || !entry.id || entry.id.length > 180 || ids.has(entry.id) || !Number.isInteger(entry.revision) || entry.revision < 1) throw new Error('Invalid ' + label + ' library entry');

@@ -27,7 +27,8 @@ function __mlCustomList() {
   if (text===__mlCustomStoredText) return __mlCustomStoredEntries;
   let entries;
   try{entries=JSON.parse(text);}catch{return [];}
-  if (!Array.isArray(entries)||entries.length>48) throw Error('Invalid custom instrument library');
+  // More than 48 are read all the same (an additive package import can bring them); only saving another one stops there.
+  if (!Array.isArray(entries)) throw Error('Invalid custom instrument library');
   const seen=new Set();
   const next=entries.map(entry=>{
     if (!__mlCustomId(entry?.id)||seen.has(entry.id)) throw Error('Invalid custom instrument identity');

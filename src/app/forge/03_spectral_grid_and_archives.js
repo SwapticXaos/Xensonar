@@ -483,23 +483,28 @@ function SLe(e) {
 function vLe(/** @type {string} */ e) {
   return yLe({ buildWorkspaceArchivePackageId: MQ, cloneArchiveProject: AE }, e);
 }
-/** A project of the package as a project of this browser: the samples of its tracks get their new ids.
+/** A project of the package as a project of this browser: the samples of its tracks and of its notes with a sound of their own get their new ids.
  * @param {import('../../ts/runtime/workspaceImport').MelodicProject} e @param {import('../../ts/runtime/workspaceImport').SampleIdMap} t @param {Partial<import('../../ts/runtime/workspaceImport').MelodicProject>} [n] @returns {import('../../ts/runtime/workspaceImport').MelodicProject} */
 function wO(e, t, n) {
-  const r = $n(e.composer);
+  const r = $n(e.composer),
+    variants = Bi(e.patternVariants);
+  /** A preset that names no sample, or one the package did not bring, stays. @template {string | null | undefined} Preset @param {Preset} preset */
+  const translate = (preset) => {
+    const id = preset?.startsWith("sample:") ? t.get(preset.slice(7)) : undefined;
+    return id ? `sample:${id}` : preset;
+  };
+  const translateNote = (/** @type {import('../../ts/runtime/melodicWorkspaceArchive').MelodicNoteRecord} */ note) => {
+    if (typeof note.instrumentPresetOverride === "string") note.instrumentPresetOverride = translate(note.instrumentPresetOverride);
+  };
+  r.notes.forEach(translateNote);
+  for (const byPreset of Object.values(variants)) for (const notes of Object.values(byPreset)) notes.forEach(translateNote);
   return (
-    (r.tracks = r.tracks.map((a) => {
-      const o = a.instrumentPreset;
-      if (!o?.startsWith("sample:")) return { ...a };
-      const i = o.slice(7),
-        s = t.get(i);
-      return { ...a, instrumentPreset: s ? `sample:${s}` : a.instrumentPreset };
-    })),
+    (r.tracks = r.tracks.map((a) => ({ ...a, instrumentPreset: translate(a.instrumentPreset) }))),
     {
       id: e.id,
       name: e.name,
       composer: r,
-      patternVariants: Bi(e.patternVariants),
+      patternVariants: variants,
       patternLinks: Di(e.patternLinks),
       origin: n?.origin ?? e.origin ?? "importedPackage",
       sourcePackageId: n?.sourcePackageId ?? e.sourcePackageId ?? null,
