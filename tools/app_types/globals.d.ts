@@ -14,7 +14,10 @@ declare function cancelAnimationFrame(handle: number | null | undefined): void;
 declare const navigation: any;
 declare var scheduler: any;
 /** Published on globalThis by the classic script js-013c-xen-idle-wave-core. */
-declare const __XenIdleWaveDonorP33: any;
+declare var __XenIdleWaveDonorP33: any;
+interface Performance {
+  readonly memory?: any;
+}
 interface AudioContext {
   /** Only the native engine of the desktop app has it. */
   _prepareWavePreview?: any;
@@ -112,6 +115,7 @@ interface KeyboardEvent {
 interface Navigator {
   readonly deviceMemory?: number;
   readonly userAgentData?: any;
+  readonly scheduling?: any;
 }
 interface Window {
   /** Published `window.__Xen…` hooks and prefixed browser names are looked up by name at run time. */
@@ -127,6 +131,7 @@ declare const process: any;
 declare var __XenForgeRawGain: any;
 declare var __XenWaveUIW01: import('../../src/ts/wave/editorAndPaint').WaveUiApi;
 declare var __audioCarrierAnalysisFactory: any;
+declare var __XenMaterialBarsInput: any;
 interface MediaStreamAudioDestinationNode {
   /** Where the PCM recorder taps the same signal. */
   __xenPcmTap?: any;

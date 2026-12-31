@@ -1,4 +1,5 @@
 
+/** @param {{tuningId?: string, draft?: any, onDraftChange?: any, profile?: any, forceOpen?: boolean}} props */
 function __XenBassGridEditor({tuningId,draft=null,onDraftChange=null,profile=null,forceOpen=false}){
  const globalSnap=P.useSyncExternalStore(__XenBassGrid.subscribe,__XenBassGrid.snapshot,__XenBassGrid.snapshot);
  const api=draft?__XenBassGridDraftAPI(tuningId||'12edo',draft,onDraftChange,profile):__XenBassGrid;
@@ -12,7 +13,7 @@ function __XenBassGridEditor({tuningId,draft=null,onDraftChange=null,profile=nul
  const toggle=idx=>{api.set(id,{[muteField]:muted.has(idx)?cfg[muteField].filter(n=>n!==idx):[...cfg[muteField],idx]});api.auditionDegree(id,idx)};
  const label=idx=>__XenBassGridInterval(api.effectiveCents(id,idx));
  const uses=snap.source==='bass'||cfg.droneEnabled||cfg.rflEnabled;
- return u.jsxs(forceOpen?'section':'details',{'data-xen-bass-grid-editor':id,onToggle:e=>{if(e.currentTarget.open){api.refreshLibrary();refreshLibraryOptions(n=>n+1)}},className:'relative w-48 rounded-md border border-cyan-900/70 bg-neutral-950 text-xs text-cyan-100',children:[
+ return u.jsxs(forceOpen?'section':'details',{'data-xen-bass-grid-editor':id,onToggle:e=>{if(/** @type {HTMLDetailsElement} */ (e.currentTarget).open){api.refreshLibrary();refreshLibraryOptions(n=>n+1)}},className:'relative w-48 rounded-md border border-cyan-900/70 bg-neutral-950 text-xs text-cyan-100',children:[
   !forceOpen&&u.jsx('summary',{className:'cursor-pointer px-2 py-1.5 font-semibold text-cyan-200 whitespace-nowrap',children:`Bass Grid · ${d.linked?'Linked': 'Derived'}${uses?' ◉':''} ▾`}),
   u.jsxs('div',{'data-xen-bass-grid-flyout':true,style:{position:forceOpen?'relative':'absolute',top:forceOpen?'auto':'calc(100% + 5px)',right:0,width:forceOpen?'100%':'min(550px, calc(100vw - 46px))',maxHeight:forceOpen?'none':'min(440px, calc(100vh - 130px))',overflowY:'auto',zIndex:200,boxShadow:'0 15px 45px rgba(0,0,0,.9)'},className:'space-y-2 rounded-xl border border-cyan-700/75 bg-neutral-950 p-3 text-xs text-cyan-100',onClick:e=>e.stopPropagation(),children:[
    u.jsxs('div',{className:'flex flex-wrap items-center gap-3',children:[
@@ -27,8 +28,8 @@ function __XenBassGridEditor({tuningId,draft=null,onDraftChange=null,profile=nul
     u.jsx('label',{className:'text-[11px]',children:'Other Grid'}),
     u.jsx('select',{'aria-label':'Other Grid source',value:cfg.linkedTuningId&&selectable.some(v=>v.id===cfg.linkedTuningId)?cfg.linkedTuningId:'',onChange:e=>api.set(id,{linkedTuningId:e.target.value,linkedMutedDegrees:[]}),className:'min-w-0 flex-1 rounded border border-cyan-900 bg-neutral-900 p-1',children:[
       u.jsx('option',{value:'',children:cfg.linkedTuningId&&!d.available?'⚠ Missing grid: '+cfg.linkedTuningId:'Choose a tuning…'}),
-      u.jsx('optgroup',{label:'Active Selection',children:targets.active.filter(x=>x.id!==id).map(x=>u.jsx('option',{value:x.id,children:x.label},'active-'+x.id))}),
-      u.jsx('optgroup',{label:'Tuning Library',children:selectable.filter(x=>!targets.active.some(a=>a.id===x.id)).map(x=>u.jsx('option',{value:x.id,children:x.label},'library-'+x.id))})
+      u.jsx('optgroup',{label:'Active Selection',children:targets.active.filter(/** @param {any} x */ x=>x&&x.id!==id).map(/** @param {any} x */ x=>u.jsx('option',{value:x.id,children:x.label},'active-'+x.id))}),
+      u.jsx('optgroup',{label:'Tuning Library',children:selectable.filter(x=>!targets.active.some(/** @param {any} a */ a=>a&&a.id===x.id)).map(x=>u.jsx('option',{value:x.id,children:x.label},'library-'+x.id))})
      ]}),
      u.jsx('span',{className:'text-[10px] text-cyan-100/65',children:'Stored tuning is reused. Only degree mutes are local.'})
     ]}),

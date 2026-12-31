@@ -122,7 +122,7 @@
     if(lastReport)download(JSON.stringify(lastReport,null,2),'XenSonar_Nodal_Sound_Path.json');
   });
 
-  dialog.querySelector('[data-xsr-close]').addEventListener('click',close);
+  dialog.querySelector('[data-xsr-close]')?.addEventListener('click',close);
   dialog.addEventListener('pointerdown',event=>{if(event.target===dialog)close();});
   document.addEventListener('keydown',esc);
   refresh();one('xsr-nodal').focus();

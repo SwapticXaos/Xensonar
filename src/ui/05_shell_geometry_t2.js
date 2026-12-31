@@ -32,7 +32,8 @@
     const width=finite(parseFloat(css.width),0,1000);
     const rect=room.getBoundingClientRect();
     if (!width || rect.height<=0) return null;
-    const sample=(screenY)=>{
+    /** @param {number} screenY @param {any} [_rect] */
+    const sample=(screenY,_rect)=>{
       const sy=finite((screenY-rect.y)/rect.height*REF.svgHeight,0,REF.arcEnd);
       const dy=REF.arcEnd-sy;
       const sx=Math.sqrt(Math.max(0,REF.echoRadius*REF.echoRadius-dy*dy));
@@ -164,8 +165,12 @@
     }
     const geo=geometry(room);
     if (!geo || window.innerWidth<=1100 || geo.width<=1) { reset(room);return; }
-    const panels=[['root',room.querySelector(SEL.root)],['ball',room.querySelector(SEL.ball)],['advanced',room.querySelector(SEL.advanced)]];
-    if (!panels.every(x=>x[1])) { reset(room);return; }
+    const rootEl=/** @type {(HTMLElement & {__vaultSig?: string}) | null} */ (room.querySelector(SEL.root));
+    const ballEl=/** @type {(HTMLElement & {__vaultSig?: string}) | null} */ (room.querySelector(SEL.ball));
+    const advEl=/** @type {(HTMLElement & {__vaultSig?: string}) | null} */ (room.querySelector(SEL.advanced));
+    if (!rootEl || !ballEl || !advEl) { reset(room);return; }
+    /** @type {[string, HTMLElement & {__vaultSig?: string}][]} */
+    const panels=[['root',rootEl],['ball',ballEl],['advanced',advEl]];
     const enabled=window.innerWidth>1100 && geo.width>1;
     room.classList.toggle('nd-geo-t2',enabled);attachedRoom=room;
     lastGeometry=[];
@@ -187,7 +192,7 @@
       }
       lastGeometry.push({name,top,mid,bottom,angleDeg:Math.atan2(Math.max(0,top-bottom),Math.max(1,r.height))*180/Math.PI,rect:[r.x,r.y,r.width,r.height]});
     }
-    const meta=panels[0][1],metaRect=meta.getBoundingClientRect();
+    const meta=rootEl,metaRect=meta.getBoundingClientRect();
     const info=meta.querySelector('.nd-legacy-info');
     const tools=meta.querySelector('.nd-legacy-tools');
     const row=meta.querySelector(':scope > div:last-child');
@@ -196,12 +201,12 @@
     if(info) setPx(meta,'--nd-geo-info-shift',enabled?Math.max(0,geo.sampleForPanel(info.getBoundingClientRect().bottom,metaRect)-GLYPH_CLEARANCE):0);
     if(tools) setPx(meta,'--nd-geo-tool-shift',enabled?Math.max(0,geo.sampleForPanel(tools.getBoundingClientRect().bottom,metaRect)-GLYPH_CLEARANCE):0);
     if(row) setPx(meta,'--nd-geo-row-shift',enabled?Math.max(0,geo.sampleForPanel(row.getBoundingClientRect().bottom,metaRect)-GLYPH_CLEARANCE):0);
-    const ball=panels[1][1];
+    const ball=ballEl;
     if(ball){
       const br=ball.getBoundingClientRect();
       setPx(ball,'--nd-geo-ball-shift',enabled?Math.max(0,geo.sampleForPanel(br.bottom,br)-GLYPH_CLEARANCE):0);
     }
-    const heading=room.querySelector(':scope > .nd-shared-heading');
+    const heading=/** @type {(HTMLElement & {__vaultSig?: string}) | null} */ (room.querySelector(':scope > .nd-shared-heading'));
     if(heading){
       const hr=heading.getBoundingClientRect();
       const headTop=enabled?geo.sampleForPanel(hr.top,hr):0;
@@ -246,7 +251,7 @@
     // Attach immediately; no permanent 1500ms discovery timer is necessary.
     observer=new MutationObserver(muts=>{
       const previous=resizeObs.__room,room=syncRoom();
-      if(room&&(room!==previous||muts.some(m=>m.type==='attributes'||(m.type==='childList'&&(m.target===room||m.target.classList?.contains('nd-legacy-card'))))))schedule();
+      if(room&&(room!==previous||muts.some(m=>m.type==='attributes'||(m.type==='childList'&&(m.target===room||(m.target instanceof Element&&m.target.classList.contains('nd-legacy-card')))))))schedule();
     });
     const observeRoot=()=>{const t=document.getElementById('root')||document.body;if(t instanceof Node)observer.observe(t,{childList:true,subtree:true,attributes:true,attributeFilter:['data-nodal-mode','aria-expanded']})};
     observeRoot();

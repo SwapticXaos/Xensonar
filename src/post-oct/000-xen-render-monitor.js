@@ -8,7 +8,7 @@
  if(globalThis.__XenRenderMonitor)return;
  let q=null;try{q=new URLSearchParams(location.search)}catch{}
  const requested=q?.get('xenOversample');
- if(['4x','2x','none'].includes(requested))globalThis.__XEN_OVERSAMPLE_CAP=requested;
+ if(requested&&['4x','2x','none'].includes(requested))globalThis.__XEN_OVERSAMPLE_CAP=requested;
  globalThis.__xenOS=function(node,requestedOversampling){
   try{
    const cap=globalThis.__XEN_OVERSAMPLE_CAP;
@@ -25,7 +25,9 @@
  const LOG=trace==='log';
  let enabled=false,lastCtx=null,attached=new WeakSet(),records=[];
  let cap=[],marks=[],outs=[],counts=Object.create(null);
+ /** @type {{updates: number, maxPeak: number | null, maxUnder: number | null, underUpdates: number}} */
  let totals={updates:0,maxPeak:null,maxUnder:null,underUpdates:0};
+ /** @type {{renderCapacity: boolean | string, playoutStats: boolean | string}} */
  let support={renderCapacity:false,playoutStats:false};
  const limit=(array,item,max)=>{array.push(item);if(array.length>max)array.shift()};
  const numeric=n=>typeof n==='number'&&Number.isFinite(n)?n:null;
@@ -39,6 +41,7 @@
  function attachContext(ctx){
   if(!enabled||!ctx||attached.has(ctx))return false;
   attached.add(ctx);
+  /** @type {{ctx: any, dispose: (() => void)[], disposed: boolean}} */
   const record={ctx,dispose:[],disposed:false};records.push(record);
   const disposeRecord=()=>{if(record.disposed)return;record.disposed=true;
    for(const cleanup of record.dispose)cleanup();record.dispose.length=0;
@@ -57,7 +60,7 @@
      limit(cap,{t:performance.now(),avg,peak,under},CAP_RING);totals.updates++;
      if(peak!==null)totals.maxPeak=Math.max(totals.maxPeak??peak,peak);
      if(under!==null){totals.maxUnder=Math.max(totals.maxUnder??under,under);if(under>0)totals.underUpdates++}
-     if(LOG&&under>0)console.warn('[xen][render] underrun ratio',under);
+     if(LOG&&under!==null&&under>0)console.warn('[xen][render] underrun ratio',under);
     };
     rc.addEventListener('update',onUpdate);
     record.dispose.push(()=>{try{rc.removeEventListener('update',onUpdate)}catch{}try{rc.stop?.()}catch{}});
@@ -76,7 +79,7 @@
      support.playoutStats=true;
      const timer=setInterval(()=>{
       if(!enabled||ctx.state==='closed'){disposeRecord();return}
-      try{const cur=readPS(ps);if(cur.events!==null&&cur.ms!==null){
+      try{const cur=readPS(ps);if(cur.events!==null&&cur.ms!==null&&last.events!==null&&last.ms!==null){
        if(cur.events>=last.events&&cur.ms>=last.ms){
         const de=cur.events-last.events,dm=cur.ms-last.ms;
         if(de>0||dm>0)limit(outs,{t:performance.now(),a:numeric(ctx.currentTime),events:de,ms:dm},OUT_RING);

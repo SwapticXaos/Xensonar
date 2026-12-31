@@ -49,6 +49,7 @@ function transaction(db,stores,mode,run){
  });
 }
 function readRows(db){return transaction(db,['projects','instruments','working','control'],'readonly',(tx,abort)=>{
+ /** @type {{value: any}} */
  const rows={value:null},all={};let pending=4;
  for(const name of ['projects','instruments','working','control']){
   const req=tx.objectStore(name).getAll();
@@ -90,7 +91,7 @@ async function packDocument(data){
  const mainNotes=noteRef(composer.notes);delete composer.notes;
  const variantKey=Object.hasOwn(body,'patternVariants')?'patternVariants':Object.hasOwn(body,'loopPatternVariants')?'loopPatternVariants':null;
  const variants=variantKey?body[variantKey]:null,variantRefs={};
- if(variants){
+ if(variants&&variantKey){
   check(typeof variants==='object'&&!Array.isArray(variants),'Invalid pattern variants');
   for(const [trackId,patterns]of Object.entries(variants)){
    check(patterns&&typeof patterns==='object'&&!Array.isArray(patterns),'Invalid track patterns');
@@ -201,6 +202,7 @@ function normalize(){
  projectView=fn(storedProjects);event();return status();
 }
 async function bootstrap(){await preload();return normalize()}
+/** @param {any} [opts] */
 async function commit({projects,expectedProjects}={}){
  check(active()&&typeof window.__XMEM02CNormalizeProjects==='function','IDB project library not ready');
  check(Array.isArray(projects)&&Array.isArray(expectedProjects),'Missing project revision contract');
@@ -261,6 +263,7 @@ async function persistWorking(payload){
   get.onerror=()=>abort(get.error||Error('Working revision read failed'));
  });
  const confirmed=await transaction(db,['working','control'],'readonly',(tx,abort)=>{
+  /** @type {{value: any}} */
   const out={value:null},read={};let count=2;
   for(const [store,key] of [['working','current'],['control','working']]){
    const req=tx.objectStore(store).get(key);

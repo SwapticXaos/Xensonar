@@ -34,7 +34,7 @@ async function digest(data){
 async function snapshotLegacy(){
  let raw;try{raw=localStorage.getItem(LEGACY)}catch(e){fail('Legacy source unreadable: '+e.message)}
  if(raw===null)fail('Legacy library missing; migration cannot start');
- let projects;try{projects=JSON.parse(raw)}catch{fail('Legacy JSON invalid')}
+ let projects;try{projects=JSON.parse(/** @type {string} */ (raw))}catch{fail('Legacy JSON invalid')}
  validateList(projects);
  return {raw,hash:await digest(raw),projects};
 }
@@ -75,7 +75,7 @@ function transactionalWrite(db,{expectedHead,changes,nextHead,bootstrap=false}){
     }catch(e){rejectOnce(e);try{tx.abort()}catch{}}
    };
    get.onerror=()=>rejectOnce(get.error||Error('Head read failed'));
-   tx.oncomplete=()=>{if(!settled){settled=true;resolve()}};
+   tx.oncomplete=()=>{if(!settled){settled=true;resolve(undefined)}};
    tx.onabort=()=>rejectOnce(tx.error||Error('IDB transaction aborted'));
    tx.onerror=()=>rejectOnce(tx.error||Error('IDB transaction error'));
   }catch(e){try{tx?.abort()}catch{}rejectOnce(e)}
@@ -181,6 +181,7 @@ async function prepare({confirmPilot=false}={}){
   }finally{db.close()}
  })
 }
+/** @param {any} [opts] */
 async function change({expectedRevision,changes,order,confirmPilotWrite=false}={}){
  if(confirmPilotWrite!==true)fail('Explicit confirmPilotWrite:true required');
  if(!Number.isSafeInteger(expectedRevision)||expectedRevision<1)fail('Expected head revision required');
@@ -238,6 +239,7 @@ async function change({expectedRevision,changes,order,confirmPilotWrite=false}={
   }finally{db.close()}
  })
 }
+/** @param {any} [opts] */
 async function replaceAll({expectedRevision,projects,confirmPilotWrite=false}={}){
  if(confirmPilotWrite!==true)fail('Explicit confirmPilotWrite:true required');
  validateList(projects);

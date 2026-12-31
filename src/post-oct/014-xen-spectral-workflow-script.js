@@ -80,6 +80,7 @@
     const mirror=overlay.querySelector('.xen-wf-more-mirror');
     const footer=overlay.querySelector('.xen-wf-footer');
     const content=overlay.querySelector('.xen-wf-reading');
+    if(!attach||!paper||!windowEl||!mirror)return;
     const runway=document.createElement('div');
     runway.className='xen-wf-runway';
     runway.setAttribute('aria-hidden','true');
@@ -88,6 +89,7 @@
       closing:false,expanded:false,fullHeight:FOLDED,
       originalScrollY:window.scrollY,openFrame:0,openTimer:0,closeTimer:0};
     function measure(){
+      if(!paper||!windowEl)return;
       s.fullHeight=Math.max(FOLDED+10,Math.ceil(paper.scrollHeight+52));
       /* The runway supplies document scroll on narrow screens, without nested scrolling. */
       runway.style.height=`${Math.ceil(s.fullHeight+innerHeight)}px`;
@@ -95,6 +97,7 @@
     }
     function reposition(){
       if(!trigger.isConnected){closeWorkflow();return;}
+      if(!attach||!mirror)return;
       const r=trigger.getBoundingClientRect();
       const width=Math.min(690,innerWidth-24);
       const left=Math.round(clamp(r.right-width+12,12,Math.max(12,innerWidth-width-12)));
@@ -105,7 +108,7 @@
       mirror.style.cssText=`left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
     }
     function finishOpen(){
-      if(s.closing)return;
+      if(s.closing||!windowEl)return;
       s.expanded=true;
       overlay.classList.remove('is-folded');
       windowEl.style.height=`${s.fullHeight}px`;
@@ -130,9 +133,10 @@
       if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeWorkflow();return;}
       if(e.key==='Tab'){
         const focusables=[mirror,...overlay.querySelectorAll('button[data-xen-wf-close]:not([inert]),button[data-xen-wf-back]:not([inert])')];
-        const index=focusables.indexOf(document.activeElement);
-        if(e.shiftKey&&index===0){e.preventDefault();focusables[focusables.length-1].focus();}
-        else if(!e.shiftKey&&(index===focusables.length-1||index===-1)){e.preventDefault();focusables[0].focus();}
+        const active=document.activeElement instanceof HTMLElement?document.activeElement:null;
+        const index=active?focusables.indexOf(active):-1;
+        if(e.shiftKey&&index===0){e.preventDefault();focusables[focusables.length-1]?.focus();}
+        else if(!e.shiftKey&&(index===focusables.length-1||index===-1)){e.preventDefault();focusables[0]?.focus();}
         return;
       }
     };
@@ -144,9 +148,9 @@
     overlay.classList.add('is-folded');
     for(const btn of overlay.querySelectorAll('[data-xen-wf-close],[data-xen-wf-back]'))btn.inert=true;
     mirror.addEventListener('click',closeWorkflow);
-    overlay.querySelector('[data-xen-workflow-backdrop]').addEventListener('click',closeWorkflow);
-    overlay.querySelector('[data-xen-wf-close]').addEventListener('click',closeWorkflow);
-    overlay.querySelector('[data-xen-wf-back]').addEventListener('click',closeWorkflow);
+    overlay.querySelector('[data-xen-workflow-backdrop]')?.addEventListener('click',closeWorkflow);
+    overlay.querySelector('[data-xen-wf-close]')?.addEventListener('click',closeWorkflow);
+    overlay.querySelector('[data-xen-wf-back]')?.addEventListener('click',closeWorkflow);
     overlay.addEventListener('wheel',s.onWheel,{passive:false,capture:true});
     window.addEventListener('resize',s.onResize);
     window.addEventListener('scroll',s.reposition,{passive:true});
