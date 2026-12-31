@@ -32,7 +32,7 @@
   }
   window.addEventListener('resize',queue,{passive:true});
   document.addEventListener('click',event=>{
-   if(event.target.closest?.('.xen-h1-room-btn'))requestAnimationFrame(queue);
+   if(event.target?.closest?.('.xen-h1-room-btn'))requestAnimationFrame(queue);
   },{passive:true});
   queue();
  };

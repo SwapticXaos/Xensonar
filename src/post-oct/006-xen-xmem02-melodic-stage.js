@@ -17,8 +17,8 @@
  }
  function readSource(){
   let raw;try{raw=localStorage.getItem(KEY)}catch(e){fail('Legacy Melodic storage unreadable: '+e.message)}
-  if(raw===null)fail('No existing legacy Melodic library; stage refuses to invent an empty source');
-  let list;try{list=JSON.parse(raw)}catch{fail('Legacy Melodic JSON malformed')}
+  if(typeof raw!=='string')fail('No existing legacy Melodic library; stage refuses to invent an empty source');
+  let list;try{list=JSON.parse(/** @type {string} */ (raw))}catch{fail('Legacy Melodic JSON malformed')}
   if(!Array.isArray(list))fail('Legacy Melodic root must be an array');
   const seen=new Set();for(const p of list){
    if(!p||typeof p!=='object'||typeof p.id!=='string'||!p.id.trim()||seen.has(p.id)||
@@ -46,7 +46,7 @@
     for(const row of records)table.put(row);
     tx.objectStore(CONTROL).put(manifest);
    }catch(e){try{tx?.abort()}catch{}reject(e);return}
-   tx.oncomplete=()=>resolve();
+   tx.oncomplete=()=>resolve(undefined);
    tx.onerror=()=>reject(tx.error??Error('Stage transaction failed'));
    tx.onabort=()=>reject(tx.error??Error('Stage transaction aborted'));
   });

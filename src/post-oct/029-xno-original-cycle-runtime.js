@@ -68,7 +68,7 @@ function attach(target){
  for(const type of ['pointerdown','pointerup','mousedown','mouseup','mousemove','pointermove','click','dblclick','contextmenu']){
   overlay.addEventListener(type,event=>{
    event.stopImmediatePropagation();
-   if(type==='click'&&event.button===0){event.preventDefault();shutOff()}
+   if(type==='click'&&/** @type {MouseEvent} */ (event).button===0){event.preventDefault();shutOff()}
    if(type==='contextmenu')event.preventDefault();
   });
  }
@@ -103,6 +103,7 @@ function setPower(nextPowerOn){
  const main=document.querySelector('[data-xen-play-area]');
  if(!main){dispose();return}
  const target=main.parentElement;
+ if(!target){dispose();return}
  const offline=Array.from(target.children).some(n=>n!==overlay&&n.textContent?.trim()==='[ OFFLINE - ENABLE FOR AUDIO & DRIFT ]');
  if(!offline){dispose();return}
  // Duplicate notifications from a React render may not restart the intro or grow owners.

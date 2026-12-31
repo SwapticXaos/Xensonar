@@ -10,7 +10,7 @@ function __ForgeTransportRack(e){
  const navigatorSelectionState=P.useSyncExternalStore(__ForgeNavigatorSample.subscribe,__ForgeNavigatorSample.snapshot,__ForgeNavigatorSample.snapshot);
  const navigatorSelection=__ForgeNavigatorSample.current();
  const [__pinkAvailabilityRevision,__setPinkAvailabilityRevision]=P.useState(0);
- const suggestedBars=__f333NavigatorEstimateBars(navigatorSelection,e.materialExport.bars);
+ const suggestedBars=navigatorSelection?__f333NavigatorEstimateBars(navigatorSelection,e.materialExport.bars):e.materialExport.bars;
  const effectiveBars=__f333NavigatorBars(e.materialExport.bars);
  const barsManuallySet=Number.isFinite(navigatorSelectionState.barsDraft);
  const hearingStatus=[e.statusMessage||choice.error,navigatorMessage].filter(Boolean).join(' · '); P.useEffect(()=>{window.__ForgeBottomStatusState?.publish(hearingStatus)},[hearingStatus]);
@@ -22,7 +22,7 @@ function __ForgeTransportRack(e){
  };
  // Re-use Material Intake's existing file input. No second importer or state.
  const importAudio=()=>{
-  const fileInput=document.querySelector('[data-material-intake-gateway] input[type="file"]');
+  const fileInput=/** @type {HTMLInputElement | null} */ (document.querySelector('[data-material-intake-gateway] input[type="file"]'));
   if(fileInput&&!fileInput.disabled){fileInput.click();return;}
   document.querySelector('[data-material-intake-gateway]')?.scrollIntoView({block:'start',behavior:'smooth'});
  };

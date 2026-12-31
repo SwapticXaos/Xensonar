@@ -120,7 +120,7 @@ function transaction(db,expected,head,changes=[]){return new Promise((resolve,re
      tx.objectStore(CONTROL).put(head);
     }catch(e){error(e);try{tx.abort()}catch{}}};
    get.onerror=()=>error(get.error||Error('Head get failed'));
-   tx.oncomplete=()=>{if(!settled){settled=true;resolve()}};
+   tx.oncomplete=()=>{if(!settled){settled=true;resolve(undefined)}};
    tx.onabort=()=>error(tx.error||Error('Write transaction aborted'));
    tx.onerror=()=>error(tx.error||Error('Write transaction error'));
   }catch(e){error(e);try{tx?.abort()}catch{}}
@@ -133,6 +133,7 @@ async function exclusive(action){
   return await action();
  }finally{busy=false}
 }
+/** @param {any} [opts] */
 async function prepare({backupRaw,confirmEpochTest=false}={}){
  if(confirmEpochTest!==true)fail('Explicit retained-epoch confirmation required');
  if(typeof backupRaw!=='string')fail('Backup raw bytes required');
@@ -176,6 +177,7 @@ async function verifyIntent(db){
  return {revision:head.revision,epochId:head.epoch.id,intentId:head.epoch.intent.id,
   phase:'release-intent',count:head.count,legacyPresent:true,legacyCleanup:false};
 }
+/** @param {any} [opts] */
 async function beginReleaseIntent({backupRaw,expectedRevision,expectedEpochId,confirmReleaseIntentTest=false}={}){
  if(confirmReleaseIntentTest!==true)fail('Explicit release-intent test confirmation required');
  if(typeof backupRaw!=='string')fail('External verified Melodic backup raw bytes are required');
@@ -203,6 +205,7 @@ async function beginReleaseIntent({backupRaw,expectedRevision,expectedEpochId,co
   return checked;
  }))
 }
+/** @param {any} [opts] */
 async function cancelReleaseIntent({backupRaw,expectedRevision,intentId,confirmCancelReleaseIntent=false}={}){
  if(confirmCancelReleaseIntent!==true)fail('Explicit release-intent cancellation required');
  if(typeof backupRaw!=='string')fail('External verified Melodic backup raw bytes required for recovery');
@@ -227,6 +230,7 @@ async function cancelReleaseIntent({backupRaw,expectedRevision,intentId,confirmC
    epochId:h.epoch.id,canceledIntentId:intent.id,count:h.count,legacyCleanup:false};
  }))
 }
+/** @param {any} [opts] */
 async function replaceAll({expectedRevision,projects,confirmEpochWrite=false}={}){
  if(confirmEpochWrite!==true)fail('Explicit epoch write confirmation required');
  validateProjects(projects);

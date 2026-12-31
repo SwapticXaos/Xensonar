@@ -130,7 +130,7 @@ const FACTORY=[
 ];
 function factory(lane){
  const sourceLane=lane==='enter'?'enter':'keyboard';
- return FACTORY.map(([name,figure,slots,o],i)=>{const n=figure.length,mute0=o?.mute?o.mute.split('').map(Number):figure.map(()=>1),at=k=>k%n;
+ return FACTORY.map((/** @type {any} */ [name,figure,slots,o],i)=>{const n=figure.length,mute0=o?.mute?o.mute.split('').map(Number):figure.map(()=>1),at=k=>k%n;
   const cents=Array.from({length:slots},(_,k)=>figure[at(k)]),mute=Array.from({length:slots},(_,k)=>mute0[at(k)]);
   return {schemaVersion:SCHEMA,id:'factory:'+i,factory:true,revision:0,name,sourceLane,slots,referenceBars:1,muteSteps:mute,pitchCents:cents,
    slotVolumes:cents.map((_,k)=>at(k)===0?1:.86),microtiming:cents.map(()=>0),tuningOrigin:null}});

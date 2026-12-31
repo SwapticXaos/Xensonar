@@ -79,12 +79,12 @@ const typeReact = (code) => {
 function joinApp(manifest) {
   const parts = [];
   let text = '';
-  const isRoomOrChunk = (id) => /^js-(01[5-9]|020)/.test(id);
+  const isScriptSection = (id) => /^js-/.test(id);
   const isMain = (section) => section.id === 'js-010-main-bundle';
   const sections = [...manifest.sources.filter(isMain), ...manifest.sources.filter((section) => !isMain(section))];
   for (const section of sections) {
     const main = isMain(section);
-    if (!main && !isRoomOrChunk(section.id)) continue;
+    if (!main && !isScriptSection(section.id)) continue;
     let body = '';
     const starts = [];
     for (const file of section.files) {

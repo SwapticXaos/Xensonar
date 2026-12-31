@@ -202,7 +202,7 @@
    if(!hit)return;
    const def=defaultStampWarp();
    if(hit==='attr'){this.setStampWarp({attrX:.5,attrY:.5,attrPull:0});return}
-   if(WARP_CORNERS.includes(hit))this.setStampWarp({[hit]:{...def[hit]}});
+   if(WARP_CORNERS.some(c=>c===hit)){const c=/** @type {import('../ts/wave/spectralPaintWarpAndTimbre').WarpCornerKey} */ (hit);this.setStampWarp({[c]:{...def[c]}})}
   });
   cv.addEventListener('pointerdown',(/** @type {Xen.PointerInput} */ e)=>{
    if(e.button!==0)return;

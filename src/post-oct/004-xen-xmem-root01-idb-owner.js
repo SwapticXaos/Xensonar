@@ -175,7 +175,7 @@
   if(state!=='active')return Promise.reject(Error('Root Follow IDB blocked: '+reason));
   let next;try{next=deep(input)}catch(e){return Promise.reject(e)}
   const task=chain.then(()=>apply(next)).catch(e=>{throw block(e)});
-  chain=task.catch(()=>{});return task;
+  chain=task.then(()=>{},()=>{});return task;
  }
  function clear(){return commit(EMPTY())}
  async function witness(){

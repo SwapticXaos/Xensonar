@@ -59,8 +59,8 @@ function __XenMetaEditor({ onClose }) {
     },
     []
   );
-  const nativeOpen = ["grid", "material", "rootFollow", "drum", "bass"].includes(
-    quickState.active?.kind
+  const nativeOpen = !!quickState.active?.kind && ["grid", "material", "rootFollow", "drum", "bass"].includes(
+    quickState.active.kind
   );
   /* P36-5 UX-01: the Session manager is the discoverable first Meta destination.
     Libraries remain explicit, reachable sub-tabs; no persisted selection is reset. */
@@ -309,10 +309,11 @@ function __XenMetaEditor({ onClose }) {
       if (liveSelection !== source.presetId)
         throw Error("The selected instrument changed during transfer; nothing was assigned.");
       const assigned = __XenOneShotAssignments.assignTransfer(source.sessionId, source.item);
-      if (!assigned.ok) throw Error(assigned.reason);
+      if (!assigned.ok || !assigned.item) throw Error(assigned.reason || "Fill assignment failed.");
+      const assignedItem = assigned.item;
       const saved = __XenOneShotAssignments
         .read(source.sessionId)
-        .melodic.find((e) => e.kind === assigned.item.kind && e.id === assigned.item.id);
+        .melodic.find((e) => e.kind === assignedItem.kind && e.id === assignedItem.id);
       if (!saved || !__XenP36InstrumentFillTransfer.valid(saved))
         throw Error("The Fill assignment cannot be verified in the Session.");
       setPerformanceTab("oneshots");
@@ -320,7 +321,7 @@ function __XenMetaEditor({ onClose }) {
         "↳ Melodic Fills: " +
           saved.name +
           " taken from the visible instrument selection" +
-          (assigned.copy > 1 ? " (copy " + assigned.copy + ")" : "") +
+          ((assigned.copy ?? 0) > 1 ? " (copy " + assigned.copy + ")" : "") +
           " · no Apply or instrument Save required."
       );
     } catch (error) {
@@ -553,7 +554,7 @@ function __XenMetaEditor({ onClose }) {
     __xenMetaRenameLock.current = true;
     setRenameBusy(true);
     try {
-      const result = await __xenMetaRenameSource({ kind: source.kind, id: source.id }, requested);
+      const result = await __xenMetaRenameSource({ kind: source.kind, id: source.id, name: source.name ?? "" }, requested);
       __xenMetaRememberName((prev) => ({ ...prev, [result.kind + "\0" + result.id]: result.name }));
       setLibraryRevision((v) => v + 1);
       __XenQuick.refreshLibraries();
@@ -616,7 +617,7 @@ function __XenMetaEditor({ onClose }) {
     audition.subscribe,
     audition.status,
     audition.status
-  );
+  ) || { key: null, phase: "idle" };
   P.useEffect(() => {
     const report = (event) =>
       setNotice(event.detail?.message || "Not dropped · move the item onto the Session board.");
@@ -2025,7 +2026,7 @@ function __XenMetaEditor({ onClose }) {
                               "aria-haspopup": "dialog",
                               title: "Open original " + __XenMetaLabels[kind] + " manager",
                               onClick: () => {
-                                if (!__xenOpenOriginalLibrary(kind))
+                                if (!__xenOpenOriginalLibrary(/** @type {"bass" | "grid" | "material" | "rootFollow" | "drum"} */ (kind)))
                                   setNotice(
                                     "Original " +
                                       __XenMetaLabels[kind] +
@@ -2383,7 +2384,7 @@ function __XenMetaEditor({ onClose }) {
                                       "aria-haspopup": "dialog",
                                       onClick: (e) => {
                                         e.stopPropagation();
-                                        if (!__xenOpenOriginalLibrary(k))
+                                        if (!__xenOpenOriginalLibrary(/** @type {"bass" | "grid" | "material" | "rootFollow" | "drum"} */ (k)))
                                           setNotice(
                                             "Original " +
                                               __XenMetaLabels[k] +
@@ -2814,7 +2815,7 @@ function __XenMetaEditor({ onClose }) {
             }),
             state.loadedId &&
               actions("Delete session", () => {
-                if (window.confirm("Delete saved session?"))
+                if (state.loadedId && window.confirm("Delete saved session?"))
                   __XenMetaSessions.deleteSaved(state.loadedId);
               }),
             u.jsxs("div", {

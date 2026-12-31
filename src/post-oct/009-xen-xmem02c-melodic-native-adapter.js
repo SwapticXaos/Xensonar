@@ -154,6 +154,7 @@
    markerRaw=raw;persistentSelected=true;announce();return status();
   }finally{selecting=false}
  }
+ /** @param {any} [opts] */
  async function commit({projects,expectedProjects,description='Melodic project update'}={}){
   if(!current())fail('Authority is not active; no write occurred');
   if(busy||selecting)fail('Concurrent same-tab write or authority selection refused');
@@ -179,6 +180,7 @@
   state='hydrating';
   try{return await acceptRead()}catch(e){block(e);throw e}
  }
+ /** @param {any} [opts] */
  async function promoteRetainedEpoch({backupRaw,confirmRetainedEpochTest=false}={}){
   if(confirmRetainedEpochTest!==true)fail('Explicit retained-epoch test consent is required');
   if(state!=='active'||!persistentSelected||busy||selecting)fail('Verified idle persistent IDB authority required');
@@ -192,10 +194,11 @@
    return await acceptRead();
   }catch(error){block(error);throw error}
   finally{selecting=false}
-}
+ }
 function intentBlocked(reason){
  state='blocked';lastError=String(reason);projection=null;revision=null;announce();
 }
+/** @param {any} [opts] */
 async function beginReleaseIntent({backupRaw,confirmReleaseIntentTest=false}={}){
  if(confirmReleaseIntentTest!==true)fail('Explicit release-intent test confirmation required');
  if(!persistentSelected||state!=='active'||busy||selecting)fail('Verified idle persistent authority required');
@@ -225,6 +228,7 @@ async function beginReleaseIntent({backupRaw,confirmReleaseIntentTest=false}={})
   return receipt;
  }catch(e){block(e);throw e}finally{selecting=false}
 }
+/** @param {any} [opts] */
 async function cancelReleaseIntent({backupRaw,confirmCancelReleaseIntent=false}={}){
  if(confirmCancelReleaseIntent!==true)fail('Explicit recovery confirmation required');
  if(!persistentSelected||busy||selecting||state==='hydrating')fail('Stable persistent authority required for recovery');

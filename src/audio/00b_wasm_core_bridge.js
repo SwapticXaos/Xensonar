@@ -39,10 +39,12 @@
     loadingPromise = null;
   }
 
+  /** @param {string | (() => Promise<any>)} [factoryOrUrl] */
   async function load(factoryOrUrl = './wasm/xensonar_core.mjs') {
     if (mod) return getInfo();
     if (loadingPromise) return loadingPromise;
     loadingPromise = (async () => {
+      /** @type {any} */
       let factory = factoryOrUrl;
       if (typeof factory === 'string') {
         const imported = await import(/* @vite-ignore */ factory);

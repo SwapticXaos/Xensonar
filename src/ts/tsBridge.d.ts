@@ -61,6 +61,7 @@ declare global {
   var __XenTs_worldV1Storage: typeof import('./runtime/worldV1Storage');
   var __XenTs_schwebwerk: typeof import('./schwebwerk/schwebwerk');
   var __XenTs_songStructure: typeof import('./wave/songStructure');
+  var __XenTs_spectralPaintWarpAndTimbre: typeof import('./wave/spectralPaintWarpAndTimbre');
   var __XenTs_waveContracts: typeof import('./wave/waveContracts');
   var __XenTs_xenpolarContracts: typeof import('./xenpolar/xenpolarContracts');
 }

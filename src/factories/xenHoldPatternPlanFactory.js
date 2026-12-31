@@ -8,6 +8,7 @@
 function __xenHoldPatternPlanFactory(){
 'use strict';
 const DB='xensonar-thunder-hold-pattern-plans-v1',STORE='plans',SCHEMA=1,MAX_POSITIONS=256,MAX_JSON=200000;
+/** @param {string} s @returns {never} */
 const fail=s=>{throw Error('Hold Pattern Plan: '+s)};
 const copy=v=>JSON.parse(JSON.stringify(v));
 const stamp=()=>new Date().toISOString();
@@ -307,7 +308,7 @@ function PlanView({plan,origin,workingPattern,onPlanChange,onRestoreGrid,onEditP
     onDragStart:ev=>{ev.dataTransfer.setData(DND_PATTERN,r.id);ev.dataTransfer.effectAllowed='copy'},
     onClick:()=>setArmed(a=>a===r.id?null:r.id),title:r.slots+' slots · '+r.referenceBars+' bars'+(r.factory?' · factory':r.sourceLane==='enter'?' · Enter lane':''),
     children:[u.jsx('span',{children:r.name+(r.sourceLane==='enter'?' · Enter':'')}),u.jsx(Dots,{pattern:r})]},r.id)),
-   armed?u.jsx('button',{type:'button',onClick:()=>{const src=patternFrom(armed);change(withEntries(plan,e=>{for(let i=0;i<e.length;i++)if(!e[i])e[i]={pattern:patternOnly(src.pattern),source:{kind:src.kind,name:src.name}}}),'Filled empty steps with '+src.name+'.')},children:'Fill empty steps with armed'}):null]}),
+   armed?u.jsx('button',{type:'button',onClick:()=>{const src=patternFrom(armed);if(!src)return;change(withEntries(plan,e=>{for(let i=0;i<e.length;i++)if(!e[i])e[i]={pattern:patternOnly(src.pattern),source:{kind:src.kind,name:src.name}}}),'Filled empty steps with '+src.name+'.')},children:'Fill empty steps with armed'}):null]}),
   /* Ladder */
   u.jsxs('div',{children:[u.jsx(GridBasis,{origin,onOpenGridWorkbench}),u.jsx('strong',{children:plan.name||'Untitled plan'}),u.jsx('p',{children:'Made for '+gridTitle(grid)+' · '+n+' audible steps per '+periodName(grid.periodCents)+' · root '+grid.gridBaseHz.toFixed(2)+' Hz'}),
    u.jsxs('div',{className:'xen-hpp-row','data-xen-hpp-audition':'',style:{alignItems:'end'},children:[
