@@ -1,6 +1,8 @@
 # XenSonar Desktop: native shell (native/desktop, JUCE) for Linux, Windows and macOS.
 # - Push to main touching desktop code or index.html: automatically builds, self-tests, attests, and publishes or updates
 #   the GitHub Release desktop-v<version> (pruning superseded versioned Linux builds so Download App always serves the newest one).
+#   Linux and Windows decide. macOS joins when GitHub has a Mac in time, otherwise the release keeps the previous macOS files
+#   and says so (tools/desktop_release_macos.cjs).
 # - Pull requests touching desktop code or index.html: build + self-test only (artifacts kept 14 days).
 # - Tag desktop-v* or manual run (workflow_dispatch, release defaults to true): publishes or updates the GitHub Release.
 name: desktop
@@ -421,9 +423,10 @@ jobs:
       github.ref == 'refs/heads/main'
       || startsWith(github.ref, 'refs/tags/desktop-v')
       || (github.event_name == 'workflow_dispatch' && inputs.release)
-    needs: [linux, windows, macos]
+    needs: [linux, windows]   # never macos: GitHub often has no Mac free
     runs-on: ubuntu-latest
     permissions:
+      actions: read        # state of the macOS job
       contents: write
       id-token: write      # signed build provenance (Sigstore), free for public repositories
       attestations: write
@@ -457,9 +460,15 @@ jobs:
           echo "title=${TITLE}" >> "$GITHUB_OUTPUT"
           echo "exists=${EXISTS}" >> "$GITHUB_OUTPUT"
           echo "should_publish=${SHOULD_PUBLISH}" >> "$GITHUB_OUTPUT"
+      - name: short, limited wait for macOS
+        if: steps.rel.outputs.should_publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/desktop_release_macos.cjs wait
       - uses: actions/download-artifact@v4
         if: steps.rel.outputs.should_publish == 'true'
         with:
+          pattern: desktop-*   # not the snap artifacts of the same run
           path: dist
           merge-multiple: true
       - name: checksums + self-test reports
@@ -481,6 +490,16 @@ jobs:
             dist/XenSonar-Update-*
             dist/XenSonar-CLAP-*
             dist/update-manifest.json
+      - name: without a new macOS build, keep the previous one
+        # after the provenance step: these files were not built from this commit
+        id: mac
+        if: steps.rel.outputs.should_publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FROM=$(node tools/desktop_release_macos.cjs carry dist)
+          echo "from=${FROM}" >> "$GITHUB_OUTPUT"
+          if [ -n "$FROM" ]; then (cd dist && sha256sum XenSonar-*macOS* >> SHA256SUMS.txt); fi
       - name: publish
         if: steps.rel.outputs.should_publish == 'true'
         env:
@@ -492,6 +511,15 @@ jobs:
           EXISTS="${{ steps.rel.outputs.exists }}"
           LINUX_TAR=$(basename "$(ls dist/XenSonar-Desktop-*-Linux-x86_64.tar.gz 2>/dev/null | head -n1)" 2>/dev/null || echo "XenSonar-Desktop-Linux-x86_64.tar.gz")
           LINUX_DEB=$(basename "$(ls dist/XenSonar-Desktop-*-Linux-amd64.deb 2>/dev/null | head -n1)" 2>/dev/null || echo "XenSonar-Desktop-Linux-amd64.deb")
+          MAC_FROM="${{ steps.mac.outputs.from }}"
+          MAC_NOTE="" CHECKED="automatic start tests on all three systems in XenSonar-Desktop-Selftests.txt."
+          if [ -n "$MAC_FROM" ]; then
+            MAC_NOTE="**The macOS files in this release are still those of version ${MAC_FROM}:** GitHub had no finished Mac build in time. The next release brings the new one."
+            CHECKED="automatic start tests on Linux and Windows in XenSonar-Desktop-Selftests.txt. The macOS files come unchanged from version ${MAC_FROM} and were checked there."
+          elif [ ! -f dist/XenSonar-Desktop-macOS.dmg ]; then
+            MAC_NOTE="**There is no macOS file in this release.**"
+            CHECKED="automatic start tests on Linux and Windows in XenSonar-Desktop-Selftests.txt."
+          fi
           cat > notes.md <<EOF
           XenSonar Desktop $VER — the full instrument in its own window, with native audio devices and a VST3 / AU / LV2 plug-in rack.
 
@@ -500,6 +528,7 @@ jobs:
 
           **macOS 11+ (Apple silicon and Intel):** XenSonar-Desktop-macOS.dmg — open it, drag XenSonar to Applications.
           Not notarized: the first start is blocked once → System Settings → Privacy & Security → *Open Anyway*.
+          ${MAC_NOTE}
 
           **Linux (64-bit):** ${LINUX_TAR} — right-click → *Extract Here*, open the versioned folder, and launch *XenSonar* (offers to install/replace automatically) or run *install.sh*.
           Runs on a bundled Pro-Audio Chromium shell (60/120 FPS Skia GPU + SharedArrayBuffer) backed by the C++20 Studio Engine (VST3/LV2 hosting, multi-core DSP, native libFLAC), keeping all settings & projects.
@@ -510,11 +539,11 @@ jobs:
 
           **How these files were checked:** built only by GitHub Actions from commit $GITHUB_SHA of this public repository;
           each file has a signed build provenance (gh attestation verify FILE -R $GITHUB_REPOSITORY); SHA-256 in SHA256SUMS.txt;
-          automatic start tests on all three systems in XenSonar-Desktop-Selftests.txt.
+          ${CHECKED}
           EOF
           if [ "$EXISTS" = "true" ]; then
             # Remove superseded versioned Linux builds so Download App and release page only expose the current build
-            OLD_ASSETS=$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -E '^XenSonar-Desktop-[0-9].*-Linux-(amd64\.deb|x86_64\.tar\.gz)$' || true)
+            OLD_ASSETS=$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -E '^XenSonar-Desktop-([0-9].*-Linux-(amd64\.deb|x86_64\.tar\.gz)|macOS-from-.*\.txt)$' || true)
             for old in $OLD_ASSETS; do
               if [ ! -f "dist/$old" ]; then
                 gh release delete-asset "$TAG" "$old" --yes || true

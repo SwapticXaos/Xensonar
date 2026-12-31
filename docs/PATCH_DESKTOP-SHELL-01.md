@@ -101,7 +101,8 @@ Package Station, `[data-xen-header-download]`) opens the panel *XenSonar Desktop
 * **How these files were checked instead**: built only by GitHub Actions from the public source (commit linked), signed
   build provenance per file (`actions/attest-build-provenance`, Sigstore; `gh attestation verify <file> -R …`), SHA-256
   (`SHA256SUMS.txt`), automatic start tests on all three systems (reports in `XenSonar-Desktop-Selftests.txt`) — the
-  release job depends on all of them, so a published release has passed them;
+  release job depends on Linux and Windows. macOS joins if GitHub has a Mac in time; otherwise the release keeps the
+  previous, already tested macOS files, says so in its notes and in this panel (`tools/desktop_release_macos.cjs`);
 * **What stays uncertain**: no OS-recognised publisher; the automatic start tests run on build servers without sound
   cards, so they say nothing about the visitor's interface, drivers and plug-ins; plug-ins run in-process; early version;
 * **Who made it** (DESKTOP-DL-04): XenSonar itself is developed by its author by ear, coded together with several AI

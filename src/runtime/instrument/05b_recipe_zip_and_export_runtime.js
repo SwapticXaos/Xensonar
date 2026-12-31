@@ -533,6 +533,11 @@ function __XenDesktopDownloadButton() {
             url: j.html_url,
             date: (latestAssetTs || j.published_at || "").slice(0, 10),
             commit: j.target_commitish || "",
+            // Set when GitHub had no Mac for this release and it carries an older macOS file (tools/desktop_release_macos.cjs).
+            macFrom:
+              list
+                .map((a) => /^XenSonar-Desktop-macOS-from-(.+)\.txt$/.exec(a.name)?.[1])
+                .find(Boolean) || "",
             assets: Object.fromEntries(
               list.map((a) => [
                 a.name,
@@ -550,7 +555,8 @@ function __XenDesktopDownloadButton() {
         );
     }
   };
-  const d = __XEN_DESKTOP_OS[os];
+  const d = __XEN_DESKTOP_OS[os],
+    olderMac = os === "mac" ? rel?.macFrom : "";
   const pickFile = (f) => {
     if (rel?.assets && f.match) {
       const hits = Object.keys(rel.assets).filter((n) => f.match.test(n));
@@ -746,6 +752,15 @@ function __XenDesktopDownloadButton() {
           )
         ),
         ...d.files.map(fileRow),
+        olderMac
+          ? h(
+              "div",
+              { "data-xen-dl-older": "", style: { color: "#fbbf24", margin: "4px 0" } },
+              "This macOS file is still version " +
+                olderMac +
+                ": GitHub had no Mac free to build the newest one. It follows with one of the next releases."
+            )
+          : null,
         h("div", { style: sec }, "Install — what you will see"),
         h(
           "ol",
@@ -782,7 +797,7 @@ function __XenDesktopDownloadButton() {
             "li",
             null,
             "Built only by GitHub’s build servers from the public source code",
-            rel?.commit
+            rel?.commit && !olderMac
               ? h(
                   "span",
                   null,
