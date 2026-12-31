@@ -360,3 +360,4 @@ spectral_paint_warp_and_timbre_ts.test.cjs
 live_grid_handles_drag_ux.test.cjs
 spectral_paint_stroke_and_overlay_ts.test.cjs
 workspace_and_transport_ts.test.cjs
+drum_body_compiler_ts.test.cjs

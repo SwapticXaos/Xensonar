@@ -440,552 +440,343 @@ const J9 = 1,
       percDecay: 0.072
     })
   });
-/** @param {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} e @returns {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */
-function RIe(e) {
-  return {
-    edge: clampNum(e.edge, 0, 1),
-    softness: clampNum(e.softness, 0, 1),
-    air: clampNum(e.air, 0, 1),
-    snap: clampNum(e.snap, 0, 1),
-    swing: clampNum(e.swing, 0, 1),
-    pan: clampNum(e.pan, -1, 1),
-    decayScale: clampNum(e.decayScale, 0.25, 2),
-    chokeGroup: e.chokeGroup === "hat" ? "hat" : "none"
-  };
+/** @param {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} style @returns {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */
+function RIe(style) {
+  return __XenTs_drumBodyCompiler.normalizeDrumStyle(style);
 }
-/* HOTPATH-CLEAN-01: static drum body notes are allocated once, pcmBodyKey (JSON + 6x toFixed) is computed only when read */ const __XEN_DRUM_BODY_NOTES =
-  Object.freeze([
-    "pan is post-body and intentionally excluded from pcmBodyKey",
-    "swing is already timing semantics and does not affect DrumMachine.trigger body rendering",
-    "hat choke is cross-event runtime state and intentionally excluded from pcmBodyKey",
-    "level remains in pcmBodyKey because current nonlinear voices can change timbre with input level"
-  ]);
-const _f = (/** @type {number} */ e) => Number(e.toFixed(12)),
-  CIe = (/** @type {string} */ e, /** @type {string} */ t, /** @type {number} */ n, /** @type {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */ r) =>
-    JSON.stringify([
-      J9,
-      e,
-      t,
-      _f(n),
-      _f(r.edge),
-      _f(r.softness),
-      _f(r.air),
-      _f(r.snap),
-      _f(r.decayScale)
-    ]),
-  vk = /** @returns {import('../ts/live/drumBodies').DrumEnvelope} */ (/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n) => ({
-    initialGain: 1e-4,
-    peakGain: Math.max(2e-4, e),
-    attackSec: Math.max(0.0012, t),
-    targetGain: 1e-4,
-    targetTimeConstantSec: Math.max(0.004, n)
-  }),
-  kIe = /** @returns {import('../ts/live/drumBodies').DrumRecipeBase} */ (/** @type {string} */ e, /** @type {string} */ t, /** @type {number} */ n, /** @type {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */ r) => {
-    const a = e !== "perc",
-      o =
-        r.chokeGroup !== "hat"
-          ? "none"
-          : e === "hat_open"
-            ? "register-open-hat"
-            : e === "hat_closed"
-              ? "choke-current-open-hat"
-              : "none";
-    return {
-      contractVersion: J9,
-      voice: e,
-      kit: t,
-      level: n,
-      style: r,
-      pan: r.pan,
-      bodyChannelLayout: "mono-pre-pan",
-      sourceNoise: a ? "machine-shared-noise-table-v1" : "none",
-      noiseStartsAtOffsetZero: a,
-      runtimeInteraction: o,
-      runtimeChokeReleaseSec: o === "choke-current-open-hat" ? 0.01 : null,
-      get pcmBodyKey() {
-        return CIe(e, t, n, r);
-      },
-      pcmBodyFinite: !0,
-      exactPcmCacheRequiresSampleRate: !0,
-      exactPcmCacheRequiresNoiseTableIdentity: a,
-      notes: __XEN_DRUM_BODY_NOTES
-    };
-  };
+const __XEN_DRUM_BODY_NOTES = __XenTs_drumBodyCompiler.DRUM_BODY_NOTES;
+const CIe = (/** @type {string} */ voice, /** @type {string} */ kit, /** @type {number} */ level, /** @type {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */ style) =>
+    __XenTs_drumBodyCompiler.buildDrumPcmBodyKey(J9, voice, kit, level, style),
+  vk = (/** @type {number} */ peakGain, /** @type {number} */ attackSec, /** @type {number} */ targetTimeConstantSec) =>
+    __XenTs_drumBodyCompiler.createDrumEnvelope(peakGain, attackSec, targetTimeConstantSec),
+  kIe = (/** @type {string} */ voice, /** @type {string} */ kit, /** @type {number} */ level, /** @type {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */ style) =>
+    __XenTs_drumBodyCompiler.buildDrumRecipeBase(J9, voice, kit, level, style);
 /** From voice, kit and style to the numbers of the synthesis. null = too quiet to be heard.
- * @param {import('../ts/live/drumBodies').DrumRecipeRequest} e @returns {import('../ts/live/drumBodies').DrumRecipe | null} */
-function PIe(e) {
-  const t = RIe(e.style),
-    n = clampNum(e.level, 0, 1.5);
-  if (n <= 1e-4) return null;
-  const /** @type {import('../ts/live/drumBodies').DrumKitCharacter} */ r = /** @type {Record<string, import('../ts/live/drumBodies').DrumKitCharacter>} */ (wIe)[e.kit],
-    a = kIe(e.voice, e.kit, n, t);
-  const xen = __xenExtraRecipe(e.kit, e.voice, t, n);
-  if (xen) return { ...a, kind: "extended", xenSpec: xen };
-  if (e.voice === "kick") {
-    const i = r.kickDrive * lerpNum(0.78, 1.22, t.edge),
-      s = r.kickDecay * t.decayScale * lerpNum(1.18, 0.84, t.snap) * lerpNum(1.16, 0.9, 1 - t.softness);
-    return {
-      ...a,
-      kind: "kick",
-      bodyOsc: {
-        wave: r.kickOsc,
-        frequencyStartHz: r.kickPitchStart,
-        frequencyEndHz: r.kickPitchEnd,
-        gainStart: n,
-        gainEnd: 1e-4,
-        decaySec: s,
-        stopSec: s + 0.02
-      },
-      click: {
-        highpassHz: r.kickClickHz + i * 180 + t.air * 720,
-        gainStart: n * lerpNum(0.08, 0.22, t.snap),
-        gainEnd: 1e-4,
-        decaySec: lerpNum(0.024, 0.012, t.snap),
-        stopSec: 0.02
-      },
-      driveAmount: i,
-      lowpass: {
-        startHz: r.kickPitchStart * lerpNum(5.4, 6.8, t.air),
-        endHz: Math.max(140, r.kickPitchEnd * lerpNum(6.2, 7.6, t.air)),
-        sweepSec: s
-      }
-    };
-  }
-  if (e.voice === "snare") {
-    const i = lerpNum(0.08, 0.13, t.softness) * t.decayScale,
-      s = lerpNum(0.08, 0.14, t.softness) * t.decayScale,
-      l = lerpNum(0.21, 0.12, t.snap) * t.decayScale,
-      c = lerpNum(0.28, 0.18, t.snap) * t.decayScale;
-    return {
-      ...a,
-      kind: "snare",
-      bodyOsc: {
-        wave: r.snareOsc,
-        frequencyStartHz: r.snareToneHz * lerpNum(0.92, 1.12, t.snap),
-        frequencyEndHz: r.snareToneHz * lerpNum(0.5, 0.72, t.softness),
-        frequencyDecaySec: i,
-        gainStart: n * lerpNum(0.18, 0.34, t.snap),
-        gainEnd: 1e-4,
-        gainDecaySec: s,
-        stopSec: 0.16
-      },
-      noise: {
-        bandpassHz: r.snareNoiseHz * lerpNum(0.82, 1.18, t.air),
-        bandpassQ: 0.7 + r.noiseColor * 0.75 + t.snap * 0.3,
-        highpassHz: 1100 + r.noiseColor * 700 + t.air * 1200,
-        gainStart: n * lerpNum(0.42, 0.78, t.edge),
-        gainEnd: 1e-4,
-        gainDecaySec: l,
-        stopSec: 0.2
-      },
-      driveAmount: lerpNum(1.05, 2.1, (t.edge + t.snap) * 0.5),
-      outputGain: { start: 1, end: 1e-4, decaySec: c }
-    };
-  }
-  if (e.voice === "hat_closed" || e.voice === "hat_open") {
-    const i = e.voice === "hat_open",
-      s = r.hatHz * lerpNum(0.78, 1.14, t.air) * (i ? 0.92 : 0.84),
-      l = i ? 0.14 : 0.065;
-    return {
-      ...a,
-      kind: "hat",
-      open: i,
-      filters: {
-        highpassHz: s * lerpNum(0.5, 0.7, t.air),
-        bandpassHz: s,
-        bandpassQ: lerpNum(0.55, 0.95, t.edge) * (i ? 0.9 : 1),
-        lowpassHz: Math.min(12e3, s * lerpNum(0.95, 1.32, t.air) * (i ? 1.12 : 1)),
-        lowpassQ: 0.25 + t.edge * 0.12
-      },
-      noiseGain: r.hatNoiseMix,
-      metallic: {
-        waveA: r.hatOscA,
-        waveB: r.hatOscB,
-        frequencyAHz: s * 0.43,
-        frequencyBHz: s * 0.57,
-        envelope: vk(
-          n * lerpNum(0.04, 0.12, t.edge) * r.hatMetalMix,
-          lerpNum(0.0032, 0.0012, t.snap),
-          (i ? lerpNum(0.042, 0.02, t.snap) : lerpNum(0.026, 0.012, t.snap)) * t.decayScale
-        )
-      },
-      driveAmount: lerpNum(0.72, 1.8, t.edge),
-      outputEnvelope: vk(
-        n * (i ? 0.2 : 0.15) * lerpNum(0.85, 1.12, t.air),
-        lerpNum(0.0034, 0.0012, 1 - t.softness),
-        (i ? r.hatDecay * lerpNum(1.18, 0.76, t.snap) : r.hatDecay * lerpNum(0.92, 0.55, t.snap)) *
-          t.decayScale
-      ),
-      sourceStopSec: l
-    };
-  }
-  if (e.voice === "clap") {
-    const i = Array.from({ length: r.clapBursts }, (s, l) => {
-      const c = l * r.clapSpacing;
-      return Object.freeze({
-        offsetSec: c,
-        highpassHz: r.snareNoiseHz * 0.75 + l * 120 + t.air * 300,
-        envelope: vk(
-          n * Math.max(0.04, 0.12 - l * 0.024) * lerpNum(0.9, 1.15, t.snap),
-          lerpNum(0.0022, 0.0012, t.snap),
-          lerpNum(0.034, 0.018, t.snap) * t.decayScale
-        ),
-        sourceStopSec: c + 0.08
-      });
-    });
-    return { ...a, kind: "clap", bursts: i };
-  }
-  const o = lerpNum(r.percDecay, r.percDecay * 0.7, t.snap) * t.decayScale;
-  return {
-    ...a,
-    kind: "perc",
-    oscillator: {
-      wave: r.percOsc,
-      frequencyStartHz: 280 * r.percRatio,
-      frequencyEndHz: 180 * r.percRatio,
-      sweepSec: o,
-      stopSec: r.percDecay * t.decayScale + 0.02
-    },
-    bandpass: { frequencyHz: 520 * r.percRatio * lerpNum(0.88, 1.2, t.air), q: 3.8 + t.edge * 1.4 },
-    gain: {
-      start: n * lerpNum(0.18, 0.28, t.snap),
-      end: 1e-4,
-      decaySec: lerpNum(r.percDecay * 1.2, r.percDecay * 0.82, t.snap) * t.decayScale
-    }
-  };
+ * @param {import('../ts/live/drumBodies').DrumRecipeRequest} req @returns {import('../ts/live/drumBodies').DrumRecipe | null} */
+function PIe(req) {
+  return __XenTs_drumBodyCompiler.compileDrumRecipe(
+    req,
+    /** @type {Record<string, import('../ts/live/drumBodies').DrumKitCharacter>} */ (wIe),
+    J9,
+    __xenExtraRecipe
+  );
 }
-/** Seconds until the last source of a recipe stops. @param {import('../ts/live/drumBodies').DrumRecipe} e @returns {number} */
-function Z9(e) {
-  switch (e.kind) {
-    case "kick":
-      return Math.max(e.bodyOsc.stopSec, e.click.stopSec);
-    case "snare":
-      return Math.max(e.bodyOsc.stopSec, e.noise.stopSec);
-    case "hat":
-      return e.sourceStopSec;
-    case "clap":
-      return e.bursts.reduce((t, n) => Math.max(t, n.sourceStopSec), 0);
-    case "perc":
-      return e.oscillator.stopSec;
-    case "extended":
-      return e.xenSpec.durationSec;
-  }
+/** Seconds until the last source of a recipe stops. @param {import('../ts/live/drumBodies').DrumRecipe} recipe @returns {number} */
+function Z9(recipe) {
+  return __XenTs_drumBodyCompiler.getDrumRecipeStopSec(recipe);
 }
-const LL = 1,
-  DIe = 0.5,
-  Ak = (/** @type {number} */ e) => {
-    const t = clampNum(e, 0.5, 8),
-      n = 1024,
-      r = new Float32Array(n);
-    for (let a = 0; a < n; a += 1) {
-      const o = (a / (n - 1)) * 2 - 1;
-      r[a] = Math.tanh(o * t);
-    }
-    return r;
+const LL = __XenTs_drumBodyCompiler.DRUM_PCM_COMPILER_VERSION,
+  DIe = __XenTs_drumBodyCompiler.DEFAULT_TAIL_MARGIN_SEC,
+  Ak = (/** @type {number} */ driveAmount) => __XenTs_drumBodyCompiler.buildDriveCurve(driveAmount),
+  xk = (
+    /** @type {GainNode} */ gainNode,
+    /** @type {number} */ startSec,
+    /** @type {import('../ts/live/drumBodies').DrumEnvelope} */ env
+  ) => {
+    gainNode.gain.cancelScheduledValues(startSec);
+    gainNode.gain.setValueAtTime(env.initialGain, startSec);
+    gainNode.gain.linearRampToValueAtTime(env.peakGain, startSec + env.attackSec);
+    gainNode.gain.setTargetAtTime(env.targetGain, startSec + env.attackSec, env.targetTimeConstantSec);
   },
-  xk = (/** @type {GainNode} */ e, /** @type {number} */ t, /** @type {import('../ts/live/drumBodies').DrumEnvelope} */ n) => {
-    (e.gain.cancelScheduledValues(t),
-      e.gain.setValueAtTime(n.initialGain, t),
-      e.gain.linearRampToValueAtTime(n.peakGain, t + n.attackSec),
-      e.gain.setTargetAtTime(n.targetGain, t + n.attackSec, n.targetTimeConstantSec));
-  },
-  OIe = (/** @type {number} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {import('../ts/live/drumBodies').OfflineContextFactory | undefined} */ r) => {
-    if (r) return r(e, t, n);
-    const a = globalThis.OfflineAudioContext;
-    if (typeof a != "function")
+  OIe = (
+    /** @type {number} */ channels,
+    /** @type {number} */ frames,
+    /** @type {number} */ sampleRate,
+    /** @type {import('../ts/live/drumBodies').OfflineContextFactory | undefined} */ factory
+  ) => {
+    if (factory) return factory(channels, frames, sampleRate);
+    const Ctor = globalThis.OfflineAudioContext;
+    if (typeof Ctor !== "function")
       throw new Error(
         "OfflineAudioContext unavailable: Drum PCM compilation must run in a WebAudio-capable host"
       );
-    return new a(e, t, n);
+    return new Ctor(channels, frames, sampleRate);
   },
-  _Ie = (/** @type {BaseAudioContext} */ e, /** @type {Float32Array} */ t) => {
-    const n = e.createBuffer(1, t.length, e.sampleRate),
-      r = new Float32Array(t.length);
-    return (r.set(t), n.copyToChannel(r, 0, 0), n);
+  _Ie = (/** @type {BaseAudioContext} */ ctx, /** @type {Float32Array} */ samples) => {
+    const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+    const copy = new Float32Array(samples.length);
+    copy.set(samples);
+    buffer.copyToChannel(copy, 0, 0);
+    return buffer;
   },
-  Gn = /** @template {AudioNode} N @param {AudioNode} e @param {N} t @returns {N} */ (e, t) => (e.connect(t), t);
+  Gn = /** @template {AudioNode} N @param {AudioNode} src @param {N} dst @returns {N} */ (src, dst) => (
+    src.connect(dst),
+    dst
+  );
 /** Builds the synth of a recipe, starting at second 0.
- * @param {BaseAudioContext} e @param {AudioNode} t @param {import('../ts/live/drumBodies').DrumRecipe} n @param {Float32Array | null} r noise of the machine */
-function zIe(e, t, n, r) {
-  if (n.kind === "extended") {
-    __xenRenderExtended(e, t, 0, n.xenSpec);
+ * @param {BaseAudioContext} ctx @param {AudioNode} destination @param {import('../ts/live/drumBodies').DrumRecipe} recipe @param {Float32Array | null} noiseTable noise of the machine */
+function zIe(ctx, destination, recipe, noiseTable) {
+  if (recipe.kind === "extended") {
+    __xenRenderExtended(ctx, destination, 0, recipe.xenSpec);
     return;
   }
-  const a = () => {
-    if (!r) throw new Error(`Recipe ${n.pcmBodyKey} requires machine-shared noise data`);
-    const l = e.createBufferSource();
-    return ((l.buffer = _Ie(e, r)), l);
+  const createNoiseSource = () => {
+    if (!noiseTable) throw new Error(`Recipe ${recipe.pcmBodyKey} requires machine-shared noise data`);
+    const src = ctx.createBufferSource();
+    src.buffer = _Ie(ctx, noiseTable);
+    return src;
   };
-  if (n.kind === "kick") {
-    const l = e.createOscillator(),
-      c = e.createGain(),
-      d = a(),
-      p = e.createBiquadFilter(),
-      f = e.createGain(),
-      b = e.createGain(),
-      g = e.createWaveShaper(),
-      y = e.createBiquadFilter();
-    ((l.type = n.bodyOsc.wave),
-      Gn(l, c),
-      Gn(c, b),
-      Gn(d, p),
-      Gn(p, f),
-      Gn(f, b),
-      Gn(b, g),
-      Gn(g, y),
-      Gn(y, t),
-      (g.curve = Ak(n.driveAmount)),
-      (y.type = "lowpass"),
-      y.frequency.setValueAtTime(n.lowpass.startHz, 0),
-      y.frequency.exponentialRampToValueAtTime(n.lowpass.endHz, n.lowpass.sweepSec),
-      l.frequency.setValueAtTime(n.bodyOsc.frequencyStartHz, 0),
-      l.frequency.exponentialRampToValueAtTime(n.bodyOsc.frequencyEndHz, n.bodyOsc.decaySec),
-      c.gain.setValueAtTime(n.bodyOsc.gainStart, 0),
-      c.gain.exponentialRampToValueAtTime(n.bodyOsc.gainEnd, n.bodyOsc.decaySec),
-      (p.type = "highpass"),
-      p.frequency.setValueAtTime(n.click.highpassHz, 0),
-      f.gain.setValueAtTime(n.click.gainStart, 0),
-      f.gain.exponentialRampToValueAtTime(n.click.gainEnd, n.click.decaySec),
-      l.start(0),
-      l.stop(n.bodyOsc.stopSec),
-      d.start(0),
-      d.stop(n.click.stopSec));
+  if (recipe.kind === "kick") {
+    const osc = ctx.createOscillator(),
+      bodyGain = ctx.createGain(),
+      clickNoise = createNoiseSource(),
+      clickHp = ctx.createBiquadFilter(),
+      clickGain = ctx.createGain(),
+      sumGain = ctx.createGain(),
+      shaper = ctx.createWaveShaper(),
+      lowpass = ctx.createBiquadFilter();
+    osc.type = recipe.bodyOsc.wave;
+    Gn(osc, bodyGain);
+    Gn(bodyGain, sumGain);
+    Gn(clickNoise, clickHp);
+    Gn(clickHp, clickGain);
+    Gn(clickGain, sumGain);
+    Gn(sumGain, shaper);
+    Gn(shaper, lowpass);
+    Gn(lowpass, destination);
+    shaper.curve = Ak(recipe.driveAmount);
+    lowpass.type = "lowpass";
+    lowpass.frequency.setValueAtTime(recipe.lowpass.startHz, 0);
+    lowpass.frequency.exponentialRampToValueAtTime(recipe.lowpass.endHz, recipe.lowpass.sweepSec);
+    osc.frequency.setValueAtTime(recipe.bodyOsc.frequencyStartHz, 0);
+    osc.frequency.exponentialRampToValueAtTime(recipe.bodyOsc.frequencyEndHz, recipe.bodyOsc.decaySec);
+    bodyGain.gain.setValueAtTime(recipe.bodyOsc.gainStart, 0);
+    bodyGain.gain.exponentialRampToValueAtTime(recipe.bodyOsc.gainEnd, recipe.bodyOsc.decaySec);
+    clickHp.type = "highpass";
+    clickHp.frequency.setValueAtTime(recipe.click.highpassHz, 0);
+    clickGain.gain.setValueAtTime(recipe.click.gainStart, 0);
+    clickGain.gain.exponentialRampToValueAtTime(recipe.click.gainEnd, recipe.click.decaySec);
+    osc.start(0);
+    osc.stop(recipe.bodyOsc.stopSec);
+    clickNoise.start(0);
+    clickNoise.stop(recipe.click.stopSec);
     return;
   }
-  if (n.kind === "snare") {
-    const l = e.createOscillator(),
-      c = e.createGain(),
-      d = a(),
-      p = e.createBiquadFilter(),
-      f = e.createBiquadFilter(),
-      b = e.createGain(),
-      g = e.createWaveShaper(),
-      y = e.createGain();
-    ((l.type = n.bodyOsc.wave),
-      Gn(l, c),
-      Gn(c, g),
-      Gn(d, p),
-      Gn(p, f),
-      Gn(f, b),
-      Gn(b, g),
-      Gn(g, y),
-      Gn(y, t),
-      (g.curve = Ak(n.driveAmount)),
-      l.frequency.setValueAtTime(n.bodyOsc.frequencyStartHz, 0),
-      l.frequency.exponentialRampToValueAtTime(
-        n.bodyOsc.frequencyEndHz,
-        n.bodyOsc.frequencyDecaySec
-      ),
-      c.gain.setValueAtTime(n.bodyOsc.gainStart, 0),
-      c.gain.exponentialRampToValueAtTime(n.bodyOsc.gainEnd, n.bodyOsc.gainDecaySec),
-      (p.type = "bandpass"),
-      p.frequency.setValueAtTime(n.noise.bandpassHz, 0),
-      p.Q.setValueAtTime(n.noise.bandpassQ, 0),
-      (f.type = "highpass"),
-      f.frequency.setValueAtTime(n.noise.highpassHz, 0),
-      b.gain.setValueAtTime(n.noise.gainStart, 0),
-      b.gain.exponentialRampToValueAtTime(n.noise.gainEnd, n.noise.gainDecaySec),
-      y.gain.setValueAtTime(n.outputGain.start, 0),
-      y.gain.exponentialRampToValueAtTime(n.outputGain.end, n.outputGain.decaySec),
-      l.start(0),
-      l.stop(n.bodyOsc.stopSec),
-      d.start(0),
-      d.stop(n.noise.stopSec));
+  if (recipe.kind === "snare") {
+    const osc = ctx.createOscillator(),
+      bodyGain = ctx.createGain(),
+      noiseSrc = createNoiseSource(),
+      noiseBp = ctx.createBiquadFilter(),
+      noiseHp = ctx.createBiquadFilter(),
+      noiseGain = ctx.createGain(),
+      shaper = ctx.createWaveShaper(),
+      outGain = ctx.createGain();
+    osc.type = recipe.bodyOsc.wave;
+    Gn(osc, bodyGain);
+    Gn(bodyGain, shaper);
+    Gn(noiseSrc, noiseBp);
+    Gn(noiseBp, noiseHp);
+    Gn(noiseHp, noiseGain);
+    Gn(noiseGain, shaper);
+    Gn(shaper, outGain);
+    Gn(outGain, destination);
+    shaper.curve = Ak(recipe.driveAmount);
+    osc.frequency.setValueAtTime(recipe.bodyOsc.frequencyStartHz, 0);
+    osc.frequency.exponentialRampToValueAtTime(
+      recipe.bodyOsc.frequencyEndHz,
+      recipe.bodyOsc.frequencyDecaySec
+    );
+    bodyGain.gain.setValueAtTime(recipe.bodyOsc.gainStart, 0);
+    bodyGain.gain.exponentialRampToValueAtTime(recipe.bodyOsc.gainEnd, recipe.bodyOsc.gainDecaySec);
+    noiseBp.type = "bandpass";
+    noiseBp.frequency.setValueAtTime(recipe.noise.bandpassHz, 0);
+    noiseBp.Q.setValueAtTime(recipe.noise.bandpassQ, 0);
+    noiseHp.type = "highpass";
+    noiseHp.frequency.setValueAtTime(recipe.noise.highpassHz, 0);
+    noiseGain.gain.setValueAtTime(recipe.noise.gainStart, 0);
+    noiseGain.gain.exponentialRampToValueAtTime(recipe.noise.gainEnd, recipe.noise.gainDecaySec);
+    outGain.gain.setValueAtTime(recipe.outputGain.start, 0);
+    outGain.gain.exponentialRampToValueAtTime(recipe.outputGain.end, recipe.outputGain.decaySec);
+    osc.start(0);
+    osc.stop(recipe.bodyOsc.stopSec);
+    noiseSrc.start(0);
+    noiseSrc.stop(recipe.noise.stopSec);
     return;
   }
-  if (n.kind === "hat") {
-    const l = a(),
-      c = e.createBiquadFilter(),
-      d = e.createBiquadFilter(),
-      p = e.createBiquadFilter(),
-      f = e.createOscillator(),
-      b = e.createOscillator(),
-      g = e.createGain(),
-      y = e.createGain(),
-      x = e.createGain(),
-      A = e.createWaveShaper(),
-      M = e.createGain();
-    (Gn(l, c),
-      Gn(c, d),
-      Gn(d, p),
-      Gn(p, y),
-      Gn(y, x),
-      (f.type = n.metallic.waveA),
-      (b.type = n.metallic.waveB),
-      Gn(f, g),
-      Gn(b, g),
-      Gn(g, x),
-      Gn(x, A),
-      Gn(A, M),
-      Gn(M, t),
-      (c.type = "highpass"),
-      c.frequency.setValueAtTime(n.filters.highpassHz, 0),
-      (d.type = "bandpass"),
-      d.frequency.setValueAtTime(n.filters.bandpassHz, 0),
-      d.Q.setValueAtTime(n.filters.bandpassQ, 0),
-      (p.type = "lowpass"),
-      p.frequency.setValueAtTime(n.filters.lowpassHz, 0),
-      p.Q.setValueAtTime(n.filters.lowpassQ, 0),
-      y.gain.setValueAtTime(n.noiseGain, 0),
-      f.frequency.setValueAtTime(n.metallic.frequencyAHz, 0),
-      b.frequency.setValueAtTime(n.metallic.frequencyBHz, 0),
-      xk(g, 0, n.metallic.envelope),
-      (A.curve = Ak(n.driveAmount)),
-      n.liveOutputEnvelope ? M.gain.setValueAtTime(1, 0) : xk(M, 0, n.outputEnvelope),
-      l.start(0),
-      l.stop(n.sourceStopSec),
-      f.start(0),
-      b.start(0),
-      f.stop(n.sourceStopSec),
-      b.stop(n.sourceStopSec));
+  if (recipe.kind === "hat") {
+    const noiseSrc = createNoiseSource(),
+      hp = ctx.createBiquadFilter(),
+      bp = ctx.createBiquadFilter(),
+      lp = ctx.createBiquadFilter(),
+      oscA = ctx.createOscillator(),
+      oscB = ctx.createOscillator(),
+      metalGain = ctx.createGain(),
+      noiseGain = ctx.createGain(),
+      sumGain = ctx.createGain(),
+      shaper = ctx.createWaveShaper(),
+      outGain = ctx.createGain();
+    Gn(noiseSrc, hp);
+    Gn(hp, bp);
+    Gn(bp, lp);
+    Gn(lp, noiseGain);
+    Gn(noiseGain, sumGain);
+    oscA.type = recipe.metallic.waveA;
+    oscB.type = recipe.metallic.waveB;
+    Gn(oscA, metalGain);
+    Gn(oscB, metalGain);
+    Gn(metalGain, sumGain);
+    Gn(sumGain, shaper);
+    Gn(shaper, outGain);
+    Gn(outGain, destination);
+    hp.type = "highpass";
+    hp.frequency.setValueAtTime(recipe.filters.highpassHz, 0);
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(recipe.filters.bandpassHz, 0);
+    bp.Q.setValueAtTime(recipe.filters.bandpassQ, 0);
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(recipe.filters.lowpassHz, 0);
+    lp.Q.setValueAtTime(recipe.filters.lowpassQ, 0);
+    noiseGain.gain.setValueAtTime(recipe.noiseGain, 0);
+    oscA.frequency.setValueAtTime(recipe.metallic.frequencyAHz, 0);
+    oscB.frequency.setValueAtTime(recipe.metallic.frequencyBHz, 0);
+    xk(metalGain, 0, recipe.metallic.envelope);
+    shaper.curve = Ak(recipe.driveAmount);
+    if (recipe.liveOutputEnvelope) outGain.gain.setValueAtTime(1, 0);
+    else xk(outGain, 0, recipe.outputEnvelope);
+    noiseSrc.start(0);
+    noiseSrc.stop(recipe.sourceStopSec);
+    oscA.start(0);
+    oscB.start(0);
+    oscA.stop(recipe.sourceStopSec);
+    oscB.stop(recipe.sourceStopSec);
     return;
   }
-  if (n.kind === "clap") {
-    for (const l of n.bursts) {
-      const c = a(),
-        d = e.createBiquadFilter(),
-        p = e.createGain();
-      (Gn(c, d),
-        Gn(d, p),
-        Gn(p, t),
-        (d.type = "highpass"),
-        d.frequency.setValueAtTime(l.highpassHz, l.offsetSec),
-        xk(p, l.offsetSec, l.envelope),
-        c.start(l.offsetSec),
-        c.stop(l.sourceStopSec));
+  if (recipe.kind === "clap") {
+    for (const burst of recipe.bursts) {
+      const noiseSrc = createNoiseSource(),
+        hp = ctx.createBiquadFilter(),
+        burstGain = ctx.createGain();
+      Gn(noiseSrc, hp);
+      Gn(hp, burstGain);
+      Gn(burstGain, destination);
+      hp.type = "highpass";
+      hp.frequency.setValueAtTime(burst.highpassHz, burst.offsetSec);
+      xk(burstGain, burst.offsetSec, burst.envelope);
+      noiseSrc.start(burst.offsetSec);
+      noiseSrc.stop(burst.sourceStopSec);
     }
     return;
   }
-  const o = e.createOscillator(),
-    i = e.createBiquadFilter(),
-    s = e.createGain();
-  ((o.type = n.oscillator.wave),
-    Gn(o, i),
-    Gn(i, s),
-    Gn(s, t),
-    (i.type = "bandpass"),
-    i.frequency.setValueAtTime(n.bandpass.frequencyHz, 0),
-    i.Q.setValueAtTime(n.bandpass.q, 0),
-    o.frequency.setValueAtTime(n.oscillator.frequencyStartHz, 0),
-    o.frequency.exponentialRampToValueAtTime(n.oscillator.frequencyEndHz, n.oscillator.sweepSec),
-    s.gain.setValueAtTime(n.gain.start, 0),
-    s.gain.exponentialRampToValueAtTime(n.gain.end, n.gain.decaySec),
-    o.start(0),
-    o.stop(n.oscillator.stopSec));
+  const osc = ctx.createOscillator(),
+    bp = ctx.createBiquadFilter(),
+    outGain = ctx.createGain();
+  osc.type = recipe.oscillator.wave;
+  Gn(osc, bp);
+  Gn(bp, outGain);
+  Gn(outGain, destination);
+  bp.type = "bandpass";
+  bp.frequency.setValueAtTime(recipe.bandpass.frequencyHz, 0);
+  bp.Q.setValueAtTime(recipe.bandpass.q, 0);
+  osc.frequency.setValueAtTime(recipe.oscillator.frequencyStartHz, 0);
+  osc.frequency.exponentialRampToValueAtTime(
+    recipe.oscillator.frequencyEndHz,
+    recipe.oscillator.sweepSec
+  );
+  outGain.gain.setValueAtTime(recipe.gain.start, 0);
+  outGain.gain.exponentialRampToValueAtTime(recipe.gain.end, recipe.gain.decaySec);
+  osc.start(0);
+  osc.stop(recipe.oscillator.stopSec);
 }
-const jIe = (/** @type {Float32Array} */ e) => {
-  let t = 2166136261;
-  const n = new Uint8Array(e.buffer, e.byteOffset, e.byteLength);
-  for (let r = 0; r < n.length; r += 1) ((t ^= n[r]), (t = Math.imul(t, 16777619)));
-  return (t >>> 0).toString(16).padStart(8, "0");
-};
-/** @param {Float32Array | null | undefined} e */
-function BL(e) {
-  return e ? `fnv1a32:${jIe(e)}:${e.length}` : "none";
+/** @param {Float32Array | null | undefined} noiseTable */
+function BL(noiseTable) {
+  return __XenTs_drumBodyCompiler.formatNoiseTableIdentity(noiseTable);
 }
-/** @param {import('../ts/live/drumBodies').DrumRecipe} e @param {number} t sample rate @param {Float32Array | undefined} n */
-function DL(e, t, n) {
-  const r = e.exactPcmCacheRequiresNoiseTableIdentity ? BL(n) : "not-required";
-  return `drum-pcm-v${LL}:${t}:${r}:${e.pcmBodyKey}`;
+/** @param {import('../ts/live/drumBodies').DrumRecipe} recipe @param {number} sampleRate @param {Float32Array | undefined} noiseTable */
+function DL(recipe, sampleRate, noiseTable) {
+  return __XenTs_drumBodyCompiler.buildDrumPcmCacheKey(recipe, sampleRate, noiseTable, LL);
 }
-/** @param {import('../ts/live/drumBodies').DrumRecipe} e @param {number} [t] */
-function GIe(e, t = DIe) {
-  return Z9(e) + Math.max(0.1, t);
+/** @param {import('../ts/live/drumBodies').DrumRecipe} recipe @param {number} [tailMarginSec] */
+function GIe(recipe, tailMarginSec = DIe) {
+  return __XenTs_drumBodyCompiler.getDrumRecipeRenderDurationSec(recipe, tailMarginSec);
 }
-const HIe = (/** @type {Float32Array} */ e, /** @type {number} */ t) => {
-  let n = 0,
-    r = 0,
-    a = 0;
-  for (let o = 0; o < e.length; o += 1) {
-    const i = Math.abs(e[o]);
-    (i > n && (n = i), o >= t && i > a && (a = i), (r += e[o] * e[o]));
-  }
-  return { peak: n, rms: Math.sqrt(r / Math.max(1, e.length)), tailPeak: a };
-};
+const HIe = (/** @type {Float32Array} */ samples, /** @type {number} */ sourceStopFrame) =>
+  __XenTs_drumBodyCompiler.measureCompiledBodyMetrics(samples, sourceStopFrame);
 /** Renders the body of a recipe.
- * @param {import('../ts/live/drumBodies').DrumRecipe} e @param {import('../ts/live/drumBodies').BodyRenderOptions} t @returns {Promise<import('../ts/live/drumBodies').CompiledBody>} */
-async function VIe(e, t) {
-  const n = Math.max(8e3, Math.round(t.sampleRate)),
-    r = e.exactPcmCacheRequiresNoiseTableIdentity,
-    a = r ? (t.noiseTable ?? null) : null;
-  if (r && (!a || a.length < n))
+ * @param {import('../ts/live/drumBodies').DrumRecipe} recipe @param {import('../ts/live/drumBodies').BodyRenderOptions} options @returns {Promise<import('../ts/live/drumBodies').CompiledBody>} */
+async function VIe(recipe, options) {
+  const sampleRate = Math.max(8e3, Math.round(options.sampleRate)),
+    needsNoise = recipe.exactPcmCacheRequiresNoiseTableIdentity,
+    noiseTable = needsNoise ? (options.noiseTable ?? null) : null;
+  if (needsNoise && (!noiseTable || noiseTable.length < sampleRate))
     throw new Error(
-      `Recipe ${e.pcmBodyKey} requires an explicit shared noise table with at least one second of PCM`
+      `Recipe ${recipe.pcmBodyKey} requires an explicit shared noise table with at least one second of PCM`
     );
-  const o = GIe(e, t.tailMarginSec),
-    i = Math.max(1, Math.ceil(o * n)),
-    s = OIe(1, i, n, t.offlineContextFactory);
-  zIe(s, s.destination, e, a);
-  const /** @type {AudioBuffer} */ l = await s.startRendering(),
-    c = new Float32Array(l.getChannelData(0)),
-    d = Math.min(c.length, Math.ceil(Z9(e) * n)),
-    p = HIe(c, d),
-    f = r ? BL(a ?? void 0) : "not-required";
+  const renderDurationSec = GIe(recipe, options.tailMarginSec),
+    frameCount = Math.max(1, Math.ceil(renderDurationSec * sampleRate)),
+    offlineCtx = OIe(1, frameCount, sampleRate, options.offlineContextFactory);
+  zIe(offlineCtx, offlineCtx.destination, recipe, noiseTable);
+  const /** @type {AudioBuffer} */ rendered = await offlineCtx.startRendering(),
+    samples = new Float32Array(rendered.getChannelData(0)),
+    sourceStopFrame = Math.min(samples.length, Math.ceil(Z9(recipe) * sampleRate)),
+    metrics = HIe(samples, sourceStopFrame),
+    noiseTableIdentity = needsNoise ? BL(noiseTable ?? undefined) : "not-required";
   return Object.freeze({
     compilerVersion: LL,
-    bodyKey: e.pcmBodyKey,
-    cacheKey: DL(e, n, a ?? void 0),
-    sampleRate: n,
-    noiseTableIdentity: f,
-    sourceStopFrame: d,
-    frameLength: c.length,
-    renderedDurationSec: c.length / n,
-    samples: c,
-    ...p,
+    bodyKey: recipe.pcmBodyKey,
+    cacheKey: DL(recipe, sampleRate, noiseTable ?? undefined),
+    sampleRate,
+    noiseTableIdentity,
+    sourceStopFrame,
+    frameLength: samples.length,
+    renderedDurationSec: samples.length / sampleRate,
+    samples,
+    ...metrics,
     bodyChannelLayout: "mono-pre-pan",
-    panOwnedHere: !1,
-    chokeOwnedHere: !1,
-    clockOwnedHere: !1,
-    productOwnerChanged: !1
+    panOwnedHere: false,
+    chokeOwnedHere: false,
+    clockOwnedHere: false,
+    productOwnerChanged: false
   });
 }
 function tEe() {
-  const [e, t] = P.useState(0),
-    n = P.useRef([]),
-    r = P.useCallback((o, i) => {
+  const [metronomePulse, setMetronomePulse] = P.useState(0),
+    metronomeTimeoutsRef = P.useRef([]),
+    scheduleStableRhythmMetronomePulse = P.useCallback((event, nowSec) => {
       /* LIVEPATH-02: metronomePulse is passed on but read by no component; each pulse re-rendered the whole app once per beat with no visible change (verified by DOM mutation diff). Kept as API, no timer, no state. */ return;
-      if (o.step16 % 4 !== 0) return;
-      const s = Math.max(0, (o.timeSec - i) * 1e3),
-        l = window.setTimeout(() => {
-          t((c) => c + 1);
-        }, s);
-      n.current.push(l);
+      if (event.step16 % 4 !== 0) return;
+      const delayMs = Math.max(0, (event.timeSec - nowSec) * 1e3),
+        timeoutId = window.setTimeout(() => {
+          setMetronomePulse((count) => count + 1);
+        }, delayMs);
+      metronomeTimeoutsRef.current.push(timeoutId);
     }, []),
-    a = P.useCallback(() => {
-      (n.current.forEach((o) => window.clearTimeout(o)), (n.current = []));
+    clearStableRhythmMetronomeTimeouts = P.useCallback(() => {
+      metronomeTimeoutsRef.current.forEach((timeoutId) => window.clearTimeout(timeoutId));
+      metronomeTimeoutsRef.current = [];
     }, []);
   return P.useMemo(
     () => ({
-      metronomePulse: e,
-      metronomeTimeoutsRef: n,
-      scheduleStableRhythmMetronomePulse: r,
-      clearStableRhythmMetronomeTimeouts: a
+      metronomePulse,
+      metronomeTimeoutsRef,
+      scheduleStableRhythmMetronomePulse,
+      clearStableRhythmMetronomeTimeouts
     }),
-    [a, e, r]
+    [clearStableRhythmMetronomeTimeouts, metronomePulse, scheduleStableRhythmMetronomePulse]
   );
 }
-function nEe(e) {
-  const t = H9({
-    refs: e.refs,
-    waveRadius: e.params.waveRadius,
-    waveDecay: e.params.waveDecay,
-    baseWaveMaxRadius: e.baseWaveMaxRadius,
-    clampValue: e.clampValue
+function nEe(options) {
+  const wave = H9({
+    refs: options.refs,
+    waveRadius: options.params.waveRadius,
+    waveDecay: options.params.waveDecay,
+    baseWaveMaxRadius: options.baseWaveMaxRadius,
+    clampValue: options.clampValue
   });
-  e.markWaveLaunch();
-  const n = e.freqFromY(t.cursorY);
-  return (
-    (e.resolvePlayAudio
-      ? e.resolvePlayAudio({ cursorY: t.cursorY, freq: n })
-      : e.playAudio !== !1) && e.playWaveStartSound(n, !1, { waveLaunchX: t.cursorX }),
-    t
-  );
+  options.markWaveLaunch();
+  const freqHz = options.freqFromY(wave.cursorY);
+  const shouldPlayAudio = options.resolvePlayAudio
+    ? options.resolvePlayAudio({ cursorY: wave.cursorY, freq: freqHz })
+    : options.playAudio !== false;
+  if (shouldPlayAudio) {
+    options.playWaveStartSound(freqHz, false, { waveLaunchX: wave.cursorX });
+  }
+  return wave;
 }
 const /** The live graph before anything sounds.
    * @type {(field: { gameWidth: number; gameHeight: number }) => Xen.LiveGraph} */
-  rEe = ({ gameWidth: e, gameHeight: t }) => ({
-    cursorX: e / 2,
-    cursorY: t / 2,
+  rEe = ({ gameWidth, gameHeight }) => ({
+    cursorX: gameWidth / 2,
+    cursorY: gameHeight / 2,
     wobble: 0,
     wobblePhase: 0,
     osc: null,
@@ -1063,321 +854,352 @@ const /** The live graph before anything sounds.
   }),
   /** Place of the cursor for the drawing.
    * @type {(graph: Xen.Ref<Xen.LiveGraph>) => import('../ts/live/liveState').LiveCursor} */
-  dO = (e) => ({
-    cursorX: e.current.cursorX,
-    cursorY: e.current.cursorY,
-    wobble: e.current.wobble,
-    wobblePhase: e.current.wobblePhase
+  dO = (graphRef) => ({
+    cursorX: graphRef.current.cursorX,
+    cursorY: graphRef.current.cursorY,
+    wobble: graphRef.current.wobble,
+    wobblePhase: graphRef.current.wobblePhase
   }),
-  aEe = (/** @type {Xen.Ref<Xen.LiveGraph>} */ e, t) => ((e.current.cursorY = t), t),
-  oEe = (/** @type {Xen.Ref<Xen.LiveGraph>} */ e) => {
-    ((e.current.ripples = []),
-      (e.current.sectorPulses = []),
-      (e.current.directedPulses = []),
-      (e.current.impactRipples = []),
-      (e.current.nextAbsoluteStep = null));
+  aEe = (/** @type {Xen.Ref<Xen.LiveGraph>} */ graphRef, nextCursorY) => {
+    graphRef.current.cursorY = nextCursorY;
+    return nextCursorY;
+  },
+  oEe = (/** @type {Xen.Ref<Xen.LiveGraph>} */ graphRef) => {
+    graphRef.current.ripples = [];
+    graphRef.current.sectorPulses = [];
+    graphRef.current.directedPulses = [];
+    graphRef.current.impactRipples = [];
+    graphRef.current.nextAbsoluteStep = null;
   };
-function iEe(/** @type {Xen.Props<'nexusParamsRef' | 'updateNParams'>} */ { nexusParamsRef: e, updateNParams: t }) {
+function iEe(/** @type {Xen.Props<'nexusParamsRef' | 'updateNParams'>} */ { nexusParamsRef, updateNParams }) {
   return {
-    setDronePreset: (i) => {
-      const l = e.current.droneJIOvertonesByPreset[i] ?? Ud();
-      t({ dronePreset: i, droneJIOvertones: { ...l }, ...__xenDronePresetStart(i) });
+    setDronePreset: (presetId) => {
+      const overtones = nexusParamsRef.current.droneJIOvertonesByPreset[presetId] ?? Ud();
+      updateNParams({
+        dronePreset: presetId,
+        droneJIOvertones: { ...overtones },
+        ...__xenDronePresetStart(presetId)
+      });
     },
-    setDroneOvertone: (i, s) => {
-      const l = e.current.dronePreset,
-        c = e.current.droneJIOvertonesByPreset,
-        d = { ...(c[l] ?? Ud()), [i]: s };
-      t({ droneJIOvertones: d, droneJIOvertonesByPreset: { ...c, [l]: d } });
+    setDroneOvertone: (overtoneKey, level) => {
+      const presetId = nexusParamsRef.current.dronePreset;
+      const byPreset = nexusParamsRef.current.droneJIOvertonesByPreset;
+      const nextOvertones = { ...(byPreset[presetId] ?? Ud()), [overtoneKey]: level };
+      updateNParams({
+        droneJIOvertones: nextOvertones,
+        droneJIOvertonesByPreset: { ...byPreset, [presetId]: nextOvertones }
+      });
     },
-    setWaveOvertone: (i, s) => {
-      t({ waveOvertones: { ...e.current.waveOvertones, [i]: s } });
+    setWaveOvertone: (overtoneKey, level) => {
+      updateNParams({
+        waveOvertones: { ...nexusParamsRef.current.waveOvertones, [overtoneKey]: level }
+      });
     },
-    applyWaveOvertonePreset: (i) => {
-      const s = mH.find((l) => l.value === i);
-      s &&
-        t({
-          waveOvertonesEnabled: i === "empty" ? e.current.waveOvertonesEnabled : !0,
-          waveOvertones: { ...s.mix },
-          waveOvertoneGlobalLevel: s.globalLevel
+    applyWaveOvertonePreset: (presetId) => {
+      const preset = mH.find((entry) => entry.value === presetId);
+      if (preset) {
+        updateNParams({
+          waveOvertonesEnabled: presetId === "empty" ? nexusParamsRef.current.waveOvertonesEnabled : true,
+          waveOvertones: { ...preset.mix },
+          waveOvertoneGlobalLevel: preset.globalLevel
         });
+      }
     }
   };
 }
-function sEe(e, t) {
-  return t.includes(e) ? t.filter((n) => n !== e) : [...t, e];
+function sEe(step, currentMutes) {
+  return __XenTs_drumBodyCompiler.toggleGridMutedStep(step, currentMutes);
 }
 function __xenGridOffsetValue(value) {
-  return clampNum(value, -50, 50);
+  return __XenTs_drumBodyCompiler.clampGridOffsetValue(value);
 }
 function __xenGridShiftCents(tuning, offsets) {
-  const count = Zd(tuning);
-  let total = 0;
-  for (let i = 0; i < count; i++) total += offsets?.[i] ?? 0;
-  return count ? (total / count) * 10 : 0;
+  return __XenTs_drumBodyCompiler.computeGridShiftCents(Zd(tuning), offsets);
 }
 function __xenShiftGridOffsets(tuning, offsets, targetCents) {
-  const count = Zd(tuning),
-    values = Array.from({ length: count }, (_, i) => __xenGridOffsetValue(offsets?.[i] ?? 0));
-  if (!Number.isFinite(targetCents) || !count) return values;
-  let low = -Infinity,
-    high = Infinity;
-  for (const value of values) {
-    low = Math.max(low, -50 - value);
-    high = Math.min(high, 50 - value);
+  return __XenTs_drumBodyCompiler.shiftGridOffsetsToTargetCents(Zd(tuning), offsets, targetCents);
+}
+function lEe(stepCount, offsets, stepIndex, offsetValue) {
+  return __XenTs_drumBodyCompiler.updateGridStepOffset(stepCount, offsets, stepIndex, offsetValue);
+}
+function cEe(gridTuning, mutedSteps, updateNParams) {
+  updateNParams({ manualGridMutedSteps: WSe(gridTuning, mutedSteps) });
+}
+function uEe(/** @type {Xen.Props<'updateNParams'>} */ options) {
+  const { params, step, updateNParams, commitResonanceCursorY, currentCursorY } = options;
+  const wrappedStep = CW(params.gridTuning, step);
+  const currentMutes = params.manualGridMutedSteps ?? [];
+  const nextMutes = sEe(wrappedStep, currentMutes);
+  cEe(params.gridTuning, nextMutes, updateNParams);
+  if (params.lockCursorToGrid) {
+    commitResonanceCursorY(currentCursorY, { syncHud: false });
   }
-  const delta = clampNum((targetCents - __xenGridShiftCents(tuning, values)) / 10, low, high);
-  return values.map((value) => __xenGridOffsetValue(value + delta));
 }
-function lEe(e, t, n, r) {
-  const a = [...(t ?? Array.from({ length: e }, () => 0))];
-  return ((a[n] = __xenGridOffsetValue(r)), a);
-}
-function cEe(e, t, n) {
-  n({ manualGridMutedSteps: WSe(e, t) });
-}
-function uEe(/** @type {Xen.Props<'updateNParams'>} */ e) {
-  const { params: t, step: n, updateNParams: r, commitResonanceCursorY: a, currentCursorY: o } = e,
-    i = CW(t.gridTuning, n),
-    s = t.manualGridMutedSteps ?? [],
-    l = sEe(i, s);
-  (cEe(t.gridTuning, l, r), t.lockCursorToGrid && a(o, { syncHud: !1 }));
-}
-function dEe(/** @type {Xen.Props<'updateNParams'>} */ e) {
+function dEe(/** @type {Xen.Props<'updateNParams'>} */ options) {
   const {
-      params: t,
-      step: n,
-      offsetValue: r,
-      updateNParams: a,
-      commitResonanceCursorY: o,
-      currentCursorY: i
-    } = e,
-    s = Zd(t.gridTuning),
-    l = CW(t.gridTuning, n),
-    c = lEe(s, t.manualGridStepOffsets, l, r);
-  (a({ manualGridStepOffsets: c }), t.lockCursorToGrid && o(i, { syncHud: !1 }));
+    params,
+    step,
+    offsetValue,
+    updateNParams,
+    commitResonanceCursorY,
+    currentCursorY
+  } = options;
+  const stepCount = Zd(params.gridTuning);
+  const wrappedStep = CW(params.gridTuning, step);
+  const nextOffsets = lEe(stepCount, params.manualGridStepOffsets, wrappedStep, offsetValue);
+  updateNParams({ manualGridStepOffsets: nextOffsets });
+  if (params.lockCursorToGrid) {
+    commitResonanceCursorY(currentCursorY, { syncHud: false });
+  }
 }
-function mEe(/** @type {Xen.Props<'updateNParams'>} */ e) {
+function mEe(/** @type {Xen.Props<'updateNParams'>} */ options) {
   const {
-      params: t,
-      nextTuning: n,
-      updateNParams: r,
-      keyboardWindowOffsetRef: a,
-      commitResonanceCursorY: o,
-      setKeyboardWindowStamp: i,
-      currentCursorY: s
-    } = e,
+    params,
+    nextTuning,
+    updateNParams,
+    keyboardWindowOffsetRef,
+    commitResonanceCursorY,
+    setKeyboardWindowStamp,
+    currentCursorY
+  } = options;
+  const {
+    newGridStates,
+    resolvedGridMode,
+    nextMutes,
+    nextOffsets
+  } = qSe(
     {
-      newGridStates: l,
-      resolvedGridMode: c,
-      nextMutes: d,
-      nextOffsets: p
-    } = qSe(
-      {
-        gridTuning: t.gridTuning,
-        gridMode: t.gridMode,
-        gridBase: t.gridBase,
-        rememberGrid: t.rememberGrid,
-        gridStates: t.gridStates,
-        manualGridMutedSteps: t.manualGridMutedSteps ?? [],
-        manualGridStepOffsets: t.manualGridStepOffsets ?? []
-      },
-      n
-    );
-  (r({
-    gridTuning: n,
-    gridMode: c,
-    gridStates: l,
-    manualGridMutedSteps: d,
-    manualGridStepOffsets: p
-  }),
-    (a.current = 0),
-    t.lockCursorToGrid ? o(s, { syncHud: !1, refreshKeyboardWindow: !0 }) : i((f) => f + 1));
+      gridTuning: params.gridTuning,
+      gridMode: params.gridMode,
+      gridBase: params.gridBase,
+      rememberGrid: params.rememberGrid,
+      gridStates: params.gridStates,
+      manualGridMutedSteps: params.manualGridMutedSteps ?? [],
+      manualGridStepOffsets: params.manualGridStepOffsets ?? []
+    },
+    nextTuning
+  );
+  updateNParams({
+    gridTuning: nextTuning,
+    gridMode: resolvedGridMode,
+    gridStates: newGridStates,
+    manualGridMutedSteps: nextMutes,
+    manualGridStepOffsets: nextOffsets
+  });
+  keyboardWindowOffsetRef.current = 0;
+  if (params.lockCursorToGrid) {
+    commitResonanceCursorY(currentCursorY, { syncHud: false, refreshKeyboardWindow: true });
+  } else {
+    setKeyboardWindowStamp((stamp) => stamp + 1);
+  }
 }
-function pEe(/** @type {Pick<Xen.LiveParams, 'gridTuning' | 'gridBase' | 'manualGridMutedSteps' | 'manualGridStepOffsets'>} */ e) {
+function pEe(/** @type {Pick<Xen.LiveParams, 'gridTuning' | 'gridBase' | 'manualGridMutedSteps' | 'manualGridStepOffsets'>} */ gridParams) {
   return $Se({
-    gridTuning: e.gridTuning,
-    gridBase: e.gridBase,
-    manualGridMutedSteps: e.manualGridMutedSteps ?? [],
-    manualGridStepOffsets: e.manualGridStepOffsets ?? []
+    gridTuning: gridParams.gridTuning,
+    gridBase: gridParams.gridBase,
+    manualGridMutedSteps: gridParams.manualGridMutedSteps ?? [],
+    manualGridStepOffsets: gridParams.manualGridStepOffsets ?? []
   });
 }
 function hEe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs' | 'updateNParams'>} */ {
-  nexusParamsRef: e,
-  nexusRefs: t,
-  updateNParams: n,
-  commitResonanceCursorY: r,
-  keyboardWindowOffsetRef: a,
-  setKeyboardWindowStamp: o
+  nexusParamsRef,
+  nexusRefs,
+  updateNParams,
+  commitResonanceCursorY,
+  keyboardWindowOffsetRef,
+  setKeyboardWindowStamp
 }) {
   return {
     shiftGridOffsets: (cents) => {
-      const p = e.current;
-      n({
-        manualGridStepOffsets: __xenShiftGridOffsets(p.gridTuning, p.manualGridStepOffsets, cents)
+      const params = nexusParamsRef.current;
+      updateNParams({
+        manualGridStepOffsets: __xenShiftGridOffsets(params.gridTuning, params.manualGridStepOffsets, cents)
       });
-      p.lockCursorToGrid && r(t.current.cursorY, { syncHud: !1 });
+      if (params.lockCursorToGrid) {
+        commitResonanceCursorY(nexusRefs.current.cursorY, { syncHud: false });
+      }
     },
-    toggleManualGridStepMute: (d) => {
+    toggleManualGridStepMute: (step) => {
       uEe({
-        params: e.current,
-        step: d,
-        updateNParams: n,
-        commitResonanceCursorY: r,
-        currentCursorY: t.current.cursorY
+        params: nexusParamsRef.current,
+        step,
+        updateNParams,
+        commitResonanceCursorY,
+        currentCursorY: nexusRefs.current.cursorY
       });
     },
-    setManualGridStepOffset: (d, p) => {
+    setManualGridStepOffset: (step, offsetValue) => {
       dEe({
-        params: e.current,
-        step: d,
-        offsetValue: p,
-        updateNParams: n,
-        commitResonanceCursorY: r,
-        currentCursorY: t.current.cursorY
+        params: nexusParamsRef.current,
+        step,
+        offsetValue,
+        updateNParams,
+        commitResonanceCursorY,
+        currentCursorY: nexusRefs.current.cursorY
       });
     },
-    changeGridTuning: (d) => {
+    changeGridTuning: (nextTuning) => {
       mEe({
-        params: e.current,
-        nextTuning: d,
-        updateNParams: n,
-        keyboardWindowOffsetRef: a,
-        commitResonanceCursorY: r,
-        setKeyboardWindowStamp: o,
-        currentCursorY: t.current.cursorY
+        params: nexusParamsRef.current,
+        nextTuning,
+        updateNParams,
+        keyboardWindowOffsetRef,
+        commitResonanceCursorY,
+        setKeyboardWindowStamp,
+        currentCursorY: nexusRefs.current.cursorY
       });
     },
     getVisibleGridLines: () =>
-      __xenGridMuted(e.current)
+      __xenGridMuted(nexusParamsRef.current)
         ? __xenEmptyGrid
         : pEe({
-            gridTuning: e.current.gridTuning,
-            gridBase: e.current.gridBase,
-            manualGridMutedSteps: e.current.manualGridMutedSteps,
-            manualGridStepOffsets: e.current.manualGridStepOffsets
+            gridTuning: nexusParamsRef.current.gridTuning,
+            gridBase: nexusParamsRef.current.gridBase,
+            manualGridMutedSteps: nexusParamsRef.current.manualGridMutedSteps,
+            manualGridStepOffsets: nexusParamsRef.current.manualGridStepOffsets
           })
   };
 }
 function fEe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs' | 'updateNParams'>} */ {
-  particleSystem: e,
-  audioCtx: t,
-  audioCtxRef: n,
-  nexusParamsRef: r,
-  nexusRefs: a,
-  updateNParams: o,
-  playNexusAgentTone: i
+  particleSystem,
+  audioCtx,
+  audioCtxRef,
+  nexusParamsRef,
+  nexusRefs,
+  updateNParams,
+  playNexusAgentTone
 }) {
-  const s = lw(e),
-    l = (p) => {
-      const f = a.current.agents[p],
-        b = n.current ?? t;
-      if (!f || !b) return;
-      const g = r.current,
-        y = Qa(a.current.cursorY),
-        x = particlePitch(y, f.ratio);
-      i(
-        x.playbackFreq,
-        g.particleVolume * (g.agentVolumes[p] ?? 1) * 0.72,
-        g.echoOn && a.current.delayNode ? a.current.delayNode : void 0,
-        void 0,
-        void 0,
-        { x: f.x, y: f.y },
-        "particle",
-        y,
-        { agentIndex: p }
-      );
-    };
+  const activeParticleNodes = lw(particleSystem);
+  const pingAgent = (agentIndex) => {
+    const agent = nexusRefs.current.agents[agentIndex];
+    const ctx = audioCtxRef.current ?? audioCtx;
+    if (!agent || !ctx) return;
+    const params = nexusParamsRef.current;
+    const baseFreqHz = Qa(nexusRefs.current.cursorY);
+    const pitch = particlePitch(baseFreqHz, agent.ratio);
+    playNexusAgentTone(
+      pitch.playbackFreq,
+      params.particleVolume * (params.agentVolumes[agentIndex] ?? 1) * 0.72,
+      params.echoOn && nexusRefs.current.delayNode ? nexusRefs.current.delayNode : undefined,
+      undefined,
+      undefined,
+      { x: agent.x, y: agent.y },
+      "particle",
+      baseFreqHz,
+      { agentIndex }
+    );
+  };
   return {
-    activeParticleNodes: s,
-    toggleNexusAgent: (p, f) => {
-      const b = [...r.current.agentEnabled],
-        g = !!b[p];
-      b[p] = !b[p];
-      const y = a.current.agents[p];
-      (y && ((y.lastHit = b[p] ? 0 : Number.POSITIVE_INFINITY), (y.lastHitAudioTimeSec = void 0)),
-        o({ agentEnabled: b }),
-        f?.pingOnEnable && !g && b[p] && l(p));
+    activeParticleNodes,
+    toggleNexusAgent: (agentIndex, options) => {
+      const nextEnabled = [...nexusParamsRef.current.agentEnabled];
+      const wasEnabled = !!nextEnabled[agentIndex];
+      nextEnabled[agentIndex] = !nextEnabled[agentIndex];
+      const agent = nexusRefs.current.agents[agentIndex];
+      if (agent) {
+        agent.lastHit = nextEnabled[agentIndex] ? 0 : Number.POSITIVE_INFINITY;
+        agent.lastHitAudioTimeSec = undefined;
+      }
+      updateNParams({ agentEnabled: nextEnabled });
+      if (options?.pingOnEnable && !wasEnabled && nextEnabled[agentIndex]) {
+        pingAgent(agentIndex);
+      }
     },
     setAllNexusAgents: (enabled) => {
-      const next = r.current.agentEnabled.map(() => !!enabled);
-      a.current.agents.forEach((/** @type {Xen.LiveAgent} */ agent, index) => {
+      const next = nexusParamsRef.current.agentEnabled.map(() => !!enabled);
+      nexusRefs.current.agents.forEach((/** @type {Xen.LiveAgent} */ agent, index) => {
         if (index >= next.length) return;
         agent.lastHit = next[index] ? 0 : Number.POSITIVE_INFINITY;
-        agent.lastHitAudioTimeSec = void 0;
+        agent.lastHitAudioTimeSec = undefined;
       });
-      o({ agentEnabled: next });
+      updateNParams({ agentEnabled: next });
     },
-    setNexusAgentVolume: (p, f) => {
-      const b = [...r.current.agentVolumes];
-      ((b[p] = f), o({ agentVolumes: b }));
+    setNexusAgentVolume: (agentIndex, volume) => {
+      const nextVolumes = [...nexusParamsRef.current.agentVolumes];
+      nextVolumes[agentIndex] = volume;
+      updateNParams({ agentVolumes: nextVolumes });
     }
   };
 }
-function gEe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs' | 'updateNParams'>} */ { nexusParamsRef: e, nexusRefs: t, updateNParams: n, commitResonanceCursorY: r }) {
-  const a = (l) => {
-    const { nodes: c, nexusPatch: d } = ike(l, e.current.churchMode),
-      p = vr * 0.5,
-      f = ir * 0.5;
-    t.current.agents = c.map((g, y) => ({
-      x: p + Math.cos((Math.PI * 2 * y) / c.length) * (120 + Math.random() * 90),
-      y: f + Math.sin((Math.PI * 2 * y) / c.length) * (120 + Math.random() * 90),
+function gEe(/** @type {Xen.Props<'nexusParamsRef' | 'nexusRefs' | 'updateNParams'>} */ {
+  nexusParamsRef,
+  nexusRefs,
+  updateNParams,
+  commitResonanceCursorY
+}) {
+  const setParticleSystem = (nextSystem) => {
+    const { nodes, nexusPatch } = ike(nextSystem, nexusParamsRef.current.churchMode);
+    const centerX = vr * 0.5;
+    const centerY = ir * 0.5;
+    nexusRefs.current.agents = nodes.map((node, index) => ({
+      x: centerX + Math.cos((Math.PI * 2 * index) / nodes.length) * (120 + Math.random() * 90),
+      y: centerY + Math.sin((Math.PI * 2 * index) / nodes.length) * (120 + Math.random() * 90),
       vx: (Math.random() - 0.5) * 50,
       vy: (Math.random() - 0.5) * 50,
-      ratio: g.ratio,
-      label: g.label,
+      ratio: node.ratio,
+      label: node.label,
       phase: Math.random() * Math.PI * 2,
       lastHit: 0,
       lastHitAudioTimeSec: 0,
       lastHitGain: 1,
-      lastHitX: p,
-      lastHitY: f,
+      lastHitX: centerX,
+      lastHitY: centerY,
       history: []
     }));
-    const b = e.current;
-    n({ ...d, quantizeOn: b.quantizeOn, quantizeBpm: b.quantizeBpm });
+    const currentParams = nexusParamsRef.current;
+    updateNParams({
+      ...nexusPatch,
+      quantizeOn: currentParams.quantizeOn,
+      quantizeBpm: currentParams.quantizeBpm
+    });
   };
   return {
-    setParticleSystem: a,
-    cycleParticleSystem: (l = 1) => {
-      const c = ["ji", "12edo", "bp"],
-        d = e.current.particleSystem,
-        f = (c.indexOf(d) + l + c.length) % c.length;
-      a(c[f]);
+    setParticleSystem,
+    cycleParticleSystem: (direction = 1) => {
+      const systems = ["ji", "12edo", "bp"];
+      const currentSystem = nexusParamsRef.current.particleSystem;
+      const nextIndex = (systems.indexOf(currentSystem) + direction + systems.length) % systems.length;
+      setParticleSystem(systems[nextIndex]);
     },
-    setChurchMode: (l) => {
-      const { nextEnabled: c, nexusPatch: d } = ske(e.current.particleSystem, l);
-      (t.current.agents.forEach((/** @type {Xen.LiveAgent} */ p, f) => {
-        f >= c.length ||
-          ((p.lastHit = c[f] ? 0 : Number.POSITIVE_INFINITY), (p.lastHitAudioTimeSec = void 0));
-      }),
-        n(d));
+    setChurchMode: (churchMode) => {
+      const { nextEnabled, nexusPatch } = ske(nexusParamsRef.current.particleSystem, churchMode);
+      nexusRefs.current.agents.forEach((/** @type {Xen.LiveAgent} */ agent, index) => {
+        if (index >= nextEnabled.length) return;
+        agent.lastHit = nextEnabled[index] ? 0 : Number.POSITIVE_INFINITY;
+        agent.lastHitAudioTimeSec = undefined;
+      });
+      updateNParams(nexusPatch);
     },
-    setGridMode: (l) => {
-      const { nexusPatch: c } = lke(e.current.gridTuning, l);
-      (n(c), e.current.lockCursorToGrid && r(t.current.cursorY, { syncHud: !1 }));
+    setGridMode: (gridMode) => {
+      const { nexusPatch } = lke(nexusParamsRef.current.gridTuning, gridMode);
+      updateNParams(nexusPatch);
+      if (nexusParamsRef.current.lockCursorToGrid) {
+        commitResonanceCursorY(nexusRefs.current.cursorY, { syncHud: false });
+      }
     }
   };
 }
 const bEe = new WeakMap(),
   yEe = new WeakMap();
-function o7(e, /** @type {Xen.Ref<Xen.LiveParams>} */ t) {
-  const n = (e.get(t) ?? 0) + 1;
-  return (e.set(t, n), { generation: n, isCurrent: () => e.get(t) === n });
+function o7(generationMap, /** @type {Xen.Ref<Xen.LiveParams>} */ ownerRef) {
+  const generation = (generationMap.get(ownerRef) ?? 0) + 1;
+  generationMap.set(ownerRef, generation);
+  return { generation, isCurrent: () => generationMap.get(ownerRef) === generation };
 }
-async function SEe(e) {
-  const token = o7(bEe, e.waveSoundRuntimeRef),
-    context = await e.initAudio();
+async function SEe(options) {
+  const token = o7(bEe, options.waveSoundRuntimeRef),
+    context = await options.initAudio();
   if (!context || !token.isCurrent()) return;
   __XenP36SamplePreviewOwner.stop(context);
-  if (e.selectionId?.startsWith("nodal:")) {
+  if (options.selectionId?.startsWith("nodal:")) {
     // Preview owns a note, NOT the live lane's instrument selection.
     try {
       await __XenNodalSurfaces.preview(
         "wave",
-        e.selectionId,
+        options.selectionId,
         {
           frequency: 220,
-          gain: Math.max(e.waveSoundRuntimeRef.current.volume, 0.22),
+          gain: Math.max(options.waveSoundRuntimeRef.current.volume, 0.22),
           isCurrent: token.isCurrent
         },
         context
@@ -1389,32 +1211,32 @@ async function SEe(e) {
   }
   if (
     typeof __XenSynthRegistry !== "undefined" &&
-    __XenSynthRegistry.isDirectProvider(e.selectionId)
+    __XenSynthRegistry.isDirectProvider(options.selectionId)
   ) {
-    __XenSynthRegistry.warm("wave", e.selectionId);
+    __XenSynthRegistry.warm("wave", options.selectionId);
   } else {
-    const source = $w(e.selectionId);
+    const source = $w(options.selectionId);
     if (source.kind === "sample" && (!(await bw(source.sampleId, context)) || !token.isCurrent()))
       return;
   }
   // Wave preview provides a one-shot override. Never temporarily edit live
   // preset, enabled flag, overtone parameters, or ongoing arp queues.
-  e.playWaveStartSound(220, false, {
-    waveStarterPresetOverride: e.selectionId,
+  options.playWaveStartSound(220, false, {
+    waveStarterPresetOverride: options.selectionId,
     waveStarterPreview: true,
-    waveStarterPreviewDurationSec: e.previewDurationSec
+    waveStarterPreviewDurationSec: options.previewDurationSec
   });
 }
-async function vEe(/** @type {Xen.Props<'nexusParamsRef'>} */ e) {
-  const token = o7(yEe, e.nexusParamsRef),
-    context = await e.initAudio();
+async function vEe(/** @type {Xen.Props<'nexusParamsRef'>} */ options) {
+  const token = o7(yEe, options.nexusParamsRef),
+    context = await options.initAudio();
   if (!context || !token.isCurrent()) return;
   __XenP36SamplePreviewOwner.stop(context);
-  if (e.selectionId?.startsWith("nodal:")) {
+  if (options.selectionId?.startsWith("nodal:")) {
     try {
       await __XenNodalSurfaces.preview(
         "particle",
-        e.selectionId,
+        options.selectionId,
         { frequency: 330, gain: 0.16, isCurrent: token.isCurrent },
         context
       );
@@ -1425,82 +1247,82 @@ async function vEe(/** @type {Xen.Props<'nexusParamsRef'>} */ e) {
   }
   if (
     typeof __XenSynthRegistry !== "undefined" &&
-    __XenSynthRegistry.isDirectProvider(e.selectionId)
+    __XenSynthRegistry.isDirectProvider(options.selectionId)
   ) {
-    __XenSynthRegistry.warm("particle", e.selectionId);
+    __XenSynthRegistry.warm("particle", options.selectionId);
   } else {
-    const source = particleSound(e.selectionId);
+    const source = particleSound(options.selectionId);
     if (source.kind === "sample" && (!(await bw(source.sampleId, context)) || !token.isCurrent()))
       return;
   }
   const gain = Math.min(
     0.24,
-    Math.max(0.08, Math.max(e.nexusParamsRef.current.particleVolume, 0.12))
+    Math.max(0.08, Math.max(options.nexusParamsRef.current.particleVolume, 0.12))
   );
-  e.playNexusAgentTone(
+  options.playNexusAgentTone(
     330,
     gain,
-    void 0,
-    void 0,
-    e.selectionId,
-    { x: e.gameWidth * 0.5, y: e.gameHeight * 0.45 },
+    undefined,
+    undefined,
+    options.selectionId,
+    { x: options.gameWidth * 0.5, y: options.gameHeight * 0.45 },
     "preview",
-    void 0,
-    { previewDurationSec: e.previewDurationSec }
+    undefined,
+    { previewDurationSec: options.previewDurationSec }
   );
 }
 function AEe(/** @type {Xen.Props<'nexusParamsRef'>} */ {
-  initAudio: e,
-  waveSoundRuntimeRef: t,
-  nexusParamsRef: n,
-  waveOvertoneArpQueueRef: r,
-  playWaveStartSound: a,
-  playNexusAgentTone: o,
-  gameWidth: i,
-  gameHeight: s
+  initAudio,
+  waveSoundRuntimeRef,
+  nexusParamsRef,
+  waveOvertoneArpQueueRef,
+  playWaveStartSound,
+  playNexusAgentTone,
+  gameWidth,
+  gameHeight
 }) {
   return {
-    previewWavePresetSelection: async (d, opts) =>
+    previewWavePresetSelection: async (selectionId, opts) =>
       SEe({
-        initAudio: e,
-        waveSoundRuntimeRef: t,
-        nexusParamsRef: n,
-        waveOvertoneArpQueueRef: r,
-        playWaveStartSound: a,
-        selectionId: d,
+        initAudio,
+        waveSoundRuntimeRef,
+        nexusParamsRef,
+        waveOvertoneArpQueueRef,
+        playWaveStartSound,
+        selectionId,
         previewDurationSec: opts?.lengthSec
       }),
-    previewParticlePresetSelectionAction: async (d, opts) =>
+    previewParticlePresetSelectionAction: async (selectionId, opts) =>
       vEe({
-        initAudio: e,
-        nexusParamsRef: n,
-        playNexusAgentTone: o,
-        selectionId: d,
-        gameWidth: i,
-        gameHeight: s,
+        initAudio,
+        nexusParamsRef,
+        playNexusAgentTone,
+        selectionId,
+        gameWidth,
+        gameHeight,
         previewDurationSec: opts?.lengthSec
       })
   };
 }
 function xEe({
-  ensureAudioReady: e,
-  residentAddFrequencyHz: t,
-  customResidentSoundPreset: n,
-  customResidentElasticPitch: r,
-  installationFieldConfigRef: a,
-  playNexusAgentTone: o
+  ensureAudioReady,
+  residentAddFrequencyHz,
+  customResidentSoundPreset,
+  customResidentElasticPitch,
+  installationFieldConfigRef,
+  playNexusAgentTone
 }) {
   return {
     previewPendingCustomResident: async () => {
-      if (!(await e())) return;
-      const l = Tj(n, { elasticPitch: r });
-      o(
-        t * l.collision.freqMul,
-        jP(a.current, 0.16, l.collision.ampMul),
-        void 0,
-        void 0,
-        l.collision.preset,
-        void 0,
+      if (!(await ensureAudioReady())) return;
+      const spec = Tj(customResidentSoundPreset, { elasticPitch: customResidentElasticPitch });
+      playNexusAgentTone(
+        residentAddFrequencyHz * spec.collision.freqMul,
+        jP(installationFieldConfigRef.current, 0.16, spec.collision.ampMul),
+        undefined,
+        undefined,
+        spec.collision.preset,
+        undefined,
         "resident"
       );
     }

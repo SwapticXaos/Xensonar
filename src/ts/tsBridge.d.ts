@@ -10,6 +10,7 @@ declare global {
   var __XenTs_forgeContracts: typeof import('./forge/forgeContracts');
   var __XenTs_forgeStateReducers: typeof import('./forge/forgeStateReducers');
   var __XenTs_spektralSynthese: typeof import('./forge/spektralSynthese');
+  var __XenTs_drumBodyCompiler: typeof import('./live/drumBodyCompiler');
   var __XenTs_liveRoomContracts: typeof import('./live/liveRoomContracts');
   var __XenTs_workspaceAndTransport: typeof import('./live/workspaceAndTransport');
   var __XenTs_melodicContracts: typeof import('./melodic/melodicContracts');

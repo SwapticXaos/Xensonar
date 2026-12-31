@@ -410,6 +410,7 @@
         "src/ts/live/workspaceAndTransport.ts",
         "src/rhythm/liveTempoMap.js",
         "src/rhythm/04_workspace_and_transport.js",
+        "src/ts/live/drumBodyCompiler.ts",
         "src/rhythm/04b_drum_step_probability_and_scheduler.js",
         "src/rhythm/04c_drum_scheduler_and_transport.js",
         "src/rhythm/05_canonical_selection.js",
