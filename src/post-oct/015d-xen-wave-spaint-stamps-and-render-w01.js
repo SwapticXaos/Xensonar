@@ -474,9 +474,7 @@
    this.timbreDnaBtn.title=d?`Use active Donor “${d.name}” as Timbre Pen overtone profile`:'Extract a Donor (Shift+U) or pick one in Donor Brush (U) to paint new melodies with its overtones';
   }
   if(this.timbreSourceReadout&&this.tool==='timbre'){
-   const src=this.timbreSource();
-   const detail=src?(src.broadband?'noise/air':(src.breathPct>=5?`${src.peaks.length}p · ${src.breathPct}% breath`:`${src.peaks.length}p · tonal`)):'';
-   this.timbreSourceReadout.textContent=src?(src.sourceKind==='donor'?`Donor · ${String(src.sourceName||'Donor').slice(0,16)} · ${detail}`:detail):'no timbre';
+   this.timbreSourceReadout.textContent=__XenTs_spectralPaintStampSampler.formatTimbreSourceReadout(this.timbreSource());
   }
   if(this.stampPerspPopover)this.drawStampPerspectiveCanvas();
   this.ed.syncScratchStampUI?.();
@@ -484,85 +482,31 @@
  }
  /** geometry of a stamp placed at g: centre (column / row of the session grid), rows per stamp row, the rotated + warped half extents */
  stampPlace(g,shift){
-  const st=/** @type {import('../ts/wave/editorAndPaint').SpectralStamp} */ (this.stamp),s=this.session,core=P(),R=core.ROWS,sr=s?.sr||this.ed.doc.sampleRate,L=Math.log(core.maxHz(sr)/core.MIN_HZ);
-  const uRow=st.uPerRow??Math.log(1000)/(st.height*L);/* Forge stamps: the height spans 20 Hz … 20 kHz at scale 1 */
-  const natU=st.natU??core.hzToU(Math.sqrt(20*20000),sr),uEff=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,u=shift?natU:uEff,x=this.stampXf,cos=Math.cos(x.rot),sin=Math.sin(x.rot);
-  const cw=this.compiledStampWarp();
-  let ex,ey;
-  if(cw.identity){
-   const hw=st.width/2,hh=st.height/2;
-   ex=Math.abs(hw*x.sx*cos)+Math.abs(hh*x.sy*sin);
-   ey=Math.abs(hw*x.sx*sin)+Math.abs(hh*x.sy*cos);
-  }else{
-   const xs=[cw.minX*st.width,cw.maxX*st.width],ys=[cw.minY*st.height,cw.maxY*st.height];
-   ex=0;ey=0;
-   for(const bx of xs)for(const by of ys){
-    const sx=bx*x.sx,sy=by*x.sy;
-    ex=Math.max(ex,Math.abs(cos*sx-sin*sy));
-    ey=Math.max(ey,Math.abs(sin*sx+cos*sy));
-   }
-  }
-  return {u,uRow,rpsr:uRow*(R-1),ex,ey,cos,sin,cw};
+  const st=/** @type {import('../ts/wave/editorAndPaint').SpectralStamp} */ (this.stamp),core=P(),sr=this.session?.sr||this.ed.doc.sampleRate;
+  return __XenTs_spectralPaintStampSampler.computeStampPlacement(st,g,!!shift,this.stampXf,this.compiledStampWarp(),sr,core);
  }
  /** smoothstep soft-edge feather mask (0…1) inside [0, 1] × [0, 1]; stampSoft = 0 → hard rectangle, 1 → fades smoothly from centre to all four borders */
  stampEdge(ux,uy){
-  const s=clamp(this.stampSoft,0,1);if(s<=1e-4)return 1;
-  const dx=Math.min(ux,1-ux)*2,dy=Math.min(uy,1-uy)*2;
-  const fx=dx>=s?1:(dx<=0?0:dx/s),fy=dy>=s?1:(dy<=0?0:dy/s);
-  return (fx*fx*(3-2*fx))*(fy*fy*(3-2*fy));
+  return __XenTs_spectralPaintStampSampler.computeStampEdgeFeather(ux,uy,this.stampSoft);
  }
  /** stamp value (0…1) and grain at an offset from its centre, in stamp pixels (x = frames, y = stamp rows downwards).
      Perspective warp defines the shape (and its own mirrored orientation); stampXf.fx / fy mirror ONLY the motif inside that shape. */
  stampSample(ox,oy,pl,out){
-  const st=/** @type {import('../ts/wave/editorAndPaint').SpectralStamp} */ (this.stamp),x=this.stampXf,cw=pl?.cw||this.compiledStampWarp();
-  const lx=(pl.cos*ox+pl.sin*oy)/x.sx,ly=(-pl.sin*ox+pl.cos*oy)/x.sy;
-  let u,v,mask=1;
-  if(cw.identity){
-   u=lx/st.width+.5;v=ly/st.height+.5;
-   if(u<0||v<0||u>1||v>1)return 0;
-  }else{
-   const uv={u:0,v:0};
-   mask=cw.lookup(lx/st.width,ly/st.height,uv);
-   if(!(mask>1e-4))return 0;
-   u=uv.u;v=uv.v;
-  }
-  const su=x.fx<0?1-u:u,sv=x.fy<0?1-v:v;
-  const px=su*st.width-.5,py=sv*st.height-.5;
-  const edge=this.stampEdge(su,sv)*mask;if(!(edge>0))return 0;
-  const x0=clamp(Math.floor(px),0,st.width-1),y0=clamp(Math.floor(py),0,st.height-1),x1=Math.min(st.width-1,x0+1),y1=Math.min(st.height-1,y0+1),fx=clamp(px-x0,0,1),fy=clamp(py-y0,0,1),W=st.width;
-  const bil=A=>(A[y0*W+x0]*(1-fx)+A[y0*W+x1]*fx)*(1-fy)+(A[y1*W+x0]*(1-fx)+A[y1*W+x1]*fx)*fy;
-  if(out)out.grain=st.grainData?bil(st.grainData):.7;
-  return bil(st.data)*edge;
+  const st=/** @type {import('../ts/wave/editorAndPaint').SpectralStamp} */ (this.stamp),cw=pl?.cw||this.compiledStampWarp();
+  return __XenTs_spectralPaintStampSampler.sampleWarpedStamp(ox,oy,pl,cw,st,this.stampXf,this.stampSoft,out);
  }
  ghostImage(){
   const st=this.stamp;if(!st)return null;
   const softKey=Math.round(clamp(this.stampSoft,0,1)*100),cw=this.compiledStampWarp();
   const fx=this.stampXf.fx<0?-1:1,fy=this.stampXf.fy<0?-1:1,warpKey=cw.key+'|'+fx+','+fy;
   if(st.ghost&&st.ghostSoft===softKey&&st.ghostWarpKey===warpKey)return st.ghost;
-  const hex=String(st.color||'#70d8e3').replace('#',''),col=hex.length===6?[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)):[112,216,227];
+  const col=__XenTs_spectralPaintStampSampler.parseHexColorRgb(st.color);
+  const dims=__XenTs_spectralPaintStampSampler.computeStampGhostDimensions(st.width,st.height,cw);
   const cv=document.createElement('canvas');
-  if(cw.identity){
-   cv.width=st.width;cv.height=st.height;const g=/** @type {CanvasRenderingContext2D} */ (cv.getContext('2d')),img=g.createImageData(st.width,st.height),px=img.data;
-   for(let y=0;y<st.height;y++){const sy=fy<0?st.height-1-y:y,uy=(sy+.5)/st.height;for(let x=0;x<st.width;x++){const sx=fx<0?st.width-1-x:x,i=y*st.width+x,v=st.data[sy*st.width+sx]*this.stampEdge((sx+.5)/st.width,uy),a=v>1e-4?clamp(1+20*Math.log10(v)/42,0,1):0;px[i*4]=col[0];px[i*4+1]=col[1];px[i*4+2]=col[2];px[i*4+3]=a*235}}
-   g.putImageData(img,0,0);
-  }else{
-   const spanX=cw.maxX-cw.minX,spanY=cw.maxY-cw.minY;
-   const gw=clamp(Math.round(st.width*spanX),24,256),gh=clamp(Math.round(st.height*spanY),24,256);
-   cv.width=gw;cv.height=gh;const g=/** @type {CanvasRenderingContext2D} */ (cv.getContext('2d')),img=g.createImageData(gw,gh),px=img.data,uv={u:0,v:0},W=st.width,H=st.height;
-   for(let y=0;y<gh;y++){
-    const ny=cw.minY+(y+.5)/gh*spanY;
-    for(let x=0;x<gw;x++){
-     const nx=cw.minX+(x+.5)/gw*spanX,m=cw.lookup(nx,ny,uv);
-     if(m<=1e-4)continue;
-     const su=fx<0?1-uv.u:uv.u,sv=fy<0?1-uv.v:uv.v;
-     const sx=su*W-.5,sy=sv*H-.5,x0=clamp(Math.floor(sx),0,W-1),y0=clamp(Math.floor(sy),0,H-1),x1=Math.min(W-1,x0+1),y1=Math.min(H-1,y0+1),bx=clamp(sx-x0,0,1),by=clamp(sy-y0,0,1);
-     const raw=(st.data[y0*W+x0]*(1-bx)+st.data[y0*W+x1]*bx)*(1-by)+(st.data[y1*W+x0]*(1-bx)+st.data[y1*W+x1]*bx)*by;
-     const v=raw*this.stampEdge(su,sv)*m,a=v>1e-4?clamp(1+20*Math.log10(v)/42,0,1):0;
-     const i=(y*gw+x)*4;px[i]=col[0];px[i+1]=col[1];px[i+2]=col[2];px[i+3]=a*235;
-    }
-   }
-   g.putImageData(img,0,0);
-  }
+  cv.width=dims.width;cv.height=dims.height;
+  const g=/** @type {CanvasRenderingContext2D} */ (cv.getContext('2d')),img=g.createImageData(dims.width,dims.height);
+  __XenTs_spectralPaintStampSampler.rasterizeStampGhostRgba(img.data,dims.width,dims.height,st.data,st.width,st.height,cw,fx,fy,this.stampSoft,col);
+  g.putImageData(img,0,0);
   Object.defineProperty(st,'ghost',{value:cv,configurable:true,writable:true});
   Object.defineProperty(st,'ghostSoft',{value:softKey,configurable:true,writable:true});
   Object.defineProperty(st,'ghostWarpKey',{value:warpKey,configurable:true,writable:true});
@@ -571,39 +515,14 @@
  /** Whether Timbre Pen (C) should pull its overtone profile from the active DNA Donor instead of the Stamp selector */
  isTimbreUsingDonor(){
   const d=this.donors?.get(this.donorSlot);
-  if(!d?.channels?.length)return false;
-  if(this.timbreUseDonor===true)return true;
-  if(this.timbreUseDonor===false)return false;
-  /* Auto mode: if the user has a DNA Donor loaded and has not explicitly captured/chosen a custom stamp, use the DNA Donor! */
-  return !this.stamp||this.stamp.kind!=='capture';
+  return __XenTs_spectralPaintStampSampler.shouldTimbreUseDonor(!!d?.channels?.length,this.timbreUseDonor,this.stamp?.kind);
  }
  /** Clean overtone profile extracted directly from a DNA Donor's raw PCM (cached per donor + sampleRate) */
  timbreFromDonor(d,sr){
   if(!d?.channels?.length)return null;
   const core=P();if(!core)return null;
   if(d._timbreProfile&&d._timbreProfile.sr===sr)return d._timbreProfile.data;
-  const chs=this.donorAt(d,sr),maxN=Math.min(chs[0].length,Math.round(sr*2.0));
-  if(maxN<core.N)return null;
-  const mono=new Float32Array(maxN);
-  for(const c of chs)for(let i=0;i<maxN;i++)mono[i]+=c[i]/chs.length;
-  const an=core.analyze({start:0,channels:[mono]},sr,0,maxN),lay=an.lay,ax=core.axis(sr),spec=an.spec[0],K=core.K,R=core.ROWS;
-  const M=lay.frames;if(M<1)return null;
-  const colE=new Float32Array(M);let maxE=0;
-  for(let m=0;m<M;m++){const o=m*K;let e=0;for(let k=1;k<K-1;k++)e+=Math.hypot(spec.re[o+k],spec.im[o+k]);colE[m]=e;if(e>maxE)maxE=e}
-  const rawProf=new Float32Array(R),activeFrames=[];let cnt=0;
-  for(let m=0;m<M;m++){
-   if(colE[m]<.3*maxE)continue;cnt++;activeFrames.push(m);const o=m*K;
-   for(let r=0;r<R;r++){
-    const y=R-1-r,hz=core.uToHz(r/(R-1),sr),kl=core.uToHz((r-.5)/(R-1),sr)/ax.binHz,kh=core.uToHz((r+.5)/(R-1),sr)/ax.binHz;let v=0;
-    if(kh-kl<1){const kf=hz/ax.binHz,k0=Math.floor(kf),fr=kf-k0;if(k0>=1&&k0<K-1)v=Math.hypot(spec.re[o+k0],spec.im[o+k0])*(1-fr)+Math.hypot(spec.re[o+k0+1],spec.im[o+k0+1])*fr}
-    else for(let k=Math.max(1,Math.ceil(kl));k<=Math.min(K-2,Math.floor(kh));k++)v=Math.max(v,Math.hypot(spec.re[o+k],spec.im[o+k]));
-    rawProf[y]+=v;
-   }
-  }
-  if(!cnt)return null;
-  for(let y=0;y<R;y++)rawProf[y]/=cnt;
-  const built=buildCleanTimbreProfile(rawProf,R,1/(R-1),sr,core,.98,resolveTimbrePeaks(spec,activeFrames,core,sr,R,R-1));
-  const res=built?{...built,sourceKind:'donor',sourceName:d.name||'Donor'}:null;
+  const res=__XenTs_spectralPaintStampSampler.extractDonorTimbreProfile(this.donorAt(d,sr),sr,core,d.name);
   Object.defineProperty(d,'_timbreProfile',{value:{sr,data:res},configurable:true,writable:true});
   return res;
  }
@@ -616,17 +535,9 @@
    if(dt)return dt;
   }
   const st=this.stamp;if(!st)return null;if(st.timbre&&st.timbre.sr===sr)return st.timbre;
-  const W=st.width,H=st.height,d=st.data,colE=new Float32Array(W);let maxE=0;
-  for(let x=0;x<W;x++){let e=0;for(let y=0;y<H;y++)e+=d[y*W+x];colE[x]=e;if(e>maxE)maxE=e}
-  const rawProf=new Float32Array(H);let n=0,gs=0,gn=0;
-  for(let x=0;x<W;x++){if(colE[x]<.3*maxE)continue;n++;for(let y=0;y<H;y++){const v=d[y*W+x];rawProf[y]+=v;if(st.grainData&&v>.05){gs+=st.grainData[y*W+x]*v;gn+=v}}}
-  if(!n)return null;
-  for(let y=0;y<H;y++)rawProf[y]/=n;
-  const L=Math.log(core.maxHz(sr)/core.MIN_HZ),uRow=st.uPerRow??Math.log(1000)/(H*L);
-  const grainHint=st.kind==='capture'?null:(gn?gs/gn:null);
-  const built=buildCleanTimbreProfile(rawProf,H,uRow,sr,core,grainHint,st.timbreResolved?.sr===sr?st.timbreResolved.data:null);
-  if(!built)return null;
-  const t={...built,sr,sourceKind:'stamp',sourceName:st.name||'Stamp'};
+  const resolved=st.timbreResolved?.sr===sr?st.timbreResolved.data:null;
+  const t=__XenTs_spectralPaintStampSampler.extractStampTimbreProfile(st,sr,core,resolved);
+  if(!t)return null;
   Object.defineProperty(st,'timbre',{value:t,configurable:true,writable:true});
   return t;
  }
