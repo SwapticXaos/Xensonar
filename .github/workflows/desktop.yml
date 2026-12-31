@@ -541,6 +541,14 @@ jobs:
           each file has a signed build provenance (gh attestation verify FILE -R $GITHUB_REPOSITORY); SHA-256 in SHA256SUMS.txt;
           ${CHECKED}
           EOF
+          RELEASE_FILES=()
+          for f in dist/*; do
+            [ -f "$f" ] && RELEASE_FILES+=("$f")
+          done
+          if [ "${#RELEASE_FILES[@]}" -eq 0 ]; then
+            echo "::error::No release files found in dist/" >&2
+            exit 1
+          fi
           if [ "$EXISTS" = "true" ]; then
             # Remove superseded versioned Linux builds so Download App and release page only expose the current build
             OLD_ASSETS=$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -E '^XenSonar-Desktop-([0-9].*-Linux-(amd64\.deb|x86_64\.tar\.gz)|macOS-from-.*\.txt)$' || true)
@@ -550,10 +558,10 @@ jobs:
               fi
             done
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" -f "sha=${GITHUB_SHA}" -F force=true >/dev/null 2>&1 || true
-            gh release upload "$TAG" dist/* --clobber
+            gh release upload "$TAG" "${RELEASE_FILES[@]}" --clobber
             gh release edit "$TAG" --target "$GITHUB_SHA" --title "$TITLE" --notes-file notes.md --latest
           else
-            gh release create "$TAG" dist/* --title "$TITLE" --notes-file notes.md --target "$GITHUB_SHA" --latest
+            gh release create "$TAG" "${RELEASE_FILES[@]}" --title "$TITLE" --notes-file notes.md --target "$GITHUB_SHA" --latest
           fi
 
   snap-electron-candidate:

@@ -441,7 +441,7 @@ const tR = "xensonar-root-follow-loop-ui-v1",
       ? ax.sectorPulses
       : Math.max(0, Math.min(ax.sectorPulses, Math.floor(i)));
     if (e.sectorPulses.length >= s)
-      return { cursorX: e.cursorX, cursorY: e.cursorY, isSector: !0, direction: o };
+      return { cursorX: e.cursorX, cursorY: e.cursorY, isSector: !0, direction: o, capped: !0 };
     const l = clockMs(),
       c = {
         x: e.cursorX,
@@ -459,7 +459,7 @@ const tR = "xensonar-root-follow-loop-ui-v1",
       };
     return (
       e.sectorPulses.push(c),
-      { cursorX: e.cursorX, cursorY: e.cursorY, isSector: !0, direction: o }
+      { cursorX: e.cursorX, cursorY: e.cursorY, isSector: !0, direction: o, capped: !1 }
     );
   },
   V9 = (e, t) => (
@@ -490,6 +490,7 @@ function J2e(e, t) {
     clampValue: e.clampValue,
     direction: t
   });
+  if (n.capped) return n;
   return V9(e, n);
 }
 const Z2e = { CUT_UPLOAD: "cut-upload" },
@@ -1542,6 +1543,8 @@ function uPe(e) {
     ? (p(), !0)
     : !1;
 }
+let __xenLastDirectedPulseRepeatMs = -Infinity;
+const __XEN_DIRECTED_PULSE_REPEAT_MIN_MS = 95;
 function dPe(e) {
   const {
     event: t,
@@ -1552,7 +1555,13 @@ function dPe(e) {
   } = e;
   if (Yz(n)) {
     const i = uJ(n);
-    return (i && r(() => a(i)), !0);
+    if (!i) return !0;
+    const nowMs = performance.now();
+    if (t?.repeat && nowMs - __xenLastDirectedPulseRepeatMs < __XEN_DIRECTED_PULSE_REPEAT_MIN_MS) {
+      return !0;
+    }
+    __xenLastDirectedPulseRepeatMs = nowMs;
+    return (r(() => a(i)), !0);
   }
   {
     const i = __xenWindowShiftDir(t);

@@ -508,7 +508,8 @@ test('Linux GPU ALWAYS policy, persistent visible WebKitGTK scrollbars, Room 3 G
   const timingUi = require('./helpers/load_section.cjs').readTimingAndAdmission();
   assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
   assert.match(workflow, /gh release view "\$TAG"/);
-  assert.match(workflow, /gh release upload "\$TAG" dist\/\* --clobber/);
+  assert.match(workflow, /\[ -f "\$f" \] && RELEASE_FILES\+=\("\$f"\)/);
+  assert.match(workflow, /gh release upload "\$TAG" "\$\{RELEASE_FILES\[@\]\}" --clobber/);
   assert.doesNotMatch(workflow, /SHOULD_PUBLISH=false/, 'green main pushes must auto-update the desktop release instead of silently skipping publish');
   assert.match(workflow, /gh release delete-asset "\$TAG"/, 'updating an existing release must prune superseded versioned Linux assets');
   assert.match(timingUi, /updatedAt:\s*a\.updated_at\s*\|\|\s*""/);
