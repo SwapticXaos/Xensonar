@@ -45,8 +45,11 @@ function loadForgeDisplayHarness() {
   const kBStart = painterSrc.indexOf('function kB(');
   const kBEnd = painterSrc.indexOf('function __F33NativeFrame(', kBStart);
   const boundedStart = editorSrc.search(/const\s+__forgeBoundedDisplayBrushes\s*=/);
+  const { compileOne } = require('../tools/ts_module.cjs');
+  const canvasTs = compileOne(path.join(ROOT, 'src/ts/forge/spectralForgeCanvas.ts'));
   const context = vm.createContext({ document: { createElement: makeCanvas } });
   const api = vm.runInContext([
+    canvasTs,
     gridSrc.slice(phStart, gridSrc.indexOf('// Melodic owns note construction')),
     painterSrc.slice(kBStart, kBEnd),
     painterSrc.slice(kBEnd),
