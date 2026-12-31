@@ -174,7 +174,9 @@ test('MegaCook Waves 1-2: Spectral Forge, Spectral Paint, Root REe, Playing Fiel
   assert.match(preview, /__f33Scratch/, '__F33NativeFrame must reuse cached scratch ImageData');
 
   const spaint = require('./helpers/load_section.cjs').readSpaintMain();
-  assert.match(spaint, /_pow10Lvl/, 'liveImage must precompute 256-entry power-of-10 LUT');
+  const spaintStrokeTs = read('src/ts/wave/spectralPaintStrokeAndOverlay.ts');
+  assert.match(spaintStrokeTs, /new Float32Array\(256\)[\s\S]{0,120}Math\.pow\(10,\s*i\s*\/\s*20\)/, 'liveImage TS kernel must precompute 256-entry power-of-10 LUT');
+  assert.match(spaint, /renderLiveSpectrogramStrip/, 'liveImage must delegate to renderLiveSpectrogramStrip');
   assert.match(spaint, /_visScratch/, 'updateVis must reuse scratch ImageData');
   const renderStart = spaint.indexOf('\n renderNow(){');
   const nativeDecision = spaint.indexOf('const useNative=this.canUseNativeMorph(s,liveFields,engine,donorCfg);', renderStart);

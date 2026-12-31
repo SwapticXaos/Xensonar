@@ -13,7 +13,7 @@ assert.equal(f({thunderModeEnabled:true},'klaviatur'),true);
 assert.equal(f({thunderModeEnabled:true,thunderKeyboardEnabled:false},'wellenstart'),true,'Enter stays on');assert.equal(f({thunderModeEnabled:true,thunderKeyboardEnabled:false},'klaviatur'),false,'keyboard off alone');
 assert.equal(f({thunderModeEnabled:false,thunderKeyboardEnabled:true},'wellenstart'),false,'Enter off alone');assert.equal(f({thunderModeEnabled:false,thunderKeyboardEnabled:true},'klaviatur'),true,'keyboard on alone');
 // wiring: the keyboard key path and the Enter path ask for their own lane; the scheduler stays on while either lane is on
-assert(/thunder\s*=\s*w\s*&&\s*__xenThunderLane\(\s*a\s*,\s*"klaviatur"\s*\)\s*,\s*hpp\s*=\s*thunder\s*\?/.test(html),'keyboard path uses the keyboard lane');
+assert(/thunder\s*=\s*\w+\s*&&\s*__xenThunderLane\(\s*\w+\s*,\s*"klaviatur"\s*\)\s*[,;]\s*(?:const\s+)?hpp\s*=\s*thunder\s*\?/.test(html),'keyboard path uses the keyboard lane');
 assert(/holdSlotGain:\s*thunder\s*\?/.test(html),'pattern levels only count while Thunder is on');
 assert(/L\s*=\s*\(\s*T\s*,\s*_\s*\)\s*=>\s*\{\s*if\s*\(\s*!thunderOn\(\s*"wellenstart"\s*\)\s*\)/.test(html)&&/B\s*=\s*\(\s*T\s*,\s*_\s*\)\s*=>\s*\{\s*if\s*\(\s*!thunderOn\(\s*"klaviatur"\s*\)\s*\)/.test(html),'Enter / keyboard hold handlers use their own lane');
 assert(/thunderModeEnabled:\s*__xenThunderLane\(\s*et\s*,\s*"wellenstart"\s*\)\s*\|\|\s*__xenThunderLane\(\s*et\s*,\s*"klaviatur"\s*\)/.test(html),'scheduler flag = either lane on');

@@ -61,4 +61,6 @@ export * as residentNodeTuning from './nodal/residentNodeTuning';
 export * as granularBridgeMath from './runtime/granularBridgeMath';
 export * as bassDawTools from './bass/bassDawTools';
 export * as liveRoomContracts from './live/liveRoomContracts';
+export * as workspaceAndTransport from './live/workspaceAndTransport';
+export * as drumBodyCompiler from './live/drumBodyCompiler';
 export * as multitrackContracts from './multitrack/multitrackContracts';
