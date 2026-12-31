@@ -21,7 +21,7 @@ sandbox.__xenLazyRuntime={onLoad(kind,key,fn){
  fractaliaLoadListeners.add(fn);return ()=>fractaliaLoadListeners.delete(fn);
 }};
 vm.createContext(sandbox);
-let code=declaration(gridFile,'ph','class')+'\nconst _M=512,zM=2048;\n';
+let code=require('../tools/ts_module.cjs').compileOne(require('node:path').join(__dirname,'..','src/ts/forge/spectralForgeCanvas.ts'))+'\n'+declaration(gridFile,'ph','class')+'\nconst _M=512,zM=2048;\n';
 for(const n of ['N4e','O4e','_4e','TR','j4e','IB'])code+=declaration(inputFile,n)+'\n';
 for(const n of ['A_e','OB','xK'])code+=declaration(routeFile,n)+'\n';
 code+=declaration('src/app/forge/07_preview_cache_and_controls.js','ER')+'\n'+declaration(hearingFile,'__f333HearingCacheKey')+'\n'+declaration(hearingFile,'__f333SynthesizeHearing');

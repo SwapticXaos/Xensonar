@@ -364,3 +364,6 @@ drum_body_compiler_ts.test.cjs
 spectral_paint_stamp_sampler_ts.test.cjs
 field_agent_physics_ts.test.cjs
 rhythm_step_planner_ts.test.cjs
+minify_worklet_strings.test.cjs
+wave_starter_attack_math_ts.test.cjs
+spectral_forge_canvas_ts.test.cjs

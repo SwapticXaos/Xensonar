@@ -52,180 +52,72 @@ function exe(/** @type {import('../ts/live/waveStarterVoice').WaveSendRequest} *
   return xL(e).targets;
 }
 const txe = "__XENSONAR_WAVE_STARTER_ATTACK_INTEGRITY_CONGESTION__";
-let ql = "clear",
-  hq = null,
-  m0 = null,
-  fq = null,
-  WI = null;
-const Hp = {
-  attackIntegrityPreserved: 0,
-  congestionBrakeEntered: 0,
-  congestionBrakeActiveMs: 0,
-  congestionBrakeReleased: 0,
-  criticalLaneProtectionEvents: 0,
-  attackSofteningBlockedOutsideCongestion: 0
+/** @type {import('../ts/live/waveStarterAttackMath').CongestionBrakeTracker} */
+const __xenCongestionTracker = {
+  currentState: "clear",
+  previousState: null,
+  brakeEnteredAtMs: null,
+  lastDecision: null,
+  lastDecisionAtMs: null,
+  counters: {
+    attackIntegrityPreserved: 0,
+    congestionBrakeEntered: 0,
+    congestionBrakeActiveMs: 0,
+    congestionBrakeReleased: 0,
+    criticalLaneProtectionEvents: 0,
+    attackSofteningBlockedOutsideCongestion: 0
+  }
 };
-function bq(e, t) {
-  return Math.max(clampFinite(e, 0, 1), Math.max(0, t) / 176);
-}
-/** @returns {import('../ts/live/waveStarterVoice').CongestionState} */
-function nxe(/** @type {import('../ts/live/waveStarterVoice').CongestionInput} */ e) {
-  const t = clampFinite(e.pressureBias, 0, 1),
-    n = Math.max(
-      0,
-      Math.floor(Number.isFinite(e.activeScheduledToneCount) ? e.activeScheduledToneCount : 0)
-    ),
-    r = bq(t, n);
-  return r >= 0.955 || n >= 172
-    ? "critical"
-    : r >= 0.78 || n >= 126
-      ? "brake"
-      : r >= 0.54 || n >= 86 || (e.isKeyboardGlissando && e.isRepeat && (r >= 0.38 || n >= 68))
-        ? "watch"
-        : "clear";
-}
-/** @returns {import('../ts/live/waveStarterVoice').CongestionDecision} */
-function rxe(/** @type {import('../ts/live/waveStarterVoice').CongestionInput} */ e) {
-  const t = clampFinite(e.pressureBias, 0, 1),
-    n = Math.max(
-      0,
-      Math.floor(Number.isFinite(e.activeScheduledToneCount) ? e.activeScheduledToneCount : 0)
-    ),
-    r = bq(t, n),
-    a = nxe({
-      pressureBias: t,
-      activeScheduledToneCount: n,
-      isKeyboardGlissando: e.isKeyboardGlissando,
-      isRepeat: e.isRepeat
-    });
-  return a === "critical"
-    ? {
-        version: 1,
-        state: a,
-        reason: "capacity-critical-lane-protection",
-        pressureScore: round3(r),
-        pressureBias: t,
-        activeScheduledToneCount: n,
-        isKeyboardGlissando: e.isKeyboardGlissando,
-        isRepeat: e.isRepeat,
-        attackSoftening: e.isKeyboardGlissando ? 1.28 : 1.16,
-        gainScale: e.isKeyboardGlissando ? 0.62 : 0.76,
-        voiceDemandMul: e.isKeyboardGlissando ? 0.5 : 0.7,
-        rootFollowSegmentQuantizeHint: !0,
-        workletDirect: e.isKeyboardGlissando,
-        workletOnly: e.isKeyboardGlissando,
-        previewWaveAllowed: e.audioReadyForPreview && r < 0.985 && n < 188,
-        attackIntegrityPreserved: !0
-      }
-    : a === "brake"
-      ? {
-          version: 1,
-          state: a,
-          reason: "capacity-brake-temporary-wave-starter-window",
-          pressureScore: round3(r),
-          pressureBias: t,
-          activeScheduledToneCount: n,
-          isKeyboardGlissando: e.isKeyboardGlissando,
-          isRepeat: e.isRepeat,
-          attackSoftening: e.isKeyboardGlissando ? 1.12 : 1.08,
-          gainScale: e.isKeyboardGlissando ? 0.86 : 0.9,
-          voiceDemandMul: e.isKeyboardGlissando ? 0.78 : 0.84,
-          rootFollowSegmentQuantizeHint: !0,
-          workletDirect: e.isKeyboardGlissando,
-          workletOnly: !1,
-          previewWaveAllowed: e.audioReadyForPreview,
-          attackIntegrityPreserved: !0
-        }
-      : a === "watch"
-        ? {
-            version: 1,
-            state: a,
-            reason: "capacity-watch-full-attack-prep",
-            pressureScore: round3(r),
-            pressureBias: t,
-            activeScheduledToneCount: n,
-            isKeyboardGlissando: e.isKeyboardGlissando,
-            isRepeat: e.isRepeat,
-            attackSoftening: 1,
-            gainScale: 1,
-            voiceDemandMul: 1,
-            rootFollowSegmentQuantizeHint: !1,
-            workletDirect: e.isKeyboardGlissando,
-            workletOnly: !1,
-            previewWaveAllowed: e.audioReadyForPreview,
-            attackIntegrityPreserved: !0
-          }
-        : {
-            version: 1,
-            state: a,
-            reason: "capacity-clear-full-attack",
-            pressureScore: round3(r),
-            pressureBias: t,
-            activeScheduledToneCount: n,
-            isKeyboardGlissando: e.isKeyboardGlissando,
-            isRepeat: e.isRepeat,
-            attackSoftening: 1,
-            gainScale: 1,
-            voiceDemandMul: 1,
-            rootFollowSegmentQuantizeHint: !1,
-            workletDirect: !1,
-            workletOnly: !1,
-            previewWaveAllowed: e.audioReadyForPreview,
-            attackIntegrityPreserved: !0
-          };
-}
-function axe(/** @type {import('../ts/live/waveStarterVoice').CongestionState} */ e, t) {
-  e !== ql &&
-    ((hq = ql),
-    (e === "brake" || e === "critical") &&
-      ql !== "brake" &&
-      ql !== "critical" &&
-      ((m0 = t), (Hp.congestionBrakeEntered += 1)),
-    (ql === "brake" || ql === "critical") &&
-      e !== "brake" &&
-      e !== "critical" &&
-      (m0 !== null && (Hp.congestionBrakeActiveMs += Math.max(0, Math.round(t - m0))),
-      (m0 = null),
-      (Hp.congestionBrakeReleased += 1)),
-    (ql = e));
-}
-function oxe(/** @type {import('../ts/live/waveStarterVoice').CongestionDecision} */ e) {
-  const t = clockMs();
-  return (
-    axe(e.state, t),
-    (Hp.attackIntegrityPreserved += 1),
-    e.state === "critical" && (Hp.criticalLaneProtectionEvents += 1),
-    (fq = e),
-    (WI = t),
-    sxe()
+function bq(pressureBias, activeScheduledToneCount) {
+  return __XenTs_waveStarterAttackMath.computeCongestionPressureScore(
+    pressureBias,
+    activeScheduledToneCount
   );
 }
-function ixe(/** @type {{ requestedSoftening?: number; congestionState?: import('../ts/live/waveStarterVoice').CongestionState }} */ e) {
-  const t = clampFinite(e.requestedSoftening ?? 1, 1, 4);
-  return t <= 1
-    ? 1
-    : e.congestionState === "brake" || e.congestionState === "critical"
-      ? t
-      : ((Hp.attackSofteningBlockedOutsideCongestion += 1), 1);
+/** @returns {import('../ts/live/waveStarterVoice').CongestionState} */
+function nxe(/** @type {import('../ts/live/waveStarterVoice').CongestionInput} */ input) {
+  return __XenTs_waveStarterAttackMath.classifyCongestionState(input);
+}
+/** @returns {import('../ts/live/waveStarterVoice').CongestionDecision} */
+function rxe(/** @type {import('../ts/live/waveStarterVoice').CongestionInput} */ input) {
+  return __XenTs_waveStarterAttackMath.buildCongestionDecision(input);
+}
+function axe(/** @type {import('../ts/live/waveStarterVoice').CongestionState} */ nextState, nowMs) {
+  __XenTs_waveStarterAttackMath.transitionCongestionBrakeState(
+    __xenCongestionTracker,
+    nextState,
+    nowMs
+  );
+}
+function oxe(/** @type {import('../ts/live/waveStarterVoice').CongestionDecision} */ decision) {
+  const nowMs = clockMs();
+  axe(decision.state, nowMs);
+  __xenCongestionTracker.counters.attackIntegrityPreserved += 1;
+  if (decision.state === "critical") {
+    __xenCongestionTracker.counters.criticalLaneProtectionEvents += 1;
+  }
+  __xenCongestionTracker.lastDecision = decision;
+  __xenCongestionTracker.lastDecisionAtMs = nowMs;
+  return sxe();
+}
+function ixe(/** @type {{ requestedSoftening?: number; congestionState?: import('../ts/live/waveStarterVoice').CongestionState }} */ input) {
+  const resolved = __XenTs_waveStarterAttackMath.resolveAllowedAttackSoftening(
+    input.requestedSoftening,
+    input.congestionState
+  );
+  if (resolved.blockedOutsideCongestion) {
+    __xenCongestionTracker.counters.attackSofteningBlockedOutsideCongestion += 1;
+  }
+  return resolved.softening;
 }
 function sxe() {
-  const e = clockMs(),
-    t = { ...Hp };
-  (ql === "brake" || ql === "critical") &&
-    m0 !== null &&
-    (t.congestionBrakeActiveMs += Math.max(0, Math.round(e - m0)));
-  const n = {
-    version: 1,
-    reportKind: "xensonar-wave-starter-attack-integrity-congestion-brake",
-    generatedAtIso: new Date().toISOString(),
-    currentState: ql,
-    previousState: hq,
-    lastDecision: fq,
-    lastDecisionAgeMs: WI === null ? null : Math.max(0, Math.round(e - WI)),
-    counters: t,
-    note: "Wave Starter attack integrity: clear/watch preserve the full attack; brake/critical may apply only a temporary light congestion brake and de-escalate back to full directness."
-  };
-  return (typeof window < "u" && (window[txe] = n), n);
+  const report = __XenTs_waveStarterAttackMath.buildCongestionBrakeReport(
+    __xenCongestionTracker,
+    clockMs(),
+    new Date().toISOString()
+  );
+  if (typeof window < "u") window[txe] = report;
+  return report;
 }
 const yq = "__XENSONAR_WAVE_STARTER_WORKLET_INSTRUMENT_ENGINE_SKELETON__";
 let Sq = null,
@@ -238,277 +130,117 @@ let Sq = null,
   Rq = 0,
   Cq = 0,
   kq = 0;
-function cxe(/** @type {import('../ts/runtime/waveStarterReport').WaveStarterReport | null} */ e) {
-  return !!(e && e.keepAliveConnected && e.outputConnected && !e.errorMessage);
+function cxe(/** @type {import('../ts/runtime/waveStarterReport').WaveStarterReport | null} */ snapshot) {
+  return __XenTs_waveStarterAttackMath.isPilotSnapshotReady(snapshot);
 }
-function uxe(/** @type {Xen.WaveAttackOptions | null | undefined} */ e) {
-  return e?.waveStarterGestureLoopLane === "wellenstart"
-    ? "wellenstart"
-    : e?.waveStarterGestureLoopLane === "klaviatur" ||
-        e?.keyboardGestureSource === "keyboard-direct" ||
-        e?.keyboardGestureSource === "keyboard-glissando"
-      ? "klaviatur"
-      : "direct";
+function uxe(/** @type {Xen.WaveAttackOptions | null | undefined} */ options) {
+  return __XenTs_waveStarterAttackMath.resolveGestureLoopLane(options);
 }
-function dxe(/** @type {Xen.WaveAttackOptions | null | undefined} */ e) {
-  return e?.waveStarterGestureLoopWorkletBridge
-    ? "hold-gesture-loop"
-    : e?.keyboardGlissandoWorkletDirect
-      ? "keyboard-glissando"
-      : "direct-wave-starter";
+function dxe(/** @type {Xen.WaveAttackOptions | null | undefined} */ options) {
+  return __XenTs_waveStarterAttackMath.resolveEngineSourceIntent(options);
 }
-function mxe(/** @type {{ voiceSpec: Xen.WaveVoiceSpec; pilotSnapshot: import('../ts/runtime/waveStarterReport').WaveStarterReport }} */ e) {
-  if (e.voiceSpec.kind !== "sample") return !1;
-  const t = e.voiceSpec.bufferToken || null,
-    n = e.pilotSnapshot;
-  return !!(
-    t &&
-    n &&
-    (n.sampleBufferTokenHydratedCount ?? 0) > 0 &&
-    (!n.sampleBufferLastToken ||
-      n.sampleBufferLastToken === t ||
-      (n.sampleBufferTokenHydratedCount ?? 0) > 1)
-  );
+function mxe(/** @type {{ voiceSpec: Xen.WaveVoiceSpec; pilotSnapshot: import('../ts/runtime/waveStarterReport').WaveStarterReport }} */ input) {
+  return __XenTs_waveStarterAttackMath.isSampleTokenHydrated(input.voiceSpec, input.pilotSnapshot);
 }
-function pxe(/** @type {{ voiceSpec: Xen.WaveVoiceSpec; options?: Xen.WaveAttackOptions | null | undefined; pilotSnapshot: import('../ts/runtime/waveStarterReport').WaveStarterReport }} */ e) {
-  const t = dxe(e.options);
-  if (t === "direct-wave-starter") return null;
-  const n = cxe(e.pilotSnapshot),
-    r = mxe(e),
-    a = e.voiceSpec;
-  let o = "legacy-reference",
-    i = "legacy-reference-preserved";
-  n
-    ? a.kind === "synth"
-      ? ((o = "synth-voice-pool-candidate"),
-        (i = "synth-voice-pool-candidate-owned-by-engine-skeleton"))
-      : r
-        ? ((o = "sample-voice-pool-candidate"),
-          (i = "sample-voice-pool-candidate-owned-by-engine-skeleton"))
-        : ((o = "sample-token-pending-legacy-reference"),
-          (i = "sample-token-pending-legacy-reference-preserved"))
-    : ((o = "pilot-unready-legacy-reference"), (i = "pilot-unready-legacy-reference-preserved"));
-  const s = Number.isFinite(e.options?.waveStarterGestureLoopSegmentsPerBar ?? NaN)
-      ? clampFinite(/** @type {number} */ (e.options?.waveStarterGestureLoopSegmentsPerBar), 1, 256)
-      : null,
-    l = Number.isFinite(e.options?.waveStarterGestureLoopPulseIndex ?? NaN)
-      ? Math.max(0, Math.floor(/** @type {number} */ (e.options?.waveStarterGestureLoopPulseIndex)))
-      : null,
-    c =
-      e.options?.waveStarterGestureLoopExtendPolicy === "apostrophe-safe-extend"
-        ? "apostrophe-safe-extend"
-        : "none";
-  return {
-    version: 1,
-    engineKind: "wave-starter-worklet-instrument-engine-skeleton",
-    generatedAtIso: new Date().toISOString(),
-    voiceSpecId: a.voiceId,
-    voiceKind: a.kind,
-    lane: uxe(e.options),
-    sourceIntent: t,
-    submitMode: o,
-    pilotReady: n,
-    legacyFallbackPreserved:
-      e.options?.waveStarterGestureLoopWorkletOnly !== !0 &&
-      e.options?.keyboardGlissandoWorkletOnly !== !0,
-    workletFirst: !0,
-    segmentClockOwnedByEngine: e.options?.waveStarterGestureLoopWorkletBridge === !0,
-    gestureQueueOwner: "worklet-instrument-engine-skeleton",
-    articulationOwner: "worklet-instrument-engine-skeleton",
-    voicePoolOwner:
-      o === "synth-voice-pool-candidate"
-        ? "synth"
-        : o === "sample-voice-pool-candidate"
-          ? "sample"
-          : "pending",
-    segmentsPerBar: s,
-    pulseIndex: l,
-    extendPolicy: c,
-    forceSustainExtend: e.options?.forceSustainExtend === !0,
-    baseFreqHz: a.baseFreqHz,
-    playbackFreqHz: a.playbackFreqHz,
-    gain: a.gain,
-    sampleBufferToken: a.kind === "sample" ? a.bufferToken : null,
-    sampleTokenHydrated: r,
-    reason: i
-  };
+function pxe(/** @type {{ voiceSpec: Xen.WaveVoiceSpec; options?: Xen.WaveAttackOptions | null | undefined; pilotSnapshot: import('../ts/runtime/waveStarterReport').WaveStarterReport }} */ input) {
+  return __XenTs_waveStarterAttackMath.buildEngineSkeletonSubmission({
+    voiceSpec: input.voiceSpec,
+    options: input.options,
+    pilotSnapshot: input.pilotSnapshot,
+    generatedAtIso: new Date().toISOString()
+  });
 }
-function hxe(/** @type {ReturnType<typeof pxe>} */ e) {
-  return (
-    e &&
-      ((Sq = e),
-      (qI = clockMs()),
-      (vq += 1),
-      e.sourceIntent === "hold-gesture-loop" && (Aq += 1),
-      e.sourceIntent === "keyboard-glissando" && (xq += 1),
-      e.submitMode === "synth-voice-pool-candidate" && (Mq += 1),
-      e.submitMode === "sample-voice-pool-candidate" && (wq += 1),
-      e.submitMode === "sample-token-pending-legacy-reference" && (Rq += 1),
-      e.submitMode === "pilot-unready-legacy-reference" && (Cq += 1),
-      e.forceSustainExtend && (kq += 1)),
-    fxe()
-  );
+function hxe(/** @type {ReturnType<typeof pxe>} */ submission) {
+  if (submission) {
+    Sq = submission;
+    qI = clockMs();
+    vq += 1;
+    if (submission.sourceIntent === "hold-gesture-loop") Aq += 1;
+    if (submission.sourceIntent === "keyboard-glissando") xq += 1;
+    if (submission.submitMode === "synth-voice-pool-candidate") Mq += 1;
+    if (submission.submitMode === "sample-voice-pool-candidate") wq += 1;
+    if (submission.submitMode === "sample-token-pending-legacy-reference") Rq += 1;
+    if (submission.submitMode === "pilot-unready-legacy-reference") Cq += 1;
+    if (submission.forceSustainExtend) kq += 1;
+  }
+  return fxe();
 }
 function fxe() {
-  const e = qI === null ? null : Math.max(0, clockMs() - qI),
-    t = {
-      version: 1,
-      reportKind: "xensonar-wave-starter-worklet-instrument-engine-skeleton",
-      generatedAtIso: new Date().toISOString(),
-      lastSubmission: Sq,
-      lastSubmissionAgeMs: e,
-      totalSubmissionCount: vq,
-      holdGestureSubmissionCount: Aq,
-      keyboardGlissandoSubmissionCount: xq,
-      synthVoicePoolCandidateCount: Mq,
-      sampleVoicePoolCandidateCount: wq,
-      sampleTokenPendingLegacyReferenceCount: Rq,
-      pilotUnreadyLegacyReferenceCount: Cq,
-      apostropheSafeExtendSubmissionCount: kq,
-      segmentClockOwnedByEngine: !0,
-      legacyFallbackPreservedUntilEngineAudible: !0,
-      synthAndSampleParityTracked: !0,
-      detail:
-        "Hold/keyboard gestures are classified after VoiceSpec construction as Worklet instrument-engine skeleton submissions: gesture queue, segment clock, articulation, and voice-pool ownership therefore live on one engine body, while Legacy remains intact until an audible Worklet body exists."
-    };
-  return (typeof window < "u" && (window[yq] = t), t);
+  const ageMs = qI === null ? null : Math.max(0, clockMs() - qI);
+  const report = {
+    version: 1,
+    reportKind: "xensonar-wave-starter-worklet-instrument-engine-skeleton",
+    generatedAtIso: new Date().toISOString(),
+    lastSubmission: Sq,
+    lastSubmissionAgeMs: ageMs,
+    totalSubmissionCount: vq,
+    holdGestureSubmissionCount: Aq,
+    keyboardGlissandoSubmissionCount: xq,
+    synthVoicePoolCandidateCount: Mq,
+    sampleVoicePoolCandidateCount: wq,
+    sampleTokenPendingLegacyReferenceCount: Rq,
+    pilotUnreadyLegacyReferenceCount: Cq,
+    apostropheSafeExtendSubmissionCount: kq,
+    segmentClockOwnedByEngine: true,
+    legacyFallbackPreservedUntilEngineAudible: true,
+    synthAndSampleParityTracked: true,
+    detail:
+      "Hold/keyboard gestures are classified after VoiceSpec construction as Worklet instrument-engine skeleton submissions: gesture queue, segment clock, articulation, and voice-pool ownership therefore live on one engine body, while Legacy remains intact until an audible Worklet body exists."
+  };
+  if (typeof window < "u") window[yq] = report;
+  return report;
 }
 function gxe() {
   if (typeof window > "u") return null;
-  const e = window[yq];
-  return e && typeof e == "object" ? e : null;
+  const cached = window[yq];
+  return cached && typeof cached == "object" ? cached : null;
 }
 const Iq = "__XENSONAR_WAVE_STARTER_PROCESSOR_RUNTIME_PRESSURE_FEEDBACK__";
 let QI = null;
-const ko = (e) => (typeof e == "number" && Number.isFinite(e) ? e : 0);
-function bxe(e) {
-  return e >= 0.92 ? "critical" : e >= 0.72 ? "brake" : e >= 0.46 ? "watch" : "clear";
+function bxe(score) {
+  return __XenTs_waveStarterAttackMath.classifyProcessorPressureState(score);
 }
-function yxe(/** @type {import('../ts/runtime/waveStarterReport').WaveStarterReport | null} */ e) {
-  const t = ko(e?.processorRuntimeActiveSynthVoices),
-    n = ko(e?.processorRuntimeActiveSampleVoices),
-    r =
-      ko(e?.processorRuntimeSynthVoiceAcceptedCount) +
-      ko(e?.processorRuntimeSampleVoiceAcceptedCount),
-    a =
-      ko(e?.processorRuntimeSynthVoiceRejectedCount) +
-      ko(e?.processorRuntimeSampleVoiceRejectedCount),
-    o = ko(e?.processorRuntimeStolenVoiceCount),
-    i = clampUnit(ko(e?.processorRuntimeStealFadeTailPressure)),
-    s = clampUnit(ko(e?.processorRuntimeQueuePressureApprox)),
-    l =
-      clampUnit(t / Math.max(1, ko(e?.synthFailoverVoicePoolMaxVoices) || 32)) * 0.58 +
-      clampUnit(n / Math.max(1, ko(e?.sampleFailoverVoicePoolMaxVoices) || 16)) * 0.42,
-    c = clampUnit(a / Math.max(1, r + a)),
-    d = clampUnit(ko(e?.processorRuntimeRenderFrameDelta) / 4096),
-    p = round3(Math.max(s, l, i, c * 0.65, d * 0.4));
-  return {
-    version: 1,
-    reportKind: "xensonar-wave-starter-processor-runtime-pressure-feedback",
-    generatedAtIso: new Date().toISOString(),
-    processorPressureState:
-      typeof e?.processorRuntimePressureState == "string"
-        ? e.processorRuntimePressureState
-        : bxe(p),
-    processorPressureScore: p,
-    processorQueuePressureApprox: s,
-    activeSynthVoices: t,
-    activeSampleVoices: n,
-    acceptedRuntimeVoices: r,
-    rejectedRuntimeVoices: a,
-    stolenRuntimeVoices: o,
-    stealFadeTailPressure: round3(i),
-    segmentClockPulseAcceptedCount: ko(e?.processorRuntimeSegmentClockPulseAcceptedCount),
-    apostropheExtendAcceptedCount: ko(e?.processorRuntimeApostropheSafeExtendAcceptedCount),
-    renderFrameDelta: ko(e?.processorRuntimeRenderFrameDelta),
-    compactFeedback: !0,
-    safeForCongestionBarometer: !0,
-    detail:
-      "Compact Worklet processor pressure feedback: active runtime voices, queue pressure, steal/tail pressure, and accepted/rejected runtime voices are condensed and may inform the congestion barometer without changing global attack defaults."
-  };
+function yxe(/** @type {import('../ts/runtime/waveStarterReport').WaveStarterReport | null} */ snapshot) {
+  return __XenTs_waveStarterAttackMath.computeProcessorRuntimePressure(
+    snapshot,
+    new Date().toISOString()
+  );
 }
-function Sxe(/** @type {import('../ts/runtime/waveStarterReport').WaveStarterReport | null} */ e) {
-  const t = yxe(e);
-  return ((QI = t), typeof window < "u" && (window[Iq] = t), t);
+function Sxe(/** @type {import('../ts/runtime/waveStarterReport').WaveStarterReport | null} */ snapshot) {
+  const report = yxe(snapshot);
+  QI = report;
+  if (typeof window < "u") window[Iq] = report;
+  return report;
 }
 function vxe() {
   if (typeof window > "u") return QI;
-  const e = window[Iq];
-  return e && typeof e == "object" ? e : QI;
+  const cached = window[Iq];
+  return cached && typeof cached == "object" ? cached : QI;
 }
-function Axe(e) {
-  return e ? clampUnit(e.processorPressureScore) : 0;
+function Axe(report) {
+  return report ? clampUnit(report.processorPressureScore) : 0;
 }
 const Eq = "__XENSONAR_WAVE_STARTER_WORKLET_PROCESSOR_RUNTIME_OWNERSHIP__";
 let UI = null;
-function io(e) {
-  return typeof e == "number" && Number.isFinite(e) ? e : 0;
+function xxe(/** @type {{ pilotSnapshot: import('../ts/runtime/waveStarterReport').WaveStarterReport | null; lastResult: import('../ts/live/waveStarterVoice').PoolResult | null }} */ input) {
+  const pressure = Sxe(input.pilotSnapshot ?? null);
+  return __XenTs_waveStarterAttackMath.buildProcessorRuntimeOwnershipReport(
+    input.pilotSnapshot,
+    input.lastResult,
+    pressure,
+    new Date().toISOString()
+  );
 }
-function xxe(/** @type {{ pilotSnapshot: import('../ts/runtime/waveStarterReport').WaveStarterReport | null; lastResult: any }} */ e) {
-  const t = e.pilotSnapshot,
-    n = !!(t && t.keepAliveConnected && t.outputConnected && !t.errorMessage),
-    r = io(t?.processorRuntimeSynthVoicePostedCount),
-    a = io(t?.processorRuntimeSampleVoicePostedCount),
-    o = io(t?.processorRuntimeSynthVoiceAcceptedCount),
-    i = io(t?.processorRuntimeSampleVoiceAcceptedCount),
-    s = Sxe(t ?? null);
-  return {
-    version: 1,
-    reportKind: "xensonar-wave-starter-worklet-processor-runtime-ownership",
-    generatedAtIso: new Date().toISOString(),
-    lastResult: e.lastResult,
-    pilotReady: n,
-    processorRuntimeOwnershipEnabled: t?.processorRuntimeOwnershipEnabled === !0,
-    processorRuntimeLegacyReferencePreserved: t?.processorRuntimeLegacyReferencePreserved === !0,
-    processorRuntimeVoicePoolReusesExistingRenderer:
-      t?.processorRuntimeVoicePoolReusesExistingRenderer === !0,
-    processorOwnsGestureQueueContract: !0,
-    processorOwnsSegmentClockContract: !0,
-    processorOwnsVoicePoolRuntime: o + i > 0,
-    synthProcessorRuntimePostedCount: r,
-    sampleProcessorRuntimePostedCount: a,
-    synthProcessorRuntimeAcceptedCount: o,
-    sampleProcessorRuntimeAcceptedCount: i,
-    synthProcessorRuntimeRejectedCount: io(t?.processorRuntimeSynthVoiceRejectedCount),
-    sampleProcessorRuntimeRejectedCount: io(t?.processorRuntimeSampleVoiceRejectedCount),
-    segmentClockPulseAcceptedCount: io(t?.processorRuntimeSegmentClockPulseAcceptedCount),
-    apostropheSafeExtendAcceptedCount: io(t?.processorRuntimeApostropheSafeExtendAcceptedCount),
-    processorRuntimeRenderFrameCount: io(t?.processorRuntimeRenderFrameCount),
-    processorRuntimeRenderFrameDelta: io(t?.processorRuntimeRenderFrameDelta),
-    lastSourceIntent: t?.processorRuntimeLastSourceIntent ?? null,
-    lastLane: t?.processorRuntimeLastLane ?? null,
-    lastExtendPolicy: t?.processorRuntimeLastExtendPolicy ?? null,
-    lastVoiceSpecId: t?.processorRuntimeLastVoiceSpecId ?? null,
-    lastRejectReason: t?.processorRuntimeLastRejectReason ?? null,
-    processorRuntimePressure: s,
-    processorOwnedHoldSchedulerEnabled: t?.processorOwnedHoldSchedulerEnabled === !0,
-    processorOwnedHoldSchedulerActive: t?.processorOwnedHoldSchedulerActive === !0,
-    processorOwnedHoldGestureActiveCount: io(t?.processorOwnedHoldGestureActiveCount),
-    processorOwnedHoldSegmentPulseCount: io(t?.processorOwnedHoldSegmentPulseCount),
-    processorOwnedHoldSynthVoiceCreatedCount: io(t?.processorOwnedHoldSynthVoiceCreatedCount),
-    processorOwnedHoldGestureStartAcceptedCount: io(t?.processorOwnedHoldGestureStartAcceptedCount),
-    processorOwnedHoldGestureUpdateAcceptedCount: io(
-      t?.processorOwnedHoldGestureUpdateAcceptedCount
-    ),
-    processorOwnedHoldGestureReleaseAcceptedCount: io(
-      t?.processorOwnedHoldGestureReleaseAcceptedCount
-    ),
-    processorOwnedHoldLastGestureId: t?.processorOwnedHoldLastGestureId ?? null,
-    processorOwnedHoldLastLane: t?.processorOwnedHoldLastLane ?? null,
-    processorOwnedHoldLastSegmentsPerBar: t?.processorOwnedHoldLastSegmentsPerBar ?? null,
-    safeBecauseLegacyFallbackRemains: !0,
-    detail:
-      "Wave Starter Gesture-/Keyboard-VoiceSpecs use explicit processor-runtime voice messages. The processor owns the voice-pool runtime contract and segment-clock metadata while reusing the proven synth/sample renderer; Legacy remains fail-open until the processor path is confirmed by auditory forensics."
-  };
-}
-function R8(e) {
-  const t = xxe(e);
-  return ((UI = t), typeof window < "u" && (window[Eq] = t), t);
+function R8(input) {
+  const report = xxe(input);
+  UI = report;
+  if (typeof window < "u") window[Eq] = report;
+  return report;
 }
 function Mxe() {
   if (typeof window > "u") return UI;
-  const e = window[Eq];
-  return e && typeof e == "object" ? e : UI;
+  const cached = window[Eq];
+  return cached && typeof cached == "object" ? cached : UI;
 }
 const wxe = "__XENSONAR_WAVE_STARTER_WORKLET_VOICE_POOL_RUNTIME__";
 let Fq = null,
@@ -523,234 +255,195 @@ let Fq = null,
   zq = 0,
   jq = 0,
   Gq = 0;
-function C8(/** @type {import('../ts/runtime/waveStarterReport').WaveStarterReport | null} */ e) {
-  return !!(e && e.keepAliveConnected && e.outputConnected && !e.errorMessage);
+function C8(/** @type {import('../ts/runtime/waveStarterReport').WaveStarterReport | null} */ snapshot) {
+  return __XenTs_waveStarterAttackMath.isPilotSnapshotReady(snapshot);
 }
-function k8(/** @type {Xen.WaveAttackOptions | null | undefined} */ e) {
-  return !!(e?.keyboardGlissandoWorkletOnly || e?.waveStarterGestureLoopWorkletOnly);
+function k8(/** @type {Xen.WaveAttackOptions | null | undefined} */ options) {
+  return __XenTs_waveStarterAttackMath.isWorkletOnlyRequested(options);
 }
-function ex(/** @type {import('../ts/live/waveStarterVoice').EngineSubmission | null} */ e) {
-  return !!(
-    e &&
-    (e.sourceIntent === "hold-gesture-loop" || e.sourceIntent === "keyboard-glissando")
+function ex(/** @type {import('../ts/live/waveStarterVoice').EngineSubmission | null} */ submission) {
+  return __XenTs_waveStarterAttackMath.isRuntimeSubmission(submission);
+}
+function P8(/** @type {{ submission: import('../ts/live/waveStarterVoice').EngineSubmission | null; pilotSnapshot: import('../ts/runtime/waveStarterReport').WaveStarterReport; voiceSpec: Xen.WaveVoiceSpec }} */ input) {
+  return __XenTs_waveStarterAttackMath.isSampleTokenHydrated(
+    input.voiceSpec,
+    input.pilotSnapshot,
+    input.submission?.sampleTokenHydrated === true
   );
 }
-function P8(/** @type {{ submission: import('../ts/live/waveStarterVoice').EngineSubmission | null; pilotSnapshot: import('../ts/runtime/waveStarterReport').WaveStarterReport; voiceSpec: Xen.WaveVoiceSpec }} */ e) {
-  if (e.voiceSpec.kind !== "sample") return !1;
-  if (e.submission?.sampleTokenHydrated === !0) return !0;
-  const t = e.voiceSpec.bufferToken || null,
-    n = e.pilotSnapshot;
-  return !!(
-    t &&
-    n &&
-    (n.sampleBufferTokenHydratedCount ?? 0) > 0 &&
-    (!n.sampleBufferLastToken ||
-      n.sampleBufferLastToken === t ||
-      (n.sampleBufferTokenHydratedCount ?? 0) > 1)
-  );
-}
-function _b(/** @type {{ decision: string; reason: string; handledByWorklet: boolean; allowLegacyFallback: boolean; voiceSpec: Xen.WaveVoiceSpec | null; submission: import('../ts/live/waveStarterVoice').EngineSubmission | null; pilotReady?: boolean; sampleTokenHydrated?: boolean; workletOnlyRequested?: boolean }} */ e) {
-  const t = e.submission ?? null;
-  return {
-    version: 1,
-    reportKind: "xensonar-wave-starter-worklet-voice-pool-runtime-result",
-    generatedAtIso: new Date().toISOString(),
-    decision: e.decision,
-    handledByWorklet: e.handledByWorklet,
-    allowLegacyFallback: e.allowLegacyFallback,
-    voiceSpecId: e.voiceSpec?.voiceId ?? null,
-    voiceKind: e.voiceSpec?.kind ?? null,
-    lane: t?.lane ?? null,
-    sourceIntent: t?.sourceIntent ?? null,
-    runtimeOwnsQueue: ex(t),
-    runtimeOwnsVoicePool: e.handledByWorklet,
-    runtimeOwnsBoundedQueue: ex(t),
-    runtimeOwnsStealFadeTail: e.handledByWorklet,
-    runtimeOwnsSegmentClock: t?.segmentClockOwnedByEngine === !0,
+function _b(/** @type {{ decision: string; reason: string; handledByWorklet: boolean; allowLegacyFallback: boolean; voiceSpec: Xen.WaveVoiceSpec | null; submission: import('../ts/live/waveStarterVoice').EngineSubmission | null; pilotReady?: boolean; sampleTokenHydrated?: boolean; workletOnlyRequested?: boolean }} */ input) {
+  return __XenTs_waveStarterAttackMath.buildVoicePoolRuntimeResult({
+    ...input,
     synthMaxVoices: Uw,
     sampleMaxVoices: Kw,
     stealFadeMaxTails: nS,
-    pilotReady: e.pilotReady === !0,
-    sampleTokenHydrated: e.sampleTokenHydrated === !0,
-    legacyFallbackPreserved: e.allowLegacyFallback,
-    workletOnlyRequested: e.workletOnlyRequested === !0,
-    forceSustainExtend: t?.forceSustainExtend === !0,
-    processorRuntimeOwnership: e.handledByWorklet && ex(t),
-    processorRuntimeMessageType:
-      e.handledByWorklet && e.voiceSpec?.kind === "sample"
-        ? "wave-starter-sample-processor-runtime-voice"
-        : e.handledByWorklet && e.voiceSpec?.kind === "synth"
-          ? "wave-starter-synth-processor-runtime-voice"
-          : null,
-    processorRuntimeSegmentClockOwned: t?.segmentClockOwnedByEngine === !0 && e.handledByWorklet,
-    processorRuntimeExtendPolicy: t?.extendPolicy ?? null,
-    reason: e.reason
-  };
+    generatedAtIso: new Date().toISOString()
+  });
 }
-function zb(/** @type {import('../ts/live/waveStarterVoice').PoolResult} */ e) {
-  return (
-    e.decision !== "not-runtime-submission" &&
-      ((Tq += 1),
-      e.sourceIntent === "hold-gesture-loop" && (jq += 1),
-      e.sourceIntent === "keyboard-glissando" && (Gq += 1)),
-    e.decision === "synth-voice-pool-runtime-posted" && (Lq += 1),
-    e.decision === "sample-voice-pool-runtime-posted" && (Bq += 1),
-    e.decision === "sample-token-pending-legacy-reference" && (Dq += 1),
-    e.decision === "pilot-unready-legacy-reference" && (Nq += 1),
-    e.decision === "legacy-reference" && (Oq += 1),
-    e.decision === "worklet-only-suppressed-legacy" && (_q += 1),
-    e.forceSustainExtend && (zq += 1),
-    (Fq = e),
-    (KI = clockMs()),
-    Rxe()
-  );
+function zb(/** @type {import('../ts/live/waveStarterVoice').PoolResult} */ result) {
+  if (result.decision !== "not-runtime-submission") {
+    Tq += 1;
+    if (result.sourceIntent === "hold-gesture-loop") jq += 1;
+    if (result.sourceIntent === "keyboard-glissando") Gq += 1;
+  }
+  if (result.decision === "synth-voice-pool-runtime-posted") Lq += 1;
+  if (result.decision === "sample-voice-pool-runtime-posted") Bq += 1;
+  if (result.decision === "sample-token-pending-legacy-reference") Dq += 1;
+  if (result.decision === "pilot-unready-legacy-reference") Nq += 1;
+  if (result.decision === "legacy-reference") Oq += 1;
+  if (result.decision === "worklet-only-suppressed-legacy") _q += 1;
+  if (result.forceSustainExtend) zq += 1;
+  Fq = result;
+  KI = clockMs();
+  return Rxe();
 }
 function Rxe() {
-  const e = KI === null ? null : Math.max(0, clockMs() - KI),
-    t = {
-      version: 1,
-      reportKind: "xensonar-wave-starter-worklet-voice-pool-runtime",
-      generatedAtIso: new Date().toISOString(),
-      lastResult: Fq,
-      lastResultAgeMs: e,
-      totalRuntimeSubmissionCount: Tq,
-      synthVoicePoolRuntimePostedCount: Lq,
-      sampleVoicePoolRuntimePostedCount: Bq,
-      sampleTokenPendingLegacyReferenceCount: Dq,
-      pilotUnreadyLegacyReferenceCount: Nq,
-      legacyReferenceCount: Oq,
-      workletOnlySuppressedLegacyCount: _q,
-      apostropheSafeExtendRuntimeCount: zq,
-      holdGestureRuntimeSubmissionCount: jq,
-      keyboardGlissandoRuntimeSubmissionCount: Gq,
-      runtimeOwnsBoundedQueue: !0,
-      runtimeOwnsVoicePoolReuse: !0,
-      runtimeOwnsPriorityDisplacement: !0,
-      runtimeOwnsStealFadeTail: !0,
-      legacyFallbackPreservedUntilRuntimeAudible: !0,
-      synthAndSampleRuntimeParityTracked: !0,
-      synthMaxVoices: Uw,
-      sampleMaxVoices: Kw,
-      stealFadeMaxTails: nS,
-      detail:
-        "Wave Starter hold/keyboard gestures enter the Worklet Voice-Pool Runtime before legacy fallback. The runtime owns bounded queue, voice reuse, priority displacement, and steal-fade-tail decisions for posted synth/sample candidates; legacy remains the fail-open reference for an unready pilot or missing sample tokens."
-    };
-  return (typeof window < "u" && (window[wxe] = t), t);
-}
-function I8(/** @type {import('../ts/live/waveStarterVoice').EngineSubmission} */ e) {
-  return {
-    sourceIntent: e.sourceIntent,
-    lane: e.lane,
-    extendPolicy: e.extendPolicy,
-    segmentClockOwnedByProcessor: e.segmentClockOwnedByEngine === !0,
-    forceSustainExtend: e.forceSustainExtend === !0
+  const ageMs = KI === null ? null : Math.max(0, clockMs() - KI);
+  const report = {
+    version: 1,
+    reportKind: "xensonar-wave-starter-worklet-voice-pool-runtime",
+    generatedAtIso: new Date().toISOString(),
+    lastResult: Fq,
+    lastResultAgeMs: ageMs,
+    totalRuntimeSubmissionCount: Tq,
+    synthVoicePoolRuntimePostedCount: Lq,
+    sampleVoicePoolRuntimePostedCount: Bq,
+    sampleTokenPendingLegacyReferenceCount: Dq,
+    pilotUnreadyLegacyReferenceCount: Nq,
+    legacyReferenceCount: Oq,
+    workletOnlySuppressedLegacyCount: _q,
+    apostropheSafeExtendRuntimeCount: zq,
+    holdGestureRuntimeSubmissionCount: jq,
+    keyboardGlissandoRuntimeSubmissionCount: Gq,
+    runtimeOwnsBoundedQueue: true,
+    runtimeOwnsVoicePoolReuse: true,
+    runtimeOwnsPriorityDisplacement: true,
+    runtimeOwnsStealFadeTail: true,
+    legacyFallbackPreservedUntilRuntimeAudible: true,
+    synthAndSampleRuntimeParityTracked: true,
+    synthMaxVoices: Uw,
+    sampleMaxVoices: Kw,
+    stealFadeMaxTails: nS,
+    detail:
+      "Wave Starter hold/keyboard gestures enter the Worklet Voice-Pool Runtime before legacy fallback. The runtime owns bounded queue, voice reuse, priority displacement, and steal-fade-tail decisions for posted synth/sample candidates; legacy remains the fail-open reference for an unready pilot or missing sample tokens."
   };
+  if (typeof window < "u") window[wxe] = report;
+  return report;
 }
-function Cxe(/** @type {import('../ts/live/waveStarterVoice').PoolRequest} */ e) {
-  const t = e.submission;
-  if (!ex(t)) {
-    const s = _b({
+function I8(/** @type {import('../ts/live/waveStarterVoice').EngineSubmission} */ submission) {
+  return __XenTs_waveStarterAttackMath.buildProcessorRuntimeMeta(submission);
+}
+function Cxe(/** @type {import('../ts/live/waveStarterVoice').PoolRequest} */ req) {
+  const sub = req.submission;
+  if (!ex(sub)) {
+    const res = _b({
       decision: "not-runtime-submission",
-      handledByWorklet: !1,
-      allowLegacyFallback: !0,
-      voiceSpec: e.voiceSpec,
-      submission: t,
-      pilotReady: C8(e.pilotSnapshot),
+      handledByWorklet: false,
+      allowLegacyFallback: true,
+      voiceSpec: req.voiceSpec,
+      submission: sub,
+      pilotReady: C8(req.pilotSnapshot),
       sampleTokenHydrated: P8({
-        submission: t,
-        pilotSnapshot: e.pilotSnapshot,
-        voiceSpec: e.voiceSpec
+        submission: sub,
+        pilotSnapshot: req.pilotSnapshot,
+        voiceSpec: req.voiceSpec
       }),
-      workletOnlyRequested: k8(e.options),
+      workletOnlyRequested: k8(req.options),
       reason: "voice-spec-did-not-enter-worklet-instrument-runtime"
     });
-    return (zb(s), s);
+    zb(res);
+    return res;
   }
-  const n = /** @type {import('../ts/live/waveStarterVoice').EngineSubmission} */ (t),
-    r = k8(e.options),
-    a = C8(e.pilotSnapshot),
-    o = P8({ submission: t, pilotSnapshot: e.pilotSnapshot, voiceSpec: e.voiceSpec });
-  if (!a) {
-    const s = _b({
-      decision: r ? "worklet-only-suppressed-legacy" : "pilot-unready-legacy-reference",
-      handledByWorklet: !1,
-      allowLegacyFallback: !r,
-      voiceSpec: e.voiceSpec,
-      submission: t,
-      pilotReady: a,
-      sampleTokenHydrated: o,
-      workletOnlyRequested: r,
-      reason: r
+  const submission = /** @type {import('../ts/live/waveStarterVoice').EngineSubmission} */ (sub);
+  const workletOnly = k8(req.options);
+  const pilotReady = C8(req.pilotSnapshot);
+  const hydrated = P8({
+    submission: sub,
+    pilotSnapshot: req.pilotSnapshot,
+    voiceSpec: req.voiceSpec
+  });
+  if (!pilotReady) {
+    const res = _b({
+      decision: workletOnly ? "worklet-only-suppressed-legacy" : "pilot-unready-legacy-reference",
+      handledByWorklet: false,
+      allowLegacyFallback: !workletOnly,
+      voiceSpec: req.voiceSpec,
+      submission: sub,
+      pilotReady,
+      sampleTokenHydrated: hydrated,
+      workletOnlyRequested: workletOnly,
+      reason: workletOnly
         ? "pilot-unready-worklet-only-suppresses-legacy-node-burst"
         : "pilot-unready-legacy-reference-preserved"
     });
-    return (zb(s), s);
+    zb(res);
+    return res;
   }
-  if (e.voiceSpec.kind === "synth") {
-    const s = oq(e.voiceSpec),
-      l = q1e(e.ctx, s, I8(n));
-    lq(s, l);
-    const c = _b({
+  if (req.voiceSpec.kind === "synth") {
+    const candidate = oq(req.voiceSpec);
+    const nextSnap = q1e(req.ctx, candidate, I8(submission));
+    lq(candidate, nextSnap);
+    const res = _b({
       decision: "synth-voice-pool-runtime-posted",
-      handledByWorklet: !0,
-      allowLegacyFallback: !1,
-      voiceSpec: e.voiceSpec,
-      submission: t,
-      pilotReady: a,
-      sampleTokenHydrated: !1,
-      workletOnlyRequested: r,
+      handledByWorklet: true,
+      allowLegacyFallback: false,
+      voiceSpec: req.voiceSpec,
+      submission: sub,
+      pilotReady,
+      sampleTokenHydrated: false,
+      workletOnlyRequested: workletOnly,
       reason:
         "synth-voice-spec-posted-to-worklet-voice-pool-runtime-with-legacy-reference-not-repeated"
     });
-    return (zb(c), R8({ pilotSnapshot: l, lastResult: c }), c);
+    zb(res);
+    R8({ pilotSnapshot: nextSnap, lastResult: res });
+    return res;
   }
-  if (e.voiceSpec.kind === "sample" && o) {
-    const s = mq(e.voiceSpec),
-      l = Q1e(e.ctx, s, I8(n));
-    pq(s, l);
-    const c = _b({
+  if (req.voiceSpec.kind === "sample" && hydrated) {
+    const candidate = mq(req.voiceSpec);
+    const nextSnap = Q1e(req.ctx, candidate, I8(submission));
+    pq(candidate, nextSnap);
+    const res = _b({
       decision: "sample-voice-pool-runtime-posted",
-      handledByWorklet: !0,
-      allowLegacyFallback: !1,
-      voiceSpec: e.voiceSpec,
-      submission: t,
-      pilotReady: a,
-      sampleTokenHydrated: !0,
-      workletOnlyRequested: r,
+      handledByWorklet: true,
+      allowLegacyFallback: false,
+      voiceSpec: req.voiceSpec,
+      submission: sub,
+      pilotReady,
+      sampleTokenHydrated: true,
+      workletOnlyRequested: workletOnly,
       reason:
         "hydrated-sample-voice-spec-posted-to-worklet-voice-pool-runtime-with-synth-substitution-forbidden"
     });
-    return (zb(c), R8({ pilotSnapshot: l, lastResult: c }), c);
+    zb(res);
+    R8({ pilotSnapshot: nextSnap, lastResult: res });
+    return res;
   }
-  e.voiceSpec.kind === "sample" &&
-    (HI(e.voiceSpec, e.pilotSnapshot),
-    GI(e.voiceSpec, e.pilotSnapshot),
-    VI(e.voiceSpec, e.pilotSnapshot));
-  const i = _b({
-    decision: r ? "worklet-only-suppressed-legacy" : "sample-token-pending-legacy-reference",
-    handledByWorklet: !1,
-    allowLegacyFallback: !r,
-    voiceSpec: e.voiceSpec,
-    submission: t,
-    pilotReady: a,
-    sampleTokenHydrated: !1,
-    workletOnlyRequested: r,
-    reason: r
+  if (req.voiceSpec.kind === "sample") {
+    HI(req.voiceSpec, req.pilotSnapshot);
+    GI(req.voiceSpec, req.pilotSnapshot);
+    VI(req.voiceSpec, req.pilotSnapshot);
+  }
+  const fallbackRes = _b({
+    decision: workletOnly
+      ? "worklet-only-suppressed-legacy"
+      : "sample-token-pending-legacy-reference",
+    handledByWorklet: false,
+    allowLegacyFallback: !workletOnly,
+    voiceSpec: req.voiceSpec,
+    submission: sub,
+    pilotReady,
+    sampleTokenHydrated: false,
+    workletOnlyRequested: workletOnly,
+    reason: workletOnly
       ? "sample-token-pending-worklet-only-suppresses-legacy-node-burst"
       : "sample-token-pending-legacy-reference-preserved"
   });
-  return (zb(i), i);
+  zb(fallbackRes);
+  return fallbackRes;
 }
-function kxe(/** @type {Xen.WaveAttackOptions | null | undefined} */ e) {
-  return (
-    e?.keyboardGlissandoWorkletDirect === !0 ||
-    e?.keyboardGlissandoWorkletOnly === !0 ||
-    e?.waveStarterGestureLoopWorkletBridge === !0 ||
-    e?.waveStarterGestureLoopWorkletOnly === !0 ||
-    e?.waveStarterInstrumentEngineSkeleton === !0 ||
-    e?.synthWorkletFailoverCandidate === !0 ||
-    e?.sampleWorkletFailoverCandidate === !0
-  );
+function kxe(/** @type {Xen.WaveAttackOptions | null | undefined} */ options) {
+  return __XenTs_waveStarterAttackMath.hasWorkletBridgeOptions(options);
 }
 function Pxe(/** @type {Xen.WaveAttack} */ e, t, n, when) {
   const allocate = () => {
@@ -960,43 +653,14 @@ function Exe(/** @type {Xen.WaveAttack} */ e) {
   });
 }
 
-function Fxe(/** @type {Xen.WaveAttackOptions | null | undefined} */ e) {
-  return (
-    e?.fromDeferredSlot === !0 ||
-    e?.waveStarterGestureLoopWorkletBridge === !0 ||
-    e?.waveStarterGestureLoopWorkletOnly === !0 ||
-    e?.synthWorkletFailoverCandidate === !0 ||
-    e?.sampleWorkletFailoverCandidate === !0
-  );
+function Fxe(/** @type {Xen.WaveAttackOptions | null | undefined} */ options) {
+  return __XenTs_waveStarterAttackMath.isDeferredOrBridgeAttack(options);
 }
-function Txe(/** @type {Xen.WaveAttackOptions | null | undefined} */ e) {
-  return (
-    e?.keyboardGestureSource === "keyboard-direct" ||
-    e?.keyboardGestureSource === "keyboard-glissando"
-  );
+function Txe(/** @type {Xen.WaveAttackOptions | null | undefined} */ options) {
+  return __XenTs_waveStarterAttackMath.isKeyboardGestureAttack(options);
 }
-function Lxe(/** @type {Xen.WaveAttackOptions | null | undefined} */ e) {
-  return {
-    legacy9061DirectGate: !0,
-    touchGain: e?.touchGain /* HWKB-02 */,
-    touchBright: e?.touchBright /* TOUCH-01 */,
-    holdSession: e?.holdSession,
-    holdTimbreLane: e?.holdTimbreLane,
-    waveLaunchX: e?.waveLaunchX,
-    requestedAtMs: e?.requestedAtMs,
-    traceId: e?.traceId,
-    entrophonWaveActive: e?.entrophonWaveActive,
-    waveStarterGestureLoopLane: e?.waveStarterGestureLoopLane,
-    forceSustainExtend: e?.forceSustainExtend,
-    waveStarterPresetOverride: e?.waveStarterPresetOverride,
-    keyboardGestureSource: e?.keyboardGestureSource,
-    nodalHoldKeyId: e?.nodalHoldKeyId,
-    nodalExpressiveHoldOneShot: e?.nodalExpressiveHoldOneShot,
-    nodalHoldGestureEpochMs: e?.nodalHoldGestureEpochMs,
-    nodalHoldIntervalMs: e?.nodalHoldIntervalMs,
-    nodalHoldStartAtMs: e?.nodalHoldStartAtMs,
-    nodalHoldClock: e?.nodalHoldClock
-  };
+function Lxe(/** @type {Xen.WaveAttackOptions | null | undefined} */ options) {
+  return __XenTs_waveStarterAttackMath.buildLegacyDirectGateOptions(options);
 }
 const Vq = "__XENSONAR_WAVE_STARTER_GESTURE_LOOP_WORKLET_BRIDGE__",
   Wq = { wellenstart: 0, klaviatur: 0 };
@@ -1004,222 +668,72 @@ let qq = 0,
   Qq = 0,
   tx = null,
   $I = null;
-function Dxe(/** @type {import('../ts/live/holdGesture').HoldLane} */ e) {
-  return e === "klaviatur" ? "keyboard-hold-gesture-loop" : "enter-hold-gesture-loop";
+function Dxe(/** @type {import('../ts/live/holdGesture').HoldLane} */ lane) {
+  return __XenTs_waveStarterAttackMath.resolveHoldGestureSourceIntent(lane);
 }
 /** @returns {import('../ts/live/waveStarterVoice').GestureLoopDecision} */
-function Oxe(/** @type {{ pulse: import('../ts/live/holdGesture').HoldPulse; pressureBias: number; activeScheduledToneCount: number; audioReadyForPreview?: boolean }} */ e) {
-  const n = e.pulse.extendPolicy === "apostrophe-safe-extend" || e.pulse.sustainExtendActive === !0,
-    r = Dxe(e.pulse.lane);
-  const o = vxe(),
-    i = clampFinite(Math.max(e.pressureBias, Axe(o)), 0, 1),
-    s = Math.max(
-      0,
-      Math.floor(Number.isFinite(e.activeScheduledToneCount) ? e.activeScheduledToneCount : 0)
-    ),
-    l = rxe({
-      pressureBias: i,
-      activeScheduledToneCount: s,
-      isKeyboardGlissando: e.pulse.lane === "klaviatur",
-      isRepeat: !0,
-      audioReadyForPreview: e.audioReadyForPreview !== !1
-    });
-  if ((oxe(l), !n)) {
-    const p = `hold-gesture-loop-9061-direct-pulse:${r}`,
-      f = {
-        legacy9061DirectGate: !0,
-        microReason: p,
-        forceSustainExtend: !1,
-        keyboardGestureSource: e.pulse.lane === "klaviatur" ? "keyboard-direct" : void 0,
-        waveStarterGestureLoopLane: e.pulse.lane,
-        waveStarterGestureLoopPulseIndex: e.pulse.pulseIndex,
-        waveStarterGestureLoopSegmentsPerBar: e.pulse.segmentsPerBar,
-        waveStarterGestureLoopExtendPolicy: e.pulse.extendPolicy
-      };
-    return {
-      version: 1,
-      reportKind: "xensonar-wave-starter-gesture-loop-worklet-bridge",
-      generatedAtIso: new Date().toISOString(),
-      lane: e.pulse.lane,
-      keyId: e.pulse.keyId,
-      pulseIndex: e.pulse.pulseIndex,
-      segmentsPerBar: e.pulse.segmentsPerBar,
-      intervalMs: e.pulse.intervalMs,
-      targetHz: e.pulse.targetHz,
-      congestionState: l.state,
-      congestionBrakeReason: l.reason,
-      pressureBias: i,
-      activeScheduledToneCount: s,
-      workletBridge: !1,
-      workletFirst: !1,
-      legacyFallbackPreserved: !0,
-      specialPathAllowed: !0,
-      isolatedOffReason: null,
-      forceSustainExtend: !1,
-      extendPolicy: e.pulse.extendPolicy,
-      sourceIntent: r,
-      microReason: p,
-      options: f
-    };
-  }
-  const c = `hold-gesture-loop-worklet-bridge:${r}:apostrophe-safe-extend`,
-    d = {
-      microOrchestrated: !0,
-      microReason: c,
-      microGainScale: l.gainScale,
-      microVoiceDemandMul: l.voiceDemandMul,
-      microAttackSoftening: l.attackSoftening,
-      congestionBrakeState: l.state,
-      congestionBrakeReason: l.reason,
-      attackIntegrityPreserved: !0,
-      forceSustainExtend: n,
-      keyboardGestureSource: "apostrophe-hold",
-      waveStarterGestureLoopWorkletBridge: !0,
-      waveStarterGestureLoopWorkletOnly: !1,
-      waveStarterInstrumentEngineSkeleton: !0,
-      waveStarterInstrumentEngineSource: "hold-gesture-loop",
-      waveStarterInstrumentEngineSegmentClock: !0,
-      waveStarterGestureLoopLane: e.pulse.lane,
-      waveStarterGestureLoopPulseIndex: e.pulse.pulseIndex,
-      waveStarterGestureLoopSegmentsPerBar: e.pulse.segmentsPerBar,
-      waveStarterGestureLoopExtendPolicy: e.pulse.extendPolicy
-    };
-  return {
-    version: 1,
-    reportKind: "xensonar-wave-starter-gesture-loop-worklet-bridge",
-    generatedAtIso: new Date().toISOString(),
-    lane: e.pulse.lane,
-    keyId: e.pulse.keyId,
-    pulseIndex: e.pulse.pulseIndex,
-    segmentsPerBar: e.pulse.segmentsPerBar,
-    intervalMs: e.pulse.intervalMs,
-    targetHz: e.pulse.targetHz,
-    congestionState: l.state,
-    congestionBrakeReason: l.reason,
-    pressureBias: i,
-    activeScheduledToneCount: s,
-    workletBridge: !0,
-    workletFirst: !0,
-    legacyFallbackPreserved: !0,
-    specialPathAllowed: !0,
-    isolatedOffReason: null,
-    forceSustainExtend: n,
-    extendPolicy: e.pulse.extendPolicy,
-    sourceIntent: r,
-    microReason: c,
-    options: d
-  };
+function Oxe(/** @type {{ pulse: import('../ts/live/holdGesture').HoldPulse; pressureBias: number; activeScheduledToneCount: number; audioReadyForPreview?: boolean }} */ input) {
+  const bundle = __XenTs_waveStarterAttackMath.buildGestureLoopBridgeDecision({
+    pulse: input.pulse,
+    pressureBias: input.pressureBias,
+    processorPressureScore: Axe(vxe()),
+    activeScheduledToneCount: input.activeScheduledToneCount,
+    audioReadyForPreview: input.audioReadyForPreview,
+    generatedAtIso: new Date().toISOString()
+  });
+  oxe(bundle.congestionDecision);
+  return bundle.bridgeDecision;
 }
-function _xe(/** @type {import('../ts/live/waveStarterVoice').GestureLoopDecision} */ e) {
-  return (
-    e.specialPathAllowed && ((Wq[e.lane] += 1), (qq += 1), e.forceSustainExtend && (Qq += 1)),
-    (tx = e),
-    ($I = clockMs()),
-    zxe()
-  );
+function _xe(/** @type {import('../ts/live/waveStarterVoice').GestureLoopDecision} */ decision) {
+  if (decision.specialPathAllowed) {
+    Wq[decision.lane] += 1;
+    qq += 1;
+    if (decision.forceSustainExtend) Qq += 1;
+  }
+  tx = decision;
+  $I = clockMs();
+  return zxe();
 }
 function zxe() {
-  const e = $I === null ? null : Math.max(0, clockMs() - $I),
-    t = {
-      version: 1,
-      reportKind: "xensonar-wave-starter-gesture-loop-worklet-bridge-report",
-      generatedAtIso: new Date().toISOString(),
-      lastDecision: tx,
-      lastDecisionAgeMs: e,
-      totalBridgePulseCount: qq,
-      byLane: { ...Wq },
-      apostropheSafeExtendCount: Qq,
-      legacyFallbackPreserved: tx?.legacyFallbackPreserved ?? !1,
-      workletFirst: tx?.workletFirst ?? !1,
-      detail:
-        "Hold gesture pulses are marked as a loop-like Wave Starter track only when the special path is active; if the path is off in the crisis manager, it remains isolated and triggers neither legacy fallback nor Worklet Bridge afterwards."
-    };
-  return (typeof window < "u" && (window[Vq] = t), t);
+  const ageMs = $I === null ? null : Math.max(0, clockMs() - $I);
+  const report = {
+    version: 1,
+    reportKind: "xensonar-wave-starter-gesture-loop-worklet-bridge-report",
+    generatedAtIso: new Date().toISOString(),
+    lastDecision: tx,
+    lastDecisionAgeMs: ageMs,
+    totalBridgePulseCount: qq,
+    byLane: { ...Wq },
+    apostropheSafeExtendCount: Qq,
+    legacyFallbackPreserved: tx?.legacyFallbackPreserved ?? false,
+    workletFirst: tx?.workletFirst ?? false,
+    detail:
+      "Hold gesture pulses are marked as a loop-like Wave Starter track only when the special path is active; if the path is off in the crisis manager, it remains isolated and triggers neither legacy fallback nor Worklet Bridge afterwards."
+  };
+  if (typeof window < "u") window[Vq] = report;
+  return report;
 }
 function jxe() {
   if (typeof window > "u") return null;
-  const e = window[Vq];
-  return e && typeof e == "object" ? e : null;
+  const cached = window[Vq];
+  return cached && typeof cached == "object" ? cached : null;
 }
 const Gxe = "__XENSONAR_WAVE_STARTER_HOLD_PATH_FORENSICS__",
-  Hxe = "__xensonarReadWaveStarterHoldPathForensics",
-  O1 = (e, t = 0) => (Number.isFinite(e) ? e : t);
-function Vxe(e) {
-  const t = e.toLowerCase();
-  return t.includes("firefox")
-    ? "firefox"
-    : t.includes("opr/") || t.includes("opera")
-      ? "opera"
-      : t.includes("edg/") || t.includes("chrome") || t.includes("chromium")
-        ? "chromium"
-        : t.includes("safari")
-          ? "safari"
-          : "unknown";
+  Hxe = "__xensonarReadWaveStarterHoldPathForensics";
+function Vxe(userAgent) {
+  return __XenTs_waveStarterAttackMath.classifyBrowserFamily(userAgent);
 }
-function Wxe(/** @type {Xen.HoldGesture} */ e, t) {
-  return {
-    lane: e.lane,
-    keyId: e.keyId,
-    active: e.active,
-    targetHz: Number.isFinite(e.targetHz ?? NaN) ? e.targetHz : null,
-    segmentsPerBar: O1(e.segmentsPerBar),
-    intervalMs: O1(e.intervalMs),
-    pulseCount: O1(e.pulseCount),
-    repeatUpdateCount: O1(e.repeatUpdateCount),
-    nextPulseInMs: Number.isFinite(e.nextPulseAtMs) ? Math.max(0, e.nextPulseAtMs - t) : null,
-    articulation: e.articulation,
-    extendPolicy: e.extendPolicy,
-    sustainExtendActive: e.sustainExtendActive,
-    sustainExtendLatched: e.sustainExtendLatched
-  };
+function Wxe(/** @type {Xen.HoldGesture} */ gesture, nowMs) {
+  return __XenTs_waveStarterAttackMath.summarizeHoldGesture(gesture, nowMs);
 }
-function qxe(/** @type {import('../ts/live/holdGesture').HoldGestures} */ e, t = clockMs()) {
-  const n = ["wellenstart", "klaviatur"].flatMap((a) =>
-      Object.values(e.gestures[a]).map((o) => Wxe(o, t))
-    ),
-    r = n.filter((a) => a.active);
-  return {
-    immediateHitCount: e.immediateHitCount,
-    loopPulseCount: e.loopPulseCount,
-    repeatAbsorbedCount: e.repeatAbsorbedCount,
-    releaseCount: e.releaseCount,
-    skippedCatchupCount: e.skippedCatchupCount,
-    patternMutedPulseCount: e.patternMutedPulseCount,
-    activeGestureCount: r.length,
-    activeByLane: {
-      wellenstart: r.filter((a) => a.lane === "wellenstart").length,
-      klaviatur: r.filter((a) => a.lane === "klaviatur").length
-    },
-    gestures: n
-  };
+function qxe(/** @type {import('../ts/live/holdGesture').HoldGestures} */ state, nowMs = clockMs()) {
+  return __XenTs_waveStarterAttackMath.summarizeHoldLaneState(state, nowMs);
 }
-function Qxe(e) {
-  return e.specialPathAllowed
-    ? !e.bridgeDecision && e.phase !== "segment-pulse"
-      ? "not-yet-observed"
-      : e.bridgeDecision && !e.bridgeDecision.workletBridge
-        ? "legacy-or-direct-hold-reference"
-        : (e.processorOwnershipReport?.processorOwnedHoldGestureActiveCount ?? 0) > 0 ||
-            (e.processorOwnershipReport?.processorOwnedHoldSegmentPulseCount ?? 0) > 0 ||
-            (e.processorOwnershipReport?.processorOwnedHoldSynthVoiceCreatedCount ?? 0) > 0
-          ? "worklet-processor-owned-hold"
-          : e.instrumentEngineReport?.lastSubmission?.sourceIntent === "hold-gesture-loop"
-            ? "worklet-instrument-engine-submission"
-            : e.bridgeDecision?.workletBridge
-              ? e.bridgeDecision.legacyFallbackPreserved
-                ? "gesture-loop-bridge-with-legacy-fallback"
-                : "gesture-loop-bridge-worklet-only"
-              : "legacy-or-direct-hold-reference"
-    : "hold-special-path-disabled";
+function Qxe(input) {
+  return __XenTs_waveStarterAttackMath.inferHoldPath(input);
 }
-function Uxe(e) {
-  const t = e.lastPulse?.lane ?? e.lastFrame?.lane ?? e.lastBridgeDecision?.lane ?? "none",
-    n =
-      e.lastPulse?.extendPolicy ??
-      e.lastFrame?.extendPolicy ??
-      e.lastBridgeDecision?.extendPolicy ??
-      "none";
-  return `${e.browserFamily} · ${e.phase} · ${e.inferredHoldPath} · lane ${t} · extend ${n}`;
+function Uxe(summary) {
+  return __XenTs_waveStarterAttackMath.formatHoldForensicsDetail(summary);
 }
 function E8(/** @type {import('../ts/live/waveStarterVoice').HoldForensics} */ e) {
   const t = clockMs(),
@@ -2052,292 +1566,133 @@ function Zxe(e) {
     t
   );
 }
-const eMe = 22,
-  tMe = 18,
-  nMe = 4,
-  Xq = 58,
-  Yq = 22;
-function Zq(/** @type {import('../ts/live/scheduledTone').EntrophonWaveStarts} */ e, t) {
-  const n = e.recentEntrophonWaveStarts,
-    r = t - Xq;
-  let a = 0;
-  for (; a < n.length && n[a].atMs < r;) a++;
-  a && n.splice(0, a);
+const eMe = __XenTs_waveStarterAttackMath.ENTROPHON_WAVE_LIMITS.activeVoiceCostCap,
+  tMe = __XenTs_waveStarterAttackMath.ENTROPHON_WAVE_LIMITS.recentCostCap,
+  nMe = __XenTs_waveStarterAttackMath.ENTROPHON_WAVE_LIMITS.burstCountCap,
+  Xq = __XenTs_waveStarterAttackMath.ENTROPHON_WAVE_LIMITS.recentWindowMs,
+  Yq = __XenTs_waveStarterAttackMath.ENTROPHON_WAVE_LIMITS.burstWindowMs;
+function Zq(/** @type {import('../ts/live/scheduledTone').EntrophonWaveStarts} */ state, nowMs) {
+  __XenTs_waveStarterAttackMath.pruneRecentEntrophonWaveStartsInPlace(state, nowMs);
 }
-function aMe(/** @type {import('../ts/live/scheduledTone').EntrophonWaveStarts} */ e, t, n) {
-  const r = t - n;
-  return e.recentEntrophonWaveStarts.reduce((a, o) => (o.atMs >= r ? a + o.cost : a), 0);
+function aMe(/** @type {import('../ts/live/scheduledTone').EntrophonWaveStarts} */ state, nowMs, windowMs) {
+  return __XenTs_waveStarterAttackMath.sumRecentEntrophonWaveCost(state, nowMs, windowMs);
 }
-function e9(/** @type {import('../ts/live/scheduledTone').EntrophonWaveStarts} */ e, t, n) {
-  const r = t - n;
-  return e.recentEntrophonWaveStarts.reduce((a, o) => (o.atMs >= r ? a + 1 : a), 0);
+function e9(/** @type {import('../ts/live/scheduledTone').EntrophonWaveStarts} */ state, nowMs, windowMs) {
+  return __XenTs_waveStarterAttackMath.countRecentEntrophonWaveStarts(state, nowMs, windowMs);
 }
-function oMe(/** @type {import('../ts/live/scheduledTone').EntrophonWaveStarts} */ e, t) {
-  Zq(e, t);
-  const n = e.activeEntrophonWaveVoiceCost / eMe,
-    r = aMe(e, t, Xq) / tMe,
-    a = e9(e, t, Yq) / nMe;
-  return clampNumLo(Math.max(n, r, a), 0, 1.75);
+function oMe(/** @type {import('../ts/live/scheduledTone').EntrophonWaveStarts} */ state, nowMs) {
+  return __XenTs_waveStarterAttackMath.computeEntrophonWavePressure(state, nowMs);
 }
-function iMe(/** @type {{ state: import('../ts/live/scheduledTone').EntrophonWaveStarts; cost: number; nowMs?: number }} */ e) {
-  const t = e.nowMs ?? clockMs();
-  (Zq(e.state, t), e.state.recentEntrophonWaveStarts.push({ atMs: t, cost: Math.max(0, e.cost) }));
-}
-function sMe(/** @type {{ state: import('../ts/live/scheduledTone').EntrophonWaveStarts; pressure: number; prominence: number; offsetSec: number; nowMs: number }} */ e) {
-  const t = e9(e.state, e.nowMs, Yq);
-  return (
-    (e.pressure >= 1.08 && e.prominence < 0.92) ||
-    (e.pressure >= 0.82 && e.prominence < 0.62) ||
-    (t >= 2 && e.offsetSec > 0.002 && e.prominence < 0.78) ||
-    (t >= 4 && e.offsetSec > 0 && e.prominence < 0.96)
+function iMe(/** @type {{ state: import('../ts/live/scheduledTone').EntrophonWaveStarts; cost: number; nowMs?: number }} */ input) {
+  __XenTs_waveStarterAttackMath.recordEntrophonWaveStart(
+    input.state,
+    input.cost,
+    input.nowMs ?? clockMs()
   );
 }
-function lMe(e) {
-  return e >= 0.82 ? 0.46 : e >= 0.58 ? 0.58 : e >= 0.36 ? 0.72 : e >= 0.18 ? 0.86 : 1;
+function sMe(/** @type {{ state: import('../ts/live/scheduledTone').EntrophonWaveStarts; pressure: number; prominence: number; offsetSec: number; nowMs: number }} */ input) {
+  return __XenTs_waveStarterAttackMath.shouldDropEntrophonPartial(input);
 }
-function cMe(/** @type {import('../ts/live/scheduledTone').EntrophonSound} */ e, t) {
-  const n =
-      t >= 0.5
-        ? 1
-        : t >= 0.32
-          ? 2
-          : t >= 0.18
-            ? Math.min(3, e.oscillatorFreqs.length)
-            : e.oscillatorFreqs.length,
-    r = t >= 0.22 ? 0 : t >= 0.1 ? 1 : e.colorFreqs.length,
-    a = t >= 0.2 ? 0 : t >= 0.12 ? 0.25 : t >= 0.06 ? 0.62 : 1;
-  return {
-    baseFreqs:
-      n >= e.oscillatorFreqs.length
-        ? e.oscillatorFreqs
-        : n === 1
-          ? [e.tunedFreq]
-          : Array.from({ length: n }, (o, i) => {
-              const s = e.oscillatorFreqs[0],
-                l = e.oscillatorFreqs[e.oscillatorFreqs.length - 1];
-              return s * Math.pow(l / s, i / (n - 1));
-            }),
-    colorFreqs: e.colorFreqs.slice(0, Math.max(0, r)),
-    delayScale: a,
-    pressure: t
-  };
+function lMe(pressure) {
+  return __XenTs_waveStarterAttackMath.resolveEntrophonWaveGainScale(pressure);
 }
-function uMe(e) {
-  return e.oscillatorCount + (e.delayActive ? 1.35 : 0);
+function cMe(/** @type {import('../ts/live/scheduledTone').EntrophonSound} */ sound, pressure) {
+  return __XenTs_waveStarterAttackMath.planEntrophonVoiceUnderPressure(sound, pressure);
 }
-const dMe = 1,
-  mMe = 1,
-  Jw = 64,
-  yM = Jw * 4,
-  SM = 8,
-  $s = {
-    META: 0,
-    TOKEN: 1,
-    EPOCH: 2,
-    FRAME_LO: 3,
-    FRAME_HI: 4,
-    TONE_COUNT: 5,
-    EVENT_ID: 6,
-    TONES: 8
-  },
-  pMe = 7,
-  ip = {
-    FREQ_HZ: 0,
-    GAIN: 1,
-    CUTOFF_HZ: 2,
-    RESONANCE: 3,
-    DELAY_FRAMES: 4,
-    DURATION_FRAMES: 5,
-    WAVEFORM: 6
-  };
-function hMe(e = 0) {
-  return ((mMe & 255) | ((dMe & 255) << 8) | ((e & 65535) << 16)) >>> 0;
+function uMe(input) {
+  return __XenTs_waveStarterAttackMath.computeEntrophonWaveVoiceCost(
+    input.oscillatorCount,
+    input.delayActive
+  );
 }
-function fMe(e) {
-  const t = typeof e == "bigint" ? e : BigInt(Math.trunc(e));
-  if (t < 0n || t > 0xffffffffffffffffn) throw new RangeError("u64 out of range");
-  return [Number(t & 0xffffffffn) >>> 0, Number((t >> 32n) & 0xffffffffn) >>> 0];
+const dMe = __XenTs_waveStarterAttackMath.CORE_TONE_LAYOUT.VERSION,
+  mMe = __XenTs_waveStarterAttackMath.CORE_TONE_LAYOUT.KIND,
+  Jw = __XenTs_waveStarterAttackMath.CORE_TONE_LAYOUT.WORDS,
+  yM = __XenTs_waveStarterAttackMath.CORE_TONE_LAYOUT.BYTES,
+  SM = __XenTs_waveStarterAttackMath.CORE_TONE_LAYOUT.MAX_TONES,
+  $s = __XenTs_waveStarterAttackMath.CORE_TONE_OFFSETS,
+  pMe = __XenTs_waveStarterAttackMath.CORE_TONE_LAYOUT.SLOT_STRIDE,
+  ip = __XenTs_waveStarterAttackMath.CORE_TONE_FIELD_OFFSETS;
+function hMe(flags = 0) {
+  return __XenTs_waveStarterAttackMath.encodeCoreMetaWord(flags);
+}
+function fMe(value) {
+  return __XenTs_waveStarterAttackMath.splitU64ToU32Pair(value);
 }
 class t9 {
   buffer = new ArrayBuffer(yM);
   u32 = new Uint32Array(this.buffer);
   f32 = new Float32Array(this.buffer);
-  beginRecord(t, n, r, a, o = t) {
-    if (!Number.isInteger(a) || a < 1 || a > SM)
+  beginRecord(token, epoch, frame, toneCount, eventId = token) {
+    if (!Number.isInteger(toneCount) || toneCount < 1 || toneCount > SM)
       throw new RangeError(`tone count must be 1..${SM}`);
-    let i, s;
-    if (typeof r == "bigint") {
-      if (r < 0n || r > 0xffffffffffffffffn) throw new RangeError("u64 out of range");
-      ((i = Number(r & 0xffffffffn) >>> 0), (s = Number((r >> 32n) & 0xffffffffn) >>> 0));
-    } else {
-      const c = Math.trunc(r);
-      if (!Number.isFinite(c) || c < 0 || c > Number(0xffffffffffffffffn))
-        throw new RangeError("u64 out of range");
-      ((i = c >>> 0), (s = Math.floor(c / 4294967296) >>> 0));
-    }
-    const l = this.u32;
-    (l.fill(0),
-      (l[$s.META] = hMe()),
-      (l[$s.TOKEN] = t >>> 0),
-      (l[$s.EPOCH] = n >>> 0),
-      (l[$s.FRAME_LO] = i),
-      (l[$s.FRAME_HI] = s),
-      (l[$s.TONE_COUNT] = a >>> 0),
-      (l[$s.EVENT_ID] = o >>> 0));
+    const [frameLo, frameHi] = fMe(frame);
+    const out = this.u32;
+    out.fill(0);
+    out[$s.META] = hMe();
+    out[$s.TOKEN] = token >>> 0;
+    out[$s.EPOCH] = epoch >>> 0;
+    out[$s.FRAME_LO] = frameLo;
+    out[$s.FRAME_HI] = frameHi;
+    out[$s.TONE_COUNT] = toneCount >>> 0;
+    out[$s.EVENT_ID] = eventId >>> 0;
   }
-  writeTone(t, n, r, a, o, i, s, l) {
-    const c = this.u32[$s.TONE_COUNT] >>> 0;
-    if (!Number.isInteger(t) || t < 0 || t >= c) throw new RangeError("tone index");
-    const d = $s.TONES + t * pMe,
-      p = this.u32,
-      f = this.f32;
-    ((f[d + ip.FREQ_HZ] = n),
-      (f[d + ip.GAIN] = r),
-      (f[d + ip.CUTOFF_HZ] = a),
-      (f[d + ip.RESONANCE] = o),
-      (p[d + ip.DELAY_FRAMES] = i >>> 0),
-      (p[d + ip.DURATION_FRAMES] = s >>> 0),
-      (p[d + ip.WAVEFORM] = l >>> 0));
+  writeTone(index, freqHz, gain, cutoffHz, resonance, delayFrames, durationFrames, waveform) {
+    const count = this.u32[$s.TONE_COUNT] >>> 0;
+    if (!Number.isInteger(index) || index < 0 || index >= count) throw new RangeError("tone index");
+    const base = $s.TONES + index * pMe;
+    this.f32[base + ip.FREQ_HZ] = freqHz;
+    this.f32[base + ip.GAIN] = gain;
+    this.f32[base + ip.CUTOFF_HZ] = cutoffHz;
+    this.f32[base + ip.RESONANCE] = resonance;
+    this.u32[base + ip.DELAY_FRAMES] = delayFrames >>> 0;
+    this.u32[base + ip.DURATION_FRAMES] = durationFrames >>> 0;
+    this.u32[base + ip.WAVEFORM] = waveform >>> 0;
   }
   finishRecord() {
     return this.u32;
   }
-  encode(t) {
-    this.beginRecord(t.token, t.epoch, t.frame, t.tones.length, t.eventId ?? t.token);
-    for (let n = 0; n < t.tones.length; n++) {
-      const r = t.tones[n];
+  encode(plan) {
+    this.beginRecord(plan.token, plan.epoch, plan.frame, plan.tones.length, plan.eventId ?? plan.token);
+    for (let idx = 0; idx < plan.tones.length; idx++) {
+      const tone = plan.tones[idx];
       this.writeTone(
-        n,
-        r.frequencyHz,
-        r.gain,
-        r.cutoffHz,
-        r.resonance,
-        r.delayFrames,
-        r.durationFrames,
-        r.waveform
+        idx,
+        tone.frequencyHz,
+        tone.gain,
+        tone.cutoffHz,
+        tone.resonance,
+        tone.delayFrames,
+        tone.durationFrames,
+        tone.waveform
       );
     }
     return this.finishRecord();
   }
 }
-const gMe = 1,
-  bMe = 2,
+const gMe = __XenTs_waveStarterAttackMath.ENTROPHON_RECORD_LIMITS.VERSION,
+  bMe = __XenTs_waveStarterAttackMath.ENTROPHON_RECORD_LIMITS.KIND,
   yMe = yM,
-  SMe = 6,
-  vMe = 3,
-  tk = 6,
-  AMe = 16384,
-  gn = {
-    META: 0,
-    TOKEN: 1,
-    EPOCH: 2,
-    FRAME_LO: 3,
-    FRAME_HI: 4,
-    BASE_COUNT: 5,
-    COLOR_COUNT: 6,
-    FLAGS: 7,
-    BASE_FREQS: 8,
-    COLOR_FREQS: 14,
-    COLOR_GAINS: 17,
-    PEAK_GAIN: 20,
-    SUSTAIN_GAIN: 21,
-    ATTACK_FRAMES: 22,
-    DECAY_FRAMES: 23,
-    RELEASE_START_FRAMES: 24,
-    RELEASE_FRAMES: 25,
-    STOP_AFTER_FRAMES: 26,
-    PITCH_BEND_MUL: 27,
-    PITCH_BEND_FRAMES: 28,
-    FILTER_START_HZ: 29,
-    FILTER_PEAK_HZ: 30,
-    FILTER_END_HZ: 31,
-    FILTER_ATTACK_FRAMES: 32,
-    FILTER_DECAY_FRAMES: 33,
-    FILTER_Q: 34,
-    PRE_DRIVE_GAIN: 35,
-    DRIVE_AMOUNT: 36,
-    BODY_FREQ_HZ: 37,
-    BODY_Q: 38,
-    BODY_GAIN: 39,
-    DELAY_FRAMES: 40,
-    DELAY_WET_GAIN: 41,
-    DELAY_FEEDBACK: 42,
-    NORMALIZATION_GAIN: 43,
-    AUX_ROUTE_MASK: 44,
-    EVENT_ID: 45
-  };
-function vi(e, t) {
-  if (!Number.isInteger(e) || e < 0 || e > 4294967295) throw new RangeError(t);
-  return e >>> 0;
+  SMe = __XenTs_waveStarterAttackMath.ENTROPHON_RECORD_LIMITS.MAX_BASE_FREQS,
+  vMe = __XenTs_waveStarterAttackMath.ENTROPHON_RECORD_LIMITS.MAX_COLOR_FREQS,
+  tk = __XenTs_waveStarterAttackMath.ENTROPHON_RECORD_LIMITS.MAX_AUX_ROUTES,
+  AMe = __XenTs_waveStarterAttackMath.ENTROPHON_RECORD_LIMITS.MAX_DELAY_FRAMES,
+  gn = __XenTs_waveStarterAttackMath.ENTROPHON_RECORD_OFFSETS;
+function vi(value, label) {
+  return __XenTs_waveStarterAttackMath.validateU32(value, label);
 }
-function sp(e, t) {
-  if (!Number.isFinite(e)) throw new RangeError(t);
-  return e;
+function sp(value, label) {
+  return __XenTs_waveStarterAttackMath.validateFinite(value, label);
 }
-function Vs(e, t) {
-  if (!Number.isFinite(e) || e <= 0) throw new RangeError(t);
-  return e;
+function Vs(value, label) {
+  return __XenTs_waveStarterAttackMath.validatePositiveFinite(value, label);
 }
 class xMe {
   buffer = new ArrayBuffer(yMe);
   u32 = new Uint32Array(this.buffer);
   f32 = new Float32Array(this.buffer);
-  encode(/** @type {import('../ts/live/scheduledTone').EntrophonRecord} */ t) {
-    if (t.baseFreqs.length < 1 || t.baseFreqs.length > SMe) throw new RangeError("baseFreqs");
-    if (t.colorFreqs.length > vMe || t.colorGains.length < t.colorFreqs.length)
-      throw new RangeError("colorFreqs");
-    if (!Number.isInteger(t.waveform) || t.waveform < 0 || t.waveform > 3)
-      throw new RangeError("waveform");
-    if (!Number.isInteger(t.filterType) || t.filterType < 0 || t.filterType > 3)
-      throw new RangeError("filterType");
-    const n = vi(t.auxRouteMask, "auxRouteMask");
-    if (n & -64) throw new RangeError("auxRouteMask");
-    if (t.delayFrames < 0 || t.delayFrames >= AMe) throw new RangeError("delayFrames");
-    (this.u32.fill(0),
-      (this.u32[gn.META] = ((bMe & 255) | ((gMe & 255) << 8)) >>> 0),
-      (this.u32[gn.TOKEN] = vi(t.token, "token")),
-      (this.u32[gn.EPOCH] = vi(t.epoch, "epoch")));
-    const [r, a] = fMe(t.frame);
-    ((this.u32[gn.FRAME_LO] = r),
-      (this.u32[gn.FRAME_HI] = a),
-      (this.u32[gn.BASE_COUNT] = t.baseFreqs.length),
-      (this.u32[gn.COLOR_COUNT] = t.colorFreqs.length),
-      (this.u32[gn.FLAGS] =
-        ((t.waveform & 255) | ((t.filterType & 255) << 8) | (t.held ? 65536 : 0)) >>> 0));
-    for (let o = 0; o < t.baseFreqs.length; o++)
-      this.f32[gn.BASE_FREQS + o] = Vs(t.baseFreqs[o], `baseFreqs[${o}]`);
-    for (let o = 0; o < t.colorFreqs.length; o++)
-      ((this.f32[gn.COLOR_FREQS + o] = Vs(t.colorFreqs[o], `colorFreqs[${o}]`)),
-        (this.f32[gn.COLOR_GAINS + o] = sp(t.colorGains[o], `colorGains[${o}]`)));
-    return (
-      (this.f32[gn.PEAK_GAIN] = Vs(t.peakGain, "peakGain")),
-      (this.f32[gn.SUSTAIN_GAIN] = sp(t.sustainGain, "sustainGain")),
-      (this.u32[gn.ATTACK_FRAMES] = vi(t.attackFrames, "attackFrames")),
-      (this.u32[gn.DECAY_FRAMES] = vi(t.decayFrames, "decayFrames")),
-      (this.u32[gn.RELEASE_START_FRAMES] = vi(t.releaseStartFrames, "releaseStartFrames")),
-      (this.u32[gn.RELEASE_FRAMES] = vi(t.releaseFrames, "releaseFrames")),
-      (this.u32[gn.STOP_AFTER_FRAMES] = vi(t.stopAfterFrames, "stopAfterFrames")),
-      (this.f32[gn.PITCH_BEND_MUL] = Vs(t.pitchBendMul, "pitchBendMul")),
-      (this.u32[gn.PITCH_BEND_FRAMES] = vi(t.pitchBendFrames, "pitchBendFrames")),
-      (this.f32[gn.FILTER_START_HZ] = Vs(t.filterStartHz, "filterStartHz")),
-      (this.f32[gn.FILTER_PEAK_HZ] = Vs(t.filterPeakHz, "filterPeakHz")),
-      (this.f32[gn.FILTER_END_HZ] = Vs(t.filterEndHz, "filterEndHz")),
-      (this.u32[gn.FILTER_ATTACK_FRAMES] = vi(t.filterAttackFrames, "filterAttackFrames")),
-      (this.u32[gn.FILTER_DECAY_FRAMES] = vi(t.filterDecayFrames, "filterDecayFrames")),
-      (this.f32[gn.FILTER_Q] = Vs(t.filterQ, "filterQ")),
-      (this.f32[gn.PRE_DRIVE_GAIN] = sp(t.preDriveGain, "preDriveGain")),
-      (this.f32[gn.DRIVE_AMOUNT] = sp(t.driveAmount, "driveAmount")),
-      (this.f32[gn.BODY_FREQ_HZ] = Vs(t.bodyFreqHz, "bodyFreqHz")),
-      (this.f32[gn.BODY_Q] = Vs(t.bodyQ, "bodyQ")),
-      (this.f32[gn.BODY_GAIN] = sp(t.bodyGain, "bodyGain")),
-      (this.u32[gn.DELAY_FRAMES] = vi(t.delayFrames, "delayFrames")),
-      (this.f32[gn.DELAY_WET_GAIN] = sp(t.delayWetGain, "delayWetGain")),
-      (this.f32[gn.DELAY_FEEDBACK] = sp(t.delayFeedback, "delayFeedback")),
-      (this.f32[gn.NORMALIZATION_GAIN] = Vs(t.normalizationGain, "normalizationGain")),
-      (this.u32[gn.AUX_ROUTE_MASK] = n),
-      (this.u32[gn.EVENT_ID] = vi(t.eventId ?? 0, "eventId")),
-      this.u32
-    );
+  encode(/** @type {import('../ts/live/scheduledTone').EntrophonRecord} */ record) {
+    return __XenTs_waveStarterAttackMath.encodeEntrophonBinaryRecord(this.u32, this.f32, record);
   }
 }
 function MMe(e) {
@@ -3288,130 +2643,111 @@ class r9 {
     this.directMirrorTargets.clear();
   }
 }
-function a9(e) {
-  const t = gL(e.presetId, { isSector: e.isSector }).map((n) => ({
-    frequencyHz: e.playbackFreqHz * n.freqMul,
-    gain: e.peak * n.gainMul,
-    delaySec: n.delay,
-    durationSec: n.duration,
-    waveform: n.waveform,
-    resonance: n.resonance,
-    cutoffHz: n.cutoffHz,
-    prominence: n.prominence
-  }));
-  return {
-    version: 1,
-    kind: "xensonar-wave-starter-core-tone-plan",
-    semanticSource: "wave-starter-synth-preset-v1",
+function a9(input) {
+  return __XenTs_waveStarterAttackMath.buildCoreTonePlanPayload({
+    presetId: input.presetId,
+    playbackFreqHz: input.playbackFreqHz,
+    peak: input.peak,
     manifestVersion: wAe,
-    parity: "parameter-plan-parity-core-v1",
-    presetId: e.presetId,
-    playbackFreqHz: e.playbackFreqHz,
-    peak: e.peak,
-    tones: t,
-    excludedFromParity: [
-      "gradient-modulation",
-      "extra-overtone-layer",
-      "body-exciter",
-      "swell-reinforcement",
-      "sample-presets",
-      "entrophon",
-      "hold-worklet-special-path"
-    ]
-  };
+    voices: gL(input.presetId, { isSector: input.isSector })
+  });
 }
-function o9(e) {
-  if (e.waveGradient.amount > 0.018)
-    return { ok: !1, reason: "custom-gradient-graph", toneCount: 0 };
-  let t = 0;
-  if (e.overtonesEnabled)
-    for (const i of oc) {
-      const s = Number(e.overtoneAmounts[i.label] ?? 0);
-      Number.isFinite(s) && s > 0.001 && (t += 1);
-    }
-  if (t > 0 && e.overtoneMode !== "direct") return { ok: !1, reason: "overtone-arp", toneCount: 0 };
-  const n = JW(e.presetId)?.voices ?? 0,
-    r = e.overtoneMode === "direct" ? t : 0,
-    a = e.swellBlend > 0.02 ? 1 : 0,
-    o = n + r + a;
-  return o < 1 || o > SM
-    ? { ok: !1, reason: "tone-capacity", toneCount: o }
-    : { ok: !0, toneCount: o };
+function o9(input) {
+  return __XenTs_waveStarterAttackMath.evaluateCoreTonePlanEligibility({
+    gradientAmount: input.waveGradient.amount,
+    overtonesEnabled: input.overtonesEnabled,
+    overtoneLabels: oc.map((node) => node.label),
+    overtoneAmounts: input.overtoneAmounts,
+    overtoneMode: input.overtoneMode,
+    presetVoiceCount: JW(input.presetId)?.voices ?? 0,
+    swellBlend: input.swellBlend
+  });
 }
-function NMe(e, t) {
-  const n = HW({
-    waveGradient: t,
-    duration: e.duration,
-    gain: e.gain,
-    resonance: e.resonance,
-    cutoffHz: e.cutoffHz
+function NMe(tone, waveGradient) {
+  const shaped = HW({
+    waveGradient,
+    duration: tone.duration,
+    gain: tone.gain,
+    resonance: tone.resonance,
+    cutoffHz: tone.cutoffHz
   });
   return {
-    frequencyHz: e.toneFreq,
-    gain: n.shapedVolume,
-    delaySec: e.delay,
-    durationSec: n.gradientDuration,
-    waveform: e.waveform,
-    resonance: n.shapedResonance,
-    cutoffHz: n.shapedCutoff,
-    prominence: e.prominence
+    frequencyHz: tone.toneFreq,
+    gain: shaped.shapedVolume,
+    delaySec: tone.delay,
+    durationSec: shaped.gradientDuration,
+    waveform: tone.waveform,
+    resonance: shaped.shapedResonance,
+    cutoffHz: shaped.shapedCutoff,
+    prominence: tone.prominence
   };
 }
-function OMe(e) {
-  const t = o9(e);
-  if (!t.ok) return { ok: !1, reason: t.reason };
-  const n = tq({
-    preset: e.presetId,
-    freq: e.playbackFreqHz,
-    volume: e.productVolume,
-    runtimeVolume: e.runtimeVolume,
-    isSector: e.isSector,
+function OMe(input) {
+  const eligibility = o9(input);
+  if (!eligibility.ok) return { ok: false, reason: eligibility.reason };
+  const recipe = tq({
+    preset: input.presetId,
+    freq: input.playbackFreqHz,
+    volume: input.productVolume,
+    runtimeVolume: input.runtimeVolume,
+    isSector: input.isSector,
     transientBodyScale: 1,
-    gradientAmount: e.waveGradient.amount,
-    swellBlend: e.swellBlend,
-    overtonesEnabled: e.overtonesEnabled,
-    overtoneAmounts: e.overtoneAmounts,
-    overtoneWaveform: e.overtoneWaveform,
-    overtoneMode: e.overtoneMode,
-    overtoneGlobalLevel: e.overtoneGlobalLevel
+    gradientAmount: input.waveGradient.amount,
+    swellBlend: input.swellBlend,
+    overtonesEnabled: input.overtonesEnabled,
+    overtoneAmounts: input.overtoneAmounts,
+    overtoneWaveform: input.overtoneWaveform,
+    overtoneMode: input.overtoneMode,
+    overtoneGlobalLevel: input.overtoneGlobalLevel
   });
-  if (n.overtoneArp) return { ok: !1, reason: "overtone-arp" };
-  const r = n.tones.map((a) => NMe(a, e.waveGradient));
-  return r.length < 1 || r.length > SM
-    ? { ok: !1, reason: "tone-capacity" }
-    : {
-        ok: !0,
-        plan: {
-          presetId: e.presetId,
-          playbackFreqHz: e.playbackFreqHz,
-          productVolume: e.productVolume,
-          tones: r
-        }
-      };
+  if (recipe.overtoneArp) return { ok: false, reason: "overtone-arp" };
+  const tones = recipe.tones.map((tone) => NMe(tone, input.waveGradient));
+  if (tones.length < 1 || tones.length > SM) {
+    return { ok: false, reason: "tone-capacity" };
+  }
+  return {
+    ok: true,
+    plan: {
+      presetId: input.presetId,
+      playbackFreqHz: input.playbackFreqHz,
+      productVolume: input.productVolume,
+      tones
+    }
+  };
 }
-const _Me = { sine: 0, triangle: 1, sawtooth: 2, square: 3 };
-function zMe(e) {
-  const t = e.sampleRate;
-  if (!Number.isFinite(t) || t < 8e3 || t > 384e3) throw new RangeError("sampleRate");
-  const n = e.gainScale ?? 1;
-  if (!Number.isFinite(n)) throw new RangeError("gainScale");
-  const r = e.plan.tones,
-    a = e.encoder ?? new t9();
-  a.beginRecord(e.token, e.epoch, e.frame, r.length, e.eventId ?? e.token);
-  for (let o = 0; o < r.length; o++) {
-    const i = r[o],
-      s = _Me[i.waveform];
-    if (s === void 0) throw new RangeError(`unsupported core waveform: ${i.waveform}`);
-    a.writeTone(
-      o,
-      i.frequencyHz,
-      i.gain * n,
-      i.cutoffHz,
-      i.resonance,
-      Math.max(0, Math.round(i.delaySec * t)),
-      Math.max(2, Math.round(i.durationSec * t)),
-      s
+const _Me = __XenTs_waveStarterAttackMath.CORE_WAVEFORM_CODES;
+function zMe(input) {
+  const sampleRate = input.sampleRate;
+  if (!Number.isFinite(sampleRate) || sampleRate < 8e3 || sampleRate > 384e3) {
+    throw new RangeError("sampleRate");
+  }
+  const gainScale = input.gainScale ?? 1;
+  if (!Number.isFinite(gainScale)) throw new RangeError("gainScale");
+  const tones = input.plan.tones;
+  const encoder = input.encoder ?? new t9();
+  encoder.beginRecord(
+    input.token,
+    input.epoch,
+    input.frame,
+    tones.length,
+    input.eventId ?? input.token
+  );
+  for (let idx = 0; idx < tones.length; idx++) {
+    const tone = tones[idx];
+    const waveformCode = _Me[tone.waveform];
+    if (waveformCode === void 0) {
+      throw new RangeError(`unsupported core waveform: ${tone.waveform}`);
+    }
+    encoder.writeTone(
+      idx,
+      tone.frequencyHz,
+      tone.gain * gainScale,
+      tone.cutoffHz,
+      tone.resonance,
+      Math.max(0, Math.round(tone.delaySec * sampleRate)),
+      Math.max(2, Math.round(tone.durationSec * sampleRate)),
+      waveformCode
     );
   }
-  return a.finishRecord();
+  return encoder.finishRecord();
 }

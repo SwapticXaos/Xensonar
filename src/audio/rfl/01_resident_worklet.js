@@ -1,6 +1,7 @@
 // RFL resident grain processor.
 // Self-contained Blob module for the standalone HTML. Host ABI alias: fne.
 // Keep allocation and messaging out of the render hot path.
+/* @xen-minify-worklet */
 const fne=String.raw`
 var et = Object.defineProperty;
 

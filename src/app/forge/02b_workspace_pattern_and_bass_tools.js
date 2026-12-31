@@ -64,12 +64,7 @@ function uE(/** @type {Xen.LoopComposer} */ e, t, n) {
   return XL(e, t, n).length;
 }
 function dE(e) {
-  return {
-    startUnit: Math.min(e.anchorUnit, e.headUnit),
-    endUnit: Math.max(e.anchorUnit, e.headUnit),
-    startChannelIndex: Math.min(e.anchorChannelIndex, e.headChannelIndex),
-    endChannelIndex: Math.max(e.anchorChannelIndex, e.headChannelIndex)
-  };
+  return __XenTs_spectralForgeCanvas.normalizeSelectionRect(e);
 }
 function T7(/** @type {Xen.LoopComposer} */ e, /** @type {Xen.ComposerNote} */ t, n) {
   const r = wa(e, t);
@@ -378,10 +373,7 @@ function G7(projects) {
   }
 }
 function H7(e) {
-  let t = 1;
-  const n = new Set(e.map((r) => r.name));
-  for (; n.has(`Project ${t}`);) t += 1;
-  return `Project ${t}`;
+  return __XenTs_spectralForgeCanvas.nextUniqueProjectName(e);
 }
 /* TS-MOD-38: Workspace Archive Manifest & section aliases delegated to src/ts/runtime/melodicWorkspaceArchive.ts */
 const V7 = __XenTs_melodicWorkspaceArchive.MELODIC_WORKSPACE_ARCHIVE_FORMAT,
@@ -694,15 +686,7 @@ function uFe() {
   mE.forEach((e) => e());
 }
 function $S(e) {
-  const t = e.carrierIntegralSelection;
-  return !t?.machineId || !t?.bodySourceMode
-    ? null
-    : {
-        machineId: t.machineId,
-        bodySourceMode: t.bodySourceMode,
-        presetId: t.presetId ?? null,
-        updatedAt: typeof t.updatedAt == "number" ? t.updatedAt : null
-      };
+  return __XenTs_spectralForgeCanvas.extractCarrierIntegralSummary(e);
 }
 function lB(e) {
   return {
@@ -848,18 +832,7 @@ function SFe(e, t) {
   return typeof t == "number" && t >= 0 && t < a.length ? a.slice(0, t) : a;
 }
 function vFe(e, t) {
-  if (e instanceof Float32Array) return e;
-  if (Array.isArray(e))
-    return new Float32Array(e.filter((n) => typeof n == "number" && Number.isFinite(n)));
-  if (vt(e)) {
-    const n = /** @type {[index: number, value: number][]} */ (Object.entries(e).map(([r, a]) => [Number(r), a]))
-      .filter(
-        ([r, a]) => Number.isInteger(r) && r >= 0 && typeof a == "number" && Number.isFinite(a)
-      )
-      .sort((r, a) => r[0] - a[0]);
-    if (n.length) return new Float32Array(n.map(([, r]) => r));
-  }
-  return new Float32Array(Math.max(0, t ?? 0));
+  return __XenTs_spectralForgeCanvas.coerceFloat32Array(e, t);
 }
 function J7(e) {
   if (!vt(e)) return null;
@@ -1036,35 +1009,13 @@ function CFe() {
   hE.forEach((e) => e());
 }
 function PM(e) {
-  return { width: e.width, height: e.height, data: e.data.slice(), grainData: e.grainData.slice() };
+  return __XenTs_spectralForgeCanvas.cloneStampPatch(e);
 }
 function nQ(e) {
-  return {
-    id: e.id,
-    name: e.name,
-    createdAt: e.createdAt,
-    updatedAt: e.updatedAt,
-    width: e.width,
-    height: e.height,
-    stamp: {
-      width: e.width,
-      height: e.height,
-      data: e.data.slice(),
-      grainData: e.grainData.slice()
-    }
-  };
+  return __XenTs_spectralForgeCanvas.hydrateCustomStampEntry(e);
 }
 function kFe(e) {
-  return {
-    id: e.id,
-    name: e.name,
-    createdAt: e.createdAt,
-    updatedAt: e.updatedAt,
-    width: e.width,
-    height: e.height,
-    data: e.stamp.data.slice(),
-    grainData: e.stamp.grainData.slice()
-  };
+  return __XenTs_spectralForgeCanvas.serializeCustomStampEntry(e);
 }
 function fR(e) {
   ((nh = { entries: [...e].sort((t, n) => n.updatedAt - t.updatedAt).slice(0, tQ) }), CFe());
@@ -1318,552 +1269,274 @@ class ph {
   height;
   data;
   grainData;
-  constructor(t, n) {
-    ((this.width = t),
-      (this.height = n),
-      (this.data = new Float32Array(t * n)),
-      (this.grainData = new Float32Array(t * n)),
-      this.grainData.fill(0.5));
+  /** @type {import('../../ts/forge/spectralForgeCanvas').SpectralCanvasScratch | undefined} */
+  _morphScratch;
+  /** @type {import('../../ts/forge/spectralForgeCanvas').SpectralCanvasScratch | undefined} */
+  _smudgeScratch;
+  /** @type {import('../../ts/forge/spectralForgeCanvas').SpectralCanvasScratch | undefined} */
+  _blurScratch;
+  constructor(width, height) {
+    this.width = width;
+    this.height = height;
+    this.data = new Float32Array(width * height);
+    this.grainData = new Float32Array(width * height);
+    this.grainData.fill(0.5);
   }
-  sampleBilinear(/** @type {Float32Array} */ t, n, r, a, o, i = 0) {
-    if (a < 0 || a >= n || o < 0 || o >= r) return i;
-    const s = Math.floor(a),
-      l = Math.floor(o),
-      c = Math.min(s + 1, n - 1),
-      d = Math.min(l + 1, r - 1),
-      p = a - s,
-      f = o - l,
-      b = t[l * n + s] ?? i,
-      g = t[l * n + c] ?? i,
-      y = t[d * n + s] ?? i,
-      x = t[d * n + c] ?? i;
-    return b * (1 - p) * (1 - f) + g * p * (1 - f) + y * (1 - p) * f + x * p * f;
+  sampleBilinear(/** @type {Float32Array} */ buffer, width, height, x, y, fallback = 0) {
+    return __XenTs_spectralForgeCanvas.sampleBilinear(buffer, width, height, x, y, fallback);
   }
-  get(t, n) {
-    return t < 0 || t >= this.width || n < 0 || n >= this.height
-      ? 0
-      : this.data[n * this.width + t];
+  get(x, y) {
+    return __XenTs_spectralForgeCanvas.getCell(this, x, y);
   }
-  set(t, n, r) {
-    t < 0 ||
-      t >= this.width ||
-      n < 0 ||
-      n >= this.height ||
-      (this.data[n * this.width + t] = Math.max(0, Math.min(1, r)));
+  set(x, y, value) {
+    __XenTs_spectralForgeCanvas.setCell(this, x, y, value);
   }
-  getGrain(t, n) {
-    return t < 0 || t >= this.width || n < 0 || n >= this.height
-      ? 0.5
-      : this.grainData[n * this.width + t];
+  getGrain(x, y) {
+    return __XenTs_spectralForgeCanvas.getGrainCell(this, x, y);
   }
-  setGrain(t, n, r) {
-    t < 0 ||
-      t >= this.width ||
-      n < 0 ||
-      n >= this.height ||
-      (this.grainData[n * this.width + t] = Math.max(0, Math.min(1, r)));
+  setGrain(x, y, value) {
+    __XenTs_spectralForgeCanvas.setGrainCell(this, x, y, value);
   }
-  add(t, n, r) {
-    if (t < 0 || t >= this.width || n < 0 || n >= this.height) return;
-    const a = n * this.width + t;
-    this.data[a] = Math.max(0, Math.min(1, this.data[a] + r));
+  add(x, y, delta) {
+    __XenTs_spectralForgeCanvas.addCell(this, x, y, delta);
   }
-  subtract(t, n, r) {
-    if (t < 0 || t >= this.width || n < 0 || n >= this.height) return;
-    const a = n * this.width + t;
-    this.data[a] = Math.max(0, this.data[a] - r);
+  subtract(x, y, delta) {
+    __XenTs_spectralForgeCanvas.subtractCell(this, x, y, delta);
   }
-  apply(t, n, r, a, o) {
-    if (a) this.subtract(t, n, r);
-    else {
-      if (o !== void 0 && r > 0.001) {
-        const i = n * this.width + t;
-        if (t >= 0 && t < this.width && n >= 0 && n < this.height) {
-          const s = this.data[i],
-            l = this.grainData[i],
-            c = s + r;
-          c > 0.001 && (this.grainData[i] = (l * s + o * r) / c);
-        }
-      }
-      this.add(t, n, r);
-    }
+  apply(x, y, amount, erase, grainValue) {
+    __XenTs_spectralForgeCanvas.applyCell(this, x, y, amount, erase, grainValue);
   }
-  getColumn(t, n = new Float32Array(this.height)) {
-    if (t < 0 || t >= this.width) return n.fill(0);
-    for (let r = 0; r < this.height; r++) n[r] = this.data[r * this.width + t];
-    return n;
+  getColumn(col, out = new Float32Array(this.height)) {
+    return __XenTs_spectralForgeCanvas.copyColumn(this, col, out);
   }
   clear() {
-    (this.data.fill(0), this.grainData.fill(0.5));
+    __XenTs_spectralForgeCanvas.clearCanvas(this);
   }
   cloneData() {
-    const t = new Float32Array(this.data.length * 2);
-    return (t.set(this.data, 0), t.set(this.grainData, this.data.length), t);
+    return __XenTs_spectralForgeCanvas.cloneCanvasData(this);
   }
-  restoreData(t) {
-    t.length === this.data.length * 2
-      ? (this.data.set(t.subarray(0, this.data.length)),
-        this.grainData.set(t.subarray(this.data.length)))
-      : (this.data.set(t), this.grainData.fill(0.5));
+  restoreData(packed) {
+    __XenTs_spectralForgeCanvas.restoreCanvasData(this, packed);
   }
-  applyBrush(t, n, r, a, o = 0.5, i = !1, s = 0.5) {
-    const l = Math.ceil(r);
-    for (let c = -l; c <= l; c++)
-      for (let d = -l; d <= l; d++) {
-        const p = Math.sqrt(d * d + c * c);
-        if (p > r) continue;
-        const f = p / r,
-          b = o >= 1 ? 1 : Math.exp(-((f * f) / (2 * (1 - o * 0.9) * 0.15))),
-          g = a * b;
-        this.apply(t + d, n + c, g, i, s);
-      }
+  applyBrush(cx, cy, radius, strength, hardness = 0.5, erase = false, grainValue = 0.5) {
+    __XenTs_spectralForgeCanvas.applyBrushDab(
+      this,
+      cx,
+      cy,
+      radius,
+      strength,
+      hardness,
+      erase,
+      grainValue
+    );
   }
-  applySpray(t, n, r, a, o = 0.3, i = !1, s = 0.5) {
-    const l = Math.ceil(r * r * o);
-    for (let c = 0; c < l; c++) {
-      const d = Math.random() * Math.PI * 2,
-        p = Math.random() * r,
-        f = Math.round(Math.cos(d) * p),
-        b = Math.round(Math.sin(d) * p);
-      this.apply(t + f, n + b, a * (0.5 + Math.random() * 0.5), i, s);
-    }
+  applySpray(cx, cy, radius, strength, density = 0.3, erase = false, grainValue = 0.5) {
+    __XenTs_spectralForgeCanvas.applySprayDab(
+      this,
+      cx,
+      cy,
+      radius,
+      strength,
+      density,
+      erase,
+      grainValue
+    );
   }
-  drawLine(t, n, r, a, o, i, s, l = "brush", c = !1, d = 0.3, p = 0.5) {
-    const f = Math.abs(r - t),
-      b = Math.abs(a - n),
-      g = t < r ? 1 : -1,
-      y = n < a ? 1 : -1;
-    let x = f - b,
-      A = t,
-      M = n;
-    const v = Math.max(f, b, 1),
-      w = Math.max(1, Math.floor(o * 0.3));
-    let R = 0;
-    for (
-      ;
-      R % w === 0 &&
-        (l === "spray"
-          ? this.applySpray(A, M, o, i, d, c, p)
-          : this.applyBrush(A, M, o, i, s, c, p)),
-        R++,
-        !(A === r && M === a);
-    ) {
-      const k = 2 * x;
-      if ((k > -b && ((x -= b), (A += g)), k < f && ((x += f), (M += y)), R > v + 1)) break;
-    }
+  drawLine(
+    x0,
+    y0,
+    x1,
+    y1,
+    radius,
+    strength,
+    hardness,
+    mode = "brush",
+    erase = false,
+    density = 0.3,
+    grainValue = 0.5
+  ) {
+    __XenTs_spectralForgeCanvas.drawBrushLine(
+      this,
+      x0,
+      y0,
+      x1,
+      y1,
+      radius,
+      strength,
+      hardness,
+      mode,
+      erase,
+      density,
+      grainValue
+    );
   }
-  applyHarmonicBrush(t, n, r, a, o, i, s, l, c = !1, d = 0.5) {
-    this.applyBrush(t, n, r, a, o, c, d);
-    const p = hs(n, l);
-    for (let f = 2; f <= i + 1; f++) {
-      const b = p * f;
-      if (b > 2e4) break;
-      const g = Rt(b, l),
-        y = a * Math.pow(s, f - 1),
-        x = Math.max(0, d - (f - 1) * 0.05);
-      this.applyBrush(t, Math.round(g), Math.max(1, r * 0.7), y, o, c, x);
-    }
+  applyHarmonicBrush(
+    cx,
+    cy,
+    radius,
+    strength,
+    hardness,
+    harmonicCount,
+    rolloff,
+    axisHeight,
+    erase = false,
+    grainValue = 0.5
+  ) {
+    __XenTs_spectralForgeCanvas.applyHarmonicBrushDab(
+      this,
+      cx,
+      cy,
+      radius,
+      strength,
+      hardness,
+      harmonicCount,
+      rolloff,
+      axisHeight,
+      hs,
+      Rt,
+      erase,
+      grainValue
+    );
   }
-  applyNoiseBrush(t, n, r, a, o = !1, i = 0.5) {
-    const s = Math.ceil(r);
-    for (let l = -s; l <= s; l++)
-      for (let c = -s; c <= s; c++) {
-        const d = Math.sqrt(c * c + l * l);
-        if (d > r) continue;
-        const p = 1 - d / r,
-          f = Math.max(0, Math.min(1, i + (Math.random() - 0.5) * 0.4));
-        this.apply(t + c, n + l, a * p * Math.random(), o, f);
-      }
+  applyNoiseBrush(cx, cy, radius, strength, erase = false, grainValue = 0.5) {
+    __XenTs_spectralForgeCanvas.applyNoiseBrushDab(
+      this,
+      cx,
+      cy,
+      radius,
+      strength,
+      erase,
+      grainValue
+    );
   }
-  applyFormantStamp(t, n, r, a, o, i = 8, s = !1, l = 0.5) {
-    const c = {
-        a: [800, 1150, 2900, 3900, 4950],
-        e: [400, 1600, 2700, 3300, 4950],
-        i: [350, 2e3, 2800, 3600, 4950],
-        o: [450, 800, 2830, 3800, 4950],
-        u: [325, 700, 2530, 3500, 4950]
-      },
-      d = [80, 90, 120, 130, 140],
-      p = [1, 0.5, 0.3, 0.2, 0.15],
-      g = hs(n, o) / 1500,
-      y = c[r];
-    for (let x = 0; x < y.length; x++) {
-      const A = y[x] * g;
-      if (A > 2e4 || A < 20) continue;
-      const M = Rt(A, o),
-        v = d[x] * Math.max(0.5, g),
-        w = Math.max(2, Math.round(v / 20));
-      for (let R = -i; R <= i; R++)
-        for (let k = -w * 2; k <= w * 2; k++) {
-          const I = Math.exp(-(k * k) / (2 * w * w)),
-            E = Math.exp(-(R * R) / (2 * i * i));
-          this.apply(t + R, Math.round(M) + k, a * p[x] * I * E, s, l);
-        }
-    }
+  applyFormantStamp(cx, cy, vowel, strength, axisHeight, halfTimeCols = 8, erase = false, grainValue = 0.5) {
+    __XenTs_spectralForgeCanvas.applyFormantStampDab(
+      this,
+      cx,
+      cy,
+      vowel,
+      strength,
+      axisHeight,
+      hs,
+      Rt,
+      halfTimeCols,
+      erase,
+      grainValue
+    );
   }
-  copyRegion(t, n, r, a) {
-    const o = new Float32Array(r * a),
-      i = new Float32Array(r * a);
-    for (let s = 0; s < a; s++) {
-      const l = n + s;
-      if (l < 0 || l >= this.height) continue;
-      const c = Math.max(0, t),
-        d = Math.min(this.width, t + r),
-        p = Math.max(0, d - c);
-      if (p <= 0) continue;
-      const f = s * r + (c - t),
-        b = l * this.width + c;
-      (o.set(this.data.subarray(b, b + p), f), i.set(this.grainData.subarray(b, b + p), f));
-    }
-    return { data: o, grainData: i, width: r, height: a };
+  copyRegion(x, y, regionW, regionH) {
+    return __XenTs_spectralForgeCanvas.copyCanvasRegion(this, x, y, regionW, regionH);
   }
-  cutRegion(t, n, r, a) {
-    const o = this.copyRegion(t, n, r, a);
-    for (let i = 0; i < a; i++) {
-      const s = n + i;
-      if (s < 0 || s >= this.height) continue;
-      const l = Math.max(0, t),
-        c = Math.min(this.width, t + r),
-        d = Math.max(0, c - l);
-      if (d <= 0) continue;
-      const p = s * this.width + l;
-      (this.data.fill(0, p, p + d), this.grainData.fill(0.5, p, p + d));
-    }
-    return o;
+  cutRegion(x, y, regionW, regionH) {
+    return __XenTs_spectralForgeCanvas.cutCanvasRegion(this, x, y, regionW, regionH);
   }
-  prepareStampTransform(t, n) {
-    return {
-      safeScaleX: Math.max(0.05, Math.abs(n.scaleX)),
-      safeScaleY: Math.max(0.05, Math.abs(n.scaleY)),
-      flipMulX: n.flipX ? -1 : 1,
-      flipMulY: n.flipY ? -1 : 1,
-      cosR: Math.cos(-n.rotation),
-      sinR: Math.sin(-n.rotation),
-      srcCenterX: t.width / 2,
-      srcCenterY: t.height / 2
-    };
+  prepareStampTransform(stamp, transform) {
+    return __XenTs_spectralForgeCanvas.prepareStampTransform(stamp, transform);
   }
-  getStampBounds(t, n = {}) {
-    const r = {
-        scaleX: n.scaleX ?? 1,
-        scaleY: n.scaleY ?? 1,
-        rotation: n.rotation ?? 0,
-        flipX: n.flipX ?? !1,
-        flipY: n.flipY ?? !1
-      },
-      a = Math.cos(r.rotation),
-      o = Math.sin(r.rotation),
-      i = (t.width * Math.abs(r.scaleX)) / 2,
-      s = (t.height * Math.abs(r.scaleY)) / 2,
-      l = Math.max(1, Math.ceil(Math.abs(i * a) + Math.abs(s * o))),
-      c = Math.max(1, Math.ceil(Math.abs(i * o) + Math.abs(s * a)));
-    return { halfW: l, halfH: c, outW: l * 2, outH: c * 2 };
+  getStampBounds(stamp, options = {}) {
+    return __XenTs_spectralForgeCanvas.computeStampBounds(stamp, options);
   }
-  sampleStampTransformed(t, n, r, a, o) {
-    const i = o ?? this.prepareStampTransform(t, a),
-      s = n / i.safeScaleX,
-      l = r / i.safeScaleY,
-      c = i.flipMulX * s,
-      d = i.flipMulY * l,
-      p = c * i.cosR - d * i.sinR,
-      f = c * i.sinR + d * i.cosR,
-      b = p + i.srcCenterX,
-      g = f + i.srcCenterY,
-      y = this.sampleBilinear(t.data, t.width, t.height, b, g, 0),
-      x = this.sampleBilinear(t.grainData, t.width, t.height, b, g, 0.5);
-    return { amp: y, grain: x };
+  sampleStampTransformed(stamp, relX, relY, transform, prepared) {
+    return __XenTs_spectralForgeCanvas.sampleStampTransformed(
+      stamp,
+      relX,
+      relY,
+      transform,
+      prepared
+    );
   }
-  pasteStamp(t, n, r, a = 1, o = !1, i = {}) {
-    const s = {
-        scaleX: i.scaleX ?? 1,
-        scaleY: i.scaleY ?? 1,
-        rotation: i.rotation ?? 0,
-        flipX: i.flipX ?? !1,
-        flipY: i.flipY ?? !1
-      },
-      l = Math.cos(s.rotation),
-      c = Math.sin(s.rotation),
-      d = (r.width * Math.abs(s.scaleX)) / 2,
-      p = (r.height * Math.abs(s.scaleY)) / 2,
-      f = Math.max(1, Math.ceil(Math.abs(d * l) + Math.abs(p * c))),
-      b = Math.max(1, Math.ceil(Math.abs(d * c) + Math.abs(p * l))),
-      g = f * 2,
-      y = b * 2,
-      x = Math.floor(g / 2),
-      A = Math.floor(y / 2),
-      M = this.prepareStampTransform(r, s);
-    for (let v = 0; v < y; v++)
-      for (let w = 0; w < g; w++) {
-        const R = w - x,
-          k = v - A,
-          I = this.sampleStampTransformed(r, R, k, s, M),
-          E = I.amp,
-          F = I.grain;
-        E > 0.001 && this.apply(t - x + w, n - A + v, E * a, o, F);
-      }
+  pasteStamp(cx, cy, stamp, strength = 1, erase = false, options = {}) {
+    __XenTs_spectralForgeCanvas.pasteTransformedStamp(this, cx, cy, stamp, strength, erase, options);
   }
-  applySmudge(t, n, r, a, o, i, s = 0.5) {
-    const l = Math.max(2, Math.ceil(r)),
-      c = Math.max(0, t - l - 2),
-      d = Math.max(0, n - l - 2),
-      p = Math.min(this.width - 1, t + l + 2),
-      f = Math.min(this.height - 1, n + l + 2),
-      b = p - c + 1,
-      g = f - d + 1,
-      y = new Float32Array(b * g),
-      x = new Float32Array(b * g);
-    for (let M = 0; M < g; M++)
-      for (let v = 0; v < b; v++) {
-        const w = c + v,
-          R = d + M;
-        ((y[M * b + v] = this.get(w, R)), (x[M * b + v] = this.getGrain(w, R)));
-      }
-    const A = Math.max(0, Math.min(1, a));
-    for (let M = 0; M < g; M++)
-      for (let v = 0; v < b; v++) {
-        const w = c + v,
-          R = d + M,
-          k = w - t,
-          I = R - n,
-          E = Math.sqrt(k * k + I * I);
-        if (E > r) continue;
-        const F = Math.pow(1 - E / Math.max(1, r), 2),
-          L = v - o * (0.45 + A * 1.65) * F,
-          B = M - i * (0.45 + A * 1.65) * F,
-          O = this.sampleBilinear(y, b, g, L, B, 0),
-          T = this.sampleBilinear(x, b, g, L, B, 0.5),
-          _ = y[M * b + v],
-          G = x[M * b + v],
-          j = A * (0.35 + 0.65 * F);
-        (this.set(w, R, _ * (1 - j) + O * j),
-          this.setGrain(w, R, G * (1 - j * 0.8) + (T + s) * 0.5 * j * 0.8));
-      }
+  applySmudge(cx, cy, radius, strength, dirX, dirY, grainValue = 0.5) {
+    __XenTs_spectralForgeCanvas.applySmudgeDab(
+      this,
+      cx,
+      cy,
+      radius,
+      strength,
+      dirX,
+      dirY,
+      grainValue
+    );
   }
-  applyDodgeBurn(t, n, r, a, o, i, s = 0.5) {
-    const l = Math.max(1, Math.ceil(r));
-    for (let c = -l; c <= l; c++)
-      for (let d = -l; d <= l; d++) {
-        const p = Math.sqrt(d * d + c * c);
-        if (p > r) continue;
-        const f = p / Math.max(1, r),
-          b = o >= 1 ? 1 : Math.exp(-((f * f) / (2 * (1 - o * 0.9) * 0.16))),
-          g = t + d,
-          y = n + c,
-          x = this.get(g, y),
-          A = this.getGrain(g, y),
-          M = a * b * 0.75,
-          v = i ? x * (1 - M) : x + (1 - x) * M;
-        (this.set(g, y, v), this.setGrain(g, y, A * 0.8 + s * 0.2));
-      }
+  applyDodgeBurn(cx, cy, radius, strength, hardness, burn, grainValue = 0.5) {
+    __XenTs_spectralForgeCanvas.applyDodgeBurnDab(
+      this,
+      cx,
+      cy,
+      radius,
+      strength,
+      hardness,
+      burn,
+      grainValue
+    );
   }
-  applyBlurSharpen(t, n, r, a, o, i) {
-    const s = Math.max(1, Math.ceil(r)),
-      l = Math.max(0, t - s - 2),
-      c = Math.max(0, n - s - 2),
-      d = Math.min(this.width - 1, t + s + 2),
-      p = Math.min(this.height - 1, n + s + 2),
-      f = d - l + 1,
-      b = p - c + 1,
-      g = new Float32Array(f * b),
-      y = new Float32Array(f * b);
-    for (let A = 0; A < b; A++)
-      for (let M = 0; M < f; M++) {
-        const v = l + M,
-          w = c + A;
-        ((g[A * f + M] = this.get(v, w)), (y[A * f + M] = this.getGrain(v, w)));
-      }
-    const x = Math.max(1, Math.round(1 + r * 0.15));
-    for (let A = 0; A < b; A++)
-      for (let M = 0; M < f; M++) {
-        const v = l + M,
-          w = c + A,
-          R = v - t,
-          k = w - n,
-          I = Math.sqrt(R * R + k * k);
-        if (I > r) continue;
-        let E = 0,
-          F = 0,
-          L = 0;
-        for (let j = -x; j <= x; j++)
-          for (let N = -x; N <= x; N++) {
-            const W = M + N,
-              V = A + j;
-            W < 0 || W >= f || V < 0 || V >= b || ((E += g[V * f + W]), (F += y[V * f + W]), L++);
-          }
-        const B = g[A * f + M],
-          O = L > 0 ? E / L : B,
-          T = L > 0 ? F / L : y[A * f + M],
-          _ = Math.pow(1 - I / Math.max(1, r), 2),
-          G = a * (0.25 + 0.75 * _);
-        if (i) {
-          const j = B - O,
-            N = 0.4 + o * 0.9;
-          this.set(v, w, Math.max(0, Math.min(1, B + j * G * N * 1.8)));
-        } else
-          (this.set(v, w, B * (1 - G) + O * G),
-            this.setGrain(v, w, y[A * f + M] * (1 - G * 0.7) + T * G * 0.7));
-      }
+  applyBlurSharpen(cx, cy, radius, strength, hardness, sharpen) {
+    __XenTs_spectralForgeCanvas.applyBlurSharpenDab(
+      this,
+      cx,
+      cy,
+      radius,
+      strength,
+      hardness,
+      sharpen
+    );
   }
-  applyDelaySmear(t, n, r, a, o, i = !1, s = 0.5) {
-    const l = Math.max(1, Math.ceil(r)),
-      c = Math.max(2, Math.min(6, Math.round(2 + o * 4))),
-      d = Math.max(1, Math.round(r * (0.5 + (1 - o) * 0.7)));
-    for (let p = -l; p <= l; p++)
-      for (let f = -l; f <= l; f++) {
-        const b = Math.sqrt(f * f + p * p);
-        if (b > r) continue;
-        const g = t + f,
-          y = n + p,
-          x = this.get(g, y);
-        if (x < 0.015) continue;
-        const A = Math.pow(1 - b / Math.max(1, r), 2);
-        for (let M = 1; M <= c; M++) {
-          const v = g + M * d,
-            w = x * a * A * Math.pow(0.68 - o * 0.12, M - 1);
-          w < 0.002 || (i ? this.subtract(v, y, w * 0.75) : this.apply(v, y, w, !1, s));
-        }
-      }
+  applyDelaySmear(cx, cy, radius, strength, hardness, erase = false, grainValue = 0.5) {
+    __XenTs_spectralForgeCanvas.applyDelaySmearDab(
+      this,
+      cx,
+      cy,
+      radius,
+      strength,
+      hardness,
+      erase,
+      grainValue
+    );
   }
-  applyThresholdBrush(t, n, r, a, o, i = !1, s = 0.5) {
-    const l = Math.max(1, Math.ceil(r)),
-      c = Math.max(0.02, Math.min(0.95, a));
-    for (let d = -l; d <= l; d++)
-      for (let p = -l; p <= l; p++) {
-        const f = Math.sqrt(p * p + d * d);
-        if (f > r) continue;
-        const b = Math.pow(1 - f / Math.max(1, r), 2),
-          g = t + p,
-          y = n + d,
-          x = this.get(g, y);
-        if (i) {
-          if (x > 0 && x < c) {
-            const A = x + (c - x) * o * b * 0.8;
-            (this.set(g, y, A), this.setGrain(g, y, this.getGrain(g, y) * 0.8 + s * 0.2));
-          }
-        } else if (x < c) {
-          const A = x * Math.max(0, 1 - (0.9 + o * 0.9) * b);
-          this.set(g, y, A);
-        } else this.set(g, y, Math.min(1, x + (x - c) * 0.08 * o * b));
-      }
+  applyThresholdBrush(cx, cy, radius, threshold, strength, liftLow = false, grainValue = 0.5) {
+    __XenTs_spectralForgeCanvas.applyThresholdBrushDab(
+      this,
+      cx,
+      cy,
+      radius,
+      threshold,
+      strength,
+      liftLow,
+      grainValue
+    );
   }
-  applySourceTrace(t, n, r, a, o, i, s, l, c, d = !1, p = 0.5) {
-    if (!i.length || s <= 0 || l <= 0) return;
-    const f = Math.max(1, Math.ceil(r)),
-      b = (s - 1) / Math.max(1, this.width - 1),
-      g = (l - 1) / Math.max(1, this.height - 1),
-      y = (t / Math.max(1, this.width - 1)) * (s - 1);
-    let x = 0,
-      A = 0;
-    const M = Math.max(1, Math.round(r * b * 1.8));
-    for (let k = Math.max(0, Math.floor(y - M)); k <= Math.min(s - 1, Math.ceil(y + M)); k++) {
-      const E = 0.7 + (c ? (c[k] ?? 0) : 0) * 0.9;
-      for (let F = 0; F < l; F++) {
-        const L = i[F * s + k] ?? 0;
-        if (L <= 0.002) continue;
-        const B = L * E;
-        ((x += F * B), (A += B));
-      }
-    }
-    const w = ((A > 1e-6 ? x / A : l * 0.5) / Math.max(1, l - 1)) * Math.max(1, this.height - 1),
-      R = n - w;
-    for (let k = -f; k <= f; k++)
-      for (let I = -f; I <= f; I++) {
-        const E = Math.sqrt(I * I + k * k);
-        if (E > r) continue;
-        const F = t + I,
-          L = n + k,
-          B = o >= 1 ? 1 : Math.exp(-((E / Math.max(1, r)) ** 2 / (2 * (1 - o * 0.88) * 0.18))),
-          O = y + I * b * (0.75 + o * 0.7),
-          T = (L - R) * g,
-          _ = this.sampleBilinear(i, s, l, O, T, 0);
-        if (_ <= 0.001) continue;
-        const G = c ? (c[Math.max(0, Math.min(s - 1, Math.round(O)))] ?? 0) : 0,
-          j = _ * a * (0.28 + 0.72 * B) * (0.82 + G * 0.65),
-          N = 1 - Math.max(0, Math.min(1, T / Math.max(1, l - 1))),
-          W = Math.max(0, Math.min(1, p * 0.45 + N * 0.35 + G * 0.18));
-        d ? this.subtract(F, L, j * 0.9) : this.apply(F, L, j, !1, W);
-      }
+  applySourceTrace(
+    cx,
+    cy,
+    radius,
+    strength,
+    hardness,
+    sourceGrid,
+    sourceWidth,
+    sourceHeight,
+    sourceEnvelope,
+    erase = false,
+    grainValue = 0.5
+  ) {
+    __XenTs_spectralForgeCanvas.applySourceTraceDab(
+      this,
+      cx,
+      cy,
+      radius,
+      strength,
+      hardness,
+      sourceGrid,
+      sourceWidth,
+      sourceHeight,
+      sourceEnvelope,
+      erase,
+      grainValue
+    );
   }
-  applyMorph(t, n, r, a, o, i, s) {
-    const l = Math.max(2, Math.ceil(r)),
-      c = Math.max(0, t - l - 2),
-      d = Math.max(0, n - l - 2),
-      p = Math.min(this.width - 1, t + l + 2),
-      f = Math.min(this.height - 1, n + l + 2),
-      b = p - c + 1,
-      g = f - d + 1,
-      sz = b * g;
-    let sc = this._morphScratch;
-    if (!sc || sc.cap < sz) {
-      sc = { cap: sz, y: new Float32Array(sz), x: new Float32Array(sz) };
-      this._morphScratch = sc;
-    }
-    const y = sc.y,
-      x = sc.x,
-      W = this.width,
-      D = this.data,
-      GD = this.grainData;
-    for (let M = 0; M < g; M++) {
-      const sr = (d + M) * W + c,
-        dr = M * b;
-      for (let v = 0; v < b; v++) {
-        y[dr + v] = D[sr + v];
-        x[dr + v] = GD[sr + v];
-      }
-    }
-    const A = Math.max(0, Math.min(1, a)),
-      r2 = r * r,
-      invR = 1 / Math.max(1, r),
-      bm1 = b - 1,
-      gm1 = g - 1;
-    for (let M = 0; M < g; M++) {
-      const R = d + M,
-        I = R - n,
-        I2 = I * I,
-        dstRow = R * W;
-      for (let v = 0; v < b; v++) {
-        const w = c + v,
-          k = w - t,
-          d2 = k * k + I2;
-        if (d2 > r2) continue;
-        const F = 1 - Math.sqrt(d2) * invR,
-          L = F * F;
-        let B = v,
-          O = M;
-        if (o === "push") ((B = v - i * A * L), (O = M - s * A * L));
-        else if (o === "pinch" || o === "bloat") {
-          const G = o === "pinch" ? 1 + A * L * 0.9 : 1 - A * L * 0.6,
-            j = Math.max(0.15, G);
-          ((B = k * j + t - c), (O = I * j + n - d));
-        } else if (o === "twirlCW" || o === "twirlCCW") {
-          const j = (o === "twirlCW" ? -1 : 1) * A * L * 1.5,
-            N = Math.cos(-j),
-            C = Math.sin(-j);
-          ((B = k * N - I * C + t - c), (O = k * C + I * N + n - d));
-        }
-        let T = 0,
-          _ = 0.5;
-        if (B >= 0 && B < b && O >= 0 && O < g) {
-          const sx = B | 0,
-            sy = O | 0,
-            sx1 = sx < bm1 ? sx + 1 : bm1,
-            sy1 = sy < gm1 ? sy + 1 : gm1,
-            fx = B - sx,
-            fy = O - sy,
-            w00 = (1 - fx) * (1 - fy),
-            w10 = fx * (1 - fy),
-            w01 = (1 - fx) * fy,
-            w11 = fx * fy,
-            r0 = sy * b,
-            r1 = sy1 * b;
-          T = y[r0 + sx] * w00 + y[r0 + sx1] * w10 + y[r1 + sx] * w01 + y[r1 + sx1] * w11;
-          _ = x[r0 + sx] * w00 + x[r0 + sx1] * w10 + x[r1 + sx] * w01 + x[r1 + sx1] * w11;
-        }
-        const idx = dstRow + w;
-        D[idx] = T < 0 ? 0 : T > 1 ? 1 : T;
-        GD[idx] = _ < 0 ? 0 : _ > 1 ? 1 : _;
-      }
-    }
+  applyMorph(cx, cy, radius, strength, mode, dirX, dirY) {
+    __XenTs_spectralForgeCanvas.applyMorphDab(this, cx, cy, radius, strength, mode, dirX, dirY);
   }
 }
 // Melodic owns note construction, tuning and project persistence. Wheel asks for data.

@@ -27,6 +27,7 @@ const y1e = "triangle",
   Kw = 16,
   F1e = 160,
   nS = 8,
+  /* @xen-minify-worklet */
   T1e = `
 class XensonarWaveStarterShadowPilot extends AudioWorkletProcessor {
   constructor() {

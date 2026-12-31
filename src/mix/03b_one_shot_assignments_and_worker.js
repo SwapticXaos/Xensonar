@@ -408,6 +408,7 @@ const __XenOneShotAudio = (() => {
   // Live Room AudioContext, AudioWorklet callbacks, or Session operations in it.
   // The worker is deliberately not an AudioWorklet: that would put heavy offline
   // calculation back under render-quantum realtime constraints.
+  /* @xen-minify-worklet */
   const __xenOSQRWorkerCode = String.raw`"use strict";
 // PCMR-04: Quality-bounded offline ONE-SHOT renderer. This runs only in a
 // dedicated Worker, never in AudioWorklet's time-critical audio quantum.

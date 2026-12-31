@@ -9,11 +9,13 @@ declare global {
   var __XenTs_donorTimbreAtlas: typeof import('./forge/donorTimbreAtlas');
   var __XenTs_forgeContracts: typeof import('./forge/forgeContracts');
   var __XenTs_forgeStateReducers: typeof import('./forge/forgeStateReducers');
+  var __XenTs_spectralForgeCanvas: typeof import('./forge/spectralForgeCanvas');
   var __XenTs_spektralSynthese: typeof import('./forge/spektralSynthese');
   var __XenTs_drumBodyCompiler: typeof import('./live/drumBodyCompiler');
   var __XenTs_fieldAgentPhysics: typeof import('./live/fieldAgentPhysics');
   var __XenTs_liveRoomContracts: typeof import('./live/liveRoomContracts');
   var __XenTs_rhythmStepPlanner: typeof import('./live/rhythmStepPlanner');
+  var __XenTs_waveStarterAttackMath: typeof import('./live/waveStarterAttackMath');
   var __XenTs_workspaceAndTransport: typeof import('./live/workspaceAndTransport');
   var __XenTs_melodicContracts: typeof import('./melodic/melodicContracts');
   var __XenTs_multitrackContracts: typeof import('./multitrack/multitrackContracts');

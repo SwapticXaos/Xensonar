@@ -31,8 +31,11 @@ function harness() {
   const kBStart = painter.indexOf('function kB(');
   const kBEnd = painter.indexOf('function __F33NativeFrame(', kBStart);
   const boundedStart = editor.search(/const\s+__forgeBoundedDisplayBrushes\s*=/);
+  const { compileOne } = require('../tools/ts_module.cjs');
+  const canvasTs = compileOne(require('node:path').join(__dirname, '..', 'src/ts/forge/spectralForgeCanvas.ts'));
   const context = vm.createContext({ document: { createElement: canvas } });
   const api = vm.runInContext([
+    canvasTs,
     grid.slice(phStart, grid.indexOf('// Melodic owns note construction')),
     painter.slice(kBStart, kBEnd),
     painter.slice(kBEnd),
@@ -136,7 +139,10 @@ test('__forgeDisplayCarrierLayers updates protection and columnMask incrementall
   const kBStart = painterSrc.indexOf('function kB(');
   const kBEnd = painterSrc.indexOf('function __F33NativeFrame(', kBStart);
   const boundedStart = editorSrc.search(/const\s+__forgeBoundedDisplayBrushes\s*=/);
+  const { compileOne } = require('../tools/ts_module.cjs');
+  const canvasTs = compileOne(require('node:path').join(__dirname, '..', 'src/ts/forge/spectralForgeCanvas.ts'));
   const api = vm.runInContext([
+    canvasTs,
     gridSrc.slice(phStart, gridSrc.indexOf('// Melodic owns note construction')),
     painterSrc.slice(kBStart, kBEnd),
     painterSrc.slice(kBEnd),
@@ -178,8 +184,11 @@ test('__forgeDisplayCarrierLayers updates protection and columnMask incrementall
 test('ph.applyMorph and xDe.applyMorph reuse scratch buffers across calls with accurate warp results', () => {
   const gridSrc = require('./helpers/load_section.cjs').readForgeBootTools();
   const bodySrc = fs.readFileSync('src/app/forge/04_profiles_and_body_models.js', 'utf8');
+  const { compileOne } = require('../tools/ts_module.cjs');
+  const canvasTs = compileOne(require('node:path').join(__dirname, '..', 'src/ts/forge/spectralForgeCanvas.ts'));
   const context = vm.createContext({});
   const api = vm.runInContext([
+    canvasTs,
     gridSrc.slice(gridSrc.search(/\bclass\s+ph\s*\{/), gridSrc.indexOf('// Melodic owns note construction')),
     bodySrc.slice(bodySrc.indexOf('function Ks(')),
     '({Grid:ph, Body:xDe})',
