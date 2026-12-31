@@ -47,13 +47,18 @@ function readCanonicalRoom() {
 
 function getSpaintMainFiles() {
   return getSectionFiles('js-015d2-xen-chunk-wave-spaint').filter(
-    (rel) => /015d-xen-wave-spaint-(w01|ui-controls-w01|donor-and-partials-w01|stamps-and-render-w01|strokes-and-overlay-w01|layers-ui-w01|cursor-and-layers-w01)\.js$/.test(rel)
+    (rel) =>
+      rel.endsWith('.ts') ||
+      /015d-xen-wave-spaint-(w01|ui-controls-w01|donor-and-partials-w01|stamps-and-render-w01|strokes-and-overlay-w01|layers-ui-w01|cursor-and-layers-w01)\.js$/.test(rel)
   );
 }
 
 function readSpaintMain(separator = '\n') {
   return getSpaintMainFiles()
-    .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+    .map((rel) => {
+      const abs = path.join(ROOT, rel);
+      return rel.endsWith('.ts') ? compileOne(abs) : fs.readFileSync(abs, 'utf8');
+    })
     .join(separator);
 }
 
