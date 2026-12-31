@@ -81,14 +81,10 @@
   const up=(/** @type {Xen.PointerInput} */ e)=>{if(e.pointerId!==id)return;e.stopPropagation();cleanup();
    const tr=this.cloneTrace;this.cloneTrace=null;
    if(!tr||e.type!=='pointerup'){this.requestDraw();return}
-   const pts=tr.pts;let area=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];area+=a.x*b.y-b.x*a.y}area=Math.abs(area)/2;
-   if(pts.length<4||area<120){this.notice('Lasso: trace around the structure to copy (a closed loop, not just a click).',2800);this.requestDraw();return}
-   /* centroid of the polygon (area-weighted), in frames / u */
-   let A=0,cf=0,cu=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],cr=a.frame*b.u-b.frame*a.u;A+=cr;cf+=(a.frame+b.frame)*cr;cu+=(a.u+b.u)*cr}
-   if(Math.abs(A)>1e-12){cf/=3*A;cu/=3*A}else{cf=pts.reduce((v,q)=>v+q.frame,0)/pts.length;cu=pts.reduce((v,q)=>v+q.u,0)/pts.length}
-   let f0=Infinity,f1=-Infinity,u0=Infinity,u1=-Infinity;
-   for(let i=0;i<pts.length;i++){const q=pts[i];if(q.frame<f0)f0=q.frame;if(q.frame>f1)f1=q.frame;if(q.u<u0)u0=q.u;if(q.u>u1)u1=q.u}
-   this.cloneLasso={lane:tr.lane,pts:pts.map(q=>({frame:q.frame,u:q.u})),cf,cu,f0,f1,u0,u1};
+   const pts=tr.pts;
+   const metrics=__XenTs_spectralPaintStrokeAndOverlay.computeLassoPolygonMetrics(pts);
+   if(pts.length<4||metrics.screenArea<120){this.notice('Lasso: trace around the structure to copy (a closed loop, not just a click).',2800);this.requestDraw();return}
+   this.cloneLasso={lane:tr.lane,pts:metrics.pts,cf:metrics.cf,cu:metrics.cu,f0:metrics.f0,f1:metrics.f1,u0:metrics.u0,u1:metrics.u1};
    const sr=this.ed.doc.sampleRate;
    this.notice('Lasso set ('+((this.cloneLasso.f1-this.cloneLasso.f0)/sr).toFixed(2)+' s · '+Math.round(P().uToHz(this.cloneLasso.u0,sr))+'–'+Math.round(P().uToHz(this.cloneLasso.u1,sr))+' Hz) — click where the copy should go (hold and drag to place it) · Alt-drag: a new lasso · right-click: clear.',4200);
    this.requestDraw()};
@@ -99,22 +95,12 @@
  /** the lasso as weights over session cells (inside = 1, a soft rim of (1 − Hardness) × 18 px inside the outline, outside = 0) × the
      background's gain there (an erased spot stays erased when it is copied) */
  cloneLassoMask(L,g,chans){
-  const s=/** @type {PaintSession} */ (this.session),core=P(),R=core.ROWS,HOP=core.HOP,M=s.lay.frames,F=s.fields;
-  const col=f=>(f-(s.lay.first+core.N/2))/HOP,pc=L.pts.map(q=>[col(q.frame),q.u*(R-1)]);
-  let minC=Infinity,maxC=-Infinity,minR=Infinity,maxR=-Infinity;
-  for(let i=0;i<pc.length;i++){const qc=pc[i][0],qr=pc[i][1];if(qc<minC)minC=qc;if(qc>maxC)maxC=qc;if(qr<minR)minR=qr;if(qr>maxR)maxR=qr}
-  const c0=Math.max(0,Math.floor(minC)),c1=Math.min(M-1,Math.ceil(maxC)),r0=Math.max(0,Math.floor(minR)),r1=Math.min(R-1,Math.ceil(maxR));
-  if(c0>c1||r0>r1)return null;
-  const sx=HOP/g.framesPerPx,sy=1/((R-1)*g.uPerPx),feather=2+(1-(this.profile==='hard'?1:this.hardness))*18,w=c1-c0+1,h=r1-r0+1,n=pc.length;
-  const P2=pc.map(q=>[q[0]*sx,q[1]*sy]),base=new Float32Array(w*h);
-  for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++){
-   const x=c*sx,y=r*sy;let inside=false,d2=Infinity;
-   for(let i=0,j=n-1;i<n;j=i++){const [xi,yi]=P2[i],[xj,yj]=P2[j];
-    if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside;
-    const ex=xi-xj,ey=yi-yj,L2=ex*ex+ey*ey,t=L2>0?clamp(((x-xj)*ex+(y-yj)*ey)/L2,0,1):0,dx=xj+t*ex-x,dy=yj+t*ey-y,dd=dx*dx+dy*dy;if(dd<d2)d2=dd}
-   if(!inside)continue;const t=Math.min(1,Math.sqrt(d2)/feather);base[(c-c0)*h+(r-r0)]=t*t*(3-2*t)}
-  const mask=chans.map(ch=>{const m=new Float32Array(w*h);for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++){const i=(c-c0)*h+(r-r0);if(base[i])m[i]=base[i]*Math.max(0,F.gain[ch][c*R+r])}return m});
-  return {c0,r0,w,h,mask};
+  const s=/** @type {PaintSession} */ (this.session),core=P();
+  return __XenTs_spectralPaintStrokeAndOverlay.buildCloneLassoMask({
+   pts:L.pts,chans,gainChannels:s.fields.gain,rows:core.ROWS,hop:core.HOP,coreN:core.N,
+   layFirst:s.lay.first,layFrames:s.lay.frames,framesPerPx:g.framesPerPx,uPerPx:g.uPerPx,
+   hardness:this.hardness,profile:this.profile
+  });
  }
  /** CLONE-LASSO-01 · place the lasso's content at the pointer (the lasso centre follows it; axis lock / ♪ / Replace / Layer as for the
      brush clone). Every move rewrites the copy from the state before the stroke, so the copy can be dragged into place. */
@@ -124,15 +110,15 @@
   const off=this.cloneOffset(g,'dab',false);if(!off)return;st.off=off;
   const key=off.frame.toFixed(1)+'|'+off.u.toFixed(6);if(key===Z.key)return;Z.key=key;
   if(!Z.mask){Z.mask=this.cloneLassoMask(L,g,st.chans);if(!Z.mask){this.notice('Clone lasso: the traced structure lies outside the compute window — trace it again near where you work.',3500);return}
-   const sr=this.ed.doc.sampleRate,colF=s.lay.first+core.N/2;if(L.f0<colF-HOP||L.f1>colF+(M-1)*HOP+HOP)this.notice('Clone lasso: part of the traced structure lies outside the '+MAX_SEC+' s compute window and is left out.',3500)}
+   const colF=s.lay.first+core.N/2;if(L.f0<colF-HOP||L.f1>colF+(M-1)*HOP+HOP)this.notice('Clone lasso: part of the traced structure lies outside the '+MAX_SEC+' s compute window and is left out.',3500)}
   const {c0,r0,w,h,mask}=Z.mask,dcol=clamp(off.frame/HOP,-M,M),drow=off.u*(R-1),du=clamp(off.u,-1,1);
   const P0=Z.prev;
   const names=warp?['dx','dy']:['lx','ly','lg','lv'];
   if(P0)for(let c=P0.c0;c<=P0.c1;c++){const b=st.base.get(c);if(!b)continue;const o=c*R;for(const n of names){if(!b[n])continue;for(const ch of st.chans)for(let r=P0.r0;r<=P0.r1;r++)F[n][ch][o+r]=b[n][ch][r]}}
   const t0=Math.max(0,Math.floor(c0+dcol)-1),t1=Math.min(M-1,Math.ceil(c0+w-1+dcol)+1),q0=Math.max(0,Math.floor(r0+drow)-1),q1=Math.min(R-1,Math.ceil(r0+h-1+drow)+1);
-  const samp=(/** @type {Float32Array} */ A,x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi;let v=0;for(const [ox,oy,k] of [[0,0,(1-fx)*(1-fy)],[1,0,fx*(1-fy)],[0,1,(1-fx)*fy],[1,1,fx*fy]]){const X=xi+ox,Y=yi+oy;if(k>0&&X>=0&&X<w&&Y>=0&&Y<h)v+=k*A[X*h+Y]}return v};
+  const sampleMask=__XenTs_spectralPaintStrokeAndOverlay.sampleBilinearMask;
   if(t0<=t1&&q0<=q1)for(let c=t0;c<=t1;c++)for(let r=q0;r<=q1;r++)for(let k=0;k<st.chans.length;k++){
-   const wv=samp(mask[k],c-dcol-c0,r-drow-r0);if(!(wv>1e-4))continue;
+   const wv=sampleMask(mask[k],w,h,c-dcol-c0,r-drow-r0);if(!(wv>1e-4))continue;
    if(!st.base.has(c))this.saveCol(c);const ch=st.chans[k],b=st.base.get(c),i=c*R+r;
    if(warp){const ww=Math.min(1,wv),dw=clamp(du,-.5,.5);F.dx[ch][i]=b.dx[ch][r]+(dcol-b.dx[ch][r])*ww;F.dy[ch][i]=b.dy[ch][r]+(dw-b.dy[ch][r])*ww;continue}/* Warp: the lasso's soft rim bulges in like the brush edge */
    const kk=clamp(wv*(layer?I:1),0,1);if(kk<b.lg[ch][r])continue;
@@ -494,21 +480,10 @@
  }
  /** the warp of a star for its current drag: per column c (and row r) the displacement to ADD to the state before the stroke */
  starShape(/** @type {import('../ts/wave/spectralPaint').StarStroke} */ S,dc,dr,R){
-  const I=this.intensity,M=/** @type {PaintSession} */ (this.session).lay.frames;
-  if(S.mode==='radial'){
-   /* spread factors above / below the pivot (log frequency): a drag of a quarter of the axis ≈ e-fold at full intensity */
-   const a=clamp(4*I*dr/(R-1),-1.2,1.2),bal=clamp(dc/(2*S.rc),-.9,.9),aU=a*(1+bal),aL=a*(1-bal),up=S.row/(R-1);
-   const kU=1-Math.exp(-aU),kL=1-Math.exp(-aL),c0=Math.max(0,Math.floor(S.col-S.rc)),c1=Math.min(M-1,Math.ceil(S.col+S.rc));
-   return {c0,c1,r0:0,r1:R-1,field:'dy',key:aU.toFixed(4)+'|'+aL.toFixed(4),
-    at:(c,r)=>{const wt=kern(Math.abs(c-S.col)/S.rc,S.inner);if(!wt)return 0;const u=r/(R-1);return wt*(u-up)*(u>up?kU:kL)}};
-  }
-  /* tempo: around the pivot the band runs at 1/s for W1 columns each side, then a compensating ramp brings it back onto its own time
-     at W = 2 brush radii — the time map stays monotone (no frame read twice backwards) and outside the window nothing changes */
-  const sF=Math.exp(clamp(1.1*I*dc/S.rc,-1.1,1.1)),W=2*S.rc,W1=sF>=1?W/2:sF*W/2,outer=(W-W1/sF)/(W-W1);
-  const T=d=>{const x=Math.abs(d),t=x<=W1?x/sF:W1/sF+(x-W1)*outer;return d<0?-t:t};
-  const c0=Math.max(0,Math.floor(S.col-W)),c1=Math.min(M-1,Math.ceil(S.col+W)),r0=Math.max(0,Math.floor(S.row-S.rr)),r1=Math.min(R-1,Math.ceil(S.row+S.rr));
-  return {c0,c1,r0,r1,field:'dx',key:sF.toFixed(4),
-   at:(c,r)=>{const wr=kern(Math.abs(r-S.row)/S.rr,S.inner);if(!wr)return 0;const d=c-S.col;if(Math.abs(d)>=W)return 0;return wr*(d-T(d))}};
+  return __XenTs_spectralPaintStrokeAndOverlay.computeStarWarpShape({
+   mode:S.mode,col:S.col,row:S.row,rc:S.rc,rr:S.rr,inner:S.inner,dc,dr,rows:R,
+   frames:/** @type {PaintSession} */ (this.session).lay.frames,intensity:this.intensity,kernFn:kern
+  });
  }
  starDab(col,row){
   const st=/** @type {PaintStroke} */ (this.stroke),S=st.star,s=this.session;if(!S||!s)return;
@@ -639,21 +614,11 @@
   const key=[dc.toFixed(3),dr.toFixed(3),L.sx.toFixed(4),L.sy.toFixed(4),L.kx.toFixed(4),L.ky.toFixed(4)].join('|');if(key===L.key)return;L.key=key;
   /* MORPH-LIFT-02 · ELASTIC: the lifted part is pulled out like a rubber band, not cut out and moved. Its ends stay attached at the rim
      of the brush (there the layer lies exactly on the vacated source, so the line never breaks), at the grab it follows the pointer. */
-  const Rc=L.rc,a=L.col-Rc,bR=L.col+Rc,sx=L.sx,sy=L.sy,lCol=L.col,lRow=L.row,lKx=L.kx,lKy=L.ky,maxD=.85*Rc,maxH=.4*Rc,invSx=1/Math.max(1e-9,sx);
-  const del=r=>clamp(dc+lKx*(r-lRow),-maxD,maxD),ct0=lCol+del(lRow);
-  const tInv=(tc,r)=>{
-   if(tc<=a||tc>=bR)return tc;
-   const d=del(r),h=Math.min(maxH,.9*(Rc-Math.abs(d))*invSx),s1=lCol-h,t1_=lCol+d-sx*h,s2=lCol+h,t2_=lCol+d+sx*h;
-   if(tc<=t1_)return a+(tc-a)*(s1-a)/Math.max(1e-9,t1_-a);
-   if(tc<=t2_)return s1+(tc-t1_)*(s2-s1)/Math.max(1e-9,t2_-t1_);
-   return s2+(tc-t2_)*(bR-s2)/Math.max(1e-9,bR-t2_);
-  };
-  /* the bend's curve IS the brush profile: Hardness = how long the pulled part stays flat at the top, the profile (smooth, linear, custom
-     curve …) = the shape of its flanks — from the grab out to the rim, on each side */
-  const phi=tc=>tc<=a||tc>=bR?0:this.tipKern(tc<ct0?(ct0-tc)/Math.max(1e-6,ct0-a):(tc-ct0)/Math.max(1e-6,bR-ct0));
-  const t0=Math.max(0,Math.floor(a)-1),t1=Math.min(M-1,Math.ceil(bR)+1);
-  let qa=Infinity,qb=-Infinity;for(const r of [L.r0,L.r1])for(const f of [0,1])for(const x of [a-ct0,bR-ct0]){const v=lRow+(r-lRow)*(1+(sy-1)*f)+f*(dr+lKy*x);if(v<qa)qa=v;if(v>qb)qb=v}
-  const q0=Math.max(0,Math.floor(qa)-1),q1=Math.min(R-1,Math.ceil(qb)+1);
+  const sy=L.sy,lRow=L.row,lKy=L.ky;
+  const {ct0,t0,t1,q0,q1,phi,tInv}=__XenTs_spectralPaintStrokeAndOverlay.computeElasticLiftPlan({
+   col:L.col,row:lRow,rc:L.rc,r0:L.r0,r1:L.r1,dc,dr,sx:L.sx,sy,kx:L.kx,ky:lKy,rows:R,frames:M,
+   tipKernFn:d=>this.tipKern(d)
+  });
   /* 1. the previous shape of the layer falls back to the state before this stroke */
   const P0=L.prev;
   if(P0)for(let c=P0.c0;c<=P0.c1;c++){const b=st.base.get(c);if(!b||!b[sl.lx]||!b[sl.ly]||!b[sl.lg])continue;const o=c*R;for(const ch of st.chans)for(let r=P0.r0;r<=P0.r1;r++){F[sl.lx][ch][o+r]=b[sl.lx][ch][r];F[sl.ly][ch][o+r]=b[sl.ly][ch][r];F[sl.lg][ch][o+r]=b[sl.lg][ch][r]}}
@@ -1095,62 +1060,27 @@
   this.updateVis(d.c0,d.c1,d.r0,d.r1);
  }
  updateVis(c0,c1,r0,r1){
-  const s=this.session;if(!s)return;const R=P().ROWS,M=s.lay.frames;
+  const s=this.session;if(!s)return;const core=P(),R=core.ROWS,M=s.lay.frames;
   c0=Math.max(0,c0|0);c1=Math.min(M-1,c1|0);r0=Math.max(0,r0|0);r1=Math.min(R-1,r1|0);
   if(c1<c0||r1<r0)return;
   const w=c1-c0+1,h=r1-r0+1;
   let img=this._visScratch;
   if(img&&(img.width!==w||img.height!==h))img=null;
   const layApi=LAY();
+  const liftSlots=core.LIFT_SLOTS;
   /* Layer Color View: tint each effective spectral layer in its signature palette color so overlapping layers are visually distinguishable */
   if(this.layerColorMode&&layApi&&s.layers?.length){
-   const eff=layApi.effectiveLayers(s.layers);
+   const eff=layApi.effectiveLayers(s.layers).map(layer=>({
+    fields:layer.fields,rgb:layApi.hexToRgb(layer.color),opacity:layer.opacity,
+    offsetCols:layer.offsetCols|0,offsetRows:layer.offsetRows|0
+   }));
    for(let ch=0;ch<s.C;ch++){
     let v=s.vis[ch];if(!v){v=s.vis[ch]=document.createElement('canvas');v.width=M;v.height=R}
     const /** @type {CanvasRenderingContext2D} */ g=v.getContext('2d');
     if(!img)img=this._visScratch=g.createImageData(w,h);
-    const px=img.data;px.fill(0);
-    for(let li=0;li<eff.length;li++){
-     const layer=eff[li],LF=layer.fields;if(!LF)continue;
-     const rgb=layApi.hexToRgb(layer.color),alpha=clamp(layer.opacity,0,1);
-     const offC=layer.offsetCols|0,offR=layer.offsetRows|0;
-     const G=LF.gain?.[ch],D=LF.dy?.[ch],X=LF.dx?.[ch],AD=LF.add?.[ch],LVF=LF.lv?.[ch],PINF=LF.pin?.[ch];
-     const BL=LF.blur?.[ch],GT=LF.gate?.[ch],SM=LF.smear?.[ch],DG=LF.dodge?.[ch],PH=LF.phase?.[ch],WD=LF.width?.[ch],FZ=LF.freeze?.[ch];
-     const names=Object.keys(LF),FXS=names.filter(n=>n.startsWith('fx:')).map(n=>LF[n][ch]),DNS=names.filter(n=>n.startsWith('dn:')).map(n=>LF[n][ch]);
-     const LGS=P().LIFT_SLOTS.map(([,,lgN])=>LF[lgN]?.[ch]).filter(Boolean);
-     for(let c=c0;c<=c1;c++){
-      const sc=c-offC;if(sc<0||sc>=M)continue;
-      const soff=sc*R;
-      for(let r=r0;r<=r1;r++){
-       const sr2=r-offR;if(sr2<0||sr2>=R)continue;
-       const i=soff+sr2;
-       let str=0;
-       if(G){const gv=G[i]*(LVF?1-LVF[i]:1);if(gv>1.001)str=Math.max(str,Math.min(1,Math.log2(gv)/2.5));else if(gv<.999)str=Math.max(str,1-gv)}
-       if(D||X){const mv=Math.min(1,(D?Math.abs(D[i])*R/20:0)+(X?Math.abs(X[i])/8:0));if(mv>.02)str=Math.max(str,mv)}
-       if(AD&&AD[i]>1e-4)str=Math.max(str,Math.min(1,.35+AD[i]));
-       if(PINF&&PINF[i]>.02)str=Math.max(str,PINF[i]);
-       for(const A of LGS)if(A[i]>.02)str=Math.max(str,A[i]);
-       for(const A of FXS)if(A[i]>1e-3)str=Math.max(str,A[i]);
-       for(const A of DNS)if(A[i]>1e-3)str=Math.max(str,A[i]);
-       if(BL&&BL[i])str=Math.max(str,Math.abs(BL[i]));
-       if(DG&&DG[i])str=Math.max(str,Math.abs(DG[i]));
-       if(SM&&SM[i])str=Math.max(str,SM[i]);
-       if(GT&&GT[i])str=Math.max(str,Math.abs(GT[i]));
-       if(PH&&PH[i])str=Math.max(str,Math.abs(PH[i]));
-       if(WD&&WD[i])str=Math.max(str,Math.abs(WD[i]));
-       if(FZ&&FZ[i])str=Math.max(str,FZ[i]);
-       if(!(str>1e-3))continue;
-       const sa=clamp(str*alpha*.72,0,.86),o=((r1-r)*w+(c-c0))*4;
-       const da=px[o+3]/255,outA=sa+da*(1-sa);
-       if(outA>1e-5){
-        px[o]=(rgb[0]*sa+px[o]*da*(1-sa))/outA;
-        px[o+1]=(rgb[1]*sa+px[o+1]*da*(1-sa))/outA;
-        px[o+2]=(rgb[2]*sa+px[o+2]*da*(1-sa))/outA;
-        px[o+3]=outA*255;
-       }
-      }
-     }
-    }
+    __XenTs_spectralPaintStrokeAndOverlay.rasterizeLayerColorOverlay({
+     px:img.data,layers:eff,ch,c0,c1,r0,r1,rows:R,frames:M,liftSlots
+    });
     g.putImageData(img,c0,R-1-r1);
    }
    this.requestDraw();
@@ -1164,33 +1094,9 @@
    let v=s.vis[ch];if(!v){v=s.vis[ch]=document.createElement('canvas');v.width=M;v.height=R}
    const /** @type {CanvasRenderingContext2D} */ g=v.getContext('2d');
    if(!img)img=this._visScratch=g.createImageData(w,h);
-   const px=img.data,G=F.gain[ch],D=F.dy[ch],X=F.dx[ch];
-   const FXS=fxNames.map(n=>F[n][ch]),DNS=dnNames.map(n=>F[n][ch]),AD=F.add?.[ch],BL=F.blur?.[ch],GT=F.gate?.[ch],SM=F.smear?.[ch],DG=F.dodge?.[ch],PH=F.phase?.[ch],WD=F.width?.[ch],FZ=F.freeze?.[ch],LVF=F.lv?.[ch],PINF=F.pin?.[ch];
-   const LIFT_COLS=[[103,232,249],[244,114,182],[251,191,36],[52,211,153]];
-   const LGS=/** @type {[Float32Array, number[]][]} */ (P().LIFT_SLOTS.map(([,,lgN],si)=>F[lgN]?.[ch]?[F[lgN][ch],LIFT_COLS[si]]:null).filter(Boolean));
-   for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++){
-    const i=c*R+r,o=((r1-r)*w+(c-c0))*4,gain=G[i]*(LVF?1-LVF[i]:1),moved=Math.min(1,Math.abs(D[i])*R/20+Math.abs(X[i])/8);
-    let lifted=0,lc=LIFT_COLS[0];for(let li=0;li<LGS.length;li++){const lv=LGS[li][0][i];if(lv>lifted){lifted=lv;lc=LGS[li][1]}}
-    const pinned=PINF?PINF[i]:0;
-    let cr=0,cg=0,cb=0,a=0;
-    let fxv=0,dnv=0;for(const A of FXS)if(A[i]>fxv)fxv=A[i];for(const A of DNS)if(A[i]>dnv)dnv=A[i];
-    if(lifted>.02){cr=lc[0];cg=lc[1];cb=lc[2];a=Math.min(1,lifted)*.7}/* crossing lift layers: cyan / magenta / amber / emerald */
-    else if(pinned>.02){cr=99;cg=102;cb=241;a=Math.min(1,pinned)*.55}/* pinned protection shield: indigo */
-    else if(moved>.02){cr=192;cg=132;cb=252;a=moved*.75}
-    else if(fxv>1e-3){cr=251;cg=113;cb=60;a=fxv*.7}
-    else if(dnv>1e-3){cr=244;cg=114;cb=208;a=dnv*.7}
-    else if(AD&&AD[i]>1e-4){cr=255;cg=196;cb=92;a=Math.min(1,.35+AD[i])*.7}
-    else if(gain>1.001){const t=Math.min(1,Math.log2(gain)/2.5);cr=255;cg=226;cb=150;a=t*.6}
-    else if(gain<.999){cr=244;cg=63;cb=94;a=(1-gain)*.55}
-    else if(BL&&BL[i]){cr=125;cg=211;cb=252;a=Math.abs(BL[i])*.6}
-    else if(DG&&DG[i]){const p=DG[i]>0;cr=p?254:146;cg=p?240:94;cb=p?138:62;a=Math.abs(DG[i])*.6}
-    else if(SM&&SM[i]){cr=244;cg=114;cb=182;a=SM[i]*.6}
-    else if(GT&&GT[i]){cr=148;cg=163;cb=184;a=Math.abs(GT[i])*.6}
-    else if(PH&&PH[i]){const p=PH[i]>0;cr=p?45:251;cg=p?212:146;cb=p?191:60;a=Math.abs(PH[i])*.6}
-    else if(WD&&WD[i]){const p=WD[i]>0;cr=p?74:226;cg=p?222:232;cb=p?128:240;a=Math.abs(WD[i])*.6}
-    else if(FZ&&FZ[i]){cr=224;cg=242;cb=254;a=FZ[i]*.7}
-    px[o]=cr;px[o+1]=cg;px[o+2]=cb;px[o+3]=a*255;
-   }
+   __XenTs_spectralPaintStrokeAndOverlay.rasterizeCompositeFieldOverlay({
+    px:img.data,fields:F,ch,c0,c1,r0,r1,rows:R,fxNames,dnNames,liftSlots
+   });
    g.putImageData(img,c0,R-1-r1);
   }
   this.requestDraw();
@@ -1327,7 +1233,7 @@
   const rw=x1-x0,rh=lanes*laneH;
   const freshBuf=!this.warpImg||this.warpImg.width!==rw||this.warpImg.height!==rh;
   if(freshBuf){this.warpImg=new ImageData(rw,rh);/** @type {Uint32Array | null} */ this.warpPx=new Uint32Array(this.warpImg.data.buffer)}
-  const img=this.warpImg,px=/** @type {Uint32Array} */ (this.warpPx),fw=f.hi-f.lo,invFw=1/Math.max(1e-9,fw),invSpanW=W/span,bg=lut[0];
+  const img=this.warpImg,px=/** @type {Uint32Array} */ (this.warpPx);
   /* Incremental dirty-column strip during brush strokes: only recompute columns touched since last frame (<1 ms vs 35 ms full redraw). */
   const canIncr=!freshBuf&&this.warp?.sessionId===s.id&&this.warp?.baseKey===baseKey&&this.warp.x0===x0&&this.warp.x1===x1&&this.warp.H===rh&&!!s.liveDirty;
   let ux0=x0,ux1=x1;
@@ -1343,76 +1249,24 @@
   const yKey=`${laneH}|${f.lo}|${f.hi}|${sr}`;
   let yt=this._warpYT;
   if(!yt||yt.key!==yKey){
-   const uY=new Float32Array(laneH),r0Y=new Int32Array(laneH),r1Y=new Int32Array(laneH),rfY=new Float32Array(laneH),omrfY=new Float32Array(laneH),densY=new Float32Array(laneH);
-   const L=Math.log(core.maxHz(sr)/core.MIN_HZ),binHz=sr/core.N;
-   for(let y=0;y<laneH;y++){
-    const u=f.lo+fw*(1-(y+.5)/laneH),rowF=clamp(u,0,1)*(R-1),r0=rowF|0,r1=Math.min(R-1,r0+1),rf=rowF-r0;
-    uY[y]=u;r0Y[y]=r0;r1Y[y]=r1;rfY[y]=rf;omrfY[y]=1-rf;
-    densY[y]=.125*Math.sqrt(Math.min(1,(R-1)*binHz/(core.uToHz(u,sr)*L)));
-   }
-   yt=this._warpYT={key:yKey,uY,r0Y,r1Y,rfY,omrfY,densY};
+   yt=this._warpYT=__XenTs_spectralPaintStrokeAndOverlay.buildLivePreviewYTable(
+    laneH,f.lo,f.hi,R,sr,core.N,core.MIN_HZ,core.maxHz(sr),core.uToHz
+   );
   }
-  const {uY,r0Y,r1Y,rfY,omrfY,densY}=yt;
   /* Hoist per-lane FX & Donor field references ONCE before the pixel loop (zero per-column Object.keys/filter/map allocations). */
   const dnNames=fieldNames.filter(n=>n.startsWith('dn:'));
   const laneFx=Array.from({length:lanes},(_,ln)=>{const ch=Math.min(ln,s.C-1);return fxEntries.map(fx=>({A:F[fx.name][ch],lv:fx.we?.levels||null}))});
   const laneDn=Array.from({length:lanes},(_,ln)=>{const ch=Math.min(ln,s.C-1);return dnNames.map(n=>F[n][ch])});
-  const hasAdd=!!F.add,hasDodge=!!F.dodge,hasGate=!!F.gate,hasFx=fxEntries.length>0,hasDn=dnNames.length>0,hasLv=!!F.lv,hasPin=!!F.pin;
   const liftSlots=core.LIFT_SLOTS.filter(([lxN,lyN,lgN])=>F[lgN]&&F[lxN]&&F[lyN]);
   const laneLift=liftSlots.length?Array.from({length:lanes},(_,ln)=>{
    const ch=Math.min(ln,s.C-1);
    return liftSlots.map(([lx,ly,lg])=>({x:F[lx][ch],y:F[ly][ch],gain:F[lg][ch]}));
   }):null;
-  const pow10Lvl=this._pow10Lvl||(this._pow10Lvl=(()=>{const t=new Float32Array(256);for(let i=0;i<256;i++)t[i]=Math.pow(10,i/20);return t})());
-  const LOG20=20*Math.LOG10E,LOG40=40*Math.LOG10E;
-  for(let x=ux0;x<ux1;x++){
-   const fpos=v.start+(x+.5)/W*span,colF=(fpos-(lay.first+core.N/2))/HOP,c0=clamp(Math.floor(colF),0,M-1),c1=Math.min(M-1,c0+1),cf=clamp(colF-c0,0,1),tau=core.taper(lay,clamp(Math.round(colF),0,M-1));
-   const a=c0*R,b=c1*R,omcf=1-cf,xOff=x-x0;
-   for(let ln=0;ln<lanes;ln++){
-    const ch=Math.min(ln,s.C-1),G=F.gain[ch],DY=F.dy[ch],DX=F.dx[ch],AD=hasAdd?F.add[ch]:null,DG=hasDodge?F.dodge[ch]:null,GT=hasGate?F.gate[ch]:null,PF=hasPin?F.pin[ch]:null,FXS=laneFx[ln],DNS=laneDn[ln];
-    const lnBase=ln*laneH,lifts=laneLift?.[ln];
-    for(let y=0;y<laneH;y++){
-     const r0=r0Y[y],r1=r1Y[y],rf=rfY[y],omrf=omrfY[y],a0=a+r0,a1=a+r1,b0=b+r0,b1=b+r1;
-     const gVal=(G[a0]*omrf+G[a1]*rf)*omcf+(G[b0]*omrf+G[b1]*rf)*cf;
-     let dyVal=(DY[a0]*omrf+DY[a1]*rf)*omcf+(DY[b0]*omrf+DY[b1]*rf)*cf;
-     let dxVal=(DX[a0]*omrf+DX[a1]*rf)*omcf+(DX[b0]*omrf+DX[b1]*rf)*cf;
-     if(PF&&tau>0){const pv=clamp(((PF[a0]*omrf+PF[a1]*rf)*omcf+(PF[b0]*omrf+PF[b1]*rf)*cf)*tau,0,1);if(pv>0){const keep=1-pv;dyVal*=keep;dxVal*=keep}}
-     const lvVal=hasLv?((F.lv[ch][a0]*omrf+F.lv[ch][a1]*rf)*omcf+(F.lv[ch][b0]*omrf+F.lv[ch][b1]*rf)*cf):0;
-     const gain=(1+(gVal-1)*tau)*(1-lvVal*tau),us=uY[y]-dyVal*tau,fs=fpos-dxVal*tau*HOP;
-     const xs=((fs-v.start)*invSpanW)|0,ys=((1-(us-f.lo)*invFw)*laneH)|0;
-     let level=0;
-     if(xs>=0&&xs<W&&ys>=0&&ys<laneH){level=lv[(lnBase+ys)*W+xs];if(level&&gain!==1)level=gain<=1e-6?0:clamp(Math.round(level+LOG40*Math.log(gain)),1,255)}
-     if(tau>0&&level){
-      if(DG){const d=((DG[a0]*omrf+DG[a1]*rf)*omcf+(DG[b0]*omrf+DG[b1]*rf)*cf)*tau;if(d)level=clamp(Math.round(level+24*d*clamp((level-100)/140,0,1)),1,255)}
-      if(GT){const g=((GT[a0]*omrf+GT[a1]*rf)*omcf+(GT[b0]*omrf+GT[b1]*rf)*cf)*tau;if(g&&level<220-2*(60-50*Math.abs(g)))level=g>0?(g>=.999?0:clamp(Math.round(level+LOG40*Math.log(1-g)),1,255)):clamp(Math.round(level+LOG40*Math.log(1-3*g)),1,255)}
-     }
-     if(lifts&&tau>0){/* Space-Lift & Cross-Morph: all active carried layers add as power over the background */
-      for(let li=0;li<lifts.length;li++){
-       const lift=lifts[li],LG=lift.gain,lgv=((LG[a0]*omrf+LG[a1]*rf)*omcf+(LG[b0]*omrf+LG[b1]*rf)*cf)*tau;
-       if(lgv>1e-3){const LX=lift.x,LY=lift.y,lxv=((LX[a0]*omrf+LX[a1]*rf)*omcf+(LX[b0]*omrf+LX[b1]*rf)*cf)*tau,lyv=((LY[a0]*omrf+LY[a1]*rf)*omcf+(LY[b0]*omrf+LY[b1]*rf)*cf)*tau;
-        const xs2=((fpos-lxv*HOP-v.start)*invSpanW)|0,ys2=((1-(uY[y]-lyv-f.lo)*invFw)*laneH)|0;
-        if(xs2>=0&&xs2<W&&ys2>=0&&ys2<laneH){let l2=lv[(lnBase+ys2)*W+xs2];if(l2){l2=l2+LOG40*Math.log(lgv);if(l2>0){const l2i=l2>=255?255:(l2+.5)|0;level=level?clamp(Math.round(LOG20*Math.log(pow10Lvl[level]+pow10Lvl[l2i])),1,255):clamp(l2i,1,255)}}}}
-      }
-     }
-     if(AD&&tau>0){const ad=((AD[a0]*omrf+AD[a1]*rf)*omcf+(AD[b0]*omrf+AD[b1]*rf)*cf)*tau;if(ad>1e-4){const la=2*(LOG20*Math.log(ad*densY[y])+127.5);if(la>0){const lai=la>=255?255:(la+.5)|0;level=level?clamp(Math.round(LOG20*Math.log(pow10Lvl[level]+pow10Lvl[lai])),1,255):clamp(lai,1,255)}}}
-     let fxTint=0;
-     if(hasFx&&tau>0){
-      const pxIdx=(lnBase+y)*W+x;
-      for(let fi=0;fi<FXS.length;fi++){
-       const fx=FXS[fi],FA=fx.A,fv=Math.min(1,((FA[a0]*omrf+FA[a1]*rf)*omcf+(FA[b0]*omrf+FA[b1]*rf)*cf)*tau);
-       if(fv<=1e-3)continue;
-       if(fv>fxTint)fxTint=fv;
-       if(fx.lv){const wl=fx.lv[pxIdx];level=clamp(Math.round(level+(wl-level)*fv),0,255)}
-      }
-     }
-     let col=level?lut[level]:bg;
-     if(fxTint>1e-3){/* subtle warm highlight marking the painted FX region on top of the live wet spectrum */const t=.28*fxTint,r=col&255,g=col>>8&255,b_=col>>16&255;col=(255<<24|Math.round(b_+(60-b_)*t)<<16|Math.round(g+(113-g)*t)<<8|Math.round(r+(251-r)*t))>>>0}
-     if(hasDn&&tau>0){let dv=0;for(let di=0;di<DNS.length;di++){const DA=DNS[di],v_=((DA[a0]*omrf+DA[a1]*rf)*omcf+(DA[b0]*omrf+DA[b1]*rf)*cf);if(v_>dv)dv=v_}dv=Math.min(1,dv*tau);
-      if(dv>1e-3){/* Donor brush: a pink glow matching the post-render tint */const t=.5*dv,r=col&255,g=col>>8&255,b_=col>>16&255;col=(255<<24|Math.round(b_+(208-b_)*t)<<16|Math.round(g+(114-g)*t)<<8|Math.round(r+(244-r)*t))>>>0}}
-     px[(lnBase+y)*rw+xOff]=col;
-    }
-   }
-  }
+  __XenTs_spectralPaintStrokeAndOverlay.renderLiveSpectrogramStrip({
+   px,lut,baseLevels:lv,fields:F,yTable:yt,lay,rows:R,hop:HOP,coreN:core.N,taperFn:core.taper,
+   W,x0,ux0,ux1,rw,lanes,channelCount:s.C,laneH,viewStart:v.start,span,fLo:f.lo,fHi:f.hi,
+   laneFx,laneDn,laneLift
+  });
   const cv=this.warp?.canvas||document.createElement('canvas');
   const sizeChanged=cv.width!==rw||cv.height!==rh;
   if(sizeChanged){cv.width=rw;cv.height=rh;}

@@ -358,3 +358,4 @@ typing_findings_fixes.test.cjs
 perf_sector_waves_and_schwebwerk.test.cjs
 spectral_paint_warp_and_timbre_ts.test.cjs
 live_grid_handles_drag_ux.test.cjs
+spectral_paint_stroke_and_overlay_ts.test.cjs
