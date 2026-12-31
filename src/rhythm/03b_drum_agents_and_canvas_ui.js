@@ -853,8 +853,31 @@ function H2e(/** @type {Xen.FieldFrame} */ e) {
    width of a line, y of a frequency, frequency of a y. Returns false when the grid is switched off (V2e then skips the rest, as before). */
 /* ROOM5-06: the triangle under the cursor is always visible (also when muted): a short guide line, a larger triangle with a bright outline.
    Filled = sounding (a click mutes it), hollow = muted (a click unmutes it). Shared by the Live Room and Room V. */
-function __xenDrawGridHandleHover(/** @type {CanvasRenderingContext2D} */ t, y, muted) {
+function __xenDrawGridHandleHover(
+  /** @type {CanvasRenderingContext2D} */ t,
+  /** @type {number} */ y,
+  /** @type {boolean} */ muted,
+  /** @type {{ dragging?: boolean, width?: number } | undefined} */ opts
+) {
   t.save();
+  if (opts?.dragging && typeof opts.width === "number" && opts.width > 64) {
+    const grad = t.createLinearGradient(0, 0, opts.width, 0);
+    if (muted) {
+      grad.addColorStop(0, "rgba(255, 170, 170, 0.45)");
+      grad.addColorStop(0.55, "rgba(255, 170, 170, 0.22)");
+      grad.addColorStop(1, "rgba(255, 170, 170, 0.08)");
+    } else {
+      grad.addColorStop(0, "rgba(170, 228, 255, 0.52)");
+      grad.addColorStop(0.55, "rgba(170, 228, 255, 0.26)");
+      grad.addColorStop(1, "rgba(170, 228, 255, 0.1)");
+    }
+    t.lineWidth = 2.2;
+    t.strokeStyle = grad;
+    t.beginPath();
+    t.moveTo(0, y);
+    t.lineTo(opts.width, y);
+    t.stroke();
+  }
   t.lineWidth = 1.5;
   t.strokeStyle = muted ? "rgba(255, 170, 170, 0.5)" : "rgba(190, 230, 255, 0.5)";
   t.beginPath();
@@ -1025,8 +1048,10 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
       t.arc(n.cursorX, n.cursorY, 120, 0, Math.PI * 2),
       t.fill());
   }
+  const isGridHandleDragging = __XenGridHandles.drag.step !== null;
   if (
-    (y > 2.5 &&
+    (!isGridHandleDragging &&
+      y > 2.5 &&
       (t.save(),
       (t.strokeStyle = `rgba(150, 210, 255, ${clampNum(0.14 + y / 180, 0.16, 0.34)})`),
       (t.lineWidth = 1),
@@ -1055,11 +1080,10 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
   }
   const /** @type {import('../ts/nodal/installation').GridRow[]} */ A = i(),
     M = performance.now(),
-    handleHover =
-      __XenGridHandles.drag.step !== null
-        ? (A.find((row) => row.stepIndex === __XenGridHandles.drag.step) ?? null)
-        : __XenGridHandles.hit(A, Zs, f.x, f.y);
-  if (r.lockCursorToGrid) {
+    handleHover = isGridHandleDragging
+      ? __XenGridHandles.activeRow(A)
+      : __XenGridHandles.hit(A, Zs, f.x, f.y);
+  if (r.lockCursorToGrid && !isGridHandleDragging) {
     const W = Qa(n.cursorY),
       V = Zs(W);
     let U = null,
@@ -1075,7 +1099,7 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
       (q === null || Math.abs(q - U) > 0.001) &&
         (q !== null && ((c.current = q), (d.current = M)), (s.current = U), (l.current = M));
     }
-  } else
+  } else if (!r.lockCursorToGrid)
     (s.current !== null && ((c.current = s.current), (d.current = M)),
       (s.current = null),
       (l.current = 0));
@@ -1287,9 +1311,9 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
     for (let idx = 0; idx < A.length; idx += 1) {
       const W = A[idx],
         V = ys[idx],
-        H = r.lockCursorToGrid && I !== null && Math.abs(V - I) <= 1.4,
+        H = !isGridHandleDragging && r.lockCursorToGrid && I !== null && Math.abs(V - I) <= 1.4,
         U = (W.manualMuted || W.modeMuted) && !H,
-        q = v === null && F !== null && L > 0 && Math.abs(V - F) <= 1.4;
+        q = !isGridHandleDragging && v === null && F !== null && L > 0 && Math.abs(V - F) <= 1.4;
       if (H || q) {
         t.beginPath();
         t.moveTo(0, V);
@@ -1311,7 +1335,28 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
           t.fill();
         }
       }
-      if (handleHover !== null && handleHover === W) __xenDrawGridHandleHover(t, V, U);
+      if (
+        isGridHandleDragging &&
+        W.stepIndex === __XenGridHandles.drag.step &&
+        W !== handleHover
+      ) {
+        t.save();
+        t.lineWidth = 1.4;
+        t.strokeStyle = U ? "rgba(255, 165, 165, 0.16)" : "rgba(155, 220, 255, 0.2)";
+        t.beginPath();
+        t.moveTo(0, V);
+        t.lineTo(vr, V);
+        t.stroke();
+        t.restore();
+      }
+      if (handleHover !== null && handleHover === W) {
+        __xenDrawGridHandleHover(
+          t,
+          V,
+          !!U,
+          isGridHandleDragging ? { dragging: true, width: vr } : undefined
+        );
+      }
     }
   } else {
     t.lineWidth = 3;
@@ -1344,9 +1389,9 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
     for (let idx = 0; idx < A.length; idx += 1) {
       const W = A[idx],
         V = ys[idx],
-        H = r.lockCursorToGrid && I !== null && Math.abs(V - I) <= 1.4,
+        H = !isGridHandleDragging && r.lockCursorToGrid && I !== null && Math.abs(V - I) <= 1.4,
         U = (W.manualMuted || W.modeMuted) && !H,
-        q = v === null && F !== null && L > 0 && Math.abs(V - F) <= 1.4;
+        q = !isGridHandleDragging && v === null && F !== null && L > 0 && Math.abs(V - F) <= 1.4;
       if (U) mutedYs.push(V);
       else if (H || q) specLines.push({ V, H, q });
       else normYs.push(V);
@@ -1387,7 +1432,7 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
     for (let idx = 0; idx < A.length; idx += 1) {
       const W = A[idx],
         V = ys[idx],
-        H = r.lockCursorToGrid && I !== null && Math.abs(V - I) <= 1.4,
+        H = !isGridHandleDragging && r.lockCursorToGrid && I !== null && Math.abs(V - I) <= 1.4,
         U = (W.manualMuted || W.modeMuted) && !H,
         K = N(W.freq);
       t.fillStyle = U
@@ -1415,7 +1460,28 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
               : "rgba(86, 126, 168, 0.38)";
         t.fill();
       }
-      if (handleHover !== null && handleHover === W) __xenDrawGridHandleHover(t, V, U);
+      if (
+        isGridHandleDragging &&
+        W.stepIndex === __XenGridHandles.drag.step &&
+        W !== handleHover
+      ) {
+        t.save();
+        t.lineWidth = 1.4;
+        t.strokeStyle = U ? "rgba(255, 165, 165, 0.16)" : "rgba(155, 220, 255, 0.2)";
+        t.beginPath();
+        t.moveTo(0, V);
+        t.lineTo(vr, V);
+        t.stroke();
+        t.restore();
+      }
+      if (handleHover !== null && handleHover === W) {
+        __xenDrawGridHandleHover(
+          t,
+          V,
+          !!U,
+          isGridHandleDragging ? { dragging: true, width: vr } : undefined
+        );
+      }
     }
   }
   /* PSY-SNAP-02: the Keyboard keys held down, pink (the green line stays the mouse / Wave Starter tone) */

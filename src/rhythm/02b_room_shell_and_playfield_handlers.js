@@ -392,12 +392,47 @@ function __xenMainRootFromGridLine(/** @type {{ freq?: number } | null | undefin
 }
 /* ROOM5-02: thresholds of the Main Room grid handles (the blue triangles at the left edge) in ONE place, shared with Room V.
    Triangle zone = the first 30 px of a line, reach = 12 px around a line, drag = 1 offset unit per 25 px (up raises). */
-/* GRID-DRAG-SEL: the step whose triangle is being dragged (Live Room and Room V); while it is set, the selection highlight belongs to that triangle, not to the one nearest to the pointer */
+/* GRID-DRAG-SEL: the step and grabbed octave frequency whose triangle is being dragged (Live Room and Room V);
+   while set, the selection highlight stays anchored to that exact octave line instead of jumping to the lowest octave or chasing the pointer */
 const __XenGridHandles = Object.freeze({
   zone: 30,
   reach: 12,
   perPixel: 25,
-  drag: { step: /** @type {number | null} */ (null) },
+  drag: {
+    step: /** @type {number | null} */ (null),
+    freq: /** @type {number | null} */ (null)
+  },
+  beginDrag(/** @type {{ stepIndex: number, freq: number } | null | undefined} */ row) {
+    if (!row) return;
+    this.drag.step = row.stepIndex;
+    this.drag.freq = Number.isFinite(row.freq) && row.freq > 0 ? row.freq : null;
+  },
+  endDrag() {
+    this.drag.step = null;
+    this.drag.freq = null;
+  },
+  activeRow(/** @type {readonly import('../ts/live/playfield').GrabbableLine[]} */ rows) {
+    const step = this.drag.step;
+    if (step === null) return null;
+    const anchorFreq = this.drag.freq;
+    let best = /** @type {import('../ts/live/playfield').GrabbableLine | null} */ (null);
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (const row of rows) {
+      if (row.stepIndex !== step) continue;
+      if (anchorFreq === null || !(anchorFreq > 0) || !(row.freq > 0)) {
+        return row;
+      }
+      const dist = Math.abs(Math.log2(row.freq / anchorFreq));
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = row;
+      }
+    }
+    if (best && Number.isFinite(best.freq) && best.freq > 0) {
+      this.drag.freq = best.freq;
+    }
+    return best;
+  },
   hit(/** @type {readonly import('../ts/live/playfield').GrabbableLine[]} */ rows, /** @type {(hz: number) => number} */ yOf, /** @type {number} */ x, /** @type {number} */ y) {
     if (x < 0 || x >= 30) return null;
     let best = /** @type {{ freq: number, stepIndex: number } | null} */ (null),
@@ -457,6 +492,33 @@ function __xenRflPlayfieldEnter(/** @type {(inside: boolean) => void} */ set) {
  */
 function due(e) {
   const pointer = __resonancePointerMotionFor(e);
+  let clearGridWindowDrag = /** @type {(() => void) | null} */ (null);
+  const stopGridDrag = () => {
+    if (clearGridWindowDrag) {
+      const fn = clearGridWindowDrag;
+      clearGridWindowDrag = null;
+      fn();
+    }
+    e.activeGridDragStepRef.current = null;
+    __XenGridHandles.endDrag();
+    e.activeGridDragStartYRef.current = null;
+  };
+  const applyGridDragY = (/** @type {number} */ y) => {
+    if (e.activeGridDragStepRef.current === null || e.activeGridDragStartYRef.current === null)
+      return false;
+    if (!e.activeGridDragMovedRef.current && Math.abs(y - e.activeGridDragStartYRef.current) < 2)
+      return true;
+    e.activeGridDragMovedRef.current = !0;
+    e.setManualGridStepOffset(
+      e.activeGridDragStepRef.current,
+      __XenGridHandles.dragOffset(
+        e.activeGridDragBaseOffsetRef.current,
+        e.activeGridDragStartYRef.current,
+        y
+      )
+    );
+    return true;
+  };
   const syncBall = (/** @type {any} */ target, /** @type {number} */ lx, /** @type {number} */ ly) => {
     const fn = target?.__xenSyncGpuBall;
     if (!fn) return;
@@ -539,18 +601,8 @@ function due(e) {
           : "";
       if (t.currentTarget.style.cursor !== nextCursor) t.currentTarget.style.cursor = nextCursor;
       if (__XenBassGridPointer.move(r)) return;
+      if (applyGridDragY(r)) return;
       e.updateFocusCursor(n, r, "mouse");
-      if (e.activeGridDragStepRef.current !== null && e.activeGridDragStartYRef.current !== null) {
-        e.activeGridDragMovedRef.current = !0;
-        e.setManualGridStepOffset(
-          e.activeGridDragStepRef.current,
-          __XenGridHandles.dragOffset(
-            e.activeGridDragBaseOffsetRef.current,
-            e.activeGridDragStartYRef.current,
-            r
-          )
-        );
-      }
       syncBall(t.currentTarget, n, r);
       pointer.move(n, r);
     },
@@ -583,33 +635,45 @@ function due(e) {
         /** @type {HTMLElement | null} */ (document.activeElement)?.blur();
         return;
       }
-      e.updateFocusCursor(n, r, "mouse");
-      pointer.cancel();
-      e.nexusRefs.current.cursorX = n;
-      const cursorAtClick = { x: n, y: e.commitResonanceCursorY(r, { primeSource: "resonance" }) };
       if (n < 30) {
         const a = __XenGridHandles.hit(e.getVisibleGridLines(), e.yFromFreq, n, r);
         if (a) {
-          /* ROOM5-09: the same nearest-handle rule as the hover highlight and the right click */ ((e.activeGridDragStepRef.current =
-            a.stepIndex),
-            (__XenGridHandles.drag.step = a.stepIndex),
-            (e.activeGridDragStartYRef.current = r),
-            (e.activeGridDragBaseOffsetRef.current =
-              e.nexusParamsRef.current.manualGridStepOffsets[a.stepIndex] ?? 0),
-            (e.activeGridDragMovedRef.current = !1),
-            window.addEventListener(
-              "mouseup",
-              () => {
-                e.activeGridDragStepRef.current = null;
-                __XenGridHandles.drag.step = null;
-                e.activeGridDragStartYRef.current = null;
-              },
-              { once: !0 }
-            ));
+          /* ROOM5-09: the same nearest-handle rule as the hover highlight and the right click */
+          pointer.cancel();
+          stopGridDrag();
+          e.activeGridDragStepRef.current = a.stepIndex;
+          __XenGridHandles.beginDrag(a);
+          e.activeGridDragStartYRef.current = r;
+          e.activeGridDragBaseOffsetRef.current =
+            e.nexusParamsRef.current.manualGridStepOffsets[a.stepIndex] ?? 0;
+          e.activeGridDragMovedRef.current = !1;
+          const stageEl = t.currentTarget;
+          const onWinMove = (/** @type {MouseEvent} */ ev) => {
+            if (ev.target === stageEl) return;
+            const { y: wy } = j4(
+              { clientX: ev.clientX, clientY: ev.clientY, currentTarget: stageEl },
+              e.gameWidth,
+              e.gameHeight
+            );
+            applyGridDragY(wy);
+          };
+          const onWinUp = () => {
+            stopGridDrag();
+          };
+          window.addEventListener("mousemove", onWinMove);
+          window.addEventListener("mouseup", onWinUp, { once: !0 });
+          clearGridWindowDrag = () => {
+            window.removeEventListener("mousemove", onWinMove);
+            window.removeEventListener("mouseup", onWinUp);
+          };
           /** @type {HTMLElement | null} */ (document.activeElement)?.blur();
           return;
         }
       }
+      e.updateFocusCursor(n, r, "mouse");
+      pointer.cancel();
+      e.nexusRefs.current.cursorX = n;
+      const cursorAtClick = { x: n, y: e.commitResonanceCursorY(r, { primeSource: "resonance" }) };
       if (e.audioCtx?.state === "running") {
         __xenPsyLabKeyCtx.pointer = true;
         try {
@@ -642,12 +706,12 @@ function due(e) {
         return;
       }
       if (__XenBassGridPointer.finish()) return;
-      e.activeGridDragStepRef.current !== null &&
-        (e.activeGridDragMovedRef.current ||
-          e.toggleManualGridStepMute(e.activeGridDragStepRef.current),
-        (e.activeGridDragStepRef.current = null),
-        (__XenGridHandles.drag.step = null),
-        (e.activeGridDragStartYRef.current = null));
+      if (e.activeGridDragStepRef.current !== null) {
+        const step = e.activeGridDragStepRef.current;
+        const moved = e.activeGridDragMovedRef.current;
+        stopGridDrag();
+        if (!moved) e.toggleManualGridStepMute(step);
+      }
     },
     onCanvasMouseLeave: (/** @type {Xen.FieldInput} */ t) => {
       t.currentTarget.style.cursor = "";
@@ -655,11 +719,12 @@ function due(e) {
         pointer.cancel();
         return;
       }
+      if (e.activeGridDragStepRef.current !== null) {
+        pointer.cancel();
+        return;
+      }
       pointer.flush();
-      (__xenRflPlayfieldLeave(e.setPlayfieldCursorInside),
-        (e.activeGridDragStepRef.current = null),
-        (__XenGridHandles.drag.step = null),
-        (e.activeGridDragStartYRef.current = null));
+      __xenRflPlayfieldLeave(e.setPlayfieldCursorInside);
     }
   };
 }
