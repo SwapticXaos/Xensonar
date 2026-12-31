@@ -172,77 +172,25 @@ function __f351ClearBassDraft() {
 }
 const __f350RhythmStorageKey = "xensonar:main:drum-bass-memory:v1";
 function __f350IsRhythmKey(key) {
-  return /^(?:drum|bass)/.test(key) || key === "grooveSwing" || key === "quantizeBpm";
+  return __XenTs_workspaceAndTransport.isRhythmStorageKey(key);
 }
 function __f350RhythmSnapshot(params) {
-  const out = {};
-  for (const key in params || {}) {
-    if (!Object.hasOwn(params, key) || !__f350IsRhythmKey(key)) continue;
-    const value = params[key];
-    if (value === undefined) continue;
-    if (value !== null && typeof value === "number" && !Number.isFinite(value)) continue;
-    if (
-      ["string", "number", "boolean"].includes(typeof value) ||
-      (value && typeof value === "object")
-    )
-      out[key] = value;
-  }
-  return out;
+  return __XenTs_workspaceAndTransport.extractRhythmSnapshot(params);
 }
 function __f350RestoreRhythm(defaults) {
   if (typeof window === "undefined") return defaults;
+  let raw = null;
   try {
-    const raw = window.localStorage.getItem(__f350RhythmStorageKey);
-    if (!raw || raw.length > 131072) return defaults;
-    const data = JSON.parse(raw);
-    if (
-      data?.version !== 1 ||
-      !data.params ||
-      typeof data.params !== "object" ||
-      Array.isArray(data.params)
-    )
-      return defaults;
-    const patch = {};
-    for (const [key, value] of Object.entries(data.params)) {
-      if (!__f350IsRhythmKey(key) || !Object.hasOwn(defaults, key)) continue;
-      const original = defaults[key];
-      if (
-        typeof value !== typeof original ||
-        (typeof value === "number" && !Number.isFinite(value))
-      )
-        continue;
-      if (value && typeof value === "object") {
-        if (
-          (!Array.isArray(value) && Array.isArray(original)) ||
-          (Array.isArray(value) && !Array.isArray(original))
-        )
-          continue;
-        // Convert through JSON to ensure an owned plain structure, never prototypes.
-        const clean = JSON.parse(
-          JSON.stringify(value, (k, v) =>
-            ["__proto__", "constructor", "prototype"].includes(k) ? undefined : v
-          )
-        );
-        if (JSON.stringify(clean).length > 32768) continue;
-        patch[key] = clean;
-      } else if (
-        (typeof value === "string" && value.length <= 512) ||
-        typeof value === "number" ||
-        typeof value === "boolean"
-      )
-        patch[key] = value;
-    }
-    if (
-      patch.bassClipId === __f351BassScratchId &&
-      (!__f351BassDraft || __f351BassDraft.clip?.id !== __f351BassScratchId)
-    ) {
-      patch.bassPatternMode = "preset";
-      patch.bassClipId = "";
-    }
-    return { ...defaults, ...patch };
+    raw = window.localStorage.getItem(__f350RhythmStorageKey);
   } catch {
     return defaults;
   }
+  return __XenTs_workspaceAndTransport.sanitizeRestoredRhythmPatch({
+    rawJson: raw,
+    defaults,
+    bassScratchId: __f351BassScratchId,
+    hasValidBassScratchDraft: !!(__f351BassDraft && __f351BassDraft.clip?.id === __f351BassScratchId)
+  });
 }
 function __f350PersistRhythmNow(params) {
   if (__f351PreviewActive) return;
@@ -396,76 +344,68 @@ const tR = "xensonar-root-follow-loop-ui-v1",
       rootFollowUiStorageKey: tR
     };
   },
-  ax = { ripples: 32, sectorPulses: 18 },
-  j9 = ({ waveRadius: e, baseWaveMaxRadius: t, clampValue: n }) => t * n(e ?? 1, 0.35, 2.2),
+  ax = __XenTs_workspaceAndTransport.WAVE_QUEUE_CAPS,
+  j9 = ({ waveRadius, baseWaveMaxRadius, clampValue }) =>
+    __XenTs_workspaceAndTransport.computeWaveMaxRadius(waveRadius, baseWaveMaxRadius, clampValue),
   H9 = (/** @type {{ refs: Xen.LiveGraph; [detail: string]: any }} */ {
-    refs: e,
-    waveRadius: t,
-    waveDecay: n,
-    baseWaveMaxRadius: r,
-    clampValue: a,
-    direction: o,
-    cursorAtEvent: h
+    refs,
+    waveRadius,
+    waveDecay,
+    baseWaveMaxRadius,
+    clampValue,
+    direction,
+    cursorAtEvent
   }) => {
-    const x = h?.x ?? e.cursorX,
-      y = h?.y ?? e.cursorY;
-    if (e.ripples.length >= ax.ripples)
-      return { cursorX: x, cursorY: y, isSector: !1, direction: o };
-    const i = clockMs(),
-      s = {
+    const x = cursorAtEvent?.x ?? refs.cursorX;
+    const y = cursorAtEvent?.y ?? refs.cursorY;
+    if (refs.ripples.length >= ax.ripples) {
+      return { cursorX: x, cursorY: y, isSector: false, direction };
+    }
+    const maxRadius = j9({ waveRadius, baseWaveMaxRadius, clampValue });
+    refs.ripples.push(
+      __XenTs_workspaceAndTransport.createLiveWaveRecord(
         x,
         y,
-        radius: 0,
-        life: 1,
-        maxRadius: j9({ waveRadius: t, baseWaveMaxRadius: r, clampValue: a }),
-        decay: n ?? "linear",
-        direction: o,
-        hitAgents: [],
-        launchedAtMs: i,
-        timeLocked: !0,
-        displayRadius: 0,
-        displayPrevRadius: 0
-      };
-    return (e.ripples.push(s), { cursorX: x, cursorY: y, isSector: !1, direction: o });
+        maxRadius,
+        waveDecay,
+        direction,
+        clockMs()
+      )
+    );
+    return { cursorX: x, cursorY: y, isSector: false, direction };
   },
   X2e = (/** @type {{ refs: Xen.LiveGraph; [detail: string]: any }} */ {
-    refs: e,
-    waveRadius: t,
-    waveDecay: n,
-    baseWaveMaxRadius: r,
-    clampValue: a,
-    direction: o,
-    maxSectorPulses: i = ax.sectorPulses
+    refs,
+    waveRadius,
+    waveDecay,
+    baseWaveMaxRadius,
+    clampValue,
+    direction,
+    maxSectorPulses = ax.sectorPulses
   }) => {
-    const s = Number.isNaN(i)
-      ? ax.sectorPulses
-      : Math.max(0, Math.min(ax.sectorPulses, Math.floor(i)));
-    if (e.sectorPulses.length >= s)
-      return { cursorX: e.cursorX, cursorY: e.cursorY, isSector: !0, direction: o, capped: !0 };
-    const l = clockMs(),
-      c = {
-        x: e.cursorX,
-        y: e.cursorY,
-        radius: 0,
-        life: 1,
-        maxRadius: j9({ waveRadius: t, baseWaveMaxRadius: r, clampValue: a }),
-        decay: n ?? "linear",
-        direction: o,
-        hitAgents: [],
-        launchedAtMs: l,
-        timeLocked: !0,
-        displayRadius: 0,
-        displayPrevRadius: 0
-      };
-    return (
-      e.sectorPulses.push(c),
-      { cursorX: e.cursorX, cursorY: e.cursorY, isSector: !0, direction: o, capped: !1 }
+    const cap = __XenTs_workspaceAndTransport.resolveSectorPulseCap(maxSectorPulses);
+    if (refs.sectorPulses.length >= cap) {
+      return { cursorX: refs.cursorX, cursorY: refs.cursorY, isSector: true, direction, capped: true };
+    }
+    const maxRadius = j9({ waveRadius, baseWaveMaxRadius, clampValue });
+    refs.sectorPulses.push(
+      __XenTs_workspaceAndTransport.createLiveWaveRecord(
+        refs.cursorX,
+        refs.cursorY,
+        maxRadius,
+        waveDecay,
+        direction,
+        clockMs()
+      )
     );
+    return { cursorX: refs.cursorX, cursorY: refs.cursorY, isSector: true, direction, capped: false };
   },
-  V9 = (e, t) => (
-    e.markWaveLaunch(),
-    e.playWaveStartSound(e.freqFromY(t.cursorY), t.isSector, { waveLaunchX: t.cursorX }),
-    t
+  V9 = (stage, launch) => (
+    stage.markWaveLaunch(),
+    stage.playWaveStartSound(stage.freqFromY(launch.cursorY), launch.isSector, {
+      waveLaunchX: launch.cursorX
+    }),
+    launch
   );
 function Y2e(e, t, cursorAtEvent) {
   if (!e.nexusActive) return null;
@@ -493,27 +433,18 @@ function J2e(e, t) {
   if (n.capped) return n;
   return V9(e, n);
 }
-const Z2e = { CUT_UPLOAD: "cut-upload" },
-  eke = { MATERIAL_INTAKE_GATEWAY: "material-intake-gateway" },
+const Z2e = { CUT_UPLOAD: __XenTs_workspaceAndTransport.CUT_UPLOAD_ORIGIN },
+  eke = { MATERIAL_INTAKE_GATEWAY: __XenTs_workspaceAndTransport.MATERIAL_INTAKE_GATEWAY_TARGET },
   FL = Z2e.CUT_UPLOAD,
   wp = eke.MATERIAL_INTAKE_GATEWAY;
-function tke(e, t = Date.now()) {
-  return { reason: FL, target: wp, token: `cut-upload:${e}`, createdAt: t };
+function tke(sequence, createdAt = Date.now()) {
+  return __XenTs_workspaceAndTransport.createCutUploadScrollIntent(sequence, createdAt);
 }
-function nke(e) {
-  if (!e || typeof e != "object") return !1;
-  const t = e;
-  return (
-    t.reason === FL &&
-    t.target === wp &&
-    typeof t.token == "string" &&
-    t.token.length > 0 &&
-    typeof t.createdAt == "number" &&
-    Number.isFinite(t.createdAt)
-  );
+function nke(intent) {
+  return __XenTs_workspaceAndTransport.isCutUploadScrollIntent(intent);
 }
-function dy(e) {
-  return nke(e);
+function dy(intent) {
+  return __XenTs_workspaceAndTransport.isCutUploadScrollIntent(intent);
 }
 function rke({
   spectralForgeCutUploadRafIdsRef: e,
@@ -645,35 +576,46 @@ function ake() {
     setTransientRuntimeMonitor: V
   };
 }
-function rS(e, t) {
-  const n = Ka(e);
-  return n.some((r) => r.value === t) ? t : (n[0]?.value ?? "chromatic");
+function rS(system, requestedMode) {
+  return __XenTs_workspaceAndTransport.resolveSupportedMode(Ka(system), requestedMode);
 }
-function ike(e, t) {
-  const n = lw(e),
-    r = rS(e, t),
-    a = MF(e, r),
-    o = n.map(() => 1);
+function ike(particleSystem, requestedMode) {
+  const nodes = lw(particleSystem),
+    resolvedMode = rS(particleSystem, requestedMode),
+    nextEnabled = MF(particleSystem, resolvedMode),
+    nextVolumes = nodes.map(() => 1);
   return {
-    nodes: n,
-    resolvedMode: r,
-    nextEnabled: a,
-    nextVolumes: o,
-    nexusPatch: { particleSystem: e, churchMode: r, agentEnabled: a, agentVolumes: o }
+    nodes,
+    resolvedMode,
+    nextEnabled,
+    nextVolumes,
+    nexusPatch: {
+      particleSystem,
+      churchMode: resolvedMode,
+      agentEnabled: nextEnabled,
+      agentVolumes: nextVolumes
+    }
   };
 }
-function ske(e, t) {
-  const n = rS(e, t),
-    r = Au(n, e);
-  return { resolvedMode: n, nextEnabled: r, nexusPatch: { churchMode: n, agentEnabled: r } };
+function ske(particleSystem, requestedMode) {
+  const resolvedMode = rS(particleSystem, requestedMode),
+    nextEnabled = Au(resolvedMode, particleSystem);
+  return {
+    resolvedMode,
+    nextEnabled,
+    nexusPatch: { churchMode: resolvedMode, agentEnabled: nextEnabled }
+  };
 }
-function lke(e, t) {
-  const n = rS(e, t),
-    r = Au(n, e),
-    a = Zd(e),
-    o = [];
-  for (let i = 0; i < a; i += 1) r[i] || o.push(i);
-  return { resolvedMode: n, nextMutes: o, nexusPatch: { gridMode: n, manualGridMutedSteps: o } };
+function lke(gridTuning, requestedMode) {
+  const resolvedMode = rS(gridTuning, requestedMode),
+    enabledFlags = Au(resolvedMode, gridTuning),
+    stepCount = Zd(gridTuning),
+    nextMutes = __XenTs_workspaceAndTransport.buildGridModeMuteIndices(enabledFlags, stepCount);
+  return {
+    resolvedMode,
+    nextMutes,
+    nexusPatch: { gridMode: resolvedMode, manualGridMutedSteps: nextMutes }
+  };
 }
 function gke() {
   const [activeOvertoneMixer, setActiveOvertoneMixer] = P.useState("drone");
@@ -1460,518 +1402,562 @@ const nPe = (e) => ({
       return ((n = requestAnimationFrame(r)), () => cancelAnimationFrame(n));
     }, [e.resonanceInputActive, e.myzelEnabled, e.bassRootMode, e.audioCtx, e.nexusActive]);
   };
-function iPe(/** @type {Xen.KeyInput} */ e) {
-  return e.code === "Backquote" && !e.ctrlKey && !e.metaKey && !e.altKey;
+function iPe(/** @type {Xen.KeyInput} */ event) {
+  return __XenTs_workspaceAndTransport.isBackquoteHotkeyModeToggle(event);
 }
-function sPe(e) {
-  const {
-    key: t,
-    hotkeyMode: n,
-    recentLoopHotkeyEntries: r,
-    selectLoopDirect: a,
-    toggleLoopDirect: o,
-    browseLoopWithUmlaut: i
-  } = e;
-  if (n !== "material" && n !== "root-follow") return !1;
-  const s = kT.indexOf(t);
-  return s !== -1 && s < r.length
-    ? (a(r[s].id, "hotkey"), !0)
-    : t === "#" || t === "'"
-      ? (o(), !0)
-      : t === "ö" || t === "ä"
-        ? (i(t), !0)
-        : !1;
+function sPe({
+  key,
+  hotkeyMode,
+  recentLoopHotkeyEntries,
+  selectLoopDirect,
+  toggleLoopDirect,
+  browseLoopWithUmlaut
+}) {
+  if (hotkeyMode !== "material" && hotkeyMode !== "root-follow") return false;
+  const directIdx = kT.indexOf(key);
+  if (directIdx !== -1 && directIdx < recentLoopHotkeyEntries.length) {
+    selectLoopDirect(recentLoopHotkeyEntries[directIdx].id, "hotkey");
+    return true;
+  }
+  if (key === "#" || key === "'") {
+    toggleLoopDirect();
+    return true;
+  }
+  if (key === "ö" || key === "ä") {
+    browseLoopWithUmlaut(key);
+    return true;
+  }
+  return false;
 }
-function lPe(e) {
-  return e.resonanceHotkeyMode;
+function lPe(params) {
+  return params.resonanceHotkeyMode;
 }
-function cPe(/** @type {Xen.Props<'updateNParams'>} */ e) {
-  const { event: t, currentMode: n, updateNParams: r, preventDefault: a } = e;
-  return iPe(t)
-    ? (__xenStarterNativeCancel("material"),
-      __xenStarterNativeCancel("rootFollow"),
-      r({ resonanceHotkeyMode: n === "root-follow" ? "material" : "root-follow" }),
-      a(),
-      !0)
-    : !1;
+function cPe(/** @type {Xen.Props<'updateNParams'>} */ { event, currentMode, updateNParams, preventDefault }) {
+  if (!iPe(event)) return false;
+  __xenStarterNativeCancel("material");
+  __xenStarterNativeCancel("rootFollow");
+  updateNParams({
+    resonanceHotkeyMode: currentMode === "root-follow" ? "material" : "root-follow"
+  });
+  preventDefault();
+  return true;
 }
-function uPe(e) {
-  const {
-      key: t,
-      currentMode: n,
-      recentLoopHotkeyEntries: r,
-      recentRootFollowHotkeyEntries: a,
-      selectMaterialLoopDirect: o,
-      selectRootFollowLoopDirect: i,
-      toggleMaterialLoopDirect: s,
-      toggleRootFollowLoopDirect: l,
-      browseMaterialLoopWithUmlaut: c,
-      browseRootFollowLoopWithUmlaut: d,
-      preventDefault: p
-    } = e,
-    f = n === "root-follow";
-  const scope = f ? "rootFollow" : "material",
-    directIndex = kT.indexOf(t);
+function uPe({
+  key,
+  currentMode,
+  recentLoopHotkeyEntries,
+  recentRootFollowHotkeyEntries,
+  selectMaterialLoopDirect,
+  selectRootFollowLoopDirect,
+  toggleMaterialLoopDirect,
+  toggleRootFollowLoopDirect,
+  browseMaterialLoopWithUmlaut,
+  browseRootFollowLoopWithUmlaut,
+  preventDefault
+}) {
+  const isRootFollow = currentMode === "root-follow";
+  const scope = isRootFollow ? "rootFollow" : "material";
+  const directIndex = kT.indexOf(key);
   if (
-    (n === "material" || n === "root-follow") &&
+    (currentMode === "material" || currentMode === "root-follow") &&
     directIndex >= 0 &&
     __xenStarterNativePending(scope)
   ) {
     __xenStarterNativeRun(scope, (entries) => {
       const row = entries[directIndex];
       if (!row) return;
-      if (f) i(row.id);
-      else o(row.id, "hotkey");
+      if (isRootFollow) selectRootFollowLoopDirect(row.id);
+      else selectMaterialLoopDirect(row.id, "hotkey");
       if (typeof __XenQuick !== "undefined") __XenQuick.pulseEntry(scope, row.id);
     });
-    p();
+    preventDefault();
     return true;
   }
-  return sPe({
-    key: t,
-    hotkeyMode: n,
-    recentLoopHotkeyEntries: f ? a : r,
-    selectLoopDirect: (g) => {
-      if (f) i(g);
-      else o(g, "hotkey");
-      if (typeof __XenQuick !== "undefined")
-        __XenQuick.pulseEntry(f ? "rootFollow" : "material", g);
+  const handled = sPe({
+    key,
+    hotkeyMode: currentMode,
+    recentLoopHotkeyEntries: isRootFollow ? recentRootFollowHotkeyEntries : recentLoopHotkeyEntries,
+    selectLoopDirect: (id) => {
+      if (isRootFollow) selectRootFollowLoopDirect(id);
+      else selectMaterialLoopDirect(id, "hotkey");
+      if (typeof __XenQuick !== "undefined") __XenQuick.pulseEntry(scope, id);
     },
-    toggleLoopDirect: f ? l : s,
-    browseLoopWithUmlaut: f ? d : c
-  })
-    ? (p(), !0)
-    : !1;
+    toggleLoopDirect: isRootFollow ? toggleRootFollowLoopDirect : toggleMaterialLoopDirect,
+    browseLoopWithUmlaut: isRootFollow
+      ? browseRootFollowLoopWithUmlaut
+      : browseMaterialLoopWithUmlaut
+  });
+  if (!handled) return false;
+  preventDefault();
+  return true;
 }
 let __xenLastDirectedPulseRepeatMs = -Infinity;
 const __XEN_DIRECTED_PULSE_REPEAT_MIN_MS = 95;
-function dPe(e) {
-  const {
-    event: t,
-    key: n,
-    runWithAudio: r,
-    triggerDirectedPulse: a,
-    previewKeyboardWindowShift: o
-  } = e;
-  if (Yz(n)) {
-    const i = uJ(n);
-    if (!i) return !0;
+function dPe({
+  event,
+  key,
+  runWithAudio,
+  triggerDirectedPulse,
+  previewKeyboardWindowShift
+}) {
+  if (Yz(key)) {
+    const direction = uJ(key);
+    if (!direction) return true;
     const nowMs = performance.now();
-    if (t?.repeat && nowMs - __xenLastDirectedPulseRepeatMs < __XEN_DIRECTED_PULSE_REPEAT_MIN_MS) {
-      return !0;
+    if (event?.repeat && nowMs - __xenLastDirectedPulseRepeatMs < __XEN_DIRECTED_PULSE_REPEAT_MIN_MS) {
+      return true;
     }
     __xenLastDirectedPulseRepeatMs = nowMs;
-    return (r(() => a(i)), !0);
+    runWithAudio(() => triggerDirectedPulse(direction));
+    return true;
   }
-  {
-    const i = __xenWindowShiftDir(t);
-    if (i !== null) {
-      /* KBD-WINDOW-03: moving the window is state, not sound: it is applied at once (even while audio is not ready or cannot start, e.g. a suspended / refused AudioContext); only the preview tone waits for audio. */ try {
-        o(i, !0);
-      } catch {}
-      return (r(() => o(0)), !0);
-    }
+  const shiftDir = __xenWindowShiftDir(event);
+  if (shiftDir !== null) {
+    /* KBD-WINDOW-03: moving the window is state, not sound: it is applied at once (even while audio is not ready or cannot start, e.g. a suspended / refused AudioContext); only the preview tone waits for audio. */
+    try {
+      previewKeyboardWindowShift(shiftDir, true);
+    } catch {}
+    runWithAudio(() => previewKeyboardWindowShift(0));
+    return true;
   }
-  return !1;
+  return false;
 }
-function mPe(/** @type {Xen.Props<'updateNParams'>} */ e) {
-  const {
-      event: t,
-      key: n,
-      params: r,
-      exportedDrumConfigs: a,
-      updateNParams: o,
-      toggleNexusAgent: i,
-      runWithAudio: s,
-      preventDefault: l
-    } = e,
-    c = Eoe(t);
-  if (c !== null) {
-    const p = Ace({
+function mPe(/** @type {Xen.Props<'updateNParams'>} */ {
+  event,
+  key,
+  params,
+  exportedDrumConfigs,
+  updateNParams,
+  toggleNexusAgent,
+  runWithAudio,
+  preventDefault
+}) {
+  const drumStepDir = Eoe(event);
+  if (drumStepDir !== null) {
+    const patch = Ace({
       drumPatterns: sw,
-      exportedDrumConfigs: a,
-      drumConfigMode: r.drumConfigMode,
-      drumPattern: r.drumPattern,
-      drumConfigId: r.drumConfigId,
-      direction: c
+      exportedDrumConfigs,
+      drumConfigMode: params.drumConfigMode,
+      drumPattern: params.drumPattern,
+      drumConfigId: params.drumConfigId,
+      direction: drumStepDir
     });
-    return (p && o(p), l(), !0);
+    if (patch) updateNParams(patch);
+    preventDefault();
+    return true;
   }
-  const d = ej.indexOf(n);
-  return r.resonanceHotkeyMode === "particle-classic" && d !== -1 && d < r.agentEnabled.length
-    ? (l(),
-      s(() => i(d, { pingOnEnable: !0 }), { agentIndex: d, command: "nexus-agent-toggle" }),
-      !0)
-    : !1;
+  const agentIndex = ej.indexOf(key);
+  if (params.resonanceHotkeyMode === "particle-classic" && agentIndex !== -1 && agentIndex < params.agentEnabled.length) {
+    preventDefault();
+    runWithAudio(() => toggleNexusAgent(agentIndex, { pingOnEnable: true }), {
+      agentIndex,
+      command: "nexus-agent-toggle"
+    });
+    return true;
+  }
+  return false;
 }
-function pPe(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ e) {
-  const {
-    event: t,
-    params: n,
-    runWithAudio: r,
-    changeGridTuning: a,
-    setGridMode: o,
-    resetKeyboardWindow: i
-  } = e;
-  if (pJ(t.key))
-    return (
-      r(() => {
-        a(C5(n.gridTuning, -1));
-      }),
-      !0
-    );
-  if (hJ(t.key))
-    return (
-      r(() => {
-        a(C5(n.gridTuning, 1));
-      }),
-      !0
-    );
-  if (!fJ(t)) return !1;
-  /* GRID-MODES-01: the user's cycle order; a mode outside it steps to the first / last slot */ const s =
-      typeof __xenModeStore !== "undefined"
-        ? __xenModeStore.cycleList(Ka(n.gridTuning))
-        : Ka(n.gridTuning),
-    l = s.findIndex((c) => c.value === n.gridMode);
-  return (
-    s.length > 0 &&
-      r(() => {
-        const c = gJ(t),
-          d = l === -1 ? (c > 0 ? 0 : s.length - 1) : (l + c + s.length) % s.length,
-          p = s[d].value;
-        (o(p), i());
-      }),
-    !0
+function pPe(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ {
+  event,
+  params,
+  runWithAudio,
+  changeGridTuning,
+  setGridMode,
+  resetKeyboardWindow
+}) {
+  if (pJ(event.key)) {
+    runWithAudio(() => {
+      changeGridTuning(C5(params.gridTuning, -1));
+    });
+    return true;
+  }
+  if (hJ(event.key)) {
+    runWithAudio(() => {
+      changeGridTuning(C5(params.gridTuning, 1));
+    });
+    return true;
+  }
+  if (!fJ(event)) return false;
+  /* GRID-MODES-01: the user's cycle order; a mode outside it steps to the first / last slot */
+  const modes =
+    typeof __xenModeStore !== "undefined"
+      ? __xenModeStore.cycleList(Ka(params.gridTuning))
+      : Ka(params.gridTuning);
+  const currentIdx = modes.findIndex((mode) => mode.value === params.gridMode);
+  if (modes.length > 0) {
+    runWithAudio(() => {
+      const dir = gJ(event);
+      const nextIdx =
+        currentIdx === -1
+          ? dir > 0
+            ? 0
+            : modes.length - 1
+          : (currentIdx + dir + modes.length) % modes.length;
+      setGridMode(modes[nextIdx].value);
+      resetKeyboardWindow();
+    });
+  }
+  return true;
+}
+function hPe(system, currentMode, delta) {
+  return __XenTs_workspaceAndTransport.cycleModeValue(Ka(system), currentMode, delta);
+}
+function fPe(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ {
+  event,
+  params,
+  setChurchMode,
+  cycleParticleSystem,
+  preventDefault
+}) {
+  const key = event.key;
+  if (key === "m" || key === "n") {
+    const nextMode = hPe(params.particleSystem, params.churchMode, key === "n" ? 1 : -1);
+    if (nextMode) setChurchMode(nextMode);
+    preventDefault();
+    return true;
+  }
+  if (key === "-" || key === "_") {
+    cycleParticleSystem(key === "_" ? -1 : 1);
+    preventDefault();
+    return true;
+  }
+  return false;
+}
+function gPe({ params, pitchIdx, keyboardWindowOffset }) {
+  const liveGrid = __xenLiveGridParams(params);
+  const targetHz = wF(
+    liveGrid.gridBase,
+    liveGrid.gridTuning,
+    keyboardWindowOffset,
+    pitchIdx,
+    liveGrid.manualGridMutedSteps,
+    liveGrid.manualGridStepOffsets
   );
+  return targetHz === null || !Number.isFinite(targetHz) || targetHz <= 0
+    ? { kind: "muted-keyboard-wsb-position", pitchIdx }
+    : { kind: "keyboard-wsb-position", pitchIdx, targetHz, targetY: Zs(targetHz) };
 }
-function hPe(e, t, n) {
-  const r = Ka(e),
-    a = r.findIndex((i) => i.value === t);
-  if (a === -1) return null;
-  const o = (a + n + r.length) % r.length;
-  return r[o]?.value ?? null;
-}
-function fPe(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ e) {
-  const { event: t, params: n, setChurchMode: r, cycleParticleSystem: a, preventDefault: o } = e,
-    i = t.key;
-  if (i === "m" || i === "n") {
-    const s = hPe(n.particleSystem, n.churchMode, i === "n" ? 1 : -1);
-    return (s && r(s), o(), !0);
+function bPe(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ {
+  event,
+  keyboardMirrorActive,
+  keyboardWindowOffset,
+  params,
+  pitchLaneState,
+  nowMs,
+  rootFollowLoopActive,
+  preventDefault,
+  ensureKeyboardPitchAudioReadyOnce,
+  recordAdaptiveAction,
+  commitCursorY,
+  shouldEmitKeyboardHoldWavePreview,
+  resolveKeyboardWaveStarterSoundPreset,
+  resolveKeyboardHoldResidentSession,
+  resolveKeyboardInitialNodalHoldOptions
+}) {
+  const rawIndex = Number.isInteger(event.__xenHwPos)
+    ? event.__xenHwPos /* HWKB-01: a hardware key already is a position of the Keyboard window */
+    : params.resonanceHotkeyMode === "keyboard-extension"
+      ? (() => {
+          const third = __xenThirdKeyboardRowIndex(event);
+          return third < 0 ? AJ(event, HJ, VJ) : iw.length + third;
+        })()
+      : AJ(event, HJ, VJ);
+  if (rawIndex < 0) return false;
+  preventDefault();
+  const pitchIdx = keyboardMirrorActive
+    ? yJ(
+        rawIndex,
+        params.resonanceHotkeyMode === "keyboard-extension" ? iw.length + 12 : iw.length
+      )
+    : rawIndex;
+  if (Number.isInteger(event.__xenHwPos) && Math.round(keyboardWindowOffset) + pitchIdx < 0) {
+    __XenHwKeyboard.rangeMiss(event.__xenHwPos);
+    return true;
   }
-  return i === "-" || i === "_" ? (a(i === "_" ? -1 : 1), o(), !0) : !1;
-}
-function gPe({ params: e, pitchIdx: t, keyboardWindowOffset: n }) {
-  e = __xenLiveGridParams(e);
-  const r = wF(e.gridBase, e.gridTuning, n, t, e.manualGridMutedSteps, e.manualGridStepOffsets);
-  return r === null || !Number.isFinite(r) || r <= 0
-    ? { kind: "muted-keyboard-wsb-position", pitchIdx: t }
-    : { kind: "keyboard-wsb-position", pitchIdx: t, targetHz: r, targetY: Zs(r) };
-}
-function bPe(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ e) {
-  const {
-      event: t,
-      keyboardMirrorActive: n,
-      keyboardWindowOffset: r,
-      params: a,
-      pitchLaneState: o,
-      nowMs: i,
-      rootFollowLoopActive: s,
-      preventDefault: l,
-      ensureKeyboardPitchAudioReadyOnce: c,
-      recordAdaptiveAction: d,
-      commitCursorY: p,
-      shouldEmitKeyboardHoldWavePreview: f,
-      resolveKeyboardWaveStarterSoundPreset: b,
-      resolveKeyboardHoldResidentSession: z,
-      resolveKeyboardInitialNodalHoldOptions: Z
-    } = e,
-    g = Number.isInteger(t.__xenHwPos)
-      ? t.__xenHwPos /* HWKB-01: a hardware key already is a position of the Keyboard window */
-      : a.resonanceHotkeyMode === "keyboard-extension"
-        ? (() => {
-            const third = __xenThirdKeyboardRowIndex(t);
-            return third < 0 ? AJ(t, HJ, VJ) : iw.length + third;
-          })()
-        : AJ(t, HJ, VJ);
-  if (g < 0) return !1;
-  l();
-  const y = n
-    ? yJ(g, a.resonanceHotkeyMode === "keyboard-extension" ? iw.length + 12 : iw.length)
-    : g;
-  if (Number.isInteger(t.__xenHwPos) && Math.round(r) + y < 0)
-    return (__XenHwKeyboard.rangeMiss(t.__xenHwPos), !0);
-  /* HWKB-01: above the top of the Grid there is no note: say so, never play another one */ if (
-    gPe({ params: a, pitchIdx: y, keyboardWindowOffset: r }).kind === "muted-keyboard-wsb-position"
-  )
-    return !0;
+  /* HWKB-01: above the top of the Grid there is no note: say so, never play another one */
+  if (gPe({ params, pitchIdx, keyboardWindowOffset }).kind === "muted-keyboard-wsb-position") {
+    return true;
+  }
   // P7.4: OS key-repeat of the SAME held note is not a new root gesture.
   // Do not steal the latest pending pointer update from mouse navigation.
-  const A = i1e({
-    state: o,
-    params: a,
-    pitchIdx: y,
-    keyboardWindowOffset: r,
-    nowMs: i,
-    isRepeat: t.repeat
+  const pitchTarget = i1e({
+    state: pitchLaneState,
+    params,
+    pitchIdx,
+    keyboardWindowOffset,
+    nowMs,
+    isRepeat: event.repeat
   });
-  if (A.kind === "muted-pitch") return !0;
-  if (t.repeat && o.lastPitchIdx === y)
-    return (
-      d("keyboard-input-hold-repeat-coalesced"),
-      p(A.targetY, {
-        keyboardHoldRepeat: true,
-        keyboardFoundationGesture: true,
-        previewWave: !1,
-        syncHud: !1,
-        syncRootFollowInput: !1
-      }),
-      !0
-    );
-  if (A.kind === "continuous-gliss-target" && t.repeat)
-    return (
-      d("keyboard-input-gliss-coalesced"),
-      d("keyboard-input-wave-preview-suppressed"),
-      p(A.targetY, {
-        keyboardFoundationGesture: true,
-        previewWave: !1,
-        syncHud: !0,
-        syncRootFollowInput: s
-      }),
-      !0
-    );
-  __xenHeldKeys.press(t.code, A.targetHz);
-  const M = c(),
-    v = f?.(t, { targetY: A.targetY, targetHz: A.targetHz }) ?? !0;
-  v || d("keyboard-input-hold-repeat-coalesced");
-  const w = M && v && !t.repeat,
-    preset = b?.(),
-    thunder = w && __xenThunderLane(a, "klaviatur"),
-    hpp = thunder ? __XenHoldPlanRuntime.forHz(a, A.targetHz) : null;
-  return (
-    w || d("keyboard-input-wave-preview-suppressed"),
-    p(A.targetY, {
+  if (pitchTarget.kind === "muted-pitch") return true;
+  if (event.repeat && pitchLaneState.lastPitchIdx === pitchIdx) {
+    recordAdaptiveAction("keyboard-input-hold-repeat-coalesced");
+    commitCursorY(pitchTarget.targetY, {
+      keyboardHoldRepeat: true,
       keyboardFoundationGesture: true,
-      previewWave: w,
-      syncHud: !0,
-      syncRootFollowInput: s,
-      waveStarterOptions: {
-        requestedAtMs: (() => {
-          const _n = performance.now(),
-            _ts = Number(t.timeStamp);
-          return Number.isFinite(_ts) && Math.abs(_n - _ts) <= 20 ? _ts : _n;
-        })(),
-        keyboardGestureSource: "keyboard-direct",
-        holdSlotGain: thunder ? __xenHoldSlotGain(hpp ? hpp.volumes : a.keyboardHoldSlotVolumes, 0) : 1,
-        touchGain: __XenHwKeyboard.gainFor(
-          t.code
-        ) /* HWKB-02: touch of a hardware key (1 for computer keys) */,
-        touchBright: __XenHwKeyboard.brightFor?.(t.code) ?? 1 /* TOUCH-01 */,
-        keyboardExactPitchHz:
-          thunder && !String(preset || "").startsWith("nodal:")
-            ? hpp
-              ? __xenHoldPitchStateHz(A.targetHz, hpp.pitchState, 0)
-              : __xenHoldPitchHz(A.targetHz, a.keyboardHoldPitchCents, 0)
-            : A.targetHz,
-        holdSession: z?.(t),
-        ...Z?.(t),
-        ...(b
-          ? {
-              waveStarterPresetOverride: preset,
-              entrophonWaveActive:
-                preset === "entrophon" ||
-                (typeof preset === "string" && preset.startsWith("entrophon:"))
-            }
-          : {})
-      }
-    }),
-    !0
-  );
-}
-function yPe({
-  event: e,
-  params: t,
-  arrowState: n,
-  cursorY: r,
-  preventDefault: a,
-  commitCursorY: o
-}) {
-  t = __xenLiveGridParams(t);
-  if (e.key === "ArrowLeft" || e.key === "ArrowRight") return (XI(n, e.key, !0), a(), !0);
-  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return !1;
-  if ((a(), t.lockCursorToGrid)) {
-    if (e.repeat) return !0;
-    const i = e.key === "ArrowUp" ? 1 : -1,
-      s = uZ(r, i, t.gridBase, t.gridTuning, __xenSnapMutedSteps(t), t.manualGridStepOffsets);
-    return (s !== r && o(s), !0);
+      previewWave: false,
+      syncHud: false,
+      syncRootFollowInput: false
+    });
+    return true;
   }
-  return (XI(n, e.key, !0), !0);
+  if (pitchTarget.kind === "continuous-gliss-target" && event.repeat) {
+    recordAdaptiveAction("keyboard-input-gliss-coalesced");
+    recordAdaptiveAction("keyboard-input-wave-preview-suppressed");
+    commitCursorY(pitchTarget.targetY, {
+      keyboardFoundationGesture: true,
+      previewWave: false,
+      syncHud: true,
+      syncRootFollowInput: rootFollowLoopActive
+    });
+    return true;
+  }
+  __xenHeldKeys.press(event.code, pitchTarget.targetHz);
+  const audioReady = ensureKeyboardPitchAudioReadyOnce();
+  const allowPreview =
+    shouldEmitKeyboardHoldWavePreview?.(event, {
+      targetY: pitchTarget.targetY,
+      targetHz: pitchTarget.targetHz
+    }) ?? true;
+  if (!allowPreview) recordAdaptiveAction("keyboard-input-hold-repeat-coalesced");
+  const previewWave = audioReady && allowPreview && !event.repeat;
+  const preset = resolveKeyboardWaveStarterSoundPreset?.();
+  const thunder = previewWave && __xenThunderLane(params, "klaviatur");
+  const hpp = thunder ? __XenHoldPlanRuntime.forHz(params, pitchTarget.targetHz) : null;
+  if (!previewWave) recordAdaptiveAction("keyboard-input-wave-preview-suppressed");
+  commitCursorY(pitchTarget.targetY, {
+    keyboardFoundationGesture: true,
+    previewWave,
+    syncHud: true,
+    syncRootFollowInput: rootFollowLoopActive,
+    waveStarterOptions: {
+      requestedAtMs: __XenTs_workspaceAndTransport.resolveEventTimestampMs(
+        event.timeStamp,
+        performance.now(),
+        20
+      ),
+      keyboardGestureSource: "keyboard-direct",
+      holdSlotGain: thunder
+        ? __xenHoldSlotGain(hpp ? hpp.volumes : params.keyboardHoldSlotVolumes, 0)
+        : 1,
+      touchGain: __XenHwKeyboard.gainFor(
+        event.code
+      ) /* HWKB-02: touch of a hardware key (1 for computer keys) */,
+      touchBright: __XenHwKeyboard.brightFor?.(event.code) ?? 1 /* TOUCH-01 */,
+      keyboardExactPitchHz:
+        thunder && !String(preset || "").startsWith("nodal:")
+          ? hpp
+            ? __xenHoldPitchStateHz(pitchTarget.targetHz, hpp.pitchState, 0)
+            : __xenHoldPitchHz(pitchTarget.targetHz, params.keyboardHoldPitchCents, 0)
+          : pitchTarget.targetHz,
+      holdSession: resolveKeyboardHoldResidentSession?.(event),
+      ...resolveKeyboardInitialNodalHoldOptions?.(event),
+      ...(resolveKeyboardWaveStarterSoundPreset
+        ? {
+            waveStarterPresetOverride: preset,
+            entrophonWaveActive:
+              preset === "entrophon" ||
+              (typeof preset === "string" && preset.startsWith("entrophon:"))
+          }
+        : {})
+    }
+  });
+  return true;
 }
-function SPe(/** @type {Xen.KeyInput} */ e, t, n) {
-  return Yw(e) && e.repeat
-    ? (e.preventDefault(), n?.("keyboard-input-hold-repeat-coalesced"), !0)
-    : Xxe(e, t);
+function yPe({ event, params, arrowState, cursorY, preventDefault, commitCursorY }) {
+  const liveGrid = __xenLiveGridParams(params);
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    XI(arrowState, event.key, true);
+    preventDefault();
+    return true;
+  }
+  if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return false;
+  preventDefault();
+  if (liveGrid.lockCursorToGrid) {
+    if (event.repeat) return true;
+    const stepDir = event.key === "ArrowUp" ? 1 : -1;
+    const snappedY = uZ(
+      cursorY,
+      stepDir,
+      liveGrid.gridBase,
+      liveGrid.gridTuning,
+      __xenSnapMutedSteps(liveGrid),
+      liveGrid.manualGridStepOffsets
+    );
+    if (snappedY !== cursorY) commitCursorY(snappedY);
+    return true;
+  }
+  XI(arrowState, event.key, true);
+  return true;
 }
-function vPe({ event: e, arrowState: t, holdActions: n, owned: r = false }) {
-  return !r && $q(e) ? !1 : (XI(t, e.key, !1), Yxe(e, n), !0);
+function SPe(/** @type {Xen.KeyInput} */ event, holdActions, recordAdaptiveAction) {
+  if (Yw(event) && event.repeat) {
+    event.preventDefault();
+    recordAdaptiveAction?.("keyboard-input-hold-repeat-coalesced");
+    return true;
+  }
+  return Xxe(event, holdActions);
 }
-function APe({ runtime: e, actions: t }) {
+function vPe({ event, arrowState, holdActions, owned = false }) {
+  if (!owned && $q(event)) return false;
+  XI(arrowState, event.key, false);
+  Yxe(event, holdActions);
+  return true;
+}
+function APe({ runtime, actions }) {
   const {
-      event: n,
-      managedLoopMaterial: r,
-      params: a,
-      arrowState: o,
-      cursorY: i,
-      keyboardMirrorActive: s,
-      keyboardWindowOffset: l,
-      pitchLaneState: c,
-      exportedDrumConfigs: d,
-      recentLoopHotkeyEntries: p,
-      recentRootFollowHotkeyEntries: f,
-      rootFollowLoopActive: b
-    } = e,
-    {
-      holdActions: g,
-      ensureAudioReady: y,
-      reportAudioReadyFailure: x,
-      ensureKeyboardPitchAudioReadyOnce: A,
-      cycleQuantizeGrid: M,
-      runEnterWaveGesture: v,
-      updateNParams: w,
-      toggleKeyboardMirror: R,
-      triggerDirectedPulse: k,
-      previewKeyboardWindowShift: I,
-      changeGridTuning: E,
-      setGridMode: F,
-      resetKeyboardWindow: L,
-      setChurchMode: B,
-      cycleParticleSystem: O,
-      selectMaterialLoopDirect: T,
-      selectRootFollowLoopDirect: _,
-      toggleMaterialLoopDirect: G,
-      toggleRootFollowLoopDirect: j,
-      browseMaterialLoopWithUmlaut: N,
-      browseRootFollowLoopWithUmlaut: W,
-      toggleNexusAgent: V,
-      nowMs: U,
-      recordAdaptiveAction: H,
-      commitCursorY: q
-    } = t;
-  if (Kxe(n, r)) return { handled: !1, route: "ignored" };
-  const K = __xenNormalizeResonanceKey(n),
-    Y = () => n.preventDefault(),
-    J = (te, X = {}) => {
-      $xe({
-        event: n,
-        key: K,
-        ensureAudioReady: y,
-        command: te,
-        failureContext: X,
-        reportFailure: x
-      });
-    };
+    event,
+    managedLoopMaterial,
+    params,
+    arrowState,
+    cursorY,
+    keyboardMirrorActive,
+    keyboardWindowOffset,
+    pitchLaneState,
+    exportedDrumConfigs,
+    recentLoopHotkeyEntries,
+    recentRootFollowHotkeyEntries,
+    rootFollowLoopActive
+  } = runtime;
+  const {
+    holdActions,
+    ensureAudioReady,
+    reportAudioReadyFailure,
+    ensureKeyboardPitchAudioReadyOnce,
+    cycleQuantizeGrid,
+    runEnterWaveGesture,
+    updateNParams,
+    triggerDirectedPulse,
+    previewKeyboardWindowShift,
+    changeGridTuning,
+    setGridMode,
+    resetKeyboardWindow,
+    setChurchMode,
+    cycleParticleSystem,
+    selectMaterialLoopDirect,
+    selectRootFollowLoopDirect,
+    toggleMaterialLoopDirect,
+    toggleRootFollowLoopDirect,
+    browseMaterialLoopWithUmlaut,
+    browseRootFollowLoopWithUmlaut,
+    toggleNexusAgent,
+    nowMs,
+    recordAdaptiveAction,
+    commitCursorY
+  } = actions;
+  if (Kxe(event, managedLoopMaterial)) return { handled: false, route: "ignored" };
+  const key = __xenNormalizeResonanceKey(event);
+  const preventDefault = () => event.preventDefault();
+  const runWithAudio = (command, failureContext = {}) => {
+    $xe({
+      event,
+      key,
+      ensureAudioReady,
+      command,
+      failureContext,
+      reportFailure: reportAudioReadyFailure
+    });
+  };
   if (
     yPe({
-      event: n,
-      params: a,
-      arrowState: o,
-      cursorY: i,
-      preventDefault: Y,
-      commitCursorY: (te) => q(te, { previewWave: !0 })
+      event,
+      params,
+      arrowState,
+      cursorY,
+      preventDefault,
+      commitCursorY: (targetY) => commitCursorY(targetY, { previewWave: true })
     })
-  )
-    return { handled: !0, route: "arrow-keydown" };
-  if (SPe(n, g, H)) return { handled: !0, route: "momentary-hold-keydown" };
-  if (n.code === "Tab" && a.quantizeOn)
-    return (Y(), M(), { handled: !0, route: "quantize-grid-cycle" });
-  if (n.key === "Enter")
-    return (
-      g.setEnterHoldActive(!0),
-      J(() => v({ isRepeat: n.repeat })),
-      { handled: !0, route: "enter-wave-hotkey" }
-    );
-  const Z = lPe(a);
-  if (cPe({ event: n, currentMode: Z, updateNParams: w, preventDefault: Y }))
-    return { handled: !0, route: "hotkey-mode-toggle" };
-  /* KBD-WINDOW: on layouts where the physical Minus key types "-" (US / EN keyboards) this character hotkey shadowed the Keyboard-Window "up" key, so a window pushed to the bottom could not be moved back. The physical window key wins; Shift+Minus ("_") still cycles the particle systems backwards. */ if (
-    !n.repeat &&
-    (K === "-" || K === "_") &&
-    !(__xenWindowShiftDir(n) !== null && !n.shiftKey) &&
-    fPe({ event: n, params: a, setChurchMode: B, cycleParticleSystem: O, preventDefault: Y })
-  )
-    return { handled: !0, route: "particle-system-hotkey" };
+  ) {
+    return { handled: true, route: "arrow-keydown" };
+  }
+  if (SPe(event, holdActions, recordAdaptiveAction)) {
+    return { handled: true, route: "momentary-hold-keydown" };
+  }
+  if (event.code === "Tab" && params.quantizeOn) {
+    preventDefault();
+    cycleQuantizeGrid();
+    return { handled: true, route: "quantize-grid-cycle" };
+  }
+  if (event.key === "Enter") {
+    holdActions.setEnterHoldActive(true);
+    runWithAudio(() => runEnterWaveGesture({ isRepeat: event.repeat }));
+    return { handled: true, route: "enter-wave-hotkey" };
+  }
+  const currentMode = lPe(params);
+  if (cPe({ event, currentMode, updateNParams, preventDefault })) {
+    return { handled: true, route: "hotkey-mode-toggle" };
+  }
+  /* KBD-WINDOW: on layouts where the physical Minus key types "-" (US / EN keyboards) this character hotkey shadowed the Keyboard-Window "up" key, so a window pushed to the bottom could not be moved back. The physical window key wins; Shift+Minus ("_") still cycles the particle systems backwards. */
   if (
-    dPe({
-      event: n,
-      key: K,
-      runWithAudio: J,
-      triggerDirectedPulse: k,
-      previewKeyboardWindowShift: I
-    })
-  )
-    return { handled: !0, route: "auxiliary-hotkey" };
+    !event.repeat &&
+    (key === "-" || key === "_") &&
+    !(__xenWindowShiftDir(event) !== null && !event.shiftKey) &&
+    fPe({ event, params, setChurchMode, cycleParticleSystem, preventDefault })
+  ) {
+    return { handled: true, route: "particle-system-hotkey" };
+  }
+  if (dPe({ event, key, runWithAudio, triggerDirectedPulse, previewKeyboardWindowShift })) {
+    return { handled: true, route: "auxiliary-hotkey" };
+  }
   if (
-    !(Z === "keyboard-extension" && __xenThirdKeyboardRowIndex(n) >= 0) &&
-    pPe({
-      event: n,
-      params: a,
-      runWithAudio: J,
-      changeGridTuning: E,
-      setGridMode: F,
-      resetKeyboardWindow: L
-    })
-  )
-    return { handled: !0, route: "grid-hotkey" };
-  if (!n.repeat) {
-    if (fPe({ event: n, params: a, setChurchMode: B, cycleParticleSystem: O, preventDefault: Y }))
-      return { handled: !0, route: "particle-system-hotkey" };
+    !(currentMode === "keyboard-extension" && __xenThirdKeyboardRowIndex(event) >= 0) &&
+    pPe({ event, params, runWithAudio, changeGridTuning, setGridMode, resetKeyboardWindow })
+  ) {
+    return { handled: true, route: "grid-hotkey" };
+  }
+  if (!event.repeat) {
+    if (fPe({ event, params, setChurchMode, cycleParticleSystem, preventDefault })) {
+      return { handled: true, route: "particle-system-hotkey" };
+    }
     if (
       uPe({
-        key: K,
-        currentMode: Z,
-        recentLoopHotkeyEntries: p,
-        recentRootFollowHotkeyEntries: f,
-        selectMaterialLoopDirect: T,
-        selectRootFollowLoopDirect: _,
-        toggleMaterialLoopDirect: G,
-        toggleRootFollowLoopDirect: j,
-        browseMaterialLoopWithUmlaut: N,
-        browseRootFollowLoopWithUmlaut: W,
-        preventDefault: Y
+        key,
+        currentMode,
+        recentLoopHotkeyEntries,
+        recentRootFollowHotkeyEntries,
+        selectMaterialLoopDirect,
+        selectRootFollowLoopDirect,
+        toggleMaterialLoopDirect,
+        toggleRootFollowLoopDirect,
+        browseMaterialLoopWithUmlaut,
+        browseRootFollowLoopWithUmlaut,
+        preventDefault
       })
-    )
-      return { handled: !0, route: "loop-hotkey-mode" };
+    ) {
+      return { handled: true, route: "loop-hotkey-mode" };
+    }
     if (
       mPe({
-        event: n,
-        key: K,
-        params: a,
-        exportedDrumConfigs: d,
-        updateNParams: w,
-        toggleNexusAgent: V,
-        runWithAudio: J,
-        preventDefault: Y
+        event,
+        key,
+        params,
+        exportedDrumConfigs,
+        updateNParams,
+        toggleNexusAgent,
+        runWithAudio,
+        preventDefault
       })
-    )
-      return { handled: !0, route: "non-repeat-auxiliary-hotkey" };
+    ) {
+      return { handled: true, route: "non-repeat-auxiliary-hotkey" };
+    }
   }
   return bPe({
-    event: n,
-    keyboardMirrorActive: s,
-    keyboardWindowOffset: l,
-    params: a,
-    pitchLaneState: c,
-    nowMs: U(),
-    rootFollowLoopActive: b,
-    preventDefault: Y,
-    ensureKeyboardPitchAudioReadyOnce: A,
-    recordAdaptiveAction: H,
-    commitCursorY: q,
-    shouldEmitKeyboardHoldWavePreview: t.shouldEmitKeyboardHoldWavePreview,
-    resolveKeyboardWaveStarterSoundPreset: t.resolveKeyboardWaveStarterSoundPreset,
-    resolveKeyboardInitialNodalHoldOptions: t.resolveKeyboardInitialNodalHoldOptions
+    event,
+    keyboardMirrorActive,
+    keyboardWindowOffset,
+    params,
+    pitchLaneState,
+    nowMs: nowMs(),
+    rootFollowLoopActive,
+    preventDefault,
+    ensureKeyboardPitchAudioReadyOnce,
+    recordAdaptiveAction,
+    commitCursorY,
+    shouldEmitKeyboardHoldWavePreview: actions.shouldEmitKeyboardHoldWavePreview,
+    resolveKeyboardWaveStarterSoundPreset: actions.resolveKeyboardWaveStarterSoundPreset,
+    resolveKeyboardInitialNodalHoldOptions: actions.resolveKeyboardInitialNodalHoldOptions
   })
-    ? { handled: !0, route: "keyboard-pitch-command" }
-    : { handled: !1, route: "unhandled" };
+    ? { handled: true, route: "keyboard-pitch-command" }
+    : { handled: false, route: "unhandled" };
 }
 function MPe(/** @type {Xen.Props<'nexusRefs'>} */ e) {
   // Physical key ownership outlives audio-context listener reattachment. The

@@ -407,6 +407,7 @@
         "src/rhythm/03b_drum_agents_and_canvas_ui.js",
         "src/rhythm/03b_drum_session_workspace.js",
         "src/ts/live/liveRoomContracts.ts",
+        "src/ts/live/workspaceAndTransport.ts",
         "src/rhythm/liveTempoMap.js",
         "src/rhythm/04_workspace_and_transport.js",
         "src/rhythm/04b_drum_step_probability_and_scheduler.js",

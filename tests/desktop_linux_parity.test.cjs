@@ -394,7 +394,9 @@ test('Linux default Native Engine, sanitized KeyboardEvent.timeStamp, visible bu
 
   // 2. Sanitized KeyboardEvent.timeStamp (prevents >20ms X11/WebKitGTK event lag from causing late-request drops)
   const wsJs = read('src/rhythm/04_workspace_and_transport.js');
-  assert.match(wsJs, /requestedAtMs:\s*\(\(\)\s*=>\s*\{\s*const\s+_n\s*=\s*performance\.now\(\)\s*,\s*_ts\s*=\s*Number\(\s*t\.timeStamp\s*\);\s*return\s+Number\.isFinite\(\s*_ts\s*\)\s*&&\s*Math\.abs\(\s*_n\s*-\s*_ts\s*\)\s*<=\s*20\s*\?\s*_ts\s*:\s*_n;?\s*\}\)\(\)/);
+  const wsTs = read('src/ts/live/workspaceAndTransport.ts');
+  assert.match(wsJs, /requestedAtMs:\s*__XenTs_workspaceAndTransport\.resolveEventTimestampMs\(\s*event\.timeStamp,\s*performance\.now\(\),\s*20\s*\)/);
+  assert.match(wsTs, /Math\.abs\(nowMs - ts\) <= maxSkewMs \? ts : nowMs/);
 
   // 3. Always-visible build badge in header + versioned OS window title + versioned Linux CI filenames + postinst portable cleanup
   const uiJs = require('./helpers/load_section.cjs').readTimingAndAdmission();

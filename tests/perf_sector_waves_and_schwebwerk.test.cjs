@@ -23,10 +23,10 @@ function loadTs(relPath) {
 
 test('sector wave launcher guards audio when sectorPulses cap is full and rate-limits OS key-repeat', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src/rhythm/04_workspace_and_transport.js'), 'utf8');
-  assert.match(src, /if \(e\.sectorPulses\.length >= s\)[\s\S]{0,120}capped:\s*!0/);
+  assert.match(src, /if \(refs\.sectorPulses\.length >= cap\)[\s\S]{0,140}capped:\s*true/);
   assert.match(src, /function J2e\([\s\S]{0,260}if \(n\.capped\) return n;[\s\S]{0,40}return V9\(e, n\);/);
   assert.match(src, /__XEN_DIRECTED_PULSE_REPEAT_MIN_MS\s*=\s*95/);
-  assert.match(src, /if \(t\?\.repeat && nowMs - __xenLastDirectedPulseRepeatMs < __XEN_DIRECTED_PULSE_REPEAT_MIN_MS\)/);
+  assert.match(src, /if \(event\?\.repeat && nowMs - __xenLastDirectedPulseRepeatMs < __XEN_DIRECTED_PULSE_REPEAT_MIN_MS\)/);
 
   const canvasSrc = fs.readFileSync(path.join(ROOT, 'src/rhythm/03b_drum_agents_and_canvas_ui.js'), 'utf8');
   const renderBlock = canvasSrc.slice(canvasSrc.indexOf('for (let si = 0; si < n.sectorPulses.length; si++)'), canvasSrc.indexOf('function H2e('));
