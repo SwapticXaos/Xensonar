@@ -217,13 +217,15 @@ function D2e(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ e) {
     n.quantizeOn || n.particleMute)
   )
     return;
-  const l = n.particleVolume * (n.agentVolumes[o] ?? 1) * Math.pow(s, 2.2),
+  const excitation = (n.agentVolumes[o] ?? 1) * Math.pow(s, 2.2),
+    l = n.particleVolume * excitation,
     c = particlePitch(i, a.ratio);
   r({
     agentIndex: o,
     playbackFreq: c.playbackFreq,
     rootFreq: c.rootFreq,
     volume: l,
+    excitation,
     position: { x: t.x, y: t.y }
   });
 }
@@ -569,7 +571,7 @@ function _2e(e) {
         t.position,
         "particle",
         t.rootFreq,
-        { agentIndex: t.agentIndex }
+        { agentIndex: t.agentIndex, excitation: t.excitation }
       );
     }
   });

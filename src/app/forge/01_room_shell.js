@@ -2024,8 +2024,8 @@ function REe() {
   }, [i, Gr]);
   const __laneVolRef = P.useRef({ wave: 0.22, keyboard: 0.3, particle: 0.165 });
   __laneVolRef.current.wave = Number.isFinite(ym) ? ym : 0.22;
-  __laneVolRef.current.keyboard = Number.isFinite(et.keyboardMixVolume) ? et.keyboardMixVolume : 0.3;
-  __laneVolRef.current.particle = Number.isFinite(et.particleVolume) ? et.particleVolume : 0.165;
+  __laneVolRef.current.keyboard = typeof et.keyboardMixVolume === "number" && Number.isFinite(et.keyboardMixVolume) ? et.keyboardMixVolume : 0.3;
+  __laneVolRef.current.particle = typeof et.particleVolume === "number" && Number.isFinite(et.particleVolume) ? et.particleVolume : 0.165;
   /* ROOM5-12 / MOD-SYNTH-01: the cursor of the Live Room drives glissando for Psy Lab, Desktop VST3 MPE, and custom synths */ P.useEffect(() => {
     const __cursorApi = {
       hz: () => Qa(dO(xn).cursorY),

@@ -27,7 +27,7 @@ for (const sr of [44100, 48000, 96000])
     for (const imprint of [-1, 1]) {
       const e = new Engine(sr);
       e.set({ ...sound('Chromaflux'), imprint, listen: 'other' }, 1);
-      e.set(sound('Harmonic Bow', { level: 0 }), 0);
+      e.set(sound('Silent Bow'), 0);
       e.noteOn(1, 165, 0.65, 1);
       play(e, 0.25);
       const before = play(e, 0.12)[2];
@@ -62,7 +62,7 @@ test('a bow below the bass neither anchors nor colours an ordinary terrain patch
   const run = (bow) => {
     const e = new Engine(48000);
     e.set(sound('Gahjer World'), 1);
-    e.set(sound('Harmonic Bow', { level: 0 }), 0);
+    e.set(sound('Silent Bow'), 0);
     e.noteOn(1, 177, 0.7, 1);
     if (bow) e.noteOn(2, 88.5, 0.9, 0);
     return play(e, 0.5)[2];
@@ -110,7 +110,7 @@ test('idle terrain expires, even when six seconds span more than 1024 original c
 test('the X gradient focuses a silent bow from many intersections to one', () => {
   const e = new Engine(48000);
   e.set(sound('Chromaflux'), 1);
-  e.set(sound('Harmonic Bow', { level: 0 }), 0);
+  e.set(sound('Silent Bow'), 0);
   e.noteOn(1, 150, 0.7, 1);
   e.noteOn(2, 300, 0.7, 0);
   play(e, 0.25);

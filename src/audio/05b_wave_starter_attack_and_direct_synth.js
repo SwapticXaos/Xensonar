@@ -1356,7 +1356,7 @@ function __xenDirectSynthNote(keyboard, hz, sound, volume, /** @type {{ x: numbe
     : keyboard && !isPreview
       ? __XenHwKeyboard.gainFor(opts?.holdKeyId || __xenDirectSynthKeyCtx.code || "")
       : 1;
-  const rawVel = Math.max(0.03, Math.min(1.2, 0.8 * gv * slotGain * touchGain));
+  const rawVel = 0.8 * gv * slotGain * touchGain;
   const vel = Math.max(
     0.03,
     Math.min(

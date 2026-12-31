@@ -169,8 +169,8 @@ function build() {
     return el('div', { className: 'xsw-row', title }, el('span', { textContent: label }), group);
   };
   const guide = el('p', { className: 'xsw-note' });
-  const laneMuted = () => host.laneVolume(o.lane) <= 1e-4;
-  const exciterOnly = () => laneMuted() || params.level <= 0.005;
+  const laneMuted = () => host.laneVolume(o.lane) === 0;
+  const exciterOnly = () => laneMuted() || params.level === 0;
   notes.push(() => {
     const silent = exciterOnly();
     guide.classList.toggle('warn', silent);
@@ -185,7 +185,7 @@ function build() {
       : 'Hold a note. Play another hand to shape its harmonics, or lower Volume to 0 % for silent Chromaflux excitation. ' + (params.imprint > 0 ? 'Shared partials bloom.' : 'Shared partials recede.');
   });
   host.onVolume(update);
-  const hideRoom = () => o.lane !== 'wave' || exciterOnly() || !['all', 'other'].includes(params.hears);
+  const hideRoom = () => o.lane !== 'wave' || params.output === 'bow' || !['all', 'other'].includes(params.hears);
   for (const section of sounds.SECTIONS) {
     const room = section.title === 'Wave Starter · Live Room';
     const title = el('h3', { textContent: section.title });
@@ -201,7 +201,7 @@ function build() {
         const input = el('input', { type: 'range', id, min: '0', max: '1000', step: '1', value: String(Math.round(sounds.toUnit(c, params[c.key]) * 1000)) });
         const set = (x: number) => {
           params[c.key] = x;
-          if (c.key === 'level') params.output = x <= 1e-4 ? 'bow' : 'audio';
+          if (c.key === 'level') params.output = x === 0 ? sounds.saved(o.id)?.params.output ?? 'audio' : 'audio';
           out.textContent = c.show(x); input.setAttribute('aria-valuetext', c.show(x)); changed();
         };
         input.setAttribute('aria-valuetext', c.show(params[c.key]));

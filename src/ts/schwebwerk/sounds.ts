@@ -9,7 +9,7 @@ export type Series = 'string' | 'odd' | 'bar';
 export type Hears = Exclude<Listen, 'outside'>;
 export type Stays = Params['stays'];
 export interface SoundParams {
-  series: Series; output: 'audio' | 'bow'; audible: number; stays: Stays; imprint: number; trace: number; displace: number; ripple: number; after: number; keys: number; particles: number;
+  series: Series; output: 'audio' | 'bow'; stays: Stays; imprint: number; trace: number; displace: number; ripple: number; after: number; keys: number; particles: number;
   /** Frequency ratio at which this sound's own octave rests: 2 = ordinary harmonic partials. */
   stretch: number;
   bright: number; attack: number; decay: number; release: number; width: number;
@@ -65,7 +65,7 @@ export const SECTIONS: Section[] = [
     { key: 'decay', label: 'Ring', min: 0, max: 14, curve: 'square', show: (x) => (x < 0.1 ? 'held' : seconds(x)), hint: 'How long a struck note rings while it is held. Held = it does not fade.' },
     { key: 'release', label: 'Release', min: 0.03, max: 8, curve: 'exp', show: seconds, hint: 'Fade after letting go. The voices keep searching while they fade.' },
     { key: 'width', label: 'Width', min: 0, max: 1, show: percent, hint: 'Stereo width of all voices except the lowest.' },
-    { key: 'level', label: 'Level', min: 0, max: 1.5, show: (x) => (x <= 0.005 ? 'Exciter only' : percent(x)), hint: 'Output level of this sound. At 0 % — or when the lane Volume slider is at 0 % — the voice stays silent at the speakers while still driving Chromaflux on other hands.' }] },
+    { key: 'level', label: 'Level', min: 0, max: 1.5, show: (x) => (x === 0 ? 'Exciter only' : x < 0.005 ? '<1 %' : percent(x)), hint: 'Output level of this sound. At 0 % — or when the lane Volume slider is at 0 % — the voice stays silent at the speakers while still driving Chromaflux on other hands.' }] },
 ];
 export const CONTROLS = SECTIONS.flatMap((s) => s.controls).filter((c): c is Control => typeof c !== 'string');
 export const SERIES: [Series, string][] = [['string', 'String'], ['odd', 'Hollow'], ['bar', 'Bar']];
@@ -83,7 +83,7 @@ export function fromUnit(c: Control, u: number) {
 }
 
 const PLAIN: SoundParams = {
-  output: 'audio', audible: 1, stays: 'lowest', keys: 0, particles: 0, imprint: 0, trace: 0.32, displace: 0, ripple: 0, after: 0, series: 'string', stretch: 2, bright: 0.55, attack: 0.02, decay: 0, release: 1, width: 0.6,
+  output: 'audio', stays: 'lowest', keys: 0, particles: 0, imprint: 0, trace: 0.32, displace: 0, ripple: 0, after: 0, series: 'string', stretch: 2, bright: 0.55, attack: 0.02, decay: 0, release: 1, width: 0.6,
   beat: 0, sync: 0, pull: 0.6, reach: 35, glow: 0.3, hears: 'all', motion: 0, company: 0, companyLevel: 0, follow: 0, level: 1,
   terrain: 0, orbit: 5, past: 0.3, folds: 1, lean: 0.8, drift: 0.25, ground: 0.3, memory: 0,
 };
@@ -106,6 +106,7 @@ export const FACTORY: readonly Sound[] = [
   factory('Afterimage', { keys: 0.9, particles: 0.85, bright: 0.73, attack: 0.055, release: 1.1, pull: 0, glow: 0, reach: 105, imprint: -0.92, trace: 0.12, displace: 1, ripple: 0.25, after: 0.9, width: 0.85, level: 0.78 }),
   factory('Overtone Ripple', { keys: 0.9, particles: 0.85, bright: 0.8, attack: 0.03, release: 1.4, pull: 0, glow: 0, reach: 105, imprint: 0.5, trace: 0.08, displace: 0.6, ripple: 1, width: 0.85, level: 0.78 }),
   factory('Gahjer Memory', { stretch: 2.1, bright: 0.6, attack: 0.03, decay: 9, release: 2.4, reach: 90, stays: 'eldest', company: 1235, companyLevel: 0.5, motion: 5, terrain: 0.95, orbit: 9, past: 0.4, lean: 0.8, drift: 0.2, ground: 0.12, memory: 0.9, width: 0.8 }),
+  factory('Silent Bow', { output: 'bow', level: 0, bright: 0.43, attack: 0.008, release: 0.06, pull: 0, glow: 0 }),
   factory('Harmonic Bow', { bright: 0.64, attack: 0.032, release: 0.28, width: 0.72, pull: 0.18, reach: 65, glow: 0.35, imprint: 0.38, trace: 0.22, displace: 0.25, ripple: 0.4, after: 0.3, keys: 0.75, particles: 0.65, level: 0.52 }),
 ];
 
@@ -113,13 +114,13 @@ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x
 export function clean(raw: unknown): SoundParams {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, out = { ...PLAIN };
   for (const c of CONTROLS) { const x = r[c.key]; if (typeof x === 'number' && Number.isFinite(x)) out[c.key] = clamp(x, c.min, c.max); }
-  if (typeof r.audible === 'number' && Number.isFinite(r.audible) && r.audible < 0.999) {
-    out.level = r.audible <= 1e-4 ? 0 : clamp(out.level * clamp(r.audible, 0, 1), 0, 1.5);
-  } else if (typeof r.audible !== 'number' && r.output === 'bow') {
+  if (typeof r.audible === 'number' && Number.isFinite(r.audible)) {
+    // The transitional format derived its output flag from Level.
+    out.level *= clamp(r.audible, 0, 1);
+  } else if (r.output === 'bow') {
+    out.output = 'bow';
     out.level = 0;
   }
-  out.audible = 1;
-  out.output = out.level <= 1e-4 ? 'bow' : 'audio';
   if (SERIES.some(([k]) => k === r.series)) out.series = r.series as Series;
   if (STAYS.some(([k]) => k === r.stays)) out.stays = r.stays as Stays;
   if (HEARS.some(([k]) => k === r.hears)) out.hears = r.hears as Hears;
@@ -134,9 +135,9 @@ const RATIOS: Record<Series, readonly number[]> = {
 };
 /** `anchor`: the pitch of the grid that stays where it is when the grid follows the sound. */
 export function toEngine(p: SoundParams, anchor: number): Partial<Params> {
-  const s = Math.log2(p.stretch), silent = p.level <= 1e-4;
+  const s = Math.log2(p.stretch);
   return {
-    keys: p.keys, particles: p.particles, audible: silent ? 0 : 1, bow: silent, imprint: p.imprint, trace: p.trace, displace: p.displace, ripple: p.ripple, after: p.after, stays: p.stays,
+    keys: p.keys, particles: p.particles, bow: p.output === 'bow', imprint: p.imprint, trace: p.trace, displace: p.displace, ripple: p.ripple, after: p.after, stays: p.stays,
     spectrum: RATIOS[p.series].map((r) => r ** s), tilt: 2 - 1.6 * p.bright,
     attack: p.attack, decay: p.decay < 0.1 ? 0 : p.decay, release: p.release, width: p.width, level: p.level,
     beat: p.beat, sync: p.sync, motion: p.motion, pull: p.pull, reach: p.reach, leash: p.reach + 10, focus: p.glow, listen: p.hears,
@@ -151,12 +152,18 @@ interface Store { user: Sound[]; edits: Record<string, SoundParams> }
 let store: Store | null = null;
 function read(): Store {
   if (store) return store;
-  store = { user: [], edits: {} };
+  store = { user: [], edits: Object.create(null) };
   try {
     const d = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
     if (d?.format === FORMAT) {
       if (Array.isArray(d.user)) for (const s of d.user.slice(0, 500)) if (typeof s?.id === 'string' && s.id && typeof s.name === 'string') store.user.push({ id: s.id, name: s.name.slice(0, 60), params: clean(s.params) });
-      if (d.edits && typeof d.edits === 'object') for (const id of Object.keys(d.edits)) store.edits[id] = clean(d.edits[id]);
+      if (d.edits && typeof d.edits === 'object') {
+        for (const id of Object.keys(d.edits)) {
+          const key = bare(id);
+          // Prefer an edit already made under the current ID.
+          if (id === key || !Object.hasOwn(store.edits, key)) store.edits[key] = clean(d.edits[id]);
+        }
+      }
     }
   } catch { /* unreadable: start empty, nothing is overwritten until the next change */ }
   return store;
@@ -164,11 +171,11 @@ function read(): Store {
 function write() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify({ format: FORMAT, version: 1, ...read() })); return true; } catch { return false; }
 }
-const LEGACY_FACTORY: Record<string, string> = { 'factory:Wechsellicht': 'factory:Chromaflux', 'factory:Silent Bow': 'factory:Harmonic Bow' };
 const bare = (id: string) => {
   const raw = id.startsWith(PREFIX) ? id.slice(PREFIX.length) : id;
-  return LEGACY_FACTORY[raw] ?? raw;
+  return raw === 'factory:Wechsellicht' ? 'factory:Chromaflux' : raw;
 };
+export const canonicalId = (id: string) => PREFIX + bare(id);
 export const isFactory = (id: string) => bare(id).startsWith('factory:');
 export const all = (): Sound[] => [...FACTORY, ...read().user];
 /** The sound as it was saved. */

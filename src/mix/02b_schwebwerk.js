@@ -4,7 +4,7 @@
    FACTORY_NAMES must equal the chunk's factory sounds; tests/schwebwerk_live.test.cjs checks that. */
 const __XenSchwebwerk=(()=>{
  const PREFIX='schwebwerk:',KEY='xensonar.schwebwerk.sounds.v1';
- const FACTORY_NAMES=['Stretched World','Gahjer World','Gahjer Canyon','Gahjer Needle','Gahjer Fold','Stretched Grid','Stretched Tide','Narrow World','Breathing Bars','Hollow Drift','Still Water','Chromaflux','Resonant Bloom','Afterimage','Overtone Ripple','Gahjer Memory','Harmonic Bow'];
+ const FACTORY_NAMES=['Stretched World','Gahjer World','Gahjer Canyon','Gahjer Needle','Gahjer Fold','Stretched Grid','Stretched Tide','Narrow World','Breathing Bars','Hollow Drift','Still Water','Chromaflux','Resonant Bloom','Afterimage','Overtone Ripple','Gahjer Memory','Silent Bow','Harmonic Bow'];
  let chunk=null,bound=null,raw=null,cache=[],readAt=0;
  function load(){if(chunk)return chunk;chunk=__xenLoadChunk('schwebwerk');chunk.host.bindCursor(bound);chunk.editor.connect({listChanged(){cache=[];__XenSynthRegistry.changed()}});return chunk}
  const entry=(id,name,kind)=>({value:PREFIX+id,label:name,hint:'Aetherloom · '+kind+' · the voices tune by listening',originLabel:'Aetherloom'});
@@ -23,6 +23,7 @@ const __XenSchwebwerk=(()=>{
   id:'schwebwerk',label:'Aetherloom',order:45,prefix:PREFIX,builtin:true,directDispatch:true,
   capabilities:{envelope:'sustained',pitchMode:'hz',targets:['wave','keyboard','particle'],supportsHoldPattern:true,supportsGlide:true,supportsPan:false,maxParticleVoices:6},
   entries,
+  canonicalId:id=>id===PREFIX+'factory:Wechsellicht'?PREFIX+'factory:Chromaflux':id,
   warm(lane,id){const ok=load().host.prepare(lane,id);chunk.editor.laneChanged(lane,id);return ok},
   trigger:request=>load().host.trigger(request),
   edit:(lane,id,choose)=>{load().host.prepare(lane,id);chunk.editor.toggle(lane,id,choose)},
@@ -31,9 +32,9 @@ const __XenSchwebwerk=(()=>{
   allOff:call('allOff'),
   drop:lane=>{chunk?.host.drop(lane);chunk?.editor.laneChanged(lane,null)},
   panic:call('panic'),
-   bindCursor(cursor){bound=cursor;chunk?.host.bindCursor(cursor)},
-   arrowKey:call('arrowKey'),
-   syncVolumes:call('syncVolumes')
-  });
+  bindCursor(cursor){bound=cursor;chunk?.host.bindCursor(cursor)},
+  arrowKey:call('arrowKey'),
+  syncVolumes:call('syncVolumes')
+ });
  return Object.freeze({PREFIX,FACTORY_NAMES,entries,load,loaded:()=>chunk});
 })();

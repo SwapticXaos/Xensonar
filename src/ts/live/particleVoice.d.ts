@@ -16,6 +16,8 @@ export interface ParticleHit {
   freq: number;
   rootFreq?: number;
   volume: number;
+  /** Collision strength before the Live Room particle level. */
+  excitation?: number;
   /** Audio time; missing = now. */
   when?: number;
   requestedAtMs?: number;

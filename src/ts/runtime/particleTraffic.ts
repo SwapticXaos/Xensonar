@@ -293,12 +293,16 @@ export function hitDueTime(input: DueTimeInput): DueTime {
  * 6. Queue
  * ========================================================================== */
 
+export const PARTICLE_REFERENCE_VOLUME = 0.165;
+
 export interface QueuedHit {
   dueTime: number;
   macroDueTime?: number;
   sourceKey?: string;
   targetKind: string;
   amp: number;
+  /** Collision strength before the Live Room particle level. */
+  excitation?: number;
   waveGain: number;
 }
 
@@ -322,6 +326,9 @@ export function queueHit<T extends QueuedHit>(queue: T[], hit: T): void {
     ...other,
     ...hit,
     amp: Math.max(other.amp, hit.amp),
+    ...(hit.excitation !== undefined && other.excitation !== undefined
+      ? { excitation: Math.max(other.excitation, hit.excitation) }
+      : {}),
     waveGain: Math.max(other.waveGain, hit.waveGain),
     dueTime: Math.min(other.dueTime, hit.dueTime),
     macroDueTime: point,

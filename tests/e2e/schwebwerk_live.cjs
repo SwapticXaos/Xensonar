@@ -28,6 +28,26 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
  // particles off for quiet conditions, Hold off for held keys
  await E(`__xenProbe.bridge.patch({thunderModeEnabled:false,thunderKeyboardEnabled:false})`);
  await until('particles sound',async()=>(await msgs('on')).some(m=>m.hand===2));
+ const field=await p.evaluateHandle(()=>[...document.querySelectorAll('canvas')].filter(c=>c.offsetParent&&!c.closest('.xsw')).sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0]);
+ const box=await field.boundingBox(),at=(x,y)=>[box.x+box.width*x,box.y+box.height*y];
+ const particleVolume=p.getByRole('slider',{name:'Particles volume',exact:true});
+ const initialParticleVolume=await particleVolume.inputValue();
+ await particleVolume.fill('0');
+ await until('Particle Volume reaches worklet at zero',async()=>(await msgs('set')).some(m=>m.hand===2&&m.params.audible===0));
+ await until('Particle output settles to silence',async()=>(await p.evaluate(()=>window.__sw.level()))[2]===0);
+ for(const quantizeOn of [false,true]){
+  await E(`__xenProbe.bridge.patch({quantizeOn:${quantizeOn}})`);
+  await clear();
+  let lastWave=0;
+  await until(`Particles still trigger at Volume 0 with Quantize ${quantizeOn}`,async()=>{
+   if((await msgs('on')).some(m=>m.hand===2&&m.vel>0.04))return true;
+   if(Date.now()-lastWave>900){await p.mouse.click(...at(.5,.5));lastWave=Date.now()}
+   return false;
+  },10000);
+  assert.equal((await p.evaluate(()=>window.__sw.level()))[2],0,'Particle output is silent');
+ }
+ await E(`__xenProbe.bridge.patch({quantizeOn:false})`);
+ await particleVolume.fill(initialParticleVolume);
  await p.getByRole('checkbox',{name:'Particles enabled'}).click();await p.waitForTimeout(4500);
 
  // editor: opens beside the playfield, playing goes on
@@ -39,9 +59,16 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
  const octave=()=>p.evaluate(()=>{const v=window.__sw.views,c=v.find(x=>x.company),m=v.find(x=>!x.company);return c&&m?1200*Math.log2(c.home/m.home)+c.cents:0});
  await until('in the running app the second voice rests at the stretched octave (1284 cents)',async()=>Math.abs(await octave()-1284.5)<2);
  let level=await p.evaluate(()=>window.__sw.level());assert.ok(level[1]>.01&&level[0]<1e-4,'sound on the Keyboard output only: '+level);
+ const keyboardVolume=p.getByRole('slider',{name:'Keyboard volume',exact:true});
+ const initialKeyboardVolume=await keyboardVolume.inputValue();
+ await clear();
+ await keyboardVolume.fill('0');
+ await until('held Keyboard at zero Volume',async()=>(await p.evaluate(()=>window.__sw.level()))[1]===0);
+ await keyboardVolume.fill(initialKeyboardVolume);
+ await until('held Keyboard audible again',async()=>(await p.evaluate(()=>window.__sw.level()))[1]>.01);
+ assert.ok(!(await msgs('off')).some(x=>x.id===on.id),'Volume does not release the held key');
+ assert.ok(!(await msgs('on')).some(x=>x.hand===1),'restoring Volume does not retrigger the key');
  // mouse joins: held pointer note, glide, hears the key
- const field=await p.evaluateHandle(()=>[...document.querySelectorAll('canvas')].filter(c=>c.offsetParent&&!c.closest('.xsw')).sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0]);
- const box=await field.boundingBox(),at=(x,y)=>[box.x+box.width*x,box.y+box.height*y];
  await clear();await p.mouse.move(...at(.3,.45));await p.mouse.down();const m=await until('mouse note',async()=>(await msgs('on')).find(x=>x.hand===0));
  await p.waitForTimeout(500);level=await p.evaluate(()=>window.__sw.level());assert.ok(level[0]>.01,'the pointer note sounds on its own output: '+level);
  if(shots)await p.screenshot({path:path.join(shots,'editor_playing.png')});
@@ -92,7 +119,13 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
  await until('restored',async()=>(await status())?.chosen?.[1]===own);
  // A silent hand can play a held note's harmonics on the same live worklet.
  await E(`__xenProbe.bridge.patch({thunderModeEnabled:false,thunderKeyboardEnabled:false})`);
- await pick('Wave Starter','Silent Bow');await pick('Keyboard','Chromaflux');
+ await pick('Wave Starter','Harmonic Bow');
+ await p.getByRole('button',{name:'Wave Starter sound editor'}).click();await panel.waitFor();
+ await panel.getByLabel('Level',{exact:true}).fill('0');
+ await until('Harmonic Bow exciter only',async()=>(await msgs('set')).some(m=>m.hand===0&&m.params.level===0&&m.params.bow===false));
+ await panel.getByLabel('Reach').focus();await p.keyboard.press('Escape');
+ await until('Wave Starter editor closed',async()=>!(await panel.count()));
+ await pick('Keyboard','Chromaflux');
  await p.getByRole('button',{name:'Keyboard sound editor'}).click();await panel.waitFor();
  await panel.getByRole('button',{name:'Others',exact:true}).click();
  await panel.locator('#xsw-imprint').fill('0');

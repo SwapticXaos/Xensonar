@@ -598,6 +598,7 @@ function hhe(/** @type {Xen.Props<'nexusRefs' | 'nexusParamsRef'>} */ {
 // TS-MOD-34: when a particle sounds, and how many at once -> src/ts/runtime/particleTraffic.ts
 const {
   FIELD_STEP_MOTION,
+  PARTICLE_REFERENCE_VOLUME,
   createFieldClock,
   advanceFieldClock,
   trafficPressure,
@@ -726,7 +727,8 @@ function Whe(/** @type {Xen.Props<'audioCtx'> & { refs: import('../ts/live/toneP
       )
         continue;
       const w = e.clamp(c[A].lastAudioIntentGain ?? c[A].lastHitGain ?? 1, 0, 1),
-        k = s.particleVolume * (s.agentVolumes[A] ?? 1) * Math.pow(w, 2.2),
+        excitation = (s.agentVolumes[A] ?? 1) * Math.pow(w, 2.2),
+        k = s.particleVolume * excitation,
         E = synthPresetOf(particleSound(s.particlePreset)) === "crystal_bowl" ? Math.min(k, 0.24) : k,
         F = `particle:${A}`,
         L = Number.isFinite(c[A].lastAudioIntentAudioTimeSec ?? NaN)
@@ -750,6 +752,7 @@ function Whe(/** @type {Xen.Props<'audioCtx'> & { refs: import('../ts/live/toneP
         freq: pitch.playbackFreq,
         rootFreq: pitch.rootFreq,
         amp: E,
+        excitation,
         preset: s.particlePreset,
         x: c[A].lastAudioIntentX ?? c[A].lastHitX ?? c[A].x,
         y: c[A].lastAudioIntentY ?? c[A].lastHitY ?? c[A].y,
@@ -806,7 +809,12 @@ function Whe(/** @type {Xen.Props<'audioCtx'> & { refs: import('../ts/live/toneP
           b !== p.length && (p.length = b);
           return;
         }
-        ((p.length = b), f.sort((v, w) => w.amp - v.amp));
+        p.length = b;
+        const strength = (/** @type {import('../ts/live/tonePath').WaitingHit} */ hit) =>
+          hit.excitation !== undefined && hit.preset.startsWith("schwebwerk:")
+            ? hit.excitation * PARTICLE_REFERENCE_VOLUME
+            : hit.amp;
+        f.sort((v, w) => strength(w) - strength(v));
         const x = flushLimits(
           trafficPressure({
             dueCount: f.length,
@@ -836,7 +844,7 @@ function Whe(/** @type {Xen.Props<'audioCtx'> & { refs: import('../ts/live/toneP
             v.targetKind === "resident" ? void 0 : { x: v.x, y: v.y },
             v.targetKind,
             v.rootFreq,
-            { agentIndex: v.agentIndex }
+            { agentIndex: v.agentIndex, excitation: v.excitation }
           ),
             (A += 1),
             v.targetKind === "resident" && (M += 1));

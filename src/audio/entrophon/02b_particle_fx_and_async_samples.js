@@ -279,7 +279,6 @@ function sk(e) {
 function bwe(e) {
   (__XenTs_particleTonePlanner.recordParticleVoicePoolDispatch(Ft, e, clockMs()), wL());
 }
-const ywe = __XenTs_particleTonePlanner.PARTICLE_ADMISSION_MIN_VOLUME;
 function Swe(e) {
   return __XenTs_particleTonePlanner.resolveParticleAdmissionPressureSource(e);
 }
@@ -960,14 +959,16 @@ function Wwe(/** @type {Xen.Props<'transientRuntime'>} */ e, t) {
 }
 function qwe(/** @type {Xen.Props<'transientRuntime'>} */ e, /** @type {import('../../ts/live/particleVoice').ParticleHit} */ t) {
   const nodalId = t.presetOverride ?? e.particlePreset;
-  const allowSilentExciter =
-    typeof nodalId === "string" && nodalId.startsWith("schwebwerk:") && t.volume === 0;
+  const excitationVolume =
+    typeof nodalId === "string" && nodalId.startsWith("schwebwerk:") && typeof t.excitation === "number"
+      ? t.excitation * PARTICLE_REFERENCE_VOLUME
+      : t.volume;
   if (
     e.ctx.state === "closed" ||
     !Number.isFinite(t.freq) ||
     t.freq <= 0 ||
     !Number.isFinite(t.volume) ||
-    (t.volume <= 0 && !allowSilentExciter) ||
+    t.volume < 0 || !Number.isFinite(excitationVolume) || excitationVolume <= 0 ||
     (t.when !== void 0 && !Number.isFinite(t.when))
   )
     return { dispatched: !1, admitted: !1 };
@@ -985,12 +986,12 @@ function qwe(/** @type {Xen.Props<'transientRuntime'>} */ e, /** @type {import('
         {
           nowSec: t.when ?? e.ctx.currentTime,
           sourceKind: n,
-          volume: allowSilentExciter ? ywe : t.volume,
+          volume: excitationVolume,
           traceId: t.traceId
         }
       );
   if (!r.allowed) return { dispatched: !1, admitted: !1 };
-  const a = allowSilentExciter ? 0 : r.volume;
+  const a = r.volume;
   if (typeof nodalId === "string" && nodalId.startsWith("entrophon:")) {
     const definition = entrophonLiveDefinition(nodalId);
     if (!definition) return { dispatched: false, admitted: false };
@@ -1321,6 +1322,7 @@ function Qwe(/** @type {Xen.Props<'audioCtx'>} */ e) {
             {
               freq: l,
               volume: c,
+              excitation: metadata?.excitation,
               requestedAtMs: A,
               traceId,
               agentIndex: metadata?.agentIndex,

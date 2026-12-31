@@ -39,6 +39,37 @@ test('the sounds are listed for all three hands without loading the chunk, and e
  assert.equal(R.sw.load().sounds.saved('schwebwerk:factory:Wechsellicht')?.name,'Chromaflux','legacy Wechsellicht id resolves to Chromaflux');
  assert.ok(R.reg.supportsHold('schwebwerk:factory:Stretched World')&&R.reg.isDirectProvider('schwebwerk:factory:Stretched World'));
 });
+test('old project IDs and edits keep their sounds after a rename, loading and resetting', async () => {
+ const old = 'schwebwerk:factory:Wechsellicht', next = 'schwebwerk:factory:Chromaflux';
+ const bow = 'schwebwerk:factory:Silent Bow', harmonic = 'schwebwerk:factory:Harmonic Bow';
+ const stored = edits => JSON.stringify({format:'xensonar.schwebwerk',version:1,edits,user:[]});
+ const R = room(stored({'factory:Wechsellicht':{imprint:-0.8},'factory:Silent Bow':{output:'bow',attack:0.012}}));
+ assert.equal(R.reg.canonicalId(old), next);
+ assert.equal(R.reg.canonicalId(bow), bow);
+ assert.equal(R.loads(), 0, 'showing a restored menu selection does not load the worklet');
+ assert.equal(R.reg.warm('wave', old), true);
+ const {sounds,host} = R.sw.loaded();
+ assert.equal(host.status().chosen[0], next);
+ assert.equal(sounds.current(old).params.imprint, -0.8);
+ assert.equal(sounds.current(next).params.imprint, -0.8);
+ assert.equal(sounds.saved(bow).params.attack, 0.008);
+ assert.equal(sounds.saved(bow).params.release, 0.06);
+ assert.equal(sounds.current(bow).params.attack, 0.012);
+ assert.equal(sounds.current(bow).params.level, 0);
+ assert.equal(sounds.current(harmonic).params.level, 0.52);
+ assert.equal(sounds.toEngine(sounds.current(bow).params, 440).bow, true);
+ await R.settle();
+ assert.equal(R.posted.find(m => m.t === 'set' && m.hand === 0).params.imprint, -0.8);
+
+ sounds.reset(next);
+ sounds.forget();
+ assert.equal(sounds.isEdited(old), false);
+ assert.equal(sounds.current(next).params.imprint, 0.94);
+ assert.equal(sounds.current(bow).params.attack, 0.012);
+
+ const newer = room(stored({'factory:Chromaflux':{imprint:0.6},'factory:Wechsellicht':{imprint:-0.3}})).sw.load().sounds;
+ assert.equal(newer.current(old).params.imprint, 0.6, 'the current key wins when both IDs were edited');
+});
 test('the audio-thread source stands on its own',()=>{
  const R=room();R.reg.warm('keyboard','schwebwerk:factory:Stretched World');
  return R.settle().then(()=>{

@@ -74,9 +74,8 @@ function shell(M: ReturnType<typeof engineModule>) {
       }
       else if (this.alive) this.engine.advanceSilence(out[0][0].length);
       const wave = this.engine.hands[0].params;
-      const silent = wave.bow || wave.audible <= 1e-4 || wave.level <= 1e-4;
       let active = false;
-      if (!this.engine.idle && !silent && wave.imprint && wave.particles && (wave.listen === 'all' || wave.listen === 'other')) {
+      if (!this.engine.idle && !wave.bow && wave.imprint && wave.particles && (wave.listen === 'all' || wave.listen === 'other')) {
         for (let i = 0; i < M.VOICES; i++) {
           const v = this.engine.voices[i];
           if (!v.quiet && v.hand === 0) { active = true; break; }
@@ -123,8 +122,7 @@ function volumeScale(hand: number): number {
   if (!cursor?.laneVolume) return 1;
   const v = cursor.laneVolume(LANES[hand]);
   if (typeof v !== 'number' || !Number.isFinite(v)) return 1;
-  if (v <= 1e-4) return 0;
-  return Math.min(2, v / NOMINAL_VOL[hand]);
+  return Math.max(0, Math.min(1, v)) / NOMINAL_VOL[hand];
 }
 export function laneVolume(lane: Lane): number {
   const h = LANES.indexOf(lane);
@@ -134,7 +132,7 @@ export function syncVolumes() {
   let changed = false;
   for (let h = 0; h < 3; h++) {
     const next = volumeScale(h);
-    if (Math.abs(next - laneScale[h]) > 1e-4 || (next === 0) !== (laneScale[h] === 0)) {
+    if (next !== laneScale[h]) {
       laneScale[h] = next;
       changed = true;
       if (node && chosen[h]) { const m = setMessage(h); if (m) send(m); }
@@ -150,9 +148,7 @@ function setMessage(hand: number): Message | null {
   const params = sounds.toEngine(s.params, anchor());
   const scale = volumeScale(hand);
   laneScale[hand] = scale;
-  const silent = (params.level ?? 1) <= 1e-4 || scale <= 1e-4;
-  params.audible = silent ? 0 : scale;
-  params.bow = silent;
+  params.audible = scale;
   return { t: 'set', hand, params };
 }
 /** The lines of the grid are the relief every voice finds, even before anything was played. The grid hands out the same array until it changes. */
@@ -204,8 +200,7 @@ function send(m: Message) {
   if (node) {
     if (m.t === 'set' && m.hand === 0 && ctx) {
       const q = m.params;
-      const silent = q.bow || (typeof q.audible === 'number' && q.audible <= 1e-4) || (typeof q.level === 'number' && q.level <= 1e-4);
-      const active = !silent && (q.listen === 'all' || q.listen === 'other') && (q.keys || q.particles);
+      const active = !q.bow && (q.listen === 'all' || q.listen === 'other') && (q.keys || q.particles);
       if (active) disconnectPeers ??= listenToRoom(node, ctx);
       else { disconnectPeers?.(); disconnectPeers = null; }
     }
@@ -339,6 +334,7 @@ function end(k: string, fast: boolean) {
 /** Takes over the sound of a lane before its first note, so that note does not wait. */
 export function prepare(lane: Lane, id: string) {
   if (!sounds.saved(id)) return false;
+  id = sounds.canonicalId(id);
   const h = LANES.indexOf(lane), changed = chosen[h] !== id;
   chosen[h] = id;
   if (node && changed) { const m = setMessage(h); if (m) send(m); }
@@ -348,7 +344,7 @@ export function prepare(lane: Lane, id: string) {
 export function trigger(q: Request) {
   const lane = q.lane ?? 'wave', h = LANES.indexOf(lane), hz = Number(q.hz);
   if (h < 0 || !(hz > 0) || !Number.isFinite(hz)) return false;
-  if (chosen[h] !== q.id && !prepare(lane, q.id)) return false;
+  if (chosen[h] !== sounds.canonicalId(q.id) && !prepare(lane, q.id)) return false;
   syncVolumes();
   const preview = q.isPreview === true, keyId = q.keyId ?? (preview ? 'prev' : `n${serial}`), k = key(lane, keyId);
   end(k, true);
@@ -374,15 +370,9 @@ export function trigger(q: Request) {
       ? `wave:sector@${Math.round(24 * Math.log2(first))}`
       : '';
   const n = reuseKey ? repeated.get(reuseKey) ?? ++serial : ++serial;
-  // When Live Room lane Volume is wired via cursor.laneVolume, decouple internal excitation velocity
-  // from speaker volume so turning Volume down to 0 % yields exact silence with full Chromaflux drive.
-  const baseVel = cursor?.laneVolume
-    ? (typeof q.rawVelocity === 'number' && Number.isFinite(q.rawVelocity)
-        ? q.rawVelocity
-        : lane === 'particle'
-          ? (laneScale[h] > 0.02 ? (q.velocity ?? 0.55) / laneScale[h] : 0.55)
-          : (q.velocity ?? 0.8))
-    : (q.velocity ?? 0.8);
+  const baseVel = typeof q.rawVelocity === 'number' && Number.isFinite(q.rawVelocity)
+    ? q.rawVelocity
+    : q.velocity ?? 0.8;
   // The notes of a Hold pattern ring into each other: a little less of each.
   send({ t: 'on', id: n, hz: first, vel: Math.max(0.03, Math.min(1.2, baseVel)) * (q.isHoldPulse ? 0.75 : 1), hand: h, gate });
   if (reuseKey) { if (repeated.size > 400) repeated.clear(); repeated.set(reuseKey, n); }
@@ -445,7 +435,7 @@ export const bindCursor = (c: Cursor | null) => { cursor = c; syncVolumes(); };
 export const arrowKey = () => { arrowAt = performance.now(); };
 export const status = () => ({ node: !!node, chosen: [...chosen], held: [...notes.keys()], latched: latched.size, motion: [...motion], tints: tints.map((x) => ({ ...x })), gain: [...gain] });
 /** Which lanes play this sound now. */
-export const lanesOf = (id: string) => LANES.filter((_, h) => chosen[h] === id);
+export const lanesOf = (id: string) => LANES.filter((_, h) => chosen[h] === sounds.canonicalId(id));
 /** The open lines of the grid in Hz. */
 export const lines = (): number[] => { try { return __NodalBallGrid.lines().map((l) => l.freq); } catch { return []; } };
 /** Smallest distance between two open lines of the grid, in cents. */

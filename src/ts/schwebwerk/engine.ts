@@ -53,7 +53,7 @@ export interface Params {
   after: number;
   /** A silent exciter. Only imprint listeners receive it. */
   bow: boolean;
-  /** Audible mix of this hand, 0..1. 0 = silent bow; 0..1 blends dry output while keeping full imprint excitation. */
+  /** Lane gain, applied to the output after the voices interact. */
   audible: number;
   /** Side-chain levels from the live keyboard and particles to Wave Starter. */
   keys: number;
@@ -141,7 +141,6 @@ export function engineModule() {
   const RUN = 26, SETTLE = 0.44;
   /** Long memory of the landscape: seconds of sounding until a pitch is learned, and until it is forgotten. */
   const LEARN = 2.6, FORGET = 150;
-  const isSilentBow = (q: Params) => q.bow || q.audible <= 1e-4 || q.level <= 1e-4;
   const wrap = (x: number) => x - Math.round(x);
   /** One resonance on the pitch axis: 1 at its centre, `wide` in octaves. */
   const bump = (octaves: number, wide: number) => Math.exp(-0.5 * (octaves / wide) ** 2);
@@ -163,7 +162,6 @@ export function engineModule() {
     rise = 0;            // first stage of the envelope: rounds its corner at the start
     level = 0;           // attack/release envelope
     at = 0;              // Hz, `home` without steps
-    prevAt = 0;          // previous block `at` for sweep-speed detection
     sweep = 0;           // 0..1: smooth measure of pitch-sweep motion (activates fast bow contact)
     wire = 0;            // Timbre Gradient: share of the plucked, buzzing colour ...
     shine = 0;           // ... and of the vowel colour, both 0..1
@@ -248,6 +246,8 @@ export function engineModule() {
     /** Fade of each partial per block, and the width of the capture range relative to a partial. */
     readonly fade = new Float64Array(PARTIALS).fill(1);
     range = 0;
+    sweepRatio = 1;
+    sweepCents = 0;
     releaseTrace = 0;
     /** Extra slope of the landscape's colour, and the level that keeps it as strong as the plain one. */
     readonly shade = new Float64Array(TONES);
@@ -271,6 +271,9 @@ export function engineModule() {
       const { decay, reach } = this.params;
       this.releaseTrace = 1 - Math.exp(-this.dt / Math.max(0.012, this.params.trace));
       this.range = 2 ** (reach / 1200) - 1;
+      const sweepWindow = Math.max(30, reach);
+      this.sweepRatio = 2 ** (sweepWindow / 1200);
+      this.sweepCents = 1200 / sweepWindow;
       let sum = 0;
       for (let k = 0; k < PARTIALS; k++) { this.fade[k] = decay > 0 ? Math.exp((-6.9078 * this.dt * (1 + 0.22 * k)) / decay) : 1; this.tilt[k] = (k + 1) ** -this.params.tilt; sum += this.tilt[k] ** 2; }
       for (let k = 0; k < TONES; k++) this.shade[k] = Math.sqrt(sum) * (k + 1) ** (-0.6 * (this.params.tilt - 0.8));
@@ -312,6 +315,10 @@ export function engineModule() {
       return r;
     });
     private readonly order: Voice[] = new Array(VOICES);
+    private readonly moving: Voice[] = new Array(VOICES);
+    private readonly sweepHz = new Float64Array(VOICES * PARTIALS);
+    private readonly sweepStrength = new Float64Array(VOICES * PARTIALS);
+    private readonly sweepEnd = new Uint16Array(VOICES);
     /** Own output of every voice; the extra slot stays 0 and stands for "no fixed voice". */
     private readonly own = new Float64Array((VOICES + 1) * BLOCK);
     private readonly bow = new Float64Array(BLOCK);
@@ -367,21 +374,17 @@ export function engineModule() {
     /** Changes a hand's sound. Sounding voices follow at once. */
     set(p: Partial<Params>, hand = 0) {
       const h = this.hands[hand];
-      const nextLevel = p.level !== undefined ? p.level : h.params.level;
-      const nextAudible = p.audible !== undefined ? p.audible : (p.bow !== undefined ? (p.bow ? 0 : 1) : h.params.audible);
-      const nextBow = p.bow !== undefined ? (p.bow || nextLevel <= 1e-4 || nextAudible <= 1e-4) : (nextLevel <= 1e-4 || nextAudible <= 1e-4);
-      const patched: Partial<Params> = { ...p, bow: nextBow, audible: nextAudible };
       const clearTrace = h.params.imprint && p.imprint === 0;
       // A hand changing roles must not inherit the previous listener's filters.
-      if (nextBow && !isSilentBow(h.params)) for (const v of this.voices) if (v.hand === hand) {
+      if (p.bow && !h.params.bow) for (const v of this.voices) if (v.hand === hand) {
         this.resetEar(v);
         v.mask.fill(1); v.lift.fill(1);
       }
-      h.set(patched);
+      h.set(p);
       if (clearTrace) for (const v of this.voices) if (v.hand === hand) { v.contact.fill(0); v.familiar.fill(0); v.relief.fill(0); v.crest.fill(0); v.swing.fill(0); v.rippling = false; }
       let sounding = false;
       for (const v of this.voices) if (!v.quiet && v.hand === hand) sounding = true;
-      if (!sounding) { h.glide(1); if (isSilentBow(h.params)) h.now = h.was = 0; }
+      if (!sounding) { h.glide(1); if (h.params.bow || h.params.level === 0 || h.params.audible === 0) h.now = h.was = 0; }
       for (const v of this.voices) if (!v.quiet && v.hand === hand) v.home = h.home(v.played, v.company);
     }
     /** Nothing sounds, and nothing is left in the delay line of the limiter. */
@@ -466,7 +469,7 @@ export function engineModule() {
       const { id, played, velocity, hand, gate, company, open } = note;
       v.next = null; v.cut = 0;
       v.id = id; v.hand = hand; v.company = company; v.played = played; v.gate = open; v.left = gate > 0 ? gate : 0; v.fast = false;
-      v.home = v.at = v.prevAt = this.hands[hand].home(played, company);
+      v.home = v.at = this.hands[hand].home(played, company);
       v.sweep = 0;
       v.age = 0; v.attending = -1; v.heard = 0; v.cents = 0; v.rise = v.level = 0; v.turn0 = -1;
       v.mask.fill(1);
@@ -625,23 +628,25 @@ export function engineModule() {
       this.particlePeak = 0;
       const column = this.blocks % this.stride === 0 ? ((this.blocks / this.stride) % COLUMNS) * ROWS : -1;
       if (column >= 0) { this.land.fill(0, column, column + ROWS); for (let y = 0; y < ROWS; y++) this.worn[y] *= this.forget; }
+      let matchSweeps = false;
       for (let h = 0; h < HANDS; h++) {
-        const a = this.hands[h];
+        const a = this.hands[h], q = a.params;
+        if (!q.bow && q.imprint !== 0 && q.listen !== 'outside') matchSweeps = true;
         a.glide(0.05); a.pulse += a.beat * dt; a.was = a.now;
-        const audible = isSilentBow(a.params) ? 0 : Math.max(0, Math.min(2, a.params.audible));
-        a.now += 0.1 * (a.params.level * audible - a.now);
+        const target = a.params.bow ? 0 : a.params.level * Math.max(0, a.params.audible);
+        a.now += 0.1 * (target - a.now);
+        if (target === 0 && a.now < 1e-5) a.now = 0;
         // A solo wave is playable along X too. Tilt around the lower partials
         // while the same gesture moves shared components from bloom to carve.
         if (h === 0) a.brightness += this.attackTrace * (Math.abs(a.params.imprint) * a.motion - a.brightness);
-        if (isSilentBow(a.params)) {
-          if (a.now < 1e-5) a.now = 0;
+        if (a.params.bow) {
           // The existing X gradient focuses a broad bow down to a single line.
           a.aperture += this.attackTrace * (PARTIALS - (PARTIALS - 1) * a.motion - a.aperture);
         } else {
           a.aperture += this.attackTrace * (PARTIALS - a.aperture);
         }
       }
-      let live = 0;
+      let live = 0, movingCount = 0;
       this.rest++;
       for (let i = 0; i < VOICES; i++) {
         const v = this.voices[i];
@@ -649,11 +654,24 @@ export function engineModule() {
         if (v.quiet) continue;
         this.rest = 0;
         // 5 ms: a pointer moves in steps, a pitch must not.
-        v.prevAt = v.at;
-        if (Math.abs(v.home - v.at) < 1e-6 * v.home) v.at = v.home; else v.at += 0.12 * (v.home - v.at);
-        const speedOct = v.prevAt > 0 ? Math.abs(Math.log2(v.at / v.prevAt)) / dt : 0;
-        const moving = Math.max(0, Math.min(1, (speedOct - 0.12) / 0.35));
-        v.sweep += (moving > v.sweep ? this.attackTrace : this.sweepDecay) * (moving - v.sweep);
+        const before = v.at;
+        if (Math.abs(v.home - before) < 1e-6 * v.home) v.at = v.home; else v.at += 0.12 * (v.home - before);
+        const speedOct = before > 0 && before !== v.at ? Math.abs(Math.log2(v.at / before)) / dt : 0;
+        const speed = Math.max(0, Math.min(1, (speedOct - 0.12) / 0.35));
+        v.sweep += (speed > v.sweep ? this.attackTrace : this.sweepDecay) * (speed - v.sweep);
+        if (matchSweeps && v.sweep >= 0.04 && v.level >= 0.02) {
+          const hand = this.hands[v.hand], hz = v.hz, base = movingCount * PARTIALS;
+          const limit = Math.min(PARTIALS, Math.ceil(hand.aperture));
+          let end = base;
+          for (let k = 0; k < limit; k++) {
+            if (hand.spec[k] <= 0 || hand.there[k] <= 0) continue;
+            this.sweepHz[end] = hz * hand.spec[k];
+            this.sweepStrength[end++] = Math.min(1, v.level * v.ring[k] * 1.4) *
+              Math.min(1, hand.aperture - k) * v.sweep;
+          }
+          this.sweepEnd[movingCount] = end;
+          this.moving[movingCount++] = v;
+        }
         // One voice per block: the load stays even.
         if ((this.blocks + i) % VOICES === 0) this.colour(v);
         let k = live++;
@@ -724,24 +742,19 @@ export function engineModule() {
             // A noisy impact may have no stable pitch. Its real amplitude gates
             // the measured spatial field while tonal matches keep their own detail.
             let direct = 0;
-            if (r > 0 && q.listen !== 'outside') {
-              const fp = f * r, win = Math.max(30, q.reach);
-              for (let j = 0; j < live; j++) {
-                const u = order[j];
-                if (u === v || u.sweep < 0.04 || u.level < 0.02) continue;
+            if (r > 0 && movingCount > 0 && q.listen !== 'outside') {
+              const fp = f * r, lo = fp / hand.sweepRatio, hi = fp * hand.sweepRatio;
+              for (let j = 0; j < movingCount; j++) {
+                const u = this.moving[j];
+                if (u === v) continue;
                 if (q.listen === 'own' && u.hand !== v.hand) continue;
                 if (q.listen === 'other' && u.hand === v.hand) continue;
                 if (q.listen === 'lowest' && u.slot !== v.ref) continue;
-                const uHand = this.hands[u.hand], uf = u.hz, maxK = Math.min(PARTIALS, Math.ceil(uHand.aperture));
-                for (let k = 0; k < maxK; k++) {
-                  const ur = uHand.spec[k];
-                  if (!(ur > 0) || uHand.there[k] <= 0) continue;
-                  const dist = Math.abs(1200 * Math.log2((uf * ur) / fp));
-                  if (dist >= win) continue;
-                  const prox = (1 - (dist / win) ** 2) ** 2;
-                  const ap = Math.max(0, Math.min(1, uHand.aperture - k));
-                  const strength = Math.min(1, u.level * u.ring[k] * 1.4) * ap * u.sweep;
-                  direct = Math.max(direct, prox * strength);
+                for (let k = j * PARTIALS; k < this.sweepEnd[j]; k++) {
+                  const partial = this.sweepHz[k], strength = this.sweepStrength[k];
+                  if (partial <= lo || partial >= hi || strength <= direct) continue;
+                  const dist = hand.sweepCents * Math.log2(partial / fp);
+                  direct = Math.max(direct, (1 - dist * dist) ** 2 * strength);
                 }
               }
             }

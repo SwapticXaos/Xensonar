@@ -28,7 +28,7 @@ const dB = (x) => 20 * Math.log10(x);
 function held(more, sr = 48000) {
   const e = new Engine(sr);
   e.set(sound('Chromaflux', { listen: 'other', ...more }), 1);
-  e.set(sound('Harmonic Bow', { level: 0, release: 0.08 }), 0);
+  e.set(sound('Silent Bow', { release: 0.08 }), 0);
   e.hands[0].motion = 1; e.hands[0].aperture = 1;
   e.noteOn(1, HZ, 0.65, 1);
   play(e, 0.4);

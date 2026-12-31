@@ -46,10 +46,10 @@ test('Level and Volume scale hand output smoothly to 0 % silence while keeping f
   assert.ok(!allKeys.includes('audible'), 'separate audible slider is removed from editor sections');
   assert.ok(allKeys.includes('level'), 'level control remains in Shape section');
 
-  const run = (level) => {
+  const run = (level, audible = 1) => {
     const e = new Engine(48000);
     e.set(sound('Chromaflux', { listen: 'other', imprint: 1, trace: 0.3 }), 1);
-    e.set(sound('Harmonic Bow', { level }), 0);
+    e.set(sound('Harmonic Bow', { level, audible, pull: 0, imprint: 0 }), 0);
     e.hands[0].motion = 1; e.hands[0].aperture = 1;
     e.noteOn(1, 165, 0.65, 1);
     play(e, 0.3);
@@ -62,8 +62,15 @@ test('Level and Volume scale hand output smoothly to 0 % silence while keeping f
   const silent = run(0);
   const quarter = run(0.25);
   const full = run(1);
+  const muted = run(1, 0);
 
   assert.equal(silent.bowRms, 0, '0 % level outputs exact silence');
+  assert.equal(muted.bowRms, 0, '0 % lane volume outputs exact silence');
+  assert.ok(run(0.001).bowRms > 0, 'a positive near-zero level still outputs audio');
+  for (const result of [silent, quarter, muted]) {
+    assert.equal(result.contact, full.contact);
+    assert.equal(result.mask, full.mask);
+  }
   assert.ok(quarter.bowRms > 0.005 && full.bowRms > 0.02, 'audible level produces sound');
   const ratio = quarter.bowRms / full.bowRms;
   assert.ok(ratio > 0.2 && ratio < 0.3, `25 % level ratio should be ~0.25, got ${ratio.toFixed(3)}`);
@@ -77,14 +84,15 @@ test('Level and Volume scale hand output smoothly to 0 % silence while keeping f
   assert.equal(legacyBow.output, 'bow');
   const legacyAudible = clean({ level: 1, audible: 0.35 });
   assert.ok(Math.abs(legacyAudible.level - 0.35) < 1e-6);
-  assert.equal(legacyAudible.audible, 1);
+  assert.equal(clean(legacyAudible).level, legacyAudible.level);
+  assert.equal(clean({ output: 'bow', level: 0, audible: 1 }).output, 'audio');
   assert.equal(legacyAudible.output, 'audio');
 });
 
 test('sweeping bow glissando rapidly imprints Chromaflux partials without 4-pole filter dead zone', () => {
   const e = new Engine(48000);
   e.set(sound('Chromaflux', { listen: 'other', imprint: 1, trace: 0.25, reach: 90 }), 1);
-  e.set(sound('Harmonic Bow', { level: 0 }), 0);
+  e.set(sound('Silent Bow'), 0);
   e.hands[0].motion = 1; e.hands[0].aperture = 1;
   const hz = 165;
   e.noteOn(1, hz, 0.65, 1);
@@ -110,7 +118,7 @@ test('sweeping bow glissando rapidly imprints Chromaflux partials without 4-pole
 test('Afterimage sings back clearly even after a realistic musical release (1.0 s)', () => {
   const e = new Engine(48000);
   e.set(sound('Afterimage', { listen: 'other' }), 1);
-  e.set(sound('Harmonic Bow', { level: 0, release: 1.0 }), 0);
+  e.set(sound('Silent Bow', { release: 1.0 }), 0);
   e.hands[0].motion = 1; e.hands[0].aperture = 1;
 
   const hz = 165;
@@ -234,7 +242,7 @@ test('host pointer release handles pointerup, pointercancel, touchend cleanly an
   await new Promise((r) => setImmediate(r));
   const set0 = [...posted].reverse().find((m) => m.t === 'set' && m.hand === 0);
   const on0 = posted.find((m) => m.t === 'on' && m.hand === 0);
-  assert.ok(set0 && set0.params.audible === 0 && set0.params.bow === true, 'Volume 0 % switches hand to silent exciter');
+  assert.ok(set0 && set0.params.audible === 0 && set0.params.bow === false, 'Volume 0 % preserves the original voice model');
   assert.ok(on0 && Math.abs(on0.vel - 0.8) < 1e-6, `internal excitation keeps full rawVelocity at Volume 0 % (got ${on0 && on0.vel})`);
 
   posted.length = 0;
