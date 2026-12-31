@@ -362,3 +362,4 @@ spectral_paint_stroke_and_overlay_ts.test.cjs
 workspace_and_transport_ts.test.cjs
 drum_body_compiler_ts.test.cjs
 spectral_paint_stamp_sampler_ts.test.cjs
+field_agent_physics_ts.test.cjs

@@ -77,6 +77,9 @@ function loadGridHandleRuntime() {
     box
   );
 
+  const { compileOne } = require(path.join(__dirname, '..', 'tools/ts_module.cjs'));
+  vm.runInContext(compileOne(path.join(__dirname, '..', 'src/ts/live/fieldAgentPhysics.ts')), box);
+
   const canvasSrc = read('src/rhythm/03b_drum_agents_and_canvas_ui.js');
   const dStart = canvasSrc.indexOf('function __xenDrawGridHandleHover(');
   const dEnd = canvasSrc.indexOf('function V2e(', dStart);

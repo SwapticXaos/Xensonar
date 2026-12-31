@@ -403,6 +403,7 @@
         "src/audio/entrophon/03_native_bridge.js",
         "src/audio/07_governor_and_drums.js",
         "src/audio/07b_live_voice_host.js",
+        "src/ts/live/fieldAgentPhysics.ts",
         "src/rhythm/03_live_drum_bodies.js",
         "src/rhythm/03b_drum_agents_and_canvas_ui.js",
         "src/rhythm/03b_drum_session_workspace.js",

@@ -1,392 +1,406 @@
-function k2e(/** @type {Xen.SoundFrame} */ e) {
-  if (__xenDroneIsPilot(e.params.dronePreset)) return __xenRefucktorSync(e);
-  __xenRefucktorSync(e);
+const __xenBlendMyzelFreq = (baseHz, myzelBaseHz, amount) => DF(baseHz, myzelBaseHz, amount, kx, Up);
+
+function k2e(/** @type {Xen.SoundFrame} */ frame) {
+  if (__xenDroneIsPilot(frame.params.dronePreset)) return __xenRefucktorSync(frame);
+  __xenRefucktorSync(frame);
   const {
-      ctx: t,
-      state: n,
-      params: r,
-      t: a,
-      osc: o,
-      filter: i,
-      gain: s,
-      myceliumDroneModRef: l,
-      myzelEnabled: c,
-      myzelLayerModRef: d,
-      myzelGateRef: p,
-      room3BodyEnabled: f,
-      room3TimbreStateRef: b,
-      droneVolume: g
-    } = e,
-    y = Ix[r.dronePreset] ?? Ix.warm_pad,
-    x = clampNum(r.droneTimbre, 0, 1),
-    A = Math.pow(x, 1.15),
-    M = Math.log2(y.overtoneRatio) * 1200,
-    v = l.current,
-    w = c ? d.current : null,
-    R = c ? p.current : 0,
-    k = f && c ? b.current : null,
-    I = 55 + (1 - n.cursorY / ir) * 385,
-    E = w ? clampNum(0.88 + (w.lowpassHz / 3200) * 0.28 + R * 0.12 + w.shimmer * 1.5, 0.78, 1.45) : 1,
-    F = w ? 1 + R * 0.06 + w.shimmer * 0.55 : 1,
-    L = w ? DF(I, w.baseHz, clampNum(0.08 + R * 0.12 + w.shimmer * 0.22, 0, 0.32), kx, Up) : I,
-    B = k ? clampNum(0.92 + k.air * 0.16 + k.resonanceFocus * 0.14 - k.damping * 0.08, 0.82, 1.34) : 1,
-    O =
-      (y.cutoffBase + (n.cursorX / vr) * y.cutoffSpan) *
-      (1 + v.filterBias) *
-      E *
-      B *
-      Math.pow(2, (x - 0.5) * (y.timbreCutoffOctaves ?? 0));
-  ((n.wobble *= 0.975), (n.wobblePhase += 0.15 + n.wobble * 0.25));
-  const T = Math.sin(n.wobblePhase) * n.wobble,
-    _ = clampNum((r.droneVibrato || 0) + v.vibratoBias, 0, 1),
-    G = Math.pow(
-      2,
-      (Math.sin(a * (y.vibratoRateHz ?? 5) * Math.PI * 2) * (y.vibratoCents ?? 50) * _) / 1200
-    ),
-    j = (L + T * 4) * G,
-    N = t.currentTime,
-    W = g <= 5e-4;
-  return (
-    n.myceliumFormantFilter &&
-      n.myceliumFormantGain &&
-      (__xenParamTarget(n.myceliumFormantFilter.frequency, v.formantCenterHz, N, 0.18),
-      __xenParamTarget(n.myceliumFormantFilter.Q, v.formantQ, N, 0.18),
-      __xenParamTarget(n.myceliumFormantGain.gain, W ? 0 : v.formantWet, N, W ? 0.025 : 0.18)),
-    y.colourMorph ? __xenDroneColour(t, o, x, n) : o.type !== y.oscA && (o.type = y.oscA),
-    i.type !== y.filterType && (i.type = y.filterType),
-    __xenParamTarget(o.frequency, j, N, 0.15),
-    __xenParamTarget(i.frequency, O + T * 800, N, 0.15),
-    __xenParamTarget(i.Q, y.qBase + x * y.qSpan + (k?.resonanceFocus ?? 0) * 0.9, N, 0.15),
+    ctx,
+    state,
+    params,
+    t: timeSec,
+    osc,
+    filter,
+    gain,
+    myceliumDroneModRef,
+    myzelEnabled,
+    myzelLayerModRef,
+    myzelGateRef,
+    room3BodyEnabled,
+    room3TimbreStateRef,
+    droneVolume
+  } = frame;
+  const preset = Ix[params.dronePreset] ?? Ix.warm_pad;
+  const myceliumMod = myceliumDroneModRef.current;
+  const myzelMod = myzelEnabled ? myzelLayerModRef.current : null;
+  const myzelGate = myzelEnabled ? myzelGateRef.current : 0;
+  const room3Timbre = room3BodyEnabled && myzelEnabled ? room3TimbreStateRef.current : null;
+
+  const targets = __XenTs_fieldAgentPhysics.computeDroneFrameTargets({
+    preset,
+    droneTimbre: params.droneTimbre,
+    droneVibrato: params.droneVibrato,
+    cursorX: state.cursorX,
+    cursorY: state.cursorY,
+    fieldWidth: vr,
+    fieldHeight: ir,
+    timeSec,
+    wobble: state.wobble,
+    wobblePhase: state.wobblePhase,
+    droneVolume,
+    myceliumMod,
+    myzelMod,
+    myzelGate,
+    room3Timbre,
+    blendMyzelFreq: __xenBlendMyzelFreq
+  });
+
+  state.wobble = targets.nextWobble;
+  state.wobblePhase = targets.nextWobblePhase;
+  const nowSec = ctx.currentTime;
+  const gainTau = targets.muted ? 0.025 : 0.15;
+
+  if (state.myceliumFormantFilter && state.myceliumFormantGain) {
+    __xenParamTarget(state.myceliumFormantFilter.frequency, myceliumMod.formantCenterHz, nowSec, 0.18);
+    __xenParamTarget(state.myceliumFormantFilter.Q, myceliumMod.formantQ, nowSec, 0.18);
     __xenParamTarget(
-      s.gain,
-      W ? 1e-4 : (y.gainA + x * y.gainASpan + T * 0.015) * F * (1 + (k?.bodyMix ?? 0) * 0.06),
-      N,
-      W ? 0.025 : 0.15
-    ),
-    n.oscB &&
-      n.gainB &&
-      (n.oscB.type !== y.oscB && (n.oscB.type = y.oscB),
-      __xenParamTarget(n.oscB.frequency, j, N, 0.15),
-      __xenParamTarget(
-        n.oscB.detune,
-        M + A * y.overtoneDriftCents + (k?.inharmonicity ?? 0) * 22,
-        N,
-        0.15
-      ),
-      __xenParamTarget(
-        n.gainB.gain,
-        W
-          ? 1e-4
-          : (y.gainBBase + A * y.gainBProfile) *
-              (1 + R * 0.08 + (k?.partialGroups.formant ?? 0) * 0.04),
-        N,
-        W ? 0.025 : 0.15
-      )),
-    n.lfo &&
-      n.lfoGain &&
-      (__xenParamTarget(n.lfo.frequency, y.lfoBase + x * y.lfoSpan, N, 0.15),
-      __xenParamTarget(n.lfoGain.gain, 2 + x * 10, N, 0.15)),
-    oc.forEach((V) => {
-      const U = n.jiOscs[V.label],
-        H = n.jiGains[V.label];
-      if (U && H) {
-        __xenParamTarget(U.frequency, j * V.ratio, N, 0.15);
-        const K = r.droneJIOvertones[V.label] || 0;
-        __xenParamTarget(H.gain, W ? 0 : K * 0.015, N, W ? 0.025 : 0.15);
-      }
-      const q = n.manualJiOscs[V.label];
-      q && __xenParamTarget(q.frequency, j * V.ratio, N, 0.15);
-    }),
-    I
-  );
+      state.myceliumFormantGain.gain,
+      targets.formantWet,
+      nowSec,
+      targets.muted ? 0.025 : 0.18
+    );
+  }
+  if (preset.colourMorph) {
+    __xenDroneColour(ctx, osc, clampNum(params.droneTimbre, 0, 1), state);
+  } else if (osc.type !== preset.oscA) {
+    osc.type = preset.oscA;
+  }
+  if (filter.type !== preset.filterType) filter.type = preset.filterType;
+
+  __xenParamTarget(osc.frequency, targets.targetFreqHz, nowSec, 0.15);
+  __xenParamTarget(filter.frequency, targets.cutoffHz, nowSec, 0.15);
+  __xenParamTarget(filter.Q, targets.qValue, nowSec, 0.15);
+  __xenParamTarget(gain.gain, targets.gainA, nowSec, gainTau);
+
+  if (state.oscB && state.gainB) {
+    if (state.oscB.type !== preset.oscB) state.oscB.type = preset.oscB;
+    __xenParamTarget(state.oscB.frequency, targets.targetFreqHz, nowSec, 0.15);
+    __xenParamTarget(state.oscB.detune, targets.oscBDetuneCents, nowSec, 0.15);
+    __xenParamTarget(state.gainB.gain, targets.gainB, nowSec, gainTau);
+  }
+  if (state.lfo && state.lfoGain) {
+    __xenParamTarget(state.lfo.frequency, targets.lfoFreqHz, nowSec, 0.15);
+    __xenParamTarget(state.lfoGain.gain, targets.lfoGain, nowSec, 0.15);
+  }
+  oc.forEach((overtone) => {
+    const jiOsc = state.jiOscs[overtone.label];
+    const jiGain = state.jiGains[overtone.label];
+    if (jiOsc && jiGain) {
+      __xenParamTarget(jiOsc.frequency, targets.targetFreqHz * overtone.ratio, nowSec, 0.15);
+      const level = params.droneJIOvertones[overtone.label] || 0;
+      __xenParamTarget(jiGain.gain, targets.muted ? 0 : level * 0.015, nowSec, gainTau);
+    }
+    const manualOsc = state.manualJiOscs[overtone.label];
+    if (manualOsc) {
+      __xenParamTarget(manualOsc.frequency, targets.targetFreqHz * overtone.ratio, nowSec, 0.15);
+    }
+  });
+  return targets.baseFreqHz;
 }
-function P2e(e) {
-  const { active: t, config: n, cursor: r, oscillatorBall: a } = e;
-  if (!t) return [{ x: r.x, y: r.y, weight: 1 }];
-  const o = [];
-  return (
-    n.nomadAttractors.cursor && o.push({ x: r.x, y: r.y, weight: 1 }),
-    n.nomadAttractors.oscillatorBall && a && o.push({ x: a.x, y: a.y, weight: 1.2 }),
-    o
-  );
+
+function P2e(options) {
+  return __XenTs_fieldAgentPhysics.resolveFieldAttractors(options);
 }
-function nO(e) {
-  return Tj(e.eventSoundSelectionId ?? e.fallbackResidentSound, {
-    elasticPitch: !!e.elasticPitchEnabled
+
+function nO(options) {
+  return Tj(options.eventSoundSelectionId ?? options.fallbackResidentSound, {
+    elasticPitch: !!options.elasticPitchEnabled
   });
 }
-function I2e(/** @type {Xen.Props<'audioCtx'>} */ e) {
-  const t = LRe({
-      active: e.active,
-      config: e.config,
-      nodes: e.nodes,
-      oscillatorBall: e.oscillatorBall,
-      sourceWidth: e.sourceWidth,
-      sourceHeight: e.sourceHeight,
-      targetWidth: e.targetWidth,
-      targetHeight: e.targetHeight
-    }),
-    n = BRe({
-      frame: t,
-      active: e.active,
-      config: e.config,
-      ripples: e.ripples,
-      sectorPulses: e.sectorPulses,
-      nowMs: e.nowMs,
-      targetFreq: e.targetFreq
-    });
-  if (n.length === 0)
+
+function I2e(/** @type {Xen.Props<'audioCtx'>} */ options) {
+  const frame = LRe({
+    active: options.active,
+    config: options.config,
+    nodes: options.nodes,
+    oscillatorBall: options.oscillatorBall,
+    sourceWidth: options.sourceWidth,
+    sourceHeight: options.sourceHeight,
+    targetWidth: options.targetWidth,
+    targetHeight: options.targetHeight
+  });
+  const events = BRe({
+    frame,
+    active: options.active,
+    config: options.config,
+    ripples: options.ripples,
+    sectorPulses: options.sectorPulses,
+    nowMs: options.nowMs,
+    targetFreq: options.targetFreq
+  });
+  if (events.length === 0) {
     return {
       residentEventCount: 0,
       queuedEventCount: 0,
       directEventCount: 0,
-      quantized: e.quantizeOn
+      quantized: options.quantizeOn
     };
-  if (e.quantizeOn) {
-    const r = e.audioCtx;
-    if (!r)
+  }
+  if (options.quantizeOn) {
+    const audioCtx = options.audioCtx;
+    if (!audioCtx) {
       return {
-        residentEventCount: n.length,
+        residentEventCount: events.length,
         queuedEventCount: 0,
         directEventCount: 0,
-        quantized: !0
+        quantized: true
       };
-    const a = Ii(r),
-      o = yS(e.gridTempoBpm, e.quantizeGrid, e.quantizeReferenceBars ?? 1),
-      i = finiteOr(e.quantizeAnchorRef.current, a);
-    return (
-      (e.quantizeAnchorRef.current = i),
-      n.forEach((s) => {
-        const l = nO({
-            eventSoundSelectionId: s.soundSelectionId,
-            elasticPitchEnabled: s.elasticPitchEnabled,
-            fallbackResidentSound: e.config.residentSound
-          }),
-          c = `resident:${s.targetId}:${s.sourceKind}`,
-          d = hitDueTime({ nowSec: a, stepSec: o, anchorSec: i, sourceKey: c, targetKind: "resident" });
-        queueHit(e.waveCollisionQueueRef.current, {
-          dueTime: d.dueTime,
-          macroDueTime: d.macroDueTime,
-          sourceKey: c,
-          freq: s.freq * l.collision.freqMul,
-          amp: jP(e.config, s.amp, l.collision.ampMul),
-          preset: l.collision.preset,
-          x: s.x,
-          y: s.y,
-          waveGain: s.waveGain,
-          targetKind: "resident"
-        });
-      }),
-      {
-        residentEventCount: n.length,
-        queuedEventCount: n.length,
-        directEventCount: 0,
-        quantized: !0
-      }
+    }
+    const nowSec = Ii(audioCtx);
+    const stepSec = yS(
+      options.gridTempoBpm,
+      options.quantizeGrid,
+      options.quantizeReferenceBars ?? 1
     );
-  }
-  return (
-    n.forEach((r) => {
-      const a = nO({
-        eventSoundSelectionId: r.soundSelectionId,
-        elasticPitchEnabled: r.elasticPitchEnabled,
-        fallbackResidentSound: e.config.residentSound
+    const anchorSec = finiteOr(options.quantizeAnchorRef.current, nowSec);
+    options.quantizeAnchorRef.current = anchorSec;
+    events.forEach((evt) => {
+      const sound = nO({
+        eventSoundSelectionId: evt.soundSelectionId,
+        elasticPitchEnabled: evt.elasticPitchEnabled,
+        fallbackResidentSound: options.config.residentSound
       });
-      e.playNexusAgentTone(
-        r.freq * a.collision.freqMul,
-        jP(e.config, r.amp, a.collision.ampMul),
-        e.echoOn && e.delayNode ? e.delayNode : void 0,
-        void 0,
-        a.collision.preset,
-        void 0,
-        "resident"
-      );
-    }),
-    { residentEventCount: n.length, queuedEventCount: 0, directEventCount: n.length, quantized: !1 }
-  );
+      const sourceKey = `resident:${evt.targetId}:${evt.sourceKind}`;
+      const due = hitDueTime({
+        nowSec,
+        stepSec,
+        anchorSec,
+        sourceKey,
+        targetKind: "resident"
+      });
+      queueHit(options.waveCollisionQueueRef.current, {
+        dueTime: due.dueTime,
+        macroDueTime: due.macroDueTime,
+        sourceKey,
+        freq: evt.freq * sound.collision.freqMul,
+        amp: jP(options.config, evt.amp, sound.collision.ampMul),
+        preset: sound.collision.preset,
+        x: evt.x,
+        y: evt.y,
+        waveGain: evt.waveGain,
+        targetKind: "resident"
+      });
+    });
+    return {
+      residentEventCount: events.length,
+      queuedEventCount: events.length,
+      directEventCount: 0,
+      quantized: true
+    };
+  }
+  events.forEach((evt) => {
+    const sound = nO({
+      eventSoundSelectionId: evt.soundSelectionId,
+      elasticPitchEnabled: evt.elasticPitchEnabled,
+      fallbackResidentSound: options.config.residentSound
+    });
+    options.playNexusAgentTone(
+      evt.freq * sound.collision.freqMul,
+      jP(options.config, evt.amp, sound.collision.ampMul),
+      options.echoOn && options.delayNode ? options.delayNode : undefined,
+      undefined,
+      sound.collision.preset,
+      undefined,
+      "resident"
+    );
+  });
+  return {
+    residentEventCount: events.length,
+    queuedEventCount: 0,
+    directEventCount: events.length,
+    quantized: false
+  };
 }
-function D2e(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ e) {
-  const { candidate: t, params: n, onParticleTone: r } = e,
-    { agent: a, agentIndex: o, targetFreq: i, waveGain: s } = t;
-  if (
-    ((a.lastAudioIntentHit = t.frameNowMs),
-    (a.lastAudioIntentAudioTimeSec = t.audioTimeSec),
-    (a.lastAudioIntentGain = s),
-    (a.lastAudioIntentX = t.x),
-    (a.lastAudioIntentY = t.y),
-    n.quantizeOn || n.particleMute)
-  )
-    return;
-  const excitation = (n.agentVolumes[o] ?? 1) * Math.pow(s, 2.2),
-    l = n.particleVolume * excitation,
-    c = particlePitch(i, a.ratio);
-  r({
-    agentIndex: o,
-    playbackFreq: c.playbackFreq,
-    rootFreq: c.rootFreq,
-    volume: l,
+
+function D2e(/** @type {{ params: Xen.LiveParams; [own: string]: any }} */ options) {
+  const { candidate, params, onParticleTone } = options;
+  const { agent, agentIndex, targetFreq, waveGain } = candidate;
+  agent.lastAudioIntentHit = candidate.frameNowMs;
+  agent.lastAudioIntentAudioTimeSec = candidate.audioTimeSec;
+  agent.lastAudioIntentGain = waveGain;
+  agent.lastAudioIntentX = candidate.x;
+  agent.lastAudioIntentY = candidate.y;
+  if (params.quantizeOn || params.particleMute) return;
+
+  const { excitation, volume } = __XenTs_fieldAgentPhysics.computeParticleExcitation(
+    params.agentVolumes[agentIndex],
+    waveGain,
+    params.particleVolume
+  );
+  const pitch = particlePitch(targetFreq, agent.ratio);
+  onParticleTone({
+    agentIndex,
+    playbackFreq: pitch.playbackFreq,
+    rootFreq: pitch.rootFreq,
+    volume,
     excitation,
-    position: { x: t.x, y: t.y }
+    position: { x: candidate.x, y: candidate.y }
   });
 }
-const _9 = {
-  maxImpactRipples: 260,
-  maxAgentSpeed: 2.5,
-  hitCooldownMs: 400,
-  shellThicknessPx: 8,
-  impactRippleMaxRadius: 64,
-  impactRippleMinLife: 0.02,
-  impactRippleRadiusStep: 1.85,
-  impactRippleLifeStep: 0.046,
-  historyLimit: 25,
-  edgeMarginPx: 50,
-  edgePush: 0.1,
-  randomDrift: 0.15,
-  attractorRadiusPx: 250,
-  attractorStrength: 0.04
-};
+
+const _9 = __XenTs_fieldAgentPhysics.FIELD_AGENT_PHYSICS;
+
 /** Ring where a particle has struck something.
- * @param {{ state: Xen.LiveGraph; params: Xen.LiveParams; agentIndex: number; x: number; y: number }} e */
-function rO(e) {
-  const t = bj(e.params.particleSystem, e.agentIndex, e.state.agents.length);
-  e.state.impactRipples.push({ x: e.x, y: e.y, radius: 2, life: 1, hue: t });
-  const n = e.state.impactRipples.length - _9.maxImpactRipples;
-  n > 0 && e.state.impactRipples.splice(0, n);
+ * @param {{ state: Xen.LiveGraph; params: Xen.LiveParams; agentIndex: number; x: number; y: number }} options */
+function rO(options) {
+  const hue = bj(options.params.particleSystem, options.agentIndex, options.state.agents.length);
+  options.state.impactRipples.push({ x: options.x, y: options.y, radius: 2, life: 1, hue });
+  const overflow = options.state.impactRipples.length - _9.maxImpactRipples;
+  if (overflow > 0) options.state.impactRipples.splice(0, overflow);
 }
-function N2e(/** @type {Xen.LiveStep} */ e) {
+
+function N2e(/** @type {Xen.LiveStep} */ step) {
   const {
-      state: t,
-      params: n,
-      frameNowMs: r,
-      particleMotionScale: a,
-      waveMotionScale: o,
-      baseWaveSpeed: i,
-      targetFreq: s,
-      installationAttractors: l,
-      fieldWidth: c,
-      fieldHeight: d,
-      audioNowSec: p,
-      onParticleTone: f
-    } = e,
-    b = _9,
-    g = i * o,
-    y = [],
-    w = a;
-  if (t.impactRipples.length) {
-    let irW = 0;
-    for (let k = 0; k < t.impactRipples.length; k += 1) {
-      const I = t.impactRipples[k];
-      if (I.life > b.impactRippleMinLife && I.radius < b.impactRippleMaxRadius) {
-        I.radius += b.impactRippleRadiusStep * a;
-        I.life -= b.impactRippleLifeStep * a;
-        t.impactRipples[irW++] = I;
+    state,
+    params,
+    frameNowMs,
+    particleMotionScale,
+    waveMotionScale,
+    baseWaveSpeed,
+    targetFreq,
+    installationAttractors,
+    fieldWidth,
+    fieldHeight,
+    audioNowSec,
+    onParticleTone
+  } = step;
+  const physics = _9;
+  const waveRadiusDelta = baseWaveSpeed * waveMotionScale;
+  const hitCandidates = [];
+  const motionScale = particleMotionScale;
+
+  __XenTs_fieldAgentPhysics.advanceImpactRipplesInPlace(
+    state.impactRipples,
+    particleMotionScale,
+    physics
+  );
+
+  for (let agentIndex = 0; agentIndex < state.agents.length; agentIndex += 1) {
+    const agent = state.agents[agentIndex];
+    agent.vx += (Math.random() - 0.5) * physics.randomDrift * motionScale;
+    agent.vy += (Math.random() - 0.5) * physics.randomDrift * motionScale;
+
+    for (let attrIdx = 0; attrIdx < installationAttractors.length; attrIdx += 1) {
+      const attractor = installationAttractors[attrIdx];
+      const dx = attractor.x - agent.x;
+      const dy = attractor.y - agent.y;
+      const dist = Math.max(1, Math.hypot(dx, dy));
+      if (dist < physics.attractorRadiusPx) {
+        const pull = physics.attractorStrength * attractor.weight * motionScale;
+        agent.vx += (dx / dist) * pull;
+        agent.vy += (dy / dist) * pull;
       }
     }
-    t.impactRipples.length = irW;
-  }
-  for (let k = 0; k < t.agents.length; k += 1) {
-    const I = t.agents[k];
-    ((I.vx += (Math.random() - 0.5) * b.randomDrift * w),
-      (I.vy += (Math.random() - 0.5) * b.randomDrift * w));
-    for (let O = 0; O < l.length; O += 1) {
-      const T = l[O],
-        _ = T.x - I.x,
-        G = T.y - I.y,
-        j = Math.max(1, Math.hypot(_, G));
-      if (j < b.attractorRadiusPx) {
-        const N = b.attractorStrength * T.weight * w;
-        ((I.vx += (_ / j) * N), (I.vy += (G / j) * N));
+
+    for (let ripIdx = 0; ripIdx < state.ripples.length; ripIdx += 1) {
+      const ripple = state.ripples[ripIdx];
+      const dx = ripple.x - agent.x;
+      const dy = ripple.y - agent.y;
+      const dist = Math.hypot(dx, dy);
+      const prevRadius = ripple.prevRadius ?? Math.max(0, ripple.radius - waveRadiusDelta);
+      if (
+        !AM(dist, prevRadius, ripple.radius, physics.shellThicknessPx) ||
+        frameNowMs - agent.lastHit <= physics.hitCooldownMs
+      ) {
+        continue;
       }
+      const contactFrac = xM(dist, prevRadius, ripple.radius);
+      agent.lastHit = frameNowMs;
+      agent.lastHitAudioTimeSec = audioNowSec();
+      rO({ state, params, agentIndex, x: agent.x, y: agent.y });
+      const radiusRatio =
+        ripple.maxRadius > 0
+          ? (prevRadius + (ripple.radius - prevRadius) * contactFrac) / ripple.maxRadius
+          : 0;
+      const waveGain = Ex(radiusRatio, ripple.decay);
+      agent.lastHitGain = waveGain;
+      agent.lastHitX = agent.x;
+      agent.lastHitY = agent.y;
+      agent.vx -= (dx / Math.max(1, dist)) * 3;
+      agent.vy -= (dy / Math.max(1, dist)) * 3;
+      state.wobble = Math.min(1, state.wobble + 0.35);
+      hitCandidates.push({
+        agent,
+        agentIndex,
+        frameNowMs,
+        audioTimeSec: agent.lastHitAudioTimeSec ?? audioNowSec(),
+        waveGain,
+        x: agent.x,
+        y: agent.y,
+        targetFreq,
+        sourceKind: "ripple"
+      });
     }
-    for (let O = 0; O < t.ripples.length; O += 1) {
-      const T = t.ripples[O],
-        _ = T.x - I.x,
-        G = T.y - I.y,
-        j = Math.hypot(_, G),
-        N = T.prevRadius ?? Math.max(0, T.radius - g);
-      if (!AM(j, N, T.radius, b.shellThicknessPx) || r - I.lastHit <= b.hitCooldownMs) continue;
-      const W = xM(j, N, T.radius);
-      ((I.lastHit = r),
-        (I.lastHitAudioTimeSec = p()),
-        rO({ state: t, params: n, agentIndex: k, x: I.x, y: I.y }));
-      const V = T.maxRadius > 0 ? (N + (T.radius - N) * W) / T.maxRadius : 0,
-        U = Ex(V, T.decay);
-      ((I.lastHitGain = U),
-        (I.lastHitX = I.x),
-        (I.lastHitY = I.y),
-        (I.vx -= (_ / Math.max(1, j)) * 3),
-        (I.vy -= (G / Math.max(1, j)) * 3),
-        (t.wobble = Math.min(1, t.wobble + 0.35)),
-        y.push({
-          agent: I,
-          agentIndex: k,
-          frameNowMs: r,
-          audioTimeSec: I.lastHitAudioTimeSec ?? p(),
-          waveGain: U,
-          x: I.x,
-          y: I.y,
-          targetFreq: s,
-          sourceKind: "ripple"
-        }));
+
+    for (let secIdx = 0; secIdx < state.sectorPulses.length; secIdx += 1) {
+      const pulse = state.sectorPulses[secIdx];
+      if (pulse.hitAgents.includes(agentIndex)) continue;
+      const dx = agent.x - pulse.x;
+      const dy = agent.y - pulse.y;
+      const dist = Math.hypot(dx, dy);
+      const prevRadius = pulse.prevRadius ?? Math.max(0, pulse.radius - waveRadiusDelta);
+      if (!AM(dist, prevRadius, pulse.radius, physics.shellThicknessPx)) continue;
+      const dirAngle = k9(pulse.direction);
+      const halfCone = Math.PI / 4;
+      const agentAngle = Math.atan2(dy, dx);
+      if (Math.abs(C9(agentAngle, dirAngle)) > halfCone) continue;
+
+      const contactFrac = xM(dist, prevRadius, pulse.radius);
+      pulse.hitAgents.push(agentIndex);
+      agent.lastHit = frameNowMs;
+      agent.lastHitAudioTimeSec = audioNowSec();
+      rO({ state, params, agentIndex, x: agent.x, y: agent.y });
+      const radiusRatio =
+        pulse.maxRadius > 0
+          ? (prevRadius + (pulse.radius - prevRadius) * contactFrac) / pulse.maxRadius
+          : 0;
+      const waveGain = Ex(radiusRatio, pulse.decay);
+      agent.lastHitGain = waveGain;
+      agent.lastHitX = agent.x;
+      agent.lastHitY = agent.y;
+      agent.vx += (dx / Math.max(1, dist)) * 3;
+      agent.vy += (dy / Math.max(1, dist)) * 3;
+      state.wobble = Math.min(1, state.wobble + 0.35);
+      hitCandidates.push({
+        agent,
+        agentIndex,
+        frameNowMs,
+        audioTimeSec: agent.lastHitAudioTimeSec ?? audioNowSec(),
+        waveGain,
+        x: agent.x,
+        y: agent.y,
+        targetFreq,
+        sourceKind: "sector"
+      });
     }
-    for (let O = 0; O < t.sectorPulses.length; O += 1) {
-      const T = t.sectorPulses[O];
-      if (T.hitAgents.includes(k)) continue;
-      const _ = I.x - T.x,
-        G = I.y - T.y,
-        j = Math.hypot(_, G),
-        N = T.prevRadius ?? Math.max(0, T.radius - g);
-      if (!AM(j, N, T.radius, b.shellThicknessPx)) continue;
-      const W = k9(T.direction),
-        V = Math.PI / 4,
-        U = Math.atan2(G, _),
-        H = C9(U, W);
-      if (Math.abs(H) > V) continue;
-      const q = xM(j, N, T.radius);
-      (T.hitAgents.push(k),
-        (I.lastHit = r),
-        (I.lastHitAudioTimeSec = p()),
-        rO({ state: t, params: n, agentIndex: k, x: I.x, y: I.y }));
-      const K = T.maxRadius > 0 ? (N + (T.radius - N) * q) / T.maxRadius : 0,
-        Y = Ex(K, T.decay);
-      ((I.lastHitGain = Y),
-        (I.lastHitX = I.x),
-        (I.lastHitY = I.y),
-        (I.vx += (_ / Math.max(1, j)) * 3),
-        (I.vy += (G / Math.max(1, j)) * 3),
-        (t.wobble = Math.min(1, t.wobble + 0.35)),
-        y.push({
-          agent: I,
-          agentIndex: k,
-          frameNowMs: r,
-          audioTimeSec: I.lastHitAudioTimeSec ?? p(),
-          waveGain: Y,
-          x: I.x,
-          y: I.y,
-          targetFreq: s,
-          sourceKind: "sector"
-        }));
+
+    const speed = Math.hypot(agent.vx, agent.vy);
+    if (speed > physics.maxAgentSpeed) {
+      agent.vx = (agent.vx / speed) * physics.maxAgentSpeed;
+      agent.vy = (agent.vy / speed) * physics.maxAgentSpeed;
     }
-    const E = Math.hypot(I.vx, I.vy);
-    E > b.maxAgentSpeed &&
-      ((I.vx = (I.vx / E) * b.maxAgentSpeed), (I.vy = (I.vy / E) * b.maxAgentSpeed));
-    ((I.previousX = I.x),
-      (I.previousY = I.y),
-      (I.x += I.vx * a),
-      (I.y += I.vy * a),
-      I.x < b.edgeMarginPx && (I.vx += b.edgePush * w),
-      I.x > c - b.edgeMarginPx && (I.vx -= b.edgePush * w),
-      I.y < b.edgeMarginPx && (I.vy += b.edgePush * w),
-      I.y > d - b.edgeMarginPx && (I.vy -= b.edgePush * w));
-    if (I.history.length >= b.historyLimit) {
-      const pt = /** @type {{ x: number; y: number }} */ (I.history.shift());
-      pt.x = I.x;
-      pt.y = I.y;
-      I.history.push(pt);
-    } else I.history.push({ x: I.x, y: I.y });
+    agent.previousX = agent.x;
+    agent.previousY = agent.y;
+    agent.x += agent.vx * particleMotionScale;
+    agent.y += agent.vy * particleMotionScale;
+    if (agent.x < physics.edgeMarginPx) agent.vx += physics.edgePush * motionScale;
+    if (agent.x > fieldWidth - physics.edgeMarginPx) agent.vx -= physics.edgePush * motionScale;
+    if (agent.y < physics.edgeMarginPx) agent.vy += physics.edgePush * motionScale;
+    if (agent.y > fieldHeight - physics.edgeMarginPx) agent.vy -= physics.edgePush * motionScale;
+
+    if (agent.history.length >= physics.historyLimit) {
+      const pt = /** @type {{ x: number; y: number }} */ (agent.history.shift());
+      pt.x = agent.x;
+      pt.y = agent.y;
+      agent.history.push(pt);
+    } else {
+      agent.history.push({ x: agent.x, y: agent.y });
+    }
   }
-  const R = selectAudibleHits(y, n);
-  for (const k of R) D2e({ candidate: k, params: n, onParticleTone: f });
+
+  const audibleHits = selectAudibleHits(hitCandidates, params);
+  for (const candidate of audibleHits) {
+    D2e({ candidate, params, onParticleTone });
+  }
 }
 const /** @type {{ sig: string; hues: any[] }} */ __xenAgentHueCache = { sig: "", hues: [] },
   __xenAgentLabelCache = new Map();
@@ -586,270 +600,219 @@ function z2e(e) {
     presentationAlpha: e.presentationAlpha
   });
 }
-const j2e = {
-    nominalFrameMs: 1e3 / 60,
-    presentationHalfLifeMs: 42,
-    maxCatchupFramesPerFrame: 3.4,
-    softLagPx: 18,
-    hardLagPx: 54
-  };
+const j2e = __XenTs_fieldAgentPhysics.WAVE_DISPLAY_SMOOTHING;
 /** Radius a wave is drawn with: runs smoothly after the true one, at most 54 px behind.
- * @param {{ rawFrameMs: number; displayRadius: number | undefined; previousTruthRadius: number; truthRadius: number; maxRadius: number; baseWaveSpeed: number }} e */
-function oO(e) {
-  const t = j2e,
-    n = clampNum(finiteOr(e.rawFrameMs, t.nominalFrameMs), 0, 96),
-    r = clampNum(finiteOr(e.displayRadius, e.previousTruthRadius), 0, e.maxRadius + 16),
-    a = clampNum(e.truthRadius, 0, e.maxRadius + 16);
-  if (a <= r) return a;
-  const o = 1 - Math.pow(0.5, n / t.presentationHalfLifeMs),
-    i = r + (a - r) * clampNum(o, 0, 1),
-    s = clampNum(n / t.nominalFrameMs, 1, t.maxCatchupFramesPerFrame),
-    l = Math.max(e.baseWaveSpeed, e.baseWaveSpeed * s + t.softLagPx * 0.06);
-  let c = Math.min(a, Math.min(i, r + l));
-  return (a - c > t.hardLagPx && (c = a - t.hardLagPx), clampNum(c, 0, e.maxRadius + 16));
+ * @param {{ rawFrameMs: number; displayRadius: number | undefined; previousTruthRadius: number; truthRadius: number; maxRadius: number; baseWaveSpeed: number }} options */
+function oO(options) {
+  return __XenTs_fieldAgentPhysics.computeWaveDisplayRadius(options, j2e);
 }
-/** @param {number | null | undefined} e @param {number} t @returns {number | null} */
-function iO(e, t) {
-  if (!Number.isFinite(e ?? NaN)) return null;
-  const n = /** @type {number} */ (e),
-    r = t - n;
-  return r < 5.5 ? null : n + r * 0.52;
+/** @param {number | null | undefined} prevRadius @param {number} currentRadius @returns {number | null} */
+function iO(prevRadius, currentRadius) {
+  return __XenTs_fieldAgentPhysics.computeWaveTrailRadius(prevRadius, currentRadius);
 }
-function G2e(/** @type {{ ctx: CanvasRenderingContext2D; state: Xen.LiveGraph; clockState: any; frameNowMs: number }} */ e) {
-  const { ctx: t, state: n, clockState: r, frameNowMs: a } = e,
-    o = advanceFieldClock(r, a);
+function G2e(/** @type {{ ctx: CanvasRenderingContext2D; state: Xen.LiveGraph; clockState: any; frameNowMs: number }} */ options) {
+  const { ctx, state: n, clockState, frameNowMs } = options;
+  const fieldStepFrame = advanceFieldClock(clockState, frameNowMs);
   return {
-    fieldStepFrame: o,
-    advanceFieldWaveStep: (c) => {
-      if (n.ripples.length) {
-        let w = 0;
-        for (let j = 0; j < n.ripples.length; j++) {
-          const d = n.ripples[j];
-          if (d.life > 0 && d.radius <= d.maxRadius + 16) {
-            const p = d.radius;
-            d.prevRadius = p;
-            d.radius = Math.min(d.maxRadius + 16, p + ny * c);
-            d.life = Math.max(0, 1 - d.radius / Math.max(1, d.maxRadius));
-            n.ripples[w++] = d;
-          }
-        }
-        n.ripples.length = w;
-      }
-      if (n.sectorPulses.length) {
-        let w = 0;
-        for (let j = 0; j < n.sectorPulses.length; j++) {
-          const d = n.sectorPulses[j];
-          if (d.life > 0.01 && d.radius <= d.maxRadius + 16) {
-            const p = d.radius;
-            d.prevRadius = p;
-            d.radius = Math.min(d.maxRadius + 16, p + ny * c);
-            d.life = Math.max(0, 1 - d.radius / Math.max(1, d.maxRadius));
-            n.sectorPulses[w++] = d;
-          }
-        }
-        n.sectorPulses.length = w;
-      }
+    fieldStepFrame,
+    advanceFieldWaveStep: (motionScale) => {
+      const deltaRadius = ny * motionScale;
+      __XenTs_fieldAgentPhysics.advanceWaveListInPlace(n.ripples, deltaRadius, 0);
+      __XenTs_fieldAgentPhysics.advanceWaveListInPlace(n.sectorPulses, deltaRadius, 0.01);
     },
     renderFieldWaves: () => {
-      for (let ri = 0; ri < n.ripples.length; ri++) {
-        const c = n.ripples[ri],
-          d = c.displayRadius ?? c.prevRadius ?? c.radius;
-        ((c.displayPrevRadius = d),
-          (c.displayRadius = oO({
-            displayRadius: c.displayRadius,
-            previousTruthRadius: c.prevRadius ?? c.radius,
-            truthRadius: c.radius,
-            rawFrameMs: o.rawFrameMs,
-            maxRadius: c.maxRadius,
-            baseWaveSpeed: ny
-          })));
-        const p = c.displayRadius ?? c.radius,
-          f = Math.max(0, 1 - p / Math.max(1, c.maxRadius)),
-          b = c.maxRadius > 0 ? p / c.maxRadius : 0,
-          g = Ex(b, c.decay),
-          y = iO(c.displayPrevRadius, p);
-        (y !== null &&
-          (t.beginPath(),
-          t.arc(c.x, c.y, y, 0, Math.PI * 2),
-          (t.strokeStyle = `rgba(200, 150, 255, ${Math.max(0, f * g * 0.32)})`),
-          (t.lineWidth = 1 + g * 1.2),
-          t.stroke()),
-          t.beginPath(),
-          t.arc(c.x, c.y, p, 0, Math.PI * 2),
-          (t.strokeStyle = `rgba(200, 150, 255, ${Math.max(0, f * g)})`),
-          (t.lineWidth = 1.5 + g * 1.8),
-          t.stroke());
+      for (let ri = 0; ri < n.ripples.length; ri += 1) {
+        const ripple = n.ripples[ri];
+        ripple.displayPrevRadius = ripple.displayRadius ?? ripple.prevRadius ?? ripple.radius;
+        ripple.displayRadius = oO({
+          displayRadius: ripple.displayRadius,
+          previousTruthRadius: ripple.prevRadius ?? ripple.radius,
+          truthRadius: ripple.radius,
+          rawFrameMs: fieldStepFrame.rawFrameMs,
+          maxRadius: ripple.maxRadius,
+          baseWaveSpeed: ny
+        });
+        const displayRadius = ripple.displayRadius ?? ripple.radius;
+        const life = Math.max(0, 1 - displayRadius / Math.max(1, ripple.maxRadius));
+        const ratio = ripple.maxRadius > 0 ? displayRadius / ripple.maxRadius : 0;
+        const gain = Ex(ratio, ripple.decay);
+        const trailRadius = iO(ripple.displayPrevRadius, displayRadius);
+        if (trailRadius !== null) {
+          ctx.beginPath();
+          ctx.arc(ripple.x, ripple.y, trailRadius, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(200, 150, 255, ${Math.max(0, life * gain * 0.32)})`;
+          ctx.lineWidth = 1 + gain * 1.2;
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(ripple.x, ripple.y, displayRadius, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(200, 150, 255, ${Math.max(0, life * gain)})`;
+        ctx.lineWidth = 1.5 + gain * 1.8;
+        ctx.stroke();
       }
       for (let si = 0; si < n.sectorPulses.length; si++) {
-        const c = n.sectorPulses[si],
-          d = c.displayRadius ?? c.prevRadius ?? c.radius;
-        ((c.displayPrevRadius = d),
-          (c.displayRadius = oO({
-            displayRadius: c.displayRadius,
-            previousTruthRadius: c.prevRadius ?? c.radius,
-            truthRadius: c.radius,
-            rawFrameMs: o.rawFrameMs,
-            maxRadius: c.maxRadius,
-            baseWaveSpeed: ny
-          })));
-        const p =
-            c.direction === "right"
-              ? 0
-              : c.direction === "up"
-                ? -Math.PI / 2
-                : c.direction === "left"
-                  ? Math.PI
-                  : Math.PI / 2,
-          f = Math.PI / 4,
-          b = p - f,
-          g = p + f,
-          y = c.displayRadius ?? c.radius,
-          x = Math.max(0, 1 - y / Math.max(1, c.maxRadius)),
-          A = c.maxRadius > 0 ? y / c.maxRadius : 0,
-          M = Ex(A, c.decay),
-          v = iO(c.displayPrevRadius, y);
-        (v !== null &&
-            ((t.strokeStyle = `rgba(196, 181, 253, ${Math.max(0, x * M * 0.32)})`),
-            (t.lineWidth = 1 + M * 1.2),
-            t.beginPath(),
-            t.arc(c.x, c.y, v, b, g),
-            t.stroke()),
-          (t.strokeStyle = `rgba(196, 181, 253, ${Math.max(0, x * M)})`),
-          (t.lineWidth = 1.5 + M * 1.8),
-          t.beginPath(),
-          t.arc(c.x, c.y, y, b, g),
-          t.stroke());
+        const pulse = n.sectorPulses[si];
+        pulse.displayPrevRadius = pulse.displayRadius ?? pulse.prevRadius ?? pulse.radius;
+        pulse.displayRadius = oO({
+          displayRadius: pulse.displayRadius,
+          previousTruthRadius: pulse.prevRadius ?? pulse.radius,
+          truthRadius: pulse.radius,
+          rawFrameMs: fieldStepFrame.rawFrameMs,
+          maxRadius: pulse.maxRadius,
+          baseWaveSpeed: ny
+        });
+        const dirAngle = __XenTs_fieldAgentPhysics.resolveSectorDirectionAngleRad(pulse.direction);
+        const halfCone = Math.PI / 4;
+        const startAngle = dirAngle - halfCone;
+        const endAngle = dirAngle + halfCone;
+        const displayRadius = pulse.displayRadius ?? pulse.radius;
+        const life = Math.max(0, 1 - displayRadius / Math.max(1, pulse.maxRadius));
+        const ratio = pulse.maxRadius > 0 ? displayRadius / pulse.maxRadius : 0;
+        const gain = Ex(ratio, pulse.decay);
+        const trailRadius = iO(pulse.displayPrevRadius, displayRadius);
+        if (trailRadius !== null) {
+          ctx.strokeStyle = `rgba(196, 181, 253, ${Math.max(0, life * gain * 0.32)})`;
+          ctx.lineWidth = 1 + gain * 1.2;
+          ctx.beginPath();
+          ctx.arc(pulse.x, pulse.y, trailRadius, startAngle, endAngle);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = `rgba(196, 181, 253, ${Math.max(0, life * gain)})`;
+        ctx.lineWidth = 1.5 + gain * 1.8;
+        ctx.beginPath();
+        ctx.arc(pulse.x, pulse.y, displayRadius, startAngle, endAngle);
+        ctx.stroke();
       }
     }
   };
 }
-function H2e(/** @type {Xen.FieldFrame} */ e) {
+function H2e(/** @type {Xen.FieldFrame} */ frame) {
   const {
-      ctx: t,
-      state: n,
-      params: r,
-      frameNowMs: a,
-      t: o,
-      targetFreq: i,
-      fieldClockState: s,
-      installationSharedFieldActive: l,
-      topologyRefs: c,
-      installationFieldConfigRef: d,
-      audioCtx: f,
-      audioCtxRef: b,
-      playNexusAgentTone: g,
-      gridTempoBpm: y,
-      quantizeGrid: x,
-      particleQuantizeReferenceBars: A,
-      quantizeAnchorRef: M,
-      waveCollisionQueueRef: v
-    } = e,
-    {
-      fieldStepFrame: w,
-      advanceFieldWaveStep: k,
-      renderFieldWaves: I
-    } = G2e({ ctx: t, state: n, clockState: s, frameNowMs: a }),
-    E = l ? { x: (c.current.cursor.x / mu) * vr, y: (c.current.cursor.y / tc) * ir } : null,
-    F = P2e({
-      active: l && d.current.residentsEnabled,
-      config: d.current,
-      cursor: { x: n.cursorX, y: n.cursorY },
-      oscillatorBall: E
+    ctx,
+    state,
+    params,
+    frameNowMs,
+    t: timeSec,
+    targetFreq,
+    fieldClockState,
+    installationSharedFieldActive,
+    topologyRefs,
+    installationFieldConfigRef,
+    audioCtx,
+    audioCtxRef,
+    playNexusAgentTone,
+    gridTempoBpm,
+    quantizeGrid,
+    particleQuantizeReferenceBars,
+    quantizeAnchorRef,
+    waveCollisionQueueRef
+  } = frame;
+  const { fieldStepFrame, advanceFieldWaveStep, renderFieldWaves } = G2e({
+    ctx,
+    state,
+    clockState: fieldClockState,
+    frameNowMs
+  });
+  const oscillatorBall = installationSharedFieldActive
+    ? { x: (topologyRefs.current.cursor.x / mu) * vr, y: (topologyRefs.current.cursor.y / tc) * ir }
+    : null;
+  const attractors = P2e({
+    active: installationSharedFieldActive && installationFieldConfigRef.current.residentsEnabled,
+    config: installationFieldConfigRef.current,
+    cursor: { x: state.cursorX, y: state.cursorY },
+    oscillatorBall
+  });
+  const activeAudioCtx = audioCtxRef.current ?? audioCtx;
+  __XenNodalSurfaces.warmWaveField(activeAudioCtx);
+  if (state.ripples.length || state.sectorPulses.length) {
+    __XenNodalSurfaces.warmParticleField(state.agents, targetFreq, activeAudioCtx, frame, ny, k9);
+  }
+  const stepParams = {
+    particleSystem: params.particleSystem,
+    particleVolume: params.particleVolume,
+    agentVolumes: params.agentVolumes,
+    agentEnabled: params.agentEnabled,
+    quantizeOn: params.quantizeOn,
+    particleMute: params.particleMute,
+    echoOn: params.echoOn
+  };
+  for (const stepTimeMs of fieldStepFrame.stepTimesMs) {
+    advanceFieldWaveStep(FIELD_STEP_MOTION);
+    _2e({
+      ctx,
+      state,
+      params: stepParams,
+      frameNowMs: stepTimeMs,
+      t: timeSec,
+      particleMotionScale: FIELD_STEP_MOTION,
+      waveMotionScale: FIELD_STEP_MOTION,
+      baseWaveSpeed: ny,
+      targetFreq,
+      installationAttractors: attractors,
+      fieldWidth: vr,
+      fieldHeight: ir,
+      audioNowSec: () => Ii(audioCtxRef.current ?? audioCtx),
+      playNexusAgentTone,
+      echoOn: params.echoOn,
+      delayNode: state.delayNode,
+      noUiChangedByBoundary: true,
+      noParticlePolicyRewrite: true,
+      noResidentTrafficPolicyOwnedHere: true,
+      noWellenstarterOrRootFollowPolicyOwnedHere: true,
+      noStableLanePolicyOwnedHere: true
     });
-  __XenNodalSurfaces.warmWaveField(b.current ?? f);
-  if (n.ripples.length || n.sectorPulses.length)
-    __XenNodalSurfaces.warmParticleField(n.agents, i, b.current ?? f, e, ny, k9);
-  for (const stepTimeMs of w.stepTimesMs)
-    (k(FIELD_STEP_MOTION),
-      _2e({
-        ctx: t,
-        state: n,
-        params: {
-          particleSystem: r.particleSystem,
-          particleVolume: r.particleVolume,
-          agentVolumes: r.agentVolumes,
-          agentEnabled: r.agentEnabled,
-          quantizeOn: r.quantizeOn,
-          particleMute: r.particleMute,
-          echoOn: r.echoOn
-        },
-        frameNowMs: stepTimeMs,
-        t: o,
-        particleMotionScale: FIELD_STEP_MOTION,
-        waveMotionScale: FIELD_STEP_MOTION,
-        baseWaveSpeed: ny,
-        targetFreq: i,
-        installationAttractors: F,
-        fieldWidth: vr,
-        fieldHeight: ir,
-        audioNowSec: () => Ii(b.current ?? f),
-        playNexusAgentTone: g,
-        echoOn: r.echoOn,
-        delayNode: n.delayNode,
-        noUiChangedByBoundary: !0,
-        noParticlePolicyRewrite: !0,
-        noResidentTrafficPolicyOwnedHere: !0,
-        noWellenstarterOrRootFollowPolicyOwnedHere: !0,
-        noStableLanePolicyOwnedHere: !0
-      }));
-  if (w.reset)
-    for (const agent of n.agents) {
+  }
+  if (fieldStepFrame.reset) {
+    for (const agent of state.agents) {
       agent.previousX = agent.x;
       agent.previousY = agent.y;
     }
-  (I(),
-    z2e({
-      ctx: t,
-      state: n,
-      params: {
-        particleSystem: r.particleSystem,
-        particleVolume: r.particleVolume,
-        agentVolumes: r.agentVolumes,
-        agentEnabled: r.agentEnabled,
-        quantizeOn: r.quantizeOn,
-        particleMute: r.particleMute,
-        echoOn: r.echoOn
-      },
-      frameNowMs: a,
-      t: o,
-      particleMotionScale: FIELD_STEP_MOTION,
-      waveMotionScale: FIELD_STEP_MOTION,
-      presentationAlpha: w.renderAlpha,
-      echoOn: r.echoOn,
-      delayNode: n.delayNode
-    }),
-    I2e({
-      active: l && d.current.residentsEnabled,
-      config: d.current,
-      nodes: c.current.nodes,
-      oscillatorBall: E,
-      sourceWidth: mu,
-      sourceHeight: tc,
-      targetWidth: vr,
-      targetHeight: ir,
-      ripples: n.ripples,
-      sectorPulses: n.sectorPulses,
-      nowMs: a,
-      targetFreq: i,
-      quantizeOn: r.quantizeOn,
-      audioCtx: b.current ?? f,
-      gridTempoBpm: y,
-      quantizeGrid: x,
-      particleQuantizeReferenceBars: A,
-      quantizeAnchorRef: M,
-      waveCollisionQueueRef: v,
-      echoOn: r.echoOn,
-      delayNode: n.delayNode,
-      playNexusAgentTone: g,
-      noUiChangedByBoundary: !0,
-      noFrameOrderMoved: !0,
-      noQuantizeAnchorRewrite: !0,
-      noQueuePolicyRewrite: !0,
-      noDirectVsQueuedBranchCollapse: !0,
-      noResidentSoundNormalization: !0,
-      noWellenstarterOrRootFollowPolicyOwnedHere: !0,
-      noStableLanePolicyOwnedHere: !0
-    }));
+  }
+  renderFieldWaves();
+  z2e({
+    ctx,
+    state,
+    params: stepParams,
+    frameNowMs,
+    t: timeSec,
+    particleMotionScale: FIELD_STEP_MOTION,
+    waveMotionScale: FIELD_STEP_MOTION,
+    presentationAlpha: fieldStepFrame.renderAlpha,
+    echoOn: params.echoOn,
+    delayNode: state.delayNode
+  });
+  I2e({
+    active: installationSharedFieldActive && installationFieldConfigRef.current.residentsEnabled,
+    config: installationFieldConfigRef.current,
+    nodes: topologyRefs.current.nodes,
+    oscillatorBall,
+    sourceWidth: mu,
+    sourceHeight: tc,
+    targetWidth: vr,
+    targetHeight: ir,
+    ripples: state.ripples,
+    sectorPulses: state.sectorPulses,
+    nowMs: frameNowMs,
+    targetFreq,
+    quantizeOn: params.quantizeOn,
+    audioCtx: activeAudioCtx,
+    gridTempoBpm,
+    quantizeGrid,
+    particleQuantizeReferenceBars,
+    quantizeAnchorRef,
+    waveCollisionQueueRef,
+    echoOn: params.echoOn,
+    delayNode: state.delayNode,
+    playNexusAgentTone,
+    noUiChangedByBoundary: true,
+    noFrameOrderMoved: true,
+    noQuantizeAnchorRewrite: true,
+    noQueuePolicyRewrite: true,
+    noDirectVsQueuedBranchCollapse: true,
+    noResidentSoundNormalization: true,
+    noWellenstarterOrRootFollowPolicyOwnedHere: true,
+    noStableLanePolicyOwnedHere: true
+  });
 } /* ROOM5-02: the Main Room grid layer (cursor glow, dashed line to the ball, ball, grid lines with the green snapped line, left degree triangles
    with labels) moved verbatim out of V2e so that the Live Room and Room V draw it with ONE implementation. Geometry is passed in:
    width of a line, y of a frequency, frequency of a y. Returns false when the grid is switched off (V2e then skips the rest, as before). */
@@ -1086,16 +1049,13 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
       ? __XenGridHandles.activeRow(A)
       : __XenGridHandles.hit(A, Zs, f.x, f.y);
   if (r.lockCursorToGrid && !isGridHandleDragging) {
-    const W = Qa(n.cursorY),
-      V = Zs(W);
-    let U = null,
-      H = Number.POSITIVE_INFINITY;
-    for (const q of A) {
-      if (r.cursorSnapAll !== !0 && (q.manualMuted || q.modeMuted)) continue;
-      /* PSY-SNAP-02: same rule as the snap itself */ const K = Zs(q.freq),
-        Y = Math.abs(K - V);
-      Y < H && ((H = Y), (U = q.freq));
-    }
+    /* PSY-SNAP-02: same rule as the snap itself */
+    const U = __XenTs_fieldAgentPhysics.findClosestGridSnapFreq(
+      A,
+      Zs(Qa(n.cursorY)),
+      Zs,
+      r.cursorSnapAll === true
+    );
     if (U !== null) {
       const q = s.current;
       (q === null || Math.abs(q - U) > 0.001) &&
@@ -1143,27 +1103,9 @@ function __xenDrawMainGridLayer(e, width, yOfFreq, freqOfY) {
       for (let idx = 0; idx < j.length; idx += 1) if (Math.abs(j[idx] - W) < 0.12) return true;
       return false;
     };
-  let maxY = ir,
-    rH1 = 2166136261,
-    rH2 = 5381;
   if (__xenGridYs.length < A.length) __xenGridYs = new Float64Array(A.length);
   const ys = __xenGridYs;
-  for (let idx = 0; idx < A.length; idx += 1) {
-    const W = A[idx],
-      V = Zs(W.freq);
-    ys[idx] = V;
-    if (V + 20 > maxY) maxY = V + 20;
-    const qy = Math.round(V * 4),
-      mBits =
-        (W.manualMuted ? 1 : 0) |
-        (W.modeMuted ? 2 : 0) |
-        ((W.stepIndex !== void 0 ? W.stepIndex + 1 : 0) << 2),
-      lbl = W.label || "",
-      ll = lbl.length;
-    rH1 = Math.imul(rH1 ^ (qy + ((mBits << 16) | ll)), 16777619);
-    rH2 = ((rH2 << 5) + rH2 + qy + (ll ? lbl.charCodeAt(0) + lbl.charCodeAt(ll - 1) * 31 : 0)) | 0;
-  }
-  const logicalH = Math.max(ir, Math.ceil(maxY));
+  const { logicalH, h1: rH1, h2: rH2 } = __XenTs_fieldAgentPhysics.hashGridRows(A, Zs, ys, ir);
   const canOffscreen =
     typeof document !== "undefined" && typeof document.createElement === "function";
   if (canOffscreen) {
@@ -1545,19 +1487,11 @@ function V2e(/** @type {Xen.FieldFrame} */ e) {
     if (canOff) {
       const pw = t.canvas.width,
         ph = t.canvas.height;
-      let bH1 = 2166136261,
-        bH2 = 5381,
-        bCnt = 0;
-      for (let i = 0; i < bassRows.length; i += 1) {
-        const row = bassRows[i],
-          by = Zs(row.freq);
-        if (!Number.isFinite(by) || by < 6 || by > ir - 6) continue;
-        const qy = Math.round(by * 4),
-          m = row.muted ? 1 : 0;
-        bH1 = Math.imul(bH1 ^ ((qy << 1) | m), 16777619);
-        bH2 = ((bH2 << 5) + bH2 + qy + m * 97) | 0;
-        bCnt += 1;
-      }
+      const { count: bCnt, h1: bH1, h2: bH2 } = __XenTs_fieldAgentPhysics.hashBassGridRows(
+        bassRows,
+        Zs,
+        ir
+      );
       let bc = __xenBassStaticCache.get(t);
       if (!bc) {
         const cv = document.createElement("canvas");
@@ -1743,190 +1677,220 @@ const __xenLiveCanvasFit = (() => {
     }
     if (rec.dirty) {
       rec.dirty = false;
-      const r = c.getBoundingClientRect(),
-        dpr = window.devicePixelRatio || 1,
-        s = Math.max(0.5, Math.min(1, (r.width * dpr) / vr)),
-        w = Math.max(1, Math.round(vr * s)),
-        h =
-          Math.abs(r.height / Math.max(1, r.width) - ir / vr) < 0.01 || !(r.height > 0)
-            ? Math.max(1, Math.round((w * ir) / vr))
-            : Math.max(1, Math.round(ir * Math.max(0.5, Math.min(2, (r.height * dpr) / ir))));
-      /* UI-LIQUID-01: stretched playfield (CSS height) keeps a sharp backing store in y */ if (
-        r.width > 0 &&
-        (c.width !== w || c.height !== h)
-      ) {
-        c.width = w;
-        c.height = h;
+      const rect = c.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const size = __XenTs_fieldAgentPhysics.computeLiveCanvasBackingSize(
+        rect.width,
+        rect.height,
+        dpr,
+        vr,
+        ir
+      );
+      /* UI-LIQUID-01: stretched playfield (CSS height) keeps a sharp backing store in y */
+      if (size && (c.width !== size.width || c.height !== size.height)) {
+        c.width = size.width;
+        c.height = size.height;
       }
     }
     ctx.setTransform(c.width / vr, 0, 0, c.height / ir, 0, 0);
   }
   return { fit };
 })();
-function W2e(/** @type {Xen.Props<'nexusRefs'>} */ e) {
+function W2e(/** @type {Xen.Props<'nexusRefs'>} */ options) {
   const {
-    audioCtx: t,
-    osc: n,
-    filter: r,
-    gain: a,
-    nexusRefs: o,
-    nexusParamsRef: i,
-    applyRealtimeDroneOvertones: s,
-    nexusCanvasRef: l,
-    myceliumDroneModRef: c,
-    myzelEnabled: d,
-    myzelLayerModRef: p,
-    myzelGateRef: f,
-    room3BodyEnabled: b,
-    room3TimbreStateRef: g,
-    droneVolume: y,
-    resonanceFieldStepClockRef: x,
-    installationSharedFieldActive: A,
-    topologyRefs: M,
-    installationFieldConfigRef: v,
-    audioCtxRef: R,
-    playNexusAgentTone: k,
-    gridTempoBpm: I,
-    quantizeGrid: E,
-    particleQuantizeReferenceBars: F,
-    quantizeAnchorRef: L,
-    waveCollisionQueueRef: B,
-    focusCursorRef: O,
-    getVisibleGridLines: T,
-    activeGridLineFreqRef: _,
-    activeGridLineSinceRef: G,
-    previousGridLineFreqRef: j,
-    previousGridLineAtRef: N,
-    keyboardWindowOffsetRef: W
-  } = e;
-  (o.current.agents.length === 0 &&
-    (o.current.agents = fc.map((J, Z) => ({
+    audioCtx,
+    osc,
+    filter,
+    gain,
+    nexusRefs,
+    nexusParamsRef,
+    applyRealtimeDroneOvertones,
+    nexusCanvasRef,
+    myceliumDroneModRef,
+    myzelEnabled,
+    myzelLayerModRef,
+    myzelGateRef,
+    room3BodyEnabled,
+    room3TimbreStateRef,
+    droneVolume,
+    resonanceFieldStepClockRef,
+    installationSharedFieldActive,
+    topologyRefs,
+    installationFieldConfigRef,
+    audioCtxRef,
+    playNexusAgentTone,
+    gridTempoBpm,
+    quantizeGrid,
+    particleQuantizeReferenceBars,
+    quantizeAnchorRef,
+    waveCollisionQueueRef,
+    focusCursorRef,
+    getVisibleGridLines,
+    activeGridLineFreqRef,
+    activeGridLineSinceRef,
+    previousGridLineFreqRef,
+    previousGridLineAtRef,
+    keyboardWindowOffsetRef
+  } = options;
+  if (nexusRefs.current.agents.length === 0) {
+    nexusRefs.current.agents = fc.map((node, index) => ({
       x: vr * (0.1 + Math.random() * 0.8),
       y: ir * (0.1 + Math.random() * 0.8),
       vx: (Math.random() - 0.5) * 2,
       vy: (Math.random() - 0.5) * 2,
-      ratio: J.ratio,
-      label: J.label,
+      ratio: node.ratio,
+      label: node.label,
       phase: Math.random() * Math.PI * 2,
-      lastHit: i.current.agentEnabled[Z] ? 0 : Number.POSITIVE_INFINITY,
-      lastHitAudioTimeSec: void 0,
+      lastHit: nexusParamsRef.current.agentEnabled[index] ? 0 : Number.POSITIVE_INFINITY,
+      lastHitAudioTimeSec: undefined,
       lastHitGain: 1,
       lastHitX: vr * 0.5,
       lastHitY: ir * 0.5,
       history: []
-    }))),
-    s());
-  let V = 0,
-    U = 0,
-    startedAt = performance.now(),
-    H = null,
-    q = null,
-    K = null,
-    cachedCv = null,
-    cachedCtx = null;
-  const Y = () => {
-    const J = performance.now();
-    U = (J - startedAt) / 1000;
-    if (typeof __flushResonancePointerMotion === "function") __flushResonancePointerMotion(o);
-    const Z = l.current;
-    if (!Z) return;
-    if (Z !== cachedCv) {
-      cachedCv = Z;
-      cachedCtx =
-        Z.getContext("2d", { alpha: false, desynchronized: true }) ||
-        Z.getContext("2d", { alpha: false }) ||
-        Z.getContext("2d");
+    }));
+  }
+  applyRealtimeDroneOvertones();
+  let rafId = 0;
+  let elapsedSec = 0;
+  const startedAt = performance.now();
+  let soundFrame = null;
+  let fieldFrame = null;
+  let gridFrame = null;
+  let cachedCanvas = null;
+  let cachedCtx = null;
+
+  const tick = () => {
+    const frameNowMs = performance.now();
+    elapsedSec = (frameNowMs - startedAt) / 1000;
+    if (typeof __flushResonancePointerMotion === "function") {
+      __flushResonancePointerMotion(nexusRefs);
     }
-    const te = cachedCtx;
-    if (!te) return;
-    __xenLiveCanvasFit.fit(Z, te);
-    const X = o.current,
-      Q = __xenLiveGridParams(i.current);
-    H === null
-      ? (H = {
-          ctx: t,
-          state: X,
-          params: Q,
-          t: U,
-          osc: n,
-          filter: r,
-          gain: a,
-          myceliumDroneModRef: c,
-          myzelEnabled: d,
-          myzelLayerModRef: p,
-          myzelGateRef: f,
-          room3BodyEnabled: b,
-          room3TimbreStateRef: g,
-          droneVolume: y
-        })
-      : ((H.state = X), (H.params = Q), (H.t = U));
-    const ne = k2e(H);
-    __xenEchoSyncFeedback(X, Q, t.currentTime);
-    (C2e(te, X, U),
-      q === null
-        ? (q = {
-            ctx: te,
-            state: X,
-            params: Q,
-            frameNowMs: J,
-            t: U,
-            targetFreq: ne,
-            fieldClockState: x.current,
-            installationSharedFieldActive: A,
-            topologyRefs: M,
-            installationFieldConfigRef: v,
-            audioCtx: t,
-            audioCtxRef: R,
-            playNexusAgentTone: k,
-            gridTempoBpm: I,
-            quantizeGrid: E,
-            particleQuantizeReferenceBars: F,
-            quantizeAnchorRef: L,
-            waveCollisionQueueRef: B
-          })
-        : ((q.ctx = te),
-          (q.state = X),
-          (q.params = Q),
-          (q.frameNowMs = J),
-          (q.t = U),
-          (q.targetFreq = ne),
-          (q.fieldClockState = x.current)),
-      H2e(q),
-      K === null
-        ? (K = {
-            ctx: te,
-            state: X,
-            params: Q,
-            t: U,
-            focusCursorRef: O,
-            getVisibleGridLines: T,
-            activeGridLineFreqRef: _,
-            activeGridLineSinceRef: G,
-            previousGridLineFreqRef: j,
-            previousGridLineAtRef: N,
-            keyboardWindowOffsetRef: W,
-            droneVolume: y
-          })
-        : ((K.ctx = te), (K.state = X), (K.params = Q), (K.t = U), (K.droneVolume = y)),
-      V2e(K),
-      (V = requestAnimationFrame(Y)));
+    const canvas = nexusCanvasRef.current;
+    if (!canvas) return;
+    if (canvas !== cachedCanvas) {
+      cachedCanvas = canvas;
+      cachedCtx =
+        canvas.getContext("2d", { alpha: false, desynchronized: true }) ||
+        canvas.getContext("2d", { alpha: false }) ||
+        canvas.getContext("2d");
+    }
+    const ctx = cachedCtx;
+    if (!ctx) return;
+    __xenLiveCanvasFit.fit(canvas, ctx);
+    const state = nexusRefs.current;
+    const params = __xenLiveGridParams(nexusParamsRef.current);
+
+    if (soundFrame === null) {
+      soundFrame = {
+        ctx: audioCtx,
+        state,
+        params,
+        t: elapsedSec,
+        osc,
+        filter,
+        gain,
+        myceliumDroneModRef,
+        myzelEnabled,
+        myzelLayerModRef,
+        myzelGateRef,
+        room3BodyEnabled,
+        room3TimbreStateRef,
+        droneVolume
+      };
+    } else {
+      soundFrame.state = state;
+      soundFrame.params = params;
+      soundFrame.t = elapsedSec;
+    }
+    const targetFreq = k2e(soundFrame);
+    __xenEchoSyncFeedback(state, params, audioCtx.currentTime);
+    C2e(ctx, state, elapsedSec);
+
+    if (fieldFrame === null) {
+      fieldFrame = {
+        ctx,
+        state,
+        params,
+        frameNowMs,
+        t: elapsedSec,
+        targetFreq,
+        fieldClockState: resonanceFieldStepClockRef.current,
+        installationSharedFieldActive,
+        topologyRefs,
+        installationFieldConfigRef,
+        audioCtx,
+        audioCtxRef,
+        playNexusAgentTone,
+        gridTempoBpm,
+        quantizeGrid,
+        particleQuantizeReferenceBars,
+        quantizeAnchorRef,
+        waveCollisionQueueRef
+      };
+    } else {
+      fieldFrame.ctx = ctx;
+      fieldFrame.state = state;
+      fieldFrame.params = params;
+      fieldFrame.frameNowMs = frameNowMs;
+      fieldFrame.t = elapsedSec;
+      fieldFrame.targetFreq = targetFreq;
+      fieldFrame.fieldClockState = resonanceFieldStepClockRef.current;
+    }
+    H2e(fieldFrame);
+
+    if (gridFrame === null) {
+      gridFrame = {
+        ctx,
+        state,
+        params,
+        t: elapsedSec,
+        focusCursorRef,
+        getVisibleGridLines,
+        activeGridLineFreqRef,
+        activeGridLineSinceRef,
+        previousGridLineFreqRef,
+        previousGridLineAtRef,
+        keyboardWindowOffsetRef,
+        droneVolume
+      };
+    } else {
+      gridFrame.ctx = ctx;
+      gridFrame.state = state;
+      gridFrame.params = params;
+      gridFrame.t = elapsedSec;
+      gridFrame.droneVolume = droneVolume;
+    }
+    V2e(gridFrame);
+    rafId = requestAnimationFrame(tick);
   };
-  return (Y(), { stop: () => cancelAnimationFrame(V) });
+  tick();
+  return { stop: () => cancelAnimationFrame(rafId) };
 }
-function q2e(/** @type {Xen.Props<'nexusRefs'>} */ e) {
-  const { room: t, nexusActive: n, audioCtx: r, getLiveMasterBus: a, nexusRefs: o } = e;
+function q2e(/** @type {Xen.Props<'nexusRefs'>} */ options) {
+  const { room, nexusActive, audioCtx, getLiveMasterBus, nexusRefs } = options;
   P.useEffect(() => {
-    if (t !== "RESONANCE" || !n || !r) return;
-    Hb("mainloop-enter", o);
-    const i = R2e({ ctx: r, getLiveMasterBus: a, nexusRefs: o });
-    (Hb("mainloop-primary-ready", o),
-      Object.keys(o.current.jiOscs).length === 0 && Hb("mainloop-canonical-ji-filter-layer", o),
-      i.ensureJiLayer(),
-      e.ensureDroneGraphRouting?.(r),
-      Hb("mainloop-ready", o));
-    const s = W2e({ ...e, audioCtx: r, osc: i.osc, filter: i.filter, gain: i.gain });
+    if (room !== "RESONANCE" || !nexusActive || !audioCtx) return;
+    Hb("mainloop-enter", nexusRefs);
+    const droneRig = R2e({ ctx: audioCtx, getLiveMasterBus, nexusRefs });
+    Hb("mainloop-primary-ready", nexusRefs);
+    if (Object.keys(nexusRefs.current.jiOscs).length === 0) {
+      Hb("mainloop-canonical-ji-filter-layer", nexusRefs);
+    }
+    droneRig.ensureJiLayer();
+    options.ensureDroneGraphRouting?.(audioCtx);
+    Hb("mainloop-ready", nexusRefs);
+    const loop = W2e({
+      ...options,
+      audioCtx,
+      osc: droneRig.osc,
+      filter: droneRig.filter,
+      gain: droneRig.gain
+    });
     return () => {
-      (Hb("mainloop-cleanup", o), s.stop(), __xenRefucktorDispose(o.current), i.dispose());
+      Hb("mainloop-cleanup", nexusRefs);
+      loop.stop();
+      __xenRefucktorDispose(nexusRefs.current);
+      droneRig.dispose();
     };
-  }, [t, n, r]);
+  }, [room, nexusActive, audioCtx]);
 } /* DM2: one session-owned compact kit/voice EQ bank; no new storage key, DSP or EQ graph. */

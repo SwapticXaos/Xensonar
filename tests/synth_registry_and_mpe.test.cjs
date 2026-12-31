@@ -567,7 +567,7 @@ test('C++ Desktop, Wave Editor VST3, & Live Room wiring invariants for MPE and S
   assert.match(roomShell, /__XenHoldPlanRuntime\.forHz\(\s*Tt\.current\s*,\s*ct\s*\)/);
   assert.match(roomShell, /const\s+__isPreview\s*=\s*Lt\?\.waveStarterPreview\s*===\s*true/);
   assert.match(workspace, /__XenSynthRegistry\.arrowKey\(\)/);
-  assert.match(workspace, /__XenSynthRegistry\.warm\(\s*['"]particle['"]\s*,\s*e\.selectionId\s*\)/);
+  assert.match(workspace, /__XenSynthRegistry\.warm\(\s*['"]particle['"]\s*,\s*\w+\.selectionId\s*\)/);
   assert.match(bassRack, /__xenChooseParticleSource/);
   assert.match(voiceBackend, /__XenSynthRegistry\.isDirectProvider/);
   assert.match(voiceControl, /function\s+__xenChooseParticleSource/);
