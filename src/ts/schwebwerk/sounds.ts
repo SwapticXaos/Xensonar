@@ -9,17 +9,17 @@ export type Series = 'string' | 'odd' | 'bar';
 export type Hears = Exclude<Listen, 'outside'>;
 export type Stays = Params['stays'];
 export interface SoundParams {
-  series: Series; output: 'audio' | 'bow'; stays: Stays; imprint: number; trace: number; displace: number; ripple: number; after: number; keys: number; particles: number;
+  series: Series; output: 'audio' | 'bow'; audible: number; stays: Stays; imprint: number; trace: number; displace: number; ripple: number; after: number; keys: number; particles: number;
   /** Frequency ratio at which this sound's own octave rests: 2 = ordinary harmonic partials. */
   stretch: number;
   bright: number; attack: number; decay: number; release: number; width: number;
-  beat: number; pull: number; reach: number; glow: number; hears: Hears; motion: number;
+  beat: number; sync: number; pull: number; reach: number; glow: number; hears: Hears; motion: number;
   company: number; companyLevel: number; follow: number; level: number;
   terrain: number; orbit: number; past: number; folds: number; lean: number; drift: number; ground: number; memory: number;
 }
 export type NumberKey = Exclude<keyof SoundParams, 'series' | 'hears' | 'output' | 'stays'>;
 export interface Control { key: NumberKey; label: string; min: number; max: number; curve?: 'exp' | 'square'; show: (x: number) => string; hint: string }
-export interface Section { title: string; controls: (Control | 'series' | 'hears' | 'output' | 'stays')[] }
+export interface Section { title: string; controls: (Control | 'series' | 'hears' | 'stays')[] }
 
 const seconds = (x: number) => (x < 0.095 ? `${Math.round(x * 1000)} ms` : `${x.toFixed(x < 1 ? 2 : 1)} s`);
 const percent = (x: number) => `${Math.round(x * 100)} %`;
@@ -27,11 +27,12 @@ const hertz = (x: number) => (x < 0.05 ? 'still' : `${x.toFixed(1)} / s`);
 export const cents = (ratio: number) => 1200 * Math.log2(ratio);
 
 export const SECTIONS: Section[] = [
-  { title: 'Wechsellicht', controls: ['output', 'hears',
+  { title: 'Chromaflux', controls: [
+    'hears',
     { key: 'imprint', label: 'Imprint', min: -1, max: 1, show: (x) => Math.abs(x) < 0.001 ? 'off' : (x > 0 ? 'Bloom ' : 'Carve ') + percent(Math.abs(x)), hint: 'Move right to bring out shared partials, left to leave gaps where another note sounds. Centre disables the effect.' },
     { key: 'trace', label: 'Trace', min: 0.025, max: 3, curve: 'exp', show: seconds, hint: 'Time for the imprint on a held note to fall to 37 % after contact ends. Repeated contact gives a softer accent.' },
     { key: 'displace', label: 'Displace', min: 0, max: 1, show: (x) => (x < 0.005 ? 'off' : percent(x)), hint: 'What Imprint takes from a partial moves on to its open neighbours instead of vanishing. The note keeps its heard strength. Works mostly on carving.' },
-    { key: 'ripple', label: 'Ripple', min: 0, max: 1, show: (x) => (x < 0.005 ? 'off' : percent(x)), hint: 'Every new contact sends a wave up and down the overtones, 30 partials per second.' },
+    { key: 'ripple', label: 'Ripple', min: 0, max: 1, show: (x) => (x < 0.005 ? 'off' : percent(x)), hint: 'Every new contact sends a wave up and down the overtones, 26 partials per second with a subtle pitch shimmer.' },
     { key: 'after', label: 'Afterimage', min: 0, max: 1, show: (x) => (x < 0.005 ? 'off' : percent(x)), hint: 'When a contact that lasted ends, its opposite rings for about a second: a carved gap sings, a raised partial sinks. A short touch leaves none.' }] },
   { title: 'Wave Starter · Live Room', controls: [
     { key: 'keys', label: 'Keyboard', min: 0, max: 1, show: percent, hint: 'Hear the Keyboard audio of other synths after instrument EQ. No added voices.' },
@@ -50,6 +51,7 @@ export const SECTIONS: Section[] = [
     { key: 'memory', label: 'Memory', min: 0, max: 1, show: (x) => (x < 0.005 ? 'off' : percent(x)), hint: 'Pitches you keep returning to wear a path into the landscape and colour every note for minutes. Stray notes hardly leave a mark.' }] },
   { title: 'Hearing', controls: ['stays',
     { key: 'beat', label: 'Beating', min: 0, max: 12, curve: 'square', show: hertz, hint: 'How often per second the voices should beat against each other. Still = they search for complete rest.' },
+    { key: 'sync', label: 'Phase lock', min: 0, max: 1, show: (x) => (x < 0.005 ? 'off' : percent(x)), hint: 'Locks the phase of the beats to a shared pulse when Beating is above 0.3 / s.' },
     { key: 'motion', label: 'Mouse X adds', min: 0, max: 12, curve: 'square', show: (x) => (x < 0.05 ? 'nothing' : `up to ${x.toFixed(1)} / s`), hint: 'Extra beating for notes played with the mouse, more towards one side of the playfield. Works while the Timbre Gradient of the Live Room is on.' },
     { key: 'pull', label: 'Speed', min: 0, max: 1, show: percent, hint: 'How fast a voice follows its ear. 0 % keeps the played pitch. Imprint and Glow can still change its colour.' },
     { key: 'reach', label: 'Reach', min: 0, max: 150, show: (x) => `${Math.round(x)} ct`, hint: 'How far from the played pitch a voice searches. Notes closer together than this may fall into unison.' },
@@ -63,7 +65,7 @@ export const SECTIONS: Section[] = [
     { key: 'decay', label: 'Ring', min: 0, max: 14, curve: 'square', show: (x) => (x < 0.1 ? 'held' : seconds(x)), hint: 'How long a struck note rings while it is held. Held = it does not fade.' },
     { key: 'release', label: 'Release', min: 0.03, max: 8, curve: 'exp', show: seconds, hint: 'Fade after letting go. The voices keep searching while they fade.' },
     { key: 'width', label: 'Width', min: 0, max: 1, show: percent, hint: 'Stereo width of all voices except the lowest.' },
-    { key: 'level', label: 'Level', min: 0, max: 1.5, show: percent, hint: 'Output level of this sound.' }] },
+    { key: 'level', label: 'Level', min: 0, max: 1.5, show: (x) => (x <= 0.005 ? 'Exciter only' : percent(x)), hint: 'Output level of this sound. At 0 % — or when the lane Volume slider is at 0 % — the voice stays silent at the speakers while still driving Chromaflux on other hands.' }] },
 ];
 export const CONTROLS = SECTIONS.flatMap((s) => s.controls).filter((c): c is Control => typeof c !== 'string');
 export const SERIES: [Series, string][] = [['string', 'String'], ['odd', 'Hollow'], ['bar', 'Bar']];
@@ -81,8 +83,8 @@ export function fromUnit(c: Control, u: number) {
 }
 
 const PLAIN: SoundParams = {
-  output: 'audio', stays: 'lowest', keys: 0, particles: 0, imprint: 0, trace: 0.32, displace: 0, ripple: 0, after: 0, series: 'string', stretch: 2, bright: 0.55, attack: 0.02, decay: 0, release: 1, width: 0.6,
-  beat: 0, pull: 0.6, reach: 35, glow: 0.3, hears: 'all', motion: 0, company: 0, companyLevel: 0, follow: 0, level: 1,
+  output: 'audio', audible: 1, stays: 'lowest', keys: 0, particles: 0, imprint: 0, trace: 0.32, displace: 0, ripple: 0, after: 0, series: 'string', stretch: 2, bright: 0.55, attack: 0.02, decay: 0, release: 1, width: 0.6,
+  beat: 0, sync: 0, pull: 0.6, reach: 35, glow: 0.3, hears: 'all', motion: 0, company: 0, companyLevel: 0, follow: 0, level: 1,
   terrain: 0, orbit: 5, past: 0.3, folds: 1, lean: 0.8, drift: 0.25, ground: 0.3, memory: 0,
 };
 export interface Sound { id: string; name: string; params: SoundParams }
@@ -94,23 +96,30 @@ export const FACTORY: readonly Sound[] = [
   factory('Gahjer Needle', { bright: 0.8, attack: 0.004, decay: 2.5, release: 0.7, reach: 35, motion: 4, terrain: 0.9, orbit: 5, past: 0.15, folds: 3, lean: 1, drift: 0.15, ground: 0.4, width: 0.6, level: 1.4 }),
   factory('Gahjer Fold', { stretch: 1.96, bright: 0.85, attack: 0.012, decay: 6, release: 1.4, reach: 50, glow: 0.5, company: -1180, companyLevel: 0.5, motion: 6, terrain: 1, orbit: 19, past: 0.5, folds: 5, lean: -0.6, drift: 0.6, ground: 0.8, width: 0.8 }),
   factory('Stretched Grid', { stretch: 2.1, bright: 0.56, decay: 6, release: 2.4, reach: 35, follow: 1, company: 1200, companyLevel: 0.45, motion: 5 }),
-  factory('Stretched Tide', { stretch: 2.1, bright: 0.7, attack: 0.25, release: 3, reach: 60, beat: 1.5, motion: 6, glow: 0.7, company: 1235, companyLevel: 0.8, width: 1, level: 0.75 }),
+  factory('Stretched Tide', { stretch: 2.1, bright: 0.7, attack: 0.25, release: 3, reach: 60, beat: 1.5, sync: 0.65, motion: 6, glow: 0.7, company: 1235, companyLevel: 0.8, width: 1, level: 0.75 }),
   factory('Narrow World', { stretch: 1.9, bright: 0.6, decay: 5, release: 2.2, reach: 60, company: 1160, companyLevel: 0.6, motion: 5 }),
   factory('Breathing Bars', { series: 'bar', bright: 0.7, attack: 0.004, decay: 5, release: 3, beat: 5, pull: 0.65, reach: 35, glow: 0.2, company: 8, companyLevel: 0.9, motion: 5, level: 0.8 }),
   factory('Hollow Drift', { series: 'odd', stretch: 2.1, bright: 0.5, attack: 0.12, release: 2.6, pull: 0.45, reach: 60, glow: 0.5, company: 1990, companyLevel: 0.6, motion: 4 }),
   factory('Still Water', { bright: 0.72, attack: 0.08, release: 1.6, motion: 4 }),
-  factory('Wechsellicht', { keys: 0.9, particles: 0.85, bright: 0.73, attack: 0.055, release: 0.85, pull: 0, glow: 0, reach: 105, imprint: 0.94, trace: 0.31, width: 0.85, level: 0.78 }),
+  factory('Chromaflux', { keys: 0.9, particles: 0.85, bright: 0.73, attack: 0.055, release: 0.85, pull: 0, glow: 0, reach: 105, imprint: 0.94, trace: 0.31, width: 0.85, level: 0.78 }),
+  factory('Resonant Bloom', { stretch: 2.06, bright: 0.72, attack: 0.04, release: 1.8, beat: 0, pull: 0.55, reach: 75, glow: 0.45, imprint: 0.82, trace: 0.45, displace: 0.4, ripple: 0.45, after: 0.55, keys: 0.85, particles: 0.75, company: 702, companyLevel: 0.45, width: 0.85, level: 0.8 }),
   factory('Afterimage', { keys: 0.9, particles: 0.85, bright: 0.73, attack: 0.055, release: 1.1, pull: 0, glow: 0, reach: 105, imprint: -0.92, trace: 0.12, displace: 1, ripple: 0.25, after: 0.9, width: 0.85, level: 0.78 }),
   factory('Overtone Ripple', { keys: 0.9, particles: 0.85, bright: 0.8, attack: 0.03, release: 1.4, pull: 0, glow: 0, reach: 105, imprint: 0.5, trace: 0.08, displace: 0.6, ripple: 1, width: 0.85, level: 0.78 }),
   factory('Gahjer Memory', { stretch: 2.1, bright: 0.6, attack: 0.03, decay: 9, release: 2.4, reach: 90, stays: 'eldest', company: 1235, companyLevel: 0.5, motion: 5, terrain: 0.95, orbit: 9, past: 0.4, lean: 0.8, drift: 0.2, ground: 0.12, memory: 0.9, width: 0.8 }),
-  factory('Silent Bow', { output: 'bow', bright: 0.43, attack: 0.008, release: 0.06, pull: 0, glow: 0 }),
+  factory('Harmonic Bow', { bright: 0.64, attack: 0.032, release: 0.28, width: 0.72, pull: 0.18, reach: 65, glow: 0.35, imprint: 0.38, trace: 0.22, displace: 0.25, ripple: 0.4, after: 0.3, keys: 0.75, particles: 0.65, level: 0.52 }),
 ];
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 export function clean(raw: unknown): SoundParams {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, out = { ...PLAIN };
   for (const c of CONTROLS) { const x = r[c.key]; if (typeof x === 'number' && Number.isFinite(x)) out[c.key] = clamp(x, c.min, c.max); }
-  if (r.output === 'bow') out.output = 'bow';
+  if (typeof r.audible === 'number' && Number.isFinite(r.audible) && r.audible < 0.999) {
+    out.level = r.audible <= 1e-4 ? 0 : clamp(out.level * clamp(r.audible, 0, 1), 0, 1.5);
+  } else if (typeof r.audible !== 'number' && r.output === 'bow') {
+    out.level = 0;
+  }
+  out.audible = 1;
+  out.output = out.level <= 1e-4 ? 'bow' : 'audio';
   if (SERIES.some(([k]) => k === r.series)) out.series = r.series as Series;
   if (STAYS.some(([k]) => k === r.stays)) out.stays = r.stays as Stays;
   if (HEARS.some(([k]) => k === r.hears)) out.hears = r.hears as Hears;
@@ -125,12 +134,12 @@ const RATIOS: Record<Series, readonly number[]> = {
 };
 /** `anchor`: the pitch of the grid that stays where it is when the grid follows the sound. */
 export function toEngine(p: SoundParams, anchor: number): Partial<Params> {
-  const s = Math.log2(p.stretch);
+  const s = Math.log2(p.stretch), silent = p.level <= 1e-4;
   return {
-    keys: p.keys, particles: p.particles, bow: p.output === 'bow', imprint: p.imprint, trace: p.trace, displace: p.displace, ripple: p.ripple, after: p.after, stays: p.stays,
+    keys: p.keys, particles: p.particles, audible: silent ? 0 : 1, bow: silent, imprint: p.imprint, trace: p.trace, displace: p.displace, ripple: p.ripple, after: p.after, stays: p.stays,
     spectrum: RATIOS[p.series].map((r) => r ** s), tilt: 2 - 1.6 * p.bright,
     attack: p.attack, decay: p.decay < 0.1 ? 0 : p.decay, release: p.release, width: p.width, level: p.level,
-    beat: p.beat, motion: p.motion, pull: p.pull, reach: p.reach, leash: p.reach + 10, focus: p.glow, listen: p.hears,
+    beat: p.beat, sync: p.sync, motion: p.motion, pull: p.pull, reach: p.reach, leash: p.reach + 10, focus: p.glow, listen: p.hears,
     company: p.company, companyLevel: p.companyLevel, spacing: 1 + p.follow * (s - 1), anchor,
     even: 1, terrain: p.terrain, orbit: p.orbit, past: p.past, folds: p.folds, lean: p.lean, drift: p.drift, ground: p.ground, memory: p.memory,
   };
@@ -155,7 +164,11 @@ function read(): Store {
 function write() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify({ format: FORMAT, version: 1, ...read() })); return true; } catch { return false; }
 }
-const bare = (id: string) => (id.startsWith(PREFIX) ? id.slice(PREFIX.length) : id);
+const LEGACY_FACTORY: Record<string, string> = { 'factory:Wechsellicht': 'factory:Chromaflux', 'factory:Silent Bow': 'factory:Harmonic Bow' };
+const bare = (id: string) => {
+  const raw = id.startsWith(PREFIX) ? id.slice(PREFIX.length) : id;
+  return LEGACY_FACTORY[raw] ?? raw;
+};
 export const isFactory = (id: string) => bare(id).startsWith('factory:');
 export const all = (): Sound[] => [...FACTORY, ...read().user];
 /** The sound as it was saved. */
@@ -177,7 +190,7 @@ export function commit(id: string) {
 }
 export function saveAs(id: string, name: string): string | null {
   const s = current(id);
-  if (!s) return null;
+  if (!s || read().user.length >= 500) return null;
   const own: Sound = { id: `user:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, name: name.trim().slice(0, 60) || 'My sound', params: s.params };
   read().user.push(own);
   delete read().edits[bare(id)];

@@ -959,18 +959,20 @@ function Wwe(/** @type {Xen.Props<'transientRuntime'>} */ e, t) {
   b && p();
 }
 function qwe(/** @type {Xen.Props<'transientRuntime'>} */ e, /** @type {import('../../ts/live/particleVoice').ParticleHit} */ t) {
+  const nodalId = t.presetOverride ?? e.particlePreset;
+  const allowSilentExciter =
+    typeof nodalId === "string" && nodalId.startsWith("schwebwerk:") && t.volume === 0;
   if (
     e.ctx.state === "closed" ||
     !Number.isFinite(t.freq) ||
     t.freq <= 0 ||
     !Number.isFinite(t.volume) ||
-    t.volume <= 0 ||
+    (t.volume <= 0 && !allowSilentExciter) ||
     (t.when !== void 0 && !Number.isFinite(t.when))
   )
     return { dispatched: !1, admitted: !1 };
   const n = t.sourceKind ?? "particle";
   gwe({ sourceKind: n, requestedVolume: t.volume, freq: t.freq });
-  const nodalId = t.presetOverride ?? e.particlePreset;
   const nodalOwned =
     n === "particle" &&
     t.nodalIngressChecked === true &&
@@ -980,10 +982,15 @@ function qwe(/** @type {Xen.Props<'transientRuntime'>} */ e, /** @type {import('
     ? { allowed: true, volume: Math.min(1, t.volume) }
     : vwe(
         { guardState: e.guardState, recordAudioPressureCount: e.recordAudioPressureCount },
-        { nowSec: t.when ?? e.ctx.currentTime, sourceKind: n, volume: t.volume, traceId: t.traceId }
+        {
+          nowSec: t.when ?? e.ctx.currentTime,
+          sourceKind: n,
+          volume: allowSilentExciter ? ywe : t.volume,
+          traceId: t.traceId
+        }
       );
   if (!r.allowed) return { dispatched: !1, admitted: !1 };
-  const a = r.volume;
+  const a = allowSilentExciter ? 0 : r.volume;
   if (typeof nodalId === "string" && nodalId.startsWith("entrophon:")) {
     const definition = entrophonLiveDefinition(nodalId);
     if (!definition) return { dispatched: false, admitted: false };

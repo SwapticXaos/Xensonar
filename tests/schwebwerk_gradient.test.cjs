@@ -89,6 +89,6 @@ test('sweeping across the whole field in a tenth of a second does not click', ()
 });
 
 test('the silent bow has no colour to change', () => {
-  const run = (w) => { const e = new Engine(SR); e.set(sound('Silent Bow'), 0); e.set(sound('Wechsellicht', { listen: 'other' }), 1); colour(e, 0, w, 0); e.noteOn(1, 220, 0.8, 1, 0); e.noteOn(2, 660, 0.8, 0, 0); return play(e, 0.5)[2]; };
+  const run = (w) => { const e = new Engine(SR); e.set(sound('Harmonic Bow', { level: 0 }), 0); e.set(sound('Chromaflux', { listen: 'other' }), 1); colour(e, 0, w, 0); e.noteOn(1, 220, 0.8, 1, 0); e.noteOn(2, 660, 0.8, 0, 0); return play(e, 0.5)[2]; };
   assert.deepEqual(run(1), run(0));
 });

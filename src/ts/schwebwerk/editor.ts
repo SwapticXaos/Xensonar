@@ -41,7 +41,7 @@ export const connect = (h: Hooks) => { hooks = h; };
 
 /** What sounded in the last seconds: the landscape the voices circle in. */
 const trail: { t: number; f: number; level: number; hand: number }[] = [];
-let root: HTMLElement | null = null, open: Opened | null = null, frame = 0, views: VoiceView[] = [], asking = false, place: { x: number; y: number } | null = null;
+let root: HTMLElement | null = null, open: Opened | null = null, frame = 0, delTimer = 0, views: VoiceView[] = [], asking = false, place: { x: number; y: number } | null = null;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { aria?: Record<string, string> } = {}, ...kids: (Node | string)[]) {
   const { aria, ...rest } = props, e = document.createElement(tag);
@@ -56,7 +56,7 @@ export function toggle(lane: host.Lane, id: string, choose: (id: string) => void
   open = { lane, id, choose };
   if (!root) {
     if (!document.getElementById('xen-schwebwerk-style')) document.head.append(el('style', { id: 'xen-schwebwerk-style', textContent: CSS }));
-    root = el('section', { className: 'xsw', aria: { 'aria-label': 'Schwebwerk sound editor' } });
+    root = el('section', { className: 'xsw', aria: { 'aria-label': 'Aetherloom sound editor' } });
     // Escape and typing stay in here; note keys go through to the Live Room.
     root.addEventListener('keydown', (e) => {
       const typing = e.target instanceof HTMLInputElement && e.target.type === 'text';
@@ -71,7 +71,10 @@ export function toggle(lane: host.Lane, id: string, choose: (id: string) => void
   build();
 }
 export function close() {
+  if (frame) { cancelAnimationFrame(frame); frame = 0; }
+  if (delTimer) { clearTimeout(delTimer); delTimer = 0; }
   host.watch(null);
+  host.onVolume(null);
   root?.remove(); root = null; open = null; views = []; trail.length = 0;
 }
 /** A lane chose another sound: an open editor of that lane goes along, or closes when the lane left this synth. */
@@ -87,6 +90,7 @@ function moveTo(x: number, y: number) {
 }
 
 function build() {
+  if (delTimer) { clearTimeout(delTimer); delTimer = 0; }
   const r = root, o = open, sound = o && sounds.current(o.id);
   if (!r || !o || !sound) { close(); return; }
   const scroll = r.querySelector('.xsw-body')?.scrollTop ?? 0;
@@ -104,7 +108,7 @@ function build() {
   const changed = () => { if (!sounds.edit(o.id, { ...params })) state.textContent = 'The browser refused to store this change.'; host.refresh(); update(); };
 
   /* header */
-  const head = el('header', { title: 'Drag to move' }, el('strong', { textContent: 'Schwebwerk' }), el('span', { textContent: host.lanesOf(o.id).map((l) => NAMES[l]).join(' · ') || NAMES[o.lane] }),
+  const head = el('header', { title: 'Drag to move' }, el('strong', { textContent: 'Aetherloom' }), el('span', { textContent: host.lanesOf(o.id).map((l) => NAMES[l]).join(' · ') || NAMES[o.lane] }),
     el('button', { type: 'button', textContent: '×', title: 'Close', aria: { 'aria-label': 'Close the sound editor' }, onclick: close }));
   head.onpointerdown = (e) => {
     if (e.target instanceof HTMLButtonElement) return;
@@ -120,7 +124,12 @@ function build() {
     const name = el('input', { type: 'text', maxLength: 60, value: sounds.isFactory(o.id) ? `My ${sound.name}` : `${sound.name} 2`, aria: { 'aria-label': 'Name of the new sound' } });
     const done = () => {
       const id = sounds.saveAs(o.id, name.value);
-      if (!id) { state.textContent = 'The browser refused to store this sound.'; return; }
+      if (!id) {
+        state.textContent = sounds.all().length - sounds.FACTORY.length >= 500
+          ? 'Maximum of 500 saved sounds reached.'
+          : 'The browser refused to store this sound.';
+        return;
+      }
       asking = false; hooks.listChanged(); o.choose(id); o.id = id; host.refresh(); build();
     };
     name.onkeydown = (e) => { if (e.key === 'Enter') done(); };
@@ -135,7 +144,13 @@ function build() {
     if (!sounds.isFactory(o.id)) {
       const del = el('button', { type: 'button', textContent: 'Delete', title: 'Delete this sound. Press twice.' });
       del.onclick = () => {
-        if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'Sure?'; setTimeout(() => { delete del.dataset.sure; del.textContent = 'Delete'; }, 3000); return; }
+        if (!del.dataset.sure) {
+          del.dataset.sure = '1'; del.textContent = 'Sure?';
+          if (delTimer) clearTimeout(delTimer);
+          delTimer = window.setTimeout(() => { delTimer = 0; delete del.dataset.sure; del.textContent = 'Delete'; }, 3000);
+          return;
+        }
+        if (delTimer) { clearTimeout(delTimer); delTimer = 0; }
         const next = sounds.PREFIX + sounds.FACTORY[0].id, using = host.lanesOf(o.id).filter((l) => l !== o.lane);
         if (using.length) { state.textContent = `Still used by ${using.map((l) => NAMES[l]).join(' and ')}.`; return; }
         sounds.remove(o.id); hooks.listChanged(); o.choose(next); o.id = next; build();
@@ -154,49 +169,46 @@ function build() {
     return el('div', { className: 'xsw-row', title }, el('span', { textContent: label }), group);
   };
   const guide = el('p', { className: 'xsw-note' });
+  const laneMuted = () => host.laneVolume(o.lane) <= 1e-4;
+  const exciterOnly = () => laneMuted() || params.level <= 0.005;
   notes.push(() => {
-    guide.classList.toggle('warn', params.output === 'bow');
-    guide.textContent = params.output === 'bow' ? 'Silent control only. Hold Wechsellicht on another hand. The Wave Starter timbre gradient narrows the bow to one partial.'
+    const silent = exciterOnly();
+    guide.classList.toggle('warn', silent);
+    guide.textContent = silent
+      ? (laneMuted()
+          ? `Exciter only (${NAMES[o.lane]} Volume 0 %): silent at the speakers while shaping Chromaflux on other hands. Raise Volume to blend its voice back in.`
+          : 'Exciter only (Level 0 %): silent at the speakers while shaping Chromaflux on other hands. Raise Shape → Level to blend its voice back in.')
       : !params.imprint ? 'Imprint off. Move left to carve gaps or right to bring out shared partials.'
       : params.hears === 'own' ? 'Play a chord on this hand. Only its own notes interact.'
       : params.hears === 'lowest' ? 'Higher voices follow the lowest sounding note.'
-      : o.lane === 'wave' ? 'X brightens the wave and reverses Imprint with Timbre Gradient on. Particle height selects partials, X narrows the band.'
-      : 'Hold a note. Play Silent Bow on another hand to shape its harmonics. ' + (params.imprint > 0 ? 'Shared partials bloom.' : 'Shared partials recede.');
+      : o.lane === 'wave' ? 'X brightens the wave and reverses Imprint with Timbre Gradient on. Lower Volume to 0 % for silent Chromaflux excitation.'
+      : 'Hold a note. Play another hand to shape its harmonics, or lower Volume to 0 % for silent Chromaflux excitation. ' + (params.imprint > 0 ? 'Shared partials bloom.' : 'Shared partials recede.');
   });
-  const hideRoom = () => o.lane !== 'wave' || params.output === 'bow' || !['all', 'other'].includes(params.hears);
+  host.onVolume(update);
+  const hideRoom = () => o.lane !== 'wave' || exciterOnly() || !['all', 'other'].includes(params.hears);
   for (const section of sounds.SECTIONS) {
     const room = section.title === 'Wave Starter · Live Room';
     const title = el('h3', { textContent: section.title });
-    notes.push(() => {
-      title.hidden = room ? hideRoom() : section.title === 'Hearing' && params.output === 'bow';
-      title.textContent = section.title === 'Company' && params.output === 'bow' ? 'Grid' : section.title;
-    });
+    if (room) notes.push(() => { title.hidden = hideRoom(); });
     body.append(title);
+    if (section.title === 'Chromaflux') body.append(guide);
     for (const c of section.controls) {
       if (c === 'series') body.append(choice('Overtones', 'String = all overtones, Hollow = only the odd ones, Bar = those of a struck metal bar.', sounds.SERIES, () => params.series, (x) => { params.series = x; }));
-      else if (c === 'output') body.append(choice<sounds.SoundParams['output']>('Output', 'Silent Bow controls other hands with Imprint enabled. It sends no audio.', [['audio', 'Sound'], ['bow', 'Silent Bow']], () => params.output, (x) => { params.output = x; }), guide);
-      else if (c === 'hears') {
-        const row = choice('Listens to', 'All hands, this hand only, other hands only, or the lowest sounding note.', sounds.HEARS, () => params.hears, (x) => { params.hears = x; });
-        notes.push(() => { row.hidden = params.output === 'bow'; });
-        body.append(row);
-      }
-      else if (c === 'stays') {
-        const row = choice('Stays put', 'The note that keeps its pitch while the others move. Longest held: a drone stays, a bass played under it gives way.', sounds.STAYS, () => params.stays, (x) => { params.stays = x; });
-        notes.push(() => { row.hidden = params.output === 'bow'; });
-        body.append(row);
-      }
+      else if (c === 'hears') body.append(choice('Listens to', 'All hands, this hand only, other hands only, or the lowest sounding note.', sounds.HEARS, () => params.hears, (x) => { params.hears = x; }));
+      else if (c === 'stays') body.append(choice('Stays put', 'The note that keeps its pitch while the others move. Longest held: a drone stays, a bass played under it gives way.', sounds.STAYS, () => params.stays, (x) => { params.stays = x; }));
       else {
         const out = el('output', { textContent: c.show(params[c.key]) }), id = `xsw-${c.key}`;
         const input = el('input', { type: 'range', id, min: '0', max: '1000', step: '1', value: String(Math.round(sounds.toUnit(c, params[c.key]) * 1000)) });
-        const set = (x: number) => { params[c.key] = x; out.textContent = c.show(x); input.setAttribute('aria-valuetext', c.show(x)); changed(); };
+        const set = (x: number) => {
+          params[c.key] = x;
+          if (c.key === 'level') params.output = x <= 1e-4 ? 'bow' : 'audio';
+          out.textContent = c.show(x); input.setAttribute('aria-valuetext', c.show(x)); changed();
+        };
         input.setAttribute('aria-valuetext', c.show(params[c.key]));
         input.oninput = () => set(sounds.fromUnit(c, Number(input.value) / 1000));
         input.ondblclick = () => { const x = sounds.saved(o.id)?.params[c.key]; if (x !== undefined) { input.value = String(Math.round(sounds.toUnit(c, x) * 1000)); set(x); } };
         const row = el('div', { className: 'xsw-row', title: `${c.hint} Double-click: saved value.` }, el('label', { htmlFor: id, textContent: c.label }), input, out);
         if (room) notes.push(() => { row.hidden = hideRoom(); });
-        if (['imprint', 'trace', 'displace', 'ripple', 'after', 'width', 'level', 'glow', 'pull', 'beat', 'motion', 'reach', 'company', 'companyLevel'].includes(c.key)) {
-          notes.push(() => { row.hidden = params.output === 'bow'; });
-        }
         body.append(row);
         if (c.key === 'stretch') {
           const note = el('p', { className: 'xsw-note' });
@@ -207,7 +219,7 @@ function build() {
           const note = el('p', { className: 'xsw-note' });
           notes.push(() => {
             const step = host.smallestStep() * (1 + params.follow * (Math.log2(params.stretch) - 1)), close = step < params.reach && params.pull > 0;
-            note.hidden = params.output === 'bow' || !Number.isFinite(step); note.classList.toggle('warn', close);
+            note.hidden = !Number.isFinite(step); note.classList.toggle('warn', close);
             note.textContent = `Smallest open step of the grid: ${step.toFixed(0)} ct.${close ? ' Neighbouring notes may merge.' : ''}`;
           });
           body.append(note);

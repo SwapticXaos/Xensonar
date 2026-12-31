@@ -32,7 +32,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
 
  // editor: opens beside the playfield, playing goes on
  await p.getByRole('button',{name:'Keyboard sound editor'}).click();
- const panel=p.getByRole('region',{name:'Schwebwerk sound editor'});await panel.waitFor();
+ const panel=p.getByRole('region',{name:'Aetherloom sound editor'});await panel.waitFor();
  if(shots)await p.screenshot({path:path.join(shots,'editor_idle.png')});
  await clear();await p.keyboard.down('KeyA');
  const on=(await until('key note',async()=>(await msgs('on'))[0]));assert.equal(on.hand,1);assert.equal(on.gate,0,'held as long as the key');
@@ -92,7 +92,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
  await until('restored',async()=>(await status())?.chosen?.[1]===own);
  // A silent hand can play a held note's harmonics on the same live worklet.
  await E(`__xenProbe.bridge.patch({thunderModeEnabled:false,thunderKeyboardEnabled:false})`);
- await pick('Wave Starter','Silent Bow');await pick('Keyboard','Wechsellicht');
+ await pick('Wave Starter','Silent Bow');await pick('Keyboard','Chromaflux');
  await p.getByRole('button',{name:'Keyboard sound editor'}).click();await panel.waitFor();
  await panel.getByRole('button',{name:'Others',exact:true}).click();
  await panel.locator('#xsw-imprint').fill('0');
@@ -132,7 +132,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
  await panel.getByRole('button',{name:'Reset',exact:true}).click();
  await panel.getByLabel('Reach').focus();await p.keyboard.press('Escape');
  // Both external instruments stay in their own lanes. The worklet sees the actual samples.
- await pick('Wave Starter','Wechsellicht');await pick('Keyboard','Liquid Bell');await pick('Particles','Liquid Bell');
+ await pick('Wave Starter','Chromaflux');await pick('Keyboard','Liquid Bell');await pick('Particles','Liquid Bell');
  await p.getByRole('button',{name:'Wave Starter sound editor'}).click();await panel.waitFor();
  await E(`__xenProbe.bridge.patch({waveTimbreGradientEnabled:true,waveTimbreGradientX:'psy_rise'})`);
  const enable=p.getByRole('checkbox',{name:'Particles enabled'});

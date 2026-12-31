@@ -2022,6 +2022,10 @@ function REe() {
       } catch {}
     };
   }, [i, Gr]);
+  const __laneVolRef = P.useRef({ wave: 0.22, keyboard: 0.3, particle: 0.165 });
+  __laneVolRef.current.wave = Number.isFinite(ym) ? ym : 0.22;
+  __laneVolRef.current.keyboard = Number.isFinite(et.keyboardMixVolume) ? et.keyboardMixVolume : 0.3;
+  __laneVolRef.current.particle = Number.isFinite(et.particleVolume) ? et.particleVolume : 0.165;
   /* ROOM5-12 / MOD-SYNTH-01: the cursor of the Live Room drives glissando for Psy Lab, Desktop VST3 MPE, and custom synths */ P.useEffect(() => {
     const __cursorApi = {
       hz: () => Qa(dO(xn).cursorY),
@@ -2055,6 +2059,7 @@ function REe() {
         return waveToneHz({ lineHz: Qa(xm(y)) });
       },
       laneOct: (lane) => (typeof __XenOctaves === "undefined" ? 1 : __XenOctaves.factor(lane)),
+      laneVolume: (lane) => __laneVolRef.current[lane] ?? 0.3,
       /* PSY-GRID-01: Snap on = the held note steps from Grid tone to Grid tone (as in Room V), no glide through the tones in between */
       snap: () => __xenLiveGridParams(Tt.current).lockCursorToGrid === true,
       octave: () => Nu.current === true,
@@ -2067,6 +2072,13 @@ function REe() {
       else __XenPsyLab.bindCursor(null);
     };
   }, []);
+  P.useEffect(() => {
+    if (
+      typeof __XenSynthRegistry !== "undefined" &&
+      typeof __XenSynthRegistry.syncVolumes === "function"
+    )
+      __XenSynthRegistry.syncVolumes();
+  }, [ym, et.keyboardMixVolume, et.particleVolume]);
   /* ROOM5-11 / MOD-SYNTH-01: Power off (and leaving the shell) silences every direct synth voice (Psy Lab, VST3 MPE, custom) at once */ P.useEffect(() => {
     if (!Gr) {
       if (typeof __XenSynthRegistry !== "undefined") __XenSynthRegistry.panic();

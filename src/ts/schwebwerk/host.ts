@@ -20,7 +20,7 @@ type Message =
 
 interface Cursor {
   particles?(): Particles;
-  hz(): number; focusHz?(): number; snap?(): boolean; octave?(): boolean; laneOct?(lane: Lane): number; expression?(): number;
+  hz(): number; focusHz?(): number; snap?(): boolean; octave?(): boolean; laneOct?(lane: Lane): number; laneVolume?(lane: Lane): number; expression?(): number;
   arrows?(): { up?: boolean; down?: boolean } | null;
   grad?(): { x: number; width: number; tOn: boolean; tMode: string };
   tint?(): Tint;
@@ -28,7 +28,7 @@ interface Cursor {
 /** The two poles of the Live Room's Timbre Gradient at one X position, each 0..1. Both 0 = off. */
 interface Tint { wire: number; shine: number }
 interface Request {
-  lane?: Lane; keyId?: string; id: string; hz: number; velocity?: number; macro?: number | null; tint?: Tint | null;
+  lane?: Lane; keyId?: string; id: string; hz: number; velocity?: number; rawVelocity?: number; macro?: number | null; tint?: Tint | null;
   pointer?: boolean; isPreview?: boolean; isHoldPulse?: boolean; holdIntervalMs?: number; gateMs?: number;
 }
 declare const __xenMultitrackBridge: { current: { ensureAudioReady(): Promise<AudioContext>; getMasterInput(c: AudioContext): AudioNode } | null };
@@ -49,6 +49,7 @@ function shell(M: ReturnType<typeof engineModule>) {
   W.registerProcessor('xen-schwebwerk-v1', class extends W.AudioWorkletProcessor {
     engine = new M.Engine(W.sampleRate);
     outs: Float32Array[] = new Array(M.HANDS * 2);
+    wornOut = new Float32Array(this.engine.worn.length);
     tracking = false;
     alive = true; watch = false; wait = 0; map = 0; sentIdle = false;
     constructor() { super(); this.port.onmessage = (e: MessageEvent<Message>) => this.receive(e.data); }
@@ -73,8 +74,9 @@ function shell(M: ReturnType<typeof engineModule>) {
       }
       else if (this.alive) this.engine.advanceSilence(out[0][0].length);
       const wave = this.engine.hands[0].params;
+      const silent = wave.bow || wave.audible <= 1e-4 || wave.level <= 1e-4;
       let active = false;
-      if (!this.engine.idle && !wave.bow && wave.imprint && wave.particles && (wave.listen === 'all' || wave.listen === 'other')) {
+      if (!this.engine.idle && !silent && wave.imprint && wave.particles && (wave.listen === 'all' || wave.listen === 'other')) {
         for (let i = 0; i < M.VOICES; i++) {
           const v = this.engine.voices[i];
           if (!v.quiet && v.hand === 0) { active = true; break; }
@@ -84,10 +86,14 @@ function shell(M: ReturnType<typeof engineModule>) {
       if (this.watch) {
         const idle = this.engine.idle;
         if (idle ? !this.sentIdle : (this.wait -= out[0][0].length) <= 0) {
-          this.wait = idle ? 0 : W.sampleRate / 30;
+          this.wait = idle ? 0 : W.sampleRate / 20;
           this.port.postMessage(this.engine.view());
         }
-        if (!idle && (this.map -= out[0][0].length) <= 0) { this.map = W.sampleRate / 2; this.port.postMessage(this.engine.worn.slice()); }
+        if (!idle && (this.map -= out[0][0].length) <= 0) {
+          this.map = W.sampleRate / 2;
+          this.wornOut.set(this.engine.worn);
+          this.port.postMessage(this.wornOut);
+        }
         this.sentIdle = idle;
       }
       return this.alive;
@@ -109,11 +115,45 @@ let epoch = 0, queue: Extract<Message, { t: 'on' }>[] = [], watcher: ((v: VoiceV
 /** Long memory of the landscape as the audio thread last reported it, while the editor is open. */
 export let worn: Float32Array | null = null;
 const chosen: (string | null)[] = [null, null, null], motion = [0, 0, 0], tints: Tint[] = LANES.map(() => ({ wire: 0, shine: 0 })), gain = [1, 1, 1];
+const NOMINAL_VOL: readonly number[] = [0.3, 0.3, 0.165];
+const laneScale = [1, 1, 1];
+let volumeListener: (() => void) | null = null;
+export function onVolume(fn: (() => void) | null) { volumeListener = fn; }
+function volumeScale(hand: number): number {
+  if (!cursor?.laneVolume) return 1;
+  const v = cursor.laneVolume(LANES[hand]);
+  if (typeof v !== 'number' || !Number.isFinite(v)) return 1;
+  if (v <= 1e-4) return 0;
+  return Math.min(2, v / NOMINAL_VOL[hand]);
+}
+export function laneVolume(lane: Lane): number {
+  const h = LANES.indexOf(lane);
+  return h < 0 ? 1 : volumeScale(h);
+}
+export function syncVolumes() {
+  let changed = false;
+  for (let h = 0; h < 3; h++) {
+    const next = volumeScale(h);
+    if (Math.abs(next - laneScale[h]) > 1e-4 || (next === 0) !== (laneScale[h] === 0)) {
+      laneScale[h] = next;
+      changed = true;
+      if (node && chosen[h]) { const m = setMessage(h); if (m) send(m); }
+    }
+  }
+  if (changed) volumeListener?.();
+}
 
 const anchor = () => { try { const x = Number(__NodalBallGrid.params()?.gridBase); return x > 0 ? x : 440; } catch { return 440; } };
 function setMessage(hand: number): Message | null {
   const id = chosen[hand], s = id && sounds.current(id);
-  return s ? { t: 'set', hand, params: sounds.toEngine(s.params, anchor()) } : null;
+  if (!s) return null;
+  const params = sounds.toEngine(s.params, anchor());
+  const scale = volumeScale(hand);
+  laneScale[hand] = scale;
+  const silent = (params.level ?? 1) <= 1e-4 || scale <= 1e-4;
+  params.audible = silent ? 0 : scale;
+  params.bow = silent;
+  return { t: 'set', hand, params };
 }
 /** The lines of the grid are the relief every voice finds, even before anything was played. The grid hands out the same array until it changes. */
 let sentLines: unknown = null;
@@ -164,7 +204,8 @@ function send(m: Message) {
   if (node) {
     if (m.t === 'set' && m.hand === 0 && ctx) {
       const q = m.params;
-      const active = !q.bow && (q.listen === 'all' || q.listen === 'other') && (q.keys || q.particles);
+      const silent = q.bow || (typeof q.audible === 'number' && q.audible <= 1e-4) || (typeof q.level === 'number' && q.level <= 1e-4);
+      const active = !silent && (q.listen === 'all' || q.listen === 'other') && (q.keys || q.particles);
       if (active) disconnectPeers ??= listenToRoom(node, ctx);
       else { disconnectPeers?.(); disconnectPeers = null; }
     }
@@ -210,7 +251,11 @@ async function ensure() {
     queue = [];
   })();
   try { await job; }
-  catch (error) { if (mine === epoch) panic(); throw error; }
+  catch (error) {
+    if (typeof console !== 'undefined' && console.warn) console.warn('[Aetherloom] worklet start failed:', error);
+    if (mine === epoch) panic();
+    throw error;
+  }
   finally { if (starting === job) starting = null; }
 }
 function dispose() {
@@ -268,6 +313,7 @@ function tick() {
   octave += (goal - octave) * (1 - Math.exp(-dt / 0.04));
   if (Math.abs(goal - octave) < 0.002) octave = goal;
   setGain(1, expression());
+  syncVolumes();
   const g = cursor.grad?.(), x = g ? __XenPsyLab.law(g.tOn, g.tMode, g.x / Math.max(1, g.width)) : 0, focus = cursor.focusHz?.() || 0, colour = cursor.tint?.();
   for (const v of held) {
     setMotion(v.hand, x);
@@ -303,6 +349,7 @@ export function trigger(q: Request) {
   const lane = q.lane ?? 'wave', h = LANES.indexOf(lane), hz = Number(q.hz);
   if (h < 0 || !(hz > 0) || !Number.isFinite(hz)) return false;
   if (chosen[h] !== q.id && !prepare(lane, q.id)) return false;
+  syncVolumes();
   const preview = q.isPreview === true, keyId = q.keyId ?? (preview ? 'prev' : `n${serial}`), k = key(lane, keyId);
   end(k, true);
   // The reference pitch of the grid can move at any time; only sounds that follow the grid care.
@@ -321,16 +368,35 @@ export function trigger(q: Request) {
   // A repeated gated note (Hold pattern, a particle, a preview) strikes its own voice again.
   // A Hold pattern plays several pitches on one key: each is its own voice and rings out.
   const first = played ? hz * 2 ** octave : hz, again = `${k}@${Math.round(48 * Math.log2(first))}`, n = gate && q.keyId ? repeated.get(again) ?? ++serial : ++serial;
+  // When Live Room lane Volume is wired via cursor.laneVolume, decouple internal excitation velocity
+  // from speaker volume so turning Volume down to 0 % yields exact silence with full Chromaflux drive.
+  const baseVel = cursor?.laneVolume
+    ? (typeof q.rawVelocity === 'number' && Number.isFinite(q.rawVelocity)
+        ? q.rawVelocity
+        : lane === 'particle'
+          ? (laneScale[h] > 0.02 ? (q.velocity ?? 0.55) / laneScale[h] : 0.55)
+          : (q.velocity ?? 0.8))
+    : (q.velocity ?? 0.8);
   // The notes of a Hold pattern ring into each other: a little less of each.
-  send({ t: 'on', id: n, hz: first, vel: Math.max(0.03, Math.min(1.2, q.velocity ?? 0.8)) * (q.isHoldPulse ? 0.75 : 1), hand: h, gate });
+  send({ t: 'on', id: n, hz: first, vel: Math.max(0.03, Math.min(1.2, baseVel)) * (q.isHoldPulse ? 0.75 : 1), hand: h, gate });
   if (gate && q.keyId) { if (repeated.size > 400) repeated.clear(); repeated.set(again, n); }
   if (gate) return true; // closes by itself on the audio clock
   const v: Note = { n, hand: h, follow: q.pointer ? 'cursor' : 'wheel', base: hz, oct0: cursor?.laneOct?.(lane) ?? 1, last: first, at: Math.log2(hz) };
   notes.set(k, v);
   if (q.pointer) {
     const up = () => stop(lane, keyId);
-    v.detach = () => { window.removeEventListener('mouseup', up, true); window.removeEventListener('blur', up); };
-    window.addEventListener('mouseup', up, true); window.addEventListener('blur', up);
+    v.detach = () => {
+      window.removeEventListener('mouseup', up, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
+      window.removeEventListener('touchend', up, true);
+      window.removeEventListener('blur', up);
+    };
+    window.addEventListener('mouseup', up, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+    window.addEventListener('touchend', up, true);
+    window.addEventListener('blur', up);
   }
   if (!raf) { tickAt = performance.now(); raf = requestAnimationFrame(tick); }
   return true;
@@ -369,7 +435,7 @@ export function panic() {
 let sentAnchor = 0;
 export const bend = (lane: Lane, id: string, hz: number) => { const v = notes.get(key(lane, id)); if (v && hz > 0) { v.last = hz; send({ t: 'bend', id: v.n, hz }); } };
 export const macro = (lane: Lane, x: number) => { if (Number.isFinite(x)) setMotion(LANES.indexOf(lane), Math.max(0, Math.min(1, x))); };
-export const bindCursor = (c: Cursor | null) => { cursor = c; };
+export const bindCursor = (c: Cursor | null) => { cursor = c; syncVolumes(); };
 export const arrowKey = () => { arrowAt = performance.now(); };
 export const status = () => ({ node: !!node, chosen: [...chosen], held: [...notes.keys()], latched: latched.size, motion: [...motion], tints: tints.map((x) => ({ ...x })), gain: [...gain] });
 /** Which lanes play this sound now. */

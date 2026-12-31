@@ -29,9 +29,14 @@ const world=(R,name)=>{const c=R.sw.load();return c.sounds.toEngine(c.sounds.sav
 
 test('the sounds are listed for all three hands without loading the chunk, and every listed sound exists',()=>{
  const R=room();
- for(const lane of ['wave','keyboard','particle'])assert.deepEqual(Array.from(R.reg.entriesFor(lane)).map(e=>e.label),Array.from(R.sw.FACTORY_NAMES));
+ for(const lane of ['wave','keyboard','particle']){
+  const list=Array.from(R.reg.entriesFor(lane));
+  assert.deepEqual(list.map(e=>e.label),Array.from(R.sw.FACTORY_NAMES));
+  assert.ok(list.every(e=>e.originLabel==='Aetherloom'),'every entry carries the Aetherloom family label');
+ }
  assert.equal(R.loads(),0);
  assert.deepEqual(Array.from(R.sw.load().sounds.FACTORY).map(s=>s.name),Array.from(R.sw.FACTORY_NAMES),'eager names = factory sounds of the chunk');
+ assert.equal(R.sw.load().sounds.saved('schwebwerk:factory:Wechsellicht')?.name,'Chromaflux','legacy Wechsellicht id resolves to Chromaflux');
  assert.ok(R.reg.supportsHold('schwebwerk:factory:Stretched World')&&R.reg.isDirectProvider('schwebwerk:factory:Stretched World'));
 });
 test('the audio-thread source stands on its own',()=>{
@@ -149,7 +154,7 @@ test('notes: a key ends with its key, sustain holds it, power off clears, leavin
  R.reg.drop?.('x');R.reg.dropExcept('keyboard','classic');R.reg.dropExcept('wave','classic');assert.equal(R.sw.loaded().host.status().node,false);
 });
 test('cold start discards cancelled pointer notes and pulses on a lane which has left the instrument',async()=>{
- const R=room(),id='schwebwerk:factory:Wechsellicht',bow='schwebwerk:factory:Silent Bow';
+ const R=room(),id='schwebwerk:factory:Chromaflux',bow='schwebwerk:factory:Silent Bow';
  const h=R.sw.load().host;
  h.trigger({lane:'keyboard',keyId:'KeyA',id,hz:220});
  h.trigger({lane:'wave',id:bow,hz:440,pointer:true});
@@ -161,7 +166,7 @@ test('cold start discards cancelled pointer notes and pulses on a lane which has
  assert.deepEqual(R.posted.filter(m=>m.t==='on').map(m=>m.hand),[1]);
 });
 test('a failed worklet start cannot replay its notes on retry',async()=>{
- const R=room(),id='schwebwerk:factory:Wechsellicht',h=R.sw.load().host;
+ const R=room(),id='schwebwerk:factory:Chromaflux',h=R.sw.load().host;
  const ready=R.box.__xenAddWorkletModule;
  R.box.__xenAddWorkletModule=async()=>{throw Error('offline')};
  h.trigger({lane:'keyboard',keyId:'KeyA',id,hz:220});await R.settle();
@@ -179,7 +184,7 @@ test('room taps follow new sources, skip this worklet and detach without disconn
   kindTaps:()=>[first,tap('wave',''),tap('keyboard','schwebwerk'),tap('rootFollow','')],
   watchKindTaps:(ctx,f)=>{watch=f;return ()=>{watch=null}}
  };
- host.prepare('wave','schwebwerk:factory:Wechsellicht');await R.settle();
+ host.prepare('wave','schwebwerk:factory:Chromaflux');await R.settle();
  assert.equal(R.box.nodeOptions.numberOfInputs,2);
  watch(first);watch(tap('particle','psy'));watch(tap('particle','schwebwerk'));
  assert.deepEqual(calls,[['keyboard','',0,0],['particle','psy',0,1]]);

@@ -1,6 +1,7 @@
 'use strict';
 const path = require('node:path');
-const esbuild = require('../../tools/slim/node_modules/esbuild');
+let esbuild;
+try { esbuild = require('../../tools/slim/node_modules/esbuild'); } catch { esbuild = require('esbuild'); }
 exports.load = (file) => {
   const code = esbuild.buildSync({ entryPoints: [path.join(__dirname, file)], bundle: true, write: false, platform: 'node', format: 'cjs' }).outputFiles[0].text;
   const m = { exports: {} };

@@ -128,6 +128,7 @@ const __XenSynthRegistry=(()=>{
    drop:typeof spec.drop==='function'?spec.drop:null,
    panic:typeof spec.panic==='function'?spec.panic:null,
    bindCursor:typeof spec.bindCursor==='function'?spec.bindCursor:null,
+   syncVolumes:typeof spec.syncVolumes==='function'?spec.syncVolumes:null,
    arrowKey:typeof spec.arrowKey==='function'?spec.arrowKey:null,
    /* opens the synth's own sound editor over the Live Room: edit(lane, soundId, choose) */
    edit:typeof spec.edit==='function'?spec.edit:null,
@@ -370,6 +371,10 @@ const __XenSynthRegistry=(()=>{
 
  function arrowKey(){
   for(const p of providers.values()){if(p.arrowKey){try{p.arrowKey()}catch{}}}
+ }
+
+ function syncVolumes(){
+  for(const p of providers.values()){if(p.syncVolumes){try{p.syncVolumes()}catch{}}}
  }
 
  /* ---------- Built-in core family providers ---------- */
@@ -956,6 +961,7 @@ const __XenSynthRegistry=(()=>{
   panic,
   bindCursor,
   arrowKey,
+  syncVolumes,
   setClassicDirectPilot,
   getClassicDirectPilotStats,
   vst:__XenVstProvider,

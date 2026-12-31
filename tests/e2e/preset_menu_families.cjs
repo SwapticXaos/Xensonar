@@ -12,19 +12,19 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
  const shot=async name=>{if(shots)await p.screenshot({path:path.join(shots,name+'.png')})};
  await start();await open('Wave Starter');
  let s=await state();const names=Object.keys(s).filter(n=>n!=='Latest');
- for(const n of ['Classic','Nodal','Schwebwerk','Psy Lab'])assert.ok(names.includes(n),'family '+n+' in '+names);
+ for(const n of ['Classic','Nodal','Aetherloom','Psy Lab'])assert.ok(names.includes(n),'family '+n+' in '+names);
  assert.ok(names.every(n=>!s[n]),'every family starts closed: '+JSON.stringify(s));
  const seen=await menu.locator('button[data-family]').evaluateAll(x=>{const r=document.querySelector('.xen-preset-pop-list').getBoundingClientRect();return x.every(e=>e.getBoundingClientRect().bottom<=r.bottom+1)});assert.ok(seen,'all families are in view at once');
  await shot('families_closed');
  // open one, the others stay closed; its sounds are visible without scrolling
- await title('Schwebwerk').click();s=await state();assert.deepEqual(names.filter(n=>s[n]),['Schwebwerk']);
- await menu.getByRole('group',{name:'Schwebwerk'}).getByRole('option',{name:'Afterimage',exact:true}).waitFor();
- await p.waitForTimeout(100);const room=await title('Schwebwerk').evaluate(e=>document.querySelector('.xen-preset-pop-list').getBoundingClientRect().bottom-e.getBoundingClientRect().bottom);assert.ok(room>=75,'the opened sounds are in view: '+room);
+ await title('Aetherloom').click();s=await state();assert.deepEqual(names.filter(n=>s[n]),['Aetherloom']);
+ await menu.getByRole('group',{name:'Aetherloom'}).getByRole('option',{name:'Afterimage',exact:true}).waitFor();
+ await p.waitForTimeout(100);const room=await title('Aetherloom').evaluate(e=>document.querySelector('.xen-preset-pop-list').getBoundingClientRect().bottom-e.getBoundingClientRect().bottom);assert.ok(room>=75,'the opened sounds are in view: '+room);
  await shot('families_open');
  // choose, open another menu: the same family stands open, a closed one names the chosen sound
- await menu.getByRole('group',{name:'Schwebwerk'}).getByRole('option',{name:'Afterimage',exact:true}).click();await menu.waitFor({state:'detached'});
- await open('Keyboard');assert.equal((await state()).Schwebwerk,true,'shared by all sound menus');await close();
- await open('Wave Starter');await title('Schwebwerk').click();assert.match(await title('Schwebwerk').innerText(),/Afterimage/,'a closed family names the sound in use');
+ await menu.getByRole('group',{name:'Aetherloom'}).getByRole('option',{name:'Afterimage',exact:true}).click();await menu.waitFor({state:'detached'});
+ await open('Keyboard');assert.equal((await state()).Aetherloom,true,'shared by all sound menus');await close();
+ await open('Wave Starter');await title('Aetherloom').click();assert.match(await title('Aetherloom').innerText(),/Afterimage/,'a closed family names the sound in use');
  // search finds sounds in closed families and leaves the menu as it was
  await p.getByLabel('Wave Starter sound search').fill('Barber');await menu.getByRole('option',{name:'Barber Spiral'}).first().waitFor();assert.equal(await menu.locator('button[data-family]').count(),0);
  await p.getByLabel('Wave Starter sound search').fill('');s=await state();assert.ok(names.every(n=>!s[n]));

@@ -1356,11 +1356,12 @@ function __xenDirectSynthNote(keyboard, hz, sound, volume, /** @type {{ x: numbe
     : keyboard && !isPreview
       ? __XenHwKeyboard.gainFor(opts?.holdKeyId || __xenDirectSynthKeyCtx.code || "")
       : 1;
+  const rawVel = Math.max(0.03, Math.min(1.2, 0.8 * gv * slotGain * touchGain));
   const vel = Math.max(
     0.03,
     Math.min(
       1.2,
-      0.8 * ((Number.isFinite(volume) ? volume : 0.3) / 0.3) * gv * slotGain * touchGain
+      rawVel * ((Number.isFinite(volume) ? volume : 0.3) / 0.3)
     )
   );
   const isHoldPulse =
@@ -1398,6 +1399,7 @@ function __xenDirectSynthNote(keyboard, hz, sound, volume, /** @type {{ x: numbe
       id: sound,
       hz,
       velocity: vel,
+      rawVelocity: rawVel,
       macro,
       tint,
       pointer: !keyboard && !isPreview && !isHoldPulse && __xenDirectSynthKeyCtx.pointer,

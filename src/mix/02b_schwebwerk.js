@@ -4,10 +4,10 @@
    FACTORY_NAMES must equal the chunk's factory sounds; tests/schwebwerk_live.test.cjs checks that. */
 const __XenSchwebwerk=(()=>{
  const PREFIX='schwebwerk:',KEY='xensonar.schwebwerk.sounds.v1';
- const FACTORY_NAMES=['Stretched World','Gahjer World','Gahjer Canyon','Gahjer Needle','Gahjer Fold','Stretched Grid','Stretched Tide','Narrow World','Breathing Bars','Hollow Drift','Still Water','Wechsellicht','Afterimage','Overtone Ripple','Gahjer Memory','Silent Bow'];
+ const FACTORY_NAMES=['Stretched World','Gahjer World','Gahjer Canyon','Gahjer Needle','Gahjer Fold','Stretched Grid','Stretched Tide','Narrow World','Breathing Bars','Hollow Drift','Still Water','Chromaflux','Resonant Bloom','Afterimage','Overtone Ripple','Gahjer Memory','Harmonic Bow'];
  let chunk=null,bound=null,raw=null,cache=[],readAt=0;
  function load(){if(chunk)return chunk;chunk=__xenLoadChunk('schwebwerk');chunk.host.bindCursor(bound);chunk.editor.connect({listChanged(){cache=[];__XenSynthRegistry.changed()}});return chunk}
- const entry=(id,name,kind)=>({value:PREFIX+id,label:name,hint:'Schwebwerk · '+kind+' · the voices tune by listening',originLabel:'Schwebwerk'});
+ const entry=(id,name,kind)=>({value:PREFIX+id,label:name,hint:'Aetherloom · '+kind+' · the voices tune by listening',originLabel:'Aetherloom'});
  /* menus are rebuilt on many renders: storage is read at most once per second */
  function entries(){const now=Date.now();if(cache.length&&now-readAt<1000)return cache;readAt=now;
   let text=null;try{text=localStorage.getItem(KEY)}catch{}
@@ -20,7 +20,7 @@ const __XenSchwebwerk=(()=>{
  window.addEventListener('storage',event=>{if(event.key!==KEY&&event.key!==null)return;cache=[];chunk?.sounds.forget();chunk?.host.refresh();__XenSynthRegistry.changed()});
  const call=name=>(...args)=>chunk?.host[name](...args);
  __XenSynthRegistry.register({
-  id:'schwebwerk',label:'Schwebwerk',order:45,prefix:PREFIX,builtin:true,directDispatch:true,
+  id:'schwebwerk',label:'Aetherloom',order:45,prefix:PREFIX,builtin:true,directDispatch:true,
   capabilities:{envelope:'sustained',pitchMode:'hz',targets:['wave','keyboard','particle'],supportsHoldPattern:true,supportsGlide:true,supportsPan:false,maxParticleVoices:6},
   entries,
   warm(lane,id){const ok=load().host.prepare(lane,id);chunk.editor.laneChanged(lane,id);return ok},
@@ -31,8 +31,9 @@ const __XenSchwebwerk=(()=>{
   allOff:call('allOff'),
   drop:lane=>{chunk?.host.drop(lane);chunk?.editor.laneChanged(lane,null)},
   panic:call('panic'),
-  bindCursor(cursor){bound=cursor;chunk?.host.bindCursor(cursor)},
-  arrowKey:call('arrowKey')
- });
+   bindCursor(cursor){bound=cursor;chunk?.host.bindCursor(cursor)},
+   arrowKey:call('arrowKey'),
+   syncVolumes:call('syncVolumes')
+  });
  return Object.freeze({PREFIX,FACTORY_NAMES,entries,load,loaded:()=>chunk});
 })();

@@ -53,6 +53,8 @@ export interface Params {
   after: number;
   /** A silent exciter. Only imprint listeners receive it. */
   bow: boolean;
+  /** Audible mix of this hand, 0..1. 0 = silent bow; 0..1 blends dry output while keeping full imprint excitation. */
+  audible: number;
   /** Side-chain levels from the live keyboard and particles to Wave Starter. */
   keys: number;
   particles: number;
@@ -115,7 +117,7 @@ export function engineModule() {
   const SPLIT_HZ = 0.3;
   const DEFAULTS: Params = {
     beat: 0, pattern: [1], ears: true, pull: 0.6, leash: 40, reach: 35, sync: 0, focus: 0.3,
-    keys: 0, particles: 0, imprint: 0, trace: 0.32, displace: 0, ripple: 0, after: 0, bow: false, listen: 'all', stays: 'lowest', attend: 'strongest', spectrum: Array.from({ length: PARTIALS }, (_, i) => i + 1),
+    keys: 0, particles: 0, imprint: 0, trace: 0.32, displace: 0, ripple: 0, after: 0, bow: false, audible: 1, listen: 'all', stays: 'lowest', attend: 'strongest', spectrum: Array.from({ length: PARTIALS }, (_, i) => i + 1),
     tilt: 1, attack: 0.03, decay: 0, release: 0.5, width: 0.6, outside: 0.5,
     motion: 0, company: 0, companyLevel: 0.5, spacing: 1, anchor: 440, level: 1,
     even: 0, terrain: 0, orbit: 5, past: 0.3, folds: 1, lean: 0.8, drift: 0.25, ground: 0.3, memory: 0,
@@ -136,9 +138,10 @@ export function engineModule() {
   /** No partial is raised more than this (11 dB). */
   const MOST = 3.6;
   /** A ripple runs over this many partials per second and has faded to a third after SETTLE seconds. */
-  const RUN = 30, SETTLE = 0.3;
+  const RUN = 26, SETTLE = 0.44;
   /** Long memory of the landscape: seconds of sounding until a pitch is learned, and until it is forgotten. */
-  const LEARN = 5, FORGET = 150;
+  const LEARN = 2.6, FORGET = 150;
+  const isSilentBow = (q: Params) => q.bow || q.audible <= 1e-4 || q.level <= 1e-4;
   const wrap = (x: number) => x - Math.round(x);
   /** One resonance on the pitch axis: 1 at its centre, `wide` in octaves. */
   const bump = (octaves: number, wide: number) => Math.exp(-0.5 * (octaves / wide) ** 2);
@@ -160,6 +163,8 @@ export function engineModule() {
     rise = 0;            // first stage of the envelope: rounds its corner at the start
     level = 0;           // attack/release envelope
     at = 0;              // Hz, `home` without steps
+    prevAt = 0;          // previous block `at` for sweep-speed detection
+    sweep = 0;           // 0..1: smooth measure of pitch-sweep motion (activates fast bow contact)
     wire = 0;            // Timbre Gradient: share of the plucked, buzzing colour ...
     shine = 0;           // ... and of the vowel colour, both 0..1
     gain = 1;            // evens out how loud different registers and colours are heard
@@ -301,6 +306,11 @@ export function engineModule() {
     private readonly im = new Float64Array(ORBIT);
     private readonly cosine = Float64Array.from({ length: ORBIT }, (_, i) => Math.cos((TAU * i) / ORBIT));
     private readonly sine = Float64Array.from({ length: ORBIT }, (_, i) => Math.sin((TAU * i) / ORBIT));
+    private readonly bitRev = Uint16Array.from({ length: ORBIT }, (_, i) => {
+      let x = i, r = 0;
+      for (let b = 0; b < 8; b++) { r = (r << 1) | (x & 1); x >>= 1; }
+      return r;
+    });
     private readonly order: Voice[] = new Array(VOICES);
     /** Own output of every voice; the extra slot stays 0 and stands for "no fixed voice". */
     private readonly own = new Float64Array((VOICES + 1) * BLOCK);
@@ -328,7 +338,9 @@ export function engineModule() {
     private readonly smooth: number;
     private readonly lifting: number;
     private readonly attackTrace: number;
-    private readonly habituation: number;
+    private readonly habituationUp: number;
+    private readonly habituationDown: number;
+    private readonly sweepDecay: number;
     private readonly dt: number;
     /** Delay of the listening channel, seconds. Compensated in the phase lock. */
     readonly lag: number;
@@ -342,7 +354,9 @@ export function engineModule() {
       this.forget = Math.exp((-this.stride * this.dt) / FORGET);
       this.learn = 1 - Math.exp((-this.stride * this.dt) / LEARN);
       this.attackTrace = 1 - Math.exp(-this.dt / 0.012);
-      this.habituation = 1 - Math.exp(-this.dt / 0.55);
+      this.habituationUp = 1 - Math.exp(-this.dt / 0.55);
+      this.habituationDown = 1 - Math.exp(-this.dt / 1.35);
+      this.sweepDecay = 1 - Math.exp(-this.dt / 0.045);
       this.lifting = 1 - Math.exp(-this.dt / 0.12);
       const tc = 1 / (TAU * CORNER);
       this.pole = 1 - Math.exp(-this.dt / tc);
@@ -353,17 +367,21 @@ export function engineModule() {
     /** Changes a hand's sound. Sounding voices follow at once. */
     set(p: Partial<Params>, hand = 0) {
       const h = this.hands[hand];
+      const nextLevel = p.level !== undefined ? p.level : h.params.level;
+      const nextAudible = p.audible !== undefined ? p.audible : (p.bow !== undefined ? (p.bow ? 0 : 1) : h.params.audible);
+      const nextBow = p.bow !== undefined ? (p.bow || nextLevel <= 1e-4 || nextAudible <= 1e-4) : (nextLevel <= 1e-4 || nextAudible <= 1e-4);
+      const patched: Partial<Params> = { ...p, bow: nextBow, audible: nextAudible };
       const clearTrace = h.params.imprint && p.imprint === 0;
       // A hand changing roles must not inherit the previous listener's filters.
-      if (p.bow && !h.params.bow) for (const v of this.voices) if (v.hand === hand) {
+      if (nextBow && !isSilentBow(h.params)) for (const v of this.voices) if (v.hand === hand) {
         this.resetEar(v);
         v.mask.fill(1); v.lift.fill(1);
       }
-      h.set(p);
+      h.set(patched);
       if (clearTrace) for (const v of this.voices) if (v.hand === hand) { v.contact.fill(0); v.familiar.fill(0); v.relief.fill(0); v.crest.fill(0); v.swing.fill(0); v.rippling = false; }
       let sounding = false;
       for (const v of this.voices) if (!v.quiet && v.hand === hand) sounding = true;
-      if (!sounding) { h.glide(1); if (h.params.bow) h.now = h.was = 0; }
+      if (!sounding) { h.glide(1); if (isSilentBow(h.params)) h.now = h.was = 0; }
       for (const v of this.voices) if (!v.quiet && v.hand === hand) v.home = h.home(v.played, v.company);
     }
     /** Nothing sounds, and nothing is left in the delay line of the limiter. */
@@ -387,7 +405,15 @@ export function engineModule() {
     /** A pitch wears itself in while it sounds, the more slowly the better it is known. Stray notes hardly do. */
     private wear(row: number, height: number) {
       const { worn, learn } = this;
-      for (let y = Math.max(0, Math.ceil(row - 5)); y <= row + 5 && y < ROWS; y++) worn[y] += learn * Math.max(0, height * Math.exp(-0.5 * ((y - row) / 1.5) ** 2) - worn[y]);
+      const h2 = height * height;
+      this.wearRidge(worn, row, h2, learn);
+      // Include a harmonic ridge at the octave so memorized phrases colour upper partials too.
+      this.wearRidge(worn, row + ROW, 0.42 * h2, learn);
+    }
+    private wearRidge(worn: Float32Array, row: number, height: number, learn: number) {
+      for (let y = Math.max(0, Math.ceil(row - 4)); y <= row + 4 && y < ROWS; y++) {
+        worn[y] += learn * Math.max(0, height * Math.exp(-0.5 * ((y - row) / 0.95) ** 2) - worn[y]);
+      }
     }
     /** The open lines of the tuning, in Hz: the relief of a landscape in which nobody has played yet. */
     setGround(lines: readonly number[]) {
@@ -395,7 +421,9 @@ export function engineModule() {
       for (const hz of lines) if (hz > 0) this.ridge(this.ground, 0, Math.log2(hz / LOW) * ROW, 1);
     }
     private ridge(to: Float32Array, at: number, row: number, height: number) {
-      for (let y = Math.max(0, Math.ceil(row - 5)); y <= row + 5 && y < ROWS; y++) to[at + y] = Math.min(1.5, to[at + y] + height * Math.exp(-0.5 * ((y - row) / 1.5) ** 2));
+      for (let y = Math.max(0, Math.ceil(row - 4)); y <= row + 4 && y < ROWS; y++) {
+        to[at + y] = Math.min(1.5, to[at + y] + height * Math.exp(-0.5 * ((y - row) / 0.95) ** 2));
+      }
     }
     get pulse() { return this.hands[0].pulse; }
     /** A looped mono recording the voices can hear. Nobody analyses it beforehand. */
@@ -438,7 +466,8 @@ export function engineModule() {
       const { id, played, velocity, hand, gate, company, open } = note;
       v.next = null; v.cut = 0;
       v.id = id; v.hand = hand; v.company = company; v.played = played; v.gate = open; v.left = gate > 0 ? gate : 0; v.fast = false;
-      v.home = v.at = this.hands[hand].home(played, company);
+      v.home = v.at = v.prevAt = this.hands[hand].home(played, company);
+      v.sweep = 0;
       v.age = 0; v.attending = -1; v.heard = 0; v.cents = 0; v.rise = v.level = 0; v.turn0 = -1;
       v.mask.fill(1);
       v.was.fill(0); v.amp.fill(0); v.side.fill(0); v.sideWas.fill(0); v.lift.fill(1);
@@ -455,35 +484,40 @@ export function engineModule() {
       const hand = this.hands[v.hand], q = hand.params, { mid1, side1 } = v;
       let mix = 0;
       if (q.terrain > 0) {
-        const { re, im, land, ground, worn, cosine, sine } = this, now = this.blocks / this.stride;
+        const { re, im, land, ground, worn, cosine, sine, bitRev } = this, now = this.blocks / this.stride;
         const force = Math.sqrt(Math.min(1, first ? 1 : v.level * Math.max(v.ring[0], v.strike)));
         const ry = (q.orbit * ROW * (0.7 + 0.3 * force)) / 12, rx = q.past / (this.stride * this.dt);
         const yc = Math.log2(v.hz / LOW) * ROW - q.lean * ry, turn = q.drift * 0.35 * v.age * ORBIT, apart = (q.width * 0.6 * ORBIT) / TAU, folds = Math.round(q.folds);
-        for (let j = 0; j < ORBIT; j++) for (let e = 0; e < 2; e++) {
-          const x = Math.max(0, now - rx * (e ? 1 + cosine[j] : 1 - cosine[j]) - 1), y = yc + ry * sine[Math.round(folds * j + turn + e * apart) & (ORBIT - 1)];
-          let h = 0;
-          if (y >= 0 && y < ROWS - 1) {
-            const x0 = Math.floor(x), y0 = Math.floor(y), tx = x - x0, ty = y - y0, a = (x0 % COLUMNS) * ROWS + y0, b = ((x0 + 1) % COLUMNS) * ROWS + y0;
-            const p = land[a] + (land[b] - land[a]) * tx, r = land[a + 1] + (land[b + 1] - land[a + 1]) * tx;
-            h = p + (r - p) * ty + q.ground * (ground[y0] + (ground[y0 + 1] - ground[y0]) * ty) + q.memory * (worn[y0] + (worn[y0 + 1] - worn[y0]) * ty);
+        for (let j = 0; j < ORBIT; j++) {
+          const dst = bitRev[j];
+          for (let e = 0; e < 2; e++) {
+            const x = Math.max(0, now - rx * (e ? 1 + cosine[j] : 1 - cosine[j]) - 1), y = yc + ry * sine[Math.round(folds * j + turn + e * apart) & (ORBIT - 1)];
+            let h = 0;
+            if (y >= 0 && y < ROWS - 1) {
+              const x0 = Math.floor(x), y0 = Math.floor(y), tx = x - x0, ty = y - y0, a = (x0 % COLUMNS) * ROWS + y0, b = ((x0 + 1) % COLUMNS) * ROWS + y0;
+              const p = land[a] + (land[b] - land[a]) * tx, r = land[a + 1] + (land[b + 1] - land[a + 1]) * tx;
+              h = p + (r - p) * ty + q.ground * (ground[y0] + (ground[y0 + 1] - ground[y0]) * ty) + q.memory * (worn[y0] + (worn[y0 + 1] - worn[y0]) * ty);
+            }
+            if (e) im[dst] = h; else re[dst] = h;
           }
-          if (e) im[j] = h; else re[j] = h;
         }
-        // Even and odd part of the revolution: cosines need only the one, sines only the other.
-        const half = ORBIT / 2;
-        for (let j = 1; j < half; j++) {
-          const n = ORBIT - j, a = re[j], b = re[n], c = im[j], d = im[n];
-          re[j] = a + b; re[n] = a - b; im[j] = c + d; im[n] = c - d;
+        // Single 256-point Radix-2 Cooley-Tukey FFT computes both real ears packed into re + i*im.
+        for (let size = 2; size <= ORBIT; size <<= 1) {
+          const half = size >> 1, step = ORBIT / size;
+          for (let i = 0; i < ORBIT; i += size) {
+            for (let j = 0, w = 0; j < half; j++, w += step) {
+              const u = i + j, t = u + half, wr = cosine[w], wi = -sine[w];
+              const tr = re[t] * wr - im[t] * wi, ti = re[t] * wi + im[t] * wr;
+              re[t] = re[u] - tr; im[t] = im[u] - ti;
+              re[u] += tr; im[u] += ti;
+            }
+          }
         }
-        // Each ear keeps a fundamental the ear can hold on to.
+        // Unpack Hermitian-symmetric spectra L[k] and R[k] for k = 1..TONES.
         let sl = 0, sr = 0;
         for (let k = 1; k <= TONES; k++) {
-          const far = k & 1 ? -1 : 1;
-          let lc = re[0] + far * re[half], rc = im[0] + far * im[half], ls = 0, rs = 0;
-          for (let j = 1; j < half; j++) {
-            const w = (k * j) & (ORBIT - 1), c = cosine[w], s = sine[w];
-            lc += re[j] * c; rc += im[j] * c; ls += re[ORBIT - j] * s; rs += im[ORBIT - j] * s;
-          }
+          const nk = ORBIT - k, a = re[k], b = im[k], c = re[nk], d = im[nk];
+          const lc = 0.5 * (a + c), ls = 0.5 * (b - d), rc = 0.5 * (b + d), rs = 0.5 * (c - a);
           const l = Math.sqrt(lc * lc + ls * ls), r = Math.sqrt(rc * rc + rs * rs);
           mid1[k - 1] = l; side1[k - 1] = r;
           if (k > 1) { sl += l * l; sr += r * r; }
@@ -594,14 +628,17 @@ export function engineModule() {
       for (let h = 0; h < HANDS; h++) {
         const a = this.hands[h];
         a.glide(0.05); a.pulse += a.beat * dt; a.was = a.now;
-        a.now += 0.1 * ((a.params.bow ? 0 : a.params.level) - a.now);
+        const audible = isSilentBow(a.params) ? 0 : Math.max(0, Math.min(2, a.params.audible));
+        a.now += 0.1 * (a.params.level * audible - a.now);
         // A solo wave is playable along X too. Tilt around the lower partials
         // while the same gesture moves shared components from bloom to carve.
         if (h === 0) a.brightness += this.attackTrace * (Math.abs(a.params.imprint) * a.motion - a.brightness);
-        if (a.params.bow) {
-          if (a.now < 1e-8) a.now = 0;
+        if (isSilentBow(a.params)) {
+          if (a.now < 1e-5) a.now = 0;
           // The existing X gradient focuses a broad bow down to a single line.
           a.aperture += this.attackTrace * (PARTIALS - (PARTIALS - 1) * a.motion - a.aperture);
+        } else {
+          a.aperture += this.attackTrace * (PARTIALS - a.aperture);
         }
       }
       let live = 0;
@@ -612,7 +649,11 @@ export function engineModule() {
         if (v.quiet) continue;
         this.rest = 0;
         // 5 ms: a pointer moves in steps, a pitch must not.
+        v.prevAt = v.at;
         if (Math.abs(v.home - v.at) < 1e-6 * v.home) v.at = v.home; else v.at += 0.12 * (v.home - v.at);
+        const speedOct = v.prevAt > 0 ? Math.abs(Math.log2(v.at / v.prevAt)) / dt : 0;
+        const moving = Math.max(0, Math.min(1, (speedOct - 0.12) / 0.35));
+        v.sweep += (moving > v.sweep ? this.attackTrace : this.sweepDecay) * (moving - v.sweep);
         // One voice per block: the load stays even.
         if ((this.blocks + i) % VOICES === 0) this.colour(v);
         let k = live++;
@@ -682,15 +723,41 @@ export function engineModule() {
             const energy = 4 * (x * x + y * y);
             // A noisy impact may have no stable pitch. Its real amplitude gates
             // the measured spatial field while tonal matches keep their own detail.
-            const match = r > 0 ? Math.max(fieldDepth * this.field[p], inside * trust * energy / (energy + 0.0036)) : 0;
+            let direct = 0;
+            if (r > 0 && q.listen !== 'outside') {
+              const fp = f * r, win = Math.max(30, q.reach);
+              for (let j = 0; j < live; j++) {
+                const u = order[j];
+                if (u === v || u.sweep < 0.04 || u.level < 0.02) continue;
+                if (q.listen === 'own' && u.hand !== v.hand) continue;
+                if (q.listen === 'other' && u.hand === v.hand) continue;
+                if (q.listen === 'lowest' && u.slot !== v.ref) continue;
+                const uHand = this.hands[u.hand], uf = u.hz, maxK = Math.min(PARTIALS, Math.ceil(uHand.aperture));
+                for (let k = 0; k < maxK; k++) {
+                  const ur = uHand.spec[k];
+                  if (!(ur > 0) || uHand.there[k] <= 0) continue;
+                  const dist = Math.abs(1200 * Math.log2((uf * ur) / fp));
+                  if (dist >= win) continue;
+                  const prox = (1 - (dist / win) ** 2) ** 2;
+                  const ap = Math.max(0, Math.min(1, uHand.aperture - k));
+                  const strength = Math.min(1, u.level * u.ring[k] * 1.4) * ap * u.sweep;
+                  direct = Math.max(direct, prox * strength);
+                }
+              }
+            }
+            const match = r > 0 ? Math.max(fieldDepth * this.field[p], direct, inside * trust * energy / (energy + 0.0036)) : 0;
             const fresh = match * (1 - 0.55 * v.familiar[p]);
-            v.familiar[p] += this.habituation * (match - v.familiar[p]);
+            // Asymmetric habituation: builds at 0.55 s so short touches leave no afterimage,
+            // decays slower (0.95 s) so normal 0.85-1.5 s musical releases still sing back.
+            v.familiar[p] += (match > v.familiar[p] ? this.habituationUp : this.habituationDown) * (match - v.familiar[p]);
             const before = v.contact[p];
             v.contact[p] += (fresh > before ? this.attackTrace : hand.releaseTrace) * (fresh - before);
             if (q.ripple > 0 && v.contact[p] > before) this.push(v, p, imprint * (v.contact[p] - before));
-            // What was there long enough to be expected and is now missing. Compared with the contact itself, not
-            // with its adapted accent: that one is lower than the expectation even while the contact lasts.
-            const missing = q.after > 0 ? q.after * Math.max(0, v.familiar[p] - match) : 0;
+            // What was there long enough to be expected and is now missing. Mature threshold
+            // keeps brief touches clean while giving sustained releases a vivid rebound.
+            const mature = Math.max(0, (v.familiar[p] - 0.22) / 0.78);
+            const drop = Math.max(0, v.familiar[p] - match);
+            const missing = q.after > 0 ? q.after * Math.min(1.25, 1.45 * drop * mature) : 0;
             v.relief[p] = imprint * (v.contact[p] - missing);
             peak = Math.max(peak, v.relief[p]);
           }
@@ -730,7 +797,10 @@ export function engineModule() {
         const shaped = !q.bow && q.imprint !== 0;
         if (shaped) this.shape(v, q, peak);
         for (let p = 0; p < TONES; p++) {
-          const r = hand.spec[p], fp = now * r;
+          const r = hand.spec[p];
+          // Subtle pitch micro-shimmer follows the overtone ripple crest so the wave stays audible in dense mixes.
+          const shimmer = p < PARTIALS && v.rippling && q.ripple > 0 ? 1 + 0.0026 * q.ripple * v.crest[p] : 1;
+          const fp = now * r * shimmer;
           if (p < PARTIALS) {
             if (!shaped && !q.bow && v.mask[p] !== 1) {
               v.mask[p] += this.attackTrace * (1 - v.mask[p]);
@@ -758,7 +828,17 @@ export function engineModule() {
         if (v.turn0 < 0) { v.turn0 = th; v.th[2] = Math.cos(th); v.th[3] = Math.sin(th); }
         v.turn0 += 0.02 * (th - v.turn0);
         v.th[0] = v.th[2]; v.th[1] = v.th[3]; v.th[2] = Math.cos(v.turn0); v.th[3] = Math.sin(v.turn0);
-        if (!q.bow && column >= 0) { const h = Math.min(1, 1.4 * v.level * v.ring[0]); if (h > 0.01) { const row = Math.log2(now / LOW) * ROW; this.ridge(this.land, column, row, h); this.wear(row, h); } }
+        if (!q.bow && column >= 0) {
+          const h = Math.min(1, 1.4 * v.level * v.ring[0]);
+          if (h > 0.01) {
+            const row = Math.log2(now / LOW) * ROW;
+            // Write fundamental + 2nd & 3rd overtone ridges so terrain orbits excite upper partials (6..24).
+            this.ridge(this.land, column, row, h);
+            this.ridge(this.land, column, row + ROW, 0.45 * h);
+            this.ridge(this.land, column, row + 1.5849625 * ROW, 0.25 * h);
+            this.wear(row, h);
+          }
+        }
         if (loud < 5e-5 && v.age > 0.1 && !v.next && (!v.gate || q.decay > 0)) { v.quiet = true; v.gate = false; }
       }
     }
@@ -796,7 +876,7 @@ export function engineModule() {
         const forward = Math.max(0, relief[p]), back = Math.min(0, relief[p]);
         let goal = Math.max(0, 1 + 3.2 * forward - 0.9 * peak + 0.97 * back);
         if (d > 0 && heardPower[p] > 0) goal += d * (Math.min(MOST, Math.sqrt(given[p] / heardPower[p])) - goal);
-        if (v.rippling && q.ripple > 0) goal *= Math.exp(1.7 * q.ripple * crest[p]);
+        if (v.rippling && q.ripple > 0) goal *= Math.exp((1.95 + 0.08 * p) * q.ripple * crest[p]);
         open[p] = goal; left += goal * goal * heardPower[p];
       }
       // The rest that found no open partial, and what the ripple added or took, is shared by all.

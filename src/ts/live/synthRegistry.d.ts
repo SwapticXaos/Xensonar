@@ -47,6 +47,8 @@ export interface DirectTrigger {
   pitchSpec?: PitchSpec;
   /** 0…1 */
   velocity?: number;
+  /** Expression/gesture velocity decoupled from the lane Volume slider (used by exciter-capable synths). */
+  rawVelocity?: number;
   /** Position between the two sounds of a gradient, 0…1. */
   macro?: number;
   /** The two colours the Timbre Gradient mixes at this position, each 0…1. */
@@ -84,6 +86,8 @@ export interface SynthOperations {
   canonicalId(soundId: string): string;
   /** Opens the synth's own sound editor over the Live Room. `choose` selects another sound for the lane. */
   edit(lane: string, soundId: string, choose: (soundId: string) => void): void;
+  /** Notifies direct synths when a Live Room lane Volume slider changes. */
+  syncVolumes(): void;
 }
 
 export interface SynthProviderSpec extends Partial<SynthOperations> {
@@ -128,6 +132,8 @@ export interface SynthCursor {
   snap?(): boolean;
   /** Octave of the lane as a factor. */
   laneOct?(lane: string): number;
+  /** Live Room lane Volume slider value (0 = silent). */
+  laneVolume?(lane: string): number;
   expression?(): number | null | undefined;
   /** Where the pointer is, and how that chooses between the two sounds of a gradient. */
   grad?(): { x: number; width: number; tOn: any; tMode: any };

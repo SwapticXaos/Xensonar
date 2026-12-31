@@ -5,7 +5,7 @@ const { load } = require('../research/schwebwerk/node.cjs');
 const { Engine } = load('../../src/ts/schwebwerk/engine.ts');
 const { toEngine, FACTORY, clean } = load('../../src/ts/schwebwerk/sounds.ts');
 const { particleField } = load('../../src/ts/schwebwerk/particleField.ts');
-const sound = (name) => toEngine(FACTORY.find((f) => f.name === name).params, 220);
+const sound = (name, more) => ({ ...toEngine(FACTORY.find((f) => f.name === name).params, 220), ...more });
 function play(engine, time) {
   const o = Array.from({ length: 6 }, () => new Float32Array(Math.round(engine.sr * time)));
   engine.renderHands(o);
@@ -26,8 +26,8 @@ for (const sr of [44100, 48000, 96000])
   test('measured spectra, silent bow, habituation and recovery at ' + sr, () => {
     for (const imprint of [-1, 1]) {
       const e = new Engine(sr);
-      e.set({ ...sound('Wechsellicht'), imprint, listen: 'other' }, 1);
-      e.set(sound('Silent Bow'), 0);
+      e.set({ ...sound('Chromaflux'), imprint, listen: 'other' }, 1);
+      e.set(sound('Harmonic Bow', { level: 0 }), 0);
       e.noteOn(1, 165, 0.65, 1);
       play(e, 0.25);
       const before = play(e, 0.12)[2];
@@ -62,7 +62,7 @@ test('a bow below the bass neither anchors nor colours an ordinary terrain patch
   const run = (bow) => {
     const e = new Engine(48000);
     e.set(sound('Gahjer World'), 1);
-    e.set(sound('Silent Bow'), 0);
+    e.set(sound('Harmonic Bow', { level: 0 }), 0);
     e.noteOn(1, 177, 0.7, 1);
     if (bow) e.noteOn(2, 88.5, 0.9, 0);
     return play(e, 0.5)[2];
@@ -73,7 +73,7 @@ test('same-hand-only contact can be excluded and an old patch starts dry', () =>
   assert.equal(clean({}).imprint, 0);
   assert.equal(clean({}).output, 'audio');
   for (const listen of ['own', 'other']) {
-    const e = new Engine(48000, { ...sound('Wechsellicht'), listen });
+    const e = new Engine(48000, { ...sound('Chromaflux'), listen });
     e.noteOn(1, 150);
     e.noteOn(2, 450);
     play(e, 0.25);
@@ -109,8 +109,8 @@ test('idle terrain expires, even when six seconds span more than 1024 original c
 });
 test('the X gradient focuses a silent bow from many intersections to one', () => {
   const e = new Engine(48000);
-  e.set(sound('Wechsellicht'), 1);
-  e.set(sound('Silent Bow'), 0);
+  e.set(sound('Chromaflux'), 1);
+  e.set(sound('Harmonic Bow', { level: 0 }), 0);
   e.noteOn(1, 150, 0.7, 1);
   e.noteOn(2, 300, 0.7, 0);
   play(e, 0.25);
@@ -128,7 +128,7 @@ test('external keyboard changes the wave spectrum, X reverses the response, no i
       0.12 * Math.sin((2 * Math.PI * 450 * i) / sr) + 0.005 * Math.sin((2 * Math.PI * 1933 * i) / sr),
   );
   function render(x, level = 1, listen = 'all', play = true) {
-    const e = new Engine(sr, { ...sound('Wechsellicht'), listen, keys: level });
+    const e = new Engine(sr, { ...sound('Chromaflux'), listen, keys: level });
     if (play) e.noteOn(1, 150);
     e.hands[0].motion = x;
     const o = Array.from({ length: 6 }, () => new Float32Array(keys.length));
@@ -159,7 +159,7 @@ test('a particle moves a band with Y and changes its extent with X only while th
       { width: 110, height: 110, enabled: [enabled], agents: [{ x, y, lastHit: 500 }] },
       500,
     );
-    const e = new Engine(sr, sound('Wechsellicht'));
+    const e = new Engine(sr, sound('Chromaflux'));
     e.setField(field);
     e.noteOn(1, 150);
     const particles = Float32Array.from(
