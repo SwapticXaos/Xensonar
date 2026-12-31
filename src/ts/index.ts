@@ -64,4 +64,5 @@ export * as liveRoomContracts from './live/liveRoomContracts';
 export * as fieldAgentPhysics from './live/fieldAgentPhysics';
 export * as workspaceAndTransport from './live/workspaceAndTransport';
 export * as drumBodyCompiler from './live/drumBodyCompiler';
+export * as rhythmStepPlanner from './live/rhythmStepPlanner';
 export * as multitrackContracts from './multitrack/multitrackContracts';

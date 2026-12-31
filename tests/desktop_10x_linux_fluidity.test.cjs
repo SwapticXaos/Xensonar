@@ -220,5 +220,5 @@ test('Live Room render loops reuse scratch TypedArrays, dual 32-bit hashes, inde
   assert.doesNotMatch(drumBodies, /const\s+ys\s*=\s*new\s+Float64Array\(A\.length\);/);
   assert.doesNotMatch(drumBodies, /n\.ripples\.forEach\(/);
   assert.doesNotMatch(drumBodies, /n\.sectorPulses\.forEach\(/);
-  assert.match(drumBodies, /if\s*\(\s*Z\s*!==\s*cachedCv\s*\)\s*\{\s*cachedCv\s*=\s*Z;\s*cachedCtx\s*=/);
+  assert.match(drumBodies, /if\s*\(\s*(\w+)\s*!==\s*(cachedCv|cachedCanvas)\s*\)\s*\{\s*\2\s*=\s*\1;\s*cachedCtx\s*=/);
 });

@@ -615,8 +615,8 @@ test('LIVE-ROOM-BALL-PARITY: Wellenstarter-Ball flush precedes frame state read 
   assert.ok(w2eIdx > 0, 'W2e exists');
   const w2eEnd = bodiesSrc.indexOf('function q2e(', w2eIdx);
   const w2eSnippet = bodiesSrc.slice(w2eIdx, w2eEnd);
-  const flushPos = w2eSnippet.indexOf('__flushResonancePointerMotion(o)');
-  const readPos = w2eSnippet.search(/const\s+X\s*=\s*o\.current\b/);
+  const flushPos = w2eSnippet.search(/__flushResonancePointerMotion\(\s*(?:o|nexusRefs)\s*\)/);
+  const readPos = w2eSnippet.search(/const\s+(?:X|state)\s*=\s*(?:o|nexusRefs)\.current\b/);
   assert.ok(flushPos > 0 && readPos > flushPos, 'W2e flushes pending pointer motion BEFORE reading state in rAF (0 extra-frame lag)');
   assert.match(w2eSnippet, /desynchronized:\s*!0|desynchronized:\s*true/, 'W2e requests low-latency desynchronized 2D context');
 

@@ -6,23 +6,10 @@
  * (__f53StepAllowed), and live rhythm transport scheduling helpers.
  */
 
-const wPe = ["kick", "snare", "hatClosed", "hatOpen", "clap", "perc"];
-/** @param {import('../ts/live/drumMachine').SavedBeat} e @param {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneSettingsMap | undefined} t @returns {Record<string, unknown>} */
-function RPe(e, t) {
-  const n = Math.max(1, e.bars || 1);
-  return {
-    presetSource: e.presetSource,
-    globalKit: e.drumKit,
-    bars: n,
-    segmentsPerBar: e.segmentsPerBar,
-    segmentMarkers: e.segmentMarkers,
-    stepCount: e.stepCount,
-    laneOrder: e.laneOrder?.length ? e.laneOrder : [...wPe],
-    laneSteps: e.laneSteps,
-    laneKitOverrides: e.laneKitOverrides,
-    laneSettings: e.laneSettings ?? t,
-    stepPrograms: e.stepPrograms
-  };
+const wPe = __XenTs_rhythmStepPlanner.DEFAULT_DRUM_LANES;
+/** @param {import('../ts/live/drumMachine').SavedBeat} entry @param {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneSettingsMap | undefined} laneSettings @returns {Record<string, unknown>} */
+function RPe(entry, laneSettings) {
+  return __XenTs_rhythmStepPlanner.buildBeatCompilerInput(entry, laneSettings);
 }
 /** Saved beats, compiled once: per beat the program and the hits of every sixteenth. */
 function CPe(e = jT) {
@@ -63,435 +50,269 @@ function CPe(e = jT) {
 }
 const kPe = CPe();
 /** Style of one hit: the style of the beat, bent towards what this lane needs.
- * @param {{ laneId: string; drumStyle: import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle; laneSettings: import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneSettingsMap | undefined; value?: number }} e
+ * @param {{ laneId: string; drumStyle: import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle; laneSettings: import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneSettingsMap | undefined; value?: number }} options
  * @returns {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */
-function PPe(e) {
-  const t = /** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneSetting} */ (OT({ laneId: e.laneId, laneSettings: e.laneSettings }));
-  return {
-    ...e.drumStyle,
-    edge:
-      e.laneId === "hatClosed" || e.laneId === "hatOpen"
-        ? Math.max(e.drumStyle.edge, 0.58)
-        : e.drumStyle.edge,
-    air:
-      e.laneId === "hatOpen" || e.laneId === "clap"
-        ? Math.max(e.drumStyle.air, 0.54)
-        : e.drumStyle.air,
-    snap: (e.value ?? 0) >= 0.95 ? Math.max(e.drumStyle.snap, 0.68) : e.drumStyle.snap,
-    softness: e.laneId === "kick" ? Math.min(e.drumStyle.softness, 0.42) : e.drumStyle.softness,
-    pan: t.pan,
-    decayScale: t.decay * (e.drumStyle.decayScale ?? 1),
-    chokeGroup: t.chokeGroup
-  };
-}
-/** Root of the bass; a held key takes precedence over the cursor.
- * @param {{ bassRootMode: string; bassRootHz: number; cursorY: number; freqFromY: (y: number) => number }} e @returns {number} */
-function IPe(e) {
-  const heldRoot = __xenKeyboardFoundationDetach.rootHz();
-  return __XenBassGrid.resolveBassRoot(
-    e.bassRootMode,
-    e.bassRootHz,
-    heldRoot ?? e.freqFromY(e.cursorY)
+function PPe(options) {
+  const laneSetting = /** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneSetting} */ (
+    OT({ laneId: options.laneId, laneSettings: options.laneSettings })
+  );
+  return __XenTs_rhythmStepPlanner.resolveLaneDrumStyle(
+    options.laneId,
+    options.drumStyle,
+    laneSetting,
+    options.value
   );
 }
-/** @param {import('../ts/live/rhythmScheduler').DrumStyleControls} e @returns {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */
-function Q9(e) {
-  return {
-    edge: clampNum(e.drumEdge ?? Kn.edge, 0, 1),
-    softness: clampNum(e.drumSoftness ?? Kn.softness, 0, 1),
-    air: clampNum(e.drumAir ?? Kn.air, 0, 1),
-    snap: clampNum(e.drumSnap ?? Kn.snap, 0, 1),
-    swing: clampNum(e.grooveSwing ?? Kn.swing, 0, 1),
-    pan: Kn.pan,
-    decayScale: __f48RackParams.drumDecay,
-    chokeGroup: /** @type {'hat' | 'none'} */ (Kn.chokeGroup)
-  };
+/** Root of the bass; a held key takes precedence over the cursor.
+ * @param {{ bassRootMode: string; bassRootHz: number; cursorY: number; freqFromY: (y: number) => number }} options @returns {number} */
+function IPe(options) {
+  const heldRoot = __xenKeyboardFoundationDetach.rootHz();
+  return __XenBassGrid.resolveBassRoot(
+    options.bassRootMode,
+    options.bassRootHz,
+    heldRoot ?? options.freqFromY(options.cursorY)
+  );
+}
+/** @param {import('../ts/live/rhythmScheduler').DrumStyleControls} controls @returns {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */
+function Q9(controls) {
+  return __XenTs_rhythmStepPlanner.buildDrumStyleFromControls(
+    controls,
+    /** @type {import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle} */ (Kn),
+    __f48RackParams.drumDecay
+  );
 }
 /** Drums of one step from the Rhythm Forge.
  * @param {{ drumMachine: import('../ts/live/drumBodies').DrumMachine; pattern: import('../ts/live/rhythmScheduler').ForgeRhythmPattern; step: number; time: number; drumLevel: number; kit: string;
- *   drumStyle: import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle; laneKitOverrides: Record<string, string | undefined> }} e */
-function EPe(e) {
-  const {
-      drumMachine: t,
-      pattern: n,
-      step: r,
-      time: a,
-      drumLevel: o,
-      kit: i,
-      drumStyle: s,
-      laneKitOverrides: l
-    } = e,
-    c = (n.swing - 0.5) * 0.032,
-    d = r % 2 === 1 ? c : -c * 0.3,
-    p = Math.max(0, a + d),
-    f = n.kick[r],
-    b = n.snare[r],
-    g = n.hat[r];
-  if (
-    (f?.active &&
-      t.trigger(
-        "kick",
-        p,
-        o * (0.72 + (f.accent ?? 0.6) * 0.55),
-        C0({ laneId: "kick", globalKit: i, overrides: l }),
-        s
-      ),
-    b?.active)
-  ) {
-    const y = (b.accent ?? 0.6) > 0.78 ? "snare" : "clap",
-      x = y === "snare" ? "snare" : "clap";
-    t.trigger(
-      y,
-      p,
-      o * (0.42 + (b.accent ?? 0.6) * 0.5),
-      C0({ laneId: x, globalKit: i, overrides: l }),
-      s
+ *   drumStyle: import('../ts/runtime/drumEqAndBeatLibrary').BeatDrumStyle; laneKitOverrides: Record<string, string | undefined> }} options */
+function EPe(options) {
+  const { drumMachine, pattern, step, time, drumLevel, kit, drumStyle, laneKitOverrides } = options;
+  const swingSec = (pattern.swing - 0.5) * 0.032;
+  const swingOffset = step % 2 === 1 ? swingSec : -swingSec * 0.3;
+  const scheduledTime = Math.max(0, time + swingOffset);
+  const kickStep = pattern.kick[step];
+  const snareStep = pattern.snare[step];
+  const hatStep = pattern.hat[step];
+
+  if (kickStep?.active) {
+    drumMachine.trigger(
+      "kick",
+      scheduledTime,
+      drumLevel * (0.72 + (kickStep.accent ?? 0.6) * 0.55),
+      C0({ laneId: "kick", globalKit: kit, overrides: laneKitOverrides }),
+      drumStyle
     );
   }
-  if (g?.active) {
-    const y = (g.accent ?? 0.4) > 0.62 && r % 4 === 3 ? "hat_open" : "hat_closed";
-    t.trigger(
-      y,
-      p,
-      o * (0.2 + (g.accent ?? 0.4) * 0.34),
-      C0({ laneId: y === "hat_open" ? "hatOpen" : "hatClosed", globalKit: i, overrides: l }),
-      s
+  if (snareStep?.active) {
+    const voice = (snareStep.accent ?? 0.6) > 0.78 ? "snare" : "clap";
+    drumMachine.trigger(
+      voice,
+      scheduledTime,
+      drumLevel * (0.42 + (snareStep.accent ?? 0.6) * 0.5),
+      C0({ laneId: voice, globalKit: kit, overrides: laneKitOverrides }),
+      drumStyle
+    );
+  }
+  if (hatStep?.active) {
+    const voice = (hatStep.accent ?? 0.4) > 0.62 && step % 4 === 3 ? "hat_open" : "hat_closed";
+    drumMachine.trigger(
+      voice,
+      scheduledTime,
+      drumLevel * (0.2 + (hatStep.accent ?? 0.4) * 0.34),
+      C0({
+        laneId: voice === "hat_open" ? "hatOpen" : "hatClosed",
+        globalKit: kit,
+        overrides: laneKitOverrides
+      }),
+      drumStyle
     );
   }
 } /* F3.56.53: repeatable per-step chance, cheap on audio scheduler path.
    Live patterns may vary by musical round; exported offline preview renders round 0. */
 /** @param {number} chance 0…1 @param {string} lane @param {number} index step in the pattern @param {number} [round] how often it has come round */
 function __f53StepAllowed(chance, lane, index, round = 0) {
-  if (chance >= 1) return true;
-  if (chance <= 0) return false;
-  let h = (Math.imul((index | 0) + 1, 2654435761) ^ Math.imul((round | 0) + 1, 2246822519)) >>> 0;
-  for (let i = 0; i < lane.length; i++) h = Math.imul(h ^ lane.charCodeAt(i), 16777619) >>> 0;
-  h ^= h >>> 15;
-  h = Math.imul(h, 2246822519) >>> 0;
-  h ^= h >>> 13;
-  return (h >>> 0) / 4294967296 < chance;
+  return __XenTs_rhythmStepPlanner.isStepProbabilityAllowed(chance, lane, index, round);
 }
-/** One sixteenth of a saved beat: chance, ratchet, flam, layers, recordings. @param {import('../ts/live/rhythmScheduler').BeatStepRequest} e */
-function FPe(e) {
+/** One sixteenth of a saved beat: chance, ratchet, flam, layers, recordings. @param {import('../ts/live/rhythmScheduler').BeatStepRequest} request */
+function FPe(request) {
   const {
-    drumMachine: t,
-    entry: n,
-    stepIndex: r,
-    time: a,
-    stepDurationSec: o,
-    drumLevel: i,
-    drumStyle: s,
-    runtimeGlobalKit: l,
-    laneKitOverrides: c,
-    laneSettings: d
-  } = e;
-  if (!n) return;
-  const p = Math.max(1, n.bars || 1),
-    f = Math.max(1, p * 16),
-    b = ((r % f) + f) % f,
-    x = a - b * o,
-    A = o * f,
-    compiled = kPe.resolveBuckets(n, d, f),
-    M = compiled.program,
-    bucket = compiled.buckets[b];
+    drumMachine,
+    entry,
+    stepIndex,
+    time,
+    stepDurationSec,
+    drumLevel,
+    drumStyle,
+    runtimeGlobalKit,
+    laneKitOverrides,
+    laneSettings
+  } = request;
+  if (!entry) return;
+  const bars = Math.max(1, entry.bars || 1);
+  const totalSteps = Math.max(1, bars * 16);
+  const wrappedStep = ((stepIndex % totalSteps) + totalSteps) % totalSteps;
+  const cycleStartSec = time - wrappedStep * stepDurationSec;
+  const cycleDurationSec = stepDurationSec * totalSteps;
+  const compiled = kPe.resolveBuckets(entry, laneSettings, totalSteps);
+  const program = compiled.program;
+  const bucket = compiled.buckets[wrappedStep];
   if (!bucket || !bucket.length) return;
-  for (let bi = 0; bi < bucket.length; bi++) {
-    const v = bucket[bi];
+
+  const roundIndex = Math.floor(stepIndex / totalSteps);
+  for (let bi = 0; bi < bucket.length; bi += 1) {
+    const event = bucket[bi];
     if (
-      !__f53StepAllowed(v.probability, v.laneId, v.stepIndex, Math.floor(r / f)) ||
-      v.laneSettings?.muted
-    )
+      !__f53StepAllowed(event.probability, event.laneId, event.stepIndex, roundIndex) ||
+      event.laneSettings?.muted
+    ) {
       continue;
-    const w = i * (v.laneSettings?.level ?? 1) * Math.max(0, Math.min(1.25, v.value)),
-      R = x + v.startRatio * A;
-    const ratch = Math.max(1, Math.min(4, Math.round(v.ratchet ?? 1))),
-      flamAmt = Math.max(0, Math.min(1, v.flam ?? 0));
-    const spanSec = Math.max(0.02, (v.stepSpanRatio ?? 1 / f) * A);
+    }
+    const baseLevel =
+      drumLevel * (event.laneSettings?.level ?? 1) * Math.max(0, Math.min(1.25, event.value));
+    const eventTimeSec = cycleStartSec + event.startRatio * cycleDurationSec;
+    const ratchetCount = Math.max(1, Math.min(4, Math.round(event.ratchet ?? 1)));
+    const flamAmt = Math.max(0, Math.min(1, event.flam ?? 0));
+    const spanSec = Math.max(0.02, (event.stepSpanRatio ?? 1 / totalSteps) * cycleDurationSec);
+
     /** @param {number} at @param {number} velMul @param {number} decMul */
     const fireAt = (at, velMul, decMul) => {
-      if (__f52SampleLanes.includes(v.laneId)) {
-        const slot = n.sampleSlots?.[v.laneId];
+      if (__f52SampleLanes.includes(event.laneId)) {
+        const slot = entry.sampleSlots?.[event.laneId];
         if (!slot?.id || slot.muted) return;
-        const layer = v.layers?.[0];
-        t.triggerSample?.(
+        const layer = event.layers?.[0];
+        drumMachine.triggerSample?.(
           slot.id,
           at,
-          w * velMul * Math.max(0, Math.min(2, slot.volume ?? 1)) * 0.55 * (layer?.levelScale ?? 1),
+          baseLevel *
+            velMul *
+            Math.max(0, Math.min(2, slot.volume ?? 1)) *
+            0.55 *
+            (layer?.levelScale ?? 1),
           {
             pan: (slot.pan || 0) + (layer?.panOffset || 0),
-            decayLock: v.decayLock * decMul,
-            toneLock: v.toneLock,
-            lane: v.laneId,
+            decayLock: event.decayLock * decMul,
+            toneLock: event.toneLock,
+            lane: event.laneId,
             eq: slot.eq
           }
         );
         return;
       }
-      const k =
-        v.laneId === "hatClosed" ? "hat_closed" : v.laneId === "hatOpen" ? "hat_open" : v.laneId;
-      (v.layers.length
-        ? v.layers
-        : [{ id: "primary", active: !0, levelScale: 1, decayScale: 1, panOffset: 0, gradient: 0 }]
-      ).forEach((E) => {
-        if (!E.active) return;
-        const F = PPe({
-          laneId: v.laneId,
-          drumStyle: s,
-          laneSettings: M.laneSettings,
-          value: v.value
+      const voice =
+        event.laneId === "hatClosed"
+          ? "hat_closed"
+          : event.laneId === "hatOpen"
+            ? "hat_open"
+            : event.laneId;
+      const layers = event.layers.length
+        ? event.layers
+        : [{ id: "primary", active: true, levelScale: 1, decayScale: 1, panOffset: 0, gradient: 0 }];
+      layers.forEach((layer) => {
+        if (!layer.active) return;
+        const laneStyle = PPe({
+          laneId: event.laneId,
+          drumStyle,
+          laneSettings: program.laneSettings,
+          value: event.value
         });
-        t.trigger(
-          k,
+        drumMachine.trigger(
+          voice,
           at,
-          w * velMul * E.levelScale,
-          C0({ laneId: v.laneId, globalKit: l, overrides: c }),
+          baseLevel * velMul * layer.levelScale,
+          C0({ laneId: event.laneId, globalKit: runtimeGlobalKit, overrides: laneKitOverrides }),
           {
-            ...F,
-            pan: Math.max(-1, Math.min(1, F.pan + E.panOffset)),
-            decayScale: F.decayScale * E.decayScale * v.decayLock * decMul,
-            snap: Math.max(0, Math.min(1, (F.snap + E.gradient * 0.08) * v.toneLock)),
-            air: Math.max(0, Math.min(1, (F.air + Math.max(0, E.gradient) * 0.06) * v.toneLock)),
-            edge: Math.max(0, Math.min(1, (F.edge + Math.max(0, -E.gradient) * 0.06) * v.toneLock)),
-            softness: Math.min(1, F.softness + (1 - v.toneLock) * 0.55)
+            ...laneStyle,
+            pan: Math.max(-1, Math.min(1, laneStyle.pan + layer.panOffset)),
+            decayScale: laneStyle.decayScale * layer.decayScale * event.decayLock * decMul,
+            snap: Math.max(0, Math.min(1, (laneStyle.snap + layer.gradient * 0.08) * event.toneLock)),
+            air: Math.max(
+              0,
+              Math.min(1, (laneStyle.air + Math.max(0, layer.gradient) * 0.06) * event.toneLock)
+            ),
+            edge: Math.max(
+              0,
+              Math.min(1, (laneStyle.edge + Math.max(0, -layer.gradient) * 0.06) * event.toneLock)
+            ),
+            softness: Math.min(1, laneStyle.softness + (1 - event.toneLock) * 0.55)
           },
-          { lane: v.laneId, config: v.laneSettings?.eq, hall: v.hall || 0 }
+          { lane: event.laneId, config: event.laneSettings?.eq, hall: event.hall || 0 }
         );
       });
     };
-    if (flamAmt > 0.01)
-      fireAt(Math.max(0, R - (0.014 + flamAmt * 0.016)), 0.38 + flamAmt * 0.22, 0.72);
-    if (ratch <= 1) {
-      fireAt(R, 1, 1);
+    if (flamAmt > 0.01) {
+      fireAt(Math.max(0, eventTimeSec - (0.014 + flamAmt * 0.016)), 0.38 + flamAmt * 0.22, 0.72);
+    }
+    if (ratchetCount <= 1) {
+      fireAt(eventTimeSec, 1, 1);
       continue;
     }
-    const subDt = spanSec / ratch,
-      subDec = Math.max(0.35, 1 / Math.sqrt(ratch));
-    for (let j = 0; j < ratch; j++)
-      fireAt(R + j * subDt, 0.74 + 0.26 * (j / (ratch - 1)), j === ratch - 1 ? 1 : subDec);
+    const subDt = spanSec / ratchetCount;
+    const subDec = Math.max(0.35, 1 / Math.sqrt(ratchetCount));
+    for (let j = 0; j < ratchetCount; j += 1) {
+      fireAt(
+        eventTimeSec + j * subDt,
+        0.74 + 0.26 * (j / (ratchetCount - 1)),
+        j === ratchetCount - 1 ? 1 : subDec
+      );
+    }
   }
 }
 /** Bass of one step from the Rhythm Forge.
- * @param {{ pattern: import('../ts/live/rhythmScheduler').ForgeRhythmPattern; step: number; time: number; bassLevel: number; quantizeBpm: number; rootHz: number; playBassNote: import('../ts/live/rhythmScheduler').PlayBassNote }} e */
-function TPe(e) {
-  const {
-      pattern: t,
-      step: n,
-      time: r,
-      bassLevel: a,
-      quantizeBpm: o,
-      rootHz: i,
-      playBassNote: s
-    } = e,
-    l = (t.swing - 0.5) * 0.032,
-    c = n % 2 === 1 ? l : -l * 0.3,
-    d = Math.max(0, r + c),
-    p = t.bass[n];
-  if (p?.active) {
-    const f = (60 / Math.max(40, o) / 4) * (0.66 + t.noteLength),
-      b = p.tie ? f * 1.55 : f,
-      g = i * p.ratio * Math.pow(2, p.octave);
-    s(d, g, a, b, p.accent ?? 0.7, { glideToNext: p.glideToNext, ghost: (p.accent ?? 0.7) < 0.45 });
+ * @param {{ pattern: import('../ts/live/rhythmScheduler').ForgeRhythmPattern; step: number; time: number; bassLevel: number; quantizeBpm: number; rootHz: number; playBassNote: import('../ts/live/rhythmScheduler').PlayBassNote }} options */
+function TPe(options) {
+  const { pattern, step, time, bassLevel, quantizeBpm, rootHz, playBassNote } = options;
+  const swingSec = (pattern.swing - 0.5) * 0.032;
+  const swingOffset = step % 2 === 1 ? swingSec : -swingSec * 0.3;
+  const scheduledTime = Math.max(0, time + swingOffset);
+  const bassStep = pattern.bass[step];
+  if (bassStep?.active) {
+    const baseDur = (60 / Math.max(40, quantizeBpm) / 4) * (0.66 + pattern.noteLength);
+    const noteDur = bassStep.tie ? baseDur * 1.55 : baseDur;
+    const freqHz = rootHz * bassStep.ratio * Math.pow(2, bassStep.octave);
+    playBassNote(scheduledTime, freqHz, bassLevel, noteDur, bassStep.accent ?? 0.7, {
+      glideToNext: bassStep.glideToNext,
+      ghost: (bassStep.accent ?? 0.7) < 0.45
+    });
   }
 }
-/** Place of a PsyBass style on the morph axis 0…1. @param {string} e */
-function LPe(e) {
-  return /** @type {Record<string, number>} */ ({ classicOffbeat: 0.04, rolling: 0.36, gallop: 0.62, tripletGhost: 0.72, darkForest: 0.9 })[
-    e
-  ];
+/** Place of a PsyBass style on the morph axis 0…1. @param {string} style */
+function LPe(style) {
+  return __XenTs_rhythmStepPlanner.resolvePsyBassStyleMorph(style);
 }
-/** @param {import('../ts/live/rhythmScheduler').PsyBassRequest} e */
-function BPe(e) {
-  return {
-    barIndex: e.barIndex,
-    seed: e.seed,
-    rootHz: e.rootHz,
-    stepCount: 16,
-    baseSwing: 0.02 + e.swing * 0.08,
-    styleMorph: LPe(e.style),
-    density: clampNum(0.68 + e.bassGrit * 0.16 + e.pressure * 0.1, 0, 1),
-    descriptors: e.descriptors,
-    pitchMode: e.pitchMode,
-    tuningId: e.tuningId
-  };
+/** @param {import('../ts/live/rhythmScheduler').PsyBassRequest} request */
+function BPe(request) {
+  return __XenTs_rhythmStepPlanner.buildPsyBassGeneratorInput(request);
 }
 /** One step of a PsyBass pattern.
- * @param {{ pattern: import('../ts/live/rhythmScheduler').PsyBassPattern; step: number; time: number; bassLevel: number; quantizeBpm: number; playBassNote: import('../ts/live/rhythmScheduler').PlayBassNote }} e */
-function DPe(e) {
-  const { pattern: t, step: n, time: r, bassLevel: a, quantizeBpm: o, playBassNote: i } = e,
-    s = t.swing * 0.028,
-    l = n % 2 === 1 ? s : -s * 0.18,
-    c = Math.max(0, r + l),
-    d = t.steps[n % t.steps.length];
-  if (!d?.active) return;
-  const p = t.rootHz * (d.pitchRatio ?? Math.pow(2, (d.semitone + d.octave * 12) / 12)),
-    b = (60 / Math.max(40, o) / 4) * clampNum(0.22 + d.length * 1.25, 0.12, 1.7);
-  i(c, p, a * (d.ghost ? 0.64 : 1), b, d.accent, { glideToNext: d.glideToNext, ghost: d.ghost });
+ * @param {{ pattern: import('../ts/live/rhythmScheduler').PsyBassPattern; step: number; time: number; bassLevel: number; quantizeBpm: number; playBassNote: import('../ts/live/rhythmScheduler').PlayBassNote }} options */
+function DPe(options) {
+  const { pattern, step, time, bassLevel, quantizeBpm, playBassNote } = options;
+  const swingSec = pattern.swing * 0.028;
+  const swingOffset = step % 2 === 1 ? swingSec : -swingSec * 0.18;
+  const scheduledTime = Math.max(0, time + swingOffset);
+  const psyStep = pattern.steps[step % pattern.steps.length];
+  if (!psyStep?.active) return;
+  const freqHz =
+    pattern.rootHz * (psyStep.pitchRatio ?? Math.pow(2, (psyStep.semitone + psyStep.octave * 12) / 12));
+  const noteDur = (60 / Math.max(40, quantizeBpm) / 4) * clampNum(0.22 + psyStep.length * 1.25, 0.12, 1.7);
+  playBassNote(
+    scheduledTime,
+    freqHz,
+    bassLevel * (psyStep.ghost ? 0.64 : 1),
+    noteDur,
+    psyStep.accent,
+    { glideToNext: psyStep.glideToNext, ghost: psyStep.ghost }
+  );
 } /* BASS-V2-01 (zone HOT, built once per note on the main thread like the classic voice): one description of a modern bass note,
    played by the resident bass worklet (host.note(plan)) or, where the worklet is not there (offline renders, start-up), by the same
    timelines on native nodes, so a live note and an export sound alike. Timeline entries: [kind, time, value, tau] with kind
    0 set · 1 linear ramp · 2 exponential ramp · 3 set target (the AudioParam calls). The classic voices keep their own path. */
 /** @param {{ voice: import('../ts/live/bassSound').BassRecipe; hz: number; at: number; length: number; level: number; accent: number; ghost: boolean;
  *   tone: number; grit: number; params: Partial<Xen.LiveParams>; glide: boolean; glideTargetHz?: number; cutoffScale?: number }} note */
-function __xenBassV2Plan({
-  voice,
-  hz,
-  at,
-  length,
-  level,
-  accent,
-  ghost,
-  tone,
-  grit,
-  params,
-  glide,
-  glideTargetHz,
-  cutoffScale
-}) {
-  /* a superset of the classic note: with none of the extra fields this yields exactly the classic voice's message (tests/e2e/bass_v2_voices.cjs) */
-  const classic = voice.classicMode === true,
-    n = Math.max(1, Math.min(3, /** @type {number} */ (voice.uni) | 0 || 1)),
-    sp = voice.spread || 0,
-    drop = /** @type {number} */ (voice.pdrop) > 1 ? /** @type {number} */ (voice.pdrop) : 1,
-    pdec = voice.pdec || 0.04;
-  const hasTrueGlide =
-    Number.isFinite(glideTargetHz) && /** @type {number} */ (glideTargetHz) > 0 && Math.abs(/** @type {number} */ (glideTargetHz) - hz) > 0.05;
-  const glideMul = hasTrueGlide ? Math.max(0.125, Math.min(8, /** @type {number} */ (glideTargetHz) / hz)) : 1.122;
-  const glideMulB = hasTrueGlide ? glideMul : 1.118 / 1.004;
-  const glideEnd =
-    glide || hasTrueGlide
-      ? Math.min(
-          at + length * (hasTrueGlide ? 0.82 : 0.42),
-          at + (Number.isFinite(voice.glide) ? /** @type {number} */ (voice.glide) : hasTrueGlide ? 0.12 : 0.08)
-        )
-      : 0;
-  const fq = /** @returns {import('../ts/live/voiceHost').CurvePoint[]} */ (f, to) => {
-    const /** @type {import('../ts/live/voiceHost').CurvePoint[]} */ l =
-      drop > 1
-        ? [
-            [0, at, f * drop],
-            [2, at + pdec, f]
-          ]
-        : [[0, at, f]];
-    if (glideEnd) l.push([2, drop > 1 ? Math.max(glideEnd, at + pdec + 1e-3) : glideEnd, to]);
-    return l;
-  };
-  const fm = Number.isFinite(voice.fm) && /** @type {number} */ (voice.fm) > 0 ? /** @type {number} */ (voice.fm) : 0;
-  const osc = /** @type {import('../ts/live/voiceHost').BassOscillatorSpec[]} */ ([]),
-    waveA = classic ? (grit > 0.56 ? "square" : "sawtooth") : voice.wave,
-    w = Math.fround(1 / Math.sqrt(n));
-  for (const r of n === 1 ? [1] : n === 2 ? [1 - sp / 2, 1 + sp / 2] : [1 - sp, 1, 1 + sp])
-    osc.push({
-      type: waveA,
-      w: n === 1 ? 1 : w,
-      freq: fq(hz * r, hz * r * glideMul),
-      ...(fm > 0 ? { fmTarget: true } : {})
-    });
-  if (voice.second) {
-    const hzB = hz * (classic && ghost ? 1.0015 : voice.detune);
-    osc.push({
-      type: ghost ? "sine" : voice.second,
-      w: 1,
-      freq: fq(hzB, hz * voice.detune * glideMulB)
-    });
-  }
-  const sub = clampNum(params.bassSub ?? 1, 0, 1.5) * voice.sub;
-  const subWave = __xenBassVoiceWaves.includes(/** @type {string} */ (voice.subWave)) ? /** @type {string} */ (voice.subWave) : "sine";
-  if (sub > 0.001)
-    osc.push({
-      type: subWave,
-      w: Math.fround(sub),
-      freq: fq(hz / 2, hasTrueGlide ? (hz / 2) * glideMul : hz / 2)
-    });
-  const envelope =
-    clampNum(params.bassEnvelope ?? 1, 0, 2) * (Number.isFinite(voice.fenv) ? /** @type {number} */ (voice.fenv) : 1);
-  const ftrack = Number.isFinite(voice.ftrack) ? /** @type {number} */ (voice.ftrack) : 1;
-  const refHz = ftrack === 1 ? hz : Math.pow(hz, ftrack) * Math.pow(65.406, 1 - ftrack);
-  const cutMul = Number.isFinite(cutoffScale) && /** @type {number} */ (cutoffScale) > 0 ? clampNum(/** @type {number} */ (cutoffScale), 0.35, 2.4) : 1;
-  const low = clampNum(
-      refHz * (0.95 + tone * 1.4) * voice.color * cutMul,
-      cutMul < 1 ? 60 : 80,
-      cutMul > 1 ? 3200 : 2200
-    ),
-    high = clampNum(
-      refHz * (1.8 + tone * 3.8) * (0.9 + accent * 0.25) * voice.color * cutMul,
-      cutMul < 1 ? 100 : 120,
-      cutMul > 1 ? 8000 : 4200
-    );
-  const poles = voice.poles === 4 ? 4 : 2,
-    ftype = voice.ftype === "bandpass" || voice.ftype === "notch" ? voice.ftype : "lowpass";
-  const q =
-    ((ghost ? 0.35 : 0.55) +
-      grit * 1.1 +
-      accent * 0.22 +
-      clampNum(params.bassResonance ?? 0, 0, 1) * 4 +
-      (voice.res || 0) * 6) *
-    (poles === 4 ? 0.6 : 1);
-  const drive = clampNum(grit + (voice.drive || 0), 0, 1),
-    att = Math.max(0, voice.att || 0),
-    L = Math.max(1e-4, level * (ghost ? 0.42 : 0.72 + accent * 0.5));
-  const hasAdsr = Number.isFinite(voice.sus) || Number.isFinite(voice.rel);
-  const tau = Number.isFinite(voice.rel)
-    ? Math.max(0.005, /** @type {number} */ (voice.rel))
-    : (ghost ? 0.016 : 0.024) + (1 - tone) * 0.02;
-  const sus = Number.isFinite(voice.sus) ? clampNum(/** @type {number} */ (voice.sus), 0.05, 1) : 1;
-  let /** @type {import('../ts/live/voiceHost').CurvePoint[]} */ gain;
-  if (hasAdsr && sus < 0.999) {
-    const decEnd = Math.min(at + length * 0.72, at + att + Math.max(0.02, length * 0.32));
-    gain =
-      att > 0
-        ? [
-            [0, at, 1e-4],
-            [1, at + att, L],
-            [2, decEnd, Math.max(1e-4, L * sus)],
-            [3, at + Math.max(att, length * 0.76), 1e-4, tau]
-          ]
-        : [
-            [0, at, L],
-            [2, decEnd, Math.max(1e-4, L * sus)],
-            [3, at + length * 0.76, 1e-4, tau]
-          ];
-  } else {
-    gain =
-      att > 0
-        ? [
-            [0, at, 1e-4],
-            [1, at + att, L],
-            [3, at + Math.max(att, length * 0.76), 1e-4, tau]
-          ]
-        : [
-            [0, at, L],
-            [3, at + length * 0.76, 1e-4, tau]
-          ];
-  }
-  const extraTail = Number.isFinite(voice.rel) ? Math.min(0.45, /** @type {number} */ (voice.rel) * 2.2) : 0;
-  /** @type {Omit<import('../ts/live/voiceHost').BassNote, 'id'>} */
-  const m = {
-    at,
-    stop: at + length + extraTail,
-    osc,
-    mix: Math.fround(((ghost ? 0.46 : 0.7) + grit * 0.16) * voice.gain),
-    grit: classic || drive > 0.001 ? drive : null,
-    filterFreq: [
-      [0, at, clampNum(low + (high - low) * envelope, cutMul < 1 ? 60 : 80, cutMul > 1 ? 9000 : 7000)],
-      [2, at + length * (Number.isFinite(voice.fdec) ? /** @type {number} */ (voice.fdec) : 0.58), low]
-    ],
-    filterQ: [[0, at, q]],
-    gain
-  };
-  if (poles === 4) m.poles = 4;
-  if (ftype !== "lowpass") m.ftype = ftype;
-  if (extraTail > 0) m.tailSec = Math.max(0.15, extraTail + 0.1);
-  if (fm > 0) {
-    const modRatio = voice.second ? voice.detune : 2;
-    m.fm = fm;
-    m.fmHz = Math.fround((osc[0]?.freq?.[0]?.[2] || hz) * fm * 2.5);
-    m.fmOsc = {
-      type: voice.second || "sine",
-      w: 0,
-      freq: fq(hz * modRatio, hz * modRatio * glideMul)
-    };
-  }
-  return m;
+function __xenBassV2Plan(note) {
+  return __XenTs_rhythmStepPlanner.buildBassV2NotePlan({
+    ...note,
+    allowedSubWaves: __xenBassVoiceWaves
+  });
 }
 /** The same note on nodes of its own.
  * @param {BaseAudioContext} ctx @param {Omit<import('../ts/live/voiceHost').BassNote, 'id'>} plan @param {AudioNode} dest
@@ -1161,171 +982,105 @@ function __xenLiveTempoTick(/** @type {Xen.Props<'nexusRefs'>} */ e, /** @type {
   e.nexusRefs.__f35640RhythmStepSeconds = 60 / Math.max(40, r.quantizeBpm) / 4;
   return a.tickConfig.timerIntervalMs;
 }
-/** @param {string | undefined} e */
-function HPe(e) {
-  return e === "critical" ? 0.94 : e === "brake" ? 0.76 : e === "watch" ? 0.48 : 0;
+/** @param {string | undefined} state */
+function HPe(state) {
+  return __XenTs_rhythmStepPlanner.resolvePressureStateScore(state);
 }
-/** @param {import('../ts/live/rhythmScheduler').BeatPressure} [e] @returns {import('../ts/live/rhythmScheduler').BeatProtection} */
-function VPe(e = {}) {
-  const t = clampFinite(
-    Math.max(
-      Number.isFinite(e.processorPressureScore ?? NaN) ? Number(e.processorPressureScore) : 0,
-      HPe(e.processorPressureState),
-      e.waveStarterHoldActive ? 0.52 : 0
-    ),
-    0,
-    1
-  );
-  return t >= 0.9 || e.processorPressureState === "critical"
-    ? {
-        mode: "emergency",
-        pressureScore: t,
-        targetHorizonSec: 1.12,
-        minAheadSec: 0.045,
-        maxStepsPerTick: 26,
-        reason: "wave-starter-critical-pressure-protects-beat"
-      }
-    : t >= 0.7 || e.processorPressureState === "brake"
-      ? {
-          mode: "protected",
-          pressureScore: t,
-          targetHorizonSec: 0.96,
-          minAheadSec: 0.038,
-          maxStepsPerTick: 22,
-          reason: "wave-starter-brake-pressure-widens-beat-prefill"
-        }
-      : t >= 0.42 || e.waveStarterHoldActive || e.processorPressureState === "watch"
-        ? {
-            mode: "armed",
-            pressureScore: t,
-            targetHorizonSec: 0.78,
-            minAheadSec: 0.028,
-            maxStepsPerTick: 18,
-            reason: "wave-starter-hold-arms-beat-prefill-before-stall"
-          }
-        : {
-            mode: "normal",
-            pressureScore: t,
-            targetHorizonSec: null,
-            minAheadSec: null,
-            maxStepsPerTick: null,
-            reason: "normal-stable-rhythm-prefill"
-          };
+/** @param {import('../ts/live/rhythmScheduler').BeatPressure} [pressure] @returns {import('../ts/live/rhythmScheduler').BeatProtection} */
+function VPe(pressure = {}) {
+  return __XenTs_rhythmStepPlanner.resolveBeatProtectionPolicy(pressure);
 } /* P9-C1: allow the existing -2 beat Bass ATT horizon down to 40 BPM (3.16s).
    Still bounded at 3.2s; stale-event dropping and maxStepsPerTick stay intact. */
-/** @param {import('../ts/live/rhythmScheduler').PrefillRequest} e @returns {import('../ts/live/rhythmScheduler').PrefillWindow} */
-function WPe(e) {
-  const t = Math.max(0.001, e.stepDurationSec),
-    n = Number.isFinite(e.audioNowSec) ? e.audioNowSec : 0,
-    r = clampFinite(e.minAheadSec ?? 0.02, 0.008, 0.06),
-    a = clampFinite(e.targetHorizonSec ?? Math.max(0.32, Math.min(0.72, t * 6)), 0.16, 3.2),
-    o = Math.max(2, Math.min(28, Math.round(e.maxStepsPerTick ?? 12))),
-    i = Math.max(0, Math.floor(Number.isFinite(e.nextStep) ? /** @type {number} */ (e.nextStep) : 0)),
-    s = Math.max(0, Math.ceil((n + r) / t)),
-    l = Math.max(0, s - i),
-    c = l > 0;
-  return (
-    c && (fr("stable-rhythm-prefill-resynced", 1), fr("stationary-stale-dropped", l)),
-    {
-      audioNowSec: n,
-      stepDurationSec: t,
-      minAheadSec: r,
-      scheduleUntilSec: n + a,
-      maxStepsPerTick: o,
-      nextStep: c ? s : i,
-      safeStartStep: s,
-      resynced: c,
-      staleStepsDropped: l
-    }
-  );
+/** @param {import('../ts/live/rhythmScheduler').PrefillRequest} request @returns {import('../ts/live/rhythmScheduler').PrefillWindow} */
+function WPe(request) {
+  const windowPlan = __XenTs_rhythmStepPlanner.computePrefillWindow(request);
+  if (windowPlan.resynced) {
+    fr("stable-rhythm-prefill-resynced", 1);
+    fr("stationary-stale-dropped", windowPlan.staleStepsDropped);
+  }
+  return windowPlan;
 } /* P9-C1: independent minimum requirements combine by maximum; an ATT request
    must never shorten the pressure-protection lookahead or start lead. */
-/** @param {import('../ts/live/rhythmScheduler').TickWindowRequest} e @returns {import('../ts/live/rhythmScheduler').TickWindow} */
-function qPe(e) {
-  const t = readGridClock({ nowSec: Ii(e.audioCtx), bpm: e.bpm, grid: 16, anchorSec: GPe }),
-    n = t.quantizeStepSec,
-    r = Number.isFinite(e.nextStep ?? NaN) ? Number(e.nextStep) : Math.ceil(t.audioNowSec / n),
-    a = r,
-    o = VPe(e.beatProtection),
-    i = WPe({
-      nextStep: a,
-      audioNowSec: t.audioNowSec,
-      stepDurationSec: n,
-      minAheadSec: Math.max(e.minAheadSec ?? 0.02, o.minAheadSec ?? 0),
-      targetHorizonSec: Math.max(
-        e.targetHorizonSec ?? 0,
-        o.targetHorizonSec ?? 0,
-        Math.max(0.36, Math.min(0.72, n * 6))
-      ),
-      maxStepsPerTick: e.maxStepsPerTick ?? o.maxStepsPerTick ?? void 0
-    });
-  return (
-    o.mode !== "normal" &&
-      (fr("stable-rhythm-beat-protection-armed", 1),
-      fr("stable-rhythm-protected-prefill-window", 1)),
-    { ...i, sharedTime: t, incomingStep: a, beatProtection: o }
-  );
+/** @param {import('../ts/live/rhythmScheduler').TickWindowRequest} request @returns {import('../ts/live/rhythmScheduler').TickWindow} */
+function qPe(request) {
+  const sharedTime = readGridClock({
+    nowSec: Ii(request.audioCtx),
+    bpm: request.bpm,
+    grid: 16,
+    anchorSec: GPe
+  });
+  const stepDurationSec = sharedTime.quantizeStepSec;
+  const incomingStep = Number.isFinite(request.nextStep ?? NaN)
+    ? Number(request.nextStep)
+    : Math.ceil(sharedTime.audioNowSec / stepDurationSec);
+  const beatProtection = VPe(request.beatProtection);
+  const prefill = WPe({
+    nextStep: incomingStep,
+    audioNowSec: sharedTime.audioNowSec,
+    stepDurationSec,
+    minAheadSec: Math.max(request.minAheadSec ?? 0.02, beatProtection.minAheadSec ?? 0),
+    targetHorizonSec: Math.max(
+      request.targetHorizonSec ?? 0,
+      beatProtection.targetHorizonSec ?? 0,
+      Math.max(0.36, Math.min(0.72, stepDurationSec * 6))
+    ),
+    maxStepsPerTick: request.maxStepsPerTick ?? beatProtection.maxStepsPerTick ?? undefined
+  });
+  if (beatProtection.mode !== "normal") {
+    fr("stable-rhythm-beat-protection-armed", 1);
+    fr("stable-rhythm-protected-prefill-window", 1);
+  }
+  return { ...prefill, sharedTime, incomingStep, beatProtection };
 }
-/** @param {import('../ts/live/rhythmScheduler').StepTime} e @returns {import('../ts/live/rhythmScheduler').StepPlan} */
-function QPe(e) {
-  const t = Math.max(0.006, Math.min(0.05, e.minAheadSec ?? 0.015)),
-    n = Math.max(0, Math.floor(e.absoluteStep)),
-    r = Number.isFinite(e.timeSec) ? e.timeSec : 0,
-    a = Number.isFinite(e.audioNowSec) ? e.audioNowSec : r,
-    o = a + t - r;
-  return {
-    absoluteStep: n,
-    step16: ((n % 16) + 16) % 16,
-    barIndex: Math.floor(n / 16),
-    timeSec: r,
-    stepDurationSec: Math.max(0.001, e.stepDurationSec),
-    audioNowSec: a,
-    minAheadSec: t,
-    stale: o > 0,
-    staleBySec: Math.max(0, o)
-  };
+/** @param {import('../ts/live/rhythmScheduler').StepTime} stepTime @returns {import('../ts/live/rhythmScheduler').StepPlan} */
+function QPe(stepTime) {
+  return __XenTs_rhythmStepPlanner.buildStepPlan(stepTime);
 }
-/** Carries out a step. @param {import('../ts/live/rhythmScheduler').StepPlan} e @param {import('../ts/live/rhythmScheduler').StepActions} t */
-function U9(e, t) {
-  if ((fr("stable-rhythm-shadow-plan-built", 1), e.stale))
-    return (fr("stationary-stale-dropped", 1), { executed: !1, staleDropped: !0, faults: 0 });
-  const n = [
-    t.scheduleMetronomePulse,
-    t.scheduleDrumStep,
-    t.scheduleBassStep,
-    t.applyMyzelStep
+/** Carries out a step. @param {import('../ts/live/rhythmScheduler').StepPlan} plan @param {import('../ts/live/rhythmScheduler').StepActions} actions */
+function U9(plan, actions) {
+  fr("stable-rhythm-shadow-plan-built", 1);
+  if (plan.stale) {
+    fr("stationary-stale-dropped", 1);
+    return { executed: false, staleDropped: true, faults: 0 };
+  }
+  const callbacks = [
+    actions.scheduleMetronomePulse,
+    actions.scheduleDrumStep,
+    actions.scheduleBassStep,
+    actions.applyMyzelStep
   ].filter(Boolean);
-  if (n.length === 0)
-    return (
-      fr("stable-rhythm-shadow-plan-empty", 1),
-      { executed: !1, staleDropped: !1, faults: 0 }
-    );
-  let r = 0;
-  for (const a of n)
+  if (callbacks.length === 0) {
+    fr("stable-rhythm-shadow-plan-empty", 1);
+    return { executed: false, staleDropped: false, faults: 0 };
+  }
+  let faults = 0;
+  for (const run of callbacks) {
     try {
-      /** @type {(plan: import('../ts/live/rhythmScheduler').StepPlan) => void} */ (a)(e);
+      /** @type {(plan: import('../ts/live/rhythmScheduler').StepPlan) => void} */ (run)(plan);
     } catch {
-      ((r += 1), fr("stable-rhythm-shadow-plan-fault", 1));
+      faults += 1;
+      fr("stable-rhythm-shadow-plan-fault", 1);
     }
-  return { executed: r < n.length, staleDropped: !1, faults: r };
+  }
+  return { executed: faults < callbacks.length, staleDropped: false, faults };
 }
 const UPe = /** @template {{}} A @param {A} e */ (e) => ({
     probeKind: "app-stable-rhythm-lane-scheduler-callsite-source-probe",
-    callsiteOwnerStillApp: !0,
-    schedulerLoopStillInlineInApp: !0,
-    timeoutOwnerStillAppEffect: !0,
-    actionPortClosuresStillInlineInApp: !0,
-    nextAbsoluteStepOwnerStillApp: !0,
-    runtimeOwned: !1,
-    audioOwned: !1,
-    schedulingOwned: !1,
+    callsiteOwnerStillApp: true,
+    schedulerLoopStillInlineInApp: true,
+    timeoutOwnerStillAppEffect: true,
+    actionPortClosuresStillInlineInApp: true,
+    nextAbsoluteStepOwnerStillApp: true,
+    runtimeOwned: false,
+    audioOwned: false,
+    schedulingOwned: false,
     ...e
   }),
   KPe = (/** @type {import('../ts/live/rhythmScheduler').StepTime} */ e) => e,
   $Pe = (/** @type {{ actionPort: import('../ts/live/rhythmScheduler').StepActions }} */ e) => e.actionPort,
   XPe = (/** @type {{ audioCtx: AudioContext; nexusActive: boolean; bpm: number; nextStep?: number | null; beatProtection: import('../ts/live/rhythmScheduler').BeatPressure }} */ e) =>
     UPe({
-      effectGate: { audioCtx: e.audioCtx, nexusActive: e.nexusActive, sourceOwnerStillApp: !0 },
+      effectGate: { audioCtx: e.audioCtx, nexusActive: e.nexusActive, sourceOwnerStillApp: true },
       timeWindowArgs: {
         audioCtx: e.audioCtx,
         bpm: e.bpm,
@@ -1336,16 +1091,16 @@ const UPe = /** @template {{}} A @param {A} e */ (e) => ({
       },
       tickConfig: { timerIntervalMs: 25 },
       transportProvenance: {
-        nextAbsoluteStepReadOwnerStillApp: !0,
-        nextAbsoluteStepWriteOwnerStillApp: !0,
-        prefillWindowOwnerStillApp: !0
+        nextAbsoluteStepReadOwnerStillApp: true,
+        nextAbsoluteStepWriteOwnerStillApp: true,
+        prefillWindowOwnerStillApp: true
       },
       actionPortProvenance: {
-        actionPortOwnerStillApp: !0,
-        drumSchedulingClosuresStillInlineInApp: !0,
-        bassSchedulingClosuresStillInlineInApp: !0,
-        myzelSchedulingClosureStillInlineInApp: !0,
-        metronomeSchedulingClosureStillInlineInApp: !0
+        actionPortOwnerStillApp: true,
+        drumSchedulingClosuresStillInlineInApp: true,
+        bassSchedulingClosuresStillInlineInApp: true,
+        myzelSchedulingClosureStillInlineInApp: true,
+        metronomeSchedulingClosureStillInlineInApp: true
       }
     }),
   YPe = (/** @type {import('../ts/live/rhythmScheduler').StepActions} */ e) => $Pe({ actionPort: e }),
@@ -1359,124 +1114,79 @@ const UPe = /** @template {{}} A @param {A} e */ (e) => ({
       readPorts: e.boundaryPorts.readPorts,
       actionPorts: e.boundaryPorts.actionPorts,
       cacheRefs: e.boundaryPorts.cacheRefs,
-      transportStillAppOwned: !0,
-      nextAbsoluteStepStillAppOwned: !0,
-      staleGuardAlreadyPassed: !0,
+      transportStillAppOwned: true,
+      nextAbsoluteStepStillAppOwned: true,
+      staleGuardAlreadyPassed: true,
       suppressLegacyDrumWhenStableMusicLaneBeatRunning:
-        e.suppressLegacyDrumWhenStableMusicLaneBeatRunning === !0
+        e.suppressLegacyDrumWhenStableMusicLaneBeatRunning === true
     },
-    boundaryArgsOnly: !0,
-    transportStillAppOwned: !0,
-    nextAbsoluteStepStillAppOwned: !0,
-    schedulerLoopStillAppOwned: !0,
-    stepPlanningStillAppOwned: !0,
-    staleGuardAlreadyPassed: !0,
-    cacheWritesStillBoundaryOwned: !0,
-    soundSchedulingStillBoundaryOwned: !0,
-    runtimeOwned: !1
+    boundaryArgsOnly: true,
+    transportStillAppOwned: true,
+    nextAbsoluteStepStillAppOwned: true,
+    schedulerLoopStillAppOwned: true,
+    stepPlanningStillAppOwned: true,
+    staleGuardAlreadyPassed: true,
+    cacheWritesStillBoundaryOwned: true,
+    soundSchedulingStillBoundaryOwned: true,
+    runtimeOwned: false
   });
 /** Built-in bass patterns.
- * @param {{ pattern: string; step: number; time: number; rootHz: number; bassLevel: number; stepMs: number; playBassNote: import('../ts/live/rhythmScheduler').PlayBassNote }} e
+ * @param {{ pattern: string; step: number; time: number; rootHz: number; bassLevel: number; stepMs: number; playBassNote: import('../ts/live/rhythmScheduler').PlayBassNote }} options
  *   `stepMs` holds seconds */
-function ZPe(e) {
-  const { pattern: t, step: n, time: r, rootHz: a, bassLevel: o, stepMs: i, playBassNote: s } = e;
-  if (t === "offbeat") {
-    n % 4 === 2 && s(r, a, o, i * 1.5, 0.72);
-    return;
+function ZPe(options) {
+  const note = __XenTs_rhythmStepPlanner.resolveClassicBassPatternNote(
+    options.pattern,
+    options.step,
+    options.rootHz,
+    options.stepMs
+  );
+  if (note) {
+    options.playBassNote(options.time, note.hz, options.bassLevel, note.durationSec, note.accent);
   }
-  if (t === "walking") {
-    n % 4 === 0 && s(r, a * [1, 1.189, 1.333, 1.498][(n / 4) % 4], o, i * 1.8, 0.68);
-    return;
-  }
-  if (t === "stotter") {
-    [0, 1, 3, 4, 6, 8, 9, 11, 14].includes(n) &&
-      s(r, a * (n % 8 === 0 ? 1 : 1.5), o, i * 0.8, 0.78);
-    return;
-  }
-  t === "arpeggio" && n % 2 === 0 && s(r, a * [1, 1.5, 2, 2.5][(n / 2) % 4], o, i * 1.5, 0.64);
 }
 const eIe = (
     /** @type {{ bassClipId: string; currentPlaybackCache: import('../ts/live/rhythmScheduler').ClipPlaybackCache; currentBarRoot: import('../ts/live/rhythmScheduler').ClipBarRoot; barIndex: number; rootHz: number;
-        readBassClipById: import('../ts/live/rhythmScheduler').RhythmReadPorts['readBassClipById'] }} */ e
+        readBassClipById: import('../ts/live/rhythmScheduler').RhythmReadPorts['readBassClipById'] }} */ options
   ) => {
-    const live = e.readBassClipById(e.bassClipId),
-      t = e.currentPlaybackCache.id !== e.bassClipId || e.currentPlaybackCache.clip !== live,
-      n = t ? { id: e.bassClipId, clip: live } : e.currentPlaybackCache,
-      r = n.clip,
-      a = r?.generatorMeta.rootBinding ?? "live-step-root";
-    let o = e.currentBarRoot,
-      i = !1,
-      s = e.rootHz;
-    return (
-      r && a === "free"
-        ? (s = /** @type {number} */ (r.generatorMeta.rootHz ?? e.rootHz))
-        : r &&
-          a === "bar-frozen" &&
-          ((i =
-            e.currentBarRoot.clipId !== e.bassClipId || e.currentBarRoot.barIndex !== e.barIndex),
-          (o = i
-            ? { clipId: e.bassClipId, barIndex: e.barIndex, rootHz: e.rootHz }
-            : e.currentBarRoot),
-          (s = o.rootHz)),
-      {
-        clip: r,
-        clipRootHz: s,
-        rootBinding: a,
-        nextPlaybackCache: n,
-        nextBarRoot: o,
-        playbackCacheWriteRequired: t,
-        barRootWriteRequired: i,
-        writerStillAppOwned: !0,
-        schedulingStillAppOwned: !0,
-        runtimeOwned: !1
-      }
-    );
+    const live = options.readBassClipById(options.bassClipId);
+    const playbackCacheWriteRequired =
+      options.currentPlaybackCache.id !== options.bassClipId ||
+      options.currentPlaybackCache.clip !== live;
+    const nextPlaybackCache = playbackCacheWriteRequired
+      ? { id: options.bassClipId, clip: live }
+      : options.currentPlaybackCache;
+    const clip = nextPlaybackCache.clip;
+    const rootBinding = clip?.generatorMeta.rootBinding ?? "live-step-root";
+    let nextBarRoot = options.currentBarRoot;
+    let barRootWriteRequired = false;
+    let clipRootHz = options.rootHz;
+    if (clip && rootBinding === "free") {
+      clipRootHz = /** @type {number} */ (clip.generatorMeta.rootHz ?? options.rootHz);
+    } else if (clip && rootBinding === "bar-frozen") {
+      barRootWriteRequired =
+        options.currentBarRoot.clipId !== options.bassClipId ||
+        options.currentBarRoot.barIndex !== options.barIndex;
+      nextBarRoot = barRootWriteRequired
+        ? { clipId: options.bassClipId, barIndex: options.barIndex, rootHz: options.rootHz }
+        : options.currentBarRoot;
+      clipRootHz = nextBarRoot.rootHz;
+    }
+    return {
+      clip,
+      clipRootHz,
+      rootBinding,
+      nextPlaybackCache,
+      nextBarRoot,
+      playbackCacheWriteRequired,
+      barRootWriteRequired,
+      writerStillAppOwned: true,
+      schedulingStillAppOwned: true,
+      runtimeOwned: false
+    };
   },
-  K9 = /** What the bass plays: a clip, a generated pattern or a built-in one. @returns {import('../ts/live/rhythmScheduler').Classified<import('../ts/live/rhythmScheduler').BassBranch>} */ (/** @type {Pick<Xen.LiveParams, 'bassActive' | 'bassPatternMode' | 'bassClipId' | 'bassPattern'>} */ e) =>
-    e.bassActive
-      ? e.bassPatternMode === "clip" && e.bassClipId
-        ? {
-            probeKind: "app-stable-rhythm-lane-scheduler-bass-step-branch-classifier-probe",
-            branch: { kind: "clip", bassClipId: e.bassClipId },
-            schedulingStillBoundaryOwned: !0,
-            cacheWritesStillBoundaryOwned: !0,
-            audioOwned: !1,
-            runtimeOwned: !1
-          }
-        : hj(e.bassPattern)
-          ? {
-              probeKind: "app-stable-rhythm-lane-scheduler-bass-step-branch-classifier-probe",
-              branch: { kind: "rhythmforge", pattern: e.bassPattern },
-              schedulingStillBoundaryOwned: !0,
-              cacheWritesStillBoundaryOwned: !0,
-              audioOwned: !1,
-              runtimeOwned: !1
-            }
-          : $J(e.bassPattern)
-            ? {
-                probeKind: "app-stable-rhythm-lane-scheduler-bass-step-branch-classifier-probe",
-                branch: { kind: "psybass", pattern: e.bassPattern },
-                schedulingStillBoundaryOwned: !0,
-                cacheWritesStillBoundaryOwned: !0,
-                audioOwned: !1,
-                runtimeOwned: !1
-              }
-            : {
-                probeKind: "app-stable-rhythm-lane-scheduler-bass-step-branch-classifier-probe",
-                branch: { kind: "classic", pattern: e.bassPattern },
-                schedulingStillBoundaryOwned: !0,
-                cacheWritesStillBoundaryOwned: !0,
-                audioOwned: !1,
-                runtimeOwned: !1
-              }
-      : {
-          probeKind: "app-stable-rhythm-lane-scheduler-bass-step-branch-classifier-probe",
-          branch: { kind: "inactive" },
-          schedulingStillBoundaryOwned: !0,
-          cacheWritesStillBoundaryOwned: !0,
-          audioOwned: !1,
-          runtimeOwned: !1
-        },
+  K9 = /** What the bass plays: a clip, a generated pattern or a built-in one. @returns {import('../ts/live/rhythmScheduler').Classified<import('../ts/live/rhythmScheduler').BassBranch>} */ (
+    /** @type {Pick<Xen.LiveParams, 'bassActive' | 'bassPatternMode' | 'bassClipId' | 'bassPattern'>} */ params
+  ) => __XenTs_rhythmStepPlanner.classifyBassBranch(params, hj, $J),
   tIe = (/** @type {{ candidate: ReturnType<typeof eIe>; playbackCacheRef: import('../ts/live/rhythmScheduler').RhythmCacheRefs['bassClipPlaybackCacheRef']; barRootRef: import('../ts/live/rhythmScheduler').RhythmCacheRefs['bassClipBarRootRef'] }} */ e) => (
     e.candidate.playbackCacheWriteRequired &&
       (e.playbackCacheRef.current = e.candidate.nextPlaybackCache),
