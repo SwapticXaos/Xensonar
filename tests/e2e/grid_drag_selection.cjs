@@ -19,9 +19,9 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   // drag downwards: 1 unit per 25 px, the triangle follows only that slowly while the pointer runs ahead
   for(let k=1;k<=12;k++){await p.mouse.move(bx.x+8*sx,bx.y+(D.y+k*16)*sy);await p.waitForTimeout(40)}
   await p.evaluate(()=>{window.__hov.length=0});await p.waitForTimeout(350);
-  const moved=(await rowsNow()).find(r=>r.step===D.step),hov=await p.evaluate(()=>window.__hov.slice());
+  const moved=(await rowsNow()).filter(r=>r.step===D.step).sort((a,b)=>Math.abs(Math.log2(a.freq/D.freq))-Math.abs(Math.log2(b.freq/D.freq)))[0],hov=await p.evaluate(()=>window.__hov.slice());
   const pointerY=D.y+12*16;
-  assert(Math.abs(moved.y-D.y)>10,'the dragged triangle really moved: '+D.y+' → '+moved.y);
+  assert(moved&&Math.abs(moved.y-D.y)>10&&Math.abs(moved.y-D.y)<120,'the dragged triangle really moved in its own octave: '+D.y+' → '+(moved&&moved.y));
   assert(Math.abs(moved.y-pointerY)>14,'the pointer is far away from the dragged triangle (test setup): triangle '+moved.y+' pointer '+pointerY);
   assert(hov.length>0,'a highlight is drawn while dragging');
   assert(hov.every(y=>Math.abs(y-moved.y)<1),'the highlight stays on the dragged triangle (y '+moved.y+'), drawn at '+[...new Set(hov.map(y=>Math.round(y)))]);
