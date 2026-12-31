@@ -353,3 +353,4 @@ forge_voices_dsp.test.cjs
 forge_voices_owner.test.cjs
 typecheck_app.test.cjs
 typing_findings_fixes.test.cjs
+perf_sector_waves_and_schwebwerk.test.cjs

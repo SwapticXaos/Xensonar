@@ -706,8 +706,7 @@ function G2e(/** @type {{ ctx: CanvasRenderingContext2D; state: Xen.LiveGraph; c
           A = c.maxRadius > 0 ? y / c.maxRadius : 0,
           M = Ex(A, c.decay),
           v = iO(c.displayPrevRadius, y);
-        (t.save(),
-          v !== null &&
+        (v !== null &&
             ((t.strokeStyle = `rgba(196, 181, 253, ${Math.max(0, x * M * 0.32)})`),
             (t.lineWidth = 1 + M * 1.2),
             t.beginPath(),
@@ -717,8 +716,7 @@ function G2e(/** @type {{ ctx: CanvasRenderingContext2D; state: Xen.LiveGraph; c
           (t.lineWidth = 1.5 + M * 1.8),
           t.beginPath(),
           t.arc(c.x, c.y, y, b, g),
-          t.stroke(),
-          t.restore());
+          t.stroke());
       }
     }
   };

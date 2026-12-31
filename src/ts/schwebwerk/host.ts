@@ -318,12 +318,18 @@ export function trigger(q: Request) {
   if (played && !raf) { octave = octaveWanted(); wheel = 1; before = cursor?.hz() ?? 0; arrowAt = -1e9; }
   if (typeof q.macro === 'number') setMotion(h, Math.max(0, Math.min(1, q.macro)));
   setTint(h, q.tint);
-  // A repeated gated note (Hold pattern, a particle, a preview) strikes its own voice again.
+  // A repeated gated note (Hold pattern, a particle, a preview, or rapid sector wave) strikes its own voice again.
   // A Hold pattern plays several pitches on one key: each is its own voice and rings out.
-  const first = played ? hz * 2 ** octave : hz, again = `${k}@${Math.round(48 * Math.log2(first))}`, n = gate && q.keyId ? repeated.get(again) ?? ++serial : ++serial;
+  const first = played ? hz * 2 ** octave : hz;
+  const reuseKey = gate && q.keyId
+    ? `${k}@${Math.round(48 * Math.log2(first))}`
+    : !preview && lane === 'wave' && gate && !q.keyId
+      ? `wave:sector@${Math.round(24 * Math.log2(first))}`
+      : '';
+  const n = reuseKey ? repeated.get(reuseKey) ?? ++serial : ++serial;
   // The notes of a Hold pattern ring into each other: a little less of each.
   send({ t: 'on', id: n, hz: first, vel: Math.max(0.03, Math.min(1.2, q.velocity ?? 0.8)) * (q.isHoldPulse ? 0.75 : 1), hand: h, gate });
-  if (gate && q.keyId) { if (repeated.size > 400) repeated.clear(); repeated.set(again, n); }
+  if (reuseKey) { if (repeated.size > 400) repeated.clear(); repeated.set(reuseKey, n); }
   if (gate) return true; // closes by itself on the audio clock
   const v: Note = { n, hand: h, follow: q.pointer ? 'cursor' : 'wheel', base: hz, oct0: cursor?.laneOct?.(lane) ?? 1, last: first, at: Math.log2(hz) };
   notes.set(k, v);
