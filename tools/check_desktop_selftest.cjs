@@ -61,6 +61,13 @@ if (status === '0' && report?.pass === true) {
     exit: Number(status),
     problem: problem ?? report?.fatal ?? report?.error ?? (report?.pass === true ? 'app did not exit cleanly' : 'pass was not true'),
     checks: report?.checks,
+    audioSeconds: report?.audioSeconds,
+    preview: report?.preview && {
+      count: report.preview.count,
+      last: report.preview.last,
+      maxStep: report.preview.maxStep,
+      maxGap: report.preview.maxGap,
+    },
     clockRatio: report?.clockRatio,
     peakFirst: report?.peakFirst,
     contextPeak: report?.contextPeak,
