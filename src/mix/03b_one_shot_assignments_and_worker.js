@@ -10,13 +10,6 @@
 const __XenOneShotAssignments = (() => {
   const KEY = "xensonar.one-shot-fill-probe.v0",
     listeners = new Set();
-  const VALID = new Set([
-    "material",
-    "rootFollow",
-    "drum",
-    "instrumentSample",
-    "instrumentRendered"
-  ]);
   let /** @type {Readonly<Record<string, Xen.OneShotFills>>} */ state = Object.freeze({}),
     revision = 0;
   try {
@@ -30,10 +23,10 @@ const __XenOneShotAssignments = (() => {
     revision++;
     for (const fn of listeners) fn();
   };
-  const sessionKey = (/** @type {string | null | undefined} */ id) => (id ? "session:" + String(id) : "working");
-
+  const QA = __XenTs_quickAccessAndNudgeMath;
+  const sessionKey = (/** @type {string | null | undefined} */ id) => QA.oneShotSessionKey(id);
   /** @returns {import('../ts/live/oneShotFills').FillRole} */
-  const group = (/** @type {string} */ kind) => (kind === "drum" ? "drum" : "melodic");
+  const group = (/** @type {string} */ kind) => QA.oneShotFillRole(kind);
   /** @returns {Xen.OneShotFills} */
   const read = (/** @type {string | null | undefined} */ id) => {
     if (id && typeof __XenMetaSessions !== "undefined") {
@@ -48,91 +41,34 @@ const __XenOneShotAssignments = (() => {
     return data && typeof data === "object" ? data : { melodic: [], drum: [] };
   };
   const mutate = (/** @type {string | null | undefined} */ id, /** @type {(draft: Xen.OneShotFills) => boolean | void} */ operation) => {
-    const key = sessionKey(id),
-      old = read(id),
+    const old = read(id),
       next = { melodic: [...(old.melodic || [])], drum: [...(old.drum || [])] };
-    const result = operation(next);
-    if (result === false) return false;
+    if (operation(next) === false) return false;
     if (id) {
-      // Commit through the existing canonical V2 Session transaction. No second
-      // persistent saved-Session owner, and failures leave the slot unchanged.
       if (!__XenMetaSessions.updateSavedOneShots(id, next)) return false;
       emit();
       return true;
     }
-    // Anonymous working copy is owned by the same Session V2 working serializer.
     if (!__XenMetaSessions.updateWorkingOneShots(next)) return false;
     emit();
     return true;
   };
   const assign = (/** @type {string | null | undefined} */ id, /** @type {Partial<Xen.OneShotSlot> & { kind: string; id: string; name: string }} */ entry) => {
-    if (
-      !entry ||
-      !VALID.has(entry.kind) ||
-      typeof entry.id !== "string" ||
-      !entry.id ||
-      typeof entry.name !== "string"
-    )
-      return false;
+    if (!entry || typeof entry.kind !== "string") return false;
     const role = group(entry.kind);
     return mutate(id, (draft) => {
-      if (draft[role].some((item) => item.kind === entry.kind && item.id === entry.id))
-        return false;
-      if (draft[role].length >= 12) return false;
-      // The existing Session V2 codec validates and preserves the typed snapshot.
-      // Do not claim that a sample asset exists merely because an ID was assigned.
-      if (entry.kind === "instrumentSample" || entry.kind === "instrumentRendered") {
-        if (role !== "melodic" || !__XenP36InstrumentFillTransfer.valid(entry)) return false;
-        draft[role].push(/** @type {Xen.OneShotSlot} */ ({ ...entry }));
-      } else
-        draft[role].push({
-          kind: entry.kind,
-          id: entry.id,
-          name: entry.name,
-          playbackRole: "one-shot",
-          volume: 1,
-          pan: 0,
-          ...(role === "melodic" ? { pitch: 0 } : {})
-        });
+      const slot = QA.createAssignedOneShotSlot(draft[role], entry, role, (v) => __XenP36InstrumentFillTransfer.valid(v));
+      if (!slot) return false;
+      draft[role].push(slot);
     });
   };
-  // P36-5G: pressing the source arrow again creates an independent Fill instance,
-  // rather than silently rejecting the source's stable library identifier.
-  // Source identity stays in sourceProvenance; instance identity owns edits/history.
   const assignTransfer = (/** @type {string | null | undefined} */ id, /** @type {Xen.OneShotSlot} */ source) => {
-    if (
-      !id ||
-      !["instrumentSample", "instrumentRendered"].includes(source?.kind) ||
-      !__XenP36InstrumentFillTransfer.valid(source)
-    )
-      return { ok: false, reason: "Instrument source or saved Session is invalid." };
-    const slots = read(id).melodic || [];
-    if (slots.length >= 12)
-      return {
-        ok: false,
-        reason:
-          "Melodic Fills already contains 12 entries. Remove an existing Fill before adding another."
-      };
-    const used = new Set(slots.filter((item) => item?.kind === source.kind).map((item) => item.id));
-    let copy = 1,
-      uid = source.id;
-    while (used.has(uid) && copy < 13) {
-      copy++;
-      uid = source.id + "~" + copy;
-    }
-    if (used.has(uid)) return { ok: false, reason: "No free Melodic Fill instance identifier." };
-    const item =
-      copy === 1
-        ? { ...source }
-        : { ...source, id: uid, name: (source.name.slice(0, 232) + " · " + copy).slice(0, 240) };
-    if (!__XenP36InstrumentFillTransfer.valid(item))
-      return { ok: false, reason: "The instrument cannot be represented as an independent Fill." };
+    const plan = QA.planIndependentTransferFill(read(id).melodic || [], source, id, (v) => __XenP36InstrumentFillTransfer.valid(v));
+    if (!plan.ok) return plan;
+    const { item, copy } = plan;
     let changedDuringCommit = false;
     const ok = mutate(id, (draft) => {
-      if (
-        draft.melodic.length >= 12 ||
-        draft.melodic.some((row) => row.kind === item.kind && row.id === item.id)
-      ) {
+      if (draft.melodic.length >= 12 || draft.melodic.some((row) => row.kind === item.kind && row.id === item.id)) {
         changedDuringCommit = true;
         return false;
       }
@@ -146,140 +82,41 @@ const __XenOneShotAssignments = (() => {
           : __XenMetaSessions.snapshot().error ||
             "Session storage rejected the Fill; original Session remains unchanged."
       };
-    const persisted = (read(id).melodic || []).find(
-      (row) => row.kind === item.kind && row.id === item.id
-    );
+    const persisted = (read(id).melodic || []).find((row) => row.kind === item.kind && row.id === item.id);
     if (!persisted || !__XenP36InstrumentFillTransfer.valid(persisted))
       return { ok: false, reason: "The saved Fill could not be verified after commit." };
     return { ok: true, item: persisted, copy };
   };
   const remove = (/** @type {string | null | undefined} */ id, /** @type {import('../ts/live/oneShotFills').FillRole} */ role, /** @type {number} */ index) =>
     mutate(id, (draft) => {
-      if (
-        !["melodic", "drum"].includes(role) ||
-        !Number.isInteger(index) ||
-        index < 0 ||
-        index >= draft[role].length
-      )
-        return false;
+      if (!["melodic", "drum"].includes(role) || !Number.isInteger(index) || index < 0 || index >= draft[role].length) return false;
       draft[role].splice(index, 1);
     });
   const setParam = (/** @type {string | null | undefined} */ id, /** @type {import('../ts/live/oneShotFills').FillRole} */ role, /** @type {number} */ index, /** @type {'volume' | 'pan' | 'pitch'} */ param, /** @type {any} */ value) =>
     mutate(id, (draft) => {
-      if (
-        !["melodic", "drum"].includes(role) ||
-        !Number.isInteger(index) ||
-        index < 0 ||
-        index >= draft[role].length
-      )
-        return false;
-      const ranges = { volume: [0, 2], pan: [-1, 1], pitch: [-24, 24] };
-      if (!Object.hasOwn(ranges, param) || (role === "drum" && param === "pitch")) return false;
-      const n = Number(value),
-        [min, max] = ranges[param];
-      if (!Number.isFinite(n) || n < min || n > max) return false;
-      draft[role][index] = {
-        ...draft[role][index],
-        [param]: param === "pitch" ? Math.round(n) : n
-      };
+      const updated = QA.validateOneShotParamPatch(draft[role], role, index, param, value);
+      if (!updated) return false;
+      draft[role][index] = updated;
     });
-  // P36-4: one atomic, session-owned editor commit. Do not rename the library
-  // source: name is strictly a label on this one assigned Fill slot.
   const setSettings = (/** @type {string | null | undefined} */ id, /** @type {import('../ts/live/oneShotFills').FillRole} */ role, /** @type {number} */ index, /** @type {string} */ expectedKind, /** @type {string} */ expectedId, /** @type {Pick<Xen.OneShotSlot, 'name' | 'volume' | 'pan' | 'pitch' | 'samplePlaybackLengthSec'>} */ values) =>
     mutate(id, (draft) => {
-      if (
-        !["melodic", "drum"].includes(role) ||
-        !Number.isInteger(index) ||
-        index < 0 ||
-        index >= draft[role].length
-      )
-        return false;
-      const item = draft[role][index];
-      if (!item || item.kind !== expectedKind || item.id !== expectedId) return false;
-      if (!values || typeof values.name !== "string") return false;
-      const name = values.name.trim();
-      if (!name || name.length > 100 || /[\x00-\x1f\x7f]/.test(name)) return false;
-      const volume = Number(values.volume),
-        pan = Number(values.pan),
-        pitch = Number(values.pitch);
-      if (
-        !Number.isFinite(volume) ||
-        volume < 0 ||
-        volume > 2 ||
-        !Number.isFinite(pan) ||
-        pan < -1 ||
-        pan > 1 ||
-        (role === "melodic" && (!Number.isInteger(pitch) || pitch < -24 || pitch > 24))
-      )
-        return false;
-      const isNative = item.kind === "instrumentSample" || item.kind === "instrumentRendered";
-      const rawLength = values.samplePlaybackLengthSec;
-      if (
-        isNative &&
-        rawLength !== null &&
-        (item.kind === "instrumentRendered" ||
-          !Number.isFinite(rawLength) ||
-          /** @type {number} */ (rawLength) < 0.05 ||
-          /** @type {number} */ (rawLength) > 600)
-      )
-        return false;
-      draft[role][index] = {
-        ...item,
-        name,
-        volume,
-        pan,
-        ...(role === "melodic" ? { pitch } : {}),
-        ...(isNative
-          ? {
-              samplePlaybackLengthSec:
-                item.kind === "instrumentRendered" ? null : (rawLength ?? null)
-            }
-          : {})
-      };
+      const updated = QA.validateOneShotSettingsPatch(draft[role], role, index, expectedKind, expectedId, values);
+      if (!updated) return false;
+      draft[role][index] = updated;
     });
-  // Session-scoped Fill palette, not a mutation of the original resource library.
-  // Reuse Meta's existing Frame / Background semantics with strict CSS hex validation.
   const setColor = (/** @type {string | null | undefined} */ id, /** @type {import('../ts/live/oneShotFills').FillRole} */ role, /** @type {number} */ index, /** @type {'border' | 'background'} */ channel, /** @type {any} */ value) =>
     mutate(id, (draft) => {
-      if (
-        !["melodic", "drum"].includes(role) ||
-        !Number.isInteger(index) ||
-        index < 0 ||
-        index >= draft[role].length
-      )
-        return false;
-      if (
-        !["border", "background"].includes(channel) ||
-        typeof value !== "string" ||
-        !/^#[0-9a-f]{6}$/i.test(value)
-      )
-        return false;
-      const prop = channel === "border" ? "fillFrame" : "fillPlate";
-      draft[role][index] = { ...draft[role][index], [prop]: value.toLowerCase() };
+      const updated = QA.validateOneShotColorPatch(draft[role], role, index, channel, value);
+      if (!updated) return false;
+      draft[role][index] = updated;
     });
   const resetColor = (/** @type {string | null | undefined} */ id, /** @type {import('../ts/live/oneShotFills').FillRole} */ role, /** @type {number} */ index) =>
     mutate(id, (draft) => {
-      if (
-        !["melodic", "drum"].includes(role) ||
-        !Number.isInteger(index) ||
-        index < 0 ||
-        index >= draft[role].length
-      )
-        return false;
-      const next = { ...draft[role][index] };
-      delete next.fillFrame;
-      delete next.fillPlate;
-      draft[role][index] = next;
+      const updated = QA.buildResetOneShotColorSlot(draft[role], role, index);
+      if (!updated) return false;
+      draft[role][index] = updated;
     });
-  // This time model intentionally follows the main room BPM, not source BPM.
-  // Represents a free-phase one-bar window, without quantization to the global bar line.
-  const barSeconds = (bpm, beatsPerBar = 4) => {
-    const tempo = Number(bpm),
-      beats = Number(beatsPerBar);
-    if (!(tempo > 0 && tempo <= 1000 && Number.isFinite(beats) && beats > 0 && beats <= 32))
-      throw Error("Invalid Live Room musical clock");
-    return (60 * beats) / tempo;
-  };
+  const barSeconds = (bpm, beatsPerBar = 4) => QA.computeOneShotBarSeconds(bpm, beatsPerBar);
   return Object.freeze({
     snapshot,
     subscribe,
@@ -2136,32 +1973,24 @@ async function __xenQuickTileAction(entry, { shift = false, params = /** @type {
   const result = await __XenQuick.activatePrepared(entry);
   return result === null ? null : result ? "" : unavailable();
 }
-const /** @type {Readonly<Record<string, 'rootFollowLoopActive' | 'drumActive' | 'bassActive'>>} */ __XenQuickSelectableLanes = Object.freeze({
-  rootFollow: "rootFollowLoopActive",
-  drum: "drumActive",
-  bass: "bassActive"
-});
-/** @param {Partial<Xen.LiveParams>} params @param {string} kind */
-function __xenQuickSelectionView(params, kind) {
-  const field = __XenQuickSelectableLanes[kind];
-  if (!field) return { empty: false, busOn: false };
-  const saved = params?.xenQuickTileStateV1?.[kind];
-  // A native player that has independently re-enabled the lane takes precedence.
-  const empty = saved?.empty === true && params[field] !== true;
-  return { empty, busOn: empty ? saved.busOn === true : params[field] === true };
-}
-/** @param {Partial<Xen.LiveParams>} params @param {string} kind @param {{ empty: boolean; busOn: boolean }} state
- * @returns {Partial<Xen.LiveParams>} */
-function __xenQuickSelectionPatch(params, kind, { empty, busOn }) {
-  const field = __XenQuickSelectableLanes[kind];
-  return {
-    [field]: !!busOn && !empty,
-    xenQuickTileStateV1: {
-      ...(params.xenQuickTileStateV1 ?? {}),
-      [kind]: { empty: !!empty, busOn: !!busOn }
-    }
-  };
-}
+const {
+  QUICK_SELECTABLE_LANES: __XenQuickSelectableLanes,
+  resolveQuickSelectionView: __xenQuickSelectionView,
+  buildQuickSelectionPatch: __xenQuickSelectionPatch,
+  areQuickEntriesEqual: __xenQuickEntrySame,
+  LOOP_HOTKEYS: __XenLoopHotkeys,
+  formatLoopHotkeySuffix: __XenLoopKey,
+  extractTimedBarsFromRecord: __xenTimedBarsFromRecord,
+  hasQuickBassGrid: __xenQuickHasBassGrid,
+  computeQuickGlobalRows: __xenQuickGlobalRows,
+  computeQuickRowsPx: __xenQuickRowsPx,
+  findMetaSessionNeighbor: __xenMetaNeighbor,
+  formatQuickCollapseArrow: __xenQuickCollapseArrow,
+  sampleNudgeMotion: __xenNudgeSample,
+  computeNudgeCoarseOffset: __xenNudgeCoarse,
+  computeNudgeArcGeometry: __xenNudgeGeometry,
+  computeLevelWindowBounds: __XenLevelWindowBounds
+} = __XenTs_quickAccessAndNudgeMath;
 /* LR3: the material adapter is a live view, not a React render-time cache.
    Loop-Rec publishes durable audio and commits its Session Working Copy outside
    the material-library React render cycle; stale adapter entries prevent the
@@ -2200,14 +2029,6 @@ function __xenQuickSessionAdapterEntries(kind, baseEntries) {
     ...base,
     ...bs().entries.filter((e) => e.sessionTake && ids.has(e.id) && !seen.has(e.id))
   ];
-}
-function __xenQuickEntrySame(a, b) {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  const ka = Object.keys(a);
-  if (ka.length !== Object.keys(b).length) return false;
-  for (const k of ka) if (a[k] !== b[k]) return false;
-  return true;
 }
 function __useQuickAdapter(kind, entries, selected, choose) {
   const ref = P.useRef();
@@ -2331,53 +2152,7 @@ function __quickProps(kind, id, name, sort) {
 }
 /* N13: Material Track and Root Follow Loop share these nine direct slot hotkeys.
    Hotkeys apply to playlist positions, not permanent track IDs. */
-const __XenLoopHotkeys = Object.freeze(["A", "S", "D", "F", "G", "H", "J", "K", "L"]);
-function __XenLoopKey(index) {
-  return Number.isInteger(index) && index >= 0 && index < __XenLoopHotkeys.length
-    ? " (" + __XenLoopHotkeys[index] + ")"
-    : "";
-}
-/* N19: preserve N14/N17 design; pointer gestures and hover share the visible left landing surface. */
 const __XenQuickHelpText = "Drag an item to Quick Access for faster access.";
-/* P7.37 H1: the four timed Quick Access kinds show their real library bar count.
-   Reuse the owning adapter's metadata; do not store stale timing in session tiles.
-   A missing count remains unknown rather than being guessed from the tuning or BPM. */
-/** @param {any} record @returns {number | null} */
-function __xenTimedBarsFromRecord(record) {
-  if (!record || typeof record !== "object") return null;
-  const values = [
-    record.bars,
-    record.barCount,
-    record.loopBars,
-    record.durationBars,
-    record.loopComposer?.bars,
-    record.composer?.bars,
-    record.pattern?.bars,
-    record.material?.bars,
-    record.config?.bars
-  ];
-  for (const raw of values) {
-    const n = Number(raw);
-    if (
-      raw !== undefined &&
-      raw !== null &&
-      raw !== "" &&
-      Number.isInteger(n) &&
-      n >= 1 &&
-      n <= 1024
-    )
-      return n;
-  }
-  return null;
-}
-/** @param {Xen.SessionItem | null | undefined} entry */
-function __xenQuickHasBassGrid(entry) {
-  return (
-    entry?.kind === "grid" &&
-    entry.gridProfile?.bassEnabled === true &&
-    entry.gridProfile?.bassConfig?.bassUsesGrid !== false
-  );
-}
 /** @param {Xen.SessionItem | null | undefined} entry */
 function __xenQuickBassGridFlag(entry) {
   return __xenQuickHasBassGrid(entry)
@@ -2444,110 +2219,6 @@ function __xenQuickEntryTitle(entry) {
    The longest single column in ANY saved session controls the common grid
    height, regardless of which session is open. Current unsaved quick tiles
    may extend the height temporarily without mutating any stored session. */
-function __xenQuickGlobalRows(/** @type {Xen.SessionPalette[] | null} */ savedSessions, /** @type {Xen.SessionItem[]} */ liveItems) {
-  let maximum = 5;
-  const inspect = (/** @type {Xen.SessionItem[]} */ items) => {
-    if (!Array.isArray(items)) return;
-    const /** @type {Record<string, number>} */ counts = { grid: 0, material: 0, rootFollow: 0, drum: 0, bass: 0 };
-    for (const item of items)
-      if (item && Object.prototype.hasOwnProperty.call(counts, item.kind)) counts[item.kind]++;
-    for (const n of Object.values(counts)) maximum = Math.max(maximum, n);
-  };
-  for (const session of Array.isArray(savedSessions) ? savedSessions : []) inspect(session?.items);
-  inspect(liveItems);
-  return maximum;
-}
-/* Existing CSS: 34px tile minimum-height, 5px vertical inter-tile gap. */
-/** @param {number} rows */
-function __xenQuickRowsPx(rows) {
-  return 34 * Math.max(5, rows) + 5 * (Math.max(5, rows) - 1);
-}
-/** @param {Pick<Xen.SessionState, 'saved' | 'activePalette'> | null | undefined} meta @param {number} step */
-function __xenMetaNeighbor(meta, step) {
-  const rows = meta?.saved ?? [];
-  if (rows.length < 2) return null;
-  const index = rows.findIndex((row) => row.id === meta?.activePalette?.id);
-  return rows[
-    index < 0
-      ? step < 0
-        ? rows.length - 1
-        : 0
-      : (index + (step < 0 ? -1 : 1) + rows.length) % rows.length
-  ];
-}
-/* P7.38.15: Quickrack permanently right-docked; expanded points outward, collapsed inward. */
-function __xenQuickCollapseArrow(collapsed) {
-  return collapsed ? "<" : ">";
-}
-/* P7.39.27: Compact, vertical lane alignment rows.
-   Each Material entry is an independent channel. The existing canonical
-   volume/pan owners remain in use. Until true time-preserving pitch DSP
-   is connected, PCM and hybrid Root Follow Pitch are explicitly disabled.
-   Never implement them by modifying AudioBufferSourceNode.playbackRate. */
-// Sample the audio-owned polynomial at the AudioContext clock, including while dragging.
-/** Where it is at `audioNow`. @param {import('../ts/live/materialPlayer').NudgeMotion} m @param {number} audioNow @returns {import('../ts/live/materialPlayer').NudgeMotion} */
-function __xenNudgeSample(m, audioNow) {
-  const k = m.curve;
-  if (!m.active || m.feel === "hard" || !k) return m;
-  const elapsed = Math.max(
-      0,
-      Math.min(k.duration, k.elapsed + Math.max(0, audioNow - m.audioTime))
-    ),
-    u = elapsed / k.duration;
-  const phase =
-    elapsed === k.duration
-      ? k.end
-      : k.c0 + u * (k.c1 + u * (k.c2 + u * (k.c3 + u * (k.c4 + u * k.c5))));
-  const rate =
-    elapsed === k.duration
-      ? 1
-      : 1 +
-        (k.beat / k.duration) *
-          (k.c1 + u * (2 * k.c2 + u * (3 * k.c3 + u * (4 * k.c4 + 5 * u * k.c5))));
-  return { ...m, phase, rate };
-}
-/* DJ-SEEK-01: Mixing Desk bar / segment jumps leave whole room bars (4 beats) in a material's phase offset.
-   The Quick Rack nudge (±2 beats) edits and shows only the fine part around that bar offset. */
-/** @param {number} att */
-function __xenNudgeCoarse(att) {
-  const a = Number(att) || 0;
-  return Math.sign(a) * 4 * Math.floor((Math.abs(a) + 2 - 1e-9) / 4);
-}
-/** @param {import('../ts/live/materialPlayer').NudgeMotion} m @param {number} scope */
-function __xenNudgeGeometry(m, scope) {
-  const span = Math.max(0.001, Number(scope) || 0.25),
-    x = (attack) => Math.max(0, Math.min(100, 50 + (50 * attack) / span));
-  const applied = x(-m.phase),
-    target = x(-m.target),
-    delta = m.rate - 1;
-  const intensity = Math.max(0, Math.min(1, Math.abs(delta) / (delta < 0 ? 0.5 : 1)));
-  const bend = intensity * intensity * intensity * (10 + intensity * (-15 + 6 * intensity));
-  const lift = m.feel === "hard" ? 0 : 4.5 * bend * (delta < 0 ? 1 : -1),
-    y = 8.5 + lift,
-    distance = target - applied;
-  return {
-    applied,
-    target,
-    intensity,
-    top: 5 + lift,
-    path:
-      "M " +
-      applied +
-      " " +
-      y +
-      " C " +
-      (applied + distance / 3) +
-      " " +
-      y +
-      " " +
-      (applied + (distance * 2) / 3) +
-      " " +
-      (8.5 + lift / 2) +
-      " " +
-      target +
-      " 8.5"
-  };
-}
 /** @param {{ id: string; scope: number }} props */
 function __XenNudgeMotion({ id, scope }) {
   const root = P.useRef(/** @type {HTMLSpanElement | null} */ (null));
@@ -2679,13 +2350,3 @@ function __XenNudgeOptions({ id, owner, mode, feel }) {
 }
 /* Four parameter windows share one renderer. Volume/Pan zoom around a stable
    selected value; Pitch/Nudge preserve their existing symmetric pitch/beat range. */
-function __XenLevelWindowBounds(min, max, value, vertical, center) {
-  const lo = Number(min),
-    hi = Number(max),
-    full = Math.max(0, hi - lo);
-  const t = Math.max(-1, Math.min(1, Number(vertical) || 0));
-  const span = full * Math.pow(2, -3.5 * (1 - t));
-  const anchor = Number.isFinite(center) ? center : Number(value) || 0;
-  const left = Math.max(lo, Math.min(hi - span, anchor - span / 2));
-  return { min: left, max: left + span };
-}

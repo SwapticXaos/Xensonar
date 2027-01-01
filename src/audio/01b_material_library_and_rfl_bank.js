@@ -28,66 +28,29 @@ function l3(e, t) {
 const qT =
   "xensonar-material-v1"; /* FMB01: audio-material span only. Never change the globally integral Da() pattern counter. */
 /* LONG-BARS-01: ONE ceiling for the bar count of drum patterns, Melodic Loops and loop metadata (was 16 in many separate places) */
-const __xenMaxPatternBars = 64;
+const __xenMaxPatternBars =
+  typeof __XenTs_materialLibraryAndRflMath !== "undefined"
+    ? __XenTs_materialLibraryAndRflMath.MAX_PATTERN_BARS
+    : 64;
 /** Fractions of a bar are allowed, down to 1/64. @param {any} value */
 function __xenAudioMaterialBars(value, max = __xenMaxPatternBars) {
+  if (typeof __XenTs_materialLibraryAndRflMath !== "undefined")
+    return __XenTs_materialLibraryAndRflMath.clampAudioMaterialBars(value, max);
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.min(max, Math.max(1 / 64, n)) : 1;
 }
 /** "3/4" or a number. @param {any} value */
 function __xenParseAudioMaterialBars(value, max = __xenMaxPatternBars) {
-  const source = String(value ?? "").trim();
-  const fraction = /^(\d+)\s*\/\s*(\d+)$/.exec(source);
-  const raw = fraction
-    ? Number(fraction[1]) / Number(fraction[2])
-    : source !== ""
-      ? Number(source)
-      : NaN;
-  if (
-    !Number.isFinite(raw) ||
-    raw <= 0 ||
-    raw < 1 / 64 ||
-    raw > max ||
-    (fraction && (!Number(fraction[2]) || Number(fraction[2]) > 64))
-  )
-    return { ok: false, reason: "Enter a positive bar span between 1/64 and " + max };
-  return { ok: true, bars: raw };
+  return __XenTs_materialLibraryAndRflMath.parseAudioMaterialBars(value, max);
 }
 /* FMB05: inverse fractional bar stepping, independent from structural pattern bars. */
 /** @param {any} value @param {number} direction */
 function __xenStepAudioMaterialBars(value, direction, max = __xenMaxPatternBars) {
-  const n = __xenAudioMaterialBars(value, max);
-  if (direction > 0) {
-    if (n >= 1) return Math.min(max, Math.floor(n + 1e-10) + 1);
-    const d = Math.max(2, Math.min(64, Math.round(1 / n)));
-    return d <= 2 ? 1 : 1 / (d - 1);
-  }
-  if (direction < 0) {
-    if (n > 1) return Math.max(1, Math.ceil(n - 1e-10) - 1);
-    if (n === 1) return 0.5;
-    const d = Math.max(2, Math.min(64, Math.round(1 / n)));
-    return 1 / Math.min(64, d + 1);
-  }
-  return n;
+  return __XenTs_materialLibraryAndRflMath.stepAudioMaterialBars(value, direction, max);
 }
 /** @param {any} raw */
 function __xenFormatAudioMaterialBars(raw) {
-  const n = __xenAudioMaterialBars(raw);
-  if (Number.isInteger(n)) return String(n);
-  for (let denom = 2; denom <= 64; denom++) {
-    const numer = Math.round(n * denom);
-    if (numer > 0 && Math.abs(n - numer / denom) < 1e-11) {
-      let a = numer,
-        b = denom;
-      while (b) {
-        const r = a % b;
-        a = b;
-        b = r;
-      }
-      return `${numer / a}/${denom / a}`;
-    }
-  }
-  return String(Number(n.toPrecision(12)));
+  return __XenTs_materialLibraryAndRflMath.formatAudioMaterialBars(raw);
 }
 const o0e = "xensonar-material-library",
   i0e = "materials",
@@ -120,33 +83,26 @@ function __materialBankReferenceIds() {
 const __xenArchiveMaterialPins = new Set();
 /** @param {import('../ts/live/materialLibrary').MaterialEntry[]} entries */
 function c0e(entries) {
-  const sorted = [...entries].sort((a, b) => b.createdAt - a.createdAt),
-    referenced = __materialBankReferenceIds();
   // The hot catalog limit must not hide the only saved audio of an RFL member.
   // Blob handles are retained; no PCM is decoded and no archived blob is deleted.
-  return sorted.filter(
-    (entry, index) =>
-      entry.sessionTake ||
-      index < s0e ||
-      referenced.has(entry.id) ||
-      __xenArchiveMaterialPins.has(entry.id)
+  return __XenTs_materialLibraryAndRflMath.pruneHotMaterialCatalog(
+    entries,
+    __materialBankReferenceIds(),
+    __xenArchiveMaterialPins,
+    s0e
   );
 }
 /** Publishes a new list and gives back the addresses nobody uses any more. @param {import('../ts/live/materialLibrary').MaterialEntry[]} e */
 function GS(e) {
-  const t = c0e(e),
-    keptUrls = new Set();
-  for (const r of t) if (r.blobUrl) keptUrls.add(r.blobUrl);
-  for (const r of Ei.entries)
-    if (r.blobUrl && !keptUrls.has(r.blobUrl))
-      try {
-        URL.revokeObjectURL(r.blobUrl);
-      } catch {}
-  for (const r of e)
-    if (r.blobUrl && !keptUrls.has(r.blobUrl))
-      try {
-        URL.revokeObjectURL(r.blobUrl);
-      } catch {}
+  const t = c0e(e);
+  for (const url of __XenTs_materialLibraryAndRflMath.collectRevocableMaterialBlobUrls(
+    t,
+    Ei.entries,
+    e
+  ))
+    try {
+      URL.revokeObjectURL(url);
+    } catch {}
   ((Ei = { entries: t }), l0e());
 }
 async function u0e() {
@@ -277,31 +233,12 @@ async function __registerDurableMaterial(packageEntry) {
     await KT(entry);
     stage = "verify";
     const stored = await Uhe(QT, entry.id, "Failed to verify exported material");
-    if (!stored?.blob || stored.blob.size <= 44)
-      throw new Error("Exported audio snapshot was not retained.");
-
-    // SFML-P8.1: the audible WAV is not the painted figure. A successful IDB
-    // transaction must also retain the exact serialized pitch curves, timing,
-    // pauses and voice identities. This check runs only at Material commit time.
-    const carrierShapeRequired =
-      entry.workspaceOrigin === "spectralforge-carrier-integral" ||
-      entry.renderMode === "carrier-integral-melodic-pink-export";
-    if (
-      carrierShapeRequired &&
-      (!entry.audioPaintImportDetailJson || typeof entry.audioPaintImportDetailJson !== "string")
-    )
-      throw new Error("Carrier shape metadata missing from outgoing Material; no Pink handoff.");
-    if (
-      typeof entry.audioPaintImportDetailJson === "string" &&
-      entry.audioPaintImportDetailJson.length > 0 &&
-      (typeof stored?.audioPaintImportDetailJson !== "string" ||
-        stored.audioPaintImportDetailJson !== entry.audioPaintImportDetailJson)
-    )
-      throw new Error(
-        "Carrier shape metadata did not survive the durable Material commit unchanged; no Pink handoff."
-      );
-    if (entry.rawAudioUnavailable === true && stored.rawAudioUnavailable !== true)
-      throw new Error("Raw Audio availability metadata lost on durable Material commit.");
+    // SFML-P8.1: verify audio snapshot, carrier shape metadata, and raw-audio availability survived IDB commit.
+    const verifyError = __XenTs_materialLibraryAndRflMath.verifyDurableMaterialCommit(
+      entry,
+      stored
+    );
+    if (verifyError) throw new Error(verifyError);
     stage = "publish";
     if (__materialWriteVersions.get(entry.id) !== version || Ww.has(entry.id))
       throw new DOMException("Export was superseded or deleted before publication.", "AbortError");
@@ -328,45 +265,50 @@ async function d0e(e) {
 /** @param {import('../ts/live/materialLibrary').MaterialImportPlan} plan */
 async function __xenMaterialImportBatchP39(plan) {
   // One local IndexedDB transaction: no partial replace/differential writes.
-  const deleteIds = new Set(plan.deletions ?? []);
-  // Last write wins, as in the historical immediate-cache registration path.
-  const lastById = new Map();
-  for (const entry of plan.upserts ?? []) lastById.set(entry.id, entry);
-  const upserts = [...lastById.values()].reverse();
+  const batch =
+    typeof __XenTs_materialLibraryAndRflMath !== "undefined"
+      ? __XenTs_materialLibraryAndRflMath.planMaterialImportBatch(plan, Ei.entries)
+      : (() => {
+          const deleteIds = new Set(plan.deletions || []),
+            lastById = new Map();
+          for (const entry of plan.upserts || []) lastById.set(entry.id, entry);
+          const upserts = [...lastById.values()].reverse(),
+            isReplace = plan.mode === "replace",
+            removedIds = isReplace ? Ei.entries.map((e) => e.id) : [...deleteIds],
+            changed = new Set([...deleteIds, ...upserts.map((e) => e.id)]),
+            published = isReplace
+              ? upserts
+              : [...upserts, ...Ei.entries.filter((e) => !changed.has(e.id))];
+          return { deleteIds: [...deleteIds], upserts, removedIds, published };
+        })();
   await __xenIDBTransaction(
     QT,
     "readwrite",
     (/** @type {IDBObjectStore} */ store) => {
       if (plan.mode === "replace") store.clear();
-      else for (const id of deleteIds) store.delete(id);
-      for (const entry of upserts) store.put({ ...entry, blobUrl: undefined });
+      else for (const id of batch.deleteIds) store.delete(id);
+      for (const entry of batch.upserts) store.put({ ...entry, blobUrl: undefined });
     },
     "Failed to commit material import"
   );
   // Do not mutate the UI cache or emit events until transaction.oncomplete.
-  const previous = Ei.entries;
-  const removed = plan.mode === "replace" ? previous.map((entry) => entry.id) : [...deleteIds];
+  const removed = batch.removedIds;
   for (const id of removed) {
     __materialNextWrite(id);
     Ww.add(id);
   }
-  for (const entry of upserts) {
+  for (const entry of batch.upserts) {
     __materialNextWrite(entry.id);
     Ww.delete(entry.id);
   }
-  const changed = new Set([...deleteIds, ...upserts.map((entry) => entry.id)]);
-  const published =
-    plan.mode === "replace"
-      ? upserts
-      : [...upserts, ...previous.filter((row) => !changed.has(row.id))];
   // Subscriber failures after a durable commit must not masquerade as rollback.
   try {
-    GS(published);
+    GS(batch.published);
   } catch (error) {
     console.warn("[xensonar][material-import][publish]", error);
   }
   for (const id of removed) Vw("deleted", { id });
-  for (const entry of upserts)
+  for (const entry of batch.upserts)
     Vw("registered", { id: entry.id, role: entry.role, name: entry.name });
 }
 /** @param {import('../ts/live/materialLibrary').MaterialRender} e @param {Blob} t */
@@ -382,29 +324,9 @@ async function QA(e, t) {
   const old =
     Ei.entries.find((a) => a.id === e) ?? (await Uhe(QT, e, "Could not resolve saved material"));
   if (!old) throw new Error("Material not found");
-  const wantsName = Object.hasOwn(t, "name");
-  const proposed = wantsName ? String(t.name ?? "").trim() : old.name;
-  if (wantsName && (!proposed || proposed.length > 100))
-    throw new Error("Material name must contain 1–100 characters.");
-  const updated = UT({
-    ...old,
-    name: proposed,
-    role: t.role ?? old.role,
-    rootFollowPreferred: t.rootFollowPreferred ?? old.rootFollowPreferred,
-    rootHz:
-      t.rootHz === null
-        ? null
-        : typeof t.rootHz === "number" && Number.isFinite(t.rootHz)
-          ? t.rootHz
-          : old.rootHz
-  });
-  if (
-    updated.name === old.name &&
-    updated.role === old.role &&
-    updated.rootFollowPreferred === old.rootFollowPreferred &&
-    updated.rootHz === old.rootHz
-  )
-    return old;
+  const patched = __XenTs_materialLibraryAndRflMath.resolveMaterialMetadataPatch(old, t);
+  const updated = UT({ ...old, ...patched });
+  if (!__XenTs_materialLibraryAndRflMath.hasMaterialMetadataChanged(old, updated)) return old;
   // The durable owner is written first. Publication and reference caches follow the same material ID.
   __materialNextWrite(e);
   Ww.delete(e);
@@ -421,23 +343,20 @@ async function QA(e, t) {
 async function dV(e) {
   if (__xenMaterialImportBusy) throw new Error("Material import in progress");
   uh();
-  const t = e.filter((o, i, s) => o && s.indexOf(o) === i),
-    n = /** @type {import('../ts/live/materialLibrary').MaterialEntry[]} */ (t.map((o) => Ei.entries.find((i) => i.id === o) ?? null).filter((o) => !!o));
-  if (n.length !== t.length || n.length < 2) {
-    const o = n[0] ?? null;
-    if (!o && t[0]) throw new Error("Material not found");
-    return o;
+  const plan = __XenTs_materialLibraryAndRflMath.planMaterialReorderTimestamps(e, Ei.entries);
+  if (!plan.reordered.length) {
+    if (plan.missingFirstId) throw new Error("Material not found");
+    return plan.fallbackEntry;
   }
-  const r = n.map((o) => o.createdAt).sort((o, i) => i - o),
-    a = new Map();
+  const a = new Map();
   return (
-    n.forEach((o, i) => {
-      (__materialNextWrite(o.id), a.set(o.id, UT({ ...o, createdAt: r[i] ?? o.createdAt })));
+    plan.reordered.forEach((o) => {
+      (__materialNextWrite(o.id), a.set(o.id, UT(o)));
     }),
     GS(Ei.entries.map((o) => a.get(o.id) ?? o)),
     await Promise.all([...a.values()].map((o) => KT(o))),
-    Vw("reordered", { id: t[0], orderedIds: t }),
-    Ei.entries.find((o) => o.id === t[0]) ?? null
+    Vw("reordered", { id: plan.uniqueIds[0], orderedIds: plan.uniqueIds }),
+    Ei.entries.find((o) => o.id === plan.uniqueIds[0]) ?? null
   );
 }
 /** @param {string} e @param {import('../ts/live/sessionStore').AskBeforeDeletion} [ask] */
@@ -882,34 +801,15 @@ async function U0e(e) {
 }
 /** @param {import('../ts/live/materialLibrary').LoopUpload} e */
 async function SV(e) {
-  const t = q0e(e.bars),
-    n = await U0e(e.file),
-    r = n,
-    a = e.target === "root-follow",
-    o = W0e(e.file.name);
+  const durationSec = await U0e(e.file);
   return $T(
-    {
-      name: o,
-      role: "loop",
-      bpm: 108,
-      bars: t,
-      guideSegments: Q0e(t),
-      guideMarkers: [0.25, 0.5, 0.75],
-      loopStartSec: 0,
-      loopEndSec: n,
-      rootHz: Number.isFinite(e.rootHz ?? NaN) ? (e.rootHz ?? null) : null,
-      sourceVersion: "xensonar-direct-loop-upload-v1",
-      renderMode: a ? "direct-root-follow-loop-upload" : "direct-material-loop-upload",
-      durationSec: n,
-      intendedLoopDurationSec: r,
-      workspaceOrigin: "haupttraum-direct-upload",
-      routeSummary: a
-        ? "Direct loop upload from Root Follow Manager: the audio file remains loop material and is placed in the live-controllable Root Follow bank."
-        : "Direct loop upload from Material Track Manager: the audio file is saved as a stable Material Track loop without a SpectralForge detour.",
-      stabilizeBy:
-        "Bars were set manually during upload; Xensonar interprets the audio duration against this bar count.",
-      rootFollowPreferred: a
-    },
+    __XenTs_materialLibraryAndRflMath.buildDirectLoopUploadMeta({
+      fileName: e.file.name,
+      bars: e.bars,
+      durationSec,
+      target: e.target,
+      rootHz: e.rootHz
+    }),
     e.file
   );
 } // User intent owns delayed native activation; the shared Starter preparation keeps its own lifetime.
@@ -1560,28 +1460,7 @@ function cge(/** @type {Xen.Props<'updateNParams'> & { exportedLoopMaterials: im
     [x, A] = P.useState("");
   const __xmemRflHydration = P.useRef(false);
   (P.useEffect(() => {
-    s((Z) => {
-      const te = e.filter((oe) => oe.rootFollowPreferred).map((oe) => oe.id),
-        X = Array.from(new Set([...Z.memberIds, ...te])),
-        Q = Z.orderedIds.filter((oe) => X.includes(oe)),
-        ne = X.filter((oe) => !Q.includes(oe)),
-        ee = [...Q, ...ne],
-        ie = Object.fromEntries(Object.entries(Z.aliases).filter(([oe]) => X.includes(oe))),
-        de = Object.fromEntries(X.map((oe) => [oe, Z.entryConfigs[oe] ?? Zf]));
-      return X.length === Z.memberIds.length &&
-        X.every((oe, ue) => oe === Z.memberIds[ue]) &&
-        ee.length === Z.orderedIds.length &&
-        ee.every((oe, ue) => oe === Z.orderedIds[ue]) &&
-        Object.keys(ie).length === Object.keys(Z.aliases).length &&
-        Object.entries(ie).every(([oe, ue]) => Z.aliases[oe] === ue) &&
-        Object.keys(de).length === Object.keys(Z.entryConfigs).length &&
-        Object.entries(de).every(([oe, ue]) => {
-          const fe = Z.entryConfigs[oe];
-          return fe ? BI(fe, ue) : !1;
-        })
-        ? Z
-        : { ...Z, memberIds: X, orderedIds: ee, aliases: ie, entryConfigs: de };
-    });
+    s((Z) => __XenTs_materialLibraryAndRflMath.syncRflBankWithPreferredMaterials(Z, e));
   }, [e]),
     P.useEffect(() => {
       if (__XMEM_MR03_ROOT_PILOT) {
@@ -1624,67 +1503,29 @@ function cge(/** @type {Xen.Props<'updateNParams'> & { exportedLoopMaterials: im
             Q = te?.enabled !== !1,
             ne = te?.config ?? null;
           X &&
-            (s((ee) => {
-              const ie = ee.memberIds.includes(X),
-                de = ee.entryConfigs[X] ?? Zf,
-                oe = ne ? tg({ ...de, ...ne }) : de,
-                ue = Q
-                  ? ie
-                    ? ee.memberIds
-                    : [...ee.memberIds, X]
-                  : ee.memberIds.filter((le) => le !== X),
-                fe = Q
-                  ? ie
-                    ? ee.orderedIds
-                    : [...ee.orderedIds.filter((le) => le !== X), X]
-                  : ee.orderedIds.filter((le) => le !== X),
-                he = Q
-                  ? ee.aliases
-                  : Object.fromEntries(Object.entries(ee.aliases).filter(([le]) => le !== X)),
-                re = Q
-                  ? { ...ee.entryConfigs, [X]: oe }
-                  : Object.fromEntries(Object.entries(ee.entryConfigs).filter(([le]) => le !== X));
-              return ue.length === ee.memberIds.length &&
-                ue.every((le, Ae) => le === ee.memberIds[Ae]) &&
-                fe.length === ee.orderedIds.length &&
-                fe.every((le, Ae) => le === ee.orderedIds[Ae]) &&
-                Object.keys(he).length === Object.keys(ee.aliases).length &&
-                Object.entries(he).every(([le, Ae]) => ee.aliases[le] === Ae) &&
-                Object.keys(re).length === Object.keys(ee.entryConfigs).length &&
-                Object.entries(re).every(([le, Ae]) => {
-                  const ce = ee.entryConfigs[le];
-                  return ce ? BI(ce, Ae) : !1;
-                })
-                ? ee
-                : { ...ee, memberIds: ue, orderedIds: fe, aliases: he, entryConfigs: re };
-            }),
+            (s((ee) =>
+              __XenTs_materialLibraryAndRflMath.applyRflBankMembershipChange(ee, {
+                entryId: X,
+                enabled: Q,
+                config: ne
+              })
+            ),
             Q && te?.activate && n({ rootFollowLoopId: X, rootFollowLoopActive: !0 }),
             c(
-              Q
-                ? ne?.sourceKind === "synth"
-                  ? "Synth loop prepared for Root Follow."
-                  : te?.activate
-                    ? "Loop loaded as Root Follow."
-                    : "Loop assigned to Root Follow."
-                : "Loop removed from Root Follow."
+              __XenTs_materialLibraryAndRflMath.formatRflMembershipStatus({
+                enabled: Q,
+                activate: te?.activate,
+                sourceKind: ne?.sourceKind
+              })
             ));
         }),
       [n]
     ));
   const M = P.useMemo(() => new Map(e.map((Z) => [Z.id, Z])), [e]),
-    v = P.useMemo(() => {
-      if (i.memberIds.length === 0) return [];
-      const Z = i.orderedIds.length
-        ? i.orderedIds.filter((X) => i.memberIds.includes(X))
-        : i.memberIds;
-      return [...Z, ...i.memberIds.filter((X) => !Z.includes(X))]
-        .map((X) => M.get(X))
-        .filter((X) => !!X)
-        .map((X) => {
-          const Q = i.aliases[X.id]?.trim();
-          return Q ? { ...X, name: Q } : X;
-        });
-    }, [i.aliases, i.memberIds, i.orderedIds, M]),
+    v = P.useMemo(
+      () => __XenTs_materialLibraryAndRflMath.resolveOrderedRflBankEntries(i, M),
+      [i.aliases, i.memberIds, i.orderedIds, M]
+    ),
     w = P.useMemo(() => v.slice(0, r), [v, r]);
   P.useEffect(() => {
     __xenStarterNativeWaiting.rootFollow ||
@@ -1759,26 +1600,19 @@ function cge(/** @type {Xen.Props<'updateNParams'> & { exportedLoopMaterials: im
     },
     O = () => {
       if (!I) return;
-      const Z = f.trim(),
-        X = M.get(I.id)?.name ?? I.name;
+      const X = M.get(I.id)?.name ?? I.name;
+      let Q = X;
       s((ne) => {
-        const ee = { ...ne.aliases };
-        return (!Z || Z === X ? delete ee[I.id] : (ee[I.id] = Z), { ...ne, aliases: ee });
+        const res = __XenTs_materialLibraryAndRflMath.setRflBankAlias(ne, I.id, f, X);
+        Q = res.displayName;
+        return res.bank;
       });
-      const Q = Z || X;
       (b(Q), c(`Root Follow Loop renamed: ${Q}`));
     },
     T = (/** @type {number} */ Z) => {
-      if (!v.length) return;
-      const te =
-          E >= 0
-            ? E
-            : Math.max(
-                0,
-                v.findIndex((ne) => ne.id === t)
-              ),
-        X = Math.max(0, Math.min(v.length - 1, te + Z)),
-        Q = v[X];
+      const X = __XenTs_materialLibraryAndRflMath.computeRflBrowseIndex(v, E, t, Z);
+      if (X < 0) return;
+      const Q = v[X];
       Q &&
         (n({ rootFollowLoopId: Q.id, rootFollowLoopActive: !0 }),
         p(Q.id),
@@ -1814,15 +1648,7 @@ function cge(/** @type {Xen.Props<'updateNParams'> & { exportedLoopMaterials: im
         )
           return;
         const te = v.filter((Q) => Q.id !== Z);
-        s((Q) => ({
-          ...Q,
-          memberIds: Q.memberIds.filter((ne) => ne !== Z),
-          orderedIds: Q.orderedIds.filter((ne) => ne !== Z),
-          aliases: Object.fromEntries(Object.entries(Q.aliases).filter(([ne]) => ne !== Z)),
-          entryConfigs: Object.fromEntries(
-            Object.entries(Q.entryConfigs).filter(([ne]) => ne !== Z)
-          )
-        }));
+        s((Q) => __XenTs_materialLibraryAndRflMath.removeRflBankMember(Q, Z));
         const X = te[Math.max(0, E - 1)] ?? te[0] ?? null;
         (t === Z && n({ rootFollowLoopId: X?.id ?? "", rootFollowLoopActive: !!X }),
           X ? (p(X.id), b(X.name)) : F(),
@@ -1847,15 +1673,13 @@ function cge(/** @type {Xen.Props<'updateNParams'> & { exportedLoopMaterials: im
       Z.preventDefault();
       const ee = ne || Z.dataTransfer.getData("text/plain") || g;
       if ((y(""), A(""), !ee || ee === te || !Q?.length)) return;
-      const ie = new Set(v.map((fe) => fe.id)),
-        de = /** @type {string[]} */ (Q).filter((fe, he, re) => fe && re.indexOf(fe) === he && ie.has(fe));
-      if (de.indexOf(te) < 0 || !de.includes(ee)) return;
+      const de = __XenTs_materialLibraryAndRflMath.filterValidRflDropOrder(Q, v, ee, te);
+      if (!de) return;
       s((fe) => ({
         ...fe,
         orderedIds: (() => {
-          const he = de,
-            re = h3(he, ee, te, X);
-          return nT(he, re) ? fe.orderedIds : re;
+          const re = h3(de, ee, te, X);
+          return nT(de, re) ? fe.orderedIds : re;
         })()
       }));
       const ue = v.find((fe) => fe.id === ee);
@@ -1869,17 +1693,11 @@ function cge(/** @type {Xen.Props<'updateNParams'> & { exportedLoopMaterials: im
       const te = M.get(Z);
       if (!Z || !te) return;
       let X = !1;
-      s((ee) =>
-        ee.memberIds.includes(Z)
-          ? ee
-          : ((X = !0),
-            {
-              ...ee,
-              memberIds: [...ee.memberIds, Z],
-              orderedIds: [...ee.orderedIds.filter((ie) => ie !== Z), Z],
-              entryConfigs: { ...ee.entryConfigs, [Z]: ee.entryConfigs[Z] ?? Zf }
-            })
-      );
+      s((ee) => {
+        const res = __XenTs_materialLibraryAndRflMath.addRflBankMember(ee, Z, false);
+        X = res.added;
+        return res.bank;
+      });
       const Q = te.name ?? Z,
         ne = U();
       (n({ rootFollowLoopId: Z, rootFollowLoopActive: !0 }),
@@ -1934,12 +1752,7 @@ function cge(/** @type {Xen.Props<'updateNParams'> & { exportedLoopMaterials: im
         c("Root Follow Loop upload is reading audio file …");
         const X = U(),
           Q = await SV({ file: Z, bars: te, target: "root-follow", rootHz: X });
-        (s((ne) => ({
-          ...ne,
-          memberIds: ne.memberIds.includes(Q.id) ? ne.memberIds : [...ne.memberIds, Q.id],
-          orderedIds: [...ne.orderedIds.filter((ee) => ee !== Q.id), Q.id],
-          entryConfigs: { ...ne.entryConfigs, [Q.id]: ne.entryConfigs[Q.id] ?? Zf }
-        })),
+        (s((ne) => __XenTs_materialLibraryAndRflMath.addRflBankMember(ne, Q.id, true).bank),
           n({ rootFollowLoopId: Q.id, rootFollowLoopActive: !0 }),
           p(Q.id),
           b(Q.name),

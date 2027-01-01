@@ -19,40 +19,10 @@ function CQe(e, t, n) {
 function kQe(/** @type {Xen.DrumGrid} */ e, /** @type {Xen.DrumGrid} */ t, n, r) {
   const a = e.useCustom ? e : t,
     o = im(wg(a, r, a.segmentsPerBar, a.segmentMarkers));
-  return (
-    (o.useCustom = !0),
-    (o.presetSource = n),
-    o.laneOrder.forEach((i) => {
-      o.laneSteps[i] = o.laneSteps[i].map((s, l) => {
-        const c = l % o.segmentsPerBar,
-          d = o.segmentsPerBar > 1 ? c / o.segmentsPerBar : 0,
-          p = d < 0.05 || Math.abs(d - 0.5) < 0.08,
-          f = Math.min(Math.abs(d - 0.25), Math.abs(d - 0.75)) < 0.08,
-          b =
-            i === "kick"
-              ? p
-                ? 0.42
-                : 0.12
-              : i === "snare"
-                ? f
-                  ? 0.5
-                  : 0.08
-                : i === "hatClosed"
-                  ? 0.36
-                  : i === "hatOpen" || i === "clap"
-                    ? 0.08
-                    : 0.14;
-        return Math.random() > b
-          ? 0
-          : Math.random() > 0.74
-            ? 1
-            : Math.random() > 0.45
-              ? 0.86
-              : 0.62;
-      });
-    }),
-    o
-  );
+  o.useCustom = !0;
+  o.presetSource = n;
+  o.laneSteps = __CP.randomizeDrumLaneSteps(o.laneOrder, o.laneSteps, o.segmentsPerBar);
+  return o;
 }
 function PQe(/** @type {Xen.DrumGrid} */ e, t, n) {
   return {
@@ -1508,25 +1478,7 @@ function eUe() {
   };
 }
 function tUe(/** @type {Xen.LoopComposer} */ e, /** @type {Xen.ComposerNote} */ t) {
-  if (!fs(t)) return null;
-  const n = wa(e, t),
-    r = e.pitchLines?.[n],
-    a = e.pitchSteps[n] ?? e.pitchSteps[0],
-    o = Math.max(30, Math.min(1200, Number.isFinite(e.baseHz) ? e.baseHz : 220)),
-    i = r?.hz ?? o * (a?.ratio ?? 1),
-    s = (r?.offsetCents ?? a?.offsetCents ?? 0) / 1200,
-    l = om(),
-    c = e.repetitionModel === "tritave" ? 3 : 2,
-    d = i * Math.pow(c, l) * Math.pow(2, s),
-    p = t.materialPitchMode === "source-fixed",
-    f = p ? d : Number.isFinite(t.anchorHz) ? Math.max(1, Number(t.anchorHz)) : d,
-    b = d / Math.max(1, f),
-    g = p ? Number.POSITIVE_INFINITY : Math.abs(1200 * Math.log2(Math.max(1e-6, b)));
-  return {
-    effectiveHz: d,
-    sourceFixed: p,
-    rawAnchorPosition: !p && t.pendingPitchAnchor !== !0 && g <= 6
-  };
+  return __CP.resolveMaterialNotePitchStatus(e, t, wa(e, t), om(), fs(t));
 }
 function o0(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, o) {
   const i = Math.max(0, Math.min(o, Math.abs(r) * 0.5, Math.abs(a) * 0.5));
@@ -1541,42 +1493,6 @@ function o0(/** @type {CanvasRenderingContext2D} */ e, t, n, r, a, o) {
     e.lineTo(t, n + i),
     e.quadraticCurveTo(t, n, t + i, n),
     e.closePath());
-}
-/**
- * Loudness of a sample note at `progress` (0…1): its peaks, velocity and fades.
- * @param {Pick<import('../ts/melodic/composerGestures').SampleNoteDrawing, 'preview' | 'note'> & { progress: number, fadeInRatio: number, fadeOutRatio: number }} e
- */
-function nUe(e) {
-  const t = Math.max(0, Math.min(1, e.progress));
-  let n = 0.72;
-  if (e.preview?.peaks?.length) {
-    const i = Math.max(0.001, e.preview.durationSec),
-      s = Math.max(
-        0,
-        Math.min(
-          i,
-          Number.isFinite(e.note.sampleOffsetSec ?? NaN) ? Number(e.note.sampleOffsetSec) : 0
-        )
-      ),
-      l = Math.max(0.001, i - s),
-      c = Number.isFinite(e.note.samplePlaybackDurationSec ?? NaN)
-        ? Math.max(0.001, Number(e.note.samplePlaybackDurationSec))
-        : l,
-      d = Math.min(l, c),
-      p = Math.max(0, Math.min(1, (s + t * d) / i)),
-      f = Math.max(
-        0,
-        Math.min(
-          e.preview.peaks.length - 1,
-          Math.round(p * Math.max(0, e.preview.peaks.length - 1))
-        )
-      );
-    n = Math.pow(Math.max(0, Math.min(1, e.preview.peaks[f] ?? 0)), 0.62);
-  }
-  const r = Math.max(0, Math.min(1, Number.isFinite(e.note.velocity) ? e.note.velocity : 0.72)),
-    a = e.fadeInRatio > 0 ? Math.min(1, t / e.fadeInRatio) : 1,
-    o = e.fadeOutRatio > 0 ? Math.min(1, (1 - t) / e.fadeOutRatio) : 1;
-  return Math.max(0, Math.min(1, n * r * a * o));
 }
 function rUe(/** @type {CanvasRenderingContext2D} */ e, /** @type {import('../ts/melodic/composerGestures').SampleNoteDrawing} */ t) {
   if (t.width < 8 || t.height < 6) return;
@@ -1623,41 +1539,10 @@ function rUe(/** @type {CanvasRenderingContext2D} */ e, /** @type {import('../ts
     e.restore());
 }
 function __mlComputeDragPitchMatches(/** @type {Xen.LoopComposer} */ composer, /** @type {Xen.ComposerNote[]} */ visibleNotes, draggedNoteIds) {
-  const matchedNoteIds = new Set(),
-    matchedLineIndices = new Set(),
-    draggedIds = new Set(Array.isArray(draggedNoteIds) ? draggedNoteIds : []);
-  if (!draggedIds.size) return { matchedNoteIds, matchedLineIndices, draggedIds };
-  const draggedHzs = [];
-  for (const note of composer.notes) {
-    if (!draggedIds.has(note.id)) continue;
-    const hz = eF(composer, note);
-    if (Number.isFinite(hz) && hz > 0) draggedHzs.push(hz);
-  }
-  if (!draggedHzs.length) return { matchedNoteIds, matchedLineIndices, draggedIds };
-  const isTritave = composer.repetitionModel === "tritave",
-    tritaveCents = 1200 * Math.log2(3),
-    tolCents = 12;
-  const isMatch = (/** @type {number} */ hzA, /** @type {number} */ hzB) => {
-    if (!(hzA > 0 && hzB > 0)) return !1;
-    const diffCents = 1200 * Math.log2(hzB / hzA),
-      modOct = ((diffCents % 1200) + 1200) % 1200;
-    if (Math.min(modOct, 1200 - modOct) <= tolCents) return !0;
-    if (isTritave) {
-      const modTri = ((diffCents % tritaveCents) + tritaveCents) % tritaveCents;
-      if (Math.min(modTri, tritaveCents - modTri) <= tolCents) return !0;
-    }
-    return !1;
-  };
-  for (const note of visibleNotes) {
-    if (draggedIds.has(note.id)) continue;
-    const hz = eF(composer, note);
-    if (draggedHzs.some((dHz) => isMatch(dHz, hz))) {
-      matchedNoteIds.add(note.id);
-      const ch = wa(composer, note);
-      if (ch >= 0) matchedLineIndices.add(ch);
-    }
-  }
-  return { matchedNoteIds, matchedLineIndices, draggedIds };
+  return __CP.computeDragPitchMatches(
+    composer.notes, visibleNotes, draggedNoteIds, composer.repetitionModel,
+    (note) => eF(composer, note), (note) => wa(composer, note)
+  );
 }
 function oUe(/** @type {CanvasRenderingContext2D} */ e, /** @type {Xen.LoopComposer} */ t, n = {}) {
   const { width: r, height: a } = e.canvas;
@@ -1988,25 +1873,10 @@ function oUe(/** @type {CanvasRenderingContext2D} */ e, /** @type {Xen.LoopCompo
   }
 }
 function iUe(/** @type {AudioBuffer} */ e, t = 192) {
-  const n = Math.max(24, Math.min(512, Math.round(t))),
-    r = new Float32Array(n),
-    a = Math.max(1, e.numberOfChannels),
-    o = Math.max(1, e.length),
-    chs = Array.from({ length: a }, (_, f) => e.getChannelData(f)),
-    invA = 1 / a;
-  for (let i = 0; i < n; i += 1) {
-    const s = Math.floor((i / n) * o),
-      l = Math.max(s + 1, Math.min(o, Math.floor(((i + 1) / n) * o)));
-    let c = 0;
-    for (let d = s; d < l; d += 1) {
-      let p = 0;
-      for (let f = 0; f < a; f += 1) p += Math.abs(chs[f][d] ?? 0);
-      p *= invA;
-      p > c && (c = p);
-    }
-    r[i] = Math.max(0, Math.min(1, c));
-  }
-  return r;
+  const a = Math.max(1, e.numberOfChannels);
+  return __CP.extractChannelPeaks(
+    Array.from({ length: a }, (_, f) => e.getChannelData(f)), e.length, t
+  );
 }
 async function sUe(e) {
   const t = await gw(e);
@@ -2484,10 +2354,6 @@ function hUe(e) {
       );
     }, [t, n]));
 }
-function AA(e, t, n) {
-  const r = [...e, t];
-  return (r.length > n && r.shift(), r);
-}
 /**
  * One step of undo or redo: the loop, its patterns and what was selected.
  * @param {{ snapshot: import('../ts/melodic/melodicRoom').ComposerUndoStep, setters: any, patternVariantsRef: import('../ts/melodic/melodicRoom').PatternStoreRefs['loopPatternVariantsRef'], patternLinksRef: import('../ts/melodic/melodicRoom').PatternStoreRefs['loopPatternLinksRef'], statusMessage: string }} e
@@ -2510,11 +2376,6 @@ function fUe(e) {
     e.setters.setShowChordGhost(!1),
     e.setters.setDenseOverlapWarning(null),
     e.setters.setStatus(e.statusMessage));
-}
-function Tz(e) {
-  return e.activeWorkspace === "microtonal-logic" && e.logicView === "melodic"
-    ? "loop-composer"
-    : "spectral";
 }
 function gUe(/** @type {Xen.Props<'spectralData' | 'loopComposer'>} */ e) {
   const t = () => {

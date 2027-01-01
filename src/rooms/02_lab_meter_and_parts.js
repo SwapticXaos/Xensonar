@@ -141,11 +141,9 @@ function __xenSongPartsHasUndoSnap(meta){
  */
 function __xenSongPartsExport(asset,durationSec){
  if(!asset)return null;const sp=__xenSongPartsLatest,result=sp&&sp.asset===asset?sp.result:__xenSongPartsEdit.loadResult(asset);
- if(!result?.ok||!result.parts?.length||(Number.isFinite(durationSec)&&Math.abs(/** @type {number} */ (durationSec)-result.durationSec)>.05))return null;
- const E=__xenSongPartsEdit,parts=E.current(asset,result).parts,r3=(/** @type {number} */ t)=>Math.round(t*1000)/1000;
- if(parts.length<2&&!(/** @type {import('../ts/wave/songParts').PartSection[]} */ (parts[0]?.subParts)?.length>1))return null;
- return {v:1,durationSec:r3(result.durationSec),parts:parts.slice(0,256).map(p=>({s:r3(p.startSec),e:r3(p.endSec),l:E.markedTag(p).slice(0,6),...(p.name?{n:E.displayName(p)}:{}),c:p.color||E.colorOf(p.label),...(p.occColor?{o:p.occColor}:{}),
-  subs:(/** @type {import('../ts/wave/songParts').PartSection[]} */ (p.subParts)?.length>1?/** @type {import('../ts/wave/songParts').PartSection[]} */ (p.subParts):[]).slice(0,64).map((q,k)=>({s:r3(q.startSec),e:r3(q.endSec),l:String(q.tag||(p.label+(k+1))).slice(0,6),...(p.name?{n:E.sectionName(p,q)}:{}),c:q.shade??E.shade(p.color||E.colorOf(p.label),k)}))}))};
+ if(!result?.ok||!result.parts?.length)return null;
+ const E=__xenSongPartsEdit;
+ return __XenTs_songPartsAndColorMath.buildSongPartsExportPayload(E.current(asset,result).parts,result.durationSec,durationSec,E);
 }
 globalThis.__xenSongPartsExport=__xenSongPartsExport;
 /* SONG-PART-TAGS-01/02: which song part / section a mask is (containment, see __xenSongPartsEdit.unitForRange): the designation for
@@ -159,28 +157,19 @@ globalThis.__xenSongPartsExport=__xenSongPartsExport;
 function __xenSongPartForRange(asset,range){
  if(!asset||!range||!(range.durationSec>0))return null;const sp=__xenSongPartsLatest,result=sp&&sp.asset===asset?sp.result:__xenSongPartsEdit.loadResult(asset);
  if(!result?.ok||!result.parts?.length)return null;
- const E=__xenSongPartsEdit,parts=E.current(asset,result).parts;if(parts.length<2&&!(/** @type {import('../ts/wave/songParts').PartSection[]} */ (parts[0]?.subParts)?.length>1))return null;
- const hit=E.unitForRange(parts,range.startSec,range.startSec+range.durationSec);if(!hit)return null;
- const p=hit.part,q=hit.sub,main=p.color||E.colorOf(p.label);
- return q?{tag:q.tag,main,sub:q.shade||main,name:E.sectionName(p,q)}:{tag:p.tag||p.label,main,sub:p.occColor||main,name:E.plainName(p)};
+ const E=__xenSongPartsEdit;
+ return __XenTs_songPartsAndColorMath.resolveSongPartTitleForRange(E.current(asset,result).parts,range.startSec,range.durationSec,E);
 }
 /* MT-SONGPARTS-02: a Multitrack clip opened in the Wave Editor brings its parts along: the strip shows them at once (no analysis),
    on the bar grid of the Multitrack project (its tempo and bar, counted from where the clip sits). Stored like an analysis. */
 /** @returns {import('../ts/wave/songParts').SongAnalysis | null} */ function __xenSongPartsFromRoundTrip(/** @type {Xen.SourceAsset | null | undefined} */ asset){
  const inc=globalThis.__XenMultitrackRoundTrip?.incomingSongParts?.();if(!inc||!asset?.monoSamples?.length||!(inc.bpm>0))return null;
- const D=Number(asset.originalDuration)||asset.monoSamples.length/asset.sampleRate;if(Math.abs(D-inc.durationSec)>.05)return null;
- const spb=60/inc.bpm,bpb=Math.max(.5,Number(inc.beatsPerBar)||4),S=Math.max(1,Math.round(bpb)),sb=Number(inc.startBeat)||0,r3=(/** @type {number} */ t)=>Math.round(t*1000)/1000;
- const lines=(/** @type {number} */ first,/** @type {number} */ step)=>{const /** @type {number[]} */ out=[];for(let t=first;t<=D+1e-6;t+=step)out.push(r3(t));return out};
- const grid={bars:lines(((bpb-(sb%bpb))%bpb)*spb,bpb*spb),segments:lines(((1-(sb%1))%1)*spb,spb),barSec:bpb*spb,segmentsPerBar:S};
- /* SONG-PART-TAGS-01: a clip part reads "A2" (kind A, 2nd time): the kind is the letter, the kind's name drops the repetition number */
- const kindOf=(/** @type {string} */ l)=>(String(l||'').match(/^[A-Z]/)||['A'])[0],kindName=(/** @type {import('../ts/wave/songParts').TravellingPart} */ q)=>q.n&&/\d/.test(String(q.l))?String(q.n).replace(/\s\d{1,2}′?\*?$/,''):q.n;
- /* SONG-PART-VARIANTS-01: "B2′" is a variant of the first B without ′ ("?" = uncertain); the reason does not travel */
- const plain=(/** @type {string} */ l)=>inc.parts.findIndex(q=>kindOf(q.l)===kindOf(l)&&!String(q.l).includes('′'));
- /** @type {(l: string) => { relation?: import('../ts/wave/songParts').PartRelationLink }} */
- const relationOf=l=>String(l).includes('′')?{relation:{to:plain(l),kind:'variant',transpose:0,changed:[],confidence:String(l).includes('?')?'open':'likely'}}:{};
- const E=__xenSongPartsEdit,parts=E.normalize(inc.parts.map((q,id)=>({id,...relationOf(q.l),startSec:q.s,endSec:q.e,label:kindOf(q.l),segmentsPerBar:S,cuts:(q.subs||[]).slice(1).map(r=>r.s)})),grid,D);
- const /** @type {import('../ts/wave/songParts').SongAnalysis} */ result={ok:true,rhythmic:true,fromMultitrack:true,durationSec:D,grid,segmentsPerBar:S,bpm:inc.bpm,parts};E.saveResult(asset,result);
- const seen=new Set();for(const q of inc.parts){const k=kindOf(q.l),nm=kindName(q);if(seen.has(k))continue;seen.add(k);if(nm||(q.c&&q.c!==E.colorOf(k)))E.setKind(asset,k,{...(nm?{name:nm}:{}),...(q.c&&q.c!==E.colorOf(k)?{color:q.c}:{})})}
+ const D=Number(asset.originalDuration)||asset.monoSamples.length/asset.sampleRate;
+ const E=__xenSongPartsEdit,plan=__XenTs_songPartsAndColorMath.buildMultitrackRoundTripPlan(inc,D,k=>E.colorOf(k));
+ if(!plan)return null;
+ const parts=E.normalize(plan.rawParts,plan.grid,D);
+ const /** @type {import('../ts/wave/songParts').SongAnalysis} */ result={ok:true,rhythmic:true,fromMultitrack:true,durationSec:D,grid:plan.grid,segmentsPerBar:plan.segmentsPerBar,bpm:plan.bpm,parts};E.saveResult(asset,result);
+ for(const kp of plan.kindPatches)E.setKind(asset,kp.kind,{...(kp.name?{name:kp.name}:{}),...(kp.color?{color:kp.color}:{})});
  return result;
 }
 /* the last numbers typed into "Subdivide every / evenly" (for the next menu) and the parser for bar counts: 7, 1.5, 1,5, 3/2 */
@@ -189,14 +178,13 @@ const __xenSongSubdivideLast={every:'2',even:'4'};
  * @param {string | number | null | undefined} v
  * @returns {number}
  */
-function __xenParseBarsNumber(v){const t=String(v??'').trim().replace(',','.'),f=/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/.exec(t);
- const n=f?Number(f[1])/Number(f[2]):/^\d*\.?\d+$/.test(t)?Number(t):NaN;return Number.isFinite(n)&&n>0?n:NaN}
+function __xenParseBarsNumber(v){return __XenTs_songPartsAndColorMath.parseBarsFractionOrNumber(v)}
 /* KEY-02: the Wave Editor's analysis (pitch lines -> root in Hz, tuning system, scale; 015b) on one part, in its own worker.
    At most 2 minutes (the middle of a longer part). Only on request, one part after the other – never on upload. */
 /** @returns {Promise<import('../ts/wave/songParts').PitchLines>} */ function __xenPartTonal(/** @type {Xen.SourceAsset} */ asset,/** @type {{ startSec: number; endSec: number }} */ part,/** @type {import('../ts/runtime/job').JobControl} */ {signal,onProgress}={}){
- const wa=__xenLoadChunk('wave-analysis'),sr=asset.sampleRate,L=part.endSec-part.startSec,max=wa.MAX_SEC||120;
- const a=part.startSec+Math.max(0,(L-max)/2),b=Math.min(part.endSec,a+max);
- if(b-a<4)return Promise.resolve({startSec:part.startSec,endSec:part.endSec,fromSec:a,toSec:b,ok:false,note:'shorter than 4 s'});
+ const wa=__xenLoadChunk('wave-analysis'),sr=asset.sampleRate,bounds=__XenTs_songPartsAndColorMath.computeTonalSliceBounds(part.startSec,part.endSec,wa.MAX_SEC||120,4);
+ const a=bounds.fromSec,b=bounds.toSec;
+ if(bounds.tooShort)return Promise.resolve({startSec:part.startSec,endSec:part.endSec,fromSec:a,toSec:b,ok:false,note:'shorter than 4 s'});
  const mono=asset.monoSamples.slice(Math.floor(a*sr),Math.min(asset.monoSamples.length,Math.ceil(b*sr)));
  return /** @type {Promise<import('../ts/wave/songParts').PitchLines>} */ (/** @type {Promise<import('../ts/wave/songParts').TonalAnswer>} */ (wa.run(mono,sr,{signal,onProgress})).then(res=>{const t=res?.tonal,ok=!!(t&&!t.none&&t.tuning?.length),r2=(/** @type {number} */ v)=>Math.round(v*100)/100;
   return {startSec:part.startSec,endSec:part.endSec,fromSec:a,toSec:b,analyzedAt:Date.now(),ok,note:ok?null:(t?.none?'no pitch grid fits clearly':res?.tonalNote||'no stable pitches'),
@@ -212,8 +200,7 @@ function __xenParseBarsNumber(v){const t=String(v??'').trim().replace(',','.'),f
  */
 function __xenTonalAgreement(key,tonal){return __XenTs_songStructure.tonalAgreement(key,tonal)}
 /** @param {import('../ts/wave/songParts').PitchLines | null} t */
-function __xenTonalText(t){if(!t)return '';if(!t.ok)return 'pitch lines: '+(t.note||'not determined');const pct=(/** @type {number | undefined} */ v)=>Math.round((v||0)*100)+' %';
- return 'pitch lines: '+(t.root.hz>=100?t.root.hz.toFixed(1):t.root.hz.toFixed(2))+' Hz '+(t.root.approx?'≈ ':'= ')+t.root.name+' · '+(t.scale?.name||'no single scale')+' · '+t.tuning.label+' ('+pct(t.scale?.confidence??t.root.confidence)+')'}
+function __xenTonalText(t){return __XenTs_songPartsAndColorMath.formatTonalAnalysisSummary(t)}
 /* TAKT-SNAP-06: single source of truth for purple loop-mask snapping:
    - Bar     = ALWAYS what the Taktometer currently displays as 1 Bar (d0 / bars, or beatsPerBar * 60 / bpm from a caret),
                snapped onto the Taktometer's own bar lines (s0 + m * barSec). Never overridden by the static song-parts bar grid.
@@ -423,13 +410,13 @@ function __xenSnapMaskCancel(drag,ctx){
  if(Object.keys(patch).length)ctx?.onMetaPatch?.(patch);
 }
 /* SONG-PART-COLOR-RACK-01: Pinktrack HSV palette rack (2D saturation/value + 360° rainbow hue) + Pipette (EyeDropper) */
-function __xenPartClamp01(/** @type {number} */ v){return Math.max(0,Math.min(1,v))}
+function __xenPartClamp01(/** @type {number} */ v){return __XenTs_songPartsAndColorMath.clampUnit(v)}
 /**
  * @typedef {{ h: number, s: number, v: number }} PartHsv hue 0…360, the others 0…1
  * @param {PartHsv} colour
  */
-function __xenPartHsvToHex({h,s,v}){const H=((h%360)+360)%360,c=v*s,x=c*(1-Math.abs((H/60)%2-1)),m=v-c;let r=0,g=0,b=0;H<60?[r,g,b]=[c,x,0]:H<120?[r,g,b]=[x,c,0]:H<180?[r,g,b]=[0,c,x]:H<240?[r,g,b]=[0,x,c]:H<300?[r,g,b]=[x,0,c]:[r,g,b]=[c,0,x];const f=(/** @type {number} */ n)=>Math.round((n+m)*255).toString(16).padStart(2,'0');return '#'+f(r)+f(g)+f(b)}
-function __xenPartHexToHsv(/** @type {string} */ hex){const m=/^#?([0-9a-f]{6})$/i.exec(String(hex||'').trim());if(!m)return {h:198,s:.8,v:.9};const n=m[1],r=parseInt(n.slice(0,2),16)/255,g=parseInt(n.slice(2,4),16)/255,b=parseInt(n.slice(4,6),16)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;if(d>1e-4){h=mx===r?60*(((g-b)/d)%6):mx===g?60*((b-r)/d+2):60*((r-g)/d+4);if(h<0)h+=360}return {h,s:mx<=0?0:d/mx,v:mx}}
+function __xenPartHsvToHex(colour){return __XenTs_songPartsAndColorMath.hsvToHexColor(colour)}
+function __xenPartHexToHsv(/** @type {string} */ hex){return __XenTs_songPartsAndColorMath.hexColorToHsv(hex)}
 /** @param {{ color: string, label: string, onChange?: (hex: string) => void }} props */
 function __XenSongPartColorRack({color,label,onChange}){
  const h=P.createElement,safeHex=/^#[0-9a-f]{6}$/i.test(String(color||''))?String(color).toLowerCase():'#38bdf8';

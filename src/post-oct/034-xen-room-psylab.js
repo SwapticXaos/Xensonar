@@ -46,7 +46,7 @@ const PARAMS=[
  [53,'echoDamp','Echo damping',0,1,0,'lin','','spiral'],[54,'spaceMix','Space cloud',0,1,0,'lin','','space'],
  [55,'macroCut','Pad Y → Cut/Vowel',-1,1,0,'cube','','out']];
 const NPAR=56,BY_KEY=Object.fromEntries(PARAMS.map(p=>[p[1],p]));
-const RANGES=(()=>{const lo=new Array(NPAR).fill(0),hi=new Array(NPAR).fill(1),def=new Array(NPAR).fill(0);for(const p of PARAMS){lo[p[0]]=p[3];hi[p[0]]=p[4];def[p[0]]=p[5]}return{lo,hi,def}})();
+const PM=__XenTs_psylabPatchAndParamMath,RANGES=PM.buildPsyParamRanges(PARAMS,NPAR);
 const GROUPS=[['hydra','HYDRA','Three operators in a feedback ring: A is heard, B bends A, C bends B, A bends C.'],
  ['organic','ORGANIC · WAVE & BREATH','Harmonic warmth, sub-octave, ring modulation and shaped breath / percussive attack noise.'],
  ['escher','ESCHER','Endless staircase: a stack of partials that rises or falls forever. The stack interval is free (2 = octaves, 3 = tritaves …).'],
@@ -57,19 +57,18 @@ const GROUPS=[['hydra','HYDRA','Three operators in a feedback ring: A is heard, 
  ['spiral','SPIRAL','Frequency shifter and a damped echo whose repeats spiral in pitch.'],
  ['crystal','CRYSTAL','Resonators tuned to the Main Room grid ring along with the sound.'],
  ['chaos','CHAOS','A Lorenz attractor moves the sound. It never repeats.'],['out','OUT','']];
-function toUnit(p,v){const[, , ,lo,hi, ,curve]=p;v=clamp(v,lo,hi);if(curve==='exp')return Math.log(v/lo)/Math.log(hi/lo);if(curve==='cube'){const m=Math.max(Math.abs(lo),Math.abs(hi));return .5+.5*Math.cbrt(v/m)}return(v-lo)/(hi-lo)}
-function fromUnit(p,t){const[, , ,lo,hi, ,curve]=p;t=clamp(t,0,1);if(curve==='exp')return lo*Math.pow(hi/lo,t);if(curve==='cube'){const m=Math.max(Math.abs(lo),Math.abs(hi)),x=2*t-1;return clamp(m*x*x*x,lo,hi)}return lo+(hi-lo)*t}
-function fmt(p,v){const unit=p[7],a=Math.abs(v);const n=a>=1000?v.toFixed(0):a>=100?v.toFixed(1):a>=10?v.toFixed(2):v.toFixed(3);return unit?n+' '+unit:n}
+function toUnit(p,v){return PM.psyParamToUnit(p,v)}
+function fromUnit(p,t){return PM.psyParamFromUnit(p,t)}
+function fmt(p,v){return PM.formatPsyParamValue(p,v)}
 function defaultParams(){return RANGES.def.slice()}
-function sanitizeParams(a){const out=defaultParams();if(Array.isArray(a))for(const p of PARAMS){const v=Number(a[p[0]]);if(Number.isFinite(v))out[p[0]]=clamp(v,p[3],p[4])}out[37]=0;return out}
+function sanitizeParams(a){return PM.sanitizePsyParams(PARAMS,RANGES.def,a)}
 
 /* Pitch comes from the Main Room grid (ROOM5-02): the Live Room owns tuning, mode, base Hz, muted steps and offsets; this room reads and
    edits them through __NodalBallGrid, draws them with the Live Room's own grid layer and plays the Live Room's keys. There is no second scale here. */
 const liveGridParams=()=>{const p=__NodalBallGrid.params();return p?__xenLiveGridParams(p):null};
 function gridNotes(p){return uw(p.gridBase,p.gridTuning,p.manualGridMutedSteps??[],p.manualGridStepOffsets??[])}
 /* up to eight resonator frequencies, spread over the audible grid degrees (the grid lists them from high to low) */
-function gridResonators(p,oct){const notes=p?gridNotes(p):[];if(!notes.length)return[220];const out=[],step=Math.max(1,Math.floor(notes.length/8));
- for(let i=notes.length-1;i>=0&&out.length<8;i-=step)out.push(notes[i]*Math.pow(2,oct));return out}
+function gridResonators(p,oct){return PM.pickPsyGridResonators(p?gridNotes(p):[],oct)}
 /*PSY-WORKLET-BEGIN*/
 function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
  /* Rules of this processor: no allocation, no closures and no function calls with number arguments inside process()
@@ -483,32 +482,14 @@ function fxBus(/** @type {BaseAudioContext} */ ctx,{params,res,dest}){const inpu
   dispose(){dead=true;try{input.disconnect()}catch{}try{node?.port.postMessage({t:'dispose'});node?.disconnect()}catch{}}}}
 /* ---------- patches ---------- */
 /* A patch is a sound (the 56 numbers), not a tuning. `grid` is only a suggestion shown next to the patch. */
-const patch=(name,grid,over)=>{const params=defaultParams();for(const k in over)params[BY_KEY[k][0]]=over[k];return{id:'factory:'+name,name,grid,params}};
-const FACTORY=[
- patch('Liquid Bell','ji',{ratioB:3.5,ratioC:7.07,fmAB:2.2,fmBC:.7,fmCA:.1,opMix:.05,fold:.05,attack:.004,release:2.6,delayTime:.33,delayFb:.5,delayMix:.32,loopShift:.4,detune:6,cPan:.35}),
- patch('Escher Staircase','12edo',{shepMix:1,shepRate:.12,shepInterval:2,ratioB:1.5,ratioC:2,fmAB:.5,fmBC:.3,fmCA:.2,fold:.1,attack:.4,release:3,delayTime:.5,delayFb:.4,delayMix:.25,cutoff:6000,detune:12}),
- patch('Barber Spiral','12edo',{ratioB:1,ratioC:2,fmAB:.6,fmBC:.2,fmCA:0,fold:.12,attack:.01,release:.9,delayTime:.27,delayFb:.86,delayMix:.5,loopShift:7,spread:.8,cutoff:5200,reso:.2}),
- patch('Chaos Insect','22edo',{ratioB:2.76,ratioC:.51,fmAB:4.5,fmBC:3.2,fmCA:2.4,selfFb:.6,fold:.35,crush:.25,attack:.003,release:.35,chaosRate:6,cFm:.8,cPan:.9,cFold:.5,delayTime:.11,delayFb:.6,delayMix:.25,loopShift:-14}),
- patch('Crystal Cave','ji',{ratioB:2,ratioC:5,fmAB:.9,fmBC:.4,fold:.05,attack:.002,release:.25,resMix:.6,resQ:320,delayTime:.62,delayFb:.55,delayMix:.35,loopShift:.25,cutoff:9000}),
- patch('Deep Fold Drone','ji',{ratioB:.5,ratioC:1.5,fmAB:.8,fmBC:.5,fmCA:.4,fold:.7,opMix:.25,attack:1.6,release:6,cutoff:1400,reso:.35,chaosRate:.12,cFold:.7,cCut:.6,cPan:.5,delayTime:.9,delayFb:.6,delayMix:.3,loopShift:-.3,detune:18,drive:.4}),
- patch('Tritave Ghost','bp',{shepMix:.8,shepRate:-.07,shepInterval:3,ratioB:3,ratioC:1.6667,fmAB:1.1,fmBC:.6,fmCA:.5,fold:.2,attack:.25,release:4,shiftHz:5,shiftMix:.35,delayTime:.74,delayFb:.7,delayMix:.4,loopShift:2.2,cShift:.4,chaosRate:.25}),
- patch('Alien Choir','ji',{ratioB:1.005,ratioC:2.99,fmAB:1.6,fmBC:.9,fmCA:.7,opMix:.4,fold:.25,morph:.45,cutoff:1800,reso:.55,shiftHz:11,shiftMix:.5,detune:28,attack:.3,release:2.2,cCut:.5,cShift:.6,chaosRate:.8,delayTime:.42,delayFb:.5,delayMix:.3,loopShift:-3}),
- patch('Velvet Choir','ji',{ratioB:1.004,ratioC:2,fmAB:.35,fmBC:.15,fmCA:.05,opMix:.12,detune:22,waveMorph:.48,subMix:.28,formantMix:.78,vowel:.42,cutoff:4800,keyTrack:.4,attack:.55,release:3.4,chaosRate:.22,cCut:.35,cPan:.45,delayTime:.48,delayFb:.52,delayMix:.28,echoDamp:.55,spaceMix:.6,macroCut:.65}),
- patch('Glass Kalimba','ji',{ratioB:2.756,ratioC:5.4,fmAB:2.1,fmBC:.6,fmCA:.05,opMix:.08,detune:4,ringMix:.24,noiseMix:.32,noiseTone:.72,noiseBurst:.95,sustain:0,modDecay:.42,envFm:.74,envCut:.45,cutoff:2600,keyTrack:.5,attack:.002,release:1.2,resMix:.44,resQ:180,delayTime:.31,delayFb:.42,delayMix:.28,echoDamp:.42,spaceMix:.36}),
- patch('Analog Brass Pad','12edo',{ratioB:1,ratioC:2,fmAB:.25,fmBC:.1,fmCA:0,opMix:.08,detune:18,waveMorph:.86,subMix:.44,sustain:.76,modDecay:.85,envCut:.58,cutoff:880,reso:.22,keyTrack:.55,fold:.08,attack:.12,release:2.4,chaosRate:.18,cCut:.2,cPan:.35,delayTime:.44,delayFb:.4,delayMix:.22,echoDamp:.52,spaceMix:.46,drive:.18,macroCut:.55}),
- patch('Breath Flute','ji',{ratioB:2,ratioC:3,fmAB:.3,fmBC:.1,fmCA:0,opMix:.05,detune:5,waveMorph:.18,noiseMix:.34,noiseTone:.28,noiseBurst:.16,formantMix:.38,vowel:.22,cutoff:3200,reso:.14,keyTrack:.65,attack:.09,release:1.4,chaosRate:.35,cPan:.3,delayTime:.38,delayFb:.44,delayMix:.26,echoDamp:.52,spaceMix:.48,macroCut:.45}),
- patch('Acid Zap Pluck','12edo',{ratioB:1,ratioC:2,fmAB:1.1,fmBC:.4,fmCA:.1,opMix:.12,detune:6,waveMorph:.74,subMix:.32,sustain:.14,modDecay:.24,envFm:.52,envCut:.78,envPitch:7,cutoff:420,reso:.62,keyTrack:.5,fold:.24,attack:.002,release:.45,delayTime:.24,delayFb:.52,delayMix:.34,echoDamp:.46,spaceMix:.22,drive:.26,macroCut:.5}),
- patch('Nebula Cloud','bp',{shepMix:.45,shepRate:.06,shepInterval:3,ratioB:1.5,ratioC:3,fmAB:.55,fmBC:.3,fmCA:.15,opMix:.18,detune:24,waveMorph:.35,subMix:.36,formantMix:.44,vowel:.64,cutoff:3600,reso:.18,attack:1.1,release:4.5,chaosRate:.16,cCut:.32,cPan:.6,delayTime:.68,delayFb:.7,delayMix:.42,loopShift:1.8,echoDamp:.64,spaceMix:.82,macroCut:.55})];
+const FACTORY=PM.buildPsyFactoryPatches(BY_KEY,RANGES.def);
 /* `scale` / `root` of patches saved by the first version of this room are kept untouched (never deleted), but no longer used. */
-function sanitizePatch(p,fallbackName){const out={id:typeof p?.id==='string'?p.id:'user:'+uid(),name:String(p?.name||fallbackName||'Patch').slice(0,60),params:sanitizeParams(p?.params)};
- if(typeof p?.grid==='string')out.grid=p.grid.slice(0,80);if(typeof p?.scale==='string')out.scale=p.scale.slice(0,2000);const root=Number(p?.root);if(root>=8&&root<=8000)out.root=root;return out}
+function sanitizePatch(p,fallbackName){return PM.sanitizePsyPatch(PARAMS,RANGES.def,p,uid,fallbackName)}
 const GROUP_IDS=new Set(GROUPS.map(g=>g[0]));
-function sanitizeCollapsed(c){const out={};if(c&&typeof c==='object')for(const k of Object.keys(c))if(GROUP_IDS.has(k)&&c[k]===true)out[k]=true;return out}
-const METRO_DEFAULT={bpm:108,beats:4,vol:.5};
-function sanitizeMetro(m){return{bpm:clamp(Number(m?.bpm)||METRO_DEFAULT.bpm,20,400),beats:clamp(Number(m?.beats)||METRO_DEFAULT.beats,.5,64),vol:clamp(Number.isFinite(Number(m?.vol))?Number(m.vol):METRO_DEFAULT.vol,0,1)}}
-function loadStore(){try{const raw=localStorage.getItem(STORE_KEY);if(!raw)return null;const data=JSON.parse(raw);if(data?.format!==FORMAT)return null;
-  return{working:sanitizePatch(data.working,'Working patch'),user:Array.isArray(data.user)?data.user.slice(0,500).map(p=>sanitizePatch(p)):[],hold:data.hold===true,snap:data.snap!==false,bounceSec:clamp(Number(data.bounceSec)||8,.5,120),
-   orient:data.orient==='piano'?'piano':'live',flip:data.flip===true,mirror:data.mirror===true,large:data.large===true,log:data.log===true,edges:data.edges!==false,oct:clamp(Math.round(Number(data.oct)||0),-3,4),metro:sanitizeMetro(data.metro),collapsed:sanitizeCollapsed(data.collapsed)}}catch{return null}}
+function sanitizeCollapsed(c){return PM.sanitizePsyCollapsedGroups(GROUP_IDS,c)}
+const METRO_DEFAULT=PM.PSY_METRO_DEFAULT;
+function sanitizeMetro(m){return PM.sanitizePsyMetronome(m)}
+function loadStore(){try{const raw=localStorage.getItem(STORE_KEY);if(!raw)return null;return PM.parsePsyStoreRecord(JSON.parse(raw),FORMAT,PARAMS,RANGES.def,GROUP_IDS,uid)}catch{return null}}
 function saveStore(state){if(globalThis.__XenPsyLabContracts&&globalThis.__XenTs_units)globalThis.__XenTs_units.recordBoundaryShadow('psylab.store.save',globalThis.__XenPsyLabContracts.validatePsyPatch(state?.working));try{localStorage.setItem(STORE_KEY,JSON.stringify({format:FORMAT,version:VERSION,working:state.working,user:state.user,hold:state.hold,snap:state.snap,bounceSec:state.bounceSec,orient:state.orient,flip:state.flip,mirror:state.mirror,large:state.large,log:state.log,edges:state.edges,oct:state.oct,metro:state.metro,collapsed:sanitizeCollapsed(state.collapsed),updatedAt:Date.now()}));return true}catch{return false}}
 
 /* ---------- ROOM5-08: host for the Live Room ----------
@@ -606,7 +587,7 @@ class Metronome{
   }
  }
  setVolume(v){this.vol=v;if(this.out&&this.ctx)this.out.gain.setTargetAtTime(v,this.ctx.currentTime,.01)}
- accent(k){const b=this.beats;return k===0||Math.floor(k/b+1e-9)!==Math.floor((k-1)/b+1e-9)}
+ accent(k){return PM.isPsyMetronomeAccent(k,this.beats)}
  tick(){if(!this.running||!this.ctx)return;const ctx=this.ctx,spb=60/this.bpm,id=this.runId,audibleNow=globalThis.__XenVisualClock?.audibleNow?.(ctx)??ctx.currentTime;
   while(this.next<ctx.currentTime+.12){const t=this.next,hi=this.accent(this.k);this.click(t,hi);if(this.onBeat){const wait=Math.max(0,(t-audibleNow)*1000);const cb=this.onBeat;setTimeout(()=>{if(this.running&&this.runId===id&&this.onBeat===cb)cb(hi)},wait)}this.k++;this.next+=spb}
   this.timer=setTimeout(()=>{if(this.runId===id)this.tick()},25)}

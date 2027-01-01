@@ -1149,6 +1149,7 @@ const __XenEQ = (() => {
       // A Worker cannot interrupt a synchronous native Biquad calculation, but
       // can yield between small, bounded filter-optimizer stages. The delay is
       // intentional: give audio/transport scheduling a chance to win CPU time.
+      /* @xen-minify-worklet */
       `let work=null;
    const SLICE_MS=2,REST_MS=12;
    function step(){

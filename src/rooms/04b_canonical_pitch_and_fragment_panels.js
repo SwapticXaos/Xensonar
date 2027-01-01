@@ -1,26 +1,20 @@
+const __CP = __XenTs_canonicalCanvasAndPitchMath;
+const {
+  hsvToHex: B7e,
+  hexToHsv: Rz,
+  formatCarrierMachineName: V$,
+  normalizeAudioPaintPrefix: W$,
+  normalizeRawMelodicImport: q7e,
+  formatExactHzText: __mlExactHzText,
+  sampleNoteEnvelopeAmplitude: nUe,
+  pushBoundedHistory: AA,
+  resolveActiveUndoDomain: Tz
+} = __CP;
 function eF(/** @type {Xen.LoopComposer} */ e, t) {
-  const n = wa(e, t),
-    r = e.pitchLines?.[n],
-    a = e.pitchSteps[n] ?? e.pitchSteps[0],
-    o = Math.max(30, Math.min(1200, Number.isFinite(e.baseHz) ? e.baseHz : 220)),
-    i = r?.hz ?? o * (a?.ratio ?? 1),
-    s = (r?.offsetCents ?? a?.offsetCents ?? 0) / 1200,
-    l = e.repetitionModel === "tritave" ? 3 : 2,
-    c = om();
-  return Math.max(1, i * Math.pow(l, c) * Math.pow(2, s));
+  return __CP.computeComposerNoteEffectiveHz(e, wa(e, t), om());
 }
 function F7e(/** @type {Xen.LoopComposer} */ e, t) {
-  if (!fs(t)) return null;
-  const n = eF(e, t),
-    r = t.materialPitchMode === "source-fixed",
-    a = r ? n : Number.isFinite(t.anchorHz) ? Math.max(1, Number(t.anchorHz)) : n,
-    o = n / Math.max(1, a),
-    i = r ? Number.POSITIVE_INFINITY : Math.abs(1200 * Math.log2(Math.max(1e-6, o)));
-  return {
-    effectiveHz: n,
-    sourceFixed: r,
-    rawAnchorPosition: !r && t.pendingPitchAnchor !== !0 && i <= 6
-  };
+  return __CP.resolveMaterialNotePitchStatus(e, t, wa(e, t), om(), fs(t));
 }
 function T7e(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {
   transportProps: __mlTransportProps,
@@ -489,53 +483,7 @@ function L7e({
 function SA(e) {
   return Math.max(0, Math.min(1, e));
 }
-function B7e({ h: e, s: t, v: n }) {
-  const r = ((e % 360) + 360) % 360,
-    a = n * t,
-    o = a * (1 - Math.abs(((r / 60) % 2) - 1)),
-    i = n - a;
-  let s = 0,
-    l = 0,
-    c = 0;
-  r < 60
-    ? ([s, l, c] = [a, o, 0])
-    : r < 120
-      ? ([s, l, c] = [o, a, 0])
-      : r < 180
-        ? ([s, l, c] = [0, a, o])
-        : r < 240
-          ? ([s, l, c] = [0, o, a])
-          : r < 300
-            ? ([s, l, c] = [o, 0, a])
-            : ([s, l, c] = [a, 0, o]);
-  const d = (p) =>
-    Math.round((p + i) * 255)
-      .toString(16)
-      .padStart(2, "0");
-  return `#${d(s)}${d(l)}${d(c)}`;
-}
-function Rz(e) {
-  const t = /^#?([0-9a-f]{6})$/i.exec(e.trim());
-  if (!t) return { h: 188, s: 0.85, v: 0.88 };
-  const n = t[1],
-    r = parseInt(n.slice(0, 2), 16) / 255,
-    a = parseInt(n.slice(2, 4), 16) / 255,
-    o = parseInt(n.slice(4, 6), 16) / 255,
-    i = Math.max(r, a, o),
-    s = Math.min(r, a, o),
-    l = i - s;
-  let c = 0;
-  return (
-    l > 1e-4 &&
-      (i === r
-        ? (c = 60 * (((a - o) / l) % 6))
-        : i === a
-          ? (c = 60 * ((o - r) / l + 2))
-          : (c = 60 * ((r - a) / l + 4))),
-    c < 0 && (c += 360),
-    { h: c, s: i <= 0 ? 0 : l / i, v: i }
-  );
-}
+
 function D7e(e) {
   const {
       open: t,
@@ -702,50 +650,8 @@ function N7e(e, t) {
     ? (e.find((n) => n.id === t) ?? (t.startsWith("carrier-integral-") ? null : tw(e)))
     : tw(e);
 }
-function V$(e) {
-  switch (e) {
-    case "raw-darkpsy-oscillator":
-      return "Pure Dieter";
-    case "branch-a-line-traffic":
-      return "Antonia";
-    case "branch-b573-synth-window":
-      return "Bert";
-    case "branch-c-interval-body":
-      return "Cecilia";
-    default:
-      return e;
-  }
-}
-function Cz(e) {
-  const t = typeof e == "string" ? e : "";
-  return O7e.has(t) ? t : null;
-}
-function W$(e) {
-  return (
-    String(e || "")
-      .split("·")[0]
-      ?.trim()
-      .toLowerCase() ?? ""
-  );
-}
-function q$(e, t) {
-  const n = e.audioPaintRepairDetail ?? e.audioPaintDetail ?? null,
-    r = n?.carrierProjectId ? t.find((s) => s.id === n.carrierProjectId) : null,
-    a = W$(n?.materialName ?? e.name),
-    o =
-      r ??
-      t
-        .slice()
-        .sort((s, l) => l.name.length - s.name.length)
-        .find((s) => {
-          const l = s.name.trim().toLowerCase();
-          return l.length > 0 && (a === l || a.startsWith(l));
-        }) ??
-      null;
-  if (!o) return null;
-  const i = Cz(n?.machineId) ?? Cz(o.carrierIntegral?.machineId);
-  return { project: o, machineId: i, detail: n };
-}
+function Cz(e) { const t = typeof e == "string" ? e : ""; return O7e.has(t) ? t : null; }
+function q$(e, t) { return __CP.matchAudioPaintProject(e, t, O7e); }
 async function _7e(e) {
   const t = q$(e.entry, e.projects);
   if (!t)
@@ -1097,16 +1003,7 @@ function W7e(e) {
     e.showMaterialImportMenu
   ]);
 }
-function q7e(e) {
-  const t = e?.entryId?.trim();
-  if (!t) return null;
-  const n = Number(e?.anchorHz);
-  return {
-    entryId: t,
-    anchorHz: Number.isFinite(n) && n > 0 ? n : 55,
-    source: e?.source ?? "spectral-forge-raw-audio"
-  };
-}
+
 function Q7e(e) {
   const [t, n] = P.useState(null),
     r = P.useRef(null);
@@ -1601,19 +1498,7 @@ function U$(/** @type {Xen.LoopComposer} */ e, t) {
   return Math.max(0, Math.min(n, t));
 }
 function Ed(/** @type {Xen.LoopComposer} */ e, t, n) {
-  const r = Xa(e),
-    a = Li(e),
-    i = ni({ ...e, segmentCount: e.timeGuideMarkers.length || e.beatsPerBar })
-      .filter((c) => !c.muted)
-      .map((c) => ({ unit: c.beat * a, kind: c.kind }));
-  let s = t,
-    l = 1 / 0;
-  for (const c of i) {
-    const d = c.kind === "bar" ? 14 / Math.max(1, n) : 10 / Math.max(1, n),
-      p = Math.abs(t - c.unit);
-    p <= d && p < l && ((s = c.unit), (l = p));
-  }
-  return Math.max(0, Math.min(r, s));
+  return __CP.snapUnitToGuideMarkers(t, Xa(e), Li(e), n, ni({ ...e, segmentCount: e.timeGuideMarkers.length || e.beatsPerBar }));
 }
 function gQe(/** @type {Xen.LoopComposer} */ e, t, n) {
   return U$(e, Ed(e, t, n));
@@ -1724,6 +1609,4 @@ function wx(e, t, n, r, a = {}) {
     geometry: o
   };
 }
-function __mlExactHzText(hz) {
-  return Number.isFinite(hz) && hz > 0 ? String(Number(hz.toPrecision(13))) : "";
-}
+

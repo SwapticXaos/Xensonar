@@ -323,13 +323,14 @@ test('BDAR-D2c live runtime Shadow Validation executes real JS boundaries across
   // 3) PsyLab: execute real saveStore() across ALL 14 real FACTORY patches against psylabContracts.ts
   {
     const psyContractsCode = compileOne(path.join(ROOT, 'src/ts/psylab/psylabContracts.ts'));
+    const psyPatchMathCode = compileOne(path.join(ROOT, 'src/ts/psylab/psylabPatchAndParamMath.ts'));
     const psySrc = fs.readFileSync(path.join(ROOT, 'src/post-oct/034-xen-room-psylab.js'), 'utf8');
     const paramsSlice = psySrc.slice(
       psySrc.indexOf('const clamp='),
       psySrc.indexOf('/* Pitch comes from the Main Room grid')
     );
     const factorySlice = psySrc.slice(
-      psySrc.indexOf('const patch=(name,grid,over)=>'),
+      psySrc.indexOf('const FACTORY='),
       psySrc.indexOf('\n/* ---------- ROOM5-08')
     );
     const stored = new Map();
@@ -357,6 +358,8 @@ test('BDAR-D2c live runtime Shadow Validation executes real JS boundaries across
       unitsCode +
         '\n' +
         psyContractsCode +
+        '\n' +
+        psyPatchMathCode +
         '\n' +
         paramsSlice +
         '\n' +

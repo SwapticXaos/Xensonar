@@ -147,15 +147,16 @@ function XmtProjects({name,rev,actions}){
 }
 /* ---------- material library (read-only consumer) ---------- */
 function materials(){try{return (bs().entries||[]).filter(e=>e&&e.id)}catch{return []}}
-function matBeats(entry){const bars=num(entry?.bars,1),bpb=num(entry?.beatsPerBar,4);return Math.max(1/16,(bars>0?bars:1)*(bpb>0?bpb:4))}
+const _MTM=()=>__XenTs_multitrackDspMath;
+function matBeats(entry){return _MTM().computeMaterialBeats(entry)}
 /* Two conversions per clip: 'tempo' = bars x beats of the material (as the Live Room does);
    'natural' = real audio length at the project tempo, original speed (takes, free material). */
-function naturalSec(entry){const a=num(entry?.loopStartSec,0),b=num(entry?.loopEndSec,num(entry?.durationSec,0));return Math.max(.01,b-a>0?b-a:num(entry?.durationSec,1))}
-function baseCycleBeats(entry,clip,bpm){if(clip?.fit==='natural')return Math.max(1/64,naturalSec(entry)*bpm/60);if(clip?.fit==='bpm'&&clip.sourceBpm>0)return Math.max(1/64,naturalSec(entry)*clip.sourceBpm/60);return matBeats(entry)}
-function cycleBeats(entry,clip,bpm){return Math.max(1/64,baseCycleBeats(entry,clip,bpm)*(clip?.stretch>0?clip.stretch:1))}
+function naturalSec(entry){return _MTM().computeNaturalDurationSec(entry)}
+function baseCycleBeats(entry,clip,bpm){return _MTM().computeBaseCycleBeats(entry,clip,bpm)}
+function cycleBeats(entry,clip,bpm){return _MTM().computeCycleBeats(entry,clip,bpm)}
 /** Length in beats: set by hand, otherwise the repeats of its material.
  * @returns {number} */
-function clipLen(/** @type {Xen.MultitrackClip} */ c,lib,bpm){return /** @type {number} */ (c.lenBeats)>0?/** @type {number} */ (c.lenBeats):cycleBeats(lib.get(c.materialId),c,bpm)*(c.repeats||1)}
+function clipLen(/** @type {Xen.MultitrackClip} */ c,lib,bpm){return _MTM().computeClipLengthBeats(c,lib.get(c.materialId),bpm)}
 /* ROOM4-05: 'Original speed' clips keep their REAL length and in-point when the project tempo changes. Their stored length/in-point are in
    beats at the old tempo; without this a 4 s clip of 8 beats at 120 BPM became 8 s (looped twice) at 60 BPM. Other fits are beat-bound by design. */
 /* MT-TEMPO: the tempo box used to commit on EVERY keystroke (typing 120 passed through 20 and re-timed every clip each time). The field keeps a draft and commits once (Enter / leaving the field /
@@ -170,13 +171,11 @@ function XmtTempo({value,onCommit}){
   u.jsx(globalThis.__XenDigitInput,{value:draft!==null?num(draft,value):value,min:20,max:400,digits:3,decimals:1,commitOnBlurOrEnter:!0,'aria-label':'Tempo BPM','data-xmt-tempo-digits':'true',style:{height:24,padding:'0 5px'},
    onChange:v=>{setDraft(null);const n=clamp(v,20,400);if(Math.abs(n-value)>1e-6)onCommit(Math.round(n*100)/100)}}),'BPM']});
 }
-function retempo(/** @type {Xen.MultitrackProject} */ project,bpm){const f=project.bpm/bpm;if(!(f>0)||f===1)return {...project,bpm};const r=v=>Math.round(v*1e9)/1e9;
- return {...project,bpm,tracks:project.tracks.map(t=>t.clips.some(c=>c.fit==='natural')?{...t,clips:t.clips.map((/** @type {Xen.MultitrackClip} */ c)=>c.fit!=='natural'?c:{...c,...(/** @type {number} */ (c.lenBeats)>0?{lenBeats:Math.max(1/64,r(/** @type {number} */ (c.lenBeats)/f))}:{}),inBeat:r(c.inBeat/f)})}:t)}}
+function retempo(/** @type {Xen.MultitrackProject} */ project,bpm){return _MTM().retempoMultitrackProject(project,bpm)}
 /* ---------- decoded audio: once per material, context-independent ---------- */
 const audio=new Map();// materialId -> {status,buffer,peaks,error,size}
 const audioListeners=new Set();const audioNotify=()=>{for(const f of audioListeners)f()};
-function computePeaks(/** @type {AudioBuffer} */ buffer){const frames=buffer.length,bins=Math.max(64,Math.min(8192,Math.floor(frames/128))),out=new Float32Array(bins);
- for(let ch=0;ch<Math.min(2,buffer.numberOfChannels);ch++){const d=buffer.getChannelData(ch);for(let b=0;b<bins;b++){const a=Math.floor(b*frames/bins),z=Math.floor((b+1)*frames/bins);let m=out[b];for(let i=a;i<z;i+=2){const v=d[i]<0?-d[i]:d[i];if(v>m)m=v}out[b]=m}}return out}
+function computePeaks(/** @type {AudioBuffer} */ buffer){const chs=[];for(let ch=0;ch<Math.min(2,buffer.numberOfChannels);ch++)chs.push(buffer.getChannelData(ch));return _MTM().computeStereoPeaks(chs,buffer.length)}
 function requestAudio(entry){if(!entry)return null;const size=entry.blob?.size??-1;let r=audio.get(entry.id);if(r&&(r.status!=='error'||r.size===size)&&(r.size===size||size<0))return r;
  r={status:'loading',buffer:null,peaks:null,error:'',size};audio.set(entry.id,r);
  r.promise=(async()=>{try{
@@ -191,11 +190,10 @@ function requestAudio(entry){if(!entry)return null;const size=entry.blob?.size??
    r.peaks=computePeaks(r.buffer);r.status='ready';
   }catch(e){r.status='error';r.error=String(e?.message||e).slice(0,160)}finally{audioNotify()}})();return r}
 /* ROOM4-05: one quiet line of facts about the clip's source audio, e.g. "Stereo · 48 kHz · 00:12.8". */
-function sourceInfo(/** @type {AudioBuffer} */ b){if(!b)return 'decoding source …';const s=b.duration,m=Math.floor(s/60),r=(s-m*60).toFixed(1).padStart(4,'0'),ch=b.numberOfChannels;
- const hz=b.sampleRate/1000;return (ch===1?'Mono':ch===2?'Stereo':ch+' channels')+' · '+(Number.isInteger(hz)?hz:hz.toFixed(1).replace('.',','))+' kHz · '+String(m).padStart(2,'0')+':'+r}
+function sourceInfo(/** @type {AudioBuffer} */ b){return b?_MTM().formatAudioSourceInfo(b.duration,b.sampleRate,b.numberOfChannels):'decoding source …'}
 /* ROOM4-05: decoded PCM is only needed while Room IV is open (cold-room contract); finished buffers are dropped on leaving, in-flight decodes are left alone. */
 function releaseDecoded(){for(const [id,r] of [...audio])if(r.status!=='loading')audio.delete(id);for(const [k,v] of [...variants])if(v.status!=='loading')variants.delete(k);for(const [k,v] of [...synthVars])if(v.status!=='loading')synthVars.delete(k)}
-function regionOf(entry,/** @type {AudioBuffer} */ buffer){const d=buffer.duration,a=clamp(num(entry?.loopStartSec,0),0,Math.max(0,d-.01)),b=clamp(num(entry?.loopEndSec,d),a+.01,d);return {a,b,len:b-a}}
+function regionOf(entry,/** @type {AudioBuffer} */ buffer){return _MTM().computeAudioRegion(entry,buffer.duration)}
 /* One voice: a portion [pa,pb) of a clip, in beats, starting at audio time tA. Shared by live play and mixdown. */
 /* ---------- ROOM4-07 · warp: stretch / compress, granular (pitch-keeping) fit and granular pitch ----------
    Nothing is stored: a variant is PCM derived from the untouched source and kept in RAM only (cold, rendered in the
@@ -206,24 +204,9 @@ function regionOf(entry,/** @type {AudioBuffer} */ buffer){const d=buffer.durati
    source by 1/R (plain resampling, pitch drops by R), then shift by pitch/R, play at rate 1 (full bandwidth). */
 const variants=new Map();// key -> {status,buffer,error,promise,last}
 const variantListeners=new Set();
-function trimAudioCache(map,maxCount,maxBytes,keepRow){
- const rowBytes=v=>(v?.buffer?.length??0)*(v?.buffer?.numberOfChannels??1)*4;
- let bytes=0;for(const v of map.values())bytes+=rowBytes(v);
- if(map.size<=maxCount&&bytes<=maxBytes)return;
- const old=[...map].filter(([,v])=>v.status!=='loading'&&v!==keepRow).sort((x,y)=>x[1].last-y[1].last);
- for(const [k,v] of old){if(map.size<=maxCount&&bytes<=maxBytes)break;map.delete(k);bytes-=rowBytes(v)}
-}
-const pitchCentsOf=(/** @type {Xen.MultitrackClip} */ c,/** @type {Xen.MultitrackTrack | null} */ t)=>num(c?.pitch,0)+num(t?.pitch,0);
-function variantPlan(/** @type {Xen.MultitrackClip} */ c,/** @type {Xen.MultitrackTrack | null} */ t,entry,/** @type {AudioBuffer} */ buffer,bpm){
- const cents=pitchCentsOf(c,t),grain=c.warp==='grain',rev=!!c.reverse;if(!grain&&Math.abs(cents)<.5&&!rev)return null;if(!entry||!buffer)return null;
- const r=regionOf(entry,buffer),spb=60/bpm,R=clamp(r.len/(cycleBeats(entry,c,bpm)*spb),.0625,16),p=Math.pow(2,cents/1200);
- const shift=grain?p/R:p,up=grain&&R<1?1/R:1;if(Math.abs(shift-1)<1e-4&&Math.abs(up-1)<1e-4&&!rev)return null;
- if(shift<.25||shift>4)return {error:'outside the granular range (¼× to 4×): playing tape-style'};
- const sr=buffer.sampleRate,a=Math.max(0,Math.round(r.a*sr)),b=Math.min(buffer.length,Math.max(a+1,Math.round(r.b*sr))),L=b-a,out=Math.round(L*up),ch=Math.min(2,buffer.numberOfChannels);
- if(L<Math.round(.03*sr)&&(Math.abs(shift-1)>=1e-4||Math.abs(up-1)>=1e-4))return {error:'too short for granular rendering: playing tape-style'};
- if(2*(2*out*ch*4)+1048576>48*1024*1024)return {error:'too long for granular rendering (about '+Math.floor(23.5e6/(ch*4*2)/sr)+' s after stretching): playing tape-style'};
- return {key:entry.id+'|'+a+'|'+b+'|'+shift.toFixed(5)+'|'+up.toFixed(5)+(rev?'|rev':''),a,b,L,out,ch,sr,shift,up,rev};
-}
+function trimAudioCache(map,maxCount,maxBytes,keepRow){_MTM().trimLruAudioCache(map,maxCount,maxBytes,keepRow)}
+const pitchCentsOf=(/** @type {Xen.MultitrackClip} */ c,/** @type {Xen.MultitrackTrack | null} */ t)=>_MTM().computePitchCents(c,t);
+function variantPlan(/** @type {Xen.MultitrackClip} */ c,/** @type {Xen.MultitrackTrack | null} */ t,entry,/** @type {AudioBuffer} */ buffer,bpm){return _MTM().planGranularVariant(c,t,entry,buffer,bpm)}
 function requestVariant(plan,/** @type {AudioBuffer} */ buffer){
  if(!plan||plan.error)return null;let row=variants.get(plan.key);if(row&&row.status!=='error'){row.last=Date.now();return row}
  row={status:'loading',buffer:null,error:'',last:Date.now()};variants.set(plan.key,row);
@@ -251,9 +234,7 @@ function requestVariant(plan,/** @type {AudioBuffer} */ buffer){
    the pattern is synthesised again by its own engine at the tempo the clip needs (project tempo divided by the stretch), so a snare stays a snare. One cycle is rendered
    (RAM only, like the granular variants) and then plays like any material at rate 1. Until it is ready, or when the engine cannot render it, the recorded audio plays (tape). */
 const synthVars=new Map();
-function synthPlan(/** @type {Xen.MultitrackClip | null | undefined} */ c,bpm){if(c?.warp!=='synth'||!c.synth)return null;const st=/** @type {number} */ (c.stretch)>0?/** @type {number} */ (c.stretch):1,bt=bpm/st;
- if(!(bt>=20&&bt<=400))return {error:'pattern tempo '+Math.round(bt)+' BPM is outside 20 to 400: playing the recorded audio'};
- return {key:'syn|'+c.synth.kind+'|'+c.synth.id+'|'+bt.toFixed(3),kind:c.synth.kind,id:c.synth.id,bpm:bt}}
+function synthPlan(/** @type {Xen.MultitrackClip | null | undefined} */ c,bpm){return _MTM().planSynthPattern(c,bpm)}
 function requestSynth(plan){if(!plan||plan.error)return null;let row=synthVars.get(plan.key);if(row&&row.status!=='error'){row.last=Date.now();return row}
  row={status:'loading',buffer:null,error:'',last:Date.now(),bpm:plan.bpm};synthVars.set(plan.key,row);
  row.promise=(async()=>{try{const owner=__XenRhythmSources.current;if(!owner)throw Error('open the Live Room once so that the pattern library is available');
@@ -295,7 +276,7 @@ function planVoice(/** @type {OfflineAudioContext} */ ctx,dest,/** @type {Xen.Mu
 function fxEff(/** @type {Xen.MultitrackTrack} */ t){const f=fxOf(t),a=t?.auto;if(a){if(a.lowCut&&f.lowCut<=0)f.lowCut=AUTO.lowCut.min;if(a.highCut&&f.highCut>=20000)f.highCut=19999;if(a.reverb&&f.reverb<=0)f.reverb=.0001;if(a.echoMix&&f.echoBeats>0&&f.echoMix<=0)f.echoMix=.0001}return f}
 const chainSig=(/** @type {Xen.MultitrackTrack} */ t)=>fxShape(fxEff(t))+(hasAuto(t,'volume')?'v':'');
 function driveCurve(a){return globalThis.__XenCurves.tanh(1+a*8,1024,true)}
-const driveMakeup=a=>1/Math.pow(1+a*8,.7);
+const driveMakeup=a=>_MTM().computeDriveMakeup(a);
 /* Deterministic stereo impulse response (seeded noise, exponential decay, darker towards the end): the same tail live and in every export. */
 /* MT-MASTER-01: the arrangement's master strip – the same chain for listening (live) and the mixdown (OfflineAudioContext), so both sound alike.
    Glue (bus compressor) → Tape (soft saturation, 4× oversampled) → Air (high shelf, also negative = warm) → Limit (soft limiter: never above the ceiling).
@@ -305,7 +286,7 @@ const driveMakeup=a=>1/Math.pow(1+a*8,.7);
    in the loop, delay times breathing with a drift LFO) → glue compressor → low-pass. The same builder runs for listening and for the mixdown.
    Settings (project, master.spiral): drive (fold), color (tone / phaser range), motion (LFO speed and depth), feedback (crossed echo). */
 /* unit gain for small signals (slope 1 at 0): the fold only folds where the drive pushes it, a quiet send stays quiet */
-function foldCurve(drive){const n=4096,c=new Float32Array(n),k=1+drive*5,g=k*Math.PI/2;for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=Math.sin(x*g)/g*1.4}return c}
+function foldCurve(drive){return _MTM().buildFoldCurve(drive)}
 function buildSpiralBus(/** @type {BaseAudioContext} */ ctx,raw,/** @type {GainNode} */ dest){const v0=spiralOf(raw),N=[],mk=n=>{N.push(n);return n},bq=(type,f,q)=>{const b=mk(ctx.createBiquadFilter());b.type=type;b.frequency.value=f;if(q!=null)b.Q.value=q;return b};
  const input=mk(ctx.createGain()),pre=bq('highpass',120,.6),tilt=bq('highshelf',2400),drv=mk(ctx.createGain()),fold=mk(ctx.createWaveShaper()),dc=bq('highpass',25,.7);fold.oversample='4x';
  input.connect(pre);pre.connect(tilt);tilt.connect(drv);drv.connect(fold);fold.connect(dc);
@@ -332,7 +313,7 @@ function buildPsyBus(/** @type {BaseAudioContext} */ ctx,raw,/** @type {GainNode
  const b=m.fxBus(ctx,{params:pat.params,res:psyRes(raw),dest});return {...b,sig:pat.id,resSig:psyOf(raw).res,setPatch(id){const q=psyPatchOf(id);if(q){this.sig=q.id;b.set(q.params)}},setRes(raw2){this.resSig=psyOf(raw2).res;b.set(null,psyRes(raw2))}}}
 function tapeCurve(amount){if(amount<=0){const c=new Float32Array(2048);for(let i=0;i<2048;i++)c[i]=i/2047*2-1;return c}return globalThis.__XenCurves.tanh(1+amount*7,2048,true)}
 /* Limit: soft limiter lim·tanh(x/lim) – below the ceiling almost linear, never above it. The shaper sees x/4 (range ±4) and stores y/4; the post gain ×4 restores the level. */
-function limitCurve(ceilDb){const n=4096,c=new Float32Array(n),lim=Math.pow(10,ceilDb/20);for(let i=0;i<n;i++){const x=(i/(n-1)*2-1)*4;c[i]=lim*Math.tanh(x/lim)/4}return c}
+function limitCurve(ceilDb){return _MTM().buildLimitCurve(ceilDb)}
 function buildMasterStrip(/** @type {BaseAudioContext} */ ctx,/** @type {import('../ts/multitrack/multitrack').MultitrackMasterStrip} */ st){const s=masterStripOf(st),input=ctx.createGain(),glue=ctx.createDynamicsCompressor(),tape=ctx.createWaveShaper(),air=ctx.createBiquadFilter(),pre=ctx.createGain(),clip=ctx.createWaveShaper(),post=ctx.createGain(),output=ctx.createGain();
  air.type='highshelf';air.frequency.value=9000;tape.oversample='4x';clip.oversample='4x';pre.gain.value=.25;post.gain.value=4;
  /* the Web Audio compressor adds its own make-up gain: Glue needs none; a compressor is NOT used as the limiter (its make-up made it louder, not safe) */
@@ -341,21 +322,12 @@ function buildMasterStrip(/** @type {BaseAudioContext} */ ctx,/** @type {import(
   at(glue.threshold,-4-v.glue*22);at(glue.ratio,1+v.glue*3);at(glue.knee,12);glue.attack.value=.03;glue.release.value=.28;
   tape.curve=tapeCurve(v.tape);at(air.gain,v.air);clip.curve=limitCurve(v.ceil)};
  set(s);return {input,output,set,sig:()=>'on',dispose(){for(const n of [input,glue,tape,air,pre,clip,post,output])try{n.disconnect()}catch{}}}}
-function reverbIR(/** @type {BaseAudioContext} */ ctx,size){const sr=ctx.sampleRate,n=Math.max(64,Math.round(clamp(size,.2,8)*sr)),buf=ctx.createBuffer(2,n,sr);
- for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);let seed=(0x9e3779b9^(ch*0x85ebca6b)^n)>>>0,lp=0,energy=0;const pre=Math.round(.012*sr);
-  for(let i=pre;i<n;i++){seed=(seed+0x6d2b79f5)>>>0;let x=Math.imul(seed^(seed>>>15),1|seed);x=(x+Math.imul(x^(x>>>7),61|x))^x;const w=(((x^(x>>>14))>>>0)/4294967296)*2-1;
-   const u=(i-pre)/(n-pre),k=.25+.7*u;lp+=(w-lp)*(1-k);const v=lp*Math.pow(1-u,2)*Math.exp(-3.2*u);d[i]=v;energy+=v*v}
-  const g=energy>0?.5/Math.sqrt(energy):0;for(let i=pre;i<n;i++)d[i]*=g}
+function reverbIR(/** @type {BaseAudioContext} */ ctx,size){const sr=ctx.sampleRate,ir=_MTM().generateReverbImpulseChannels(sr,size),buf=ctx.createBuffer(2,ir.length,sr);
+ buf.getChannelData(0).set(ir.channels[0]);buf.getChannelData(1).set(ir.channels[1]);
  if(typeof globalThis.__xenSealAudioBuffer==='function')globalThis.__xenSealAudioBuffer(buf,1);
  return buf}
-const echoTime=(f,spb)=>clamp(f.echoBeats*spb,.005,4);
-function fxTailSec(/** @type {Xen.MultitrackProject} */ project){let tail=0;const any=project.tracks.some(t=>t.solo),spb=60/project.bpm;
- for(const t of project.tracks){if(t.mute||(any&&!t.solo)||!(t.volume>0)||isFrozen(project,t))continue;const f=fxEff(t),sh=fxShape(f);
-  if(sh.includes('e')){const fb=clamp(f.echoFb,0,.92);tail=Math.max(tail,echoTime(f,spb)*(fb>0?Math.min(40,Math.ceil(Math.log(.001)/Math.log(fb))):1))}
-  if(sh.includes('r'))tail=Math.max(tail,clamp(num(project.master.reverbSize,2.2),.2,8))
-  if(sh.includes('p'))tail=Math.max(tail,6);/* Psy Lab spiral echo / space cloud */
-  if(sh.includes('s')){const fb=spiralOf(project.master.spiral).feedback;tail=Math.max(tail,.31*(fb>0?Math.min(40,Math.ceil(Math.log(.001)/Math.log(fb))):1)+.5)}}
- return Math.min(12,tail)}
+const echoTime=(f,spb)=>_MTM().computeEchoDelaySec(f.echoBeats,spb);
+function fxTailSec(/** @type {Xen.MultitrackProject} */ project){return _MTM().computeFxTailSec(project,fxEff,fxShape,isFrozen,sp=>spiralOf(sp).feedback)}
 function buildTrackFx(/** @type {BaseAudioContext} */ ctx,f,spb,/** @type {AudioNode} */ out,/** @type {GainNode} */ master,getReverb,getSpiral,getPsy){
  const shape=fxShape(f),nodes=[];let tail=out,hp=null,lp=null,ws=null,post=null,dl=null,fb=null,wet=null,send=null,ssend=null,psend=null;const add=n=>{tail.connect(n);nodes.push(n);tail=n;return n};
  if(shape.includes('h')){hp=add(ctx.createBiquadFilter());hp.type='highpass';hp.Q.value=.707;hp.frequency.value=f.lowCut}
@@ -394,8 +366,7 @@ const recorder={
   try{return await __XenAudioCapture.attach(ctx,stream)}catch(e){stream.getTracks().forEach(t=>t.stop());throw e}},
  finish:h=>__XenAudioCapture.finish(h)};
 /* the part of a capture that belongs to the timeline: it starts at the sample frame where playback started, shifted by the round-trip latency */
-function recSlice(cap,t0,latencyMs){const sr=cap.sampleRate,start=Math.round(t0*sr)+Math.round(Math.max(0,latencyMs||0)/1000*sr)-cap.first,n=cap.channels[0].length;
- return cap.channels.map(c=>{if(start>=0)return c.slice(start);const o=new Float32Array(Math.max(0,n-start));o.set(c,-start);return o})}
+function recSlice(cap,t0,latencyMs){return _MTM().sliceCapturedChannels(cap.channels,cap.sampleRate,cap.first,t0,latencyMs)}
 /* ---------- live engine (hot only while playing) ---------- */
 class Engine{
  constructor(){/** Set by start(), like `master`. @type {AudioContext} */ this.ctx=/** @type {any} */ (null);this.playing=false;this.voices=new Set();this.chains=new Map();this.timer=null;this.keys=new Set();this.segs=[];this.segSerial=0;/** Set by start(), before anything reads it. @type {Xen.MultitrackProject} */ this.project=/** @type {any} */ (null);this.lib=new Map();/** @type {GainNode} */ this.master=/** @type {any} */ (null);this.meter=null;this.sigs=new Map();this.metro=false;this.countIn=false;
@@ -521,12 +492,7 @@ class Engine{
 const engine=new Engine();
 /* ---------- mixdown (cold, offline) ---------- */
 /* ROOM4-05: every audible clip inside the range must have decoded audio; otherwise the export would silently omit it. */
-function mixdownMissing(/** @type {Xen.MultitrackProject} */ project,lib,fromBeat,toBeat){
- const out=[],any=project.tracks.some(t=>t.solo);
- for(const t of project.tracks){if(t.mute||(any&&!t.solo)||!(t.volume>0)||isFrozen(project,t))continue;
-  for(const c of t.clips){if(c.muted||!(c.gain>0))continue;const e=lib.get(c.materialId),cs=c.startBeat,ce=cs+clipLen(c,lib,project.bpm);if(Math.min(ce,toBeat)<=Math.max(cs,fromBeat))continue;
-   const au=e?audio.get(e.id):null;if(!e||!au||au.status!=='ready')out.push({name:String(e?.name||c.materialId).slice(0,40),track:t.name,reason:e?(au?.error||au?.status||''):'material not found in the library'})}}
- return out}
+function mixdownMissing(/** @type {Xen.MultitrackProject} */ project,lib,fromBeat,toBeat){return _MTM().findMissingMixdownClips(project,id=>lib.get(id),id=>audio.get(id),isFrozen,fromBeat,toBeat)}
 /** @returns {Promise<any>} a WAV file (`blob`), or `channels` + `sampleRate` with opts.raw */
 async function mixdown(project0,lib,fromBeat,toBeat,format,opts={}){
  /* ROOM4-12: opts.only = render just that track, unity = at neutral volume/pan/master (what a bounce stores: the new track brings its own volume and pan), raw = PCM instead of a WAV file */
@@ -574,19 +540,9 @@ async function finishMix(/** @type {Float32Array[]} */ channels,sr,finish){const
   const r=await dsp.render({sampleRate:sr,channels:work,range:{start:0,end:n},tailMode:'truncate',nodes:[{id:'mt-limit',type:'limiter',enabled:true,version:1,channels:'all',targetRange:{start:0,end:n},automation:{},params:{ceilingDb:ceiling-.3,releaseMs:120,lookaheadMs:5}}]});
   work=/** @type {Float32Array[]} */ (r.channels);limited=true;after=core.loudness(work,sr);if(after.truePeakDb>ceiling){work=scale(work,ceiling-after.truePeakDb);after=null}}
  after=after||core.loudness(work,sr);return {channels:work,before,after,gainDb,limited,target:finish.lufs}}
-const fmtDb=(v,unit)=>Number.isFinite(v)?v.toFixed(1)+' '+unit:'silent';
+const fmtDb=(v,unit)=>_MTM().formatDbValue(v,unit);
 /* MTW-01: all stems in ONE file: a store-only ZIP (WAV does not shrink, so no compression code is needed) */
-/** CRC table, built once. @type {Uint32Array | null} */
-zipStore.t=null;
-function zipStore(files){let crcT=zipStore.t;if(!crcT){crcT=zipStore.t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;crcT[i]=c>>>0}}
- const enc=new TextEncoder(),now=new Date(),dt=((now.getFullYear()-1980)<<9|(now.getMonth()+1)<<5|now.getDate()),tm=(now.getHours()<<11|now.getMinutes()<<5|now.getSeconds()>>1),parts=[],central=[];let at=0;
- for(const f of files){const name=enc.encode(f.name),data=f.bytes instanceof Uint8Array?f.bytes:new Uint8Array(f.bytes);let c=0xffffffff;for(let i=0;i<data.length;i++)c=crcT[(c^data[i])&255]^(c>>>8);c=(c^0xffffffff)>>>0;
-  if(at+data.length+name.length+30>0xfff00000)throw Error('The stems are larger than 4 GB together: export fewer tracks or a shorter range.');
-  const head=new DataView(new ArrayBuffer(30));head.setUint32(0,0x04034b50,true);head.setUint16(4,20,true);head.setUint16(6,0x800,true);head.setUint16(8,0,true);head.setUint16(10,tm,true);head.setUint16(12,dt,true);head.setUint32(14,c,true);head.setUint32(18,data.length,true);head.setUint32(22,data.length,true);head.setUint16(26,name.length,true);
-  const cen=new DataView(new ArrayBuffer(46));cen.setUint32(0,0x02014b50,true);cen.setUint16(4,20,true);cen.setUint16(6,20,true);cen.setUint16(8,0x800,true);cen.setUint16(12,tm,true);cen.setUint16(14,dt,true);cen.setUint32(16,c,true);cen.setUint32(20,data.length,true);cen.setUint32(24,data.length,true);cen.setUint16(28,name.length,true);cen.setUint32(42,at,true);
-  parts.push(head.buffer,name,data);central.push(cen.buffer,name);at+=30+name.length+data.length}
- let size=0;for(const c of central)size+=c.byteLength;const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,size,true);end.setUint32(16,at,true);
- return new Blob([...parts,...central,end.buffer],{type:'application/zip'})}
+function zipStore(files){return new Blob(_MTM().buildStoreZipParts(files),{type:'application/zip'})}
 /* ---------- view ---------- */
 const CSS=`.xmt{color:#e7e5e4;font:13px/1.35 system-ui,sans-serif;max-width:1500px;margin:0 auto;outline:none}
 .xmt-head{position:relative;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px 24px;padding:4px 0 13px;margin:0 0 10px;border-bottom:1px solid #26252b}
@@ -669,8 +625,8 @@ const CSS=`.xmt{color:#e7e5e4;font:13px/1.35 system-ui,sans-serif;max-width:1500
 .xmt-menu button{display:flex;justify-content:space-between;gap:16px;width:100%;background:none;border:0;color:#e7e5e4;padding:5px 10px;border-radius:5px;text-align:left;cursor:pointer;font:inherit}
 .xmt-menu button:hover,.xmt-menu button:focus{background:#27272a}.xmt-menu button:disabled{opacity:.4}.xmt-menu small{color:#78716c}.xmt-menu hr{border:0;border-top:1px solid #2b2b31;margin:4px 2px}`;
 function useStyle(){P.useEffect(()=>{if(document.getElementById('xen-multitrack-style'))return;const s=document.createElement('style');s.id='xen-multitrack-style';s.textContent=CSS;document.head.appendChild(s)},[])}
-const gainDb=v=>v>0?(v>=1?'+':'')+(20*Math.log10(v)).toFixed(1)+' dB':'−∞ dB';
-const fmtPos=(beat,bpb)=>{const bar=Math.floor(beat/bpb+1e-9)+1,b=beat-(bar-1)*bpb;return bar+'.'+(Math.round(b*100)/100+1)};
+const gainDb=v=>_MTM().formatGainDb(v);
+const fmtPos=(beat,bpb)=>_MTM().formatBarBeatPosition(beat,bpb);
 let clipboard=null;
 function ClipWave({peaks,inBeat,len,mb,ppb,color,rev,fi,fo,fis,fos}){const ref=P.useRef(null);
  P.useEffect(()=>{const cv=ref.current;if(!cv||!peaks)return;const w=Math.max(1,Math.min(4096,Math.round(len*ppb))),h=48;cv.width=w;cv.height=h;const /** @type {CanvasRenderingContext2D} */ g=cv.getContext('2d');g.clearRect(0,0,w,h);g.fillStyle=color;
@@ -681,16 +637,9 @@ function ClipWave({peaks,inBeat,len,mb,ppb,color,rev,fi,fo,fis,fos}){const ref=P
 /* MT-SONGPARTS-01: three levels in one clip – the clip colour on top (name band), the song parts in the middle (letters), their sections
    at the bottom (C1, C2 … in their own shades). Clip beats -> seconds of the audio exactly as the waveform maps them (cycle, in-point, reverse). */
 /* clip beats of every part / section: [x0, x1) from the clip start, one entry per loop pass of the material */
-function songPartsInClip(sp,inBeat,len,mb,a,nat,rev){const out={parts:/** @type {{ key: string; x0: number; x1: number; l: any; n: any; c: any; k: any; }[]} */ ([]),secs:/** @type {any[]} */ ([])};if(!sp?.parts?.length||!(len>0)||!(mb>0)||!(nat>0))return out;
- const k0=Math.floor(inBeat/mb),k1=Math.ceil((inBeat+len)/mb);
- const place=(q,k)=>{let fs=(q.s-a)/nat,fe=(q.e-a)/nat;if(fe<=0||fs>=1)return null;fs=Math.max(0,fs);fe=Math.min(1,fe);if(rev){const x=1-fe;fe=1-fs;fs=x}
-  const x0=Math.max(0,k*mb-inBeat+fs*mb),x1=Math.min(len,k*mb-inBeat+fe*mb);return x1-x0>Math.max(1e-6,mb*1e-3)?{x0,x1,l:q.l,n:q.n,c:q.c,k}:null};/* a rounding crumb of the next loop pass (< 0.1 %) is no part */
- for(let k=k0;k<k1&&k-k0<64;k++)sp.parts.forEach((q,i)=>{const p=place(q,k);if(!p)return;p.subs=(q.subs||[]).map(r=>place(r,k)).filter(Boolean);out.parts.push({...p,key:'p'+i+':'+k});
-  p.subs.forEach((r,j)=>out.secs.push({...r,key:'s'+i+'.'+j+':'+k}))});
- out.parts.sort((x,y)=>x.x0-y.x0);return out}
+function songPartsInClip(sp,inBeat,len,mb,a,nat,rev){return _MTM().projectSongPartsInClip(sp,inBeat,len,mb,a,nat,rev)}
 /* MT-SONGPARTS-02: the parts as the Wave Editor gets them on "Edit in Wave Editor": seconds of the rendered clip */
-function songPartsForRender(sp,inBeat,len,mb,a,nat,rev,spb){const m=songPartsInClip(sp,inBeat,len,mb,a,nat,rev);if(!m.parts.length)return null;const t=x=>Math.round(x*spb*1000)/1000;
- return {v:1,durationSec:t(len),parts:m.parts.map((/** @type {any} */ p)=>({s:t(p.x0),e:t(p.x1),l:p.l,...(p.n?{n:p.n}:{}),c:p.c,subs:(p.subs||[]).map(r=>({s:t(r.x0),e:t(r.x1),l:r.l,...(r.n?{n:r.n}:{}),c:r.c}))}))}}
+function songPartsForRender(sp,inBeat,len,mb,a,nat,rev,spb){return _MTM().buildSongPartsForRender(sp,inBeat,len,mb,a,nat,rev,spb)}
 function ClipParts({sp,inBeat,len,mb,ppb,a,nat,rev}){
  const m=P.useMemo(()=>songPartsInClip(sp,inBeat,len,mb,a,nat,rev),[sp,inBeat,len,mb,a,nat,rev]);if(!m.parts.length)return null;
  return u.jsxs('div',{className:'sp','aria-hidden':'true','data-xmt-songparts':sp.parts.map(q=>q.l).join(' '),children:[

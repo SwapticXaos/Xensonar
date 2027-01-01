@@ -164,47 +164,15 @@ function __f48BassClipPlayer(ctx, playBassNote, readClip, readParams) {
  * grid period. The right side runs at a rate ratio L:R, as XenSonar treats pitch.
  * Repeats pass a band-limited, unity-gain saturating loop, so throws stay musical. */
 /* DRUM-ECHO-LANES-01: which drums feed the Dub Echo; bit per lane (12 bits = all, as before) */
-const __xenDrumEchoLaneOrder = [
-  "kick",
-  "snare",
-  "hatClosed",
-  "hatOpen",
-  "clap",
-  "perc",
-  "sample1",
-  "sample2",
-  "sample3",
-  "sample4",
-  "sample5",
-  "sample6"
-];
-const __xenDrumEchoLaneAll = (1 << __xenDrumEchoLaneOrder.length) - 1;
-const /** @type {Record<string, string>} */ __xenDrumEchoLaneAlias = { hat_closed: "hatClosed", hat_open: "hatOpen" };
+const __xenDrumEchoLaneOrder = __XenTs_drumRackAndEchoMath.DRUM_ECHO_LANE_ORDER;
+const __xenDrumEchoLaneAll = __XenTs_drumRackAndEchoMath.DRUM_ECHO_LANE_ALL;
 /** @param {string} lane */
 function __xenDrumEchoLaneBit(lane) {
-  const i = __xenDrumEchoLaneOrder.indexOf(__xenDrumEchoLaneAlias[lane] || lane);
-  return i < 0 ? 0 : 1 << i;
+  return __XenTs_drumRackAndEchoMath.computeDrumEchoLaneBit(lane);
 }
-const __xenDrumEchoIntLimits = {
-  drumEchoLanes: [0, 4095],
-  drumEchoMarker: [1, 256],
-  drumEchoMode: [0, 2],
-  drumEchoNum: [1, 64],
-  drumEchoDen: [1, 128],
-  drumEchoPolyL: [1, 16],
-  drumEchoPolyR: [1, 16]
-};
-const __xenDrumEchoLegacy = [
-  [1, 16],
-  [1, 12],
-  [1, 8],
-  [1, 6],
-  [3, 16],
-  [1, 4],
-  [3, 8],
-  [1, 2]
-];
-const __xenDrumEchoMaxSec = 3.9;
+const __xenDrumEchoIntLimits = __XenTs_drumRackAndEchoMath.DRUM_ECHO_INT_LIMITS;
+const __xenDrumEchoLegacy = __XenTs_drumRackAndEchoMath.DRUM_ECHO_LEGACY_DIVISIONS;
+const __xenDrumEchoMaxSec = __XenTs_drumRackAndEchoMath.DRUM_ECHO_MAX_SEC;
 /** Seconds of a sixteenth; null = the scheduler has not run yet. @type {number | null} */
 let __xenDrumEchoStepSec = null;
 function __xenDrumEchoStep() {
@@ -215,19 +183,10 @@ function __xenDrumEchoBpm() {
 }
 /** @param {number} a @param {number} b */
 function __xenDrumEchoGcd(a, b) {
-  a = Math.abs(a);
-  b = Math.abs(b);
-  while (b) {
-    [a, b] = [b, a % b];
-  }
-  return a || 1;
+  return __XenTs_drumRackAndEchoMath.computeGcd(a, b);
 }
 /* Segment layout of the beat that is playing now: [0, ...markers, 1] of one bar. */
-const __xenDrumEchoEvenGrid = {
-  seg: 16,
-  cuts: Array.from({ length: 17 }, (_, i) => i / 16),
-  shifted: false
-};
+const __xenDrumEchoEvenGrid = __XenTs_drumRackAndEchoMath.buildEvenEchoGrid(16);
 /** `key` is the grid or the selection itself: an edit makes a new one. @type {{ key: object | null; grid: import('../ts/live/drumRack').EchoGrid }} */
 let __xenDrumEchoGridCache = { key: null, grid: __xenDrumEchoEvenGrid };
 /** @returns {import('../ts/live/drumRack').EchoGrid} */
@@ -238,9 +197,8 @@ function __xenDrumEchoGrid() {
     if (key && key === __xenDrumEchoGridCache.key) return __xenDrumEchoGridCache.grid;
     const g = m?.liveEdit?.grid || (m?.snapshot ? __mlGridFromSelection(m.snapshot) : null);
     if (g) {
-      const seg = Math.max(1, Math.min(256, Math.round(g.segmentsPerBar || 16))),
-        cuts = [0, ...sl(g.segmentMarkers, seg), 1];
-      const grid = { seg, cuts, shifted: cuts.some((c, i) => Math.abs(c - i / seg) > 1e-4) };
+      const seg = Math.max(1, Math.min(256, Math.round(g.segmentsPerBar || 16)));
+      const grid = __XenTs_drumRackAndEchoMath.buildEchoGridFromMarkers(seg, sl(g.segmentMarkers, seg));
       __xenDrumEchoGridCache = { key, grid };
       return grid;
     }
@@ -249,8 +207,7 @@ function __xenDrumEchoGrid() {
 }
 /** Marker k as a part of the bar; past the last one it goes on in the next bar. @param {number} k @param {import('../ts/live/drumRack').EchoGrid} [grid] */
 function __xenDrumEchoMarkerRatio(k, grid = __xenDrumEchoGrid()) {
-  const kk = Math.max(1, Math.min(grid.seg * 2, Math.round(k || 1)));
-  return Math.floor(kk / grid.seg) + grid.cuts[kk % grid.seg];
+  return __XenTs_drumRackAndEchoMath.computeDrumEchoMarkerRatio(k, grid);
 }
 let __xenDrumEchoGridWatch = false;
 function __xenDrumEchoWatchGrid() {
@@ -267,95 +224,21 @@ function __xenDrumEchoWatchGrid() {
 }
 /** @param {Partial<import('../ts/live/drumRack').RackParams> | null | undefined} params @returns {import('../ts/live/drumRack').EchoTimes} */
 function __xenDrumEchoTimes(params) {
-  const /** @type {Partial<import('../ts/live/drumRack').RackParams>} */ p = params || {},
-    bar = __xenDrumEchoStep() * 16,
-    mode = p.drumEchoMode ?? 0;
-  const num = p.drumEchoNum ?? 3,
-    den = p.drumEchoDen ?? 16,
-    l = p.drumEchoPolyL ?? 1,
-    r = p.drumEchoPolyR ?? 1;
-  const ratio = mode === 2 ? __xenDrumEchoMarkerRatio(p.drumEchoMarker ?? 3) : num / den;
-  // Time Warp (from DUB02): continuous factor that stays tempo-synced; Free ms is not warped.
-  const warp = mode === 1 ? 1 : Math.max(0.25, Math.min(4, p.drumEchoWarp ?? 1));
-  const base = mode === 1 ? (p.drumEchoMs ?? 375) / 1000 : bar * ratio * warp;
-  const feel = (Math.max(-1, Math.min(1, p.drumEchoFeel ?? 0)) * bar) / 32;
-  const left = Math.max(0.005, Math.min(__xenDrumEchoMaxSec, base)),
-    rawRight = (left * l) / r,
-    right = Math.max(0.005, Math.min(__xenDrumEchoMaxSec, rawRight));
-  const firstLeft = Math.max(0.005, Math.min(__xenDrumEchoMaxSec, left + feel)),
-    firstRight = Math.max(0.005, Math.min(__xenDrumEchoMaxSec, right + feel));
-  return {
-    left,
-    right,
-    firstLeft,
-    firstRight,
-    feel,
-    warp,
-    base,
-    bar,
-    ratioOfBar: base / bar,
-    beats: base / (bar / 4),
-    clamped: base > __xenDrumEchoMaxSec || rawRight > __xenDrumEchoMaxSec
-  };
+  return __XenTs_drumRackAndEchoMath.computeDrumEchoTimes(params, __xenDrumEchoStep(), __xenDrumEchoGrid());
 }
 /* nearest boundary of the active beat, for reading Free mode against the markers */
 /** @param {number} sec */
 function __xenDrumEchoNearestMarker(sec) {
-  const grid = __xenDrumEchoGrid(),
-    x = sec / (__xenDrumEchoStep() * 16);
-  let best = 1,
-    err = Infinity;
-  for (let k = 1; k <= grid.seg * 2; k++) {
-    const e = Math.abs(__xenDrumEchoMarkerRatio(k, grid) - x);
-    if (e < err) {
-      err = e;
-      best = k;
-    }
-  }
-  return { k: best, seg: grid.seg, error: err / Math.max(1e-6, x) };
+  return __XenTs_drumRackAndEchoMath.findNearestDrumEchoMarker(sec, __xenDrumEchoStep(), __xenDrumEchoGrid());
 }
 /* nearest small fraction of a whole note, for reading Free mode against the grid */
 /** @param {number} sec @param {number} [maxDen] */
 function __xenDrumEchoNearest(sec, maxDen = 32) {
-  const x = sec / (__xenDrumEchoStep() * 16);
-  let best = [1, 16],
-    err = Infinity;
-  for (let d = 1; d <= maxDen; d++) {
-    const n = Math.max(1, Math.round(x * d));
-    const e = Math.abs(n / d - x) / x;
-    if (e < err - 1e-9) {
-      err = e;
-      best = [n, d];
-    }
-  }
-  const g = __xenDrumEchoGcd(best[0], best[1]);
-  return { num: best[0] / g, den: best[1] / g, error: err };
+  return __XenTs_drumRackAndEchoMath.findNearestDrumEchoFraction(sec, __xenDrumEchoStep(), maxDen);
 }
 /** @param {number} num @param {number} den */
 function __xenDrumEchoTupletName(num, den) {
-  if (den <= 0) return "";
-  const pow2 = (/** @type {number} */ n) => n > 0 && (n & (n - 1)) === 0,
-    g = __xenDrumEchoGcd(num, den),
-    n = num / g,
-    d = den / g;
-  if (pow2(d))
-    return n === 1
-      ? "straight"
-      : n === 3
-        ? "dotted"
-        : n === 7
-          ? "double-dotted"
-          : "odd " + n + "/" + d;
-  for (const [k, name] of /** @type {[divisor: number, name: string][]} */ ([
-    [3, "triplet"],
-    [5, "quintuplet"],
-    [7, "septuplet"],
-    [9, "nonuplet"],
-    [11, "11-tuplet"],
-    [13, "13-tuplet"]
-  ]))
-    if (d % k === 0 && pow2(d / k)) return name + (n > 1 ? " ×" + n : "");
-  return "free ratio";
+  return __XenTs_drumRackAndEchoMath.formatDrumEchoTupletName(num, den);
 }
 /** @param {number} stepSec */
 function __xenDrumEchoTempo(stepSec) {
@@ -413,108 +296,17 @@ function __xenDrumEchoReleaseOverlay(keys) {
 }
 const __f48RackKey = "xensonar-rhythm-rack-v1";
 // Keep the established default drum excitation; the live mixer scales its output.
-const __XenDrumMixReference = 0.52;
-const /** @type {import('../ts/live/drumRack').RackParams} */ __f48RackDefaults = {
-  bassVoice: "classic",
-  bassResonance: 0,
-  bassEnvelope: 1,
-  bassDecay: 1,
-  bassSub: 1,
-  bassVoiceRecipe: null,
-  bassVoiceUserId: "",
-  bassVoiceUserName: "",
-  drumPhaser: 0,
-  drumPhaserRate: 0.28,
-  drumPhaserDepth: 0.55,
-  drumDistance: 0,
-  drumPan: 0,
-  drumDecay: 1,
-  drumVolume: __XenDrumMixReference,
-  drumGlue: 0,
-  drumDrive: 0,
-  drumBoom: 0,
-  drumEcho: 0,
-  drumEchoLanes: 4095,
-  drumEchoMode: 0,
-  drumEchoNum: 3,
-  drumEchoDen: 16,
-  drumEchoMarker: 3,
-  drumEchoFeel: 0,
-  drumEchoWarp: 1,
-  drumEchoMs: 375,
-  drumEchoPolyL: 1,
-  drumEchoPolyR: 1,
-  drumEchoCross: 1,
-  drumEchoFeedback: 0.45,
-  drumEchoTone: 0.45,
-  drumEchoSpread: 0.6
-};
+const __XenDrumMixReference = __XenTs_drumRackAndEchoMath.DRUM_MIX_REFERENCE;
+const /** @type {import('../ts/live/drumRack').RackParams} */ __f48RackDefaults =
+  __XenTs_drumRackAndEchoMath.DRUM_RACK_DEFAULTS;
 /** Settings from the store or from a session, every value within its bounds.
  * @param {any} value @returns {import('../ts/live/drumRack').RackParams} */
 function __f48CleanRack(value) {
-  const v = value || {},
-    out = /** @type {any} */ ({});
-  for (const [key, fallback] of Object.entries(__f48RackDefaults)) {
-    if (key === "bassVoice") {
-      out[key] =
-        v.bassVoice === "custom" && __xenBassVoiceRecipeClean(v.bassVoiceRecipe)
-          ? "custom"
-          : Object.hasOwn(__f48BassVoices, v[key])
-            ? v[key]
-            : "classic";
-      continue;
-    }
-    if (key === "bassVoiceRecipe") {
-      out[key] = out.bassVoice === "custom" ? __xenBassVoiceRecipeClean(v[key]) : null;
-      continue;
-    }
-    if (key === "bassVoiceUserId" || key === "bassVoiceUserName") {
-      out[key] =
-        out.bassVoice === "custom" && typeof v[key] === "string"
-          ? v[key].slice(0, key === "bassVoiceUserId" ? 95 : 60)
-          : "";
-      continue;
-    }
-    if (Object.hasOwn(__xenDrumEchoIntLimits, key)) {
-      const [lo, hi] = /** @type {Record<string, number[]>} */ (__xenDrumEchoIntLimits)[key];
-      let raw = v[key];
-      if (
-        !Number.isFinite(raw) &&
-        (key === "drumEchoNum" || key === "drumEchoDen") &&
-        Number.isFinite(v.drumEchoDivision)
-      ) {
-        const legacy =
-          __xenDrumEchoLegacy[Math.max(0, Math.min(7, Math.round(v.drumEchoDivision)))];
-        raw = key === "drumEchoNum" ? legacy[0] : legacy[1];
-      }
-      out[key] = Number.isFinite(raw) ? Math.max(lo, Math.min(hi, Math.round(raw))) : fallback;
-      continue;
-    }
-    const limits =
-      key === "drumEchoWarp"
-        ? [0.25, 4]
-        : key === "drumEchoFeel"
-          ? [-1, 1]
-          : key === "drumEchoMs"
-            ? [10, 3900]
-            : key === "drumEchoFeedback"
-              ? [0, 0.92]
-              : key === "drumPhaserRate"
-                ? [0.05, 2]
-                : key === "bassDecay" || key === "drumDecay"
-                  ? [0.25, 2]
-                  : key === "bassEnvelope"
-                    ? [0, 2]
-                    : key === "bassSub"
-                      ? [0, 1.5]
-                      : key === "drumPan"
-                        ? [-1, 1]
-                        : [0, 1];
-    out[key] = Number.isFinite(v[key])
-      ? Math.max(limits[0], Math.min(limits[1], v[key]))
-      : fallback;
-  }
-  return out;
+  return __XenTs_drumRackAndEchoMath.sanitizeDrumRackParams(
+    value,
+    __f48BassVoices,
+    __xenBassVoiceRecipeClean
+  );
 }
 function __f48ReadRack() {
   try {
@@ -557,12 +349,7 @@ function __f48PatchRack(params) {
 let __xenDrumBusDriveCurveCache = null;
 function __xenDrumBusDriveCurve() {
   if (__xenDrumBusDriveCurveCache) return __xenDrumBusDriveCurveCache;
-  const c = new Float32Array(1024);
-  for (let i = 0; i < c.length; i++) {
-    const x = (i / (c.length - 1)) * 2 - 1;
-    c[i] = Math.tanh(x * 1.15 + 0.06 * x * x) / Math.tanh(1.21);
-  }
-  return (__xenDrumBusDriveCurveCache = c);
+  return (__xenDrumBusDriveCurveCache = __XenTs_drumRackAndEchoMath.buildDrumBusDriveCurve(1024));
 }
 /* DRUM-HALL-01: one long hall (~7 s generated stereo impulse, 35 ms pre-delay, 180 Hz–7.2 kHz) – the live rack's hall and,
    for native/offline drum hits (stem renders), a hall per (context, bus). */
@@ -570,19 +357,10 @@ const /** @type {WeakMap<BaseAudioContext, AudioBuffer>} */ __xenDrumHallIRs = n
 function __xenDrumHallIR(/** @type {BaseAudioContext} */ ctx) {
   let ir = __xenDrumHallIRs.get(ctx);
   if (ir) return ir;
-  const sr = ctx.sampleRate,
-    len = Math.round(sr * 7.2);
-  ir = ctx.createBuffer(2, len, sr);
-  for (let c = 0; c < 2; c++) {
-    const d = ir.getChannelData(c);
-    let seed = c ? 7919 : 104729;
-    for (let i = 0; i < len; i++) {
-      seed = (seed * 16807) % 2147483647;
-      const t = i / sr,
-        n = seed / 1073741823.5 - 1;
-      d[i] = n * Math.exp(-t * 0.96) * (t < 0.012 ? t / 0.012 : 1) * (1 - 0.35 * Math.exp(-t * 3));
-    }
-  }
+  const generated = __XenTs_drumRackAndEchoMath.generateDrumHallImpulseChannels(ctx.sampleRate, 7.2);
+  ir = ctx.createBuffer(2, generated.length, ctx.sampleRate);
+  ir.getChannelData(0).set(generated.channels[0]);
+  ir.getChannelData(1).set(generated.channels[1]);
   __xenDrumHallIRs.set(ctx, ir);
   return ir;
 }
@@ -1935,135 +1713,11 @@ function __xenBassDuckPanel() {
   });
 }
 function __f48TransformBeat(grid, kind) {
-  const next = /** @type {any} */ (im(grid)),
-    steps = next.stepCount,
-    seg = next.segmentsPerBar || 16;
-  if (kind === "double") {
-    const curBars = Math.max(1, next.bars || 1),
-      maxBars = typeof __xenMaxPatternBars === "number" ? __xenMaxPatternBars : 8;
-    if (curBars >= maxBars) return next;
-    const newBars = Math.min(maxBars, curBars * 2),
-      newSteps = newBars * seg;
-    next.bars = newBars;
-    next.stepCount = newSteps;
-    for (const lane of next.laneOrder || zT) {
-      const src = next.laneSteps[lane] || [];
-      next.laneSteps[lane] = Array.from({ length: newSteps }, (_, i) => src[i % steps] || 0);
-    }
-    const nextProgs = {};
-    if (next.stepPrograms)
-      for (const lane of Object.keys(next.stepPrograms)) {
-        const src = next.stepPrograms[lane] || {},
-          out = {};
-        for (let rep = 0; rep * steps < newSteps; rep++) {
-          for (const [idx, prog] of Object.entries(src)) {
-            const t = rep * steps + Number(idx);
-            if (t < newSteps && (next.laneSteps[lane]?.[t] || 0) > 0)
-              out[t] = {
-                ...prog,
-                stepIndex: t,
-                layers: (prog.layers || []).map((l) => ({ ...l }))
-              };
-          }
-        }
-        if (Object.keys(out).length) nextProgs[lane] = out;
-      }
-    next.stepPrograms = nextProgs;
-    next.useCustom = true;
-    return next;
-  }
-  if (kind === "humanize") {
-    next.stepPrograms = next.stepPrograms || {};
-    for (const lane of next.laneOrder || zT) {
-      const src = next.laneSteps[lane] || [],
-        progs = { ...(next.stepPrograms[lane] || {}) };
-      const isKick = lane === "kick",
-        isHat = lane === "hatClosed" || lane === "hatOpen";
-      for (let i = 0; i < steps; i++) {
-        const v = src[i] || 0;
-        if (v <= 0) continue;
-        const isDownbeat = i % seg === 0;
-        const velJitter =
-          isDownbeat && isKick ? 1 : 1 + (Math.random() * 2 - 1) * (isHat ? 0.16 : 0.11);
-        const nv = Math.max(0.18, Math.min(1.2, Math.round(v * velJitter * 100) / 100));
-        src[i] = nv;
-        const p = WH(progs[i], lane, i, nv);
-        const maxShift = isDownbeat && isKick ? 0.012 : isHat ? 0.065 : 0.045;
-        p.value = nv;
-        p.microOffsetRatio = Math.max(
-          -0.45,
-          Math.min(
-            0.45,
-            Math.round((p.microOffsetRatio + (Math.random() * 2 - 1) * maxShift) * 100) / 100
-          )
-        );
-        progs[i] = p;
-      }
-      next.laneSteps[lane] = src;
-      next.stepPrograms[lane] = progs;
-    }
-    next.useCustom = true;
-    return next;
-  }
-  if (kind === "ghost") {
-    const sn = next.laneSteps.snare || Array(steps).fill(0),
-      kk = next.laneSteps.kick || [];
-    const ghosts = [
-      Math.round((seg * 3) / 16),
-      Math.round((seg * 7) / 16),
-      Math.round((seg * 9) / 16),
-      Math.round((seg * 15) / 16)
-    ];
-    next.stepPrograms = next.stepPrograms || {};
-    const snProgs = { ...(next.stepPrograms.snare || {}) };
-    for (let bar = 0; bar < Math.max(1, next.bars || 1); bar++) {
-      for (const g of ghosts) {
-        const i = bar * seg + Math.max(0, Math.min(seg - 1, g));
-        if (i < steps && !(sn[i] > 0) && !(kk[i] > 0)) {
-          const v = Math.round((0.26 + Math.random() * 0.1) * 100) / 100;
-          sn[i] = v;
-          const p = WH(snProgs[i], "snare", i, v);
-          p.value = v;
-          p.decayLock = 0.65;
-          p.toneLock = 0.72;
-          snProgs[i] = p;
-        }
-      }
-    }
-    next.laneSteps.snare = sn;
-    next.stepPrograms.snare = snProgs;
-    next.useCustom = true;
-    return next;
-  }
-  for (const lane of next.laneOrder || zT) {
-    const source = next.laneSteps[lane] || [];
-    next.laneSteps[lane] = Array.from({ length: steps }, (_, i) => {
-      if (kind === "right" || kind === "left")
-        return source[(i + (kind === "right" ? -1 : 1) + steps) % steps] || 0;
-      if (kind === "sparse") return i % 2 === 0 ? source[i] || 0 : 0;
-      if (kind === "pulse" && (lane === "hatClosed" || lane === "hatOpen"))
-        return lane === "hatClosed" && i % 2 === 0 ? 0.65 : 0;
-      if (kind === "backbeat" && (lane === "snare" || lane === "clap"))
-        return lane === "snare" && i % seg === Math.floor(seg / 2) ? 0.85 : 0;
-      return source[i] || 0;
-    });
-  }
-  // Step programs belong to their original cells and must move with rotated hits.
-  if (next.stepPrograms)
-    for (const lane of Object.keys(next.stepPrograms)) {
-      const source = next.stepPrograms[lane],
-        programs = {};
-      for (const [index, program] of Object.entries(source)) {
-        const target = ["left", "right"].includes(kind)
-          ? (Number(index) + (kind === "right" ? 1 : -1) + steps) % steps
-          : Number(index);
-        if ((next.laneSteps[lane]?.[target] || 0) > 0)
-          programs[target] = { ...program, stepIndex: target };
-      }
-      next.stepPrograms[lane] = programs;
-    }
-  next.useCustom = true;
-  return next;
+  return __XenTs_drumRackAndEchoMath.transformDrumBeatGrid(/** @type {any} */ (im(grid)), kind, {
+    defaultLaneOrder: zT,
+    maxBars: typeof __xenMaxPatternBars === "number" ? __xenMaxPatternBars : 8,
+    ensureProgram: WH
+  });
 }
 /* DRUM-GLOBAL-EQ-ENTRY-01: reveal the already routed __XenEQ drum owner.
  * The same source key, A/B curve editor, pattern store and LoopRec signal chain

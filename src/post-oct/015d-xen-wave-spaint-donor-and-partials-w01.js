@@ -36,31 +36,16 @@
  rhythmChanged(){this.rhythmCache=null;this.syncRhythm();this.requestDraw()}
  /** the Taktometer grid: the purple mask is the loop of `bars` bars × `beatsPerBar` counts; one beat = one count. Falls back to the meta BPM, then 120 BPM 4/4 */
  meter(){
-  const doc=this.ed.doc,sr=doc.sampleRate,m=this.ed.options.meterInfo?.()||null,sel=doc.selection,bars=Number(m?.bars)||0,bpb=Number(m?.beatsPerBar)||4,len=sel.end-sel.start;
-  let beat=bars>0&&len>sr*.2?len/(bars*bpb):Number(m?.bpm)>0?sr*60/Number(m.bpm):sr*.5;
-  return {beat,bpb,anchor:len>0?sel.start:0,from:bars>0&&len>sr*.2?'mask':Number(m?.bpm)>0?'bpm':'default'};
+  const doc=this.ed.doc,sel=doc.selection;
+  return __XenTs_spectralPaintRhythmAndPartials.computeTaktometerMeter(doc.sampleRate,sel.start,sel.end,this.ed.options.meterInfo?.()||null);
  }
- stepFrames(){const M=this.meter(),b=STEP_BEATS[this.rhythm.step];return Math.max(1,(b===0?M.bpb:b)*M.beat)}
+ stepFrames(){return __XenTs_spectralPaintRhythmAndPartials.computeRhythmStepFrames(this.meter(),this.rhythm.step)}
  /** the rhythm as a factor 0…1 per session column (cached per stroke / setting) */
  rhythmCols(){
   const R=this.rhythm,s=this.session;if(R.mode==='off'||!s)return null;
-  const key=s.id+'|'+s.lay.frames+'|'+JSON.stringify(R)+'|'+JSON.stringify(this.meter());if(this.rhythmCache?.key===key)return this.rhythmCache.v;
-  const core=P(),M=s.lay.frames,v=new Float32Array(M),depth=R.depth,mt=this.meter(),step=this.stepFrames();
-  const at=c=>s.lay.first+c*core.HOP+core.N/2;
-  if(R.mode==='grid'){const len=Math.max(1,R.len),soft=Math.max(1e-3,R.soft),duty=R.duty;
-   for(let c=0;c<M;c++){const x=(at(c)-mt.anchor)/step,i=Math.floor(x),ph=x-i,on=R.pattern[((i%len)+len)%len];let g=0;
-    if(on){const e=soft*duty/2;g=ph<duty?Math.min(1,e>0?Math.min(ph/e,(duty-ph)/e,1):1):0;if(e>0)g=g*g*(3-2*g)}v[c]=1-depth*(1-g)}}
-  else if(R.mode==='lfo'){const cyc=step*Math.max(1,R.lfoSteps);for(let c=0;c<M;c++){let ph=((at(c)-mt.anchor)/cyc)%1;if(ph<0)ph+=1;
-   const sh=R.shape==='tri'?1-Math.abs(2*ph-1):R.shape==='up'?ph:R.shape==='down'?1-ph:R.shape==='square'?(ph<.5?1:0):.5-.5*Math.cos(2*Math.PI*ph);v[c]=1-depth*(1-sh)}}
-  else if(R.mode==='follow'){
-   /* level / attacks of the material per column (the document, mixed to mono), normalised to the window */
-   const doc=s.doc,ch=doc.channels,N=core.N,lv=new Float64Array(M);for(let c=0;c<M;c++){const t0=Math.max(0,Math.round(at(c)-N/2)),t1=Math.min(doc.frames,t0+N);let e=0;for(const x of ch)for(let i=t0;i<t1;i+=2)e+=x[i]*x[i];lv[c]=Math.log(1e-12+e)}
-   let mx=-Infinity,mn=Infinity;const f=new Float64Array(M);
-   if(R.follow==='onset')for(let c=0;c<M;c++){const d=c>0?Math.max(0,lv[c]-Math.max(lv[c-1],c>1?lv[c-2]:-1e9)):0;f[c]=d}else for(let c=0;c<M;c++)f[c]=lv[c];
-   for(let c=0;c<M;c++){mx=Math.max(mx,f[c]);mn=Math.min(mn,f[c])}
-   if(R.follow==='onset'){/* an attack opens and decays over ~120 ms */let hold=0;const dec=Math.exp(-core.HOP/(doc.sampleRate*.12));for(let c=0;c<M;c++){hold=Math.max(f[c]/(mx||1),hold*dec);v[c]=1-depth*(1-hold)}}
-   else for(let c=0;c<M;c++){const n=mx>mn?Math.max(0,(f[c]-(mx-9.2))/Math.max(1e-9,9.2)):1;/* the top 40 dB of the window */v[c]=1-depth*(1-Math.min(1,n))}
-  }
+  const mt=this.meter(),key=s.id+'|'+s.lay.frames+'|'+JSON.stringify(R)+'|'+JSON.stringify(mt);if(this.rhythmCache?.key===key)return this.rhythmCache.v;
+  const core=P(),doc=s.doc;
+  const v=__XenTs_spectralPaintRhythmAndPartials.computeRhythmColumns({rhythm:R,meter:mt,layFirst:s.lay.first,layFrames:s.lay.frames,hop:core.HOP,windowSize:core.N,sampleRate:doc.sampleRate,docFrames:doc.frames,channels:doc.channels});
   this.rhythmCache={key,v};return v;
  }
  /** step grid on the spectrum while a rhythmic brush is chosen (active steps brighter) */
@@ -561,42 +546,7 @@
  }
  /** Encodes little-endian XEXT v1 binary payload for Desktop C++20 multi-core 3-band spectral isolation. */
  encodeNativeExtractPayload(excerpt,sr,a,b,region,opts={}){
-  const chans=excerpt?.channels||[],C=Math.min(2,chans.length),exLen=chans[0]?.length||0;
-  if(!C||!exLen)return null;
-  const isLasso=region?.kind==='lasso'&&Array.isArray(region.points)&&region.points.length>=3;
-  const pts=isLasso?region.points:[];
-  const headerBytes=56,pcmBytes=C*exLen*4,ptBytes=pts.length*8;
-  const buf=new ArrayBuffer(headerBytes+pcmBytes+ptBytes);
-  const dv=new DataView(buf),u8=new Uint8Array(buf);
-  u8[0]=0x58;u8[1]=0x45;u8[2]=0x58;u8[3]=0x54; /* "XEXT" */
-  dv.setUint32(4,1,true);
-  let flags=8; /* bit3: threeBand (8192/4096/512) */
-  if(opts.mono!==false)flags|=1;
-  if(opts.normalize===true)flags|=2;
-  if(isLasso)flags|=4;
-  dv.setUint32(8,flags,true);
-  dv.setUint32(12,C,true);
-  dv.setFloat64(16,sr,true);
-  dv.setInt32(24,Math.round(excerpt.start||0),true);
-  dv.setInt32(28,exLen,true);
-  dv.setInt32(32,Math.round(a),true);
-  dv.setInt32(36,Math.round(b),true);
-  dv.setFloat32(40,clamp(Number(opts.soft??.25),0,1),true);
-  dv.setFloat32(44,clamp(Number(region?.u0??0),0,1),true);
-  dv.setFloat32(48,clamp(Number(region?.u1??1),0,1),true);
-  dv.setUint32(52,pts.length,true);
-  let off=headerBytes;
-  for(let c=0;c<C;c++){
-   const f32=new Float32Array(buf,off,exLen);
-   f32.set(chans[c]);
-   off+=exLen*4;
-  }
-  for(let i=0;i<pts.length;i++){
-   dv.setFloat32(off,Number(pts[i].frame)||0,true);
-   dv.setFloat32(off+4,clamp(Number(pts[i].u)||0,0,1),true);
-   off+=8;
-  }
-  return buf;
+  return __XenTs_spectralPaintRhythmAndPartials.encodeNativeExtractPayloadBinary(excerpt,sr,a,b,region,opts);
  }
  /** Desktop-only: asynchronously upgrades an extracted donor slot via C++20 3-band 8192/4096/512 isolation.
      Downstream preview/save/activate/render callers await d._hiResPromise so they always get the 3-band PCM. */
@@ -722,7 +672,7 @@
  /** the donor audio at the session rate (linear resampling — the brush reads spectra, not sample-exact audio) */
  donorAt(d,sr){
   if(d.sr===sr)return d.channels;if(d.cache?.sr===sr)return d.cache.ch;
-  const r=d.sr/sr,n=Math.floor(d.channels[0].length/r),ch=d.channels.map(c=>{const o=new Float32Array(n);for(let i=0;i<n;i++){const x=i*r,j=x|0,f=x-j;o[i]=c[j]*(1-f)+(c[j+1]??c[j])*f}return o});
+  const ch=__XenTs_spectralPaintRhythmAndPartials.resampleDonorChannelsLinear(d.channels,d.sr,sr);
   d.cache={sr,ch};return ch;
  }
  /** Runs a Donor clip through the active Offline Effect Chain when Donor Brush FX Chain is enabled (cached per donor + sr + chain signature) */
@@ -812,13 +762,8 @@
   const s=this.session;if(!s)return [];
   const sk=s.skel&&s.skelId===s.id?s.skel:null;
   if(!sk){this.requestSkeleton(s);return []}
-  if(s.voices)return s.voices;const M=s.lay.frames,NN=sk.maxNotes,byId=new Map();
-  for(let m=0;m<M;m++)for(let j=0;j<NN;j++){
-   const idx=m*NN+j,f=sk.f0[idx],id=sk.vid[idx];if(!(f>0)||!(id>0))continue;
-   let v=byId.get(id);if(!v){v={id,m0:m,m1:m,ms:[],f0:[]};byId.set(id,v)}
-   v.m1=m;v.ms.push(m);v.f0.push(f);
-  }
-  s.voices=[...byId.values()].filter(v=>v.f0.length>=3);return s.voices;
+  if(s.voices)return s.voices;
+  s.voices=__XenTs_spectralPaintRhythmAndPartials.groupSkeletonVoices(sk,s.lay.frames);return s.voices;
  }
  /** the song's skeleton for aiming: its notes as pink lines (the voice the stroke follows brighter) */
  drawVoices(/** @type {CanvasRenderingContext2D} */ ctx,W,H,k,cachedRect=null){
@@ -840,14 +785,15 @@
   ctx.restore();
  }
  /** the song's notes inside the brush at a column: those with a partial (n ≤ 16) within the brush's frequency span */
- notesInBrush(col,uLo,uHi){const s=/** @type {PaintSession} */ (this.session),sk=s?.skel&&s.skelId===s.id?s.skel:null,core=P();if(!sk||col<0||col>=s.lay.frames)return [];const lo=core.uToHz(uLo,s.sr),hi=core.uToHz(uHi,s.sr),out=[];
-  for(let j=0;j<sk.maxNotes;j++){const f=sk.f0[col*sk.maxNotes+j];if(!(f>0))continue;for(let h=1;h<=16;h++){const p=h*f;if(p>hi*1.03)break;if(p>=lo*.97){out.push(f);break}}}return out}
+ notesInBrush(col,uLo,uHi){
+  const s=/** @type {PaintSession} */ (this.session),sk=s?.skel&&s.skelId===s.id?s.skel:null,core=P();
+  if(!sk)return [];
+  return __XenTs_spectralPaintRhythmAndPartials.findNotesInBrush(sk,s.lay.frames,col,core.uToHz(uLo,s.sr),core.uToHz(uHi,s.sr));
+ }
  /** attacks of the song in the session window (energy flux of the original, peaks), per column: the column of the last attack */
  hitOnsets(/** @type {import('../ts/wave/spectralPaint').PaintSession} */ s){
-  if(s.hits&&s.hitsId===s.id)return s.hits;const core=P(),doc=s.doc,M=s.lay.frames,N=core.N,lv=new Float64Array(M),out=new Int32Array(M).fill(-1);
-  for(let c=0;c<M;c++){const t0=Math.max(0,Math.round(s.lay.first+c*core.HOP)),t1=Math.min(doc.frames,t0+N);let e=0;for(const x of doc.channels)for(let i=t0;i<t1;i+=8)e+=x[i]*x[i];lv[c]=Math.log(1e-12+e)}
-  const fl=new Float64Array(M);for(let c=1;c<M;c++)fl[c]=Math.max(0,lv[c]-lv[c-1]);let mx=0;for(const v of fl)mx=Math.max(mx,v);
-  let last=-1,lastHit=-99;for(let c=0;c<M;c++){if(fl[c]>.35*mx&&fl[c]>=fl[c-1]&&fl[c]>=(fl[c+1]||0)&&c-lastHit>4){last=c;lastHit=c}out[c]=last}
+  if(s.hits&&s.hitsId===s.id)return s.hits;const core=P(),doc=s.doc;
+  const out=__XenTs_spectralPaintRhythmAndPartials.detectSessionHitOnsets(doc.channels,doc.frames,s.lay.first,s.lay.frames,core.HOP,core.N);
   s.hits=out;s.hitsId=s.id;return out;
  }
  async saveDonorToLibrary(){
@@ -888,24 +834,13 @@
  blendDonorStroke(/** @type {import('../ts/wave/spectralPaint').PaintStroke} */ st){
   const s=this.session,A=this.donorSlot,B=this.donorBlendSlot;if(!s||!A||!B||A===B||!this.donors.has(B))return;
   const md=this.donorMode,na='dn:'+A+':'+md,nb='dn:'+B+':'+md;this.ensureFields([nb]);const F=s.fields,R=P().ROWS,cols=[...st.base.keys()];if(!cols.length)return;
-  const cStart=Math.round(this.brushAt(this.geometry(st.start.x,st.start.y,st.lane)).col),cEnd=Math.round(this.brushAt(this.geometry(st.last.x,st.last.y,st.lane)).col),span=cEnd-cStart||1;
-  for(const c of cols){const t=clamp((c-cStart)/span,0,1),base=st.base.get(c),o=c*R;
-   for(const ch of st.chans){const a=F[na][ch],b=F[nb][ch],ba=base[na]?.[ch],bb=base[nb]?.[ch];for(let r=0;r<R;r++){const add=a[o+r]-(ba?ba[r]:0);if(add<=0)continue;a[o+r]=(ba?ba[r]:0)+add*(1-t);b[o+r]=Math.min(1,(bb?bb[r]:0)+add*t)}}}
+  const cStart=Math.round(this.brushAt(this.geometry(st.start.x,st.start.y,st.lane)).col),cEnd=Math.round(this.brushAt(this.geometry(st.last.x,st.last.y,st.lane)).col);
+  __XenTs_spectralPaintRhythmAndPartials.blendDonorStrokeColumns({cols,chans:st.chans,rows:R,cStart,cEnd,fieldA:F[na],fieldB:F[nb],getBase:c=>{const base=st.base.get(c);return base?{a:base[na],b:base[nb]}:null}});
   s.version++;
  }
  donorParamChanged(){const s=this.session;this.syncDonor();if(!s||!this.allSessionFieldNames(s).some(n=>n.startsWith('dn:'+this.donorSlot+':')))return;if(this.donorTimer)root.clearTimeout(this.donorTimer);this.donorTimer=root.setTimeout(()=>{this.donorTimer=0;if(this.session!==s)return;s.paramRev=(s.paramRev||0)+1;this.warp=null;s.renderCache?.clear();s.version++;this.scheduleRender(0)},120)}
- /** main pitch: among the strong partial tracks (≥ 30 % of the strongest), the lowest */
- /** main pitch: the f0 whose multiples explain most of the partial weight (candidates: strong partials ÷ 1…8) minus a penalty for every
-     harmonic it predicts (up to the highest strong partial) that has no partial at all — so neither a sub-octave (predicts gaps) nor an
-     upper octave (leaves partials unexplained) wins */
- mainPitch(tracks){
-  if(!tracks.length)return 0;const w=t=>t.a.reduce((x,y)=>x+y,0),mx=Math.max(...tracks.map(w)),strong=tracks.filter(t=>w(t)>=.05*mx),present=tracks.filter(t=>w(t)>=.005*mx);
-  const top=Math.max(...strong.map(t=>t.med)),meanW=strong.reduce((a,t)=>a+w(t),0)/strong.length,near=(f,f0,n)=>Math.abs(1200*Math.log2(f/(n*f0)))<30;
-  const score=f0=>{let s=0;for(const t of strong){const n=Math.round(t.med/f0);if(n>=1&&n<=60&&near(t.med,f0,n))s+=w(t)}
-   let miss=0;for(let n=1;n*f0<=top*1.02&&n<=60;n++)if(!present.some(t=>near(t.med,f0,n)))miss++;return s-.5*meanW*miss};
-  let best=-Infinity,bf=0;for(const t of strong.filter(t=>w(t)>=.3*mx))for(let n=1;n<=12;n++){const f=t.med/n;if(f<40)break;const v=score(f);if(v>best+1e-9){best=v;bf=f}}
-  return bf;
- }
+ /** main pitch: the f0 whose multiples explain most of the partial weight minus missing-harmonic penalty */
+ mainPitch(tracks){return __XenTs_spectralPaintRhythmAndPartials.estimateMainPitchHz(tracks)}
  donorTracks(d,sr){
   if(d.tracksCache?.sr===sr)return d.tracksCache.tr;
   const core=P(),ch=this.donorAt(d,sr),tr=core.partials(core.analyze({start:0,channels:ch.slice(0,2)},sr,0,ch[0].length));
@@ -916,7 +851,7 @@
   const fD=this.mainPitch(this.donorTracks(d,this.ed.doc.sampleRate));
   let tr=s?this.tracks():[];const at=this.lastDonorCol;if(s&&at!=null)tr=tr.filter(t=>t.m0<=at+40&&t.m0+t.f.length>=at-40);
   const fC=this.mainPitch(tr);if(!fD||!fC){this.notice('Match: no clear pitch found '+(fD?'in your sound here':'in the donor')+'.',3000);return}
-  let c=1200*Math.log2(fC/fD);c-=1200*Math.round(c/1200);d.cents=Math.round(c);this.notice(`Match: donor ${fD.toFixed(1)} Hz → ${(fD*Math.pow(2,d.cents/1200)).toFixed(1)} Hz (your sound ${fC.toFixed(1)} Hz, octave-equivalent).`,3500);this.donorParamChanged();
+  d.cents=__XenTs_spectralPaintRhythmAndPartials.computeOctaveMatchedCents(fC,fD);this.notice(`Match: donor ${fD.toFixed(1)} Hz → ${(fD*Math.pow(2,d.cents/1200)).toFixed(1)} Hz (your sound ${fC.toFixed(1)} Hz, octave-equivalent).`,3500);this.donorParamChanged();
  }
  /* ---------- Partial (O): partials as objects ---------- */
  buildPartialGroup(){
@@ -978,74 +913,21 @@
   t._u=arr;t._uSr=sr;return arr;
  }
  selectedRootHz(){
-  const s=this.session;if(!s?.tracks||!this.pSel.size)return 0;
-  let f0=Infinity;
-  for(const t of s.tracks)if(this.pSel.has(t.id)&&t.med<f0)f0=t.med;
-  return Number.isFinite(f0)?f0:0;
+  const s=this.session;if(!s?.tracks)return 0;
+  return __XenTs_spectralPaintRhythmAndPartials.findSelectedRootHz(s.tracks,this.pSel);
  }
  partialShiftCents(t,f0){
-  if(!this.pSel.has(t.id))return 0;
-  return this.pCents+this.pSnap*this.snapCents(t,f0||t.med);
+  return __XenTs_spectralPaintRhythmAndPartials.computePartialShiftCents(t,this.pSel,this.pCents,this.pSnap,this.pEdo,f0);
  }
  /** Forgiving, shifted-frequency hit test across a ±2-column horizontal window so moved partials, thin lines, and 1-frame dropouts stay effortlessly grabbable. */
  partialHitAt(g,opts={}){
   const s=this.session;if(!s?.tracks?.length||!g)return null;
-  const core=P(),L=Math.log(core.maxHz(s.sr)/core.MIN_HZ),b=this.brushAt(g),col0=Math.round(b.col),uPtr=g.u,pxPerU=1/Math.max(1e-9,g.uPerPx);
-  const f0=this.selectedRootHz(),preferSel=opts.preferSelected!==false;
-  const maxUnsPx=opts.maxPx||14,maxSelPx=opts.maxSelPx||18;
-  const dcOrder=[0,-1,1,-2,2];
-  let best=null,bestScore=Infinity;
-  for(const t of s.tracks){
-   const mEnd=t.m0+t.f.length;
-   if(col0<t.m0-2||col0>=mEnd+2)continue;
-   const isSel=this.pSel.has(t.id);
-   const du=isSel?(this.partialShiftCents(t,f0)/1200*Math.LN2/L):0;
-   const uArr=this.trackU(t,s.sr);
-   const limit=isSel?maxSelPx:maxUnsPx;
-   let hitIdx=-1,hitDc=0,hitDist=Infinity,hitU=0;
-   for(let k=0;k<dcOrder.length;k++){
-    const dc=dcOrder[k],i=col0+dc-t.m0;
-    if(i<0||i>=t.f.length||!t.a[i])continue;
-    const uLine=uArr[i]+du;
-    const dyPx=Math.abs(uLine-uPtr)*pxPerU;
-    if(dyPx<hitDist){hitDist=dyPx;hitIdx=i;hitDc=dc;hitU=uLine;if(dc===0&&dyPx<=3)break}
-   }
-   if(hitIdx<0||hitDist>limit)continue;
-   const score=hitDist+Math.abs(hitDc)*1.25-(preferSel&&isSel?3:0);
-   if(score<bestScore){
-    bestScore=score;
-    const shiftCt=isSel?this.partialShiftCents(t,f0):0;
-    best={track:t,isSel,distPx:hitDist,u:hitU,hz:t.f[hitIdx]*Math.pow(2,shiftCt/1200),col:t.m0+hitIdx,shiftCt};
-   }
-  }
-  return best;
+  const core=P(),L=Math.log(core.maxHz(s.sr)/core.MIN_HZ),b=this.brushAt(g);
+  return __XenTs_spectralPaintRhythmAndPartials.hitTestPartialTrack({tracks:s.tracks,selectedIds:this.pSel,col0:Math.round(b.col),uPtr:g.u,uPerPx:g.uPerPx,logFreqSpan:L,rootHz:this.selectedRootHz(),pCents:this.pCents,pSnap:this.pSnap,edoMode:this.pEdo,preferSelected:opts.preferSelected!==false,maxPx:opts.maxPx||14,maxSelPx:opts.maxSelPx||18,getTrackU:t=>this.trackU(t,s.sr)});
  }
  trackAt(g){return this.partialHitAt(g)?.track||null}
- /** the harmonic family of a partial: overlapping tracks forming the harmonic series n · f0 (± 32 cents).
-     Works whether you Alt-click the fundamental OR an overtone (auto-detects a lower overlapping fundamental when it yields a richer harmonic series). */
- familyOf(t0){
-  const tracks=this.tracks(),a0=t0.m0,b0=t0.m0+t0.f.length;
-  const overlap=tracks.filter(t=>t.m0<b0&&t.m0+t.f.length>a0);
-  const collect=f0=>{
-   const out=new Set();
-   for(const t of overlap){
-    const n=Math.round(t.med/f0);
-    if(n>=1&&n<=40&&Math.abs(1200*Math.log2(t.med/(n*f0)))<32)out.add(t.id);
-   }
-   return out;
-  };
-  let best=collect(t0.med);best.add(t0.id);
-  let bestF0=t0.med;
-  for(const cand of overlap){
-   if(cand.med>=t0.med*.98)continue;
-   const k=Math.round(t0.med/cand.med);
-   if(k<2||k>12||Math.abs(1200*Math.log2(t0.med/(k*cand.med)))>=32)continue;
-   const fam=collect(cand.med);
-   if(!fam.has(t0.id)||fam.size<3)continue;
-   if(fam.size>best.size||(fam.size===best.size&&cand.med<bestF0)){best=fam;bestF0=cand.med}
-  }
-  return best;
- }
+ /** the harmonic family of a partial: overlapping tracks forming the harmonic series n · f0 (± 32 cents). */
+ familyOf(t0){return __XenTs_spectralPaintRhythmAndPartials.findHarmonicFamilyIds(t0,this.tracks())}
  /** Updates cached hover hit + Harmonic Family preview + OS cursor state on the canvas. */
  syncPartialHover(cachedRect=null){
   if(this.tool!=='partial'||!this.painting()||!this.hover){this._pHover=null;this.syncPartialCursor();return null}
@@ -1092,10 +974,7 @@
  }
  selectPartials(set){this.pSel=set;this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;this.syncPartials();this.syncPartialHover();this.sync();this.requestDraw()}
  /** cents from a partial's median to the nearest step of the chosen tuning */
- snapCents(t,f0){
-  if(this.pEdo==='harm'){const n=Math.max(1,Math.round(t.med/f0));return 1200*Math.log2(n*f0/t.med)}
-  const step=1200/Number(this.pEdo),c=1200*Math.log2(t.med/440);return Math.round(c/step)*step-c;
- }
+ snapCents(t,f0){return __XenTs_spectralPaintRhythmAndPartials.computePartialSnapCents(t.med,this.pEdo,f0)}
  /** writes Level / Detune / Snap of the grabbed partials as ONE undo step that is replaced while the sliders move (live) */
  rewritePartials(){
   const s=this.session;if(!s||!this.pSel.size)return;
@@ -1104,10 +983,8 @@
   if(!this.pLevel&&!this.pCents&&!this.pSnap&&!this.pDonor){this.scheduleRender();this.sync();return}
   const core=P(),R=core.ROWS,L=Math.log(core.maxHz(s.sr)/core.MIN_HZ),sel=this.tracks().filter(t=>this.pSel.has(t.id)),f0=Math.min(...sel.map(t=>t.med)),g0=Math.pow(10,this.pLevel/20),binHz=s.sr/core.N;
   /* Donor overtones: partial n (n = its median ÷ the lowest grabbed partial) moves towards the donor's n-th harmonic, level-neutral over the grabbed set */
-  const dGain=new Map();
-  if(this.pDonor>0){const prof=this.donorHarmonics();if(prof){const mean=t=>{let a=0,n=0;for(const v of t.a)if(v){a+=v;n++}return n?a/n:0};
-   let ec=0,ed=0;const rows=sel.map(t=>{const n=Math.max(1,Math.round(t.med/f0)),c=mean(t),d=prof[n]||0;ec+=c*c;ed+=d*d;return [t,c,d]});const k=ed>0?Math.sqrt(ec/ed):0;
-   for(const [t,c,d] of rows)if(c>0)dGain.set(t.id,Math.pow(clamp(Math.max(d*k,1e-4)/c,1/16,16),this.pDonor))}}
+  const prof=this.pDonor>0?this.donorHarmonics():null;
+  const dGain=prof?__XenTs_spectralPaintRhythmAndPartials.computeDonorOvertoneGains(sel,f0,prof,this.pDonor):new Map();
   this.ensureFields([]);
   const chans=this.paintChans(this.pLane);
   this.stroke=/** @type {PaintStroke} */ ({id:-2,tool:'partial',chans,base:new Map(),weight:new Map(),box:{c0:Infinity,c1:-1,r0:Infinity,r1:-1},alt:false,shift:false});
@@ -1129,7 +1006,7 @@
   const d=this.donors.get(this.donorSlot);if(!d){this.notice('Donor overtones: choose a donor in the Donor tool (U) first.',3000);return null}
   if(d.harm)return d.harm;const tr=this.donorTracks(d,this.ed.doc.sampleRate),f0=this.mainPitch(tr);
   if(!f0){this.notice('Donor overtones: the donor has no clear pitch.',3000);return null}
-  const h=new Float64Array(41);for(const t of tr){const n=Math.round(t.med/f0);if(n<1||n>40||Math.abs(1200*Math.log2(t.med/(n*f0)))>35)continue;let a=0,k=0;for(const v of t.a)if(v){a+=v;k++}if(k)h[n]=Math.max(h[n],a/k)}
+  const h=__XenTs_spectralPaintRhythmAndPartials.extractDonorHarmonicProfile(tr,f0);
   d.harm=h;d.harmF0=f0;return h;
  }
  /** click / drag with the Partial tool:

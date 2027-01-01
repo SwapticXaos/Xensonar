@@ -21,209 +21,42 @@ function ULe(e) {
 function _K(e) {
   return Math.max(0, Math.min(1, e));
 }
-function qze(/** @type {Xen.SpectralGrid} */ e, t) {
-  if (!t || t.length < e.data.length) return null;
-  const n = t.subarray(0, e.data.length),
-    r = new Float32Array(e.width);
-  let a = !1;
-  for (let l = 0; l < e.width; l += 1) {
-    let c = 0,
-      d = 0;
-    for (let f = 0; f < e.height; f += 1) {
-      const b = f * e.width + l,
-        g = Math.max(0, n[b] ?? 0);
-      if (g <= 5e-4) continue;
-      const y = Math.max(0, Math.min(g, e.data[b] ?? 0));
-      ((c += g), (d += y));
-    }
-    let p = c > 5e-4 ? _K(d / c) : 1;
-    (p > 0.992 ? (p = 1) : (p = Math.pow(p, 1.2)), (r[l] = p), p < 0.999 && (a = !0));
-  }
-  if (!a) return null;
-  const o = new Float32Array(e.width),
-    i = [1, 2, 3, 2, 1],
-    s = 2;
-  for (let l = 0; l < e.width; l += 1) {
-    let c = 0,
-      d = 0,
-      p = r[l] ?? 1;
-    for (let b = -s; b <= s; b += 1) {
-      const g = l + b;
-      if (g < 0 || g >= e.width) continue;
-      const y = i[b + s] ?? 1,
-        x = r[g] ?? 1;
-      ((c += x * y), (d += y), (p = Math.min(p, x)));
-    }
-    const f = d > 0 ? c / d : (r[l] ?? 1);
-    o[l] = Math.max(0, Math.min(1, Math.min(f, p + 0.08)));
-  }
-  return o;
-}
-function P_(e) {
-  if (!e.length) return e;
-  const t = [1, 2, 3, 2, 1],
-    n = 2,
-    r = new Float32Array(e.length);
-  for (let a = 0; a < e.length; a += 1) {
-    let o = 0,
-      i = 0;
-    for (let s = -n; s <= n; s += 1) {
-      const l = a + s;
-      if (l < 0 || l >= e.length) continue;
-      const c = t[s + n] ?? 1;
-      ((o += (e[l] ?? 0) * c), (i += c));
-    }
-    r[a] = i > 0 ? o / i : (e[a] ?? 0);
-  }
-  return r;
-}
-function Qze(e, t, n, r) {
-  if (!e || !t || !e.length || e.length !== t.length || r <= 1e-4) return null;
-  const a = P_(e),
-    o = P_(t),
-    i = Math.max(1, a.length - 1),
-    s = new Float32Array(a.length),
-    l = new Float32Array(o.length);
-  let c = !1;
-  for (let d = 0; d < a.length; d += 1) {
-    const p = (a[d] / i) * r,
-      f = Math.max(-12, Math.min(12, o[d] ?? 0));
-    ((s[d] = Math.abs(p) < 6e-4 ? 0 : p),
-      (l[d] = Math.abs(f) < 0.08 ? 0 : f),
-      (Math.abs(s[d]) > 6e-4 || Math.abs(l[d]) > 0.08) && (c = !0));
-  }
-  return c ? { timeOffsetsSec: s, pitchSemitones: l, rangeStartSec: n, rangeDurationSec: r } : null;
-}
+function qze(/** @type {Xen.SpectralGrid} */ e, t) { return __XenTs_canonicalSampleAndExportMath.computeDrawnGainProfile(e, t); }
+function P_(e) { return __XenTs_canonicalSampleAndExportMath.smoothFloat32Array5Tap(e); }
+function Qze(e, t, n, r) { return __XenTs_canonicalSampleAndExportMath.computeDrawnWarpProfile(e, t, n, r); }
 async function Kze(/** @type {BaseAudioContext} */ e, t, n, r, a, /** @type {import('../ts/runtime/props').DrawnGainProfile | null} */ o = null, /** @type {import('../ts/runtime/props').DrawnWarpProfile | null} */ i = null, s = 24) {
   const l = Yze(e, t, n, r, s, o, i);
   if (!a || a.amount <= 1e-4) return l;
   const /** @type {AudioBuffer} */ c = await a.audioEngine.renderToBuffer(a.spectralData, a.synthMode, a.waveformMix),
-    d = e.createBuffer(1, l.length, l.sampleRate),
-    p = l.getChannelData(0),
-    f = c.getChannelData(0),
-    b = d.getChannelData(0),
-    g = Math.max(0, Math.min(0.45, a.amount)),
-    y = Math.sqrt(1 - g),
-    x = Math.sqrt(g) * 0.78;
-  for (let M = 0; M < b.length; M += 1) {
-    const v = Math.min(
-      f.length - 1,
-      Math.floor((M / Math.max(1, b.length - 1)) * Math.max(0, f.length - 1))
-    );
-    b[M] = p[M] * y + f[v] * x;
-  }
-  let A = 0;
-  for (let M = 0; M < b.length; M += 1) A = Math.max(A, Math.abs(b[M]));
-  if (A > 0.98) {
-    const M = 0.98 / A;
-    for (let v = 0; v < b.length; v += 1) b[v] *= M;
-  }
-  return d;
+    d = e.createBuffer(1, l.length, l.sampleRate);
+  return (__XenTs_canonicalSampleAndExportMath.blendAndNormalizeChannels([l.getChannelData(0)], [c.getChannelData(0)], [d.getChannelData(0)], a.amount), d);
 }
 async function $ze(/** @type {AudioContext} */ e, t, n, r, a, /** @type {import('../ts/runtime/props').DrawnGainProfile | null} */ o = null, /** @type {import('../ts/runtime/props').DrawnWarpProfile | null} */ i = null) {
   const /** @type {AudioBuffer} */ s = VB(e, t, n, r, o, i);
   if (!a || a.amount <= 1e-4) return s;
   const /** @type {AudioBuffer} */ l = await a.audioEngine.renderToBuffer(a.spectralData, a.synthMode, a.waveformMix),
     c = e.createBuffer(s.numberOfChannels, s.length, s.sampleRate),
-    d = Math.max(0, Math.min(0.45, a.amount)),
-    p = Math.sqrt(1 - d),
-    f = Math.sqrt(d) * 0.78;
-  let b = 0;
-  for (let g = 0; g < c.numberOfChannels; g += 1) {
-    const y = s.getChannelData(g),
-      x = l.getChannelData(Math.min(g, l.numberOfChannels - 1)),
-      A = c.getChannelData(g);
-    for (let M = 0; M < A.length; M += 1) {
-      const v = Math.min(
-        x.length - 1,
-        Math.floor((M / Math.max(1, A.length - 1)) * Math.max(0, x.length - 1))
-      );
-      ((A[M] = y[M] * p + x[v] * f), (b = Math.max(b, Math.abs(A[M]))));
-    }
-  }
-  if (b > 0.98) {
-    const g = 0.98 / b;
-    for (let y = 0; y < c.numberOfChannels; y += 1) {
-      const x = c.getChannelData(y);
-      for (let A = 0; A < x.length; A += 1) x[A] *= g;
-    }
-  }
-  return c;
+    ch = (/** @type {AudioBuffer} */ b) => Array.from({ length: b.numberOfChannels }, (g, y) => b.getChannelData(y));
+  return (__XenTs_canonicalSampleAndExportMath.blendAndNormalizeChannels(ch(s), ch(l), ch(c), a.amount), c);
 }
-function Xze(/** @type {Xen.SourceAsset} */ e, t, n) {
-  const r = Math.max(0, Math.floor(t * e.sampleRate)),
-    a = Math.max(1, Math.floor(n * e.sampleRate)),
-    o = Math.min(e.monoSamples.length, r + a),
-    i = Math.max(1, o - r),
-    s = Math.max(32, Math.min(Math.floor(e.sampleRate * 0.03), Math.max(32, Math.floor(i * 0.12))));
-  let l = 0,
-    c = 0,
-    d = 0;
-  for (let b = 0; b < s && r + b < o && o - s + b >= r; b += 1) {
-    const g = e.monoSamples[r + b] ?? 0,
-      y = e.monoSamples[o - s + b] ?? 0,
-      x = g - y;
-    ((l += x * x), (c += (g * g + y * y) * 0.5), (d += 1));
-  }
-  if (d === 0) return 0;
-  const p = Math.sqrt(l / d),
-    f = Math.sqrt(Math.max(1e-8, c / d));
-  return _K(1 - p / Math.max(0.02, f * 1.15));
-}
+function Xze(/** @type {Xen.SourceAsset} */ e, t, n) { return __XenTs_canonicalSampleAndExportMath.computeLoopSeamScore(e.monoSamples, e.sampleRate, t, n); }
 function Yze(/** @type {BaseAudioContext} */ e, /** @type {Xen.SourceAsset} */ t, n, r, a = 24, /** @type {import('../ts/runtime/props').DrawnGainProfile | null} */ o = null, /** @type {import('../ts/runtime/props').DrawnWarpProfile | null} */ i = null) {
-  const s = t.sampleRate,
-    l = Math.max(0, Math.floor(n * s)),
-    c = Math.max(1, Math.floor(r * s)),
-    d = Math.min(t.monoSamples.length, l + c),
-    p = Math.max(1, d - l),
-    f = t.channelCount >= 2 ? 2 : 1,
-    b = e.createBuffer(f, p, s),
-    g = Math.max(16, Math.min(Math.floor(p * 0.12), Math.floor(s * (a / 1e3)))),
-    y = (/** @type {Float32Array} */ x, /** @type {Float32Array} */ A) => {
-      for (let M = 0; M < p; M += 1) x[M] = A[l + M] ?? 0;
-      if (!(g * 2 >= p))
-        for (let M = 0; M < g; M += 1) {
-          const v = g <= 1 ? 1 : M / (g - 1),
-            w = M,
-            R = p - g + M,
-            k = x[w] ?? 0,
-            I = x[R] ?? 0,
-            E = k * (1 - v) + I * v,
-            F = I * (1 - v) + k * v;
-          ((x[w] = E), (x[R] = F));
-        }
-    };
+  const s = t.sampleRate, l = Math.max(0, Math.floor(n * s)), c = Math.max(1, Math.floor(r * s)),
+    d = Math.min(t.monoSamples.length, l + c), p = Math.max(1, d - l), f = t.channelCount >= 2 ? 2 : 1,
+    b = e.createBuffer(f, p, s), M = __XenTs_canonicalSampleAndExportMath,
+    g = M.computeLoopCrossfadeSamples(p, s, a);
   return (
-    y(b.getChannelData(0), /** @type {Float32Array} */ (/** @type {Float32Array} */ (t.leftSamples).length > 0 ? t.leftSamples : t.monoSamples)),
-    f > 1 && y(b.getChannelData(1), /** @type {Float32Array} */ (/** @type {Float32Array} */ (t.rightSamples).length > 0 ? t.rightSamples : t.leftSamples)),
-    zK(b, n, r, o),
-    jK(b, n, r, i),
-    b
+    M.copyAndCrossfadeLoopChannel(b.getChannelData(0), /** @type {Float32Array} */ (/** @type {Float32Array} */ (t.leftSamples).length > 0 ? t.leftSamples : t.monoSamples), l, p, g),
+    f > 1 && M.copyAndCrossfadeLoopChannel(b.getChannelData(1), /** @type {Float32Array} */ (/** @type {Float32Array} */ (t.rightSamples).length > 0 ? t.rightSamples : t.leftSamples), l, p, g),
+    zK(b, n, r, o), jK(b, n, r, i), b
   );
 }
 /**
  * Tempo at which the material fills its bars; its own bpm only when the length is unknown.
  * @param {Xen.MaterialEntry} e
  */
-function GK(e, t = 4) {
-  const n = Number.isFinite(e.bpm) && /** @type {number} */ (e.bpm) > 0 ? Number(e.bpm) : null,
-    r =
-      Number.isFinite(e.intendedLoopDurationSec) && (e.intendedLoopDurationSec ?? 0) > 0
-        ? Number(e.intendedLoopDurationSec)
-        : Number.isFinite(e.durationSec) && (e.durationSec ?? 0) > 0
-          ? Number(e.durationSec)
-          : null;
-  if (r && r > 0 && Number.isFinite(e.bars) && /** @type {number} */ (e.bars) > 0) {
-    const a = (Math.max(1, /** @type {number} */ (e.bars)) * Math.max(1, t) * 60) / r;
-    if (Number.isFinite(a) && a > 0) return a;
-  }
-  return n ?? 108;
-}
-function Zze(/** @type {Xen.MaterialEntry} */ e, /** @type {number} */ t, n = 4) {
-  return Number.isFinite(e.intendedLoopDurationSec) && (e.intendedLoopDurationSec ?? 0) > 0
-    ? Math.max(0.01, Number(e.intendedLoopDurationSec))
-    : Math.max(0.01, (Math.max(1, /** @type {number} */ (e.bars)) * Math.max(1, n) * 60) / Math.max(40, t));
-}
+function GK(e, t = 4) { return __XenTs_canonicalSampleAndExportMath.computeMaterialLoopTempoBpm(e, t); }
+function Zze(/** @type {Xen.MaterialEntry} */ e, /** @type {number} */ t, n = 4) { return __XenTs_canonicalSampleAndExportMath.computeMaterialLoopDurationSec(e, t, n); }
 function eje(/** @type {Xen.LoopComposer} */ e, t) {
   const {
       sampleId: n,
@@ -295,10 +128,11 @@ function eje(/** @type {Xen.LoopComposer} */ e, t) {
 }
 function E_(/** @type {Xen.ComposerNote} */ e, t, n) {
   if (!fs(e) || !Number.isFinite(e.samplePlaybackDurationSec)) return;
-  const r = Math.max(0.125, Number(t) || 0.125),
-    a = Math.max(0.125, Number(n) || 0.125),
-    o = Math.max(0.005, Number(e.samplePlaybackDurationSec) || 0.005);
-  e.samplePlaybackDurationSec = Math.max(0.005, o * (a / r));
+  e.samplePlaybackDurationSec = __XenTs_canonicalSampleAndExportMath.computeScaledSamplePlaybackDuration(
+    /** @type {number} */ (e.samplePlaybackDurationSec),
+    t,
+    n
+  );
 }
 function tje(/** @type {Xen.LoopComposer} */ e) {
   const t = e.notes.find((a) => a.id === e.selectedNoteId) ?? null;
@@ -565,15 +399,7 @@ function Fje() {
   typeof window > "u" || window.dispatchEvent(new CustomEvent(_E));
 }
 function q6e(e, t, n, r, a) {
-  const o = (60 / n) * 4,
-    s = (t - e) / o,
-    l = Math.max(1, Math.round(s)),
-    c = e - r,
-    d = Math.round(c / o) * o + r,
-    p = d + l * o,
-    f = Math.max(0, d),
-    b = Math.min(a, p);
-  return { start: f, end: b, bars: l };
+  return __XenTs_canonicalSampleAndExportMath.computeBarSnappedLoopRange(e, t, n, r, a);
 }
 function NHe(e) {
   return XB({
@@ -630,36 +456,13 @@ function YE(e) {
   return Math.max(0, Math.min(1, e));
 }
 function sqe(e) {
-  return Math.max(1, Math.min(8, Math.round(e)));
+  return __XenTs_canonicalSampleAndExportMath.clampBarCount(e);
 }
 function cqe(e, t, n) {
-  let r = t,
-    a = n;
-  for (const o of e) {
-    const i = Math.abs(o - t);
-    i <= a && ((a = i), (r = o));
-  }
-  return r;
+  return __XenTs_canonicalSampleAndExportMath.findNearestCandidateWithinTolerance(e, t, n);
 }
 function fz(/** @type {Xen.SourceAsset} */ e, t, n) {
-  const r = Math.max(0, Math.floor(t * e.sampleRate)),
-    a = Math.max(1, Math.floor(n * e.sampleRate)),
-    o = Math.min(e.monoSamples.length, r + a),
-    i = Math.max(1, o - r),
-    s = Math.max(32, Math.min(Math.floor(e.sampleRate * 0.03), Math.max(32, Math.floor(i * 0.12))));
-  let l = 0,
-    c = 0,
-    d = 0;
-  for (let b = 0; b < s && r + b < o && o - s + b >= r; b += 1) {
-    const g = e.monoSamples[r + b] ?? 0,
-      y = e.monoSamples[o - s + b] ?? 0,
-      x = g - y;
-    ((l += x * x), (c += (g * g + y * y) * 0.5), (d += 1));
-  }
-  if (d === 0) return 0;
-  const p = Math.sqrt(l / d),
-    f = Math.sqrt(Math.max(1e-8, c / d));
-  return YE(1 - p / Math.max(0.02, f * 1.15));
+  return __XenTs_canonicalSampleAndExportMath.computeLoopSeamScore(e.monoSamples, e.sampleRate, t, n);
 }
 function uqe(/** @type {Xen.SourceAsset} */ e, t, n) {
   const r = Q6e(e),

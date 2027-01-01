@@ -96,10 +96,7 @@ function sz(e) {
   }
 }
 function lz(...e) {
-  return e
-    .map((t) => t?.trim())
-    .filter(Boolean)
-    .join(" · ");
+  return __XenTs_melodicTimelineAndPitchMath.joinNonEmptyLabels(e);
 }
 const cz = new Set();
 let dS = new Map(),
@@ -380,13 +377,8 @@ function vu(e) {
 
 /* xen-lazy:canonical */
 function vx(/** @type {Xen.LoopComposer} */ e, t, n) {
-  const r = Xa(e),
-    a = Math.min(r, 8),
-    o = Math.max(a, Math.min(r, n)),
-    i = Math.max(0, r - o),
-    s = Math.max(0, Math.min(i, t));
-  ((e.zoom = Math.min(12, Math.max(1, r / Math.max(a || 1, o)))),
-    (e.scrollX = i > 0 ? vu(s / i) : 0));
+  const r = __XenTs_melodicTimelineAndPitchMath.computeComposerZoomAndScroll(Xa(e), t, n);
+  ((e.zoom = r.zoom), (e.scrollX = r.scrollX));
 }
 /* xen-lazy:canonical */
 
@@ -394,24 +386,10 @@ function vx(/** @type {Xen.LoopComposer} */ e, t, n) {
 
 /* xen-lazy:canonical */
 function HR(e) {
-  return Math.max(0.035, Math.min(1, 10 / Math.max(1, e)));
+  return __XenTs_melodicTimelineAndPitchMath.computeMinDrumViewportSpan(e);
 }
 function ii(e, t) {
-  const n = HR(t),
-    r = { startRatio: 0, endRatio: 1 };
-  if (!e) return r;
-  let a = vu(Number.isFinite(e.startRatio) ? e.startRatio : 0),
-    o = vu(Number.isFinite(e.endRatio) ? e.endRatio : 1);
-  if (o - a < n) {
-    const i = (a + o) * 0.5;
-    ((a = i - n * 0.5), (o = i + n * 0.5));
-  }
-  return (
-    a < 0 && ((o = Math.min(1, o - a)), (a = 0)),
-    o > 1 && ((a = Math.max(0, a - (o - 1))), (o = 1)),
-    o - a < n && ((o = Math.min(1, a + n)), (a = Math.max(0, o - n))),
-    { startRatio: a, endRatio: o }
-  );
+  return __XenTs_melodicTimelineAndPitchMath.clampDrumViewportRange(e, t);
 }
 /* xen-lazy:canonical */
 
@@ -629,108 +607,31 @@ const lP = ["#22d3ee", "#a3e635", "#f59e0b", "#8b5cf6", "#14b8a6", "#ef4444"];
 
 /* xen-lazy:canonical */
 /** Length of the composition in units. @param {Xen.LoopComposer} e */
-function iD(e) {
-  return Math.max(1, e.stepsPerBar * Math.max(1, e.bars));
-}
+function iD(e) { return __XenTs_melodicTimelineAndPitchMath.computeCompositionTotalUnits(e); }
 /** Units in a beat. @param {Xen.LoopComposer} e */
-function I$(e) {
-  return Math.max(0.25, Math.max(1, e.stepsPerBar) / Math.max(1, e.beatsPerBar || 4));
-}
-function l9e(e) {
-  return e === "tritave" ? 3 : 2;
-}
+function I$(e) { return __XenTs_melodicTimelineAndPitchMath.computeUnitsPerBeat(e); }
+function l9e(e) { return __XenTs_melodicTimelineAndPitchMath.computeRepetitionFactor(e); }
 /** Seconds in a bar. @param {Pick<Xen.RenderRequest, 'composer' | 'bpm'>} e */
-function sD(e) {
-  return (Math.max(1, e.composer.beatsPerBar || 4) * 60) / Math.max(40, e.bpm);
-}
+function sD(e) { return __XenTs_melodicTimelineAndPitchMath.computeBarDurationSec(e.composer.beatsPerBar, e.bpm); }
 /** Length of the melody in seconds. @param {Pick<Xen.RenderRequest, 'composer' | 'bpm'>} e */
-function lD(e) {
-  return Math.max(0.25, Math.max(1, e.composer.bars || 1) * sD(e));
-}
+function lD(e) { return __XenTs_melodicTimelineAndPitchMath.computeMelodyDurationSec(e.composer.bars, e.composer.beatsPerBar, e.bpm); }
 /** Has it drums? @param {Xen.RenderRequest} e */
-function c9e(e) {
-  return !!(e.customDrumPattern?.useCustom || (e.drumPattern && e.drumKit));
-}
+function c9e(e) { return __XenTs_melodicTimelineAndPitchMath.hasActiveDrums(e); }
 /** Bars of the drum loop. @param {Xen.RenderRequest} e */
-function u9e(e) {
-  return e.customDrumPattern?.bars
-    ? Math.max(1, e.customDrumPattern.bars)
-    : Math.max(1, e.drumCycleBars || e.bars || e.composer.bars || 1);
-}
+function u9e(e) { return __XenTs_melodicTimelineAndPitchMath.computeDrumCycleBars(e); }
 /** Length of the drum loop in seconds; 0 = no drums. @param {Xen.RenderRequest} e */
-function cD(e) {
-  return c9e(e) ? Math.max(0.25, u9e(e) * sD(e)) : 0;
-}
+function cD(e) { return __XenTs_melodicTimelineAndPitchMath.computeDrumLoopDurationSec(e); }
 /** Length of the whole in seconds, without release. @param {Xen.RenderRequest} e */
-function E$(e) {
-  const t = e.noteId || e.trackIds.length ? lD(e) : 0,
-    n = cD(e),
-    r = Math.max(0.25, Math.max(1, e.bars || e.composer.bars || 1) * sD(e));
-  return Math.max(t, n, r);
-}
-function uD(/** @type {Xen.LoopComposer} */ e, /** @type {Xen.ComposerNote} */ t) {
-  const n = t.lineId,
-    r = typeof n == "string" ? /line-(\d+)/.exec(n) : null;
-  if (r)
-    return Math.max(0, Math.min((e.pitchLines?.length || e.pitchSteps.length) - 1, Number(r[1])));
-  if (Number.isFinite(t.channelIndex))
-    return Math.max(0, Math.min((e.pitchLines?.length || e.pitchSteps.length) - 1, /** @type {number} */ (t.channelIndex)));
-  const a = t.stepId,
-    o = typeof a == "string" ? /step-(\d+)/.exec(a) : null,
-    i = o ? Number(o[1]) : 0;
-  return Math.max(0, Math.min((e.pitchLines?.length || e.pitchSteps.length) - 1, i));
-}
+function E$(e) { return __XenTs_melodicTimelineAndPitchMath.computeRenderTotalDurationSec(e); }
+function uD(/** @type {Xen.LoopComposer} */ e, /** @type {Xen.ComposerNote} */ t) { return __XenTs_melodicTimelineAndPitchMath.resolveNotePitchLineIndex(e.pitchLines?.length || e.pitchSteps.length, t); }
 /** Start of a note in units. @param {Xen.LoopComposer} e @param {Xen.ComposerNote} t */
-function Ax(e, t) {
-  const n = t.startBeat;
-  return (
-    (Number.isFinite(n) ? Math.max(0, Number(n)) * I$(e) : null) ??
-    (Number.isFinite(t.startUnit) ? Math.max(0, t.startUnit) : Math.max(0, t.startStep ?? 0))
-  );
-}
+function Ax(e, t) { return __XenTs_melodicTimelineAndPitchMath.resolveNoteStartUnits(I$(e), t); }
 /** Length of a note in units. @param {Xen.LoopComposer} e @param {Xen.ComposerNote} t */
-function F$(e, t) {
-  const n = t.startBeat,
-    r = t.endBeat,
-    floor = Number.isFinite(t.carrierRelativeSemitones) ? 1e-9 : 0.125;
-  return (
-    (Number.isFinite(n) && Number.isFinite(r)
-      ? Math.max(floor, (Number(r) - Number(n)) * I$(e))
-      : null) ??
-    (Number.isFinite(t.durationUnits)
-      ? Math.max(floor, t.durationUnits)
-      : Math.max(floor, t.lengthSteps ?? 1))
-  );
-}
-function d9e(e) {
-  return Number.isFinite(e.fadeInUnits)
-    ? Math.max(0, e.fadeInUnits)
-    : Math.max(0, e.fadeInSteps ?? 0);
-}
-function T$(e) {
-  return Number.isFinite(e.fadeOutUnits)
-    ? Math.max(0, e.fadeOutUnits)
-    : Math.max(0, e.fadeOutSteps ?? 0);
-}
+function F$(e, t) { return __XenTs_melodicTimelineAndPitchMath.resolveNoteDurationUnits(I$(e), t); }
+function d9e(e) { return __XenTs_melodicTimelineAndPitchMath.resolveNoteFadeInUnits(e); }
+function T$(e) { return __XenTs_melodicTimelineAndPitchMath.resolveNoteFadeOutUnits(e); }
 /** Pitch of a note in Hz. @param {Xen.LoopComposer} e @param {Xen.ComposerNote} t @param {import('../ts/melodic/melodicRender').LoadedInstrument} n */
-function m9e(e, t, n) {
-  const r = uD(e, t),
-    a = e.pitchLines?.[r],
-    o = e.pitchSteps[r] ?? e.pitchSteps[0],
-    i = Math.max(30, Math.min(1200, Number.isFinite(e.baseHz) ? e.baseHz : 220)),
-    s = a?.hz ?? i * (o?.ratio ?? 1),
-    l = (a?.offsetCents ?? o?.offsetCents ?? 0) / 1200,
-    c = n.kind === "synth" ? (n.voice.octaveBias ?? 0) : 0,
-    d = om() + c;
-  return (
-    s *
-    Math.pow(l9e(e.repetitionModel), d) *
-    Math.pow(
-      2,
-      l + (Number.isFinite(t.carrierRelativeSemitones) ? /** @type {number} */ (t.carrierRelativeSemitones) / 12 : 0)
-    )
-  );
-}
+function m9e(e, t, n) { return __XenTs_melodicTimelineAndPitchMath.computeNoteFrequencyHz(e, t, n.kind === "synth" ? (n.voice.octaveBias ?? 0) : 0, om()); }
 // F3.24 Melodic Loop: transport is not an audio modification. Persistent within this browser session.
 let /** Counts changes of the sample library; part of every key. */ __mlSampleEpoch = 0,
   /** The newest mix. @type {import('../ts/melodic/melodicRender').PreparedMix | null} */ __mlPrepared = null,

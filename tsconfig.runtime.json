@@ -17,6 +17,7 @@
     "src/ts/core/**/*.ts",
     "src/ts/runtime/**/*.ts",
     "src/ts/runtime/**/*.d.ts",
+    "src/ts/audio/**/*.ts",
     "src/ts/bass/**/*.ts",
     "src/audio/materialPackage.js",
     "src/audio/00_mask_snap.js",

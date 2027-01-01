@@ -287,18 +287,8 @@ function kUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, /*
   };
 }
 function PUe(/** @type {Xen.LoopComposer} */ e, /** @type {import('../ts/melodic/composerGestures').TimeWindowDrag} */ t, /** @type {number} */ n) {
-  const a = ((n - t.pointerStartX) / Math.max(1, t.rectWidth)) * t.totalUnits;
-  if (t.mode === "move") {
-    vx(e, t.startUnit + a, t.visibleUnits);
-    return;
-  }
-  if (t.mode === "resize-start") {
-    const i = Math.max(0, Math.min(t.endUnit - 8, t.startUnit + a));
-    vx(e, i, t.endUnit - i);
-    return;
-  }
-  const o = Math.max(t.startUnit + 8, Math.min(t.totalUnits, t.endUnit + a));
-  vx(e, t.startUnit, o - t.startUnit);
+  const r = __CP.computeOverviewTimeDrag(t, n);
+  vx(e, r.startUnit, r.visibleUnits);
 }
 function IUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, /** @type {string} */ n, /** @type {number} */ r) {
   if (!e) return null;
@@ -335,18 +325,8 @@ function EUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, /*
   };
 }
 function FUe(/** @type {Xen.LoopComposer} */ e, /** @type {import('../ts/melodic/composerGestures').PitchWindowDrag} */ t, /** @type {number} */ n) {
-  const a = ((n - t.pointerStartY) / Math.max(1, t.rectHeight)) * t.totalLines;
-  if (t.mode === "move") {
-    By(e, t.startLine - a, t.visibleLines);
-    return;
-  }
-  if (t.mode === "resize-start") {
-    const i = Math.max(t.startLine + 8, Math.min(t.totalLines, t.endLine - a));
-    By(e, t.startLine, i - t.startLine);
-    return;
-  }
-  const o = Math.max(0, Math.min(t.endLine - 8, t.startLine - a));
-  By(e, o, t.endLine - o);
+  const r = __CP.computeOverviewPitchDrag(t, n);
+  By(e, r.startLine, r.visibleLines);
 }
 function xA(e) {
   return Math.max(0, Math.min(1, e));
@@ -473,128 +453,26 @@ function LUe(e) {
   return Math.max(0, Math.min(1, e));
 }
 function BUe(/** @type {Xen.LoopComposer} */ e, t, n) {
-  const r = Xa(e),
-    a = Math.max(1, Math.min(12, e.zoom * n)),
-    o = Math.max(8, Math.min(r, r / Math.max(1, a))),
-    i = Math.max(0, r - o),
-    s = Math.max(0, Math.min(i, t - o * 0.5));
-  ((e.zoom = a), (e.scrollX = i > 0 ? LUe(s / i) : 0));
+  const r = __CP.computeComposerZoomScroll(Xa(e), e.zoom, n, t);
+  e.zoom = r.zoom;
+  e.scrollX = r.scrollX;
 }
 /* XEN-SCATTERED-TIME-01 BEGIN */
-// The Scattered projection is a coherent figure while its pitch anchor is pending.
-// Capture original positions once; preserve sub-grid timings and all note identities.
 function __xenScatteredPendingTimeFigure(/** @type {Xen.LoopComposer} */ composer, /** @type {Xen.ComposerNote} */ selected, /** @type {number} */ pointerClientX, /** @type {number} */ pixelPerUnit) {
-  if (
-    selected?.pendingPitchAnchor &&
-    selected.pendingGroup &&
-    Number.isFinite(pixelPerUnit) &&
-    pixelPerUnit > 0 &&
-    Number.isFinite(pointerClientX)
-  ) {
-    const group = composer.notes.filter(
-      (n) =>
-        n.pendingPitchAnchor === true &&
-        n.pendingGroup === selected.pendingGroup &&
-        Number.isFinite(n.startUnit) &&
-        Number.isFinite(n.durationUnits) &&
-        n.durationUnits > 0
-    );
-    if (!group.some((n) => n.id === selected.id)) return null;
-    const starts = Object.create(null);
-    let minStart = Infinity,
-      maxEnd = -Infinity;
-    for (const n of group) {
-      starts[n.id] = n.startUnit;
-      minStart = Math.min(minStart, n.startUnit);
-      maxEnd = Math.max(maxEnd, n.startUnit + n.durationUnits);
-    }
-    return {
-      pointerClientX,
-      pixelPerUnit,
-      starts,
-      minStart,
-      maxEnd,
-      trackId: selected.pendingGroup
-    };
-  }
-  if (
-    !selected?.pendingPitchAnchor ||
-    selected.carrierTransfer?.mode !== "scattered" ||
-    !Number.isFinite(selected.startUnit) ||
-    !Number.isFinite(selected.durationUnits) ||
-    selected.durationUnits <= 0 ||
-    !Number.isFinite(pixelPerUnit) ||
-    pixelPerUnit <= 0 ||
-    !Number.isFinite(pointerClientX)
-  )
-    return null;
-  const source = selected.carrierTransfer;
-  const siblings = composer.notes.filter(
-    (/** @type {Xen.ComposerNote} */ note) =>
-      note.pendingPitchAnchor === true &&
-      note.trackId === selected.trackId &&
-      note.carrierTransfer?.mode === "scattered" &&
-      note.carrierTransfer?.materialId === source.materialId &&
-      note.carrierTransfer?.projectId === source.projectId &&
-      note.carrierTransfer?.revision === source.revision &&
-      Number.isFinite(note.startUnit) &&
-      Number.isFinite(note.durationUnits) &&
-      note.durationUnits > 0
-  );
-  if (!siblings.some((note) => note.id === selected.id)) return null;
-  const starts = Object.create(null);
-  let minStart = Infinity,
-    maxEnd = -Infinity;
-  for (const note of siblings) {
-    starts[note.id] = note.startUnit;
-    minStart = Math.min(minStart, note.startUnit);
-    maxEnd = Math.max(maxEnd, note.startUnit + note.durationUnits);
-  }
-  return { pointerClientX, pixelPerUnit, starts, minStart, maxEnd, trackId: selected.trackId };
+  return __CP.captureScatteredPendingTimeFigure(composer.notes, selected, pointerClientX, pixelPerUnit);
 }
 function __xenScatteredApplyPendingTimeShift(/** @type {Xen.LoopComposer} */ composer, /** @type {import('../ts/melodic/composerGestures').NoteDrag | import('../ts/melodic/composerGestures').PendingFigure | null} */ drag, /** @type {number} */ clientX) {
   const figure = /** @type {import('../ts/melodic/composerGestures').PendingFigure | null} */ (/** @type {import('../ts/melodic/composerGestures').NoteDrag | null} */ (drag)?.pitchTimeFigure ?? drag);
-  if (
-    !figure ||
-    !Number.isFinite(clientX) ||
-    !Number.isFinite(figure.pixelPerUnit) ||
-    figure.pixelPerUnit <= 0
-  )
-    return null;
-  const capUnits = __xenMaxPatternBars * Math.max(1, composer.stepsPerBar || 16);
-  const wanted = (clientX - figure.pointerClientX) / figure.pixelPerUnit;
-  const offset = Math.max(-figure.minStart, Math.min(capUnits - figure.maxEnd, wanted));
-  if (!Number.isFinite(offset)) return null;
-  const end = figure.maxEnd + offset,
-    perBar = Math.max(1, composer.stepsPerBar || 16);
-  const neededBars = Math.max(1, Math.min(__xenMaxPatternBars, Math.ceil((end - 1e-8) / perBar)));
-  if (neededBars > composer.bars) {
-    const oldBars = composer.bars,
-      beatsPerBar = Math.max(1, composer.beatsPerBar || 4),
-      oldEndBeat = oldBars * beatsPerBar;
-    const existing =
-      Array.isArray(composer.timeGuideMarkers) && composer.timeGuideMarkers.length
-        ? composer.timeGuideMarkers
-        : ll(oldBars, beatsPerBar, Math.max(1, composer.segmentCount || 4));
-    const ids = new Set(existing.map((marker) => marker.id));
-    const appended = ll(neededBars, beatsPerBar, Math.max(1, composer.segmentCount || 4)).filter(
-      (marker) => marker.beat > oldEndBeat + 1e-8 && !ids.has(marker.id)
-    );
-    composer.timeGuideMarkers = [...existing, ...appended];
-    composer.bars = neededBars;
+  const res = __CP.computeScatteredPendingTimeShift(composer, figure, clientX, __xenMaxPatternBars, __mlGK, ll);
+  if (!res) return null;
+  if (res.expandedTimeGuideMarkers) {
+    composer.timeGuideMarkers = res.expandedTimeGuideMarkers;
+    composer.bars = res.bars;
   }
-  let changed = 0;
   for (const note of composer.notes) {
-    if (
-      !note.pendingPitchAnchor ||
-      __mlGK(note) !== figure.trackId ||
-      !Object.prototype.hasOwnProperty.call(figure.starts, note.id)
-    )
-      continue;
-    note.startUnit = Math.max(0, figure.starts[note.id] + offset);
-    changed++;
+    if (Object.prototype.hasOwnProperty.call(res.updatedStarts, note.id)) note.startUnit = res.updatedStarts[note.id];
   }
-  return { shift: offset, changed, bars: composer.bars };
+  return { shift: res.shift, changed: res.changed, bars: res.bars };
 }
 /* XEN-SCATTERED-TIME-01 END */
 /** Pointer and wheel on the note grid. A press starts one ComposerDrag; it ends with the release anywhere, or when the page is left. */

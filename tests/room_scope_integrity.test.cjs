@@ -97,12 +97,12 @@ test('xen-room-canonical: zero unbound references in extracted modules trapped i
   const postFiles = sec.files.slice(mainIdx + 1);
   const { before, iife: canonicalIifeHead } = splitAtMainIife(sec.files[mainIdx]);
   const preCode = [
-    ...preFiles.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')),
+    ...preFiles.map(readManifestFile),
     before,
   ].join('\n;\n');
   const iife = [
     canonicalIifeHead,
-    ...postFiles.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')),
+    ...postFiles.map(readManifestFile),
   ].join('\n');
 
   const trapped = findTrappedIifeReferences(preCode, iife);

@@ -60,19 +60,9 @@ function __f52EQStaticPlan(/** @type {import('../ts/runtime/drumEqAndBeatLibrary
     rates = new Map();
     __f52EQStaticPlans.set(eq, rates);
   }
-  const sampleRate = Math.max(8000, Math.min(192000, Number(rate) || 48000));
+  const sampleRate = __XenTs_drumEqFilterAndBeatMath.clampDrumEqSampleRate(rate);
   if (rates.has(sampleRate)) return rates.get(sampleRate);
-  const cfg = __XenEQ.clean({
-    a: eq.curve,
-    b: eq.curve,
-    morph: 0,
-    enabled: eq.enabled,
-    bands: eq.bands,
-    mode: "raster",
-    low: -36,
-    high: 12,
-    manualCenters: []
-  });
+  const cfg = __XenEQ.clean(__XenTs_drumEqFilterAndBeatMath.buildStaticDrumEqCleanerConfig(eq));
   const plan = __XenEQ.peekPlan(cfg, sampleRate, "drum-lane-static-preview");
   const result = { cfg, plan, filters: plan.filters.slice(0, eq.bands) };
   rates.set(sampleRate, result);
@@ -103,17 +93,10 @@ function __f52DrumEQBus(/** @type {BaseAudioContext} */ ctx, master, lane, rawEq
   }
   let bus = lanes.get(lane);
   const sampleRate = ctx.sampleRate || 48000;
-  const filters =
-    eq.schema === "drum-lane-eq-v2"
-      ? __f52EQStaticFilters(eq, sampleRate)
-          .filter((f) => Math.abs(f.gain) > 1e-6)
-          .map((f) => ({ type: "peaking", hz: f.frequency, gain: f.gain, q: f.q }))
-      : [
-          { type: "lowshelf", hz: 160, gain: eq.lowDb, q: null },
-          { type: "peaking", hz: 1000, gain: eq.midDb, q: 1 },
-          { type: "highshelf", hz: 5000, gain: eq.highDb, q: null }
-        ];
-  const topology = eq.schema + ":" + filters.length;
+  const { topology, filters } = __XenTs_drumEqFilterAndBeatMath.buildDrumEqBusFilterChain(
+    eq,
+    eq.schema === "drum-lane-eq-v2" ? __f52EQStaticFilters(eq, sampleRate) : []
+  );
   if (!bus || bus.topology !== topology) {
     const nodes = filters.map((f) => {
       const node = ctx.createBiquadFilter();
@@ -144,14 +127,13 @@ function __f52DrumEQBus(/** @type {BaseAudioContext} */ ctx, master, lane, rawEq
       }, 30000);
     }
   }
-  const time = Math.max(ctx.currentTime || 0, Number.isFinite(at) ? at : 0),
-    maxHz = sampleRate * 0.47;
+  const time = Math.max(ctx.currentTime || 0, Number.isFinite(at) ? at : 0);
   filters.forEach((f, index) => {
     const node = bus.nodes[index];
-    node.frequency.setValueAtTime(Math.min(maxHz, f.hz), time);
-    if (f.q !== null && f.q !== undefined)
-      node.Q.setValueAtTime(Math.max(0.1, Math.min(40, f.q || 1)), time);
-    node.gain.setValueAtTime(f.gain, time);
+    const target = __XenTs_drumEqFilterAndBeatMath.clampDrumEqFilterTarget(f, sampleRate);
+    node.frequency.setValueAtTime(target.hz, time);
+    if (target.q !== null) node.Q.setValueAtTime(target.q, time);
+    node.gain.setValueAtTime(target.gain, time);
   });
   return bus.nodes[0] || master;
 }
@@ -621,48 +603,69 @@ async function Sfe(e) {
       playlistImported: false
     };
   const existing = await JH();
-  const records = e.mode === "replace" ? [] : existing;
-  const byId = new Map(records.map((row) => [row.id, row]));
-  const byName = new Map(records.map((row) => [_2(row), row]));
-  const deletes = e.mode === "replace" ? existing.map((row) => row.id) : [];
-  const puts = [];
-  let imported = 0,
-    skipped = 0,
-    replaced = 0;
-  for (const item of payload.entries) {
-    const byIdentity = byId.get(item.id) ?? null;
-    if (e.mode === "merge" && byIdentity) {
-      skipped++;
-      continue;
-    }
-    const matched = e.mode === "differential" ? (byIdentity ?? byName.get(_2(item)) ?? null) : null;
-    const row = YH({
-      ...item,
-      id: matched?.id ?? item.id,
-      sourceWorkspace: item.sourceWorkspace ?? "workspace-package"
-    });
-    if (matched) replaced++;
-    puts.push(row);
-    byId.set(row.id, row);
-    byName.set(_2(row), row);
-    imported++;
-  }
-  if (deletes.length || puts.length) {
+  const plan =
+    typeof __XenTs_drumEqFilterAndBeatMath !== "undefined"
+      ? __XenTs_drumEqFilterAndBeatMath.planDrumConfigImportBatch({
+          mode: e.mode,
+          payloadEntries: payload.entries,
+          existingEntries: existing,
+          normalizeMatchName: _2,
+          cloneEntry: YH
+        })
+      : (() => {
+          const records = e.mode === "replace" ? [] : existing,
+            byId = new Map(records.map((x) => [x.id, x])),
+            byName = new Map(records.map((x) => [_2(x), x])),
+            deletes = e.mode === "replace" ? existing.map((x) => x.id) : [],
+            puts = [];
+          let importedCount = 0,
+            skippedCount = 0,
+            replacedCount = 0;
+          for (const item of payload.entries) {
+            const byIdentity = byId.get(item.id) ?? null;
+            if (e.mode === "merge" && byIdentity) {
+              skippedCount++;
+              continue;
+            }
+            const matched =
+              e.mode === "differential" ? (byIdentity ?? byName.get(_2(item)) ?? null) : null;
+            const row = YH({
+              ...item,
+              id: matched?.id ?? item.id,
+              sourceWorkspace: item.sourceWorkspace ?? "workspace-package"
+            });
+            if (matched) replacedCount++;
+            puts.push(row);
+            byId.set(row.id, row);
+            byName.set(_2(row), row);
+            importedCount++;
+          }
+          return {
+            deletes,
+            puts,
+            nextEntries: [...byId.values()],
+            importedCount,
+            skippedCount,
+            replacedCount,
+            dedupedCount: 0
+          };
+        })();
+  if (plan.deletes.length || plan.puts.length) {
     await __xenIDBTransaction(
       jw,
       "readwrite",
       (store) => {
-        for (const id of deletes) store.delete(id);
-        for (const row of puts) store.put(row);
+        for (const id of plan.deletes) store.delete(id);
+        for (const row of plan.puts) store.put(row);
       },
       "Failed to commit drum configuration package atomically"
     );
     // No mutation of in-memory cache before transaction completion.
-    for (const id of deletes) zS.add(id);
-    for (const row of puts) zS.delete(row.id);
-    jS([...byId.values()]);
-    for (const id of deletes) HT("deleted", { id });
-    for (const row of puts)
+    for (const id of plan.deletes) zS.add(id);
+    for (const row of plan.puts) zS.delete(row.id);
+    jS(plan.nextEntries);
+    for (const id of plan.deletes) HT("deleted", { id });
+    for (const row of plan.puts)
       HT("registered", { id: row.id, name: row.name, presetSource: row.presetSource });
   }
   let playlistImported = false;
@@ -674,10 +677,10 @@ async function Sfe(e) {
     playlistImported = true;
   }
   return {
-    importedCount: imported,
-    skippedCount: skipped,
-    replacedCount: replaced,
-    dedupedCount: 0,
+    importedCount: plan.importedCount,
+    skippedCount: plan.skippedCount,
+    replacedCount: plan.replacedCount,
+    dedupedCount: plan.dedupedCount,
     playlistImported
   };
 }
@@ -849,43 +852,22 @@ function __xenMaterialLoopPhaseSec(plan, attBeats, bpm, elapsedSourceSec = 0) {
 /** @returns {import('../ts/live/materialPlayer').MaterialPlan} */
 function zfe(/** @type {Xen.Props<'audioCtx'>} */ e) {
   const t = _fe(e.bpm),
-    n = readGridClock({ nowSec: Ii(e.audioCtx), bpm: t, grid: s3, anchorSec: Nfe }),
-    r = n.quantizeStepSec * s3,
-    fractional = Number.isFinite(e.entry?.bars) && e.entry.bars > 0 && e.entry.bars < 1,
-    // Fractional material is a musical span, not a new discrete bar count.
-    // Preserve the pre-FMB whole-bar path byte-equivalent in plan arithmetic.
-    a = fractional ? e.entry.bars * tV(e.timeMode) : Hw(e.entry, e.timeMode),
-    o = fractional ? r * a : Math.max(0.25, r * a),
-    i = Math.max(0.01, Number.isFinite(e.bufferDurationSec) ? e.bufferDurationSec : 0.01),
-    s = Math.max(0, Math.min(i - 0.01, e.entry.loopStartSec ?? 0)),
-    l = Math.max(s + 0.01, Math.min(i, e.entry.loopEndSec ?? i)),
-    c = Math.max(0.01, l - s),
-    requiredRate = c / o,
-    supported =
-      !fractional ||
-      (Number.isFinite(requiredRate) && requiredRate >= 0.125 && requiredRate <= 8 && o >= 0.01),
-    unsupportedReason = supported
-      ? null
-      : `Material Track: ${__xenFormatAudioMaterialBars(e.entry?.bars)} bars needs ${Number.isFinite(requiredRate) ? requiredRate.toFixed(3) : "invalid"}× playback at ${(o * 1e3).toFixed(2)} ms; safe native range is 0.125–8× and >=10 ms`,
-    d = clampFinite(requiredRate, 0.125, 8),
-    p = Math.max(1e-4, e.volume),
-    f = e.syncToBeat ? __XenLiveTempo.alignBar(n.audioNowSec + 1e-6, r, t) : n.audioNowSec + 0.01;
-  /* LIVE-TEMPO-01: the bar line of the tempo map (classic formula without a ramp) */ return {
-    sharedTime: n,
-    barDurationSec: r,
-    interpretedBars: a,
-    desiredLoopDurationSec: o,
-    loopStartSec: s,
-    loopEndSec: l,
-    sourceDurationSec: c,
-    playbackRate: d,
-    supported,
-    unsupportedReason,
-    requiredRate,
-    gainValue: p,
-    startAtSec: f,
-    syncToBeat: e.syncToBeat
-  };
+    n = readGridClock({ nowSec: Ii(e.audioCtx), bpm: t, grid: s3, anchorSec: Nfe });
+  /* LIVE-TEMPO-01: the bar line of the tempo map (classic formula without a ramp) */
+  return /** @type {import('../ts/live/materialPlayer').MaterialPlan} */ (
+    __XenTs_drumEqFilterAndBeatMath.computeMaterialLoopPlaybackPlan({
+      sharedTime: n,
+      entry: e.entry,
+      bufferDurationSec: e.bufferDurationSec,
+      bpm: t,
+      timeMode: e.timeMode,
+      volume: e.volume,
+      syncToBeat: e.syncToBeat,
+      stepsPerBar: s3,
+      alignBar: (at, step, bpm) => __XenLiveTempo.alignBar(at, step, bpm),
+      formatBars: __xenFormatAudioMaterialBars
+    })
+  );
 }
 /* TS-MOD-12: materialTrackLifecycleRegistry -> src/ts/runtime/lifecycleRegistries.ts */
 const {
@@ -923,30 +905,31 @@ const __XenMaterialLivePhase = (() => {
     },
     read(id, attBeats = 0, muted = false, rafMs) {
       const row = id ? active.get(id) : null;
-      if (!row || muted || !row.ctx || row.ctx.state !== "running")
+      const running = Boolean(row && row.ctx && row.ctx.state === "running");
+      if (!row || !running)
         return { state: "idle", progress01: 0, bars: row?.bars || 1 };
       const vc = globalThis.__XenVisualClock;
       const now =
         vc && typeof vc.smoothTime === "function"
           ? vc.smoothTime(row.ctx, rafMs, { audible: true })
           : row.ctx.currentTime;
-      if (now < row.startAtSec)
-        return { state: "armed", progress01: 0, bars: row.bars, waitSec: row.startAtSec - now };
-      const dur = Math.max(1e-4, row.duration || 1);
       const bpm = Math.max(40, row.bpm || 120);
-      const elapsed =
+      const warpedElapsedSec =
         typeof __XenLiveTempo !== "undefined" && typeof __XenLiveTempo.warpElapsed === "function"
           ? __XenLiveTempo.warpElapsed(now, row.originSec, bpm)
-          : now - row.originSec;
-      const shift = -(Number.isFinite(attBeats) ? attBeats : 0) * (60 / bpm);
-      const raw = elapsed + shift;
-      const pos = ((raw % dur) + dur) % dur;
-      return {
-        state: "playing",
-        progress01: Math.max(0, Math.min(1, pos / dur)),
+          : null;
+      return __XenTs_drumEqFilterAndBeatMath.computeMaterialLivePhaseSnapshot({
+        running,
+        muted,
+        nowSec: now,
+        startAtSec: row.startAtSec,
+        originSec: row.originSec,
+        durationSec: row.duration,
         bars: row.bars,
-        loopBeats: (dur * bpm) / 60
-      };
+        bpm,
+        attBeats,
+        warpedElapsedSec
+      });
     },
     anyRunning() {
       for (const row of active.values()) if (row.ctx && row.ctx.state === "running") return true;
@@ -972,13 +955,8 @@ const __XenRflLivePhase = (() => {
     },
     snapshot: () => cur,
     read(rafMs) {
-      if (
-        !cur ||
-        !cur.ctx ||
-        cur.ctx.state !== "running" ||
-        !Number.isFinite(cur.anchorSec) ||
-        !(cur.durationSec > 0)
-      ) {
+      const running = Boolean(cur && cur.ctx && cur.ctx.state === "running");
+      if (!cur || !running || !Number.isFinite(cur.anchorSec) || !(cur.durationSec > 0)) {
         return {
           state: "idle",
           progress01: 0,
@@ -991,29 +969,22 @@ const __XenRflLivePhase = (() => {
         vc && typeof vc.smoothTime === "function"
           ? vc.smoothTime(cur.ctx, rafMs, { audible: true })
           : cur.ctx.currentTime;
-      if (now < cur.anchorSec)
-        return {
-          state: "armed",
-          progress01: 0,
-          bars: cur.bars || 1,
-          rawBars: cur.rawBars || null,
-          waitSec: cur.anchorSec - now
-        };
-      const dur = Math.max(1e-4, cur.durationSec);
       const bpm = Math.max(40, cur.bpm || 108);
-      const elapsed =
+      const warpedElapsedSec =
         typeof __XenLiveTempo !== "undefined" && typeof __XenLiveTempo.warpElapsed === "function"
           ? __XenLiveTempo.warpElapsed(now, cur.anchorSec, bpm)
-          : now - cur.anchorSec;
-      const pos = ((elapsed % dur) + dur) % dur;
-      return {
-        state: "playing",
-        progress01: Math.max(0, Math.min(1, pos / dur)),
-        bars: cur.bars || 1,
-        rawBars: cur.rawBars || null,
-        durationSec: dur,
-        entryId: cur.entryId || null
-      };
+          : null;
+      return __XenTs_drumEqFilterAndBeatMath.computeRflLivePhaseSnapshot({
+        running,
+        nowSec: now,
+        anchorSec: cur.anchorSec,
+        durationSec: cur.durationSec,
+        bars: cur.bars,
+        rawBars: cur.rawBars,
+        bpm,
+        entryId: cur.entryId,
+        warpedElapsedSec
+      });
     }
   });
 })();
@@ -1076,11 +1047,8 @@ function __xenLRF5MaterialShadow(/** @type {import('../ts/live/materialPlayer').
 }
 /* LRF5.3: compact C1 smoothstep amplitude pair; both curves add to unity.
  * A and B stay on the AudioContext timeline, not the polling / event-loop clock. */
-const __xenLRF53CurveUp = Float32Array.from({ length: 33 }, (_, i) => {
-  const u = i / 32;
-  return u * u * (3 - 2 * u);
-});
-const __xenLRF53CurveDown = Float32Array.from(__xenLRF53CurveUp, (x) => 1 - x);
+const __xenLRF53CurveUp = __XenTs_drumEqFilterAndBeatMath.LRF53_CURVE_UP;
+const __xenLRF53CurveDown = __XenTs_drumEqFilterAndBeatMath.LRF53_CURVE_DOWN;
 function __xenLRF53Fade(/** @type {AudioParam} */ param, ctx, at, seconds, level, descending) {
   if (ctx.state !== "running" || !(seconds > 0)) return false;
   const now = ctx.currentTime;
@@ -1119,15 +1087,17 @@ function __xenLRF53Fade(/** @type {AudioParam} */ param, ctx, at, seconds, level
  * A boundary that has already entered the 80 ms preparation safety window
  * cannot be reached retroactively: choose the next room bar instead. */
 function __xenLRF55NextRoomBar(plan, now, minLeadSec = 0.08) {
-  const step = plan?.barDurationSec,
-    anchor = plan?.sharedTime?.anchorSec ?? 0;
-  if (!Number.isFinite(step) || !(step > 0) || !Number.isFinite(anchor) || !Number.isFinite(now))
-    return null;
-  const earliest = now + Math.max(0.035, minLeadSec);
-  if (typeof __XenLiveTempo !== "undefined" && __XenLiveTempo.mappedFor(plan?.sharedTime?.bpm))
-    return __XenLiveTempo.alignBar(earliest, step, plan.sharedTime.bpm); /* LIVE-TEMPO-01 */
-  const barIndex = Math.max(1, Math.ceil((earliest - anchor) / step - 1e-10));
-  return anchor + barIndex * step;
+  const mappedBpm = plan?.sharedTime?.bpm;
+  return __XenTs_drumEqFilterAndBeatMath.computeNextRoomBarBoundary({
+    barDurationSec: plan?.barDurationSec,
+    anchorSec: plan?.sharedTime?.anchorSec ?? 0,
+    nowSec: now,
+    minLeadSec,
+    mappedAlignBar:
+      typeof __XenLiveTempo !== "undefined" && __XenLiveTempo.mappedFor(mappedBpm)
+        ? (earliest, step) => __XenLiveTempo.alignBar(earliest, step, mappedBpm)
+        : null
+  });
 }
 function __xenLRF5MaterialFadeOld(refs, at, seconds) {
   const gain = refs.gainRef.current,
@@ -1196,37 +1166,21 @@ function __xenBoundAudioBufferCache(
   maxCount = 16,
   maxBytes = 128 * 1024 * 1024
 ) {
-  if (!cache || !buffer) return buffer;
-  cache.delete(key);
-  cache.set(key, buffer);
-  let bytes = 0;
-  for (const b of cache.values()) bytes += (b?.length ?? 0) * (b?.numberOfChannels ?? 1) * 4;
-  if (cache.size <= maxCount && bytes <= maxBytes) return buffer;
-  for (const [oldKey, oldBuf] of cache) {
-    if (oldKey === key) continue;
-    if (cache.size <= maxCount && bytes <= maxBytes) break;
-    cache.delete(oldKey);
-    bytes -= (oldBuf?.length ?? 0) * (oldBuf?.numberOfChannels ?? 1) * 4;
-  }
-  return buffer;
+  return __XenTs_materialLibraryAndRflMath.enforceAudioBufferCacheBudget(
+    cache,
+    key,
+    buffer,
+    maxCount,
+    maxBytes
+  );
 }
 /* LOOP-TRIM-LIVE-01: the take's own loop region (the same clamping as zfe) and a whole-bar trim of it. One source bar = the region / its bars,
    so the playback rate of a trimmed loop is exactly the rate of the whole take (a running player can keep it). */
 function __xenMaterialNaturalRegion(entry, duration) {
-  const dur = Math.max(0.01, Number.isFinite(duration) ? duration : 0.01),
-    start = Math.max(0, Math.min(dur - 0.01, entry?.loopStartSec ?? 0)),
-    end = Math.max(start + 0.01, Math.min(dur, entry?.loopEndSec ?? dur));
-  return { start, end };
+  return __XenTs_materialLibraryAndRflMath.computeMaterialNaturalRegion(entry, duration);
 }
 function __xenMaterialTrimEntry(/** @type {Xen.MaterialEntry} */ entry, trim, natural) {
-  const bars = Math.max(1, Math.round(Number(entry.bars) || 1)),
-    bar = (natural.end - natural.start) / bars;
-  return {
-    ...entry,
-    bars: trim.bars,
-    loopStartSec: natural.start - trim.front * bar,
-    loopEndSec: natural.end + trim.back * bar
-  };
+  return __XenTs_materialLibraryAndRflMath.applyWholeBarMaterialTrim(entry, trim, natural);
 }
 /* LOOP-TRIM-LIVE-01: a pure trim of the material that is playing, on the same running phase player: its loop bounds move at the next bar (the
    bar the old handoff would have used, same phase mapping), the playhead goes on. No new graph, no PCM transfer, no crossfade between two players.
@@ -1358,18 +1312,7 @@ function __xenMaterialLiveCrop(/** @type {{ refs: import('../ts/live/materialPla
   return true;
 }
 function Kfe(e) {
-  const { entries: t, currentId: n, currentActive: r, pendingRegisteredId: a } = e;
-  if (e.preserveCurrentId && !a) return { patch: null, clearPendingRegisteredId: !1 };
-  if (!t.length)
-    return n
-      ? { patch: { materialLoopId: "", materialLoopActive: !1 }, clearPendingRegisteredId: !0 }
-      : { patch: null, clearPendingRegisteredId: !0 };
-  if (n && t.some((i) => i.id === n)) return { patch: null, clearPendingRegisteredId: !1 };
-  const o = a ? (t.find((i) => i.id === a)?.id ?? "") : "";
-  return {
-    patch: { materialLoopId: o || t[0].id, materialLoopActive: r || !!o },
-    clearPendingRegisteredId: !!o
-  };
+  return __XenTs_materialLibraryAndRflMath.reconcileMaterialLoopSelection(e);
 }
 async function $fe(/** @type {import('../ts/live/materialPlayer').MaterialStart} */ e) {
   const {
@@ -1501,12 +1444,16 @@ async function $fe(/** @type {import('../ts/live/materialPlayer').MaterialStart}
   const currentVoice = __XenMaterialVoiceMix.get(n.id);
   // A change to ATT rephases ONLY this source. Use its original time origin
   // so the 4/5/7-bar timeline stays intact; no new wait for a global bar.
-  const preservePhase =
-    previousTimeline?.entryId === n.id &&
-    previousTimeline?.ctx === t &&
-    Math.abs(previousTimeline.playbackRate - d.playbackRate) < 1e-6 &&
-    Math.abs(previousTimeline.duration - d.desiredLoopDurationSec) < 1e-6 &&
-    previousTimeline.bpm === r;
+  const preservePhase = __XenTs_drumEqFilterAndBeatMath.shouldPreserveMaterialPhase(
+    previousTimeline,
+    {
+      entryId: n.id,
+      sameContext: previousTimeline?.ctx === t,
+      playbackRate: d.playbackRate,
+      duration: d.desiredLoopDurationSec,
+      bpm: r
+    }
+  );
   const liveOrigin = typeof __XenLoopRec !== "undefined" ? __XenLoopRec.origin(n.id, t) : null;
   if (preservePhase || (liveOrigin !== null && !hasOld))
     d.startAtSec = t.currentTime + (hasOld ? 0.08 : 0.012);
@@ -1619,15 +1566,16 @@ async function $fe(/** @type {import('../ts/live/materialPlayer').MaterialStart}
   const initialAttack =
     phasePlayer || e.forceNativePhase ? currentVoice.att : currentVoice.attApplied;
   const offset = __xenMaterialLoopPhaseSec(d, initialAttack, r, attackPhase);
-  const preflightAt = hasOld ? Math.max(t.currentTime + 0.012, d.startAtSec - 0.25) : d.startAtSec;
-  const preflightOffset =
-    preflightAt < d.startAtSec
-      ? d.loopStartSec +
-        ((((offset - d.loopStartSec - (d.startAtSec - preflightAt) * d.playbackRate) %
-          d.sourceDurationSec) +
-          d.sourceDurationSec) %
-          d.sourceDurationSec)
-      : offset;
+  const { preflightAt, preflightOffset } =
+    __XenTs_drumEqFilterAndBeatMath.computePreflightLoopOffset({
+      hasOld,
+      nowSec: t.currentTime,
+      startAtSec: d.startAtSec,
+      offsetSec: offset,
+      loopStartSec: d.loopStartSec,
+      sourceDurationSec: d.sourceDurationSec,
+      playbackRate: d.playbackRate
+    });
   // Audio clock owns this boundary; a rest at the beginning of B is VALID.
   const xfadeAt = d.startAtSec;
   const releaseProbe = () => {};

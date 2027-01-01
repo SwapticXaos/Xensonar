@@ -31,82 +31,37 @@ function __mlNextDrumVelocity(value, button) {
   return button === 2 ? 0 : A7(value);
 }
 /* A shifted segment boundary is an actual musical timing boundary, not a cosmetic swing slider. */
-const __mlDrumLabelWidth = 88; // Shared width for grid labels (+Solo/Mute), Shuffle marker strip, and minimum scroll content.
+const __mlDrumLabelWidth = __XenTs_drumGridAndEqViewMath.DRUM_LABEL_WIDTH_PX;
 /** @param {import('../ts/live/drumMachine').DrumGrid} grid */
 function __mlDrumGridColumns(grid) {
-  const bars = Math.max(1, grid.bars || 1),
-    seg = Math.max(1, grid.segmentsPerBar || 16),
-    cuts = [0, ...sl(grid.segmentMarkers, seg), 1];
-  return (
-    `${__mlDrumLabelWidth}px ` +
-    Array.from(
-      { length: bars * seg },
-      (_, i) => Math.max(0.00001, cuts[(i % seg) + 1] - cuts[i % seg]) * 1000 + "fr"
-    ).join(" ")
+  const seg = Math.max(1, grid.segmentsPerBar || 16);
+  return __XenTs_drumGridAndEqViewMath.computeDrumGridColumnTemplate(
+    grid.bars || 1,
+    seg,
+    sl(grid.segmentMarkers, seg),
+    __mlDrumLabelWidth
   );
 }
 /** Step that sounds at a moment of the pattern. −1 = none.
  * @param {number} ratio 0…1 of the pattern @param {number} bars @param {number} segmentsPerBar @param {number[]} segmentMarkers */
 function __mlPreviewMarkerIndex(ratio, bars, segmentsPerBar, segmentMarkers) {
-  const count = Math.max(1, Math.round(bars || 1)),
-    segments = Math.max(1, Math.round(segmentsPerBar || 16));
-  if (!Number.isFinite(ratio)) return -1;
-  const wrapped = ratio < 0 ? ((ratio % 1) + 1) % 1 : ratio % 1;
-  let position = wrapped * count;
-  if (Math.abs(position - Math.round(position)) < 1e-9) position = Math.round(position) % count;
-  const bar = Math.min(count - 1, Math.floor(position));
-  const local = position - bar,
-    cuts = [0, ...sl(segmentMarkers, segments), 1];
-  for (let step = 0; step < segments; step++)
-    if (local < cuts[step + 1] - 1e-10) return bar * segments + step;
-  return bar * segments + segments - 1;
+  const seg = Math.max(1, Math.round(segmentsPerBar || 16));
+  return __XenTs_drumGridAndEqViewMath.computeDrumPreviewMarkerIndex(
+    ratio,
+    bars,
+    seg,
+    sl(segmentMarkers, seg)
+  );
 }
 
 /* DRUM-SLOTS-06: Six native raw-audio lanes. The sample database owns the original Blob; the beat owns only its reference. */
-const __f52SampleLanes = ["sample1", "sample2", "sample3", "sample4", "sample5", "sample6"];
-/* The same lane semantics are used by the full canvas and the compact live editor. */
-const /** @type {Record<string, string>} */ __f52DrumLaneNames = {
-  kick: "Kick",
-  snare: "Snare",
-  hatClosed: "Hi-hat",
-  hatOpen: "Open hat",
-  clap: "Clap",
-  perc: "Percussion",
-  sample1: "Sample A",
-  sample2: "Sample B",
-  sample3: "Sample C",
-  sample4: "Sample D",
-  sample5: "Sample E",
-  sample6: "Sample F"
-};
-const /** @type {Record<string, string>} */ __f52DrumLaneColors = {
-  sample1: "#2dd4bf",
-  sample2: "#14b8a6",
-  sample3: "#0d9488",
-  sample4: "#38bdf8",
-  sample5: "#818cf8",
-  sample6: "#a78bfa"
-};
+const __f52SampleLanes = __XenTs_drumGridAndEqViewMath.DRUM_SAMPLE_LANES;
+const /** @type {Record<string, string>} */ __f52DrumLaneNames = __XenTs_drumGridAndEqViewMath.DRUM_LANE_NAMES;
+const /** @type {Record<string, string>} */ __f52DrumLaneColors = __XenTs_drumGridAndEqViewMath.DRUM_LANE_COLORS;
 
 /** @param {any} input @returns {Record<string, import('../ts/live/drumMachine').DrumSampleSlot>} */
 function __f52NormalizeSampleSlots(input) {
-  const source = input && typeof input === "object" ? input : {};
-  return Object.fromEntries(
-    __f52SampleLanes.map((lane) => {
-      const row = source[lane] || {};
-      return [
-        lane,
-        {
-          id: typeof row.id === "string" ? row.id.slice(0, 160) : "",
-          name: typeof row.name === "string" ? row.name.slice(0, 140) : "",
-          volume: Math.max(0, Math.min(2, Number.isFinite(row.volume) ? row.volume : 1)),
-          pan: Math.max(-1, Math.min(1, Number.isFinite(row.pan) ? row.pan : 0)),
-          muted: row.muted === true,
-          eq: __f52EQNormalize(row.eq)
-        }
-      ];
-    })
-  );
+  return __XenTs_drumGridAndEqViewMath.normalizeDrumSampleSlots(input, __f52EQNormalize);
 }
 async function __f52ImportDrumSample(/** @type {File} */ file) {
   // Reuse the Melodic Loop Sample Database, but do not estimate pitch on percussion/noise.
@@ -136,13 +91,10 @@ async function __f52ImportDrumSample(/** @type {File} */ file) {
 /** A copy in which all six lanes for recordings are there.
  * @param {import('../ts/live/drumMachine').DrumGrid} base @returns {import('../ts/live/drumMachine').EditableGrid} */
 function __f52EnsureDrumGrid(base) {
-  const grid = /** @type {import('../ts/live/drumMachine').EditableGrid} */ (im(base));
-  grid.sampleSlots = __f52NormalizeSampleSlots(grid.sampleSlots);
-  for (const lane of __f52SampleLanes) {
-    if (!grid.laneOrder.includes(lane)) grid.laneOrder.push(lane);
-    if (!grid.laneSteps[lane]) grid.laneSteps[lane] = Array(grid.stepCount).fill(0);
-  }
-  return grid;
+  return __XenTs_drumGridAndEqViewMath.ensureDrumSampleLanes(
+    /** @type {import('../ts/live/drumMachine').EditableGrid} */ (im(base)),
+    __f52EQNormalize
+  );
 }
 
 /* One canonical beat, one sample-slot commit path in both rooms. */
@@ -307,24 +259,7 @@ function __xenRequestDrumMuteRefresh() {
  * response painter and raster-band planner, configured as one STATIC curve.
  * Neither a second graphical editor nor a live per-lane A/B owner exists. */
 function __f52EQLegacyCurve(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqV1} */ eq) {
-  const points = [
-    [0, eq.lowDb < 0 ? eq.lowDb / 36 : eq.lowDb / 12],
-    [Math.log(160 / 20) / Math.log(1000), eq.lowDb < 0 ? eq.lowDb / 36 : eq.lowDb / 12],
-    [Math.log(1000 / 20) / Math.log(1000), eq.midDb < 0 ? eq.midDb / 36 : eq.midDb / 12],
-    [Math.log(5000 / 20) / Math.log(1000), eq.highDb < 0 ? eq.highDb / 36 : eq.highDb / 12],
-    [1, eq.highDb < 0 ? eq.highDb / 36 : eq.highDb / 12]
-  ];
-  return Array.from({ length: 360 }, (_, i) => {
-    const x = i / 359;
-    let n = 0;
-    while (n < points.length - 2 && x > points[n + 1][0]) n++;
-    const [x0, y0] = points[n],
-      [x1, y1] = points[n + 1];
-    return Math.max(
-      -1,
-      Math.min(1, y0 + (y1 - y0) * Math.max(0, Math.min(1, (x - x0) / Math.max(1e-8, x1 - x0))))
-    );
-  });
+  return __XenTs_drumGridAndEqViewMath.buildLegacyDrumEqCurve(eq);
 }
 function __f52EQEditor(rawEq) {
   const eq = __f52EQNormalize(rawEq);
@@ -345,50 +280,12 @@ function __f52EQView(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').Dru
       color: "#63ded9"
     };
   }
-  // A previously saved v1 three-band EQ remains exactly the old acoustic
-  // response. Merely opening its editor never changes either its sound or data.
-  const editor = __f52EQEditor(eq);
-  const coefficients = __f52EQActive(eq)
-    ? /** @type {[type: string, hz: number, db: number][]} */ ([
-        ["low", 160, eq.lowDb],
-        ["peak", 1000, eq.midDb],
-        ["high", 5000, eq.highDb]
-      ])
-        .filter(([, , db]) => Math.abs(db) > 1e-6)
-        .map(([type, hz, db]) => __f52EQCoefficients(type, hz, db, sampleRate))
-    : [];
-  const response = (hz) => {
-    const w = (2 * Math.PI * hz) / sampleRate,
-      c1 = Math.cos(w),
-      s1 = Math.sin(w),
-      c2 = Math.cos(2 * w),
-      s2 = Math.sin(2 * w);
-    return coefficients.reduce((db, [b0, b1, b2, a1, a2]) => {
-      const nr = b0 + b1 * c1 + b2 * c2,
-        ni = -b1 * s1 - b2 * s2,
-        dr = 1 + a1 * c1 + a2 * c2,
-        di = -a1 * s1 - a2 * s2;
-      return (
-        db +
-        10 * Math.log10(Math.max(1e-12, (nr * nr + ni * ni) / Math.max(1e-12, dr * dr + di * di)))
-      );
-    }, 0);
-  };
-  const xs = Array.from({ length: 180 }, (_, i) => i / 179),
-    top = Math.min(20000, sampleRate * 0.45);
-  const profile = { x: xs, db: xs.map((x) => response(Math.min(top, 20 * Math.pow(1000, x)))) };
-  const anchors = [160, 1000, 5000].map((hz, i) => ({
-    x: Math.log(hz / 20) / Math.log(1000),
-    goal: [eq.lowDb, eq.midDb, eq.highDb][i],
-    actual: response(hz)
-  }));
-  return {
-    cfg: { bands: editor.bands, mode: "raster", high: 12, low: -36 },
-    plan: { anchors },
-    profile,
+  return __XenTs_drumGridAndEqViewMath.buildLegacyDrumEqResponseView(
+    eq,
+    __f52EQActive(eq),
     sampleRate,
-    color: "#63ded9"
-  };
+    __f52EQCoefficients
+  );
 }
 const __f52EQSharedPaintCSS = `
 .xen-drum-shared-paint .nd-shared-field-compact{padding:0!important;border:0!important;background:transparent!important}
@@ -531,39 +428,16 @@ function __f52LaneEQControls({ lane }) {
 function __f52HitVisualOffset(grid, lane, index) {
   const value = grid?.laneSteps?.[lane]?.[index] || 0;
   if (value <= 0) return 0;
-  return Math.max(
-    -0.45,
-    Math.min(
-      0.45,
-      WH(grid?.stepPrograms?.[lane]?.[index], lane, index, value).microOffsetRatio || 0
-    )
+  return __XenTs_drumGridAndEqViewMath.computeDrumHitVisualOffset(
+    value,
+    WH(grid?.stepPrograms?.[lane]?.[index], lane, index, value).microOffsetRatio
   );
 }
 /* A single per-hit mutation contract for both full-room and compact editors. */
 /** Writes into `next`, which must be a copy of its own. false = unknown field.
  * @param {import('../ts/live/drumMachine').DrumGrid} next @param {string} lane @param {number} index @param {import('../ts/live/drumMachine').HitField | string} field @param {number} value */
 function __f52ApplyHitField(next, lane, index, field, value) {
-  const base = next.laneSteps[lane]?.[index] || 0;
-  const p = WH(next.stepPrograms?.[lane]?.[index], lane, index, base);
-  if (field === "velocity") {
-    const v = Math.max(0, Math.min(1.25, value));
-    next.laneSteps[lane][index] = v;
-    p.value = v;
-  } else if (field === "offset") p.microOffsetRatio = Math.max(-0.45, Math.min(0.45, value));
-  else if (field === "pan")
-    p.layers = [
-      { ...p.layers[0], panOffset: Math.max(-1, Math.min(1, value)) },
-      ...p.layers.slice(1)
-    ];
-  else if (field === "probability") p.probability = Math.max(0, Math.min(1, value));
-  else if (field === "decay") p.decayLock = Math.max(0.2, Math.min(2, value));
-  else if (field === "tone") p.toneLock = Math.max(0, Math.min(1, value));
-  else if (field === "ratchet") p.ratchet = Math.max(1, Math.min(4, Math.round(value)));
-  else if (field === "flam") p.flam = Math.max(0, Math.min(1, value));
-  else if (field === "hall") p.hall = Math.max(0, Math.min(1, value));
-  else return false;
-  next.stepPrograms[lane] = { ...(next.stepPrograms[lane] || {}), [index]: p };
-  return true;
+  return __XenTs_drumGridAndEqViewMath.applyDrumHitField(next, lane, index, field, value, WH);
 }
 /** @param {string} lane @param {number} index @param {import('../ts/live/drumMachine').HitField | string} field @param {number} value */
 function __f52PatchDrumHit(lane, index, field, value) {
@@ -2578,25 +2452,9 @@ function $G(e) {
 function Yl() {
   if (typeof window > "u") return P2;
   try {
-    const e = JSON.parse(window.localStorage.getItem(UG) || "null");
-    return !e || typeof e != "object"
-      ? P2
-      : {
-          orderedIds: Array.isArray(e.orderedIds)
-            ? e.orderedIds.filter((t) => typeof t == "string")
-            : [],
-          hiddenIds: Array.isArray(e.hiddenIds)
-            ? e.hiddenIds.filter((t) => typeof t == "string")
-            : [],
-          aliases:
-            e.aliases && typeof e.aliases == "object"
-              ? Object.fromEntries(
-                  Object.entries(e.aliases).filter(
-                    (t) => typeof t[0] == "string" && typeof t[1] == "string"
-                  )
-                )
-              : {}
-        };
+    return __XenTs_drumGridAndEqViewMath.sanitizeDrumPlaylistState(
+      JSON.parse(window.localStorage.getItem(UG) || "null")
+    );
   } catch {
     return P2;
   }
@@ -2632,24 +2490,10 @@ function vce(e) {
   ];
 }
 function nM(e) {
-  const t = e.state ?? Yl(),
-    n = vce(e),
-    r = new Map(n.map((i) => [i.id, i])),
-    a = [
-      ...t.orderedIds.filter((i) => r.has(i)),
-      ...n.map((i) => i.id).filter((i) => !t.orderedIds.includes(i))
-    ],
-    o = new Set(t.hiddenIds);
-  return a
-    .map((i) => r.get(i))
-    .filter((i) => i !== void 0 && !o.has(i.id))
-    .map((i) => {
-      const s = t.aliases[i.id]?.trim();
-      return s ? { ...i, name: s } : i;
-    });
+  return __XenTs_drumGridAndEqViewMath.resolveDrumPlaylistEntries(vce(e), e.state ?? Yl());
 }
 function XG(/** @type {Xen.LiveParams} */ e) {
-  return e.drumConfigMode === "exported" && e.drumConfigId ? $G(e.drumConfigId) : KG(e.drumPattern);
+  return __XenTs_drumGridAndEqViewMath.resolveActiveDrumPlaylistId(e);
 }
 function YG(e) {
   return e.kind === "exported"
@@ -2666,18 +2510,8 @@ function JG(e) {
   return e.entries.find((n) => n.id === t) ?? e.entries[0] ?? null;
 }
 function Ace(e) {
-  const t = nM(e);
-  if (!t.length) return null;
-  const n = XG(e),
-    a =
-      (Math.max(
-        0,
-        t.findIndex((o) => o.id === n)
-      ) +
-        e.direction +
-        t.length) %
-      t.length;
-  return YG(t[a]);
+  const chosen = __XenTs_drumGridAndEqViewMath.stepDrumPlaylistEntry(nM(e), XG(e), e.direction);
+  return chosen ? YG(chosen) : null;
 }
 function xce(e, t) {
   const n = Yl(),
@@ -2692,7 +2526,7 @@ function Mce(e) {
   return ($y(n), n);
 }
 function wce(e) {
-  return e.filter((t, n, r) => t && r.indexOf(t) === n);
+  return __XenTs_drumGridAndEqViewMath.dedupeNonEmptyStrings(e);
 }
 function Rce(e) {
   const t = Yl(),
@@ -2711,15 +2545,7 @@ function kce() {
   typeof window > "u" || window.dispatchEvent(new CustomEvent(Cce));
 }
 function AI(e) {
-  const t = e && typeof e == "object" ? e : {},
-    r = (Array.isArray(t.clips) ? t.clips : [])
-      .filter((s) => !!s && typeof s == "object" && typeof s.id == "string")
-      .map((s) => (__f48BassLibrary.byId.get(s.id) === s ? s : Pr(s))),
-    a = new Set(r.map((s) => s.id)),
-    o = Array.isArray(t.order) ? t.order : [],
-    i = [
-      ...o.filter((s) => typeof s == "string" && a.has(s)),
-      ...r.map((s) => s.id).filter((s) => !o.includes(s))
-    ];
-  return { clips: r, order: i };
+  return __XenTs_drumGridAndEqViewMath.normalizeBassClipLibraryState(e, (s) =>
+    __f48BassLibrary.byId.get(s.id) === s ? s : Pr(s)
+  );
 }

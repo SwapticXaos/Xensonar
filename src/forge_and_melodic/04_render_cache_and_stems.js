@@ -7,135 +7,50 @@
 
 /** What a mix is made of, as text. View settings of the composer (zoom, selection …) are left out. @param {Xen.RenderRequest} e @param {import('../ts/melodic/melodicRender').RenderOptions} [t] @returns {import('../ts/melodic/melodicRender').MixDescriptor} */
 function __mlCacheDescriptor(e, t = {}) {
-  const composer = e.composer;
-  const {
-    zoom,
-    zoomY,
-    scrollX,
-    scrollY,
-    selectedTrackId,
-    selectedNoteId,
-    timeGuideMarkers,
-    segmentCount,
-    ...musical
-  } = composer;
-  const { notes, ...shared } = musical;
-  const stableNotes = notes.map((note) => JSON.parse(JSON.stringify(note)));
-  const trackIds = [...(e.trackIds || [])].sort();
-  const meta = JSON.stringify({
-    shared,
-    bpm: e.bpm,
-    bars: e.bars,
-    trackIds,
-    sampleEpoch: __mlSampleEpoch,
-    customDrumPattern: e.customDrumPattern,
-    drumPattern: e.drumPattern,
-    drumKit: e.drumKit,
-    drumLaneSettings: e.drumLaneSettings,
-    drumLaneKitOverrides: e.drumLaneKitOverrides,
-    drumLevel: e.drumLevel,
-    noteId: e.noteId ?? null,
-    sampleRate: t.sampleRate ?? 44100,
-    tailSec: t.tailSec ?? 0.18
-  });
-  const noteMap = new Map(
-    stableNotes
-      .filter((note) => (e.noteId ? note.id === e.noteId : trackIds.includes(note.trackId)))
-      .map((note) => [String(note.id), JSON.stringify(note)])
-  );
-  return {
-    meta,
-    noteMap,
-    notes: stableNotes,
-    key: meta + "|" + JSON.stringify([...noteMap].sort(([a], [b]) => a.localeCompare(b)))
-  };
+  return __XenTs_melodicRenderCacheMath.buildMelodicCacheDescriptor(e, t, __mlSampleEpoch);
 }
 /** Where a note sounds, with its release. @param {Xen.ComposerNote} note @param {Xen.LoopComposer} composer @param {number} bpm */
 function __mlNoteSpan(note, composer, bpm) {
   // Must use the same time coordinates as N$: Ax and F$ in units of seconds per step.
   const secStep = lD({ composer, bpm }) / iD(composer);
-  const start = Ax(composer, note) * secStep,
-    duration = Math.max(0.04, F$(composer, note) * secStep);
-  const release = Math.max(0.12, duration * 0.8) + 0.12; // conservative tail bound for any supported preset release
-  return { start, end: start + duration + release };
+  return __XenTs_melodicRenderCacheMath.computeMelodicNoteSpan(
+    Ax(composer, note),
+    F$(composer, note),
+    secStep
+  );
 }
 /** The stretch that has to be rendered again after some notes were changed; null = everything.
  * @param {import('../ts/melodic/melodicRender').MixDescriptor} previous @param {import('../ts/melodic/melodicRender').MixDescriptor} next @param {Xen.RenderRequest} e @param {AudioBuffer} priorBuffer @returns {import('../ts/melodic/melodicRender').RenderRegion | null} */
 function __mlPartialSpan(previous, next, e, priorBuffer) {
-  if (
+  const disallowPartial = !!(
     nodalHasMelodicNotes(e) ||
     (typeof hasEntrophonMelodicNotes === "function" && hasEntrophonMelodicNotes(e)) ||
-    previous.meta !== next.meta ||
-    e.noteId ||
-    c9e(e) ||
-    priorBuffer?.sampleRate !== 44100
-  )
-    return null;
-  const changed = new Set();
-  for (const [id, s] of previous.noteMap) if (next.noteMap.get(id) !== s) changed.add(id);
-  for (const [id, s] of next.noteMap) if (previous.noteMap.get(id) !== s) changed.add(id);
-  if (!changed.size) return null;
-  const oldNotes = previous.notes,
-    newNotes = next.notes;
-  const oldById = new Map(oldNotes.map((n) => [String(n.id), n])),
-    newById = new Map(newNotes.map((n) => [String(n.id), n]));
-  let start = Infinity,
-    end = 0;
-  for (const id of changed)
-    for (const note of [oldById.get(id), newById.get(id)])
-      if (note) {
-        const span = __mlNoteSpan(note, e.composer, e.bpm);
-        start = Math.min(start, span.start);
-        end = Math.max(end, span.end);
-      }
-  if (!Number.isFinite(start)) return null;
-  // Include all overlapping voices, preserving attacks rather than starting their envelopes mid-note.
-  // Bounds are constant for this request. Prepare them once, preserving the
-  // old/new traversal order and the same overlap-growth/convergence policy.
-  const selectedTracks = new Set(e.trackIds),
-    candidates = [];
-  for (const note of [...oldNotes, ...newNotes]) {
-    if (e.noteId ? note.id !== e.noteId : !selectedTracks.has(note.trackId)) continue;
-    candidates.push(__mlNoteSpan(note, e.composer, e.bpm));
-  }
-  let updated = true,
-    iterations = 0;
-  while (updated && iterations++ < 256) {
-    updated = false;
-    for (const span of candidates) {
-      if (span.start < end + 0.025 && span.end > start - 0.025) {
-        const ns = Math.max(0, Math.min(start, span.start)),
-          ne = Math.max(end, span.end);
-        if (ns < start - 1e-6 || ne > end + 1e-6) ((start = ns), (end = ne), (updated = true));
-      }
-    }
-  }
-  const duration = E$(e),
-    lo = Math.max(0, start),
-    hi = Math.min(duration + 0.02, end + 0.04);
-  if (hi <= lo || hi - lo > duration * 0.7) return null;
-  return { startSec: lo, endSec: hi };
+    c9e(e)
+  );
+  return __XenTs_melodicRenderCacheMath.computeMelodicPartialSpan({
+    previous,
+    next,
+    trackIds: e.trackIds,
+    noteId: e.noteId,
+    totalDurationSec: E$(e),
+    priorSampleRate: priorBuffer?.sampleRate,
+    disallowPartial,
+    getNoteSpan: (note) => __mlNoteSpan(note, e.composer, e.bpm)
+  });
 }
 function __mlSpliceBuffer(/** @type {AudioBuffer} */ oldBuffer, /** @type {AudioBuffer} */ fragment, /** @type {import('../ts/melodic/melodicRender').RenderRegion} */ region) {
-  const sr = oldBuffer.sampleRate,
-    begin = Math.max(0, Math.round(region.startSec * sr)),
-    end = Math.min(oldBuffer.length, begin + fragment.length);
+  const M = __XenTs_melodicRenderCacheMath;
+  const sr = oldBuffer.sampleRate;
+  const { begin, end, fade } = M.computeSpliceBounds(oldBuffer.length, fragment.length, sr, region.startSec);
   const out = new AudioBuffer({
     numberOfChannels: oldBuffer.numberOfChannels,
     length: oldBuffer.length,
     sampleRate: sr
   });
-  const fade = Math.min(Math.round(sr * 0.009), Math.floor((end - begin) / 4));
   for (let ch = 0; ch < oldBuffer.numberOfChannels; ch++) {
-    const dest = out.getChannelData(ch),
-      old = oldBuffer.getChannelData(ch),
+    const old = oldBuffer.getChannelData(ch),
       patch = fragment.getChannelData(Math.min(ch, fragment.numberOfChannels - 1));
-    dest.set(old);
-    for (let i = begin; i < end; i++) {
-      const k = i - begin,
-        alpha = Math.min(1, fade > 0 ? k / fade : 1, fade > 0 ? (end - 1 - i) / fade : 1);
-      dest[i] = old[i] * (1 - alpha) + patch[k] * alpha;
-    }
+    out.getChannelData(ch).set(M.spliceChannelWithCrossfade(old, patch, begin, end, fade));
   }
   return out;
 }
@@ -163,19 +78,13 @@ async function __mlRenderCached(e, opts = {}) {
       buffer.length * buffer.numberOfChannels * 4 < 90 * 1024 * 1024
     ) {
       __mlPrepared = { descriptor: desc, buffer, optionsKey };
-      __mlCacheEntries = __mlCacheEntries
-        .filter((item) => item.optionsKey !== optionsKey)
-        .concat(__mlPrepared)
-        .slice(-3);
-      while (
-        __mlCacheEntries.length > 1 &&
-        __mlCacheEntries.reduce(
-          (bytes, item) => bytes + item.buffer.length * item.buffer.numberOfChannels * 4,
-          0
-        ) >
-          90 * 1024 * 1024
-      )
-        __mlCacheEntries.shift();
+      __mlCacheEntries = __XenTs_melodicRenderCacheMath.pruneMelodicCacheEntries(
+        __mlCacheEntries,
+        __mlPrepared,
+        (item) => item.buffer.length * item.buffer.numberOfChannels * 4,
+        3,
+        90 * 1024 * 1024
+      );
     }
     return buffer;
   })();
@@ -324,14 +233,11 @@ async function __mlGetStem(e, trackId) {
     }
     /* ML-CLICK-01: the stem loops hard (loopStart 0 → loopEnd). A stem that does not start/end at zero clicks at every wrap: 2 ms edge ramps make the seam silent. */
     if (!buffer.__xenDeclicked) {
-      const n = Math.min(Math.round(buffer.sampleRate * 0.002), buffer.length >> 1);
       for (let c = 0; c < buffer.numberOfChannels; c++) {
-        const d = buffer.getChannelData(c);
-        for (let i = 0; i < n; i++) {
-          const g = i / n;
-          d[i] *= g;
-          d[d.length - 1 - i] *= g;
-        }
+        __XenTs_melodicRenderCacheMath.declickLoopEdgesChannel(
+          buffer.getChannelData(c),
+          buffer.sampleRate
+        );
       }
       buffer.__xenDeclicked = true;
     }
@@ -340,13 +246,12 @@ async function __mlGetStem(e, trackId) {
       const previous = __mlStemCache.get(key);
       if (previous) __mlStemCacheBytes -= previous.length * previous.numberOfChannels * 4;
       __mlStemCache.set(key, buffer);
-      __mlStemCacheBytes += bytes;
-      while (__mlStemCacheBytes > __mlStemCacheLimit && __mlStemCache.size > 1) {
-        const first = /** @type {string} */ (__mlStemCache.keys().next().value),
-          evicted = /** @type {AudioBuffer} */ (__mlStemCache.get(first));
-        __mlStemCache.delete(first);
-        __mlStemCacheBytes -= evicted.length * evicted.numberOfChannels * 4;
-      }
+      __mlStemCacheBytes = __XenTs_melodicRenderCacheMath.evictMelodicStemCacheToBudget(
+        __mlStemCache,
+        __mlStemCacheBytes + bytes,
+        __mlStemCacheLimit,
+        (buf) => buf.length * buf.numberOfChannels * 4
+      );
     }
     return buffer;
   })();
@@ -498,8 +403,12 @@ async function __mlPumpDrumRefresh() {
 
 /** Length of the cycle of one stem. @param {Xen.LoopPlayback} playing @param {import('../ts/melodic/melodicRender').StemId} trackId */
 function __mlStemPeriodSec(playing, trackId, drumRequest = playing.drumRenderRequest) {
-  if (trackId === "__drums__") return Math.max(0.05, cD(drumRequest) || playing.totalDurationSec);
-  return Math.max(0.05, playing.melodicDurationSec || playing.totalDurationSec);
+  return __XenTs_melodicRenderCacheMath.computeMelodicStemPeriodSec(
+    trackId,
+    trackId === "__drums__" ? cD(drumRequest) : 0,
+    playing.melodicDurationSec || 0,
+    playing.totalDurationSec
+  );
 }
 /* ML-CLICK-02: the stem buffer holds the cycle PLUS the trailing release; the loop wraps at the cycle end. A last note still sounding there was cut
    dead (click) and its tail never met the first note. The tail is folded onto the cycle start (a true loop), so the wrap is continuous. */
@@ -521,7 +430,6 @@ function __xenLoopSeam(
   const key = a + ":" + b,
     hit = __xenLoopSeamCache.get(buffer);
   if (hit && hit.key === key) return hit.out;
-  const M = Math.max(8, Math.min(Math.round(0.015 * sr), n >> 2));
   let changed = false;
   const out = new AudioBuffer({
     numberOfChannels: buffer.numberOfChannels,
@@ -529,83 +437,34 @@ function __xenLoopSeam(
     length: buffer.length
   });
   for (let c = 0; c < buffer.numberOfChannels; c++) {
-    const x = buffer.getChannelData(c),
-      y = out.getChannelData(c);
-    y.set(x);
-    const predicted = x[b - 1] + (x[b - 1] - x[b - 2]),
-      d = x[a] - predicted;
-    if (!(Math.abs(d) > 1e-4)) continue;
-    changed = true;
-    for (let i = 0; i < M; i++) {
-      const w = 0.5 - 0.5 * Math.cos((Math.PI * (i + 1)) / M);
-      y[b - M + i] = x[b - M + i] + d * w;
-    }
+    const res = __XenTs_melodicRenderCacheMath.applyRaisedCosineLoopSeamChannel(
+      buffer.getChannelData(c),
+      a,
+      b,
+      sr
+    );
+    out.getChannelData(c).set(res.data);
+    if (res.changed) changed = true;
   }
   const res = changed ? out : buffer;
   __xenLoopSeamCache.set(buffer, { key, out: res });
   return res;
 }
 globalThis.__xenLoopSeam = __xenLoopSeam;
-/* LOOP-SEAM-02: click test + musical repair for a loop cut out of a longer recording (the purple mask). The test compares the jump at the wrap
-   (last sample → first sample, slope-corrected) with the signal's own sample-to-sample motion and the level right before / after the seam.
-   The repair is no fade: the first ~30 ms of the loop are cross-blended (equal power) from what REALLY follows the loop end in the recording into the
-   loop start. At the wrap the loop therefore continues exactly as the recording would (sample after loop end = first loop sample), then glides
-   into its own start. Without audio after the end (mask at the file end) the end is glided onto the start instead (LOOP-SEAM-01). The original stays untouched. */
+/* LOOP-SEAM-02: click test + musical repair for a loop cut out of a longer recording (the purple mask). */
 /** @param {Float32Array} x @param {number} a First sample of the loop @param {number} b End, not included @param {number} sr @returns {import('../ts/melodic/melodicRender').SeamTest} */
 function __xenSeamTest(x, a, b, sr) {
-  const n = b - a;
-  if (n < 256) return { click: false };
-  const w = Math.max(16, Math.min(Math.round(0.004 * sr), n >> 3));
-  let d = 0;
-  for (let k = a + 1; k < a + w; k++) d += Math.abs(x[k] - x[k - 1]);
-  for (let k = b - w + 1; k < b; k++) d += Math.abs(x[k] - x[k - 1]);
-  d /= Math.max(1, 2 * (w - 1));
-  const jump = Math.abs(x[a] - (x[b - 1] + (x[b - 1] - x[b - 2])));
-  let e1 = 0,
-    e2 = 0;
-  for (let k = 0; k < w; k++) {
-    e1 += x[b - w + k] * x[b - w + k];
-    e2 += x[a + k] * x[a + k];
-  }
-  const r1 = Math.sqrt(e1 / w),
-    r2 = Math.sqrt(e2 / w),
-    lv = Math.max(r1, r2) / Math.max(1e-5, Math.min(r1, r2));
-  return {
-    click: jump > Math.max(0.004, 3 * d) || (lv > 2.5 && Math.max(r1, r2) > 0.01),
-    jump,
-    motion: d,
-    levelRatio: lv
-  };
+  return __XenTs_melodicRenderCacheMath.testLoopSeamClick(x, a, b, sr);
 }
 /** The loop as its own piece of audio, repaired where needed.
  * @param {Float32Array} x @param {number} a @param {number} b @param {number} sr @param {import('../ts/melodic/melodicRender').SeamTest | null} [force] Result of a test that was made before @returns {import('../ts/melodic/melodicRender').SeamRepair} */
 function __xenSeamRegion(x, a, b, sr, force = null) {
-  const n = b - a,
-    out = Float32Array.from(x.subarray(a, b));
-  const t = force ?? __xenSeamTest(x, a, b, sr);
-  if (!t.click) return { data: out, test: t, repaired: false };
-  const after = x.length - b,
-    M = Math.min(Math.round(0.03 * sr), n >> 2, after);
-  if (M >= 32) {
-    for (let i = 0; i < M; i++) {
-      const g = (((i + 0.5) / M) * Math.PI) / 2;
-      out[i] = x[a + i] * Math.sin(g) + x[b + i] * Math.cos(g);
-    }
-    return { data: out, test: t, repaired: "continuation" };
-  }
-  const G = Math.max(8, Math.min(Math.round(0.015 * sr), n >> 2)),
-    dd = out[0] - (out[n - 1] + (out[n - 1] - out[n - 2]));
-  for (let i = 0; i < G; i++) {
-    const w = 0.5 - 0.5 * Math.cos((Math.PI * (i + 1)) / G);
-    out[n - G + i] += dd * w;
-  }
-  return { data: out, test: t, repaired: "glide" };
+  return __XenTs_melodicRenderCacheMath.repairLoopSeamRegion(x, a, b, sr, force);
 }
 /* the same repair for every channel of a mask (decision taken once, on the mono sum, so L and R stay coherent) */
 /** @param {Float32Array[]} channels @param {Float32Array | null | undefined} mono @param {number} a @param {number} b @param {number} sr */
 function __xenSeamChannels(channels, mono, a, b, sr) {
-  const t = __xenSeamTest(mono || channels[0], a, b, sr);
-  return { channels: channels.map((c) => __xenSeamRegion(c, a, b, sr, t).data), test: t };
+  return __XenTs_melodicRenderCacheMath.repairLoopSeamChannels(channels, mono, a, b, sr);
 }
 globalThis.__xenSeamTest = __xenSeamTest;
 globalThis.__xenSeamRegion = __xenSeamRegion;
@@ -617,16 +476,17 @@ function __mlFoldedLoop(/** @type {AudioBuffer} */ buffer, /** @type {number} */
   const hit = __mlLoopFold.get(buffer);
   if (hit && hit.n === n) return hit.out;
   const out = new AudioBuffer({
-      numberOfChannels: buffer.numberOfChannels,
-      sampleRate: buffer.sampleRate,
-      length: n
-    }),
-    tail = Math.min(buffer.length - n, n);
+    numberOfChannels: buffer.numberOfChannels,
+    sampleRate: buffer.sampleRate,
+    length: n
+  });
   for (let c = 0; c < buffer.numberOfChannels; c++) {
-    const src = buffer.getChannelData(c),
-      dst = out.getChannelData(c);
-    dst.set(src.subarray(0, n));
-    for (let i = 0; i < tail; i++) dst[i] += src[n + i];
+    out.getChannelData(c).set(
+      __XenTs_melodicRenderCacheMath.foldLoopTailIntoStartChannel(
+        buffer.getChannelData(c),
+        n
+      )
+    );
   }
   const smooth = /** @type {AudioBuffer} */ (__xenLoopSeam(out, 0, n / buffer.sampleRate));
   __mlLoopFold.set(buffer, { n, out: smooth });
@@ -679,15 +539,11 @@ function __xenDrumEchoLaneGrid(req) {
 }
 /** The same drums with only the chosen lanes. @param {Xen.RenderRequest} req @param {number} mask One bit for each lane */
 function __xenDrumEchoLaneRequest(req, mask) {
-  const grid = __xenDrumEchoLaneGrid(req);
-  if (!grid?.laneSteps) return null;
-  for (const lane of Object.keys(grid.laneSteps))
-    if (!(mask & __xenDrumEchoLaneBit(lane)))
-      grid.laneSteps[lane] = grid.laneSteps[lane].map(() => 0);
-  if (grid.stepPrograms)
-    for (const row of Object.values(grid.stepPrograms))
-      if (Array.isArray(row))
-        for (const prog of row) if (prog && typeof prog === "object") prog.hall = 0;
+  const rawGrid = __xenDrumEchoLaneGrid(req);
+  const grid = rawGrid
+    ? __XenTs_melodicRenderCacheMath.filterDrumEchoLaneGrid(rawGrid, mask, __xenDrumEchoLaneBit)
+    : null;
+  if (!grid) return null;
   const r = JSON.parse(JSON.stringify({ ...req, signal: undefined }));
   r.customDrumPattern = grid;
   r.drumPattern = undefined;
