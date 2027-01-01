@@ -24,7 +24,7 @@ const __XenDjStage = (() => {
   /* SONG-PART-TAGS-01/02: "Song · A1b" → name "Song" + part chip A1b. The colour code of the entry is the one its Quick Rack card
      shows (__xenQuickTint: a session colour wins, else the song-part colours): border = sub rubric, body = main rubric.
      No colour code → plain look. */
-  function songPartView(name, id = null) {
+  function songPartView(name, /** @type {string | null} */ id = null) {
     const tint = typeof __XenSongPartTint !== 'undefined' ? __XenSongPartTint.tintFor(name) : null;
     const label = __XenDjMixMath.compactTrackLabel(tint ? __XenSongPartTint.withTag(name, null) || name : name);
     let card = {};

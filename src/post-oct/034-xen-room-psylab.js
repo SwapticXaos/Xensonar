@@ -11,6 +11,7 @@ const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const uid=()=>globalThis.crypto?.randomUUID?.()??(Date.now().toString(36)+Math.random().toString(36).slice(2,8));
 
 /* index, key, label, min, max, default, curve (lin | exp | cube = fine around zero), unit, group */
+/** @type {readonly import('../ts/psylab/psylabPatchAndParamMath').PsyParamDef[]} */
 const PARAMS=[
  [0,'ratioB','B ratio',.125,16,2,'exp','×','hydra'],[1,'ratioC','C ratio',.125,16,3.5,'exp','×','hydra'],
  [2,'fmAB','B → A',0,8,1.2,'lin','','hydra'],[3,'fmBC','C → B',0,8,.8,'lin','','hydra'],

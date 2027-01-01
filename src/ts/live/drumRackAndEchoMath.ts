@@ -389,19 +389,17 @@ export interface MutableStepProgramLike {
   microOffsetRatio: number;
   decayLock?: number;
   toneLock?: number;
-  layers?: Array<Record<string, unknown>>;
-  [key: string]: unknown;
+  layers?: Array<object>;
 }
 
-export interface MutableBeatGridLike {
+export interface MutableBeatGridLike<P extends MutableStepProgramLike = MutableStepProgramLike> {
   bars: number;
   segmentsPerBar: number;
   stepCount: number;
   laneOrder: string[];
   laneSteps: Record<string, number[]>;
-  stepPrograms?: Record<string, Record<number, MutableStepProgramLike>>;
+  stepPrograms?: Record<string, Record<number, P>>;
   useCustom?: boolean;
-  [key: string]: unknown;
 }
 
 export type BeatTransformKind =
@@ -414,15 +412,15 @@ export type BeatTransformKind =
   | 'pulse'
   | 'backbeat';
 
-export interface TransformBeatOptions {
+export interface TransformBeatOptions<P extends MutableStepProgramLike = MutableStepProgramLike> {
   readonly defaultLaneOrder: readonly string[];
   readonly maxBars: number;
   readonly ensureProgram: (
-    existing: MutableStepProgramLike | undefined,
+    existing: P | undefined,
     lane: string,
     stepIndex: number,
     value: number
-  ) => MutableStepProgramLike;
+  ) => P;
   readonly random?: () => number;
 }
 
@@ -430,10 +428,10 @@ export interface TransformBeatOptions {
  * Mutates a cloned beat grid according to `kind` while migrating per-step
  * programs alongside doubled or rotated hits.
  */
-export function transformDrumBeatGrid<G extends MutableBeatGridLike>(
+export function transformDrumBeatGrid<G extends MutableBeatGridLike<P>, P extends MutableStepProgramLike>(
   next: G,
   kind: BeatTransformKind | string,
-  opts: TransformBeatOptions
+  opts: TransformBeatOptions<P>
 ): G {
   const steps = next.stepCount;
   const seg = next.segmentsPerBar || 16;
@@ -452,12 +450,12 @@ export function transformDrumBeatGrid<G extends MutableBeatGridLike>(
       const src = next.laneSteps[lane] || [];
       next.laneSteps[lane] = Array.from({ length: newSteps }, (_, i) => src[i % steps] || 0);
     }
-    const nextProgs: Record<string, Record<number, MutableStepProgramLike>> = {};
-    const prevProgs: Record<string, Record<number, MutableStepProgramLike>> | undefined = next.stepPrograms;
+    const nextProgs: Record<string, Record<number, P>> = {};
+    const prevProgs: Record<string, Record<number, P>> | undefined = next.stepPrograms;
     if (prevProgs) {
       for (const lane of Object.keys(prevProgs)) {
-        const src: Record<number, MutableStepProgramLike> = prevProgs[lane] || {};
-        const out: Record<number, MutableStepProgramLike> = {};
+        const src: Record<number, P> = prevProgs[lane] || {};
+        const out: Record<number, P> = {};
         for (let rep = 0; rep * steps < newSteps; rep++) {
           for (const [idx, prog] of Object.entries(src)) {
             const t = rep * steps + Number(idx);
@@ -482,7 +480,7 @@ export function transformDrumBeatGrid<G extends MutableBeatGridLike>(
     next.stepPrograms = next.stepPrograms || {};
     for (const lane of lanes) {
       const src = next.laneSteps[lane] || [];
-      const progs: Record<number, MutableStepProgramLike> = { ...(next.stepPrograms[lane] || {}) };
+      const progs: Record<number, P> = { ...(next.stepPrograms[lane] || {}) };
       const isKick = lane === 'kick';
       const isHat = lane === 'hatClosed' || lane === 'hatOpen';
       for (let i = 0; i < steps; i++) {
@@ -520,7 +518,7 @@ export function transformDrumBeatGrid<G extends MutableBeatGridLike>(
       Math.round((seg * 15) / 16)
     ];
     next.stepPrograms = next.stepPrograms || {};
-    const snProgs: Record<number, MutableStepProgramLike> = { ...(next.stepPrograms.snare || {}) };
+    const snProgs: Record<number, P> = { ...(next.stepPrograms.snare || {}) };
     for (let bar = 0; bar < Math.max(1, next.bars || 1); bar++) {
       for (const g of ghosts) {
         const i = bar * seg + clamp(g, 0, seg - 1);
@@ -558,11 +556,11 @@ export function transformDrumBeatGrid<G extends MutableBeatGridLike>(
     });
   }
 
-  const prevRotProgs: Record<string, Record<number, MutableStepProgramLike>> | undefined = next.stepPrograms;
+  const prevRotProgs: Record<string, Record<number, P>> | undefined = next.stepPrograms;
   if (prevRotProgs) {
     for (const lane of Object.keys(prevRotProgs)) {
-      const source: Record<number, MutableStepProgramLike> = prevRotProgs[lane] || {};
-      const programs: Record<number, MutableStepProgramLike> = {};
+      const source: Record<number, P> = prevRotProgs[lane] || {};
+      const programs: Record<number, P> = {};
       for (const [index, program] of Object.entries(source)) {
         const target =
           kind === 'left' || kind === 'right'

@@ -1,12 +1,10 @@
 'use strict';
-// VARIANTE-ROOM-01: the committed room chunk is exactly what tools/port_variante.cjs generates from tools/variante/ (no hand edits in the generated file),
-// it is a valid expression, evaluates against a React stand-in and exports the room. The chunk id is wired in manifest, template and loader.
-const {test}=require('node:test'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process'),fs=require('fs'),path=require('path'),vm=require('vm');
+// The migrated Xenpolar room evaluates with its manifest dependencies and exports a cold room.
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm');
 const root=path.join(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p),'utf8');
-test('generated chunk is current',()=>{execFileSync(process.execPath,[path.join(root,'tools/port_variante.cjs'),'--check'],{stdio:'pipe'})});
 test('chunk evaluates against a React stand-in and exports the room; nothing runs at evaluation',()=>{
  const calls=[];const P=new Proxy({},{get:(_,k)=>(...a)=>{calls.push(String(k));return {}}});
- const out=vm.runInNewContext(read('src/post-oct/035-xen-room-xenpolar.js'),{P,console,window:{},document:{},navigator:{},requestAnimationFrame:()=>0,__xenMultitrackBridge:{current:null}});
+ const out=vm.runInNewContext(require('./helpers/load_section.cjs').readSection('js-020d-xen-room-xenpolar'),{P,console,window:{},document:{},navigator:{},requestAnimationFrame:()=>0,__xenMultitrackBridge:{current:null}});
  assert.equal(typeof out.XenpolarRoom,'function');assert.deepEqual(calls.filter(c=>c!=='memo'),[],'only React.memo is touched at evaluation (cold chunk)');
 });
 test('wiring: manifest section, template script element, loader kind, lazy room for XENPOLAR',()=>{

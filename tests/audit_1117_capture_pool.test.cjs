@@ -8,7 +8,13 @@ const root=path.join(__dirname,'..');
 const mt=fs.readFileSync(path.join(root,'src/post-oct/033-xen-multitrack-shared.js'),'utf8');
 const stems=fs.readFileSync(path.join(root,'src/post-oct/036-xen-stem-recorder.js'),'utf8');
 const OLD="class C extends AudioWorkletProcessor{constructor(){super();this.b=[[],[]];this.n=0;this.s=-1;this.run=true;\n this.port.onmessage=e=>{if(e.data==='stop'){this.flush();this.run=false;this.port.postMessage({kind:'done'})}}}\n flush(){if(!this.n)return;const a=new Float32Array(this.n),b=new Float32Array(this.n);let o=0;for(let i=0;i<this.b[0].length;i++){a.set(this.b[0][i],o);b.set(this.b[1][i],o);o+=this.b[0][i].length}this.port.postMessage({kind:'chunk',frame:this.s,l:a,r:b},[a.buffer,b.buffer]);this.b=[[],[]];this.n=0;this.s=-1}\n process(inputs){if(!this.run)return false;const i=inputs[0];if(this.s<0)this.s=currentFrame;const l=i&&i[0]?i[0]:new Float32Array(128),r=i&&i[1]?i[1]:l;this.b[0].push(new Float32Array(l));this.b[1].push(new Float32Array(r));this.n+=l.length;if(this.n>=4096)this.flush();return true}}\nregisterProcessor('xen-mt-capture',C);";
-function newSource(){const a=mt.indexOf('const WORKLET=`'),b=mt.indexOf('`;',a);assert(a>0&&b>a);return mt.slice(a+'const WORKLET=`'.length,b)}
+const { compactMarkedWorkletStrings } = require('../tools/minify.cjs');
+function newSource(compact = false){
+  const literal=mt.match(/const WORKLET\s*=\s*(?:\/\* @xen-minify-worklet \*\/\s*)?`[\s\S]*?`;/)?.[0];
+  assert(literal,'locate capture worklet');
+  const code=compact?compactMarkedWorkletStrings(literal):literal;
+  return new Function(code+'\nreturn WORKLET;')();
+}
 // minimal AudioWorkletGlobalScope: a port that records messages, currentFrame driven by the test, real structured transfer
 function load(src){
   const scope={frame:0,cls:null};
@@ -32,13 +38,15 @@ function blocks(count){let seed=12345;const rnd=()=>((seed=(seed*1103515245+1234
 
 test('xen-mt-capture: new chunked capture is bit-identical to the old one (stereo, mono, missing input, partial last chunk)',()=>{
   const B=blocks(32*9+17);
-  const a=drive(OLD,B),b=drive(newSource(),B);
-  assert.deepStrictEqual(b.map(c=>[c.frame,c.l.length]),a.map(c=>[c.frame,c.l.length]),'same chunk frames and lengths');
-  const A=assemble(a),N=assemble(b);
-  assert.strictEqual(N.first,A.first);assert.strictEqual(N.L.length,A.L.length);
-  assert.ok(Buffer.from(N.L.buffer).equals(Buffer.from(A.L.buffer)),'left channel bit-identical');
-  assert.ok(Buffer.from(N.R.buffer).equals(Buffer.from(A.R.buffer)),'right channel bit-identical');
-  assert.strictEqual(A.L.length,(32*9+17)*128);
+  const reference=drive(OLD,B),expected=assemble(reference);
+  assert.strictEqual(expected.L.length,(32*9+17)*128);
+  for(const compact of [false,true]){
+    const chunks=drive(newSource(compact),B),actual=assemble(chunks);
+    assert.deepStrictEqual(chunks.map(c=>[c.frame,c.l.length]),reference.map(c=>[c.frame,c.l.length]),'same chunk frames and lengths');
+    assert.strictEqual(actual.first,expected.first);
+    assert.ok(Buffer.from(actual.L.buffer).equals(Buffer.from(expected.L.buffer)),'left channel bit-identical');
+    assert.ok(Buffer.from(actual.R.buffer).equals(Buffer.from(expected.R.buffer)),'right channel bit-identical');
+  }
 });
 
 test('xen-mt-capture: process() allocates no typed array per block (one chunk pair per 4096 frames)',()=>{

@@ -372,6 +372,11 @@ function b$(e) {
   return __XenTs_donorV2Analysis.buildCarrierDonorV2Signature(e);
 }
 
+/** @param {import('../ts/forge/donorV2Analysis').CarrierDonorV2RenderStateInput & {
+ * skeleton: import('../ts/forge/carrierReading').PaintedSkeleton | null,
+ * donorAtlas: Pick<import('../ts/forge/donorTimbreAtlas').DonorTimbreAtlas, 'cells'> | null,
+ * materialField: { cells: readonly import('../ts/forge/carrierReading').MaterialCell[] } | null
+ * }} e */
 function wWe(e) {
   return __XenTs_donorV2Analysis.validateCarrierDonorV2RenderState(e);
 }

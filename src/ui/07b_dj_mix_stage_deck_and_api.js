@@ -129,10 +129,10 @@
 
     // Resolve XenSonar Time Truth for any material ID (combining library entry + live session bar edit + timeMode)
     const metricFor = (id) => {
-      const row = libMap.get(id);
+      const row = /** @type {{bars?: number, guideSegments?: number, beatsPerBar?: number, bpm?: number} | undefined} */ (libMap.get(id));
       const liveEdit = typeof __XenRackLiveBarEdits !== 'undefined' ? __XenRackLiveBarEdits.get(id) : null;
       const rawBars = liveEdit?.bars ?? row?.bars ?? 1;
-      const segs = row?.guideSegments > 1 ? row.guideSegments : (row?.beatsPerBar || 4);
+      const segs = row && (row.guideSegments ?? 0) > 1 ? row.guideSegments : (row?.beatsPerBar || 4);
       const spec = __XenDjMixMath.formatMetricSpec({ bars: rawBars, segmentsPerBar: segs, timeMode });
       return { ...spec, bpm: row?.bpm ? Math.round(Number(row.bpm)) : null, hasLiveBarEdit: !!liveEdit };
     };

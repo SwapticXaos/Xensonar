@@ -767,8 +767,8 @@
    }
    let audio=mode==='diff'?result.channels.map((ch,c)=>ch.map((v,i)=>v-before[c][i])):result.channels;
    let comparison=mode==='play'?before:null;
-   const matched=comparison&&ui.match.checked;
-   if(matched){
+   const matched=!!comparison&&ui.match.checked;
+   if(comparison&&matched){
     const adj=wtt.attenuateChannelsForMatch(audio,comparison,levelDb);
     audio=/** @type {any} */ (adj.audio);comparison=/** @type {any} */ (adj.comparison);
    }

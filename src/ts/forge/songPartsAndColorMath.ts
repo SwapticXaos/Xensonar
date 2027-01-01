@@ -11,12 +11,9 @@
 // 1. Song Parts Travelling Export & Range-to-Title Resolution
 // ---------------------------------------------------------------------------
 
-export interface SongSubPartLike {
-  readonly startSec: number;
-  readonly endSec: number;
-  readonly tag?: string;
-  readonly shade?: string;
-}
+import type { PartSection } from '../wave/songParts';
+
+export type SongSubPartLike = PartSection;
 
 export interface SongPartLike {
   readonly startSec: number;
@@ -25,8 +22,8 @@ export interface SongPartLike {
   readonly tag?: string;
   readonly name?: string;
   readonly color?: string;
-  readonly occColor?: string;
-  readonly subParts?: readonly SongSubPartLike[];
+  readonly occColor?: string | null;
+  readonly subParts?: readonly SongSubPartLike[] | null;
 }
 
 export interface SongPartsEditHelpersLike<P extends SongPartLike = SongPartLike> {

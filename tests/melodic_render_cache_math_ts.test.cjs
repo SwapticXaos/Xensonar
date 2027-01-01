@@ -296,7 +296,7 @@ test('filterDrumEchoLaneGrid masks lanes cleanly and zeros hall sends', () => {
     },
     stepPrograms: {
       kick: [{ hall: 0.5, vel: 1 }, null],
-      snare: [{ hall: 0.8, vel: 0.9 }],
+      snare: { 0: { hall: 0.8, vel: 0.9 }, 3: { hall: 1, vel: 0.4 } },
     },
   };
   const bits = { kick: 1, snare: 2, hat: 4 };
@@ -308,6 +308,7 @@ test('filterDrumEchoLaneGrid masks lanes cleanly and zeros hall sends', () => {
   assert.deepEqual([...filtered.laneSteps.hat], [0, 0, 0, 0]);
   assert.equal(filtered.stepPrograms.kick[0].hall, 0);
   assert.equal(filtered.stepPrograms.snare[0].hall, 0);
+  assert.equal(filtered.stepPrograms.snare[3].hall, 0);
   // Original grid must remain untouched
   assert.equal(grid.useCustom, false);
   assert.equal(grid.stepPrograms.snare[0].hall, 0.8);

@@ -1672,7 +1672,9 @@ function cge(/** @type {Xen.Props<'updateNParams'> & { exportedLoopMaterials: im
     W = (/** @type {Xen.DragInput} */ Z, /** @type {string} */ te, /** @type {import('../ts/live/metaMenu').OrderOperation} */ X = "swap", /** @type {string[] | undefined} */ Q, /** @type {string | undefined} */ ne) => {
       Z.preventDefault();
       const ee = ne || Z.dataTransfer.getData("text/plain") || g;
-      if ((y(""), A(""), !ee || ee === te || !Q?.length)) return;
+      y("");
+      A("");
+      if (!ee || ee === te || !Q?.length) return;
       const de = __XenTs_materialLibraryAndRflMath.filterValidRflDropOrder(Q, v, ee, te);
       if (!de) return;
       s((fe) => ({

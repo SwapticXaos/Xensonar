@@ -1425,12 +1425,12 @@ export function validateCarrierDonorV2RenderState<T extends CarrierDonorV2Render
     throw new Error('Raw Texture V2 requires a material field and material allocation.');
   }
   return {
-    skeleton: state.skeleton,
-    donorAtlas: state.donorAtlas,
-    bindingPreview: state.bindingPreview,
-    materialField: state.materialField,
-    materialAllocationPreview: state.materialAllocationPreview,
-    transferProfile: state.transferProfile,
+    skeleton: state.skeleton as NonNullable<T["skeleton"]>,
+    donorAtlas: state.donorAtlas as NonNullable<T["donorAtlas"]>,
+    bindingPreview: state.bindingPreview as T["bindingPreview"],
+    materialField: state.materialField as T["materialField"],
+    materialAllocationPreview: state.materialAllocationPreview as T["materialAllocationPreview"],
+    transferProfile: state.transferProfile as T["transferProfile"],
     donorUseMode: state.donorUseMode,
   };
 }

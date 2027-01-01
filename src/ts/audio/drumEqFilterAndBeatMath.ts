@@ -265,7 +265,6 @@ export interface SharedGridClockSnapshot {
   quantizeStepSec: number;
   anchorSec: number;
   bpm?: number;
-  [key: string]: unknown;
 }
 
 export interface MaterialLoopPlanEntryLike {

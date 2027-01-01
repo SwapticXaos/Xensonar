@@ -407,7 +407,7 @@ function __xenSongPartsEditFactory(/** @type {Storage | null} */ storage=null){
     inside one section → {part, sub}; inside one part but across its sections → {part}; across parts → null.
     A part's or section's bounds include its bar-aligned loop range; a small tolerance absorbs grid edges. */
 /**
- * @param {import('../ts/wave/songParts').ShownPart[] | null | undefined} parts
+ * @param {readonly import('../ts/wave/songParts').ShownPart[] | null | undefined} parts
  * @param {number} a
  * @param {number} b
  * @returns {import('../ts/wave/songParts').PartHit | null}

@@ -27,7 +27,6 @@ export interface MelodicComposerLike<N extends MelodicComposerNoteLike = Melodic
   readonly selectedNoteId?: unknown;
   readonly timeGuideMarkers?: unknown;
   readonly segmentCount?: unknown;
-  readonly [key: string]: unknown;
 }
 
 export interface MelodicCacheRequestLike<N extends MelodicComposerNoteLike = MelodicComposerNoteLike> {
@@ -476,8 +475,7 @@ export function foldLoopTailIntoStartChannel(
 export interface DrumEchoGridLike {
   useCustom?: boolean;
   laneSteps?: Record<string, number[]>;
-  stepPrograms?: Record<string, Array<{ hall?: number; [key: string]: unknown } | null | undefined>>;
-  [key: string]: unknown;
+  stepPrograms?: Record<string, Record<number, { hall?: number } | null | undefined>>;
 }
 
 export function filterDrumEchoLaneGrid<G extends DrumEchoGridLike>(
@@ -497,10 +495,8 @@ export function filterDrumEchoLaneGrid<G extends DrumEchoGridLike>(
   }
   if (clone.stepPrograms) {
     for (const row of Object.values(clone.stepPrograms)) {
-      if (Array.isArray(row)) {
-        for (const prog of row) {
-          if (prog && typeof prog === 'object') prog.hall = 0;
-        }
+      for (const prog of Object.values(row ?? {})) {
+        if (prog && typeof prog === 'object') prog.hall = 0;
       }
     }
   }

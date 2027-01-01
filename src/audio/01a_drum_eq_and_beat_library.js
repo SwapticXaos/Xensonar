@@ -1,6 +1,6 @@
 /* TS-MOD-40: Drum Lane EQ normalization & RBJ coefficients delegated to src/ts/runtime/drumEqAndBeatLibrary.ts */
 const __f52EQNeutralCurve = __XenTs_drumEqAndBeatLibrary.DRUM_EQ_NEUTRAL_CURVE;
-function __f52EQNormalize(/** @type {import('../ts/runtime/drumEqAndBeatLibrary').DrumLaneEqConfig | null | undefined} */ value) {
+function __f52EQNormalize(/** @type {unknown} */ value) {
   return __XenTs_drumEqAndBeatLibrary.normalizeDrumLaneEq(value);
 }
 function __f52EQActive(value) {

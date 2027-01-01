@@ -896,6 +896,7 @@ test('Material Library hydration creates Blob URLs only for kept c0e() entries a
 
   const adapter = fs.readFileSync(path.join(ROOT, 'src/audio/materialPackage.js'), 'utf8');
   vm.runInContext(adapter, ctx, { filename: 'materialPackage.js' });
+  vm.runInContext(compileOne(path.join(ROOT, 'src/ts/audio/materialLibraryAndRflMath.ts')), ctx);
   vm.runInContext(slice, ctx, { filename: 'material_library_slice.js' });
   await vm.runInContext('u0e()', ctx);
 
@@ -1029,7 +1030,8 @@ test('__xenBoundAudioBufferCache enforces LRU count and byte budgets without evi
   const start = src.indexOf('function __xenBoundAudioBufferCache(');
   const end = src.indexOf('function Kfe(', start);
   assert.ok(start >= 0 && end > start);
-  const bound = new Function(src.slice(start, end) + '\nreturn __xenBoundAudioBufferCache;')();
+  const math = compileOne(path.join(ROOT, 'src/ts/audio/materialLibraryAndRflMath.ts'));
+  const bound = new Function(math + '\n' + src.slice(start, end) + '\nreturn __xenBoundAudioBufferCache;')();
   const cache = new Map();
   const buf = (frames, ch = 2) => ({ length: frames, numberOfChannels: ch });
   // 1) Count cap = 3

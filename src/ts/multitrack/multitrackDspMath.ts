@@ -445,12 +445,12 @@ export interface TrackFxTailInput {
   readonly echoFb: number;
 }
 
-export function computeFxTailSec<T extends MultitrackTrackTimingLike>(
-  project: MultitrackProjectTimingLike<MultitrackClipTimingLike, T>,
+export function computeFxTailSec<T extends MultitrackTrackTimingLike, P extends MultitrackProjectTimingLike<MultitrackClipTimingLike, T>>(
+  project: P,
   resolveEffFx: (track: T) => TrackFxTailInput,
   fxShapeOf: (fx: TrackFxTailInput) => string,
-  isTrackFrozen: (project: MultitrackProjectTimingLike<MultitrackClipTimingLike, T>, track: T) => boolean,
-  resolveSpiralFeedback: (spiral: unknown) => number
+  isTrackFrozen: (project: P, track: T) => boolean,
+  resolveSpiralFeedback: (spiral: NonNullable<P["master"]>["spiral"] | undefined) => number
 ): number {
   let tail = 0;
   const anySolo = project.tracks.some((t) => t.solo);
@@ -516,12 +516,13 @@ export interface MissingMixdownClip {
 
 export function findMissingMixdownClips<
   C extends MultitrackClipTimingLike,
-  T extends MultitrackTrackTimingLike<C>
+  T extends MultitrackTrackTimingLike<C>,
+  P extends MultitrackProjectTimingLike<C, T>
 >(
-  project: MultitrackProjectTimingLike<C, T>,
+  project: P,
   getEntry: (materialId: string) => MultitrackMaterialEntryLike | undefined,
   getAudioStatus: (entryId: string) => AudioEntryStatusLike | null | undefined,
-  isTrackFrozen: (project: MultitrackProjectTimingLike<C, T>, track: T) => boolean,
+  isTrackFrozen: (project: P, track: T) => boolean,
   fromBeat: number,
   toBeat: number
 ): MissingMixdownClip[] {

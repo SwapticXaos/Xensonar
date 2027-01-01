@@ -55,6 +55,7 @@ function __mlPreviewMarkerIndex(ratio, bars, segmentsPerBar, segmentMarkers) {
 }
 
 /* DRUM-SLOTS-06: Six native raw-audio lanes. The sample database owns the original Blob; the beat owns only its reference. */
+/** @type {readonly string[]} */
 const __f52SampleLanes = __XenTs_drumGridAndEqViewMath.DRUM_SAMPLE_LANES;
 const /** @type {Record<string, string>} */ __f52DrumLaneNames = __XenTs_drumGridAndEqViewMath.DRUM_LANE_NAMES;
 const /** @type {Record<string, string>} */ __f52DrumLaneColors = __XenTs_drumGridAndEqViewMath.DRUM_LANE_COLORS;
@@ -2442,7 +2443,7 @@ function QG(e) {
     : (window.addEventListener(vI, e), () => window.removeEventListener(vI, e));
 }
 const UG = "xensonar-drum-pattern-playlist-v1",
-  P2 = { orderedIds: [], hiddenIds: [], aliases: {} };
+  P2 = { orderedIds: [], hiddenIds: /** @type {string[]} */ ([]), aliases: {} };
 function KG(e) {
   return `preset:${e}`;
 }

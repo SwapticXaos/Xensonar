@@ -154,7 +154,8 @@ function metronome() {
   const psySrc = require('./helpers/load_section.cjs').readPsyLabRoom();
   const mStart = psySrc.indexOf('class Metronome{');
   const mEnd = psySrc.indexOf('\nconst CSS=', mStart);
-  const metro = vm.runInNewContext(`${psySrc.slice(mStart, mEnd)}\nnew Metronome()`, {
+  const math = require('../tools/ts_module.cjs').compileOne(path.join(__dirname, '../src/ts/psylab/psylabPatchAndParamMath.ts'));
+  const metro = vm.runInNewContext(`${math}\nconst PM=__XenTs_psylabPatchAndParamMath;\n${psySrc.slice(mStart, mEnd)}\nnew Metronome()`, {
     __xenMultitrackBridge: { current: { ensureAudioReady() {
       const start = deferred(); starts.push(start); return start.promise;
     } } },

@@ -247,12 +247,12 @@ function requestSynth(plan){if(!plan||plan.error)return null;let row=synthVars.g
  return row}
 /* What a voice really plays: the ready variant (whole buffer = one material cycle) or the source region (tape). */
 function voiceSource(/** @type {Xen.MultitrackClip} */ c,/** @type {Xen.MultitrackTrack} */ t,entry,buffer,bpm){const sp=synthPlan(c,bpm);let buf=buffer,ent=entry,pre='',note='',ready=false;
- if(sp){if(sp.error){note=sp.error;pre='s!|'}else{const row=synthVars.get(sp.key);if(row?.status==='ready'){row.last=Date.now();buf=row.buffer;ent={...entry,loopStartSec:0,loopEndSec:row.buffer.duration};pre='s:'+sp.key+'|';ready=true}
+ if(sp){if(sp.error!==undefined){note=sp.error;pre='s!|'}else{const row=synthVars.get(sp.key);if(row?.status==='ready'){row.last=Date.now();buf=row.buffer;ent={...entry,loopStartSec:0,loopEndSec:row.buffer.duration};pre='s:'+sp.key+'|';ready=true}
   else{note=row?.status==='error'?'pattern render failed ('+row.error+'): playing the recorded audio':'rendering the pattern …';pre='s?'+(row?.status||'none')+'|'}}}
  const v=voiceSourceBase(c,t,ent,buf,bpm);return {...v,key:pre+v.key,state:v.state&&v.state!=='granular'?v.state:ready?'pattern '+Math.round(/** @type {any} */ (sp).bpm)+' BPM':(note||v.state)}}
 function voiceSourceBase(/** @type {Xen.MultitrackClip} */ c,t,entry,buffer,bpm){const plan=variantPlan(c,t,entry,buffer,bpm);
  if(!plan)return {buffer,region:regionOf(entry,buffer),state:'',key:''};
- if(plan.error)return {buffer,region:regionOf(entry,buffer),state:plan.error,key:'!'};
+ if(plan.error!==undefined)return {buffer,region:regionOf(entry,buffer),state:plan.error,key:'!'};
  const row=variants.get(plan.key);if(row?.status==='ready'){row.last=Date.now();return {buffer:row.buffer,region:{a:0,b:row.buffer.duration,len:row.buffer.duration},state:'granular',key:plan.key}}
  return {buffer,region:regionOf(entry,buffer),state:row?.status==='error'?'render failed ('+row.error+'): playing the plain source':'rendering …',key:plan.key+'?'+(row?.status||'none')}}
 function prepareVariants(/** @type {Xen.MultitrackProject} */ project,lib,wait){const jobs=[];for(const t of project.tracks){if(isFrozen(project,t))continue;for(const c of t.clips){const sy=requestSynth(synthPlan(c,project.bpm));if(sy?.promise&&sy.status==='loading')jobs.push(sy.promise);const e=lib.get(c.materialId),au=e?audio.get(e.id):null;if(!au||au.status!=='ready')continue;const row=requestVariant(variantPlan(c,t,e,au.buffer,project.bpm),au.buffer);if(row?.promise&&row.status==='loading')jobs.push(row.promise)}}return wait?Promise.all(jobs):null}

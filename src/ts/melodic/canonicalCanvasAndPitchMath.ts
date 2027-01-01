@@ -34,7 +34,7 @@ export interface PitchComposerLike {
 
 export interface MaterialPitchNoteLike {
   materialPitchMode?: string;
-  anchorHz?: number;
+  anchorHz?: number | null;
   pendingPitchAnchor?: boolean;
 }
 
@@ -45,6 +45,9 @@ export interface MaterialPitchStatus {
 }
 
 export interface AudioPaintDetailLike {
+  bpm?: number;
+  bars?: number;
+  prism?: unknown;
   carrierProjectId?: string;
   materialName?: string;
   machineId?: string;
@@ -656,12 +659,12 @@ export function captureScatteredPendingTimeFigure(
   return buildPendingFigureBounds(siblings, pointerClientX, pixelPerUnit, selected.trackId);
 }
 
-export function computeScatteredPendingTimeShift<TMarker extends PendingTimeGuideMarker>(
-  composer: PendingTimeComposerLike,
+export function computeScatteredPendingTimeShift<TMarker extends PendingTimeGuideMarker, N extends PendingTimeNoteLike>(
+  composer: Omit<PendingTimeComposerLike, "notes"> & { notes: readonly N[] },
   figure: PendingTimeFigure | null | undefined,
   clientX: number,
   maxPatternBars: number,
-  groupKeyOf: (note: PendingTimeNoteLike) => string | undefined,
+  groupKeyOf: (note: N) => string | undefined,
   buildGuideMarkers: (bars: number, beatsPerBar: number, segmentCount: number) => TMarker[]
 ): {
   shift: number;

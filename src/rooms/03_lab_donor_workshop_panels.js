@@ -17,7 +17,7 @@ const _w = __XenTs_workshopSelectionAndSessionMath,
 // 1. Donor Selection, Canvas Setup & Spectrogram / Waveform Painting
 // ============================================================================
 function __f341Selection(/** @type {Pick<Xen.SourceAsset, 'monoSamples' | 'leftSamples' | 'rightSamples' | 'sampleRate' | 'importStartSec' | 'importDurationSec'>} */ source, /** @type {import('../ts/forge/forgeState').ForgeFigure} */ model) {
-  return _w.computeWorkshopSelection(source, model, !!__F341Workbench.getConfig().params.materialPilot);
+  return _w.computeWorkshopSelection(source, { bodyV3: model.bodyV3, hybrid: model.hybrid }, !!__F341Workbench.getConfig().params.materialPilot);
 }
 function __f341CanvasSetup(/** @type {HTMLCanvasElement} */ canvas) {
   const box = canvas.getBoundingClientRect(), ratio = Math.min(2, globalThis.devicePixelRatio || 1);

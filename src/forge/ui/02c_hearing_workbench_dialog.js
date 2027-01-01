@@ -116,7 +116,7 @@ function THe(e) {
     deleteSelectedProject: () =>
       I(async () => {
         if (!a) return;
-        const T = IHe({ selectedProjectId: a, selectedProjectName: v?.name, projectName: n });
+        const T = IHe({ selectedProjectName: v?.name, projectName: n });
         (await pFe(a), y((_) => PHe(_, a)), o(T.selectedProjectId), p(T.libraryMessage));
       }),
     selectLibraryEntry: (T) =>

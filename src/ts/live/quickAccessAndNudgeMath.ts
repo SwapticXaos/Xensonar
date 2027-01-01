@@ -462,7 +462,7 @@ export function computeQuickRowsPx(rows: number): number {
 }
 
 export function findMetaSessionNeighbor<TRow extends { id: string }>(
-  meta: { saved?: readonly TRow[]; activePalette?: { id?: string } | null } | null | undefined,
+  meta: { saved?: readonly TRow[]; activePalette?: { id?: string | null } | null } | null | undefined,
   step: number
 ): TRow | null {
   const rows = meta?.saved ?? [];

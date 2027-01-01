@@ -31,7 +31,7 @@ export interface WorkshopSelectionModel {
     readonly sourceChannelIndex?: number;
     readonly eventStartSec?: number;
   } | null;
-  readonly hybrid: {
+  readonly hybrid?: {
     readonly samples: Float32Array;
     readonly sampleRate: number;
   };
@@ -152,7 +152,7 @@ export function computeWorkshopSelection(
     eventStart: materialPilot ? 0 : (model.bodyV3?.eventStartSec ?? 0),
     eventDuration: materialPilot
       ? duration
-      : model.hybrid.samples.length / model.hybrid.sampleRate,
+      : model.hybrid ? model.hybrid.samples.length / model.hybrid.sampleRate : duration,
   };
 }
 

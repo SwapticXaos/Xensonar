@@ -249,7 +249,8 @@ test('XRAY-04: PsyLab Metronome cancels stale beat timers via runId, aligns beat
     __XenVisualClock: { audibleNow: (c) => c.currentTime - c.outputLatency },
   };
   sandbox.globalThis = sandbox;
-  vm.runInNewContext(`${classCode}\nthis.Metronome = Metronome;`, sandbox);
+  const math = require('../tools/ts_module.cjs').compileOne(path.join(__dirname, '../src/ts/psylab/psylabPatchAndParamMath.ts'));
+  vm.runInNewContext(`${math}\nconst PM=__XenTs_psylabPatchAndParamMath;\n${classCode}\nthis.Metronome = Metronome;`, sandbox);
 
   const m = new sandbox.Metronome();
   // Safe to stop before start (ctx === null)

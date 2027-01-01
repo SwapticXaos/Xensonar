@@ -242,13 +242,12 @@ export interface MutableHitProgramLike {
   ratchet: number;
   flam: number;
   hall: number;
-  layers: Array<Record<string, unknown>>;
-  [key: string]: unknown;
+  layers: import("../runtime/drumEqAndBeatLibrary").DrumStepLayer[];
 }
 
-export interface HitMutableGridLike {
+export interface HitMutableGridLike<P extends MutableHitProgramLike> {
   laneSteps: Record<string, number[]>;
-  stepPrograms: Record<string, Record<number, MutableHitProgramLike>>;
+  stepPrograms: Record<string, Record<number, P>>;
 }
 
 export function computeDrumHitVisualOffset(
@@ -259,18 +258,18 @@ export function computeDrumHitVisualOffset(
   return clamp(microOffsetRatio || 0, -0.45, 0.45);
 }
 
-export function applyDrumHitField(
-  next: HitMutableGridLike,
+export function applyDrumHitField<P extends MutableHitProgramLike>(
+  next: HitMutableGridLike<P>,
   lane: string,
   index: number,
   field: string,
   value: number,
   ensureProgram: (
-    existing: MutableHitProgramLike | undefined,
+    existing: P | undefined,
     lane: string,
     index: number,
     base: number
-  ) => MutableHitProgramLike
+  ) => P
 ): boolean {
   const base = next.laneSteps[lane]?.[index] || 0;
   const p = ensureProgram(next.stepPrograms?.[lane]?.[index], lane, index, base);
@@ -281,7 +280,8 @@ export function applyDrumHitField(
   } else if (field === 'offset') {
     p.microOffsetRatio = clamp(value, -0.45, 0.45);
   } else if (field === 'pan') {
-    p.layers = [{ ...(p.layers[0] || {}), panOffset: clamp(value, -1, 1) }, ...p.layers.slice(1)];
+    const baseLayer = p.layers[0] ?? { id: "layer-1", active: true, levelScale: 1, decayScale: 1, gradient: 0 };
+    p.layers = [{ ...baseLayer, panOffset: clamp(value, -1, 1) }, ...p.layers.slice(1)];
   } else if (field === 'probability') {
     p.probability = clamp(value, 0, 1);
   } else if (field === 'decay') {

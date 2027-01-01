@@ -207,7 +207,7 @@ export function verifyDurableMaterialCommit(
 
 export interface MaterialImportBatchPlan<T extends { id: string }> {
   mode?: string;
-  deletions?: readonly string[];
+  deletions?: Iterable<string>;
   upserts?: readonly T[];
 }
 
