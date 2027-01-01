@@ -579,15 +579,14 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
      */
     renderHoldClock(s,left,right,now,frames){
       const c=s.holdClock;let cursor=0;
-      const stepFrame=(/** @type {number} */ i)=>holdClock.step(c,i);
       while(cursor<frames){
         const absolute=now+cursor;
-        let next=stepFrame(c.index);
+        let next=holdClock.step(c,c.index);
         if(next<absolute){
           // Bound the catch-up cost for long sessions, then preserve every due step.
           if(!c.warp)c.index=Math.max(c.index,Math.floor((absolute-c.start)/c.interval)-1);
-          next=stepFrame(c.index);
-          while(next<absolute){next=stepFrame(++c.index)}
+          next=holdClock.step(c,c.index);
+          while(next<absolute){next=holdClock.step(c,++c.index)}
         }
         if(next===absolute){
           const slotIndex=c.index%c.pattern.length,active=c.pattern[slotIndex]===1;
@@ -609,13 +608,13 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
                 if(s.cost>1){const old=s.cost;s.cost=1;this.cost-=old-1;this.port.postMessage({type:'cost',id:s.id,cost:1});}
               }else s.voice.reset(c.stepOptions?c.stepOptions[slotIndex]:c.options);
               s.holdPCMFrequency=/** @type {number} */ (c.options.frequency);
-              c.sounding=true;c.attackFrame=absolute;c.endFrame=stepFrame(c.index);
+              c.sounding=true;c.attackFrame=absolute;c.endFrame=holdClock.step(c,c.index);
               this.holdRetriggers++;if(s.holdPCM)this.pcmHoldRetriggers++;
               // Test capture is opt-in; normal rolls send no per-step messages.
               if(this.__c20c?.enabled)this.port.postMessage({type:'c2-hold-clock-tick',id:s.id,frame:absolute,index:c.index-1});
             }
           }
-          next=stepFrame(c.index);
+          next=holdClock.step(c,c.index);
         }
         let end=Math.min(frames,next-now);
         if(c.sounding)end=Math.min(end,c.endFrame-now);

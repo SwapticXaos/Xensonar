@@ -23,7 +23,7 @@ function loadNodal(root) {
     let Processor, frame = 0; const sent = [];
     class Base { constructor() { this.port = { postMessage: m => sent.push(m), onmessage: null }; } }
     run('module.exports=(registerProcessor,AudioWorkletProcessor,sampleRate,frameNow)=>{' + kit.source + '}', 'nodal-worklet.cjs')((_, c) => { Processor = c; }, Base, SR, () => frame);
-    const p = new Processor({ processorOptions: { maxCost: 1e3, maxVoices: 6, tailCostScale: .75, separateLanes: true, separateKeyboard: true } });
+    const p = new Processor({ processorOptions: { maxCost: 1e3, maxVoices: 8, tailCostScale: .75, separateLanes: true, separateKeyboard: true } });
     const outs = [0, 1, 2].map(() => [new Float32Array(128), new Float32Array(128)]);
     return { p, sent, outs, send: data => p.port.onmessage({ data }), now: () => frame / SR, run: () => { p.process([], outs); frame += 128; } };
   };
@@ -83,7 +83,7 @@ test('Nodal rehearsal reaches live, stored and clocked notes without an error, a
     assert.deepEqual(q.sent.filter(m => m.type === 'error' || /-error$/.test(m.type)), []);
     for (const type of ['note', 'release', 'cut', 'stop', 'frequency', 'placement', 'hold-retrigger', 'hold-clock-update', 'nodal-hold-x']) assert.ok(types.has(type), type);
     const { metrics } = q.p;
-    assert.ok(metrics.accepted >= 15 && metrics.holdReaderSwaps > 0 && metrics.holdGatedFrames > 0 && q.p.g2PcmPlayed > 0 && q.p.pcmHoldPlayed > 0, JSON.stringify(metrics));
+    assert.ok(metrics.accepted >= 15 && metrics.rejected === 0 && metrics.holdReaderSwaps > 0 && metrics.holdGatedFrames > 0 && q.p.g2PcmPlayed > 0 && q.p.pcmHoldPlayed > 0, JSON.stringify(metrics));
     q.send({ type: 'stop' }); q.send({ type: 'forget', id: 'r' }); for (let i = 0; i < 8; i++) q.run();
     assert.ok(q.p.slots.every(slot => slot === null) && q.p.plans.size === 0);
     // The rehearsal processor takes the plan of the real one under its name, once.
@@ -121,6 +121,22 @@ test('rehearsals run one after the other, only while nobody plays, and start aga
   on.keydown(); assert.equal(api.calm(), false); clock += 1600; assert.equal(api.calm(), true); api.touch(); assert.equal(api.calm(), false);
   clock += 1600; ctx.state = 'closed'; await api.run(ctx, job('closed')); await api.run({ state: 'running' }, job('offline'));
   assert.equal(log.length, 6);
+});
+test('Particles: every rehearsed grain is accepted, sounds and ends', async () => {
+  const file = fs.readFileSync(path.join(root, 'src/runtime/instrument/05a_resident_raw_cache_and_grain_sync.js'), 'utf8'), from = file.indexOf('const ore = `') + 13;
+  const source = file.slice(from, file.indexOf('`', from)).split('export{')[0].replace(/currentFrame/g, 'frameNow()');
+  let Processor, frame = 0, peak = 0, complete; const sent = {};
+  new Function('registerProcessor', 'AudioWorkletProcessor', 'sampleRate', 'frameNow', source)((_, c) => { Processor = c; },
+    class { constructor() { this.port = { postMessage: m => { const key = m.type + ':' + (m.reason ?? 'ok'); sent[key] = (sent[key] ?? 0) + 1; } }; } }, SR, () => frame);
+  const processor = new Processor({ processorOptions: { session: 'rehearsal' } }), outs = [[new Float32Array(128)], [new Float32Array(128)]], nodes = { connect() {}, disconnect() {} };
+  const rehearsal = { run: async (_, job) => { complete = await job(() => true, () => {}); },
+    wait: async () => { for (let i = 0; i < 38; i++) { processor.process([], outs); for (const x of outs[0][0]) peak = Math.max(peak, Math.abs(x)); frame += 128; } } };
+  const begin = file.indexOf('  rehearse() {'), body = file.slice(begin, file.indexOf('\n  async prepare()', begin));
+  const ctx = { sampleRate: SR, get currentTime() { return frame / SR; }, destination: {}, createGain: () => ({ gain: {}, ...nodes }) };
+  new Function('__XenRehearsal', 'AudioWorkletNode', 'return {' + body + '}')(rehearsal, function () { return { ...nodes, port: { postMessage: data => processor.port.onmessage({ data }) } }; }).rehearse.call({ ctx });
+  while (complete === undefined) await new Promise(setImmediate);
+  assert.equal(complete, true); assert.ok(peak > .1); assert.equal(sent['consumed:ok'], 80); assert.ok(sent['ended:ended'] > 60 && sent['ended:key-up-cut'] > 3); assert.equal(sent['released:ok'], 1);
+  assert.ok(!Object.keys(sent).some(key => key.startsWith('fault')));
 });
 test('Schwebwerk: the rehearsal ends, stays finite and does not touch the playing engine', () => {
   const { engineModule } = loadTs('src/ts/schwebwerk/engine.ts'), M = engineModule();

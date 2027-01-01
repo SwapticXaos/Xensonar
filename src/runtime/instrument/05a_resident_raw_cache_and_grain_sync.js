@@ -1158,6 +1158,7 @@ class Are {
       if (!(this.state === "fault" || this.state === "stopped")) {
         if (t.type === "ready" && this.state === "preparing") {
           (this.clearTimer(), (this.state = "ready"));
+          this.rehearse();
           return;
         }
         if (t.type === "fault") {
@@ -1183,6 +1184,42 @@ class Are {
             (this.ended++, this.finishClaim(t.id), this.watchClaims());
       }
     }
+  }
+  /** Two seconds of overlapping grains, unheard, on a processor of its own (__XenRehearsal): both envelopes, one to three filters, cuts. */
+  rehearse() {
+    if (typeof __XenRehearsal === "undefined") return;
+    const ctx = this.ctx;
+    void __XenRehearsal.run(ctx, async (calm, tidy) => {
+      const silence = ctx.createGain(),
+        node = new AudioWorkletNode(ctx, "xensonar-particle-resident-v1", {
+          numberOfInputs: 0, numberOfOutputs: 2, outputChannelCount: [1, 1], processorOptions: { session: "rehearsal" }
+        }),
+        send = (/** @type {object} */ message) => node.port.postMessage({ ...message, session: "rehearsal" }),
+        bank = new Float32Array(782718);
+      for (let i = 0; i <= 2048; i++) bank[i] = Math.sin((i / 1024) * Math.PI);
+      silence.gain.value = 0;
+      node.connect(silence, 0);
+      node.connect(silence, 1);
+      silence.connect(ctx.destination);
+      send({ type: "load", bank });
+      let step = 0;
+      for (; step < 20 && calm(); step++) {
+        for (let i = 1; i <= 4; i++) {
+          const id = step * 4 + i, record = new Float64Array(40), filters = 1 + (id % 3), ms = ctx.sampleRate / 1000,
+            start = (ctx.currentTime + 0.03) * ctx.sampleRate + i * 37.5;
+          // Order of the fields: see the processor.
+          record.set([1, id, 1 + (id % 3), start, start + 4 * ms, start + 60 * ms, start + 160 * ms, 1e-4, 0.5, 0.4999 / (4 * ms),
+            1 + (id & 1), 0.9993, start + 150 * ms, 0.5, (110 * (1 + i * 0.37)) / ctx.sampleRate, 0, filters, filters]);
+          for (let f = 0; f < filters; f++) record.set([0.2, 0.3, 0.1, -0.7, 0.2], 20 + f * 5);
+          send({ type: "arm", record: record.buffer });
+        }
+        if (step % 3 === 2) send({ type: "cut", id: step * 4 - 1 });
+        await __XenRehearsal.wait(100);
+      }
+      send({ type: "stop" });
+      tidy(() => { node.disconnect(); silence.disconnect(); });
+      return step === 20;
+    });
   }
   async prepare() {
     try {

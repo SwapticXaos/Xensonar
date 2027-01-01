@@ -97,6 +97,7 @@ function __xenVoiceHostModule(){
     else if(m.t==='drop')this.buffers.delete(m.id);
     else if(m.t==='choke')this.choke(m.at);
     else if(m.t==='sync')this.port.postMessage({t:'sync',id:m.id});
+    else if(m.t==='rehearse')for(const hit of m.hits)this.hit(hit);
     else if(m.t==='dispose'){this.dead=true;this.voices.length=0;this.buffers.clear()}
    };
   }
@@ -364,8 +365,9 @@ const __XenLiveVoiceHost=(()=>{
   const shapes=/** @type {const} */(['sawtooth','square','triangle','sine']);
   for(let i=0;i<14&&calm();i++){
    const at=ctx.currentTime+.01+i*.0003,stereo=i&1,level=[[0,at,.6],[i%3?2:1,at+.03,.8],[3,at+.05,1e-4,.02]];
-   drums.port.postMessage({t:'hit',b:1+stereo,o:0,eo:i%3===1?1:-1,ho:i%4===2?2:-1,hg:.4,s:at,e:i%5===3?at+.12:0,g:i%7===6?null:level,p:(i%5-2)/2,f:i%3===0?900+i*300:0,oh:i%4===0,ck:i%4===1});
-   drums.port.postMessage({t:'hit',b:2-stereo,o:0,s:at+.02,g:[[0,at+.02,.5]],p:0,f:i%2?4000:0});
+   // Not as single 'hit' messages: those are the played drums, and only those.
+   drums.port.postMessage({t:'rehearse',hits:[{t:'hit',b:1+stereo,o:0,eo:i%3===1?1:-1,ho:i%4===2?2:-1,hg:.4,s:at,e:i%5===3?at+.12:0,g:i%7===6?null:level,p:(i%5-2)/2,f:i%3===0?900+i*300:0,oh:i%4===0,ck:i%4===1},
+    {t:'hit',b:2-stereo,o:0,s:at+.02,g:[[0,at+.02,.5]],p:0,f:i%2?4000:0}]});
    if(bass){
     const hz=45+i*7;
     bass.port.postMessage({t:'note',id:i+1,at,stop:at+.11,send:i%2===1,detuneFixed:i%3===0?20:null,mix:.7,grit:i%4===0?null:.2+.1*(i%5),

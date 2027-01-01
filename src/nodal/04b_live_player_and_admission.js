@@ -87,14 +87,15 @@ function nodalRehearsalSteps(planId,hz){
   steps[22].push({type:'pcm-g2-install',pcmId:1,planId,left:stored(.3),right:stored(.2)},
     {type:'pcm-hold-install',pcmId:2,planId,hostValidated:true,left:stored(.3),right:stored(.2),renderIdentity:{frequency:hz,velocity:.8,gain:.5,seed:913}});
   const key={frequency:hz,velocity:.8,gain:.5,durationSec:.25,held:true,seed:913};
-  note(22,13,{},{pcmG2Id:1});note(22,14,key,{holdEpoch:5,holdClock:clock({})});
-  steps[24].push({type:'hold-clock-update',id:'rehearsal-14',holdEpoch:5,holdClock:clock({pitchRatios:[1,1.5,1,1.2]}),options:key,pcmHoldId:2});
+  // Two held keys change to the stored sound while their clocks run.
+  note(22,13,{},{pcmG2Id:1});for(const i of [14,19])note(22,i,{...key,nodalTimbreEnabled:true,nodalTimbreX:.3},{holdEpoch:5,holdClock:clock({pitchRatios:[1,1.25,1,1.5]})});
+  for(const i of [14,19])steps[24].push({type:'hold-clock-update',id:'rehearsal-'+i,holdEpoch:5,holdClock:clock({pitchRatios:[1,1.5,1,1.2]}),options:key,pcmHoldId:2});
   steps[26].push({type:'hold-clock-update',id:'rehearsal-14',holdEpoch:5,holdClock:clock({intervalMs:60,slotVolumes:[1,.6,1,.4]}),options:key,pcmHoldId:2});
   note(24,15,{...key,nodalTimbreEnabled:true,nodalTimbreX:.8},{holdEpoch:6,holdClock:clock({}),pcmHoldId:2});
   // A held key without a clock: each repeat is a message, live or stored, at another pitch and volume.
   note(24,16,key,{holdEpoch:7});note(25,17,{...key,nodalHoldIntervalMs:60},{holdEpoch:8,pcmHoldId:2});
   for(const step of [25,26])steps[step].push({type:'hold-retrigger',id:'rehearsal-16',startSec:.003,holdEpoch:7,pcmHoldId:2,options:{...key,nodalHoldIntervalMs:60}});
-  for(const [i,epoch] of [[14,5],[15,6],[16,7],[17,8]])steps[28].push({type:'release',id:'rehearsal-'+i,holdEpoch:epoch});
+  for(const [i,epoch] of [[14,5],[19,5],[15,6],[16,7],[17,8]])steps[28].push({type:'release',id:'rehearsal-'+i,holdEpoch:epoch});
   // A tap so short that the key is up before the first sound.
   note(28,18,{held:true},{holdEpoch:9,holdClock:clock({}),firstHit:true});steps[28].push({type:'release',id:'rehearsal-18',holdEpoch:9});
   // Long tails would leave no voice for the later steps.
@@ -626,7 +627,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       void __XenRehearsal.run(context,async calm=>{
         if(disposed)return true;
         if(!stage){
-          stage=new AudioWorkletNode(context,'xensonar-nodal-instrument-v1',{numberOfInputs:0,numberOfOutputs:3,outputChannelCount:[2,2,2],processorOptions:{maxCost:1e3,maxVoices:6,tailCostScale:policy.tailCostScale,separateLanes:true,separateKeyboard:true}});
+          stage=new AudioWorkletNode(context,'xensonar-nodal-instrument-v1',{numberOfInputs:0,numberOfOutputs:3,outputChannelCount:[2,2,2],processorOptions:{maxCost:1e3,maxVoices:8,tailCostScale:policy.tailCostScale,separateLanes:true,separateKeyboard:true}});
           silence=context.createGain();silence.gain.value=0;silence.connect(context.destination);
           for(let lane=0;lane<3;lane++)stage.connect(silence,lane);
         }

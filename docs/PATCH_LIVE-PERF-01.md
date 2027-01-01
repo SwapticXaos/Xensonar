@@ -20,7 +20,7 @@ schnellen Code und verwirft ihn wieder, sobald etwas zum ersten Mal vorkommt (ei
 ## Generalprobe
 
 Jede Engine spielt ihre Tonarten einmal unhörbar (Gain 0) auf einem eigenen Prozessor derselben Klasse. Der schnelle Code gilt dann auch für
-den echten. Dabei sind: Nodal (jeder neue Klang), Drums, Bass, PsyLab. Aetherloom probt im eigenen Prozessor auf einer zweiten Engine.
+den echten. Dabei sind: Nodal (jeder neue Klang), Drums, Bass, PsyLab, Partikel. Aetherloom probt im eigenen Prozessor auf einer zweiten Engine.
 
 `__XenRehearsal` (`src/audio/07b_live_voice_host.js`) ordnet die Proben:
 
@@ -38,12 +38,16 @@ Aussetzer laut `AudioContext.playbackStats`, abwechselnd alter und neuer Stand:
 | Fall | alt | neu |
 |---|---|---|
 | sofort nach POWER (15 Läufe) | 18 | 16 |
-| nach 15 s Ruhe, Startklänge (9 Läufe) | 8 | 0 |
+| nach 15 bis 17 s Ruhe, Startklänge | 24 in 18 Läufen | 0 in 9 Läufen |
 | nach 15 s Ruhe, „Overtone Ripple“ (4 Läufe) | 0 | 0 |
 | PsyLab-Klang mitten im Spiel laden (5 Läufe) | 5 | 0 |
 
-**Grenze:** In den ersten Sekunden nach POWER ist es so gut wie vorher, nicht besser. Für einen Auftritt: POWER drücken, Klänge wählen,
-etwa 15 Sekunden nichts anfassen, dann spielen. Partikel-Samples und der C11-Kern haben keine eigene Probe.
+Die zweite Zeile gilt für den Endstand. Ein Zwischenstand ohne Partikel-Probe und mit nur *einer* geprobten Haltetaste hatte noch 6 Aussetzer
+in 13 Läufen: Was nur eine Stimme geprobt hat, ist für die zweite wieder neu.
+
+**Grenzen:** In den ersten Sekunden nach POWER ist es so gut wie vorher, nicht besser. Für einen Auftritt: POWER drücken, Klänge wählen,
+etwa 20 Sekunden nichts anfassen, dann spielen. Der C11-Kern hat keine eigene Probe. 0 Aussetzer auf dem Messrechner sind keine Zusage für
+andere Geräte.
 
 ## Sonstiges
 
