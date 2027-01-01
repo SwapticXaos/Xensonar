@@ -16,7 +16,7 @@ function room(stored){
   __xenMultitrackBridge:{current:{ensureAudioReady:async()=>ctx,getMasterInput:()=>node()}},__XenLiveLane:{input:(c,lane,to,family)=>{lanes.push(lane+'|'+family);return node()}},
   __XenPsyLab:{law:(on,mode,x)=>on?x:0},__xenHoldF:()=>2,__NodalBallGrid:{params:()=>({gridBase:440}),lines:()=>[]},
   __xenAddWorkletModule:async(c,code)=>{box.code=code},
-  AudioWorkletNode:class{constructor(c,n,o){box.nodeOptions=o;this.port={postMessage:m=>posted.push(m)}}connect(){}disconnect(){}}};
+  AudioWorkletNode:class{constructor(c,n,o){box.nodeOptions=o;this.port={postMessage:m=>posted.push(m)};box.port=this.port}connect(){}disconnect(){}}};
  const lanes=[];box.window=box;box.globalThis=box;vm.createContext(box);
  let loads=0;box.__xenLoadChunk=key=>{assert.equal(key,'schwebwerk');loads++;return vm.runInContext(readSection('js-040-xen-chunk-schwebwerk'),box)};
  vm.runInContext(read('src/mix/01b_synth_registry.js')+'\n'+read('src/mix/02b_schwebwerk.js')+'\n;globalThis.out={reg:__XenSynthRegistry,sw:__XenSchwebwerk}',box);
@@ -73,14 +73,26 @@ test('old project IDs and edits keep their sounds after a rename, loading and re
 test('the audio-thread source stands on its own',()=>{
  const R=room();R.reg.warm('keyboard','schwebwerk:factory:Stretched World');
  return R.settle().then(()=>{
-  let made=null;const box={Math,sampleRate:48000,registerProcessor:(n,c)=>{assert.equal(n,'xen-schwebwerk-v1');made=c},AudioWorkletProcessor:class{constructor(){this.port={postMessage(){}}}}};
+  let made=null;const reports=[];
+  const box={Math,sampleRate:48000,registerProcessor:(n,c)=>{assert.equal(n,'xen-schwebwerk-v1');made=c},AudioWorkletProcessor:class{constructor(){this.port={postMessage:m=>reports.push(m)}}}};
   vm.createContext(box);vm.runInContext(R.box.code,box);
   const p=new made(),out=[0,1,2].map(()=>[new Float32Array(128),new Float32Array(128)]);
   for(const m of R.posted)p.port.onmessage({data:m});
+  p.port.onmessage({data:{t:'watch',on:true}});
   p.port.onmessage({data:{t:'on',id:1,hz:220,vel:.8,hand:1,gate:0}});
+  p.port.onmessage({data:null});
+  p.port.onmessage({data:{t:'unknown'}});
   for(let i=0;i<60;i++)assert.equal(p.process([],out),true);
   const top=h=>Math.max(...out[h][0].map(Math.abs));
   assert.ok(top(1)>.02,'the keyboard output sounds');assert.equal(top(0),0);assert.equal(top(2),0);
+  const views=[],host=R.sw.loaded().host;
+  host.watch(v=>views.push(v));
+  const reportedMap=reports.find(ArrayBuffer.isView),reportedViews=reports.filter(Array.isArray);
+  assert.ok(reportedMap&&reportedViews.length>0,'watching sends both terrain and voice reports');
+  const map=vm.runInContext('Float32Array',R.box).from(reportedMap);
+  for(const data of [null,{t:'unknown'},map,...reportedViews])R.box.port.onmessage({data});
+  assert.deepEqual(views,reportedViews,'only voice views reach the watcher');
+  assert.equal(host.worn,map,'the terrain report reaches the host');
   p.port.onmessage({data:{t:'dispose'}});assert.equal(p.process([],out),false);
   assert.deepEqual(Array.from(R.lanes).sort(),['keyboard|schwebwerk','particle|schwebwerk','wave|schwebwerk'],'every hand enters its own lane of the Live Room');
  });

@@ -5,7 +5,7 @@ import * as sounds from './sounds';
 
 export type Lane = 'wave' | 'keyboard' | 'particle';
 export const LANES: readonly Lane[] = ['wave', 'keyboard', 'particle'];
-type Message =
+type WorkletCommand =
   | { t: 'set'; hand: number; params: Partial<Params> }
   | { t: 'on'; id: number; hz: number; vel: number; hand: number; gate: number }
   | { t: 'off'; id: number; fast: boolean }
@@ -17,6 +17,7 @@ type Message =
   | { t: 'ground'; lines: number[] }
   | { t: 'field'; weights: Float32Array }
   | { t: 'dispose' };
+type WorkletReport = VoiceView[] | Float32Array | 'track' | 'rest';
 
 interface Cursor {
   particles?(): Particles;
@@ -52,8 +53,10 @@ function shell(M: ReturnType<typeof engineModule>) {
     wornOut = new Float32Array(this.engine.worn.length);
     tracking = false;
     alive = true; watch = false; wait = 0; map = 0; sentIdle = false;
-    constructor() { super(); this.port.onmessage = (e: MessageEvent<Message>) => this.receive(e.data); }
-    receive(m: Message) {
+    constructor() { super(); this.port.onmessage = (e: MessageEvent<WorkletCommand | null | undefined>) => this.receive(e.data); }
+    post(report: WorkletReport) { this.port.postMessage(report); }
+    receive(m: WorkletCommand | null | undefined) {
+      if (m == null) return;
       const e = this.engine;
       if (m.t === 'on') e.noteOn(m.id, m.hz, m.vel, m.hand, m.gate);
       else if (m.t === 'off') e.noteOff(m.id, m.fast);
@@ -65,7 +68,8 @@ function shell(M: ReturnType<typeof engineModule>) {
       else if (m.t === 'field') e.setField(m.weights);
       else if (m.t === 'ground') e.setGround(m.lines);
       else if (m.t === 'watch') { this.watch = m.on; this.wait = this.map = 0; this.sentIdle = false; }
-      else this.alive = false;
+      else if (m.t === 'dispose') this.alive = false;
+      else m satisfies never;
     }
     process(inputs: Float32Array[][], out: Float32Array[][]) {
       if (this.alive && !this.engine.idle) {
@@ -81,17 +85,17 @@ function shell(M: ReturnType<typeof engineModule>) {
           if (!v.quiet && v.hand === 0) { active = true; break; }
         }
       }
-      if (this.tracking !== active) { this.tracking = active; this.port.postMessage(active ? 'track' : 'rest'); }
+      if (this.tracking !== active) { this.tracking = active; this.post(active ? 'track' : 'rest'); }
       if (this.watch) {
         const idle = this.engine.idle;
         if (idle ? !this.sentIdle : (this.wait -= out[0][0].length) <= 0) {
           this.wait = idle ? 0 : W.sampleRate / 20;
-          this.port.postMessage(this.engine.view());
+          this.post(this.engine.view());
         }
         if (!idle && (this.map -= out[0][0].length) <= 0) {
           this.map = W.sampleRate / 2;
           this.wornOut.set(this.engine.worn);
-          this.port.postMessage(this.wornOut);
+          this.post(this.wornOut);
         }
         this.sentIdle = idle;
       }
@@ -110,7 +114,7 @@ function loadModule(ctx: BaseAudioContext) {
 
 /* ---------- node ---------- */
 let node: AudioWorkletNode | null = null, gains: GainNode[] = [], ctx: AudioContext | null = null, starting: Promise<void> | null = null;
-let epoch = 0, queue: Extract<Message, { t: 'on' }>[] = [], watcher: ((v: VoiceView[]) => void) | null = null;
+let epoch = 0, queue: Extract<WorkletCommand, { t: 'on' }>[] = [], watcher: ((v: VoiceView[]) => void) | null = null;
 /** Long memory of the landscape as the audio thread last reported it, while the editor is open. */
 export let worn: Float32Array | null = null;
 const chosen: (string | null)[] = [null, null, null], motion = [0, 0, 0], tints: Tint[] = LANES.map(() => ({ wire: 0, shine: 0 })), gain = [1, 1, 1];
@@ -142,7 +146,7 @@ export function syncVolumes() {
 }
 
 const anchor = () => { try { const x = Number(__NodalBallGrid.params()?.gridBase); return x > 0 ? x : 440; } catch { return 440; } };
-function setMessage(hand: number): Message | null {
+function setMessage(hand: number): Extract<WorkletCommand, { t: 'set' }> | null {
   const id = chosen[hand], s = id && sounds.current(id);
   if (!s) return null;
   const params = sounds.toEngine(s.params, anchor());
@@ -188,7 +192,7 @@ function trackField(now: number) {
   if (now - fieldAt >= 1000 / 30 - 1) {
     fieldAt = now;
     particleField(weights, cursor?.particles?.(), now);
-    node.port.postMessage({ t: 'field', weights });
+    post(node, { t: 'field', weights });
   }
   fieldFrame = requestAnimationFrame(trackField);
 }
@@ -196,7 +200,8 @@ function stopField() {
   cancelAnimationFrame(fieldFrame);
   fieldFrame = 0; fieldAt = -Infinity;
 }
-function send(m: Message) {
+function post(n: AudioWorkletNode, m: WorkletCommand) { n.port.postMessage(m); }
+function send(m: WorkletCommand) {
   if (node) {
     if (m.t === 'set' && m.hand === 0 && ctx) {
       const q = m.params;
@@ -204,7 +209,7 @@ function send(m: Message) {
       if (active) disconnectPeers ??= listenToRoom(node, ctx);
       else { disconnectPeers?.(); disconnectPeers = null; }
     }
-    node.port.postMessage(m);
+    post(node, m);
   }
   else if (m.t === 'on') {
     queue.push(m);
@@ -231,18 +236,19 @@ async function ensure() {
       g.connect(__XenLiveLane.input(c, lane, bridge.getMasterInput(c), 'schwebwerk'));
       return g;
     });
-    n.port.onmessage = (e: MessageEvent<VoiceView[] | Float32Array | 'track' | 'rest'>) => {
+    n.port.onmessage = (e: MessageEvent<WorkletReport>) => {
       if (node !== n) return;
       if (e.data === 'track') { if (!fieldFrame) trackField(performance.now()); }
       else if (e.data === 'rest') stopField();
       else if (e.data instanceof Float32Array) worn = e.data;
-      else watcher?.(e.data);
+      else if (Array.isArray(e.data)) watcher?.(e.data);
+      else e.data satisfies never;
     };
     node = n; ctx = c;
-    for (let h = 0; h < 3; h++) { const m = setMessage(h); if (m) send(m); if (motion[h]) n.port.postMessage({ t: 'motion', hand: h, x: motion[h] }); n.port.postMessage({ t: 'tint', hand: h, ...tints[h] }); }
+    for (let h = 0; h < 3; h++) { const m = setMessage(h); if (m) send(m); if (motion[h]) post(n, { t: 'motion', hand: h, x: motion[h] }); post(n, { t: 'tint', hand: h, ...tints[h] }); }
     sentLines = null; sendGround();
-    if (watcher) n.port.postMessage({ t: 'watch', on: true });
-    for (const m of queue) n.port.postMessage(m);
+    if (watcher) post(n, { t: 'watch', on: true });
+    for (const m of queue) post(n, m);
     queue = [];
   })();
   try { await job; }
@@ -260,14 +266,14 @@ function dispose() {
   node = null; gains = []; ctx = null; worn = null;
   if (!n || !c) return;
   for (const g of gs) g.gain.setTargetAtTime(0, c.currentTime, 0.012);
-  setTimeout(() => { n.port.postMessage({ t: 'dispose' }); n.disconnect(); for (const g of gs) g.disconnect(); }, 150);
+  setTimeout(() => { post(n, { t: 'dispose' }); n.disconnect(); for (const g of gs) g.disconnect(); }, 150);
 }
 /** Slider moves reach the engine at most once per frame. */
 let pushing = 0;
 export function refresh() {
   pushing ||= requestAnimationFrame(() => { pushing = 0; for (let h = 0; h < 3; h++) { const m = node && setMessage(h); if (m) send(m); } });
 }
-export function watch(fn: ((v: VoiceView[]) => void) | null) { watcher = fn; node?.port.postMessage({ t: 'watch', on: !!fn }); }
+export function watch(fn: ((v: VoiceView[]) => void) | null) { watcher = fn; if (node) post(node, { t: 'watch', on: !!fn }); }
 
 /* ---------- notes ---------- */
 /** follow: 'cursor' = the held pointer, 'wheel' = a key moved by the arrow keys, '' = fixed. */

@@ -7,7 +7,11 @@
  * Compiled into `js-010-main-bundle` (`__XenCore`) as `__XenTs_drumGridAndEqViewMath`.
  */
 
-import type { DrumLaneEqConfig, DrumLaneEqV1 } from '../runtime/drumEqAndBeatLibrary';
+import type {
+  DrumLaneEqConfig,
+  DrumLaneEqV1,
+  DrumPlaylistState as RuntimeDrumPlaylistState,
+} from '../runtime/drumEqAndBeatLibrary';
 import type { DrumSampleSlot } from './drumMachine';
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
@@ -305,11 +309,7 @@ export function applyDrumHitField<P extends MutableHitProgramLike>(
 // 5. Drum Pattern Playlist & Bass Clip Library Normalization
 // ---------------------------------------------------------------------------
 
-export interface DrumPlaylistState {
-  readonly orderedIds: string[];
-  readonly hiddenIds: string[];
-  readonly aliases: Record<string, string>;
-}
+export type DrumPlaylistState = Readonly<RuntimeDrumPlaylistState>;
 
 export const EMPTY_DRUM_PLAYLIST_STATE: Readonly<DrumPlaylistState> = Object.freeze({
   orderedIds: [],
