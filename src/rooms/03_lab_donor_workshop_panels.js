@@ -7,14 +7,17 @@
  * Zone: COLD (studio UI & offline inspection; must not run while Live Room is playing).
  */
 
+const _w = __XenTs_workshopSelectionAndSessionMath,
+  {
+    queryWaveformRange: __f343WaveRange,
+    formatDecisionText: __f342DecisionText,
+    computePortableRevision: __f35636PortableRevision,
+  } = _w;
 // ============================================================================
 // 1. Donor Selection, Canvas Setup & Spectrogram / Waveform Painting
 // ============================================================================
 function __f341Selection(/** @type {Pick<Xen.SourceAsset, 'monoSamples' | 'leftSamples' | 'rightSamples' | 'sampleRate' | 'importStartSec' | 'importDurationSec'>} */ source, /** @type {import('../ts/forge/forgeState').ForgeFigure} */ model) {
-  const preferred = model.bodyV3?.sourceChannelIndex === 1 ? source.rightSamples : source.leftSamples;
-  const pcm = preferred?.length ? preferred : source.monoSamples;
-  const start = Math.max(0, Math.round(source.importStartSec * source.sampleRate)), end = Math.min(pcm.length, start + Math.round(source.importDurationSec * source.sampleRate));
-  return { samples: pcm.subarray(start, end), sampleRate: source.sampleRate, duration: (end - start) / source.sampleRate, eventStart: __F341Workbench.getConfig().params.materialPilot ? 0 : model.bodyV3?.eventStartSec ?? 0, eventDuration: __F341Workbench.getConfig().params.materialPilot ? (end - start) / source.sampleRate : model.hybrid.samples.length / model.hybrid.sampleRate };
+  return _w.computeWorkshopSelection(source, model, !!__F341Workbench.getConfig().params.materialPilot);
 }
 function __f341CanvasSetup(/** @type {HTMLCanvasElement} */ canvas) {
   const box = canvas.getBoundingClientRect(), ratio = Math.min(2, globalThis.devicePixelRatio || 1);
@@ -37,13 +40,7 @@ function __f341Heatmap(/** @type {CanvasRenderingContext2D} */ ctx, /** @type {i
     small.width = heat.width;
     small.height = heat.height;
     const /** @type {CanvasRenderingContext2D} */ c = small.getContext("2d"), image = c.createImageData(heat.width, heat.height);
-    for (let i = 0; i < heat.values.length; i++) {
-      const db = 20 * Math.log10(Math.max(1e-12, heat.values[i]) / Math.max(1e-12, heat.maximum)), t = Math.max(0, Math.min(1, (db + 66) / 66));
-      image.data[i * 4] = Math.round(10 + 245 * t ** 2);
-      image.data[i * 4 + 1] = Math.round(18 + 185 * Math.sin(t * Math.PI * 0.7));
-      image.data[i * 4 + 2] = Math.round(35 + 130 * Math.sin(t * Math.PI));
-      image.data[i * 4 + 3] = 255;
-    }
+    _w.rasterizeHeatmapRgba(heat, image.data);
     c.putImageData(image, 0, 0);
     __F343HeatCanvas.set(heat, small);
   }
@@ -57,54 +54,9 @@ function __f341Heatmap(/** @type {CanvasRenderingContext2D} */ ctx, /** @type {i
 function __f343WaveIndex(samples) {
   let index = __F343WaveIndices.get(samples);
   if (index) return index;
-  const step = 128, count = Math.ceil(samples.length / step), min = new Float32Array(count), max = new Float32Array(count);
-  let peak = 0;
-  for (let block = 0; block < count; block++) {
-    let lo = 0, hi = 0;
-    const first = block * step, last = Math.min(samples.length, first + step);
-    for (let i = first; i < last; i++) {
-      const s = samples[i];
-      if (s < lo) lo = s;
-      if (s > hi) hi = s;
-      peak = Math.max(peak, Math.abs(s));
-    }
-    min[block] = lo;
-    max[block] = hi;
-  }
-  index = { step, min, max, peak };
+  index = _w.buildWaveformIndex(samples);
   __F343WaveIndices.set(samples, index);
   return index;
-}
-/**
- * Lowest and highest sample between `a` and `b`.
- * @param {Float32Array} samples
- * @param {import('../ts/forge/dualDonor').WaveformPeaks} index
- * @param {number} a
- * @param {number} b
- */
-function __f343WaveRange(samples, index, a, b) {
-  const step = index.step, n = samples.length;
-  a = Math.max(0, Math.min(n, a));
-  b = Math.max(a, Math.min(n, b));
-  let low = 0, high = 0;
-  const firstBlock = Math.min(index.min.length, Math.ceil(a / step));
-  const endBlock = Math.min(index.min.length, Math.floor(b / step));
-  const firstEnd = Math.min(b, firstBlock * step);
-  for (let i = a; i < firstEnd; i++) {
-    const s = samples[i];
-    low = Math.min(low, s);
-    high = Math.max(high, s);
-  }
-  for (let j = firstBlock; j < endBlock; j++) {
-    low = Math.min(low, index.min[j]);
-    high = Math.max(high, index.max[j]);
-  }
-  for (let i = Math.max(firstEnd, endBlock * step); i < b; i++) {
-    const s = samples[i];
-    low = Math.min(low, s);
-    high = Math.max(high, s);
-  }
-  return [low, high];
 }
 /**
  * Draws the donor in the Workshop: spectrogram, waveform, rows of measurements, marks and what the figure reads. x = 0…1 of the selection.
@@ -330,11 +282,6 @@ function __f342Plan(grid, model, config, durationSec, sampleRate) {
   }
   return { ...material, error: "" };
 }
-/** Why a moment of the donor may or may not be used. */
-function __f342DecisionText(/** @type {any} */ decision) {
-  const /** @type {Record<string, string>} */ names = { "source-state": "Audible source state in the sound atlas", manual: "Allowed by direct window selection or marking", outside: "Outside the selected material windows", evolving: "Allowed in varying motion", accepted: "Similarity accepted", attack: "Before the measured attack end", tail: "Beyond the analysis boundary", quiet: "Level below 8%", pitch: "Pitch confidence too low", air: "Aperiodicity outside donor tolerance", shape: "Spectral shape outside donor tolerance" };
-  return decision?.reasons?.map((/** @type {string} */ r) => names[r] ?? r).join(" \xB7 ") ?? "No decision data for this frame.";
-}
 /**
  * What the computer is doing while a preview is rendered; null = nothing.
  * @param {import('../ts/forge/forgeState').ForgeStoreState} runtime
@@ -344,18 +291,7 @@ function __f342DecisionText(/** @type {any} */ decision) {
  * @param {any} body
  */
 function __f344PreviewProgress(runtime, pending, planned, model, body) {
-  if (!pending && runtime.phase !== "rendering") return null;
-  const runs = planned?.runs ?? [], voices = new Set(runs.map((run) => run.voice)).size;
-  const windows = model?.sourceIndex?.windows?.length ?? 0, frames = body?.frames?.length ?? 0;
-  const facts = runs.length + " carrier runs \xB7 " + voices + " voices \xB7 " + windows + " source windows";
-  const p = runtime.phase === "rendering" && Number.isFinite(runtime.renderProgress) ? Math.max(0, Math.min(1, runtime.renderProgress)) : null;
-  let label;
-  if (p === null || p < 0.02) label = "Preparing: mapping donor to current carrier figure \xB7 " + facts;
-  else if (p < 0.06) label = "Preparing donor model \xB7 " + frames + " analysis frames available";
-  else if (p < 0.08) label = "Preparing material plan for transfer \xB7 " + facts;
-  else if (p < 1) label = "Computing sound transfer \xB7 approx. " + Math.floor(p * 20) * 5 + " % \xB7 " + facts;
-  else label = "Audio buffer computed \xB7 sending to playback \xB7 " + facts;
-  return { text: label, progress: p };
+  return _w.describePreviewProgress(runtime.phase, runtime.renderProgress, pending, planned?.runs, model?.sourceIndex?.windows?.length ?? 0, body?.frames?.length ?? 0);
 }
 // ============================================================================
 // 3. Combination Rack, Cecilia Controls & Hybrid Result Panel
@@ -514,17 +450,7 @@ function __F3564CarrierMiniature({ material = null }) {
       ctx.fillRect(0, 0, w, h);
       let image = canvas.__miniImg;
       if (!image || image.width !== w || image.height !== top) image = canvas.__miniImg = ctx.createImageData(w, top);
-      const iw = grid.width, ih = grid.height, src = grid.data, d = image.data, cR = active ? 38 : 213, cG = active ? 186 : 102, cB = active ? 171 : 48;
-      for (let y = 0; y < top; y++) {
-        const sy = Math.min(ih - 1, y * ih / top | 0) * iw, row = y * w;
-        for (let x = 0; x < w; x++) {
-          const sx = Math.min(iw - 1, x * iw / w | 0), raw = src[sy + sx] || 0, v = raw <= 0 ? 0 : raw >= 1 ? 1 : raw, i = (row + x) * 4;
-          d[i] = 7 + v * cR + 0.5 | 0;
-          d[i + 1] = 15 + v * cG + 0.5 | 0;
-          d[i + 2] = 26 + v * cB + 0.5 | 0;
-          d[i + 3] = 255;
-        }
-      }
+      _w.rasterizeCarrierMiniatureRgba(grid.data, grid.width, grid.height, w, top, active, image.data);
       ctx.putImageData(image, 0, 0);
       ctx.fillStyle = "#0b1c29";
       ctx.fillRect(0, top, w, h - top);
@@ -1042,7 +968,7 @@ function __f35631WorkbenchExpertControls({ materialMode, sourceMode, config, con
       u.jsx(__F341Control, controls.find((c) => c.name === "detail")),
       config.params.windowStrategy === "duration" ? u.jsxs("label", { children: ["Target duration \xB7 " + config.params.windowMs.toFixed(0) + " ms", u.jsx("input", { type: "range", "aria-label": "Donor window target duration", min: 8, max: 170, step: 1, value: config.params.windowMs, onChange: (/** @type {Xen.FieldInput} */ e) => __F341Workbench.patch({ windowMs: Number(e.currentTarget.value) }) })] }) : null,
       u.jsx("p", { children: config.params.windowStrategy === "capacity" ? "The established F3-45 rule remains the baseline: the shortest allowed material span per voice limits window length." : config.params.windowStrategy === "structure" ? "The rule estimates duration from observed periods and local changes. Stronger changes shorten windows; available material span still limits their length." : "Target duration is rounded to a power-of-two FFT size and limited by available material span." }),
-      u.jsx("p", { "data-f347-window-summary": "true", children: runs.length ? "Actual " + [...new Set(runs.filter((r) => r.workbenchRead).map((r) => /** @type {NonNullable<import('../ts/forge/dualDonor').MaterialRun['workbenchRead']>} */ (r.workbenchRead).size))].sort((a, b) => a - b).map((n) => n + " Samples / " + (n / (outputCurrent ? output.buffer.sampleRate : planned.sampleRate) * 1e3).toFixed(1) + " ms \xB7 grid " + ((outputCurrent ? output.buffer.sampleRate : planned.sampleRate) / n).toFixed(1) + " Hz").join(" \xB7 ") + " \xB7 " + (outputCurrent ? "gerendert" : "geplant") : "Window sizes appear once the figure contains a carrier run." }),
+      u.jsx("p", { "data-f347-window-summary": "true", children: _w.formatWindowSummaryText(runs, outputCurrent ? output.buffer.sampleRate : planned.sampleRate, outputCurrent) }),
       u.jsx("p", { children: "Short windows track changes more closely but resolve frequency more coarsely. Long windows preserve finer spectral structure. Original PCM excerpts are read with overlap and projected spectrally in full; analysis values do not replace the audio." })
     ] }),
     sourceMode && u.jsx(__F341Control, { label: "Formant position", name: "formant", min: -12, max: 12, step: 0.5, unit: " st", help: "0 preserves the original source pitch. This shift is an intentional timbral change." })
@@ -1082,21 +1008,7 @@ function __f35631WorkbenchPresetSave({ presetName, setPresetName, setError, conf
  * @returns {import('../ts/forge/dualDonor').WorkshopControl[]}
  */
 function __f35631WorkbenchControlDescriptors({ hybrid, sourceMode }) {
-  return [
-    { label: "Projection \xB7 Partial Structure \u2194 Canvas", name: "mapping", min: 0, max: 1, help: "Auto follows the analysis suggestion and figure width. You can override this assumption with the control." },
-    { label: "Preserve resonances", name: "resonance", min: 0, max: 1, help: hybrid?.kind === "periodic" ? "Periodic donor \xB7 active resonance correction." : "Inactive for this donor \xB7 requires periodic material." },
-    { label: "Donor spectrum preserved \xB7 experiment", name: "sourceSpectrum", min: 0, max: 1, step: 0.05, help: "0 = exactly the previous sound. Higher values retain more of the original donor frequencies instead of cutting them with the carrier canvas. Pitch, glissandi and voices remain carrier-controlled. Noise components may also become more pronounced." },
-    { label: "Original motion preserved \xB7 experiment", name: "sourceMotion", min: 0, max: 1, step: 0.05, help: hybrid?.kind === "periodic" ? "0 = previous normalization. 1 = preserve natural vibrato and source pitch motion relative to the carrier melody; playback remains tied to source motion. To isolate the effect, set Donor Spectrum to 1 and Material Motion to Forward." : "The source was not recognized as stably tonal: this experiment does not change pitch mapping here." },
-    { label: "Scale peak neighbourhood \xB7 experiment", name: "spectralCohesion", min: 0, max: 1, step: 0.05, help: "0 = previous sound. 1 = when transposing, frequency spacings immediately around spectral peaks shift proportionally too. This may preserve rough or complex sounds differently, but can also create blur. Active only in this experimental listening mode." },
-    { label: "Resonance position", name: "formant", min: -12, max: 12, step: 0.5, unit: " st", help: hybrid?.kind === "periodic" ? "Shifts resonance correction." : "Inactive for this donor \xB7 requires periodic material." },
-    { label: "Spectral width", name: "spread", min: 0.5, max: 2, help: "Affects the broad-area component." },
-    { label: sourceMode ? "Body Change Speed" : "Material motion", name: "motion", min: 0, max: 3, help: sourceMode ? "Motion only: pace of slow, phase-compatible loop changes. 0 holds the same body." : "0 holds the source position." },
-    { label: sourceMode ? "Preferred source position" : "Start position in window", name: "position", min: 0, max: 1, help: sourceMode ? "When seam quality is similar, prefer a loop body closer to this source position." : "Start center within the yellow FFT-safe span for each carrier run." },
-    { label: "Noise Component Weight", name: "noise", min: 0, max: 2, help: hybrid?.kind === "texture" ? "Texture: no separate partial structure. Energy correction can balance relative weighting." : "Relative weight; total energy is compensated." },
-    { label: "Weight tonal parts", name: "tonal", min: 0, max: 2, help: hybrid?.kind === "texture" ? "Texture: no separate partial structure; effect may be absent." : "Weight around partial frequencies; not an isolated tonal stem." },
-    { label: "Balance Donor Level", name: "dynamics", min: 0, max: 1, help: "0 retains more microdynamics." },
-    { label: "Shorten Windows", name: "detail", min: 0.25, max: 1, step: 0.25, help: "Powers of two: full, half or quarter length of the selected window rule." }
-  ];
+  return _w.buildWorkbenchControlDescriptors(hybrid?.kind, sourceMode);
 }
 /**
  * The hybrid as a recording like any other: from here on the Forge does not know that it was made of two.
@@ -1138,14 +1050,6 @@ function __f35636Download(/** @type {Blob} */ blob, /** @type {string} */ name) 
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1e3);
 }
-function __f35636PortableRevision(/** @type {Uint8Array} */ bytes) {
-  let a = 2166136261, b = 2246822519;
-  for (let i = 0; i < bytes.length; i++) {
-    a = Math.imul(a ^ bytes[i], 16777619);
-    b = Math.imul(b ^ bytes[i], 3266489917);
-  }
-  return "pcm64:" + bytes.length + ":" + (a >>> 0).toString(16) + ":" + (b >>> 0).toString(16);
-}
 async function __f35636RevisionMatches(/** @type {Uint8Array} */ bytes, /** @type {unknown} */ expected, /** @type {number | null} */ sr = null, /** @type {number | null} */ count = null) {
   if (typeof expected !== "string") return false;
   if (expected.startsWith("pcm64:")) return __f35636PortableRevision(bytes) === expected;
@@ -1157,29 +1061,8 @@ async function __f35636RevisionMatches(/** @type {Uint8Array} */ bytes, /** @typ
  * @param {import('../ts/forge/dualDonor').DualDonorSession} value
  */
 async function __f35636SessionFile(value) {
-  const entries = [];
-  for (const slot of /** @type {import('../ts/forge/dualDonor').BenchAudition['slot'][]} */ (["A", "B", "result"])) {
-    const s = slot === "result" ? value.result : value.sources[slot];
-    if (s) entries.push({ slot, sampleRate: s.sampleRate, length: s.samples.length, revision: s.revision, duration: s.duration, pcmRevision: __f35636PortableRevision(new Uint8Array(s.samples.buffer, s.samples.byteOffset, s.samples.byteLength)) });
-  }
-  const grid = value.carrier?.spectralSnapshot ? new Float32Array(value.carrier.spectralSnapshot) : null;
-  if (grid) entries.push({ slot: "carrier-grid", length: grid.length, pcmRevision: __f35636PortableRevision(new Uint8Array(grid.buffer)) });
-  const encoder = new TextEncoder(), header = encoder.encode(JSON.stringify({
-    schema: "xensonar-dual-donor-session-v2",
-    plan: value.plan,
-    settings: value.settings,
-    carrier: value.carrier ? { ...value.carrier, spectralSnapshot: null } : null,
-    workbench: value.workbench ?? null,
-    combination: value.combination ?? null,
-    stateContractVersion: 3,
-    renderContext: value.renderContext ?? null,
-    resultManifest: value.result?.manifest ?? null,
-    resultRevision: value.result?.revision ?? null,
-    pcm: entries
-  }));
-  const size = new ArrayBuffer(4);
-  new DataView(size).setUint32(0, header.length, true);
-  return new Blob([new Uint8Array([88, 68, 83, 49]), size, header, .../** @type {BlobPart[]} */ (/** @type {import('../ts/forge/dualDonor').BenchAudition['slot'][]} */ (["A", "B", "result"]).map((slot) => slot === "result" ? value.result?.samples : value.sources[slot]?.samples).filter(Boolean)), ...grid ? [grid] : []], { type: "application/octet-stream" });
+  const parts = _w.buildDualDonorSessionParts(value);
+  return new Blob([parts.magic, parts.headerLengthBytes, parts.headerBytes, .../** @type {BlobPart[]} */ (parts.pcmBuffers)], { type: "application/octet-stream" });
 }
 /**
  * Reads an .xds file. Every recording must match its fingerprint, otherwise nothing is loaded.
@@ -1188,41 +1071,29 @@ async function __f35636SessionFile(value) {
  */
 async function __f35636ReadSession(file) {
   if (file.size > 72 * 1024 * 1024 || file.size < 12) throw Error("Invalid session size.");
-  const bytes = await file.arrayBuffer(), v = new DataView(bytes);
-  if (v.getUint32(0, false) !== 1480872753) throw Error("Not a Dual Donor audio session.");
-  const len = v.getUint32(4, true);
-  if (len > 12 * 1024 * 1024 || len + 8 > bytes.byteLength) throw Error("Invalid session header.");
-  const h = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 8, len)));
-  if (!["xensonar-dual-donor-session-v1", "xensonar-dual-donor-session-v2"].includes(h.schema)) throw Error("Unsupported audio session.");
-  const sources = /** @type {import('../ts/forge/labState').DonorPair<import('../ts/forge/dualDonor').DonorRecording>} */ (/** @type {unknown} */ ({ A: null, B: null })), slots = /* @__PURE__ */ new Set();
-  let /** @type {import('../ts/forge/dualDonor').HybridBody | null} */ result = null, at = 8 + len;
-  for (const /** @type {{ slot: string, length: number, sampleRate: number, revision: string, pcmRevision: string }} */ p of h.pcm) {
-    const grid = p.slot === "carrier-grid";
-    if (!["A", "B", "result", "carrier-grid"].includes(p.slot) || !Number.isSafeInteger(p.length) || p.length < (grid ? 1 : 256) || p.length > 12e6 || !grid && !(p.sampleRate >= 8e3 && p.sampleRate <= 192e3) || at + p.length * 4 > bytes.byteLength) throw Error("Invalid session audio.");
-    if (slots.has(p.slot)) throw Error("Duplicate session audio.");
-    slots.add(p.slot);
-    const samples = new Float32Array(bytes.slice(at, at + p.length * 4));
-    at += p.length * 4;
-    for (const x of samples) if (!Number.isFinite(x)) throw Error("Session contains invalid audio.");
-    if (grid) {
-      if (!h.carrier || !await __f35636RevisionMatches(new Uint8Array(samples.buffer), p.pcmRevision)) throw Error("Carrier figure does not match its content revision.");
-      h.carrier.spectralSnapshot = samples;
+  const { header: h, slots: parsedSlots } = _w.parseDualDonorSessionFrame(await file.arrayBuffer());
+  const sources = /** @type {import('../ts/forge/labState').DonorPair<import('../ts/forge/dualDonor').DonorRecording>} */ (/** @type {unknown} */ ({ A: null, B: null }));
+  let /** @type {import('../ts/forge/dualDonor').HybridBody | null} */ result = null;
+  for (const p of parsedSlots) {
+    if (p.slot === "carrier-grid") {
+      if (!h.carrier || !await __f35636RevisionMatches(new Uint8Array(p.samples.buffer), p.pcmRevision)) throw Error("Carrier figure does not match its content revision.");
+      /** @type {any} */ (h.carrier).spectralSnapshot = p.samples;
       continue;
     }
-    const source = { samples, sampleRate: p.sampleRate, duration: p.length / p.sampleRate, revision: p.revision };
-    if (!await __f35636RevisionMatches(new Uint8Array(samples.buffer), p.pcmRevision, p.sampleRate, p.length)) throw Error("Session audio does not match its saved content revision.");
-    if (p.slot === "result") result = { ...source, manifest: h.resultManifest };
-    else sources[/** @type {import('../ts/forge/dualDonor').DonorSlot} */ (p.slot)] = source;
+    const source = { samples: p.samples, sampleRate: /** @type {number} */ (p.sampleRate), duration: p.length / /** @type {number} */ (p.sampleRate), revision: p.revision };
+    if (!await __f35636RevisionMatches(new Uint8Array(p.samples.buffer), p.pcmRevision, /** @type {number} */ (p.sampleRate), p.length)) throw Error("Session audio does not match its saved content revision.");
+    if (p.slot === "result") result = { ...source, manifest: /** @type {any} */ (h.resultManifest) };
+    else sources[p.slot] = source;
   }
-  if (at !== bytes.byteLength) throw Error("Unexpected trailing session data.");
   if (!sources.A || !sources.B) throw Error("Session needs both original donor recordings.");
-  if (result && (!h.resultManifest?.recipe || !Array.isArray(h.resultManifest.recipe.links) || typeof h.resultManifest.key !== "string")) throw Error("Completed audio has no valid saved render recipe.");
+  const /** @type {any} */ rm = h.resultManifest;
+  if (result && (!rm?.recipe || !Array.isArray(rm.recipe.links) || typeof rm.key !== "string")) throw Error("Completed audio has no valid saved render recipe.");
   if (result) result.manifest = { ...result.manifest, recipe: __f35634Clean(result.manifest.recipe) };
   const plan = __f35634Clean(h.plan);
   let current = false;
-  if (result && h.resultManifest) {
+  if (result && rm) {
     try {
-      current = h.resultManifest.version === __F35636DualDSP.forPlan(plan).version && h.resultManifest.key === __F35636DualDSP.key(plan, sources, h.settings ?? {});
+      current = rm.version === __F35636DualDSP.forPlan(plan).version && rm.key === __F35636DualDSP.key(plan, sources, /** @type {any} */ (h.settings) ?? {});
     } catch {
     }
   }
@@ -1233,16 +1104,13 @@ async function __f35636ReadSession(file) {
   }
   if (result) {
     result.revision = await __f35635PCMRevision(result);
-    result.manifest = current ? { ...result.manifest, key: __F35636DualDSP.key(plan, sources, h.settings ?? {}), sourceRevisions: { A: /** @type {string} */ (sources.A.revision), B: /** @type {string} */ (sources.B.revision) }, recipe: plan } : { ...result.manifest, key: "last-render:" + (result.manifest?.key ?? result.revision) };
+    result.manifest = current ? { ...result.manifest, key: __F35636DualDSP.key(plan, sources, /** @type {any} */ (h.settings) ?? {}), sourceRevisions: { A: /** @type {string} */ (sources.A.revision), B: /** @type {string} */ (sources.B.revision) }, recipe: plan } : { ...result.manifest, key: "last-render:" + (result.manifest?.key ?? result.revision) };
   }
-  return { plan, sources, result, settings: h.settings, carrier: h.carrier, workbench: h.workbench, combination: h.combination, renderContext: h.renderContext ?? null };
+  return { plan, sources, result, settings: /** @type {any} */ (h.settings), carrier: h.carrier, workbench: /** @type {any} */ (h.workbench), combination: /** @type {any} */ (h.combination), renderContext: /** @type {any} */ (h.renderContext) ?? null };
 }
 /** @param {import('../ts/forge/dualDonor').HybridBody | null} body */
 function __f35657AnalysisText(body) {
-  const a = body?.manifest?.analysis;
-  if (!Array.isArray(a) || !a.length) return "";
-  const pitch = (/** @type {import('../ts/forge/dualDonor').LinkReport['A']} */ x) => x?.f0 ? Math.round(x.f0) + " Hz" : "no stable pitch";
-  return a.map((l, i) => "Connection " + (i + 1) + ": A " + pitch(l.A) + " \xB7 B " + pitch(l.B) + (l.alignment === "events" ? " \xB7 attacks A/B " + l.A.onsets + "/" + l.B.onsets + (l.A.onsets && l.B.onsets ? ", " + l.matchedOnsets + " aligned" : "") : " \xB7 linear time")).join("  \xB7  ");
+  return _w.formatDualDonorAnalysisText(body?.manifest?.analysis);
 }
 /**
  * A row of buttons, one of them chosen.

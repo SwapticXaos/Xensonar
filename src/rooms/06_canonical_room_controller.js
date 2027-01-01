@@ -253,38 +253,18 @@ function RUe({ initialProxyBaselineSnapshot: e, spectralWidth: t }) {
     }
   };
 }
+const _cvw = __XenTs_canonicalViewportAndWheelMath;
 function CUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, /** @type {string} */ n, /** @type {number} */ r) {
   if (!e) return null;
   const a = e.getBoundingClientRect(),
     o = tD(t);
-  return {
-    mode: n,
-    pointerStartX: r,
-    startUnit: o.scrollStart,
-    endUnit: o.scrollEnd,
-    visibleUnits: o.visibleSteps,
-    totalUnits: o.totalSteps,
-    rectLeft: a.left,
-    rectWidth: Math.max(1, a.width)
-  };
+  return _cvw.createHorizontalOverviewDrag(n, r, o.scrollStart, o.scrollEnd, o.visibleSteps, o.totalSteps, a.left, a.width);
 }
 function kUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, /** @type {number} */ n) {
   if (!e) return null;
   const r = e.getBoundingClientRect(),
-    a = tD(t),
-    o = Math.max(0, Math.min(1, (n - r.left) / Math.max(1, r.width))),
-    i = Math.max(0, a.totalSteps - a.visibleSteps),
-    s = Math.max(0, Math.min(i, o * a.totalSteps - a.visibleSteps * 0.5));
-  return {
-    mode: "move",
-    pointerStartX: n,
-    startUnit: s,
-    endUnit: s + a.visibleSteps,
-    visibleUnits: a.visibleSteps,
-    totalUnits: a.totalSteps,
-    rectLeft: r.left,
-    rectWidth: Math.max(1, r.width)
-  };
+    a = tD(t);
+  return _cvw.createHorizontalOverviewJump(n, a.visibleSteps, a.totalSteps, r.left, r.width);
 }
 function PUe(/** @type {Xen.LoopComposer} */ e, /** @type {import('../ts/melodic/composerGestures').TimeWindowDrag} */ t, /** @type {number} */ n) {
   const r = __CP.computeOverviewTimeDrag(t, n);
@@ -294,35 +274,13 @@ function IUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, /*
   if (!e) return null;
   const a = e.getBoundingClientRect(),
     o = rD(t);
-  return {
-    mode: n,
-    pointerStartY: r,
-    startLine: o.scrollStart,
-    endLine: o.scrollEnd,
-    visibleLines: o.visibleLines,
-    totalLines: o.totalLines,
-    rectTop: a.top,
-    rectHeight: Math.max(1, a.height)
-  };
+  return _cvw.createVerticalOverviewDrag(n, r, o.scrollStart, o.scrollEnd, o.visibleLines, o.totalLines, a.top, a.height);
 }
 function EUe(/** @type {HTMLElement} */ e, /** @type {Xen.LoopComposer} */ t, /** @type {number} */ n) {
   if (!e) return null;
   const r = e.getBoundingClientRect(),
-    a = rD(t),
-    i =
-      Math.max(0, Math.min(1, (n - r.top) / Math.max(1, r.height))) * a.totalLines -
-      a.visibleLines * 0.5,
-    s = Math.max(0, Math.min(Math.max(0, a.totalLines - a.visibleLines), i));
-  return {
-    mode: "move",
-    pointerStartY: n,
-    startLine: s,
-    endLine: s + a.visibleLines,
-    visibleLines: a.visibleLines,
-    totalLines: a.totalLines,
-    rectTop: r.top,
-    rectHeight: Math.max(1, r.height)
-  };
+    a = rD(t);
+  return _cvw.createVerticalOverviewJump(n, a.visibleLines, a.totalLines, r.top, r.height);
 }
 function FUe(/** @type {Xen.LoopComposer} */ e, /** @type {import('../ts/melodic/composerGestures').PitchWindowDrag} */ t, /** @type {number} */ n) {
   const r = __CP.computeOverviewPitchDrag(t, n);
@@ -339,49 +297,46 @@ function TUe(/** @type {Xen.Props<'loopComposer' | 'mutateLoopComposer'>} */ e) 
         /** @type {HTMLCanvasElement} */ c = e.clipComposerRef.current;
       if (!l || !c) return;
       const d = c.getBoundingClientRect(),
-        p = ((s.clientX - d.left) / Math.max(1, d.width)) * c.width,
-        f = ((s.clientY - d.top) / Math.max(1, d.height)) * c.height,
-        b = Math.max(0, Math.min(1, (p - l.gutterW) / Math.max(1, c.width - l.gutterW))),
-        g = l.scrollStart + Math.max(0, p - l.gutterW) / Math.max(1, l.cellW),
         y = nD(e.loopComposer),
-        x = Math.max(
-          0,
-          Math.min(
-            1,
-            (f - l.lineLayout.bodyTop) / Math.max(1, l.lineLayout.bodyBottom - l.lineLayout.bodyTop)
-          )
-        ),
-        A = y.scrollStart + x * Math.max(1, y.visibleLines - 1);
+        an = _cvw.computeLoopComposerWheelAnchors(
+          s.clientX,
+          s.clientY,
+          d.left,
+          d.top,
+          d.width,
+          d.height,
+          c.width,
+          c.height,
+          l.gutterW,
+          l.cellW,
+          l.scrollStart,
+          l.lineLayout.bodyTop,
+          l.lineLayout.bodyBottom,
+          y.scrollStart,
+          y.visibleLines
+        );
       e.mutateLoopComposer(
         (M) => {
-          if (s.shiftKey) {
-            const v = s.deltaY < 0 ? 1.11 : 0.9009009009009008,
-              w = Math.max(1, Ra(M)),
-              R = Math.min(12, Math.max(1, (M.zoomY || 1) * v));
-            M.zoomY = R;
-            const k = Math.max(HL, Math.min(w, Math.round(w / Math.max(1, R)))),
-              I = Math.max(0, w - k),
-              E = Math.max(0, Math.min(I, A - k * x));
-            M.scrollY = I > 0 ? xA(E / I) : 0;
-            return;
-          }
-          if (Math.abs(s.deltaY) >= Math.abs(s.deltaX || 0)) {
-            const v = s.deltaY < 0 ? 1.11 : 0.9009009009009008,
-              w = Xa(M),
-              R = Math.min(12, Math.max(1, M.zoom * v));
-            M.zoom = R;
-            const k = Math.max(8, Math.min(w, w / Math.max(1, R))),
-              I = Math.max(0, w - k),
-              E = Math.max(0, Math.min(I, g - k * b));
-            M.scrollX = I > 0 ? xA(E / I) : 0;
-          } else {
-            const v = Xa(M),
-              w = Math.max(8, Math.min(v, v / Math.max(1, M.zoom))),
-              R = Math.max(0, v - w),
-              k = Math.round(xA(M.scrollX) * R),
-              I = Math.max(0, Math.min(R, k + s.deltaX / Math.max(18, l.cellW)));
-            M.scrollX = R > 0 ? xA(I / R) : 0;
-          }
+          const u = _cvw.computeLoopComposerWheelUpdate(
+            !!s.shiftKey,
+            s.deltaX || 0,
+            s.deltaY,
+            M.zoom,
+            M.scrollX,
+            M.zoomY || 1,
+            Xa(M),
+            Ra(M),
+            HL,
+            l.cellW,
+            an.anchorNormX,
+            an.anchorUnitX,
+            an.anchorNormY,
+            an.anchorLineY
+          );
+          if (u.zoomY !== void 0) M.zoomY = u.zoomY;
+          if (u.scrollY !== void 0) M.scrollY = u.scrollY;
+          if (u.zoom !== void 0) M.zoom = u.zoom;
+          if (u.scrollX !== void 0) M.scrollX = u.scrollX;
         },
         void 0,
         { history: !1 }
@@ -1678,21 +1633,7 @@ function UUe({
   });
 }
 function $Ue(/** @type {Xen.KeyInput} */ e) {
-  const t = e.key.toLowerCase(),
-    n = e.code;
-  return (
-    t === "escape" ||
-    t === "enter" ||
-    t === "r" ||
-    t === "arrowright" ||
-    t === "arrowleft" ||
-    t === "arrowup" ||
-    t === "arrowdown" ||
-    n === "KeyQ" ||
-    n === "KeyE" ||
-    t === "q" ||
-    t === "e"
-  );
+  return _cvw.isStampTransformHotkey(e.key, e.code);
 }
 function XUe(/** @type {Xen.Props<'stampData' | 'setStatus'>} */ e) {
   const t = (/** @type {Xen.KeyInput} */ n, r) => {
@@ -1706,9 +1647,11 @@ function XUe(/** @type {Xen.Props<'stampData' | 'setStatus'>} */ e) {
         (!!o && !!document.activeElement && o.contains(document.activeElement));
     if ((r === "strict" && !i) || (r === "fallback" && !e.forgeHotkeyScopeActiveRef.current))
       return !1;
-    const s = n.key.toLowerCase(),
-      l = n.code;
-    if ((n.preventDefault(), n.stopPropagation(), s === "escape"))
+    n.preventDefault();
+    n.stopPropagation();
+    const act = _cvw.computeStampKeyAction(n.key, n.code, !!e.stampData);
+    if (!act) return !1;
+    if (act.kind === "escape")
       return (
         e.isStampSelectingRef.current
           ? ((e.isStampSelectingRef.current = !1),
@@ -1719,29 +1662,14 @@ function XUe(/** @type {Xen.Props<'stampData' | 'setStatus'>} */ e) {
           : e.setStampPhase(e.stampData ? "stamping" : "idle"),
         !0
       );
-    if (s === "r")
+    if (act.kind === "phase-selecting")
       return (e.setStampPhase("selecting"), e.setStatus("Stamp set to rectangle capture."), !0);
-    if (s === "enter" && e.stampData)
+    if (act.kind === "phase-stamping")
       return (e.setStampPhase("stamping"), e.setStatus("Stamp set to placement."), !0);
-    if (l === "KeyQ" || s === "q") return (e.setStampRotation((c) => c - Math.PI / 32), !0);
-    if (l === "KeyE" || s === "e") return (e.setStampRotation((c) => c + Math.PI / 32), !0);
-    if (s === "arrowright") {
-      const c = e.getStampArrowDelta(n, s);
-      return (e.setStampScaleX((d) => Math.min(4, d + c)), !0);
-    }
-    if (s === "arrowleft") {
-      const c = e.getStampArrowDelta(n, s);
-      return (e.setStampScaleX((d) => Math.max(0.2, d - c)), !0);
-    }
-    if (s === "arrowup") {
-      const c = e.getStampArrowDelta(n, s);
-      return (e.setStampScaleY((d) => Math.min(4, d + c)), !0);
-    }
-    if (s === "arrowdown") {
-      const c = e.getStampArrowDelta(n, s);
-      return (e.setStampScaleY((d) => Math.max(0.2, d - c)), !0);
-    }
-    return !1;
+    if (act.kind === "rotate") return (e.setStampRotation((c) => c + act.delta), !0);
+    const c = e.getStampArrowDelta(n, act.key) * act.sign;
+    if (act.kind === "scale-x") return (e.setStampScaleX((d) => _cvw.clampStampScale(d + c)), !0);
+    return (e.setStampScaleY((d) => _cvw.clampStampScale(d + c)), !0);
   };
   return (
     P.useEffect(() => {
@@ -1770,9 +1698,8 @@ function XUe(/** @type {Xen.Props<'stampData' | 'setStatus'>} */ e) {
           e.activeTool !== "stamp" || e.stampPhase !== "stamping" || !e.stampData)
         )
           return;
-        const o = a.deltaY < 0 ? 1.085 : 1 / 1.085;
-        (e.setStampScaleX((i) => Math.max(0.2, Math.min(4, i * o))),
-          e.setStampScaleY((i) => Math.max(0.2, Math.min(4, i * o))));
+        (e.setStampScaleX((i) => _cvw.computeStampWheelScale(i, a.deltaY)),
+          e.setStampScaleY((i) => _cvw.computeStampWheelScale(i, a.deltaY)));
       };
       return (
         n.addEventListener("wheel", r, { passive: !1 }),

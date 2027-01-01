@@ -24,28 +24,11 @@
       const canvas = event.currentTarget,
         rect = this.cachedCanvasRect(canvas);
       if (!rect || !rect.width || !rect.height) return null;
-      const x = event.clientX - rect.left,
-        y = event.clientY - rect.top,
-        half = rect.height / 2,
-        band = Math.min(25, Math.max(12, half - 1));
-      const ch = y < band ? "L" : y >= half && y < half + band ? "R" : null;
-      if (x < 18 || x > 48 || !ch) return null;
-      // The blue viewport's left/right resize handles ALWAYS win over channel labels.
-      if (canvas === this.options.overviewCanvas) {
-        const view = this.doc.viewport,
-          scale = rect.width / Math.max(1, this.doc.frames);
-        if ([view.start, view.end].some((frame) => Math.abs(x - frame * scale) < 12)) return null;
-      } else {
-        const view = this.doc.viewport,
-          span = Math.max(1, view.end - view.start);
-        if (
-          [this.doc.selection.start, this.doc.selection.end].some(
-            (frame) => Math.abs(x - ((frame - view.start) / span) * rect.width) < 10
-          )
-        )
-          return null;
-      }
-      return ch;
+      return __XenTs_waveOverlayGeometryMath.hitTestWaveformChannel(
+        event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height,
+        this.doc.channels.length, !!this.paint?._spaceHeld, canvas === this.options.overviewCanvas,
+        this.doc.frames, this.doc.viewport, this.doc.selection
+      );
     }
     handleChannelPointerDown(event) {
       if (event.button !== 0) return;
@@ -71,7 +54,11 @@
         if (!canvas.isConnected) return;
         const r = canvas.getBoundingClientRect();
         if (!(r.width > 10)) return;
-        const pixels = Math.max(124, Math.round((pxCss * canvas.width) / Math.max(1, r.width)));
+        const { pixels } = __XenTs_waveOverlayGeometryMath.computeDetailBitmapHeight(
+          pxCss,
+          canvas.width,
+          r.width
+        );
         if (canvas.height !== pixels) {
           canvas.height = pixels;
           this.options.onViewChange?.();
@@ -185,10 +172,11 @@
     }
     overviewHeightBounds(canvas = this.options?.overviewCanvas) {
       const r = canvas?.getBoundingClientRect?.();
-      const baseW = canvas?.width || 1200;
-      const defaultH = r && r.width > 10 ? Math.max(48, Math.round(r.width * (102 / baseW))) : 102;
-      const minH = Math.max(24, Math.round(defaultH / 3));
-      return { defaultH, minH, maxH: defaultH, rect: r };
+      const bounds = __XenTs_waveOverlayGeometryMath.computeOverviewHeightBounds(
+        r?.width,
+        canvas?.width || 1200
+      );
+      return { ...bounds, rect: r };
     }
     applySavedOverviewHeight(redraw = false) {
       const canvas = this.options?.overviewCanvas;
@@ -222,8 +210,8 @@
       if (!canvas) return;
       canvas.dataset.xweOverviewResize = "true";
       this.applySavedOverviewHeight(false);
-      const edgeZone = (r) => Math.min(10, Math.max(7, Math.round((r.height || 34) * 0.28)));
-      const isNearEdge = (e, r) => e.clientY >= r.bottom - edgeZone(r) && e.clientY <= r.bottom + 3;
+      const isNearEdge = (e, r) =>
+        __XenTs_waveOverlayGeometryMath.isNearOverviewBottomEdge(e.clientY, r.bottom, r.height);
       /** @type {(e: any) => void} */ this.overviewResizeMove = (e) => {
         const now = performance.now();
         let r =
@@ -265,20 +253,15 @@
           }
           pending = Math.round(clamp(initial + (y - top), minH, maxH));
           this._overviewRectCache = null;
-          const scale = clamp(pending / Math.max(1, defaultH), 1 / 3, 1);
-          if (scale >= 0.99) {
-            viewPrefs.overviewScale = null;
-            canvas.style.height = "";
-            if (canvas.height !== 102) canvas.height = 102;
-          } else {
-            viewPrefs.overviewScale = Math.round(scale * 1000) / 1000;
-            canvas.style.height = pending + "px";
-            const pixels = Math.max(
-              32,
-              Math.round((pending * canvas.width) / Math.max(1, r.width))
-            );
-            if (canvas.height !== pixels) canvas.height = pixels;
-          }
+          const res = __XenTs_waveOverlayGeometryMath.computeOverviewResizeResult(
+            pending,
+            defaultH,
+            canvas.width,
+            r.width
+          );
+          viewPrefs.overviewScale = res.overviewScale;
+          canvas.style.height = res.cssHeight;
+          if (canvas.height !== res.bitmapHeight) canvas.height = res.bitmapHeight;
           saveViewPrefs();
           this.options.onViewChange?.();
           for (const other of liveEditors) {
@@ -407,21 +390,9 @@
       if (!view || selection.end <= selection.start) return null;
       const rect = this.cachedCanvasRect(canvas);
       if (!rect || !rect.width || !rect.height) return null;
-      const span = Math.max(1, view.end - view.start);
-      const rawLeft = ((selection.start - view.start) / span) * rect.width;
-      const rawRight = ((selection.end - view.start) / span) * rect.width;
-      if (rawRight < 0 || rawLeft > rect.width) return null;
-      const left = clamp(rawLeft, 0, rect.width),
-        right = clamp(rawRight, 0, rect.width);
-      const x = event.clientX - rect.left;
-      const w = Math.max(0, right - left);
-      const edge = Math.min(11, Math.max(6, w * 0.18));
-      const dl = Math.abs(x - left),
-        dr = Math.abs(x - right);
-      if (x >= left - 4 && x <= left + edge && (dl <= dr || x < left)) return "resize-left";
-      if (x >= right - edge && x <= right + 4) return "resize-right";
-      if (x >= left - 2 && x <= right + 2) return "move";
-      return null;
+      return __XenTs_waveOverlayGeometryMath.hitTestMeterSelectionRegion(
+        event.clientX - rect.left, rect.width, view, selection
+      );
     }
     onMeterPointerMove(event) {
       const canvas = this.meterCanvas;
@@ -448,51 +419,25 @@
       if (selection.end <= selection.start) return "select";
       const y = event.clientY - rect.top,
         x = event.clientX - rect.left;
-      const vertical = mask || { top: 0, bottom: 1 };
-      const laneTop = rect.height * vertical.top,
-        laneBottom = rect.height * vertical.bottom;
       const span = Math.max(1, view.end - view.start);
-      const rawLeft = ((selection.start - view.start) / span) * rect.width,
-        rawRight = ((selection.end - view.start) / span) * rect.width;
-      if (rawRight < 0 || rawLeft > rect.width) return "select";
-      /* GRAB-EDGE-01: a grabbed edge always resizes, never starts a new mask.
-     - The mask is clipped to the view as it is drawn: a mask larger than the view has its edges at the view border (as in the import view).
-     - The edges hold over the full height (an L- or R-only mask is also grabbed beside its lane).
-     - Narrow mask: the NEAREST edge wins (before, the left one always did). */
-      /* SAME-MASK-01: on the loop-mask canvas the import view's own hit test decides (host option maskHit = hA), so an edge grab is the same in both views */
-      const hostHit =
+      const useHostHit =
         canvas === this.options.detailCanvas &&
         doc === this.doc &&
         typeof this.options.maskHit === "function";
-      if (hostHit && y >= 0 && y <= rect.height) {
+      let hostMaskHit = null;
+      if (useHostHit && y >= 0 && y <= rect.height) {
         const r = doc.sampleRate,
-          vs = { startSec: view.start / r, durationSec: span / r },
-          hit = /** @type {Required<import('../ts/wave/editorAndPaint').WaveEditorOptions>} */ (this.options).maskHit(
-            (view.start + clamp(x / rect.width, 0, 1) * span) / r,
-            { startSec: selection.start / r, durationSec: (selection.end - selection.start) / r },
-            vs,
-            vs.durationSec / Math.max(1, rect.width)
-          );
-        if (hit === "resize-start") return "resize-left";
-        if (hit === "resize-end") return "resize-right";
+          vs = { startSec: view.start / r, durationSec: span / r };
+        hostMaskHit = /** @type {Required<import('../ts/wave/editorAndPaint').WaveEditorOptions>} */ (this.options).maskHit(
+          (view.start + clamp(x / rect.width, 0, 1) * span) / r,
+          { startSec: selection.start / r, durationSec: (selection.end - selection.start) / r },
+          vs,
+          vs.durationSec / Math.max(1, rect.width)
+        );
       }
-      const left = clamp(rawLeft, 0, rect.width),
-        right = clamp(rawRight, 0, rect.width),
-        tol = 9,
-        dl = Math.abs(x - left),
-        dr = Math.abs(x - right);
-      if (!hostHit && Math.min(dl, dr) <= tol && y >= 0 && y <= rect.height)
-        return dr < dl || (dr === dl && x >= right) ? "resize-right" : "resize-left";
-      if (y < laneTop || y > laneBottom) return "select";
-      if (
-        x > left &&
-        x < right &&
-        Math.abs(y - laneTop) <= Math.max(5, Math.min(8, rect.height * 0.07))
-      )
-        return "move";
-      // W17: no bottom edge on the purple mask; resize belongs to the entire
-      // Loop Mask waveform's outer lower border (separate workflow).
-      return "select";
+      return __XenTs_waveOverlayGeometryMath.hitTestDetailSelectionRegion(
+        x, y, rect.width, rect.height, view, selection, mask || { top: 0, bottom: 1 }, hostMaskHit, useHostHit
+      );
     }
     drawEditOverlay(/** @type {CanvasRenderingContext2D} */ ctx, view, w, h) {
       const isDetail = ctx.canvas === this.options.detailCanvas;
@@ -533,18 +478,16 @@
         }
         ctx.restore();
       }
+      const _w = __XenTs_waveOverlayGeometryMath;
       const a = this.doc.selection.start / this.doc.sampleRate,
         b = this.doc.selection.end / this.doc.sampleRate;
-      if (b < view.startSec || a > view.startSec + view.durationSec) {
+      const vertical = this.maskVertical || { top: 0, bottom: 1 };
+      const ovBounds = _w.computeSelectionOverlayBounds(a, b, view.startSec, view.durationSec, w, h, vertical);
+      if (!ovBounds) {
         if (isDetail) this.hideGoldenInsertEdge();
         return;
       }
-      const x = clamp(((a - view.startSec) / view.durationSec) * w, 0, w),
-        end = clamp(((b - view.startSec) / view.durationSec) * w, 0, w);
-      const stereo = this.doc.channels.length === 2;
-      const vertical = this.maskVertical || { top: 0, bottom: 1 };
-      const y = h * vertical.top,
-        laneH = h * (vertical.bottom - vertical.top);
+      const { x, end, y, laneH } = ovBounds;
       ctx.save();
       ctx.lineWidth = 1;
       if (a === b) {
@@ -560,52 +503,27 @@
           viewPrefs.mode === "spectral" ? "rgba(168,85,247,.20)" : "rgba(168,85,247,.16)";
         ctx.fillRect(x, y, end - x, laneH);
         if (this.goldenMoveArmed) {
-          // The actual edited PCM is unchanged during drag; draw a light ghost
-          // from source samples, sampled at a bounded per-pixel cost.
           const ghost = this.goldenGesture;
           if (ghost && this.selectionGestureActive) {
             const frames = ghost.sourceEnd - ghost.sourceStart;
             const columns = Math.min(1200, Math.max(1, Math.round(end - x)));
-            const idx = (v) =>
-              v === "all" ? ghost.channels.map((_, i) => i) : [v === "R" ? 1 : 0];
-            const from = idx(ghost.src || this.channel),
-              to = idx(ghost.dest || this.channel);
+            const from = _w.resolveGhostChannelIndices(ghost.src || this.channel, ghost.channels.length),
+              to = _w.resolveGhostChannelIndices(ghost.dest || this.channel, ghost.channels.length);
             const stereoLanes = ghost.channels.length === 2 && to.length === 2;
             if (viewPrefs.mode === "spectral") {
-              /* WAVE-SPEC-02: in the Spectrum view the dragged ghost is the SPECTRUM of the source (slice of the picture taken at drag start), never a waveform */
               const snap = this.goldenSnapshot,
                 sv = this.goldenSnapshotView;
-              if (snap && sv?.durationSec > 0) {
-                const sr = this.doc.sampleRate,
-                  sw = snap.width,
-                  sh = snap.height,
-                  sx = ((ghost.sourceStart / sr - /** @type {NonNullable<typeof sv>} */ (sv).startSec) / /** @type {NonNullable<typeof sv>} */ (sv).durationSec) * sw,
-                  sW = (frames / sr / /** @type {NonNullable<typeof sv>} */ (sv).durationSec) * sw;
-                const stereoSrc = ghost.channels.length === 2;
-                ctx.save();
-                ctx.globalAlpha = 0.9;
-                for (let k = 0; k < to.length; k++) {
-                  const c = from.length === to.length ? from[k] : from[0],
-                    srcY = stereoSrc ? (c * sh) / 2 : 0,
-                    srcH = stereoSrc ? sh / 2 : sh;
-                  const dY = stereoLanes ? y + (k * laneH) / 2 : y,
-                    dH = stereoLanes ? laneH / 2 : laneH;
-                  const cx0 = Math.max(0, sx),
-                    cx1 = Math.min(sw, sx + sW);
-                  if (cx1 - cx0 < 1 || sW <= 0) continue;
-                  ctx.drawImage(
-                    snap,
-                    cx0,
-                    srcY,
-                    cx1 - cx0,
-                    srcH,
-                    x + ((cx0 - sx) / sW) * (end - x),
-                    dY,
-                    ((cx1 - cx0) / sW) * (end - x),
-                    dH
-                  );
+              if (snap && sv && sv.durationSec > 0) {
+                const slices = _w.computeSpectralGhostSlices(
+                  ghost.sourceStart, frames, this.doc.sampleRate, snap.width, snap.height,
+                  sv.startSec, sv.durationSec, x, end, y, laneH, ghost.channels.length, from, to
+                );
+                if (slices.length) {
+                  ctx.save();
+                  ctx.globalAlpha = 0.9;
+                  for (const s of slices) ctx.drawImage(snap, s.srcX, s.srcY, s.srcW, s.srcH, s.dstX, s.dstY, s.dstW, s.dstH);
+                  ctx.restore();
                 }
-                ctx.restore();
               }
             } else {
               ctx.fillStyle = "rgba(255,215,90,.78)";
@@ -615,23 +533,10 @@
                 const hh = laneH * (stereoLanes ? 0.24 : 0.46);
                 const channel = ghost.channels[c];
                 for (let col = 0; col < columns; col++) {
-                  const lo = Math.floor((frames * col) / columns),
-                    hi = Math.max(lo + 1, Math.ceil((frames * (col + 1)) / columns));
-                  let min = 0,
-                    max = 0;
-                  for (let j = lo; j < hi; j += Math.max(1, Math.floor((hi - lo) / 8))) {
-                    const v = channel[ghost.sourceStart + j] || 0;
-                    min = Math.min(min, v);
-                    max = Math.max(max, v);
-                  }
+                  const { min, max } = _w.sampleWaveformGhostColumn(channel, ghost.sourceStart, frames, col, columns);
                   const top = cy - Math.min(1, max) * hh,
                     btm = cy - Math.max(-1, min) * hh;
-                  ctx.fillRect(
-                    x + (col * (end - x)) / columns,
-                    top,
-                    Math.max(0.7, (end - x) / columns),
-                    Math.max(1, btm - top)
-                  );
+                  ctx.fillRect(x + (col * (end - x)) / columns, top, Math.max(0.7, (end - x) / columns), Math.max(1, btm - top));
                 }
               }
             }
@@ -645,48 +550,37 @@
         ctx.lineWidth = this.goldenMoveArmed ? 2.2 : viewPrefs.mode === "spectral" ? 1.8 : 1;
         ctx.strokeRect(x + 0.5, y + 0.5, Math.max(1, end - x - 1), Math.max(1, laneH - 1));
         if (this.goldenMoveArmed && this.goldenMoveMode !== "mix") {
-          const isRight = this.goldenMoveMode === "insert-right";
-          const edgeSec = isRight ? b : a;
-          const edgeVisible =
-            edgeSec >= view.startSec && edgeSec <= view.startSec + view.durationSec;
-          const edgeFrame = isRight ? this.doc.selection.end : this.doc.selection.start;
-          const blocked = !!(
-            this.goldenGesture &&
-            this.selectionGestureActive &&
-            edgeFrame > this.goldenGesture.sourceStart &&
-            edgeFrame < this.goldenGesture.sourceEnd
+          const edge = _w.computeGoldenInsertEdgeState(
+            this.goldenMoveMode, a, b, this.doc.selection.start, this.doc.selection.end,
+            view.startSec, view.durationSec, w, !!this.selectionGestureActive,
+            this.goldenGesture?.sourceStart ?? null, this.goldenGesture?.sourceEnd ?? null
           );
-          if (edgeVisible) {
-            const edgeX = clamp(
-              ((edgeSec - view.startSec) / view.durationSec) * w,
-              1,
-              Math.max(1, w - 1)
-            );
+          if (edge.edgeVisible) {
             ctx.save();
-            ctx.strokeStyle = blocked ? "rgba(253,224,71,.42)" : "#fef08a";
+            ctx.strokeStyle = edge.blocked ? "rgba(253,224,71,.42)" : "#fef08a";
             ctx.lineWidth = isDetail ? 3 : 2.4;
             ctx.beginPath();
-            ctx.moveTo(edgeX, y);
-            ctx.lineTo(edgeX, y + laneH);
+            ctx.moveTo(edge.edgeX, y);
+            ctx.lineTo(edge.edgeX, y + laneH);
             ctx.stroke();
-            ctx.fillStyle = blocked ? "rgba(253,224,71,.45)" : "#fde047";
+            ctx.fillStyle = edge.blocked ? "rgba(253,224,71,.45)" : "#fde047";
             const tw = isDetail ? 5.5 : 4,
               th = isDetail ? 7.5 : 5.5;
             ctx.beginPath();
-            ctx.moveTo(edgeX - tw, y);
-            ctx.lineTo(edgeX + tw, y);
-            ctx.lineTo(edgeX, y + th);
+            ctx.moveTo(edge.edgeX - tw, y);
+            ctx.lineTo(edge.edgeX + tw, y);
+            ctx.lineTo(edge.edgeX, y + th);
             ctx.closePath();
             ctx.fill();
             ctx.restore();
           }
           if (isDetail)
             this.syncGoldenInsertEdge(
-              edgeVisible,
-              (edgeSec - view.startSec) / view.durationSec,
+              edge.edgeVisible,
+              edge.edgeRatio,
               vertical.top,
               vertical.bottom - vertical.top,
-              blocked
+              edge.blocked
             );
         } else if (isDetail) {
           this.hideGoldenInsertEdge();
@@ -1088,21 +982,18 @@
         const old = node.targetRange || target;
         if (old.start === target.start && old.end === target.end && node.channels === channels)
           continue;
-        const oldSpan = Math.max(1, old.end - old.start - 1),
-          newSpan = Math.max(1, target.end - target.start - 1);
         if (old.start !== target.start || old.end !== target.end) {
           const remap = (points) =>
-            points.map((point) => ({
-              ...point,
-              frame: Math.round(
-                target.start + clamp((point.frame - old.start) / oldSpan, 0, 1) * newSpan
-              )
-            }));
+            __XenTs_waveOverlayGeometryMath.remapAutomationPointsToRange(
+              points,
+              old.start,
+              old.end,
+              target.start,
+              target.end
+            );
           for (const lane of Object.values(node.automation || {})) {
             if (Array.isArray(lane?.points)) lane.points = remap(lane.points);
           }
-          // Undo snapshots are absolute too. Otherwise a later Morph Undo resurrects
-          // automation from the old, now invisible location.
           for (const history of owner.curveHistory || []) {
             if (history.id === node.id && Array.isArray(history.lane?.points))
               history.lane.points = remap(history.lane.points);

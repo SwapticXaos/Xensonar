@@ -953,18 +953,8 @@ function gle({
     ]
   });
 }
-function ble(e) {
-  let t = e >>> 0;
-  return () => {
-    t += 1831565813;
-    let n = t;
-    return (
-      (n = Math.imul(n ^ (n >>> 15), n | 1)),
-      (n ^= n + Math.imul(n ^ (n >>> 7), n | 61)),
-      ((n ^ (n >>> 14)) >>> 0) / 4294967296
-    );
-  };
-} /* F4.3.11 – PsyBass: legacy chromatic motifs remain 12-EDO unless Follow Grid is explicitly selected.
+const _pb = __XenTs_psyBassAndForgePatternMath;
+/* F4.3.11 – PsyBass: legacy chromatic motifs remain 12-EDO unless Follow Grid is explicitly selected.
    Nearest-native-degree preserves the recognizable motif; it does not interpret semitone 7 as degree 7 of another tuning. */
 function __f4311PsyRatioFromSemitones(
   semitone,
@@ -972,313 +962,33 @@ function __f4311PsyRatioFromSemitones(
   pitchMode = "classic-semitone",
   tuningId = "12edo"
 ) {
-  const target = Number(semitone) + Number(octave) * 12;
-  const legacy = Math.pow(2, target / 12);
-  if (
-    pitchMode !== "follow-grid" ||
-    !(tuningId === "ji" || tuningId === "gamelan" || tuningId === "maqam" || hc(tuningId))
-  )
-    return legacy;
-  const steps = Kp(tuningId),
-    period = vF(tuningId);
-  if (!Array.isArray(steps) || !steps.length || !Number.isFinite(period) || period <= 0)
-    return legacy;
-  const targetCents = target * 100,
-    home = Math.floor(targetCents / period);
-  let best = targetCents,
-    distance = Infinity;
-  for (let octaveShift = home - 1; octaveShift <= home + 1; octaveShift++)
-    for (const stepCents of steps) {
-      if (!Number.isFinite(stepCents)) continue;
-      const candidate = octaveShift * period + stepCents,
-        delta = Math.abs(candidate - targetCents);
-      if (delta < distance) {
-        best = candidate;
-        distance = delta;
-      }
-    }
-  return Math.pow(2, best / 1200);
-}
-const Lw = (e = {}) => ({ active: !1, semitone: 0, octave: -2, accent: 0.74, length: 0.56, ...e }),
-  D4 = ["classicOffbeat", "rolling", "gallop", "tripletGhost", "darkForest"];
-function yle(e, t, n) {
-  const r = e,
-    a = clampUnit(t);
-  return a < 0.14
-    ? "classicOffbeat"
-    : r.fracture > 0.68 && r.turbulence > 0.58
-      ? n() > 0.4
-        ? "gallop"
-        : "darkForest"
-      : r.orbitality > 0.6 && r.recurrence < 0.55
-        ? "tripletGhost"
-        : r.cohesion > 0.62 && r.pressure > 0.55
-          ? "rolling"
-          : a > 0.82
-            ? D4[Math.floor(n() * D4.length)]
-            : a > 0.55
-              ? n() > 0.5
-                ? "rolling"
-                : "gallop"
-              : "classicOffbeat";
-}
-function NG(e) {
-  return e === 32 ? [2, 6, 10, 14, 18, 22, 26, 30] : [2, 6, 10, 14];
-}
-function gu(e, t, n, r, a, o = {}) {
-  e[t] = Lw({ active: !0, semitone: n, accent: r, length: a, ...o });
-}
-function fT(e, t, n) {
-  const r = new Array(e).fill(null).map(() => Lw());
-  return (
-    NG(e).forEach((o, i) => {
-      const s = i % 4 === 3 && t > 0.7 && n() > 0.55 ? 7 : 0;
-      gu(r, o, s, i === 0 ? 1 : 0.8, lerpNum(0.5, 0.66, t));
-    }),
-    t > 0.72 && [e - 1].forEach((o) => gu(r, o, 0, 0.4, 0.18, { ghost: !0 })),
-    r
+  const useGrid =
+    pitchMode === "follow-grid" &&
+    (tuningId === "ji" || tuningId === "gamelan" || tuningId === "maqam" || hc(tuningId));
+  return _pb.computePsyRatioFromSemitones(
+    semitone,
+    octave,
+    pitchMode,
+    useGrid ? Kp(tuningId) : null,
+    useGrid ? vF(tuningId) : null
   );
-}
-function Sle(e, t, n) {
-  const r = fT(e, t, n);
-  return (
-    (e === 32 ? [3, 7, 11, 15, 19, 23, 27, 31] : [3, 7, 11, 15]).forEach((o, i) => {
-      if (n() < lerpNum(0.42, 0.78, t)) {
-        const s = i % 3 === 2 && n() > 0.62 ? 12 : 0;
-        gu(r, o, s, 0.42 + t * 0.15, 0.22 + t * 0.1, { ghost: !0, glideToNext: n() > 0.84 });
-      }
-    }),
-    r
-  );
-}
-function vle(e, t, n) {
-  const r = new Array(e).fill(null).map(() => Lw());
-  return (
-    (e === 32 ? [2, 5, 10, 13, 18, 21, 26, 29] : [2, 5, 10, 13]).forEach((i, s) => {
-      gu(r, i, s % 2 === 0 ? 0 : 7, s % 2 === 0 ? 1 : 0.62, 0.42 + t * 0.12, {
-        glideToNext: s % 2 === 1 && n() > 0.45
-      });
-    }),
-    (e === 32 ? [7, 15, 23, 31] : [7, 15]).forEach((i) => {
-      n() < 0.5 + t * 0.25 && gu(r, i, -5, 0.36, 0.18, { ghost: !0 });
-    }),
-    r
-  );
-}
-function Ale(e, t, n) {
-  const r = /** @type {any} */ (fT(e, t, n));
-  return (
-    (e === 32 ? [5, 13, 21, 29] : [5, 13]).forEach((i) => {
-      gu(r, i, 0, 0.34 + t * 0.15, 0.16, { ghost: !0 });
-    }),
-    (e === 32 ? [14, 30] : [14]).forEach((i) => {
-      ((r[i].glideToNext = !0),
-        i + 1 < e && n() > 0.42 && gu(r, i + 1, 12, 0.52, 0.22, { ghost: !0 }));
-    }),
-    r
-  );
-}
-function xle(e, t, n) {
-  const r = new Array(e).fill(null).map(() => Lw());
-  return (
-    NG(e).forEach((o, i) => {
-      const s = [0, -1, -5, 0, 7][i % 5] ?? 0;
-      gu(r, o, s, i === 0 ? 1 : 0.72, 0.46 + t * 0.08, { glideToNext: i % 2 === 0 && n() > 0.52 });
-    }),
-    (e === 32 ? [9, 25] : [9]).forEach((o) => {
-      n() < 0.66 && gu(r, o, -12, 0.34, 0.16, { ghost: !0 });
-    }),
-    r
-  );
-}
-function Mle(e, t, n) {
-  const r = clampUnit(t.fracture * 0.28 + t.turbulence * 0.16);
-  for (let a = 0; a < e.length; a += 1)
-    if (e[a].active && n() < r) {
-      const o = [0, 7, 12, -5, 3];
-      ((e[a].semitone = o[Math.floor(n() * o.length)] ?? 0),
-        (e[a].accent = clampUnit(e[a].accent + 0.08)));
-    }
 }
 /** One bar of PsyBass. @returns {import('../../ts/live/rhythmScheduler').PsyBassPattern} */
 function OG(e) {
-  const t = ble(e.seed ^ (e.barIndex * 2246822519)),
-    n = yle(e.descriptors, e.styleMorph, t),
-    r = clampUnit(e.density * 0.7 + e.descriptors.pressure * 0.18 + e.descriptors.cohesion * 0.12),
-    o = {
-      classicOffbeat: () => fT(e.stepCount, r, t),
-      rolling: () => Sle(e.stepCount, r, t),
-      gallop: () => vle(e.stepCount, r, t),
-      tripletGhost: () => Ale(e.stepCount, r, t),
-      darkForest: () => xle(e.stepCount, r, t)
-    }[n]();
-  Mle(o, e.descriptors, t);
-  const i = clampUnit(
-    e.baseSwing + e.descriptors.orbitality * 0.05 - e.descriptors.fracture * 0.02
-  );
   const pitchMode = e.pitchMode === "follow-grid" ? "follow-grid" : "classic-semitone",
-    tuningId = e.tuningId || "12edo";
-  for (const step of o)
-    if (step.active)
-      step.pitchRatio = __f4311PsyRatioFromSemitones(
-        step.semitone,
-        step.octave,
-        pitchMode,
-        tuningId
-      );
-  return {
-    barIndex: e.barIndex,
-    style: n,
-    steps: o,
-    stepCount: e.stepCount,
-    rootHz: e.rootHz,
-    swing: i,
-    pitchMode,
-    tuningId
-  };
-}
-const wle = (e) => {
-    let t = e >>> 0;
-    return () => {
-      t += 1831565813;
-      let n = t;
-      return (
-        (n = Math.imul(n ^ (n >>> 15), n | 1)),
-        (n ^= n + Math.imul(n ^ (n >>> 7), n | 61)),
-        ((n ^ (n >>> 14)) >>> 0) / 4294967296
-      );
-    };
-  },
-  Qy = 16,
-  I1 = {
-    grounded: [1, 9 / 8, 6 / 5, 4 / 3, 3 / 2],
-    bright: [1, 10 / 9, 5 / 4, 3 / 2, 5 / 3],
-    dark: [1, 16 / 15, 6 / 5, 4 / 3, 8 / 5],
-    unstable: [1, 7 / 6, 11 / 8, 3 / 2, 7 / 4]
-  },
-  Rle = (e, t) =>
-    t === "fractured" || e.fracture > 0.62 || e.turbulence > 0.7
-      ? I1.unstable
-      : t === "braided" || (e.crystallization > 0.58 && e.cohesion > 0.54)
-        ? I1.bright
-        : e.pressure > 0.55 && e.crystallization < 0.35
-          ? I1.dark
-          : I1.grounded;
-function k2(e, t, n) {
-  return e.map((r, a) =>
-    r.active
-      ? t() < n * 0.12
-        ? { active: !1, accent: 0 }
-        : { active: !0, accent: clampUnit((r.accent ?? 0.6) + (t() - 0.5) * n * 0.35) }
-      : t() < n * 0.16 && a % 2 === 1
-        ? { active: !0, accent: 0.22 + n * 0.18 }
-        : { active: !1, accent: r.accent ?? 0 }
+    tuningId = e.tuningId || "12edo",
+    useGrid =
+      pitchMode === "follow-grid" &&
+      (tuningId === "ji" || tuningId === "gamelan" || tuningId === "maqam" || hc(tuningId));
+  return _pb.generatePsyBassBar(
+    e,
+    useGrid ? Kp(tuningId) : null,
+    useGrid ? vF(tuningId) : null
   );
 }
-const Cle = (e, t) => {
-    const n = e.pressure > 0.55 || e.turbulence > 0.62 || t === "braided",
-      r = e.fracture > 0.52 || t === "fractured";
-    return new Array(Qy).fill(null).map((a, o) => ({
-      active: o === 0 || o === 8 || (n && (o === 4 || o === 12)) || (r && (o === 10 || o === 14)),
-      accent: o === 0 ? 1 : o === 8 ? 0.9 : 0.6
-    }));
-  },
-  kle = (e, t) => {
-    const n = e.turbulence * 0.6 + e.fracture * 0.5 + (t === "fractured" ? 0.12 : 0);
-    return new Array(Qy).fill(null).map((r, a) => ({
-      active: a === 4 || a === 12 || (n > 0.45 && (a === 7 || a === 15)),
-      accent: a === 4 || a === 12 ? 1 : 0.42 + n * 0.3
-    }));
-  },
-  Ple = (e, t) => {
-    const n = clampUnit(
-      0.35 +
-        e.pressure * 0.35 +
-        e.orbitality * 0.2 +
-        e.turbulence * 0.2 +
-        (t === "braided" ? 0.12 : 0)
-    );
-    return new Array(Qy).fill(null).map((r, a) => ({
-      active:
-        a % 2 === 0 || n > 0.58 || (n > 0.42 && a % 4 === 3) || (t === "fractured" && a % 4 === 1),
-      accent: a % 4 === 0 ? 0.72 : a % 2 === 0 ? 0.52 : 0.34 + n * 0.18
-    }));
-  },
-  Ile = (e, t, n) => {
-    const r = Rle(e, n),
-      a = clampUnit(
-        0.24 +
-          e.cohesion * 0.32 +
-          e.pressure * 0.26 +
-          e.crystallization * 0.18 +
-          (n === "rooted" ? 0.08 : 0)
-      ),
-      o = clampUnit(
-        e.fracture * 0.42 +
-          e.turbulence * 0.34 +
-          (1 - e.recurrence) * 0.18 +
-          (n === "fractured" ? 0.18 : 0)
-      ),
-      /** @type {any[]} */ i = new Array(Qy).fill(null).map(() => ({ active: !1, ratio: 1, octave: -1, accent: 0.6 }));
-    (n === "braided" ? [0, 2, 4, 6, 8, 10, 12, 14] : [0, 3, 6, 8, 10, 12, 14]).forEach((l, c) => {
-      const d = c === 0 ? 1 : a - (l % 4 === 2 ? 0.08 : 0);
-      if (t() <= d) {
-        const p = Math.min(r.length - 1, Math.floor(t() * r.length)),
-          f = e.pressure > 0.58 && l % 8 === 0 ? -2 : -1;
-        i[l] = {
-          active: !0,
-          ratio: r[p],
-          octave: f,
-          accent: l === 0 || l === 8 ? 1 : 0.58 + e.pressure * 0.22,
-          glideToNext: (e.orbitality > 0.6 || n === "braided") && t() > 0.58
-        };
-      }
-    });
-    for (let l = 0; l < Qy - 1; l += 1) {
-      if (!i[l].active) continue;
-      l % 2 === 0 &&
-        t() < 0.14 + e.cohesion * 0.4 + (n === "rooted" ? 0.06 : 0) &&
-        !i[l + 1].active &&
-        ((i[l].tie = !0),
-        t() < o * 0.7 &&
-          (i[l + 1] = { active: !0, ratio: i[l].ratio, octave: i[l].octave, accent: 0.34 }));
-    }
-    return (
-      o > 0.42 &&
-        [5, 7, 11, 15].forEach((l) => {
-          if (!i[l].active && t() < o * 0.52) {
-            const c = Math.floor(t() * r.length);
-            i[l] = { active: !0, ratio: r[c], octave: -1, accent: 0.38 + e.fracture * 0.26 };
-          }
-        }),
-      i.some((l) => l.active) ||
-        ((i[0] = { active: !0, ratio: 1, octave: -1, accent: 1 }),
-        (i[8] = { active: !0, ratio: r[Math.min(1, r.length - 1)], octave: -1, accent: 0.9 })),
-      i
-    );
-  };
 /** One bar of the Rhythm Forge, drums and bass. @param {import('../../ts/live/rhythmScheduler').ForgePatternRequest} e @returns {import('../../ts/live/rhythmScheduler').ForgeRhythmPattern} */
 function gT(e) {
-  const { barIndex: t, descriptors: n, flavor: r } = e,
-    a = wle(e.seed ^ (t * 2654435761)),
-    o = k2(Cle(n, r), a, n.turbulence * 0.4 + n.fracture * 0.3),
-    i = k2(kle(n, r), a, n.fracture * 0.45),
-    s = k2(Ple(n, r), a, n.turbulence * 0.5 + n.orbitality * 0.24),
-    l = Ile(n, a, r),
-    c = clampUnit(
-      e.baseSwing + n.orbitality * 0.08 - n.fracture * 0.03 + (r === "braided" ? 0.04 : 0)
-    ),
-    d = clampUnit(0.44 + n.cohesion * 0.18 - n.turbulence * 0.12 + n.recurrence * 0.08);
-  return {
-    barIndex: t,
-    bass: l,
-    kick: o,
-    snare: i,
-    hat: s,
-    swing: c,
-    noteLength: d,
-    rootHz: e.rootHz
-  };
+  return _pb.generateForgeRhythmBar(e);
 }
 const yI = 0.1,
   pu = 0.03125,

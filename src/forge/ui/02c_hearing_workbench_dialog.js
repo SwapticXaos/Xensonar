@@ -1,30 +1,8 @@
-function nz(e) {
-  return Math.round(e * 100)
-    .toString()
-    .padStart(2, "0");
-}
-function SHe(e) {
-  if (!e.selectedProject || !e.gestureStrip) return null;
-  const t = e.normalizeSelection(e.gestureSelection),
-    n = nz(t.start),
-    r = nz(t.end);
-  return {
-    projectId: e.selectedProject.id,
-    projectName: e.selectedProject.name,
-    spectralSelection: e.createSpectralSelection(e.gestureStrip, e.gestureSelection),
-    normalizedSelection: t,
-    startLabel: n,
-    endLabel: r,
-    sampleName: `${e.selectedProject.name} ${n}-${r}.wav`
-  };
-}
-function vHe(e) {
-  const t = e.dbVerified ? "DB confirmed" : "DB unconfirmed";
-  return `Sample saved · ${e.renderMachineLabel} · ${e.sampleName} · ${t} · ${e.durationSec.toFixed(2)}s`;
-}
-function AHe(e) {
-  return e instanceof Error ? e.message : "Could not save sample";
-}
+const _hw = __XenTs_hearingWorkbenchMath,
+  nz = _hw.formatSelectionPct,
+  SHe = _hw.buildGestureSampleRequest,
+  vHe = _hw.formatSampleSavedMessage,
+  AHe = _hw.formatSampleSaveError;
 async function xHe(e) {
   const { sampleRequest: t, snapshot: n } = e;
   return {
@@ -35,85 +13,15 @@ async function xHe(e) {
     sampleName: t.sampleName
   };
 }
-function MHe(e, t, n) {
-  const r = [...e];
-  switch (t) {
-    case "manual": {
-      const a = new Map(n.map((o, i) => [o, i]));
-      r.sort((o, i) => {
-        const s = a.get(o.id),
-          l = a.get(i.id);
-        return s !== void 0 && l !== void 0
-          ? s - l
-          : s !== void 0
-            ? -1
-            : l !== void 0
-              ? 1
-              : i.updatedAt - o.updatedAt;
-      });
-      break;
-    }
-    case "name-asc":
-      r.sort((a, o) => a.name.localeCompare(o.name, "de", { sensitivity: "base" }));
-      break;
-    case "created-desc":
-      r.sort((a, o) => o.createdAt - a.createdAt);
-      break;
-    case "updated-desc":
-    default:
-      r.sort((a, o) => o.updatedAt - a.updatedAt);
-      break;
-  }
-  return r;
-}
-function wHe(e) {
-  return e.map((t) => t.id);
-}
-function RHe(e) {
-  const { entries: t, manualOrder: n, dragId: r, targetId: a, operation: o } = e;
-  if (!r || r === a) return null;
-  const i = new Set(t.map((f) => f.id)),
-    s = (n.length ? n : t.map((f) => f.id)).filter((f) => i.has(f));
-  (s.includes(r) || s.push(r), s.includes(a) || s.push(a));
-  const l = s.filter((f) => f !== r),
-    c = l.indexOf(a);
-  if (c < 0) return null;
-  if (o === "swap") {
-    const f = s.indexOf(r),
-      b = s.indexOf(a);
-    if (f < 0 || b < 0) return null;
-    const g = [...s];
-    return ((g[f] = a), (g[b] = r), g);
-  }
-  const d = o === "insert-after" ? c + 1 : c,
-    p = [...l];
-  return (p.splice(d, 0, r), p);
-}
-function CHe(e) {
-  return e instanceof Error ? e.message : "Library action failed";
-}
-function kHe(e) {
-  return { selectedProjectId: e.id, projectName: e.name, libraryMessage: `saved · ${e.name}` };
-}
-function PHe(e, t) {
-  return e.filter((n) => n !== t);
-}
-function IHe(e) {
-  const t = e.selectedProjectName ?? e.projectName;
-  return { selectedProjectId: null, deletedName: t, libraryMessage: `deleted · ${t}` };
-}
-function EHe(e) {
-  return {
-    selectedProjectId: e.id,
-    projectName: e.name,
-    auditionValueSource: "stored-entry",
-    auditionError: null,
-    libraryMessage: `loaded onto workbench · values active · ${e.name}`
-  };
-}
-function FHe(e) {
-  return { selectedProjectId: e.id, projectName: e.name, libraryMessage: `loaded · ${e.name}` };
-}
+const MHe = _hw.sortLibraryEntries,
+  wHe = _hw.extractLibraryEntryIds,
+  RHe = _hw.reorderManualLibraryIds,
+  CHe = _hw.formatLibraryError,
+  kHe = _hw.buildLibrarySavedState,
+  PHe = _hw.removeIdFromOrder,
+  IHe = _hw.buildLibraryDeletedState,
+  EHe = _hw.buildLibrarySelectedState,
+  FHe = _hw.buildLibraryLoadedState;
 function THe(e) {
   const t = cB((T) => T.entries),
     [n, r] = P.useState(e.materialExportName || "spectral-forge-project"),
@@ -921,32 +829,8 @@ function DHe({
 }
 const uS = "xensonar:open-carrier-integral-editor",
   KM = "xensonar:carrier-integral-editor-intent";
-function bp(e) {
-  return typeof e == "string" && e.trim().length > 0 ? e.trim() : void 0;
-}
-function XB(e) {
-  if (!e || typeof e != "object") return null;
-  const t = e,
-    n = bp(t.token) ?? `carrier-editor:${Date.now().toString(36)}`,
-    r = typeof t.createdAt == "number" && Number.isFinite(t.createdAt) ? t.createdAt : Date.now(),
-    a =
-      t.reason === "missing-pink-plan" || t.reason === "edit-audio-paint-entry"
-        ? t.reason
-        : "edit-audio-paint-entry",
-    o = t.focusTarget === "library" ? "library" : "melodic-pink-send";
-  return {
-    token: n,
-    createdAt: r,
-    reason: a,
-    materialEntryId: bp(t.materialEntryId),
-    materialName: bp(t.materialName),
-    carrierProjectId: bp(t.carrierProjectId),
-    carrierProjectName: bp(t.carrierProjectName),
-    machineId: bp(t.machineId),
-    prism: bp(t.prism),
-    focusTarget: o
-  };
-}
+const bp = _hw.trimOptionalString,
+  XB = _hw.parseCarrierEditorIntent;
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */

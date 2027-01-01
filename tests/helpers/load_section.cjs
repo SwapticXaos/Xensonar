@@ -64,13 +64,18 @@ function readSpaintMain(separator = '\n') {
 
 function getWaveUiMainFiles() {
   return getSectionFiles('js-015d-xen-chunk-wave-editor-ui').filter(
-    (rel) => /015d-xen-wave-ui-(w01|overlays-and-edits-w01|fx-and-transport-w01|transfer-and-analysis-w01|structure-and-project-w01)\.js$/.test(rel)
+    (rel) =>
+      rel.endsWith('.ts') ||
+      /015d-xen-wave-ui-(w01|overlays-and-edits-w01|fx-and-transport-w01|transfer-and-analysis-w01|structure-and-project-w01)\.js$/.test(rel)
   );
 }
 
 function readWaveUiMain(separator = '\n') {
   return getWaveUiMainFiles()
-    .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+    .map((rel) => {
+      const abs = path.join(ROOT, rel);
+      return rel.endsWith('.ts') ? compileOne(abs) : fs.readFileSync(abs, 'utf8');
+    })
     .join(separator);
 }
 

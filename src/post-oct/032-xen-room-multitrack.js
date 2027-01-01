@@ -36,9 +36,9 @@ function XenMultitrackRoom(){
  /* One overview bar per axis (Melodic Loop model, shared __xenViewportRail math): the bar IS the scrollbar
     and the zoom. Native scrollbars are hidden; wheel and trackpad scrolling still work and move the bars. */
  const viewGeo=()=>{const el=scrollRef.current,rr=rulerRef.current?.offsetHeight??29;return {el,uh:Math.max(20,(el?.clientHeight??300)-rr),uw:Math.max(40,(el?.clientWidth??800)-240)}};
- const vView=()=>{const p=projectRef.current,{el,uh}=viewGeo(),n=Math.max(1,p.tracks.length),h=p.trackHeight,vis=Math.min(n,uh/h);return {start:Math.min(Math.max(0,n-vis),(el?.scrollTop??0)/h),visible:vis,total:n,minVisible:Math.min(1,n)}};
- const hView=()=>{const p=projectRef.current,{el,uw}=viewGeo(),T=Math.max(1,totalRef.current),vis=Math.min(T,uw/p.zoom);return {start:Math.min(Math.max(0,T-vis),(el?.scrollLeft??0)/p.zoom),visible:vis,total:T,minVisible:Math.min(1,T)}};
- const setThumb=(th,v,x)=>{if(!th)return;const a=v.start/v.total*100,b=Math.min(100-a,v.visible/v.total*100);if(x){th.style.left=a+'%';th.style.width=b+'%'}else{th.style.top=a+'%';th.style.height=b+'%'}};
+ const vView=()=>{const p=projectRef.current,{el,uh}=viewGeo();return _me.computeRailAxisView(el?.scrollTop??0,uh,p.trackHeight,p.tracks.length)};
+ const hView=()=>{const p=projectRef.current,{el,uw}=viewGeo();return _me.computeRailAxisView(el?.scrollLeft??0,uw,p.zoom,totalRef.current)};
+ const setThumb=(th,v,x)=>{if(!th)return;const {offsetPct:a,sizePct:b}=_me.computeRailThumbPercent(v);if(x){th.style.left=a+'%';th.style.width=b+'%'}else{th.style.top=a+'%';th.style.height=b+'%'}};
  const updateRail=()=>{if(!projectRef.current)return;setThumb(thumbRef.current,vView(),false);setThumb(hthumbRef.current,hView(),true)};
  P.useLayoutEffect(()=>{const el=scrollRef.current,ps=pendingScroll.current;if(el&&ps){if(ps.top!=null)el.scrollTop=ps.top;if(ps.left!=null)el.scrollLeft=ps.left;pendingScroll.current=null}updateRail()});
  P.useEffect(()=>{if(project)consumeRef.current?.()},[!!project]);
@@ -131,18 +131,15 @@ function XenMultitrackRoom(){
   if(d.seek&&e?.type==='pointerup'&&Math.abs(e.clientX-d.seek.x)<4&&engine.playing){const beat=snap(clamp((d.seek.x-d.seek.rect.left)/d.seek.rect.width,0,1)*Math.max(1,totalRef.current));setCursor(beat);void play(beat)}};
  const railFit=axis=>{const v=axis==='x'?hView():vView();applyAxis(axis,{start:0,visible:v.total});announce(axis==='x'?'Whole arrangement in view':'All tracks in view')};
  /* Keyboard for the bars (they replace the zoom slider): arrows scroll, Shift+arrows or +/- zoom, Home/End, Enter = show all. */
- const railKey=(/** @type {Xen.KeyInput} */ e,axis)=>{const v=axis==='x'?hView():vView(),unit=axis==='x'?projectRef.current.beatsPerBar:1,k=e.key,back=axis==='x'?'ArrowLeft':'ArrowUp',fwd=axis==='x'?'ArrowRight':'ArrowDown';let nv=null;
-  if((k===back||k===fwd)&&!e.shiftKey)nv={start:clamp(v.start+(k===fwd?unit:-unit),0,Math.max(0,v.total-v.visible)),visible:v.visible};
-  else if(k==='+'||k==='='||(e.shiftKey&&k===back)){const vis=Math.max(v.minVisible,v.visible/1.25);nv={start:v.start+(v.visible-vis)/2,visible:vis}}
-  else if(k==='-'||k==='_'||(e.shiftKey&&k===fwd)){const vis=Math.min(v.total,v.visible*1.25);nv={start:clamp(v.start-(vis-v.visible)/2,0,Math.max(0,v.total-vis)),visible:vis}}
-  else if(k==='Home')nv={start:0,visible:v.visible};else if(k==='End')nv={start:Math.max(0,v.total-v.visible),visible:v.visible};else if(k==='Enter'){e.preventDefault();e.stopPropagation();railFit(axis);return}
+ const railKey=(/** @type {Xen.KeyInput} */ e,axis)=>{const v=axis==='x'?hView():vView(),nv=_me.stepRailViewportByKey(v,e.key,!!e.shiftKey,axis==='x'?projectRef.current.beatsPerBar:1,axis);
+  if(nv==='fit'){e.preventDefault();e.stopPropagation();railFit(axis);return}
   if(!nv)return;e.preventDefault();e.stopPropagation();applyAxis(axis,nv)};
  /* Ctrl/Cmd + wheel over the timeline zooms horizontally around the pointer (non-passive listener, room open only). */
- P.useEffect(()=>{const el=scrollRef.current;if(!el)return;const wheel=(/** @type {Xen.WheelInput} */ e)=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();const v=hView(),{uw}=viewGeo(),r=el.getBoundingClientRect(),f=clamp((e.clientX-r.left-240)/uw,0,1),at=v.start+f*v.visible,vis=clamp(v.visible*Math.exp(e.deltaY*.0015),v.minVisible,v.total);
-  applyAxis('x',{start:clamp(at-f*vis,0,Math.max(0,v.total-vis)),visible:vis})};el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel)},[!!project]);
+ P.useEffect(()=>{const el=scrollRef.current;if(!el)return;const wheel=(/** @type {Xen.WheelInput} */ e)=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();const {uw}=viewGeo(),r=el.getBoundingClientRect();
+  applyAxis('x',_me.computeWheelZoomViewport(hView(),(e.clientX-r.left-240)/uw,e.deltaY))};el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel)},[!!project]);
  if(!project)return u.jsx('div',{className:'xmt',children:'Loading arrangement …'});
  const bpb=project.beatsPerBar,ppb=project.zoom,step=1/project.grid.div;
- const snap=b=>project.grid.snap?Math.round(b/step)*step:Math.round(b*1000)/1000;
+ const snap=b=>_me.snapMultitrackBeat(b,project.grid.snap,project.grid.div);
  const len=(/** @type {Clip} */ c)=>clipLen(c,libMap,project.bpm);const cyc=(/** @type {Clip} */ c)=>cycleBeats(libMap.get(c.materialId),c,project.bpm);
  const mapClips=(p,fn)=>({...p,tracks:p.tracks.map(t=>({...t,clips:t.clips.map(c=>fn(c,t))}))});
  const updTrack=(id,patch,label)=>commit({...project,tracks:project.tracks.map(t=>t.id===id?{...t,...patch}:t)},label);
@@ -160,8 +157,7 @@ function XenMultitrackRoom(){
  const markerMenu=(e,m)=>{const i=markers.findIndex(x=>x.id===m.id),next=markers[i+1];openMenu(e,m.name||'Marker',[{label:'Cursor here',run:()=>setCursor(m.beat)},{label:'Play from here',run:()=>{setCursor(m.beat);void play(m.beat)}},{label:'Loop to the next marker',run:()=>setLoop({start:m.beat,end:next.beat,on:true}),disabled:!next},{label:'Loop from the previous marker',run:()=>setLoop({start:markers[i-1].beat,end:m.beat,on:true}),disabled:i<1},'-',{label:'Rename …',run:()=>renameMarker(m)},{label:'Move to the cursor',run:()=>setMarkers(markers.map(x=>x.id===m.id?{...x,beat:Math.max(0,cursor)}:x),'Marker moved')},{label:'Delete marker',run:()=>setMarkers(markers.filter(x=>x.id!==m.id),'Marker deleted')},'-',...partColorItems(m)])};
 /* ROOM4-13 automation lanes: click an empty place to add a point, drag to move it, double-click or right-click a point to delete it */
  const setAutoPts=(p,tid,name,pts)=>({...p,tracks:p.tracks.map(t=>{if(t.id!==tid)return t;const n={...t},a={...(t.auto||{})};if(pts&&pts.length)a[name]=pts;else delete a[name];const clean=sanitizeAuto(a);if(clean)n.auto=clean;else delete n.auto;return n})});
- const autoGeo=(name,w,h)=>{const sp=AUTO[name],lo=sp.log?Math.log(sp.min):sp.min,hi=sp.log?Math.log(sp.max):sp.max,pad=9;
-  return {yOf:v=>pad+(1-((sp.log?Math.log(clamp(v,sp.min,sp.max)):clamp(v,sp.min,sp.max))-lo)/(hi-lo))*(h-2*pad),vOf:y=>{const f=clamp(1-(y-pad)/(h-2*pad),0,1),x=lo+f*(hi-lo);return clamp(sp.log?Math.exp(x):x,sp.min,sp.max)}}};
+ const autoGeo=(name,w,h)=>_me.createAutomationAxisMapper(AUTO[name],h);
  const autoPointerDown=(/** @type {Xen.PointerInput} */ e,/** @type {Track} */ t,name)=>{if(e.button!==0)return;e.preventDefault();const /** @type {HTMLElement} */ svg=e.currentTarget,r=svg.getBoundingClientRect(),g=autoGeo(name,r.width,r.height),pts=[...(t.auto?.[name]||[])];
   let idx=e.target.dataset?.i!==undefined?Number(e.target.dataset.i):-1;
   if(idx<0){const b=Math.max(0,snap((e.clientX-r.left)/ppb)),v=g.vOf(e.clientY-r.top);if(pts.some(q=>Math.abs(q.b-b)<1e-6)){idx=pts.findIndex(q=>Math.abs(q.b-b)<1e-6)}else{pts.push({b,v});pts.sort((x,y)=>x.b-y.b);idx=pts.findIndex(q=>q.b===b);const next=setAutoPts(projectRef.current,t.id,name,pts);setProject(next);projectRef.current=next}}
@@ -174,11 +170,11 @@ function XenMultitrackRoom(){
  const autoPointerMove=(/** @type {Xen.ClientPoint} */ e)=>{const d=autoDrag.current;if(!d)return;d.pending={x:e.clientX,y:e.clientY};if(!d.raf)d.raf=requestAnimationFrame(()=>{d.raf=0;if(autoDrag.current===d)flushAuto(d)})};
  const autoPointerUp=()=>{const d=autoDrag.current;if(!d)return;if(d.raf){cancelAnimationFrame(d.raf);d.raf=0}flushAuto(d);autoDrag.current=null;const p=projectRef.current;if(p===d.base&&!d.moved)return;projectRef.current=d.base;commit(p,AUTO[d.name].label+' curve edited')};
  /* the pointer is captured by the lane while dragging, so double-click / right-click reach the lane, not the dot: find the nearest dot by distance */
- const autoNearest=(/** @type {Xen.MouseInput} */ ev,/** @type {Track} */ t,name)=>{const r=ev.currentTarget.getBoundingClientRect(),g=autoGeo(name,r.width,r.height),x=ev.clientX-r.left,y=ev.clientY-r.top;let best=-1,bd=12;(t.auto?.[name]||[]).forEach((q,i)=>{const d=Math.hypot(q.b*ppb-x,g.yOf(q.v)-y);if(d<bd){bd=d;best=i}});return best};
+ const autoNearest=(/** @type {Xen.MouseInput} */ ev,/** @type {Track} */ t,name)=>{const r=ev.currentTarget.getBoundingClientRect(),g=autoGeo(name,r.width,r.height);return _me.findNearestAutomationPoint(t.auto?.[name]||[],ev.clientX-r.left,ev.clientY-r.top,ppb,g.yOf)};
  const autoDelete=(/** @type {Track} */ t,name,i)=>{const pts=[...(t.auto?.[name]||[])];pts.splice(i,1);commit(setAutoPts(project,t.id,name,pts),pts.length?'Point deleted':AUTO[name].label+' curve removed')};
  const removeClips=ids=>{const set=new Set(ids);commit({...project,tracks:project.tracks.map(t=>({...t,clips:t.clips.filter(c=>!set.has(c.id))}))},ids.length+' clips removed');setSel(null);setGroup([]);rootRef.current?.focus({preventScroll:true})};
  const patchClips=(ids,fn,label)=>{const set=new Set(ids);commit(mapClips(project,c=>set.has(c.id)?{...c,...fn(c)}:c),label)};
- const groupBounds=ids=>{let a=Infinity,b=0;for(const id of ids){const f=findClip(id);if(!f)continue;a=Math.min(a,f.c.startBeat);b=Math.max(b,f.c.startBeat+len(f.c))}return {a:a===Infinity?0:a,b}};
+ const groupBounds=ids=>{const sp=[];for(const id of ids){const f=findClip(id);if(f)sp.push({startBeat:f.c.startBeat,lenBeats:len(f.c)})}return _me.computeClipGroupBounds(sp)};
  const duplicateClips=ids=>{const {a,b}=groupBounds(ids),shift=b-a,made=[];const tracks=project.tracks.map(t=>{const add=t.clips.filter(c=>ids.includes(c.id)).map(c=>{const n={...fixedLen(c),id:uid('clip'),startBeat:c.startBeat+shift};made.push(n.id);return n});return add.length?{...t,clips:[...t.clips,...add]}:t});commit({...project,tracks},ids.length+' clips duplicated to '+fmtPos(a+shift,bpb));setGroup(made);setSel(made[0]||null)};
  const copyClips=ids=>{const {a}=groupBounds(ids),items=[];for(const t of project.tracks)for(const c of t.clips)if(ids.includes(c.id))items.push({tid:t.id,clip:{...fixedLen(c)},rel:c.startBeat-a});clipboard={group:items};announce(items.length+' clips copied')};
  const insertClip=(tid,c,label)=>{commit({...project,tracks:project.tracks.map(t=>t.id===tid?{...t,clips:[...t.clips,c]}:t)},label);setSel(c.id);setTrackSel(tid)};
@@ -196,7 +192,7 @@ function XenMultitrackRoom(){
    announce((kind==='drum'?'Drum pattern ':'Bass pattern ')+r.name+' added')}
   catch(e){setStatus('Could not add the '+(kind==='drum'?'drum':'bass')+' pattern: '+String(e?.message||e))}finally{setBusy(false)}};
  /* ROOM4-07 warp edits: one factor scales cycle, length and in-point together, so the clip keeps its content. */
- const warpPatch=(/** @type {Clip} */ c,stretch)=>{const cur=/** @type {number} */ (c.stretch)>0?/** @type {number} */ (c.stretch):1,next=clamp(stretch,.05,20),f=next/cur;return {stretch:Math.abs(next-1)<1e-9?undefined:next,lenBeats:Math.max(1/64,len(c)*f),inBeat:c.inBeat*f,repeats:undefined}};
+ const warpPatch=(/** @type {Clip} */ c,stretch)=>_me.computeClipWarpPatch(c.stretch,len(c),c.inBeat,stretch);
  const setStretch=(/** @type {Clip} */ c,stretch,label)=>updClip(c.id,warpPatch(c,stretch),label||('Stretch ×'+(Math.round(clamp(stretch,.05,20)*1000)/1000)));
  const resetWarp=(/** @type {Clip} */ c)=>updClip(c.id,{...warpPatch(c,1),warp:c.synth?'synth':undefined,pitch:undefined,reverse:undefined},'Original speed, pitch and direction restored');
  const startBand=(/** @type {Xen.MouseInput} */ e)=>{if(e.button!==0||e.target!==e.currentTarget)return;const x0=e.clientX,y0=e.clientY,additive=e.shiftKey||e.ctrlKey||e.metaKey,base=additive?(group.length>1?group:(sel?[sel]:[])):[];let moved=false,r=null,raf=0;
@@ -210,27 +206,21 @@ function XenMultitrackRoom(){
    const hit=[...(rootRef.current?.querySelectorAll('[data-clip]')||[])].filter(el=>{const q=el.getBoundingClientRect();return q.right>r.l&&q.left<r.r&&q.bottom>r.t&&q.top<r.b}).map(el=>el.dataset.clip),ids=[...new Set([...base,...hit])];
    setGroup(ids.length>1?ids:[]);setSel(ids[0]||null);announce(ids.length+(ids.length===1?' clip':' clips')+' selected')};
   window.addEventListener('pointermove',move);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',cancel);window.addEventListener('blur',cancel);document.addEventListener('visibilitychange',onVis)};
- const magnet=b=>{const s=snap(b),bar=Math.round(b/bpb)*bpb;return Math.abs(bar-b)*ppb<=8?Math.max(0,bar):s};
- const warpInfo=(/** @type {Clip} */ c,/** @type {Track} */ t)=>{const e=libMap.get(c.materialId),a=e?audio.get(e.id):null;if(!a?.buffer)return '';const st=/** @type {number} */ (c.stretch)>0?/** @type {number} */ (c.stretch):1,ct=pitchCentsOf(c,t),vs=voiceSource(c,t,e,a.buffer,project.bpm);
-  const parts=[];if(Math.abs(st-1)>1e-9)parts.push((st>1?'stretched':'compressed')+' ×'+(Math.round(st*1000)/1000));if(c.reverse)parts.push('reversed');if(c.warp==='grain')parts.push('pitch kept');if(Math.abs(ct)>=.5)parts.push((ct>0?'+':'')+Math.round(ct)+' ct');if(vs.state==='granular')parts.push('granular ready');else if(vs.state&&vs.state!=='')parts.push(vs.state);return parts.join(' · ')};
+ const magnet=b=>_me.magnetizeBeatToBar(b,project.grid.snap,project.grid.div,bpb,ppb);
+ const warpInfo=(/** @type {Clip} */ c,/** @type {Track} */ t)=>{const e=libMap.get(c.materialId),a=e?audio.get(e.id):null;if(!a?.buffer)return '';return _me.formatClipWarpSummary(c.stretch,c.reverse,c.warp,pitchCentsOf(c,t),voiceSource(c,t,e,a.buffer,project.bpm).state)};
  const duplicateClip=cid=>{const f=findClip(cid);if(!f)return;const n={...fixedLen(f.c),id:uid('clip'),startBeat:f.c.startBeat+len(f.c)};insertClip(f.t.id,n,'Clip duplicated to '+fmtPos(n.startBeat,bpb))};
- const splitClip=cid=>{const f=findClip(cid);if(!f)return;const c=fixedLen(f.c),at=cursor;if(!(at>c.startBeat+1e-9&&at<c.startBeat+c.lenBeats-1e-9)){announce('Place the cursor inside the clip to split');return}
-  const a={...c,lenBeats:at-c.startBeat,fadeOut:0},b={...c,id:uid('clip'),startBeat:at,inBeat:c.inBeat+(at-c.startBeat),lenBeats:c.startBeat+c.lenBeats-at,fadeIn:0};
-  commit({...project,tracks:project.tracks.map(t=>t.id===f.t.id?{...t,clips:t.clips.flatMap(x=>x.id===cid?[a,b]:[x])}:t)},'Clip split at '+fmtPos(at,bpb));setSel(b.id)};
+ const splitClip=cid=>{const f=findClip(cid);if(!f)return;const pair=_me.buildClipSplitPair(fixedLen(f.c),cursor,uid('clip'));if(!pair){announce('Place the cursor inside the clip to split');return}
+  commit({...project,tracks:project.tracks.map(t=>t.id===f.t.id?{...t,clips:t.clips.flatMap(x=>x.id===cid?[pair.left,pair.right]:[x])}:t)},'Clip split at '+fmtPos(cursor,bpb));setSel(pair.right.id)};
  /* MTW-02 crossfade: where the clip overlaps a neighbour on its track, the earlier one fades out and the later one fades in over exactly the overlap (equal power: the level stays even for different material) */
- const crossfade=cid=>{const f=findClip(cid);if(!f)return;const patch=new Map(),a0=f.c.startBeat,a1=a0+len(f.c);let n=0,capped=false;
-  for(const o of f.t.clips){if(o.id===cid)continue;const b0=o.startBeat,b1=b0+len(o),ov=Math.min(a1,b1)-Math.max(a0,b0);if(!(ov>1e-6))continue;
-   if((b0>=a0&&b1<=a1)||(a0>=b0&&a1<=b1))continue;/* one lies inside the other: there is no crossing */
-   const first=b0<a0?o:f.c,second=first===o?f.c:o,r=Math.round(ov*1000)/1000;if(ov>len(first)/2+1e-9||ov>len(second)/2+1e-9)capped=true;
-   patch.set(first.id,{...(patch.get(first.id)||{}),fadeOut:r,fadeOutShape:'eq'});patch.set(second.id,{...(patch.get(second.id)||{}),fadeIn:r,fadeInShape:'eq'});n++}
-  if(!n){announce('No crossfade: this clip does not overlap a neighbour on its track');setStatus('Crossfade: drag the clips on this track so that they overlap, then crossfade the overlap.');return}
-  commit(mapClips(project,c=>patch.has(c.id)?{...c,...patch.get(c.id)}:c),'Crossfade over the overlap (equal power)'+(capped?'; a fade is at most half a clip long: shorten the overlap for a full crossfade':''))};
+ const crossfade=cid=>{const f=findClip(cid);if(!f)return;const res=_me.computeTrackCrossfadePatches({id:f.c.id,startBeat:f.c.startBeat,lenBeats:len(f.c)},f.t.clips.map(o=>({id:o.id,startBeat:o.startBeat,lenBeats:len(o)})));
+  if(!res.count){announce('No crossfade: this clip does not overlap a neighbour on its track');setStatus('Crossfade: drag the clips on this track so that they overlap, then crossfade the overlap.');return}
+  commit(mapClips(project,c=>res.patches[c.id]?{...c,...res.patches[c.id]}:c),'Crossfade over the overlap (equal power)'+(res.capped?'; a fade is at most half a clip long: shorten the overlap for a full crossfade':''))};
  /* MTW-04: level clips by ear-related loudness instead of by peak: the source audio of each clip is measured with the shared core (BS.1770) and the CLIP GAIN brings it to
     one working level (-18 LUFS leaves headroom for the mix). Nothing is rendered or rewritten; the gain stays within 0 … 2 (+6 dB) and the status says when that limit holds a clip back. */
  const LEVEL=-18;
  const loudnessGain=c=>{const e=libMap.get(c.materialId),au=e?audio.get(e.id):null;if(!au?.buffer)return null;const core=globalThis.__XenWaveCoreW01;if(!core?.loudness)return null;
   let row=au.loud;if(!row){const r=regionOf(e,au.buffer),sr=au.buffer.sampleRate,chs=Array.from({length:Math.min(2,au.buffer.numberOfChannels)},(_,i)=>au.buffer.getChannelData(i));row=au.loud=core.loudness(chs,sr,{start:Math.round(r.a*sr),end:Math.round(r.b*sr)})}
-  if(!Number.isFinite(row.integrated))return {silent:true};const want=Math.pow(10,(LEVEL-row.integrated)/20),gain=clamp(want,0,2);return {gain:Math.round(gain*1000)/1000,from:row.integrated,capped:want>2}};
+  return _me.computeClipLoudnessGain(row.integrated,LEVEL)};
  const matchLoudness=ids=>{const made=new Map();let capped=0,skipped=0;for(const id of ids){const f=findClip(id);if(!f)continue;const g=loudnessGain(f.c);if(!g||g.silent){skipped++;continue}made.set(id,g);if(g.capped)capped++}
   if(!made.size){setStatus('Nothing to level yet (audio still loading, or silent).');return}
   commit(mapClips(project,c=>made.has(c.id)?{...c,gain:made.get(c.id).gain}:c),made.size===1?'Clip gain '+[...made.values()][0].gain.toFixed(2)+': '+[...made.values()][0].from.toFixed(1)+' → '+LEVEL+' LUFS':made.size+' clips levelled to '+LEVEL+' LUFS');

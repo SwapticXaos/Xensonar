@@ -583,7 +583,7 @@ function createMyzelGDSP(sampleRate) {
 let __myzelGSourceCache=null;
 function __getMyzelGSource(){
   if(__myzelGSourceCache)return __myzelGSourceCache;
-  return __myzelGSourceCache=`const createMyzelGDSP=${createMyzelGDSP.toString()};
+  return __myzelGSourceCache=/* @xen-minify-worklet */ `const createMyzelGDSP=${createMyzelGDSP.toString()};
 class XensonarMyzelGProcessor extends AudioWorkletProcessor {
   constructor(){super();this.running=true;this.audibleConfirmed=false;this.dsp=createMyzelGDSP(sampleRate);this.port.onmessage=e=>{
     if(e.data?.type==='dispose'){this.running=false;return;}

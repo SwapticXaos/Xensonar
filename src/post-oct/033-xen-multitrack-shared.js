@@ -348,7 +348,7 @@ const __xenViewportRail=Object.freeze({
    suppression, no automatic gain). Cold: nothing exists until attach(). */
 const __XenAudioCapture=(()=>{
  'use strict';
- const WORKLET=`class C extends AudioWorkletProcessor{constructor(){super();this.cap=4096;this.L=new Float32Array(this.cap);this.R=new Float32Array(this.cap);this.n=0;this.s=-1;this.run=true;
+ const WORKLET=/* @xen-minify-worklet */ `class C extends AudioWorkletProcessor{constructor(){super();this.cap=4096;this.L=new Float32Array(this.cap);this.R=new Float32Array(this.cap);this.n=0;this.s=-1;this.run=true;
   this.port.onmessage=e=>{if(e.data==='stop'){this.flush();this.run=false;this.port.postMessage({kind:'done'})}}}
   flush(){if(!this.n)return;const a=this.L.subarray(0,this.n),b=this.R.subarray(0,this.n);this.port.postMessage({kind:'chunk',frame:this.s,l:a,r:b},[a.buffer,b.buffer]);this.L=new Float32Array(this.cap);this.R=new Float32Array(this.cap);this.n=0;this.s=-1}
   process(inputs){if(!this.run)return false;const i=inputs[0],l=i&&i[0],r=i&&i[1]?i[1]:l,len=l?l.length:128;if(this.n+len>this.cap)this.flush();if(this.s<0)this.s=currentFrame;

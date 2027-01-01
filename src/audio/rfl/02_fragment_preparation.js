@@ -4,6 +4,7 @@
 // (opaque origin): the preparation failed with 'fragment-worker-error' and the Root Follow Loop fell back to main-thread grains
 // (~470 AudioBufferSourceNodes/s) whenever XenSonar was opened as a local file. The unused `export` made it a module.
 // Keep allocation and messaging out of the render hot path.
+/* @xen-minify-worklet */
 const dne=String.raw`"use strict";
 function _(e) {
     return e.buffer instanceof ArrayBuffer && e.byteOffset === 0 && e.byteLength === e.buffer.byteLength;

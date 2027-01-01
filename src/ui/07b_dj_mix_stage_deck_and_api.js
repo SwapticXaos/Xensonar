@@ -81,10 +81,10 @@
     }, [dj.expanded]);
 
     const latestCtx = P.useRef(null);
+    const _djd = __XenTs_djMixDeckAndCrateMath;
     const primaryId = __XenQuick.adapters.get('material')?.selected ?? params?.materialLoopId ?? null;
-    const rawActive = [...new Set([primaryId, ...layerIds].filter(Boolean))].slice(0, maxVoices);
     const chrono = __XenMaterialLayers.oldestFirst(primaryId);
-    const deckIds = [...chrono.filter(id => rawActive.includes(id)), ...rawActive.filter(id => !chrono.includes(id))].slice(0, maxVoices);
+    const deckIds = _djd.orderActiveDeckIds(primaryId, layerIds, chrono, maxVoices);
 
     latestCtx.current = { ids: deckIds, primaryId, params, update };
 
@@ -121,11 +121,11 @@
 
     void libTick;
     void busMetaTick;
-    const libMap = new Map();
-    for (const e of libEntries) if (e?.id) libMap.set(e.id, e);
-    for (const e of adapterEntries) if (e?.id && !libMap.has(e.id)) libMap.set(e.id, e);
-    for (const r of rackItems) if (r?.id && !libMap.has(r.id)) libMap.set(r.id, r);
-    const allLibraryMaterials = [...libMap.values()];
+    const { map: libMap, all: allLibraryMaterials } = _djd.mergeUniqueLibraryEntries(
+      libEntries,
+      adapterEntries,
+      rackItems
+    );
 
     // Resolve XenSonar Time Truth for any material ID (combining library entry + live session bar edit + timeMode)
     const metricFor = (id) => {
@@ -149,13 +149,12 @@
         const row = (selId && libMap.get(selId)) || adapterRow || null;
         const liveEdit = selId && typeof __XenRackLiveBarEdits !== 'undefined' ? __XenRackLiveBarEdits.get(selId) : null;
         const liveRfl = typeof __XenRflLivePhase !== 'undefined' ? __XenRflLivePhase.snapshot?.() : null;
-        const rawFromRow = Number.isFinite(Number(row?.bars)) && Number(row.bars) > 0 ? Number(row.bars) : readBars(row);
-        const rawBars = (liveRfl && (!selId || liveRfl.entryId === selId) && Number.isFinite(liveRfl.rawBars) && liveRfl.rawBars > 0)
-          ? liveRfl.rawBars
-          : (liveEdit?.bars ?? rawFromRow ?? readBars(adapterRow) ?? 1);
+        const { rawBars, segmentsPerBar } = _djd.resolveRflRawMetric(
+          selId, row?.bars, readBars(row), row?.guideSegments, row?.beatsPerBar,
+          readBars(adapterRow), liveEdit?.bars, liveRfl?.entryId, liveRfl?.rawBars
+        );
         const rflTimeMode = params?.rootFollowLoopTimeMode || 'normal';
-        const segs = row?.guideSegments > 1 ? row.guideSegments : (row?.beatsPerBar || 4);
-        const spec = __XenDjMixMath.formatMetricSpec({ bars: rawBars, segmentsPerBar: segs, timeMode: rflTimeMode });
+        const spec = __XenDjMixMath.formatMetricSpec({ bars: rawBars, segmentsPerBar, timeMode: rflTimeMode });
         return { ...spec, bpm: row?.bpm ? Math.round(Number(row.bpm)) : null, hasLiveBarEdit: !!liveEdit, timeMode: rflTimeMode };
       }
       if (kind === 'bass') {
@@ -166,13 +165,10 @@
             try { clip = sc()?.clips?.find(c => c.id === params.bassClipId) || null; } catch {}
           }
         }
-        const rawBars = (Number.isFinite(Number(clip?.bars)) && Number(clip.bars) > 0)
-          ? Number(clip.bars)
-          : (readBars(clip) ?? readBars(adapterRow) ?? 1);
-        const segs = (clip?.segmentCount > 1)
-          ? clip.segmentCount
-          : (clip?.stepsPerBar ? Math.max(1, Math.round(clip.stepsPerBar / 4)) : 4);
-        const spec = __XenDjMixMath.formatMetricSpec({ bars: rawBars, segmentsPerBar: segs, timeMode: 'normal' });
+        const { rawBars, segmentsPerBar } = _djd.resolveBassRawMetric(
+          clip?.bars, readBars(clip), clip?.segmentCount, clip?.stepsPerBar, readBars(adapterRow)
+        );
+        const spec = __XenDjMixMath.formatMetricSpec({ bars: rawBars, segmentsPerBar, timeMode: 'normal' });
         return { ...spec, bpm: null, hasLiveBarEdit: false };
       }
       if (kind === 'drum') {
@@ -183,15 +179,13 @@
             ? (tS()?.entries?.find(e => e.id === params.drumConfigId) || null)
             : null);
         const src = liveGrid || exported || adapterRow;
-        const rawBars = (Number.isFinite(Number(liveGrid?.bars)) && Number(/** @type {NonNullable<typeof liveGrid>} */ (liveGrid).bars) > 0)
-          ? Number(/** @type {NonNullable<typeof liveGrid>} */ (liveGrid).bars)
-          : (Number.isFinite(Number(exported?.bars)) && Number(exported.bars) > 0)
-            ? Number(exported.bars)
-            : (readBars(src) ?? 1);
-        const segPositions = liveGrid?.segmentPositions || exported?.segmentPositions;
-        const segs = Array.isArray(segPositions) && segPositions.length > 1 ? segPositions.length : 4;
-        const spec = __XenDjMixMath.formatMetricSpec({ bars: rawBars, segmentsPerBar: segs, timeMode: 'normal' });
-        return { ...spec, bpm: null, hasLiveBarEdit: !!liveGrid };
+        const { rawBars, segmentsPerBar, hasLiveBarEdit } = _djd.resolveDrumRawMetric(
+          liveGrid?.bars, Array.isArray(liveGrid?.segmentPositions) ? liveGrid.segmentPositions.length : null,
+          exported?.bars, Array.isArray(exported?.segmentPositions) ? exported.segmentPositions.length : null,
+          readBars(src), !!liveGrid
+        );
+        const spec = __XenDjMixMath.formatMetricSpec({ bars: rawBars, segmentsPerBar, timeMode: 'normal' });
+        return { ...spec, bpm: null, hasLiveBarEdit };
       }
       return { ...__XenDjMixMath.formatMetricSpec({ bars: 1, segmentsPerBar: 4, timeMode: 'normal' }), bpm: null, hasLiveBarEdit: false };
     };
@@ -326,18 +320,12 @@
 
     if (!dj.expanded) return null;
 
-    const labelFor = (id) => {
-      const fromAdapter = adapterEntries.find(r => r.id === id);
-      if (fromAdapter?.name) return fromAdapter.name;
-      const fromRack = rackItems.find(r => r.id === id);
-      if (fromRack) return typeof __xenMaterialDisplayName === 'function' ? __xenMaterialDisplayName(fromRack) : fromRack.name;
-      return libMap.get(id)?.name ?? id;
-    };
+    const labelFor = (id) => _djd.resolveDeckLabel(
+      id, adapterEntries, rackItems, libMap.get(id)?.name ?? null,
+      typeof __xenMaterialDisplayName === 'function' ? __xenMaterialDisplayName : undefined
+    );
 
-    const slotNumber = (id) => {
-      const idx = rackItems.findIndex(r => r.id === id);
-      return idx >= 0 ? idx + 1 : null;
-    };
+    const slotNumber = (id) => _djd.findRackSlotNumber(id, rackItems);
 
     const assignBus = (id, bus) => {
       state = { ...state, buses: { ...state.buses, [id]: bus }, activeScene: -1 };
@@ -372,10 +360,7 @@
       setState({ activeScene: -1 });
     };
 
-    const visibleEqKeys = [
-      ...visibleDecks.map(id => __XenEQ.keyFor('material', id)),
-      ...visibleBuses.map(k => __XenEQ.keyFor(k, null))
-    ];
+    const visibleEqKeys = _djd.buildVisibleEqKeys(visibleDecks, visibleBuses, __XenEQ.keyFor);
 
     const handleAutoCarve = () => {
       if (!visibleEqKeys.length) return;
@@ -419,21 +404,14 @@
     };
 
     const handleSwapAB = () => {
-      const nextBuses = { ...state.buses };
-      for (const id of deckIds) {
-        if (nextBuses[id] === 'A') nextBuses[id] = 'B';
-        else if (nextBuses[id] === 'B') nextBuses[id] = 'A';
-      }
-      state = { ...state, buses: nextBuses, activeScene: -1 };
+      state = { ...state, buses: _djd.swapDeckBusesAB(state.buses, deckIds), activeScene: -1 };
       applyLiveMix(deckIds, primaryId, params, update);
       emit();
       flashStatus('Bus A ↔ Bus B swapped');
     };
 
     const handleAutoAssignAB = () => {
-      const nextBuses = { ...state.buses };
-      deckIds.forEach((id, idx) => { nextBuses[id] = idx % 2 === 0 ? 'A' : 'B'; });
-      state = { ...state, buses: nextBuses, activeScene: -1 };
+      state = { ...state, buses: _djd.autoAssignDeckBusesAB(state.buses, deckIds), activeScene: -1 };
       applyLiveMix(deckIds, primaryId, params, update);
       emit();
       flashStatus('Tracks alternate between bus A / B');
@@ -592,53 +570,36 @@
     const cycleA = busADeck?.effectiveBars || 4;
     const cycleB = busBDeck?.effectiveBars || 4;
 
-    const fadeSpec = (targetBus, idx) => {
-      if (dj.fadeUnit === 'sec') {
-        const secs = [2, 4, 8][idx];
-        return { ms: secs * 1000, beats: null, label: secs + 's', tip: secs + ' seconds' };
-      }
-      if (dj.fadeUnit === 'cycle') {
-        const mults = [0.5, 1, 2];
-        const tags = ['½×', '1×', '2×'];
-        const base = targetBus === 'A' ? cycleA : cycleB;
-        const span = base * mults[idx];
-        const rat = __XenDjMixMath.formatMetricSpec({ bars: span, segmentsPerBar: (targetBus === 'A' ? busADeck : busBDeck)?.segmentsPerBar || 4 });
-        return { ms: __XenDjMixMath.barsToMs(span, liveBpmExact), beats: span * 4, label: tags[idx], tip: tags[idx] + ' cycle (' + rat.barText + ')' };
-      }
-      const bars = [2, 4, 8][idx];
-      return { ms: __XenDjMixMath.barsToMs(bars, liveBpmExact), beats: bars * 4, label: bars + 'B', tip: bars + ' room bars' };
-    };
+    const fadeSpec = (targetBus, idx) => _djd.computeAutoFadeSpec(
+      dj.fadeUnit, targetBus, idx, cycleA, cycleB, busADeck?.segmentsPerBar, busBDeck?.segmentsPerBar,
+      liveBpmExact, __XenDjMixMath.barsToMs, (bars, segmentsPerBar) => __XenDjMixMath.formatMetricSpec({ bars, segmentsPerBar }).barText
+    );
 
-    const q = dj.crateQuery.trim().toLowerCase();
     const crateSource = dj.crateTab === 'rack'
       ? rackItems.map(r => ({ id: r.id, name: typeof __xenMaterialDisplayName === 'function' ? __xenMaterialDisplayName(r) : r.name }))
       : allLibraryMaterials.map(r => ({ id: r.id, name: r.name || r.id }));
-    const filteredCrate = q
-      ? crateSource.filter(r => r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q))
-      : crateSource;
+    const filteredCrate = _djd.filterCrateItems(crateSource, dj.crateQuery);
 
     const busSelectedTitle = (kind) => {
-      if (kind === 'bass' && params?.bassPatternMode === 'clip' && params?.bassClipId) {
-        const clip = (typeof __f48BassLibrary !== 'undefined' && __f48BassLibrary?.byId?.get(params.bassClipId))
-          || (typeof sc === 'function' ? sc()?.clips?.find(c => c.id === params.bassClipId) : null);
-        if (clip?.name) return clip.name;
-      }
-      if (kind === 'drum' && params?.drumConfigMode === 'exported') {
-        const dm = typeof __mlSharedDrumMachine !== 'undefined' ? __mlSharedDrumMachine : null;
-        const expName = dm?.snapshot?.exported?.name
-          || (params?.drumConfigId && typeof tS === 'function' ? tS()?.entries?.find(e => e.id === params.drumConfigId)?.name : null);
-        if (expName) return expName;
-      }
-      if (kind === 'rootFollow' && params?.rootFollowLoopId) {
-        const row = libMap.get(params.rootFollowLoopId);
-        if (row?.name) return row.name;
-      }
+      const bassClipName = kind === 'bass' && params?.bassPatternMode === 'clip' && params?.bassClipId
+        ? ((typeof __f48BassLibrary !== 'undefined' && __f48BassLibrary?.byId?.get(params.bassClipId))
+          || (typeof sc === 'function' ? sc()?.clips?.find(c => c.id === params.bassClipId) : null))?.name ?? null
+        : null;
+      const dm = kind === 'drum' && typeof __mlSharedDrumMachine !== 'undefined' ? __mlSharedDrumMachine : null;
+      const exportedDrumName = kind === 'drum' && params?.drumConfigMode === 'exported'
+        ? (dm?.snapshot?.exported?.name
+          || (params?.drumConfigId && typeof tS === 'function' ? tS()?.entries?.find(e => e.id === params.drumConfigId)?.name : null)
+          || null)
+        : null;
+      const rootFollowName = kind === 'rootFollow' && params?.rootFollowLoopId ? libMap.get(params.rootFollowLoopId)?.name ?? null : null;
       const adapter = __XenQuick.adapters.get(kind);
       const id = adapter?.selected ?? quickState.selectedByKind?.[kind];
-      return adapter?.entries?.find(e => e.id === id)?.name
-        ?? quickState.items.find(row => row.kind === kind && row.id === id)?.name
-        ?? BUS_META[kind]?.full
-        ?? 'Channel';
+      return _djd.resolveSelectedBusTitle(
+        kind, bassClipName, exportedDrumName, rootFollowName,
+        adapter?.entries?.find(e => e.id === id)?.name ?? null,
+        quickState.items.find(row => row.kind === kind && row.id === id)?.name ?? null,
+        BUS_META[kind]?.full ?? null
+      );
     };
 
     // Vertical bottom resize handle for the Paintable 24-Band Morph-EQ Drawer

@@ -8,6 +8,8 @@
 
 (() => {
   "use strict";
+  const _n = __XenTs_nodalEditorAndSpectrumMath,
+    { formatNodalRatioText: nodalRatioText, clampNodalStagePoint: _cs } = _n;
   /**
    * The instrument of an existing note, edited here and put back. `sourcePreset` = the preset the note had when it was opened;
    * if it has another one by now, nothing is replaced.
@@ -41,13 +43,11 @@
     for (const block of composer.notes)
       if (block.instrumentPresetOverride === target.sourcePreset)
         block.instrumentPresetOverride = preset;
-    // Keep only snapshots still referenced by any track or note. Otherwise repeated
-    // revisions of the same sound would eventually exhaust the embedded source cap.
-    const usedPresets = new Set(composer.tracks.map((lane) => lane.instrumentPreset));
-    for (const block of composer.notes)
-      if (block.instrumentPresetOverride) usedPresets.add(block.instrumentPresetOverride);
-    for (const key of Object.keys(composer.nodalInstruments))
-      if (!usedPresets.has(key)) delete composer.nodalInstruments[key];
+    composer.nodalInstruments = _n.pruneUnusedNodalPresets(
+      composer.nodalInstruments,
+      composer.tracks,
+      composer.notes
+    );
     // Keep the original note focused. Never add a reference note or another lane.
     composer.selectedTrackId = target.trackId;
     composer.selectedNoteId = target.noteId;
@@ -122,19 +122,7 @@
     window.dispatchEvent(new CustomEvent("xensonar:nodal-melodic-changed", { detail: composer }));
     return { entry, preset, trackId };
   }
-  /** The ratio as the player typed it, else as a fraction, else as a number. */
-  function nodalRatioText(/** @type {Xen.NodalNode} */ node) {
-    if (node.ratioText) {
-      const a = node.ratioText.split("/").map(Number),
-        v = a.length === 2 ? a[0] / a[1] : a[0];
-      if (Math.abs(v - node.ratio) < 1e-10) return node.ratioText;
-    }
-    for (let d = 1; d <= 32; d++) {
-      const n = Math.round(node.ratio * d);
-      if (Math.abs(n / d - node.ratio) < 1e-10) return n + "/" + d;
-    }
-    return Number(node.ratio.toPrecision(7)).toString();
-  }
+  /* nodalRatioText delegated to __XenTs_nodalEditorAndSpectrumMath.formatNodalRatioText */
   function nodalPresetGlyphSvg(/** @type {import('../ts/runtime/react').ElementFactory} */ h, /** @type {string} */ id) {
     const common = {
       className: "nd-preset-glyph-svg",
@@ -295,14 +283,9 @@
       active = P.useRef(false);
     function move(/** @type {Xen.ClientPoint} */ e) {
       if (!active.current) return;
-      const r = /** @type {SVGSVGElement} */ (ref.current).getBoundingClientRect();
-      onChange({
-        stretch: Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1)),
-        balance: Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height))
-      });
+      onChange(_n.computeModalPadFromPointer(e.clientX, e.clientY, /** @type {SVGSVGElement} */ (ref.current).getBoundingClientRect()));
     }
-    const px = (material.stretch + 1) * 200,
-      py = (1 - material.balance) * 140;
+    const { px, py, arcs } = _n.computeModalPadVisuals(material.stretch, material.balance);
     return h(
       "div",
       { className: "nd-modal-space" },
@@ -352,24 +335,7 @@
             if (e.key.startsWith("Arrow")) {
               e.preventDefault();
               if (!e.repeat) onGestureStart?.();
-              onChange({
-                stretch: Math.max(
-                  -1,
-                  Math.min(
-                    1,
-                    material.stretch +
-                      (e.key === "ArrowRight" ? 0.04 : e.key === "ArrowLeft" ? -0.04 : 0)
-                  )
-                ),
-                balance: Math.max(
-                  0,
-                  Math.min(
-                    1,
-                    material.balance +
-                      (e.key === "ArrowUp" ? 0.02 : e.key === "ArrowDown" ? -0.02 : 0)
-                  )
-                )
-              });
+              onChange(_n.stepModalPadByArrow(material, e.key));
             }
           }
         },
@@ -394,25 +360,19 @@
             fill: "none"
           })
         ),
-        /* Visual partial-spacing harmonic arcs responding live to stretch & balance */
-        ...[1, 2, 3, 4, 5].map((k) => {
-          const x = Math.max(8, Math.min(392, 52 + k * 58 * Math.pow(2, material.stretch * 0.45)));
-          const hBar = Math.max(
-            12,
-            (18 + material.balance * 92) / Math.pow(k, 0.55 - material.balance * 0.32)
-          );
-          return h("line", {
-            key: "arc-" + k,
-            x1: x,
-            x2: x,
+        ...arcs.map((arc) =>
+          h("line", {
+            key: "arc-" + arc.index,
+            x1: arc.x,
+            x2: arc.x,
             y1: 140,
-            y2: 140 - hBar,
-            stroke: k === 1 ? "#f4c3a6" : "#7ce5d8",
+            y2: 140 - arc.height,
+            stroke: arc.index === 1 ? "#f4c3a6" : "#7ce5d8",
             strokeOpacity: 0.26,
             strokeWidth: 2,
             strokeLinecap: "round"
-          });
-        }),
+          })
+        ),
         h("line", {
           x1: px,
           x2: px,
@@ -537,27 +497,14 @@
       const binA = analyser ? new Int32Array(64) : null,
         binB = analyser ? new Int32Array(64) : null;
       const minHz = 40,
-        maxHz = 16000,
-        logSpan = Math.log(maxHz / minHz);
+        maxHz = 16000;
       if (analyser) {
-        const sr = analyser.context.sampleRate,
-          fftN = analyser.fftSize,
-          maxIdx = buffer.length - 1;
-        for (let i = 0; i < 64; i++) {
-          const low = minHz * Math.pow(400, i / 64),
-            high = minHz * Math.pow(400, (i + 1) / 64);
-          /** @type {Int32Array} */ (binA)[i] = Math.max(1, Math.floor((low / sr) * fftN));
-          /** @type {Int32Array} */ (binB)[i] = Math.min(maxIdx, Math.ceil((high / sr) * fftN));
-        }
+        _n.fillSpectrumLogBinRanges(analyser.context.sampleRate, analyser.fftSize, buffer.length, /** @type {Int32Array} */ (binA), /** @type {Int32Array} */ (binB));
         if (held.current) reference.current = held.current.slice();
         held.current = null;
       } else if (held.current) last.current = held.current.slice();
       const liveScratch = /** @type {Float32Array} */ (analyser ? new Float32Array(64) : null);
-      const freqToX = (/** @type {number} */ f, /** @type {number} */ w) =>
-        Math.max(
-          0,
-          Math.min(w, (Math.log(Math.max(minHz, Math.min(maxHz, f)) / minHz) / logSpan) * w)
-        );
+      const freqToX = (/** @type {number} */ f, /** @type {number} */ w) => _n.computeLogFrequencyX(f, w, minHz, maxHz);
       function measure() {
         const c = canvas.current;
         if (!c) return;
@@ -642,42 +589,22 @@
           const mTone = m.tone ?? 0,
             mRes = m.resonance ?? 0;
           if (mTone !== 0 || mRes > 0) {
-            const keyBase = Math.max(45, Math.min(3200, refHz));
-            const fc =
-              mTone <= 0
-                ? keyBase * Math.pow(2, 1.1 + (1 + mTone) * 5.2)
-                : keyBase * Math.pow(2, 1.35 + mTone * 3.6);
-            const fcX = freqToX(fc, W);
+            const contour = _n.computeFilterContourCurve(refHz, mTone, mRes, W, H, minHz, maxHz);
             ctx.save();
             ctx.strokeStyle = "rgba(250,196,136,0.52)";
             ctx.lineWidth = 1.25;
             ctx.setLineDash([4, 3]);
             ctx.beginPath();
-            for (let px = 0; px <= W; px += 4) {
-              const f = minHz * Math.pow(maxHz / minHz, px / W),
-                ratio = f / Math.max(40, fc);
-              let mag = 1;
-              if (mTone <= 0) {
-                const lp = 1 / Math.sqrt(1 + Math.pow(ratio, 4));
-                const peak = mRes * 0.58 * Math.exp(-Math.pow(Math.log2(ratio) / 0.36, 2));
-                mag = Math.min(1.18, lp + peak);
-              } else {
-                const bp = Math.exp(-Math.pow(Math.log2(ratio) / (0.9 - mRes * 0.55), 2));
-                const hp = ratio / (1 + ratio);
-                mag = Math.min(
-                  1.18,
-                  (bp * (1 - mTone * 0.45) + hp * mTone * 0.45) * (1 + mRes * 0.35)
-                );
-              }
-              const y = H * (1 - Math.max(0.04, Math.min(0.95, mag * 0.74)));
-              if (px === 0) ctx.moveTo(px, y);
+            for (let i = 0; i < contour.points.length; i++) {
+              const [px, y] = contour.points[i];
+              if (i === 0) ctx.moveTo(px, y);
               else ctx.lineTo(px, y);
             }
             ctx.stroke();
             ctx.setLineDash([]);
             ctx.fillStyle = "rgba(255,212,160,0.85)";
             ctx.beginPath();
-            ctx.arc(fcX, H * 0.26, 2.5, 0, Math.PI * 2);
+            ctx.arc(contour.cutoffX, H * 0.26, 2.5, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
           }
@@ -685,19 +612,9 @@
         // Layer 2: Live / peak-hold FFT spectrum (zero per-frame heap allocations)
         if (analyser) {
           analyser.getFloatFrequencyData(buffer);
-          for (let i = 0; i < 64; i++) {
-            let db = -100;
-            const a = /** @type {Int32Array} */ (binA)[i],
-              b = /** @type {Int32Array} */ (binB)[i];
-            for (let k = a; k <= b; k++) if (buffer[k] > db) db = buffer[k];
-            const v = (db + 90) / 75;
-            liveScratch[i] = v <= 0 ? 0 : v >= 1 ? 1 : v;
-          }
+          _n.downsampleSpectrumBands(buffer, /** @type {Int32Array} */ (binA), /** @type {Int32Array} */ (binB), liveScratch, held.current);
           last.current = liveScratch;
           if (!held.current) held.current = liveScratch.slice();
-          else
-            for (let i = 0; i < 64; i++)
-              if (liveScratch[i] > held.current[i]) held.current[i] = liveScratch[i];
         }
         const stepW = W / 64;
         if (reference.current) {
@@ -914,14 +831,8 @@
       const before = current.current,
         node = before.nodes.find((n) => n.id === id);
       if (!node || before.nodes.length >= 7) return;
-      const copyId = freshNodeId(),
-        copy = {
-          ...node,
-          id: copyId,
-          x: Math.min(0.96, node.x + 0.06),
-          y: Math.min(0.96, node.y + 0.06)
-        };
-      commit({ ...before, nodes: [...before.nodes, copy] });
+      const copyId = freshNodeId();
+      commit({ ...before, nodes: [...before.nodes, _n.buildDuplicateNode(node, copyId)] });
       setSelectedId(copyId);
       setContextNode(null);
     }
@@ -947,9 +858,10 @@
     P.useLayoutEffect(() => {
       if (!contextNode || !menu.current || !stage.current) return;
       const r = stage.current.getBoundingClientRect(),
-        m = menu.current.getBoundingClientRect();
-      menu.current.style.left = Math.max(4, Math.min(contextNode.x, r.width - m.width - 4)) + "px";
-      menu.current.style.top = Math.max(4, Math.min(contextNode.y, r.height - m.height - 4)) + "px";
+        m = menu.current.getBoundingClientRect(),
+        pos = _n.clampNodalMenuPosition(contextNode.x, contextNode.y, r.width, r.height, m.width, m.height);
+      menu.current.style.left = pos.x + "px";
+      menu.current.style.top = pos.y + "px";
       menu.current.querySelector("button:not(:disabled)")?.focus();
     }, [contextNode]);
     P.useEffect(() => {
@@ -968,15 +880,8 @@
     function setNodeFunction(/** @type {'Exciter' | 'Listener' | 'Both' | string} */ kind, id = selectedId) {
       const n = current.current.nodes.find((n) => n.id === id);
       if (!n) return;
-      if (n.excitation > 0 && n.pickup > 0)
-        nodeFunctionMemory.current.set(n.id, { excitation: n.excitation, pickup: n.pickup });
-      const original = nodeFunctionMemory.current.get(n.id) ?? { excitation: 0.7, pickup: 0.7 };
-      const patch =
-        kind === "Both"
-          ? original
-          : kind === "Exciter"
-            ? { excitation: original.excitation, pickup: 0 }
-            : { excitation: 0, pickup: original.pickup };
+      const { memoryEntry, patch } = _n.resolveNodeFunctionPatch(kind, n, nodeFunctionMemory.current.get(n.id));
+      if (memoryEntry) nodeFunctionMemory.current.set(n.id, memoryEntry);
       commit({
         ...current.current,
         nodes: current.current.nodes.map((v) => (v.id === id ? { ...v, ...patch } : v))
@@ -1106,7 +1011,7 @@
       const m = inv || svg.current?.getScreenCTM()?.inverse();
       if (!m) return null;
       const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(m);
-      return { x: Math.max(0.04, Math.min(0.96, point.x / 1000)), y: Math.max(0.04, Math.min(0.96, point.y / 1000)) };
+      return _cs(point.x / 1000, point.y / 1000);
     }
     function startDrag(/** @type {Xen.PointerInput} */ event, /** @type {Xen.NodalNode} */ node) {
       if (event.button !== 0) return;
@@ -1121,7 +1026,7 @@
     function moveDrag(/** @type {Xen.PointerInput} */ event) {
       const moving = drag.current, point = moving && position(event, moving.inv);
       if (!moving || !point) return;
-      moving.pending = { id: moving.id, x: Math.max(0.04, Math.min(0.96, point.x + moving.dx)), y: Math.max(0.04, Math.min(0.96, point.y + moving.dy)) };
+      moving.pending = { id: moving.id, ..._cs(point.x + moving.dx, point.y + moving.dy) };
       if (!moving.raf) moving.raf = requestAnimationFrame(() => { moving.raf = 0; if (drag.current === moving && moving.pending) setDragView(moving.pending); });
     }
     function cancelDrag() {
@@ -1141,54 +1046,15 @@
     }
     /** Coupled → coupled with the opposite sign → apart → coupled. Version 1 knows only coupled and apart. */
     function toggleEdge(/** @type {string} */ a, /** @type {string} */ b) {
-      if (current.current.schemaVersion === 2) {
-        const pair = /** @type {import('../ts/nodal/instrument').NodalEdge} */ ([a, b].sort()),
-          matches = (/** @type {import('../ts/nodal/instrument').NodalEdge} */ p) => p[0] === pair[0] && p[1] === pair[1],
-          negative = current.current.edgePolarities.some(matches),
-          blocked = current.current.blockedEdges.some(matches);
-        commit({
-          ...current.current,
-          edgePolarities:
-            negative || blocked
-              ? current.current.edgePolarities.filter((p) => !matches(p))
-              : [...current.current.edgePolarities, pair],
-          blockedEdges: negative
-            ? [...current.current.blockedEdges, pair]
-            : current.current.blockedEdges.filter((p) => !matches(p))
-        });
-        return;
-      }
-      const pair = /** @type {import('../ts/nodal/instrument').NodalEdge} */ ([a, b].sort()),
-        blocked = current.current.blockedEdges;
-      const exists = blocked.some((p) => p[0] === pair[0] && p[1] === pair[1]);
       commit({
         ...current.current,
-        blockedEdges: exists
-          ? blocked.filter((p) => p[0] !== pair[0] || p[1] !== pair[1])
-          : [...blocked, pair]
+        ..._n.toggleNodalEdgeState(current.current.schemaVersion, current.current.edgePolarities, current.current.blockedEdges, a, b)
       });
     }
     function addNode(/** @type {import('../ts/nodal/instrument').NodalRole} */ role) {
       if (instrument.nodes.length >= 7) return;
-      const id = freshNodeId(),
-        /** @type {Xen.NodalNode} */ node = {
-          id,
-          label: __NodalOrgans[role].label,
-          role,
-          x: 0.48,
-          y: 0.52,
-          ratio: 1,
-          cents: 0,
-          radius: 0.22,
-          strength: 1,
-          excitation: 0.5,
-          pickup: 0.65,
-          muted: false,
-          excitationSeed: 913,
-          excitationKind: "inherit",
-          wave: "inherit"
-        };
-      commit({ ...instrument, nodes: [...instrument.nodes, node] });
+      const id = freshNodeId();
+      commit({ ...instrument, nodes: [...instrument.nodes, _n.createDefaultNodalNode(id, role, __NodalOrgans[role].label)] });
       setSelectedId(id);
     }
     function save() {
@@ -1293,10 +1159,7 @@
       const buf = new Float32Array(analyser.fftSize);
       const tick = () => {
         analyser.getFloatTimeDomainData(buf);
-        let sum = 0;
-        for (let i = 0; i < buf.length; i += 4) sum += buf[i] * buf[i];
-        const rms = Math.sqrt(sum / (buf.length / 4));
-        el.style.setProperty("--nd-energy", Math.min(1, rms * 3.8).toFixed(3));
+        el.style.setProperty("--nd-energy", _n.computeTimeDomainEnergyLevel(buf).toFixed(3));
         raf = requestAnimationFrame(tick);
       };
       raf = requestAnimationFrame(tick);
@@ -1333,14 +1196,7 @@
     }
     const modern = instrument.schemaVersion === 2,
       m = instrument.material;
-    const hasSculptValues =
-      modern &&
-      ((m.tone ?? 0) !== 0 ||
-        (m.resonance ?? 0) > 0 ||
-        (m.envMod ?? 0) > 0 ||
-        (m.drive ?? 0) > 0 ||
-        (m.motion ?? 0) > 0 ||
-        (m.space ?? 0) > 0);
+    const hasSculptValues = _n.hasActiveSculptValues(instrument.schemaVersion, m);
     function editMaterial(/** @type {Partial<import('../ts/nodal/instrument').NodalMaterial>} */ patch, record = true) {
       const base = __XenNodalModel.upgrade(current.current);
       commit({ ...base, material: { ...base.material, ...patch } }, record);

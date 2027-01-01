@@ -516,31 +516,19 @@ function X7e({
     })
   });
 }
-function vA(e, t, n) {
-  return Math.max(t, Math.min(e, n));
-}
-function Y7e({
-  anchorX: e,
-  anchorY: t,
-  menuWidth: n,
-  menuHeight: r,
-  viewportWidth: a,
-  viewportHeight: o,
-  margin: i = 16
-}) {
-  const s = Math.max(a, i * 2 + 1),
-    l = Math.max(o, i * 2 + 1),
-    c = Math.max(1, Math.min(n, s - i * 2)),
-    d = Math.max(1, Math.min(r, l - i * 2)),
-    p = vA(e, i, Math.max(i, s - c - i)),
-    f = l - t - i,
-    b = t - i;
-  return d <= f
-    ? { left: p, top: vA(t, i, Math.max(i, l - d - i)) }
-    : d <= b
-      ? { left: p, top: vA(t - d, i, Math.max(i, l - d - i)) }
-      : { left: p, top: vA(t - d / 2, i, Math.max(i, l - d - i)) };
-}
+const _c = __XenTs_canonicalImportAndGridModeMath,
+  {
+    clampNumber: vA,
+    computeAnchoredMenuPosition: Y7e,
+    computeDefaultMenuPosition: _dm,
+    normalizeDecimalInput: Q$,
+    parsePositiveNumberOrNull: Z7e,
+    parseSampleDurationSec: kz,
+    describeSampleEnvelopeKind: eQe,
+    getSamplePlaybackDurationSec: dD,
+    formatSampleTempoSummary: tQe,
+    formatSampleDurationInput: rQe,
+  } = _c;
 function J7e({ menuRef: e, anchorX: t, anchorY: n, fallbackMenuWidth: r, repositionKeys: a = /** @type {any[]} */ ([]) }) {
   const [o, i] = P.useState(() => ({ left: t, top: n }));
   return (
@@ -577,50 +565,8 @@ function J7e({ menuRef: e, anchorX: t, anchorY: n, fallbackMenuWidth: r, reposit
     o
   );
 }
-function Q$(e) {
-  return e.trim().replace(",", ".");
-}
-function Z7e(e) {
-  const t = Q$(e);
-  if (!t) return null;
-  const n = Number(t);
-  return Number.isFinite(n) && n > 0 ? n : void 0;
-}
-function kz(e) {
-  const t = Number(Q$(e));
-  return Number.isFinite(t) && t > 0.01 ? t : null;
-}
-function eQe(e) {
-  return e === "volume"
-    ? {
-        fixedTarget: "dynamic-fade",
-        title: "Sample Envelope · Volume",
-        description:
-          "This curve is attached directly to the sample and therefore behaves the same in every project as long as this exact sample is used.",
-        statusDescription:
-          "The volume envelope multiplies with any block-specific volume fields. Outside the active regions, the sample remains unchanged."
-      }
-    : {
-        fixedTarget: "pitch-elastic",
-        title: "Sample Envelope · Pitch",
-        description:
-          "This pitch envelope is attached directly to the sample. It is useful for reusable glissandi, vibrato, or characteristic pitch movements of the sound body itself.",
-        statusDescription:
-          "The pitch envelope is added to any block-specific pitch fields. This keeps the sample's library character separate from project-specific added gestures."
-      };
-}
-function dD(e) {
-  return Math.max(0.02, e.playbackDurationSec ?? e.durationSec);
-}
-function tQe(e) {
-  return e.tempoPitchLinked ? "Pitch/tempo linked" : `Free tempo · ${dD(e).toFixed(2)} s`;
-}
 function nQe(e) {
-  const t = e.tempoPitchLinked ? "" : ` · tempo free ${dD(e).toFixed(2)} s`;
-  return `${Xp(e)} · ${e.durationSec.toFixed(2)} s${t}`;
-}
-function rQe(e) {
-  return dD(e).toFixed(2);
+  return _c.formatSampleMetaLine(e, Xp(e));
 }
 function aQe({
   /** @type {any} */ sample: e,
@@ -1025,28 +971,14 @@ function __XenSampleRackRays({ open }) {
         setPaths([]);
         return;
       }
-      const a = button.getBoundingClientRect(),
-        b = rack.getBoundingClientRect();
-      if (a.width < 2 || b.width < 2 || b.top <= a.bottom + 6) {
-        setPaths([]);
-        return;
-      }
-      const origin = a.left + a.width / 2;
-      const target = Math.max(b.left + 32, Math.min(b.right - 32, origin));
-      const y0 = a.bottom + 2,
-        y1 = b.top + 1;
-      // Seven rays, mirrored around the original center: 1 core, 2 original,
-      // and 4 progressively quieter outer rays. Keep endpoints inside the rack.
-      const fanStep = Math.min(31, Math.max(9, (b.width - 70) / 6));
-      const originStep = Math.min(16, a.width / 8);
-      const fans = [-3, -2, -1, 0, 1, 2, 3].map((i) => [i * originStep, i * fanStep]);
-      setPaths((old) => {
-        const next = fans.map(
-          ([dx, spread]) =>
-            `M ${(origin + dx).toFixed(1)} ${y0.toFixed(1)} L ${(target + spread).toFixed(1)} ${y1.toFixed(1)}`
-        );
-        return old.length === next.length && old.every((v, i) => v === next[i]) ? old : next;
-      });
+      const next = _c.computeSampleRackRays(
+        button.getBoundingClientRect(),
+        rack.getBoundingClientRect(),
+        window.innerWidth
+      );
+      setPaths((old) =>
+        old.length === next.length && old.every((v, i) => v === next[i]) ? old : next
+      );
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(measure);
@@ -1549,11 +1481,8 @@ function lQe(/** @type {Xen.Props<'onMutateLoopComposer'>} */ {
 }
 function cQe() {
   return typeof window > "u"
-    ? { x: 260, y: 120 }
-    : {
-        x: Math.max(80, Math.round(window.innerWidth * 0.5 - 180)),
-        y: Math.max(80, Math.round(window.innerHeight * 0.18))
-      };
+    ? _dm(null, null)
+    : _dm(window.innerWidth, window.innerHeight);
 }
 function uQe(e) {
   const t = P.useRef(null),
@@ -1625,51 +1554,20 @@ function __XenComposeWiring() {
     let raf = 0;
     const draw = () => {
       raf = 0;
-      const gr = frame.getBoundingClientRect(),
-        ur = upload.getBoundingClientRect();
-      const pr = preset.getBoundingClientRect(),
-        cr = compose.getBoundingClientRect();
-      const ux = ur.right - gr.left,
-        uy = (ur.top + ur.bottom) / 2 - gr.top;
-      const px = pr.left - gr.left,
-        py = (pr.top + pr.bottom) / 2 - gr.top;
-      const cx = cr.left - gr.left,
-        cy = (cr.top + cr.bottom) / 2 - gr.top;
-      const gap = Math.min(px, cx) - ux,
-        half = (cy - py) / 2,
-        jy = (py + cy) / 2;
-      // No forced routing when stacked/wrapped: never draw across controls.
-      const safe =
-        gap >= 38 &&
-        half >= 11 &&
-        jy > uy + 5 &&
-        uy >= py - 12 &&
-        uy <= py + 14 &&
-        ur.width > 15 &&
-        pr.width > 15 &&
-        cr.width > 15;
-      if (!safe) {
+      const layout = _c.computeComposePatchbayGeometry(
+        frame.getBoundingClientRect(),
+        upload.getBoundingClientRect(),
+        preset.getBoundingClientRect(),
+        compose.getBoundingClientRect()
+      );
+      if (!layout) {
         svg.style.visibility = "hidden";
         return;
       }
-      const crossX = ux + gap * 0.6;
-      const rightRun = gap * 0.28;
-      const steepness = half / rightRun;
-      const leftX = crossX - (jy - uy) / steepness;
-      const topX = crossX + (jy - py) / steepness;
-      const lowX = crossX + (cy - jy) / steepness;
-      if (leftX < ux + 3 || Math.max(topX, lowX) > Math.min(px, cx) - 2) {
-        svg.style.visibility = "hidden";
-        return;
-      }
-      svg.setAttribute("viewBox", "0 0 " + gr.width + " " + gr.height);
-      trunk.setAttribute("d", `M ${ux} ${uy} H ${leftX} L ${crossX} ${jy} L ${lowX} ${cy} H ${cx}`);
-      arm.setAttribute("d", `M ${crossX} ${jy} L ${topX} ${py} H ${px}`);
-      [
-        [ux, uy],
-        [px, py],
-        [cx, cy]
-      ].forEach(([x, y], i) => {
+      svg.setAttribute("viewBox", layout.viewBox);
+      trunk.setAttribute("d", layout.trunkPath);
+      arm.setAttribute("d", layout.presetPath);
+      layout.sockets.forEach(([x, y], i) => {
         if (sockets[i]) {
           sockets[i].setAttribute("cx", /** @type {any} */ (x));
           sockets[i].setAttribute("cy", /** @type {any} */ (y));
@@ -1852,39 +1750,17 @@ function __XenMelodicProjectSaveDialog({ projects, selectedId, onSave, onClose }
    The pitch lines remain the owner, so manual triangle edits and saved projects
    need no second mode state or migration. */
 function __mlGridModeOptions(/** @type {Xen.LoopComposer} */ composer) {
-  const seen = new Set(),
-    known = !!hc(composer.tuning);
-  return Ka(composer.tuning).filter((mode) => {
-    // UNKNOWN-GRID-01: a mode mask needs the degrees of its grid; without them only "all" is true.
-    if (seen.has(mode.value) || (!known && mode.value !== "chromatic")) return false;
-    seen.add(mode.value);
-    return true;
-  });
+  return _c.filterGridModeOptions(Ka(composer.tuning), !!hc(composer.tuning));
 }
 function __mlGridLineDegree(/** @type {Xen.LoopComposer} */ composer, /** @type {import('../ts/runtime/melodicLoopDomain').PitchLineLike} */ line, index) {
-  const count = Math.max(1, Kp(composer.tuning).length),
-    preset = Number.isFinite(line.presetIndex) ? line.presetIndex : index;
-  return ((Math.round(preset) % count) + count) % count;
+  return _c.resolveGridLineDegree(line, index, Kp(composer.tuning).length);
 }
 function __mlGridModeValue(/** @type {Xen.LoopComposer} */ composer) {
-  for (const mode of __mlGridModeOptions(composer)) {
-    const muted = new Set(xF(mode.value, composer.tuning));
-    if (
-      composer.pitchLines.every(
-        (line, index) => !!line.muted === muted.has(__mlGridLineDegree(composer, line, index))
-      )
-    )
-      return mode.value;
-  }
-  return "custom";
+  return _c.detectActiveGridMode(composer.pitchLines, __mlGridModeOptions(composer), Kp(composer.tuning).length, (v) => xF(v, composer.tuning));
 }
 function __mlApplyGridMode(/** @type {Xen.LoopComposer} */ composer, modeId) {
   if (!__mlGridModeOptions(composer).some((mode) => mode.value === modeId)) return;
-  const muted = new Set(xF(modeId, composer.tuning));
-  composer.pitchLines = composer.pitchLines.map((line, index) => ({
-    ...line,
-    muted: muted.has(__mlGridLineDegree(composer, line, index))
-  }));
+  composer.pitchLines = _c.applyGridModeToPitchLines(composer.pitchLines, xF(modeId, composer.tuning), Kp(composer.tuning).length);
   composer.pitchSteps = WS(composer.pitchLines, composer.baseHz);
 }
 function mQe(/** @type {Xen.Props<'loopComposer' | 'onMutateLoopComposer'>} */ {

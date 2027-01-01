@@ -1601,7 +1601,7 @@ function YZ(e) {
   };
 }
 const mw = "xensonar-blob-worklet-smoke-probe",
-  JZ = `
+  JZ = /* @xen-minify-worklet */ `
 class XensonarBlobWorkletSmokeProbe extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return [

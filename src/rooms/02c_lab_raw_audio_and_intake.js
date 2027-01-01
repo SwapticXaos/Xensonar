@@ -6,6 +6,22 @@
  *   - lGe (raw audio loop workspace & material intake gateway)
  *   - RGe (detail/overview waveform viewport, fine trim handles & live loop seek)
  */
+const __MIR = __XenTs_materialIntakeRepairMath;
+const {
+  clampUnit: qM,
+  clampIntakeBars: WE,
+  isPositiveFinite: j_,
+  clampIntakeTempo: mA,
+  measureLocalRms: V_,
+  buildCandidateBarCounts: $6e,
+  stripFileExtensionLabel: eGe,
+  buildBeforeRepairSnapshot: nGe,
+  cloneIntakeSelection: r$,
+  formatLoopCorrectedMessage: oGe,
+  formatAlternativeAppliedMessage: iGe,
+  buildSendTargetMessages: sGe,
+  rangeEndSec: a$
+} = __MIR;
 /**
  * Records the microphone and hands the finished file to the intake. Every start gets a number (`token`); whatever
  * answers late, after a cancel or a new start, finds a newer number and is dropped.
@@ -1110,245 +1126,35 @@ function E6e(e) {
 function F6e(e, t) {
   e && (ZK.set(e, t), __ForgeF33.saveMaterialIntakeState(e, t));
 }
-/** 0…1 */
-function qM(/** @type {number} */ e) {
-  return Math.max(0, Math.min(1, e));
+function G_(/** @type {Xen.SourceAsset} */ e, /** @type {number} */ t, /** @type {number} */ n) {
+  return __MIR.measureLoopSeamSimilarity(e.monoSamples, e.sampleRate, t, n);
 }
-/** Bars, 1…8 */
-function WE(/** @type {number} */ e) {
-  return Math.max(1, Math.min(8, Math.round(e)));
-}
-/** @returns {e is number} */
-function j_(/** @type {number | null | undefined} */ e) {
-  return typeof e == "number" && Number.isFinite(e) && e > 0;
-}
-/** Tempo, 50…220 */
-function mA(/** @type {number} */ e) {
-  return Math.max(50, Math.min(220, e));
-}
-/** How alike the beginning and the end of a loop sound, 0…1. */
-function G_(/** @type {Xen.SourceAsset} */ e, /** @type {number} seconds */ t, /** @type {number} */ n) {
-  const r = Math.max(0, Math.floor(t * e.sampleRate)),
-    a = Math.max(1, Math.floor(n * e.sampleRate)),
-    o = Math.min(e.monoSamples.length, r + a),
-    i = Math.max(1, o - r),
-    s = Math.max(32, Math.min(Math.floor(e.sampleRate * 0.03), Math.max(32, Math.floor(i * 0.12))));
-  let l = 0,
-    c = 0,
-    d = 0;
-  for (let b = 0; b < s && r + b < o && o - s + b >= r; b += 1) {
-    const g = e.monoSamples[r + b] ?? 0,
-      y = e.monoSamples[o - s + b] ?? 0,
-      x = g - y;
-    ((l += x * x), (c += (g * g + y * y) * 0.5), (d += 1));
-  }
-  if (d === 0) return 0;
-  const p = Math.sqrt(l / d),
-    f = Math.sqrt(Math.max(1e-8, c / d));
-  return qM(1 - p / Math.max(0.02, f * 1.15));
-}
-/** Loudness around sample `t`. */
-function V_(/** @type {Float32Array} */ e, /** @type {number} */ t, /** @type {number} */ n) {
-  const r = Math.max(0, t - n),
-    a = Math.min(e.length, t + n);
-  if (a <= r) return 0;
-  let o = 0;
-  for (let i = r; i < a; i += 1) {
-    const s = e[i] ?? 0;
-    o += s * s;
-  }
-  return Math.sqrt(o / Math.max(1, a - r));
-}
-/** How well one can cut at second `t`: quiet, and equally loud on both sides, 0…1. */
 function W_(/** @type {Xen.SourceAsset} */ e, /** @type {number} */ t) {
-  const n = Math.max(1, Math.min(e.monoSamples.length - 2, Math.floor(t * e.sampleRate))),
-    r = Math.max(16, Math.floor(e.sampleRate * 0.008)),
-    a = Math.abs(e.monoSamples[n] ?? 0),
-    o = V_(e.monoSamples, n - r, r),
-    i = V_(e.monoSamples, n + r, r),
-    s = 1 - Math.min(1, Math.abs(o - i) / Math.max(0.005, Math.max(o, i)));
-  return qM((1 - Math.min(1, a / 0.45)) * 0.6 + s * 0.4);
+  return __MIR.measureCutSoftness(e.monoSamples, e.sampleRate, t);
 }
-/**
- * Tempo of the music around the mask.
- * @param {Xen.SourceAsset} e
- * @param {number} t start of the mask
- * @param {number} n its length
- * @param {import('../ts/wave/editorAndPaint').SecondsRange | undefined} r the visible window
- */
+/** @param {Xen.SourceAsset} e @param {number} t @param {number} n @param {import('../ts/wave/editorAndPaint').SecondsRange | undefined} r */
 function K6e(e, t, n, r) {
-  const a = Q6e(e),
-    o = r?.startSec ?? t,
-    i = r ? r.startSec + r.durationSec : t + n,
-    s = Math.max(0, Math.min(t, o) - Math.max(0.2, n * 0.35)),
-    l = Math.min(e.originalDuration, Math.max(t + n, i) + Math.max(0.2, n * 0.35)),
-    c = Math.max(s + 0.5, l);
-  return n$(a, s, c, 60, 210);
+  const b = __MIR.computeTempoSearchBounds(t, n, e.originalDuration, r);
+  return n$(Q6e(e), b.startSec, b.endSec, 60, 210);
 }
-/**
- * Bar counts worth trying beside `e`.
- * @param {number} e
- */
-function $6e(e) {
-  const t = [e];
-  return (
-    e > 1 && t.push(e - 1),
-    e < 8 && t.push(e + 1),
-    e % 2 === 0 && e / 2 >= 1 && t.push(e / 2),
-    e * 2 <= 8 && t.push(e * 2),
-    Array.from(new Set(t.map(WE)))
-  );
-}
-/** The best cut near the wanted length `r`, when the mask starts at `t` and is `n` long; `a` = seconds of a beat. */
 function X6e(/** @type {Xen.SourceAsset} */ e, /** @type {number} */ t, /** @type {number} */ n, /** @type {number} */ r, /** @type {number} */ a) {
-  const o = H_(e, t, r),
-    i = o.startSec + o.durationSec,
-    s = t + n,
-    l = Math.max(0.035, Math.min(0.22, a * 0.22), Math.min(0.25, Math.abs(r - n) + a * 0.12)),
-    c = 32,
-    d = Math.max(8, Math.floor(e.sampleRate * 0.015));
-  let p = o,
-    f = -1 / 0;
-  for (let b = -c; b <= c; b += 1) {
-    const g = Math.max(o.startSec + 0.08, Math.min(e.originalDuration, i + (b / c) * l)),
-      y = U6e(e.monoSamples, Math.floor(g * e.sampleRate), d),
-      x = Math.max(0.08, y / e.sampleRate - o.startSec),
-      A = H_(e, o.startSec, x),
-      M = A.startSec + A.durationSec,
-      v = G_(e, A.startSec, A.durationSec),
-      w = W_(e, M),
-      R = 1 - Math.min(1, Math.abs(A.durationSec - r) / Math.max(0.08, a * 0.55)),
-      k = 1 - Math.min(1, Math.abs(M - s) / Math.max(0.08, a * 0.75)),
-      I = 1 - Math.abs(b) / (c + 1),
-      E = R * 0.42 + k * 0.31 + w * 0.11 + v * 0.1 + I * 0.06;
-    E > f && ((f = E), (p = A));
-  }
-  return {
-    candidate: p,
-    seam: G_(e, p.startSec, p.durationSec),
-    softness: W_(e, p.startSec + p.durationSec),
-    fitScore: Math.max(0, f)
-  };
+  return __MIR.findBestLoopEndCut(e.monoSamples, e.sampleRate, e.originalDuration, t, n, r, a, (s, d) => H_(e, s, d), U6e);
 }
-/**
- * The older loop correction: only the end moves, by tempo. Used when the counts cannot be read.
- * @param {Xen.SourceAsset} e
- * @param {number} t
- * @param {number} n
- * @param {{ detailViewport?: import('../ts/wave/editorAndPaint').SecondsRange; meter?: Partial<import('../ts/wave/meterReading').TaktometerPatch> | null }} r
- * @returns {import('../ts/forge/materialIntake').TempoRepair}
- */
+/** @param {Xen.SourceAsset} e @param {number} t @param {number} n @param {{ detailViewport?: import('../ts/wave/editorAndPaint').SecondsRange; meter?: Partial<import('../ts/wave/meterReading').TaktometerPatch> | null }} r @returns {import('../ts/forge/materialIntake').TempoRepair} */
 function Y6e(e, t, n, r = {}) {
-  const a = K6e(e, t, n, r.detailViewport),
-    o = mA(Math.round(a.bpm)),
-    i = r.meter,
-    s = j_(i?.bars) ? WE(i.bars) : null,
-    l = Math.max(1, Math.round(n / Math.max(0.001, (60 / o) * 4))),
-    c = s ?? WE(l),
-    d = j_(i?.bpm) ? mA(Math.round(i.bpm)) : null,
-    p = mA((c * 240) / Math.max(0.25, n)),
-    f = d ?? mA(a.confidence >= 0.45 ? o * 0.7 + p * 0.3 : p * 0.72 + o * 0.28),
-    b = 60 / Math.max(1, f),
-    y = (s ? [c] : $6e(c))
-      .map((A) => {
-        const M = Math.max(0.25, Math.min(e.originalDuration, A * b * 4)),
-          v = X6e(e, t, n, M, b),
-          w = 1 - Math.min(1, Math.abs(v.candidate.durationSec - M) / Math.max(0.08, b * 0.55)),
-          R = 1 - Math.min(1, Math.abs(v.candidate.durationSec - n) / Math.max(0.12, n * 0.28)),
-          k = qM(v.fitScore * 0.46 + w * 0.24 + R * 0.24 + a.confidence * 0.06);
-        return {
-          bars: A,
-          bpm: Math.round(f),
-          startSec: t,
-          durationSec: v.candidate.durationSec,
-          confidence: qM(
-            a.confidence * 0.34 + v.seam * 0.12 + v.softness * 0.14 + w * 0.22 + R * 0.18
-          ),
-          fitScore: k
-        };
-      })
-      .sort((A, M) =>
-        A.bars === c && M.bars !== c
-          ? -1
-          : M.bars === c && A.bars !== c
-            ? 1
-            : (M.fitScore ?? 0) !== (A.fitScore ?? 0)
-              ? (M.fitScore ?? 0) - (A.fitScore ?? 0)
-              : Math.abs(A.durationSec - n) - Math.abs(M.durationSec - n)
-      );
-  return { primary: y.find((A) => A.bars === c) ?? y[0], candidates: y.slice(0, 4) };
+  return __MIR.computeTempoLoopRepair(e.monoSamples, e.sampleRate, e.originalDuration, t, n, K6e(e, t, n, r.detailViewport), r.meter, (s, d) => H_(e, s, d), U6e);
 }
-/** @param {string} e */
-function eGe(e) {
-  return e.replace(/\.[^.]+$/, "").trim() || "material";
-}
-/**
- * View and mask of a new recording: its beginning.
- * @param {import('../ts/forge/materialIntake').IntakeSource} e
- * @returns {import('../ts/forge/materialIntake').IntakeSelection}
- */
+/** @param {import('../ts/forge/materialIntake').IntakeSource} e @returns {import('../ts/forge/materialIntake').IntakeSelection} */
 function tGe(e) {
-  const t = Math.min(e.durationSec, Math.max(4, J6e)),
-    n = Math.min(t, Math.max(0.5, Math.min(Z6e, e.durationSec)));
-  return {
-    detailViewport: { startSec: 0, durationSec: t },
-    fineLoopRange: { startSec: 0, durationSec: n }
-  };
+  return __MIR.buildInitialIntakeSelection(e.durationSec, J6e, Z6e);
 }
-/**
- * @param {import('../ts/forge/materialIntake').IntakeSelection} e
- * @param {import('../ts/forge/materialIntake').LoopCorrection | null} t
- * @returns {import('../ts/forge/materialIntake').BeforeRepair}
- */
-function nGe(e, t) {
-  return { selection: r$(e), repairResult: t };
-}
-/**
- * @param {import('../ts/forge/materialIntake').IntakeSelection} e
- * @returns {import('../ts/forge/materialIntake').IntakeSelection}
- */
-function r$(e) {
-  return { detailViewport: { ...e.detailViewport }, fineLoopRange: { ...e.fineLoopRange } };
-}
-/**
- * A corrected loop as mask, with a view around it; `t` = length of the recording.
- * @param {import('../ts/forge/materialIntake').LoopCorrection} e
- * @param {number} t
- */
+/** @param {import('../ts/forge/materialIntake').LoopCorrection} e @param {number} t */
 function rGe(e, t) {
-  return {
-    fineLoopRange: { startSec: e.primary.startSec, durationSec: e.primary.durationSec },
-    detailViewport: $B(e.primary.startSec, e.primary.durationSec, t, 2.6)
-  };
+  return { fineLoopRange: { startSec: e.primary.startSec, durationSec: e.primary.durationSec }, detailViewport: $B(e.primary.startSec, e.primary.durationSec, t, 2.6) };
 }
-/**
- * @param {import('../ts/wave/editorAndPaint').SecondsRange} e
- * @param {number} t
- */
+/** @param {import('../ts/wave/editorAndPaint').SecondsRange} e @param {number} t */
 function aGe(e, t) {
-  return {
-    fineLoopRange: { startSec: e.startSec, durationSec: e.durationSec },
-    detailViewport: $B(e.startSec, e.durationSec, t, 2.6)
-  };
-}
-/**
- * @param {import('../ts/forge/materialIntake').LoopCorrection} e
- * @param {Partial<import('../ts/wave/meterReading').TaktometerPatch> | null | undefined} t
- */
-function oGe(e, t) {
-  return `Loop corrected: start remains at ${e.primary.startSec.toFixed(2)}s, end was set to ${a$(e.primary).toFixed(2)}s. Working meter remains at ${t?.bars ?? e.primary.bars} bars and ${t?.bpm ?? e.primary.bpm} BPM.`;
-}
-/** @param {import('../ts/wave/editorAndPaint').SecondsRange} e */
-function iGe(e) {
-  return `Alternative applied: start remains at ${e.startSec.toFixed(2)}s · end ${a$(e).toFixed(2)}s. Working meter remains unchanged.`;
-}
-/** @param {string} e */
-function sGe(e) {
-  return { success: `The raw loop was set to ${e}.`, failure: `Sending the raw loop to ${e} failed.` };
-}
-/** @param {import('../ts/wave/editorAndPaint').SecondsRange} e */
-function a$(e) {
-  return e.startSec + e.durationSec;
+  return { fineLoopRange: { startSec: e.startSec, durationSec: e.durationSec }, detailViewport: $B(e.startSec, e.durationSec, t, 2.6) };
 }
 /**
  * The state of Import Audio: recording, view, mask, what is heard and what is sent. One owner; the two waveforms and all

@@ -11,6 +11,7 @@
 //   node tools/ts_module.cjs <file.ts>                            (stdout: JavaScript)
 //   node tools/ts_module.cjs --batch <f1.ts> <f2.ts>              (stdout: JSON map { file: JavaScript })
 //   node tools/ts_module.cjs --bundle <globalName> <f1.ts> ...    (stdout: bundled JavaScript)
+const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -46,7 +47,7 @@ function compileOne(file) {
     write: false,
     format: 'iife',
     globalName: name,
-    target: 'es2020',
+    target: 'es2022',
     legalComments: 'none',
     minify: true,
     treeShaking: true,
@@ -55,6 +56,25 @@ function compileOne(file) {
     throw new Error('esbuild produced no output for ' + abs);
   }
   return res.outputFiles[0].text;
+}
+
+function probeStaticExports(absFiles) {
+  const res = requireEsbuild().buildSync({
+    entryPoints: absFiles,
+    bundle: false,
+    write: false,
+    format: 'esm',
+    metafile: true,
+    absWorkingDir: ROOT,
+    outdir: '.xen_meta_probe',
+  });
+  const map = new Map();
+  for (const info of Object.values(res.metafile.outputs)) {
+    if (info.entryPoint) {
+      map.set(path.resolve(ROOT, info.entryPoint), info.exports || []);
+    }
+  }
+  return map;
 }
 
 function compileBundle(files, globalName = '__XenCore') {
@@ -78,9 +98,29 @@ function compileBundle(files, globalName = '__XenCore') {
     importSpec: './' + path.relative(ROOT, abs).split(path.sep).join('/'),
   }));
 
-  const barrelSource = entries
-    .map((e) => `export * as ${e.exportKey} from ${JSON.stringify(e.importSpec)};`)
-    .join('\n');
+  const exportMap = probeStaticExports(uniqueAbs);
+  const importLines = [];
+  const propParts = [];
+  const identRe = /^[A-Za-z_$][\w$]*$/;
+
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    const exps = exportMap.get(e.abs) || [];
+    const src = fs.readFileSync(e.abs, 'utf8');
+    const hasLiveOrStar = /^\s*export\s+(?:\*|let|var)\b/m.test(src);
+    if (!hasLiveOrStar && exps.length > 0 && exps.every((name) => identRe.test(name))) {
+      const specs = exps.map((name, k) => `${name} as _v${i}_${k}`);
+      importLines.push(`import {${specs.join(',')}} from ${JSON.stringify(e.importSpec)};`);
+      const props = exps.map((name, k) => `${name}:_v${i}_${k}`);
+      propParts.push(`${e.exportKey}:{${props.join(',')}}`);
+    } else {
+      importLines.push(`import * as _m${i} from ${JSON.stringify(e.importSpec)};`);
+      propParts.push(`${e.exportKey}:_m${i}`);
+    }
+  }
+
+  const barrelSource =
+    importLines.join('\n') + `\n${globalName}={${propParts.join(',')}};\n`;
   const res = requireEsbuild().buildSync({
     stdin: {
       contents: barrelSource,
@@ -91,8 +131,7 @@ function compileBundle(files, globalName = '__XenCore') {
     bundle: true,
     write: false,
     format: 'iife',
-    globalName,
-    target: 'es2020',
+    target: 'es2022',
     legalComments: 'none',
     minify: true,
     treeShaking: true,
@@ -104,7 +143,7 @@ function compileBundle(files, globalName = '__XenCore') {
     'var ' +
     entries.map((e) => `__XenTs_${e.exportKey}=${globalName}.${e.exportKey}`).join(',') +
     ';\n';
-  return res.outputFiles[0].text + aliases;
+  return `var ${globalName}=null;` + res.outputFiles[0].text + aliases;
 }
 
 if (require.main === module) {

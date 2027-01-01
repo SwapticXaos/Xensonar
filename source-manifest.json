@@ -207,6 +207,8 @@
         "src/mix/03_quick_menu__after_eq-core__after_eq-ui.js",
         "src/mix/03c_quick_dock_and_mute_controls.js",
         "src/ui/dj_mix_math.js",
+        "src/ts/live/djMixStageMath.ts",
+        "src/ts/live/djMixDeckAndCrateMath.ts",
         "src/ui/07_dj_mix_stage.js",
         "src/ui/07b_dj_mix_stage_deck_and_api.js",
         "src/ui/08_stage_layout.js",
@@ -357,6 +359,7 @@
         "src/ts/runtime/granularBridgeMath.ts",
         "src/runtime/instrument/11_recording_and_granular_controls.js",
         "src/ts/bass/bassDawTools.ts",
+        "src/ts/live/psyBassAndForgePatternMath.ts",
         "src/runtime/instrument/12_rhythm_and_bass_editor.js",
         "src/runtime/instrument/12b_bass_editor_and_panels.js",
         "src/rhythm/00_drum_lane_mixer_popup.js",
@@ -1026,6 +1029,8 @@
       "files": [
         "src/post-oct/015d-xen-wave-spectral-w01.js",
         "src/post-oct/015d-xen-wave-spectral-wasm-pilot.js",
+        "src/ts/wave/waveOverlayGeometryMath.ts",
+        "src/ts/wave/waveTransferAndTransportMath.ts",
         "src/post-oct/015d-xen-wave-ui-w01.js",
         "src/post-oct/015d-xen-wave-ui-overlays-and-edits-w01.js",
         "src/post-oct/015d-xen-wave-ui-fx-and-transport-w01.js",
@@ -1130,6 +1135,7 @@
         "src/forge/editor/07b_preview_controls_and_panels.js",
         "src/forge/ui/02_donor_routing_and_hearing.js",
         "src/forge/ui/02b_hearing_device_layers.js",
+        "src/ts/forge/hearingWorkbenchMath.ts",
         "src/forge/ui/02c_hearing_workbench_dialog.js",
         "src/forge/ui/03_method_selection.js",
         "src/forge/99_forge_hearing_export.js"
@@ -1169,6 +1175,7 @@
       "files": [
         "src/rooms/00_canonical_chunk_imports.js",
         "src/rooms/01_canonical_instrument_managers.js",
+        "src/ts/melodic/canonicalImportAndGridModeMath.ts",
         "src/rooms/02_canonical_import_and_compose_dialogs.js",
         "src/rooms/canonical.js",
         "src/ts/melodic/canonicalSampleAndExportMath.ts",
@@ -1179,6 +1186,7 @@
         "src/rooms/04b_canonical_pitch_and_fragment_panels.js",
         "src/rooms/05_canonical_melodic_composer_and_canvas.js",
         "src/rooms/05b_canonical_melodic_canvas_and_editor.js",
+        "src/ts/melodic/canonicalViewportAndWheelMath.ts",
         "src/rooms/06_canonical_room_controller.js",
         "src/rooms/06b_canonical_room_shell_and_transfers.js"
       ]
@@ -1204,6 +1212,7 @@
         "src/rooms/02b_lab_spectral_canvas_and_tools.js",
         "src/ts/forge/carrierBindingAndViewportMath.ts",
         "src/rooms/02b2_lab_canvas_viewport_and_renderer.js",
+        "src/ts/forge/materialIntakeRepairMath.ts",
         "src/rooms/02c_lab_raw_audio_and_intake.js",
         "src/rooms/02c2_lab_waveform_and_detail_preview.js",
         "src/rooms/02d_lab_workspace_and_hearing.js",
@@ -1212,7 +1221,9 @@
         "src/ts/forge/donorV2Analysis.ts",
         "src/rooms/02e_lab_donor_v2_analysis.js",
         "src/rooms/02f_lab_synthetic_forge_room.js",
+        "src/ts/forge/workshopSelectionAndSessionMath.ts",
         "src/rooms/03_lab_donor_workshop_panels.js",
+        "src/ts/forge/dualDonorWorkbenchMath.ts",
         "src/rooms/04_lab_dual_donor_workbench.js",
         "src/rooms/05_lab_donor_workshop_dialog.js"
       ]
@@ -1221,6 +1232,7 @@
       "id": "js-020-xen-room-nodal",
       "oct28_section": "@@XENSONAR_COMPONENT_052@@",
       "files": [
+        "src/ts/nodal/nodalEditorAndSpectrumMath.ts",
         "src/rooms/nodal.js",
         "src/rooms/02_nodal_room_playfield_and_gate.js"
       ]
@@ -1230,6 +1242,7 @@
       "oct28_section": null,
       "files": [
         "src/ts/multitrack/multitrackDspMath.ts",
+        "src/ts/multitrack/multitrackEditMath.ts",
         "src/post-oct/032-xen-room-multitrack-dsp.js",
         "src/post-oct/032b-xen-room-multitrack-ui-panels.js",
         "src/post-oct/032-xen-room-multitrack.js"
@@ -1241,6 +1254,7 @@
       "files": [
         "src/ts/psylab/psylabContracts.ts",
         "src/ts/psylab/psylabPatchAndParamMath.ts",
+        "src/ts/psylab/psylabPadAndMandalaMath.ts",
         "src/post-oct/034-xen-room-psylab.js",
         "src/post-oct/034b-xen-room-psylab-ui.js"
       ]
@@ -1250,6 +1264,7 @@
       "oct28_section": null,
       "files": [
         "src/ts/xenpolar/xenpolarContracts.ts",
+        "src/ts/xenpolar/xenpolarMusicAndGridMath.ts",
         "src/post-oct/035-xen-room-xenpolar.js"
       ]
     },

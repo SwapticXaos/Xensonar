@@ -170,10 +170,14 @@ test('js-020d-xen-room-xenpolar combined chunk publishes __XenPolarContracts and
   assert.ok(sec, 'js-020d-xen-room-xenpolar section must exist');
   assert.deepEqual(sec.files, [
     'src/ts/xenpolar/xenpolarContracts.ts',
+    'src/ts/xenpolar/xenpolarMusicAndGridMath.ts',
     'src/post-oct/035-xen-room-xenpolar.js',
   ]);
 
-  const tsCode = compileOne(path.join(ROOT, 'src/ts/xenpolar/xenpolarContracts.ts'));
+  const tsCode = sec.files
+    .filter((f) => f.endsWith('.ts'))
+    .map((f) => compileOne(path.join(ROOT, f)))
+    .join('\n');
   const jsCode = fs.readFileSync(path.join(ROOT, 'src/post-oct/035-xen-room-xenpolar.js'), 'utf8');
   const calls = [];
   const P = new Proxy({}, { get: (_, k) => (...a) => { calls.push(String(k)); return {}; } });
@@ -190,6 +194,7 @@ test('js-020d-xen-room-xenpolar combined chunk publishes __XenPolarContracts and
   sandbox.globalThis = sandbox;
   const out = vm.runInNewContext(`${tsCode}\n${jsCode}`, sandbox);
   assert.ok(sandbox.__XenPolarContracts, 'combined chunk must publish __XenPolarContracts');
+  assert.ok(sandbox.__XenTs_xenpolarMusicAndGridMath, 'combined chunk must publish __XenTs_xenpolarMusicAndGridMath');
   assert.equal(typeof out.XenpolarRoom, 'function', 'combined chunk completion value must still export XenpolarRoom');
   assert.deepEqual(calls.filter((c) => c !== 'memo'), [], 'chunk evaluation must stay cold');
 });

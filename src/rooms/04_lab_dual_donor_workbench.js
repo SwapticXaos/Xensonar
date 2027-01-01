@@ -11,19 +11,14 @@
 // ============================================================================
 // 1. Dual Donor Session Schema, Storage & Draft Autosave
 // ============================================================================
+const _dd = __XenTs_dualDonorWorkbenchMath;
 /**
  * The one way in for a blueprint from storage or a file: keeps what is valid, drops links without their regions.
  * @param {any} data
  * @returns {import('../ts/forge/dualDonor').DualDonorPlan}
  */
 function __f35634Clean(data) {
-  const base = /** @type {import('../ts/forge/dualDonor').DualDonorPlan} */ (__F35634Default());
-  if (!data || !["xensonar-dual-donor-ui-v1", base.schema].includes(data.schema)) return base;
-  const cleanSource = (/** @type {any} */ s) => s && ["active", "library", "file"].includes(s.kind) ? { kind: s.kind, id: typeof s.id === "string" ? s.id : null, label: String(s.label || "Donor").slice(0, 140), revision: typeof s.revision === "string" ? s.revision.slice(0, 110) : null } : null;
-  const regions = (Array.isArray(data.regions) ? data.regions : []).slice(0, 48).filter((/** @type {any} */ r) => r && ["A", "B"].includes(r.slot) && typeof r.id === "string").map((/** @type {any} */ r) => ({ id: r.id.slice(0, 64), slot: r.slot, x0: __F341Workbench.clamp(Number(r.x0), 0, 1), x1: __F341Workbench.clamp(Number(r.x1), 0, 1), y0: __F341Workbench.clamp(Number(r.y0), 0, 1), y1: __F341Workbench.clamp(Number(r.y1), 0, 1), feature: ["all", "resonance", "texture", "motion"].includes(r.feature) ? r.feature : "all" })).filter((r) => r.x1 > r.x0 && r.y1 > r.y0);
-  const ids = new Set(regions.map((r) => r.id));
-  const links = (Array.isArray(data.links) ? data.links : []).slice(0, 48).filter((l) => l && ids.has(l.a) && ids.has(l.b) && regions.some((r) => r.id === l.a && r.slot === "A") && regions.some((r) => r.id === l.b && r.slot === "B")).map((l) => ({ id: String(l.id || "link").slice(0, 64), a: l.a, b: l.b, mode: ["cross", "imprint", "interlock"].includes(l.mode) ? l.mode : "cross", direction: ["A_to_B", "B_to_A"].includes(l.direction) ? l.direction : null }));
-  return { revision: "aligned", schema: base.schema, name: String(data.name || base.name).slice(0, 100), sources: { A: cleanSource(data.sources?.A), B: cleanSource(data.sources?.B) }, regions, links, operation: ["cross", "imprint", "interlock"].includes(data.operation) ? data.operation : "cross", imprintDirection: ["A_to_B", "B_to_A"].includes(data.imprintDirection) ? data.imprintDirection : "A_to_B", remainder: ["undecided", "linked_only", "keep_A", "keep_B"].includes(data.remainder) ? data.remainder : "undecided", updatedAt: Number(data.updatedAt) || 0 };
+  return _dd.cleanDualDonorPlan(data, /** @type {import('../ts/forge/dualDonor').DualDonorPlan} */ (__F35634Default()));
 }
 /**
  * The blueprint of the last visit.
@@ -42,12 +37,7 @@ async function __f35635Digest(/** @type {any} */ bufferLike) {
     const hash = await crypto.subtle.digest("SHA-256", bytes);
     return "sha256:" + Array.from(new Uint8Array(hash), (x) => x.toString(16).padStart(2, "0")).join("");
   }
-  let h = 2166136261;
-  for (let i = 0; i < bytes.length; i++) {
-    h ^= bytes[i];
-    h = Math.imul(h, 16777619);
-  }
-  return "fnv32:" + bytes.length + ":" + (h >>> 0).toString(16);
+  return _dd.computeFnv32Digest(bytes);
 }
 /**
  * Fingerprint of a recording: content, rate, length.
@@ -108,53 +98,22 @@ function __f35646DraftSaver(capture, write, onState = () => {
  * @returns {import('../ts/forge/dualDonor').DualDonorPlan}
  */
 function __f35637AutomaticRecipe(plan, sources) {
-  if (!sources?.A?.revision || !sources?.B?.revision) throw Error("Load both original recordings first.");
-  if (plan.links?.length) return __f35634Clean(plan);
-  const mode = ["cross", "imprint", "interlock"].includes(plan.operation) ? plan.operation : "cross";
-  const direction = mode === "imprint" ? plan.imprintDirection === "B_to_A" ? "B_to_A" : "A_to_B" : null;
-  const regions = [...plan.regions ?? []], ids = /** @type {any} DonorPair<string>, filled below */ ({});
-  for (const slot of /** @type {import('../ts/forge/dualDonor').DonorSlot[]} */ (["A", "B"])) {
-    const id = "auto-" + slot;
-    ids[slot] = id;
-    if (!regions.some((r) => r.id === id) && regions.filter((r) => r.slot === slot).length >= 24) throw Error("Donor " + slot + " already has 24 marks. Connect your existing regions or remove a mark before automatic creation.");
-    if (!regions.some((r) => r.id === id)) regions.push({ id, slot, x0: 0, x1: 1, y0: 0, y1: 1, feature: "all" });
-  }
-  const recipe = {
-    ...plan,
-    sources: { ...plan.sources, A: { ...plan.sources.A, revision: sources.A.revision }, B: { ...plan.sources.B, revision: sources.B.revision } },
-    regions,
-    links: [{ id: "auto-pair-1", a: ids.A, b: ids.B, mode, direction }],
-    remainder: "linked_only",
-    operation: mode,
-    revision: plan.revision,
-    updatedAt: Date.now()
-  };
-  return __f35634Clean(recipe);
+  return _dd.buildAutomaticDualDonorRecipe(plan, sources, /** @type {import('../ts/forge/dualDonor').DualDonorPlan} */ (__F35634Default()), Date.now());
 }
 /** The chosen stretch of a recording as mono sound. The samples are a view, not a copy. */
 function __f35634PCM(/** @type {Xen.SourceAsset | null | undefined} */ asset, start = 0, /** @type {number | null} */ duration = null) {
-  const pcm = asset?.monoSamples?.length ? asset.monoSamples : asset?.leftSamples?.length ? asset.leftSamples : null;
-  const sampleRate = Number(asset?.sampleRate) || 0;
-  if (!pcm || !sampleRate || sampleRate < 8e3) throw new Error("This source has no readable PCM.");
-  const first = Math.max(0, Math.min(pcm.length - 1, Math.floor(Number(start || 0) * sampleRate)));
-  const count = Math.min(pcm.length - first, Math.floor(Math.max(0.025, Math.min(60, Number(duration) || 60)) * sampleRate));
-  if (count < 256) throw new Error("The saved selection contains too little audio.");
-  return { samples: pcm.subarray(first, first + count), sampleRate, duration: count / sampleRate, originalDuration: pcm.length / sampleRate, truncated: Number(duration) > 60 || pcm.length - first > count + 1 };
+  return _dd.sliceDonorAssetPcm(asset, start, duration);
 }
 function __f35634CurrentPCM(/** @type {Xen.SourceAsset | null | undefined} */ source) {
   if (!source) return null;
   return __f35634PCM(source, source.importStartSec ?? 0, source.importDurationSec ?? 60);
 }
 function __f35634Freq(/** @type {number} */ yy, /** @type {number} */ sampleRate) {
-  return 35 * Math.pow(sampleRate * 0.46 / 35, 1 - yy);
+  return _dd.spectrumYToFreqHz(yy, sampleRate);
 }
 /** "0.10–0.45s · 140Hz–1.6k" */
 function __f35634RegionText(/** @type {import('../ts/forge/dualDonor').DonorRegion} */ r, /** @type {import('../ts/forge/dualDonor').DonorRecording | null} */ src) {
-  if (!src) return "Source unavailable";
-  const t0 = r.x0 * src.duration, t1 = r.x1 * src.duration;
-  const high = __f35634Freq(r.y0, src.sampleRate), low = __f35634Freq(r.y1, src.sampleRate);
-  const hz = (/** @type {number} */ f) => f >= 1e3 ? (f / 1e3).toFixed(1) + "k" : Math.round(f) + "Hz";
-  return t0.toFixed(2) + "\u2013" + t1.toFixed(2) + "s \xB7 " + hz(low) + "\u2013" + hz(high);
+  return _dd.formatDualDonorRegionText(r, src);
 }
 // ============================================================================
 // 3. Interactive Dual Spectrum Canvas & Numeric Region Marker
@@ -205,7 +164,7 @@ function __F35634Spectrum({ slot, source, regions, selected, onPick, onAdd, feat
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.fillStyle = "#07111e";
     ctx.fillRect(0, 0, w, h);
-    const g = { left: 45, top: 8, width: Math.max(50, w - 57), height: Math.max(60, h - 34) };
+    const g = _dd.computeSpectrumGridRect(w, h);
     draw.current = g;
     if (heat) __f341Heatmap(ctx, heat, g.left, g.top, g.width, g.height);
     else {
@@ -220,7 +179,7 @@ function __F35634Spectrum({ slot, source, regions, selected, onPick, onAdd, feat
     ctx.textBaseline = "middle";
     for (const f of [100, 500, 2e3, 8e3]) {
       if (!source || f >= source.sampleRate * 0.46) continue;
-      const y = g.top + g.height * (1 - Math.log(f / 35) / Math.log(source.sampleRate * 0.46 / 35));
+      const y = g.top + g.height * _dd.freqHzToSpectrumY(f, source.sampleRate);
       ctx.strokeStyle = "#ffffff15";
       ctx.beginPath();
       ctx.moveTo(g.left, y);
@@ -255,14 +214,14 @@ function __F35634Spectrum({ slot, source, regions, selected, onPick, onAdd, feat
     };
     regions.filter((r) => editable || !String(r.id).startsWith("auto-")).forEach((r) => {
       box(r, r.id === selected, false);
-      const indices = links.map((l, i) => (slot === "A" ? l.a : l.b) === r.id ? String(i + 1).padStart(2, "0") : null).filter(Boolean);
-      if (indices.length) {
-        const x = g.left + r.x0 * g.width, y = g.top + r.y0 * g.height, txt = indices.join(" \xB7 ");
+      const badge = _dd.collectRegionLinkBadges(links, slot, r.id, activeLink);
+      if (badge.labels.length) {
+        const x = g.left + r.x0 * g.width, y = g.top + r.y0 * g.height, txt = badge.labels.join(" \xB7 ");
         ctx.font = "bold 11px system-ui";
         const tw = ctx.measureText(txt).width + 13;
-        ctx.fillStyle = links.some((l) => l.id === activeLink && (slot === "A" ? l.a : l.b) === r.id) ? "#f3e8a0" : "#122837";
+        ctx.fillStyle = badge.active ? "#f3e8a0" : "#122837";
         ctx.fillRect(x + 2, y + 2, tw, 19);
-        ctx.fillStyle = links.some((l) => l.id === activeLink && (slot === "A" ? l.a : l.b) === r.id) ? "#1b1b20" : "#e4fffc";
+        ctx.fillStyle = badge.active ? "#1b1b20" : "#e4fffc";
         ctx.fillText(txt, x + 8, y + 15);
       }
     });
@@ -291,8 +250,7 @@ function __F35634Spectrum({ slot, source, regions, selected, onPick, onAdd, feat
   const point = (/** @type {Xen.ClientPoint} */ e) => {
     const g = draw.current, c = canvas.current;
     if (!g || !c) return null;
-    const b = c.getBoundingClientRect(), x = (e.clientX - b.left - g.left) / g.width, y = (e.clientY - b.top - g.top) / g.height;
-    return { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) };
+    return _dd.computeSpectrumPointerNorm(e.clientX, e.clientY, c.getBoundingClientRect(), g);
   };
   const down = (/** @type {Xen.PointerInput} */ e) => {
     if (!source || !editable || e.button !== 0) return;
@@ -306,7 +264,7 @@ function __F35634Spectrum({ slot, source, regions, selected, onPick, onAdd, feat
     if (!drag.current) return;
     const p = point(e);
     if (!p) return;
-    setDraft({ x0: Math.min(p.x, drag.current.x), x1: Math.max(p.x, drag.current.x), y0: Math.min(p.y, drag.current.y), y1: Math.max(p.y, drag.current.y) });
+    setDraft(_dd.normalizeSpectrumDragBox(drag.current, p));
   };
   const up = (/** @type {Xen.PointerInput} */ e) => {
     if (!drag.current) return;
@@ -316,9 +274,9 @@ function __F35634Spectrum({ slot, source, regions, selected, onPick, onAdd, feat
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     setDraft(null);
     if (!p) return;
-    const box = { x0: Math.min(p.x, start.x), x1: Math.max(p.x, start.x), y0: Math.min(p.y, start.y), y1: Math.max(p.y, start.y) };
+    const box = _dd.normalizeSpectrumDragBox(start, p);
     if (box.x1 - box.x0 < 0.015 || box.y1 - box.y0 < 0.025) {
-      const hit = [...regions].reverse().find((r) => p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1);
+      const hit = _dd.hitTestSpectrumRegion(regions, p);
       if (hit) onPick(hit.id);
       return;
     }
@@ -337,14 +295,13 @@ function __F35635NumericMark({ slot, source, feature, onAdd, disabled }) {
   const [t0, setT0] = P.useState("0"), [t1, setT1] = P.useState("0.4"), [f0, setF0] = P.useState("140"), [f1, setF1] = P.useState("1600"), [err, setErr] = P.useState("");
   const create = () => {
     if (!source || disabled) return;
-    const first = Number(t0), last = Number(t1), low = Number(f0), high = Number(f1), nyquist = source.sampleRate * 0.46;
-    if (!(first >= 0 && last > first && last <= source.duration && low >= 35 && high > low && high <= nyquist)) {
-      setErr("Time or frequency is outside the selected audio.");
+    const res = _dd.validateNumericRegionMark(t0, t1, f0, f1, source.duration, source.sampleRate, feature);
+    if (!res.ok) {
+      setErr(res.error);
       return;
     }
-    const y = (/** @type {number} */ f) => 1 - Math.log(f / 35) / Math.log(nyquist / 35);
     setErr("");
-    onAdd({ x0: first / source.duration, x1: last / source.duration, y0: y(high), y1: y(low), feature });
+    onAdd(res.box);
   };
   return u.jsxs("details", { className: "f35635-numeric", children: [u.jsx("summary", { children: "Mark by numbers / keyboard" }), u.jsxs("div", { className: "f35635-numeric-fields", children: [u.jsx("label", { children: ["From (s)", u.jsx("input", { type: "number", min: 0, step: ".01", value: t0, onChange: (/** @type {Xen.FieldInput} */ e) => setT0(e.currentTarget.value) })] }), u.jsx("label", { children: ["To (s)", u.jsx("input", { type: "number", min: 0, step: ".01", value: t1, onChange: (/** @type {Xen.FieldInput} */ e) => setT1(e.currentTarget.value) })] }), u.jsx("label", { children: ["Low (Hz)", u.jsx("input", { type: "number", min: 35, step: 1, value: f0, onChange: (/** @type {Xen.FieldInput} */ e) => setF0(e.currentTarget.value) })] }), u.jsx("label", { children: ["High (Hz)", u.jsx("input", { type: "number", min: 35, step: 1, value: f1, onChange: (/** @type {Xen.FieldInput} */ e) => setF1(e.currentTarget.value) })] }), u.jsx("button", { type: "button", disabled: !source || disabled, onClick: create, children: "Add region" })] }), err ? u.jsx("p", { role: "alert", children: err }) : null] });
 }

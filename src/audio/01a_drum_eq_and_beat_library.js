@@ -207,7 +207,7 @@ async function __f52DrumEQWorker(tasks, signal) {
     typeof URL?.createObjectURL !== "function"
   )
     throw Error("Static Drum EQ Worker unavailable");
-  const workerCode = `'use strict';\nconst __f52DrumBiquadKernel=${__f52DrumBiquadKernel.toString()};
+  const workerCode = /* @xen-minify-worklet */ `'use strict';\nconst __f52DrumBiquadKernel=${__f52DrumBiquadKernel.toString()};
 self.onmessage=async event=>{
  try{
   const tasks=event.data.tasks;

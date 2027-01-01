@@ -9,6 +9,7 @@
  * - Native Audio Upload & Takt-Cut handoff (wG / fG / RG) directly from the Crate
  */
 const __XenDjStage = (() => {
+  const _djm = __XenTs_djMixStageMath;
   const MAX_VOICE_KEY = 'xensonar.material.maxVoices.v1';
   const OPEN_KEY = 'xensonar.djStage.expanded.v1';
   const EQ_HEIGHT_KEY = 'xensonar.mixingDesk.eqHeight.v1';
@@ -86,53 +87,9 @@ const __XenDjStage = (() => {
   const DESK_KEY = 'xensonar.djStage.desk.v1';
   const VIEW_FIELDS = ['showTracks', 'showBuses', 'monitorMode', 'crateOpen', 'crateTab'];
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
-  const num = (v, lo, hi, d) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
-  function cleanCurve(c) {
-    if (!Array.isArray(c) || c.length !== 360) return null;
-    return c.map(v => num(Number(v), -1, 1, 0));
-  }
-  function cleanScene(raw, allow) {
-    if (!isObj(raw)) return null;
-    const ok = id => typeof id === 'string' && id.length <= 300 && (!allow || allow.has(id));
-    const pick = (o, f) => Object.fromEntries(Object.entries(isObj(o) ? o : {}).filter(([id]) => ok(id)).map(([id, v]) => [id, f(v)]).filter(([, v]) => v !== undefined));
-    return {
-      crossfade: num(raw.crossfade, 0, 1, 0.5),
-      curve: ['smooth', 'linear', 'cut'].includes(raw.curve) ? raw.curve : 'smooth',
-      buses: pick(raw.buses, v => (['A', 'B', 'THRU'].includes(v) ? v : undefined)),
-      baseVolumes: pick(raw.baseVolumes, v => (Number.isFinite(v) ? num(v, 0, 1.5, 1) : undefined)),
-      muted: pick(raw.muted, v => (v ? true : undefined)),
-      soloId: ok(raw.soloId) ? raw.soloId : null,
-      eqSnapshots: pick(raw.eqSnapshots, v => {
-        if (!isObj(v)) return undefined;
-        const a = cleanCurve(v.a), b = cleanCurve(v.b);
-        return a && b ? { a, b, morph: num(v.morph, 0, 1, 0), enabled: v.enabled !== false } : undefined;
-      })
-    };
-  }
   // The mix part of the state (also the song payload). allow: optional Set of material IDs that may appear.
-  function cleanDesk(raw, /** @type {Set<any> | null} */ allow = null) {
-    if (!isObj(raw)) return null;
-    const base = cleanScene(raw, allow);
-    return {
-      ...base,
-      fadeUnit: ['bars', 'cycle', 'sec'].includes(raw.fadeUnit) ? raw.fadeUnit : 'bars',
-      quantizeFade: !!raw.quantizeFade,
-      linkEqMorph: !!raw.linkEqMorph,
-      cues: Object.fromEntries(Object.entries(isObj(raw.cues) ? raw.cues : {})
-        .filter(([id, row]) => typeof id === 'string' && id.length <= 300 && (!allow || allow.has(id)) && Array.isArray(row))
-        .map(([id, row]) => [id, Array.from({ length: 4 }, (_, k) => (Number.isFinite(row[k]) && row[k] >= 0 && row[k] < 4096 ? row[k] : null))])
-        .filter(([, row]) => /** @type {(number | null)[]} */ (row).some(v => v !== null))),
-      scenes: Array.from({ length: 4 }, (_, i) => (Array.isArray(raw.scenes) ? cleanScene(raw.scenes[i], allow) : null))
-    };
-  }
-  function deskPayload(st = state, /** @type {Set<any> | null} */ allow = null) {
-    const keep = o => Object.fromEntries(Object.entries(o || {}).filter(([id]) => !allow || allow.has(id)));
-    return cleanDesk({
-      crossfade: st.crossfade, curve: st.curve, buses: keep(st.buses), baseVolumes: keep(st.baseVolumes),
-      muted: keep(st.muted), soloId: st.soloId, fadeUnit: st.fadeUnit, quantizeFade: st.quantizeFade,
-      linkEqMorph: st.linkEqMorph, cues: keep(st.cues), scenes: st.scenes
-    }, allow);
-  }
+  const cleanDesk = (raw, /** @type {Set<string> | null} */ allow = null) => _djm.cleanDeskState(raw, allow);
+  const deskPayload = (st = state, /** @type {Set<string> | null} */ allow = null) => _djm.buildDeskPayload(st, allow);
   function applyDesk(desk, /** @type {Record<string, any> | null} */ view = null) {
     if (!desk) return;
     const { eqSnapshots, ...mix } = desk; // a desk's own state has no EQ snapshot (EQs belong to the EQ store)
@@ -141,24 +98,7 @@ const __XenDjStage = (() => {
   }
   try {
     const saved = JSON.parse(localStorage.getItem(DESK_KEY) || 'null');
-    if (isObj(saved)) {
-      const view = {};
-      if (typeof saved.view?.showTracks === 'boolean') view.showTracks = saved.view.showTracks;
-      else if (saved.view?.activeTab === 'buses') view.showTracks = false;
-      if (isObj(saved.view?.showBuses)) {
-        view.showBuses = {
-          rootFollow: !!saved.view.showBuses.rootFollow,
-          bass: !!saved.view.showBuses.bass,
-          drum: !!saved.view.showBuses.drum
-        };
-      } else if (saved.view?.activeTab === 'buses') {
-        view.showBuses = { rootFollow: true, bass: true, drum: true };
-      }
-      if (['spectrum', 'time'].includes(saved.view?.monitorMode)) view.monitorMode = saved.view.monitorMode;
-      if (typeof saved.view?.crateOpen === 'boolean') view.crateOpen = saved.view.crateOpen;
-      if (['rack', 'library'].includes(saved.view?.crateTab)) view.crateTab = saved.view.crateTab;
-      applyDesk(cleanDesk(saved.desk), view);
-    }
+    if (isObj(saved)) applyDesk(cleanDesk(saved.desk), _djm.parseSavedDeskView(saved.view));
   } catch {}
   let persistTimer = 0;
   let persistedRaw = '';
@@ -262,9 +202,8 @@ const __XenDjStage = (() => {
   function applyLinkedEqMorph(ids, st = state) {
     if (!st.linkEqMorph) return;
     for (const id of ids) {
-      const bus = st.buses[id] || 'THRU';
-      if (bus !== 'A' && bus !== 'B') continue;
-      const targetMorph = bus === 'A' ? st.crossfade : (1 - st.crossfade);
+      const targetMorph = _djm.computeLinkedEqMorphTarget(st.buses[id] || 'THRU', st.crossfade);
+      if (targetMorph === null) continue;
       const key = __XenEQ.keyFor('material', id);
       if (Math.abs((__XenEQ.get(key).morph || 0) - targetMorph) > 0.003) __XenEQ.set(key, { morph: targetMorph });
     }
@@ -340,13 +279,9 @@ const __XenDjStage = (() => {
   }
 
   // [t0, t1] on the audio clock. quantize: t0 = next room bar line (4 beats). beats: musical length (follows a tempo glide).
-  function planMorphWindow(ctx, bpm, /** @type {{ quantize: boolean; beats?: number; ms?: number }} */ { quantize, beats, ms }) {
+  function planMorphWindow(ctx, bpm, /** @type {{ quantize: boolean; beats?: number; ms?: number }} */ opts) {
     const clock = roomClock(bpm);
-    const lead = 0.03; // scheduling headroom
-    let t0 = ctx.currentTime + lead;
-    if (quantize) t0 = clock.timeAt(Math.ceil(clock.beatAt(t0) / 4 - 1e-9) * 4);
-    const t1 = Number.isFinite(/** @type {number} */ (beats)) && /** @type {number} */ (beats) > 0 ? clock.timeAt(clock.beatAt(t0) + /** @type {number} */ (beats)) : t0 + Math.max(0.12, (Number(ms) || 0) / 1000);
-    return { t0, t1 };
+    return _djm.planMorphTimeWindow(ctx.currentTime, clock.beatAt, clock.timeAt, opts);
   }
 
   function holdParam(/** @type {AudioParam} */ p, at) {
@@ -571,16 +506,7 @@ const __XenDjStage = (() => {
     }
     activeMorphKeys = gestureKeys;
 
-    const volsAt = (e) => {
-      const v = { ...startVols };
-      for (const id of ids) {
-        if (typeof target.baseVolumes?.[id] === 'number') {
-          const fromV = typeof startVols[id] === 'number' ? startVols[id] : target.baseVolumes[id];
-          v[id] = __XenDjMixMath.lerp(fromV, target.baseVolumes[id], e);
-        }
-      }
-      return v;
-    };
+    const volsAt = (e) => _djm.computeSceneVolumesAt(ids, startVols, target.baseVolumes, e);
     const eqAt = (e) => {
       for (const id of ids) {
         const eqTo = target.eqSnapshots?.[id];
@@ -659,48 +585,10 @@ const __XenDjStage = (() => {
     flashStatus('Scene S' + (slotIdx + 1) + ' active');
   }
 
-  function curveArrayToSvgPath(arr, width, height, closeArea = false) {
-    const midY = height * 0.5;
-    const amp = height * 0.43;
-    const pts = [];
-    const samples = 64;
-    for (let s = 0; s <= samples; s++) {
-      const ratio = s / samples;
-      const idx = Math.round(ratio * 359);
-      const v = arr?.[idx] ?? 0;
-      const x = (ratio * width).toFixed(1);
-      const y = (midY - __XenDjMixMath.clamp(v, -1, 1) * amp).toFixed(1);
-      pts.push((s === 0 ? 'M' : 'L') + x + ',' + y);
-    }
-    if (closeArea) {
-      pts.push('L' + width.toFixed(1) + ',' + midY.toFixed(1));
-      pts.push('L0,' + midY.toFixed(1) + ' Z');
-    }
-    return pts.join(' ');
-  }
-
-  function curveToSvgPath(cfg, width, height, closeArea = false) {
-    const midY = height * 0.5;
-    const amp = height * 0.43;
-    const pts = [];
-    const samples = 64;
-    const morph = cfg.morph || 0;
-    for (let s = 0; s <= samples; s++) {
-      const ratio = s / samples;
-      const idx = Math.round(ratio * 359);
-      const a = cfg.a?.[idx] ?? 0;
-      const b = cfg.b?.[idx] ?? 0;
-      const v = cfg.enabled ? (a * (1 - morph) + b * morph) : 0;
-      const x = (ratio * width).toFixed(1);
-      const y = (midY - __XenDjMixMath.clamp(v, -1, 1) * amp).toFixed(1);
-      pts.push((s === 0 ? 'M' : 'L') + x + ',' + y);
-    }
-    if (closeArea) {
-      pts.push('L' + width.toFixed(1) + ',' + midY.toFixed(1));
-      pts.push('L0,' + midY.toFixed(1) + ' Z');
-    }
-    return pts.join(' ');
-  }
+  const curveArrayToSvgPath = (arr, width, height, closeArea = false) =>
+    _djm.curveArrayToSvgPath(arr, width, height, closeArea);
+  const curveToSvgPath = (cfg, width, height, closeArea = false) =>
+    _djm.curveConfigToSvgPath(cfg, width, height, closeArea);
 
   // Adopt volume changes made outside the desk (see lastWritten). Returns a baseVolumes patch or null.
   function adoptExternalVolumes(ids, primaryId, params) {
@@ -710,12 +598,10 @@ const __XenDjStage = (() => {
       const wrote = lastWritten.get(id);
       if (typeof base !== 'number' || wrote === undefined) continue;
       const live = readLiveVolume(id, primaryId, params);
-      if (Math.abs(live - wrote) <= 0.004) continue;
+      const res = _djm.resolveAdoptedBaseVolume(base, wrote, live, deckMultiplier(id), id === primaryId);
+      if (!res.wroteChanged) continue;
       lastWritten.set(id, live);
-      const mult = deckMultiplier(id);
-      if (mult < 0.05) continue; // crossfader fully away: the fader position is not observable, keep it
-      const next = __XenDjMixMath.clamp(live / mult, 0, id === primaryId ? 1 : 1.5);
-      if (Math.abs(next - base) > 0.004) (patch ||= { ...state.baseVolumes })[id] = Number(next.toFixed(3));
+      if (res.nextBase !== null) (patch ||= { ...state.baseVolumes })[id] = res.nextBase;
     }
     return patch;
   }
@@ -760,48 +646,14 @@ const __XenDjStage = (() => {
     setState({ eqCanvasHeight: clamped });
   }
 
-  function formatCents(c) {
-    const n = Number(c) || 0;
-    if (Math.abs(n) < 0.5) return '0c';
-    return (n > 0 ? '+' : '') + Math.round(n) + 'c';
-  }
-
-  function formatPan(p) {
-    const n = Number(p) || 0;
-    if (Math.abs(n) < 0.03) return 'C';
-    return (n < 0 ? 'L' : 'R') + Math.round(Math.abs(n) * 100);
-  }
-
-  function formatPct(v) {
-    return Math.round(Math.max(0, Number(v) || 0) * 100) + '%';
-  }
+  const formatCents = _djm.formatDjCents;
+  const formatPan = _djm.formatDjPan;
+  const formatPct = _djm.formatDjPct;
 
   /* ── Custom Tactile SVG Rotary Knob (for PAN & PITCH) ── */
   function RotaryKnob({ value, min, max, defaultValue = 0, color = '#5ce0d2', small = false, ariaLabel, onChange, onDragStart, onDragEnd }) {
     const dragRef = P.useRef(null);
-    const norm = __XenDjMixMath.clamp((value - min) / Math.max(1e-6, max - min), 0, 1);
-    const zeroNorm = __XenDjMixMath.clamp((defaultValue - min) / Math.max(1e-6, max - min), 0, 1);
-    const startAngle = -135;
-    const endAngle = 135;
-    const angle = startAngle + norm * (endAngle - startAngle);
-    const zeroAngle = startAngle + zeroNorm * (endAngle - startAngle);
-
-    const polar = (deg, r) => {
-      const rad = ((deg - 90) * Math.PI) / 180;
-      return [18 + r * Math.cos(rad), 18 + r * Math.sin(rad)];
-    };
-
-    const arcPath = (a0, a1, r) => {
-      if (Math.abs(a1 - a0) < 0.5) return '';
-      const lo = Math.min(a0, a1);
-      const hi = Math.max(a0, a1);
-      const [x0, y0] = polar(lo, r);
-      const [x1, y1] = polar(hi, r);
-      const large = hi - lo > 180 ? 1 : 0;
-      return `M${x0.toFixed(2)},${y0.toFixed(2)} A${r},${r} 0 ${large} 1 ${x1.toFixed(2)},${y1.toFixed(2)}`;
-    };
-
-    const [px, py] = polar(angle, 10.2);
+    const { px, py, trackPath, activePath } = _djm.computeRotaryKnobGeometry(value, min, max, defaultValue);
 
     return u.jsx('button', {
       type: 'button',
@@ -858,8 +710,8 @@ const __XenDjStage = (() => {
         height: small ? 28 : 34,
         'aria-hidden': true,
         children: [
-          u.jsx('path', { d: arcPath(-135, 135, 14.2), fill: 'none', stroke: 'rgba(130, 178, 186, 0.24)', strokeWidth: 2.3, strokeLinecap: 'round' }),
-          arcPath(zeroAngle, angle, 14.2) && u.jsx('path', { d: arcPath(zeroAngle, angle, 14.2), fill: 'none', stroke: color, strokeWidth: 2.6, strokeLinecap: 'round' }),
+          u.jsx('path', { d: trackPath, fill: 'none', stroke: 'rgba(130, 178, 186, 0.24)', strokeWidth: 2.3, strokeLinecap: 'round' }),
+          activePath && u.jsx('path', { d: activePath, fill: 'none', stroke: color, strokeWidth: 2.6, strokeLinecap: 'round' }),
           u.jsx('circle', { cx: 18, cy: 18, r: 10.6, fill: '#0b1620', stroke: 'rgba(204, 166, 114, 0.36)', strokeWidth: 1 }),
           u.jsx('circle', { cx: 18, cy: 18, r: 8.6, fill: '#12222f' }),
           u.jsx('line', { x1: 18, y1: 18, x2: px.toFixed(2), y2: py.toFixed(2), stroke: '#f5f0e2', strokeWidth: 2, strokeLinecap: 'round' }),

@@ -12,17 +12,8 @@
  }
  sendMaskMetrics(){
   const doc=this.activeWorkspace==='scratch'?this.projectContext?.doc:this.doc;
-  const sr=doc?.sampleRate||44100;
-  if(doc&&doc.frames>0&&doc.selection&&doc.selection.end>doc.selection.start){
-   const startSec=doc.selection.start/sr,endSec=doc.selection.end/sr;
-   return {hasMask:true,startSec,endSec,durationSec:Math.max(0,endSec-startSec),startFrame:doc.selection.start,endFrame:doc.selection.end,sampleRate:sr};
-  }
-  const bridgeState=this.options.sendBridge?.getState?.();
-  if(bridgeState?.hasMask&&Number.isFinite(bridgeState.maskSec)&&bridgeState.maskSec>0){
-   const startSec=Number(bridgeState.maskStartSec)||0,durationSec=bridgeState.maskSec;
-   return {hasMask:true,startSec,endSec:startSec+durationSec,durationSec,startFrame:Math.round(startSec*sr),endFrame:Math.round((startSec+durationSec)*sr),sampleRate:sr};
-  }
-  return {hasMask:false,startSec:0,endSec:0,durationSec:0,startFrame:0,endFrame:0,sampleRate:sr};
+  const st=this.options.sendBridge?.getState?.();
+  return __XenTs_waveTransferAndTransportMath.computeSendMaskMetrics(doc?.selection?.start??0,doc?.selection?.end??0,doc?.frames||0,doc?.sampleRate||44100,!!st?.hasMask,Number(st?.maskStartSec)||0,Number(st?.maskSec)||0);
  }
  openSendPopover(){
   if(!this.dialog||!this.sendButton)return;
@@ -189,9 +180,10 @@
   /* SEND-MT-01: one scope for every target — purple Mask (default) or Full Track; the length gates follow the scope */
   const full=this.sendScope==='full',pdoc=this.activeWorkspace==='scratch'?this.projectContext?.doc:this.doc;
   const fullSec=Number(st?.sourceSec)>0?Number(/** @type {import('../ts/wave/editorAndPaint').SendBridgeState} */ (st).sourceSec):(pdoc?.frames?pdoc.frames/(pdoc.sampleRate||44100):0);
-  const hasMask=full?fullSec>0:m.hasMask&&m.durationSec>0,lenSec=full?fullSec:m.durationSec,what=full?'track':'mask';
+  const g=__XenTs_waveTransferAndTransportMath.computeSendScopeGates(full,fullSec,m,Number(st?.maskBars)||0,Number(st?.maxPinkBars)||64,this.activeWorkspace==='scratch');
+  const {hasMask,what,pinkOk,sampleOk,donorOk}=g;
   for(const b of r.scopeBtns)b.setAttribute('aria-pressed',String(b.dataset.xweSendScope===(full?'full':'mask')));
-  r.rangeEl.textContent=full?(fullSec>0?`Full track · ${fmt(fullSec,2)} s`:'No audio loaded'):(hasMask?`Purple mask · ${fmt(m.startSec,2)} s → ${fmt(m.endSec,2)} s (${fmt(m.durationSec,2)} s)`:'No purple mask range selected');
+  r.rangeEl.textContent=g.rangeText;
   if(document.activeElement!==r.nameInput&&st&&typeof st.title==='string'&&r.nameInput.value!==st.title)r.nameInput.value=st.title;
   r.nameInput.disabled=!hasSource;
   if(st?.placeholder)r.nameInput.placeholder=st.placeholder;
@@ -202,19 +194,15 @@
   r.rowRoot.btn.hidden=st?!caps.rootFollow:false;
   r.rowSample.btn.hidden=st?!caps.saveSample:false;
   r.rowStable.btn.disabled=!bridge||!hasSource||!hasMask||busy;
-  /* the Melodic Loop holds at most maxPinkBars bars (64): a longer mask / track cannot become one pink track */
-  const maskBars=Number(st?.maskBars)||0,maxBars=Number(st?.maxPinkBars)||64,pinkBars=maskBars>0&&m.durationSec>0?maskBars*lenSec/(full?m.durationSec:lenSec||1):0,pinkOk=!(pinkBars>maxBars+1e-6);
   r.rowPink.btn.disabled=!bridge||!hasSource||!hasMask||busy||!pinkOk;
-  r.rowPink.meta.textContent=pinkOk?'Melodic Loop · direct audio lane':`Too long for the Melodic Loop (${fmt(pinkBars,1)} bars · max ${maxBars})`;
+  r.rowPink.meta.textContent=g.pinkMeta;
   r.rowRoot.btn.disabled=!bridge||!hasSource||!hasMask||busy;
-  r.rowMt.meta.textContent=full?(this.activeWorkspace==='scratch'?'Room V · new track from the whole Scratchpad':'Room V · new track · whole track, song parts included'):(hasMask?'Room V · new track from the mask':'Select a purple mask — or switch to Full Track');
+  r.rowMt.meta.textContent=g.mtMeta;
   r.rowMt.btn.disabled=!globalThis.__XenMultitrackInbox||(full?!this.doc?.frames:!hasSource||!hasMask);
-  const sampleOk=hasMask&&lenSec<=5;
   r.rowSample.btn.disabled=!bridge||!hasSource||!sampleOk||busy;
-  r.rowSample.meta.textContent=!hasMask?'Select a purple mask (≤ 5.0 s)':sampleOk?'Melodic Loop · Wave Starter · Particles':`${full?'Track':'Mask'} too long (${fmt(lenSec,2)} s · max 5.0 s)`;
-  const donorOk=hasMask&&lenSec>=.025&&lenSec<=8;
+  r.rowSample.meta.textContent=g.sampleMeta;
   r.rowDonor.btn.disabled=!bridge||!hasSource||!donorOk||busy;
-  r.rowDonor.meta.textContent=!hasMask?'Select a purple mask (25 ms – 8.0 s)':lenSec<.025?`${full?'Track':'Mask'} too short (min 25 ms)`:donorOk?'Save timbre reference in Donor Library':`${full?'Track':'Mask'} too long (${fmt(lenSec,2)} s · max 8.0 s)`;
+  r.rowDonor.meta.textContent=g.donorMeta;
   const cBusy=!!st?.carrierBusy,cStatus=st?.carrierStatus||{phase:'idle',progress:0,message:''},cSet=st?.carrierSettings||{voices:4,strictness:.5,noiseDb:-46,minimumMs:90,register:'standard'};
   if(cStatus.phase==='failed'&&cStatus.message&&!this.sendFilterOpen)this.sendFilterOpen=true;
   r.carrierBtn.disabled=!bridge||(!cBusy&&(!hasSource||!hasMask||busy||!!st?.micBusy));
@@ -244,14 +232,13 @@
  playSelection(){if(this.audioNode||this._previewPreparing){this.stopAudio();this.setStatus('Playback stopped.');return}return this.preview('document')}
  playFromSec(sec){if(!this.doc||!this.overlay||!Number.isFinite(sec))return false;if(this.activeWorkspace==='scratch')this.changeWorkspace('project');const sr=this.doc.sampleRate||44100,total=this.doc.frames||0;if(total<=0)return false;const from=clamp(Math.round(sec*sr),0,Math.max(0,total-1));void this.preview('document',{from,to:total});return true}
  /* TAKT-SEEK: restart the running preview at another point; strictly bound to the purple mask when clicking inside it, or play to file end when clicking outside / with no mask */
- seekToSec(sec){const t=this.transport;if(!this.audioNode||!t||!Number.isFinite(sec))return false;const sr=t.sampleRate||this.doc?.sampleRate||44100,total=t.sourceFrames||this.doc?.frames||0;if(total<=0)return false;const from=clamp(Math.round(sec*sr),0,Math.max(0,total-1));const sel=(this.activeWorkspace!=='scratch'&&this.doc?.selection&&this.doc.selection.end>this.doc.selection.start)?this.doc.selection:null;const insideMask=!!(sel&&from>=sel.start&&from<sel.end);const to=insideMask?((t.mode==='chain'&&t.endFrame>=sel.end)?Math.min(total,t.endFrame):Math.min(total,sel.end)):total;void this.preview(t.mode,{from,to});return true}
+ seekToSec(sec){const t=this.transport;if(!this.audioNode||!t||!Number.isFinite(sec))return false;const sel=this.activeWorkspace!=='scratch'?this.doc?.selection:null;const r=__XenTs_waveTransferAndTransportMath.computeSeekTargetRange(sec,t.sampleRate||this.doc?.sampleRate||44100,t.sourceFrames||this.doc?.frames||0,sel?.start??0,sel?.end??0,!!(sel&&sel.end>sel.start),t.mode,t.endFrame);if(!r)return false;void this.preview(t.mode,{from:r.start,to:r.end});return true}
  /** Seamlessly hot-swaps running document playback at the current playhead when a spectral render finishes or A/B toggles. */
  refreshPlayingSpectralPreview(){
   const t=this.transport;
   if(!this.audioNode||!t||t.mode!=='document'||!this.audioContext)return false;
-  const elapsed=Math.max(0,this.audioContext.currentTime-t.startAudioTime);
-  const curFrame=clamp(Math.round(t.startFrame+elapsed*t.sampleRate),t.startFrame,Math.max(t.startFrame,t.endFrame-1));
-  if(curFrame>=t.endFrame-Math.round(t.sampleRate*.03))return false;
+  const curFrame=__XenTs_waveTransferAndTransportMath.computeSpectralHotSwapFrame(this.audioContext.currentTime,t.startAudioTime,t.startFrame,t.endFrame,t.sampleRate);
+  if(curFrame==null)return false;
   void this.preview('document',{from:curFrame,to:t.endFrame,silentStatus:true});
   return true;
  }
@@ -436,18 +423,14 @@
    if(this.roundTripLabel){this.roundTripLabel.textContent=linked?(globalThis.__XenMultitrackRoundTrip.status().label||'\u2702 Multitrack Clip'):'';this.roundTripLabel.hidden=!linked}}}
  workStateSignature(){
   if(!this.doc)return '';
-  const mg=root.__XenMaterialGraph;
-  const tailMode=this.tailSelect?.value||'extend';
+  const mg=root.__XenMaterialGraph,tailMode=this.tailSelect?.value||'extend';
   const fxSig=mg?.computeFxChainSignature?mg.computeFxChainSignature(this.nodes||[],!!this.bypass,tailMode):String(this.nodes?.length||0);
-  const spSig=this.paint?.dirty?`${this.paint.session?.id||0}:${this.paint.session?.version||0}:${this.paint.session?.layers?.length||0}:${this.paint.bypassPreview?1:0}`:'clean';
-  return `${this.doc.id}|${this.doc.revision}|${spSig}|${fxSig}`;
+  const s=this.paint?.session;
+  return __XenTs_waveTransferAndTransportMath.computeWorkStateSignature(this.doc.id,this.doc.revision,fxSig,!!this.paint?.dirty,s?.id||0,s?.version||0,s?.layers?.length||0,!!this.paint?.bypassPreview);
  }
  hasUnsavedWork(){
   if(!this.doc)return false;
-  const dirty=!!(this.paint?.dirty||(this.nodes&&this.nodes.length)||(this.doc.history?.past?.length&&this.cleanRevision!==this.doc.revision));
-  if(!dirty)return false;
-  if(this._lastSentWorkSig&&this._lastSentWorkSig===this.workStateSignature())return false;
-  return true;
+  return __XenTs_waveTransferAndTransportMath.computeHasUnsavedWork(!!this.paint?.dirty,this.nodes?.length||0,this.doc.history?.past?.length||0,this.cleanRevision,this.doc.revision,this._lastSentWorkSig||'',this._lastSentWorkSig?this.workStateSignature():'');
  }
   async applyAndReturnToMultitrack(){const flow=globalThis.__XenMultitrackRoundTrip;
    if(!flow?.bound(this)){this.setStatus('This Wave document is not linked to a Multitrack clip.');return}
@@ -511,13 +494,8 @@
    srcChannels=out.channels;
    includedFx=out.hasActiveFx;
   }
-  const sr=doc.sampleRate||44100,avail=srcChannels[0]?.length||doc.frames,cEnd=Math.min(end,avail),frames=Math.max(1,cEnd-start),fade=Math.min(Math.round(sr*.003),frames>>2);
-  const sliced=srcChannels.map(ch=>{
-   const out=ch.slice(start,cEnd);
-   if(start>0)for(let i=0;i<fade;i++)out[i]*=(i+.5)/fade;
-   if(cEnd<avail)for(let i=0;i<fade;i++)out[frames-1-i]*=(i+.5)/fade;
-   return out;
-  });
+  const sr=doc.sampleRate||44100;
+  const {channels:sliced,frames}=__XenTs_waveTransferAndTransportMath.sliceChannelsWithEdgeFades(srcChannels,start,end,sr);
   const baseTitle=String(this.options.sendBridge?.getTitle?.()||'').trim()||this.source?.label||'Wave Editor';
   const name=`${baseTitle} · Mask`;
   this.setStatus('Sending purple mask selection to Multitrack…');
@@ -560,18 +538,10 @@
   const scope=this.exportScopeSelect?.value||viewPrefs.exportScope||'full';
   const isFlac=format==='flac16'||format==='flac24';
   const doc=this.doc,sr=doc.sampleRate||48000;
-  let exportRange={start:0,end:doc.frames};
-  if(scope==='crop'){
-   const sel=doc.selection;
-   if(!sel||sel.end<=sel.start){
-    const msg='Crop export requires an active purple selection — select a range or switch to Full.';
-    this.setStatus(msg);this.paint?.notice?.(msg,3400);
-    return false;
-   }
-   exportRange={start:clamp(Math.round(sel.start),0,doc.frames-1),end:clamp(Math.round(sel.end),1,doc.frames)};
-   if(exportRange.end<=exportRange.start){this.setStatus('Selected crop range is empty.');return false}
-  }
-  const baseName=(this.activeWorkspace==='scratch'?'XenSonar_Scratchpad':(this.source?.label||'XenSonar')).replace(/[^\p{L}\p{N}_.-]/gu,'_');
+  const cropRes=__XenTs_waveTransferAndTransportMath.computeExportCropRange(scope,doc.frames,doc.selection?.start??0,doc.selection?.end??0);
+  if(!cropRes.ok){this.setStatus(cropRes.notice);if(scope==='crop')this.paint?.notice?.(cropRes.notice,3400);return false}
+  const exportRange=cropRes.range;
+  const baseName=__XenTs_waveTransferAndTransportMath.sanitizeExportBaseName(this.activeWorkspace,this.source?.label);
   const scopeTag=scope==='crop'?'_crop':'';
   const unbakedNote=(this.nodes.length||this.paint?.dirty)?' Unbaked FX/spectral edits were not included: use Apply / Bake first.':'';
   try{
@@ -611,25 +581,15 @@
     at another sample rate and decoded at the project rate). One undoable edit; unselected audio stays bit-identical, the seams are blended over 5 ms. */
  async pitchTime(){if(!this.doc?.frames)return;if(this.warnUnappliedFx('Pitch / Time'))return;if(!await this.commitPendingSpectral('Pitch / Time'))return;const engine=root.__XenOfflinePCM,doc=this.doc,sr=doc.sampleRate;
   const p=parseInterval(this.pitchInput?.value,'pitch'),s=parseInterval(this.timeInput?.value,'time');
-  if(!Number.isFinite(p)||!Number.isFinite(s)){this.setNotice('Pitch: a ratio (3/2, 7:4) or cents (50, -1200). Length: a factor (2, 0.5) or a ratio (3/2).');return}
-  if(Math.abs(p-1)<1e-6&&Math.abs(s-1)<1e-6){this.setNotice('Pitch 0 cents and length × 1: nothing to do.');return}
   const useXS=(this.pitchEngine?.value||'xs')==='xs'&&!!root.__XenStretchAsync;
-  if(useXS){if(s<.125||s>8||p<.25||p>4){this.setNotice('Out of range (XS Hybrid): length between ⅛ and 8, pitch between ¼ and 4.');return}}
-  else if(s<.25||s>4||p<.25||p>4||p*s<.25||p*s>4){this.setNotice('Out of range: pitch and length each between ¼ and 4, and pitch × length between ¼ and 4 (two octaves of granular shift).');return}
-  if(!useXS&&!engine?.render){this.setNotice('The pitch engine is not available in this build.');return}
-  const {range,whole}=this.measureRange(),a=range.start,b=range.end,L=b-a;if(L<Math.round(.05*sr)){this.setNotice('Select at least 50 ms for Pitch / Time.');return}
-  const picked=this.channel==='all'||doc.channels.length<2?doc.channels.map((_,i)=>i):[this.channel==='R'?1:0];
-  if(Math.abs(s-1)>=1e-6&&picked.length!==doc.channels.length){this.setNotice('A new length applies to both channels: choose L+R first.');return}
-  const PAD=Math.round(.3*sr),total=L+2*PAD,most=Math.max(total,Math.round(total*s));
-  /* XS Hybrid keeps per channel the input, one band, the rest and the output (at length × pitch before the resampler) in memory */
-  if(useXS){const per=total*(3+Math.max(1,s*p)+Math.max(1,s));if(per*picked.length>2.4e8){const sec=Math.floor(2.4e8/picked.length/(3+Math.max(1,s*p)+Math.max(1,s))/sr-.6);this.setNotice('XS Hybrid takes up to about '+sec+' s of '+(picked.length>1?'stereo':'one channel')+' at these factors in one pass: select a shorter range.');return}}
-  else if(2*(2*most*picked.length*4)+1048576>48*1024*1024){const sec=Math.floor(47e6/(16*picked.length)/sr/Math.max(1,s)-.6);this.setNotice('Pitch / Time takes up to about '+sec+' s of '+(picked.length>1?'stereo':'one channel')+' at this length factor in one pass: select a shorter range.');return}
+  const {range,whole}=this.measureRange(),a=range.start,b=range.end,L=b-a;
+  const wtt=__XenTs_waveTransferAndTransportMath;
+  const check=wtt.validatePitchTimeRequest(p,s,useXS,!!engine?.render,L,sr,doc.channels.length,this.channel);
+  if(!check.ok){this.setNotice(check.notice);return}
+  const {padFrames:PAD,picked}=check;
   const button=this.pitchButton;if(button)button.disabled=true;this.setNotice('Rendering pitch / time …');
   try{
-   /* The engine renders cyclically and guards transients, so the piece gets a margin of 0.3 s on both sides that falls away afterwards: the real neighbouring audio, at the ends of
-      the file the audio mirrored (a silent margin would look like a hard attack and switch the phase alignment off), fading out over its outer 0.12 s towards the cyclic seam. */
-   const N=doc.frames,taper=Math.round(.12*sr),mirror=i=>{if(N<2)return 0;const period=2*(N-1);i%=period;if(i<0)i+=period;return i<N?i:period-i};
-   let data=picked.map(c=>{const x=doc.channels[c],o=new Float32Array(total);o.set(x.subarray(a,b),PAD);for(let d=1;d<=PAD;d++){const w=d>PAD-taper?.5+.5*Math.cos(Math.PI*(d-(PAD-taper))/taper):1;o[PAD-d]=x[mirror(a-d)]*w;o[PAD+L-1+d]=x[mirror(b-1+d)]*w}return o});
+   let data=wtt.buildMirroredPaddingChannels(doc.channels,picked,a,b,PAD,sr);
    const resample=async chs=>{const want=Math.max(1,Math.round(chs[0].length*s)),fake=Math.round(sr/s),Offline=root.OfflineAudioContext||root.webkitOfflineAudioContext;
     const bytes=core().encodeWav({channels:chs,sampleRate:fake,frames:chs[0].length},{format:'float32'}),buf=await new Offline(chs.length,1,sr).decodeAudioData(bytes);
     return chs.map((_,i)=>{const d=buf.getChannelData(Math.min(i,buf.numberOfChannels-1)),o=new Float32Array(want);o.set(d.subarray(0,Math.min(want,d.length)));return o})};
@@ -643,15 +603,10 @@
     try{data=r.channels.map(c=>c.slice())}finally{r.release?.()}}
    if(!useXS&&s<1-1e-6)data=await resample(data);
    if(this.doc!==doc)throw Error('the audio changed while rendering; nothing was applied');
-   const newLen=Math.max(1,Math.round(L*s)),off=Math.round(PAD*s),F=Math.min(Math.round(.005*sr),newLen>>2,L>>2);
-   const channels=doc.channels.map((orig,c)=>{const k=picked.indexOf(c);if(k<0)return orig;const chData=data[k],chOff=Math.min(Math.max(0,off),Math.max(0,chData.length-newLen)),part=chData.subarray(chOff,Math.min(chData.length,chOff+newLen));const out=new Float32Array(doc.frames-L+newLen);out.set(orig.subarray(0,a));out.set(part,a);if(part.length<newLen){const hold=part.length?part[part.length-1]:0;out.fill(hold,a+part.length,a+newLen)}out.set(orig.subarray(b),a+newLen);
-    if(a>0)for(let i=0;i<F;i++){const u=.5-.5*Math.cos(Math.PI*(i+.5)/F);out[a+i]=orig[a+i]*(1-u)+out[a+i]*u}
-    if(b<doc.frames)for(let i=0;i<F;i++){const u=.5-.5*Math.cos(Math.PI*(i+.5)/F),at=a+newLen-F+i;out[at]=out[at]*(1-u)+orig[b-F+i]*u}
-    return out});
+   const {channels,newLen}=wtt.spliceResampledChannels(doc.channels,data,picked,a,b,PAD,s,sr);
    const edited=core().commitRender(doc,{documentId:doc.id,revision:doc.revision,channels,sampleRate:sr,selection:{start:a,end:a+newLen}},{label:'pitch / time'});
-   const cents=1200*Math.log2(p),what=(Math.abs(p-1)>=1e-6?'pitch '+(cents>=0?'+':'')+fmt(cents,1)+' cents (× '+fmt(p,4)+')':'')+(Math.abs(p-1)>=1e-6&&Math.abs(s-1)>=1e-6?', ':'')+(Math.abs(s-1)>=1e-6?'length × '+fmt(s,4)+' ('+fmt(L/sr,2)+' → '+fmt(newLen/sr,2)+' s, pitch kept)':'');
-   const how=useXS?' — XS-2 Hybrid'+xsBackend+(useFormant&&Math.abs(p-1)>=1e-6?', formant locked':'')+(attacks>0?', '+attacks+' attack'+(attacks===1?'':'s')+' kept':''):' — Granular';
-   await this.publish(edited,'Pitch / Time: '+what+how);this.setNotice((whole?'Whole file: ':'Selection: ')+what+how+'. Undo brings the original back.')}
+   const sum=wtt.formatPitchTimeSummary(p,s,L,newLen,sr,useXS,xsBackend,useFormant,attacks,whole);
+   await this.publish(edited,sum.status);this.setNotice(sum.notice)}
   catch(error){this.setNotice('Pitch / Time failed, nothing was changed: '+(error?.message||error))}
   finally{if(button)button.disabled=false}}
  /* a short visible line under the Pitch / Time controls (the editor status itself is for screen readers) */
@@ -778,26 +733,12 @@
   }
   if(this.paint?.dirty){show('Apply or clear pending spectral edits first.');return}
   const {start:a,end:b}=doc.selection,sr=doc.sampleRate,original=doc.original;
-  if(b<=a){show('Select audio to repair.');return}
   const settings=/** @type {any} */ (Object.fromEntries(Object.entries(ui.sliders).map(([k,v])=>[k,Number(v.value)/100])));
-  const gapsOnly=settings.gaps&&!settings.clarity&&!settings.attack&&!settings.tone&&!settings.tails;
-  const linked=!gapsOnly&&ui.source.value!=='none';
-  const manual=linked&&ui.source.value==='offset',auto=linked&&ui.source.value==='auto';
-  const base=manual?Math.round(Number(ui.offset.value)*sr):a;
-  if(linked&&(!original?.channels?.length||original.sampleRate!==sr)){
-   show('No matching original sample rate. Choose Standalone.');return;
-  }
-  if(linked&&!auto&&!manual&&original.channels[0].length!==doc.frames){
-   show('Duration changed. Choose Find passage, set the original start or choose Standalone.');return;
-  }
-  if(linked&&!auto&&(base<0||!Number.isFinite(base)||manual&&!ui.offset.value||base+b-a>original.channels[0].length)){
-   show('The selected passage does not fit at this position in the original.');return;
-  }
+  const wtt=__XenTs_waveTransferAndTransportMath;
+  const check=wtt.validateDetailRepairRequest(a,b,doc.frames,sr,doc.channels.length,this.channel,ui.source.value,String(ui.offset.value||''),original?.channels?.length||0,original?.sampleRate||0,original?.channels?.[0]?.length||0,settings);
+  if(!check.ok){show(check.notice);return}
+  const {linked,auto,base,picked}=check;
   settings.auto=auto;
-  if(!settings.clarity&&!settings.attack&&!settings.gaps&&(!linked||!settings.tone&&!settings.tails)){
-   show('Raise an active repair control first.');return;
-  }
-  const picked=this.channel==='all'||doc.channels.length===1?doc.channels.map((_,i)=>i):[this.channel==='R'?1:0];
   const key=JSON.stringify([doc.id,doc.revision,doc.audioStateId,a,b,picked,linked,base,settings]);
   this.stopAudio({keepContext:true});this.options.stopSourcePreview?.();
   const token=this.detailToken,controller=this.detailJob=new AbortController();
@@ -814,9 +755,7 @@
    if(this.doc!==doc||this.paint?.dirty||doc.selection.start!==a||doc.selection.end!==b){show('Edit changed. Run repair again.');return}
    this.detailCache={key,result};
    const {match,levelDb,deltaDb,gaps}=result.stats;
-   const location=match?'Original '+(match.start/sr).toFixed(3)+'–'+(match.end/sr).toFixed(3)+' s · similarity '+Math.round(match.confidence*100)+'%':
-    linked?'Original at '+(base/sr).toFixed(3)+' s':'Standalone';
-   const summary=location+' · '+gaps+' gaps bridged · '+(deltaDb==null?'no difference':'Δ RMS '+deltaDb.toFixed(1)+' dB relative to edit');
+   const summary=wtt.formatDetailRepairSummary(match,linked,base,sr,gaps,deltaDb);
    if(mode==='apply'){
     const channels=doc.channels.slice();
     picked.forEach((c,j)=>{channels[c]=channels[c].slice();channels[c].set(result.channels[j],a)});
@@ -830,9 +769,8 @@
    let comparison=mode==='play'?before:null;
    const matched=comparison&&ui.match.checked;
    if(matched){
-    const scale=Math.pow(10,-Math.abs(levelDb)/20);
-    const attenuate=chs=>chs.map(ch=>ch.map(v=>v*scale));
-    if(levelDb>0)audio=attenuate(audio);else comparison=attenuate(comparison);
+    const adj=wtt.attenuateChannelsForMatch(audio,comparison,levelDb);
+    audio=/** @type {any} */ (adj.audio);comparison=/** @type {any} */ (adj.comparison);
    }
    const node=await this.paint.playPreviewBuffer(audio,sr,n=>{if(n===this.detailNode)this.stopDetailRepair()},comparison);
    if(token!==this.detailToken){if(node)this.paint.softStopPreviewNode(node);return}

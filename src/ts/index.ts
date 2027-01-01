@@ -74,4 +74,7 @@ export * as drumBodyCompiler from './live/drumBodyCompiler';
 export * as rhythmStepPlanner from './live/rhythmStepPlanner';
 export * as waveStarterAttackMath from './live/waveStarterAttackMath';
 export * as quickAccessAndNudgeMath from './live/quickAccessAndNudgeMath';
+export * as djMixStageMath from './live/djMixStageMath';
+export * as djMixDeckAndCrateMath from './live/djMixDeckAndCrateMath';
+export * as psyBassAndForgePatternMath from './live/psyBassAndForgePatternMath';
 export * as multitrackContracts from './multitrack/multitrackContracts';

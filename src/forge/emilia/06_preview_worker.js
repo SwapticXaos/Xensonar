@@ -3,7 +3,7 @@
 function createEmiliaPreviewWorker(/** @type {Record<string, any>} */ {kernelFactory,renderPCM,recipeTrim,audibleHz,engine,createWorker}){
  let active=null,url=null,disposed=false;
  const abort=()=>new DOMException('Emilia preview superseded','AbortError');
- function source(){return `
+ function source(){return /* @xen-minify-worklet */ `
  const __XenNodalDSP=(${kernelFactory.toString()})();
  const ENGINE=${JSON.stringify(engine)},clamp=(v,a,b)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a)),trimCache=new Map();
  const normalized=input=>input;let currentPlan;
@@ -43,7 +43,7 @@ function createEmiliaCarrierWorker({kernelFactory,supportSource,paintedTracks,au
  function getScript(){
   if(cachedScript)return cachedScript;
   const support=typeof supportSource==='function'?supportSource():String(supportSource||'');
-  cachedScript=`
+  cachedScript=/* @xen-minify-worklet */ `
 ${support}
 const __XenNodalDSP=(${kernelFactory.toString()})();
 const ENGINE=${JSON.stringify(engine)},clamp=(v,a,b)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a)),trimCache=new Map();

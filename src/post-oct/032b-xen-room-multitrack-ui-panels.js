@@ -3,6 +3,7 @@
  *
  * Part 2 of js-020b-xen-room-multitrack (loaded between 032-xen-room-multitrack-dsp.js and 032-xen-room-multitrack.js).
  */
+const _me=__XenTs_multitrackEditMath;
 const XMT_TOOLTIPS=Object.freeze({
  Tempo:'Project tempo in BPM (20–400). Clips in tempo-fit or source-tempo mode follow it by playback rate only.',
  Length:'Clip length in beats. Longer than the material: the material loops.',
@@ -171,10 +172,10 @@ function XmtTrackFxBar({project,projectRef,selT,updTrack,commit,autoLane,setAuto
  if(!selT)return null;
  const f=fxOf(selT),sh=fxShape(f),set=patch=>updTrack(selT.id,{fx:sanitizeFx({...f,...patch})});
  const sl=(label,title,value,min,max,stepv,on,show)=>u.jsxs('label',{title,children:[label,u.jsx('input',{type:'range',min,max,step:stepv,value,'aria-label':label+' of '+selT.name,style:{width:86},onChange:e=>on(num(e.target.value,value))}),u.jsx('span',{className:'muted',style:{minWidth:46},children:show})]});
- const lcV=f.lowCut>0?Math.log(f.lowCut/20)/Math.log(100):0,hcV=Math.log(f.highCut/200)/Math.log(100);
+ const {lowCutPos:lcV,highCutPos:hcV}=_me.computeTrackFxFilterSliderPos(f.lowCut,f.highCut);
  return u.jsxs('div',{className:'bar row','data-xmt-fx':selT.id,children:[u.jsx('strong',{title:'Effects of the selected track, after its volume, pan and EQ. Playback and mixdown use the same chain.',children:'FX · '+selT.name}),
-  sl('Low cut','Removes everything below this frequency (off at the left end).',lcV,0,1,.005,v=>set({lowCut:v<=.004?0:Math.round(20*Math.pow(100,v))}),f.lowCut>0?f.lowCut+' Hz':'off'),
-  sl('High cut','Removes everything above this frequency (off at the right end).',hcV,0,1,.005,v=>set({highCut:v>=.996?20000:Math.round(200*Math.pow(100,v))}),f.highCut<20000?(f.highCut>=1000?(f.highCut/1000).toFixed(1)+' kHz':f.highCut+' Hz'):'off'),
+  sl('Low cut','Removes everything below this frequency (off at the left end).',lcV,0,1,.005,v=>set({lowCut:_me.fxSliderToLowCutHz(v)}),f.lowCut>0?f.lowCut+' Hz':'off'),
+  sl('High cut','Removes everything above this frequency (off at the right end).',hcV,0,1,.005,v=>set({highCut:_me.fxSliderToHighCutHz(v)}),f.highCut<20000?(f.highCut>=1000?(f.highCut/1000).toFixed(1)+' kHz':f.highCut+' Hz'):'off'),
   sl('Drive','Soft saturation. More drive is denser and a little louder.',f.drive,0,1,.01,v=>set({drive:v}),f.drive>0?Math.round(f.drive*100)+'%':'off'),
   xmtNumIn('Echo beats',f.echoBeats,0,16,.125,v=>set({echoBeats:Math.max(0,v)}),60),
   sl('Feedback','How long the echo repeats.',f.echoFb,0,.92,.01,v=>set({echoFb:v}),Math.round(f.echoFb*100)+'%'),
