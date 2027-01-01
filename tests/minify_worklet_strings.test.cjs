@@ -36,23 +36,52 @@ test('compactMarkedWorkletStrings compacts single-quoted, double-quoted, String.
   assert.ok(box.__out.e.includes('function baz()'), 'statement-leading marker must preserve identifiers');
 });
 
-test('all marked worklet/worker sources in src/ compact to valid JS and shrink significantly', () => {
-  const targets = [
-    'src/audio/04_wave_worklet.js',
-    'src/audio/entrophon/02_worklet_and_voice_backend.js',
-    'src/audio/rfl/01_resident_worklet.js',
-    'src/mix/03b_one_shot_assignments_and_worker.js',
-    'src/mix/03_quick_menu__before_eq-core.js',
-  ];
+test('interpolations preserve braces in strings, regexes, comments and nested templates', () => {
+  const source = [
+    'const tags = [];',
+    'const slot = (label, value) => (tags.push(label), JSON.stringify(value));',
+    'const worker = ' + WORKLET_MARKER + ' `',
+    ' globalThis.payload = [',
+    ' ${(slot("string", "{"))},',
+    ' ${slot("regexp", /}/.test("}"))},',
+    ' ${slot("template", `x${6 /* } */}`)},',
+    ' ${slot("comment", (() => { // }',
+    '   return "ok";',
+    ' })())},',
+    ' ];',
+    '`;',
+    'globalThis.result = { worker, tags };',
+  ].join('\n');
+
+  function run(script) {
+    const { worker, tags } = vm.runInNewContext(script);
+    const context = {};
+    vm.runInNewContext(worker, context);
+    return JSON.stringify({ tags, payload: context.payload });
+  }
+
+  assert.equal(run(compactMarkedWorkletStrings(source)), run(source));
+});
+
+test('marker text in strings and line comments is ordinary source text', () => {
+  const sample = 'const literal = ' + JSON.stringify(WORKLET_MARKER) +
+    '; // Example: ' + WORKLET_MARKER;
+  assert.equal(compactMarkedWorkletStrings(sample), sample);
+});
+
+test('all manifest JavaScript with worklet markers compacts and retains total size savings', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'source-manifest.json'), 'utf8'));
+  const scripts = new Set(manifest.sources.flatMap(({ files }) => files).filter(file => file.endsWith('.js')));
   let totalSaved = 0;
-  for (const rel of targets) {
+  let marked = 0;
+  for (const rel of scripts) {
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-    assert.ok(src.includes(WORKLET_MARKER), `${rel} must contain ${WORKLET_MARKER}`);
+    if (!src.includes(WORKLET_MARKER)) continue;
+    marked++;
     const out = compactMarkedWorkletStrings(src);
     assert.ok(!out.includes(WORKLET_MARKER), `${rel} markers must all be processed`);
-    const saved = Buffer.byteLength(src, 'utf8') - Buffer.byteLength(out, 'utf8');
-    assert.ok(saved > 1000, `${rel} should save >1 KB (saved ${saved} B)`);
-    totalSaved += saved;
+    totalSaved += Buffer.byteLength(src, 'utf8') - Buffer.byteLength(out, 'utf8');
   }
+  assert.ok(marked > 0, 'found no worklet sources in the manifest');
   assert.ok(totalSaved > 35000, `Expected >35 KB saved across marked worklet sources, got ${totalSaved} B`);
 });

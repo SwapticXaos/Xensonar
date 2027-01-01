@@ -12,169 +12,108 @@ let esbuild=null;
 try{esbuild=require('./slim/node_modules/esbuild')}catch{try{esbuild=require('esbuild')}catch{}}
 const WORKLET_MARKER = '/* @xen-minify-worklet */';
 
-function unescapeJsStringLiteral(raw, quote) {
- let out = '';
- for (let i = 0; i < raw.length; i++) {
-  const ch = raw[i];
-  if (ch !== '\\') {
-   out += ch;
-   continue;
-  }
-  if (i + 1 >= raw.length) throw new Error('unterminated escape in worklet string');
-  const next = raw[++i];
-  if (next === 'n') out += '\n';
-  else if (next === 'r') out += '\r';
-  else if (next === 't') out += '\t';
-  else if (next === 'b') out += '\b';
-  else if (next === 'f') out += '\f';
-  else if (next === 'v') out += '\v';
-  else if (next === '0') out += '\0';
-  else if (next === '\n') { /* line continuation */ }
-  else if (next === '\r') { if (raw[i + 1] === '\n') i++; }
-  else if (next === 'x') {
-   const hex = raw.slice(i + 1, i + 3);
-   if (!/^[0-9a-fA-F]{2}$/.test(hex)) throw new Error('invalid hex escape in worklet string');
-   out += String.fromCharCode(parseInt(hex, 16));
-   i += 2;
-  } else if (next === 'u') {
-   if (raw[i + 1] === '{') {
-    const close = raw.indexOf('}', i + 2);
-    if (close < 0) throw new Error('unterminated unicode escape in worklet string');
-    const cp = parseInt(raw.slice(i + 2, close), 16);
-    out += String.fromCodePoint(cp);
-    i = close;
-   } else {
-    const hex = raw.slice(i + 1, i + 5);
-    if (!/^[0-9a-fA-F]{4}$/.test(hex)) throw new Error('invalid unicode escape in worklet string');
-    out += String.fromCharCode(parseInt(hex, 16));
-    i += 4;
-   }
-  } else if (next === '\\' || next === quote || next === '\'' || next === '"' || next === '`' || next === '$') {
-   out += next;
-  } else {
-   out += next;
-  }
+function loadBuildDependency(name) {
+ try {
+  return require('./slim/node_modules/' + name);
+ } catch (error) {
+  if (error.code !== 'MODULE_NOT_FOUND') throw error;
+  return require(name);
  }
- return out;
 }
 
-function scanQuotedLiteral(code, startIdx) {
- const quote = code[startIdx];
- for (let i = startIdx + 1; i < code.length; i++) {
-  const ch = code[i];
-  if (ch === '\\') { i++; continue; }
-  if (ch === quote) return { endIdx: i + 1, raw: code.slice(startIdx + 1, i) };
- }
- throw new Error('unterminated quoted worklet string');
+function compactWorklet(source, api) {
+ return api.transformSync(source, {
+  loader: 'js', charset: 'utf8', legalComments: 'none', target: 'es2022',
+  minifyWhitespace: true, minifySyntax: true, minifyIdentifiers: false,
+ }).code.trim();
 }
 
-function scanTemplateLiteral(code, startIdx, isRaw) {
- const segments = [];
- const exprs = [];
- let segStart = startIdx + 1;
- for (let i = startIdx + 1; i < code.length; i++) {
-  const ch = code[i];
-  if (ch === '\\') { i++; continue; }
-  if (ch === '`') {
-   segments.push(code.slice(segStart, i));
-   return { endIdx: i + 1, segments, exprs, isRaw };
-  }
-  if (ch === '$' && code[i + 1] === '{') {
-   segments.push(code.slice(segStart, i));
-   let depth = 1;
-   let j = i + 2;
-   while (j < code.length && depth > 0) {
-    const c = code[j];
-    if (c === '\\') { j += 2; continue; }
-    if (c === '{') depth++;
-    else if (c === '}') depth--;
-    j++;
-   }
-   if (depth !== 0) throw new Error('unterminated template interpolation in worklet string');
-   exprs.push(code.slice(i + 2, j - 1));
-   segStart = j;
-   i = j - 1;
-  }
+function compactTemplate(template, raw, code, api) {
+ const segments = template.quasis.map(({ value }) => raw ? value.raw : value.cooked);
+ if (segments.some((segment) => segment === null)) throw new Error('invalid escape in worklet template');
+ if (!template.expressions.length) return JSON.stringify(compactWorklet(segments[0], api));
+
+ // Keep each host expression opaque while esbuild processes the worker source.
+ const prefix = '__XEN_WK_TPL_SLOT_';
+ if (segments.some((segment) => segment.includes(prefix))) {
+  throw new Error('placeholder collision in worklet template');
  }
- throw new Error('unterminated template worklet string');
+ const expressions = template.expressions.map((_, i) => {
+  // Acorn excludes outer parentheses from expression ranges. Use the actual gap
+  // between the quasis to preserve comments, parentheses, and line breaks.
+  const from = template.quasis[i].end + 2;
+  const to = template.quasis[i + 1].start - 1;
+  return code.slice(from, to);
+ });
+ const joined = segments.map((segment, i) => segment + (i < expressions.length ? prefix + i + '__' : '')).join('');
+ const compacted = compactWorklet(joined, api).replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+ let nextExpression = 0;
+ const restored = compacted.replace(/__XEN_WK_TPL_SLOT_(\d+)__/g, (token, index) => {
+  const i = Number(index);
+  if (i !== nextExpression || i >= expressions.length) {
+   throw new Error('worklet template interpolation is duplicated or out of order: ' + token);
+  }
+  nextExpression++;
+  return '${' + expressions[i] + '}';
+ });
+ if (nextExpression !== expressions.length) throw new Error('worklet template interpolation lost during compaction');
+ return '`' + restored + '`';
 }
 
-function compactMarkedWorkletStrings(code, esbuildApi) {
+function compactMarkedWorkletStrings(code, esbuildApi, sourceType = 'script') {
  if (!code.includes(WORKLET_MARKER)) return code;
  const api = esbuildApi || esbuild;
+ const acorn = loadBuildDependency('acorn');
+ const walk = loadBuildDependency('acorn-walk');
+ const comments = [];
+ const ast = acorn.parse(code, {
+  ecmaVersion: 'latest', sourceType, allowReturnOutsideFunction: true,
+  onComment(block, _text, start, end) {
+   if (block && code.slice(start, end) === WORKLET_MARKER) comments.push({ start, end });
+  },
+ });
+ if (!comments.length) return code;
+
+ const markers = comments.map(({ start, end }) => {
+  const after = code.slice(end);
+  // A marker may also precede a declaration or a simple assignment.
+  const assignment = /^\s*(?:(?:const|let|var)\s+)?[$\w]+\s*=\s*/.exec(after);
+  const position = end + (assignment?.[0].length ?? /^\s*/.exec(after)[0].length);
+  return { start, end, position };
+ });
+ const wanted = new Set(markers.map(({ position }) => position));
+ const literals = new Map();
+ walk.simple(ast, {
+  Literal(node) {
+   if (wanted.has(node.start) && typeof node.value === 'string') literals.set(node.start, node);
+  },
+  TemplateLiteral(node) {
+   if (wanted.has(node.start)) literals.set(node.start, node);
+  },
+  TaggedTemplateExpression(node) {
+   literals.delete(node.quasi.start);
+   if (!wanted.has(node.start)) return;
+   const { tag } = node;
+   if (tag.type === 'MemberExpression' && !tag.computed &&
+       tag.object.type === 'Identifier' && tag.object.name === 'String' &&
+       tag.property.type === 'Identifier' && tag.property.name === 'raw') {
+    literals.set(node.start, node);
+   }
+  },
+ });
+
  const parts = [];
  let cursor = 0;
- let idx;
- while ((idx = code.indexOf(WORKLET_MARKER, cursor)) !== -1) {
-  parts.push(code.slice(cursor, idx));
-  let pos = idx + WORKLET_MARKER.length;
-  while (pos < code.length && /\s/.test(code[pos])) pos++;
-  if (
-    code[pos] !== '\'' &&
-    code[pos] !== '"' &&
-    code[pos] !== '`' &&
-    !(code.startsWith('String.raw', pos) && code[pos + 10] === '`')
-  ) {
-    const lhsMatch = /^(?:(?:const|let|var)\s+)?[A-Za-z_$][\w$]*\s*=\s*/.exec(code.slice(pos));
-    if (lhsMatch) {
-      parts.push(lhsMatch[0]);
-      pos += lhsMatch[0].length;
-    }
-  }
-  let isStringRaw = false;
-  if (code.startsWith('String.raw', pos) && code[pos + 10] === '`') {
-   isStringRaw = true;
-   pos += 10;
-  }
-  const ch = code[pos];
-  if (ch === '\'' || ch === '"') {
-   const lit = scanQuotedLiteral(code, pos);
-   const src = unescapeJsStringLiteral(lit.raw, ch);
-   const min = api.transformSync(src, {
-    loader: 'js', charset: 'utf8', legalComments: 'none', target: 'es2022',
-    minifyWhitespace: true, minifySyntax: true, minifyIdentifiers: false,
-   }).code.trim();
-   parts.push(JSON.stringify(min));
-   cursor = lit.endIdx;
-  } else if (ch === '`') {
-   const tpl = scanTemplateLiteral(code, pos, isStringRaw);
-   if (tpl.exprs.length === 0) {
-    const src = isStringRaw ? tpl.segments[0] : unescapeJsStringLiteral(tpl.segments[0], '`');
-    const min = api.transformSync(src, {
-     loader: 'js', charset: 'utf8', legalComments: 'none', target: 'es2022',
-     minifyWhitespace: true, minifySyntax: true, minifyIdentifiers: false,
-    }).code.trim();
-    parts.push(JSON.stringify(min));
-   } else {
-    const tokens = tpl.exprs.map((_, k) => `__XEN_WK_TPL_SLOT_${k}__`);
-    let assembled = '';
-    for (let k = 0; k < tpl.segments.length; k++) {
-     const seg = isStringRaw ? tpl.segments[k] : unescapeJsStringLiteral(tpl.segments[k], '`');
-     for (const tok of tokens) {
-      if (seg.includes(tok)) throw new Error('placeholder collision in worklet template: ' + tok);
-     }
-     assembled += seg;
-     if (k < tokens.length) assembled += tokens[k];
-    }
-    const min = api.transformSync(assembled, {
-     loader: 'js', charset: 'utf8', legalComments: 'none', target: 'es2022',
-     minifyWhitespace: true, minifySyntax: true, minifyIdentifiers: false,
-    }).code.trim();
-    let escaped = min.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
-    for (let k = 0; k < tokens.length; k++) {
-     const tok = tokens[k];
-     const first = escaped.indexOf(tok);
-     if (first < 0 || escaped.indexOf(tok, first + tok.length) >= 0) {
-      throw new Error('worklet template interpolation mismatch for ' + tok);
-     }
-     escaped = escaped.slice(0, first) + '${' + tpl.exprs[k] + '}' + escaped.slice(first + tok.length);
-    }
-    parts.push('`' + escaped + '`');
-   }
-   cursor = tpl.endIdx;
-  } else {
-   throw new Error('/* @xen-minify-worklet */ must immediately precede a string or template literal');
-  }
+ for (const { start, end, position } of markers) {
+  const node = literals.get(position);
+  if (!node) throw new Error(WORKLET_MARKER + ' must precede a string, template, or String.raw template');
+  if (start < cursor) throw new Error('nested worklet compaction markers are not supported');
+  const raw = node.type === 'TaggedTemplateExpression';
+  const compacted = node.type === 'Literal'
+   ? JSON.stringify(compactWorklet(node.value, api))
+   : compactTemplate(raw ? node.quasi : node, raw, code, api);
+  parts.push(code.slice(cursor, start), code.slice(end, position), compacted);
+  cursor = node.end;
  }
  parts.push(code.slice(cursor));
  return parts.join('');
@@ -194,7 +133,7 @@ async function compactHtmlInput(input, esbuildApi) {
     const type=(attrs.match(/type="([^"]*)"/)||[])[1]||'';
     const room=type==='application/x-xensonar-room'||type==='application/x-xensonar-chunk',island=type==='application/x-xensonar-function';
     if(type===''||type==='module'||/javascript/.test(type)||room||island){
-     const preCompacted=compactMarkedWorkletStrings(body,api);
+     const preCompacted=compactMarkedWorkletStrings(body,api,type==='module'?'module':'script');
      const code=island?'__xenIsland=(\n'+preCompacted+'\n);':preCompacted; // a function payload is an expression: minify it as the right side of an assignment
      let r=(await api.transform(code,{loader:'js',charset:'utf8',legalComments:'none',target:'es2022',treeShaking:false,
       format:type==='module'?'esm':undefined,minifyWhitespace:true,minifySyntax:!(room||island),minifyIdentifiers:false})).code.trim();

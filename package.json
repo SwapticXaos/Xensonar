@@ -28,6 +28,8 @@
     "check:arch": "node tools/arch_check.cjs"
   },
   "dependencies": {
+    "acorn": "8.15.0",
+    "acorn-walk": "8.3.4",
     "esbuild": "0.25.10",
     "express": "^5.3.0"
   },
