@@ -51,6 +51,9 @@ function shell(M: ReturnType<typeof engineModule>) {
     engine = new M.Engine(W.sampleRate);
     outs: Float32Array[] = new Array(M.HANDS * 2);
     wornOut = new Float32Array(this.engine.worn.length);
+    /** Built a little after the engine, so that no block has to pay for both. */
+    rehearsal: InstanceType<typeof M.Rehearsal> | null = null;
+    turn = 0;
     tracking = false;
     alive = true; watch = false; wait = 0; map = 0; sentIdle = false;
     constructor() { super(); this.port.onmessage = (e: MessageEvent<WorkletCommand | null | undefined>) => this.receive(e.data); }
@@ -71,12 +74,20 @@ function shell(M: ReturnType<typeof engineModule>) {
       else if (m.t === 'dispose') this.alive = false;
       else m satisfies never;
     }
+    /** One block of the rehearsal per call until all is fast (about four seconds). Beside sounding voices (particles may never pause)
+        only every fourth call. Afterwards one now and then in silence: the browser also forgets what was not used for a while. */
+    rehearse(sounding: boolean) {
+      if (++this.turn < 8) return;
+      if (!this.rehearsal) this.rehearsal = new M.Rehearsal(W.sampleRate);
+      else if (this.rehearsal.done ? !sounding && this.turn % 128 === 0 : !sounding || this.turn % 4 === 0) this.rehearsal.step();
+    }
     process(inputs: Float32Array[][], out: Float32Array[][]) {
       if (this.alive && !this.engine.idle) {
         for (let h = 0; h < M.HANDS; h++) { this.outs[h * 2] = out[h][0]; this.outs[h * 2 + 1] = out[h][1]; }
         this.engine.renderHands(this.outs, 0, out[0][0].length, inputs);
+        if (!this.rehearsal?.done) this.rehearse(true);
       }
-      else if (this.alive) this.engine.advanceSilence(out[0][0].length);
+      else if (this.alive) { this.engine.advanceSilence(out[0][0].length); this.rehearse(false); }
       const wave = this.engine.hands[0].params;
       let active = false;
       if (!this.engine.idle && !wave.bow && wave.imprint && wave.particles && (wave.listen === 'all' || wave.listen === 'other')) {

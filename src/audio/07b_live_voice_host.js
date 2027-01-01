@@ -20,6 +20,34 @@
  * Fallback: until the worklet is ready, for OfflineAudioContext renders and for drum sounds that are not prepared yet, the previous
  * native nodes are used unchanged. `?xenVoiceHost=0` forces the previous path (A/B listening).
  * The worklet keeps its own continuous clock (max(currentFrame, previous + 128)) so stale browser clocks never shift a voice. */
+/* Silent rehearsals, for all engines of the Live Room. The browser makes fast code only of what has already run, so each engine plays its
+ * kinds of notes once, unheard. That costs computing time itself and must never compete with somebody playing: one at a time, only when
+ * nobody has touched keys, pointer or MIDI for a while, and given up at the first touch to start again later. */
+const __XenRehearsal=(()=>{
+ const QUIET=1500,wait=(/** @type {number} */ ms)=>new Promise(resolve=>setTimeout(resolve,ms)),pressed=/** @type {Set<number>} */ (new Set());
+ let last=-1e9,line=/** @type {Promise<void>} */ (Promise.resolve()),listening=false;
+ const touch=()=>{last=performance.now()},calm=()=>!pressed.size&&performance.now()-last>QUIET;
+ function listen(){
+  if(listening||typeof window!=='object'||!window.addEventListener)return;listening=true;
+  const on=(/** @type {string} */ type,/** @type {(event: any) => void} */ act)=>window.addEventListener(type,act,{capture:true,passive:true});
+  on('keydown',touch);on('keyup',touch);on('blur',()=>pressed.clear());on('pointerdown',event=>{pressed.add(event.pointerId);touch()});
+  for(const type of ['pointerup','pointercancel'])on(type,event=>{pressed.delete(event.pointerId);touch()});
+ }
+ /** `job` stops as soon as `calm()` is false and then returns false; it is called again from the start. Nodes are taken out of the graph by
+  *  `tidy`, in the next quiet moment: a change of the graph is work for the audio thread as well.
+  * @param {BaseAudioContext} ctx @param {(calm: () => boolean, tidy: (act: () => void) => void) => Promise<boolean>} job */
+ function run(ctx,job){
+  if(typeof AudioContext!=='function'||!(ctx instanceof AudioContext))return line;
+  listen();
+  const left=/** @type {(() => void)[]} */ ([]),ready=()=>ctx.state==='running'&&calm();
+  const quiet=async()=>{while(ctx.state!=='closed'&&!ready())await wait(250);for(const act of left.splice(0))act();return ctx.state!=='closed'};
+  line=line.then(async()=>{while(await quiet())if(await job(ready,act=>{left.push(act)})){await quiet();return}})
+   .catch(error=>{console.warn('[xensonar] rehearsal failed, voices start cold',error);for(const act of left.splice(0))act()});
+  return line;
+ }
+ return {run,touch,calm,wait};
+})();
+
 function __xenVoiceHostModule(){
  'use strict';
  const SR=sampleRate,F=Math.fround;
@@ -69,6 +97,7 @@ function __xenVoiceHostModule(){
     else if(m.t==='drop')this.buffers.delete(m.id);
     else if(m.t==='choke')this.choke(m.at);
     else if(m.t==='sync')this.port.postMessage({t:'sync',id:m.id});
+    else if(m.t==='rehearse')for(const hit of m.hits)this.hit(hit);
     else if(m.t==='dispose'){this.dead=true;this.voices.length=0;this.buffers.clear()}
    };
   }
@@ -268,7 +297,7 @@ const __XenLiveVoiceHost=(()=>{
   ensureTables(ctx,s);
   s.ready=(async()=>{
    const code='('+__xenVoiceHostModule.toString()+')();';
-   try{await __xenAddWorkletModule(ctx,code);s.ok=ctx.state!=='closed';return s.ok}
+   try{await __xenAddWorkletModule(ctx,code);s.ok=ctx.state!=='closed';if(s.ok)void rehearse(ctx,s);return s.ok}
    catch(error){s.failed=true;console.warn('[xensonar][voice-host] worklet unavailable, native voices stay in use',error);return false}
   })();
   return s;
@@ -321,6 +350,39 @@ const __XenLiveVoiceHost=(()=>{
   }
   job.then(t=>{if(ctx.state!=='closed'&&t)s.tables=t},()=>{});
  }
+ /* Every kind of hit and note once, on nodes of their own. */
+ const rehearse=(/** @type {BaseAudioContext} */ ctx,/** @type {import('../ts/live/voiceHost').VoiceHostState} */ s)=>__XenRehearsal.run(ctx,async(calm,tidy)=>{
+  for(let i=0;i<20&&!s.tables;i++)await __XenRehearsal.wait(200);
+  if(!calm())return false;
+  const silence=ctx.createGain();silence.gain.value=0;silence.connect(ctx.destination);
+  const drums=new AudioWorkletNode(ctx,'xen-drum-voices',{numberOfInputs:0,numberOfOutputs:3,outputChannelCount:[2,2,2]});
+  const bass=s.tables?new AudioWorkletNode(ctx,'xen-bass-voices',{numberOfInputs:0,numberOfOutputs:2,outputChannelCount:[1,1]}):null;
+  for(let i=0;i<3;i++)drums.connect(silence,i);
+  if(bass){bass.connect(silence,0);bass.connect(silence,1);bass.port.postMessage({t:'tables',tables:s.tables})}
+  const body=(/** @type {number} */ seconds)=>Float32Array.from({length:Math.round(ctx.sampleRate*seconds)},(_,i)=>Math.sin(i*.05)*Math.exp(-i/3000));
+  drums.port.postMessage({t:'buf',id:1,ch:[body(.25)]});drums.port.postMessage({t:'buf',id:2,ch:[body(.3),body(.3)]});
+  let played=0;
+  const shapes=/** @type {const} */(['sawtooth','square','triangle','sine']);
+  for(let i=0;i<14&&calm();i++){
+   const at=ctx.currentTime+.01+i*.0003,stereo=i&1,level=[[0,at,.6],[i%3?2:1,at+.03,.8],[3,at+.05,1e-4,.02]];
+   // Not as single 'hit' messages: those are the played drums, and only those.
+   drums.port.postMessage({t:'rehearse',hits:[{t:'hit',b:1+stereo,o:0,eo:i%3===1?1:-1,ho:i%4===2?2:-1,hg:.4,s:at,e:i%5===3?at+.12:0,g:i%7===6?null:level,p:(i%5-2)/2,f:i%3===0?900+i*300:0,oh:i%4===0,ck:i%4===1},
+    {t:'hit',b:2-stereo,o:0,s:at+.02,g:[[0,at+.02,.5]],p:0,f:i%2?4000:0}]});
+   if(bass){
+    const hz=45+i*7;
+    bass.port.postMessage({t:'note',id:i+1,at,stop:at+.11,send:i%2===1,detuneFixed:i%3===0?20:null,mix:.7,grit:i%4===0?null:.2+.1*(i%5),
+     osc:[{type:shapes[i%4],w:1,freq:i%2?[[0,at,hz],[2,at+.05,hz*1.12]]:[[0,at,hz]]},{type:shapes[(i+1)%4],w:.6,freq:[[0,at,hz*1.004]]},{type:'sine',w:.5,freq:[[0,at,hz/2]]}],
+     ...(i%4===3?{fmHz:120,fmOsc:{type:'sine',w:1,freq:[[0,at,hz*2]]}}:{}),ftype:['lowpass','bandpass','notch'][i%3],poles:i%2?4:2,tailSec:.05,
+     filterFreq:[[0,at,1800],[2,at+.07,200]],filterQ:[[0,at,1+i%4]],gain:[[0,at,.8],[3,at+.08,1e-4,.02]]});
+    if(i===9)bass.port.postMessage({t:'cancel',id:i+1,at:at+.04});
+    if(i===11){const detune=/** @type {AudioParam} */(bass.parameters.get('detune'));detune.setValueAtTime(0,at);detune.linearRampToValueAtTime(300,at+.1)}
+   }
+   await __XenRehearsal.wait(110);played++;
+  }
+  for(const node of [drums,bass])if(node)node.port.postMessage({t:'dispose'});
+  tidy(()=>{drums.disconnect();bass?.disconnect();silence.disconnect()});
+  return played===14;
+  });
  /* round trip through a worklet port: every message posted before has been handled (tests render offline with this) */
  let syncIds=1;
  function syncPort(/** @type {MessagePort} */ port){return new Promise(resolve=>{const id=syncIds++,prev=/** @type {((event: MessageEvent) => void) | null} */ (port.onmessage);

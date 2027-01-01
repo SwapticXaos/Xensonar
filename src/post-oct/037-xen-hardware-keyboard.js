@@ -551,7 +551,7 @@ const __XenHwKeyboard=(()=>{
  function refresh(){
   if(!access)return;detach();
   const list=[...access.inputs.values()],use=cfg.deviceId?list.filter(i=>i.id===cfg.deviceId):list;
-  for(const i of use){if(i.state==='disconnected')continue;const port={rs:0};i.onmidimessage=e=>{try{for(const msg of split(e.data,port))note(parse(msg),i.name,i)}catch(err){if(stats.errors.length<5)stats.errors.push(String(err&&err.message||err).slice(0,120))}};attached.set(i,true);try{i.open?.()?.catch?.(()=>{})}catch{}}
+  for(const i of use){if(i.state==='disconnected')continue;const port={rs:0};i.onmidimessage=e=>{try{if(typeof __XenRehearsal!=='undefined')__XenRehearsal.touch();for(const msg of split(e.data,port))note(parse(msg),i.name,i)}catch(err){if(stats.errors.length<5)stats.errors.push(String(err&&err.message||err).slice(0,120))}};attached.set(i,true);try{i.open?.()?.catch?.(()=>{})}catch{}}
   if(!stats.first&&list[0])stats.first={name:list[0].name||'',manufacturer:list[0].manufacturer||''};
   if(cfg.deviceId&&!list.some(i=>i.id===cfg.deviceId&&i.state!=='disconnected'))releaseAll();
   status=!enabled?'off':list.some(i=>i.state!=='disconnected')?'ready':'no-device';

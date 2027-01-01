@@ -46,8 +46,10 @@ export type LanePlacement = Readonly<Record<string, number>>;
 /* --- 1. Instruments --- */
 
 type InstrumentMessage =
-  /** Install an instrument. `paced`: its voices are built one by one, each on request. */
-  | { type: 'plan'; id: PlanId; plan: NodalPlan; paced: boolean; prepared?: PitchPacket | null }
+  /** Install an instrument. `paced`: its voices are built one by one, each on request. `share`: the rehearsal processor may take the
+      installed plan under this name, once; it sends the name as `like` instead of a plan of its own. */
+  | { type: 'plan'; id: PlanId; plan: NodalPlan; paced: boolean; prepared?: PitchPacket | null; share?: string; like?: undefined }
+  | { type: 'plan'; id: PlanId; plan?: undefined; paced: boolean; prepared?: undefined; share?: undefined; like: string }
   /** Build one more voice of it (answer to 'stage-needed'). */
   | { type: 'stage'; id: PlanId }
   /** Coefficients for more pitches, or only the pitches to compute them for (no worker available). */

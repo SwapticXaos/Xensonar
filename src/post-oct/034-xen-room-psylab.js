@@ -410,7 +410,26 @@ function loadModule(/** @type {BaseAudioContext} */ ctx){let job=moduleReady.get
    if(typeof __xenAddWorkletModule==='function')await __xenAddWorkletModule(ctx,code);
    else await ctx.audioWorklet.addModule('data:application/javascript;charset=utf-8,'+encodeURIComponent(code));
   }catch(e){throw e??Error('Psychedelic Lab engine could not be loaded.')}})();
- moduleReady.set(ctx,job);job.catch(()=>{if(moduleReady.get(ctx)===job)moduleReady.delete(ctx)});return job}
+ moduleReady.set(ctx,job);job.then(()=>rehearse(ctx),()=>{});job.catch(()=>{if(moduleReady.get(ctx)===job)moduleReady.delete(ctx)});return job}
+
+/* Silent rehearsal (__XenRehearsal): three seconds of every stage and every kind of note on a processor of its own, as a script. */
+function rehearse(/** @type {BaseAudioContext} */ ctx){if(typeof __XenRehearsal!=='undefined')void __XenRehearsal.run(ctx,async(calm,tidy)=>{
+ // The plain default, everything switched on, and the middle; each with new, bent, stolen and released notes.
+ const full=RANGES.def.map((v,i)=>{const lo=RANGES.lo[i],hi=RANGES.hi[i];return lo>=0&&hi<=1?.5:lo<0?hi*.3:v});full[16]=.01;full[17]=.1;full[12]=900;
+ const soft=full.map((v,i)=>(v+RANGES.def[i])/2),start=ctx.currentTime+.05,script=/** @type {{ f: number, m: any }[]} */ ([]);soft[14]=.9;
+ const say=(/** @type {number} */ at,/** @type {any} */ m)=>{script.push({f:Math.round((start+at)*ctx.sampleRate),m})};
+ [RANGES.def.slice(),full,soft,RANGES.def.slice(),full].forEach((v,k)=>{const t=k*.6;
+  say(t,{t:'all',v});say(t,{t:'res',hz:[220,330,440,550]});
+  for(let i=0;i<8;i++)say(t+.03*i,{t:'on',id:i+1,hz:110*2**(i*5/12),vel:.6});
+  say(t+.25,{t:'bend',id:5,hz:300});say(t+.27,{t:'p',i:12,v:2000});
+  for(let i=0;i<8;i++)say(t+.3+.02*i,{t:'off',id:i+1,...(i%3===1?{fast:1}:i%3===2?{pointerTap:true}:{})})});
+ const silence=ctx.createGain(),source=ctx.createOscillator(),level=ctx.createGain();silence.gain.value=0;level.gain.value=.1;
+ const node=new AudioWorkletNode(ctx,'xen-psylab-v1',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:{fxIn:true,script}});
+ source.connect(level);level.connect(node);node.connect(silence);silence.connect(ctx.destination);source.start();
+ const over=()=>ctx.currentTime>start+3.1;
+ while(calm()&&!over())await __XenRehearsal.wait(100);
+ node.port.postMessage({t:'dispose'});tidy(()=>{source.stop();level.disconnect();node.disconnect();silence.disconnect()});
+ return over()})}
 
 /* Live engine: created on the first note, removed when the room closes. Slider moves are coalesced to one message per frame. */
 class PsyEngine{

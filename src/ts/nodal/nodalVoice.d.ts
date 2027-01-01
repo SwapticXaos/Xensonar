@@ -175,7 +175,7 @@ export interface NodalVoiceRecord {
   /** … namely the prepared attack of a held key: `holdPCMId`, made for `holdPCMFrequency`. */
   holdPCM: boolean;
   holdPCMId: number | null;
-  holdPCMFrequency: number | null | undefined;
+  holdPCMFrequency: number;
   /** Key press this note belongs to; messages about another press are ignored. */
   holdEpoch: number | null;
   holdClock: HoldClockState | null;

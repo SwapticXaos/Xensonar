@@ -57,6 +57,8 @@ export interface PlayerPolicy {
   /** Take part in the shared ledger of the AudioContext. 'primary' (the loop's own playback) has 2 units reserved. */
   sharedCapacity?: boolean;
   priority?: 'primary' | 'secondary';
+  /** Every new instrument is played once unheard, so that the first real notes meet fast code. */
+  rehearse?: boolean;
 }
 
 /** Budget shared by all players of one AudioContext. */

@@ -43,6 +43,65 @@ function nodalPreparedWorkload(/** @type {Xen.NodalPlan} */ plan,/** @type {numb
     physicalVoicesPerNote:1,sampleRate,attackCost:plan.cost,tailCost:plan.tailCost??plan.cost,
     costUnit:'admission units, not CPU time'};
 }
+let nodalRehearsalSerial=0;
+/**
+ * What a prepared sound plays unheard before its first real note: every kind of note and control the Live Room sends. The browser
+ * translates the kernel into fast code only after it has run for a while, and starts over when something happens in it for the first
+ * time; without this the first notes of a concert took up to 12 ms per block of 2.7 ms. One entry is one step of 90 ms; times count
+ * from its beginning.
+ * @param {string} planId
+ * @param {number} hz reference pitch
+ * @returns {import('../ts/nodal/playerMessages').ToProcessor[][]}
+ */
+function nodalRehearsalSteps(planId,hz){
+  const /** @type {any[][]} */ steps=Array.from({length:32},()=>[]);
+  const note=(/** @type {number} */ step,/** @type {number} */ i,/** @type {any} */ options,/** @type {any} */ extra={})=>steps[step].push({type:'note',id:'rehearsal-'+i,planId,startSec:.0007*i,lane:i%3===1?'particle':'wave',routeLane:['wave','particle','keyboard'][i%3],
+    mixLane:['wave','particle','keyboard'][i%3],agentIndex:i%3===1?i:null,options:{frequency:hz*2**((i*5%13)/12),velocity:.8,gain:.5,durationSec:.25,held:false,...options},...extra});
+  const clock=(/** @type {any} */ more)=>({startSec:0,intervalMs:85,pattern:[1,0,1,1],...more});
+  note(0,1,{});note(0,2,{});note(2,3,{});
+  // Each voice has functions of its own: whatever only one of them has done is new for the next.
+  for(const i of [1,2,3])steps[2].push({type:'frequency',id:'rehearsal-'+i,frequency:hz*1.5});
+  note(4,4,{held:true},{holdEpoch:1});
+  steps[5].push({type:'placement',state:{wave:-.5,particle:.4,keyboard:.2}});
+  note(5,5,{volumeCurve:[1,.4,0,.6],pitchCurve:[0,3,-2,0]});
+  // Struck again, and once more while the first fade still runs.
+  for(const late of [.004,.0075])steps[6].push({type:'hold-retrigger',id:'rehearsal-4',startSec:late,holdEpoch:1,pcmHoldId:null,options:{frequency:hz,velocity:.8,gain:.5,durationSec:.25,held:true}});
+  steps[8].push({type:'release',id:'rehearsal-4',holdEpoch:1});
+  note(8,6,{held:true,nodalTimbreEnabled:true,nodalTimbreX:.9},{holdEpoch:2,holdClock:clock({pitchRatios:[1,1.5,1,1.2],slotVolumes:[1,1,.5,1]}),firstHit:true});
+  steps[9].push({type:'nodal-hold-x',id:'rehearsal-6',holdEpoch:2,x:.1});steps[10].push({type:'placement',state:{}});
+  steps[11].push({type:'nodal-hold-x',id:'rehearsal-6',holdEpoch:2,x:.5});
+  steps[13].push({type:'release',id:'rehearsal-6',holdEpoch:2});
+  // A tempo glide: the clock follows a map instead of a fixed step.
+  note(13,7,{held:true},{holdEpoch:3,holdClock:clock({slotMicrotiming:[0,.1,0,-.1],warp:{v:1,key:120,base:120,rate:48000,segs:[{t0:0,b0:0,f:120,k:0,t1:1,b1:2,to:120}]}})});
+  note(14,8,{attackSec:.03,releaseSec:.05,seed:4711,gain:1,velocity:1});
+  steps[16].push({type:'cut',id:'rehearsal-7'});
+  note(16,9,{held:true},{holdEpoch:4});note(17,10,{held:true},{holdEpoch:4});
+  for(const i of [9,10])steps[18].push({type:'frequency',id:'rehearsal-'+i,frequency:hz*.75});
+  steps[20].push({type:'release',id:'rehearsal-9',holdEpoch:4});
+  steps[19].push({type:'release',id:'rehearsal-10',holdEpoch:4});
+  note(19,11,{});
+  // Stored sound: a note that is recorded while it plays, then one from the store, then a held key that changes from live to stored.
+  const stored=(/** @type {number} */ x)=>Float32Array.from({length:14400},(_,i)=>x*Math.sin(i*.03)*(1-i/14400));
+  steps[21].push({type:'pcm-g3-arm',token:1,planId,left:stored(0),right:stored(0)});
+  note(21,12,{durationSec:.05},{pcmG3CaptureToken:1});
+  steps[22].push({type:'pcm-g2-install',pcmId:1,planId,left:stored(.3),right:stored(.2)},
+    {type:'pcm-hold-install',pcmId:2,planId,hostValidated:true,left:stored(.3),right:stored(.2),renderIdentity:{frequency:hz,velocity:.8,gain:.5,seed:913}});
+  const key={frequency:hz,velocity:.8,gain:.5,durationSec:.25,held:true,seed:913};
+  // Two held keys change to the stored sound while their clocks run.
+  note(22,13,{},{pcmG2Id:1});for(const i of [14,19])note(22,i,{...key,nodalTimbreEnabled:true,nodalTimbreX:.3},{holdEpoch:5,holdClock:clock({pitchRatios:[1,1.25,1,1.5]})});
+  for(const i of [14,19])steps[24].push({type:'hold-clock-update',id:'rehearsal-'+i,holdEpoch:5,holdClock:clock({pitchRatios:[1,1.5,1,1.2]}),options:key,pcmHoldId:2});
+  steps[26].push({type:'hold-clock-update',id:'rehearsal-14',holdEpoch:5,holdClock:clock({intervalMs:60,slotVolumes:[1,.6,1,.4]}),options:key,pcmHoldId:2});
+  note(24,15,{...key,nodalTimbreEnabled:true,nodalTimbreX:.8},{holdEpoch:6,holdClock:clock({}),pcmHoldId:2});
+  // A held key without a clock: each repeat is a message, live or stored, at another pitch and volume.
+  note(24,16,key,{holdEpoch:7});note(25,17,{...key,nodalHoldIntervalMs:60},{holdEpoch:8,pcmHoldId:2});
+  for(const step of [25,26])steps[step].push({type:'hold-retrigger',id:'rehearsal-16',startSec:.003,holdEpoch:7,pcmHoldId:2,options:{...key,nodalHoldIntervalMs:60}});
+  for(const [i,epoch] of [[14,5],[19,5],[15,6],[16,7],[17,8]])steps[28].push({type:'release',id:'rehearsal-'+i,holdEpoch:epoch});
+  // A tap so short that the key is up before the first sound.
+  note(28,18,{held:true},{holdEpoch:9,holdClock:clock({}),firstHit:true});steps[28].push({type:'release',id:'rehearsal-18',holdEpoch:9});
+  // Long tails would leave no voice for the later steps.
+  for(const step of [8,16,21])steps[step].unshift({type:'stop'});
+  return steps;
+}
 /**
  * @param {{ model: typeof __XenNodalModel, kernelFactory: typeof createNodalSynthesisKernel }} parts
  * @returns {import('../ts/nodal/player').NodalLive}
@@ -559,6 +618,42 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         const entry = pending.get(/** @type {string} */ (data.id)); if (entry) { clearTimeout(entry.timer); pending.delete(/** @type {string} */ (data.id)); plans.delete(entry.key); entry.reject(new Error(data.message ?? data.reason ?? 'Nodal plan rejected')); }
       }
     };
+    // A second, silent processor plays each new sound once (nodalRehearsalSteps, __XenRehearsal). It shares the compiled code and the
+    // installed plan with the real one, but no voice, ticket, route or measurement.
+    let /** @type {AudioWorkletNode | null} */ stage=null,/** @type {GainNode | null} */ silence=null;
+    function rehearse(/** @type {string} */ share,/** @type {number} */ hz){
+      if(typeof __XenRehearsal==='undefined')return;
+      let installed=false;
+      void __XenRehearsal.run(context,async calm=>{
+        if(disposed)return true;
+        if(!stage){
+          stage=new AudioWorkletNode(context,'xensonar-nodal-instrument-v1',{numberOfInputs:0,numberOfOutputs:3,outputChannelCount:[2,2,2],processorOptions:{maxCost:1e3,maxVoices:8,tailCostScale:policy.tailCostScale,separateLanes:true,separateKeyboard:true}});
+          silence=context.createGain();silence.gain.value=0;silence.connect(context.destination);
+          for(let lane=0;lane<3;lane++)stage.connect(silence,lane);
+        }
+        const port=stage.port;
+        if(!installed){
+          installed=await new Promise(resolve=>{
+            const timer=setTimeout(()=>resolve(false),3000);
+            port.onmessage=({data})=>{
+              if(data.type==='stage-needed')port.postMessage({type:'stage',id:share});
+              else if(data.type==='ready'||data.type==='error'){clearTimeout(timer);port.onmessage=null;resolve(data.type==='ready');}
+            };
+            port.postMessage({type:'plan',id:share,like:share,paced:true});
+          });
+          if(!installed)return true; // Nothing to play from: the real notes do not depend on it.
+        }
+        const steps=nodalRehearsalSteps(share,hz);let played=0;
+        for(;played<steps.length&&!disposed&&calm();played++){
+          const now=context.currentTime+.006;
+          for(const message of /** @type {any[]} */ (steps[played]))port.postMessage({...message,...(message.startSec==null?{}:{startSec:message.startSec+now}),...(message.holdClock?{holdClock:{...message.holdClock,startSec:now}}:{})});
+          await __XenRehearsal.wait(90);
+        }
+        const complete=disposed||played===steps.length;
+        if(!disposed){port.postMessage({type:'stop'});if(complete)port.postMessage({type:'forget',id:share});}
+        return complete;
+      });
+    }
     async function prepare(/** @type {Xen.NodalInstrument} */ instrument) {
       if (disposed) throw new Error('Nodal player disposed');
       if (!Object.isFrozen(instrument)) throw new Error('Prepare a normalized immutable Nodal instrument');
@@ -610,7 +705,9 @@ function createNodalLiveRuntime({model, kernelFactory}) {
           pending.set(id,{key,timer,resolve:()=>{record.ready=true;resolve(record);},reject});
         });
         plans.set(key,record);
-        try{node.port.postMessage({type:'plan',id,plan,paced:!!control,prepared});}
+        const share=policy.rehearse?'rehearsal-'+(++nodalRehearsalSerial):undefined;
+        if(share)void record.promise.then(()=>rehearse(share,compiled.referenceHz??220),()=>{});
+        try{node.port.postMessage({type:'plan',id,plan,paced:!!control,prepared,share});}
         catch(error){const entry=pending.get(id);if(entry){clearTimeout(entry.timer);pending.delete(id);plans.delete(key);entry.reject(error);}}
         return record.promise;
       })();
@@ -1000,6 +1097,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
     }
     function stop() { if (!disposed) node.port.postMessage({type: 'stop'}); }
     function dispose() { if (disposed) return;g3CancelPending(); disposed = true;
+      if(stage){stage.port.postMessage({type:'dispose'});stage.disconnect();silence?.disconnect();stage=silence=null;}
       holdPcmQueue.length=0;holdPcmWaiting.clear();holdPcmHints.length=0;holdPcmHintWaiting.clear();holdPcmHintPlanId=null;
       if(holdPcmBusy?.timer)clearTimeout(holdPcmBusy.timer);
       if(holdPcmBusy?.renderTimer)clearTimeout(holdPcmBusy.renderTimer);
