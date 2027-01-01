@@ -278,10 +278,6 @@ function main(args) {
     const filter = next.startsWith('--') ? '' : next;
     for (const entry of known) if (entry.text.includes(filter)) console.log(entry.text);
   }
-  if (args.includes('--write-baseline')) {
-    fs.writeFileSync(baselineFile, JSON.stringify(counts, null, 1) + '\n');
-    console.log('wrote tools/app_types/baseline.json');
-  }
   const baseline = JSON.parse(fs.readFileSync(baselineFile, 'utf8'));
   const risen = Object.keys(counts).filter((file) => counts[file] > (baseline[file] ?? 0));
   for (const entry of hard) console.log(entry.text);
@@ -290,13 +286,22 @@ function main(args) {
     for (const entry of known) if (entry.file === file) console.log('  ' + entry.text);
   }
   const allowed = Object.values(baseline).reduce((a, b) => a + b, 0);
-  if (known.length < allowed && !risen.length)
+  const failed = hard.length > 0 || risen.length > 0;
+  if (args.includes('--write-baseline')) {
+    if (failed) {
+      console.error('Baseline kept: resolve the errors and new findings before updating it.');
+    } else if (known.length < allowed) {
+      fs.writeFileSync(baselineFile, JSON.stringify(counts, null, 1) + '\n');
+      console.log('wrote tools/app_types/baseline.json');
+    }
+  } else if (!failed && known.length < allowed) {
     console.log(`${allowed - known.length} fewer findings than allowed: --write-baseline keeps the gain`);
+  }
   console.log(
     `app: ${(bytes / 1048576).toFixed(1)} MB, ${calls} calls into TypeScript, ${hard.length} errors at the seam, ` +
       `${known.length} known findings (allowed ${allowed})`
   );
-  return hard.length || risen.length ? 1 : 0;
+  return failed ? 1 : 0;
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
