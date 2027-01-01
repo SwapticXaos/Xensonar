@@ -18,6 +18,15 @@ const /** @type {Record<string, Float64Array>} */ modalBlock={};
 for(const key of ["body","side","dry","drySide","bodyEnvelope","dryEnvelope","impulse","dryImpulse"])modalBlock[key]=new Float64Array(128);
 modalBlock.dryNoise=new Float64Array(12*128);
 const modalZero=new Float64Array(128); // Read-only zero source for fully released dry paths.
+// One block of two channels on its way through the output stages, shared by all voices of this kernel (they render one after the other).
+const stageL=new Float64Array(128),stageR=new Float64Array(128),stageGain=new Float64Array(128),sculptEnvelope=new Float64Array(128);
+// tanh of a double is the most frequent function in this file. Up to 1.25 a [9/8] fraction gives it to the last two digits of a
+// double (float output: the same sample) in a third of the time; larger values take the library function.
+function tanh(/** @type {number} */ x){
+  if(!(x<1.25&&x>-1.25))return Math.tanh(x);
+  const q=x*x;
+  return x*(34459425+q*(4729725+q*(135135+q*(990+q))))/(34459425+q*(16216200+q*(945945+q*(13860+q*45))));
+}
 // The audible excitation onset is universal for a sample rate, independent of
 // timbre, played pitch, gain and seed. Build once in the preparation Worker;
 // all installed plans and all pooled voices retain one shared rate table.
@@ -212,80 +221,118 @@ function createNodalSculptStage(/** @type {import('../ts/nodal/nodalPlan').Sculp
   const spDampLp=hasSpace?1-Math.exp(-tau*(5600-damping*3200)/sr):0;
   let spIL1=0,spIL2=0,spIR1=0,spIR2=0,spFbL=0,spFbR=0;
   function reset(seed=913){
-    envState=1;svfL1=svfL2=svfR1=svfR2=0;
+    envState=1;svfL1=svfL2=svfR1=svfR2=0;at=16;stepRoot=NaN;
     if(hasMotion){motionBufL.fill(0);motionBufR.fill(0);motionW=0;motionPhL=((seed&1023)/1024)*tau;motionPhR=(((seed>>>10)&1023)/1024)*tau+1.57;}
     if(hasSpace){spL1.fill(0);spL2.fill(0);spR1.fill(0);spR2.fill(0);spIL1=spIL2=spIR1=spIR2=0;spFbL=spFbR=0;}
   }
-  function processSample(/** @type {number} */ l,/** @type {number} */ r,/** @type {number} */ rootHz,/** @type {number} */ velocity,/** @type {Float64Array} */ out){
-    envState*=envDecay;
-    const dynEnv=envState*(.55+.45*velocity);
-    if(hasDrive){
-      const pre=1+mDrive*(3.2+organDrive*2.4+dynEnv*mEnvMod*2.8);
-      const foldAmt=mDrive*(.22+organFold*.58);
-      const dl0=Math.tanh(l*pre+.045*mDrive),dr0=Math.tanh(r*pre-.035*mDrive);
-      const fl=Math.sin(l*(1.4+mDrive*4.2+organFold*2.4)),fr=Math.sin(r*(1.4+mDrive*4.2+organFold*2.4));
-      const comp=1/(1+mDrive*.55);
-      l=(dl0*(1-foldAmt*.42)+fl*foldAmt*.42)*comp;
-      r=(dr0*(1-foldAmt*.42)+fr*foldAmt*.42)*comp;
-    }
+  const foldAmt=mDrive*(.22+organFold*.58),foldGain=1.4+mDrive*4.2+organFold*2.4,driveMix=1-foldAmt*.42,foldMix=foldAmt*.42,driveComp=1/(1+mDrive*.55);
+  const k=2-1.82*mRes,saturated=mRes>.35;
+  const lpMix=Math.min(1,Math.abs(mTone)*1.35+mRes*.85+mEnvMod*.7),brightMix=Math.min(1,mTone*.9+mRes*.35);
+  const wM=mMotion*.46,apG=.52+mSpace*.18,fb=.2+mSpace*.44,wet=mSpace*.52;
+  const env8=Math.pow(envDecay,8);
+  // Cutoff and sweep move slowly: each is computed at three points of a 16-sample step and follows the parabola through them, at most
+  // 1e-6 of its value off. `at` is the position in the step; a new root starts a new one.
+  let at=16,stepRoot=NaN,baseFc=0,g0=0,g1=0,g2=0,steep=false,mL0=0,mL1=0,mL2=0,mR0=0,mR1=0,mR2=0;
+  const lowest=85,highest=sr*.43;
+  function cutoff(/** @type {number} */ env,/** @type {number} */ velocity){return baseFc*Math.pow(2,mEnvMod*3.8*(env*(.55+.45*velocity))+(velocity-.5)*.9);}
+  /** Plans the step after the sample whose envelope is `env`. */
+  function plan(/** @type {number} */ env,/** @type {number} */ rootHz,/** @type {number} */ velocity){
+    at=0;
     if(hasFilter){
-      const keyBase=limit(rootHz,45,3200);
-      const baseFc=mTone<=0
-        ?keyBase*Math.pow(2,1.1+(1+mTone)*5.2)
-        :keyBase*Math.pow(2,1.35+mTone*3.6);
-      const fc=limit(baseFc*Math.pow(2,mEnvMod*3.8*dynEnv+(velocity-.5)*.9),85,sr*.43);
-      const g=Math.tan(Math.PI*fc/sr);
-      const k=2-1.82*mRes;
+      if(rootHz!==stepRoot){
+        stepRoot=rootHz;const keyBase=limit(rootHz,45,3200);
+        baseFc=mTone<=0?keyBase*Math.pow(2,1.1+(1+mTone)*5.2):keyBase*Math.pow(2,1.35+mTone*3.6);
+      }
+      const e0=env*envDecay,f0=cutoff(e0,velocity),f2=mEnvMod>0?cutoff(e0*env8*env8,velocity):f0;
+      g1=g2=0;
+      // Near the limits the curve bends: there every sample is computed.
+      steep=f0!==f2&&!(f0<=lowest)&&!(f2>=highest)&&(f2<lowest||f0>sr*.3);
+      if(!steep){
+        g0=Math.tan(Math.PI*limit(f0,lowest,highest)/sr);
+        if(f0!==f2&&f0>lowest&&f2<highest){
+          const gm=Math.tan(Math.PI*cutoff(e0*env8,velocity)/sr),ge=Math.tan(Math.PI*f2/sr);
+          g2=(g0-2*gm+ge)/128;g1=(gm-g0)/8-8*g2;
+        }
+      }
+    }else stepRoot=rootHz;
+    if(hasMotion){
+      const l0=Math.sin(motionPhL+motionIncL),l1=Math.sin(motionPhL+9*motionIncL),l2=Math.sin(motionPhL+17*motionIncL);
+      mL0=l0;mL2=(l0-2*l1+l2)/128;mL1=(l1-l0)/8-8*mL2;
+      const r0=Math.sin(motionPhR+motionIncR),r1=Math.sin(motionPhR+9*motionIncR),r2=Math.sin(motionPhR+17*motionIncR);
+      mR0=r0;mR2=(r0-2*r1+r2)/128;mR1=(r1-r0)/8-8*mR2;
+    }
+  }
+  /** Shapes `count` (at most 128) samples in place. Each stage only reads the one before it, so each runs over the whole stretch. */
+  function process(/** @type {Float64Array} */ L,/** @type {Float64Array} */ R,/** @type {number} */ start,/** @type {number} */ count,/** @type {number} */ rootHz,/** @type {number} */ velocity){
+    const end=start+count,envelope=sculptEnvelope,before=envState,touch=.55+.45*velocity;
+    if(hasDrive||hasFilter){
+      let e=envState;for(let i=start;i<end;i++){e*=envDecay;envelope[i]=e;}
+      envState=e;
+    }
+    if(hasDrive)for(let i=start;i<end;i++){
+      const l=L[i],r=R[i],pre=1+mDrive*(3.2+organDrive*2.4+envelope[i]*touch*mEnvMod*2.8);
+      L[i]=(tanh(l*pre+.045*mDrive)*driveMix+Math.sin(l*foldGain)*foldMix)*driveComp;
+      R[i]=(tanh(r*pre-.035*mDrive)*driveMix+Math.sin(r*foldGain)*foldMix)*driveComp;
+    }
+    if(hasFilter||hasMotion)for(let from=start;from<end;){
+      if(at>=16||rootHz!==stepRoot)plan(from===start?before:envelope[from-1],rootHz,velocity);
+      const to=Math.min(end,from+16-at);
+      if(hasFilter)filter(L,R,from,to,velocity);
+      if(hasMotion)motion(L,R,from,to);
+      at+=to-from;from=to;
+    }
+    if(hasSpace)space(L,R,start,end);
+  }
+  function filter(/** @type {Float64Array} */ L,/** @type {Float64Array} */ R,/** @type {number} */ from,/** @type {number} */ to,/** @type {number} */ velocity){
+    let l1=svfL1,l2=svfL2,r1=svfR1,r2=svfR2,t=at;
+    for(let i=from;i<to;i++,t++){
+      const l=L[i],r=R[i],g=steep?Math.tan(Math.PI*limit(cutoff(sculptEnvelope[i],velocity),lowest,highest)/sr):g0+t*(g1+t*g2);
       const a1=1/(1+g*(g+k)),a2=g*a1,a3=g*a2;
-      const v3L=l-svfL2,v1L=a1*svfL1+a2*v3L,v2L=svfL2+a2*svfL1+a3*v3L;
-      svfL1=mRes>.35?Math.tanh(2*v1L-svfL1):2*v1L-svfL1;svfL2=2*v2L-svfL2;
-      const v3R=r-svfR2,v1R=a1*svfR1+a2*v3R,v2R=svfR2+a2*svfR1+a3*v3R;
-      svfR1=mRes>.35?Math.tanh(2*v1R-svfR1):2*v1R-svfR1;svfR2=2*v2R-svfR2;
+      const v3L=l-l2,v1L=a1*l1+a2*v3L,v2L=l2+a2*l1+a3*v3L;
+      const v3R=r-r2,v1R=a1*r1+a2*v3R,v2R=r2+a2*r1+a3*v3R;
+      l1=2*v1L-l1;l2=2*v2L-l2;r1=2*v1R-r1;r2=2*v2R-r2;
+      if(saturated){l1=tanh(l1);r1=tanh(r1);}
       if(mTone<=0){
-        const lpMix=Math.min(1,Math.abs(mTone)*1.35+mRes*.85+mEnvMod*.7);
-        const shapedL=v2L+v1L*mRes*.25,shapedR=v2R+v1R*mRes*.25;
-        l=l*(1-lpMix)+shapedL*lpMix;
-        r=r*(1-lpMix)+shapedR*lpMix;
+        L[i]=l*(1-lpMix)+(v2L+v1L*mRes*.25)*lpMix;
+        R[i]=r*(1-lpMix)+(v2R+v1R*mRes*.25)*lpMix;
       }else{
-        const bpL=v1L*(1.45+mRes*.85),bpR=v1R*(1.45+mRes*.85);
-        const hpL=l-k*v1L-v2L,hpR=r-k*v1R-v2R;
-        const brightL=l*(1-mTone*.42)+bpL*(.38+mRes*.42)+hpL*(mTone*.55);
-        const brightR=r*(1-mTone*.42)+bpR*(.38+mRes*.42)+hpR*(mTone*.55);
-        const mix=Math.min(1,mTone*.9+mRes*.35);
-        l=l*(1-mix)+brightL*mix;
-        r=r*(1-mix)+brightR*mix;
+        const bpL=v1L*(1.45+mRes*.85),bpR=v1R*(1.45+mRes*.85),hpL=l-k*v1L-v2L,hpR=r-k*v1R-v2R;
+        L[i]=l*(1-brightMix)+(l*(1-mTone*.42)+bpL*(.38+mRes*.42)+hpL*(mTone*.55))*brightMix;
+        R[i]=r*(1-brightMix)+(r*(1-mTone*.42)+bpR*(.38+mRes*.42)+hpR*(mTone*.55))*brightMix;
       }
     }
-    if(hasMotion){
-      motionBufL[motionW]=l;motionBufR[motionW]=r;
-      motionPhL+=motionIncL;if(motionPhL>=tau)motionPhL-=tau;
-      motionPhR+=motionIncR;if(motionPhR>=tau)motionPhR-=tau;
-      const dL=motionBaseDelay+Math.sin(motionPhL)*motionDepth;
-      const dR=motionBaseDelay+Math.sin(motionPhR)*motionDepth;
-      const pL=motionW-dL,iL=Math.floor(pL),fL=pL-iL;
-      const pR=motionW-dR,iR=Math.floor(pR),fR=pR-iR;
-      const tapL=motionBufL[iL&motionMask]+(motionBufL[(iL+1)&motionMask]-motionBufL[iL&motionMask])*fL;
-      const tapR=motionBufR[iR&motionMask]+(motionBufR[(iR+1)&motionMask]-motionBufR[iR&motionMask])*fR;
-      motionW=(motionW+1)&motionMask;
-      const wM=mMotion*.46;
-      l=l*(1-wM*.35)+tapL*wM;
-      r=r*(1-wM*.35)+tapR*wM;
-    }
-    if(hasSpace){
-      const apG=.52+mSpace*.18,fb=.2+mSpace*.44;
-      const inL=l+spFbR*fb,inR=r-spFbL*fb;
-      const yL1=spL1[spIL1]-apG*inL;spL1[spIL1]=inL+apG*yL1;if(++spIL1>=spLenL1)spIL1=0;
-      const yL2=spL2[spIL2]-apG*yL1;spL2[spIL2]=yL1+apG*yL2;if(++spIL2>=spLenL2)spIL2=0;
-      const yR1=spR1[spIR1]-apG*inR;spR1[spIR1]=inR+apG*yR1;if(++spIR1>=spLenR1)spIR1=0;
-      const yR2=spR2[spIR2]-apG*yR1;spR2[spIR2]=yR1+apG*yR2;if(++spIR2>=spLenR2)spIR2=0;
-      spFbL+=spDampLp*(yL2-spFbL);spFbR+=spDampLp*(yR2-spFbR);
-      const wet=mSpace*.52;
-      l=l*(1-wet*.3)+spFbL*wet;
-      r=r*(1-wet*.3)+spFbR*wet;
-    }
-    out[0]=l;out[1]=r;
+    svfL1=l1;svfL2=l2;svfR1=r1;svfR2=r2;
   }
-  return {reset,processSample};
+  function motion(/** @type {Float64Array} */ L,/** @type {Float64Array} */ R,/** @type {number} */ from,/** @type {number} */ to){
+    const bufL=motionBufL,bufR=motionBufR;let w=motionW,t=at;
+    for(let i=from;i<to;i++,t++){
+      const l=L[i],r=R[i];bufL[w]=l;bufR[w]=r;
+      // The delay is shorter than the buffer: adding its length keeps the position positive.
+      const pL=w+motionSize-motionBaseDelay-(mL0+t*(mL1+t*mL2))*motionDepth,iL=pL|0,fL=pL-iL;
+      const pR=w+motionSize-motionBaseDelay-(mR0+t*(mR1+t*mR2))*motionDepth,iR=pR|0,fR=pR-iR;
+      const aL=bufL[iL&motionMask],aR=bufR[iR&motionMask];
+      w=(w+1)&motionMask;
+      L[i]=l*(1-wM*.35)+(aL+(bufL[(iL+1)&motionMask]-aL)*fL)*wM;
+      R[i]=r*(1-wM*.35)+(aR+(bufR[(iR+1)&motionMask]-aR)*fR)*wM;
+    }
+    motionW=w;const n=to-from;
+    motionPhL+=motionIncL*n;if(motionPhL>=tau)motionPhL-=tau;
+    motionPhR+=motionIncR*n;if(motionPhR>=tau)motionPhR-=tau;
+  }
+  function space(/** @type {Float64Array} */ L,/** @type {Float64Array} */ R,/** @type {number} */ from,/** @type {number} */ to){
+    const bL1=spL1,bL2=spL2,bR1=spR1,bR2=spR2;let iL1=spIL1,iL2=spIL2,iR1=spIR1,iR2=spIR2,backL=spFbL,backR=spFbR;
+    for(let i=from;i<to;i++){
+      const l=L[i],r=R[i],inL=l+backR*fb,inR=r-backL*fb;
+      const yL1=bL1[iL1]-apG*inL;bL1[iL1]=inL+apG*yL1;if(++iL1>=spLenL1)iL1=0;
+      const yL2=bL2[iL2]-apG*yL1;bL2[iL2]=yL1+apG*yL2;if(++iL2>=spLenL2)iL2=0;
+      const yR1=bR1[iR1]-apG*inR;bR1[iR1]=inR+apG*yR1;if(++iR1>=spLenR1)iR1=0;
+      const yR2=bR2[iR2]-apG*yR1;bR2[iR2]=yR1+apG*yR2;if(++iR2>=spLenR2)iR2=0;
+      backL+=spDampLp*(yL2-backL);backR+=spDampLp*(yR2-backR);
+      L[i]=l*(1-wet*.3)+backL*wet;R[i]=r*(1-wet*.3)+backR*wet;
+    }
+    spIL1=iL1;spIL2=iL2;spIR1=iR1;spIR2=iR2;spFbL=backL;spFbR=backR;
+  }
+  return {reset,process};
 }
 /* Self-contained opt-in voice, embedded in the Nodal factory. Source banks are
    shared by voices of this recipe; each voice owns all oscillator/filter states. */
@@ -302,7 +349,6 @@ function createEmiliaWeaveVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen
   const recipe=/** @type {import('../ts/nodal/emiliaWeave').EmiliaWeave} */ (plan.emiliaWeave),hx=recipe.hxSource,char=recipe.character??null,oversampling=hx?4:2,n=plan.nodes.length,sr=sampleRate*oversampling,tableSize=2048,levels=[1,2,4,8,16,32];
   const stereoWidth=clamp(char?.width??0,0,1),organGrit=clamp(char?.grit??1,0,1);
   const sculpt=char?createNodalSculptStage({tone:char.tone??0,resonance:char.resonance??0,envMod:0,drive:0,motion:char.motion??0,space:char.space??0,damping:.45},sampleRate):null;
-  const sculptOut=sculpt?new Float64Array(2):null;
   if(sculpt)sculpt.reset((options.seed??plan.seed)>>>0);
   const fixed=emiliaFixedFor(plan,sampleRate);
   const hxCount=hx?.operators.length??0,hxPhase=new Float64Array(hxCount),hxStep=new Float64Array(hxCount),hxMask=new Float64Array(hxCount),hxMip=new Int8Array(hxCount),hxNext=new Int8Array(hxCount),hxMix=new Float64Array(hxCount);
@@ -517,7 +563,7 @@ function createEmiliaWeaveVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen
     for(let i=start;i<start+frames;i++){
       for(let k=0;k<oversampling;k++)sample();
       let l=lastMid-lastSide,r=lastMid+lastSide;
-      if(sculpt){sculpt.processSample(l,r,root,velocity,/** @type {Float64Array} */ (sculptOut));l=softKnee(/** @type {Float64Array} */ (sculptOut)[0]);r=softKnee(/** @type {Float64Array} */ (sculptOut)[1]);}
+      if(sculpt){stageL[0]=l;stageR[0]=r;sculpt.process(stageL,stageR,0,1,root,velocity);l=softKnee(stageL[0]);r=softKnee(stageR[0]);}
       else if(stereoWidth>0){l=softKnee(l);r=softKnee(r);}
       if(stereo){if(accumulate){left[i]+=l;right[i]+=r;}else{left[i]=l;right[i]=r;}}
       else{const mono=(l+r)*.5;if(accumulate)left[i]+=mono;else left[i]=mono;}
@@ -729,7 +775,6 @@ function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.N
   const organFold=(m.drive??0)>0?limit(plan.nodes.reduce((s,p)=>s+(p.role==='fold'?p.strength:0),0)/Math.max(1,n),0,1):0;
   const organDrive=(m.drive??0)>0?limit(plan.nodes.reduce((s,p)=>s+(p.role==='drive'?p.strength:0),0)/Math.max(1,n),0,1):0;
   const sculpt=createNodalSculptStage({tone:m.tone??0,resonance:m.resonance??0,envMod:m.envMod??0,drive:m.drive??0,motion:m.motion??0,space:m.space??0,damping:m.damping,organFold,organDrive},sr);
-  const sculptOut=sculpt?new Float64Array(2):null;
   // P3B6: these factors depend on the immutable instrument, never on the
   // played pitch. Compute once per prepared voice rather than at every CV tick.
   // Keep the original operation order for bit-identical acoustic output.
@@ -783,7 +828,40 @@ function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.N
   reset(options);
   function noteOff(){if(!released){released=true;releaseAge=0;releaseLevel=lastEnvelope;}}
   function setFrequency(/** @type {number} */ f){if(!Number.isFinite(f)||f<5||f>12000)return false;target=f;return true;}
-  function random(/** @type {number} */ k){let z=noise[k];z^=z<<13;z^=z>>>17;z^=z<<5;noise[k]=z>>>0;return noise[k]/2147483648-1;}
+  /** Modes k and k+1 after key-up; returns their peak. */
+  function ringPair(/** @type {number} */ k,/** @type {number} */ count){
+    const body=modalBlock.body,side=modalBlock.side;
+    const d=damp[k],e=damp[k+1],m0=mask[k],m1=mask[k+1],c0=cs[k],s0=sn[k],c1=cs[k+1],s1=sn[k+1],p0=pickup[k],p1=pickup[k+1],sp0=sidePickup[k],sp1=sidePickup[k+1];
+    let r0=real[k],i0=imag[k],r1=real[k+1],i1=imag[k+1],top0=0,top1=0;
+    for(let j=0;j<count;j++){
+      const a=r0*d+0,q=i0*d,b=r1*e+0,t=i1*e;
+      r0=(a*c0-q*s0)*m0;i0=(a*s0+q*c0)*m0;r1=(b*c1-t*s1)*m1;i1=(b*s1+t*c1)*m1;
+      top0=Math.max(top0,Math.abs(r0));top1=Math.max(top1,Math.abs(r1));
+      body[j]=body[j]+r0*p0+r1*p1;side[j]=side[j]+r0*sp0+r1*sp1;
+    }
+    real[k]=r0;imag[k]=i0;real[k+1]=r1;imag[k+1]=i1;
+    return Math.max(top0,top1);
+  }
+  /** Modes k and k+1 while their sources sound; only for modes without breath noise. */
+  function drivePair(/** @type {number} */ k,/** @type {number} */ count,/** @type {number} */ level){
+    const body=modalBlock.body,side=modalBlock.side,impulses=modalBlock.impulse,kick=sr*.004-age;
+    const d=damp[k],e=damp[k+1],m0=mask[k],m1=mask[k+1],c0=cs[k],s0=sn[k],c1=cs[k+1],s1=sn[k+1],p0=pickup[k],p1=pickup[k+1],sp0=sidePickup[k],sp1=sidePickup[k+1];
+    const tone0=toneDrive[k],tone1=toneDrive[k+1],hit0=impulseDrive[k],hit1=impulseDrive[k+1],low0=oneMinusDamp[k],low1=oneMinusDamp[k+1],w0=level*bandWeight[k],w1=level*bandWeight[k+1];
+    let r0=real[k],i0=imag[k],r1=real[k+1],i1=imag[k+1],or0=oscR[k],oi0=oscI[k],or1=oscR[k+1],oi1=oscI[k+1],top0=0,top1=0;
+    for(let j=0;j<count;j++){
+      const x0=or0,y0=oi0,x1=or1,y1=oi1;
+      or0=x0*c0-y0*s0;oi0=x0*s0+y0*c0;or1=x1*c1-y1*s1;oi1=x1*s1+y1*c1;
+      let in0=tone0*or0*low0*1.6,in1=tone1*or1*low1*1.6;
+      if(j<kick){const hit=impulses[j];in0+=hit0*hit*.035;in1+=hit1*hit*.035;}
+      in0*=w0;in1*=w1;
+      const a=r0*d+in0,q=i0*d,b=r1*e+in1,t=i1*e;
+      r0=(a*c0-q*s0)*m0;i0=(a*s0+q*c0)*m0;r1=(b*c1-t*s1)*m1;i1=(b*s1+t*c1)*m1;
+      top0=Math.max(top0,Math.abs(r0));top1=Math.max(top1,Math.abs(r1));
+      body[j]=body[j]+r0*p0+r1*p1;side[j]=side[j]+r0*sp0+r1*sp1;
+    }
+    real[k]=r0;imag[k]=i0;real[k+1]=r1;imag[k+1]=i1;oscR[k]=or0;oscI[k]=oi0;oscR[k+1]=or1;oscI[k+1]=oi1;
+    return Math.max(top0,top1);
+  }
   // N7: diagonal modal states are independent. Advance one mode through a
   // bounded segment, holding its coefficients/state in local scalar values.
   // Ordered sums and every recurrence operation match the sample reference.
@@ -835,6 +913,10 @@ function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.N
       const level=plan.excitation.level*velocity;
       let peak=peakInternal;
       for(let k=0;k<size;k++){
+        // Neighbouring modes never wait for each other: two at a time cost little more than one. Their sums keep the order.
+        if(k+1<size&&(released||breathDrive[k]===0&&breathDrive[k+1]===0&&(k>=n||dryKind[k]===0)&&(k+1>=n||dryKind[k+1]===0))){
+          peak=Math.max(peak,released?ringPair(k,count):drivePair(k,count,level));k++;continue;
+        }
         const c=cs[k],s=sn[k],d=damp[k],filter=mask[k],p=pickup[k],sp=sidePickup[k];
         let re=real[k],im=imag[k];
         if(released){
@@ -871,7 +953,8 @@ function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.N
         if(kind===0){
           let phase=sourcePhase[i];const step=sourceStep[i],mix=mipMix[i],filter=dryMask[i],a=dryTableA[i],b=dryTableB[i];
           for(let j=0;j<count;j++)if(dryEnvelopes[j]>0){
-            phase=(phase+step)%1;const x=phase*tableSize,k=Math.floor(x),fraction=x-k;
+            phase+=step;if(phase>=1)phase=phase<2?phase-1:phase%1;
+            const x=phase*tableSize,k=x|0,fraction=x-k;
             const v=a[k]+(a[k+1]-a[k])*fraction,w=b[k]+(b[k+1]-b[k])*fraction;
             const value=(v+(w-v)*mix)*filter,local=value*excitation*p*level*.4;
             dryBlock[j]+=local;drySideBlock[j]+=local*position*m.width*1.6;
@@ -890,30 +973,37 @@ function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.N
           for(let j=0;j<count;j++)if(dryEnvelopes[j]>0){const local=0*excitation*p*level*.4;dryBlock[j]+=local;drySideBlock[j]+=local*position*m.width*1.6;}
         }
       }
+      const contour=!!volume?.length,width=stageGain;
       for(let j=0;j<count;j++){
-        const amplitude=volume?.length?gain*curve(volume,Math.min(1,age/gateDenominator),1)/pickupNorm:plainAmplitude;
+        const amplitude=contour?gain*curve(volume,Math.min(1,(age+j)/gateDenominator),1)/pickupNorm:plainAmplitude;
         const bodyEnvelope=bodyEnvelopes[j],dryEnvelope=dryEnvelopes[j];
         const mid=(bodyBlock[j]*materialBody*bodyEnvelope+dryBlock[j]*materialDry*dryEnvelope)*amplitude;
         const spread=(sideBlock[j]*materialBody*bodyEnvelope+drySideBlock[j]*materialDry*dryEnvelope)*amplitude;
-        let l=mid-spread,r=mid+spread;
-        if(sculpt){sculpt.processSample(l,r,root,velocity,/** @type {Float64Array} */ (sculptOut));l=/** @type {Float64Array} */ (sculptOut)[0];r=/** @type {Float64Array} */ (sculptOut)[1];}
-        lastEnvelope=Math.min(1,age/attack);
-        if(!Number.isFinite(l)||!Number.isFinite(r)){faults++;ended=true;lastL=lastR=0;}
+        stageL[j]=mid-spread;stageR[j]=mid+spread;width[j]=amplitude;
+      }
+      if(sculpt)sculpt.process(stageL,stageR,0,count,root,velocity);
+      let xl=dcXL,yl=dcYL,xr=dcXR,yr=dcYR,outL=lpL,outR=lpR,heardL=lastL,heardR=lastR,done=0,tailPeak=blockTailPeak;
+      for(let j=0;j<count;j++){
+        let l=stageL[j],r=stageR[j];
+        if(!Number.isFinite(l)||!Number.isFinite(r)){faults++;ended=true;heardL=heardR=0;}
         else{
-          l=Math.tanh(l);r=Math.tanh(r);
-          const dl=l-dcXL+.9995*dcYL,dr=r-dcXR+.9995*dcYR;dcXL=l;dcXR=r;dcYL=dl;dcYR=dr;
-          lpL+=lp*(dl-lpL);lpR+=lp*(dr-lpR);
+          l=tanh(l);r=tanh(r);
+          const dl=l-xl+.9995*yl,dr=r-xr+.9995*yr;xl=l;xr=r;yl=dl;yr=dr;
+          outL+=lp*(dl-outL);outR+=lp*(dr-outR);
           // An authored zero is an output mute, including DC/lowpass memory.
           // Keep internal filters advancing for a later nonzero contour value.
-          const contourSilent=!!volume&&amplitude===0;
-          lastL=contourSilent?0:lpL;lastR=contourSilent?0:lpR;
-          if(released)releaseAge++;age++;
+          const contourSilent=!!volume&&width[j]===0;
+          heardL=contourSilent?0:outL;heardR=contourSilent?0:outR;done++;
         }
-        if(tailOnly)blockTailPeak=Math.max(blockTailPeak,Math.abs(lastL),Math.abs(lastR));
-        const index=output+j,mono=(lastL+lastR)*.5;
-        if(stereo){if(accumulate){left[index]+=lastL;right[index]+=lastR;}else{left[index]=lastL;right[index]=lastR;}}
-        else if(accumulate)left[index]+=mono;else left[index]=mono;
+        if(tailOnly)tailPeak=Math.max(tailPeak,Math.abs(heardL),Math.abs(heardR));
+        const index=output+j;
+        if(stereo){if(accumulate){left[index]+=heardL;right[index]+=heardR;}else{left[index]=heardL;right[index]=heardR;}}
+        else if(accumulate)left[index]+=(heardL+heardR)*.5;else left[index]=(heardL+heardR)*.5;
       }
+      dcXL=xl;dcYL=yl;dcXR=xr;dcYR=yr;lpL=outL;lpR=outR;lastL=heardL;lastR=heardR;blockTailPeak=tailPeak;
+      // The level of the last sample, from which a release starts.
+      lastEnvelope=Math.min(1,(age+Math.max(0,done-1))/attack);
+      age+=done;if(released)releaseAge+=done;
       output+=count;
     }
     quietTailPeak=allTailOnly?blockTailPeak:Infinity;
@@ -1018,100 +1108,119 @@ function createOpenNodalVoice(/** @type {Xen.NodalPlan} */ plan,/** @type {Xen.N
     reset(options);
     function noteOff() { if (!released) { released = true; releaseAge = 0; releaseLevel = lastEnvelope; } }
     function setFrequency(/** @type {number} */ hz) { if (!Number.isFinite(hz) || hz < 5 || hz > 12000) return false; targetRoot = hz; return true; }
-    function sample() {
-      if (ended) return 0;
-      if (!released && (age >= watchdogFrames || (!held && age >= gateFrames))) noteOff();
-      if ((controlCounter++ & 15) === 0 && (pitchCurve || Math.abs(targetRoot - root) > 1e-8)) {
-        if (Math.abs(targetRoot - root) > 1e-8) root *= Math.pow(targetRoot / root, glideStep); coefficients();
-      }
-      let envelope = Math.min(1, age / attack);
-      if (released) { envelope = releaseLevel * Math.max(0, 1 - releaseAge / release); if (releaseAge++ >= release) { ended = true; return 0; } }
-      lastEnvelope = envelope;
-      const driven = !released && (plan.excitation.kind !== 'impulse' || age < sr * .004);
-      // All nodes share the same age/rate decay; evaluate it once per sample.
-      const toneAttack = driven && plan.excitation.kind === 'tone' && age < sr * .002;
-      const sourceDecay = !driven ? 0 : toneAttack ? attackLaws.tone[age]
-        : plan.excitation.kind === 'impulse' ? attackLaws.impulse[age] : 0;
-      if (driven) for (let i = 0; i < n; i++) {
-        const program = plan.nodes[i]; let source = 0;
-        if (plan.excitation.kind === 'tone') {
-          const r = oscReal[i], q = oscImag[i]; oscReal[i] = r * phaseCos[i] - q * phaseSin[i]; oscImag[i] = r * phaseSin[i] + q * phaseCos[i];
+    // The plan as plain lists, so that no sample walks through objects. Built once per voice, never while it sounds.
+    const nn=n*n,nonlinear=Int32Array.from(plan.nonlinearNodes),folds=Int8Array.from(plan.nodes,node=>node.role==='fold'?1:0);
+    const vectors=new Float64Array(nn*3),pickups=new Float64Array(size),nodeDrive=Float64Array.from(plan.nodes,node=>node.excitation);
+    const sourceKind=plan.excitation.kind==='tone'?0:plan.excitation.kind==='breath'?1:2;
+    for(let band=0;band<3;band++){vectors.set(plan.bands[band].vectors,band*nn);pickups.set(plan.bands[band].pickup,band*n);}
+    // Emilia: 0 = none, 1 = two added partials, 2 = six.
+    const colorKind=Int8Array.from(plan.nodes,(_,i)=>{const c=plan.emiliaExcitation?.[i];return !c?0:c.partials?2:1;});
+    const modeDrive=new Float64Array(size);let hasModeDrive=false;
+    for(let band=0;band<3;band++)for(let j=0;j<n;j++){const d=plan.emiliaModeDrive?.[band]?.[j];if(d){modeDrive[band*n+j]=d;hasModeDrive=true;}}
+    const excitationLevel=plan.excitation.level,inputDrive=plan.emiliaInputDrive??1,kindGain=sourceKind===1?.008:.24;
+    /** The sources of all nodes for one sample; `a` is its age. */
+    function excite(/** @type {number} */ a,/** @type {boolean} */ toneAttack,/** @type {number} */ sourceDecay){
+      for(let i=0;i<n;i++){
+        let source=0;
+        if(sourceKind===0){
+          const r=oscReal[i],q=oscImag[i],c=r*phaseCos[i]-q*phaseSin[i];oscReal[i]=c;oscImag[i]=r*phaseSin[i]+q*phaseCos[i];
           // Emilia-only material excitation. Relationship-shaped harmonic drive
           // feeds the SAME modal eigenmodes as the original source, rather than
           // piling a parallel oscillator/effect on the output.
-          const color = plan.emiliaExcitation?.[i];
-          if (color?.partials) {
-            // Six bandlimited Chebyshev partials excite the existing modal
-            // body. Their strengths come from geometry, not the played pitch.
-            const c=oscReal[i],partials=color.partials;
-            let prev=1,now=c,excited=partials[0]*c*harmonicMasks[i*6];
-            for(let h=2;h<=partials.length;h++){
-              const next=2*c*now-prev;prev=now;now=next;
-              excited+=partials[h-1]*next*harmonicMasks[i*6+h-1];
+          if(colorKind[i]===0)source=c*.0018*48000/sr;
+          else{
+            const color=plan.emiliaExcitation[i];
+            if(colorKind[i]===2){
+              // Six bandlimited Chebyshev partials excite the existing modal
+              // body. Their strengths come from geometry, not the played pitch.
+              const partials=color.partials;
+              let prev=1,now=c,excited=partials[0]*c*harmonicMasks[i*6];
+              for(let h=2;h<=partials.length;h++){
+                const next=2*c*now-prev;prev=now;now=next;
+                excited+=partials[h-1]*next*harmonicMasks[i*6+h-1];
+              }
+              const sustain=color.sustain+(1-color.sustain)*timbreEnv[i];
+              timbreEnv[i]*=timbreStep[i];
+              source=excited*color.scale*sustain*.0018*48000/sr;
+            }else{
+              const c2=2*c*c-1,c3=(4*c*c-3)*c;
+              source=(c+color.second*c2+color.third*c3)*color.scale*.0018*48000/sr;
             }
-            const sustain=color.sustain+(1-color.sustain)*timbreEnv[i];
-            timbreEnv[i]*=timbreStep[i];
-            source=excited*color.scale*sustain*.0018*48000/sr;
-          } else if (color) {
-            const c1=oscReal[i],c2=2*c1*c1-1,c3=(4*c1*c1-3)*c1;
-            source = (c1+color.second*c2+color.third*c3)*color.scale*.0018*48000/sr;
-          } else source = oscReal[i] * .0018 * 48000 / sr;
-          if (toneAttack) source += attackPhaseGain[i] * sourceDecay;
-        } else {
-          let z = noise[i]; z ^= z << 13; z ^= z >>> 17; z ^= z << 5; noise[i] = z >>> 0;
-          const rnd = noise[i] / 2147483648 - 1;
-          noiseLow[i] += sourceNoiseStep[i] * (rnd - noiseLow[i]);
-          source = plan.excitation.kind === 'breath' ? noiseLow[i] * .008 * 48000 / sr : noiseLow[i] * .24 * 48000 / sr * sourceDecay;
+          }
+          if(toneAttack)source+=attackPhaseGain[i]*sourceDecay;
+        }else{
+          let z=noise[i];z^=z<<13;z^=z>>>17;z^=z<<5;z>>>=0;noise[i]=z;
+          const low=noiseLow[i]+sourceNoiseStep[i]*(z/2147483648-1-noiseLow[i]);noiseLow[i]=low;
+          source=low*kindGain*48000/sr;if(sourceKind===2)source*=sourceDecay;
         }
-        sources[i] = source * program.excitation * plan.excitation.level * velocity;
+        sources[i]=source*nodeDrive[i]*excitationLevel*velocity;
       }
-      let out = 0;
-      for (let band = 0; band < 3; band++) {
-        const basis = plan.bands[band].vectors, offset = band * n, level = band === 0 ? 1 : band === 1 ? .22 : .08;
-        for (let j = 0; j < n; j++) {
-          let input = 0;
-          if (driven) for (let i = 0; i < n; i++) input += basis[i * n + j] * sources[i] * level;
-          const k = offset + j;
-          if (plan.emiliaModeDrive?.[band]?.[j]) {
+    }
+    /** One sample of the resonating body: every mode, then the bending nodes feed back into them. */
+    function resonate(/** @type {boolean} */ driven){
+      let out=0;const bends=nonlinear.length;
+      for(let band=0;band<3;band++){
+        const offset=band*n,basis=band*nn,level=band===0?1:band===1?.22:.08;
+        for(let j=0;j<n;j++){
+          const k=offset+j,c=cos[k],s=sin[k],d=damping[k],open=mask[k];
+          let input=0;
+          if(driven)for(let i=0,at=basis+j;i<n;i++,at+=n)input+=vectors[at]*sources[i]*level;
+          if(hasModeDrive&&modeDrive[k]!==0){
             // Excite the graph's *collective* eigenmode directly; this is still
             // the same physical modal body, not an added post-FX oscillator.
-            const r=modeOscR[k],im=modeOscI[k];
-            modeOscR[k]=r*cos[k]-im*sin[k];modeOscI[k]=r*sin[k]+im*cos[k];
-            if(driven)input+=modeOscR[k]*plan.emiliaModeDrive[band][j]*.0018*48000/sr;
+            const r=modeOscR[k],im=modeOscI[k],next=r*c-im*s;
+            modeOscR[k]=next;modeOscI[k]=r*s+im*c;
+            if(driven)input+=next*modeDrive[k]*.0018*48000/sr;
           }
-          const r = real[k] * damping[k] + input, q = imag[k] * damping[k];
-          real[k] = (r * cos[k] - q * sin[k]) * mask[k]; imag[k] = (r * sin[k] + q * cos[k]) * mask[k];
+          const r=real[k]*d+input,q=imag[k]*d;
+          real[k]=(r*c-q*s)*open;imag[k]=(r*s+q*c)*open;
         }
         // Only nonlinear organs need a local projection. All read the same step state.
-        for (const i of plan.nonlinearNodes) {
-          let local = 0; for (let j = 0; j < n; j++) local += basis[i * n + j] * real[offset + j];
-          const program = plan.nodes[i], drive = nonlinearDrive[i];
-          const shaped = program.role === 'fold' ? Math.sin(local * drive) / drive : Math.tanh(local * drive) / drive;
-          deltas[i] = .8 * (shaped - local);
+        for(let b=0;b<bends;b++){
+          const i=nonlinear[b],row=basis+i*n,drive=nonlinearDrive[i];
+          let local=0;for(let j=0;j<n;j++)local+=vectors[row+j]*real[offset+j];
+          const shaped=(folds[i]===1?Math.sin(local*drive):tanh(local*drive))/drive;
+          deltas[b]=.8*(shaped-local);
         }
-        for (let j = 0; j < n; j++) {
-          let correction = 0; for (const i of plan.nonlinearNodes) correction += basis[i * n + j] * deltas[i];
-          real[offset + j] += correction;
-          out += real[offset + j] * plan.bands[band].pickup[j];
+        for(let j=0;j<n;j++){
+          const k=offset+j;let value=real[k];
+          if(bends>0){let correction=0;for(let b=0;b<bends;b++)correction+=vectors[basis+nonlinear[b]*n+j]*deltas[b];value+=correction;real[k]=value;}
+          out+=value*pickups[k];
         }
       }
-      const contourGain = volumeCurve?.length ? curveAt(volumeCurve, Math.min(1, age / gateDenominator), 1) : 1;
-      out *= gain * envelope * contourGain * 1.8 / pickupNorm;
-      if (!Number.isFinite(out)) { faults++; ended = true; return 0; }
-      // Fixed bounded output, DC blocker, anti-alias filtering. No adaptive loudness pumping.
-      if(plan.emiliaInputDrive!=null)out *= plan.emiliaInputDrive;
-      out = Math.tanh(out);
-      const dc = out - dcX + .9995 * dcY; dcX = out; dcY = dc;
-      lp1 += lp * (dc - lp1); lp2 += lp * (lp1 - lp2);
-      age++;
-      return volumeCurve && contourGain === 0 ? 0 : lp2;
+      return out;
     }
     function process(/** @type {Float32Array} */ left, /** @type {Float32Array | undefined} */ right, start = 0, frames = left.length - start, accumulate = false) {
-      for (let i = start; i < start + frames; i++) {
-        let value = sample(); if (oversampling === 2) value = sample();
-        if (accumulate) { left[i] += value; if (right && right !== left) right[i] += value; }
-        else { left[i] = value; if (right && right !== left) right[i] = value; }
+      const stereo=!!right&&right!==left,contour=!!volumeCurve?.length,tone=sourceKind===0,impulse=sourceKind===2,strikeEnd=sr*.004,toneEnd=sr*.002;
+      // Everything that changes per sample is a local number here and written back once: numbers kept in the closure are boxed anew
+      // at every write, which made garbage in the audio thread.
+      let a=age,ra=releaseAge,counter=controlCounter,x=dcX,y=dcY,p1=lp1,p2=lp2,heard=0,envelope=lastEnvelope;
+      for(let index=start,end=start+frames;index<end;index++){
+        for(let pass=0;pass<oversampling;pass++){
+          if(ended){heard=0;continue;}
+          if(!released&&(a>=watchdogFrames||(!held&&a>=gateFrames))){released=true;ra=0;releaseLevel=envelope;}
+          if((counter++&15)===0&&(pitchCurve||Math.abs(targetRoot-root)>1e-8)){
+            if(Math.abs(targetRoot-root)>1e-8)root*=Math.pow(targetRoot/root,glideStep);
+            age=a;coefficients();
+          }
+          envelope=Math.min(1,a/attack);
+          if(released){envelope=releaseLevel*Math.max(0,1-ra/release);if(ra++>=release){ended=true;heard=0;continue;}}
+          const driven=!released&&(!impulse||a<strikeEnd);
+          if(driven){const toneAttack=tone&&a<toneEnd;excite(a,toneAttack,toneAttack?attackLaws.tone[a]:impulse?attackLaws.impulse[a]:0);}
+          let out=resonate(driven);
+          const contourGain=contour?curveAt(volumeCurve,Math.min(1,a/gateDenominator),1):1;
+          out*=gain*envelope*contourGain*1.8/pickupNorm;
+          if(!Number.isFinite(out)){faults++;ended=true;heard=0;continue;}
+          // Fixed bounded output, DC blocker, anti-alias filtering. No adaptive loudness pumping.
+          out=tanh(out*inputDrive);
+          const dc=out-x+.9995*y;x=out;y=dc;
+          p1+=lp*(dc-p1);p2+=lp*(p1-p2);a++;
+          heard=volumeCurve&&contourGain===0?0:p2;
+        }
+        if(accumulate){left[index]+=heard;if(stereo)right[index]+=heard;}
+        else{left[index]=heard;if(stereo)right[index]=heard;}
       }
+      age=a;releaseAge=ra;controlCounter=counter;dcX=x;dcY=y;lp1=p1;lp2=p2;lastEnvelope=envelope;
       return !ended;
     }
     return {process, reset,getTemplate:()=>({damping,timbreStep,initialNoise,initialPhase,initialR,initialI,initialModeR,initialModeI,lp,nonlinearDrive,sourceNoiseStep}), rememberPitch:(/** @type {import('../ts/nodal/preparation').PitchBank} */ bank)=>rememberPitch(family,frequency,[cos,sin,mask,phaseCos,phaseSin,harmonicMasks],bank), noteOff, setFrequency, get ended() { return ended; }, snapshot: () => ({ageFrames: Math.floor(age / oversampling), frequency: root, targetFrequency: targetRoot, released, ended, faults})};

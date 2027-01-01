@@ -482,7 +482,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
     current.promise=live.createPlayer(context,config.getOutput(context),{
       acquire:(cost,lane)=>!disposed&&owner===current&&(lane==='wave'||lane==='particle')?config.acquire(lane,1,context):null,
       onError:error=>{if(owner===current&&!disposed)config?.onError?.(error);},onEnded:id=>{if(owner===current){heldVoices.delete(id);liveVoices.delete(id);}}
-    },{costForPlan:surfaceCost,tailCostForPlan:(plan,rate)=>nodalLivePlanCosts(plan,rate).tail,maxCost:16,maxVoices:32,tailCostScale:.75,preserveTails:true,prepareOnControl:true,separateLanes:true,separateKeyboard:true,sharedCapacity:true,priority:'secondary'}).then(player=>{
+    },{costForPlan:surfaceCost,tailCostForPlan:(plan,rate)=>nodalLivePlanCosts(plan,rate).tail,maxCost:16,maxVoices:32,tailCostScale:.75,preserveTails:true,prepareOnControl:true,separateLanes:true,separateKeyboard:true,sharedCapacity:true,priority:'secondary',rehearse:true}).then(player=>{
       if(disposed||owner!==current){player.dispose();return null;}
       current.player=player;player.placement?.(placementState);return player;
     }).catch(error=>{if(owner===current)owner=null;throw error;});
