@@ -72,6 +72,18 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
  await until('own sound after reload',async()=>/^holomorph:user:/.test((await status())?.sounds.keyboard??''),15000);
  await p.getByRole('button',{name:'Keyboard sound editor'}).click();await panel.waitFor();
  assert.equal(await panel.locator('select').first().evaluate(s=>s.selectedOptions[0].textContent),'Quiet Storm');
+ // The shared interval editor and Undo stay bound to the selected sound, even across a file import.
+ const kinA=panel.getByRole('textbox',{name:'Kin A, typed'});
+ await kinA.fill('7/4');await kinA.press('Enter');
+ assert.equal(await kinA.inputValue(),'7/4');
+ assert.equal(await panel.getByRole('button',{name:'Undo'}).isEnabled(),true);
+ const choosing=p.waitForEvent('filechooser');
+ await panel.getByRole('button',{name:'Import',exact:true}).click();
+ await (await choosing).setFiles({name:'second.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({
+  format:'xensonar.holomorph',version:1,user:[{id:'user:second',name:'Second',params:{kinA:1.25}}]
+ }))});
+ await until('import selected',async()=>await kinA.inputValue()==='5/4');
+ assert.equal(await panel.getByRole('button',{name:'Undo'}).isDisabled(),true);
  // another family in the same lane: the window goes along or closes
  await pick('Keyboard','Stretched World');await panel.waitFor({state:'detached'});
  assert.deepEqual(errors,[]);

@@ -960,8 +960,9 @@ function Wwe(/** @type {Xen.Props<'transientRuntime'>} */ e, t) {
 }
 function qwe(/** @type {Xen.Props<'transientRuntime'>} */ e, /** @type {import('../../ts/live/particleVoice').ParticleHit} */ t) {
   const nodalId = t.presetOverride ?? e.particlePreset;
+  const holomorph = typeof nodalId === "string" && nodalId.startsWith("holomorph:");
   const excitationVolume =
-    typeof nodalId === "string" && nodalId.startsWith("schwebwerk:") && typeof t.excitation === "number"
+    typeof nodalId === "string" && (nodalId.startsWith("schwebwerk:") || holomorph) && typeof t.excitation === "number"
       ? t.excitation * PARTICLE_REFERENCE_VOLUME
       : t.volume;
   if (
@@ -1082,6 +1083,10 @@ function qwe(/** @type {Xen.Props<'transientRuntime'>} */ e, /** @type {import('
       id: nodalId,
       hz: t.freq,
       velocity: pVel,
+      ...(holomorph ? {
+        when: t.when,
+        impact: t.impactPosition ? rZ(t.impactPosition.x, t.impactPosition.y, e.particleGradientX, e.particleGradientY) : undefined
+      } : {}),
       gateMs: pGateMs,
       isPreview: isPrev,
       held: t.sustainExtended === true,

@@ -1,18 +1,28 @@
 /* SOUND-PANEL-01 · a Nodal instrument in the "Edit" window: material, excitation and every node. Nodes are added, removed and moved on
    the field of the Nodal Room. A change is worked out first; the lane changes over when it is ready. */
 const nodalKept = new Map();
-let nodalTimer = 0, /** @type {{ id: string; text: string } | null} */ nodalProblem = null;
+const /** @type {Map<string, number>} */ nodalTimers = new Map(), /** @type {Map<string, string>} */ nodalProblems = new Map();
 panelModels.nodal = (lane) => {
   const T = panelText, R = panelRange, surfaces = __XenNodalSurfaces;
   const send = (/** @type {string} */ id) => {
-    nodalTimer = 0;
-    surfaces.draft(id, nodalKept.get(id) ?? null).then(() => { if (nodalProblem?.id === id) { nodalProblem = null; __xenSoundWindow.refresh(); } },
-      (error) => { nodalProblem = { id, text: String(error?.message ?? error).replace(/^\[nodal\] /, '') }; __xenSoundWindow.refresh(); });
+    nodalTimers.delete(id);
+    const recipe = nodalKept.get(id);
+    surfaces.draft(id, recipe ?? null).then((applied) => {
+      if (applied && recipe === nodalKept.get(id) && nodalProblems.delete(id)) __xenSoundWindow.refresh();
+    }, (error) => {
+      if (recipe !== nodalKept.get(id)) return;
+      nodalProblems.set(id, String(error?.message ?? error).replace(/^\[nodal\] /, ''));
+      __xenSoundWindow.refresh();
+    });
   };
   const library = panelLibrary({
     prefix: 'nodal:', label: 'Nodal', library: __XenNodalLibrary, kept: nodalKept,
     find: surfaces.saved,
-    apply(id) { if (nodalTimer) clearTimeout(nodalTimer); nodalTimer = window.setTimeout(send, 90, id); }
+    apply(id) {
+      const timer = nodalTimers.get(id);
+      if (timer !== undefined) clearTimeout(timer);
+      nodalTimers.set(id, window.setTimeout(send, 90, id));
+    }
   });
   const ROLES = /** @type {readonly (readonly [string, string])[]} */ ([['sub', 'Sub'], ['resonator', 'Resonator'], ['formant', 'Formant'], ['fold', 'Fold'], ['drive', 'Drive'], ['tilt', 'Tilt']]);
   const COLOURS = /** @type {Record<string, string>} */ (Object.fromEntries(ROLES.map(([id]) => [id, /** @type {any} */ (__NodalOrgans)[id].color])));
@@ -34,7 +44,7 @@ panelModels.nodal = (lane) => {
     title: 'Nodal', accent: '#78d9d0', fallback: __XenNodalFactoryTroodleKey,
     about: 'Nodes vibrate like parts of one body. Where they are close they are coupled and pass their vibration on.',
     sounds: () => panelSounds(lane, 'nodal'),
-    name: (id) => library.now(id)?.name ?? null, isOwn: library.isOwn, isEdited: library.isEdited, status: library.status, problem: (id) => (nodalProblem?.id === id ? nodalProblem.text : ''),
+    name: (id) => library.now(id)?.name ?? null, isOwn: library.isOwn, isEdited: library.isEdited, status: library.status, problem: (id) => nodalProblems.get(id) ?? '',
     params: library.now, saved: (id) => surfaces.saved(id),
     edit: (id, params) => library.change(id, params ? __XenNodalModel.normalize({ ...params, nodes: params.nodes.map((/** @type {any} */ n) => (n.ratioText ? { ...n, ratioText: String(n.ratio) } : n)) }) : null),
     commit: library.commit, saveAs: library.saveAs, remove: library.remove,

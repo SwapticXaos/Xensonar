@@ -90,7 +90,7 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
       - `src/post-oct/032b-xen-room-multitrack-ui-panels.js` — Stateless presentation panels (`XmtHeader`, `XmtTransportBar`, `XmtMaterialMasterBar`, `XmtListView`, `XmtSelectionBar`, `XmtTrackFxBar`) and tooltips.
       - `src/post-oct/032-xen-room-multitrack.js` — `XenMultitrackRoom` timeline workspace, transport state, inspector, and room registration.
   - **Schwebwerk (`js-040-xen-chunk-schwebwerk`, `src/ts/schwebwerk/`, `src/mix/02b_schwebwerk.js`):** Live Room synth whose voices tune by listening; one AudioWorklet with one output per lane, sound editor over the Live Room. See `docs/PATCH_SCHWEBWERK-LIVE-01.md`.
-  - **Holomorph (`src/holomorph/`):** Live Room synth that folds a turning point on the unit circle; its partials' relatives sit on the live grid. One AudioWorklet with one output per lane, lazy chunk. See `docs/HOLOMORPH_ARCHITECTURE.md`.
+  - **Holomorph (`src/holomorph/`):** Live Room synth that folds a turning point on the unit circle; its partials' relatives sit on the live grid. One stereo AudioWorkletNode per active lane, shared module and lazy chunk. See `docs/HOLOMORPH_ARCHITECTURE.md`.
   - **Sound window (`src/soundpanel/`, `src/mix/01c_sound_panel.js`, `src/audio/05c_classic_sounds.js`):** the "Edit" window of every Live Room sound family, own Classic sounds, and the particle echo of the sustained synths. See `docs/PATCH_SOUND-PANEL-01.md`.
   - **Psy Lab Room (`js-020c-xen-room-psylab`, `src/ts/psylab/`):**
     - Full subsystem map, ownership matrix, and semantic unit invariants: `docs/PSYLAB_ARCHITECTURE.md`.

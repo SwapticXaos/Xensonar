@@ -811,7 +811,7 @@ function Whe(/** @type {Xen.Props<'audioCtx'> & { refs: import('../ts/live/toneP
         }
         p.length = b;
         const strength = (/** @type {import('../ts/live/tonePath').WaitingHit} */ hit) =>
-          hit.excitation !== undefined && hit.preset.startsWith("schwebwerk:")
+          hit.excitation !== undefined && (hit.preset.startsWith("schwebwerk:") || hit.preset.startsWith("holomorph:"))
             ? hit.excitation * PARTICLE_REFERENCE_VOLUME
             : hit.amp;
         f.sort((v, w) => strength(w) - strength(v));

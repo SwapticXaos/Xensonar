@@ -20,6 +20,8 @@ export type HolomorphParam = readonly [
 ];
 
 /** What the kernel understands. Notes carry a number, never a text. */
+export interface HolomorphImpact { brightness: number; attackHardness: number }
+
 export type HolomorphMessage =
   | {
       t: 'on';
@@ -32,6 +34,9 @@ export type HolomorphMessage =
       cap?: number;
       /** Without the grandchildren, for particles. */
       lite?: 0 | 1;
+      /** Scheduled particle onset in AudioContext seconds. */
+      when?: number;
+      impact?: HolomorphImpact;
       /** Ends by itself after these seconds. */
       gate?: number;
     }
@@ -100,7 +105,7 @@ export interface HolomorphEngine {
   setAll(params: number[]): void;
   setGain(gain: number, now?: boolean): void;
   gain(): number;
-  /** Largest sample since the last question, for a picture. */
+  /** The lane is connected to its worklet. */
   ready(): boolean;
   dispose(): void;
 }
@@ -110,6 +115,8 @@ export interface HolomorphNoteOptions {
   /** Longest release in seconds. */
   cap?: number;
   lite?: boolean;
+  when?: number;
+  impact?: HolomorphImpact;
 }
 
 export interface HolomorphHost {

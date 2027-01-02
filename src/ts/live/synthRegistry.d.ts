@@ -53,6 +53,9 @@ export interface DirectTrigger {
   macro?: number;
   /** The two colours the Timbre Gradient mixes at this position, each 0…1. */
   tint?: { wire: number; shine: number } | null;
+  /** Particle collision time in AudioContext seconds and its two timbre gradients. */
+  when?: number;
+  impact?: { brightness: number; attackHardness: number };
   /** Ends after this time. Otherwise a key sounds until it is released. */
   gateMs?: number;
   isPreview?: boolean;

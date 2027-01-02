@@ -14,10 +14,10 @@ Stand 2027-01-02. Kürzel im Code: `HOLOMORPH-01`.
 
 ## Klangerzeugung
 
-Ein Ton ist ein Punkt auf dem Einheitskreis, der sich mit der Tonhöhe dreht. Jeder Schritt einer Umlaufbahn schickt ihn durch eine holomorphe
-Abbildung (Quotient zweier Blaschke-Faktoren). Sie bildet den Kreis auf sich selbst ab und läuft genau einmal um. Daraus folgt:
+Ein Ton ist ein Punkt auf dem Einheitskreis, der sich mit der Tonhöhe dreht. Jeder Schritt einer Umlaufbahn schickt ihn durch eine auf dem Kreis reguläre
+rationale Abbildung (z mal dem Quotienten zweier Blaschke-Faktoren). Sie bildet den Kreis auf sich selbst ab und läuft genau einmal um. Daraus folgt:
 
-- **Tonal:** Die Tonhöhe bleibt erhalten, das Ergebnis ist exakt periodisch, egal wie oft gefaltet wird (**Depth**, 0 bis 4).
+- **Tonal:** Bei festen Polen bleibt die einzelne Kreisbahn periodisch. Modulation, Rauschen und zusätzliche Stimmen können die Periodizität aufheben (**Depth**, 0 bis 4).
 - **Fraktal:** Jeder Durchgang legt eine feinere Kopie derselben Struktur in den Kreis.
 - **Keine Übersteuerung in der Faltung:** Der Betrag bleibt 1.
 
@@ -43,16 +43,11 @@ jedem Durchgang um Kin A steigen oder fallen.
 | 16 Werksklänge | `src/holomorph/03_factory.js` |
 | Speicher | `src/holomorph/04_library.js` auf `__xenSoundStore` |
 | Raster und Verwandte | `src/holomorph/05_tuning.js` |
-| Audio-Knoten (`xen-holomorph-v1`) | `src/holomorph/06_host.js` |
+| Audio-Knoten (`xen-holomorph-v1`) | `src/holomorph/06_engine.js` |
 | Klangwerkstatt | `src/holomorph/07_panel.js` im Fenster aus `docs/PATCH_SOUND-PANEL-01.md` |
 
-Der Chunk `holomorph` wird erst geladen, wenn ein Klang der Familie gewählt oder wiederhergestellt wird. Alle drei Spielweisen teilen sich einen Knoten mit
-drei Stereo-Ausgängen, laufen also getrennt durch EQ, Loop-Rec und Stems. Im Audio-Takt wird nichts angelegt und nichts gesendet.
+Der Chunk `holomorph` wird erst geladen, wenn ein Klang der Familie gewählt oder wiederhergestellt wird. Jede aktive Spielweise hat einen eigenen Stereoknoten mit eigener Effektgeschichte und eigenem EQ. Alle verwenden dasselbe Modul. Für Stems können Wave Starter und Keyboard bei gleicher Familie auf einer Spur landen.
 
-## Messwerte
+## Messwerte und Grenzen
 
-- 8 Stimmen: 17 bis 18,6 % eines Kerns (48 kHz, doppelte Abtastrate).
-- Aliasing: −97 bis −72 dB bis 441 Hz Grundton.
-- Glissando-Ziel: Abweichung unter 0,005 Cent (`tests/holomorph.test.cjs`), ohne die absichtliche Bewegung durch **Flow**, **Beating** und **Drift**.
-
-Gemessen in Chromium und Node, nicht gehört.
+Die [Übergabe zum Echtzeit-Review](HANDOFF_HOLOMORPH_REALTIME.md) beschreibt Messaufbau, Ergebnisse und offene Hörtests. Die Laufzeit lässt sich mit `node tools/bench_holomorph.cjs` prüfen.

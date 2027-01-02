@@ -87,17 +87,28 @@ const __XenStemRecorder=(()=>{
   /* STEMS-03: 'instruments' mode splits the Instruments / Space buses into Particles / Waves / Keyboard (the per-kind Loop-Rec gain nodes that already exist in the live path) and the remainder */
   const PARTS=Object.freeze([
     {id:'particle',name:'Particle sounds',kind:'particle',hint:'Everything played by the particle sound engine (in the default setup Enter and the particles)'},
-    {id:'wave',name:'Entrophon / wave sounds',kind:'wave',hint:'Entrophon (Wave Starter and Keyboard share it) and the classic wave sounds and samples of the Wave Starter'},
-    {id:'keyboard',name:'Keyboard wave sounds',kind:'keyboard',hint:'Classic wave sounds and samples played by the Keyboard (carries sound only when the Keyboard uses one)'},
+    {id:'wave',name:'Wave Starter',kind:'wave',hint:'Wave Starter, including Keyboard when both play the same synth and both tracks are enabled'},
+    {id:'keyboard',name:'Keyboard',kind:'keyboard',hint:'Keyboard, unless it shares the Wave Starter track or uses the Psy Lab track'},
     {id:'psylab',name:'Psy Lab',psy:true,hint:'Psy Lab, whether played by the Wave Starter or the Keyboard'},
     {id:'drone',name:'Drone',role:'drone',hint:'The drone layer'},
     {id:'rhythm',name:'Rhythm',role:'rhythm',hint:'Drums, loops and root-follow impulses'},
     {id:'rest',name:'Other',rest:true,hint:'Everything else on the Instruments and Space buses (e.g. Nodal, echo returns) plus every instrument stem that is switched off'}]);
   /* STEMS-04: the synth family of a sound id. Wave Starter and Keyboard on the same synth share one track; different synths get their own tracks wherever the signal path keeps them apart. */
   const family=id=>typeof id!=='string'||!id?'Classic':id==='entrophon'||id.startsWith('entrophon:')?'Entrophon':id.startsWith('psylab:')?'Psy Lab':id.startsWith('schwebwerk:')?'Aetherloom':id.startsWith('holomorph:')?'Holomorph':id.startsWith('nodal:')?'Nodal':id.startsWith('sample:')?'Samples':'Classic';
-  function describe(){const s=source();if(!s?.sounds)return '';const w=family(s.sounds.waveStarter),k=family(s.sounds.keyboard);
-    if(w===k)return 'Wave Starter and Keyboard both use '+w+': one track.';
-    return 'Wave Starter: '+w+' · Keyboard: '+k+': separate tracks.'}
+  /* Take one snapshot at the start of a recording. The same layout drives the setup hint, track names and connections, including late arrivals. */
+  function layout(sounds,parts){
+    const w=family(sounds?.waveStarter),k=family(sounds?.keyboard),classic=f=>f==='Classic'||f==='Samples';
+    const shared=w===k?w:classic(w)&&classic(k)?'Classic / Samples':'';
+    const combined=!!shared&&parts.includes('wave')&&parts.includes('keyboard');
+    const psy=parts.includes('psylab');
+    const hasWave=parts.includes('wave')||(psy&&w==='Psy Lab'),hasKeys=parts.includes('keyboard')||(psy&&k==='Psy Lab');
+    const hint=!hasWave||!hasKeys
+      ?[hasWave?'Wave Starter: '+w:'',hasKeys?'Keyboard: '+k:''].filter(Boolean).join(' · ')
+      :shared?'Wave Starter and Keyboard both use '+shared+': one track.':'Wave Starter: '+w+' · Keyboard: '+k+': separate tracks.';
+    const name=p=>p.id==='wave'?(combined?shared+' · Wave Starter + Keyboard':w+' · Wave Starter'):p.id==='keyboard'?k+' · Keyboard':p.name;
+    return {combined,hint,name};
+  }
+  function describe(){const s=source();return s?.sounds?layout(s.sounds,setup.parts).hint:''}
   let setup={mode:'roles',roles:ROLES.map(r=>r.id),parts:PARTS.map(p=>p.id),tap:'after-eq',withTake:false};
   let state={phase:'idle',ms:0,message:'',stems:[],maxMs:maxSecondsNow()*1000,setup};
   let session=null,timer=0,lastKept=null;
@@ -140,6 +151,8 @@ const __XenStemRecorder=(()=>{
     const /** @type {AudioContext} */ ctx=src.ctx;if(ctx.state!=='running')refuse('The audio engine is not running.');
     const extra=Array.isArray(options.extra)?options.extra:[];
     const mode=(options.mode||setup.mode)==='instruments'?'instruments':'roles';
+    const parts=Array.isArray(options.parts)?options.parts:setup.parts;
+    const plan=layout(src.sounds,parts);
     /** @type {import('../ts/live/recording').StemTap[]} */
     let taps;
     /** @type {any[]} */
@@ -153,10 +166,10 @@ const __XenStemRecorder=(()=>{
       for(const id of extra)if(id==='premaster'&&src.premaster)taps.push({id:'premaster',name:'Premaster (diagnostic)',node:src.premaster,diagnostic:true});
       if(taps.slice(0,chosen.length).some(t=>!t.node))refuse('The Live Room mixer is not ready.');
     }else{
-      const want=Array.isArray(options.parts)?options.parts:setup.parts;chosen=PARTS.filter(p=>want.includes(p.id));
+      chosen=PARTS.filter(p=>parts.includes(p.id));
       if(!chosen.length)refuse('Select at least one stem to record.');
       if(!src.splices||!src.inputs||typeof __XenLoopRec==='undefined')refuse('The Live Room mixer is not ready.');
-      taps=chosen.map(p=>({id:p.id,name:p.name,part:p}));
+      taps=chosen.map(p=>({id:p.id,name:plan.name(p),part:p}));
       if(extra.includes('presum'))taps.push({id:'presum',name:'Pre-EQ sum (diagnostic)',part:{presum:true},diagnostic:true});
     }
     emit({phase:'starting',ms:0,message:'Preparing stems…',stems:[]});
@@ -190,9 +203,7 @@ const __XenStemRecorder=(()=>{
       const idx=id=>taps.findIndex(t=>t.id===id),kindIdx=new Map();
       for(const t of taps)if(t.part.kind)kindIdx.set(t.part.kind,idx(t.id));
       const restI=idx('rest'),psyI=idx('psylab');
-      /* same synth family on the Wave Starter and the Keyboard (classic sounds / samples): one track, the keyboard lane joins the wave track */
-      const fw=family(src.sounds?.waveStarter),fk=family(src.sounds?.keyboard),classic=f=>f==='Classic'||f==='Samples';
-      if(kindIdx.has('keyboard')&&kindIdx.has('wave')&&((classic(fw)&&classic(fk))||(fw==='Entrophon'&&fk==='Entrophon')))kindIdx.set('keyboard',kindIdx.get('wave'));/* LANE-EQ-01: Entrophon on the Keyboard now has its own lane, so same-synth sharing is done here, not by the signal path */
+      if(plan.combined)kindIdx.set('keyboard',kindIdx.get('wave'));
       /* "Other" = main + space inputs - the instrument stems that have their own track: the kind nodes feed a -1 gain into the same input, Web Audio sums the connections (no worklet change) */
       if(restI>=0){s.neg=ctx.createGain();s.neg.gain.value=-1;s.neg.connect(node,0,restI)}
       const bus=d=>d===src.inputs.main||d===src.inputs.space;
