@@ -41,6 +41,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html favicon.ico _site/
+          if [ -d public/scales ]; then cp -r public/scales _site/scales; fi
           touch _site/.nojekyll
           echo "$(git rev-parse --short HEAD) $(git log -1 --format=%cI)" > _site/version.txt
       - uses: actions/upload-pages-artifact@v3

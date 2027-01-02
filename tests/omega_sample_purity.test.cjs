@@ -7,7 +7,7 @@ const code=source.slice(from,to)+'\nthis.dispatch=Wwe;';
 async function check(sourceKind,expectedBody,expectedNoise){
   const events=[];
   const context={
-    NF(){throw Error('not expected')},Hwe(){throw Error('not expected')},Vwe(){throw Error('not expected')},kH(){return{}},synthPresetOf(){return"dust_chime"},
+    NF(){throw Error('not expected')},Hwe(){throw Error('not expected')},Vwe(){throw Error('not expected')},kH(){return{}},synthPresetOf(){return"dust_chime"},__XenClassicSounds:{particleStrike:()=>null,particleTones:()=>null},
     Pwe(){return Promise.resolve(true)}, Gwe(){return Promise.resolve(true)}
   };
   vm.createContext(context);vm.runInContext(code,context);

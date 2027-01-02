@@ -1804,6 +1804,7 @@ function W2e(/** @type {Xen.Props<'nexusRefs'>} */ options) {
     }
     const targetFreq = k2e(soundFrame);
     __xenEchoSyncFeedback(state, params, audioCtx.currentTime);
+    __XenParticleEcho.sync(audioCtx, state.delayNode, params.echoOn === true);
     C2e(ctx, state, elapsedSec);
 
     if (fieldFrame === null) {

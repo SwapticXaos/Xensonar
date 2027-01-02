@@ -85,7 +85,7 @@ const __XenPsyLab=(()=>{
   __XenSynthRegistry.register({
    id:'psylab',label:'Psy Lab',order:40,prefix:PREFIX,builtin:true,directDispatch:true,
    capabilities:{envelope:'sustained',pitchMode:'hz',targets:['wave','keyboard','particle'],supportsHoldPattern:true,supportsGlide:true,supportsPan:false,maxParticleVoices:6},
-   entries,
+   entries,edit:(lane,id,choose)=>__XenSoundPanel.toggle(lane,id,choose),
    warm:(lane,id)=>api.warm(lane,id),
    trigger(req){
     const lane=req.lane||'wave',hz=Number(req.hz),vel=req.velocity==null?.8:req.velocity,macro=req.macro,isPreview=req.isPreview===true;

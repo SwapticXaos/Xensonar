@@ -26,6 +26,7 @@ const __XenLoopRec=(()=>{
   const instrument=['particle','wave','keyboard'].includes(kind);
   const input=instrument?__XenEQ.route(ctx,kind,node,'instrument'):node;
   map.set(mk,input);captured.add(input);
+  if(family&&kind==='particle')__XenParticleEcho.feed(ctx,node); // behind the EQ, whose input is rewired with every change; synths with an engine of their own; all others send single hits into the echo
   const record={ctx,node,kind,family,destination};nodes.set(node,record);for(const w of tapWatchers)if(w.ctx===ctx)try{w.fn(record)}catch{}
   const closed=()=>{if(ctx.state!=='closed')return;nodes.delete(node);map.delete(mk);ctx.removeEventListener?.('statechange',closed)};
   ctx.addEventListener?.('statechange',closed);
@@ -224,6 +225,22 @@ const __XenLoopRec=(()=>{
 })();
 /* LIVE-LANE-01: the name a synth uses. lane = 'wave' | 'keyboard' | 'particle' | 'rootFollow'; returns the node to connect the voice output to. */
 const __XenLiveLane=Object.freeze({input:(ctx,lane,destination,family)=>__XenLoopRec.route(ctx,lane,destination,family?{family}:undefined)});
+/* PARTICLE-ECHO-01: the Particle Echo for synths that bring their own engine (Ätherloom, Holomorph, Psy Lab, …). Classic, Nodal and sample particles send every single hit
+   into the echo; such an engine has one output for all its particles, so that output feeds the echo through one gate. The gate follows the Echo switch: what was sent
+   keeps repeating, nothing new enters. */
+const __XenParticleEcho=(()=>{
+ const gates=/** @type {WeakMap<BaseAudioContext, { gate: GainNode; fed: WeakSet<AudioNode>; delay: AudioNode | null; on: boolean }>} */ (new WeakMap());
+ const of=(/** @type {BaseAudioContext} */ ctx)=>{let g=gates.get(ctx);if(!g){const gate=ctx.createGain();gate.gain.value=0;g={gate,fed:new WeakSet(),delay:null,on:false};gates.set(ctx,g)}return g};
+ return Object.freeze({
+  feed(/** @type {BaseAudioContext} */ ctx,/** @type {AudioNode} */ input){if(!input||typeof ctx?.createGain!=='function')return;const g=of(ctx);if(g.fed.has(input))return;g.fed.add(input);input.connect(g.gate)},
+  /** Every frame, with the echo of the room as it is now. */
+  sync(/** @type {BaseAudioContext} */ ctx,/** @type {AudioNode | null | undefined} */ delay,/** @type {boolean} */ on){
+   const g=gates.get(ctx);if(!g)return;
+   if(g.delay!==delay){if(g.delay)try{g.gate.disconnect(g.delay)}catch{}g.delay=null;if(delay){g.gate.connect(delay);g.delay=delay}}
+   if(g.on!==on){g.on=on;g.gate.gain.setTargetAtTime(on?1:0,ctx.currentTime,.008)}
+  }
+ });
+})();
 if(typeof window!=='undefined')Object.defineProperty(window,'__XenLoopRecDiagnostics',{configurable:true,get:()=>__XenLoopRec.diagnostics()});
 function __XenLoopRecButton(){
  const s=P.useSyncExternalStore(__XenLoopRec.subscribe,__XenLoopRec.snapshot,__XenLoopRec.snapshot),active=s.phase==='recording',busy=['arming','finishing','saving'].includes(s.phase);

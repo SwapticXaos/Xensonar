@@ -1232,7 +1232,7 @@ function $w(/** @type {string | null | undefined} */ e) {
   return e
     ? e.startsWith("sample:")
       ? { kind: "sample", sampleId: e.slice(7) }
-      : rAe.has(e)
+      : rAe.has(e) || __XenClassicSounds.has(e)
         ? { kind: "preset", presetId: e }
         : { kind: "preset", presetId: LF(e)?.waveStarterPresetId ?? S8 }
     : { kind: "preset", presetId: S8 };

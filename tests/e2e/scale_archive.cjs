@@ -1,0 +1,44 @@
+'use strict';
+// Scale Archive (real app): Grid Workbench → "Scale Archive". Search with spaces, listen, import, use; a ZIP archive is loaded (file, one click), kept after a
+// reload and removed again; a broken file changes nothing. Usage: node tests/e2e/scale_archive.cjs dist/XenSonar_PROBE.html [screenshot folder] [real scales.zip]
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),os=require('node:os'),zlib=require('node:zlib');
+const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=process.argv[3],real=process.argv[4];
+function zip(files){const parts=[],dir=[];let at=0;for(const [name,text] of files){const n=Buffer.from(name),d=Buffer.from(text,'latin1'),p=zlib.deflateRawSync(d),l=Buffer.alloc(30),c=Buffer.alloc(46);l.writeUInt32LE(0x04034b50,0);l.writeUInt16LE(8,8);l.writeUInt32LE(p.length,18);l.writeUInt32LE(d.length,22);l.writeUInt16LE(n.length,26);c.writeUInt32LE(0x02014b50,0);c.writeUInt16LE(8,10);c.writeUInt32LE(p.length,20);c.writeUInt32LE(d.length,24);c.writeUInt16LE(n.length,28);c.writeUInt32LE(at,42);parts.push(l,n,p);dir.push(c,n);at+=30+n.length+p.length}
+ const d=Buffer.concat(dir),e=Buffer.alloc(22);e.writeUInt32LE(0x06054b50,0);e.writeUInt16LE(files.length,8);e.writeUInt16LE(files.length,10);e.writeUInt32LE(d.length,12);e.writeUInt32LE(at,16);return Buffer.concat([...parts,d,e])}
+(async()=>{
+ const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']}),p=await(await b.newContext({viewport:{width:1440,height:900},deviceScaleFactor:shots?2:1})).newPage(),errors=[];
+ p.setDefaultTimeout(8000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+ const J=async c=>JSON.parse(await p.evaluate(c=>window.__xenProbe.draw.evalInBundle('JSON.stringify('+c+')'),c)??'null'),grid=()=>J('__NodalBallGrid.params().gridTuning'),own=()=>J('FJ()');
+ const box=p.locator('[data-xen-scale-archive]'),search=box.getByLabel('Search name or description'),items=box.locator('.xsa-item'),press=(name,o={})=>box.getByRole('button',{name,exact:true,...o}).click(),said=async re=>{await box.getByRole('status').filter({hasText:re}).waitFor()};
+ const open=async()=>{await p.goto('file://'+html);await p.waitForTimeout(2500);await p.locator('[title*="Click: Open Grid Workbench"]').first().click();await p.getByRole('tab',{name:'Scale Archive'}).click();await box.waitFor()};
+ const shot=async n=>{if(shots)await p.screenshot({path:path.join(shots,n+'.png')})};
+ await open();const was=await grid(),had=(await own()).length;
+ // starter set: spaces can be typed, the words are found in any order
+ await search.click();await p.keyboard.type('bach kellner');assert.equal(await search.inputValue(),'bach kellner');assert.equal(await items.count(),1);
+ await search.fill('partch');await items.filter({hasText:'Partch 43'}).click();await box.getByRole('heading',{name:'Partch 43'}).waitFor();await shot('archive_partch');
+ // listening: the tones are heard one after the other, the grid stays as it was
+ await p.evaluate(()=>{window.__osc=[];const s=OscillatorNode.prototype.start;OscillatorNode.prototype.start=function(t){window.__osc.push(this.frequency.value);return s.call(this,t)}});
+ await press('▶ Listen');await box.getByRole('button',{name:'■ Stop'}).waitFor();await press('■ Stop');const hz=await p.evaluate(()=>window.__osc);assert.ok(hz.length>=45,'44 tones and the root: '+hz.length);assert.ok(Math.abs(hz[1]/hz[0]-81/80)<1e-4);assert.equal(await grid(),was);
+ // import, then use
+ await press('Import');await said(/Partch 43 is in your Tuning Library/);const mine=(await own()).find(t=>t.label==='Partch 43');assert.equal(mine.stepCents.length,43);assert.equal(mine.stepRatios['701.9']??mine.stepRatios['702.0'],'3/2');assert.equal((await own()).length,had+1);assert.equal(await grid(),was,'importing does not change what is played');
+ await press('Use now');await p.waitForTimeout(300);assert.equal(await grid(),mine.id);
+ // an archive
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'xen-scales-')),file=path.join(dir,'scales.zip');
+ if(real)fs.copyFileSync(real,file);else fs.writeFileSync(file,zip([...Array.from({length:3000},(_,i)=>[`scl/test_${i}.scl`,`! t\n!\nTest scale ${i}\n 3\n!\n ${(100+i/10).toFixed(4)}\n 3/2\n 2/1\n`]),['scl/rameau.scl','! r\n!\nTemp\xe9rament of Rameau\n 2\n!\n 5/4\n 2/1\n'],['scl/noise.scl','not a scale']]));
+ const t0=Date.now();await box.getByLabel('Scale files').setInputFiles(file);await box.getByRole('status').filter({hasText:/scales loaded/}).waitFor({timeout:30000});console.log('loaded in',Date.now()-t0,'ms:',await box.getByRole('status').first().innerText());
+ if(!real)await said(/3001 scales loaded.*Not readable: noise\.scl/);
+ await box.getByLabel('Collection').selectOption('archive');await search.fill('temperament rameau');assert.ok(await items.count()>=1,'accents do not matter');await search.fill('');
+ // the long list: only what is visible is in the page, its end can be reached
+ assert.ok(await items.count()<40);await box.locator('.xsa-list').evaluate(l=>{l.scrollTop=l.scrollHeight});await p.waitForTimeout(150);assert.ok(await items.count()>3);await shot('archive_loaded');
+ // after a reload it is still there; a broken file changes nothing
+ await open();await box.getByText(/scales loaded$/).waitFor();const n=await box.getByText(/scales loaded$/).innerText();
+ const bad=path.join(dir,'bad.zip');fs.writeFileSync(bad,'no zip');await box.getByLabel('Scale files').setInputFiles(bad);await said(/not a complete ZIP/);assert.equal(await box.getByText(/scales loaded$/).innerText(),n);
+ assert.equal((await own()).filter(t=>t.label==='Partch 43').length,1);await search.fill('partch 43');await items.filter({hasText:'Partch 43'}).first().click();await box.getByRole('button',{name:'Use now'}).waitFor();
+ p.once('dialog',d=>d.accept());await press('Remove');await said(/Archive removed/);await box.getByRole('button',{name:'Load archive'}).waitFor();
+ // one click: first nobody answers, then the file next to the web version
+ const url='https://swapticxaos.github.io/Xensonar/scales/scales.zip';let online=false;await p.route(url,r=>online?r.fulfill({path:file,headers:{'access-control-allow-origin':'*'},contentType:'application/zip'}):r.fulfill({status:200,body:'<html>',headers:{'access-control-allow-origin':'*'}}));
+ await press('Load archive');await said(/could not be fetched/);online=true;await press('Load archive');await box.getByRole('status').filter({hasText:/scales loaded/}).waitFor({timeout:30000});await box.getByText(n,{exact:true}).waitFor();
+ // the other tabs still work, and their text fields take spaces
+ await p.getByRole('tab',{name:'Tunings'}).click();await p.locator('[data-xen-scala-import]').waitFor();
+ assert.deepEqual(errors,[]);console.log('PASS scale archive');await b.close();
+})().catch(e=>{console.error(e);process.exit(1)});

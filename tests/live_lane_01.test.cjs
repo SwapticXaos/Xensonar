@@ -43,3 +43,41 @@ test('Psy Lab enters through the lane input; no synth-specific path to Loop-Rec 
   assert(!/__XenEQ\.route\(/.test(psy),'Psy Lab no longer builds its own EQ route next to Loop-Rec');
   for(const [name,s] of [['psylab',psy],['stems',stems],['catalog',cat]])assert(!/__psyOutWatchers|__XenPsyLab\.(outputs|watch)\(|outWatch/.test(s),name+': the Psy Lab special path is gone');
 });
+
+test('instrument stems: Holomorph shares one track across hands, but not with other synths or particles',async()=>{
+  const mkNode=()=>({gain:{},connect(){},disconnect(){}});
+  const ctx={state:'running',currentTime:0,sampleRate:48000,createGain:mkNode};
+  const main=mkNode(),space=mkNode(),src={ctx,roleGains:{},splices:{main,space},inputs:{main,space},sounds:{}};
+  const lane=(kind,family)=>({kind,family,node:mkNode(),destination:main});
+  const wave=lane('wave','holomorph'),keys=lane('keyboard','holomorph'),particle=lane('particle','holomorph');
+  let watch;
+  const stubs={
+    globalThis:{__XenLiveStemSource:{get:()=>src}},
+    __XenLoopRec:{kindTaps:()=>[wave,particle],watchKindTaps:(_,fn)=>{watch=fn}},
+    __xenAddWorkletModule:async()=>{},
+    __xenLongMasterPCM:{purgeStems:async()=>{},create:async()=>({discard:async()=>{}})},
+    AudioWorkletNode:class{port={postMessage(){}};disconnect(){}}
+  };
+  const recorder=new Function(...Object.keys(stubs),read('src/post-oct/036-xen-stem-recorder.js')+';return __XenStemRecorder')(...Object.values(stubs));
+  const parts=['particle','wave','keyboard','psylab','rest'];
+  async function check(keyboard,keyTap,enabled,expected,description){
+    src.sounds={waveStarter:'holomorph:factory:Glass Orbit',keyboard};
+    recorder.configure({mode:'instruments',parts:enabled});
+    assert.match(recorder.describe(),description);
+    const s=await recorder.start();
+    try{
+      watch(keyTap); // first keyboard note after recording starts
+      for(const [tap,id] of [[wave,expected.wave],[keyTap,expected.keyboard],[particle,'particle']]){
+        const outgoing=s.connected.filter(c=>c.from===tap.node);
+        const tracks=outgoing.filter(c=>c.to===s.node).map(c=>s.taps[c.input]);
+        assert.deepEqual(tracks.map(t=>t.id),id?[id]:[]);
+        if(id&&tap.family==='holomorph'&&tap!==particle)assert.match(tracks[0].name,/Holomorph/);
+        assert.equal(outgoing.filter(c=>c.to===s.neg).length,id?1:0,'only recorded taps leave Other');
+      }
+    }finally{await recorder.cancel()}
+  }
+  await check('holomorph:factory:Fern',keys,parts,{wave:'wave',keyboard:'wave'},/both use Holomorph: one track/);
+  await check('schwebwerk:factory:Chromaflux',lane('keyboard','schwebwerk'),parts,{wave:'wave',keyboard:'keyboard'},/separate tracks/);
+  await check('psylab:factory:Liquid Bell',lane('keyboard','psylab'),parts,{wave:'wave',keyboard:'psylab'},/separate tracks/);
+  await check('holomorph:factory:Fern',keys,parts.filter(p=>p!=='wave'),{keyboard:'keyboard'},/Keyboard/);
+});

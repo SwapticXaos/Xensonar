@@ -416,7 +416,7 @@ function Noe({
               kind: "echo",
               active: I,
               onClick: __onToggleEcho,
-              title: "Echo · click to toggle delayed repeats"
+              title: "Particle Echo · repeats the sounds of the particles (not Wave Starter or Keyboard). Click to switch it on or off."
             })
           ]
         })

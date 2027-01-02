@@ -378,24 +378,26 @@ const __XenSynthRegistry=(()=>{
  }
 
  /* ---------- Built-in core family providers ---------- */
+ /* SOUND-PANEL-01: every family shows its sounds in the same small window */
+ const openPanel=(/** @type {string} */ lane,/** @type {string} */ id,/** @type {(id: string) => void} */ choose)=>__XenSoundPanel.toggle(lane,id,choose);
  register({
   id:'classic',label:'Classic',order:10,builtin:true,
   capabilities:{envelope:'oneshot',pitchMode:'hz',targets:ALL_LANES,supportsHoldPattern:true,supportsPan:lane=>lane==='particle'},
-  match:()=>true
+  match:()=>true,entries:()=>__XenClassicSounds.entries(),edit:openPanel
  });
  register({
   id:'nodal',label:'Nodal',order:20,prefix:'nodal:',builtin:true,alwaysShowGroup:true,
-  capabilities:{envelope:'oneshot',pitchMode:'hz',targets:ALL_LANES,supportsHoldPattern:true,supportsPan:true}
+  capabilities:{envelope:'oneshot',pitchMode:'hz',targets:ALL_LANES,supportsHoldPattern:true,supportsPan:true},edit:openPanel
  });
  register({
   id:'entrophon',label:'Entrophon',order:30,prefix:'entrophon:',builtin:true,
   capabilities:{envelope:'oneshot',pitchMode:'hz',targets:ALL_LANES,supportsHoldPattern:true,supportsPan:false},
-  match:id=>id==='entrophon'||(typeof id==='string'&&id.startsWith('entrophon:'))
+  match:id=>id==='entrophon'||(typeof id==='string'&&id.startsWith('entrophon:')),edit:openPanel
  });
  register({
   id:'sample',label:'Samples',order:50,prefix:'sample:',builtin:true,
   capabilities:{envelope:'oneshot',pitchMode:'hz',targets:ALL_LANES,supportsHoldPattern:true,supportsPan:true},
-  match:(id,item)=>item?.groupId==='samples'||(typeof id==='string'&&id.startsWith('sample:'))
+  match:(id,item)=>item?.groupId==='samples'||(typeof id==='string'&&id.startsWith('sample:')),edit:openPanel
  });
 
  /* ---------- Desktop VST3 / LV2 / AU Live Instrument Provider (Polyphonic MPE) ----------

@@ -2649,7 +2649,7 @@ function a9(input) {
     playbackFreqHz: input.playbackFreqHz,
     peak: input.peak,
     manifestVersion: wAe,
-    voices: gL(input.presetId, { isSector: input.isSector })
+    voices: __XenClassicSounds.voicesAt(gL(input.presetId, { isSector: input.isSector }), input.playbackFreqHz)
   });
 }
 function o9(input) {

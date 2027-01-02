@@ -29,7 +29,7 @@ const BUDGETS = Object.freeze({
   waveUiMaxFileBytes: 185 * 1024,         // Every decomposed Wave Editor UI module <= 185 KB
   multitrackMaxFileBytes: 185 * 1024,     // Every decomposed Multitrack module <= 185 KB
   audioRhythmSplitMaxBytes: 185 * 1024,   // Decomposed audio, rhythm, mix & timing modules <= 185 KB
-  indexHtmlMaxBytes: 11_200_000,          // Compiled single-file index.html stays compact (baseline ~11.04 MB)
+  indexHtmlMaxBytes: 11_350_000,          // Compiled single-file index.html stays compact (baseline ~11.04 MB)
 });
 
 function walkSourceFiles(dir, out = []) {

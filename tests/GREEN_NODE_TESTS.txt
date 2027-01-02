@@ -398,3 +398,7 @@ wave_transfer_and_transport_math_ts.test.cjs
 xenpolar_music_and_grid_math_ts.test.cjs
 canonical_viewport_and_wheel_math_ts.test.cjs
 live_rehearsal.test.cjs
+holomorph.test.cjs
+holomorph_realtime.test.cjs
+sound_panel.test.cjs
+scale_archive.test.cjs

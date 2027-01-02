@@ -21,7 +21,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=proce
  }else await p.goto('file://'+html);
  await p.waitForTimeout(2500);await power();
  assert.equal(await chunk(),false,'nothing is loaded before one of the sounds is chosen');
- assert.equal(await p.getByRole('button',{name:'Keyboard sound editor'}).count(),0,'no editor button for other synths');
+ assert.equal(await p.getByRole('button',{name:'Keyboard sound editor'}).count(),1,'every synth has an Edit button (SOUND-PANEL-01)');
  for(const lane of ['Particles','Wave Starter','Keyboard'])await pick(lane,'Stretched World');
  await until('node',async()=>(await status())?.node);
  assert.deepEqual((await status()).chosen,Array(3).fill('schwebwerk:factory:Stretched World'),'one node serves all three hands');

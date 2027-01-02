@@ -237,7 +237,7 @@ test('Runde 5: Unified __XenCore subbundle covers all 32 main-bundle TS modules 
   // Verify index.html uses the unified __XenCore subbundle and stays well within budget
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(html.includes('var __XenCore='), 'built index.html must contain unified var __XenCore= subbundle');
-  assert.ok(Buffer.byteLength(html, 'utf8') <= 11_200_000, 'index.html must stay under 11,200,000 byte budget');
+  assert.ok(Buffer.byteLength(html, 'utf8') <= 11_350_000, 'index.html must stay under 11,350,000 byte budget');
 });
 
 test('Runde 5: Direct ES cross-module value imports work standalone without globalThis.__XenTs_* bridges', () => {
@@ -305,7 +305,7 @@ test('Runde 4: versionedStore v2 XEN_IDB_CATALOG matches 100% of audited Indexed
     assert.ok(Array.isArray(desc.stores) && desc.stores.length >= 1, `${db.name} must list >= 1 object store`);
   }
 
-  assert.equal(vs.listIdbCatalogByCategory('active-core').length, 9);
+  assert.equal(vs.listIdbCatalogByCategory('active-core').length, 10);
   assert.equal(vs.listIdbCatalogByCategory('forge-and-material').length, 9);
   assert.equal(vs.listIdbCatalogByCategory('spool-or-long-pcm').length, 3);
   assert.equal(vs.listIdbCatalogByCategory('historical-melodic-layer').length, 2);

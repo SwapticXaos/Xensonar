@@ -388,9 +388,47 @@ function createNodalSurfaceRuntime({library,live,model}) {
   // N20 uses the common measured N7 full-voice price. Natural tails retain
   // their ORIGINAL N5 price; neither running DSP nor physical tickets change.
   function surfaceCost(/** @type {Xen.NodalPlan} */ plan,rate=48000){return nodalLivePlanCosts(plan,rate).attack;}
+  /* SOUND-PANEL-01: an instrument that is being changed in the "Edit" window and is not saved yet. */
+  const /** @type {Map<string, Xen.NodalInstrument>} */ drafts=new Map();
+  const /** @type {Map<string, symbol>} */ draftJobs=new Map();
+  /**
+   * The lanes change over when the new plan is ready, so no note is missed. False = a later change has replaced this one.
+   * @param {string} id
+   * @param {Xen.NodalInstrument | null} instrument null = back to the saved one; throws when it cannot be played
+   */
+  async function draft(id,instrument){
+    if(disposed||!isNodal(id))return false;
+    const job=Symbol(),context=config?.getContext();
+    draftJobs.set(id,job);
+    const current=()=>draftJobs.get(id)===job&&!disposed&&config?.getContext()===context;
+    try{
+      // Keep the previous recipe available until its replacement (including Reset) is ready.
+      const next=instrument??saved(id);
+      if(next&&context?.state==='running'){
+        const player=await playerFor(context);
+        if(!player||!current())return false;
+        await player.prepare(next);
+        if(!current())return false;
+      }
+      if(instrument)drafts.set(id,instrument);else drafts.delete(id);
+      for(const [lane,slot]of lanes)if(slot.id===id){
+        await select(lane,id);
+        if(!current())return false;
+      }
+      return true;
+    }catch(error){
+      if(!current())return false;
+      throw error;
+    }finally{
+      if(draftJobs.get(id)===job)draftJobs.delete(id);
+    }
+  }
   /** @returns {Xen.NodalInstrument | null} */
   function find(/** @type {string | null | undefined} */ id){
-    if(!isNodal(id))return null;
+    return isNodal(id)?drafts.get(id)??saved(id):null;
+  }
+  /** @returns {Xen.NodalInstrument | null} */
+  function saved(/** @type {string} */ id){
     if(id===__XenNodalFactoryTroodleKey)return __XenNodalBuiltinTroodle;
     {const factory=typeof __xenNodalFactoryInstrument==='function'?__xenNodalFactoryInstrument(id):null;if(factory)return factory}
     const owned=typeof __XenSongInstrumentDefinitions!=='undefined'?__XenSongInstrumentDefinitions.find(id):null;if(owned)return owned;
@@ -894,7 +932,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
   function dispose(){
     __XenNodalHoldPCM.stopAll();
     if(observingDefinitions){window.removeEventListener('xensonar:song-instrument-definitions-changed',definitionsChanged);observingDefinitions=false;}
-    disposed=true;clearHoldPreparations();releaseLive();owner?.player?.dispose();owner=null;
+    disposed=true;draftJobs.clear();clearHoldPreparations();releaseLive();owner?.player?.dispose();owner=null;
     for(const slot of lanes.values()){slot.stamp++;slot.id=null;releaseSelection(slot);}
     lanes.clear();heldVoices.clear();liveVoices.clear();routeOwners.clear();preparedGrid=null;preparedParticleGrid=null;fallbackHoldVoices.clear();holdClockControls.clear();
   }
@@ -911,7 +949,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
     try{for(const voice of liveVoices.values())__xenCutOwnedVoice(voice);}
     finally{liveVoices.clear();heldVoices.clear();}
   }
-  return Object.freeze({prepareHold,setHoldX,refreshPitch:()=>{const ctx=config?.getContext?.();if(ctx)warmWaveField(ctx)},placement:(/** @type {Readonly<Record<string, number>>} */ state)=>{placementState=state??{};owner?.player?.placement?.(placementState)},configure,publishRoute,select,note,preview,selectionStatus,traceControl,traceSnapshot,recipeForLane:(/** @type {string} */ lane)=>{const slot=lanes.get(lane);if(!slot||!isNodal(slot.id))return null;const instrument=slot.ready?.instrument??find(slot.id);return instrument?{id:slot.id,instrument:model.normalize(instrument)}:null;},debugRecipeFlow:(/** @type {string} */ lane)=>{
+  return Object.freeze({draft,saved,prepareHold,setHoldX,refreshPitch:()=>{const ctx=config?.getContext?.();if(ctx)warmWaveField(ctx)},placement:(/** @type {Readonly<Record<string, number>>} */ state)=>{placementState=state??{};owner?.player?.placement?.(placementState)},configure,publishRoute,select,note,preview,selectionStatus,traceControl,traceSnapshot,recipeForLane:(/** @type {string} */ lane)=>{const slot=lanes.get(lane);if(!slot||!isNodal(slot.id))return null;const instrument=slot.ready?.instrument??find(slot.id);return instrument?{id:slot.id,instrument:model.normalize(instrument)}:null;},debugRecipeFlow:(/** @type {string} */ lane)=>{
     // Read-only, on-demand source-of-truth inspection. No PCM render, timer,
     // acoustic processing or mutation of the instrument library.
     const slot=lanes.get(lane),hold=holdReady.get(lane),selected=slot?.id?find(slot.id):null;

@@ -2057,7 +2057,8 @@ function MPe(/** @type {Xen.Props<'nexusRefs'>} */ e) {
         !ev.repeat &&
         (owner.keys.size > 0 ||
           globalThis.__XenLiveHolds?.snapshot?.().sustain === true ||
-          (typeof __XenPsyLab !== "undefined" && __XenPsyLab.isSustaining?.() === true))
+          (typeof __XenPsyLab !== "undefined" && __XenPsyLab.isSustaining?.() === true) ||
+          (typeof __XenHolomorph !== "undefined" && __XenHolomorph.isSustaining?.() === true))
       )
         releaseAll();
     };

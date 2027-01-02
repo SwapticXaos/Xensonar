@@ -657,6 +657,8 @@ function __PerformanceSoundLane({
       if (applied?.ok) __XenEQ.set(key, { enabled: true });
     }
   };
+  // SOUND-PANEL-01: an open sound window goes along when the lane plays another sound.
+  P.useEffect(() => __XenSoundPanel.laneChanged(lane, selection, choose), [lane, selection]);
   // If Firefox restores the sound choice without its EQ, repair only missing EQ.
   // Existing (possibly edited) session EQ always wins.
   P.useEffect(() => {
