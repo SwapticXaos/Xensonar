@@ -27,15 +27,25 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 }
 
 function entrophonComposerSourceFields(/** @type {Xen.LoopComposer} */ composer) {
-  if (!composer?.entrophonInstruments) return {};
-  const entries = Object.entries(composer.entrophonInstruments);
-  if (entries.length > 48) throw new Error('Too many Entrophon instrument sources');
   const bank = Object.create(null);
-  for (const [key, instrument] of entries) {
-    if (!key.startsWith('entrophon:') || key.length > 220) throw new Error('Invalid Entrophon source ID');
-    bank[key] = normalizeEntrophonInstrument(instrument);
+  let count = 0;
+  const put = (k, v) => {
+    if (!k.startsWith('entrophon:') || k.length > 220) throw new Error('Invalid Entrophon source ID');
+    if (++count > 48) throw new Error('Too many Entrophon instrument sources');
+    bank[k] = normalizeEntrophonInstrument(v);
+  };
+  if (composer?.entrophonInstruments) for (const [k, v] of Object.entries(composer.entrophonInstruments)) put(k, v);
+  if (composer && typeof __XenSongInstrumentDefinitions !== 'undefined') {
+    const keep = id => {
+      if (typeof id === 'string' && id.startsWith('entrophon:') && !id.startsWith('entrophon:factory:') && !bank[id]) {
+        const owned = __XenSongInstrumentDefinitions.find(id);
+        if (owned) put(id, owned);
+      }
+    };
+    for (const t of composer.tracks ?? []) keep(t?.instrumentPreset);
+    for (const n of composer.notes ?? []) keep(n?.instrumentPresetOverride);
   }
-  return {entrophonInstruments: bank};
+  return count || composer?.entrophonInstruments ? {entrophonInstruments: bank} : {};
 }
 
 function hasEntrophonMelodicNotes(request) {

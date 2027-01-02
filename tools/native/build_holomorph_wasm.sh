@@ -3,9 +3,16 @@
 # src/holomorph/02b_simd.js between the HOLO-WASM markers. Needs clang with the wasm32 target and wasm-ld.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-OUT="$(mktemp -d)/holomorph.wasm"
-clang++ --target=wasm32 -std=c++17 -O3 -ffp-contract=off -msimd128 -nostdlib -fno-exceptions -fno-rtti \
-  -Wl,--no-entry -Wl,--export-memory -Wl,--strip-all -Wl,-z,stack-size=4096 -o "$OUT" "$ROOT/native/dsp/holomorph_simd.cpp"
+TMPDIR="$(mktemp -d)"
+trap 'rm -rf "$TMPDIR"' EXIT
+OUT="$TMPDIR/holomorph.wasm"
+CLANGXX="${CLANGXX:-clang++}"
+LD_ARGS=()
+if [[ -n "${WASM_LD:-}" ]]; then
+  LD_ARGS+=("--ld-path=${WASM_LD}")
+fi
+"$CLANGXX" --target=wasm32 -std=c++17 -O3 -ffp-contract=off -msimd128 -nostdlib -fno-exceptions -fno-rtti \
+  "${LD_ARGS[@]}" -Wl,--no-entry -Wl,--export-memory -Wl,--strip-all -Wl,-z,stack-size=4096 -o "$OUT" "$ROOT/native/dsp/holomorph_simd.cpp"
 python3 - "$OUT" "$ROOT/src/holomorph/02b_simd.js" <<'PY'
 import base64,hashlib,re,sys
 wasm=open(sys.argv[1],'rb').read();path=sys.argv[2];src=open(path,encoding='utf8').read()

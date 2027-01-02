@@ -3,9 +3,16 @@
 # src/ts/schwebwerk/simd.ts between the AETHER-WASM markers. Needs clang with the wasm32 target and wasm-ld.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-OUT="$(mktemp -d)/schwebwerk.wasm"
-clang++ --target=wasm32 -std=c++17 -O3 -ffp-contract=off -msimd128 -nostdlib -fno-exceptions -fno-rtti \
-  -Wl,--no-entry -Wl,--export-memory -Wl,--strip-all -Wl,-z,stack-size=4096 -o "$OUT" "$ROOT/native/dsp/schwebwerk_simd.cpp"
+TMPDIR="$(mktemp -d)"
+trap 'rm -rf "$TMPDIR"' EXIT
+OUT="$TMPDIR/schwebwerk.wasm"
+CLANGXX="${CLANGXX:-clang++}"
+LD_ARGS=()
+if [[ -n "${WASM_LD:-}" ]]; then
+  LD_ARGS+=("--ld-path=${WASM_LD}")
+fi
+"$CLANGXX" --target=wasm32 -std=c++17 -O3 -ffp-contract=off -msimd128 -nostdlib -fno-exceptions -fno-rtti \
+  "${LD_ARGS[@]}" -Wl,--no-entry -Wl,--export-memory -Wl,--strip-all -Wl,-z,stack-size=4096 -o "$OUT" "$ROOT/native/dsp/schwebwerk_simd.cpp"
 python3 - "$OUT" "$ROOT/src/ts/schwebwerk/simd.ts" <<'PY'
 import base64,hashlib,re,sys
 wasm=open(sys.argv[1],'rb').read();path=sys.argv[2];src=open(path,encoding='utf8').read()

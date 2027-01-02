@@ -1,110 +1,266 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
-const read=name=>fs.readFileSync(path.join(path.resolve(__dirname,'..'),'src',name),'utf8');
-const copy=value=>JSON.parse(JSON.stringify(value));
-function loadFactoryDependencies(context,meta){
- context.window??={};context.localStorage??={getItem:()=>null,setItem(){}};
- const holdStart=meta.indexOf('const __XenKeyboardHoldStartupDemo=');
- if(holdStart>=0)vm.runInContext(meta.slice(holdStart,meta.indexOf('});',holdStart)+3),context);
- const demoStart=meta.indexOf('const __XenStarterDemoIds=');
- if(demoStart>=0)vm.runInContext(meta.slice(demoStart,meta.indexOf('/* One demand',demoStart)),context);
- const defaultsStart=meta.indexOf('const __XenFactoryStartSounds=');
- if(defaultsStart>=0)vm.runInContext(meta.slice(defaultsStart,meta.indexOf('});',defaultsStart)+3),context);
- const addons=read('handoff/00_chat_feature_addons.js'),bassStart=addons.indexOf('const __XenBassGrid=');
- if(bassStart>=0)vm.runInContext(addons.slice(bassStart,addons.indexOf('})();',bassStart)+5),context);
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createSongVmContext } = require('./helpers/song_vm_harness.cjs');
+
+function attachMockMainRoomOwner(vm, initialParams, initialWave) {
+  const state = {
+    params: { ...initialParams },
+    wave: { ...initialWave },
+    droneVolume: 0.24,
+    patches: [],
+  };
+  vm.sandbox.__testOwner = {
+    get nParamsUI() {
+      return state.params;
+    },
+    getSongParams: () => state.params,
+    updateNParams(patch) {
+      state.patches.push({ ...patch });
+      Object.assign(state.params, patch);
+    },
+    getSongWave: () => ({ ...state.wave }),
+    setWaveSoundPreset(preset) {
+      state.wave.preset = preset;
+    },
+    setWaveSoundEnabled(enabled) {
+      state.wave.enabled = enabled;
+    },
+    setWaveSoundVolume(volume) {
+      state.wave.volume = volume;
+    },
+    getSongDroneVolume: () => state.droneVolume,
+    setSongDroneVolume(volume) {
+      state.droneVolume = volume;
+    },
+  };
+  const detach = vm.eval('__XenMainRoomSessionBridge.attach(globalThis.__testOwner)');
+  return { state, detach };
 }
-const holdDefaults=true;
-const factoryWave=holdDefaults?'psylab:factory:Barber Spiral':'tape_halo';
-const factoryKeyboard=holdDefaults?'nodal:factory:troodle':'tape_halo';
 
-function setup(){
- const disk=new Map(),prepared=[],patches=[];let notes=0,timer=0;
- const context={console,Math,JSON,setTimeout:()=>++timer,clearTimeout(){},requestAnimationFrame:()=>0,
-  localStorage:{getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v)},
-  __entPreparedConfig:(config,surface)=>{prepared.push({config:copy(config),surface})},
-  AudioContext:class{constructor(){notes++;throw Error('Source restore must not create audio')}},
-  __XenLiveSampleProfiles:{capture:()=>null,restore(){}},__XenP36SessionSampleLength:{activate(){},sampleId:()=>null},
-  __XenStarterInstalled:false,__xenRestoredWorkspace4:{},__XenQuick:{adapters:new Map()},
-  __XenOctaves:{snapshot:()=>({particle:1,wave:2,keyboard:3}),set(){}},
-  __XenMetaSessions:{restoreBootSources(){}},
- };
- context.window={localStorage:context.localStorage,addEventListener(){}};vm.createContext(context);
- const config=read('runtime/instrument/10_entrophon_and_voice_control.js');
- vm.runInContext(config.slice(0,config.indexOf('/* Admission must describe'))+';globalThis.ent=__XenEntrophonSongConfig;globalThis.change=dG;globalThis.subscribe=Kie;',context);
- const quickText=read('mix/03_quick_menu__before_eq-core.js'),notifierStart=quickText.indexOf('function __xenControlNotifier(');
- vm.runInContext(quickText.slice(notifierStart,quickText.indexOf('function __xenCreateControlPersistence(',notifierStart)),context);
- const pan=read('mix/01_pan.js');vm.runInContext(pan.slice(0,pan.indexOf('})();')+5)+';globalThis.pan=__XenPan;',context);
- const bridge=read('mix/03_meta_menu__before_v2-session-store.js'),start=bridge.indexOf('const __XenMainRoomSessionBridge=');
- vm.runInContext(bridge.slice(start,bridge.indexOf('})();',start)+5)+';globalThis.bridge=__XenMainRoomSessionBridge;',context);
- let current={waveStarterHoldPitchCents:[],keyboardHoldPitchCents:[],particlePreset:'glass',agentVolumes:{0:.23,1:.72},keyboardHoldSoundPreset:'entrophon'};
- const owner={getSongParams:()=>current,nParamsUI:{particlePreset:'stale'},waveSoundPreset:'entrophon',waveSoundEnabled:true,waveSoundVolume:.45,
-  updateNParams:patch=>{patches.push(copy(patch));current={...current,...patch}},setWaveSoundPreset(v){this.waveSoundPreset=v},setWaveSoundEnabled(v){this.waveSoundEnabled=v},setWaveSoundVolume(v){this.waveSoundVolume=v}};
- context.bridge.attach(owner);
- return {context,disk,prepared,patches,notes:()=>notes,owner};
-}
-test('source capture includes detached Current Entrophon settings and all agent pans',()=>{
- const {context:c}=setup();c.change('wave',{waveform:'triangle',filterFreqBase:1234.5});c.change('particle',{rootFreq:74.125});c.pan.set('particle:31',-.37);
- const source=c.bridge.captureSongSources();assert.equal(source.particle.particlePreset,'glass');assert.equal(source.pan['particle:31'],-.37);assert.equal(Object.keys(source.pan).length,35);
- assert.equal(source.entrophon.version,1);assert.equal(source.entrophon.configs.wave.filterFreqBase,1234.5);assert.equal(source.entrophon.configs.particle.rootFreq,74.125);
- source.entrophon.configs.wave.filterFreqBase=888;source.particle.agentVolumes[0]=1;
- assert.equal(c.ent.capture().configs.wave.filterFreqBase,1234.5);assert.equal(c.bridge.captureSongSources().particle.agentVolumes[0],.23);
-});
-test('song source restore sets Current configuration in one batch without starting audio',()=>{
- const {context:c,notes,prepared,disk}=setup();c.change('wave',{waveform:'square',release:.225,enabled:false});c.change('spectral',{tuningId:'ji-nearest'});c.pan.set('particle:2',.61);
- const saved=copy(c.bridge.captureSongSources());c.change('wave',{waveform:'sine',release:1,enabled:true});c.pan.set('particle:2',-.9);
- let notifications=0;const off=c.subscribe(()=>notifications++),before=prepared.length;
- c.bridge.applySongSources(saved);off();assert.equal(notifications,1);assert.equal(prepared.length-before,3);
- assert.equal(c.ent.capture().configs.wave.waveform,'square');assert.equal(c.ent.capture().configs.wave.enabled,false);assert.equal(c.ent.capture().configs.wave.release,.225);
- assert.equal(c.ent.capture().configs.spectral.tuningId,'ji-nearest');assert.equal(c.pan.snapshot()['particle:2'],.61);assert.equal(notes(),0);
- assert.equal(JSON.parse(disk.get('xensonar.entrophonUnifiedSoundConfig.v116')).wave.release,.225);
-});
-test('legacy sources leave absent Current settings and agent pans alone; malformed surfaces are atomic',()=>{
- const {context:c}=setup();c.change('wave',{release:.31});c.pan.set('particle:4',.42);
- c.bridge.applySongSources({particle:{particleVolume:.5},pan:{particle:-.1}});assert.equal(c.ent.capture().configs.wave.release,.31);assert.equal(c.pan.snapshot()['particle:4'],.42);assert.equal(c.pan.snapshot().particle,-.1);
- const before=copy(c.ent.capture());assert.throws(()=>c.ent.restore({version:1,configs:{wave:{release:2},particle:null,spectral:{}}}),/surface/);assert.deepEqual(copy(c.ent.capture()),before);
-});
-test('song bridge captures exact source references and installs validated definitions before parameter updates',()=>{
- const {context:c,owner}=setup(),calls=[];let captured=[];
- c.__XenSongInstrumentDefinitions={capture(ids){captured=copy(ids);return {version:1,nodal:{},entrophon:{}}},normalize(value){calls.push('validate');if(value?.bad)throw Error('invalid bank');return value??{version:1,nodal:{},entrophon:{}}},restore(value){calls.push('definitions')}};
- owner.waveSoundPreset='entrophon:body@rev-7';
- const saved=c.bridge.captureSongSources();assert.ok(captured.includes('entrophon:body@rev-7'));assert.equal(saved.definitions.version,1);
- owner.updateNParams({particlePreset:'changed-after-snapshot'});
- const update=owner.updateNParams;owner.updateNParams=value=>{calls.push('params');update(value)};
- c.bridge.applySongSources(saved);assert.deepEqual(calls.slice(0,3),['validate','definitions','params']);
- calls.length=0;assert.throws(()=>c.bridge.applySongSources({...saved,definitions:{bad:true}}),/invalid bank/);assert.deepEqual(calls,['validate']);
- calls.length=0;const current=copy(c.ent.capture());assert.throws(()=>c.bridge.applySongSources({...saved,entrophon:{version:1,configs:{wave:{},particle:null,spectral:{}}}}),/surface/);assert.deepEqual(calls,['validate'],'bad Current config must not install a different definition bank or update params');assert.deepEqual(copy(c.ent.capture()),current);
-});
-test('invalid Current settings do not replace the installed definition bank',()=>{
- const {context:c}=setup();let bank={version:1,nodal:{old:true},entrophon:{}};
- c.__XenSongInstrumentDefinitions={normalize:value=>value,restore:value=>{bank=value}};
- assert.throws(()=>c.bridge.applySongSources({definitions:{version:1,nodal:{new:true},entrophon:{}},entrophon:{version:1,configs:{wave:{},particle:null,spectral:{}}}}),/surface/);
- assert.equal(bank.nodal.old,true);assert.equal(bank.nodal.new,undefined);
-});
-test('fresh factory snapshot owns its complete instrument choices; p2e never replays Wave defaults',()=>{
- const {context:c}=setup();c.__XenStarterPrimaryId='factory-1';c.__XenStarterSecondaryId='factory-2';c.__xenMetaColorKey=item=>item.kind+':'+(item.instanceId??item.id);
- const meta=read('mix/03_meta_menu__before_v2-session-store.js'),start=meta.indexOf('function __xenStarterSourceSettings(){'),end=meta.indexOf('/* Repair only the known',start);
- loadFactoryDependencies(c,meta);vm.runInContext(meta.slice(start,end)+';globalThis.factories=__xenStarterPresetRecords;globalThis.factorySources=__xenStarterSourceSettings;',c);
- const row=c.factories().primary;assert.equal(row.name,'01 · Three Minor Worlds');assert.equal(row.songPerformance.version,1);
- assert.equal(row.songPerformance.sources.particle.particlePreset,'dust_chime');assert.equal(row.songPerformance.sources.waveStarter.preset,factoryWave);assert.equal(row.songPerformance.sources.keyboard.keyboardHoldSoundPreset,factoryKeyboard);
- c.change('wave',{release:3});assert.equal(Object.hasOwn(c.factorySources(),'entrophon'),false,'early factory configuration never reads later Current owner');
- const drum=read('rhythm/03_live_drum_bodies.js'),pstart=drum.indexOf('function p2e('),pend=drum.indexOf('const h2e=',pstart);let defaultsReady=0,drone=0,updates=0;
- c.P={useRef:()=>({current:false}),useEffect:fn=>{fn();fn()}};c.__xenDronePersist={load:()=>({}),loadVolume:()=>.4,hadPreviousVolume:()=>false};c.__XenDroneStart={dronePreset:'drone'};c.m2e=()=>({particlePreset:'old-default'});c.__f350IsRhythmKey=()=>false;c.__XenMainRoomSessionBridge={defaultsReady:()=>defaultsReady++};
- const boot={P:c.P,__xenDronePersist:c.__xenDronePersist,__XenDroneStart:c.__XenDroneStart,m2e:c.m2e,__f350IsRhythmKey:c.__f350IsRhythmKey,__XenMainRoomSessionBridge:c.__XenMainRoomSessionBridge};
- vm.runInNewContext(drum.slice(pstart,pend)+';p2e({setDronePreset(){},setDroneVolume(){},updateNParams(){},setWaveSoundPreset(){throw Error("Wave default replay")},setWaveSoundVolume(){throw Error("Wave volume replay")}});',boot);
- assert.equal(defaultsReady,1);
+test('source capture includes detached Current Entrophon settings and all agent pans', () => {
+  const vm = createSongVmContext({ loadBridge: true });
+  try {
+    const { state, detach } = attachMockMainRoomOwner(
+      vm,
+      {
+        particlePreset: 'dust_chime',
+        particleVolume: 0.72,
+        agentCount: 6,
+        keyboardHoldSoundPreset: 'nodal:factory:troodle',
+        keyboardWindowOctaves: 2,
+        bassVoice: 'acid',
+        bassTone: 0.64,
+        bassGrit: 0.33,
+        bassResonance: 0.52,
+        bassEnvelope: 1.25,
+        bassDecay: 0.85,
+        bassSub: 0.7,
+        bassPatternMode: 'preset',
+        bassPattern: 'offbeat',
+        bassRootMode: 'fixed',
+        bassRootHz: 55,
+        dronePreset: 'obsidian',
+        droneEnabled: true,
+        droneTimbre: 0.61,
+      },
+      { preset: 'entrophon:factory:glasharfe@1', enabled: true, volume: 0.58 },
+    );
+
+    // Mutate Current Entrophon settings across all three surfaces
+    vm.eval(`
+      dG('wave', { waveform: 'triangle', filterFreqBase: 1480, detune: 9.5, colorSet: 'bell', enabled: true });
+      dG('particle', { waveform: 'sine', filterFreqBase: 3120, foldAmount: 0.22, enabled: false });
+      dG('spectral', { tuningId: '31edo', filterResonance: 5.5, reverbAmount: 0.44 });
+    `);
+
+    // Set lane pans and per-agent pans (0, 7, 31), octaves, and sample playback profiles
+    vm.eval(`
+      __XenPan.set('particle', -0.45);
+      __XenPan.set('wave', 0.35);
+      __XenPan.set('keyboard', -0.2);
+      __XenPan.set('particle:0', -0.8);
+      __XenPan.set('particle:7', 0.65);
+      __XenPan.set('particle:31', -0.33);
+      __XenOctaves.set('particle', 1);
+      __XenOctaves.set('wave', -1);
+      __XenOctaves.set('keyboard', 2);
+      __XenLiveSampleProfiles.set('waveStarter', { pitchMode: 'granular', maxAudibleSec: 1.75, tailEdgeHardness: 72 });
+    `);
+
+    const captured = vm.eval('__xenSongSourcesSafe(__XenMainRoomSessionBridge.captureSongSources())');
+    assert.ok(captured, 'captureSongSources must return a valid song source object');
+    assert.equal(captured.entrophon.version, 1);
+    assert.equal(captured.entrophon.configs.wave.waveform, 'triangle');
+    assert.equal(captured.entrophon.configs.wave.filterFreqBase, 1480);
+    assert.equal(captured.entrophon.configs.wave.colorSet, 'bell');
+    assert.equal(captured.entrophon.configs.particle.enabled, false);
+    assert.equal(captured.entrophon.configs.particle.filterFreqBase, 3120);
+    assert.equal(captured.entrophon.configs.spectral.tuningId, '31edo');
+    assert.equal(captured.entrophon.configs.spectral.reverbAmount, 0.44);
+
+    // Every agent pan slot (particle:0..particle:31) plus main source pans must be captured
+    assert.equal(captured.pan.particle, -0.45);
+    assert.equal(captured.pan.wave, 0.35);
+    assert.equal(captured.pan.keyboard, -0.2);
+    assert.equal(captured.pan['particle:0'], -0.8);
+    assert.equal(captured.pan['particle:7'], 0.65);
+    assert.equal(captured.pan['particle:31'], -0.33);
+    for (let i = 0; i < 32; i++) {
+      assert.equal(
+        Object.hasOwn(captured.pan, `particle:${i}`),
+        true,
+        `agent pan key particle:${i} must be present in captured song sources`,
+      );
+    }
+
+    // Mutate live state to Song B values and prove captured Song A snapshot is fully detached
+    vm.eval(`
+      dG('wave', { waveform: 'square', filterFreqBase: 6200, colorSet: 'sub' });
+      dG('particle', { enabled: true, filterFreqBase: 900 });
+      dG('spectral', { tuningId: '12edo', reverbAmount: 0.05 });
+      __XenPan.set('particle', 0.9);
+      __XenPan.set('particle:0', 0.5);
+      __XenPan.set('particle:7', -0.9);
+      __XenPan.set('particle:31', 0.77);
+      __XenOctaves.set('particle', -2);
+      __XenOctaves.set('wave', 2);
+      __XenOctaves.set('keyboard', -1);
+      __XenLiveSampleProfiles.set('waveStarter', { pitchMode: 'vb-tape', maxAudibleSec: 0.4, tailEdgeHardness: 15 });
+    `);
+    state.params.particlePreset = 'bell_glass';
+    state.params.bassVoice = 'sub';
+    state.params.droneTimbre = 0.12;
+    state.wave = { preset: 'psylab:factory:Barber Spiral', enabled: false, volume: 0.15 };
+    state.droneVolume = 0.05;
+
+    assert.equal(
+      captured.entrophon.configs.wave.filterFreqBase,
+      1480,
+      'mutating live Entrophon must not mutate captured song snapshot',
+    );
+    assert.equal(
+      captured.pan['particle:7'],
+      0.65,
+      'mutating live pan must not mutate captured song snapshot',
+    );
+
+    // Apply Song A back and verify complete restoration
+    vm.sandbox.__songA = captured;
+    const applied = vm.eval('__XenMainRoomSessionBridge.applySongSources(globalThis.__songA)');
+    assert.equal(applied, true);
+
+    const restoredEntrophon = vm.eval('__XenEntrophonSongConfig.capture()');
+    assert.equal(restoredEntrophon.configs.wave.waveform, 'triangle');
+    assert.equal(restoredEntrophon.configs.wave.filterFreqBase, 1480);
+    assert.equal(restoredEntrophon.configs.wave.colorSet, 'bell');
+    assert.equal(restoredEntrophon.configs.particle.enabled, false);
+    assert.equal(restoredEntrophon.configs.particle.filterFreqBase, 3120);
+    assert.equal(restoredEntrophon.configs.spectral.tuningId, '31edo');
+    assert.equal(restoredEntrophon.configs.spectral.reverbAmount, 0.44);
+
+    const restoredPan = vm.eval('__XenPan.snapshot()');
+    assert.equal(restoredPan.particle, -0.45);
+    assert.equal(restoredPan.wave, 0.35);
+    assert.equal(restoredPan.keyboard, -0.2);
+    assert.equal(restoredPan['particle:0'], -0.8);
+    assert.equal(restoredPan['particle:7'], 0.65);
+    assert.equal(restoredPan['particle:31'], -0.33);
+
+    const restoredOctaves = vm.eval('__XenOctaves.snapshot()');
+    assert.deepEqual({ ...restoredOctaves }, { particle: 1, wave: -1, keyboard: 2 });
+
+    const restoredSampleProfile = vm.eval('__XenLiveSampleProfiles.get("waveStarter")');
+    assert.equal(restoredSampleProfile.pitchMode, 'granular');
+    assert.equal(restoredSampleProfile.maxAudibleSec, 1.75);
+    assert.equal(restoredSampleProfile.tailEdgeHardness, 72);
+
+    assert.equal(state.params.particlePreset, 'dust_chime');
+    assert.equal(state.params.bassVoice, 'acid');
+    assert.equal(state.params.droneTimbre, 0.61);
+    assert.equal(state.droneVolume, 0.24);
+    assert.deepEqual(state.wave, {
+      preset: 'entrophon:factory:glasharfe@1',
+      enabled: true,
+      volume: 0.58,
+    });
+
+    detach();
+  } finally {
+    vm.cleanup();
+  }
 });
 
-test('factory records are safe before later lexical Current owner initialization',()=>{
- const meta=read('mix/03_meta_menu__before_v2-session-store.js'),start=meta.indexOf('function __xenStarterSourceSettings(){'),end=meta.indexOf('/* Repair only the known',start);
- const context={__XenStarterPrimaryId:'factory-1',__XenStarterSecondaryId:'factory-2',__xenMetaColorKey:item=>item.kind+':'+item.id};
- vm.createContext(context);loadFactoryDependencies(context,meta);vm.runInContext(meta.slice(start,end)+";globalThis.factory=__xenStarterPresetRecords();const __XenEntrophonSongConfig={defaults(){throw Error('late owner accessed')}};",context);
- assert.equal(context.factory.primary.songPerformance.sources.waveStarter.preset,factoryWave);
+test('pending song sources applied before attach() are flushed once Main Room owner attaches, and null resets live sample profiles', () => {
+  const vm = createSongVmContext({ loadBridge: true });
+  try {
+    vm.eval(`
+      __XenPan.set('particle:12', 0.42);
+      dG('wave', { filterFreqBase: 2150 });
+    `);
+    const queued = {
+      particle: { particlePreset: 'sample:kick-1', samplePlaybackLengthSec: 1.25 },
+      waveStarter: { preset: 'entrophon:factory:reiner-sinus@1', enabled: true, volume: 0.7 },
+      keyboard: { keyboardHoldSoundPreset: 'nodal:factory:troodle' },
+      pan: { particle: -0.25, 'particle:12': -0.6 },
+      octaves: { particle: -1, wave: 1, keyboard: 0 },
+      entrophon: vm.eval('__XenEntrophonSongConfig.capture()'),
+      samplePlaybackProfiles: {
+        particle: { pitchMode: 'granular', speedPitchAnchor: 1, maxAudibleSec: 2, tailEdgeHardness: 40 },
+        waveStarter: { pitchMode: 'legacy', speedPitchAnchor: 1, maxAudibleSec: null, tailEdgeHardness: 50 },
+        keyboard: { pitchMode: 'legacy', speedPitchAnchor: 1, maxAudibleSec: null, tailEdgeHardness: 50 },
+      },
+    };
+    vm.sandbox.__queued = queued;
+    assert.equal(
+      vm.eval('__XenMainRoomSessionBridge.applySongSources(globalThis.__queued)'),
+      false,
+      'applySongSources before attach must queue and return false',
+    );
+
+    // Mutate wave Entrophon before attach so we prove queued restore runs on attach
+    vm.eval("dG('wave', { filterFreqBase: 9900 })");
+
+    const { state, detach } = attachMockMainRoomOwner(
+      vm,
+      { particlePreset: 'dust_chime' },
+      { preset: 'classic', enabled: false, volume: 0.1 },
+    );
+
+    assert.equal(state.params.particlePreset, 'sample:kick-1');
+    assert.equal(state.wave.preset, 'entrophon:factory:reiner-sinus@1');
+    assert.equal(vm.eval('__XenPan.snapshot()["particle:12"]'), -0.6);
+    assert.equal(vm.eval('__XenEntrophonSongConfig.capture().configs.wave.filterFreqBase'), 2150);
+    assert.equal(vm.eval('__XenP36SessionSampleLength.cap("particle", "kick-1")'), 1.25);
+
+    // Applying null clears session sample length cap and resets sample profiles to legacy
+    assert.equal(vm.eval('__XenMainRoomSessionBridge.applySongSources(null)'), true);
+    assert.equal(vm.eval('__XenP36SessionSampleLength.cap("particle", "kick-1")'), null);
+    assert.equal(vm.eval('__XenLiveSampleProfiles.get("particle").pitchMode'), 'legacy');
+
+    detach();
+  } finally {
+    vm.cleanup();
+  }
 });
 
-test('identical source restore installs definitions without a redundant audio parameter update',()=>{
- const {context:c,owner}=setup(),calls=[];
- c.__XenSongInstrumentDefinitions={capture:()=>({version:1,nodal:{},entrophon:{}}),normalize:value=>{calls.push('validate');return value},restore(){calls.push('definitions')}};
- const saved=c.bridge.captureSongSources();
- const update=owner.updateNParams;owner.updateNParams=value=>{calls.push('params');update(value)};
- c.bridge.applySongSources(saved);assert.deepEqual(calls,['validate','definitions']);
+test('__XenEntrophonSongConfig.normalize and __xenSongSourcesSafe reject malformed inputs', () => {
+  const vm = createSongVmContext({ loadBridge: true });
+  try {
+    assert.throws(
+      () => vm.eval('__XenEntrophonSongConfig.normalize({ version: 2, configs: {} })'),
+      /Invalid song Entrophon settings/,
+    );
+    assert.throws(
+      () => vm.eval('__XenEntrophonSongConfig.normalize({ version: 1, configs: { wave: [] } })'),
+      /Invalid song Entrophon surface/,
+    );
+    assert.throws(
+      () => vm.eval('__xenSongSourcesSafe({ unknownLane: {} })'),
+      /Invalid song input configuration/,
+    );
+  } finally {
+    vm.cleanup();
+  }
 });

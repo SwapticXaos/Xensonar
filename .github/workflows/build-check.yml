@@ -17,6 +17,9 @@ jobs:
         run: tools/slim/node_modules/.bin/tsc --noEmit -p src/ts/tsconfig.json
       - name: regression tests (GREEN_NODE_TESTS.txt, no browser)
         run: ./tools/run_tests.sh
+      - name: unselected tests coverage report
+        if: always()
+        run: node tools/audit/unselected-tests-report.cjs
   index-html-sync:
     runs-on: ubuntu-latest
     steps:
@@ -28,6 +31,23 @@ jobs:
         run: npm ci --prefix tools/slim
       - name: committed index.html matches fresh compacted build
         run: node tools/build.cjs --check
+  wasm-simd-repro:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: install pinned clang-18 and lld-18 toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends 'clang-18=1:18.1.3*' 'lld-18=1:18.1.3*'
+          clang++-18 --version
+          wasm-ld-18 --version
+      - name: rebuild Holomorph and Aetherloom SIMD WASM and compare bytes with commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          CLANGXX=clang++-18 WASM_LD=/usr/bin/wasm-ld-18 bash tools/native/build_holomorph_wasm.sh
+          CLANGXX=clang++-18 WASM_LD=/usr/bin/wasm-ld-18 bash tools/native/build_schwebwerk_wasm.sh
+          git diff --exit-code -- src/holomorph/02b_simd.js src/ts/schwebwerk/simd.ts
   e2e:
     # Match the validated native Linux runner; ubuntu-latest moved to 26.04,
     # whose Microsoft APT feed returned 403 before Playwright could run.
