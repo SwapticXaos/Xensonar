@@ -1,5 +1,5 @@
 'use strict';
-// Scale Archive (real app): Grid Workbench → "Scale Archive". Search with spaces, listen, import, use; a ZIP archive is loaded, kept after a
+// Scale Archive (real app): Grid Workbench → "Scale Archive". Search with spaces, listen, import, use; a ZIP archive is loaded (file, one click), kept after a
 // reload and removed again; a broken file changes nothing. Usage: node tests/e2e/scale_archive.cjs dist/XenSonar_PROBE.html [screenshot folder] [real scales.zip]
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),os=require('node:os'),zlib=require('node:zlib');
 const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),shots=process.argv[3],real=process.argv[4];
@@ -34,7 +34,10 @@ function zip(files){const parts=[],dir=[];let at=0;for(const [name,text] of file
  await open();await box.getByText(/scales loaded$/).waitFor();const n=await box.getByText(/scales loaded$/).innerText();
  const bad=path.join(dir,'bad.zip');fs.writeFileSync(bad,'no zip');await box.getByLabel('Scale files').setInputFiles(bad);await said(/not a complete ZIP/);assert.equal(await box.getByText(/scales loaded$/).innerText(),n);
  assert.equal((await own()).filter(t=>t.label==='Partch 43').length,1);await search.fill('partch 43');await items.filter({hasText:'Partch 43'}).first().click();await box.getByRole('button',{name:'Use now'}).waitFor();
- p.once('dialog',d=>d.accept());await press('Remove');await said(/Archive removed/);await box.getByText('1. Download scales.zip').waitFor();
+ p.once('dialog',d=>d.accept());await press('Remove');await said(/Archive removed/);await box.getByRole('button',{name:'Load archive'}).waitFor();
+ // one click: first nobody answers, then the file next to the web version
+ const url='https://swapticxaos.github.io/Xensonar/scales/scales.zip';let online=false;await p.route(url,r=>online?r.fulfill({path:file,headers:{'access-control-allow-origin':'*'},contentType:'application/zip'}):r.fulfill({status:200,body:'<html>',headers:{'access-control-allow-origin':'*'}}));
+ await press('Load archive');await said(/could not be fetched/);online=true;await press('Load archive');await box.getByRole('status').filter({hasText:/scales loaded/}).waitFor({timeout:30000});await box.getByText(n,{exact:true}).waitFor();
  // the other tabs still work, and their text fields take spaces
  await p.getByRole('tab',{name:'Tunings'}).click();await p.locator('[data-xen-scala-import]').waitFor();
  assert.deepEqual(errors,[]);console.log('PASS scale archive');await b.close();

@@ -119,6 +119,13 @@ function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArc
     } catch (error) { fail(error); }
     setBusy(false);
   };
+  const fetchAll = async () => {
+    setBusy(true); setMessage('Loading the archive…');
+    let file = null;
+    try { file = await fetchArchive(); } catch (error) { fail(error); }
+    setBusy(false);
+    if (file) await load([file]);
+  };
   const remove = async () => {
     if (!window.confirm('Remove the loaded archive from this browser? Grids you have imported stay in your library.')) return;
     try { await clearArchive(); keep([]); setMessage('Archive removed.'); } catch (error) { fail(error); }
@@ -176,10 +183,11 @@ function ScaleArchivePanel(/** @type {import('../ts/live/scaleArchive').ScaleArc
           u.jsx('button', { type: 'button', disabled: busy, onClick: remove, children: 'Remove' })] })
         : u.jsxs(u.Fragment, { children: [
           u.jsx('b', { children: 'More than 5,000 scales: the Scala archive' }),
-          u.jsx('p', { children: 'It is free, but not part of XenSonar. Download it once, then drop the ZIP file here. It stays in this browser and works offline.' }),
+          u.jsx('p', { children: 'Collected by Manuel Op de Coul, published by the Huygens-Fokker Foundation. Loaded once (1.7 MB), it stays in this browser and works offline. Scala files of your own can be dropped here too.' }),
           u.jsxs('div', { className: 'xsa-row', style: { marginTop: 8 }, children: [
-            u.jsx('a', { className: 'xsa-button', href: ARCHIVE_URL, target: '_blank', rel: 'noopener noreferrer', children: '1. Download scales.zip' }),
-            u.jsx('button', { type: 'button', className: 'xsa-main', disabled: busy || !archive, onClick: () => fileRef.current?.click(), children: '2. Choose file…' })] })] }),
+            u.jsx('button', { type: 'button', className: 'xsa-main', disabled: busy || !archive, onClick: fetchAll, children: 'Load archive' }),
+            u.jsx('button', { type: 'button', disabled: busy || !archive, onClick: () => fileRef.current?.click(), children: 'Choose file…' }),
+            u.jsx('a', { className: 'xsa-button', href: ARCHIVE_PAGE, target: '_blank', rel: 'noopener noreferrer', children: 'Its page' })] })] }),
       u.jsx('input', { ref: fileRef, type: 'file', multiple: true, accept: '.zip,.scl', 'aria-label': 'Scale files', style: { display: 'none' }, onChange: (/** @type {any} */ e) => { const files = [...e.target.files]; e.target.value = ''; void load(files); } })
     ]
   });

@@ -4,7 +4,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib');
 const ROOT=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(ROOT,f),'utf8'),plain=x=>JSON.parse(JSON.stringify(x));
 const scala=read('src/myzel/01c_scala_tuning_and_workbench.js');
-const box={console,TextDecoder,Blob,DecompressionStream,Uint8Array,Intl};vm.createContext(box);
+const box={location:{protocol:'file:'},console,TextDecoder,Blob,DecompressionStream,Uint8Array,Intl};vm.createContext(box);
 vm.runInContext(scala.slice(0,scala.indexOf('function __xenScalaImport('))+read('src/scalearchive/01_archive.js')+read('src/scalearchive/02_starter.js')+';globalThis.A={readScaleZip,scaleRow,describeScale,findScales,archiveRows,starterRows,scaleFile,parse:__xenScalaParse}',box);
 const A=box.A,starter=A.starterRows().map(r=>A.describeScale(r,'starter')),pitches=name=>{const s=starter.find(x=>x.name===name);assert.ok(s,name);const q=A.parse(A.scaleFile(s),name);return [...q.stepCents,q.periodCents]};
 const cents=r=>1200*Math.log2(r),has=(name,c,tol=.01)=>assert.ok(pitches(name).some(x=>Math.abs(x-c)<tol),`${name} has ${c}: ${pitches(name)}`);
@@ -42,6 +42,12 @@ test('damaged or foreign files are refused with a reason',async()=>{
  const bad=good.slice(0);new DataView(bad).setUint32(bad.byteLength-22+16,5,true);await assert.rejects(A.readScaleZip(bad),/damaged/);
  const broken=good.slice(0);new Uint8Array(broken).fill(255,35,40);await assert.rejects(A.readScaleZip(broken));
  await assert.rejects(A.readScaleZip(zip([['a.scl','A\n 1\n 2/1\n',8,1]])),/encrypted/);
+});
+test('the archive next to the page: the real file is complete, unchanged and readable',{skip:!fs.existsSync(path.join(ROOT,'public/scales/scales.zip'))},async()=>{
+ const data=fs.readFileSync(path.join(ROOT,'public/scales/scales.zip'));assert.equal(require('node:crypto').createHash('sha256').update(data).digest('hex'),'d2218f2fa6acd3b11c116e0626bd178af927636e2ed26d0ab7a4c27741b97b9a');
+ const rows=(await A.readScaleZip(data.buffer.slice(data.byteOffset,data.byteOffset+data.length))).map(f=>A.scaleRow(f.name,f.text));assert.equal(rows.length,5401);assert.ok(rows.every(Boolean));
+ const scales=rows.map(r=>A.describeScale(r,'archive')),refused=scales.filter(s=>s.problem);assert.equal(refused.length,2,refused.map(s=>s.name+': '+s.problem).join('; '));
+ assert.match(read('.github/workflows/deploy-pages.yml'),/cp -r public\/scales _site\/scales/);
 });
 test('search and filters',()=>{
  const scales=[...starter,...[['zarlino','Ptolemy / Zarlino, tempérament','9/8 5/4 4/3 3/2 5/3 15/8 2/1'],['down','goes down','4/5 1/2'],['odd','with 3/1 inside','3/1 3/2 2/1']].map(([name,description,pitches])=>A.describeScale({name,description,pitches},'archive'))];

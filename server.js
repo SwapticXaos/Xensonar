@@ -54,6 +54,12 @@ app.get('/favicon.ico', (_req, res) => {
   res.sendFile(path.join(__dirname, 'favicon.ico'));
 });
 
+app.get('/scales/scales.zip', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'public/scales/scales.zip'), (error) => {
+    if (error && !res.headersSent) res.status(404).end();
+  });
+});
+
 app.get(['/', '/index.html'], (_req, res) => {
   res.sendFile(INDEX_PATH);
 });

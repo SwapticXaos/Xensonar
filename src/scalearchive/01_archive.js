@@ -1,7 +1,9 @@
-/* SCALE-ARCHIVE-01 (zone COLD): scales from a Scala archive the player has loaded once. The archive is not part of XenSonar,
-   because no licence to pass it on was found. A scale becomes a grid through the same adapter as "Import .scl"
+/* SCALE-ARCHIVE-01 (zone COLD): scales from the Scala archive, which is loaded once and then kept in the browser. It lies next to
+   the web page (public/scales, see the README there), not in it. A scale becomes a grid through the same adapter as "Import .scl"
    (src/myzel/01c_scala_tuning_and_workbench.js). */
-const ARCHIVE_URL = 'https://www.huygens-fokker.org/docs/scales.zip';
+const ARCHIVE_PAGE = 'https://www.huygens-fokker.org/scala/downloads.html';
+/** Beside the page when it comes from a server; otherwise (opened as a file, desktop app) from the web version, which allows that. */
+const ARCHIVE_FILES = [...(/^https?:$/.test(location.protocol) ? ['scales/scales.zip'] : []), 'https://swapticxaos.github.io/Xensonar/scales/scales.zip'];
 const ZIP_MAX_FILES = 50000, ZIP_MAX_FILE_BYTES = 1 << 20;
 
 /** Scala files are older than UTF-8: most are plain ASCII, the rest Latin-1. */
@@ -120,5 +122,17 @@ async function addToArchive(/** @type {File[]} */ files) {
   const text = [...rows.values()].map((r) => [r.name, r.description, r.pitches].join('\t')).join('\n');
   await openScaleStore().put('scala', { format: 1, title: files.map((f) => f.name).join(', '), savedAt: Date.now(), text });
   return { added, skipped, rows: [...rows.values()] };
+}
+/** The archive that lies next to the web page. A server may answer an unknown address with a page of its own, so the first bytes count. */
+async function fetchArchive() {
+  for (const url of ARCHIVE_FILES) {
+    try {
+      const answer = await fetch(url, { credentials: 'omit' });
+      if (!answer.ok) continue;
+      const data = await answer.arrayBuffer();
+      if (data.byteLength > 22 && new DataView(data).getUint16(0) === 0x504b) return new File([data], 'scales.zip');
+    } catch {}
+  }
+  throw Error('The archive could not be fetched. Are you online? You can also download it from its page and choose the file here.');
 }
 const clearArchive = () => openScaleStore().delete('scala');

@@ -12,11 +12,14 @@ Der Modus bleibt beim Wechsel erhalten: Mit „Harmonic Minor“ sind von 43 Tö
 ## Woher die Skalen kommen
 
 - **Startauswahl:** 69 Stimmungen, aus ihren veröffentlichten Definitionen berechnet (`src/scalearchive/02_starter.js`).
-- **Scala-Archiv** der Huygens-Fokker-Stiftung (Version 94: 5.401 Skalen): lädt man einmal selbst herunter und zieht die ZIP-Datei ins Fenster.
+- **Scala-Archiv** der Huygens-Fokker-Stiftung (Version 94: 5.401 Skalen), gesammelt von Manuel Op de Coul: **Load archive** holt es einmal (1,7 MB), danach liegt
+  es im Browser. Eigene `.scl`- und ZIP-Dateien gehen über **Choose file…** oder Hineinziehen.
 
-Das Archiv liegt Xensonar nicht bei. Auf der Seite der Stiftung war keine Lizenz zur Weitergabe des Archivs zu finden (geprüft am 2027-01-02); das Programm Scala
-darf nur kostenlos und als Gesamtpaket verteilt werden. Ein Abruf aus der Seite heraus scheitert, weil der Server keinen CORS-Kopf sendet.
-Mit einer Erlaubnis ließe sich das Archiv als eigene Datei (etwa 380 KB) neben `index.html` legen.
+Das Archiv liegt unverändert in `public/scales/` und wird mit der Webseite veröffentlicht, nicht in `index.html`. Eine Lizenz zur Weitergabe war auf der Seite der
+Stiftung nicht zu finden; der Autor ist gefragt (Januar 2027). **Wieder herausnehmen:** Ordner `public/scales/` löschen. Der Browser verweist dann auf die Originalseite.
+
+Von einem Server aus kommt die Datei von nebenan, sonst (lokal geöffnete HTML, Desktop-App) von `swapticxaos.github.io`. Direkt von der Stiftung geht es nicht, weil
+deren Server keinen CORS-Kopf sendet.
 
 ## Aufbau
 
