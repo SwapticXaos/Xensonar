@@ -7,7 +7,8 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 
-const targetUrl = process.argv[2] || 'http://localhost:3000';
+const input = process.argv[2] || 'dist/XenSonar_PROBE.html';
+const targetUrl = /^https?:/.test(input) ? input : 'http://localhost/';
 
 async function pickSound(page, laneName, sound) {
   await page.getByRole('button', { name: laneName + ' sound', exact: true }).first().click();
@@ -34,6 +35,11 @@ async function run() {
   });
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    if (input !== targetUrl) {
+      await context.route('http://localhost/**', route => route.fulfill({
+        path: require('node:path').resolve(input), contentType: 'text/html'
+      }));
+    }
     const pageA = await context.newPage();
     const pageB = await context.newPage();
     const errors = [];

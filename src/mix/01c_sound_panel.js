@@ -42,8 +42,12 @@ function __xenSoundStore(spec) {
     }
     const /** @type {PanelSound[]} */ diskOwn = [], /** @type {Map<string, any>} */ diskEdits = new Map();
     try {
-      const data = JSON.parse(raw ?? 'null');
-      if (data?.format !== spec.format) return { ok: true, own: diskOwn, edits: diskEdits };
+      if (raw === null) return {ok:true, own:diskOwn, edits:diskEdits};
+      const data = JSON.parse(raw);
+      // An unreadable or newer library must never be treated as an empty one.
+      if (data?.format !== spec.format || (data.version != null && data.version !== 1) ||
+          !Array.isArray(data.user) || data.user.length > MAX)
+        return {ok:false, own:diskOwn, edits:diskEdits};
       const seen = new Set();
       for (const q of Array.isArray(data.user) ? data.user.slice(0, MAX) : []) {
         const s = read(q);
@@ -54,7 +58,7 @@ function __xenSoundStore(spec) {
       for (const [id, params] of Object.entries(data.edits ?? {})) {
         if (rawFind(diskOwn, id)) diskEdits.set(id, spec.clean(params));
       }
-    } catch {}
+    } catch { return {ok:false, own:[], edits:new Map()}; }
     return { ok: true, own: diskOwn, edits: diskEdits };
   }
 
@@ -322,7 +326,7 @@ function __xenSoundStore(spec) {
       const made = { id: fresh(), name: freeNameIn(persistedOwn, name), params: spec.clean(wanted) };
       const nextOwn = persistedOwn.concat(made);
       const nextEdits = buildMergedEdits(nextOwn, persistedEdits);
-      if (hadLocalEdit && !conflictedNow) nextEdits.delete(key);
+      if (hadLocalEdit && !conflictedNow && same(nextEdits.get(key), wanted)) nextEdits.delete(key);
       const ok = persist(nextOwn, nextEdits, true, true, conflictedNow ? () => conflicts.delete(key) : undefined);
       return ok ? prefix + made.id : null;
     },

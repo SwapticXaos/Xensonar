@@ -10,7 +10,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const esbuild = require('esbuild');
+const esbuild = require(require.resolve('esbuild', {paths:[path.resolve(__dirname, '../slim'), __dirname]}));
 
 const ROOT = path.resolve(__dirname, '../..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');

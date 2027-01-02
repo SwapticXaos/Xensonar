@@ -355,3 +355,27 @@ test('N01: cross-family verification with Holomorph (04_library.js) and Classic 
  assert.equal(cReopen.params('classic:wave:glass_ping').level,2,'Classic Tab A edit kept');
 });
 
+
+test('Save As keeps a newer remote edit when the storage event has not arrived yet',()=>{
+ const s=shop();
+ s.store.edit('factory:One',{a:2});s.later();
+ const disk=JSON.parse(s.disk.get('k'));
+ disk.edits['factory:One']={a:5};
+ s.disk.set('k',JSON.stringify(disk));
+ const id=s.store.saveAs('factory:One','Local');
+ const reopened=shop(s.disk.get('k')).store;
+ assert.equal(reopened.params(id).a,2);
+ assert.equal(reopened.params('factory:One').a,5);
+});
+
+test('a pending flush cannot overwrite damaged or unsupported libraries',()=>{
+ for(const data of ['{broken', '{"format":"f","version":2,"user":[]}', '{"format":"f","user":5}']){
+  const s=shop();
+  s.store.edit('factory:One',{a:4});
+  s.disk.set('k',data);s.later();
+  assert.equal(s.disk.get('k'),data);
+  assert.equal(s.store.params('factory:One').a,4);
+  assert.equal(s.store.saveAs('factory:One','New'),null);
+  assert.equal(s.disk.get('k'),data);
+ }
+});

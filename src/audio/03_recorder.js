@@ -29,6 +29,7 @@ async function Mve(e) {
 }
 /** The same as a file that another room takes. @param {import('../ts/runtime/recorderState').TakeExport} e */
 async function wve(e) {
+  if (!e.buffer) throw new Error("No recording available.");
   const { buffer: t, range: n = null, filenameBase: r, sourceMode: a } = e,
     { left: o, right: i, effectiveDurationMs: s } = TW(t, n),
     l = await __xenRecorderFloatWav(o, i, t.sampleRate, e.cancelled);
@@ -43,24 +44,27 @@ async function wve(e) {
 }
 /** Sends a take or section to another room. @param {import('../ts/runtime/recorderState').TakeSend} e */
 async function Rve(e) {
-  const {
-    buffer: t,
-    range: n = null,
-    filenameBase: r,
-    sourceMode: a,
-    markers: o,
-    meterMeta: mm = null
-  } = e;
-  if (!t) throw new Error("No recording available.");
-  const i = await wve({
-      buffer: t,
-      range: n,
-      filenameBase: r,
-      sourceMode: a,
-      markers: o,
-      cancelled: e.cancelled
-    }),
-    /* SEND-WAVE: the take goes to the Wave Editor (default), Multitrack, or Material Track; the file keeps its clean Float32 PCM */
+  return __xenSendTakeFile(e, await wve(e));
+}
+
+/** The archive is already stereo Float32. Keep its indexed blobs intact all the
+ * way to the receiving room instead of allocating two additional PCM copies.
+ * @param {import('../ts/runtime/longRecording').LongTake} meta
+ * @param {Omit<import('../ts/runtime/recorderState').TakeSend,'buffer'>} e */
+async function __xenArchiveTakeFile(meta,e) {
+  const range = e.range ?? null;
+  const first = range ? Math.max(0,Math.round(range.startMs / 1000 * meta.sampleRate)) : 0;
+  const last = range ? Math.min(meta.frames,Math.round(range.endMs / 1000 * meta.sampleRate)) : meta.frames;
+  const blob = await __xenLongMasterPCM.exportRange(meta,first,last);
+  const effectiveDurationMs = (last-first)*1000/meta.sampleRate;
+  const filename = FW(e.filenameBase,e.sourceMode,effectiveDurationMs,range);
+  return {file:new File([blob],filename,{type:"audio/wav"}),effectiveDurationMs,filename,isCrop:!!range};
+}
+
+/** @param {Omit<import('../ts/runtime/recorderState').TakeSend,'buffer'>} e
+ * @param {Awaited<ReturnType<typeof wve>>} i */
+async function __xenSendTakeFile(e,i) {
+  const {range:n=null, markers:o, meterMeta:mm=null} = e,
     clean = new File([i.file], i.file.name.replace(/-materialschmiede(\.wav)$/i, "$1"), {
       type: i.file.type || "audio/wav",
       lastModified: Date.now()
@@ -70,7 +74,7 @@ async function Rve(e) {
   let /** @type {string} */ exportMessage;
   /* STEMS-05: a take recorded with stems goes to the Multitrack as its separate stems (a cropped range falls back to the stereo file) */
   const stemRun =
-    toMultitrack && !i.isCrop && globalThis.__XenStemRecorder?.hasKept?.()
+    toMultitrack && "buffer" in e && !i.isCrop && globalThis.__XenStemRecorder?.hasKept?.()
       ? await __XenStemRecorder.sendKept({ name: clean.name.replace(/\.wav$/i, "") })
       : undefined;
   if (stemRun === null)
@@ -1821,57 +1825,24 @@ function Dve(e) {
       const chosenRange = rangeOverride || (Q === "crop" ? F : null);
       if (y.longSessionTake) {
         const meta = longSinkRef.current?.meta;
-        if (!meta || !chosenRange) {
-          x((st) => ({
-            ...st,
-            exportStatus: "error",
-            exportMessage: `Choose an excerpt on the archive timeline before Send to ${__where}.`
-          }));
+        if (!meta || (Q === "crop" && !chosenRange)) {
+          x(st => ({...st, exportStatus:"error", exportMessage:"Recording or selection unavailable."}));
           return;
         }
-        const first = Math.max(0, Math.round((chosenRange.startMs / 1000) * meta.sampleRate));
-        const last = Math.min(
-          meta.frames,
-          Math.round((chosenRange.endMs / 1000) * meta.sampleRate)
-        );
-        if (last <= first || last - first > 120 * meta.sampleRate) {
-          x((st) => ({
-            ...st,
-            exportStatus: "error",
-            exportMessage: "Choose a crop no longer than 120 seconds for direct Send."
-          }));
-          return;
-        }
-        x((st) => ({
-          ...st,
-          exportStatus: "encoding",
-          exportMessage: `Preparing selected archived audio for ${__where}…`
-        }));
+        x(st => ({...st,exportStatus:"encoding",exportMessage:`Preparing ${chosenRange ? "crop" : "full take"} for ${__where}…`}));
         try {
-          const interleaved = await __xenLongMasterPCM.readFrames(meta, first, last);
+          const send = {
+            range:chosenRange, filenameBase:labelOverride || y.filenameBase,
+            sourceMode:g.current, markers:f.current, target:__target, meterMeta,
+            labelOverride, skipNavigate
+          };
+          const file = await __xenArchiveTakeFile(meta,send);
           if (longSinkRef.current?.meta?.id !== meta.id) return;
-          const /** @type {AudioContext} */ ctx = await t();
-          const /** @type {AudioBuffer} */ buf = ctx.createBuffer(2, last - first, meta.sampleRate),
-            left = buf.getChannelData(0),
-            right = buf.getChannelData(1);
-          for (let idx = 0; idx < last - first; idx++) {
-            left[idx] = interleaved[idx * 2];
-            right[idx] = interleaved[idx * 2 + 1];
-          }
-          if (typeof globalThis.__xenSealAudioBuffer === "function")
-            globalThis.__xenSealAudioBuffer(buf, 1);
-          const result = await Rve({
-            buffer: buf,
-            filenameBase: labelOverride || y.filenameBase,
-            sourceMode: g.current,
-            markers: f.current,
-            target: __target,
-            meterMeta,
-            labelOverride,
-            skipNavigate
-          });
+          const result = await __xenSendTakeFile(send,file);
+          if (longSinkRef.current?.meta?.id !== meta.id) return;
           x((st) => ({ ...st, exportStatus: "ready", exportMessage: result.exportMessage }));
         } catch (error) {
+          if (longSinkRef.current?.meta?.id !== meta.id) return;
           x((st) => ({
             ...st,
             exportStatus: "error",

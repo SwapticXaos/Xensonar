@@ -98,10 +98,9 @@ function Iie({
         ? `Green selection (${o(b.endMs - b.startMs)})`
         : `Full take (${o(n.durationMs)})`;
 
-  const isLongFullOnly = n.longSessionTake && targets.length === 1 && !targets[0].range;
   const busy = f319FlacBusy || batchBusy;
   const canDownload = n.hasTake && !busy;
-  const canSend = n.hasTake && !busy && !isLongFullOnly;
+  const canSend = n.hasTake && !busy;
   const showTakeEditor = !!(n.hasTake && (n.longSessionTake || g));
   const streamDurationMs = Math.max(1, Number(n.durationMs) || 0);
   const streamPlayheadMs = Math.max(0, Math.min(streamDurationMs, Number(w) || 0));
@@ -827,9 +826,7 @@ function Iie({
                     onClick: () => handleSend("editor"),
                     disabled: !canSend,
                     className: "xen-mrec-btn is-amber",
-                    title: isLongFullOnly
-                      ? "Select or check a crop (up to 120 s) to send from a disk archive"
-                      : `Send ${checkedSaved.length > 1 ? "the first checked crop" : targetSummary} to the Wave Editor`,
+                    title: `Send ${checkedSaved.length > 1 ? "the first checked crop" : targetSummary} to the Wave Editor`,
                     children: "Send to Wave Editor"
                   }),
                   u.jsx("button", {
@@ -838,9 +835,7 @@ function Iie({
                     onClick: () => handleSend("multitrack"),
                     disabled: !canSend,
                     className: "xen-mrec-btn is-amber",
-                    title: isLongFullOnly
-                      ? "Select or check a crop (up to 120 s) to send from a disk archive"
-                      : `Send ${targetSummary} to Multitrack as new track(s) (lossless Float32, live tempo)`,
+                    title: `Send ${targetSummary} to Multitrack as new track(s) (lossless Float32, live tempo)`,
                     children: "Send to Multitrack"
                   }),
                   u.jsx("button", {
@@ -849,9 +844,7 @@ function Iie({
                     onClick: () => handleSend("material"),
                     disabled: !canSend,
                     className: "xen-mrec-btn is-mint",
-                    title: isLongFullOnly
-                      ? "Select or check a crop (up to 120 s) to send from a disk archive"
-                      : `Add ${targetSummary} directly to the Material Track with current BPM and counts per bar`,
+                    title: `Add ${targetSummary} directly to the Material Track with current BPM and counts per bar`,
                     children: "Send to Material Track"
                   })
                 ]
