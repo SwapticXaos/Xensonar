@@ -284,7 +284,16 @@ export interface WaveRenderProgress {
 export interface WaveRenderOptions {
   signal?: AbortSignal;
   onProgress?: (progress: WaveRenderProgress) => void;
+  legacyCopyPath?: boolean;
   [option: string]: any;
+}
+
+export interface WaveRenderPlanApi {
+  planWaveRenderStages: typeof import('./waveRenderPlan').planWaveRenderStages;
+  areExclusiveTransferChannels: typeof import('./waveRenderPlan').areExclusiveTransferChannels;
+  materializePrivateChannels: typeof import('./waveRenderPlan').materializePrivateChannels;
+  prepareWorkerChannels: typeof import('./waveRenderPlan').prepareWorkerChannels;
+  computeRenderMetrics: typeof import('./waveRenderPlan').computeRenderMetrics;
 }
 
 export interface WaveDspApi {

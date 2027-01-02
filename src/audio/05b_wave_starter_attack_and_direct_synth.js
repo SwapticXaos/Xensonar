@@ -856,96 +856,46 @@ const __xenDirectSynthKeyCtx = { code: /** @type {string | null} */ (null), seq:
 const __xenPsyLabKeyCtx = __xenDirectSynthKeyCtx;
 const __XEN_PSYLAB_GATE_MS = 600;
 function __xenDirectSynthNote(keyboard, hz, sound, volume, /** @type {{ x: number; width: number; tOn: boolean; tMode: any; vOn: boolean; vMode: any } | null | undefined} */ shape, /** @type {(Xen.WaveAttackOptions & { isPreview?: boolean }) | null | undefined} */ opts) {
-  const lane = keyboard ? "keyboard" : "wave";
-  const isPreview = opts?.isPreview === true;
-  const gv = shape && !isPreview ? iZ(shape.x, shape.vOn, shape.vMode) : 1;
-  const macro =
-    shape && !isPreview && typeof __XenPsyLab !== "undefined"
-      ? __XenPsyLab.law(shape.tOn, shape.tMode, shape.x / Math.max(1, shape.width))
-      : null;
-  const tint = shape && !isPreview ? oZ(shape.x, shape.tOn, shape.tMode) : null;
-  const slotGain = /** @type {number} */ (Number.isFinite(opts?.holdSlotGain) ? /** @type {any} */ (opts).holdSlotGain : 1);
-  const touchGain = Number.isFinite(opts?.touchGain)
-    ? /** @type {any} */ (opts).touchGain
-    : keyboard && !isPreview
-      ? __XenHwKeyboard.gainFor(opts?.holdKeyId || __xenDirectSynthKeyCtx.code || "")
-      : 1;
-  const rawVel = 0.8 * gv * slotGain * touchGain;
-  const vel = Math.max(
-    0.03,
-    Math.min(
-      1.2,
-      rawVel * ((Number.isFinite(volume) ? volume : 0.3) / 0.3)
-    )
-  );
-  const isHoldPulse =
-    !isPreview && (opts?.isHoldPulse === true || Number.isFinite(opts?.holdIntervalMs));
-  const isEnterCode =
-    !keyboard &&
-    !isPreview &&
-    !__xenDirectSynthKeyCtx.pointer &&
-    (__xenDirectSynthKeyCtx.code === "Enter" || __xenDirectSynthKeyCtx.code === "NumpadEnter");
-  const keyId =
-    opts?.holdKeyId ||
-    (isPreview
-      ? "prev"
-      : keyboard
-        ? __xenDirectSynthKeyCtx.code || "hz" + Math.round(hz * 100)
-        : __xenDirectSynthKeyCtx.pointer && !isHoldPulse
-          ? "mouse"
-          : isEnterCode
-            ? "Enter"
-            : "w" + ++__xenDirectSynthKeyCtx.seq);
-  const gateMs = Number.isFinite(opts?.gateMs)
-    ? /** @type {any} */ (opts).gateMs
-    : isPreview
-      ? 520
-      : isHoldPulse
-        ? Math.max(40, Math.min((/** @type {any} */ (opts).holdIntervalMs || 240) * 0.72, 420))
-        : undefined;
+  const input = __XenTs_directSynthAdapter.isDirectTriggerRequestObject(keyboard)
+    ? keyboard
+    : { keyboard: !!keyboard, hz, sound, volume, shape, opts };
+  const req = __XenTs_directSynthAdapter.adaptDirectSynthNoteInput(input, {
+    keyCtx: __xenDirectSynthKeyCtx,
+    nextSeq: () => ++__xenDirectSynthKeyCtx.seq,
+    evalVolumeGradient: (x, on, mode) => iZ(x, on, mode),
+    evalTimbreTint: (x, on, mode) => oZ(x, on, mode),
+    evalMacro: (on, mode, u) => (typeof __XenPsyLab !== "undefined" ? __XenPsyLab.law(on, mode, u) : null),
+    evalTouchGain: (k) => __XenHwKeyboard.gainFor(k)
+  });
+  if (!req) return false;
   if (
     typeof __XenSynthRegistry !== "undefined" &&
-    __XenSynthRegistry.isDirectProvider(sound, lane)
+    __XenSynthRegistry.isDirectProvider(req.id, req.lane)
   ) {
-    return __XenSynthRegistry.trigger({
-      lane,
-      keyId,
-      id: sound,
-      hz,
-      velocity: vel,
-      rawVelocity: rawVel,
-      macro,
-      tint,
-      pointer: !keyboard && !isPreview && !isHoldPulse && __xenDirectSynthKeyCtx.pointer,
-      isPreview,
-      isHoldPulse,
-      holdIntervalMs: opts?.holdIntervalMs,
-      gateMs,
-      shape,
-      opts
-    });
+    return __XenSynthRegistry.trigger(req);
   }
-  if (keyboard) {
-    const ok = __XenPsyLab.start("keyboard", keyId, sound, hz, vel, macro);
-    if (ok) __XenPsyLab.glide("keyboard", keyId, hz, "wheel");
+  if (req.velocity <= 0) return false;
+  if (req.lane === "keyboard") {
+    const ok = __XenPsyLab.start("keyboard", req.keyId, req.id, req.hz, req.velocity, req.macro);
+    if (ok) __XenPsyLab.glide("keyboard", req.keyId, req.hz, "wheel");
     return ok;
   }
-  if (__xenDirectSynthKeyCtx.pointer) {
-    const ok = __XenPsyLab.start("wave", "mouse", sound, hz, vel, macro);
+  if (req.pointer) {
+    const ok = __XenPsyLab.start("wave", req.keyId, req.id, req.hz, req.velocity, req.macro);
     if (ok) {
-      __XenPsyLab.glide("wave", "mouse", hz, "cursor");
+      __XenPsyLab.glide("wave", req.keyId, req.hz, "cursor");
       const end = (/** @type {MouseEvent | FocusEvent} */ event) => {
         window.removeEventListener("mouseup", end, true);
         window.removeEventListener("blur", end);
-        __XenPsyLab.stop("wave", "mouse", false, event.type === "mouseup");
+        __XenPsyLab.stop("wave", req.keyId, false, event.type === "mouseup");
       };
       window.addEventListener("mouseup", end, true);
       window.addEventListener("blur", end);
     }
     return ok;
   }
-  const ok = __XenPsyLab.start("wave", keyId, sound, hz, vel, macro);
-  if (ok) setTimeout(() => __XenPsyLab.stop("wave", keyId), __XEN_PSYLAB_GATE_MS);
+  const ok = __XenPsyLab.start("wave", req.keyId, req.id, req.hz, req.velocity, req.macro);
+  if (ok) setTimeout(() => __XenPsyLab.stop("wave", req.keyId), req.gateMs ?? __XEN_PSYLAB_GATE_MS);
   return ok;
 }
 function __xenThunderLane(/** @type {Xen.LiveParams} */ p, /** @type {string} */ lane) {

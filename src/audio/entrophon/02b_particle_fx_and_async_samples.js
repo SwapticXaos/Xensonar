@@ -960,9 +960,14 @@ function Wwe(/** @type {Xen.Props<'transientRuntime'>} */ e, t) {
 }
 function qwe(/** @type {Xen.Props<'transientRuntime'>} */ e, /** @type {import('../../ts/live/particleVoice').ParticleHit} */ t) {
   const nodalId = t.presetOverride ?? e.particlePreset;
-  const holomorph = typeof nodalId === "string" && nodalId.startsWith("holomorph:");
+  const laneGainProvider =
+    typeof nodalId === "string" &&
+    ((typeof __XenSynthRegistry !== "undefined" &&
+      __XenSynthRegistry.getCapabilities?.(nodalId)?.gainMode === "lane-gain") ||
+      nodalId.startsWith("schwebwerk:") ||
+      nodalId.startsWith("holomorph:"));
   const excitationVolume =
-    typeof nodalId === "string" && (nodalId.startsWith("schwebwerk:") || holomorph) && typeof t.excitation === "number"
+    laneGainProvider && typeof t.excitation === "number"
       ? t.excitation * PARTICLE_REFERENCE_VOLUME
       : t.volume;
   if (
@@ -1067,6 +1072,12 @@ function qwe(/** @type {Xen.Props<'transientRuntime'>} */ e, /** @type {import('
     __XenSynthRegistry.isDirectProvider(nodalId)
   ) {
     const pVel = Math.max(0.04, Math.min(1, a * 2.6));
+    const pRawVel =
+      laneGainProvider
+        ? pVel
+        : typeof t.excitation === "number" && Number.isFinite(t.excitation)
+          ? Math.max(0.04, Math.min(1, t.excitation * PARTICLE_REFERENCE_VOLUME * 2.6))
+          : pVel;
     const isPrev = n === "preview";
     const pGateMs =
       t.sustainExtended === true
@@ -1083,10 +1094,11 @@ function qwe(/** @type {Xen.Props<'transientRuntime'>} */ e, /** @type {import('
       id: nodalId,
       hz: t.freq,
       velocity: pVel,
-      ...(holomorph ? {
-        when: t.when,
-        impact: t.impactPosition ? rZ(t.impactPosition.x, t.impactPosition.y, e.particleGradientX, e.particleGradientY) : undefined
-      } : {}),
+      rawVelocity: pRawVel,
+      when: t.when,
+      impact: t.impactPosition
+        ? rZ(t.impactPosition.x, t.impactPosition.y, e.particleGradientX, e.particleGradientY)
+        : undefined,
       gateMs: pGateMs,
       isPreview: isPrev,
       held: t.sustainExtended === true,

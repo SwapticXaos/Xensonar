@@ -19,12 +19,12 @@
     const q = () => p("Resonance Q", "", 0.1, 30, 0.70710678118);
     const wet = (/** @type {number} */ value) => p("Wet Mix", "", 0, 1, value, 0);
     const rate = () => p("LFO Rate", "Hz", 0.01, 20, 0.5, null, true);
-    const slope = () =>
-      Object.assign(p("Slope", "", 0, 3, 0, 0), {
-        automateAllowed: false,
-        step: 1,
-        options: ["12 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct"]
-      });
+    const fix = (/** @type {string} */ l, /** @type {string} */ u, /** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ v, /** @type {(number | null)=} */ n, /** @type {boolean=} */ lg) =>
+      Object.assign(p(l, u, a, b, v, n, lg), { automateAllowed: false });
+    const opt = (/** @type {string} */ l, /** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ v, /** @type {string[]} */ o, /** @type {(number | null)=} */ n) =>
+      Object.assign(fix(l, "", a, b, v, n), { step: 1, options: o });
+    const slope = () => opt("Slope", 0, 3, 0, ["12 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct"], 0);
+    const GD = "Gain & Dynamics", FE = "Filter & EQ", DS = "Delay & Space", MO = "Modulation", SC = "Stereo & Channels", DA = "Distortion & Amp", RM = "Resonance & Material", RR = "Restoration & Repair", ES = "Enhance & Shape", CM = "Character & Modulation", RD = "Room Devices";
     const effect = (/** @type {string} */ label, /** @type {string} */ category, params, /** @type {string} */ description) => ({
       label,
       category,
@@ -34,69 +34,19 @@
       available: true
     });
     return {
-      gain: effect(
-        "Gain",
-        "Gain & Dynamics",
-        { gainDb: p("Gain", "dB", -96, 36, 0, 0) },
-        "Level automation in dB; 0 dB is bit-identical."
-      ),
-      fadeIn: effect(
-        "Fade In",
-        "Gain & Dynamics",
-        { curve: p("Curve Exponent", "", 0.1, 8, 1) },
-        "Selection from zero up to the original level."
-      ),
-      fadeOut: effect(
-        "Fade Out",
-        "Gain & Dynamics",
-        { curve: p("Curve Exponent", "", 0.1, 8, 1) },
-        "Selection from the original level down to zero."
-      ),
-      lowpass: effect(
-        "Low-Pass Filter",
-        "Filter & EQ",
-        { frequency: frequency(), q: q(), slope: slope() },
-        "RBJ low-pass with selectable slope (12/24/36/48 dB/oct, Butterworth-cascaded)."
-      ),
-      highpass: effect(
-        "High-Pass Filter",
-        "Filter & EQ",
-        { frequency: frequency(), q: q(), slope: slope() },
-        "RBJ high-pass with selectable slope (12/24/36/48 dB/oct, Butterworth-cascaded)."
-      ),
-      bandpass: effect(
-        "Band-Pass Filter",
-        "Filter & EQ",
-        { frequency: frequency(), q: q() },
-        "Band-pass with constant peak level."
-      ),
-      notch: effect(
-        "Notch Filter",
-        "Filter & EQ",
-        { frequency: frequency(), q: q() },
-        "Two-pole band-stop."
-      ),
-      peaking: effect(
-        "Parametric EQ",
-        "Filter & EQ",
-        { frequency: frequency(), q: q(), gainDb: p("Band Gain", "dB", -36, 36, 0, 0) },
-        "Parametric bell band; 0 dB is bit-identical."
-      ),
-      lowshelf: effect(
-        "Low Shelf",
-        "Filter & EQ",
-        { frequency: frequency(), q: q(), gainDb: p("Band Gain", "dB", -36, 36, 0, 0) },
-        "Low shelf; Q controls the transition."
-      ),
-      highshelf: effect(
-        "High Shelf",
-        "Filter & EQ",
-        { frequency: frequency(), q: q(), gainDb: p("Band Gain", "dB", -36, 36, 0, 0) },
-        "High shelf; Q controls the transition."
-      ),
+      gain: effect("Gain", GD, { gainDb: p("Gain", "dB", -96, 36, 0, 0) }, "Level automation in dB; 0 dB is bit-identical."),
+      fadeIn: effect("Fade In", GD, { curve: p("Curve Exponent", "", 0.1, 8, 1) }, "Selection from zero up to the original level."),
+      fadeOut: effect("Fade Out", GD, { curve: p("Curve Exponent", "", 0.1, 8, 1) }, "Selection from the original level down to zero."),
+      lowpass: effect("Low-Pass Filter", FE, { frequency: frequency(), q: q(), slope: slope() }, "RBJ low-pass with selectable slope (12/24/36/48 dB/oct, Butterworth-cascaded)."),
+      highpass: effect("High-Pass Filter", FE, { frequency: frequency(), q: q(), slope: slope() }, "RBJ high-pass with selectable slope (12/24/36/48 dB/oct, Butterworth-cascaded)."),
+      bandpass: effect("Band-Pass Filter", FE, { frequency: frequency(), q: q() }, "Band-pass with constant peak level."),
+      notch: effect("Notch Filter", FE, { frequency: frequency(), q: q() }, "Two-pole band-stop."),
+      peaking: effect("Parametric EQ", FE, { frequency: frequency(), q: q(), gainDb: p("Band Gain", "dB", -36, 36, 0, 0) }, "Parametric bell band; 0 dB is bit-identical."),
+      lowshelf: effect("Low Shelf", FE, { frequency: frequency(), q: q(), gainDb: p("Band Gain", "dB", -36, 36, 0, 0) }, "Low shelf; Q controls the transition."),
+      highshelf: effect("High Shelf", FE, { frequency: frequency(), q: q(), gainDb: p("Band Gain", "dB", -36, 36, 0, 0) }, "High shelf; Q controls the transition."),
       compressor: effect(
         "Compressor",
-        "Gain & Dynamics",
+        GD,
         {
           thresholdDb: p("Threshold", "dB", -72, 0, -18),
           ratio: p("Ratio", ":1", 1, 30, 4, 1),
@@ -104,9 +54,7 @@
           attackMs: p("Attack", "ms", 0.1, 200, 10, null, true),
           releaseMs: p("Release", "ms", 5, 3000, 150, null, true),
           makeupDb: p("Makeup Gain", "dB", -24, 24, 0, 0),
-          sidechainHpHz: Object.assign(p("Sidechain HPF", "Hz", 20, 500, 20, 20, true), {
-            automateAllowed: false
-          }),
+          sidechainHpHz: fix("Sidechain HPF", "Hz", 20, 500, 20, 20, true),
           rmsBlend: p("Peak ↔ RMS", "", 0, 1, 0, 0),
           wet: wet(1)
         },
@@ -114,22 +62,18 @@
       ),
       limiter: effect(
         "Lookahead-Limiter",
-        "Gain & Dynamics",
+        GD,
         {
           ceilingDb: p("Ceiling", "dB", -24, 0, -1),
           releaseMs: p("Release", "ms", 5, 2000, 80, null, true),
-          lookaheadMs: Object.assign(p("Lookahead", "ms", 0, 20, 3), { automateAllowed: false }),
-          truePeak: Object.assign(p("True Peak (4×)", "", 0, 1, 1), {
-            automateAllowed: false,
-            step: 1,
-            options: ["Sample Peak", "True Peak (4×)"]
-          })
+          lookaheadMs: fix("Lookahead", "ms", 0, 20, 3),
+          truePeak: opt("True Peak (4×)", 0, 1, 1, ["Sample Peak", "True Peak (4×)"])
         },
         "Stereo-linked lookahead limiter with a soft attack ramp and 4× true-peak detection without time shift."
       ),
       gate: effect(
         "Gate / Expander",
-        "Gain & Dynamics",
+        GD,
         {
           thresholdDb: p("Threshold", "dB", -96, -3, -45),
           hysteresisDb: p("Hysteresis", "dB", 0, 24, 4, 0),
@@ -138,15 +82,13 @@
           ratio: p("Expansion Ratio", ":1", 1, 20, 4, 1),
           attackMs: p("Attack", "ms", 0.1, 200, 2, null, true),
           releaseMs: p("Release", "ms", 5, 3000, 120, null, true),
-          sidechainHpHz: Object.assign(p("Sidechain HPF", "Hz", 20, 500, 20, 20, true), {
-            automateAllowed: false
-          })
+          sidechainHpHz: fix("Sidechain HPF", "Hz", 20, 500, 20, 20, true)
         },
         "Stereo-linked gate/expander with hold, hysteresis, range floor and sidechain high-pass."
       ),
       delay: effect(
         "Delay / Echo",
-        "Delay & Space",
+        DS,
         {
           delayMs: p("Delay Time", "ms", 1, 2000, 250, null, true),
           feedback: p("Feedback", "", -0.95, 0.95, 0.35),
@@ -160,16 +102,12 @@
       ),
       reverb: effect(
         "Reverb",
-        "Delay & Space",
+        DS,
         {
           roomSize: p("Room Size", "", 0, 1, 0.65),
           damping: p("High-Frequency Damping", "", 0, 0.95, 0.45),
-          preDelayMs: Object.assign(p("Pre-Delay", "ms", 0, 250, 12, 0), {
-            automateAllowed: false
-          }),
-          lowCutHz: Object.assign(p("Low-Cut", "Hz", 20, 600, 80, null, true), {
-            automateAllowed: false
-          }),
+          preDelayMs: fix("Pre-Delay", "ms", 0, 250, 12, 0),
+          lowCutHz: fix("Low-Cut", "Hz", 20, 600, 80, null, true),
           modulation: p("Modulation", "", 0, 1, 0.25, 0),
           width: p("Stereo Width", "", 0, 1.5, 1, 1),
           wet: wet(0.25)
@@ -178,13 +116,9 @@
       ),
       phaser: effect(
         "Phaser",
-        "Modulation",
+        MO,
         {
-          stages: Object.assign(p("Stages", "", 0, 4, 2), {
-            automateAllowed: false,
-            step: 1,
-            options: ["2 stages", "4 stages", "6 stages", "8 stages", "12 stages"]
-          }),
+          stages: opt("Stages", 0, 4, 2, ["2 stages", "4 stages", "6 stages", "8 stages", "12 stages"]),
           centerHz: p("Center Freq", "Hz", 80, 4000, 700, null, true),
           rateHz: rate(),
           depth: p("Modulation Depth", "", 0, 1, 0.65),
@@ -196,7 +130,7 @@
       ),
       flanger: effect(
         "Flanger",
-        "Modulation",
+        MO,
         {
           rateHz: rate(),
           depthMs: p("Modulation Depth", "ms", 0, 8, 2),
@@ -208,7 +142,7 @@
       ),
       chorus: effect(
         "Chorus",
-        "Modulation",
+        MO,
         {
           rateHz: rate(),
           depthMs: p("Modulation Depth", "ms", 0, 15, 5),
@@ -220,7 +154,7 @@
       ),
       tremolo: effect(
         "Tremolo",
-        "Modulation",
+        MO,
         {
           rateHz: rate(),
           depth: p("Modulation Depth", "", 0, 1, 0.5, 0),
@@ -229,27 +163,13 @@
         },
         "Amplitude modulation with a continuous LFO shape (sine ↔ triangle ↔ chop) and stereo phase offset."
       ),
-      pan: effect(
-        "Stereo-Balance",
-        "Stereo & Channels",
-        { pan: p("Balance", "", -1, 1, 0, 0) },
-        "The center is unchanged; left/right attenuates the opposite channel. Mono stays mono."
-      ),
-      width: effect(
-        "Stereo Width",
-        "Stereo & Channels",
-        { width: p("Stereo Width", "", 0, 3, 1, 1) },
-        "Mid stays constant, side is scaled; 1 is bit-identical. Mono stays mono."
-      ),
+      pan: effect("Stereo-Balance", SC, { pan: p("Balance", "", -1, 1, 0, 0) }, "The center is unchanged; left/right attenuates the opposite channel. Mono stays mono."),
+      width: effect("Stereo Width", SC, { width: p("Stereo Width", "", 0, 3, 1, 1) }, "Mid stays constant, side is scaled; 1 is bit-identical. Mono stays mono."),
       distortion: effect(
         "Saturation / Distortion",
-        "Gain & Dynamics",
+        GD,
         {
-          mode: Object.assign(p("Character", "", 0, 2, 0), {
-            automateAllowed: false,
-            step: 1,
-            options: ["Soft (Clean)", "Tape (Warm)", "Tube (Asymmetric)"]
-          }),
+          mode: opt("Character", 0, 2, 0, ["Soft (Clean)", "Tape (Warm)", "Tube (Asymmetric)"]),
           driveDb: p("Drive", "dB", 0, 36, 0, 0),
           tone: p("Tone", "", 0, 1, 0.8),
           wet: wet(0.5)
@@ -258,98 +178,50 @@
       ),
       overdrive: effect(
         "Overdrive · Soft Diode",
-        "Distortion & Amp",
-        {
-          driveDb: p("Drive", "dB", 0, 40, 14, 0),
-          tone: p("Tone", "", 0, 1, 0.5),
-          outputDb: p("Output", "dB", -24, 12, 0, 0),
-          wet: wet(1)
-        },
+        DA,
+        { driveDb: p("Drive", "dB", 0, 40, 14, 0), tone: p("Tone", "", 0, 1, 0.5), outputDb: p("Output", "dB", -24, 12, 0, 0), wet: wet(1) },
         "Frequency-shaped asymmetric soft clip: warm, touch-sensitive, 4× oversampling plus FIR filtering on the way back."
       ),
       hardDistortion: effect(
         "Distortion · Hard Clip",
-        "Distortion & Amp",
-        {
-          driveDb: p("Drive", "dB", 0, 42, 19, 0),
-          tone: p("Tone", "", 0, 1, 0.6),
-          outputDb: p("Output", "dB", -24, 12, -3, 0),
-          wet: wet(1)
-        },
+        DA,
+        { driveDb: p("Drive", "dB", 0, 42, 19, 0), tone: p("Tone", "", 0, 1, 0.6), outputDb: p("Output", "dB", -24, 12, -3, 0), wet: wet(1) },
         "Asymmetric hard clipping with a dense overtone structure, pre/post filter and 8× anti-aliasing."
       ),
       fuzz: effect(
         "Fuzz · Dynamic Bias",
-        "Distortion & Amp",
-        {
-          driveDb: p("Drive", "dB", 0, 42, 24, 0),
-          tone: p("Tone", "", 0, 1, 0.65),
-          gate: p("Gate", "", 0, 1, 0.16, 0),
-          outputDb: p("Output", "dB", -24, 12, -3, 0),
-          wet: wet(1)
-        },
+        DA,
+        { driveDb: p("Drive", "dB", 0, 42, 24, 0), tone: p("Tone", "", 0, 1, 0.65), gate: p("Gate", "", 0, 1, 0.16, 0), outputDb: p("Output", "dB", -24, 12, -3, 0), wet: wet(1) },
         "Dynamic operating point, high-gain clipping and an adjustable gate: rough transistor fuzz character."
       ),
       ampCrunch: effect(
         "Amp Crunch · Cascaded",
-        "Distortion & Amp",
-        {
-          driveDb: p("Drive", "dB", 0, 42, 16, 0),
-          tone: p("Tone", "", 0, 1, 0.5),
-          bias: p("Bias", "", -1, 1, 0.22, 0),
-          outputDb: p("Output", "dB", -24, 12, -1, 0),
-          wet: wet(1)
-        },
+        DA,
+        { driveDb: p("Drive", "dB", 0, 42, 16, 0), tone: p("Tone", "", 0, 1, 0.5), bias: p("Bias", "", -1, 1, 0.22, 0), outputDb: p("Output", "dB", -24, 12, -1, 0), wet: wet(1) },
         "Cascaded asymmetric saturation stages, input high-pass and output tone filter, with 4× anti-aliasing."
       ),
       /* FX-PALETTE-01 (from the Live Room's Collective Memory and Schwarmdeuter, rebuilt as offline DSP; see docs/REVIEW_LIVE_FX_2026-11-25.md) */
       tuningResonator: effect(
         "Tuning Resonator · Harmonic Memory",
-        "Resonance & Material",
+        RM,
         {
           memorySec: p("Memory (ring time)", "s", 0.05, 12, 1.6, null, true),
-          set: Object.assign(p("Pitch set", "", 0, 5, 2), {
-            automateAllowed: false,
-            step: 1,
-            options: [
-              "Harmonics",
-              "JI 5-limit",
-              "JI 7-limit",
-              "EDO",
-              "Bohlen–Pierce",
-              "Live Room grid"
-            ]
-          }),
-          edo: Object.assign(p("EDO steps (set 3)", "", 5, 72, 31), {
-            automateAllowed: false,
-            step: 1
-          }),
-          rootHz: Object.assign(p("Root (0 = from the audio)", "Hz", 0, 2000, 0, null, false), {
-            automateAllowed: false
-          }),
-          lowHz: Object.assign(p("Lowest resonance", "Hz", 30, 2000, 60, null, true), {
-            automateAllowed: false
-          }),
-          highHz: Object.assign(p("Highest resonance", "Hz", 400, 16000, 5000, null, true), {
-            automateAllowed: false
-          }),
+          set: opt("Pitch set", 0, 5, 2, ["Harmonics", "JI 5-limit", "JI 7-limit", "EDO", "Bohlen–Pierce", "Live Room grid"]),
+          edo: Object.assign(fix("EDO steps (set 3)", "", 5, 72, 31), { step: 1 }),
+          rootHz: fix("Root (0 = from the audio)", "Hz", 0, 2000, 0, null, false),
+          lowHz: fix("Lowest resonance", "Hz", 30, 2000, 60, null, true),
+          highHz: fix("Highest resonance", "Hz", 400, 16000, 5000, null, true),
           excite: p("Excite (saturation)", "", 0, 1, 0.2),
-          spreadCents: Object.assign(p("Stereo detune", "ct", 0, 40, 7), {
-            automateAllowed: false
-          }),
+          spreadCents: fix("Stereo detune", "ct", 0, 40, 7),
           wet: wet(0.45)
         },
         'A bank of resonators on a pitch set: the harmonics or a just / EDO / Bohlen–Pierce scale over a root that is found in the audio itself ("harmonic memory") or typed. Memory = how long each tone rings. The resonance is level-matched to the input; Excite drives it.'
       ),
       materialResonator: effect(
         "Material Resonator · Swarm Materials",
-        "Resonance & Material",
+        RM,
         {
-          material: Object.assign(p("Material", "", 0, 5, 0), {
-            automateAllowed: false,
-            step: 1,
-            options: ["Glass", "Metal", "Resin", "Fungus", "Dust", "Plasma"]
-          }),
+          material: opt("Material", 0, 5, 0, ["Glass", "Metal", "Resin", "Fungus", "Dust", "Plasma"]),
           crystal: p("Crystal (resonance)", "", 0, 1, 0.5),
           fracture: p("Fracture (cracks on attacks)", "", 0, 1, 0.5),
           weave: p("Weave (stereo braid echo)", "", 0, 1, 0.4),
@@ -361,257 +233,142 @@
       ),
       wavefolder: effect(
         "Wavefolder · Spiral Fold",
-        "Distortion & Amp",
-        {
-          driveDb: p("Fold drive", "dB", 0, 36, 12, 0),
-          shape: p("Shape sine ↔ triangle", "", 0, 1, 0.3),
-          symmetry: p("Symmetry (even harmonics)", "", -1, 1, 0, 0),
-          tone: p("Tone", "", 0, 1, 0.75),
-          wet: wet(1)
-        },
+        DA,
+        { driveDb: p("Fold drive", "dB", 0, 36, 12, 0), shape: p("Shape sine ↔ triangle", "", 0, 1, 0.3), symmetry: p("Symmetry (even harmonics)", "", -1, 1, 0, 0), tone: p("Tone", "", 0, 1, 0.75), wet: wet(1) },
         "4× windowed-sinc oversampled wavefolder with post tone filter and DC blocker: instead of clipping, the wave folds back with a bell-like, metallic sound."
       ),
       /* WAVE-REPAIR-01: restoration, enhancement and character effects (DSP in 015c-xen-wave-repair-w01.js, same worker) */
       declick: effect(
         "De-Click / De-Crackle",
-        "Restoration & Repair",
+        RR,
         {
-          sensitivity: Object.assign(p("Sensitivity", "", 0, 1, 0.5), { automateAllowed: false }),
-          maxClickMs: Object.assign(p("Longest click", "ms", 0.1, 15, 2.5, null, true), {
-            automateAllowed: false
-          }),
-          output: Object.assign(p("Output (listen)", "", 0, 1, 0), {
-            automateAllowed: false,
-            step: 1,
-            options: ["Repaired", "Clicks only"]
-          })
+          sensitivity: fix("Sensitivity", "", 0, 1, 0.5),
+          maxClickMs: fix("Longest click", "ms", 0.1, 15, 2.5, null, true),
+          output: opt("Output (listen)", 0, 1, 0, ["Repaired", "Clicks only"])
         },
         'Finds clicks, pops and vinyl crackle as outliers of a linear-prediction model and rebuilds the damaged samples from both sides (AR interpolation). Higher sensitivity finds quieter clicks; very sharp drum attacks may count as clicks at the top end. Output "Clicks only" plays what would be taken out.'
       ),
       declip: effect(
         "De-Clip",
-        "Restoration & Repair",
-        {
-          clipLevel: Object.assign(p("Clip level (0 = auto)", "", 0, 1, 0), {
-            automateAllowed: false
-          }),
-          outputDb: Object.assign(p("Output gain", "dB", -24, 0, -3, 0), { automateAllowed: false })
-        },
+        RR,
+        { clipLevel: fix("Clip level (0 = auto)", "", 0, 1, 0), outputDb: fix("Output gain", "dB", -24, 0, -3, 0) },
         "Rebuilds flattened (clipped) peaks: every run of samples stuck at the clip level is redrawn as the arc the waveform had, from the slopes and a prediction model on both sides. The rebuilt peaks rise above the old ceiling, so the output is lowered (default −3 dB)."
       ),
       denoise: effect(
         "Noise Reduction · Spectral",
-        "Restoration & Repair",
+        RR,
         {
           reductionDb: p("Reduction", "dB", 0, 48, 12, 0),
           sensitivityDb: p("Threshold over noise", "dB", -12, 24, 4),
-          smoothing: Object.assign(p("Smoothing (less musical noise)", "", 0, 1, 0.5), {
-            automateAllowed: false
-          }),
-          profile: Object.assign(p("Noise profile", "", 0, 1, 0), {
-            automateAllowed: false,
-            step: 1,
-            options: ["Auto", "Learned"]
-          }),
-          output: Object.assign(p("Output (listen)", "", 0, 1, 0), {
-            automateAllowed: false,
-            step: 1,
-            options: ["Clean", "Noise only"]
-          })
+          smoothing: fix("Smoothing (less musical noise)", "", 0, 1, 0.5),
+          profile: opt("Noise profile", 0, 1, 0, ["Auto", "Learned"]),
+          output: opt("Output (listen)", 0, 1, 0, ["Clean", "Noise only"])
         },
         'Hiss, hum beds, room and fan noise: a spectral Wiener filter (decision-directed, with smoothing against "musical noise") lowers every frequency where the audio is not clearly above the noise profile. Best: select a pure-noise moment, press "Learn Noise Profile", choose Noise profile "Learned". Reduction = how far noise may be pulled down.'
       ),
       dehum: effect(
         "De-Hum · 50/60 Hz",
-        "Restoration & Repair",
+        RR,
         {
-          baseHz: Object.assign(p("Hum frequency (0 = auto)", "Hz", 0, 400, 0), {
-            automateAllowed: false
-          }),
-          harmonics: Object.assign(p("Harmonics", "", 1, 40, 10), {
-            automateAllowed: false,
-            step: 1
-          }),
-          widthHz: Object.assign(p("Notch width", "Hz", 0.3, 20, 2, null, true), {
-            automateAllowed: false
-          }),
+          baseHz: fix("Hum frequency (0 = auto)", "Hz", 0, 400, 0),
+          harmonics: Object.assign(fix("Harmonics", "", 1, 40, 10), { step: 1 }),
+          widthHz: fix("Notch width", "Hz", 0.3, 20, 2, null, true),
           wet: wet(1)
         },
         "Mains hum and buzz: narrow notches on the hum fundamental and its harmonics. Auto finds 50 or 60 Hz (and the exact drift) in the audio itself."
       ),
       deess: effect(
         "De-Esser",
-        "Restoration & Repair",
+        RR,
         {
           frequency: p("Sibilance freq", "Hz", 2000, 12000, 5500, null, true),
           bandwidthQ: p("Detector focus (Q)", "", 0.5, 8, 1.0),
           thresholdDb: p("Threshold", "dB", -60, 0, -30),
           rangeDb: p("Max reduction", "dB", 0, 24, 8, 0),
-          lookaheadMs: Object.assign(p("Lookahead", "ms", 0, 10, 2, 0), { automateAllowed: false }),
-          output: Object.assign(p("Output (listen)", "", 0, 2, 0, 0), {
-            automateAllowed: false,
-            step: 1,
-            options: ["De-Essed", "Listen Sibilance", "Listen Removed"]
-          })
+          lookaheadMs: fix("Lookahead", "ms", 0, 10, 2, 0),
+          output: opt("Output (listen)", 0, 2, 0, ["De-Essed", "Listen Sibilance", "Listen Removed"], 0)
         },
         'Tames sharp S, Sh and T sounds: focused bandpass detector with zero-latency lookahead and dynamic high-shelf reduction (stereo linked). Output "Listen Sibilance" auditions the detector band; "Listen Removed" auditions the delta.'
       ),
       exciter: effect(
         "Harmonic Exciter",
-        "Enhance & Shape",
+        ES,
         {
           frequency: p("Excite from", "Hz", 800, 16000, 3000, null, true),
           driveDb: p("Drive", "dB", 0, 30, 12),
           even: p("Character odd ↔ even", "", 0, 1, 0.4),
           amount: p("Amount", "", 0, 1, 0.3, 0),
-          output: Object.assign(p("Output (listen)", "", 0, 1, 0, 0), {
-            automateAllowed: false,
-            step: 1,
-            options: ["Mixed", "Wet only (harmonics)"]
-          })
+          output: opt("Output (listen)", 0, 1, 0, ["Mixed", "Wet only (harmonics)"], 0)
         },
         'Adds fresh high overtones (air, presence, clarity) with 4× windowed-sinc oversampling to suppress aliasing; "Wet only" auditions the generated harmonics alone.'
       ),
       bassEnhancer: effect(
         "Bass Enhancer · Psychoacoustic",
-        "Enhance & Shape",
+        ES,
         {
-          frequency: Object.assign(p("Bass below", "Hz", 30, 250, 90, null, true), {
-            automateAllowed: false
-          }),
+          frequency: fix("Bass below", "Hz", 30, 250, 90, null, true),
           character: p("Harmonic 2nd ↔ 3rd", "", 0, 1, 0.4),
           amount: p("Amount", "", 0, 1, 0.35, 0),
-          output: Object.assign(p("Output (listen)", "", 0, 1, 0, 0), {
-            automateAllowed: false,
-            step: 1,
-            options: ["Mixed", "Wet only (harmonics)"]
-          })
+          output: opt("Output (listen)", 0, 1, 0, ["Mixed", "Wet only (harmonics)"], 0)
         },
         'Makes low bass audible on small speakers: 4×-oversampled 2nd and 3rd harmonics of the bass (level-following); "Wet only" auditions the generated harmonics alone.'
       ),
       transientShaper: effect(
         "Transient Shaper",
-        "Enhance & Shape",
+        ES,
         {
           attackDb: p("Attack", "dB", -24, 24, 6, 0),
           sustainDb: p("Sustain", "dB", -24, 24, 0, 0),
           attackMs: p("Attack window", "ms", 2, 100, 18, null, true),
           releaseMs: p("Sustain release", "ms", 40, 1000, 320, null, true),
-          detectorHpHz: Object.assign(p("Detector HPF", "Hz", 20, 1000, 20, 20, true), {
-            automateAllowed: false
-          })
+          detectorHpHz: fix("Detector HPF", "Hz", 20, 1000, 20, 20, true)
         },
         "Punch or softness independent of level with adjustable detector windows and a sidechain highpass to stop subbass from false-triggering attacks. Stereo linked."
       ),
       multibandCompressor: effect(
         "Multiband Compressor · 3 bands",
-        "Enhance & Shape",
-        {
-          lowFreq: Object.assign(p("Low / mid split", "Hz", 40, 1000, 200, null, true), {
-            automateAllowed: false
-          }),
-          highFreq: Object.assign(p("Mid / high split", "Hz", 1000, 16000, 3500, null, true), {
-            automateAllowed: false
-          }),
-          lowThresholdDb: p("Low threshold", "dB", -60, 0, -20),
-          lowRatio: p("Low ratio", ":1", 1, 20, 3, 1),
-          lowAttackMs: p("Low attack", "ms", 0.1, 200, 15, null, true),
-          lowReleaseMs: p("Low release", "ms", 5, 2000, 180, null, true),
-          lowGainDb: p("Low gain", "dB", -24, 24, 0, 0),
-          lowBypass: Object.assign(p("Low bypass", "", 0, 1, 0, 0), {
-            automateAllowed: false,
-            step: 1,
-            options: ["Active", "Bypass"]
-          }),
-          midThresholdDb: p("Mid threshold", "dB", -60, 0, -20),
-          midRatio: p("Mid ratio", ":1", 1, 20, 3, 1),
-          midAttackMs: p("Mid attack", "ms", 0.1, 200, 10, null, true),
-          midReleaseMs: p("Mid release", "ms", 5, 2000, 150, null, true),
-          midGainDb: p("Mid gain", "dB", -24, 24, 0, 0),
-          midBypass: Object.assign(p("Mid bypass", "", 0, 1, 0, 0), {
-            automateAllowed: false,
-            step: 1,
-            options: ["Active", "Bypass"]
-          }),
-          highThresholdDb: p("High threshold", "dB", -60, 0, -20),
-          highRatio: p("High ratio", ":1", 1, 20, 3, 1),
-          highAttackMs: p("High attack", "ms", 0.1, 200, 5, null, true),
-          highReleaseMs: p("High release", "ms", 5, 2000, 100, null, true),
-          highGainDb: p("High gain", "dB", -24, 24, 0, 0),
-          highBypass: Object.assign(p("High bypass", "", 0, 1, 0, 0), {
-            automateAllowed: false,
-            step: 1,
-            options: ["Active", "Bypass"]
-          }),
-          soloBand: Object.assign(p("Band solo", "", 0, 3, 0, 0), {
-            automateAllowed: false,
-            step: 1,
-            options: ["All bands", "Solo Low", "Solo Mid", "Solo High"]
-          }),
-          wet: wet(1)
-        },
+        ES,
+        (() => {
+          const b = (/** @type {string} */ k, /** @type {string} */ L, /** @type {number} */ a, /** @type {number} */ r) => ({
+            [k + "ThresholdDb"]: p(L + " threshold", "dB", -60, 0, -20),
+            [k + "Ratio"]: p(L + " ratio", ":1", 1, 20, 3, 1),
+            [k + "AttackMs"]: p(L + " attack", "ms", 0.1, 200, a, null, true),
+            [k + "ReleaseMs"]: p(L + " release", "ms", 5, 2000, r, null, true),
+            [k + "GainDb"]: p(L + " gain", "dB", -24, 24, 0, 0),
+            [k + "Bypass"]: opt(L + " bypass", 0, 1, 0, ["Active", "Bypass"], 0)
+          });
+          return {
+            lowFreq: fix("Low / mid split", "Hz", 40, 1000, 200, null, true),
+            highFreq: fix("Mid / high split", "Hz", 1000, 16000, 3500, null, true),
+            ...b("low", "Low", 15, 180),
+            ...b("mid", "Mid", 10, 150),
+            ...b("high", "High", 5, 100),
+            soloBand: opt("Band solo", 0, 3, 0, ["All bands", "Solo Low", "Solo Mid", "Solo High"], 0),
+            wet: wet(1)
+          };
+        })(),
         "Mastering-style 3-band dynamics: Linkwitz–Riley 24 dB/oct crossovers (flat sum), independent Ratio/Attack/Release/Gain/Bypass per band, band solo and phase-aligned parallel mix."
       ),
-      bitcrusher: effect(
-        "Bitcrusher · Lo-Fi",
-        "Character & Modulation",
-        {
-          bits: p("Bit depth", "bit", 1, 24, 8),
-          rateHz: p("Sample rate", "Hz", 200, 48000, 11025, null, true),
-          wet: wet(1)
-        },
-        "Lower bit depth (quantisation grit) and lower sample rate (aliasing, sample-and-hold) for lo-fi and 8-bit colours."
-      ),
-      ringMod: effect(
-        "Ring Modulator",
-        "Character & Modulation",
-        { frequencyHz: p("Carrier", "Hz", 1, 5000, 220, null, true), wet: wet(0.5) },
-        "Multiplies the audio with a sine: sum and difference tones, bell-like and metallic, inharmonic."
-      ),
-      freqShift: effect(
-        "Frequency Shifter",
-        "Character & Modulation",
-        { shiftHz: p("Shift", "Hz", -2000, 2000, 40, 0), wet: wet(1) },
-        "Moves every partial by the same number of Hz (not a pitch shift): small shifts give slow phasing and beating, large shifts make harmonic sounds inharmonic. Hilbert-transform single-sideband."
-      ),
-      vibrato: effect(
-        "Vibrato",
-        "Character & Modulation",
-        {
-          rateHz: p("Rate", "Hz", 0.1, 14, 5.5, null, true),
-          depthCents: p("Depth", "ct", 0, 200, 25, 0)
-        },
-        "Periodic pitch wobble (100 % wet modulated delay, centred, no time shift)."
-      ),
-      autoPan: effect(
-        "Auto-Pan",
-        "Stereo & Channels",
-        {
-          rateHz: rate(),
-          depth: p("Depth", "", 0, 1, 0.7, 0),
-          shape: p("LFO Shape (Sine ↔ Tri ↔ Chop)", "", 0, 1, 0, 0)
-        },
-        "Moves the sound between left and right with a continuous LFO shape (Sine ↔ Triangle ↔ Chop, equal power). Stereo only."
-      ),
+      bitcrusher: effect("Bitcrusher · Lo-Fi", CM, { bits: p("Bit depth", "bit", 1, 24, 8), rateHz: p("Sample rate", "Hz", 200, 48000, 11025, null, true), wet: wet(1) }, "Lower bit depth (quantisation grit) and lower sample rate (aliasing, sample-and-hold) for lo-fi and 8-bit colours."),
+      ringMod: effect("Ring Modulator", CM, { frequencyHz: p("Carrier", "Hz", 1, 5000, 220, null, true), wet: wet(0.5) }, "Multiplies the audio with a sine: sum and difference tones, bell-like and metallic, inharmonic."),
+      freqShift: effect("Frequency Shifter", CM, { shiftHz: p("Shift", "Hz", -2000, 2000, 40, 0), wet: wet(1) }, "Moves every partial by the same number of Hz (not a pitch shift): small shifts give slow phasing and beating, large shifts make harmonic sounds inharmonic. Hilbert-transform single-sideband."),
+      vibrato: effect("Vibrato", CM, { rateHz: p("Rate", "Hz", 0.1, 14, 5.5, null, true), depthCents: p("Depth", "ct", 0, 200, 25, 0) }, "Periodic pitch wobble (100 % wet modulated delay, centred, no time shift)."),
+      autoPan: effect("Auto-Pan", SC, { rateHz: rate(), depth: p("Depth", "", 0, 1, 0.7, 0), shape: p("LFO Shape (Sine ↔ Tri ↔ Chop)", "", 0, 1, 0, 0) }, "Moves the sound between left and right with a continuous LFO shape (Sine ↔ Triangle ↔ Chop, equal power). Stereo only."),
       channelUtility: effect(
         "Channel Utility",
-        "Stereo & Channels",
+        SC,
         {
-          mode: Object.assign(p("Operation", "", 0, 8, 0), {
-            automateAllowed: false,
-            step: 1,
-            options: [
-              "Mono sum (L+R)/2",
-              "Swap L ↔ R",
-              "Side only (L−R)/2",
-              "Invert polarity L",
-              "Invert polarity R",
-              "Left to both",
-              "Right to both",
-              "Encode L/R → M/S",
-              "Decode M/S → L/R"
-            ]
-          })
+          mode: opt("Operation", 0, 8, 0, [
+            "Mono sum (L+R)/2",
+            "Swap L ↔ R",
+            "Side only (L−R)/2",
+            "Invert polarity L",
+            "Invert polarity R",
+            "Left to both",
+            "Right to both",
+            "Encode L/R → M/S",
+            "Decode M/S → L/R"
+          ])
         },
         "Channel operations on the selection: mono sum, swap, side only, polarity per channel, one channel to both, Mid/Side encode and decode (edit M/S with the other effects, then decode). Stereo only."
       ),
@@ -619,18 +376,10 @@
       psyLabFx: Object.assign(
         effect(
           "Psy Lab FX · patch chain",
-          "Room Devices",
+          RD,
           {
-            patch: Object.assign(p("Psy Lab patch", "", 0, 127, 0), {
-              automateAllowed: false,
-              step: 1,
-              optionsFrom: "psylabPatches"
-            }),
-            crystalOn: Object.assign(p("Crystal pitches", "", 0, 1, 0), {
-              automateAllowed: false,
-              step: 1,
-              options: ["Live Room grid", "Fixed 220 Hz"]
-            }),
+            patch: Object.assign(fix("Psy Lab patch", "", 0, 127, 0), { step: 1, optionsFrom: "psylabPatches" }),
+            crystalOn: opt("Crystal pitches", 0, 1, 0, ["Live Room grid", "Fixed 220 Hz"]),
             wet: wet(1)
           },
           "The effect chain of a Psy Lab patch on this audio: filter, crystal resonators, frequency shifter, spiral echo, space cloud, chaos and drive – the same engine as the Psy Lab room (your own patches included)."
@@ -640,12 +389,12 @@
       spiralFx: Object.assign(
         effect(
           "Spiral · Multitrack bus",
-          "Room Devices",
+          RD,
           {
-            drive: Object.assign(p("Fold", "", 0, 1, 0.42), { automateAllowed: false }),
-            color: Object.assign(p("Color", "", 0, 1, 0.55), { automateAllowed: false }),
-            motion: Object.assign(p("Motion", "", 0, 1, 0.58), { automateAllowed: false }),
-            feedback: Object.assign(p("Regen", "", 0, 0.9, 0.34), { automateAllowed: false }),
+            drive: fix("Fold", "", 0, 1, 0.42),
+            color: fix("Color", "", 0, 1, 0.55),
+            motion: fix("Motion", "", 0, 1, 0.58),
+            feedback: fix("Regen", "", 0, 0.9, 0.34),
             wet: wet(0.4)
           },
           "The Psychedelic Spiral send bus of the Multitrack on this audio: wavefolder, circling phasers, crossed stereo echo."
@@ -655,14 +404,12 @@
       masterStripFx: Object.assign(
         effect(
           "Master Strip · Glue Tape Air Limit",
-          "Room Devices",
+          RD,
           {
-            glue: Object.assign(p("Glue", "", 0, 1, 0.35), { automateAllowed: false }),
-            tape: Object.assign(p("Tape", "", 0, 1, 0), { automateAllowed: false }),
-            air: Object.assign(p("Air", "dB", -6, 9, 0), { automateAllowed: false }),
-            ceil: Object.assign(p("Limit ceiling", "dB", -12, -0.1, -1), {
-              automateAllowed: false
-            }),
+            glue: fix("Glue", "", 0, 1, 0.35),
+            tape: fix("Tape", "", 0, 1, 0),
+            air: fix("Air", "dB", -6, 9, 0),
+            ceil: fix("Limit ceiling", "dB", -12, -0.1, -1),
             wet: wet(1)
           },
           "The master strip of the Multitrack on this audio: bus compressor, tape saturation, air shelf and a soft limiter that never passes the ceiling."
@@ -676,10 +423,7 @@
           {
             wet: wet(1),
             outputDb: p("Output", "dB", -24, 12, 0, 0),
-            tailSec: Object.assign(p("Tail (0 = Auto)", "s", 0, 30, 0, 0), {
-              automateAllowed: false,
-              step: 0.1
-            })
+            tailSec: Object.assign(fix("Tail (0 = Auto)", "s", 0, 30, 0, 0), { step: 0.1 })
           },
           "Native desktop VST3, LV2 or AudioUnit effect rendered offline with latency compensation, tail capture, and automatable Wet Mix and Output Gain."
         ),
@@ -2943,7 +2687,8 @@
     let tail = 0, sz = len, out;
     if (g.customTail) {
       const dryS = idx.map((c) => chs[c].subarray(s, e));
-      const full = await g.run(dryS, sr, { ...v, wet: 1 }, node, { tailMode: mode, maxTailSec: maxT, signal: opts?.signal });
+      const inp = dryS.map((c) => new Float32Array(c));
+      const full = await g.run(inp, sr, { ...v, wet: 1 }, node, { tailMode: mode, maxTailSec: maxT, signal: opts?.signal });
       if (opts?.signal?.aborted || opts?.v?.() === false) throw abortError();
       const dbAt = laneEval(node, 'outputDb'), cg = Math.pow(10, (v.outputDb || 0) / 20);
       sz = mode === 'truncate' ? len : Math.max(len, Math.min(len + Math.ceil(maxT * sr), full[0]?.length || len));
@@ -2974,7 +2719,7 @@
       for (const c of out) for (let i = 0; i < fd; i++) c[sz - fd + i] *= (fd - 1 - i) / Math.max(1, fd - 1);
     }
     const rf = mode === 'extend' ? Math.max(fr, s + sz) : fr;
-    const nxt = chs.map((c) => { const a = new Float32Array(rf); a.set(c); return a; });
+    const nxt = opts?.inPlace && rf === fr ? chs : chs.map((c) => { const a = new Float32Array(rf); a.set(c); return a; });
     for (let k = 0; k < idx.length; k++) {
       const t = nxt[idx[k]], o = out[k];
       for (let i = 0; i < len; i++) t[s + i] = Number.isFinite(o[i]) ? o[i] : 0;
@@ -2990,25 +2735,19 @@
       ? { ...n, gridHz: lazyRoom('psylab')?.gridHz?.() || [] }
       : n;
   function validateReq(q, o) {
-    const te = (m) => { throw new TypeError(m); };
-    if (!q || typeof q !== 'object') te('Render job is missing.');
-    if (!Number.isFinite(q.sampleRate) || q.sampleRate < 8000 || q.sampleRate > 384000)
-      throw new RangeError('Sample rate outside 8000–384000 Hz.');
-    if (!Array.isArray(q.channels) || q.channels.length < 1 || q.channels.length > 2)
-      te('W01 needs one or two PCM channels.');
-    const fr = q.channels[0].length;
-    for (const c of q.channels)
-      if (!(c instanceof Float32Array) || c.length !== fr) te('PCM channels must be Float32Arrays of equal length.');
-    const mMiB = global.__XenDesktop?.isDesktop ? 1024 : 512;
-    if (fr * q.channels.length * 4 > mMiB * 1024 * 1024)
-      throw new RangeError('The project exceeds the W01 render limit of ' + mMiB + ' MiB PCM.');
+    if (!q || typeof q !== 'object') throw new TypeError('Render job is missing.');
+    if (!Number.isFinite(q.sampleRate) || q.sampleRate < 8000 || q.sampleRate > 384000) throw new RangeError('Sample rate outside 8000–384000 Hz.');
+    if (!Array.isArray(q.channels) || q.channels.length < 1 || q.channels.length > 2) throw new TypeError('W01 needs one or two PCM channels.');
+    const fr = q.channels[0].length, mMiB = global.__XenDesktop?.isDesktop ? 1024 : 512;
+    for (const c of q.channels) if (!(c instanceof Float32Array) || c.length !== fr) throw new TypeError('PCM channels must be Float32Arrays of equal length.');
+    if (fr * q.channels.length * 4 > mMiB * 1024 * 1024) throw new RangeError('The project exceeds the W01 render limit of ' + mMiB + ' MiB PCM.');
     validateRange(q.range, fr);
-    if (!Array.isArray(q.nodes)) te('The effect chain must be an array.');
-    if (!['truncate', 'overlay', 'extend'].includes(q.tailMode || 'truncate')) te('Unknown tail mode.');
+    if (!Array.isArray(q.nodes)) throw new TypeError('The effect chain must be an array.');
+    if (!['truncate', 'overlay', 'extend'].includes(q.tailMode || 'truncate')) throw new TypeError('Unknown tail mode.');
     for (const n of q.nodes) {
-      if (!n || typeof n !== 'object') te('Invalid effect node.');
+      if (!n || typeof n !== 'object') throw new TypeError('Invalid effect node.');
       if (n.targetRange) validateRange(n.targetRange, fr);
-      if (n.channels !== undefined && !['all', 'L', 'R'].includes(n.channels)) te('Invalid channel selection.');
+      if (n.channels !== undefined && !['all', 'L', 'R'].includes(n.channels)) throw new TypeError('Invalid channel selection.');
     }
     if (o.signal?.aborted) throw abortError();
     if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || !global.URL?.createObjectURL)
@@ -3029,6 +2768,13 @@
     workerURL = global.URL.createObjectURL(new Blob([src], { type: 'application/javascript' }));
     global.__XenWorker?.trackUrl?.(workerURL);
     return workerURL;
+  }
+  const cloneCh = (cs) => cs.map((c) => new Float32Array(c));
+  function planFallback(ns, isG) {
+    const st = []; let r = [], hg = false;
+    for (const n of ns) { if (isG(n)) { hg = true; if (r.length) { st.push({ kind: 'worker', nodes: r }); r = []; } st.push({ kind: 'graph', node: n }); } else r.push(n); }
+    if (r.length || !st.length) st.push({ kind: 'worker', nodes: r });
+    return { stages: st, hasGraph: hg, endsWithGraph: hg && st[st.length - 1].kind === 'graph', totalNodes: ns.length };
   }
   async function renderStaged(req, opts) {
     opts = opts || {};
@@ -3069,15 +2815,19 @@
     if (jobs.has(id)) jobs.get(id).c('Replaced by a render job with the same name.');
     jobs.set(id, ent);
     opts.signal?.addEventListener?.('abort', onAb, { once: true });
-    const runSt = (q) => new Promise((res, rej) => {
+    const pl = global.__XenTs_waveRenderPlan;
+    const leg = !pl || !!(opts.legacyCopyPath || global.__XenWaveDSPLegacyCopyPath);
+    const srcBufs = new Set(req.channels.map((c) => c.buffer));
+    const runSt = (q, canXfer) => new Promise((res, rej) => {
       if (!ok()) return rej(ab());
       let job, /** @type {Worker} */ w;
       try {
+        const ch = canXfer ? pl.prepareWorkerChannels(q.channels, q.owned, srcBufs).channels : cloneCh(q.channels);
         job = {
           jobId: id, documentId: docId, revision: rev, sampleRate: q.sampleRate,
           range: { start: q.range.start, end: q.range.end }, tailMode: q.tailMode || 'truncate',
           nodes: q.nodes.map((n) => JSON.parse(JSON.stringify(n))),
-          channels: q.channels.map((c) => new Float32Array(c))
+          channels: ch
         };
         w = new Worker(getWorkerURL());
       } catch (e) { return rej(e); }
@@ -3103,46 +2853,52 @@
       w.onerror = (ev) => fin(new Error(ev.message || 'The DSP worker could not be run.'));
       try { w.postMessage(job, job.channels.map((c) => c.buffer)); } catch (e) { fin(e); }
     });
-    const nodes = req.nodes;
+    const isG = (n) => registry[n?.type]?.engine === 'graph';
+    const plan = pl ? pl.planWaveRenderStages(req.nodes, isG) : planFallback(req.nodes, isG);
+    const origFr = req.channels[0].length, mode = req.tailMode || 'truncate';
     try {
-      if (!nodes.some((n) => registry[n?.type]?.engine === 'graph')) {
-        chk();
-        const r = await runSt(req);
-        chk();
-        r.jobId = id;
-        return r;
-      }
-      let chs = req.channels.map((c) => new Float32Array(c)), run = [];
+      let chs = leg && plan.hasGraph ? cloneCh(req.channels) : req.channels, owned = false, last = null;
       const fx = [], gOpts = { ...opts, signal: sig, v: ok };
-      const fl = async (/** @type {boolean} */ last) => {
-        if (!run.length && !last) return;
+      for (const st of plan.stages) {
         chk();
-        const r = await runSt({ ...req, channels: chs, nodes: run });
-        chk();
-        run = [];
-        chs = r.channels;
-        fx.push(...(r.metrics?.effects || []));
-        return r;
-      };
-      for (const n of nodes) {
-        chk();
-        if (registry[n?.type]?.engine !== 'graph') { run.push(n); continue; }
-        await fl(false);
-        chk();
-        const gt = runGraphNode(chs, n, req, gOpts);
+        if (st.kind === 'worker') {
+          const r = await runSt({ ...req, channels: chs, nodes: st.nodes, owned }, !leg);
+          chk();
+          chs = r.channels;
+          owned = !leg && pl.areExclusiveTransferChannels(chs, srcBufs);
+          fx.push(...(r.metrics?.effects || []));
+          last = r;
+          continue;
+        }
+        const inPlace = !leg && owned && pl.areExclusiveTransferChannels(chs, srcBufs);
+        const gt = runGraphNode(chs, st.node, req, inPlace ? { ...gOpts, inPlace: true } : gOpts);
         gt.catch(() => {});
         const g = await Promise.race([gt, cp]);
         chk();
-        chs = g.channels;
+        if (g.channels !== chs) {
+          chs = g.channels;
+          owned = !leg && pl.areExclusiveTransferChannels(chs, srcBufs);
+        }
         fx.push(g.report);
-        emit(Math.min(0.95, fx.length / nodes.length));
+        emit(Math.min(0.95, fx.length / Math.max(1, plan.totalNodes)));
       }
       chk();
-      const r = await fl(true);
-      chk();
-      r.metrics = { ...r.metrics, effects: fx };
-      r.jobId = id;
-      return r;
+      if (plan.endsWithGraph) {
+        if (leg) {
+          last = await runSt({ ...req, channels: chs, nodes: [], owned: false }, false);
+          chk();
+          last.metrics = { ...last.metrics, originalFrames: origFr, effects: fx };
+          last.jobId = id;
+          return last;
+        }
+        if (!owned || !pl.areExclusiveTransferChannels(chs, srcBufs)) chs = pl.materializePrivateChannels(chs);
+        const m = pl.computeRenderMetrics(chs, origFr, mode, fx);
+        emit(1);
+        return { jobId: id, documentId: docId, revision: rev, sampleRate: req.sampleRate, channels: chs, frames: chs[0].length, metrics: m };
+      }
+      last.metrics = { ...last.metrics, originalFrames: origFr, effects: fx };
+      last.jobId = id;
+      return last;
     } finally {
       on = false;
       sub = null;

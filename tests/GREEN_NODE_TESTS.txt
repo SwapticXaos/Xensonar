@@ -408,3 +408,4 @@ wave_render_lifecycle.test.cjs
 omega_particle_selection_epoch.test.cjs
 song_source_config_p2.test.cjs
 song_instrument_definitions.test.cjs
+wave_render_memory_and_plan.test.cjs

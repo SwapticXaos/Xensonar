@@ -110,6 +110,8 @@ const __XenSynthRegistry=(()=>{
    capabilities:Object.freeze({
     envelope:caps.envelope==='sustained'||caps.envelope==='gated'?'sustained'===caps.envelope?'sustained':'gated':'oneshot',
     pitchMode:caps.pitchMode==='mpe'?'mpe':'hz',
+    gainMode:caps.gainMode==='lane-gain'?'lane-gain':'velocity',
+    supportsScheduledWhen:caps.supportsScheduledWhen===true,
     targets,
     supportsHoldPattern:caps.supportsHoldPattern!==false,
     supportsGlide:caps.supportsGlide===true,
@@ -309,7 +311,10 @@ const __XenSynthRegistry=(()=>{
    }
   }
   if(!p||!p.trigger)return false;
-  try{return !!p.trigger(req)}catch{return false}
+  const norm=typeof __XenTs_directSynthAdapter!=='undefined'
+   ?__XenTs_directSynthAdapter.normalizeRegistryTrigger(req,p.capabilities)
+   :{...req,lane:normalizeLane(req.lane||'wave')};
+  try{return !!p.trigger(norm)}catch{return false}
  }
 
  /** @param {string} lane @param {string} keyId @param {number} hz @param {string} [soundId] without it: all families */
@@ -406,7 +411,7 @@ const __XenSynthRegistry=(()=>{
     Uses polyphonic MPE microtonal pitch-bend so JI / EDO / Bohlen-Pierce intervals stay exact. */
  const __XenVstProvider=(()=>{
   const PREFIX='vst:',SLOT_PREFIX='vst:slot:',PLUGIN_PREFIX='vst:plugin:';
-  const MAX_PARTICLE_VOICES=8,DEFAULT_GATE_MS=420,DEFAULT_PARTICLE_GATE_MS=210,DEFAULT_PREVIEW_GATE_MS=520,DEFAULT_BEND_RANGE=48;
+  const MAX_PARTICLE_VOICES=8,DEFAULT_GATE_MS=600,DEFAULT_PARTICLE_GATE_MS=220,DEFAULT_PREVIEW_GATE_MS=520,DEFAULT_BEND_RANGE=48;
   let /** @type {import('../ts/live/synthRegistry').RackSlot[]} */ rackSlots=[],/** @type {import('../ts/live/synthRegistry').KnownPlugin[]} */ knownInstruments=[],loaded=false,refreshing=false,/** @type {(() => void) | null} */ unsubRack=null;
   /** Plug-in id → uid of its slot. @type {Map<string, number>} */
   const pluginToSlot=new Map();
@@ -770,7 +775,7 @@ const __XenSynthRegistry=(()=>{
   function trigger(req){
    const d=desktop();
    if(!d)return false;
-   const lane=req.lane||'wave';
+   const lane=normalizeLane(req.lane||'wave');
    const parsed=parseId(req.id);
    if(!parsed)return false;
    const hz=Number(req.hz);
@@ -783,7 +788,7 @@ const __XenSynthRegistry=(()=>{
      // Track pending async load so stop/allOff/drop/panic or pointer mouseup cancels before noteOn (prevents stuck notes!)
      cancelPendingTrigger(k);
      const token=++pendingSeq;
-     const isGated=req.isPreview===true||req.isHoldPulse===true||lane==='particle'||Number.isFinite(req.gateMs);
+     const isGated=req.isPreview===true||req.isHoldPulse===true||lane==='particle'||(Number.isFinite(req.gateMs)&&/** @type {number} */ (req.gateMs)>0);
      let /** @type {(() => void) | null} */ cleanup=null;
      if(req.pointer&&typeof window!=='undefined'){
       const onEnd=()=>{cancelPendingTrigger(k)};
@@ -800,7 +805,7 @@ const __XenSynthRegistry=(()=>{
       if(!uid)return;
       // Avoid firing stale pulses if plugin load took too long
       if(isGated&&performance.now()-startedAt>1500)return;
-      trigger({...req,keyId,id:SLOT_PREFIX+uid});
+      trigger({...req,lane,keyId,id:SLOT_PREFIX+uid});
      });
     }
     return true;
@@ -812,8 +817,9 @@ const __XenSynthRegistry=(()=>{
    const voiceKey=k+':'+(++seq);
    const isPreview=req.isPreview===true;
    const playHz=(lane!=='particle'&&!isPreview&&cursor?.octave?.()===true)?hz*getHoldFactor():hz;
-   const rawVel=(req.velocity??0.8)*(lane==='keyboard'&&!isPreview?exprScale():1);
-   const vel=clamp(rawVel,0.03,1);
+   const baseVel=req.velocity==null?0.8:req.velocity;
+   if(baseVel<=0)return false;
+   const vel=clamp(baseVel*(lane==='keyboard'&&!isPreview?exprScale():1),0.03,1);
    if(!sendNoteOn(slotUid,voiceKey,playHz,vel))return false;
    if(Number.isFinite(req.macro))sendTimbre(slotUid,voiceKey,req.macro);
 
@@ -825,15 +831,16 @@ const __XenSynthRegistry=(()=>{
    // - Particle / Hold pulse / explicit gateMs -> auto noteOff after gateMs
    // - Wave pointer drag -> held until mouseup/blur with cursor MPE glissando
    // - Keyboard non-hold -> held until keyup with arrow-key MPE pitch-wheel
-   // - Wave Enter non-hold -> default short gate
+   // - Wave Enter non-hold -> default 600 ms gate
+   const hasGate=Number.isFinite(req.gateMs)&&/** @type {number} */ (req.gateMs)>0;
    if(isPreview){
-    const gMs=Number.isFinite(req.gateMs)?clamp(req.gateMs,80,4000):DEFAULT_PREVIEW_GATE_MS;
+    const gMs=hasGate?clamp(/** @type {number} */ (req.gateMs),80,4000):DEFAULT_PREVIEW_GATE_MS;
     rec.timer=setTimeout(()=>stopVoiceKey(k,true),gMs);
     return true;
    }
-   if(req.isHoldPulse||lane==='particle'||Number.isFinite(req.gateMs)){
-    const gMs=Number.isFinite(req.gateMs)
-     ?clamp(req.gateMs,30,4000)
+   if(req.isHoldPulse||lane==='particle'||hasGate){
+    const gMs=hasGate
+     ?clamp(/** @type {number} */ (req.gateMs),30,4000)
      :lane==='particle'
       ?DEFAULT_PARTICLE_GATE_MS
       :clamp((req.holdIntervalMs||240)*0.72,40,420);

@@ -84,25 +84,25 @@ const __XenPsyLab=(()=>{
   let pSeq=0;
   __XenSynthRegistry.register({
    id:'psylab',label:'Psy Lab',order:40,prefix:PREFIX,builtin:true,directDispatch:true,
-   capabilities:{envelope:'sustained',pitchMode:'hz',targets:['wave','keyboard','particle'],supportsHoldPattern:true,supportsGlide:true,supportsPan:false,maxParticleVoices:6},
+   capabilities:{envelope:'sustained',pitchMode:'hz',gainMode:'velocity',supportsScheduledWhen:false,targets:['wave','keyboard','particle'],supportsHoldPattern:true,supportsGlide:true,supportsPan:false,maxParticleVoices:6},
    entries,edit:(lane,id,choose)=>__XenSoundPanel.toggle(lane,id,choose),
    warm:(lane,id)=>api.warm(lane,id),
    trigger(req){
-    const lane=req.lane||'wave',hz=Number(req.hz),vel=req.velocity==null?.8:req.velocity,macro=req.macro,isPreview=req.isPreview===true;
-    if(!Number.isFinite(hz)||hz<=0)return false;
+    const rawLane=req.lane||'wave',lane=rawLane==='klaviatur'?'keyboard':rawLane==='wellenstart'?'wave':rawLane,hz=Number(req.hz),vel=req.velocity==null?.8:Number(req.velocity),macro=req.macro,isPreview=req.isPreview===true,hasGate=Number.isFinite(req.gateMs)&&req.gateMs>0;
+    if(!Number.isFinite(hz)||hz<=0||!Number.isFinite(vel)||vel<=0)return false;
     if(isPreview){
      const kid=req.keyId||'prev';
-     const gateMs=Number.isFinite(req.gateMs)?req.gateMs:520;
+     const gateMs=hasGate?req.gateMs:520;
      return api.chopGate(lane,kid,req.id,hz,vel,gateMs,macro,{isPreview:true});
     }
     if(lane==='particle'){
      const kid=req.keyId||('p'+(++pSeq));
-     const gateMs=Number.isFinite(req.gateMs)?req.gateMs:220;
+     const gateMs=hasGate?req.gateMs:220;
      return api.chopGate('particle',kid,req.id,hz,vel,gateMs,macro);
     }
-    if(req.isHoldPulse||Number.isFinite(req.gateMs)){
+    if(req.isHoldPulse||hasGate){
      const kid=req.keyId||('h'+(++pSeq));
-     const gateMs=Number.isFinite(req.gateMs)?req.gateMs:Math.max(40,Math.min((req.holdIntervalMs||240)*0.72,420));
+     const gateMs=hasGate?req.gateMs:Math.max(40,Math.min((req.holdIntervalMs||240)*0.72,420));
      return api.chopGate(lane,kid,req.id,hz,vel,gateMs,macro);
     }
     if(lane==='keyboard'){

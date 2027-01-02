@@ -361,7 +361,9 @@ export function prepare(lane: Lane, id: string) {
   return true;
 }
 export function trigger(q: Request) {
-  const lane = q.lane ?? 'wave', h = LANES.indexOf(lane), hz = Number(q.hz);
+  const rawLane = q.lane ?? 'wave';
+  const lane = (rawLane === ('klaviatur' as string) ? 'keyboard' : rawLane === ('wellenstart' as string) ? 'wave' : rawLane) as Lane;
+  const h = LANES.indexOf(lane), hz = Number(q.hz);
   if (h < 0 || !(hz > 0) || !Number.isFinite(hz)) return false;
   if (chosen[h] !== sounds.canonicalId(q.id) && !prepare(lane, q.id)) return false;
   syncVolumes();
@@ -371,7 +373,7 @@ export function trigger(q: Request) {
   const at = anchor();
   if (at !== sentAnchor) { sentAnchor = at; for (let i = 0; i < 3; i++) { const m = setMessage(i); if (m && node) send(m); } }
   sendGround();
-  const ms = q.gateMs ?? NaN;
+  const ms = typeof q.gateMs === 'number' && Number.isFinite(q.gateMs) && q.gateMs > 0 ? q.gateMs : NaN;
   const gate = preview ? (ms || 520) / 1000 : lane === 'particle' ? (ms || 220) / 1000
     : q.isHoldPulse || Number.isFinite(ms) ? (ms || Math.max(40, Math.min((q.holdIntervalMs || 240) * 0.72, 420))) / 1000
     : lane === 'wave' && !q.pointer ? 0.6 : 0;
@@ -389,9 +391,15 @@ export function trigger(q: Request) {
       ? `wave:sector@${Math.round(24 * Math.log2(first))}`
       : '';
   const n = reuseKey ? repeated.get(reuseKey) ?? ++serial : ++serial;
-  const baseVel = typeof q.rawVelocity === 'number' && Number.isFinite(q.rawVelocity)
+  const hasLaneGain = !!cursor?.laneVolume;
+  const baseVel = hasLaneGain && typeof q.rawVelocity === 'number' && Number.isFinite(q.rawVelocity)
     ? q.rawVelocity
-    : q.velocity ?? 0.8;
+    : typeof q.velocity === 'number' && Number.isFinite(q.velocity)
+      ? q.velocity
+      : typeof q.rawVelocity === 'number' && Number.isFinite(q.rawVelocity)
+        ? q.rawVelocity
+        : 0.8;
+  if (!hasLaneGain && baseVel <= 0) return false;
   // The notes of a Hold pattern ring into each other: a little less of each.
   send({ t: 'on', id: n, hz: first, vel: Math.max(0.03, Math.min(1.2, baseVel)) * (q.isHoldPulse ? 0.75 : 1), hand: h, gate });
   if (reuseKey) { if (repeated.size > 400) repeated.clear(); repeated.set(reuseKey, n); }

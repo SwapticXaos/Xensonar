@@ -23,6 +23,10 @@ export interface SynthCapabilities {
   supportsPan?: boolean | ((lane: string, soundId: string) => boolean);
   /** 0 = no limit of its own. */
   maxParticleVoices: number;
+  /** 'velocity' scales note velocity by lane slider; 'lane-gain' applies lane volume on its bus and reads rawVelocity. */
+  gainMode?: 'velocity' | 'lane-gain';
+  /** True when the provider honors future AudioContext timestamps (`when`) sample-accurately. */
+  supportsScheduledWhen?: boolean;
 }
 
 /** A sound in the lists. */
@@ -63,6 +67,15 @@ export interface DirectTrigger {
   holdIntervalMs?: number;
   /** Started with the mouse: sounds until the button is released and follows the pointer. */
   pointer?: boolean;
+  /** Normalized lane volume slider value (0…1) and nominal scale factor. */
+  laneVolume?: number;
+  laneGain?: number;
+  /** Canonical resolved timing semantics (mode, gateMs, when). */
+  timing?: {
+    readonly mode: 'gated' | 'sustained';
+    readonly gateMs: number | undefined;
+    readonly when: number | undefined;
+  };
   [detail: string]: any;
 }
 
